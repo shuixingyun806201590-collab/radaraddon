@@ -64,19 +64,19 @@ final class ArtisanForest {
     }
 
     static boolean riverside(WorldGenRegion region, BlockPos root, TerrainWorldSnapshot snapshot,
-                             ContinentForest.BankTree sketch) {
-        boolean willow = sketch.willow();
+                             ContinentForest.BankTree sketch, Form form) {
+        boolean willow = form == Form.SWAMP, spruce = form == Form.SPRUCE;
         if (root.getY() <= region.getMinBuildHeight() + 1 || root.getY() + 28 >= region.getMaxBuildHeight()) return false;
-        Form form = willow ? Form.SWAMP : Form.BIRCH;
         BlockState base = region.getBlockState(root.below());
         if (!ContinentForest.soil(base, form)) return false;
         boolean buried = base.getBlock() instanceof TerraceBlock;
         ArtisanForest worker = LOCAL.get();
         worker.begin(true, true);
-        if (!worker.fits(region, root, form, willow ? "oak_d" : "birch_bend", sketch.scale(), sketch.transform(), buried)
+        String name = willow ? "oak_d" : spruce ? "spruce" : "birch_bend";
+        if (!worker.fits(region, root, form, name, spruce ? 0 : sketch.scale(), sketch.transform(), buried)
                 || !snapshot.isCurrent()) return false;
-        var trunk = (willow ? Blocks.OAK_LOG : Blocks.BIRCH_LOG).defaultBlockState();
-        var leaves = (willow ? Blocks.OAK_LEAVES : Blocks.BIRCH_LEAVES).defaultBlockState();
+        var trunk = (willow ? Blocks.OAK_LOG : spruce ? Blocks.SPRUCE_LOG : Blocks.BIRCH_LOG).defaultBlockState();
+        var leaves = (willow ? Blocks.OAK_LEAVES : spruce ? Blocks.SPRUCE_LEAVES : Blocks.BIRCH_LEAVES).defaultBlockState();
         // This local sketch carries its own hanging foliage, no native TreeFeature decorators.
         worker.write(region, root, null, null, trunk, leaves, form, buried);
         ContinentForest.understory(region, root, snapshot, worker.cursor);
@@ -84,7 +84,8 @@ final class ArtisanForest {
     }
 
     static boolean place(WorldGenRegion region, BlockPos root, TerrainWorldSnapshot snapshot,
-                         TreeConfiguration config, RandomSource random, BlockState trunk, BlockState leaves, Form form) {
+                         TreeConfiguration config, RandomSource random, BlockState trunk, BlockState leaves, Form form,
+                         double density, boolean temperate) {
         if (root.getY() <= region.getMinBuildHeight() + 1 || root.getY() + 28 >= region.getMaxBuildHeight()) return false;
         BlockState base = region.getBlockState(root.below());
         if (!ContinentForest.soil(base, form)) return false;
@@ -96,16 +97,29 @@ final class ArtisanForest {
         if (form == Form.OAK || form == Form.OLD_OAK) {
             var guide = snapshot.guide();
             int x = root.getX(), z = root.getZ();
-            if (roll < 55 && guide.water(x, z, worker.shore) && worker.shore[0] < 36) name = "oak_d";
-            else if (roll < 60 && guide.coast(x, z) < 100) name = "oak_b";
+            if ((!worker.wild || temperate) && roll < 55 && guide.water(x, z, worker.shore) && worker.shore[0] < 36) {
+                double reach = worker.wild
+                        ? ContinentCountryside.reach(guide.seed, x, root.getY() - 1, z, worker.shore) : 1;
+                if (roll < 55 * reach * reach) name = "oak_d";
+                else if (reach < .35) name = "oak_c";
+            } else if (roll < 60 && guide.coast(x, z) < 100) name = "oak_b";
         }
-        int scale = scale(form, random.nextInt(100));
+        int age = random.nextInt(100);
+        int scale = scale(form, age);
+        // Spend the existing candidate on a young tree at the margin, rather than scattering
+        // extra stems. Keep old-growth forms and authored river silhouettes distinct.
+        if (worker.wild && (form == Form.OAK || form == Form.BIRCH || form == Form.SPRUCE || form == Form.PINE)
+                && !name.equals("oak_d")) {
+            double edge = Math.min(1, Math.max(0, (.57 - density) / .14));
+            scale = age < 27 - 20 * edge ? 2 : age < 61 - 29 * edge ? 1 : 0;
+            if (form == Form.OAK && age >= 95 - 28 * edge) name = "bush";
+        }
         int transform = random.nextInt(8);
         if (!worker.fits(region, root, form, name, scale, transform, buried)
                 && (scale == 0 || !worker.fits(region, root, form, name, 0, transform, buried))) return false;
         if (!snapshot.isCurrent()) return false;
         worker.write(region, root, config, random, trunk, leaves, form, buried);
-        if (worker.wild && form != Form.BUSH) ContinentForest.understory(region, root, snapshot, worker.cursor);
+        if (temperate && form != Form.BUSH) ContinentForest.understory(region, root, snapshot, worker.cursor);
         return true;
     }
 

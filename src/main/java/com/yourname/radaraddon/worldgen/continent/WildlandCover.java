@@ -63,16 +63,26 @@ final class WildlandCover {
         void release() { FREE.set(this); }
     }
 
-    void survey(int i, int y) {
+    // Reuse one climate lookup per horizontal biome cell. Exposed snow and arid
+    // banks stay with the biome instead of growing a temperate wetland.
+    boolean temperate(int i, int y) {
         int x = bx + (i & 15), z = bz + (i >> 4);
         int q = (i >> 2 & 3) | (i >> 4 & 12);
         if (biomes[q] == 0) {
             var biome = chunk.getNoiseBiome(x >> 2, y >> 2, z >> 2);
-            biomes[q] = (byte)(biome.is(BiomeTags.IS_FOREST) || biome.is(BiomeTags.IS_TAIGA)
-                    || biome.is(BiomeTags.IS_JUNGLE) ? 2 : 1);
+            boolean protectedClimate = biome.is(BiomeTags.IS_BADLANDS) || !biome.value().hasPrecipitation()
+                    || biome.value().coldEnoughToSnow(pos.set(x,y,z));
+            biomes[q] = (byte)(protectedClimate ? -1 : biome.is(BiomeTags.IS_FOREST)
+                    || biome.is(BiomeTags.IS_TAIGA) || biome.is(BiomeTags.IS_JUNGLE) ? 2 : 1);
         }
-        boolean forest = biomes[q] == 2;
-        int sample = WildlandField.sample(seed,x,z,forest);
+        return biomes[q] > 0;
+    }
+
+    void survey(int i, int y) {
+        if (!temperate(i,y)) return;
+        int x = bx + (i & 15), z = bz + (i >> 4);
+        boolean forest = biomes[(i >> 2 & 3) | (i >> 4 & 12)] == 2;
+        int sample = WildlandField.survey(seed,x,z,forest);
         ground[i] = (short)y;
         if ((sample & 4095) == 0) return;
         if ((sample & 0xf00) != 0 && (feature < 0 || sample > decisions[feature])) feature = i;
@@ -150,8 +160,14 @@ final class WildlandCover {
                 if (n == 1) put(wx,y+2,wz,(random % 3 == 0 ? Blocks.ANDESITE_SLAB : Blocks.MOSS_CARPET).defaultBlockState());
             } else {
                 int rise = n == 1 && (random & 8) != 0 ? 1 : 0;
-                put(wx,y+rise,wz,Blocks.MOSS_BLOCK.defaultBlockState());
-                put(wx,y+1+rise,wz,(n==0 && (random & 4)==0 ? Blocks.FLOWERING_AZALEA : Blocks.AZALEA).defaultBlockState());
+                if (rise == 1 && (random & 16) != 0 && chunk.getBlockState(pos.set(wx,y+3,wz)).isAir()) {
+                    BlockState leaves = Blocks.AZALEA_LEAVES.defaultBlockState()
+                            .setValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT,true);
+                    for (int h=1; h<=3; h++) put(wx,y+h,wz,leaves);
+                } else {
+                    put(wx,y+rise,wz,Blocks.MOSS_BLOCK.defaultBlockState());
+                    put(wx,y+1+rise,wz,(n==0 && (random & 4)==0 ? Blocks.FLOWERING_AZALEA : Blocks.AZALEA).defaultBlockState());
+                }
             }
         }
     }

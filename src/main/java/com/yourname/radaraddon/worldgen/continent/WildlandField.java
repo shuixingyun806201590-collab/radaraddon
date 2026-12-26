@@ -13,34 +13,50 @@ final class WildlandField {
 
     private WildlandField() {}
 
+    // Shared with the tree placement mask. Deep forest is stricter than a forest biome:
+    // a sunlit glade inside that biome still receives the uninterrupted meadow treatment.
+    static double density(long seed, int x, int z) {
+        long s = seed ^ 0x2721046a078e9b5bL;
+        return .65 * patch(s, x, z, 33) + .35 * patch(~s, x, z, 11);
+    }
+
+    static int survey(long seed, int x, int z, boolean forestBiome) {
+        double forest = forestBiome ? density(seed,x,z) : 0;
+        int choice = sample(seed,x,z,forest >= .60);
+        if (forest >= .43 && forest < .51 && (choice >>> 12 & 255) < 3)
+            choice = (choice & ~0xf00) | SHRUB << 8;
+        return choice;
+    }
+
+    // forest=true is reserved for mapped deep shade or the actual 2..4 block root apron.
     static int sample(long seed, int x, int z, boolean forest) {
         long k = mix(seed ^ 0x0ad623cc632590a1L, x, z);
         double broad = patch(seed ^ 0xb12ea3b4L, x, z, 19);
-        double fine = patch(~seed ^ 0x481f1a0dL, x, z, 6);
-        double shade = .68*broad + .32*fine + ((k & 255)-127.5)*.00055;
+        double fine = patch(~seed ^ 0x481f1a0dL, x, z, 7);
         int soil = 0;
-        if (forest && shade > .49) {
-            soil = fine < .36 ? COARSE : fine < .54 ? ROOTED : fine < .70 ? PODZOL : MOSS;
-        } else if (!forest && shade > .74) {
-            soil = fine > .70 ? MOSS : fine > .50 ? ROOTED : COARSE;
+        // No per-block random term on the ground. The coarse/rooted zone is confined
+        // to the interior of a shaded patch, even in the root pass.
+        if (forest && .73*broad + .27*fine > .60) {
+            soil = broad > .82 && fine < .46 ? (fine < .27 ? COARSE : ROOTED)
+                    : fine < .58 ? PODZOL : MOSS;
         }
-        double herb = .66*fine + .34*(1-broad);
+        double herb = .61*fine + .39*(forest ? broad : 1-broad);
         int plant = 0;
-        if ((k >>> 8 & 255) < Math.max(0, herb-.28) * (forest ? 141 : 182)) {
+        // Continuous colony boundaries with gaps inside. Broad gaps receive no singletons.
+        if (herb > .49 && (k >>> 8 & 255) < Math.min(191, (herb-.49)*690)) {
             int pick = (int)(k >>> 16 & 127);
             if (forest) {
                 if (soil == PODZOL && pick < 29) plant = MUSHROOM;
                 else if (pick < 2) plant = BERRY;
                 else if (pick < 22) plant = CARPET;
                 else if (pick < 41) plant = LARGE;
-                else plant = herb < .43 ? GRASS : FERN;
-            } else if (herb > .58 && pick < 46) {
-                // One dominant species per colony. No coordinate-grid cuts through the palette.
+                else plant = FERN;
+            } else if (herb > .64 && pick < 79) {
                 double flower = patch(seed ^ 0x455ac887L, x, z, 26);
                 plant = flower < .27 ? POPPY : flower < .445 ? DAISY : flower < .58 ? BLUE
                         : flower < .74 ? BLUET : DANDELION;
             } else if (broad < .29) plant = pick < 15 ? LARGE : FERN;
-            else plant = pick < 22 ? TALL : GRASS;
+            else plant = pick < 38 ? TALL : GRASS;
         }
         int detail = 0;
         if ((k >>> 24 & 4095) < (forest ? 5 : 3)) {

@@ -1,0 +1,51 @@
+package com.yourname.radaraddon.weather.client;
+
+/** Standalone check against the production coefficients, no client or mock renderer required. */
+public final class AtmosphereChecks {
+    private static void check(boolean pass) {
+        if (!pass) throw new AssertionError();
+    }
+    private static void close(float value, float expected) {
+        check(Math.abs(value - expected) < .0001f);
+    }
+    public static void main(String[] args) {
+        AtmosphereMixer m = new AtmosphereMixer();
+        float[][] anchors = {{.2f,90,180,178,184,190,.72f,.86f},{.5f,35,85,75,82,92,.48f,.66f},
+                             {.9f,14,32,37,42,51,.28f,.44f}};
+        for (float[] a : anchors) {
+            m.set(a[0],0,0,1,0,0);
+            close(m.near,a[1]); close(m.far,a[2]);
+            close(m.red*255,a[3]); close(m.green*255,a[4]); close(m.blue*255,a[5]);
+            close(m.saturation,a[6]); close(m.brightness,a[7]);
+            m.set(a[0],0,0,1,1,0);
+            check(m.far > a[2] && m.rainWeight < 1);
+            m.set(a[0],0,0,1,0,1);
+            close(m.fogEnd(512,1), Math.min(a[2],54));
+            m.limitDistantFog(512,1);
+            close(m.far,Math.min(a[2],54)); close(m.near,-5);
+            check(m.red > m.blue && m.brightness < a[7]);
+        }
+        m.set(.2f,0,0,1,0,.001f);
+        m.limitDistantFog(96,.001f);
+        check(m.far > 179 && m.near > 89);
+        m.set(0,1,1,0,0,0);
+        close(m.weight,0); close(m.fogEnd(320,0),320); close(m.brightness,1);
+        m.set(0,0,0,1,0,1);
+        close(m.fogStart(200,54,1),-5); close(m.fogEnd(320,1),54); close(m.red,.54f);
+        int samples = 0;
+        for (int ash=0; ash<=10; ash++) for(int roof=0; roof<=2; roof++) {
+            float last = 512, lastWeight = 0, lastRed = 0;
+            for (int i=0; i<=10000; i++) {
+                float h=ash*.1f;
+                m.set(i/10000f,.6f,.8f,.7f,roof*.5f,h);
+                float end = m.fogEnd(512,h);
+                check(end > 0 && end <= last+.0002f && (i == 0 || end > last-2));
+                check(m.fogStart(380,end,h) < end && m.fogEnd(4,h) <= 4);
+                check(m.weight >= 0 && m.weight <= 1 && m.rainWeight <= m.weight+.00001f);
+                check(i == 0 || Math.abs(m.red*m.weight-lastRed) < .002f && Math.abs(m.weight-lastWeight)<.002f);
+                last = end; lastWeight = m.weight; lastRed = m.red*m.weight; samples++;
+            }
+        }
+        System.out.println("PASS rain, ash, shelter, close fog and continuous transitions, samples=" + samples);
+    }
+}

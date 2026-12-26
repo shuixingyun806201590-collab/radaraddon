@@ -63,7 +63,12 @@ public static void main(String[] args)throws Exception{
  PrecipitationCache cache=new PrecipitationCache();
  for(int tick=0;tick<8;tick++){client.time=1000+tick;int before=client.chunks.reads;for(int frame=0;frame<20;frame++)cache.update(client,wetX,70,wetZ);ok(client.chunks.reads-before<=64,"per tick budget across many frames");}
  ok(cache.wet(),"wet columns");
- var limits=cache.upload();float highestTop=0;for(int i=0;i<256;i++)highestTop=Math.max(highestTop,limits.get(i*4+2));
+ var limits=cache.upload();float highestTop=0;for(int i=0;i<PrecipitationLayout.COLUMNS;i++)highestTop=Math.max(highestTop,limits.get(i*4+2));
+ ok(limits.remaining()==4096&&cache.instances()<=PrecipitationLayout.MAX_INSTANCES,"fixed two-grid stream");
+ ok(cache.farLayers()==4&&cache.nearLayers()==16,"extreme rain activates both distance tiers");
+ int farWet=0;for(int i=256;i<512;i++)if(limits.get(i*4+1)>0)farWet++;
+ ok(farWet>120,"outer rain cells populated within budget");
+ ok(drizzleCache.instances()<cache.instances(),"drizzle submits fewer instances");
  cache.update(client,wetX,highestTop+49,wetZ);ok(!cache.wet(),"above every precipitation top skips draw and prefix");
  cache.update(client,wetX,highestTop+46,wetZ);ok(cache.wet(),"partly visible precipitation top retained");
  cache.update(client,wetX,0,wetZ);ok(!cache.wet(),"all column roofs above visible rain span skips draw and prefix");
@@ -74,10 +79,13 @@ public static void main(String[] args)throws Exception{
  for(int tick=8;tick<80;tick++){client.time=1000+tick;int before=client.chunks.reads;
   for(int frame=0;frame<5;frame++)cache.update(client,wetX+tick*50+frame*8,70,wetZ-tick*21);
   ok(client.chunks.reads-before<=64,"1000m/s cache budget");}
- client.time++;cache.update(client,-29999900,70,29999900);data=cache.upload();int live=0;for(int i=0;i<256;i++)if(data.get(i*4+1)!=0)live++;ok(live<=64,"teleport invalidates stale columns");
+ client.time++;cache.update(client,-29999900,70,29999900);data=cache.upload();int live=0;for(int i=0;i<PrecipitationLayout.COLUMNS;i++)if(data.get(i*4+1)!=0)live++;ok(live<=64,"teleport invalidates stale columns");
+ cache.update(client,29999900,70,-29999900);data=cache.upload();
+ for(int i=0;i<PrecipitationLayout.COLUMNS;i++)ok(data.get(i*4+1)==0,"no stale columns after same-tick teleport");
  client.chunks.chunk.biome.type=Biome.Precipitation.SNOW;
  for(int i=0;i<8;i++){client.time++;cache.update(client,wetX,70,wetZ);}
- data=cache.upload();for(int i=0;i<256;i++)ok(data.get(i*4+1)<=0,"snow encoded independently");
+ data=cache.upload();for(int i=0;i<PrecipitationLayout.COLUMNS;i++)ok(data.get(i*4+1)<=0,"snow encoded independently");
+ ok(cache.nearLayers()==2&&cache.farLayers()==0,"snow unchanged under rain LOD");
  ClientLevel other=new ClientLevel();other.chunks.chunk.roof=222;RegionalWeatherAccess.bindClient(other,true);cache.update(other,wetX,70,wetZ);
  data=cache.upload();for(int i=0;i<256;i++)if(data.get(i*4+1)!=0)ok(data.get(i*4)==223,"world swap never uses previous roof");
  RegionalWeatherAccess.bindClient(null,false);ok(!RegionalWeatherAccess.enabled(other)&&Float.isNaN(RegionalWeatherAccess.clientRain(other,1)),"logout fallback");
@@ -101,7 +109,7 @@ if __name__=='__main__':
   for name,text in STUBS.items():
    p=td/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(text,encoding='utf8')
   (td/'RainProbe.java').write_text(JAVA,encoding='utf8')
-  sources=[p for p in (ROOT/'src/main/java/com/yourname/radaraddon/weather').glob('*.java') if p.name!='WeatherConfig.java']+[ROOT/'src/main/java/com/yourname/radaraddon/weather/client'/name for name in ['PrecipitationCache.java','RainImpactPool.java','RainAudioSample.java']]+list(td.rglob('*.java'))
+  sources=[p for p in (ROOT/'src/main/java/com/yourname/radaraddon/weather').glob('*.java') if p.name not in {'WeatherConfig.java','RadioWeather.java'}]+[ROOT/'src/main/java/com/yourname/radaraddon/weather/client'/name for name in ['PrecipitationCache.java','RainImpactPool.java','RainAudioSample.java']]+list(td.rglob('*.java'))
   r=subprocess.run([shutil.which('javac'),'--release','17','-encoding','UTF-8','-d',str(td),*[str(p) for p in sources]],capture_output=True,text=True);assert r.returncode==0,r.stderr
   r=subprocess.run([shutil.which('java'),'-cp',str(td),'RainProbe',str(out)],capture_output=True,text=True)
   (out/'precipitation-test.txt').write_text(r.stdout+r.stderr,encoding='utf8');print(r.stdout+r.stderr,end='');assert r.returncode==0

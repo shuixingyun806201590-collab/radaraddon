@@ -18,7 +18,8 @@ public final class BankChecks {
         final int[] claimed = new int[38];
         final EnumSet<Material> wet = EnumSet.noneOf(Material.class);
         final EnumSet<Material> dry = EnumSet.noneOf(Material.class);
-        int x, y, z, depth, writes, highReeds, lowReeds;
+        int x, y, z, depth, writes, highReeds, lowReeds, group, level;
+        final int[] rocks = new int[3], reeds = new int[3], greens = new int[3], silt = new int[3];
         boolean lower, reed, marine, clear;
         Material expectedTop;
         long hash;
@@ -35,17 +36,21 @@ public final class BankChecks {
                 boolean sand = (x & 64) == 0;
                 boolean soil = !sand && (x & 32) != 0;
                 boolean cut = (x & 128) == 0;
+                group = Math.floorMod(x,3);
+                level = group == 0 ? 114 : group == 1 ? 81 : 63;
+                double[] water = {0,0,level,64+23*group,0,1};
                 for (z = -10; z < claimed.length; z++) {
+                    water[0] = z;
                     writes = 0;
                     hash = 0;
                     depth = -z;
                     if (depth > 0) {
-                        y = 64 - depth;
-                        shallows(this, SEED, x, y, z, depth, marine, clear);
+                        y = level - depth;
+                        shallows(this, SEED, x, y, z, depth, marine, clear,reach(SEED,x,level,z,water));
                     } else {
-                        y = cut ? 66 : lower ? 65 : 64;
+                        y = level + (cut ? 2 : lower ? 1 : 0);
                         reed = !cut && (soil || sand) && z == 0 && (x & 1) != 0;
-                        if (floodplain(this, SEED, x, y, z, z, soil, sand, reed, cut, reed && lower))
+                        if (floodplain(this, SEED, x, y, z, z, soil, sand, reed, reed && lower,reach(SEED,x,y,z,water)))
                             claimed[z]++;
                         else check(writes == 0, "Already decorated a column returned to the meadow");
                         check(expectedTop == null, "Orphan lower half");
@@ -54,18 +59,24 @@ public final class BankChecks {
                 }
             }
             for (int i = 0; i < claimed.length; i++) {
-                double t = Math.min(1, i / 32.);
+                double t = Math.min(1, Math.max(0,(i-7) / 25.));
                 double expected = 1 - t * t * (3 - 2 * t);
                 check(Math.abs(claimed[i] / (double) WIDTH - expected) < .03, "Abrupt bank transition at " + i);
                 if (i >= 32) check(claimed[i] == 0, "Bank reaches beyond 32 blocks");
             }
             check(claimed[0] == WIDTH && claimed[31] > 0, "Missing shoreline or outer transition");
             check(lowReeds > 0 && highReeds > 0, "Check both reed rooting heights");
-            check(dry.containsAll(EnumSet.of(Material.SILT, Material.SAND, Material.LANE, Material.TRAIL,
-                    Material.MOSSY, Material.GRASS, Material.FERN, Material.TALL_GRASS, Material.LARGE_FERN,
+            check(dry.containsAll(EnumSet.of(Material.SILT, Material.SAND, Material.LANE, Material.MUD,
+                    Material.RUBBLE, Material.ASH, Material.MOSSY, Material.GRASS, Material.FERN, Material.TALL_GRASS, Material.LARGE_FERN,
                     Material.CORNFLOWER, Material.BLUET, Material.DAISY)), "Missing bank materials: " + dry);
             check(wet.containsAll(EnumSet.of(Material.LILY, Material.WATER_GRASS, Material.SAND, Material.SILT)),
                     "Missing aquatic materials: " + wet);
+            check(rocks[0] > 3*rocks[1] && rocks[1] > rocks[2], "No upland rock contrast");
+            check(silt[2] > 3*silt[1] && silt[1] > silt[0], "No lowland silt contrast");
+            check(reeds[0] < reeds[1] && reeds[1] < reeds[2], "Reed distribution");
+            check(greens[0] < greens[1] && greens[1] < greens[2], "Aquatic distribution");
+            if (!reverse) System.out.printf("Banks rock=%s sand/mud=%s reeds=%s aquatic=%s%n",
+                    Arrays.toString(rocks),Arrays.toString(silt),Arrays.toString(reeds),Arrays.toString(greens));
             return sum;
         }
 
@@ -74,17 +85,21 @@ public final class BankChecks {
             hash = Long.rotateLeft(hash, 8) ^ mix(m.ordinal() + wy * 10000L, x, z);
             if (depth > 0) {
                 wet.add(m);
+                if (m == Material.WATER_GRASS || m == Material.LILY) greens[group]++;
                 check(wy == y && (m == Material.SILT || m == Material.SAND)
                         || wy == y + 1 && depth >= 2 && depth <= 6 && m == Material.WATER_GRASS
                         || wy == y + depth + 1 && m == Material.LILY && !marine && clear && depth <= 3,
                         "Blocked source, unsuitable lily or invalid bed");
             } else {
                 dry.add(m);
-                check(m != Material.MUD && m != Material.BUSH && m != Material.SHRUB && m != Material.PEBBLE,
-                        "Legacy mud, hedge or rubble on bank");
+                if (m == Material.MOSSY || m == Material.ASH || m == Material.RUBBLE || m == Material.LANE) rocks[group]++;
+                if (m == Material.MUD || m == Material.SILT || m == Material.SAND) silt[group]++;
+                check(m != Material.TRAIL && m != Material.BUSH && m != Material.SHRUB && m != Material.PEBBLE,
+                        "Bare coarse soil, hedge or slab on bank");
                 check(wy >= y && wy <= y + 3, "Dry bank exceeded clearance");
                 if (m == Material.SEDGE) {
-                    check(reed && wy == 65 + writes, "Reed lacks adjacent water or continuous stem");
+                    if (writes == 0) reeds[group]++;
+                    check(reed && wy == level + 1 + writes, "Reed lacks adjacent water or continuous stem");
                     if (lower) lowReeds++;
                     else highReeds++;
                 }
@@ -157,6 +172,17 @@ public final class BankChecks {
             if (site(seed, 176, 176, .1, -.1, 900, true).use() == Use.QUARRY) hills++;
         }
         check(plains > 0 && hills > 0, "Missing legacy plain or modern hill fixtures");
+        double[] water = {3,0,66,64,0,1};
+        double narrow = reach(SEED,18,67,19,water);
+        water[3] = 110;
+        double wide = reach(SEED,18,67,19,water);
+        check(wide > narrow + .40 && wide > reach(SEED,18,70,19,water) + .25, "Width/grade ignored");
+        water[2] = 108;
+        check(wide > reach(SEED,18,109,19,water) + .35, "Altitude ignored");
+        water[5] = 2;
+        double lake = reach(SEED,18,109,19,water);
+        water[3] = 64;
+        check(lake == reach(SEED,18,109,19,water), "Lake rim treated as river width");
         Bank bank = new Bank();
         check(bank.sample(false) == new Bank().sample(true), "Bank depends on traversal order");
         outcrops(Terrain.FLAT, false);

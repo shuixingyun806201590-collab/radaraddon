@@ -79,16 +79,17 @@ def buffer_surface(data):
     return (0x8C2A, texture.value)
 
 projection = perspective(.05, 30000, 2)
-surface = np.zeros((512, 4), np.float32)
-surface[:256, 1] = 1
-surface[:256, 2] = 300
-surface[:256, 3] = .6
+surface = np.zeros((1024, 4), np.float32)
+surface[:512, 1] = 1
+surface[:512, 2] = 300
+surface[:512, 3] = .6
 texture = buffer_surface(surface)
 
 def uniforms(tick=0, partial=0, camera=(0, 100, 0)):
     x, y, z = camera
     ox, oz = int(np.floor(x / 4)) - 8, int(np.floor(z / 4)) - 8
-    return {'GridOrigin': (ox, oz), 'GridRelative': [ox * 4 - x, oz * 4 - z],
+    fx, fz = int(np.floor(x / 12)) - 8, int(np.floor(z / 12)) - 8
+    return {'RainBands': (8, 0), 'FarOrigin': (fx, fz), 'FarRelative': [fx * 12 - x, fz * 12 - z], 'GridOrigin': (ox, oz), 'GridRelative': [ox * 4 - x, oz * 4 - z],
             'CameraHeight': float(y), 'FallPhase': [((tick % 128) * 3 / 128 + partial * 3 / 128) % 1,
                                                     ((tick % 1600) * 3 / 1600 + partial * 3 / 1600) % 1],
             'FallCycle': (tick // 128 * 3 + int(np.floor(((tick % 128) * 3 + partial * 3) / 128)),
@@ -129,6 +130,29 @@ def ok(value, reason):
     if not value:
         raise AssertionError(reason)
 
+def fog_ownership():
+    # Real depth selection and final premultiplied composite, without a game window.
+    src = ('#version 330 core\nin vec2 uv;out vec4 result;uniform mat4 InverseView;'
+           'uniform vec3 Sun,Camera;\n' + read_shader(SH/'depth.glsl') +
+           '\n' + read_shader(SH/'ground_shadow.glsl') +
+           '\nvoid main(){vec3 ray=cloudEyeRay(uv);bool nativeNearest;'
+           'float d=cloudSceneDistance(uv,ray,nativeNearest);'
+           'result=cloudOverLitSurface(vec4(0),ray,d,nativeNearest);}')
+    probe = gl.program(read_shader(SH/'cumulus.vert'),src,'rain veil')
+    planes = (.05,1024.)
+    params = dict(InverseProjection=np.linalg.inv(perspective(*planes)),InverseView=np.eye(4),
+                  HasDh=1,HasFar=1,DhPlanes=planes,FarPlanes=planes,
+                  RainGrade=(14.,32.,.28,.44),RainFog=(.2,.3,.4,1.))
+    for world,far,dh,alpha in [(23,80,90,0),(80,23,90,.5),(80,90,23,.5),
+                               (6,9,10,0),(80,6,90,0),(None,None,None,1)]:
+        textures = {key: np.full((1,1,1),1. if d is None else depth_for(d,*planes),np.float32)
+                    for key,d in zip(('SceneDepth','FarDepth','DhDepth'),(world,far,dh))}
+        rgba = gl.draw(probe,1,1,textures=textures,uniforms=params)[0,0]
+        ok(np.allclose(rgba,np.array([.2,.3,.4,1])*alpha,atol=1e-4),'near terrain and LOD fog ownership')
+
+if not ARGS.baseline:
+    fog_ownership()
+
 a = capture(uniforms())
 b = capture(uniforms(partial=.5))
 ca, cb = a[:, :, :3].mean(axis=1), b[:, :, :3].mean(axis=1)
@@ -138,23 +162,26 @@ live = (a[:, 0, 3] > .1) & (b[:, 0, 3] > .1) & (movement[:, 1] < -.1)
 alignment = np.abs(np.sum(movement[live] * long_axis[live], axis=1)) / (np.linalg.norm(movement[live], axis=1) * np.linalg.norm(long_axis[live], axis=1))
 report = {'baseline': ARGS.baseline, 'renderer': gl.renderer, 'actual_glsl': True,
           'visible_trajectories': int(live.sum()), 'minimum_velocity_axis_alignment': float(alignment.min()),
-          'scope': 'Actual GLSL feedback/pixels on Mesa; not Minecraft, BSL or FPS acceptance'}
+          'scope': 'Actual GLSL feedback/pixels; not Minecraft, BSL or FPS acceptance'}
 (ARGS.output / 'trajectory.json').write_text(json.dumps(report, indent=2) + '\n')
 ok(live.sum() > 100, 'actual visible rain trajectories available')
 ok(np.all(alignment > .9995), 'rain long axis must match its actual position delta')
 ok(np.allclose(movement[live, 1], -1.125, atol=.0002), 'actual rain descent is 45 blocks/s')
 ok(np.allclose(movement[live][:, [0, 2]], 0, atol=.00002), 'same surviving rain particle has no fake horizontal movement')
-for column in range(256):
+# A fully faded column takes a GPU early-out without materialising its trajectory.
+active = np.flatnonzero(np.any(a[:,0,3].reshape(256,8) > 0, axis=1))
+ok(len(active) > 125, 'adequate inner coverage')
+for column in active:
     points = ca[column * 8:column * 8 + 8][:, [0, 2]]
     ok(len(np.unique(points, axis=0)) >= 7, 'layers have independent landing positions')
 c = capture(uniforms(tick=128))[:, :, :3].mean(axis=1)
-ok(np.count_nonzero(np.linalg.norm(c[:, [0, 2]] - ca[:, [0, 2]], axis=1) > .01) > 1950, 'new drop cycles change landings')
+ok(np.count_nonzero(np.linalg.norm(c[:, [0, 2]] - ca[:, [0, 2]], axis=1) > .01) > 7*len(active), 'new drop cycles change landings')
 
 # A phase wrap keeps each surviving physical drop; it must not re-roll the whole rain field.
 u0, u1 = uniforms(42, 2 / 3 - .00001), uniforms(42, 2 / 3 + .00001)
 p0 = capture(u0)[:, :, :3].mean(axis=1)
 p1 = capture(u1)[:, :, :3].mean(axis=1)
-ok(float(np.max(np.abs(p1 - p0))) < .001, 'cycle carry preserves existing particles')
+ok(float(np.max(np.abs((p1 - p0).reshape(256,8,3)[active]))) < .001, 'cycle carry preserves existing particles')
 
 shifted_camera = (5., 102., -5.)
 d = capture(uniforms(camera=shifted_camera))[:, :, :3].mean(axis=1)
@@ -177,22 +204,37 @@ for origin in np.unique(rows[:, :2], axis=0):
     expected = rows[np.all(rows[:, :2] == origin, axis=1)]
     camera = (origin[0] * 4 + 32, 100, origin[1] * 4 + 32)
     actual = capture(uniforms(camera=camera))[:, :, :3].mean(axis=1).reshape(256, 8, 3)
-    for column in range(256):
+    visible = np.flatnonzero(np.any(capture(uniforms(camera=camera))[:,0,3].reshape(256,8)>0,axis=1))
+    ok(len(visible)>125,'world-border coverage')
+    for column in visible:
         ok(np.all(np.floor(actual[column][:, [0, 2]]) == np.floor(expected[column, 3:5])),
            'every layer remains in the CPU-sampled block at positive/negative world-border origin')
 
-# Actual impact fragments, no additional compositor: the extra 128 instances share the rain draw.
+# Inspect all four corners under full wind, including the outer 12-block cells.
+wind = uniforms()
+wind.update(RainBands=(16,4),RainSlant=[.16,.03])
+storm = capture(wind, 5120)
+for start,end in ((0,4096),(4096,5120)):
+    drops = storm[start:end]
+    flying = drops[drops[:,0,3]>.002,:,:3]
+    ok(len(flying)>100, 'actual rain in both reaches')
+    corners = np.floor(flying[:,:,[0,2]])
+    ok(np.all(corners == corners[:,:1,:]), 'steep drops and veil remain inside surveyed block')
+    axis = flying[:,2]-flying[:,1]
+    tilt = np.linalg.norm(axis[:,[0,2]],axis=1)/np.maximum(.0001,np.abs(axis[:,1]))
+    ok(.32 < tilt.max() < .341,'storm wind tilt')
+# Impacts, including cold water spray, share the rain draw.
 theta = np.deg2rad(30)
 view = np.array([[1, 0, 0, 0], [0, np.cos(theta), -np.sin(theta), 0], [0, np.sin(theta), np.cos(theta), 0], [0, 0, 0, 1]])
 u = uniforms(104, camera=(0, 65, 0))
 u['ViewProjection'], u['InverseView'] = projection @ view, np.linalg.inv(view)
-gl.glDrawArrays = lambda mode, first, count: gl.glDrawArraysInstanced(mode, first, 6, 2176)
+gl.glDrawArrays = lambda mode, first, count: gl.glDrawArraysInstanced(mode, first, 6, 2560)
 images = {}
 for kind, age in [('water', 4), ('water_later', 8), ('ground', 2), ('expired', 16), ('missing', 0), ('occluded', 4)]:
-    data = np.zeros((512, 4), np.float32)
+    data = np.zeros((1024, 4), np.float32)
     if kind != 'missing':
-        data[256] = (32, 63.90, 30, 2 if kind == 'ground' else 1)
-        data[257] = (100, 1, .23, 8 if kind == 'ground' else 16)
+        data[512] = (32, 63.90, 30, 2 if kind == 'ground' else 1)
+        data[513] = (100, 1, .23, 8 if kind == 'ground' else 16)
     u['ImpactTime'] = float(100 + age)
     depth = float(depth_for(1, .05, 30000)) if kind == 'occluded' else 1.
     images[kind] = gl.draw(program, 512, 256, textures={'SceneDepth': np.full((256, 512, 1), depth, np.float32),
@@ -204,6 +246,6 @@ ok(pixels['ground'] > 5, 'ground impact visibly renders droplets')
 ok(pixels['water_later'] > pixels['water'], 'water ring expands')
 ok(not np.array_equal(images['water'], images['ground']), 'ground and water feedback differ')
 ok(pixels['expired'] == pixels['missing'] == pixels['occluded'] == 0, 'expired, absent and hidden impacts do not render')
-report.update(checks=checks, pixels=pixels, instances_per_draw=2176, stream_bytes=8192, result='PASS')
+report.update(checks=checks, pixels=pixels, max_instances_per_draw=5632, stream_bytes=16384, result='PASS')
 (ARGS.output / 'gpu-results.json').write_text(json.dumps(report, indent=2) + '\n')
 print(json.dumps(report))

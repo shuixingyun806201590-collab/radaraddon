@@ -68,12 +68,18 @@ final class ArtisanCanopy {
         }
         // Birch has a single slender stem. A slight lean is expressed in the foliage only.
         double span = birch ? .48 + .12 * scale : .55 + .17 * scale + (old ? .05 : 0);
+        int lean = name.equals("oak_b") ? 2 : name.equals("birch_bend") ? 1 : 0;
+        int shoulder = birch ? 3 + scale : 7 + scale * 4;
         for (int block : source) {
             int p = block & 65535;
             // Old branch silhouettes become soft foliage around the new scaffold.
             if (y(p) < min || block >> 16 >= VINE) continue;
             int dx = (int)Math.round(x(p) * span), dz = (int)Math.round(z(p) * span);
             int level = low + (int)Math.round((double)(y(p) - min) * (top - low) / (max - min));
+            // The painted height range was compressed into a few rows. Roll down the
+            // outer shoulders around each leader, keeping the off-centre tips distinct.
+            int r2 = (dx - lean) * (dx - lean) + dz * dz;
+            level = Math.max(low, level - Math.min(2, r2 / shoulder));
             shape[index(dx, level, dz)] = BUD;
         }
         for (int y = 0; y <= leader; y++) {
@@ -85,8 +91,7 @@ final class ArtisanCanopy {
             }
         }
         if (birch) {
-            int shift = name.equals("birch_bend") ? 1 : 0;
-            layers(shift, leader, 0, 1.7 + .36 * scale, 2, top);
+            layers(lean, leader, 0, 1.7 + .36 * scale, 2, top);
             tuft(-1, fork, 0, 1.5 + .24 * scale, 1.25, top);
             return;
         }
@@ -104,9 +109,9 @@ final class ArtisanCanopy {
             int start = Math.min(leader, fork + i % 2);
             int end = Math.min(leader, start + 1 + i % 2);
             branch(x, z, start, end);
-            tuft(x, end, z, 1.65 + .5 * scale, 1.38, top);
+            tuft(x, end - (i & 1), z, 1.65 + .5 * scale, 1.66, top);
         }
-        layers(name.equals("oak_b") ? 2 : 0, leader, 0, 2.55 + .72 * scale, 2, top);
+        layers(lean, leader, 0, 2.55 + .72 * scale, 2, top);
         if (willow) curtains(fork, top);
     }
 
@@ -127,7 +132,9 @@ final class ArtisanCanopy {
     private void layers(int x, int y, int z, double span, int height, int top) {
         double r = span * 1.22;
         tuft(x, y, z, r, height, top);
-        tuft(x - 1, y + 1, z + 1, r * .73, height * .81, top);
+        // A narrow cap and a lower, opposite lobe instead of a second, wide top shelf.
+        tuft(x - 1, y + 1, z + 1, r * .51, height * .72, top);
+        tuft(x + 1, y - 1, z - 1, r * .62, height * .92, top);
     }
 
     private void tuft(int x0, int y0, int z0, double r, double h, int top) {

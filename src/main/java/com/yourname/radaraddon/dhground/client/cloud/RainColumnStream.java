@@ -1,12 +1,12 @@
 package com.yourname.radaraddon.dhground.client.cloud;
 import java.nio.FloatBuffer;
 import static org.lwjgl.opengl.GL33C.*;
-/** Fixed 8 KiB column/impact stream; orphan storage still used by queued draws before writing. */
+/** Fixed 16 KiB column/impact stream; orphan storage still used by queued draws before writing. */
 final class RainColumnStream implements AutoCloseable {
  static final int FLOATS=com.yourname.radaraddon.weather.PrecipitationLayout.STREAM_FLOATS;
  private int buffer,texture;
  void upload(FloatBuffer data){
-  if(data.remaining()!=FLOATS)throw new IllegalArgumentException("Expected 256 columns and 128 fixed impact records");
+  if(data.remaining()!=FLOATS)throw new IllegalArgumentException("Expected 512 columns and 256 fixed impact records");
   int oldArray=glGetInteger(GL_ARRAY_BUFFER_BINDING),oldTexture=glGetInteger(GL_TEXTURE_BINDING_BUFFER);
   try{
    if(buffer==0)buffer=glGenBuffers();

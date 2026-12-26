@@ -131,7 +131,7 @@ public final class CampaignCityData extends SavedData {
                     d.heights[i] = h;
                 }
             }
-            if (d.state[i] == SITED && c.getInt("surveyVersion")==CityPlanner.VERSION && c.getInt("surveyAt")>0) {
+            if (d.state[i] == SITED && (c.getInt("surveyVersion")==CityPlanner.VERSION || c.getInt("surveyVersion")==55) && c.getInt("surveyAt")>0) {
                 int n = CityHeights.span(d.radius[i]);
                 int[] ground=c.getIntArray("surveyGround"), water=c.getIntArray("surveyWater");
                 int x0=d.x[i]-n/2, z0=d.z[i]-n/2;

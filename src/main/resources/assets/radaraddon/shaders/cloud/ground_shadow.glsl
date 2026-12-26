@@ -40,10 +40,25 @@ float cloudSurfaceLight(vec3 eyeRay, float scene) {
     return 1.0 - 0.30 * amount * (1.0 - direct);
 }
 
-vec4 cloudOverLitSurface(vec4 cloud, vec3 eyeRay, float scene) {
+// Resolve once after temporal reconstruction. Reuse the same terrain/DH depth
+// as the cloud occlusion test, including the water repair and edge rescue paths.
+uniform vec4 RainFog;   // target colour and local optical weight
+uniform vec4 RainGrade; // near, far, chroma, skylight
+vec4 cloudOverLitSurface(vec4 cloud, vec3 eyeRay, float scene, bool nativeNearest) {
     float light = cloudSurfaceLight(eyeRay, scene);
-    // ONE / ONE_MINUS_SRC_ALPHA: only the background transmission changes.
-    // The actual cloud scattering colour is preserved, including clear-ray metadata.
+    if (RainFog.a > .0001 && !nativeNearest) {
+        float grey = dot(cloud.rgb, vec3(.2126,.7152,.0722));
+        cloud.rgb = mix(vec3(grey),cloud.rgb,RainGrade.z)*RainGrade.w;
+        // Apply the cold tint to the premultiplied sky. Fade distant LOD into the
+        // same fog as blocks. Nearby geometry and emissive light keep their colours.
+        float distanceFog = smoothstep(RainGrade.x,RainGrade.y,scene);
+        vec3 ray = mat3(InverseView)*eyeRay;
+        float zenith = smoothstep(.03,.72,max(ray.y,0.0));
+        float veil = RainFog.a * distanceFog * (1.0-.52*zenith);
+        // Keep a hint of rolling strata even behind dense rain.
+        float detail = clamp((grey-.50*cloud.a)*.22,-.08,.12);
+        cloud = mix(cloud,vec4(RainFog.rgb*(1.0+detail),1.0),veil);
+    }
     return vec4(cloud.rgb, 1.0 - (1.0 - cloud.a) * light);
 }
 #endif

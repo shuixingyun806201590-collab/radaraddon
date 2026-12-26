@@ -21,6 +21,9 @@ public final class WeatherAudioChecks {
         MC.level=null;RegionalRainAudio.tick(END);StormThunderAudio.tick(END);StormWeatherVisual.release();
         MC.getSoundManager().reset();MC.level=new ClientLevel();
         MC.gameRenderer.getMainCamera().position=new Vec3(0,64,0);
+        RegionalPrecipitationRenderer.submerged=false;
+        MC.options.master=MC.options.weather=1;
+        WeatherAtmosphere.rain=.2f;WeatherAtmosphere.storm=WeatherAtmosphere.shelter=0;
         RegionalPrecipitationRenderer.enabled=RegionalPrecipitationRenderer.available=true;
         RegionalPrecipitationRenderer.above=false;RegionalPrecipitationRenderer.queries=0;
         CumulusRenderer.enabled=WeatherClientState.enabled=RegionalWeatherAccess.enabled=true;
@@ -32,52 +35,77 @@ public final class WeatherAudioChecks {
         f.x=100;f.y=400;f.z=-340;f.span=300;return f;
     }
     private static SoundInstance unrelated(){return new SimpleSoundInstance(SoundEvents.LIGHTNING_BOLT_THUNDER,SoundSource.WEATHER,1,1,SoundInstance.createUnseededRandom(),4,5,6);}
+    private static SoundInstance voice(String key){
+        for(var s:MC.getSoundManager().active.keySet())
+            if(s.getLocation().toString().equals("radaraddon:weather."+key))return s;
+        return null;
+    }
     private static void rain(){
         reset();var sounds=MC.getSoundManager();
         for(int t=0;t<200;t++)rainTick(t);
-        ok(sounds.played.size()>=40,"continuous rain must schedule overlapping one-shots before the previous sample ends");
-        ok(sounds.peak>1&&sounds.peak<=16,"rain overlap and bounded voice count");
-        ok(sounds.interrupted==0,"continuous rain never cuts a playing sample");
-        java.util.Set<String> points=new java.util.HashSet<>();
-        for(var s:sounds.played){
-            ok(!s.isLooping(),"vanilla rain clips must not be forced to loop");
-            ok(s.getLocation().equals(SoundEvents.WEATHER_RAIN.getLocation()),"outdoor vanilla sound event");
-            ok(s.getSource()==SoundSource.WEATHER&&s.getPitch()==1&&Math.abs(s.getVolume()-.2f)<1e-6,"vanilla outdoor source, gain and pitch");
-            ok(!s.isRelative()&&s.getAttenuation()==SoundInstance.Attenuation.LINEAR,"rain belongs to its surface position");
-            points.add(s.getX()+":"+s.getZ());
-        }
-        ok(points.size()>4,"rain sound positions vary");
-        for(int i=1;i<sounds.playTicks.size();i++)ok(sounds.playTicks.get(i)-sounds.playTicks.get(i-1)<=4,"no wait for clip completion or restart gap");
-        int played=sounds.played.size(),queries=RegionalPrecipitationRenderer.queries;
-        for(int i=0;i<100;i++)RegionalRainAudio.tick(END);
-        ok(sounds.played.size()==played&&RegionalPrecipitationRenderer.queries==queries,"paused/same game tick cannot schedule again");
-        ok(queries<=200*4,"bounded cache lookups, no additional world sampling");
-        RegionalPrecipitationRenderer.above=true;
-        for(int t=200;t<240;t++)rainTick(t);
-        var roof=sounds.played.get(sounds.played.size()-1);
-        ok(roof.getLocation().equals(SoundEvents.WEATHER_RAIN_ABOVE.getLocation())&&roof.getPitch()==.5f&&Math.abs(roof.getVolume()-.1f)<1e-6,"vanilla sheltered sample and pitch");
-        RegionalPrecipitationRenderer.available=false;played=sounds.played.size();queries=RegionalPrecipitationRenderer.queries;
-        for(int t=240;t<280;t++)rainTick(t);
-        ok(sounds.played.size()==played&&sounds.active.isEmpty(),"dry/snow/unknown surface boundary stops new layers and tails finish");
-        ok(RegionalPrecipitationRenderer.queries-queries==160,"invalid surface cache probing stays at four per tick");
-        RegionalPrecipitationRenderer.available=true;
-        for(int t=280;t<320;t++)rainTick(t);
-        played=sounds.played.size();sounds.active.clear(); // Real device/resource reload discards voices.
-        for(int t=320;t<345;t++)rainTick(t);
-        ok(sounds.played.size()>played&&!sounds.active.isEmpty(),"device detach recovers with fresh bounded one-shots");
-        RegionalPrecipitationRenderer.enabled=false;rainTick(346);
-        ok(sounds.active.isEmpty(),"disable retires owned rain voices");
-        reset();sounds=MC.getSoundManager();sounds.duration=100000;
-        for(int t=0;t<120;t++)rainTick(t);
-        ok(sounds.played.size()==16&&sounds.peak==16&&sounds.interrupted==0,"saturated rain drops new layers without truncating playing voices");
-        var other=unrelated();sounds.play(other);MC.level=new ClientLevel();rainTick(121);
-        ok(sounds.active.size()==1&&sounds.isActive(other),"world switch stops only weather-owned sources");
+        var light=voice("rain_light_loop");
+        ok(sounds.played.size()==1&&light!=null,"steady drizzle loops without restarting the buffer");
+        ok(light.isLooping()&&light.getSource()==SoundSource.WEATHER&&light.isRelative()
+                &&light.getAttenuation()==SoundInstance.Attenuation.NONE&&light.getPitch()==1,"loop properties");
+        ok(sounds.interrupted==0&&RegionalPrecipitationRenderer.queries==0,"dry roofs are never scanned outdoors");
+        float before=light.getVolume();WeatherAtmosphere.rain=.35f;rainTick(200);rainTick(201);
+        ok(voice("rain_moderate_loop")!=null&&voice("rain_light_loop")==light
+                &&light.getVolume()<before&&light.getVolume()>before*.8f,"light-to-medium smooth overlap");
+        WeatherAtmosphere.rain=.53f;
+        for(int t=202;t<260;t++)rainTick(t);
+        ok(sounds.active.size()==1&&voice("rain_moderate_loop")!=null,"retire outgoing layer");
+        WeatherAtmosphere.rain=.70f;
+        for(int t=260;t<280;t++)rainTick(t);
+        ok(voice("rain_moderate_loop")!=null&&voice("rain_heavy_loop")!=null,"medium-to-heavy overlap");
+        WeatherAtmosphere.rain=.92f;WeatherAtmosphere.storm=1;
+        for(int t=280;t<340;t++)rainTick(t);
+        ok(voice("rain_heavy_loop")!=null&&voice("sad_wind_loop")!=null,"storm wind follows heavy rain");
+        float wind=voice("sad_wind_loop").getVolume();
+        WeatherAtmosphere.shelter=1;RegionalPrecipitationRenderer.available=false;
+        for(int t=340;t<580;t++)rainTick(t);
+        ok(voice("rain_heavy_loop")==null&&voice("rain_muffled_loop")!=null
+                &&voice("sad_wind_loop").getVolume()<wind*.3f,"high roof keeps enclosed rain and attenuates wind");
+        ok(RegionalPrecipitationRenderer.queries<=16&&voice("roof_drip")==null,"missing roof cache cannot create a drip");
+        RegionalPrecipitationRenderer.available=true;RegionalPrecipitationRenderer.above=true;
+        for(int t=580;t<820;t++)rainTick(t);
+        ok(sounds.played.stream().noneMatch(s->s.getLocation().getPath().equals("weather.roof_drip")),"no eave drip deep indoors");
+        RegionalPrecipitationRenderer.above=false;
+        for(int t=820;t<1220;t++)rainTick(t);
+        var drops=sounds.played.stream().filter(s->s.getLocation().getPath().equals("weather.roof_drip")).toList();
+        ok(drops.size()>=2&&drops.size()<=6&&!drops.get(0).isRelative()&&!drops.get(0).isLooping()
+                &&drops.get(0).getAttenuation()==SoundInstance.Attenuation.LINEAR,"occasional directional eave drip");
+        ok(sounds.peak<=6,"five loops plus one drip maximum");
+        WeatherAtmosphere.rain=0;
+        for(int t=1220;t<1280;t++)rainTick(t);
+        ok(sounds.active.isEmpty(),"dry, snowy and above-cloud listeners fade to silence");
         reset();sounds=MC.getSoundManager();sounds.detached=true;
-        for(int t=0;t<80;t++)rainTick(t);
-        int attempts=sounds.played.size();ok(attempts>16&&sounds.active.isEmpty(),"failed starts retry after finite startup grace");
-        sounds.detached=false;for(int t=80;t<105;t++)rainTick(t);
-        ok(!sounds.active.isEmpty()&&sounds.peak<=16,"sound device return resumes without leaked loops");
-        System.out.println("PASS rain assertions="+checks+" overlap, vanilla variants, randomized position, bounded recovery and lifecycle");
+        for(int t=0;t<100;t++)rainTick(t);
+        ok(sounds.played.size()==5&&sounds.active.isEmpty(),"missing device retries at most once a second");
+        sounds.detached=false;rainTick(100);var first=voice("rain_light_loop");
+        ok(first!=null,"device recovery");
+        sounds.active.clear();
+        for(int t=101;t<=120;t++)rainTick(t);
+        ok(voice("rain_light_loop")!=null&&first!=voice("rain_light_loop"),"discarded voice recovers");
+        var other=unrelated();sounds.play(other);var old=voice("rain_light_loop");
+        RegionalRainSound.loaded(null);rainTick(121);
+        ok(voice("rain_light_loop")!=null&&!sounds.isActive(old)&&sounds.isActive(other),"reload retires only owned loops");
+        MC.options.weather=0;rainTick(121);
+        ok(sounds.active.size()==1&&sounds.isActive(other),"muting weather is immediate even on a paused tick");
+        MC.options.weather=1;rainTick(122);
+        ok(voice("rain_light_loop")!=null,"unmute resumes");
+        MC.options.master=0;rainTick(123);
+        ok(voice("rain_light_loop")==null,"master mute");
+        MC.options.master=1;rainTick(124);
+        RegionalPrecipitationRenderer.submerged=true;rainTick(125);
+        ok(voice("rain_light_loop")==null,"underwater listener");
+        RegionalPrecipitationRenderer.submerged=false;rainTick(126);
+        old=voice("rain_light_loop");MC.level=new ClientLevel();rainTick(127);
+        ok(!sounds.isActive(old)&&sounds.isActive(other)&&voice("rain_light_loop")!=null,"dimension switch");
+        RegionalPrecipitationRenderer.enabled=false;rainTick(128);
+        ok(sounds.active.size()==1&&sounds.isActive(other),"cloud fallback releases rain");
+        RegionalPrecipitationRenderer.enabled=true;rainTick(129);RegionalRainAudio.logout(null);
+        ok(sounds.active.size()==1&&sounds.isActive(other),"logout releases only owned voices");
+        System.out.println("PASS rain assertions="+checks+" crossfade, roof, wind, device and lifecycle");
     }
     private static void thunder(){
         reset();var sounds=MC.getSoundManager();var f=flash(100,1,0);
@@ -85,14 +113,14 @@ public final class WeatherAudioChecks {
         for(int t=100;t<120;t++)thunderTick(t);
         ok(sounds.played.isEmpty(),"thunder waits for sound travel time");thunderTick(120);
         ok(sounds.played.size()==1,"one delayed thunder event");var s=sounds.played.get(0);
-        ok(Math.abs(s.getPitch()-.8f)<1e-6,"thunder uses vanilla event-specific pitch instead of a fixed pitch");
-        ok(s.getLocation().equals(SoundEvents.LIGHTNING_BOLT_THUNDER.getLocation())&&s.getSource()==SoundSource.WEATHER,"vanilla thunder asset and category");
+        ok(s.getLocation().toString().equals("radaraddon:weather.thunder_low")&&s.getSource()==SoundSource.WEATHER,"low thunder recording and category");
+        ok(Math.abs(s.getPitch()-.88f)<1e-6,"event-specific low pitch");
         ok(!s.isRelative()&&s.getX()==f.x&&s.getZ()==f.z&&Math.abs(s.getY()-(f.y-f.span*.4))<1e-5,"thunder retains its actual world-space direction");
         ok(!s.isLooping()&&s.getAttenuation()==SoundInstance.Attenuation.NONE&&s.getVolume()>0&&s.getVolume()<.7f,"finite one-shot with regional attenuation");
         for(int i=0;i<100;i++)StormThunderAudio.offer(f,340,120);
         thunderTick(121);ok(sounds.played.size()==1,"the same visible flash cannot replay thunder");
         var high=flash(122,2,65535);StormThunderAudio.offer(high,0,122);thunderTick(122);
-        ok(sounds.played.get(1).getPitch()==1,"deterministic vanilla pitch upper bound");
+        ok(sounds.played.get(1).getPitch()==1,"deterministic pitch upper bound");
         var old=flash(1,3,8);StormThunderAudio.offer(old,340,1000);thunderTick(1000);
         ok(sounds.played.size()==2,"late join does not replay expired thunder");
         reset();sounds=MC.getSoundManager();sounds.duration=100000;
@@ -108,20 +136,32 @@ public final class WeatherAudioChecks {
         StormThunderAudio.offer(flash(401,301,7),Double.NaN,401);thunderTick(401);
         StormThunderAudio.offer(flash(402,302,7),-1,402);thunderTick(402);
         ok(sounds.played.size()==9,"invalid range cannot queue non-finite audio");
-        System.out.println("PASS thunder assertions="+checks+" birth delay, dedupe, direction, vanilla pitch, bounds and lifecycle");
+        reset();sounds=MC.getSoundManager();
+        StormThunderAudio.offer(flash(101,1,3),340,101);MC.options.weather=0;thunderTick(102);
+        MC.options.weather=1;thunderTick(121);
+        ok(sounds.played.isEmpty(),"mute cancels pending rumbles");
+        StormThunderAudio.offer(flash(141,2,3),340,141);RegionalRainSound.loaded(null);thunderTick(161);
+        ok(sounds.played.isEmpty(),"reload discards pending rumbles");
+        StormThunderAudio.offer(flash(162,3,3),0,162);thunderTick(162);
+        ok(sounds.active.size()==1,"thunder resumes after reload");
+        StormThunderAudio.logout(null);ok(sounds.active.isEmpty(),"logout stops current thunder");
+        System.out.println("PASS thunder assertions="+checks+" birth delay, dedupe, direction, pitch, bounds and lifecycle");
     }
     private static StormFlash[] slots(){var a=new StormFlash[4];for(int i=0;i<a.length;i++)a[i]=new StormFlash();return a;}
     private static void field(boolean dump){
         var a=slots();var b=slots();var weather=new WeatherSample();var other=new WeatherSample();int low=0,high=0;boolean printed=false;
-        for(long t=1000;t<5000;t++){
-            int n=StormFlashField.fill(t,-494802,-247838,a,weather);
-            int m=StormFlashField.fill(t,-494802,-247838,b,other);
+        // The original core has no intracloud event left at the stronger rain threshold.
+        // Keep its GPU scene and add a second core for the two-geometry assertion.
+        for(int x=-494802;x>=-594802;x-=100000)for(long t=1000;t<5000;t++){
+            int n=StormFlashField.fill(t,x,-247838,a,weather);
+            int m=StormFlashField.fill(t,x,-247838,b,other);
             if(!dump)ok(n==m&&n<=4,"deterministic bounded visible field");
             for(int i=0;i<n;i++){
                 var e=a[i];RegionalWeatherField.sample(e.born,0,e.x,e.z,weather);
                 boolean expectedLow=((e.seed>>>8)&3)!=0;
                 if(!dump){
                     ok(e.x==b[i].x&&e.y==b[i].y&&e.z==b[i].z&&e.born==b[i].born,"late clients share event identity and geometry");
+                    ok(weather.storm>=.86&&weather.rain>=.70,"lightning restricted to severe cores");
                     if(expectedLow){low++;ok(e.y-e.span<weather.cloudBase-100,"cloud-base fork emerges below the opaque cloud deck");}
                     else high++;
                     ok(e.intensity(e.born+20,0)==0&&e.intensity(e.born-1,0)==0,"flash lifetime cannot revive");
@@ -145,7 +185,7 @@ public final class WeatherAudioChecks {
         ok(pick!=null,"actual field provides a strong visual event");
         MC.gameRenderer.getMainCamera().position=new Vec3(pick.x,64,pick.z+1500);MC.level.time=selected;
         var event=new net.minecraftforge.client.event.RenderLevelStageEvent();StormWeatherVisual.prepare(event);
-        ok(MC.level.flash==2&&MC.level.writes==1,"regional lightning drives vanilla's short sky/lightmap flash");
+        ok(MC.level.flash==0&&MC.level.writes==0,"a regional flash leaves vanilla global lighting alone");
         int writes=MC.level.writes;
         for(int i=0;i<200;i++)StormWeatherVisual.prepare(event);
         ok(MC.level.writes==writes,"render FPS cannot lengthen a flash or repeat sky writes");
@@ -158,7 +198,7 @@ public final class WeatherAudioChecks {
             ok(world.get(null)==null,"inactive visual owner releases its old world reference");
         }catch(ReflectiveOperationException failure){throw new AssertionError(failure);}
         StormWeatherVisual.release();ok(StormWeatherVisual.program()==null,"reload drops old visual event/program");
-        System.out.println("PASS visual-entry assertions="+checks+" actual prepare, vanilla sky, render-rate gate, fallback and owner cleanup");
+        System.out.println("PASS visual-entry assertions="+checks+" actual prepare, no global flash, render-rate gate, fallback and owner cleanup");
     }
     public static void main(String[] args){switch(args[0]){case "rain"->rain();case "thunder"->thunder();case "field"->field(false);case "dump"->field(true);case "visual"->visual();default->throw new IllegalArgumentException(args[0]);}}
 }
