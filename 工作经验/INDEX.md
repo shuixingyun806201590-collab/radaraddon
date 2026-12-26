@@ -70,7 +70,7 @@
 - [混合材质缓存](lessons/mixed-frozen.md)
 - [扩城与铁路](lessons/city-scale-rail.md)
 - [列表复制崩溃](lessons/layout-snapshot.md)
-- [施工记录长 tick](lessons/journal-load.md)
+- [施工记录长 tick](lessons/journal-load.md) · [城市规划分配与紧急背压](lessons/citymem.md)
 
 - `GroundTacGun.ammo IFV8 遥测空指针` → [车辆状态崩溃](lessons/ground-telemetry-null.md)
 - [履带预览时钟](lessons/track-preview-clock.md)
