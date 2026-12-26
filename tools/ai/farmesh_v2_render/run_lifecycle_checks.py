@@ -3,6 +3,69 @@
 from pathlib import Path
 import argparse,importlib.util,os,subprocess
 ROOT=Path(__file__).resolve().parents[3];D='com/yourname/radaraddon/dhground/';C=D+'client/'
+
+def lifecycle_boundaries(stubs):
+    # No live DH repository or shipyard in these tests. Compile the actual preview and
+    # GPU classes; any unplanned read of an external DH page fails immediately.
+    stubs[D+'DhGroundObjectDhAccess.java']='''package com.yourname.radaraddon.dhground;
+public final class DhGroundObjectDhAccess {
+    public boolean canReadRoofs(){return false;}
+    public DhGroundObjectRoof roof(DhGroundObjectDhContext c,long page) throws ReflectiveOperationException {
+        throw new AssertionError("unexpected DH repository access");
+    }
+}'''
+    stubs[D+'DhGroundObjectRoof.java']='''package com.yourname.radaraddon.dhground;
+public final class DhGroundObjectRoof {
+    public int mask,minimum; public short[] y,floor; public int[] material,bed; public byte[] light;
+}'''
+    stubs['com/yourname/radaraddon/vs2/VS2ReflectionHelper.java']='''package com.yourname.radaraddon.vs2;
+public final class VS2ReflectionHelper {
+    public static boolean isShipyardClaimChunk(net.minecraft.client.multiplayer.ClientLevel world,int x,int z){return false;}
+}'''
+    stubs[C+'DhGroundDhCoverageTexture.java']='''package com.yourname.radaraddon.dhground.client;
+final class DhGroundDhCoverageTexture {static void invalidatePair(){}}'''
+    # The fault-injection harness counts Minecraft VertexBuffer uploads and retirement.
+    # No packed shader is loaded. Native declarations deliberately fail on actual GL use.
+    stubs['com/mojang/blaze3d/systems/RenderSystem.java']='''package com.mojang.blaze3d.systems;
+public final class RenderSystem {
+    public static boolean isOnRenderThread(){return net.minecraft.client.Minecraft.getInstance().isSameThread();}
+    public static native int getShaderTexture(int unit);
+}'''
+    shader='net/minecraft/client/renderer/ShaderInstance.java'
+    stubs[shader]=stubs[shader].replace('public class ShaderInstance {','''public class ShaderInstance {
+    public Uniform MODEL_VIEW_MATRIX,PROJECTION_MATRIX;
+    public native int getId(); public native Uniform getUniform(String name);
+    public native void setSampler(String name,Object target); public native void apply(); public native void clear();
+    ''').replace('class Uniform {','class Uniform {public native void set(org.joml.Matrix4f value);')
+    for name,method in [
+        ('DhGroundMeshShader','static net.minecraft.client.renderer.ShaderInstance get(){return null;}'),
+        ('DhGroundMeshAfterPack','static native void beginTier(org.joml.Matrix4f v,org.joml.Matrix4f p,net.minecraft.client.renderer.ShaderInstance s);'),
+        ('DhGroundObjectDhSource','static boolean hasData(){return false;}')]:
+        key=C+name+'.java'
+        stubs[key]=stubs[key].replace('class '+name+' {','class '+name+' {'+method)
+    stubs['org/lwjgl/BufferUtils.java']='''package org.lwjgl;
+public class BufferUtils {public static native java.nio.IntBuffer createIntBuffer(int n);}'''
+    stubs['org/lwjgl/opengl/GL.java']='''package org.lwjgl.opengl;
+public class GL {public boolean OpenGL33; public static native GL getCapabilities();}'''
+    stubs['org/lwjgl/opengl/GL33C.java']='''package org.lwjgl.opengl;
+import java.nio.IntBuffer;
+public class GL33C {
+    public static final int GL_NO_ERROR=0,GL_ACTIVE_ATTRIBUTES=35721,GL_INT_VEC4=35669,GL_ARRAY_BUFFER=34962,
+        GL_ARRAY_BUFFER_BINDING=34964,GL_VERTEX_ARRAY_BINDING=34229,GL_INT=5124,GL_STATIC_DRAW=35044,GL_TRIANGLE_STRIP=5;
+    public static native int glGetProgrami(int p,int k);
+    public static native String glGetActiveAttrib(int p,int i,int n,IntBuffer size,IntBuffer type);
+    public static native int glGetAttribLocation(int p,String name);
+    public static native int glGetInteger(int k); public static native int glGetError();
+    public static native int glGenVertexArrays(); public static native int glGenBuffers();
+    public static native void glBindVertexArray(int v); public static native void glBindBuffer(int t,int b);
+    public static native void glBufferData(int t,int[] data,int usage);
+    public static native void glEnableVertexAttribArray(int i);
+    public static native void glVertexAttribIPointer(int i,int n,int type,int stride,long offset);
+    public static native void glVertexAttribDivisor(int i,int d);
+    public static native void glDrawArraysInstanced(int m,int start,int n,int count);
+    public static native void glDeleteVertexArrays(int v); public static native void glDeleteBuffers(int b);
+}'''
+
 def main():
     p=argparse.ArgumentParser();p.add_argument('--output',required=True,type=Path);p.add_argument('--joml',type=Path,default=ROOT.parent/'continent-real-runtime/bundled/META-INF/libraries/org/joml/joml/1.10.5/joml-1.10.5.jar');p.add_argument('--fastutil',type=Path);a=p.parse_args();a.output.mkdir(parents=True,exist_ok=True)
     spec=importlib.util.spec_from_file_location('old_boundaries',ROOT/'tools/ai/farmesh_objects_review/run_client_review.py');b=importlib.util.module_from_spec(spec);spec.loader.exec_module(b);stubs=dict(b.STUBS)
@@ -19,7 +82,9 @@ final class DhGroundObjectShadows {static void accept(DhGroundObjectChunk c,DhGr
     level='net/minecraft/client/multiplayer/ClientLevel.java'
     stubs[level]=stubs[level].replace('public Dimension dimension()', 'public int getMinBuildHeight(){return -64;}public Dimension dimension()')
     stubs['org/lwjgl/opengl/GL11.java']='package org.lwjgl.opengl;public class GL11 {public static final int GL_NO_ERROR=0,GL_INVALID_OPERATION=1282;public static int glGetError(){return 0;}}'
-    files=[ROOT/'src/main/java'/D/('DhGroundObject'+n+'.java') for n in ('Chunk','Scan','FlightScan')]
+    lifecycle_boundaries(stubs)
+    files=[ROOT/'src/main/java'/D/('DhGroundObject'+n+'.java') for n in ('Chunk','Scan','FlightScan','DhContext')]
+    files.append(ROOT/'src/main/java'/D/'DhGroundMemoryGuard.java')
     for path in sorted((ROOT/'src/main/java'/C).glob('DhGroundObject*.java')):
         if path.name in ['DhGroundObjectMaterials.java','DhGroundObjectShadows.java','DhGroundObjectDhSource.java','DhGroundObjectDhWork.java','DhGroundObjectShadowReplay.java','DhGroundObjectShadowStamp.java','DhGroundObjectShadowUpdate.java']:continue
         files.append(path)
