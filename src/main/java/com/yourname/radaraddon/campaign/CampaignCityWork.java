@@ -126,35 +126,45 @@ final class CampaignCityWork {
         Index(CityPlan p) {
             plan = p;
             int n = p.size();
-            ox = new int[n]; oy = new int[n]; oz = new int[n]; oid = new int[n];
+            CityPlan.checkpoint();
+            ox = new int[n]; oy = new int[n];
+            CityPlan.checkpoint();
+            oz = new int[n]; oid = new int[n];
             p.copyIndex(ox, oy, oz, oid);
             soft = new boolean[n];
             if (!p.nature.isEmpty()) {
-                // Millions of block lookups, one immutable set of columns for this index.
-                var nature = new it.unimi.dsi.fastutil.longs.LongOpenHashSet(p.nature);
-                for (int i = 0; i < n; i++) soft[i] = nature.contains(CityPlan.cell(ox[i], oz[i]));
+                for (int i = 0; i < n; i++) {
+                    if ((i & 16383) == 0) CityPlan.checkpoint();
+                    soft[i] = p.natureAt(ox[i], oz[i]);
+                }
             }
             boolean[] mod = new boolean[p.palette.size()];
             int nf = 0;
             for (int i = 0; i < mod.length; i++) mod[i] = !p.palette.get(i).startsWith("minecraft:");
             for (int i = 0; i < n; i++) if (mod[oid[i]]) nf++;
+            CityPlan.checkpoint();
             fixtures = new long[nf];
             for (int i = 0, f = 0; i < n; i++) if (mod[oid[i]]) fixtures[f++] = BlockPos.asLong(ox[i], oy[i], oz[i]);
             // Stable counting sort per chunk. Avoid one boxed index per planned block.
+            CityPlan.checkpoint();
             var counts = new it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap();
             for (int i = 0; i < n; i++) counts.addTo(ChunkPos.asLong(ox[i] >> 4, oz[i] >> 4), 1);
             var groups = new it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<int[]>();
             for (var e : counts.long2IntEntrySet()) {
+                if ((groups.size() & 63) == 0) CityPlan.checkpoint();
                 int[] list = new int[e.getIntValue() + 1];
                 groups.put(e.getLongKey(), list);
                 byChunk.put(e.getLongKey(), list);
             }
             for (int i = 0; i < n; i++) {
+                if ((i & 16383) == 0) CityPlan.checkpoint();
                 int[] list = groups.get(ChunkPos.asLong(ox[i] >> 4, oz[i] >> 4));
                 list[++list[0]] = i;
             }
             int[] tmp = new int[0];
+            int sorted = 0;
             for (int[] list : groups.values()) {
+                if ((sorted++ & 63) == 0) CityPlan.checkpoint();
                 int low = Integer.MAX_VALUE, high = Integer.MIN_VALUE;
                 for (int i = 1; i < list.length; i++) {
                     low = Math.min(low, oy[list[i]]); high = Math.max(high, oy[list[i]]);
@@ -364,7 +374,7 @@ final class CampaignCityWork {
                     want = CampaignRailBlocks.merge(cur,want);
                     if (want == cur) continue;
                 }
-                if (plan.radius > 0 && (soft[i] || (!plan.farm.isEmpty() && plan.farm.contains(CityPlan.cell(ox[i], oz[i]))))
+                if (plan.radius > 0 && (soft[i] || (!plan.farm.isEmpty() && plan.farmAt(ox[i], oz[i])))
                         && CampaignRoads.placedByRoads(l, pos, cur)) continue;
                 if (want == null) continue;
                 if ((unsafe && ponds.skipScenery(chunk, soft[i], plan.embankment.contains(CityPlan.cell(ox[i], oz[i])), want))

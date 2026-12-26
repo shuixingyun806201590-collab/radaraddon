@@ -36,7 +36,9 @@ public final class CityPlanner {
     private HeightEdits streetLevels;
     /** Cells whose level is fixed (streets, plaza, foundations) and cells taken by a structure (streets, lots, walls). */
     private final Map<Long, Integer> fixed = new HashMap<>();
-    private final CityCellSet taken = new CityCellSet(), lots = new CityCellSet();
+    private final CityCellSet taken = new CityCellSet();
+    private final CityColumns lots = new CityColumns();
+    private final CityRoadCells roadCells = new CityRoadCells();
 
     private final long seed;
 
@@ -170,6 +172,7 @@ public final class CityPlanner {
         if (p.mut(CityParams.MUT_NO_GRADING) || p.gradeSlope <= 0) return run;
         return u -> {
             CityGrading.Surface s = CityGrading.grade(u, cx, cz, p.radius, p.gradeRim, p.gradeSlope, pits(p));
+            CityPlan.checkpoint();
             CityPlan plan = run.apply(view(u, s));
             plan.graded = s;
             int given = 0;
@@ -345,6 +348,7 @@ public final class CityPlanner {
      * ({@link #swampy}), or when its plan on the ground as it lies comes out empty or without its airport. Other towns as they lie.
      */
     private static CityPlan drainedPlan(CityTerrain t, CityParams p, int cx, int cz, long seed, java.util.function.Function<CityTerrain, CityPlan> run) {
+        CityPlan.checkpoint();
         if (p.version >= 55) t = new CityChannels(t, cx, cz, p.radius);
         boolean drain = p.capital && swampy(t, cx, cz, p.radius);
         CityPlan plan = run.apply(drain ? drained(t) : t);
@@ -406,6 +410,7 @@ public final class CityPlanner {
      * it - the same as its plan's (the game's entry title for a town whose plan is not in memory, from its saved snapshot).
      */
     public static String[] who(CityTerrain t, CityParams p, int cx, int cz, long seed) {
+        CityPlan.checkpoint();
         if (p.version >= 55) t = new CityChannels(t, cx, cz, p.radius);
         if (p.capital && swampy(t, cx, cz, p.radius)) t = drained(t);   // CITY-21 §11: as its plan sees it
         if (!p.mut(CityParams.MUT_NO_GRADING) && p.gradeSlope > 0) t = view(t, CityGrading.grade(t, cx, cz, p.radius, p.gradeRim, p.gradeSlope, pits(p)));   // CITY-26: graded, as its plan sees it
@@ -755,24 +760,27 @@ public final class CityPlanner {
 
     private void ponds() {
         int r = p.radius + ENTRY_SLACK + 8;
-        Set<Long> seen = new HashSet<>();
+        CityColumns.SetView seen = new CityColumns.SetView();
+        int scanned = 0;
         for (int x = cx - r; x <= cx + r; x++)
             for (int z = cz - r; z <= cz + r; z++) {
+                if ((scanned++ & 4095) == 0) CityPlan.checkpoint();
                 long c0 = CityPlan.cell(x, z);
                 if (seen.contains(c0) || !t.wet(x, z) || t.channel(x, z)) continue;
                 // the whole water body (within the town's square): a river or the sea is far bigger than a puddle; an early stop
                 // left the rest of a river unmarked, and its pieces were taken for puddles and built over (user 11-03)
                 List<Long> comp = new ArrayList<>();
-                Set<Long> compSet = new HashSet<>();
+                CityColumns.SetView compSet = new CityColumns.SetView();
                 ArrayDeque<Long> q = new ArrayDeque<>();
                 q.add(c0); seen.add(c0); compSet.add(c0);
                 boolean edge = false;
                 while (!q.isEmpty()) {
+                    if ((scanned++ & 2047) == 0) CityPlan.checkpoint();
                     long c = q.poll();
                     comp.add(c);
                     int qx = CityPlan.cellX(c), qz = CityPlan.cellZ(c);
                     if (Math.abs(qx - cx) >= r || Math.abs(qz - cz) >= r) { edge = true; continue; }
-                    for (int[] d : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
+                    for (int[] d : ROAD_NEIGHBOURS) {
                         int nx = qx + d[0], nz = qz + d[1];
                         long m = CityPlan.cell(nx, nz);
                         if (!t.wet(nx, nz)) continue;
@@ -1232,7 +1240,7 @@ public final class CityPlanner {
         if (!inside(x, z) || wet((int) Math.round(x), (int) Math.round(z))) return null;
         List<double[]> raw = new ArrayList<>();
         raw.add(new double[]{main.x[i], main.z[i]});
-        LongPredicate avoid = plan.street::containsKey;
+        LongPredicate avoid = streetLevels::containsKey;
         for (double[] q : grow(x, z, heading, Double.NaN, Double.NaN, steps, avoid)) raw.add(q);
         if (raw.size() < 6) return null;
         CityPlan.Street st = street(1, raw, main.level[i]);
@@ -1248,7 +1256,7 @@ public final class CityPlanner {
         // instead of copying every street already in the city for each candidate.
         Set<Long> tail = new HashSet<>();
         for (int k = Math.max(0, ia - 3 * (hw + p.pavement)); k <= ia; k++) tail.add(CityPlan.cell((int) Math.round(a.x[k]), (int) Math.round(a.z[k])));
-        LongPredicate avoid = c -> plan.street.containsKey(c) && !tail.contains(c);
+        LongPredicate avoid = c -> streetLevels.containsKey(c) && !tail.contains(c);
         List<double[]> raw = grow(a.x[ia], a.z[ia], Math.atan2(b.z[ib] - a.z[ia], b.x[ib] - a.x[ia]), b.x[ib], b.z[ib], (int) (gap / 3) + 6, avoid);
         if (raw.size() < 5) return null;
         CityPlan.Street st = street(1, raw, a.level[ia]);
@@ -1273,7 +1281,7 @@ public final class CityPlanner {
         for (int i = start; i < st.n(); i++) {
             for (int k = -w * 2; k <= w * 2; k++) {
                 int x = (int) Math.round(st.x[i] - st.dz[i] * k / 2.0), z = (int) Math.round(st.z[i] + st.dx[i] * k / 2.0);
-                Integer had = plan.street.get(CityPlan.cell(x, z));
+                Integer had = streetLevels.get(CityPlan.cell(x, z));
                 if (had == null) continue;
                 if (Math.abs(had - st.level[i]) > 1) {
                     int end = i - w - 2;
@@ -1296,8 +1304,8 @@ public final class CityPlanner {
         CityPlan.Street st = street;
         // cell -> {2 * least |lateral|, level}; the level is the average of every sample covering the cell, weighted toward the
         // nearest: on a bend the cells inside the curve see samples far apart along the street, and the nearest alone jumped
-        Map<Long, int[]> cells = new HashMap<>();
-        Map<Long, double[]> acc = new HashMap<>();
+        CityRoadCells cells = roadCells;
+        cells.reset();
         int w = hw + p.pavement;
         // cross-sections every half block along the street (whole-block ones left the edge cells of slanted stretches out, and a
         // later street filled them at its own height)
@@ -1306,7 +1314,7 @@ public final class CityPlanner {
         int sub = p.version >= 51 && !p.mut(CityParams.MUT_NARROW_STREETS) ? 4 : 2;
         Runnable roadCheckpoint = CityPlan.WORKER.get();
         for (int i2 = 0; i2 < sub * st.n() - (sub - 1); i2++) {
-            if (roadCheckpoint != null && (i2 & 127) == 0) roadCheckpoint.run();
+            if (roadCheckpoint != null && (i2 & 63) == 0) roadCheckpoint.run();
             int i = i2 / sub, j = Math.min(st.n() - 1, i + 1);
             double f = (i2 % sub) / (double) sub;
             double sx = st.x[i] + (st.x[j] - st.x[i]) * f, sz = st.z[i] + (st.z[j] - st.z[i]) * f;
@@ -1318,88 +1326,107 @@ public final class CityPlanner {
                 if (!inside(x, z) || wet(x, z)) continue;
                 // CITY-32: the main street's extra width keeps off the water's edge (a cell beside the river paved under its surface)
                 if (Math.abs(l) > dry() && (wet(x + 1, z) || wet(x - 1, z) || wet(x, z + 1) || wet(x, z - 1))) continue;
-                Long c = CityPlan.cell(x, z); // one key shared by the three lookups
-                if (lots.contains(c)) continue;                 // CITY-8: never over a lot already built on
-                int[] old = cells.get(c);
-                if (old == null) cells.put(c, new int[]{Math.abs(k), (int) Math.floor(lev + 0.5)});
-                else if (Math.abs(k) < old[0]) {
-                    old[0] = Math.abs(k);
-                    old[1] = (int) Math.floor(lev + 0.5);
-                }
-                double wt = 1 / Math.pow(1 + Math.abs(l), 2);
-                double[] a = acc.computeIfAbsent(c, q -> new double[2]);
-                a[0] += lev * wt;
-                a[1] += wt;
+                long c = CityPlan.cell(x, z);
+                if (lots.contains(c)) continue;
+                cells.sample(c, Math.abs(k), lev, 1 / Math.pow(1 + Math.abs(l), 2));
             }
         }
-        for (Map.Entry<Long, int[]> e : cells.entrySet()) {
-            double[] a = acc.get(e.getKey());
-            Integer had = streetLevels.get(e.getKey());      // a cell already paved keeps its level (the street laid first wins)
-            e.getValue()[1] = had != null ? had : (int) Math.floor(a[0] / a[1] + 0.5);
+        cells.finishSamples();
+        for (int id = 0; id < cells.size(); id++) {
+            Integer had = streetLevels.get(cells.key(id));
+            cells.level[id] = had != null ? had : cells.average(id);
         }
-        // a lone cell (rounding at a clipped end) with no neighbour in the street is left out
-        cells.keySet().removeIf(c -> { int x = CityPlan.cellX(c), z = CityPlan.cellZ(c); for (int[] d : ROAD_NEIGHBOURS) { long m = CityPlan.cell(x + d[0], z + d[1]); if (cells.containsKey(m) || streetLevels.containsKey(m)) return false; } return true; });
-        if (!p.mut(CityParams.MUT_ROUGH_JOINS)) ramped += rampJoins(cells);
-        if (p.version >= 55 && !spanLevel.isEmpty()) deckApproaches(cells);
-        // only what joins the streets already laid in steps of at most one block is paved (a side street that met another one at a
-        // different height left a pocket behind the meeting): flood from the joining cells (the first street: from its start)
-        Set<Long> reach = new HashSet<>();
-        ArrayDeque<Long> q = new ArrayDeque<>();
-        for (Map.Entry<Long, int[]> e : cells.entrySet()) {
-            long c = e.getKey();
-            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c), lev = e.getValue()[1];
-            boolean seed = plan.street.isEmpty() ? c == CityPlan.cell((int) Math.round(st.x[0]), (int) Math.round(st.z[0])) : false;
-            Integer self = streetLevels.get(c);
-            if (self != null && Math.abs(self - lev) <= 1) seed = true;
-            for (int[] d : ROAD_NEIGHBOURS) { Integer m = streetLevels.get(CityPlan.cell(x + d[0], z + d[1])); if (m != null && Math.abs(m - lev) <= 1) seed = true; }
-            if (seed && reach.add(c)) q.add(c);
-        }
-        if (plan.street.isEmpty() && q.isEmpty()) for (long c : cells.keySet()) { reach.add(c); q.add(c); break; }
-        while (!q.isEmpty()) {
-            long c = q.poll();
-            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c), lev = cells.get(c)[1];
+        // A lone cell at a clipped end with no neighbour in either street is left out.
+        for (int pos = 0; pos < cells.size(); pos++) {
+            int id = cells.order[pos];
+            long c = cells.key(id);
+            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
+            boolean connected = false;
             for (int[] d : ROAD_NEIGHBOURS) {
                 long m = CityPlan.cell(x + d[0], z + d[1]);
-                int[] mv = cells.get(m);
-                if (mv != null && Math.abs(mv[1] - lev) <= 1 && reach.add(m)) q.add(m);
+                if (cells.find(m) >= 0 || streetLevels.containsKey(m)) { connected = true; break; }
+            }
+            cells.live[id] = connected;
+        }
+        if (!p.mut(CityParams.MUT_ROUGH_JOINS)) ramped += rampJoins(cells);
+        if (p.version >= 55 && !spanLevel.isEmpty()) deckApproaches(cells);
+        // Flood from joining cells in the original order. The first street
+        // starts at the first sample, or the first surviving key if clipped.
+        int first = -1;
+        for (int pos = 0; pos < cells.size(); pos++) {
+            int id = cells.order[pos];
+            if (!cells.live[id]) continue;
+            if (first < 0) first = id;
+            long c = cells.key(id);
+            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c), lev = cells.level[id];
+            boolean seed = plan.street.isEmpty() && c == CityPlan.cell((int) Math.round(st.x[0]), (int) Math.round(st.z[0]));
+            Integer self = streetLevels.get(c);
+            if (self != null && Math.abs(self - lev) <= 1) seed = true;
+            for (int[] d : ROAD_NEIGHBOURS) {
+                Integer m = streetLevels.get(CityPlan.cell(x + d[0], z + d[1]));
+                if (m != null && Math.abs(m - lev) <= 1) seed = true;
+            }
+            if (seed) { cells.reached[id] = true; cells.push(id); }
+        }
+        if (plan.street.isEmpty() && cells.empty() && first >= 0) {
+            cells.reached[first] = true;
+            cells.push(first);
+        }
+        int reached = 0;
+        while (!cells.empty()) {
+            if ((reached++ & 2047) == 0) CityPlan.checkpoint();
+            int id = cells.pop();
+            long c = cells.key(id);
+            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c), lev = cells.level[id];
+            for (int[] d : ROAD_NEIGHBOURS) {
+                int m = cells.find(CityPlan.cell(x + d[0], z + d[1]));
+                if (m >= 0 && !cells.reached[m] && Math.abs(cells.level[m] - lev) <= 1) {
+                    cells.reached[m] = true;
+                    cells.push(m);
+                }
             }
         }
-        cells.keySet().retainAll(reach);
+        System.arraycopy(cells.reached, 0, cells.live, 0, cells.size());
         // the street's record ends where its centre stops being paved by it or by a street it joins
         int end = st.n();
         for (int i = 0; i < st.n(); i++) {
             long c = CityPlan.cell((int) Math.round(st.x[i]), (int) Math.round(st.z[i]));
-            if (!cells.containsKey(c) && !streetLevels.containsKey(c)) { end = i; break; }
+            if (cells.find(c) < 0 && !streetLevels.containsKey(c)) { end = i; break; }
         }
-        if (end < 12 || cells.size() < 4 * (2 * hw + 1)) return false;    // nothing worth a street joins
+        if (end < 12 || reached < 4 * (2 * hw + 1)) return false;    // nothing worth a street joins
         if (end < st.n()) {
             st = new CityPlan.Street(st.kind, java.util.Arrays.copyOf(st.x, end), java.util.Arrays.copyOf(st.z, end), java.util.Arrays.copyOf(st.dx, end), java.util.Arrays.copyOf(st.dz, end), java.util.Arrays.copyOf(st.level, end));
             plan.log.add("street cut at sample " + end);
         }
         plan.streets.add(st);
         lastLaid = new HashSet<>();
-        for (Map.Entry<Long, int[]> e : cells.entrySet()) {
-            long c = e.getKey();
-            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c), lev = e.getValue()[1];
-            double l = e.getValue()[0] / 2.0;
+        for (int pos = 0; pos < cells.size(); pos++) {
+            int id = cells.order[pos];
+            if (!cells.live[id]) continue;
+            long c = cells.key(id);
+            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c), lev = cells.level[id];
+            double l = cells.lateral(id);
             if (streetLevels.containsKey(c)) continue;   // a junction: the street laid first keeps its cell and level
             lastLaid.add(c);
             int ground = g(x, z);
             int kind = l <= hw ? 0 : 1;
             String blk = kind == 0 ? roadBlock(x, z) : l <= hw + 0.5 ? "minecraft:smooth_stone" : "minecraft:polished_andesite";
             boolean edge = false;
-            for (int[] d : ROAD_NEIGHBOURS) if (!cells.containsKey(CityPlan.cell(x + d[0], z + d[1])) && !streetLevels.containsKey(CityPlan.cell(x + d[0], z + d[1]))) edge = true;
+            for (int[] d : ROAD_NEIGHBOURS) if (cells.find(CityPlan.cell(x + d[0], z + d[1])) < 0 && !streetLevels.containsKey(CityPlan.cell(x + d[0], z + d[1]))) edge = true;
             for (int y = ground + 1; y < lev; y++) plan.set(x, y, z, edge ? (y <= sea + 1 ? "minecraft:mossy_stone_bricks" : "minecraft:stone_bricks") : "minecraft:dirt");
             plan.set(x, lev, z, blk);
             for (int y = lev + 1; y <= Math.max(ground, lev) + 6; y++) plan.set(x, y, z, CityPlan.AIR);
             putStreet(c, lev);
-            plan.streetKind.put(c, kind);
+            plan.kinds.putValue(c, kind);
             h.put(c, lev);
             fixed.put(c, lev);
             taken.add(c);
         }
         // a rise of one block between neighbours gets a slab on the lower cell (smooth for wheels and tracks)
-        for (long c : cells.keySet()) {
+        for (int pos = 0; pos < cells.size(); pos++) {
+            int id = cells.order[pos];
+            if (!cells.live[id]) continue;
+            long c = cells.key(id);
             Integer lev = streetLevels.get(c);
             if (lev == null) continue;
             int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
@@ -1409,6 +1436,14 @@ public final class CityPlanner {
             }
         }
         return true;
+    }
+
+    private int rampJoins(Map<Long, int[]> map) {
+        roadCells.load(map);
+        int changed = rampJoins(roadCells);
+        int i = 0;
+        for (int[] value : map.values()) value[1] = roadCells.level[i++];
+        return changed;
     }
 
     /** Cells of later streets ramped to the streets they meet ({@link #rampJoins}). */
@@ -1421,40 +1456,45 @@ public final class CityPlanner {
      * two bounds the streets already laid put on it (a cone of one a cell from each of their cells); where those bounds cross (two
      * streets too far apart in height for the room between them) a cell goes between them. Returns the cells changed.
      */
-    private int rampJoins(Map<Long, int[]> cells) {
-        Map<Long, int[]> bound = new HashMap<>();           // cell -> {lowest allowed, highest allowed}
-        ArrayDeque<Long> q = new ArrayDeque<>();
-        for (long c : cells.keySet()) {
-            if (streetLevels.containsKey(c)) continue;          // a junction cell: the street laid first keeps it
+    private int rampJoins(CityRoadCells cells) {
+        int[] low = cells.low, high = cells.high;
+        for (int pos = 0; pos < cells.size(); pos++) {
+            int id = cells.order[pos];
+            long c = cells.key(id);
+            if (!cells.live[id] || streetLevels.containsKey(c)) continue;
             int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
+            boolean bound = false;
             for (int[] d : ROAD_NEIGHBOURS) {
                 Integer m = streetLevels.get(CityPlan.cell(x + d[0], z + d[1]));
                 if (m == null) continue;
-                int[] b = bound.computeIfAbsent(c, k -> new int[]{Integer.MIN_VALUE, Integer.MAX_VALUE});
-                b[0] = Math.max(b[0], m - 1);
-                b[1] = Math.min(b[1], m + 1);
+                low[id] = Math.max(low[id], m - 1);
+                high[id] = Math.min(high[id], m + 1);
+                bound = true;
             }
-            if (bound.containsKey(c)) q.add(c);
+            if (bound) cells.push(id);
         }
-        while (!q.isEmpty()) {
-            long c = q.poll();
-            int[] b = bound.get(c);
+        int steps = 0;
+        while (!cells.empty()) {
+            if ((steps++ & 2047) == 0) CityPlan.checkpoint();
+            int id = cells.pop();
+            long c = cells.key(id);
             int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
             for (int[] d : ROAD_NEIGHBOURS) {
-                long m = CityPlan.cell(x + d[0], z + d[1]);
-                if (!cells.containsKey(m) || streetLevels.containsKey(m)) continue;
-                int[] bm = bound.computeIfAbsent(m, k -> new int[]{Integer.MIN_VALUE, Integer.MAX_VALUE});
+                long key = CityPlan.cell(x + d[0], z + d[1]);
+                int m = cells.find(key);
+                if (m < 0 || streetLevels.containsKey(key)) continue;
                 boolean changed = false;
-                if (b[0] != Integer.MIN_VALUE && b[0] - 1 > bm[0]) { bm[0] = b[0] - 1; changed = true; }
-                if (b[1] != Integer.MAX_VALUE && b[1] + 1 < bm[1]) { bm[1] = b[1] + 1; changed = true; }
-                if (changed) q.add(m);
+                if (low[id] != Integer.MIN_VALUE && low[id] - 1 > low[m]) { low[m] = low[id] - 1; changed = true; }
+                if (high[id] != Integer.MAX_VALUE && high[id] + 1 < high[m]) { high[m] = high[id] + 1; changed = true; }
+                if (changed) cells.push(m);
             }
         }
         int n = 0;
-        for (Map.Entry<Long, int[]> e : bound.entrySet()) {
-            int[] b = e.getValue(), v = cells.get(e.getKey());
-            int lev = b[0] <= b[1] ? Math.max(b[0], Math.min(b[1], v[1])) : Math.max(b[1], Math.min(b[0], v[1]));   // bounds crossed: between them, the steps on both sides as small as the room allows
-            if (lev != v[1]) { v[1] = lev; n++; }
+        for (int id = 0; id < cells.size(); id++) {
+            int old = cells.level[id];
+            int lev = low[id] <= high[id] ? Math.max(low[id], Math.min(high[id], old))
+                    : Math.max(high[id], Math.min(low[id], old));
+            if (lev != old) { cells.level[id] = lev; n++; }
         }
         return n;
     }
@@ -1658,7 +1698,7 @@ public final class CityPlanner {
                 plan.set(x, sqLev, z, etoilePaving(x, z, d, island));
                 for (int y = sqLev + 1; y <= Math.max(ground, sqLev) + 6; y++) plan.set(x, y, z, CityPlan.AIR);
                 putStreet(c, sqLev);
-                plan.streetKind.put(c, 2);                                // the main street's cells in it too (the tram ends at its rim)
+                plan.kinds.putValue(c, 2);                                // the main street's cells in it too (the tram ends at its rim)
                 h.put(c, sqLev);
                 fixed.put(c, sqLev);
                 taken.add(c);
@@ -1680,7 +1720,7 @@ public final class CityPlanner {
             double a = (k + 0.5) * Math.PI / 4;
             int x = (int) Math.round(sqX + Math.cos(a) * (island - 2)), z = (int) Math.round(sqZ + Math.sin(a) * (island - 2));
             long c = CityPlan.cell(x, z);
-            if (!plan.street.containsKey(c) || plan.streetKind.get(c) == 0) continue;
+            if (!plan.street.containsKey(c) || plan.kinds.value(c) == 0) continue;
             for (int y = 1; y <= 4; y++) plan.set(x, sqLev + y, z, "minecraft:polished_blackstone_wall");
             plan.set(x, sqLev + 5, z, "minecraft:lantern[hanging=false]");
             standAside(c);
@@ -1859,13 +1899,15 @@ public final class CityPlanner {
         int[] queue = new int[size * size];
         boolean[] openGround = new boolean[p.radius >= CityParams.TOWN_RADIUS ? size * size : 0];
         for (int k=0; k<openGround.length; k++) {
+            if ((k & 4095) == 0) CityPlan.checkpoint();
             int x=x0+k%size, z=z0+k/size;
             openGround[k]=gapFree(x,z,CityPlan.cell(x,z));
         }
+        boolean[] free = new boolean[dist.length];
         for (int round = 0; laid < cap && round < 3 * cap; round++) {
+            CityPlan.checkpoint();
             // how far each free cell is from a street (8 ways round, through free ground and streets only)
             java.util.Arrays.fill(dist, Integer.MAX_VALUE);
-            boolean[] free = openGround.length == 0 ? new boolean[dist.length] : openGround.clone();
             int head = 0, tail = 0;
             for (long c : plan.street.keySet()) {
                 int i = CityPlan.cellX(c)-x0, j = CityPlan.cellZ(c)-z0;
@@ -1876,7 +1918,7 @@ public final class CityPlanner {
                 else if (openGround.length==0) {
                     int x=x0+k%size, z=z0+k/size;
                     free[k]=gapFree(x,z,CityPlan.cell(x,z));
-                }
+                } else free[k] = openGround[k];
             }
             while (head < tail) {
                 int k = queue[head++], kx = k % size, kz = k / size;
@@ -1969,7 +2011,7 @@ public final class CityPlanner {
                 if (nx < 0 || nz < 0 || nx >= size || nz >= size) continue;
                 int m = nz * size + nx;
                 if (from[m] != -1) continue;
-                if (plan.street.containsKey(CityPlan.cell(x0 + nx, z0 + nz))) { from[m] = k; hit = m; break; }
+                if (streetLevels.containsKey(CityPlan.cell(x0 + nx, z0 + nz))) { from[m] = k; hit = m; break; }
                 // CITY-46 (v51): the patch's farthest point may be a narrow tip (no room for a street's width there): the first
                 // GAP_TIP steps out of it over any free ground (the bay capital's peninsula, its tip between two waters: every round
                 // stopped at its first cell; the street's end over the tip is clipped as any gap street's)
@@ -1998,7 +2040,7 @@ public final class CityPlanner {
     /** CITY-39: a column a gap street may cross or lots may take: inside the edge, dry, no one's ground. */
     private boolean gapFree(int x, int z, long c) {
         if (!inside(x, z) || wet(x, z) || water(x, z)) return false;
-        return !taken.contains(c) && !lots.contains(c) && !plan.rail.contains(c) && !plan.railWorks.contains(c) && !plan.quay.contains(c)
+        return !taken.contains(c) && !lots.contains(c) && !plan.rail.contains(c) && !plan.railWorks.contains(c) && !plan.quayCells.contains(c)
                 && !plan.harbour.contains(c) && !plan.haven.contains(c) && !plan.portQuay.contains(c) && !plan.runway.contains(c);
     }
 
@@ -2062,7 +2104,7 @@ public final class CityPlanner {
             CityPlan.Street st = plan.streets.get(si);
             for (int i = 3; i < st.n() - 3; i++) {
                 long c = CityPlan.cell((int) Math.round(st.x[i]), (int) Math.round(st.z[i]));
-                if (!plan.street.containsKey(c) || plan.bridge.contains(c)) continue;
+                if (!streetLevels.containsKey(c) || plan.bridge.contains(c)) continue;
                 near.add(new double[]{Math.hypot(st.x[i] - tx, st.z[i] - tz), si, i});
             }
         }
@@ -2489,7 +2531,7 @@ public final class CityPlanner {
                         int ground = g(x, z);
                         for (int y = ground + 1; y < lev; y++) plan.set(x, y, z, "minecraft:dirt");
                         for (int y = lev + 1; y <= Math.max(ground, lev) + 6; y++) plan.set(x, y, z, CityPlan.AIR);
-                        h.put(c, lev); fixed.put(c, lev); taken.add(c); lots.add(c);
+                        h.put(c, lev); fixed.put(c, lev); taken.add(c); lots.intern(c);
                     }
                 for (int x = x0 - n - 5; x <= x0 + n + 5; x++)                 // an apron kept clear round it (no street trees or furniture, no garden)
                     for (int z = z0 - n - 5; z <= z0 + n + 5; z++) {
@@ -2541,7 +2583,7 @@ public final class CityPlanner {
             plan.set(x, lev, z, squarePaving(x - x0, z - z0));
             for (int y = lev + 1; y <= Math.max(ground, lev) + 6; y++) plan.set(x, y, z, CityPlan.AIR);
             putStreet(c, lev);
-            plan.streetKind.put(c, 2);
+            plan.kinds.putValue(c, 2);
             h.put(c, lev);
             fixed.put(c, lev);
             taken.add(c);
@@ -2582,7 +2624,7 @@ public final class CityPlanner {
         double off = hw + p.pavement;
         List<double[]> raw = new ArrayList<>();
         raw.add(new double[]{main.x[i], main.z[i]});
-        LongPredicate avoid = plan.street::containsKey;
+        LongPredicate avoid = streetLevels::containsKey;
         raw.addAll(grow(main.x[i] + hx / hl * off, main.z[i] + hz / hl * off, Math.atan2(hz, hx), wx, wz, 40, avoid));
         CityPlan.Street st = raw.size() < 6 ? null : street(1, raw, main.level[i]);
         if (st != null) st = clip(st, hw);
@@ -2628,7 +2670,7 @@ public final class CityPlanner {
                 double l = l2 / 2.0;
                 int x = (int) Math.round(px + nx * l), z = (int) Math.round(pz + nz * l);
                 long c = CityPlan.cell(x, z);
-                if (!inside(x, z) || (plan.street.containsKey(c) && plan.streetKind.get(c) != 3) || navalSea.contains(c)) continue;
+                if (!inside(x, z) || (plan.street.containsKey(c) && plan.kinds.value(c) != 3) || navalSea.contains(c)) continue;
                 if (!sea(x, z) && taken.contains(c) && !plan.harbour.contains(c)) continue;
                 deck.add(new long[]{c, k, Math.abs(l2) >= half ? 1 : 0, l2});
             }
@@ -2667,7 +2709,7 @@ public final class CityPlanner {
                 plan.set(x, lev, z, "minecraft:stone_bricks");
                 for (int y = lev + 1; y <= Math.max(ground, lev) + 4; y++) plan.set(x, y, z, CityPlan.AIR);
             }
-            if (!plan.street.containsKey(c)) { putStreet(c, lev); plan.streetKind.put(c, 3); }
+            if (!plan.street.containsKey(c)) { putStreet(c, lev); plan.kinds.putValue(c, 3); }
             h.put(c, lev);
             fixed.put(c, lev);
             taken.add(c);
@@ -2718,7 +2760,7 @@ public final class CityPlanner {
                     for (int y = lev + 1; y <= Math.max(ground, lev) + 3; y++) plan.set(x, y, z, CityPlan.AIR);
                     boolean ring = Math.abs(x - bx) == 3 || Math.abs(z - bz) == 3;
                     if (ring) plan.set(x, lev + 1, z, "minecraft:stone_brick_wall");
-                    h.put(c, lev); fixed.put(c, lev); taken.add(c); lots.add(c); plan.lots.add(c);
+                    h.put(c, lev); fixed.put(c, lev); taken.add(c); lots.intern(c); plan.lotsCells.add(c);
                     batteryCells.add(c);
                 }
             String dir = compass(dx, dz);
@@ -3103,8 +3145,8 @@ public final class CityPlanner {
             for (int y = Math.min(ground, lev) - (edge ? 3 : 0); y < lev; y++) if (y > ground - (edge ? 4 : 1)) plan.set(x, y, z, edge ? (y <= sea + 1 ? "minecraft:mossy_stone_bricks" : "minecraft:stone_bricks") : "minecraft:dirt");
             plan.set(x, lev, z, edge ? "minecraft:smooth_stone" : pick(x, z, "minecraft:polished_andesite", "minecraft:stone_bricks", "minecraft:polished_andesite", "minecraft:andesite"));
             for (int y = lev + 1; y <= Math.max(ground, lev) + 6; y++) plan.set(x, y, z, CityPlan.AIR);
-            putStreet(c, lev); plan.streetKind.put(c, 1);
-            plan.quay.add(c); plan.portQuay.add(c);
+            putStreet(c, lev); plan.kinds.putValue(c, 1);
+            plan.quayCells.add(c); plan.portQuay.add(c);
             h.put(c, lev); fixed.put(c, lev); taken.add(c); reserved.add(c);
         }
         if (!upper.isEmpty()) quayWall(quay, upper, stairTop, stairSide);
@@ -3163,7 +3205,7 @@ public final class CityPlanner {
         double hx = to[0] - from.x[fi], hz = to[1] - from.z[fi], hl = Math.hypot(hx, hz), off = hw + p.pavement;
         List<double[]> raw = new ArrayList<>();
         raw.add(new double[]{from.x[fi], from.z[fi]});
-        raw.addAll(grow(from.x[fi] + hx / hl * off, from.z[fi] + hz / hl * off, Math.atan2(hz, hx), to[0], to[1], (int) (hl / 3) + 8, plan.street::containsKey));
+        raw.addAll(grow(from.x[fi] + hx / hl * off, from.z[fi] + hz / hl * off, Math.atan2(hz, hx), to[0], to[1], (int) (hl / 3) + 8, streetLevels::containsKey));
         CityPlan.Street st = raw.size() < 6 ? null : street(1, raw, from.level[fi]);
         if (st != null) st = clip(st, hw);
         boolean ok = st != null && lay(st, hw);
@@ -3174,7 +3216,7 @@ public final class CityPlanner {
     /** A street laid within r of (x, z). */
     private boolean streetNear(double x, double z, int r) {
         int ix = (int) Math.round(x), iz = (int) Math.round(z);
-        for (int i = -r; i <= r; i++) for (int j = -r; j <= r; j++) if (i * i + j * j <= r * r && plan.street.containsKey(CityPlan.cell(ix + i, iz + j))) return true;
+        for (int i = -r; i <= r; i++) for (int j = -r; j <= r; j++) if (i * i + j * j <= r * r && streetLevels.containsKey(CityPlan.cell(ix + i, iz + j))) return true;
         return false;
     }
 
@@ -3264,7 +3306,7 @@ public final class CityPlanner {
             boolean edge = Math.abs(l) == PIER_HALF || k == last;
             for (int y = t.ground(x, z) + 1; y < lev; y++) plan.set(x, y, z, edge ? (y <= sea + 1 ? "minecraft:mossy_stone_bricks" : "minecraft:stone_bricks") : "minecraft:cobblestone");
             plan.set(x, lev, z, edge ? "minecraft:smooth_stone" : Math.abs(l) <= 1 ? "minecraft:polished_andesite" : "minecraft:smooth_stone");
-            putStreet(c, lev); plan.streetKind.put(c, 3);
+            putStreet(c, lev); plan.kinds.putValue(c, 3);
             plan.pier.add(c); plan.harbour.add(c); plan.portPiers.add(c);
             h.put(c, lev); fixed.put(c, lev); taken.add(c);
         }
@@ -3747,7 +3789,7 @@ public final class CityPlanner {
                     for (int y = lev + 1; y <= Math.max(ground, lev) + 4; y++) plan.set(x, y, z, CityPlan.AIR);
                     if (side && Math.floorMod(u, 5) == 0) plan.set(x, lev + 1, z, "minecraft:andesite_wall");
                     if (side && Math.floorMod(u, 10) == 5) { plan.set(x, lev + 1, z, "minecraft:andesite_wall"); plan.set(x, lev + 2, z, "minecraft:lantern[hanging=false]"); }
-                    if (!plan.street.containsKey(k)) { putStreet(k, lev); plan.streetKind.put(k, 3); }
+                    if (!plan.street.containsKey(k)) { putStreet(k, lev); plan.kinds.putValue(k, 3); }
                     plan.navalPier.add(k);
                     break;
                 }
@@ -3778,7 +3820,7 @@ public final class CityPlanner {
                     for (int y = ground + 1; y < lev; y++) plan.set(x, y, z, water && y < sea ? "minecraft:mossy_stone_bricks" : "minecraft:stone_bricks");
                     plan.set(x, lev, z, pick(x, z, "minecraft:stone_bricks", "minecraft:polished_andesite", "minecraft:stone_bricks"));
                     for (int y = lev + 1; y <= Math.max(ground, lev) + 4; y++) plan.set(x, y, z, CityPlan.AIR);
-                    if (!plan.street.containsKey(k)) { putStreet(k, lev); plan.streetKind.put(k, 3); }
+                    if (!plan.street.containsKey(k)) { putStreet(k, lev); plan.kinds.putValue(k, 3); }
                 }
             }
             if (water) plan.harbour.add(k);
@@ -4084,7 +4126,7 @@ public final class CityPlanner {
                 int x = (int) Math.round(st.x[i] - st.dz[i] * 2 * side), z = (int) Math.round(st.z[i] + st.dx[i] * 2 * side);
                 long c = CityPlan.cell(x, z);
                 Integer lev = plan.street.get(c);
-                if (lev == null || plan.streetKind.get(c) != 0) continue;
+                if (lev == null || plan.kinds.value(c) != 0) continue;
                 String now = plan.get(x, lev + 1, z);
                 if (now != null && !CityPlan.AIR.equals(now)) continue;
                 plan.set(x, lev + 1, z, "minecraft:rail[shape=" + (alongX ? "east_west" : "north_south") + "]");
@@ -4100,7 +4142,7 @@ public final class CityPlanner {
                 int x = (int) Math.round(st.x[i] - st.dz[i] * l), z = (int) Math.round(st.z[i] + st.dx[i] * l);
                 if (Math.abs(l) == hw + p.pavement) {
                     long c = CityPlan.cell(x, z);
-                    if (plan.streetKind.get(c) == null || plan.streetKind.get(c) != 1 || inMouth(st, i, Integer.signum(l), hw + p.pavement)) continue;
+                    if (plan.kinds.value(c) == null || plan.kinds.value(c) != 1 || inMouth(st, i, Integer.signum(l), hw + p.pavement)) continue;
                     if (plan.get(x, lev0 + 1, z) != null && !CityPlan.AIR.equals(plan.get(x, lev0 + 1, z))) continue;
                     for (int y = lev0 + 1; y <= lev0 + 8; y++) plan.set(x, y, z, "minecraft:polished_blackstone_wall");
                     plan.set(x, lev0 + 9, z, "minecraft:lantern[hanging=false]");
@@ -4218,28 +4260,29 @@ public final class CityPlanner {
 
     /** Rounding, overlapping lateral samples and junctions can pull the final pavement below
      * the profile. Raise affected approach cells before the street reachability pass. */
-    private void deckApproaches(Map<Long, int[]> cells) {
-        ArrayDeque<Long> queue = new ArrayDeque<>();
-        for (Map.Entry<Long, int[]> e : cells.entrySet()) {
-            long c = e.getKey();
-            if (!spanDeck.contains(c) || plan.street.containsKey(c)) continue;
+    private void deckApproaches(CityRoadCells cells) {
+        for (int pos = 0; pos < cells.size(); pos++) {
+            int id = cells.order[pos];
+            long c = cells.key(id);
+            if (!cells.live[id] || !spanDeck.contains(c) || streetLevels.containsKey(c)) continue;
             int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
             if (!t.channel(x, z)) continue;
             int floor = t.water(x, z) + DECK;
-            if (e.getValue()[1] < floor) {
-                e.getValue()[1] = floor;
-                queue.add(c);
+            if (cells.level[id] < floor) {
+                cells.level[id] = floor;
+                cells.push(id);
             }
         }
-        while (!queue.isEmpty()) {
-            long c = queue.poll();
-            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c), floor = cells.get(c)[1] - 1;
+        while (!cells.empty()) {
+            int id = cells.pop();
+            long c = cells.key(id);
+            int x = CityPlan.cellX(c), z = CityPlan.cellZ(c), floor = cells.level[id] - 1;
             for (int[] d : CityAngled.STEP) {
-                long m = CityPlan.cell(x + d[0], z + d[1]);
-                int[] cell = cells.get(m);
-                if (cell == null || cell[1] >= floor || plan.street.containsKey(m)) continue;
-                cell[1] = floor;
-                queue.add(m);
+                long key = CityPlan.cell(x + d[0], z + d[1]);
+                int m = cells.find(key);
+                if (m < 0 || cells.level[m] >= floor || streetLevels.containsKey(key)) continue;
+                cells.level[m] = floor;
+                cells.push(m);
             }
         }
     }
@@ -4895,7 +4938,7 @@ public final class CityPlanner {
         long c = CityPlan.cell(x, z);
         plan.set(x, lev, z, block);
         for (int y = lev + 1; y <= lev + 4; y++) plan.set(x, y, z, CityPlan.AIR);
-        putStreet(c, lev); plan.streetKind.put(c, 3);
+        putStreet(c, lev); plan.kinds.putValue(c, 3);
         plan.marina.add(c); plan.harbour.add(c);
         h.put(c, lev); fixed.put(c, lev); taken.add(c);
     }
@@ -5875,7 +5918,7 @@ public final class CityPlanner {
             double qx = r.x[i] + nx * s * (w + 6), qz = r.z[i] + nz * s * (w + 6);
             boolean near = false;
             int rad = gap / 2 - 2, iqx = (int) Math.round(qx), iqz = (int) Math.round(qz);
-            for (int dx = -rad; dx <= rad && !near; dx++) for (int dz = -rad; dz <= rad && !near; dz++) { long c = CityPlan.cell(iqx + dx, iqz + dz); if (dx * dx + dz * dz <= rad * rad && plan.street.containsKey(c) && !rowCells.contains(c) && plan.streetKind.get(c) != 2) near = true; }
+            for (int dx = -rad; dx <= rad && !near; dx++) for (int dz = -rad; dz <= rad && !near; dz++) { long c = CityPlan.cell(iqx + dx, iqz + dz); if (dx * dx + dz * dz <= rad * rad && plan.street.containsKey(c) && !rowCells.contains(c) && plan.kinds.value(c) != 2) near = true; }
             if (near) continue;
             double x = r.x[i] + nx * s * w, z = r.z[i] + nz * s * w;
             if (!inside(x, z) || wet((int) Math.round(x), (int) Math.round(z))) continue;
@@ -6233,8 +6276,8 @@ public final class CityPlanner {
             plan.set(x, lev, z, edge ? "minecraft:smooth_stone" : green ? "minecraft:grass_block[snowy=false]" : pick(x, z, "minecraft:cobblestone", "minecraft:andesite", "minecraft:cobblestone", "minecraft:stone_bricks"));
             for (int y = lev + 1; y <= Math.max(ground, lev) + 5; y++) plan.set(x, y, z, CityPlan.AIR);
             putStreet(c, lev);
-            plan.streetKind.put(c, 1);
-            plan.quay.add(c);
+            plan.kinds.putValue(c, 1);
+            plan.quayCells.add(c);
             h.put(c, lev); fixed.put(c, lev); taken.add(c);
             int k = Math.floorMod(i, 14);
             if (edge && (k == 3 || k == 10) && furnished.add("b" + i)) plan.set(x, lev + 1, z, "minecraft:polished_blackstone_wall");          // mooring bollard
@@ -6337,7 +6380,7 @@ public final class CityPlanner {
             for (int j = 6; j < q.n() - 6; j++) {
                 double[] gr = wgrad(q.x[j], q.z[j]);
                 int s = gr == null ? 0 : (-q.dz[j] * gr[0] + q.dx[j] * gr[1]) >= 0 ? 1 : -1;
-                Integer k = s == 0 ? null : plan.streetKind.get(CityPlan.cell((int) Math.round(q.x[j] - q.dz[j] * s * (w + 3)), (int) Math.round(q.z[j] + q.dx[j] * s * (w + 3))));
+                Integer k = s == 0 ? null : plan.kinds.value(CityPlan.cell((int) Math.round(q.x[j] - q.dz[j] * s * (w + 3)), (int) Math.round(q.z[j] + q.dx[j] * s * (w + 3))));
                 if (k != null && k == 0) { run++; continue; }
                 if (run > 0) order.add(new Object[]{q, j - 1 - run / 2, s});
                 run = 0;
@@ -6363,11 +6406,11 @@ public final class CityPlanner {
                         double v = f.v(x, z) - reach;            // inland of the quay street's middle
                         if (water(x, z)) { open = true; ws = Math.max(ws, t.water(x, z)); continue; }
                         if (!inside(x, z) || t.blocked(x, z) || lots.contains(c) || spanLevel.containsKey(c)) { ok = false; why = !inside(x, z) ? "edge" : spanLevel.containsKey(c) ? "bridge" : "lot"; break; }
-                        if (plan.street.containsKey(c) && !plan.quay.contains(c)) {
+                        if (plan.street.containsKey(c) && !plan.quayCells.contains(c)) {
                             if (Math.abs(v) <= w + 2) { deck.add(c); continue; }   // the quay street over the mouth
                             ok = false; why = "street"; break;
                         }
-                        if (!plan.quay.contains(c) && (taken.contains(c) || Math.abs(g(x, z) - lev) > 6)) { ok = false; why = "inland"; break; }
+                        if (!plan.quayCells.contains(c) && (taken.contains(c) || Math.abs(g(x, z) - lev) > 6)) { ok = false; why = "inland"; break; }
                         dig.add(c);
                     }
                     if (!ok || !open || dig.size() < width * len / 2) { if (ok) why = "shut"; continue; }
@@ -6383,7 +6426,7 @@ public final class CityPlanner {
                         if (wall) {
                             plan.set(x, lev, z, "minecraft:smooth_stone");
                             if (Math.floorMod(x * 3 + z * 5, 7) == 0) plan.set(x, lev + 1, z, "minecraft:polished_blackstone_wall");
-                            putStreet(c, lev); plan.streetKind.put(c, 1); plan.quay.add(c);
+                            putStreet(c, lev); plan.kinds.putValue(c, 1); plan.quayCells.add(c);
                             taken.add(c); h.put(c, lev); fixed.put(c, lev);
                             continue;
                         }
@@ -6419,7 +6462,7 @@ public final class CityPlanner {
                         int x = CityPlan.cellX(c), z = CityPlan.cellZ(c), l0 = plan.street.get(c);
                         for (int[] d : CityAngled.STEP) { long m = CityPlan.cell(x + d[0], z + d[1]); Integer ml = plan.street.get(m); if (ml != null && Math.abs(ml - l0) <= 1 && seen.add(m)) fq.add(m); }
                     }
-                    if (!seen.isEmpty()) for (long c : new ArrayList<>(plan.street.keySet())) if (!seen.contains(c) && plan.quay.contains(c)) { removeStreet(c); plan.streetKind.remove(c); }
+                    if (!seen.isEmpty()) for (long c : new ArrayList<>(plan.street.keySet())) if (!seen.contains(c) && plan.quayCells.contains(c)) { removeStreet(c); plan.streetKind.remove(c); }
                     plan.log.add("haven " + width + " x " + len + " beside a lane off the quay at " + (int) (q.x[j] - cx) + "," + (int) (q.z[j] - cz));
                     return;
                 }
@@ -6444,11 +6487,11 @@ public final class CityPlanner {
             Integer lev0 = found ? plan.street.get(CityPlan.cell(x, z)) : null;
             // CITY-21 §11 (mc-river-hills, NullPointerException): a quay cell need not be street - a haven's wall, or paving the basin
             // cut off from the streets - and a crane stands only on the quay street
-            if (!found || !plan.quay.contains(CityPlan.cell(x, z)) || lev0 == null) continue;
+            if (!found || !plan.quayCells.contains(CityPlan.cell(x, z)) || lev0 == null) continue;
             boolean ok = true;
             for (int k = -1; k <= 6 && ok; k++) {
                 long jc = CityPlan.cell(x + ex * k, z + ez * k);
-                Integer kind = plan.streetKind.get(jc);
+                Integer kind = plan.kinds.value(jc);
                 if ((k > 0 && (plan.harbour.contains(jc) || !water(x + ex * k, z + ez * k))) || (kind != null && kind != 1 && kind != 3)) ok = false;   // over open water, never over a carriageway
                 if (k <= 0 && plan.get(x + ex * k, lev0 + 1, z + ez * k) != null && !CityPlan.AIR.equals(plan.get(x + ex * k, lev0 + 1, z + ez * k))) ok = false;
             }
@@ -6494,7 +6537,7 @@ public final class CityPlanner {
                     if (pr[0] == x && pr[1] == z) continue;
                     int ddx = x - pr[0], ddz = z - pr[1];
                     if (Math.abs(ddx) == 1 && Math.abs(ddz) == 1) {   // a corner between: the one in the carriageway
-                        Integer k1 = plan.streetKind.get(CityPlan.cell(x, pr[1]));
+                        Integer k1 = plan.kinds.value(CityPlan.cell(x, pr[1]));
                         int mx = k1 != null && k1 == 0 ? x : pr[0], mz = k1 != null && k1 == 0 ? pr[1] : z;
                         if (seen.add(CityPlan.cell(mx, mz))) run.add(new int[]{mx, mz, i});
                     } else if (Math.abs(ddx) + Math.abs(ddz) > 1) { runs.add(run); run = new ArrayList<>(); }
@@ -6507,7 +6550,7 @@ public final class CityPlanner {
                 boolean[] ok = new boolean[r.size()];
                 for (int k = 0; k < r.size(); k++) {
                     long c = CityPlan.cell(r.get(k)[0], r.get(k)[1]);
-                    Integer lev = plan.street.get(c), kind = plan.streetKind.get(c);
+                    Integer lev = plan.street.get(c), kind = plan.kinds.value(c);
                     if (lev == null || kind == null || kind != 0) continue;
                     String now = plan.get(r.get(k)[0], lev + 1, r.get(k)[1]);
                     ok[k] = now == null || CityPlan.AIR.equals(now);
@@ -6541,7 +6584,7 @@ public final class CityPlanner {
                 int x = (int) Math.round(st.x[i] - st.dz[i] * l), z = (int) Math.round(st.z[i] + st.dx[i] * l);
                 long c = CityPlan.cell(x, z);
                 if (Math.abs(l) == w) {
-                    if (plan.streetKind.get(c) == null || plan.streetKind.get(c) != 1) continue;
+                    if (plan.kinds.value(c) == null || plan.kinds.value(c) != 1) continue;
                     if (plan.get(x, lev0 + 1, z) != null && !CityPlan.AIR.equals(plan.get(x, lev0 + 1, z))) continue;
                     for (int y = lev0 + 1; y <= lev0 + 8; y++) plan.set(x, y, z, "minecraft:polished_blackstone_wall");
                     plan.set(x, lev0 + 9, z, "minecraft:lantern[hanging=false]");
@@ -6658,7 +6701,7 @@ public final class CityPlanner {
                 // the city on the far bank: a street on from the bridge, its own quay, side streets
                 List<double[]> raw = new ArrayList<>();
                 raw.add(new double[]{cx + px * u + ex * (landing - 1), cz + pz * u + ez * (landing - 1)});
-                LongPredicate avoid = plan.street::containsKey;
+                LongPredicate avoid = streetLevels::containsKey;
                 for (double[] pt : grow(cx + px * u + ex * landing, cz + pz * u + ez * landing, Math.atan2(ez, ex), Double.NaN, Double.NaN, p.branchSteps, avoid)) raw.add(pt);
                 CityPlan.Street spine = raw.size() < 6 ? null : street(1, raw, lev);
                 if (spine != null) spine = clip(spine, hw);
@@ -6702,7 +6745,7 @@ public final class CityPlanner {
         // dug beside one of them, 14-20 wide
         List<int[]> arms = new ArrayList<>();               // {first, last} u of each street's carriageway there
         for (int u = u0; u <= u1; u++) {
-            Integer k = plan.streetKind.get(CityPlan.cell(cx + px * u + ex * (vq - w - 2), cz + pz * u + ez * (vq - w - 2)));
+            Integer k = plan.kinds.value(CityPlan.cell(cx + px * u + ex * (vq - w - 2), cz + pz * u + ez * (vq - w - 2)));
             if (k == null || k != 0) continue;
             if (!arms.isEmpty() && arms.get(arms.size() - 1)[1] >= u - 1) arms.get(arms.size() - 1)[1] = u;
             else arms.add(new int[]{u, u});
@@ -6758,7 +6801,7 @@ public final class CityPlanner {
                 if (p.version >= 51 && batteryCells.contains(c)) continue;
                 // the quay street over the mouth; and any other carriageway crossing the basin, bridged at its own level (a random
                 // world's haven walled one in, its coping a block over the street)
-                boolean deck = plan.streetKind.containsKey(c) && (v >= vq - w && v <= vq + w || plan.streetKind.get(c) == 0);
+                boolean deck = plan.streetKind.containsKey(c) && (v >= vq - w && v <= vq + w || plan.kinds.value(c) == 0);
                 boolean wall = u == ua || u == ub || v == vEnd;
                 int top = deck ? plan.street.get(c) - 2 : Math.max(g(x, z), lev) + 6;
                 for (int y = floor - 1; y <= top; y++) {
@@ -6770,7 +6813,7 @@ public final class CityPlanner {
                     plan.set(x, lev, z, "minecraft:smooth_stone");
                     if (Math.floorMod(v, 6) == 0) plan.set(x, lev + 1, z, "minecraft:polished_blackstone_wall");
                     taken.add(c); h.put(c, lev); fixed.put(c, lev);
-                    plan.quay.add(c);
+                    plan.quayCells.add(c);
                     continue;
                 }
                 plan.haven.add(c);
@@ -6809,14 +6852,14 @@ public final class CityPlanner {
             if (near[u + R] < 0) continue;
             int v = near[u + R] - 1, x = cx + px * u + ex * v, z = cz + pz * u + ez * v;
             long c = CityPlan.cell(x, z);
-            if (!plan.quay.contains(c) || plan.haven.contains(c)) continue;
+            if (!plan.quayCells.contains(c) || plan.haven.contains(c)) continue;
             Integer lev0 = plan.street.get(c);
             if (lev0 == null) continue;                          // CITY-24: a quay cell taken back since (as cranesAlong, CITY-21 §11)
             int lev = lev0;
             boolean clearJib = true;
             for (int k = -1; k <= 6; k++) {
                 long jc = CityPlan.cell(x + ex * k, z + ez * k);
-                Integer kind = plan.streetKind.get(jc);
+                Integer kind = plan.kinds.value(jc);
                 if ((k > 0 && plan.harbour.contains(jc)) || (kind != null && kind != 1 && kind != 3)) clearJib = false;   // never over a carriageway
             }
             if (!clearJib) continue;
@@ -6984,8 +7027,8 @@ public final class CityPlanner {
                 plan.set(x, lev, z, edge ? "minecraft:smooth_stone" : green ? "minecraft:grass_block[snowy=false]" : pick(x, z, "minecraft:cobblestone", "minecraft:andesite", "minecraft:cobblestone", "minecraft:stone_bricks"));
                 for (int y = lev + 1; y <= Math.max(ground, lev) + 5; y++) plan.set(x, y, z, CityPlan.AIR);
                 putStreet(c, lev);
-                plan.streetKind.put(c, 1);
-                plan.quay.add(c);
+                plan.kinds.putValue(c, 1);
+                plan.quayCells.add(c);
                 h.put(c, lev); fixed.put(c, lev); taken.add(c);
                 int k = Math.floorMod(u, 14);
                 if (edge && k % 7 == 3) plan.set(x, lev + 1, z, "minecraft:polished_blackstone_wall");          // mooring bollard
@@ -7122,7 +7165,7 @@ public final class CityPlanner {
                     else plan.harbour.add(c);
                     continue;
                 }
-                if (plan.street.containsKey(c) && !plan.quay.contains(c)) continue;
+                if (plan.street.containsKey(c) && !plan.quayCells.contains(c)) continue;
                 int kind = Math.abs(l) <= hw ? 0 : 1;
                 plan.set(x, lev, z, kind == 0 ? pick(x, z, "minecraft:stone_bricks", "minecraft:andesite") : "minecraft:polished_andesite");
                 for (int y = lev + 1; y <= lev + 6; y++) plan.set(x, y, z, CityPlan.AIR);
@@ -7134,7 +7177,7 @@ public final class CityPlanner {
                     for (int y = g(x, z) + 1; y < lev; y++) plan.set(x, y, z, "minecraft:stone_bricks");
                 }
                 putStreet(c, lev);
-                plan.streetKind.put(c, kind);
+                plan.kinds.putValue(c, kind);
                 h.put(c, lev); fixed.put(c, lev); taken.add(c);
             }
             if (anyWet && firstWet < 0) firstWet = v;
@@ -7269,7 +7312,9 @@ public final class CityPlanner {
             int i = 6;                                      // i: where the next lot's near edge starts along the street
             String prevType = null;                         // CITY-9: the template last placed on this side (not again next to it)
             Set<String> onStreet = usedOn.computeIfAbsent(st, k -> new HashSet<>());   // CITY-11: and not again along this street if another will do
+            int attempts = 0;
             while (i < st.n() - 6) {
+                if ((attempts++ & 15) == 0) CityPlan.checkpoint();
                 // Short breaks in continuous frontage, including the second infill pass.
                 if (p.version >= 53 && !main && !grand && !landmarksOnly && !navyStreet) {
                     District area = neighbourhood(st, i, s, harbour);
@@ -7458,7 +7503,7 @@ public final class CityPlanner {
     private double huntR;
 
     /** Cells of the turned houses (CITY-8): they stand wall to wall with each other, a gap of one to the compass lots. */
-    private final CityCellSet angledLots = new CityCellSet();
+    private final CityColumns angledLots = new CityColumns();
 
     // No pavement or lot changes until angledLot accepts a front. Reuse
     // column facts across its slides, pushbacks, width and depth retries.
@@ -7476,7 +7521,7 @@ public final class CityPlanner {
         int i = trialIndex(key);
         if (trialFlags[i] == 0 || trialKey[i] != key) {
             boolean road = streetLevels.containsKey(key);
-            boolean side = (road && plan.streetKind.get(key) != 0) || angledLots.contains(key);
+            boolean side = (road && plan.kinds.value(key) != 0) || angledLots.contains(key);
             trialFlags[i] = (byte)(1 | (road ? 2 : 0) | (side ? 4 : 0));
             trialKey[i] = key;
         }
@@ -7488,7 +7533,7 @@ public final class CityPlanner {
         int flags = trialFacts(key);
         if ((flags & 8) == 0) {
             String reason = !inside(x, z) ? "edge" : lotWet(x, z) ? "wet" : lots.contains(key) ? "lot"
-                    : taken.contains(key) ? ((flags & 2) != 0 ? "street" + plan.streetKind.get(key) : "taken") : null;
+                    : taken.contains(key) ? ((flags & 2) != 0 ? "street" + plan.kinds.value(key) : "taken") : null;
             trialBlocker[i] = reason;
             if (reason == null) trialGround[i] = g(x, z);
             trialFlags[i] |= 8;
@@ -7585,10 +7630,7 @@ public final class CityPlanner {
      * along the street, 0 when none fits.
      */
     private int angledLot(CityPlan.Street st, int i, int s, int hw, boolean main, boolean harbour, boolean infill) {
-        if ((++lotAttempts & 15) == 0) {
-            Runnable checkpoint = CityPlan.WORKER.get();
-            if (checkpoint != null) checkpoint.run();
-        }
+        if ((++lotAttempts & 7) == 0) CityPlan.checkpoint();
         java.util.Arrays.fill(trialFlags, (byte)0);
         hw = half(st, hw);                                       // CITY-32
         int w = hw + p.pavement;
@@ -7601,9 +7643,14 @@ public final class CityPlanner {
                 if (lots.contains(c) || streetLevels.containsKey(c)) break;
                 run++;
             }
-        int[] fit = infill && run >= 4 ? new int[]{run, run - 1, Math.max(4, run - 2), 4} : null;
+        boolean fit = infill && run >= 4;
         for (int attempt = 0; attempt < (infill ? 4 : 2); attempt++) {
-            int width = fit != null ? fit[attempt] : attempt >= 2 ? 5 + rng.nextInt(2) : (harbour ? 8 : main ? 7 : 6) + rng.nextInt(3);
+            int width = fit ? switch (attempt) {
+                case 0 -> run;
+                case 1 -> run - 1;
+                case 2 -> Math.max(4, run - 2);
+                default -> 4;
+            } : attempt >= 2 ? 5 + rng.nextInt(2) : (harbour ? 8 : main ? 7 : 6) + rng.nextInt(3);
             int depth = 11 + rng.nextInt(3);
             int ci = i + width / 2;
             if (ci >= st.n() - 6) return 0;
@@ -7712,7 +7759,7 @@ public final class CityPlanner {
                     for (int[] d : CityAngled.STEP) if (!cells.contains(CityPlan.cell(x + d[0], z + d[1]))) edge = true;
                     for (int y = ground + 1; y < floor - 1; y++) plan.set(x, y, z, edge ? "minecraft:stone_bricks" : "minecraft:dirt");
                     for (int y = floor; y <= Math.max(ground, floor) + 2; y++) plan.set(x, y, z, CityPlan.AIR);
-                    h.put(c, floor - 1); fixed.put(c, floor - 1); taken.add(c); lots.add(c); plan.lots.add(c); angledLots.add(c);
+                    h.put(c, floor - 1); fixed.put(c, floor - 1); taken.add(c); lots.intern(c); plan.lotsCells.add(c); angledLots.intern(c);
                 }
                 CityAngled.Design dz0 = design(width, st, ci, main, harbour, s);
                 int height = CityAngled.build(plan, f, cells, floor, facing, dx, dz, dz0);
@@ -7921,7 +7968,7 @@ public final class CityPlanner {
                         int x = CityPlan.cellX(c), z = CityPlan.cellZ(c), ground = g(x, z);
                         for (int y = ground + 1; y < floor - 1; y++) plan.set(x, y, z, "minecraft:stone_bricks");
                         for (int y = floor; y <= Math.max(ground, floor) + 2; y++) plan.set(x, y, z, CityPlan.AIR);
-                        h.put(c, floor - 1); fixed.put(c, floor - 1); taken.add(c); lots.add(c); plan.lots.add(c);
+                        h.put(c, floor - 1); fixed.put(c, floor - 1); taken.add(c); lots.intern(c); plan.lotsCells.add(c);
                     }
                     String[] pal = CityAngled.PALETTES[palOrder[0] == 7 ? 0 : palOrder[0]];
                     String spireRoof = new String[]{"minecraft:deepslate_tiles", "minecraft:waxed_oxidized_copper", "minecraft:waxed_oxidized_copper", "minecraft:polished_blackstone_bricks"}[province];
@@ -7980,7 +8027,7 @@ public final class CityPlanner {
         plan.set(x, lev, z, "minecraft:polished_andesite");
         for (int y = lev + 1; y <= Math.max(ground, lev) + 4; y++) plan.set(x, y, z, CityPlan.AIR);
         putStreet(c, lev);
-        plan.streetKind.put(c, 1);
+        plan.kinds.putValue(c, 1);
         h.put(c, lev);
         fixed.put(c, lev);
         taken.add(c);
@@ -8036,8 +8083,8 @@ public final class CityPlanner {
                 h.put(c, floor - 1);
                 fixed.put(c, floor - 1);
                 taken.add(c);
-                lots.add(c);
-                plan.lots.add(c);
+                lots.intern(c);
+                plan.lotsCells.add(c);
             }
     }
 
@@ -8074,13 +8121,16 @@ public final class CityPlanner {
         // free ground was pulled to the street or lot and the hill beyond stood as it lay, its face open 20 and more high
         int radius = gradedGround ? Math.max(p.blendRadius, p.gradeBlend) : p.blendRadius;
         int fillMax = gradedGround ? Integer.MAX_VALUE : p.blendFill, cutMax = gradedGround ? Integer.MAX_VALUE : p.blendCut;
+        int scanned = 0;
         for (Map.Entry<Long, Integer> e : fixed.entrySet()) {
+            if ((scanned++ & 2047) == 0) CityPlan.checkpoint();
             BlendCell seed = new BlendCell(e.getKey(), 0, e.getValue(), e.getValue());
             field.put(e.getKey(), seed);
             nearby[(CityPlan.cellX(seed.cell) & (side - 1)) * side + (CityPlan.cellZ(seed.cell) & (side - 1))] = seed;
             q.add(seed);
         }
         while (!q.isEmpty()) {
+            if ((scanned++ & 2047) == 0) CityPlan.checkpoint();
             BlendCell c = q.poll();
             if (c.distance >= radius) continue;
             int x = CityPlan.cellX(c.cell), z = CityPlan.cellZ(c.cell);
@@ -8175,7 +8225,7 @@ public final class CityPlanner {
                 if (res && (p.version < 41 || inside(x, z))) return false;
                 if (Math.hypot(x - cx, z - cz) > r - 1 || (res ? t.wet(x, z) : wet(x, z)) || lots.contains(c)) return false;
                 if ((fixed.containsKey(c) || taken.contains(c)) && !cornerPaved.contains(c)) return false;   // a corner's paving: walled on the water's side too
-                if (streetLevels.containsKey(c) || plan.harbour.contains(c) || plan.quay.contains(c) || plan.haven.contains(c) || plan.bridge.contains(c) || plan.pier.contains(c)
+                if (streetLevels.containsKey(c) || plan.harbour.contains(c) || plan.quayCells.contains(c) || plan.haven.contains(c) || plan.bridge.contains(c) || plan.pier.contains(c)
                         || plan.navalPier.contains(c) || plan.moorings.contains(c) || plan.dock.contains(c) || plan.slipway.contains(c) || plan.breakwater.contains(c) || plan.monument.contains(c)) return false;
                 int l = level(x, z);
                 for (int y = l + 1; y <= l + 3; y++) { String b = plan.get(x, y, z); if (b != null && !CityPlan.AIR.equals(b)) return false; }   // something stands on it
@@ -8261,7 +8311,7 @@ public final class CityPlanner {
     /** A column of the town no street, lot or work stands on (its ground is its own). */
     private boolean stepFree(int x, int z, long c) {
         return inside(x, z) && Math.hypot(x - cx, z - cz) <= p.radius && !streetLevels.containsKey(c) && !lots.contains(c) && !(t.wet(x, z) && !plan.ponds.contains(c)) && !fixed.containsKey(c)
-                && !plan.harbour.contains(c) && !plan.quay.contains(c) && !plan.haven.contains(c) && !plan.naval.contains(c) && !plan.bridge.contains(c) && !plan.monument.contains(c) && !fortZone.contains(c)
+                && !plan.harbour.contains(c) && !plan.quayCells.contains(c) && !plan.haven.contains(c) && !plan.naval.contains(c) && !plan.bridge.contains(c) && !plan.monument.contains(c) && !fortZone.contains(c)
                 && !stationZone.contains(c) && !airportZone.contains(c);
     }
 
@@ -8309,15 +8359,18 @@ public final class CityPlanner {
         if (p.mut(CityParams.MUT_PLAIN_GROUNDS)) return 0;
         Map<Long, Integer> d = new HashMap<>();
         ArrayDeque<Long> q = new ArrayDeque<>();
-        for (long c : lots) {
+        int scanned = 0;
+        for (long c : lots.asSet(CityPlan.WORKER.get())) {
+            if ((scanned++ & 2047) == 0) CityPlan.checkpoint();
             int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
-            for (int[] dd : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) { long m = CityPlan.cell(x + dd[0], z + dd[1]); if (gardenFree(m) && !d.containsKey(m)) { d.put(m, 1); q.add(m); } }
+            for (int[] dd : ROAD_NEIGHBOURS) { long m = CityPlan.cell(x + dd[0], z + dd[1]); if (gardenFree(m) && !d.containsKey(m)) { d.put(m, 1); q.add(m); } }
         }
         while (!q.isEmpty()) {
+            if ((scanned++ & 2047) == 0) CityPlan.checkpoint();
             long c = q.poll();
             if (d.get(c) >= 7) continue;
             int x = CityPlan.cellX(c), z = CityPlan.cellZ(c);
-            for (int[] dd : new int[][]{{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) { long m = CityPlan.cell(x + dd[0], z + dd[1]); if (gardenFree(m) && !d.containsKey(m)) { d.put(m, d.get(c) + 1); q.add(m); } }
+            for (int[] dd : ROAD_NEIGHBOURS) { long m = CityPlan.cell(x + dd[0], z + dd[1]); if (gardenFree(m) && !d.containsKey(m)) { d.put(m, d.get(c) + 1); q.add(m); } }
         }
         int planted = 0;
         String[] flowers = {"minecraft:red_tulip", "minecraft:orange_tulip", "minecraft:white_tulip", "minecraft:pink_tulip", "minecraft:cornflower", "minecraft:oxeye_daisy", "minecraft:poppy", "minecraft:dandelion"};
@@ -8379,7 +8432,7 @@ public final class CityPlanner {
                 int x = (int) Math.round(st.x[i] - st.dz[i] * s * off), z = (int) Math.round(st.z[i] + st.dx[i] * s * off);
                 long c = CityPlan.cell(x, z);
                 Integer lev = streetLevels.get(c);
-                if (lev == null || plan.streetKind.get(c) != 1 || inMouth(st, i, s, off)) continue;
+                if (lev == null || plan.kinds.value(c) != 1 || inMouth(st, i, s, off)) continue;
                 if (!CityPlan.AIR.equals(plan.get(x, lev + 1, z)) && plan.get(x, lev + 1, z) != null) continue;
                 // CITY-15 (audit: 20 street doors with a lamp post right before them): never beside a door
                 boolean door = false;
@@ -8402,30 +8455,31 @@ public final class CityPlanner {
      */
     private int joins() {
         int n = 0;
-        Set<Long> houses = new HashSet<>();                    // every house's and landmark's ground (a landmark's cells are not lots)
+        CityColumns.SetView houses = new CityColumns.SetView(); // every house's and landmark's ground (a landmark's cells are not lots)
         for (CityPlan.House hs : plan.houses) {
             if (hs.cells != null) houses.addAll(hs.cells);
             else for (int x = hs.rect[0]; x <= hs.rect[2]; x++) for (int z = hs.rect[1]; z <= hs.rect[3]; z++) houses.add(CityPlan.cell(x, z));
         }
         for (int round = 0; round < 4; round++) {          // a few rounds: a paved pocket may close the next one, never far
             Map<Long, Integer> add = new HashMap<>();
-            for (Map.Entry<Long, Integer> e : new ArrayList<>(plan.street.entrySet())) {
+            int scanned = 0;
+            for (Map.Entry<Long, Integer> e : plan.street.entrySet()) {
+                if ((scanned++ & 511) == 0) CityPlan.checkpoint();
                 int x = CityPlan.cellX(e.getKey()), z = CityPlan.cellZ(e.getKey());
                 for (int[] d : CityAngled.STEP) {
                     int qx = x + d[0], qz = z + d[1];
                     long q = CityPlan.cell(qx, qz);
                     if (add.containsKey(q) || fixed.containsKey(q) || lots.contains(q) || houses.contains(q) || !inside(qx, qz) || wet(qx, qz) || fortZone.contains(q) || plan.ponds.contains(q)) continue;
                     if (taken.contains(q) && built(qx, qz, e.getValue())) continue;   // set aside and used (a tree, a monument); set aside and left empty: paved
-                    List<Integer> streets = new ArrayList<>();
+                    int streets = 0, lo = Integer.MAX_VALUE, hi = Integer.MIN_VALUE;
                     int lotAbove = 0;
                     for (int[] d2 : CityAngled.STEP) {
                         long m = CityPlan.cell(qx + d2[0], qz + d2[1]);
                         Integer sl = streetLevels.get(m);
-                        if (sl != null) streets.add(sl);
+                        if (sl != null) { streets++; lo = Math.min(lo, sl); hi = Math.max(hi, sl); }
                         else if (lots.contains(m)) { Integer fl = fixed.get(m); if (fl != null) lotAbove = Math.max(lotAbove, fl); }
                     }
-                    if (streets.isEmpty()) continue;
-                    int lo = java.util.Collections.min(streets), hi = java.util.Collections.max(streets);
+                    if (streets == 0) continue;
                     // the middle of its neighbours where that is a step of one either way, else level with the lower one (always joined
                     // to a street it touches; the higher side stands over it on a masonry face)
                     int lev = hi - lo <= 2 ? (lo + hi) / 2 : lo;
@@ -8434,7 +8488,7 @@ public final class CityPlanner {
                     // street's stepped edge stay graded ground: paving them only made the next notch, round after round)
                     boolean slot = (streetLevels.containsKey(CityPlan.cell(qx + 1, qz)) && streetLevels.containsKey(CityPlan.cell(qx - 1, qz)))
                             || (streetLevels.containsKey(CityPlan.cell(qx, qz + 1)) && streetLevels.containsKey(CityPlan.cell(qx, qz - 1)));
-                    boolean corner = streets.size() >= 2 && hi != lo;
+                    boolean corner = streets >= 2 && hi != lo;
                     boolean strip = lotAbove > lo;
                     if (!slot && !corner && !strip) continue;
                     if (gr - lev > p.blendCut || lev - gr > p.blendFill) continue;   // a deep hole or a tower of fill: left to the grading
@@ -8489,7 +8543,7 @@ public final class CityPlanner {
             long c = e.getKey();
             int x = CityPlan.cellX(c), z = CityPlan.cellZ(c), top = e.getValue();
             if (!worked(x, z) || t.wet(x, z)) continue;
-            Integer kind = plan.streetKind.get(c);
+            Integer kind = plan.kinds.value(c);
             int lowest = top;
             for (int[] d : CityAngled.STEP) {
                 int qx = x + d[0], qz = z + d[1];
@@ -8531,7 +8585,7 @@ public final class CityPlanner {
         if (spansAsBefore()) return true;
         for (int l = -w; l <= w; l++) {
             int x = (int) Math.round(st.x[i] - st.dz[i] * l), z = (int) Math.round(st.z[i] + st.dx[i] * l);
-            Integer kind = plan.streetKind.get(CityPlan.cell(x, z));
+            Integer kind = plan.kinds.value(CityPlan.cell(x, z));
             if (Math.abs(l) == w) {
                 if (kind == null || kind != 1 || inMouth(st, i, Integer.signum(l), w)) return false;   // CITY-46: no mast in a street's mouth
                 String b = plan.get(x, lev0 + 1, z);

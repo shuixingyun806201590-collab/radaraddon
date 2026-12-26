@@ -200,7 +200,7 @@ final class CityAngled {
             // as the CITY-7 shopfronts (a closed top trapdoor is a flat plate whatever its facing)
             if (edge && face == 0 && dz.ground == SHOP && !corner) {
                 int ax = x + STEP[facing][0], az = z + STEP[facing][1];
-                Integer k = plan.streetKind.get(CityPlan.cell(ax, az));
+                Integer k = plan.kinds.value(CityPlan.cell(ax, az));
                 if (!cells.contains(CityPlan.cell(ax, az)) && (k == null || k == 1)) {
                     String[][] stripes = {{"white", "red"}, {"white", "green"}, {"white", "blue"}, {"yellow", "brown"}, {"white", "orange"}};
                     String[] col = stripes[Math.floorMod(dz.palette + dz.wood, stripes.length)];
@@ -210,7 +210,7 @@ final class CityAngled {
             }
             if (isDoor && dz.ground == PORCH) {
                 int ax = x + STEP[facing][0], az = z + STEP[facing][1];
-                Integer k = plan.streetKind.get(CityPlan.cell(ax, az));
+                Integer k = plan.kinds.value(CityPlan.cell(ax, az));
                 if (k != null && k == 1) plan.set(ax, floor + 2, az, "minecraft:" + WOODS[dz.wood] + "_slab[type=top]");
             }
             int y0 = floor + eaves;

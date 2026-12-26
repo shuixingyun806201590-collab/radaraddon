@@ -178,7 +178,7 @@ final class CampaignCityFarWork {
 
     /** Reads the same real columns as the near-city path. Returns true only after the entire rectangle is captured. */
     boolean snapshot(ServerLevel level, CampaignCityWork work) {
-        int slices = CityReadyWindow.slices(construction && CampaignConstruction.moreCityWork()
+        int slices = CityPlanningSlice.heapPressure() >= 2 ? 1 : CityReadyWindow.slices(construction && CampaignConstruction.moreCityWork()
                 && CampaignConstruction.spareConstruction(level));
         for (int step = 0; ; step++) {
             int before = work.snapX;

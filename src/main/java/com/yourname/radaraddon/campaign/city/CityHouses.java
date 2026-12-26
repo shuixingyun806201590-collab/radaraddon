@@ -119,7 +119,7 @@ final class CityHouses {
         for (int i = 0; i < c.length; i += 4) {
             if (c[i + 2] >= l.d) continue;                  // CITY-7: a lot cut back to fit the block keeps its building, not all its yard
             int x = l.x(c[i], c[i + 2]), z = l.z(c[i], c[i + 2]);
-            Integer kind = plan.streetKind.get(CityPlan.cell(x, z));
+            Integer kind = plan.kinds.value(CityPlan.cell(x, z));
             if (kind != null && kind != 1 && kind != 3) continue;   // a step, sill or eave never reaches over a carriageway or the square
             String st = CityTemplates.turn(CityTemplates.state(c[i + 3]), noTurn ? 0 : facing);
             l.set(plan, c[i], c[i + 1], c[i + 2], colour == null ? st : colour.apply(st));
@@ -146,7 +146,7 @@ final class CityHouses {
             int[] c = p.at.get(i);
             if (c[2] >= l.d) continue;
             int x = l.x(c[0], c[2]), z = l.z(c[0], c[2]);
-            Integer kind = plan.streetKind.get(CityPlan.cell(x, z));
+            Integer kind = plan.kinds.value(CityPlan.cell(x, z));
             if (kind != null && kind != 1 && kind != 3) continue;
             String st = CityTemplates.turn(p.states.get(i), noTurn ? 0 : facing);
             l.set(plan, c[0], c[1], c[2], colour == null ? st : colour.apply(st));
