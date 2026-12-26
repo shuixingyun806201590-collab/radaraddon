@@ -7,6 +7,7 @@ import com.yourname.radaraddon.client.display.PeriscopeFeedCapture;
 import com.yourname.radaraddon.client.display.RcwsFeedCapture;
 import com.yourname.radaraddon.client.display.WingmanEoFeedCapture;
 import com.yourname.radaraddon.client.observer.ObserverController;
+import com.yourname.radaraddon.client.director.DirectorClient;
 import net.minecraft.client.Minecraft;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
@@ -22,6 +23,7 @@ public final class CameraOwnership {
 
     /** Another camera holds the view, so the observer may not start (and ends if one takes over). */
     public static boolean observerBlocked() {
+        if (DirectorClient.ownsCamera()) return true;
         return LaserPodClientController.isActive() || MissileChaseCamController.isActive()
                 || PeriscopeClientController.isActive || CarrierTacticalController.active
                 || DesignatorRtsHudRenderer.rtsModeActive || RtsHudRenderer.rtsModeActive
@@ -39,6 +41,7 @@ public final class CameraOwnership {
 
     /** No other camera view is in charge of B (the head-track HUD and sonar are not cameras: flying needs them). */
     public static boolean weaponCamFree(Minecraft mc) {
+        if (DirectorClient.ownsCamera()) return false;
         return mc.screen == null
                 && !ObserverController.active()
                 && !LaserPodClientController.isActive()
@@ -51,6 +54,7 @@ public final class CameraOwnership {
 
     /** A detached world camera is live: VS must not pin the camera back to the player's seat. */
     public static boolean detachedWorldCamera() {
+        if (DirectorClient.ownsCamera()) return true;
         if (com.yourname.radaraddon.testflight.craft.client.CraftClient.ownsView()) return true;
         if (ObserverController.active()) return true;
         if (com.yourname.radaraddon.client.vehcam.VehicleChaseCam.active()) return true;   // CAM-1 ground-vehicle third person

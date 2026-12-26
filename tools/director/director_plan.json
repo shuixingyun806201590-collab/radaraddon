@@ -1,0 +1,213 @@
+{
+  "schemaVersion": 2,
+  "takeId": "take_v2_sample",
+  "output": {
+    "width": 1920,
+    "height": 1080,
+    "fps": 30,
+    "audio": true,
+    "subtitles": false
+  },
+  "cameras": [
+    {
+      "archetype": "lineup_flyby",
+      "dollyStart": [
+        -12.0,
+        74.35,
+        -0.8
+      ],
+      "dollyEnd": [
+        12.0,
+        74.9,
+        -0.8
+      ],
+      "lookAt": [
+        0.0,
+        73.3,
+        3.2
+      ],
+      "fov": 68,
+      "rollDeg": -3.5,
+      "smoothTauSec": 0.14,
+      "camId": "cam_01_lineup_flyby",
+      "avoidOcclusion": true
+    },
+    {
+      "archetype": "lineup_flyby",
+      "dollyStart": [
+        -14.0,
+        67.35,
+        8.0
+      ],
+      "dollyEnd": [
+        16.0,
+        67.9,
+        8.0
+      ],
+      "lookAt": [
+        1.0,
+        66.3,
+        12.0
+      ],
+      "fov": 68,
+      "rollDeg": -3.5,
+      "smoothTauSec": 0.14,
+      "camId": "cam_02_lineup_flyby",
+      "avoidOcclusion": true
+    },
+    {
+      "archetype": "lead_chase_dutch",
+      "followEntity": "ship_102",
+      "lookAtEntity": "ship_102",
+      "lookAt": [
+        0,
+        72,
+        24.16
+      ],
+      "localOffset": [
+        8,
+        2,
+        14
+      ],
+      "fov": 63,
+      "rollDeg": 6,
+      "smoothTauSec": 0.15,
+      "camId": "cam_03_lead_chase_dutch",
+      "avoidOcclusion": true
+    },
+    {
+      "archetype": "intent_closeup",
+      "followEntity": "ship_55",
+      "lookAtEntity": "ship_55",
+      "lookAt": [
+        10,
+        72,
+        126
+      ],
+      "localOffset": [
+        6.5,
+        1.2,
+        11
+      ],
+      "fov": 52,
+      "rollDeg": 0,
+      "smoothTauSec": 0.22,
+      "camId": "cam_04_intent_closeup",
+      "avoidOcclusion": true
+    },
+    {
+      "archetype": "cpa_whip_pass",
+      "anchor": [
+        8.0,
+        72.65,
+        126.0
+      ],
+      "lookAt": [
+        0,
+        72,
+        126
+      ],
+      "lookAtEntity": "ship_102",
+      "fov": 76,
+      "smoothTauSec": 0.08,
+      "camId": "cam_05_cpa_whip_pass",
+      "avoidOcclusion": true
+    },
+    {
+      "archetype": "projectile_bridge",
+      "followEntity": "proj_9",
+      "lookAtEntity": "proj_9",
+      "lookAt": [
+        0,
+        72,
+        168
+      ],
+      "localOffset": [
+        1.8,
+        1.1,
+        -4.5
+      ],
+      "fov": 66,
+      "rollDeg": 0,
+      "smoothTauSec": 0.09,
+      "camId": "cam_06_projectile_bridge",
+      "avoidOcclusion": true
+    },
+    {
+      "archetype": "aftermath_pullback",
+      "dollyStart": [
+        14,
+        89.45,
+        235
+      ],
+      "dollyEnd": [
+        49,
+        118.45,
+        283
+      ],
+      "lookAt": [
+        0,
+        72.45,
+        216
+      ],
+      "fov": 58,
+      "smoothTauSec": 0.25,
+      "camId": "cam_07_aftermath_pullback",
+      "avoidOcclusion": true
+    }
+  ],
+  "timeline": [
+    {
+      "camId": "cam_01_lineup_flyby",
+      "startTick": 0,
+      "endTick": 65,
+      "speed": 1,
+      "pacingTag": "quiet_build",
+      "fadeInSec": 0.35
+    },
+    {
+      "camId": "cam_02_lineup_flyby",
+      "startTick": 74,
+      "endTick": 154,
+      "speed": 1,
+      "pacingTag": "quiet_build"
+    },
+    {
+      "camId": "cam_03_lead_chase_dutch",
+      "startTick": 184,
+      "endTick": 248,
+      "speed": 1,
+      "pacingTag": "whip_cut"
+    },
+    {
+      "camId": "cam_04_intent_closeup",
+      "startTick": 298,
+      "endTick": 358,
+      "speed": 1,
+      "pacingTag": "quiet_build"
+    },
+    {
+      "camId": "cam_05_cpa_whip_pass",
+      "startTick": 404,
+      "endTick": 444,
+      "speed": 1,
+      "pacingTag": "whip_cut"
+    },
+    {
+      "camId": "cam_06_projectile_bridge",
+      "startTick": 504,
+      "endTick": 530,
+      "speed": 0.85,
+      "pacingTag": "whip_cut"
+    },
+    {
+      "camId": "cam_07_aftermath_pullback",
+      "startTick": 552,
+      "endTick": 627,
+      "speed": 1,
+      "pacingTag": "impact_hold",
+      "fadeOutSec": 0.5
+    }
+  ],
+  "targetDurationSec": 20.7294
+}

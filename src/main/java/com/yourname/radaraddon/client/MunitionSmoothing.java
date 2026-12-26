@@ -171,6 +171,12 @@ public final class MunitionSmoothing {
                 || (e instanceof Projectile && MunitionDisplay.tracked(e.getUUID()));
     }
 
+    /** Read the last presentation without advancing rack animation or querying any carrier. */
+    public static Vec3 recordedPosition(Entity e) {
+        var t = TRACKS.get(e);
+        return t != null && t.drawable ? new Vec3(t.drawX, t.drawY, t.drawZ) : e.position();
+    }
+
     /** Includes the carrier-frame departure and works for both the renderer and the moving sound source. */
     public static Vec3 drawPosition(Entity e, float partial) {
         Vec3 managed=MunitionDisplay.soundPosition(e.getUUID(),partial);

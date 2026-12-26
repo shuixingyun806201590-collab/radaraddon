@@ -24,6 +24,8 @@
 !/art/
 
 /tools/*
+!/tools/director/
+/tools/director/**/__pycache__/
 !/tools/ai/
 !/tools/seal/
 !/tools/probe/

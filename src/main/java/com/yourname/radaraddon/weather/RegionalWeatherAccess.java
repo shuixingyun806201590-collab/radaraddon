@@ -30,8 +30,22 @@ public final class RegionalWeatherAccess {
   return level instanceof ServerLevel server && com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(server) && WeatherConfig.server();
  }
  public static void clientAtmosphere(float rain,float thunder){rainBefore=rainNow;thunderBefore=thunderNow;rainNow+=(rain-rainNow)*.15f;thunderNow+=(thunder-thunderNow)*.15f;}
- public static float clientRain(Level level,float partial){return level==clientWorld&&clientEnabled?rainBefore+(rainNow-rainBefore)*Math.max(0,Math.min(1,partial)):Float.NaN;}
- public static float clientThunder(Level level,float partial){return level==clientWorld&&clientEnabled?thunderBefore+(thunderNow-thunderBefore)*Math.max(0,Math.min(1,partial)):Float.NaN;}
+ // Render-only director preview. Keep both the regional timeline and vanilla interpolation untouched.
+ private static Level previewWorld;
+ private static float previewRain,previewThunder;
+ public static void previewFrame(Level level,float rain,float thunder){
+  previewWorld=level;
+  previewRain=rain;
+  previewThunder=thunder;
+ }
+ public static float clientRain(Level level,float partial){
+  if(level!=null&&level==previewWorld)return previewRain;
+  return level==clientWorld&&clientEnabled?rainBefore+(rainNow-rainBefore)*Math.max(0,Math.min(1,partial)):Float.NaN;
+ }
+ public static float clientThunder(Level level,float partial){
+  if(level!=null&&level==previewWorld)return previewThunder;
+  return level==clientWorld&&clientEnabled?thunderBefore+(thunderNow-thunderBefore)*Math.max(0,Math.min(1,partial)):Float.NaN;
+ }
  public static LevelChunk loaded(Level level,int x,int z){
   if(level instanceof ServerLevel server)return server.getChunkSource().getChunkNow(x>>4,z>>4);
   if(level==clientWorld){var chunk=level.getChunkSource().getChunk(x>>4,z>>4,ChunkStatus.FULL,false);return chunk instanceof LevelChunk full?full:null;}

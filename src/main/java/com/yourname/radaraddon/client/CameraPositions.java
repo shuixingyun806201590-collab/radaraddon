@@ -18,6 +18,11 @@ public final class CameraPositions {
 
     private CameraPositions() {}
 
+    /** Fast path for the director. Camera.setPosition is widened by the mod's access transformer. */
+    public static void setDirector(Camera camera, Vec3 at) {
+        camera.setPosition(at.x, at.y, at.z);
+    }
+
     public static void set(Camera camera, Vec3 at) throws ReflectiveOperationException {
         if (!resolved) {
             resolved = true;

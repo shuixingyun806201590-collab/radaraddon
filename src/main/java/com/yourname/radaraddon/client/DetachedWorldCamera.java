@@ -19,6 +19,7 @@ public final class DetachedWorldCamera {
     // VS 2.3 calls the same lookup from preRender, the dispatcher and its camera wrapper.
     // Keep the compatibility walk only when the version-gated cull hook never ran.
     public static boolean mountedCameraLookup(net.minecraft.world.entity.Entity passenger,Float partialTicks) {
+        if (com.yourname.radaraddon.client.director.DirectorClient.ownsCamera()) return true;
         if(!(passenger.getVehicle() instanceof com.yourname.radaraddon.bread.entity.Seat2Entity))return true;
         if(partialTicks==null || !WorldRenderWindow.mayPrepare())return false;
         if(WorldRenderWindow.verified()) return WorldRenderWindow.consumeCamera();

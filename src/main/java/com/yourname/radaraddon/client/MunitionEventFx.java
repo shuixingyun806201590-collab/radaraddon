@@ -41,7 +41,10 @@ public final class MunitionEventFx {
         if(SEEN.containsKey(stamp))return;
         while(SEEN.size()>=MAX_SEEN)SEEN.remove(SEEN.keySet().iterator().next());
         SEEN.put(stamp,ticks);
-        if(p.eventType()==1 && p.kind()>=0)MunitionDisplay.detonated(p.id());
+        if(p.eventType()==1 && p.kind()>=0) {
+            MunitionDisplay.detonated(p.id());
+            com.yourname.radaraddon.client.director.DirectorRecorder.impact(world, p.id(), p.x(), p.y(), p.z());
+        }
         if(p.eventType()==1 && p.kind()<0)JdamFallLoopSound.terminalIfBound(p.id());
         Vec3 cam=mc.gameRenderer.getMainCamera().getPosition();
         double dist=cam.distanceToSqr(p.x(),p.y(),p.z());

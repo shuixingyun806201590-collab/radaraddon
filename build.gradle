@@ -351,8 +351,10 @@ dependencies {
 
     // TAOV：compileOnly（Mixin 目标对照）；运行时由整合包提供
     compileOnly files('libs/The Adventure of Valkyrien-Skies Forge-1.20.1-0.7.2-all.jar')
-    // ControlCraft PhysShipWrapper 依赖 VS Ship 接口；正式 VS jar 未导出该 api 类，用 stub 仅供编译
-    compileOnly files('libs/vs-api-ship-stub.jar')
+    // The full VS API below also provides Ship. A getId-only stub shadows its typed client accessors.
+    compileOnly files(zipTree('libs/_backup_vs23_valkyrienskies-120-2.3.0-beta.10.jar').matching {
+        include 'META-INF/jars/joml-primitives-1.10.0.jar'
+    }.singleFile)
     compileOnly files('libs/DistantHorizons-3.2.0-b-1.20.1-fabric-forge.jar')
     // VS core api（jarjar 内嵌）：ShipForcesInducer / PhysShip，供旋翼·深度控物理线程施力
     compileOnly files('libs/vs-core-api-2.3.jar')

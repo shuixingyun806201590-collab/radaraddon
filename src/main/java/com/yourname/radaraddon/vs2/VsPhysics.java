@@ -207,6 +207,45 @@ public final class VsPhysics {
       return level != null && VS2ReflectionHelper.isLiveMinecraftLevel(level);
    }
 
+   // Director read path. Use the Level overloads to keep Minecraft client types off this common class.
+   // No reflective ship adapter or all-ships snapshot is involved.
+   @Nullable
+   public static org.valkyrienskies.core.api.ships.ClientShip clientShip(Level level, long id) {
+      if (!isLiveLevel(level) || !level.isClientSide || id <= 0) return null;
+      var ships = org.valkyrienskies.mod.common.VSGameUtilsKt.getShipObjectWorld(level).getLoadedShips();
+      return ships.getById(id) instanceof org.valkyrienskies.core.api.ships.ClientShip ship
+            && org.valkyrienskies.mod.common.VSGameUtilsKt.getDimensionId(level).equals(ship.getChunkClaimDimension())
+            ? ship : null;
+   }
+
+   @Nullable
+   public static org.valkyrienskies.core.api.ships.ClientShip clientCarrier(net.minecraft.world.entity.Entity rider) {
+      if (rider == null || !isLiveLevel(rider.level()) || !rider.level().isClientSide) return null;
+      var seat = rider.getVehicle();
+      if (seat == null) return null;
+      // Query the seat directly. getShipMountedToData would also invoke the detached camera hook.
+      if (seat instanceof org.valkyrienskies.mod.common.entity.ShipMountedToDataProvider provider) {
+         var mount = provider.provideShipMountedToData(rider, null);
+         if (mount != null) return clientShip(rider.level(), mount.getShipMountedTo().getId());
+      }
+      var ship = org.valkyrienskies.mod.common.VSGameUtilsKt.getShipObjectManagingPos(
+            rider.level(), seat.blockPosition());
+      if (ship == null && seat.isPassenger()) ship = org.valkyrienskies.mod.common.VSGameUtilsKt
+            .getShipObjectManagingPos(rider.level(), seat.getRootVehicle().blockPosition());
+      return ship == null ? null : clientShip(rider.level(), ship.getId());
+   }
+
+   public static boolean clientShipyard(Level level, Vec3 point) {
+      return isLiveLevel(level) && level.isClientSide
+            && org.valkyrienskies.mod.common.VSGameUtilsKt.isBlockInShipyard(level, point);
+   }
+
+   /** VS 2.3 getIntersecting copies every match after a full scan. Limit the live iterator at the caller instead. */
+   public static Iterable<org.valkyrienskies.core.api.ships.LoadedShip> clientShips(Level level) {
+      if (!isLiveLevel(level) || !level.isClientSide) return List.of();
+      return org.valkyrienskies.mod.common.VSGameUtilsKt.getShipObjectWorld(level).getLoadedShips();
+   }
+
    @Nullable
    public static Object shipById(Level level, long id) {
       return isLiveLevel(level) && id > 0 ? VS2ReflectionHelper.getShipById(level, id) : null;

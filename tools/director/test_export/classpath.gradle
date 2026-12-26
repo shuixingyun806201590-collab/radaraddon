@@ -1,0 +1,7 @@
+allprojects {
+    afterEvaluate {
+        tasks.register('directorClasspath') {
+            doLast { project.file('build/director.cp').text = sourceSets.main.compileClasspath.asPath }
+        }
+    }
+}

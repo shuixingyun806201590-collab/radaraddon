@@ -99,6 +99,7 @@ public final class MunitionDisplay {
                 if (snapshot.kind() == 3) AirCombatProbe.newInfraredTrack();
             }
             track.update(snapshot, packet.tick(), now, receiptTime, receiptNanos, MunitionFrameClock.rate());
+            com.yourname.radaraddon.client.director.DirectorRecorder.munition(world, snapshot);
             HELD_ENTITIES.remove(snapshot.id());
             REMOVED.remove(snapshot.id());
         }
@@ -121,6 +122,15 @@ public final class MunitionDisplay {
     }
 
     public static boolean finished(UUID id) { return !DETONATED.isEmpty() && DETONATED.containsKey(id); }
+
+    /** Reuse the rendered pose without advancing the presentation clock from a recording tick. */
+    public static Vec3 recordedPosition(UUID id) {
+        var track = TRACKS.get(id);
+        if (track == null) return null;
+        return track.poseFrame == Long.MIN_VALUE
+                ? new Vec3(track.current.x(), track.current.y(), track.current.z())
+                : new Vec3(track.shownX, track.shownY, track.shownZ);
+    }
 
     public static boolean tracked(UUID id) {
         return ensureWorld() && (TRACKS.containsKey(id) || HELD_ENTITIES.containsKey(id) || finished(id));
