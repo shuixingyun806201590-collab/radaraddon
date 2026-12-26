@@ -4,6 +4,8 @@
 
 ## 活跃任务
 
+- **limb1227 / Codex** [触手、斜装和猎杀蛛程序](docs/ai/tasks/2026-12-27-limb-bio.md)，海猴 feature-limb-bio-20261227，接 537427cca。负责 limb、音效、专项测试，limb_drive 19。已联系 rivers 协调安装，VMOD 由用户稍后提供。
+
 - **guard-50 · 客户端性能 104**　`integrate-giant94-20261224` 的 `combat80/merged` 工作树从 `1c8889a4d` 开始排查内存、渲染提交和 CPU。按本地卡 `docs/ai/tasks/2026-12-26-perf104.md` 对照采样验证 P0–P2。未验改动留在本机，下一轮先核对 FM12 实装和并行提交。
 - **rivers · 下轮统一组包与安装**　`integrate-rivers-20261226` 将从 `970366ce5` 接续。按本地卡 `docs/ai/tasks/2026-12-26-rivers.md` 验证城市 V56 河岸、大陆 V8 植被、阴雨与核霾混色。组包前核对 guard-50、nuke1226 的登记，避免并行覆盖。
 - **nuke1226 · 面具外观**　[FM12](docs/ai/tasks/2026-12-26-nuke-fallout.md) 已装，新外观 `feature-mask-concept-20261227@9ee360a10ce9` 及精修 5124d49bf086 已由 rivers 接入，待统一安装。复核玩家与步兵穿戴、远近层级和光影。

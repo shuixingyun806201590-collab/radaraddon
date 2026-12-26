@@ -382,6 +382,10 @@ public final class LimbTentacleClearance {
 	 */
 	private static final ThreadLocal<LimbTerrainCache> BOXES=ThreadLocal.withInitial(LimbTerrainCache::new);
 
+    static it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<AABB[]> shapeCache(Level level) {
+        return BOXES.get().at(level);
+    }
+
     public static LimbTentacleSolid solidFor(Level level, @Nullable Object ship, BlockPos base) {
         return solidFor(level,ship,base,null);
     }
@@ -433,7 +437,7 @@ public final class LimbTentacleClearance {
 		return null;
 	}
 
-	private static double[] frame(Object ship, BlockPos base) {
+	static double[] frame(Object ship, BlockPos base) {
 		Vec3 o = VsPhysics.pointToWorld(ship, new Vec3(base.getX(), base.getY(), base.getZ()), false);
 		Vec3 ex = VsPhysics.pointToWorld(ship, new Vec3(base.getX() + 1, base.getY(), base.getZ()), false);
 		Vec3 ey = VsPhysics.pointToWorld(ship, new Vec3(base.getX(), base.getY() + 1, base.getZ()), false);
@@ -489,9 +493,10 @@ public final class LimbTentacleClearance {
 	}
 
 	private static final AABB[] NONE = new AABB[0];
+	private static final AABB[] CUBE = {new AABB(0,0,0,1,1,1)};
 
 	/** The block's collision boxes (block-local), loaded chunks only; cached by position. */
-	private static AABB[] boxes(Level level, it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<AABB[]> cache, BlockPos pos) {
+	static AABB[] boxes(Level level, it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap<AABB[]> cache, BlockPos pos) {
 		long key = pos.asLong();
 		AABB[] b = cache.get(key);
 		if (b != null) {
@@ -503,7 +508,7 @@ public final class LimbTentacleClearance {
 			BlockState st = ch == null ? null : ch.getBlockState(pos);
 			if (st != null && !st.isAir()) {
 				VoxelShape sh = st.getCollisionShape(level, pos);
-				b = sh.isEmpty() ? NONE : sh.toAabbs().toArray(new AABB[0]);
+				b = sh == net.minecraft.world.phys.shapes.Shapes.block() ? CUBE : sh.isEmpty() ? NONE : sh.toAabbs().toArray(new AABB[0]);
 			}
 		}
 		if (cache.size()<8192) cache.put(key, b);

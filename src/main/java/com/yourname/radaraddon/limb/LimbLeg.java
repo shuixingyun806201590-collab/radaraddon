@@ -23,6 +23,13 @@ package com.yourname.radaraddon.limb;
  * Pure (no game classes). Top-level class.
  */
 public final class LimbLeg {
+    private float mountYaw;
+    double mountYaw() { return mountYaw; }
+
+    private LimbLeg mounted(int[][] hinges) {
+        mountYaw = LimbKinematics.mountYaw(hinges);
+        return this;
+    }
 	public static final double RADIUS = 0.5;
 	/** Segment lengths (blocks) and rest angles (radians, + up) in the leg's plane. */
 	public final double l1, l2, rest1, rest2;
@@ -252,16 +259,18 @@ public final class LimbLeg {
 		double[] p0 = LimbKinematics.pivot(facing2d, hinges[0]), p1 = LimbKinematics.pivot(facing2d, hinges[1]);
 		double end=footCell[0]+LimbKinematics.offset(hinges[hinges.length-1]);
 		double[] ft = {0.5 + f[0] * end + s[0] * footCell[1], 0.5 + footCell[2], 0.5 + f[2] * end + s[2] * footCell[1]};
-		double x1 = along(f, p0, p1), y1 = p1[1] - p0[1];
+		// Lengths and the carried foot cell stay in the build frame. The hip is a body-space point.
+        double[] hip = LimbKinematics.mountedPoint(p0, LimbKinematics.mountYaw(hinges));
+        double x1 = along(f, p0, p1), y1 = p1[1] - p0[1];
 		double l1 = Math.hypot(x1, y1);
 		if (hinges.length >= 3) {
 			double[] p2 = LimbKinematics.pivot(facing2d, hinges[2]);
 			double x2 = along(f, p1, p2), y2 = p2[1] - p1[1], x3 = along(f, p2, ft), y3 = ft[1] - p2[1];
 			double l2 = Math.hypot(x2, y2), l3 = Math.hypot(x3, y3);
 			if (l1 > 0.25 && l2 > 0.25 && l3 > 0.25) {
-				return new LimbLeg(l1, l2, l3, Math.atan2(y1, x1), Math.atan2(y2, x2), Math.atan2(y3, x3), p0, ft,
+				return new LimbLeg(l1, l2, l3, Math.atan2(y1, x1), Math.atan2(y2, x2), Math.atan2(y3, x3), hip, ft,
 						new double[] {LimbKinematics.pitchMin(hinges[0]), LimbKinematics.pitchMin(hinges[1]), LimbKinematics.pitchMin(hinges[2])},
-						new double[] {LimbKinematics.pitchMax(hinges[0]), LimbKinematics.pitchMax(hinges[1]), LimbKinematics.pitchMax(hinges[2])});
+						new double[] {LimbKinematics.pitchMax(hinges[0]), LimbKinematics.pitchMax(hinges[1]), LimbKinematics.pitchMax(hinges[2])}).mounted(hinges);
 			}
 		}
 		double x2 = along(f, p1, ft), y2 = ft[1] - p1[1];
@@ -269,9 +278,9 @@ public final class LimbLeg {
 		if (!(l1 > 0.25 && l2 > 0.25)) {
 			return null;
 		}
-		return new LimbLeg(l1, l2, 0.0, Math.atan2(y1, x1), Math.atan2(y2, x2), 0.0, p0, ft,
+		return new LimbLeg(l1, l2, 0.0, Math.atan2(y1, x1), Math.atan2(y2, x2), 0.0, hip, ft,
 				new double[] {LimbKinematics.pitchMin(hinges[0]), LimbKinematics.pitchMin(hinges[1]), -LimbKinematics.PITCH_MAX},
-				new double[] {LimbKinematics.pitchMax(hinges[0]), LimbKinematics.pitchMax(hinges[1]), LimbKinematics.PITCH_MAX});
+				new double[] {LimbKinematics.pitchMax(hinges[0]), LimbKinematics.pitchMax(hinges[1]), LimbKinematics.PITCH_MAX}).mounted(hinges);
 	}
 
 	/**
@@ -407,18 +416,24 @@ public final class LimbLeg {
 	/**
 	 * R3: how far (blocks, along the leg's facing) a three-link leg's foot stands out from under the hip at height
 	 * {@code h} so that its foot link can stand upright with the knee bent {@link #KNEE_STAND}: the thigh reaches out, the
-	 * shank and foot link come down under the knee. 0 for a two-link leg (or a leg long enough to stand upright under its hip).
+	 * shank and foot link come down under the knee. Oblique legs need a lever arm for the hip yaw to track a straight stride.
 	 */
 	public double standOut(double h) {
-		if (!threeLink() || !(h > 0.0)) {
+		if (!(h > 0.0)) {
 			return 0.0;
 		}
 		if (arch()) {
 			return archOut(h);   // R3e
 		}
+		double offset = 0.0;
+		if (mountYaw % 90.0 != 0.0) {
+			double reach = 0.93 * length();
+			offset = Math.min(0.26 * length(), Math.sqrt(Math.max(0.0, reach * reach - h * h)));
+		}
+		if (!threeLink()) return offset;
 		double k = Math.toRadians(KNEE_STAND);
 		double d2 = l1 * l1 + l2 * l2 + 2.0 * l1 * l2 * Math.cos(k), down = h - l3;
-		return down > 0.0 && d2 > down * down ? Math.sqrt(d2 - down * down) : 0.0;
+		return down > 0.0 && d2 > down * down ? Math.max(offset, Math.sqrt(d2 - down * down)) : offset;
 	}
 
 	/** {hip pitch, knee pitch} (degrees, clamped to the joint limits) putting the foot at (x, y) from the hip pivot. */

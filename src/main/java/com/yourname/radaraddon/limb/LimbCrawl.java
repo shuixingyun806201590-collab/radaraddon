@@ -1,6 +1,10 @@
 package com.yourname.radaraddon.limb;
 
 import com.yourname.radaraddon.vs2.VsPhysics;
+import com.yourname.radaraddon.vs2.ShipRayQuery;
+import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
+import com.yourname.radaraddon.vs2.WorldShipRayClip;
+import com.yourname.radaraddon.world.ExistingBlockEntities;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -9,11 +13,8 @@ import javax.annotation.Nullable;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
-import org.valkyrienskies.mod.common.world.RaycastUtilsKt;
 
 /**
  * LIMB-12 (user 11-19: a hull with only tentacles goes where the helmet's / the wheel's crosshair is, its arms gripping
@@ -24,7 +25,7 @@ import org.valkyrienskies.mod.common.world.RaycastUtilsKt;
  * plan's BUSY until its order is done. Not saved: a restarted server finds the arms standing by and the hull down.
  * Top-level class.
  */
-public final class LimbCrawl {
+public final class LimbCrawl implements LimbCrawlProbe {
 	/** The hulls crawling now, by ship id (cleared when the server stops: LimbStationEvents). */
 	static final Map<Long, LimbCrawl> BY_SHIP = new ConcurrentHashMap<>();
 
@@ -33,11 +34,15 @@ public final class LimbCrawl {
 	/** The arms' bases (shipyard), in the plan's order. */
 	private final BlockPos[] bases;
 	private final LimbCrawlPlan plan;
+	private final LimbTentacle[] controllers;
+	private final float[] mountYaw;
 
-	private LimbCrawl(ServerLevel level, long shipId, BlockPos[] bases, LimbCrawlPlan plan) {
+	private LimbCrawl(ServerLevel level, long shipId, BlockPos[] bases, float[] mountYaw, LimbCrawlPlan plan) {
 		this.level = level;
 		this.shipId = shipId;
 		this.bases = bases;
+		this.controllers = new LimbTentacle[bases.length];
+		this.mountYaw = mountYaw;
 		this.plan = plan;
 	}
 
@@ -54,6 +59,7 @@ public final class LimbCrawl {
 	 */
 	@Nullable
 	public static String go(ServerLevel level, BlockPos any, Vec3 to, Vec3 n) {
+		if (!VS2ReflectionHelper.isLiveMinecraftLevel(level)) return "not_on_ship";
 		Object ship = VsPhysics.shipAt(level, any);
 		long id = VsPhysics.shipId(ship);
 		if (ship == null || id == 0L) {
@@ -121,17 +127,19 @@ public final class LimbCrawl {
 		}
 		LimbCrawlArm[] arms = new LimbCrawlArm[ts.size()];
 		BlockPos[] bases = new BlockPos[ts.size()];
+		float[] angles = new float[ts.size()];
 		for (int i = 0; i < ts.size(); i++) {
 			LimbBaseBlockEntity b = ts.get(i);
 			bases[i] = b.getBlockPos().immutable();
 			Vec3 rel = Vec3.atCenterOf(bases[i]).subtract(comShip);
 			LimbTentacle t = b.tentacleControl();
-			net.minecraft.core.Direction f = b.facing();   // the way the tentacle leaves its base (hull frame: the shipyard's)
-			arms[i] = new LimbCrawlArm(new double[] {rel.x, rel.y, rel.z}, new double[] {f.getStepX(), f.getStepY(), f.getStepZ()},
+			angles[i] = b.mountYawDeg();
+			Vec3 f = b.mountedFacing();
+			arms[i] = new LimbCrawlArm(new double[] {rel.x, rel.y, rel.z}, new double[] {f.x, f.y, f.z},
 					t == null || !Double.isFinite(t.reach()) ? 8.0 : t.reach());
 		}
 		double[] half = hullHalf(ship, comShip, bases);
-		return new LimbCrawl(level, id, bases, new LimbCrawlPlan(arms, new double[] {com.x, com.y, com.z}, level(rot), half[0], half[1]));
+		return new LimbCrawl(level, id, bases, angles, new LimbCrawlPlan(arms, new double[] {com.x, com.y, com.z}, level(rot), half[0], half[1]));
 	}
 
 	/**
@@ -175,43 +183,51 @@ public final class LimbCrawl {
 		}
 		double[] c = {com.x, com.y, com.z}, rot = rotation(ship);
 		LimbCrawlArm[] arms = plan.arms();
-		LimbTentacle[] ts = new LimbTentacle[bases.length];
+		LimbTentacle[] ts = controllers;
 		for (int i = 0; i < bases.length; i++) {
-			LimbTentacle t = level.isLoaded(bases[i]) && level.getBlockEntity(bases[i]) instanceof LimbBaseBlockEntity b && b.tentacle()
-					? b.tentacleControl() : null;
+			if (!(ExistingBlockEntities.get(level, bases[i]) instanceof LimbBaseBlockEntity b) || !b.tentacle()) return false;
+			LimbTentacle t = b.tentacleControl();
 			if (t == null) {
 				return false;   // an arm gone (broken, taken apart): the crawl ends (a new MOVE makes it again)
 			}
 			ts[i] = t;
+			if (mountYaw[i] != b.mountYawDeg()) {
+				mountYaw[i] = b.mountYawDeg();
+				Vec3 f = b.mountedFacing();
+				plan.remount(i, f.x, f.y, f.z);
+			}
+			Vec3 tip = t.grip();
+			if (tip != null) arms[i].measure(tip.x, tip.y, tip.z);
+			else arms[i].measure(Double.NaN, 0, 0);
 			// an order took it (or gave it back)
 			boolean ordered = t.task() != LimbTentacle.TASK_NONE && t.task() != LimbTentacle.TASK_GRIP;
 			if (ordered && arms[i].state != LimbCrawlPlan.BUSY) {
 				plan.busy(i, true, c);
 			} else if (!ordered && arms[i].state == LimbCrawlPlan.BUSY && t.task() == LimbTentacle.TASK_NONE) {
 				plan.busy(i, false, c);
+			} else if (arms[i].state == LimbCrawlPlan.GRIPPING && !t.crawlShut()) {
+				plan.lost(i);
 			}
 		}
-		long skip = shipId;
-		plan.tick(c, rot, (from, dir, max) -> cast(skip, from, dir, max), 0.05);
+		try (ShipRayQuery ignored = ShipRayQuery.open()) {
+			plan.tick(c, rot, this, 0.05);
+		}
+		// Confirm all contacts before calculating shares. No pull while a claw is in flight or still closing.
+		for (int i = 0; i < bases.length; i++) {
+			LimbCrawlArm a = arms[i];
+			if (a.state != LimbCrawlPlan.REACHING) continue;
+			LimbTentacle t = ts[i];
+			t.crawlReach(vec(a.hold), vec(a.normal));
+			if (a.extending()) t.crawlArc(vec(a.swingPoint(LimbTentacle.GRIP_OFF)), a.ticks >= LimbCrawlArm.RELEASE);
+			else if (t.crawlShut()) plan.gripped(i);
+		}
 		int grips = plan.grips();
 		for (int i = 0; i < bases.length; i++) {
 			LimbCrawlArm a = arms[i];
 			LimbTentacle t = ts[i];
 			switch (a.state) {
-				case LimbCrawlPlan.REACHING -> {
-					t.crawlReach(new Vec3(a.hold[0], a.hold[1], a.hold[2]), new Vec3(a.normal[0], a.normal[1], a.normal[2]));
-					if (t.crawlShut()) {
-						plan.gripped(i);
-					}
-				}
 				case LimbCrawlPlan.GRIPPING -> {
-					if (!t.crawlShut()) {
-						plan.lost(i);   // its claw slipped off (or something else took it): it reaches anew next tick
-						continue;
-					}
-					double[] b = plan.baseTarget(i);
-					t.crawlGrip(new Vec3(a.hold[0], a.hold[1], a.hold[2]), new Vec3(a.normal[0], a.normal[1], a.normal[2]),
-							new Vec3(b[0], b[1], b[2]), grips);
+					t.crawlGrip(vec(a.hold), vec(a.normal), vec(plan.pullTarget(i, c, rot)), grips);
 				}
 				case LimbCrawlPlan.FREE, LimbCrawlPlan.SPARE -> t.crawlLetGo();
 				default -> {
@@ -223,35 +239,31 @@ public final class LimbCrawl {
 
 	private void releaseAll() {
 		for (BlockPos p : bases) {
-			if (level.isLoaded(p) && level.getBlockEntity(p) instanceof LimbBaseBlockEntity b && b.tentacleControl() != null) {
+			if (ExistingBlockEntities.get(level, p) instanceof LimbBaseBlockEntity b && b.tentacleControl() != null) {
 				b.tentacleControl().crawlLetGo();
 			}
 		}
 	}
 
-	/**
-	 * The world's first solid face along a ray, past the hull's own ship (VS clipIncludeShips skips it): {x, y, z, nx, ny,
-	 * nz, other} - other 1 when it is another ship's block (an obstacle, never a hold: it moves).
-	 */
+	private static Vec3 vec(double[] p) {
+		return new Vec3(p[0], p[1], p[2]);
+	}
+
+	/** Loaded collision shapes only. Another ship obstructs the ray but never becomes a stationary anchor. */
+	@Override
 	@Nullable
-	private double[] cast(long skip, double[] from, double[] dir, double max) {
-		Vec3 a = new Vec3(from[0], from[1], from[2]), b = a.add(dir[0] * max, dir[1] * max, dir[2] * max);
-		ClipContext ctx = new ClipContext(a, b, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, null);
-		BlockHitResult hit = RaycastUtilsKt.clipIncludeShips(level, ctx, true, skip);
-		if (hit == null || hit.getType() == HitResult.Type.MISS) {
-			return null;
+	public double[] cast(double[] from, double[] dir, double max) {
+		Vec3 a = vec(from), b = a.add(dir[0] * max, dir[1] * max, dir[2] * max);
+		BlockHitResult hit = WorldShipRayClip.clipWorldBlock(level, a, b);
+		var shipHit = WorldShipRayClip.clipShips(level, a, hit == null ? b : hit.getLocation(), shipId);
+		if (shipHit != null) {
+			Vec3 p = shipHit.location();
+			return new double[] {p.x, p.y, p.z, 0, 0, 0, 1};
 		}
+		if (hit == null) return null;
 		Vec3 at = hit.getLocation();
-		BlockPos bp = hit.getBlockPos();
-		boolean other = VsPhysics.shipAt(level, bp) != null;
 		net.minecraft.core.Direction f = hit.getDirection();
-		Vec3 n = new Vec3(f.getStepX(), f.getStepY(), f.getStepZ());
-		if (other) {
-			Object o = VsPhysics.shipAt(level, bp);
-			Vec3 nw = VsPhysics.directionToWorld(o, n, false);
-			n = nw == null ? n : nw;
-		}
-		return new double[] {at.x, at.y, at.z, n.x, n.y, n.z, other ? 1 : 0};
+		return new double[] {at.x, at.y, at.z, f.getStepX(), f.getStepY(), f.getStepZ(), hit.isInside() ? 1 : 0};
 	}
 
 	/** The ship's turn (row-major, world <- ship). */

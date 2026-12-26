@@ -1,0 +1,272 @@
+package com.yourname.radaraddon.limb;
+
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.crew.CrewDrive;
+import com.yourname.radaraddon.limb.damage.LimbDamageCore;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import com.yourname.radaraddon.world.ExistingBlockEntities;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+
+/** Opt-in runtime for one assembled hull. No prefab, spawn list, world ticket or persistent AI ownership. */
+final class StalkerUnit {
+    private static final int MAX_ACTIVE=64;
+    private static final Map<Long,StalkerUnit> ACTIVE=new HashMap<>();
+    private static final String[] NAMES={"STALK","STARE","FLANK","ENGAGE","CRIPPLED"};
+    private final ResourceKey<Level> dimension;
+    private final long id;
+    private final boolean friendly;
+    private final BlockPos[] parts;
+    private final StalkerSense sense=new StalkerSense();
+    private final StalkerBrain brain=new StalkerBrain();
+    private final StalkerDrive drive=new StalkerDrive();
+    private final StalkerPerception sensor=new StalkerPerception();
+    private LimbTentacle arm;
+    private UUID pursuing;
+    private long started, nextServo, nextScrape, nextSpark;
+    private int slams, stalled;
+    private boolean aimed, gripping, struck;
+
+    private StalkerUnit(ServerLevel level,long id,boolean friendly,BlockPos[] parts) {
+        this.id=id;
+        dimension=level.dimension();
+        this.friendly=friendly;
+        this.parts=parts;
+        sense.team=friendly ? 1 : 0;
+    }
+
+    static boolean active(long id) { return ACTIVE.containsKey(id); }
+
+    static String command(ServerLevel level,LimbBaseBlockEntity base,String op) {
+        if (!VsPhysics.isLiveLevel(level)) return "需要真实服务端世界";
+        Object ship=VsPhysics.shipAt(level,base.getBlockPos());
+        long id=VsPhysics.shipId(ship);
+        if (id<=0) return "请对准 VS 船上的机械肢基座";
+        StalkerUnit old=ACTIVE.get(id);
+        if ("status".equals(op)) {
+            if (old==null) return "猎杀蛛未启用";
+            return "Stalker " + (old.friendly ? "友方 " : "敌方 ") + NAMES[old.brain.state]
+                    + "  断腿 " + old.sense.lostLegs + "  尾爪 " + (old.sense.tailLost ? "离线" : "正常")
+                    + "  肢体完整度 " + Math.round(100*old.sense.health) + "%"
+                    + "  目标 " + old.sense.targetId + "  暴雨 " + Math.round(100*old.sense.storm)
+                    + "%  核霾 " + Math.round(100*old.sense.nukeHaze)+"%";
+        }
+        if ("off".equals(op)) {
+            if (old!=null) { ACTIVE.remove(id); old.stop(); }
+            return "猎杀蛛自动控制已关闭";
+        }
+        if (old!=null) return "此船已接管，切换阵营前请先 off";
+        if (ACTIVE.size()>=MAX_ACTIVE) return "本服临时调试控制器已满";
+        if (taken(level,ship,id)) return "已有驾驶、导航或 AI 正在控制此船";
+        var legs=LimbWalk.legs(level,base.getBlockPos());
+        var tips=LimbTentacleOps.tentacles(level,base.getBlockPos());
+        if (legs.size()!=4 || tips.size()!=1) return "需要四条完整机械腿和一根带爪背触手";
+        LimbBaseBlockEntity tail=tips.get(0);
+        LimbTentacle arm=tail.tentacleControl();
+        if (tail.operator!=null || !tail.legUsable() || arm==null || arm.busy() || arm.mode()!=LimbTentacle.REST)
+            return "请先修复并收回尾爪、解除手动控制";
+        BlockPos[] parts=new BlockPos[5];
+        for (int i=0;i<4;i++) {
+            var leg=legs.get(i);
+            if (leg.operator!=null || leg.anyOut()) return "机械腿正在编辑或有人操作";
+            parts[i]=leg.getBlockPos().immutable();
+        }
+        LimbCoreWalkers.auto(level,id,legs);
+        if (!LimbCoreWalkers.enabled(id)) return "仿生核心未启动，请检查机械腿并执行 /radar_limb core new";
+        parts[4]=tail.getBlockPos().immutable();
+        boolean friendly="friendly".equals(op);
+        var unit=new StalkerUnit(level,id,friendly,parts);
+        unit.arm=arm;
+        ACTIVE.put(id,unit);
+        return "已启用"+(friendly ? "友方" : "敌方")+"猎杀蛛，驾驶接管、离线卸载或重启后解除";
+    }
+
+    // A linked helmet can take control even while the seat is empty. Only called on accepted inputs.
+    static void takeOver(LimbTentacle claw) {
+        if (ACTIVE.isEmpty()) return;
+        var it=ACTIVE.values().iterator();
+        while (it.hasNext()) {
+            var unit=it.next();
+            if (unit.arm!=claw) continue;
+            it.remove();
+            unit.arm=null; // the player now owns this arm, including any held entity
+            unit.stop();
+            return;
+        }
+    }
+
+    static boolean watching(LimbTentacle claw) {
+        for (var unit:ACTIVE.values()) if (unit.arm==claw && unit.aimed) return true;
+        return false;
+    }
+
+    static void tick(MinecraftServer server) {
+        if (ACTIVE.isEmpty()) return;
+        var it=ACTIVE.values().iterator();
+        while (it.hasNext()) {
+            var unit=it.next();
+            try {
+                if (unit.step(server.getLevel(unit.dimension))) continue;
+            } catch (RuntimeException ex) {
+                RadarAddonMod.LOGGER.error("[stalker] releasing hull {} after controller failure",unit.id,ex);
+            }
+            it.remove();
+            unit.stop();
+        }
+    }
+
+    static void clear() {
+        for (var unit:ACTIVE.values()) unit.stop();
+        ACTIVE.clear();
+    }
+
+    private static boolean taken(ServerLevel level,Object ship,long id) {
+        return LimbDrive.drives(id) || LimbCoreWalkers.navigating(id) || LimbCrawl.BY_SHIP.containsKey(id)
+                || CrewDrive.intent(id)!=null || CrewDrive.backend().aiCore(level,ship);
+    }
+
+    private void stop() {
+        drive.stop();
+        if (arm!=null) {
+            if (pursuing!=null && (pursuing.equals(arm.heldId()) || pursuing.equals(arm.grabTarget()))) arm.release();
+            else if (aimed && arm.freeGuide() && !arm.busy()) arm.rest();
+        }
+        arm=null;
+    }
+
+    private boolean step(ServerLevel level) {
+        if (level==null || !VsPhysics.isLiveLevel(level)) return false;
+        Object ship=VsPhysics.loadedShipById(level,id);
+        if (ship==null || !VsPhysics.isShipInDimension(level,ship) || taken(level,ship,id)) return false;
+        Vec3 origin=VsPhysics.worldPos(ship);
+        if (origin==null || !Double.isFinite(origin.lengthSqr())) return false;
+        long now=level.getGameTime();
+        sense.now=now;
+        sense.lostLegs=0;
+        sense.health=1;
+        sense.tailLost=true;
+        BlockPos base=null;
+        LimbTentacle current=null;
+        double angular=0;
+        for (int i=0;i<parts.length;i++) {
+            BlockPos p=parts[i];
+            if (!level.hasChunkAt(p)) return false;
+            if (!(ExistingBlockEntities.get(level,p) instanceof LimbBaseBlockEntity b) || !b.assembled()
+                    || VsPhysics.shipId(VsPhysics.shipAt(level,p))!=id) {
+                if (i<4) sense.lostLegs++;
+                continue;
+            }
+            if (b.anyOut() || b.operator!=null) return false;
+            if (i<4) {
+                if (b.leg()==null || !b.legUsable()) { sense.lostLegs++; continue; }
+                if (base==null) base=p;
+            } else if (b.tentacle() && !b.lance() && b.legUsable()) {
+                current=b.tentacleControl();
+                sense.tailLost=current==null;
+            }
+            // This binding has no blueprint core HP yet. Use the weakest surviving joint.
+            var damage=b.damage().core();
+            if (damage.usable()) for (int j=0;j<damage.size();j++)
+                sense.health=Math.min(sense.health,damage.hp(j)/LimbDamageCore.FULL);
+            var servo=b.servo();
+            if (servo!=null) for (int j=0;j<servo.size();j++)
+                angular=Math.max(angular,Math.abs(servo.value(j)-servo.value(j,0))*20);
+        }
+        if (base==null || !LimbCoreWalkers.enabled(id)) return false;
+        if (arm!=null && current!=arm && pursuing!=null) arm.release();
+        arm=current;
+        sense.reach=arm==null ? 0 : arm.reach();
+        Vec3 eye=VsPhysics.pointToWorld(ship,Vec3.atCenterOf(parts[4]).add(0,.65,0),false);
+        sensor.update(level,ship,eye==null ? origin : eye,friendly,sense);
+        sense.missed=false;
+        if (pursuing!=null) {
+            boolean active=arm!=null && (pursuing.equals(arm.heldId()) || pursuing.equals(arm.grabTarget()));
+            if (active && arm.mobSlams()>slams) {
+                slams=arm.mobSlams();
+                StalkerSounds.play(level,arm.grip(),StalkerSounds.IMPACT,.88f,1);
+            }
+            if (active && arm.grabTarget()!=null && arm.obstructed()) stalled++;
+            else stalled=0;
+            if (!active || !(level.getEntity(pursuing) instanceof LivingEntity e)
+                    || !StalkerPerception.mayHold(level,ship,friendly,e)
+                    || arm.grabTarget()!=null && (now-started>42 || stalled>9 || sensor.prey!=e || !sense.visible || sense.covered)
+                    || now-started>140 || sense.lostLegs>0 || sense.health<StalkerBrain.WOUNDED) {
+                if (active) arm.release();
+                sense.missed=!gripping;
+                pursuing=null;
+            }
+        }
+        sense.busy=pursuing!=null;
+        // A borrowed claw supports the walker. Do not brake the legs or promise a strike until it is free.
+        if (arm!=null && arm.task()==LimbTentacle.TASK_GRIP) sense.reach=0;
+        brain.tick(sense);
+        drive.tick(level,ship,base,origin,sensor.target,brain,sense);
+        if (arm!=null) actuate(level,ship,origin,now);
+        if (brain.alert) StalkerSounds.play(level,origin,StalkerSounds.ALERT,.74f,1);
+        if (brain.charge) StalkerSounds.play(level,origin,StalkerSounds.CHARGE,.86f,1);
+        if (now>=nextServo && angular>5) {
+            float rate=(float)Math.min(1,angular/240);
+            float pitch=.8f+.4f*rate;
+            StalkerSounds.play(level,origin,StalkerSounds.SERVO,.19f+.28f*rate,pitch);
+            nextServo=now+Math.round(32/pitch);
+        }
+        if (now>=nextScrape && (drive.climbing() || arm!=null && arm.crawlShut())) {
+            StalkerSounds.play(level,arm!=null && arm.crawlShut() ? arm.grip() : origin,StalkerSounds.SCRAPE,.55f,1);
+            nextScrape=now+13;
+        }
+        if (sense.now>=nextSpark && brain.state==StalkerBrain.CRIPPLED) {
+            StalkerSounds.play(level,origin,StalkerSounds.SPARK,.52f,.95f);
+            level.sendParticles(ParticleTypes.ELECTRIC_SPARK,origin.x,origin.y,origin.z,5,.32,.2,.32,.03);
+            nextSpark=now+27;
+        }
+        return true;
+    }
+
+    private void actuate(ServerLevel level,Object ship,Vec3 origin,long now) {
+        if (pursuing!=null) {
+            if (arm.heldId()!=null) {
+                gripping=true;
+                if (arm.task()==LimbTentacle.TASK_HOLD && !struck && arm.clawNow()<=.05f) {
+                    struck=true;
+                    if (brain.fling) arm.fling(null); else arm.slam(null,null);
+                } else if (arm.task()==LimbTentacle.TASK_HOLD && struck) {
+                    arm.release();
+                }
+            }
+            return;
+        }
+        if (arm.busy()) return;
+        if (brain.grab && sense.visible && !sense.covered && sensor.prey!=null
+                && StalkerPerception.mayHold(level,ship,friendly,sensor.prey)) {
+            arm.hunt(sensor.prey,friendly);
+            pursuing=sensor.prey.getUUID();
+            slams=arm.mobSlams();
+            started=now;
+            stalled=0;
+            aimed=gripping=struck=false;
+        } else if (brain.guard && !drive.climbing()) {
+            arm.aim(origin.add(0,1.4,0),null,90);
+            arm.claw(false);
+            aimed=true;
+        } else if (brain.look && sensor.target!=null && !drive.climbing()) {
+            Vec3 dir=sensor.target.subtract(origin).normalize();
+            double length=Math.min(sense.range,sense.reach*(brain.feint ? .3 : .62));
+            Vec3 goal=origin.add(dir.scale(length)).add(0,brain.feint ? 1.5 : .65,0);
+            arm.aim(goal,dir,brain.feint ? 170 : 85);
+            arm.claw(true);
+            aimed=true;
+        } else if (aimed) {
+            arm.rest();
+            aimed=false;
+        }
+    }
+}

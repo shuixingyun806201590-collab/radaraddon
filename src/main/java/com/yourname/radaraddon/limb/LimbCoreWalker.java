@@ -129,6 +129,7 @@ public final class LimbCoreWalker {
 	/** What the driver (or nobody: standing) asks; the game time it was last asked. */
 	public final CoreCommand cmd = new CoreCommand();
 	LimbPilot pilot;
+	StalkerDrive stalker;
 	void stopPilot() {
 		pilot=null;
 		cmd.speed=cmd.turn=cmd.side=0;
@@ -231,7 +232,9 @@ public final class LimbCoreWalker {
 		VsFootInducer ind = VsPhysics.footController(shipObj);
 		CoreHull hull = ind == null ? null : ind.coreHull(all.size());
 		double t = level.getGameTime() / 20.0;
+		plan.stalkerGait = stalker != null && pilot == null && plan.n <= 4;
 		if (pilot != null) pilot.step(this,level,shipObj,s,ground);
+		else if (stalker != null) stalker.step(level, shipObj, s, ground, hull);
 		for (int i=0;i<all.size();i++) {
 			var b=all.get(i);
 			b.discoverSlide();

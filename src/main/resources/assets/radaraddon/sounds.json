@@ -1,4 +1,10 @@
 {
+  "stalker.servo_loop": {"sounds": [{"name": "radaraddon:stalker/servo_loop", "stream": false, "attenuation_distance": 24}]},
+  "stalker.alert_pulse": {"sounds": [{"name": "radaraddon:stalker/alert_pulse", "stream": false, "attenuation_distance": 24}]},
+  "stalker.claw_scrape": {"sounds": [{"name": "radaraddon:stalker/claw_scrape", "stream": false, "attenuation_distance": 24}]},
+  "stalker.charge_hiss": {"sounds": [{"name": "radaraddon:stalker/charge_hiss", "stream": false, "attenuation_distance": 24}]},
+  "stalker.slam_impact": {"sounds": [{"name": "radaraddon:stalker/slam_impact", "stream": false, "attenuation_distance": 36}]},
+  "stalker.crippled_spark": {"sounds": [{"name": "radaraddon:stalker/crippled_spark", "stream": false, "attenuation_distance": 24}]},
   "fallout.boom": {"sounds": ["radaraddon:fallout/boom"]},
   "fallout.wind": {"sounds": ["radaraddon:fallout/wind"]},
   "fallout.geiger": {"sounds": ["radaraddon:fallout/geiger"]},

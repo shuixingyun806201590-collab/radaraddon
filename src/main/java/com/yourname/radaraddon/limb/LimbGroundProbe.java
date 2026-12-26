@@ -65,8 +65,8 @@ public final class LimbGroundProbe {
 		yTop = fw.y + UP;
 		yBottom = fw.y - DOWN;
 		tops.clear();
-		// the walk frame in the shipyard: forward = this leg's facing (x its walk direction), right of it
-		double[] f0 = LimbKinematics.forward(facing2d);
+		// Landing offsets already include the mounting angle. Sample them in the common walk frame.
+		double[] f0 = LimbKinematics.rotateYaw(LimbKinematics.forward(facing2d), leg.mountYaw() - g.mountTurn());
 		double fx = f0[0] * g.dir, fz = f0[2] * g.dir, rx = -fz, rz = fx;
 		double hx = base.getX() + leg.hip[0], hy = base.getY() + leg.hip[1], hz = base.getZ() + leg.hip[2];
 		Vec3 hw = VsPhysics.pointToWorld(ship, new Vec3(hx, hy, hz), false);

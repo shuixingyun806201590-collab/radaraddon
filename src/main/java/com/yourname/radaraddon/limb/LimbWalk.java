@@ -175,7 +175,7 @@ public final class LimbWalk {
 	static String planError(LimbWalkPlan plan, List<LimbBaseBlockEntity> legs) {
 		return switch (plan.error) {
 			case LimbWalkPlan.SIDEWAYS -> "[limb] leg at " + legs.get(plan.errorLeg).getBlockPos().toShortString()
-					+ " faces sideways: legs must face the walking direction or straight back";
+					+ " cannot follow the walking direction at its current mounting angle or reach";
 			case LimbWalkPlan.MIDDLE_LEG -> "[limb] leg at " + legs.get(plan.errorLeg).getBlockPos().toShortString()
 					+ " is on a centre line: walking needs legs clearly front / back and left / right";
 			case LimbWalkPlan.CORNERS -> "[limb] walking needs a leg at each corner (front left, front right, back left, back right)";
@@ -367,7 +367,7 @@ public final class LimbWalk {
 				beginStand(level, pos, legs);
 				long at = level.getGameTime();
 				for (LimbBaseBlockEntity b : legs) {
-					double[] o = LimbWalkPlan.holdOffset(b.facing().get2DDataValue(), shift);
+					double[] o = LimbWalkPlan.holdOffset(b.facing().get2DDataValue(), shift, b.mountYawDeg());
 					b.holdOver(at, o[0], o[1]);
 				}
 				return String.format(Locale.ROOT, "[limb] %d legs left: the body moves %.1f blocks over them and stands (the mass %s)", n,

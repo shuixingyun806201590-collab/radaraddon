@@ -59,6 +59,43 @@ public final class LimbKinematics {
 
 	private LimbKinematics() {}
 
+    /** Row 0 slot 6 carries the base's float yaw in the runtime geometry (slot 5 is slide mm).
+     * Assembly anchors and hinge limits are always in the original, cardinal build frame. */
+    public static float validMount(float deg) {
+        return Float.isFinite(deg) ? Math.max(-180f, Math.min(180f, deg)) : 0f;
+    }
+
+    public static int[][] mounted(int[][] rows, float deg) {
+        deg = validMount(deg);
+        if (rows.length == 0 || mountYaw(rows) == deg) return rows;
+        int[][] out = rows.clone();
+        out[0] = java.util.Arrays.copyOf(rows[0], 7);
+        out[0][6] = Float.floatToIntBits(deg);
+        return out;
+    }
+
+    public static float mountYaw(int[][] h) {
+        return h.length == 0 || h[0].length < 7 ? 0 : validMount(Float.intBitsToFloat(h[0][6]));
+    }
+
+    /** Like joint yaw, positive angles turn toward the limb's right. */
+    public static double[] rotateYaw(double[] v, double deg) {
+        double r = Math.toRadians(deg), c = Math.cos(r), s = Math.sin(r);
+        return new double[]{c*v[0] - s*v[2], v[1], s*v[0] + c*v[2]};
+    }
+
+    /** Rotate a base-local position around the centre of the base, never around the first joint. */
+    public static double[] mountedPoint(double[] p, double deg) {
+        if (deg == 0) return p;
+        double r = Math.toRadians(deg), c = Math.cos(r), s = Math.sin(r);
+        double x = p[0] - .5, z = p[2] - .5;
+        return new double[]{.5 + c*x - s*z, p[1], .5 + s*x + c*z};
+    }
+
+    static double[] root(int facing, int[][] h) {
+        return mountedPoint(pivot(facing, h[0]), mountYaw(h));
+    }
+
 	/** Unit vector of a horizontal facing by its 2D data value (0 south +z, 1 west −x, 2 north −z, 3 east +x). */
 	public static double[] forward(int facing2d) {
 		return switch (Math.floorMod(facing2d, 4)) {
@@ -117,12 +154,13 @@ public final class LimbKinematics {
 	public static double[][] solve(int facing2d, int[][] hinges, double[] values) {
 		double[] s = right(facing2d);
 		double[][] out = new double[hinges.length][];
-		double[] q = CraneRigMath.IDENTITY.clone();
+		double mount = mountYaw(hinges);
+		double[] q = mount == 0 ? CraneRigMath.IDENTITY.clone() : CraneRigMath.axisAngle(0, 1, 0, -mount);
 		double[] w = null, prev = null;
 		for (int j = 0; j < hinges.length; j++) {
 			double[] p = pivot(facing2d, hinges[j]);
 			if (j == 0) {
-				w = p.clone();
+				w = mountedPoint(p.clone(), mount);
 			} else {
 				double[] d = CraneRigMath.rotate(q, p[0] - prev[0], p[1] - prev[1], p[2] - prev[2]);
 				w[0] += d[0];
@@ -148,7 +186,7 @@ public final class LimbKinematics {
 	}
 
 	public static double[][] rest(int facing2d, int[][] hinges) {
-		return solve(facing2d, hinges, new double[0]);
+		return solve(facing2d, mounted(hinges, 0), new double[0]);
 	}
 
 	/** LIMB-1 form of {@link #carry(double[][], int[][], int, int, double, double, double)}. */

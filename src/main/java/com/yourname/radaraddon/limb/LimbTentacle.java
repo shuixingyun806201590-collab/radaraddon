@@ -106,6 +106,21 @@ public final class LimbTentacle {
 	public static final double FREE_LIFT = 3.0;
 
 	private int mode = REST;
+    private float mountYawDeg;
+
+    void mountChanged() {
+        motion = null;
+        retry.reset();
+        ik2.reset();
+        stuck.reset();
+        way.clear();
+        back = detour = sighted = false;
+        blocked = tries = 0;
+        overY = Double.NEGATIVE_INFINITY;
+        grip = gripPrev = null;
+        values = null;
+        guided = null;
+    }
 	@Nullable
 	private Vec3 target, approach;
     private final LimbToolPose toolPose=new LimbToolPose();
@@ -118,7 +133,9 @@ public final class LimbTentacle {
     }
 	/** A target fixed in the ship's own frame (shipyard; null: {@link #target}, a world point). */
 	@Nullable
-	private Vec3 targetLocal;
+	private Vec3 bracePress;
+    private int braceMiss;
+    private double braceLoad;
 	private double speed = SPEED;
 	private float clawWant, claw;
 	@Nullable
@@ -133,6 +150,8 @@ public final class LimbTentacle {
 	private Vec3 lag=Vec3.ZERO, lagRate=Vec3.ZERO;
 	// the task
 	private int task = TASK_NONE, stage, stageTicks;
+	private final LimbInstinct instinct = new LimbInstinct();
+	private Vec3 windupTarget;
 	@Nullable
 	private UUID heldId, driverId;
 	private UUID handUser;
@@ -142,40 +161,16 @@ public final class LimbTentacle {
         if(next!=null && (task==TASK_HOLD || task==TASK_SHIPHOLD || task==TASK_HANG))driverId=next;
     }
 
-    // Project an intended move into the available space without rewinding the current pose.
-    private double[] avoidCrossing(int facing,int[][] h,double[] rest,double[] current,double[] target,double[][] other){
-        waitingForRoom=false;
-        if(other==null || current.length!=target.length || task==TASK_HANG || task==TASK_GRIP)return target;
-        double before=clearance(facing,h,rest,current,other);
-        double[] next=current.clone();
-        double threshold=Math.min(.85,before-.002);
-        for(double fraction:new double[]{.25,.5,.75,1}){
-            for(int j=0;j<next.length;j++)next[j]=current[j]+fraction*(target[j]-current[j]);
-            if(clearance(facing,h,rest,next,other)<threshold){
-                waitingForRoom=true;
-                for(int j=0;j<next.length;j++) next[j]=current[j]+(fraction-.25)*(target[j]-current[j]);
-                return next;
-            }
-        }
-        return target;
-    }
-    private static double clearance(int facing,int[][] h,double[] rest,double[] angles,double[][] other){
-        double[][] a=new double[h.length+1][];
-        a[h.length]=LimbTentacleIK.forward(facing,h,angles,rest,a,null);
-        double nearest=1;
-        for(int i=1;i<a.length;i++){
-            double[] p=a[i-1],q=a[i];
-            double x=q[0]-p[0],y=q[1]-p[1],z=q[2]-p[2],l=Math.max(.0001,x*x+y*y+z*z);
-            for(double[] r:other){
-                double dx=r[0]-p[0],dy=r[1]-p[1],dz=r[2]-p[2];
-                double u=Math.min(1,Math.max(0,(dx*x+dy*y+dz*z)/l));
-                dx-=u*x;dy-=u*y;dz-=u*z;
-                nearest=Math.min(nearest,dx*dx+dy*dy+dz*dz);
-            }
-        }
-        return Math.sqrt(nearest);
-    }
-	private final ClawGuide handMotion=new ClawGuide();
+    private LimbJointMotion motion;
+    private LimbArmShape shape;
+    private final LimbCapsuleWorld field = new LimbCapsuleWorld();
+    private final LimbTentacleSpace space = new LimbTentacleSpace();
+    private final LimbProbeRetry retry = new LimbProbeRetry();
+
+    float clawTarget() { return clawWant; }
+    boolean obstructed() { return waitingForRoom || retry.active() || motion!=null && motion.blocked(); }
+
+    private final ClawGuide handMotion=new ClawGuide();
 
 	int handFlags(ServerPlayer viewer) {
 		int f=lead!=null ? ClawGuide.ASSIST : supporting!=null ? ClawGuide.BRACE : 0;
@@ -199,13 +194,13 @@ public final class LimbTentacle {
 
 	boolean canGuide(ServerPlayer p, boolean carrying) {
 		if (handUser!=null || lead!=null || supporting!=null || passage!=null) return false;
-		if (!carrying) return task==TASK_NONE && mode==REST && heldId==null;
+		if (!carrying) return freeGuide() && (mode==REST || StalkerUnit.watching(this));
 		return p.getUUID().equals(driverId) && (task==TASK_HOLD || task==TASK_SHIPHOLD && lift && point==null);
 	}
 
 	void guide(ServerPlayer p, @Nullable Vec3 dest) {
 		if (dest==null) { endGuide(); return; }
-		if (handUser==null) { guided=null; stuck.reset(); handMotion.reset(); blocked=0; detour=false; }
+		if (handUser==null) { StalkerUnit.takeOver(this); guided=null; stuck.reset(); handMotion.reset(); blocked=0; detour=false; }
 		handUser=p.getUUID();
 		handUntil=p.serverLevel().getGameTime()+LimbTentacleWheel.GUIDE_TIMEOUT;
 		handGoal=dest;
@@ -303,9 +298,19 @@ public final class LimbTentacle {
 	@Nullable
 	private Vec3 shipLocal, stingDir;
 	private boolean lift, swarm, autoSlam;
+    private UUID huntTarget;
+    private boolean friendlyHunter;
+
+    void hunt(LivingEntity e, boolean friendly) {
+        grab(e,null);
+        driverId=null;
+        huntTarget=e.getUUID();
+        friendlyHunter=friendly;
+    }
 	/** LIMB-12: where the hull's target pose puts this arm's base (world; null: not yet gripping) and how many grips share it. */
 	@Nullable
-	private Vec3 crawlBase;
+	private Vec3 crawlBase, crawlWaypoint;
+	private boolean crawlOpen;
 	private int crawlShare = 1;
 	private int slams, stings;
 	/** LIMB-14c: mob slams landed since the server started (tests / traces). */
@@ -327,19 +332,27 @@ public final class LimbTentacle {
 	public void aim(Vec3 at, @Nullable Vec3 dir, double degPerSec) {
 		mode = AIM;
 		target = at;
-		targetLocal = null;
 		approach = dir == null || dir.lengthSqr() < 1.0e-9 ? null : dir.normalize();
 		speed = degPerSec;
 	}
 
 	/** LIMB-12: crawl - reach for hold {@code at} (world; {@code n} its face's outward normal), the claw open. */
 	public void crawlReach(Vec3 at, Vec3 n) {
-		if (task != TASK_GRIP || point == null || point.distanceToSqr(at) > 1.0e-6) {
+		if (task != TASK_GRIP || point == null || point.distanceToSqr(at) > 1.0e-6 || !n.equals(normal)) {
 			start(TASK_GRIP, null);
 			point = at;
 			normal = n;
 			crawlBase = null;
 		}
+		crawlWaypoint = null;
+	}
+
+	/** Keep the final hold fixed while the planner opens the claw and guides it over a step. */
+	void crawlArc(Vec3 at, boolean open) {
+		crawlWaypoint = at;
+		crawlOpen = open;
+		crawlBase = null;
+		stage = 0;
 	}
 
 	/** LIMB-12: crawl - keep hold {@code at} and pull the base toward {@code base} (world), one of {@code share} grips. */
@@ -351,7 +364,8 @@ public final class LimbTentacle {
 
 	/** LIMB-12: the claw is shut on its crawl hold. */
 	public boolean crawlShut() {
-		return task == TASK_GRIP && stage == 1;
+		return task == TASK_GRIP && stage == 1 && claw <= .001F && grip != null
+				&& grip.distanceTo(point.add(normal.scale(GRIP_OFF))) <= (crawlBase == null ? GRIP_SHUT : GRIP_SLIP);
 	}
 
 	/** LIMB-12: crawl - let go (stand by), if crawling. */
@@ -365,6 +379,11 @@ public final class LimbTentacle {
 
 	/** Back to standing by (a held thing stays held: carried). */
 	public void rest() {
+		instinct.cancel();
+		standBy();
+	}
+
+	private void standBy() {
 		handGoal=null;
 		handUser=null;
 		lead = supporting = null;
@@ -372,8 +391,8 @@ public final class LimbTentacle {
 		ik2.reset();
 		stuck.reset();
 		mode = REST;
+        retry.reset();
 		target = null;
-		targetLocal = null;
 		approach = null;
 		speed = SPEED;
 		if (task != TASK_HOLD) {
@@ -389,6 +408,7 @@ public final class LimbTentacle {
 	/** Grab living thing {@code e} for driver {@code driver} (LimbTentacleOps checked it may). */
 	public void grab(LivingEntity e, @Nullable ServerPlayer driver) {
 		start(TASK_GRAB, driver);
+        huntTarget=null;
 		autoSlam=false;
 		heldId = null;
 		point = null;
@@ -451,6 +471,7 @@ public final class LimbTentacle {
 
 	/** LIMB-10 D: put the ship it holds down on top of block face {@code at} (world), then let go. */
 	public void placeShip(Vec3 at, @Nullable ServerPlayer driver) {
+		instinct.cancel();
 		driverId = driver == null ? driverId : driver.getUUID();
 		task = TASK_SHIPHOLD;
 		point = at;
@@ -532,6 +553,7 @@ public final class LimbTentacle {
 
 	/** Let go of what it holds (it falls; a ship too). */
 	public void release() {
+        huntTarget=null;
 		letGo(Vec3.ZERO);
 		task = TASK_NONE;
 		shipId = -1L;
@@ -657,6 +679,11 @@ public final class LimbTentacle {
 
 
 	private void start(int t, @Nullable ServerPlayer driver) {
+        if (driver!=null) {
+            StalkerUnit.takeOver(this);
+            huntTarget=null;
+        }
+		instinct.cancel();
 		handGoal=null;
 		handUser=null;
 		guided=null;
@@ -664,6 +691,8 @@ public final class LimbTentacle {
 		lead = supporting = null;
 		spacing = null;
 		task = t;
+        retry.reset();
+        stuck.reset();
 		autoHull=-1;
 		stage = 0;
 		stageTicks = 0;
@@ -685,12 +714,13 @@ public final class LimbTentacle {
 		be.discoverSlide();
 		int[][] h = be.hinges();
 		int[] cell = be.footCell();
-		if (h.length == 0 || cell == null) {
+		if (h.length == 0 || cell == null || s.size()!=2*h.length) {
 			return;
 		}
 		lastLevel = level;
 		BlockPos pos = be.getBlockPos();
 		int f2 = be.facing().get2DDataValue();
+        mountYawDeg = be.mountYawDeg();
 		double[] gripRest = LimbTentacleIK.gripRest(f2, cell);
 		Object ship = VsPhysics.shipAt(level, pos);
 		if (be.slide.sections>0) {
@@ -699,7 +729,7 @@ public final class LimbTentacle {
 			gripRest[0]+=f[0]*before; gripRest[2]+=f[2]*before;
 			double length=reachOf(f2,h,gripRest)-before;
 			reach=length+be.slide.sections;
-			Vec3 root=toWorld(ship,pos,LimbKinematics.pivot(f2,h[0]));
+			Vec3 root=toWorld(ship,pos,LimbKinematics.root(f2,h));
 			Vec3 dest=be.lance()?be.emitter.goal():target;
 			if (task==TASK_GRAB && grabId!=null && level.getEntity(grabId)!=null) dest=level.getEntity(grabId).getBoundingBox().getCenter();
 			if (task==TASK_SHIPGRAB && shipLocal!=null && targetShipNow(level)!=null)
@@ -727,7 +757,9 @@ public final class LimbTentacle {
 			lag=lag.add(lagRate);
 			if (lag.length()>1.35) lag=lag.normalize().scale(1.35);
 		}
-		if (be.lance()) {
+		double[] out;
+        double sp;
+        if (be.lance()) {
             double[] forward=LimbKinematics.forward(f2);
             double extra=com.yourname.radaraddon.cannon.lance.LanceLayout.MUZZLE_EXIT_FROM_CENTER-LimbTentacleIK.GRIP_AHEAD;
             gripRest[0]+=extra*forward[0];
@@ -746,35 +778,60 @@ public final class LimbTentacle {
             if (reroute) nextRoute=now+8;
             values=toolPose.solve(f2,h,gripRest,current,gaze,solid,refresh,be.emitter.paused(),reroute);
             be.emitter.routeBlocked(toolPose.blocked());
-            double followSpeed=dest==null ? SPEED : 280;
-            be.coreSpeed(followSpeed);
-            be.coreDrive(values, now+LimbCoreWalker.HOLD_TICKS);
+            sp=dest==null ? SPEED : 280;
+            out=values;
             localGoal=gaze;
             toolRest=gripRest;
             be.emitter.unreachable(toolPose.unreachable());
-            return;
+        } else {
+            double[] measured=s.values();
+            if (motion==null || motion.radius.length!=h.length) {
+                motion=new LimbJointMotion(h.length);
+                shape=new LimbArmShape(h.length);
+            }
+            motion.pose.geometry(f2,h,gripRest);
+            var samples=shape.update(f2,h,be.boundParts(),motion.radius);
+            field.begin(level,ship,pos,reach,motion.pose.point[0]);
+            boolean p1On=LimbTentacleConfig.p1();
+            double[][] others=null;
+            if (p1On) {
+                motion.pose.solve(measured);
+                others=space.neighbors(level,pos,VsPhysics.shipId(ship),now,2*reach+2,motion.pose.point,motion.radius);
+            }
+            plan(level,be,s,ship,pos,mount,now,f2,h,gripRest,measured,samples,others,p1On);
+            sp=p1On && !strike() ? speed*loadFactor(level) : speed;
+            System.arraycopy(values,0,motion.desired,0,values.length);
+            instinct.pose(measured,motion.desired,now);
+            int profile=instinct.rebounding() ? LimbJointMotion.REBOUND : instinct.charging() ? LimbJointMotion.CHARGE
+                    : strike() ? LimbJointMotion.STRIKE : mode==REST ? LimbJointMotion.IDLE : LimbJointMotion.TRACK;
+            double personality=.96+.01*Math.floorMod(pos.hashCode(),9);
+            motion.contactTip=task==TASK_BRACE || task==TASK_HANG || task==TASK_GRIP
+                    || task==TASK_STING || task==TASK_SHIPGRAB || task==TASK_SHIPHOLD || task==TASK_SHIPSLAM;
+            out=motion.step(now,h,measured,profile,sp,LimbTentacleConfig.stiffness()*personality,
+                    LimbTentacleConfig.damping(),field,others);
+            field.end();
+            waitingForRoom=motion.crowded();
+            follow(level);
         }
-        boolean ik2On = LimbTentacleConfig.ik2();
-		double[][] pivots = new double[h.length+1][];
-		gripLocal = LimbTentacleIK.forward(f2, h, s.values(), gripRest, pivots, null);
+        be.coreSpeed(sp);
+        be.coreDrive(out, now + LimbCoreWalker.HOLD_TICKS);
+    }
+
+    /** Only prepares an IK intent. Collision feedback is from the preceding measured step. */
+    private void plan(ServerLevel level,LimbBaseBlockEntity be,CraneRigServo s,Object ship,BlockPos pos,
+                      Vec3 mount,long now,int f2,int[][] h,double[] gripRest,double[] actual,double[][][] samples,
+                      double[][] others,boolean p1On) {
+        boolean ik2On=LimbTentacleConfig.ik2();
+        gripLocal=LimbTentacleIK.forward(f2,h,actual,gripRest,null,null);
 		if(ship!=null && handUser!=null && handGoal!=null){
             var walker=LimbCoreWalkers.walker(VsPhysics.shipId(ship));
             if(walker!=null)walker.assistReach(now,mount,grip,handGoal,LimbCoreWalker.state(ship),reach);
         }
-        double[][] others = null;
-		boolean p1On = LimbTentacleConfig.p1();
-		if (p1On) {
-			// LIMB-IK2 P1-A: this arm where its joints are, for the others on the ship; theirs, to keep off
-			long shipId = VsPhysics.shipId(ship);
-			pivots[h.length]=gripLocal;
-            LimbTentacleSpace.publish(level, pos, shipId, LimbTentacleSpace.samples(pivots), now);
-			others = LimbTentacleSpace.others(level, pos, shipId, 2.0 * reach + 2.0, now);
-		}
-		grip = toWorld(ship, pos, gripLocal);
+        grip = toWorld(ship, pos, gripLocal);
 		anchorKind = 0;
 		suspension=null;
 		if (values == null || values.length != 2 * h.length) {
-			values = s.values().clone();
+			values = actual.clone();
 		}
 		if (passage!=null && stageTicks==0 && task==TASK_GRAB) {
 			// Narrow dimension of the assembled hand, excluding its long axis.
@@ -803,8 +860,8 @@ public final class LimbTentacle {
 			}
 		}
 		runTask(level, be, ship, pos, f2);
-		if (mode == AIM && (target != null || targetLocal != null)) {
-			Vec3 local = targetLocal != null ? targetLocal : ship == null ? target : VsPhysics.pointToLocal(ship, target, false);
+		if (mode == AIM && target != null) {
+			Vec3 local = ship == null ? target : VsPhysics.pointToLocal(ship, target, false);
 			Vec3 dir = approach == null ? null : ship == null ? approach : VsPhysics.directionToLocal(ship, approach, false);
 			if (local != null) {
 				double[] t = {local.x - pos.getX(), local.y - pos.getY(), local.z - pos.getZ()};
@@ -812,13 +869,13 @@ public final class LimbTentacle {
 				// point until the claw is within DETOUR_NEAR of it across, then down (real client V: the straight way ran through
 				// the hull's own leg and the arm pushed on it)
 				double[] goal = t.clone();
-				boolean held = LimbTentacleClearance.heldLast(pos) > 0;
+				boolean held = LimbTentacleClearance.heldLast(pos) > 0 || motion.blocked();
 				blocked = held ? blocked + 1 : Math.max(0, blocked - 1);
 				if (blocked >= DETOUR_AFTER) {
 					detour = true;
 				}
 				// LIMB-14c: the segments steered out of the world's and the own hull's blocks on the way (the IK's avoidance)
-				double[][][] cells = LimbTentacleClearance.restCells(f2, h, be.boundParts());
+				double[][][] cells = samples;
 				LimbTentacleSolid solid = cells == null ? null : LimbTentacleClearance.solidFor(level, ship, pos);
 				// LIMB-14c: a reach for a mob (nothing held yet) finds its way round - over a block in the straight way from the
 				// start; stuck: back the way it came, then over (real client L: the top arm went down the cube's north face for a
@@ -830,7 +887,10 @@ public final class LimbTentacle {
 				// pursuit. It must not be mistaken for a wall by the free-hand probes.
 				if (manual) handMotion.step(gripLocal,t,loadFactor(level),solid,others,held);
 				boolean routed=manual || passage!=null && (task==TASK_GRAB || task==TASK_HOLD);
-				if (routed) {detour=false;blocked=0;}
+				boolean probe=p1On && !manual && !contact() && !back && heldId==null
+                        && (task==TASK_NONE || task==TASK_GRAB) && !stuck.frozen(goal)
+                        && retry.guide(t,gripLocal,motion.pose.point[0],held || waitingForRoom,pos.hashCode());
+                if (routed || probe) {detour=false;blocked=0;}
 				boolean reaching = !routed && heldId == null && task == TASK_GRAB && gripLocal != null;
 				if (!reaching) {
 					way.clear();
@@ -838,7 +898,7 @@ public final class LimbTentacle {
 					sighted = false;
 					tries = 0;
 					overY = Double.NEGATIVE_INFINITY;
-				} else if (!sighted && solid != null) {
+				} else if (!probe && !sighted && solid != null) {
 					sighted = true;
 					if (LimbTentacleWay.blocked(solid, gripLocal, goal)) {
 						detour = true;
@@ -879,10 +939,10 @@ public final class LimbTentacle {
 					// the claw): from the real joints too, a few more steps, no restart (LimbTentacleWay#ROUNDS; real client Q: a
 					// restart while the hull hung on the heavier ship swung the arm through its own hull, 13 blocks in)
 					boolean follow = !contact() && (manual || reaching || heldId != null || task == TASK_SHIPHOLD || task == TASK_PLACE);
-					boolean measured = (held || follow) && values.length == s.size();
-					if (measured) System.arraycopy(s.values(), 0, values, 0, values.length);
-					if (p1On && task == TASK_NONE && !measured && stuck.frozen(t)) {
-						System.arraycopy(s.values(), 0, values, 0, values.length);
+					boolean measured = (probe || held || follow) && values.length == s.size();
+					if (measured) System.arraycopy(actual, 0, values, 0, values.length);
+					if (p1On && task == TASK_NONE && !manual && stuck.frozen(goal)) {
+						System.arraycopy(actual, 0, values, 0, values.length);
 						residual = stuck.residual();
 					} else if (ik2On) {
 						boolean constrained = physical() || strike();
@@ -894,12 +954,13 @@ public final class LimbTentacle {
 								: LimbTentacleIK.solveTick(f2, h, gripRest, values, t, a, cells, solid);
 					}
 					if (p1On && !manual && !contact() && task == TASK_NONE) {   // a plain aim (a crawl grip presses on blocks by design; a grab has its own time-out)
-						String said = stuck.tick(t, residual, LimbKinematics.pivot(f2, h[0]), reach, LimbTentacleClearance.heldLast(pos) > 0);
+						double actualMiss=Math.sqrt(sq(goal[0]-gripLocal[0])+sq(goal[1]-gripLocal[1])+sq(goal[2]-gripLocal[2]));
+                        String said = stuck.tick(goal, actualMiss, motion.pose.point[0], reach, held);
 						if (said != null) {
 							say(level, said);
 						}
 					}
-					if (reaching) {
+					if (reaching && !probe) {
 						double miss = Math.sqrt(sq(t[0] - gripLocal[0]) + sq(t[1] - gripLocal[1]) + sq(t[2] - gripLocal[2]));
 						if (way.stuck(t, miss, reach) && tries < LimbTentacleWay.TRIES) {
 							tries++;
@@ -911,7 +972,7 @@ public final class LimbTentacle {
 								overY = LimbTentacleWay.overY(goal, gripLocal, reach, DETOUR_UP * tries);
 							}
 						}
-						way.push(s.values());
+						way.push(actual);
 					}
 				}
 			}
@@ -927,10 +988,10 @@ public final class LimbTentacle {
 			// fell onto its own arm, and the stand-by pose drove the arm on into the ground, 17 down) - out first: the IK from
 			// the real joints toward EXTRACT_UP over the claw (the world's up), steered out of the blocks; then the stand-by
 			if ((extracting || Math.floorMod(now + pos.asLong(), BURIED_EVERY) == 0) && values.length == s.size()) {
-				extracting = LimbTentacleClearance.buried(level, ship, pos, f2, h, s.values(), be.boundParts());
+				extracting = LimbTentacleClearance.buried(level, ship, pos, f2, h, actual, be.boundParts());
 			}
 			Vec3 up = !extracting || gripLocal == null ? null : ship == null ? new Vec3(0.0, 1.0, 0.0) : VsPhysics.directionToLocal(ship, new Vec3(0.0, 1.0, 0.0), false);
-			double[][][] cells = up == null || up.lengthSqr() < 1.0e-9 ? null : LimbTentacleClearance.restCells(f2, h, be.boundParts());
+			double[][][] cells = up == null || up.lengthSqr() < 1.0e-9 ? null : samples;
 			if (cells != null) {
 				// the claw out of the blocks: it stays where it is, only the segments in are pushed out (real client Q: pulled 2 up,
 				// the claw under the hull's floor edge was held back by it every tick, 16 joints put back, the arm half in the
@@ -945,6 +1006,8 @@ public final class LimbTentacle {
 				residual = LimbTentacleIK.solve(f2, h, gripRest, values, t, null, cells, solid, LimbTentacleWay.ROUNDS);
 			} else {
 				standby(h, values, now / 20.0 + phaseOf(pos), set.standby);
+                if (task==TASK_NONE && heldId==null && !extracting)
+                    instinct.look(level,ship,pos,mount,f2,h,values,now);
 				residual = Double.NaN;
 				if (p1On && values.length == s.size()) {
 					// LIMB-IK2 P1-B: tentacles side by side stand by turned a little apart; the pose taken where the arm is free -
@@ -955,7 +1018,7 @@ public final class LimbTentacle {
 					double[] tip = LimbTentacleIK.forward(f2, h, want, gripRest, null, null);
 					Vec3 sway=ship==null?null:VsPhysics.directionToLocal(ship,lag,false);
 					if (sway!=null) {tip[0]+=sway.x;tip[1]+=sway.y;tip[2]+=sway.z;}
-					double[][][] sc = LimbTentacleClearance.restCells(f2, h, be.boundParts());
+					double[][][] sc = samples;
 					LimbTentacleSolid sol = sc == null ? null : LimbTentacleClearance.solidFor(level, ship, pos);
 					// from the stand-by pose itself: with nothing in the way the solve leaves it exactly as it is
 					LimbIkPosture post = new LimbIkPosture(want, values.clone()).space(others);
@@ -964,32 +1027,55 @@ public final class LimbTentacle {
 			}
 			if (heldId == null && task == TASK_NONE) {
 				clawWant = (float) (0.12 + 0.1 * Math.sin(2.0 * Math.PI * 0.23 * (now / 20.0 + phaseOf(pos))));   // the claw breathing
+                if (!extracting) clawWant+=instinct.breath();
 			}
 		}
 		publishAnchor(ship, pos);
 		publishShipHold(level, pos);
-		// a fast order (strike, slam, sting) keeps its speed: its damage and landing were tuned on it
-		double sp = p1On && !strike() ? speed * loadFactor(level) : speed;
-		if(p1On)values=avoidCrossing(f2,h,gripRest,s.values(),values,others);
-        be.coreSpeed(sp);
-		be.coreDrive(values, now + LimbCoreWalker.HOLD_TICKS);
-		// LIMB-14c: never sent with LimbJointsPacket#CONTACT now - both sides hold the segments off blocks in every task
-		LimbJointsPacket.send(level, pos, new long[] {pos.asLong()}, new double[][] {values}, new float[] {clawWant}, new byte[] {(byte) holding()},
-				new float[] {(float) sp}, new byte[] {0});
-		follow(level);
+    }
+
+    // Begin only AFTER the existing raise / low swing / swarm delay. The strike clock
+	// starts at 1 after the counter-motion, preserving hit, release and timeout windows.
+	private void windUp(BlockPos pos, Vec3 attackDirection) {
+		stage = 1;
+		stageTicks = -LimbInstinctMotion.windupTicks(pos.hashCode());
+        if (huntTarget!=null && lastLevel!=null) {
+            stageTicks=-4;
+            StalkerSounds.play(lastLevel,grip,StalkerSounds.CHARGE,.83f,1);
+        }
+		windupTarget = grip.subtract(attackDirection.normalize().scale(LimbInstinctMotion.DRAW_BACK));
+	}
+
+	private boolean anticipating() {
+		if (!instinct.anticipate(stageTicks)) return false;
+		aim(windupTarget, task == TASK_STING ? stingDir : null, SPEED);
+		// Flex only. The held UUID / ship anchor stays attached. Close before contact.
+		clawWant = stageTicks >= -1 ? 0.0F : task == TASK_STING ? 0.24F : 0.10F;
+		return true;
 	}
 
 	/** The task's stage for this tick: what to aim at, the claw, letting go. */
 	private void runTask(ServerLevel level, LimbBaseBlockEntity be, @Nullable Object ship, BlockPos pos, int f2) {
 		stageTicks++;
-		Entity held = heldId == null ? null : level.getEntity(heldId);
+        if (huntTarget!=null) {
+            if (!huntTarget.equals(heldId) && !huntTarget.equals(grabTarget())) huntTarget=null;
+            else if (!be.legUsable() || ship==null || !StalkerUnit.active(VsPhysics.shipId(ship))
+                    || !(level.getEntity(huntTarget) instanceof LivingEntity prey)
+                    || !StalkerPerception.mayHold(level,ship,friendlyHunter,prey)) {
+                release();
+                return;
+            }
+        }
+        Entity held = heldId == null ? null : level.getEntity(heldId);
 		Vec3 putAt = gripPrev != null ? gripPrev : grip;   // follow() put it at last tick's grip; a strike moves the tip several blocks a tick
 		if (heldId != null && (held == null || !held.isAlive() || putAt != null && held.distanceToSqr(putAt) > (task==TASK_SLAM ? 400.0 : 64.0))) {
 			heldId = null;   // gone, dead or torn away: nothing held
 			held = null;
 			if (task != TASK_GRAB) {
+				boolean finishSwing = task == TASK_SLAM && instinct.rebounding();
 				task = TASK_NONE;
-				rest();
+				if (finishSwing) standBy();
+				else rest();
 			}
 		}
 		switch (task) {
@@ -1056,6 +1142,7 @@ public final class LimbTentacle {
 					rest();
 					return;
 				}
+				if (recovering()) return;
 				if (stage == 0) {
 					if (top == null) {
 						Vec3 base=toWorld(ship,pos,new double[]{0.5,0.5,0.5});
@@ -1066,13 +1153,13 @@ public final class LimbTentacle {
 					aim(top, null, fast());
 					// LIMB-14c: up for SLAM_UP_TICKS at least - a slam again after one is a swing, not a twitch
 					if (grip.distanceTo(top) < 1.0 && stageTicks >= SLAM_UP_TICKS || stageTicks > 12) {
-						stage = 1;
-						stageTicks = 0;
 						if (point == null) {
 							point = groundBelow(level, top);
 						}
+						windUp(pos, point.subtract(grip));
 					}
 				} else {
+					if (anticipating()) return;
 					Vec3 g = point != null ? point : groundBelow(level, grip);
 					Vec3 strike = g.add(0.0, held == null ? 0.5 : held.getBbHeight() / 2.0, 0.0);
 					aim(strike, null, fast()*1.38);
@@ -1094,6 +1181,7 @@ public final class LimbTentacle {
 							le.hurt(source(level), (float) ((SLAM_DAMAGE + Math.min(SLAM_SPEED_MAX, v * 0.5)) * set.attackK()));
 						}
 						mobSlams++;
+						instinct.impact(level.getGameTime());
 						level.sendParticles(ParticleTypes.EXPLOSION, grip.x, grip.y, grip.z, 2, 0.4, 0.2, 0.4, 0.0);
 						level.playSound(null, BlockPos.containing(grip), SoundEvents.IRON_GOLEM_ATTACK, SoundSource.NEUTRAL, 1.4F, 0.7F);
 						say(level, "slammed");
@@ -1120,10 +1208,10 @@ public final class LimbTentacle {
 					// swing low and in toward the base
 					aim(base.add(fwd.scale(reach * 0.3)).add(0.0, reach * 0.05, 0.0), null, fast());
 					if (stageTicks > 10) {
-						stage = 1;
-						stageTicks = 0;
+						windUp(pos, fwd.scale(0.35).add(0.0, 0.7, 0.0));
 					}
 				} else {
+					if (anticipating()) return;
 					top = base.add(fwd.scale(reach * 0.35)).add(0.0, reach * 0.7, 0.0);
 					aim(top, null, fast());
 					if (stageTicks >= 7 || grip.distanceTo(top) < 2.0) {
@@ -1134,6 +1222,7 @@ public final class LimbTentacle {
 						say(level, "flung");
 						task = TASK_NONE;
 						rest();
+						instinct.impact(level.getGameTime());
 					}
 				}
 			}
@@ -1146,28 +1235,35 @@ public final class LimbTentacle {
 					task = TASK_NONE;
 					return;
 				}
-				// the claw (shut, a fist) pointing into the ground: onto it, then pressed BRACE_PRESS past where it touched in
-				// the ship's own frame - the hull rises that much there and rests on it (LimbTentacleAnchor), never more
-				claw(false);
-				anchorKind = LimbTentacleAnchor.BRACE;
-				if (stage == 0) {
-					aim(point, normal.scale(-1.0), SPEED);
-					if (grip != null && grip.distanceTo(point) < BRACE_TOUCH) {
-						Vec3 press = point.subtract(normal.scale(BRACE_PRESS));
-						Vec3 local = ship == null ? press : VsPhysics.pointToLocal(ship, press, false);
-						if (local != null) {
-							stage = 1;
-							stageTicks = 0;
-							aim(press, normal.scale(-1.0), SPEED * 0.3);
-							targetLocal = local;
-							say(level, "braced");
-						}
-					} else if (stageTicks > GRAB_TICKS) {
-						say(level, "grab_failed");
-						task = TASK_NONE;
-						rest();
-					}
-				}
+                // Keep the real claw at the surface. Store the commanded extension only as spring preload.
+                BlockPos support=BlockPos.containing(point.subtract(normal.scale(.05)));
+                if (!level.hasChunkAt(support) || level.getBlockState(support).getCollisionShape(level,support).isEmpty()) {
+                    rest();
+                    return;
+                }
+                claw(false);
+                aim(point,normal.scale(-1),stage==0 ? SPEED : SPEED*.3);
+                if (grip!=null && grip.distanceToSqr(point)<BRACE_TOUCH*BRACE_TOUCH) {
+                    if (stage==0 || bracePress==null) {
+                        if (ship==null) return;
+                        bracePress=VsPhysics.pointToLocal(ship,point.subtract(normal.scale(BRACE_PRESS)),false);
+                        if (bracePress==null) return;
+                        stage=1;
+                        stageTicks=0;
+                        say(level,"braced");
+                    }
+                    Vec3 press=ship==null ? null : VsPhysics.pointToWorld(ship,bracePress,false);
+                    if (press!=null) {
+                        double remaining=point.subtract(press).dot(normal);
+                        double gap=grip.subtract(point).dot(normal);
+                        braceLoad=Math.min(.85,Math.max(0,remaining+gap))*Math.min(1,(stageTicks+1)/8.0);
+                        anchorKind=LimbTentacleAnchor.BRACE;
+                    }
+                    braceMiss=0;
+                } else if (stage==0 ? stageTicks>GRAB_TICKS : ++braceMiss>10) {
+                    say(level,"grab_failed");
+                    rest();
+                }
 			}
 			case TASK_HANG -> {
 				if (point == null || normal == null || holdBlock == null || ship==null || !level.isLoaded(holdBlock) || level.getBlockState(holdBlock).getCollisionShape(level, holdBlock).isEmpty()) {
@@ -1199,6 +1295,11 @@ public final class LimbTentacle {
 					rest();
 					return;
 				}
+				if (crawlWaypoint != null) {
+					aim(crawlWaypoint, null, SPEED);
+					clawWant = crawlOpen ? 1.0F : .4F;
+					return;
+				}
 				// the grip point just off the face, the claw any way it gets there (real client LIMB-12 run 3: made to point into
 				// the face, a short arm reaching sideways stopped 1.6 short; IK offline: 11 of 86 ground points 2.5 below a
 				// 4-joint arm with the pointing, 60 without)
@@ -1210,18 +1311,19 @@ public final class LimbTentacle {
 						stage = 1;
 						stageTicks = 0;
 					}
-				} else if (grip != null && grip.distanceTo(at) > GRIP_SLIP) {
+				} else if (grip == null || grip.distanceTo(at) > (crawlBase == null ? GRIP_SHUT : GRIP_SLIP)) {
 					stage = 0;   // slipped off (the hull moved faster than the joints): open, reach again
+					crawlBase = null;
 					stageTicks = 0;
 				} else {
 					claw(false);
-					if (crawlBase != null) {
+					if (crawlBase != null && crawlShut()) {
 						anchorKind = LimbTentacleAnchor.GRIP;
 					}
 				}
 			}
 			case TASK_SHIPGRAB, TASK_SHIPHOLD, TASK_SHIPSLAM -> shipTask(level, ship, pos, f2);
-			case TASK_STING -> stingTask(level);
+			case TASK_STING -> stingTask(level, pos);
 			case TASK_PLACE -> {
 				if (heldId == null || point == null || grip == null) {
 					task = TASK_NONE;
@@ -1250,6 +1352,14 @@ public final class LimbTentacle {
 			default -> {
 			}
 		}
+	}
+
+	/** A repeated attack gets the full raise, pullback and strike windows after recoil. */
+	private boolean recovering() {
+		if (stage != 0 || !instinct.rebounding()) return false;
+		stageTicks = 0;
+		aim(grip, null, SPEED);
+		return true;
 	}
 
 	/** LIMB-10 D: the target ship now (null: gone, or none). */
@@ -1323,6 +1433,7 @@ public final class LimbTentacle {
 			return;
 		}
 		// slamming: up, then down onto the ground below; each landing damages the target's blocks there
+		if (recovering()) return;
 		Vec3 base = toWorld(ship, pos, new double[] {0.5, 0.5, 0.5});
 		Vec3 fwd = dirToWorld(ship, f2);
 		if (base == null || fwd == null) {
@@ -1332,15 +1443,16 @@ public final class LimbTentacle {
 		if (stage == 0) {
 			aim(high, null, SPEED);
 			if (stageTicks > 24 || grip.distanceTo(high) < 1.5) {
-				stage = 1;
-				stageTicks = 0;
 				point = groundBelow(level, high);
+				windUp(pos, point.subtract(grip));
 			}
 		} else {
+			if (anticipating()) return;
 			Vec3 low = point == null ? groundBelow(level, grip) : point;
 			aim(low.add(0.0, 1.0, 0.0), null, fast());
 			if (stageTicks > 22 || grip.distanceTo(low) < 2.5) {
 				slams++;
+				if (grip.distanceTo(low) < 2.5) instinct.impact(level.getGameTime());
 				int hit = damageNear(level, VsPhysics.shipById(level, shipId), low, SLAM_DOSE * set.attackK(), SLAM_CELLS);
 				level.sendParticles(ParticleTypes.EXPLOSION, low.x, low.y, low.z, 3, 0.8, 0.3, 0.8, 0.0);
 				level.playSound(null, BlockPos.containing(low), SoundEvents.GENERIC_EXPLODE, SoundSource.NEUTRAL, 1.0F, 0.8F);
@@ -1352,7 +1464,7 @@ public final class LimbTentacle {
 	}
 
 	/** LIMB-10 D: one sting cycle (pull back, thrust, damage, look inside). */
-	private void stingTask(ServerLevel level) {
+	private void stingTask(ServerLevel level, BlockPos pos) {
 		Object target = targetShipNow(level);
 		Vec3 at = target == null || shipLocal == null ? null : VsPhysics.pointToWorld(target, shipLocal, false);
 		if (at == null || grip == null || stingDir == null) {
@@ -1362,15 +1474,16 @@ public final class LimbTentacle {
 			return;
 		}
 		claw(false);   // the four blades shut: a spike
+		if (recovering()) return;
 		if (stage == 0) {
 			Vec3 backPoint=at.subtract(stingDir.scale(STING_BACK));
 			aim(pursue(backPoint,0.95), stingDir, SPEED);
 			if (stageTicks>0 && (grip.distanceTo(backPoint)<1.1 || stageTicks>18)) {
-				stage = 1;
-				stageTicks = 0;
+				windUp(pos, stingDir);
 			}
 			return;
 		}
+		if (anticipating()) return;
 		aim(at.add(stingDir.scale(STING_IN)), stingDir, fast());
 		if (grip.distanceTo(at)>1.15) {
 			if (stageTicks>26) {say(level,"grab_failed"); release();}
@@ -1401,7 +1514,12 @@ public final class LimbTentacle {
 		if (!struck) {
 			say(level, "breach");
 		}
-		if (autoHull>=0) {release();return;}
+		if (autoHull>=0) {
+			release();
+			instinct.impact(level.getGameTime());
+			return;
+		}
+		instinct.impact(level.getGameTime());
 		LivingEntity who = inside(level, target, at);
 		if (who != null) {
 			shipId = -1L;
@@ -1669,11 +1787,11 @@ public final class LimbTentacle {
 				return;
 			}
 		}
-		if (anchorKind != 0 && anchorKind != LimbTentacleAnchor.GRIP && ship != null && gripLocal != null && point != null && normal != null) {
+		if (anchorKind == LimbTentacleAnchor.BRACE && ship != null && gripLocal != null && point != null && normal != null) {
 			com.yourname.radaraddon.vs2.VsFootInducer ind = VsPhysics.footController(ship);
 			if (ind != null) {
-				ind.putAnchor(pos.asLong(), new LimbTentacleAnchor(anchorKind, pos.getX() + gripLocal[0], pos.getY() + gripLocal[1], pos.getZ() + gripLocal[2],
-						point.x, point.y, point.z, normal.x, normal.y, normal.z, HANG_SLACK, System.nanoTime()));
+				ind.putAnchor(pos.asLong(), LimbTentacleAnchor.brace(pos.getX() + gripLocal[0], pos.getY() + gripLocal[1], pos.getZ() + gripLocal[2],
+						point.x, point.y, point.z, normal.x, normal.y, normal.z, braceLoad, System.nanoTime()));
 				anchored = true;
 				return;
 			}
@@ -1784,7 +1902,7 @@ public final class LimbTentacle {
 	/** Where a carried thing is held: ahead of and above the base, a third of the reach each way (world). */
 	@Nullable
 	private Vec3 carryPoint(ServerLevel level, @Nullable Object ship, BlockPos pos, int f2) {
-		double[] f = LimbKinematics.forward(f2);
+		double[] f = LimbKinematics.rotateYaw(LimbKinematics.forward(f2), mountYawDeg);
 		if (handGoal!=null) {
 			Vec3 base=toWorld(ship,pos,new double[]{0.5,0.5,0.5});
 			if (base!=null) return handPoint(base);
@@ -1902,8 +2020,8 @@ public final class LimbTentacle {
 
 	/** The limb's forward in the world (its ship's turn). */
 	@Nullable
-	static Vec3 dirToWorld(@Nullable Object ship, int f2) {
-		double[] f = LimbKinematics.forward(f2);
+	private Vec3 dirToWorld(@Nullable Object ship, int f2) {
+		double[] f = LimbKinematics.rotateYaw(LimbKinematics.forward(f2), mountYawDeg);
 		Vec3 v = new Vec3(f[0], f[1], f[2]);
 		return ship == null ? v : VsPhysics.directionToWorld(ship, v, false);
 	}

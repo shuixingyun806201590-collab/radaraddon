@@ -29,6 +29,8 @@ public final class LimbTentacleAnchor {
 	public final double wx, wy, wz, nx, ny, nz;
 	/** A hang's free length (blocks). */
 	public final double slack;
+    /** Compression commanded beyond a confirmed brace contact. Contact stays on the real surface. */
+    private final double compression;
 	public final long nanos;
 	/** LIMB-12: GRIP - how many grips share the hull (each a 1/share part of its mass). */
 	public final int share;
@@ -89,13 +91,19 @@ public final class LimbTentacleAnchor {
 	public final double ox, oy, oz, fx, fy, fz;
 
 	public LimbTentacleAnchor(int kind, double sx, double sy, double sz, double wx, double wy, double wz, double nx, double ny, double nz, double slack, long nanos) {
-		this(kind, sx, sy, sz, wx, wy, wz, nx, ny, nz, slack, nanos, 1, 1.0, Double.NaN, 0, 0, 0, -1L, null, null);
+		this(kind, sx, sy, sz, wx, wy, wz, nx, ny, nz, slack, nanos, 1, 1.0, Double.NaN, 0, 0, 0, -1L, null, null, 0);
+    }
+
+    static LimbTentacleAnchor brace(double sx,double sy,double sz,double wx,double wy,double wz,
+                                     double nx,double ny,double nz,double preload,long nanos) {
+        return new LimbTentacleAnchor(BRACE,sx,sy,sz,wx,wy,wz,nx,ny,nz,0,nanos,1,1,Double.NaN,
+                0,0,0,-1L,null,null,Math.max(0,Math.min(.85,fin(preload))));
 	}
 
 	/** LIMB-14c: this anchor held on ship {@code id}'s shipyard point {@code o}, plus {@code f} in this ship's frame (see {@link #other}). */
 	public LimbTentacleAnchor on(long id, double ox, double oy, double oz, double fx, double fy, double fz) {
 		return new LimbTentacleAnchor(kind, sx, sy, sz, wx, wy, wz, nx, ny, nz, slack, nanos, share, scale, capKg, tvx, tvy, tvz, id, new double[] {ox, oy, oz},
-				new double[] {fx, fy, fz});
+				new double[] {fx, fy, fz}, compression);
 	}
 
 	/**
@@ -106,7 +114,7 @@ public final class LimbTentacleAnchor {
 			double capKg, double tvx, double tvy, double tvz) {
 		double sc = Double.isFinite(scale) ? Math.max(1.0e-3, Math.min(1.0, scale)) : 1.0;
 		return new LimbTentacleAnchor(HANG, sx, sy, sz, wx, wy, wz, 0, 1, 0, slack, nanos, 1, sc, capKg > 0.0 ? capKg : Double.NaN, fin(tvx), fin(tvy), fin(tvz), -1L,
-				null, null);
+				null, null, 0);
 	}
 
 	/**
@@ -119,12 +127,12 @@ public final class LimbTentacleAnchor {
 			double tvy, double tvz) {
 		double sc = Double.isFinite(scale) ? Math.max(1.0e-3, Math.min(1.0, scale)) : 1.0;
 		return new LimbTentacleAnchor(GRIP, sx, sy, sz, wx, wy, wz, 0, 1, 0, 0, nanos, 1, sc, capKg > 0.0 ? capKg : 1.0e-9, fin(tvx), fin(tvy), fin(tvz), -1L, null,
-				null);
+				null, 0);
 	}
 
 	/** LIMB-12: a crawling grip of the base at {@code s} (shipyard) toward {@code w} (world), one of {@code share}. */
 	public static LimbTentacleAnchor gripAnchor(double sx, double sy, double sz, double wx, double wy, double wz, int share, long nanos) {
-		return new LimbTentacleAnchor(GRIP, sx, sy, sz, wx, wy, wz, 0, 1, 0, 0, nanos, Math.max(1, share), 1.0, Double.NaN, 0, 0, 0, -1L, null, null);
+		return new LimbTentacleAnchor(GRIP, sx, sy, sz, wx, wy, wz, 0, 1, 0, 0, nanos, Math.max(1, share), 1.0, Double.NaN, 0, 0, 0, -1L, null, null, 0);
 	}
 
 	private static double fin(double v) {
@@ -132,7 +140,8 @@ public final class LimbTentacleAnchor {
 	}
 
 	private LimbTentacleAnchor(int kind, double sx, double sy, double sz, double wx, double wy, double wz, double nx, double ny, double nz, double slack, long nanos, int share,
-			double scale, double capKg, double tvx, double tvy, double tvz, long other, double[] o, double[] f) {
+			double scale, double capKg, double tvx, double tvy, double tvz, long other, double[] o, double[] f, double compression) {
+        this.compression=compression;
 		this.other = other;
 		this.ox = o == null ? 0 : fin(o[0]);
 		this.oy = o == null ? 0 : fin(o[1]);
@@ -201,7 +210,7 @@ public final class LimbTentacleAnchor {
 		}
 		double dx = hx - px, dy = hy - py, dz = hz - pz;
 		if (kind == BRACE) {
-			double pen = dx * nx + dy * ny + dz * nz;   // how far the claw is behind the surface (into the ground)
+			double pen = dx * nx + dy * ny + dz * nz + compression;
 			if (pen <= 0.0) {
 				return new double[3];
 			}
