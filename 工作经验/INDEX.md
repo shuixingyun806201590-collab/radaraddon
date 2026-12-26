@@ -6,6 +6,7 @@
 
 - [VS 船坞合法空包、悬空残影与 TAOV 池槽归属](lessons/2026-12-26-memory102.md)
 - [远景接缝、昼夜亮度与大陆树冠路径](lessons/2026-12-26-farmesh101.md)
+- [OKB-07 共模与配方下放](lessons/2026-12-26-tech07.md)
 - [CHANNEL 07 线框透线、点击冲突与未读提示](lessons/2026-12-26-hall07.md)
 - [AI 炮塔转速与瞄准超时](lessons/armor101.md)
 - [N1000 斜向越障与误脱困](lessons/armor100.md)
