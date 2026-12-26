@@ -1,4 +1,5 @@
 # 交接
+- guard-50 [装甲101](docs/ai/tasks/2026-12-26-armor101.md) / Codex，integrate-giant94-20261224@7f010f50c7b0 含现装 759aca32b448，AI 炮塔按大小限速。协议不变，本机提交登记 105/105，通知 hall07 和 city54。hall07 统一组包覆盖，未单独安装，实机待验。
 - hall07 [分层指挥室](docs/ai/tasks/2026-12-26-hall07-layered.md) / Codex 基于 c4bda093e 继续 integrate-hall07-20261226，负责电台、米露十差分、声音、客户端态势和本次海猴统一组包，合入 T 视角、装甲 100 和远景 101。
 - optics / Codex [T 视角](docs/ai/tasks/2026-12-26-flight-optics.md)，integrate-optics-20261226@ee9b61947115 已推登记。12-26 08:57 海猴已装 integrate-optics-check-20261226@998d4e6dc6ee，含装甲 100，0448C8C8，前 103/103 后 102/102。已通知 hall07 接续，待实机。
 - guard-50 [装甲100](docs/ai/tasks/2026-12-26-armor100.md) / Codex，integrate-giant94-20261224@53960300b3f9 含 c4bda093e，radionet 22。N1000 驾驶、编队、维修和地图离线通过。本机已登记，已通知 hall07 统一合入装甲与视角 ee9b61947115 后组包，未单独覆盖。
