@@ -4,7 +4,7 @@
 
 ## 活跃任务
 
-- **limb1227 / Codex** [S50 战斗](docs/ai/tasks/2026-12-27-s50-combat.md) 海猴，C:/Users/3k9s/CodexBuilds/limb1227，feature-s50-combat-1227，基于导演 5abdb5035，机枪、蝎尾、载具与跳杀联调。
+- **limb1227 / Codex** [S50 战斗](docs/ai/tasks/2026-12-27-s50-combat.md) 海猴，C:/Users/3k9s/CodexBuilds/limb1227，integrate-s50-20261227@218c101cb99b 已装，87A1BA2D，137/137，已交 director1227。隔离实测有伤害、抓牢和砸击。分档反载具、拔乘员、孤儿注入及完整光影待验。
 
 - **director1227 / Codex** [导演 v2](docs/ai/tasks/2026-12-27-director.md) 海猴，D:/CodexBuilds/director1227，integrate-director-20261227@4fa83fa1b5a8 已装，含 507008a08979 和 fcd61d8c0c2d。已通知 limb1227。[工具与示例](tools/director/README.md)。待完整光影环境、多人和重载实飞复验。
 
