@@ -1,4 +1,4 @@
-"""Bake the head-local FM12-inspired mask into SAM quads. Run with --check for UV and resource checks."""
+"""Bake the head-local concept mask into SAM quads. Run with --check for UV and resource checks."""
 from pathlib import Path
 from math import cos, sin, radians, dist, sqrt
 from itertools import combinations
@@ -9,14 +9,12 @@ from PIL import Image
 
 BASE = Path(__file__).resolve().parents[2] / 'src/main/resources/assets/radaraddon'
 SIZE = (64, 32)
-# Rubber, blued steel, smoky glass, olive enamel and the recessed filter grille.
+# Broad, quiet fields. The bevels carry most of the light, not scattered texture flecks.
 COLOURS = {
-    '.': None, '0': 0x12161a, '1': 0x1d2124, '2': 0x292b2d, '3': 0x37393a,
-    '4': 0x494b49, '5': 0x616360, '6': 0x787d79, '7': 0xa5aaa3,
-    'a': 0x101924, 'b': 0x1f303e, 'c': 0x324756, 'd': 0x637c89,
-    'h': 0x202526, 'i': 0x2c312e, 'j': 0x363b37, 'k': 0x444943,
-    'A': 0x282b21, 'B': 0x40422f, 'C': 0x555941, 'D': 0x70734f,
-    'E': 0x90946a, 'F': 0xb6b386,
+    '.': None, '0': 0x101115, '1': 0x191a1e, '2': 0x23242a, '3': 0x2e2f35,
+    '4': 0x38393e, '5': 0x48494e, '6': 0x5c5e61, '7': 0x767779,
+    'a': 0x201f20, 'b': 0x2b2927, 'c': 0x353332, 'd': 0x414042, 'e': 0x56585a,
+    'A': 0x2e3027, 'B': 0x404436, 'C': 0x535743, 'D': 0x696c51, 'E': 0x808165,
 }
 atlas = Image.new('RGBA', SIZE)
 tiles = {}
@@ -36,48 +34,47 @@ def tile(name, x, y, *rows):
     paint(atlas, x, y, rows)
 
 
-# The sloping bezel covers the edge of each reflected band. The two lenses share light direction.
-tile('seal', 1, 1, '43455434', '32234223', '21133112', '21233212', '21344312', '11122111')
-tile('rim', 11, 1, '5655', '3113', '2322')
-tile('glass', 17, 1, 'cdcc', 'baaa', '0aa0')
-tile('lip', 23, 1, '444', '343', '221')
-tile('valve', 28, 1, '555', '232', '344')
-tile('intake', 33, 1, 'CDC', 'BAB', 'ABB')
-tile('port', 38, 1, '43', '32')
-tile('clasp', 42, 1, '4334', '5215', '4214', '3223')
-tile('rubber', 1, 9, '4444444444', '3333333333', '2222222222', '1111111111')
-tile('metal', 13, 9, '5555555555', '4444444444', '3333333333', '2222222222')
-tile('strap', 25, 9, '4333443334', '2233322223')
-tile('inside', 37, 9, *(['1111111111'] * 9))
-tile('filter', 1, 15, 'DDDD', 'CCCC', 'BBBB')
-tile('olive', 7, 15, 'DDDD', 'BBBB')
-tile('grille', 13, 15, '665', '323', '343')
-tile('strapedge', 18, 15, '2222222222', '2222222222')
-tile('cheek', 1, 20, '3434444343', '3233443323', '2123343212', '2122232212', '1112112111')
-tile('liner', 14, 20, 'kkkjjjjkkk', 'ijjiijjiji', 'khhkjjkkkh', 'kijjijkjii', 'jjkijjijkk', 'hhhhihhhih',
-     'iijjiiihhi', 'iijjkkikjh', 'hiiijhihii', 'hhiijhiiih')
-tile('fold', 26, 20, '3443', '4334', '3223', '2122')
-tile('sealant', 32, 20, '3333333333', '2222222222', '1111111111')
-tile('clamp', 45, 20, '554', '432', '212')
-tile('chin', 49, 1, '343343', '325523', '312213', '123321')
+# Flat swatches are sampled at native density, including sub-pixel recessed edges.
+tile('rubber', 1, 1, *(['3'*10]*6))
+tile('inside', 13, 1, *(['1'*10]*6))
+tile('seal', 25, 1, *(['2'*10]*6))
+tile('light', 37, 1, *(['4'*6]*4))
+tile('frame', 45, 1, '7777', '6666', '6666', '5555')
+tile('dark', 51, 1, *(['0'*4]*4))
+tile('glass', 57, 1, 'edc', 'dcb', 'cba')
+tile('skirt', 1, 9, *(['2'*10]*10))
+tile('bridge', 13, 9, '4444', '4444', '3333', '3333')
+tile('diaphragm', 19, 9, '444', '333', '333')
+tile('vent', 24, 9, '55', '44')
+tile('strap', 28, 9, '2222222222', '1111111111')
+tile('middle_valve', 40, 9, '444', '121', '333')
+tile('clasp', 53, 9, '444', '333', '333', '222')
+tile('can', 13, 15, 'DDDD', 'CCCC', 'CCCC', 'BBBB')
+tile('cap', 19, 15, 'CCC', 'BBB', 'BBB')
+tile('socket', 24, 15, 'BB', 'AA')
+tile('olive', 28, 15, *(['C'*5]*4))
+tile('lip', 35, 15, *(['D'*5]*4))
+tile('groove', 42, 15, *(['B'*5]*4))
+tile('far', 49, 15, '4444', '3333', '2222', '1441')
+tile('far_lens', 55, 15, '7666', '6dc5', '5cb5', '5555')
 
 icon = Image.new('RGBA', (16, 16))
 paint(icon, 0, 0, [
     '................',
-    '....111111......',
-    '..1145555411....',
-    '.155543345551...',
-    '15dcc3133dcc51..',
-    '14baa2122baa41..',
-    '13aaa3233aaa31..',
-    '.132243342231...',
-    '.1343344333BDEA.',
-    '..14245542BDCDCA',
-    '..11223322CCABCA',
-    '...1233321BBAABA',
-    '....13231ABBDCA.',
-    '.....111..AAAA..',
-    '................',
+    '...11111111.....',
+    '..1222222221....',
+    '.17777177771....',
+    '16edc616edc61...',
+    '16cbb616cbb61...',
+    '16cba545cba61...',
+    '1255544455521...',
+    '12334333432CDEA.',
+    '1252343432CDDCBA',
+    '.16223032ACDCBBA',
+    '..1123032ABCBBAA',
+    '....15451.ABBAA.',
+    '....14041..AAA..',
+    '.....111........',
     '................',
 ])
 
@@ -147,116 +144,141 @@ def bake(lod):
             for p,q in zip(ring, ring[1:]+ring[:1]):
                 face(side, [point(*q,0),point(*p,0),point(*p,depth),point(*q,depth)], mirrored=mirror)
 
-    # A cloth fire hood is part of the soldier attachment, so bare skin never returns at a LOD cut.
-    # Vanilla players have a half-pixel outer skin. Leave that head visible between the webbing.
-    reach = 4.61 if player else 4.10
-    if not player:
-        # Side and neck cloth. Extend the temples up to the brim, clear of the lower rear skirt.
-        face('liner', [(4.1,4.77,4.1),(-4.1,4.77,4.1),(-4.1,-.15,4.1),(4.1,-.15,4.1)])
-        for sign in (-1,1):
-            x = sign*4.10
-            for start,end,top in [(-4.1,2.97,5.905),(2.97,4.1,4.77)]:
-                face('liner', [(x,top,start),(x,top,end),(x,-.15,end),(x,-.15,start)], mirrored=sign<0)
-        face('inside', [(-4.1,5.905,-4.1),(4.1,5.905,-4.1),(4.1,.0,-4.1),(-4.1,.0,-4.1)])
-        face('inside', [(-4.1,-.15,-4.1),(4.1,-.15,-4.1),(4.1,-.15,4.1),(-4.1,-.15,4.1)])
-    # Sloping eye surround and continuous lower skirt. Straps anchor behind the hard side returns.
-    front_z = -4.66
-    prism(0, 2.8, front_z, 8.0, 5.67, .68, 'seal', 'sealant', .43 if near else 0, back=player)
-    # The slanted eye cut rises towards each temple. Link the lower inner corners to the nose bridge.
-    frame = [(-1.41,1.03), (1.18,1.36), (1.87,.91), (1.82,-.61),
-             (1.15,-1.25), (-.83,-1.25), (-1.86,-.39), (-1.86,.58)]
-    glass = [(-1.25,.73), (1.12,1.04), (1.55,.77), (1.51,-.49),
-             (1.03,-.94), (-.71,-.94), (-1.54,-.24), (-1.54,.46)]
+    # Start at the brim. A short return on each temple ends ahead of the ear cup.
+    # Keep the side panels short to leave the head visible under the straps.
+    reach = 4.63 if player else 4.10
+    prism(0, 3.02, -4.68, 8, 5.66, .72, 'rubber', 'seal', .65 if not far else 0, back=player)
     for sign in (-1,1):
-        center = (sign*2.09, 4.25, -5.065)
-        rotation = dict(yaw=sign*8, mirror=sign<0, back=False)
         if player:
-            # Back-raked, load-bearing hinge bridges the strap to the lens surround.
-            prism(sign*4.23, 4.17, -4.57, 1.22, 2.14, .76, 'clamp', 'rubber', .30, sign*23)
+            prism(sign*4.12, 3.11, -4.57, 1.03, 4.88, .65, 'seal', 'rubber', .36, sign*16)
+        # Dark, quiet cheek planes, set back from the centre line on either side.
         if not far:
-            prism(*center, 4, 3, .76, 'rim', 'rubber', outline=frame, **rotation)
-        simple = [(-1.75,.96),(1.74,1.22),(1.74,-1.14),(-1.22,-1.14)]
-        prism(*center, 4, 3, .08 if near else (.84 if far else 0), 'glass', 'sealant',
-              outline=glass if not far else simple, shift=-.045, **rotation)
-    # Cross-sections share the actual sloped surfaces, including the turn under the chin.
-    # The stock nose is suppressed on mask-equipped infantry. Only 1.38 px project past the head.
-    # Closing the section under the chin narrows the silhouette without stretching a single UV.
-    # Parallel edges on adjacent rings give planar trapezoids, even at the lower jaw corners.
-    if far:
-        prism(0, 1.42, -5.12, 5.38, 3.06, .53, 'chin', bevel=.60, back=False)
+            prism(sign*2.61, 1.36, -5.00, 3.16, 2.47, .97, 'rubber', 'seal', .48, sign*19, back=False)
+        prism(sign*reach, 3.08, -3.36, 2.32, 4.95, .27, 'seal', 'rubber', .36 if near else 0,
+              sign*90, back=player)
+
+    # Distinct bevelled, almost square eye frames. Reserve the inside corner for the bridge.
+    surround = [(-1.39,1.60),(1.35,1.60),(1.79,1.16),(1.79,-1.11),
+                (1.33,-1.60),(-.86,-1.60),(-1.79,-.67),(-1.79,1.20)]
+    rim = [(-1.32,1.47),(1.27,1.47),(1.65,1.10),(1.65,-1.03),
+           (1.25,-1.46),(-.80,-1.46),(-1.65,-.61),(-1.65,1.14)]
+    lens = [(-1.10,1.15),(1.03,1.15),(1.30,.91),(1.30,-.86),
+            (1.02,-1.15),(-.68,-1.15),(-1.30,-.52),(-1.30,.92)]
+    for sign in (-1,1):
+        center = (sign*2.015,4.15,-5.13)
+        rotation = dict(yaw=sign*6.5, mirror=sign<0, back=False)
+        if not far:
+            if near:
+                prism(*center, 4, 4, .74, 'seal', 'seal', outline=surround, shift=.12, **rotation)
+            prism(*center, 4, 4, .16 if near else .89, 'frame', 'light', outline=rim, **rotation)
+            prism(*center, 3, 3, .056 if near else 0, 'glass', 'inside', outline=lens, shift=-.035, **rotation)
+        else:
+            prism(*center, 3.30, 3, .92, 'far_lens', 'seal', **rotation)
+
+    # The bridge widens as it slopes down from between the two lenses. Each band consists
+    # of a trapezoid, bevels and a pair of returns. Parallel horizontal edges keep UVs rigid.
+    if not far:
+        rings = []
+        for y,half,z in [(3.78,.24,-5.29),(2.43,1.14,-5.98),(.21,1.31,-5.89),(-.52,.85,-5.32)]:
+            rings.append([(-half-.34,y,-4.51),(-half-.34,y,z+.28),(-half,y,z),
+                          (half,y,z),(half+.34,y,z+.28),(half+.34,y,-4.51)])
+        for level,(above,below) in enumerate(zip(rings, rings[1:])):
+            for edge,mat in enumerate(('seal','rubber','bridge' if level==0 else 'rubber','rubber','seal')):
+                face(mat, [above[edge],above[edge+1],below[edge+1],below[edge]])
+        for top,row in [(True,rings[0]),(False,rings[-1])]:
+            for ids in [(1,2,3,4),(0,1,4,5)]:
+                face('seal', [row[i] for i in ids], mirrored=top)
     else:
-        sections = [(3.20,-4.77,1), (1.98,-5.11,1), (.40,-5.01,1), (-.32,-4.61,.73)]
-        shape = [(-reach-.06,.78),(-3.28,.32),(-1.35,0),(1.35,0),(3.28,.32),(reach+.06,.78)]
-        def loop(y,z,k):
-            outline = [(k*x,y,z+k*dz) for x,dz in shape]
-            return [(-k*(reach+.06),y,-2.32)] + outline + [(k*(reach+.06),y,-2.32)]
-        rings = [loop(*section) for section in sections]
-        for upper,lower in zip(rings,rings[1:]):
-            for i in range(7):
-                face('fold' if i==3 else 'cheek', [upper[i],upper[i+1],lower[i+1],lower[i]])
-        for index in (0,-1):
-            # The upper face returns just behind the facial seal, the lower one folds below the chin.
-            ring = rings[index][1:-1]
-            for a,b in zip(ring,ring[1:]):
-                end = -2.32
-                face('inside', [a,b,(b[0],b[1],end),(a[0],a[1],end)], mirrored=index==0)
-    if player:
-        prism(0, 1.50, -4.55, 9.10, 3.24, .60, 'cheek', 'rubber', .79)
-    # Thin diaphragm housing follows the rake of the rubber. No protruding central tube.
+        prism(0, 1.44, -5.98, 3.10, 3.78, 1.45, 'far', 'seal', .67, back=False)
     if not far:
-        prism(0, 1.12, -5.29, 2.34, 1.85, .255, 'lip' if near else 'valve', 'rubber', .52, pitch=-4, back=False)
+        # Octagonal speech diaphragm. The slots and the smaller square outlet are separate steps.
+        prism(0, 1.46, -6.25, 2.55, 2.45, .47, 'light' if near else 'middle_valve', 'seal', .70, back=False)
         if near:
-            prism(0, 1.12, -5.325, 2.04, 1.54, .07, 'valve', 'sealant', .37, pitch=-4, back=False)
-            prism(-3.13, 1.24, -5.0, 1.24, 1.26, .49, 'port', 'rubber', .34, -20, -8, back=False)
-    # FM12 side-mounted canister. Socket, rolled joint, painted shell and low intake use one axis.
-    # Offsets measured along the canister axis avoid a stair-step at the slanted joint.
-    pos = (4.65 if not player else 4.91, .95, -5.41 if not player else -5.61)
-    axis = dict(yaw=55, pitch=-15)
+            prism(0, 1.46, -6.30, 2.15, 2.05, .085, 'diaphragm', 'inside', .57, back=False)
+            for y in [1.88,1.31]:
+                for x in [-.57,0,.57]:
+                    prism(x, y, -6.319, .38, .29, 0, 'inside', back=False)
+        prism(0, .01, -6.48, 1.72, 1.31, .91, 'vent', 'seal', .14 if near else 0, pitch=10, back=False)
+        prism(0, .01, -6.48, 1.07, .69, .075 if near else 0, 'inside', 'rubber', pitch=10, shift=-.048, back=False)
+        if near:
+            prism(0, .01, -6.48, .60, .34, 0, 'dark', pitch=10, shift=-.06, back=False)
+        prism(-2.86, 1.42, -5.46, 1.53, 1.52, .73, 'frame', 'light', .19, -19, -6, back=False)
+        prism(-2.86, 1.42, -5.46, .83, .82, 0, 'inside', yaw=-19, pitch=-6, shift=-.03, back=False)
+
+    # Concentric collars on an eight-sided canister. The longitudinal facets carry the light.
+    pos = (4.92 if not player else 5.09, 1.11, -6.09)
+    axis = dict(yaw=54, pitch=-16)
     if not far:
-        prism(*pos, 1.76, 1.76, 1.15, 'port', 'rubber', shift=.81, back=False, **axis)
+        prism(*pos, 1.88, 1.88, 1.13, 'light', 'seal', .30, shift=1.49, back=False, **axis)
+    prism(*pos, 3.18, 3.18, 1.63 if not far else 2.16, 'can', 'olive', .90, **axis)
     if near:
-        prism(*pos, 2.24, 2.24, .29, 'lip', 'metal', .62, shift=.78, **axis)
-    prism(*pos, 2.62, 2.62, .91 if not far else 1.43, 'intake', 'filter', .74, **axis)
+        for shift,edge,mat,depth in [(-.11,3.26,'lip',.24),(.64,3.25,'groove',.23),(1.38,3.26,'lip',.22)]:
+            prism(*pos, edge, edge, depth, 'can', mat, .92, shift=shift, **axis)
+        prism(*pos, 2.57, 2.57, .10, 'cap', 'groove', .69, shift=-.18, back=False, **axis)
+        prism(*pos, 1.31, 1.31, .05, 'socket', 'groove', .34, shift=-.21, back=False, **axis)
+
+    # A short charcoal facing behind the headset. Keep the lower jaw, temple and neck
+    # open to the original head colour. The player wears just the two elastic bands.
+    if not player:
+        for sign in (-1,1):
+            x = sign*4.035
+            face('skirt', [(x,4.71,-2.34),(x,4.71,4.035),(x,1.91,4.035),(x,1.91,-2.34)],
+                 mirrored=sign<0)
+        face('skirt', [(4.035,4.71,4.035),(-4.035,4.71,4.035),(-4.035,1.91,4.035),(4.035,1.91,4.035)])
+    # The upper webbing passes under the headset. Avoid protruding through the ear pads.
+    outer = reach+.13
+    for sign in (-1,1):
+        if far:
+            x = 4.05*sign
+            face('strap', [(x,1.99,-3.96),(x,1.99,4.05),(x,1.13,4.05),(x,1.13,-3.96)], mirrored=sign<0)
+        else:
+            prism(sign*outer, 1.56, .02, 2*outer-.04, .86, .26, 'strap', 'seal', yaw=sign*90, back=player)
+        if near:
+            if player:
+                prism(sign*outer, 4.29, .02, 2*outer-.04, .78, .26, 'strap', 'seal', yaw=sign*90)
+            else:
+                prism(sign*outer, 4.29, -3.14, 2.08, .78, .26, 'strap', 'seal', yaw=sign*90, back=False)
+                prism(sign*4.08, 4.29, 1.04, 6.4, .78, .1, 'strap', 'seal', yaw=sign*90, back=False)
+    if far:
+        face('strap', [(4.05,1.99,4.05),(-4.05,1.99,4.05),(-4.05,1.13,4.05),(4.05,1.13,4.05)])
+    else:
+        prism(0, 1.56, outer+.02, 2*outer-.03, .86, .26, 'strap', 'seal', yaw=180, back=player)
     if near:
-        prism(*pos, 2.29, 2.29, .14, 'intake', 'olive', .61, shift=-.105, back=False, **axis)
-        prism(*pos, 1.93, 1.93, .08, 'grille', 'rubber', .46, shift=-.155, back=False, **axis)
-    if near:
-        outer = reach+.17
-        for y in [1.16, 4.12]:
-            for sign in (-1,1):
-                start = -outer+.12 if player else -outer-.13
-                end = -2.08 if y > 3 and not player else outer-.02
-                prism(sign*outer, y, (start+end)/2, end-start, .73, .29, 'strap', 'strapedge', yaw=sign*90)
-            width = 8.24 if y > 3 and not player else outer*2-.04
-            prism(0, y, outer+.02, width, .75, .30, 'strap', 'strapedge', yaw=180)
-        prism(0, 2.67, outer+.16, 2.63, 3.78, .22, 'clasp', 'rubber', .41, 180, back=False)
+        prism(0, 4.29, outer+.02, 2*(reach+.01), .78, .26, 'strap', 'seal', yaw=180, back=player)
+        prism(0, 2.88, outer+.14, 2.4, 3.52, .25, 'clasp', 'seal', .45, 180, back=False)
     track = {'p': [], 'r': [], 's': []}
     return dict(name=['near', 'middle', 'far', 'player'][lod], cell=0, p=[0]*3, r=[0]*3,
                 ready=track, launch=track, q=quads, children=[])
 
 
 def verify(nodes):
+    edges = 0
     for node in nodes:
         player = node['name'] == 'player'
         xyz = [(q[i]*16, q[i+1]*(-16 if player else 16), q[i+2]*16)
                for q in node['q'] for i in range(0,32,8)]
-        assert max(x for x,y,z in xyz) <= (5.8 if player else 5.55), 'filter too far outboard'
+        assert 5.75 < max(x for x,y,z in xyz) < 6.85, 'check the cheek filter silhouette'
+        assert max(y for x,y,z in xyz) < 5.91, 'brim clearance'
         if node['name'] != 'far':
-            projection = max(-z-4 for x,y,z in xyz if abs(x)<1.33 and y<2.4)
-            assert 1.25 < projection <= 2.76/2, 'valve no longer low-profile'
+            projection = max(-z-4 for x,y,z in xyz if abs(x)<1.4 and y<2.4)
+            assert 2.0 < projection < 2.9, 'check the sloping nose and the exhaust step'
         err = 0.0
         for face in node['q']:
             vertices = [face[k:k+8] for k in range(0,32,8)]
+            assert len(face) == 32
             normal = unit_normal(vertices)
+            assert dist(normal, unit_normal(vertices[2:]+vertices[:2])) < .00001, 'folded quad'
             for v in vertices:
                 assert dist(v[5:],normal) < 1e-5
                 assert 0 <= v[3] <= 1 and 0 <= v[4] <= 1
             for a, b in combinations(vertices, 2):
+                edges += 1
                 length = dist(a[:3],b[:3])*16
                 uv = dist((a[3]*SIZE[0],a[4]*SIZE[1]), (b[3]*SIZE[0],b[4]*SIZE[1]))
                 err = max(err, abs(uv-length))
                 assert length > 0 and err < .000002
         print(node['name'],len(node['q']), 'quads, 16 texels/block, max edge/diagonal error',err)
+    print(edges, 'edge and diagonal measurements, all layers')
     for file in (BASE/'sam_models').glob('soldier_*_rigs_hold.json'):
         def walk(nodes):
             for n in nodes:
@@ -271,13 +293,13 @@ if __name__ == '__main__':
     target = BASE/'sam_models/gas_mask.json'
     models = {'nodes': [bake(i) for i in range(4)]}
     textures = {'entity': atlas, 'item': icon}
+    verify(models['nodes'])
     if '--check' not in sys.argv:
         target.write_bytes((json.dumps(models, separators=(',', ':'))+'\n').encode())
         for folder, im in textures.items():
             im.save(BASE/'textures'/folder/'gas_mask.png')
     baked = json.loads(target.read_bytes())
     assert baked == models
-    verify(baked['nodes'])
     for folder, im in textures.items():
         actual = Image.open(BASE/'textures'/folder/'gas_mask.png')
         assert im.size == actual.size and im.tobytes() == actual.tobytes()
