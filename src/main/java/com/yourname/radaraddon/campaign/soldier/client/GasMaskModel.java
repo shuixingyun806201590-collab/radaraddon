@@ -30,16 +30,30 @@ public final class GasMaskModel extends Model implements IClientItemExtensions {
 
     static void reload(ResourceManager resources) {
         try (var reader = resources.openAsReader(MESH)) {
+            if (resources.getResource(SKIN).isEmpty()) throw new IOException("Missing " + SKIN);
             var nodes = JsonParser.parseReader(reader).getAsJsonObject().getAsJsonArray("nodes");
             // Wardrobe LOD 0/1/2 and vanilla player armor. Bake together so distance never starts a load.
             SamNode[] loaded = new SamNode[4];
-            for (int i = 0; i < loaded.length; i++) loaded[i] = new SamNode(nodes.get(i).getAsJsonObject());
+            for (int i = 0; i < loaded.length; i++) {
+                var mesh = nodes.get(i).getAsJsonObject();
+                var faces = mesh.getAsJsonArray("q");
+                if (faces.size() == 0) throw new IOException("Empty mask part " + i);
+                for (var entry : faces) {
+                    var face = entry.getAsJsonArray();
+                    if (face.size() != 32) throw new IOException("Invalid mask quad in part " + i);
+                    for (var value : face)
+                        if (!Float.isFinite(value.getAsFloat())) throw new IOException("Invalid mask vertex in part " + i);
+                }
+                loaded[i] = new SamNode(mesh);
+            }
             parts = loaded;
         } catch (IOException | RuntimeException ex) {
             parts = null;
             RadarAddonMod.LOGGER.warn("Could not load gas mask mesh {}", MESH, ex);
         }
     }
+
+    static boolean available() { return parts != null; }
 
     static void draw(int index, PoseStack pose, VertexConsumer out, int light, int overlay) {
         if (parts != null) parts[index].draw(pose, out, light, overlay, -1, null);

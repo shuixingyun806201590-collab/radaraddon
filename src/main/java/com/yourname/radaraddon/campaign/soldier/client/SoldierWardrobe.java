@@ -36,10 +36,15 @@ final class SoldierWardrobe {
         }
     }
 
+    /** One decision for the face, uniform and mask. Keep the normal kit on missing resources. */
+    static boolean masked(SoldierMob soldier, String base, float[] frame) {
+        return frame != null && GasMaskModel.available() && NukeFalloutClient.maskAt(soldier.getX(), soldier.getZ())
+                && SamModels.soldierNodes(base) * 9 == frame.length && SamModels.soldierNode(base, "head") >= 0;
+    }
+
     /** Use the final head transform even while clothing is loading or the legacy rig is selected. */
-    static void mask(SoldierMob soldier, String base, float[] frame, int lod, PoseStack pose,
+    static void mask(String base, float[] frame, int lod, PoseStack pose,
                      MultiBufferSource buffers, int light, int overlay) {
-        if (frame == null || !NukeFalloutClient.maskAt(soldier.getX(), soldier.getZ())) return;
         pose.pushPose();
         try {
             if (!SamModels.attachSoldier(base, "head", frame, pose)) return;
@@ -51,11 +56,11 @@ final class SoldierWardrobe {
     }
 
     static boolean draw(SoldierMob soldier, String base, SoldierRigState rig, int lod, PoseStack pose,
-                        MultiBufferSource buffers, int light, int overlay) {
+                        MultiBufferSource buffers, int light, int overlay, boolean masked) {
         int variant=soldier.grenadier()?0:soldier.outfit();
         String mesh=MESH[variant][lod];
         var texture=SKINS[soldier.grenadier()?MARK:variant][soldier.side()==SoldierSide.FRIENDLY?1:0];
         return mesh!=null && texture!=null && SamModels.drawDressed(base,mesh,texture,rig.proneNodes[6],
-                rig.frame,lod,SoldierLod.EDGE,pose,buffers,light,overlay);
+                rig.frame,lod,SoldierLod.EDGE,pose,buffers,light,overlay,masked);
     }
 }
