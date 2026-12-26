@@ -48,6 +48,10 @@
 
 已推送 integrate-optics-20261226@ee9b61947115，登记共享清单并通知 hall07、city54、guard-50。前两批分别以同一游戏基线独立编译改动类通过。验证用本机整合线 integrate-optics-check-20261226@998d4e6dc6ee 合入装甲 100 的 53960300b3f9，仅交接首行冲突，双方条目已保留。后者带 radionet 22，光电协议未变。
 
-默认 768 MiB 堆构建抖动退出，离线改用 2048 MiB。首个封存候选的构建号为 unknown，已废弃。Gradle 子进程实际报 missing config value GIT_CONFIG_VALUE_0。仅离线构建进程设置 GIT_CONFIG_COUNT=0 后检查 Git 实际输出，未改生产构建脚本或包内标识。最终 reobfJar、sealCores、CRC、三核心、21 个改动类及装甲类检查通过，dirty=false。候选 0.1.7.0，SHA256 0448C8C84919E3655757D3F3DCA033A553D75E1337A59496DB142EAC3E1B6BDE，与海猴现装 A2FE88F2 及队列合查 103/103。
+默认 768 MiB 堆构建抖动退出，离线改用 2048 MiB。首个封存候选的构建号为 unknown，已废弃。Gradle 子进程实际报 missing config value GIT_CONFIG_VALUE_0。仅离线构建进程设置 GIT_CONFIG_COUNT=0 后检查 Git 实际输出，未改生产构建脚本或包内标识。最终 reobfJar、sealCores、CRC、三核心、21 个改动类及装甲类检查通过，dirty=false。候选 0.1.7.0，SHA256 0448C8C84919E3655757D3F3DCA033A553D75E1337A59496DB142EAC3E1B6BDE，与海猴原包 A2FE88F2 及队列合查 103/103。
 
-本会话不单独安装。hall07 已登记统一合线、构建与覆盖，仍须纳入分层指挥室及远景 101 等后续交付并在覆盖前复查。原版海猴、其他整合包、专服和补帧附件均未由本会话覆盖。最终包双端同步，全退重进，无需重新入库。
+## 12 月 26 日海猴部署
+
+用户追加要求立即覆盖。与 hall07 核实由本会话接手这轮覆盖，首个分层电台和远景 101 改动仍在开发。刷新远端并复核现装哈希、队列和进程后，08:57:46 原子替换大冒险海权论V2.3 海猴V1.0 下的 mods/early-warning-0.1.7.0.jar。实际安装构建 998d4e6dc6ee，121845354 字节，SHA256 与上文封存包完全相同。安装前含旧包 103/103，安装后清单 102/102，另查 HEAD 与安装包 103/103。读取已安装文件复核 CRC、构建标识、协议与封存通过。
+
+原包 21a9e52dc8e7 备份至 `C:/Users/3k9s/CodexBuilds/haihou-backups/20261226-before-optics-21a9e52dc8e7-A2FE88F2.jar`，SHA256 `A2FE88F28512A078B1724CAB1E554D41D9462BD808F80E4C105335FC0931FA12`。已向 hall07、guard-50、city54 回填安装指纹。下一次由 hall07 合入本次安装提交并重查 --installed。仅覆盖海猴客户端，未改其他包、专服、存档或补帧附件。联机需双端同步本版，重启生效，无需重新入库。实机待验。
