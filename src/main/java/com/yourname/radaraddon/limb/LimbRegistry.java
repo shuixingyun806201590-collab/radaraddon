@@ -60,6 +60,7 @@ public final class LimbRegistry {
 	private LimbRegistry() {}
 
 	public static void register(IEventBus bus) {
+		BionicSounds.register();
 		StalkerSounds.SOUNDS.register(bus);
 		BLOCKS.register(bus);
 		ITEMS.register(bus);

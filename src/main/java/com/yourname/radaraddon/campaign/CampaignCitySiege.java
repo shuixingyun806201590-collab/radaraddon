@@ -388,6 +388,7 @@ public final class CampaignCitySiege {
     public static boolean motorized(ServerLevel l,int slot){return includes(l,slot,CityCorps.MOTORIZED);}
     public static boolean mechanized(ServerLevel l,int slot){return includes(l,slot,CityCorps.MECHANIZED);}
     public static boolean airborne(ServerLevel l,int slot){return includes(l,slot,CityCorps.AIR_ASSAULT);}
+    public static boolean bionic(ServerLevel l,int slot){return includes(l,slot,CityCorps.BIONIC);}
 
     public static int limit(ServerLevel l,int town){
         if(CampaignNuke.phase(l,town)==1)return 0;
@@ -398,12 +399,21 @@ public final class CampaignCitySiege {
     public static int room(ServerLevel l,int town,CityCorps corps){
         CityDefense pair=defense(l,town);
         if(pair==null)return 0;
-        return pair.quota(infantryLimit(town),corps)-SiegeInfantry.alive(town,corps)-RegionOrders.remoteGroups(l).corps(town,corps.template().order);
+        var remote=RegionOrders.remoteGroups(l);
+        int offscreen=remote.corps(town,corps.template().order);
+        if(corps==CityCorps.BIONIC)offscreen+=remote.corps(town,SquadTemplate.ASH_FOG_WALKER.order);
+        return pair.quota(infantryLimit(town),corps)-SiegeInfantry.alive(town,corps)-offscreen;
     }
-    private static void squad(int slot,SiegeSectors sec,int sector,CityCorps corps,long clock){
-        SquadTemplate t=corps.template();
+    /** Count both representations at queue time and when a delayed order finally reaches a free cell. */
+    public static int room(ServerLevel l,int town,CityCorps corps,SquadTemplate t){
+        int free=room(l,town,corps);
+        if(corps!=CityCorps.BIONIC || free<=0)return free;
+        int quota=defense(l,town).subquota(infantryLimit(town),t);
+        return Math.min(free,quota-SiegeInfantry.aliveOrder(town,t.order)-RegionOrders.remoteGroups(l).corps(town,t.order));
+    }
+    private static void squad(int slot,SiegeSectors sec,int sector,SquadTemplate t,long clock){
         SiegeZone z=sec.zones.get(sector);
-        infantryOrders.addLast(new CampaignSiegeInfantryOrder(slot,t.order,t.roster(0).length,sector,z.x+.5,z.z+.5,clock));
+        infantryOrders.addLast(new CampaignSiegeInfantryOrder(slot,t.order,t.size(),sector,z.x+.5,z.z+.5,clock));
     }
     public static boolean jointGarrison(ServerLevel l,int slot,SiegeSectors sec,Iterable<int[]> groups,long clock){
         CityDefense pair=defense(l,slot);
@@ -416,8 +426,10 @@ public final class CampaignCitySiege {
         for(int i=0;i<4;i++){
             boolean added=false;
             for(CityCorps corps:List.of(pair.first,pair.second)){
-                if((i+1)*corps.template().roster(0).length>pair.quota(raw,corps))continue;
-                squad(slot,sec,sectors.get(next++%sectors.size()),corps,clock);
+                if((i+1)*corps.strength()>pair.quota(raw,corps))continue;
+                int sector=sectors.get(next++%sectors.size());
+                squad(slot,sec,sector,corps.template(),clock);
+                if(corps==CityCorps.BIONIC)squad(slot,sec,sector,SquadTemplate.ASH_FOG_WALKER,clock);
                 added=true;
             }
             if(!added)break;
@@ -439,6 +451,7 @@ public final class CampaignCitySiege {
         int live=CampaignSiegeTanks.BOARD.liveTanks(slot);
         int open=(pair.has(CityCorps.MECHANIZED)?
                 (board.guardReady(0,d.clock)?1:0)+(board.guardReady(1,d.clock)?1:0):0)
+                +(pair.has(CityCorps.BIONIC) && board.guardReady(0,d.clock)?1:0)
                 +(pair.has(CityCorps.MOTORIZED)?
                   (board.motorWait(d.clock,0)==0?1:0)+(board.motorWait(d.clock,1)==0?1:0):0);
         if(open==0 || live>=pair.vehicleCap()
@@ -1056,7 +1069,7 @@ public final class CampaignCitySiege {
         if(pair!=null){
             b.append("联合守备 · ").append(pair.first.title).append(" + ").append(pair.second.title).append("\n");
             for(CityCorps corps:List.of(pair.first,pair.second)){
-                b.append(corps.title).append(" · ").append(corps.template().roster(0).length).append(" 人班 · 在场 ")
+                b.append(corps.title).append(" · ").append(corps==CityCorps.BIONIC?"牧蜘者 5 + 灰雾行者 6":corps.template().size()+" 人班").append(" · 在场 ")
                     .append(SiegeInfantry.alive(slot,corps)).append("/").append(pair.quota(infantryLimit(slot),corps));
                 if(corps==CityCorps.AIR_ASSAULT)b.append(" · JH17 / rseji · ").append(CityAirlift.status(slot));
                 b.append("\n");
@@ -1065,15 +1078,16 @@ public final class CampaignCitySiege {
         }
         if(pair!=null){
             var data=CampaignSavedData.get(l);
-            for(String key:List.of(CityDefense.N90,CityDefense.Z90,CityDefense.N54,CityDefense.IFV)){
+            for(String key:List.of(CityDefense.N90,CityDefense.Z90,CityDefense.N54,CityDefense.IFV,CityDefense.S50)){
                 boolean guards=key.equals(CityDefense.N90) || key.equals(CityDefense.Z90);
-                if(!pair.has(guards?CityCorps.MECHANIZED:CityCorps.MOTORIZED))continue;
+                boolean spider=key.equals(CityDefense.S50);
+                if(!pair.has(spider?CityCorps.BIONIC:guards?CityCorps.MECHANIZED:CityCorps.MOTORIZED))continue;
                 int count=0,real=0;
                 for(CampaignUnit u:data.units.values())if(u.alive() && CampaignSiegeTanks.siege(u) && key.equals(u.blueprint)
                         && com.yourname.radaraddon.campaign.siege.SiegeTankPlan.zoneOf(u.group)==slot){
                     count++;if(u.live())real++;
                 }
-                long wait=guards?board.guardWait(key.equals(CityDefense.N90)?0:1,data.clock)
+                long wait=guards || spider?board.guardWait(key.equals(CityDefense.Z90)?1:0,data.clock)
                         :board.motorWait(data.clock,key.equals(CityDefense.N54)?0:1);
                 if(count==0 && wait==Long.MAX_VALUE)continue;
                 b.append(key.equals(CityDefense.N54)?"N-54":key.substring(11).toUpperCase(java.util.Locale.ROOT))
@@ -1186,12 +1200,14 @@ public final class CampaignCitySiege {
                 long interval=CampaignSiegeData.frontInterval(l,slot,false,city.clock<180?360:700);
                 if(in.infantry && city.clock*20>=interval && sector>=0 && sector<sec.zones.size()){
                     for(CityCorps corps:List.of(pair.first,pair.second)){
-                        SquadTemplate t=corps.template();
-                        int free=room(l,slot,corps);
-                        if(free<t.roster(0).length || SiegeInfantry.pendingGarrison(slot,t.order)
-                                || infantryOrders.stream().anyMatch(q->q.town==slot && q.kind==t.order))continue;
-                        if(phase==0 && corps==CityCorps.AIR_ASSAULT)CityAirlift.request(l,d,slot,sector,sec.zones.get(sector),free,interval);
-                        else if(com.yourname.radaraddon.campaign.soldier.SiegeStrength.window((long)city.clock,interval))squad(slot,sec,sector,corps,d.clock);
+                        for(SquadTemplate t:corps==CityCorps.BIONIC
+                                ? List.of(corps.template(),SquadTemplate.ASH_FOG_WALKER) : List.of(corps.template())){
+                            int free=room(l,slot,corps,t);
+                            if(free<t.size() || SiegeInfantry.pendingGarrison(slot,t.order)
+                                    || infantryOrders.stream().anyMatch(q->q.town==slot && q.kind==t.order))continue;
+                            if(phase==0 && corps==CityCorps.AIR_ASSAULT)CityAirlift.request(l,d,slot,sector,sec.zones.get(sector),free,interval);
+                            else if(com.yourname.radaraddon.campaign.soldier.SiegeStrength.window((long)city.clock,interval))squad(slot,sec,sector,t,d.clock);
+                        }
                     }
                 }
             }

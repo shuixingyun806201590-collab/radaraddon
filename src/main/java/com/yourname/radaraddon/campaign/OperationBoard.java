@@ -53,7 +53,7 @@ final class OperationBoard extends SavedData {
     }
     int active(){return plan.getBoolean("active")?plan.getInt("target"):-1;}
     CityDefense defense(int slot){
-        return slot>=0 && active()==slot ? CityDefense.forSite(slot,plan.getLong("site")) : null;
+        return slot>=0 && active()==slot ? CityDefense.forSite(slot,plan.getLong("site"),!plan.getBoolean("bionicRoster")) : null;
     }
     boolean matches(CampaignCityData cd,int slot){
         return cd.vertex(slot)&&OperationAtlas.site(cd,slot)==plan.getLong("site");
@@ -82,14 +82,15 @@ final class OperationBoard extends SavedData {
         for(CampaignUnit u:d.units.values()){
             if(!u.alive() || !CampaignSiegeTanks.siege(u)
                 || com.yourname.radaraddon.campaign.siege.SiegeTankPlan.zoneOf(u.group)!=active())continue;
-            if(CityDefense.N90.equals(u.blueprint))n=u.contact;
+            if(CityDefense.N90.equals(u.blueprint)||CityDefense.S50.equals(u.blueprint))n=u.contact;
             if(CityDefense.Z90.equals(u.blueprint))z=u.contact;
         }
         long[] old=plan.getLongArray("guardSlots"),next=CityDefense.trackPair(old,d.clock,n,z);
         if(!Arrays.equals(old,next)){plan.putLongArray("guardSlots",next);setDirty();}
     }
     long motorWait(long now,int slot){
-        boolean shared=defense(active())==CityDefense.GROUND;
+        var pair=defense(active());
+        boolean shared=pair!=null && pair.sharedMotor();
         if(shared && plan.getBoolean("lastN54")!=(slot==1))return Long.MAX_VALUE;
         long[] m=plan.getLongArray("motorSlots");
         if(m.length!=4)return 0;
@@ -104,7 +105,8 @@ final class OperationBoard extends SavedData {
             if(CityDefense.N54.equals(u.blueprint))tank=u.contact;
             if(CityDefense.IFV.equals(u.blueprint))ifv=u.contact;
         }
-        boolean shared=defense(active())==CityDefense.GROUND;
+        var pair=defense(active());
+        boolean shared=pair!=null && pair.sharedMotor();
         long[] old=plan.getLongArray("motorSlots");
         long[] next=CityDefense.trackPair(old,d.clock,shared && tank==0?ifv:tank,shared?0:ifv);
         if(!Arrays.equals(old,next)){
@@ -251,6 +253,7 @@ final class OperationBoard extends SavedData {
             if(c==null||(q.atlas()!=map.version && q.plan()!=c.getLong("site")))return "地图已更新，请重新确认";
             if(c.getBoolean("held")||c.getBoolean("locked")||!c.contains("tile"))return "该城市暂不可选";
             plan.putInt("target",q.id());plan.putLong("site",c.getLong("site"));
+            plan.putBoolean("bionicRoster",true);
             plan.putUUID("key",UUID.randomUUID());plan.put("marks",new ListTag());owner(user,name);return "已建立全服计划";
         }
         if(!plan.hasUUID("owner")||q.plan()!=plan.getUUID("key").getLeastSignificantBits())return "计划已变更";

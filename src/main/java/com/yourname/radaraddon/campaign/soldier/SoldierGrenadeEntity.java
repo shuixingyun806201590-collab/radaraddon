@@ -42,6 +42,8 @@ public final class SoldierGrenadeEntity extends ThrowableItemProjectile implemen
     }
     void asSmoke() {
         setItem(new net.minecraft.world.item.ItemStack(SoldierContent.SMOKE_PROP));
+        if(getOwner() instanceof SoldierMob actor && actor.smokeOperator())
+            getPersistentData().putBoolean("BionicScreen",true);
         fuse = SoldierSmokeThrow.FUSE;
     }
 
@@ -155,6 +157,8 @@ public final class SoldierGrenadeEntity extends ThrowableItemProjectile implemen
         if (getItem().is(SoldierContent.SMOKE_PROP)) {
             detonated = true;
             SquadSmoke.cloud(server, at);
+            if(getPersistentData().getBoolean("BionicScreen"))
+                SquadSmoke.signals(server).smoke(server,at,sourceSide==SoldierSide.FRIENDLY);
             discard();
             return;
         }

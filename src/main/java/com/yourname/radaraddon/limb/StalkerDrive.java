@@ -22,6 +22,7 @@ final class StalkerDrive {
     private LimbCoreWalker walker;
     private StalkerBrain brain;
     private StalkerSense sense;
+    private StalkerLeap leap;
     private long refreshed, nextScan, targetUntil;
     private int previousState = -1;
     private double targetX = Double.NaN, targetZ = Double.NaN;
@@ -30,7 +31,8 @@ final class StalkerDrive {
     boolean moving() { return moving; }
     boolean climbing() { return climbing; }
 
-    void tick(ServerLevel level, Object ship, BlockPos base, Vec3 origin, Vec3 target, StalkerBrain brain, StalkerSense s) {
+    void tick(ServerLevel level, Object ship, BlockPos base, Vec3 origin, Vec3 target, StalkerBrain brain,
+              StalkerSense s, StalkerLeap leap) {
         if (!VsPhysics.isLiveLevel(level) || ship == null || base == null || origin == null
                 || !Double.isFinite(origin.x + origin.y + origin.z)) {
             stop();
@@ -50,6 +52,7 @@ final class StalkerDrive {
         w.stalker = this;
         this.brain = brain;
         sense = s;
+        this.leap = leap;
         refreshed = now;
         if (s.visible && target != null && Double.isFinite(target.x + target.z)) {
             targetX = target.x;
@@ -76,12 +79,15 @@ final class StalkerDrive {
             }
         }
         walker = null;
+        leap = null;
         targetX = targetZ = Double.NaN;
         moving = climbing = started = recovered = false;
         previousState = -1;
     }
 
     private static void brake(CoreCommand cmd) {
+        cmd.flight = null;
+        cmd.compress = false;
         cmd.brake = true;
         cmd.speed = cmd.side = cmd.turn = 0;
         cmd.manual = true;
@@ -99,6 +105,11 @@ final class StalkerDrive {
         walker.cmdTick = now;
         brake(cmd);
         moving = climbing = false;
+        if (leap != null && leap.busy()) {
+            cmd.low = cmd.compress = leap.crouch();
+            cmd.flight = leap.flight();
+            return;
+        }
         int usable = 0;
         for (int mode : plan.mode) if (mode != CoreTargets.FOOT_LOST) usable++;
         if (usable < 3 || sense.lostLegs >= 2 || hull == null) {
@@ -124,7 +135,8 @@ final class StalkerDrive {
         if (now < walker.riseUntil || hull.lastUsed < 2 || plan.falling || plan.jump != CorePlanner.JUMP_NONE) return;
         boolean hurt = sense.lostLegs > 0 || plan.impaired();
         climbing = plan.wallW > .01 || Double.isFinite(plan.cornerTh);
-        cmd.low = !climbing && (brain.state == StalkerBrain.STALK || brain.state == StalkerBrain.STARE || hurt);
+        cmd.low = !climbing && (brain.state == StalkerBrain.STALK || brain.state == StalkerBrain.STARE || hurt
+                || leap != null && sense.visible && sense.range < 40);
         if (!(brain.speed > 0) || !Double.isFinite(brain.speed) || brain.feint || brain.state == StalkerBrain.STARE) return;
         if (climbing) {
             // Maintain forward around the surface tangent. A horizontal yaw is singular on a vertical wall.

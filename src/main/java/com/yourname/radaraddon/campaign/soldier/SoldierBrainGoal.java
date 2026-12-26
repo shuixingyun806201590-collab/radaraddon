@@ -279,6 +279,7 @@ public final class SoldierBrainGoal extends Goal {
             return;
         }
         if(s instanceof SoldierMob actor){
+            if(actor.ashFogWalker())actor.bionic().filtered(l,actor);
             int action=actor.motion.update(actor,team,now);
             if(SoldierMob.DEBUG && now-lastMotionReport>=100 && (actor.motion.active(now) || action>=0)){
                 lastMotionReport=now;
@@ -976,7 +977,8 @@ public final class SoldierBrainGoal extends Goal {
                 Vec3 chest = chest(p);
                 double dist = eye.distanceTo(chest);
                 if (dist > range) continue;
-                boolean prot = CampaignIntel.exempt(d, p);
+                boolean prot = CampaignIntel.exempt(d, p) || s instanceof SoldierMob actor
+                        && actor.bionicKit() && !BionicSignals.enemy(l,p,false);
                 add(contacts, refs, points, new SoldierContact(SoldierContact.PERSON, bits(p.getUUID()), dist, !prot && sees(l, eye, chest, 0L), prot), p.getUUID(), chest);
             }
             // (review S5: a peek's per-tick look keeps the vehicle it had, no new vehicle scan)
@@ -1014,6 +1016,16 @@ public final class SoldierBrainGoal extends Goal {
         }
         sense.friendlyInLine = aim != null && (body.group().friendInLine(body, eye, aim) || CampaignGepardGun.friendlyInLine(l, eye, aim, ship > 0 ? ship : -1L, s instanceof FriendlySoldier));
         // SOLDIER-2b / GV-21: what this soldier sees goes to its group (the town's memory and shared vision; SiegeGroup.sighted)
+        if(aim!=null && s instanceof SoldierMob operator){
+            // Only the current, ray-confirmed pick can mark. Never use follow(), a trade or a stale search cell.
+            // Friendly muzzle clearance governs gunfire. The radio needs sight and the smoke has its own swept arc.
+            if(BionicSignals.spotter(operator) && (person!=null || npc!=null))
+                SquadSmoke.signals(l).mark(l,operator,person!=null?person:npc);
+            if(operator.smokeOperator()){
+                operator.bionic().screen(l,operator,squad,aim);
+                throwStep();
+            }
+        }
         if (aim != null) body.group().sighted(body, aim, person, ship, l, l.getGameTime());
         body.group().visited(body);
         Vec3 threat = aim != null ? aim : lastSeen;
@@ -1343,7 +1355,8 @@ public final class SoldierBrainGoal extends Goal {
         }
         if (person == null) return;
         ServerPlayer p = l.getServer().getPlayerList().getPlayer(person);
-        if (p == null || !p.isAlive() || com.yourname.radaraddon.campaign.FilmMode.hidden(p) || p.level() != l || CampaignIntel.playerShip(p) != 0) { person = null; aim = null; return; }
+        if (p == null || !p.isAlive() || com.yourname.radaraddon.campaign.FilmMode.hidden(p) || p.level() != l || CampaignIntel.playerShip(p) != 0
+                || s instanceof SoldierMob actor && actor.bionicKit() && !BionicSignals.enemy(l,p,false)) { person = null; aim = null; return; }
         aim = chest(p);
         lastSeen = aim;
     }
@@ -1422,10 +1435,12 @@ public final class SoldierBrainGoal extends Goal {
         if(x1-x0>10 || z1-z0>10)return false;
         for(int x=x0;x<=x1;x++)for(int z=z0;z<=z1;z++)
             if(l.getChunkSource().getChunkNow(x,z)==null)return false;
-        return sees(l,from,to,0);
+        return SoldierSmoke.sees(clear(l,from,to,0),()->OpticalObscurants.transmission(l,from,to,OpticalChannel.TV));
     }
-    private static boolean sees(ServerLevel l, Vec3 from, Vec3 to, long skipShip) {
-        return SoldierSmoke.sees(clear(l, from, to, skipShip), () -> OpticalObscurants.transmission(l, from, to, OpticalChannel.TV));
+    private boolean sees(ServerLevel l, Vec3 from, Vec3 to, long skipShip) {
+        if(!clear(l,from,to,skipShip))return false;
+        boolean filtered=s instanceof SoldierMob actor && actor.ashFogWalker() && actor.bionic().filtered(l,actor);
+        return !SoldierSmoke.blocks(OpticalObscurants.transmission(l,from,to,filtered?OpticalChannel.THERMAL:OpticalChannel.TV));
     }
 
     /** The nearest living squad mate within range (otherTeam: of the other fireteam only), or null. */
@@ -1553,6 +1568,13 @@ public final class SoldierBrainGoal extends Goal {
         if (!fresh && now < nextPath && !s.getNavigation().isDone()) return;
         // SOLDIER-4D2a (PL-022: follow first): a player's soldier catching up with its owner takes the tick's follow slot first
         if(!request(now,body.followPriority() && brain.go==SoldierBrain.GO_GOAL))return;
+        if((go==SoldierBrain.GO_GOAL || go==SoldierBrain.GO_PATROL) && aim==null && !sense.retreating
+                && s instanceof SoldierMob scout && BionicSignals.spotter(scout)
+                && scout.bionic().climb(l,scout,world,squadOf(),now)){
+            lastGo=go;
+            nextPath=now+100;
+            return;
+        }
         double tx, ty, tz, speed;
         switch (go) {
             case SoldierBrain.GO_ASIDE:

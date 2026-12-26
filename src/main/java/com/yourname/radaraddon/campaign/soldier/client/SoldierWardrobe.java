@@ -8,6 +8,7 @@ import com.yourname.radaraddon.campaign.soldier.SoldierRigState;
 import com.yourname.radaraddon.campaign.soldier.SoldierSide;
 import com.yourname.radaraddon.client.NukeFalloutClient;
 import com.yourname.radaraddon.fleet.client.SamModels;
+import com.yourname.radaraddon.fleet.client.SamSoldierSuit;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
@@ -17,10 +18,13 @@ final class SoldierWardrobe {
     private static final int MARK = SoldierOutfit.COUNT;
     private static final ResourceLocation[][] SKINS = new ResourceLocation[MARK+1][2];
     private static final String[][] MESH = new String[MARK][3];
+    private static SamSoldierSuit herder,walker;
     private SoldierWardrobe() {}
 
     static void reload(ResourceManager resources) {
         GasMaskModel.reload(resources);
+        herder=SamSoldierSuit.load(resources,"bionic_herder");
+        walker=SamSoldierSuit.load(resources,"bionic_walker");
         for(int i=0;i<=MARK;i++) {
             String name="dress_"+SoldierOutfit.name(i);
             for(int side=0;side<2;side++) {
@@ -38,8 +42,19 @@ final class SoldierWardrobe {
 
     /** One decision for the face, uniform and mask. Keep the normal kit on missing resources. */
     static boolean masked(SoldierMob soldier, String base, float[] frame) {
-        return frame != null && GasMaskModel.available() && NukeFalloutClient.maskAt(soldier.getX(), soldier.getZ())
+        return frame != null && GasMaskModel.available() && (soldier.ashFogWalker() || NukeFalloutClient.maskAt(soldier.getX(), soldier.getZ()))
                 && SamModels.soldierNodes(base) * 9 == frame.length && SamModels.soldierNode(base, "head") >= 0;
+    }
+
+    static SamSoldierSuit suit(SoldierMob s) {
+        return s.spiderHerder()?herder:s.ashFogWalker()?walker:null;
+    }
+
+    static boolean drawSuit(SoldierMob s,String base,int weapon,float[] frame,int lod,PoseStack pose,
+                            MultiBufferSource buffers,int light,int overlay,boolean masked) {
+        var suit=suit(s);
+        return suit!=null && SamModels.drawSuit(base,suit,s.beaconOperator()||s.smokeOperator(),weapon,
+                frame,lod,SoldierLod.EDGE,pose,buffers,light,overlay,masked);
     }
 
     /** Use the final head transform even while clothing is loading or the legacy rig is selected. */
@@ -57,6 +72,7 @@ final class SoldierWardrobe {
 
     static boolean draw(SoldierMob soldier, String base, SoldierRigState rig, int lod, PoseStack pose,
                         MultiBufferSource buffers, int light, int overlay, boolean masked) {
+        if (drawSuit(soldier,base,rig.proneNodes[6],rig.frame,lod,pose,buffers,light,overlay,masked)) return true;
         int variant=soldier.grenadier()?0:soldier.outfit();
         String mesh=MESH[variant][lod];
         var texture=SKINS[soldier.grenadier()?MARK:variant][soldier.side()==SoldierSide.FRIENDLY?1:0];

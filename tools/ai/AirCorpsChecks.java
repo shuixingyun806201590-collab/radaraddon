@@ -11,7 +11,7 @@ import javax.imageio.ImageIO;
 /** Run on the mod compile output with -ea. No server, player or Minecraft registry needed. */
 public final class AirCorpsChecks {
     public static void main(String[] args)throws Exception{
-        int[] towns=new int[3];
+        int[] towns=new int[CityDefense.values().length];
         for(int i=0;i<CampaignCityData.SLOTS;i++)for(long seed=0;seed<64;seed++){
             CityDefense pair=CityDefense.forSite(i,seed);
             assert pair==CityDefense.forSite(i,seed);
@@ -24,7 +24,7 @@ public final class AirCorpsChecks {
                 assert pair.total(raw)>=pair.total(raw-1);
                 assert pair.total(raw)<=Math.max(raw,pair.total(1));
                 for(CityCorps corps:List.of(pair.first,pair.second)){
-                    int n=corps.template().roster(0).length;
+                    int n=corps.strength();
                     assert pair.owner(corps.template().order)==corps;
                     assert pair.quota(raw,corps)>=n && pair.quota(raw,corps)%n==0;
                 }
@@ -65,7 +65,8 @@ public final class AirCorpsChecks {
         assert !AirCorps.flies("default:jh17-nuke") && !AirCorps.flies("default:noxes-jdam") && !AirCorps.flies(null);
         assert AirdropCatalog.BLUEPRINT.equals("para-transport") && names.contains(AirdropCatalog.BLUEPRINT);
         int[] roster=SquadTemplate.INFANTRY.roster(0);
-        assert Arrays.equals(roster,new int[]{0,0,0,0,1}) && roster.length<=AirdropCatalog.SEATS;
+        // The ordinary airborne roster is five riflemen since 3920e349f4.
+        assert Arrays.equals(roster,new int[]{0,0,0,0,0}) && roster.length<=AirdropCatalog.SEATS;
         for(int i=0;i<roster.length;i++)for(int seed=0;seed<2;seed++)
             assert SoldierOutfit.select(roster[i],false,i,true,false,seed)==SoldierOutfit.AIRBORNE*2+seed;
         for(int i=0;i<16;i++){

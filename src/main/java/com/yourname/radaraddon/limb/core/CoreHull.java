@@ -41,7 +41,7 @@ public final class CoreHull {
 	private boolean launched;
 	// A short assisted stroke starts only on confirmed contact. Apply at COM so
 	// pushing off a single planted foot does not roll the chassis.
-	public double launchForce;
+	public double launchForce, glideX, glideZ;
 	private double pushStart=Double.NaN;
 	private final boolean[] landed;
 	private final double[][] landAnchor;
@@ -182,7 +182,10 @@ public final class CoreHull {
 		} else {
 			rightAxis = null;
 		}
-		launchForce=0;
+		launchForce=glideX=glideZ=0;
+		if (t.mode == CoreTargets.AIR && t.flight != null && k == 0) {
+			t.flight.apply(now, s, this);
+		}
 		if (t.mode==CoreTargets.PUSH) {
 			if (k>0 && !Double.isFinite(pushStart)) pushStart=now;
 			if (!launched && Double.isFinite(pushStart)) {

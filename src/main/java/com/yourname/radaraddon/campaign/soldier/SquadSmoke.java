@@ -22,6 +22,16 @@ public final class SquadSmoke extends SavedData {
     private final List<SoldierSmokeThrow> orders = new ArrayList<>();
     private final List<OpticalSmokeVolume> clouds = new ArrayList<>();
     private final Map<UUID, SoldierSmokeCloud> visuals = new HashMap<>();
+    private final BionicSignals signals=new BionicSignals();
+    static BionicSignals signals(ServerLevel level){return get(level).signals;}
+    static boolean inside(ServerLevel level,Vec3 eye){
+        long now=level.getGameTime();
+        for(var volume:get(level).clouds){
+            double r=volume.radius()*Math.min(1,.25+(now-volume.born())/60.0);
+            if(volume.active(now) && volume.center().distanceToSqr(eye)<=r*r)return true;
+        }
+        return false;
+    }
     private boolean installed;
 
     private static SquadSmoke get(ServerLevel level) {
@@ -33,6 +43,9 @@ public final class SquadSmoke extends SavedData {
     }
 
     public static String command(ServerLevel level, List<? extends SoldierMob> group) {
+        return command(level,group,null);
+    }
+    static String command(ServerLevel level,List<? extends SoldierMob> group,Vec3 threat){
         if (!VsPhysics.isLiveLevel(level) || group.isEmpty()) return "§e班组不在场";
         SoldierMob first = group.get(0);
         Set<SoldierMob> team = new LinkedHashSet<>(group);
@@ -49,8 +62,10 @@ public final class SquadSmoke extends SavedData {
             if (member.smokeReserved || member.smoking()) return "§e全班正在投烟";
         }
         for (var order : data.orders) if (!Collections.disjoint(team, order.members)) return "§e全班正在投烟";
+        if(first.ashFogWalker())team.removeIf(actor->!actor.smokeOperator());
+        if(team.isEmpty())return "§e烟雾干扰手不在场";
         SoldierSmokeThrow order = new SoldierSmokeThrow(level, new ArrayList<>(team));
-        int count = order.prepare(level);
+        int count = order.prepare(level,threat);
         if (count == 0) return "§e全班暂时无法投掷，烟雾弹保留";
         data.orders.add(order);
         return "§a全班投烟，" + count + " 人准备投掷";
@@ -108,6 +123,7 @@ public final class SquadSmoke extends SavedData {
         if (e.phase != TickEvent.Phase.END || !(e.level instanceof ServerLevel level) || !VsPhysics.isLiveLevel(level)) return;
         var data = get(level);
         data.orders.removeIf(order -> order.step(level));
+        data.signals.tick(level);
         long now = level.getGameTime();
         for (Iterator<OpticalSmokeVolume> it=data.clouds.iterator(); it.hasNext();) {
             var v = it.next();

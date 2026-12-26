@@ -105,7 +105,7 @@ public final class CampaignUnit {
         u.shipId=t.getLong("ship");u.generation=t.getLong("generation");u.farSince=t.getLong("far");u.lastSeen=t.getLong("seen");u.born=t.getLong("born");u.lastThreat=t.getLong("threat");u.restartAfter=t.getLong("restart");
         u.hp=t.getDouble("hp");u.fuel=t.getDouble("fuel");u.skill=t.getDouble("skill");u.ammo=t.getInt("ammo");if(CampaignPacCycle.launcher(u.kind))u.ammo=Math.min(CampaignPacCycle.capacity(u.kind),u.ammo);u.decoys=t.getInt("decoys");u.group=t.getInt("group");u.route=t.getInt("route");u.leg=t.getInt("leg");if(u.route<0||u.route>2)u.route=0;
         if(t.contains("airportOrder",10))u.air=AirMission.read(t.getCompound("airportOrder"));
-        u.awaitingLift=u.kind==CampaignKind.T72 && t.getBoolean("awaitingLift") && u.shipId==0;
+        u.awaitingLift=u.kind==CampaignKind.T72 && t.getBoolean("awaitingLift") && u.shipId==0 && !CityDefense.S50.equals(u.blueprint);
         // Migrate only the pending orders from before armor manifests carried a model.
         if(u.awaitingLift && !CityDefense.N54.equals(u.blueprint) && !CityDefense.Z90.equals(u.blueprint))
             u.blueprint=CityDefense.N90;

@@ -112,6 +112,25 @@ public final class SamModels {
   for(SamNode n:model)n.drawSoldierArray(p,out,light,overlay,level,values,n,0,masked);
   return true;
  }
+ /** Outfit only. Use the regular drawDressed face, nose, weapon and atlas beneath the headgear. */
+ public static boolean drawSuit(String id,SamSoldierSuit suit,boolean specialist,int itemRoot,float[] values,int level,
+                                 float[] edges,PoseStack p,MultiBufferSource b,int light,int overlay,boolean masked){
+  List<SamNode> rig=MODELS.get(id);
+  if(rig==null||rig.size()!=1||itemRoot<=0||values==null||soldierNodes(id)*9!=values.length)return false;
+  prepareSoldier(id,rig,edges);
+  SamNode root=rig.get(0);
+  if(root.suitHat<0)root.suitHat=root.findSoldier("hat");
+  if(root.suitHat<0)return false;
+  root.drawSoldierArray(p,b.getBuffer(suit.layer),light,overlay,level,values,root,0,masked,suit,specialist);
+  root.drawSoldierArray(p,b.getBuffer(RenderType.entityCutoutNoCull(texture(id))),light,overlay,level,values,root,itemRoot,masked);
+  if(masked||suit.visorLayer==null)return true;
+  p.pushPose();
+  try{
+   if(root.attachSoldier(root.suitHat,values,p))
+    suit.draw("visor",false,false,false,level,p.last(),b.getBuffer(suit.visorLayer),light,overlay);
+  }finally{p.popPose();}
+  return true;
+ }
  /** Original pivots, animation tracks and held-item subtree with a replacement body mesh. */
  public static boolean drawDressed(String id,String dress,ResourceLocation skin,int itemRoot,float[] values,int level,
                                    float[] edges,PoseStack p,MultiBufferSource b,int light,int overlay){

@@ -1,7 +1,10 @@
 package com.yourname.radaraddon.ai.ground;
 
 import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.campaign.soldier.SiegeInfantry;
+import com.yourname.radaraddon.limb.StalkerCore;
 import com.yourname.radaraddon.ai.ground.body.GroundTankBuild;
+import com.yourname.radaraddon.ai.ground.body.GroundS50Site;
 import com.yourname.radaraddon.ai.ground.body.GroundTankSpawner;
 import com.yourname.radaraddon.ai.ground.core.GroundCores;
 import com.yourname.radaraddon.ai.ground.guards.GroundGuardCombat;
@@ -28,11 +31,16 @@ import java.util.UUID;
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID)
 public final class GroundTruckTest {
     private static final Map<UUID, GroundTankBuild> PENDING = new HashMap<>();
+    // SiegeInfantry's two test contacts are unique to the world. Reserve them until TAOV finishes.
+    private static BionicPatrol patrol;
     private GroundTruckTest() {}
 
     @SubscribeEvent
     public static void register(RegisterCommandsEvent event) {
         event.getDispatcher().register(Commands.literal("radar_ai").requires(s -> s.hasPermission(2))
+                .then(Commands.literal("bionic")
+                        .then(Commands.literal("clear").executes(c -> recall(c.getSource())))
+                        .then(Commands.literal("spawn").executes(c -> spawn(c.getSource(),"s50",false,true))))
                 .then(Commands.literal("s50")
                         .then(Commands.literal("spawn").executes(c -> spawn(c.getSource(),"s50"))
                                 .then(Commands.literal("hostile").executes(c -> spawn(c.getSource(),"s50")))
@@ -75,6 +83,21 @@ public final class GroundTruckTest {
         return 1;
     }
 
+    private static int recall(CommandSourceStack source) {
+        if (source.getLevel().dimension()!=Level.OVERWORLD || patrol!=null) {
+            source.sendFailure(Component.literal("请等装配完成后在主世界执行"));
+            return 0;
+        }
+        var spider=StalkerCore.patrol(source.getLevel());
+        if (spider!=null && !spider.recall(source.getLevel())) {
+            source.sendFailure(Component.literal("测试 S50 有人乘坐、被手动接管或尚未加载，未清理"));
+            return 0;
+        }
+        int count=SiegeInfantry.clearBionicDrill();
+        source.sendSuccess(()->Component.literal("已撤回本次联调步兵 "+count+" 人"+(spider!=null?" 和 S50":"")),false);
+        return 1;
+    }
+
     private static int s50(CommandSourceStack source, Boolean enabled) {
         var unit=com.yourname.radaraddon.limb.StalkerCore.nearest(source.getLevel(),source.getPosition(),GroundCommands.RANGE);
         if (unit==null) {
@@ -91,6 +114,10 @@ public final class GroundTruckTest {
     }
 
     private static int spawn(CommandSourceStack source,String model,boolean friendly) {
+        return spawn(source,model,friendly,false);
+    }
+
+    private static int spawn(CommandSourceStack source,String model,boolean friendly,boolean full) {
         if (!(source.getEntity() instanceof ServerPlayer player) || source.getLevel().dimension() != Level.OVERWORLD) {
             source.sendFailure(Component.literal("请由主世界玩家执行"));
             return 0;
@@ -109,16 +136,46 @@ public final class GroundTruckTest {
         }
         int y = source.getLevel().getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, cell.getX(), cell.getZ());
         Vec3 at=new Vec3(cell.getX() + .5, y, cell.getZ() + .5);
+        Vec3 center=null;
+        if (full) {
+            if (StalkerCore.patrol(source.getLevel())!=null) {
+                source.sendFailure(Component.literal("上一支测试队的 S50 仍在场，可执行 /radar_ai bionic clear 撤回"));
+                return 0;
+            }
+            if (patrol!=null) {
+                source.sendFailure(Component.literal("已有一支仿生测试队正在装配"));
+                return 0;
+            }
+            var level=source.getLevel();
+            BlockPos post=BlockPos.containing(player.position().add(Vec3.directionFromRotation(0,(float)heading).scale(32)));
+            if (!level.hasChunkAt(post)) {
+                source.sendFailure(Component.literal("步兵区块未加载，请在主世界开阔地执行"));
+                return 0;
+            }
+            center=new Vec3(post.getX()+.5,level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                    post.getX(),post.getZ()),post.getZ()+.5);
+            if (!GroundS50Site.clear(level,at,heading+180,true)) {
+                source.sendFailure(Component.literal("前方 S50 四足缺少支撑，或展开空间不够。请换一片已加载的开阔平地。"));
+                return 0;
+            }
+            String error=SiegeInfantry.checkBionic(level,center,heading);
+            if (error!=null) { source.sendFailure(Component.literal(error)); return 0; }
+        }
         GroundTankBuild build = friendly
                 ? GroundTankSpawner.ally(source.getLevel(),at,com.yourname.radaraddon.compat.taov.TaovFactionBridge.teamKey(player),model,heading)
+                : full ? GroundTankSpawner.request(source.getLevel(),model,at.add(0,-1,0),heading+180)
                 : GroundTankSpawner.request(source.getLevel(),model,at,heading);
         if (build == null) {
             source.sendFailure(Component.literal("TAOV 测试车蓝图不可用或生成队列已满（不会回退为普通 VS 船）"));
             return 0;
         }
         PENDING.put(player.getUUID(), build);
+        if (full) {
+            patrol=new BionicPatrol(build,center,heading);
+            build.streetCheck(()->GroundS50Site.clear(source.getLevel(),at,heading+180,true));
+        }
         source.sendSuccess(() -> Component.literal("正在前方" + gap + "格生成" + switch (model) {
-            case "s50" -> (friendly ? "友方" : "敌方")+" S50 猎杀蛛";
+            case "s50" -> full ? "敌军 S50 并在前方 32 格部署牧蜘者和灰雾行者两班" : (friendly ? "友方" : "敌方")+" S50 猎杀蛛";
             case "truck" -> "卡车";
             case "ifv8" -> "八轮步战车";
             case "n54" -> "摩托化部队 N-54";
@@ -139,6 +196,26 @@ public final class GroundTruckTest {
             if (GroundTankSpawner.ok(build) && GroundTankSpawner.blueprintOf(build).guardTank())
                 com.yourname.radaraddon.campaign.FriendlyArmor.registerTestVehicle(build);
             ServerPlayer player = GroundTankSpawner.level(build).getServer().getPlayerList().getPlayer(entry.getKey());
+            if (patrol!=null && patrol.hull()==build) {
+                BionicPatrol order=patrol;
+                patrol=null;
+                it.remove();
+                String error;
+                if (!GroundTankSpawner.ok(build)) error=GroundTankSpawner.result(build);
+                else {
+                    var level=GroundTankSpawner.level(build);
+                    error=player==null || player.serverLevel()!=level ? "指令玩家已离开主世界"
+                            : !build.ownsStalker() ? "S50 已经离场或被接管"
+                            : SiegeInfantry.spawnBionic(level,order.center(),order.heading());
+                    if (error!=null) build.cancelStalker();
+                    else StalkerCore.bound(GroundTankSpawner.shipId(build)).testPatrol();
+                }
+                if (player!=null) player.sendSystemMessage(Component.literal(error==null
+                        ? "敌方牧蜘者 5 人、灰雾行者 6 人及 S50 #"+GroundTankSpawner.shipId(build)
+                        +" 已部署，自动索敌。创造和旁观玩家豁免。/radar_ai s50 status 查看状态，/radar_ai bionic clear 撤回。"
+                        : "仿生队部署失败，"+error));
+                continue;
+            }
             if (player != null && GroundTankSpawner.blueprintOf(build).stalker()) {
                 player.sendSystemMessage(Component.literal(GroundTankSpawner.ok(build)
                         ? "S50 猎杀蛛已装配，船号 "+GroundTankSpawner.shipId(build)+"。/radar_ai s50 status 查看状态，combat off 停止自动控制。"
@@ -159,5 +236,7 @@ public final class GroundTruckTest {
     }
 
     @SubscribeEvent
-    public static void stopped(ServerStoppedEvent event) { PENDING.clear(); }
+    public static void stopped(ServerStoppedEvent event) { PENDING.clear(); patrol=null; }
 }
+
+record BionicPatrol(GroundTankBuild hull,Vec3 center,double heading) {}

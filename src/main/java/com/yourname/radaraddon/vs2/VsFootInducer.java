@@ -461,7 +461,7 @@ public final class VsFootInducer implements ShipForcesInducer {
 		s.setInverseInertiaWorld(invI);
 		double[][] out = new double[cs.feet][3];
 		h.step(cs.planNow + coreSince, s, cs.targets, out);
-		double fx = 0, fy = h.launchForce, fz = 0, tx = h.airTau[0], ty = h.airTau[1], tz = h.airTau[2];
+		double fx = h.glideX, fy = h.launchForce, fz = h.glideZ, tx = h.airTau[0], ty = h.airTau[1], tz = h.airTau[2];
 		for (int i = 0; i < cs.feet; i++) {
 			double[] at = h.lastAt[i], f = out[i];
 			if (at == null || !(Double.isFinite(f[0]) && Double.isFinite(f[1]) && Double.isFinite(f[2]))) {

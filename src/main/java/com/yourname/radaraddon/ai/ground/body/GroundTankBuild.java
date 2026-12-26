@@ -94,6 +94,8 @@ public final class GroundTankBuild {
     String alliedTeam, frontSlug;
     private boolean frontStamped;
     private Object s50Identity;
+    private java.util.UUID campaignUnit;
+    public void campaignUnit(java.util.UUID unit) { this.campaignUnit=unit; }
 	/** GV-16: the TAOV schematic ({@link GroundTaovSpawn#keyFor}); null on the old path. */
 	@Nullable
 	String taovKey;
@@ -120,7 +122,7 @@ public final class GroundTankBuild {
 			return;
 		}
 		try {
-			if(step==0 && street!=null && !street.getAsBoolean()){
+			if(step==0 && !bp.stalker() && street!=null && !street.getAsBoolean()){
                 finish(false,"街面已被占用，重新选点");
                 return;
             }
@@ -351,6 +353,11 @@ public final class GroundTankBuild {
                 blankWait++;
                 return;
             }
+            // A large clearance check is needed only once the pool slot is available.
+            if (bp.stalker() && street!=null && !street.getAsBoolean()) {
+                finish(false,"S50 展开空间已被占用，请重选落点");
+                return;
+            }
 			long[] id = new long[1];
 			taovSpawnCenter = ground.add(0.0, street == null ? taovLift(bp) : streetLift(), 0.0);
 			String why = GroundTaovSpawn.spawn(level, taovKey == null ? GroundTaovSpawn.T72 : taovKey, taovSpawnCenter, id, alliedTeam);
@@ -401,6 +408,10 @@ public final class GroundTankBuild {
             if (VsPhysics.shipId(VsPhysics.shipById(level,shipId))!=shipId) {
                 finish(false,"S50 船体已回池或更换");
                 return;
+            }
+            if (core!=null && campaignUnit!=null) {
+                core.assign(campaignUnit);
+                if (!core.matches(campaignUnit)) { finish(false,"S50 已归属其他战役单位"); return; }
             }
             if (core!=null && core.ready()) {
                 telYard=core.position();
@@ -499,7 +510,22 @@ public final class GroundTankBuild {
 		return bp.comHeight > 0.5 && !"t72".equals(bp.name) ? bp.comHeight + TAOV_DROP : TAOV_LIFT;
 	}
 
+    /** Revalidate before committing both infantry squads. Never discard a reused pool slot. */
+    public boolean sameStalker() {
+        var bound=com.yourname.radaraddon.limb.StalkerCore.bound(shipId);
+        return bp.stalker() && s50Identity!=null && s50Identity==GroundTaovSpawn.stalkerIdentity(level,shipId)
+                && (campaignUnit==null || bound==null || bound.matches(campaignUnit));
+    }
+    public boolean ownsStalker() {
+        var core=com.yourname.radaraddon.limb.StalkerCore.bound(shipId);
+        return done && ok && sameStalker() && core!=null && core.ready();
+    }
+    public void cancelStalker() {
+        if (ownsStalker()) com.verr1.taov.unstable.AIServer.MANAGER.discard(shipId);
+    }
+
     private double streetLift(){
+        if (bp.stalker()) return 1.0+taovLift(bp);
         // ground.y is the street block, so start above its top face. IFV8 inherited the taller truck's 4.5 m offset.
         double center=bp.comHeight;
         if(center<=0.5 || center>=bp.size.getY())center=bp.size.getY()*.5;

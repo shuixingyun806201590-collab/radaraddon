@@ -126,7 +126,7 @@ public final class CampaignNuke {
     }
 
     /** Use the strongest overlapping hazard, with the same falloff and clock as visual recovery. */
-    static double exposure(CampaignSavedData d,double x,double z){
+    public static double exposure(CampaignSavedData d,double x,double z){
         double strongest=0;
         for(int i=0;i<d.ruins.size();i++){
             Vec3 zone=d.ruins.get(i);

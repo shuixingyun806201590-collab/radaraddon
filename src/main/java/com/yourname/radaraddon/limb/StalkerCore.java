@@ -11,6 +11,7 @@ import com.yourname.radaraddon.munitions.AiCombatMass;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import com.yourname.radaraddon.world.ExistingBlockEntities;
 import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
@@ -32,7 +33,8 @@ public final class StalkerCore {
     private double hullMass;
     private AIManagerBlockEntity baselineOwner;
     private int ticks;
-    private boolean paused, friendly, failed;
+    private boolean paused, friendly, failed, campaignHold;
+    private UUID campaignOwner;
     private String reason="等待船体";
     private long retry;
 
@@ -44,14 +46,21 @@ public final class StalkerCore {
         double saved=tag.getDouble("S50HullMass");
         if (saved>1 && Double.isFinite(saved)) hullMass=saved;
         paused=tag.getBoolean("S50Paused");
+        if (tag.hasUUID("S50Campaign")) campaignOwner=tag.getUUID("S50Campaign");
     }
 
     public void save(CompoundTag tag) {
         if (hullMass>1) tag.putDouble("S50HullMass",hullMass);
         if (paused) tag.putBoolean("S50Paused",true);
+        if (campaignOwner!=null) tag.putUUID("S50Campaign",campaignOwner);
     }
 
     public static StalkerCore bound(long id) { return LIVE.get(id); }
+    public static boolean offer(ServerLevel level,Vec3 at,UUID sender,UUID target,long expires,boolean friendly) {
+        return StalkerUnit.offer(level,at,sender,target,expires,friendly);
+    }
+    public static boolean locking(long id) { return StalkerUnit.locking(id); }
+    public static String phase(long id) { return StalkerUnit.phase(id); }
     public static void pooled(long id) {
         StalkerCore owner=LIVE.get(id);
         if (owner!=null) owner.detach();
@@ -74,7 +83,7 @@ public final class StalkerCore {
         if (owns(level,ship) && !paused && !ready()) AIServer.MANAGER.discard(id);
     }
 
-    public static void clear() { LIVE.clear(); }
+    public static void clear() { LIVE.clear(); drillSession=null; }
 
     public static StalkerCore nearest(ServerLevel level,Vec3 from,double range) {
         StalkerCore best=null;
@@ -101,6 +110,39 @@ public final class StalkerCore {
     }
 
     public boolean failed() { return failed; }
+
+    private static UUID drillSession;
+    public void testPatrol() { if (campaignOwner==null) drillSession=session; }
+
+    public static StalkerCore patrol(ServerLevel level) {
+        if (drillSession!=null) for (var core:LIVE.values())
+            if (core.core.getLevel()==level && core.session.equals(drillSession)) return core;
+        return null;
+    }
+
+    public boolean recall(ServerLevel level) {
+        Object ship=VsPhysics.loadedShipById(level,id);
+        if (!session.equals(drillSession) || campaignOwner!=null || !owns(level,ship)
+                || StalkerUnit.taken(level,ship,id)
+                || com.yourname.radaraddon.blueprint.BlueprintIO.hasPlayerOnShip(level,ship)) return false;
+        AIServer.MANAGER.discard(id);
+        drillSession=null;
+        return true;
+    }
+
+    public void assign(UUID unit) {
+        if (campaignOwner==null) { campaignOwner=unit; core.setChanged(); }
+    }
+
+    public boolean matches(UUID unit) { return unit!=null && unit.equals(campaignOwner); }
+
+    /** Stand-down is temporary and must not toggle the manual-control latch. */
+    public void campaignHold(boolean hold) {
+        if (hold==campaignHold) return;
+        campaignHold=hold;
+        if (hold) { StalkerUnit.drop(this,id); reason="守城休战"; }
+        else retry=0;
+    }
     public BlockPos position() { return core.getBlockPos(); }
     boolean friendly() { return friendly; }
 
@@ -190,8 +232,9 @@ public final class StalkerCore {
             }
         }
         baselineOwner=manager;
+        if (locking(id)) BionicSounds.warning(level,ship,Vec3.atCenterOf(position()));
         if (!AiCombatMass.spanKnown(id)) AiCombatMass.noteHpSpan(id,hullMass*(1-GroundTacCrew.MASS_DEADLINE));
-        if (paused || StalkerUnit.active(id)) return;
+        if (paused || campaignHold || StalkerUnit.active(id)) return;
         if (health(ship)<=0) { reason="船体失能"; retry=level.getGameTime()+20; return; }
         if (StalkerUnit.taken(level,ship,id)) { manual(); return; }
         BlockPos anchor=null;

@@ -31,7 +31,18 @@ public abstract class SoldierMob extends PathfinderMob implements SoldierBody {
     private static final EntityDataAccessor<Byte> KIT=SynchedEntityData.defineId(SoldierMob.class,EntityDataSerializers.BYTE);
     private static final EntityDataAccessor<Long> MOUNT=SynchedEntityData.defineId(SoldierMob.class,EntityDataSerializers.LONG);
     private static final EntityDataAccessor<Long> SWAP=SynchedEntityData.defineId(SoldierMob.class,EntityDataSerializers.LONG);
-    public int kit(){return entityData.get(KIT);}
+    // New field equipment rides the existing byte. Keep it out of gun model and reload tables.
+    public int kit(){int id=entityData.get(KIT);return id<SquadTemplate.BEACON?id:0;}
+    public boolean beaconOperator(){return entityData.get(KIT)==SquadTemplate.BEACON;}
+    public boolean smokeOperator(){return entityData.get(KIT)==SquadTemplate.SMOKE;}
+    public boolean spiderHerder(){int id=entityData.get(KIT);return id==SquadTemplate.BEACON || id==SquadTemplate.HERDER;}
+    public boolean ashFogWalker(){int id=entityData.get(KIT);return id==SquadTemplate.SMOKE || id==SquadTemplate.ASH;}
+    boolean bionicKit(){return entityData.get(KIT)>=SquadTemplate.BEACON;}
+    private BionicField bionic;
+    BionicField bionic(){
+        if(bionic==null)bionic=new BionicField();
+        return bionic;
+    }
     public long mountTime(){return entityData.get(MOUNT);}
     public long swapTime(){return entityData.get(SWAP);}
     void equip(SquadTemplate template,int index){
@@ -219,7 +230,7 @@ public abstract class SoldierMob extends PathfinderMob implements SoldierBody {
     public void addAdditionalSaveData(net.minecraft.nbt.CompoundTag tag) {
         SoldierGrenadeState state = grenadeState();
         super.addAdditionalSaveData(tag);
-        tag.putByte("FieldKit",(byte)kit());
+        tag.putByte("FieldKit",entityData.get(KIT));
         if(roundReady>level().getGameTime())tag.putLong("AtReady92",roundReady);
         tag.putLong("KitSwap",swapTime());
         if (entityData.get(DATA_OUTFIT) >= 0) tag.putString("InfantryOutfit", SoldierOutfit.name(outfit()));
@@ -233,7 +244,7 @@ public abstract class SoldierMob extends PathfinderMob implements SoldierBody {
         super.readAdditionalSaveData(tag);
         roundReady=tag.getLong("AtReady92");
         byte kit=tag.getByte("FieldKit");
-        if(kit>=1 && kit<=5)entityData.set(KIT,kit);
+        if(kit>=1 && kit<=SquadTemplate.ASH)entityData.set(KIT,kit);
         if(tag.contains("KitSwap"))entityData.set(SWAP,tag.getLong("KitSwap"));
         if (grenadeState == null) grenadeState = new SoldierGrenadeState();
         entityData.set(DATA_OUTFIT, (byte) SoldierOutfit.find(tag.getString("InfantryOutfit")));

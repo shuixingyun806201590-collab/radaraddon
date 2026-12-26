@@ -66,6 +66,7 @@ public final class LimbCoreWalker {
 		boolean landing=last!=null && last.mode==CoreTargets.AIR && (tg.mode==CoreTargets.LAND || tg.mode==CoreTargets.NORMAL);
 		if (landing && fallSpeed>4) impact(level,s,fallSpeed);
 		if (tg.mode!=CoreTargets.AIR) fallSpeed=0;
+		if (landing && last.flight!=null) return; // S50 emits its debris and pressure once from planted pads
 		if (last==null || last.foot.length!=tg.foot.length || !landing && level.getGameTime()<nextStepSound
 				|| (tg.mode!=CoreTargets.NORMAL && tg.mode!=CoreTargets.LAND)) return;
 		double speed=Math.hypot(s.v[0],s.v[2]);
@@ -85,7 +86,8 @@ public final class LimbCoreWalker {
 			double weight=Math.min(1,Math.max(0,(plan.legs[i].length-4)/10.0)+(1-hull.mobility));
 			double power=Math.min(1,0.18+0.48*weight+speed*0.035+(landing?0.4:0));
 			var step=net.minecraftforge.registries.ForgeRegistries.SOUND_EVENTS.getValue(BUNKER_STEP);
-			level.playSound(null,at[0],y,at[2],step!=null ? step : net.minecraft.sounds.SoundEvents.IRON_GOLEM_STEP,net.minecraft.sounds.SoundSource.BLOCKS,
+			if (stalkerForward!=null && !landing) BionicSounds.play(level,new Vec3(at[0],y,at[2]),"servo_step");
+			else level.playSound(null,at[0],y,at[2],step!=null ? step : net.minecraft.sounds.SoundEvents.IRON_GOLEM_STEP,net.minecraft.sounds.SoundSource.BLOCKS,
 					(float)(0.25+power*0.85),(float)(1.03-weight*0.4+level.random.nextFloat()*0.07));
 			if (landing) {
 				level.playSound(null,at[0],y,at[2],net.minecraft.sounds.SoundEvents.ANVIL_LAND,
@@ -130,6 +132,7 @@ public final class LimbCoreWalker {
 	public final CoreCommand cmd = new CoreCommand();
 	LimbPilot pilot;
 	StalkerDrive stalker;
+	int supports;
 	/** S50 blueprint's horizontal front in ship coordinates. Unset for normal walkers. */
 	double[] stalkerForward;
 	void stopPilot() {
@@ -197,6 +200,7 @@ public final class LimbCoreWalker {
 		if (plan == null || layout != shape || !Arrays.equals(now, keys)) {
 			if (level.getGameTime() < retryAt) return true;
 			boolean standing = plan != null && !plan.lying();
+			CorePlanner previous=plan;
 			int built = build(level, shipObj, all);
 			if (built != BUILT) {
 				unsupported = built == CANNOT || ++retries >= 5;
@@ -207,7 +211,8 @@ public final class LimbCoreWalker {
 			layout = shape;
 			keys = now;
 			if (standing) {
-				plan.plantAll(s, new LimbCoreGround(level, s.p[1]));
+				var surface=new LimbCoreGround(level,s.p[1]);
+				if (!plan.resumeFlight(previous,s,surface)) plan.plantAll(s,surface);
 				started = true;
 			}
 		}
@@ -233,6 +238,9 @@ public final class LimbCoreWalker {
 		}
 		VsFootInducer ind = VsPhysics.footController(shipObj);
 		CoreHull hull = ind == null ? null : ind.coreHull(all.size());
+		supports=hull==null ? 0 : hull.lastUsed;
+		cmd.flight=null;
+		cmd.compress=false;
 		double t = level.getGameTime() / 20.0;
 		plan.stalkerGait = stalker != null && pilot == null && plan.n <= 4;
 		if (pilot != null) pilot.step(this,level,shipObj,s,ground);
@@ -327,7 +335,7 @@ public final class LimbCoreWalker {
 		if (k > 0) {
 			LimbJointsPacket.send(level, all.get(0).getBlockPos(), Arrays.copyOf(sent, k), Arrays.copyOf(angles, k));
 		}
-		if (cmd.speed != 0.0 || cmd.side!=0 || cmd.turn != 0.0) {
+		if (cmd.speed != 0.0 || cmd.side!=0 || cmd.turn != 0.0 || cmd.flight!=null) {
 			VsPhysics.wake(shipObj);   // a walker on the move is never frozen idle (QoS)
 		}
 		return true;

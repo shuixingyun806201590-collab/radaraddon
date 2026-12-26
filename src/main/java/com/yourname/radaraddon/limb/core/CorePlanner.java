@@ -200,7 +200,9 @@ public final class CorePlanner {
 		reserve=toward(reserve,Math.max(0.38,Math.min(weight,Math.min(contacts,stability))*stroke),dt*2);
 		double lower=cmd.low ? 0.8 : cmd.brake && travelSpeed()>0.35 ? 0.33 : cmd.dash ? 0.23 : Math.min(0.24,Math.abs(wCmd)*travelSpeed()*0.035);
 		if(jump==JUMP_LAND) lower=0.55;
-		squat=toward(squat,lower*crouchDepth,dt*3);
+		boolean compress=s50 && stalkerGait && cmd.compress;
+		if (compress) lower=jump==JUMP_LAND ? .46 : 1;
+		squat=toward(squat,lower*crouchDepth,dt*(compress ? 6 : 3));
 	}
 	private double last = Double.NaN, rFar, crouchDepth, legRise;
 	/** The height target handed to the hull last tick (world y). */
@@ -219,6 +221,7 @@ public final class CorePlanner {
 	/** The tick's time (s), for the stroke limit in #targets. */
 	private double tickNow;
 	private final boolean s50;
+	private S50Flight flight;
 
 	public CorePlanner(CoreLeg[] legs, double[] comB, double[][] hullBoxes) {
 		this(legs, comB, hullBoxes, null);
@@ -469,6 +472,7 @@ public final class CorePlanner {
 		jumpWanted = false;
 		mode[i] = CoreTargets.FOOT_LOST;
 		pending[i] = false;
+		if (flight != null && jump == JUMP_AIR) return; // judge the remaining support on touchdown
 		double allowance=n-missing==3 && s.tilt()<18 ? -Math.min(2,h0*.45) : SUPPORT_SLOW;
         if (n - missing < 3 || supportMargin(s, -1, -1) < allowance) {
 			lying = true;
@@ -1403,7 +1407,34 @@ public final class CorePlanner {
 
 	// ---- jump -------------------------------------------------------------------------------------------------------
 
+	/** Losing an entire base rebuilds the leg array. The surviving feet are still in the air. */
+	public boolean resumeFlight(CorePlanner old,CoreState s,CoreGround ground) {
+		if (!s50 || old==null || old.flight==null || old.jump!=JUMP_AIR) return false;
+		flight=old.flight;
+		jump=JUMP_AIR;
+		jumpT=old.jumpT;
+		for (int i=0;i<n;i++) mode[i]=CoreTargets.FOOT_READY;
+		reachDown(s,ground);
+		return true;
+	}
+
 	private void stepJump(double now, CoreState s, CoreCommand c, CoreGround g, CoreHull hull) {
+		flight = s50 && stalkerGait && c.flight != null && c.flight.valid(now) ? c.flight : null;
+		if (flight != null && !flight.glide() && now-flight.start() <= .15 && jump == JUMP_NONE
+				&& !lying && lgF == null && surfN[1] > .95 && s.tilt() < 9 && Math.abs(s.v[1]) < 1
+				&& hull != null && hull.lastUsed >= 3 && supported(s) >= 3) {
+			jump = JUMP_AIR;
+			jumpT = now;
+			runningJump = falling = jumpWanted = false;
+			crouch = vCmd = sideCmd = wCmd = 0;
+			for (int i=0; i<n; i++) if (mode[i] != CoreTargets.FOOT_LOST) {
+				mode[i] = CoreTargets.FOOT_READY;
+				pending[i] = noHold[i] = false;
+				readyN[i] = null;
+			}
+			reachDown(s, g);
+			return;
+		}
 		switch (jump) {
 			case JUMP_NONE -> {
 				// U15: a fall (off a wall, a ceiling, an edge, knocked over) - no planted foot in reach while dropping fast or
@@ -1512,6 +1543,7 @@ public final class CorePlanner {
 				if (jump == JUMP_AIR && any) {
 					jump = JUMP_LAND;
 					jumpT = now;
+					if (flight != null && n - missing < 3) lying = true;
 				}
 				// a jump lands within 2.5 s; a fall stands once its feet are down (righted first if it landed on its back), or
 				// half of them with the hull upright and still
@@ -1523,6 +1555,9 @@ public final class CorePlanner {
 					}
 				}
 				boolean settled = all && Math.abs(s.v[1]) < 0.3;
+				// The heavy chassis can still be gently sinking into the dampers with three loaded pads.
+				if (s50 && stalkerGait && c.compress && jump==JUMP_LAND && now-jumpT>=.65
+						&& down>=3 && Math.abs(s.v[1])<1 && s.tilt()<10) settled=true;
 				boolean done = falling ? settled || now - jumpT > 3.0 && s.tilt() < 30.0 && 2 * down >= alive && Math.abs(s.v[1]) < 0.3
 						: settled || now - jumpT > 2.5;
 				if(runningJump && jump==JUMP_LAND && down>=2 && s.v[1]>-2) done=true;
@@ -1557,6 +1592,18 @@ public final class CorePlanner {
 				continue;
 			}
 			CoreLeg l = legs[i];
+			if (flight != null && jump == JUMP_AIR) {
+				double gap = s.p[1] - flight.y();
+				double open = flight.glide() ? smooth((S50Flight.APPROACH - gap) / 5) : 0;
+				double out = l.standOut * (flight.glide() ? 1.08 - .08 * open : .65);
+				double extent = l.standH * (flight.glide() ? .75 + .25 * open : .56);
+				readyB[i] = new double[]{l.hip[0] + out*l.fwd[0], l.hip[1] - extent, l.hip[2] + out*l.fwd[2]};
+				readyTol[i] = LAND_TOL;
+				double[] w = s.toWorld(readyB[i]);
+				ground[i] = flight.glide() && gap <= S50Flight.APPROACH
+						? g.top((int)Math.floor(w[0]), (int)Math.floor(w[2])) : Double.NaN;
+				continue;
+			}
 			double down = Math.sqrt(Math.max(0.0, sq(0.9 * l.reachMax) - sq(l.standOut)));
 			double tuck=jump==JUMP_AIR ? smooth(Math.min(1,Math.max(0,(fall-.18)/.47))) : 0;
             double spread=l.standOut*(1-.22*tuck);
@@ -1657,7 +1704,7 @@ public final class CorePlanner {
 			b = pl[2];
 		}
 		grade=Math.hypot(a,b);
-		double yRef = c0 + h0 + crouch - (jump==JUMP_NONE?squat:0);
+		double yRef = c0 + h0 + crouch - (jump==JUMP_NONE || s50 && stalkerGait && jump==JUMP_LAND ? squat : 0);
         if(profile!=null && !lying && jump==JUMP_NONE){
             double bob=.06*profile.style[GaitProfile.BOB]*Math.sin(phase*4*Math.PI)*Math.min(1,travelSpeed());
             yRef+=h0*(.55*(profile.style[GaitProfile.HEIGHT]-1)+bob);
@@ -1894,6 +1941,7 @@ public final class CorePlanner {
 			surfHead = null;
 		}
 		CoreTargets out = new CoreTargets(m, yRef, up, vT, -wCmd + K_HEAD * headErr, vTakeoff, landMin, foot, anc, hips, reach, ready, gr, tol, liftAt, readyAt);
+		if (m == CoreTargets.AIR) out.flight = flight;
 		out.brakeAccel=brakeAccel;
 		out.dash=dash;
 		out.crossSlope=Math.abs(a*duz-b*dux)>0.1;

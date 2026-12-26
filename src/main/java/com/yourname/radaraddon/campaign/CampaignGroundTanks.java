@@ -23,6 +23,8 @@ import com.yourname.radaraddon.ai.ground.gun.GroundGunEntry;
 import com.yourname.radaraddon.ai.ground.gun.GroundGunRegistry;
 import com.yourname.radaraddon.ai.ground.nav.GroundContact;
 import com.yourname.radaraddon.campaign.siege.SiegeRoadPad;
+import com.yourname.radaraddon.limb.StalkerCore;
+import com.yourname.radaraddon.ai.ground.body.GroundS50Site;
 import com.yourname.radaraddon.campaign.siege.SiegeSpotCheck;
 import com.yourname.radaraddon.campaign.siege.SiegeSpotPatch;
 import com.yourname.radaraddon.campaign.siege.SiegeSpotSearch;
@@ -109,6 +111,7 @@ public final class CampaignGroundTanks {
         if(CityDefense.N90.equals(u.blueprint))return "n90m";
         if(CityDefense.Z90.equals(u.blueprint))return "z90m";
         if(CityDefense.N54.equals(u.blueprint))return "n54";
+        if(CityDefense.S50.equals(u.blueprint))return "s50";
         if (CampaignSiegeTanks.siege(u)) {
             if ("radaraddon:ifv8".equals(u.blueprint)) return "ifv8";
         }
@@ -338,7 +341,7 @@ public final class CampaignGroundTanks {
 				p.lastHit = Math.max(p.lastHit, u.lastHit);
 				migrate(l, d, n, u);
 				orphanBuild(l, d, u, rt);
-				if (u.live() && rt.tac == null && rt.build == null) {
+				if (u.live() && rt.tac == null && !rt.stalker && rt.build == null) {
 					attach(l, d, u, rt);
 					if (u.live()) p.real = true;   // a reloaded real platoon stays real
 				}
@@ -400,8 +403,9 @@ public final class CampaignGroundTanks {
 			for (CampaignGroundTank rt : p.members) {
 				CampaignUnit u = d.units.get(rt.unit);
 				if (u == null) continue;
-				if (rt.build != null || u.live() && rt.tac == null || pendingMigration(d, u)) busy[i] = true;
+				if (rt.build != null || u.live() && rt.tac == null && !rt.stalker || pendingMigration(d, u)) busy[i] = true;
 				if (rt.tac != null && rt.tac.fighting()) fighting[i] = true;
+                if (rt.stalker && airborneOrLocking(rt.shipId)) busy[i]=true;
 				if (rt.build != null || u.live()) liveCount++;
 				if (k == 0 || p.real) {
 					sx += u.pos.x;
@@ -479,7 +483,7 @@ public final class CampaignGroundTanks {
 		Object ship = VsPhysics.shipById(l, id);
 		if (ship != null && !VsPhysics.knownElsewhere(l, ship)) {
 			RadarAddonMod.LOGGER.warn("[GV-5] T-72 {}: deleting hull {} of a build cut off by a restart", u.contact, id);
-			deleteHull(l, id, 0L);
+			deleteUnitHull(l, u, id, 0L);
 		}
 	}
 
@@ -552,7 +556,8 @@ public final class CampaignGroundTanks {
 			if (!GroundTankSpawner.done(b)) continue;
 			ABANDONED.remove(i);
 			ABANDONED_BY.remove(i);
-			if (sid > 0 && (u == null || u.shipId != sid)) {
+			if (sid > 0 && (u == null || u.shipId != sid)
+                    && (!GroundTankSpawner.blueprintOf(b).stalker() || b.sameStalker())) {
 				GroundGunRegistry.forget(sid);
 				deleteHull(l, sid, GroundTankSpawner.telYard(b) == null ? 0L : GroundTankSpawner.telYard(b).asLong());
 			}
@@ -583,10 +588,12 @@ public final class CampaignGroundTanks {
 			// PL-016 11-08 (server log: the same two town defenders built and deleted every 0.5 s, 197 builds, TPS 12): "still wanted" is
 			// owns() - ground_ai on, or a town's defender, which runs under ground_ai 0 too. enabled(d) alone said no to every defender
 			// under ground_ai 0, so each finished hull was deleted as unwanted, with no failure counted and no back-off, and built again.
-			int verdict = GroundCampLedger.buildDone(GroundTankSpawner.ok(b), u != null && u.alive(), p != null && p.real, owns(d, u));
+			int verdict = GroundCampLedger.buildDone(GroundTankSpawner.ok(b)
+                    && (!GroundTankSpawner.blueprintOf(b).stalker() || b.ownsStalker()), u != null && u.alive(), p != null && p.real, owns(d, u));
 			if (GroundTankSpawner.turretFailed(b)) turretFailed(d, rt, GroundTankSpawner.turretWhy(b));
 			if (verdict != GroundCampLedger.BIND) {
-				if (sid > 0) deleteHull(l, sid, GroundTankSpawner.telYard(b) == null ? 0L : GroundTankSpawner.telYard(b).asLong());
+				if (sid > 0 && (!GroundTankSpawner.blueprintOf(b).stalker() || b.sameStalker()))
+                    deleteHull(l, sid, GroundTankSpawner.telYard(b) == null ? 0L : GroundTankSpawner.telYard(b).asLong());
 				if (u != null) {
 					u.gvBuild = 0;
 					d.setDirty();
@@ -661,7 +668,7 @@ public final class CampaignGroundTanks {
             else p.retryAt = d.clock + 40 + Math.floorMod(rt.contact, 20);
 			return false;
 		}
-		for (BlockPos c : GroundTankSpawner.footprint(bp, ground)) {
+		if (!bp.stalker()) for (BlockPos c : GroundTankSpawner.footprint(bp, ground)) {
 			BlockState s = l.getBlockState(c);
 			if (s.getBlock() instanceof CampaignVehicleBlock && s.getValue(CampaignVehicleBlock.WRECK)) l.setBlock(c, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
 		}
@@ -670,6 +677,7 @@ public final class CampaignGroundTanks {
 			rt.why = model + " 建造队列已满或 TAOV 模板不可用";
 			return false;
 		}
+        if (bp.stalker()) b.campaignUnit(u.id);
         if(defender)b.streetCheck(()->stillClear(l,bp,ground,u));
 		rt.build = b;
 		rt.buildAt = d.clock;
@@ -743,12 +751,26 @@ public final class CampaignGroundTanks {
 	}
 
     private static SiegeRoadPad roadPad(GroundBlueprint bp){
+        // The schematic's 53x35 bounds include four horizontal legs and the fully extended tail.
+        // The 27x21 support patch includes the 1.8 m COM shift once the legs are detached.
+        if (bp.stalker()) return new SiegeRoadPad(25,19,15,12,9);
         return new SiegeRoadPad(bp.size.getX(),bp.size.getZ(),bp.size.getY(),bp.tel.getX(),bp.tel.getZ());
     }
 
     private static SiegeHouses streets(int zone){
         var future=CampaignCitySiege.buildingIndex(zone);
         return future==null?null:future.getNow(null);
+    }
+
+    // Some older towns have only 15-wide streets. Also allow S50 on defended open lots,
+    // using the same loaded, solid, dry, low-relief checks. Tracked vehicles remain road-only.
+    private static int stagingFloor(GroundBlueprint bp,SiegeRoadPad pad,SiegeSpotPatch patch,int x,int z,Integer street) {
+        if (street==null && bp.stalker()) {
+            int ground=patch.topAt(x,z);
+            if (ground==Integer.MIN_VALUE) return ground;
+            street=ground;
+        }
+        return pad.floor(patch,x,z,street);
     }
 
     private static AABB streetBox(SiegeRoadPad pad,int x,int y,int z){
@@ -773,7 +795,8 @@ public final class CampaignGroundTanks {
         var patch=SiegeSpotPatch.around(x,z,0,pad.reach());
         var q=new BlockPos.MutableBlockPos();
         readPatch(level,new com.yourname.radaraddon.ai.ground.GroundColumnRead(level),q,patch,pad.height,roads);
-        if(pad.floor(patch,x,z,roads.street(x,z))!=y || covered(level,q,x,z,y+pad.height+1,y+24))return false;
+        if(stagingFloor(bp,pad,patch,x,z,roads.street(x,z))!=y || covered(level,q,x,z,y+pad.height+1,y+24))return false;
+        if (bp.stalker() && !GroundS50Site.clear(level,ground.add(0,1,0),bp.localHeading(),false)) return false;
         AABB box=streetBox(pad,x,y,z).inflate(2);
         for(Object ship:VsPhysics.allShips(level)){
             AABB bounds=VsPhysics.worldBounds(ship);
@@ -821,7 +844,7 @@ public final class CampaignGroundTanks {
 		com.yourname.radaraddon.ai.ground.GroundColumnRead column = new com.yourname.radaraddon.ai.ground.GroundColumnRead(l);
 		int[] count = new int[SiegeSpotCheck.WHY.length];
 		BlockPos.MutableBlockPos q = new BlockPos.MutableBlockPos();
-		int start = Math.floorMod(rt.siegeOrigin, origins), tried = 0, squares = 0;
+		int start = Math.floorMod(rt.siegeOrigin, origins), tried = 0, squares = 0, assemblyChecks = 0;
 		for (int step = 0; step < Math.min(origins, SIEGE_PATCHES_PER_TRY); step++) {
 			int o = (start + step) % origins;
 			tried++;
@@ -832,7 +855,7 @@ public final class CampaignGroundTanks {
             for(int k=0;k<SiegeSpotSearch.count();k++){
                 int cx=ox+SiegeSpotSearch.dx(k),cz=oz+SiegeSpotSearch.dz(k);
                 Integer street=roads.street(cx,cz);
-                int floor=pad.floor(patch,cx,cz,street);
+                int floor=stagingFloor(bp,pad,patch,cx,cz,street);
                 if(floor==Integer.MIN_VALUE)continue;
                 squares++;
 				int sector = town.sectors.at(cx, cz);
@@ -848,6 +871,11 @@ public final class CampaignGroundTanks {
                         || GroundTankSpawner.reserved(l,bp,cx+.5,cz+.5)))v=SiegeSpotCheck.VEHICLE;
 				if (v == SiegeSpotCheck.OK && covered(l, q, cx, cz, floor + height + 1, floor + 24)) v = SiegeSpotCheck.COVERED;
 				if (v == SiegeSpotCheck.OK && seen(l, cx + 0.5, floor + 2.0, cz + 0.5)) v = SiegeSpotCheck.SEEN;
+                if (v==SiegeSpotCheck.OK && bp.stalker()) {
+                    if (++assemblyChecks>6) break;
+                    if (!GroundS50Site.clear(l,new Vec3(cx+.5,floor+1,cz+.5),bp.localHeading(),false))
+                        v=SiegeSpotCheck.BLOCKED;
+                }
 				if (v == SiegeSpotCheck.OK) {
 					AABB box = streetBox(pad,cx,floor,cz).inflate(1);
                     if(!l.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class,box.inflate(1),
@@ -1018,7 +1046,12 @@ public final class CampaignGroundTanks {
 
 	private static void createTac(ServerLevel l, CampaignUnit u, CampaignGroundTank rt, long sid, @Nullable BlockPos tel, @Nullable GroundBlueprint bp) {
 		rt.shipId = sid;
-		boolean driverOnly = !BLUEPRINT.equals(hullModel(u));
+		if (CityDefense.S50.equals(u.blueprint)) {
+            rt.stalker=true;
+            rt.why="S50 · 机械肢自主驾驶";
+            return;
+        }
+        boolean driverOnly = !BLUEPRINT.equals(hullModel(u));
         GroundGunEntry gun = driverOnly ? null : tel == null ? GroundGunRegistry.get(sid) : GroundGunRegistry.attach(l, sid, tel, bp);
 		int id = rt.pilotId >= 0 ? rt.pilotId : allocPilot();
 		if (id < 0) {
@@ -1067,9 +1100,50 @@ public final class CampaignGroundTanks {
         }
     }
 
+    private static boolean airborneOrLocking(long sid) {
+        String phase=StalkerCore.phase(sid);
+        return !"OFF".equals(phase) && !"HUNT".equals(phase);
+    }
+
+    /** Keep the normal campaign ledger, but let the S50's own brain drive and own all weapons. */
+    private static void tickStalker(ServerLevel level,CampaignSavedData data,CampaignGroundTank rt) {
+        CampaignUnit unit=data.units.get(rt.unit);
+        if (unit==null || !unit.alive() || !unit.live()) return;
+        long id=rt.shipId;
+        Object ship=VsPhysics.shipById(level,id);
+        StalkerCore core=StalkerCore.bound(id);
+        if (ship==null || VsPhysics.knownElsewhere(level,ship) || unit.shipId!=id
+                || core!=null && !core.matches(unit.id)) {
+            lost(level,data,unit,rt,"S50 hull missing or replaced");
+            return;
+        }
+        long now=level.getGameTime();
+        if (core==null) {
+            if (rt.attachSince<0) rt.attachSince=data.clock;
+            if (data.clock-rt.attachSince>RULES.attachGraceTicks) {
+                lost(level,data,unit,rt,"S50 core did not reconnect");
+                return;
+            }
+        } else {
+            rt.attachSince=-1;
+            // Cancel a warning immediately. Preserve the descent controller through touchdown.
+            core.campaignHold(CampaignSiegeTanks.standDown(unit) && (StalkerCore.locking(id) || !airborneOrLocking(id)));
+        }
+        Vec3 pos=VsPhysics.worldPos(ship);
+        if (pos!=null && Double.isFinite(pos.lengthSqr())) {
+            rt.x=pos.x; rt.y=pos.y; rt.z=pos.z;
+            if ((now&3)==(id&3)) unit.pos=pos;
+        }
+        rt.box=VsPhysics.worldBounds(ship);
+        if ((now+id)%10==0) AiFarKeep.touch(level,ship,id,null);
+    }
+
     private static boolean tickPlatoon(ServerLevel l, CampaignSavedData d, CampaignGroundPlatoon p) {
 		int ready = 0;
-		for (CampaignGroundTank rt : p.members) if (rt.tac != null) ready++;
+        for (CampaignGroundTank rt:p.members) {
+            if (rt.stalker) tickStalker(l,d,rt);
+            else if (rt.tac!=null) ready++;
+        }
 		if (ready == 0) return false;
 		long gameTime = l.getGameTime();
 		formation(p);
@@ -1323,7 +1397,7 @@ public final class CampaignGroundTanks {
 		d.setDirty();
 		if (sid != 0) {
 			Object ship = VsPhysics.shipById(l, sid);
-			if (ship != null && !VsPhysics.knownElsewhere(l, ship)) deleteHull(l, sid, tel);
+			if (ship != null && !VsPhysics.knownElsewhere(l, ship)) deleteUnitHull(l, u, sid, tel);
 		}
 		if (rt.build != null) {
 			abandon(rt, u);
@@ -1355,17 +1429,33 @@ public final class CampaignGroundTanks {
 			rt.pilotId = -1;
 		}
 		rt.tac = null;
+        rt.stalker=false;
 		rt.shipId = 0;
 		rt.box = null;
 	}
 
-	/** Turret contraption back to blocks, then the hull goes (campaign hull teardown guard: no "removed without kill"). */
-	private static void deleteHull(ServerLevel l, long sid, long tel) {
+    /** A saved TAOV id alone does not prove ownership after an unload, discard and reuse. */
+    private static void deleteUnitHull(ServerLevel level, CampaignUnit unit, long sid, long tel) {
+        StalkerCore core=StalkerCore.bound(sid);
+        if (unit!=null && CityDefense.S50.equals(unit.blueprint)) {
+            if (core==null || !core.matches(unit.id)) return;
+        } else if (core!=null) return;
+        deleteHull(level,sid,tel);
+    }
+
+    /** Turret contraption back to blocks, or return an S50 to TAOV under the campaign teardown guard. */
+    private static void deleteHull(ServerLevel l, long sid, long tel) {
 		Object ship = VsPhysics.shipById(l, sid);
 		if (ship == null) return;
 		ServerLevel yard = VS2ReflectionHelper.resolveShipyardLevel(ship, l);
 		CampaignBodies.TEARDOWN.add(sid);
 		try {
+            if (StalkerCore.bound(sid)!=null) {
+                var pool=com.verr1.taov.unstable.AIServer.MANAGER;
+                if (pool!=null && pool.isAI(sid) && !pool.isInPool(sid) && pool.getLevelOf(sid).orElse(null)==l)
+                    pool.discard(sid);
+                return;
+            }
 			if (tel != 0 && yard != null && ExistingBlockEntities.get(yard, BlockPos.of(tel)) instanceof com.verr1.taov.mixinduck.ICannonAccess t && t.taov$isAssembled()) {
 				try {
 					t.taov$disassemble();
@@ -1391,7 +1481,7 @@ public final class CampaignGroundTanks {
 			Object ship = VsPhysics.shipById(l, sid);
 			if (ship != null && !VsPhysics.knownElsewhere(l, ship) && !com.yourname.radaraddon.blueprint.BlueprintIO.hasPlayerOnShip(l, ship)) {
 				RadarAddonMod.LOGGER.info("[GV-5] T-72 {} {}: hull {} deleted", rt.contact, u == null ? "gone from the campaign" : "retired", sid);
-				deleteHull(l, sid, u != null ? u.gvTel : 0L);
+				deleteUnitHull(l, u, sid, u != null ? u.gvTel : 0L);
 				if (u != null) {
 					u.shipId = 0;
 					u.representation = "VIRTUAL";
@@ -1439,7 +1529,9 @@ public final class CampaignGroundTanks {
 			if (VsPhysics.isStaticHeld(rt.shipId)) b.append(", STATIC HOLD");
 			if (CampaignSiegeTanks.standDown(u)) b.append(", standing down");
 			b.append(" | ").append(rt.tac.status());
-		} else if (rt != null && !rt.why.isEmpty()) b.append(" | ").append(rt.why);
+		} else if (rt!=null && rt.stalker && StalkerCore.bound(rt.shipId)!=null)
+            b.append(" | ").append(StalkerCore.bound(rt.shipId).status());
+        else if (rt != null && !rt.why.isEmpty()) b.append(" | ").append(rt.why);
 		return b.toString();
 	}
 
@@ -1480,7 +1572,7 @@ public final class CampaignGroundTanks {
 			Object ship = VsPhysics.shipById(l, sid);
 			Vec3 at = ship == null ? null : VsPhysics.worldPos(ship);
 			if (at != null && Double.isFinite(at.lengthSqr())) u.pos = at;
-			if (ship != null && !VsPhysics.knownElsewhere(l, ship)) deleteHull(l, sid, u.gvTel);
+			if (ship != null && !VsPhysics.knownElsewhere(l, ship)) deleteUnitHull(l, u, sid, u.gvTel);
 			u.shipId = 0;
 			d.shipsChanged();
 		}
@@ -1560,7 +1652,7 @@ public final class CampaignGroundTanks {
 			toVirtual(l, d, u, rt);
 			TANKS.remove(u.id);
 		} else if (ship != null && !VsPhysics.knownElsewhere(l, ship)) {
-			deleteHull(l, u.shipId, u.gvTel);
+			deleteUnitHull(l, u, u.shipId, u.gvTel);
 			u.shipId = 0;
 			u.representation = "VIRTUAL";
 			u.gvTel = 0;
@@ -1592,7 +1684,7 @@ public final class CampaignGroundTanks {
 				if (!real) p.real = false;
 			}
 		} else if (ship != null && !VsPhysics.knownElsewhere(l, ship)) {
-			deleteHull(l, u.shipId, u.gvTel);
+			deleteUnitHull(l, u, u.shipId, u.gvTel);
 			u.shipId = 0;
 			u.representation = "VIRTUAL";
 			u.gvTel = 0;

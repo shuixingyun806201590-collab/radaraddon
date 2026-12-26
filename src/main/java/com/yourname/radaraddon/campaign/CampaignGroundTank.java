@@ -15,6 +15,7 @@ public final class CampaignGroundTank {
 	public final long contact;
 	/** Hull this runtime drives (0 = virtual / not attached yet). */
 	public long shipId;
+    boolean stalker;
 	/** Build in flight (GV-3 GroundTankSpawner) and when it was asked for (campaign clock). */
 	public GroundTankBuild build;
 	public long buildAt;

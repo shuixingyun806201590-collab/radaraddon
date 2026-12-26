@@ -16,6 +16,18 @@ final class StalkerSensorRules {
         return 56-34*obscurity;
     }
 
+    /** Even the outer gun search (vision + 16) fits within one 8192 squared-block band. */
+    static double priority(double distanceSq,boolean marked,boolean shaken) {
+        return distanceSq-(marked ? 16384 : shaken ? 8192 : 0);
+    }
+
+    /** Probe the leading priority contact once, then resume this mount's independent search. */
+    static int gunIndex(int start,int probe,int count,boolean priority) {
+        if (!priority) return (start+probe)%count;
+        if (probe==0) return 0;
+        return 1+(Math.max(0,start-1)+probe-1)%(count-1);
+    }
+
     static double fallout(double dx, double dz, double radius, long left) {
         return radius > 0 && radius <= 4096 && left > 0
                 ? NukeRules.radial(dx,dz,radius)*NukeRules.decay(left) : 0;

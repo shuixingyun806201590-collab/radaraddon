@@ -25,11 +25,13 @@ final class SoldierSmokeThrow {
                 && !actor.isNoAi() && actor.dazedUntil <= level.getGameTime() && !SoldierPose.flat(actor.pose());
     }
 
-    int prepare(ServerLevel level) {
+    int prepare(ServerLevel level,Vec3 threat) {
         for (SoldierMob actor : members) {
             if (!available(level, actor) || actor.grenadeThrowActive()) continue;
             Vec3 dir = Vec3.directionFromRotation(0, actor.yBodyRot);
-            for (int distance : new int[]{11, 8, 6}) {
+            if(threat!=null)dir=new Vec3(threat.x-actor.getX(),0,threat.z-actor.getZ()).normalize();
+            for (int distance : threat==null?new int[]{11,8,6}:new int[]{24,21,18,15,11,8,6}) {
+                if(threat!=null && distance>actor.position().distanceTo(threat))continue;
                 Vec3 target = actor.position().add(dir.scale(distance));
                 var floor = SoldierGrenadeWorld.clip(level, target.add(0, 3, 0), target.add(0, -4, 0));
                 if (floor == null || floor.miss()) continue;

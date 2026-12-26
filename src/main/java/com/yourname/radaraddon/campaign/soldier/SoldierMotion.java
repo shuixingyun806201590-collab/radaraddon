@@ -90,15 +90,19 @@ public final class SoldierMotion {
             && (!(s instanceof FriendlySoldier f) || f.autonomous() && !f.boarding() && !f.indoors() && !f.inLine());
     }
     void incident(SoldierMob s,long now,int weight){
+        incident(s,now,weight,false);
+    }
+    void incident(SoldierMob s,long now,int weight,boolean area){
         var q=s.group().squad(s);
         if(q==null)return;
+        if(s.ashFogWalker() && s.level() instanceof ServerLevel l && s.bionic().filtered(l,s))weight=BionicMask.weight(weight);
         impact=now;
         int others=0,close=0;
         for(var b:s.group().mates(s))if(b!=s && b.squad()==s.squad() && b.mob().isAlive()){
             others++;
             if(b.mob().distanceToSqr(s)<=48*48)close++;
         }
-        if(others<2 || close>0)q.mind.stress.report(now,s.getUUID(),weight,others==0);
+        if(area || others<2 || close>0)q.mind.stress.report(now,s.getUUID(),weight,others==0);
     }
     boolean stagger(SoldierMob s,long now){
         if(s.group().squad(s)==null || !free(s) || nextFall>now || s.isInWater() || !s.onGround())return false;

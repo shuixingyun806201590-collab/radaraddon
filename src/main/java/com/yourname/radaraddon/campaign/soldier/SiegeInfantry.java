@@ -135,6 +135,12 @@ public final class SiegeInfantry {
         return n;
     }
 
+    public static int aliveOrder(int town,int order){
+        int n=0;
+        for(SiegeSoldier s:of(town))if(s.isAlive() && s.rosterOrder==order)n++;
+        return n;
+    }
+
     public static int alive(int town) {
         int n = 0;
         for (SiegeSoldier s : of(town)) if (s.isAlive()) n++;
@@ -293,7 +299,7 @@ public final class SiegeInfantry {
         var defense=CampaignCitySiege.defense(l,o.town);
         if(defense!=null){
             var corps=defense.owner(o.kind);
-            if(corps==null || Math.min(room,CampaignCitySiege.room(l,o.town,corps))<template.roster(0).length)return true;
+            if(corps==null || template==null || Math.min(room,CampaignCitySiege.room(l,o.town,corps,template))<template.size())return true;
         }
         if(defense==null && template==null && o.kind==0 && !flying && !vehicles && room>=5){
             template=SquadTemplate.common(squads);
@@ -770,12 +776,13 @@ public final class SiegeInfantry {
         s.yHeadRot = yaw;
         s.setKind(kind);
         // Keep corps identity and template spacing for quotas, never the special weapon or operator kit.
-        if(phase==0)s.equip(template,i);
+        if(phase==0 || template==SquadTemplate.ASH_FOG_WALKER)s.equip(template,i);
         var pair=CampaignCitySiege.defense(l,o.town);
         s.corps=pair==null?null:pair.owner(o.kind);
+        s.rosterOrder=o.kind;
         boolean air=s.corps==CityCorps.AIR_ASSAULT;
         s.dress(i, air, template == SquadTemplate.MECHANIZED);
-        if (phase==2) {
+        if (phase==2 && template!=SquadTemplate.ASH_FOG_WALKER) {
             s.setCustomName(net.minecraft.network.chat.Component.literal("防化步兵 · "+SoldierKind.WORDS[kind]));
         } else if (template != null) {
             String title = air ? CityCorps.AIR_ASSAULT.title : template.title;
@@ -928,6 +935,80 @@ public final class SiegeInfantry {
     }
 
     // ---------------- test command ----------------
+    private static final List<SquadTemplate> BIONIC=List.of(SquadTemplate.SPIDER_HERDER,SquadTemplate.ASH_FOG_WALKER);
+
+    // Last two squads created by the combined drill. Independent tests can reuse the same test
+    // town numbers later, so cleanup must also match the actual squad number.
+    private static final int[] drillSquads=new int[2];
+    public static int clearBionicDrill() {
+        int removed=0;
+        for(int i=0;i<drillSquads.length;i++){
+            int id=drillSquads[i];
+            drillSquads[i]=0;
+            if(id==0)continue;
+            int town=ContestGroundPlan.SOLDIER_BASE-BIONIC.get(i).testOffset;
+            if(of(town).stream().anyMatch(s->!s.isRemoved() && s.squad()!=id))continue;
+            removed+=alive(town);
+            clear(town);
+        }
+        return removed;
+    }
+
+    public static String checkBionic(ServerLevel level,Vec3 center,double heading){
+        return bionic(level,center,heading,false);
+    }
+    public static String spawnBionic(ServerLevel level,Vec3 center,double heading){
+        return bionic(level,center,heading,true);
+    }
+    private static String bionic(ServerLevel level,Vec3 center,double heading,boolean deploy){
+        if(level.dimension()!=Level.OVERWORLD || !VS2ReflectionHelper.isLiveMinecraftLevel(level)
+                || SoldierContent.SOLDIER==null || center==null || !Double.isFinite(center.lengthSqr())
+                || !Double.isFinite(heading) || !SoldierWhere.inWorld(center.x,center.z))return "主世界或士兵实体不可用";
+        var world=new SoldierWorld(level);
+        var forward=Vec3.directionFromRotation(0,(float)(Math.rint(heading/90.0)*90));
+        int fx=(int)Math.round(forward.x),fz=(int)Math.round(forward.z);
+        List<BlockPos> posts=new ArrayList<>(11);
+        for(var type:BIONIC){
+            if(alive(ContestGroundPlan.SOLDIER_BASE-type.testOffset)>0)
+                return "已有"+type.title+"，可执行 /campaign siege "+type.command+" clear";
+            int sign=type==SquadTemplate.SPIDER_HERDER?1:-1;
+            boolean found=false;
+            for(int offset:new int[]{0,-4,4,-8,8}){
+                int x=Mth.floor(center.x+sign*7*forward.z+offset*forward.x);
+                int z=Mth.floor(center.z-sign*7*forward.x+offset*forward.z);
+                if(!world.loaded(x,z))continue;
+                int y=level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x,z);
+                if(Math.abs(y-center.y)>8)continue;
+                var cells=BionicFormation.spread(world,x,y,z,sign,fx,fz);
+                if(cells==null || !testSpace(level,cells,y)){
+                    cells=MotorSquad.cells(world,x,y,z,type.size());
+                    if(cells==null || !testSpace(level,cells,y))continue;
+                }
+                for(int[] cell:cells)posts.add(new BlockPos(cell[0],y,cell[1]));
+                found=true;
+                break;
+            }
+            if(!found)return type.title+"没有足够的已加载空地";
+        }
+        if(!deploy)return null;
+        // Both footprints have been checked on this thread. Roll back only these two test groups.
+        int next=0, index=0;
+        for(var type:BIONIC){
+            int town=ContestGroundPlan.SOLDIER_BASE-type.testOffset;
+            clear(town);
+            int[] roster=type.roster(0);
+            var goal=Vec3.atCenterOf(posts.get(next)).subtract(forward.scale(12));
+            var order=new CampaignSiegeInfantryOrder(town,type.order,roster.length,0,goal.x,goal.z,0);
+            int squad=++squads;
+            drillSquads[index++]=squad;
+            for(int i=0;i<roster.length;i++)if(!spawn(level,order,roster[i],squad,i,roster.length,posts.get(next++))){
+                for(var t:BIONIC)clear(ContestGroundPlan.SOLDIER_BASE-t.testOffset);
+                java.util.Arrays.fill(drillSquads,0);
+                return type.title+"部署失败，已撤回本次测试步兵";
+            }
+        }
+        return null;
+    }
 
     /** A single independent, non-persistent squad. Never enable or mutate a campaign to run this test. */
     static String squadTest(ServerPlayer player, String action, SquadTemplate template) {
@@ -1193,6 +1274,7 @@ public final class SiegeInfantry {
         REINFORCEMENTS.clear();
         SiegePosts.reset();
         BY_TOWN.clear();
+        java.util.Arrays.fill(drillSquads,0);
         SECTORS.clear();
         WAITING.clear();
         SEEN.clear();

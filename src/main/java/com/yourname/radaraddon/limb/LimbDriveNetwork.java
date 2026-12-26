@@ -21,7 +21,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
  */
 public final class LimbDriveNetwork {
 	// 19: normal claws also consume the server-verified FINAL_POSE without a second follower.
-	private static final String PROTOCOL = "19";
+	private static final String PROTOCOL = "20";
 	public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
 			new ResourceLocation("radaraddon", "limb_drive"), () -> PROTOCOL, PROTOCOL::equals, PROTOCOL::equals);
 	private static boolean ready;
@@ -37,6 +37,7 @@ public final class LimbDriveNetwork {
 			return;
 		}
 		ready = true;
+        BionicSounds.network();
         CHANNEL.registerMessage(6, LimbStudioPacket.class, LimbStudioPacket::encode,
                 LimbStudioPacket::decode, LimbStudioPacket::handle, Optional.empty());
 		CHANNEL.registerMessage(0, LimbDrivePacket.class, LimbDrivePacket::encode, LimbDrivePacket::decode, LimbDrivePacket::handle,

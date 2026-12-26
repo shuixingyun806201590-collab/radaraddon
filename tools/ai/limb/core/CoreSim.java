@@ -99,6 +99,8 @@ public class CoreSim {
 			case "stalkerLip": return bz <= -10 ? 3 : 0;
 			case "s50Step": return bx < -40 ? 1 : 0;
 			case "s50Lip": return bx < -40 ? 3 : 0;
+			case "s50Roof": return bx < -63 ? 20 : 0;
+			case "s50Drop": return bx < -63 ? -18 : 0;
 			case "wall": {
 				return bz <= -20 ? 10 : 0;
 			}
@@ -323,6 +325,9 @@ public class CoreSim {
 		boolean jumpSent=false;
 		boolean lost = false, lyingEnd = false, restored = false;
 		double resumeAt = Double.NaN;
+		double leap = s50 ? Double.parseDouble(System.getProperty("leap", "0")) : 0;
+		S50Flight flight = null;
+		double landedAt = Double.NaN, recoveredAt=Double.NaN, peakForce = 0, chargeDepth=0, impactDepth=0;
 		double repairAt = Double.parseDouble(System.getProperty("repairAt", "Infinity"));
 		int steps = (int) Math.round(secs / DT);
 		for (int step = 0; step <= steps; step++) {
@@ -354,7 +359,22 @@ public class CoreSim {
 						cmd.brake = true;
 					}
 				}
+				if (leap > 0) {
+					if (t>=landedAt+.75 && !Double.isFinite(recoveredAt) && plan.jump==CorePlanner.JUMP_NONE
+							&& hull.lastUsed>=2 && seen.tilt()<12 && Math.abs(seen.v[1])<1) recoveredAt=t;
+					cmd.low = cmd.compress = t >= .6 && t < 2 || Double.isFinite(landedAt) && !Double.isFinite(recoveredAt);
+					if (t >= .6 && t < 2) chargeDepth=Math.max(chargeDepth,plan.h0-s.p[1]);
+					if (t >= 2 && flight == null) {
+						double x=start[0]-leap+9, floor=groundAt(x,start[2]);
+						flight=S50Flight.start(t, seen.p[1], plan.h0, leap, x, floor+plan.h0, start[2]);
+					}
+					if (t < landedAt + .75) impactDepth=Math.max(impactDepth,flight.y()-s.p[1]);
+					if (flight != null && !flight.glide() && t > flight.start()+.5 && seen.v[1] <= 0)
+						flight = flight.descend(flight.x(), flight.y(), flight.z());
+					cmd.flight = Double.isFinite(landedAt) ? null : flight;
+				}
 				tg = plan.tick(t, seen, cmd, ground, hull);
+				if (flight != null && !Double.isFinite(landedAt) && tg.mode == CoreTargets.LAND) landedAt = t;
 				if (System.getenv("CORE_LEG") != null) {
 					int li = Integer.parseInt(System.getenv("CORE_LEG"));
 					if (plan.poses[li] != null && t >= Double.parseDouble(System.getenv().getOrDefault("CORE_LEG_T", "0"))) System.out.printf(java.util.Locale.ROOT, "L t %.2f mode %d foot %s yaw %.1f miss %.2f hipB %s neutral %s%n", t, plan.mode[li],
@@ -431,7 +451,8 @@ public class CoreSim {
 					for (int i = 0; i < n; i++) System.out.printf(java.util.Locale.ROOT, "NAN leg %d mode %d f %s anchor %s normal %s%n", i, plan.mode[i], java.util.Arrays.toString(forces[i]), java.util.Arrays.toString(plan.anchor[i]), tg.normal == null ? "-" : java.util.Arrays.toString(tg.normal[i]));
 				}
 			}
-			double[] F = {0, hull.launchForce - mass * G, 0}, tau = {0, 0, 0};
+			double[] F = {hull.glideX, hull.launchForce - mass * G, hull.glideZ}, tau = {0, 0, 0};
+			peakForce = Math.max(peakForce, Math.hypot(Math.hypot(hull.glideX,hull.glideZ),hull.launchForce)/(mass*G));
 			for (int i = 0; i < n; i++) {
 				double[] at = hull.lastAt[i];
 				if (at == null || forces[i][1] == 0 && forces[i][0] == 0 && forces[i][2] == 0) continue;
@@ -559,6 +580,18 @@ public class CoreSim {
 			if (!(s.p[1] > -50) || !Double.isFinite(s.p[1])) break;
 		}
 		lyingEnd = plan.lying;
+		if (leap>0 && flight!=null) {
+			double miss = Math.hypot(flight.x()-s.p[0], flight.z()-s.p[2]);
+			System.out.printf(java.util.Locale.ROOT,"Leap D %.1f goal %.2f max %.2f touchdown %.3f miss %.2f force %.2fg crouch %.2f/%.2f recover %.2fs%n",
+					leap, flight.apex()-standY, wMaxY-standY, landedAt, miss, peakForce, chargeDepth, impactDepth, recoveredAt-landedAt);
+			if (Boolean.getBoolean("verifyLeap") && (!Double.isFinite(landedAt) || miss>2 || peakForce>3 ||
+					Math.abs(wMaxY-flight.apex())>1 || s.tilt()>5 || plan.jump!=CorePlanner.JUMP_NONE ||
+					chargeDepth<1 || impactDepth<.5 || Math.abs(s.p[1]-flight.y())>1 ||
+					!Double.isFinite(recoveredAt) || recoveredAt-landedAt>.91))
+				throw new AssertionError("S50 leap did not settle");
+			if (Boolean.getBoolean("rejectLeap") && (peakForce>0 || Double.isFinite(landedAt)))
+				throw new AssertionError("Unowned command applied S50 guidance");
+		}
 		double[] dw = s.dirToWorld(dir);
 		double prog = (s.p[0] - start[0]) * dir[0] + (s.p[2] - start[2]) * dir[2];
 		if (Boolean.getBoolean("side")) prog = s.p[0] - start[0];

@@ -50,6 +50,17 @@ public final class StalkerSensorTest {
         check(StalkerSensorRules.fallout(300,0,600,NukeRules.FADE/2)==.25,"radial/temporal falloff");
         check(StalkerSensorRules.fallout(600,0,600,NukeRules.DURATION)==0,"outside");
         check(StalkerSensorRules.fallout(0,0,600,0)==0,"expired tactical exclusion");
+        check(StalkerSensorRules.priority(72*72,true,false)<StalkerSensorRules.priority(0,false,true),"marked before shaken");
+        check(StalkerSensorRules.priority(72*72,false,true)<StalkerSensorRules.priority(0,false,false),"shaken before ordinary");
+        for (int n=1;n<=24;n++) for (int cursor=0;cursor<n;cursor++) for (boolean priority:new boolean[]{false,true}) {
+            int mask=0;
+            for (int probe=0;probe<n;probe++) {
+                int index=StalkerSensorRules.gunIndex(cursor,probe,n,priority);
+                check(index>=0 && index<n && (mask&(1<<index))==0,"bounded unique gun candidates");
+                if (probe==0) check(index==(priority?0:cursor),"prefers mark without starving other sectors");
+                mask|=1<<index;
+            }
+        }
         System.out.println(checks+" Stalker target, LOS and weather checks passed");
     }
 }

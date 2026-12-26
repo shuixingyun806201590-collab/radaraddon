@@ -1,4 +1,12 @@
 {
+  "bionic.s50.signal_horn": {"sounds": [{"name": "radaraddon:bionic/signal_horn", "stream": false, "attenuation_distance": 152}]},
+  "bionic.s50.hydraulic_charge": {"sounds": [{"name": "radaraddon:bionic/hydraulic_charge", "stream": false, "attenuation_distance": 80}]},
+  "bionic.s50.leap_roar": {"sounds": [{"name": "radaraddon:bionic/leap_roar", "stream": false, "attenuation_distance": 144}]},
+  "bionic.s50.glide_loop": {"sounds": [{"name": "radaraddon:bionic/glide_loop", "stream": false, "attenuation_distance": 128}]},
+  "bionic.s50.land_impact": {"sounds": [{"name": "radaraddon:bionic/land_impact", "stream": false, "attenuation_distance": 136}]},
+  "bionic.s50.servo_step": {"sounds": [{"name": "radaraddon:bionic/servo_step_1", "stream": false, "attenuation_distance": 48}, {"name": "radaraddon:bionic/servo_step_2", "stream": false, "attenuation_distance": 48}, {"name": "radaraddon:bionic/servo_step_3", "stream": false, "attenuation_distance": 48}]},
+  "bionic.herder.beacon_ping": {"sounds": [{"name": "radaraddon:bionic/beacon_ping", "stream": false, "attenuation_distance": 48}]},
+  "bionic.ashwalker.respirator_hiss": {"sounds": [{"name": "radaraddon:bionic/respirator_hiss", "stream": false, "attenuation_distance": 18}]},
   "stalker.servo_loop": {"sounds": [{"name": "radaraddon:stalker/servo_loop", "stream": false, "attenuation_distance": 24}]},
   "stalker.alert_pulse": {"sounds": [{"name": "radaraddon:stalker/alert_pulse", "stream": false, "attenuation_distance": 24}]},
   "stalker.claw_scrape": {"sounds": [{"name": "radaraddon:stalker/claw_scrape", "stream": false, "attenuation_distance": 24}]},

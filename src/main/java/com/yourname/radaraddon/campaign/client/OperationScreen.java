@@ -92,7 +92,14 @@ public final class OperationScreen extends Screen {
         new net.minecraft.resources.ResourceLocation("radaraddon","textures/gui/mechanized.png");
     private static final net.minecraft.resources.ResourceLocation AIR_BADGE=
         new net.minecraft.resources.ResourceLocation("radaraddon","textures/gui/airborne.png");
+    private static final net.minecraft.resources.ResourceLocation BIONIC_BADGE=
+        new net.minecraft.resources.ResourceLocation("radaraddon","textures/gui/bionic.png");
+    private CityDefense deployment(CompoundTag city){
+        boolean legacy=target()==selected && plan.getLong("site")==city.getLong("site") && !plan.getBoolean("bionicRoster");
+        return CityDefense.forSite(selected,city.getLong("site"),legacy);
+    }
     private static net.minecraft.resources.ResourceLocation badge(CityCorps corps){
+        if(corps==CityCorps.BIONIC)return BIONIC_BADGE;
         if(corps==CityCorps.AIR_ASSAULT)return AIR_BADGE;
         return corps==CityCorps.MECHANIZED?MECH_BADGE:BADGE;
     }
@@ -130,7 +137,7 @@ public final class OperationScreen extends Screen {
         if(c!=null){
             if(c.getBoolean("held"))info(g,p+14,cityLabel(c),PAPER);
             if(!c.getBoolean("held")){
-                CityDefense pair=CityDefense.forSite(selected,c.getLong("site"));
+                CityDefense pair=deployment(c);
                 int size=side<120?18:24,space=r-l-2*size-6;
                 g.drawString(font,font.plainSubstrByWidth(cityLabel(c),space),l+2,p+14,PAPER,false);
                 com.yourname.radaraddon.client.GuiShaderSafeMesh.blit(g,badge(pair.first),r-2*size-2,p,size,size,0,0,1,1);
@@ -243,10 +250,11 @@ public final class OperationScreen extends Screen {
         if(region!=null){region.draw(g,font,width,height,mx,my);return;}
         var chosen=city(selected);
         if(chosen!=null&&!chosen.getBoolean("held")&&mx>=rail&&my>=94&&my<Math.min(150,bar-48)){
-            defenseCard(g,CityDefense.forSite(selected,chosen.getLong("site")));
+            defenseCard(g,deployment(chosen));
         }
     }
     private String shortName(CityCorps corps){
+        if(corps==CityCorps.BIONIC)return "仿生";
         return corps==CityCorps.MOTORIZED?"摩托化":corps==CityCorps.MECHANIZED?"近卫":"空降";
     }
     private void defenseCard(GuiGraphics g,CityDefense pair){
@@ -264,6 +272,7 @@ public final class OperationScreen extends Screen {
             com.yourname.radaraddon.client.GuiShaderSafeMesh.blit(g,badge(corps),x+6,y+4,32,32,0,0,1,1);
             g.drawString(font,corps.title,x+44,y+7,PAPER,false);
             String units=switch(corps){
+                case BIONIC -> "牧蜘者 5 + 灰雾行者 6 · S50";
                 case AIR_ASSAULT -> "5 人伞兵班 · IL-76 / JH17 / rseji";
                 case MOTORIZED -> "13 人班 · N-54 / IFV8 / 火炮";
                 default -> "6 人班 · N90M / Z90M";

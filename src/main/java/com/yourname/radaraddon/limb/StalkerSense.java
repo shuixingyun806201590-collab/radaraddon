@@ -9,6 +9,8 @@ public final class StalkerSense {
     public long now;
     public int targetId = -1, team, lostLegs;
     public boolean visible, player, heavy, frontFire, covered, isolated, tailLost;
+    /** A visible, eligible person marked by the spotter or shaken by the landing. */
+    public boolean priority;
     /** busy includes an in-flight strike. missed is the one-tick negative acknowledgement. */
     public boolean busy, missed;
     public double health = 1, range = Double.POSITIVE_INFINITY, reach, rain, storm, nukeHaze;

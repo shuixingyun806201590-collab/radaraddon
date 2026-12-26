@@ -70,8 +70,9 @@ final class StalkerGuns {
             if (!finite(center)) continue;
             // One cursor per gun. Move past concealed candidates even when the ray budget is exhausted.
             int start=cursor[i]%count;
+            boolean priority=targets.priority();
             for (int c=0,tried=0;c<count && tried<ATTEMPTS;c++) {
-                int index=(start+c)%count;
+                int index=StalkerSensorRules.gunIndex(start,c,count,priority);
                 LivingEntity target=targets.get(index);
                 if (!targets.inRange(center,target)) continue;
                 Vec3 local=index<localTargets.length ? localTargets[index] : null;
@@ -83,7 +84,7 @@ final class StalkerGuns {
                 Vec3 delta=local.subtract(origin);
                 if (!StalkerGunAim.possible(delta.x,delta.y,delta.z,delta.x*face.getStepX()+delta.z*face.getStepZ())
                         || !targets.allowed(target)) continue;
-                cursor[i]=index+1;
+                if (!priority || c>0) cursor[i]=index+1;
                 tried++;
                 if (fire(level,ship,id,p,be,gun,face,center,targets,target,now)) {
                     cursor[i]=index;

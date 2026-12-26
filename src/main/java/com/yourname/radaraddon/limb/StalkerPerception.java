@@ -8,6 +8,7 @@ import com.yourname.radaraddon.ai.ship.core.ShipCores;
 import com.yourname.radaraddon.campaign.CampaignSavedData;
 import com.yourname.radaraddon.campaign.FilmMode;
 import com.yourname.radaraddon.campaign.FriendlyArmor;
+import com.yourname.radaraddon.campaign.soldier.BionicSignals;
 import com.yourname.radaraddon.campaign.soldier.FriendlySoldier;
 import com.yourname.radaraddon.campaign.soldier.SoldierMob;
 import com.yourname.radaraddon.campaign.soldier.SoldierSide;
@@ -49,10 +50,12 @@ final class StalkerPerception {
 
     Vec3 target;
     LivingEntity prey;
+    UUID marked;
+    boolean bionic;
 
     void update(ServerLevel level, Object ship, Vec3 origin, boolean friendly, StalkerSense s) {
         long id = VsPhysics.shipId(ship);
-        s.visible = s.player = s.heavy = s.frontFire = s.covered = s.isolated = false;
+        s.visible = s.player = s.heavy = s.frontFire = s.covered = s.isolated = s.priority = false;
         s.targetId = -1;
         s.range = Double.POSITIVE_INFINITY;
         s.rain = s.storm = s.nukeHaze = 0;
@@ -77,16 +80,18 @@ final class StalkerPerception {
         best = Double.POSITIVE_INFINITY;
         sight = MAX_SIGHT;
         // Refresh all ownership, game mode and line-of-sight permissions even between searches.
-        if (ref != null) {
+        if (marked!=null && level.getEntity(marked) instanceof LivingEntity live)
+            body(level,ship,origin,live,null,s);
+        if (prey==null && ref != null) {
             GroundIfvTarget fresh = GroundIfvTargets.refresh(level,own,origin,limit,ref);
             if (fresh != null) consider(level,ship,origin,fresh,s);
-        } else if (previous != null) {
+        } else if (prey==null && previous != null && !previous.getUUID().equals(marked)) {
             body(level,ship,origin,previous,null,s);
-        } else if (previousHull > 0) {
+        } else if (prey==null && previousHull > 0) {
             armor(level,origin,previousHull,null,s);
         }
-        if (scan) {
-            best *= .65; // keep a clear contact unless another is substantially closer
+        if (scan && (prey==null || !prey.getUUID().equals(marked))) {
+            if (best>=0) best *= .65; // keep a clear contact unless another is substantially closer
             search(level,ship,origin,s);
         }
         if (target == null) return;
@@ -94,6 +99,7 @@ final class StalkerPerception {
         s.visible = true;
         s.heavy = hull > 0;
         s.player = prey instanceof ServerPlayer;
+        s.priority = bionic && prey!=null && (prey.getUUID().equals(marked) || BionicSignals.shaken(prey));
         s.targetId = prey != null ? prey.getId() : -2-Math.floorMod(Long.hashCode(hull),Integer.MAX_VALUE-1);
         s.frontFire = s.heavy || facingFire(origin,prey);
         if (prey != null && (scan || prey != previous)) isolated = alone(level,origin,prey);
@@ -179,10 +185,12 @@ final class StalkerPerception {
     private void body(ServerLevel level, Object ship, Vec3 origin, LivingEntity entity, GroundIfvTarget ref, StalkerSense s) {
         Vec3 center = entity.getBoundingBox().getCenter();
         double d = center.distanceToSqr(origin);
-        if (!(d<best && d<=limit*limit) || !mayHold(level,ship,team,entity) || sight--<=0) return;
+        if (!(d<=limit*limit) || !mayHold(level,ship,team,entity)) return;
+        double score=StalkerSensorRules.priority(d,entity.getUUID().equals(marked),bionic && BionicSignals.shaken(entity));
+        if (!(score<best) || sight--<=0) return;
         boolean covered = !clearTo(level,origin,center,0);
         if (covered && !clearTo(level,origin,entity.getEyePosition(),0)) return;
-        best = d; hull = 0; contact = ref; prey = entity; target = covered ? entity.getEyePosition() : center;
+        best = score; hull = 0; contact = ref; prey = entity; target = covered ? entity.getEyePosition() : center;
         s.covered = covered;
     }
 

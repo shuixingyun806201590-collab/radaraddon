@@ -13,15 +13,22 @@ public enum SquadTemplate {
     BREACH(19,7,"breach","突击班",RIFLE,RIFLE,RIFLE,RIFLE,RIFLE),
     DISTANCE(20,8,"distance","远射班",RIFLE,RIFLE,RIFLE,RIFLE,RIFLE),
     TOW(21,9,"tow","反装甲架设班",RIFLE,RPG,RIFLE,RIFLE),
-    HEAVY(22,10,"heavy","重机枪班",RIFLE,LMG,LMG,RIFLE);
+    HEAVY(22,10,"heavy","重机枪班",RIFLE,LMG,LMG,RIFLE),
+    SPIDER_HERDER(23,11,"spider_herder","牧蜘者班",RIFLE,SNIPER,RPG,RIFLE,RIFLE),
+    ASH_FOG_WALKER(24,12,"ash_fog_walker","灰雾行者班",RIFLE,LMG,LMG,RIFLE,RIFLE,RIFLE);
 
-    public static SquadTemplate common(int index){return ALL[2+Math.floorMod(index,ALL.length-2)];}
+    // Regional patrols and legacy assault waves must not call in a spider.
+    public static SquadTemplate common(int index){return ALL[2+Math.floorMod(index,HEAVY.ordinal()-1)];}
+    public static final int BEACON=6,SMOKE=7,HERDER=8,ASH=9;
+    public int size(){return this==MOTORIZED?MotorSquad.SIZE:this==MECHANIZED?MechanizedSquad.SIZE:members.length;}
     public int equipment(int index){
         return switch(this){
             case BREACH -> index%2==0?1:2;
             case DISTANCE -> 3;
             case TOW -> index==1?4:0;
             case HEAVY -> index==1||index==2?5:0;
+            case SPIDER_HERDER -> index==0?BEACON:HERDER;
+            case ASH_FOG_WALKER -> index==5?SMOKE:ASH;
             default -> 0;
         };
     }
@@ -72,6 +79,8 @@ public enum SquadTemplate {
     public String label(int slot, int role) {
         if (this == MOTORIZED) return MotorSquad.label(slot, role);
         if (this == MECHANIZED) return MechanizedSquad.label(slot);
+        if (equipment(slot)==BEACON) return "队长（信标）";
+        if (equipment(slot)==SMOKE) return "烟雾干扰手";
         if (slot == 0) return "队长";
         if(equipment(slot)==4)return "TOW 操作手";
         if(equipment(slot)==5)return "重机枪手";

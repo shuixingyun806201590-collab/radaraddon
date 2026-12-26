@@ -78,7 +78,7 @@ public final class StalkerBrain {
             alert = true;
             int seed = target * 31 + team * 17 + (int) now;
             side = (seed & 1) == 0 ? 1 : -1;
-            int pause = 8 + Math.floorMod(seed, 5);
+            int pause = s.priority ? 4 : 8 + Math.floorMod(seed, 5);
             stareEnd = now + pause;
             lookAt = now + Math.min(pause - 2, 4 + Math.floorMod(seed, 7));
         }
@@ -92,7 +92,7 @@ public final class StalkerBrain {
 
         double reach = Double.isFinite(s.reach) && s.reach > 0 ? s.reach : 0;
         boolean exposed = s.heavy || s.frontFire || s.covered;
-        boolean solitary = s.isolated || s.player;
+        boolean solitary = s.isolated || s.player || s.priority;
         boolean close = reach > 0 && s.range <= reach * (0.92 - 0.23 * fog);
         // Hard safety gates win over utility and interrupt a pending lunge.
         if (armed && (exposed || !solitary || !close)) evade(now);

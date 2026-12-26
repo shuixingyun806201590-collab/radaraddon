@@ -31,6 +31,8 @@ public final class SoldierCommands {
                         .then(testCommand(SquadTemplate.DISTANCE))
                         .then(testCommand(SquadTemplate.TOW))
                         .then(testCommand(SquadTemplate.HEAVY))
+                        .then(testCommand(SquadTemplate.SPIDER_HERDER))
+                        .then(testCommand(SquadTemplate.ASH_FOG_WALKER))
                         .then(Commands.literal("soldiers")
                                 .executes(c -> run(c.getSource(), 4))
                                 .then(Commands.argument("n", IntegerArgumentType.integer(1, SoldierSquads.MAX))

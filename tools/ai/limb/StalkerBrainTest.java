@@ -178,6 +178,18 @@ public final class StalkerBrainTest {
     }
 
     public static void main(String[] args) {
+        var priority = new StalkerBrainTest();
+        priority.sense.player = false;
+        priority.sense.priority = true;
+        priority.sense.reach = 53;
+        priority.sense.range = 17;
+        for (int t=0;t<9;t++) priority.step();
+        check(priority.brain.grab,"post-impact mark or shaken infantry in group");
+        priority.sense.covered=true;
+        for (int t=0;t<40;t++) {
+            priority.step();
+            check(!priority.brain.grab,"priority cannot bypass cover");
+        }
         new StalkerBrainTest().hunt();
         StalkerBrainTest infantry = new StalkerBrainTest();
         infantry.sense.player = false;

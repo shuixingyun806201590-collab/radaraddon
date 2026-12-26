@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.limb;
 
 import com.yourname.radaraddon.campaign.soldier.SoldierMob;
+import com.yourname.radaraddon.campaign.soldier.BionicSignals;
 import com.yourname.radaraddon.campaign.soldier.SoldierSide;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import java.util.ArrayList;
@@ -26,13 +27,14 @@ final class StalkerGunTargets {
     private final int[] selected=new int[bodies.length];
     private ServerLevel level;
     private Object ship;
-    private UUID held;
+    private UUID held,marked;
     private boolean friendly;
     private double rangeSq;
     private int size,playerCursor;
 
     StalkerGunTargets(BlockPos core) { this.core=core; }
     int size() { return size; }
+    boolean priority() { return size>0 && costs[selected[0]]<0; }
     LivingEntity get(int i) { return bodies[selected[i]]; }
 
     boolean allowed(LivingEntity entity) {
@@ -44,11 +46,12 @@ final class StalkerGunTargets {
         return origin!=null && target!=null && origin.distanceToSqr(target.getBoundingBox().getCenter())<=rangeSq;
     }
 
-    void update(ServerLevel level,Object ship,Vec3 origin,boolean friendly,StalkerSense sense,UUID held) {
-        boolean first=this.level!=level || this.friendly!=friendly;
+    void update(ServerLevel level,Object ship,Vec3 origin,boolean friendly,StalkerSense sense,UUID held,UUID marked) {
+        boolean first=this.level!=level || this.friendly!=friendly || !java.util.Objects.equals(this.marked,marked);
         this.level=level;
         this.ship=ship;
         this.held=held;
+        this.marked=marked;
         this.friendly=friendly;
         double range=StalkerSensorRules.vision(sense.rain,sense.storm,sense.nukeHaze);
         rangeSq=range*range;
@@ -56,6 +59,7 @@ final class StalkerGunTargets {
         java.util.Arrays.fill(bodies,null);
         java.util.Arrays.fill(count,0);
         size=0;
+        if (marked!=null && level.getEntity(marked) instanceof LivingEntity body) consider(body,origin,range);
         if (!friendly && level.getServer().isPvpAllowed()) {
             var players=level.players();
             int n=players.size(), limit=Math.min(n,24);
@@ -66,9 +70,11 @@ final class StalkerGunTargets {
                 friendly ? StalkerGunTargets::enemy : StalkerGunTargets::allied,soldiers,48);
         for (int i=0;i<soldiers.size();i++) consider(soldiers.get(i),origin,range);
         soldiers.clear();
-        // Interleave so all 3 sectors still get a chance with a per-tick ray budget.
-        for (int i=0;i<PER_SIDE;i++) for (int sector=0;sector<3;sector++)
-            if (i<count[sector]) selected[size++]=sector*PER_SIDE+i;
+        // Keep all three sectors interleaved inside each priority band.
+        for (int tier=0;tier<3;tier++) for (int i=0;i<PER_SIDE;i++) for (int sector=0;sector<3;sector++) {
+            int index=sector*PER_SIDE+i;
+            if (i<count[sector] && tier==(costs[index]<-8192 ? 0 : costs[index]<0 ? 1 : 2)) selected[size++]=index;
+        }
     }
 
     private static boolean enemy(SoldierMob soldier) { return soldier.isAlive() && soldier.side()==SoldierSide.ENEMY; }
@@ -82,7 +88,9 @@ final class StalkerGunTargets {
         double x=pos.x-core.getX()-.5, z=pos.z-core.getZ()-.5;
         int sector=-x>Math.abs(z) ? 0 : z<0 ? 1 : 2;
         int first=sector*PER_SIDE, end=first+count[sector];
-        double cost=dist*(e instanceof ServerPlayer ? .85 : 1);
+        for (int k=first;k<end;k++) if (bodies[k]==e) return;
+        double cost=StalkerSensorRules.priority(dist*(e instanceof ServerPlayer ? .85 : 1),
+                e.getUUID().equals(marked),BionicSignals.shaken(e));
         int i=first;
         while (i<end && costs[i]<=cost) i++;
         if (i==first+PER_SIDE) return;

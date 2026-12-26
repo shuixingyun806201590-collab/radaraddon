@@ -12,7 +12,7 @@ from tempfile import TemporaryDirectory
 ROOT = Path(__file__).resolve().parents[2]
 CASES = (
     "LimbMountTest", "LimbJointMotionTest", "CapsuleBoxTest", "LimbInstinctTest",
-    "StalkerGunAimTest", "StalkerBrainTest", "StalkerSensorTest", "StalkerPathTest", "CrawlSimTest",
+    "StalkerGunAimTest", "StalkerBrainTest", "StalkerSensorTest", "StalkerPathTest", "StalkerLeapTest", "CrawlSimTest",
     "TentacleWheelTest", "TentacleIkTest", "TentacleIk2Test", "MovingPoseTest",
     "SlideTest", "JointSmoothTest", "ClawGuideTest", "ClawRouteTest", "ToolPoseTest",
     "StationRulesTest",
@@ -40,6 +40,24 @@ def check_cues():
         if cue == "charge_hiss" and samples != rate // 5:
             raise ValueError(f"{cue} must match the four-tick warning")
     print("PASS six mono Vorbis cues and 0.2 s telegraph")
+    cues = {"s50.signal_horn":14, "s50.hydraulic_charge":11, "s50.leap_roar":12, "s50.glide_loop":32,
+            "s50.land_impact":15, "s50.servo_step":6, "herder.beacon_ping":7, "ashwalker.respirator_hiss":24}
+    steps = set()
+    for name,tenths in cues.items():
+        files = sounds["bionic."+name]["sounds"]
+        assert len(files) == (3 if name=="s50.servo_step" else 1)
+        for item in files:
+            key = item["name"]
+            assert key.startswith("radaraddon:bionic/") and item["attenuation_distance"]>=16
+            data = (assets / "sounds" / (key.split(":")[1]+".ogg")).read_bytes()
+            ident = data.index(b"\x01vorbis")
+            end = data.rindex(b"OggS")
+            assert data.startswith(b"OggS") and data[end+5]&4 and data[ident+11]==1
+            assert int.from_bytes(data[ident+12:ident+16],"little")==48000
+            assert int.from_bytes(data[end+6:end+14],"little")==tenths*4800
+            if name=="s50.servo_step": steps.add(data)
+    assert len(steps)==3
+    print("PASS 8 bionic events, 10 mono Vorbis tracks including three distinct servo steps")
 
 
 def run():

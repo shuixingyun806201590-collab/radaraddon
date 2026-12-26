@@ -234,12 +234,18 @@ public final class SiegeSoldierRenderer extends EntityRenderer<SoldierMob> {
                 && SamModels.soldierNodes(SoldierGrenadeRenderer.LEGACY) * 9 == soldier.blendLast.length
                 && SamModels.sampleSoldier(SoldierGrenadeRenderer.LEGACY, tick, soldier.blendLast);
         boolean masked = SoldierWardrobe.masked(soldier, grenadeDrawn ? hold : id, soldier.blendLast);
-        boolean drawn;
+        boolean drawn, suited=false;
         if (grenadeDrawn) {
             SoldierGrenadePose.blend(soldier.blendFrom, w, soldier.blendLast);
-            drawn = SamModels.drawSoldierRig(hold, soldier.blendLast, level, SoldierLod.EDGE, pose, buffers, light, overlay, masked);
+            if (SoldierWardrobe.suit(soldier)!=null)
+                suited=SoldierWardrobe.drawSuit(soldier,hold,SamModels.soldierNode(hold,"weapon"),soldier.blendLast,level,pose,buffers,light,overlay,masked);
+            drawn = suited || SamModels.drawSoldierRig(hold, soldier.blendLast, level, SoldierLod.EDGE, pose, buffers, light, overlay, masked);
         } else {
-            drawn = SamModels.rawSoldierBlend(id, tick, soldier.blendFrom, w, soldier.blendLast, level, SoldierLod.EDGE, pose, buffers, light, overlay, masked);
+            if (SoldierWardrobe.suit(soldier)!=null && soldier.blendLast!=null && SamModels.sampleSoldier(id,tick,soldier.blendLast)) {
+                SoldierGrenadePose.blend(soldier.blendFrom,w,soldier.blendLast);
+                suited=SoldierWardrobe.drawSuit(soldier,id,SamModels.soldierNode(id,"weapon"),soldier.blendLast,level,pose,buffers,light,overlay,masked);
+            }
+            drawn = suited || SamModels.rawSoldierBlend(id, tick, soldier.blendFrom, w, soldier.blendLast, level, SoldierLod.EDGE, pose, buffers, light, overlay, masked);
         }
         if (!drawn) {
             id = hold;
@@ -248,7 +254,7 @@ public final class SiegeSoldierRenderer extends EntityRenderer<SoldierMob> {
             masked = SoldierWardrobe.masked(soldier, hold, soldier.blendLast);
             drawn = SamModels.rawSoldierBlend(hold, SoldierPose.mod(age, SoldierPose.HOLD_LOOP), soldier.blendFrom, w, soldier.blendLast, level, SoldierLod.EDGE, pose, buffers, light, overlay, masked);
         }
-        if (drawn) uniform(soldier,false,soldier.blendLast,level,pose,buffers,light,overlay,masked);
+        if (drawn && !suited) uniform(soldier,false,soldier.blendLast,level,pose,buffers,light,overlay,masked);
         if (drawn && masked) SoldierWardrobe.mask(grenadeDrawn ? hold : id,soldier.blendLast,level,pose,buffers,light,overlay);
         if (drawn) SoldierGrenadeRenderer.draw(soldier, id, soldier.blendLast, grenadeDrawn, partial, level, pose, buffers, light, overlay);
         if (drawn && soldier.blendLast != null) soldier.blendModel = drawKey;   // a blend starts only from something actually drawn

@@ -16,6 +16,8 @@ public final class SamNode {
  private List<float[]> iconQuads;
  private final List<SamNode> children=new ArrayList<>();
  private final SamTrack[] ready,launch;
+ // One weapon layer per parsed soldier root. Released with the model on resource reload.
+ int suitHat=-1;
  public SamNode(JsonObject j){
   name=j.get("name").getAsString();cell=j.get("cell").getAsInt();missile=name.matches("missile_\\d+");seal=name.matches("(?:cap|cover|rear_cover)_.*");pivot=vector(j.getAsJsonArray("p"));rotation=vector(j.getAsJsonArray("r"));
   ready=tracks(j.getAsJsonObject("ready"));launch=tracks(j.getAsJsonObject("launch"));
@@ -198,6 +200,10 @@ public final class SamNode {
   drawSoldierArray(p,out,light,overlay,level,v,mesh,from,false);
  }
  void drawSoldierArray(PoseStack p,VertexConsumer out,int light,int overlay,int level,float[] v,SamNode mesh,int from,boolean masked){
+  drawSoldierArray(p,out,light,overlay,level,v,mesh,from,masked,null,false);
+ }
+ void drawSoldierArray(PoseStack p,VertexConsumer out,int light,int overlay,int level,float[] v,SamNode mesh,int from,boolean masked,
+                       SamSoldierSuit suit,boolean specialist){
   // The original head and nose keep their own atlas and pivot underneath the new hat.
   boolean originalFace=from>0&&("head".equals(name)||"nose".equals(name));
   if(soldierEnd<=from&&!originalFace&&children.isEmpty())return;
@@ -215,10 +221,12 @@ public final class SamNode {
    if(sx!=1||sy!=1||sz!=1)p.scale(sx,sy,sz);
    p.translate(-pivot[0],-pivot[1],-pivot[2]);
   }
-  if(soldierIndex>=from||originalFace){
+  if(suit!=null&&from==0){
+   suit.draw(name,children.isEmpty(),specialist,masked,level,p.last(),out,light,overlay);
+  }else if(soldierIndex>=from||originalFace){
    SamMeshVertices.draw(mesh.soldierFaces(level,masked),p.last(),out,light,overlay);
   }
-  for(int i=0;i<children.size();i++)children.get(i).drawSoldierArray(p,out,light,overlay,level,v,mesh.children.get(i),from,masked);
+  for(int i=0;i<children.size();i++)children.get(i).drawSoldierArray(p,out,light,overlay,level,v,mesh.children.get(i),from,masked,suit,specialist);
   if(!still)p.popPose();
  }
  /** SOLDIER-ANIM: this node and its children are the spine's subtree (the upper layer); marks by soldierIndex. */

@@ -10,4 +10,6 @@ public final class CoreCommand {
 	public boolean dash, low, manual;
 	public double[] dir = {0.0, 0.0, -1.0};
 	public boolean jump, lie, brake;
+	public S50Flight flight;
+	public boolean compress;
 }

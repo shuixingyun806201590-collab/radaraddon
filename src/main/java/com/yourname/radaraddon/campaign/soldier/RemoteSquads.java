@@ -138,7 +138,7 @@ public final class RemoteSquads {
         for(var old:rows)if(!old.hasUUID("owner") && old.getInt("town")==s.town && old.getInt("id")==s.squad){r=old;break;}
         if(r==null){
             r=new CompoundTag();at(r,s.position());r.putInt("town",s.town);r.putInt("id",s.squad);
-            if(s.corps!=null)r.putInt("order92",s.corps.template().order);
+            if(s.corps!=null)r.putInt("order92",s.rosterOrder);
             if(s.town==FIELD)r.putLong("retire92",l.getGameTime()+18000);
             if(s.hasGoal()){r.putDouble("gx",s.goalX());r.putDouble("gz",s.goalZ());}
             var brain=s.group().squad(s);
@@ -256,9 +256,9 @@ public final class RemoteSquads {
             if(soldier==null)return;
             if(phase==2)roster[n]=SoldierKind.friendly(roster[n]);
             soldier.setKind(roster[n]);
-            if(phase==0)soldier.equip(type,n);
+            if(phase==0 || type==SquadTemplate.ASH_FOG_WALKER)soldier.equip(type,n);
             soldier.dress(n,false,false);
-            soldier.setCustomName(net.minecraft.network.chat.Component.literal(phase==2
+            soldier.setCustomName(net.minecraft.network.chat.Component.literal(phase==2 && type!=SquadTemplate.ASH_FOG_WALKER
                     ?"防化步兵 · "+SoldierKind.WORDS[roster[n]]:type.title+" · "+type.label(n,roster[n])));
             soldier.moveTo(from.x,from.y,from.z,0,0);
             var member=soldier.saveWithoutId(new CompoundTag());
@@ -313,7 +313,7 @@ public final class RemoteSquads {
         var r=new CompoundTag();
         r.putInt("id",first.squad());
         if(own)r.putUUID("owner",((FriendlySoldier)first).owner);
-        else if(((SiegeSoldier)first).corps!=null)r.putInt("order92",((SiegeSoldier)first).corps.template().order);
+        else if(((SiegeSoldier)first).corps!=null)r.putInt("order92",((SiegeSoldier)first).rosterOrder);
         r.putInt("town",own?-1:((SiegeSoldier)first).town);
         if(rows.stream().anyMatch(old->id(old).equals(id(r))))return;
         at(r,first.position());
@@ -385,7 +385,8 @@ public final class RemoteSquads {
             if(unit instanceof SiegeSoldier s){
                 s.town=r.getInt("town");s.squad=id;
                 var defense=CampaignCitySiege.defense(l,s.town);
-                if(defense!=null)s.corps=defense.owner(r.getInt("order92"));
+                s.rosterOrder=r.getInt("order92");
+                if(defense!=null)s.corps=defense.owner(s.rosterOrder);
                 s.member=tag.getInt("index74");
                 s.hasGoal=r.contains("gx");s.goalX=r.getDouble("gx");s.goalZ=r.getDouble("gz");
             }else if(unit instanceof FriendlySoldier s){
