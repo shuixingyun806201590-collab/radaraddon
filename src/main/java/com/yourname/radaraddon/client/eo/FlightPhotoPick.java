@@ -1,7 +1,7 @@
 package com.yourname.radaraddon.client.eo;
 
 import com.yourname.radaraddon.BreadMissileVsSafety;
-import com.yourname.radaraddon.client.display.SensorFeedCache;
+import com.yourname.radaraddon.client.worldmap.WorldMapSaClient;
 import com.yourname.radaraddon.entity.PeriscopeCameraEntity;
 import com.yourname.radaraddon.eo.OpticalTargetKind;
 import com.yourname.radaraddon.eo.OpticalTargetRef;
@@ -22,12 +22,18 @@ import net.minecraft.world.phys.Vec3;
  * A sight hint, never a client lock. The server measures the actual surface from its own gimbal.
  * A direct hit on a large or hollow hull may need a local surface anchor instead of the box centre.
  */
-public record FlightPhotoPick(long shipId, UUID entityId, int entityNumber, Vec3 point, Vec3 localAnchor) {
+public record FlightPhotoPick(long shipId, UUID entityId, int entityNumber, Vec3 point, Vec3 localAnchor, int shipIndex) {
     private static final int MAX_ENTITIES = 512, MAX_HULLS = 128;
     private static final double RANGE = OpticalTuning.ACQUIRE_RANGE;
+    /** Bounded photo-tick shortlist. Null outside the image view. No GUI or world references. */
+    static FlightPhotoPick[] imageHints;
 
     public FlightPhotoPick(long shipId, UUID entityId, int entityNumber, Vec3 point) {
-        this(shipId, entityId, entityNumber, point, null);
+        this(shipId, entityId, entityNumber, point, null, -1);
+    }
+
+    public FlightPhotoPick(long shipId, UUID entityId, int entityNumber, Vec3 point, Vec3 localAnchor) {
+        this(shipId, entityId, entityNumber, point, localAnchor, -1);
     }
 
     public boolean area() { return shipId == 0 && entityId == null; }
@@ -54,13 +60,23 @@ public record FlightPhotoPick(long shipId, UUID entityId, int entityNumber, Vec3
         return point.distanceToSqr(p) <= OpticalTuning.SAME_SPOT_TOLERANCE_SQ;
     }
 
+    /** A streamed list can change order. Recheck the exact id at this slot instead of scanning the whole list. */
+    private Object ship(Minecraft mc) {
+        Object loaded = VsPhysics.loadedShipById(mc.level, shipId);
+        if (loaded != null || shipIndex < 0) return loaded;
+        var ships = VsPhysics.allShips(mc.level);
+        if (shipIndex >= ships.size()) return null;
+        Object known = ships.get(shipIndex);
+        return VsPhysics.shipId(known) == shipId && VsPhysics.isShipInDimension(mc.level, known) ? known : null;
+    }
+
     /** The server sees a surface hit. The intended body can be much larger than a point tolerance. */
     boolean covers(Minecraft mc, Vec3 hit) {
         if (!OpticalTargetRef.finite(hit)) return false;
         if (area()) return near(hit);
         AABB bounds;
         if (shipId > 0) {
-            Object ship = VsPhysics.loadedShipById(mc.level, shipId);
+            Object ship = ship(mc);
             bounds = ship == null ? null : VsPhysics.worldBounds(ship);
         } else {
             Entity e = mc.level.getEntity(entityNumber);
@@ -73,7 +89,7 @@ public record FlightPhotoPick(long shipId, UUID entityId, int entityNumber, Vec3
     public static boolean rejected(Minecraft mc, long own, OpticalTargetRef target) {
         if (!live(mc) || target == null || !mc.level.dimension().location().equals(target.dimension())) return true;
         if (target.kind() == OpticalTargetKind.SHIP) {
-            return target.shipId() == own || SensorFeedCache.isIffFriend(target.shipId());
+            return target.shipId() == own || WorldMapSaClient.isFriend(target.shipId());
         }
         if (target.kind() == OpticalTargetKind.ENTITY) {
             int left = MAX_ENTITIES;
@@ -93,6 +109,11 @@ public record FlightPhotoPick(long shipId, UUID entityId, int entityNumber, Vec3
         if (ray == null || !OpticalTargetRef.finite(ray.location())) return null;
         AABB frame = ownBox(mc, own);
         FlightPhotoPickCone cone = new FlightPhotoPickCone(eye, axis, zoom);
+        if (imageHints != null) {
+            for (FlightPhotoPick p : imageHints) {
+                if (p != null) cone.offer(p, cone.score(p.point(), true));
+            }
+        }
         Entity direct = null;
         Vec3 stop = ray.location();
         int left = MAX_ENTITIES;
@@ -153,14 +174,15 @@ public record FlightPhotoPick(long shipId, UUID entityId, int entityNumber, Vec3
         return visible(mc, eye, own, ownBox(mc, own));
     }
 
-    private FlightPhotoPick visible(Minecraft mc, Vec3 eye, long own, AABB frame) {
+    FlightPhotoPick visible(Minecraft mc, Vec3 eye, long own, AABB frame) {
         Vec3 p = point;
         Entity target = null;
+        Object hull = null;
         if (shipId > 0) {
-            Object ship = VsPhysics.loadedShipById(mc.level, shipId);
-            AABB box = VsPhysics.worldBounds(ship);
+            hull = ship(mc);
+            AABB box = VsPhysics.worldBounds(hull);
             if (blockedHull(shipId, own, box, frame)) return null;
-            p = localAnchor == null ? box.getCenter() : VsPhysics.pointToWorld(ship, localAnchor, true);
+            p = localAnchor == null ? box.getCenter() : VsPhysics.pointToWorld(hull, localAnchor, true);
         } else if (entityId != null) {
             target = mc.level.getEntity(entityNumber);
             if (target == null || !entityId.equals(target.getUUID()) || !body(mc, target)
@@ -172,9 +194,18 @@ public record FlightPhotoPick(long shipId, UUID entityId, int entityNumber, Vec3
         Vec3 end = target != null ? target.getBoundingBox().clip(eye, p).orElse(p)
                 : p.add(p.subtract(eye).normalize().scale(.1));
         WorldShipRayHit hit = WorldShipRayClip.clip(mc.level, eye, end, own);
-        if (hit == null || hit.shipId() != shipId) return null;
-        if (target != null && !hit.miss()) return null;
-        if (target == null && hit.miss()) return null;
+        if (hit == null) return null;
+        if (hit.miss()) {
+            if (target == null) {
+                // VS can stream the transform before the shipyard column. Only the image-view shortlist
+                // may cue such a hull; no invented surface, no AREA fallback, and no local lock claim.
+                if (hull == null || shipIndex < 0 || localAnchor != null) return null;
+                AABB local = VsPhysics.localBounds(hull);
+                if (local == null) return null;
+                Vec3 c = local.getCenter();
+                if (mc.level.getChunkSource().hasChunk((int)Math.floor(c.x) >> 4, (int)Math.floor(c.z) >> 4)) return null;
+            }
+        } else if (target != null || hit.shipId() != shipId) return null;
         if (area() && hit.location().distanceToSqr(p) > OpticalTuning.SURFACE_HIT_TOLERANCE_SQ) return null;
         Vec3 stop = hit.location();
         int left = MAX_ENTITIES;
@@ -185,37 +216,37 @@ public record FlightPhotoPick(long shipId, UUID entityId, int entityNumber, Vec3
             if (frame != null && frame.intersects(box) || box.contains(eye)) continue;
             if (box.intersects(eye, stop) && box.clip(eye, stop).isPresent() && body(mc, e)) return null;
         }
-        return new FlightPhotoPick(shipId, entityId, entityNumber, p, localAnchor);
+        return new FlightPhotoPick(shipId, entityId, entityNumber, p, localAnchor, shipIndex);
     }
 
     private static boolean live(Minecraft mc) {
         return mc != null && mc.player != null && VsPhysics.isLiveLevel(mc.level);
     }
 
-    private static boolean inRange(Vec3 from, Vec3 to) {
+    static boolean inRange(Vec3 from, Vec3 to) {
         if (!OpticalTargetRef.finite(to)) return false;
         double d = from.distanceToSqr(to);
         return d >= EoHeadAimRules.MIN_RANGE * EoHeadAimRules.MIN_RANGE && d <= RANGE * RANGE;
     }
 
-    private static AABB ownBox(Minecraft mc, long own) {
+    static AABB ownBox(Minecraft mc, long own) {
         AABB b = VsPhysics.worldBounds(VsPhysics.shipById(mc.level, own));
         return b == null ? null : b.inflate(2);
     }
 
     private static boolean blockedHull(long id, long own, AABB box, AABB frame) {
-        return box == null || id == own || frame != null && frame.intersects(box) || SensorFeedCache.isIffFriend(id);
+        return box == null || id == own || frame != null && frame.intersects(box) || WorldMapSaClient.isFriend(id);
     }
 
-    private static boolean body(Minecraft mc, Entity e) {
+    static boolean body(Minecraft mc, Entity e) {
         return e != mc.player && e.isAlive() && e.isPickable() && !e.isSpectator()
                 && !(e instanceof PeriscopeCameraEntity) && e.getRootVehicle() != mc.player.getRootVehicle()
                 && !BreadMissileVsSafety.isVsCollider(e);
     }
 
-    private static boolean excluded(Minecraft mc, Entity e) {
+    static boolean excluded(Minecraft mc, Entity e) {
         return e == mc.player || e.getRootVehicle() == mc.player.getRootVehicle() || mc.player.isAlliedTo(e)
-                || e instanceof LoyalWingmanEntity && SensorFeedCache.isIffFriend(WingmanContactRegistry.idOf(e.getUUID()));
+                || e instanceof LoyalWingmanEntity && WorldMapSaClient.isFriend(WingmanContactRegistry.idOf(e.getUUID()));
     }
 
 }

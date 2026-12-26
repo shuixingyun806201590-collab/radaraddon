@@ -2,21 +2,19 @@ package com.yourname.radaraddon.client.eo;
 
 import com.mojang.math.Axis;
 import com.yourname.radaraddon.client.KeyBindings;
+import com.yourname.radaraddon.network.AirbornePylonSnap;
+import com.yourname.radaraddon.network.LaserPodRackEntry;
 import com.yourname.radaraddon.testflight.craft.client.CraftFlightHud;
-import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
+import com.yourname.radaraddon.testflight.craft.client.FlightPhotoView;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.util.Mth;
-import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 
-/** Reuse the existing high-contrast typography and framing primitives for flight photography. */
+/** The main camera is the TV picture. Only HUD strokes and labels are drawn over the world. */
 public final class FlightPhotoFrame {
-    private static final double ASPECT = 2.0;
-    private static final int IVORY = 0xFFF0F7F3;
-    private static final int AMBER = 0xFFFFBF70;
-    private static final int MINT = 0xFF9AFFCF;
+    private static final int[] INPUT = ring(12), NOSE = ring(5);
     private static final RackSeekerProjection marker = new RackSeekerProjection();
     private static int tenth = -1;
     private static String zoomText = "";
@@ -38,171 +36,182 @@ public final class FlightPhotoFrame {
     public static void cinematic(GuiGraphics g, Minecraft mc, double blend, double hold, double zoom,
                                  Vec3 point, String code, double snap) {
         int w = g.guiWidth(), h = g.guiHeight();
-        if (w < 144 || h < 96 || blend < .01 && hold < .05) return;
+        if (w < 216 || h < 184 || blend <= .2 && hold < .05) return;
         g.drawManaged(() -> {
-            if (blend >= .01) matte(g, w, h, blend);
+            int half = FlightPhotoTvLayout.half(w, h);
             if (blend > .2) {
-                int ink = fade(IVORY, blend);
-                reticle(g, w / 2, h / 2, ink);
-                readouts(g, mc, w, h, zoom, code, blend);
-                if (code != null) gate(g, mc, w, h, point, code, snap, blend);
+                FlightPhotoRecognition.draw(g, mc, w, h, blend);
+                int ink = fade(EoTgpHud.SYM, blend), warm = fade(EoTgpHud.CAUTION, blend);
+                if (code != null && point != null) gate(g, w, h, point, code, snap, ink, warm);
+                Vec3 nose = FlightPhotoView.noseDirection();
+                Vec3 aim = FlightPhotoOptics.aimPoint();
+                pane(g, mc, w, h, half, zoom, code, nose, aim, ink, warm);
+                direction(g, w, h, FlightPhotoView.inputDirection(), INPUT, ink);
+                direction(g, w, h, nose, NOSE, ink);
+                sight(g, w, h, half, aim, warm);
             }
             if (hold >= .05) {
-                double reveal = Math.min(1, (hold - .05) / .17);
-                int half = (int) Math.round(Math.min(54, w / 6) * reveal * (2 - reveal));
-                int y = Math.max(h / 2 + 27, Math.min(h - 32, h / 2 + Math.min(w / 8, h / 4)));
-                g.fill(w / 2 - half - 1, y - 1, w / 2 + half + 1, y + 2, fade(0xC008131C, reveal));
-                g.fill(w / 2 - half, y, w / 2 - half + (int) Math.round(2 * half * hold),
-                        y + 1, fade(AMBER, reveal));
+                int span = Math.min(54, half - 4);
+                int y = h / 2 + half + 16;
+                g.fill(w / 2 - span - 1, y - 1, w / 2 + span + 1, y + 2, EoTgpHud.SHADOW);
+                g.fill(w / 2 - span, y, w / 2 - span + (int) Math.round(2 * span * hold),
+                        y + 1, EoTgpHud.CAUTION);
             }
         });
     }
 
-    /** Bounded GUI gradients only. Screens already wider than the film aperture keep their full height. */
-    private static void matte(GuiGraphics g, int w, int h, double blend) {
-        int bar = (int) Math.round(Math.max(0, h - w / ASPECT) * .5 * blend);
-        int clear = 0x0009131C;
-        int edge = fade(0x2209131C, blend);
-        int feather = Math.max(2, Math.min(h / 60, (h - 2 * bar) / 20));
-        if (bar > 0) {
-            int outer = fade(0xE709131C, blend);
-            int inner = fade(0xC109131C, blend);
-            g.fillGradient(0, 0, w, bar, outer, inner);
-            g.fillGradient(0, bar, w, bar + feather, inner, edge);
-            g.fillGradient(0, h - bar - feather, w, h - bar, edge, inner);
-            g.fillGradient(0, h - bar, w, h, inner, outer);
-            bar += feather;
-        }
-        int falloff = Math.max(1, Math.min((h - 2 * bar) / 6, h / 2 - bar - 25));
-        g.fillGradient(0, bar, w, bar + falloff, edge, clear);
-        g.fillGradient(0, h - bar - falloff, w, h - bar, clear, edge);
-        // Rotate the two horizontal gradients into place. Keep the central field unshaded.
-        g.pose().pushPose();
-        g.pose().translate(w, 0, 0);
-        g.pose().mulPose(Axis.ZP.rotationDegrees(90));
-        g.fillGradient(0, 0, h, w / 6, edge, clear);
-        g.fillGradient(0, w - w / 6, h, w, clear, edge);
-        g.pose().popPose();
-    }
-
-    private static void reticle(GuiGraphics g, int x, int y, int ink) {
-        EoTgpHud.hLine(g, x - 11, x - 4, y, ink);
-        EoTgpHud.hLine(g, x + 4, x + 11, y, ink);
-        EoTgpHud.vLine(g, x, y - 9, y - 4, ink);
-        EoTgpHud.vLine(g, x, y + 4, y + 9, ink);
-        for (int i = 1; i <= 2; i++) {
-            int len = 3 - i;
-            EoTgpHud.hLine(g, x - len, x + len, y - 11 - 6 * i, ink);
-            EoTgpHud.hLine(g, x - len, x + len, y + 11 + 6 * i, ink);
-        }
-    }
-
-    private static String agl(Minecraft mc, Vec3 camera) {
-        if (!VS2ReflectionHelper.isLiveMinecraftLevel(mc.level)) return "--";
-        int x = Mth.floor(camera.x), z = Mth.floor(camera.z);
-        var chunk = mc.level.getChunkSource().getChunkNow(x >> 4, z >> 4);
-        if (chunk == null || chunk.isEmpty()) return "--";
-        int ground = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, x & 15, z & 15) + 1;
-        return ground <= mc.level.getMinBuildHeight() ? "--" : Math.max(0, Math.round(camera.y - ground)) + "m";
-    }
-
-    private static void readouts(GuiGraphics g, Minecraft mc, int w, int h, double zoom,
-                                 String code, double blend) {
+    private static void pane(GuiGraphics g, Minecraft mc, int w, int h, int half, double zoom,
+                             String code, Vec3 nose, Vec3 aim, int ink, int warm) {
         Font font = mc.font;
-        var camera = mc.gameRenderer.getMainCamera();
-        int pad = Math.max(6, Math.min(14, w / 48));
-        int ink = fade(IVORY, blend), warm = fade(AMBER, blend);
-        int dot = code == null ? 0xA4DCE3E3 : confirmed(code) ? MINT : AMBER;
-        g.fill(pad - 1, pad + 1, pad + 4, pad + 6, fade(EoTgpHud.SHADOW, blend));
-        g.fill(pad, pad + 2, pad + 3, pad + 5, fade(dot, blend));
-        EoTgpHud.text(g, font, "WING / R", pad + 8, pad, ink);
+        int cx = w / 2, cy = h / 2, l = cx - half, r = cx + half, t = cy - half, b = cy + half;
+        EoTgpHud.text(g, font, FlightPhotoView.mountLabel(),
+                FlightPhotoTvLayout.labelX(w), FlightPhotoTvLayout.labelY(h), ink);
+        EoTgpHud.box(g, l, t, r, b, ink);
+        // Leave room for both concentric flight rings even when the pointer is centred.
+        EoTgpHud.hLine(g, l + 8, cx - 15, cy, ink);
+        EoTgpHud.hLine(g, cx + 15, r - 8, cy, ink);
+        EoTgpHud.vLine(g, cx, t + 26, cy - 15, ink);
+        EoTgpHud.vLine(g, cx, cy + 15, b - 26, ink);
 
-        String lens = magnification(zoom);
-        String data = "EL " + Math.round(-camera.getXRot()) + "°   AGL " + agl(mc, camera.getPosition());
-        int right = w - pad;
-        int x = right - font.width(data);
-        boolean stack = x - font.width(lens) < pad + 72;
-        int y = stack ? pad + font.lineHeight + 2 : pad;
-        EoTgpHud.text(g, font, lens, (stack ? right : x - 10) - font.width(lens), pad, warm);
-        EoTgpHud.text(g, font, data, x, y, ink);
-
-        int mark = (int) Math.round(4 * Math.log(zoom) / Math.log(2));
-        int bottom = h - pad - font.lineHeight;
-        for (int i = 0; i <= 8; i++) {
-            int tick = pad + i * 5;
-            EoTgpHud.vLine(g, tick, bottom + (i % 4 == 0 ? 1 : 4), bottom + 7,
-                    i <= mark ? warm : fade(IVORY, .6 * blend));
+        String mode = code == null ? "CAGE" : "MARK".equals(code) ? "SRCH" : code;
+        int mx = r - 5 - font.width(mode), row = t + 5;
+        EoTgpHud.text(g, font, mode, mx, row, "MEM".equals(mode) || "ACQ".equals(mode) ? warm : ink);
+        LaserPodRackEntry rack = FlightPhotoWeapons.selected();
+        String store = "NO WPN";
+        if (rack != null) {
+            String ammo = " " + rack.count();
+            int space = mx - l - 10 - font.width(ammo);
+            store = font.plainSubstrByWidth(AirbornePylonSnap.hudTag(rack.kind()), space) + ammo;
+            // A U below the frame denotes a selected station. Never imply a rack on an empty airframe.
+            EoTgpHud.vLine(g, cx - 6, b + 5, b + 10, ink);
+            EoTgpHud.vLine(g, cx + 6, b + 5, b + 10, ink);
+            EoTgpHud.hLine(g, cx - 6, cx + 6, b + 10, ink);
         }
-        String key = EoTgpHud.key(KeyBindings.HUD_EO);
-        String hint = key + " 退出 · 长按 " + key + " 全屏视图";
-        // Reserve the vanilla hotbar even at the largest GUI scale.
-        int room = w / 2 - 94 - pad;
-        int left = pad + 51;
-        if (font.width(hint) + 51 > room) {
-            left = pad;
-            bottom -= font.lineHeight + 3;
-            if (font.width(hint) > room) {
-                // A narrow window has more room immediately above the hotbar than alongside it.
-                bottom = Math.min(bottom, h - 24 - font.lineHeight);
-                room = w - 2 * pad;
-                if (font.width(hint) > room) hint = key + " 退出 · 长按全屏";
+        EoTgpHud.text(g, font, store, l + 5, row, ink);
+        row += font.lineHeight + 2;
+        String laser = laserStatus();
+        EoTgpHud.text(g, font, laser, l + 5, row, warm);
+        String lens = magnification(zoom);
+        EoTgpHud.text(g, font, lens, r - 5 - font.width(lens), row, ink);
+
+        var camera = mc.gameRenderer.getMainCamera();
+        Vec3 look = aim == null ? Vec3.directionFromRotation(camera.getXRot(), camera.getYRot())
+                : aim.subtract(camera.getPosition());
+        gimbal(g, l + 5, b - 5, nose, look, ink);
+        String distance = "R " + range(mc, aim);
+        EoTgpHud.text(g, font, distance, r - 5 - font.width(distance), b - 4 - font.lineHeight, ink);
+    }
+
+    private static String laserStatus() {
+        if (!FlightPhotoOptics.active() || !EoClientSession.observationFresh()) return "LAS --";
+        if (FlightPhotoOptics.illuminating()) return "LAS ON";
+        return EoClientSession.state().laserEnabled ? "LAS ARM" : "LAS OFF";
+    }
+
+    /** Boresight-relative azimuth and elevation. The mini display alone saturates at the gimbal limits. */
+    private static void gimbal(GuiGraphics g, int x, int y, Vec3 nose, Vec3 look, int ink) {
+        EoTgpHud.box(g, x, y - 14, x + 18, y, ink);
+        if (nose == null || look == null || !(look.lengthSqr() > 1e-10)) return;
+        double az = Math.atan2(nose.x * look.z - nose.z * look.x, nose.x * look.x + nose.z * look.z);
+        double el = Math.atan2(nose.y, Math.hypot(nose.x, nose.z)) - Math.atan2(look.y, Math.hypot(look.x, look.z));
+        if (!Double.isFinite(az) || !Double.isFinite(el)) return;
+        int dx = (int) Math.round(6 * RackSeekerMath.clamp((float) Math.toDegrees(az)) / RackSeekerMath.LIMIT);
+        int dy = (int) Math.round(4 * RackSeekerMath.clamp((float) Math.toDegrees(el)) / RackSeekerMath.LIMIT);
+        EoTgpHud.dot(g, x + 9 + dx, y - 7 + dy);
+    }
+
+    /** Scanline runs for a one-pixel annulus. Cache once and draw all outlines before their white cores. */
+    private static int[] ring(int radius) {
+        int[] rows = new int[2 * radius + 1];
+        for (int y = -radius; y <= radius; y++) {
+            int outer = (int) Math.sqrt((radius + .5) * (radius + .5) - y * y);
+            int inner = (int) Math.ceil(Math.sqrt(Math.max(0, (radius - .5) * (radius - .5) - y * y)));
+            rows[radius + y] = inner << 8 | outer;
+        }
+        return rows;
+    }
+
+    private static void direction(GuiGraphics g, int w, int h, Vec3 direction, int[] rows, int ink) {
+        if (!CraftFlightHud.projectDirection(direction, marker)) return;
+        int x = (int) Math.round(marker.screenX(w)), y = (int) Math.round(marker.screenY(h));
+        int r = rows.length / 2, margin = r + 1;
+        if (!FlightPhotoTvLayout.clear(w, h, x - margin, y - margin, x + margin, y + margin)) return;
+        for (int pad = 1; pad >= 0; pad--) {
+            int color = pad == 1 ? EoTgpHud.SHADOW : ink;
+            for (int i = 0; i < rows.length; i++) {
+                int inner = rows[i] >> 8, outer = rows[i] & 255, line = y + i - r;
+                if (inner <= pad) {
+                    g.fill(x - outer - pad, line - pad, x + outer + pad + 1, line + pad + 1, color);
+                } else {
+                    g.fill(x - outer - pad, line - pad, x - inner + pad + 1, line + pad + 1, color);
+                    g.fill(x + inner - pad, line - pad, x + outer + pad + 1, line + pad + 1, color);
+                }
             }
         }
-        if (font.width(hint) <= room)
-            EoTgpHud.text(g, font, hint, left, bottom, fade(IVORY, .70 * blend));
+    }
+
+    /** A suggested/remembered track is a gate, never a measured weapon aim point. */
+    private static void gate(GuiGraphics g, int w, int h, Vec3 point, String code, double snap, int ink, int warm) {
+        if (!CraftFlightHud.projectPoint(point, marker)) return;
+        int x = (int) Math.round(marker.screenX(w)), y = (int) Math.round(marker.screenY(h));
+        int r = confirmed(code) ? 17 : 17 + (int) Math.round(6 * (1 - Mth.clamp(snap, 0, 1)));
+        if (FlightPhotoTvLayout.clear(w, h, x - r - 1, y - r - 1, x + r + 1, y + r + 1))
+            EoTgpHud.brackets(g, x, y, r, 5, confirmed(code) ? ink : warm);
+    }
+
+    private static void sight(GuiGraphics g, int w, int h, int half, Vec3 aim, int warm) {
+        if (!CraftFlightHud.projectPoint(aim, marker)) return;
+        int x = (int) Math.round(marker.screenX(w)), y = (int) Math.round(marker.screenY(h));
+        int dx = x - w / 2, dy = y - h / 2;
+        int radius = Math.max(Math.abs(dx), Math.abs(dy));
+        if (radius > half - 5) {
+            // A short amber edge tick indicates direction without displacing the true sight onto the border.
+            int u = w / 2 + dx * half / radius, v = h / 2 + dy * half / radius;
+            if (Math.abs(dx) == radius) EoTgpHud.vLine(g, u, v - 2, v + 2, warm);
+            else EoTgpHud.hLine(g, u - 2, u + 2, v, warm);
+        }
+        if (!FlightPhotoTvLayout.clear(w, h, x - 4, y - 4, x + 4, y + 4)) return;
+        EoTgpHud.dot(g, x - 3, y);
+        EoTgpHud.dot(g, x + 3, y);
+        EoTgpHud.dot(g, x, y - 3);
+        EoTgpHud.dot(g, x, y + 3);
+        EoTgpHud.dot(g, x, y);
     }
 
     private static boolean confirmed(String code) {
-        return "PT".equals(code) || "AREA".equals(code);
+        return "PT".equals(code) || "AREA".equals(code) || "TRK".equals(code);
     }
 
     private static String range(Minecraft mc, Vec3 point) {
-        if (point == null) return "";
+        if (point == null) return "-- km";
         double d = point.distanceTo(mc.gameRenderer.getMainCamera().getPosition());
-        if (!Double.isFinite(d)) return "";
-        if (d < 1000) return Math.round(d) + "m";
+        if (!Double.isFinite(d)) return "-- km";
+        if (d < 1000) return Long.toString(Math.round(d));
         long tenths = Math.round(d / 100);
         return tenths / 10 + "." + tenths % 10 + "km";
-    }
-
-    private static void gate(GuiGraphics g, Minecraft mc, int w, int h, Vec3 point, String code,
-                             double snap, double blend) {
-        Font font = mc.font;
-        int color = fade(confirmed(code) ? IVORY : AMBER, blend);
-        boolean candidate = "SRCH".equals(code);
-        if (!CraftFlightHud.projectPoint(point, marker)) {
-            if (!"SRCH".equals(code)) EoTgpHud.text(g, font, code, 10, 28, color);
-            return;
-        }
-        int x = (int) Math.round(marker.screenX(w)), y = (int) Math.round(marker.screenY(h));
-        int half = 14 + (candidate ? (int) Math.round(7 * (1 - Mth.clamp(snap, 0, 1))) : 0);
-        EoTgpHud.brackets(g, x, y, half, 5, color);
-        if ("SRCH".equals(code)) return;
-        String label = code + "  " + range(mc, point);
-        int width = font.width(label);
-        int left = x + half + 5;
-        if (left + width > w - 3) left = x - half - width - 5;
-        EoTgpHud.text(g, font, label, Math.max(2, left), Mth.clamp(y - 4, 2, h - font.lineHeight - 2), color);
     }
 
     public static void background(GuiGraphics g, Minecraft mc, Vec3 point, String code) {
         if (code == null) return;
         int w = g.guiWidth(), h = g.guiHeight();
+        int x = FlightPhotoTvLayout.labelX(w), y = FlightPhotoTvLayout.labelY(h);
         String status = "TGP " + ("PT".equals(code) ? "TRK" : code)
-                + (point == null ? "" : "  R " + range(mc, point));
+                + (point == null ? "" : " · R " + range(mc, point));
         String keys = EoTgpHud.key(KeyBindings.HUD_EO)
                 + ("SRCH".equals(code) ? " 重新搜索" : " 回看 · " + EoTgpHud.key(EoKeys.UNTRACK) + " 解除");
-        String label = status + "   " + keys;
-        int color = confirmed(code) ? MINT : AMBER;
+        int color = confirmed(code) ? EoTgpHud.SYM : EoTgpHud.CAUTION;
         g.drawManaged(() -> {
-            EoTgpHud.text(g, mc.font, mc.font.width(label) <= w - 16 ? label : status, 8, 8, color);
-            if (CraftFlightHud.projectPoint(point, marker)) {
-                g.pose().pushPose();
-                g.pose().translate(Math.round(marker.screenX(w)), Math.round(marker.screenY(h)), 0);
-                g.pose().mulPose(Axis.ZP.rotationDegrees(45));
-                EoTgpHud.box(g, -4, -4, 4, 4, color);
-                g.pose().popPose();
-            }
+            EoTgpHud.text(g, mc.font, status, x, y, color);
+            if (FlightPhotoTvLayout.clear(w, h, x - 1, y + 10, x + mc.font.width(keys), y + 21))
+                EoTgpHud.text(g, mc.font, keys, x, y + 11, EoTgpHud.SYM);
+            if (!CraftFlightHud.projectPoint(point, marker)) return;
+            int u = (int) Math.round(marker.screenX(w)), v = (int) Math.round(marker.screenY(h));
+            if (!FlightPhotoTvLayout.clear(w, h, u - 8, v - 8, u + 8, v + 8)) return;
+            g.pose().pushPose();
+            g.pose().translate(u, v, 0);
+            g.pose().mulPose(Axis.ZP.rotationDegrees(45));
+            EoTgpHud.box(g, -4, -4, 4, 4, color);
+            g.pose().popPose();
         });
     }
 

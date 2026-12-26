@@ -78,6 +78,13 @@ final class FlightPhotoMotion {
     /** Critically damped step with both speed and displacement starting at zero. */
     private static double response(double t) { return 1 - (1 + t) * Math.exp(-t); }
 
+    /** Symmetric exponential ease so both directions around the tail have time to clear the hull. */
+    static double armBlend(double seconds) {
+        double t = Math.max(0, Math.min(1, seconds / .62));
+        double half = .5 * response(Math.min(t, 1 - t) * 4) / response(2);
+        return t < .5 ? half : 1 - half;
+    }
+
     void scroll(double delta, long now) {
         if (!selected || !Double.isFinite(delta)) return;
         zoom(now);

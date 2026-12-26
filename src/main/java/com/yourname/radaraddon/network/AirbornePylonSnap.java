@@ -171,6 +171,11 @@ public final class AirbornePylonSnap {
     }
 
     public String hudTag() {
+        return hudTag(kind);
+    }
+
+    /** The TV view can have a rack inventory without a radar pylon snapshot. */
+    public static String hudTag(byte kind) {
         String fleet = com.yourname.radaraddon.fleet.FleetRackKinds.tag(kind);
         if (fleet != null) return fleet;
         return switch (kind) {

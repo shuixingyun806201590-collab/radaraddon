@@ -23,10 +23,20 @@ import net.minecraftforge.fml.common.Mod;
 public final class FlightPhotoView {
     private static final boolean CINEMATIC = !Boolean.getBoolean("radaraddon.legacyFlightPhoto");
     private static final FlightPhotoMotion motion = new FlightPhotoMotion(CINEMATIC);
+    private static final FlightPhotoMount mount = new FlightPhotoMount();
     private static boolean seekerFraming;
     private FlightPhotoView() {}
 
     public static boolean cinematic() { return CINEMATIC; }
+    public static String mountLabel() { return mount.label(); }
+    /** Unfiltered pointer and physical nose, both in the current main camera's world frame. */
+    public static Vec3 inputDirection() {
+        return CINEMATIC && selected() && CraftClient.ownsView() ? CraftClient.photoInput() : null;
+    }
+    public static Vec3 noseDirection() {
+        return CINEMATIC && visible() && CraftClient.ownsView() ? mount.forward() : null;
+    }
+    static void compose(FlightPhotoGimbal gimbal, boolean tracking) { mount.compose(gimbal, tracking); }
     public static double zoom() { return motion.zoom(System.nanoTime()); }
     public static double blend() { return motion.blend(System.nanoTime()); }
     public static float hmdOpacity() {
@@ -39,6 +49,7 @@ public final class FlightPhotoView {
     static void suspendInput() { motion.suspendInput(); }
     static void reset() {
         motion.reset();
+        mount.reset();
         seekerFraming = false;
         CraftClient.resetPhoto();
         FlightPhotoOptics.stop();
@@ -61,6 +72,7 @@ public final class FlightPhotoView {
                 CINEMATIC && FlightPhotoOptics.resumeLens());
         if (CINEMATIC) {
             if (enterPod) {
+                mount.reset();
                 FlightPhotoOptics.fullScreen();
                 RackSeekerTile.stopFlightFollow();
             } else if (selectedBefore && !motion.selected) FlightPhotoOptics.hide();
@@ -86,10 +98,10 @@ public final class FlightPhotoView {
 
     static boolean visible() { return motion.selected || motion.blend(System.nanoTime()) > .001; }
 
-    static Vec3 position(Minecraft mc, Object ship, Vec3 origin, float pitch, float yaw) {
+    static Vec3 position(Minecraft mc, Object ship, Vec3 origin, float pitch, float yaw, double dt) {
         double mix = motion.blend(System.nanoTime());
+        if (CINEMATIC) return mount.position(mc, ship, origin, pitch, mix, dt, motion.selected);
         if (mix <= 0 || ship == null) return origin;
-        if (CINEMATIC) return FlightPhotoMount.position(mc, ship, origin, pitch, yaw, mix);
         var bounds = VsPhysics.localBounds(ship);
         if (bounds == null) return origin;
         Vec3 pivot = VsPhysics.pointToWorld(ship, bounds.getCenter(), true);

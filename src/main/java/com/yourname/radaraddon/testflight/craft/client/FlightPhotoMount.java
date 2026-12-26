@@ -1,5 +1,7 @@
 package com.yourname.radaraddon.testflight.craft.client;
 
+import com.yourname.radaraddon.LaserPodRackScan;
+import com.yourname.radaraddon.client.eo.FlightPhotoWeapons;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.level.ClipContext;
@@ -7,9 +9,45 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.valkyrienskies.mod.common.world.RaycastUtilsKt;
 
-/** The physical mount is in the craft's render transform, independent of the pilot's free yaw. */
+/** Local boom positions use the aircraft's render transform, never the free camera yaw. */
 final class FlightPhotoMount {
-    private FlightPhotoMount() {}
+    private static final int LEFT = -1, BELLY = 0, RIGHT = 1;
+    private static final double CENTER_BAND = .22;
+    private int station = LEFT, sampleTick;
+    private long carrier;
+    private double shoulder, belly, fromShoulder, fromBelly, elapsed;
+    private boolean initialized, compose;
+    private Vec3 forward;
+    private double neutralYaw, neutralPitch;
+
+    void reset() {
+        carrier = 0;
+        initialized = compose = false;
+        forward = null;
+        station = LEFT;
+        shoulder = belly = fromShoulder = fromBelly = elapsed = 0;
+    }
+
+    String label() { return station == BELLY ? "BELLY / C" : station == RIGHT ? "WING / R" : "WING / L"; }
+    Vec3 forward() { return forward; }
+
+    static int classify(double lat, double vert, double halfSpan, boolean bomb) {
+        if (lat < -CENTER_BAND * halfSpan) return LEFT;
+        if (lat > CENTER_BAND * halfSpan) return RIGHT;
+        return vert <= 0 || bomb ? BELLY : LEFT;
+    }
+
+    private static int selected(Vec3 center, Vec3 right, double halfSpan) {
+        var rack = FlightPhotoWeapons.selected(); // Current aircraft and loaded slot checked by the shared selector.
+        if (rack == null || !rack.loaded() || rack.rackPos() == null) return LEFT;
+        Vec3 offset = Vec3.atCenterOf(rack.rackPos()).subtract(center);
+        return classify(offset.dot(right), offset.y, halfSpan, LaserPodRackScan.isBombKind(rack.kind()));
+    }
+
+    void compose(FlightPhotoGimbal gimbal, boolean tracking) {
+        if (compose && !tracking) gimbal.reframe(neutralYaw, neutralPitch, System.nanoTime());
+        compose = false;
+    }
 
     private static Vec3 right(Vec3 nose) { return new Vec3(-nose.z, 0, nose.x); }
 
@@ -18,43 +56,77 @@ final class FlightPhotoMount {
         return wing != null && Double.isFinite(wing.lengthSqr()) ? wing.normalize().y : 0;
     }
 
-    static Vec3 position(Minecraft mc, Object ship, Vec3 origin, float pitch, float yaw, double mix) {
-        if (mix <= 0 || ship == null) return origin;
+    Vec3 position(Minecraft mc, Object ship, Vec3 origin, float pitch, double mix, double dt, boolean selected) {
+        if (mix <= 0 || ship == null || mc.player == null) { reset(); return origin; }
         var box = VsPhysics.localBounds(ship);
-        if (box == null) return origin;
+        if (box == null) { reset(); return origin; }
         Vec3 center = box.getCenter();
         Vec3 pivot = VsPhysics.pointToWorld(ship, center, true);
-        if (pivot == null || !Double.isFinite(pivot.lengthSqr())) return origin;
         Vec3 nose = CraftClient.nose(), wing = right(nose);
-        double length = nose.x == 0 ? box.getZsize() : box.getXsize();
-        double span = nose.x == 0 ? box.getXsize() : box.getZsize();
-        // The lens is always beyond the nose and under the hull. Looking down only extends
-        // the boom along local -Y; it never orbits the entire aircraft with the free camera.
-        double down = .5 * box.getYsize() + FlightPhotoGimbal.clearance(pitch);
-        Vec3 local = center.add(nose.scale(length * .5 + 1.25))
-                .add(wing.scale(Math.min(3, span * .15))).add(0, -down, 0);
+        Vec3 heading = VsPhysics.directionToWorld(ship, nose, true);
+        if (pivot == null || !Double.isFinite(pivot.lengthSqr()) || heading == null
+                || !Double.isFinite(heading.lengthSqr()) || heading.lengthSqr() < 1e-10) { reset(); return origin; }
+        forward = heading.normalize();
+        double halfLength = .5 * (nose.x == 0 ? box.getZsize() : box.getXsize());
+        double halfSpan = .5 * (nose.x == 0 ? box.getXsize() : box.getZsize());
+        double tail = 1.42 * halfLength + 1.3, lateral = .30 * halfSpan + .65;
+        long id = VsPhysics.shipId(ship);
+        boolean fresh = !initialized || carrier != id;
+        if (fresh || selected && sampleTick != mc.player.tickCount) {
+            sampleTick = mc.player.tickCount;
+            int next = selected(center, wing, halfSpan);
+            if (fresh || station != next) {
+                initialized = true;
+                carrier = id;
+                station = next;
+                // Opposite shoulder. Toe in towards the selected wing to put the fuselage on the other edge.
+                fromShoulder = fresh ? -next : shoulder;
+                fromBelly = fresh ? (next == BELLY ? 1 : 0) : belly;
+                elapsed = 0;
+                double toe = Math.toDegrees(Math.atan2(lateral + .72 * halfSpan, tail));
+                neutralYaw = Math.toDegrees(Math.atan2(-forward.x, forward.z)) + next * Math.min(48, toe);
+                double inclination = Math.toDegrees(Math.atan2(-forward.y, Math.hypot(forward.x, forward.z)));
+                neutralPitch = next == BELLY ? 34 : inclination + 5;
+                compose = selected;
+            }
+        }
+        elapsed += dt;
+        double u = FlightPhotoMotion.armBlend(elapsed);
+        shoulder = fromShoulder + (-station - fromShoulder) * u;
+        belly = fromBelly + ((station == BELLY ? 1 : 0) - fromBelly) * u;
+        // First descend behind the tail, then move forward under the belly. The reverse path
+        // clears the landing gear before the boom rises, including during rapid reversals.
+        double down = .5 * box.getYsize() + 1 + FlightPhotoGimbal.clearance(pitch);
+        double up = .5 * box.getYsize() + .8 + .09 * halfSpan;
+        double height = up - (up + down) * smooth(belly / .60);
+        double aft = tail + (.24 * halfLength + .45 - tail) * smooth((belly - .60) / .40);
+        Vec3 local = center.add(nose.scale(-aft)).add(wing.scale(lateral * shoulder)).add(0, height, 0);
         Vec3 lens = VsPhysics.pointToWorld(ship, local, true);
-        if (lens == null || !Double.isFinite(lens.lengthSqr())) return origin;
+        if (lens == null || !Double.isFinite(lens.lengthSqr())) { reset(); return origin; }
         Vec3 at = origin.lerp(lens, mix);
-        // Route the third-person transition around the starboard wing instead of through the seat.
-        if (mix < 1 && !mc.options.getCameraType().isFirstPerson()) {
+        if (mix < 1 && belly > 0 && !mc.options.getCameraType().isFirstPerson()) {
             Vec3 side = VsPhysics.directionToWorld(ship, wing, true);
             if (side != null && Double.isFinite(side.lengthSqr())) {
-                double arc = Math.min(42, span * .65 + 1) * Math.sin(Math.PI * mix);
+                double arc = Math.min(42, halfSpan * 1.3 + 1) * Math.sin(Math.PI * mix) * belly;
                 at = at.add(side.scale(arc));
             }
         }
         Vec3 limited = clip(mc, ship, pivot, at);
-        if (limited != at && mix > .5) {
+        if (limited != at && mix > .5 && height < 0) {
             // Near the ground a straight pullback can bury the lens inside the seat. Try
-            // lowering from the nose instead, never bypassing the terrain test on either leg.
-            Vec3 hinge = VsPhysics.pointToWorld(ship, local.add(0, down, 0), true);
+            // lowering from a level boom, never bypassing the terrain test on either leg.
+            Vec3 hinge = VsPhysics.pointToWorld(ship, local.add(0, -height, 0), true);
             if (hinge != null && Double.isFinite(hinge.lengthSqr())) {
                 Vec3 raised = at.add(hinge.subtract(lens).scale(2 * mix - 1));
                 if (clip(mc, ship, pivot, raised) == raised) return clip(mc, ship, raised, at);
             }
         }
         return limited;
+    }
+
+    private static double smooth(double t) {
+        t = Math.max(0, Math.min(1, t));
+        return t * t * (3 - 2 * t);
     }
 
     /** Returns the original endpoint by identity if the segment is clear. */

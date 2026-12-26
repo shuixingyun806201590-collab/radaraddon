@@ -19,10 +19,11 @@ final class FlightPhotoTracker {
     double snap() { return Math.min(1, dwell / (double)DWELL); }
 
     /** A release on the cross cannot re-lock the same object until the pilot looks away. */
-    void candidate(boolean body, boolean same) {
+    void candidate(boolean body, boolean same, boolean image) {
         if (!body) inhibited = false;
         if (!same) dwell = 0;
-        dwell = body && same && !inhibited ? Math.min(DWELL, dwell + 2) : 0;
+        // One independently verified image hit starts ACQ. PT still requires a server measurement.
+        dwell = !body || inhibited ? 0 : image ? DWELL : same ? Math.min(DWELL, dwell + 2) : 0;
     }
 
     void request(long sequence) {

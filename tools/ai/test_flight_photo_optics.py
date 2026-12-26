@@ -38,9 +38,21 @@ def main():
     stub(craft+'CraftClient', '''import net.minecraft.world.phys.Vec3;public class CraftClient {
         public static Vec3 photoPosition(){return Vec3.ZERO;}public static boolean photoSlewing(){return false;}
         public static float photoYaw(){return 23;}public static float photoPitch(){return 30;}}''')
+    stub(client+'FlightPhotoBeam', '''class FlightPhotoBeam {
+        static boolean live;
+        static net.minecraft.world.phys.Vec3 endpoint(com.yourname.radaraddon.eo.net.EoStatePacket s){ return s.aim; }
+        static void tick(Object mc,Object s,long id,boolean rack){live=true;}
+        static void clear(){live=false;}}''')
+    stub(client+'FlightPhotoRecognition', '''class FlightPhotoRecognition {
+        static int scans;static boolean visible;
+        static void tick(Object mc,long id){scans++;visible=true;}static void clear(){visible=false;}}''')
+    stub(client+'FlightPhotoWeapons', '''class FlightPhotoWeapons {
+        static boolean image;static boolean imageSelected(){return image;}}''')
     stub(client+'FlightPhotoSource', '''import net.minecraft.core.BlockPos;import net.minecraft.client.Minecraft;
         class FlightPhotoSource {
-        static boolean device=true,valid=true;
+        static boolean device=true,valid=true,change;
+        static BlockPos selectedRack(){return device?BlockPos.ZERO:null;}
+        boolean reselect(Minecraft m){boolean flag=change;change=false;return flag;}
         void open(Minecraft m){if(device)EoClientSession.beginSubview(BlockPos.ZERO,true);}
         boolean owns(){return active();}boolean ready(){return EoClientSession.ready();}boolean active(){return EoClientSession.sessionId()!=null;}
         long ship(){return 1;}boolean rack(){return true;}boolean at(BlockPos p){return p.equals(EoClientSession.position());}
@@ -110,7 +122,22 @@ public class PhotoSessionProbe {
     public static void main(String[] args){
         var t=new FlightPhotoTracker();t.sent(1);ok(!t.aimDue(100000000)&&t.aimDue(100000001),"10 Hz");
         FlightPhotoSource.device=false;show();step();ok(!active()&&code()==null&&EoNetwork.sent.isEmpty(),"camera alone");
-        FlightPhotoSource.device=true; start(7);
+        FlightPhotoSource.device=true;step();ok(active(),"late rack connects");
+        FlightPhotoWeapons.image=true;start(7);
+        ok("ACQ".equals(code())&&count(EoAction.TRACK)==0&&FlightPhotoRecognition.visible,"image immediately enters ACQ, no invented lock");
+        ok(aimPoint()==null,"pending suggestion isn't measured aim");
+        request();reply("TRACKING",7);ok(aimPoint()==p,"measured PT");
+        closeLens();int scans=FlightPhotoRecognition.scans;step();
+        ok(!FlightPhotoRecognition.visible&&FlightPhotoRecognition.scans==scans&&badge(),"hide clears image work and keeps lock");
+        FlightPhotoView.selected=true;show();EoKeyLatch.press=EoKeys.TRACK;step();
+        for(int i=0;i<10;i++)reply("SEARCHING",-1);
+        ok(count(EoAction.TRACK)==1,"manual release inhibits auto reacquire");
+        FlightPhotoSource.change=true;var prior=EoClientSession.sessionId();step();
+        ok(!prior.equals(EoClientSession.sessionId())&&count(EoAction.EXIT)==1,"new lease after rack change");
+        EoKeyLatch.press=EoKeys.UNTRACK;step();step();ok(!active(),"G stays off");
+        start(7);FlightPhotoSource.change=true;EoKeyLatch.press=EoKeys.UNTRACK;step();
+        ok(!active()&&count(EoAction.BEGIN)==1,"G wins concurrent rack change");FlightPhotoSource.change=false;
+        FlightPhotoWeapons.image=false;start(7);
         ok(EoNetwork.sent.get(1) instanceof EoIntentPacket a&&a.action()==EoAction.AIM_WORLD&&a.point()==p
             &&a.yaw()==23&&a.pitch()==30&&a.zoom()==.5f,"rendered camera input");
         closeLens();ok(!active()&&!badge(),"no lock exit");
@@ -135,7 +162,8 @@ public class PhotoSessionProbe {
         ok(!active()&&!badge()&&count(EoAction.EXIT)==1,"manual clear while hidden");
         start(0);state("TRACKING",0,EoClientSession.lastSentSequence(),true,true);step();closeLens();
         ok("AREA".equals(code())&&badge(),"persistent marker");
-        state("TRACKING",0,EoClientSession.lastSentSequence(),true,false);step();ok("MEM".equals(code()),"pin shadow");
+        ok(FlightPhotoBeam.live,"live laser remains after short T");
+        state("TRACKING",0,EoClientSession.lastSentSequence(),true,false);step();ok("MEM".equals(code())&&!FlightPhotoBeam.live&&aimPoint()==null,"pin shadow");
         for(int i=0;i<60;i++)step();ok(!active()&&"SRCH".equals(code()),"no indefinite pin memory");
         start(0);EoKeyLatch.press=EoKeys.TRACK;step();var old=p;p=new Vec3(36,0,64);
         reply("SEARCHING",-1);reply("SEARCHING",-1);reply("SEARCHING",-1);

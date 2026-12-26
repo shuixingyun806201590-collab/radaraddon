@@ -240,7 +240,7 @@ public final class EoTgpHud {
         text(g, font, "GPS", p[0] + r + 3, p[1] - 4, SYM_DIM);
     }
 
-    private static void dot(GuiGraphics g, int x, int y) {
+    static void dot(GuiGraphics g, int x, int y) {
         g.fill(x - 1, y - 1, x + 2, y + 2, SHADOW);
         g.fill(x, y, x + 1, y + 1, SYM);
     }

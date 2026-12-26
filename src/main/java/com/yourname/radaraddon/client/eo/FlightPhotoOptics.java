@@ -21,7 +21,7 @@ public final class FlightPhotoOptics {
     private static EoStatePacket observation;
     private static boolean wasF, wasG, wasL, breakRequested, marking;
     private static int scan, searching, aligning;
-    private static boolean confirmAfterToggle;
+    private static boolean confirmAfterToggle, watchForRack;
     private static long aimTick, aimSequence;
     private FlightPhotoOptics() {}
 
@@ -59,10 +59,12 @@ public final class FlightPhotoOptics {
         if (source.active()) return;
         RackSeekerTile.preparePhoto();
         source.open(Minecraft.getInstance());
+        watchForRack = !source.active() && FlightPhotoSource.selectedRack() == null;
         syncKeys();
     }
 
     public static void hide() {
+        FlightPhotoRecognition.clear();
         hint = null;
         confirmAfterToggle = false;
         if (!source.ready() || !track.keep(marking)) stop();
@@ -75,6 +77,8 @@ public final class FlightPhotoOptics {
     }
 
     public static void stop() {
+        FlightPhotoRecognition.clear();
+        FlightPhotoBeam.clear();
         if (source.active()) {
             boolean owned = source.owns();
             EoStatePacket latest = source.ready() ? EoClientSession.state() : null;
@@ -86,7 +90,7 @@ public final class FlightPhotoOptics {
         }
         searching = 0;
         scan = 0;
-        marking = confirmAfterToggle = false;
+        marking = confirmAfterToggle = watchForRack = false;
     }
 
     private static void clearTracking(boolean resetDisplay) {
@@ -116,6 +120,20 @@ public final class FlightPhotoOptics {
     public static Vec3 displayPoint() {
         if (track.locked() || track.pending()) return trackPoint();
         return hint == null || hint.area() ? null : hint.point();
+    }
+
+    /** Measured sight, deliberately separate from a suggested box or a pending selection. */
+    public static Vec3 aimPoint() {
+        if (!source.ready() || !EoClientSession.observationFresh() || track.memory() || breakRequested) return null;
+        EoStatePacket s = EoClientSession.state();
+        if (s == null || !track.acknowledged(s.ackSeq)) return null;
+        Vec3 p = illuminating() ? FlightPhotoBeam.endpoint(s) : s.aim;
+        return OpticalTargetRef.finite(p) && p.lengthSqr() > 1e-8 ? p : null;
+    }
+
+    static boolean illuminating() {
+        return source.ready() && marking && EoClientSession.observationFresh()
+                && EoClientSession.state().laserEnabled && EoClientSession.state().laser;
     }
 
     private static void syncKeys() {
@@ -212,22 +230,39 @@ public final class FlightPhotoOptics {
 
     static void tick(Minecraft mc) {
         if (searching > 0) searching--;
-        if (!source.active()) return;
-        long now = System.nanoTime();
-        if (!source.valid(mc, now)) { stop(); return; }
+        if (!source.active() && !watchForRack) return;
         boolean focused = mc.screen == null && mc.isWindowActive();
-        boolean g = EoKeys.down(EoKeys.UNTRACK), f = EoKeys.down(EoKeys.TRACK), l = EoKeys.down(EoKeys.LASER);
+        boolean g = EoKeys.down(EoKeys.UNTRACK);
         boolean cancel = EoKeyLatch.consume(EoKeys.UNTRACK) || g && !wasG;
+        wasG = g;
+        if (focused && cancel) { stop(); return; }
+        if (!source.active()) {
+            // A free camera may receive its first store snapshot later. Never retry after G or timeout.
+            if (focused && FlightPhotoView.selected() && FlightPhotoSource.selectedRack() != null) show();
+            return;
+        }
+        long now = System.nanoTime();
+        if (focused && FlightPhotoView.selected() && source.reselect(mc)) {
+            stop();
+            show();
+            return;
+        }
+        if (!source.valid(mc, now)) { stop(); return; }
+        boolean f = EoKeys.down(EoKeys.TRACK), l = EoKeys.down(EoKeys.LASER);
         boolean confirm = EoKeyLatch.consume(EoKeys.TRACK) || f && !wasF;
         boolean toggle = EoKeyLatch.consume(EoKeys.LASER) || l && !wasL;
-        wasF = f; wasG = g; wasL = l;
-        if (focused && cancel) { stop(); return; }
+        wasF = f; wasL = l;
         if (!source.ready()) return;
         EoStatePacket state = EoClientSession.state();
         if (state == null) return;
         update(mc, state);
         if (!source.ready()) return;
-        if (!focused) { hint = null; confirmAfterToggle = false; return; }
+        if (illuminating()) FlightPhotoBeam.tick(mc, state, source.ship(), source.rack());
+        else FlightPhotoBeam.clear();
+        if (!focused) {
+            FlightPhotoRecognition.clear();
+            hint = null; confirmAfterToggle = false; return;
+        }
         if (breakRequested) { release(); return; }
         if (!FlightPhotoView.selected()) {
             if (toggle || !track.keep(marking)) stop();
@@ -242,6 +277,9 @@ public final class FlightPhotoOptics {
             track.release(EoClientSession.lastSentSequence());
             clearTracking(true);
         }
+        boolean image = !marking && FlightPhotoWeapons.imageSelected() && EoClientSession.observationFresh();
+        if (image) FlightPhotoRecognition.tick(mc, source.ship());
+        else FlightPhotoRecognition.clear();
         if (track.locked() || track.pending()) {
             if (confirm) release();
             else if (track.pending()) acquire(mc, state, now);
@@ -260,7 +298,7 @@ public final class FlightPhotoOptics {
         if (confirm || scan++ % 2 == 0) {
             FlightPhotoPick next = FlightPhotoPick.pick(mc, eye, axis, source.ship(), zoom);
             boolean body = next != null && !next.area() && !marking;
-            track.candidate(body, body && next.same(hint));
+            track.candidate(body, body && next.same(hint), image);
             hint = next;
         }
         // A clear surface may be selected deliberately. Only moving-body candidates auto-confirm.

@@ -34,9 +34,9 @@ final class FlightPhotoSource {
     boolean ready() { return owns() && EoClientSession.ready(); }
     boolean at(BlockPos p) { return owns() && pos.equals(p); }
 
-    private static BlockPos selectedRack() {
-        var p = RackSeekerTile.selectedPylon();
-        return p != null && p.loaded() && p.pos() != null && LaserPodRackScan.isOpticalSeekerKind(p.kind()) ? p.pos() : null;
+    static BlockPos selectedRack() {
+        var p = FlightPhotoWeapons.selected();
+        return p != null && LaserPodRackScan.isOpticalSeekerKind(p.kind()) ? p.rackPos() : null;
     }
 
     void open(Minecraft mc) {
@@ -115,10 +115,21 @@ final class FlightPhotoSource {
         return true;
     }
 
+    private boolean sameSeat(Minecraft mc) {
+        return active() && world == mc.level && mc.player != null && mc.player.isAlive() && mc.getConnection() != null
+                && seat == mc.player.getVehicle() && CraftClient.ownsView()
+                && ship == VsPhysics.shipId(VsPhysics.seatedShip(mc.player));
+    }
+
+    /** A deliberate change of rack in T can transfer control. Never adopt another operator's nonce. */
+    boolean reselect(Minecraft mc) {
+        if (!sameSeat(mc) || !(waiting ? EoClientSession.sessionId() == null : owns())) return false;
+        BlockPos next = selectedRack();
+        return rack ? !pos.equals(next) : next != null;
+    }
+
     boolean valid(Minecraft mc, long now) {
-        if (!active() || world != mc.level || mc.player == null || !mc.player.isAlive() || mc.getConnection() == null
-                || seat != mc.player.getVehicle() || !CraftClient.ownsView()
-                || ship != VsPhysics.shipId(VsPhysics.seatedShip(mc.player))) return false;
+        if (!sameSeat(mc)) return false;
         if (waiting) return EoClientSession.sessionId() == null && now - started < TIMEOUT;
         if (!owns() || rack && !pos.equals(selectedRack())) return false;
         return EoClientSession.ready() ? EoClientSession.silenceNanos(now) < TIMEOUT : now - started < TIMEOUT;
