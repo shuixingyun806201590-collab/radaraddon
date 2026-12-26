@@ -35,6 +35,9 @@ import net.minecraftforge.common.util.FakePlayer;
 
 /** One loaded hull, one transient sensor. Scans are staggered. Only verified, visible bodies reach the claw. */
 final class StalkerPerception {
+    private static final EntityTypeTest<net.minecraft.world.entity.Entity,SoldierMob> SOLDIERS =
+            EntityTypeTest.forClass(SoldierMob.class);
+    private final java.util.function.Predicate<SoldierMob> infantry = this::infantry;
     private static final int SCAN = 6, CANDIDATES = 12, MAX_SIGHT = 6, MAX_HULLS = 16;
     private final GroundIfvTarget[] feed = new GroundIfvTarget[CANDIDATES];
     private final ArrayList<SoldierMob> soldiers = new ArrayList<>(24);
@@ -50,12 +53,12 @@ final class StalkerPerception {
 
     Vec3 target;
     LivingEntity prey;
-    UUID marked;
+    UUID marked, tracking;
     boolean bionic;
 
     void update(ServerLevel level, Object ship, Vec3 origin, boolean friendly, StalkerSense s) {
         long id = VsPhysics.shipId(ship);
-        s.visible = s.player = s.heavy = s.frontFire = s.covered = s.isolated = s.priority = false;
+        s.visible = s.player = s.heavy = s.frontFire = s.covered = s.isolated = s.priority = s.infantry = false;
         s.targetId = -1;
         s.range = Double.POSITIVE_INFINITY;
         s.rain = s.storm = s.nukeHaze = 0;
@@ -80,17 +83,20 @@ final class StalkerPerception {
         best = Double.POSITIVE_INFINITY;
         sight = MAX_SIGHT;
         // Refresh all ownership, game mode and line-of-sight permissions even between searches.
-        if (marked!=null && level.getEntity(marked) instanceof LivingEntity live)
+        // A nearer soldier stepping out must not redirect the claw mid-grab. Never keep a stale
+        // position. Range, LOS, side and player protections are tested from scratch each tick.
+        UUID focus=tracking!=null ? tracking : marked;
+        if (focus!=null && level.getEntity(focus) instanceof LivingEntity live)
             body(level,ship,origin,live,null,s);
         if (prey==null && ref != null) {
             GroundIfvTarget fresh = GroundIfvTargets.refresh(level,own,origin,limit,ref);
             if (fresh != null) consider(level,ship,origin,fresh,s);
-        } else if (prey==null && previous != null && !previous.getUUID().equals(marked)) {
+        } else if (prey==null && previous != null && !previous.getUUID().equals(focus)) {
             body(level,ship,origin,previous,null,s);
         } else if (prey==null && previousHull > 0) {
             armor(level,origin,previousHull,null,s);
         }
-        if (scan && (prey==null || !prey.getUUID().equals(marked))) {
+        if (scan && (prey==null || !prey.getUUID().equals(focus))) {
             if (best>=0) best *= .65; // keep a clear contact unless another is substantially closer
             search(level,ship,origin,s);
         }
@@ -99,6 +105,7 @@ final class StalkerPerception {
         s.visible = true;
         s.heavy = hull > 0;
         s.player = prey instanceof ServerPlayer;
+        s.infantry = prey instanceof SoldierMob;
         s.priority = bionic && prey!=null && (prey.getUUID().equals(marked) || BionicSignals.shaken(prey));
         s.targetId = prey != null ? prey.getId() : -2-Math.floorMod(Long.hashCode(hull),Integer.MAX_VALUE-1);
         s.frontFire = s.heavy || facingFire(origin,prey);
@@ -111,6 +118,11 @@ final class StalkerPerception {
         prey = null;
         contact = null;
         hull = 0;
+    }
+
+    private boolean infantry(SoldierMob mob) {
+        return mob.isAlive() && StalkerSensorRules.infantry(bionic,team,mob.side(),
+                !bionic && mob instanceof FriendlySoldier && mob.onFront());
     }
 
     private void search(ServerLevel level, Object ship, Vec3 origin, StalkerSense s) {
@@ -136,9 +148,7 @@ final class StalkerPerception {
         // Limit this second feed to the opposite native side and never reinterpret an arbitrary mob as infantry.
         AABB area = new AABB(origin,origin).inflate(limit);
         soldiers.clear();
-        level.getEntities(EntityTypeTest.forClass(SoldierMob.class),area,
-                mob -> mob.isAlive() && (team ? mob.side()==SoldierSide.ENEMY : mob instanceof FriendlySoldier && mob.onFront()),
-                soldiers,24);
+        level.getEntities(SOLDIERS,area,infantry,soldiers,24);
         int count = soldiers.size();
         for (int i=0; i<count && sight>1; i++) {
             body(level,ship,origin,soldiers.get((infantryCursor+i)%count),null,s);
@@ -163,7 +173,7 @@ final class StalkerPerception {
             }
             armor(level,origin,ref.shipId(),ref,s);
         } else if (ref.entityUuid()!=null && level.getEntity(ref.entityUuid()) instanceof SoldierMob entity) {
-            body(level,ship,origin,entity,ref,s);
+            body(level,ship,origin,entity,bionic ? null : ref,s);
         }
     }
 
@@ -207,6 +217,14 @@ final class StalkerPerception {
         ServerPlayer commander = owner==null ? null : level.getServer().getPlayerList().getPlayer(owner);
         if (owner!=null && (owner.equals(entity.getUUID()) || commander!=null && commander.isAlliedTo(entity)
                 || entity instanceof FriendlySoldier soldier && owner.equals(soldier.owner()))) return false;
+        // The native S50 infantry search does not require an IFV vehicle lease. Preserve the
+        // employer's IFF veto for regular squads. A trench platoon has no player employer.
+        if (!friendly && entity instanceof FriendlySoldier unit && !unit.onFront()
+                && unit.owner()!=null && StalkerCore.bound(own)!=null) {
+            ServerPlayer leader=level.getServer().getPlayerList().getPlayer(unit.owner());
+            if (leader!=null && leader.serverLevel()==level && (TaovAllyIff.isFriendlyPlayer(level,own,leader)
+                    || commander!=null && commander.isAlliedTo(leader))) return false;
+        }
         boolean protectedBody = player!=null && (!survival(level,player) || TaovAllyIff.isFriendlyPlayer(level,own,player));
         boolean mayHarm = player==null || owner==null || commander!=null && commander.serverLevel()==level
                 && commander.isAlive() && !commander.isSpectator() && commander.canHarmPlayer(player);

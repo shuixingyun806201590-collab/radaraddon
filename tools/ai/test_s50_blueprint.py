@@ -190,6 +190,7 @@ def parse_limbs(ground):
 def check_capture(ground, boxes):
     """Mirror LimbAssembler.glued's six-neighbour search within each captured segment's slices."""
     moved, counts = set(), Counter()
+    spars = []
     parts = parse_limbs(ground)
     assert len(parts) == 5
     for (base, (facing, _)), (hinges, tip, segments) in zip(BASES.items(), parts):
@@ -225,6 +226,9 @@ def check_capture(ground, boxes):
             assert not taken.intersection(moved)
             moved.update(taken)
             counts[base] += len(taken)
+            if dx and j < 2:
+                anchor = (base[0]+first+1, base[1], base[2])
+                spars.append([tuple(v-u for u,v in zip(anchor,p)) for p in sorted(taken)])
             if not dx:
                 assert len(taken) == [20, 16, 40][j]
     assert sorted(counts.values()) == [76, 76, 76, 76, 180]
@@ -232,6 +236,18 @@ def check_capture(ground, boxes):
     assert len(hull) == 756 and {CORE, CENTER, MANAGER, *BASES} <= hull
     assert not any(all(b[i] <= p[i] < b[i+3] for i in range(3)) for b in boxes for p in hull)
     assert tuple(map(min, zip(*hull))) == (-26, -4, -5) and tuple(map(max, zip(*hull))) == (-9, 3, 5)
+    socket = next(p for p, (facing, _) in BASES.items() if facing == 'east')
+    payload = []
+    for cells in [[tuple(v-u for u,v in zip(socket,p)) for p in sorted(hull)], *spars]:
+        payload.append(str(len(cells)))
+        payload.extend('%d %d %d' % p for p in cells)
+    with tempfile.TemporaryDirectory(prefix='s50-socket-') as out:
+        subprocess.run(['javac', '-J-XX:ActiveProcessorCount=2', '-J-Xmx192m', '-encoding', 'UTF-8', '-proc:none',
+                        '-sourcepath', str(ROOT / 'src/main/java'), '-d', out,
+                        str(ROOT / 'tools/ai/limb/S50SocketTest.java')], check=True)
+        subprocess.run(['java', '-XX:ActiveProcessorCount=2', '-Xmx128m', '-cp', out,
+                        'com.yourname.radaraddon.limb.S50SocketTest', 'hull'], check=True,
+                       text=True, input='\n'.join(payload))
 
 
 def main():

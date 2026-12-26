@@ -791,7 +791,13 @@ public final class LimbTentacle {
             }
             motion.pose.geometry(f2,h,gripRest);
             var samples=shape.update(f2,h,be.boundParts(),motion.radius);
-            field.begin(level,ship,pos,reach,motion.pose.point[0]);
+            boolean socket=shape.squarePair() && S50TailSocket.matches(f2,h);
+            if (socket) {
+                var owner=StalkerCore.bound(VsPhysics.shipId(ship));
+                socket=owner!=null && owner.position().offset(5,2,0).equals(pos);
+            }
+            motion.socket=socket;
+            field.begin(level,ship,pos,reach,motion.pose,socket);
             boolean p1On=LimbTentacleConfig.p1();
             double[][] others=null;
             if (p1On) {

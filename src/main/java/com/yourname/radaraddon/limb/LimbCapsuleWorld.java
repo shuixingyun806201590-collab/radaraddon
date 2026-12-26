@@ -21,8 +21,13 @@ final class LimbCapsuleWorld implements LimbCapsuleField {
     private ServerLevel level;
     private LimbCapsuleTiles tiles;
     private long base;
+    private S50TailSocket socket;
+    private LimbCapsulePose seated;
 
-    void begin(ServerLevel level, Object ship, BlockPos pos, double reach, double[] root) {
+    void begin(ServerLevel level, Object ship, BlockPos pos, double reach, LimbCapsulePose pose,boolean inSocket) {
+        seated=inSocket ? pose : null;
+        if (inSocket && socket==null) socket=new S50TailSocket();
+        double[] root=pose.point[0];
         this.level = level;
         base = pos.asLong();
         tiles = CACHE.get();
@@ -100,6 +105,8 @@ final class LimbCapsuleWorld implements LimbCapsuleField {
     }
 
     private void query(double[] m, double[] a, double[] b, double radius, double margin, boolean fixed, double[] hit) {
+        int spar=m!=own || seated==null ? -1 : a==seated.point[0] ? 0 : a==seated.point[1] ? 1 : -1;
+        if (spar>=0) socket.prepare(seated,spar);
         double ax = project(m,0,a), ay = project(m,1,a), az = project(m,2,a);
         double bx = project(m,0,b), by = project(m,1,b), bz = project(m,2,b);
         double r = radius*m[12], pad = r + margin*m[12] + .5; // tall wall/fence shapes
@@ -118,7 +125,7 @@ final class LimbCapsuleWorld implements LimbCapsuleField {
                 int first = range>>8, end = first+(range&127);
                 // Merge only exact rectangular runs of full cubes. Do not introduce phantom
                 // faces in doorways, on slabs or where we must exclude the base itself.
-                if ((range&128)!=0 && (m!=own || (BlockPos.getX(base)&~3)!=x
+                if (spar<0 && (range&128)!=0 && (m!=own || (BlockPos.getX(base)&~3)!=x
                         || (BlockPos.getY(base)&~3)!=y || (BlockPos.getZ(base)&~3)!=z)) {
                     long lo = tiles.positions[first], hi = tiles.positions[end-1];
                     box.test(ax,ay,az,bx,by,bz,r,BlockPos.getX(lo),BlockPos.getY(lo),BlockPos.getZ(lo),
@@ -129,6 +136,15 @@ final class LimbCapsuleWorld implements LimbCapsuleField {
                     long key = tiles.positions[j];
                     if (m==own && key==base) continue;
                     int px = BlockPos.getX(key), py = BlockPos.getY(key), pz = BlockPos.getZ(key);
+                    if (spar>=0) {
+                        int sx=px-BlockPos.getX(base), sy=py-BlockPos.getY(base), sz=pz-BlockPos.getZ(base);
+                        if (S50TailSocket.slot(sx,sy,sz)) {
+                            for (AABB shape:tiles.shapes[j])
+                                socket.test(sx+shape.minX,sy+shape.minY,sz+shape.minZ,
+                                        sx+shape.maxX,sy+shape.maxY,sz+shape.maxZ,result);
+                            continue;
+                        }
+                    }
                     for (AABB shape : tiles.shapes[j]) {
                         box.test(ax,ay,az,bx,by,bz,r,px+shape.minX,py+shape.minY,pz+shape.minZ,
                                 px+shape.maxX,py+shape.maxY,pz+shape.maxZ,fixed,result);

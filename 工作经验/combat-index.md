@@ -56,6 +56,6 @@
 - [跨城、转向、测试车身份与旧残骸](lessons/region-march.md)
 - [VSafe 施力计时冲突](lessons/vs-inducer-vsafe.md)
 - [腿型轮廓、步态直操、VS 预览、按键冲突、多人分工和四节以上关节](lessons/limb-studio.md)
-- [斜装四足、触手滑移、S50 装配、跳杀及仿生步兵](lessons/limb-bio.md)
+- [斜装四足、触手滑移、S50 装配、尾爪卡槽、跳杀及仿生步兵](lessons/limb-bio.md)
 - [机械肢存档、跑跳、自动攻击、街区跨障与驾驶松键](lessons/limb-drive.md)
 - [触手反馈、悬吊、VS 抓取、铰链限位与移动俯瞄、光矛轴线与扫掠、光矛末段](lessons/limb-claw.md)

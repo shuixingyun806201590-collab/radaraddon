@@ -11,6 +11,8 @@ public final class StalkerSense {
     public boolean visible, player, heavy, frontFire, covered, isolated, tailLost;
     /** A visible, eligible person marked by the spotter or shaken by the landing. */
     public boolean priority;
+    /** Only the TAOV S50 can reach into a formation. A generic test rig still waits for an isolated target. */
+    public boolean s50, infantry, supporting;
     /** busy includes an in-flight strike. missed is the one-tick negative acknowledgement. */
     public boolean busy, missed;
     public double health = 1, range = Double.POSITIVE_INFINITY, reach, rain, storm, nukeHaze;

@@ -13,7 +13,7 @@ final class LimbJointMotion {
     private long last=Long.MIN_VALUE;
     private int constrained;
     private boolean crowded;
-    boolean contactTip;
+    boolean contactTip,socket;
     private final double[] knuckle=new double[3], tipHit=new double[5];
 
     LimbJointMotion(int joints) {
@@ -141,6 +141,14 @@ final class LimbJointMotion {
                     if (hit[0]<gap[j]-EPS) { collision=j; break; }
                 }
                 if (collision<0) continue;
+                // Centred in a zero-play channel, projecting out of either wall pushes
+                // into the opposite one. Drop the yaw component and re-sweep the lift.
+                if (socket && pass<3 && collision==0 && Math.abs(hit[3])>.9999
+                        && Math.abs(angle[1])<1e-6 && next[1]!=angle[1]) {
+                    next[1]=angle[1];
+                    retry=true;
+                    break;
+                }
                 contact=true;
                 double norm=jacobian(collision);
                 if (pass==3 || norm<1e-10) {
