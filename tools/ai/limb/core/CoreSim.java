@@ -326,8 +326,10 @@ public class CoreSim {
 		boolean lost = false, lyingEnd = false, restored = false;
 		double resumeAt = Double.NaN;
 		double leap = s50 ? Double.parseDouble(System.getProperty("leap", "0")) : 0;
+		double pitchDeg = s50 ? Double.parseDouble(System.getProperty("pitchDeg", "0")) : 0;
 		S50Flight flight = null;
 		double landedAt = Double.NaN, recoveredAt=Double.NaN, peakForce = 0, chargeDepth=0, impactDepth=0;
+		double powered=0, descent=0, takeoffSpeed=0, contactSpeed=0;
 		double repairAt = Double.parseDouble(System.getProperty("repairAt", "Infinity"));
 		int steps = (int) Math.round(secs / DT);
 		for (int step = 0; step <= steps; step++) {
@@ -352,7 +354,8 @@ public class CoreSim {
 				int lag = lagJit > 0 ? rnd.nextInt(lagJit + 1) : 0;
 				CoreState seen = hist[Math.min(hist.length - 1, lag)];
 				if (mounts != null) {
-					cmd.low = Boolean.getBoolean("low");
+					cmd.pitchDeg=pitchDeg;
+					cmd.low = Boolean.getBoolean("low") || pitchDeg<0;
 					if (Double.isNaN(resumeAt) && plan.recoverTripod(seen, ground, hull)) resumeAt = t + 1;
 					if (hull.lastUsed < 2 || t < resumeAt || plan.lying()) {
 						cmd.speed = cmd.side = cmd.turn = 0;
@@ -362,8 +365,11 @@ public class CoreSim {
 				if (leap > 0) {
 					if (t>=landedAt+.75 && !Double.isFinite(recoveredAt) && plan.jump==CorePlanner.JUMP_NONE
 							&& hull.lastUsed>=2 && seen.tilt()<12 && Math.abs(seen.v[1])<1) recoveredAt=t;
-					cmd.low = cmd.compress = t >= .6 && t < 2 || Double.isFinite(landedAt) && !Double.isFinite(recoveredAt);
-					if (t >= .6 && t < 2) chargeDepth=Math.max(chargeDepth,plan.h0-s.p[1]);
+					cmd.low = cmd.compress = !Boolean.getBoolean("noCharge") && (t >= 1.4 && t < 2 || t < landedAt+.25);
+					cmd.chargeX=cmd.compress ? -1 : 0;
+					if (t>=.6) cmd.pitchDeg=0;
+					else cmd.low |= pitchDeg<0;
+					if (t >= 1.4 && t <= 2) chargeDepth=Math.max(chargeDepth,plan.h0-s.p[1]);
 					if (t >= 2 && flight == null) {
 						double x=start[0]-leap+9, floor=groundAt(x,start[2]);
 						flight=S50Flight.start(t, seen.p[1], plan.h0, leap, x, floor+plan.h0, start[2]);
@@ -453,6 +459,18 @@ public class CoreSim {
 			}
 			double[] F = {hull.glideX, hull.launchForce - mass * G, hull.glideZ}, tau = {0, 0, 0};
 			peakForce = Math.max(peakForce, Math.hypot(Math.hypot(hull.glideX,hull.glideZ),hull.launchForce)/(mass*G));
+			if (tg.flight!=null && Boolean.getBoolean("verifyLeap")) {
+				if (hull.lastUsed>0 && contactSpeed==0) contactSpeed=-s.v[1];
+				if (hull.launchForce>0 && t-flight.start()<.3) {
+					powered+=DT;
+					takeoffSpeed=Math.hypot(s.v[0],s.v[2]);
+				}
+				if (s.v[1]<-.5 && s.p[1]-flight.y()>5 && t-flight.start()>.3) {
+					descent+=DT;
+					double g=1-hull.launchForce/(mass*G);
+					if (g<2 || g>2.2) throw new AssertionError("Descent "+g+"g");
+				}
+			}
 			for (int i = 0; i < n; i++) {
 				double[] at = hull.lastAt[i];
 				if (at == null || forces[i][1] == 0 && forces[i][0] == 0 && forces[i][2] == 0) continue;
@@ -580,17 +598,25 @@ public class CoreSim {
 			if (!(s.p[1] > -50) || !Double.isFinite(s.p[1])) break;
 		}
 		lyingEnd = plan.lying;
+		if (leap==0 && pitchDeg<0) {
+			double pitch=Math.toDegrees(Math.asin(s.dirToWorld(dir)[1]));
+			System.out.printf(java.util.Locale.ROOT,"S50 pitch %.2f low %.2f support %d%n",pitch,plan.h0-s.p[1],hull.lastUsed);
+			if (Math.abs(pitch-Math.max(-16,pitchDeg))>1 || hull.lastUsed<3 || plan.h0-s.p[1]<1)
+				throw new AssertionError("Aim pose lost alignment");
+		}
 		if (leap>0 && flight!=null) {
 			double miss = Math.hypot(flight.x()-s.p[0], flight.z()-s.p[2]);
-			System.out.printf(java.util.Locale.ROOT,"Leap D %.1f goal %.2f max %.2f touchdown %.3f miss %.2f force %.2fg crouch %.2f/%.2f recover %.2fs%n",
-					leap, flight.apex()-standY, wMaxY-standY, landedAt, miss, peakForce, chargeDepth, impactDepth, recoveredAt-landedAt);
-			if (Boolean.getBoolean("verifyLeap") && (!Double.isFinite(landedAt) || miss>2 || peakForce>3 ||
+			System.out.printf(java.util.Locale.ROOT,"Leap D %.1f goal %.2f max %.2f touchdown %.3f miss %.2f force %.2fg crouch %.2f/%.2f recover %.2fs push %.3fs fall %.2fs contact %.2f%n",
+					leap, flight.apex()-standY, wMaxY-standY, landedAt, miss, peakForce, chargeDepth, impactDepth, recoveredAt-landedAt,powered,descent,contactSpeed);
+			if (Boolean.getBoolean("verifyLeap") && (!Double.isFinite(landedAt) || miss>2 || peakForce>61 ||
+					powered<.10 || powered>.14 || takeoffSpeed<1 || descent<1 || contactSpeed<7 || contactSpeed>13 ||
 					Math.abs(wMaxY-flight.apex())>1 || s.tilt()>5 || plan.jump!=CorePlanner.JUMP_NONE ||
-					chargeDepth<1 || impactDepth<.5 || Math.abs(s.p[1]-flight.y())>1 ||
-					!Double.isFinite(recoveredAt) || recoveredAt-landedAt>.91))
+					chargeDepth<legs[0].standH*.22 || chargeDepth>legs[0].standH*.30 ||
+					impactDepth<1.5 || impactDepth>3 || Math.abs(s.p[1]-flight.y())>1 ||
+					!Double.isFinite(recoveredAt) || recoveredAt-landedAt<.75 || recoveredAt-landedAt>1.75))
 				throw new AssertionError("S50 leap did not settle");
 			if (Boolean.getBoolean("rejectLeap") && (peakForce>0 || Double.isFinite(landedAt)))
-				throw new AssertionError("Unowned command applied S50 guidance");
+				throw new AssertionError("Unauthorized or uncharged S50 guidance");
 		}
 		double[] dw = s.dirToWorld(dir);
 		double prog = (s.p[0] - start[0]) * dir[0] + (s.p[2] - start[2]) * dir[2];

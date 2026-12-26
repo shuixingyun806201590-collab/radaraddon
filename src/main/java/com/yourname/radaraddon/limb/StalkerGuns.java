@@ -32,6 +32,7 @@ final class StalkerGuns {
     private final int[] cursor=new int[3];
     private final Vec3[] localTargets=new Vec3[24];
     private final StalkerGunLine sight=new StalkerGunLine();
+    private long lowerUntil=Long.MIN_VALUE;
 
     StalkerGuns(BlockPos core) {
         this.core=core.immutable();
@@ -39,9 +40,13 @@ final class StalkerGuns {
     }
 
     void stop() {
+        lowerUntil=Long.MIN_VALUE;
         java.util.Arrays.fill(cursor,0);
         // Ammo, reload timing, last shot and player controls all belong to the real BE.
     }
+
+    // Allow for the staggered firing clocks. Only the bow gun benefits from pitching the hull forward.
+    boolean needsDepression(long now) { return now<=lowerUntil; }
 
     void tick(ServerLevel level,Object ship,boolean friendly,StalkerGunTargets targets) {
         long id=VsPhysics.shipId(ship);
@@ -82,11 +87,17 @@ final class StalkerGuns {
                 }
                 if (local==null) continue;
                 Vec3 delta=local.subtract(origin);
-                if (!StalkerGunAim.possible(delta.x,delta.y,delta.z,delta.x*face.getStepX()+delta.z*face.getStepZ())
-                        || !targets.allowed(target)) continue;
+                double forward=delta.x*face.getStepX()+delta.z*face.getStepZ();
+                if (!StalkerGunAim.possible(delta.x,delta.y,delta.z,forward)) {
+                    // A very steep shot falls outside even the lead search. Do not spend a ray slot on it.
+                    if (i==0 && StalkerGunAim.belowArc(delta.horizontalDistanceSqr(),delta.y,forward)
+                            && targets.allowed(target)) lowerUntil=now+6;
+                    continue;
+                }
+                if (!targets.allowed(target)) continue;
                 if (!priority || c>0) cursor[i]=index+1;
                 tried++;
-                if (fire(level,ship,id,p,be,gun,face,center,targets,target,now)) {
+                if (fire(level,ship,id,p,be,gun,face,center,targets,target,now,i==0)) {
                     cursor[i]=index;
                     break;
                 }
@@ -106,7 +117,7 @@ final class StalkerGuns {
     }
 
     private boolean fire(ServerLevel level,Object ship,long id,BlockPos p,BlockEntity be,BreadHmgGun gun,Direction face,
-                         Vec3 center,StalkerGunTargets targets,LivingEntity target,long now) {
+                         Vec3 center,StalkerGunTargets targets,LivingEntity target,long now,boolean bow) {
         Vec3 at=target.getBoundingBox().getCenter(), motion=target.getDeltaMovement();
         Vec3 dir=at.subtract(center).normalize();
         if (!finite(motion) || !finite(dir)) return false;
@@ -130,6 +141,7 @@ final class StalkerGuns {
                 dir=mc(StalkerGunAim.correct(v(axis),shot.direction(),shot.ticks()*BreadHmgCbcRound.SPEED,arm));
                 continue;
             }
+            if (bow && StalkerGunAim.needsDepression(aim[0],aim[1])) lowerUntil=now+6;
             if (!(dot>=MIN_DOT) || !StalkerGunAim.inside(aim[0],aim[1])) return false;
             Vec3 start=center.lerp(muzzle,StalkerGunAim.exit(face.toYRot(),aim[0],aim[1]));
             Vec3 launch=axis.scale(BreadHmgCbcRound.SPEED).add(own);

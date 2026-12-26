@@ -124,42 +124,60 @@ public final class S50SocketTest implements LimbCapsuleField {
     }
 
     private void lift() {
-        double[] goal=new double[3], comfort=new double[30];
-        for (int j=0;j<15;j++) comfort[2*j]=j<5?15:j>=10?-17:0;
-        var ik=new LimbTentacleIK2();
+        double[] goal=new double[3];
+        var slide=new LimbSlide();
+        slide.configure(new byte[]{0,0,1,1,1,1,1,1,1,1,1,1,1,1});
+        var dive=new S50Claw();
+        double[] target={-19.5,-8.5,4.5};
+        int caught=-1;
         int raised=-1;
         double low=100,high=-100,front=100;
         for (int i=0;i<300;i++) {
             double wave=i*.05*.17*2*Math.PI;
             if (raised<0) {
-                idle(motion.desired,wave);
-                // In a real world P1 may request a shallow root while the tip already rises.
-                motion.desired[0]=3;
-                motion.desired[1]=8;
-                S50TailSocket.lift(motion.desired);
+                S50TailSocket.watch(h,rest,values,motion.desired,null,null,null,null);
+            } else if (i<200) {
+                StalkerBrain.watch(goal,42.45,wave,4,7);
+                S50TailSocket.watch(h,rest,values,motion.desired,goal,null,null,null);
+            } else {
+                slide.apply(slide.targets(6,6));
+                var extended=slide.geometry(h);
+                var reach=rest.clone();
+                reach[0]+=slide.extension();
+                motion.pose.geometry(3,extended,reach);
+                var grip=LimbTentacleIK.forward(3,extended,values,reach,null,null);
+                if (S50Claw.captures(grip[0]-target[0],grip[1]-target[1],grip[2]-target[2],.6,1.8)) {
+                    caught=i;
+                    break;
+                }
+                check(dive.advance(grip[0],grip[1],grip[2],target[0],target[1],target[2],S50Claw.apex(.5,target[1],54.45)),
+                        "blocked above hull "+i+" "+Arrays.toString(grip));
+                goal[0]=dive.x;goal[1]=dive.y;goal[2]=dive.z;
+                S50TailSocket.track(extended,reach,values,motion.desired,goal,
+                        dive.descending()?new double[]{0,-1,0}:null,null,null,null);
+                values=motion.step(i,extended,values,LimbJointMotion.TRACK,dive.diving()?270:150,1,1,this,null).clone();
+                motion.pose.solve(values);
             }
-            else {
-                if (i<200) StalkerBrain.watch(goal,42.45,wave,4,7);
-                else { goal[0]=-12; goal[1]=10; goal[2]=2; }
-                ik.motion(3,h,rest,motion.desired,goal,null,null,null,comfort,null,false,false,false,true);
-            }
-            step(i,raised<0?LimbJointMotion.IDLE:LimbJointMotion.TRACK);
+            if (i<200) step(i,raised<0?LimbJointMotion.IDLE:LimbJointMotion.TRACK);
             if (raised<0) {
                 check(values[0]<11.5,"housing clearance");
                 if (StalkerBrain.lifted(false,values[0],values[2])) raised=i;
             }
             double[] tip=motion.pose.point[15];
-            if (i>50 && i<200) { low=Math.min(low,tip[2]); high=Math.max(high,tip[2]); }
+            if (i>50 && i<200) {
+                check(tip[0]<0 && tip[1]>8,"watch lost curvature "+Arrays.toString(tip));
+                low=Math.min(low,tip[2]); high=Math.max(high,tip[2]);
+            }
             if (i>=200) front=Math.min(front,tip[0]);
             for (int j=0;j<2;j++) {
                 nearest(motion.pose.point[j],motion.pose.point[j+1],motion.radius[j],.28,sample);
                 check(sample[0]>-1.e-5,"penetration tick "+i+" joint "+j+" "+Arrays.toString(sample));
             }
         }
-        System.out.println("lift="+raised+" watch z="+low+".."+high+" forward x="+front);
+        System.out.println("lift="+raised+" watch z="+low+".."+high+" forward x="+front+" caught after "+(caught-200));
         check(raised>0 && raised<16,"did not clear mount");
         check(high-low>5,"no watch movement");
-        check(front<0,"cannot point forward");
+        check(front<0 && caught>200 && dive.diving(),"cannot reach the front soldier");
     }
 
     public static void main(String[] args) {
@@ -174,8 +192,7 @@ public final class S50SocketTest implements LimbCapsuleField {
         for (int i=0;i<24;i++) {
             old.idle(old.motion.desired,i*.05*.17*2*Math.PI);
             old.step(i,LimbJointMotion.IDLE);
-            roof.idle(roof.motion.desired,i*.05*.17*2*Math.PI);
-            S50TailSocket.lift(roof.motion.desired);
+            S50TailSocket.watch(roof.h,roof.rest,roof.values,roof.motion.desired,null,null,null,null);
             roof.step(i,LimbJointMotion.IDLE);
             check(roof.values[0]<9,"external ceiling bypass");
             roof.nearest(roof.motion.pose.point[0],roof.motion.pose.point[1],roof.motion.radius[0],.28,roof.sample);

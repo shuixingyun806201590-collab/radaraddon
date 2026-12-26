@@ -43,7 +43,25 @@ public final class CraneRigFollow {
 	private static double sumServer, sumClient;
 	private static double pace = BIAS;
 
-	private CraneRigServo shadow;
+	/** Measured world motion of the base. A vertical leap or a full chunk transition
+     * invalidates old render positions for every part, including non-ticking sections. */
+    public static boolean rapid(long gap,double dx,double dy,double dz,boolean crossed) {
+        return gap!=1 || crossed || Math.abs(dy)>.48 || dx*dx+dy*dy+dz*dz>1.44;
+    }
+
+    /** Only consecutive confirmed outliers count. Unloaded or unverified bases pass a negative reach. */
+    public static int drift(int prior,double distanceSquared,double reach) {
+        double limit=reach+12;
+        return reach>=0 && distanceSquared>limit*limit ? prior+1 : 0;
+    }
+
+    /** The ordinary first validation is at tick 20. A VMod copy may still be
+     * waiting for its original UUID to be remapped at the new base. */
+    public static boolean unclaimed(int loadedTicks,boolean pendingCopy) {
+        return loadedTicks>=(pendingCopy ? 100 : 20);
+    }
+
+    private CraneRigServo shadow;
 	private int wait;
 
 	/**

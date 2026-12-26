@@ -144,6 +144,13 @@ public final class LimbTentacleIK {
 	 */
 	public static double solve(int facing2d, int[][] hinges, double[] gripRest, double[] values, double[] target, double[] approach, double[][][] cells,
 			LimbTentacleSolid solid, int rounds, LimbIkPosture posture) {
+        return solveFree(facing2d,hinges,gripRest,values,target,approach,cells,solid,rounds,posture,0);
+    }
+
+    /** A keyed mounting shaft is part of the forward transform but cannot contribute
+     * virtual motion to the Jacobian. All ordinary arms solve from joint zero. */
+    static double solveFree(int facing2d,int[][] hinges,double[] gripRest,double[] values,double[] target,
+            double[] approach,double[][][] cells,LimbTentacleSolid solid,int rounds,LimbIkPosture posture,int first) {
 		int n = hinges.length;
 		if (n == 0 || values.length < 2 * n || !finite(target)) {
 			return Double.POSITIVE_INFINITY;
@@ -202,7 +209,7 @@ public final class LimbTentacleIK {
 			if (el < 1.0e-3 && eo < 1.0e-3 && nh == 0 && nsp == 0 && (z == null || maxAbs(z) < 1.0e-4)) {
 				break;
 			}
-			for (int j = 0; j < n && !clean; j++) {
+			for (int j = first; j < n && !clean; j++) {
 				double[] rp = {tip[0] - w[j][0], tip[1] - w[j][1], tip[2] - w[j][2]};
 				// pitch: +d turns the subtree about right; yaw: +d turns it about -up (Q = pre · R(up, -yaw) · R(right, pitch))
 				column(jac, 2 * j, right[j], rp, m0);
@@ -230,7 +237,8 @@ public final class LimbTentacleIK {
 				}
 				e[row] = W_AVOID * Math.min(AVOID_STEP, h[8] + AVOID_GAP);
 			}
-			double[] y = dampedSolve(jac, e, m, 2 * n, DAMP);
+			if (first>0) for (int i=mt;i<m;i++) java.util.Arrays.fill(jac[i],0,2*first,0);
+            double[] y = dampedSolve(jac, e, m, 2 * n, DAMP);
 			if (y == null) {
 				break;
 			}
@@ -257,7 +265,7 @@ public final class LimbTentacleIK {
 					}
 				}
 			}
-			for (int k = 0; k < 2 * n; k++) {
+			for (int k = 2*first; k < 2 * n; k++) {
 				double dk = ns == null ? 0.0 : ns[k];
 				for (int i = 0; i < m; i++) {
 					dk += jac[i][k] * y[i];

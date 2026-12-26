@@ -97,6 +97,8 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 	static final double REBIND_REACH = 16.0;
 
 	private final List<UUID> parts = new ArrayList<>();
+    private final com.yourname.radaraddon.crane.rig.CranePartMotion partMotion=
+            new com.yourname.radaraddon.crane.rig.CranePartMotion();
 	private int[][] hinges = new int[0][];
     private float mountYawDeg;
 
@@ -769,11 +771,30 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		return !tentacle();
 	}
 
+    public boolean listsPart(UUID id) {
+        if (!assembled || isRemoved()) return false;
+        int i=parts.indexOf(id);
+        return i>=0 && !(i<out.length && out[i]);
+    }
+
+    /** Maximum reach of the anchor chain including every slide at full extension. */
+    public double partReach() {
+        double reach=slide.sections, x=.5,y=.5,z=.5;
+        int facing=facing().get2DDataValue();
+        for (int[] hinge:hinges) {
+            double[] p=LimbKinematics.pivot(facing,hinge);
+            double dx=p[0]-x,dy=p[1]-y,dz=p[2]-z;
+            reach+=Math.sqrt(dx*dx+dy*dy+dz*dz);
+            x=p[0];y=p[1];z=p[2];
+        }
+        return reach+1;
+    }
+
 	@Override
 	public boolean bindPart(CranePartEntity part) {
 		if (!assembled || part.level()!=level || !worldPosition.equals(part.owner())) return false;
 		UUID id=part.getUUID();
-		if (!parts.contains(id)) return false;
+		if (!listsPart(id)) return false;
 		part.markLimb();
 		if (current(id)!=part) {
 			bound.put(id,new WeakReference<>(part));
@@ -1696,26 +1717,21 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
             }
         }
         double[][] pose = LimbKinematics.solve(facing().get2DDataValue(), slide.geometry(hinges), s.values());
+        boolean resync=partMotion.resync(level,worldPosition) || jumping;
         if (!client && level.getGameTime() % LimbPartChunks.EVERY == 0L) {
 			// LB-2: the chunks the parts stand in load with the base (on a ship VS loads only the ship chunks with blocks)
 			LimbPartChunks.keep((ServerLevel) level, worldPosition, pose, LimbKinematics.rest(facing().get2DDataValue(), hinges));
 		}
-		rebind(pose);
+		rebind(pose,resync);
 		for (int i = 0; i < parts.size() && i < pose.length; i++) {
 			WeakReference<CranePartEntity> ref = bound.get(parts.get(i));
 			CranePartEntity e = ref == null ? null : ref.get();
 			if (e != null && e.isAlive()) {
 				double[] p = pose[i];
-				if (!worldPosition.equals(e.owner()) || e.level()!=level) continue;
+				if (!worldPosition.equals(e.owner()) || e.level()!=level || i<out.length && out[i]) continue;
 				Vec3 at=Vec3.atLowerCornerOf(worldPosition).add(p[0],p[1],p[2]);
 				double[] rotation={p[3],p[4],p[5],p[6]};
-				if (snapNext.remove(parts.get(i))) {
-					e.snapPose(at,rotation);
-					e.setOldPosAndRot();
-				} else {
-					e.beforePose();
-					e.setPose(at,rotation);
-                }
+				e.followPose(at,rotation,snapNext.remove(parts.get(i)) || resync);
                 if (!client && lance && i==parts.size()-1) emitter.tick((ServerLevel)level,this,e);
 			}
 		}
@@ -1760,8 +1776,9 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 	 * has not loaded does not tick (a client gets only the ship chunks VS sends) - the base looks such a part up itself:
 	 * the server by UUID, the client near where the part should be.
 	 */
-	private void rebind(double[][] pose) {
-		if (level == null || level.getGameTime() % REBIND_TICKS != 0L) {
+	private void rebind(double[][] pose,boolean force) {
+        boolean scheduled=level!=null && level.getGameTime()%REBIND_TICKS==0;
+		if (level==null || !scheduled && !force) {
 			return;
 		}
 		for (int i = 0; i < parts.size() && i < pose.length; i++) {
@@ -1787,7 +1804,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 				}
 			}
 			if (found!=null && worldPosition.equals(found.owner())) bindPart(found);
-			else if (level instanceof ServerLevel sl && !(i<out.length && out[i]) && damage.usable()) {
+			else if (scheduled && level instanceof ServerLevel sl && !(i<out.length && out[i]) && damage.usable()) {
 				if (recovery.containsKey(id)) recover(sl,i,pose[i]);
 				else if (missingTicks.merge(id,REBIND_TICKS,Integer::sum)==60)
 					LOG.warn("[limb-load] no saved geometry base={} row={} uuid={} foundOwner={}",worldPosition,i,id,found==null?null:found.owner());

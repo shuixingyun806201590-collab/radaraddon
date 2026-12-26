@@ -17,7 +17,7 @@ import rbasamoyai.createbigcannons.munitions.autocannon.AbstractAutocannonProjec
 
 /**
  * BREAD-HMG-2 (user 11-23, option B): the heavy machine gun fires real CBC autocannon rounds, as the gun pod does (GP-1,
- * {@code rcws/GunPodCbc}). Flight, damage, penetration, block breaking and tracer are CBC's. Before a round is made, one
+ * {@code rcws/GunPodCbc}). CBC owns flight, blocks and tracer. BreadHmgImpact resolves the first living hit. One
  * voxel check along the line through the launching ship's own hull: if the hull is in the way the shot is refused (no round,
  * no ammunition spent). Stamps the shooter and the host ship like the gun pod. Top-level class.
  */
@@ -27,6 +27,7 @@ public final class BreadHmgCbcRound {
 	/** Muzzle speed, blocks / tick (the bread procedure's 8). */
 	public static final float SPEED = 8.0F;
 	static final float SPREAD = 0.4F;
+	static final float INFANTRY_SPREAD = 0.20F;
 	/** Ticks a round lives (8 blocks / tick -> about 800 blocks). */
 	public static final int LIFE = 100;
 	/** The round is made this far in front of the muzzle point. */
@@ -60,8 +61,10 @@ public final class BreadHmgCbcRound {
 		}
 		Vec3 spawn = from.add(u.scale(SPAWN_AHEAD));
 		round.setPos(spawn.x, spawn.y, spawn.z);
-		round.shoot(u.x, u.y, u.z, SPEED, SPREAD);
+		round.shoot(u.x, u.y, u.z, SPEED, target!=null && target.distanceToSqr(from)<=24*24 ? INFANTRY_SPREAD : SPREAD);
 		if (ship != null) {
+			// A depressed barrel can just clear the deck. Check the rolled spread in the ship's frame too.
+			if (hullInLine(level,ownShip,ship,spawn,round.getDeltaMovement().normalize())) return Result.BLOCKED;
 			Vec3 mps = VsPhysics.pointVelocity(ship, from);
 			if (mps != null && Double.isFinite(mps.x) && Double.isFinite(mps.y) && Double.isFinite(mps.z)) {
 				round.setDeltaMovement(round.getDeltaMovement().add(mps.scale(1.0 / 20.0)));
@@ -70,9 +73,10 @@ public final class BreadHmgCbcRound {
 		round.setLifetime(LIFE);
 		round.setTracer(true);
 		if (owner != null) round.setOwner(owner);
-		if (ownShip != 0L) round.getPersistentData().putLong(LaunchIdentity.NBT_HOST_SHIP, ownShip);
+		round.getPersistentData().putLong(LaunchIdentity.NBT_HOST_SHIP, ownShip);
 		if (target!=null && !com.yourname.radaraddon.limb.StalkerShot.authorize(level,ownShip,round,target))
             return Result.BLOCKED;
+        if (!BreadHmgImpact.mark(level,round,ownShip,owner)) return Result.BLOCKED;
         return level.addFreshEntity(round) ? Result.FIRED : Result.NO_ROUND;
 	}
 

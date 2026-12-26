@@ -51,21 +51,26 @@ public final class StalkerGunAimTest {
     }
 
     public static void main(String[] args) {
-        check(StalkerGunAim.inside(-60,-15) && StalkerGunAim.inside(60,40),"native arc edges");
+        check(StalkerGunAim.inside(-60,-32) && StalkerGunAim.inside(60,40),"native arc edges");
         check(!StalkerGunAim.inside(60.001,0) && !StalkerGunAim.inside(-60.001,0),"yaw stop");
-        check(!StalkerGunAim.inside(0,40.001) && !StalkerGunAim.inside(0,-15.001),"pitch stop");
+        check(!StalkerGunAim.inside(0,40.001) && !StalkerGunAim.inside(0,-32.001),"pitch stop");
+        check(StalkerGunAim.needsDepression(-60,-32.001) && !StalkerGunAim.needsDepression(0,-32)
+                && !StalkerGunAim.needsDepression(60.1,-50),"pitch feedback");
+        check(StalkerGunAim.belowArc(4,-5,1) && !StalkerGunAim.belowArc(4,-5,.99)
+                && !StalkerGunAim.belowArc(4,-5,-2) && !StalkerGunAim.belowArc(4,-1,2),"steep bow shot");
+        check(StalkerGunAim.clearOfBelly(6,0) && !StalkerGunAim.clearOfBelly(-4,4),"horizontal blind spot");
         check(!StalkerGunAim.inside(Double.NaN,0) && !StalkerGunAim.inside(0,Double.NaN),"bad pose");
         for (float face:new float[]{90,180,0}) {
             Vec3d front=axis(face,0,0);
             check(!StalkerGunAim.possible(10,0,0,10*front.x()),"rear blind spot");
-            for (int y=-60;y<=60;y+=5) for (int p=-15;p<=40;p+=5) {
+            for (int y=-60;y<=60;y+=5) for (int p=-32;p<=40;p+=4) {
                 Vec3d d=axis(face,y,p).scale(20);
                 check(StalkerGunAim.possible(d.x(),d.y(),d.z(),d.dot(front)),"broad phase erased arc");
                 Vec3d exit=muzzle(face,y,p).scale(StalkerGunAim.exit(face,y,p));
                 double extent=Math.max(Math.abs(exit.x()),Math.max(Math.abs(exit.y()),Math.abs(exit.z())));
                 check(Math.abs(extent-.501)<1e-9,"barrel begins in mount or skips neighbour");
             }
-            for (int y=-45;y<=45;y+=15) for (int p=-8;p<=32;p+=8) for (int r:new int[]{3,5,10,22,40,56}) {
+            for (int y=-45;y<=45;y+=15) for (int p=-24;p<=32;p+=8) for (int r:new int[]{3,5,10,22,40,56}) {
                 Vec3d target=axis(face,y,p).scale(r);
                 track(face,target,Vec3d.ZERO,Vec3d.ZERO);
                 track(face,target,new Vec3d(.13,0,-.16),new Vec3d(-.15,.01,.08));

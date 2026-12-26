@@ -10,6 +10,7 @@ import com.yourname.radaraddon.limb.core.CoreState;
 import com.yourname.radaraddon.limb.core.CoreTargets;
 import com.yourname.radaraddon.vs2.VsFootInducer;
 import com.yourname.radaraddon.vs2.VsPhysics;
+import com.yourname.radaraddon.world.LoadedBlocks;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -64,14 +65,15 @@ public final class LimbCoreWalker {
 	private void footfall(ServerLevel level, CoreState s, CoreTargets tg, CoreHull hull) {
 		if (tg.mode==CoreTargets.AIR) fallSpeed=Math.max(fallSpeed,-s.v[1]);
 		boolean landing=last!=null && last.mode==CoreTargets.AIR && (tg.mode==CoreTargets.LAND || tg.mode==CoreTargets.NORMAL);
-		if (landing && fallSpeed>4) impact(level,s,fallSpeed);
+		if (landing && last.flight==null && fallSpeed>4) impact(level,s,fallSpeed);
 		if (tg.mode!=CoreTargets.AIR) fallSpeed=0;
 		if (landing && last.flight!=null) return; // S50 emits its debris and pressure once from planted pads
-		if (last==null || last.foot.length!=tg.foot.length || !landing && level.getGameTime()<nextStepSound
+		boolean heavyStep=stalkerForward!=null && !landing && tg.mode==CoreTargets.NORMAL && !tg.compress;
+		if (last==null || last.foot.length!=tg.foot.length || !landing && !heavyStep && level.getGameTime()<nextStepSound
 				|| (tg.mode!=CoreTargets.NORMAL && tg.mode!=CoreTargets.LAND)) return;
 		double speed=Math.hypot(s.v[0],s.v[2]);
 
-		if (!landing && speed<0.7 && Math.abs(s.w[1])<0.25) return;
+		if (!landing && speed<(heavyStep ? .12 : .7) && Math.abs(s.w[1])<(heavyStep ? .04 : .25)) return;
 		for (int i=0;i<tg.foot.length;i++) {
 			if (tg.foot[i]!=CoreTargets.FOOT_PLANTED || last.foot[i]==CoreTargets.FOOT_PLANTED
 					|| last.foot[i]==CoreTargets.FOOT_LOST || tg.anchor[i]==null
@@ -79,15 +81,21 @@ public final class LimbCoreWalker {
 			double[] at=tg.anchor[i];
 			double y=at[1]-plan.legs[i].footR;
 			BlockPos floor=BlockPos.containing(at[0],y-0.05,at[2]);
-			if (!level.hasChunkAt(floor)) continue;
-			var state=level.getBlockState(floor);
-			if (state.isAir()) state=level.getBlockState(floor.below());
-			if (state.isAir()) continue;
+			var state=LoadedBlocks.state(level,floor);
+			if (state!=null && state.isAir()) state=LoadedBlocks.state(level,floor.below());
+			if (state==null || state.isAir()) continue;
+			if (heavyStep) {
+				Vec3 pad=new Vec3(at[0],y,at[2]);
+				BionicSounds.play(level,pad,"servo_step");
+				level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(
+						net.minecraft.core.particles.ParticleTypes.BLOCK,state),pad.x,y+.1,pad.z,6,.4,.08,.4,.055);
+				S50Impact.shake(level,pad,12,.085f,3);
+				continue; // A diagonal pair produces a footfall at BOTH contacts.
+			}
 			double weight=Math.min(1,Math.max(0,(plan.legs[i].length-4)/10.0)+(1-hull.mobility));
 			double power=Math.min(1,0.18+0.48*weight+speed*0.035+(landing?0.4:0));
 			var step=net.minecraftforge.registries.ForgeRegistries.SOUND_EVENTS.getValue(BUNKER_STEP);
-			if (stalkerForward!=null && !landing) BionicSounds.play(level,new Vec3(at[0],y,at[2]),"servo_step");
-			else level.playSound(null,at[0],y,at[2],step!=null ? step : net.minecraft.sounds.SoundEvents.IRON_GOLEM_STEP,net.minecraft.sounds.SoundSource.BLOCKS,
+			level.playSound(null,at[0],y,at[2],step!=null ? step : net.minecraft.sounds.SoundEvents.IRON_GOLEM_STEP,net.minecraft.sounds.SoundSource.BLOCKS,
 					(float)(0.25+power*0.85),(float)(1.03-weight*0.4+level.random.nextFloat()*0.07));
 			if (landing) {
 				level.playSound(null,at[0],y,at[2],net.minecraft.sounds.SoundEvents.ANVIL_LAND,
@@ -241,6 +249,7 @@ public final class LimbCoreWalker {
 		supports=hull==null ? 0 : hull.lastUsed;
 		cmd.flight=null;
 		cmd.compress=false;
+		cmd.pitchDeg=cmd.chargeX=cmd.chargeZ=0;
 		double t = level.getGameTime() / 20.0;
 		plan.stalkerGait = stalker != null && pilot == null && plan.n <= 4;
 		if (pilot != null) pilot.step(this,level,shipObj,s,ground);
@@ -300,7 +309,11 @@ public final class LimbCoreWalker {
         }
         CoreTargets tg = plan.tick(t, s, cmd, ground, hull);
         cmd.turn=originalTurn;cmd.speed=originalSpeed;cmd.side=originalSide;
-		assist.tick(level,anchor,plan,s,ground,cmd);
+		if (stalker!=null && StalkerCore.locking(ship)) {
+			// The tail belongs to the launch even if the tripod would normally seek an extra grip.
+			assist.clear();
+			plan.brace=null;
+		} else assist.tick(level,anchor,plan,s,ground,cmd);
 		if (cmd.manual && hull!=null) footfall(level,s,tg,hull);
 		if (hull!=null && tg.mode==CoreTargets.NORMAL && level.getGameTime()>=nextSlipReport) {
 			double miss=0;

@@ -54,7 +54,7 @@ public final class LimbClawRender {
 			return;
 		}
 		CranePartEntity last = parts.get(parts.size() - 1);
-		BlockPos cell = last == null ? null : clawIn(last);
+		BlockPos cell = last == null || !last.renderablePart() ? null : clawIn(last);
 		if (cell == null) {
 			return;
 		}

@@ -1,7 +1,9 @@
 package com.yourname.radaraddon.mixin.cbc;
 
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -9,6 +11,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import rbasamoyai.createbigcannons.munitions.AbstractCannonProjectile;
 import rbasamoyai.createbigcannons.munitions.ProjectileContext;
 
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.lang.reflect.Method;
 
 /**
@@ -23,10 +28,19 @@ import java.lang.reflect.Method;
 @Mixin(value = AbstractCannonProjectile.class, remap = false)
 public abstract class MixinAbstractCannonProjectileMunition {
 
+    @Shadow(remap = false)
+    protected abstract Vec3 getForces(Vec3 position, Vec3 motion);
+
     @Unique
     private static boolean radar$resolved;
     @Unique
     private static java.util.function.BiPredicate<Entity,Entity> radar$s50Permit;
+    @Unique
+    private static MethodHandle radar$hmgClip;
+    @Unique
+    private static boolean radar$hmgFailed;
+    @Unique
+    private boolean radar$hmgSwept;
     @Unique
     private static Method radar$canBeStruck;
     @Unique
@@ -39,6 +53,39 @@ public abstract class MixinAbstractCannonProjectileMunition {
     private static Float radar$autoHits;
     @Unique
     private static Float radar$bigHits;
+
+    // Run after the existing onClip armour/interception gates, before CBC's entity query
+    // and position update. Even on tick one the incoming segment is clipped at solid voxels.
+    @Inject(method = "onClip", at = @At("RETURN"), cancellable = true, remap = false)
+    private void radaraddon$hmgSweep(ProjectileContext ctx, Vec3 start, Vec3 end, CallbackInfoReturnable<Boolean> cir) {
+        Entity round=(Entity)(Object)this;
+        if (cir.getReturnValueZ() || round.level().isClientSide || !round.getTags().contains("radaraddon_hmg_round")
+                || !round.getPersistentData().getBoolean("radaraddon_hmg_round")) return;
+        try {
+            if (radar$hmgClip==null) {
+                if (radar$hmgFailed) return;
+                Class<?> impact=Class.forName("com.yourname.radaraddon.bread.block.BreadHmgImpact",true,radar$cl());
+                radar$hmgClip=MethodHandles.publicLookup().findStatic(impact,"clip",
+                        MethodType.methodType(boolean.class,Entity.class,Vec3.class,Vec3.class));
+            }
+            // CBC 5.8.3 tests v+F but moves by v+F/2. Close the gap only on an unobstructed
+            // first segment. Never extend a solid/fluid impact or a penetration subsegment.
+            if (start.distanceToSqr(round.position())<1.e-12) {
+                Vec3 v=round.getDeltaMovement();
+                if (end.distanceToSqr(start.add(v.add(getForces(start,v))))<1.e-12)
+                    end=end.lerp(start.add(v),.5);
+            }
+            boolean hit=(boolean)radar$hmgClip.invokeExact(round,start,end);
+            radar$hmgSwept=true;
+            if (hit) cir.setReturnValue(true);
+        } catch (Throwable failure) {
+            if (!radar$hmgFailed) {
+                radar$hmgFailed=true;
+                com.mojang.logging.LogUtils.getLogger().error("[HMG] CBC segment check failed",failure);
+            }
+            if (round.isRemoved()) cir.setReturnValue(true);
+        }
+    }
 
     @Inject(method = "m_5603_", at = @At("HEAD"), cancellable = true, remap = false, require = 0)
     private void radaraddon$canHitMunitionSrg(Entity other, CallbackInfoReturnable<Boolean> cir) {
@@ -53,6 +100,11 @@ public abstract class MixinAbstractCannonProjectileMunition {
     @Inject(method = "onHitEntity", at = @At("HEAD"), cancellable = true, remap = false, require = 0)
     private void radaraddon$hitMunition(Entity entity, ProjectileContext ctx, CallbackInfoReturnable<Boolean> cir) {
         Entity projectile=(Entity)(Object)this;
+        if (radar$hmgSwept && entity instanceof net.minecraft.world.entity.LivingEntity) {
+            // Ignore the later unordered CBC body set, including any friendly or overlapping bodies.
+            cir.setReturnValue(false);
+            return;
+        }
         if (entity instanceof net.minecraft.world.entity.LivingEntity && projectile.getTags().contains("radar_s50_auto")) {
             radar$resolve();
             // Reject before native knockback or damage. Leave block hits and ordinary shells alone.

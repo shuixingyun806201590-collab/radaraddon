@@ -8,7 +8,19 @@ public final class StalkerBrain {
     public static final int STALK = 0, STARE = 1, FLANK = 2, ENGAGE = 3, CRIPPLED = 4;
     public static final int WARNING = 4, MEMORY = 12, RETRY = 16;
     public static final double WOUNDED = 0.35;
-    public int state = STALK;
+    public static final int SEEK = 0, KITE = 1, DIVE = 2, STOMP = 3;
+    public int state = STALK, band;
+    static int band(StalkerSense s) {
+        if (!s.s50 || !s.visible || !Double.isFinite(s.combatRange) || s.combatRange<0) return SEEK;
+        return s.combatRange < 6 ? STOMP : s.combatRange < 16 ? DIVE : s.combatRange <= 38 ? KITE : SEEK;
+    }
+
+    double pitch(StalkerSense s) {
+        if (!s.s50 || s.supporting || state==CRIPPLED || band==STOMP) return 0;
+        if (s.diving) return -16;
+        if (band==DIVE) return -10-6*unit((16-s.combatRange)/10);
+        return s.depression ? -12 : 0;
+    }
     /** Positive speed in blocks/s. Side selects a bypass. high and climb are unit weights. */
     public double speed, side = 1, high, climb;
     public boolean look, feint, retreat, guard;
@@ -36,8 +48,8 @@ public final class StalkerBrain {
 
     /** Body-local goal measured from the S50 socket. No extension or spare reach needed to scan. */
     static void watch(double[] goal,double span,double wave,double pitch,double yaw) {
-        goal[0]=.5+span*.55;
-        goal[1]=.5+span*(.62+Math.sin(Math.toRadians(pitch))*Math.cos(wave));
+        goal[0]=.5-span*.22;
+        goal[1]=.5+span*(.37+Math.sin(Math.toRadians(pitch))*Math.cos(wave));
         goal[2]=.5+span*Math.sin(Math.toRadians(yaw))*Math.sin(wave);
     }
 
@@ -55,6 +67,7 @@ public final class StalkerBrain {
         if (last != now - 1) armed = false;
         last = now;
         look = feint = retreat = guard = false;
+        band = band(s);
         int lost = Math.min(4, Math.max(0, s.lostLegs));
         double fog = Math.max(unit(s.nukeHaze), 0.25 * unit(s.rain) + 0.75 * unit(s.storm));
         high = 0.22 + 0.48 * fog;
@@ -71,6 +84,12 @@ public final class StalkerBrain {
             double limp = 0.74 + 0.26 * Math.sin(now * Math.PI / 6);
             speed = lost == 0 ? 2.5 : (4 - lost) * 0.52 * limp;
             if (s.health <= 0) speed = 0;
+            return;
+        }
+        if (s.s50 && s.stomping) {
+            armed=false;
+            state=ENGAGE;
+            speed=0;
             return;
         }
         if (s.missed) evade(now);
@@ -107,6 +126,14 @@ public final class StalkerBrain {
             lookAt = now + Math.min(pause - 2, 4 + Math.floorMod(seed, 7));
         }
         seen = now;
+        // The blind zone takes precedence over the warning pause, even on first acquisition.
+        if (band==STOMP && !s.heavy && !s.supporting) {
+            armed=false;
+            state=ENGAGE;
+            retreat=true;
+            speed=s.stomping ? 0 : 2.6;
+            return;
+        }
         if (now < stareEnd) {
             state = STARE;
             look |= now >= lookAt;
@@ -115,7 +142,26 @@ public final class StalkerBrain {
         }
 
         double reach = Double.isFinite(s.reach) && s.reach > 0 ? s.reach : 0;
-        boolean exposed = s.heavy || s.frontFire || s.covered;
+        if (s.s50 && !s.heavy && band==SEEK && Double.isFinite(s.combatRange) && !s.supporting) {
+            armed=false;
+            state=STALK;
+            speed=3.9;
+            return;
+        }
+        if (s.s50 && !s.heavy && band==KITE && !s.supporting) {
+            armed=false;
+            state=FLANK;
+            speed=2.45;
+            return;
+        }
+        // A tank is approached until the tail can reach its skin. The arm owns the actual contact.
+        if (s.s50 && s.heavy && !s.supporting && reach>0) {
+            armed=false;
+            state=ENGAGE;
+            speed=s.range>strikeRange(s) ? 3.5 : 0;
+            return;
+        }
+        boolean exposed = s.heavy || s.frontFire && band!=DIVE || s.covered;
         boolean close = reach > 0 && s.range <= strikeRange(s);
         boolean canPick = s.isolated || s.player || s.priority || s.s50 && s.infantry && close;
         // Hard safety gates win over utility and interrupt a pending lunge.

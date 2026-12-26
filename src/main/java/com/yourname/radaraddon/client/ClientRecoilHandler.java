@@ -2,10 +2,12 @@ package com.yourname.radaraddon.client;
 
 import com.yourname.radaraddon.RadarAddonMod;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.ViewportEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -19,10 +21,46 @@ public class ClientRecoilHandler {
     private static float screenShakeIntensity = 0;
     private static int screenShakeTicks = 0;
     private static int tinnitusTicks = 0;
+    private static ClientLevel quakeLevel;
+    private static long quakeStart;
+    private static int quakeTicks;
+    private static float quake;
 
     public static void triggerScreenShake(float intensity, int duration) {
+        if (duration < 0) {
+            // A ground pulse moves the rendered camera only. Keep the original
+            // positive-duration behaviour for gun recoil and other existing sources.
+            ClientLevel level=Minecraft.getInstance().level;
+            if (level==null || duration < -40 || !Float.isFinite(intensity) || intensity<=0) return;
+            long now=level.getGameTime();
+            if (quakeLevel!=level || intensity>=remaining(now-quakeStart)) {
+                quakeLevel=level;
+                quakeStart=now;
+                quakeTicks=-duration;
+                quake=Math.min(5,intensity);
+            }
+            return;
+        }
         screenShakeIntensity = Math.max(screenShakeIntensity, intensity);
         screenShakeTicks = Math.max(screenShakeTicks, duration);
+    }
+
+    private static double remaining(double age) {
+        if (age<0 || age>=quakeTicks) return 0;
+        double envelope=1-age/quakeTicks;
+        return quake*envelope*envelope;
+    }
+
+    @SubscribeEvent
+    public static void groundPulse(ViewportEvent.ComputeCameraAngles event) {
+        if (quakeLevel==null) return;
+        Minecraft mc=Minecraft.getInstance();
+        if (mc.level!=quakeLevel || ParticleWaterDepth.skipFrame() || ShaderPipelineCompat.shadowPass()) return;
+        double age=quakeLevel.getGameTime()-quakeStart+event.getPartialTick();
+        double strength=remaining(age)*mc.options.damageTiltStrength().get();
+        double rate=quakeTicks<=3 ? 2.7 : .74+Math.min(1,quake*.25)*1.12;
+        event.setPitch(event.getPitch()+(float)(strength*Math.sin(age*rate)));
+        event.setRoll(event.getRoll()+(float)(.18*strength*Math.sin(age*rate*1.26)));
     }
 
     public static void triggerTinnitus(int duration) {
@@ -32,6 +70,8 @@ public class ClientRecoilHandler {
     @SubscribeEvent
     public static void onClientTick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
+        if (quakeLevel!=null && (Minecraft.getInstance().level!=quakeLevel
+                || remaining(quakeLevel.getGameTime()-quakeStart)<=0)) quakeLevel=null;
 
         // 屏幕震颤衰减
         if (screenShakeTicks > 0) {

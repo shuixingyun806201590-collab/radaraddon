@@ -88,6 +88,7 @@ final class StalkerDrive {
     private static void brake(CoreCommand cmd) {
         cmd.flight = null;
         cmd.compress = false;
+        cmd.pitchDeg = cmd.chargeX = cmd.chargeZ = 0;
         cmd.brake = true;
         cmd.speed = cmd.side = cmd.turn = 0;
         cmd.manual = true;
@@ -108,6 +109,7 @@ final class StalkerDrive {
         if (leap != null && leap.busy()) {
             cmd.low = cmd.compress = leap.crouch();
             cmd.flight = leap.flight();
+            leap.lean(cmd,s);
             return;
         }
         int usable = 0;
@@ -136,7 +138,22 @@ final class StalkerDrive {
         boolean hurt = sense.lostLegs > 0 || plan.impaired();
         climbing = plan.wallW > .01 || Double.isFinite(plan.cornerTh);
         cmd.low = !climbing && (brain.state == StalkerBrain.STALK || brain.state == StalkerBrain.STARE || hurt
-                || leap != null && sense.visible && sense.range < 40);
+                || leap != null && (sense.depression || sense.diving || sense.stomping || sense.visible && sense.combatRange <= 38));
+        if (!climbing && !hurt && leap!=null) {
+            cmd.pitchDeg=brain.pitch(sense);
+            if (brain.band==StalkerBrain.DIVE && !sense.heavy && !sense.busy && Double.isFinite(targetX+targetZ)) {
+                double[] nose=s.dirToWorld(cmd.dir);
+                double tx=targetX-s.p[0],tz=targetZ-s.p[2];
+                double angle=Math.atan2(nose[0]*tz-nose[2]*tx,nose[0]*tx+nose[2]*tz);
+                cmd.turn=Math.max(-56,Math.min(56,Math.toDegrees(angle)*2.6));
+            }
+            if (sense.stomping) {
+                cmd.turn=0;
+                cmd.compress=true;
+                cmd.pitchDeg=-12;
+                return;
+            }
+        }
         if (!(brain.speed > 0) || !Double.isFinite(brain.speed) || brain.feint || brain.state == StalkerBrain.STARE) return;
         if (climbing) {
             // Maintain forward around the surface tangent. A horizontal yaw is singular on a vertical wall.
@@ -175,8 +192,14 @@ final class StalkerDrive {
         boolean reverse = retreat && Math.abs(angle) > Math.PI * .5;
         if (reverse) angle -= Math.copySign(Math.PI, angle);
         double rate = hurt ? 7 : 62;
-        cmd.turn = Math.max(-rate, Math.min(rate, Math.toDegrees(angle) * 2.6));
-        if (path.wall) cmd.low = false;
+        double yaw=angle;
+        if (leap!=null && !hurt && !path.wall && !path.align && sense.visible && !sense.heavy
+                && brain.band!=StalkerBrain.SEEK && Double.isFinite(targetX+targetZ)) {
+            double tx=targetX-s.p[0], tz=targetZ-s.p[2];
+            yaw=Math.atan2(fx*tz-fz*tx,fx*tx+fz*tz);
+        }
+        cmd.turn = Math.max(-rate, Math.min(rate, Math.toDegrees(yaw) * 2.6));
+        if (path.wall) { cmd.low=false; cmd.pitchDeg=0; }
         double speed = path.wall ? CLIMB_SPEED : Math.min(hurt ? brain.speed * .54 : brain.speed, hurt ? .85 : 4.0);
         cmd.brake = false;
         // Align to the wall first. On flat ground a healthy walker may strafe around a firing arc.

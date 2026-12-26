@@ -15,7 +15,7 @@ public final class CoreTargets {
 
 	public final int mode;
 	public S50Flight flight;
-	public boolean crossSlope, dash;
+	public boolean crossSlope, dash, compress;
 	public boolean limp;
     public double brakeAccel;
 	public final double yRef, vTakeoff, yLandMin, wyT;
