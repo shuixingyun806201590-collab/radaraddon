@@ -78,6 +78,10 @@ final class DirectorTake {
                         if (plan.audio()) take.readSounds(r);
                         else r.skipValue();
                     }
+                    case "activeMounts" -> {
+                        if (hulls == null) r.skipValue();
+                        else hulls.readMounts(r);
+                    }
                     case "hulls" -> {
                         if (hulls == null) r.skipValue();
                         else hulls.read(r);

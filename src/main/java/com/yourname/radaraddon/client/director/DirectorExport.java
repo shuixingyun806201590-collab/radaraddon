@@ -27,6 +27,7 @@ final class DirectorExport {
     private DirectorCamera solver;
     private DirectorPose pose;
     private int segment, frame, warmup, skipped;
+    private int tracedSegment = -1, tracedFrame = -1;
     private boolean applied, drawn, eligible;
     private String problem;
 
@@ -108,8 +109,12 @@ final class DirectorExport {
                 playback.sample(tick);
             }
             eligible = playback.begin();
-            if (eligible && warmup == 0 && (frame == 0 || frame == output.count(output.plan.shots().get(segment)) / 2))
+            if (eligible && warmup == 0 && (segment != tracedSegment || frame != tracedFrame)
+                    && (frame == 0 || frame == output.count(output.plan.shots().get(segment)) / 2)) {
                 playback.trace(output.plan.shots().get(segment).camId(), frame, pose.pos());
+                tracedSegment = segment;
+                tracedFrame = frame;
+            }
         } catch (RuntimeException ex) { failed(ex); }
     }
 

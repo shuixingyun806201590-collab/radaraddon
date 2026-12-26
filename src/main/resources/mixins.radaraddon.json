@@ -346,6 +346,7 @@
         "client.MixinDirectorEntityTrace",
         "client.MixinDirectorCullTrace",
         "create.MixinDirectorCreateTrace",
+        "create.MixinDirectorLayerTrace",
         "create.MixinContraptionCrewSightHide",
         "create.MixinFlwShipLightCoordinates",
         "create.MixinFlywheelContraptionLightShader"

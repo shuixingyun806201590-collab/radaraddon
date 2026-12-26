@@ -17,10 +17,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  */
 @Mixin(value = ContraptionRenderDispatcher.class, remap = false)
 public class MixinContraptionRenderDispatcherScope {
-    @Inject(method="renderLayer", at=@At("RETURN"), require=0)
-    private static void director$layer(CallbackInfo ci) {
-        com.yourname.radaraddon.client.director.DirectorTrace.flywheelPass();
-    }
 
     @Inject(
             method = "renderBlockEntities(Lnet/minecraft/world/level/Level;Lcom/jozufozu/flywheel/core/virtual/VirtualRenderWorld;Lcom/simibubi/create/content/contraptions/Contraption;Lcom/simibubi/create/content/contraptions/render/ContraptionMatrices;Lnet/minecraft/client/renderer/MultiBufferSource;)V",
