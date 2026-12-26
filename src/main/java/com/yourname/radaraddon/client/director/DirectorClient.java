@@ -124,6 +124,7 @@ public final class DirectorClient {
     }
 
     @SubscribeEvent public static void world(RenderLevelStageEvent e) {
+        if (ownsCamera() && !CameraOwnership.feedCapturing()) DirectorTrace.stage(e);
         if (ownsCamera() && e.getStage() == RenderLevelStageEvent.Stage.AFTER_ENTITIES
                 && !CameraOwnership.feedCapturing()) export.draw(e);
     }

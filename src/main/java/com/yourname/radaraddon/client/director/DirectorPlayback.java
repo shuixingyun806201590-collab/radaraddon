@@ -95,6 +95,10 @@ final class DirectorPlayback implements AutoCloseable {
         return ready;
     }
 
+    void trace(String shot, int frame, Vec3 camera) {
+        DirectorTrace.start(level, actors, fallback, output.hulls, shot, frame, camera);
+    }
+
     private static boolean nearPivot(DirectorActor actor, ShipObjectClient ship) {
         var p = ship.getTransform().getPositionInShip();
         return actor.pivot().distanceToSqr(p.x(), p.y(), p.z()) < 1024 * 1024;

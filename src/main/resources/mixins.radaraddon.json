@@ -342,6 +342,10 @@
         "client.MixinClientLevelCallbacksLadderParts",
         "client.MixinHumanoidModelParachute",
         "client.MixinBlockEntityRenderDispatcherCrewSight",
+        "client.MixinDirectorBlockTrace",
+        "client.MixinDirectorEntityTrace",
+        "client.MixinDirectorCullTrace",
+        "create.MixinDirectorCreateTrace",
         "create.MixinContraptionCrewSightHide",
         "create.MixinFlwShipLightCoordinates",
         "create.MixinFlywheelContraptionLightShader"

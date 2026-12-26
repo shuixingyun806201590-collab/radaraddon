@@ -108,6 +108,8 @@ final class DirectorExport {
                 playback.sample(tick);
             }
             eligible = playback.begin();
+            if (eligible && warmup == 0 && (frame == 0 || frame == output.count(output.plan.shots().get(segment)) / 2))
+                playback.trace(output.plan.shots().get(segment).camId(), frame, pose.pos());
         } catch (RuntimeException ex) { failed(ex); }
     }
 
@@ -122,6 +124,7 @@ final class DirectorExport {
     void endFrame() {
         if (!owns) return;
         try {
+            DirectorTrace.finish();
             playback.restore();
             if (output.done) { release(); return; }
             if (!eligible || mc.screen != null || mc.getOverlay() != null) return;
@@ -157,6 +160,7 @@ final class DirectorExport {
     }
 
     private void release() {
+        DirectorTrace.clear();
         if (!owns) return;
         owns = false;
         pose = null;

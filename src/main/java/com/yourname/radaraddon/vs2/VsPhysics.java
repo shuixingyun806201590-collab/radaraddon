@@ -235,6 +235,13 @@ public final class VsPhysics {
       return ship == null ? null : clientShip(rider.level(), ship.getId());
    }
 
+   @Nullable
+   public static org.valkyrienskies.core.api.ships.ClientShip clientShipAt(Level level, BlockPos pos) {
+      if (!isLiveLevel(level) || !level.isClientSide) return null;
+      var ship = org.valkyrienskies.mod.common.VSGameUtilsKt.getShipObjectManagingPos(level, pos);
+      return ship == null ? null : clientShip(level, ship.getId());
+   }
+
    public static boolean clientShipyard(Level level, Vec3 point) {
       return isLiveLevel(level) && level.isClientSide
             && org.valkyrienskies.mod.common.VSGameUtilsKt.isBlockInShipyard(level, point);

@@ -4,6 +4,8 @@
 
 ## 活跃任务
 
+- **director1227 · 导出复查** [导演 v2](docs/ai/tasks/2026-12-27-director.md) 基线 5abdb5035，integrate-director-20261227。负责 client/director、渲染观测和 tools/director。先查 Create、BER、船体坐标与黑帧，再做隔离复验。与 limb1227 协调构建窗口，暂不覆盖。
+
 - **director1227 / Codex** [导演 v2](docs/ai/tasks/2026-12-27-director.md) 海猴，D:/CodexBuilds/director1227，integrate-director-20261227@4fa83fa1b5a8 已装，含 507008a08979 和 fcd61d8c0c2d。已通知 limb1227。[工具与示例](tools/director/README.md)。待完整光影环境、多人和重载实飞复验。
 
 - **guard-50 · [客户端性能104](docs/ai/tasks/2026-12-26-perf104.md)**　integrate-giant94-20261224@b380df1a9356 含 9ede92be4、9adbe05ab，基线 e71866ee2。采样、地图、HUD、上传和客户端查询已联编验证，已合入 c3a72bb90e55，待实飞。
