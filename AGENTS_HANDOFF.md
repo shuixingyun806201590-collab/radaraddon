@@ -4,7 +4,7 @@
 
 ## 活跃任务
 
-- **guard-50 · 客户端性能 104**　`integrate-giant94-20261224` 的 `combat80/merged` 工作树从 `1c8889a4d` 开始排查内存、渲染提交和 CPU。按本地卡 `docs/ai/tasks/2026-12-26-perf104.md` 对照采样验证 P0–P2。未验改动留在本机，下一轮先核对 FM12 实装和并行提交。
+- **guard-50 · [客户端性能104](docs/ai/tasks/2026-12-26-perf104.md)**　integrate-giant94-20261224@b380df1a9356 含 9ede92be4、9adbe05ab，基线 e71866ee2。采样、地图、HUD、上传和客户端查询已联编验证，交 rivers 统一组包，待实飞。
 - **rivers · 下轮统一组包与安装**　`integrate-rivers-20261226` 将从 `970366ce5` 接续。按本地卡 `docs/ai/tasks/2026-12-26-rivers.md` 验证城市 V56 河岸、大陆 V8 植被、阴雨与核霾混色。组包前核对 guard-50、nuke1226 的登记，避免并行覆盖。
 - **nuke1226 · 面具外观**　[FM12](docs/ai/tasks/2026-12-26-nuke-fallout.md) 已装，新外观在 `feature-mask-concept-20261227` 调整几何、材质和 UV。复核玩家与步兵穿戴、远近层级和光影。验证后交 rivers 协调合线。
 - **实机回归**　[核爆与防化](docs/ai/tasks/2026-12-26-nuke-fallout.md)待验灰区、守军恢复与 Xaero 显示。[战地简报](docs/ai/tasks/2026-12-26-field-dispatch.md)、[行动卷宗](docs/ai/tasks/2026-12-26-ops07.md)、[研发蓝图](docs/ai/tasks/2026-12-26-tech07.md)按卡核对入口、领取与存档。已安装不代表实机通过。
