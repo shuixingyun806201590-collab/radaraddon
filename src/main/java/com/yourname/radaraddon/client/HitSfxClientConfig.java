@@ -13,6 +13,8 @@ public final class HitSfxClientConfig {
     public static final ForgeConfigSpec.BooleanValue VFX_ENABLED;
     public static final ForgeConfigSpec.DoubleValue VFX_INTENSITY;
 
+    public static final ForgeConfigSpec.BooleanValue MASK_BREATH;
+
     static {
         ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
         b.push("hitSfx");
@@ -31,6 +33,9 @@ public final class HitSfxClientConfig {
         VFX_INTENSITY = b.comment("How many particles, 0.25..2 (also follows the vanilla Particles setting).")
                 .defineInRange("intensity", 1.0, 0.25, 2.0);
         b.pop();
+        b.push("fallout");
+        MASK_BREATH = b.comment("Quiet filtered breathing while wearing the gas mask.").define("maskBreath", true);
+        b.pop();
         SPEC = b.build();
     }
 
@@ -43,6 +48,8 @@ public final class HitSfxClientConfig {
             return dflt;
         }
     }
+
+    public static boolean maskBreath() { return get(MASK_BREATH, true); }
 
     public static boolean enabled() { return get(ENABLED, true); }
 

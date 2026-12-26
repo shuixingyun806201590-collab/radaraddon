@@ -355,6 +355,13 @@ public class RadarMixinPlugin implements IMixinConfigPlugin {
             return resourcePresent(manager) && resourceHasUtf8(manager, "submitRebuildTasks")
                     && resourceHasUtf8(manager, "awaitCompletion") && resourceHasUtf8(manager, "createRebuildTask");
         }
+        if (mixinClassName.endsWith(".MixinFalloutSlice")) {
+            String world = "me/jellysquid/mods/sodium/client/world/";
+            return resourcePresent(world+"WorldSlice.class")
+                    && resourcePresent(world+"biome/BiomeColorCache.class")
+                    && resourcePresent(world+"biome/BiomeColorSource.class")
+                    && resourceHasUtf8(world+"WorldSlice.class","getColor");
+        }
         if (mixinClassName.contains(".embeddium.")) {
             // 禁止 Class.forName(DefaultChunkRenderer)：会提前加载目标 → MixinTargetAlreadyLoadedException
             return resourcePresent("me/jellysquid/mods/sodium/client/SodiumClientMod.class")

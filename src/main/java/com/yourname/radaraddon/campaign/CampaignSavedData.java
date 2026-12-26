@@ -36,6 +36,8 @@ public final class CampaignSavedData extends SavedData {
     public final java.util.List<CampaignSite> sites=new java.util.ArrayList<>();
     /** 核污染区（x, 半径, z）：CampaignNuke 写入；敌方不建点、不补建、不开据点。 */
     public final java.util.List<net.minecraft.world.phys.Vec3> ruins=new java.util.ArrayList<>();
+    /** Persistent field-encounter exclusions, independent of active radiation. */
+    public final List<net.minecraft.world.phys.Vec3> grayZones=new ArrayList<>();
     /** 每个核污染区到期的战役时钟（与 ruins 同下标，用户 10-26 改为 3 小时）；旧档没有这个键的按读档时起算 3 小时。 */
     public final java.util.List<Long> ruinUntil=new java.util.ArrayList<>();public int nextSite=1;public long[] depotDue=new long[4];
     /** ZONE-1: 0 = the four zones (saves without the key), 1 = one large irregular zone (CampaignSingleZone.shape), written only by a new campaign. */
@@ -91,6 +93,9 @@ public final class CampaignSavedData extends SavedData {
         ListTag rs=new ListTag();regions.forEach(r->rs.add(r.save()));t.put("regions",rs);ListTag ns=new ListTag();nodes.values().forEach(n->ns.add(n.save()));t.put("nodes",ns);
         ListTag us=new ListTag();units.values().forEach(u->us.add(u.save()));t.put("units",us);ListTag ws=new ListTag();rewards.forEach((id,value)->{CompoundTag w=value.copy();w.putUUID("id",id);ws.add(w);});t.put("rewards",ws);ListTag ss=new ListTag();shots.values().forEach(s->ss.add(s.copy()));t.put("shots",ss);ListTag intelligence=new ListTag();intel.forEach((player,known)->{CompoundTag record=new CompoundTag();record.putUUID("player",player);ListTag list=new ListTag();known.values().forEach(c->list.add(c.copy()));record.put("contacts",list);intelligence.add(record);});t.put("intel",intelligence);ListTag hitList=new ListTag();impacts.forEach((id,time)->{CompoundTag a=new CompoundTag();a.putUUID("id",id);a.putLong("time",time);hitList.add(a);});t.put("impacts",hitList);
         ListTag front=new ListTag();sites.forEach(x->front.add(x.save()));t.put("sites",front);t.putInt("nextSite",nextSite);t.putLongArray("depotDue",depotDue);if(layout!=0){t.putInt("layout",layout);t.putIntArray("zoneQuad",zoneQuad);}ListTag fallout=new ListTag();for(int i=0;i<ruins.size();i++){CompoundTag x=new CompoundTag();CampaignUnit.vector(x,"r",ruins.get(i));if(i<ruinUntil.size())x.putLong("until",ruinUntil.get(i));fallout.add(x);}t.put("ruins",fallout);
+        ListTag gray=new ListTag();
+        for(var circle:grayZones){CompoundTag row=new CompoundTag();CampaignUnit.vector(row,"r",circle);gray.add(row);}
+        t.put("grayZones",gray);
         t.putLongArray("removed",removed.stream().mapToLong(Long::longValue).sorted().toArray());t.put("unread",unread.copy());return t;}
     public static CampaignSavedData load(CompoundTag t){CampaignSavedData d=new CampaignSavedData();if(t.getInt("schema")!=1){d.enabled=false;d.foreign=t.copy();return d;}
         d.dispatch.load(t.getCompound("fieldDispatch"));
@@ -105,7 +110,22 @@ public final class CampaignSavedData extends SavedData {
         for(Tag a:t.getList("impacts",Tag.TAG_COMPOUND)){CompoundTag v=(CompoundTag)a;if(v.hasUUID("id"))d.impacts.put(v.getUUID("id"),v.getLong("time"));}
         for(Tag a:t.getList("sites",Tag.TAG_COMPOUND)){try{d.sites.add(CampaignSite.load((CompoundTag)a));}catch(RuntimeException bad){d.unread.add(a.copy());}}
         d.nextSite=Math.max(1,t.getInt("nextSite"));for(CampaignSite x:d.sites)d.nextSite=Math.max(d.nextSite,x.id+1);
-        d.layout=t.getInt("layout")==CampaignSingleZone.LAYOUT_SINGLE?CampaignSingleZone.LAYOUT_SINGLE:0;d.zoneQuad=t.getIntArray("zoneQuad");long[] due=t.getLongArray("depotDue");for(int i=0;i<Math.min(4,due.length);i++)d.depotDue[i]=Math.max(0,due[i]);for(Tag a:t.getList("ruins",Tag.TAG_COMPOUND)){var r=CampaignUnit.vector((CompoundTag)a,"r");if(Double.isFinite(r.lengthSqr())&&r.y>0&&d.ruins.size()<CampaignNuke.MAX_RUINS){d.ruins.add(r);d.ruinUntil.add(((CompoundTag)a).contains("until")?((CompoundTag)a).getLong("until"):d.clock+CampaignNuke.LOCK_TICKS);}}
+        d.layout=t.getInt("layout")==CampaignSingleZone.LAYOUT_SINGLE?CampaignSingleZone.LAYOUT_SINGLE:0;d.zoneQuad=t.getIntArray("zoneQuad");long[] due=t.getLongArray("depotDue");for(int i=0;i<Math.min(4,due.length);i++)d.depotDue[i]=Math.max(0,due[i]);
+        for(Tag a:t.getList("ruins",Tag.TAG_COMPOUND)){
+            var row=(CompoundTag)a;
+            var r=CampaignUnit.vector(row,"r");
+            if(Double.isFinite(r.lengthSqr())&&r.y>0&&d.ruins.size()<CampaignNuke.MAX_RUINS&&r.y<=CampaignNuke.RUIN_RADIUS*2){
+                d.ruins.add(r);
+                d.ruinUntil.add(row.contains("until")?row.getLong("until"):d.clock+CampaignNuke.LOCK_TICKS);
+            }
+        }
+        for(Tag a:t.getList("grayZones",Tag.TAG_COMPOUND)){
+            var r=CampaignUnit.vector((CompoundTag)a,"r");
+            if(Double.isFinite(r.lengthSqr())&&r.y>0&&r.y<=CampaignNuke.RUIN_RADIUS*2)CampaignNuke.remember(d,r);
+            if(d.grayZones.size()==CampaignNuke.MAX_GRAY)break;
+        }
+        // Schema 1 before grayZones: keep every extant disc, including one due for its first prune.
+        for(var r:d.ruins)CampaignNuke.remember(d,r);
         CampaignFront.updateHoles(d);
         if(d.zoneCount()==1)d.config.mainlandDefaults(t.getCompound("config"));
         d.unread.addAll(t.getList("unread",Tag.TAG_COMPOUND));if(d.initialized&&d.regions.size()!=d.zoneCount())d.enabled=false;return d;}

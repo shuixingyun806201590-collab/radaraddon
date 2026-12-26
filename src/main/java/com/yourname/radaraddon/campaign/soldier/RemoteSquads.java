@@ -239,8 +239,13 @@ public final class RemoteSquads {
         }
         return false;
     }
+    boolean suppress(int town){
+        return rows.removeIf(r->!r.hasUUID("owner")&&r.getInt("town")==town);
+    }
     public void wave(ServerLevel l,int town,Vec3 from,Vec3 goal,SquadTemplate type){
         if(full() || !l.getWorldBorder().isWithinBounds(BlockPos.containing(from)))return;
+        int phase=CampaignNuke.phase(l,town);
+        if(phase==1)return;
         var r=new CompoundTag();
         int number=SiegeInfantry.nextRemote();r.putInt("order92",type.order);
         r.putInt("town",town);r.putInt("id",number);at(r,from);
@@ -249,8 +254,12 @@ public final class RemoteSquads {
         for(int n=0;n<roster.length;n++){
             var soldier=SoldierContent.SOLDIER.create(l);
             if(soldier==null)return;
-            soldier.setKind(roster[n]);soldier.equip(type,n);soldier.dress(n,false,false);
-            soldier.setCustomName(net.minecraft.network.chat.Component.literal(type.title+" · "+type.label(n,roster[n])));
+            if(phase==2)roster[n]=SoldierKind.friendly(roster[n]);
+            soldier.setKind(roster[n]);
+            if(phase==0)soldier.equip(type,n);
+            soldier.dress(n,false,false);
+            soldier.setCustomName(net.minecraft.network.chat.Component.literal(phase==2
+                    ?"防化步兵 · "+SoldierKind.WORDS[roster[n]]:type.title+" · "+type.label(n,roster[n])));
             soldier.moveTo(from.x,from.y,from.z,0,0);
             var member=soldier.saveWithoutId(new CompoundTag());
             member.putInt("role74",roster[n]);member.putInt("index74",n);member.putInt("kit74",soldier.kit());team.add(member);
@@ -732,6 +741,19 @@ public final class RemoteSquads {
             rows.removeIf(r->r.getList("people",10).isEmpty());
             return changed;
         }
+        // Imported saves can contain virtual defenders from before the two-stage rules.
+        boolean filtered=false;
+        if(!campaign.ruins.isEmpty())for(var r:rows){
+            if(r.hasUUID("owner"))continue;
+            int phase=CampaignNuke.phase(l,r.getInt("town"));
+            if(phase==1){r.remove("people");filtered=true;}
+            if(phase==2)filtered|=r.getList("people",10).removeIf(t->{
+                CompoundTag member=(CompoundTag)t;
+                int role=member.getInt("role74");
+                return role!=SoldierKind.friendly(role)||member.getInt("kit74")!=0;
+            });
+        }
+        if(filtered)rows.removeIf(r->r.getList("people",10).isEmpty());
         Map<String,List<SoldierMob>> candidates=new LinkedHashMap<>();
         for(var s:List.copyOf(FriendGroup.all(l)))if(s.owner!=null && s.squadData!=null){
             if(s.postGroup==null)candidates.computeIfAbsent("F"+s.squad,k->new ArrayList<>()).add(s);
@@ -756,6 +778,6 @@ public final class RemoteSquads {
         }
         riders.forEach((key,count)->reports.put(key,"远距 · 搭载 "+count+" 人"));
         rows.removeIf(r->r.getList("people",10).isEmpty());
-        return before!=0 || !rows.isEmpty();
+        return filtered || before!=0 || !rows.isEmpty();
     }
 }

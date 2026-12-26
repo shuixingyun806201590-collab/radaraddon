@@ -8,6 +8,7 @@ import com.yourname.radaraddon.campaign.CityCorps;
 import com.yourname.radaraddon.campaign.CampaignContestGround;
 import com.yourname.radaraddon.campaign.CampaignIntel;
 import com.yourname.radaraddon.campaign.CampaignKind;
+import com.yourname.radaraddon.campaign.CampaignNuke;
 import com.yourname.radaraddon.campaign.CampaignSavedData;
 import com.yourname.radaraddon.campaign.CampaignSiegeInfantryOrder;
 import com.yourname.radaraddon.campaign.CampaignUnit;
@@ -162,7 +163,10 @@ public final class SiegeInfantry {
     static void count(ServerLevel l, int town, SiegeSectors sec, SiegeTally tally) {
         if (sec == null) return;
         SECTORS.put(town, sec);
-        if (SEEN.add(town)) resume(l, town, sec);
+        if(CampaignNuke.phase(l,town)==1){
+            // First count after a pre-fallout save was loaded may still have outstanding orders.
+            if(BY_TOWN.containsKey(town)||WAITING.containsKey(town)||SEEN.contains(town))suppress(l,town);
+        }else if (SEEN.add(town)) resume(l, town, sec);
         for(FriendlySoldier s:FriendGroup.all(l)){
             if(!s.isAlive()||s.idle||s.isPassenger()||!s.onGround()||s.squad<0)continue;
             tally.player(sec,s.getX(),s.getY(),s.getZ(),ground(l,s.getX(),s.getY(),s.getZ()),false);
@@ -743,12 +747,15 @@ public final class SiegeInfantry {
     }
     private static boolean spawn(ServerLevel l, CampaignSiegeInfantryOrder o, int kind, int squad, int i, int n, BlockPos at,
                                  com.yourname.radaraddon.para.ParatrooperEntity jumper) {
+        int phase=CampaignNuke.phase(l,o.town);
+        if(phase==1)return false;
+        if(phase==2)kind=SoldierKind.friendly(kind);
         SiegeSoldier s = SoldierContent.SOLDIER == null ? null : SoldierContent.SOLDIER.create(l);
         if (s == null) return false;
         double[] off = SoldierSquads.offset(i, n);
         // members side by side round the spawn cell, each on a cell a soldier can stand in (else on the spawn cell itself)
         SquadTemplate template = SquadTemplate.forOrder(o.kind);
-        boolean motor = template == SquadTemplate.MOTORIZED;
+        boolean motor = phase==0 && template == SquadTemplate.MOTORIZED;
         int bx = at.getX() + (template!=null?0:i % 3 - 1), bz = at.getZ() + (template!=null?0:i / 3);
         if (!new SoldierWorld(l).standable(bx, at.getY(), bz)) { bx = at.getX(); bz = at.getZ(); }
         double x = bx + .5, z = bz + .5;
@@ -762,16 +769,19 @@ public final class SiegeInfantry {
         s.yBodyRot = yaw;
         s.yHeadRot = yaw;
         s.setKind(kind);
-        s.equip(template,i);
+        // Keep corps identity and template spacing for quotas, never the special weapon or operator kit.
+        if(phase==0)s.equip(template,i);
         var pair=CampaignCitySiege.defense(l,o.town);
         s.corps=pair==null?null:pair.owner(o.kind);
         boolean air=s.corps==CityCorps.AIR_ASSAULT;
         s.dress(i, air, template == SquadTemplate.MECHANIZED);
-        if (template != null) {
+        if (phase==2) {
+            s.setCustomName(net.minecraft.network.chat.Component.literal("防化步兵 · "+SoldierKind.WORDS[kind]));
+        } else if (template != null) {
             String title = air ? CityCorps.AIR_ASSAULT.title : template.title;
             s.setCustomName(net.minecraft.network.chat.Component.literal(title+" · "+template.label(i,s.roleId())));
         }
-        if (template == SquadTemplate.MECHANIZED) {
+        if (phase==0 && template == SquadTemplate.MECHANIZED) {
             if (MechanizedSquad.hasProp(i)) {
                 var offhand=net.minecraft.world.entity.EquipmentSlot.OFFHAND;
                 s.setItemSlot(offhand,new net.minecraft.world.item.ItemStack(SoldierContent.KIT_PROP));
@@ -1133,6 +1143,21 @@ public final class SiegeInfantry {
     }
 
     // ---------------- clearing ----------------
+
+    /** A nuclear strike removes only the hostile garrison. clear(town) would erase allied posts too. */
+    public static void suppress(ServerLevel l,int town){
+        CampaignCitySiege.infantryOrders.removeIf(o->o.town==town);
+        REINFORCEMENTS.remove(town);
+        MotorArtillery.cancelTown(town);
+        SEEN.remove(town);
+        SEARCH.remove(town);
+        SQUADS.values().removeIf(q->q.town==town);
+        WAITING.remove(town);
+        Set<SiegeSoldier> set=BY_TOWN.remove(town);
+        if(set!=null)for(SiegeSoldier s:set)if(!s.isRemoved())s.discard();
+        var remote=com.yourname.radaraddon.campaign.RegionOrders.remoteGroups(l);
+        if(remote.suppress(town))com.yourname.radaraddon.campaign.RegionOrders.remoteDirty(l);
+    }
 
     /** Discards every soldier of the town (taken, siege over, town gone) and forgets it. */
     public static void clear(int town) {

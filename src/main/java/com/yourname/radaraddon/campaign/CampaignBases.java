@@ -73,6 +73,11 @@ public final class CampaignBases {
         EmitterWatch.invalidate(l,BlockPos.containing(radar.pos));
         for(CampaignKind kind:new CampaignKind[]{CampaignKind.PAC3,CampaignKind.PAC2}){
             CampaignUnit launcher=CampaignRuntime.component(d,n,kind);if(launcher==null||!launcher.alive())continue;
+            if(CampaignNuke.locked(d,n,launcher)){
+                if(!launcher.pending.isEmpty()){launcher.pending=new CompoundTag();d.setDirty();}
+                n.fireWhy="核污染期间重型发射架停用";
+                continue;
+            }
             if(!launcher.pending.isEmpty()){advance(l,d,launcher);continue;}
             // PAC-2 and PAC-3 share one slot per NODE, not one slot per launcher or target type.
             // Include opening lids as well as in-flight rounds, otherwise both launchers can queue on this tick.
@@ -118,6 +123,7 @@ public final class CampaignBases {
         String hold=null;
         for(CampaignUnit u:d.units.values()){
             if(u.node!=n.id||u.kind!=CampaignKind.ASM||!u.alive())continue;
+            if(CampaignNuke.locked(d,n,u)){hold="核污染期间岸舰发射架停用";continue;}
             if(u.ammo<=0){if(hold==null)hold="发射车没弹";continue;}
             if(d.clock<u.restartAfter){hold="发射车装填 "+(u.restartAfter-d.clock+19)/20+" 秒";continue;}
             if(d.clock-n.lastSalvo<SALVO_GAP){hold="两车错开发射";break;} // the two launchers alternate instead of launching together
@@ -239,6 +245,7 @@ public final class CampaignBases {
         if(d.paused||radar==null||!radar.alive()||!radar.radiating||!arrow.getUUID("UUID").equals(u.pending.getUUID("UUID")))return false;
         // Re-check at the actual launch, since two previously queued lids or a server reload can bypass tick-time selection.
         CampaignNode n=d.nodes.get(u.node);
+        if(CampaignNuke.locked(d,n,u))return false;
         if(CampaignPacCycle.holdsFire(d,n,CampaignCombat.shots(l),arrow.getUUID("UUID")))return false;
         // Still worth launching: an intercept needs its incoming missile alive; a shot at a vehicle needs the node's lock still on it.
         if(pd.hasUUID("CampaignIntercept"))return ActiveMissileIndex.resolve(l,pd.getUUID("CampaignIntercept"))!=null;

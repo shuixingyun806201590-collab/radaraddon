@@ -141,7 +141,14 @@ public final class CampaignIntel {
         // PL-016 S3: the town under siege (sectors, holders, progress; outlines once per player) for the S2 HUD and the Xaero overlay.
         CompoundTag siege=CampaignCitySiege.view(l,d,p);if(siege!=null)data.put("siege",siege);
         // 核污染区（CampaignNuke）：公开信息，地图上画灰色虚线圈。
-        ListTag fallout=new ListTag();for(var r:d.ruins){CompoundTag a=new CompoundTag();a.putDouble("x",r.x);a.putDouble("z",r.z);a.putDouble("r",r.y);fallout.add(a);}data.put("ruins",fallout);
+        ListTag fallout=new ListTag();
+        for(var r:d.grayZones){
+            CompoundTag a=new CompoundTag();
+            a.putDouble("x",r.x);a.putDouble("z",r.z);a.putDouble("r",r.y);
+            a.putBoolean("active",d.ruins.contains(r));
+            fallout.add(a);
+        }
+        data.put("ruins",fallout);
         data.putDouble("pacRange",d.config.get("threat_pac"));data.putDouble("asmRange",d.config.get("asm_range"));
         if(admin){ListTag all=new ListTag();for(CampaignUnit u:d.units.values()){if(all.size()>=256)break;if(!u.alive()||u.retired||!u.kind.mobile()||u.live())continue;   // fixed components: the node icon stands in
             
@@ -154,7 +161,7 @@ public final class CampaignIntel {
         // Per-recipient deltas: public geometry once; contact removals and changed observations only.
         CompoundTag previous=SENT.get(p.getUUID()),packet=data.copy();
         if(!open&&previous!=null&&d.clock%200!=0){
-            packet.putBoolean("delta",true);if(Objects.equals(previous.get("regions"),data.get("regions")))packet.remove("regions");
+            packet.putBoolean("delta",true);if(Objects.equals(previous.get("ruins"),fallout))packet.remove("ruins");if(Objects.equals(previous.get("regions"),data.get("regions")))packet.remove("regions");
             Map<Long,CompoundTag> old=new HashMap<>();for(Tag item:previous.getList("contacts",10)){CompoundTag c=(CompoundTag)item;old.put(c.getLong("id"),c);}
             ListTag changed=new ListTag();for(Tag item:contacts){CompoundTag c=(CompoundTag)item;if(!c.equals(old.remove(c.getLong("id"))))changed.add(c.copy());}
             packet.put("contacts",changed);packet.putLongArray("removed",old.keySet().stream().mapToLong(Long::longValue).toArray());

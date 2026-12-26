@@ -33,6 +33,7 @@ public final class SoldierContent {
     @SubscribeEvent
     public static void register(RegisterEvent e) {
         e.register(Registries.ITEM, h -> {
+            h.register(new ResourceLocation("radaraddon", "gas_mask"), new GasMaskItem());
             KIT_PROP = new SoldierThrowableItem();
             h.register(new ResourceLocation("radaraddon","mechanized_kit_prop"), KIT_PROP);
             FLASH_PROP = new SoldierThrowableItem();

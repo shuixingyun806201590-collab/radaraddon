@@ -383,6 +383,7 @@ public final class SoldierRigRenderer {
             if(drawn)KitRenderer.draw(s,partial,base,r,level,pose,buffers,light,overlay);
         }
         if (drawn && !dressed) SiegeSoldierRenderer.uniform(s,true,r.frame,level,pose,buffers,light,overlay);
+        if (drawn) SoldierWardrobe.mask(s,base,r.frame,level,pose,buffers,light,overlay);
         if (drawn) SoldierGrenadeRenderer.draw(s, base, r.frame, grenade, partial, level, pose, buffers, light, overlay);
         pose.popPose();
         if (drawn) r.drawnAge = age;

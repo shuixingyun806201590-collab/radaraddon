@@ -53,7 +53,8 @@ public final class SiegePosts {
     public static void step(ServerLevel l, int town, SiegeSectors sec, SiegeCity city, List<ServerPlayer> near, long now) {
         SiegePosts[] posts = TOWNS.computeIfAbsent(town, k -> new SiegePosts[city.sectors]);
         if (posts.length != city.sectors) { clear(l,town); return; }
-        if (!near.isEmpty() && SoldierContent.SOLDIER != null && CampaignCitySiege.defense(l,town)==null)
+        if (!near.isEmpty() && SoldierContent.SOLDIER != null && CampaignCitySiege.defense(l,town)==null
+                && com.yourname.radaraddon.campaign.CampaignNuke.phase(l,town)!=1)
             SiegeInfantry.reinforce(town,sec,city.frontTarget(),now,
                     com.yourname.radaraddon.campaign.CampaignSiegeData.frontInterval(l,town,false,SiegeStrength.INTERVAL));
         if(!CampaignCitySiege.posts(l,town))return;

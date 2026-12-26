@@ -178,6 +178,7 @@ public final class CampaignTerritory {
             long pos=((long)x<<32)|(z&0xffffffffL);
             Long old=last.put(p.key(),pos);
             if(old==null||old==pos||advanced.isEmpty()||l.getGameTime()<nextEncounter)continue;
+            if(CampaignNuke.gray(d,p.x(),p.z()))continue;
             boolean movingFront=false;
             for(long b:advanced)if(Math.hypot(x-(int)(b>>32),z-(int)b)<=80){movingFront=true;break;}
             if(!movingFront||l.random.nextInt(5)!=0)continue;
@@ -188,6 +189,7 @@ public final class CampaignTerritory {
             for(int i=0;i<amount;i++){
                 int px=x+(int)((dx*(88+12*i)-dz*(i-1)*20)/length);
                 int pz=z+(int)((dz*(88+12*i)+dx*(i-1)*20)/length);
+                if(CampaignNuke.gray(d,px+.5,pz+.5))continue;
                 for(var g:grids.values()){
                     int k=g.index(px,pz);
                     if(k>=0&&g.land.get(k)&&!g.urban.get(k)&&!g.blue.get(k)&&remote.field(l,px,pz,x,z)) {made++;break;}

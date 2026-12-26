@@ -6,9 +6,11 @@ import com.yourname.radaraddon.campaign.soldier.SoldierMob;
 import com.yourname.radaraddon.campaign.soldier.SoldierOutfit;
 import com.yourname.radaraddon.campaign.soldier.SoldierRigState;
 import com.yourname.radaraddon.campaign.soldier.SoldierSide;
+import com.yourname.radaraddon.client.NukeFalloutClient;
 import com.yourname.radaraddon.fleet.client.SamModels;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
 
 final class SoldierWardrobe {
@@ -18,6 +20,7 @@ final class SoldierWardrobe {
     private SoldierWardrobe() {}
 
     static void reload(ResourceManager resources) {
+        GasMaskModel.reload(resources);
         for(int i=0;i<=MARK;i++) {
             String name="dress_"+SoldierOutfit.name(i);
             for(int side=0;side<2;side++) {
@@ -30,6 +33,20 @@ final class SoldierWardrobe {
                 var key=new ResourceLocation("radaraddon","sam_models/"+model+".json");
                 MESH[i][lod]=resources.getResource(key).isPresent()?model:null;
             }
+        }
+    }
+
+    /** Use the final head transform even while clothing is loading or the legacy rig is selected. */
+    static void mask(SoldierMob soldier, String base, float[] frame, int lod, PoseStack pose,
+                     MultiBufferSource buffers, int light, int overlay) {
+        if (frame == null || !NukeFalloutClient.maskAt(soldier.getX(), soldier.getZ())) return;
+        pose.pushPose();
+        try {
+            if (!SamModels.attachSoldier(base, "head", frame, pose)) return;
+            pose.translate(0, 1.5, 0); // All infantry rigs place the head joint 24 model units above the feet.
+            GasMaskModel.draw(lod, pose, buffers.getBuffer(RenderType.entityCutoutNoCull(GasMaskModel.SKIN)), light, overlay);
+        } finally {
+            pose.popPose();
         }
     }
 

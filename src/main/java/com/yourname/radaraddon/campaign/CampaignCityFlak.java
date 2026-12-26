@@ -108,6 +108,7 @@ public final class CampaignCityFlak {
         List<CiwsVsTargeting.Aim> aims = new ArrayList<>();
         List<CityGun> guns = new ArrayList<>();
         for (Map.Entry<Integer, List<CityGun>> town : ACTIVE.entrySet()) {
+            if(CampaignNuke.phase(l,town.getKey())==1)continue;
             int[] c = WINDOW.computeIfAbsent(town.getKey(), k -> new int[CityFlakVerdict.N]);
             c[CityFlakVerdict.STEPS]++;
             for (CityGun g : town.getValue()) {

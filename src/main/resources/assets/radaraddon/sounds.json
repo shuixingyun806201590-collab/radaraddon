@@ -1,4 +1,8 @@
 {
+  "fallout.boom": {"sounds": ["radaraddon:fallout/boom"]},
+  "fallout.wind": {"sounds": ["radaraddon:fallout/wind"]},
+  "fallout.geiger": {"sounds": ["radaraddon:fallout/geiger"]},
+  "fallout.breath": {"sounds": ["radaraddon:fallout/breath"]},
   "hall07.power": {"sounds": ["radaraddon:hall07/power"]},
   "hall07.radar": {"sounds": ["radaraddon:hall07/radar"]},
   "hall07.terminal": {"sounds": ["radaraddon:hall07/terminal"]},

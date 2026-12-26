@@ -256,7 +256,8 @@ public final class CampaignSiegeTanks {
 		anchor(l, d, watchers);
 		boolean[] running = new boolean[SiegeTankBoard.ZONES];
 		for (int z = 0; z < running.length; z++) {
-			running[z] = CampaignCitySiege.running(l, d, z);
+			// Use the existing safe stand-down and retirement path for physical and virtual defenders.
+			running[z] = CampaignCitySiege.running(l, d, z) && CampaignNuke.phase(l,z)==0;
 			if (running[z]) OVER_SINCE[z] = -1;
 		}
 		java.util.Arrays.fill(STAND_DOWN, false);

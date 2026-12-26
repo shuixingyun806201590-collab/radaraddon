@@ -247,6 +247,7 @@ public final class SiegeSoldierRenderer extends EntityRenderer<SoldierMob> {
             drawn = SamModels.rawSoldierBlend(hold, SoldierPose.mod(age, SoldierPose.HOLD_LOOP), soldier.blendFrom, w, soldier.blendLast, level, SoldierLod.EDGE, pose, buffers, light, overlay);
         }
         if (drawn) uniform(soldier,false,soldier.blendLast,level,pose,buffers,light,overlay);
+        if (drawn) SoldierWardrobe.mask(soldier,grenadeDrawn ? hold : id,soldier.blendLast,level,pose,buffers,light,overlay);
         if (drawn) SoldierGrenadeRenderer.draw(soldier, id, soldier.blendLast, grenadeDrawn, partial, level, pose, buffers, light, overlay);
         if (drawn && soldier.blendLast != null) soldier.blendModel = drawKey;   // a blend starts only from something actually drawn
         soldier.blendChanged = soldier.clientChanged();

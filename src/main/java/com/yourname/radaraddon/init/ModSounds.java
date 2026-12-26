@@ -11,6 +11,11 @@ public class ModSounds {
     public static final DeferredRegister<SoundEvent> SOUND_EVENTS = 
         DeferredRegister.create(ForgeRegistries.SOUND_EVENTS, RadarAddonMod.MOD_ID);
     
+    public static final RegistryObject<SoundEvent> FALLOUT_BOOM = register("fallout.boom");
+    public static final RegistryObject<SoundEvent> FALLOUT_WIND = register("fallout.wind");
+    public static final RegistryObject<SoundEvent> FALLOUT_GEIGER = register("fallout.geiger");
+    public static final RegistryObject<SoundEvent> FALLOUT_BREATH = register("fallout.breath");
+
     public static final RegistryObject<SoundEvent> MISSILE_LAUNCH = 
         register("missile_launch");
     public static final RegistryObject<SoundEvent> MISSILE_EXPLODE = 

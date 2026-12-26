@@ -54,6 +54,7 @@ public final class CampaignRuntime {
         d.clock++;
         if(d.initialized && d.clock%48000==0) FieldDispatchData.recon(l,d);
         if(d.clock%20==0&&CampaignNuke.prune(d))d.setDirty(); // fallout zones last 3 h (user 10-26)
+        if(d.clock%40==0)CampaignNuke.irradiate(l,d);
         com.yourname.radaraddon.munition.terrain.AmmoBaseHeightService.setEnabled(true);
         com.yourname.radaraddon.munition.terrain.AmmoBaseHeightService.prepare(l);
         com.yourname.radaraddon.munition.terrain.AmmoBaseHeightService.drain(l);

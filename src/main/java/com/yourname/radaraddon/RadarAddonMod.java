@@ -2600,6 +2600,9 @@ public class RadarAddonMod {
          net.minecraftforge.fml.config.ModConfig.Type.COMMON,
          com.yourname.radaraddon.campaign.CampaignZoneConfig.SPEC,
          com.yourname.radaraddon.campaign.CampaignZoneConfig.FILE);
+      net.minecraftforge.fml.ModLoadingContext.get().registerConfig(
+         net.minecraftforge.fml.config.ModConfig.Type.SERVER,
+         com.yourname.radaraddon.campaign.soldier.GasMaskConfig.SPEC, "radaraddon-fallout-server.toml");
       // PL-014 D3: per-world server switches for tactical radio / Milu support (serverconfig/radaraddon-radio-server.toml).
       net.minecraftforge.fml.ModLoadingContext.get().registerConfig(
          net.minecraftforge.fml.config.ModConfig.Type.SERVER,

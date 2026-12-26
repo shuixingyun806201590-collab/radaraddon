@@ -30,8 +30,11 @@ public final class CampaignSiegeData extends SavedData {
     final int[] main = new int[CampaignCityData.ZONES];
 
     public static long frontInterval(ServerLevel l,int town,boolean ally,long ordinary){
-        return get(l).fronts.interval(town,ally,ordinary);
+        long ticks=get(l).fronts.interval(town,ally,ordinary);
+        return ally?ticks:enemyInterval(CampaignNuke.phase(l,town),ticks);
     }
+
+    static long enemyInterval(int phase,long ticks){return phase==2?ticks*2:ticks;}
 
     public CampaignSiegeData() {
         java.util.Arrays.fill(main, -1);

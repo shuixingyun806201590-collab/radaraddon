@@ -22,12 +22,14 @@ public final class CampaignClient {
     }
     public static void accept(CampaignSnapshotPacket p){
         var mc=Minecraft.getInstance();if(mc.level==null)return;CompoundTag n=p.data().copy();
-        if(n.getBoolean("cleared")){HallDeskIntel.reset();territories.clear();state=new CompoundTag();received=0;CampaignVisuals.clear();ContestHud.clear();SiegeClient.clear();return;} // the contest HUD goes with the campaignif(n.getList("contacts",10).size()>256||n.getList("visible",10).size()>48||n.getList("regions",10).size()>4||n.getList("shots",10).size()>64||n.getList("nodes",10).size()>16||n.getList("sites",10).size()>64||n.getList("ruins",10).size()>32||n.getList("admin",10).size()>256)return;
+        if(n.getBoolean("cleared")){HallDeskIntel.reset();territories.clear();state=new CompoundTag();received=0;CampaignVisuals.clear();ContestHud.clear();SiegeClient.clear();return;}
+        if(n.getList("ruins",10).size()>256)return;
         if(!n.getString("dimension").equals(mc.level.dimension().location().toString())){ContestHud.clear();return;} // another dimension: no contest clock or cut-ins here
         if(state.getString("dimension").equals(n.getString("dimension"))&&n.getLong("clock")<state.getLong("clock"))return;
         // A delta only applies on top of the full snapshot it was diffed against; after a dropped packet wait for the next full one (server resets on dimension change/respawn).
         if(n.getBoolean("delta")&&(!state.getString("dimension").equals(n.getString("dimension"))||!state.contains("regions")))return;
         if(n.getBoolean("delta")){
+            if(!n.contains("ruins"))n.put("ruins",state.getList("ruins",10).copy());
             Map<Long,CompoundTag> merged=new LinkedHashMap<>();for(Tag a:state.getList("contacts",10)){CompoundTag c=(CompoundTag)a;merged.put(c.getLong("id"),c);}
             for(long id:n.getLongArray("removed"))merged.remove(id);
             for(Tag a:n.getList("contacts",10)){CompoundTag c=(CompoundTag)a;merged.put(c.getLong("id"),c);}
@@ -102,12 +104,12 @@ public final class CampaignClient {
                 for(int i=0;i<=segs;i++){double a=-Math.PI/2+f*2*Math.PI*i/segs;arc[2*i]=x+9*Math.cos(a);arc[2*i+1]=y+9*Math.sin(a);}c.ring(x,y,9,.8,.35f);c.stroke(arc,false,2,col,1f);}
             if(st==0&&s.getBoolean("transport")&&(mc.level.getGameTime()/8)%2==0)c.bigRing(x,y,11,1.6,0xFFD23A,1f); // a transport is inbound
         }
-        // 核污染区：灰色虚线圈，敌方不在其中重建、据点不能再占领。
+        // 永久战术灰区。仅有效期内显示污染。
         for(Tag tag:state.getList("ruins",10)){
             CompoundTag f=(CompoundTag)tag;double x=w*.5+(f.getDouble("x")/div-camX)*scale,y=h*.5+(f.getDouble("z")/div-camZ)*scale,rad=f.getDouble("r")/div*scale;
             if(x+rad<0||x-rad>w||y+rad<0||y-rad>h)continue;int segs=Math.max(16,Math.min(96,(int)(rad/3)))&~1;
             for(int i=0;i<segs;i+=2){double a0=2*Math.PI*i/segs,a1=2*Math.PI*(i+1)/segs;c.stroke(new double[]{x+rad*Math.cos(a0),y+rad*Math.sin(a0),x+rad*Math.cos(a1),y+rad*Math.sin(a1)},false,1.2,0x9AA39A,.85f);}
-            c.stroke(new double[]{x-4,y-4,x+4,y+4},false,1.4,0x9AA39A,1f);c.stroke(new double[]{x+4,y-4,x-4,y+4},false,1.4,0x9AA39A,1f);fallout.add(new double[]{x,y});
+            c.stroke(new double[]{x-4,y-4,x+4,y+4},false,1.4,0x9AA39A,1f);c.stroke(new double[]{x+4,y-4,x-4,y+4},false,1.4,0x9AA39A,1f);fallout.add(new double[]{x,y,f.getBoolean("active")?1:0});
         }
         long clock=now;
         for(Tag tag:state.getList("contacts",10)){ // own radar picture for everyone; operators get the admin layer on top
@@ -119,7 +121,7 @@ public final class CampaignClient {
         } finally { c.end(); }
         nodes.labels(g,mc.font);
         AirOverlay.paint(g,v->(int)(w*.5+(v/div-camX)*scale),v->(int)(h*.5+(v/div-camZ)*scale));
-        for(double[] f:fallout)g.drawCenteredString(mc.font,"核污染",(int)f[0],(int)f[1]+7,0xff9aa39a);
+        for(double[] f:fallout)g.drawCenteredString(mc.font,f[2]>0?"核污染":"战术灰区",(int)f[0],(int)f[1]+7,0xff9aa39a);
         for(double[] q:queued)g.drawCenteredString(mc.font,"排队 #"+(int)q[2],(int)q[0],(int)q[1]+9,0xff8a8f96);
         for(double[] v:invulnerable){long left=(long)v[2]-(clockNow(mc)-state.getLong("clock"));g.drawCenteredString(mc.font,"无敌 "+CampaignFrontHud.time(Math.max(0,left)),(int)v[0],(int)v[1]+11,0xff6fe3ff);}
         if(admin){
