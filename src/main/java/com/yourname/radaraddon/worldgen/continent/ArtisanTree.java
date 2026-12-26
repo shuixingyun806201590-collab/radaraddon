@@ -17,12 +17,13 @@ import java.util.function.IntPredicate;
 final class ArtisanTree {
     static final int SIDE = 31, SLICE = SIDE * SIDE;
     static final int[] FACES = {1, -1, SIDE, -SIDE, SLICE, -SLICE};
-    private static final byte LOG = -1, BUD = 7, FLOWER = 8;
+    static final byte LOG = -1, BUD = 7, FLOWER = 8;
     private static final String SUPPORT = "NESW";
-    private static final int[] OFFSET = {-SIDE, 1, SIDE, -1};
-    private static final byte VINE = 9, ATTACHED = 13;
-    private static final Map<String, int[]> DESIGNS = readDesigns();
-    private static final int LIMIT = DESIGNS.values().stream().mapToInt(a -> a.length).max().orElseThrow();
+    static final int[] OFFSET = {-SIDE, 1, SIDE, -1};
+    static final byte VINE = 9, ATTACHED = 13;
+    static final Map<String, int[]> DESIGNS = readDesigns();
+    static final int LIMIT = DESIGNS.values().stream().mapToInt(a -> a.length).max().orElseThrow();
+    static final int MAX_LEAVES = 640;
 
     final byte[] cells = new byte[SLICE * 30];
     final int[] order = new int[LIMIT];
@@ -80,10 +81,19 @@ final class ArtisanTree {
     // Samples use positive 2x2 feet. Rotating about (0,0) keeps every anchor centered
     // on the candidate and fits every branch, its checks and decorations in the 3x3.
     void grow(String name, int scale, int transform) {
-        for (int i = 0; i < used; i++) cells[touched[i]] = 0;
-        logs = size = hanging = used = 0;
         int[] sketch = DESIGNS.get(name);
         if (sketch == null) throw new IllegalArgumentException("Unknown tree " + name);
+        grow(sketch, scale, transform);
+    }
+
+    void grow(String name, int scale, int transform, ForestCrown.Form form) {
+        // V8 has already applied the size transform before routing support paths.
+        grow(ArtisanCanopy.get(name, scale, form == ForestCrown.Form.OLD_OAK), 2, transform);
+    }
+
+    private void grow(int[] sketch, int scale, int transform) {
+        for (int i = 0; i < used; i++) cells[touched[i]] = 0;
+        logs = size = hanging = used = 0;
         int turns = transform & 3;
         boolean mirror = (transform & 4) != 0;
         for (int block : sketch) {

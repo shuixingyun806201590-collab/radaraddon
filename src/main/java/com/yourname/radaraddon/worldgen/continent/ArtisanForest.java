@@ -12,7 +12,9 @@ import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.level.chunk.ChunkStatus;
 import net.minecraft.world.level.levelgen.feature.configurations.TreeConfiguration;
+import net.minecraft.world.level.levelgen.feature.treedecorators.AlterGroundDecorator;
 import net.minecraft.world.level.levelgen.feature.treedecorators.LeaveVineDecorator;
 import net.minecraft.world.level.levelgen.feature.treedecorators.TreeDecorator;
 import net.minecraft.world.level.levelgen.feature.treedecorators.TrunkVineDecorator;
@@ -35,6 +37,51 @@ final class ArtisanForest {
     private final BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
     private final byte[] visited = new byte[tree.cells.length];
     private byte stamp;
+    private boolean wild;
+    private int inspected, writable;
+
+    // Only bits survive a placement. No region, chunk or world retained by the worker.
+    private void begin(boolean modern, boolean local) {
+        wild = modern;
+        writable = 1 << 4; // the caller has already checked the centre
+        inspected = local ? 0x1ff : writable;
+    }
+
+    private boolean available(WorldGenRegion region, BlockPos pos) {
+        if (!wild) return true;
+        int cx = pos.getX() >> 4, cz = pos.getZ() >> 4;
+        int dx = cx - region.getCenter().x, dz = cz - region.getCenter().z;
+        if (dx == 0 && dz == 0) return true;
+        if (Math.abs(dx) > 1 || Math.abs(dz) > 1) return false;
+        int bit = 1 << (4 + 3 * dz + dx);
+        if ((inspected & bit) == 0) {
+            inspected |= bit;
+            var chunk = region.getChunk(cx, cz, ChunkStatus.CARVERS, false);
+            if (chunk != null && !chunk.isUpgrading() && !chunk.getStatus().isOrAfter(ChunkStatus.FULL)
+                    && !ContinentForest.hasStructure(chunk)) writable |= bit;
+        }
+        return (writable & bit) != 0;
+    }
+
+    static boolean riverside(WorldGenRegion region, BlockPos root, TerrainWorldSnapshot snapshot,
+                             ContinentForest.BankTree sketch) {
+        boolean willow = sketch.willow();
+        if (root.getY() <= region.getMinBuildHeight() + 1 || root.getY() + 28 >= region.getMaxBuildHeight()) return false;
+        Form form = willow ? Form.SWAMP : Form.BIRCH;
+        BlockState base = region.getBlockState(root.below());
+        if (!ContinentForest.soil(base, form)) return false;
+        boolean buried = base.getBlock() instanceof TerraceBlock;
+        ArtisanForest worker = LOCAL.get();
+        worker.begin(true, true);
+        if (!worker.fits(region, root, form, willow ? "oak_d" : "birch_bend", sketch.scale(), sketch.transform(), buried)
+                || !snapshot.isCurrent()) return false;
+        var trunk = (willow ? Blocks.OAK_LOG : Blocks.BIRCH_LOG).defaultBlockState();
+        var leaves = (willow ? Blocks.OAK_LEAVES : Blocks.BIRCH_LEAVES).defaultBlockState();
+        // This local sketch carries its own hanging foliage, no native TreeFeature decorators.
+        worker.write(region, root, null, null, trunk, leaves, form, buried);
+        ContinentForest.understory(region, root, snapshot, worker.cursor);
+        return true;
+    }
 
     static boolean place(WorldGenRegion region, BlockPos root, TerrainWorldSnapshot snapshot,
                          TreeConfiguration config, RandomSource random, BlockState trunk, BlockState leaves, Form form) {
@@ -43,6 +90,7 @@ final class ArtisanForest {
         if (!ContinentForest.soil(base, form)) return false;
         boolean buried = base.getBlock() instanceof TerraceBlock;
         ArtisanForest worker = LOCAL.get();
+        worker.begin(snapshot.guide().version >= ContinentGuide.WILDLANDS, false);
         int roll = random.nextInt(100);
         String name = choose(form, roll);
         if (form == Form.OAK || form == Form.OLD_OAK) {
@@ -57,20 +105,23 @@ final class ArtisanForest {
                 && (scale == 0 || !worker.fits(region, root, form, name, 0, transform, buried))) return false;
         if (!snapshot.isCurrent()) return false;
         worker.write(region, root, config, random, trunk, leaves, form, buried);
+        if (worker.wild && form != Form.BUSH) ContinentForest.understory(region, root, snapshot, worker.cursor);
         return true;
     }
 
     private boolean fits(WorldGenRegion region, BlockPos root, Form form, String name,
                          int scale, int transform, boolean buried) {
-        tree.grow(name, scale, transform);
+        if (wild) tree.grow(name, scale, transform, form);
+        else tree.grow(name, scale, transform);
         if (++stamp == 0) {
             Arrays.fill(visited, (byte) 0);
             stamp = 1;
         }
         for (int i = 0; i < tree.logs; i++) {
             int p = tree.order[i];
-            BlockState old = region.getBlockState(at(root, p));
-            if (!ContinentForest.replaceable(old) && !(old.getBlock() instanceof LeavesBlock
+            if (!available(region, at(root, p))) return false;
+            BlockState old = region.getBlockState(cursor);
+            if (!open(old) && !(old.getBlock() instanceof LeavesBlock
                     && !old.getValue(LeavesBlock.PERSISTENT) && old.getFluidState().isEmpty())) return false;
             int below = p - SLICE;
             if (y(p) == 0) {
@@ -78,11 +129,14 @@ final class ArtisanForest {
                 if (buried != (base.getBlock() instanceof TerraceBlock) || !ContinentForest.soil(base, form))
                     return false;
                 if (buried) {
+                    if (wild && !ContinentNaturalSurface.ground(
+                            region.getBlockState(cursor.setWithOffset(root, x(p), -2, z(p))))) return false;
                     // The extra layer is below the sketch. Include its bottom neighbours
                     // to avoid merging two trees in the track scanner.
-                    for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++)
-                        if (region.getBlockState(cursor.setWithOffset(root, x(p) + dx, -2, z(p) + dz)).is(BlockTags.LOGS))
-                            return false;
+                    for (int dx = -1; dx <= 1; dx++) for (int dz = -1; dz <= 1; dz++) {
+                        cursor.setWithOffset(root, x(p) + dx, -2, z(p) + dz);
+                        if (!available(region, cursor) || region.getBlockState(cursor).is(BlockTags.LOGS)) return false;
+                    }
                 }
             } else if (tree.cells[below] >= 0) {
                 BlockState base = region.getBlockState(at(root, below));
@@ -95,11 +149,18 @@ final class ArtisanForest {
                     for (int q = p + dy + dz - 1; q <= p + dy + dz + 1; q++) {
                         if (visited[q] == stamp || tree.cells[q] < 0) continue;
                         visited[q] = stamp;
-                        if (region.getBlockState(at(root, q)).is(BlockTags.LOGS)) return false;
+                        if (!available(region, at(root, q)) || region.getBlockState(cursor).is(BlockTags.LOGS)) return false;
                     }
         }
-        tree.connect(p -> ContinentForest.replaceable(region.getBlockState(at(root, p))));
+        tree.connect(p -> available(region, at(root, p)) && open(region.getBlockState(cursor)));
         return tree.size - tree.logs >= Math.max(8, tree.buds() / 3);
+    }
+
+    private boolean open(BlockState old) {
+        // Never orphan half of a double plant, or replace a permanent shrub/structure.
+        return ContinentForest.replaceable(old) || wild && (old.is(Blocks.MOSS_CARPET)
+                || old.is(Blocks.BROWN_MUSHROOM) || old.is(Blocks.RED_MUSHROOM)
+                || old.is(BlockTags.SMALL_FLOWERS) && !old.hasBlockEntity() && old.getFluidState().isEmpty());
     }
 
     private BlockPos at(BlockPos root, int p) {
@@ -115,7 +176,7 @@ final class ArtisanForest {
         var bark = ContinentForest.barkFor(trunk.getBlock()).defaultBlockState();
         var alongX = trunk.setValue(RotatedPillarBlock.AXIS, Direction.Axis.X);
         var alongZ = trunk.setValue(RotatedPillarBlock.AXIS, Direction.Axis.Z);
-        boolean decorate = !config.decorators.isEmpty();
+        boolean decorate = config != null && !config.decorators.isEmpty();
         Set<BlockPos> logs = decorate ? new LinkedHashSet<>() : Set.of();
         Set<BlockPos> foliage = decorate ? new LinkedHashSet<>() : Set.of();
         for (int i = 0; i < tree.size; i++) {
@@ -146,16 +207,19 @@ final class ArtisanForest {
             int p = tree.vines[i], face = tree.support(p);
             if (!tree.canHang(p)) continue;
             BlockPos pos = at(root, p);
-            if (!region.getBlockState(pos).isAir()) continue;
+            if (!available(region, pos) || !region.getBlockState(pos).isAir()) continue;
             if (region.setBlock(pos, Blocks.VINE.defaultBlockState().setValue(VINE_FACE[face], true), 19))
                 tree.attach(p);
         }
         if (decorate) {
             TreeDecorator.Context context = new TreeDecorator.Context(region, (pos, state) -> {
+                if (!available(region, pos)) return;
                 BlockState old = region.getBlockState(pos);
                 if (old.isAir() || state.is(Blocks.PODZOL) && old.is(BlockTags.DIRT)) region.setBlock(pos, state, 19);
             }, random, logs, foliage, Set.of());
             for (TreeDecorator d : config.decorators) {
+                // V8's soil field already accounts for podzol and preserves fractional ground.
+                if (wild && d instanceof AlterGroundDecorator) continue;
                 if (tree.hanging > 0 && (d instanceof LeaveVineDecorator || d instanceof TrunkVineDecorator)) continue;
                 d.place(context);
             }

@@ -6,7 +6,7 @@ import java.util.Locale;
 
 import static com.yourname.radaraddon.worldgen.continent.ArtisanTree.*;
 
-/** Exercise the shipped V7 templates, leaf placement and normal-track impacts without Minecraft. */
+/** Exercise V7 and V8 templates, leaf placement and normal-track impacts without Minecraft. */
 public final class ArtisanChecks implements TreeWorld {
     private static final String[] NAMES = {
         "oak_a", "oak_b", "oak_c", "oak_d", "birch", "birch_bend", "cherry", "cherry_falls",
@@ -192,13 +192,58 @@ public final class ArtisanChecks implements TreeWorld {
         }
     }
 
+    private ForestCrown.Form wild;
+    private int maxLeaves, capped, covered;
+
+    private void grow(String name, int scale, int transform) {
+        if (wild == null) tree.grow(name, scale, transform);
+        else tree.grow(name, scale, transform, wild);
+    }
+
+    private void checkWild(String name, int scale) {
+        int count = tree.size - tree.logs;
+        if (count > MAX_LEAVES || count < 8 || count != tree.buds()) throw error("leaf count " + count);
+        maxLeaves = Math.max(maxLeaves, count);
+        if (count == MAX_LEAVES) capped++;
+        int top = 0, first = Integer.MAX_VALUE, tips = 0;
+        boolean birch = wild == ForestCrown.Form.BIRCH;
+        boolean oak = name.startsWith("oak_");
+        boolean old = wild == ForestCrown.Form.OLD_OAK;
+        for (int i = 0; i < tree.size; i++) {
+            int p = tree.order[i];
+            top = Math.max(top, y(p));
+            if (i >= tree.logs) continue;
+            if (tree.cells[p + SLICE] >= 0) {
+                if (!tree.leaf(p + SLICE)) throw error("uncapped log " + at(p));
+                covered++;
+            }
+            if (birch && (x(p) != 0 || z(p) != 0)) throw error("horizontal birch log " + at(p));
+            if (oak && tree.cells[index(x(p), 0, z(p))] >= 0) {
+                first = Math.min(first, y(p));
+                int adjacent = 0;
+                for (int step : ArtisanTree.FACES) if (tree.cells[p + step] < 0) adjacent++;
+                if (adjacent == 1) tips++;
+            }
+        }
+        if (oak || birch) {
+            int height = old ? 12 + scale * 2 : 10 + scale * 2 + (birch && scale == 2 ? 1 : 0);
+            if (top + 1 != height) throw error("height=" + (top + 1) + " expected=" + height);
+            if (oak && (first < 6 || first * 5 < height * 3 || first == Integer.MAX_VALUE))
+                throw error("low fork " + first);
+            if (oak && tips != (old ? 3 : 2) + (scale > 0 ? 1 : 0))
+                throw error("branch count " + tips);
+            if (name.equals("oak_d") && tree.hanging == 0) throw error("lost willow curtain");
+        }
+    }
+
     private void check(String name, int size, int transform) {
         Arrays.fill(obstructed, false);
         sample = name + " size=" + size + " transform=" + transform;
-        tree.grow(name, size, transform);
+        grow(name, size, transform);
         tree.connect(p -> true);
         checkOrder();
         checkWood();
+        if (wild != null) checkWild(name, size);
         distances(false);
         checkDistances();
         collide();
@@ -208,12 +253,31 @@ public final class ArtisanChecks implements TreeWorld {
         Arrays.fill(obstructed, false);
         for (int i = tree.logs; i < tree.size; i += 5) obstructed[tree.order[i]] = true;
         distances(true);
-        tree.grow(name, size, transform);
+        grow(name, size, transform);
         tree.connect(p -> !obstructed[p]);
         checkOrder();
         checkDistances();
         hangVines();
         clipped++;
+    }
+
+    private static void testWild() {
+        ArtisanChecks checks = new ArtisanChecks();
+        for (String name : NAMES) {
+            ForestCrown.Form form = java.util.Arrays.stream(ForestCrown.Form.values())
+                    .filter(f -> java.util.stream.IntStream.range(0, 100).anyMatch(r -> choose(f, r).equals(name)))
+                    .findFirst().orElseThrow();
+            for (ForestCrown.Form selected : name.startsWith("oak_")
+                    ? new ForestCrown.Form[]{form, ForestCrown.Form.OLD_OAK} : new ForestCrown.Form[]{form}) {
+                checks.wild = selected;
+                for (int size = 0; size < 3; size++) for (int t = 0; t < 8; t++)
+                    checks.check(name, size, t);
+            }
+        }
+        System.out.printf(Locale.ROOT, "PASS Artisan V8: %d variants, %d clipped, %d covered tips, "
+                        + "max leaves=%d, limited=%d, scans=%d, impacts=%d, min speed margin %.3f m/s%n",
+                checks.variants, checks.clipped, checks.covered, checks.maxLeaves, checks.capped, checks.scans,
+                checks.impacts, checks.minMargin);
     }
 
     public static void main(String[] args) {
@@ -227,6 +291,7 @@ public final class ArtisanChecks implements TreeWorld {
             if ((sizes & 6) != 6) throw new AssertionError("missing sizes " + form);
         }
         if (!routed.equals(java.util.Set.of(NAMES))) throw new AssertionError("unreachable design " + routed);
+        testWild();
         ArtisanChecks checks = new ArtisanChecks();
         int failed = 0;
         for (String name : NAMES) for (int size = 0; size < 3; size++) {

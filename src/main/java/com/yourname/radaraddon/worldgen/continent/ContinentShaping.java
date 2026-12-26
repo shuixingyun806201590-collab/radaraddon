@@ -120,7 +120,8 @@ public final class ContinentShaping {
 			double plain = smoothstep(128, 640, coast) * (1 - smoothstep(3, 12, lift))
 					* smoothstep(0.18, 0.32, erosion) * (1 - smoothstep(.40, .54, erosion));
 			double deviation = 128 + v * OFFSET_SCALE - 67;
-			base -= plain * (g.version >= ContinentGuide.FORESTS ? .64 : .50) * deviation * (1 - smoothstep(6, 18, Math.abs(deviation))) / OFFSET_SCALE;
+			double flatten = g.version >= ContinentGuide.WILDLANDS ? .45 : g.version >= ContinentGuide.FORESTS ? .64 : .50;
+			base -= plain * flatten * deviation * (1 - smoothstep(6, 18, Math.abs(deviation))) / OFFSET_SCALE;
 		}
 		double t = base + (lift + TILT * smoothstep(0, TILT_TO, coast)) / OFFSET_SCALE;
 		if (g.version >= 3) {

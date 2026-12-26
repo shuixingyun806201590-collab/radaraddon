@@ -158,7 +158,7 @@ public final class TerraceChecks {
             if (version == 4) previous = a;
             if (version < 5) require(s.sea() == table, "legacy boundary");
             else {
-                require(Math.abs(previous - a - (version == 5 ? 2. : 2.56) / 128.) < 1e-8, "reduce lowland amplitude");
+                require(Math.abs(previous - a - (version == 5 ? 2. : version <= 7 ? 2.56 : 1.80) / 128.) < 1e-8, "reduce lowland amplitude");
                 var random = new Random(95);
                 int inside = 0, outer = 0, band = 0;
                 double maxError = 0;

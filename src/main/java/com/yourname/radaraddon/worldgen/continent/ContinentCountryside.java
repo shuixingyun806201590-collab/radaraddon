@@ -24,7 +24,10 @@ final class ContinentCountryside {
         RUBBLE("cobblestone"), OLD("mossy_stone_bricks"), GOLD("dandelion"), DAISY("oxeye_daisy"),
         GRASS("grass"), FERN("fern"), SLAB("cobblestone_slab"), TIMBER("oak_planks"), POPPY("poppy"),
         SAND("sand"), SILT("clay"), MUD("mud"), SEDGE("sugar_cane"), MOSSY("mossy_cobblestone"),
-        SHRUB("azalea_leaves[persistent=true]"), PEBBLE("andesite_slab"), WATER_GRASS("seagrass");
+        SHRUB("azalea_leaves[persistent=true]"), PEBBLE("andesite_slab"), WATER_GRASS("seagrass"),
+        LILY("lily_pad"), TALL_GRASS("tall_grass[half=lower]"), TALL_GRASS_TOP("tall_grass[half=upper]"),
+        LARGE_FERN("large_fern[half=lower]"), LARGE_FERN_TOP("large_fern[half=upper]"),
+        BLUET("azure_bluet"), CORNFLOWER("cornflower");
 
         final String id;
         Material(String path) { id = "minecraft:" + path; }
@@ -50,13 +53,17 @@ final class ContinentCountryside {
 
     // Sample climate at the SAME point for the entire district. Low erosion marks the mountain belt.
     static Site site(long seed, int cx, int cz, double erosion, double forest, double coast) {
+        return site(seed, cx, cz, erosion, forest, coast, false);
+    }
+
+    static Site site(long seed, int cx, int cz, double erosion, double forest, double coast, boolean modern) {
         long k = mix(seed ^ 0x77db93a6414c27d1L, cx, cz);
         int r = floorMod(k, 100);
         boolean hills = erosion < .19;
         Use use = coast < 60 || erosion > .47 ? Use.NONE :
                 r < 4 ? Use.RUIN :
                 r < (hills ? 17 : 6) ? Use.SPIRES :
-                r < (hills ? 25 : 9) ? Use.QUARRY :
+                r < (hills ? 25 : 9) ? (modern && !hills ? Use.NONE : Use.QUARRY) :
                 r < (hills ? 34 : forest > -.16 ? 23 : 13) ? Use.TIMBER :
                 hills ? Use.NONE :
                 r < 31 ? Use.PASTURE :
@@ -76,8 +83,7 @@ final class ContinentCountryside {
                 use == Use.PASTURE ? 56 : w, k);
     }
 
-    // Smooth patches, independent of the district grid. Wet plants replace source water only
-    // on shallow margins. The shipping lane and the top of the water column stay open.
+    // Smooth patches, independent of the district grid.
     static double patch(long seed, int x, int z, int size) {
         int a = floorDiv(x,size), b = floorDiv(z,size);
         double u = floorMod(x,size)/(double)size, v = floorMod(z,size)/(double)size;
@@ -86,6 +92,66 @@ final class ContinentCountryside {
                 +v*((1-u)*(mix(seed,a,b+1)&65535)+u*(mix(seed,a+1,b+1)&65535)))/65535;
     }
 
+    // V8: the same bars cross the waterline, so a sand spit continues into the shallows.
+    private static double shoal(long seed, int x, int z) {
+        return patch(seed, x, z, 17) * .68 + patch(~seed, x, z, 6) * .32;
+    }
+
+    static void shallows(Output out, long seed, int x, int bed, int z, int depth, boolean marine, boolean lilyClear) {
+        // The surveyed substrate is gravel. Never replace the last water layer with seagrass.
+        if (depth < 1 || depth > 10) return;
+        double bar = shoal(seed, x, z);
+        if (bar > .45) out.put(x, bed, z, Material.SAND);
+        else if (bar < .23 && !marine) out.put(x, bed, z, Material.SILT);
+        if (depth > 6) return;
+        long k = mix(seed ^ 0x591ea73dL, x, z);
+        double reeds = patch(seed ^ 0x71dcL, x, z, 12);
+        if (depth >= 2 && reeds > .49 && (k & 7) < 5) out.put(x, bed + 1, z, Material.WATER_GRASS);
+        if (lilyClear && !marine && depth <= 3 && reeds > .63 && (k >>> 5 & 15) == 0)
+            out.put(x, bed + depth + 1, z, Material.LILY);
+    }
+
+    // V8. False hands this column back to the ordinary meadow. The bank's influence is
+    // sampled once per column so plants and their substrates fade together, never in pieces.
+    static boolean floodplain(Output out, long seed, int x, int y, int z, double edge, boolean soil, boolean sand,
+                              boolean reed, boolean cutBank, boolean lowerReed) {
+        if (edge < 0 || edge >= 32) return false;
+        long k = mix(seed ^ 0x591ea73dL, x, z);
+        double t = edge / 32;
+        if ((k >>> 48) < 65536 * t * t * (3 - 2 * t)) return false;
+        double reeds = patch(seed ^ 0x71dcL, x, z, 12);
+        if (reed && edge < 2 && reeds > .42 && (k & 7) < 6) {
+            // Many natural banks stand one block above a source. Only use the lower
+            // rooting position if the caller has verified the support and adjacent water.
+            int root = lowerReed ? y : y + 1;
+            int height = 1 + (int)((k >>> 7) % 3);
+            for (int i = 0; i < height; i++) out.put(x, root + i, z, Material.SEDGE);
+            return true;
+        }
+        double bar = shoal(seed, x, z);
+        if (edge < 4 && (cutBank || !soil && !sand) && reeds < .23 && bar < .47) {
+            // Embedded stones in small scoured patches, no stacked blocks or slab obstacles.
+            out.put(x, y, z, (k & 7) < 3 ? Material.MOSSY : Material.LANE);
+        } else if (edge < .8 + (1 - reeds) * (cutBank ? 1.4 : 3.7)) {
+            Material ground = bar < .23 ? Material.SILT : bar < .45 ? Material.LANE :
+                    soil && bar > .77 ? Material.TRAIL : Material.SAND;
+            if (!sand || ground != Material.SAND) out.put(x, y, z, ground);
+        } else if (soil) {
+            if (bar < .24 && (k & 3) != 0) out.put(x, y, z, Material.TRAIL);
+            if ((k >>> 4 & 255) < 45 + reeds * 129) {
+                boolean fern = bar < .42;
+                if (reeds > .55 && (k >>> 12 & 7) == 0) {
+                    out.put(x, y + 1, z, fern ? Material.LARGE_FERN : Material.TALL_GRASS);
+                    out.put(x, y + 2, z, fern ? Material.LARGE_FERN_TOP : Material.TALL_GRASS_TOP);
+                } else if ((bar > .70 || reeds > .82) && (k >>> 16 & 3) == 0) {
+                    out.put(x, y + 1, z, reeds > .82 ? Material.BLUET : bar > .8 ? Material.CORNFLOWER : Material.DAISY);
+                } else out.put(x, y + 1, z, fern ? Material.FERN : Material.GRASS);
+            }
+        }
+        return true;
+    }
+
+    // V3–V7 keep their original materials and distribution on newly generated chunks.
     static void margin(Output out,long seed,int x,int y,int z,int depth,boolean marine) {
         double bar = patch(seed,x,z,16)*.72+patch(~seed,x,z,6)*.28;
         if (bar>.59) out.put(x,y,z,marine || bar>.74 ? Material.SAND : Material.SILT);
@@ -121,6 +187,8 @@ final class ContinentCountryside {
     final int[] h = new int[256];
     final boolean[] soil = new boolean[256];
     final boolean[] bank = new boolean[256];
+    // Only a V8 site needs a footprint mask for the meadow pass. A failed survey reserves nothing.
+    boolean[] used;
     private final Site site;
     private final int bx, bz;
     private final Output out;
@@ -134,7 +202,10 @@ final class ContinentCountryside {
         java.util.Arrays.fill(h, BLOCKED);
     }
 
-    private void set(int x, int y, int z, Material material) { out.put(bx + x, y, bz + z, material); }
+    private void set(int x, int y, int z, Material material) {
+        if (used != null) used[z * 16 + x] = true;
+        out.put(bx + x, y, bz + z, material);
+    }
 
     private boolean level(int x, int z, int rx, int rz, int tolerance, boolean fertile) {
         int lo = Integer.MAX_VALUE, hi = BLOCKED;
@@ -149,11 +220,16 @@ final class ContinentCountryside {
     }
 
     void decorate() {
+        decorate(false);
+    }
+
+    void decorate(boolean modern) {
+        used = modern ? new boolean[256] : null;
         int u = bx + 8 - site.x, v = bz + 8 - site.z;
         if (site.touches(bx, bz)) {
             if (u == 0 && v == 0) {
                 if (site.use == Use.GRAIN && level(8,8,7,7,3,true)) { granary(); return; }
-                if (site.use == Use.QUARRY && level(8,8,7,6,5,false)) { derrick(); return; }
+                if (!modern && site.use == Use.QUARRY && level(8,8,7,6,5,false)) { derrick(); return; }
                 if (site.use == Use.SPIRES && level(8,8,7,3,7,false)) { arch(); return; }
                 if (site.use == Use.RUIN && level(8,8,5,5,3,false)) { ruin(); return; }
             }
@@ -170,6 +246,7 @@ final class ContinentCountryside {
             int a = abs(dx), b = abs(dz);
             long k = mix(site.key, bx + x, bz + z);
             if (bank[i]) {
+                if (modern) continue;
                 if (soil[i] && (k & 3) == 0) {
                     set(x, y + 1, z, (k & 16) == 0 ? Material.FERN : (k & 64) == 0 ? Material.DAISY : Material.GRASS);
                 } else if ((k & 63) == 1) set(x,y+1,z,Material.SLAB);
@@ -184,7 +261,10 @@ final class ContinentCountryside {
                     if (a <= 2 || b <= 2) set(x,y,z,(k & 3) == 0 ? Material.TRAIL : Material.LANE);
                     else if (soil[i] && (k & 3) == 0) set(x,y,z,Material.ROOTS);
                 }
-                case QUARRY -> quarry(x,y,z,dx,dz,k);
+                case QUARRY -> {
+                    if (modern) outcrop(x,y,z,dx,dz,k);
+                    else quarry(x,y,z,dx,dz,k);
+                }
                 case SPIRES -> spire(x,y,z,dx,dz,k);
                 case RUIN -> {
                     if ((k & 7) == 0 && a + b < 16) set(x,y,z,(k & 8) == 0 ? Material.MOSS : Material.OLD);
@@ -237,8 +317,45 @@ final class ContinentCountryside {
         }
     }
 
-    // Industrial cutting and waste benches are built UP from the surface. No excavation through
-    // water, exposed caves or the carver seal. A break to the east forms the haul road.
+    // V8: follow the existing slope. Never excavate or build a new ridge. Relief comes
+    // from the dry survey, so a level pocket in a mountain district still stays a meadow.
+    private void outcrop(int x, int y, int z, int dx, int dz, long k) {
+        int i = z * 16 + x;
+        int rise = 0, fall = 0;
+        boolean uphill = false;
+        for (int d = 0; d < 4; d++) {
+            int stride = d == 0 ? -1 : d == 1 ? 1 : d == 2 ? -16 : 16;
+            int limit = min(6, d == 0 ? x : d == 1 ? 15 - x : d == 2 ? z : 15 - z);
+            for (int n = 1; n <= limit; n++) {
+                int j = i + n * stride;
+                if (h[j] == BLOCKED || bank[j]) break;
+                int delta = h[j] - y;
+                if (n == 1 && delta > 0) uphill = true;
+                rise = max(rise, delta);
+                fall = max(fall, -delta);
+            }
+        }
+        if (max(rise, fall) < 2) return;
+        int wx = bx + x, wz = bz + z;
+        double u = dx / 40., v = dz / 40.;
+        double strike = (site.key & 1) == 0 ? u + v * .55 : v - u * .55;
+        double band = patch(site.key, wx, wz, 18) * .65 + patch(~site.key, wx, wz, 6) * .35;
+        double exposure = band + min(.22, .055 * (rise + fall - 2))
+                - .55 * (u*u*u*u + v*v*v*v) - .32 * strike * strike;
+        if (exposure < .29) return;
+        if (exposure < .44) {
+            if ((k & 3) != 0) set(x,y,z,soil[i] ? (k & 4) == 0 ? Material.TRAIL : Material.MOSS : Material.LANE);
+        } else if (exposure < .63 || fall == 0) {
+            set(x,y,z,(k & 7) < 2 ? Material.MOSSY : Material.LANE);
+            // One half-height ledge at most, and only against a real uphill neighbour.
+            if (uphill && (k >>> 7 & 7) == 0) set(x,y+1,z,Material.PEBBLE);
+        } else {
+            int layer = floorMod(y + floorDiv(wx - 2 * wz, 31), 9);
+            set(x,y,z,layer < 2 ? Material.FACE : layer < 5 || (k & 7) == 0 ? Material.ASH : Material.ROCK);
+        }
+    }
+
+    // Legacy V3–V7 industrial cutting and waste benches.
     private void quarry(int x,int y,int z,int dx,int dz,long k) {
         double r = hypot(dx, dz * 1.16) + sin(dz*.32)*1.5 + sin(dx*.4)*1.3;
         if (r > 42) return;

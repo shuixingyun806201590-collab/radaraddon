@@ -18,7 +18,8 @@ public final class ContinentGuide {
 	/** Version of the guide algorithm, {@link ContinentShaping} and the pack contents together (Fable re-review 11-24). RULE:
 	 *  once a world is created with a version, all three are frozen for it; a change bumps the version and keeps the old
 	 *  version's whole algorithm (guide, shaping, pack), not only its file reader. An unreadable version leaves a seam. */
-	public static final int VERSION = 7;
+	public static final int VERSION = 8;
+	public static final int WILDLANDS = 8;
 	public static final int ARTISAN_TREES = 7;
 	public static final int FORESTS = 6;
 	/** The v4 binary layout is shared, but only worlds born on v5 or later use the new surface and ocean. */
@@ -27,7 +28,7 @@ public final class ContinentGuide {
 	/** Geometry version belongs to this saved world, not to the installed jar. */
 	public final int version;
 	/** V2 original courses, V3 inland lakes, V4 submerged outlets. V3 and V4 share the disk layout. */
-	static boolean readable(int v) { return v == LEGACY_VERSION || v == 3 || v == 4 || v == TERRACES || v == FORESTS || v == VERSION; }
+	static boolean readable(int v) { return v == LEGACY_VERSION || v == 3 || v == 4 || v == TERRACES || v == FORESTS || v == ARTISAN_TREES || v == WILDLANDS; }
 	static final int MAGIC = 0x52434731;   // "RCG1"
 	/** River lookup bucket (blocks); the nearest point is searched in the 3 x 3 buckets around a column. */
 	public static final int BUCKET = 96;

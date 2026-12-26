@@ -4,13 +4,16 @@ import com.yourname.radaraddon.worldgen.zone.TerrainWorldSnapshot;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.WorldGenRegion;
+import net.minecraft.tags.BiomeTags;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.DoublePlantBlock;
 import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ChunkStatus;
 import net.minecraft.world.level.levelgen.GenerationStep;
@@ -30,6 +33,8 @@ import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
+import static com.yourname.radaraddon.worldgen.continent.ContinentCountryside.mix;
+import static com.yourname.radaraddon.worldgen.continent.ContinentCountryside.patch;
 import static com.yourname.radaraddon.worldgen.continent.ForestCrown.Form;
 
 /** Keep biome placement, age distributions and vanilla decorations. Replace only the tree
@@ -51,19 +56,133 @@ final class ContinentForest {
         ChunkAccess chunk = region.getChunk(x >> 4, z >> 4, ChunkStatus.CARVERS, false);
         if (chunk == null || chunk.isUpgrading() || chunk.getStatus().isOrAfter(ChunkStatus.FEATURES)) return null;
         // Jigsaws can call TreeFeature as one of their own pool elements.
-        for (var entry : chunk.getAllReferences().entrySet()) {
-            if (!entry.getValue().isEmpty() && entry.getKey().step() == GenerationStep.Decoration.SURFACE_STRUCTURES)
-                return null;
-        }
+        if (hasStructure(chunk)) return null;
         RandomSource random = context.random();
         BlockState trunk = config.trunkProvider.getState(random, root);
         Form form = form(trunk.getBlock(), config, random);
         if (form == null || form != Form.AZALEA && !(config.foliageProvider instanceof SimpleStateProvider)) return null;
         BlockState leaves = config.foliageProvider.getState(random, root);
         if (!(leaves.getBlock() instanceof LeavesBlock)) return null;
+        if (snapshot.guide().version >= ContinentGuide.WILDLANDS && glade(snapshot.guide().seed, x, z)) {
+            // Keep isolated meadow trees and intentional azalea cave markers.
+            var biome = chunk.getNoiseBiome(x >> 2, root.getY() >> 2, z >> 2);
+            if (form != Form.AZALEA && (biome.is(BiomeTags.IS_FOREST)
+                    || biome.is(BiomeTags.IS_TAIGA) || biome.is(BiomeTags.IS_JUNGLE))) return false;
+        }
         if (snapshot.guide().version >= ContinentGuide.ARTISAN_TREES)
             return ArtisanForest.place(region, root, snapshot, config, random, trunk, leaves, form);
         return LOCAL.get().plant(region, root, snapshot, config, random, trunk, leaves, form);
+    }
+
+    static boolean hasStructure(ChunkAccess chunk) {
+        for (var entry : chunk.getAllReferences().entrySet()) {
+            if (!entry.getValue().isEmpty() && entry.getKey().step() == GenerationStep.Decoration.SURFACE_STRUCTURES)
+                return true;
+        }
+        return false;
+    }
+
+    // Correlated openings instead of thinning individual saplings at random.
+    static boolean glade(long seed, int x, int z) {
+        long s = seed ^ 0x2721046a078e9b5bL;
+        return .76 * patch(s, x, z, 33) + .24 * patch(~s, x, z, 13) < .421;
+    }
+
+    // Only the 2..8 m dry bank band calls this predicate. One jittered point per
+    // chunk at most. The perimeter leaves room for even the overhanging vines.
+    static boolean riversideSite(long seed, int x, int z) {
+        int u = x & 15, v = z & 15;
+        if (u < 3 || u > 12 || v < 3 || v > 12 || (u == 3 || u == 12) && (v == 3 || v == 12)) return false;
+        long k = mix(seed ^ 0x7fe039ac263b804fL, x >> 4, z >> 4);
+        return u == 3 + (k & 65535) % 10 && v == 3 + ((k >>> 16) & 65535) % 10;
+    }
+
+    record BankTree(boolean willow, int scale, int transform) {}
+
+    static boolean riverside(WorldGenRegion region, BlockPos root, TerrainWorldSnapshot snapshot) {
+        int x = root.getX(), z = root.getZ();
+        if (snapshot.guide().version < ContinentGuide.WILDLANDS || !snapshot.isCurrent()
+                || (x >> 4) != region.getCenter().x || (z >> 4) != region.getCenter().z
+                || !ContinentGenerationSurface.protectedColumn(snapshot, x, z)) return false;
+        BankTree tree = bankTree(snapshot.guide().seed, x, z);
+        return tree != null && ArtisanForest.riverside(region, root, snapshot, tree);
+    }
+
+    static BankTree bankTree(long seed, int x, int z) {
+        long k = mix(seed ^ 0x42c4f7d2L, x, z);
+        int mx = Math.min(x & 15, 15 - (x & 15)), mz = Math.min(z & 15, 15 - (z & 15));
+        // Fit an intact hanging willow (6 x 4 radii) or the narrower birch
+        // (4 x 3) by turning its long axis inward, never slicing a crown.
+        int wide = Math.max(mx, mz), narrow = Math.min(mx, mz);
+        if (wide < 4 || narrow < 3) return null;
+        boolean willow = wide >= 6 && narrow >= 4;
+        int scale = willow || (k & 1) == 0 ? 0 : 1;
+        int transform = (int)(k >>> 8) & 7;
+        if (narrow < (willow ? 6 : 4)) transform = (transform & 6) | (mx < mz ? 1 : 0);
+        return new BankTree(willow, scale, transform);
+    }
+
+    // Trees come after scenery and often after terracing. Reuse exactly the same
+    // mask as the earlier woodland pass. Overlapping roots never re-roll soil or
+    // replace existing plants. Work from the root, not a canopy heightmap.
+    static void understory(WorldGenRegion region, BlockPos root, TerrainWorldSnapshot snapshot,
+                           BlockPos.MutableBlockPos p) {
+        int rx = root.getX(), rz = root.getZ(), ry = root.getY();
+        ChunkAccess chunk = region.getChunk(rx >> 4, rz >> 4, ChunkStatus.CARVERS, false);
+        if (chunk == null) return;
+        long seed = snapshot.guide().seed;
+        int radius = 2 + (int)((mix(seed ^ 0x61a27591L, rx, rz) >>> 1) % 3);
+        int low = Math.max(ry - 3, chunk.getMinBuildHeight() + 1);
+        for (int dz = -radius; dz <= radius; dz++) for (int dx = -radius; dx <= radius; dx++) {
+            int x = rx + dx, z = rz + dz;
+            if (dx * dx + dz * dz > radius * radius || dx == 0 && dz == 0
+                    || (x >> 4) != (rx >> 4) || (z >> 4) != (rz >> 4)
+                    || !ContinentGenerationSurface.protectedColumn(snapshot, x, z)) continue;
+            int sample = WildlandField.sample(seed, x, z, true);
+            if ((sample & 255) == 0) continue;
+            Block blend = WildlandPattern.soil(sample);
+
+            for (int y = ry + 1; y >= low; y--) {
+                BlockState ground = chunk.getBlockState(p.set(x, y, z));
+                if (ground.isAir() || TerraceBlock.meadowPlant(ground.getBlock())) continue;
+                TerraceBlock slice = ground.getBlock() instanceof TerraceBlock t ? t : null;
+                Block soil = slice == null ? ground.getBlock() : slice.material();
+                if (soil != Blocks.GRASS_BLOCK && soil != Blocks.ROOTED_DIRT && soil != Blocks.PODZOL
+                        && soil != Blocks.MOSS_BLOCK && soil != Blocks.COARSE_DIRT) break;
+                if (ground.hasBlockEntity() || !ground.getFluidState().isEmpty()
+                        || !ContinentNaturalSurface.ground(chunk.getBlockState(p.set(x, y - 1, z)))) break;
+                BlockState above = chunk.getBlockState(p.set(x, y + 1, z));
+                if (!above.isAir() && !TerraceBlock.meadowPlant(above.getBlock())) break;
+                if (soil == Blocks.GRASS_BLOCK && blend != null) {
+                    TerraceBlock replacement = TerracePalette.forMaterial(blend);
+                    if (slice != null && replacement == null) break;
+                    BlockState tint = slice == null ? blend.defaultBlockState()
+                            : replacement.slice(ground.getValue(TerraceBlock.LAYERS), false);
+                    region.setBlock(p.set(x, y, z), tint, 2);
+                    soil = blend;
+                }
+                if (above.isAir()) plantShade(region, p, x, y + 1, z, slice != null, soil, sample);
+                break;
+            }
+        }
+    }
+
+    private static void plantShade(WorldGenRegion region, BlockPos.MutableBlockPos p, int x, int y, int z,
+                                   boolean terrace, Block soil, int sample) {
+        Block plant = WildlandPattern.plant(sample);
+        // Extra pockets on shaded soil only. Mushrooms need podzol in daylight.
+        if (plant == null && (sample >>> 12 & 255) < 45)
+            plant = soil == Blocks.MOSS_BLOCK ? Blocks.MOSS_CARPET : Blocks.FERN;
+        if (plant == null) return;
+        if (terrace && !TerraceBlock.meadowPlant(plant)
+                || soil != Blocks.PODZOL && (plant == Blocks.RED_MUSHROOM || plant == Blocks.BROWN_MUSHROOM))
+            plant = Blocks.FERN;
+        BlockState state = plant.defaultBlockState();
+        if (plant instanceof DoublePlantBlock) {
+            if (!region.getBlockState(p.set(x, y + 1, z)).isAir()) return;
+            region.setBlock(p.set(x, y, z), state, 2);
+            region.setBlock(p.set(x, y + 1, z), state.setValue(DoublePlantBlock.HALF, DoubleBlockHalf.UPPER), 2);
+        } else region.setBlock(p.set(x, y, z), state, 2);
     }
 
     private static Form form(Block log, TreeConfiguration config, RandomSource random) {

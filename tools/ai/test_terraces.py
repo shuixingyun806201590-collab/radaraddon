@@ -47,8 +47,12 @@ if __name__ == '__main__':
         subprocess.run(['javac', '-encoding', 'UTF-8', '-sourcepath', str(SRC), '-d', d,
                         str(Path(__file__).with_name('terraces') / 'TerraceChecks.java'),
                         str(Path(__file__).with_name('terraces') / 'ForestChecks.java'),
+                        str(Path(__file__).with_name('terraces') / 'BankChecks.java'),
+                        str(Path(__file__).with_name('terraces') / 'WildlandChecks.java'),
                         str(Path(__file__).with_name('terraces') / 'ArtisanChecks.java')], check=True)
         subprocess.run(['java', '-Xmx256m', '-cp', d, PKG + '.TerraceChecks'], check=True)
         subprocess.run(['java', '-Xmx256m', '-cp', d, PKG + '.ForestChecks'], check=True)
+        for test in ('BankChecks', 'WildlandChecks'):
+            subprocess.run(['java', '-Xmx256m', '-cp', d, PKG + '.' + test], check=True)
         cp = os.pathsep.join((d, str(SRC.parent / 'resources')))
         subprocess.run(['java', '-Xmx256m', '-cp', cp, PKG + '.ArtisanChecks'], check=True)
