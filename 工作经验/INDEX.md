@@ -4,6 +4,7 @@
 
 ## 定位
 
+- [CHANNEL 07 线框透线、点击冲突与未读提示](lessons/2026-12-26-hall07.md)
 - [N1000 斜向越障与误脱困](lessons/armor100.md)
 - [AI 激光塔混合来袭与友车排队](lessons/armor99.md)
 - [N1000 四管、近视与船坞射线](lessons/armor98.md)
