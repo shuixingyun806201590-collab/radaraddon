@@ -1,6 +1,10 @@
 package com.yourname.radaraddon.ai.ground.ifv;
 
 import com.yourname.radaraddon.ai.ground.guards.GroundGuardRules;
+import com.yourname.radaraddon.ai.ground.tac.GroundMemory;
+import com.yourname.radaraddon.ai.ground.tac.GroundObs;
+import com.yourname.radaraddon.ai.ground.tac.GroundPlatoonNet;
+import com.yourname.radaraddon.ai.ground.tac.GroundTrack;
 import net.minecraft.world.phys.Vec3;
 
 /** Run against the mapped production classes. No world, player, native gun or director needed. */
@@ -64,6 +68,32 @@ public final class TankS50Checks {
         }
     }
 
+    private static void platoon() {
+        var net = new GroundPlatoonNet();
+        var src = new GroundMemory(2);
+        var dst = new GroundMemory(2);
+        var t = src.allocate(50, 20);
+        t.kind = GroundTrack.VEHICLE;
+        t.lastSeen = 20;
+        t.binding = WALKER;
+        net.report(1, src, 20, 20);
+        net.merge(2, dst, 21, 20);
+        check(WALKER.equals(dst.track(50).binding), "T72 lost identity on report");
+        t.binding = REUSED;
+        t.lastSeen = 22;
+        net.report(1, src, 22, 20);
+        net.merge(2, dst, 23, 20);
+        check(REUSED.equals(dst.track(50).binding), "T72 lost identity on update");
+        t.clear();
+        check(t.binding == null, "stale track slot");
+        var o = new GroundObs();
+        o.binding = WALKER;
+        o.set(51, GroundTrack.VEHICLE, 1, 2, 3, 0, 0, 0, 1, 2, 0);
+        check(o.binding == null, "stale observation slot");
+        check(!GroundIfvTargets.walkerSafeToEngage(null, 10, 50, WALKER), "detached walker");
+        check(GroundIfvTargets.walkerSafeToEngage(null, 10, 51, null), "ordinary hull vetoed");
+    }
+
     private static void fire() {
         check(GroundGuardRules.cannon("n54") && GroundGuardRules.cannon("n1000"), "native cannon profiles");
         check(GroundGuardRules.CANNON_RELOAD == 110, "reload changed");
@@ -91,6 +121,7 @@ public final class TankS50Checks {
         sides();
         queue();
         fire();
+        platoon();
         System.out.println("PASS TankS50Checks " + checks);
     }
 }
