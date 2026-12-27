@@ -47,12 +47,14 @@ bool weatherAlongSegment(vec3 origin,vec3 ray,float distance){
 
 // The low plume is part of the ordered ray, clipped by the same water,
 // terrain and building depths as other weather. Never gate it on camera dose.
-float falloutDust(vec3 p, float radial, vec4 site) {
+float falloutDust(vec3 p, float radial, vec4 site, float variation) {
     if (radial <= 0.0 || p.y >= 650.0) return 0.0;
     // Premultiplied terrain Y fades continuously to sea level outside the grids.
     float ground = SeaLevel + max(0.0, site.x - SeaLevel * site.w);
     float above = p.y - ground;
-    if (above >= 150.0) return 0.0;
+    // Follow the same broad base variation as the natural condensation deck.
+    float ceiling = max(ground + 200.0, 340.0 + 145.0*variation);
+    if (p.y >= ceiling) return 0.0;
     vec2 drift = p.xz + layerOffset(p.y);
     vec3 uvw = vec3(drift / 8000.0 + BodyPhase, (p.y-SeaLevel)/3100.0);
     vec2 swell = smoothNoise(uvw).rg;
@@ -60,10 +62,32 @@ float falloutDust(vec3 p, float radial, vec4 site) {
     float curl = .65 * (swell.r-.5) + .35 * (eddy-.5);
     // Break up the skirt within its smooth support. No height or radial step.
     float skirt = radial * (1.0 + (1.0-radial)*1.40*curl);
-    float top = 110.0 + 40.0 * clamp(.65*radial + .35*swell.g + curl,0.0,1.0);
+    float top = 130.0 + 30.0 * clamp(.65*radial + .35*swell.g + curl,0.0,1.0);
     float depth = smoothstep(SeaLevel-10.0,SeaLevel,p.y)
                 * (1.0-smoothstep(8.0,top,above));
-    return .088 * skirt * depth * (1.0 + .62*curl);
+    // x2.5 at the core. Keep modulation subtle there so a patch of noise
+    // cannot unexpectedly erase a nearby target. Let the margins fray.
+    float low = .220 * skirt * depth * (1.0 + mix(.62,.18,radial)*curl);
+    if (above <= 26.0) return low;
+    // Sparse wind-sheared ash curtains occupy the gap to the low deck.
+    // Stretch weather noise vertically, keeping wrapped XZ phases integral.
+    vec2 fall = uvw.xy*4.0 + (above/8000.0)*vec2(.76,.28);
+    float strand = smoothNoise(vec3(fall,uvw.z*.34+.33)).g;
+    float plume = smoothstep(.20,.81,.62*strand + .38*swell.g);
+    float band = smoothstep(26.0,115.0,above) * (1.0-smoothstep(ground+125.0,ceiling,p.y));
+    return low + skirt*band*(.0038 + .0115*plume);
+}
+
+// Exact integral of smoothstep(4,6,distance). Only the viewing rays have
+// a near clear region. The atlas still integrates the complete dust column.
+float falloutPath(float t) {
+    float u = clamp((t-4.0)*.5,0.0,1.0);
+    return max(0.0,t-6.0) + u*u*u*(2.0-u);
+}
+float viewDensity(float d, float dustFraction, float t, float ds) {
+    if (t >= 6.0 || dustFraction <= 0.0) return d;
+    float fraction = (falloutPath(t+ds) - falloutPath(t))/max(ds,.00001);
+    return d * mix(1.0,clamp(fraction,0.0,1.0),dustFraction);
 }
 
 // Pass the dust fraction and broad deck weight to lighting, so neither the
@@ -86,7 +110,7 @@ float cloudMedium(vec3 p, vec4 w, vec2 extras, bool detail, out vec2 ash) {
         float humidity=smoothstep(.62,.82,w.y)*(1.0-.7*w.z);
         d=max(d,humidity*.021*wetMist*smoothstep(0.0,.12,h)*(1.0-smoothstep(.25,1.0,h)));
     }
-    float dust = falloutDust(p,cover.x,site);
+    float dust = falloutDust(p,cover.x,site,w.w);
     ash = vec2(dust/max(.0001,d+dust),cover.y);
     return disturbedCloud(p,d,dust);
 }
@@ -167,6 +191,7 @@ vec4 traceCloudPrepared(vec3 ray, float scene, vec2 samplePixel, float jitterFra
         vec4 weather = weatherAt(point, stormExtras);
         vec2 ash;
         float d = cloudMedium(point,weather,stormExtras,sampleT < 8200.0,ash);
+        d = viewDensity(d,ash.x,t,stepSize);
         // Discover with coarse steps, then revisit that interval at fine spacing. This keeps
         // the first illuminated edge sharp instead of hiding coarse integration with blur.
         if (searching && d > 0.002) { searching = false; emptySteps = 0; continue; }

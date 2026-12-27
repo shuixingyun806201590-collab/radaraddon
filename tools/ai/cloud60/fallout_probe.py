@@ -88,7 +88,7 @@ shape.use(location=1)
 noise = ctx.texture3d((1,1,1),4,bytes(4))
 noise.use(location=2)
 image = ctx.simple_framebuffer((256,128), components=4, dtype='f4')
-sky = dict(Shape=1,Noise=2,SeaLevel=63.,CloudLight=(1,1,1),SkyLight=(.66,.79,.91),Sun=(0,1,0),FalloutHaze=(0.,1.,8.,105.))
+sky = dict(Shape=1,Noise=2,SeaLevel=63.,CloudLight=(1,1,1),SkyLight=(.66,.79,.91),Sun=(0,1,0),FalloutHaze=(0.,1.,5.,40.))
 
 
 def disc(offset=0, count=1, decay=1):
@@ -107,19 +107,21 @@ assert np.max(np.abs(distant-active))<.001
 # A sea-level section must fill in below the former suspended lobe. In dry
 # air the broader deck influence alone must not create a dense upper blob.
 assert blank[:,:,0].max()==0 and residual[:,:,0].max() < .1*alive.max()
-assert alive[:7].max()==0 and alive[8,128]>.05 and alive[13,128]>.03
-assert alive[27:].max()<.002 and alive[:,:53].max()==0 and alive[:,203:].max()==0
-assert np.max(np.diff(alive[9:26,128]))<=0 and np.max(-np.diff(alive[9:26,128]))<.009
+assert alive[:7].max()==0 and 2.2 < alive[8,128]/.088 < 2.8 and alive[13,128]>.13
+# Allow only translucent streaks through the gap. Never restore the high lobe.
+assert .002 < alive[27,128] < .014 and alive[27:].max() < .016
+assert alive[43:].max()==0 and alive[:,:53].max()==0 and alive[:,203:].max()==0
+assert np.max(np.diff(alive[9:26,128]))<=0 and np.max(-np.diff(alive[9:26,128]))<.020
 assert np.all(np.diff(alive[8,128:])<=0) and alive[8,172]>.003
 # r = 600 and 900 still affect the broad deck even beyond the ground radius.
 assert .48<active[40,203,1]<.51 and .14<active[40,240,1]<.17
 assert np.max(abs(np.diff(active[40,:,1])))<.011
 terrain = draw(volume,image,**disc(),Origin=0,BodyPhase=(0,0),TerrainCycle=(1,0),TerrainShift=(3,3,3,3),
                TerrainGrid=[(155,0,0,1)]*128)
-assert terrain[23,128,0]>.035 and terrain[40,128,0]<.002
+assert terrain[23,128,0]>.035 and terrain[40,128,0]<.016
 day = draw(volume,image,Light=1,TerrainCycle=(0,0))
 night = draw(volume,image,Light=1,CloudLight=(.03,.03,.03),SkyLight=(0,0,0),Sun=(0,-1,0),
-             FalloutHaze=(0.,0.,8.,105.))
+             FalloutHaze=(0.,0.,5.,40.))
 core = (active[:,:,2]>.95) & (alive>.02)
 assert (night[core,:3].min(axis=0)>[.05,.045,.04]).all()
 rgb = day[core,:3].mean(axis=0)
@@ -138,7 +140,7 @@ covered = draw(atlas,ground,**disc())
 # column to a covered day rather than demanding thunderhead absorption in both.
 central = np.s_[31:33,31:33,0]
 assert plain[:,:,0].min()==1 and covered[0,0,0]==1
-assert .93 < covered[central].min() <= covered[central].max() < .98
+assert .68 < covered[central].min() <= covered[central].max() < .82
 noise.write(bytes((130,100,118,0)))
 moderate = draw(atlas,ground,**disc())
 assert moderate[central].max()<covered[central].min() and moderate[0,0,0]==1
@@ -154,6 +156,32 @@ field = draw(volume,image,**sky,**disc(),Weather=(0,0,0,0),Origin=0,BodyPhase=(0
 shift = draw(volume,image,**disc(1800),Origin=1800,BodyPhase=(1-1800/8000,0))
 assert np.max(abs(field[:20]-shift[:20]))<.001
 assert np.max(abs(field[8,:,0]-field[8,::-1,0]))>.005
+# Measure the entire view ray and its near field together. Test real scene
+# endpoints, 24 jitter seeds, and three noise values spanning the density range.
+near = make('#version 330 core\n'+source('depth.glsl')+source('volume.glsl')+"""
+    out vec4 result;
+    void main() {
+        float distance = gl_FragCoord.x+.5;
+        vec3 ray = vec3(0.,0.,-1.);
+        float moment;
+        vec4 cloud = traceCloudPrepared(ray,distance,gl_FragCoord.xy,gl_FragCoord.y,moment);
+        result = cloudOverLitSurface(cloud,ray,distance,true);
+    }
+""")
+street = ctx.simple_framebuffer((96,24),components=4,dtype='f4')
+params = dict(sky,Camera=(0,68,0),InverseView=tuple(np.eye(4).ravel()),
+              FalloutHaze=(1.,1.,5.,40.),GroundShadowReady=0)
+noise.use(location=2)
+for value in (0,127,255):
+    # Keep atmospheric humidity unbiased. The blue component drives fine dust.
+    noise.write(bytes((value,96,value,0)))
+    result = draw(near,street,**params,**disc())
+    alpha = result[:,:,3]
+    print('core',value,'opacity at 4/12/15/35/70',np.round(alpha[:,[3,11,14,34,69]].mean(axis=0),4))
+    assert alpha[:,:4].max() < .001 and alpha[:,11].max() < .14
+    assert .14 <= alpha[:,14].min() <= alpha[:,14].max() <= .20
+    assert .42 <= alpha[:,34].min() <= alpha[:,34].max() <= .55
+    assert alpha[:,69].min() >= .72
 print(f"PASS {ctx.info['GL_RENDERER']} 4 shader links, {len(rows)} pressure samples max error={error:.3g}, "
       f"240 s Wilson, dust day={day[core,:3].mean():.3f}, night={night[core,:3].mean():.3f}, "
       f"dry/overcast transmission={covered[central].mean():.3f}/{overcast[central].mean():.3f}")

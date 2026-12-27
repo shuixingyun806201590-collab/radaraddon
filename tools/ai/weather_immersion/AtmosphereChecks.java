@@ -22,7 +22,7 @@ public final class AtmosphereChecks {
             m.set(a[0],0,0,1,0,1);
             // The rain pass retains its own range; ash uses its own optical depth.
             close(m.fogEnd(512,0),a[2]); close(m.fogStart(400,a[2],0),a[1]);
-            close(m.fogStart(400,m.fogEnd(512,1),1),8);
+            close(m.fogStart(400,m.fogEnd(512,1),1),5);
             close(m.ashWeight,1); close(m.sunWeight,1);
             check(m.red > m.blue && m.brightness < a[7]);
         }
@@ -32,11 +32,11 @@ public final class AtmosphereChecks {
         close(m.weight,0); close(m.fogEnd(320,0),320); close(m.brightness,1);
         m.set(0,0,0,1,0,1);
         float limit = m.fogEnd(320,1);
-        close(m.fogStart(200,limit,1),8);
-        close((limit-8)*.5f, (float)Math.sqrt(Math.log(2))*105f);
-        close(m.red,.438f); close(m.green,.389f); close(m.blue,.320f);
+        close(m.fogStart(200,limit,1),5);
+        close((limit-5)*.5f, (float)Math.sqrt(Math.log(2))*40f);
+        close(m.red,.448f); close(m.green,.440f); close(m.blue,.383f);
         m.set(0,0,0,0,0,1);
-        close(m.red,.100f); close(m.green,.087f); close(m.blue,.078f);
+        close(m.red,.097f); close(m.green,.095f); close(m.blue,.088f);
         for (float rain : new float[]{0,.2f,.5f,1}) {
             m.set(rain,0,0,0,0,1);
             check(m.red > .05 && m.green > .045 && m.blue > .04);

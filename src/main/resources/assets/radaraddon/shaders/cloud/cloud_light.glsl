@@ -79,7 +79,7 @@ vec3 cloudLighting(vec3 point,vec4 weather,float stormVariation,float d,
                    float scatter,float distance,vec2 ash,inout vec3 cache) {
     if (distance>=cache.x || abs(cache.y-d)>.16 || (d<.09)!=(cache.y<.09)) {
         float shadow=0.0;
-        if (point.y<175.0 && d<.09 && GroundShadowReady!=0 && Sun.y>.08) {
+        if (point.y<175.0 && (d<.09 || ash.x>.85) && GroundShadowReady!=0 && Sun.y>.08) {
             // Low mist receives the same filtered sunlight as the ground.
             vec2 projected=point.xz-Sun.xz*((point.y-GroundShadowHeights.x)/Sun.y);
             vec2 center=(projected+GroundShadowBounds.xy)/GroundShadowBounds.z;

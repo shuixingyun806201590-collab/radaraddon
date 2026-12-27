@@ -26,6 +26,8 @@ public final class NukeFalloutClient {
     private static ClientLevel world;
     private static FalloutZone[] towns=FalloutTint.NONE;
     private static float haze;
+    // Never use visual persistence for masks, terrain tint, audio or dose.
+    private static final FalloutExposure FILM = new FalloutExposure();
     private NukeFalloutClient() {}
 
     public static void accept(NukeFalloutPacket packet) {
@@ -44,6 +46,7 @@ public final class NukeFalloutClient {
         if (haze>0) FalloutSky.clear();
         NukeAudio.clear();
         haze=0;
+        FILM.reset();
         world=level;
     }
 
@@ -65,6 +68,7 @@ public final class NukeFalloutClient {
         var camera=mc.gameRenderer.getMainCamera();
         var eye=camera.getPosition();
         float amount=(float)FalloutTint.strength(FalloutTint.current,eye.x,eye.z);
+        FILM.tick(amount);
         haze+=.21f*(amount-haze);
         if (haze>0 && haze<.001f) {
             FalloutSky.clear();
@@ -82,6 +86,14 @@ public final class NukeFalloutClient {
     @SubscribeEvent public static void frame(TickEvent.RenderTickEvent event) {
         if (event.phase==TickEvent.Phase.START && world!=null && !Minecraft.getInstance().isPaused())
             NukeAudio.subTick(event.renderTickTime);
+    }
+
+    /** Smooth the main world view only. Never leak grading into shadow or auxiliary cameras. */
+    public static float filmIntensity(Camera camera, float partialTick) {
+        float exposure=FILM.sample(partialTick);
+        if (exposure<=0 || world==null || camera!=Minecraft.getInstance().gameRenderer.getMainCamera()
+                || camera.getFluidInCamera()!=FogType.NONE || ShaderPipelineCompat.shadowPass()) return 0;
+        return exposure;
     }
 
     public static float at(Camera camera) {
