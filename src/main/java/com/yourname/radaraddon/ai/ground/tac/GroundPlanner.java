@@ -38,6 +38,10 @@ package com.yourname.radaraddon.ai.ground.tac;
  * Top-level class; one per vehicle.
  */
 public final class GroundPlanner {
+	public static double engagementSpeed(GroundTacRules rules, boolean finalApproach, boolean laying) {
+		return finalApproach && laying ? rules.moveFireSpeed : rules.engageSpeed;
+	}
+
 	private final GroundTacRules rules;
 	private final GroundFirePos firePos;
 	private final double[] tp = new double[3];
@@ -437,7 +441,7 @@ public final class GroundPlanner {
 				o.mode = GroundMode.FLANK;
 				o.why = "包抄机动，目标 " + Math.round(r) + " m";
 				setGoal(m, o, centreX, centreZ, p);
-				o.speedCap = rules.engageSpeed * 1.5;
+				o.speedCap = rules.engageSpeed;
 				return;
 			} else if (hurtNow(p, m, t, now)) {
 				// GV-11: badly hurt and no hull-down spot: stay where the threat cannot see us, gun on it
@@ -562,11 +566,10 @@ public final class GroundPlanner {
 				return;
 			}
 			setGoal(m, o, m.firePosX, m.firePosZ, p);
-			// GV-17: a weave leg (and with moveFireToSpot the drive to any firing / flank spot) with the target in the sights is driven at the
-			// speed the stabilised gun still hits from; a scoot after a hit at full speed (11-04 bench tac_angle crawled away at 4 m/s, hit
-			// every 3 s, side and tail to the gun)
-			o.speedCap = (m.weaveTick == m.firePosTick || rules.moveFireToSpot) && m.mode != GroundMode.SCOOT && moveFireNow(p, t, r, visible, inReach, gunLine)
-					? rules.moveFireSpeed : rules.engageSpeed * 1.5;
+			boolean close = Math.hypot(m.firePosX - p.x, m.firePosZ - p.z) <= 18;
+			boolean steady = (m.weaveTick == m.firePosTick || rules.moveFireToSpot) && m.mode != GroundMode.SCOOT
+					&& moveFireNow(p, t, r, visible, inReach, gunLine) && p.gunReady && p.aimError <= 3;
+			o.speedCap = engagementSpeed(rules, close, steady);
 			o.why = (m.mode == GroundMode.SCOOT ? "换位 " : m.mode == GroundMode.FLANK ? "包抄 " : m.mode == GroundMode.CLOSE ? "接敌：开往有射界的位置 " : "进射击位 ")
 					+ Math.round(Math.hypot(m.firePosX - p.x, m.firePosZ - p.z)) + " m，目标 " + Math.round(r) + " m";
 		} else {

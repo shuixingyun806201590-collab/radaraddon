@@ -51,7 +51,8 @@ public final class HullDebris {
             var part=new TurretDebrisPart(origin,x,y,z,cells);
             Vec3 center=part.point(sum.scale(1.0/cells.size()));
             if(!TurretDebrisSnapshot.finite(center)||!level.getWorldBorder().isWithinBounds(BlockPos.containing(center)))return null;
-            var snapshot=new TurretDebrisSnapshot(List.of(part.relativeTo(center)));
+            var snapshot=TurretDebrisSnapshot.tryCapture(List.of(part.relativeTo(center)));
+            if(snapshot==null)return null;
             entity=new ThrownTurretEntity(ThrownTurretContent.TURRET,level);
             entity.initialize(snapshot,center,Vec3.ZERO,Vec3.ZERO,id,null);
             entity.startSmoke();

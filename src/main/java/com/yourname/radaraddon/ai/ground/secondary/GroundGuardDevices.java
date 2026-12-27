@@ -5,6 +5,9 @@ import com.yourname.radaraddon.ai.ground.ifv.GroundIfvTarget;
 import com.yourname.radaraddon.ai.ground.ifv.GroundIfvTargets;
 import com.yourname.radaraddon.bread.hardkill.BreadApsBlockEntity;
 import com.yourname.radaraddon.contraption.weapon.ContraptionWeapons;
+import com.yourname.radaraddon.bread.block.entity.SmokeLauncherBlockEntity;
+import com.yourname.radaraddon.bread.cannon.SmokeLauncherOps;
+import com.yourname.radaraddon.bread.procedures.RackVsLaunch;
 import java.util.List;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
@@ -99,6 +102,26 @@ public final class GroundGuardDevices {
         }
     }
 
+    /** Use only a real launcher facing the axis, with the native ammunition and cooldown checks. */
+    public boolean screen(ServerLevel level, Vec3 axis) {
+        for (var ref : devices) {
+            if (!(GroundSecondaryMounts.resolve(level, shipId, ref) instanceof SmokeLauncherBlockEntity rack)
+                    || rack.getAmmo() < 1 || !(rack.getLevel() instanceof ServerLevel yard)) continue;
+            var mount = ref.address == null ? null : ContraptionWeapons.resolve(level, ref.address);
+            if (ref.address != null && mount == null) continue;
+            boolean[] fired = {false};
+            Runnable launch = () -> {
+                var p = rack.getBlockPos();
+                var dir = RackVsLaunch.resolve(yard, p.getX(), p.getY(), p.getZ(), 1, 1, 0).dir();
+                if (dir != null && new Vec3(dir.x, 0, dir.z).normalize().dot(axis) > .85)
+                    fired[0] = SmokeLauncherOps.tryFireCommanded(yard, p);
+            };
+            if (mount == null) launch.run(); else ContraptionWeapons.run(mount, launch);
+            if (fired[0]) return true;
+        }
+        return false;
+    }
+
     public void attack(ServerLevel level, long now, Vec3 center, GroundIfvTarget target, boolean mayFire) {
         // Only infantry uses the installed machine guns. The native main gun handles armoured hulls.
         GroundIfvTarget foot = mayFire && target != null && target.shipId() == 0 ? target : null;
@@ -111,7 +134,7 @@ public final class GroundGuardDevices {
         }
         for (GroundSecondaryRef ref : devices) {
             var be = GroundSecondaryMounts.resolve(level, shipId, ref);
-            if (be == null || GroundTankAps.supported(be)) continue;
+            if (be == null || be instanceof SmokeLauncherBlockEntity || GroundTankAps.supported(be)) continue;
             ref.supportNpc = sweep ? foot.entityUuid() : null;
             if (GroundSecondaryGuns.service(level, shipId, ref, point,
                     foot == null ? Vec3.ZERO : foot.velocity(), GroundGuardRules.RANGE, now,

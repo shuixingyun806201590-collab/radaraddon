@@ -14,8 +14,9 @@ final class GroundGuardLife {
     final String model;
     AIManagerBlockEntity manager;
     BlockPos mount;
-    long seen, nextParts, deadAt;
-    boolean dead, campaignSettled, cleanupDone;
+    long seen, nextParts, deadAt, nextRetry;
+    int failures;
+    boolean dead, campaignSettled, cleanupDone, coreDestroyed;
     com.yourname.radaraddon.ai.ground.debris.ThrownTurretEntity hullWreck;
 
     GroundGuardLife(ServerLevel level, long shipId, Object ship, GroundCoreBlockEntity core, String model, long now) {

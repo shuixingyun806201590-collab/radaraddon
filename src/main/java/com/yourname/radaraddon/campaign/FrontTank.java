@@ -278,7 +278,7 @@ final class FrontTank {
                     return false;
                 }
                 navigating=VsPhysics.wake(ship) && !VsPhysics.isStaticNow(ship)
-                        && pilot!=null && pilot.lastState()!=null && GroundNavGoto.startFront(l,id,x,z,5)==null;
+                        && pilot!=null && pilot.lastState()!=null && GroundNavGoto.startFront(l,id,x,z,14.5)==null;
             }else watch.reset();
         }
         return false;

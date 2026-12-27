@@ -2,6 +2,9 @@ package com.yourname.radaraddon.ai.ground.guards;
 
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.ai.ground.body.GroundTankSpawner;
+import com.yourname.radaraddon.ai.ground.GroundDriveIntent;
+import com.yourname.radaraddon.ai.ground.GroundModel;
+import com.yourname.radaraddon.ai.ground.GroundState;
 import com.yourname.radaraddon.ai.ground.core.GroundCoreBlockEntity;
 import com.yourname.radaraddon.ai.ground.ifv.GroundIfvTarget;
 import com.yourname.radaraddon.ai.ground.ifv.GroundIfvTargets;
@@ -42,6 +45,27 @@ public final class GroundGuardCombat {
                 || state.target.shipId() <= 0 || state.gun == null || state.gun.manual()) return 0;
         long age = level.getGameTime() - state.lastTick;
         return age >= 0 && age <= 2 ? state.target.shipId() : 0;
+    }
+
+    public static boolean yieldDrive(ServerLevel level, long id, BlockPos pos, boolean manual) {
+        GroundGuardState state = get(level, id);
+        if (state == null || !state.core.getBlockPos().equals(pos)) return false;
+        state.motion.manualDriver = manual;
+        boolean release = manual || state.gun != null && state.gun.manual()
+                || state.core.getPersistentData().getBoolean("GuardAttackDisabled");
+        if (release) state.motion.cancel();
+        return release;
+    }
+
+    public static GroundDriveIntent drive(ServerLevel level, long id, BlockPos pos, GroundState hull, GroundModel model, boolean debug) {
+        GroundGuardState state = get(level, id);
+        if (state == null || !state.core.getBlockPos().equals(pos) || state.core.isRemoved()) return null;
+        return state.motion.drive(level.getGameTime(), hull, model, debug);
+    }
+
+    public static void obstructed(ServerLevel level, long id) {
+        GroundGuardState state = get(level, id);
+        if (state != null) state.motion.abort(level.getGameTime());
     }
 
     public static void coreTick(ServerLevel level, BlockPos pos, String model) {
@@ -92,6 +116,9 @@ public final class GroundGuardCombat {
             stop(state, now, "友军归属或指挥员未就绪"); return;
         }
         if (core.getPersistentData().getBoolean("GuardAttackDisabled")) { stop(state, now, state.disabledMessage()); return; }
+        var wheels = VsPhysics.wheelControllerIfPresent(ship);
+        var drive = wheels == null ? null : wheels.groundDrive();
+        if (drive != null && !drive.ai() && drive.fresh(now)) { stop(state, now, "玩家驾驶，攻击让权"); return; }
         if (state.gun != null && state.gun.manual()) { stop(state, now, "玩家操作主炮，攻击让权"); return; }
         Vec3 origin = state.gun == null ? state.center.add(0, 2, 0) : state.gun.muzzle();
         if (!finite(origin)) {
@@ -124,6 +151,7 @@ public final class GroundGuardCombat {
             acquire(state, origin, now);
         }
         GroundIfvTarget target = state.target;
+        state.motion.contact(target, now);
         boolean acquired = target != null && state.gate.observe(now, target.key(), true, true);
         if (target != null && target.shipId() > 0 && GroundGuardRules.cannon(state.model))
             state.reserveArmorUntil = now + GroundGuardReview.CONTACT_MEMORY;
@@ -136,6 +164,7 @@ public final class GroundGuardCombat {
         }
         if (state.gun != null && !state.gun.hasSolution()) {
             state.aimBlocked++;
+            if (crest(state, target, origin, now, true)) return;
             if (canCheckUpper(state, target)) state.upper = true;
             failed(state, target, now, true, "主武器当前目标无可用射击解");
             return;
@@ -167,6 +196,7 @@ public final class GroundGuardCombat {
             if (state.gate.mayFire(now, target.key(), current != null, sight, lane, true)) allowed |= 1 << index;
         }
         if (allowed == 0) {
+            if (!anyClear && current != null && crest(state, target, origin, now, false)) return;
             if (!anyClear && canCheckUpper(state, target)) state.upper = true;
             failed(state, target, now, true, !anyClear ? "炮口或弹道受阻" : "友军挡线"); return;
         }
@@ -176,8 +206,18 @@ public final class GroundGuardCombat {
                 state.armorShots += fired;
                 state.lastArmor = current.shipId();
             }
+            state.motion.fired(now);
             state.review.resetAim(); state.gate.fired(now); state.shots += fired; state.status = "主武器开火";
         } else failed(state, target, now, true, "主武器未能开火");
+    }
+
+    private static boolean crest(GroundGuardState state, GroundIfvTarget target, Vec3 muzzle, long now, boolean limited) {
+        if (state.motion.blocked(now, target, muzzle, limited)) {
+            state.review.resetAim();
+            state.status = "炮口受阻，调整射位";
+            return true;
+        }
+        return false;
     }
 
     private static boolean ordered(GroundGuardState state,Vec3 origin,long now){
@@ -274,7 +314,7 @@ public final class GroundGuardCombat {
                     candidate.position().distanceToSqr(state.center), current.position().distanceToSqr(state.center))) break;
             // Four rays at most per hull (two observer positions by two points).
             // Keep the same total ray budget, continuing the pass on the next tick.
-            int cost = canCheckUpper(state, candidate) ? 4 : 1;
+            int cost = canCheckUpper(state, candidate) ? 4 : 2;
             if (state.sightTests - startTests + cost > SIGHT_CHECKS_PER_TICK || current != null && checked >= 3
                     || state.scanChecked.size() >= GroundIfvTargets.MAX_CANDIDATES) {
                 more = true; break;
@@ -283,6 +323,13 @@ public final class GroundGuardCombat {
             checked++;
             best = observe(state, origin, candidate, false);
             if (best != null) { upper = best != candidate; break; }
+        }
+        // Use only the remaining observation budget for the platoon picture. Never count an unseen candidate.
+        state.motion.sight(best, now);
+        if (best != null || current != null) for (int i = 0; i < count && state.sightTests - startTests < SIGHT_CHECKS_PER_TICK; i++) {
+            var c = state.candidates[i];
+            if (!c.armored() || c == best || current != null && current.shipId() == c.shipId()) continue;
+            if (clearTo(state, state.look, c, false)) state.motion.sight(c, now);
         }
         // A changing crowd must not grow the retained identities or the failed-pass budget.
         more = best == null && more && state.scanChecked.size() < GroundIfvTargets.MAX_CANDIDATES;
@@ -304,7 +351,7 @@ public final class GroundGuardCombat {
 
     private static GroundIfvTarget observe(GroundGuardState state, Vec3 muzzle, GroundIfvTarget contact, boolean high) {
         if (!canCheckUpper(state, contact))
-            return visible(state, muzzle, contact.position()) ? contact : null;
+            return visible(state, muzzle, contact.position()) || visible(state, state.look, contact.position()) ? contact : null;
         state.armorChecks++;
         if (!high && clearTo(state, muzzle, contact, false)) return contact;
         // The world box can contain air around the turret. Only accept the
@@ -380,6 +427,7 @@ public final class GroundGuardCombat {
     }
 
     private static void stop(GroundGuardState state, long now, String why) {
+        state.motion.cancel();
         state.searchNow(now, why);
         state.infantry = null;
         state.nextInfantryScan = now;
@@ -464,6 +512,7 @@ public final class GroundGuardCombat {
         state.core.getPersistentData().putBoolean("GuardAttackDisabled", !enabled);
         state.core.setChanged();
         state.searchNow(level.getGameTime(), enabled ? "攻击开启" : state.disabledMessage());
+        if (!enabled) state.motion.cancel();
         if (!enabled && state.gun != null) state.gun.release();
         return true;
     }
@@ -483,6 +532,7 @@ public final class GroundGuardCombat {
                 state.release("核心心跳丢失"); return true;
             });
             if (world.getValue().isEmpty()) worlds.remove();
+            else if (now % 5 == 0) GroundGuardPlatoon.schedule(world.getValue(), now);
         }
     }
     @SubscribeEvent public static void unloaded(LevelEvent.Unload event) {

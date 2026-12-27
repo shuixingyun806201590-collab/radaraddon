@@ -29,7 +29,7 @@ public final class GroundTacRules {
 	public double gunHeight = 2.0, hullHeight = 1.2, gunClearance = 0.3, coverMargin = 0.1;
 	/** The target's eye over its box centre for the cover test (a person's eye is 1.6 m up, box centre 0.9). */
 	public double targetEye = 0.7;
-	public double rangeMax = 380.0, rangePrefer = 300.0, rangeMin = 60.0;
+	public double rangeMax = 380.0, rangePrefer = 180.0, rangeMin = 60.0;
 	/**
 	 * GV-12: the fire permission's own minimum range (m). {@code rangeMin} is where firing positions are chosen in the open; a target that
 	 * turns up closer (a street corner, user 11-03 "巷战") is still shot at — the gunnery refuses a lay its depression cannot reach by itself.
@@ -91,7 +91,7 @@ public final class GroundTacRules {
 	 * target 70 m away took the hull into its street). Values from tools/ai/tac_train.py over 54 GV-13 duels (task card GV-17).
 	 */
 	public boolean moveFire = true;
-	public double moveFireSpeed = 4.0, moveAngle = Math.toRadians(25.0), moveFireHp = 0.6, moveFireMinRange = 100.0;
+	public double moveFireSpeed = 7.0, moveAngle = Math.toRadians(25.0), moveFireHp = 0.5, moveFireMinRange = 70.0;
 	public int moveShots = 1, moveDwell = 60;
 	/**
 	 * GV-17: legs are chained — within {@code moveChain} m of the spot, the shots of the leg fired (or the dwell over), the next leg is
@@ -126,7 +126,7 @@ public final class GroundTacRules {
 	public int emptyLook = 100;
 	// ---- patrol / march ----
 	public double patrolRadius = 90.0, patrolReach = 12.0, marchStep = 80.0, marchReach = 25.0;
-	public double patrolSpeed = 6.0, marchSpeed = 10.0, engageSpeed = 8.0;
+	public double patrolSpeed = 9.0, marchSpeed = 14.5, engageSpeed = 12.0;
 	/** Friendly fire: no shot when a mate is within this of the line to the target, or within {@code mateTargetGap} of the target. */
 	public double fratricideLane = 7.0, mateTargetGap = 12.0;
 	/** Replan the firing position at most this often while nothing changed (ticks); retry a failed search after {@code searchRetry}. */
@@ -161,7 +161,7 @@ public final class GroundTacRules {
 	 * Short only: the T-72 reverses at about 4 km/h and the driver first swings the tail onto the spot (bench 11-02: 20 m backing
 	 * over a crest stalled under fire) — the move is off a hull-down crest into turret-down, a longer way is driven under smoke.
 	 */
-	public double reverseMax = 16.0, reverseCone = Math.toRadians(60.0), reverseSpeed = 2.5, reverseBonus = 12.0;
+	public double reverseMax = 16.0, reverseCone = Math.toRadians(60.0), reverseSpeed = 6.0, reverseBonus = 12.0;
 	/** Backing that has not got 0.5 m closer for this many ticks is given up for driving (a step it cannot climb backwards). */
 	public int backStall = 60;
 	/**

@@ -54,10 +54,7 @@ public final class GroundDriver {
 	 * 航向偏 3° 不能修，20 m 漂 0.55 m，到点半径 0.5 m 进不去），刹车只留给发动机制动顶不住的情况。
 	 */
 	public static final double DOWNHILL_BRAKE_START = GroundDriver.RAMP + 0.3, DOWNHILL_BRAKE_SPAN = 1.2;
-	/**
-	 * 下坡刹车与转向隔拍交替（GV-INT）：刹着车的履带不驱动、没有差速，长下坡只刹不转航向会一路漂（真蓝图 51 t：发动机制动按设定加速度 2 m/s² 封顶，
-	 * 顶不住 15° 坡的 2.5 m/s²，必须刹车）。航向误差超过 {@link #PULSE_ERR} 时奇数拍刹车加倍（封顶 1）、偶数拍松刹只给差速，10 Hz 交替，平均制动力不变。
-	 */
+	/** Retained for existing driver benchmarks. Downhill braking now uses speed feedback. */
 	public static final double PULSE_ERR = Math.toRadians(1.0);
 	/** 侧倾告警（模型侧坡极限的比例）与告警时限速 m/s。 */
 	public static final double ROLL_WARN = 0.75, ROLL_SPEED = 2.0;
@@ -106,8 +103,7 @@ public final class GroundDriver {
 	private int attempts;
 	private double stuckX = Double.NaN, stuckZ = Double.NaN, stuckDist = Double.NaN;
 	private boolean stuckLatched;
-	/** 下坡刹车 / 转向交替的拍计数。 */
-	private boolean pulse;
+
 	/** GV-10 汽车：停车点在转弯圆里，正在反向挪出来（+1 前进 / −1 倒车；0 = 没有）。 */
 	private int circleDir;
 	// 脱困
@@ -221,7 +217,10 @@ public final class GroundDriver {
 				}
 				if (dir < 0) vMax = Math.min(vMax, m.maxReverse());
 			}
-			double vStop = Math.sqrt(2.0 * STOP_DECEL_SHARE * m.brakeDecel() * Math.max(0.0, dist - ARRIVE_RADIUS * 0.5));
+			double slope = Math.max(0, -dir * Math.sin(s.pitch()));
+			double decel = Math.max(m.brakeDecel() * .35, m.brakeDecel() - 9.81 * slope);
+			double runway = dist - ARRIVE_RADIUS * .5 - Math.max(0, v0 - 3) * (BRAKE_LAG + .12);
+			double vStop = Math.sqrt(2 * (car ? STOP_DECEL_SHARE : .46) * decel * Math.max(0, runway));
 			vCmd = Math.min(vMax, Math.max(CREEP, vStop));
 		} else if (in.hasHeading()) {
 			hDes = in.heading();
@@ -281,8 +280,19 @@ public final class GroundDriver {
 		// ---- 行进 ----
 		double v = vCmd * Math.max(0.3, Math.cos(err));
 		double downhill = s.pitch() * dir;  // 行进方向朝下 < 0
+		if (!car) {
+			// Reserve grip for cross slopes and slip. Reduce entry speed before a tight turn.
+			double tilt = Math.max(Math.abs(s.pitch()), Math.abs(s.roll()));
+			double slopeCap = m.maxSpeed() - (m.maxSpeed() - DOWNHILL_SPEED)
+					* clamp((tilt - .06) / (downhill < 0 ? .13 : .24), 0, 1);
+			v = Math.min(v, slopeCap);
+			if (Math.abs(s.lateral()) > 1.5 || Math.abs(s.roll()) > .30) v = Math.min(v, DOWNHILL_SPEED);
+			double curvature = in.hasCurvature() ? Math.abs(in.curvature()) : Math.abs(Math.sin(err)) / 7;
+			if (curvature > .001) v = Math.min(v, Math.sqrt(m.lateralAccel / curvature));
+		}
 		if (steep && downhill < -STEEP) v = Math.min(v, DOWNHILL_SPEED);
 		double wMax = TURN_SHARE * m.pivotRate(Math.max(Math.abs(s.speed()), v));
+		if (!car) wMax = Math.min(wMax, m.lateralAccel / Math.max(1, Math.abs(s.speed())));
 		if (steep) wMax = Math.min(wMax, STEEP_YAW);
 		double w = Double.isNaN(omegaFF) ? K_HEADING * err : omegaFF;
 		w = clamp(w, -wMax, wMax);
@@ -313,11 +323,7 @@ public final class GroundDriver {
 			double b = clamp((Math.abs(s.speed()) - v - DOWNHILL_BRAKE_START) / DOWNHILL_BRAKE_SPAN, 0, 1);
 			if (b >= BRAKE_MIN) {
 				brake = Math.max(brake, b);
-				if (!car && Math.abs(err) > PULSE_ERR && brake < 1.0) {
-					// 刹车与差速互斥：要修航向就隔拍松刹（平均制动力不变）
-					pulse = !pulse;
-					brake = pulse ? Math.min(1.0, 2.0 * brake) : 0.0;
-				}
+
 			}
 		}
 		if (brake > 0 && !car) yawI = 0;  // 刹着车没有差速：积分不累积（松刹后不甩）

@@ -4,7 +4,7 @@
 
 ## 活跃任务
 
-- **groundiff1227 · [地面敌我识别](docs/ai/tasks/2026-12-27-ground-iff.md)**　Codex，D:/CodexBuilds/groundiff1227，海猴 integrate-ground-iff-1227@b386dbb2a。负责 IFV/Guard 索敌、射线保护及专项验证，保留支援租约与归池保护。与统一组包会话核对后部署。
+- **groundiff1227 · [地面敌我识别](docs/ai/tasks/2026-12-27-ground-iff.md)**　Codex，D:/CodexBuilds/groundiff1227，海猴 integrate-ground-iff-1227@b386dbb2a。负责 IFV/Guard 索敌、战壕机动、驾驶提速、殉爆回收、城市公路巡逻与验证，保留支援租约与归池保护。与统一组包会话核对后部署。
 
 - **limb1227 · 四联装 CBC**　海猴 integrate-quad-cbc-1227 基于 addbdae72f07，quad、炮架类型与通用发射入口。连片装载与 14 刻连射，离线通过。[任务记录](docs/ai/tasks/2026-12-27-quad-cbc.md)。待日报释放后 TK-017，rivers 统一组包。
 

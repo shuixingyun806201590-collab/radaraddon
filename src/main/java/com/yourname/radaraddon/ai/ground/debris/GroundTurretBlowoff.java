@@ -79,7 +79,8 @@ public final class GroundTurretBlowoff {
             if(!TurretDebrisSnapshot.finite(center) || Math.abs(center.x)>3e7 || Math.abs(center.z)>3e7)return false;
             List<TurretDebrisPart> relative=new ArrayList<>();
             for(TurretDebrisPart part:captured)relative.add(part.relativeTo(center));
-            TurretDebrisSnapshot snapshot=new TurretDebrisSnapshot(relative);
+            TurretDebrisSnapshot snapshot=TurretDebrisSnapshot.tryCapture(relative);
+            if(snapshot==null)return false;
             Vec3 velocity=VsPhysics.pointVelocity(ship,center);
             if(!TurretDebrisSnapshot.finite(velocity))return false;
             if(velocity.length()>40)velocity=velocity.normalize().scale(40);

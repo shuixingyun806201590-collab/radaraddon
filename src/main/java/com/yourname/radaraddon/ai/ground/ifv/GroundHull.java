@@ -12,7 +12,8 @@ import net.minecraft.server.level.ServerLevel;
 record GroundHull(long id, Object ship, int side, String team, String binding, StalkerCore body) {
     static GroundHull read(ServerLevel level, long id) {
         Object ship = VsPhysics.loadedShipById(level, id);
-        if (ship == null || GroundTankSpawner.building(level, id)) return null;
+        if (ship == null || GroundTankSpawner.building(level, id)
+                || com.yourname.radaraddon.ai.ground.guards.GroundGuardCasualties.wreck(level, id)) return null;
         var pool = AIServer.MANAGER;
         int side = FriendlyArmor.armorSide(level, id);
         String team = "";

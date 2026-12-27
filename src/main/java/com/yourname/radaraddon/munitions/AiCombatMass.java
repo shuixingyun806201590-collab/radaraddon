@@ -112,7 +112,12 @@ public final class AiCombatMass {
 
 	public static boolean discardAi(@Nullable ServerLevel level, long shipId) {
 		if (shipId <= 0L) return false;
-		shipId = canonical(level, shipId);
+		return discardExact(level, canonical(level, shipId));
+	}
+
+	/** For callers that verified the original hull instance. Never redirect a wreck to a live group member. */
+	public static boolean discardExact(@Nullable ServerLevel level, long shipId) {
+		if (shipId <= 0L) return false;
 		ensureAi();
 		Method m = discardMethod;
 		Object mgr = aiManager;

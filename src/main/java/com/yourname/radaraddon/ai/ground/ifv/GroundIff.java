@@ -33,6 +33,7 @@ public final class GroundIff {
     private final int side;
     private final Team team;
     private final ArenaSide arena;
+    private java.util.Map<Long, UUID> pilots;
 
     private GroundIff(ServerLevel level, GroundHull hull, ServerPlayer commander) {
         this.level = level;
@@ -57,6 +58,10 @@ public final class GroundIff {
         Object ship = VsPhysics.entityShip(entity);
         if (ship != null) return VsPhysics.shipId(ship) == own ? FRIENDLY : NEUTRAL;
         return iff.entity(entity, null);
+    }
+
+    public static GroundRelation ship(ServerLevel level, long own, long other) {
+        return ship(level, own, GroundIfvTargets.sourceOwner(level, own), other);
     }
 
     public static GroundRelation ship(ServerLevel level, long own, UUID owner, long other) {
@@ -104,15 +109,16 @@ public final class GroundIff {
         if (owner != null && claim != null && !owner.equals(claim)) return CONFLICT;
         if (owner != null || claim != null) return owner != null ? owner : claim;
         if (hull.side() != 0) return null;
-        var players = level.players();
-        if (players.size() > GroundIfvTargets.MAX_PLAYER_CHECKS) return null;
-        for (var rider : players) {
-            if (!rider.isPassenger() || !assetOwner(level, rider, 0)
-                    || VsPhysics.shipId(VsPhysics.seatedShip(rider)) != hull.id()) continue;
-            if (owner != null && !owner.equals(rider.getUUID())) return CONFLICT;
-            owner = rider.getUUID();
+        if (pilots == null) {
+            pilots = new java.util.HashMap<>();
+            var players = level.players();
+            if (players.size() <= GroundIfvTargets.MAX_PLAYER_CHECKS) for (var rider : players) {
+                if (!rider.isPassenger() || !assetOwner(level, rider, 0)) continue;
+                long id = VsPhysics.shipId(VsPhysics.seatedShip(rider));
+                if (id > 0) pilots.merge(id, rider.getUUID(), (a, b) -> CONFLICT);
+            }
         }
-        return owner;
+        return pilots.get(hull.id());
     }
 
     GroundRelation ship(GroundHull hull, UUID owner) {
@@ -123,7 +129,7 @@ public final class GroundIff {
         Team otherTeam = scoreboard(level, hull);
         allied = allied || allied(player) || team != null && team.isAlliedTo(otherTeam);
         if (!allied && owner != null && !assetOwner(level, player, id)) return NEUTRAL;
-        return decide(hull.side(), otherTeam, player, id, owner != null, allied);
+        return decide(hull.side(), otherTeam, player, id, owner != null && owner.equals(GroundIfvTargets.sourceOwner(level, id)), allied);
     }
 
     private GroundRelation decide(int otherSide, Team otherTeam, ServerPlayer player, long id, boolean asset, boolean allied) {
