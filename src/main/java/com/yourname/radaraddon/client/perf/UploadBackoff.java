@@ -18,15 +18,26 @@ public final class UploadBackoff {
     private static long pressureUntil;
 
     static void resetContext() {
-        pressureUntil = until = quietUntil = 0;
+        tinyPressure = pressureUntil = until = quietUntil = 0;
         java.util.Arrays.fill(retryNamed, 0);
         java.util.Arrays.fill(preferMappedUntil, 0);
         java.util.Arrays.fill(mappedQuietUntil, 0);
     }
 
+    // A map/GUI burst can issue tens of thousands of sub-KiB draws before
+    // the next frame sample. Use the already warmed, fenced ring for a short
+    // interval after a measured stall, including those tiny layouts.
+    private static long tinyPressure;
     static boolean preferMapped(int bytes) {
-        if (OFF || NO_MAPPED_RETRY || bytes < 1024 || bytes > MAP_LIMIT || (pressureUntil == 0 && preferMappedUntil[bucket(bytes)] == 0)) return false;
-        return mappedAt(bytes, System.nanoTime());
+        if (OFF || NO_MAPPED_RETRY || bytes > MAP_LIMIT) return false;
+        if (bytes < 1024) {
+            if (tinyPressure == 0) return false;
+            if (System.nanoTime() - tinyPressure < 0) return true;
+            tinyPressure = 0;
+            return false;
+        }
+        return (pressureUntil != 0 || preferMappedUntil[bucket(bytes)] != 0)
+                && mappedAt(bytes, System.nanoTime());
     }
 
     static boolean mappedAt(int bytes, long now) {
@@ -43,7 +54,12 @@ public final class UploadBackoff {
     }
 
     static void mappedResult(int bytes, boolean success, long elapsed, long now) {
-        if (bytes < 1024 || bytes > MAP_LIMIT) return;
+        if (bytes < 1024) {
+            if (!success || elapsed >= 1_000_000L) tinyPressure = 0;
+            else mappedRetries++;
+            return;
+        }
+        if (bytes > MAP_LIMIT) return;
         if (success) mappedRetries++;
         if (!success || elapsed >= 1_000_000L) {
             int i = bucket(bytes);
@@ -85,6 +101,7 @@ public final class UploadBackoff {
         // Several sizes often arrive together. After a severe hitch use the
         // warmed ring for a short burst, without waiting on a fence or
         // allocating a new ring. An unsuccessful size still observes cooldown.
+        if (!NO_MAPPED_RETRY) tinyPressure = now + 120_000_000L;
         if (!NO_MAPPED_RETRY && bytes >= 1024) {
             if (ns >= 12_000_000L) pressureUntil = now + 120_000_000L;
             int i = bucket(bytes);

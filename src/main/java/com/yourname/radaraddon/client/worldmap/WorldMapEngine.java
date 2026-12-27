@@ -119,7 +119,7 @@ public final class WorldMapEngine {
                     (demand==survey||recordingSlot)&&continueOverview(mc);
             if(!broad)sampleDistant(mc,demand);
         }
-        if(ticks%20==0)flushSome(2);
+        if(ticks%20==0)flushSome(2,true);
         if(reclaim && (ticks&3)==0)trimColdTile();
         hudPanel=false;
     }
@@ -517,10 +517,11 @@ public final class WorldMapEngine {
         String diskFailure=WorldMapDisk.failure();if(!diskFailure.isEmpty())return diskFailure;
         return !retired.isEmpty()?"正在保存地图 · "+retired.size():WorldMapSharedAtlas.status()+" · "+WorldMapPreview.status();
     }
-    public void flush(){flushSome(4);}
-    private void flushSome(int count) {
+    public void flush(){flushSome(4,false);}
+    private void flushSome(int count, boolean periodic) {
         if(dir==null)return;
         for(WorldMapTile tile:tiles.values())if(tile.isDiskDirty()) {
+            if(periodic&&!tile.checkpointDue())continue;
             if(!WorldMapDisk.trySave(dir,tile))return;if(--count==0)return;
         }
     }

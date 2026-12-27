@@ -28,22 +28,30 @@ final class DhGroundHorizon {
         ranks.clear();
         base.clear();
         detail.clear();
-        consecutive = requestRun = 0;
+        consecutive = requestRun = cursor = 0;
+        refining = false;
     }
 
     void plan(double x, double z, int from, int top, int cells, Set<Long> wanted,
               Set<Long> split, LongPredicate have, boolean enabled) {
-        ranks.clear();
-        order = new long[0];
+        install(DhGroundCover.uncovered(horizon(x,z,from,top,cells,enabled), wanted, split, have), wanted, enabled);
+    }
+
+    static long[] horizon(double x, double z, int from, int top, int cells, boolean enabled) {
         if (enabled && top > from && cells > 16) {
             // About three tiles per side per ring, starting at 256 m at low
             // altitude. Stop at 6 km unless the camera itself is very high.
             int last = Math.min(top, Math.max(from + 1, 6));
             double[] radii = DhGroundRings.radii(last + 1, Math.min(last, from + 2), 12);
-            long[] keys = DhGroundRings.tiers(x, z, radii);
-            order = DhGroundCover.uncovered(keys, wanted, split, have);
-            for (int i = 0; i < order.length; i++) ranks.put(order[i], i);
+            return DhGroundRings.tiers(x, z, radii);
         }
+        return new long[0];
+    }
+
+    void install(long[] keys, Set<Long> wanted, boolean enabled) {
+        ranks.clear();
+        order = keys;
+        for (int i = 0; i < order.length; i++) ranks.put(order[i], i);
         if (size() != 0) {
             Object[][] all = new Object[size()][];
             int i = 0;
@@ -70,34 +78,69 @@ final class DhGroundHorizon {
         return limit(allowance, pending, frames < 120 || moving || last >= 50_000_000L || median >= 33_000_000L);
     }
 
+    private static final long[] NONE = new long[0];
+    private long[] packet = new long[48];
+    private int cursor;
+    private boolean refining;
+
     long[] ask(long[] normal, Set<Long> wanted, Set<Long> split, LongPredicate have,
                LongPredicate pending, int top, int limit) {
-        // Keep the ordinary flight order for at least a quarter of the packet.
-        // Even a sustained single free slot cannot starve refinement.
+        return askUntil(normal, split, have, pending, top, limit, Long.MAX_VALUE);
+    }
+
+    // Same stand-in and detail policy as DhGroundCover.askOrder. A time slice
+    // can end before either pass completes. Only the index survives: candidates
+    // always come from the current heading and are checked against live state.
+    long[] askUntil(long[] normal, Set<Long> split, LongPredicate have,
+                    LongPredicate pending, int top, int limit, long deadline) {
+        if (limit <= 0 || System.nanoTime() >= deadline) return NONE;
+        if (packet.length < limit) packet = new long[limit];
         int quota = limit == 1 ? (requestRun >= 3 ? 0 : 1) : limit - (limit + 3) / 4;
-        long[] early = null;
         int count = 0;
-        for (long key : order) {
-            if (count == quota) break;
-            if (have.test(key) || pending.test(key)) continue;
-            if (early == null) early = new long[quota];
-            early[count++] = key;
+        for (long k : order) {
+            if (count == quota || System.nanoTime() >= deadline) break;
+            if (!have.test(k) && !pending.test(k)) packet[count++] = k;
         }
         requestRun = count != 0 && limit == 1 ? requestRun + 1 : 0;
-        if (count == 0) return DhGroundCover.askOrder(normal, wanted, split, have, pending, top, limit);
-        if (count == limit) return early;
-        // Skip the selected keys only. Entries further down the preview list
-        // remain eligible for the ordinary stand-in and detail requests.
-        long[] selected = early;
-        int n = count;
-        long[] rest = DhGroundCover.askOrder(normal, wanted, split, have, k -> {
-            if (pending.test(k)) return true;
-            for (int i = 0; i < n; i++) if (selected[i] == k) return true;
-            return false;
-        }, top, limit - count);
-        long[] result = Arrays.copyOf(early, count + rest.length);
-        System.arraycopy(rest, 0, result, count, rest.length);
-        return result;
+        while (count < limit && System.nanoTime() < deadline) {
+            if (cursor >= normal.length) {
+                cursor = 0;
+                refining = !refining;
+                if (!refining) break;
+                continue;
+            }
+            long k = normal[cursor++];
+            if (have.test(k)) continue;
+            long candidate = k;
+            if (!refining) {
+                if (above(k, have) || below(k, have, 2)) continue;
+                for (int i = 0; i < DhGroundCover.STAND_IN_UP && DhGroundTile.keyTier(candidate) < top; i++)
+                    candidate = DhGroundTile.parent(candidate);
+                if (candidate != k && (!split.contains(candidate) || have.test(candidate))) continue;
+            }
+            if (!pending.test(candidate) && !selected(candidate, count)) packet[count++] = candidate;
+        }
+        // A full packet is a complete ask. Resume only a time-sliced pass.
+        if (count == limit) { cursor = 0; refining = false; }
+        return count == 0 ? NONE : Arrays.copyOf(packet, count);
+    }
+
+    private boolean selected(long key, int n) {
+        for (int i = 0; i < n; ++i) if (packet[i] == key) return true;
+        return false;
+    }
+    private static boolean above(long k, LongPredicate have) {
+        for (long p = DhGroundTile.parent(k); p != DhGroundTile.NONE_KEY; p = DhGroundTile.parent(p))
+            if (have.test(p)) return true;
+        return false;
+    }
+    private static boolean below(long k, LongPredicate have, int depth) {
+        if (depth == 0 || DhGroundTile.keyTier(k) == 0) return false;
+        for (int c = 0; c < 4; c++) {
+            long child = DhGroundTile.child(k, c);
+            if (!have.test(child) && !below(child, have, depth - 1)) return false;
+        }
+        return true;
     }
 
     // Point coverage by published terrain buffers, independent of view culling,

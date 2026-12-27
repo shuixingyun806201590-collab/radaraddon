@@ -70,10 +70,16 @@ public final class GpsTileCodec {
         // The canonical constructor already owns a defensive copy. Complete it
         // here, before publication, keeping both caller-owned snapshots untouched.
         GpsTileData merged=new GpsTileData(fresh.lod(),fresh.rx(),fresh.rz(),fresh.colors(),fresh.heights(),fresh.quality(),fresh.chunkMask());
+        fillMissing(old,merged);
+        return merged;
+    }
+
+    // Only the unpublished destination may be mutated.
+    static void fillMissing(GpsTileData old,GpsTileData merged) {
+        if(old.lod()!=merged.lod()||old.rx()!=merged.rx()||old.rz()!=merged.rz())throw new IllegalArgumentException("GPS merge key mismatch");
         int[] c=merged.colors();short[] h=merged.heights();byte[] q=merged.quality();long[] mask=merged.chunkMask();
         for(int i=0;i<c.length;i++)if(old.quality()[i]>q[i]){c[i]=old.colors()[i];h[i]=old.heights()[i];q[i]=old.quality()[i];}
         for(int i=0;i<4;i++)mask[i]|=old.chunkMask()[i];
-        return merged;
     }
 
     /** Invalid existing cache is preserved. Temp files are published only after a complete CRC protected payload. */

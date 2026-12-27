@@ -16,6 +16,15 @@ public final class WorldMapTile {
     public final byte[] quality=new byte[WorldMapCoords.PIXELS];
     private final long[] chunkMask=new long[4];
     private boolean gpuDirty=true,diskDirty;
+    private long flushRevision;
+    private int pendingFlushes;
+    // Coalesce edits in progress, but checkpoint a continuously changing tile every four passes.
+    boolean checkpointDue(){
+        boolean due=(pendingFlushes!=0 && revision==flushRevision)||pendingFlushes>=3;
+        flushRevision=revision;
+        pendingFlushes=Math.min(3,pendingFlushes+1);
+        return due;
+    }
     private int knownPixels;
     private long lastUseMs,revision;
     @Nullable private NativeImage image;
@@ -28,6 +37,7 @@ public final class WorldMapTile {
         Arrays.fill(argb,GpsTileData.BLANK);Arrays.fill(height,GpsTileData.UNKNOWN_HEIGHT);touch();
     }
     public static WorldMapTile fromData(GpsTileData data){WorldMapTile tile=new WorldMapTile(data.lod(),data.rx(),data.rz());tile.applyLoaded(data);return tile;}
+    long[] diskMask(){return chunkMask;} // borrowed only for the synchronous copy in WorldMapDisk
     public GpsTileData snapshot(){return new GpsTileData(lod,rx,rz,argb,height,quality,chunkMask);}
     public long key(){return WorldMapCoords.key(lod,rx,rz);}
     public void touch(){lastUseMs=System.currentTimeMillis();}
@@ -35,7 +45,7 @@ public final class WorldMapTile {
     public long revision(){return revision;}
     public boolean isDiskDirty(){return diskDirty;}
     public void markDiskDirty(){diskDirty=true;gpuDirty=true;revision++;}
-    public void clearDiskDirty(){diskDirty=false;}
+    public void clearDiskDirty(){diskDirty=false;pendingFlushes=0;}
     public void markGpuDirty(){gpuDirty=true;}
     public boolean chunkFilled(int x,int z){int i=(z<<4)|x;return (chunkMask[i>>6]&(1L<<(i&63)))!=0;}
     public void markChunkFilled(int x,int z){int i=(z<<4)|x;long bit=1L<<(i&63);if((chunkMask[i>>6]&bit)==0){chunkMask[i>>6]|=bit;diskDirty=true;revision++;}}

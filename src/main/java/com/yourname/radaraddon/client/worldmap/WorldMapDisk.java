@@ -16,9 +16,7 @@ final class WorldMapDisk {
     static WorldMapLoadResult pollLoad(){GpsTileLoad r=IO.poll();return r==null?null:new WorldMapLoadResult(r.dir(),r.epoch(),r.lod(),r.rx(),r.rz(),r.data(),r.error());}
     static boolean trySave(Path dir,WorldMapTile tile){
         if(dir==null)return false;Path f=file(dir,tile.lod,tile.rx,tile.rz);
-        if(!IO.canSave(f))return false;
-        WorldMapSaveJob job=new WorldMapSaveJob(f,tile.snapshot());
-        if(!IO.save(job.file(),job.data()))return false;
+        if(!IO.saveCopy(f,tile.lod,tile.rx,tile.rz,tile.argb,tile.height,tile.quality,tile.diskMask()))return false;
         tile.clearDiskDirty();return true;
     }
     static int pendingWrites(){return IO.pendingWrites();}

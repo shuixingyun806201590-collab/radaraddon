@@ -143,6 +143,33 @@ final class WorldMapAppearance {
         return p.contains("copycat_base") || p.equals("copycat");
     }
 
+    // Map only. Reuse a blended grass tint in a 2x2 cell on the same horizontal
+    // surface for this tick. Never approximate custom tints or unblended biomes.
+    private static final long[] grassCells=new long[64];
+    private static final int[] grassTints=new int[64];
+    private static long grassTick=Long.MIN_VALUE;
+    private static int grassWorld;
+    private static int tint(BlockState st, BlockAndTintGetter view, BlockPos pos, int index) {
+        Minecraft mc=Minecraft.getInstance();
+        if (view instanceof Level level && pos!=null && index==0
+                && st.is(net.minecraft.world.level.block.Blocks.GRASS_BLOCK)
+                && mc.options.biomeBlendRadius().get()>=2 && mc.isSameThread()) {
+            int world=System.identityHashCode(level);
+            long tick=level.getGameTime();
+            if(grassWorld!=world || grassTick!=tick){
+                grassWorld=world;grassTick=tick;
+                java.util.Arrays.fill(grassCells,Long.MIN_VALUE);
+            }
+            int x=pos.getX()>>1,z=pos.getZ()>>1,slot=(x&7)|((z&7)<<3);
+            long key=BlockPos.asLong(x,pos.getY(),z);
+            if(grassCells[slot]==key)return grassTints[slot];
+            int color=mc.getBlockColors().getColor(st,view,pos,index);
+            grassTints[slot]=color;grassCells[slot]=key;
+            return color;
+        }
+        return mc.getBlockColors().getColor(st,view,pos,index);
+    }
+
     private static int spriteRgb(BlockState st, BlockAndTintGetter level, BlockPos pos) {
         int[] tex = TEX.computeIfAbsent(st, WorldMapAppearance::sampleTex);
         int rgb = tex[0];
@@ -151,7 +178,7 @@ final class WorldMapAppearance {
         if (tintIndex < 0) return rgb;
         int tint = -1;
         try {
-            tint = Minecraft.getInstance().getBlockColors().getColor(st, level, pos, tintIndex);
+            tint = tint(st, level, pos, tintIndex);
         } catch (Throwable ignored) {
         }
         if (tint < 0) {

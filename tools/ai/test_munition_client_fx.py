@@ -16,6 +16,10 @@ def stub(name, body):
     STUBS[name.replace('.', '/') + '.java'] = f'package {package};\n' + body
 
 
+stub('com.yourname.radaraddon.client.director.DirectorRecorder', '''public final class DirectorRecorder {
+ public static void munition(net.minecraft.client.multiplayer.ClientLevel level,
+                              com.yourname.radaraddon.munition.runtime.net.MunitionSnapshot row) {}
+}''')
 stub('org.joml.Quaternionf', '''public class Quaternionf {
  public Quaternionf set(float x,float y,float z,float w){return this;}
  public Quaternionf set(Quaternionf q){return this;}
