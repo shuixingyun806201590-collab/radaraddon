@@ -4,9 +4,11 @@
 
 ## 活跃任务
 
-- **limb1227 · [原生坦克对 S50](docs/ai/tasks/2026-12-27-tank-s50.md)**　fix-tank-s50-1227 接续 81c80b02a7a3，排查阵营、核心瞄点和真实炮击。
+- **limb1227 · [原生坦克对 S50](docs/ai/tasks/2026-12-27-tank-s50.md)**　fix-tank-s50-1227 接续 81c80b02a7a3，排查阵营、核心瞄点和真实炮击，追加尾节死亡重召清理，接手主包。
 
 - **guard-50 · [测试池让路](工作经验/tech/TK-017-real-game-test-in-container.md)**　integrate-playguard107-20261227，基于 8740a76a5，[记录](docs/ai/tasks/2026-12-27-playguard107.md)。仅工具 d739ca45ff26，WSL 玩家在线时让路，20 项模拟通过。保留 FC7C05E5，不接主包。
+
+- **rivers · [雨声循环](docs/ai/tasks/2026-12-27-rainloop.md)**　integrate-rainloop-20261227 沿 81c80b02a7a3，校时保留声源，室内雨和风去突峰，20 次回卷通过。交 limb1227 统一组包。
 
 - **director1227 · [导演临时保活](docs/ai/tasks/2026-12-27-director-anchor.md)** integrate-director-20261227@81c80b02a7a3 已推登记，含 cedf377851dd。11:36 仅海猴已装 6ABA0E6A，前后 149/149，TK-017 192 格远切、步兵去重、归零和返回通过。远岸 LOD 接缝另存证。已通知 rivers 和 limb1227，主包交后者接续。
 
