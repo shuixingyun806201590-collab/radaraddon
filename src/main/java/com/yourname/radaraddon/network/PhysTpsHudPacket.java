@@ -1,8 +1,6 @@
 package com.yourname.radaraddon.network;
 
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.fml.loading.FMLEnvironment;
 import net.minecraftforge.network.NetworkEvent;
 
 import java.util.function.Supplier;
@@ -40,14 +38,8 @@ public class PhysTpsHudPacket {
     }
 
     public static void handle(PhysTpsHudPacket pkt, Supplier<NetworkEvent.Context> ctx) {
-        ctx.get().enqueueWork(() -> {
-            if (FMLEnvironment.dist != Dist.CLIENT) return;
-            try {
-                Class.forName(CLIENT_HOOKS)
-                        .getMethod("physHud", PhysTpsHudPacket.class)
-                        .invoke(null, pkt);
-            } catch (Throwable ignored) {}
-        });
-        ctx.get().setPacketHandled(true);
+        NetworkEvent.Context context = ctx.get();
+        context.enqueueWork(() -> SafeClientDispatch.run(CLIENT_HOOKS, "physHud", PhysTpsHudPacket.class, pkt));
+        context.setPacketHandled(true);
     }
 }

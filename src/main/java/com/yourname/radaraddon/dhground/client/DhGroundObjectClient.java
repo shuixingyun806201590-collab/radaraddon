@@ -804,14 +804,16 @@ public final class DhGroundObjectClient {
         shader.safeGetUniform("FarObject").set(1f);
         shader.safeGetUniform("FarObjectLod").set(0f);
         try {
-            for (DhGroundObjectLive shown : DRAW) {
+            for (int groupIndex = 0; groupIndex < DRAW.size(); groupIndex++) {
+                DhGroundObjectLive shown = DRAW.get(groupIndex);
                 if (groupScore(shown.group, cam, shown.chunks) >= 1e18) continue;
                 float x = (float) (DhGroundObjectChunk.x(shown.group) * 64.0 - cam.x);
                 float z = (float) (DhGroundObjectChunk.z(shown.group) * 64.0 - cam.z);
                 Matrix4f mv = MV.set(view).translate(x, (float) -cam.y, z);
                 FRUSTUM.set(CLIP.set(projection).mul(mv), false);
                 shader.safeGetUniform("FarOrigin").set(x, (float) -cam.y, z);
-                for (DhGroundObjectGpuPart part : shown.parts) {
+                for (int i = 0; i < shown.parts.size(); i++) {
+                    DhGroundObjectGpuPart part = shown.parts.get(i);
                     if (compositePass && (part.packed() != null
                             ? !(waterPass ? part.packed().water : part.packed().solid) : part.water() != waterPass)) continue;
                     if (!afterPack && part.bounds() != null && !part.bounds().visible(FRUSTUM, x, z, curve, curveFrom)) continue;

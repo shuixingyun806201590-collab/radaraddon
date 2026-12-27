@@ -22,11 +22,13 @@ public final class GpsTileStore implements AutoCloseable {
     private final ArrayList<GpsTileRead> reads=new ArrayList<>(MAX_READS);
     private final ArrayList<GpsTileWrite> writes=new ArrayList<>(MAX_WRITES);
     private final ArrayDeque<GpsTileLoad> ready=new ArrayDeque<>();
+    // Only private client snapshots may return here. Max 8 * 448 KiB, released on world change.
+    private final ArrayDeque<GpsTileData> recycled=new ArrayDeque<>(8);
     private final Thread worker;
     private GpsTileRead activeRead;private GpsTileWrite activeWrite;
     private long epoch;private Path directory;private boolean closed;private String failure="";private int readTurns;
     public GpsTileStore(){worker=new Thread(this::run,"radaraddon-gps-io");worker.setDaemon(true);worker.setPriority(Thread.MIN_PRIORITY);synchronized(STORES){STORES.add(this);}worker.start();}
-    public synchronized long beginSession(Path dir){directory=dir==null?null:dir.toAbsolutePath().normalize();epoch++;reads.clear();ready.clear();notifyAll();return epoch;}
+    public synchronized long beginSession(Path dir){directory=dir==null?null:dir.toAbsolutePath().normalize();epoch++;recycled.clear();reads.clear();ready.clear();notifyAll();return epoch;}
     public synchronized boolean request(Path dir,int lod,int rx,int rz,long token){
         return requestIn(dir,lod,rx,rz,token,false);
     }
@@ -60,10 +62,41 @@ public final class GpsTileStore implements AutoCloseable {
         Path f=file.toAbsolutePath().normalize();int index=writeIndex(f);
         if(closed||(index<0&&writes.size()>=MAX_WRITES))return false;
         GpsTileWrite previous=index<0?null:writes.get(index);GpsTileData merged=previous==null?data:GpsTileCodec.merge(previous.data,data);
-        GpsTileWrite next=new GpsTileWrite(f,merged);
-        if(previous!=null){next.failures=previous.failures;next.retryAt=previous.retryAt;writes.set(index,next);}
-        else writes.add(next);
-        notifyAll();return true;
+        return enqueue(index,previous,new GpsTileWrite(f,merged));
+    }
+    /** The client never lends live arrays to the worker. Reuse only *completed* writes.
+     * If this key is already pending, allow coalescing but never modify that snapshot:
+     * the worker may be saving it or merging it into a read outside the monitor. */
+    public synchronized boolean saveCopy(Path file,int lod,int rx,int rz,
+                                         int[] colors,short[] heights,byte[] quality,long[] mask) {
+        Path target=file.toAbsolutePath().normalize();
+        int index=writeIndex(target);
+        if(closed || (index<0 && writes.size()>=MAX_WRITES))return false;
+        if(colors.length!=GpsTileData.PIXELS || heights.length!=colors.length ||
+                quality.length!=colors.length || mask.length!=4)throw new IllegalArgumentException("GPS tile array size");
+        GpsTileData copy=null;
+        for(var it=recycled.iterator();it.hasNext();){
+            var slot=it.next();
+            if(slot.lod()==lod && slot.rx()==rx && slot.rz()==rz){copy=slot;it.remove();break;}
+        }
+        if(copy==null)copy=new GpsTileData(lod,rx,rz,colors,heights,quality,mask);
+        else {
+            System.arraycopy(colors,0,copy.colors(),0,colors.length);
+            System.arraycopy(heights,0,copy.heights(),0,heights.length);
+            System.arraycopy(quality,0,copy.quality(),0,quality.length);
+            System.arraycopy(mask,0,copy.chunkMask(),0,4);
+        }
+        GpsTileWrite previous=index<0?null:writes.get(index);
+        if(previous!=null)GpsTileCodec.fillMissing(previous.data,copy);
+        GpsTileWrite next=new GpsTileWrite(target,copy);
+        next.owned=true;
+        return enqueue(index,previous,next);
+    }
+    private boolean enqueue(int index,GpsTileWrite previous,GpsTileWrite next){
+        if(previous==null)writes.add(next);
+        else {next.failures=previous.failures;next.retryAt=previous.retryAt;writes.set(index,next);}
+        notifyAll();
+        return true;
     }
     public synchronized int pendingWrites(){return writes.size();}
     public synchronized int pendingReads(){return reads.size()+(activeRead==null?0:1);}
@@ -115,7 +148,13 @@ public final class GpsTileStore implements AutoCloseable {
             data=GpsTileCodec.read(read.file(),read.lod(),read.rx(),read.rz());
             GpsTileWrite pending;
             synchronized(this){int index=writeIndex(read.file());pending=index<0?null:writes.get(index);}
-            if(pending!=null)data=GpsTileCodec.merge(data,pending.data);
+            // merge(null, pending) normally aliases pending. Never publish a reusable array.
+            if(pending!=null){
+                GpsTileData p=pending.data;
+                data=data==null&&pending.owned
+                        ?new GpsTileData(p.lod(),p.rx(),p.rz(),p.colors(),p.heights(),p.quality(),p.chunkMask())
+                        :GpsTileCodec.merge(data,p);
+            }
         }catch(IOException|RuntimeException e){error=message(e);}
         synchronized(this){activeRead=null;if(!closed&&read.epoch()==epoch&&ready.size()<MAX_READY)ready.add(new GpsTileLoad(read.dir(),read.epoch(),read.lod(),read.rx(),read.rz(),data,error));notifyAll();}
     }
@@ -126,7 +165,13 @@ public final class GpsTileStore implements AutoCloseable {
             int index=writeIndex(write.file);
             GpsTileWrite current=index<0?null:writes.get(index);
             if(error.isEmpty()){
-                if(current==write)writes.remove(index);
+                if(current==write){
+                    writes.remove(index);
+                    if(write.owned && !closed && directory!=null && directory.equals(write.file.getParent())){
+                        if(recycled.size()==8)recycled.removeFirst();
+                        recycled.addLast(write.data);
+                    }
+                }
                 if(!failure.isEmpty()){
                     boolean stillFailed=false;
                     for(int i=0;i<writes.size();i++)if(writes.get(i).failures>0){stillFailed=true;break;}
@@ -141,5 +186,5 @@ public final class GpsTileStore implements AutoCloseable {
     }
     private static String message(Exception e){String s=e.getMessage();return s==null?e.getClass().getSimpleName():s.substring(0,Math.min(160,s.length()));}
     /** For tests/application shutdown only. Normal logout uses beginSession(null), preserving pending saves. */
-    @Override public synchronized void close(){closed=true;reads.clear();ready.clear();notifyAll();worker.interrupt();synchronized(STORES){STORES.remove(this);}}
+    @Override public synchronized void close(){closed=true;recycled.clear();reads.clear();ready.clear();notifyAll();worker.interrupt();synchronized(STORES){STORES.remove(this);}}
 }

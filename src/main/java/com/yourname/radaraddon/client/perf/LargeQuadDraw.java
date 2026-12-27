@@ -75,6 +75,7 @@ public final class LargeQuadDraw extends VertexBuffer {
     private static GLCapabilities context;
     private static boolean supported, drawing;
     private static QuadStream stream;
+    static int drainFences() { return stream == null ? 0 : stream.drainFences(); }
     private static int elements;
     private final VertexFormat layout;
     private int first, vertices, indexType;

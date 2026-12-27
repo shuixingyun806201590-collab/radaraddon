@@ -74,6 +74,46 @@ final class DhGroundFrameTrace {
 		} catch(java.io.IOException e) { return "[DhGround] trace save failed: "+e.getClass().getSimpleName(); }
 		finally { sampler=null; release(); }
 	}
+	// Explicitly armed comparison only. Standard /trace start and stop retain ownership.
+	private static boolean checked;
+	private static long comparisonStart;
+	static void comparisonTick(Minecraft mc) {
+		if (comparisonStart!=0) {
+			if (!manual || comparisonStart!=t0) { comparisonStart=0; return; }
+			if (mc.level!=null && frames()<CAP && System.nanoTime()-comparisonStart<630_000_000_000L) return;
+			comparisonStart=0;
+			try {
+				try { FlightGpuTrace.stop(); }
+				finally { manual=false; stop(); DhGroundSeatedPlayerAudit.stop(); }
+				var snapshot = new CsvSnapshot(pages.clone(),n);
+				var path=mc.gameDirectory.toPath().resolve("farmesh-flight-"+System.currentTimeMillis()+"-frames.csv");
+				Thread exporter=new Thread(()->{
+					try {
+						var tmp=path.resolveSibling(path.getFileName()+".tmp");
+						try(var writer=java.nio.file.Files.newBufferedWriter(tmp)){snapshot.write(writer);}
+						java.nio.file.Files.move(tmp,path,java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+						com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[Perf109] saved {} intervals at {}",snapshot.frames(),path);
+					} catch(Exception e) { com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[Perf109] CSV export failed",e); }
+				},"radaraddon-flight-export");
+				exporter.setPriority(Thread.MIN_PRIORITY);
+				exporter.start();
+			} finally {sampler=null;release();}
+			return;
+		}
+		if (checked || mc.level==null || mc.player==null || mc.player.tickCount<400) return;
+		checked=true;
+		if(on || DhGroundSelfCheck.running())return;
+		try {
+			var flag=mc.gameDirectory.toPath().resolve("perf109-flight.once");
+			if (!java.nio.file.Files.isRegularFile(flag,java.nio.file.LinkOption.NOFOLLOW_LINKS)
+					|| java.nio.file.Files.size(flag)>32 || !"1798380444888".equals(java.nio.file.Files.readString(flag).strip()))return;
+			java.nio.file.Files.delete(flag);
+			String result=startManual(false);
+			if(manual)comparisonStart=t0;
+			com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[Perf109] one-shot 630 s comparison {}",result);
+		} catch(java.io.IOException e) { com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[Perf109] cannot consume marker",e); }
+	}
+
 	private static long t0, frameStart;
 	private static final long[] STAMP = new long[STAGES];
 	private static FlightTraceGc gc;
@@ -387,52 +427,65 @@ final class DhGroundFrameTrace {
 	}
 
 	private static void csv(java.io.Writer out) throws java.io.IOException {
-		StringBuilder b = new StringBuilder("t_ms,whole_ms,solid_ms,transl_ms,level_ms");
-		for (int p = 0; p < DhGroundFrameClock.ALL; p++) b.append(',').append(DhGroundFrameClock.NAMES[p].replace(' ', '_')).append("_ms");
-		b.append(",gc_n,gc_ms,server_tick_ms,mesh,speed_est_mps,height_above_sea,from_tier,top_tier,backlog,pacer,part_draws,shader_applies,level_event_end_ms,render_end_begin_ms,render_end_done_ms,next_render_start_begin_ms,next_render_start_done_ms,flip_ms,poll_ms,flip_calls,poll_calls,render_thread_cpu_ms,level_end_events,low_cruise,cruise_pressure,colour_pending,ready_parts,truth_pending,requests_held_total,build_held_total,slow_flush_total,fence_busy_total,heap_used_mb,").append(com.yourname.radaraddon.debug.CombatPerfProbe.CSV).append(',').append(com.yourname.radaraddon.dhground.client.cloud.CumulusRenderer.LIGHT_TRACE_CSV).append(",gpu_interval_ns,gpu_sky_level_ns,gpu_level_render_end_ns,after_entities_ns,after_block_entities_ns,after_particles_ns,render_alloc_bytes,gap_2s,context_flags,render_evidence,present_completed,generated_completed,").append(CombatPerfProbe.DETAIL_CSV).append(',').append(FlightTraceGc.CSV).append(',').append(AirCombatProbe.CSV)
-			.append(",request_keys_pending,build_dirty_tiers,building_tiers,resident_tiles\n");
-		int m = frames();
-        b.ensureCapacity(36 * 1024);
-		for (int i = 0; i < m; i++) {
-			FrameDecimals.millis(b, at(i,C_START));
-            FrameDecimals.millis(b.append(','), at(i,C_WHOLE));
-			for (int st = 0; st < STAGES; st++) {
-				long v = at(i, C_STAGE + st);
-				b.append(',');
-                if (v >= 0) FrameDecimals.millis(b, v);
-			}
-			for (int p = 0; p < DhGroundFrameClock.ALL; p++) FrameDecimals.millis(b.append(','), at(i,C_PART+p));
-			long sv = at(i, C_SERVER);
-			b.append(',').append(at(i, C_GC_N)).append(',').append(at(i, C_GC_MS)).append(',');
-            if (sv >= 0) FrameDecimals.millis(b, sv);
-            b.append(',').append(at(i,C_MESH));
-			long h=at(i,C_LANDING+1);
-			FrameDecimals.thousandths(b.append(','), at(i,C_LANDING));
-            b.append(',');
-            if (h != Long.MIN_VALUE) FrameDecimals.thousandths(b, h);
-			for(int k=2;k<8;k++) b.append(',').append(at(i,C_LANDING+k));
-			for(int k=0;k<DhGroundFrameTail.WIDTH;k++) {
-				long v=at(i,C_TAIL+k);
-				b.append(',');
-				if(v>=0) {
-					if(k==7||k==8||k==10) b.append(v);
-					else FrameDecimals.millis(b, v);
+		new CsvSnapshot(pages,n).write(out);
+	}
+
+	// An automatic comparison detaches the page table before reusing the sampler.
+	// The exporter must never see data belonging to a subsequent manual recording.
+	private record CsvSnapshot(long[][] rows,int count) {
+		private int frames(){return Math.min(count,CAP);}
+		private long at(int i,int column){
+			int slot=(count-frames()+i)%CAP;
+			return rows[slot/PAGE][(slot%PAGE)*W+column];
+		}
+		private void write(java.io.Writer out) throws java.io.IOException {
+			StringBuilder b = new StringBuilder("t_ms,whole_ms,solid_ms,transl_ms,level_ms");
+			for (int p = 0; p < DhGroundFrameClock.ALL; p++) b.append(',').append(DhGroundFrameClock.NAMES[p].replace(' ', '_')).append("_ms");
+			b.append(",gc_n,gc_ms,server_tick_ms,mesh,speed_est_mps,height_above_sea,from_tier,top_tier,backlog,pacer,part_draws,shader_applies,level_event_end_ms,render_end_begin_ms,render_end_done_ms,next_render_start_begin_ms,next_render_start_done_ms,flip_ms,poll_ms,flip_calls,poll_calls,render_thread_cpu_ms,level_end_events,low_cruise,cruise_pressure,colour_pending,ready_parts,truth_pending,requests_held_total,build_held_total,slow_flush_total,fence_busy_total,heap_used_mb,").append(com.yourname.radaraddon.debug.CombatPerfProbe.CSV).append(',').append(com.yourname.radaraddon.dhground.client.cloud.CumulusRenderer.LIGHT_TRACE_CSV).append(",gpu_interval_ns,gpu_sky_level_ns,gpu_level_render_end_ns,after_entities_ns,after_block_entities_ns,after_particles_ns,render_alloc_bytes,gap_2s,context_flags,render_evidence,present_completed,generated_completed,").append(CombatPerfProbe.DETAIL_CSV).append(',').append(FlightTraceGc.CSV).append(',').append(AirCombatProbe.CSV)
+				.append(",request_keys_pending,build_dirty_tiers,building_tiers,resident_tiles\n");
+			int m = frames();
+	        b.ensureCapacity(36 * 1024);
+			for (int i = 0; i < m; i++) {
+				FrameDecimals.millis(b, at(i,C_START));
+	            FrameDecimals.millis(b.append(','), at(i,C_WHOLE));
+				for (int st = 0; st < STAGES; st++) {
+					long v = at(i, C_STAGE + st);
+					b.append(',');
+	                if (v >= 0) FrameDecimals.millis(b, v);
+				}
+				for (int p = 0; p < DhGroundFrameClock.ALL; p++) FrameDecimals.millis(b.append(','), at(i,C_PART+p));
+				long sv = at(i, C_SERVER);
+				b.append(',').append(at(i, C_GC_N)).append(',').append(at(i, C_GC_MS)).append(',');
+	            if (sv >= 0) FrameDecimals.millis(b, sv);
+	            b.append(',').append(at(i,C_MESH));
+				long h=at(i,C_LANDING+1);
+				FrameDecimals.thousandths(b.append(','), at(i,C_LANDING));
+	            b.append(',');
+	            if (h != Long.MIN_VALUE) FrameDecimals.thousandths(b, h);
+				for(int k=2;k<8;k++) b.append(',').append(at(i,C_LANDING+k));
+				for(int k=0;k<DhGroundFrameTail.WIDTH;k++) {
+					long v=at(i,C_TAIL+k);
+					b.append(',');
+					if(v>=0) {
+						if(k==7||k==8||k==10) b.append(v);
+						else FrameDecimals.millis(b, v);
+					}
+				}
+				for(int k=0;k<DhGroundMesh.FLIGHT_TRACE_WIDTH;k++) b.append(',').append(at(i,C_FLIGHT+k));
+				b.append(',').append(at(i,C_HEAP));
+				for(int k=0;k<com.yourname.radaraddon.debug.CombatPerfProbe.WIDTH;k++) b.append(',').append(at(i,C_COMBAT+k));
+				for(int k=0;k<com.yourname.radaraddon.dhground.client.cloud.CumulusRenderer.LIGHT_TRACE_WIDTH;k++) b.append(',').append(at(i,C_LIGHT+k));
+	            for(int k=C_GPU;k<C_AIR;k++) b.append(',').append(at(i,k));
+	            for(int k=C_AIR;k<C_QUEUE;k++) AirCombatProbe.append(b,at(i,k),k-C_AIR);
+				for(int k=C_QUEUE;k<W;k++) b.append(',').append(at(i,k));
+				b.append('\n');
+				if (b.length() >= 32768) {
+					out.write(b.toString());
+					b.setLength(0);
 				}
 			}
-			for(int k=0;k<DhGroundMesh.FLIGHT_TRACE_WIDTH;k++) b.append(',').append(at(i,C_FLIGHT+k));
-			b.append(',').append(at(i,C_HEAP));
-			for(int k=0;k<com.yourname.radaraddon.debug.CombatPerfProbe.WIDTH;k++) b.append(',').append(at(i,C_COMBAT+k));
-			for(int k=0;k<com.yourname.radaraddon.dhground.client.cloud.CumulusRenderer.LIGHT_TRACE_WIDTH;k++) b.append(',').append(at(i,C_LIGHT+k));
-            for(int k=C_GPU;k<C_AIR;k++) b.append(',').append(at(i,k));
-            for(int k=C_AIR;k<C_QUEUE;k++) AirCombatProbe.append(b,at(i,k),k-C_AIR);
-			for(int k=C_QUEUE;k<W;k++) b.append(',').append(at(i,k));
-			b.append('\n');
-			if (b.length() >= 32768) {
-				out.write(b.toString());
-				b.setLength(0);
-			}
+			out.write(b.toString());
 		}
-		out.write(b.toString());
 	}
 
     // Offline only. Missing split beans (e.g. a JVM exposing just combined collectors)

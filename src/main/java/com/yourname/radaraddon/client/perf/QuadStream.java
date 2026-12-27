@@ -13,6 +13,12 @@ public final class QuadStream implements AutoCloseable {
     private final QuadStreamRange large, small;
     private QuadStreamRange last;
 
+    int drainFences() {
+        int count = large.fenceCount + small.fenceCount;
+        large.fenceCount = small.fenceCount = 0;
+        return count;
+    }
+
     int page() { return last.page; }
     int parkedMask() { return large.pages.mask(); }
     long copyNs() { return last.copyNs; }
@@ -23,8 +29,8 @@ public final class QuadStream implements AutoCloseable {
 
     public QuadStream(int pageSize) {
         // Keep the same VAO and absolute base vertices. A separate small range
-        // costs 0.5 to 2 MiB and can rotate even if every bulk page is parked.
-        int smallSize = Math.max(SMALL_LIMIT, pageSize / 16);
+        // costs 1 to 4 MiB and can rotate even if every bulk page is parked.
+        int smallSize = Math.max(SMALL_LIMIT, pageSize / 8);
         int boundary = pageSize * PAGES;
         int capacity = boundary + smallSize * PAGES;
         int flags = GL_MAP_WRITE_BIT | GL_MAP_PERSISTENT_BIT | GL_MAP_COHERENT_BIT;
@@ -94,6 +100,9 @@ final class QuadStreamRange {
     final long[] fences = new long[StreamPages.COUNT];
     final int start, pageSize;
     int page, cursor;
+    // A retired page cannot be reused until the cohort has its fence and it
+    // signals. Four pages normally form two alternating half-rings.
+    int pending, fenceCount;
     long copyNs, retryAt;
     boolean avoided, probed, blocked, cooling;
 
@@ -102,15 +111,31 @@ final class QuadStreamRange {
         this.pageSize = pageSize;
     }
 
+    private boolean seal() {
+        long fence = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
+        if (fence == 0) { blocked = true; return false; }
+        fenceCount++;
+        for (int i = 0; i < fences.length; i++)
+            if ((pending & (1 << i)) != 0) fences[i] = fence;
+        pending = 0;
+        return true;
+    }
+
+    private void release(long fence) {
+        glDeleteSync(fence);
+        for (int i = 0; i < fences.length; i++)
+            if (fences[i] == fence) fences[i] = 0;
+    }
+
     private boolean writable(int candidate) {
+        if ((pending & (1 << candidate)) != 0) return false;
         long fence = fences[candidate];
         if (fence == 0) return true;
         int status = glClientWaitSync(fence, 0, 0L);
         if (status == GL_TIMEOUT_EXPIRED) FrameStalls.timeout();
         if (status == GL_WAIT_FAILED) blocked = true;
         if (status != GL_ALREADY_SIGNALED && status != GL_CONDITION_SATISFIED) return false;
-        glDeleteSync(fence);
-        fences[candidate] = 0;
+        release(fence);
         return true;
     }
 
@@ -144,15 +169,20 @@ final class QuadStreamRange {
                     probed = true;
                 }
             }
+            if (blocked) return -1;
             if (next < 0) {
+                // When parked pages leave fewer than two usable pairs,
+                // submit a partial cohort before falling back. Never spin.
+                if (pending != 0 && !seal()) return -1;
                 // A short stall affects only this range. Do not erase throughput history.
                 cooling = avoided && Integer.bitCount(pages.mask()) >= 3;
                 retryAt = now + 1_000_000L;
                 return -1;
             }
             cooling = false;
-            fences[page] = glFenceSync(GL_SYNC_GPU_COMMANDS_COMPLETE, 0);
-            if (fences[page] == 0) { blocked = true; return -1; }
+            pending |= 1 << page;
+            if ((Integer.bitCount(pending) >= fences.length / 2 || pages.mask() != 0) && !seal())
+                return -1;
             page = next;
             offset = ((start + page*pageSize + align-1)/align)*align;
         }
@@ -169,6 +199,6 @@ final class QuadStreamRange {
     }
 
     void deleteFences() {
-        for (long fence : fences) if (fence != 0) glDeleteSync(fence);
+        for (long fence : fences) if (fence != 0) release(fence);
     }
 }

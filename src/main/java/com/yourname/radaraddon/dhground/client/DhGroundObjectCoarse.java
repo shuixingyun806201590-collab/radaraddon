@@ -459,12 +459,14 @@ final class DhGroundObjectCoarse {
     static int draw(ShaderInstance shader, Matrix4f view, Matrix4f projection, Vec3 camera,
             boolean afterPack, boolean waterPass, boolean compositePass, float curve, float curveFrom) {
         shader.safeGetUniform("FarObjectLod").set(1f); int calls = 0;
-        for (DhGroundObjectLive live : DRAW) {
+        for (int groupIndex = 0; groupIndex < DRAW.size(); groupIndex++) {
+            DhGroundObjectLive live = DRAW.get(groupIndex);
             if (externallyCovered(live.group, live.chunks)) continue;
             float x = (float) (DhGroundObjectChunk.x(live.group) * 256.0 - camera.x), z = (float) (DhGroundObjectChunk.z(live.group) * 256.0 - camera.z);
             Matrix4f mv = MV.set(view).translate(x, (float) -camera.y, z); FRUSTUM.set(CLIP.set(projection).mul(mv), false);
             shader.safeGetUniform("FarOrigin").set(x, (float) -camera.y, z);
-            for (DhGroundObjectGpuPart part : live.parts) {
+            for (int i = 0; i < live.parts.size(); i++) {
+                DhGroundObjectGpuPart part = live.parts.get(i);
                 if (compositePass && (part.packed() != null
                         ? !(waterPass ? part.packed().water : part.packed().solid) : part.water() != waterPass)) continue;
                 if (!afterPack && part.bounds() != null && !part.bounds().visible(FRUSTUM, x, z, curve, curveFrom)) continue;

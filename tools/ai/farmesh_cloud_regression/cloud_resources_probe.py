@@ -117,6 +117,8 @@ import org.lwjgl.opengl.GL33C;
 import static org.lwjgl.opengl.GL33C.*;
 public final class CloudResourcesProbe {
     private static final CloudPixelUnpack UNPACK=new CloudPixelUnpack();
+    private static final class DepthFormat { void reset() {} }
+    private static final DepthFormat DEPTH_BLIT=new DepthFormat();
     private static final int MAX_CLOUD_WIDTH=960,MAX_CLOUD_HEIGHT=600;
     private static final int[] TARGETS=new int[2],COLORS=new int[2],META=new int[2];
     private static CloudProgram march,resolve,composite;

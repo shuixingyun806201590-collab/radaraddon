@@ -16,6 +16,20 @@ import net.minecraft.world.level.levelgen.Heightmap;
  */
 final class WorldMapSampler {
 
+    // Reuse scratch only within one sampler thread. Section summaries are valid for
+    // a single slice, even when the next slice belongs to the same chunk.
+    private static final ThreadLocal<Scratch> LOCAL=ThreadLocal.withInitial(Scratch::new);
+    private static final class Scratch {
+        final BlockPos.MutableBlockPos pos=new BlockPos.MutableBlockPos();
+        final int[] height=new int[1];
+        byte[] sections=new byte[0];
+        byte[] reset(int count){
+            if(sections.length!=count)sections=new byte[count];
+            else java.util.Arrays.fill(sections,(byte)0);
+            return sections;
+        }
+    }
+
     static final int BLANK = 0xFF05080C;
 
     private WorldMapSampler() {}
@@ -30,9 +44,10 @@ final class WorldMapSampler {
         int lcz = Math.floorMod(pos.z, WorldMapCoords.CHUNKS);
         int ox = lcx * 16;
         int oz = lcz * 16;
-        BlockPos.MutableBlockPos mp = new BlockPos.MutableBlockPos();
-        int[] hy = new int[1];
-        byte[] waterSections = new byte[chunk.getSectionsCount()];
+        Scratch scratch=LOCAL.get();
+        BlockPos.MutableBlockPos mp = scratch.pos;
+        int[] hy = scratch.height;
+        byte[] waterSections = scratch.reset(chunk.getSectionsCount());
         for (int lz = 0; lz < 16; lz++) {
             for (int lx = 0; lx < 16; lx++) {
                 int col = sampleColumn(level, chunk, lx, lz, mp, hy, waterSections);
@@ -46,8 +61,9 @@ final class WorldMapSampler {
     /** Incremental real-world sampling; no chunk loads, and a slow block cannot expand into a whole chunk loop. */
     static int sampleRange(Level level,LevelChunk chunk,WorldMapTile tile,int start,int count,long deadline) {
         int ox=Math.floorMod(chunk.getPos().x,16)*16,oz=Math.floorMod(chunk.getPos().z,16)*16;
-        BlockPos.MutableBlockPos pos=new BlockPos.MutableBlockPos();int[] height=new int[1];
-        byte[] waterSections = new byte[chunk.getSectionsCount()];
+        Scratch scratch=LOCAL.get();
+        BlockPos.MutableBlockPos pos=scratch.pos;int[] height=scratch.height;
+        byte[] waterSections = scratch.reset(chunk.getSectionsCount());
         int index=start,end=Math.min(256,start+Math.max(0,count));
         while(index<end&&System.nanoTime()<deadline) {
             int x=index&15,z=index>>4,color=sampleColumn(level,chunk,x,z,pos,height,waterSections);
