@@ -31,7 +31,7 @@ final class FrontTank {
     long id, lease;
     GroundTankBuild build;
     GroundCoreBlockEntity core;
-    boolean fielded, lost, drill;
+    boolean fielded, lost, drill, patrol;
     FrontHull parked;
     final FrontService service=new FrontService();
     BlockPos goal,crossing,assembly,flankEnd;
@@ -103,7 +103,7 @@ final class FrontTank {
         boolean built=fielded;
         if(build!=null){
             if(!GroundTankSpawner.done(build)){
-                if(wanted && assembly!=null)AmmoChunkLeases.request(l,token,new ChunkPos(assembly),LeasePurpose.OBSERVATION,3);
+                if(!patrol && wanted && assembly!=null)AmmoChunkLeases.request(l,token,new ChunkPos(assembly),LeasePurpose.OBSERVATION,3);
                 return false;
             }
             assembly=null;
@@ -124,7 +124,7 @@ final class FrontTank {
             if(dormant!=null){
                 // A distant /clear must be able to finish even after a restart.
                 // Wake the hull for the normal token checks before releasing it.
-                if(wanted || drill || fielded){
+                if(!patrol && (wanted || drill || fielded)){
                     var pos=VsPhysics.worldPos(dormant);
                     if(CampaignIntel.inWorld(pos))
                         AmmoChunkLeases.request(l,token,new ChunkPos(BlockPos.containing(pos)),LeasePurpose.OBSERVATION,2);
@@ -169,8 +169,13 @@ final class FrontTank {
                 else parked=FrontHull.park(this,ship);
             }
             FriendlyArmor.frontExit(this);
-            if(navigating && GroundNavGoto.frontOrder(id))GroundNavGoto.stop(id);
+            if((navigating || patrol) && GroundNavGoto.frontOrder(id))GroundNavGoto.stop(id);
             GroundGuardCombat.buildFinished(l,id,null,false);
+            if (patrol) {
+                // Leave the exact spawn token intact until TAOV acknowledges retirement.
+                com.yourname.radaraddon.munitions.AiCombatMass.discardExact(l,id);
+                return com.verr1.taov.unstable.AIServer.MANAGER.isInPool(id) || VsPhysics.shipById(l,id)==null;
+            }
             ship.setSlug("ai_"+id);
             TaovAiBridge.release(id);
             return true;
@@ -193,6 +198,7 @@ final class FrontTank {
         service.live(l,id,ship,false);
         var pos=VsPhysics.worldPos(ship);
         if(!CampaignIntel.inWorld(pos))return false;
+        if (patrol) return false; // no front chunk leases or cross-trench destination
         BlockPos current=BlockPos.containing(pos);
         AmmoChunkLeases.request(l,token,new ChunkPos(current),LeasePurpose.OBSERVATION,3);
         // Keep the real objective for persistence. Only its next short leg is

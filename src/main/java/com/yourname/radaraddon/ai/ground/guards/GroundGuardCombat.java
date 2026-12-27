@@ -39,6 +39,11 @@ public final class GroundGuardCombat {
     public static boolean supports(String model) { return GroundGuardRules.supports(model); }
 
     /** Never feed navigation a remembered contact or an inactive core. */
+    public static boolean engaged(ServerLevel level, long shipId) {
+        GroundGuardState state = get(level, shipId);
+        return state != null && state.target != null && level.getGameTime() - state.lastTick <= 2;
+    }
+
     public static long approachTarget(ServerLevel level, long shipId) {
         GroundGuardState state = get(level, shipId);
         if (state == null || !GroundGuardRules.cannon(state.model) || state.target == null
@@ -49,7 +54,9 @@ public final class GroundGuardCombat {
 
     public static boolean yieldDrive(ServerLevel level, long id, BlockPos pos, boolean manual) {
         GroundGuardState state = get(level, id);
-        if (state == null || !state.core.getBlockPos().equals(pos)) return false;
+        if (state == null || !state.core.getBlockPos().equals(pos))
+            return ExistingBlockEntities.get(level,pos) instanceof GroundCoreBlockEntity core
+                    && core.getPersistentData().getBoolean("GuardAttackDisabled");
         state.motion.manualDriver = manual;
         boolean release = manual || state.gun != null && state.gun.manual()
                 || state.core.getPersistentData().getBoolean("GuardAttackDisabled");
@@ -164,8 +171,8 @@ public final class GroundGuardCombat {
         }
         if (state.gun != null && !state.gun.hasSolution()) {
             state.aimBlocked++;
-            if (crest(state, target, origin, now, true)) return;
             if (canCheckUpper(state, target)) state.upper = true;
+            if (crest(state, target, origin, now, true)) return;
             failed(state, target, now, true, "主武器当前目标无可用射击解");
             return;
         }

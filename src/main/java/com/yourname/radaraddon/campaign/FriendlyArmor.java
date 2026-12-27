@@ -360,6 +360,11 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
         var v=FRONT.get(id);
         if(v==null || v.core!=core || v.death>=0 || !core.getPersistentData().hasUUID("FrontSpawn")
                 || !v.token.equals(core.getPersistentData().getUUID("FrontSpawn")))return;
+        if(v.patrol){
+            v.death=l.getGameTime();
+            CampaignSavedData.get(l).setDirty();
+            return;
+        }
         if(v.drill){v.death=l.getGameTime();return;}
         var sd=CampaignSiegeData.get(l);
         v.death=sd.fronts.clock();
@@ -415,10 +420,11 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
             var v=FRONT.get(id);
             if(v==null || v.core!=core || !v.present(l) || !v.token.equals(tag.getUUID("FrontSpawn")))return false;
             var campaign=CampaignSavedData.get(l);
-            if(!v.drill && (!campaign.enabled || campaign.paused || !CampaignCitySiege.enabled(campaign)))return false;
+            if(!v.drill && (!campaign.enabled || campaign.paused || !v.patrol && !CampaignCitySiege.enabled(campaign)))return false;
             if(!v.service.canFire())return false;
             if(!v.home)return !tag.hasUUID("SupportOwner");
             if(t==null || !t.token.equals(v.token))return false;
+            if(v.patrol)return valid(t) && !t.cease;
         }
         if (!tag.hasUUID("SupportOwner")) {
             if (t != null) return false;
@@ -501,7 +507,7 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
             if(t.level!=l || t.build!=null || t.returning || t.ship<=0 || t.token==null)continue;
             var front=FRONT.get(t.ship);
             if(front!=null){
-                if(!front.home || front.drill || front.death>=0 || !front.present(l) || !t.token.equals(front.token))continue;
+                if(!front.home || front.drill || front.patrol || front.death>=0 || !front.present(l) || !t.token.equals(front.token))continue;
             }else if(!t.token.equals(campaignToken(l,t.ship)))continue;
             sink.accept(t);
         }

@@ -35,7 +35,7 @@ final class GroundGuardMotion {
     long lastBlocked = -999, lastCrew, killed;
     int tries, blocks, slot, flank = 1;
     boolean manualDriver, autonomous, shot, settled, screen;
-    private double distance, previous;
+    private double previous;
     private long progress;
 
     GroundGuardMotion(GroundGuardState s) {
@@ -112,11 +112,15 @@ final class GroundGuardMotion {
     }
 
     boolean mobile() {
-        return autonomous && crew.hp() >= GroundGuardRules.MIN_MOBILE_HP && TrackRowWatch.disabled(s.shipId) == 0;
+        return autonomous && health() >= GroundGuardRules.MIN_MOBILE_HP && TrackRowWatch.disabled(s.shipId) == 0;
+    }
+
+    private double health() {
+        return Math.min(crew.hp(), 1 - com.yourname.radaraddon.munitions.AiCombatMass.groundWear(s.shipId));
     }
 
     boolean supplied() {
-        return crew.hp() >= .68 && s.gun != null && s.gun.available()
+        return health() >= .68 && s.gun != null && s.gun.available()
                 && (!(s.gun instanceof GroundGuardCannon c) || c.ammunition() >= 2);
     }
 
@@ -138,7 +142,7 @@ final class GroundGuardMotion {
         move = next;
         goal = to;
         progress = started = now;
-        distance = previous = flat(to.subtract(s.center)).length();
+        previous = flat(to.subtract(s.center)).length();
         settled = false;
     }
 
@@ -244,7 +248,8 @@ final class GroundGuardMotion {
         }
         if (move == FREE) return role == GroundBoundRole.OVERWATCH ? GroundDriveIntent.STOP : null;
         double left = hull.distTo(goal.x, goal.z);
-        if (move == REVERSE && left < 1) move = COVER;
+        if (move == REVERSE && (left < 1 || now - started >= GroundGuardRules.REVERSE_TICKS
+                && flat(s.center.subtract(firingPoint)).length() >= 3.5)) move = COVER;
         if (move == COVER) {
             if (now < firedAt + GroundGuardRules.CANNON_RELOAD - GroundGuardRules.RETURN_TICKS) return GroundDriveIntent.STOP;
             if (!shortMove(m, now, false)) { abort(now); return null; }

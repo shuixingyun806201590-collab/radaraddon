@@ -20,7 +20,6 @@ import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.scores.Team;
-import net.minecraftforge.common.util.FakePlayer;
 
 import static com.yourname.radaraddon.ai.ground.ifv.GroundRelation.*;
 
@@ -144,7 +143,11 @@ public final class GroundIff {
         if (player != null) {
             String key = TaovFactionBridge.teamKey(player);
             boolean assigned = player.getTeam() != null || key != null && !key.isBlank() && !key.equals(player.getUUID().toString());
-            if (assigned || asset) return sides(side, 1);
+            boolean participant = FriendlyArmor.armorSide(level, own) != 0
+                    && com.yourname.radaraddon.campaign.CampaignRuntime.enabled(level)
+                    && !com.yourname.radaraddon.campaign.CampaignIntel.exempt(
+                            com.yourname.radaraddon.campaign.CampaignSavedData.get(level),player);
+            if (assigned || asset || participant) return sides(side, 1);
         }
         return NEUTRAL;
     }
@@ -173,7 +176,7 @@ public final class GroundIff {
     }
 
     static boolean assetOwner(ServerLevel level, ServerPlayer player, long ship) {
-        return player != null && !(player instanceof FakePlayer) && player.isAlive() && !player.isRemoved()
+        return player != null && !com.yourname.radaraddon.vs2.FarCoordEntityGuard.isForgeFakePlayer(player) && player.isAlive() && !player.isRemoved()
                 && connected(level, player.getUUID()) == player && !player.isSpectator()
                 && (!FilmMode.hidden(player) || ship > 0 && FriendlyArmor.frontAlly(level, ship))
                 && (player.gameMode.getGameModeForPlayer() == GameType.SURVIVAL

@@ -4,7 +4,7 @@
 
 ## 活跃任务
 
-- **groundiff1227 · [地面敌我识别](docs/ai/tasks/2026-12-27-ground-iff.md)**　Codex，D:/CodexBuilds/groundiff1227，海猴 integrate-ground-iff-1227@b386dbb2a。负责 IFV/Guard 索敌、战壕机动、驾驶提速、殉爆回收、城市公路巡逻与验证，保留支援租约与归池保护。与统一组包会话核对后部署。
+- **groundiff1227 · [地面敌我识别](docs/ai/tasks/2026-12-27-ground-iff.md)**　Codex，D:/CodexBuilds/groundiff1227，海猴 integrate-ground-iff-1227@70b308a851c2。负责 IFV/Guard 索敌、战壕机动、驾驶提速、殉爆回收、城市公路巡逻与验证，保留支援租约与归池保护。已推送战术，等待巡逻验证后统一部署。
 
 - **guard-50 · [性能109](docs/ai/tasks/2026-12-27-perf109.md)**　0edf3f982099 随 555b3f45e56e 已安装，待玩家实机性能回采。保留独立 continuity 8E6B4C52 与 EE5EA1C6。
 

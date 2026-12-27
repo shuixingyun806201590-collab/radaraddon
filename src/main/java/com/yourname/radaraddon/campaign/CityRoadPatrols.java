@@ -1,0 +1,288 @@
+package com.yourname.radaraddon.campaign;
+
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.ai.ground.GroundDriveIntent;
+import com.yourname.radaraddon.ai.ground.GroundNavGoto;
+import com.yourname.radaraddon.ai.ground.GroundPilots;
+import com.yourname.radaraddon.ai.ground.GroundRoadNet;
+import com.yourname.radaraddon.ai.ground.guards.GroundGuardCombat;
+import com.yourname.radaraddon.campaign.front.FrontPressure;
+import com.yourname.radaraddon.campaign.soldier.FrontPlatoon;
+import com.yourname.radaraddon.compat.taov.TaovFactionBridge;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.phys.Vec3;
+
+/** Campaign-owned patrols. No runtime global index, force loads or duplicate deployments. */
+final class CityRoadPatrols {
+    static final int ENTER=700, EXIT=880, MAX_ACTIVE=6, MAX_LOCAL=2, LOCAL=1200;
+    final CityRoadPatrol[] rows = new CityRoadPatrol[CampaignCityData.SLOTS];
+    private final GroundRoadNet[] roads = new GroundRoadNet[CampaignCityData.ZONES];
+    private int cursor;
+
+    ListTag save(long now) {
+        ListTag list = new ListTag();
+        for (var p : rows) if (p!=null) list.add(p.save(now));
+        return list;
+    }
+
+    void load(ListTag list,long now,ListTag unread) {
+        var ids = new java.util.HashSet<UUID>();
+        for (var entry : list) {
+            try {
+                var p = CityRoadPatrol.load((CompoundTag)entry,now);
+                if (p.town<0 || p.town>=rows.length || rows[p.town]!=null || !ids.add(p.id))
+                    throw new IllegalArgumentException("duplicate patrol");
+                rows[p.town]=p;
+            } catch (RuntimeException bad) { unread.add(entry.copy()); }
+        }
+    }
+
+    private boolean room(CityRoadPatrol row) {
+        int near=0,active=0;
+        for (var p : rows) if (p!=null && p.active()) {
+            if (++active>=MAX_ACTIVE) return false;
+            if (Math.hypot(row.x-p.x,row.z-p.z)<LOCAL && ++near>=MAX_LOCAL) return false;
+        }
+        return true;
+    }
+
+    private static double distance(Vec3 a,Vec3 b) {
+        return a==null || b==null ? Double.POSITIVE_INFINITY : Math.hypot(a.x-b.x,a.z-b.z);
+    }
+
+    private static ServerPlayer viewer(ServerLevel l,CityRoadPatrol p) {
+        double best = p.active()?EXIT:ENTER;
+        ServerPlayer observer = null;
+        for (var player : l.players()) {
+            if (com.yourname.radaraddon.vs2.FarCoordEntityGuard.isForgeFakePlayer(player) || !player.isAlive() || player.isSpectator()
+                    || l.getServer().getPlayerList().getPlayer(player.getUUID())!=player) continue;
+            Vec3 at=CampaignIntel.playerPos(player);
+            double d=distance(at,p.pos());
+            if (p.active()) {
+                for (var tank : p.tanks) if (tank!=null && tank.id>0) {
+                    var ship=VsPhysics.shipById(l,tank.id);
+                    if (ship!=null) d=Math.min(d,distance(at,VsPhysics.worldPos(ship)));
+                }
+                if (p.troops!=null) for(int j=0;j<CityRoadPatrol.MEN;j++) {
+                    var soldier=p.troops.at(j);
+                    if (soldier!=null && soldier.isAlive()) d=Math.min(d,distance(at,soldier.position()));
+                }
+            }
+            if (d<best || !p.active() && d==best) { best=d; observer=player; }
+        }
+        return observer;
+    }
+
+    private static boolean aboard(ServerLevel l,CityRoadPatrol p) {
+        for (var t:p.tanks) if (t!=null && t.id>0) {
+            for (var player:l.players()) if (player.isPassenger() &&
+                    (VsPhysics.shipId(VsPhysics.seatedShip(player))==t.id || CampaignPlayerShip.of(player)==t.id)) return true;
+        }
+        return false;
+    }
+
+    void tick(ServerLevel level,CampaignSavedData d) {
+        boolean running=d.enabled && d.initialized && !d.paused && !CampaignPacTest.active(d);
+        if (!running && java.util.Arrays.stream(rows).noneMatch(p -> p!=null && p.active())) return;
+        var cities=CampaignCityData.get(level);
+        var siege=CampaignSiegeData.get(level);
+        long clock=d.clock, now=level.getGameTime();
+        boolean built=false;
+        for (int k=0;k<rows.length;k++) {
+            int i=(cursor+k)%rows.length;
+            var p=rows[i];
+            if ((p==null || !p.active()) && i%2 != (now/10)%2) continue;
+            boolean exists=cities.state[i]==CampaignCityData.BUILT;
+            boolean friendly=siege.taken.contains(i);
+            boolean changed=p!=null && (!exists || cities.seed[i]!=p.seed || friendly!=p.home);
+            if (p!=null && (changed || p.retiring || !running)) {
+                if (p.active()) {
+                    if (aboard(level,p)) {
+                        if (p.troops!=null) p.troops.close();
+                        p.troops=null;
+                        for (var t:p.tanks) if (t!=null && t.present(level)) FriendlyArmor.frontExit(t);
+                        continue;
+                    }
+                    withdraw(level,p,d);
+                    if (p.active()) continue;
+                }
+                if (changed) { rows[i]=p=null; d.setDirty(); }
+            }
+            if (!running || !exists) continue;
+            if (p!=null && p.state==CityPatrolState.WIPED) {
+                if (clock<p.supply) continue;
+                rows[i]=p=null;
+            }
+            if (p==null) {
+                p=new CityRoadPatrol(i,cities.seed[i],UUID.randomUUID(),friendly,
+                        cities.own[i]?cities.ex[i]:cities.x[i],cities.own[i]?cities.ez[i]:cities.z[i]);
+                rows[i]=p;
+                d.setDirty();
+            }
+            int zone=i%roads.length;
+            if (roads[zone]==null) roads[zone]=new GroundRoadNet();
+            if (!p.road(level,roads[zone])) {
+                if (p.active() && !aboard(level,p)) withdraw(level,p,d);
+                continue;
+            }
+            var player=viewer(level,p);
+            if (!p.active()) {
+                if (now<p.retry || player==null || !room(p) || CityPatrolPads.surface(level,p.pos())==null) {
+                    if (!level.players().isEmpty()) { p.march(6); d.setDirty(); }
+                    continue;
+                }
+                announce(p,"deploy");
+            }
+            if (p.troops==null) {
+                long key=p.id.getLeastSignificantBits();
+                p.troops=new FrontPlatoon(friendly,key,new FrontPressure(key),p.roster);
+            }
+            p.troops.update(now,clock,CityRoadPatrol.MEN);
+            String team=player==null?null:TaovFactionBridge.teamKey(player);
+            boolean combat=p.troops.contact(now), assembling=false;
+            for (int j=0;j<2;j++) {
+                var t=p.tanks[j];
+                if (t==null) continue;
+                if (t.finished(level,true,player==null?t.owner:player.getUUID(),team==null?t.team:team,p.parked[j])) {
+                    complete(p,j,t);
+                    continue;
+                }
+                if (t.fielded) p.parked[j]=null;
+                assembling |= !t.present(level);
+                combat |= GroundGuardCombat.engaged(level,t.id);
+            }
+            if (p.wiped()) {
+                p.troops.close();
+                p.troops=null;
+                p.state=CityPatrolState.WIPED;
+                p.supply=clock+CampaignSiegeData.frontInterval(level,i,friendly,
+                        Math.max(1200,d.config.ticks("reinforcement_cooldown")));
+                announce(p,"wiped");
+                d.setDirty();
+                continue;
+            }
+            if (combat) p.lastCombat=clock;
+            boolean engaged=clock-p.lastCombat<100;
+            if (player==null && !engaged && !aboard(level,p)) { withdraw(level,p,d); continue; }
+            p.state=engaged?CityPatrolState.ENGAGED:p.dir>0?CityPatrolState.PATROL:CityPatrolState.RETURNING;
+            if (!built && !assembling && player!=null && now>=p.retry && (!friendly || team!=null && !team.isBlank())) {
+                built=deploy(level,p,player,team==null?"gv_ground":team,now);
+            }
+            if (engaged) {
+                for (var t:p.tanks) if (t!=null && t.present(level) && !t.approach.engaged()
+                        && GroundNavGoto.frontOrder(t.id)) GroundNavGoto.stop(t.id);
+            } else if (!assembling && player!=null && p.parked[0]==null && p.parked[1]==null) follow(level,p,now);
+            if (p.attempts>=8 && !engaged && !aboard(level,p)) {
+                withdraw(level,p,d);
+                p.attempts=0;
+                if (!p.active()) { p.march(24); p.retry=now+60; }
+            }
+            d.setDirty();
+        }
+        cursor=(cursor+1)%rows.length;
+    }
+
+    private static void complete(CityRoadPatrol p,int j,FrontTank t) {
+        if (t.lost) p.parked[j]=null;
+        else if (t.parked!=null) p.parked[j]=t.parked;
+        else if (t.restoring && t.fielded) {
+            // A stale saved lease cannot claim a reused number. Preserve the last known service state.
+            var parked=new FrontHull(p.home,BlockPos.containing(p.pos()),0);
+            parked.service.copy(t.service);
+            parked.loss=parked.service.loss()*FrontHull.MAX;
+            p.parked[j]=parked;
+        }
+        p.tanks[j]=null;
+    }
+
+    private static boolean deploy(ServerLevel l,CityRoadPatrol p,ServerPlayer player,String team,long now) {
+        for (int i=0;i<2;i++) if (p.tanks[i]==null && p.parked[i]!=null) {
+            p.retry=now+20;
+            p.turn++;
+            if (CityPatrolPads.build(l,p,i,player,team)) {
+                p.attempts=0;
+                announce(p,"armor "+i);
+            } else p.attempts++;
+            return true;
+        }
+        for (int i=0;i<2;i++) for (int j=i*5;j<i*5+5;j++) {
+            if (p.roster.replacement(j) || p.troops.at(j)!=null) continue;
+            p.retry=now+20;
+            p.turn++;
+            if (CityPatrolPads.squad(l,p,i)) announce(p,"squad "+i);
+            return true;
+        }
+        return false;
+    }
+
+    private static void follow(ServerLevel l,CityRoadPatrol p,long now) {
+        Vec3 lead=null;
+        for (var tank:p.tanks) if (tank!=null && tank.present(l)) {
+            lead=VsPhysics.worldPos(VsPhysics.loadedShipById(l,tank.id));
+            if (lead!=null) break;
+        }
+        if (lead==null) for(int i=0;i<CityRoadPatrol.MEN;i++) {
+            var s=p.troops.at(i);
+            if (s!=null && s.isAlive()) {lead=s.position();break;}
+        }
+        if (lead==null || !CampaignIntel.inWorld(lead)) return;
+        p.x=lead.x;
+        p.z=lead.z;
+        if (distance(lead,p.point(p.next))<7 || lead.subtract(p.point(p.next)).dot(p.axis())>0) {
+            p.turnAtEnd();
+            p.nextOrder=0;
+        }
+        if (now<p.nextOrder) return;
+        p.nextOrder=now+30;
+        var axis=p.axis();
+        var right=new Vec3(-axis.z,0,axis.x);
+        Vec3 destination=p.point(p.next);
+        for(int j=0;j<2;j++) {
+            var t=p.tanks[j];
+            if (t==null || !t.present(l) || t.service.busy() || t.approach.engaged()) continue;
+            var pilot=GroundPilots.pilot(t.id);
+            if (pilot==null || pilot.hasDebugOrder() || GroundNavGoto.active(t.id) && !GroundNavGoto.frontOrder(t.id)) continue;
+            Vec3 to=j==0 || p.tanks[0]==null ? destination : p.pos().subtract(axis.scale(23));
+            if (CityPatrolPads.surface(l,to)==null) continue;
+            if (distance(VsPhysics.worldPos(VsPhysics.loadedShipById(l,t.id)),to)<5) {
+                if (GroundNavGoto.frontOrder(t.id)) GroundNavGoto.stop(t.id);
+                GroundPilots.post(t.id,GroundDriveIntent.STOP,now);
+            } else GroundNavGoto.approachFront(l,t.id,to.x,to.z,6);
+        }
+        for(int i=0;i<CityRoadPatrol.MEN;i++) {
+            var s=p.troops.at(i);
+            if (s==null || !s.isAlive()) continue;
+            var at=p.pos().add(right.scale(i<5?7:-7)).subtract(axis.scale(6+2*(i%5)));
+            if (p.tanks[0]==null && p.tanks[1]==null) at=destination.add(right.scale(i<5?5:-5));
+            var pad=CityPatrolPads.surface(l,at);
+            if (pad!=null) p.troops.movePost(s,pad.above());
+        }
+    }
+
+    private static void withdraw(ServerLevel l,CityRoadPatrol p,CampaignSavedData d) {
+        p.retiring=true;
+        if (p.troops!=null) { p.troops.close(); p.troops=null; }
+        for (int j=0;j<2;j++) {
+            var t=p.tanks[j];
+            if (t==null) continue;
+            if (t.finished(l,false,t.owner,t.team,p.parked[j])) complete(p,j,t);
+        }
+        if (!p.active()) {
+            p.retiring=false;
+            p.state=p.dir<0?CityPatrolState.RETURNING:CityPatrolState.PATROL;
+            announce(p,"virtual");
+        }
+        d.setDirty();
+    }
+
+    private static void announce(CityRoadPatrol p,String operation) {
+        RadarAddonMod.LOGGER.debug("[CityRoadPatrol] {} town={} id={} state={} pos={},{} tanks={}+{} squads={}/{}",
+                operation,p.town,p.id,p.state,p.x,p.z,p.tanks[0]!=null,p.tanks[1]!=null,p.soldiers(0),p.soldiers(1));
+    }
+}
