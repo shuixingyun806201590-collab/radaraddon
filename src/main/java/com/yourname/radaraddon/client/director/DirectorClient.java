@@ -26,8 +26,9 @@ public final class DirectorClient {
     private DirectorClient() {}
 
     public static boolean ownsCamera() { return export != null && export.ownsCamera(); }
-    public static boolean hideDebris(net.minecraft.world.entity.Entity entity) {
-        return ownsCamera() && !CameraOwnership.feedCapturing() && export.hideLive(entity);
+    public static boolean mainExportView() { return ownsCamera() && !CameraOwnership.feedCapturing(); }
+    public static boolean hideLive(net.minecraft.world.entity.Entity entity) {
+        return mainExportView() && (entity==Minecraft.getInstance().player || export.hideLive(entity));
     }
 
     @SubscribeEvent public static void register(RegisterClientCommandsEvent e) {
@@ -149,8 +150,7 @@ public final class DirectorClient {
     }
 
     @SubscribeEvent public static void living(RenderLivingEvent.Pre<?, ?> e) {
-        if (ownsCamera() && !CameraOwnership.feedCapturing() &&
-                (e.getEntity()==Minecraft.getInstance().player || export.hideLive(e.getEntity()))) e.setCanceled(true);
+        if (hideLive(e.getEntity())) e.setCanceled(true);
     }
 
     @SubscribeEvent public static void hud(RenderGuiEvent.Pre e) {

@@ -36,7 +36,8 @@ public final class DirectorAnchor implements DirectorTicketOps {
     private volatile DirectorAim desired, ready;
     private volatile long heartbeat=System.nanoTime();
     private volatile String failure;
-    private volatile boolean closed, moved;
+    private volatile String closing;
+    private volatile boolean moved;
     private volatile int tickets, coverage;
     private ServerLevel level;
     private ServerPlayer player;
@@ -58,16 +59,16 @@ public final class DirectorAnchor implements DirectorTicketOps {
     public void heartbeat() { heartbeat=System.nanoTime(); }
 
     public void start() { server.execute(this::install); }
-    public void close() {
-        if(closed) return;
-        closed=true;
-        server.execute(()->release("client"));
+    public void close(String reason) {
+        if(closing!=null) return;
+        closing=reason;
+        server.execute(()->release(reason));
     }
 
     /** A bounded mailbox, never a queue of camera frames. A tracking move requires a server acknowledgement. */
     public boolean focus(Vec3 p,int radius,boolean follow) {
         heartbeat();
-        if(closed) throw new IllegalStateException(failure==null ? "保活已结束" : failure);
+        if(closing!=null) throw new IllegalStateException(failure==null ? "保活已结束" : failure);
         int r=clamp(radius);
         if(p==null || !Double.isFinite(p.x+p.y+p.z) || Math.abs(p.x)>29_999_000 ||
                 Math.abs(p.z)>29_999_000 || Math.abs(p.y)>30_000_000)
@@ -82,7 +83,7 @@ public final class DirectorAnchor implements DirectorTicketOps {
     }
 
     private void install() {
-        if(closed) return;
+        if(closing!=null) return;
         player=server.getPlayerList().getPlayer(owner);
         if(player==null || !server.isSingleplayerOwner(player.getGameProfile()) ||
                 player.serverLevel().dimension()!=dimension) {
@@ -111,7 +112,7 @@ public final class DirectorAnchor implements DirectorTicketOps {
 
     private void update() {
         try {
-            if(closed) { release("cancelled"); return; }
+            if(closing!=null) { release(closing); return; }
             if(player.isRemoved() || !player.isAlive() || player.serverLevel()!=level ||
                     server.getPlayerList().getPlayer(owner)!=player) { reject("玩家已离开"); return; }
             if(System.nanoTime()-heartbeat>30_000_000_000L) { reject("导演保活心跳超时"); return; }
@@ -170,7 +171,7 @@ public final class DirectorAnchor implements DirectorTicketOps {
     }
 
     private void release(String reason) {
-        closed=true;
+        closing=reason;
         if(active!=this) return;
         active=null;
         try {

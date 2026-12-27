@@ -39,18 +39,20 @@ final class DirectorAnchorClient {
     }
 
     static String clear() {
-        release();
+        release("clear");
         disabled=true;
         return "已请求释放保活并还原旁观者，本次任务不再自动开启";
     }
 
     static String failure() { return lease==null ? null : lease.failure(); }
 
-    static void release() {
+    static void release() { release("client"); }
+
+    static void release(String reason) {
         var old=lease;
         lease=null; level=null; fixed=null; disabled=false;
         radius=DirectorAnchor.DEFAULT_RADIUS; idle=settle=0; since=0;
-        if(old!=null) old.close();
+        if(old!=null) old.close(reason);
     }
 
     static void begin() {

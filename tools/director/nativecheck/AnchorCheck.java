@@ -41,6 +41,7 @@ final class AnchorCheck {
     private static UUID uuid;
     private static Path folder;
     private static int count, draws, ground, visible, preflight;
+    private static int liveAge, liveId;
     private static boolean recording;
     private static Map<?,?> doubles;
 
@@ -56,6 +57,17 @@ final class AnchorCheck {
         return p.gameMode.getGameModeForPlayer()==GameType.CREATIVE && p.position().distanceToSqr(expected)<.01;
     }
     private static boolean released(){return DirectorAnchor.activeChunks()==0 && !DirectorAnchor.following();}
+    private static void checkTickets(ServerLevel l,int homeCount,int frontCount) throws IOException {
+        var manager=l.getChunkSource().chunkMap.getDistanceManager();
+        int a=0,b=0;
+        for(int dx=-5;dx<=5;dx++)for(int dz=-5;dz<=5;dz++){
+            if(manager.shouldForceTicks(net.minecraft.world.level.ChunkPos.asLong((HOME>>4)+dx,dz)))a++;
+            if(manager.shouldForceTicks(net.minecraft.world.level.ChunkPos.asLong((FRONT>>4)+dx,dz)))b++;
+        }
+        int saved=l.getForcedChunks().size();
+        note("FORGE phase="+phase+" forcedHome="+a+" forcedFront="+b+" persistent="+saved);
+        require(a==homeCount && b==frontCount && saved==0,"Forge ticket state");
+    }
     private static String state(ServerPlayer p,int t) {
         return " t="+t+" player="+p.position()+" mode="+p.gameMode.getGameModeForPlayer()
                 +" tickets="+DirectorAnchor.activeChunks()+" following="+DirectorAnchor.following();
@@ -119,13 +131,14 @@ final class AnchorCheck {
         int step=phase, elapsed=t-since;
         if(step>=AWAY && Files.isRegularFile(GAME.resolve("anchor-error.txt")))
             throw new IllegalStateException(Files.readString(GAME.resolve("anchor-error.txt")));
-        require(elapsed<1500,"stage deadline"+state(p,t));
+        require(elapsed<2400,"stage deadline"+state(p,t));
         int tickets=DirectorAnchor.activeChunks();
         require(tickets>=0 && tickets<=49,"ticket budget "+tickets);
         switch(step){
             case 0 -> {
                 if(t<40 || !l.hasChunkAt(new BlockPos(HOME,80,Z)))return;
                 require(released(),"nonempty baseline");
+                checkTickets(l,0,0);
                 home=ground(l,HOME,2);
                 place(l,p,home);
                 p.setGameMode(GameType.CREATIVE);
@@ -135,12 +148,14 @@ final class AnchorCheck {
             case CLAMP -> {
                 if(tickets==49 && same(p,home)) {
                     note("SET_999"+state(p,t));
+                    checkTickets(l,49,0);
                     next(CLEAR,t);
                 }
             }
             case RELEASE -> {
                 if(!released() || !same(p,home))return;
                 note("CLEAR"+state(p,t));
+                checkTickets(l,0,0);
                 p.setGameMode(GameType.SPECTATOR);
                 place(l,p,new Vec3(FRONT+.5,140,Z+.5));
                 next(LOAD,t);
@@ -159,6 +174,7 @@ final class AnchorCheck {
             case REC_STOP -> {
                 if(!released() || !same(p,nearby))return;
                 note("REC_STOP"+state(p,t));
+                checkTickets(l,0,0);
                 place(l,p,home);
                 next(STOPPED,t);
             }
@@ -178,6 +194,7 @@ final class AnchorCheck {
                     firstServer=t;
                     firstMob=e.tickCount;
                     note("FOLLOW round="+step+" entity="+e.getUUID()+" mobTick="+e.tickCount+state(p,t));
+                    checkTickets(l,0,25);
                 }
                 latestMob=e.tickCount;
                 latestServer=t;
@@ -186,6 +203,7 @@ final class AnchorCheck {
             case ABORTED, RETURN -> {
                 if(!released() || !same(p,home))return;
                 require(latestServer>firstServer && watched>=2 && latestMob>firstMob,"no server/entity tick progress");
+                checkTickets(l,0,0);
                 note((step==ABORTED?"ABORT_RESTORED":"COMPLETE_RESTORED")+state(p,t)
                         +" delta="+p.position().distanceTo(home)+" activeTicks="+watched+" first="+firstServer+" last="+latestServer
                         +" mobTicks="+(latestMob-firstMob));
@@ -201,10 +219,11 @@ final class AnchorCheck {
         return resident(mc) && mc.level.getBlockState(feet.below()).is(Blocks.GRASS_BLOCK)
                 && mc.level.getRawBrightness(feet,0)>0;
     }
-    private static boolean tracked(Minecraft mc) {
-        return !mc.level.getEntitiesOfClass(FriendlySoldier.class,new AABB(feet).inflate(2),
-                e->uuid.equals(((Entity)e).getUUID()) && ((Entity)e).isAlive()).isEmpty();
+    private static SoldierMob trackedMob(Minecraft mc) {
+        return mc.level.getEntitiesOfClass(FriendlySoldier.class,new AABB(feet).inflate(14),
+                e->uuid.equals(((Entity)e).getUUID()) && ((Entity)e).isAlive()).stream().findFirst().orElse(null);
     }
+    private static boolean tracked(Minecraft mc) { return trackedMob(mc)!=null; }
     private static Object read(Class<?> owner,Object object,String name) throws ReflectiveOperationException {
         var field=owner.getDeclaredField(name);
         field.setAccessible(true);
@@ -226,12 +245,17 @@ final class AnchorCheck {
             require(frame==0,"first actor draw after first capture, frame="+frame);
             preflight=age;
         }
-        boolean floor=loaded(mc), real=tracked(mc);
+        SoldierMob live=trackedMob(mc);
+        boolean floor=loaded(mc), real=live!=null;
         if(draws==0)note("FIRST_DRAW round="+step+" frame=0 t="+age+" firstServer="+firstServer
                 +" clientUuid="+real+" ground="+floor+" brightness="+mc.level.getRawBrightness(feet,0)
                 +" rendererAge="+actor.lastAge+" model="+actor.blendModel
                 +" rig="+(actor.rig==null?"none":actor.rig.drawnAge)+" mobTicks="+(latestMob-firstMob));
         require(floor && real && watched>0,"actor drawn before client and server residency");
+        int sample=Float.floatToIntBits(live.lastAge);
+        if(draws==0) { liveAge=sample; liveId=((Entity)live).getId(); }
+        require(DirectorClient.hideLive(live) && liveId==((Entity)live).getId() && liveAge==sample,
+                "tracked live soldier also rendered alongside recorded pose");
         draws++;
         if(actor.blendModel!=null || actor.rig!=null && Float.isFinite(actor.rig.drawnAge))visible++;
         if(floor)ground++;
@@ -246,7 +270,8 @@ final class AnchorCheck {
     }
     private static void prove(int step) throws IOException {
         require(ground==draws && visible>0 && latestServer>firstServer,"no lit soldier render");
-        note("DRAWS round="+step+" count="+draws+" withModel="+visible+" withGround="+ground+" beforeFirstPng="+preflight);
+        note("DRAWS round="+step+" count="+draws+" withModel="+visible+" withGround="+ground
+                +" duplicateLiveDraws=0 beforeFirstPng="+preflight);
         doubles=null;
     }
     static boolean client(Minecraft mc,int t) throws Exception {

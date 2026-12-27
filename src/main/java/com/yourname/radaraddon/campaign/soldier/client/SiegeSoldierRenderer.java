@@ -2,6 +2,7 @@ package com.yourname.radaraddon.campaign.soldier.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
+import com.yourname.radaraddon.client.director.DirectorClient;
 import com.yourname.radaraddon.campaign.soldier.SoldierMob;
 import com.yourname.radaraddon.campaign.soldier.SoldierSide;
 import com.yourname.radaraddon.campaign.soldier.SoldierKind;
@@ -71,11 +72,14 @@ public final class SiegeSoldierRenderer extends EntityRenderer<SoldierMob> {
     /** Not drawn past SoldierLod.MAX (vanilla's own cut for a body this size is about 67 blocks). */
     @Override
     public boolean shouldRender(SoldierMob soldier, net.minecraft.client.renderer.culling.Frustum frustum, double x, double y, double z) {
-        return SoldierLod.drawn(soldier.distanceToSqr(x, y, z)) && super.shouldRender(soldier, frustum, x, y, z);
+        // EntityRenderer bypasses RenderLivingEvent. Cull only the live UUID replaced in this replay frame.
+        return !DirectorClient.hideLive(soldier) && SoldierLod.drawn(soldier.distanceToSqr(x, y, z))
+                && super.shouldRender(soldier, frustum, x, y, z);
     }
 
     /** SOLDIER-4A: the current call-out above the head (32 blocks, normal mode: walls hide it). */
     private void shout(SoldierMob soldier, PoseStack pose, MultiBufferSource buffers, int light) {
+        if (DirectorClient.mainExportView()) return;
         int code = soldier.shoutCode();
         if (!com.yourname.radaraddon.campaign.soldier.SoldierShout.showing(code, soldier.level().getGameTime())) return;
         if (entityRenderDispatcher.distanceToSqr(soldier) > com.yourname.radaraddon.campaign.soldier.SoldierShout.RANGE * com.yourname.radaraddon.campaign.soldier.SoldierShout.RANGE) return;
@@ -114,6 +118,7 @@ public final class SiegeSoldierRenderer extends EntityRenderer<SoldierMob> {
      * one shows - until the friendly look comes with SOLDIER-4F.
      */
     private void friendlyTag(SoldierMob soldier, PoseStack pose, MultiBufferSource buffers, int light) {
+        if (DirectorClient.mainExportView()) return;
         if (entityRenderDispatcher.distanceToSqr(soldier) > com.yourname.radaraddon.campaign.soldier.SoldierShout.RANGE * com.yourname.radaraddon.campaign.soldier.SoldierShout.RANGE) return;
         boolean shouting = com.yourname.radaraddon.campaign.soldier.SoldierShout.showing(soldier.shoutCode(), soldier.level().getGameTime());
         net.minecraft.network.chat.Component text = net.minecraft.network.chat.Component.translatable(para(soldier)?"entity.radaraddon.paratrooper":"radaraddon.soldier.friendly_tag");

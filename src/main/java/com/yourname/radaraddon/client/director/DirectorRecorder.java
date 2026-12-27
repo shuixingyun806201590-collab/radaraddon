@@ -72,7 +72,7 @@ public final class DirectorRecorder {
     }
 
     private static void finish() {
-        DirectorAnchorClient.release();
+        DirectorAnchorClient.release("record-stop");
         var bodies = active.bodies;
         bodies.stop(active);
         draining = active.writer;

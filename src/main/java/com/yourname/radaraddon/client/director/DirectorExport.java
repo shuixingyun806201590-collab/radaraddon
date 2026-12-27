@@ -183,7 +183,7 @@ final class DirectorExport {
     private void release() {
         if(!anchorReleased) {
             anchorReleased=true;
-            DirectorAnchorClient.release();
+            DirectorAnchorClient.release(finished?"complete":cancelled?"abort":"failed");
         }
         DirectorTrace.clear();
         if (!owns) return;
