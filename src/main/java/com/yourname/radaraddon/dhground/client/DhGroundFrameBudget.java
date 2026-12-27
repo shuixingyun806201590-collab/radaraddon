@@ -9,15 +9,17 @@ package com.yourname.radaraddon.dhground.client;
 final class DhGroundFrameBudget {
     static final long LIMIT = 1_500_000L;
     private long spent, groundEstimate = 1_000_000L;
-    private int recovery;
-    void reset() { spent = 0; groundEstimate = 1_000_000L; recovery = 0; }
-    void begin() { spent = 0; }
-    // Optional plan previews do not claim atlas coverage. Avoid flashing
-    // them on alternating over/under-budget frames.
-    boolean preview(boolean room) {
-        if (!room) { recovery = 6; return false; }
-        if (recovery > 0) recovery--;
-        return recovery == 0;
+    private int deferPreview;
+    private boolean deferredThisFrame;
+    void reset() { deferredThisFrame=false; spent = 0; groundEstimate = 1_000_000L; deferPreview = 0; }
+    void begin() { spent = 0; deferredThisFrame=false; }
+    // Throttle new previews only. A resident proxy remains visible across slow frames.
+    // Probe once every fourth frame even under sustained pressure to prevent starvation.
+    boolean allowPreviewUpload() {
+        if (deferPreview==0) return !deferredThisFrame;
+        if (!deferredThisFrame) deferPreview--;
+        deferredThisFrame=true;
+        return false;
     }
     long remaining() { return Math.max(0, LIMIT - spent); }
     long uploadAllowance() { return Math.max(0, remaining() - groundEstimate); }
@@ -25,6 +27,7 @@ final class DhGroundFrameBudget {
     void charge(long elapsed) { spent += Math.max(0, elapsed); }
     void ground(long elapsed) {
         charge(elapsed);
+        if (spent > LIMIT && deferPreview==0 && !deferredThisFrame) deferPreview=3;
         // Always leave some room for forward progress after a slow GL call.
         long sample = Math.max(450_000L, Math.min(1_050_000L, elapsed));
         groundEstimate += (sample - groundEstimate) / 8;

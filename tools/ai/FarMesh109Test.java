@@ -69,9 +69,13 @@ public final class FarMesh109Test {
         check(b.remaining() == 0 && b.uploadAllowance() == 0);
         b.begin();
         check(b.uploadAllowance() >= 450_000L && b.uploadAllowance() <= 500_000L);
-        check(!b.preview(false));
-        for (int i=0; i<5; i++) check(!b.preview(true));
-        check(b.preview(true));
+        for(int i=0;i<12;i++){
+            boolean expected=(i&3)==3;
+            check(b.allowPreviewUpload()==expected);
+            check(b.allowPreviewUpload()==expected);
+            b.ground(2_000_000L);
+            b.begin();
+        }
         System.out.println("PASS world invalidation, one outstanding, reuse, 64 cuts, 192 packet comparisons and 1.5 ms accounting");
     }
 }

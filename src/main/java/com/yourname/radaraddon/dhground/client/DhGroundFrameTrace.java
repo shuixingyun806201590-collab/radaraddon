@@ -77,16 +77,24 @@ final class DhGroundFrameTrace {
 	// Explicitly armed comparison only. Standard /trace start and stop retain ownership.
 	private static boolean checked;
 	private static long comparisonStart;
+	private static Thread exporting;
+	static void endComparison() {
+		if (comparisonStart!=0) comparisonTick(null);
+		if (exporting!=null && exporting.isAlive()) {
+			try { exporting.join(2000); }
+			catch(InterruptedException interrupted){Thread.currentThread().interrupt();}
+		}
+	}
 	static void comparisonTick(Minecraft mc) {
 		if (comparisonStart!=0) {
 			if (!manual || comparisonStart!=t0) { comparisonStart=0; return; }
-			if (mc.level!=null && frames()<CAP && System.nanoTime()-comparisonStart<630_000_000_000L) return;
+			if (mc!=null && mc.level!=null && frames()<CAP && System.nanoTime()-comparisonStart<630_000_000_000L) return;
 			comparisonStart=0;
 			try {
 				try { FlightGpuTrace.stop(); }
 				finally { manual=false; stop(); DhGroundSeatedPlayerAudit.stop(); }
 				var snapshot = new CsvSnapshot(pages.clone(),n);
-				var path=mc.gameDirectory.toPath().resolve("farmesh-flight-"+System.currentTimeMillis()+"-frames.csv");
+				var path=Minecraft.getInstance().gameDirectory.toPath().resolve("farmesh-flight-"+System.currentTimeMillis()+"-frames.csv");
 				Thread exporter=new Thread(()->{
 					try {
 						var tmp=path.resolveSibling(path.getFileName()+".tmp");
@@ -96,6 +104,7 @@ final class DhGroundFrameTrace {
 					} catch(Exception e) { com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[Perf109] CSV export failed",e); }
 				},"radaraddon-flight-export");
 				exporter.setPriority(Thread.MIN_PRIORITY);
+				exporting=exporter;
 				exporter.start();
 			} finally {sampler=null;release();}
 			return;
