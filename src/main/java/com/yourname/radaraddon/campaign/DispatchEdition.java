@@ -21,14 +21,14 @@ final class DispatchEdition {
 
     static void illustrate(CompoundTag page,CompoundTag previous) {
         int prev=previous==null?0:previous.getInt("plate");
-        String topic=page.getString("headline")+" "+page.getString("body");
+        String topic=page.getString("headline");
         String category=page.getString("category");
         int picture;
-        // Routine dispatches can take their photograph from the newest field report.
+        // The routine body always lists the score, including zero kills. Only match the headline and newest wire.
         if(category.equals("front") && !page.getBoolean("urgent")) {
             var wires=page.getList("bulletins",Tag.TAG_STRING);
             if(!wires.isEmpty()) topic+=" "+wires.getString(0);
-        }
+        } else topic+=" "+page.getString("body");
         if(category.equals("nuclear")) picture=prev==2?17:2;
         else if(topic.contains("黑雨")) picture=prev==17?3:17;
         else if(topic.contains("S50")) picture=prev==4?18:4;

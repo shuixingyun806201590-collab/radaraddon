@@ -53,7 +53,7 @@ final class DispatchPress {
             art=Math.max(1,Math.min(20,page.getInt("plate")));
             layout=DispatchLayout.get(style);
             date="第 "+n+" 期   ·   第 "+page.getLong("day")+" 日     "+page.getString("time")+" 发行";
-            folio="后方气象   "+(page.contains("weather")?page.getString("weather"):"未载")+"     /     "+layout.name();
+            folio="后方气象   "+(page.contains("weather")?page.getString("weather"):"未载")+"     /     "+(style==10 && !page.getBoolean("urgent")?"每日专电":layout.name());
             headline="§l"+page.getString("headline");
             caption=(art==4 || art==5?"战地实拍":"历史资料")+"  "+(art<10?"0":"")+art+"  /  "+CAPTIONS[art];
             lead=typeset(layout.lead(),List.of(page.getString("body")),0,style==7?20:17);
@@ -136,11 +136,11 @@ final class DispatchPress {
                 if(style==9) for(int i=0;i<4;i++)
                     type(g,String.valueOf("阅后归档".charAt(i)),58,188+20*i,15,25,SEAL,.5f);
                 if(style==10) {
-                    type(g,"§l号",148,211,52,62,SEAL,.5f);
-                    type(g,"§l外",148,282,52,62,SEAL,.5f);
+                    type(g,flash?"§l号":"§l专",148,211,52,62,SEAL,.5f);
+                    type(g,flash?"§l外":"§l电",148,282,52,62,SEAL,.5f);
                     type(g,"§l第七频道",693,228,21,114,INK,.5f);
                     type(g,"后方印刷所",693,264,18,118,INK,.5f);
-                    type(g,"EXTRA",693,301,14,118,SEAL,.5f);
+                    type(g,flash?"EXTRA":"DAILY",693,301,14,118,SEAL,.5f);
                 }
                 if(style!=7 && style!=10) {
                     type(g,NOTES[(int)Math.floorMod(page.getLong("no")-1,(long)NOTES.length)],48,585,15,475,INK,0);
