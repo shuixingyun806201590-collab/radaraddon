@@ -111,13 +111,16 @@ def configure(a):
         shutil.copyfile(f,dst)
     shutil.copyfile(a.jar,game/'mods'/GAME_JAR)
     shutil.copyfile(PROBE,game/'mods'/PROBE.name)
+    # Regional storms run on wall ticks and can roll in between passes despite /weather clear.
+    # This is the radaraddon config of the fresh disposable world only.
+    (game/'config/radaraddon-weather.toml').write_text('regionalWeather = false\n',encoding='utf8')
     world='Field92'+a.label
     seed=game/'saves'/world
     seed.mkdir(parents=True)
     shutil.copyfile(a.template,seed/'level.dat')
     tmp=game/'tmp';tmp.mkdir()
     nat=(game/'natives').as_posix()
-    (game/'options.txt').write_text('version:3465\nlang:zh_cn\nrenderDistance:9\nsimulationDistance:6\nmaxFps:40\nenableVsync:false\npauseOnLostFocus:false\nsoundCategory_master:0.0\nfullscreen:false\njoinedFirstServer:true\nskipMultiplayerWarning:true\nshowAutosaveIndicator:false\n',encoding='utf8')
+    (game/'options.txt').write_text('version:3465\nlang:zh_cn\nrenderDistance:12\nsimulationDistance:6\nmaxFps:40\nenableVsync:false\npauseOnLostFocus:false\nsoundCategory_master:0.0\nfullscreen:false\njoinedFirstServer:true\nskipMultiplayerWarning:true\nshowAutosaveIndicator:false\n',encoding='utf8')
     ignore='bootstraplauncher,securejarhandler,asm-commons,asm-util,asm-analysis,asm-tree,asm,JarJarFileSystems,client-extra,fmlcore,javafmllanguage,lowcodelanguage,mclanguage,forge-,'+a.client.name
     args=['-Xms512m','-Xmx8200m','-XX:ActiveProcessorCount=8','-Dfile.encoding=UTF-8',
           '-Dfield92.fixture='+game.as_posix(),'-Dfield92.limit=15400',

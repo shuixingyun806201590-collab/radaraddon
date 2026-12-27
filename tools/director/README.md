@@ -46,7 +46,7 @@ python "$tools/assemble_cut.py" $plan
 已有实拍帧时直接复剪。使用本机提供的音乐，FFmpeg 取第一条音轨，先测再以 loudnorm 归一到 −14 LUFS，游戏效果音调低 8 dB。输出固定 1134 帧，不引入音乐源的视频、字幕或章节。末 24 帧与音轨一起淡出。
 
 ```powershell
-$d = 'D:/CodexBuilds/director1227-promo38'
+$d = 'D:/CodexBuilds/director1227-promo38-v2'
 python -B tools/director/assemble_promo.py "$d/director_plan.json" --bgm "$env:USERPROFILE/Desktop/202612270631.mp4" -o "$d/rebuilt.mp4" --force
 python -B tools/director/promo/audit.py "$d/director_plan.json" "$d/rebuilt.mp4" "$d/recheck"
 ```
@@ -57,7 +57,15 @@ python -B tools/director/promo/audit.py "$d/director_plan.json" "$d/rebuilt.mp4"
 python -B tools/director/promo/shoot.py --bgm "$env:USERPROFILE/Desktop/202612270631.mp4"
 ```
 
-场景驱动在新目录中搭建战壕、布置驻军、生成三台实车。真实调用 `/director rec start promo`、标记、停止并顺序执行 `/director export batch1.json` 和 `/director export batch2.json`。两批使用同一条 take 和原船，清单另存为 manifest_01.json 和 manifest_02.json。预拍用于地形加载，不进入正式剪辑。合并计划的 profile 为 promo38，仅用于离线剪辑。游戏中的普通单批仍按 18–32 秒校验。输出在 `build/promo38/run-promo<标签>/`。每次重拍的 AI、天气、关节相位和物理轨迹会变化。要重现已交付画面请用保留的 PNG、WAV 和总计划复剪。
+场景驱动只在新建的隔离目录中运行。它筛选 TERR2 内陆平原，建立主壕、交通壕与掩体，排布 24 名步兵和 4 艘 VS 结构。N1000 与步兵朝 −Z，S50 与 N90M 朝 +Z。两车实弹瞄准对方侧翼的土堤，命中数表示实体与实块接触。步兵用游戏的班组寻路、姿势、散布和命中射线。战斗机取 AI 蓝图 `default:noxes-FOX2`，用 VS 运动接口控制航线。只在当次临时目录关闭区域降水，使不同批次都按同一黄昏拍摄。
+
+驱动调用 `/director rec start promo`，标记并停止，保留 `raw_client.json`。每 5 tick 记录全部士兵的坐标和朝向。近邻名额可能被野生动物占满，按原 UUID 将服务器轨迹补入回放。S50 采用对角步态，关节按录制时间滤波。仅检查关节角变化会漏掉两腿原地反复点地，须同时核对四脚落地次数和船体净位移。
+
+`preflight.py` 用同一弹丸 UUID 关联发射与命中，将统计写入 take 的 `summary.battle`，重新读取并打印 `gate.txt`。摄像机沿实际参射者和移动载具布置，按每 tick 的船体四元数、比例和包围盒检查距离。校验失败不会写出 `go.txt`。只在校验成功后按顺序执行 `/director export batch1.json` 和 `/director export batch2.json`。原船与挂载在两批中均须驻留。清单另存为 manifest_01.json 和 manifest_02.json。预拍仅用于地形加载。离线总计划使用 promo38，原单批仍按 18–32 秒校验。
+
+输出位于 `build/promo38/run-promo<标签>/`。要复剪已录画面，运行交付目录的 `rebuild.cmd`。它从 PNG、WAV、效果音与本机原配乐生成 rebuilt.mp4 并逐帧检查。每次重新实拍的 AI 与物理轨迹都会变化。要复核门禁，可用 `python -B tools/director/promo/test_gates.py <take文件>` 在临时副本里模拟缺失的主体、未开火、无命中与同向行驶。
+
+混音按实测事件触发炮声，在 25.5–29.5 秒将配乐压低 3.6 dB，30 秒恢复。两个空白音效占位文件的替代关系记在 `summary.soundSubstitutions`。炮口闪光、曳光、爆炸、足部扬尘和飞机尾烟均在回放中依照录制轨迹绘制。
 
 ## 离线回归
 

@@ -55,6 +55,7 @@ def main():
     a.add_argument('--fixture',type=Path,default=forge.BASE)
     a.add_argument('--build-only',action='store_true')
     a.add_argument('--skip-build',action='store_true')
+    a.add_argument('--prepared',action='store_true',help='resume a configured fixture before first boot')
     a.add_argument('--manual',action='store_true',help='pause after recording for external shot list')
     args=a.parse_args()
     if not args.skip_build:build()
@@ -64,18 +65,24 @@ def main():
     args.libraries=MINE/'libraries'
     args.java=shutil.which('java.exe')
     args.run=True
-    out=forge.configure(args)
+    if args.prepared:
+        out=(WORK/('run-promo'+args.label)).resolve()
+        forge.require(args.skip_build and out.parent==WORK and (out/'game/field92-isolated').is_file()
+                      and not (out/'bootstrap.log').exists() and (out/'run.args').is_file(),'invalid or used fixture')
+    else:out=forge.configure(args)
     root=out/'game/config/radaraddon/director'
     def direct():
         for i in range(1000):
             if next((root/'takes').glob('take_*_promo.json'),None):
-                subprocess.run([sys.executable,'-B',HERE/'plan.py',root],check=True)
+                p=subprocess.run([sys.executable,'-B',HERE/'plan.py',root])
+                if p.returncode and not (root/'rejected.txt').exists():
+                    (root/'rejected.txt').write_text("preflight did not pass")
                 return
             time.sleep(.8)
     if not args.manual:threading.Thread(target=direct,daemon=True).start()
     result=forge.launch(args.java,out)
     if result:sys.exit(result)
-    movie=out/'final_cut_38s.mp4'
+    movie=out/'final_cut_38s_v2.mp4'
     subprocess.run([sys.executable,'-B',HERE.parent/'assemble_promo.py',root/'director_plan.json',
                     '--bgm',args.bgm,'-o',movie],check=True)
     print(movie)
