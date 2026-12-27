@@ -4,6 +4,8 @@
 
 ## 活跃任务
 
+- **groundiff1227 · [地面敌我识别](docs/ai/tasks/2026-12-27-ground-iff.md)**　Codex，D:/CodexBuilds/groundiff1227，海猴 integrate-ground-iff-1227@b386dbb2a。负责 IFV/Guard 索敌、射线保护及专项验证，保留支援租约与归池保护。与统一组包会话核对后部署。
+
 - **rivers · [M18 烟雾深度](docs/ai/tasks/2026-12-27-m18-rain.md)**　integrate-smoke-rain-20261227@af8e6c821016 已推登记，含 61ca51682c4b 和 ef7b43b27d85。对照包 E772F503，33 项材质检查和 619 项离线批次检查通过。已合 db298836e6a7 与 4d1c72e67a99。玩家已退出，正在做 TK-017 四天气对照，核对 perf109 后统一组包。未覆盖。
 
 - **dispatch · [第七频道后方日报](docs/ai/tasks/2026-12-27-rear-daily.md)**　integrate-dispatch-20261227 4d1c72e67a99 已推登记。20 期归档、照片和实时事件，campaign 31 需双端一致。单测与离线校样已验，待 TK-017。交 rivers 统一组包。
