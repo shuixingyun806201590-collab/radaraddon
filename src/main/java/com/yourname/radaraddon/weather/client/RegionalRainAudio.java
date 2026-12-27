@@ -36,7 +36,7 @@ public final class RegionalRainAudio {
     private static Object world;
     private static SoundInstance drip;
     private static int generation, dripIn;
-    private static long lastTick = Long.MIN_VALUE, lastStart = Long.MIN_VALUE;
+    private static long lastGameTime = Long.MIN_VALUE, audioTick, lastStart = Long.MIN_VALUE;
     private static boolean vanillaRain;
     private RegionalRainAudio() {}
 
@@ -49,7 +49,7 @@ public final class RegionalRainAudio {
     /** Latch ownership at tickRain HEAD, before vanilla can enqueue a sound. */
     public static boolean ownsRainTick() {
         boolean regional = RegionalPrecipitationRenderer.active();
-        if (!regional && lastTick != Long.MIN_VALUE) clear(Minecraft.getInstance().getSoundManager());
+        if (!regional && lastGameTime != Long.MIN_VALUE) clear(Minecraft.getInstance().getSoundManager());
         if (regional && vanillaRain) {
             // End only the two vanilla rain tails on handover, never the WEATHER channel.
             var manager = Minecraft.getInstance().getSoundManager();
@@ -72,13 +72,14 @@ public final class RegionalRainAudio {
         }
         if (mc.level == null || mc.player == null || vanillaRain || !RegionalPrecipitationRenderer.active()
                 || !RegionalRainSound.audible(mc) || RegionalPrecipitationRenderer.submerged()) {
-            if (lastTick != Long.MIN_VALUE) clear(manager);
+            if (lastGameTime != Long.MIN_VALUE) clear(manager);
             return;
         }
-        long tick = mc.level.getGameTime();
-        if (tick == lastTick) return;
-        if (tick < lastTick) clear(manager);
-        lastTick = tick;
+        long gameTime = mc.level.getGameTime();
+        if (gameTime == lastGameTime) return;
+        lastGameTime = gameTime;
+        // Server time corrections must not retire live OpenAL buffers or rewind retry deadlines.
+        long tick = ++audioTick;
 
         // The listener sample already excludes snow, dry biomes and altitudes above the rain.
         // A high roof may be outside the drip cache: the enclosed bed must still play there.
@@ -171,7 +172,8 @@ public final class RegionalRainAudio {
             voices[i] = null;
         }
         stopDrip(manager);
-        lastTick = lastStart = Long.MIN_VALUE;
+        lastGameTime = lastStart = Long.MIN_VALUE;
+        audioTick = 0;
         SAMPLE.valid = false;
     }
 }

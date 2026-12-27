@@ -4,6 +4,8 @@
 
 ## 活跃任务
 
+- **rivers · [雨声循环](docs/ai/tasks/2026-12-27-rainloop.md)**　integrate-rainloop-20261227 沿 81c80b02a7a3，校时保留声源，室内雨和风去突峰，20 次回卷通过。交 limb1227 统一组包。
+
 - **director1227 · [导演临时保活](docs/ai/tasks/2026-12-27-director-anchor.md)** integrate-director-20261227@81c80b02a7a3 已推登记，含 cedf377851dd。11:36 仅海猴已装 6ABA0E6A，前后 149/149，TK-017 192 格远切、步兵去重、归零和返回通过。远岸 LOD 接缝另存证。已通知 rivers 和 limb1227，主包交后者接续。
 
 - **rivers · [暴雨精修](docs/ai/tasks/2026-12-27-rainfinish.md)**　integrate-rainfinish-20261227@cedf377851dd 已推、登记、安装。TK-017 已释放，后续交 director1227。

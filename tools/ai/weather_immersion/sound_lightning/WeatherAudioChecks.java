@@ -40,7 +40,24 @@ public final class WeatherAudioChecks {
             if(s.getLocation().toString().equals("radaraddon:weather."+key))return s;
         return null;
     }
+    private static void rainClockSync(){
+        reset();
+        var sounds=MC.getSoundManager();
+        WeatherAtmosphere.rain=.92f;
+        WeatherAtmosphere.storm=1;
+        for(int t=0;t<40;t++)rainTick(t);
+        var rain=voice("rain_heavy_loop");
+        var wind=voice("sad_wind_loop");
+        ok(rain!=null&&wind!=null&&rain.isLooping()&&rain.getDelay()==0&&wind.isLooping()
+                &&wind.getDelay()==0,"both storm beds use immediate native looping");
+        // Same level. Time sync can correct the client backwards while audio keeps running.
+        for(int t=40;t<2040;t++)rainTick(t-2*(t/20));
+        ok(sounds.interrupted==0&&sounds.played.size()==2&&rain==voice("rain_heavy_loop")
+                &&wind==voice("sad_wind_loop"),"clock sync restarted steady storm, plays="+sounds.played.size()
+                +", stops="+sounds.interrupted);
+    }
     private static void rain(){
+        rainClockSync();
         reset();var sounds=MC.getSoundManager();
         for(int t=0;t<200;t++)rainTick(t);
         var light=voice("rain_light_loop");
