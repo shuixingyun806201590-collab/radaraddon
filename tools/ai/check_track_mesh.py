@@ -152,6 +152,16 @@ class Check{
   if(TrackPlateCache.admitted-prev!=1)throw new AssertionError("frame limit");
  }
  for(int n:accepted)if(n!=40)throw new AssertionError("starvation "+n);
+ var stablePose = new PoseStack.Pose(new Matrix4f(),new Matrix3f());
+ var changing=new Matrix4f();
+ for(int tick=65;tick<130;tick++){
+  var test=TrackPlateCache.row(leaders[0],1,tick,128);
+  changing.translation(tick/10000f,2,3);
+  if(test.stable(stablePose,changing,new Matrix4f())||test.stable(stablePose,changing,new Matrix4f()))
+   throw new AssertionError("caching a moving camera");
+ }
+ if(!TrackPlateCache.row(leaders[0],1,130,128).stable(stablePose,changing,new Matrix4f()))
+  throw new AssertionError("stable camera ignored");
  if(replayed==0)throw new AssertionError("no link replay");
  System.out.println("PASS replayed="+replayed+" vertices="+total+" kept="+fast+" perspective="+visible+" transforms="+unique+" maxError="+error);
  }}

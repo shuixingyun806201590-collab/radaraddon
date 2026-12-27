@@ -213,17 +213,28 @@ public final class TrackLoopCache {
 		kind[s] = kind[from];
 		cells[s] = cells[from];
 		System.arraycopy(ends[from], 0, ends[s], 0, 4);
-		us[s] = us[from].clone();
-		lift[s] = lift[from].clone();
-		lost[s] = lost[from].clone();
-		gone[s] = gone[from].clone();
-		rest[s] = rest[from].clone();
+		int n = cells[s];
+		resize(s, n);
+		System.arraycopy(us[from], 0, us[s], 0, n);
+		System.arraycopy(lift[from], 0, lift[s], 0, 2);
+		System.arraycopy(lost[from], 0, lost[s], 0, n);
+		System.arraycopy(gone[from], 0, gone[s], 0, 2);
+		System.arraycopy(rest[from], 0, rest[s], 0, n);
+	}
+
+	private void resize(int s, int n) {
+		if (us[s].length == n) return;
+		us[s] = new double[n];
+		lost[s] = new boolean[n];
+		rest[s] = new double[n];
 	}
 
 	private void solve(int s, WheelKind k, int n, double[] u, int dyF, int dzF, int dyR, int dzR, double liftF, double liftR, boolean[] lo,
 			boolean gf, boolean gr) {
-		double[] uu = Arrays.copyOf(u, n);
-		boolean[] ll = new boolean[n];
+		resize(s, n);
+		double[] uu = us[s];
+		System.arraycopy(u, 0, uu, 0, n);
+		boolean[] ll = lost[s];
 		for (int i = 0; i < n; i++) ll[i] = lo != null && i < lo.length && lo[i];
 		kind[s] = k;
 		cells[s] = n;
@@ -231,21 +242,18 @@ public final class TrackLoopCache {
 		ends[s][1] = dzF;
 		ends[s][2] = dyR;
 		ends[s][3] = dzR;
-		us[s] = uu;
 		lift[s][0] = liftF;
 		lift[s][1] = liftR;
-		lost[s] = ll;
 		gone[s][0] = gf;
 		gone[s][1] = gr;
 		TrackLoop lp = TrackLoop.of(k, uu, dyF, dzF, dyR, dzR, liftF, liftR, ll, gf, gr, opts);
 		solves++;
 		loop[s] = lp;
 		valid[s] = true;
-		double[] rs = new double[n];
+		double[] rs = rest[s];
 		Arrays.fill(rs, Double.NaN);
 		if (lp != null && n > 1) {
 			for (int i = 0; i < n; i++) if (ll[i]) rs[i] = lp.rest(-16.0 * (n - 1 - i), TrackPose.contactR(k));
 		}
-		rest[s] = rs;
 	}
 }

@@ -746,8 +746,12 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 
 	/** 第 k 块板的耐久（排尾格那份；客户端 = 同步来的）。 */
 	public double plateHp(int k) {
-		TrackPlates p = leader().plates;
-		return p == null ? TrackDamage.FULL : p.hp(k);
+		return leader().leaderPlateHp(k);
+	}
+
+	/** The row renderer already resolved the leader. Avoid rediscovering it for each of its 86 shoes. */
+	public double leaderPlateHp(int k) {
+		return plates == null ? TrackDamage.FULL : plates.hp(k);
 	}
 
 	/** 本排最差那块板的耐久（HUD 这一侧的履带耐久）。 */

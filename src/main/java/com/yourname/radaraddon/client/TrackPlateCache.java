@@ -32,6 +32,11 @@ final class TrackPlateCache {
     private int[] present;
     private final Matrix4f parent = new Matrix4f(), view = new Matrix4f(), projection = new Matrix4f();
     private final Matrix3f normal = new Matrix3f();
+    private final Matrix4f seenParent = new Matrix4f(), seenView = new Matrix4f(), seenProjection = new Matrix4f();
+    private final Matrix3f seenNormal = new Matrix3f();
+    private boolean observed, seenCull;
+    private long lastObservation;
+    private double seenDistance;
     private TrackRigidMesh mesh;
     private float px,py,pz;
     private boolean cull;
@@ -116,6 +121,25 @@ final class TrackPlateCache {
         System.arraycopy(y,0,toY,0,n);
         System.arraycopy(z,0,toZ,0,n);
         System.arraycopy(a,0,toA,0,n);
+    }
+
+    // Writing hundreds of transformed vertices every time a VS pose changes costs
+    // more than drawing directly. Require two distinct identical observations first.
+    // Do not invalidate reusable data from a previous pose until a grant exists.
+    boolean stable(PoseStack.Pose pose, Matrix4f mv, Matrix4f proj) {
+        boolean clipped = mv != null;
+        if (observed && seenDistance == distance && seenCull == clipped
+                && seenParent.equals(pose.pose()) && seenNormal.equals(pose.normal())
+                && (!clipped || (seenView.equals(mv) && seenProjection.equals(proj))))
+            return lastObservation != now;
+        observed = true;
+        lastObservation = now;
+        seenDistance = distance;
+        seenCull = clipped;
+        seenParent.set(pose.pose());
+        seenNormal.set(pose.normal());
+        if (clipped) { seenView.set(mv); seenProjection.set(proj); }
+        return false;
     }
 
     // Replay only under EXACT camera, pose and projection equality. UV and face

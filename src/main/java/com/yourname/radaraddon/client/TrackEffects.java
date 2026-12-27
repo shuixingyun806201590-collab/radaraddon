@@ -300,6 +300,7 @@ public final class TrackEffects {
 	@SubscribeEvent
 	public static void clientTick(TickEvent.ClientTickEvent e) {
 		if (e.phase == TickEvent.Phase.START) spent = 0;
+		else if (Minecraft.getInstance().getOverlay() == null) TrackRenderer.prepareTemplates();
 	}
 
 	@SubscribeEvent
