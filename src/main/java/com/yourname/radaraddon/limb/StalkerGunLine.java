@@ -19,11 +19,11 @@ final class StalkerGunLine {
     private static final int MAX_BODIES=48;
     private final ArrayList<LivingEntity> nearby=new ArrayList<>();
     private final ArrayList<WorldShipRayTarget> ships=new ArrayList<>();
-    private final Vec3[] path=new Vec3[10];
+    private final Vec3[] path=new Vec3[4+(StalkerGunAim.FLIGHT_TICKS+1)/2];
 
     boolean clear(ServerLevel level,Object ship,Vec3 start,Vec3 muzzle,Vec3 spawn,Vec3 launch,double ticks,
                   LivingEntity target,StalkerGunTargets targets,Vec3 at,long hull) {
-        if (!(ticks>0 && ticks<=12) || !StalkerGuns.finite(start) || !StalkerGuns.finite(launch)) return false;
+        if (!(ticks>0 && ticks<=StalkerGunAim.FLIGHT_TICKS) || !StalkerGuns.finite(start) || !StalkerGuns.finite(launch)) return false;
         var own=new WorldShipRayTarget(ship,VsPhysics.shipId(ship),VsPhysics.worldBounds(ship));
         if (own.bounds()==null) return false;
         try (ShipRayQuery ignored=ShipRayQuery.open()) {
@@ -39,10 +39,10 @@ final class StalkerGunLine {
             AABB area=new AABB(start,muzzle).minmax(new AABB(muzzle,spawn));
             var p=StalkerGuns.v(spawn);
             var v=StalkerGuns.v(launch);
-            // Segments span at most two CBC ticks, bounding the gravity approximation at short range.
+            // Segments span at most two CBC ticks, bounding the gravity approximation along the full shot.
             for (int i=3;i<=last;i++) {
                 Vec3 point=StalkerGuns.mc(GunPodBallistics.position(p,v,ticks*(i-2)/(last-2)));
-                if (!(point.distanceToSqr(muzzle)<=80*80)) return false;
+                if (!(point.distanceToSqr(muzzle)<=StalkerGunAim.MAX_PATH*StalkerGunAim.MAX_PATH)) return false;
                 path[i]=point;
                 area=area.minmax(new AABB(path[i-1],point));
             }

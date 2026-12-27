@@ -5,6 +5,12 @@ import com.yourname.radaraddon.rcws.RcwsBallistics.Vec3d;
 
 /** Built-frame limits of a fixed HMG. The final firing gate uses the actual, unclamped lead. */
 final class StalkerGunAim {
+    static final int RANGE=200;
+    // Shared broad phase includes the offset between the hull origin and each mount.
+    static final int SEARCH=RANGE+16;
+    // An 8 block/tick CBC round takes ~29 ticks to cover 200 blocks with drag.
+    static final int FLIGHT_TICKS=40;
+    static final int MAX_PATH=RANGE+64; // moving-target lead, not extra acquisition range
     private static final double DOWN_LIMIT_SQ=Math.pow(Math.tan(Math.toRadians(BreadHmgRules.PITCH_DOWN)),2);
     private static final double YAW_LIMIT_SQ=Math.pow(Math.cos(Math.toRadians(BreadHmgRules.YAW_MAX)),2);
     private StalkerGunAim() {}
@@ -13,8 +19,8 @@ final class StalkerGunAim {
         return x*x+z*z>=36;
     }
 
-    static boolean hullRange(double x,double z,double distanceSq,double rangeSq) {
-        return clearOfBelly(x,z) && distanceSq>0 && distanceSq<=rangeSq && rangeSq<=56*56;
+    static boolean inRange(double x,double z,double distanceSq,double rangeSq) {
+        return clearOfBelly(x,z) && distanceSq>0 && distanceSq<=rangeSq && rangeSq<=RANGE*RANGE;
     }
 
     static boolean needsDepression(double yaw,double pitch) {

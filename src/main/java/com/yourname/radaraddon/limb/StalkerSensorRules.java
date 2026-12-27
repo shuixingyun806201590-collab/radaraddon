@@ -29,9 +29,10 @@ final class StalkerSensorRules {
         return s50 ? age>handLimit : age>42 || stalled>9;
     }
 
-    /** Even the outer gun search (vision + 16) fits within one 8192 squared-block band. */
+    // Each priority band must exceed even the outer gun search distance squared (216²).
+    static final int PRIORITY_BAND=65536;
     static double priority(double distanceSq,boolean marked,boolean shaken) {
-        return distanceSq-(marked ? 16384 : shaken ? 8192 : 0);
+        return distanceSq-(marked ? 2*PRIORITY_BAND : shaken ? PRIORITY_BAND : 0);
     }
 
     /** Probe the leading priority contact once, then resume this mount's independent search. */

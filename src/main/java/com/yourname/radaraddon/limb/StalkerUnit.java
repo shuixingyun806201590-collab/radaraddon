@@ -453,7 +453,7 @@ final class StalkerUnit {
             if (TRACE && candidates.armor()>0 && now>=nextReport) {
                 nextReport=now+100;
                 RadarAddonMod.LOGGER.info("[S50] ship={} lockedShip={} distance={} confirmedShots={} lastStingShip={}",
-                        id,candidates.armor(),Math.round(sense.range),guns.hullShots(candidates.armor()),lastSting);
+                        id,candidates.armor(),Math.round(origin.distanceTo(candidates.surface())),guns.hullShots(candidates.armor()),lastSting);
             }
         }
         if (brain.alert) StalkerSounds.play(level,origin,StalkerSounds.ALERT,.74f,1);

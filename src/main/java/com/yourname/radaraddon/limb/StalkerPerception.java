@@ -57,6 +57,13 @@ final class StalkerPerception {
     LivingEntity prey;
     UUID marked, tracking;
     boolean bionic;
+    private final boolean armorOnly;
+
+    StalkerPerception() { this(false); }
+    StalkerPerception(boolean armorOnly) {
+        this.armorOnly=armorOnly;
+        this.bionic=armorOnly;
+    }
 
     void update(ServerLevel level, Object ship, Vec3 origin, boolean friendly, StalkerSense s) {
         long id = VsPhysics.shipId(ship);
@@ -74,9 +81,9 @@ final class StalkerPerception {
         if (reset) clear();
         world = level; own = id; team = friendly; last = now;
         boolean scan = reset || Math.floorMod(now+own,SCAN)==0;
-        if (reset || Math.floorMod(now+own,20)==0) weather(level,origin);
+        if (!armorOnly && (reset || Math.floorMod(now+own,20)==0)) weather(level,origin);
         s.rain = rain; s.storm = storm; s.nukeHaze = haze;
-        limit = StalkerSensorRules.vision(rain,storm,haze);
+        limit = armorOnly ? StalkerGunAim.SEARCH : StalkerSensorRules.vision(rain,storm,haze);
 
         LivingEntity previous = prey;
         long previousHull = hull;
@@ -161,7 +168,7 @@ final class StalkerPerception {
                 for (; i<checks && sight>4; i++) {
                     var p=players.get((playerCursor+i)%n);
                     if (bionic && p.isPassenger()) mounted(level,ship,origin,p,s);
-                    else body(level,ship,origin,p,null,s);
+                    else if (!armorOnly) body(level,ship,origin,p,null,s);
                 }
                 playerCursor = (playerCursor+i)%n;
             }
@@ -172,6 +179,11 @@ final class StalkerPerception {
             cursor = start+3;
             Arrays.fill(feed,null);
         }
+        if (!armorOnly) searchInfantry(level,ship,origin,s);
+        searchHulls(level,origin,s);
+    }
+
+    private void searchInfantry(ServerLevel level,Object ship,Vec3 origin,StalkerSense s) {
         // A support spider has no IFV owner lease. Front soldiers also use platoon ids instead of player ids.
         // Limit this second feed to the opposite native side and never reinterpret an arbitrary mob as infantry.
         AABB area = new AABB(origin,origin).inflate(limit);
@@ -183,6 +195,9 @@ final class StalkerPerception {
         }
         infantryCursor = count==0 ? 0 : (infantryCursor+4)%count;
         soldiers.clear();
+    }
+
+    private void searchHulls(ServerLevel level,Vec3 origin,StalkerSense s) {
         // The explicit front/campaign armor index also knows driverless active tanks.
         int checks = 0;
         for (Object other : VsPhysics.rayShips(level,origin.add(-limit,-limit,-limit),origin.add(limit,limit,limit))) {
@@ -200,7 +215,7 @@ final class StalkerPerception {
                         || VsPhysics.shipId(VsPhysics.entityShip(rider))!=ref.shipId()) return;
             }
             armor(level,origin,ref.shipId(),ref,s);
-        } else if (ref.entityUuid()!=null && level.getEntity(ref.entityUuid()) instanceof SoldierMob entity) {
+        } else if (!armorOnly && ref.entityUuid()!=null && level.getEntity(ref.entityUuid()) instanceof SoldierMob entity) {
             body(level,ship,origin,entity,bionic ? null : ref,s);
         }
     }
