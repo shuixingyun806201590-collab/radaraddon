@@ -44,6 +44,13 @@ def run(game):
     start,stop,_=next(x for x in shots if x[2]['camId']=='strike')
     require(start<=642 and stop>=674+40,'bomb timing')
     print('PASS continuous shot includes the six original impact times and aftermath')
+    from cut_v5 import flash_coverage, BASE
+    root=BASE/'run-promov3x/game/config/radaraddon/director'
+    folder,seg=next(((p.parent/s['frames']).parent,s)
+        for p in root.glob('exports/*/pass_*.json')
+        for s in json.loads(p.read_text(encoding='utf8'))['segments'] if s['camId']=='strike')
+    reject(lambda:flash_coverage(folder,seg,0,seg['frameCount']),'28 → 29')
+    print('PASS rejected original abrupt disappearance in V4 air strike at 28 -> 29')
 
 if __name__=='__main__':
     run(Path(__file__).resolve().parents[3]/'build/promo38-v3/run-promov3t/game')

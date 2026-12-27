@@ -3,6 +3,8 @@ import argparse
 import json
 import re
 import shutil
+import numpy as np
+from PIL import Image
 from pathlib import Path
 from cut_v4 import BASE, validate, coverage
 from release import require, write, fingerprint
@@ -27,6 +29,27 @@ GRID = [
 ]
 END = 1134
 BOMBS = [642,647,655,658,669,674]
+
+
+def flash_coverage(folder,seg,first,count,ticks=BOMBS):
+    """Audit decoded PNGs, without touching the images or the native particle system.
+    A colour count alone cannot certify a blast. Reject the specific V4 dropout,
+    then require the original packet receipts and visual review separately.
+    """
+    births=[round((t-seg['startTick'])*1.5) for t in ticks]
+    require(first<=births[0] and births[-1]+10<first+count,'truncated bomb coverage')
+    pixels=[]
+    start=births[0]
+    for i in range(start,births[-1]+11):
+        with Image.open(folder/f'{i:06d}.png') as frame:
+            r,g,b=np.asarray(frame.convert('RGB').resize((480,270)),dtype=np.int16).transpose(2,0,1)
+        n=int(((r>168)&(r-g>20)&(g-b>17)).sum())
+        if pixels and pixels[-1]>=1200:
+            require(n>=min(64,pixels[-1]*.035),f'blast vanished at source frames {i-1} → {i}')
+        pixels.append(n)
+    for t,i in zip(ticks,births):
+        require(sum(p>=64 for p in pixels[i-start:i-start+8])>=3,f'no sustained burst at tick {t}')
+    return dict(firstFrame=start,orangePixels480x270=pixels,ticks=ticks)
 
 
 def check_grid():
@@ -117,7 +140,9 @@ def build(labels,sha,out,reverse):
         if cam=='grab':ticks=[proof['hold'],proof['impactTick']]
         if cam=='breech':ticks=[proof['fireTick']]
         if cam=='fracture':ticks=[proof['hitTick']]
-        if cam=='strike':ticks=BOMBS
+        if cam=='strike':
+            ticks=BOMBS
+            proof['blastReview']=flash_coverage(folder,seg,first,count)
         if cam=='round':ticks=[proof['fireTick']+2,proof['hitTick']-3]
         if cam=='bridge':ticks=[2601,2604]
         if ticks:
