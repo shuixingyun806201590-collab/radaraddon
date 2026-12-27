@@ -48,6 +48,7 @@ public final class RegionalPrecipitationRenderer {
   submerged=event.getCamera().getFluidInCamera()!=FogType.NONE;
   var quality=mc.options.particles().get();
   CACHE.impactBudget(submerged||quality==net.minecraft.client.ParticleStatus.MINIMAL?0:quality==net.minecraft.client.ParticleStatus.DECREASED?6:PrecipitationLayout.IMPACT_BUDGET);
+  CACHE.impactView(event.getCamera().getYRot(),event.getCamera().getXRot());
   CACHE.update(mc.level,eye.x,eye.y,eye.z);frame=true;
   gain=submerged?0:CACHE.soundGain(eye.x,eye.y,eye.z);
   if(needsDraw()){

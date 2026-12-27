@@ -28,6 +28,11 @@ public final class PrecipitationCache {
  private int remaining,refresh,originX,originZ,farX,farZ,revision,impactBudget=IMPACT_BUDGET;
  private int nearLayers,farLayers;
  private double lastY;
+ private double forward;
+ private boolean forwardView;
+ public void impactView(float yaw,float pitch){
+  forward=Math.toRadians(yaw+90.0);forwardView=Math.abs(pitch)<56;
+ }
  private boolean wet,positioned;
  public int farX(){return farX;}public int farZ(){return farZ;}
  public int nearLayers(){return nearLayers;}public int farLayers(){return farLayers;}
@@ -83,7 +88,7 @@ public final class PrecipitationCache {
    int tries=wet?Math.min(impactBudget,remaining):0;
    // Reuse part of this frame's budget for the missed ticks. Never replay ticks
    // or query more columns when the client is slow.
-   int nearby=Math.min(tries,Math.min(12,2+elapsed));
+   int nearby=Math.min(tries,Math.min(12,(nearLayers>=16?9:nearLayers>=12?7:2)+elapsed));
    for(int i=0;i<tries;i++){remaining--;changed|=impact(level,x,y,z,i,nearby,elapsed);}
   }
   if(changed)revision++;
@@ -114,10 +119,13 @@ public final class PrecipitationCache {
   boolean near=ordinal<nearby;
   double dx,dz;
   if(near){
-   // Stratify around the observer in world axes. No camera-facing spawn or
-   // view-dependent relocation of existing rings when turning.
-   double angle=(ordinal+(hash&65535)/65536.)*(2*Math.PI/nearby);
-   double radius=4.25+5.5*(hash>>>16)/65536.;
+   // Bias new arrivals towards the visible ground. Keep a surround stratum
+   // for fast turns. Once emitted, every impact stays in world space.
+   int front=forwardView?nearby*3/4:0;
+   double jitter=(hash&65535)/65536.;
+   double angle=ordinal<front?forward+((ordinal+jitter)/front-.5)*1.83
+     :(ordinal-front+jitter)*(2*Math.PI/(nearby-front));
+   double radius=2.35+8.4*(hash>>>16)/65536.;
    dx=Math.cos(angle)*radius;dz=Math.sin(angle)*radius;
   }else{
    double radius=(ordinal&1)==0?10:IMPACT_RADIUS;
@@ -139,9 +147,18 @@ public final class PrecipitationCache {
   if(near&&elapsed>1){
    int phase=PrecipitationLayout.hash(hash,ordinal)&255;
    int span=Math.min(elapsed-1,surface.kind==RainImpactPool.WATER?11:5);
-   age=(span+1)/2+phase*(span/2+1)/256;
+   age=phase*(span+1)/256;
   }
-  impacts.add(x,surface.height,z,surface.kind,(float)sample.rain,hash,tick-age);return true;
+  impacts.add(x,surface.height,z,surface.kind,(float)sample.rain,hash,tick-age);
+  // A slow frame may skip most of a ripple's lifetime. Only reuse an open
+  // water block with no solid collision, never a stair or a waterlogged slab.
+  if(near&&elapsed>=3&&sample.rain>=.7&&surface.openWater){
+   int second=PrecipitationLayout.hash(hash,ordinal+77);
+   double sx=bx+.14+.72*((x-bx+.31+(second&255)*.0014)%1.);
+   double sz=bz+.14+.72*((z-bz+.31+((second>>>8)&255)*.0014)%1.);
+   impacts.add(sx,surface.height,sz,surface.kind,(float)sample.rain,second,tick-(age+5)%11);
+  }
+  return true;
  }
  public FloatBuffer upload(){upload.clear();upload.put(data);impacts.append(upload,originX,originZ);upload.flip();return upload;}
  /** Sound uses only warmed loaded samples; it never adds another terrain scan. */

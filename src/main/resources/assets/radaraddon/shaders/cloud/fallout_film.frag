@@ -3,6 +3,7 @@ in vec2 uv;
 out vec4 result;
 uniform sampler2D Scene;
 uniform float Intensity;
+uniform float LocalRain;
 uniform int FilmTick;
 uniform vec2 Pixel; // final display pixel in normalized coordinates
 
@@ -37,6 +38,18 @@ void main() {
     vec3 split = mix(vec3(-.005, .004, -.001), vec3(.021, .012, -.023),
                      smoothstep(.36, .86, y));
     film += tone * (split + .062 * (y - .43));
+    // Black rain damps diffuse, pale highlights against dark surroundings.
+    // Leave the sky, bright flashes and saturated colours alone. Use the
+    // existing world snapshot, before the hand and UI are composited.
+    if (LocalRain > .2 && y > .36 && y < .92) {
+        float chroma = max(rgb.r,max(rgb.g,rgb.b))-min(rgb.r,min(rgb.g,rgb.b));
+        float pale = 1.-smoothstep(.085,.23,chroma);
+        vec2 dy = vec2(0.,.024);
+        vec3 surroundings = .5*(textureLod(Scene,uv-dy,0.).rgb+textureLod(Scene,uv+dy,0.).rgb);
+        float contrast = y-dot(surroundings,vec3(.2126,.7152,.0722));
+        float diffuse = smoothstep(.36,.54,y)*(1.-smoothstep(.72,.92,y));
+        film *= 1.-.32*smoothstep(.2,.85,LocalRain)*diffuse*pale*smoothstep(.09,.30,contrast);
+    }
     float vignette = smoothstep(.20, 1.94, dot(q,q));
     film *= 1.0 - .164 * vignette;
 

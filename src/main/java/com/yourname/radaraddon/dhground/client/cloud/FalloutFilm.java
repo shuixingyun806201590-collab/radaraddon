@@ -4,6 +4,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.logging.LogUtils;
 import com.yourname.radaraddon.client.NukeFalloutClient;
 import com.yourname.radaraddon.client.ParticleWaterDepth;
+import com.yourname.radaraddon.weather.client.WeatherAtmosphere;
 import java.io.IOException;
 import net.minecraft.client.Minecraft;
 import net.minecraftforge.api.distmarker.Dist;
@@ -66,6 +67,7 @@ public final class FalloutFilm {
             program.use();
             program.integer("Scene", 0);
             program.scalar("Intensity", strength);
+            program.scalar("LocalRain", WeatherAtmosphere.rain());
             program.integer("FilmTick", (int) (mc.level.getGameTime() & 0x7fffffffL));
             program.pair("Pixel", 1.0f / Math.max(width, mc.getWindow().getWidth()),
                                   1.0f / Math.max(height, mc.getWindow().getHeight()));

@@ -51,7 +51,8 @@ vec2 rainThreads(vec3 ray, vec2 origin, vec2 direction, float limit, float pixel
         float trail=mix(.132,.252,heavy)*(.73+.43*float((seed>>16u)&255u)/255.);
         float t=q.y/min(exposure*d,trail);
         float taper=smoothstep(-1.,-.48,t)*(1.-smoothstep(-.20,1.,t));
-        float edge=smoothstep(2.,4.,d)*(1.-smoothstep(13.,18.,d))*smoothstep(0.,.6,limit-d);
+        float edge=smoothstep(2.,4.,d)*(1.-smoothstep(13.-2.*heavy,18.,d))*smoothstep(0.,.6,limit-d);
+        edge*=1.-.19*heavy*smoothstep(6.,14.,d);
         // Small glints on different windward edges break up a dark line
         // against bright cloud without using a luminous outline at night.
         float glint=smoothstep(.16,.94,jitter.y+q.x*.30/width);
@@ -106,7 +107,7 @@ float rainSheet(vec3 ray, vec2 origin, vec2 direction, float limit, float d, flo
 }
 
 vec4 rainLayers(vec3 ray,float limit,float cosine) {
-    if(limit<2. || abs(ray.y)>.96)return vec4(0.);
+    if(limit<2. || abs(ray.y)>=.94)return vec4(0.);
     // Same slope as the streak geometry. Rebase before adding sub-block offsets.
     vec2 slope=RainSlant*(.34/max(.07,length(RainSlant)));
     vec2 origin=vec2(GridOrigin & ivec2(31))*4.-GridRelative-slope*(CameraHeight-64.);
@@ -125,9 +126,9 @@ vec4 rainLayers(vec3 ray,float limit,float cosine) {
     float threads=min(.38,strokes.x)*(1.-smoothstep(.52,.92,abs(ray.y)))*(1.-overhead);
     float fog=rainSheet(ray,origin,direction,limit,8.,0.)
              +rainSheet(ray,origin,direction,limit,17.,.88)
-             +rainSheet(ray,origin,direction,limit,26.,1.12)
-             +rainSheet(ray,origin,direction,limit,41.,.94);
-    fog=min(.40,fog)*(1.-smoothstep(.44,.94,abs(ray.y)));
+             +rainSheet(ray,origin,direction,limit,26.,.88)
+             +rainSheet(ray,origin,direction,limit,41.,.54);
+    fog=min(.34,fog)*(1.-smoothstep(.44,.94,abs(ray.y)));
     float alpha=fog+(1.-fog)*threads;
     if(alpha<.001)return vec4(0.);
     float day=smoothstep(.23,.84,Daylight);

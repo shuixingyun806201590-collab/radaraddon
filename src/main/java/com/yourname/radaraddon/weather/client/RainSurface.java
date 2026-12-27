@@ -12,8 +12,9 @@ final class RainSurface {
  private final BlockPos.MutableBlockPos pos=new BlockPos.MutableBlockPos();
  double height;
  int kind;
+ boolean openWater;
  boolean read(Level level,LevelChunk chunk,int bx,int bz,double px,double pz,int roof){
-  kind=0;
+  kind=0;openWater=false;
   if(roof<=level.getMinBuildHeight()||roof>level.getMaxBuildHeight())return false;
   pos.set(bx,roof-1,bz);view.bind(chunk,level.getMinBuildHeight(),level.getHeight());
   try{
@@ -26,6 +27,7 @@ final class RainSurface {
    double surface=Math.max(solid,water);
    if(!Double.isFinite(surface)||surface<=0)return false;
    height=pos.getY()+surface+.012;kind=water>=solid?RainImpactPool.WATER:RainImpactPool.GROUND;
+   openWater=shape.isEmpty()&&kind==RainImpactPool.WATER;
    return true;
   }finally{view.clear();}
  }

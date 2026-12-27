@@ -11,6 +11,44 @@ out float impactKind,impactAge,impactSeed,rainOpacity;
 const vec2 CORNERS[6]=vec2[6](vec2(-1,-1),vec2(1,-1),vec2(1,1),vec2(-1,-1),vec2(1,1),vec2(-1,1));
 uint cellHash(ivec2 cell){uint v=uint(cell.x)*1973u+uint(cell.y)*9277u+89173u;v=(v^(v>>16u))*2246822507u;return v^(v>>13u);}
 uint dropHash(uint value){value^=value>>16u;value*=2246822507u;value^=value>>13u;value*=3266489909u;return value^(value>>16u);}
+// Looking along a falling drop foreshortens it to a point. Use the outer
+// grid's unused rim for a short wind-driven exposure above the observer.
+// Positions wrap on whole world cells, not in screen coordinates.
+void overheadDrop(int index,float lift){
+ strength=axial=0.;relativePoint=vec3(0.);
+ gl_Position=vec4(2.,2.,2.,1.);
+ if(lift<=.001)return;
+ uint h=dropHash(uint(index)+7163u),v=dropHash(h);
+ vec2 eye=vec2(GridOrigin&ivec2(3))*4.-GridRelative;
+ vec2 start=vec2(float(h&65535u),float(h>>16u))/4096.;
+ vec2 xz=mod(start-eye+8.,16.)-8.;
+ float y=2.+mod(12.*float(v&65535u)/65536.-CameraHeight-2.25*ImpactTime,12.);
+ float fade=(1.-smoothstep(5.8,8.,max(abs(xz.x),abs(xz.y))))*
+            smoothstep(2.,3.8,y)*(1.-smoothstep(11.,14.,y));
+ if(fade<.005)return;
+ ivec2 cell=GridOrigin+ivec2(floor((xz-GridRelative)*.25));
+ vec4 site=texelFetch(Surface,(cell.x&15)+((cell.y&15)<<4));
+ float wet=smoothstep(.06,.9,site.g);
+ if(site.g<=.01 || CameraHeight+y<=site.r+.36 || CameraHeight+y>=site.b-.36)return;
+ vec3 p=vec3(xz.x,y,xz.y);
+ vec3 side=InverseView[0].xyz,top=InverseView[1].xyz;
+ float d=-dot(InverseView[2].xyz,p);
+ if(d<1.)return;
+ vec3 wind=vec3(-RainSlant.x,0.,-RainSlant.y);
+ vec2 axis=vec2(dot(wind,side),dot(wind,top));
+ axis=dot(axis,axis)>.00001?normalize(axis):vec2(.7,-.714);
+ float tilt=(float((v>>16u)&255u)/255.-.5)*.57;
+ axis=normalize(axis+vec2(-axis.y,axis.x)*tilt);
+ float span=(.012+.014*float(v>>24u)/255.)*min(d,12.);
+ vec2 delta=axis*span*tex.y+vec2(-axis.y,axis.x)*max(.009,1.56*d/Viewport.y)*tex.x;
+ relativePoint=p+delta.x*side+delta.y*top;
+ vec4 clip=ViewProjection*vec4(relativePoint,1.);
+ float edge=max(abs(clip.x),abs(clip.y))/d;
+ strength=lift*fade*(1.-.36*smoothstep(.67,1.1,edge))*smoothstep(.01,.09,site.g);
+ storm=smoothstep(.65,.91,site.g);
+ rainOpacity=mix(.115,.29,wet);
+ axial=clip.w;gl_Position=clip;
+}
 // A column's identity never depends on the number of layers drawn this frame.
 void main(){
  tex=CORNERS[gl_VertexID];impactKind=impactAge=impactSeed=0.0;snow=storm=rainOpacity=0.0;
@@ -40,8 +78,9 @@ void main(){
   }else{
    vec3 right=normalize(InverseView[0].xyz),up=normalize(InverseView[1].xyz);
    if(foam)impactAge=t/.44;
-   centre.y+=.073;
-   vec2 size=vec2(.134,.081);
+   float kick=foam?1.:1.+.54*storm;
+   centre.y+=.073*kick;
+   vec2 size=vec2(.134,.081*kick);
    relativePoint=centre+right*tex.x*size.x+up*tex.y*size.y;
   }
   strength=mix(.78,1.0,life.y)*(1.0-smoothstep(.76*reach,reach,length(centre.xz)));
@@ -53,6 +92,7 @@ void main(){
  int bands=distant?RainBands.y:RainBands.x;
  int column=id/bands,layer=id-column*bands;
  ivec2 local=ivec2(column&15,column>>4),cell=(distant?FarOrigin:GridOrigin)+local;
+ float lift=smoothstep(.48,.94,-InverseView[2].y);
  int slot=(distant?256:0)+(cell.x&15)+((cell.y&15)<<4);
  vec4 surface=texelFetch(Surface,slot);
  uint hash=cellHash(cell);
@@ -65,10 +105,17 @@ void main(){
  storm=smoothstep(.65,.91,amount);
  // Match the CPU's 8/12/16 layer ceilings without shifting existing drops.
  rainOpacity=.415-.055*medium-.015*storm;
+ if(distant)rainOpacity*=1.-.26*storm;
  float layers=8.0+4.0*smoothstep(.35,.70,amount)+4.0*smoothstep(.70,1.0,amount);
  float presence=smoothstep(0.0,1.0,layers-float(layer));
  if(snow>.5)presence=!distant&&layer<2?1.0:0.0;
  float d=length(base+.5);
+ // Minimum separation for any two points in the eye cell and this
+ // 12 m cell. Only reuse slots that can never enter the 80 m fade.
+ if(distant&&lift>.001){
+  vec2 gap=12.*max(abs(vec2(local)-8.)-1.,vec2(0.));
+  if(dot(gap,gap)>6400.){overheadDrop(id,lift);return;}
+ }
  float blend=smoothstep(20.0,28.0,d);
  float range=distant?blend*(1.0-smoothstep(28.0+12.0*medium+8.0*storm,44.0+20.0*medium+16.0*storm,d))
                      :1.0-(snow>.5?smoothstep(20.0,32.0,d):blend);
@@ -131,6 +178,9 @@ void main(){
   float support=mix(1.34,1.02,medium);
   clip.xy+=axis*(max(0.0,support-halfPixels)*2.0*clip.w*tex.x/pixels)/Viewport;
   rainOpacity*=mix(.57,1.0,smoothstep(.05,.66*support,halfPixels));
+  // Fade the radially projected component and its corner fragments while
+  // the upper volume takes over. Keep the original trajectories for snow.
+  rainOpacity*=1.-lift*medium*(.10+.46*smoothstep(.42,.99,max(abs(clip.x),abs(clip.y))/clip.w));
   // Limit angular streak length, particularly when looking into the wind.
   float overhead=smoothstep(.48,.96,abs(InverseView[2].y));
   float depth=max(1.0,-dot(centre,InverseView[2].xyz));
