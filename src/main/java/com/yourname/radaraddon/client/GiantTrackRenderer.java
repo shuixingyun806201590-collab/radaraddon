@@ -1,6 +1,8 @@
 package com.yourname.radaraddon.client;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.Minecraft;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
 import com.yourname.radaraddon.vehicle.wheel.GiantClientIndex;
@@ -42,7 +44,22 @@ public class GiantTrackRenderer<T extends BlockEntity> implements BlockEntityRen
 	private final Map<GiantSprocketBlockEntity, GiantLoopCache> loops = new WeakHashMap<>();
 	private final double[] pt = new double[4], mid = new double[4];
 
+	private final boolean opaque;
+
 	public GiantTrackRenderer(BlockEntityRendererProvider.Context ctx) {
+		// BlockEntityRenderers are reconstructed on resource reload.
+		opaque = !Boolean.getBoolean("radaraddon.disableTrackBackfaces") && originalTexture();
+	}
+
+	private static boolean originalTexture() {
+		try (var in = Minecraft.getInstance().getResourceManager().open(TEX)) {
+			byte[] bytes = in.readNBytes(23442);
+			return bytes.length == 23441 && java.util.HexFormat.of().formatHex(
+					java.security.MessageDigest.getInstance("SHA-256").digest(bytes))
+					.equals("9e8632fb2d1f075009c39eb08f71e5db7384076a10e4c7678193000b5cdf3d7f");
+		} catch (java.io.IOException | java.security.NoSuchAlgorithmException ignored) {
+			return false;
+		}
 	}
 
 	@Override
@@ -52,17 +69,21 @@ public class GiantTrackRenderer<T extends BlockEntity> implements BlockEntityRen
 		BlockState state = be.getBlockState();
 		GiantKind kind = GiantParts.kindOf(state);
 		if (kind == null) return;
-		VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(TEX));
 		if (be instanceof GiantSprocketBlockEntity sp) {
 			if (!sp.isMaster()) return;
 			GiantLayout l = sp.layout();
 			if (l != null) {
-				drawAssembly(level, sp, l, partial, ps, vc, light, overlay);
+				Minecraft mc = Minecraft.getInstance();
+				boolean fast = opaque && RenderSystem.isOnRenderThread() && mc.level == level
+						&& buffers == mc.renderBuffers().bufferSource()
+						&& !ShaderPipelineCompat.packInUse() && !ShaderPipelineCompat.shadowPass();
+				drawAssembly(level, sp, l, partial, ps, buffers.getBuffer(RenderType.entityCutoutNoCull(TEX)), light, overlay, fast);
 				return;
 			}
 		} else if (GiantClientIndex.drawn(be.getBlockPos())) {
 			return;
 		}
+		VertexConsumer vc = buffers.getBuffer(RenderType.entityCutoutNoCull(TEX));
 		BlockPos root = GiantParts.rootOf(be.getBlockPos(), state, kind);
 		Direction f = state.getValue(GiantParts.FACING);
 		double lift = be instanceof GiantRoadBlockEntity rb ? roadLift(rb, partial) : 0.0;
@@ -72,7 +93,7 @@ public class GiantTrackRenderer<T extends BlockEntity> implements BlockEntityRen
 		ps.popPose();
 	}
 
-	private void drawAssembly(Level level, GiantSprocketBlockEntity sp, GiantLayout l, float partial, PoseStack ps, VertexConsumer vc, int light, int overlay) {
+	private void drawAssembly(Level level, GiantSprocketBlockEntity sp, GiantLayout l, float partial, PoseStack ps, VertexConsumer vc, int light, int overlay, boolean fast) {
 		GiantDamage dmg = sp.damage();
 		GiantLoopCache cache = loops.computeIfAbsent(sp, key -> new GiantLoopCache());
 		cache.size(l.size());
@@ -99,7 +120,7 @@ public class GiantTrackRenderer<T extends BlockEntity> implements BlockEntityRen
 			if (under >= 0) partLift = skip[under] ? -GiantGeom.STATIC_COMP * 16.0 : lift[under];   // 悬挂活塞杆跟它下面那只负重轮（没了 = 垂到底）
 			double wear = 1 - dmg.wheelHp(i) / TrackDamage.FULL;
 			double collapse = k == GiantKind.SUSP && dmg.wheelGone(i) ? settle(dmg.lossAge(i, now, partial) / 7) : 0;
-			drawPart(ps, vc, k, l.along[i], l.y[i], belt, partLift, light, overlay, shade(dmg.wheelHp(i)), wear, collapse);
+			drawPart(ps, vc, k, l.along[i], l.y[i], belt, partLift, light, overlay, shade(dmg.wheelHp(i)), wear, collapse, fast);
 		}
 		TrackLoop loop = dmg.state() == TrackDamage.OFF ? null
 				: cache.get(l, lift, skip);
@@ -141,7 +162,7 @@ public class GiantTrackRenderer<T extends BlockEntity> implements BlockEntityRen
 					ps.translate(0.0, y, z);
 					ps.mulPose(Axis.XP.rotation((float) (TrackLoop.linkAngle(mid[2], mid[3]) + bend)));
 				}
-				pad.draw(ps.last(), vc, light, overlay, shade(hp));
+				pad.drawPart(ps.last(), vc, light, overlay, shade(hp), fast && hp > 0);
 				ps.popPose();
 			}
 		}
@@ -170,19 +191,19 @@ public class GiantTrackRenderer<T extends BlockEntity> implements BlockEntityRen
 
 	/** 一件部件（沿履带起点 along、底 y：格，相对画面原点；轮子按履带行驶距离 belt px 转；lift = 负重轮 / 悬挂活塞杆抬高 px）。 */
 	private static void drawPart(PoseStack ps, VertexConsumer vc, GiantKind k, int along, int y, double belt, double lift, int light, int overlay) {
-		drawPart(ps, vc, k, along, y, belt, lift, light, overlay, 255, 0, 0);
+		drawPart(ps, vc, k, along, y, belt, lift, light, overlay, 255, 0, 0, false);
 	}
 
-	private static void drawPart(PoseStack ps, VertexConsumer vc, GiantKind k, int along, int y, double belt, double lift, int light, int overlay, int shade, double wear, double collapse) {
+	private static void drawPart(PoseStack ps, VertexConsumer vc, GiantKind k, int along, int y, double belt, double lift, int light, int overlay, int shade, double wear, double collapse, boolean fast) {
 		if (k == GiantKind.SUSP) {
 			GiantMesh m = GiantMeshes.get(GiantMeshes.SUSP), rod = GiantMeshes.get(GiantMeshes.SUSP_ROD);
 			ps.pushPose();
 			ps.translate(0.0, y * 16.0, along * 16.0);
-			if (m != null) m.draw(ps.last(), vc, light, overlay, shade);
+			if (m != null) m.drawPart(ps.last(), vc, light, overlay, shade, fast);
 			ps.translate(0.0, lift + 6 * collapse - wear, 16.0);
 			if (collapse > 0) ps.mulPose(Axis.XP.rotation((float) (0.32 * collapse)));
 			ps.translate(0.0, 0.0, -16.0);
-			if (rod != null) rod.draw(ps.last(), vc, light, overlay, shade);
+			if (rod != null) rod.drawPart(ps.last(), vc, light, overlay, shade, fast);
 			ps.popPose();
 			return;
 		}
@@ -196,7 +217,7 @@ public class GiantTrackRenderer<T extends BlockEntity> implements BlockEntityRen
 			ps.translate(-32, 0, 0);
 		}
 		ps.mulPose(Axis.XP.rotation((float) (-belt / k.rimR())));
-		m.draw(ps.last(), vc, light, overlay, shade);
+		m.drawPart(ps.last(), vc, light, overlay, shade, fast);
 		ps.popPose();
 	}
 

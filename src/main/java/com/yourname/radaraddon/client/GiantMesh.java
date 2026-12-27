@@ -16,6 +16,7 @@ public final class GiantMesh {
 	final float[] pos, nrm, uv;
 	// Classify wheel quads once, so the two banks can peel off the axle independently.
 	private final byte[] bank;
+	private final GiantBoxMesh boxes;
 
 	private GiantMesh(int quads, float[] pos, float[] nrm, float[] uv) {
 		this.quads = quads;
@@ -31,6 +32,7 @@ public final class GiantMesh {
 			}
 			bank[q] = (byte) (radius2 <= 10 || Math.abs(x / 4 - 32) < 1 ? 0 : x < 128 ? -1 : 1);
 		}
+		boxes = GiantBoxMesh.of(this);
 	}
 
 	static GiantMesh parse(JsonObject root) {
@@ -57,6 +59,14 @@ public final class GiantMesh {
 	/** 同上，GT-1 R1 {@code shade} = 顶点灰度 0..255（受损压暗）。 */
 	void draw(PoseStack.Pose pose, VertexConsumer vc, int light, int overlay, int shade) {
 		drawBank(pose, vc, light, overlay, shade, 2);
+	}
+
+	/** Only assembled, closed pieces in the normal opaque world pass qualify. */
+	void drawPart(PoseStack.Pose pose, VertexConsumer vc, int light, int overlay, int shade, boolean opaque) {
+		if (opaque && boxes != null && boxes.draw(pose.pose(), pose.normal(),
+				com.mojang.blaze3d.systems.RenderSystem.getModelViewMatrix(),
+				com.mojang.blaze3d.systems.RenderSystem.getProjectionMatrix(), vc, light, overlay, shade)) return;
+		draw(pose, vc, light, overlay, shade);
 	}
 
 	void drawBank(PoseStack.Pose pose, VertexConsumer vc, int light, int overlay, int shade, int piece) {

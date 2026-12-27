@@ -329,17 +329,9 @@ public final class CorePlanner {
 		for (int i = 0; i < n; i++) {
 			CoreLeg l = legs[i];
 			double flat = Math.sqrt(Math.max(0.0, l.reachMax * l.reachMax - l.standH * l.standH));
-			double bestOut = l.standOut, best = Double.NEGATIVE_INFINITY;
-			for (int k = 1; k <= 9; k++) {
-				l.standOut = flat * k / 10.0;
-				double score = Math.min(reachAlong(l, 1.0), reachAlong(l, -1.0)) + 0.02 * l.standOut;
-				if (score > best) {
-					best = score;
-					bestOut = l.standOut;
-				}
-			}
-			l.standOut = bestOut;
-			double aep = reachAlong(l, 1.0), pep = reachAlong(l, -1.0);
+			StrideTrial winner = bestStroke(l, flat);
+			l.standOut = winner.out;
+			double aep = winner.a, pep = winner.b;
 			mid[i] = aep >= 0.0 && pep >= 0.0 ? 0.5 * (aep - pep) : 0.0;
 			halfRange[i] = aep >= 0.0 && pep >= 0.0 ? 0.5 * (aep + pep) : 0.0;
 			least = Math.min(least, aep >= 0.0 && pep >= 0.0 ? 0.5 * (aep + pep) : 0.0);
@@ -362,31 +354,49 @@ public final class CorePlanner {
 		vMax = strideMax / TS_MIN;
 	}
 
-	/**
-	 * How far leg {@code l}'s foot goes from its neutral point along the walk ({@code sign} +1: forward, to its AEP; -1:
-	 * back, to its PEP) with the leg in reach and clear of the hull (blocks; -1: not even at the neutral point).
-	 */
-	private double reachAlong(CoreLeg l, double sign) {
-		double[] nb = l.neutral();
-		if (!reachClear(l, nb)) {
-			return -1.0;
+	private StrideTrial bestStroke(CoreLeg l, double flat) {
+		// Search all nine stances one bisection level at a time. A short stroke can be
+		// discarded as soon as its upper bound loses to a known feasible stroke.
+		StrideTrial[] trials = new StrideTrial[9];
+		for (int k = 0; k < trials.length; k++) {
+			l.standOut = flat * (k + 1) / 10.0;
+			trials[k] = new StrideTrial(l.standOut, l.neutral());
 		}
-		double lo = 0.0, hi = 4.0;
+		StrideTrial winner = null;
+		double best = Double.NEGATIVE_INFINITY;
 		for (int it = 0; it < 24; it++) {
-			double t = 0.5 * (lo + hi);
-			// every point on the way is clear (the stroke passes through them all)
-			boolean ok = true;
-			for (int k = 1; k <= 4 && ok; k++) {
-				double u = sign * t * k / 4.0;
-				ok = reachClear(l, new double[] {nb[0] + dirB[0] * u, nb[1], nb[2] + dirB[2] * u});
-			}
-			if (ok) {
-				lo = t;
-			} else {
-				hi = t;
+			for (StrideTrial trial : trials) {
+				if (trial.upper() < best) continue;
+				l.standOut = trial.out;
+				if (it == 0 && !reachClear(l, trial.neutral)) {
+					trial.a = trial.b = trial.aHi = trial.bHi = -1.0;
+				} else if (trial.a >= 0.0) {
+					double a = (trial.a + trial.aHi) * 0.5;
+					if (strokeClear(l, trial.neutral, a)) trial.a = a;
+					else trial.aHi = a;
+					if (trial.upper() < best) continue;
+					double b = (trial.b + trial.bHi) * 0.5;
+					if (strokeClear(l, trial.neutral, -b)) trial.b = b;
+					else trial.bHi = b;
+				}
+				double score = trial.lower();
+				// Equal final scores retain the original scan order (smaller offset first).
+				if (winner == null || score > best || score == best && trial.out < winner.out) {
+					best = score;
+					winner = trial;
+				}
 			}
 		}
-		return lo;
+		return winner;
+	}
+
+	private boolean strokeClear(CoreLeg leg, double[] nb, double distance) {
+		// Try the endpoint first: an unreachable endpoint rejects the stroke on its own.
+		for (int k = 4; k >= 1; k--) {
+			double u = distance * k / 4.0;
+			if (!reachClear(leg, new double[] {nb[0] + dirB[0] * u, nb[1], nb[2] + dirB[2] * u})) return false;
+		}
+		return true;
 	}
 
 	/** Leg {@code i}'s stance centre (body frame): its neutral point moved along the walk midway between AEP and PEP. */
@@ -406,7 +416,7 @@ public final class CorePlanner {
 		double[][] at = {{0, 0, 0}, {0, WORK_TOL, 0}, {0, -WORK_TOL, 0}, {ax * WORK_TOL, 0, az * WORK_TOL}, {-ax * WORK_TOL, 0, -az * WORK_TOL}};
 		for (double[] d : at) {
 			CorePose p = l.solve(new double[] {tb[0] + d[0], tb[1] + d[1], tb[2] + d[2]});
-			if (p.miss > 2.0 * CoreLeg.REACH_TOL || CoreClip.hull(p.points, l.radius, hullBoxes, l.hip, socketRadius(l)) > CLIP_OK) {
+			if (p.miss > 2.0 * CoreLeg.REACH_TOL || CoreClip.clipsHull(p.points, l.radius, hullBoxes, l.hip, socketRadius(l), CLIP_OK)) {
 				return false;
 			}
 		}
@@ -1301,7 +1311,7 @@ public final class CorePlanner {
 		if (p.miss > 2.0 * CoreLeg.REACH_TOL) {
 			return false;
 		}
-		if (CoreClip.hull(p.points, l.radius, hullBoxes, l.hip, socketRadius(l)) > CLIP_OK) {
+		if (CoreClip.clipsHull(p.points, l.radius, hullBoxes, l.hip, socketRadius(l), CLIP_OK)) {
 			return false;
 		}
 		double[][] wp = new double[p.points.length][];

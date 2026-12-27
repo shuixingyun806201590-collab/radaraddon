@@ -18,17 +18,30 @@ public final class CoreClip {
 	 * are not checked.
 	 */
 	public static double hull(double[][] pts, double r, double[][] boxes, double[] skip, double skipR) {
+		return hullDepth(pts, r, boxes, skip, skipR, Double.POSITIVE_INFINITY);
+	}
+
+	static boolean clipsHull(double[][] pts, double r, double[][] boxes, double[] skip, double skipR, double limit) {
+		return hullDepth(pts, r, boxes, skip, skipR, limit) > limit;
+	}
+
+	private static double hullDepth(double[][] pts, double r, double[][] boxes, double[] skip, double skipR, double limit) {
 		double worst = 0.0;
 		for (int s = 0; s + 1 < pts.length; s++) {
 			double[] a = pts[s], b = pts[s + 1];
 			int k = Math.max(2, (int) Math.ceil(dist(a, b) * SAMPLE) + 1);
-			for (int i = 0; i < k; i++) {
-				double u = i / (double) (k - 1);
-				double x = a[0] + (b[0] - a[0]) * u, y = a[1] + (b[1] - a[1]) * u, z = a[2] + (b[2] - a[2]) * u;
-				if (skip != null && sq(x - skip[0]) + sq(y - skip[1]) + sq(z - skip[2]) < skipR * skipR) {
-					continue;
-				}
-				for (double[] bx : boxes) {
+			double vx = b[0] - a[0], vy = b[1] - a[1], vz = b[2] - a[2];
+			// The interpolated endpoints bound every sample, including at large shipyard coordinates.
+			// Reject whole boxes before looping over the original points. Keep the exact depth test.
+			double x0 = Math.min(a[0], a[0] + vx) - r, x1 = Math.max(a[0], a[0] + vx) + r;
+			double y0 = Math.min(a[1], a[1] + vy) - r, y1 = Math.max(a[1], a[1] + vy) + r;
+			double z0 = Math.min(a[2], a[2] + vz) - r, z1 = Math.max(a[2], a[2] + vz) + r;
+			for (double[] bx : boxes) {
+				if (bx[0] > x1 || bx[3] < x0 || bx[1] > y1 || bx[4] < y0 || bx[2] > z1 || bx[5] < z0) continue;
+				for (int i = 0; i < k; i++) {
+					double u = i / (double) (k - 1);
+					double x = a[0] + vx * u, y = a[1] + vy * u, z = a[2] + vz * u;
+					if (skip != null && sq(x - skip[0]) + sq(y - skip[1]) + sq(z - skip[2]) < skipR * skipR) continue;
 					double dx = Math.max(Math.max(bx[0] - x, 0.0), x - bx[3]);
 					double dy = Math.max(Math.max(bx[1] - y, 0.0), y - bx[4]);
 					double dz = Math.max(Math.max(bx[2] - z, 0.0), z - bx[5]);
@@ -36,6 +49,7 @@ public final class CoreClip {
 					double in = d > 0.0 ? r - d : r + Math.min(Math.min(Math.min(x - bx[0], bx[3] - x), Math.min(y - bx[1], bx[4] - y)),
 							Math.min(z - bx[2], bx[5] - z));
 					worst = Math.max(worst, in);
+					if (worst > limit) return worst;
 				}
 			}
 		}

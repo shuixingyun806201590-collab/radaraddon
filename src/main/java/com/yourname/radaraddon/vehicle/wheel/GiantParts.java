@@ -115,13 +115,23 @@ public final class GiantParts {
 	static void onRemove(Block block, GiantKind k, BlockState state, Level level, BlockPos pos, BlockState newState) {
 		if (state.is(newState.getBlock()) || level.isClientSide) return;
 		EPOCH.incrementAndGet();
-		// 其余部件下一 tick 自检（装配搬方块时整组同一 tick 搬完，不会被拆散）
+		// TAOV 回池逐格清空。只略过本 tick 确实已安排自检的兄弟格，缺格、跨区块和重装仍按原规则判断。
 		Direction f = state.getValue(FACING);
 		BlockPos root = rootOf(pos, state, k);
-		for (int i = 0; i < k.parts(); i++) {
+		GiantRemovalChecks checks = level instanceof ServerLevel ? GiantRemovalChecks.current(level, level.getGameTime()) : null;
+		long candidates = GiantRemovalChecks.siblings(k.parts(), state.getValue(PART));
+		if (checks != null) candidates &= ~checks.covered(root.asLong(), block, f);
+		long added = 0;
+		for (; candidates != 0; candidates &= candidates - 1) {
+			int i = Long.numberOfTrailingZeros(candidates);
 			BlockPos p = partPos(root, f, k, i);
-			if (!p.equals(pos) && level.isLoaded(p) && isPart(level, p, block, f, i)) level.scheduleTick(p, block, 2);
+			if (!level.isLoaded(p) || !isPart(level, p, block, f, i)) continue;
+			// 旧检查可能在本 tick 已到期，不把它记为新安排的两 tick 检查。
+			if (checks != null && level.getBlockTicks().hasScheduledTick(p, block)) continue;
+			level.scheduleTick(p, block, 2);
+			added |= 1L << i;
 		}
+		if (checks != null && added != 0) checks.mark(root.asLong(), block, f, added);
 	}
 
 	static void tick(Block block, GiantKind k, BlockState state, ServerLevel level, BlockPos pos) {
