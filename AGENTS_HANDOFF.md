@@ -4,7 +4,7 @@
 
 ## 活跃任务
 
-- **director1227 · [原生联验](docs/ai/tasks/2026-12-27-director-native.md)** integrate-director-20261227@c1c79d4f4360 含 425c27416dbe，混合双机、S50 机枪与步态、原生断件和殉爆回放。TK-017 air02、ground05，正式包 SHA256 前缀 8BEDBDAD。待海猴覆盖。
+- **director1227 · [原生联验](docs/ai/tasks/2026-12-27-director-native.md)** integrate-director-20261227@c1c79d4f4360 含 425c27416dbe，混合双机、S50 机枪与步态、原生断件和殉爆回放。TK-017 air02、ground05 通过。10:35 仅海猴已装 8BEDBDAD，146/146，已通知合线。
 - **rivers · [分层雨幕与水纹](docs/ai/tasks/2026-12-27-rainveil.md)**　integrate-rainveil-20261227@425c27416dbe，已推登记并安装海猴。TK-017 六机位和双时钟审计通过，已通知合线。区外远景海面拼接另查。
 - **nuke1226 · 辐射氛围精修**　integrate-fallout-ground-20261227，近场云雾、FalloutSky、NukeFalloutClient 与世界滤镜 adb349c6e98e 随 425c27416dbe 已装。雨幕与贴地尘霾共同复核通过。
 
