@@ -16,6 +16,7 @@ import com.yourname.radaraddon.dhground.DhGroundTile;
 import com.yourname.radaraddon.dhground.DhGroundTruthApply;
 import com.yourname.radaraddon.dhground.client.cloud.CumulusRenderer;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
@@ -145,14 +146,15 @@ public final class DhGroundMesh {
 	 * could not keep up, the coarser tile it replaces was dropped already: void between the real chunks and the mesh).
 	 */
 	private static LongOpenHashSet split = new LongOpenHashSet();
-	private static Set<Long> drawn = new HashSet<>();
+	// Render-thread membership probes must not box every parent/child. The cover
+	// worker freezes its original traversal order so part submission does not change.
+	private static LongLinkedOpenHashSet drawn = new LongLinkedOpenHashSet();
 	private static volatile DhGroundColourDemand colourDemand=new DhGroundColourDemand(Set.of(),Set.of());
 	private static final boolean CANCEL_COLOUR=!Boolean.getBoolean("radar.farmesh.opt.noCancelColour");
 	private static final int[] CANCELLED_COLOUR=new int[0];
 	private static long cancelledColours;
 	/** The tiles in each tier's buffer on the GPU now (DhGroundCover: a tile leaves only once its place is live in others). */
-	@SuppressWarnings("unchecked")
-	private static final Set<Long>[] LIVE_KEYS = new Set[DhGroundTile.TIERS];
+	private static final LongOpenHashSet[] LIVE_KEYS = new LongOpenHashSet[DhGroundTile.TIERS];
 	/** Each tier's parts drawn now, and those of its next build going up (swapped in once all are up: no part old, part new). */
 	@SuppressWarnings("unchecked")
 	private static final java.util.List<DhGroundMeshPart>[] LIVE = new java.util.List[DhGroundTile.TIERS], STAGING = new java.util.List[DhGroundTile.TIERS];
@@ -352,7 +354,7 @@ public final class DhGroundMesh {
 		for (Iterator<Map.Entry<Long, DhGroundTile>> it = HAVE.entrySet().iterator(); it.hasNext(); ) {
 			Map.Entry<Long, DhGroundTile> e = it.next();
 			long key = e.getKey();
-			if (now.contains(key) || above.contains(key) || drawn.contains(e.getKey())) continue;
+			if (now.contains(key) || above.contains(key) || drawn.contains(key)) continue;
 			pruned++;
 			REQUEST_HAVE.remove(key);
 			CAME.remove(e.getKey());
@@ -360,8 +362,8 @@ public final class DhGroundMesh {
 			// (Fable 11-24, "same input, same picture": a tile still in its tier's buffer on the GPU keeps its colour block until
 			// that buffer is replaced; given back at once, the block went to another tile and the old buffer drew this place in
 			// that tile's colours till the swap, a near tile showing one of two looks by when the picture was taken)
-			Set<Long> inLive = LIVE_KEYS[DhGroundTile.keyTier(key)];
-			if (inLive != null && inLive.contains(e.getKey())) RELEASE_LATER.add(e.getKey());
+			LongOpenHashSet inLive = LIVE_KEYS[DhGroundTile.keyTier(key)];
+			if (inLive != null && inLive.contains(key)) RELEASE_LATER.add(e.getKey());
 			else DhGroundMeshColours.release(e.getKey());
 			DIRTY[DhGroundTile.keyTier(key)] = true;
 			it.remove();
@@ -663,31 +665,36 @@ public final class DhGroundMesh {
 			if(CANCEL_COLOUR && (!colourDemand.needs(t.key()) || !java.util.Objects.equals(COLOURING.get(t.key()),r[4]))) {
 				TO_PUT.poll(); COLOURING.remove(t.key(),(Long)r[4]); cancelledColours++; continue;
 			}
-			boolean make = !DhGroundMeshColours.ready(t.tier);
-			if (make && texturesMade) return false;
-			TO_PUT.poll();
 			long key = t.key();
-			COLOURING.remove(key, (Long) r[4]);
 			int[] px = (int[]) r[1];
-			if (px == null) {
-				// (failed: asked again in time, ASKED has it no more)
-				colourFailed++;
-				continue;
-			}
-			if (!wanted.contains(key) && !split.contains(key)) {
-				lateDropped++;
+			if (px == null || (!wanted.contains(key) && !split.contains(key))) {
+				TO_PUT.poll();
+				COLOURING.remove(key, (Long) r[4]);
+				if (px == null) colourFailed++;
+				else lateDropped++;
 				continue;
 			}
 			DhGroundTile borrowed = (DhGroundTile) r[8], current = HAVE.get(key);
 			if (borrowed != current && !DhGroundMeshTruthLay.same(borrowed, current)) {
-				// Truth changed while colours ran, possibly L0 -> newer L0. Rebase the ORIGINAL packet on the worker:
-				// t already contains borrowed old L0 and must not masquerade as a new equal-priority observation.
-				// Equal samples do not requeue merely because another immutable object was published.
+				// Truth changed while colours ran. Only rebase the original packet;
+				// borrowed L0 must not masquerade as a new observation.
+				TO_PUT.poll();
+				COLOURING.remove(key, (Long) r[4]);
 				queueColour((DhGroundTile) r[7]);
 				continue;
 			}
+			// Do not allocate a pair for failed, stale or out-of-view jobs. Leave
+			// both queue position and token intact while preparing a cold tier.
+			if (System.nanoTime() >= laneDeadline) return false;
+			if (!DhGroundMeshColours.ready(t.tier)) {
+				if (texturesMade) return false;
+				texturesMade = true;
+				if (!DhGroundMeshColours.prepareOne(t.tier)) return false;
+				if (System.nanoTime() >= laneDeadline) return false;
+			}
+			TO_PUT.poll();
+			COLOURING.remove(key, (Long) r[4]);
 			long s0 = System.nanoTime();
-			texturesMade |= make;
 			RELEASE_LATER.remove(key);
 			DhGroundMeshColours.put(t, px, low() && t.tier <= from + 2, HAVE::containsKey);
 			// (meshBatchUpload off: put() sent it at once; its bytes counted here, flush() at the frame's end has none left)
@@ -783,7 +790,7 @@ public final class DhGroundMesh {
 
 	/** Is tile k in its tier's buffer on the GPU now? */
 	private static boolean live(long k) {
-		Set<Long> in = LIVE_KEYS[DhGroundTile.keyTier(k)];
+		LongOpenHashSet in = LIVE_KEYS[DhGroundTile.keyTier(k)];
 		return in != null && in.contains(k);
 	}
 
@@ -1539,8 +1546,7 @@ public final class DhGroundMesh {
 			// in-flight job. Keep the current live coverage on worker failure.
 			if ((Integer) done[1] == generation) {
 				coverBusy = false;
-				@SuppressWarnings("unchecked")
-				Set<Long> d = (Set<Long>) done[0];
+				LongLinkedOpenHashSet d = (LongLinkedOpenHashSet) done[0];
 				if (d != null) {
 					int changedTiers = (Integer) done[3];
 					for (int tier = 0; tier < DhGroundTile.TIERS; tier++) {
@@ -1558,7 +1564,7 @@ public final class DhGroundMesh {
 			lastRedraw = System.nanoTime();
 			long r0 = System.nanoTime();
 			Set<Long> had = HAVE.keySet(), w = wanted, sp = split, before = drawn;
-			Set<Long>[] live = LIVE_KEYS.clone();
+			LongOpenHashSet[] live = LIVE_KEYS.clone();
 			int tp = top, g = generation;
 			coverBusy = true;
 			if (coverer == null) coverer = java.util.concurrent.Executors.newSingleThreadExecutor(r -> {
@@ -1571,13 +1577,13 @@ public final class DhGroundMesh {
 			coverer.execute(() -> {
 				if (g != generation) return;
 				long c0 = System.nanoTime();
-				Set<Long> d = null;
+				LongLinkedOpenHashSet d = null;
 				int changedTiers = 0;
 				try {
-					d = com.yourname.radaraddon.dhground.DhGroundCover.drawn(w, sp, had::contains, before, k -> {
-						Set<Long> in = live[DhGroundTile.keyTier(k)];
+					d = new LongLinkedOpenHashSet(com.yourname.radaraddon.dhground.DhGroundCover.drawn(w, sp, had::contains, before, k -> {
+						LongOpenHashSet in = live[DhGroundTile.keyTier(k)];
 						return in != null && in.contains(k);
-					}, tp);
+					}, tp));
 					changedTiers = com.yourname.radaraddon.dhground.DhGroundCover.changedTiers(before, d);
 				} catch (RuntimeException ex) {
 					d = null;
@@ -1906,7 +1912,7 @@ public final class DhGroundMesh {
                 groups.computeIfAbsent(group, k -> new java.util.ArrayList<>()).add(tile);
 				byKey.put(tile.key(), tile);
 			}
-			Set<Long> keys = new HashSet<>(byKey.keySet());
+			LongOpenHashSet keys = new LongOpenHashSet(byKey.keySet());
 			DhGroundMeshBand band = band(t, w, fromNow, topNow, lowNow, detailNow, cells);
 			int parts = Math.max(1, groups.size());
 			double[] origin = {ox, oy, oz};
@@ -2083,6 +2089,7 @@ public final class DhGroundMesh {
 		budget = Math.min(budget, FRAME_BUDGET.uploadAllowance());
 		putThisFrame = 0;
 		colourNsThisFrame = 0;
+		DhGroundMeshColours.beginUploads(budget);
 		// Keep colour atlas publication atomic; reserve time rather than leaving stale GPU texels.
 		long laneBudget=FLUSH_RESERVE ? DhGroundUploadPacer.laneBudget(budget,flushEstimateNs) : budget;
 		// Shared across all lane calls this frame, not restarted each put.
@@ -2101,8 +2108,8 @@ public final class DhGroundMesh {
 					misses++;
 					continue;
 				}
-				boolean did = lane == 0 ? putThisFrame < 8 && colourTimed() :
-						lane == 1 ? uploadTimed() : lane == 2 ? DhGroundMeshTruth.colourStep() :
+				boolean did = lane == 0 ? DhGroundMeshColours.canPut() && colourTimed() :
+						lane == 1 ? uploadTimed() : lane == 2 ? DhGroundMeshColours.canPut() && DhGroundMeshTruth.colourStep() :
 						DhGroundObjectClient.uploadStep();
 				misses = did ? 0 : misses + 1;
 			}
@@ -2133,6 +2140,7 @@ public final class DhGroundMesh {
 		long d = System.nanoTime() - t0;
 		DhGroundFrameClock.sub(DhGroundFrameClock.COLOURS, d);
 		colourNsThisFrame += d;
+		DhGroundMeshColours.queueTime(d);
 		return r;
 	}
 
@@ -2328,8 +2336,7 @@ public final class DhGroundMesh {
 				for(DhGroundMeshPart p:up) index.put(p.group,p);
 				LIVE_GROUPS[t]=index;
 				STAGING[t] = null;
-				@SuppressWarnings("unchecked")
-				Set<Long> nowLive = (Set<Long>) r[8];
+				LongOpenHashSet nowLive = (LongOpenHashSet) r[8];
 				long seen = System.nanoTime();
 				for (long k : nowLive) {
 					Long came = CAME.remove(k);
@@ -2410,7 +2417,10 @@ public final class DhGroundMesh {
 				// (finer ones there from a merge: as sharp)
 				if (!drawn.contains(k)) {
 					boolean finer = false;
-					for (int c = 0; c < 4 && t > 0 && !finer; c++) finer = drawn.contains(DhGroundTile.child(k, c)) && live(DhGroundTile.child(k, c));
+					for (int c = 0; c < 4 && t > 0 && !finer; c++) {
+						long child = DhGroundTile.child(k, c);
+						finer = drawn.contains(child) && live(child);
+					}
 					if (finer) up = 0;
 				}
 				if (up < 0) continue;
@@ -2487,7 +2497,7 @@ public final class DhGroundMesh {
 		BASE.clear();
 		RINGS.invalidate(); ringPlan = null; ringReuseHits = 0; ringCells = 0; prunePending = true;
 		colourDemand=new DhGroundColourDemand(Set.of(),Set.of()); cancelledColours=0;
-		drawn = new HashSet<>();
+		drawn = new LongLinkedOpenHashSet();
 		EVER_ASKED.clear();
 		FIRST_LIVE.clear();
 		ABSENT_LIVE.clear();

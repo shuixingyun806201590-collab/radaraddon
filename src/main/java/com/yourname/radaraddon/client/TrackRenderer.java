@@ -50,6 +50,28 @@ import software.bernie.geckolib.renderer.GeoBlockRenderer;
 public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
     private final TrackBones scratchBones = TrackBones.scratch();
     private long traceStart;
+    private TrackPlateCache plates;
+    private long leadShip;
+
+    /** Render-thread snapshots only. Cumulative, read by the benchmark into caller-owned storage. */
+    public static void trackStats(long[] out) {
+        out[0] = TrackPlateCache.rows;
+        out[1] = TrackPlateCache.layoutNs;
+        out[2] = TrackPlateCache.layouts;
+        out[3] = TrackPlateCache.layoutHits;
+        out[4] = TrackPlateCache.meshBuilds;
+        out[5] = TrackPlateCache.admitted;
+        out[6] = TrackPlateCache.denied;
+        out[7] = TrackPlateCache.leafHits;
+        out[8] = TrackPlateCache.leafUpdates;
+        out[9] = TrackPlateCache.drawNs;
+        out[10] = TrackPlateCache.links;
+        out[11] = TrackPlateCache.solves;
+        out[12] = TrackPlateCache.exactSolves;
+        out[13] = TrackPlateCache.farRows;
+        out[14] = TrackPlateCache.meshNs;
+    }
+
 	/** 本帧要画的履带板（排尾格的 preRender 填，renderRecursively 用；渲染线程单线程）。 */
 	private int linkCount;
 	/** TR-5 本帧这一排由断带链条画（{@link TrackUnwindView}）。 */
@@ -100,7 +122,7 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 			int keep = bone == link && n == 4 && cubes.get(0).size().x() >= 8 ? 1 :
 					(("road".equals(name) || "idler".equals(name)) && n == 15
 					 || "sprocket".equals(name) && (n == 31 || n == 39)) ? 8 : n;
-			result = keep == n ? mesh(bone) : new TrackRigidMesh(cubes.subList(0, keep), true);
+			result = keep == n ? mesh(bone) : build(cubes.subList(0, keep), true);
 			if (result != null) distant.put(bone, result);
 			return result;
 		}
@@ -115,6 +137,13 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 				return java.util.HexFormat.of().formatHex(digest).equals("01aae62ad74f9951351fd9eb581a844df8cb3c4085f897f34f225f3f085abdb5");
 			} catch (java.io.IOException | java.security.NoSuchAlgorithmException ignored) { return false; }
 		}
+		private static TrackRigidMesh build(java.util.List<GeoCube> cubes, boolean opaque) {
+			long start = System.nanoTime();
+			TrackRigidMesh result = new TrackRigidMesh(cubes, opaque);
+			TrackPlateCache.meshBuilds++;
+			TrackPlateCache.meshNs += System.nanoTime() - start;
+			return result;
+		}
 		TrackRigidMesh mesh(GeoBone bone) {
 			if (!meshes.containsKey(bone)) {
 				for (GeoCube cube : bone.getCubes()) {
@@ -123,7 +152,7 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 						return null;
 					}
 				}
-				meshes.put(bone, new TrackRigidMesh(bone.getCubes(), opaque));
+				meshes.put(bone, build(bone.getCubes(), opaque));
 			}
 			return meshes.get(bone);
 		}
@@ -145,10 +174,13 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 			@Nullable MultiBufferSource bufferSource, @Nullable VertexConsumer buffer, boolean isReRender,
 			float partialTick, int packedLight, int packedOverlay, float red, float green, float blue, float alpha) {
 		traceStart = com.yourname.radaraddon.debug.CombatPerfProbe.start();
-        if (traceStart != 0 && !isReRender && be.isLeader()
+        plates = null;
+        leadShip = -1;
+        if (!isReRender && be.isLeader()
                 && com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(be.getLevel())) {
             Object ship = com.yourname.radaraddon.vs2.VsPhysics.shipAt(be.getLevel(), be.getBlockPos());
-            com.yourname.radaraddon.debug.CombatPerfProbe.trackHull(com.yourname.radaraddon.vs2.VsPhysics.shipId(ship));
+            leadShip = com.yourname.radaraddon.vs2.VsPhysics.shipId(ship);
+            if (traceStart != 0) com.yourname.radaraddon.debug.CombatPerfProbe.trackHull(leadShip);
         }
         BlockState s = be.getBlockState();
 		boolean front = s.hasProperty(TrackBlock.FRONT) && s.getValue(TrackBlock.FRONT);
@@ -201,7 +233,16 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 		for (int i = 0; i < TrackBones.NAMES.length; i++)
 			apply(current == null ? model.getBone(TrackBones.NAMES[i]).orElse(null) : current.bones[i], b, i);
 		stubBone = b.stub < 0 ? null : TrackBones.NAMES[b.stub];
-		linkCount = isReRender ? linkCount : (be.isLeader() ? layoutLoop(be, partialTick, packedLight) : 0);
+		if (!isReRender) {
+			linkCount=0;
+			if (be.isLeader()) {
+				long started = traceStart!=0 ? System.nanoTime() : 0L;
+				linkCount=layoutLoop(be,partialTick,packedLight);
+				TrackPlateCache.rows++;
+				if (farRow) TrackPlateCache.farRows++;
+				if (started!=0) TrackPlateCache.layoutNs += System.nanoTime()-started;
+			}
+		}
 		bone(current == null ? model.getBone("link").orElse(null) : current.link, 0.0, 0.0, 0.0, linkCount == 0);
 		super.preRender(poseStack, be, model, bufferSource, buffer, isReRender, partialTick,
 				packedLight, packedOverlay, red, green, blue, alpha);
@@ -295,6 +336,7 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 		// WP-1 P2 完好的履带：环带按 tick 求解（上一 tick 的 A、这一 tick 的 B），每帧各摆板再按 partialTick 插值；一 tick 内减震变太多
 		// （TrackLoopCache.exact）或断带（下面 TrackUnwindView / 塌带路径不变）仍每帧精确求
 		TrackLoopCache cache = breakCell < 0 ? be.loopCache() : null;
+		int solvesBefore = cache == null ? 0 : cache.solves();
 		boolean blend = false, exact = cache == null;
 		if (cache != null) {
 			cache.setOpts(opts);
@@ -305,6 +347,8 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 		}
 		TrackLoop loop = !exact ? cache.b() : cache != null ? cache.solveExact(kind, us, lyF, dzF, lyR, dzR, liftF, liftR, lost, goneF, goneR)
 				: TrackLoop.of(kind, us, lyF, dzF, lyR, dzR, liftF, liftR, lost, goneF, goneR, opts);
+		if (cache!=null) TrackPlateCache.solves += cache.solves()-solvesBefore;
+		if (exact) TrackPlateCache.exactSolves++;
 		if (loop == null) return 0;
 		// 画环带用的各格减震：缓存的 B 是 partial 1 的输入，其余是本帧的
 		double[] usLoop = exact ? us : usB;
@@ -345,7 +389,9 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 		double phase = be.renderPhase(partial);
 		double dist = TrackPlates.distance(loop, count, phase);
 		boolean il = interleave(be.getBlockState());
-		loop.links(dist, count, linkY, linkZ, linkRot, il);
+		if (current != null && live && leadShip>0 && breakCell<0 && !exact)
+			plates=TrackPlateCache.row(be,leadShip,MunitionFrameClock.frameNanos(),count);
+		TrackPlateCache.layout(plates,loop,dist,count,linkY,linkZ,linkRot,il);
 		// TR-5 B 上段松紧（TrackChain）：整条完好时按驱动张力下垂 / 绷直、高速抖；断带 / 诱导轮坏走下面 TR-4 的塌带
 		if (breakCell < 0 && !idlerDead) TrackChainClient.apply(be, loop, usLoop, dist, count, linkY, linkZ, linkRot, partial);
 		if (blend) {
@@ -500,6 +546,13 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 	/** Same transform order as GeckoLib prepMatrixForBone, without pushPose or per-axis allocations. */
 	private void drawLeaf(PoseStack parent, GeoBone bone, TrackRigidMesh mesh, VertexConsumer out, int light, int overlay,
 			float r, float g, float b, float alpha) {
+		leafPose(parent,bone);
+		mesh.draw(leaf.last(), out, light, overlay, r, g, b, alpha,
+				perspectiveCull ? RenderSystem.getModelViewMatrix() : null,
+				perspectiveCull ? RenderSystem.getProjectionMatrix() : null);
+	}
+
+	private void leafPose(PoseStack parent, GeoBone bone) {
 		leaf.last().pose().set(parent.last().pose());
 		leaf.last().normal().set(parent.last().normal());
 		RenderUtils.translateMatrixToBone(leaf, bone);
@@ -510,9 +563,6 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 		if (bone.getScaleX() != 1f || bone.getScaleY() != 1f || bone.getScaleZ() != 1f)
 			leaf.scale(bone.getScaleX(), bone.getScaleY(), bone.getScaleZ());
 		RenderUtils.translateAwayFromPivotPoint(leaf, bone);
-		mesh.draw(leaf.last(), out, light, overlay, r, g, b, alpha,
-				perspectiveCull ? RenderSystem.getModelViewMatrix() : null,
-				perspectiveCull ? RenderSystem.getProjectionMatrix() : null);
 	}
 
 	/** 排尾格：唯一的 {@code link} 骨骼沿环带画 {@link #linkCount} 次；其余骨骼照常。 */
@@ -536,6 +586,13 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 					packedOverlay, red * s, green * s, blue * s, alpha);
 			return;
 		}
+		long start=traceStart!=0 ? System.nanoTime() : 0L;
+		var view=perspectiveCull ? RenderSystem.getModelViewMatrix() : null;
+		var projection=perspectiveCull ? RenderSystem.getProjectionMatrix() : null;
+		boolean replay = plates!=null && mesh!=null && !isReRender && !unwindDrawn && alpha==1f
+				&& bone.getRotZ()==0f && bone.getScaleX()==1f && bone.getScaleY()==1f && bone.getScaleZ()==1f
+				&& plates.prepare(poseStack.last(),mesh,view,projection,bone.getPivotX(),bone.getPivotY(),bone.getPivotZ());
+		TrackPlateCache.links+=linkCount;
 		for (int k = 0; k < linkCount; k++) {
 			// TR-5 断带链条由 TrackUnwindView 摆（铺下的板有横向偏移 / 走向）
 			if (unwindDrawn) unwindView.pose(bone, k);
@@ -550,10 +607,19 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 			bone.setHidden(false);
 			float s = unwindDrawn ? unwindView.shade(k) : linkShade[k];
 			int light = unwindDrawn ? unwindView.light(k) : linkLight[k];
-			if (mesh != null) drawLeaf(poseStack, bone, mesh, buffer, light, packedOverlay, red*s, green*s, blue*s, alpha);
+			if (replay && plates.hit(k,bone.getPosY(),bone.getPosZ(),bone.getRotX())) {
+				mesh.replay(buffer,light,packedOverlay,red*s,green*s,blue*s,alpha,plates.data(),plates.offset(k),plates.faces(k));
+				TrackPlateCache.leafHits++;
+			} else if (replay && plates.begin(k,bone.getPosY(),bone.getPosZ(),bone.getRotX())) {
+				leafPose(poseStack,bone);
+				plates.finish(k,mesh.capture(leaf.last(),buffer,light,packedOverlay,red*s,green*s,blue*s,alpha,
+						view,projection,plates.data(),plates.offset(k)));
+				TrackPlateCache.leafUpdates++;
+			} else if (mesh != null) drawLeaf(poseStack, bone, mesh, buffer, light, packedOverlay, red*s, green*s, blue*s, alpha);
 			else super.renderRecursively(poseStack, be, bone, renderType, bufferSource, buffer, isReRender, partialTick,
 					light, packedOverlay, red * s, green * s, blue * s, alpha);
 		}
+		if (start!=0) TrackPlateCache.drawNs+=System.nanoTime()-start;
 		bone.setPosX(0f);
 		bone.setRotY(0f);
 	}

@@ -106,11 +106,14 @@ def extras(c):
             result[f'{key} 均值 ({unit})'] = fmean(c[key]) / scale
     if 'map_tick_alloc_bytes' in c:
         result['map_tick_alloc_bytes 合计 (MB)'] = math.fsum(c['map_tick_alloc_bytes']) / 1e6
+    # FlightTraceGc emits -1 when the JVM has no split cycle/pause beans.
+    # Preserve missing data rather than reporting negative or zero-duration GC.
     if 'gc_cycle_n' in c:
-        result['GC cycle / s'] = math.fsum(c['gc_cycle_n']) / duration
+        result['GC cycle / s'] = (math.fsum(c['gc_cycle_n']) / duration
+                                  if min(c['gc_cycle_n']) >= 0 else None)
     for k in ('gc_cycle_ms', 'gc_pause_ms'):
         if k in c:
-            result[k + ' 合计 (ms)'] = int(sum(c[k]))
+            result[k + ' 合计 (ms)'] = int(sum(c[k])) if min(c[k]) >= 0 else None
     return result
 
 
