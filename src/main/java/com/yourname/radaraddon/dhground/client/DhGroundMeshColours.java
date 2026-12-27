@@ -627,6 +627,7 @@ public final class DhGroundMeshColours {
 			int dx = d == 0 ? 1 : d == 1 ? -1 : 0, dz = d == 2 ? 1 : d == 3 ? -1 : 0;
 			Integer ns = SLOT.get(DhGroundTile.key(t.tier, t.tx + dx, t.tz + dz));
 			int nx0 = ns == null ? 0 : ns % PER * PITCH + B, nz0 = ns == null ? 0 : ns / PER * PITCH + B;
+			boolean changed = false;
 			for (int j = 0; j < side; j++) {
 				for (int k = 0; k < B; k++) {
 					// (along the edge j; across it k: our border texel, the neighbour's sample for it, theirs, ours for it)
@@ -635,17 +636,24 @@ public final class DhGroundMeshColours {
 						int nsx = dx > 0 ? k : side - B + k, nbx = dx > 0 ? nx0 - B + k : nx0 + side + k;
 						int own = img.getPixelRGBA(x0 + osx, z0 + j);
 						img.setPixelRGBA(obx, z0 + j, ns == null ? img.getPixelRGBA(dx > 0 ? x0 + side - 1 : x0, z0 + j) : img.getPixelRGBA(nx0 + nsx, nz0 + j));
-						if (ns != null) img.setPixelRGBA(nbx, nz0 + j, own);
+						if (ns != null && img.getPixelRGBA(nbx, nz0 + j) != own) {
+							img.setPixelRGBA(nbx, nz0 + j, own);
+							changed = true;
+						}
 					} else {
 						int obz = dz > 0 ? z0 + side + k : z0 - B + k, osz = dz > 0 ? side - B + k : k;
 						int nsz = dz > 0 ? k : side - B + k, nbz = dz > 0 ? nz0 - B + k : nz0 + side + k;
 						int own = img.getPixelRGBA(x0 + j, z0 + osz);
 						img.setPixelRGBA(x0 + j, obz, ns == null ? img.getPixelRGBA(x0 + j, dz > 0 ? z0 + side - 1 : z0) : img.getPixelRGBA(nx0 + j, nz0 + nsz));
-						if (ns != null) img.setPixelRGBA(nx0 + j, nbz, own);
+						if (ns != null && img.getPixelRGBA(nx0 + j, nbz) != own) {
+							img.setPixelRGBA(nx0 + j, nbz, own);
+							changed = true;
+						}
 					}
 				}
 			}
-			if (ns != null) {
+			// Unchanged apron pixels are already in the texture (or its pending dirty set).
+			if (changed) {
 				if (dx != 0) dirty(t.tier, tex, dx > 0 ? nx0 - B : nx0 + side, nz0, B, side);
 				else dirty(t.tier, tex, nx0, dz > 0 ? nz0 - B : nz0 + side, side, B);
 			}

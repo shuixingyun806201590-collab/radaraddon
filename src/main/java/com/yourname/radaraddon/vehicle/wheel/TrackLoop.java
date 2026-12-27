@@ -32,6 +32,27 @@ public final class TrackLoop {
 	static final double PUSH_TOL = 0.04;
 	private static final double EPS = 1e-9, TWO_PI = 2.0 * Math.PI;
 	private static final int ARC = 0, SEG = 1;
+	private static final double[] NO_AXLES = new double[0];
+
+	// One immutable rest shape per thread, replaced on topology change. A render or
+	// sim thread never retains a BE, world, caller array, IB axle or VV roller state.
+	private static final ThreadLocal<TrackLoop> LAST_REST = new ThreadLocal<>();
+	private WheelKind restKind;
+	private int frontY, frontZ, rearY, rearZ, restOpts;
+
+	private static TrackLoop restShape(WheelKind k, int n, int fy, int fz, int ry, int rz, int opts) {
+		TrackLoop prev = LAST_REST.get();
+		return prev != null && prev.restKind == k && prev.cells == n && prev.restOpts == opts
+				&& prev.frontY == fy && prev.frontZ == fz && prev.rearY == ry && prev.rearZ == rz ? prev : null;
+	}
+
+	private static boolean unloaded(double[] us, double liftF, double liftR, boolean[] lost, int opts) {
+		if (us.length < 1 || us.length > 64 || vv(opts) || ibLayers(opts) != 0
+				|| Double.doubleToRawLongBits(liftF) != 0 || Double.doubleToRawLongBits(liftR) != 0) return false;
+		for (int i = 0; i < us.length; i++)
+			if (Double.doubleToRawLongBits(us[i]) != 0 || (lost != null && i < lost.length && lost[i])) return false;
+		return true;
+	}
 	/** 圆的角色（{@link #circles} 第 4 行，geometry.row_circles 同义）。 */
 	static final int IDLER = 0, SPROCKET = 1, CONTACT = 2, ROAD = 3, WHEEL = 4, ROLLER = 5;
 	/**
@@ -143,6 +164,11 @@ public final class TrackLoop {
 	public static TrackLoop of(WheelKind kind, double[] us, int dyF, int dzF, int dyR, int dzR, double liftF, double liftR, boolean[] lost,
 			int opts) {
 		int n = Math.max(1, us.length);
+		boolean rest = unloaded(us, liftF, liftR, lost, opts);
+		if (rest) {
+			TrackLoop prev = restShape(kind, n, dyF, dzF, dyR, dzR, opts);
+			if (prev != null) return prev;
+		}
 		double[][] c = circles(kind, us, dyF, dzF, dyR, dzR, liftF, liftR, lost, opts);
 		TrackLoop lp = wrap(n, c[0], c[1], c[2], c[3], c[4]);
 		lp.wheels = drawnWheels(kind, c, false, dzF, dzR, opts & 3, opts >> 2 & 3, vvb(opts) ? us : null);
@@ -150,6 +176,15 @@ public final class TrackLoop {
 		lp.half = TrackPose.beltPx(kind) / 2.0;
 		lp.rollers = rollerCircles(c);
 		lp.ibLift = ibLifts(kind, c, us, dyF, dzF, dyR, dzR, opts);
+		if (rest) {
+			lp.restKind = kind;
+			lp.frontY = dyF;
+			lp.frontZ = dzF;
+			lp.rearY = dyR;
+			lp.rearZ = dzR;
+			lp.restOpts = opts;
+			LAST_REST.set(lp);
+		}
 		return lp;
 	}
 
@@ -280,7 +315,8 @@ public final class TrackLoop {
 	/** 同上，{@code opts} = 环带选项（{@link #opts}：两头大端轮、VVSS 托带轮进静载环带）。 */
 	public static int linkCount(WheelKind kind, int cells, int dyF, int dzF, int dyR, int dzR, int opts) {
 		int c = Math.max(1, cells);
-		TrackLoop rest = opts != 0 ? of(kind, new double[c], dyF, dzF, dyR, dzR, 0.0, 0.0, null, opts) : of(kind, new double[c], dyF, dzF, dyR, dzR);
+		TrackLoop rest = restShape(kind, c, dyF, dzF, dyR, dzR, opts);
+		if (rest == null) rest = of(kind, new double[c], dyF, dzF, dyR, dzR, 0.0, 0.0, null, opts);
 		return Math.max(LINK_MIN, (int) Math.floor(rest.length / TrackPose.LINK_PITCH + 0.5));
 	}
 
@@ -312,9 +348,9 @@ public final class TrackLoop {
 		double zFront = -16.0 * (n - 1);
 		// IB-1 大轮轴（ibLayout；1 层只有外排）：有大轮的中间格不出本格负重轮圆，大轮圆排完后按接地外形的峰抬高再插回本格圆后面
 		double[][] lay = ib > 0 ? TrackPose.ibLayout(kind, n, rf, rb, dzF, dzR, bf, bb) : null;
-		int[] insAt = new int[n], insCell = new int[n];
-		double[] insY = new double[n];
-		double[][] insZ = new double[n][];
+		int[] insAt = lay == null ? null : new int[n], insCell = lay == null ? null : new int[n];
+		double[] insY = lay == null ? null : new double[n];
+		double[][] insZ = lay == null ? null : new double[n][];
 		int ni = 0;
 		int k = put(c, 0, zFront - dzF - TrackPose.endDz0(bf), TrackPose.endY(kind, true, bf) + dyF + liftF, TrackPose.endRho(kind, true, bf),
 				TrackPose.endIsIdler(true, bf) ? IDLER : SPROCKET, 0);
@@ -362,7 +398,7 @@ public final class TrackLoop {
 
 	/** IB-1 本格画出来的大轮轴的格内 z（从小到大；1 层没有内排）。 */
 	private static double[] ibAxles(double[][] lay, int i, int ib) {
-		if (lay == null) return new double[0];
+		if (lay == null) return NO_AXLES;
 		double[] sl = lay[i];
 		boolean a = sl[2] == 0.0, b = sl[3] == 0.0 && ib >= 2;
 		if (a && b) return sl[0] <= sl[1] ? new double[]{sl[0], sl[1]} : new double[]{sl[1], sl[0]};
@@ -1101,10 +1137,11 @@ public final class TrackLoop {
 		double f = s - start[e];
 		if (kindOf[e] == ARC) {
 			double a = pd[e] + f / pc[e];
-			out[0] = pb[e] + pc[e] * Math.sin(a);
-			out[1] = pa[e] + pc[e] * Math.cos(a);
-			out[2] = Math.cos(a);
-			out[3] = -Math.sin(a);
+			double sin = Math.sin(a), cos = Math.cos(a);
+			out[0] = pb[e] + pc[e] * sin;
+			out[1] = pa[e] + pc[e] * cos;
+			out[2] = cos;
+			out[3] = -sin;
 		} else {
 			out[0] = pb[e] + pd[e] * f;
 			out[1] = pa[e] + pc[e] * f;
@@ -1202,6 +1239,7 @@ public final class TrackLoop {
 	 * geometry.vv_rollers_up 同式。
 	 */
 	public boolean rollerUp(int cell) {
+		if (rollers.length == 0) return false;
 		if (rollerUp == null) {
 			rollerUp = new int[rollers.length];
 			for (int i = 0; i < rollers.length; i++)
