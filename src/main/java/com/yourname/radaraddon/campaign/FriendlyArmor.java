@@ -377,7 +377,8 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
         var v = FRONT.get(id);
         if (v != null && v.present(l)) return v.home ? 1 : -1;
         TestVehicle test = TESTS.get(id);
-        if (test != null && test.level() == l && test.live()) return -1;
+        if (test != null && test.level() == l && test.live())
+            return com.yourname.radaraddon.compat.taov.TaovAllyIff.isPlayerSideAi(l, id) ? 1 : -1;
         var tank = CampaignGroundTanks.byShip(id);
         return tank != null && !TaovAiBridge.pooled(id) ? -1 : 0;
     }
@@ -391,19 +392,23 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
         return v!=null && !v.home && v.present(l);
     }
 
+    /** Retain the deployment identity even when the optional provider is absent.
+     * null means a known but invalid lease, empty means no campaign lease. */
+    public static String groundBinding(ServerLevel level, long id) {
+        if (ACTIVE.containsKey(id)) {
+            UUID token = campaignToken(level, id);
+            return token == null ? null : token.toString();
+        }
+        if (TESTS.containsKey(id) || CampaignGroundTanks.byShip(id) != null) return INDEX.campaignKey(level, id);
+        return "";
+    }
+
+    public static UUID groundOwner(ServerLevel level, long id) {
+        return INDEX.ownerOfShip(level, id);
+    }
+
+    /** Independent units use normal IFF. A broken support or front lease must never turn into one. */
     public static boolean ready(ServerLevel l,long id,GroundCoreBlockEntity core) {
-        return ready(l, id, core, false);
-    }
-
-    public static boolean independentAlly(Object ship) {
-        if (!(ship instanceof ServerShip hull)) return false;
-        var bb = AIBlockNetwork.getOrCreate(hull).getAttachedData().get(TaovAISpawningUtils.AI_INFO);
-        return bb != null && "radaraddon".equals(bb.namespace) && (bb.isFriendly || bb.hired)
-                && com.yourname.radaraddon.ai.ground.guards.GroundGuardRules.cannon(bb.name);
-    }
-
-    /** Only an independent allied gun tank can take the walker-only path. Keep all lease and build vetoes. */
-    public static boolean ready(ServerLevel l,long id,GroundCoreBlockEntity core,boolean walkersOnly) {
         var tag = core.getPersistentData();
         FriendlyTank t = ACTIVE.get(id);
         if(tag.hasUUID("FrontSpawn")){
@@ -421,14 +426,9 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
                 if (pending.build != null && GroundTankSpawner.shipId(pending.build)==id) return false;
             if (VsPhysics.loadedShipById(l,id) instanceof ServerShip hull) {
                 if(hull.getSlug()!=null && (hull.getSlug().startsWith("ai_front_") || hull.getSlug().startsWith("ai_lift_")))return false;
-                var bb = AIBlockNetwork.getOrCreate(hull).getAttachedData().get(TaovAISpawningUtils.AI_INFO);
-                if (bb != null && "radaraddon".equals(bb.namespace) && supported(bb.name)
-                        && (bb.isFriendly || bb.hired))
-                    return walkersOnly && !tag.contains("SupportOwner") && !tag.contains("SupportOrder")
-                            && !tag.contains("SupportHull") && !tag.contains("FrontSpawn")
-                            && com.yourname.radaraddon.ai.ground.guards.GroundGuardRules.cannon(bb.name);
             }
-            return true;
+            return !tag.contains("SupportOwner") && !tag.contains("SupportOrder")
+                    && !tag.contains("SupportHull") && !tag.contains("FrontSpawn");
         }
         if (tag.getLong("SupportHull") != id || !tag.hasUUID("SupportOrder")) return false;
         UUID owner = tag.getUUID("SupportOwner");

@@ -88,9 +88,7 @@ public final class GroundGuardCombat {
             state.searchNow(now, state.gun == null ? "等待原生主武器" : "主武器已连接");
         }
         boolean support = core.getPersistentData().hasUUID("SupportOwner");
-        boolean walkersOnly = !support && GroundGuardRules.cannon(model)
-                && com.yourname.radaraddon.campaign.FriendlyArmor.independentAlly(ship);
-        if (!com.yourname.radaraddon.campaign.FriendlyArmor.ready(level, id, core, walkersOnly)) {
+        if (!com.yourname.radaraddon.campaign.FriendlyArmor.ready(level, id, core)) {
             stop(state, now, "友军归属或指挥员未就绪"); return;
         }
         if (core.getPersistentData().getBoolean("GuardAttackDisabled")) { stop(state, now, state.disabledMessage()); return; }
@@ -105,11 +103,7 @@ public final class GroundGuardCombat {
             updateDevices(state, now, support, false);
             return;
         }
-        if (walkersOnly) {
-            state.focus = null;
-            if (state.target != null && !state.target.key().startsWith("s50:")) state.searchNow(now, "仅识别敌对步行机");
-        }
-        boolean locked = !walkersOnly && (ordered(state,origin,now) || retaliate(state, origin, now));
+        boolean locked = ordered(state, origin, now) || retaliate(state, origin, now);
         if (locked && state.target == null) {
             if (state.gun != null) state.gun.idle();
             updateDevices(state, now, support, false);
@@ -125,9 +119,9 @@ public final class GroundGuardCombat {
             }
         }
         if (state.target == null && now >= state.nextScan) {
-            acquire(state, origin, now, walkersOnly);
+            acquire(state, origin, now);
         } else if (!locked && state.target != null && now >= state.nextReview) {
-            acquire(state, origin, now, walkersOnly);
+            acquire(state, origin, now);
         }
         GroundIfvTarget target = state.target;
         boolean acquired = target != null && state.gate.observe(now, target.key(), true, true);
@@ -259,11 +253,9 @@ public final class GroundGuardCombat {
                 ? GroundIfvTargets.FRONT_ARMOR_REACH : GroundGuardRules.RANGE;
     }
 
-    private static void acquire(GroundGuardState state, Vec3 origin, long now, boolean walkersOnly) {
+    private static void acquire(GroundGuardState state, Vec3 origin, long now) {
         GroundIfvTarget current = state.target;
-        int count = walkersOnly
-                ? GroundIfvTargets.gatherWalkers(state.level, state.shipId, state.center, mainReach(state), state.candidates)
-                : current != null
+        int count = current != null
                 ? GroundIfvTargets.reviewHulls(state.level, state.shipId, state.center, mainReach(state), state.candidates)
                 : GroundIfvTargets.gatherArmorFirst(state.level, state.shipId, state.center, mainReach(state), state.candidates);
         GroundIfvTarget best = null;
@@ -333,7 +325,7 @@ public final class GroundGuardCombat {
         Vec3 point = contact.position().add(0, Math.max(0, box.maxY - contact.position().y - .45), 0);
         if (!box.contains(point)) return null;
         return new GroundIfvTarget(contact.key(), contact.owner(), contact.shipId(), contact.entityUuid(),
-                contact.providerId(), contact.providerKey(), point, contact.velocity(), contact.radius());
+                contact.providerId(), contact.providerKey(), point, contact.velocity(), contact.radius(), contact.armored());
     }
 
     private static boolean clearTo(GroundGuardState state, Vec3 from, GroundIfvTarget target, boolean requireHull) {
@@ -369,7 +361,7 @@ public final class GroundGuardCombat {
                     GroundGuardRules.RANGE, state.infantry);
             if (current != null && visible(state, eye, current.position())) return current;
         }
-        if (soldier(state.target) && visible(state, eye, state.target.position())) return state.target;
+        if (state.target != null && state.target.npc() && visible(state, eye, state.target.position())) return state.target;
         if (now < state.nextInfantryScan) return null;
         state.nextInfantryScan = now + GroundGuardRules.SCAN_INTERVAL;
         int count = GroundIfvTargets.gatherNearest(state.level, state.shipId, state.center,
@@ -379,17 +371,12 @@ public final class GroundGuardCombat {
         for (int i = 0; i < count && checked < SIGHT_CHECKS_PER_TICK; i++) {
             state.infantryCursor %= count;
             GroundIfvTarget candidate = state.candidates[state.infantryCursor++];
-            if (!soldier(candidate)) continue;
+            if (!candidate.npc()) continue;
             checked++;
             if (visible(state, eye, candidate.position())) { found = candidate; break; }
         }
         Arrays.fill(state.candidates, null);
         return found;
-    }
-
-    private static boolean soldier(GroundIfvTarget target) {
-        return target != null && target.shipId() == 0 && target.entityUuid() != null
-                && !target.fromProvider() && target.key().startsWith("infantry:");
     }
 
     private static void stop(GroundGuardState state, long now, String why) {
