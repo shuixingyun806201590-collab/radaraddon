@@ -77,7 +77,7 @@ public final class DispatchEditionChecks {
         }
         int lastPicture=0;
         for(int i=1;i<=65;i++) {
-            var story=i<=30?new DispatchCopy("后方日报","报社消息","front"):
+            var story=i<=30?DispatchCopy.daily(new CompoundTag(),new CompoundTag(),0,b):
                     event(i,"nuclear","nuke:"+i,0,"小七","核爆").story(i);
             b.putInt("armor",i);
             press.archive.publish((i-1)*24000L,story,i>30,b,List.of("第"+i+"日电"),rng);
@@ -100,6 +100,12 @@ public final class DispatchEditionChecks {
             press=reloaded;
         }
         ok(layouts.size()==10 && pictures.size()==20,"rotation");
+        var quiet=new FieldDispatchArchive();
+        var ordinary=DispatchCopy.daily(new CompoundTag(),new CompoundTag(),0,b);
+        quiet.publish(0,ordinary,false,b,List.of("暂无已确认的敌军反攻或空袭计划。"),rng);
+        ok(quiet.export(subscriber,false).getCompound(0).getInt("plate")==1,"zero kills must not select air defense");
+        quiet.publish(24000,ordinary,false,b,List.of("第2日 12:05  城镇 1 · 林隼 · 击落敌机。"),rng);
+        ok(quiet.export(subscriber,false).getCompound(0).getInt("plate")==10,"real air victory still matches");
         var legacy=press.save();
         for(var page:legacy.getList("issues",Tag.TAG_COMPOUND)) {
             ((CompoundTag)page).remove("layout"); ((CompoundTag)page).remove("plate");
