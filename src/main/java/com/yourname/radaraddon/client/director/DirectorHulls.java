@@ -157,7 +157,7 @@ final class DirectorHullScan {
     int advance(ClientLevel level, int budget) {
         int count = 0;
         var ship=VsPhysics.clientShip(level,id);
-        var active=ship==null?null:ship.getActiveChunksSet();
+        var activeChunks=ship==null?null:ship.getActiveChunksSet();
         for (int i = 0; i < budget && !done(); i++) {
             int index = next++, dx = index % nx, dz = index / nx % nz, dy = index / nx / nz;
             pos.set(x + dx, y + dy, z + dz);
@@ -166,7 +166,7 @@ final class DirectorHullScan {
             if (chunk==null) {
                 // The AABB may extend beyond the last occupied chunk after the barrel is assembled.
                 // VS does not send those empty corners. Never mark a missing active chunk complete.
-                if(active!=null && active.getSize()>0 && !active.contains(pos.getX() >> 4,pos.getZ() >> 4)) continue;
+                if(activeChunks!=null && activeChunks.getSize()>0 && !activeChunks.contains(pos.getX() >> 4,pos.getZ() >> 4)) continue;
                 if(waitingSince<0) waitingSince=level.getGameTime();
                 if(ship!=null && level.getGameTime()-waitingSince<12) { next--; break; }
                 missing=true; continue;
