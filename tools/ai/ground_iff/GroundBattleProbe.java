@@ -38,6 +38,9 @@ public final class GroundBattleProbe {
         } catch(Exception ex){throw new ExceptionInInitializerError(ex);}
     }
     static int age, y, stage, start, errors, checks, locks, reverse, joined, enemyJoined;
+    // Only in the second, explicitly selected motion drill. Default verification uses normal damage.
+    static final boolean DRILL=false;
+    static final List<Entity> inert = new ArrayList<>();
     public static boolean done;
     static long own, mate, enemy, cart, shots, otherShots;
     static GroundTankBuild build;
@@ -74,10 +77,13 @@ public final class GroundBattleProbe {
         if(id==own)joined++;
         if(id==enemy)enemyJoined++;
         say("CBC_JOIN ship="+id);
+        if(DRILL && stage==4)inert.add(round);
     }
     @SubscribeEvent(priority=EventPriority.LOWEST)
     public static void server(TickEvent.ServerTickEvent e){
         if(!GroundIffProbe.done || done||e.phase!=TickEvent.Phase.END||System.getProperty("tk017.clientId")==null)return;
+        for(var round:inert)round.discard();
+        inert.clear();
         var s=e.getServer();
         if(s.getPlayerList().getPlayerCount()!=1)return;
         try {tick(s.overworld(),s.getPlayerList().getPlayers().get(0),++age);}
@@ -185,6 +191,7 @@ public final class GroundBattleProbe {
         }
         if(stage==3){
             if(elapsed==1){
+                if(DRILL)say("motion drill - rounds retired after launch before first impact");
                 cmd(l,"fill -76 "+y+" 40 68 "+y+" 63 minecraft:grass_block");
                 cmd(l,"fill -76 "+y+" -63 68 "+y+" -40 minecraft:grass_block");
                 cmd(l,"fill -22 "+(y+1)+" 48 12 "+(y+1)+" 54 minecraft:grass_block");
@@ -224,7 +231,7 @@ public final class GroundBattleProbe {
             }
             if(elapsed%50==0)say("unit="+j+" "+u.describe()+" pos="+u.center+" drive="+m.goal+" hp="+m.crew.hp()+" blocked="+m.blocks+" tries="+m.tries+" swaps="+swaps);
         }
-        if(elapsed<850)return;
+        if(elapsed<(DRILL?1150:850))return;
         say("TRENCH bound="+bound+" cover="+cover+" back="+back+" peek="+peek+" crest="+crest+" swaps="+swaps+" push="+push+" travel="+displacement);
         say("BODY speed="+maxSpeed+" roll="+maxRoll+" pitch="+maxPitch+" reverse="+java.util.Arrays.toString(backMeters)+" lateral="+java.util.Arrays.toString(lateral));
         check(maxRoll<.75,"avoids roll-over");
@@ -232,6 +239,10 @@ public final class GroundBattleProbe {
         check(displacement>33 && swaps>0,"moving and swapping");
         check(back>0 && peek>0,"peek");
         check(crest>0,"crest");
+        if(DRILL) {
+            check(push>0,"assault push");
+            check(Arrays.stream(lateral).max().orElse(0)>=3.5,"measured setback and lateral shift");
+        }
         finish();
     }
     static int spawned,back,peek,bound,cover,push,swaps,crest;

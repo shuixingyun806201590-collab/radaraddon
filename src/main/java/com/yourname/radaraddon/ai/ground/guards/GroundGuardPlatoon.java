@@ -4,6 +4,7 @@ import com.yourname.radaraddon.ai.ground.ifv.GroundIff;
 import com.yourname.radaraddon.ai.ground.ifv.GroundRelation;
 import com.yourname.radaraddon.ai.ground.tac.GroundBoundRole;
 import com.yourname.radaraddon.ai.ground.tac.GroundPush;
+import com.yourname.radaraddon.ai.ground.tac.GroundPlanner;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -32,7 +33,8 @@ final class GroundGuardPlatoon {
             if (first.assigned == now || !first.autonomous || first.threat == null || leader.lastTick != now
                     || now - first.lastContact > 200) continue;
             var group = first.roster;
-            boolean changed = group[0] != leader;
+            // Preserve slot parity when a moving vehicle crosses a spatial hash cell boundary.
+            var previous = group.clone();
             group[0] = leader;
             first.assigned = now;
             int n = 1, budget = 32;
@@ -48,13 +50,13 @@ final class GroundGuardPlatoon {
                             || GroundGuardRoute.flat(other.threat.position().subtract(mate.center)).normalize().dot(axis) < .4
                             || GroundIff.ship(leader.level, leader.shipId, mate.shipId) != GroundRelation.FRIENDLY
                             || GroundIff.ship(leader.level, mate.shipId, leader.shipId) != GroundRelation.FRIENDLY) continue;
-                    changed |= group[n] != mate;
                     group[n++] = mate;
                     other.assigned = now;
                 }
             }
-            if (changed || first.local.members != n) first.local.clear();
+            Arrays.sort(group, 1, n, java.util.Comparator.comparingLong(v -> v.shipId));
             Arrays.fill(group, n, group.length, null);
+            if (!Arrays.equals(previous,group) || first.local.members != n) first.local.clear();
             if (n == 1) { first.assign(null, 0, GroundBoundRole.DEFEND); continue; }
             plan(first, n, now);
         }
@@ -86,7 +88,7 @@ final class GroundGuardPlatoon {
             double range = GroundGuardRoute.flat(m.threat.position().subtract(s.center)).length();
             if (now >= m.cool && (m.move == GroundManeuver.ADVANCE || m.move == GroundManeuver.SETTLE
                     || m.move == GroundManeuver.CREST && m.role == GroundBoundRole.BOUND
-                    || com.yourname.radaraddon.ai.ground.tac.GroundPlanner.boundForward(GroundGuardMotion.RULES,
+                    || m.move == GroundManeuver.FREE && GroundPlanner.boundForward(GroundGuardMotion.RULES,
                     net.bounds.phase(),range,GroundGuardRules.BOUND_DISTANCE) > 0)) eligible |= 1 << i;
             lost |= m.killed > 0 && now - m.killed <= 10;
             lastSmoke = Math.max(lastSmoke, m.smokeAt);

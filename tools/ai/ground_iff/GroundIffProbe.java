@@ -155,6 +155,12 @@ public final class GroundIffProbe {
             build=GroundTankSpawner.ally(l,new Vec3(38.5,y-1,16.5),"IffBlue","n54",-90);
             next();return;
         }
+        if(stage==9 && own==0){
+            if(elapsed<60)return;
+            if(build==null)build=GroundTankSpawner.ally(l,new Vec3(14.5,y-1,46.5),"IffBlue","n54",180);
+            own=built();
+            return;
+        }
         var s=unit(l,own);
         if(s==null || s.gun==null){if(t%30==0)say("waiting for tank "+own);return;}
         if(t%40==0)say("own="+own+" "+s.describe()+" friendlyBlocked="+s.friendlyBlocked+" pathBlocked="+s.laneBlocked);
@@ -254,7 +260,11 @@ public final class GroundIffProbe {
             if((joined==0 || enemyJoined==0) && elapsed<330)return;
             check(locks>0 && reverse>0 && joined>0 && enemyJoined>0 && s.shots>shots && opponent!=null && opponent.shots>otherShots,
                 "two-way tank fire locks="+locks+"/"+reverse+" rounds="+joined+"/"+enemyJoined);
-            TaovAiBridge.release(enemy);shots=s.shots;next();return;
+            TaovAiBridge.release(enemy);
+            TaovAiBridge.release(own);
+            enemy=own=shots=0;
+            build=null;
+            next();return;
         }
         if(stage==9){
             if(elapsed<160)return;
@@ -267,6 +277,8 @@ public final class GroundIffProbe {
             next();return;
         }
         if(stage==11){
+            if(elapsed%20==0)say("S50 muzzle="+s.gun.muzzle()+" center="+s.center+" target="+s.target
+                    +" gun="+s.gun.status()+" angle="+s.gun.aimError()+" upper="+s.upper);
             if(joined==0 && elapsed<390)return;
             check(locks>0 && s.shots>shots && joined>0,"S50 lock and CBC launch locks="+locks);
             finish();

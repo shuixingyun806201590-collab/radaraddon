@@ -71,6 +71,8 @@ final class GroundGuardMotion {
         threat = null;
         tries = blocks = 0;
         stable = lastContact = assigned = killed = 0;
+        cool = nextProbe = lastCrew = 0;
+        axis = firingPoint = null;
         smokeAt = firedAt = lastBlocked = -999;
         java.util.Arrays.fill(seen, 0);
         java.util.Arrays.fill(roster, null);
@@ -254,8 +256,16 @@ final class GroundGuardMotion {
         }
         if (move == FREE) return role == GroundBoundRole.OVERWATCH ? GroundDriveIntent.STOP : null;
         double left = hull.distTo(goal.x, goal.z);
-        if (move == REVERSE && (left < 1 || now - started >= GroundGuardRules.REVERSE_TICKS
-                && flat(s.center.subtract(firingPoint)).length() >= 3.5)) move = COVER;
+        if (move == REVERSE) {
+            double retreat = firingPoint.subtract(s.center).dot(axis);
+            long elapsed = now - started;
+            if (left < 1 || elapsed >= GroundGuardRules.REVERSE_TICKS && retreat >= 4) move = COVER;
+            else if (elapsed >= GroundGuardRules.REVERSE_TICKS
+                    && (retreat < 2.5 || now - progress > 12 || elapsed >= GroundGuardRules.REVERSE_TICKS + 20)) {
+                abort(now);
+                return null;
+            }
+        }
         if (move == COVER) {
             if (now < firedAt + GroundGuardRules.CANNON_RELOAD - GroundGuardRules.RETURN_TICKS) return GroundDriveIntent.STOP;
             if (!shortMove(m, now, false)) { abort(now); return null; }
@@ -271,12 +281,11 @@ final class GroundGuardMotion {
         if (left < .85) { if (move == CREST) finishCrest(now); else free(); return GroundDriveIntent.STOP; }
         if (left < previous - .45) { previous = left; progress = now; }
         if (move == RETURN || move == CREST) {
-            double heading = Math.atan2(goal.x-hull.x(),hull.z()-goal.z);
+            double heading = hull.bearingTo(goal.x,goal.z);
             double err = Math.abs(GroundState.wrap(heading-hull.yaw()));
             if (!Double.isFinite(lastAngle) || err < lastAngle-.08) { lastAngle=err; progress=now; }
         }
-        if (move == REVERSE && now - started >= GroundGuardRules.REVERSE_TICKS
-                || now - progress >= (move == ADVANCE ? 85 : 50)
+        if (now - progress >= (move == ADVANCE ? 85 : 50)
                 || move != ADVANCE && now - started > (move == RETURN ? 135 : 95)
                 || Math.abs(hull.roll()) > .45 || Math.abs(hull.pitch()) > .55
                 || !clear(s, m, goal, Math.max(4, m.stopDistance(Math.abs(hull.speed())) + 3))) {

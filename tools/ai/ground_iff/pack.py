@@ -1,14 +1,22 @@
 """Build a disposable TK-017 test copy. Run at the root of the matching clean build."""
 import argparse
 import runpy
+import tempfile
 from pathlib import Path
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
     parser.add_argument("jar", type=Path)
+    parser.add_argument("--drill",action="store_true",help="remove rounds after launch in the 2v2 motion drill only")
     args = parser.parse_args()
     out = Path("build/ground-suite").resolve()
     out.mkdir(exist_ok=True)
     package = runpy.run_path("tools/director/nativecheck/pack.py")["build"]
-    package.__globals__.update(HERE=Path(__file__).resolve().parent, PROBE=out)
-    package(args.jar, "ground-suite")
+    with tempfile.TemporaryDirectory(dir=out) as work:
+        for source in Path(__file__).resolve().parent.glob("*Probe.java"):
+            code=source.read_text(encoding="utf-8")
+            if args.drill and source.name=="GroundBattleProbe.java":
+                code=code.replace("boolean DRILL=false;", "boolean DRILL=true;")
+            (Path(work)/source.name).write_text(code,encoding="utf-8")
+        package.__globals__.update(HERE=Path(work), PROBE=out)
+        package(args.jar, "ground-suite")

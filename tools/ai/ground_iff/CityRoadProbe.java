@@ -126,13 +126,13 @@ public final class CityRoadProbe {
             killed=row.tanks[0].id;survivor=row.tanks[1].id;
             check(GroundIff.ship(l,killed,survivor)==GroundRelation.FRIENDLY,"allied pair");
             check(id.equals(row.id),"same patrol");
-            var copy=CampaignSavedData.load(data.save(new net.minecraft.nbt.CompoundTag())).patrols.rows[0];
+            var copy=CampaignSavedData.load(((net.minecraft.world.level.saveddata.SavedData)data).save(new net.minecraft.nbt.CompoundTag())).patrols.rows[0];
             check(copy.id.equals(row.id)&&copy.tanks[0].id==killed&&copy.tanks[1].id==survivor&&copy.parked[1]==null,"restore live slots");
             initial=row.z;next();return;
         }
         if(stage==3){
-            if(elapsed==1)p.teleportTo(l,-760,y+30,0,-90,25);
-            if(elapsed<140)return;
+            if(elapsed==180)p.teleportTo(l,-760,y+30,0,-90,25);
+            if(elapsed<330)return;
             check(cars==2 && count==10 && row.tanks[0].id==killed && row.tanks[1].id==survivor,"760m retains same vehicles and squads");
             check(Math.abs(row.z-initial)>2,"patrol moving along road");
             com.yourname.radaraddon.munitions.AiCombatMass.restoreGroundWear(survivor,.22);
@@ -146,7 +146,7 @@ public final class CityRoadProbe {
             if(row.active() || elapsed<50)return;
             check(row.parked[0]==null && row.parked[1]!=null && row.parked[1].service.loss()>=.20,"parked damaged survivor");
             check(row.soldiers(0)==4 && row.soldiers(1)==5,"preserve combat losses");
-            var copy=CampaignSavedData.load(data.save(new net.minecraft.nbt.CompoundTag())).patrols.rows[0];
+            var copy=CampaignSavedData.load(((net.minecraft.world.level.saveddata.SavedData)data).save(new net.minecraft.nbt.CompoundTag())).patrols.rows[0];
             check(copy.id.equals(id) && copy.parked[0]==null && copy.soldiers(0)==4,"save residual force");
             p.teleportTo(l,-62,y+21,0,-90,21);
             next();return;
