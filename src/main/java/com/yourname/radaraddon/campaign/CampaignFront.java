@@ -390,6 +390,8 @@ public final class CampaignFront {
         if(last){
             s.state=CampaignSite.CAPTURED;s.phase=CampaignSite.WAVE;if(detach(l,d,s)){s.radius=0;s.fromRadius=0;s.changedAt=d.clock;}else s.animateTo(CampaignSite.CAPTURED_R,d.clock); // cut out of the zone: no hole ring left on the map (user 10-24: "结束了就不要那个蓝色圈"); kept only where the cut could not be madeclearSide(l,d,s);d.setDirty();
             all(l,"§a[战役] 据点 #"+s.id+" "+CampaignSiege.WAVES+" 波全部守住，已占领！"+(s.zone+1)+" 区控制范围进一步收缩，敌方无法夺回。奖励 "+CampaignSiege.FINAL_POOL+" 券按坚守时长分配。");
+            if(!CampaignPacTest.active(d)) DispatchWire.report(l,"advance","capture:"+s.id+":"+d.clock,
+                    DispatchWire.unit(l,s.presence,"我方守备队"),s.pos,"守住最后一波，占领据点 #"+s.id);
             RadarAddonMod.LOGGER.info("Campaign site {} captured",s.id);return;
         }
         if(s.wave==NukeMission.AT_WAVE){s.phase=CampaignSite.SIDE;nukeStart(l,d,s);d.setDirty();
@@ -420,7 +422,8 @@ public final class CampaignFront {
         recall(l,d,s);clearSide(l,d,s);s.phase=CampaignSite.REPAIR;s.repairAt=d.clock+repair;s.hover=0;d.setDirty();
         all(l,"§c[战役] 据点 #"+s.id+" 失守："+why+"。敌方节点武器 "+span(repair)+"后修复，控制区恢复。");
         RadarAddonMod.LOGGER.info("Campaign site {} lost: {}",s.id,why);
-        if(!CampaignPacTest.active(d)) FieldDispatchData.urgent(l,"lost","据点 #"+s.id+" 失守，"+why);
+        if(!CampaignPacTest.active(d)) DispatchWire.report(l,"lost","lost:"+s.id+":"+d.clock,
+                "敌军",s.pos,"夺回据点 #"+s.id+"，"+why);
     }
     private static void repaired(ServerLevel l,CampaignSavedData d,CampaignSite s){
         CampaignNode n=d.nodes.get(s.node);

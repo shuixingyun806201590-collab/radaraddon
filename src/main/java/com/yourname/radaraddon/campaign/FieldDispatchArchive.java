@@ -8,7 +8,7 @@ import java.util.*;
 
 /** World chronology. Only the recipient's own signature bit goes over the wire. */
 final class FieldDispatchArchive {
-    static final int LIMIT=30;
+    static final int LIMIT=20;
     private final ListTag pages=new ListTag();
     private long sequence;
 
@@ -26,6 +26,11 @@ final class FieldDispatchArchive {
             previous=n;
             sequence=Math.max(sequence,n);
             if (pages.size()==LIMIT) break;
+        }
+        for(int i=pages.size()-1;i>=0;i--) {
+            var page=pages.getCompound(i);
+            if(page.getInt("layout")<1 || page.getInt("layout")>10 || page.getInt("plate")<1 || page.getInt("plate")>20)
+                DispatchEdition.style(page,i+1<pages.size()?pages.getCompound(i+1):null);
         }
     }
 
@@ -72,8 +77,46 @@ final class FieldDispatchArchive {
         page.put("bulletins",lines(wires));
         page.putIntArray("briefIds",draw(random));
         page.put("signed",new CompoundTag());
+        DispatchEdition.style(page,pages.isEmpty()?null:pages.getCompound(0));
         pages.add(0,page);
         if(pages.size()>LIMIT) pages.remove(LIMIT);
+    }
+
+    void updateStory(DispatchCopy copy) {
+        if(pages.isEmpty()) return;
+        var front=pages.getCompound(0);
+        if(front.getBoolean("urgent")) return;
+        front.putString("headline",copy.headline());
+        front.putString("body",copy.body());
+        front.putString("category",copy.category());
+        DispatchEdition.illustrate(front,pages.size()>1?pages.getCompound(1):null);
+    }
+
+    void wirePhoto(String kind) {
+        if(pages.isEmpty()) return;
+        var front=pages.getCompound(0);
+        if(front.getBoolean("urgent") || !"front".equals(front.getString("category"))) return;
+        int prev=pages.size()>1?pages.getCompound(1).getInt("plate"):0;
+        int plate=switch(kind) {
+            case "rain" -> prev==17?3:17;
+            case "limb" -> prev==4?18:4;
+            case "plane" -> prev==10?9:10;
+            case "bomb","strike" -> prev==11?1:11;
+            case "advance","retreat" -> prev==6?12:6;
+            default -> 0;
+        };
+        if(plate!=0) front.putInt("plate",plate);
+    }
+
+    void weather(String value) {
+        if(!pages.isEmpty()) pages.getCompound(0).putString("weather",value);
+    }
+
+    void freeze(CompoundTag board,DispatchDesk desk,long now,List<String> fallback) {
+        if(pages.isEmpty()) return;
+        var front=pages.getCompound(0);
+        front.put("board",board.copy());
+        front.put("bulletins",lines(desk.lines(now,front.getString("body"),fallback)));
     }
 
     private CompoundTag find(long no) {

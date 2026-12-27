@@ -54,6 +54,7 @@ public final class HeavyBombOps {
         ring(sl, bomb, type, at);
         EarthPenetratorOps.hurtLiving(sl, bomb, at, type.entityDamage(), type.entityRadius());
         bomb.discard();
+        com.yourname.radaraddon.campaign.DispatchAir.detonated(sl, bomb, type, at);
     }
 
     /**

@@ -45,8 +45,9 @@ public final class CloudEffectRoutes {
  static class CloudTerrain{static void reset(){}}
  static class SoldierSmokeRenderer{
   static int draws;
-  static void beginFrame(){draws=0;}
-  static void drawAfterFog(){check(!STATE.saved&&clouds==1&&cloudReady,"smoke only after cloud composition and GL restore");draws++;}
+  static boolean pending;
+  static void beginFrame(){draws=0;pending=true;}
+  static void drawAfterFog(){if(!pending)return;pending=false;check(!STATE.saved&&clouds==1&&cloudReady,"smoke only after cloud composition and GL restore");draws++;}
  }
  static boolean active(){return frameActive&&march!=null&&!failed;}
  static int glGenVertexArrays(){return 1;}static void createNoise(){}
@@ -78,7 +79,20 @@ public final class CloudEffectRoutes {
   check(captures==0&&!cloudReady&&!effectsDepthReady,"hidden view skips depth");
   Minecraft.getInstance().target.viewWidth=320;
   render(new RenderLevelStageEvent(RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES));
-  check(captures==1&&SoldierSmokeRenderer.draws==1,"one opaque depth snapshot before smoke");
+  check(captures==1&&SoldierSmokeRenderer.draws==0,"one opaque depth snapshot before smoke");
+  render(new RenderLevelStageEvent(RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS));
+  check(SoldierSmokeRenderer.draws==1,"draw smoke over water");
+  render(new RenderLevelStageEvent(RenderLevelStageEvent.Stage.AFTER_PARTICLES));
+  check(SoldierSmokeRenderer.draws==1,"never submit twice");
+  fresh();begin(new RenderLevelStageEvent(RenderLevelStageEvent.Stage.AFTER_SKY));
+  render(new RenderLevelStageEvent(RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES));
+  render(new RenderLevelStageEvent(RenderLevelStageEvent.Stage.AFTER_PARTICLES));
+  check(SoldierSmokeRenderer.draws==1,"missing translucent layer callback");
+  fresh();begin(new RenderLevelStageEvent(RenderLevelStageEvent.Stage.AFTER_SKY));
+  Minecraft.fabulous=true;
+  render(new RenderLevelStageEvent(RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES));
+  check(SoldierSmokeRenderer.draws==1,"Fabulous submits on main target");
+  Minecraft.fabulous=false;
   for(int mask=0;mask<8;mask++){
    fresh();CloudPrefixVolume.need=(mask&1)!=0;RegionalPrecipitationRenderer.need=(mask&2)!=0;StormWeatherVisual.need=(mask&4)!=0;
    render(new RenderLevelStageEvent(RenderLevelStageEvent.Stage.AFTER_WEATHER));
@@ -128,11 +142,11 @@ class CloudGroundShadow{
 '''
 
 STUBS = {
- 'net/minecraft/client/Minecraft.java': '''package net.minecraft.client;public class Minecraft{static final Minecraft I=new Minecraft();public ClientLevel level=new ClientLevel();public final Target target=new Target();public static Minecraft getInstance(){return I;}public Object screen;public boolean isWindowActive(){return true;}public Minecraft getWindow(){return this;}public int getFramerateLimit(){return 120;}public Target getMainRenderTarget(){return target;}public static class Target{public int width=320,height=180,viewWidth=320,viewHeight=180,frameBufferId=7;}}''',
+ 'net/minecraft/client/Minecraft.java': '''package net.minecraft.client;public class Minecraft{public static boolean fabulous;public static boolean useShaderTransparency(){return fabulous;}static final Minecraft I=new Minecraft();public ClientLevel level=new ClientLevel();public final Target target=new Target();public static Minecraft getInstance(){return I;}public Object screen;public boolean isWindowActive(){return true;}public Minecraft getWindow(){return this;}public int getFramerateLimit(){return 120;}public Target getMainRenderTarget(){return target;}public static class Target{public int width=320,height=180,viewWidth=320,viewHeight=180,frameBufferId=7;}}''',
  'net/minecraft/client/ClientLevel.java': 'package net.minecraft.client;public class ClientLevel{public Object dimension(){return net.minecraft.world.level.Level.OVERWORLD;}}',
  'net/minecraft/world/level/Level.java': 'package net.minecraft.world.level;public class Level{public static final Object OVERWORLD=new Object();}',
  'net/minecraft/world/phys/Vec3.java': 'package net.minecraft.world.phys;public class Vec3{}',
- 'net/minecraftforge/client/event/RenderLevelStageEvent.java': '''package net.minecraftforge.client.event;public class RenderLevelStageEvent{public enum Stage{AFTER_SKY,AFTER_BLOCK_ENTITIES,AFTER_WEATHER,AFTER_LEVEL}final Stage s;public RenderLevelStageEvent(Stage s){this.s=s;}public Stage getStage(){return s;}public Object getProjectionMatrix(){return new Object();}public Pose getPoseStack(){return new Pose();}public float getPartialTick(){return 0;}public static class Pose{public Pose last(){return this;}public Object pose(){return this;}}}''',
+ 'net/minecraftforge/client/event/RenderLevelStageEvent.java': '''package net.minecraftforge.client.event;public class RenderLevelStageEvent{public enum Stage{AFTER_SKY,AFTER_BLOCK_ENTITIES,AFTER_TRANSLUCENT_BLOCKS,AFTER_PARTICLES,AFTER_WEATHER,AFTER_LEVEL}final Stage s;public RenderLevelStageEvent(Stage s){this.s=s;}public Stage getStage(){return s;}public Object getProjectionMatrix(){return new Object();}public Pose getPoseStack(){return new Pose();}public float getPartialTick(){return 0;}public static class Pose{public Pose last(){return this;}public Object pose(){return this;}}}''',
  'com/mojang/blaze3d/systems/RenderSystem.java': 'package com.mojang.blaze3d.systems;public class RenderSystem{public static float[] getShaderFogColor(){return new float[]{.1f,.2f,.3f};}}',
  'com/mojang/logging/LogUtils.java': 'package com.mojang.logging;public class LogUtils{public static Logger getLogger(){return new Logger();}public static class Logger{public void info(String s,Object... values){}public void error(String s,Exception e){}}}',
  'com/yourname/radaraddon/client/ParticleWaterDepth.java': 'package com.yourname.radaraddon.client;public class ParticleWaterDepth{public static boolean skip;public static boolean skipFrame(){return skip;}}',

@@ -27,6 +27,8 @@ public final class NukeFalloutSync {
         boolean active = data.enabled && !data.ruins.isEmpty();
         if (!active && !wasActive) return;
         wasActive = active;
+        if(active) DispatchWire.rainfall(level,data);
+        else data.dispatch.raining.clear();
         NukeFalloutPacket snapshot = active ? make(level, data) : NukeFalloutPacket.CLEAR;
         for (var player : level.getServer().getPlayerList().getPlayers()) {
             if (player.serverLevel()!=level || player.connection==null

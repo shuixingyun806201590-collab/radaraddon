@@ -41,8 +41,8 @@ final class DirectorScene {
     private final DirectorSenses senses;
     // A camera at midfield needs both hulls, including the pivot offsets of a 400 m duel.
     // This does not request chunks or increase the actor or sample budgets.
-    static final int VEHICLE_RADIUS = 224;
-    static final int VEHICLE_RADIUS_SQ = VEHICLE_RADIUS * VEHICLE_RADIUS;
+    static final int VEHICLE_RADIUS = DirectorSenses.VEHICLE_RADIUS;
+    static final int VEHICLE_RADIUS_SQ = DirectorSenses.VEHICLE_RADIUS_SQ;
     final ClientLevel level;
     final CaptureWriter writer;
     final CaptureMunitions ammo;

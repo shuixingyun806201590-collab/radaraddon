@@ -70,7 +70,7 @@ public record FieldDispatchRequest(BlockPos hall,int action,long no) {
         if(!pages.isEmpty()) {
             var front=pages.getCompound(0);
             front.put("board",press.board(l,p,data));
-            front.put("bulletins",FieldDispatchArchive.lines(DispatchFront.bulletins(l,p,data)));
+            front.put("bulletins",FieldDispatchArchive.lines(press.wires(l,p,data,front.getString("body"))));
         }
         if(full) reply.putLong("needsSpace",no);
         reply.put("issues",pages);

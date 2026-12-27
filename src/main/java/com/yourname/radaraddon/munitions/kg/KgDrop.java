@@ -68,6 +68,7 @@ public final class KgDrop {
             RackStateSwap.setKeepingData(sl, pos, MountableWeaponRack.copyFacing(state, KgBombRegistry.RACK.get().defaultBlockState()));
         }
         sl.playSound(null, pos, SoundEvents.METAL_PRESSURE_PLATE_CLICK_OFF, SoundSource.BLOCKS, 5, 0.6f);
+        com.yourname.radaraddon.campaign.DispatchAir.released(sl, bomb, type, false);
         return true;
     }
 
@@ -83,6 +84,7 @@ public final class KgDrop {
         be.nextFireTick = sl.getGameTime() + 20; // allow the released rail to retract before the next slot
         if (sl.getBlockState(pos).equals(state)) sl.setBlock(pos, state.setValue(KgBayBlock.AMMO, ammo - 1), 3);
         sl.playSound(null, pos, SoundEvents.METAL_PRESSURE_PLATE_CLICK_OFF, SoundSource.BLOCKS, 5, 0.6f);
+        com.yourname.radaraddon.campaign.DispatchAir.released(sl, bomb, type, true);
         return true;
     }
 

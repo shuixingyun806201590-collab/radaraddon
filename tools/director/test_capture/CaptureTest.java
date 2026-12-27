@@ -36,6 +36,15 @@ public final class CaptureTest {
         List<CaptureEvent> events = new ArrayList<>();
         DirectorSenses senses = new DirectorSenses(events::add);
         var source = actor("ship_10", "ship", 0, 0);
+        for (int range : new int[]{200,224,225}) {
+            var other = actor("ship_20", "ship", 0, range);
+            var sensor = new DirectorSenses(events::add);
+            for (int t=0; t<=8; t+=2)
+                sensor.sample(t, source, List.of(source,other), 0,64,0,0,0,1);
+            check(events.stream().anyMatch(e -> e.type().equals("TARGET_INTENT")) == (range<=224),
+                    "midfield targeting boundary "+range);
+            events.clear();
+        }
         var target = actor("ship_20", "ship", 0, 40);
         for (int t = 0; t <= 6; t += 2) {
             senses.sample(t, source, List.of(source, target), 0, 64, 0, 0, 0, 1);

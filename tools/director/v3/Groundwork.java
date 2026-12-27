@@ -23,21 +23,22 @@ final class Groundwork {
             for(var animal:herd)animal.discard();
             V3.note("SITE_ANIMALS "+herd.size());
         }
+        int end=Pickup.wide?222:101;
         for(int x=center.getX()-96+2*(age-1);x<center.getX()-96+2*age;x++)
-            for(int dz=-101;dz<=101;dz++){
+            for(int dz=-end;dz<=end;dz++){
                 if(Math.abs(dz)<14 && !V3.replay && !V3.pickup)continue;
                 int z=center.getZ()+dz;
                 var chunk=level.getChunkSource().getChunkNow(x>>4,z>>4);
                 if(chunk==null)continue;
-                if(V3.pickup || V3.replay && Math.abs(x-center.getX())<=55 && Math.abs(dz)<34){
+                if(V3.pickup || V3.replay){
                     // Clear sightlines to the muzzle and damaged joint, retaining ground level and all trench blocks.
-                    for(int h=88;h>=66;h--){
+                    for(int h=Math.min(128,chunk.getHeight(Heightmap.Types.WORLD_SURFACE,x&15,z&15));h>=64;h--){
                         BlockPos pos=new BlockPos(x,h,z);
                         var state=chunk.getBlockState(pos);
                         if((state.is(BlockTags.LOGS)||state.is(BlockTags.LEAVES))&&!state.hasBlockEntity()&&
                             level.setBlock(pos,Blocks.AIR.defaultBlockState(),2|16))wood++;
                     }
-                    if(Math.abs(dz)<14)continue;
+                    if(Math.abs(dz)<14 || Math.abs(dz)>101)continue;
                 }
                 int top=chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x&15,z&15);
                 BlockPos at=new BlockPos(x,top,z);

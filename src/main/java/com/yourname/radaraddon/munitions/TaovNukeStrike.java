@@ -103,6 +103,8 @@ public final class TaovNukeStrike {
 
 		Vec3 at = new Vec3(x, y, z);
 		if (aiNuke) {
+			com.yourname.radaraddon.campaign.DispatchWire.report(sl,"nuclear","nuke:"+detonationId,
+					aiNode?"敌方核弹机":"对地攻击机",at,"核弹起爆，冲击波已抵达战区");
 			// GA-7, user 10-25 "只算爆炸，不记到玩家头上": the ground-attack AI's nuke credits no player (actorOf would take the nearest one), settles
 			// no TAOV battle / island and sinks no AI ships; only one aimed at a campaign node (GaDriver.nukeAt) strikes the campaign: the
 			// stronghold's nuke mission is lost and its node rebuilds later (CZ-1, user 10-25), never CampaignNuke's permanent ruin

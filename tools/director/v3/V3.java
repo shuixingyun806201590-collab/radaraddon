@@ -104,11 +104,14 @@ public final class V3 {
             s.getCommands().performPrefixedCommand(s.createCommandSourceStack().withSuppressedOutput(),arg);
         p.setGameMode(GameType.CREATIVE);
         p.getAbilities().flying=true;p.onUpdateAbilities();
-        p.teleportTo(l,center.getX()+.5,center.getY()+4,center.getZ()+.5,pickup?90:0,pickup?-65:0);
+        p.teleportTo(l,center.getX()+.5,center.getY()+4,center.getZ()+.5,pickup&&!Pickup.front?90:0,pickup?-65:0);
         report("inland "+center+" coast="+guide.coast(center.getX(),center.getZ())+" "+hash);
     }
 
     private static boolean survey(ServerLevel l) {
+        if(Pickup.wide)for(int dz=-222;dz<=222;dz+=12)for(int dx=-96;dx<=96;dx+=12) {
+            if(l.getChunkSource().getChunkNow((center.getX()+dx)>>4,(center.getZ()+dz)>>4)==null)return false;
+        }
         int lo=2048,hi=-2048,n=0,plains=0;
         for(int dz=-90;dz<=90;dz+=30)for(int dx=-96;dx<=96;dx+=24){
             BlockPos a=center.offset(dx,0,dz);
@@ -144,6 +147,7 @@ public final class V3 {
             if(start>=0)rec=t-start;
             else if(launch>=0)rec=Math.min(-1,t-launch-300);
             if(pickup){
+                if(Pickup.front && launch<0 && !Line.tick(l,p,t-groundAt-97,center,rec))return;
                 if(launch<0){launch=t;rec=-300;}
                 int local=t-launch;
                 if(local>850 && start<0)throw new IllegalStateException("pickup not assembled");
@@ -220,6 +224,7 @@ public final class V3 {
                     if(!normalized.equals("radaraddon:dynamic/sensor_display/"+key.toLowerCase(java.util.Locale.ROOT)))
                         throw new IllegalStateException("bad texture path "+normalized);
                 }
+                if(Pickup.front||replay)ResidentTerrain.prepare();
                 textureChecked=true;report("sensor display texture paths verified");
             }
             if(!roll)return;
@@ -260,7 +265,7 @@ public final class V3 {
             }
             if(job==2 && closed && Files.isRegularFile(out.resolve("approved.txt"))){
                 List<String> lines=Files.readAllLines(out.resolve("approved.txt"));
-                if(lines.size()<6||!lines.get(0).equals("NATIVE_V3_PASS")||!lines.get(1).matches("take_[a-zA-Z0-9_]+_v3(_wing(_line)?)?"))
+                if(lines.size()<6||!lines.get(0).equals("NATIVE_V3_PASS")||!lines.get(1).matches("take_[a-zA-Z0-9_]+_v3(_flight|_wing(_line)?)?"))
                     throw new IllegalStateException("no verified take");
                 String id=lines.get(1);
                 if(!sha(out.resolve("takes/"+id+".json")).equals(lines.get(2))||!sha(game.resolve("field.tsv")).equals(lines.get(3))

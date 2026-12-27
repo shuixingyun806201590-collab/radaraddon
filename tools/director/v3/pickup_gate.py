@@ -30,7 +30,7 @@ def issue(root,take,proof,groups):
     tmp.write_text('\n'.join(sig)+'\n',encoding='utf8')
     tmp.rename(approval)
 
-def setup(game):
+def setup(game,release=SHIP):
     root=game/'config/radaraddon/director'
     require(not (root/'approved.txt').exists(),'already released')
     checks=(game/'checks.txt').read_text(encoding='utf8')
@@ -38,7 +38,7 @@ def setup(game):
     file,=(root/'takes').glob('take_*_v3.json')
     take=json.loads(file.read_text(encoding='utf8'))
     rows=read(game/'field.tsv')
-    require(fingerprint(game/'mods/early-warning-0.1.7.0.jar')==SHIP and any(k=='OFFICIAL' and v==SHIP for _,_,k,v in rows),'installation')
+    require(fingerprint(game/'mods/early-warning-0.1.7.0.jar')==release and any(k=='OFFICIAL' and v==release for _,_,k,v in rows),'installation')
     counts=collections.Counter(e['type'] for e in take['events'])
     n=take['durationTicks']
     require(len(take['frames'])==n and counts==take['summary']['counts'],'take consistency')
@@ -51,7 +51,7 @@ def setup(game):
         if k!='CLOCK' and -2<=r<=clock[-1][1]+1:events[k].append((tick(r),v))
     hulls={str(h[0]):h[7] for h in take['hulls']}
     result=dict(take=file.name,sha256=fingerprint(file),notesSha256=fingerprint(game/'field.tsv'),durationTicks=n,
-                hulls=hulls,events=counts,jar=SHIP,ok=False)
+                hulls=hulls,events=counts,jar=release,ok=False)
     return root,file,take,rows,events,result
 
 def shift(p,x,y,z):return [p[0]+x,p[1]+y,p[2]+z]

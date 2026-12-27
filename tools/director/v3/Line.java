@@ -46,6 +46,7 @@ final class Line {
     }
 
     static boolean tick(ServerLevel level, ServerPlayer player, int elapsed, BlockPos center, int rec) {
+        if (edge != null && Pickup.front) return true;
         if (started < 0) {
             if (elapsed < nextCheck) return false;
             if (level.dimension() != Level.OVERWORLD || player.serverLevel() != level || !player.isCreative()
@@ -105,6 +106,8 @@ final class Line {
                     || field.getInt("stage") != 2) throw new IllegalStateException("Unexpected drill placement");
             edge = new FrontEdge(-1, -2, x - 96, z, x + 96, z, -1, field.getLong("seed"), true);
             LineSurvey.verify(level, field, edge);
+            // The separate duel uses the completed native earthworks, without deploying extra AI tanks.
+            if (Pickup.front) return true;
             LineUnits.start(level, FrontSector.at(edge, x));
             command(player, " battle");
             return false;

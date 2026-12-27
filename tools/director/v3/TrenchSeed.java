@@ -8,5 +8,5 @@ import org.spongepowered.asm.mixin.injection.ModifyArg;
 @Mixin(targets="com.yourname.radaraddon.campaign.TrenchTest",remap=false)
 abstract class TrenchSeed {
     @ModifyArg(method="run",at=@At(value="INVOKE",target="Lcom/yourname/radaraddon/campaign/TrenchField;edge(IIZIJ)Lcom/yourname/radaraddon/campaign/front/FrontEdge;"),index=4)
-    private static long v3$recordedLayout(long seed){return V3.replay?1691678206951768091L:seed;}
+    private static long v3$recordedLayout(long seed){return V3.replay||field92probe.Pickup.front?1691678206951768091L:seed;}
 }
