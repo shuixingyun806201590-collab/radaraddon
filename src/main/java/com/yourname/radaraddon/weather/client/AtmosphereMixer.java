@@ -4,9 +4,9 @@ package com.yourname.radaraddon.weather.client;
 public final class AtmosphereMixer {
     public float red, green, blue, saturation, brightness, weight, rainWeight, near, far;
     public float ashWeight, sunWeight;
-    // Blocks along the view ray. The fallback smoothstep reaches its midpoint
-    // at the same optical distance as the compositor's Gaussian extinction.
-    public static final float ASH_NEAR = 8, ASH_SCALE = 105;
+    // Blocks along the view ray. The fallback midpoint approximates the
+    // combined 3D dust column and the near-field scattering path.
+    public static final float ASH_NEAR = 5, ASH_SCALE = 40;
     private static final float ASH_FAR = ASH_NEAR + 1.66511f * ASH_SCALE;
 
     private static float unit(float x) { return Math.max(0, Math.min(1, x)); }
@@ -29,9 +29,9 @@ public final class AtmosphereMixer {
         float sun = (.29f + .71f*sunWeight) / 255;
         // Fog, the sky light in the march and the surface pass use this same
         // source radiance. A fixed daytime yellow made snow glow at midnight.
-        red   = mix((178*light + 124*medium + 88*heavy)*sun, mix(.100f,.438f,sunWeight), tint);
-        green = mix((184*light + 139*medium + 105*heavy)*sun, mix(.087f,.389f,sunWeight), tint);
-        blue  = mix((190*light + 153*medium + 124*heavy)*sun, mix(.078f,.320f,sunWeight), tint);
+        red   = mix((178*light + 124*medium + 88*heavy)*sun, mix(.097f,.448f,sunWeight), tint);
+        green = mix((184*light + 139*medium + 105*heavy)*sun, mix(.095f,.440f,sunWeight), tint);
+        blue  = mix((190*light + 153*medium + 124*heavy)*sun, mix(.088f,.383f,sunWeight), tint);
         saturation = mix(1, .72f*light + .56f*medium + .43f*heavy, rainWeight)*(1-.16f*ash);
         brightness = mix(1, .86f*light + .75f*medium + .65f*heavy, rainWeight)*(1-.20f*ash);
         // Use a smooth optical depth at drizzle onset. No sudden wall when the first drops appear.

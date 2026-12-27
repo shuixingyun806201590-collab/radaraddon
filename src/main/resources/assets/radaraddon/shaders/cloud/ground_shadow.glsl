@@ -44,12 +44,12 @@ float cloudSurfaceLight(vec3 eyeRay, float scene) {
 // as the cloud occlusion test, including the water repair and edge rescue paths.
 uniform vec4 RainFog;   // target colour and local optical weight
 uniform vec4 RainGrade; // near, far, chroma, skylight
-uniform vec4 FalloutHaze; // local disc strength, daylight, clear metres, Gaussian range
+uniform vec4 FalloutHaze; // local disc strength, daylight, clear metres, scattering range
 
-// Shared in-scattering colour for the low 3D medium and the near Gaussian
+// Shared in-scattering colour for the low 3D medium and the near exponential
 // veil. Keep a dim lead-grey horizon at night even without skylight.
 vec3 falloutDustLight() {
-    return mix(vec3(.097,.095,.088),vec3(.485,.480,.424),FalloutHaze.y);
+    return mix(vec3(.097,.095,.088),vec3(.448,.440,.383),FalloutHaze.y);
 }
 
 // Apply the same optical depth to vanilla, DH and FarMesh, after depth
@@ -59,7 +59,10 @@ vec4 falloutAir(vec4 cloud, vec3 eyeRay, float scene, float light) {
     vec3 ray = normalize(mat3(InverseView) * eyeRay);
     float column = smoothstep(.12,.92,abs(ray.y));
     float path = max(scene-FalloutHaze.z,0.0)*(1.0-.46*column)/FalloutHaze.w;
-    float dust = FalloutHaze.x*(1.0-exp(-path*path));
+    // The ray already integrates 0.22 * .06 per block at the core. Add
+    // small-angle scattering once at full resolution, without a second wall.
+    float scatterDepth = path * (.22 + .20*min(2.0,path));
+    float dust = FalloutHaze.x*(1.0-exp(-scatterDepth));
     // The upper hemisphere and steep views down through a shorter column
     // retain the shape of the boiling canopy and the ruined city beneath it.
     float zenith = smoothstep(.02,.78,max(ray.y,0.0));

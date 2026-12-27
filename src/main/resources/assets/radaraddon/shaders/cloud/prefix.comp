@@ -36,6 +36,7 @@ void main() {
                 vec4 weather=weatherAt(point,stormExtras);
                 vec2 ash;
                 float d=cloudMedium(point,weather,stormExtras,distance<8200.0,ash);
+                d=viewDensity(d,ash.x,t,stepSize);
                 if (d <= 0.002) shadowCache.x = -1.0; // Never reuse lighting across a clear gap.
                 float rain=rainExtinction(point,weather,stormExtras.y,distance);
                 addBeam(point,ray,distance,weather,d,t+stepSize,shaftStart,sum,trans);

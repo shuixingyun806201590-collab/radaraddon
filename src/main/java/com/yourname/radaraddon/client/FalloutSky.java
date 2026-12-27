@@ -4,6 +4,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import com.yourname.radaraddon.dhground.client.cloud.CloudShear;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.GameRenderer;
@@ -12,6 +13,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkStatus;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
 import org.joml.Vector3f;
@@ -24,13 +26,16 @@ final class FalloutSky {
     private static final long[] lights=new long[48];
     private static final BlockPos.MutableBlockPos pos=new BlockPos.MutableBlockPos();
     private static int scan, count, replace;
-    private static final float[] X=new float[1100], Y=new float[X.length], Z=new float[X.length];
+    // Opposite faces of this world-aligned tile lie beyond the visible shell.
+    // The fixed particle seeds are shared for the lifetime of the client.
+    private static final int TILE=36;
+    private static final float[] X=new float[2560], Y=new float[X.length], Z=new float[X.length];
     static {
         var rng=new java.util.Random(92615);
         for (int i=0;i<X.length;i++) {
-            X[i]=rng.nextFloat()*32;
-            Y[i]=rng.nextFloat()*20;
-            Z[i]=rng.nextFloat()*32;
+            X[i]=rng.nextFloat()*TILE;
+            Y[i]=rng.nextFloat()*TILE;
+            Z[i]=rng.nextFloat()*TILE;
         }
     }
     private FalloutSky() {}
@@ -90,10 +95,9 @@ final class FalloutSky {
             var eye=camera.getPosition();
             RIGHT.set(1,0,0).rotate(camera.rotation());
             UP.set(0,1,0).rotate(camera.rotation());
-            double time=(level.getGameTime()+(double)event.getPartialTick())*.05;
             RenderSystem.setShader(GameRenderer::getPositionColorShader);
             var out=MESH.begin(VertexFormat.Mode.QUADS,DefaultVertexFormat.POSITION_COLOR);
-            ash(out,eye,time,strength);
+            ash(out,eye,event,level,strength);
             for (int i=0;i<count;i++) {
                 long key=lights[i];
                 double x=BlockPos.getX(key)+.5-eye.x,y=BlockPos.getY(key)+.56-eye.y,z=BlockPos.getZ(key)+.5-eye.z;
@@ -102,7 +106,7 @@ final class FalloutSky {
                 double offset=1-.68/d;
                 float glow=(float)(strength*Math.min(1,(33-d)*.22));
                 for (int j=1;j<=5;j++)
-                    quad(out,x*offset,y*offset,z*offset,.17*j,0xffa347,(int)(glow*(48-8*j)),true);
+                    diamond(out,x*offset,y*offset,z*offset,.17*j,0xffa347,(int)(glow*(48-8*j)));
             }
             MESH.drawIfBuilding();
         } finally {
@@ -115,35 +119,92 @@ final class FalloutSky {
         return d-period*Math.floor(d/period+.5);
     }
 
-    private static void ash(BufferBuilder out,Vec3 eye,double t,float s) {
-        int limit=switch (Minecraft.getInstance().options.particles().get()) {
-            case MINIMAL -> 140;
-            case DECREASED -> 550;
+    private static double fade(double value) {
+        double v=Math.max(0,Math.min(1,value));
+        return v*v*(3-2*v);
+    }
+
+    private static void ash(BufferBuilder out,Vec3 eye,RenderLevelStageEvent event,ClientLevel level,float s) {
+        Minecraft mc=Minecraft.getInstance();
+        int limit=switch (mc.options.particles().get()) {
+            case MINIMAL -> 320;
+            case DECREASED -> 1280;
             default -> X.length;
         };
-        limit=(int)(limit*Math.sqrt(s));
+        long tick=level.getGameTime();
+        float partial=event.getPartialTick();
+        double t=(tick+(double)partial)*.05;
+        // Follow the same low wind as the rain. Integrate its drift analytically
+        // so a low frame rate, a pause or crossing a block cannot reset a flake.
+        double windX=-(6.0*t+CloudShear.lowX(tick,partial));
+        double windZ=-(1.8*t+CloudShear.lowZ(tick,partial));
+        var look=event.getCamera().getLookVector();
+        var proj=event.getProjectionMatrix();
+        double px=Math.abs(proj.m00()),py=Math.abs(proj.m11());
+        double pixelAngle=2.0/Math.max(1,py*mc.getMainRenderTarget().viewHeight);
+        float daylight=Mth.clamp(.5f+1.1f*Mth.cos(level.getSunAngle(partial)),0,1);
+        int value=138+(int)(74*daylight);
+        int pale=(value+1)<<16 | value<<8 | (value-6);
+        var chunks=level.getChunkSource();
         for (int i=0;i<limit;i++) {
-            double phase=X[i]+t*(.54+.036*(i%11));
-            double swirl=.16+.042*(i%8);
-            double x=wrap(X[i]+t*(.19+.013*(i%9))+swirl*Math.cos(phase)-eye.x,32);
-            double y=wrap(Y[i]-t*(.27+.031*(i%13))+.07*Math.sin(phase*1.3)-eye.y,20);
-            double z=wrap(Z[i]+.12*t+swirl*Math.sin(phase)-eye.z,32);
+            double phase=X[i]+t*(.58+.041*(i%11));
+            double swirl=.13+.038*(i%8);
+            double drift=.042+.004*(i%9);
+            double sin=Math.sin(phase),cos=Math.cos(phase);
+            double x=wrap(X[i]+windX*drift+swirl*cos-eye.x,TILE);
+            double y=wrap(Y[i]-t*(.23+.029*(i%13))+.095*sin-eye.y,TILE);
+            double z=wrap(Z[i]+windZ*drift+swirl*sin-eye.z,TILE);
             double d2=x*x+y*y+z*z;
-            if (d2<.64 || d2>225) continue;
-            double fade=Math.min(1,Math.min((225-d2)/70,(10-Math.abs(y))*.65));
-            // Cap projected size even when a flake passes very close to the eye.
-            double radius=Math.min(.004+.0011*(i%8),.00175*Math.sqrt(d2));
-            int tone=i%5==0 ? 0xa7a5a0 : i%3==0 ? 0x656563 : 0x494947;
-            quad(out,x,y,z,radius,tone,(int)(s*fade*(89+9*(i%5))),false);
+            if (d2<=4 || d2>=324) continue;
+            double depth=x*look.x+y*look.y+z*look.z;
+            if (depth<=0) continue;
+            double u=(x*RIGHT.x+y*RIGHT.y+z*RIGHT.z)*px/depth;
+            double v=(x*UP.x+y*UP.y+z*UP.z)*py/depth;
+            if (Math.abs(u)>1.02 || Math.abs(v)>1.02) continue;
+            // Keep the reticle clear with a feathered angular exclusion.
+            double center=(d2-depth*depth)/(depth*depth);
+            if (center<=.0016) continue;
+            int bx=Mth.floor(eye.x+x),bz=Mth.floor(eye.z+z);
+            var chunk=chunks.getChunk(bx>>4,bz>>4,ChunkStatus.FULL,false);
+            if (chunk==null) continue;
+            double above=eye.y+y-(chunk.getHeight(Heightmap.Types.MOTION_BLOCKING,bx&15,bz&15)+1);
+            if (above<=0) continue;
+            double dist=Math.sqrt(d2);
+            double weight=s*fade((dist-2)*.7)*fade((18-dist)*.25)
+                    *fade((center-.0016)/.0048)*fade(above*2);
+            int alpha=(int)(weight*(112+11*(i%5)));
+            if (alpha<3) continue;
+            // A soft diamond maintains a small footprint at low render scales.
+            // Only the centre carries full opacity. No enlarged opaque squares.
+            double pixel=depth*pixelAngle;
+            double r=Math.max(pixel*1.12,Math.min(.023+.0038*(i%8),pixel*2.04));
+            int tone=i%2==0 ? pale : i%3==0 ? 0x545555 : 0x343638;
+            flake(out,x,y,z,r,cos,sin,tone,alpha);
         }
     }
 
-    private static void quad(BufferBuilder out,double x,double y,double z,double size,int color,int alpha,boolean diamond) {
-        for (int j=0;j<4;j++) {
-            double a=diamond ? (j==0?-size:j==2?size:0) : (j<2?-size:size);
-            double b=diamond ? (j==1?size:j==3?-size:0) : (j==0||j==3?-.78*size:.78*size);
-            out.vertex(x+RIGHT.x*a+UP.x*b,y+RIGHT.y*a+UP.y*b,z+RIGHT.z*a+UP.z*b)
-                    .color(color>>16,color>>8&255,color&255,alpha).endVertex();
+    // Two quads share the centre. Their four triangles interpolate to zero
+    // alpha at the perimeter, including when a tilted tip grazes a pixel.
+    private static void flake(BufferBuilder out,double x,double y,double z,double r,
+                              double cos,double sin,int color,int alpha) {
+        for (int side=-1; side<=1; side+=2) {
+            vertex(out,x,y,z,0,0,color,alpha);
+            vertex(out,x,y,z,r*cos,r*sin,color,0);
+            vertex(out,x,y,z,-side*r*.68*sin,side*r*.68*cos,color,0);
+            vertex(out,x,y,z,-r*cos,-r*sin,color,0);
         }
+    }
+
+    private static void diamond(BufferBuilder out,double x,double y,double z,double size,int color,int alpha) {
+        for (int j=0;j<4;j++) {
+            double a=j==0?-size:j==2?size:0;
+            double b=j==1?size:j==3?-size:0;
+            vertex(out,x,y,z,a,b,color,alpha);
+        }
+    }
+
+    private static void vertex(BufferBuilder out,double x,double y,double z,double a,double b,int color,int alpha) {
+        out.vertex(x+RIGHT.x*a+UP.x*b,y+RIGHT.y*a+UP.y*b,z+RIGHT.z*a+UP.z*b)
+                .color(color>>16,color>>8&255,color&255,alpha).endVertex();
     }
 }

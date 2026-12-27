@@ -52,8 +52,8 @@ void main(){
         shader['InverseView'].write(np.array([
             [1,0,0,0],[0,cosine,up,0],[0,-up,cosine,0],[0,0,0,1]],'f4'))
         shader['MeasuredCloud'].value = cloud
-        shader['RainFog'].value = (.438,.389,.32,rain) if day else (.100,.087,.078,rain)
-        shader['FalloutHaze'].value = (dose,day,8.,105.)
+        shader['RainFog'].value = (.448,.440,.383,rain) if day else (.097,.095,.088,rain)
+        shader['FalloutHaze'].value = (dose,day,5.,40.)
         draw.render(vertices=3)
         row = np.frombuffer(fbo.read(components=4,dtype='f4'),dtype='f4').reshape(-1,4)
         assert np.isfinite(row).all() and 0 <= row.min() <= row.max() <= 1
@@ -68,7 +68,7 @@ void main(){
                 diff = np.max(abs(air-sample(i,day=day,up=up)))
                 worst = max(worst,diff)
                 assert diff < .001, ('native/FarMesh/DH disagreement',diff)
-            assert np.max(air[:32]) < .00001, 'near field'
+            assert np.max(air[:20]) < .00001, 'near field'
             alpha = air[:-1,3]
             assert 0 < alpha[39] < alpha[119] < alpha[239] < alpha[479]
             assert np.diff(alpha).min() >= -1e-6
