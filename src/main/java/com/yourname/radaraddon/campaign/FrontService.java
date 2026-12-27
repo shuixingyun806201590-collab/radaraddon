@@ -24,6 +24,10 @@ final class FrontService {
     private final FrontWear wear=new FrontWear();
     private long last=-1, nextScan=-1, saved=-1;
     private boolean restore, loaded, dirty;
+    // Physical damage remains in the blocks of a rebound ship. Only replay its accounting debit.
+    private double rebound = -1;
+    void rebind(double debit) { rebound = Math.max(0, Math.min(loss(), debit)); }
+    double debit(long id) { return restore ? (rebound < 0 ? loss() : rebound) : AiCombatMass.groundWear(id); }
     private int severity;
     // Store only immutable yard positions. No BE or ship references survive a park or rebind.
     private final ArrayList<BlockPos> trackCells=new ArrayList<>();
@@ -101,7 +105,7 @@ final class FrontService {
     void live(ServerLevel level,long id,Object ship,boolean parking){
         long now=level.getGameTime();
         int dt=elapsed(now);
-        if(restore && (loss()<=0 || AiCombatMass.restoreGroundWear(id,loss())))restore=false;
+        if(restore && (debit(id)<=0 || AiCombatMass.restoreGroundWear(id,debit(id))))restore=false;
         double before=loss();
         boolean active=busy() || wear.cooldown()>0 || wear.turret()>0;
         var gun=GroundGunRegistry.get(id);

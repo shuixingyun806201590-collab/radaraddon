@@ -22,7 +22,7 @@ public final class GroundBounds {
     }
 
     public void update(long now, int mobile, int settled, int enemies, boolean kill, boolean screen,
-                       boolean supplied, boolean heavyLoss, boolean covering, boolean failed) {
+                       boolean supplied, boolean heavyLoss, boolean covering, int eligible) {
         if (now < last || now - last > 20) clear();
         last = now;
         int n = Integer.bitCount(mobile);
@@ -33,7 +33,7 @@ public final class GroundBounds {
             leg = now;
         }
         if (kill || screen) initiative = now + 160;
-        if (n < 2 || heavyLoss || enemies >= n + 2 || failed || moving != 0 && now - leg > 350) {
+        if (n < 2 || heavyLoss || enemies >= n + 2) {
             moving = 0;
             phase = GroundPush.DEFEND;
             regroup = now + 80;
@@ -56,7 +56,10 @@ public final class GroundBounds {
             phase = GroundPush.SUPPRESS;
             change = now;
         }
-        if (moving != 0 && (settled & moving) == moving) {
+        if ((moving & ~eligible) != 0 || moving != 0 && now - leg > 350) {
+            parity ^= 1;
+            moving = 0;
+        } else if (moving != 0 && (settled & moving) == moving) {
             swaps++;
             parity ^= 1;
             moving = 0;
@@ -65,8 +68,9 @@ public final class GroundBounds {
         // Alternate ranks of the available vehicles. A disabled middle slot cannot empty one group.
         int index = 0;
         for (int bits = mobile; bits != 0; bits &= bits - 1) {
-            if ((index++ & 1) == parity) moving |= Integer.lowestOneBit(bits);
+            if ((index++ & 1) == parity) moving |= Integer.lowestOneBit(bits) & eligible;
         }
+        if (moving == 0) parity ^= 1;
         leg = now;
     }
 }

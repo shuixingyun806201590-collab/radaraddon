@@ -31,7 +31,7 @@ final class GroundGuardMotion {
     GroundManeuver move = FREE;
     GroundIfvTarget threat;
     Vec3 goal, firingPoint, axis;
-    long lastContact, firedAt = -999, started, cool, nextProbe, stable, failure, assigned, smokeAt = -999;
+    long lastContact, firedAt = -999, started, cool, nextProbe, stable, assigned, smokeAt = -999;
     long lastBlocked = -999, lastCrew, killed;
     int tries, blocks, slot, flank = 1;
     boolean manualDriver, autonomous, shot, settled, screen;
@@ -81,7 +81,7 @@ final class GroundGuardMotion {
 
     void assign(GroundPlatoonNet group, int index, GroundBoundRole next) {
         if (group != net || next != role || index != slot) {
-            if (move == ADVANCE || move == SETTLE || next == GroundBoundRole.BOUND) free();
+            if (role == GroundBoundRole.BOUND || next == GroundBoundRole.BOUND) free();
             slot = index;
             role = next;
             net = group;
@@ -92,12 +92,17 @@ final class GroundGuardMotion {
         firedAt = now;
         tries = blocks = 0;
         shot = GroundGuardRules.cannon(s.model);
-        if (move == CREST) free();
+        if (move == CREST) finishCrest(now);
+    }
+
+    private void finishCrest(long now) {
+        if (role == GroundBoundRole.BOUND) leg(SETTLE, s.center, now);
+        else free();
     }
 
     boolean blocked(long now, GroundIfvTarget c, Vec3 muzzle, boolean limited) {
         if (!autonomous || !mobile() || now < cool || tries >= GroundGuardRules.CREST_TRIES
-                || move != FREE && move != CREST || role == GroundBoundRole.BOUND && move == FREE) return false;
+                || move != FREE && move != CREST && move != SETTLE || role == GroundBoundRole.BOUND && move == FREE) return false;
         if (now - lastBlocked != 1) blocks = 0;
         lastBlocked = now;
         if (++blocks < GroundGuardRules.CREST_TICKS) return false;
@@ -131,7 +136,6 @@ final class GroundGuardMotion {
     }
 
     void abort(long now) {
-        if (role == GroundBoundRole.BOUND) failure = now;
         free();
         shot = false;
         nextProbe = blocks = 0;
@@ -242,7 +246,7 @@ final class GroundGuardMotion {
             shot = false;
             if (move == FREE && now - firedAt <= 2 && role != GroundBoundRole.BOUND) cover(hull, m, now);
         }
-        if (move == FREE && nextProbe == now && s.target != null) {
+        if ((move == FREE || move == SETTLE) && nextProbe == now && s.target != null) {
             blocks = 0;
             if (!shortMove(m, now, true)) { tries = GroundGuardRules.CREST_TRIES; abort(now); return null; }
             tries++;
@@ -258,13 +262,12 @@ final class GroundGuardMotion {
         }
         if (move == ADVANCE && left < 2) { move = SETTLE; started = now; }
         if (move == SETTLE) {
-            if (now - started > 80 && !settled) { abort(now); return null; }
+            if (now - started > 80) { abort(now); return null; }
             settled = now - started >= 6 && stable > 0 && now - stable >= 6 && s.target != null
-                    && s.gun.hasSolution() && Math.abs(hull.speed()) < 1.5 && now - lastBlocked > 6
-                    && (settled || now % 5 == 0 && clearLane());
+                    && s.gun.hasSolution() && Math.abs(hull.speed()) < 1.5 && now - lastBlocked > 6;
             return GroundDriveIntent.STOP;
         }
-        if (left < .85) { free(); return GroundDriveIntent.STOP; }
+        if (left < .85) { if (move == CREST) finishCrest(now); else free(); return GroundDriveIntent.STOP; }
         if (left < previous - .45) { previous = left; progress = now; }
         if (move == REVERSE && now - started >= GroundGuardRules.REVERSE_TICKS
                 || now - progress >= (move == ADVANCE ? 85 : 50)
@@ -285,7 +288,7 @@ final class GroundGuardMotion {
         return GroundDriveIntent.toPoint(goal.x, goal.z, Math.copySign(Math.min(cap, Math.abs(speed)), speed));
     }
 
-    private boolean clearLane() {
+    boolean clearLane() {
         var a = s.gun.muzzle();
         var b = s.target.position();
         return a != null && s.sight.rayClear(a.x,a.y,a.z,b.x,b.y,b.z)

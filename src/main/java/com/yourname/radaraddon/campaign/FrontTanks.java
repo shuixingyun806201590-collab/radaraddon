@@ -430,7 +430,8 @@ final class FrontTanks {
                 waiting="等路网";return false;
             }
             var bp=GroundTankSpawner.blueprint(l,model(i));
-            if(bp==null || !bp.guardTank() || !FriendlyArmor.frontIndex(l)){
+            FriendlyArmor.frontIndex(l);
+            if(bp==null || !bp.guardTank()){
                 waiting="等蓝图或阵营索引";retry=time+100;return true;
             }
             int opponent=-1;

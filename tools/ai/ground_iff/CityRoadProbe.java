@@ -48,7 +48,7 @@ public final class CityRoadProbe {
     @SubscribeEvent(priority=EventPriority.HIGHEST)
     public static void beforeWorldEnd(TickEvent.LevelTickEvent event) {
         if(data!=null && event.phase==TickEvent.Phase.END && event.level instanceof ServerLevel l &&
-                l==l.getServer().overworld())data.enabled=false;
+                l==l.getServer().overworld())CampaignSavedData.get(l).enabled=false;
     }
     @SubscribeEvent
     public static void server(TickEvent.ServerTickEvent e){
@@ -83,7 +83,7 @@ public final class CityRoadProbe {
                 cmd(l,"tp @e[type=minecraft:"+type+",x=0,y="+y+",z=0,distance=..119] -64 "+y+" 103");
             p.setGameMode(GameType.CREATIVE);
             p.getAbilities().flying=true;p.onUpdateAbilities();p.teleportTo(l,-920,y+30,0,-90,28);
-            data=CampaignSavedData.get(l);
+            data=new CampaignSavedData();
             data.initialized=true;
             var cities=CampaignCityData.get(l);
             cities.state[0]=CampaignCityData.BUILT;cities.x[0]=0;cities.z[0]=-72;cities.own[0]=false;
@@ -98,7 +98,7 @@ public final class CityRoadProbe {
             next();
         }
         if(t<185)return;
-        data.enabled=true;
+        CampaignSavedData.get(l).enabled=data.enabled=true;
         data.clock++;
         if(l.getGameTime()%10==0)data.patrols.tick(l,data);
         int elapsed=t-start;
@@ -158,6 +158,7 @@ public final class CityRoadProbe {
         }
         if(stage==6 && elapsed>=150 && cars>=1 && row.tanks[0]!=null) {
             check(row.home && !row.id.equals(id) && FriendlyArmor.armorSide(l,row.tanks[0].id)==1,"city liberated changes side");
+            check(FriendlyArmor.campaignToken(l,row.tanks[0].id)!=null,"friendly patrol still bound after 5 ticks");
             finish();
         }
     }

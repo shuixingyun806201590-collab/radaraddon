@@ -60,6 +60,10 @@ final class FrontTank {
         t.putBoolean("home",home);t.putString("team",team);t.putBoolean("fielded",fielded);
         t.putDouble("carried80",service.loss()*FrontHull.MAX);
         service.save(t);
+        if (patrol && fielded) {
+            t.putDouble("patrolDebit",service.debit(id));
+            if (parked!=null) t.put("patrolParking",parked.save(slot));
+        }
         t.putLong("ship",build==null?id:GroundTankSpawner.shipId(build));
         if(goal!=null)t.putLong("approach",goal.asLong());
         if(flankEnd!=null)t.putLong("flank83",flankEnd.asLong());
@@ -73,6 +77,8 @@ final class FrontTank {
         var v=new FrontTank(t.getUUID("spawn"),t.getBoolean("home"),t.getUUID("owner"),t.getString("team"));
         if("n1000".equals(t.getString("armorModel")))v.model="n1000";
         v.service.load(t);
+        if (t.contains("patrolDebit")) v.service.rebind(t.getDouble("patrolDebit"));
+        if (t.contains("patrolParking")) v.parked=FrontHull.load(t.getCompound("patrolParking"));
         v.id=t.getLong("ship");v.fielded=t.getBoolean("fielded");v.restoring=v.fielded;
         if(t.contains("approach"))v.goal=BlockPos.of(t.getLong("approach"));
         if(v.goal!=null && t.contains("flank83"))v.flankEnd=BlockPos.of(t.getLong("flank83"));
@@ -94,7 +100,7 @@ final class FrontTank {
     // A missing loaded ship can be an unloaded section. Keep its slot until the global id is gone.
     private boolean detached(ServerLevel level){
         if(restoring && level.getGameTime()<bindUntil)return false;
-        return end(fielded && !restoring);
+        return end(fielded && !restoring && parked==null);
     }
     boolean finished(ServerLevel l,boolean wanted,UUID observer,String observerTeam,FrontHull pending){
         if(death>=0)return end(true);
@@ -158,12 +164,12 @@ final class FrontTank {
                     || !token.equals(tag.getUUID("SupportOrder"))))return end(fielded);
         }
         restoring=false;
-        if(!built || c==null || !wanted || home && !team.equals(observerTeam)){
+        if(!built || c==null || !wanted || patrol && parked!=null || home && !team.equals(observerTeam)){
             // Only park the exact healthy, identified hull relinquished by
             // its observer. Interrupted assembly and wrecks never mint a unit.
             // A different team's observer may replace the drop observer before touchdown.
             // Preserve this slot's hull and damage rather than ordering a second airlift.
-            if(fielded && built && c!=null){
+            if(fielded && built && c!=null && parked==null){
                 if (patrol) service.hit(GroundGuardCasualties.wear(l,id));
                 service.live(l,id,ship,true);
                 if(service.loss()>=1)lost=true;
@@ -181,7 +187,7 @@ final class FrontTank {
             TaovAiBridge.release(id);
             return true;
         }
-        if(!FriendlyArmor.frontIndex(l))return false;
+        FriendlyArmor.frontIndex(l); // Optional provider. The ground IFF index is independent.
         if(!fielded || home && !owner.equals(observer)){
             FriendlyArmor.frontExit(this);
             tag.putUUID("FrontSpawn",token);

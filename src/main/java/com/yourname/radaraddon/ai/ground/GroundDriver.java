@@ -268,7 +268,7 @@ public final class GroundDriver {
 			// 快对正时别甩过头：按剩余角度 √(2·α·err) 封顶（α 取原地角速度 / 0.5 s）
 			w = clamp(w, -Math.sqrt(2 * rateMax / 0.5 * Math.abs(err)), Math.sqrt(2 * rateMax / 0.5 * Math.abs(err)));
 			double pivotLimit=m==GroundModel.N1000 ? m.maxSpeed(3) : m.maxSpeed(1);
-            double d = clamp(trackDelta(w, s.yawRate(), dt), -pivotLimit, pivotLimit);  // 原地转向挂 1 档
+            double d = clamp(trackDelta(w, s.yawRate(), dt, rateMax), -pivotLimit, pivotLimit);  // 原地转向挂 1 档
 			stuckChecks(s, 0.0, w, dist, true, dt);
 			if (stuckNow()) return startEscape(s, in, dist, 1.0, err);
 			double mean = ramp(0.0, s);
@@ -298,7 +298,7 @@ public final class GroundDriver {
 		double w = Double.isNaN(omegaFF) ? K_HEADING * err : omegaFF;
 		w = clamp(w, -wMax, wMax);
 		double vSigned = dir * v;
-		double d = car ? 0.0 : trackDelta(w, s.yawRate(), dt);
+		double d = car ? 0.0 : trackDelta(w, s.yawRate(), dt, wMax);
 		double mean = ramp(vSigned, s);
         // Use the full tire response band at crawl speed without raising the cruise cap.
         if(m.heavyWheeled() && Math.abs(s.speed())<2 && Math.abs(vSigned)>Math.abs(s.speed())
@@ -354,6 +354,12 @@ public final class GroundDriver {
 		double limit = PIVOT_SHARE * m.pivotRate(0);
 		if (Math.abs(s.pitch()) > STEEP) limit = Math.min(limit, STEEP_YAW);
 		return Math.min(limit, m.lateralAccel / Math.max(1, Math.abs(s.speed())));
+	}
+
+	private double trackDelta(double w, double yawRate, double dt, double limit) {
+		double demand = clamp(yawCmd(w, yawRate, dt), -limit, limit);
+		yawI = demand - w;
+		return 0.5 * demand * m.effTrack;
 	}
 
 	private double trackDelta(double w, double yawRate, double dt) {
@@ -511,7 +517,7 @@ public final class GroundDriver {
 				yawI = 0;
 			} else {
 				double rateMax = pivotLimit(s);
-				double d = clamp(trackDelta(clamp(K_HEADING * err, -rateMax, rateMax), s.yawRate(), dt), -m.maxSpeed(1), m.maxSpeed(1));
+				double d = clamp(trackDelta(clamp(K_HEADING * err, -rateMax, rateMax), s.yawRate(), dt, rateMax), -m.maxSpeed(1), m.maxSpeed(1));
 				double mean = ramp(0.0, s);
 				return out(mean + d, mean - d, brakeFor(0.0, s), ESCAPE, dist);
 			}

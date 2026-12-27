@@ -18,7 +18,9 @@ final class GroundGuardRoute {
         Vec3 axis = delta.normalize();
         double half = model.width * .4;
         Vec3 right = new Vec3(-axis.z, 0, axis.x);
+        length += model.length * .5;
         int steps = (int)Math.ceil(length);
+        double[] window = new double[5];
         double[] prev = new double[3];
         double initial = 0;
         for (int k = 0; k <= steps; k++) {
@@ -37,6 +39,8 @@ final class GroundGuardRoute {
                 prev[j] = y;
             }
             if (k == 0) initial = prev[1];
+            if (k >= window.length && Math.abs(prev[1] - window[k % window.length]) > 1 + window.length * Math.min(.4, model.tanClimb())) return false;
+            window[k % window.length] = prev[1];
             if (Math.abs(prev[0] - prev[2]) > 1 + .32 * half
                     || Math.abs(prev[1] - initial) > 1 + d * Math.min(.4, model.tanClimb())) return false;
         }

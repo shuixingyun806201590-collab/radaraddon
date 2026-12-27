@@ -30,21 +30,26 @@ public final class GroundChecks {
         check(GroundPlanner.boundForward(r,GroundPush.SUPPRESS,80,40)==0
                 && GroundPlanner.boundForward(r,GroundPush.ASSAULT,80,40)==44,"assault standoff");
         var b=new GroundPlatoonNet().bounds;
-        for(int i=5;i<=50;i+=5)b.update(i,3,0,2,false,false,true,false,true,false);
+        for(int i=5;i<=50;i+=5)b.update(i,3,0,2,false,false,true,false,true,15);
         check(b.phase()==GroundPush.SUPPRESS && b.role(0)==GroundBoundRole.BOUND && b.role(1)==GroundBoundRole.OVERWATCH,"split pair");
-        b.update(55,3,0,2,false,true,true,false,true,false);
+        b.update(55,3,0,2,false,true,true,false,true,15);
         check(b.phase()==GroundPush.ASSAULT && b.swaps==0,"smoke, no premature swap");
-        b.update(60,3,1,2,false,false,true,false,true,false);
+        b.update(60,3,1,2,false,false,true,false,true,15);
         check(b.role(1)==GroundBoundRole.BOUND && b.swaps==1,"stable handoff");
-        b.update(65,3,0,4,false,false,true,false,true,false);
+        b.update(65,3,0,4,false,false,true,false,true,15);
         check(b.phase()==GroundPush.DEFEND,"overmatch fallback");
-        for(int i=70;i<=300;i+=5)b.update(i,2,0,1,true,true,true,false,true,false);
+        for(int i=70;i<=300;i+=5)b.update(i,2,0,1,true,true,true,false,true,15);
         check(b.phase()==GroundPush.DEFEND,"no solo charge");
         for(int k=0;k<3;k++){
             b.clear();
-            for(int i=5;i<=710;i+=5)b.update(i,7,i%100==0?7:0,k==0?1:3,k==1,false,true,false,true,false);
+            for(int i=5;i<=710;i+=5)b.update(i,7,i%100==0?7:0,k==0?1:3,k==1,false,true,false,true,15);
             check(b.phase()==GroundPush.ASSAULT,"advantage, kill or prolonged contact "+k);
         }
+        b.clear();
+        for(int i=5;i<=710;i+=5)b.update(i,3,0,2,false,false,true,false,true,0);
+        check(b.phase()==GroundPush.ASSAULT && b.role(0)!=GroundBoundRole.BOUND,"short range keeps pressure clock");
+        for(int i=715;i<=725;i+=5)b.update(i,3,0,2,false,false,true,false,true,2);
+        check(b.role(1)==GroundBoundRole.BOUND,"route blocked, send alternate vehicle");
         var p=new CityRoadPatrol(0,512,UUID.randomUUID(),false,0,0);
         p.route=new int[]{0,0,20,0,20,30};
         p.march(36);

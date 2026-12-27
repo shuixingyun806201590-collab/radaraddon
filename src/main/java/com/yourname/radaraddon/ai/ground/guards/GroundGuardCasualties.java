@@ -150,10 +150,13 @@ public final class GroundGuardCasualties {
 
     /** Actual AIPool.discard RETURN, before that same native ship identity can be issued as another template. */
     public static void forget(long shipId) {
-        for (Map<Long, GroundGuardLife> units : LIVE.values()) units.remove(shipId);
+        for (Map<Long, GroundGuardLife> units : LIVE.values()) {
+            var state = units.get(shipId);
+            if (state != null && (!state.dead || retired(state))) units.remove(shipId, state);
+        }
         LIVE.values().removeIf(Map::isEmpty);
         PENDING.removeIf(state -> {
-            if (state.shipId != shipId) return false;
+            if (state.shipId != shipId || !retired(state)) return false;
             state.cleanupDone = true;
             return true;
         });
@@ -223,7 +226,7 @@ public final class GroundGuardCasualties {
         Vec3 center = state.mount == null ? VsPhysics.worldPos(state.ship)
                 : VsPhysics.pointToWorld(state.ship, Vec3.atCenterOf(state.mount).add(0, 1, 0), false);
         double mass = GroundTaovTurret.inertiaMass(state.ship);
-        if (Double.isFinite(mass) && mass > 0) AiCombatMass.sinkNow(state.level, state.shipId, mass);
+        if (Double.isFinite(mass) && mass > 0) AiCombatMass.sinkExact(state.level, state.shipId, mass);
         if("n1000".equals(state.model))state.mount=com.yourname.radaraddon.ai.ground.body.GiantTurret.primary(state.core.getBlockPos());
         boolean detached = GroundGuardRules.cannon(state.model) && state.mount != null
                 && com.yourname.radaraddon.ai.ground.debris.GroundTurretBlowoff.detach(state.level, state.shipId, state.mount);

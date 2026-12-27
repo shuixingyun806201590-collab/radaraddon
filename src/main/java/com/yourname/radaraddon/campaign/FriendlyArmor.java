@@ -424,7 +424,11 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
             if(!v.service.canFire())return false;
             if(!v.home)return !tag.hasUUID("SupportOwner");
             if(t==null || !t.token.equals(v.token))return false;
-            if(v.patrol)return valid(t) && !t.cease;
+            if(v.patrol) {
+                if (!valid(t) || !ownsCore(t)) return false;
+                t.seen=l.getGameTime();
+                return !t.cease;
+            }
         }
         if (!tag.hasUUID("SupportOwner")) {
             if (t != null) return false;
@@ -754,6 +758,11 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
     /** Current spawn identity for campaign NPCs. Never classify a hull just by its model or recycled ship id. */
     public static UUID campaignToken(ServerLevel level, long id) {
         FriendlyTank t = ACTIVE.get(id);
+        var front = FRONT.get(id);
+        if (front != null && front.patrol) {
+            return t != null && t.level == level && front.home && front.token.equals(t.token)
+                    && front.present(level) && valid(t) && ownsCore(t) ? t.token : null;
+        }
         if (t == null || t.level != level || t.build != null || level.getGameTime() < t.seen
                 || level.getGameTime()-t.seen > 5 || !valid(t) || !ownsCore(t)) return null;
         if (!(level.getPlayerByUUID(t.owner) instanceof ServerPlayer owner) || !owner.isAlive()
@@ -838,6 +847,10 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
         int n = 0;
         for (FriendlyTank t : ACTIVE.values()) {
             if (t.level != l || l.getGameTime()-t.seen > 5) continue;
+            var ship = VsPhysics.loadedShipById(l,t.ship);
+            var box = VsPhysics.worldBounds(ship);
+            if (ship == null || (box == null ? VsPhysics.worldPos(ship).distanceToSqr(center) > reach*reach
+                    : box.distanceToSqr(center) > reach*reach)) continue;
             if (n == out.length) return -1;
             out[n++] = GroundIfvTargetRef.ship(t.token.toString(),t.owner,t.ship);
         }
