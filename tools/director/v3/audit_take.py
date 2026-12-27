@@ -13,7 +13,7 @@ def read(path):
             rows.append((int(age),int(rec),kind,payload[0] if payload else ""))
     return rows
 
-def gate(game,playback_release=SHIP):
+def gate(game,playback_release=SHIP,*,read_only=False):
     root=game/"config/radaraddon/director"
     take_file,=list((root/"takes").glob("take_*_v3.json"))
     take=json.loads(take_file.read_text(encoding="utf8"))
@@ -53,6 +53,8 @@ def gate(game,playback_release=SHIP):
             issues.append("missing aircraft model "+str(id))
     result["ok"]=not issues
     result["issues"]=issues
+    if read_only:
+        return result
     (root/"audit.json").write_text(json.dumps(result,indent=2,ensure_ascii=False,allow_nan=False),encoding="utf8")
     lines=["RAW "+take_file.name+" sha256="+result["sha256"],"COUNTS "+str(actual),
            "HULLS "+str(result["hulls"])]

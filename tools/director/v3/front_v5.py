@@ -89,6 +89,8 @@ def duel(take,rows,proof,walker):
     from muzzle_v5 import verify
     proof['muzzle']=verify(take,target,fire,points)
     tank=at(take,fire,'ship_'+target)
+    walker_pos=at(take,fire,'ship_'+walker)
+    mid=[(x+y)/2 for x,y in zip(tank,walker_pos)]
     muzzle=points[0]
     joint=event['pos']
     proof.update(fireTick=fire,hitTick=hit,shot=join,samples=len(points),serverStart=int(join['tick']),
@@ -97,15 +99,17 @@ def duel(take,rows,proof,walker):
     def bridge(a,b,x,y,z):
         return fire+2,hit-2,dict(camId=a,archetype='projectile_bridge',followEntity=actor,
                 localOffset=[x,y,z],lookAtEntity=actor,fov=b,smoothTauSec=.02,avoidOcclusion=False,rollDeg=-1)
-    return [[shot('front',start,fire-17,33,shift(tank,-28,21,39),shift(tank,-14,16,30),
-                  shift(tank,0,4,-107),-1),
+    # View both trench lines across the firing corridor. From behind the tank
+    # the far target would be outside the 18-chunk resident view in fog.
+    return [[shot('front',start,fire-17,83,shift(mid,-162,73,6),shift(mid,-146,55,-8),
+                  shift(mid,0,-2,0),-1),
              shot('breech',fire-17,fire+2,45,shift(muzzle,-22,4,-11),shift(muzzle,-16,2,-8),
                   shift(muzzle,0,-1,7)),
              bridge('round',47,1.9,.68,-2.6),
              shot('fracture',hit-2,end,51,shift(joint,20,3,12),shift(joint,14,2,7),joint,1)],
-            [shot('sight',start,fire-14,28,shift(tank,15,16,19),shift(tank,7,12,13),
+            [shot('sight',start,fire-17,28,shift(tank,15,16,19),shift(tank,7,12,13),
                   shift(tank,0,5,-112)),
-             shot('barrels',fire-14,fire+2,47,shift(muzzle,26,4,18),shift(muzzle,21,3,11),
+             shot('barrels',fire-17,fire+2,47,shift(muzzle,26,4,18),shift(muzzle,21,3,11),
                   shift(muzzle,0,-.6,8)),
              bridge('flightSide',39,-2.4,.52,-1.45),
              shot('impact',hit-2,end,38,shift(joint,-26,3,11),shift(joint,-19,2,5),joint)]]
@@ -138,6 +142,8 @@ def claw(take,rows,proof,walker):
     body=at(take,grip,'ship_'+walker)
     p=at(take,grip,soldier)
     q=_point(damage[uid,tick]['tip'])
+    require(damage[uid,tick]['type']=='generic' and math.dist(q,_point(damage[uid,tick]['pos']))<=2.5,
+            'unrelated soldier damage')
     a=max(0,min(grip-27,release-73))
     b=min(len(take['frames']),release+26)
     proof.update(victim=uid,hold=grip,damage=damage[uid,tick],impactTick=release,tracked=len(tracked))

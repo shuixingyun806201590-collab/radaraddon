@@ -24,6 +24,13 @@ def run(game):
     start,stop,actor=front_v5.restore(take,join,broken,points)
     require(all(front_v5.at(take,i,actor)==points[i-start] for i in range(start,stop+1)),'server point mismatch')
     require(take['events']==original,'recorded event changes')
+    from muzzle_v5 import verify
+    proof=verify(take,'7',start,points)
+    require(proof['axisGap']<.1 and proof['angleDeg']<2,'recorded muzzle geometry')
+    bad=[points[0][:],*points[1:]]
+    bad[0][1]+=3
+    reject(lambda:verify(take,'7',start,bad),'unmatched muzzle')
+    print('PASS tick-aligned barrel',proof['axisGap'],'blocks',proof['angleDeg'],'degrees, rejected displaced muzzle')
     print('PASS V4 server track, 16 observed coordinates including impact, original events preserved')
     for kind in ('CBC_FLY','CBC_RAW','CBC_JOIN'):
         incomplete=[r for r in rows if not (r[2]==kind and uid in r[3] and

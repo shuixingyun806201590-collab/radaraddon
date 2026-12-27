@@ -5,10 +5,24 @@ import re
 import subprocess
 import sys
 import time
+import zipfile
 
 import front_v5
 from release import require
-from shoot_v3 import BASE, HERE
+from shoot_v3 import BASE, HERE, ROOT, shoot, forge, fingerprint, game_processes, check_pool
+
+
+def check_release(jar, sha):
+    require(fingerprint(jar)==sha.lower(), "installed pack changed")
+    with zipfile.ZipFile(jar) as z:
+        data = z.read("radaraddon/build.properties").decode().splitlines()
+    props = dict(v.split("=",1) for v in data if "=" in v)
+    revision = props.get("commit","")
+    require(re.fullmatch("[0-9a-f]{12,40}",revision) and props.get("dirty")=="false",
+            "unverified gameplay build")
+    for ancestor in ("61ca51682c4b","ef7b43b27d85"):
+        require(subprocess.run(["git","merge-base","--is-ancestor",ancestor,revision],cwd=ROOT).returncode==0,
+                "production requires "+ancestor+" in the installed version")
 
 
 def command(mode, label, sha, duration=None):
@@ -71,6 +85,9 @@ def run(mode, label, sha, duration=None):
     cmd = command(mode, label, sha, duration)
     out = BASE / ("run-promo" + label)
     require(not out.exists(), f"choose a new session ID, {out} exists")
+    require(not game_processes(), "wait for player exit")
+    check_pool()
+    check_release(shoot.MINE/'versions'/shoot.PACK/'mods'/forge.GAME_JAR, sha)
     game = out / "game"
     root = game / "config/radaraddon/director"
     print("Session", game, flush=True)

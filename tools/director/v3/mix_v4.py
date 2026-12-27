@@ -23,6 +23,7 @@ from PIL import Image
 import beat_grid
 from mix_v3 import FPS, TOTAL, SPF, FADE, KICKS, executable, endpoint, measure, read, require
 
+EDITION = "v4"
 FILM = "final_cut_38s_v4.mp4"
 RATE = FPS * SPF
 
@@ -278,20 +279,25 @@ def review(common, work, bgm, cuts, stills, duck):
     subprocess.run(command + ["-vf", f"select='{select}'", "-threads", "2", "stills/shot_%04d.png"],
                    check=True, cwd=work)
     for index, n in enumerate(stills, 1):
-        (folder / f"shot_{index:04d}.png").rename(folder / f"v4_{n:04d}.png")
+        (folder / f"shot_{index:04d}.png").rename(folder / f"{EDITION}_{n:04d}.png")
     report = dict(file=FILM, sha256=digest(work / FILM), frames=TOTAL, fps=FPS, seconds=TOTAL/FPS,
                   cuts=cuts, blackFrames=black, fadeFrames=FADE, stills=stills, duckDB=-3.6,
                   duckStart=duck[0], duckRestore=duck[1], bgmPcmSha256=beat_grid.PCM)
-    (work / "review_v4.json").write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf8")
+    (work / f"review_{EDITION}.json").write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf8")
 
 
 def main():
+    global FILM, EDITION
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("edit", type=Path)
     parser.add_argument("outdir", type=Path)
     parser.add_argument("--check", action="store_true", help="Validate sources and timing without exporting")
     args = parser.parse_args()
-    bgm, cuts, stills, accents = preflight(read(args.edit))
+    edit = read(args.edit)
+    EDITION = edit.get("edition","v4")
+    require(EDITION in ("v4","v5"),"Unknown film edition")
+    FILM = f"final_cut_38s_{EDITION}.mp4"
+    bgm, cuts, stills, accents = preflight(edit)
     duck = (accents["slow_fire"]["seconds"], accents["call_1"]["seconds"])
     for c in cuts:
         print(c["start"], c["beat"], c["camId"], c["frames"], f"{c['speed']:.3f}x",
@@ -301,11 +307,11 @@ def main():
         return
     out = args.outdir.resolve()
     out.mkdir(parents=True, exist_ok=True)
-    outputs = ["review_v4.json", "stills", FILM]
+    outputs = [f"review_{EDITION}.json", "stills", FILM]
     require(not any((out / name).exists() for name in outputs), "Output already exists")
     common = [executable(), "-hide_banner", "-loglevel", "error", "-nostdin", "-xerror", "-n",
               "-filter_threads", "2", "-filter_complex_threads", "2"]
-    with tempfile.TemporaryDirectory(prefix="edit-v4-", dir=out) as tmp:
+    with tempfile.TemporaryDirectory(prefix=f"edit-{EDITION}-", dir=out) as tmp:
         work = Path(tmp)
         parts = []
         for index, cut in enumerate(cuts):

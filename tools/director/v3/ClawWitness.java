@@ -66,7 +66,8 @@ final class ClawWitness {
     }
     static void damage(LivingDamageEvent e) {
         if(tail==null || victim==null || !victim.equals(e.getEntity().getUUID())
-                || !victim.equals(tail.heldId()) || tail.task()!=LimbTentacle.TASK_SLAM || !(e.getAmount()>0))return;
+                || !victim.equals(tail.heldId()) || tail.task()!=LimbTentacle.TASK_SLAM || !(e.getAmount()>0)
+                || e.getSource()!=e.getEntity().level().damageSources().generic())return;
         damageTick=e.getEntity().level().getGameTime();
         V3.note("CLAW_DAMAGE tick="+damageTick+" victim="+victim+" amount="+e.getAmount()
             +" type="+e.getSource().getMsgId()+" tip="+Armor.pos(tail.grip())+" pos="+Armor.pos(e.getEntity().position()));

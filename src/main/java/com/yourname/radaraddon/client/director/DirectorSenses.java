@@ -8,6 +8,9 @@ import java.util.function.Consumer;
 /** Two-tick cadence. Geometry operates solely on the current bounded samples, never the world. */
 final class DirectorSenses {
     static final int STEP = 2;
+    // Keep the geometry sampler independent of the Forge client and its render session.
+    static final int VEHICLE_RADIUS = 224;
+    static final int VEHICLE_RADIUS_SQ = VEHICLE_RADIUS * VEHICLE_RADIUS;
     private static final double COS_CONE = Math.cos(Math.toRadians(6));
     private final Consumer<CaptureEvent> events;
     private final Map<String,Integer> lastPass = new HashMap<>();
@@ -49,7 +52,7 @@ final class DirectorSenses {
     private static double alignment(CaptureActor a, double x, double y, double z, double lx, double ly, double lz) {
         double dx = a.x() - x, dy = a.y() - y, dz = a.z() - z;
         double d2 = dx*dx + dy*dy + dz*dz;
-        return d2 < 1 || d2 > DirectorScene.VEHICLE_RADIUS_SQ ? -1 : (dx*lx + dy*ly + dz*lz) / Math.sqrt(d2);
+        return d2 < 1 || d2 > VEHICLE_RADIUS_SQ ? -1 : (dx*lx + dy*ly + dz*lz) / Math.sqrt(d2);
     }
 
     private void intent(int t, CaptureActor source, List<CaptureActor> actors,
