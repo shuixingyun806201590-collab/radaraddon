@@ -4,6 +4,7 @@
 
 ## 区块、远景与城市生成
 
+- [区域雨、远景高堆恢复与 TK-017 实测](lessons/2026-12-27-rainroom.md)
 - [城郊岩岸、分层含水与近景重复雨雾](lessons/2026-12-27-bank-rain.md)
 - [飞行秒级尖峰、累计限流与实际队列](lessons/flight-perf104.md)
 
