@@ -93,7 +93,7 @@ public final class OperationScreen extends Screen {
     private static final net.minecraft.resources.ResourceLocation AIR_BADGE=
         new net.minecraft.resources.ResourceLocation("radaraddon","textures/gui/airborne.png");
     private static final net.minecraft.resources.ResourceLocation BIONIC_BADGE=
-        new net.minecraft.resources.ResourceLocation("radaraddon","textures/gui/bionic.png");
+        BionicBadge.ICON;
     private CityDefense deployment(CompoundTag city){
         boolean legacy=target()==selected && plan.getLong("site")==city.getLong("site") && !plan.getBoolean("bionicRoster");
         return CityDefense.forSite(selected,city.getLong("site"),legacy);

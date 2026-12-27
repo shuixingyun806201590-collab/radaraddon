@@ -152,6 +152,23 @@ public final class StalkerCore {
         return true;
     }
 
+    // A patrol may steer only its live deployment, never an unrelated occupant of a reused ship ID.
+    private boolean patrolling(ServerLevel level,UUID token) {
+        var data=core.getPersistentData();
+        return token!=null && data.hasUUID("FrontSpawn") && token.equals(data.getUUID("FrontSpawn"))
+                && campaignOwner==null && owns(level,VsPhysics.loadedShipById(level,id));
+    }
+    public static boolean patrolContact(ServerLevel level,long id,UUID token) {
+        var active=LIVE.get(id);
+        return active!=null && active.patrolling(level,token) && StalkerUnit.contact(active,id);
+    }
+    public static void patrolOrder(ServerLevel level,long id,UUID token,Vec3 at) {
+        var active=LIVE.get(id);
+        if (active!=null && active.patrolling(level,token) && active.ready() && at!=null
+                && Double.isFinite(at.lengthSqr()) && level.hasChunkAt(BlockPos.containing(at)))
+            StalkerUnit.waypoint(active,id,at,level.getGameTime()+45);
+    }
+
     public void assign(UUID unit) {
         if (campaignOwner==null) { campaignOwner=unit; core.setChanged(); }
     }

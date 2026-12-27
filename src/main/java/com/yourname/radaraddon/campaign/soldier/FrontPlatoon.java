@@ -21,6 +21,10 @@ public final class FrontPlatoon implements SoldierGroup {
     public final FrontRoster roster;
     private long seen=-1000,activeUntil,clock;
     private final int base;
+    private boolean bionic;
+    /** The final smoke operator belongs to the second squad, not a third five-man section. */
+    public void bionicPatrol() { bionic=true; }
+    private int section(int slot) { return bionic && slot==10 ? 1 : slot/5; }
     void spentSmoke(SoldierMob member){roster.smokeSpent |= 1 << (member.squad()-base);}
 
     public FrontPlatoon(boolean friendly,long key,FrontPressure pressure,FrontRoster roster){
@@ -66,7 +70,7 @@ public final class FrontPlatoon implements SoldierGroup {
             }
             if(!s.isRemoved() && s.isAlive())s.discard();
             FIELD.remove(s);live.remove(s);posts[i]=null;
-            squads[i/5].size--;
+            squads[section(i)].size--;
         }
     }
     public void close(){
@@ -91,16 +95,25 @@ public final class FrontPlatoon implements SoldierGroup {
         if(posts[i]!=null || SoldierContent.SOLDIER==null || SoldierContent.FRIENDLY==null)return false;
         SoldierMob s=friendly?SoldierContent.FRIENDLY.create(l):SoldierContent.SOLDIER.create(l);
         if(s==null)return false;
-        int q=i/5,id=base+q;
+        int q=section(i),member=i-q*5,id=base+q;
         if(squads[q]==null)squads[q]=new SoldierSquad(id,-1,-1,home.getX()+.5,home.getZ()+.5);
         s.front=this;
         if(s instanceof FriendlySoldier ally){
-            ally.owner=ally.postGroup=group;ally.squadData=squads[q];ally.squad=id;ally.member=i%5;
+            ally.owner=ally.postGroup=group;ally.squadData=squads[q];ally.squad=id;ally.member=member;
             ally.goalX=home.getX()+.5;ally.goalZ=home.getZ()+.5;ally.hasGoal=true;ally.holdYaw=yaw;
         }else if(s instanceof SiegeSoldier foe){
-            foe.squad=id;foe.member=i%5;foe.goalX=home.getX()+.5;foe.goalZ=home.getZ()+.5;foe.hasGoal=true;
+            foe.squad=id;foe.member=member;foe.goalX=home.getX()+.5;foe.goalZ=home.getZ()+.5;foe.hasGoal=true;
         }
-        s.setKind(i%5==0?SoldierKind.LMG:i%15==4?SoldierKind.SNIPER:SoldierKind.RIFLE);
+        if (bionic) {
+            var template=q==0 ? SquadTemplate.SPIDER_HERDER : SquadTemplate.ASH_FOG_WALKER;
+            s.setKind(template.roster(0)[member]);
+            s.equip(template,member);
+            s.dress(member,false,false);
+            if (s instanceof SiegeSoldier foe) {
+                foe.corps=com.yourname.radaraddon.campaign.CityCorps.BIONIC;
+                foe.rosterOrder=template.order;
+            }
+        } else s.setKind(i%5==0?SoldierKind.LMG:i%15==4?SoldierKind.SNIPER:SoldierKind.RIFLE);
         s.moveTo(start.getX()+.5,start.getY(),start.getZ()+.5,yaw,0);
         if(!path.isEmpty())s.frontMarch=new FrontMarch(path,false,l.getGameTime());
         s.smokeSpent = (roster.smokeSpent & (1 << q)) != 0;

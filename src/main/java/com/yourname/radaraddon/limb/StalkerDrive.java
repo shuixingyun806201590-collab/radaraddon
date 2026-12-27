@@ -28,6 +28,14 @@ final class StalkerDrive {
     private double targetX = Double.NaN, targetZ = Double.NaN;
     private boolean started, recovered, retreat, climbing, moving;
 
+    private Vec3 road;
+    private long roadUntil;
+
+    void waypoint(Vec3 at,long until) {
+        road=at;
+        roadUntil=until;
+    }
+
     boolean moving() { return moving; }
     boolean climbing() { return climbing; }
 
@@ -78,6 +86,7 @@ final class StalkerDrive {
                 walker.cmd.manual = false;
             }
         }
+        road=null;
         walker = null;
         leap = null;
         targetX = targetZ = Double.NaN;
@@ -185,6 +194,10 @@ final class StalkerDrive {
                 // Leave travel for the rear pair to unweight and the front pair to get over the lip.
                 rise = Math.min(rise, leg.reachMax * .57);
             }
+            // Travel is not a combat target. A lock, jump or last seen enemy always takes precedence.
+            boolean ordered=road!=null && now<=roadUntil && !Double.isFinite(targetX);
+            path.roadX=ordered ? road.x : Double.NaN;
+            path.roadZ=ordered ? road.z : Double.NaN;
             path.choose(ground, s.p[0], s.p[2], fx, fz, width, rise, targetX, targetZ, brain, sense, footSpan);
         }
         if (!path.valid || path.wall && hurt) return;

@@ -233,9 +233,9 @@ final class StalkerPerception {
     // Unknown ships stay neutral. Only a current seat, an IFV lease or a registered faction is authority.
     boolean hostile(ServerLevel level,long id,GroundIfvTarget ref,UUID rider) {
         if (id<=0 || id==own || TaovAllyIff.isAircraft(level,id)) return false;
+        if (bionic) return com.yourname.radaraddon.ai.ground.ifv.GroundIff.ship(level,own,id)
+                ==com.yourname.radaraddon.ai.ground.ifv.GroundRelation.HOSTILE;
         int side=FriendlyArmor.armorSide(level,id);
-        if (side==0 && bionic && TaovAllyIff.aiType(level,id)!=null)
-            side=TaovAllyIff.isPlayerSideAi(level,id) ? 1 : -1;
         return StalkerSensorRules.armor(team,side,rider!=null || ref!=null && ref.shipId()==id,
                 IffRegistry.isFriend(level,own,id) || TaovAllyIff.isSameTeamOrAlly(level,own,id));
     }

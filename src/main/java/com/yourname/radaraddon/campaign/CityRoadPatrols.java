@@ -69,7 +69,7 @@ final class CityRoadPatrols {
                     var ship=VsPhysics.shipById(l,tank.id);
                     if (ship!=null) d=Math.min(d,distance(at,VsPhysics.worldPos(ship)));
                 }
-                if (p.troops!=null) for(int j=0;j<CityRoadPatrol.MEN;j++) {
+                if (p.troops!=null) for(int j=0;j<p.strength();j++) {
                     var soldier=p.troops.at(j);
                     if (soldier!=null && soldier.isAlive()) d=Math.min(d,distance(at,soldier.position()));
                 }
@@ -127,6 +127,18 @@ final class CityRoadPatrols {
                 rows[i]=p;
                 d.setDirty();
             }
+            // Preserve the active operation's legacy pairing and never retype a deployed vehicle.
+            if (!p.active()) {
+                var defense=CampaignCitySiege.defense(level,i);
+                if (defense==null) defense=CityDefense.forSite(i,OperationAtlas.site(cities,i));
+                boolean hunter=defense.has(CityCorps.BIONIC);
+                if (p.bionic!=hunter && p.state!=CityPatrolState.WIPED) {
+                    if (!hunter) p.roster.missing&=1023;
+                    else if (p.soldiers(1)==0) p.roster.missing|=1L<<10;
+                    p.bionic=hunter;
+                    d.setDirty();
+                }
+            }
             if (p.wiped()) { wiped(level,p,d); continue; }
             int zone=i%roads.length;
             if (roads[zone]==null) roads[zone]=new GroundRoadNet();
@@ -149,8 +161,9 @@ final class CityRoadPatrols {
             if (p.troops==null) {
                 long key=p.id.getLeastSignificantBits();
                 p.troops=new FrontPlatoon(friendly,key,new FrontPressure(key),p.roster);
+                if (p.bionic) p.troops.bionicPatrol();
             }
-            p.troops.update(now,clock,CityRoadPatrol.MEN);
+            p.troops.update(now,clock,p.strength());
             String team=player==null?null:TaovFactionBridge.teamKey(player);
             boolean combat=p.troops.contact(now), assembling=false;
             for (int j=0;j<2;j++) {
@@ -162,7 +175,9 @@ final class CityRoadPatrols {
                 }
                 if (t.fielded) p.parked[j]=null;
                 assembling |= !t.present(level);
-                combat |= GroundGuardCombat.engaged(level,t.id);
+                combat |= "s50".equals(t.model)
+                        ? com.yourname.radaraddon.limb.StalkerCore.patrolContact(level,t.id,t.token)
+                        : GroundGuardCombat.engaged(level,t.id);
             }
             if (p.wiped()) { wiped(level,p,d); continue; }
             // A position measured during combat is used for interest, never for a straight virtual shortcut.
@@ -222,7 +237,7 @@ final class CityRoadPatrols {
         }
         for (int k=0;k<2;k++) {
             int i=(p.turn+k)%2;
-            for (int j=i*5;j<i*5+5;j++) {
+            for (int j=i*5;j<p.end(i);j++) {
                 if (p.roster.replacement(j) || p.troops.at(j)!=null) continue;
                 p.retry=now+20;
                 p.turn++;
@@ -242,7 +257,7 @@ final class CityRoadPatrols {
             lead=VsPhysics.worldPos(VsPhysics.loadedShipById(l,tank.id));
             if (lead!=null) break;
         }
-        if (lead==null) for(int i=0;i<CityRoadPatrol.MEN;i++) {
+        if (lead==null) for(int i=0;i<p.strength();i++) {
             var s=p.troops.at(i);
             if (s!=null && s.isAlive()) {lead=s.position();break;}
         }
@@ -266,6 +281,11 @@ final class CityRoadPatrols {
         for(int j=0;j<2;j++) {
             var t=p.tanks[j];
             if (t==null || !t.present(l) || t.service.busy() || t.approach.engaged()) continue;
+            if ("s50".equals(t.model)) {
+                var pad=CityPatrolPads.surface(l,destination);
+                if (pad!=null) com.yourname.radaraddon.limb.StalkerCore.patrolOrder(l,t.id,t.token,Vec3.atBottomCenterOf(pad.above()));
+                continue;
+            }
             var pilot=GroundPilots.pilot(t.id);
             if (pilot==null || pilot.hasDebugOrder() || GroundNavGoto.active(t.id) && !GroundNavGoto.frontOrder(t.id)) continue;
             Vec3 to=j==0 || p.tanks[0]==null ? destination : p.pos().subtract(axis.scale(23));
@@ -281,10 +301,12 @@ final class CityRoadPatrols {
                 t.goal=BlockPos.containing(to);
             }
         }
-        for(int i=0;i<CityRoadPatrol.MEN;i++) {
+        for(int i=0;i<p.strength();i++) {
             var s=p.troops.at(i);
             if (s==null || !s.isAlive()) continue;
-            var at=p.pos().add(right.scale(i<5?7:-7)).subtract(axis.scale(6+2*(i%5)));
+            // Keep both marching columns outside the S50 foot sweep.
+            int flank=p.bionic && p.tanks[0]!=null ? 13 : 7;
+            var at=p.pos().add(right.scale(i<5?flank:-flank)).subtract(axis.scale(6+2*(i<5?i:i-5)));
             if (p.tanks[0]==null && p.tanks[1]==null) at=destination.add(right.scale(i<5?5:-5));
             var pad=CityPatrolPads.surface(l,at);
             if (pad!=null) p.troops.movePost(s,pad.above());

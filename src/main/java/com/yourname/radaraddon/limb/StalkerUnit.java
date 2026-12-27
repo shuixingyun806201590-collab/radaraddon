@@ -62,6 +62,17 @@ final class StalkerUnit {
 
     static boolean active(long id) { return ACTIVE.containsKey(id); }
 
+    static boolean contact(StalkerCore source,long id) {
+        var unit=ACTIVE.get(id);
+        return unit!=null && unit.owner==source && (unit.sense.visible || unit.sense.busy
+                || unit.leap!=null && unit.leap.busy()
+                || unit.candidates!=null && (unit.candidates.armor()>0 || unit.candidates.size()>0));
+    }
+    static void waypoint(StalkerCore source,long id,Vec3 at,long until) {
+        var unit=ACTIVE.get(id);
+        if (unit!=null && unit.owner==source) unit.drive.waypoint(at,until);
+    }
+
     static long lockedHull(long id) {
         var unit=ACTIVE.get(id);
         return unit==null ? 0 : unit.sensor.hull();
