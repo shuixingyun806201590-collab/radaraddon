@@ -1,0 +1,86 @@
+package rainprobe;
+
+import java.lang.management.ManagementFactory;
+import java.lang.reflect.*;
+import java.util.Collection;
+
+/** Linux adaptation of the rainfix TK-017 HeapProbe. Tick once on the client thread while in world. */
+public final class HeapProbe {
+    private static final long STEP=500_000_000L, RUN=125_000_000_000L;
+    private static final String ROOT="com.yourname.radaraddon.dhground.";
+    private static Class<?> guard, fine, coarse, source;
+    private static Method publish, status, critical, objects;
+    private static Field nextSample, base;
+    private static Method compact;
+    private static long begin, next, lastReport, lastSample, largestGap;
+    private static int samples, criticalHits, osOverrides;
+    private static boolean finished;
+    private static com.sun.management.OperatingSystemMXBean os;
+
+    private static Method method(Class<?> cls,String name,Class<?>... params) throws Exception {
+        Method m=cls.getDeclaredMethod(name,params); m.setAccessible(true); return m;
+    }
+    private static Field field(Class<?> cls,String name) throws Exception {
+        Field f=cls.getDeclaredField(name); f.setAccessible(true); return f;
+    }
+    public static void reset(){
+        begin=next=lastReport=lastSample=largestGap=0;
+        samples=criticalHits=osOverrides=0;
+        finished=false;
+    }
+    public static boolean done() { return finished; }
+    public static void stop() {
+        finished=true;
+        if (nextSample!=null) try { nextSample.setLong(null,System.nanoTime()); } catch (Exception ignored) {}
+    }
+    public static String tick() {
+        if (finished) return null;
+        try {
+            if (guard==null) {
+                guard=Class.forName(ROOT+"DhGroundMemoryGuard");
+                fine=Class.forName(ROOT+"client.DhGroundObjectClient");
+                coarse=Class.forName(ROOT+"client.DhGroundObjectCoarse");
+                source=Class.forName(ROOT+"client.DhGroundObjectDhSource");
+                publish=method(guard,"publish",long.class,long.class,long.class,long.class,long.class);
+                status=method(guard,"status"); critical=method(guard,"critical");
+                nextSample=field(guard,"nextSample");
+                objects=method(fine,"status");
+                base=field(Class.forName(ROOT+"client.DhGroundMesh"),"BASE");
+                compact=method(base.getType(),"compact");
+                os=(com.sun.management.OperatingSystemMXBean)ManagementFactory.getOperatingSystemMXBean();
+            }
+            if(begin==0)begin=System.nanoTime();
+            long now=System.nanoTime(), elapsed=now-begin;
+            if (now<next && elapsed<RUN) return null;
+            if (samples>0) largestGap=Math.max(largestGap,now-lastSample);
+            next=now+STEP; lastSample=now;
+            long ram=os.getFreeMemorySize()>>20, commit=-1;
+            Runtime vm=Runtime.getRuntime();
+            long realUsed=(vm.totalMemory()-vm.freeMemory())>>20,realCeiling=vm.maxMemory()>>20;
+            // Never suppress a real OS alarm on the test machine. Timeout automatically
+            // if the test client exits the world or fails to call this helper again.
+            boolean safe=ram>=2048;
+            boolean actualHigher=realUsed*100>realCeiling*96;
+            if (!safe) osOverrides++;
+            nextSample.setLong(null,now+STEP*2);
+            // Linux has no Windows-style commit limit. Preserve actual free RAM and any higher real heap reading.
+            publish.invoke(null,now,ram,commit,actualHigher?realUsed:14400L,actualHigher?realCeiling:15000L);
+            samples++;
+            boolean hit=(boolean)critical.invoke(null);
+            if (hit) criticalHits++;
+            if (elapsed>=RUN) stop();
+            if (!finished && samples>1 && !hit && now-lastReport<5_000_000_000L) return null;
+            lastReport=now;
+            return "[HeapProbe] tMs="+elapsed/1_000_000L+" samples="+samples+" maxGapMs="+largestGap/1_000_000L
+                    +" actualHeapMiB="+realUsed+"/"+realCeiling+" criticalHits="+criticalHits+" realOSOverrides="+osOverrides+" finished="+finished
+                    +" "+status.invoke(null)+" compact="+compact.invoke(base.get(null))
+                    +" coarseDirty="+((Collection<?>)field(coarse,"DIRTY").get(null)).size()
+                    +" coarseWait="+((Collection<?>)field(coarse,"WAITING").get(null)).size()
+                    +" dhReady="+((Collection<?>)field(source,"ready").get(null)).size()
+                    +objects.invoke(null);
+        } catch (Throwable t) {
+            stop();
+            return "[HeapProbe] FAILED "+t+" cause="+t.getCause();
+        }
+    }
+}

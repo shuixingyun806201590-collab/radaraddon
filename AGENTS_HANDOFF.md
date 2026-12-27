@@ -4,6 +4,8 @@
 
 ## 活跃任务
 
+- **nuke1226 / Codex** [核爆旁路、辐射体积云与计数器](docs/ai/tasks/2026-12-27-fallout3d.md) feature-fallout3d-1227@7fb9ecb37db5 已合 ae90697ed929，TK-017 rainroom07 全部 32 张审图，rivers 统一安装。
+
 - **limb1227 / Codex** [S50 战斗](docs/ai/tasks/2026-12-27-s50-combat.md) 海猴，C:/Users/3k9s/CodexBuilds/limb1227，feature-s50-combat-1227，基于导演 5abdb5035，机枪、蝎尾、载具与跳杀联调。
 
 - **director1227 / Codex** [导演 v2](docs/ai/tasks/2026-12-27-director.md) 海猴，D:/CodexBuilds/director1227，integrate-director-20261227@4fa83fa1b5a8 已装，含 507008a08979 和 fcd61d8c0c2d。已通知 limb1227。[工具与示例](tools/director/README.md)。待完整光影环境、多人和重载实飞复验。

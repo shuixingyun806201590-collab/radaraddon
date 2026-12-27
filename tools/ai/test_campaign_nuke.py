@@ -109,10 +109,15 @@ remote=rd("soldier/RemoteSquads.java")
 check("CampaignCitySiege.fallout(l,d,i)" in nuke and "SiegeInfantry.suppress(l,slot)" in siege
       and "remote.suppress(town)" in local and '!r.hasUUID("owner")&&r.getInt("town")==town' in remote,
       "hostile live and parked garrisons are withdrawn without erasing friendly posts")
+# 2df5207f permits exactly one template to retain its dedicated respirator kit.
+check("case ASH_FOG_WALKER -> index==5?SMOKE:ASH;" in rd("soldier/SquadTemplate.java")
+      and "phase==2 && template!=SquadTemplate.ASH_FOG_WALKER" in local
+      and "phase==2 && type!=SquadTemplate.ASH_FOG_WALKER" in remote,
+      "ash walkers retain the issued mask/smoke loadout and their squad identity in both paths")
 check("if(phase==1)return false;" in local and "if(phase==2)kind=SoldierKind.friendly(kind)" in local
-      and "if(phase==0)s.equip(template,i)" in local, "local spawning applies both stages including equipment")
+      and "if(phase==0 || template==SquadTemplate.ASH_FOG_WALKER)s.equip(template,i)" in local, "local spawning applies both stages including equipment")
 check("if(phase==1)return;" in remote and "if(phase==2)roster[n]=SoldierKind.friendly(roster[n])" in remote
-      and "if(phase==0)soldier.equip(type,n)" in remote, "remote waves apply both stages including equipment")
+      and "if(phase==0 || type==SquadTemplate.ASH_FOG_WALKER)soldier.equip(type,n)" in remote, "remote waves apply both stages including equipment")
 check("return ally?ticks:enemyInterval(CampaignNuke.phase(l,town),ticks);" in rd("CampaignSiegeData.java")
       and "frontInterval(l,slot,false," in siege and "frontInterval(l,town,false," in rd("soldier/SiegePosts.java")
       and "left%(phase==2?180:90)" in siege, "enemy-only interval on paired, standard and counter-raid waves")

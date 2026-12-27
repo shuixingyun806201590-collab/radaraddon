@@ -1,0 +1,374 @@
+package falloutprobe;
+
+import com.yourname.radaraddon.bread.procedures.Nuke_dynamite_explodeProcedure;
+import com.yourname.radaraddon.campaign.*;
+import com.yourname.radaraddon.client.*;
+import com.yourname.radaraddon.dhground.*;
+import com.yourname.radaraddon.dhground.client.*;
+import com.yourname.radaraddon.dhground.client.cloud.*;
+import com.yourname.radaraddon.weather.*;
+import com.yourname.radaraddon.weather.client.*;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.chunk.ChunkStatus;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import rainprobe.HeapProbe;
+
+import java.nio.file.*;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.atomic.AtomicInteger;
+
+@Mod("falloutprobe")
+@Mod.EventBusSubscriber(modid="falloutprobe")
+public final class Board {
+    static final Path game=Path.of("").toAbsolutePath().normalize();
+    static volatile boolean enabled;
+    static final FalloutZone near=new FalloutZone(.5,27.5,600,215999);
+    static final FalloutZone far=new FalloutZone(265,1230,600,215999);
+    static final NukeFalloutPacket both=new NukeFalloutPacket(List.of(near,far),List.of());
+    static final NukeFalloutPacket distant=new NukeFalloutPacket(List.of(far),List.of());
+    static final AtomicInteger pending=new AtomicInteger();
+    static final String[] labels={"01-drizzle","02-storm","02-storm-up","03-black-rain","03-city-high",
+        "03-city-down","03-local-ceiling","04-night","04-night-sky","05-zgc","03-outside-clear",
+        "03-outside-cap","03-outside-high","06-pre","06-detonation","06-wilson"};
+    static final int[] settle={178,190,65,120,145,62,55,110,48,100,95,90,70,100,110,112};
+    static volatile int age,request,serverScene=-1,sceneAge;
+    static volatile boolean fail,done;
+    static int restoredFar,restoredBoth;
+    static int active=-1,shot,frame,stageFrame,checks,issues;
+    static long heapStart,lastStats,firstParts,lastParts,firstClouds;
+    static int heapTicks,heapCritical,heapDropped;
+    static volatile String photo;
+    static double yaw,pitch;
+    static volatile int wantedPose,pose,poseAge;
+    static int viewFrames;
+    static final int PREPARE=-2;
+    static final long RAIN_GAP=1_200_000_000L;
+    static volatile boolean prepared;
+    static int warmFrames,stableFrames;
+    static long priorCloudFrame,lastRainNanos,priorObjects;
+    static boolean localTerrain(Minecraft mc,boolean north){
+        var level=mc.level;
+        if(level==null)return false;
+        var eye=mc.gameRenderer.getMainCamera().getPosition();
+        int cx=(int)Math.floor(eye.x/16.),cz=(int)Math.floor(eye.z/16.);
+        for(int x=cx-2;x<=cx+2;x++)for(int z=cz-2;z<=cz+2;z++)
+            if(level.getChunkSource().getChunk(x,z,ChunkStatus.FULL,false)==null)return false;
+        int g=Town.ground;
+        if(!level.getBlockState(new BlockPos(-3,g-1,9)).is(Blocks.GRAY_CONCRETE)||
+           !level.getBlockState(new BlockPos(3,g-1,9)).is(Blocks.GRAY_CONCRETE))return false;
+        if(north)return level.getBlockState(new BlockPos(-3,g-1,-8)).is(Blocks.WATER)
+            &&level.getBlockState(new BlockPos(3,g-1,-8)).is(Blocks.WATER)
+            &&level.getBlockState(new BlockPos(-12,g,-5)).is(Blocks.OAK_LOG)
+            &&level.getBlockState(new BlockPos(12,g,-5)).is(Blocks.OAK_LOG);
+        return level.getBlockState(new BlockPos(-8,g,15)).is(Blocks.OAK_LOG)
+            &&level.getBlockState(new BlockPos(8,g,15)).is(Blocks.OAK_LOG)
+            &&level.getBlockState(new BlockPos(-3,g-1,33)).is(Blocks.GRAY_CONCRETE)
+            &&level.getBlockState(new BlockPos(3,g-1,33)).is(Blocks.GRAY_CONCRETE);
+    }
+
+    /** Count genuine world frames at the requested location. A catch-up tick and a
+     * loading overlay cannot help either the 65-frame town wait or the city wait. */
+    static void terrainFrame(Minecraft mc) throws Exception{
+        int id=serverScene;
+        boolean warm=id==PREPARE&&!prepared;
+        if(!warm&&(active<0||active!=id||active!=request))return;
+        if(mc.level==null||mc.player==null||mc.screen!=null||mc.getOverlay()!=null)return;
+        long current=CumulusRenderer.renderedFrames();
+        if(current<=priorCloudFrame||!CumulusRenderer.active())return;
+        priorCloudFrame=current;
+        if(!warm)viewFrames++;
+        if(!warm&&((id!=4&&id!=5&&id!=9&&id!=10&&id!=11&&id!=12)
+                ||shot>0||(id==9&&heapStart!=0)))return;
+        var eye=mc.gameRenderer.getMainCamera().getPosition();
+        double z=id==5?23.5:id==9?-19.5:.5;
+        double y=warm?Town.ground+3:id==4||id==5?Town.ground+49:id==9?Town.ground+35:id==12?465:Town.ground+98;
+        if(Math.abs(eye.z-z)>.2||Math.abs(eye.x-.5)>.2||Math.abs(eye.y-(y+1.62))>.3){
+            stableFrames=0;
+            return;
+        }
+        if(warm)warmFrames++;
+        int mesh=(int)read(DhGroundMesh.class,"lastPartDraws");
+        long objects=parts();
+        boolean currentObjects=objects>priorObjects;
+        priorObjects=objects;
+        boolean stable=localTerrain(mc,warm)&&mesh>0&&objects>0;
+        if(stable)stableFrames++;else stableFrames=0;
+        if(warm&&warmFrames>=65&&stableFrames>=10&&currentObjects){
+            note("TOWN_READY warm="+warmFrames+" stable="+stableFrames+" cloudFrames="+current+
+                " meshParts="+mesh+" objectDraws="+objects+" eye="+eye);
+            prepared=true;
+        }
+        if((warm&&warmFrames%40==0)||(!warm&&viewFrames%40==0))
+            note("SETTLE id="+id+" warm="+warmFrames+" stable="+stableFrames+" meshParts="+mesh+" objectDraws="+objects);
+        if((warm&&warmFrames>=300&&!prepared)||(!warm&&viewFrames>=240&&stableFrames==0))
+            throw new IllegalStateException("Terrain never settled at "+id);
+    }
+    static void start(Minecraft mc) throws Exception{
+        System.setProperty("radaraddon.testNukePressure","true");
+        age=sceneAge=frame=stageFrame=shot=checks=issues=restoredFar=restoredBoth=0;
+        viewFrames=wantedPose=pose=poseAge=heapTicks=heapCritical=heapDropped=0;
+        firstParts=lastParts=firstClouds=heapStart=lastStats=0;
+        fail=done=prepared=false;serverScene=active=-1;photo=null;
+        warmFrames=stableFrames=0;lastRainNanos=priorObjects=0;
+        priorCloudFrame=CumulusRenderer.renderedFrames();
+        HeapProbe.reset();SoundWitness.reset();request=PoolJob.next(0);
+        var master=net.minecraft.sounds.SoundSource.MASTER;
+        if(mc.options.getSoundSourceVolume(master)<.5f)mc.options.getSoundSourceOptionInstance(master).set(.5);
+        note("BEGIN task="+PoolJob.task+" stage="+PoolJob.scope+" marker="+PoolJob.marker+
+             " renderer="+org.lwjgl.opengl.GL11.glGetString(org.lwjgl.opengl.GL11.GL_RENDERER)+
+             " maxHeapMiB="+(Runtime.getRuntime().maxMemory()>>20)+" master="+
+             mc.options.getSoundSourceVolume(net.minecraft.sounds.SoundSource.MASTER));
+        enabled=true;
+    }
+    static void end() throws Exception{
+        done=true;
+        HeapProbe.stop();
+        try{SoundWitness.finish();}catch(Throwable error){broken(error);}
+        boolean ok=!fail&&issues==0;
+        note("END checks="+checks+" issues="+issues+" frames="+frame+(ok?" CAPTURE_OK":" REVIEW_REQUIRED"));
+        PoolJob.finish(ok);enabled=false;
+    }
+
+    static synchronized void note(String text) {
+        try { PoolJob.note(age+" "+System.currentTimeMillis()+" "+text+"\n"); }
+        catch(Exception ex){throw new RuntimeException(ex);}
+    }
+    static void broken(Throwable ex) {
+        if(!fail){ex.printStackTrace();note("FAIL "+ex);fail=true;}
+    }
+    static void check(boolean ok,String message) {
+        checks++;
+        if(!ok){issues++;note("CHECK_FAILED "+message);}
+    }
+    static Object read(Class<?> type,String field) throws ReflectiveOperationException {
+        var f=type.getDeclaredField(field);f.setAccessible(true);return f.get(null);
+    }
+    static long parts() throws Exception {return (long)read(DhGroundObjectClient.class,"drawn");}
+
+    @SubscribeEvent public static void server(TickEvent.ServerTickEvent e) {
+        if(!enabled||fail||done||e.phase!=TickEvent.Phase.END)return;
+        try{
+            var srv=e.getServer();
+            var level=srv.overworld();
+            if(level.players().size()!=1)return;
+            var p=level.players().get(0);
+            int t=++age;
+            if(t<205){Town.step(level,p,t);return;}
+            if(!prepared){
+                if(serverScene!=PREPARE){
+                    p.teleportTo(level,.5,Town.ground+3,.5,180,3);
+                    note("TOWN_WARM at street elevation before weather calibration");
+                    serverScene=PREPARE;
+                }
+                return;
+            }
+            int id=request;
+            if(id==2&&id==serverScene&&wantedPose!=pose) {
+                if(wantedPose==1){yaw=180;pitch=3;p.teleportTo(level,-4.5,Town.ground+.05,6.5,180,3);}
+                if(wantedPose==2)p.teleportTo(level,11.5,Town.ground+.05,-4.5,180,3);
+                poseAge=age;pose=wantedPose;
+            }
+            if(id==serverScene||id>=labels.length)return;
+            int g=Town.ground;
+            long target=switch(id){case 0->515000;case 1->699400;case 3->700000;case 4->1140600;case 9->1141400;case 13->1266300;default->0;};
+            if(target!=0)srv.getWorldData().overworldData().setGameTime(target);
+            level.setDayTime(id==7||id==8?18000:6000);
+            double y=switch(id){
+                case 0,1,2,3->g+.05; case 4,5->g+49; case 6->g+16;case 7,8->g+11;case 9->g+35;
+                case 10,11->g+98;case 12->465;case 13,14->g+75;case 15->1260;default->g+3;};
+            yaw=id<=3?180:id==4?8:id>=10&&id<=12?-12:0;
+            pitch=switch(id){
+                case 0,1,3->3;case 2->-72;case 4->24;case 5->73;case 6->-46;case 7->-1;
+                case 8->-26;case 9->12;case 10,11->-8;case 12->2;case 13,14->-7;case 15->65;default->0;};
+            p.teleportTo(level,.5,y,id==5?23.5:id==9?-19.5:.5,(float)yaw,(float)pitch);
+            if(id==14){
+                note("DIRECT_BREAD_EXECUTE distance="+p.position().distanceTo(new net.minecraft.world.phys.Vec3(.5,g+15,345.5))
+                    +" serverGameTime="+level.getGameTime()+" serverDayTime="+level.getDayTime());
+                Nuke_dynamite_explodeProcedure.execute(level,.5,g+15,345.5);
+            }
+            sceneAge=t;
+            serverScene=id;
+        }catch(Throwable ex){broken(ex);}
+    }
+
+    static void requestPhoto(String suffix) {
+        photo=labels[active]+suffix;
+        shot++;
+    }
+    static void advance(){
+        request=PoolJob.next(active+1);
+    }
+
+    static void memory() throws Exception {
+        long now=System.nanoTime();
+        if(heapStart==0){
+            heapStart=now;lastStats=now;firstClouds=CumulusRenderer.renderedFrames();firstParts=lastParts=parts();
+            note("HEAP_BEGIN realCollector="+java.lang.management.ManagementFactory.getGarbageCollectorMXBeans()
+                 .stream().map(java.lang.management.GarbageCollectorMXBean::getName).toList()+" "+DhGroundMemoryGuard.status());
+        }
+        String row=HeapProbe.tick();
+        if(row!=null){
+            note("[FarMeshMemory] "+row);
+            if(row.contains("FAILED"))throw new IllegalStateException(row);
+            check(row.contains("criticalHits=0 ")&&row.contains("realOSOverrides=0 ")&&!row.contains("level=2 "),"heap "+row);
+        }
+        heapTicks++;
+        if(DhGroundMemoryGuard.critical())heapCritical++;
+        if(now-lastStats>=5_000_000_000L){
+            long draws=parts();
+            int live=((java.util.Map<?,?>)read(DhGroundObjectClient.class,"LIVE")).size();
+            int base=(int)read(DhGroundMesh.class,"lastPartDraws");
+            note("heap witness t="+(now-heapStart)/1_000_000L+" drawsDelta="+(draws-lastParts)+" resident="+live+" meshParts="+base+" "+DhGroundMemoryGuard.status());
+            if(draws==lastParts||live==0||base==0)heapDropped++;
+            lastStats=now;lastParts=draws;
+        }
+        if(shot==0&&now-heapStart>=5_000_000_000L)requestPhoto("-005");
+        else if(shot==1&&now-heapStart>=65_000_000_000L)requestPhoto("-065");
+        else if(shot==2&&HeapProbe.done())requestPhoto("-125");
+        else if(shot==3&&HeapProbe.done()){
+            note("HEAP_END ticks="+heapTicks+" critical="+heapCritical+" emptyDrawWindows="+heapDropped+
+                " parts="+(parts()-firstParts)+" clouds="+(CumulusRenderer.renderedFrames()-firstClouds));
+            check(heapCritical==0&&heapDropped==0&&parts()>firstParts&&CumulusRenderer.renderedFrames()>firstClouds,"125s far rendering");
+            advance();
+        }
+    }
+
+    @SubscribeEvent(priority=EventPriority.LOWEST) public static void client(TickEvent.ClientTickEvent e){
+        if(e.phase!=TickEvent.Phase.END)return;
+        var mc=Minecraft.getInstance();
+        if(!enabled){
+            try{if(PoolJob.poll(mc))start(mc);}catch(Exception ex){ex.printStackTrace();}
+            return;
+        }
+        if(done)return;
+        try{
+            if(fail||request>=labels.length){
+                if(pending.get()!=0||(!fail&&photo!=null))return;
+                end();return;
+            }
+            int id=serverScene;
+            if(id==PREPARE&&mc.player!=null){
+                mc.options.hideGui=true;
+                mc.player.setYRot(180);mc.player.setXRot(3);
+                return;
+            }
+            if(id<0||id!=request||mc.level==null||mc.player==null)return;
+            if(active!=id){
+                if(active>=3&&active<=8)SoundWitness.report(labels[active]);
+                active=id;shot=0;stageFrame=frame;viewFrames=stableFrames=0;lastRainNanos=0;
+                mc.options.hideGui=id!=14;
+                note("scene "+labels[id]+" farBefore="+FalloutTint.remaining(265,1230,600)+" resetBoth="+restoredBoth+" resetFar="+restoredFar);
+                NukeFalloutClient.accept(id>=3&&id<=8?both:id==11||id==12?distant:NukeFalloutPacket.CLEAR);
+            }
+            if(id>=3&&id<=8&&(FalloutTint.remaining(.5,27.5,600)<=0||FalloutTint.remaining(265,1230,600)<=0)){
+                note("RESET both "+(++restoredBoth)+" priorFar="+FalloutTint.remaining(265,1230,600));
+                NukeFalloutClient.accept(both);
+            }
+            if((id==11||id==12)&&FalloutTint.remaining(265,1230,600)<=0){
+                note("RESET far "+(++restoredFar)+" priorFar="+FalloutTint.remaining(265,1230,600));
+                NukeFalloutClient.accept(distant);
+            }
+            mc.player.setYRot((float)yaw);mc.player.setXRot((float)pitch);
+            if(photo!=null||mc.screen!=null)return;
+            int ticks=age-sceneAge;
+            if(id==14){
+                if(shot==0&&ticks>=1){
+                    if((int)read(NukeSpectacleRenderer.class,"count")>0)requestPhoto("-flash");
+                    else if(ticks>200)throw new IllegalStateException("No original NUKE received");
+                }
+                else if(shot==1&&ticks>=22)requestPhoto("-arrival");
+                else if(shot==2&&ticks>=69)requestPhoto("-column");
+                else if(shot>=3&&ticks>=settle[id])advance();
+                return;
+            }
+            if(ticks<settle[id]||viewFrames<3)return;
+            if(shot==0){
+                int needed=switch(id){case 4,5->20;case 9->heapStart==0?12:0;case 10,11,12->10;default->0;};
+                if(stableFrames<needed)return;
+                if((id==4||id==5)&&RegionalPrecipitationRenderer.needsDraw()){
+                    if(viewFrames>=180)throw new IllegalStateException("Precipitation cache still wet over city");
+                    return;
+                }
+                if(needed>0)note("TERRAIN_READY "+labels[id]+" viewFrames="+viewFrames+" stable="+stableFrames);
+            }
+            if(id==9){memory();return;}
+            if(shot==0)requestPhoto("");
+            else if(id==11&&shot==1){if(ticks>=settle[id]+80)requestPhoto("-plus80");}
+            else if(id==15&&shot==1){if(ticks>=settle[id]+200)requestPhoto("-plus200");}
+            else if(id<=3&&shot<=2){
+                // The last frame may itself have taken a second. Count from the real capture,
+                // not an absolute server target already in the past when this client caught up.
+                if(lastRainNanos!=0&&System.nanoTime()-lastRainNanos>=RAIN_GAP)
+                    requestPhoto(shot==1?"-b":"-c");
+            }
+            else if(id==2&&(shot==3||shot==4)){
+                if(wantedPose!=shot-2){wantedPose=shot-2;viewFrames=0;}
+                else if(pose==wantedPose&&age-poseAge>=54)requestPhoto(shot==3?"-eave":"-tree");
+            }
+            else advance();
+        }catch(Throwable ex){broken(ex);}
+    }
+
+    @SubscribeEvent public static void render(TickEvent.RenderTickEvent e){
+        if(!enabled||done||e.phase!=TickEvent.Phase.END)return;
+        frame++;
+        try{terrainFrame(Minecraft.getInstance());}catch(Throwable ex){broken(ex);return;}
+        if(photo==null)return;
+        try {
+            var mc=Minecraft.getInstance();
+            var cam=mc.gameRenderer.getMainCamera();
+            var eye=cam.getPosition();
+            int id=active;
+            String name=photo;
+            WeatherSample w=new WeatherSample();
+            RegionalWeatherAccess.sample(mc.level,0,eye.x,eye.z,w);
+            float rain=WeatherAtmosphere.rain(),storm=WeatherAtmosphere.storm(),cover=WeatherAtmosphere.shelter(),haze=NukeFalloutClient.at(cam);
+            long[] light=new long[CumulusRenderer.LIGHT_TRACE_WIDTH];CumulusRenderer.traceLighting(light,0);
+            var cache=(PrecipitationCache)read(RegionalPrecipitationRenderer.class,"CACHE");
+            var target=mc.getMainRenderTarget();
+            int burst=(int)read(NukeSpectacleRenderer.class,"count");
+            note(String.format(Locale.ROOT,
+                "PHOTO %s %dx%d ticks=%d frame=%d eye=%s yaw=%.1f pitch=%.1f time=%d day=%d coverage=%.3f rain=%.4f storm=%.4f shelter=%.3f ash=%.3f cloud=%s cloudFrames=%d light=%s rainDraw=%s wet=%s impact=%s instances=%d parts=%d objectDraws=%d burst=%d timelines=%d gl=%d",
+                name,target.width,target.height,age-sceneAge,frame,eye,cam.getYRot(),cam.getXRot(),mc.level.getGameTime(),mc.level.getDayTime(),
+                w.coverage,rain,storm,cover,haze,CumulusRenderer.active(),CumulusRenderer.renderedFrames(),java.util.Arrays.toString(light),
+                RegionalPrecipitationRenderer.needsDraw(),cache.wet(),cache.impacts(),cache.instances(),read(DhGroundMesh.class,"lastPartDraws"),parts(),burst,
+                WeatherClientState.timeline().size(),org.lwjgl.opengl.GL11.glGetError()));
+            check(CumulusRenderer.active()&&WeatherClientState.ready()&&DhGroundMesh.on(),"active weather & FarMesh "+name);
+            if(id>=3&&id<=12)note("FALLOUT "+name+" remaining="+FalloutTint.remaining(265,1230,600)+" resetBoth="+restoredBoth+" resetFar="+restoredFar);
+            if(id<=3){
+                note("NORTH "+name+Town.northWitness(mc.level));
+                int playing=0;String tracks="";
+                for(var voice:(net.minecraft.client.resources.sounds.SoundInstance[])read(RegionalRainAudio.class,"voices")) {
+                    if(voice!=null&&mc.getSoundManager().isActive(voice)){
+                        playing++;
+                        tracks+=" "+voice.getLocation()+"="+voice.getVolume();
+                    }
+                }
+                var drip=(net.minecraft.client.resources.sounds.SoundInstance)read(RegionalRainAudio.class,"drip");
+                if(drip!=null&&mc.getSoundManager().isActive(drip)){playing++;tracks+=" drip";}
+                note("AUDIO "+name+" tracks="+playing+" shelter="+cover+tracks);
+                if(shot<=3)check(cover<.05&&RegionalPrecipitationRenderer.needsDraw()&&cache.wet(),"wet "+name);
+            }
+            if(id==0)check(.15<=rain&&rain<=.23&&storm<.1&&w.coverage>.65&&cache.impacts(),"drizzle and impacts "+name);
+            if(id>=1&&id<=3)check(rain>.9&&storm>.75,"storm "+name);
+            if(id>=3&&id<=8)check(haze>.8,"inside "+name);
+            if(id==11||id==12)check(haze<.01&&FalloutTint.remaining(265,1230,600)>0,"outside "+name);
+            if(id==14&&shot>1)check(burst>0&&WeatherClientState.timeline().size()>0,"original nuke and impulse "+name);
+            pending.incrementAndGet();
+            try{Screenshot.grab(game.toFile(),PoolJob.task+"-"+name+".png",target,message->{
+                try{PoolJob.save(name);note("SAVED "+name);}
+                catch(Exception ex){broken(ex);}
+                finally{pending.decrementAndGet();}
+            });}catch(Throwable ex){pending.decrementAndGet();throw ex;}
+            if(id<=3)lastRainNanos=System.nanoTime();
+            photo=null;
+        }catch(Throwable ex){broken(ex);}
+    }
+}

@@ -1,0 +1,137 @@
+package falloutprobe;
+
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.levelgen.Heightmap;
+
+/** New fixture only. South looks into the town, north across a pond and tree-lined open field. */
+final class Town {
+    static int ground;
+    static void cmd(ServerLevel level,String command) {
+        var server=level.getServer();
+        server.getCommands().performPrefixedCommand(server.createCommandSourceStack(),command);
+    }
+    static void fill(ServerLevel level,int x,int y,int z,int a,int b,int c,String block) {
+        cmd(level,"fill "+x+" "+(ground+y)+" "+z+" "+a+" "+(ground+b)+" "+c+" minecraft:"+block);
+    }
+    static void tree(ServerLevel level,int x,int z,int h) {
+        fill(level,x-2,h-2,z-2,x+2,h,z+2,"oak_leaves[persistent=true]");
+        fill(level,x-1,h+1,z-1,x+1,h+1,z+1,"oak_leaves[persistent=true]");
+        fill(level,x,0,z,x,h-1,z,"oak_log");
+    }
+    static final int[] X={-4,6,-12,14}, Z={-60,-72,-87,-104}, Y={0,1,2,4};
+    static void north(ServerLevel level,int age) {
+        // Fill down to the lowest seabed of each four-row strip. The near street stays unchanged.
+        if(age>=120&&age<134){
+            int z=-60-(age-120)*4, top=z<=-100 ? 4 : z<=-84 ? 2 : z<=-68 ? 1 : 0;
+            int floor=ground-3;
+            for(int x=-24;x<=24;x++)for(int dz=0;dz<4;dz++)
+                floor=Math.min(floor,level.getHeight(Heightmap.Types.OCEAN_FLOOR,x,z+dz)-1);
+            int bottom=Math.max(floor,level.getMinBuildHeight())-ground;
+            fill(level,-24,top,z,24,top+22,z+3,"air");
+            for(int y=bottom;y<=top-2;y+=100)fill(level,-24,y,z,24,Math.min(y+99,top-2),z+3,"dirt");
+            fill(level,-24,top-1,z,24,top-1,z+3,"grass_block");
+        }
+        if(age>=140&&age<144){
+            int i=age-140,x=X[i],y=Y[i],z=Z[i],height=8+i*2;
+            fill(level,-20,y,z,20,y,z,"grass");
+            fill(level,x-4,y,z+1,x-2,y+1,z+1,"oak_leaves[persistent=true]");
+            fill(level,x-2,y+height-3,z-2,x+2,y+height,z+2,"oak_leaves[persistent=true]");
+            fill(level,x-1,y+height+1,z-1,x+1,y+height+1,z+1,"oak_leaves[persistent=true]");
+            fill(level,x,y,z,x,y+height-1,z,"oak_log");
+            Board.note("NORTH x="+x+" z="+z+" ground="+(ground+y)+" range="+Math.hypot(x,z)+" tree="+height);
+        }
+    }
+    static String northWitness(net.minecraft.client.multiplayer.ClientLevel level){
+        StringBuilder out=new StringBuilder();
+        for(int i=0;i<X.length;i++){
+            int x=X[i],y=ground+Y[i],z=Z[i];
+            out.append(" ").append(Math.round(Math.hypot(x,z))).append("m=");
+            if(!level.hasChunkAt(new net.minecraft.core.BlockPos(x,y,z))){out.append("beyondVanilla");continue;}
+            out.append(level.getBlockState(new net.minecraft.core.BlockPos(x,y,z)).getBlock())
+                .append('/').append(level.getBlockState(new net.minecraft.core.BlockPos(x,y+8+i*2,z)).getBlock())
+                .append('/').append(level.getBlockState(new net.minecraft.core.BlockPos(x+1,y,z)).getBlock());
+        }
+        return out.toString();
+    }
+    static void highrise(ServerLevel level,int x,int z,int h,int shade) {
+        String wall=switch(shade%3) {case 0->"stone_bricks";case 1->"polished_andesite";default->"light_gray_concrete";};
+        fill(level,x,-4,z,x+11,h,z+11,wall+" hollow");
+        for(int y=2;y<h-1;y+=4){
+            for(int i=1;i<11;i+=3) {
+                String pane=(y+shade+i)%9==0?"ochre_froglight":"gray_stained_glass";
+                fill(level,x+i,y,z,x+i+1,y+1,z,pane);
+                int end=x>0?x:x+11;
+                fill(level,end,y,z+i,end,y+1,z+i+1,pane);
+            }
+        }
+        fill(level,x+1,h+1,z+1,x+4,h+2,z+3,"polished_deepslate");
+        fill(level,x+7,h+1,z+8,x+7,h+5,z+8,"iron_bars");
+        fill(level,x+4,0,z,x+6,2,z,"black_stained_glass");
+    }
+    static void step(ServerLevel level,ServerPlayer p,int age) {
+        if(age==1){
+            cmd(level,"gamerule doMobSpawning false");
+            cmd(level,"gamerule doDaylightCycle false");
+            cmd(level,"gamerule doWeatherCycle false");
+            cmd(level,"gamerule doFireTick false");
+            cmd(level,"gamerule randomTickSpeed 0");
+            cmd(level,"gamerule sendCommandFeedback false");
+            cmd(level,"weather clear 100000");
+            level.setDayTime(6000);
+            p.setGameMode(GameType.SPECTATOR);
+            p.teleportTo(level,.5,180,.5,180,4);
+            cmd(level,"forceload add -47 -112 47 207");
+        }
+        if(age==115) {
+            int y=level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,0,0);
+            ground=Math.max(67,Math.min(126,y+2));
+            Board.note("terrain="+y+" street="+ground);
+        }
+        north(level,age);
+        if(age>=120&&age<152) {
+            int z=-56+(age-120)*8;
+            fill(level,-43,0,z,43,40,z+7,"air");
+            fill(level,-43,-3,z,43,-1,z+7,"grass_block");
+            if(z>=0){
+                fill(level,-6,-1,z,6,-1,z+7,"gray_concrete");
+                fill(level,-9,-1,z,-7,-1,z+7,"smooth_stone");
+                fill(level,7,-1,z,9,-1,z+7,"smooth_stone");
+                fill(level,0,-1,z,0,-1,z+2,"white_concrete");
+            }
+        }
+        if(age>=152&&age<164) {
+            int z=-56+(age-152)*8;
+            cmd(level,"fillbiome -39 "+(ground-8)+" "+z+" 39 "+(ground+31)+" "+(z+7)+" minecraft:plains");
+        }
+        if(age==164){
+            fill(level,-5,-1,-15,5,-1,-3,"water");
+            fill(level,-2,-1,-2,2,-1,0,"stone_bricks");
+            for(int i=0;i<17;i++){
+                int z=-2-i*3;
+                for(int sign:new int[]{-1,1}){
+                    int x=sign*(6+i%4);
+                    fill(level,x,0,z,x,0,z,i%5==1?"poppy":i%5==2?"oxeye_daisy":"grass");
+                    if(i%3==1)tree(level,sign*(11+i%5),z,4+i%3);
+                }
+            }
+        }
+        if(age>=165&&age<185){
+            int i=age-165,sign=(i&1)==0 ? -1 : 1;
+            int z=12+(i/2)*18;
+            int x=sign*(12+i%3*4)+(sign<0?-11:0);
+            highrise(level,x,z,10+(i*11)%24,i);
+            tree(level,sign*8,z+3,5+i%3);
+            tree(level,sign*(29+i%6),z-4,5+i%3);
+            if(i%3==0)highrise(level,sign*30+(sign<0?-11:0),z+2,18+(i*5)%20,i+1);
+        }
+        if(age==185){
+            highrise(level,-5,171,36,1);
+            highrise(level,1,152,22,2);
+            for(int i=0;i<12;i++)tree(level,(i%2==0?1:-1)*(5+i%4),94+5*i,5+i%3);
+            fill(level,-7,4,5,-3,4,10,"stone_bricks");
+            Board.note("town prepared");
+        }
+    }
+}
