@@ -382,6 +382,7 @@ public final class GroundIfvTargets {
     static UUID sourceOwner(ServerLevel level, long ownShipId) {
         GroundIfvTargetWorld state = state(level);
         UUID owner = ShipCores.ownerOf(level, ownShipId);
+        if (FriendlyArmor.patrol(level, ownShipId)) return owner; // A nearby observer is not the city's commander.
         UUID support = FriendlyArmor.groundOwner(level, ownShipId);
         if (support != null && owner != null && !support.equals(owner)) return GroundIff.CONFLICT;
         if (owner == null) owner = support;

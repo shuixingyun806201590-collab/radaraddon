@@ -383,6 +383,17 @@ public final class GroundGuardCasualties {
             RadarAddonMod.LOGGER.error("[GuardCasualty] shipId={} retries={} reason={}, retaining guarded slow retry",
                     state.shipId, attempt, reason);
     }
+    /** With no surviving core there will be no block tick to reconstruct this request next session. */
+    @SubscribeEvent public static void stopping(net.minecraftforge.event.server.ServerStoppingEvent event) {
+        for (var state : List.copyOf(PENDING)) {
+            if (!state.coreDestroyed || state.level.getServer() != event.getServer()
+                    || !original(state, state.level.getGameTime())) continue;
+            AiCombatMass.discardExact(state.level, state.shipId);
+            if (retired(state)) finish(state);
+            else RadarAddonMod.LOGGER.error("[GuardCasualty] shipId={} core destroyed, TAOV retirement unconfirmed on shutdown",state.shipId);
+        }
+    }
+
     @SubscribeEvent public static void unloaded(LevelEvent.Unload event) {
         if (event.getLevel() instanceof ServerLevel level) {
             LIVE.remove(level); PENDING.removeIf(state -> state.level == level);

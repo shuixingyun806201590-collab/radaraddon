@@ -139,6 +139,11 @@ public final class AiFarKeep {
 			Object lvl = levelOf(be);
 			com.yourname.radaraddon.campaign.AcePilot.note(lvl, id, name); // a /cai-spawned ace (FV-80) flies the ace figures too
 			AiContraptions.ensure(lvl, id, name); // moving parts the TAOV blueprint cannot hold (FV-80 control surfaces)
+			// Patrols have their own 700/880 m policy. Never pulse flight tickets for them.
+			if (lvl instanceof ServerLevel ground && com.yourname.radaraddon.campaign.FriendlyArmor.patrol(ground, id)) {
+				note(id, "road_patrol");
+				return true;
+			}
 			boolean campaign = lvl instanceof ServerLevel csl && com.yourname.radaraddon.campaign.CampaignBodies.member(csl, id);
 			// SP-1 (user 10-26 "你不删我的怪我也不删你的怪"): only our own hulls get the long expire range and no-player reset. The name match
 			// that used to cover every TAOV aircraft made TAOV's wild AI immortal: they piled up to its 12-AI cap and natural spawning stopped.

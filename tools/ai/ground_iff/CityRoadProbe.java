@@ -131,7 +131,9 @@ public final class CityRoadProbe {
             initial=row.z;next();return;
         }
         if(stage==3){
+            if(elapsed==1)p.teleportTo(l,-760,y+30,0,-90,25);
             if(elapsed<140)return;
+            check(cars==2 && count==10 && row.tanks[0].id==killed && row.tanks[1].id==survivor,"760m retains same vehicles and squads");
             check(Math.abs(row.z-initial)>2,"patrol moving along road");
             com.yourname.radaraddon.munitions.AiCombatMass.restoreGroundWear(survivor,.22);
             GroundGuardCasualties.campaignDeath(l,killed);
