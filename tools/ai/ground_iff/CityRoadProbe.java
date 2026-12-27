@@ -45,6 +45,11 @@ public final class CityRoadProbe {
             Files.move(Path.of("groundcity.tmp"),Path.of("groundcity.done"),StandardCopyOption.ATOMIC_MOVE);
         }catch(Exception ex){throw new RuntimeException(ex);}
     }
+    @SubscribeEvent
+    public static void damage(net.minecraftforge.event.entity.living.LivingHurtEvent event) {
+        if(done || data==null || !(event.getEntity() instanceof com.yourname.radaraddon.campaign.soldier.SoldierMob))return;
+        say("damage "+event.getSource().getMsgId()+" "+event.getEntity().position()+" amount="+event.getAmount());
+    }
     @SubscribeEvent(priority=EventPriority.HIGHEST)
     public static void beforeWorldEnd(TickEvent.LevelTickEvent event) {
         if(data!=null && event.phase==TickEvent.Phase.END && event.level instanceof ServerLevel l &&
@@ -105,13 +110,21 @@ public final class CityRoadProbe {
         data.clock++;
         if(l.getGameTime()%10==0)data.patrols.tick(l,data);
         int elapsed=t-start;
-        if(elapsed>550 || t>2600){check(false,"timeout");finish();return;}
+        if(elapsed>900 || t>3000){check(false,"timeout");finish();return;}
         var row=data.patrols.rows[0];
         if(row==null)return;
         int count=row.troops==null?0:row.troops.count();
         int cars=0;
         for(var tank:row.tanks)if(tank!=null && tank.present(l))cars++;
         if(t%40==0)say("x="+row.x+" z="+row.z+" state="+row.state+" cars="+cars+" men="+count+" opp="+row.attempts+" s0="+(row.tanks[0]==null?"none":row.tanks[0].id)+" s1="+(row.tanks[1]==null?"none":row.tanks[1].id));
+        if(t%40==0 && count>0){
+            for(int j=0;j<10;j++)if(row.troops.at(j)!=null){
+                LivingEntity soldier=row.troops.at(j);
+                var focus=CampaignCiws.pickGround(l,soldier.getEyePosition(),0,180);
+                say("man="+soldier.position()+" contact="+row.troops.contact(l.getGameTime())+" aim="+focus);
+                break;
+            }
+        }
         if(stage==1){
             if(elapsed<100)return;
             id=row.id;
