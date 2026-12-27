@@ -79,6 +79,11 @@ public final class NativeCheck {
                 return;
             }
             if(t<155)return;
+            if(t==155 && !mode.equals("air")) {
+                // Rehome grazing animals outside the patrol lane in this disposable pool copy.
+                for(String type:new String[]{"cow","sheep","pig","chicken"})
+                    cmd(l,"tp @e[type=minecraft:"+type+",x=0,y="+y+",z=0,distance=..62] -32 "+y+" 73");
+            }
             if(step==0) {
                 if(mode.equals("air")||mode.equals("both")) {
                     if(!WingCheck.tick(l,player,t,base))return;

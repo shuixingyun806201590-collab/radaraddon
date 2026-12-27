@@ -19,19 +19,21 @@ def plan(take):
         plan["cameras"].append(dict(camId=name,archetype="lineup_flyby",dollyStart=[x,y,z],
              dollyEnd=[x+a,y+.3,z+b],lookAt=target,fov=fov,smoothTauSec=.04,avoidOcclusion=False))
         plan["timeline"].append(dict(camId=name,startTick=i,endTick=j,speed=speed))
-    cut("walk",start,start+200,p[0]+43,p[1]-8,p[2]+4*direction,48,-2,q[2]-p[2]-5*direction,
+    # Stay within vanilla's 32-block particle radius of the near pads and wreck.
+    cut("walk",start,start+200,p[0]+32,p[1]-8,p[2]+4*direction,62,-2,q[2]-p[2]-7*direction,
             [(q[0]+p[0])/2,p[1]+2.2,(p[2]+q[2])/2])
     br=next((e for e in take["events"] if e["type"]=="PART_BREAK"),None)
     die=next((e for e in take["events"] if e["type"]=="COOKOFF"),None)
     if br and die:
-        mid=(br["t"]+die["t"])//2
+        mid=min(br["t"]+18,(br["t"]+die["t"])//2)
+        incoming=max(mid,die["t"]-20)
         x,y,z=br["pos"]
         lo=max(start+200,br["t"]-28)
         end=min(span,die["t"]+48)
-        speed=(end-lo)/160
+        speed=(mid-lo+end-incoming)/160
         cut("joint",lo,mid,x+31,max(p[1]-5,y+1),z-8,53,-5,12,[x,y-2,z],speed)
         x,y,z=die["pos"]
-        cut("eject",mid,end,x+43,y+9,z-18,62,-4,15,[x,y+9,z],speed)
+        cut("eject",incoming,end,x+27,y+6,z-11,78,-2,10,[x,y+8,z],speed)
     else:
         if span<start+240: raise ValueError('recording too short')
         cut("observe",start+200,start+240,q[0]+46,q[1],q[2]+15,56,-3,-3,q,.25)

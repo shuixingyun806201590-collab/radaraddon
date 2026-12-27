@@ -66,6 +66,8 @@ def verify(directory):
             groups[obj[3]].append(len(set(tuple(p[1:]) for p in obj[-1] if a<=p[0]<b)))
     unique=[n for counts in groups.values() if len(counts)==3 for n in counts]
     require(len(unique)==12 and min(unique)>=150,'stale leg samples')
+    require(manifest['missingModels']==0 and all(h[7] for h in take['hulls'] if str(h[0]) in
+            (fire['ship'],fire['tank'])),'incomplete hull snapshot or missing model')
     return dict(take=take['takeId'],walker=fire['ship'],tank=fire['tank'],gunShots=int(fire['confirmedShots']),
         sting=fire['TASK_STING'],ap=uid,controlledCoreDamage=True,life=counts,cues=cues,
         replay=numbers(rows('[DirectorLife] tracks=')[0]),walkTicks=[a,b],steps=steps,
