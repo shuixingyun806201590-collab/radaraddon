@@ -4,7 +4,7 @@
 
 ## 活跃任务
 
-- **dispatch · [第七频道后方日报](docs/ai/tasks/2026-12-27-rear-daily.md)**　integrate-dispatch-20261227 基于 db298836e6a7。20 期归档、照片和实时事件，campaign 31 需双端一致。单测与离线校样已验，玩家在线，TK-017 待离线。交 rivers 统一组包。
+- **dispatch · [第七频道后方日报](docs/ai/tasks/2026-12-27-rear-daily.md)**　integrate-dispatch-20261227 基于 db298836e6a7。20 期归档、照片和实时事件，campaign 31 需双端一致。aac7dbd8b836 已推登记，四套回归与 TK-017 dispatch03、dispatch04 实机读报已验。已随 rivers 555b3f45e56e / E63BE06F 安装。
 
 - **rivers · [M18 烟雾深度](docs/ai/tasks/2026-12-27-m18-rain.md)**　integrate-smoke-rain-20261227 含 61ca51682c4b 和 ef7b43b27d85。仅改 SoldierSmokeRenderer 与 CumulusRenderer 交接时机。待离线对照和统一组包。
 
