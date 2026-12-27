@@ -1,0 +1,382 @@
+package tk017.pool;
+
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import net.minecraft.client.CameraType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.screens.ReceivingLevelScreen;
+import net.minecraft.client.server.IntegratedServer;
+import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.GameType;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+import java.io.IOException;
+import java.io.RandomAccessFile;
+import java.nio.file.*;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.nio.file.attribute.FileTime;
+import java.util.Objects;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+
+import static java.nio.file.LinkOption.NOFOLLOW_LINKS;
+
+/**
+ * TK-017 client-only fixture. Like AircVsTest it owns no gameplay hooks.
+ * Compile against the patched 1.20.1 SRG client. No remapper or radaraddon required.
+ */
+@Mod("tk017_driver")
+public final class PoolDriver {
+    private final Path root, command, ack;
+    private final String client;
+    private final ProcessHandle worker;
+    private FileTime modified;
+    private Object fileKey;
+    private String lastId;
+    private int ticks;
+    private boolean closing, verified;
+    private Job job;
+
+    public PoolDriver() {
+        String slot = System.getProperty("tk017.slot");
+        if (slot == null) { // The fixture is inert outside an opted-in pool process.
+            root = command = ack = null;
+            client = null;
+            worker = null;
+            return;
+        }
+        if (!slot.equals("0") && !slot.equals("1")) throw new IllegalArgumentException("tk017.slot");
+        client = token(System.getProperty("tk017.clientId"));
+        root = Path.of(System.getProperty("tk017.root", "/tmp/tk017_pool")).normalize();
+        if (!root.isAbsolute()) throw new IllegalArgumentException("tk017.root must be absolute");
+        worker = ProcessHandle.of(Long.parseLong(System.getProperty("tk017.workerPid"))).orElse(null);
+        command = root.resolve("slot_" + slot + "_cmd.json");
+        ack = root.resolve("slot_" + slot + "_ack.json");
+        MinecraftForge.EVENT_BUS.register(this);
+    }
+
+    private static String token(String value) {
+        if (value == null || !value.matches("[a-zA-Z0-9_-]{1,128}"))
+            throw new IllegalArgumentException("Invalid TK-017 id");
+        return value;
+    }
+
+    @SubscribeEvent
+    public void tick(TickEvent.ClientTickEvent event) {
+        if (closing || event.phase != TickEvent.Phase.END) return;
+        tickClient(Minecraft.m_91087_());
+    }
+
+    private void tickClient(Minecraft mc) {
+        if (!verified) {
+            // A driver left on a real profile must never change settings or request shutdown.
+            Path expected = root.resolve("clients").resolve(client);
+            try {
+                verified = expected.equals(mc.f_91069_.toPath().toRealPath());
+            } catch (IOException ex) {
+                System.err.println("[TK017] Cannot verify test gameDir: " + ex);
+            }
+            if (!verified) {
+                System.err.println("[TK017] Refusing to drive an unowned gameDir");
+                closing = true;
+                return;
+            }
+        }
+        try {
+            if (++ticks % 5 == 0) {
+                // Runs on the title screen too, even if quickPlay never opened the world.
+                if (worker == null || !worker.isAlive()) {
+                    stop(mc);
+                    return;
+                }
+                mc.f_91066_.f_92126_ = false; // pauseOnLostFocus, test instance only
+                poll(mc);
+            }
+            if (job != null && !closing && job.advance(mc)) finish(true, job.shot == null
+                    ? "scene applied" : "scene applied and PNG written");
+        } catch (Exception ex) {
+            fail(mc, ex);
+        }
+    }
+
+    private void poll(Minecraft mc) throws IOException {
+        BasicFileAttributes attrs;
+        try {
+            attrs = Files.readAttributes(command, BasicFileAttributes.class, NOFOLLOW_LINKS);
+        } catch (NoSuchFileException absent) { return; }
+        if (attrs.lastModifiedTime().equals(modified) && Objects.equals(attrs.fileKey(), fileKey)) return;
+        if (!attrs.isRegularFile() || attrs.size() > 65536) throw new IOException("Invalid command file");
+        JsonObject cmd = JsonParser.parseString(Files.readString(command)).getAsJsonObject();
+        modified = attrs.lastModifiedTime();
+        fileKey = attrs.fileKey();
+        if (!client.equals(cmd.get("client_id").getAsString())) return;
+        String id = token(cmd.get("id").getAsString());
+        if (id.equals(lastId)) return;
+        lastId = id;
+        String action = cmd.get("action").getAsString();
+        if ("shutdown".equals(action)) {
+            try { reply(id, true, "stopping client"); }
+            finally { stop(mc); }
+            return;
+        }
+        if (job != null) {
+            reply(id, false, "slot busy");
+            return;
+        }
+        try {
+            if (!"run".equals(action)) throw new IllegalArgumentException("Unknown action");
+            JsonObject scene = cmd.getAsJsonObject("scene");
+            Path shot = bool(scene, "grab_screenshot", true) ? output(cmd, id) : null;
+            job = new Job(id, scene, shot);
+        } catch (RuntimeException | IOException error) {
+            reply(id, false, error.toString());
+        }
+    }
+
+    private Path output(JsonObject cmd, String id) throws IOException {
+        Path dest = Path.of(cmd.get("screenshot").getAsString());
+        Path expected = root.resolve("clients").resolve(client).resolve("shots").resolve(id + ".png");
+        if (!dest.equals(expected) || !root.equals(root.toRealPath()))
+            throw new IOException("Invalid screenshot path");
+        Path current = root;
+        for (String dir : new String[]{"clients", client, "shots"}) {
+            current = current.resolve(dir);
+            if (!Files.exists(current, NOFOLLOW_LINKS)) Files.createDirectory(current);
+            if (!Files.isDirectory(current, NOFOLLOW_LINKS)) throw new IOException("Invalid shot directory");
+        }
+        if (Files.exists(dest, NOFOLLOW_LINKS)) throw new FileAlreadyExistsException(dest.toString());
+        return dest;
+    }
+
+    @SubscribeEvent(priority=EventPriority.LOWEST)
+    public void frame(TickEvent.RenderTickEvent event) {
+        if (closing || event.phase != TickEvent.Phase.END) return;
+        Job active = job;
+        if (active == null || !active.settling || active.png != null) return;
+        var mc = Minecraft.m_91087_();
+        try {
+            if (!active.ready(mc)) return;
+            // Catch-up ticks can be consecutive. Allow two actual frames after arriving.
+            if (++active.frames >= 2 && active.wait <= 0 && active.shot != null) active.grab(mc);
+        } catch (Exception ex) {
+            fail(mc, ex);
+        }
+    }
+
+    private void stop(Minecraft mc) {
+        closing = true;
+        mc.m_91395_(); // Minecraft.stop(), lets Forge save the private test world and exit
+    }
+
+    private void fail(Minecraft mc, Exception error) {
+        System.err.println("[TK017] " + error);
+        if (job != null) {
+            try { finish(false, error.toString()); return; }
+            catch (IOException ex) { System.err.println("[TK017] receipt failed: " + ex); }
+        }
+        stop(mc);
+    }
+
+    private void finish(boolean ok, String summary) throws IOException {
+        reply(job.id, ok, summary);
+        job = null;
+    }
+
+    private void reply(String id, boolean ok, String summary) throws IOException {
+        JsonObject data = new JsonObject();
+        data.addProperty("client_id", client);
+        data.addProperty("id", id);
+        data.addProperty("ok", ok);
+        data.addProperty("summary", summary);
+        Path tmp = Files.createTempFile(root, ".ack-", ".tmp");
+        try {
+            Files.writeString(tmp, data.toString());
+            Files.move(tmp, ack, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+        } finally { Files.deleteIfExists(tmp); }
+    }
+
+    private static boolean bool(JsonObject scene, String key, boolean fallback) {
+        if (!scene.has(key)) return fallback;
+        var value = scene.getAsJsonPrimitive(key);
+        if (!value.isBoolean()) throw new IllegalArgumentException(key);
+        return value.getAsBoolean();
+    }
+
+    private static int number(JsonElement value, int low, int high) {
+        if (!value.getAsJsonPrimitive().isNumber()) throw new IllegalArgumentException("Expected number");
+        int n = value.getAsBigDecimal().intValueExact();
+        if (n < low || n > high) throw new IllegalArgumentException("Out of range: " + n);
+        return n;
+    }
+
+    // One command in flight. Server mutations run on the integrated server executor.
+    // The client only joins futures that have completed, so a reload cannot deadlock it.
+    private static final class Job {
+        final String id, weather, expectScreen, marker;
+        final Path shot;
+        final int time, distance;
+        final double[] camera;
+        final boolean reload;
+        final Boolean hideGui;
+        int wait, frames;
+        boolean sceneApplied, settling;
+        CompletableFuture<Void> resources, applied, png;
+
+        Job(String id, JsonObject scene, Path shot) {
+            this.id = id;
+            this.shot = shot;
+            reload = bool(scene, "reload_resources", false);
+            expectScreen = scene.has("expect_screen") ? scene.get("expect_screen").getAsString() : null;
+            distance = scene.has("render_distance") ? number(scene.get("render_distance"), 2, 4) : 0;
+            if (distance == 3) throw new IllegalArgumentException("render_distance must be 2 or 4");
+            hideGui = scene.has("hide_gui") ? bool(scene, "hide_gui", false) : null;
+            wait = scene.has("settle_ticks") ? number(scene.get("settle_ticks"), 0, 1200) : 20;
+            time = scene.has("set_time") ? number(scene.get("set_time"), 0, Integer.MAX_VALUE) : -1;
+            weather = scene.has("set_weather") ? scene.get("set_weather").getAsString() : null;
+            if (weather != null && !Set.of("rain","thunder","clear").contains(weather))
+                throw new IllegalArgumentException("Unknown weather");
+            marker = scene.has("await_marker") ? scene.get("await_marker").getAsString() : null;
+            if (marker != null && !marker.matches("[A-Za-z0-9][A-Za-z0-9_.-]{0,95}[.]done"))
+                throw new IllegalArgumentException("Invalid marker name");
+            if (!scene.has("teleport_camera")) { camera = null; return; }
+            var pose = scene.getAsJsonArray("teleport_camera");
+            if (pose.size() != 5) throw new IllegalArgumentException("Expected [x,y,z,yaw,pitch]");
+            camera = new double[5];
+            for (int i = 0; i < camera.length; i++) {
+                var v = pose.get(i).getAsJsonPrimitive();
+                double n = v.getAsDouble();
+                if (!v.isNumber() || !Double.isFinite(n) || Math.abs(n) > (i == 4 ? 90 : 29999984))
+                    throw new IllegalArgumentException("Invalid camera pose");
+                camera[i] = n;
+            }
+        }
+
+        boolean advance(Minecraft mc) throws IOException {
+            if (png != null) {
+                if (!png.isDone()) return false;
+                png.join();
+                return true;
+            }
+            if (mc.f_91073_ == null || mc.f_91074_ == null || mc.m_91092_() == null
+                    || mc.f_91080_ instanceof ReceivingLevelScreen) return false;
+            if (resources == null) {
+                if (mc.m_91265_() != null) return false;
+                resources = reload ? mc.m_91391_() : CompletableFuture.completedFuture(null);
+                return false;
+            }
+            if (!resources.isDone()) return false;
+            resources.join();
+            if (mc.m_91265_() != null) return false; // wait for reload overlay to fade
+            if (applied == null) {
+                if (distance != 0) mc.f_91066_.m_231984_().m_231514_(distance);
+                if (hideGui != null) mc.f_91066_.f_92062_ = hideGui;
+                var uuid = mc.f_91074_.m_20148_();
+                var server = mc.m_91092_();
+                applied = (camera != null || time >= 0 || weather != null)
+                    ? CompletableFuture.runAsync(() -> apply(server, uuid), server)
+                    : CompletableFuture.completedFuture(null);
+                return false;
+            }
+            if (!applied.isDone()) return false;
+            if (!sceneApplied) {
+                applied.join();
+                if (camera != null) {
+                    mc.m_91118_(mc.f_91074_); // local spectator is the camera
+                    mc.f_91066_.m_92157_(CameraType.FIRST_PERSON);
+                }
+                if (time >= 0) mc.f_91073_.m_104746_(time);
+                if (weather != null) {
+                    mc.f_91073_.m_46734_(rain());
+                    mc.f_91073_.m_46707_(thunder());
+                }
+                sceneApplied = true;
+            }
+            if (!settling) {
+                // Multi-stage probes publish this only after their own screenshots have finished.
+                if (marker != null && !Files.isRegularFile(mc.f_91069_.toPath().resolve(marker), NOFOLLOW_LINKS))
+                    return false;
+                settling = true;
+            }
+            if (!ready(mc)) return false;
+            if (wait > 0) --wait;
+            return wait == 0 && shot == null;
+        }
+
+        private float rain() { return "clear".equals(weather) ? 0 : 1; }
+        private float thunder() { return "thunder".equals(weather) ? 1 : 0; }
+
+        private void apply(IntegratedServer server, UUID uuid) {
+            var player = server.m_6846_().m_11259_(uuid);
+            if (player == null) throw new IllegalStateException("No integrated player");
+            var level = player.m_284548_();
+            var rules = server.m_129900_();
+            if (weather != null) {
+                rules.m_46170_(GameRules.f_46150_).m_46246_(false, server); // doWeatherCycle
+                level.m_8606_(rain() == 0 ? 6000 : 0, 6000, rain() != 0, thunder() != 0);
+                level.m_46734_(rain());
+                level.m_46707_(thunder());
+            }
+            if (time >= 0) {
+                rules.m_46170_(GameRules.f_46140_).m_46246_(false, server); // doDaylightCycle
+                level.m_8615_(time);
+            }
+            if (camera != null) {
+                if (!player.m_5833_() && !player.m_143403_(GameType.SPECTATOR))
+                    throw new IllegalStateException("Cannot set spectator camera");
+                player.m_20334_(0, 0, 0);
+                // Eye coordinates, like the TK-017 AircVsTest camera.
+                player.m_8999_(level, camera[0], camera[1] - player.m_20192_(), camera[2],
+                        (float)camera[3], (float)camera[4]);
+            }
+        }
+
+        private boolean ready(Minecraft mc) {
+            var p = mc.f_91074_;
+            if (p == null || mc.f_91073_ == null || mc.m_91265_() != null
+                    || mc.f_91080_ instanceof ReceivingLevelScreen) return false;
+            if (expectScreen != null) {
+                if (mc.f_91080_ == null) return false;
+                Class<?> screen = mc.f_91080_.getClass();
+                if (!expectScreen.equals(screen.getName()) && !expectScreen.equals(screen.getSimpleName())) return false;
+            }
+            if (camera == null) return true;
+            return Math.abs(p.m_20185_() - camera[0]) < .1 && Math.abs(p.m_20188_() - camera[1]) < .2
+                    && Math.abs(p.m_20189_() - camera[2]) < .1
+                    && Math.abs(Math.IEEEremainder(p.m_146908_() - (float)camera[3], 360)) < .25
+                    && Math.abs(p.m_146909_() - camera[4]) < .25 && mc.f_91073_.m_46749_(p.m_20183_());
+        }
+
+        private void grab(Minecraft mc) throws IOException {
+            // Screenshot.grab always writes in a "screenshots" subfolder. Keep it private
+            // to this client, validate the async result, then expose it to the worker.
+            Path base = shot.getParent().getParent();
+            Path raw = base.resolve("screenshots").resolve(shot.getFileName());
+            if (!Files.exists(raw.getParent(), NOFOLLOW_LINKS)) Files.createDirectory(raw.getParent());
+            if (!Files.isDirectory(raw.getParent(), NOFOLLOW_LINKS) || Files.exists(raw, NOFOLLOW_LINKS))
+                throw new IOException("Invalid staging path");
+            png = new CompletableFuture<>();
+            Screenshot.m_92295_(base.toFile(), raw.getFileName().toString(), mc.m_91385_(), unused -> {
+                try {
+                    if (!Files.isRegularFile(raw, NOFOLLOW_LINKS)) throw new IOException("Missing screenshot");
+                    try (var image = new RandomAccessFile(raw.toFile(), "r")) {
+                        if (image.length() < 45 || image.readLong() != 0x89504e470d0a1a0aL)
+                            throw new IOException("Missing PNG header");
+                        image.seek(image.length() - 8);
+                        if (image.readLong() != 0x49454e44ae426082L) throw new IOException("Incomplete PNG");
+                    }
+                    Files.move(raw, shot);
+                    png.complete(null);
+                } catch (Exception ex) {
+                    png.completeExceptionally(ex);
+                }
+            });
+        }
+    }
+}

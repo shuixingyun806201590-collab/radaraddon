@@ -3,55 +3,67 @@
 #include "shared/cloud_prefix.glsl"
 in vec2 tex;
 in vec3 relativePoint;
-in float strength,snow,storm,axial,veil;
+in float strength,snow,storm,axial;
 in float impactKind,impactAge,impactSeed,rainOpacity;
 uniform vec2 Viewport;
-flat in float curtainSlope;
-uniform float Daylight,ImpactTime,CameraHeight;
+uniform float Daylight,RainFallout;
+#include "rain_veil.glsl"
 out vec4 color;
 void main(){
+ // Approximate a pixel box filter on the narrow Gaussian before depth discard.
+ float footprint=min(1.0,fwidth(tex.x));
+ float radialPixel=fwidth(length(tex));
  vec2 at=gl_FragCoord.xy/Viewport;
- if(length(relativePoint)>cloudSceneDistance(at,cloudEyeRay(at))+.08)discard;
+ vec3 eye=cloudEyeRay(at);
+ float limit=cloudSceneDistance(at,eye);
+ if(impactKind<-.5){
+  color=rainLayers(normalize(mat3(InverseView)*eye),limit,-eye.z);
+  return;
+ }
+ if(length(relativePoint)>limit+.08)discard;
  if(impactKind>.5){
   float mask;
   if(impactKind<1.5){
-   float radius=length(tex),ring=(radius-.76)/.11;
-   float inner=(radius-.44)/.09;
-   mask=(exp(-ring*ring)+smoothstep(.32,.68,strength+storm)*.52*exp(-inner*inner))
-        *(1.0-smoothstep(.91,1.0,radius));
-  }else if(impactKind>2.5){
-   float mist=exp(-dot(tex,tex)*3.6);
-   vec2 splash=vec2(abs(tex.x)-.36,tex.y+.08);
-   mask=.34*mist+exp(-dot(splash*splash,vec2(58.0,7.0)));
+   // One thin crest. Filter across the foreshortened axis without
+   // turning a distant, subpixel ripple into a white disc.
+   float width=clamp(.48*radialPixel,.032,.134);
+   float ring=(length(tex)-.78)/width;
+   float glint=.78+.20*dot(tex,vec2(cos(6.283*impactSeed),sin(6.283*impactSeed)));
+   mask=.30*glint*exp(-ring*ring)*(1.0-smoothstep(.16,1.0,impactAge));
   }else{
+   // A short ballistic fan with independent launch angle, size and
+   // lifetime per bead. No mirrored pair, glow or persistent foam.
    mask=0.0;
-   for(int i=0;i<4;i++){
-    float turn=float(i)*2.399963+impactSeed*6.2831853;
-    vec2 centre=vec2(cos(turn)*(.2+.4*impactAge),sin(turn)*.42);
-    vec2 delta=(tex-centre)/vec2(.13,.27);
-    mask=max(mask,exp(-dot(delta,delta)*2.0));
+   int beads=1+int(3.0*fract(impactSeed*13.67));
+   for(int i=0;i<beads;i++){
+    vec3 v=fract((impactSeed+.371*float(i))*vec3(79.31,23.49,59.47));
+    float t=min(1.0,impactAge*(1.0+.42*v.x));
+    vec2 p=vec2((v.y-.46)*(.29+1.29*t),-.77+4.0*t*(1.0-t)*(.56+.94*v.z));
+    vec2 delta=(tex-p)/((.70+.61*v.x)*vec2(.102,.213));
+    mask=max(mask,.36*exp(-dot(delta,delta))*(1.0-smoothstep(.45,1.0,t)));
    }
   }
-  float alpha=mask*strength*mix(.34,.55,step(1.5,impactKind));
+  float alpha=mask*strength;
   if(alpha<.002)discard;
-  vec3 tint=mix(vec3(.70,.82,.93),vec3(.88,.94,1.0),storm)*max(.32,Daylight);
+  vec3 tint=mix(vec3(.63,.75,.83),vec3(.65,.60,.53),RainFallout)*max(.22,Daylight);
   tint=cloudTransparentColor(tint,axial,Viewport);color=vec4(tint*alpha,alpha);return;
  }
- float rain=exp(-tex.x*tex.x*7.0)*(1.0-smoothstep(.3,1.0,abs(tex.y)));
+ float scale=inversesqrt(1.0+4.0*footprint*footprint);
+ float tail=(1.0-smoothstep(.42,1.0,tex.y))*smoothstep(-1.0,.22,tex.y);
+ float rain=max(.88,scale)*exp(-tex.x*tex.x*12.0*scale*scale)*tail;
  float flake=exp(-dot(tex,tex)*3.5)*(1.0-smoothstep(.7,1.0,length(tex)));
  float alpha=mix(rain*rainOpacity,flake*.8,snow)*strength;
- if(veil>.5){
-  float strand=(tex.x*.455-(relativePoint.y+CameraHeight)*curtainSlope)*5.0+impactSeed+ImpactTime*.0625;
-  float streak=smoothstep(.18,.5,abs(fract(strand)-.5));
-  // Converge to the mean transmittance once threads are smaller than a pixel.
-  streak=mix(streak,.32,smoothstep(.20,.55,fwidth(strand)));
-  alpha=(.075+.19*streak)*strength
-        *(1.0-smoothstep(.17,1.0,abs(tex.x)))*(1.0-smoothstep(.43,1.0,abs(tex.y)));
- }
  if(alpha<.002)discard;
- // Keep the wider rain field readable, with softer strokes than the visibility pass.
- float light=mix(max(.38,Daylight),Daylight,snow);
- vec3 tint=mix(vec3(.53,.66,.78),vec3(.92,.95,1.0),snow)*light;
+ // A soft shaded side against the sky, reflected highlights against terrain.
+ float brightSky=(1.0-storm)*smoothstep(.24,.64,Daylight)*smoothstep(28.,90.,limit);
+ vec3 silver=mix(vec3(.34,.44,.53),vec3(.93,.96,1.),smoothstep(.08,.35,tex.x));
+ vec3 dim=vec3(.79,.86,.92)*mix(.130,.93,smoothstep(.23,.84,Daylight));
+ vec3 rainTint=mix(dim,silver,brightSky);
+ if(RainFallout>0.0){
+  float luma=dot(rainTint,vec3(.2126,.7152,.0722));
+  rainTint=mix(rainTint,vec3(.99,.82,.68)*luma,.72*clamp(RainFallout,0.0,1.0));
+ }
+ vec3 tint=mix(rainTint,vec3(.92,.95,1.0)*Daylight,snow);
  tint=cloudTransparentColor(tint,axial,Viewport);
  color=vec4(tint*alpha,alpha);
 }

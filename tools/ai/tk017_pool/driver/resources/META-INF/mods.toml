@@ -1,0 +1,17 @@
+modLoader="javafml"
+loaderVersion="[47,48)"
+license="All Rights Reserved"
+
+[[mods]]
+modId="tk017_driver"
+version="1.0"
+displayName="TK-017 Pool Test Driver"
+displayTest="IGNORE_ALL_VERSION"
+description="Client-only relay for isolated 1.20.1 Forge test worlds. No gameplay content."
+
+[[dependencies.tk017_driver]]
+modId="minecraft"
+mandatory=true
+versionRange="[1.20.1]"
+ordering="NONE"
+side="CLIENT"

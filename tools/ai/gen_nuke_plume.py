@@ -60,6 +60,13 @@ def sample(tile, x, y):
     relief = .52*height + .38*n + .22*curl - .21*y + .11*x
     l = round(23 * clamp(.29 + relief))/23
     c = round(255*(.76+.24*l if tile == 5 else .36+.64*l))
+    if tile < 3 and r > .28:
+        # The plume's warm vertex tint multiplies this texture. Cool the
+        # thinning ash and let sky light through its turbulent outer wisps.
+        rim = smooth(clamp((r - .28) / (.48 + .11*n + .06*curl)))
+        ash = c + (255 - c) * .79 * rim
+        return (round(ash * (1 - .22*rim)), round(ash * (1 - .10*rim)), round(ash),
+                round(255 * a * (1 - .88*rim*rim)))
     return (c, c, c, round(255*a))
 
 

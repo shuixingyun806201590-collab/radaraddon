@@ -52,14 +52,34 @@ vec3 cloudRadiance(float altitude, float storm, float d, float scatter, float sh
     return CloudLight*colour;
 }
 
+// The existing cloud retains its own highlights and shadow detail. Tint it
+// broadly, with only a slight yellow return at thin, sunlit edges.
+void falloutScattering(vec2 ash, float d, float shadow, inout vec3 light, inout vec3 sky) {
+    if (ash.y <= 0.0 && ash.x <= 0.0) return;
+    float day = FalloutHaze.y;
+    float rim = exp(-d*8.0-shadow*.023);
+    vec3 fringe = vec3(.047,.043,.012)*day*rim;
+    vec3 floorLight = vec3(.060,.058,.054);
+    vec3 lead = max(floorLight,light*vec3(.74,.77,.80) + fringe);
+    light = mix(light,lead,ash.y);
+    sky = mix(sky,max(floorLight,sky*vec3(.72,.74,.75)),ash.y);
+    if (ash.x > 0.0) {
+        vec3 dust = falloutDustLight();
+        float visibility = exp(-shadow*.026);
+        vec3 scatter = dust * (.86 + .24*visibility) + .54*fringe;
+        light = mix(light,scatter,ash.x);
+        sky = mix(sky,dust,ash.x);
+    }
+}
+
 // One small cache per view ray. In sustained fog the lighting envelope
 // changes much more slowly than extinction. Never share across pixels,
 // frames, silhouette re-traces or a change of cloud structure.
 vec3 cloudLighting(vec3 point,vec4 weather,float stormVariation,float d,
-                   float scatter,float distance,inout vec3 cache) {
+                   float scatter,float distance,vec2 ash,inout vec3 cache) {
     if (distance>=cache.x || abs(cache.y-d)>.16 || (d<.09)!=(cache.y<.09)) {
         float shadow=0.0;
-        if (point.y<175.0 && d<.09 && GroundShadowReady!=0 && Sun.y>.08) {
+        if (point.y<175.0 && (d<.09 || ash.x>.85) && GroundShadowReady!=0 && Sun.y>.08) {
             // Low mist receives the same filtered sunlight as the ground.
             vec2 projected=point.xz-Sun.xz*((point.y-GroundShadowHeights.x)/Sun.y);
             vec2 center=(projected+GroundShadowBounds.xy)/GroundShadowBounds.z;
@@ -77,9 +97,9 @@ vec3 cloudLighting(vec3 point,vec4 weather,float stormVariation,float d,
                 if(s>=3 || weather.z>.001) local=weatherAt(p,extras);
                 // The shadow cone cannot resolve fine ice fibres or a second
                 // terrain lookup. Use the same macro shape as the far tier.
-                float occlusion=distantSkyForms(p,local,extras.x);
+                float occlusion=falloutSky(p,local,extras.x,falloutCover(p).y,false);
                 if(p.y<1030.0) occlusion=max(occlusion,frontalCloud(p,local,extras.y,false));
-                shadow+=occlusion*mass;
+                shadow+=disturbedCloud(p,occlusion,0.0)*mass;
                 offset+=stride; stride*=2.0; mass*=2.0;
             }
         }
@@ -87,20 +107,24 @@ vec3 cloudLighting(vec3 point,vec4 weather,float stormVariation,float d,
     }
     float shadow=cache.z;
     vec3 light = cloudRadiance(point.y,weather.z,d,scatter,shadow);
+    vec3 sky = SkyLight;
+    falloutScattering(ash,d,shadow,light,sky);
     light += vec3(1.0,0.86,0.66)*impulseAt(point).y + stormLighting(point);
-    return mix(light,SkyLight,1.0-exp(-distance*0.000055));
+    return mix(light,sky,1.0-exp(-distance*0.000055));
 }
 
 // A cheap altitude/density column for the skyline, without any secondary
 // ray or texture read. Keep local flashes at both sides of the LOD blend.
-vec3 farCloudLight(vec3 point, vec4 weather, float d, float scatter, float distance) {
+vec3 farCloudLight(vec3 point, vec4 weather, float d, float scatter, float distance, vec2 ash) {
     float height = smoothstep(230.0,mix(1120.0,2860.0,weather.z),point.y);
     float shadow = (1.0-height)*(26.0+weather.z*110.0) + min(d,1.0)*32.0;
     vec3 light = cloudRadiance(point.y,weather.z,d,scatter,shadow);
+    vec3 sky = SkyLight;
+    falloutScattering(ash,d,shadow,light,sky);
     if (StormCount != 0) light += stormLighting(point);
     if (ImpulseCount != 0) light += vec3(1.0,0.86,0.66)*impulseAt(point).y;
     float haze = 1.0-exp(-min(distance,12000.0)*0.000055-max(0.0,distance-12000.0)*0.000023);
-    return mix(light,SkyLight,haze);
+    return mix(light,sky,haze);
 }
 
 float beamTransmission(vec2 at) {

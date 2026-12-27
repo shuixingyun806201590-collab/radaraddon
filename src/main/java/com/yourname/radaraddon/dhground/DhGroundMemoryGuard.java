@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.dhground;
 
 import java.lang.management.ManagementFactory;
+import java.lang.management.MemoryPoolMXBean;
 
 /** Single client writer, optional work only. The integrated server and DH workers
  * read published state without querying the OS, taking locks or loading a client class. */
@@ -14,6 +15,8 @@ public final class DhGroundMemoryGuard {
     private static long nextSample, slowUntil, nextReport;
     private static boolean unavailable;
     private static com.sun.management.OperatingSystemMXBean os;
+    private static boolean poolsChecked;
+    private static MemoryPoolMXBean zHeap;
     private static long physical = -1, commit = -1, heap, max;
 
     private DhGroundMemoryGuard() {}
@@ -25,14 +28,21 @@ public final class DhGroundMemoryGuard {
         private long lastTight;
 
         int update(long now, long phys, long available, long used, long ceiling) {
-            // Windows commit can recover while the Java heap stays saturated.
-            // One transient high-water mark before a collection is not a stall.
-            if (ceiling > 0 && used >= ceiling * .95) {
+            return update(now, phys, available, used, ceiling, false, -1);
+        }
+
+        int update(long now, long phys, long available, long used, long ceiling, boolean slow, long afterGc) {
+            // ZGC can fill almost the entire heap between cycles. Require independent
+            // distress, and never latch critical on the following cycle's high water.
+            boolean constrained = low(phys, 2047) || low(available, 4095) || (phys < 0 && available < 0);
+            if ((constrained || slow) && ceiling > 0 && used > ceiling * .97
+                    && (afterGc < 0 || afterGc > ceiling * .97)) {
                 tightSamples = tightSamples == 0 || now <= lastTight || now - lastTight > 2 * SECOND
-                        ? 1 : Math.min(3, tightSamples + 1);
+                        ? 1 : Math.min(6, tightSamples + 1);
                 lastTight = now;
             } else tightSamples = 0;
-            boolean saturated = tightSamples == 3 || (state == 2 && ceiling > 0 && used >= ceiling * .91);
+            // Six half-second samples outlast the two-second hold from one slow frame.
+            boolean saturated = tightSamples >= (constrained ? 3 : 6);
             int demand = low(phys, 1024) || low(available, 2048) || saturated ? 2
                     : low(phys, 2048) || low(available, 5120)
                     || (ceiling > 0 && used >= ceiling * .93) ? 1 : 0;
@@ -50,6 +60,23 @@ public final class DhGroundMemoryGuard {
 
         private static boolean low(long measured, long threshold) { return measured >= 0 && measured <= threshold; }
         void reset() { state = good = tightSamples = 0; lastTight = 0; }
+    }
+
+    /** Only the sampling thread queries MXBeans. Missing pool data falls back to the
+     * sustained heap + OS/slow-frame test, including on non-ZGC JVMs. */
+    private static long zHeapAfterGc() {
+        try {
+            if (!poolsChecked) {
+                poolsChecked = true;
+                for (var pool : ManagementFactory.getMemoryPoolMXBeans())
+                    if ("ZHeap".equals(pool.getName())) { zHeap = pool; break; }
+            }
+            if (zHeap != null) {
+                var usage = zHeap.getCollectionUsage();
+                if (usage != null) return usage.getUsed() >> 20;
+            }
+        } catch (RuntimeException | LinkageError unsupported) { zHeap = null; }
+        return -1;
     }
 
     /** No allocation on ordinary frame/tick checks. Log transitions and a slow heartbeat under stress. */
@@ -73,16 +100,21 @@ public final class DhGroundMemoryGuard {
                 physical = commit = -1;
             }
         }
-        return publish(now, physical, commit, heap, max);
+        long afterGc = max > 0 && heap > max * .97 ? zHeapAfterGc() : -1;
+        return publish(now, physical, commit, heap, max, afterGc);
     }
 
     static boolean publish(long now, long freeRam, long freeCommit, long used, long ceiling) {
+        return publish(now, freeRam, freeCommit, used, ceiling, -1);
+    }
+
+    private static boolean publish(long now, long freeRam, long freeCommit, long used, long ceiling, long afterGc) {
         int old = level;
         physical = freeRam;
         commit = freeCommit;
         heap = used;
         max = ceiling;
-        level = policy.update(now, freeRam, freeCommit, used, ceiling);
+        level = policy.update(now, freeRam, freeCommit, used, ceiling, slow(now), afterGc);
         // One published value for detached workers, with a larger exit margin.
         emergency = level == 2 && (freeCommit >= 0 && freeCommit <= (emergency ? 1536 : 1024)
                 || freeRam >= 0 && freeRam <= (emergency ? 1024 : 640)

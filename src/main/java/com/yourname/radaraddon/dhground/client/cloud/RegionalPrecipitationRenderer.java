@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.dhground.client.cloud;
 
 import com.mojang.logging.LogUtils;
+import com.yourname.radaraddon.client.NukeFalloutClient;
 import com.yourname.radaraddon.weather.*;
 import com.yourname.radaraddon.weather.client.*;
 import com.yourname.radaraddon.dhground.client.DhGroundComposite;
@@ -20,7 +21,7 @@ public final class RegionalPrecipitationRenderer {
  private static int uploaded=-1;
  private static boolean frame,failed,submerged;
  private static Object preparedWorld;
- private static float gain;
+ private static float gain,fallout;
  private RegionalPrecipitationRenderer(){}
  public static void begin(){frame=false;gain=0;if(preparedWorld!=null&&preparedWorld!=Minecraft.getInstance().level)suspend();}
  public static void suspend(){frame=false;gain=0;submerged=false;if(preparedWorld!=null){CACHE.clear();preparedWorld=null;}}
@@ -49,7 +50,10 @@ public final class RegionalPrecipitationRenderer {
   CACHE.impactBudget(submerged||quality==net.minecraft.client.ParticleStatus.MINIMAL?0:quality==net.minecraft.client.ParticleStatus.DECREASED?6:PrecipitationLayout.IMPACT_BUDGET);
   CACHE.update(mc.level,eye.x,eye.y,eye.z);frame=true;
   gain=submerged?0:CACHE.soundGain(eye.x,eye.y,eye.z);
-  if(needsDraw())CloudPrefixVolume.request(100);
+  if(needsDraw()){
+   fallout=NukeFalloutClient.at(event.getCamera());
+   CloudPrefixVolume.request(100);
+  }
  }
  static CloudProgram drawProgram(){return needsDraw()?program:null;}
  static void draw(Matrix4f viewProjection,Matrix4f inverseView,Vec3 camera,long time,double partial,int width,int height){
@@ -70,6 +74,7 @@ public final class RegionalPrecipitationRenderer {
   program.scalar("ImpactTime",(float)(Math.floorMod(time,4096)+partial));
   program.matrix("ViewProjection",viewProjection);program.matrix("InverseView",inverseView);program.pair("Viewport",width,height);
   float day=Math.max(.18f,1-Minecraft.getInstance().level.getSkyDarken()/15.f);program.scalar("Daylight",day);
+  program.scalar("RainFallout",fallout);
   CloudPrefixVolume.bind(program);
   glDisable(GL_DEPTH_TEST);glDepthMask(false);glDisable(GL_CULL_FACE);glEnable(GL_BLEND);
   glBlendFuncSeparate(GL_ONE,GL_ONE_MINUS_SRC_ALPHA,GL_ZERO,GL_ONE);

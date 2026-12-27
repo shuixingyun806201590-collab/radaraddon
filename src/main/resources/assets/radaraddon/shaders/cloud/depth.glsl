@@ -45,7 +45,7 @@ float cloudSceneDistance(vec2 at, vec3 eyeRay, out bool nativeNearest) {
     float original = axial;
     if (HasFar != 0) axial = min(axial, cloudPlaneDepth(cloudDepthSample(FarDepth, at), FarPlanes));
     if (HasDh != 0) axial = min(axial, cloudPlaneDepth(cloudDepthSample(DhDepth, at), DhPlanes));
-    // Native opaque terrain already received Forge fog. Reuse this depth decision
+    // Native surfaces normally receive Forge fog. Reuse this depth decision
     // for the rain veil without another sampler read or another render target.
     nativeNearest = original < CLOUD_NO_SURFACE && original <= axial;
     // Beyond the integration range, terrain and sky have identical cloud visibility.

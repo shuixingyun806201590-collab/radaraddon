@@ -14,6 +14,12 @@ public class ModSounds {
     public static final RegistryObject<SoundEvent> FALLOUT_BOOM = register("fallout.boom");
     public static final RegistryObject<SoundEvent> FALLOUT_WIND = register("fallout.wind");
     public static final RegistryObject<SoundEvent> FALLOUT_GEIGER = register("fallout.geiger");
+    public static final RegistryObject<SoundEvent> FALLOUT_GEIGER_2 = register("fallout.geiger_2");
+    public static final RegistryObject<SoundEvent> FALLOUT_GEIGER_3 = register("fallout.geiger_3");
+    public static final RegistryObject<SoundEvent> FALLOUT_GEIGER_4 = register("fallout.geiger_4");
+    public static final RegistryObject<SoundEvent> FALLOUT_GEIGER_5 = register("fallout.geiger_5");
+    public static final RegistryObject<SoundEvent> FALLOUT_GEIGER_6 = register("fallout.geiger_6");
+    public static final RegistryObject<SoundEvent> FALLOUT_PRESSURE = register("fallout.pressure");
     public static final RegistryObject<SoundEvent> FALLOUT_BREATH = register("fallout.breath");
 
     public static final RegistryObject<SoundEvent> MISSILE_LAUNCH = 

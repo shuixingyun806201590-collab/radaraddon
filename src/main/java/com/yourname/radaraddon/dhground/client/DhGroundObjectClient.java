@@ -63,7 +63,7 @@ public final class DhGroundObjectClient {
     private static Object connection;
     private static Object lastDemandConnection;
     static final DhGroundObjectFlightScan FLIGHT = new DhGroundObjectFlightScan();
-    private static boolean tracking;
+    private static boolean tracking, memoryHeld;
     private static final DhGroundObjectVictims VICTIMS = new DhGroundObjectVictims();
     private static long previousFrame, previousWork, heldTicks;
     private static Vec3 camera = Vec3.ZERO;
@@ -330,6 +330,14 @@ public final class DhGroundObjectClient {
         if (DhGroundMemoryGuard.pressure() != 0) baked = null;
         else if (baked == null) baked = new DhGroundObjectPageCache();
         if (!advance) return;
+        boolean critical = DhGroundMemoryGuard.critical();
+        if (memoryHeld && !critical) {
+            // Retry deferred residents once, even for a stationary camera. The DH reader
+            // keeps its bounded handoff during a hold and will resume on this same tick.
+            wakeWaiting();
+            DhGroundObjectCoarse.coverageChanged();
+        }
+        memoryHeld = critical;
         FLIGHT.position(position.x, position.z, tracking);
         tracking = true;
         if (++sampleTick >= 5) { sampleTick = 0; sampleAhead(false); }
@@ -345,7 +353,7 @@ public final class DhGroundObjectClient {
             wakeWaiting();
         }
         takeCompleted();
-        if (!DhGroundMemoryGuard.critical() && !uploadBlocked && !busy && completed == null && ready == null && staging == null) startBuild();
+        if (!critical && !uploadBlocked && !busy && completed == null && ready == null && staging == null) startBuild();
     }
 
     private static boolean enabled(Minecraft mc) {
@@ -860,7 +868,7 @@ public final class DhGroundObjectClient {
         previousFrame = previousWork = heldTicks = 0;
         sampleTick = aheadSamples = worstMissing = worstCached = worstTotal = 0;
         VICTIMS.clear();
-        tracking = false;
+        tracking = memoryHeld = false;
         FLIGHT.position(0, 0, false);
         AIR.clear(); previews = 0; DhGroundObjectAirBridge.clear();
         lastPrune=null;

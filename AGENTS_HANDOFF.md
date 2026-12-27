@@ -4,7 +4,13 @@
 
 ## 活跃任务
 
+- **director1227 · [原生协同与破坏回放](docs/ai/tasks/2026-12-27-director.md)** D:/CodexBuilds/director1227，integrate-director-20261227，基于 54a8c8d48 合 425c27416dbe，负责 ai/tac、limb 机枪、client/director、原生事件和 tools/director。三项先验后拍。
 - **director1227 · 海猴导出复查** [导演 v2](docs/ai/tasks/2026-12-27-director.md) integrate-director-20261227@f3a8413a87b3 含 8ad6ec4bfb5c、218c101cb99b，已推登记并通知 rivers 统一组包。原船挂载、巨型履带占位与 CBC 炮座、片中黑帧已在隔离 Forge 复验，宣传片脚本在 tools/director/promo。此工作树不覆盖主包。
+- **rivers · [分层雨幕与水纹](docs/ai/tasks/2026-12-27-rainveil.md)**　integrate-rainveil-20261227，海猴实装 ae90697ed929，负责 precipitation、专用烟团材质与 TK-017 联验。31124c0a7 合入辐射区 adb349c6e98e，联验及队列检查通过后由 rivers 统一覆盖。
+- **nuke1226 · 辐射氛围精修**　海猴 C:/Users/3k9s/CodexBuilds/nuke1226，integrate-fallout-ground-20261227 沿 9ce6ba9e1。负责客户端云雾、FalloutSky、NukeFalloutClient 与世界滤镜。配合 rivers 的雨幕联验，统一部署。
+
+- **nuke1226 · [贴地辐射尘霾](工作经验/lessons/2026-12-27-fallout-ground.md)**　海猴 integrate-fallout-ground-20261227@c20b2f241bfa 沿 c9ddbca69，7 个云着色器已推登记。TK-017 hot_shader rainroom08dust 两图已审，9/9。已通知 rivers 接入雨效联验与统一部署，未单独覆盖。前景水面接缝仍待远景线排查。
+- **rivers · [雨雾与远景恢复](docs/ai/tasks/2026-12-27-rainroom.md)**　integrate-rainroom-20261227@ae90697ed929，已推登记并装入海猴，已通知相关会话。保留原协议和插帧附件。待玩家确认实际听感和长航程表现，密集区块超限、区外海面拼接另查。
 - **limb1227 / Codex** [S50 战斗](docs/ai/tasks/2026-12-27-s50-combat.md) 海猴，C:/Users/3k9s/CodexBuilds/limb1227，feature-s50-combat-1227，基于导演 5abdb5035，机枪、蝎尾、载具与跳杀联调。
 
 - **director1227 / Codex** [导演 v2](docs/ai/tasks/2026-12-27-director.md) 海猴，D:/CodexBuilds/director1227，integrate-director-20261227@4fa83fa1b5a8 已装，含 507008a08979 和 fcd61d8c0c2d。已通知 limb1227。[工具与示例](tools/director/README.md)。待完整光影环境、多人和重载实飞复验。
@@ -17,6 +23,6 @@
 
 ## 最近 3 条结果
 
-1. **12-27 04:28 · 导演与 S50**　director1227 安装 4fa83fa1b5a8，479A53FD，清单前后 136/136，12C2B4F4 已备。隔离 Forge 录制 63.5 秒，零丢弃。取消、完成后恢复 8/8，已导出带原生音效的 1080p 无字幕短片。无待覆盖项。
-2. **12-27 04:03 · S50 尾爪隔离验证**　limb1227 实测 fcd61d8c0c2d，整队召唤、5 友军、巡视、跳杀和追抓、撤回通过，追抓时爪尖在船体坐标内跨度 35.01 格。已随导演合包。
-3. **12-27 02:56 · 仿生双班和 S50 跳杀**　limb1227 安装 2df5207f679c，12C2B4F4，清单前后 132/132，9E6374BF 已备。20 项、12 组跳跃、23 套步兵姿态、原 FM12 和十条新音效已离线核验。未留覆盖任务。
+1. **12-27 08:29 · 雨雾与远景**　rivers 安装 ae90697ed929，9DEF304A，前后 142/142。含 218c101cb99b、f3a8413a87b3、7fb9ecb37db5、910833369939。87A1BA2D 已备，独立 6B6BC096 未动。TK-017 五组 32 图，96% 模拟 125.34 秒无紧急降级、无空绘制窗口。池已退出。
+2. **12-27 04:28 · 导演与 S50**　director1227 安装 4fa83fa1b5a8，479A53FD，清单前后 136/136，12C2B4F4 已备。隔离 Forge 录制 63.5 秒，零丢弃。取消、完成后恢复 8/8，已导出带原生音效的 1080p 无字幕短片。无待覆盖项。
+3. **12-27 04:03 · S50 尾爪隔离验证**　limb1227 实测 fcd61d8c0c2d，整队召唤、5 友军、巡视、跳杀和追抓、撤回通过，追抓时爪尖在船体坐标内跨度 35.01 格。已随导演合包。

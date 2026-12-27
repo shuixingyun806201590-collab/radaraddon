@@ -39,8 +39,10 @@ public final class PrecipitationCache {
  public void clear(){java.util.Arrays.fill(valid,false);java.util.Arrays.fill(loaded,false);java.util.Arrays.fill(data,0);impacts.clear();world=null;tick=Long.MIN_VALUE;revision++;wet=positioned=false;nearLayers=farLayers=refresh=0;}
  public void update(ClientLevel level,double x,double y,double z){
   if(world!=level){clear();world=level;}
-  boolean newTick=tick!=level.getGameTime();
-  if(newTick){tick=level.getGameTime();remaining=64;}
+  long now=level.getGameTime();
+  boolean newTick=tick!=now;
+  int elapsed=tick==Long.MIN_VALUE||now<=tick||now-tick>40?1:(int)Math.min(12,now-tick);
+  if(newTick){tick=now;remaining=64;}
   int ox=Math.floorDiv((int)Math.floor(x),CELL)-SIDE/2,oz=Math.floorDiv((int)Math.floor(z),CELL)-SIDE/2;
   boolean moved=!positioned||originX!=ox||originZ!=oz;
   if(!newTick&&!moved&&lastY==y)return;
@@ -79,7 +81,10 @@ public final class PrecipitationCache {
   if(newTick){
    changed|=impacts.expire(tick);
    int tries=wet?Math.min(impactBudget,remaining):0;
-   for(int i=0;i<tries;i++){remaining--;changed|=impact(level,x,y,z,i);}
+   // Reuse part of this frame's budget for the missed ticks. Never replay ticks
+   // or query more columns when the client is slow.
+   int nearby=Math.min(tries,Math.min(12,2+elapsed));
+   for(int i=0;i<tries;i++){remaining--;changed|=impact(level,x,y,z,i,nearby,elapsed);}
   }
   if(changed)revision++;
  }
@@ -104,17 +109,25 @@ public final class PrecipitationCache {
   cellX[slot]=cx;cellZ[slot]=cz;valid[slot]=true;loaded[slot]=chunk!=null;int at=slot*4;
   data[at]=roof;data[at+1]=amount;data[at+2]=(float)RegionalWeatherField.precipitationTop(sample);data[at+3]=(float)sample.storm;
  }
- private boolean impact(ClientLevel level,double eyeX,double eyeY,double eyeZ,int ordinal){
+ private boolean impact(ClientLevel level,double eyeX,double eyeY,double eyeZ,int ordinal,int nearby,int elapsed){
   int hash=PrecipitationLayout.hash((int)tick+ordinal*731,(int)(tick>>>32)^0x68bc21eb);
-  // Spend half the pool nearby. A uniform 64 m square alone would thin out
-  // the player's feet and windowsills just as the distant ripples become visible.
-  double radius=(ordinal&1)==0?10:IMPACT_RADIUS;
-  double dx=((hash&65535)/32768.-1)*radius,dz=((hash>>>16)/32768.-1)*radius;
-  if(dx*dx+dz*dz>radius*radius)return false;
+  boolean near=ordinal<nearby;
+  double dx,dz;
+  if(near){
+   // Stratify around the observer in world axes. No camera-facing spawn or
+   // view-dependent relocation of existing rings when turning.
+   double angle=(ordinal+(hash&65535)/65536.)*(2*Math.PI/nearby);
+   double radius=4.25+5.5*(hash>>>16)/65536.;
+   dx=Math.cos(angle)*radius;dz=Math.sin(angle)*radius;
+  }else{
+   double radius=(ordinal&1)==0?10:IMPACT_RADIUS;
+   dx=((hash&65535)/32768.-1)*radius;dz=((hash>>>16)/32768.-1)*radius;
+   if(dx*dx+dz*dz>radius*radius)return false;
+  }
   double x=eyeX+dx,z=eyeZ+dz;
   RegionalWeatherAccess.sample(level,0,x,z,sample);
   if(sample.rain<=RegionalWeatherField.PRECIPITATION_THRESHOLD
-    ||(PrecipitationLayout.hash(hash,ordinal)&255)/256.0>sample.rain)return false;
+    ||(!near&&(PrecipitationLayout.hash(hash,ordinal)&255)/256.0>=Math.max(.28,Math.sqrt(sample.rain))))return false;
   int bx=(int)Math.floor(x),bz=(int)Math.floor(z);
   var chunk=RegionalWeatherAccess.loaded(level,bx,bz);if(chunk==null)return false;
   int roof=chunk.getHeight(Heightmap.Types.MOTION_BLOCKING,bx&15,bz&15)+1;
@@ -122,7 +135,13 @@ public final class PrecipitationCache {
   pos.set(bx,roof,bz);
   if(chunk.getNoiseBiome(bx>>2,roof>>2,bz>>2).value().getPrecipitationAt(pos)!=Biome.Precipitation.RAIN)return false;
   if(!surface.read(level,chunk,bx,bz,x,z,roof))return false;
-  impacts.add(x,surface.height,z,surface.kind,(float)sample.rain,hash,tick);return true;
+  int age=0;
+  if(near&&elapsed>1){
+   int phase=PrecipitationLayout.hash(hash,ordinal)&255;
+   int span=Math.min(elapsed-1,surface.kind==RainImpactPool.WATER?11:5);
+   age=(span+1)/2+phase*(span/2+1)/256;
+  }
+  impacts.add(x,surface.height,z,surface.kind,(float)sample.rain,hash,tick-age);return true;
  }
  public FloatBuffer upload(){upload.clear();upload.put(data);impacts.append(upload,originX,originZ);upload.flip();return upload;}
  /** Sound uses only warmed loaded samples; it never adds another terrain scan. */

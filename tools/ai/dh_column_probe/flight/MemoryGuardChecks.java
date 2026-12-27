@@ -11,14 +11,28 @@ public final class MemoryGuardChecks {
         assert p.update(sec, -1, -1, 500, 1024) == 0;
         assert p.update(sec, -1, -1, 955, 1024) == 1;
         p.reset();
-        // Windows headroom alone must not readmit optional work on a full heap.
-        assert p.update(sec, 8000, 8000, 18100, 18432) == 1;
-        assert p.update(sec*6, 8000, 8000, 18100, 18432) == 1;
-        assert p.update(sec*7, 8000, 8000, 18100, 18432) == 1;
-        assert p.update(sec*8, 8000, 8000, 18100, 18432) == 2;
-        for(int i=9;i<20;i++)assert p.update(sec*i, 8000, 8000, 17000, 18432) == 2;
-        for(int i=20;i<30;i++)p.update(sec*i, 8000, 8000, 13000, 18432);
-        assert p.update(sec*30, 8000, 8000, 13000, 18432) == 0;
+        // 150s at the production 2Hz cadence. Include exact headroom limits and a swapless host.
+        for (long available : new long[]{20582, 4096, -1}) {
+            clear();
+            for (int i = 0; i <= 300; i++) {
+                long used = 920 + 10 * (i % 7);
+                publish(sec + i * sec/2, available == 20582 ? 7357 : 2048, available, used, 1000);
+                assert !critical() && !emergency() && baseRoom();
+                assert readSpacing(pressure(), false, false) <= sec/4;
+            }
+        }
+        clear();
+        // A single frame stall, or a healthy post-collection floor, cannot stop the mesh.
+        for (int i=0; i<20; i++)
+            assert p.update(sec+i*sec/2,7357,20582,980,1000,true,i<4 ? 980 : 920) == 1;
+        for (int i=0; i<6; i++)
+            assert p.update(11*sec+i*sec/2,7357,20582,980,1000,true,975) == (i<5 ? 1 : 2);
+        for (int i=0; i<7; i++)
+            assert p.update(14*sec+i*sec/2,7357,20582,980,1000,false,975) == (i<6 ? 2 : 1);
+        for (int i=0; i<7; i++)
+            assert p.update(18*sec+i*sec/2,7357,20582,920,1000) == (i<6 ? 1 : 0);
+        assert p.update(22*sec,7357,2048,500,1000) == 2;
+        System.out.println("PASS 3 x 150s, 92..98% heap, GC floor, slow-frame and 2->1->0 recovery");
         p.reset();
         assert p.update(sec, 8000, 5000, 500, 1024) == 1;
         assert p.update(sec, 8000, 0, 500, 1024) == 2;
