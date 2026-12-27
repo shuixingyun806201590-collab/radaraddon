@@ -1016,16 +1016,7 @@ public final class SoldierBrainGoal extends Goal {
         }
         sense.friendlyInLine = aim != null && (body.group().friendInLine(body, eye, aim) || CampaignGepardGun.friendlyInLine(l, eye, aim, ship > 0 ? ship : -1L, s instanceof FriendlySoldier));
         // SOLDIER-2b / GV-21: what this soldier sees goes to its group (the town's memory and shared vision; SiegeGroup.sighted)
-        if(aim!=null && s instanceof SoldierMob operator){
-            // Only the current, ray-confirmed pick can mark. Never use follow(), a trade or a stale search cell.
-            // Friendly muzzle clearance governs gunfire. The radio needs sight and the smoke has its own swept arc.
-            if(BionicSignals.spotter(operator) && (person!=null || npc!=null))
-                SquadSmoke.signals(l).mark(l,operator,person!=null?person:npc);
-            if(operator.smokeOperator()){
-                operator.bionic().screen(l,operator,squad,aim);
-                throwStep();
-            }
-        }
+        bionicContact(l,squad);
         if (aim != null) body.group().sighted(body, aim, person, ship, l, l.getGameTime());
         body.group().visited(body);
         Vec3 threat = aim != null ? aim : lastSeen;
@@ -1037,6 +1028,19 @@ public final class SoldierBrainGoal extends Goal {
         pickCover(squad, threat, needCover, !SoldierKind.antiAir(kind), now);
         blocked(contacts, refs, now);
         tactic = nextTactic(l, squad, tickNow, kind);
+    }
+
+    private void bionicContact(ServerLevel l,SoldierSquad squad) {
+        if(aim!=null && s instanceof SoldierMob operator){
+            // Only the current, ray-confirmed pick can mark. Never use follow(), a trade or a stale search cell.
+            // Friendly muzzle clearance governs gunfire. The radio needs sight and the smoke has its own swept arc.
+            if(BionicSignals.spotter(operator) && (person!=null || npc!=null))
+                SquadSmoke.signals(l).mark(l,operator,person!=null?person:npc);
+            if(operator.smokeOperator()){
+                operator.bionic().screen(l,operator,squad,aim);
+                throwStep();
+            }
+        }
     }
 
     /**
@@ -1096,6 +1100,7 @@ public final class SoldierBrainGoal extends Goal {
             }
         }
         sense.friendlyInLine = aim != null && body.group().friendInLine(body, eye, aim);
+        bionicContact(l,squad);
         if (aim != null) body.group().sighted(body, aim, null, 0L, l, l.getGameTime());
         body.group().visited(body);
         Vec3 threat = aim != null ? aim : lastSeen;
