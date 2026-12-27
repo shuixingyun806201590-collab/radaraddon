@@ -122,6 +122,18 @@ public final class RainBehaviorChecks {
    light.chunks.chunk.material=Blocks.WATER.defaultBlockState();
    for(int t=0;t<16;t++)tick(drops,light,x,66,z);
    ok(count(drops.upload(),RainImpactPool.WATER)>=16,"drizzle produces visible water rings");
+   // A frame may arrive after all 16-tick rings have expired. A new batch
+   // must include expanded rings, not just brand-new subpixel centres.
+   light.time+=19;
+   tick(drops,light,x,66,z);
+   FloatBuffer batch=drops.upload();
+   int mature=0;
+   for(int at=PrecipitationLayout.COLUMNS*4;at<batch.limit();at+=8){
+    if(batch.get(at+3)!=RainImpactPool.WATER)continue;
+    int age=Math.floorMod(light.time-(int)batch.get(at+4),4096);
+    if(age>=4&&age<12)mature++;
+   }
+   ok(mature>=8,"sparse frames retain several visible drizzle rings");
    lightFound=true;break;
   }
   ok(lightFound,"natural light rain fixture found");
