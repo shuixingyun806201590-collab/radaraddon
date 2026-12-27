@@ -4,6 +4,8 @@
 
 ## 活跃任务
 
+- **limb1227 · 四联装 CBC**　海猴 integrate-quad-cbc-1227 基于 addbdae72f07，quad、炮架类型与通用发射入口。连片装载与 14 刻连射，离线通过。[任务记录](docs/ai/tasks/2026-12-27-quad-cbc.md)。待日报释放后 TK-017，rivers 统一组包。
+
 - **rivers · [M18 烟雾深度](docs/ai/tasks/2026-12-27-m18-rain.md)**　integrate-smoke-rain-20261227@af8e6c821016 已推登记，含 61ca51682c4b 和 ef7b43b27d85。对照包 E772F503，33 项材质检查和 619 项离线批次检查通过。已合 db298836e6a7、aac7dbd8b836 和 d1010697e1f8。正在做 TK-017 四天气对照，未覆盖。
 
 - **guard-50 · [性能109](docs/ai/tasks/2026-12-27-perf109.md)**　integrate-perf109-20261227 基于 af8e6c821016，处理地图、远景、履带和 GL 热路径。保留插帧与 M18。用户要求在线只编译，离线再经 TK-017 验证与统一覆盖。

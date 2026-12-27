@@ -27,7 +27,15 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.*;
 import java.util.List;
 
-public final class QuadFrameBlock extends Block implements EntityBlock {
+public final class QuadFrameBlock extends Block implements EntityBlock,
+        rbasamoyai.createbigcannons.cannons.CannonContraptionProviderBlock {
+    @Override public MountedQuadContraption getCannonContraption() { return new MountedQuadContraption(); }
+    @Override public Direction getFacing(BlockState state) { return state.getValue(FACING); }
+    @Override public rbasamoyai.createbigcannons.crafting.casting.CannonCastShape getCannonShape() {
+        return rbasamoyai.createbigcannons.crafting.casting.CannonCastShape.MEDIUM;
+    }
+    @Override public boolean isComplete(BlockState state) { return true; }
+
     public static final DirectionProperty FACING = BlockStateProperties.FACING;
     public static final net.minecraft.world.level.block.state.properties.BooleanProperty TIP = net.minecraft.world.level.block.state.properties.BooleanProperty.create("tip");
     private static final VoxelShape[] RAILS = new VoxelShape[3];
@@ -133,7 +141,8 @@ public final class QuadFrameBlock extends Block implements EntityBlock {
     }
 
     @Override public void onRemove(BlockState old, Level level, BlockPos pos, BlockState replacement, boolean moving) {
-        if (!old.is(replacement.getBlock()) && level instanceof ServerLevel && level.getBlockEntity(pos) instanceof QuadFrameEntity frame) {
+        if (!old.is(replacement.getBlock()) && level instanceof ServerLevel && VsPhysics.isLiveLevel(level)
+                && level.getBlockEntity(pos) instanceof QuadFrameEntity frame) {
             for (int i = 0; i < 4; i++) if (frame.part(i) != null)
                 popResource(level, pos, new ItemStack(QuadRegistry.item(frame.part(i))));
         }
