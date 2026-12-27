@@ -61,12 +61,13 @@ public final class GroundGuardCasualties {
         if (!GroundGuardRules.supports(model) || !live(level)) return true;
         Object ship = VsPhysics.shipAt(level, core.getBlockPos());
         long id = VsPhysics.shipId(ship), now = level.getGameTime();
-        if (ship == null || id <= 0 || TaovAiBridge.pooled(id) || GroundTankSpawner.building(level, id))
+        if (ship == null || id <= 0 || (AIServer.MANAGER != null && AIServer.MANAGER.isInPool(id)) || GroundTankSpawner.building(level, id))
             return !core.getPersistentData().getBoolean(DEAD);
         Map<Long, GroundGuardLife> units = LIVE.computeIfAbsent(level, unused -> new HashMap<>());
         GroundGuardLife state = units.get(id);
         if (state == null || state.core != core || state.ship != ship || !state.model.equals(model) || now < state.seen) {
-            PENDING.removeIf(old -> old.level == level && old.shipId == id);
+            if (state != null && state.dead && PENDING.remove(state) && state.hullWreck != null)
+                state.hullWreck.discard();
             state = new GroundGuardLife(level, id, ship, core, model, now);
             units.put(id, state);
             if (core.getPersistentData().getBoolean(DEAD)) {
@@ -116,8 +117,10 @@ public final class GroundGuardCasualties {
         if (!(initialMass > 1) || !Double.isFinite(mass) || !Double.isFinite(deadlineFraction)
                 || deadlineFraction < 0 || deadlineFraction >= 1) return;
         AiCombatMass.noteHpSpan(state.shipId, initialMass * (1 - deadlineFraction));
-        if (AiCombatMass.effectiveMass(state.shipId, mass) <= initialMass * deadlineFraction)
-            die(state, "HP zero");
+        double effective = AiCombatMass.effectiveMass(state.shipId, mass);
+        if (!Double.isFinite(effective)) return;
+        state.hp = Math.max(0, Math.min(1, (effective / initialMass - deadlineFraction) / (1 - deadlineFraction)));
+        if (state.hp <= 0) die(state, "HP zero");
     }
 
     /** Also catches TAOV's native NO_MASS path before native selfExplode or its delayed pool recycling. */
@@ -154,6 +157,14 @@ public final class GroundGuardCasualties {
             state.cleanupDone = true;
             return true;
         });
+    }
+
+    /** Same span as the native health bar, including physical block loss as well as combat debits. */
+    public static double wear(ServerLevel level, long id) {
+        var state = find(level,id);
+        double debit = AiCombatMass.groundWear(id);
+        if (state == null || !Double.isFinite(state.hp)) return debit;
+        return Math.max(1 - state.hp, debit);
     }
 
     public static boolean wreck(ServerLevel level, long shipId) {
@@ -199,7 +210,7 @@ public final class GroundGuardCasualties {
         die(state, cause, null);
     }
     private static void die(GroundGuardLife state, String cause, Entity source) {
-        state.dead = true; state.deadAt = state.level.getGameTime();
+        state.dead = true; state.hp = 0; state.deadAt = state.level.getGameTime();
         // Persist and stop first: block-removal callbacks, the native crash hook and campaign death can all re-enter.
         state.core.getPersistentData().putBoolean(DEAD, true);
         com.yourname.radaraddon.campaign.FriendlyArmor.frontLoss(state.level,state.shipId,state.core);
@@ -298,7 +309,7 @@ public final class GroundGuardCasualties {
                     CampaignCombat.damage(state.level, unit, unit.hp, null);
             }
             boolean copied = state.hullWreck != null && !state.hullWreck.isRemoved();
-            if (!copied && state.failures == 0 && now - state.deadAt < CLEANUP_TICKS) continue;
+            if (!copied && now >= state.deadAt && now - state.deadAt < CLEANUP_TICKS) continue;
             if (!original(state, now)) continue;
             long id = state.shipId;
             long canonical = AiCombatMass.canonical(state.level, id);
@@ -343,6 +354,7 @@ public final class GroundGuardCasualties {
                 || current != null && current != state.core || GroundTankSpawner.building(level, state.shipId)) {
             // A different deployment owns this id. Never apply the old death tag to its manager.
             if (state.hullWreck != null) state.hullWreck.discard();
+            RadarAddonMod.LOGGER.warn("[GuardCasualty] shipId={} deployment or death tag changed, cancelled stale cleanup",state.shipId);
             finish(state);
             return false;
         }

@@ -110,8 +110,8 @@ public final class GroundTacRules {
 	 */
 	public double moveLegMax = 1000.0;
 	/**
-	 * GV-17: the drive to an ordinary firing / flank spot (not a scoot) with the target in the sights is capped at moveFireSpeed too, so
-	 * the gun fires on the way (bench hard ridge: at engageSpeed × 1.5 the hull bucked over the crest, no shot, and lost 3 of 9 duels).
+	 * Allow the gunner to reduce speed on the final approach to a firing spot.
+	 * Long legs, blocked shots, traversal and reload use normal engagement speed.
 	 */
 	public boolean moveFireToSpot = true;
 	// ---- flank ----

@@ -164,6 +164,7 @@ final class FrontTank {
             // A different team's observer may replace the drop observer before touchdown.
             // Preserve this slot's hull and damage rather than ordering a second airlift.
             if(fielded && built && c!=null){
+                if (patrol) service.hit(GroundGuardCasualties.wear(l,id));
                 service.live(l,id,ship,true);
                 if(service.loss()>=1)lost=true;
                 else parked=FrontHull.park(this,ship);
@@ -195,6 +196,7 @@ final class FrontTank {
         if(!fielded && pending!=null)service.copy(pending.service);
         fielded=true;build=null;lease=l.getGameTime()+22;
         FriendlyArmor.frontEnter(l,this,c);
+        if (patrol) service.hit(GroundGuardCasualties.wear(l,id));
         service.live(l,id,ship,false);
         var pos=VsPhysics.worldPos(ship);
         if(!CampaignIntel.inWorld(pos))return false;

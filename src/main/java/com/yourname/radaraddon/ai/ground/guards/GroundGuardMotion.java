@@ -116,7 +116,7 @@ final class GroundGuardMotion {
     }
 
     private double health() {
-        return Math.min(crew.hp(), 1 - com.yourname.radaraddon.munitions.AiCombatMass.groundWear(s.shipId));
+        return Math.min(crew.hp(), 1 - GroundGuardCasualties.wear(s.level,s.shipId));
     }
 
     boolean supplied() {
@@ -171,8 +171,8 @@ final class GroundGuardMotion {
         boolean push = net.bounds.phase() == GroundPush.ASSAULT;
         var p = s.center;
         double range = flat(threat.position().subtract(p)).length();
-        double forward = Math.min(push ? 44 : GroundGuardRules.BOUND_DISTANCE, range - (push ? 32 : RULES.rangeMin));
-        if (forward < 34 || !push && RULES.scootKeepRange && range < RULES.rangeMin + 35) return false;
+        double forward = GroundPlanner.boundForward(RULES, net.bounds.phase(), range, GroundGuardRules.BOUND_DISTANCE);
+        if (forward == 0) return false;
         var right = new Vec3(-axis.z, 0, axis.x);
         int sign = (slot & 1) == 0 ? 1 : -1;
         Vec3 best = null;
@@ -221,12 +221,13 @@ final class GroundGuardMotion {
             lastCrew = now;
         }
         if (threat == null) return null;
-        if (s.target == null || now - lastContact > 1) {
+        if (s.target == null || now - lastContact > 1 || move != FREE || shot || role != GroundBoundRole.DEFEND) {
             int memory = move == ADVANCE || screen ? 220 : GroundGuardRules.CANNON_RELOAD + 45;
             if (now - lastContact > memory || GroundIfvTargets.refresh(s.level, s.shipId, s.center,
                     GroundIfvTargets.FRONT_ARMOR_REACH, threat) == null) {
                 if (GroundGuardCasualties.wreck(s.level, threat.shipId())) killed = now;
                 threat = null;
+                shot = false;
                 free();
                 return null;
             }
@@ -257,9 +258,10 @@ final class GroundGuardMotion {
         }
         if (move == ADVANCE && left < 2) { move = SETTLE; started = now; }
         if (move == SETTLE) {
+            if (now - started > 80 && !settled) { abort(now); return null; }
             settled = now - started >= 6 && stable > 0 && now - stable >= 6 && s.target != null
                     && s.gun.hasSolution() && Math.abs(hull.speed()) < 1.5 && now - lastBlocked > 6
-                    && clearLane();
+                    && (settled || now % 5 == 0 && clearLane());
             return GroundDriveIntent.STOP;
         }
         if (left < .85) { free(); return GroundDriveIntent.STOP; }
@@ -279,8 +281,8 @@ final class GroundGuardMotion {
             default -> GroundPlanner.engagementSpeed(RULES, left <= 18, s.target != null && !s.gun.loading()
                     && s.gun.hasSolution() && s.gun.aimError() <= 3);
         };
-        speed *= m == GroundModel.N1000 ? .76 : "n90m".equals(s.model) ? .96 : 1;
-        return GroundDriveIntent.toPoint(goal.x, goal.z, Math.copySign(Math.min(m.maxSpeed(), Math.abs(speed)), speed));
+        double cap = speed < 0 ? m.maxReverse() : m.maxSpeed();
+        return GroundDriveIntent.toPoint(goal.x, goal.z, Math.copySign(Math.min(cap, Math.abs(speed)), speed));
     }
 
     private boolean clearLane() {

@@ -38,6 +38,14 @@ package com.yourname.radaraddon.ai.ground.tac;
  * Top-level class; one per vehicle.
  */
 public final class GroundPlanner {
+	/** Direct bounding legs stay outside the defensive standoff until the platoon commits. */
+	public static double boundForward(GroundTacRules rules, GroundPush phase, double range, double distance) {
+		boolean push = phase == GroundPush.ASSAULT;
+		double standoff = push || !rules.scootKeepRange ? 32 : rules.rangeMin;
+		double forward = Math.min(distance + (push ? 4 : 0), range - standoff);
+		return forward >= 34 ? forward : 0;
+	}
+
 	public static double engagementSpeed(GroundTacRules rules, boolean finalApproach, boolean laying) {
 		return finalApproach && laying ? rules.moveFireSpeed : rules.engageSpeed;
 	}

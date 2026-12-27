@@ -24,6 +24,11 @@ public final class GroundChecks {
                 check(output.brake()>0 && Math.max(output.left(),output.right())<=model.maxSpeed(),"downhill overspeed");
             }
         }
+        check(GroundModel.T72.maxReverse()==GroundModel.T72.maxSpeed(4),"reverse gear ceiling");
+        check(GroundModel.N1000.cruiseLimit(600000,false)==9,"giant governor");
+        check(GroundModel.T72.cruiseLimit(70000,false)<GroundModel.T72.cruiseLimit(49000,false),"mass-aware limit");
+        check(GroundPlanner.boundForward(r,GroundPush.SUPPRESS,80,40)==0
+                && GroundPlanner.boundForward(r,GroundPush.ASSAULT,80,40)==44,"assault standoff");
         var b=new GroundPlatoonNet().bounds;
         for(int i=5;i<=50;i+=5)b.update(i,3,0,2,false,false,true,false,true,false);
         check(b.phase()==GroundPush.SUPPRESS && b.role(0)==GroundBoundRole.BOUND && b.role(1)==GroundBoundRole.OVERWATCH,"split pair");

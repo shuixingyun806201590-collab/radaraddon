@@ -142,7 +142,14 @@ public final class GroundPilots {
 		// Never post a transient maneuver into the persistent goto/convoy heartbeat.
 		if (p.tactical != (maneuver != null)) p.driver.reset();
 		p.tactical = maneuver != null;
-		GroundDriveOutput o = p.driver.step(s, p.tactical ? maneuver : p.intent, p.tactical ? 0 : age, 0.05);
+		GroundDriveIntent selected = p.tactical ? maneuver : p.intent;
+		if (selected != null && GroundGuardCombat.supports(driveModel) && selected.speed() != 0) {
+			double cap = p.model().cruiseLimit(b.mass(), selected.speed() < 0);
+			if (Math.abs(selected.speed()) > cap)
+				selected = new GroundDriveIntent(Math.copySign(cap,selected.speed()),selected.heading(),
+						selected.curvature(),selected.stopX(),selected.stopZ());
+		}
+		GroundDriveOutput o = p.driver.step(s, selected, p.tactical ? 0 : age, 0.05);
 		if (p.tactical && (p.driver.status() == GroundDriver.ESCAPE || p.driver.status() == GroundDriver.STUCK)) {
 			GroundGuardCombat.obstructed((ServerLevel) level, sid);
 			p.driver.reset();

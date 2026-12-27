@@ -16,6 +16,7 @@ final class GroundGuardLife {
     BlockPos mount;
     long seen, nextParts, deadAt, nextRetry;
     int failures;
+    double hp = Double.NaN;
     boolean dead, campaignSettled, cleanupDone, coreDestroyed;
     com.yourname.radaraddon.ai.ground.debris.ThrownTurretEntity hullWreck;
 

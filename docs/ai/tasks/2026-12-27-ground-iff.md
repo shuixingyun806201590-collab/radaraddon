@@ -16,3 +16,10 @@
 ## 城市公路巡逻
 
 - CampaignSavedData 保存所属城市和两车两班，按道路图虚拟移动。700 m 分批实体化、880 m 滞回回收，编制损耗和身份验证贯穿读档及城市易主。单独验证出入、战损与重载。
+
+## 合线 23:32
+
+- 分支 integrate-ground-iff-1227 叠加 318242469。70b308a851c2 包含统一敌我、战壕机动与殉爆回收，fe72fbae50db 追加巡逻，均已推送登记，两个 reobfJar 都通过，含 sealCores。当前正式包仍为 555b3f45e56e。groundiff1227 接手统一候选，与性能110 共用同一成品，保留真机 630 秒标记，等正式录制退出。
+- GroundChecks 93 项、TankS50Checks 80 项、ArmorQueueCheck 及 FireGateChecks 665 项通过。groundiff02 验证友军停火、IFF 覆盖、玩家模式切换、敌方驾驶、坦克实弹互射，S50 已锁定，未在被击毁前发射。普通活体首次出现炮口低于地面，已补观察位视线。groundbattle01 HP 归零触发后，测试探针 getBlockPos 映射失败，已改为原生 BlockEntity 调用。两者均须复测。
+- TK-017 测试只用隔离副本。tools/ai/ground_iff/pack.py 接收本次干净候选包，依赖同一工作树 build/director.cp、编译类和 mappings.tsrg。进入 WSL 工作树根，bash tools/ai/ground_iff/run.sh 唯一任务号。检查三个 Probe 的 END、FAIL、CBC_JOIN、TRENCH、BODY、GuardCasualty 以及实机截图。退出码和标记文件仅表示流程结束。
+- 每城最多两个 N54 槽、两班各 5 名，虚拟移动每 20 tick 6 m，沿已建成公路折返，每路最多 512 个粗路点。全局 6 队、半径 1200 m 最多 2 队，每次调度最多启动一辆或一班，同队间隔 20 tick。沿用城市攻占标记、FrontTank 部署身份、FrontService 损伤与 FrontPlatoon 临时成员，整队覆灭走战役 reinforcement_cooldown 及 frontInterval。停用或易主时安全撤回，乘坐中或未自然加载的船体保留绑定，不强制加载。

@@ -110,7 +110,7 @@ final class CityRoadPatrols {
                         continue;
                     }
                     withdraw(level,p,d);
-                    if (p.active()) continue;
+                    if (p.active() || !changed) continue;
                 }
                 if (changed) { rows[i]=p=null; d.setDirty(); }
             }
@@ -167,6 +167,7 @@ final class CityRoadPatrols {
                 d.setDirty();
                 continue;
             }
+            // A position measured during combat is used for interest, never for a straight virtual shortcut.
             if (combat) p.lastCombat=clock;
             boolean engaged=clock-p.lastCombat<100;
             if (player==null && !engaged && !aboard(level,p)) { withdraw(level,p,d); continue; }
@@ -215,7 +216,10 @@ final class CityRoadPatrols {
             if (p.roster.replacement(j) || p.troops.at(j)!=null) continue;
             p.retry=now+20;
             p.turn++;
-            if (CityPatrolPads.squad(l,p,i)) announce(p,"squad "+i);
+            if (CityPatrolPads.squad(l,p,i)) {
+                p.attempts=0;
+                announce(p,"squad "+i);
+            } else if (p.troops.count()==0 && p.tanks[0]==null && p.tanks[1]==null) p.attempts++;
             return true;
         }
         return false;
@@ -232,9 +236,13 @@ final class CityRoadPatrols {
             if (s!=null && s.isAlive()) {lead=s.position();break;}
         }
         if (lead==null || !CampaignIntel.inWorld(lead)) return;
-        p.x=lead.x;
-        p.z=lead.z;
-        if (distance(lead,p.point(p.next))<7 || lead.subtract(p.point(p.next)).dot(p.axis())>0) {
+        Vec3 from=p.point(p.next-p.dir);
+        double along=lead.subtract(from).dot(p.axis());
+        double length=distance(from,p.point(p.next));
+        Vec3 projected=from.add(p.axis().scale(Math.max(0,Math.min(length,along))));
+        p.x=projected.x;
+        p.z=projected.z;
+        if (distance(lead,p.point(p.next))<7 || along>=length) {
             p.turnAtEnd();
             p.nextOrder=0;
         }
@@ -243,13 +251,17 @@ final class CityRoadPatrols {
         var axis=p.axis();
         var right=new Vec3(-axis.z,0,axis.x);
         Vec3 destination=p.point(p.next);
+        if (distance(destination,p.pos())>36) destination=p.pos().add(axis.scale(36));
         for(int j=0;j<2;j++) {
             var t=p.tanks[j];
             if (t==null || !t.present(l) || t.service.busy() || t.approach.engaged()) continue;
             var pilot=GroundPilots.pilot(t.id);
             if (pilot==null || pilot.hasDebugOrder() || GroundNavGoto.active(t.id) && !GroundNavGoto.frontOrder(t.id)) continue;
             Vec3 to=j==0 || p.tanks[0]==null ? destination : p.pos().subtract(axis.scale(23));
-            if (CityPatrolPads.surface(l,to)==null) continue;
+            if (CityPatrolPads.surface(l,to)==null) {
+                if (GroundNavGoto.frontOrder(t.id)) GroundNavGoto.stop(t.id);
+                continue;
+            }
             if (distance(VsPhysics.worldPos(VsPhysics.loadedShipById(l,t.id)),to)<5) {
                 if (GroundNavGoto.frontOrder(t.id)) GroundNavGoto.stop(t.id);
                 GroundPilots.post(t.id,GroundDriveIntent.STOP,now);

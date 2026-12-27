@@ -22,7 +22,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.util.FakePlayer;
 
 /** Live, bounded ground contacts. The same observer and target resolvers handle search,
  * ordered fire, retaliation, tracking and the final curved-path veto. Server thread only. */
@@ -263,7 +262,7 @@ public final class GroundIfvTargets {
         var players = level.players();
         if (players.size() > MAX_PLAYER_CHECKS) return true;
         for (var player : players) {
-            if (player instanceof FakePlayer || player.isRemoved() || !player.isAlive() || player.serverLevel() != level) continue;
+            if (com.yourname.radaraddon.vs2.FarCoordEntityGuard.isForgeFakePlayer(player) || player.isRemoved() || !player.isAlive() || player.serverLevel() != level) continue;
             if (iff.entity(player, null) == GroundRelation.HOSTILE) continue;
             // Creative protects the pilot, without making the independently hostile vehicle invulnerable.
             if (target != null && target.shipId() > 0 && GroundIff.assetOwner(level, player, 0)
