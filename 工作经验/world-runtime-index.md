@@ -33,6 +33,8 @@
 
 ## 云雨与光照
 
+- [雨声卡顿、校时重播与 OpenAL 循环接缝](lessons/2026-12-27-rainloop.md)
+
 - `云影 时间回退`→[天气云影](lessons/weather-rain-thunder-scope.md)
 - [云合成/判空/负优化](lessons/cloud-composite-work.md)·[上传兼容](lessons/weather-buffer-upload-compat.md)·[上传/近景/C2ME](lessons/combat-terrain.md)·[云深度与座舱玻璃](lessons/volumetric-cloud-depth.md)·[远云与缺云](lessons/cloud60.md)·[云雨](lessons/weather-cloud-interaction.md)·[DH](lessons/fm-dh-fog.md)·[凝结动画](lessons/vapor-animation.md)·[雨声/落点/闪电/云影](lessons/weather-immersion.md)·[云影性能对照](lessons/weather-shadow-performance.md)
 - `小雨看不见 雨珠过亮 周围短闪 云外远雷 VS船坞 雷暴过密`→[雨量与雷声范围](lessons/weather-rain-thunder-scope.md)
