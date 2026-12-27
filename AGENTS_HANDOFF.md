@@ -6,9 +6,13 @@
 
 - **groundiff1227 · [地面敌我识别](docs/ai/tasks/2026-12-27-ground-iff.md)**　Codex，D:/CodexBuilds/groundiff1227，海猴 integrate-ground-iff-1227@b386dbb2a。负责 IFV/Guard 索敌、射线保护及专项验证，保留支援租约与归池保护。与统一组包会话核对后部署。
 
-- **rivers · [M18 烟雾深度](docs/ai/tasks/2026-12-27-m18-rain.md)**　integrate-smoke-rain-20261227@af8e6c821016 已推登记，含 61ca51682c4b 和 ef7b43b27d85。对照包 E772F503，33 项材质检查和 619 项离线批次检查通过。已合 db298836e6a7 与 4d1c72e67a99。玩家已退出，正在做 TK-017 四天气对照，核对 perf109 后统一组包。未覆盖。
+- **limb1227 · 四联装 CBC**　海猴 integrate-quad-cbc-1227 基于 addbdae72f07，quad、炮架类型与通用发射入口。连片装载与 14 刻连射，离线通过。[任务记录](docs/ai/tasks/2026-12-27-quad-cbc.md)。待日报释放后 TK-017，rivers 统一组包。
 
-- **dispatch · [第七频道后方日报](docs/ai/tasks/2026-12-27-rear-daily.md)**　integrate-dispatch-20261227 4d1c72e67a99 已推登记。20 期归档、照片和实时事件，campaign 31 需双端一致。单测与离线校样已验，待 TK-017。交 rivers 统一组包。
+- **rivers · [M18 烟雾深度](docs/ai/tasks/2026-12-27-m18-rain.md)**　integrate-smoke-rain-20261227@af8e6c821016 已推登记，含 61ca51682c4b 和 ef7b43b27d85。对照包 E772F503，33 项材质检查和 619 项离线批次检查通过。已合 db298836e6a7、aac7dbd8b836 和 d1010697e1f8。正在做 TK-017 四天气对照，未覆盖。
+
+- **guard-50 · [性能109](docs/ai/tasks/2026-12-27-perf109.md)**　integrate-perf109-20261227 基于 af8e6c821016，处理地图、远景、履带和 GL 热路径。保留插帧与 M18。用户要求在线只编译，离线再经 TK-017 验证与统一覆盖。
+
+- **dispatch · [第七频道后方日报](docs/ai/tasks/2026-12-27-rear-daily.md)**　integrate-dispatch-20261227 aac7dbd8b836 已推登记。20 期归档、照片和实时事件，campaign 31 需双端一致。单测与离线校样已验，待 TK-017。交 rivers 统一组包。
 
 - **director1227 · V5 返工**　D:/CodexBuilds/director1227，integrate-director-20261227@61ca51682c4b 已推登记，含 ef7b43b27d85。[任务卡](docs/ai/tasks/2026-12-27-director-v3.md)。炮塔姿态材质、弹轴与步兵远显待实拍，rivers 负责统一安装。保留 V4 原件 83050CD8。
 

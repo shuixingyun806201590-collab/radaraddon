@@ -12,6 +12,16 @@ WM = SRC / 'com/yourname/radaraddon/client/worldmap'
 GPS = SRC / 'com/yourname/radaraddon/gps'
 STUBS = dict(GPU_STUBS)
 STUBS.update({
+'net/minecraft/nbt/CompoundTag.java': '''package net.minecraft.nbt;
+public class CompoundTag{public int getInt(String key){throw new AssertionError("unexpected survey");}public int[] getIntArray(String key){throw new AssertionError("unexpected survey");}}''',
+'com/yourname/radaraddon/debug/AirCombatProbe.java': '''package com.yourname.radaraddon.debug;
+public class AirCombatProbe{public static boolean enabled(){return false;}public static void mapBytes(long bytes){throw new AssertionError("probe disabled");}}''',
+'com/yourname/radaraddon/debug/AllocationMeter.java': '''package com.yourname.radaraddon.debug;
+public class AllocationMeter{public static long start(){throw new AssertionError("probe disabled");}public static long delta(long start){throw new AssertionError("probe disabled");}}''',
+'com/yourname/radaraddon/dhground/DhGroundMemoryGuard.java': '''package com.yourname.radaraddon.dhground;
+public class DhGroundMemoryGuard{public static boolean emergency(){return false;}}''',
+'com/yourname/radaraddon/world/TerrainPacing.java': '''package com.yourname.radaraddon.world;
+public class TerrainPacing{public static int recent(long now){return 0;}public static boolean streaming(long now){return false;}}''',
 'com/yourname/radaraddon/client/worldmap/GpsClientWorldKey.java': '''package com.yourname.radaraddon.client.worldmap;
 import net.minecraft.client.Minecraft;
 class GpsClientWorldKey {static boolean pending;static String key="";static boolean waiting(Minecraft mc){return pending;}static String get(Minecraft mc){return key;}}''',
@@ -73,7 +83,40 @@ public class GpsEngineProbe{
   return known;
  }
  static int known(WorldMapTile t){if(t==null)return 0;int n=0;for(byte q:t.quality)if(q>0)n++;return n;}
+ static void checkpoint(WorldMapEngine e)throws Exception{
+  call(e,"flushSome",new Class[]{int.class,boolean.class},2,true);
+ }
+ static void checkpointCoverage()throws Exception{
+  var e=engine();
+  var tile=e.getOrCreate(0,0,0);
+  tile.setSample(0,0xff112233,70,4);
+  checkpoint(e);
+  ok(tile.isDiskDirty()&&WorldMapDisk.saved.isEmpty(),"defer initial dirty tile");
+  checkpoint(e);
+  ok(!tile.isDiskDirty()&&WorldMapDisk.saved.size()==1,"stable revision saves on second periodic pass");
+  for(int i=1;i<=3;i++){
+   tile.setSample(i,0xff112233,70,4);
+   checkpoint(e);
+   ok(tile.isDiskDirty()&&WorldMapDisk.saved.size()==1,"coalesce edit pass "+i);
+  }
+  tile.setSample(4,0xff112233,70,4);
+  checkpoint(e);
+  ok(!tile.isDiskDirty()&&WorldMapDisk.saved.size()==2,"continuously edited tile saves on fourth pass");
+  tile.setSample(5,0xff112233,70,4);
+  checkpoint(e);
+  ok(tile.isDiskDirty()&&WorldMapDisk.saved.size()==2,"successful save resets checkpoint counter");
+  WorldMapDisk.acceptsSaves=false;
+  checkpoint(e);
+  ok(tile.isDiskDirty()&&WorldMapDisk.saved.size()==2,"full disk queue retains dirty tile");
+  WorldMapDisk.acceptsSaves=true;
+  checkpoint(e);
+  ok(!tile.isDiskDirty()&&WorldMapDisk.saved.size()==3,"retry ready tile when queue accepts again");
+  tile.setSample(6,0xff112233,70,4);
+  e.flush();
+  ok(!tile.isDiskDirty()&&WorldMapDisk.saved.size()==4,"explicit flush never coalesces");
+ }
  public static void main(String[] args)throws Exception{
+  checkpointCoverage();
   WorldMapEngine e=engine();long oldEpoch=epoch(e);Path oldDir=dir(e);mc.level=new ClientLevel("the_nether");e.tick(mc);
   WorldMapDisk.ready.add(new WorldMapLoadResult(oldDir,oldEpoch,0,0,0,data(0,0,0,0xffaa0000,100,4,false),""));
   WorldMapDisk.ready.add(new WorldMapLoadResult(dir(e),epoch(e),0,0,0,data(0,0,0,0xff0000aa,70,4,false),""));e.tick(mc);
@@ -281,13 +324,14 @@ public class GpsEngineProbe{
   e.onLogout();GpsClientWorldKey.key="";ok(((List<?>)field(e,"downloadedRoute")).isEmpty()&&((Map<?,?>)field(e,"recordingWindows")).isEmpty(),"logout clears routes and scan progress");
   e=engine();mc.level.live=false;int reads=mc.level.chunks.reads;e.noteView(view(0,0),64,64);e.tick(mc);
   ok(mc.level.chunks.reads==reads,"fake level never sampled");
-  e=engine();Path saveRoot=Path.of(args[0]);mc.localServer=new Minecraft.Server(saveRoot.resolve("save-a"),"Same World");e.tick(mc);String firstMap=WorldMapEngine.replayMapKey(mc);Path firstDirectory=dir(e);
-  mc.localServer=new Minecraft.Server(saveRoot.resolve("save-b"),"Same World");e.tick(mc);
+  // A different local save always creates a new ClientLevel, even in the same dimension.
+  e=engine();Path saveRoot=Path.of(args[0]);mc.level=new ClientLevel("overworld");mc.localServer=new Minecraft.Server(saveRoot.resolve("save-a"),"Same World");e.tick(mc);String firstMap=WorldMapEngine.replayMapKey(mc);Path firstDirectory=dir(e);
+  mc.level=new ClientLevel("overworld");mc.localServer=new Minecraft.Server(saveRoot.resolve("save-b"),"Same World");e.tick(mc);
   ok(!firstMap.equals(WorldMapEngine.replayMapKey(mc))&&!firstDirectory.equals(dir(e)),"same display name in distinct singleplayer save paths has distinct live and replay map keys");
   mc.localServer=new Minecraft.Server(saveRoot.resolve("placeholder/../save-a"),"Renamed World");
   ok(firstMap.equals(WorldMapEngine.replayMapKey(mc)),"normalized save identity survives display renaming and equivalent paths");
   mc.localServer=new Minecraft.Server(saveRoot.resolve("x".repeat(240)),"Long name");ok(WorldMapEngine.replayMapKey(mc).length()<256,"long save folder names stay within replay map-key limit");
-  mc.localServer=null;mc.current.ip="test.example:25565";e.tick(mc);
+  mc.level=new ClientLevel("overworld");mc.localServer=null;mc.current.ip="test.example:25565";e.tick(mc);
   ok(WorldMapEngine.replayMapKey(mc).isEmpty()&&dir(e).getParent().endsWith("test.example_25565"),"GPS without handshake retains its address cache but cannot identify a replay world");
   mc.current.ip="";ok(WorldMapEngine.replayMapKey(mc).isEmpty(),"missing host does not use a shared anonymous profile");
   mc.current.ip="测".repeat(90);ok(WorldMapEngine.replayMapKey(mc).isEmpty(),"unencodable host leaves recording usable without a map");

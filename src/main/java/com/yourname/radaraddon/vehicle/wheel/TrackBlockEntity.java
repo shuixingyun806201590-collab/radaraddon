@@ -66,6 +66,10 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 	private long leaderCheck = Long.MIN_VALUE;
 	/** 排尾格（leaderPos）到车头格（frontPos）的格数。 */
 	private int rowCells = 1;
+	// Client only. Never cache misses. Drop references on row refresh or BE removal.
+	private TrackBlockEntity[] viewRow;
+	private TrackBlockEntity viewLeader;
+	private TrackFloorCache viewFloor;
 	/** 本格端轮偏移 px（车头格 = 诱导轮，车尾格 = 主动轮；中间格 / 单独一格存着不用）。 */
 	private int endDy, endDz;
 	/** TR-6 F 本排悬挂样式 = 平衡肘（整排同值）；bogieKnown = 读到过 / 设过（新放的格第一次服务端 tick 照同排相邻格抄一份）。 */
@@ -841,8 +845,15 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 	public TrackUnwind unwind() { return unwind; }
 	/** 客户端画面那一份（client.TrackUnwindView 建 / 清）。 */
 	public void setUnwind(@Nullable TrackUnwind u) {
-		if (level == null || !level.isClientSide || unwind == u) return;
+		if (level == null || !level.isClientSide) return;
+		if (u == null || unwind != u) viewFloor = null;
 		unwind = u;
+	}
+
+	public TrackFloorCache clientFloor(double[] frame, boolean far) {
+		if (viewFloor == null) viewFloor = new TrackFloorCache();
+		viewFloor.begin(level, frame, far);
+		return viewFloor;
 	}
 
 	/** 客户端：同步来的展开状态（{@link TrackUnwind#CIRCULATE} / LAYING / DONE；0 = 没断）、断口位置（−1 = 没有）、已铺块数。 */
@@ -1728,19 +1739,38 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		if (level == null) return null;
 		refreshRow();
 		Direction f = getBlockState().getValue(TrackBlock.FACING);
+		boolean cache = level.isClientSide && leaderCheck != Long.MIN_VALUE && i >= 0 && i < rowCells && rowCells <= 65;
+		if (cache) {
+			if (viewRow == null || viewRow.length != rowCells) viewRow = new TrackBlockEntity[rowCells];
+			TrackBlockEntity cell = viewRow[i];
+			if (cell != null && !cell.isRemoved() && cell.level == level
+					&& cell.worldPosition.getX() == leaderPos.getX() + f.getStepX() * (rowCells - 1 - i)
+					&& cell.worldPosition.getZ() == leaderPos.getZ() + f.getStepZ() * (rowCells - 1 - i)) return cell;
+		}
 		BlockEntity be = level.getBlockEntity(leaderPos.relative(f, rowCells - 1 - i));
-		return be instanceof TrackBlockEntity t ? t : null;
+		TrackBlockEntity cell = be instanceof TrackBlockEntity t ? t : null;
+		if (cache) viewRow[i] = cell;
+		return cell;
 	}
 
 	private TrackBlockEntity leader() {
 		if (!com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(level)) return this;
 		refreshRow();
+		if (level.isClientSide) {
+			if (worldPosition.equals(leaderPos)) return this;
+			if (viewLeader != null && !viewLeader.isRemoved() && viewLeader.level == level) return viewLeader;
+		}
 		BlockEntity be = level.getBlockEntity(leaderPos);
-		return be instanceof TrackBlockEntity t ? t : this;
+		TrackBlockEntity result = be instanceof TrackBlockEntity t ? t : null;
+		if (level.isClientSide) viewLeader = result;
+		return result == null ? this : result;
 	}
 
 	private void refreshRow() {
 		if (level == null) {
+			viewLeader = null;
+			viewRow = null;
+			viewFloor = null;
 			frontPos = leaderPos = worldPosition;
 			rowCells = 1;
 			leaderCheck = Long.MIN_VALUE;
@@ -1750,6 +1780,8 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		boolean live = com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(level);
 		long now = live ? level.getGameTime() : Long.MIN_VALUE;
 		if (leaderPos != null && frontPos != null && (live ? leaderCheck != Long.MIN_VALUE && now >= leaderCheck && now - leaderCheck < 20 : leaderCheck == Long.MIN_VALUE)) return;
+		if (viewRow != null) java.util.Arrays.fill(viewRow, null);
+		viewLeader = null;
 		leaderCheck = now;
 		leaderPos = walk(worldPosition, false);
 		frontPos = walk(leaderPos, true);

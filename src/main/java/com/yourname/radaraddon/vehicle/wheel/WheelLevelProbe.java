@@ -16,6 +16,8 @@ import net.minecraft.world.phys.shapes.VoxelShape;
  */
 public final class WheelLevelProbe implements WheelHeightProbe {
 	private final Level level;
+	private int chunkX, chunkZ;
+	private LevelChunk lastChunk;
 	private final BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
 
 	public WheelLevelProbe(Level level) {
@@ -28,7 +30,25 @@ public final class WheelLevelProbe implements WheelHeightProbe {
 		// PERF-4: getChunkNow, not hasChunk (a chunk still loading passed hasChunk and getBlockState then waited in getChunkBlocking)
 		LevelChunk chunk = LoadedBlocks.chunk(level, bx >> 4, bz >> 4);
 		if (chunk == null) return Double.NaN;
-		int y0 = (int) Math.floor(yTop), y1 = Math.max(level.getMinBuildHeight(), (int) Math.floor(yBottom));
+		return scan(chunk, bx, bz, (int) Math.floor(yTop), Math.max(level.getMinBuildHeight(), (int) Math.floor(yBottom)));
+	}
+
+	// Client-only, synchronous simulation pass. The owner clears the reference before returning.
+	LevelChunk batchChunk(int bx, int bz) {
+		int cx = bx >> 4, cz = bz >> 4;
+		if (lastChunk == null || cx != chunkX || cz != chunkZ) {
+			lastChunk = LoadedBlocks.chunk(level, cx, cz);
+			chunkX = cx;
+			chunkZ = cz;
+		}
+		return lastChunk;
+	}
+
+	void endBatch() {
+		lastChunk = null;
+	}
+
+	double scan(LevelChunk chunk, int bx, int bz, int y0, int y1) {
 		for (int y = y0; y >= y1; y--) {
 			cursor.set(bx, y, bz);
 			BlockState state = level.isOutsideBuildHeight(cursor) ? Blocks.VOID_AIR.defaultBlockState() : chunk.getBlockState(cursor);

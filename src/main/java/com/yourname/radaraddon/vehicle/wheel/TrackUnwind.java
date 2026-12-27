@@ -1501,6 +1501,10 @@ public final class TrackUnwind {
 	private final double[] blend = new double[3];
 
 	/** 记了几份 tick 画面（{@link #snapshot}；0 = {@link #render} 退回按插值输入现摆）。 */
+	public boolean hasRenderSnapshot() {
+		return snapN > 0 && snapPlates == plates;
+	}
+
 	public int snapshots() {
 		return snapN;
 	}

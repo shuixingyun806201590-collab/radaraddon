@@ -98,13 +98,19 @@ public final class TrackEffects {
 			st.hasMark = false;
 			return;
 		}
+		double speed = Math.sqrt(vx * vx + vz * vz);
+		double mx = c.x - st.markX, mz = c.z - st.markZ;
+		// Dust requires speed >= .5 or slip >= 1. A leader still needs its first and every half-metre mark.
+		if (speed < 0.5 && speed + Math.abs(be.beltSpeed()) < 1.0
+				&& (!be.isLeader() || st.hasMark && mx * mx + mz * mz < SEG * SEG)) return;
 		Direction f = be.getBlockState().getValue(TrackBlock.FACING);
 		Vec3 h = new Vec3(f.getStepX(), 0, f.getStepZ());
 		if (ship != null) {
-			Vec3 hw = VsPhysics.directionToWorld(ship, h, true);
+			Vec3 ahead = VsPhysics.pointToWorld(ship, new Vec3(cs.x + h.x, cs.y, cs.z + h.z), true);
+			Vec3 hw = ahead == null ? null : ahead.subtract(c);
 			if (hw != null && hw.x * hw.x + hw.z * hw.z > 1e-6) h = new Vec3(hw.x, 0, hw.z).normalize();
 		}
-		double ground = vx * h.x + vz * h.z, speed = Math.sqrt(vx * vx + vz * vz);
+		double ground = vx * h.x + vz * h.z;
 		double slip = Math.abs(ground - be.beltSpeed());
 		boolean skid = speed > 1.0 && Math.abs(be.beltSpeed()) < 0.2;
 		BlockPos gp = surface(level, c.x, c.y, c.z);

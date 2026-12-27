@@ -1,6 +1,8 @@
 package com.yourname.radaraddon.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.systems.RenderSystem;
+import software.bernie.geckolib.util.RenderUtils;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.simibubi.create.AllPartialModels;
 import com.simibubi.create.content.kinetics.base.KineticBlockEntityRenderer;
@@ -58,6 +60,8 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 	private double[] prevY = new double[64], prevZ = new double[64], prevRot = new double[64];
 	private int[] linkLight = new int[64];
 	private int[] cellLight = new int[8];
+	private final double[][][] lifts = new double[66][][];
+	private final boolean[][] missing = new boolean[66][];
 	/** TR-4 损伤画面：本帧各块履带板明暗 / 断口拿掉的板；本格负重轮、端轮明暗（耐久越低越暗，打坏 = 焦黑）。 */
 	private float[] linkShade = new float[64];
 	private boolean[] linkHide = new boolean[64];
@@ -73,7 +77,11 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 	private static final boolean FAST = !Boolean.getBoolean("radaraddon.disableTrackMesh");
 	private final java.util.IdentityHashMap<BakedGeoModel, BoneCache> models = new java.util.IdentityHashMap<>();
 	private BoneCache current;
-	private boolean perspectiveCull;
+	private boolean perspectiveCull, farRow;
+	// Render-thread scratch. Only rigid leaves use this, so no nested calls can overwrite a parent.
+	private final PoseStack leaf = new PoseStack();
+	private final org.joml.Quaternionf turn = new org.joml.Quaternionf();
+	private final org.joml.Matrix4f eye = new org.joml.Matrix4f();
 	private static final boolean CULL = !Boolean.getBoolean("radaraddon.disableTrackBackfaces");
 
 	private static final class BoneCache {
@@ -81,6 +89,21 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 		final GeoBone link;
 		final java.util.IdentityHashMap<GeoBone, TrackRigidMesh> meshes = new java.util.IdentityHashMap<>();
 		final boolean opaque;
+		final java.util.IdentityHashMap<GeoBone, TrackRigidMesh> distant = new java.util.IdentityHashMap<>();
+		TrackRigidMesh distantMesh(GeoBone bone) {
+			TrackRigidMesh result = distant.get(bone);
+			if (result != null) return result;
+			var cubes = bone.getCubes();
+			int n = cubes.size();
+			String name = bone.getName();
+			// The stock link starts with its shoe. Wheels start with both four-box octagonal rims.
+			int keep = bone == link && n == 4 && cubes.get(0).size().x() >= 8 ? 1 :
+					(("road".equals(name) || "idler".equals(name)) && n == 15
+					 || "sprocket".equals(name) && (n == 31 || n == 39)) ? 8 : n;
+			result = keep == n ? mesh(bone) : new TrackRigidMesh(cubes.subList(0, keep), true);
+			if (result != null) distant.put(bone, result);
+			return result;
+		}
 		BoneCache(BakedGeoModel model) {
 			for (int i = 0; i < bones.length; i++) bones[i] = model.getBone(TrackBones.NAMES[i]).orElse(null);
 			link = model.getBone("link").orElse(null);
@@ -165,6 +188,16 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 		perspectiveCull = CULL && current != null && current.opaque
 				&& com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(be.getLevel()) && !ShaderPipelineCompat.packInUse()
 				&& !ShaderPipelineCompat.shadowPass();
+		farRow = false;
+		if (perspectiveCull) {
+			var projection = RenderSystem.getProjectionMatrix();
+			if (projection.m23() == -1f && projection.m33() == 0f) {
+				eye.set(RenderSystem.getModelViewMatrix()).mul(poseStack.last().pose());
+				float scale = (float) Math.sqrt(eye.m02()*eye.m02() + eye.m12()*eye.m12() + eye.m22()*eye.m22());
+				// Account for optics/FOV, scaled ships and the closer end of the belt.
+				farRow = scale > 0f && -eye.m32() > scale * (be.rowCells() + 32f * Math.max(1f, Math.abs(projection.m11()) / 1.42f));
+			}
+		}
 		for (int i = 0; i < TrackBones.NAMES.length; i++)
 			apply(current == null ? model.getBone(TrackBones.NAMES[i]).orElse(null) : current.bones[i], b, i);
 		stubBone = b.stub < 0 ? null : TrackBones.NAMES[b.stub];
@@ -210,12 +243,17 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 		WheelKind kind = be.kind();
 		int n = Math.max(1, be.rowCells());
 		boolean live = com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(be.getLevel());
-		double[] us = new double[n], usA = new double[n], usB = new double[n];
+		if (n < lifts.length && lifts[n] == null) {
+			lifts[n] = new double[3][n];
+			missing[n] = new boolean[n];
+		}
+		double[][] samples = n < lifts.length ? lifts[n] : new double[3][n];
+		double[] us = samples[0], usA = samples[1], usB = samples[2];
 		if (cellLight.length < n) cellLight = new int[n];
 		if (cellBelt.length < n) cellBelt = new double[n];
 		int dyF = 0, dzF = 0, breakCell = -1;
 		boolean skirtF = false, off = false, idlerDead = false, goneF = false, goneR = be.endGone();
-		boolean[] lost = new boolean[n];
+		boolean[] lost = n < missing.length ? missing[n] : new boolean[n];
 		for (int i = 0; i < n; i++) {
 			TrackBlockEntity c = i == n - 1 ? be : be.rowCell(i);
 			us[i] = c == null ? 0.0 : TrackPose.lift(kind, c.renderCompression(partial), c.renderHydro(partial));
@@ -459,16 +497,42 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 		}
 	}
 
+	/** Same transform order as GeckoLib prepMatrixForBone, without pushPose or per-axis allocations. */
+	private void drawLeaf(PoseStack parent, GeoBone bone, TrackRigidMesh mesh, VertexConsumer out, int light, int overlay,
+			float r, float g, float b, float alpha) {
+		leaf.last().pose().set(parent.last().pose());
+		leaf.last().normal().set(parent.last().normal());
+		RenderUtils.translateMatrixToBone(leaf, bone);
+		RenderUtils.translateToPivotPoint(leaf, bone);
+		if (bone.getRotZ() != 0f) leaf.mulPose(turn.rotationZ(bone.getRotZ()));
+		if (bone.getRotY() != 0f) leaf.mulPose(turn.rotationY(bone.getRotY()));
+		if (bone.getRotX() != 0f) leaf.mulPose(turn.rotationX(bone.getRotX()));
+		if (bone.getScaleX() != 1f || bone.getScaleY() != 1f || bone.getScaleZ() != 1f)
+			leaf.scale(bone.getScaleX(), bone.getScaleY(), bone.getScaleZ());
+		RenderUtils.translateAwayFromPivotPoint(leaf, bone);
+		mesh.draw(leaf.last(), out, light, overlay, r, g, b, alpha,
+				perspectiveCull ? RenderSystem.getModelViewMatrix() : null,
+				perspectiveCull ? RenderSystem.getProjectionMatrix() : null);
+	}
+
 	/** 排尾格：唯一的 {@code link} 骨骼沿环带画 {@link #linkCount} 次；其余骨骼照常。 */
 	@Override
 	public void renderRecursively(PoseStack poseStack, TrackBlockEntity be, GeoBone bone, RenderType renderType,
 			MultiBufferSource bufferSource, VertexConsumer buffer, boolean isReRender, float partialTick, int packedLight,
 			int packedOverlay, float red, float green, float blue, float alpha) {
 		String name = bone.getName();
-		if (linkCount == 0 || !"link".equals(name)) {
+		boolean repeat = linkCount != 0 && "link".equals(name);
+		TrackRigidMesh mesh = null;
+		if (current != null && !bone.isTrackingMatrices() && bone.getChildBones().isEmpty()
+				&& (isReRender || getRenderLayers().isEmpty()) && !name.equals(stubBone)) {
+			if ((!repeat && bone.isHidden()) || bone.getCubes().isEmpty()) return;
+			mesh = farRow && alpha == 1f && !isReRender ? current.distantMesh(bone) : current.mesh(bone);
+		}
+		if (!repeat) {
 			// TR-4 负重轮 / 端轮按耐久变暗
 			float s = "road".equals(name) ? roadShade : "idler".equals(name) || "sprocket".equals(name) ? endShade : 1f;
-			super.renderRecursively(poseStack, be, bone, renderType, bufferSource, buffer, isReRender, partialTick, packedLight,
+			if (mesh != null) drawLeaf(poseStack, bone, mesh, buffer, packedLight, packedOverlay, red*s, green*s, blue*s, alpha);
+			else super.renderRecursively(poseStack, be, bone, renderType, bufferSource, buffer, isReRender, partialTick, packedLight,
 					packedOverlay, red * s, green * s, blue * s, alpha);
 			return;
 		}
@@ -485,8 +549,10 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 			}
 			bone.setHidden(false);
 			float s = unwindDrawn ? unwindView.shade(k) : linkShade[k];
-			super.renderRecursively(poseStack, be, bone, renderType, bufferSource, buffer, isReRender, partialTick,
-					unwindDrawn ? unwindView.light(k) : linkLight[k], packedOverlay, red * s, green * s, blue * s, alpha);
+			int light = unwindDrawn ? unwindView.light(k) : linkLight[k];
+			if (mesh != null) drawLeaf(poseStack, bone, mesh, buffer, light, packedOverlay, red*s, green*s, blue*s, alpha);
+			else super.renderRecursively(poseStack, be, bone, renderType, bufferSource, buffer, isReRender, partialTick,
+					light, packedOverlay, red * s, green * s, blue * s, alpha);
 		}
 		bone.setPosX(0f);
 		bone.setRotY(0f);

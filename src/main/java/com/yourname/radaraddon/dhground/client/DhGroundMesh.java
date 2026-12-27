@@ -315,18 +315,17 @@ public final class DhGroundMesh {
 			for (int t=0;t<DIRTY.length;t++) if (LIVE_KEYS[t]!=null || BUILDING[t]) DIRTY[t]=true;
 			redrawSoon=true;
 		}
-		if (changedBudget || wanted.isEmpty() || tick % 10 == 0 || ((tick & 1) == 0 && lastCam != null
-				&& Math.max(Math.abs(cam.x - lastCam.x), Math.abs(cam.z - lastCam.z)) >= 128)) {
+		if (changedBudget) RINGS.invalidate();
+		boolean updateRings = changedBudget || wanted.isEmpty() || tick % 10 == 0 || ((tick & 1) == 0 && lastCam != null
+				&& Math.max(Math.abs(cam.x - lastCam.x), Math.abs(cam.z - lastCam.z)) >= 128);
+		if (RINGS.ready() || updateRings && !RINGS.busy()) {
 			long r0 = System.nanoTime();
-			rings(cam);
+			rings(cam, r0, updateRings);
 			DhGroundFrameClock.sub(DhGroundFrameClock.RINGS, System.nanoTime() - r0);
 		}
 		if (tick % 40 == 0 && DhGroundConfig.meshHoleLog()) holes(cam, false);
-		if (worldAsked == 0 || (tick & 1) == 0) {
-			long a0 = System.nanoTime();
-			ask(now);
-			DhGroundFrameClock.sub(DhGroundFrameClock.ASK, System.nanoTime() - a0);
-		}
+		// Catch-up ticks cannot each spend another frame's request budget.
+		if (worldAsked == 0 || (tick & 1) == 0) askDue = true;
 		if (!DhGroundMemoryGuard.critical()) groundlessCheck(now);
 		// (tiles coloured but nothing has taken them in for 5 s: the render stage that does it not reached; said once a minute)
 		if (!COLOURED.isEmpty() && now - colourCallAt > 5_000_000_000L && now - stallSaidAt > 60_000_000_000L) {
@@ -342,19 +341,11 @@ public final class DhGroundMesh {
 
 	// Exact-input cache: never round camera coordinates or change the ring boundary.
 	private static final boolean RING_REUSE = !Boolean.getBoolean("radar.farmesh.opt.noRingReuse");
-	private static long[] ringKeys;
-	private static double ringX, ringZ;
-	private static int ringFrom, ringTop, ringCells;
+	private static final DhGroundRingPlanner RINGS = new DhGroundRingPlanner();
+	private static DhGroundRingPlanner.Plan ringPlan;
+	private static int ringCells;
 	private static long ringReuseHits;
-	// HAVE only accepts tiles in wanted/split. Between ring changes only retiring drawn
-	// coverage can make a retained entry ineligible. Never suppress late-result checks.
 	private static boolean prunePending = true;
-	private static boolean sameRingMembers(long[] keys) {
-		// The ring traversal emits each leaf once. Its distance sort can change while all leaves stay put.
-		if (keys.length != wanted.size()) return false;
-		for (long key : keys) if (!wanted.contains(key)) return false;
-		return true;
-	}
 
 	private static void pruneTiles(LongOpenHashSet now, LongOpenHashSet above) {
 		// (kept: what is wanted, and the tiles above it, which stand in until their place is there in finer tiles)
@@ -377,76 +368,89 @@ public final class DhGroundMesh {
 		}
 	}
 
-	private static void rings(Vec3 cam) {
+	private static void rings(Vec3 cam, long now, boolean request) {
 		int cells = BASE.cells(DhGroundConfig.meshCells());
 		double height = Math.max(1, cam.y - level.getSeaLevel());
-		// (the higher the camera, the coarser the finest tier drawn: a ring at least twice as wide as the camera is high)
-		int previousFrom=from;
-		double previousSpeed=Math.hypot(wayX,wayZ);
-		from = BASE.firstTier(0);
-		while (from < DhGroundTile.TIERS - 1 && (double) DhGroundTile.cell(from) * cells < 2 * height) from++;
-		top = from;
-		while (top < DhGroundTile.TIERS - 1 && (double) DhGroundTile.cell(top) * cells < BASE.reach(DhGroundConfig.meshKm() * 1000)) top++;
-		double[] radius = DhGroundRings.radii(top + 1, from, cells);
-		boolean sameInput = RING_REUSE && ringKeys != null && ringFrom == from && ringTop == top
-			&& ringCells == cells && ringX == cam.x && ringZ == cam.z;
-		long[] keys = sameInput ? ringKeys : DhGroundRings.tiers(cam.x, cam.z, radius);
-		// Set identity governs colour-queue ranking. Request order below always uses the new distance order.
-		boolean sameKeys = RING_REUSE && ringKeys != null && ringTop == top
-			&& (sameInput || java.util.Arrays.equals(ringKeys, keys) || sameRingMembers(keys));
-		LongOpenHashSet now = wanted, above = split;
-		if (sameKeys) ringReuseHits++;
-		else {
-			now = new LongOpenHashSet(keys);
-			above = new LongOpenHashSet();
-			for (long k : keys) {
-				for (long p = DhGroundTile.parent(k); p != DhGroundTile.NONE_KEY && DhGroundTile.keyTier(p) <= top && above.add(p); p = DhGroundTile.parent(p)) {
-				}
+		int first = BASE.firstTier(0);
+		while (first < DhGroundTile.TIERS - 1 && (double) DhGroundTile.cell(first) * cells < 2 * height) first++;
+		int highest = first;
+		while (highest < DhGroundTile.TIERS - 1 && (double) DhGroundTile.cell(highest) * cells < BASE.reach(DhGroundConfig.meshKm() * 1000)) highest++;
+		boolean quota = DhGroundConfig.meshPutQuota();
+		if (RINGS.ready()) {
+			DhGroundRingPlanner.Plan plan;
+			try {
+				plan = RINGS.poll();
+			} catch (java.util.concurrent.CompletionException failure) {
+				if (failure.getCause() instanceof Error fatal) throw fatal;
+				RadarAddonMod.LOGGER.warn("[DhGround] ring plan failed; retaining last complete cut", failure);
+				return;
+			}
+			// A VS camera may bob across a tier boundary every tick. Accept a nearby
+			// first cut before the next refresh instead of starving the initial view.
+			boolean bootstrap = plan != null && ringPlan == null && Math.abs(plan.from()-first) <= 1
+					&& Math.max(Math.abs(cam.x-plan.x()), Math.abs(cam.z-plan.z())) < 128;
+			if (plan != null && (bootstrap || plan.from() == first && plan.top() == highest) && plan.cells() == cells && plan.quota() == quota
+					&& Math.max(Math.abs(cam.x - plan.x()), Math.abs(cam.z - plan.z())) < 2048) {
+				installRings(plan, now);
+				// Never resubmit just because the initial cut was empty before this tick.
+				if (!request || Math.max(Math.abs(cam.x - plan.x()), Math.abs(cam.z - plan.z())) < 128) return;
 			}
 		}
-		ringKeys = RING_REUSE ? keys : null;
-		ringX = cam.x; ringZ = cam.z; ringFrom = from; ringTop = top; ringCells = cells;
-		if (!sameKeys || prunePending) {
+		double vx = 0, vz = 0;
+		if (lastCam != null) {
+			double dt = (now - lastAt) / 1e9, dx = cam.x - lastCam.x, dz = cam.z - lastCam.z;
+			if (dt > 0 && Math.abs(dx) <= 4000 && Math.abs(dz) <= 4000) {
+				vx = 0.5 * wayX + 0.5 * dx / dt;
+				vz = 0.5 * wayZ + 0.5 * dz / dt;
+			}
+		}
+		// Numeric snapshot only. Publication and admission still validate live state.
+		DhGroundRingPlanner.Plan previous = RING_REUSE ? ringPlan : null;
+		boolean stable = previous != null && previous.x() == cam.x && previous.z() == cam.z
+				&& previous.from() == first && previous.top() == highest && previous.cells() == cells && previous.quota() == quota;
+		RINGS.submit(cam.x, cam.y, cam.z, vx, vz, now, first, highest, cells, quota, previous,
+				quota && !stable ? REQUEST_HAVE.clone() : null);
+	}
+
+	private static void installRings(DhGroundRingPlanner.Plan plan, long now) {
+		LongOpenHashSet next = plan.wanted(), above = plan.split();
+		boolean same = wanted == next;
+		if (same) ringReuseHits++;
+		if (!same || prunePending) {
 			prunePending = true;
-			pruneTiles(now, above);
+			pruneTiles(next, above);
 			prunePending = false;
 		}
-		// (asks for stand-ins above the wanted tiles stand too)
-		final Set<Long> keepWanted = now, keepAbove = above;
-		ASKED.keySet().removeIf((long k) -> !keepWanted.contains(k) && !keepAbove.contains(k));
-		wanted = now;
+		if (!same) {
+			for (var it = ASKED.keySet().iterator(); it.hasNext();) {
+				long k = it.nextLong();
+				if (!next.contains(k) && !above.contains(k)) it.remove();
+			}
+			for (var it = EVER_ASKED.iterator(); it.hasNext();) {
+				long k = it.nextLong();
+				if (!next.contains(k) && !above.contains(k)) it.remove();
+			}
+		}
+		if (lastCam != null && DhGroundUploadPacer.transition(from,plan.from(),Math.hypot(wayX,wayZ),
+				Math.hypot(plan.vx(),plan.vz()))) landingUntil = now + DhGroundUploadPacer.TRANSITION_NS;
+		from = plan.from(); top = plan.top(); ringCells = plan.cells();
+		wayX = plan.vx(); wayZ = plan.vz(); lastAt = plan.sampled();
+		lastCam = new Vec3(plan.x(),plan.y(),plan.z());
+		order = plan.order();
+		wanted = next;
 		split = above;
-		if (!sameKeys) {
-			colourDemand=new DhGroundColourDemand(now,above);
-			TO_PUT.plan(cam.x, cam.z, from, top, cells, wanted, split, REQUEST_HAVE::contains, DhGroundConfig.meshPutQuota());
+		if (!same || ringPlan == null || ringPlan.quota() != plan.quota()) {
+			colourDemand = new DhGroundColourDemand(next, above);
+			TO_PUT.install(plan.horizon(), next, plan.quota());
 		}
-		// (asked by the way the camera goes: what it comes to first; DhGroundCover.byWay)
-		long t = System.nanoTime();
-		if (lastCam != null) {
-			double dt = (t - lastAt) / 1e9, dx = cam.x - lastCam.x, dz = cam.z - lastCam.z;
-			boolean jump = dt <= 0 || Math.abs(dx) > 4000 || Math.abs(dz) > 4000;
-			wayX = jump ? 0 : 0.5 * wayX + 0.5 * dx / dt;
-			wayZ = jump ? 0 : 0.5 * wayZ + 0.5 * dz / dt;
-		}
-		if(lastCam!=null && DhGroundUploadPacer.transition(previousFrom,from,previousSpeed,Math.hypot(wayX,wayZ))) landingUntil=t+DhGroundUploadPacer.TRANSITION_NS;
-		lastCam = cam;
-		lastAt = t;
-		double speed = Math.hypot(wayX, wayZ), reach = radius[Math.min(top, from + 2)];
-		double lead = speed < 1 ? 0 : Math.min(LEAD, reach / speed);
-		order = com.yourname.radaraddon.dhground.DhGroundCover.byWay(keys, cam.x, cam.z, wayX, wayZ, lead, from + 1);
+		ringPlan = plan;
 		redrawSoon = true;
-		near(cam);
+		near(lastCam);
 		for (var it = ABSENT_LIVE.iterator(); it.hasNext();) {
 			long key = it.nextLong();
 			if (!REQUEST_HAVE.contains(key)) FIRST_LIVE.remove(key);
 		}
 		ABSENT_LIVE.clear();
-		// Walk the primitive keys directly (the slow-frame stack identified this cleanup).
-		// Keep the exact wanted/stand-in retention rule and do not change request order.
-		for (var it = EVER_ASKED.iterator(); it.hasNext();) {
-			long k = it.nextLong();
-			if (!now.contains(k) && !above.contains(k)) it.remove();
-		}
 	}
 
 	private static long[] order = new long[0];
@@ -456,7 +460,9 @@ public final class DhGroundMesh {
 	// A/B: isolate our optional DH database reader without disabling DH rendering or L0 terrain.
 	private static final boolean ISOLATE_DH_L1=Boolean.getBoolean("radar.farmesh.opt.noDhL1Feed");
 	private static final boolean LAND_PACER=!Boolean.getBoolean("radar.farmesh.opt.noLandingPacer");
-	private static final boolean STRICT_UPLOAD_BUDGET=!Boolean.getBoolean("radar.farmesh.opt.noStrictUploadBudget");
+	private static final DhGroundFrameBudget FRAME_BUDGET = new DhGroundFrameBudget();
+	private static long laneDeadline;
+	private static boolean askDue;
 	private static final boolean FLUSH_RESERVE=!Boolean.getBoolean("radar.farmesh.opt.noFlushReserve");
 	private static long flushEstimateNs;
 	private static long landingUntil, recoveryUntil, pressuredFrames;
@@ -497,9 +503,8 @@ public final class DhGroundMesh {
 	}
 	private static Vec3 lastCam;
 	private static long lastAt;
-	private static final double LEAD = 3.0;
 
-	private static void ask(long now) {
+	private static void ask(long now, long deadline) {
 		if (!DhGroundMemoryGuard.baseRoom()) { requestHeld++; return; }
 		// Expired timestamps no longer suppress retries. Prune in the original scan
 		// so the same OWED limit also bounds storage when answers never arrive.
@@ -516,13 +521,14 @@ public final class DhGroundMesh {
 			owed + colourPending(), DhGroundMemoryGuard.slow(now)));
 		if (owed >= OWED || allowance == 0) { requestHeld++; return; }
 		// (stand-ins first where nothing of any tier is had, then nearest first: DhGroundCover.askOrder)
-		long[] ask = TO_PUT.ask(order, wanted, split, REQUEST_HAVE::contains, k -> {
+		long[] ask = TO_PUT.askUntil(order, split, REQUEST_HAVE::contains, k -> {
 			// (come, its colours being worked out: not asked again)
-			if (COLOURING.containsKey(k)) return true;
+			if (!COLOURING.isEmpty() && COLOURING.containsKey(k)) return true;
 			return ASKED.containsKey(k);
-		}, top, Math.min(allowance, Math.min(DhGroundAskPacket.MOST, OWED - owed)));
+		}, top, Math.min(allowance, Math.min(DhGroundAskPacket.MOST, OWED - owed)), deadline - 40_000L);
 		int n = ask.length;
 		if (n == 0) return;
+		if (System.nanoTime() >= deadline) { askDue = true; return; }
 		for (long key : ask) {
 			ASKED.put(key, now);
 			EVER_ASKED.add(key);
@@ -632,7 +638,7 @@ public final class DhGroundMesh {
 	private static boolean colourOne() {
 		colourCallAt = System.nanoTime();
 		// Bound queue intake during a pressured frame; remaining entries stay queued.
-		while (colourIntakeLeft > 0) {
+		while (colourIntakeLeft > 0 && System.nanoTime() < laneDeadline) {
 			Object[] in=COLOURED.poll();
 			if(in==null) break;
 			colourIntakeLeft--;
@@ -645,7 +651,7 @@ public final class DhGroundMesh {
 			TO_PUT.add(e, wanted, DhGroundConfig.meshPutQuota());
 		}
 		Object[] r;
-		while (colourCleanupLeft > 0 && (r = TO_PUT.peek()) != null) {
+		while (colourCleanupLeft > 0 && System.nanoTime() < laneDeadline && (r = TO_PUT.peek()) != null) {
 			colourCleanupLeft--;
 			DhGroundTile t = (DhGroundTile) r[0];
 			if ((Integer) r[2] != generation) {
@@ -726,20 +732,26 @@ public final class DhGroundMesh {
 		Set<Long> above = new HashSet<>();
 		for (long k : drawn) for (long p = DhGroundTile.parent(k); p != DhGroundTile.NONE_KEY && above.add(p); p = DhGroundTile.parent(p)) {
 		}
-		java.util.List<long[]> bare = new java.util.ArrayList<>();
+		// Diagnostics need only the nearest five holes, even on a cold ring.
+		long[] distance = new long[5], nearest = new long[5];
+		int bare = 0;
 		for (long k : wanted) {
 			if (drawn.contains(k) && live(k)) continue;
 			if (com.yourname.radaraddon.dhground.DhGroundCover.replaced(k, drawn, above, DhGroundMesh::live)) continue;
 			double d = Math.max(Math.abs(DhGroundTile.centre(DhGroundTile.keyTier(k), DhGroundTile.keyX(k)) - cam.x), Math.abs(DhGroundTile.centre(DhGroundTile.keyTier(k), DhGroundTile.keyZ(k)) - cam.z));
-			bare.add(new long[] {(long) d, k});
+			int at = Math.min(bare++, 5);
+			while (at > 0 && distance[at - 1] > (long) d) {
+				if (at < 5) { distance[at] = distance[at - 1]; nearest[at] = nearest[at - 1]; }
+				at--;
+			}
+			if (at < 5) { distance[at] = (long) d; nearest[at] = k; }
 		}
-		lastHoles = bare.size();
-		if (bare.isEmpty() && !always) return "";
-		bare.sort((a, b) -> Long.compare(a[0], b[0]));
-		StringBuilder b = new StringBuilder(String.format(Locale.ROOT, "[DhGround] FAR-MESH holes: %d wanted tiles not on screen (of %d); late answers dropped %d, tiles let go %d; nearest:", bare.size(), wanted.size(), lateDropped, pruned));
-		for (int q = 0; q < Math.min(5, bare.size()); q++) {
-			long k = bare.get(q)[1];
-			b.append(String.format(Locale.ROOT, " | %d m t%d(%d,%d)", bare.get(q)[0], DhGroundTile.keyTier(k), DhGroundTile.keyX(k), DhGroundTile.keyZ(k)));
+		lastHoles = bare;
+		if (bare == 0 && !always) return "";
+		StringBuilder b = new StringBuilder(String.format(Locale.ROOT, "[DhGround] FAR-MESH holes: %d wanted tiles not on screen (of %d); late answers dropped %d, tiles let go %d; nearest:", bare, wanted.size(), lateDropped, pruned));
+		for (int q = 0; q < Math.min(5, bare); q++) {
+			long k = nearest[q];
+			b.append(String.format(Locale.ROOT, " | %d m t%d(%d,%d)", distance[q], DhGroundTile.keyTier(k), DhGroundTile.keyX(k), DhGroundTile.keyZ(k)));
 			for (long p = k; p != DhGroundTile.NONE_KEY && DhGroundTile.keyTier(p) <= top; p = DhGroundTile.parent(p)) {
 				b.append(' ').append(DhGroundTile.keyTier(p)).append(':')
 					.append(wanted.contains(p) ? "W" : "").append(split.contains(p) ? "S" : "").append(EVER_ASKED.contains(p) ? "A" : "").append(ASKED.containsKey(p) ? "a" : "")
@@ -897,6 +909,7 @@ public final class DhGroundMesh {
 		// update cannot turn the nominal-radius mask back on between the passes.
 		latchNearBackfill();
 		arrive(cam);
+		if (ringPlan == null) return; // no invented 1-cell fog disk before the first worker publication
 		// (AIRC review 11-23: the state as it was found is put back afterwards)
 		boolean wasDepthTest = GL11.glIsEnabled(GL11.GL_DEPTH_TEST), wasBlend = GL11.glIsEnabled(GL11.GL_BLEND), wasMask = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK), wasCull = GL11.glIsEnabled(GL11.GL_CULL_FACE);
 		// (texture unit 1 is the game's overlay texture: put back; Sampler1 is the water's colour here)
@@ -1203,7 +1216,8 @@ public final class DhGroundMesh {
 			}
 			else DhGroundMeshColours.bind(t, low() && t <= from + 2);
 			if (!TIER_BATCH || LIVE[t].size()<=1) {
-				for (DhGroundMeshPart part : parts) {
+				for (int index = 0; index < parts.size(); index++) {
+					DhGroundMeshPart part = parts.get(index);
 					if (waterOnly && !part.hasWater) { frameDryWaterSkips++; continue; }
 					if (cull && part.bounds != null && !part.bounds.visible(PART_FRUSTUM, (float)(o[0]-cam.x), (float)(o[2]-cam.z), drawCurve, drawCurveFrom)) { culledParts++; continue; }
 					part.buffer.bind();
@@ -1216,24 +1230,29 @@ public final class DhGroundMesh {
 				// Only our fixed far_mesh shader: Sampler0..2 and the two
 				// matrices are its standard drawWithShader inputs. Other
 				// named depth samplers and all Far* uniforms stay untouched.
+				boolean begun = false;
 				try {
-					if(afterPack) DhGroundMeshAfterPack.beginTier(mv,proj,shader);
-					else {
-						for(int i=0;i<3;i++) shader.setSampler("Sampler"+i,RenderSystem.getShaderTexture(i));
-						if(shader.MODEL_VIEW_MATRIX!=null) shader.MODEL_VIEW_MATRIX.set(mv);
-						if(shader.PROJECTION_MATRIX!=null) shader.PROJECTION_MATRIX.set(proj);
-						shader.apply();
-					}
-					frameShaderApplies++;
-					for(DhGroundMeshPart part:parts) {
+					for (int index = 0; index < parts.size(); index++) {
+						DhGroundMeshPart part = parts.get(index);
 						if (waterOnly && !part.hasWater) { frameDryWaterSkips++; continue; }
 						if (cull && part.bounds != null && !part.bounds.visible(PART_FRUSTUM, (float)(o[0]-cam.x), (float)(o[2]-cam.z), drawCurve, drawCurveFrom)) { culledParts++; continue; }
+						if (!begun) {
+							begun = true;
+							if (afterPack) DhGroundMeshAfterPack.beginTier(mv,proj,shader);
+							else {
+								DhGroundObjectQuadGpu.samplers(shader);
+								if (shader.MODEL_VIEW_MATRIX != null) shader.MODEL_VIEW_MATRIX.set(mv);
+								if (shader.PROJECTION_MATRIX != null) shader.PROJECTION_MATRIX.set(proj);
+								shader.apply();
+							}
+							frameShaderApplies++;
+						}
 						part.buffer.bind();
 						part.buffer.draw();
 						drawn++;
 					}
 				} finally {
-					shader.clear();
+					if (begun) shader.clear();
 				}
 			}
 		}
@@ -1464,6 +1483,7 @@ public final class DhGroundMesh {
 					finally {
 						restoreAfterDraw(wasTex0, wasTex1, wasCull, wasBlend, wasDepthTest, wasMask);
 						long ns = System.nanoTime() - t0;
+						if (!water) FRAME_BUDGET.ground(ns);
 						DhGroundComposite.cpu(pass, ns);
 						DhGroundFrameClock.sub(water ? DhGroundFrameClock.COMP_W : DhGroundFrameClock.COMP_G, ns);
 					}
@@ -1497,6 +1517,15 @@ public final class DhGroundMesh {
 	private static void arrive(Vec3 cam) {
 		if (arrivedThisFrame) return;
 		arrivedThisFrame = true;
+		FRAME_BUDGET.begin();
+		if (askDue && order.length != 0) {
+			askDue = false;
+			long a0 = System.nanoTime();
+			ask(a0, a0 + FRAME_BUDGET.askAllowance());
+			long elapsed = System.nanoTime() - a0;
+			FRAME_BUDGET.charge(elapsed);
+			DhGroundFrameClock.sub(DhGroundFrameClock.ASK, elapsed);
+		}
 		// (Fable 11-23: the drawn tiles are worked out off the render thread, on what there is now (the tiles had as they change;
 		// the other sets are replaced whole, never changed); the answer is taken the next frame it is there. At most ten a second)
 		long cv0 = System.nanoTime();
@@ -1625,7 +1654,14 @@ public final class DhGroundMesh {
 	}
 
 	@SubscribeEvent
+	public static void finishComparison(net.minecraftforge.event.GameShuttingDownEvent event) {
+		DhGroundFrameTrace.endComparison();
+	}
+
+	@SubscribeEvent
 	public static void onRenderTick(net.minecraftforge.event.TickEvent.RenderTickEvent e) {
+		if (e.phase == net.minecraftforge.event.TickEvent.Phase.START)
+			DhGroundFrameTrace.comparisonTick(Minecraft.getInstance());
 		if (!DhGroundConfig.legacyTerrain()) return;
 		if (e.phase == net.minecraftforge.event.TickEvent.Phase.START) {
 			DhGroundMeshAfterPack.frameStart();
@@ -2043,8 +2079,8 @@ public final class DhGroundMesh {
         if (lowCruise && uploadPressure) cruisePacedFrames++;
 		tracePaced=uploadPressure;
 		if(uploadPressure) { budget=DhGroundUploadPacer.budget(budget,DhGroundFrameClock.spent()); pressuredFrames++; }
-		// (stutter 11-24: the tiles come (their colours into the textures) and the tiers' parts share the budget; one of each at
-		// least, so neither waits on the other)
+		// Existing pressure controls can tighten, but never raise, the shared frame ceiling.
+		budget = Math.min(budget, FRAME_BUDGET.uploadAllowance());
 		putThisFrame = 0;
 		colourNsThisFrame = 0;
 		// Keep colour atlas publication atomic; reserve time rather than leaving stale GPU texels.
@@ -2052,34 +2088,30 @@ public final class DhGroundMesh {
 		// Shared across all lane calls this frame, not restarted each put.
 		colourIntakeLeft = colourCleanupLeft = readyScanLeft = QUEUE_BUDGET ? (uploadPressure ? 64 : 256) : Integer.MAX_VALUE;
 		try {
-		// One ready packed page at most, sharing the ordinary upload time budget.
-		if (terrainPressure < 2 && System.nanoTime() - start < laneBudget) DhGroundProxies.upload(frames);
-		if(uploadPressure || STRICT_UPLOAD_BUDGET) {
-			// Fair rotation: at least one lane per frame, but not three
-			// unconditional costly operations when landing work is already late.
-			int misses=0;
-            int steps = terrainPressure == 2 ? 4 : terrainPressure == 1 ? 8 : Integer.MAX_VALUE;
-			do {
-				int lane=uploadLane;
-				uploadLane=DhGroundUploadPacer.next(uploadLane,4);
-				boolean did=lane==0?colourTimed():lane==1?uploadTimed():lane==2?DhGroundMeshTruth.colourStep():DhGroundObjectClient.uploadStep();
-				misses=did?0:misses+1;
-			} while(misses<4 && --steps>0 && System.nanoTime()-start<laneBudget);
-		} else {
-			boolean c=colourTimed(), p=uploadTimed(), x=DhGroundMeshTruth.colourStep();
-			boolean o=System.nanoTime()-start<budget && DhGroundObjectClient.uploadStep();
-			while((c||p||x||o) && System.nanoTime()-start<budget) {
-				if(c) c=colourTimed();
-				if(p && System.nanoTime()-start<budget) p=uploadTimed();
-				if(x && System.nanoTime()-start<budget) x=DhGroundMeshTruth.colourStep();
-				if(o && System.nanoTime()-start<budget) o=DhGroundObjectClient.uploadStep();
+			// Resume at the next lane even if the last operation consumed all the time.
+			laneDeadline = start + laneBudget;
+			int misses = 0;
+			boolean proxies = terrainPressure < 2 && FRAME_BUDGET.allowPreviewUpload();
+			int steps = terrainPressure == 2 ? 4 : terrainPressure == 1 ? 8 : 64;
+			while (misses < 5 && steps-- > 0 && System.nanoTime() < laneDeadline) {
+				int lane = uploadLane;
+				uploadLane = DhGroundUploadPacer.next(uploadLane, 5);
+				if (lane == 4) {
+					if (proxies) { proxies = false; DhGroundProxies.upload(frames); }
+					misses++;
+					continue;
+				}
+				boolean did = lane == 0 ? putThisFrame < 8 && colourTimed() :
+						lane == 1 ? uploadTimed() : lane == 2 ? DhGroundMeshTruth.colourStep() :
+						DhGroundObjectClient.uploadStep();
+				misses = did ? 0 : misses + 1;
 			}
-		}
 		} finally { uploadPressure=false; }
 		// (candidate blocker A: this frame's puts to the GPU at once, a row of blocks an upload; counted with the colours)
 		long f0 = System.nanoTime();
 		long bytes = DhGroundMeshColours.flush();
 		long f1 = System.nanoTime();
+		FRAME_BUDGET.charge(f1 - start);
 		if (bytes > 0) {
 			flushEstimateNs=DhGroundUploadPacer.flushEstimate(flushEstimateNs,f1-f0);
 			flushMaxNs=Math.max(flushMaxNs,f1-f0); if(f1-f0>=4_000_000L) flushSlow++;
@@ -2176,7 +2208,7 @@ public final class DhGroundMesh {
 		long t0 = System.nanoTime();
 		// Reused/stale/empty parts still have CPU costs. Bound their scan.
 		int scans = 0;
-        while (readyScanLeft > 0 && (!uploadPressure || scans == 0 || System.nanoTime() - t0 < 250_000L)
+        while (readyScanLeft > 0 && System.nanoTime() < laneDeadline && (!uploadPressure || scans == 0 || System.nanoTime() - t0 < 250_000L)
                 && (r = READY.poll()) != null) {
             scans++;
 			readyScanLeft--;
@@ -2364,7 +2396,7 @@ public final class DhGroundMesh {
 	private static void near(Vec3 cam) {
 		double sum = 0;
 		int n = 0;
-		for (long k : wanted) {
+		for (long k : ringPlan.keys()) {
 			int t = DhGroundTile.keyTier(k);
 			if (Math.max(Math.abs(DhGroundTile.centre(t, DhGroundTile.keyX(k)) - cam.x), Math.abs(DhGroundTile.centre(t, DhGroundTile.keyZ(k)) - cam.z)) > 1000) continue;
 			int up = -1;
@@ -2453,7 +2485,7 @@ public final class DhGroundMesh {
 		wanted = new LongOpenHashSet();
 		split = new LongOpenHashSet();
 		BASE.clear();
-		ringKeys = null; ringReuseHits = 0; prunePending = true;
+		RINGS.invalidate(); ringPlan = null; ringReuseHits = 0; ringCells = 0; prunePending = true;
 		colourDemand=new DhGroundColourDemand(Set.of(),Set.of()); cancelledColours=0;
 		drawn = new HashSet<>();
 		EVER_ASKED.clear();
@@ -2464,6 +2496,8 @@ public final class DhGroundMesh {
 		DhGroundMeshTruth.forget();
 		groundless = false;
 		worldAsked = worldAnswered = 0;
+		FRAME_BUDGET.reset();
+		askDue = false;
 		lastCam = null;
 		wayX = wayZ = 0;
 		NEAR_BACKFILL.reset();

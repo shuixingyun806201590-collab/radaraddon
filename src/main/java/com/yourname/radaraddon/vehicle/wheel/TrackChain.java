@@ -175,26 +175,40 @@ public final class TrackChain {
 	// The renderer alternates previous/current immutable loops. Never key live arrays by identity.
 	private Shape recent, previous;
 	private static final class Shape {
-		final TrackLoop loop;
-		final WheelKind kind;
-		final double[] us;
-		final boolean[] fender;
-		final int dyF,dzF,dyR,dzR,drop,count;
-		final double liftF,liftR;
-		final double[][] wh,lim,curve;
-		final double[] base,envelope,wave;
+		TrackLoop loop;
+		WheelKind kind;
+		double[] us;
+		boolean[] fender;
+		int dyF,dzF,dyR,dzR,drop,count,steps;
+		double liftF,liftR;
+		double[][] wh,lim,curve;
+		double[] base,envelope,wave;
+		final double[] point=new double[4], first=new double[4], second=new double[4], pinA=new double[2], pinB=new double[2];
 		double lastSag=Double.NaN, lastAmp, lastPhase;
 
-		Shape(TrackLoop loop, WheelKind kind, double[] us, int dyF, int dzF, int dyR, int dzR, double liftF, double liftR,
+		// Rebuild the least recently used endpoint in place. Capacity is not the active sample count.
+		void rebuild(TrackLoop loop, WheelKind kind, double[] us, int dyF, int dzF, int dyR, int dzR, double liftF, double liftR,
 				boolean[] fender, int drop, int count, double fenderY, double half, double top, double step) {
-			this.loop=loop; this.kind=kind; this.us=us.clone(); this.fender=fender==null?null:fender.clone();
+			this.loop=loop; this.kind=kind;
+			if (this.us == null || this.us.length != us.length) this.us = new double[us.length];
+			System.arraycopy(us,0,this.us,0,us.length);
+			if (fender == null) this.fender = null;
+			else {
+				if (this.fender == null || this.fender.length != fender.length) this.fender = new boolean[fender.length];
+				System.arraycopy(fender,0,this.fender,0,fender.length);
+			}
 			this.dyF=dyF; this.dzF=dzF; this.dyR=dyR; this.dzR=dzR; this.drop=drop; this.count=count;
 			this.liftF=liftF; this.liftR=liftR;
-			wh=wheels(kind,us,dyF,dzF,dyR,dzR,liftF,liftR);
-			int m=Math.max(2,(int)Math.ceil(top/GRID));
-			curve=new double[3][m+1];
-			base=new double[m+1]; envelope=new double[m+1]; wave=new double[m+1];
-			lim=limits(loop,wh,fender,fenderY,us.length,half,top,step/2.0+SHOE_HALF,step,this);
+			wh=wheels(kind,us,dyF,dzF,dyR,dzR,liftF,liftR,wh);
+			steps=Math.max(2,(int)Math.ceil(top/GRID));
+			if (base == null || base.length <= steps) {
+				int size = steps + 16;
+				curve=new double[3][size];
+				base=new double[size]; envelope=new double[size]; wave=new double[size];
+				lim=new double[2][size];
+			}
+			lastSag=Double.NaN;
+			limits(loop,wh,fender,fenderY,us.length,half,top,step/2.0+SHOE_HALF,step,this);
 		}
 
 		boolean matches(TrackLoop l, WheelKind k, double[] u, int a, int b, int c, int d, double lf, double lr,
@@ -218,15 +232,17 @@ public final class TrackChain {
 		Shape shape=owner==null ? null : owner.recent;
 		if (shape==null || !shape.matches(loop,kind,us,dyF,dzF,dyR,dzR,liftF,liftR,fender,drop,count)) {
 			shape=owner==null ? null : owner.previous;
-			if (shape==null || !shape.matches(loop,kind,us,dyF,dzF,dyR,dzR,liftF,liftR,fender,drop,count))
-				shape=new Shape(loop,kind,us,dyF,dzF,dyR,dzR,liftF,liftR,fender,drop,count,fenderY,half,top,step);
+			if (shape==null || !shape.matches(loop,kind,us,dyF,dzF,dyR,dzR,liftF,liftR,fender,drop,count)) {
+				if (shape==null) shape=new Shape();
+				shape.rebuild(loop,kind,us,dyF,dzF,dyR,dzR,liftF,liftR,fender,drop,count,fenderY,half,top,step);
+			}
 			if (owner!=null) { owner.previous=owner.recent; owner.recent=shape; }
 		}
 		double[][] wh=shape.wh;
 		double[][] run=run(shape,sag,amp,phase);
 		double ref = loop.ref(-8.0 * (n - 1));
 		double d16 = Double.isFinite(distance) ? distance * 16.0 : 0.0;
-		double[] pt = new double[4], b1 = new double[4], b2 = new double[4], q1 = new double[2], q2 = new double[2];
+		double[] pt = shape.point, b1 = shape.first, b2 = shape.second, q1 = shape.pinA, q2 = shape.pinB;
 		int moved = 0;
 		for (int k = 0; k < count && k < ys.length; k++) {
 			// 同 TrackLoop.links 的弧长：只动上段
@@ -238,8 +254,8 @@ public final class TrackChain {
 			// 刚性板挂在两头的销上：两销各落到下垂后的上段上，板心跟两销中点一起挪、朝向按两销连线（相邻板共用销，链条不断开）
 			loop.point(s - step / 2.0, b1);
 			loop.point(s + step / 2.0, b2);
-			pin(run, wrap(s - step / 2.0, loop.length) - loop.bottom, top, b1, q1);
-			pin(run, wrap(s + step / 2.0, loop.length) - loop.bottom, top, b2, q2);
+			pin(run, shape.steps, wrap(s - step / 2.0, loop.length) - loop.bottom, top, b1, q1);
+			pin(run, shape.steps, wrap(s + step / 2.0, loop.length) - loop.bottom, top, b2, q2);
 			if (q1[0] == b1[0] && q1[1] == b1[1] && q2[0] == b2[0] && q2[1] == b2[1]) continue;
 			double cz = q2[1] - q1[1], cy = q2[0] - q1[0];
 			double ln = Math.sqrt(cz * cz + cy * cy);
@@ -285,11 +301,13 @@ public final class TrackChain {
 	 * 跨在端轮弧上的那块板不被拧进轮子；再取斜率 {@link #SLOPE} 的包络（离顶住的地方每 px 最多多挪 SLOPE px：链条板间转角有限，
 	 * 不会在凸起的负重轮边一下掉下去 / 在挡泥板边上一下翘起来）。
 	 */
-	private static double[][] limits(TrackLoop loop, double[][] wh, boolean[] fender, double fenderY, int n, double half, double top, double reach,
+	private static void limits(TrackLoop loop, double[][] wh, boolean[] fender, double fenderY, int n, double half, double top, double reach,
 			double hold, Shape shape) {
-		int m = shape.base.length-1;
+		int m = shape.steps;
 		double dx = top / m, ds = SLOPE * dx;
-		double[] hi = new double[m + 1], lo = new double[m + 1], pt = new double[4];
+		double[] hi = shape.lim[0], lo = shape.lim[1], pt = shape.point;
+		Arrays.fill(hi, 0, m+1, 0.0);
+		Arrays.fill(lo, 0, m+1, 0.0);
 		for (int i = 0; i <= m; i++) {
 			double x=i*dx;
 			loop.point(loop.bottom+x,pt);
@@ -311,7 +329,6 @@ public final class TrackChain {
 			hi[i] = Math.min(hi[i], hi[i + 1] + ds);
 			lo[i] = Math.max(lo[i], lo[i + 1] - ds);
 		}
-		return new double[][]{hi, lo};
 	}
 
 	/**
@@ -322,7 +339,7 @@ public final class TrackChain {
 		if (shape.lastSag==sag && shape.lastAmp==amp && (amp==0 || shape.lastPhase==phase)) return shape.curve;
 		double[][] lim=shape.lim;
 		double[] gz=shape.curve[0],gy=shape.curve[1],gc=shape.curve[2];
-		int m=gz.length-1;
+		int m=shape.steps;
 		for (int i=0;i<=m;i++) {
 			double raw=i==0 || i==m ? 0.0 : shape.envelope[i]*(sag+amp*Math.sin(shape.wave[i]-phase));
 			gy[i]=shape.base[i]-Math.max(lim[1][i],Math.min(lim[0][i],raw));
@@ -336,12 +353,11 @@ public final class TrackChain {
 	 * 原上段弧长 x 处的销（原位置 base = {y, z, …}）落到下垂后的上段上 → out = {y, z}：按弧长比例（x / L × 新上段长）取点，上段整体等比
 	 * 伸长（下垂 / 抖多出来的长度均摊到每一节，不在陡处把某一节拉开）；上段外不动。
 	 */
-	private static void pin(double[][] run, double x, double top, double[] base, double[] out) {
+	private static void pin(double[][] run, int m, double x, double top, double[] base, double[] out) {
 		out[0] = base[0];
 		out[1] = base[1];
 		if (!(x > 0.0) || !(x < top)) return;
 		double[] gz = run[0], gy = run[1], gc = run[2];
-		int m = gc.length - 1;
 		double c = x / top * gc[m];
 		int lo = 0, hi = m;
 		while (hi - lo > 1) {
@@ -379,8 +395,14 @@ public final class TrackChain {
 	 * 按 {@link TrackPose#roadRadius}；诱导轮轮缘 / 主动轮齿尖按 {@link TrackPose#endWheelR}（位置同 {@link TrackLoop#of} 的端轮）。
 	 */
 	static double[][] wheels(WheelKind kind, double[] us, int dyF, int dzF, int dyR, int dzR, double liftF, double liftR) {
+		return wheels(kind,us,dyF,dzF,dyR,dzR,liftF,liftR,null);
+	}
+
+	private static double[][] wheels(WheelKind kind, double[] us, int dyF, int dzF, int dyR, int dzR, double liftF, double liftR, double[][] wh) {
 		int n = us.length;
-		double[][] wh = new double[3][n + 2];
+		boolean a = TrackPose.endRoad(kind, true, dyF, dzF), b = TrackPose.endRoad(kind, false, dyR, dzR);
+		int total = n < 2 ? 2 + (n == 1 && (a || b) ? 1 : 0) : n + (a ? 1 : 0) + (b ? 1 : 0);
+		if (wh == null || wh[0].length != total) wh = new double[3][total];
 		int k = 0;
 		double rr = TrackPose.roadRadius(kind) * 16.0;
 		for (int i = 0; i < n; i++) {
@@ -396,7 +418,6 @@ public final class TrackChain {
 		wh[0][k] = dzR;
 		wh[1][k] = TrackPose.sprocketY(kind) + dyR + liftR;
 		wh[2][k++] = TrackPose.endWheelR(kind, false);
-		for (int r = 0; r < 3; r++) wh[r] = Arrays.copyOf(wh[r], k);
 		return wh;
 	}
 

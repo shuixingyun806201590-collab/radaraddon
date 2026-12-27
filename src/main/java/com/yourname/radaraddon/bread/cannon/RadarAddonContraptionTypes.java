@@ -19,6 +19,9 @@ public final class RadarAddonContraptionTypes {
 	public static final ContraptionType MOUNTED_FAR_ROCKET_LAUNCHER = ContraptionType.register(
 			new ResourceLocation("radaraddon", "mounted_far_rocket_launcher").toString(),
 			MountedFarRocketContraption::new);
+	public static final ContraptionType MOUNTED_QUAD = ContraptionType.register(
+			new ResourceLocation("radaraddon", "mounted_quad_frame").toString(),
+			com.yourname.radaraddon.quad.MountedQuadContraption::new);
 	public static final ContraptionType MOUNTED_ORDINANCE = ContraptionType.register(
 			new ResourceLocation("radaraddon", "mounted_ordinance").toString(),
 			MountedOrdinanceContraption::new);
