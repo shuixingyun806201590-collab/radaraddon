@@ -493,7 +493,7 @@ def damage_checks():
     check(re.search(r"PLATE_TOUGH = 2\.0, WHEEL_TOUGH = 3\.0", gd) and "THROW_AFTER = 3.0" in gd
           and "TrackDamage.flags(state, sprocketDead, wheelHp(i), false)" in gd,
           "耐打倍数（板 ÷2、轮 ÷3）、断带走 3 m 甩掉、物理标志同 TrackDamage.flags")
-    check("protected int trackFlags() {\n\t\treturn giantFlags;" in rb and "rb.setGiantFlags(damage.roadFlags(l, i));" in sp,
+    check("protected int trackFlags() {\n\t\treturn sprocket == null || front == null || sprocketBe() == null ? WheelCommand.TRACK_NO_DRIVE : giantFlags;" in rb and "rb.setGiantFlags(damage.roadFlags(l, i));" in sp,
           "负重轮的物理损伤标志由主块推下来（trackFlags 覆盖）")
     check("dmg / GiantDamage.PLATE_TOUGH" in sp and "dmg / GiantDamage.WHEEL_TOUGH" in sp and "SAME_SHOT_PX" in sp
           and "GiantThrownTrackEntity.create(" in sp and "TrackBlockEntity.SPLICE_SECONDS" in sp,

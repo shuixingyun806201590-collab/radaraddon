@@ -3,6 +3,11 @@ package com.yourname.radaraddon.client;
 import com.google.gson.JsonParser;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.yourname.radaraddon.vehicle.wheel.GiantDamage;
+import com.yourname.radaraddon.vehicle.wheel.GiantKind;
+import com.yourname.radaraddon.vehicle.wheel.TrackLoop;
+import net.minecraft.nbt.NbtIo;
+import net.minecraft.nbt.Tag;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import org.joml.Matrix3f;
@@ -79,9 +84,51 @@ public final class GiantBoxChecks implements VertexConsumer {
 		check(fast.at == j && j > 0 && j < at);
 	}
 
+	// Count each authored root once, including both belts. Read the actual rest loop
+	// so that a blueprint or wheel geometry change cannot leave a stale byte budget.
+	private static int[] counts() throws Exception {
+		var blueprint = NbtIo.readCompressed(
+				Path.of("src/main/resources/data/radaraddon/ground_blueprints/n1000.nbt").toFile());
+		var palette = blueprint.getList("palette", Tag.TAG_COMPOUND);
+		var blocks = blueprint.getList("blocks", Tag.TAG_COMPOUND);
+		var rows = new java.util.TreeMap<Integer, java.util.TreeMap<Integer, double[]>>();
+		int[] counts = new int[6];
+		for (int i = 0; i < blocks.size(); i++) {
+			var b = blocks.getCompound(i);
+			var state = palette.getCompound(b.getInt("state"));
+			var properties = state.getCompound("Properties");
+			String name = state.getString("Name");
+			if (!name.startsWith("radaraddon:track_giant_") || !"0".equals(properties.getString("part"))) continue;
+			check("east".equals(properties.getString("facing")));
+			GiantKind k = switch (name) {
+				case "radaraddon:track_giant_road" -> { counts[0]++; yield GiantKind.ROAD; }
+				case "radaraddon:track_giant_suspension" -> { counts[1]++; counts[2]++; yield GiantKind.SUSP; }
+				case "radaraddon:track_giant_sprocket" -> { counts[4]++; yield GiantKind.SPROCKET; }
+				case "radaraddon:track_giant_idler" -> { counts[5]++; yield GiantKind.IDLER; }
+				default -> throw new AssertionError(name);
+			};
+			if (k == GiantKind.SUSP) continue;
+			var pos = b.getList("pos", Tag.TAG_INT);
+			rows.computeIfAbsent(pos.getInt(2), key -> new java.util.TreeMap<>()).put(pos.getInt(0),
+					new double[]{16 * pos.getInt(0) + 8 * k.along, 16 * pos.getInt(1) + 8 * k.up, k.beltR()});
+		}
+		check(rows.size() == 2);
+		for (var row : rows.values()) {
+			double[] z = new double[row.size()], y = new double[row.size()], r = new double[row.size()];
+			int index = 0;
+			for (var center : row.values()) {
+				z[index] = center[0];
+				y[index] = center[1];
+				r[index++] = center[2];
+			}
+			counts[3] += GiantDamage.plateCount(TrackLoop.ofCircles(z, y, r).length);
+		}
+		return counts;
+	}
+
 	public static void main(String[] args) throws Exception {
 		String[] names = {"road", "susp", "susp_rod", "pad", "sprocket", "idler"};
-		int[] counts = {20, 20, 20, 220, 2, 2};
+		int[] counts = counts();
 		final int views = 80;
 		int[] totals = new int[views];
 		int original = 0;
