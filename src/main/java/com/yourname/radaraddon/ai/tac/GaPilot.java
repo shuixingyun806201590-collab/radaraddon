@@ -56,6 +56,7 @@ public final class GaPilot {
 	/** GaRoster loadout (GaFlight.family), and this aircraft's place in a formation (GF-1: GaDriver fills it every tick; inRun / joinedPass are its own). */
 	final int loadout;
 	final GaWing flight = new GaWing();
+	final GaStrikeReceipt strikeReceipt = new GaStrikeReceipt();
 	/** Wingman: its lead's target (the formation attacks one target, each on its lane), or null. */
 	GaTarget leadTarget;
 	final GaMemory memory = new GaMemory();
@@ -134,6 +135,9 @@ public final class GaPilot {
 	public GaMode mode() { return memory.mode; }
 	public int leaderPass() { return flight.role == GaWing.WING ? flight.joinedPass : memory.passes; }
 	public long strikeTarget() { return target == null ? 0 : target.shipId; }
+
+	/** Only successful spawns aimed at this pass's target. AGM may engage a different hull. */
+	private long groundShots() { return gunRounds + rockets + heavyShots + bombShots + jdamShots; }
 
 	GaPilot(long shipId, int loadout) {
 		this.shipId = shipId;
@@ -256,6 +260,9 @@ public final class GaPilot {
 		p.nvel = tp.nvel;
 		p.nearGap = tp.nearGap;
 		GaMode was = memory.mode, wasPhase = memory.phase;
+		// JDAM advances the leader's pass inside plan(), before the bomb admission.
+		int firingPass = leaderPass();
+		long previousShots = groundShots();
 		GaCommand c = GaFlight.plan(p, memory, flight);
 		// JH-2: one round back every GaAgmStock.every() s in the effective egress/orbit command (before: all 8 only after 30 s with no target at all)
 		if (!jdam && !bomb && !nuke && agm.tick(memory.phase, c.mode, 1 / 20.0))
@@ -348,6 +355,7 @@ public final class GaPilot {
 			flares++;
 		}
 		lastCmd = c;
+		if (flight.size == 2 && groundShots() != previousShots) GaStrikeReceipt.fired(l, this, firingPass);
 	}
 
 	/**

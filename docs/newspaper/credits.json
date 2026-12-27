@@ -1,0 +1,394 @@
+[
+  {
+    "id": 1,
+    "title": "普洛耶什蒂炼油厂上空",
+    "original_title": "Operation Tidal Wave in 1943.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Operation_Tidal_Wave_in_1943.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/d/db/Operation_Tidal_Wave_in_1943.jpg",
+    "author": "44th Bomb Group Photograph Collection",
+    "date": "1943-08-01",
+    "license": "Public Domain",
+    "rights": "美国陆军军事史中心提供的战时照片，Commons 在许可栏明确标为公有领域。本照片不属于该声明排除的军徽、勋章等图样。",
+    "license_url": "https://commons.wikimedia.org/wiki/File:Operation_Tidal_Wave_in_1943.jpg#Summary",
+    "file": "01.jpg",
+    "sha256": "3d58ed8e704e09f91bab15a6237989be80d3eabf5ee11314f900ce08112cc3bc",
+    "label": "REFINERY RAID",
+    "center": [
+      0.5,
+      0.09
+    ]
+  },
+  {
+    "id": 2,
+    "title": "比基尼环礁核试验远景",
+    "original_title": "80-G-396226 Operation Crossroads, 1946 (Able)",
+    "source": "https://www.history.navy.mil/our-collections/photography/numerical-list-of-images/nhhc-series/nh-series/80-G-396000/80-G-396226.html",
+    "image": "https://www.history.navy.mil/content/history/nhhc/our-collections/photography/numerical-list-of-images/nhhc-series/nh-series/80-G-396000/80-G-396226/_jcr_content/mediaitem/image.img.jpg/1439269054430.jpg",
+    "author": "U.S. Navy, 80-G-396226, NARA 520713",
+    "date": "1946-07-01",
+    "license": "Public Domain",
+    "rights": "美国海军公务摄影，标为美国联邦政府公有领域作品。取海军历史与遗产司令部原片，裁去印相白边。",
+    "license_url": "https://commons.wikimedia.org/wiki/File:Able_nuclear_test_at_Bikini_atoll_1946.jpg#Licensing",
+    "file": "02.jpg",
+    "sha256": "534fe7f6c8647e066e6c50d487954f800c028fc5d371b9776c3a16cb352ad9e9",
+    "label": "BIKINI ATOLL",
+    "center": [
+      0.73,
+      0.5
+    ],
+    "crop": [
+      0.039,
+      0.13,
+      0.947,
+      0.731
+    ]
+  },
+  {
+    "id": 3,
+    "title": "远程雷达天线阵列",
+    "original_title": "AN-FPS-24 Radar.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:AN-FPS-24_Radar.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/e/e7/AN-FPS-24_Radar.jpg",
+    "author": "United States Air Force",
+    "date": "1950s",
+    "license": "Public Domain",
+    "rights": "美国空军人员执行公务时拍摄的 AN/FPS-24 雷达照片。Commons 明确标为美国联邦政府作品，在美国属公有领域。",
+    "license_url": "https://commons.wikimedia.org/wiki/File:AN-FPS-24_Radar.jpg#Licensing",
+    "file": "03.jpg",
+    "sha256": "c75b16d502bb1aab1a555ec578ba9963fe38dfd731a2541be7c0edcdb4a1f60c",
+    "label": "RADAR ARRAY",
+    "center": [
+      0.5,
+      0
+    ]
+  },
+  {
+    "id": 4,
+    "title": "S50 低机位实拍",
+    "original_title": "S50 / ascent / frame 40",
+    "author": "海猴 · 游戏内导演机位",
+    "date": "2026-12-27",
+    "source": "director1227/run-promov3w/game/config/radaraddon/director/exports/take_20261227_144919678_96897d_v3/run_13937330993618383444/shot_001/000040.png",
+    "license": "Project gameplay capture",
+    "rights": "海猴自有模组实机无 HUD 机位原始帧，仅作本项目配图，非历史照片，未声明为公有领域。",
+    "image": "04.png",
+    "center": [
+      0.5,
+      0.51
+    ],
+    "file": "04.png",
+    "sha256": "c60b71744278de7b386126f17385780c67b485c799a59d736802c62964a5c4b4",
+    "label": "S50"
+  },
+  {
+    "id": 5,
+    "title": "N1000 履带近景",
+    "original_title": "N1000 / tracks / frame 2",
+    "author": "海猴 · 游戏内导演机位",
+    "date": "2026-12-27",
+    "source": "director1227/run-promov3t/game/config/radaraddon/director/exports/take_20261227_143019520_70593b_v3/run_15869555161238471168/shot_001/000002.png",
+    "license": "Project gameplay capture",
+    "rights": "海猴自有模组实机无 HUD 机位原始帧，仅作本项目配图，非历史照片，未声明为公有领域。",
+    "image": "05.png",
+    "center": [
+      0.83,
+      0.5
+    ],
+    "file": "05.png",
+    "sha256": "6fd8745ea77af7722425c273ef819873b8925e577b9386936b63848c70fb16ae",
+    "label": "N1000"
+  },
+  {
+    "id": 6,
+    "title": "凡尔登战壕里的步兵",
+    "original_title": "American soldiers in trenches, France, 1918- USASC -23056 (near Verdun) LCCN2007683016.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:American_soldiers_in_trenches,_France,_1918-_USASC_-23056_(near_Verdun)_LCCN2007683016.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/0/03/American_soldiers_in_trenches%2C_France%2C_1918-_USASC_-23056_%28near_Verdun%29_LCCN2007683016.jpg",
+    "author": "Library of Congress, Prints and Photographs Division (USASC #23056)",
+    "date": "1918",
+    "license": "Public Domain",
+    "rights": "美国国会图书馆藏，编号 LCCN 2007683016。Commons 明确标为公有领域，照片已于 1931 年前在美国出版或登记，且原属国的著作权保护期已届满。",
+    "license_url": "https://commons.wikimedia.org/wiki/File:American_soldiers_in_trenches,_France,_1918-_USASC_-23056_(near_Verdun)_LCCN2007683016.jpg#Licensing",
+    "file": "06.jpg",
+    "sha256": "1c072026650c2121ea6d489a9b7bafe74e37c90af642c4d409f102be96c05c59",
+    "label": "INFANTRY TRENCH",
+    "center": [
+      0.5,
+      0.57
+    ]
+  },
+  {
+    "id": 7,
+    "title": "关塔那摩湾的舰队锚地",
+    "original_title": "US fleet at Guantanamo Bay 1927.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:US_fleet_at_Guantanamo_Bay_1927.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/0/00/US_fleet_at_Guantanamo_Bay_1927.jpg",
+    "author": "U.S. Navy (National Museum of Naval Aviation, 2003.001.323)",
+    "date": "1927",
+    "license": "Public Domain",
+    "rights": "美国海军执行公务时拍摄的冬季演习锚地照片。Commons 明确标为美国联邦政府作品，在美国属公有领域。",
+    "license_url": "https://commons.wikimedia.org/wiki/File:US_fleet_at_Guantanamo_Bay_1927.jpg#Licensing",
+    "file": "07.jpg",
+    "sha256": "5a04a4f7c7b03b7bb3ba18da0596c042791b8f80fb1fd319d0e6f3b05d5482d2",
+    "label": "FLEET AT ANCHOR",
+    "center": [
+      0.5,
+      0.57
+    ]
+  },
+  {
+    "id": 8,
+    "title": "中弹起火的富兰克林号",
+    "original_title": "USS Franklin (CV-13) burning and listing in March 1945.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:USS_Franklin_(CV-13)_burning_and_listing_in_March_1945.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/8/83/USS_Franklin_%28CV-13%29_burning_and_listing_in_March_1945.jpg",
+    "author": "U.S. Navy (National Museum of Naval Aviation, 1996.488.246.009)",
+    "date": "1945-03-19",
+    "license": "Public Domain",
+    "rights": "美国海军执行公务时拍摄的富兰克林号航空母舰中弹照片。Commons 明确标为美国联邦政府作品，在美国属公有领域。",
+    "license_url": "https://commons.wikimedia.org/wiki/File:USS_Franklin_(CV-13)_burning_and_listing_in_March_1945.jpg#Licensing",
+    "file": "08.jpg",
+    "sha256": "96d3710b5f6fcef4253f8e2242f3794e4c2c8dd34dd34c830be5d2ac00c1bd8e",
+    "label": "USS FRANKLIN",
+    "center": [
+      0.05,
+      0.5
+    ]
+  },
+  {
+    "id": 9,
+    "title": "预警机雷达值班",
+    "original_title": "Radar operators in EC-121K during Atlantic Barrier flight c1961",
+    "source": "https://commons.wikimedia.org/wiki/File:Radar_operators_in_EC-121K_during_Atlantic_Barrier_flight_c1961.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/1/1c/Radar_operators_in_EC-121K_during_Atlantic_Barrier_flight_c1961.jpg",
+    "author": "U.S. Navy",
+    "date": "约 1961 年",
+    "license": "Public Domain",
+    "rights": "美国海军《All Hands》1961 年 4 月刊封面，档案页注明为美国国防部雇员公务摄影，属美国联邦政府公有领域作品。",
+    "license_url": "https://commons.wikimedia.org/wiki/File:Radar_operators_in_EC-121K_during_Atlantic_Barrier_flight_c1961.jpg#Licensing",
+    "file": "09.jpg",
+    "sha256": "34d30b3d43d85d6674a9844482a23cd651b8d4ff285bf9bdf2e37f71f8f268c8",
+    "label": "RADAR WATCH",
+    "center": [
+      0.5,
+      0.72
+    ]
+  },
+  {
+    "id": 10,
+    "title": "直布罗陀防空探照灯",
+    "original_title": "Searchlights pierce the night sky during an air-raid practice on Gibraltar, 20 November 1942. GM1852",
+    "source": "https://commons.wikimedia.org/wiki/File:Searchlights_pierce_the_night_sky_during_an_air-raid_practice_on_Gibraltar,_20_November_1942._GM1852.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/8/83/Searchlights_pierce_the_night_sky_during_an_air-raid_practice_on_Gibraltar%2C_20_November_1942._GM1852.jpg",
+    "author": "Lt. G. W. Dallinson, War Office",
+    "date": "1942-11-20",
+    "license": "Public Domain",
+    "rights": "英国陆军部公务摄影，帝国战争博物馆档号 GM 1852。摄于 1957 年 6 月 1 日前，王室版权已届满。Commons 标为 PD-scan / PD-UKGov。",
+    "license_url": "https://commons.wikimedia.org/wiki/File:Searchlights_pierce_the_night_sky_during_an_air-raid_practice_on_Gibraltar,_20_November_1942._GM1852.jpg#Licensing",
+    "file": "10.jpg",
+    "sha256": "6c89f47dff34a0a86551dd1d97d32ed2508ec0bf44ce4c359bd4ade056839828",
+    "label": "SEARCHLIGHTS"
+  },
+  {
+    "id": 11,
+    "title": "B-17G 高空投弹",
+    "original_title": "Boeing B-17G 2 BG dropping bombs",
+    "source": "https://commons.wikimedia.org/wiki/File:Boeing_B-17G_2_BG_dropping_bombs.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/7/73/Boeing_B-17G_2_BG_dropping_bombs.jpg",
+    "author": "United States Army Air Forces",
+    "date": "1944",
+    "license": "Public Domain",
+    "rights": "美国陆军航空队公务摄影，空军博物馆照片编号 050610-F-1234P-011。Commons 认定为美国联邦政府公务作品，在美国属于公有领域。",
+    "license_url": "https://commons.wikimedia.org/wiki/File:Boeing_B-17G_2_BG_dropping_bombs.jpg#Licensing",
+    "file": "11.jpg",
+    "sha256": "ee0b5a19b10adea29f2f37381e1ce0ff564e213c79cead6ceed010ea78bc399c",
+    "label": "B-17G BOMB RUN",
+    "center": [
+      0.5,
+      0.45
+    ]
+  },
+  {
+    "id": 12,
+    "title": "西线沙袋掩体",
+    "original_title": "The British Army on the Western Front, 1914-1918 Q4648",
+    "source": "https://commons.wikimedia.org/wiki/File:The_British_Army_on_the_Western_Front,_1914-1918_Q4648.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/1/1f/The_British_Army_on_the_Western_Front%2C_1914-1918_Q4648.jpg",
+    "author": "John Warwick Brooke",
+    "date": "1917-01",
+    "license": "Public Domain",
+    "rights": "英国政府一战官方摄影，帝国战争博物馆档号 Q 4648。摄于 1957 年 6 月 1 日前，王室版权已届满。Commons 标为 PD-scan / PD-UKGov。",
+    "license_url": "https://commons.wikimedia.org/wiki/File:The_British_Army_on_the_Western_Front,_1914-1918_Q4648.jpg#Licensing",
+    "file": "12.jpg",
+    "sha256": "f9a7eafa2040372dc15a7e2588214fa2fc2b76b71d9d884a697fbcc226dea38c",
+    "label": "SANDBAG POST",
+    "center": [
+      0.5,
+      0.64
+    ]
+  },
+  {
+    "id": 13,
+    "title": "纽约时报收报室",
+    "original_title": "Wire room of the New York Times newspaper.8d22709v",
+    "source": "https://commons.wikimedia.org/wiki/File:Wire_room_of_the_New_York_Times_newspaper.8d22709v.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/b/be/Wire_room_of_the_New_York_Times_newspaper.8d22709v.jpg",
+    "author": "Marjory Collins",
+    "date": "1942-09",
+    "license": "Public Domain",
+    "rights": "美国国会图书馆底片 LC-USW3-009058-E。Commons 明确标为美国农业安全局或战争信息办公室国内摄影部门雇员公务作品，在美国属于公有领域。",
+    "license_url": "https://commons.wikimedia.org/wiki/File:Wire_room_of_the_New_York_Times_newspaper.8d22709v.jpg#Licensing",
+    "file": "13.jpg",
+    "sha256": "68bb1c3005998cbfa613422dbec4f92688bc3bfcde3067a2de16b0e41c47d4b3",
+    "label": "WIRE ROOM",
+    "center": [
+      0.5,
+      0.56
+    ],
+    "crop": [
+      0.065,
+      0.04,
+      0.948,
+      0.966
+    ]
+  },
+  {
+    "id": 14,
+    "title": "格洛斯特角登陆推演",
+    "original_title": "Douglas MacArthur studying a map of Cape Gloucester",
+    "source": "https://commons.wikimedia.org/wiki/File:Douglas_MacArthur_studying_a_map_of_Cape_Gloucester.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/1/12/Douglas_MacArthur_studying_a_map_of_Cape_Gloucester.jpg",
+    "author": "John S. Day Sr.",
+    "date": "1944（按档案页标注）",
+    "license": "Public Domain",
+    "rights": "美国海军陆战队档案馆藏。Commons 标为美国海军公务摄影，属美国联邦政府公有领域作品。",
+    "license_url": "https://commons.wikimedia.org/wiki/File:Douglas_MacArthur_studying_a_map_of_Cape_Gloucester.jpg#Licensing",
+    "file": "14.jpg",
+    "sha256": "a57749680c36bfcf52b133bd55fa8a9a4205cea7510185db9248e51175308c9b",
+    "label": "MAP BRIEFING",
+    "center": [
+      0.5,
+      0.98
+    ]
+  },
+  {
+    "id": 15,
+    "title": "蒂永维尔铁路补煤场",
+    "original_title": "Coaling yard and trainshed at Thionville, Lorraine, France, in March 1945 (314836940).jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Coaling_yard_and_trainshed_at_Thionville,_Lorraine,_France,_in_March_1945_(314836940).jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/b/b2/Coaling_yard_and_trainshed_at_Thionville%2C_Lorraine%2C_France%2C_in_March_1945_%28314836940%29.jpg",
+    "author": "U.S. Army",
+    "date": "1945-03",
+    "license": "Public Domain",
+    "rights": "美国陆军拍摄的军务照片，Commons 标注 PD-USGov-Military-Army。依据 17 U.S.C. §105。",
+    "license_url": "https://www.law.cornell.edu/uscode/text/17/105",
+    "file": "15.jpg",
+    "sha256": "0a870b5e9ef1f5abe66e69edeb7ce0395cb1c1a17e6ebff824004c988cddbb5f",
+    "label": "RAIL DEPOT",
+    "center": [
+      0.5,
+      0.65
+    ]
+  },
+  {
+    "id": 16,
+    "title": "东京空袭后的航拍",
+    "original_title": "USAAF photo of Tokyo after the 10 March air raid.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:USAAF_photo_of_Tokyo_after_the_10_March_air_raid.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/f/fc/USAAF_photo_of_Tokyo_after_the_10_March_air_raid.jpg",
+    "author": "United States Army Air Forces",
+    "date": "1945-03-10",
+    "license": "Public Domain",
+    "rights": "美国陆军航空军执行公务时拍摄，Commons 标注美国联邦政府作品在美国属公有领域。依据 17 U.S.C. §105。",
+    "license_url": "https://www.law.cornell.edu/uscode/text/17/105",
+    "file": "16.jpg",
+    "sha256": "6ded6e06b1ef2c2a75eb4ce05c9421de994d34abc6d37d35835505b29759beba",
+    "label": "AERIAL SURVEY",
+    "center": [
+      0.5,
+      0.52
+    ]
+  },
+  {
+    "id": 17,
+    "title": "阴云下的长崎废墟",
+    "original_title": "Destruction in Nagasaki, Japan, in September 1945 (02).jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Destruction_in_Nagasaki,_Japan,_in_September_1945_(02).jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/7/73/Destruction_in_Nagasaki%2C_Japan%2C_in_September_1945_%2802%29.jpg",
+    "author": "U.S. Navy",
+    "date": "1945-09",
+    "license": "Public Domain",
+    "rights": "美国海军军务照片，收录于 USS Wichita 舰史册，Commons 标注 PD-USGov-Military-Navy。依据 17 U.S.C. §105。",
+    "license_url": "https://www.law.cornell.edu/uscode/text/17/105",
+    "file": "17.jpg",
+    "sha256": "b91654419ae22fa7b3fc707c6c242d1c387b505f816a3ff10680add3ec78c062",
+    "label": "NAGASAKI RUINS",
+    "center": [
+      0.5,
+      0.68
+    ]
+  },
+  {
+    "id": 18,
+    "title": "雪地里的虎王坦克残骸",
+    "original_title": "Destroyed German Tiger II tank at Moinet, Belgium, 23 January 1945 (111-SC-199473).jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Destroyed_German_Tiger_II_tank_at_Moinet,_Belgium,_23_January_1945_(111-SC-199473).jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/a/a2/Destroyed_German_Tiger_II_tank_at_Moinet%2C_Belgium%2C_23_January_1945_%28111-SC-199473%29.jpg",
+    "author": "U.S. Army Signal Corps, 111-SC-199473",
+    "date": "1945-01-23",
+    "license": "Public Domain",
+    "rights": "美国陆军通信兵团公务摄影，Commons 标注 PD-USGov-Military-Army。依据 17 U.S.C. §105。",
+    "license_url": "https://www.law.cornell.edu/uscode/text/17/105",
+    "file": "18.jpg",
+    "sha256": "672ced183e72480371fb9e38add6bcf0680da42faa1c2b2ed9268123c989da13",
+    "label": "TANK WRECK",
+    "center": [
+      0.5,
+      0.45
+    ]
+  },
+  {
+    "id": 19,
+    "title": "硫黄岛野战通信兵",
+    "original_title": "Iwo Jima----Radio operator on Iwo Jima. (49482770697).jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Iwo_Jima----Radio_operator_on_Iwo_Jima._(49482770697).jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/8/89/Iwo_Jima----Radio_operator_on_Iwo_Jima._%2849482770697%29.jpg",
+    "author": "Mulstay, Signal Corps Archive, 127-GR-91-112491",
+    "date": "1945",
+    "license": "Public Domain",
+    "rights": "美国军方档案照，Commons 标注 PD-USGov-Military-Army。依据 17 U.S.C. §105。",
+    "license_url": "https://www.law.cornell.edu/uscode/text/17/105",
+    "file": "19.jpg",
+    "sha256": "7648bac3b45ea6db9dc4c2fd1093a0c609a1b668970ae93f6b942341e374218f",
+    "label": "FIELD RADIO",
+    "center": [
+      0.5,
+      0.32
+    ],
+    "crop": [
+      0.058,
+      0.045,
+      0.933,
+      0.91
+    ]
+  },
+  {
+    "id": 20,
+    "title": "驶向法兰克福的装甲纵队",
+    "original_title": "2346957 Tanks of the 11th Armored Division, Third U.S. Army, advance along the Autobahn near Frankfurt, Germany, March 31, 1945.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:2346957_Tanks_of_the_11th_Armored_Division,_Third_U.S._Army,_advance_along_the_Autobahn_near_Frankfurt,_Germany,_March_31,_1945.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/c/c7/2346957_Tanks_of_the_11th_Armored_Division%2C_Third_U.S._Army%2C_advance_along_the_Autobahn_near_Frankfurt%2C_Germany%2C_March_31%2C_1945.jpg",
+    "author": "U.S. Army Central, Sgt. 1st Class Luke Graziani (DVIDS credit)",
+    "date": "1945-03-31",
+    "license": "Public Domain",
+    "rights": "美国陆军公务照片，DVIDS 档案 2346957 明示 PUBLIC DOMAIN，Commons 同列 PD-USGov-Military-Army。依据 17 U.S.C. §105。",
+    "license_url": "https://www.dvidshub.net/image/2346957/third-army-advance-across-germany",
+    "file": "20.jpg",
+    "sha256": "5c2a2121d7c6a801eea0e8f7bddd6a82feec0aae095543d1e794efcd651e201f",
+    "label": "ARMORED COLUMN",
+    "center": [
+      0.5,
+      0.45
+    ]
+  }
+]

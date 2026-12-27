@@ -30,6 +30,7 @@ public final class CampaignCookoff {
         if(u==null||!launcher(u.kind)||u.pos==null)return;
         Vec3 c=u.pos.add(0,u.kind.dy/2,0);RandomSource r=l.random;long now=l.getGameTime();
         WeaponSpectacle.visualOnly(l,c.x,c.y,c.z,WeaponSpectacle.LARGE,u.kind==CampaignKind.ASM?MAIN_ASM:CampaignVehicles.vehicle(u.kind)?MAIN_VEHICLE:MAIN_PAC);
+        DispatchLoss.campaignCookoff(l,u,c);
         int n=MIN+r.nextInt(MAX-MIN+1);
         for(int i=0;i<n&&PENDING.size()<CAP;i++)
             PENDING.add(new Burst(l,now+8+r.nextInt(SPREAD),c.x+(r.nextDouble()-.5)*u.kind.dx,c.y+r.nextDouble()*u.kind.dy,c.z+(r.nextDouble()-.5)*u.kind.dz,

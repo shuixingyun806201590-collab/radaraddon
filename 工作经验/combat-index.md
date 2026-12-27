@@ -44,6 +44,8 @@
 
 ## 战役、电台与 AI
 
+- [第七频道后方日报、战果去重与旧报还原](lessons/2026-12-27-rear-daily.md)
+
 - `TAOV假驾驶员 多AI FPS 客户端遍历 seenBy`→[假驾驶员客户端工作裁剪](lessons/ai-fake-player-client-work.md)
 - `召唤AI 天气channel空指针 FakePlayer`→[假玩家发包保护](lessons/weather-fake-player-channel.md)
 - [战壕接驳与损毁](lessons/front-sites.md) · 战役身份/增援/回收→[领奖](lessons/campaign-identity.md)；`支线战区炸不掉`→[战区开关](lessons/campaign-zone-strike-off.md)；`TAOV删战役机 一船两单位`→[互不删](lessons/taov-campaign-separation.md)/[船主](lessons/campaign-hull-owner.md)；`工业维`→[维度](lessons/campaign-dimension.md)；`核弹锁节点、核爆灰区、重武器与防毒面具`→[3小时](lessons/campaign-nuke-lock.md)；岸舰RWR→[链路](lessons/campaign-asm-chain.md)；`来袭`→[CZ3](lessons/cz3-herald.md)

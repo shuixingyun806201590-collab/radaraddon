@@ -1,6 +1,8 @@
 package com.yourname.radaraddon.campaign;
 
 import com.yourname.radaraddon.vs2.VsPhysics;
+import com.yourname.radaraddon.weather.RegionalWeatherAccess;
+import com.yourname.radaraddon.weather.WeatherSample;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -15,6 +17,8 @@ import java.util.UUID;
 @Mod.EventBusSubscriber(modid="radaraddon")
 public final class FieldDispatchData {
     final FieldDispatchArchive archive=new FieldDispatchArchive();
+    final DispatchDesk desk=new DispatchDesk();
+    final java.util.Set<Long> raining=new java.util.HashSet<>();
     final Random random=new Random();
     CompoundTag today=new CompoundTag(), total=new CompoundTag();
     private long lastDay=-1, lastNight=-1, emptySince;
@@ -35,6 +39,7 @@ public final class FieldDispatchData {
         tag.putInt("idleDays",idleDays);
         tag.putString("lastReport",lastReport);
         archive.save(tag);
+        desk.save(tag);
         return tag;
     }
 
@@ -49,6 +54,8 @@ public final class FieldDispatchData {
         idleDays=tag.getInt("idleDays");
         lastReport=tag.getString("lastReport");
         archive.load(tag);
+        desk.load(tag);
+        raining.clear();
     }
 
     void add(String key,int count) {
@@ -113,10 +120,25 @@ public final class FieldDispatchData {
         data.setDirty();
     }
 
-    public static void nuclear(ServerLevel l,boolean empty,boolean close) {
-        if(empty) hit(l,"emptyNuke");
-        if(close) hit(l,"closeNuke");
-        urgent(l,"nuclear",(empty?"empty":"")+(close?"close":""));
+    boolean receive(ServerLevel l,CampaignSavedData data,DispatchEvent event) {
+        calendar(l,data);
+        var previous=desk.lead(event.tick());
+        if(event.priority()>=4 && desk.promote(event)) freeze(l,data);
+        boolean first=desk.accept(event);
+        var lead=desk.lead(event.tick());
+        if(first && event.priority()>=4) add(event.kind(),1);
+        if(lead==event && event.priority()>=4) {
+            print(l,data,event.story(total.getInt("nuclear")),true);
+        } else if(lead!=null && lead!=previous) {
+            // Ordinary losses must not mint extra signed issues or vouchers.
+            archive.updateStory(lead.story(total.getInt("nuclear")));
+        } else if(first && lead==null) archive.wirePhoto(event.kind());
+        data.setDirty();
+        return first;
+    }
+
+    List<String> wires(ServerLevel l,ServerPlayer reader,CampaignSavedData data,String body) {
+        return desk.lines(l.getGameTime(),body,DispatchFront.bulletins(l,reader,data));
     }
 
     public static void urgent(ServerLevel l,String key,String detail) {
@@ -126,12 +148,20 @@ public final class FieldDispatchData {
         calendar(l,data);
         var d=data.dispatch;
         d.add(key,1);
-        d.print(l,data,DispatchCopy.flash(key,detail,d.today,d.total),true);
+        if(d.desk.lead(l.getGameTime())==null) {
+            d.freeze(l,data);
+            d.print(l,data,DispatchCopy.flash(key,detail,d.today,d.total),true);
+        }
+        else {
+            d.desk.accept(new DispatchEvent(l.getGameTime(),l.getDayTime(),key,key+":"+l.getGameTime()+":"+detail,
+                    "行动处",0,0,"战区通报",detail));
+            data.setDirty();
+        }
     }
 
     CompoundTag board(ServerLevel l,ServerPlayer reader,CampaignSavedData data) {
         var board=DispatchFront.board(l,reader,data);
-        for(String key:List.of("ships","planes","armor","special")) board.putInt(key,total.getInt(key));
+        for(String key:List.of("ships","planes","armor","special","limbs")) board.putInt(key,total.getInt(key));
         return board;
     }
 
@@ -140,11 +170,16 @@ public final class FieldDispatchData {
         data.setDirty();
     }
 
+    boolean due(long solarTicks) {
+        return !closing && Math.max(0,solarTicks/24000)>lastDay;
+    }
+
     // Called from the existing overworld scheduler and before counting each event at a day boundary.
     static void calendar(ServerLevel l,CampaignSavedData data) {
         var d=data.dispatch;
-        long day=Math.max(0,l.getDayTime()/24000);
-        if(data.foreign!=null || d.closing || day<=d.lastDay) return;
+        long time=l.getDayTime();
+        if(data.foreign!=null || !d.due(time)) return;
+        long day=Math.max(0,time/24000);
         d.closing=true;
         try {
             if(d.lastDay>=0) {
@@ -159,15 +194,33 @@ public final class FieldDispatchData {
         } finally { d.closing=false; }
     }
 
+    // Always sample the same public reference point. No player's whereabouts go into a weather report.
+    private static String weather(ServerLevel level) {
+        if(!RegionalWeatherAccess.enabled(level))
+            return level.isThundering()?"雷雨":level.isRaining()?"有雨":"晴";
+        var spawn=level.getSharedSpawnPos();
+        var sample=new WeatherSample();
+        RegionalWeatherAccess.sample(level,0,spawn.getX(),spawn.getZ(),sample);
+        return sample.rain>.75?"大雨":sample.rain>.32?"中雨":sample.rain>.08?"小雨":
+                sample.coverage>.65?"阴":sample.coverage>.3?"多云":"晴";
+    }
+
+    private void freeze(ServerLevel l,CampaignSavedData data) {
+        archive.freeze(board(l,null,data),desk,l.getGameTime(),DispatchFront.bulletins(l,null,data));
+    }
+
     private void print(ServerLevel l,CampaignSavedData data,DispatchCopy flash,boolean urgent) {
         CompoundTag board=board(l,null,data);
-        List<String> wires=DispatchFront.bulletins(l,null,data);
+        if(!urgent) archive.freeze(board,desk,l.getGameTime(),DispatchFront.bulletins(l,null,data));
+        if(flash==null && desk.lead(l.getGameTime())!=null)
+            flash=desk.lead(l.getGameTime()).story(total.getInt("nuclear"));
         DispatchCopy story=flash!=null?flash:DispatchCopy.daily(today,total,record,board);
         if(flash==null && story.category().equals("front") && story.headline().equals("第七频道战区综述")
                 && data.enabled && !lastReport.isBlank())
             story=new DispatchCopy(story.headline(),story.body()+"上轮侦察记录，"+lastReport,"front");
         archive.publish(l.getDayTime(),story,
-                urgent,board,wires,random);
+                urgent,board,wires(l,null,data,story.body()),random);
+        archive.weather(weather(l));
         data.setDirty();
         for(ServerPlayer p:l.getServer().getPlayerList().getPlayers()) FieldDispatchRequest.notice(p,this);
     }

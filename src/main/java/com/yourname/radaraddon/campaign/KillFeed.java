@@ -31,6 +31,20 @@ public final class KillFeed {
 
     private KillFeed() {}
 
+    /** TAOV reissues hull IDs after AIPool.discard returns. Never credit the next vehicle's kill to the old crew. */
+    public static void pooled(long id) {
+        HITS.remove(id);
+        HIT_AT.remove(id);
+        SENT.remove(id);
+    }
+
+    @SubscribeEvent
+    public static void stopped(net.minecraftforge.event.server.ServerStoppedEvent event) {
+        HITS.clear();
+        HIT_AT.clear();
+        SENT.clear();
+    }
+
     /** First notice for this hull in the last minute: true. Campaign and TAOV paths both go through here. */
     static boolean claim(ServerLevel l, long shipId) {
         if (shipId <= 0) return true;
@@ -89,9 +103,11 @@ public final class KillFeed {
                 online.add(p);
                 if (top == null || row.getValue() > share.get(top)) top = row.getKey();
             }
-            if (online.isEmpty() || !claim(sl, shipId)) return;
-            byte visual = visual(String.valueOf(field(blackboard, "type")), String.valueOf(field(blackboard, "name")));
-            DispatchCombat.kill(sl,visual,top);
+            if (!online.isEmpty() && !claim(sl, shipId)) return;
+            String name = String.valueOf(field(blackboard, "name"));
+            byte visual = visual(String.valueOf(field(blackboard, "type")), name);
+            if (!Boolean.TRUE.equals(field(blackboard, "hired")))
+                DispatchLoss.nativeKill(sl, shipId, visual, name, top, pos);
             for (ServerPlayer p : online) {
                 CampaignNetwork.sendKill(p, new CampaignKillPacket((byte) -1, visual, !p.getUUID().equals(top), 0, 0));
             }

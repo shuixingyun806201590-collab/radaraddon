@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.fleet;
 
+import com.yourname.radaraddon.campaign.DispatchLoss;
 import com.yourname.radaraddon.deadlystrike.DsContactKind;
 import com.yourname.radaraddon.destruction.*;
 import com.yourname.radaraddon.munitions.*;
@@ -71,13 +72,16 @@ public final class NavalWarhead {
 				AiCombatMass.onPercent(level, at.x, at.y, at.z, source, aiId, AIR_KILL);
 				vs = VsPhysics.mass(air.ship);
 				eff = AiCombatMass.effectiveMass(aiId, vs);
+				boolean dispatch = DispatchLoss.independentEnemy(level, aiId);
 				AiCombatMass.sinkNow(level, aiId, vs);
 				discarded = AiCombatMass.discardAi(level, aiId);
-				if(discarded && com.yourname.radaraddon.observer.ReplayCombatEvents.observing(level)
-						&& AiCombatMass.confirmedAbsent(aiId)){
-					com.yourname.radaraddon.observer.ReplayCombatEvents.destroyed(level,
-							com.yourname.radaraddon.combat.ShipDamageEvents.launchShipOf(source),
-							aiId,source.getUUID(),at);
+				if (discarded && AiCombatMass.confirmedAbsent(aiId)) {
+					if (com.yourname.radaraddon.observer.ReplayCombatEvents.observing(level)) {
+						com.yourname.radaraddon.observer.ReplayCombatEvents.destroyed(level,
+								com.yourname.radaraddon.combat.ShipDamageEvents.launchShipOf(source),
+								aiId,source.getUUID(),at);
+					}
+					if (dispatch) DispatchLoss.intercepted(level, aiId, source, at);
 				}
 			} else {
 				double reach = Math.max(12.0, blast * 2.0);

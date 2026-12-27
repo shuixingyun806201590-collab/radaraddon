@@ -72,10 +72,10 @@ public final class FieldDispatchChecks {
             seen.addAll(ids);recent.add(ids);if(recent.size()>6) recent.remove();
         }
         var issues=press.archive.export(a,false);
-        check(seen.size()==30 && issues.size()==30 && issues.getCompound(29).getLong("no")==61,"archive bound");
-        check(!press.archive.sign(a,0) && !press.archive.sign(a,60) && !press.archive.sign(a,91),"reject fake, evicted, future");
+        check(seen.size()==30 && issues.size()==20 && issues.getCompound(19).getLong("no")==71,"archive bound");
+        check(!press.archive.sign(a,0) && !press.archive.sign(a,70) && !press.archive.sign(a,91),"reject fake, evicted, future");
         check(press.archive.sign(a,90) && !press.archive.sign(a,90),"one receipt");
-        check(press.archive.pending(a)==29 && press.archive.pending(b)==30,"reader isolation");
+        check(press.archive.pending(a)==19 && press.archive.pending(b)==20,"reader isolation");
         check(!press.archive.export(b,true).getCompound(0).contains("signed"),"never send player book");
         var back=new FieldDispatchData();
         back.load(press.save());
