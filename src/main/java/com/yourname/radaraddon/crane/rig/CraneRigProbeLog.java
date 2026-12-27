@@ -103,7 +103,7 @@ public final class CraneRigProbeLog {
 	}
 
 	public static void orphan(BlockPos owner, int entityId) {
-		line("claim", owner, String.format(Locale.ROOT, "orphan part entity %d: no crane base there, put back at rest", entityId));
+		line("claim", owner, String.format(Locale.ROOT, "orphan part entity %d: no valid owner, discarded without restoring blocks", entityId));
 	}
 
 	// ---- RIG-2: joints, client re-snaps -----------------------------------------------------------------------------

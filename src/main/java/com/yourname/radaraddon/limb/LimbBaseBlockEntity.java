@@ -771,10 +771,28 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		return !tentacle();
 	}
 
+    // Transient, assigned only by the verified S50 controller, never copied with a schematic.
+    private long stalkerHull;
+
+    void stalkerHull(long shipId) { stalkerHull=shipId; }
+
+    private void retirePart(ServerLevel level, UUID id) {
+        CranePartEntity part=current(id);
+        if (part==null && level.getEntity(id) instanceof CranePartEntity found) part=found;
+        if (part!=null && part.level()==level && part.isAlive() && id.equals(part.getUUID())
+                && worldPosition.equals(part.owner())) part.discard();
+    }
+
     public boolean listsPart(UUID id) {
         if (!assembled || isRemoved()) return false;
         int i=parts.indexOf(id);
         return i>=0 && !(i<out.length && out[i]);
+    }
+
+    /** A UUID in a newly arrived table is not a pose. Wait for followPose to snap this exact entity. */
+    public boolean posedPart(CranePartEntity part) {
+        UUID id=part.getUUID();
+        return listsPart(id) && !snapNext.contains(id) && current(id)==part && level.getEntity(part.getId())==part;
     }
 
     /** Maximum reach of the anchor chain including every slide at full extension. */
@@ -827,8 +845,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 	public List<CranePartEntity> boundParts() {
 		List<CranePartEntity> out = new ArrayList<>(parts.size());
 		for (UUID id : parts) {
-			WeakReference<CranePartEntity> r = bound.get(id);
-			out.add(r == null ? null : r.get());
+			out.add(current(id));
 		}
 		return out;
 	}
@@ -905,6 +922,7 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 	}
 
 	private void clearTable() {
+        stalkerHull=0;
 		recovery.clear();
 		missingTicks.clear();
 		copiedIds.clear();
@@ -936,6 +954,15 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 		super.remove();
 		if (level instanceof ServerLevel sl && assembled && VS2ReflectionHelper.isLiveMinecraftLevel(level)) {
 			dropFoot(sl);
+            // AIPool.discard marks the hull available *before* restoring the shipyard.
+            // Disassembling now would emit Create placement packets and restore the old
+            // tail into the very chunks that TAOV is clearing for the next occupant.
+            if (stalkerHull>0 && com.verr1.taov.unstable.AIServer.MANAGER!=null
+                    && com.verr1.taov.unstable.AIServer.MANAGER.isInPool(stalkerHull)) {
+                for (UUID id : parts) retirePart(sl,id);
+                clearTable();
+                return;
+            }
 			damage.restore(this);   // LIMB-4: broken-off parts back first, so their blocks come back too
 			try {
 				LimbAssembler.disassemble(sl, worldPosition, facing(), parts, hinges, boundNow(), currentPose(), out, true);
@@ -2002,6 +2029,10 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 				hs.add(new int[] {t.getInt("K"), t.getInt("A"), t.getInt("B"), size, t.getInt("W")});
 			}
 		}
+        if (!clientPacket && stalkerHull>0 && level instanceof ServerLevel sl && !before.equals(parts)) {
+            for (UUID id : before) if (!parts.contains(id)) retirePart(sl,id);
+            stalkerHull=0;
+        }
 		float incoming = LimbKinematics.validMount(compound.getFloat("mountYawDeg"));
         if (mountYawDeg != incoming) {
             footPrev = null;

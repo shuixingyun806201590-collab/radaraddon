@@ -30,8 +30,8 @@ import org.joml.Matrix4f;
 /**
  * LIMB-14 (user 11-19 「vs实体的模型渲染消失了 但是碰撞箱还在」「有时候能触发」), client: vanilla calls an entity's renderer only
  * when the render section at its block is built, and a client never builds a ship chunk holding no ship blocks (RIG-S1).
- * Create makes a structure's render info only from that renderer (ContraptionRenderDispatcher#renderFromEntity - its only
- * caller of getRenderInfo, Create 0.5.1.j), so a part spawned past the hull into such a chunk was never drawn at all: its
+ * Create 0.5.1.j can also register structures during ContraptionRenderingWorld.tick. In either route
+ * the owning limb has to pose the same live instance before it can render. A skipped entity render can leave its
  * blocks invisible, its outline and collision there. And a leg's first part draws every hinge and the claw
  * (LimbHingeRender / LimbClawRender): when its renderer is not called, all of them vanish. After the entities each frame:
  * <ul>
@@ -64,6 +64,28 @@ public final class LimbPartRender {
 	public static boolean rendererRan(int id) {
 		return RAN.containsKey(id);
 	}
+
+    @SubscribeEvent
+    public static void removed(net.minecraftforge.event.entity.EntityLeaveLevelEvent event) {
+        if (!(event.getLevel() instanceof ClientLevel level) || !(event.getEntity() instanceof CranePartEntity part)) return;
+        Contraption c = part.getContraption();
+        if (c != null) SEEN.remove(c);
+        // Create indexes render infos by numeric entity id, not UUID. A late unload
+        // must never invalidate a replacement already occupying the same id.
+        Entity live = level.getEntity(part.getId());
+        if (live != null && live != part) return;
+        RAN.remove(part.getId());
+        if (c != null && c.entity == part && level == Minecraft.getInstance().level)
+            ContraptionRenderDispatcher.invalidate(c);
+    }
+
+    @SubscribeEvent
+    public static void unload(net.minecraftforge.event.level.LevelEvent.Unload event) {
+        if (event.getLevel() instanceof ClientLevel) {
+            RAN.clear();
+            SEEN.clear();
+        }
+    }
 
 	@SubscribeEvent
 	public static void onStage(RenderLevelStageEvent e) {

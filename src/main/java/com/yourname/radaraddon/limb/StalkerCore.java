@@ -248,6 +248,13 @@ public final class StalkerCore {
                 return;
             }
         }
+        if (baselineOwner!=manager) {
+            // Includes saved hulls whose existing part tables are restored without assembling again.
+            for (BlockPos pos:parts) {
+                if (ExistingBlockEntities.get(level,pos) instanceof LimbBaseBlockEntity base && base.assembled()
+                        && VsPhysics.shipId(VsPhysics.shipAt(level,pos))==id) base.stalkerHull(id);
+            }
+        }
         baselineOwner=manager;
         if (locking(id)) BionicSounds.warning(level,ship,Vec3.atCenterOf(position()));
         if (!AiCombatMass.spanKnown(id)) AiCombatMass.noteHpSpan(id,hullMass*(1-GroundTacCrew.MASS_DEADLINE));
@@ -287,6 +294,7 @@ public final class StalkerCore {
         }
         for (int i=0;i<5;i++) {
             var b=bases[i];
+            b.stalkerHull(id);
             b.setMountYawDeg(YAW[i]);
             if (!b.assembleForS50() || b.hinges().length!=(i==4?15:3)
                     || (i==4 ? !b.tentacle() || b.lance() : b.leg()==null)) {

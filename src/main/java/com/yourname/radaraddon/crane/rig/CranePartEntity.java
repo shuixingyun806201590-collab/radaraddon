@@ -274,6 +274,13 @@ public class CranePartEntity extends AbstractContraptionEntity {
         if (level.getBlockEntity(owner) instanceof CranePartOwner other) other.bindPart(this);
     }
 
+    // Create also draws cached contraptions without calling CranePartRenderer. Its default
+    // readiness checks only initialization, even during a stale or not-yet-bound frame.
+    @Override
+    public boolean isReadyForRender() {
+        return super.isReadyForRender() && renderablePart();
+    }
+
     /** Never ask the chunk source to load an absent owner. Client rendering and the
      * server check consult the same UUID table, even before the first entity tick. */
     public boolean renderablePart() {
@@ -282,7 +289,8 @@ public class CranePartEntity extends AbstractContraptionEntity {
         if (owner==null || !level().isLoaded(owner)) return false;
         var host=level().getBlockEntity(owner);
         if (host==null || host.isRemoved()) return false;
-        if (host instanceof com.yourname.radaraddon.limb.LimbBaseBlockEntity limb) return limb.listsPart(getUUID());
+        if (host instanceof com.yourname.radaraddon.limb.LimbBaseBlockEntity limb)
+            return level().isClientSide ? limb.posedPart(this) : limb.listsPart(getUUID());
         if (host instanceof CraneBaseBlockEntity crane) return crane.assembled() && crane.rowOf(getUUID())>=0;
         return host instanceof com.yourname.radaraddon.turret.TurretRingBlockEntity ring
                 && ring.active() && ring.part()==this;
