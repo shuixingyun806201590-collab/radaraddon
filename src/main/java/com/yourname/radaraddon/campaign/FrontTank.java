@@ -58,6 +58,8 @@ final class FrontTank {
         var t=new CompoundTag();
         t.putString("armorModel",model);t.putInt("slot",slot);t.putUUID("spawn",token);t.putUUID("owner",owner);
         t.putBoolean("home",home);t.putString("team",team);t.putBoolean("fielded",fielded);
+        if (patrol && fielded && core != null && core.getLevel() instanceof ServerLevel level
+                && FriendlyArmor.patrol(level,id)) service.hit(GroundGuardCasualties.wear(level,id));
         t.putDouble("carried80",service.loss()*FrontHull.MAX);
         service.save(t);
         if (patrol && fielded) {

@@ -22,7 +22,7 @@ public final class GroundBounds {
     }
 
     public void update(long now, int mobile, int settled, int enemies, boolean kill, boolean screen,
-                       boolean supplied, boolean heavyLoss, boolean covering, int eligible) {
+                       boolean supplied, boolean heavyLoss, int covering, int eligible) {
         if (now < last || now - last > 20) clear();
         last = now;
         int n = Integer.bitCount(mobile);
@@ -42,7 +42,7 @@ public final class GroundBounds {
             return;
         }
         if (phase == GroundPush.DEFEND) {
-            if (now < regroup || now - contact < 20 || !covering) return;
+            if (now < regroup || now - contact < 20 || covering == 0) return;
             phase = GroundPush.SUPPRESS;
             change = now;
         }
@@ -64,12 +64,14 @@ public final class GroundBounds {
             parity ^= 1;
             moving = 0;
         }
-        if (moving != 0 || !covering && now >= initiative) return;
+        if (moving != 0 || covering == 0 && now >= initiative) return;
         // Alternate ranks of the available vehicles. A disabled middle slot cannot empty one group.
         int index = 0;
         for (int bits = mobile; bits != 0; bits &= bits - 1) {
             if ((index++ & 1) == parity) moving |= Integer.lowestOneBit(bits) & eligible;
         }
+        // Keep a clear gun in the rear group, even when only one member has a usable lane.
+        if (covering != 0 && (covering & ~moving) == 0) moving &= ~Integer.lowestOneBit(covering);
         if (moving == 0) parity ^= 1;
         leg = now;
     }

@@ -3,6 +3,9 @@ package com.yourname.radaraddon.campaign;
 import com.yourname.radaraddon.ai.ground.GroundRoadNet;
 import com.yourname.radaraddon.campaign.front.FrontRoster;
 import com.yourname.radaraddon.campaign.road.RoadEdge;
+import com.yourname.radaraddon.campaign.road.RoadKind;
+import com.yourname.radaraddon.campaign.road.RoadLine;
+import com.yourname.radaraddon.campaign.road.RoadSection;
 import com.yourname.radaraddon.campaign.soldier.FrontPlatoon;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
@@ -21,7 +24,7 @@ final class CityRoadPatrol {
     final FrontRoster roster = new FrontRoster();
     FrontPlatoon troops;
     CityPatrolState state = CityPatrolState.PATROL;
-    boolean home, retiring, bionic;
+    boolean home, retiring, localRoad, bionic;
     int strength() { return bionic ? 11 : MEN; }
     int end(int squad) { return squad==0 ? 5 : strength(); }
     String model(int slot) { return bionic && slot==0 ? "s50" : "n54"; }
@@ -57,7 +60,8 @@ final class CityRoadPatrol {
         if (graph == null) return false;
         int origin = CampaignCities.CITY_ID + town;
         RoadEdge link = graph.edge(edge);
-        if (route.length >= 4 && signature == graph.signature && link != null && link.state == RoadEdge.BUILT
+        if (route.length >= 4 && signature == graph.signature && link != null && link.usable() && link.state != RoadEdge.FERRY
+                && (link.state == RoadEdge.BUILT || localRoad && link.done.length != 0)
                 && (link.a == origin || link.b == origin)) return true;
         if (active() || !net.refresh(level, zone)) return false;
         link = null;
@@ -65,15 +69,31 @@ final class CityRoadPatrol {
             if (e.state != RoadEdge.BUILT || e.points()<2 || e.a != origin && e.b != origin || net.edgeLine(e.id)==null) continue;
             if (link==null || link.points()<e.points()) link=e;
         }
-        if (link==null) return false;
-        double[] line = net.edgeLine(link.id);
-        int n = Math.min(MAX_POINTS, line.length / 2);
-        if (n < 2) return false;
-        route = new int[2*n];
-        for (int i=0; i<n; i++) {
-            int j = link.a == origin ? 2*i : line.length-2-2*i;
-            route[i*2] = (int)Math.floor(line[j]);
-            route[i*2+1] = (int)Math.floor(line[j+1]);
+        localRoad=false;
+        if (link!=null) {
+            double[] line = net.edgeLine(link.id);
+            int n = Math.min(MAX_POINTS, line.length / 2);
+            if (n < 2) return false;
+            route = new int[2*n];
+            for (int i=0; i<n; i++) {
+                int j = link.a == origin ? 2*i : line.length-2-2*i;
+                route[i*2] = (int)Math.floor(line[j]);
+                route[i*2+1] = (int)Math.floor(line[j+1]);
+            }
+        } else {
+            // A long edge can remain under construction for days. Use only a contiguous laid stretch.
+            int budget=4;
+            for (var e : graph.edges) {
+                if (e.done.length==0 || e.a!=origin && e.b!=origin || net.edgeLine(e.id)==null) continue;
+                if (budget--==0) break;
+                int[] built = paved(e,CampaignRoads.builder(zone).cachedLine(e),origin==e.a);
+                if (built==null) continue;
+                link=e;
+                route=built;
+                localRoad=true;
+                break;
+            }
+            if (link==null) return false;
         }
         signature = graph.signature;
         edge = link.id;
@@ -81,6 +101,25 @@ final class CityRoadPatrol {
         z = route[1] + .5;
         next = dir = 1;
         return true;
+    }
+
+    static int[] paved(RoadEdge edge, RoadLine line, boolean forward) {
+        if (line==null) return null;
+        int[] points=null;
+        int used=0, steps=0;
+        for (int k=0; k<Math.min(line.n,2048); k++) {
+            int j=forward?k:line.n-1-k;
+            if (!RoadKind.built(line.kind[j])) {
+                if (used==0 && k<128) continue;
+                break;
+            }
+            if (!CampaignRoadBuilder.isDone(edge,j/RoadSection.SECTION)) break;
+            if (steps++ % 12 != 0) continue;
+            if (points==null) points=new int[2*MAX_POINTS];
+            points[used++]=line.x[j];
+            points[used++]=line.z[j];
+        }
+        return used>=10 ? java.util.Arrays.copyOf(points,used) : null;
     }
 
     Vec3 point(int i) { return new Vec3(route[i*2]+.5, 0, route[i*2+1]+.5); }
@@ -117,6 +156,7 @@ final class CityRoadPatrol {
         t.putLong("seed",seed);
         t.putBoolean("friendly",home);
         t.putBoolean("retiring",retiring);
+        t.putBoolean("localRoad",localRoad);
         t.putString("state",state.name());
         t.putLong("supply",supply);
         t.putLong("lastCombat",lastCombat);
@@ -145,6 +185,7 @@ final class CityRoadPatrol {
         var p = new CityRoadPatrol(slot,t.getLong("seed"),t.getUUID("patrolId"),t.getBoolean("friendly"),0,0);
         p.state = CityPatrolState.valueOf(t.getString("state"));
         p.retiring = t.getBoolean("retiring");
+        p.localRoad = t.getBoolean("localRoad");
         p.supply = t.getLong("supply");
         p.lastCombat = t.getLong("lastCombat");
         p.x = t.getDouble("x");

@@ -16,6 +16,14 @@ final class CityPatrolPads {
     private CityPatrolPads() {}
 
     static BlockPos surface(ServerLevel l, Vec3 at) {
+        BlockPos ground=column(l,at);
+        if (ground==null) return null;
+        int deck=CampaignRoadQuery.deckY(l,ground.getX(),ground.getZ(),CampaignRoadQuery.hardRadius());
+        if (deck!=com.yourname.radaraddon.campaign.road.RoadDeck.NONE && Math.abs(deck-1-ground.getY())>1) return null;
+        return ground;
+    }
+
+    private static BlockPos column(ServerLevel l, Vec3 at) {
         int x = (int)Math.floor(at.x), z = (int)Math.floor(at.z);
         var c = l.getChunkSource().getChunkNow(x >> 4,z >> 4);
         if (c == null) return null;
@@ -36,7 +44,7 @@ final class CityPatrolPads {
         if (radius>16) return null;
         int low = p.getY(), high = low;
         for (int x=-radius; x<=radius; x++) for (int z=-radius; z<=radius; z++) {
-            var q = surface(l,at.add(x,0,z));
+            var q = column(l,at.add(x,0,z));
             if (q == null) return null;
             low = Math.min(low,q.getY());
             high = Math.max(high,q.getY());

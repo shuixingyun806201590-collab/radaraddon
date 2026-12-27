@@ -214,12 +214,19 @@ public final class GroundBattleProbe {
             if(m.move==GroundManeuver.RETURN)peek++;
             if(m.move==GroundManeuver.CREST)crest++;
             if(m.net!=null){swaps=Math.max(swaps,m.net.bounds.swaps);if(m.net.bounds.phase()==com.yourname.radaraddon.ai.ground.tac.GroundPush.ASSAULT)push++;}
-            displacement=Math.max(displacement,u.center.distanceTo(initial[j]));
+            displacement=Math.max(displacement,GroundGuardRoute.flat(u.center.subtract(initial[j])).length());
+            if (m.firingPoint!=null && m.axis!=null) {
+                var delta=u.center.subtract(m.firingPoint);
+                if (m.move==GroundManeuver.REVERSE || m.move==GroundManeuver.COVER)
+                    backMeters[j]=Math.max(backMeters[j],-delta.dot(m.axis));
+                if (m.move==GroundManeuver.RETURN && backMeters[j]>=3.5)
+                    lateral[j]=Math.max(lateral[j],Math.abs(delta.x*m.axis.z-delta.z*m.axis.x));
+            }
             if(elapsed%50==0)say("unit="+j+" "+u.describe()+" pos="+u.center+" drive="+m.goal+" hp="+m.crew.hp()+" blocked="+m.blocks+" tries="+m.tries+" swaps="+swaps);
         }
         if(elapsed<850)return;
         say("TRENCH bound="+bound+" cover="+cover+" back="+back+" peek="+peek+" crest="+crest+" swaps="+swaps+" push="+push+" travel="+displacement);
-        say("BODY speed="+maxSpeed+" roll="+maxRoll+" pitch="+maxPitch);
+        say("BODY speed="+maxSpeed+" roll="+maxRoll+" pitch="+maxPitch+" reverse="+java.util.Arrays.toString(backMeters)+" lateral="+java.util.Arrays.toString(lateral));
         check(maxRoll<.75,"avoids roll-over");
         check(bound>0 && cover>0,"split roles");
         check(displacement>33 && swaps>0,"moving and swapping");
@@ -229,6 +236,7 @@ public final class GroundBattleProbe {
     }
     static int spawned,back,peek,bound,cover,push,swaps,crest;
     static double displacement,maxRoll,maxSpeed,maxPitch;
+    static double[] backMeters=new double[4], lateral=new double[4];
     static long[] ids=new long[4];
     static GroundGuardLife[] life=new GroundGuardLife[4];
     static Vec3[] initial=new Vec3[4];

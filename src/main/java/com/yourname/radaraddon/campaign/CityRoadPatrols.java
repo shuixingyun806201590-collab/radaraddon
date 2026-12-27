@@ -81,7 +81,9 @@ final class CityRoadPatrols {
 
     private static boolean aboard(ServerLevel l,CityRoadPatrol p) {
         for (var t:p.tanks) if (t!=null && t.id>0) {
-            for (var player:l.players()) if (player.isPassenger() &&
+            for (var player:l.players()) if (player.isPassenger()
+                    && !com.yourname.radaraddon.vs2.FarCoordEntityGuard.isForgeFakePlayer(player)
+                    && l.getServer().getPlayerList().getPlayer(player.getUUID()) == player &&
                     (VsPhysics.shipId(VsPhysics.seatedShip(player))==t.id || CampaignPlayerShip.of(player)==t.id)) return true;
         }
         return false;
@@ -147,7 +149,11 @@ final class CityRoadPatrols {
             var player=viewer(level,p);
             if (!p.active()) {
                 if (now<p.retry || player==null || !room(p) || CityPatrolPads.surface(level,p.pos())==null) {
-                    if (!level.players().isEmpty()) { p.march(6); d.setDirty(); }
+                    if (!level.players().isEmpty()) {
+                        p.march(6);
+                        d.setDirty();
+                        if (now/10%60 == i%60 && RadarAddonMod.LOGGER.isDebugEnabled()) announce(p,"march");
+                    }
                     continue;
                 }
                 announce(p,"deploy");

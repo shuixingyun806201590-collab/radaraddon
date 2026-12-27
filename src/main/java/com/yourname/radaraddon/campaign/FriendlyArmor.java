@@ -388,6 +388,16 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
         return tank != null && !TaovAiBridge.pooled(id) ? -1 : 0;
     }
 
+    /** The observer of a city patrol can change or disconnect. Its active lease belongs to the city. */
+    public static boolean patrol(ServerLevel l, long id) {
+        var v = FRONT.get(id);
+        if (v == null || !v.patrol || v.death >= 0 || !v.present(l)) return false;
+        var tag = v.core.getPersistentData();
+        return tag.hasUUID("FrontSpawn") && v.token.equals(tag.getUUID("FrontSpawn"))
+                && ExistingBlockEntities.get(l,v.core.getBlockPos()) == v.core
+                && VsPhysics.shipId(VsPhysics.shipAt(l,v.core.getBlockPos())) == id;
+    }
+
     public static boolean frontAlly(ServerLevel l,long id){
         var v=FRONT.get(id);
         return v!=null && v.home && v.present(l);
@@ -846,7 +856,7 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
     @Override public int collect(ServerLevel l,Vec3 center,double reach,GroundIfvTargetRef[] out) {
         int n = 0;
         for (FriendlyTank t : ACTIVE.values()) {
-            if (t.level != l || l.getGameTime()-t.seen > 5) continue;
+            if (t.level != l || l.getGameTime()-t.seen > 5 || patrol(l,t.ship)) continue;
             var ship = VsPhysics.loadedShipById(l,t.ship);
             var box = VsPhysics.worldBounds(ship);
             if (ship == null || (box == null ? VsPhysics.worldPos(ship).distanceToSqr(center) > reach*reach

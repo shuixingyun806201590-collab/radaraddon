@@ -65,8 +65,8 @@ final class GroundGuardPlatoon {
     private static void plan(GroundGuardMotion first, int n, long now) {
         var net = first.local;
         int mobile = 0, settled = 0, supplied = 0, injured = 0, enemies = 0;
-        boolean covering = false, lost = false, screen = false;
-        int eligible = 0;
+        boolean lost = false, screen = false;
+        int eligible = 0, covering = 0;
         long[] ids = new long[8];
         long lastSmoke = -999;
         for (int i = 0; i < n; i++) {
@@ -78,13 +78,16 @@ final class GroundGuardPlatoon {
             if (m.mobile()) mobile |= 1 << i;
             else injured++;
             if (m.supplied()) supplied++;
-            if (m.settled && s.target != null && m.clearLane()) settled |= 1 << i;
+            if (s.target != null && s.gun.hasSolution() && now - m.lastBlocked > 5
+                    && (m.settled || m.move == GroundManeuver.FREE && !s.gun.loading()) && m.clearLane()) {
+                if (m.settled) settled |= 1 << i;
+                covering |= 1 << i;
+            }
             double range = GroundGuardRoute.flat(m.threat.position().subtract(s.center)).length();
             if (now >= m.cool && (m.move == GroundManeuver.ADVANCE || m.move == GroundManeuver.SETTLE
                     || m.move == GroundManeuver.CREST && m.role == GroundBoundRole.BOUND
                     || com.yourname.radaraddon.ai.ground.tac.GroundPlanner.boundForward(GroundGuardMotion.RULES,
                     net.bounds.phase(),range,GroundGuardRules.BOUND_DISTANCE) > 0)) eligible |= 1 << i;
-            covering |= s.target != null && s.gun.hasSolution() && now - m.lastBlocked > 5;
             lost |= m.killed > 0 && now - m.killed <= 10;
             lastSmoke = Math.max(lastSmoke, m.smokeAt);
             var a = s.look;

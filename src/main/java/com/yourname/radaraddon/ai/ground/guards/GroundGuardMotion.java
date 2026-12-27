@@ -35,7 +35,7 @@ final class GroundGuardMotion {
     long lastBlocked = -999, lastCrew, killed;
     int tries, blocks, slot, flank = 1;
     boolean manualDriver, autonomous, shot, settled, screen;
-    private double previous;
+    private double previous, lastAngle;
     private long progress;
 
     GroundGuardMotion(GroundGuardState s) {
@@ -147,6 +147,7 @@ final class GroundGuardMotion {
         goal = to;
         progress = started = now;
         previous = flat(to.subtract(s.center)).length();
+        lastAngle = Double.NaN;
         settled = false;
     }
 
@@ -201,7 +202,7 @@ final class GroundGuardMotion {
         var right = new Vec3(-axis.z, 0, axis.x);
         var p = crest ? s.center.add(axis.scale(tries == 0 ? 3 : 2.5)) : firingPoint;
         for (int sign : new int[]{flank, -flank, 0}) {
-            double lateral = crest ? (tries == 0 ? .5 : 2.5) : 5;
+            double lateral = crest ? (tries == 0 ? .5 : 2.5) : flat(s.center.subtract(firingPoint)).length() < 5 ? 4 : 5;
             var to = p.add(right.scale(sign * lateral));
             if (!safe(m, to)) continue;
             leg(crest ? CREST : RETURN, to, now);
@@ -269,9 +270,14 @@ final class GroundGuardMotion {
         }
         if (left < .85) { if (move == CREST) finishCrest(now); else free(); return GroundDriveIntent.STOP; }
         if (left < previous - .45) { previous = left; progress = now; }
+        if (move == RETURN || move == CREST) {
+            double heading = Math.atan2(goal.x-hull.x(),hull.z()-goal.z);
+            double err = Math.abs(GroundState.wrap(heading-hull.yaw()));
+            if (!Double.isFinite(lastAngle) || err < lastAngle-.08) { lastAngle=err; progress=now; }
+        }
         if (move == REVERSE && now - started >= GroundGuardRules.REVERSE_TICKS
                 || now - progress >= (move == ADVANCE ? 85 : 50)
-                || move != ADVANCE && now - started > 95
+                || move != ADVANCE && now - started > (move == RETURN ? 135 : 95)
                 || Math.abs(hull.roll()) > .45 || Math.abs(hull.pitch()) > .55
                 || !clear(s, m, goal, Math.max(4, m.stopDistance(Math.abs(hull.speed())) + 3))) {
             abort(now);
