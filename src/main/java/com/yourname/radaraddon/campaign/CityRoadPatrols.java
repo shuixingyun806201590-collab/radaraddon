@@ -169,11 +169,14 @@ final class CityRoadPatrols {
             for (int j=0;j<2;j++) {
                 var t=p.tanks[j];
                 if (t==null) continue;
+                boolean fielded=t.fielded;
                 if (t.finished(level,true,player!=null && t.team.equals(team)?player.getUUID():t.owner,t.team,p.parked[j])) {
                     complete(p,j,t);
                     continue;
                 }
                 if (t.fielded) p.parked[j]=null;
+                // A cold TAOV build can outlive the request cooldown. Space batches from completion too.
+                if (!fielded && t.fielded) p.retry=Math.max(p.retry,now+20);
                 assembling |= !t.present(level);
                 combat |= "s50".equals(t.model)
                         ? com.yourname.radaraddon.limb.StalkerCore.patrolContact(level,t.id,t.token)
