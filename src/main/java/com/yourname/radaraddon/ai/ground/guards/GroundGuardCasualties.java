@@ -29,6 +29,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -86,12 +87,15 @@ public final class GroundGuardCasualties {
 
     /** Positive, actual RPG/CBC/projectile contact with an AI core, including a hit that does not break its block. */
     public static void hit(ServerLevel level, BlockPos pos) {
+        hit(level, pos, null);
+    }
+    private static void hit(ServerLevel level, BlockPos pos, Entity source) {
         if (!live(level) || pos == null || !level.isLoaded(pos)) return;
         BlockState block = level.getBlockState(pos);
         if (!coreBlock(block)) return;
         if (!com.yourname.radaraddon.destruction.WeaponDestructionService.mayAlterSurface(level, pos)) return;
         GroundGuardLife state = at(level, pos);
-        if (eligible(state)) die(state, "AI core hit");
+        if (eligible(state)) die(state, "AI core hit", source);
     }
 
     /** Called at LevelChunk.setBlockState HEAD, before CBC/TAOV onRemove can disassemble a destroyed mount. */
@@ -185,6 +189,9 @@ public final class GroundGuardCasualties {
     }
 
     private static void die(GroundGuardLife state, String cause) {
+        die(state, cause, null);
+    }
+    private static void die(GroundGuardLife state, String cause, Entity source) {
         state.dead = true; state.deadAt = state.level.getGameTime();
         // Persist and stop first: block-removal callbacks, the native crash hook and campaign death can all re-enter.
         state.core.getPersistentData().putBoolean(DEAD, true);
@@ -211,6 +218,7 @@ public final class GroundGuardCasualties {
         }
         if (center != null && Double.isFinite(center.lengthSqr()) && Math.abs(center.x) < 27_000_000 && Math.abs(center.z) < 27_000_000) {
             ShellrackexplodeProcedure.execute(state.level, center.x, center.y, center.z, state.shipId);
+            com.yourname.radaraddon.campaign.DispatchLoss.cookoff(state.level, state.shipId, state.model, center, source);
             if (NativeBreaks.accepting(state.level))
                 NativeBreaks.note(state.level, "COOKOFF", state.shipId, center.x, center.y, center.z,
                         "model=" + state.model + ";cause=" + cause + ";detached=" + detached,
@@ -243,13 +251,13 @@ public final class GroundGuardCasualties {
     public static void projectile(ProjectileImpactEvent event) {
         if (event.isCanceled() || event.getImpactResult() == ProjectileImpactEvent.ImpactResult.STOP_AT_CURRENT_NO_DAMAGE) return;
         if (event.getEntity().level() instanceof ServerLevel level && event.getRayTraceResult() instanceof BlockHitResult hit)
-            hit(level, hit.getBlockPos());
+            hit(level, hit.getBlockPos(), event.getEntity());
     }
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void attacked(PlayerInteractEvent.LeftClickBlock event) {
         if (event.isCanceled() || event.getUseBlock() == net.minecraftforge.eventbus.api.Event.Result.DENY) return;
         if (event.getAction() == PlayerInteractEvent.LeftClickBlock.Action.START && event.getLevel() instanceof ServerLevel level)
-            hit(level, event.getPos());
+            hit(level, event.getPos(), event.getEntity());
     }
     @SubscribeEvent public static void tickEnd(TickEvent.ServerTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;

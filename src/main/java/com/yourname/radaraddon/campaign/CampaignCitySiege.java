@@ -633,7 +633,7 @@ public final class CampaignCitySiege {
             boolean won=lost<city.sectors;
             raid.end(sd,won,d.clock);
             finish(l,d,sd,slot,won);
-            if(!won) FieldDispatchData.urgent(l,"lost",townName(CampaignCityData.get(l),slot)+"未能守住，敌军已占领全部街区");
+            if(!won) DispatchWire.town(l,slot,"lost","敌军反攻部队","占领全部街区，城市失守");
             all(l,won?"§a[守城] 反攻结束，防守成功":"§c[守城] 城市失守");
             return;
         }
@@ -759,8 +759,9 @@ public final class CampaignCitySiege {
             com.yourname.radaraddon.campaign.soldier.SiegePosts.step(l,slot,sec,city,near,d.clock);
 
         if (events(l, d, cd, slot, city, sec, recent, here, town)) {
+            String victors=DispatchWire.unit(l,town,"我方攻城部队");
             finish(l, d, sd, slot, true);
-            FieldDispatchData.urgent(l,"city",townName(cd,slot)+"已解放，城区与机场易主");
+            DispatchWire.town(l,slot,"city",victors,"解放城区，接管机场");
             return;
         }
         steer(l, d, slot, c, inTown);
@@ -780,6 +781,8 @@ public final class CampaignCitySiege {
                 case SiegeCity.EV_TAKE: {
                     int s = ev[1];
                     OperationBoard.get(l).firstTake(slot,s);
+                    DispatchWire.town(l,slot,"advance",DispatchWire.unit(l,recent.get(s),"我方突击队"),
+                            "推进至"+sec.zones.get(s).name());
                     if(CampaignNuke.phase(l,slot)==0)d.air.take(l,d,slot,s,sec.zones.get(s));
                     pay(l,d,slot,"take:"+s,Math.round(city.clock),recent.get(s),ev[2]);
                     all(l, "§9[攻城] " + townName(cd, slot) + "：拿下" + sec.zones.get(s).name() + (ev[2] > 0 ? "（+" + ev[2] + " 券）" : ""));
@@ -787,6 +790,7 @@ public final class CampaignCitySiege {
                     break;
                 }
                 case SiegeCity.EV_LOST:
+                    DispatchWire.town(l,slot,"retreat","敌军","反夺"+sec.zones.get(ev[1]).name());
                     all(l, "§c[攻城] " + townName(cd, slot) + "：" + sec.zones.get(ev[1]).name() + " 失守");
                     RadarAddonMod.LOGGER.info("[Siege] town {} sector {} lost", slot, ev[1]);
                     break;

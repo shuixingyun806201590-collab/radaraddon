@@ -14,12 +14,21 @@ public final class CampaignRewards {
     public static void destroyed(ServerLevel l,CampaignSavedData d,CampaignUnit u){
         if(u.settled)return;u.settled=true;u.destroyed=true;u.hp=0;u.radiating=false;u.pending=new CompoundTag();if(u.ace&&u.air==null)CampaignAce.downed(l,u);
         for(var known:d.intel.entrySet()){CompoundTag c=known.getValue().get(u.contact);if(c!=null&&(d.clock-c.getLong("seen")<=60||u.damage.containsKey(known.getKey()))){c.putBoolean("destroyed",true);c.putLong("seen",d.clock);}}
-        double total=u.damage.values().stream().mapToDouble(Double::doubleValue).sum();if(total<=0){d.setDirty();return;}
+        double total=u.damage.values().stream().mapToDouble(Double::doubleValue).sum();
+        if(total<=0) {
+            DispatchLoss.campaign(l,u,null);
+            d.setDirty();
+            return;
+        }
         String key=u.kind.rewardKey();int bounty=u.ace&&u.air==null?CampaignAce.REWARD_MULT:CampaignFront.nukeBomber(d,u)?NukeMission.KILL_MULT:1;int money=(int)d.config.get(key+"_cheques")*bounty,rp=(int)d.config.get(key+"_rp")*bounty,remainingMoney=money,remainingRp=rp;
         List<Map.Entry<UUID,Double>> shares=new ArrayList<>(u.damage.entrySet());shares.sort(Map.Entry.comparingByKey());
         int top=0;for(int i=1;i<shares.size();i++)if(shares.get(i).getValue()>shares.get(top).getValue())top=i;
         boolean notify=l!=null&&KillFeed.claim(l,u.shipId); // one notice per hull: TAOV's destruction hook may report the same kill
-        if(notify) DispatchCombat.kill(l,CampaignKillPacket.visual(u),shares.get(top).getKey());
+        if(notify) {
+            UUID credited=shares.get(top).getKey();
+            DispatchCombat.kill(l,CampaignKillPacket.visual(u),credited);
+            DispatchLoss.campaign(l,u,credited);
+        }
         for(int i=0;i<shares.size();i++){var s=shares.get(i);boolean last=i==shares.size()-1;int m=last?remainingMoney:(int)Math.floor(money*s.getValue()/total),r=last?remainingRp:(int)Math.floor(rp*s.getValue()/total);remainingMoney-=m;remainingRp-=r;
             UUID id=UUID.nameUUIDFromBytes((u.id+":"+s.getKey()).getBytes(java.nio.charset.StandardCharsets.UTF_8));CompoundTag w=new CompoundTag();w.putUUID("player",s.getKey());w.putInt("money",m);w.putInt("rp",r);w.putBoolean("paid",false);if(m>0||r>0)d.rewards.putIfAbsent(id,w);
             ServerPlayer killer=!notify?null:l.getServer().getPlayerList().getPlayer(s.getKey());if(killer!=null)CampaignNetwork.sendKill(killer,new CampaignKillPacket((byte)u.kind.ordinal(),CampaignKillPacket.visual(u),i!=top,m,r));

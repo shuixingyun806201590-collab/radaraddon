@@ -81,8 +81,8 @@ public final class LimbDamageEvents {
 				round == LimbDamageCore.BIG_AP ? "big AP" : round == LimbDamageCore.AUTO_AP ? "autocannon AP" : "HEAT", Math.round(c.hp(part)),
 				brokeAt >= 0 ? ", broken there" : "");
 		if (brokeAt >= 0) {
+			long id = VsPhysics.shipId(VsPhysics.shipAt(sl, be.getBlockPos()));
 			if (NativeBreaks.accepting(sl)) {
-				long id = VsPhysics.shipId(VsPhysics.shipAt(sl, be.getBlockPos()));
 				CranePartEntity source = part < bound.size() ? bound.get(part) : null;
 				NativeBreaks.note(sl, "PART_BREAK", id, at.x, at.y, at.z,
 						"base=" + be.getBlockPos().asLong() + ";part=" + part + ";hp=" + c.hp(part) + ";round=" + round
@@ -92,6 +92,8 @@ public final class LimbDamageEvents {
 						source == null ? null : source.getUUID());
 			}
 			breakOff(sl, be, d, brokeAt, before, dir);
+			if (before == c.size())
+				com.yourname.radaraddon.campaign.DispatchLoss.severed(sl, id, be.getBlockPos(), at, projectile);
 		}
 		be.setChanged();
 		be.sendData();

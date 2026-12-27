@@ -62,6 +62,12 @@ public final class StalkerCore {
     public long shipId() { return id; }
     public String contactKey() { return contactKey; }
 
+    /** The four walking legs followed by the tail. A player-added arm on the hull is not part of the S50. */
+    public int limbIndex(BlockPos base) {
+        for (int i=0; i<parts.length; i++) if (parts[i].equals(base)) return i;
+        return -1;
+    }
+
     public int targetSide(ServerLevel level,Object hull) {
         if (failed || campaignHold || !owns(level,hull) || health(hull)<=0) return 0;
         var net=AIServer.MANAGER.getNetworkOf(id);

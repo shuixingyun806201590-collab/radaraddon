@@ -39,6 +39,7 @@ public final class DispatchCombat {
     private static final Map<ServerLevel,DispatchCombat> WORLDS=new WeakHashMap<>();
     static final int GUIDED=1, DROP=2, BOMB=4, HIT=8, BURST=16, MINE=32;
     private final LinkedHashMap<UUID,Integer> rounds=new LinkedHashMap<>();
+    private final LinkedHashMap<UUID,String> warheads=new LinkedHashMap<>();
     private final LinkedHashMap<Long,long[]> boats=new LinkedHashMap<>();
 
     DispatchCombat() {}
@@ -86,7 +87,13 @@ public final class DispatchCombat {
         int kind=category(p.getClass().getSimpleName().toLowerCase(Locale.ROOT),BombFallAudio.isBombClass(p),FleetRound.of(p));
         if(kind==0 || p.getPersistentData().getLong("CampaignSource")!=0) return;
         DispatchCombat c=get(l);
-        if(c==null || CampaignCombat.owner(p)==null || !c.register(p.getUUID(),kind)) return;
+        if(c==null) return;
+        UUID owner=CampaignCombat.owner(p);
+        if(owner==null || !c.register(p.getUUID(),kind)) return;
+        if(com.yourname.radaraddon.munitions.TaovNukeStrike.isNuclearWarhead(p)) {
+            c.warheads.put(p.getUUID(),DispatchWire.actor(l,owner));
+            trim(c.warheads,128);
+        }
         if((kind&GUIDED)!=0) FieldDispatchData.hit(l,"guided");
         if((kind&DROP)!=0) FieldDispatchData.hit(l,"bombs");
         FieldDispatchData.combat(l);
@@ -150,7 +157,8 @@ public final class DispatchCombat {
     }
 
     static void kill(ServerLevel l,byte visual,UUID top) {
-        if(get(l)==null || top==null) return;
+        if(top==null || !VsPhysics.isLiveLevel(l) || !l.getServer().isSameThread() || l!=l.getServer().overworld()
+                || CampaignSavedData.get(l).foreign!=null) return;
         String type=killType(visual);
         if(!type.isEmpty()) FieldDispatchData.hit(l,type);
         FieldDispatchData.combat(l);
@@ -202,9 +210,13 @@ public final class DispatchCombat {
     public static void lost(ShipLostEvent event) {
         DispatchCombat c=get(event.level);
         if(c==null) return;
-        c.boats.remove(event.targetShipId);
-        if(event.reason==ShipLostReason.SUNK && ShipYardSavedData.get(event.level).worldClaims.containsKey(event.targetShipId))
+        long[] last=c.boats.remove(event.targetShipId);
+        if(event.reason==ShipLostReason.SUNK && ShipYardSavedData.get(event.level).worldClaims.containsKey(event.targetShipId)) {
             crash(event.level);
+            // The mass ledger also uses SUNK for ground and air hulls. Only label a confirmed boat at sea.
+            if(last!=null && event.gameTime>=last[0] && event.gameTime-last[0]<=2400)
+                DispatchLoss.claimedSunk(event,BlockPos.of(last[3]));
+        }
     }
 
     // Called once every two seconds from the existing player intelligence loop. No area/chunk scan.
@@ -230,13 +242,14 @@ public final class DispatchCombat {
         boolean stuck=speed!=null && speed.horizontalDistanceSqr()<.25 && Math.abs(speed.y)<.5
                 && floor>=sea-3 && floor<=sea+6 && Math.abs(box.minY-floor)<=2;
         if(c.aground(id,l.getGameTime(),afloat,stuck)) FieldDispatchData.hit(l,"aground");
+        if(afloat) c.boats.get(id)[3]=b.asLong();
     }
 
-    // Last afloat tick, first grounded tick (-1 once reported), last continuous sample.
+    // Last afloat tick, first grounded tick (-1 once reported), last continuous sample, last afloat block.
     boolean aground(long id,long now,boolean afloat,boolean stuck) {
         long[] state=boats.get(id);
         if(afloat) {
-            if(state==null) { state=new long[3]; boats.put(id,state); trim(boats,256); }
+            if(state==null) { state=new long[4]; boats.put(id,state); trim(boats,256); }
             state[0]=now; state[1]=0; state[2]=0;
             return false;
         }
@@ -252,13 +265,21 @@ public final class DispatchCombat {
 
     /** The terminal has already been claimed by the nuke handler, and AI strikes were filtered there. */
     public static void nuclear(ServerLevel l,UUID shot,Entity source,Vec3 at,double scale) {
+        if(!CampaignIntel.inWorld(at) || !VsPhysics.isLiveLevel(l) || !l.getServer().isSameThread()
+                || l!=l.getServer().overworld()) return;
         DispatchCombat c=get(l);
-        if(c==null || !CampaignIntel.inWorld(at)) return;
         UUID owner=CampaignCombat.owner(source);
         if(owner==null && source!=null && source.getPersistentData().hasUUID("radaraddon_nuke_owner"))
             owner=source.getPersistentData().getUUID("radaraddon_nuke_owner");
-        if(owner==null && !c.rounds.containsKey(shot)) return;
+        String name=DispatchWire.actor(l,owner);
+        String launch=c==null?null:c.warheads.remove(shot);
+        if(name.isBlank() && launch!=null) name=launch;
+        if(name.isBlank()) name=owner==null?"发射方待核":"离线投放员";
         double radius=CampaignNuke.RUIN_RADIUS*scale;
+        String impact=CampaignRuntime.enabled(l)?"引爆核弹，半径 "+Math.round(radius)+" 格进入辐射警戒"
+                :"核弹起爆，战区观测到冲击波";
+        if(!DispatchWire.report(l,"nuclear","nuke:"+shot,name,at,impact) || c==null
+                || owner==null && !c.rounds.containsKey(shot)) return;
         boolean empty=true;
         for(CampaignNode n:CampaignSavedData.get(l).nodes.values())
             if(!n.disabled && !n.nuked && Math.hypot(n.pos.x-at.x,n.pos.z-at.z)<=radius) { empty=false;break; }
@@ -270,6 +291,7 @@ public final class DispatchCombat {
         boolean close=p!=null && p.serverLevel()==l && CampaignIntel.playerPos(p).distanceToSqr(at)<=radius*radius;
         // Proximity to a city alone is not a confirmed guided hit.
         FieldDispatchData.combat(l);
-        FieldDispatchData.nuclear(l,empty,close);
+        if(empty) FieldDispatchData.hit(l,"emptyNuke");
+        if(close) FieldDispatchData.hit(l,"closeNuke");
     }
 }

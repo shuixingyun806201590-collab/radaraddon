@@ -83,7 +83,7 @@ record DispatchCopy(String headline,String body,String category) {
         if (d.getInt("milu")>0) return new DispatchCopy("七号接线员申请更换麦克风","值班记录显示，有人连续五次敲响七号电台。米露确认设备完好，并请求指挥官让她把话说完。","front");
         if (d.getInt("leave")>0) return new DispatchCopy("频道恢复，指挥部休年假归来","七号频道已静默至少一个完整的四十分钟值班周期。敌前线观察员怀疑我们集体去了海滨。","front");
         if (d.getInt("nights")>0) return new DispatchCopy("连续三夜交战，后勤加送咖啡","夜间行动记录已连续三晚不空白。随咖啡一同送达的还有一张医嘱，人类需要睡眠。","air");
-        if (d.getInt("backlog")>0) return new DispatchCopy("传真机抗议，纸堆即将淹没地板","已有五期以上简报尚未签收。请翻看往期简报，别让纸张堵住进纸轮。","front");
+        if (d.getInt("backlog")>0) return new DispatchCopy("传真机抗议，纸堆即将淹没地板","已有五期以上日报尚未签收。请翻看往期报纸，别让纸张堵住进纸轮。","front");
         return new DispatchCopy("第七频道战区综述",
                 "本期确认击落敌机 "+jets+" 架，击沉敌舰 "+sunk+" 艘，摧毁装甲 "+d.getInt("armor")+" 辆。"
                 +(b.getInt("total")>0?"已解放 "+b.getInt("cities")+" 座城市。":"正在等待战区通报。")+"请查阅前线电讯。","front");

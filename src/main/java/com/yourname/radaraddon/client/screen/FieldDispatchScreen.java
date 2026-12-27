@@ -10,29 +10,29 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 
-import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 
 /** Fax reader. Only a server receipt changes the stamp; the displayed issue number is the click target. */
 public final class FieldDispatchScreen extends Screen {
-    private static final int PAPER=0xffd8d5c7, INK=0xff1c2321, SEAL=0xff993b31, GREEN=0xff274239;
-    private static final int RULE=0xff888a7e, NIGHT=0xff04100c;
+    private static final int PAPER=0xffd8d5c7, INK=0xff1c2321, GREEN=0xff274239;
+    private static final int NIGHT=0xff04100c;
     private final Screen parent;
-    private final FieldDispatchPlate plate=new FieldDispatchPlate();
+    private DispatchPress press;
     private final Map<Long,Long> waiting=new HashMap<>();
     private float scale, left, top;
     private int wing, page, count, timer;
     private long selected, receivedAt;
     private boolean signed;
+    private long lastCover;
 
     public FieldDispatchScreen(Screen parent) {
-        super(Component.literal("第七频道战地简报"));
+        super(Component.literal("第七频道后方日报"));
         this.parent=parent;
     }
 
     @Override protected void init() {
+        if(press==null) press=new DispatchPress(font);
         scale=Math.min(width/1000f,height/744f);
         left=(width-808*scale)/2;
         top=(height-652*scale)/2;
@@ -56,7 +56,7 @@ public final class FieldDispatchScreen extends Screen {
 
     @Override public boolean isPauseScreen() { return false; }
     @Override public void onClose() { minecraft.setScreen(parent); }
-    @Override public void removed() { plate.close(); super.removed(); }
+    @Override public void removed() { if(press!=null) press.close(); super.removed(); }
 
     private static ListTag archive() {
         return FieldDispatchClient.latest().getList("issues",Tag.TAG_COMPOUND);
@@ -77,9 +77,16 @@ public final class FieldDispatchScreen extends Screen {
         }
     }
 
+    @Override public boolean mouseScrolled(double x,double y,double amount) {
+        if(amount!=0) turn(amount<0?1:-1);
+        return true;
+    }
+
     @Override public boolean keyPressed(int key,int scan,int modifiers) {
         if (key==GLFW.GLFW_KEY_LEFT || key==GLFW.GLFW_KEY_PAGE_UP) { turn(1); return true; }
         if (key==GLFW.GLFW_KEY_RIGHT || key==GLFW.GLFW_KEY_PAGE_DOWN) { turn(-1); return true; }
+        if (key==GLFW.GLFW_KEY_HOME) { turn(-index(archive())); return true; }
+        if (key==GLFW.GLFW_KEY_END) { turn(count-1-index(archive())); return true; }
         if (key==GLFW.GLFW_KEY_R && Util.getMillis()-receivedAt>=1000) { retry(); return true; }
         return super.keyPressed(key,scan,modifiers);
     }
@@ -89,7 +96,7 @@ public final class FieldDispatchScreen extends Screen {
     }
 
     private static boolean receipt(double x,double y) {
-        return x>=316 && x<=519 && y>=549 && y<=631;
+        return x>=541 && x<=760 && y>=584 && y<=632;
     }
 
     @Override public boolean mouseClicked(double mx,double my,int button) {
@@ -106,6 +113,12 @@ public final class FieldDispatchScreen extends Screen {
 
     @Override public void render(GuiGraphics g,int mx,int my,float partial) {
         var list=archive();
+        // Readers following the front page see a new extra immediately. Browsing past issues pins the issue number.
+        if(!list.isEmpty()) {
+            long cover=list.getCompound(0).getLong("no");
+            if(selected==lastCover) selected=cover;
+            lastCover=cover;
+        }
         count=list.size();
         page=index(list);
         var issue=list.getCompound(page);
@@ -123,21 +136,17 @@ public final class FieldDispatchScreen extends Screen {
                 pageButton(g,true,arrow(x,y,true),page+1<count);
                 pageButton(g,false,arrow(x,y,false),page>0);
                 paper(g);
-                masthead(g,issue);
+
             });
             if (count==0) {
                 boolean slow=Util.getMillis()-receivedAt>4500;
-                center(g,slow?"未收到简报，请按 R 重试":"正在接收七号频道传真…",404,329,22,600,INK);
+                center(g,slow?"未收到日报，请按 R 重试":"正在接收第七频道后方日报…",404,329,22,600,INK);
                 center(g,"ESC  /  返回指挥室",404,380,15,300,GREEN);
                 return;
             }
-            String category=issue.getString("category");
-            plate.blit(g,category,58,253,224,126);
-            g.drawManaged(()->{
-                headline(g,issue);
-                wires(g,issue,receipt(x,y));
-                board(g,issue.getCompound("board"));
-            });
+            boolean space=!signed && selected==FieldDispatchClient.latest().getLong("needsSpace");
+            boolean pending=!space && !signed && Util.getMillis()<waiting.getOrDefault(selected,0L);
+            press.print(g,issue,page==0,signed,pending,space,receipt(x,y));
         } finally { p.popPose(); }
     }
 
@@ -163,7 +172,7 @@ public final class FieldDispatchScreen extends Screen {
             for(int i=-10;i<=10;i++)
                 g.fill(x,326+i*13,x-sign*(i%5==0?14:5),327+i*13,0xff476357);
         }
-        if(count>0) center(g,(count-page)+"  /  "+count,404,663,14,210,0xff9cad9e);
+        if(count>0) center(g,"馆藏  "+(count-page)+" / "+count+"     ·     滚轮翻期    HOME 最新    END 最早",404,661,14,508,0xffc2cabc);
     }
 
     private void pageButton(GuiGraphics g,boolean older,boolean hot,boolean enabled) {
@@ -175,7 +184,7 @@ public final class FieldDispatchScreen extends Screen {
             int l=2*Math.abs(i)-14;
             g.fill(older?x+l:x-10,627+i,older?x+10:x-l,628+i,c);
         }
-        center(g,older?"PREV / 上一页":"NEXT / 下一页",x,662,12,88,c);
+        center(g,older?"往期 / 上一期":"下期 / 较新",x,662,12,88,c);
     }
 
     private static void paper(GuiGraphics g) {
@@ -197,174 +206,8 @@ public final class FieldDispatchScreen extends Screen {
         }
     }
 
-    private void masthead(GuiGraphics g,CompoundTag t) {
-        String number=String.valueOf(t.getLong("no"));
-        while(number.length()<3) number="0"+number;
-        String first=count==0?"NO. ---":"NO."+number+"  |  第 "+t.getLong("day")+" 日";
-        text(g,first,52,20,20,320,INK);
-        text(g,t.getString("time"),52,43,11,120,INK);
-        right(g,"OKB-07 指挥室传真",756,22,15,280,INK);
-        right(g,"FAX-ID   #07-FIELD",756,42,11,280,INK);
-        g.fill(52,58,756,60,INK);
-        center(g,"§l第七频道战地简报",404,78,50,422,INK);
-        center(g,"CHANNEL 07  ·  FIELD DISPATCH",404,135,18,330,INK);
-        for(int x:new int[]{52,420}) {
-            g.fill(x,165,x+336,169,INK);
-            g.fill(x,173,x+336,174,INK);
-        }
-        center(g,"★",404,159,22,24,INK);
-        var p=g.pose();
-        p.pushPose();
-        p.translate(696,127,0);
-        p.mulPose(Axis.ZP.rotationDegrees(-13));
-        for(int i=0;i<=4;i+=2) g.renderOutline(-68+i,-32+i,136-i*2,64-i*2,SEAL);
-        center(g,t.getBoolean("urgent")?"§l加急号外":"§l机密战报",0,-23,26,116,SEAL);
-        center(g,"TOP SECRET",0,6,17,114,SEAL);
-        p.popPose();
-    }
-
-    private void headline(GuiGraphics g,CompoundTag t) {
-        center(g,"§l"+t.getString("headline"),404,193,35,700,INK);
-        for(int x:new int[]{52,286}) for(int y:new int[]{246,386}) {
-            g.fill(x,y,x+(x==52?19:-19),y+2,INK);
-            g.fill(x,y,x+2,y+(y==246?18:-18),INK);
-        }
-        String label=switch(t.getString("category")) {
-            case "air" -> "战术航空"; case "sea" -> "近海舰队"; case "land" -> "装甲前线";
-            case "nuclear" -> "战略威慑"; case "industry" -> "工业设施"; default -> "战区态势";
-        };
-        center(g,"【资料图  /  "+label+"】",169,391,11,229,INK);
-        paragraph(g,List.of(t.getString("body")),52,410,234,85,14,false);
-        g.renderOutline(52,510,235,120,INK);
-        g.fill(63,502,149,521,PAPER);
-        text(g,"§l军工简讯",67,502,16,78,INK);
-        paragraph(g,entries(t,"briefs"),59,524,221,100,13,true);
-    }
-
-    private void wires(GuiGraphics g,CompoundTag t,boolean hot) {
-        for(int x:new int[]{301,534}) for(int y=246;y<630;y+=5) g.fill(x,y,x+1,y+2,RULE);
-        band(g,"前线电讯",316);
-        paragraph(g,entries(t,"bulletins"),320,298,195,236,16,true);
-        boolean space=!signed && selected==FieldDispatchClient.latest().getLong("needsSpace");
-        boolean pending=!space && !signed && Util.getMillis()<waiting.getOrDefault(selected,0L);
-        int c=signed?0xff556c5e:pending?0xff4b584c:hot?0xff375b4c:GREEN;
-        for(int x=316;x<519;x+=9) {
-            g.fill(x,548,x+6,550,signed?c:SEAL);
-            g.fill(x,628,x+6,630,signed?c:SEAL);
-        }
-        for(int y=548;y<628;y+=9) {
-            g.fill(316,y,318,y+6,signed?c:SEAL);
-            g.fill(517,y,519,y+6,signed?c:SEAL);
-        }
-        g.fill(329,559,506,620,c);
-        g.renderOutline(332,562,171,55,PAPER);
-        if (signed) center(g,"§l已 签 收",417,579,21,148,PAPER);
-        else {
-            var p=g.pose();
-            p.pushPose();
-            p.translate(359,589,0);
-            p.mulPose(Axis.ZP.rotationDegrees(-47));
-            g.fill(-16,-9,16,9,PAPER);
-            for(int i=-8;i<9;i+=4) g.fill(-6,i,-5,i+2,c);
-            g.fill(-16,-2,-13,2,c);g.fill(13,-2,16,2,c);
-            p.popPose();
-            center(g,space?"请腾出背包":pending?"确认中…":"§l签收简报",435,569,19,105,PAPER);
-            center(g,"+20 券",435,594,17,96,PAPER);
-        }
-    }
-
-    private void band(GuiGraphics g,String s,int x) {
-        g.fill(x,246,x+204,247,INK);
-        g.fill(x,250,x+204,279,INK);
-        g.fill(x,282,x+204,283,INK);
-        center(g,"★  §l"+s+"§r  ★",x+102,255,19,188,PAPER);
-    }
-
-    private void board(GuiGraphics g,CompoundTag b) {
-        g.renderOutline(548,246,208,384,INK);
-        band(g,"战局看板",550);
-        int total=b.getInt("total"),cities=b.getInt("cities");
-        row(g,"解放进度",cities+" / "+total+" 城",294);
-        bar(g,319,cities,total);
-        row(g,"首都总攻",total<=1?"待规划":b.getBoolean("unlocked")?"已解锁":"差 "+b.getInt("remaining")+" 城",344);
-        row(g,"战争心跳",page==0?FieldDispatchClient.pulse(b):b.getString("pulse"),381);
-        row(g,"敌军状态",b.getString("enemy"),418);
-        row(g,"击沉敌舰",String.valueOf(b.getInt("ships")),455);
-        row(g,"击落敌机",String.valueOf(b.getInt("planes")),492);
-        row(g,"摧毁装甲",String.valueOf(b.getInt("armor")),529);
-        row(g,"特殊行动",b.getInt("special")+" 次",566);
-        text(g,"在研  "+b.getString("research"),558,597,13,138,INK);
-        right(g,b.getInt("progress")+"%",746,597,14,46,INK);
-        bar(g,616,b.getInt("progress"),100);
-    }
-
-    private void row(GuiGraphics g,String title,String value,int y) {
-        text(g,title,558,y,16,79,INK);
-        right(g,"§l"+value,746,y,16,105,INK);
-        if(y>300) g.fill(558,y-10,746,y-9,RULE);
-    }
-
-    private static void bar(GuiGraphics g,int y,int value,int max) {
-        int amount=max>0?Math.min(16,Math.round(16f*value/max)):0;
-        for(int i=0;i<16;i++) {
-            int x=558+12*i;
-            if(i<amount) g.fill(x,y,x+9,y+9,INK);
-            else g.renderOutline(x,y,9,9,INK);
-        }
-    }
-
-    private static List<String> entries(CompoundTag t,String key) {
-        var list=t.getList(key,Tag.TAG_STRING);
-        var strings=new ArrayList<String>();
-        for(int i=0;i<list.size();i++) strings.add(list.getString(i));
-        return strings;
-    }
-
-    private void paragraph(GuiGraphics g,List<String> strings,int x,int y,int w,int h,int size,boolean bullets) {
-        if(strings.isEmpty()) return;
-        int inset=bullets?10:0;
-        List<List<String>> blocks=new ArrayList<>();
-        int lines;
-        do {
-            blocks.clear();
-            lines=0;
-            for(String text:strings) {
-                var block=new ArrayList<String>();
-                for(String rest=text;!rest.isBlank();) {
-                    String part=font.plainSubstrByWidth(rest,(w-inset)*9/size);
-                    if(part.isEmpty()) break;
-                    if(part.length()>1 && part.length()<rest.length() && "，。！？、）】」".indexOf(rest.charAt(part.length()))>=0)
-                        part=part.substring(0,part.offsetByCodePoints(part.length(),-1));
-                    block.add(part);
-                    rest=rest.substring(part.length()).stripLeading();
-                }
-                lines+=block.size();
-                blocks.add(block);
-            }
-            if(lines*(size+3)+4*(blocks.size()-1)<=h || size<=9) break;
-            size--;
-        } while(true);
-        int limit=y+h;
-        int gap=blocks.size()>1?Math.min(17,Math.max(3,(h-lines*(size+3))/(blocks.size()-1))):0;
-        for(var block:blocks) {
-            if(bullets) g.fill(x,y+size/2,x+4,y+size/2+4,INK);
-            for(String line:block) {
-                if(y+size>limit) return;
-                text(g,line,x+inset,y,size,w-inset,INK);
-                y+=size+3;
-            }
-            y+=gap;
-        }
-    }
-
-    private void text(GuiGraphics g,String s,int x,int y,int size,int max,int color) {
-        draw(g,s,x,y,size,max,color,0);
-    }
     private void center(GuiGraphics g,String s,int x,int y,int size,int max,int color) {
         draw(g,s,x,y,size,max,color,.5f);
-    }
-    private void right(GuiGraphics g,String s,int x,int y,int size,int max,int color) {
-        draw(g,s,x,y,size,max,color,1);
     }
     private void draw(GuiGraphics g,String s,int x,int y,int size,int max,int color,float align) {
         int length=font.width(s);
