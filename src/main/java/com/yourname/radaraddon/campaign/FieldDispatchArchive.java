@@ -29,7 +29,7 @@ final class FieldDispatchArchive {
         }
         for(int i=pages.size()-1;i>=0;i--) {
             var page=pages.getCompound(i);
-            if(page.getInt("layout")<1 || page.getInt("layout")>10 || page.getInt("plate")<1 || page.getInt("plate")>20)
+            if(page.getInt("layout")<1 || page.getInt("layout")>10 || page.getInt("plate")<1 || page.getInt("plate")>DispatchEdition.PLATES)
                 DispatchEdition.style(page,i+1<pages.size()?pages.getCompound(i+1):null);
         }
     }

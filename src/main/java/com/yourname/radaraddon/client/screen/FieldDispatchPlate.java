@@ -2,11 +2,12 @@ package com.yourname.radaraddon.client.screen;
 
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.resources.ResourceLocation;
+import com.yourname.radaraddon.campaign.DispatchEdition;
 import java.util.Locale;
 
-/** Fixed, preprinted 16:10 photographs. The resource manager owns all twenty textures. */
+/** Fixed, preprinted 16:10 photographs. The resource manager owns all textures and their nearest-neighbour sampler settings. */
 final class FieldDispatchPlate {
-    private static final ResourceLocation[] PHOTOS=new ResourceLocation[20];
+    private static final ResourceLocation[] PHOTOS=new ResourceLocation[DispatchEdition.PLATES];
     static {
         for(int i=0;i<PHOTOS.length;i++) PHOTOS[i]=new ResourceLocation("radaraddon",
                 String.format(Locale.ROOT,"textures/gui/dispatch/%02d.png",i+1));
@@ -14,9 +15,7 @@ final class FieldDispatchPlate {
 
     void blit(GuiGraphics g,int plate,int x,int y,int width,int height) {
         if(width<=0 || height<=0) return;
-        float aspect=width/(float)height;
-        int u=Math.max(1,Math.min(640,Math.round(400*aspect)));
-        int v=Math.max(1,Math.min(400,Math.round(640/aspect)));
-        g.blit(PHOTOS[plate-1],x,y,width,height,(640-u)/2f,(400-v)/3f,u,v,640,400);
+        if(plate<1 || plate>PHOTOS.length) plate=1;
+        g.blit(PHOTOS[plate-1],x,y,width,height,0f,0f,176,110,176,110);
     }
 }
