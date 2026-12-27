@@ -6,11 +6,11 @@ float cloudExtinction(float densityValue, float r) {
 vec3 rainAtRange(float r) {
     return mix(rainLighting(),SkyLight,1.0-exp(-max(0.0,r-5000.0)*.000043));
 }
-vec3 litCloud(vec3 p,vec4 w,float variation,float d,float scatter,float r,inout vec3 shadowCache) {
-    if (r>=CLOUD_DETAIL_END) return farCloudLight(p,w,d,scatter,r);
-    vec3 light=cloudLighting(p,w,variation,d,scatter,r,shadowCache);
+vec3 litCloud(vec3 p,vec4 w,float variation,float d,float scatter,float r,vec2 ash,inout vec3 shadowCache) {
+    if (r>=CLOUD_DETAIL_END) return farCloudLight(p,w,d,scatter,r,ash);
+    vec3 light=cloudLighting(p,w,variation,d,scatter,r,ash,shadowCache);
     if (r<=7750.0) return light;
-    return mix(light,farCloudLight(p,w,d,scatter,r),smoothstep(7750.0,CLOUD_DETAIL_END,r));
+    return mix(light,farCloudLight(p,w,d,scatter,r,ash),smoothstep(7750.0,CLOUD_DETAIL_END,r));
 }
 // Measure the illuminated portion of the SAME ray for clouds, particles and
 // near rain. Advance the interval on dense samples to avoid light behind a wall.
@@ -45,14 +45,15 @@ void distantClouds(vec3 ray,float finish,float jitter,float scatter,float start,
         vec3 p=Camera+ray*r;
         vec2 extra;
         vec4 w=weatherAt(p,extra);
-        float d=cloudMedium(p,w,extra,false);
+        vec2 ash;
+        float d=cloudMedium(p,w,extra,false,ash);
         float rain=rainExtinction(p,w,extra.y,r);
         if (d>.002 || rain>.000001) {
             float fade=1.0-smoothstep(46500.0,REACH,r);
             float k=cloudExtinction(d,r);
             float a=1.0-exp(-(k+rain)*ds*fade);
             float contribution=trans*a;
-            vec3 light=farCloudLight(p,w,d,scatter,r);
+            vec3 light=farCloudLight(p,w,d,scatter,r,ash);
             vec3 veil=rainAtRange(r);
             sum+=contribution*mix(veil,light,k/max(.0000001,k+rain));
             moment+=contribution*r;

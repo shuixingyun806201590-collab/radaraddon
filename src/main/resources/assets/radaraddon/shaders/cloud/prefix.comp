@@ -34,13 +34,14 @@ void main() {
             if(point.y>=heightBounds.x && point.y<=heightBounds.y){
                 vec2 stormExtras;
                 vec4 weather=weatherAt(point,stormExtras);
-                float d=cloudMedium(point,weather,stormExtras,distance<8200.0);
+                vec2 ash;
+                float d=cloudMedium(point,weather,stormExtras,distance<8200.0,ash);
                 if (d <= 0.002) shadowCache.x = -1.0; // Never reuse lighting across a clear gap.
                 float rain=rainExtinction(point,weather,stormExtras.y,distance);
                 addBeam(point,ray,distance,weather,d,t+stepSize,shaftStart,sum,trans);
                 if(d>0.002 || rain>.000001){
                     float cloudK=cloudExtinction(d,distance),extinction=cloudK+rain;
-                    vec3 cloudLight=cloudK>0.0?litCloud(point,weather,stormExtras.x,d,scatter,distance,shadowCache):vec3(0);
+                    vec3 cloudLight=cloudK>0.0?litCloud(point,weather,stormExtras.x,d,scatter,distance,ash,shadowCache):vec3(0);
                     vec3 light=(cloudK*cloudLight+rain*rainAtRange(distance))/extinction;
                     float alpha=1.0-exp(-extinction*stepSize);
                     sum+=trans*alpha*light;trans*=1.0-alpha;
