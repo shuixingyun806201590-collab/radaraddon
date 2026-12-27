@@ -15,12 +15,18 @@ uint dropHash(uint value){value^=value>>16u;value*=2246822507u;value^=value>>13u
 void main(){
  tex=CORNERS[gl_VertexID];impactKind=impactAge=impactSeed=0.0;snow=storm=rainOpacity=0.0;
  int nearCount=RainBands.x*256,dropCount=nearCount+RainBands.y*256;
+ // The outer grid's (-8,-8) corner is at least 84*sqrt(2) metres
+ // from the eye, beyond the 80 m cutoff. Reuse one culled instance.
+ if(gl_InstanceID==nearCount && RainBands.y>0){
+  impactKind=-1.0;strength=axial=0.0;relativePoint=vec3(0.0);
+  gl_Position=vec4(tex,0.0,1.0);return;
+ }
  if(gl_InstanceID>=dropCount){
   int id=gl_InstanceID-dropCount,event=id&255;
   vec4 point=texelFetch(Surface,512+event*2),life=texelFetch(Surface,513+event*2);
   bool foam=id>=256;
   float age=mod(ImpactTime-life.x+4096.0,4096.0);
-  if(point.w<.5||age>=life.w||(foam&&(point.w>1.5||life.y<=.65))){
+  if(point.w<.5||age>=life.w||(foam&&(point.w>1.5||age>=.44*life.w))){
    strength=0.0;gl_Position=vec4(2.0,2.0,2.0,1.0);return;
   }
   impactKind=foam?3.0:point.w;impactAge=age/life.w;impactSeed=life.z;
@@ -29,18 +35,16 @@ void main(){
   storm=smoothstep(.65,.91,life.y);
   float reach=18.0+8.0*medium+6.0*storm;
   if(impactKind<1.5){
-   float radius=.035+(.38+.07*medium+.09*storm)*t;
+   float radius=.026+(.25+.026*medium+.035*storm)*(.82+.32*impactSeed)*t;
    relativePoint=centre+vec3(tex.x*radius,0.0,tex.y*radius);
   }else{
-   float arc=sin(t*3.14159265);
    vec3 right=normalize(InverseView[0].xyz),up=normalize(InverseView[1].xyz);
-   centre.y+=foam?.045+.10*arc:.025+.16*arc;
-   vec2 size=foam?vec2(.12+.24*t,.04+.075*arc):vec2(.045+.13*t,.025+.06*arc);
+   if(foam)impactAge=t/.44;
+   centre.y+=.073;
+   vec2 size=vec2(.134,.081);
    relativePoint=centre+right*tex.x*size.x+up*tex.y*size.y;
   }
-  // Event frequency already tracks the rain rate. Keep individual ripples visible.
-  strength=max(.74,life.y)*(1.0-t*t)*(1.0-smoothstep(.76*reach,reach,length(centre.xz)));
-  if(foam)strength*=storm;
+  strength=mix(.78,1.0,life.y)*(1.0-smoothstep(.76*reach,reach,length(centre.xz)));
   vec4 clip=ViewProjection*vec4(relativePoint,1.0);axial=clip.w;
   gl_Position=strength>.002?clip:vec4(2.0,2.0,2.0,1.0);return;
  }

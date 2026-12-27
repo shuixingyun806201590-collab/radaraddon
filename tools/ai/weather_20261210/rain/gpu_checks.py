@@ -1,8 +1,7 @@
 """Actual production GLSL transform feedback and pixels; not game or FPS acceptance.
 
-The movement test captures the unchanged vertex outputs from the linked production shader.
-It does not substitute a Python trajectory for that shader. --baseline loads the exact frozen
-vertex/fragment files from git HEAD and is expected to fail the same movement assertion.
+The movement test captures the vertex outputs from the linked production shader.
+--baseline checks the rain shaders from git HEAD and skips the new layer assertions.
 """
 from pathlib import Path
 import argparse
@@ -27,9 +26,12 @@ fragment = read_shader(SH / 'precipitation.frag')
 if ARGS.baseline:
     vertex = subprocess.check_output(['git', 'show', 'HEAD:src/main/resources/assets/radaraddon/shaders/cloud/precipitation.vert'], cwd=ROOT, text=True)
     old = subprocess.check_output(['git', 'show', 'HEAD:src/main/resources/assets/radaraddon/shaders/cloud/precipitation.frag'], cwd=ROOT, text=True)
-    for include in ('depth.glsl', 'shared/cloud_prefix.glsl'):
-        source = SH / include if include != 'shared/cloud_prefix.glsl' else SH.parent / 'include/cloud_prefix.glsl'
-        old = old.replace('#include "' + include + '"', read_shader(source))
+    for include in ('depth.glsl', 'shared/cloud_prefix.glsl', 'rain_veil.glsl'):
+        if '#include "' + include + '"' in old:
+            source = SH / include if include != 'shared/cloud_prefix.glsl' else SH.parent / 'include/cloud_prefix.glsl'
+            text = subprocess.check_output(['git', 'show', 'HEAD:' + source.relative_to(ROOT).as_posix()],
+                                           cwd=ROOT, text=True, encoding='utf-8')
+            old = old.replace('#include "' + include + '"', text)
     fragment = old
 
 gl = GL()
@@ -45,6 +47,7 @@ for name, result, arguments in [
     ('glBeginTransformFeedback', None, [C.c_uint]),
     ('glEndTransformFeedback', None, []),
     ('glEnable', None, [C.c_uint]),
+    ('glBlendFunc', None, [C.c_uint, C.c_uint]),
 ]:
     setattr(gl, name, C.CFUNCTYPE(result, *arguments)(gl.egl.eglGetProcAddress(name.encode())))
 
@@ -272,16 +275,27 @@ for amount, layers, daylight in [(.02,8,1.), (1.,16,.18)]:
     widths=np.linalg.norm(live[:,1,:3]-live[:,0,:3],axis=-1)
     ok(len(live)>1000 and lengths.min()>.53 and lengths.max()<1.521,'short dense rain')
     ok(widths.max()<.04,'no oversized near white rods')
-    gl.glDrawArrays=lambda mode,first,n:gl.glDrawArraysInstanced(mode,first,6,count)
     textures={'SceneDepth':np.ones((512,1024,1),np.float32),'Surface':material}
     for degrees in (0,-75):
         th=np.deg2rad(degrees)
         view=np.array([[1,0,0,0],[0,np.cos(th),-np.sin(th),0],[0,np.sin(th),np.cos(th),0],[0,0,0,1]])
         u.update(ViewProjection=projection@view,InverseView=np.linalg.inv(view))
+        # Keep the raw peak bound for individual drops, independently of
+        # overlap. Then evaluate combined contrast with production RGB blend
+        # factors and an accumulated alpha channel for the light-grey sky.
+        gl.glDrawArrays=lambda mode,first,n:gl.glDrawArraysInstanced(mode,first,6,256*layers)
+        drops=gl.draw(program,1024,512,textures=textures,uniforms=u)
+        peak=float(drops[:,:,3].max())
+        gl.glDrawArrays=lambda mode,first,n:gl.glDrawArraysInstanced(mode,first,6,count)
+        gl.glEnable(0x0BE2)
+        gl.glBlendFunc(1,0x0303)
         image=gl.draw(program,1024,512,textures=textures,uniforms=u)
+        ash=gl.draw(program,1024,512,textures=textures,uniforms=dict(u,RainFallout=1.))
+        gl.glDisable(0x0BE2)
+        ok(np.array_equal(ash[:,:,3],image[:,:,3]) and ash[:,:,2].sum()<image[:,:,2].sum(),
+           'fallout warms rain without altering geometry or coverage')
         rgba=image[image[:,:,3]>.002]
         luma=rgba[:,:3]@np.array([.2126,.7152,.0722])
-        peak=float(rgba[:,3].max())
         if amount<1:
             contrast=int(np.count_nonzero(np.abs(luma-.94*rgba[:,3])>.03))
             # TK-017 at 540p showed broken, almost invisible dashes without pixel coverage.
@@ -290,9 +304,10 @@ for amount, layers, daylight in [(.02,8,1.), (1.,16,.18)]:
         else:
             ok(.27<peak<.38 and luma.max()<.06,'no glowing storm rods at night')
             visibility[f'storm_{degrees}_peak_luma']=float(luma.max())
-    ash=gl.draw(program,1024,512,textures=textures,uniforms=dict(u,RainFallout=1.))
-    ok(np.array_equal(ash[:,:,3],image[:,:,3]) and ash[:,:,2].sum()<image[:,:,2].sum(),
-       'fallout warms rain without altering geometry or coverage')
+if not ARGS.baseline:
+    from rain_layers import check_impacts, check_veil
+    report['impacts'] = check_impacts(gl, program, uniforms, buffer_surface, ok)
+    report['veil'] = check_veil(gl, program, uniforms, buffer_surface, ok)
 report.update(checks=checks, pixels=pixels, visibility=visibility, max_instances_per_draw=5632, stream_bytes=16384, result='PASS')
 (ARGS.output / 'gpu-results.json').write_text(json.dumps(report, indent=2) + '\n')
 print(json.dumps(report))
