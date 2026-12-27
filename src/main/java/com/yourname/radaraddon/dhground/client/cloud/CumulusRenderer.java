@@ -2,6 +2,7 @@ package com.yourname.radaraddon.dhground.client.cloud;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.logging.LogUtils;
+import com.yourname.radaraddon.campaign.soldier.client.SoldierSmokeRenderer;
 import com.yourname.radaraddon.client.ParticleWaterDepth;
 import com.yourname.radaraddon.client.ShaderPipelineCompat;
 import com.yourname.radaraddon.dhground.DhGroundConfig;
@@ -76,6 +77,7 @@ public final class CumulusRenderer {
         RegionalPrecipitationRenderer.begin();
         CloudPrefixVolume.beginFrame();
         com.yourname.radaraddon.client.WeatherParticlePass.beginFrame();
+        SoldierSmokeRenderer.beginFrame();
         float[] sky = RenderSystem.getShaderFogColor();
         skyR = sky[0]; skyG = sky[1]; skyB = sky[2];
         var level = Minecraft.getInstance().level;
@@ -143,6 +145,7 @@ public final class CumulusRenderer {
             } catch (Exception error) {
                 failFrame(error);
             } finally { STATE.restore(); }
+            SoldierSmokeRenderer.drawAfterFog();
         } else if (stage == RenderLevelStageEvent.Stage.AFTER_WEATHER && cloudReady) {
             // Deferred particles and lightning still need the final world depth.
             if (width != main.width || height != main.height
