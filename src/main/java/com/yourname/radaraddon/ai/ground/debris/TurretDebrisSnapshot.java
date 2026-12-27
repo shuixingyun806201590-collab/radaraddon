@@ -19,14 +19,18 @@ import net.minecraft.world.phys.Vec3;
 public final class TurretDebrisSnapshot {
     public static final int MAX_PARTS = 5, MAX_BLOCKS = 4096, MAX_BYTES = 262144;
     public static final double MAX_RADIUS = 32;
+    private static final long MAX_EXPANDED = MAX_BYTES * 8L;
     private final List<TurretDebrisPart> parts;
     private final double[] points;
     private final double radius;
     private final CompoundTag encoded;
 
     public TurretDebrisSnapshot(List<TurretDebrisPart> parts) {
+        this(parts, null);
+    }
+
+    private TurretDebrisSnapshot(List<TurretDebrisPart> parts, CompoundTag source) {
         if (parts.isEmpty() || parts.size() > MAX_PARTS) throw new IllegalArgumentException("turret part count");
-        this.parts = List.copyOf(parts);
         int cells = 0;
         for (TurretDebrisPart part : parts) {
             validFrame(part);
@@ -62,8 +66,29 @@ public final class TurretDebrisSnapshot {
         if(stride>1){System.arraycopy(extrema,0,sampled,i,18);i+=18;}
         points=java.util.Arrays.copyOf(sampled,i);
         radius = Math.sqrt(r2);
-        encoded = encode();
-        if (bytes(encoded) > MAX_BYTES) throw new IllegalArgumentException("turret snapshot size");
+        // Repeated Copycat slots can exceed V1 even on a small hull. Try lossless V2
+        // before dropping any optional data, and never send a palette the reader rejects.
+        boolean local = source == null;
+        boolean reserveSmoke = local || source.contains("HullSmokeUntil");
+        boolean compact = parts.size() > 4 || cells > 256 || (!local && source.getInt("Version") == 2);
+        CompoundTag tag = null;
+        if (fitsExpanded(parts)) {
+            if (!compact) tag = encode(parts, false, reserveSmoke);
+            if (tag == null) tag = encode(parts, true, reserveSmoke);
+        }
+        if (local && tag == null) {
+            // Rare all-unique skins. Bound visual data first, then fall back to bare
+            // states if the geometry itself needs more room. No cells are discarded.
+            parts = trimVisuals(parts, MAX_BYTES / 2);
+            tag = encode(parts, true, true);
+            if (tag == null) {
+                parts = trimVisuals(parts, 0);
+                tag = encode(parts, true, true);
+            }
+        }
+        if (tag == null) throw new IllegalArgumentException("turret snapshot size");
+        this.parts = List.copyOf(parts);
+        encoded = tag;
     }
 
     public List<TurretDebrisPart> parts() { return parts; }
@@ -71,9 +96,38 @@ public final class TurretDebrisSnapshot {
     public double radius() { return radius; }
     public CompoundTag save() { return encoded.copy(); }
 
-    private CompoundTag encode() {
+    private static boolean fitsExpanded(List<TurretDebrisPart> parts) {
+        boolean fits = true;
+        for (var part : parts) {
+            long expanded = 0;
+            for (var cell : part.cells()) {
+                int size = cell.visual().sizeInBytes();
+                if (size > MAX_BYTES) throw new IllegalArgumentException("turret visual size");
+                expanded += size;
+            }
+            if (expanded > MAX_EXPANDED) fits = false;
+        }
+        return fits;
+    }
+
+    private static List<TurretDebrisPart> trimVisuals(List<TurretDebrisPart> parts, int remaining) {
+        var result = new ArrayList<TurretDebrisPart>(parts.size());
+        for (var part : parts) {
+            var cells = new ArrayList<TurretDebrisCell>(part.cells().size());
+            for (var cell : part.cells()) {
+                int cost = cell.visual().isEmpty() ? 0 : cell.visual().sizeInBytes();
+                if (remaining >= cost) {
+                    remaining -= cost;
+                    cells.add(cell);
+                } else cells.add(new TurretDebrisCell(cell.pos(), cell.state(), null));
+            }
+            result.add(new TurretDebrisPart(part.origin(), part.x(), part.y(), part.z(), cells));
+        }
+        return result;
+    }
+
+    private static CompoundTag encode(List<TurretDebrisPart> parts, boolean compact, boolean reserveSmoke) {
         CompoundTag tag = new CompoundTag();
-        boolean compact=parts.size()>4 || parts.stream().mapToInt(part->part.cells().size()).sum()>256;
         tag.putInt("Version", compact?2:1);
         ListTag list = new ListTag();
         for (TurretDebrisPart part : parts) {
@@ -107,6 +161,10 @@ public final class TurretDebrisSnapshot {
             p.put("Cells", cells); list.add(p);
         }
         tag.put("Parts", list);
+        // ThrownTurretEntity adds one long after constructing a new wreck.
+        if (reserveSmoke) tag.putLong("HullSmokeUntil", 1L);
+        if (bytes(tag) > MAX_BYTES) return null;
+        if (reserveSmoke) tag.remove("HullSmokeUntil");
         return tag;
     }
 
@@ -136,7 +194,7 @@ public final class TurretDebrisSnapshot {
                     if((word>>>24)>=entries.size())throw new IllegalArgumentException("wreck palette index");
                     var item=entries.get((int)(word>>>24));
                     expanded+=item.visual().sizeInBytes();
-                    if(expanded>MAX_BYTES*8L)throw new IllegalArgumentException("wreck visual size");
+                    if(expanded>MAX_EXPANDED)throw new IllegalArgumentException("wreck visual size");
                     var pos=new BlockPos((int)(word>>16&255)-64,(int)(word>>8&255)-64,(int)(word&255)-64);
                     data.add(new TurretDebrisCell(pos,item.state(),item.visual()));
                 }
@@ -154,7 +212,7 @@ public final class TurretDebrisSnapshot {
             }
             parts.add(new TurretDebrisPart(vector(p, "Origin"), vector(p, "X"), vector(p, "Y"), vector(p, "Z"), data));
         }
-        return new TurretDebrisSnapshot(parts);
+        return new TurretDebrisSnapshot(parts, tag);
     }
 
     /** Explicit visual fields only. Item stacks, ForgeCaps, weapon state and storage never enter a wreck. */
