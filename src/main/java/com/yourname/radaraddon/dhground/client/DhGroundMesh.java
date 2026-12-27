@@ -385,7 +385,11 @@ public final class DhGroundMesh {
 				RadarAddonMod.LOGGER.warn("[DhGround] ring plan failed; retaining last complete cut", failure);
 				return;
 			}
-			if (plan != null && plan.from() == first && plan.top() == highest && plan.cells() == cells && plan.quota() == quota
+			// A VS camera may bob across a tier boundary every tick. Accept a nearby
+			// first cut before the next refresh instead of starving the initial view.
+			boolean bootstrap = plan != null && ringPlan == null && Math.abs(plan.from()-first) <= 1
+					&& Math.max(Math.abs(cam.x-plan.x()), Math.abs(cam.z-plan.z())) < 128;
+			if (plan != null && (bootstrap || plan.from() == first && plan.top() == highest) && plan.cells() == cells && plan.quota() == quota
 					&& Math.max(Math.abs(cam.x - plan.x()), Math.abs(cam.z - plan.z())) < 2048) {
 				installRings(plan, now);
 				// Never resubmit just because the initial cut was empty before this tick.
@@ -457,7 +461,7 @@ public final class DhGroundMesh {
 	private static final boolean ISOLATE_DH_L1=Boolean.getBoolean("radar.farmesh.opt.noDhL1Feed");
 	private static final boolean LAND_PACER=!Boolean.getBoolean("radar.farmesh.opt.noLandingPacer");
 	private static final DhGroundFrameBudget FRAME_BUDGET = new DhGroundFrameBudget();
-	private static long laneDeadline, groundDeadline;
+	private static long laneDeadline;
 	private static boolean askDue;
 	private static final boolean FLUSH_RESERVE=!Boolean.getBoolean("radar.farmesh.opt.noFlushReserve");
 	private static long flushEstimateNs;
@@ -1254,7 +1258,7 @@ public final class DhGroundMesh {
 		}
 		frameTerrainDraws += drawn;
 		int objects = DhGroundObjectClient.draw(shader, camView, proj, cam, afterPack, waterPass, compositePass, drawCurve, drawCurveFrom);
-		if (!waterPass && drawn > 0 && (!compositePass || FRAME_BUDGET.preview(System.nanoTime() < groundDeadline))) objects += DhGroundProxies.draw(shader, camView, proj, cam, afterPack);
+		if (!waterPass && drawn > 0) objects += DhGroundProxies.draw(shader, camView, proj, cam, afterPack);
 		drawn += objects;
 		frameShaderApplies += objects;
 		framePartDraws+=drawn;
@@ -1385,7 +1389,6 @@ public final class DhGroundMesh {
 			return;
 		}
 		long t0 = System.nanoTime();
-		if (!water) groundDeadline = t0 + FRAME_BUDGET.remaining();
 		int pass = water ? DhGroundComposite.PASS_W : DhGroundComposite.PASS_G;
 		boolean previousStencilTest = GL11.glIsEnabled(GL11.GL_STENCIL_TEST);
 		Minecraft mc = Minecraft.getInstance();
@@ -1651,10 +1654,16 @@ public final class DhGroundMesh {
 	}
 
 	@SubscribeEvent
+	public static void finishComparison(net.minecraftforge.event.GameShuttingDownEvent event) {
+		DhGroundFrameTrace.endComparison();
+	}
+
+	@SubscribeEvent
 	public static void onRenderTick(net.minecraftforge.event.TickEvent.RenderTickEvent e) {
+		if (e.phase == net.minecraftforge.event.TickEvent.Phase.START)
+			DhGroundFrameTrace.comparisonTick(Minecraft.getInstance());
 		if (!DhGroundConfig.legacyTerrain()) return;
 		if (e.phase == net.minecraftforge.event.TickEvent.Phase.START) {
-			DhGroundFrameTrace.comparisonTick(Minecraft.getInstance());
 			DhGroundMeshAfterPack.frameStart();
 			lastPartDraws=framePartDraws; lastShaderApplies=frameShaderApplies;
 			if (level != null && level == Minecraft.getInstance().level) {
@@ -2082,7 +2091,7 @@ public final class DhGroundMesh {
 			// Resume at the next lane even if the last operation consumed all the time.
 			laneDeadline = start + laneBudget;
 			int misses = 0;
-			boolean proxies = terrainPressure < 2;
+			boolean proxies = terrainPressure < 2 && FRAME_BUDGET.allowPreviewUpload();
 			int steps = terrainPressure == 2 ? 4 : terrainPressure == 1 ? 8 : 64;
 			while (misses < 5 && steps-- > 0 && System.nanoTime() < laneDeadline) {
 				int lane = uploadLane;
