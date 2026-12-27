@@ -4,6 +4,8 @@
 
 ## 活跃任务
 
+- **dispatch · [后方日报像素图版](docs/ai/tasks/2026-12-27-rear-daily.md)**　Codex，C:/Users/3k9s/CodexBuilds/nuke1226，integrate-dispatch-20261227 基于 953bcb618b8c。仅 Dispatch 图片、排版、归档图号、印刷脚本与回归。无协议变更，待实测后交统一合线。
+
 - **groundiff1227 · [地面敌我识别](docs/ai/tasks/2026-12-27-ground-iff.md)**　Codex，D:/CodexBuilds/groundiff1227，海猴 integrate-ground-iff-1227@fe72fbae50db。负责 IFV/Guard 索敌、战壕机动、驾驶提速、殉爆回收、城市公路巡逻与验证，保留支援租约与归池保护。已推送巡逻。负责本轮统一候选，合性能110、等导演录制后测。
 
 - **guard-50 · [性能110](docs/ai/tasks/2026-12-27-perf110.md)**　接续实装 555b3f45e56e，三车履带、远景调色和分配。保留 630 秒标记。

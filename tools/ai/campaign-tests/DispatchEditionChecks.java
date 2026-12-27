@@ -76,19 +76,19 @@ public final class DispatchEditionChecks {
             if(i==16) ok(text.contains("61%"),"remaining research");
         }
         int lastPicture=0;
-        for(int i=1;i<=65;i++) {
-            var story=i<=30?DispatchCopy.daily(new CompoundTag(),new CompoundTag(),0,b):
+        for(int i=1;i<=90;i++) {
+            var story=i<=44?DispatchCopy.daily(new CompoundTag(),new CompoundTag(),0,b):
                     event(i,"nuclear","nuke:"+i,0,"小七","核爆").story(i);
             b.putInt("armor",i);
-            press.archive.publish((i-1)*24000L,story,i>30,b,List.of("第"+i+"日电"),rng);
+            press.archive.publish((i-1)*24000L,story,i>44,b,List.of("第"+i+"日电"),rng);
             press.archive.weather("多云");
             var pages=press.archive.export(subscriber,false);
             var latest=pages.getCompound(0);
             ok(pages.size()==Math.min(i,20) && pages.getCompound(pages.size()-1).getLong("no")==Math.max(1,i-19),"retention "+i);
             ok(latest.getLong("no")==i && latest.getLong("day")==i && latest.getInt("plate")!=lastPicture,"sequence "+i);
             lastPicture=latest.getInt("plate");
-            if(i<=20){ pictures.add(lastPicture); layouts.add(latest.getInt("layout")); }
-            if(i>30) ok(lastPicture==2 || lastPicture==17,"nuclear plate");
+            if(i<=44){ pictures.add(lastPicture); layouts.add(latest.getInt("layout")); }
+            if(i>44) ok(lastPicture==2 || lastPicture==17,"nuclear plate");
             var reloaded=new FieldDispatchData();
             var tag=press.save();
             tag.putLong("day",i-1);
@@ -99,13 +99,17 @@ public final class DispatchEditionChecks {
                 ok(pages.getCompound(j).getCompound("board").getInt("armor")==i-j,"frozen totals");
             press=reloaded;
         }
-        ok(layouts.size()==10 && pictures.size()==20,"rotation");
+        ok(layouts.size()==10 && pictures.size()==44,"rotation");
         var quiet=new FieldDispatchArchive();
         var ordinary=DispatchCopy.daily(new CompoundTag(),new CompoundTag(),0,b);
         quiet.publish(0,ordinary,false,b,List.of("暂无已确认的敌军反攻或空袭计划。"),rng);
         ok(quiet.export(subscriber,false).getCompound(0).getInt("plate")==1,"zero kills must not select air defense");
         quiet.publish(24000,ordinary,false,b,List.of("第2日 12:05  城镇 1 · 林隼 · 击落敌机。"),rng);
         ok(quiet.export(subscriber,false).getCompound(0).getInt("plate")==10,"real air victory still matches");
+        quiet.publish(48000,event(1,"armor","s",1,"测试","S50 被摧毁").story(1),false,b,List.of(),rng);
+        ok(quiet.export(subscriber,false).getCompound(0).getInt("plate")==4,"S50 plate");
+        quiet.publish(72000,event(2,"cookoff","n",1,"测试","N1000 殉爆").story(1),false,b,List.of(),rng);
+        ok(quiet.export(subscriber,false).getCompound(0).getInt("plate")==5,"N1000 plate");
         var legacy=press.save();
         for(var page:legacy.getList("issues",Tag.TAG_COMPOUND)) {
             ((CompoundTag)page).remove("layout"); ((CompoundTag)page).remove("plate");
