@@ -304,7 +304,9 @@ final class CityRoadPatrols {
         for(int i=0;i<p.strength();i++) {
             var s=p.troops.at(i);
             if (s==null || !s.isAlive()) continue;
-            var at=p.pos().add(right.scale(i<5?7:-7)).subtract(axis.scale(6+2*(i<5?i:i-5)));
+            // Keep both marching columns outside the S50 foot sweep.
+            int flank=p.bionic && p.tanks[0]!=null ? 13 : 7;
+            var at=p.pos().add(right.scale(i<5?flank:-flank)).subtract(axis.scale(6+2*(i<5?i:i-5)));
             if (p.tanks[0]==null && p.tanks[1]==null) at=destination.add(right.scale(i<5?5:-5));
             var pad=CityPatrolPads.surface(l,at);
             if (pad!=null) p.troops.movePost(s,pad.above());

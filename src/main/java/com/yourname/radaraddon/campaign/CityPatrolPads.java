@@ -93,7 +93,7 @@ final class CityPatrolPads {
         for (int j=0; squad*5+j<p.end(squad); j++) {
             int i = squad*5+j;
             if (p.roster.replacement(i) || p.troops.at(i)!=null) continue;
-            var point = p.pos().add(right.scale((squad==0?1:-1)*(5+(p.turn%3)))).add(axis.scale(2*j-4));
+            var point = p.pos().add(right.scale((squad==0?1:-1)*((p.bionic?13:5)+(p.turn%3)))).add(axis.scale(2*j-4));
             var ground = surface(l,point);
             if (ground==null) continue;
             var start = ground.above();
