@@ -13,7 +13,7 @@ def read(path):
             rows.append((int(age),int(rec),kind,payload[0] if payload else ""))
     return rows
 
-def gate(game):
+def gate(game,playback_release=SHIP):
     root=game/"config/radaraddon/director"
     take_file,=list((root/"takes").glob("take_*_v3.json"))
     take=json.loads(take_file.read_text(encoding="utf8"))
@@ -25,7 +25,8 @@ def gate(game):
         issues.append("incomplete recording")
     if any(" FAIL " in line for line in checks):issues.append("field crew error")
     if not any(kind=="OFFICIAL" and rest==SHIP for _,_,kind,rest in rows):issues.append("unauthenticated build")
-    if fingerprint(game/"mods"/"early-warning-0.1.7.0.jar")!=SHIP:issues.append("build changed")
+    if (playback_release!=SHIP and not (game/'play-v3m').is_file()) or fingerprint(game/"mods"/"early-warning-0.1.7.0.jar")!=playback_release:
+        issues.append("build changed")
     clocks={int(v.split()[0]):r for a,r,k,v in rows if k=="CLOCK"}
     if not clocks or len(clocks)!=take["durationTicks"] or any(i not in clocks for i in range(take["durationTicks"])):
         issues.append("missing director sample(s)")

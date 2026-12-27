@@ -21,46 +21,16 @@ import net.minecraft.world.entity.LivingEntity;
 public final class Pickup {
     private static final String kind=System.getProperty("pickup.kind","");
     private static final int distance=Integer.getInteger("pickup.distance",24);
-    private static final boolean jump="jump".equals(kind),far="range".equals(kind);
+    public static final boolean front="duel".equals(kind)||"claw".equals(kind);
+    static final boolean wide="duel".equals(kind);
+    private static final boolean claw="claw".equals(kind);
+    private static final boolean jump="jump".equals(kind),far="range".equals(kind)||"duel".equals(kind);
     private static final String model=far?"n1000":System.getProperty("pickup.tank","n90m");
     private static GroundTankBuild walker,tank;
     private static int ready=-1,landed=-1,impact=-1,last=-1;
     private static boolean locked,air;
     private static LivingEntity enemy;
     private static String phase="";
-    private static int skirt=-1;
-    // The unmodified light tank gets grabbed and thrown. Fit real, low-mounted heavy armour
-    // to a second tank so vanilla VS inertia decides how the S50 engages it.
-    private static void reinforce(ServerLevel l,Object host,long ship){
-        var yard=VsPhysics.shipLevel(l,host);
-        var mount=GroundTankSpawner.telYard(tank);
-        if(yard==null || mount==null)throw new IllegalStateException("no armour mount");
-        int plates=0;
-        for(int side:new int[]{-1,1})for(int dz=4;dz<=5;dz++)for(int dy=1;dy<=2;dy++)
-        for(int dx:new int[]{0,-1,1,-2,2,-3,3,-4,4,-5,5,-6}){
-            var out=mount.offset(dx,dy,side*dz);
-            if(!yard.hasChunkAt(out)||!yard.getBlockState(out).isAir())continue;
-            boolean anchored=false;
-            for(var dir:net.minecraft.core.Direction.values()){
-                var in=out.relative(dir);
-                if(yard.hasChunkAt(in)&&!yard.getBlockState(in).isAir()&&VsPhysics.shipId(VsPhysics.shipAt(yard,in))==ship){
-                    anchored=true;break;
-                }
-            }
-            if(anchored&&yard.setBlock(out,net.minecraft.world.level.block.Blocks.NETHERITE_BLOCK.defaultBlockState(),3)
-                    && VsPhysics.shipId(VsPhysics.shipAt(yard,out))==ship)plates++;
-        }
-        V3.note("ARMOUR_SKIRT ship="+ship+" added="+plates+" block=minecraft:netherite_block");
-        V3.report("N90M heavy side plates "+plates);
-        if(Boolean.getBoolean("pickup.rack")){
-            var bin=mount.offset(3,3,-4);
-            if(!yard.getBlockState(bin).isAir() || yard.getBlockState(bin.below()).isAir()
-                    || VsPhysics.shipId(VsPhysics.shipAt(yard,bin.below()))!=ship
-                    || !yard.setBlock(bin,com.yourname.radaraddon.RadarAddonMod.AMMO_MAGAZINE.get().defaultBlockState(),3)
-                    || yard.getBlockEntity(bin)==null)throw new IllegalStateException("cargo attachment");
-            V3.note("FIELD_KIT external radaraddon:ammo_magazine empty at "+bin.asLong()+" ship="+ship);
-        }
-    }
     private static Vec3 place;
     private static double top(ServerLevel level,int x,int z){
         return level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x,z);
@@ -68,10 +38,12 @@ public final class Pickup {
     static boolean tick(ServerLevel l,ServerPlayer p,BlockPos c,int t,int rec){
         if(t==0){
             ArmorEvidence.start(l);
-            if(!jump&&!far)p.teleportTo(l,c.getX()+22.5,c.getY()+11,c.getZ()-.5,90,-65);
+            if(!jump&&!far&&!claw)p.teleportTo(l,c.getX()+22.5,c.getY()+11,c.getZ()-.5,90,-65);
         }
         if(walker==null && t%10==0){
-            place=Armor.walkerSite(l,c.offset(0,0,far?-54:jump?-12:2));
+            place=Armor.walkerSite(l,c.offset(0,0,front?(claw?3:-163):far?-54:jump?-12:2));
+            if(front && far && place!=null && Math.abs(place.z-c.getZ()+189)>10)
+                throw new IllegalStateException("No far pad in the verified corridor");
             if(place!=null)walker=GroundTankSpawner.ally(l,place,TaovFactionBridge.teamKey(p),"s50",0);
         }
         if(walker==null)return false;
@@ -81,20 +53,15 @@ public final class Pickup {
             var core=StalkerCore.bound(id);
             if(core!=null && core.ready() && walker.ownsStalker() && ready<0){
                 Armor.s50=id;ready=t;
-                if("sting".equals(kind)&&"n90m".equals(model)){
-                    var yard=VsPhysics.shipLevel(l,VsPhysics.loadedShipById(l,id));
-                    var front=core.position().offset(-3,0,0);
-                    if(VsPhysics.shipId(VsPhysics.shipAt(yard,front))!=id ||
-                       !(yard.getBlockEntity(front) instanceof com.yourname.radaraddon.bread.block.BreadHmgGun)
-                       || !yard.destroyBlock(front,false))throw new IllegalStateException("bow mount unavailable");
-                    V3.note("FIELD_KIT bow gun removed before recording, both flank mounts retained ship="+id);
-                }
                 String info="S50 "+id+" "+kind+" at "+Armor.pos(place);
                 V3.report(info);V3.note("PICKUP "+info);
                 if(jump)Armor.spotters(l,p,c.offset(0,0,-12));
             }
         }
         if(ready<0)return false;
+        if(claw && rec>=0) {
+            ClawWitness.watch(l,place,rec);
+        }
         if(jump && rec>15 && !locked && rec%10==0){
             if(enemy==null || !enemy.isAlive()){
                 int x=c.getX(), z=c.getZ()+37;
@@ -114,8 +81,8 @@ public final class Pickup {
                 if(locked)break;
             }
         }
-        if(!jump && tank==null && t-ready>=("sting".equals(kind)?93:25) && (t-ready)%5==0){
-            int x=(int)Math.floor(place.x), z=far?c.getZ()+83:(int)Math.floor(place.z)+distance;
+        if(!jump && !claw && tank==null && t-ready>=25 && (t-ready)%5==0){
+            int x=(int)Math.floor(place.x), z=far?(front?c.getZ()+188:c.getZ()+83):(int)Math.floor(place.z)+distance;
             if(!far)x-=Integer.getInteger("pickup.side",7);
             int y=0;
             for(int dx=-8;dx<=8;dx+=2)for(int dz=-12;dz<=12;dz+=2)y=Math.max(y,(int)top(l,x+dx,z+dz));
@@ -146,16 +113,11 @@ public final class Pickup {
             String identity="TARGET "+Armor.n1000+" "+model+" armorSide="+side
                 +" mass="+VsPhysics.inertiaMassOrNaN(host)+" s50="+VsPhysics.inertiaMassOrNaN(base);
             V3.note(identity);V3.report(identity);
-            if("sting".equals(kind)&&"n90m".equals(model)){reinforce(l,host,Armor.n1000);skirt=t;}
         }
         if(rec>=0){
             last=rec;
             var body=VsPhysics.loadedShipById(l,Armor.s50);
             var opponent=Armor.n1000==0?null:VsPhysics.loadedShipById(l,Armor.n1000);
-            if(skirt>0 && opponent!=null && (t==skirt+5 || t==skirt+15 || t==skirt+30)){
-                String mass="DISPLACEMENT ship="+Armor.n1000+" mass="+VsPhysics.inertiaMassOrNaN(opponent);
-                V3.note(mass);V3.report(mass);
-            }
             String stage=StalkerCore.phase(Armor.s50);
             if(!phase.equals(stage)){
                 phase=stage;V3.report("PHASE "+phase);V3.note("PHASE "+phase);
@@ -183,5 +145,6 @@ public final class Pickup {
         V3.report(log);V3.note(log);
         if(impact<0)impact=last;
     }
-    static boolean complete(int rec){return (landed>=0&&rec>landed+85)||(impact>=0&&rec>impact+95);}
+    static boolean complete(int rec){return (landed>=0&&rec>landed+85)||(impact>=0&&rec>impact+95)
+            || (claw && ClawWitness.complete(rec));}
 }

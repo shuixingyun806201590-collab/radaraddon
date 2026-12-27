@@ -28,7 +28,7 @@ public final class Continuity {
     private static EntityDataAccessor<Byte> kind,kit,pose,shot;
     private static int previous=-1,count,played,sampled,restored;
     private static final Map<Entity,Integer> lastStride=new WeakHashMap<>();
-    private static int spectacles,blasts,playedSpectacles,playedBlasts;
+    private static int shells,spectacles,blasts,playedSpectacles,playedBlasts;
     private static boolean emitting;
     static volatile int recording=-1;
     static void restore(Path raw)throws IOException{
@@ -119,6 +119,14 @@ public final class Continuity {
     public static void pose(Entity entity,Object actor,double time){
         if(key==null)return;
         String id=(String)key.get(actor);
+        if(entity instanceof rbasamoyai.createbigcannons.munitions.big_cannon.AbstractBigCannonProjectile big) {
+            if(entity.getDeltaMovement().lengthSqr()>1e-6) {
+                big.setOrientation(entity.getDeltaMovement());
+                if(Pickup.front && ++shells<=512)V3.report("CBC_MODEL "+id+" source="+time+" pos="
+                    +Armor.pos(big.position())+" axis="+Armor.pos(big.getOrientation()));
+            }
+            return;
+        }
         if(entity instanceof AbstractAutocannonProjectile c && tracer.contains(id)){
             c.setTracer(true);
             // CBC uses xOld and accumulated travel. Never bridge a gap or extrapolate a muzzle.

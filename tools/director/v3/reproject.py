@@ -69,14 +69,14 @@ def flank():
     shots[-1][2]["archetype"]="aftermath_pullback"
     return [shots]
 
-def prepare(game,extra=False,side=False):
+def prepare(game,extra=False,side=False,air=False,release=None):
     root = game / "config/radaraddon/director"
     require((game / "play-v3m").is_file() and (game / "column").is_file()
             and (game / "field92-isolated").is_file() and (game / "v3-session").is_file(),
             "expected an isolated V3m projection")
     require(not (game / "quit").exists() and not (root / "approved.txt").exists(), "set already closed or released")
     require(fingerprint(game / "original.bin") == PACKETS, "native packet stream changed")
-    proof = gate(game)
+    proof = gate(game,release) if release else gate(game)
     require(proof["ok"] and proof["sha256"] == TAKE and proof["notesSha256"] == FIELD,
             "unapproved V3m take or field records")
     wing = supplement(game)
@@ -86,7 +86,11 @@ def prepare(game,extra=False,side=False):
     take = root / "takes" / column["take"]
     require(column["sourceSha256"] == wing["sha256"] and column["notesSha256"] == FIELD
             and column["sha256"] == fingerprint(take), "inconsistent infantry")
-    issue(root, take, proof, flank() if side else (inserts() if extra else cameras()))
+    if air:
+        from air_v5 import cameras as air_shots
+        issue(root,take,proof,air_shots())
+    else:
+        issue(root, take, proof, flank() if side else (inserts() if extra else cameras()))
 
 
 if __name__ == "__main__":
@@ -95,5 +99,7 @@ if __name__ == "__main__":
     angle=parser.add_mutually_exclusive_group()
     angle.add_argument('--inserts',action='store_true')
     angle.add_argument('--flank',action='store_true')
+    angle.add_argument('--air',action='store_true')
+    parser.add_argument('--release-sha256')
     args=parser.parse_args()
-    prepare(args.game.resolve(),args.inserts,args.flank)
+    prepare(args.game.resolve(),args.inserts,args.flank,args.air,args.release_sha256)

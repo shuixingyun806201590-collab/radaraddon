@@ -90,6 +90,7 @@ public final class ArmorEvidence {
     }
     static void close(ServerLevel l) {
         if(l!=world)return;
+        ClawWitness.close();
         world=null;
         MinecraftForge.EVENT_BUS.unregister(ArmorEvidence.class);
         rounds.clear();
@@ -116,9 +117,14 @@ public final class ArmorEvidence {
         rounds.put(p.getUUID(),p);
         joins++;
         note("CBC_JOIN tick="+l.getGameTime()+" launch="+id+" uuid="+p.getUUID()
-                +" type="+p.getClass().getSimpleName()+" model="+(walker?"s50":GroundGuardCombat.model(l,id))
+                +" type="+p.getClass().getSimpleName()+" registry="+net.minecraft.core.registries.BuiltInRegistries.ENTITY_TYPE.getKey(p.getType())
+                +" model="+(walker?"s50":GroundGuardCombat.model(l,id))
                 +" target="+(walker?aim:GroundGuardCombat.approachTarget(l,id))
                 +" pos="+Armor.pos(p.position())+" v="+Armor.pos(p.getDeltaMovement()));
+    }
+    @SubscribeEvent(priority=net.minecraftforge.eventbus.api.EventPriority.LOWEST)
+    public static void claw(net.minecraftforge.event.entity.living.LivingDamageEvent event) {
+        if(world!=null && event.getEntity().level()==world)ClawWitness.damage(event);
     }
     @SubscribeEvent public static void damage(ShipDamageEvent e) {
         if(world==null || e.level!=world)return;

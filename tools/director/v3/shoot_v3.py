@@ -55,15 +55,16 @@ def main():
     parser.add_argument('--build-only',action='store_true')
     parser.add_argument('--prepare',action='store_true')
     parser.add_argument('--ready',action='store_true')
-    parser.add_argument('--pickup',choices=['jump','range','sting','retaliate'])
+    parser.add_argument('--pickup',choices=['jump','range','retaliate','duel','claw'])
+    parser.add_argument('--release-sha256',default=SHIP,help='Pinned deployed build for a new production take')
     parser.add_argument('--target',choices=['n90m','n54','z90m','s50'],default='n90m')
     parser.add_argument('--distance',type=int,default=24)
     parser.add_argument('--side',type=int,default=7)
-    parser.add_argument('--rack',action='store_true')
     parser.add_argument('--project',action='store_true',help='Reassemble resident models on the original seed for v3m')
     parser.add_argument('--refresh',action='store_true',help='Repeat selected archived shots at new camera angles')
     parser.add_argument('--inserts',action='store_true',help='Early infantry advance and uninterrupted shellrack closeups')
     parser.add_argument('--flank',action='store_true',help='Side coverage of the same advance and turret flight')
+    parser.add_argument('--air',action='store_true',help='Cover the full original bombing sequence')
     parser.add_argument('--duration',type=int,default=2100)
     parser.add_argument('--x',type=int,default=22976)
     parser.add_argument('--z',type=int,default=6376)
@@ -80,7 +81,8 @@ def main():
     a.template=ROOT/'build/forge-director/template/level.dat'
     a.fixture=forge.BASE
     a.run=False
-    if fingerprint(a.jar)!=SHIP:raise RuntimeError('installed build changed, reconcile before recording')
+    pinned=a.release_sha256.lower()
+    if not re.fullmatch('[a-f0-9]{64}',pinned) or fingerprint(a.jar)!=pinned:raise RuntimeError('installed build changed, reconcile before recording')
     if not a.ready:
         build()
         if a.build_only:return
@@ -101,25 +103,28 @@ def main():
             shutil.copyfile(source/'config/radaraddon/director/takes'/take,target/'takes'/take)
             shutil.copyfile(source/'checks.txt',game/'capture-checks.txt')
             if a.refresh:
-                angle=['--flank'] if a.flank else (['--inserts'] if a.inserts else [])
+                angle=['--air'] if a.air else (['--flank'] if a.flank else (['--inserts'] if a.inserts else []))
+                angle+=['--release-sha256',pinned]
                 subprocess.run([sys.executable,'-B',str(HERE/'reproject.py'),str(game),*angle],check=True)
             else:
                 subprocess.run([sys.executable,'-B',str(HERE/'plan_m.py'),str(target)],check=True)
                 subprocess.run([sys.executable,'-B',str(HERE/'release.py'),str(game)],check=True,stdout=subprocess.DEVNULL)
         opts=game/'options.txt'
-        opts.write_text(opts.read_text().replace('simulationDistance:6','simulationDistance:8')
+        wide=a.pickup=='duel'
+        opts.write_text(opts.read_text().replace('simulationDistance:6','simulationDistance:15' if wide else 'simulationDistance:8')
+                        .replace('renderDistance:12','renderDistance:18' if wide else 'renderDistance:12')
                         .replace('soundCategory_master:0.0','soundCategory_master:1.0')
                         .replace('maxFps:40','maxFps:45')+'bobView:false\nparticles:0\nmusicVolume:0.0\nsoundCategory_music:0.0\n')
         args=out/'run.args'
-        args.write_text(f'"-Dradaraddon.soldier.debug=true"\n"-Dv3.release={SHIP}"\n"-Dv3.duration={a.duration}"\n"-Dv3.x={a.x}"\n"-Dv3.z={a.z}"\n'+args.read_text())
+        args.write_text(f'"-Dradaraddon.soldier.debug=true"\n"-Dv3.release={pinned}"\n"-Dv3.duration={a.duration}"\n"-Dv3.x={a.x}"\n"-Dv3.z={a.z}"\n'+args.read_text())
         if a.pickup:
             if a.project:raise ValueError("a pickup must be a new recording")
-            args.write_text(f'"-Dpickup.kind={a.pickup}"\n"-Dpickup.tank={a.target}"\n"-Dpickup.distance={a.distance}"\n"-Dpickup.side={a.side}"\n"-Dpickup.rack={str(a.rack).lower()}"\n'+args.read_text())
+            args.write_text(f'"-Dpickup.kind={a.pickup}"\n"-Dpickup.tank={a.target}"\n"-Dpickup.distance={a.distance}"\n"-Dpickup.side={a.side}"\n'+args.read_text())
         if '--prepare' in sys.argv:return
     else:
         out=BASE/('run-promo'+a.label)
         game=out/'game'
-    if (out/'bootstrap.log').exists() or not (game/'v3-session').is_file() or fingerprint(game/'mods'/forge.GAME_JAR)!=SHIP:
+    if (out/'bootstrap.log').exists() or not (game/'v3-session').is_file() or fingerprint(game/'mods'/forge.GAME_JAR)!=pinned:
         raise RuntimeError('unexpected or used set')
     if fingerprint(game/'mods'/forge.PROBE.name)!=fingerprint(forge.PROBE):raise RuntimeError('stage mismatch')
     check_pool()

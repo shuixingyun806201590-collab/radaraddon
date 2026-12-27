@@ -4,7 +4,7 @@
 
 ## 活跃任务
 
-- **director1227 · V5 返工**　D:/CodexBuilds/director1227，integrate-director-20261227。保留 V4 原件 83050CD8，[任务卡](docs/ai/tasks/2026-12-27-director-v3.md)。核验步兵远显、炮塔材质姿态、实弹与空袭，合入 ef7b43b27d85。
+- **director1227 · V5 返工**　D:/CodexBuilds/director1227，integrate-director-20261227@61ca51682c4b 已推登记，含 ef7b43b27d85。[任务卡](docs/ai/tasks/2026-12-27-director-v3.md)。炮塔姿态材质、弹轴与步兵远显待实拍，rivers 负责统一安装。保留 V4 原件 83050CD8。
 
 - **limb1227 · S50 机枪** 海猴 integrate-s50-range-1227，ef7b43b27d85 已推登记，含实装 c7ac7617f73c。三挺机枪各 200 格，独立于近战视距。23/23 离线专项，clean 成品 58C458EF，清单 153/153，已通知 guard-50、director。等待客户端退出后仅覆盖海猴主包，游戏内效果待验。
 
