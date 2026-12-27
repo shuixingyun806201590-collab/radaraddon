@@ -25,11 +25,11 @@ final class Groundwork {
         }
         for(int x=center.getX()-96+2*(age-1);x<center.getX()-96+2*age;x++)
             for(int dz=-101;dz<=101;dz++){
-                if(Math.abs(dz)<14 && !V3.replay)continue;
+                if(Math.abs(dz)<14 && !V3.replay && !V3.pickup)continue;
                 int z=center.getZ()+dz;
                 var chunk=level.getChunkSource().getChunkNow(x>>4,z>>4);
                 if(chunk==null)continue;
-                if(V3.replay && Math.abs(x-center.getX())<=55 && Math.abs(dz)<34){
+                if(V3.pickup || V3.replay && Math.abs(x-center.getX())<=55 && Math.abs(dz)<34){
                     // Clear sightlines to the muzzle and damaged joint, retaining ground level and all trench blocks.
                     for(int h=88;h>=66;h--){
                         BlockPos pos=new BlockPos(x,h,z);

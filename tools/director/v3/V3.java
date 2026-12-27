@@ -36,6 +36,7 @@ public final class V3 {
     private static final BlockPos center=new BlockPos(Integer.getInteger("v3.x",22976),70,Integer.getInteger("v3.z",6376));
     private static final BlockPos flank=center.offset(76,0,-30);
     public static final boolean replay=enabled && Files.isRegularFile(game.resolve("play-v3m"));
+    public static final boolean pickup=enabled && System.getProperty("pickup.kind")!=null;
     public static volatile boolean hold;
     private static int settling;
     private static final int DURATION=Integer.getInteger("v3.duration",2100);
@@ -103,7 +104,7 @@ public final class V3 {
             s.getCommands().performPrefixedCommand(s.createCommandSourceStack().withSuppressedOutput(),arg);
         p.setGameMode(GameType.CREATIVE);
         p.getAbilities().flying=true;p.onUpdateAbilities();
-        p.teleportTo(l,center.getX()+.5,center.getY()+4,center.getZ()+.5,0,0);
+        p.teleportTo(l,center.getX()+.5,center.getY()+4,center.getZ()+.5,pickup?90:0,pickup?-65:0);
         report("inland "+center+" coast="+guide.coast(center.getX(),center.getZ())+" "+hash);
     }
 
@@ -142,6 +143,14 @@ public final class V3 {
             if(!Groundwork.prepare(l,center,t-groundAt))return;
             if(start>=0)rec=t-start;
             else if(launch>=0)rec=Math.min(-1,t-launch-300);
+            if(pickup){
+                if(launch<0){launch=t;rec=-300;}
+                int local=t-launch;
+                if(local>850 && start<0)throw new IllegalStateException("pickup not assembled");
+                roll=Pickup.tick(l,p,center,local,rec);
+                if(rec>=DURATION || Pickup.complete(rec))finished=true;
+                return;
+            }
             boolean line=Line.tick(l,p,t-groundAt-97,center,rec);
             if(launch<0){
                 if(t-groundAt>9900)throw new IllegalStateException("trench advance deadline");
@@ -177,8 +186,8 @@ public final class V3 {
     private static boolean closure(ServerLevel l)throws Exception{
         if(!closing&&!failure)return false;
         if(!closed){
-            try { Wing.close(l); }
-            finally { try { Armor.close(l); } finally {Line.close();freeze();} }
+            try { if(pickup)ArmorEvidence.close(l);else Wing.close(l); }
+            finally { try { Armor.close(l); } finally {if(!pickup)Line.close();freeze();if(pickup)hold=true;} }
         }
         return true;
     }
@@ -215,6 +224,7 @@ public final class V3 {
             }
             if(!roll)return;
             if(replay && job==0) {
+                if(hold && settling==0)SingleAssembly.prepare();
                 if(!hold || ++settling<45)return;
                 for(int x=-7;x<=7;x++)for(int z=-7;z<=7;z++){
                     if(mc.level.getChunkSource().getChunkNow((center.getX()>>4)+x,(center.getZ()>>4)+z)!=null)continue;
@@ -264,7 +274,7 @@ public final class V3 {
                 job=3;cut=1;
             } else if(job==3){
                 cmd("export batch"+cut+".json");ageAt=age;job=4;
-                if(replay) {
+                if(replay||pickup) {
                     var reset=Class.forName("com.yourname.radaraddon.client.director.DirectorAnchorClient").getDeclaredMethod("clear");
                     reset.setAccessible(true);
                     report("Paused set, using centered resident terrain: "+reset.invoke(null));

@@ -25,7 +25,13 @@ def game_processes():
            (Get-Process -Id $p.ProcessId -ErrorAction SilentlyContinue).MainWindowTitle -match 'Minecraft|海猴' -or
            ($p.ProcessId -notin $builders -and $p.ParentProcessId -notin $builders)) { $p.ProcessId }
     }"""
-    lines=subprocess.check_output(['powershell','-NoProfile','-Command',query],timeout=12,creationflags=0x08000000).splitlines()
+    try:
+        lines=subprocess.check_output(['powershell','-NoProfile','-Command',query],timeout=12,creationflags=0x08000000).splitlines()
+    except (subprocess.TimeoutExpired,subprocess.CalledProcessError):
+        # CIM can stall while Forge is loading. Treat every Java process as a player on fallback.
+        lines=subprocess.check_output(['powershell','-NoProfile','-Command',
+                   'Get-Process | Where-Object {$_.ProcessName -in "java","javaw"} | ForEach-Object {$_.Id}'],
+                   timeout=20,creationflags=0x08000000).splitlines()
     return {int(line) for line in lines if line.isdigit()}
 def fingerprint(p):
     with p.open('rb') as f:return hashlib.file_digest(f,'sha256').hexdigest()
@@ -37,7 +43,8 @@ def build():
     with zipfile.ZipFile(forge.PROBE,'a') as z:
         if any('/Action.' in n or '/GunRound.' in n or '/BreakCheck.' in n for n in z.namelist()):raise RuntimeError('unexpected stage')
         cfg=json.loads((HERE/'v3.observer.json').read_text())
-        cfg["client"]=["FilmPlayback","FilmPackets","V3Packets","DisplayPath","SetPause","StageActors","TrenchSeed"]
+        cfg["client"]=["FilmPlayback","FilmPackets","V3Packets","DisplayPath","SetPause","StageActors","TrenchSeed",
+                       "SingleParticleFrame","SingleParticleClock","HidePicker","SkipSpareLimbs"]
         z.writestr('v3.observer.json',json.dumps(cfg))
         z.writestr('META-INF/MANIFEST.MF','Manifest-Version: 1.0\r\nMixinConfigs: v3.observer.json\r\n\r\n')
     print('stage',fingerprint(forge.PROBE),flush=True)
@@ -48,7 +55,15 @@ def main():
     parser.add_argument('--build-only',action='store_true')
     parser.add_argument('--prepare',action='store_true')
     parser.add_argument('--ready',action='store_true')
+    parser.add_argument('--pickup',choices=['jump','range','sting','retaliate'])
+    parser.add_argument('--target',choices=['n90m','n54','z90m','s50'],default='n90m')
+    parser.add_argument('--distance',type=int,default=24)
+    parser.add_argument('--side',type=int,default=7)
+    parser.add_argument('--rack',action='store_true')
     parser.add_argument('--project',action='store_true',help='Reassemble resident models on the original seed for v3m')
+    parser.add_argument('--refresh',action='store_true',help='Repeat selected archived shots at new camera angles')
+    parser.add_argument('--inserts',action='store_true',help='Early infantry advance and uninterrupted shellrack closeups')
+    parser.add_argument('--flank',action='store_true',help='Side coverage of the same advance and turret flight')
     parser.add_argument('--duration',type=int,default=2100)
     parser.add_argument('--x',type=int,default=22976)
     parser.add_argument('--z',type=int,default=6376)
@@ -85,14 +100,21 @@ def main():
             take=json.loads((target/'audit.json').read_text('utf8'))['take']
             shutil.copyfile(source/'config/radaraddon/director/takes'/take,target/'takes'/take)
             shutil.copyfile(source/'checks.txt',game/'capture-checks.txt')
-            subprocess.run([sys.executable,'-B',str(HERE/'plan_m.py'),str(target)],check=True)
-            subprocess.run([sys.executable,'-B',str(HERE/'release.py'),str(game)],check=True,stdout=subprocess.DEVNULL)
+            if a.refresh:
+                angle=['--flank'] if a.flank else (['--inserts'] if a.inserts else [])
+                subprocess.run([sys.executable,'-B',str(HERE/'reproject.py'),str(game),*angle],check=True)
+            else:
+                subprocess.run([sys.executable,'-B',str(HERE/'plan_m.py'),str(target)],check=True)
+                subprocess.run([sys.executable,'-B',str(HERE/'release.py'),str(game)],check=True,stdout=subprocess.DEVNULL)
         opts=game/'options.txt'
         opts.write_text(opts.read_text().replace('simulationDistance:6','simulationDistance:8')
                         .replace('soundCategory_master:0.0','soundCategory_master:1.0')
                         .replace('maxFps:40','maxFps:45')+'bobView:false\nparticles:0\nmusicVolume:0.0\nsoundCategory_music:0.0\n')
         args=out/'run.args'
         args.write_text(f'"-Dradaraddon.soldier.debug=true"\n"-Dv3.release={SHIP}"\n"-Dv3.duration={a.duration}"\n"-Dv3.x={a.x}"\n"-Dv3.z={a.z}"\n'+args.read_text())
+        if a.pickup:
+            if a.project:raise ValueError("a pickup must be a new recording")
+            args.write_text(f'"-Dpickup.kind={a.pickup}"\n"-Dpickup.tank={a.target}"\n"-Dpickup.distance={a.distance}"\n"-Dpickup.side={a.side}"\n"-Dpickup.rack={str(a.rack).lower()}"\n'+args.read_text())
         if '--prepare' in sys.argv:return
     else:
         out=BASE/('run-promo'+a.label)

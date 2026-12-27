@@ -4,6 +4,8 @@
 
 ## 活跃任务
 
+- **director1227 · V4 已交片**　D:/CodexBuilds/director1227-promo38-v4，83050CD8，详见 [任务卡](docs/ai/tasks/2026-12-27-director-v3.md)。独立拍摄修复跨世界重绘与烟雾时钟，百米断肢、另场 N90M 尾刺与跃击已验。实装 F9A84C68 未动，无待装项。
+
 - **director1227 · [V3 原生实拍](docs/ai/tasks/2026-12-27-director-v3.md)**　integrate-director-20261227，海猴 c7ac7617f73c。v3m 通过，v3q 两批 17 镜已交 D:/CodexBuilds/director1227-promo38-v3，84134434。仅场务工具与记录，已退出游戏，无主包覆盖。实装 missile_explode.ogg 为空，未替换。
 
 - **guard-50 · [装甲和插帧108](docs/ai/tasks/2026-12-27-frame108.md)**　integrate-frame108-20261227，基于 5b7611b75 和实装 d2712f2ba。接手主包、N1000 履带、S50 步态、独立 continuity。用户已选保护版 DLSS-G X2，原生分辨率，保留回退备份。

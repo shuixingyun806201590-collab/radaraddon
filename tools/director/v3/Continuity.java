@@ -158,6 +158,7 @@ public final class Continuity {
     public static void emit(double time){
         if(key==null)return;
         int now=(int)time;
+        SingleParticles.begin(time,previous);
         if(now==previous)return;
         int first=previous<0||now<previous||now-previous>3?now:previous+1;
         previous=now;
@@ -166,6 +167,7 @@ public final class Continuity {
         emitting=true;
         try{
             for(int t=first;t<=now;t++){
+                if(t>first)SingleParticles.advance(t-1);
                 var queue=fx.get(t);
                 if(queue==null)continue;
                 for(var packet:queue){
@@ -182,8 +184,31 @@ public final class Continuity {
             }
         } finally {emitting=false;}
     }
+    // Local playback also receives the original directional packets. Only the archived projection
+    // has a verified packet stream. Match its source and type before omitting a duplicate cue.
+    public static boolean delivered(int tick,String detail,double x,double y,double z) {
+        if(!V3.replay || !SingleParticles.active())return false;
+        var type=switch(detail){
+            case "shellrack_blast" -> com.yourname.radaraddon.bread.init.MianbaosModernwarfareModParticleTypes.SPARK_2.get();
+            case "shellrack_flames" -> com.yourname.radaraddon.bread.init.MianbaosModernwarfareModParticleTypes.SHELLRACKEXPLODEPRACTICLEORANGE.get();
+            default -> null;
+        };
+        if(type==null)return false;
+        // Rig events lag the original deliveries by up to the recorder's 12-tick alignment interval.
+        for(int t=Math.max(SingleParticles.first(),tick-12);t<=tick;t++) {
+            var queue=fx.get(t);
+            if(queue==null)continue;
+            for(var item:queue)if(item instanceof ClientboundLevelParticlesPacket p && p.getParticle().getType()==type
+                    && p.getCount()==0 && Math.abs(p.getX()-x)<=3.01 && Math.abs(p.getY()-y)<=2.01
+                    && Math.abs(p.getZ()-z)<=3.01)return true;
+        }
+        return false;
+    }
     static void report(){V3.report("original packet deliveries="+played+" soldier samples="+sampled+" CBC tracer samples="+restored
-            +" spectacle deliveries="+playedSpectacles+" warium deliveries="+playedBlasts);}
+            +" spectacle deliveries="+playedSpectacles+" warium deliveries="+playedBlasts);
+        SingleParticles.report();
+        previous=-1;
+    }
 }
 record FilmInfantry(byte kind,byte kit,byte pose,byte fire,float body,float head){}
 record FilmRound(Vec3 point,double travel){}

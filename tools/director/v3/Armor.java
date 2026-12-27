@@ -163,7 +163,7 @@ final class Armor {
     }
 
     /** The stock squad spawner equips the beacon and officer. Only the AI can spot, mark and request a leap. */
-    private static void spotters(ServerLevel l,ServerPlayer p,BlockPos c) {
+    static void spotters(ServerLevel l,ServerPlayer p,BlockPos c) {
         int x=c.getX()+18,z=c.getZ()-10;
         int y=top(l,x,z);
         if(y==Integer.MIN_VALUE){V3.note("ARMOR_SPOTTERS count=0 reason=unloaded");return;}
@@ -204,7 +204,7 @@ final class Armor {
         var chunk=l.getChunkSource().getChunkNow(x>>4,z>>4);
         return chunk==null ? Integer.MIN_VALUE : chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x&15,z&15);
     }
-    private static Vec3 walkerSite(ServerLevel l,BlockPos c) {
+    static Vec3 walkerSite(ServerLevel l,BlockPos c) {
         for(int dz:new int[]{-26,-22,-30,-18,-15,-63,-69,-75})for(int dx:new int[]{0,5,10,15,20,-5,-10,-15,25,30}) {
             int x=c.getX()+dx,z=c.getZ()+dz;
             int top=top(l,x,z);
