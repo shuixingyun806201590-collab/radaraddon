@@ -151,6 +151,12 @@ public final class CumulusRenderer {
             } catch (Exception error) {
                 failFrame(error);
             } finally { STATE.restore(); }
+            // Fabulous composites its own translucent target later. Keep smoke on the main target.
+            if (!cloudReady || Minecraft.useShaderTransparency()) SoldierSmokeRenderer.drawAfterFog();
+        } else if (stage == RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS
+                || stage == RenderLevelStageEvent.Stage.AFTER_PARTICLES) {
+            // Water must already be in the colour buffer behind depth-read-only smoke.
+            // The second event drains only if a chunk backend omitted the first one.
             SoldierSmokeRenderer.drawAfterFog();
         } else if (stage == RenderLevelStageEvent.Stage.AFTER_WEATHER && cloudReady) {
             // Deferred particles and lightning still need the final world depth.
