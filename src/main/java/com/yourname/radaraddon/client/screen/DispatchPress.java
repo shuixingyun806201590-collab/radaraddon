@@ -11,10 +11,6 @@ import java.util.List;
 /** The press keeps just the four text blocks on the visible sheet. */
 final class DispatchPress {
     private static final int INK=0xff1e2522, SEAL=0xff92372d, PAPER=0xfff6f0da, RULE=0xff858676;
-    private static final String[] CAPTIONS={"","炼油厂上空的轰炸机","比基尼环礁核试验","远程雷达阵列",
-            "S50 低机位实拍","N1000 履带近景","凡尔登战壕","关塔那摩湾锚地","中弹的富兰克林号","预警机雷达值班",
-            "直布罗陀探照灯","B-17G 投弹","西线沙袋工事","报社收报室","指挥部推演","铁路补煤场",
-            "东京上空航拍","阴云下的长崎废墟","虎王坦克残骸","硫黄岛通信兵","行军装甲纵队"};
     private static final String[] NOTES={
             "本报短评   地图上的每一格，都有人在走。","印刷所启事   遇到黑雨，请先收报，再收衣服。",
             "读者来信   船已出港，请把家书转交下一班。","街谈巷议   修表铺说，战争心跳不归他们修。",
@@ -26,7 +22,7 @@ final class DispatchPress {
     private CompoundTag sheet;
     private DispatchLayout layout;
     private int style,art;
-    private String heartbeat="",date,folio,caption,headline;
+    private String heartbeat="",date,folio,headline;
     private DispatchTypeset lead,wires,board,gossip;
 
     DispatchPress(Font font) { this.font=font; }
@@ -51,13 +47,12 @@ final class DispatchPress {
         if(sheet!=page) {
             sheet=page;
             style=page.getInt("layout");
-            art=Math.max(1,Math.min(20,page.getInt("plate")));
+            art=page.getInt("plate");
             hunter=com.yourname.radaraddon.campaign.client.BionicBadge.article(page);
             layout=DispatchLayout.get(style);
             date="第 "+n+" 期   ·   第 "+page.getLong("day")+" 日     "+page.getString("time")+" 发行";
             folio="后方气象   "+(page.contains("weather")?page.getString("weather"):"未载")+"     /     "+(style==10 && !page.getBoolean("urgent")?"每日专电":layout.name());
             headline="§l"+page.getString("headline");
-            caption=(art==4 || art==5?"战地实拍":"历史资料")+"  "+(art<10?"0":"")+art+"  /  "+CAPTIONS[art];
             lead=typeset(layout.lead(),List.of(page.getString("body")),0,style==7?20:17);
             wires=typeset(layout.wires(),lines(page,"bulletins","◆ "),24,17);
             gossip=typeset(layout.gossip(),lines(page,"briefs","· "),18,14);
@@ -88,12 +83,11 @@ final class DispatchPress {
             var l=layout.lead();
             g.fill(l.x(),l.y()+3,l.x()+2,l.bottom()-3,SEAL);
             g.renderOutline(image.x(),image.y(),image.w(),image.h(),INK);
-            g.fill(image.x()+1,image.bottom()-19,image.right()-1,image.bottom()-1,0x2425281f);
             if(style==1 || style==3 || style==6 || style==8) {
-                int split=style==8?308:image.right()+6;
+                int split=style==8?image.x()-6:image.right()+6;
                 g.fill(split,179,split+1,561,RULE);
-                if(style==1) g.fill(525,179,526,561,RULE);
-                if(style==6) g.fill(48,369,760,370,RULE);
+                if(style==1) g.fill(521,179,522,561,RULE);
+                if(style==6) g.fill(48,image.bottom()+5,760,image.bottom()+6,RULE);
             }
             if(style==5) g.renderOutline(b.x()-2,b.y()-2,b.w()+4,b.h()+4,INK);
             if(style==9) {
@@ -111,7 +105,7 @@ final class DispatchPress {
             g.renderOutline(545,588,211,40,PAPER);
             stamp(g,flash,false);
         });
-        plate.blit(g,art,image.x()+3,image.y()+3,image.w()-6,image.h()-22);
+        plate.blit(g,art,image.x()+1,image.y()+1,image.w()-2,image.h()-2);
         if (hunter) com.yourname.radaraddon.client.GuiShaderSafeMesh.blitTint(g,
                 com.yourname.radaraddon.campaign.client.BionicBadge.ICON,79,40,50,50,0,0,1,1,.13f,.15f,.14f,1);
         // Managed GUI rectangles and glyphs use separate render types. Finish the paper and ink first.
@@ -129,7 +123,6 @@ final class DispatchPress {
                 type(g,"OKB  PRESS",104,89,13,102,INK,.5f);
                 stamp(g,flash,true);
                 type(g,headline,404,125,style==2?35:30,705,ink,.5f);
-                type(g,style==3?"§l"+caption:caption,image.mid(),image.bottom()-17,14,image.w()-10,INK,.5f);
                 type(g,"§l前线来电",w.mid(),w.y()+3,17,w.w()-16,PAPER,.5f);
                 type(g,"§l本日战况",b.mid(),b.y()+3,17,b.w()-16,PAPER,.5f);
                 type(g,style==6?"§l传真机杂谈":"§l后方花边",d.x()+9,d.y()+2,13,d.w()-15,SEAL,0);

@@ -36,6 +36,8 @@ public final class DispatchLayoutChecks {
         for(int i=1;i<=10;i++) {
             var layout=DispatchLayout.get(i);
             check(pictures.add(layout.photo()),"duplicate composition "+i);
+            var picture=layout.photo();
+            check((picture.w()-2)*110==(picture.h()-2)*176,"non-square texels "+i);
             var pieces=List.of(layout.photo(),layout.lead(),layout.board(),layout.wires(),layout.gossip(),
                     new DispatchBox(541,584,219,48));
             for(var a:pieces) {
