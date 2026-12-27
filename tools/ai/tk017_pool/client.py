@@ -12,6 +12,8 @@ import sys
 import time
 import uuid
 
+from player_guard import PlayerBusy
+
 
 def atomic(path, data):
     tmp = path.with_name(path.name + "." + uuid.uuid4().hex + ".tmp")
@@ -128,7 +130,7 @@ class Client:
         finally:
             os.close(read)
 
-    def start(self, task):
+    def start(self, task, guard):
         if self.proc is not None:
             raise RuntimeError("Close the current client before restarting")
         profile = task["profile"]
@@ -160,6 +162,8 @@ class Client:
                             f"-Dtk017.clientId={self.id}", f"-Dtk017.workerPid={os.getpid()}",
                             *forge_args(home, profile["TK017_VERSION"],
                                         self.path, size.split("x"))]
+                    # Closing the prior JVM and preparing the test world may take seconds.
+                    guard.check()
                     env["DISPLAY"] = self._screen(size, log)
                 self.proc = subprocess.Popen(args, env=env, stdin=subprocess.DEVNULL,
                     stdout=log, stderr=subprocess.STDOUT, cwd=self.path, pass_fds=(self.lock_fd,),
@@ -197,7 +201,7 @@ class Client:
                 stamps[path] = (st.st_ino, st.st_mtime_ns, st.st_size)
         return stamps
 
-    def run(self, task):
+    def run(self, task, guard):
         token = uuid.uuid4().hex
         shot = self.shots / (token + ".png")
         out = Path(task["out"])
@@ -217,6 +221,7 @@ class Client:
                                   scene=scene, screenshot=str(shot)))
             deadline = time.monotonic() + scene.get("timeout_seconds", 420 if self.cold else 90)
             while self.alive():
+                guard.check()
                 if time.monotonic() >= deadline:
                     raise TimeoutError("Timed out waiting for driver receipt")
                 if self.ack.exists():
@@ -249,6 +254,8 @@ class Client:
                         return result
                 time.sleep(.05)
             raise RuntimeError(f"Client exited {self.proc.returncode} before completion")
+        except PlayerBusy:
+            raise
         except Exception as error:
             result["summary"] = str(error)
             return result
@@ -258,12 +265,12 @@ class Client:
                 shutil.copyfileobj(src, dst)
                 self.offset = src.tell()
 
-    def close(self):
+    def close(self, timeout=30):
         try:
             if self.alive():
                 atomic(self.cmd, dict(action="shutdown", id=uuid.uuid4().hex, client_id=self.id))
         finally:
-            stop_owned(self.proc, 30)
+            stop_owned(self.proc, timeout)
             stop_owned(self.display, 0)
             self.proc = self.display = None
             if self.path and self.path.parent == self.root / "clients" and self.path.is_dir():
