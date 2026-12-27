@@ -16,6 +16,7 @@ final class RealFramePolicy {
     private int previousId, count, cursor, late, severe, state = WARM;
     private boolean active, cooling, soft, held;
     private long restartDelay;
+    private int usable;
     private double credit;
 
     RealFramePolicy() { this(Integer.getInteger("haihou.frame.cooldownMs", 2500)); }
@@ -37,7 +38,7 @@ final class RealFramePolicy {
             return;
         }
         last = sinceLow = sinceHigh = sum = 0;
-        count = cursor = late = severe = 0;
+        count = cursor = late = severe = usable = 0;
         soft = held = false;
         credit = 0;
         state = WARM;
@@ -96,9 +97,12 @@ final class RealFramePolicy {
         if (!active) {
             // Cold start tolerates 3 late frames per 11. Restarts must first
             // recover a 20-frame window with at least 90% usable pairs.
-            boolean stable = count == WINDOW && late <= (cooling ? 2 : 6)
+            // The clipped mean hides long stalls. Restart the demand timer on
+            // a real stall or backpressure, never for one late active frame.
+            usable = bad ? 0 : Math.min(4, usable + 1);
+            boolean stable = (!cooling || usable == 4) && count == WINDOW && late <= (cooling ? 2 : 6)
                     && sum <= MAX_PAIR * count && !bad;
-            if (!slow || target < 60 || dt > 250 * MS) sinceLow = 0;
+            if (!slow || target < 60 || pressure || dt >= 80 * MS) sinceLow = 0;
             else if (sinceLow == 0) sinceLow = now;
             boolean demand = sinceLow != 0 && now - sinceLow >= ENTER;
             boolean locked = !drained || (cooling && now - stopped < restartDelay);

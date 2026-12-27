@@ -44,6 +44,7 @@ public final class NativeInputs {
   return s!=null && s.id()==id?s.decision():RealFramePolicy.REAL;
  }
  private static void stopCapture() {
+  NativeFrameWatch.NGX.idle();
   moving=false;last=null;camera=null;
   if(producing){
    if(producingNgx){
@@ -239,6 +240,11 @@ public final class NativeInputs {
   boolean ngx="wisteria:ngx".equals(FrameGeneration.activeId());
   long now=System.nanoTime();
   if(producing && (producingNgx!=ngx || (ngx && GenerationGuard.NGX.failed())))stopCapture();
+  if(ngx && NativeFrameWatch.NGX.blocked()){
+   if(producing)stopCapture();
+   needsColour=false;
+   return;
+  }
   int choice=ngx?budget.sample(id,now,MinecraftUtils.getFramerateLimit(),
       GenerationGuard.NGX.pressure(now),GenerationGuard.NGX.ready(now)):RealFramePolicy.PRESENT;
   if(ngx){
@@ -312,9 +318,14 @@ public final class NativeInputs {
   writes=0;
   try{
    long begin=System.nanoTime();
+   if(ngx)NativeFrameWatch.NGX.capture(begin,id,width,height);
    var frame=FrameCaptureManager.captureCopiedVulkanInputs(id,depth,motion);
    FramePulse.copied(System.nanoTime()-begin);
-   if(frame==null){camera=null;moving=false;return;}
+   if(frame==null){
+    if(ngx){stopCapture();budget.stopped(System.nanoTime());}
+    else {camera=null;moving=false;}
+    return;
+   }
    if(writes!=3)throw new IllegalStateException("Missing native depth or motion attachment");
    frames.set(id&15,new Snapshot(id,values,choice,reset));
    if(!producing){

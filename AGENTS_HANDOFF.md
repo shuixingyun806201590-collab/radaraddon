@@ -4,7 +4,7 @@
 
 ## 活跃任务
 
-- **guard-50 · 装甲和插帧108**　integrate-frame108-20261227，基于 5b7611b75 和实装 d2712f2ba。接手主包、N1000 履带、S50 步态、独立 continuity。用户已选保护版 DLSS-G X2，原生分辨率，保留回退备份。
+- **guard-50 · [装甲和插帧108](docs/ai/tasks/2026-12-27-frame108.md)**　integrate-frame108-20261227，基于 5b7611b75 和实装 d2712f2ba。接手主包、N1000 履带、S50 步态、独立 continuity。用户已选保护版 DLSS-G X2，原生分辨率，保留回退备份。
 
 - **limb1227 · [原生坦克对 S50](docs/ai/tasks/2026-12-27-tank-s50.md)**　海猴 integrate-tank-s50-1227@d2712f2bacb5 已推登记，含 81c80b02a7a3、f95cc6d1abc1、d12037c77。12:13 已装 56AB0618，前后 151/151。n54、N1000 实弹命中，tailfix02 同船号三轮 15→0。已通知 rivers、director，主包交 perf 接续。
 

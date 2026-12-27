@@ -27,6 +27,8 @@ public final class RealFrameChecks {
 
     public static void main(String[] args) {
         generationBackpressure();
+        restartAfterHitch();
+        watchProgress();
         for (int cap = 1; cap < 260; cap++) for (int x = 2; x <= 6; x++) {
             assert RealFramePolicy.realInterval((1_000_000 * x + cap - 1) / cap, x)
                 == (1_000_000 + cap - 1) / cap;
@@ -114,6 +116,54 @@ public final class RealFrameChecks {
         poses.clear();
         assert poses.export(200,1,matrix,0)==0;
         System.out.println("Validated cap arithmetic, 505 playback patterns, texture layouts and ordered releases, stalls, camera cuts, ship transforms and generation pressure");
+    }
+
+    private static void watchProgress() {
+        long s=1_000_000_000L;
+        NativeFrameWatch watch=new NativeFrameWatch();
+        assert watch.poll(90*s)==0;
+        watch.beat(100*s,1);
+        assert watch.poll(107*s)==0; // delayed wake after GC
+        watch.beat(107*s+1,2);
+        assert watch.poll(108*s)==0;
+        watch.idle();
+        assert watch.poll(119*s)==0 && !watch.blocked();
+        watch.begin(120*s);
+        assert watch.poll(123*s)==0;
+        assert watch.poll(124*s)==1;
+        watch.end();
+        assert watch.poll(125*s)==0 && !watch.blocked();
+        watch.begin(130*s);
+        watch.beat(133*s,3);
+        assert watch.poll(133*s)==0;
+        watch.beat(134*s,4);
+        assert watch.poll(134*s)==1;
+        assert watch.poll(135*s)==2 && watch.blocked();
+        watch.end();
+        watch.idle();
+        assert watch.poll(136*s)==0 && watch.blocked();
+        watch=new NativeFrameWatch();
+        watch.beat(200*s,10);
+        assert watch.poll(203*s)==0 && watch.poll(204*s)==1;
+        assert watch.poll(205*s)==2 && watch.blocked();
+    }
+
+    private static void restartAfterHitch() {
+        for (boolean pressure : new boolean[]{false,true}) {
+            RealFramePolicy p=new RealFramePolicy();
+            long ms=1_000_000L, now=ms;
+            p.stopped(now);
+            int id=1;
+            for (;id<=124;id++) assert p.sample(id,now+=20*ms,120)==RealFramePolicy.REAL;
+            assert p.sample(id++,now+=(pressure?20:100)*ms,120,pressure)==RealFramePolicy.REAL;
+            for (int i=0;i<50;i++) assert p.sample(id++,now+=20*ms,120)==RealFramePolicy.REAL;
+            assert p.sample(id++,now+=20*ms,120)==RealFramePolicy.HISTORY;
+            for (int i=0;i<3;i++) {
+                assert p.sample(id++,now+=100*ms,120)==RealFramePolicy.HISTORY;
+                assert p.softSkip();
+            }
+            assert p.sample(id,now+20*ms,120)==RealFramePolicy.PRESENT;
+        }
     }
 
     private static void generationBackpressure() {

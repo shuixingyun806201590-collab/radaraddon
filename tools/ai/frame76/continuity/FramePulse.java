@@ -55,7 +55,10 @@ public final class FramePulse {
         if (prevPresent != 0 && elapsed >= 33_000_000L && elapsed < 1_000_000_000L) presentSlow++;
         prevPresent = now;
         if (synthetic) generated++;
-        else GenerationGuard.NGX.presented();
+        else {
+            GenerationGuard.NGX.presented();
+            NativeFrameWatch.NGX.presented(now);
+        }
         shown++;
     }
 

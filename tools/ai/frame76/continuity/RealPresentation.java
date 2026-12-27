@@ -27,6 +27,7 @@ public final class RealPresentation {
     }
 
     public static ProviderInputSnapshot snapshot(String provider, FrameResources resources) {
+        if ("wisteria:ngx".equals(provider) && NativeFrameWatch.NGX.blocked()) return null;
         if (resources == null || !"wisteria:ngx".equals(provider) || !NativeInputs.available())
             return FrameGeneration.captureProviderInputSnapshotForFrame(provider, resources);
         int id = resources.logicalFrameIndex();
@@ -61,7 +62,7 @@ public final class RealPresentation {
     // commands. Returning null invokes its own real-only path before any
     // NGX command buffers, presentation images or signals are acquired.
     public static ProviderInputSnapshot admit(ProviderInputSnapshot input, boolean dispatch) {
-        if (input instanceof Budgeted b && GenerationGuard.NGX.obsolete(b.issued())) {
+        if (input instanceof Budgeted b && (NativeFrameWatch.NGX.blocked() || GenerationGuard.NGX.obsolete(b.issued()))) {
             if (dispatch) FramePulse.realFallback();
             return null;
         }
@@ -74,6 +75,7 @@ public final class RealPresentation {
         if (!(input.providerInputSnapshot() instanceof Budgeted budget))
             return FrameGeneration.dispatchAsync(input);
         long start = System.nanoTime();
+        NativeFrameWatch.NGX.begin(start);
         GenerationGuard.NGX.begin(start, budget.historyResetRequested());
         FrameGenerationDispatchResult result = null;
         try {
@@ -81,6 +83,7 @@ public final class RealPresentation {
         } finally {
             long end = System.nanoTime();
             if (result == null || !result.succeeded()) GenerationGuard.NGX.fail(budget.issued());
+            NativeFrameWatch.NGX.end();
             GenerationGuard.NGX.finish(end - start);
             FramePulse.dispatched(end - start);
         }
