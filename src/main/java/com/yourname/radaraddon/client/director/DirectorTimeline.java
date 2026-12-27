@@ -14,6 +14,7 @@ final class DirectorTimeline {
     final Map<String,DirectorBody> bodies=new LinkedHashMap<>();
     final List<DirectorLife> events=new ArrayList<>();
     private boolean read;
+    long skinBytes;
 
     void add(DirectorLife event) {
         check(events.size()<DirectorLife.LIMIT, "破坏事件过多");
@@ -26,7 +27,8 @@ final class DirectorTimeline {
         r.beginArray();
         while(r.hasNext()) {
             check(bodies.size()<MAX_BODIES,"部件数量");
-            var b=DirectorBody.read(r,points,cells,bytes);
+            var b=DirectorBody.read(r,points,cells,bytes,DirectorSkins.LIMIT-skinBytes);
+            skinBytes+=b.skinBytes;
             check(bodies.put(b.id,b)==null,"部件 UUID 重复");
             cells-=b.blocks.size(); points-=b.size(); bytes-=b.spawn.length;
             if (b.assembly()) b.mesh=new ReplayBody(-bodies.size(),b.id,1,1,1,0,

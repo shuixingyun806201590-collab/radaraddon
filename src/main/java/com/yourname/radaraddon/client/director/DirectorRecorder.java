@@ -173,7 +173,10 @@ public final class DirectorRecorder {
         if (scene == null || event.getLevel() != scene.level
                 || !Minecraft.getInstance().isSameThread()) return;
         if (event.getEntity() instanceof Projectile projectile) scene.ammo.joined(projectile, scene.center);
-        else scene.bodies.join(event.getEntity());
+        else {
+            scene.observeSoldier(event.getEntity());
+            scene.bodies.join(event.getEntity());
+        }
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)

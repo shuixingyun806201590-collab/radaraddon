@@ -14,7 +14,7 @@ import com.yourname.radaraddon.campaign.CampaignCitySiege;
 /**
  * PL-016 S8: registers the campaign soldier - one new, additive ID (radaraddon:siege_soldier); no existing ID changes. MISC so
  * no vanilla spawn rule or mob cap ever counts it; 0.6 x 1.95 like an illager (the art stands 2.2 with its helmet; the box is
- * gameplay). Tracked to 10 chunks (the marksman reaches 140 blocks). No spawn egg (soldiers only come from a siege). Top-level.
+ * gameplay). Both infantry types share SoldierLod's tracking range. No spawn egg. Top-level.
  */
 @Mod.EventBusSubscriber(modid = "radaraddon", bus = Mod.EventBusSubscriber.Bus.MOD)
 public final class SoldierContent {
@@ -43,10 +43,10 @@ public final class SoldierContent {
         });
         e.register(Registries.ENTITY_TYPE, h -> {
             SOLDIER = EntityType.Builder.<SiegeSoldier>of(SiegeSoldier::new, MobCategory.MISC)
-                    .sized(0.6f, 1.95f).clientTrackingRange(10).updateInterval(3).build(ID.toString());
+                    .sized(0.6f, 1.95f).clientTrackingRange(SoldierLod.TRACKING_CHUNKS).updateInterval(3).build(ID.toString());
             h.register(ID, SOLDIER);
             FRIENDLY = EntityType.Builder.<FriendlySoldier>of(FriendlySoldier::new, MobCategory.MISC)
-                    .sized(0.6f, 1.95f).clientTrackingRange(10).updateInterval(3).build(FRIENDLY_ID.toString());
+                    .sized(0.6f, 1.95f).clientTrackingRange(SoldierLod.TRACKING_CHUNKS).updateInterval(3).build(FRIENDLY_ID.toString());
             h.register(FRIENDLY_ID, FRIENDLY);
             GRENADE = EntityType.Builder.<SoldierGrenadeEntity>of(SoldierGrenadeEntity::new, MobCategory.MISC)
                     .sized(0.25f, 0.25f).clientTrackingRange(10).updateInterval(1).build(GRENADE_ID.toString());

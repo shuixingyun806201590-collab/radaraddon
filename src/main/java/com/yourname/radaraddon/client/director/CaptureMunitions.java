@@ -32,11 +32,11 @@ final class CaptureMunitions {
 
     void update(MunitionSnapshot row, Vec3 center) {
         if (snapshots.size() >= LIMIT && !snapshots.containsKey(row.id())) return;
-        if (center.distanceToSqr(row.x(), row.y(), row.z()) <= 192 * 192) snapshots.put(row.id(), row);
+        if (center.distanceToSqr(row.x(), row.y(), row.z()) <= DirectorScene.VEHICLE_RADIUS_SQ) snapshots.put(row.id(), row);
     }
 
     void joined(Projectile projectile, Vec3 center) {
-        if (entities.size() < LIMIT && projectile.position().distanceToSqr(center) <= 192 * 192) {
+        if (entities.size() < LIMIT && projectile.position().distanceToSqr(center) <= DirectorScene.VEHICLE_RADIUS_SQ) {
             entities.put(projectile.getUUID(), projectile);
         }
     }
@@ -44,7 +44,7 @@ final class CaptureMunitions {
     void sample(ClientLevel level, Vec3 center, int t, String source, Entity player, List<CaptureActor> actors) {
         if (t % DirectorSenses.STEP == 0) {
             nearby.clear();
-            level.getEntities(TEST, new AABB(center, center).inflate(192), Entity::isAlive, nearby, LIMIT);
+            level.getEntities(TEST, new AABB(center, center).inflate(DirectorScene.VEHICLE_RADIUS), Entity::isAlive, nearby, LIMIT);
             for (var e : nearby) joined(e, center);
         }
         int end = actors.size() + LIMIT;
@@ -75,7 +75,7 @@ final class CaptureMunitions {
     }
 
     private static boolean nearby(Vec3 p, Vec3 center) {
-        return p != null && p.distanceToSqr(center) <= 192 * 192;
+        return p != null && p.distanceToSqr(center) <= DirectorScene.VEHICLE_RADIUS_SQ;
     }
 
     private void capture(UUID uuid, String type, Vec3 p, double vx, double vy, double vz, String source,

@@ -69,12 +69,11 @@ public final class SiegeSoldierRenderer extends EntityRenderer<SoldierMob> {
         return SamModels.texture(SoldierKind.model(soldier.kind(), SoldierPose.HOLD));
     }
 
-    /** Not drawn past SoldierLod.MAX (vanilla's own cut for a body this size is about 67 blocks). */
+    /** SoldierMob owns the distance test, vanilla owns frustum culling. */
     @Override
     public boolean shouldRender(SoldierMob soldier, net.minecraft.client.renderer.culling.Frustum frustum, double x, double y, double z) {
         // EntityRenderer bypasses RenderLivingEvent. Cull only the live UUID replaced in this replay frame.
-        return !DirectorClient.hideLive(soldier) && SoldierLod.drawn(soldier.distanceToSqr(x, y, z))
-                && super.shouldRender(soldier, frustum, x, y, z);
+        return !DirectorClient.hideLive(soldier) && super.shouldRender(soldier, frustum, x, y, z);
     }
 
     /** SOLDIER-4A: the current call-out above the head (32 blocks, normal mode: walls hide it). */

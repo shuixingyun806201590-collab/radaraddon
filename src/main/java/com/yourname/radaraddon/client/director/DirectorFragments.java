@@ -34,6 +34,13 @@ final class DirectorFragments {
     private final Map<String,Entity> live=new HashMap<>(), debris=new HashMap<>();
     private final List<DirectorJointRestore> restore=new ArrayList<>();
     private final Map<DirectorBody,DirectorBodyPose> missing=new LinkedHashMap<>();
+    // Only while a frame is installed. At most one entry per recorded body (MAX_BODIES).
+    private static DirectorFragments active;
+    private final Map<AbstractContraptionEntity,DirectorBodyPose> mounts=new IdentityHashMap<>();
+    private int applied;
+    private final Set<String> loggedMounts=new HashSet<>();
+    private final Set<String> boundSkins=new HashSet<>();
+    private long donorBytes;
     private final Set<String> logged=new HashSet<>();
     private int nextLook,last=-1;
     private double time;
@@ -81,9 +88,14 @@ final class DirectorFragments {
                     var q=pose.q();
                     crane.snapPose(pose.pos().add(-.5,-.5,-.5),new double[]{q.w,q.x,q.y,q.z});
                     joints++;
+                } else if (b.kind.equals("mount")) {
+                    mounts.put(part,pose);
+                    active=this;
                 }
                 continue;
             }
+            if(b.kind.equals("mount") && boundSkins.add(b.id))
+                donorBytes+=DirectorSkins.bind(level,b,DirectorSkins.LIMIT-timeline.skinBytes-donorBytes);
             if (!meshes.ready(b.mesh.id())) {
                 meshes.advance(b.mesh);
                 if(!meshes.ready(b.mesh.id())) return false;
@@ -94,7 +106,31 @@ final class DirectorFragments {
         return true;
     }
 
+    // CaptureBodies stores the transformed centre of cell (0,0,0), in shipyard coordinates.
+    // Apply before Create composes projection and light matrices. Keep its real model and BEs.
+    static void poseMount(AbstractContraptionEntity part,PoseStack model) {
+        DirectorFragments frame=active;
+        if(frame==null)return;
+        var p=frame.mounts.get(part);
+        if(p==null)return;
+        float f=com.simibubi.create.foundation.utility.AnimationTickHolder.getPartialTicks();
+        double x=p.pos().x-net.minecraft.util.Mth.lerp((double)f,part.xOld,part.getX());
+        double y=p.pos().y-net.minecraft.util.Mth.lerp((double)f,part.yOld,part.getY());
+        double z=p.pos().z-net.minecraft.util.Mth.lerp((double)f,part.zOld,part.getZ());
+        check(x*x+y*y+z*z<4096.0*4096,"炮塔回放偏移越界");
+        model.last().pose().identity();
+        model.last().normal().identity();
+        model.translate(x,y,z);
+        model.mulPose(new Quaternionf(p.q()));
+        model.translate(-.5,-.5,-.5);
+        if(frame.loggedMounts.add(part.getStringUUID()))
+            RadarAddonMod.LOGGER.info("[DirectorLife] native mount {} tick={} q={}",part.getStringUUID(),frame.time,p.q());
+        frame.applied++;
+    }
+
     void restore() {
+        if(active==this)active=null;
+        mounts.clear();
         for (var old:restore) {
             old.entity().snapPose(old.prev(),old.a());
             old.entity().setPose(old.pos(),old.b());
@@ -196,7 +232,8 @@ final class DirectorFragments {
         restore();
         RadarAddonMod.LOGGER.info("[DirectorLife] tracks={} poses={} detachedMeshes={} debrisDraws={} nativeFX={}",
                 timeline.bodies.size(),joints,logged.size()-debris.size(),rendered,effects);
-        missing.clear();live.clear();debris.clear();
+        RadarAddonMod.LOGGER.info("[DirectorLife] native mount matrices={}",applied);
+        missing.clear();live.clear();debris.clear();loggedMounts.clear();boundSkins.clear();
     }
 }
 

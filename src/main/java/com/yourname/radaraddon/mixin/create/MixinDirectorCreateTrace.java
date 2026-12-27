@@ -11,8 +11,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(value=ContraptionMatrices.class, remap=false)
 abstract class MixinDirectorCreateTrace {
-    @Inject(method="setup", at=@At("RETURN"), require=0)
+    @Inject(method="setup", at=@At(value="INVOKE", shift=At.Shift.AFTER, target=
+            "Lcom/simibubi/create/content/contraptions/AbstractContraptionEntity;applyLocalTransforms(Lcom/mojang/blaze3d/vertex/PoseStack;F)V"), require=0)
     private void director$layer(PoseStack p, AbstractContraptionEntity part, CallbackInfo ci) {
-        DirectorTrace.layer(part);
+        DirectorTrace.layer(part, ((ContraptionMatrices)(Object)this).getModel());
     }
 }

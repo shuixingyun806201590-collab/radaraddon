@@ -21,6 +21,12 @@ import net.minecraft.world.level.pathfinder.BlockPathTypes;
  * the campaign's soldier stays in SiegeSoldier. Top-level class (project rule).
  */
 public abstract class SoldierMob extends PathfinderMob implements SoldierBody {
+    /** The default bounding-box scale culls a soldier at about 67 blocks before the far LOD can draw. */
+    @Override
+    public boolean shouldRenderAtSqrDistance(double distanceSq) {
+        return SoldierLod.drawn(distanceSq);
+    }
+
     FrontPlatoon front;
     public final boolean onFront(){return front!=null && front.valid(level().getGameTime());}
     FrontMarch frontMarch;

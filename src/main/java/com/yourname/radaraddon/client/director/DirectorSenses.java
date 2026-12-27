@@ -49,7 +49,7 @@ final class DirectorSenses {
     private static double alignment(CaptureActor a, double x, double y, double z, double lx, double ly, double lz) {
         double dx = a.x() - x, dy = a.y() - y, dz = a.z() - z;
         double d2 = dx*dx + dy*dy + dz*dz;
-        return d2 < 1 || d2 > 192*192 ? -1 : (dx*lx + dy*ly + dz*lz) / Math.sqrt(d2);
+        return d2 < 1 || d2 > DirectorScene.VEHICLE_RADIUS_SQ ? -1 : (dx*lx + dy*ly + dz*lz) / Math.sqrt(d2);
     }
 
     private void intent(int t, CaptureActor source, List<CaptureActor> actors,

@@ -18,6 +18,7 @@ final class DirectorBody {
     final List<ReplayBlock> blocks;
     final byte[] spawn;
     final int smoke;
+    long skinBytes;
     private final ArrayList<DirectorBodyPose> poses = new ArrayList<>();
     ReplayBody mesh;
     int removed = Integer.MAX_VALUE;
@@ -59,8 +60,15 @@ final class DirectorBody {
         w.beginArray().value(id).value(kind).value(ship).value(owner).value(smoke);
         w.value(Base64.getEncoder().encodeToString(spawn));
         w.beginArray();
-        for (ReplayBlock cell : blocks)
-            w.beginArray().value(cell.x()).value(cell.y()).value(cell.z()).value(cell.state()).endArray();
+        for (ReplayBlock cell : blocks) {
+            w.beginArray().value(cell.x()).value(cell.y()).value(cell.z()).value(cell.state());
+            if(!cell.materials().isEmpty()) {
+                w.beginObject();
+                for(var paint:cell.materials().entrySet())w.name(paint.getKey()).value(paint.getValue());
+                w.endObject();
+            }
+            w.endArray();
+        }
         w.endArray().beginArray();
         for (var p:poses) {
             var q=p.q();
@@ -71,6 +79,10 @@ final class DirectorBody {
     }
 
     static DirectorBody read(JsonReader r,int room,int cells,int bytes) throws IOException {
+        return read(r,room,cells,bytes,DirectorSkins.LIMIT);
+    }
+
+    static DirectorBody read(JsonReader r,int room,int cells,int bytes,long skinRoom) throws IOException {
         r.beginArray();
         String id=UUID.fromString(r.nextString()).toString(), kind=r.nextString();
         long ship=r.nextLong(), owner=r.nextLong();
@@ -82,6 +94,7 @@ final class DirectorBody {
         byte[] spawn=Base64.getDecoder().decode(encoded);
         check(spawn.length<=bytes && (ship>0)==(spawn.length==0), "残骸数据预算");
         var blocks=new ArrayList<ReplayBlock>();
+        long skinBytes=0;
         r.beginArray();
         while (r.hasNext()) {
             check(blocks.size()<Math.min(4096,cells) && ship>0,"部件方块预算");
@@ -90,12 +103,26 @@ final class DirectorBody {
             String state=r.nextString();
             check(Math.max(Math.abs((long)x),Math.max(Math.abs((long)y),Math.abs((long)z)))<=4096
                   && state.length()<=1024,"部件局部坐标或方块");
-            blocks.add(new ReplayBlock(x,y,z,state));
+            Map<String,String> skin=Map.of();
+            if(r.hasNext()) {
+                skin=new LinkedHashMap<>();
+                r.beginObject();
+                while(r.hasNext()) {
+                    String key=r.nextName(), value=r.nextString();
+                    check(skin.size()<32 && DirectorSkins.KEY.matcher(key).matches() && value.length()<=1024
+                            && skin.putIfAbsent(key,value)==null,"炮塔伪装字段");
+                }
+                r.endObject();
+                skinBytes+=com.yourname.radaraddon.observer.ReplayMaterialCapture.retainedBytes(skin);
+                check(skinBytes<=skinRoom,"炮塔伪装预算");
+            }
+            blocks.add(new ReplayBlock(x,y,z,state,skin));
             r.endArray();
         }
         r.endArray();
         check(ship==0 || !blocks.isEmpty(),"空部件");
         DirectorBody body=new DirectorBody(id,kind,ship,owner,blocks,spawn,smoke);
+        body.skinBytes=skinBytes;
         r.beginArray();
         while(r.hasNext()) {
             check(body.size()<room,"部件姿态预算");

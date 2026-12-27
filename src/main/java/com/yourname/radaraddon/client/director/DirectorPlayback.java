@@ -218,6 +218,12 @@ final class DirectorPlayback implements AutoCloseable {
         proxy.setYRot(proxy.yRotO = sign * actor.yaw());
         proxy.setXRot(proxy.xRotO = sign * actor.pitch());
         proxy.setDeltaMovement(actor.vel().scale(.05));
+        // CBC's renderer reads the independent projectile axis, not the vanilla yaw fields.
+        // Only touch the detached playback model. Live shells stay under CBC control.
+        if (proxy instanceof rbasamoyai.createbigcannons.munitions.big_cannon.AbstractBigCannonProjectile shell
+                && actor.vel().lengthSqr() > 1e-6) {
+            shell.setOrientation(proxy.getDeltaMovement());
+        }
         if (proxy instanceof LivingEntity living) {
             living.yBodyRotO = living.yBodyRot = living.yHeadRotO = living.yHeadRot = actor.yaw();
         }

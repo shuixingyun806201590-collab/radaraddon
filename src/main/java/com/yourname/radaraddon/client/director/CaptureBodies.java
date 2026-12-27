@@ -29,6 +29,7 @@ final class CaptureBodies {
     private final Set<UUID> rejected=new HashSet<>();
     private final Map<net.minecraft.world.level.block.state.BlockState,String> palette=new IdentityHashMap<>();
     private int cells,bytes,poses,events,drops;
+    private long skinBytes;
     private boolean local;
     private NativeRig rig;
     private int coalesced, held;
@@ -57,7 +58,11 @@ final class CaptureBodies {
     void sample(DirectorScene s) {
         if (s.tick%20==0) {
             int n=0;
-            for(Entity e:s.level.entitiesForRendering()) { if (++n>2048) break; join(e); }
+            for(Entity e:s.level.entitiesForRendering()) {
+                if (++n>2048) break;
+                join(e);
+                s.observeSoldier(e);
+            }
         }
         for (var it=near.entrySet().iterator();it.hasNext();) {
             var entry=it.next();
@@ -126,7 +131,10 @@ final class CaptureBodies {
             String state=palette.computeIfAbsent(row.getValue().state(),s->NbtUtils.writeBlockState(s).toString());
             if(state.length()>1024 || Math.max(Math.abs(p.getX()),Math.max(Math.abs(p.getY()),Math.abs(p.getZ())))>4096)
                 return null;
-            blocks.add(new ReplayBlock(p.getX(),p.getY(),p.getZ(),state));
+            var skin=DirectorSkins.capture(e.getContraption(),p);
+            skinBytes+=com.yourname.radaraddon.observer.ReplayMaterialCapture.retainedBytes(skin);
+            if(skinBytes>DirectorSkins.LIMIT)return null;
+            blocks.add(new ReplayBlock(p.getX(),p.getY(),p.getZ(),state,skin));
         }
         cells+=blocks.size();
         return new DirectorBody(e.getStringUUID(),e instanceof CranePartEntity?"joint":"mount",

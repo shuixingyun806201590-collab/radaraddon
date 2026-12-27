@@ -29,7 +29,20 @@ final class DirectorScene {
     private java.util.Iterator<org.valkyrienskies.core.api.ships.LoadedShip> shipCursor;
     private int shipCount;
     private final List<Entity> neighbors = new ArrayList<>(NEIGHBORS);
+    // Reuse the existing once-per-second client entity census. Never request a distant chunk.
+    private static final int DISTANT_SOLDIERS = 12;
+    private final List<Entity> distant = new ArrayList<>(DISTANT_SOLDIERS);
+
+    void observeSoldier(Entity e) {
+        if (distant.size() >= DISTANT_SOLDIERS || !(e instanceof com.yourname.radaraddon.campaign.soldier.SoldierMob)) return;
+        double d = e.position().distanceToSqr(center);
+        if (d > 160*160 && d <= 384*384 && !distant.contains(e)) distant.add(e);
+    }
     private final DirectorSenses senses;
+    // A camera at midfield needs both hulls, including the pivot offsets of a 400 m duel.
+    // This does not request chunks or increase the actor or sample budgets.
+    static final int VEHICLE_RADIUS = 224;
+    static final int VEHICLE_RADIUS_SQ = VEHICLE_RADIUS * VEHICLE_RADIUS;
     final ClientLevel level;
     final CaptureWriter writer;
     final CaptureMunitions ammo;
@@ -86,6 +99,12 @@ final class DirectorScene {
                 entity(e, e.position(), actors);
             }
         }
+        for (int i = distant.size()-1; i >= 0; i--) {
+            Entity e = distant.get(i);
+            double d = e.position().distanceToSqr(center);
+            if (e.isRemoved() || !e.isAlive() || e.level() != level || d <= 160*160 || d > 384*384) distant.remove(i);
+            else if (e != vehicle) entity(e, e.position(), actors);
+        }
         ammo.sample(level, center, t, source.id(), player, actors);
         Vec3 look = player.getLookAngle();
         senses.sample(t, source, actors, center.x, center.y + player.getEyeHeight(), center.z, look.x, look.y, look.z);
@@ -140,9 +159,9 @@ final class DirectorScene {
         if (raw == null) return;
         var p = raw.getTransform().getPositionInWorld();
         double d2 = center.distanceToSqr(p.x(), p.y(), p.z());
-        if (!(d2 <= 192*192)) return;
+        if (!(d2 <= VEHICLE_RADIUS_SQ)) return;
         double dot = (p.x()-center.x)*look.x + (p.y()-center.y)*look.y + (p.z()-center.z)*look.z;
-        double rank = dot > 0 && dot*dot > .98*d2 ? d2 - 192*192 : d2;
+        double rank = dot > 0 && dot*dot > .98*d2 ? d2 - VEHICLE_RADIUS_SQ : d2;
         int slot = shipCount;
         while (slot > 0 && ranks[slot - 1] > rank) slot--;
         if (slot == SHIPS) return;
@@ -158,7 +177,7 @@ final class DirectorScene {
         ClientShip s = VsPhysics.clientShip(level, id);
         if (s == null) return;
         var p = s.getTransform().getPositionInWorld();
-        if (center.distanceToSqr(p.x(), p.y(), p.z()) <= 192*192) ship(s, actors);
+        if (center.distanceToSqr(p.x(), p.y(), p.z()) <= VEHICLE_RADIUS_SQ) ship(s, actors);
     }
 
     private CaptureActor ship(ClientShip ship, List<CaptureActor> actors) {

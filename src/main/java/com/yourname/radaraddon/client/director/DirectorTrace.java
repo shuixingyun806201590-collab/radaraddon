@@ -59,7 +59,8 @@ public final class DirectorTrace {
     public static void rendered(Object object) {
         if (current != null && current.rendered.size() < 4096) current.rendered.add(object);
     }
-    public static void layer(AbstractContraptionEntity part) {
+    public static void layer(AbstractContraptionEntity part, com.mojang.blaze3d.vertex.PoseStack model) {
+        DirectorFragments.poseMount(part, model);
         if (current != null && current.layers.size() < 1024) current.layers.add(part);
     }
 
