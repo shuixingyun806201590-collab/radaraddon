@@ -20,6 +20,7 @@ final class DispatchPress {
             "读者来信   船已出港，请把家书转交下一班。","街谈巷议   修表铺说，战争心跳不归他们修。",
             "编辑手记   捷报可以加印，回家的车票也该加印。","后方消息   车站新添了长凳，专供等消息的人。",
             "本报短评   机密文件能不能先别往茶杯底下垫？","编者按   这张报纸的背面，留给写家信的人。"};
+    private boolean hunter;
     private final FieldDispatchPlate plate=new FieldDispatchPlate();
     private final Font font;
     private CompoundTag sheet;
@@ -51,6 +52,7 @@ final class DispatchPress {
             sheet=page;
             style=page.getInt("layout");
             art=Math.max(1,Math.min(20,page.getInt("plate")));
+            hunter=com.yourname.radaraddon.campaign.client.BionicBadge.article(page);
             layout=DispatchLayout.get(style);
             date="第 "+n+" 期   ·   第 "+page.getLong("day")+" 日     "+page.getString("time")+" 发行";
             folio="后方气象   "+(page.contains("weather")?page.getString("weather"):"未载")+"     /     "+(style==10 && !page.getBoolean("urgent")?"每日专电":layout.name());
@@ -110,6 +112,8 @@ final class DispatchPress {
             stamp(g,flash,false);
         });
         plate.blit(g,art,image.x()+3,image.y()+3,image.w()-6,image.h()-22);
+        if (hunter) com.yourname.radaraddon.client.GuiShaderSafeMesh.blitTint(g,
+                com.yourname.radaraddon.campaign.client.BionicBadge.ICON,79,40,50,50,0,0,1,1,.13f,.15f,.14f,1);
         // Managed GUI rectangles and glyphs use separate render types. Finish the paper and ink first.
         g.flush();
         var pose=g.pose();
@@ -121,7 +125,7 @@ final class DispatchPress {
                 type(g,folio,760,15,15,330,INK,1);
                 type(g,"§l第七频道后方日报",404,45,40,428,INK,.5f);
                 type(g,"CHANNEL 07    /    THE HOME FRONT DAILY",404,91,13,405,INK,.5f);
-                type(g,"§l07",104,46,36,90,INK,.5f);
+                if (!hunter) type(g,"§l07",104,46,36,90,INK,.5f);
                 type(g,"OKB  PRESS",104,89,13,102,INK,.5f);
                 stamp(g,flash,true);
                 type(g,headline,404,125,style==2?35:30,705,ink,.5f);

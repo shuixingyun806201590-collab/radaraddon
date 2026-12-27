@@ -61,7 +61,18 @@ public final class BionicChecks {
         assert Arrays.equals(slot,trackPair(slot,300,0,0));
         var badge=ImageIO.read(Path.of("src/main/resources/assets/radaraddon/textures/gui/bionic.png").toFile());
         assert badge.getWidth()==1024 && badge.getHeight()==1024 && badge.getRGB(0,0)==0;
-        assert (badge.getRGB(512,448)>>>24)==255;
+        // T6 final art has an open diamond pupil, a solid iris, gear tooth, wings and bottom star.
+        assert badge.getRGB(512,473)==0 && badge.getRGB(512,448)==0;
+        for (int[] at : new int[][]{{512,400},{512,223},{152,278},{872,278},{512,787}})
+            assert badge.getRGB(at[0],at[1])==0xffe4fcee;
+        int coverage=0;
+        for (int y=0;y<1024;y++) for(int x=0;x<1024;x++) {
+            int pixel=badge.getRGB(x,y);
+            if (pixel==0) continue;
+            assert (pixel & 0xffffff)==0xe4fcee;
+            if ((pixel>>>24)==255) coverage++;
+        }
+        assert coverage>220000 && coverage<250000;
         System.out.println("PASS 32768 old and new sites "+Arrays.toString(counts)+", quotas, hull slots, badge");
     }
 }

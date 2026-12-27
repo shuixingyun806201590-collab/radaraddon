@@ -51,6 +51,10 @@ public final class GroundIff {
         return new GroundIff(level, hull, player);
     }
 
+    public static GroundRelation entity(ServerLevel level, long own, LivingEntity entity) {
+        return entity(level, own, GroundIfvTargets.sourceOwner(level, own), entity);
+    }
+
     public static GroundRelation entity(ServerLevel level, long own, UUID owner, LivingEntity entity) {
         GroundIff iff = observer(level, own, owner);
         if (iff == null || entity == null || entity.level() != level) return NEUTRAL;

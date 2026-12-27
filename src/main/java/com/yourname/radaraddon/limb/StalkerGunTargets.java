@@ -44,7 +44,9 @@ final class StalkerGunTargets {
 
     boolean allowed(LivingEntity entity) {
         return entity!=null && !entity.getUUID().equals(held)
-                && StalkerPerception.mayHold(level,ship,friendly,entity);
+                && StalkerPerception.mayHold(level,ship,friendly,entity)
+                && com.yourname.radaraddon.ai.ground.ifv.GroundIff.entity(level,VsPhysics.shipId(ship),entity)
+                ==com.yourname.radaraddon.ai.ground.ifv.GroundRelation.HOSTILE;
     }
 
     boolean inRange(Vec3 origin,LivingEntity target) {

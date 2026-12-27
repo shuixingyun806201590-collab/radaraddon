@@ -21,7 +21,10 @@ final class CityRoadPatrol {
     final FrontRoster roster = new FrontRoster();
     FrontPlatoon troops;
     CityPatrolState state = CityPatrolState.PATROL;
-    boolean home, retiring;
+    boolean home, retiring, bionic;
+    int strength() { return bionic ? 11 : MEN; }
+    int end(int squad) { return squad==0 ? 5 : strength(); }
+    String model(int slot) { return bionic && slot==0 ? "s50" : "n54"; }
     int[] route = new int[0];
     int edge = -1, next = 1, dir = 1, turn, attempts;
     long signature, supply, lastCombat = -1000, retry, nextOrder;
@@ -38,7 +41,10 @@ final class CityRoadPatrol {
     }
 
     boolean active() { return troops != null || tanks[0] != null || tanks[1] != null; }
-    int soldiers(int squad) { return 5 - Long.bitCount(roster.missing & (31L << (squad*5))); }
+    int soldiers(int squad) {
+        int size=end(squad)-squad*5;
+        return size-Long.bitCount((roster.missing >>> (squad*5)) & ((1L<<size)-1));
+    }
     boolean wiped() {
         return tanks[0] == null && tanks[1] == null && parked[0] == null && parked[1] == null
                 && soldiers(0) + soldiers(1) == 0;
@@ -152,7 +158,10 @@ final class CityRoadPatrol {
         if (!Double.isFinite(p.x) || !Double.isFinite(p.z) || Math.abs(p.x)>3e7 || Math.abs(p.z)>3e7
                 || n > MAX_POINTS || p.route.length%2 != 0 || n > 0 && (p.next<0 || p.next>=n
                     || Math.abs(p.dir)!=1 || p.next-p.dir<0 || p.next-p.dir>=n)) throw new IllegalArgumentException("patrol route");
-        p.roster.restoreLoss(t.getLong("missing") & 1023,0);
+        // Existing patrol saves already store both surviving headcounts and the loss mask.
+        long missing=t.getLong("missing");
+        p.bionic=t.getInt("squad1")+Long.bitCount((missing>>>5)&63)==6;
+        p.roster.restoreLoss(missing & ((1L<<p.strength())-1),0);
         p.roster.smokeSpent = t.getInt("smoke");
         p.roster.watch.load(t.getLongArray("watch"),now);
         for (int i=0; i<2; i++) {
