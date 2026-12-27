@@ -75,6 +75,11 @@ public final class LimbPartRender {
         Entity live = level.getEntity(part.getId());
         if (live != null && live != part) return;
         RAN.remove(part.getId());
+        // The dispatcher can rebuild its info from the collision list before that list's
+        // next sweep. Clear only our exact weak reference, never mutate the iterated map.
+        var tracked = com.simibubi.create.content.contraptions.ContraptionHandler.loadedContraptions
+                .get(level).get(part.getId());
+        if (tracked != null && tracked.get() == part) tracked.clear();
         if (c != null && c.entity == part && level == Minecraft.getInstance().level)
             ContraptionRenderDispatcher.invalidate(c);
     }

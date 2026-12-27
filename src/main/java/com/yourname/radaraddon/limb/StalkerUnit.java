@@ -340,6 +340,8 @@ final class StalkerUnit {
                 if (i<4) sense.lostLegs++;
                 continue;
             }
+            // A limb chunk can be reloaded independently of the ship's manager and ground core.
+            if (owner!=null) b.stalkerHull(id);
             if (b.anyOut() || b.operator!=null) {
                 if (owner!=null) owner.manual();
                 return false;

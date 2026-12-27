@@ -274,6 +274,13 @@ public class CranePartEntity extends AbstractContraptionEntity {
         if (level.getBlockEntity(owner) instanceof CranePartOwner other) other.bindPart(this);
     }
 
+    // These links have their own synchronized owner. Keeping a dead one for Create's
+    // stale interpolation window re-enqueues it after the leave event invalidated it.
+    @Override
+    public boolean isAliveOrStale() {
+        return limbPart ? isAlive() : super.isAliveOrStale();
+    }
+
     // Create also draws cached contraptions without calling CranePartRenderer. Its default
     // readiness checks only initialization, even during a stale or not-yet-bound frame.
     @Override
