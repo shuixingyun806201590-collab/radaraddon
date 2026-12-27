@@ -4,7 +4,7 @@
 
 ## 活跃任务
 
-- **guard-50 · [性能109](docs/ai/tasks/2026-12-27-perf109.md)**　integrate-perf109-20261227 基于 af8e6c821016，处理地图、远景、履带和 GL 热路径。保留插帧与 M18。用户要求在线只编译，离线再经 TK-017 验证与统一覆盖。
+- **guard-50 · [性能109](docs/ai/tasks/2026-12-27-perf109.md)**　0edf3f982099 随 555b3f45e56e / E63BE06F 实装。TK-017 三车近景与颜色峰值未达标。X2 保留，已设单次回采，待原机 CSV。
 
 - **rivers · [M18 烟雾深度](docs/ai/tasks/2026-12-27-m18-rain.md)**　integrate-smoke-rain-20261227 含 61ca51682c4b 和 ef7b43b27d85。仅改 SoldierSmokeRenderer 与 CumulusRenderer 交接时机。待离线对照和统一组包。
 

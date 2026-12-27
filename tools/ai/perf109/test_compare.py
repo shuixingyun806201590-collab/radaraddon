@@ -45,6 +45,14 @@ class CompareTest(unittest.TestCase):
         self.assertEqual(hulls['whole_ms 最大 (ms)'], 101)
         self.assertEqual(both['采样帧数'], 1)
 
+    def test_missing_gc_counters(self):
+        for unavailable in ([-1, -1], [0, -1]):
+            stats = compare.extras(dict(whole_ms=[100, 100], gc_cycle_n=unavailable,
+                                        gc_cycle_ms=unavailable, gc_pause_ms=[2, 0]))
+            self.assertIsNone(stats['GC cycle / s'])
+            self.assertIsNone(stats['gc_cycle_ms 合计 (ms)'])
+            self.assertEqual(stats['gc_pause_ms 合计 (ms)'], 2)
+
     def test_report_and_missing_group(self):
         first = self.write('a.csv', [(20, 0, 3)])
         second = self.write('b.csv', [(10, 0, 0)])
