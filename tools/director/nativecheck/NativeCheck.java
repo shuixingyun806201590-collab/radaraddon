@@ -86,7 +86,7 @@ public final class NativeCheck {
                     if(mode.equals("air")){step=6;return;}
                 }
                 player.setGameMode(GameType.SPECTATOR);
-                player.teleportTo(l,15.5,y+3,-26,90,-8);
+                player.teleportTo(l,15.5,y+3,-26,-90,-75);
                 step=1;wait=t;
             }
             if(step==1&&t-wait>15) {

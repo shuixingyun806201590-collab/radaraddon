@@ -59,6 +59,7 @@ final class DirectorScene {
 
     void sample(LocalPlayer player) {
         int t = ++tick;
+        bodies.advance();
         ClientShip own = VsPhysics.clientCarrier(player);
         center = worldPosition(player, own);
         Entity vehicle = player.getRootVehicle();
@@ -166,6 +167,11 @@ final class DirectorScene {
         var pivot = at.getPositionInShip();
         var scale = at.getShipToWorldScaling();
         var q = at.getShipToWorldRotation();
+        var rig=bodies.hull(ship.getId());
+        if(rig!=null) {
+            p=new Vector3d(rig.point().x,rig.point().y,rig.point().z);
+            q=new org.joml.Quaterniond(rig.x(),rig.y(),rig.z(),rig.w());
+        }
         var v = ship.getVelocity();
         q.getEulerAnglesYXZ(rotation);
         if (shipIds.size() >= 256) shipIds.clear();

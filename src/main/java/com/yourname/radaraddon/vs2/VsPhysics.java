@@ -207,6 +207,18 @@ public final class VsPhysics {
       return level != null && VS2ReflectionHelper.isLiveMinecraftLevel(level);
    }
 
+   /** A subscribed rig only. Sample the hull on the same server tick as its live joints. */
+   @Nullable
+   public static com.yourname.radaraddon.director.NativePose recordedRig(Level level, long id) {
+      if (!isLiveLevel(level) || level.isClientSide || id <= 0) return null;
+      var ship = org.valkyrienskies.mod.common.VSGameUtilsKt.getShipObjectWorld(level).getLoadedShips().getById(id);
+      if (ship == null || !org.valkyrienskies.mod.common.VSGameUtilsKt.getDimensionId(level).equals(ship.getChunkClaimDimension())) return null;
+      var transform = ship.getTransform();
+      var p = transform.getPositionInWorld();
+      var q = transform.getShipToWorldRotation();
+      return new com.yourname.radaraddon.director.NativePose(new Vec3(p.x(),p.y(),p.z()),q.x(),q.y(),q.z(),q.w());
+   }
+
    // Director read path. Use the Level overloads to keep Minecraft client types off this common class.
    // No reflective ship adapter or all-ships snapshot is involved.
    @Nullable

@@ -6,7 +6,8 @@ def plan(take):
     def subjects(t):
         return {a["id"]:a for a in take["frames"][t]["actors"] if a["kind"]=="ship"}
     span=take["durationTicks"]
-    start=next(i for i in range(min(55,span)) if subjects(i))
+    # VS mass centres migrate while the legs and tail assemble. Allow two seconds for initial sync.
+    start=next(i for i in range(45,min(70,span)) if subjects(i))
     sid=max(subjects(start), key=lambda k:subjects(start)[k]["pos"][1])
     p=subjects(start)[sid]["pos"]
     q=subjects(start+199)[sid]["pos"]
@@ -18,8 +19,8 @@ def plan(take):
         plan["cameras"].append(dict(camId=name,archetype="lineup_flyby",dollyStart=[x,y,z],
              dollyEnd=[x+a,y+.3,z+b],lookAt=target,fov=fov,smoothTauSec=.04,avoidOcclusion=False))
         plan["timeline"].append(dict(camId=name,startTick=i,endTick=j,speed=speed))
-    cut("walk",start,start+200,p[0]+39,p[1]-8,p[2]+6*direction,49,-2,q[2]-p[2]-8*direction,
-            [(q[0]+p[0])/2,p[1]+1.5,(p[2]+q[2])/2])
+    cut("walk",start,start+200,p[0]+43,p[1]-8,p[2]+4*direction,48,-2,q[2]-p[2]-5*direction,
+            [(q[0]+p[0])/2,p[1]+2.2,(p[2]+q[2])/2])
     br=next((e for e in take["events"] if e["type"]=="PART_BREAK"),None)
     die=next((e for e in take["events"] if e["type"]=="COOKOFF"),None)
     if br and die:
@@ -28,9 +29,9 @@ def plan(take):
         lo=max(start+200,br["t"]-28)
         end=min(span,die["t"]+48)
         speed=(end-lo)/160
-        cut("joint",lo,mid,x+32,max(p[1]-5,y+1),z-8,54,-5,12,[x,y+2,z],speed)
+        cut("joint",lo,mid,x+31,max(p[1]-5,y+1),z-8,53,-5,12,[x,y-2,z],speed)
         x,y,z=die["pos"]
-        cut("eject",mid,end,x+42,y+7,z-18,60,-4,15,[x,y+5,z],speed)
+        cut("eject",mid,end,x+43,y+9,z-18,62,-4,15,[x,y+9,z],speed)
     else:
         if span<start+240: raise ValueError('recording too short')
         cut("observe",start+200,start+240,q[0]+46,q[1],q[2]+15,56,-3,-3,q,.25)

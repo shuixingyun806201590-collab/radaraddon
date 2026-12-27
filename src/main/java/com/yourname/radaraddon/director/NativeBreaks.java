@@ -1,7 +1,13 @@
 package com.yourname.radaraddon.director;
 
 import java.util.ArrayDeque;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.UUID;
+import com.yourname.radaraddon.crane.rig.CranePartEntity;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
@@ -14,6 +20,8 @@ import net.minecraftforge.fml.common.Mod;
 public final class NativeBreaks {
     private static final int LIMIT = 2048;
     private static final ArrayDeque<NativeBreak> EVENTS = new ArrayDeque<>();
+    private static final Map<UUID,Long> TRACKED = new HashMap<>();
+    private static final ArrayDeque<NativeRig> RIGS = new ArrayDeque<>();
     private static volatile MinecraftServer recording;
     private static int dropped;
 
@@ -27,6 +35,8 @@ public final class NativeBreaks {
     public static synchronized void stop() {
         recording = null;
         EVENTS.clear();
+        TRACKED.clear();
+        RIGS.clear();
         dropped = 0;
     }
 
@@ -35,7 +45,35 @@ public final class NativeBreaks {
         if (event.getServer() == recording) stop();
     }
 
-    public static synchronized NativeBreak poll() { return EVENTS.pollFirst(); }
+    public static synchronized NativeBreak poll(long through) {
+        return EVENTS.isEmpty() || EVENTS.peekFirst().tick()>through ? null : EVENTS.pollFirst();
+    }
+    public static synchronized void follow(UUID part,long ship) {
+        if (recording!=null && TRACKED.size()<96) TRACKED.put(part,ship);
+    }
+    public static synchronized NativeRig nextRig() {
+        // Client ticks can arrive in bursts. Keep contiguous server samples and bound lag after lengthy stalls.
+        if(RIGS.size()>10) RIGS.pollFirst();
+        return RIGS.pollFirst();
+    }
+    @SubscribeEvent(priority=EventPriority.LOWEST)
+    public static void sample(TickEvent.ServerTickEvent e) {
+        if(recording==null || e.phase!=TickEvent.Phase.END || e.getServer()!=recording) return;
+        var level=e.getServer().overworld();
+        synchronized(NativeBreaks.class) {
+            if(!accepting(level) || TRACKED.isEmpty()) return;
+            var hulls=new HashMap<Long,NativePose>();
+            var joints=new HashMap<UUID,NativePose>();
+            for(var entry:TRACKED.entrySet()) {
+                if(!(level.getEntity(entry.getKey()) instanceof CranePartEntity part) || !part.isAlive()) continue;
+                if(hulls.computeIfAbsent(entry.getValue(),id->VsPhysics.recordedRig(level,id))==null) continue;
+                double[] q=part.rotation();
+                joints.put(entry.getKey(),new NativePose(part.position().add(.5,.5,.5),q[1],q[2],q[3],q[0]));
+            }
+            if(RIGS.size()>=32) {RIGS.removeFirst();dropped++;}
+            RIGS.addLast(new NativeRig(level.getGameTime(),Map.copyOf(hulls),Map.copyOf(joints)));
+        }
+    }
     public static synchronized int dropped() { return dropped; }
 
     /** Do not resolve hulls, build descriptions or acquire a lock on an unrecorded hit. */

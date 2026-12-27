@@ -30,6 +30,14 @@ final class CaptureBodies {
     private final Map<net.minecraft.world.level.block.state.BlockState,String> palette=new IdentityHashMap<>();
     private int cells,bytes,poses,events,drops;
     private boolean local;
+    private NativeRig rig;
+
+    void advance() {
+        if (!local) return;
+        NativeRig next=NativeBreaks.nextRig();
+        if(next!=null) rig=next;
+    }
+    NativePose hull(long id) { return rig==null ? null : rig.hulls().get(id); }
 
     void start(DirectorScene scene) {
         var server=Minecraft.getInstance().getSingleplayerServer();
@@ -80,10 +88,17 @@ final class CaptureBodies {
                 if(rejected.size()<MAX_BODIES*2) rejected.add(uuid);
                 continue;
             }
-            if(body.size()==0) captured.put(uuid,body);
+            if(body.size()==0) {
+                captured.put(uuid,body);
+                if(local && e instanceof CranePartEntity) NativeBreaks.follow(uuid,body.ship);
+            }
             if(e instanceof CranePartEntity crane) {
-                double[] q=crane.rotation();
-                body.sample(s.tick,e.position().add(.5,.5,.5),new Quaterniond(q[1],q[2],q[3],q[0]));
+                NativePose joint=rig==null?null:rig.joints().get(uuid);
+                if(joint!=null) body.sample(s.tick,joint.point(),new Quaterniond(joint.x(),joint.y(),joint.z(),joint.w()));
+                else {
+                    double[] q=crane.rotation();
+                    body.sample(s.tick,e.position().add(.5,.5,.5),new Quaterniond(q[1],q[2],q[3],q[0]));
+                }
             } else if(e instanceof AbstractContraptionEntity part) {
                 Vec3 center=part.toGlobalVector(new Vec3(.5,.5,.5),1);
                 Vec3 x=part.applyRotation(new Vec3(1,0,0),1), y=part.applyRotation(new Vec3(0,1,0),1),
@@ -138,13 +153,14 @@ final class CaptureBodies {
     void drain(DirectorScene s) {
         if(!local) return;
         for(int n=0;n<2048;n++) {
-            NativeBreak e=NativeBreaks.poll();
+            NativeBreak e=NativeBreaks.poll(rig==null ? Long.MAX_VALUE : rig.tick());
             if(e==null) break;
             if(s.center.distanceToSqr(e.x(),e.y(),e.z())<=256*256) record(s,e);
         }
     }
     void stop(DirectorScene s) {
         if(local) {
+            rig=null;
             drain(s);
             drops+=NativeBreaks.dropped();
             NativeBreaks.stop();
