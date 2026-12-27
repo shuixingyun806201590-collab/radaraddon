@@ -87,7 +87,7 @@ def tempo(speed):
     return chain
 
 
-def filters(clip, fps, count, audio, *, first=True, last=True):
+def filters(clip, fps, count, audio, *, first=True, last=True, end_black=False):
     speed = clip.get("speed", 1)
     seconds = count / fps
     video = ["settb=AVTB", f"setpts=(PTS-STARTPTS)/{speed:.12f}",
@@ -98,6 +98,23 @@ def filters(clip, fps, count, audio, *, first=True, last=True):
              f"atrim=duration={duration(clip) * speed:.9f}", "asetpts=PTS-STARTPTS",
              *tempo(speed), "apad", f"atrim=end_sample={round(seconds*48000)}"]
     tag = clip.get("pacingTag", "quiet_build")
+    if clip.get("grade")=="sunset":
+        # Preserve armour detail in the shadows. Warm the naturally lit western sky.
+        video.extend(["curves=r='0/.015 .08/.088 .17/.226 .32/.425 .50/.598 .7/.829 .85/.972 1/1'"
+                      ":g='0/.026 .08/.094 .17/.20 .32/.35 .50/.49 .7/.685 .85/.834 1/.965'"
+                      ":b='0/.043 .08/.117 .17/.21 .32/.314 .50/.432 .7/.566 .85/.639 1/.842'",
+                      "vignette=PI/6.7","format=yuv420p"])
+    if clip.get("shockSec"):
+        times=clip["shockSec"]
+        require(isinstance(times,list) and len(times)<=16, "震屏事件过多")
+        def pulse(rate, amplitude, base):
+            terms=[]
+            for value in times:
+                t=number(value,0,duration(clip),"shockSec")
+                dt=f"(t-{t:.8f})"
+                terms.append(f"between({dt},0,0.32)*exp(-11*{dt})*sin({rate}*{dt})")
+            return f"{base}+{amplitude}*("+"+".join(terms)+")"
+        video+=["crop=1896:1066:x='"+pulse(97,10,12)+"':y='"+pulse(72,6,7)+"':exact=1","scale=1920:1080","setsar=1"]
     quiet = min(.10, seconds / 3) if tag == "quiet_build" else 0
     enter = min(clip.get("fadeInSec", quiet), seconds)
     leave = min(clip.get("fadeOutSec", .5 if tag == "impact_hold" else quiet), seconds - enter)
@@ -108,9 +125,9 @@ def filters(clip, fps, count, audio, *, first=True, last=True):
             ("out", seconds - leave, leave, last or "fadeOutSec" in clip)):
         if length > 0:
             settings = f"t={mode}:st={start:.9f}:d={length:.9f}"
-            if picture and mode == "in":
+            if picture and (mode == "in" or (last and end_black)):
                 # Sample the fade at the end of each frame interval, then
-                # restore its timestamp. Frame zero keeps visible image data.
+                # restore its timestamp. Promo cuts finish on true black.
                 video.extend(["setpts=PTS+1", "fade=" + settings, "setpts=PTS-1"])
             elif picture:
                 video.append("fade=" + settings)
@@ -157,7 +174,8 @@ def render(plan, manifest, folder, out, *, ffmpeg=None, original=None, force=Fal
             args += ["-map", "0:v:0", "-sn", "-dn", "-map_metadata", "-1"]
             if audio:
                 args += ["-map", "1:a:0", "-c:a", "pcm_s16le"]
-            args += filters(clip, fps, count, audio, first=i == 1, last=i == len(inputs))
+            args += filters(clip, fps, count, audio, first=i == 1, last=i == len(inputs),
+                            end_black=mix is not None)
             name = f"part{i:02d}.mkv"
             subprocess.run(common + args + ["-c:v", "libx264", "-crf", "17", "-preset", "veryfast",
                            "-bf", "0", "-threads", "4", name], cwd=work, check=True)
@@ -165,9 +183,17 @@ def render(plan, manifest, folder, out, *, ffmpeg=None, original=None, force=Fal
         (work / "parts.txt").write_text("".join(playlist), encoding="ascii")
         args = ["-f", "concat", "-safe", "1", "-i", "parts.txt"]
         if mix is not None:
-            path, graph = mix
-            args += ["-i", str(path.resolve()), "-filter_complex", graph]
+            path, graph, *stems = mix
+            for source in (path,*stems):
+                args += ["-i", str(source.resolve())]
+            args += ["-filter_complex", graph]
         args += ["-map", "0:v:0", "-c:v", "copy", "-map_metadata", "-1", "-map_chapters", "-1", "-sn", "-dn"]
+        if mix is not None:
+            # The MKVs have millisecond timestamps. With no B-frames, restore
+            # the exact constant-rate grid at the muxer, without re-encoding.
+            clock = fps * 1000
+            args += ["-bsf:v", f"setts=pts=N*1000:dts=N*1000:duration=1000:time_base=1/{clock}",
+                     "-video_track_timescale", str(clock)]
         if audio:
             args += ["-map", "[mixed]" if mix is not None else "0:a:0", "-c:a", "aac", "-b:a", "192k"]
         subprocess.run(common + args + ["-movflags", "+faststart", "cut.mp4"], cwd=work, check=True)

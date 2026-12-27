@@ -17,13 +17,13 @@ public final class RegionalRainSound extends AbstractTickableSoundInstance {
     private static volatile int generation;
     private float target;
 
-    RegionalRainSound(SoundEvent event, float gain) {
+    RegionalRainSound(SoundEvent event, float gain, float pitch) {
         super(event, SoundSource.WEATHER, SoundInstance.createUnseededRandom());
         relative = true;
         attenuation = SoundInstance.Attenuation.NONE;
         looping = true;
         delay = 0;
-        pitch = 1;
+        this.pitch = pitch;
         target = gain;
         volume = gain * .16f;
     }

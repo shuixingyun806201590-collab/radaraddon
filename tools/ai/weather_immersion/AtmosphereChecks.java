@@ -10,8 +10,8 @@ public final class AtmosphereChecks {
     }
     public static void main(String[] args) {
         AtmosphereMixer m = new AtmosphereMixer();
-        float[][] anchors = {{.2f,90,180,178,184,190,.72f,.86f},{.5f,35,85,75,82,92,.48f,.66f},
-                             {.9f,14,32,37,42,51,.28f,.44f}};
+        float[][] anchors = {{.2f,90,180,178,184,190,.72f,.86f},{.5f,48,128,124,139,153,.56f,.75f},
+                             {.9f,30,100,88,105,124,.43f,.65f}};
         for (float[] a : anchors) {
             m.set(a[0],0,0,1,0,0);
             close(m.near,a[1]); close(m.far,a[2]);
@@ -20,18 +20,31 @@ public final class AtmosphereChecks {
             m.set(a[0],0,0,1,1,0);
             check(m.far > a[2] && m.rainWeight < 1);
             m.set(a[0],0,0,1,0,1);
-            close(m.fogEnd(512,1), Math.min(a[2],54));
-            m.limitDistantFog(512,1);
-            close(m.far,Math.min(a[2],54)); close(m.near,-5);
+            // The rain pass retains its own range; ash uses its own optical depth.
+            close(m.fogEnd(512,0),a[2]); close(m.fogStart(400,a[2],0),a[1]);
+            close(m.fogStart(400,m.fogEnd(512,1),1),5);
+            close(m.ashWeight,1); close(m.sunWeight,1);
             check(m.red > m.blue && m.brightness < a[7]);
         }
         m.set(.2f,0,0,1,0,.001f);
-        m.limitDistantFog(96,.001f);
         check(m.far > 179 && m.near > 89);
         m.set(0,1,1,0,0,0);
         close(m.weight,0); close(m.fogEnd(320,0),320); close(m.brightness,1);
         m.set(0,0,0,1,0,1);
-        close(m.fogStart(200,54,1),-5); close(m.fogEnd(320,1),54); close(m.red,.54f);
+        float limit = m.fogEnd(320,1);
+        close(m.fogStart(200,limit,1),5);
+        close((limit-5)*.5f, (float)Math.sqrt(Math.log(2))*40f);
+        close(m.red,.448f); close(m.green,.440f); close(m.blue,.383f);
+        m.set(0,0,0,0,0,1);
+        close(m.red,.097f); close(m.green,.095f); close(m.blue,.088f);
+        for (float rain : new float[]{0,.2f,.5f,1}) {
+            m.set(rain,0,0,0,0,1);
+            check(m.red > .05 && m.green > .045 && m.blue > .04);
+            check(m.red < .14 && m.green < .14 && m.blue < .14);
+        }
+        m.set(1,1,1,1,0,0);
+        check(m.near > 25 && m.near < 50 && m.far > 80 && m.blue > m.green && m.green > m.red);
+        check(m.fogEnd(48,0)==48 && m.fogEnd(160,0)>80);
         int samples = 0;
         for (int ash=0; ash<=10; ash++) for(int roof=0; roof<=2; roof++) {
             float last = 512, lastWeight = 0, lastRed = 0;

@@ -44,9 +44,55 @@ float cloudSurfaceLight(vec3 eyeRay, float scene) {
 // as the cloud occlusion test, including the water repair and edge rescue paths.
 uniform vec4 RainFog;   // target colour and local optical weight
 uniform vec4 RainGrade; // near, far, chroma, skylight
+uniform vec4 FalloutHaze; // local disc strength, daylight, clear metres, scattering range
+
+// Shared in-scattering colour for the low 3D medium and the near exponential
+// veil. Keep a dim lead-grey horizon at night even without skylight.
+vec3 falloutDustLight() {
+    return mix(vec3(.097,.095,.088),vec3(.448,.440,.383),FalloutHaze.y);
+}
+
+// Apply the same optical depth to vanilla, DH and FarMesh, after depth
+// selection. Do not infer distance from a sphere intersecting the ground.
+// RGB is premultiplied. Surface transmittance also carries cloud shadow.
+vec4 falloutAir(vec4 cloud, vec3 eyeRay, float scene, float light) {
+    vec3 ray = normalize(mat3(InverseView) * eyeRay);
+    float column = smoothstep(.12,.92,abs(ray.y));
+    float path = max(scene-FalloutHaze.z,0.0)*(1.0-.46*column)/FalloutHaze.w;
+    // The ray already integrates 0.22 * .06 per block at the core. Add
+    // small-angle scattering once at full resolution, without a second wall.
+    float scatterDepth = path * (.22 + .20*min(2.0,path));
+    float dust = FalloutHaze.x*(1.0-exp(-scatterDepth));
+    // The upper hemisphere and steep views down through a shorter column
+    // retain the shape of the boiling canopy and the ruined city beneath it.
+    float zenith = smoothstep(.02,.78,max(ray.y,0.0));
+    float veil = dust*(.83-.17*column-.42*zenith);
+    float distant = smoothstep(96.0,480.0,scene);
+    float reflected = mix(.35,.75,FalloutHaze.y);
+    light *= 1.0 - dust*(1.0-reflected)*(.58+.42*distant);
+    vec3 scatter = falloutDustLight() * veil;
+    // A small dust source survives even over a black framebuffer. Fade it
+    // continuously at the edge of the disc and keep cloud contrast above it.
+    vec3 floorLight = vec3(.054,.049,.044)*(1.0+.19*(1.0-zenith));
+    // Only the outermost fade (about 25 blocks for a 600-block radius)
+    // should extinguish the night horizon. Attenuate its backing as well
+    // so the colour remains premultiplied even at very low doses.
+    float rim = distant * smoothstep(0.0,.005,FalloutHaze.x);
+    scatter = max(scatter, floorLight * rim);
+    veil = max(veil, floorLight.r * rim);
+    return vec4(cloud.rgb*(1.0-veil)+scatter, 1.0-(1.0-cloud.a)*(1.0-veil)*light);
+}
+
 vec4 cloudOverLitSurface(vec4 cloud, vec3 eyeRay, float scene, bool nativeNearest) {
     float light = cloudSurfaceLight(eyeRay, scene);
-    if (RainFog.a > .0001 && !nativeNearest) {
+    if (RainFog.a > .0001 && nativeNearest) {
+        // RenderFog handles the foreground. At the far end of the fog band,
+        // converge cutout pixels to the same colour even if their shader
+        // skipped fog. Use exact per-pixel depth, including clear/rescue rays.
+        float guardStart = mix(RainGrade.x,RainGrade.y,.56);
+        float veil = RainFog.a * smoothstep(guardStart,RainGrade.y,scene);
+        cloud = mix(cloud,vec4(RainFog.rgb,1.0),veil);
+    } else if (RainFog.a > .0001) {
         float grey = dot(cloud.rgb, vec3(.2126,.7152,.0722));
         cloud.rgb = mix(vec3(grey),cloud.rgb,RainGrade.z)*RainGrade.w;
         // Apply the cold tint to the premultiplied sky. Fade distant LOD into the
@@ -59,6 +105,7 @@ vec4 cloudOverLitSurface(vec4 cloud, vec3 eyeRay, float scene, bool nativeNeares
         float detail = clamp((grey-.50*cloud.a)*.22,-.08,.12);
         cloud = mix(cloud,vec4(RainFog.rgb*(1.0+detail),1.0),veil);
     }
+    if (FalloutHaze.x > 0.0) return falloutAir(cloud, eyeRay, scene, light);
     return vec4(cloud.rgb, 1.0 - (1.0 - cloud.a) * light);
 }
 #endif

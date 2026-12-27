@@ -132,17 +132,23 @@ public final class BreadHmgImpact {
 
     /** Shared line check from barrel to muzzle, and at a capsule contact. Only loaded voxels count. */
     public static boolean clear(ServerLevel level,WorldShipRayTarget own,Vec3 a,Vec3 b,ArrayList<WorldShipRayTarget> ships) {
-        if (!ChunkLineLoaded.all(a.x,a.z,b.x,b.z,(x,z) -> level.getChunkSource().getChunkNow(x,z)!=null)) return false;
-        if (a.distanceToSqr(b)<1.e-12) return true;
+        return firstShip(level,own,a,b,ships)==0;
+    }
+
+    /** 0 for a clear segment, positive for a hull, -1 for terrain or incomplete data. */
+    public static long firstShip(ServerLevel level,WorldShipRayTarget own,Vec3 a,Vec3 b,ArrayList<WorldShipRayTarget> ships) {
+        if (!ChunkLineLoaded.all(a.x,a.z,b.x,b.z,(x,z) -> level.getChunkSource().getChunkNow(x,z)!=null)) return -1;
+        if (a.distanceToSqr(b)<1.e-12) return 0;
         ships.clear();
         if (own!=null) ships.add(own);
         for (Object ship:VsPhysics.rayShips(level,a,b)) {
             long id=VsPhysics.shipId(ship);
             if (own!=null && id==own.id()) continue;
-            if (id<=0 || ships.size()>=MAX_SHIPS) return false;
+            if (id<=0 || ships.size()>=MAX_SHIPS) return -1;
             ships.add(new WorldShipRayTarget(ship,id,VsPhysics.worldBounds(ship)));
         }
         var hit=WorldShipRayClip.clipMunition(level,a,b,0,ships);
-        return hit.complete() && hit.hit().miss();
+        if (!hit.complete()) return -1;
+        return hit.hit().miss() ? 0 : hit.hit().shipId()>0 ? hit.hit().shipId() : -1;
     }
 }

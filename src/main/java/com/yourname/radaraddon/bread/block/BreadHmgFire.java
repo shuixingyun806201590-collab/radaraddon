@@ -28,18 +28,23 @@ public final class BreadHmgFire {
 	private BreadHmgFire() {}
 
 	public static boolean fire(ServerLevel level, BlockPos pos, BlockState state, BlockEntity be) {
-        return fire(level,pos,state,be,null);
+        return fire(level,pos,state,be,null,0);
     }
 
     /** Automatic S50 only. The normal seat and redstone paths have no designated target. */
     public static boolean fireS50(ServerLevel level, BlockPos pos, BlockState state, BlockEntity be,
                                   net.minecraft.world.entity.LivingEntity target) {
         return target!=null && be instanceof BreadHmgGun gun && gun.operator()==null
-                && fire(level,pos,state,be,target);
+                && fire(level,pos,state,be,target,0);
+    }
+
+    public static boolean fireS50Hull(ServerLevel level, BlockPos pos, BlockState state, BlockEntity be, long ship) {
+        return ship>0 && be instanceof BreadHmgGun gun && gun.operator()==null
+                && fire(level,pos,state,be,null,ship);
     }
 
     private static boolean fire(ServerLevel level, BlockPos pos, BlockState state, BlockEntity be,
-                                net.minecraft.world.entity.LivingEntity target) {
+                                net.minecraft.world.entity.LivingEntity target,long targetShip) {
 		if (!VsPhysics.isLiveLevel(level)) return false;
 		if (!(be instanceof BreadHmgGun gun)) return false;
 		boolean accepted = false;
@@ -54,7 +59,7 @@ public final class BreadHmgFire {
 			Object ship = mount == null ? VsPhysics.shipAt(level, pos) : mount.motherShip();
 			ServerPlayer shooter = mounted && level.getEntity(gun.operator()) instanceof ServerPlayer sp ? sp : null;
 			// BREAD-HMG-2 (user 11-23, option B): a real CBC autocannon round; refused when the own hull is in the line
-			BreadHmgCbcRound.Result shot = BreadHmgCbcRound.fire(level, pose[0], pose[1], VsPhysics.shipId(ship), shooter, target);
+			BreadHmgCbcRound.Result shot = BreadHmgCbcRound.fire(level, pose[0], pose[1], VsPhysics.shipId(ship), shooter, target, targetShip);
 			if (shot != BreadHmgCbcRound.Result.FIRED) {
 				// review 11-23: a refused shot is not silent for the gunner (throttled, once a second)
 				if (shot == BreadHmgCbcRound.Result.BLOCKED && shooter != null && level.getGameTime() - shooter.getPersistentData().getLong(K_BLOCKED_HINT) >= 20) {

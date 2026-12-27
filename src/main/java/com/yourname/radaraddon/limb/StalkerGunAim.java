@@ -13,6 +13,10 @@ final class StalkerGunAim {
         return x*x+z*z>=36;
     }
 
+    static boolean hullRange(double x,double z,double distanceSq,double rangeSq) {
+        return clearOfBelly(x,z) && distanceSq>0 && distanceSq<=rangeSq && rangeSq<=56*56;
+    }
+
     static boolean needsDepression(double yaw,double pitch) {
         return Math.abs(yaw)<=BreadHmgRules.YAW_MAX && pitch < -BreadHmgRules.PITCH_DOWN;
     }

@@ -1659,7 +1659,12 @@ const GAF = (() => {
     if (w.role === LEAD) {
       p.hold = w.hold;
       if (w.family === JDAM && w.size > 1 && !busy(m.phase)) m.uturnSide = -1;
-      return GA.plan(p, m);
+      const c = GA.plan(p, m);
+      if (w.mixedStrike && p.bomb && c.mode === "DIVE" && c.boost) {
+        c.speed = p.cruise > 1 ? p.cruise : 48;
+        c.boost = false;
+      }
+      return c;
     }
     if (w.role !== WING) return GA.plan(p, m);
     if (w.inRun && (m.phase === "ORBIT" || m.phase === "PATROL" || m.phase === "APPROACH")) w.inRun = false;
@@ -1736,6 +1741,10 @@ const GAF = (() => {
   const newBook = () => ({ flights: new Map(), assemble: new Map(), far: new Map(), ready: new Map() });
   function leadOf(b, id) { for (const [lead, f] of b.flights) if (f.includes(id)) return lead; return 0; }
   function rankOf(b, id) { for (const f of b.flights.values()) { const i = f.indexOf(id); if (i >= 0) return i; } return -1; }
+  function strikePair(bomber, diver) {
+    return bomber.family === BOMB && diver.family === DIVE && !!bomber.strikeTeam?.trim() &&
+      bomber.strikeTeam === diver.strikeTeam && bomber.zone === diver.zone;
+  }
   function update(b, t, now) {
     const by = new Map();
     for (const m of now) by.set(m.id, m);
@@ -1744,10 +1753,10 @@ const GAF = (() => {
       const left = [];
       for (const id of members) {
         const m = by.get(id);
-        if (m == null || m.family === NONE) continue;
+        if (m == null || m.family === NONE) { b.far.delete(id); continue; }
         if (left.length) {
           const lead = by.get(left[0]);
-          if (m.family !== lead.family || m.zone !== lead.zone) continue;
+          if (m.zone !== lead.zone || m.family !== lead.family && !(members.length === 2 && strikePair(lead, m))) { b.far.delete(id); continue; }
           if (len(sub(m.pos, lead.pos)) > C.BREAK_RANGE) {
             const since = b.far.get(id);
             if (since == null) b.far.set(id, t);
@@ -1781,6 +1790,7 @@ const GAF = (() => {
       for (const [lid, f] of b.flights) {
         const lead = by.get(lid);
         if (lead == null || !lead.free || f.length >= C.MAX || lead.family !== s.family || lead.zone !== s.zone) continue;
+        if (by.get(f[1]).family !== lead.family) continue;
         const d = len(sub(lead.pos, s.pos));
         if (d <= best) { best = d; bestLead = lead.id; }
       }
@@ -1796,6 +1806,19 @@ const GAF = (() => {
       const f = [Math.min(s.id, mate.id), Math.max(s.id, mate.id)];
       b.flights.set(f[0], f);
       b.assemble.set(f[0], t);
+    }
+    for (const bomber of alone) {
+      if (bomber.family !== BOMB || !bomber.strikeTeam?.trim() || leadOf(b, bomber.id) !== 0) continue;
+      let mate = null, best = C.JOIN_RANGE;
+      for (const diver of alone) {
+        if (!strikePair(bomber, diver) || leadOf(b, diver.id) !== 0) continue;
+        const d = len(sub(diver.pos, bomber.pos));
+        if (d <= best) { best = d; mate = diver; }
+      }
+      if (mate != null) {
+        b.flights.set(bomber.id, [bomber.id, mate.id]);
+        b.assemble.set(bomber.id, t);
+      }
     }
   }
   const assembleSince = (b, lead) => b.assemble.has(lead) ? b.assemble.get(lead) : 0;
@@ -1835,8 +1858,10 @@ const GAFSIM = (() => {
       jets: [[L.LBOMB, 0, 250, 0, 0], [L.LBOMB, 700, 260, -500, 10], [L.LBOMB, -900, 240, -300, -15]] },
     fl_missile: { label: "高阻弹两机：僚机遇导弹规避后归队", targets: () => [ship(100, 7000)], missile: [1, 20],
       jets: [[L.LBOMB, 0, 250, 0, 0], [L.LBOMB, 700, 260, -500, 10]] },
-    fl_mixed: { label: "不同大类（高阻弹 + 火箭弹）不组队", targets: () => [ship(100, 6000)],
+    fl_mixed: { label: "未确认友军的高阻弹机与火箭弹机各自行动", targets: () => [ship(100, 6000)],
       jets: [[L.LBOMB, 0, 250, 0, 0], [L.POD, 500, 500, -200, 0]] },
+    fl_strike: { label: "同队双机：高阻弹机领队通场，僚机跟进扫射", targets: () => [ship(0, 1750)], strikeTeam: "blue",
+      jets: [[L.POD, 30, 235, -120, 0], [L.LBOMB, 0, 220, 0, 0]] },
     fl_jdam2: { label: "JDAM 两机：错位抛投、向外 U 形转弯", targets: () => [ship(100, 6500)],
       jets: [[L.LJDAM, 0, 250, 0, 0], [L.LJDAM, 600, 260, -600, 10]] }
   };
@@ -1866,14 +1891,14 @@ const GAFSIM = (() => {
     });
     const frames = [], events = [], shots = [], missiles = [];
     const stats = { minClear: Infinity, minSep: Infinity, nan: false, flights: [], holdLift: [], runs: [], rockets: 0, bombs: 0, jdams: 0, impacts: [],
-      soloPasses: 0, flightPasses: 0, defended: [], formAfter: [], lead: [], releases: [] };
+      soloPasses: 0, flightPasses: 0, defended: [], formAfter: [], lead: [], releases: [], gunOrders: [] };
     let runFrame = null;
     for (let k = 0; k <= Math.round(o.seconds / TICK); k++) {
       const t = k * TICK;
       if (sc.kill && t >= sc.kill[1] && jets[sc.kill[0]].alive) { jets[sc.kill[0]].alive = false; events.push({ t, kind: "hit", msg: (sc.kill[0] + 1) + " 号机被击落" }); }
       const live = jets.filter(j => j.alive);
       if (k % BOOK_EVERY === 0) {
-        L.update(book, t, live.map(j => ({ id: j.id, family: j.family, zone: "z", pos: j.s.p.slice(), free: !L.busy(j.mem.phase) })));
+        L.update(book, t, live.map(j => ({ id: j.id, family: j.family, strikeTeam: sc.strikeTeam, zone: "z", pos: j.s.p.slice(), free: !L.busy(j.mem.phase) })));
         stats.flights.push({ t, flights: [...book.flights.values()].map(f => f.slice()) });
       }
       const byId = id => jets.find(j => j.id === id && j.alive);
@@ -1886,7 +1911,9 @@ const GAFSIM = (() => {
       // the formation state each jet flies with (GaDriver.wing)
       for (const j of live) {
         const w = j.wing, lead = L.leadOf(book, j.id);
-        w.family = j.family;
+        w.family = byId(lead)?.family ?? j.family;
+        w.mixedStrike = false;
+        if (w.leaderId !== lead) { w.leaderId = lead; w.inRun = false; w.joinedPass = -1; }
         if (lead === 0) { w.role = L.SOLO; w.rank = 0; w.size = 1; w.hold = false; w.leadRun = false; w.inRun = false; continue; }
         const members = book.flights.get(lead).filter(id => byId(id));
         w.size = members.length; w.rank = L.rankOf(book, j.id);
@@ -1898,7 +1925,8 @@ const GAFSIM = (() => {
           for (const id of members) {
             if (id === j.id) continue;
             const o2 = byId(id);
-            if (!L.inSlot(o2.s.p, j.s.p, L.axis(j.s.p, j.s.v, !!j.cur, j.cur ? j.cur.p : [0, 0, 0]), L.rankOf(book, id), j.family) || o2.wing.inRun) formed = false;
+            if (w.family === L.BOMB && o2.family === L.DIVE) w.mixedStrike = true;
+            if (!L.inSlot(o2.s.p, j.s.p, L.axis(j.s.p, j.s.v, !!j.cur, j.cur ? j.cur.p : [0, 0, 0]), L.rankOf(book, id), w.family) || o2.wing.inRun) formed = false;
           }
           const was = w.hold;
           if (formed && !running && members.length > 1) L.markReady(book, lead);
@@ -1933,6 +1961,7 @@ const GAFSIM = (() => {
         j.kn.ideal_speed = c.speed; TAOV.command(j.s, j.kn, c.dir, c.speed);
         const nose = TAOV.noseOf(j.s);
         const frame = runFrame && j.cur === runFrame.g ? runFrame : null;
+        if (c.fireGun && c.strikeAt) stats.gunOrders.push({ t, id: j.id, lead: j.wing.leaderId, pass: j.wing.joinedPass });
         if (c.fireRockets && k - j.lastRocket >= ROCKET_EVERY) {
           j.lastRocket = k; j.side = -j.side; stats.rockets++;
           const dir = unit(sub(c.rocketAim, j.s.p));
@@ -1942,7 +1971,7 @@ const GAFSIM = (() => {
           j.bombLeft--; j.side = -j.side; stats.bombs++;
           const vh = unit([j.s.v[0], 0, j.s.v[2]]), right = [-vh[2], 0, vh[0]];
           shots.push({ kind: "high", id: j.id, p: add(add(j.s.p, [0, -3, 0]), scale(right, BOMB_WING * j.side)), v: scale(j.s.v, TICK), born: t, frame });
-          stats.releases.push({ t, id: j.id });
+          stats.releases.push({ t, id: j.id, lead: j.wing.leaderId, pass: j.mem.passes });
         }
         if (c.fireJdam && j.cur) {
           stats.jdams++;

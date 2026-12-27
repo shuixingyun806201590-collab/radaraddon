@@ -28,6 +28,8 @@ final class StalkerGunTargets {
     private ServerLevel level;
     private Object ship;
     private Vec3 hullCenter;
+    private StalkerPerception sensor;
+    private long armor;
     private UUID held,marked;
     private boolean friendly;
     private double rangeSq;
@@ -49,7 +51,24 @@ final class StalkerGunTargets {
                 && origin.distanceToSqr(target.getBoundingBox().getCenter())<=rangeSq;
     }
 
-    void update(ServerLevel level,Object ship,Vec3 origin,boolean friendly,StalkerSense sense,UUID held,UUID marked) {
+    // Only the current tick's affirmative hull contact can be used. The gunner never searches the ship list.
+    long armor() { return armor; }
+    Vec3 surface() { return sensor.target; }
+
+    boolean authorizedHull(ServerLevel world,long id) {
+        return id>0 && id==armor && level==world && sensor.hull()==id && sensor.target!=null
+                && sensor.hostile(level,id,sensor.contact(),sensor.rider());
+    }
+
+    boolean inRange(Vec3 origin,long id) {
+        return id>0 && armor==id && sensor.hull()==id && sensor.target!=null && hullCenter!=null
+                && StalkerGunAim.hullRange(sensor.target.x-hullCenter.x,sensor.target.z-hullCenter.z,
+                         origin.distanceToSqr(sensor.target),rangeSq);
+    }
+
+    void update(ServerLevel level,Object ship,Vec3 origin,boolean friendly,StalkerSense sense,UUID held,
+                StalkerPerception contact) {
+        UUID marked=contact.marked;
         boolean first=this.level!=level || this.friendly!=friendly || !java.util.Objects.equals(this.marked,marked);
         this.level=level;
         this.ship=ship;
@@ -59,6 +78,9 @@ final class StalkerGunTargets {
         this.friendly=friendly;
         double range=StalkerSensorRules.vision(sense.rain,sense.storm,sense.nukeHaze);
         rangeSq=range*range;
+        sensor=contact;
+        armor=sense.s50 && sense.visible && sense.heavy && !sense.covered && contact.target!=null
+                && sense.range<=range ? contact.hull() : 0;
         if (!first && Math.floorMod(sense.now+VsPhysics.shipId(ship),PERIOD)!=0) return;
         java.util.Arrays.fill(bodies,null);
         java.util.Arrays.fill(count,0);

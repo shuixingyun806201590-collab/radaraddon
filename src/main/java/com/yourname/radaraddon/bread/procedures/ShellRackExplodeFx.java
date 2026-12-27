@@ -3,6 +3,9 @@ package com.yourname.radaraddon.bread.procedures;
 import net.minecraft.commands.CommandSource;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.SimpleParticleType;
+import net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket;
+import java.util.function.Consumer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -39,6 +42,26 @@ public final class ShellRackExplodeFx {
 
 	private ShellRackExplodeFx() {}
 
+	/** Re-enter only the native visual branches. No server commands, sounds, fragments or fire damage on replay. */
+	public static void replay(Level world, String category, double x, double y, double z,
+			Consumer<ClientboundLevelParticlesPacket> sink) {
+		if (world == null || !world.isClientSide() || sink == null
+				|| !Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)) return;
+		if ("shellrack_blast".equals(category)) blastSparks(world, x, y, z, sink);
+		if ("shellrack_flames".equals(category)) spawnFlames(world, x, y, z, sink);
+	}
+
+	/** Same force/count-zero command on the server, same registered particle and directional packet on the client. */
+	private static void directional(LevelAccessor world, Consumer<ClientboundLevelParticlesPacket> sink,
+			double x, double y, double z, String kind, double dx, double dy, double dz, int speed) {
+		if (sink == null) {
+			particle(world, x, y, z, "particle radaraddon:" + kind + " ~ ~ ~ "
+					+ dx + " " + dy + " " + dz + " " + speed + " 0 force");
+		} else if (ForgeRegistries.PARTICLE_TYPES.getValue(new ResourceLocation("radaraddon", kind)) instanceof SimpleParticleType type) {
+			sink.accept(new ClientboundLevelParticlesPacket(type, true, x, y, z, (float)dx, (float)dy, (float)dz, speed, 0));
+		}
+	}
+
 	static void cookoff(LevelAccessor world, double x, double y, double z) {
 		if (world instanceof Level level) {
 			AABB box = new AABB(x - 3, y, z - 3, x + 3, y + 10, z + 3);
@@ -53,16 +76,18 @@ public final class ShellRackExplodeFx {
 	}
 
 	static void blastSparks(LevelAccessor world, double x, double y, double z) {
+		blastSparks(world, x, y, z, null);
+	}
+
+	private static void blastSparks(LevelAccessor world, double x, double y, double z, Consumer<ClientboundLevelParticlesPacket> sink) {
 		RandomSource rng = RandomSource.create();
 		for (int i = 0; i < 15; i++) {
-			particle(world,
+			directional(world, sink,
 					x + Mth.nextDouble(rng, -3, 3),
 					y + Mth.nextInt(rng, 0, 2),
 					z + Mth.nextDouble(rng, -3, 3),
-					"particle radaraddon:spark_2 ~ ~ ~ "
-							+ Mth.nextDouble(rng, -1, 1) + " "
-							+ Mth.nextDouble(rng, 0.5, 2.5) + " "
-							+ Mth.nextDouble(rng, -1, 1) + " 2 0 force");
+					"spark_2", Mth.nextDouble(rng, -1, 1), Mth.nextDouble(rng, 0.5, 2.5),
+					Mth.nextDouble(rng, -1, 1), 2);
 		}
 	}
 
@@ -86,25 +111,25 @@ public final class ShellRackExplodeFx {
 	}
 
 	static void spawnFlames(LevelAccessor world, double x, double y, double z) {
+		spawnFlames(world, x, y, z, null);
+	}
+
+	private static void spawnFlames(LevelAccessor world, double x, double y, double z, Consumer<ClientboundLevelParticlesPacket> sink) {
 		RandomSource rng = RandomSource.create();
 		for (String kind : FLAMES) {
-			particle(world,
+			directional(world, sink,
 					x + Mth.nextInt(rng, -3, 3),
 					y + Mth.nextInt(rng, -1, 2),
 					z + Mth.nextInt(rng, -3, 3),
-					"particle radaraddon:" + kind + " ~ ~ ~ "
-							+ Mth.nextDouble(rng, -0.15, 0.15) + " "
-							+ Mth.nextDouble(rng, 1.5, 2.25) + " "
-							+ Mth.nextDouble(rng, -0.15, 0.15) + " 1 0 force");
+					kind, Mth.nextDouble(rng, -0.15, 0.15), Mth.nextDouble(rng, 1.5, 2.25),
+					Mth.nextDouble(rng, -0.15, 0.15), 1);
 		}
-		particle(world,
+		directional(world, sink,
 				x + Mth.nextDouble(rng, -3, 3),
 				y + Mth.nextInt(rng, 1, 2),
 				z + Mth.nextDouble(rng, -3, 3),
-				"particle radaraddon:shrapneltrailparticle_2 ~ ~ ~ "
-						+ Mth.nextDouble(rng, -1, 1) + " "
-						+ Mth.nextDouble(rng, 1, 2.5) + " "
-						+ Mth.nextDouble(rng, -1, 1) + " 1 0 force");
+				"shrapneltrailparticle_2", Mth.nextDouble(rng, -1, 1), Mth.nextDouble(rng, 1, 2.5),
+				Mth.nextDouble(rng, -1, 1), 1);
 	}
 
 	static void spawnEmbers(LevelAccessor world, double x, double y, double z) {

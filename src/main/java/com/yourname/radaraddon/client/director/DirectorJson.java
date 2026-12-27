@@ -54,12 +54,16 @@ final class DirectorJson {
                     if (sound) r.skipValue();
                     else result.addProperty(key, string(r, key));
                 }
-                case "path" -> {
+                case "detail", "entity", "path" -> {
                     if (sound) result.addProperty(key, string(r, key));
                     else r.skipValue();
                 }
+                case "shipId" -> {
+                    if (sound && r.peek() == JsonToken.NUMBER) result.addProperty(key, r.nextLong());
+                    else r.skipValue();
+                }
                 case "pos", "pivot", "scale", "vel", "quat" -> {
-                    if (sound) {
+                    if (sound && !key.equals("pos")) {
                         r.skipValue();
                         continue;
                     }

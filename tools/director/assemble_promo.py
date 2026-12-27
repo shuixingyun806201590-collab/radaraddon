@@ -49,7 +49,7 @@ def merge_manifests(plan, paths):
     return combined, folder
 
 
-def mix_graph(ffmpeg, bgm):
+def mix_graph(ffmpeg, bgm, battle=False):
     """Measure exactly the supplied first 37.8 seconds, using only its first audio stream."""
     require(bgm.is_file(), f"找不到音乐来源 {bgm}")
     command = [ffmpeg, "-hide_banner", "-nostdin", "-nostats", "-xerror", "-progress", "pipe:1",
@@ -69,9 +69,13 @@ def mix_graph(ffmpeg, bgm):
     loudness = TARGET + ":linear=true" + "".join(f":{k}={v}" for k, v in measured.items())
     # Preserve the original start. The last shot fades the game track and picture;
     # apply the same fade only to the music. Compensate limiter look-ahead.
+    duck=("volume='1-0.33930655*clip((t-25.50)/0.24,0,1)*clip((30-t)/0.50,0,1)':eval=frame,"
+          if battle else "")
+    bus="[game][music][2:a:0]amix=inputs=3" if battle else "[game][music]amix=inputs=2"
+    trim="volume=-0.90dB," if battle else ""
     return (f"[0:a:0]{STEREO},asetpts=N/SR/TB,volume=-8dB[game];"
-            f"[1:a:0]{MUSIC},{loudness},{STEREO},afade=t=out:st={PROMO_SECONDS-FADE}:d={FADE}[music];"
-            "[game][music]amix=inputs=2:normalize=0:duration=longest:dropout_transition=0,"
+            f"[1:a:0]{MUSIC},{loudness},{STEREO},{duck}afade=t=out:st={PROMO_SECONDS-FADE}:d={FADE}[music];"
+            f"{bus}:normalize=0:duration=longest:dropout_transition=0,{trim}"
             "alimiter=limit=0.794328:level=false:latency=true,aformat=sample_rates=48000,"
             f"apad,atrim=end_sample={SAMPLES},asetpts=N/SR/TB[mixed]")
 
@@ -86,8 +90,14 @@ def assemble_promo(plan, paths, bgm, out, *, ffmpeg=None, force=False):
     require(duration(last) >= FADE, "末镜头不足 0.8 秒，无法同步淡出")
     effective = dict(plan, timeline=[*plan["timeline"][:-1], last])
     ffmpeg = executable(ffmpeg)
+    battle=plan.get('treatment')=='frontline_v2'
+    stems=[]
+    if battle:
+        from battle_audio import effects
+        effective=dict(effective,timeline=[dict(c,grade='sunset') for c in effective['timeline']])
+        stems.append(effects(ffmpeg,plan,folder))
     return render(effective, combined, folder, out, ffmpeg=ffmpeg, force=force,
-                  mix=(bgm, mix_graph(ffmpeg, bgm)))
+                  mix=(bgm, mix_graph(ffmpeg, bgm,battle),*stems))
 
 
 def main():

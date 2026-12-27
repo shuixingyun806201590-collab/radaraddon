@@ -56,6 +56,38 @@ public final class R2VisualQueueCheck {
         ok(FlightVisualBudget.maxMspt(20,true,200,0)==20,"escape does not override stricter configured limit");
         ok(FlightVisualBudget.maxMspt(35,true,-200,0)==35,"negative tick modulo safe");
     }
+    static void objectStarts(int memory, int pressure, double mspt, int expected) {
+        Fake b=new Fake(); b.mspt=mspt;
+        var q=new DhGroundObjectPrepareQueue<Object>(b);
+        boolean flying=pressure!=0;
+        for(int t=1; t<=2600; t++) {
+            int next=b.acquired;
+            ok(q.offer(WORLD,next,0,0,t,null),"renew pending object");
+            q.tick(t,FlightVisualBudget.concurrency(2,flying),FlightVisualBudget.maxMspt(35,flying,t,100),
+                    1,DhGroundObjectPrepareQueue.yieldNewTerrain(t,memory,pressure));
+            if(b.acquired>next) {
+                b.complete(next);
+                b.captured.add(next);
+            }
+        }
+        q.clear();
+        ok(b.acquired==expected && b.released==expected && b.failed==0,"object starts and releases "+b.acquired+"/"+expected);
+    }
+    static void memoryAdmission() {
+        objectStarts(0,0,15,2600);
+        objectStarts(1,0,15,1300);
+        objectStarts(1,1,15,1300);
+        objectStarts(1,2,15,650);
+        objectStarts(1,2,28,13); // every staggered low-flight recovery tick
+        objectStarts(1,2,36,0);
+        objectStarts(2,0,15,0);
+        objectStarts(2,2,15,0);
+        Fake b=new Fake(); var q=new DhGroundObjectPrepareQueue<Object>(b);
+        q.offer(WORLD,91,0,0,1,owner(91));
+        q.tick(1,1,35,1,DhGroundObjectPrepareQueue.yieldNewTerrain(1,2,0));
+        ok(b.actual==1,"critical blocks only optional visual starts, not a construction lease");
+        q.clear();
+    }
     static void deferAndResume() {
         Fake b=new Fake(); var q=new DhGroundObjectPrepareQueue<Object>(b);
         ok(q.offer(WORLD,1,0,1,0,owner(1)),"hold first");
@@ -136,7 +168,7 @@ public final class R2VisualQueueCheck {
             q.clear();ok(b.released==2 && q.activeCount()==0,"opt-out cleanup");
             System.out.println("PASS "+checked+" opt-out assertions");return;
         }
-        policy();deferAndResume();activeMustNotCancel();heldPendingSurvives();
+        policy();memoryAdmission();deferAndResume();activeMustNotCancel();heldPendingSurvives();
         System.out.println("PASS "+checked+" R2 production queue and policy assertions, fake-world future fixture; NOT Forge/FPS");
     }
 }

@@ -109,6 +109,34 @@ public final class RainBehaviorChecks {
  }
  public static void main(String[] args){
   bootstrap();
+  ok(PrecipitationLayout.layers(0)==0&&PrecipitationLayout.layers(.02f)==8&&PrecipitationLayout.layers(.25f)==8
+    &&PrecipitationLayout.layers(.5f)==12&&PrecipitationLayout.layers(1)==16,"dry, drizzle, steady rain and storm instance counts");
+  ProbeWorld light=world();WeatherSample drizzle=new WeatherSample();boolean lightFound=false;
+  for(int i=0;i<10000;i++){
+   int x=i*113-500000,z=i*47-250000;
+   RegionalWeatherField.sample(1000,0,x,z,drizzle);
+   if(drizzle.rain<.02||drizzle.rain>.04)continue;
+   PrecipitationCache drops=new PrecipitationCache();
+   for(int t=0;t<20;t++)tick(drops,light,x,66,z);
+   ok(count(drops.upload(),RainImpactPool.GROUND)>=9,"drizzle sparks visible ground splashes within original budget");
+   light.chunks.chunk.material=Blocks.WATER.defaultBlockState();
+   for(int t=0;t<16;t++)tick(drops,light,x,66,z);
+   ok(count(drops.upload(),RainImpactPool.WATER)>=16,"drizzle produces visible water rings");
+   // A frame may arrive after all 16-tick rings have expired. A new batch
+   // must include expanded rings, not just brand-new subpixel centres.
+   light.time+=19;
+   tick(drops,light,x,66,z);
+   FloatBuffer batch=drops.upload();
+   int mature=0;
+   for(int at=PrecipitationLayout.COLUMNS*4;at<batch.limit();at+=8){
+    if(batch.get(at+3)!=RainImpactPool.WATER)continue;
+    int age=Math.floorMod(light.time-(int)batch.get(at+4),4096);
+    if(age>=4&&age<12)mature++;
+   }
+   ok(mature>=8,"sparse frames retain several visible drizzle rings");
+   lightFound=true;break;
+  }
+  ok(lightFound,"natural light rain fixture found");
   ProbeWorld w=world();WeatherSample sample=new WeatherSample();int wetX=0,wetZ=0;boolean found=false;
   for(int i=0;i<10000;i++){int x=i*113-500000,z=i*47-250000;RegionalWeatherField.sample(1000,0,x,z,sample);if(sample.rain>.9){wetX=x;wetZ=z;found=true;break;}}
   ok(found,"stable actual weather fixture found");PrecipitationCache cache=new PrecipitationCache();

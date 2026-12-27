@@ -22,6 +22,7 @@ import net.minecraft.commands.CommandSource;
 
 import com.yourname.radaraddon.bread.network.MianbaosModernwarfareModVariables;
 import com.yourname.radaraddon.bread.MianbaosModernwarfareMod;
+import com.yourname.radaraddon.director.NativeBreaks;
 
 import java.util.Comparator;
 import java.util.List;
@@ -31,6 +32,11 @@ import java.util.List;
  */
 public class ShellrackexplodeProcedure {
 	public static void execute(LevelAccessor world, double x, double y, double z) {
+		execute(world, x, y, z, 0L);
+	}
+
+	/** Keep the firing hull's identity with the original delayed callbacks, even after the hull is recycled. */
+	public static void execute(LevelAccessor world, double x, double y, double z, long sourceShip) {
 		if (world instanceof net.minecraft.world.level.Level level && level.isClientSide())
 			return;
 		double fromZ = 0;
@@ -68,6 +74,8 @@ public class ShellrackexplodeProcedure {
 				
 				Explosionshrapnel1Procedure.execute(world, x, y, z);
 				ShellRackExplodeFx.blastSparks(world, x, y, z);
+				if (world instanceof ServerLevel sl && NativeBreaks.accepting(sl))
+					NativeBreaks.note(sl, "NATIVE_FX_CUE", sourceShip, x, y, z, "shellrack_blast", null);
 				{
 					final Vec3 _center = new Vec3(x + 0.5, y + 0.5, z + 0.5);
 					List<Entity> _entfound = world.getEntitiesOfClass(Entity.class, new AABB(_center, _center).inflate(64), e -> true).stream()
@@ -104,7 +112,10 @@ public class ShellrackexplodeProcedure {
 					}
 				}});
 		McreatorTimedLoop.run(150, 2, () -> {
-				ShellRackExplodeFx.cookoff(world, x, y, z);});
+				ShellRackExplodeFx.cookoff(world, x, y, z);
+				if (world instanceof ServerLevel sl && NativeBreaks.accepting(sl))
+					NativeBreaks.note(sl, "NATIVE_FX_CUE", sourceShip, x, y, z, "shellrack_flames", null);
+			});
 		MianbaosModernwarfareMod.queueServerWork(300, () -> ShellrackexplodeafterProcedure.execute(world, x, y, z));
 	}
 

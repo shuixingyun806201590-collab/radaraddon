@@ -35,19 +35,23 @@ def run(base, mutate=False):
     with tempfile.TemporaryDirectory() as temp:
         work = Path(temp)
         cp = classpath(work, base)
-        names = 'Json Lens Shot Plan Pose Sound Take Frame Actor Camera Hulls'
+        names = 'Json Lens Shot Plan Pose Sound Take Frame Actor Camera Hulls Body Life Timeline'
         sources = [MODULE / 'director' / f'Director{name}.java' for name in names.split()]
         sources += [MODULE / 'director' / f'Capture{name}.java'
                     for name in 'Actor Fields Event Transform Writer Frame'.split()]
-        sources += [TOOLS / 'CameraSelfTest.java', MODULE / 'vehcam/VehicleCamRules.java']
+        sources += [TOOLS / 'CameraSelfTest.java', TOOLS / 'TimelineSelfTest.java',
+                    MODULE / 'vehcam/VehicleCamRules.java', MODULE.parent / 'director/NativeBreak.java']
         if mutate:
             original = MODULE / 'director/DirectorCamera.java'
             bad = work / original.name
             bad.write_text(original.read_text(encoding='utf-8').replace('i < 5', 'i < 1'), encoding='utf-8')
             sources[sources.index(original)] = bad
-        subprocess.run(['javac', '-proc:none', '-encoding', 'UTF-8', '-cp', cp, '-d', work, *sources], check=True)
-        subprocess.run(['java', '-Xmx256m', '-cp', cp, 'com.yourname.radaraddon.client.director.CameraSelfTest',
-                        TOOLS.parent, work], check=True, cwd=work)
+        subprocess.run(['javac', '-J-Xmx384m', '-J-XX:ActiveProcessorCount=2', '-proc:none', '-encoding',
+                        'UTF-8', '-cp', cp, '-d', work, *sources], check=True)
+        for case in ('CameraSelfTest', 'TimelineSelfTest'):
+            subprocess.run(['java', '-Xmx256m', '-XX:ActiveProcessorCount=2', '-cp', cp,
+                            'com.yourname.radaraddon.client.director.' + case, TOOLS.parent, work],
+                           check=True, cwd=work)
 
 
 if __name__ == '__main__':

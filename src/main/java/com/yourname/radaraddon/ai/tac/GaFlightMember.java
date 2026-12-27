@@ -11,12 +11,19 @@ public final class GaFlightMember {
 	public final String zone;
 	public final TacV pos;
 	public final boolean free;
+	/** Only known friendlies may form a mixed strike pair. Empty preserves the original family-only rule. */
+	public final String strikeTeam;
 
 	public GaFlightMember(long id, int family, String zone, TacV pos, boolean free) {
+		this(id, family, zone, pos, free, "");
+	}
+
+	public GaFlightMember(long id, int family, String zone, TacV pos, boolean free, String strikeTeam) {
 		this.id = id;
 		this.family = family;
 		this.zone = zone == null ? "" : zone;
 		this.pos = pos;
 		this.free = free;
+		this.strikeTeam = strikeTeam == null ? "" : strikeTeam;
 	}
 }

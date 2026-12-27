@@ -19,6 +19,7 @@ fixtures = out / 'fixtures'
 classes = out / 'classes'
 classes.mkdir(exist_ok=True)
 stubs = {
+ 'com/yourname/radaraddon/client/NukeFalloutClient.java': 'package com.yourname.radaraddon.client; public final class NukeFalloutClient {public static float at(net.minecraft.client.Camera camera){return 0;}}',
  'com/yourname/radaraddon/weather/server/RegionalWeatherServer.java': 'package com.yourname.radaraddon.weather.server; public final class RegionalWeatherServer {public static com.yourname.radaraddon.weather.WeatherTimeline timeline(net.minecraft.server.level.ServerLevel level){return null;}}',
  'com/yourname/radaraddon/weather/WeatherConfig.java': 'package com.yourname.radaraddon.weather; public final class WeatherConfig {public static boolean precipitation=true;public static boolean server(){return true;}public static boolean precipitation(){return precipitation;}}',
  'com/yourname/radaraddon/vs2/VS2ReflectionHelper.java': 'package com.yourname.radaraddon.vs2; public final class VS2ReflectionHelper {public static boolean isLiveMinecraftLevel(net.minecraft.server.level.ServerLevel level){return true;}}',
@@ -34,7 +35,7 @@ for name, content in stubs.items():
     path = fixtures / name
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(content + '\n')
-paths = ['weather/' + name + '.java' for name in ['PrecipitationLayout', 'RegionalWeatherAccess', 'RegionalWeatherField', 'WeatherNoise', 'WeatherMotion', 'WeatherSample', 'WeatherImpulse', 'WeatherImpulseSample', 'WeatherTimeline']]
+paths = ['weather/' + name + '.java' for name in ['PrecipitationLayout', 'RainColumn', 'RegionalWeatherAccess', 'RegionalWeatherField', 'WeatherNoise', 'WeatherMotion', 'WeatherSample', 'WeatherImpulse', 'WeatherImpulseSample', 'WeatherTimeline']]
 paths += ['weather/client/' + name + '.java' for name in ['PrecipitationCache', 'RainImpactPool', 'RainSurface', 'RainSurfaceView', 'RainAudioSample']]
 paths += ['dhground/client/cloud/' + name + '.java' for name in ['RegionalPrecipitationRenderer', 'RainColumnStream','CloudShear']]
 production = [ROOT / 'src/main/java/com/yourname/radaraddon' / p for p in paths]

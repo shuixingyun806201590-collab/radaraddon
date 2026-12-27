@@ -111,7 +111,8 @@ public final class GaDriver {
 				GaPilot p = row.getValue();
 				if (!world.equals(WORLD.get(row.getKey())) || p.last == null || p.fixed != null || p.support != null || p.drop != null) continue;
 				String zone = CampaignAiPilots.zone(row.getKey());
-				now.add(new GaFlightMember(row.getKey(), GaFlight.family(p.loadout), zone == null ? "free" : zone, p.last.pos, !GaFlight.busy(p.memory.phase)));
+				now.add(new GaFlightMember(row.getKey(), GaFlight.family(p.loadout), zone == null ? "free" : zone,
+						p.last.pos, !GaFlight.busy(p.memory.phase), strikeTeam(l, p, zone)));
 			}
 			book.update(t, now);
 		}
@@ -122,7 +123,10 @@ public final class GaDriver {
 			long lead = book.leadOf(row.getKey());
 			GaPilot lp = lead == 0 ? null : PILOTS.get(lead);
 			w.family = GaFlight.family(p.loadout);
+			w.mixedStrike = false;
 			if (lp == null || lp.last == null || p.last == null) {
+				w.leaderId = 0;
+				w.joinedPass = -1;
 				w.role = GaWing.SOLO;
 				w.rank = 0;
 				w.size = 1;
@@ -132,7 +136,13 @@ public final class GaDriver {
 				p.leadTarget = null;
 				continue;
 			}
+			if (w.leaderId != lead) {
+				w.leaderId = lead;
+				w.joinedPass = -1;
+				w.inRun = false;
+			}
 			java.util.List<Long> members = book.members(lead);
+			w.family = GaFlight.family(lp.loadout);
 			w.size = members.size();
 			w.rank = book.rankOf(row.getKey());
 			if (lead == row.getKey()) {
@@ -145,6 +155,7 @@ public final class GaDriver {
 				for (long id : members) {
 					GaPilot o = PILOTS.get(id);
 					if (id == lead || o == null) continue;
+					if (w.family == GaFlight.BOMB && GaFlight.family(o.loadout) == GaFlight.DIVE) w.mixedStrike = true;
 					if (o.last == null || o.flight.inRun || !GaFlight.inSlot(o.last.pos, p.last.pos, axis, book.rankOf(id), w.family)) formed = false;
 				}
 				if (formed && !running) book.markReady(lead);
@@ -159,6 +170,19 @@ public final class GaDriver {
 				p.leadTarget = lp.target;
 			}
 		}
+	}
+
+	/** Read the live allegiance once per book update. Campaign board team names identify individual hulls. */
+	private static String strikeTeam(ServerLevel l, GaPilot p, String zone) {
+		if (p.jdam || p.nuke || p.cbu || com.yourname.radaraddon.ai.AiFeud.peer(l, p.shipId) != 0) return "";
+		if (zone != null) {
+			var unit = com.yourname.radaraddon.campaign.CampaignRuntime.unit(l, p.shipId);
+			return unit == null ? "" : "faction:" + unit.faction;
+		}
+		if (!(VsPhysics.loadedShipById(l, p.shipId) instanceof org.valkyrienskies.core.api.ships.ServerShip vs)) return "";
+		var network = vs.getAttachment(com.verr1.taov.unstable.valkyrienskies.attachments.AIBlockNetwork.class);
+		var info = network == null ? null : network.getAttachedData().get(com.verr1.taov.util.TaovAISpawningUtils.AI_INFO);
+		return info == null ? "" : info.team;
 	}
 
 	/** The formation book of a world (commands), or null. */

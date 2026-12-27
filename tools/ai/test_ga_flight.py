@@ -4,12 +4,12 @@
 
 - The production GaFlight.plan / GaFlightBook (Java) and the viewer's copy (tools/ai/tac_viewer.html, block ga_flight) decide the same on
   random pictures and on random member histories.
-- GaFlightBook rules: same family and zone only, within 1500 m, free (not mid-pass) only, at most 4, the next in rank takes over a lost lead,
+- GaFlightBook rules: same family first, a remaining friendly bomber and diver can pair, same zone and within 1500 m, free only, at most 4, the next in rank takes over a lost lead,
   a wingman too far for 30 s leaves, the nuke never flies in a flight.
 - GaFlight rules: families, lanes and trails, the lead's hold, the wingman's slot, joining the lead's run once and only from behind.
 - Closed loop (viewer block ga_flight_sim, TAOV's law): the flight assembles far out before it attacks, runs in on lanes behind the lead,
   the passes land side by side (a strike area wider than one aircraft), a lone jet teams up after its pass, a lost lead is replaced, a
-  wingman defending a missile comes back, different families never team up, no jet comes near another or the ground.
+  wingman defending a missile comes back, unknown teams cannot form mixed pairs, no jet comes near another or the ground.
 - Wiring: GaPilot flies GaFlight.plan with its GaWing, wingmen take the lead's target, JDAM lanes; GaDriver keeps a book per world;
   CampaignAiPilots gives the zone; no lambdas on the tick path.
 """
@@ -168,7 +168,7 @@ public class GfHarness {
    if(f[0].equals("ready")){b.markReady(Long.parseLong(f[2]));continue;}
    if(f[0].equals("asm")){b.assembled(Long.parseLong(f[2]),t);continue;}
    List<GaFlightMember> now=new ArrayList<>();
-   for(int i=2;i+6<f.length;i+=7)now.add(new GaFlightMember(Long.parseLong(f[i]),Integer.parseInt(f[i+1]),f[i+2],new TacV(Double.parseDouble(f[i+3]),Double.parseDouble(f[i+4]),Double.parseDouble(f[i+5])),f[i+6].equals("1")));
+   for(int i=2;i+6<f.length;i+=7)now.add(new GaFlightMember(Long.parseLong(f[i]),Integer.parseInt(f[i+1]),f[i+2],new TacV(Double.parseDouble(f[i+3]),Double.parseDouble(f[i+4]),Double.parseDouble(f[i+5])),f[i+6].equals("1"),"blue"));
    b.update(t,now);
    if(!first)out.append(",\n"); first=false;
    out.append("{\"flights\":[");
@@ -223,7 +223,7 @@ for (const line of fs.readFileSync(process.argv[3], "utf8").split("\n")) {
   if (f[0] === "ready") { GAF.markReady(b, Number(f[2])); continue; }
   if (f[0] === "asm") { GAF.assembled(b, Number(f[2]), t); continue; }
   const now = [];
-  for (let i = 2; i + 6 < f.length; i += 7) now.push({ id: Number(f[i]), family: Number(f[i + 1]), zone: f[i + 2], pos: [Number(f[i + 3]), Number(f[i + 4]), Number(f[i + 5])], free: f[i + 6] === "1" });
+  for (let i = 2; i + 6 < f.length; i += 7) now.push({ id: Number(f[i]), family: Number(f[i + 1]), zone: f[i + 2], pos: [Number(f[i + 3]), Number(f[i + 4]), Number(f[i + 5])], free: f[i + 6] === "1", strikeTeam: "blue" });
   GAF.update(b, t, now);
   const leads = [...b.flights.keys()];
   book.push({ flights: leads.map(l => b.flights.get(l).slice()), asm: leads.map(l => GAF.assembleSince(b, l)), ready: leads.map(l => GAF.ready(b, l)) });
@@ -250,7 +250,21 @@ public class GfRules {
   b=new GaFlightBook();b.update(0,List.of(mb(1,1,"z",0,0,true),mb(2,1,"z",1600,0,true)));
   check(fl(b).isEmpty()&&b.leadOf(1)==0,"1600 m apart: each alone (user: 1500 格内)");
   b=new GaFlightBook();b.update(0,List.of(mb(1,1,"z",0,0,true),mb(2,2,"z",100,0,true)));
-  check(fl(b).isEmpty(),"different families never team up");
+  check(fl(b).isEmpty(),"different families with unknown allegiance never team up");
+  var bomber = new GaFlightMember(5,2,"z",new TacV(0,300,0),true,"blue");
+  var diver = new GaFlightMember(1,1,"z",new TacV(20,300,-250),true,"blue");
+  var second = new GaFlightMember(7,2,"z",new TacV(-300,300,0),true,"blue");
+  b.update(1,List.of(bomber,diver,second));
+  check(fl(b).equals("[5, 7]") && b.leadOf(1)==0,"a same-family mate has priority even if the other is closer");
+  b.update(2,List.of(diver,bomber));
+  check(fl(b).equals("[5, 1]"),"faster bomber leads the mixed pair regardless of id");
+  b.update(3,List.of(diver,second,bomber));
+  check(fl(b).equals("[5, 1]") && b.assembleSince(5)==2,"mixed pair remains closed and stable");
+  for (var other:List.of(new GaFlightMember(1,1,"z",diver.pos,true,"red"),new GaFlightMember(1,1,"q",diver.pos,true,"blue"),
+        new GaFlightMember(1,3,"z",diver.pos,true,"blue"),new GaFlightMember(1,1,"z",new TacV(0,300,-1600),true,"blue"),
+        new GaFlightMember(1,1,"z",diver.pos,false,"blue"))){
+    b.update(4,List.of(bomber,other)); check(fl(b).isEmpty(),"no mixed pairs with hostile, other zone, JDAM, distant or busy aircraft");
+  }
   b=new GaFlightBook();b.update(0,List.of(mb(1,1,"site:0,0",0,0,true),mb(2,1,"site:900,0",100,0,true)));
   check(fl(b).isEmpty(),"different control zones never team up");
   b=new GaFlightBook();b.update(0,List.of(mb(1,0,"z",0,0,true),mb(2,0,"z",100,0,true)));
@@ -395,7 +409,8 @@ def run():
         hist += book_history(rng)
     srcs = [str(SRC / "ai/tac" / f) for f in ("TacV.java", "TacMode.java", "TacPicture.java", "TacMemory.java", "TacCommand.java", "TacPlanner.java",
                                               "GaMode.java", "GaPicture.java", "GaMemory.java", "GaCommand.java", "GaPlanner.java", "GaRoster.java",
-                                              "GaFlight.java", "GaWing.java", "GaFlightBook.java", "GaFlightMember.java")]
+                                              "GaFlight.java", "GaWing.java", "GaFlightBook.java", "GaFlightMember.java", "GaDropOrder.java", "GaDropRun.java")]
+    srcs.append(str(SRC / "radionet/AirdropCatalog.java"))
     srcs += [str(SRC / "compat/taov/TaovFlightEnvelope.java"), str(SRC / "munition/BombBallistics.java"), str(SRC / "munition/BombDrag.java")]
     with tempfile.TemporaryDirectory() as tmp:
         tmp = Path(tmp)
@@ -405,8 +420,8 @@ def run():
         (tmp / "GfHarness.java").write_text(JAVA_HARNESS, encoding="utf-8")
         (tmp / "GfRules.java").write_text(RULES_HARNESS, encoding="utf-8")
         out = tmp / "out"
-        r = subprocess.run([str(jc), "-encoding", "UTF-8", "-proc:none", "-d", str(out)] + srcs + [str(tmp / "GfHarness.java"), str(tmp / "GfRules.java")],
-                           capture_output=True, text=True)
+        r = subprocess.run([str(jc), "-J-Duser.language=en", "-encoding", "UTF-8", "-proc:none", "-d", str(out)] + srcs + [str(tmp / "GfHarness.java"), str(tmp / "GfRules.java")],
+                           capture_output=True, text=True, errors="replace")
         check(r.returncode == 0, "the pure formation core compiles alone (no Minecraft types)" + ("" if r.returncode == 0 else ": " + r.stderr[-1500:]))
         if r.returncode != 0:
             return
@@ -514,7 +529,13 @@ def sim_checks(res):
     check(defended and later and "FORM" in modes2[modes2.index("DEFEND_MISSILE") + 1:],
           f"wingman beams a missile at {defended[0]['t']:.0f} s, back in its slot, then in {len(later)} runs" if defended else "fl_missile: no defence")
     mx = res["fl_mixed"]["stats"]
-    check(all(not f["flights"] for f in mx["flights"]) and mx["soloPasses"] >= 4, "a bomb jet and a rocket jet 500 m apart never team up; both attack alone")
+    check(all(not f["flights"] for f in mx["flights"]) and mx["soloPasses"] >= 4, "unknown teams, 500 m apart: both attack alone")
+    pair = res["fl_strike"]["stats"]
+    drops = [s for s in pair["releases"] if s["lead"] == s["id"] == 2 and s["pass"] == 0]
+    guns = [s for s in pair["gunOrders"] if s["lead"] == 2 and s["id"] == 1 and s["pass"] == 0]
+    check(pair["flights"][0]["flights"] == [[2, 1]] and len(drops) == 6 and len(guns) > 1
+          and max(drops[0]["t"], guns[0]["t"]) <= min(drops[-1]["t"], guns[-1]["t"]),
+          f'mixed pair, first pass: {len(drops)} planned bomb releases and {len(guns)} ticks with gun orders')
     jd = res["fl_jdam2"]
     jp = runs_by_pass(jd["stats"], 1)
     modes = {j["id"]: [m["mode"] for m in j["modes"]] for j in jd["jets"]}

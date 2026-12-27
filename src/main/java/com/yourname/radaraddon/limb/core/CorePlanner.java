@@ -201,6 +201,9 @@ public final class CorePlanner {
 		double lower=cmd.low ? 0.8 : cmd.brake && travelSpeed()>0.35 ? 0.33 : cmd.dash ? 0.23 : Math.min(0.24,Math.abs(wCmd)*travelSpeed()*0.035);
 		if(jump==JUMP_LAND) lower=0.55;
 		boolean stance=s50 && stalkerGait && !lying && lgF==null && surfN[1]>.95;
+		// Maintain extension reserve on the supporting diagonal when marching upright.
+		if (stance && march(s) && !cmd.brake && Math.abs(cmd.speed) > .8 && !cmd.compress && cmd.flight == null)
+			lower = Math.max(lower, .26);
 		boolean compress=stance && cmd.compress;
 		if (stance && jump==JUMP_LAND) lower=compress || tickNow-jumpT<.25 ? 1 : 0;
 		double aim=stance && jump==JUMP_NONE && cmd.low && Double.isFinite(cmd.pitchDeg)
@@ -228,6 +231,7 @@ public final class CorePlanner {
 	/** The tick's time (s), for the stroke limit in #targets. */
 	private double tickNow;
 	private final boolean s50;
+	private final S50Stride stride;
 	private S50Flight flight;
 
 	public CorePlanner(CoreLeg[] legs, double[] comB, double[][] hullBoxes) {
@@ -236,6 +240,7 @@ public final class CorePlanner {
 
 	public CorePlanner(CoreLeg[] legs, double[] comB, double[][] hullBoxes, double[] stalkerForward) {
 		s50 = stalkerForward != null;
+		stride = s50 && legs.length == 4 ? new S50Stride() : null;
         origin=comB.clone();
         orders=new FootOrders(legs.length);
         customDue=new double[legs.length];
@@ -527,6 +532,7 @@ public final class CorePlanner {
 				}
 				if (at != null) {
 					anchor[i] = at;
+					if (stride != null) stride.plant(i, now);
                     if(orders.player[i]!=null && orders.showUntil[i]>now) orders.reason[i]="已着地";
 					nrmA[i] = readyN[i] != null && jump == JUMP_NONE ? readyN[i].clone() : CoreForces.UP.clone();
 					mode[i] = CoreTargets.FOOT_PLANTED;
@@ -701,6 +707,15 @@ public final class CorePlanner {
 
 	// ---- gait -------------------------------------------------------------------------------------------------------
 
+	private boolean march(CoreState s) {
+		if (stride == null || !stalkerGait || missing != 0 || profile != null || dash || lying || jumpWanted
+				|| jump != JUMP_NONE || charged > 0 || pitchDeg != 0 || brakeAccel > 0 || lgF != null
+				|| surfN[1] < .97 || grade > .24 || s.tilt() > 10 || Math.abs(vCmd) < .15
+				|| Math.hypot(s.v[0], s.v[2]) < .84 * travelSpeed()) return false; // Short acceleration steps from rest.
+		for (int i = 0; i < n; i++) if (orders.active[i] || orders.goal[i] != null) return false;
+		return true;
+	}
+
 	private void stepGait(double now, double dt, CoreState s, CoreGround g, CoreHull hull) {
 		double vEff = travelSpeed() + Math.abs(wCmd) * rFar;
 		boolean moving = vEff > 0.05;
@@ -708,6 +723,12 @@ public final class CorePlanner {
 		double a = Math.max(0.0, Math.min(1.0, vEff / FAST));
 		double duty = DUTY_SLOW + (DUTY_FAST - DUTY_SLOW) * a;
 		double tw = Math.min(ts, Math.max(TW_MIN, Math.min(TW_MAX, ts * (1.0 - duty) / duty)));
+		double stance = Math.min(1.04, .70 * strideMax / Math.max(vEff, .3));
+		boolean marching = stance >= .58 && march(s);
+		if (marching) {
+			ts = stance;
+			tw = .72 * ts; // Double support between successive diagonal pairs.
+		}
 		// planned lifts that are due; swings that are up reach for their ground (the physics plants them where they touch:
 		// CoreHull, READY); the ones in their first half are steered
 		boolean busy = false;
@@ -741,6 +762,12 @@ public final class CorePlanner {
             if (mode[i] == CoreTargets.FOOT_SWING) {
                 if (now >= t1[i] - 1.0e-9) {
 					mode[i] = CoreTargets.FOOT_READY;
+				} else if (stride != null && stride.moving(i) && (now - t0[i]) >= .29 * (t1[i] - t0[i])) {
+					// Lock the world aim through extension. Update the body-space request for the physics
+					// controller as the hull rocks, without shifting a grounded pad.
+					double tr = t1[i] - now;
+					double[] b = to[i];
+					readyB[i] = s.toBody(new double[]{b[0] - s.v[0]*tr, b[1] - s.v[1]*tr, b[2] - s.v[2]*tr});
 				} else if (!orders.active[i] && (now - t0[i]) / (t1[i] - t0[i]) < 0.5) {
 					aim(i, s, t1[i] - now, tsOf[i], g);
 				}
@@ -860,6 +887,7 @@ public final class CorePlanner {
 				boolean down = mode[j] == CoreTargets.FOOT_PLANTED && !(pending[j] && t0[j] <= tc)
 						|| (mode[j] == CoreTargets.FOOT_SWING || pending[j]) && t1[j] <= tc
 						|| mode[j] == CoreTargets.FOOT_READY && now - t1[j] < DT;
+				if (marching) down = mode[j] == CoreTargets.FOOT_PLANTED && !pending[j];
 				hold += down ? 1 : 0;
 			}
 			boolean wave = (damaged() || manual && !stalkerGait && n>=4 && moving && vEff<1.55 && supported(s)>=3 && !dash)
@@ -908,7 +936,7 @@ public final class CorePlanner {
 			for (int i = 0; i < n; i++) {
 				boolean free = mode[i] == CoreTargets.FOOT_PLANTED && !pending[i] || mode[i] == CoreTargets.FOOT_READY;
 				if (group[i] == gi && free && (moving || urgent == gi || offNeutral(i, s) > 0.15) && (only<0 || i == only)) {
-					lift(i, now, tc, s, sw, moving ? ts : 0.0, g);
+					lift(i, now, tc, s, sw, moving ? ts : 0.0, g, marching);
 				}
 			}
 		}
@@ -991,6 +1019,10 @@ public final class CorePlanner {
 
 	/** Plans foot {@code i}'s step: it lifts at {@code tc} (now or before the next tick), swings {@code tw}, stands {@code ts}. */
 	private void lift(int i, double now, double tc, CoreState s, double tw, double ts, CoreGround g) {
+		lift(i, now, tc, s, tw, ts, g, false);
+	}
+
+	private void lift(int i, double now, double tc, CoreState s, double tw, double ts, CoreGround g, boolean marching) {
 		CoreState at = s.copy();
 		for (int c = 0; c < 3; c++) {
 			at.p[c] += s.v[c] * (tc - now);
@@ -1000,6 +1032,7 @@ public final class CorePlanner {
 		t0[i] = tc;
 		t1[i] = tc + tw;
 		tsOf[i] = ts;
+		if (stride != null) stride.start(i, group[i], tc, tw, marching);
 		aim(i, s, t1[i] - now, ts, g);
 		if (mode[i] == CoreTargets.FOOT_READY) {
 			mode[i] = CoreTargets.FOOT_SWING;
@@ -1013,6 +1046,8 @@ public final class CorePlanner {
 		to[i] = landing(i, s, tr, ts, g);
 		boolean flat = readyN[i] != null && readyN[i][1] > 0.9 && (nrmA[i] == null || nrmA[i][1] > 0.9);
 		lift[i] = flat ? liftFor(i, from[i], to[i], g) : LIFT_MIN + 0.3;   // LIMB-9: off the ground, lifted off its surface
+		if (flat && stride != null && stride.moving(i))
+			lift[i] = Math.max(lift[i], Math.min(1.72, 2.5 * (t1[i] - t0[i])));
 		if(profile!=null && flat){
             lift[i]=Math.max(lift[i],LIFT_MIN*profile.style[GaitProfile.LIFT]*profile.raise[i]);
         }
@@ -1329,6 +1364,8 @@ public final class CorePlanner {
 		if (lgF==null && surfN[1]>0.9 && jump==JUMP_NONE && !lying && from[i]!=null && to[i]!=null && !noHold[i]) {
 			// Endpoints stay in world space. The old body interpolation dragged the shoe at hull velocity at contact.
 			double[] a=from[i], b=to[i];
+			if (stride != null && stride.moving(i))
+				return stride.swing(a, b, u, lift[i], s.dirToWorld(legs[i].fwd));
 			double t=smooth(u), arch=16*u*u*(1-u)*(1-u);
 			double y=a[1]+(b[1]-a[1])*smooth(b[1]>a[1]?u*1.65:1-(1-u)*1.65);
 			return new double[]{a[0]+(b[0]-a[0])*t,y+lift[i]*arch,a[2]+(b[2]-a[2])*t};
@@ -1712,6 +1749,10 @@ public final class CorePlanner {
 		}
 		grade=Math.hypot(a,b);
 		double yRef = c0 + h0 + crouch - (jump==JUMP_NONE || s50 && stalkerGait && jump==JUMP_LAND ? squat : 0);
+		if (stride != null) {
+			stride.suspension(tickNow, march(s) ? smooth(travelSpeed() / 1.1) : 0);
+			yRef += stride.heave;
+		}
         if(profile!=null && !lying && jump==JUMP_NONE){
             double bob=.06*profile.style[GaitProfile.BOB]*Math.sin(phase*4*Math.PI)*Math.min(1,travelSpeed());
             yRef+=h0*(.55*(profile.style[GaitProfile.HEIGHT]-1)+bob);
@@ -1762,6 +1803,10 @@ public final class CorePlanner {
 			qx = qz = 0.0;
 		}
 		double ex = -fa + qx, ez = -fb + qz;
+		if (stride != null) {
+			ex += dux * stride.pitch - duz * stride.roll;
+			ez += duz * stride.pitch + dux * stride.roll;
+		}
 		if (s50 && stalkerGait && jump==JUMP_NONE && !lying && pitchDeg!=0) {
 			double forward=Math.tan(Math.toRadians(-pitchDeg));
 			boolean takeoff=charged>0 && Math.abs(Math.hypot(chargeX,chargeZ)-1)<.01;

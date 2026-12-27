@@ -33,6 +33,8 @@ final class DirectorScene {
     final ClientLevel level;
     final CaptureWriter writer;
     final CaptureMunitions ammo;
+    final CaptureBodies bodies = new CaptureBodies();
+    boolean tracks(long ship) { return shipIds.containsKey(ship); }
     private final UUID playerId;
     private final Vector3d rotation = new Vector3d();
     private final java.util.Map<UUID,String> ids = new java.util.HashMap<>();
@@ -57,6 +59,7 @@ final class DirectorScene {
 
     void sample(LocalPlayer player) {
         int t = ++tick;
+        bodies.advance();
         ClientShip own = VsPhysics.clientCarrier(player);
         center = worldPosition(player, own);
         Entity vehicle = player.getRootVehicle();
@@ -89,6 +92,7 @@ final class DirectorScene {
         writer.frame(new CaptureFrame(t, source.id(), level.getDayTime(), level.getRainLevel(1),
                 level.getThunderLevel(1), actors));
         DirectorHulls.tick(level);
+        bodies.sample(this);
     }
 
     Vec3 worldPosition(LocalPlayer player, ClientShip ship) {
@@ -163,6 +167,14 @@ final class DirectorScene {
         var pivot = at.getPositionInShip();
         var scale = at.getShipToWorldScaling();
         var q = at.getShipToWorldRotation();
+        var hull=bodies.hull(ship.getId());
+        if(hull!=null) {
+            var rig=hull.pose();
+            p=new Vector3d(rig.point().x,rig.point().y,rig.point().z);
+            q=new org.joml.Quaterniond(rig.x(),rig.y(),rig.z(),rig.w());
+            pivot=new Vector3d(hull.pivot().x,hull.pivot().y,hull.pivot().z);
+            scale=new Vector3d(hull.scale().x,hull.scale().y,hull.scale().z);
+        }
         var v = ship.getVelocity();
         q.getEulerAnglesYXZ(rotation);
         if (shipIds.size() >= 256) shipIds.clear();

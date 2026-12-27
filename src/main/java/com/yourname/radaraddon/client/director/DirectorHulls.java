@@ -142,6 +142,7 @@ final class DirectorHullScan {
     private final long cells;
     private int next;
     private boolean missing;
+    private long waitingSince = -1;
 
     DirectorHullScan(long id, AABBic box) {
         this.id = id;
@@ -155,11 +156,21 @@ final class DirectorHullScan {
 
     int advance(ClientLevel level, int budget) {
         int count = 0;
+        var ship=VsPhysics.clientShip(level,id);
+        var activeChunks=ship==null?null:ship.getActiveChunksSet();
         for (int i = 0; i < budget && !done(); i++) {
             int index = next++, dx = index % nx, dz = index / nx % nz, dy = index / nx / nz;
             pos.set(x + dx, y + dy, z + dz);
             LevelChunk chunk = level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
-            if (chunk == null || level.isOutsideBuildHeight(pos)) { missing = true; continue; }
+            if (level.isOutsideBuildHeight(pos)) { missing=true; continue; }
+            if (chunk==null) {
+                // The AABB may extend beyond the last occupied chunk after the barrel is assembled.
+                // VS does not send those empty corners. Never mark a missing active chunk complete.
+                if(activeChunks!=null && activeChunks.getSize()>0 && !activeChunks.contains(pos.getX() >> 4,pos.getZ() >> 4)) continue;
+                if(waitingSince<0) waitingSince=level.getGameTime();
+                if(ship!=null && level.getGameTime()-waitingSince<12) { next--; break; }
+                missing=true; continue;
+            }
             BlockState state = chunk.getBlockState(pos);
             if (!state.isAir()) {
                 var be = state.hasBlockEntity() ? chunk.getBlockEntities().get(pos) : null;

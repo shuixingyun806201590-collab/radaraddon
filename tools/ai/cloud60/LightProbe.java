@@ -64,7 +64,7 @@ public final class LightProbe {
             if (i==8) c=shaftLight(vec3(0,115,0),Sun,10.0,vec4(.5,.7,0,.4))*10000.0;
             if (i==9) c=shaftLight(vec3(0,115,0),Sun,3200.0,vec4(.5,.7,0,.4))*10000.0;
             if (i==10) c=shaftLight(vec3(0,810,0),Sun,300.0,vec4(.5,.7,0,.4))*10000.0;
-            if (i==11) c=cloudOverLitSurface(vec4(.2,.3,.4,1),vec3(0,0,-1),300.0).rgb;
+            if (i==11) c=cloudOverLitSurface(vec4(.2,.3,.4,1),vec3(0,0,-1),300.0,false).rgb;
             if (i==12) c=vec3(cloudSurfaceLight(vec3(0,0,-1),300.0));
             if (i==13) c=vec3(cloudSurfaceLight(vec3(0,0,-1),REACH));
             if (i==14 || i==15) {

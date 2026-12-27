@@ -49,7 +49,7 @@ public final class GaFlight {
 	/** The lead waits for its wingmen at most this long (s) before it attacks with whoever is there. */
 	public static final double ASSEMBLE_MAX = 90;
 
-	/** The family of a GaRoster loadout: only the same family flies together. */
+	/** The lead's family sets spacing. Each pilot retains its own weapon and release rules. */
 	public static int family(int loadout) {
 		return loadout == GaRoster.POD || loadout == GaRoster.S25 ? DIVE : loadout == GaRoster.BOMB || loadout == GaRoster.CBU ? BOMB : loadout == GaRoster.JDAM ? JDAM : NONE;
 	}
@@ -136,7 +136,14 @@ public final class GaFlight {
 			p.hold = w.hold;
 			// a JDAM flight's lead U-turns right like its wingmen (GaPlanner.startUturn flips uturnSide before it turns)
 			if (w.family == JDAM && w.size > 1 && !busy(m.phase)) m.uturnSide = -1;
-			return GaPlanner.plan(p, m);
+			GaCommand c = GaPlanner.plan(p, m);
+			// Keep the bomber within its gun escort's speed envelope until it releases. In egress the normal boost
+			// opens separation again. Never adjust a ground, missile or separation override.
+			if (w.mixedStrike && p.bomb && c.mode == GaMode.DIVE && c.boost) {
+				c.speed = GaPlanner.cruise(p);
+				c.boost = false;
+			}
+			return c;
 		}
 		if (w.role != GaWing.WING) return GaPlanner.plan(p, m);
 		// its own share of the run is over once its planner is back to setting up (the egress flown out)

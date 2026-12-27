@@ -12,6 +12,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(EntityRenderDispatcher.class)
 abstract class MixinDirectorEntityTrace {
+    @Inject(method={"render", "m_114384_"}, at=@At("HEAD"), cancellable=true, remap=false, require=0)
+    private void director$debris(Entity e, double x, double y, double z, float yaw, float tick, PoseStack p,
+                                  MultiBufferSource b, int light, CallbackInfo ci) {
+        if ((e instanceof com.yourname.radaraddon.limb.damage.LimbDebrisEntity
+                || e instanceof com.yourname.radaraddon.ai.ground.debris.ThrownTurretEntity)
+                && com.yourname.radaraddon.client.director.DirectorClient.hideDebris(e)) ci.cancel();
+    }
     @Inject(method={"render", "m_114384_"}, at=@At("RETURN"), remap=false, require=0)
     private void director$entity(Entity e, double x, double y, double z, float yaw, float tick, PoseStack p,
                                   MultiBufferSource b, int light, CallbackInfo ci) {

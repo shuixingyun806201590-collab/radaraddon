@@ -19,10 +19,10 @@ vec4 terrainPatch(vec2 cell, int first) {
          * smoothstep(0.0, 0.25, min(edge.x, edge.y));
 }
 
-float terrainWeather(vec3 p, vec4 weather, bool detail) {
+vec4 terrainSite(vec3 p) {
     float dist = max(abs(p.x), abs(p.z));
-    if (TerrainCycle.x < 0.5 || dist >= 1152.0 || p.y >= 650.0 || weather.y < 0.22)
-        return 0.0;
+    if (TerrainCycle.x < 0.5 || dist >= 1152.0)
+        return vec4(0.0);
     vec4 site = vec4(0.0);
     // Weight by distance from the eye, not from the snapped lattice centre.
     // A one-cell recenter leaves the common part of the two windows unchanged.
@@ -31,7 +31,11 @@ float terrainWeather(vec3 p, vec4 weather, bool detail) {
     if (site.w < 1.0)
         site += terrainPatch(TerrainShift.zw + p.xz / 384.0, 64)
              * ((1.0 - site.w) * (1.0 - smoothstep(740.0, 1152.0, dist)));
-    if (site.w < 0.001) return 0.0;
+    return site;
+}
+
+float terrainWeather(vec3 p, vec4 weather, bool detail, float wetMist, vec4 site) {
+    if (site.w < 0.001 || weather.y < 0.22) return 0.0;
     vec3 ground = site.xyz / site.w;
     float above = p.y - ground.x;
     if (above < -14.0 || above > 315.0) return 0.0;
@@ -63,7 +67,7 @@ float terrainWeather(vec3 p, vec4 weather, bool detail) {
     float depth = 14.0 + 31.0 * dawn + 35.0 * marine + 16.0 * basin;
     float bank = smoothstep(-3.0, 6.0, above) *
         (1.0 - smoothstep(0.22, 1.0, above / (depth * (0.62 + 0.74 * roll))));
-    float mist = pools * bank * (0.010 + dawn * 0.065 + marine * 0.030)
+    float mist = wetMist * pools * bank * (0.010 + dawn * 0.065 + marine * 0.030)
                * (0.38 + 0.82 * roll);
 
     // A cap rides over the crest with a torn lee edge. Sun-warmed islands and

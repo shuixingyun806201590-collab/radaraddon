@@ -41,23 +41,83 @@ bool weatherAlongSegment(vec3 origin,vec3 ray,float distance){
  return min(origin.y,endY)<=bounds.y && max(origin.y,endY)>=bounds.x;
 }
 #include "cloud_forms.glsl"
+#include "fallout.glsl"
 #include "terrain_weather.glsl"
 #include "rain_front.glsl"
 
-// The condensation deck is part of the same density field used by light,
-// shadow, the transparent prefix and the silhouette recovery pass.
-float cloudMedium(vec3 p, vec4 w, vec2 extras, bool detail) {
+// The low plume is part of the ordered ray, clipped by the same water,
+// terrain and building depths as other weather. Never gate it on camera dose.
+float falloutDust(vec3 p, float radial, vec4 site, float variation) {
+    if (radial <= 0.0 || p.y >= 650.0) return 0.0;
+    // Premultiplied terrain Y fades continuously to sea level outside the grids.
+    float ground = SeaLevel + max(0.0, site.x - SeaLevel * site.w);
+    float above = p.y - ground;
+    // Follow the same broad base variation as the natural condensation deck.
+    float ceiling = max(ground + 200.0, 340.0 + 145.0*variation);
+    if (p.y >= ceiling) return 0.0;
+    vec2 drift = p.xz + layerOffset(p.y);
+    vec3 uvw = vec3(drift / 8000.0 + BodyPhase, (p.y-SeaLevel)/3100.0);
+    vec2 swell = smoothNoise(uvw).rg;
+    float eddy = smoothNoise(uvw*3.0 + vec3(.23,.42,.17)).b;
+    float curl = .65 * (swell.r-.5) + .35 * (eddy-.5);
+    // Break up the skirt within its smooth support. No height or radial step.
+    float skirt = radial * (1.0 + (1.0-radial)*1.40*curl);
+    float top = 130.0 + 30.0 * clamp(.65*radial + .35*swell.g + curl,0.0,1.0);
+    float depth = smoothstep(SeaLevel-10.0,SeaLevel,p.y)
+                * (1.0-smoothstep(8.0,top,above));
+    // x2.5 at the core. Keep modulation subtle there so a patch of noise
+    // cannot unexpectedly erase a nearby target. Let the margins fray.
+    float low = .220 * skirt * depth * (1.0 + mix(.62,.18,radial)*curl);
+    if (above <= 26.0) return low;
+    // Sparse wind-sheared ash curtains occupy the gap to the low deck.
+    // Stretch weather noise vertically, keeping wrapped XZ phases integral.
+    vec2 fall = uvw.xy*4.0 + (above/8000.0)*vec2(.76,.28);
+    float strand = smoothNoise(vec3(fall,uvw.z*.34+.33)).g;
+    float plume = smoothstep(.20,.81,.62*strand + .38*swell.g);
+    float band = smoothstep(26.0,115.0,above) * (1.0-smoothstep(ground+125.0,ceiling,p.y));
+    return low + skirt*band*(.0038 + .0115*plume);
+}
+
+// Exact integral of smoothstep(4,6,distance). Only the viewing rays have
+// a near clear region. The atlas still integrates the complete dust column.
+float falloutPath(float t) {
+    float u = clamp((t-4.0)*.5,0.0,1.0);
+    return max(0.0,t-6.0) + u*u*u*(2.0-u);
+}
+float viewDensity(float d, float dustFraction, float t, float ds) {
+    if (t >= 6.0 || dustFraction <= 0.0) return d;
+    float fraction = (falloutPath(t+ds) - falloutPath(t))/max(ds,.00001);
+    return d * mix(1.0,clamp(fraction,0.0,1.0),dustFraction);
+}
+
+// Pass the dust fraction and broad deck weight to lighting, so neither the
+// sun cone nor the scattering calculation has to rediscover the material.
+float cloudMedium(vec3 p, vec4 w, vec2 extras, bool detail, out vec2 ash) {
+    ash = vec2(0.0);
     vec2 bounds=weatherHeightBounds();
     if (p.y<=bounds.x || p.y>=bounds.y) return 0.0;
-    float d = detail ? skyForms(p,w,extras.x,true) : distantSkyForms(p,w,extras.x);
+    vec2 cover = falloutCover(p);
+    float d = falloutSky(p,w,extras.x,cover.y,detail);
     if (p.y<1030.0) d=max(d,frontalCloud(p,w,extras.y,detail));
-    if (p.y<650.0) d=max(d,terrainWeather(p,w,detail));
+    vec4 site = vec4(0.0);
+    if (p.y<650.0 && (w.y>=.22 || cover.x>0.0)) site=terrainSite(p);
+    // A storm already has a rain curtain and a distance veil. Reduce only
+    // the overlapping low mist, leaving dry valley banks and ridge caps intact.
+    float wetMist = 1.0 - .55*smoothstep(.32,.88,extras.y);
+    if (p.y<650.0) d=max(d,terrainWeather(p,w,detail,wetMist,site));
     float h = (p.y - (SeaLevel - 12.0))/112.0;
     if (h>0.0 && h<1.0) {
         float humidity=smoothstep(.62,.82,w.y)*(1.0-.7*w.z);
-        d=max(d,humidity*.021*smoothstep(0.0,.12,h)*(1.0-smoothstep(.25,1.0,h)));
+        d=max(d,humidity*.021*wetMist*smoothstep(0.0,.12,h)*(1.0-smoothstep(.25,1.0,h)));
     }
-    return d>0.0 ? clamp(d*impulseAt(p).x,0.0,1.0) : 0.0;
+    float dust = falloutDust(p,cover.x,site,w.w);
+    ash = vec2(dust/max(.0001,d+dust),cover.y);
+    return disturbedCloud(p,d,dust);
+}
+
+float cloudMedium(vec3 p, vec4 w, vec2 extras, bool detail) {
+    vec2 unused;
+    return cloudMedium(p,w,extras,detail,unused);
 }
 
 float density(vec3 p,vec4 weather,float stormVariation,bool detail) {
@@ -89,7 +149,7 @@ float rainExtinction(vec3 p,vec4 weather,float rain,float distance){
         curtain=mix(.58,1.42,veil);
         curtain=mix(curtain,1.0,smoothstep(4500.0,12000.0,distance));
     }
-    return rain*curtain*mix(.65,1.45,smoothstep(.20,.90,rain))*source*below*smoothstep(24.0,96.0,distance)*mix(.00012,.00035,weather.z);
+    return rain*curtain*mix(.65,1.45,smoothstep(.20,.90,rain))*source*below*smoothstep(24.0,136.0,distance)*mix(.00012,.00035,weather.z);
 }
 #include "cloud_light.glsl"
 #include "cloud_distance.glsl"
@@ -129,7 +189,9 @@ vec4 traceCloudPrepared(vec3 ray, float scene, vec2 samplePixel, float jitterFra
         vec3 point = Camera + ray * sampleT;
         vec2 stormExtras;
         vec4 weather = weatherAt(point, stormExtras);
-        float d = cloudMedium(point,weather,stormExtras, sampleT < 8200.0);
+        vec2 ash;
+        float d = cloudMedium(point,weather,stormExtras,sampleT < 8200.0,ash);
+        d = viewDensity(d,ash.x,t,stepSize);
         // Discover with coarse steps, then revisit that interval at fine spacing. This keeps
         // the first illuminated edge sharp instead of hiding coarse integration with blur.
         if (searching && d > 0.002) { searching = false; emptySteps = 0; continue; }
@@ -142,7 +204,7 @@ vec4 traceCloudPrepared(vec3 ray, float scene, vec2 samplePixel, float jitterFra
             float cloudK=d>.002?d*.06:0.0;
             if(cloudK>0.0)emptySteps=0;else if(++emptySteps>=6)searching=true;
             float extinction=cloudK+rain;
-            vec3 cloudLight=cloudK>0.0?litCloud(point,weather,stormExtras.x,d,scatter,sampleT,shadowCache):vec3(0);
+            vec3 cloudLight=cloudK>0.0?litCloud(point,weather,stormExtras.x,d,scatter,sampleT,ash,shadowCache):vec3(0);
             vec3 light=(cloudK*cloudLight+rain*rainAtRange(sampleT))/extinction;
             float alpha = 1.0 - exp(-extinction * stepSize);
             float contribution = trans * alpha;
