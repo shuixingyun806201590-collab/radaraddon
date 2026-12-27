@@ -4,6 +4,8 @@
 
 ## 活跃任务
 
+- **guard-50 · [测试池让路](工作经验/tech/TK-017-real-game-test-in-container.md)**　integrate-playguard107-20261227，基于 8740a76a5，[记录](docs/ai/tasks/2026-12-27-playguard107.md)。仅工具 d739ca45ff26，WSL 玩家在线时让路，20 项模拟通过。保留 FC7C05E5，不接主包。
+
 - **director1227 · [导演临时保活](docs/ai/tasks/2026-12-27-director-anchor.md)** integrate-director-20261227@81c80b02a7a3 已推登记，含 cedf377851dd。11:36 仅海猴已装 6ABA0E6A，前后 149/149，TK-017 192 格远切、步兵去重、归零和返回通过。远岸 LOD 接缝另存证。已通知 rivers 和 limb1227，主包交后者接续。
 
 - **rivers · [暴雨精修](docs/ai/tasks/2026-12-27-rainfinish.md)**　integrate-rainfinish-20261227@cedf377851dd 已推、登记、安装。TK-017 已释放，后续交 director1227。

@@ -51,7 +51,7 @@
 - [天空合成出现蓝色圆盘与远景过亮](lessons/2026-12-21-frame75.md)
 - [光影预览可用，游戏资源名无效](lessons/2026-12-20-optics74.md)
 - [开关远景无反应且基础绘制为零](lessons/2026-12-18-farmesh-reserve.md)
-- [远景调速、并发压测与系统内存](lessons/dh-pressure.md) · [铁路重试、慢帧与渲染提交](lessons/rail-pacing.md) · [上传分流](lessons/stream-recovery.md)
+- [远景调速、测试池让路与系统内存](lessons/dh-pressure.md) · [铁路重试、慢帧与渲染提交](lessons/rail-pacing.md) · [上传分流](lessons/stream-recovery.md)
 - [远景查询与客户端更新](lessons/client-tick.md)
 - [天空和小批次上传](lessons/sky-stream.md)
 

@@ -13,3 +13,9 @@
 海猴 hs_err_pid46164.log 的本机分配失败、AvailPageFile 0 MiB、物理可用 141 MiB 和 Java 堆 10392/15360 MiB 必须合看。C2 正在编译的类不能定位内存来源。按时间核对所有游戏 JVM 的 PID、gameDir 和日志。独立压测 embedded06 在 15:24:36 记录 12288/12288 MiB，实机 15:26:31 退出时压测仍在运行。启动前查一次互斥无法覆盖玩家中途上线，压测和玩家实飞要错开。不能把重叠样本用作单端速度基线或据此提高 Xmx。
 
 02b3bffd269c 为 FarMesh 活跃期增加独立的系统降载信号。目标 Windows 运行时已用 GlobalMemoryStatusEx 对照 MXBean，其他系统忽略交换区指标。看 FarMeshMemory 的 level、freeRamMiB、commitLeftMiB、heapMiB 和 slow。0 为正常，1 暂停额外预览、让出精细页缓存，2 再拦截新远景读取和网格构建。已显示页保留，降级会延缓远处细节补齐。DH 生成仍留首组，沿用禁用开关。退出或停用 FarMesh 时清除信号。用 MemoryGuardChecks 合成采样复现，无需在玩家机器上制造内存不足。[验收记录](../../docs/ai/tasks/2026-12-15-dh-column.md)
+
+## 12 月 27 日 软渲染与玩家实机重叠
+
+[TK-017](../tech/TK-017-real-game-test-in-container.md) 的两把锁只限制池内实例。Windows 上另开的玩家客户端不占这两把锁。调查长帧先把任务提交、出图和释放时间与 FrameCost 窗口对齐。比较不同时长要用总帧数除以总秒数。FrameStalls 的 cpuUs 只统计渲染线程执行时间，余量不能分辨等待 GPU、锁或线程失调度。JVM 的 Reaching safepoint 也不能当作 GC 工作耗时。物理可用内存和提交余量必须分开看。
+
+启动前一次检查漏掉玩家中途进入，收尾若只看空槽也会在线换包。WSL 的 worker 在接单、运行、宽限和部署阶段检查宿主。验收同时模拟双槽、队首、有通过候选时玩家上线，检查锁、旧文件和回执。具体证据见[本轮记录](../../docs/ai/tasks/2026-12-27-playguard107.md)。
