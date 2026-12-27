@@ -14,7 +14,7 @@
 ## 飞行与交战性能
 
 - [Frame93 低帧下 NGX 采集切换、历史重置与退役门控](lessons/2026-12-27-frame105.md)
-- [导演只剩静态外壳、机枪与 Create 消失、巨型履带误报和切镜黑帧](lessons/director-resident-mounts.md)
+- [导演静态外壳、机枪与 Create 消失、断件时间、步态采样和切镜黑帧](lessons/director-resident-mounts.md)
 
 - [导演跟拍在雪地整屏变灰、五射线从脚底误撞雪层](lessons/director-snow-clip.md)
 

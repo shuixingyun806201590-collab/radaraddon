@@ -32,6 +32,8 @@ import rbasamoyai.createbigcannons.munitions.big_cannon.AbstractBigCannonProject
  */
 public final class BreakCheck {
     private static int start=-1, broken=-1, attempts, lastShot=-100;
+    // Leave the large hull in range for a full incremental scan on the software-rendered client.
+    private static final int INTERVAL=124;
     private static long hits;
     private static boolean done;
     private static UUID shot, turret, hull;
@@ -48,7 +50,7 @@ public final class BreakCheck {
             hits=LimbArmor.hits;
             RadarAddonMod.LOGGER.info("[BreakCheck] controlled damage only, walker={} tank={} start={}",walkerId,tankId,age);
         }
-        if(age-start>180)throw failure("deadline, AP attempts="+attempts+" break="+broken+" turret="+turret+" hull="+hull);
+        if(age-start>INTERVAL+100)throw failure("deadline, AP attempts="+attempts+" break="+broken+" turret="+turret+" hull="+hull);
         if(age-start<20)return false;
         if(broken<0) {
             Object ship=VsPhysics.loadedShipById(level,walkerId);
@@ -75,9 +77,9 @@ public final class BreakCheck {
             return false;
         }
         int elapsed=age-broken;
-        if(elapsed<40)return false;
+        if(elapsed<INTERVAL)return false;
         if(center==null) {
-            if(elapsed>50)throw failure("missed casualty window");
+            if(elapsed>INTERVAL+10)throw failure("missed casualty window");
             Object tank=VsPhysics.loadedShipById(level,tankId);
             if(tank==null)throw failure("tank already gone before damage trial");
             var cores=new ArrayList<GroundCoreBlockEntity>();
@@ -98,10 +100,10 @@ public final class BreakCheck {
             if(e.sourceGunId()!=null && e.hullSmokeUntil()==0)turret=((Entity)e).getUUID();
             if(e.sourceGunId()==null && e.hullSmokeUntil()>level.getGameTime())hull=((Entity)e).getUUID();
         }
-        if(elapsed<50)return false;
+        if(elapsed<INTERVAL+10)return false;
         if(turret==null || hull==null || turret.equals(hull))throw failure("handover missing turret="+turret+" smoking hull="+hull);
-        RadarAddonMod.LOGGER.info("[BreakCheck] PASS damage only age={} tank={} turret={} smokingHull={} interval=40",
-                age,tankId,turret,hull);
+        RadarAddonMod.LOGGER.info("[BreakCheck] PASS damage only age={} tank={} turret={} smokingHull={} interval={}",
+                age,tankId,turret,hull,INTERVAL);
         done=true;
         return true;
     }
