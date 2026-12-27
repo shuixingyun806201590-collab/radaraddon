@@ -87,6 +87,9 @@ public final class CityRoadProbe {
             data.initialized=true;
             var cities=CampaignCityData.get(l);
             cities.state[0]=CampaignCityData.BUILT;cities.x[0]=0;cities.z[0]=-72;cities.own[0]=false;
+            // BionicProbe verifies the mixed roster. This fixture exercises an ordinary two-tank city.
+            for(int attempt=0;attempt<256 && CityDefense.forSite(0,OperationAtlas.site(cities,0)).has(CityCorps.BIONIC);attempt++)
+                cities.seed[0]++;
             var graph=new RoadGraph();
             graph.vertices.add(new RoadVertex(CampaignCities.CITY_ID,0,-72,RoadVertex.CITY));
             graph.vertices.add(new RoadVertex(4,0,72,RoadVertex.NODE));
