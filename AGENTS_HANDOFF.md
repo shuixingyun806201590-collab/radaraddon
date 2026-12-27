@@ -4,7 +4,7 @@
 
 ## 活跃任务
 
-- **limb1227 · [原生坦克对 S50](docs/ai/tasks/2026-12-27-tank-s50.md)**　fix-tank-s50-1227 接续 81c80b02a7a3，排查阵营、核心瞄点和真实炮击，追加尾节死亡重召清理，接手主包。
+- **limb1227 · [原生坦克对 S50](docs/ai/tasks/2026-12-27-tank-s50.md)**　海猴 integrate-tank-s50-1227@d2712f2bacb5 已推登记，含 81c80b02a7a3、f95cc6d1abc1、d12037c77。clean 56AB0618 待覆盖，已通知 rivers 和 director。n54、N1000 命中通过。待玩家离线终验尾节并统一覆盖。
 
 - **guard-50 · [测试池让路](工作经验/tech/TK-017-real-game-test-in-container.md)**　integrate-playguard107-20261227，基于 8740a76a5，[记录](docs/ai/tasks/2026-12-27-playguard107.md)。仅工具 d739ca45ff26，WSL 玩家在线时让路，20 项模拟通过。保留 FC7C05E5，不接主包。
 
