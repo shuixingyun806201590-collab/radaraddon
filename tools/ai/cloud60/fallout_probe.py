@@ -71,14 +71,16 @@ assert np.array_equal(impulse(240,0,220), [1,0,0,0])
 volume = make('#version 330 core\n'+source('depth.glsl')+source('volume.glsl')+"""
     uniform float Origin;
     uniform int Light;
+    uniform vec4 Weather;
     out vec4 result;
     void main() {
         vec3 point = vec3(Origin + gl_FragCoord.x*8.0-1024.0, gl_FragCoord.y*8.0, 0.0);
-        float d=cloudMedium(point,vec4(0),vec2(0),true);
+        vec2 ash;
+        float d=cloudMedium(point,Weather,vec2(0),true,ash);
         vec3 beam=cloudRadiance(point.y,0.0,d,.62,90.*d);
         vec3 sky=SkyLight;
-        falloutScattering(point,d,90.*d,beam,sky);
-        result=Light==1 ? vec4(beam,d) : vec4(d,falloutWeight(point),sky.r,1.0);
+        falloutScattering(ash,d,90.*d,beam,sky);
+        result=Light==1 ? vec4(beam,d) : vec4(d,ash.y,ash.x,sky.r);
     }
 """)
 shape = ctx.texture3d((128,128,128),4,(ASSET/'clouds/shape128.rgba8').read_bytes())
@@ -86,7 +88,7 @@ shape.use(location=1)
 noise = ctx.texture3d((1,1,1),4,bytes(4))
 noise.use(location=2)
 image = ctx.simple_framebuffer((256,128), components=4, dtype='f4')
-sky = dict(Shape=1,Noise=2,SeaLevel=63.,CloudLight=(1,1,1),SkyLight=(.66,.79,.91),Sun=(0,1,0))
+sky = dict(Shape=1,Noise=2,SeaLevel=63.,CloudLight=(1,1,1),SkyLight=(.66,.79,.91),Sun=(0,1,0),FalloutHaze=(0.,1.,8.,105.))
 
 
 def disc(offset=0, count=1, decay=1):
@@ -102,24 +104,56 @@ distant = draw(volume,image,**disc(1800),Origin=1800,BodyPhase=(1-1800/8000,0),D
 alive = active[:,:,0]
 assert np.array_equal(overlap,active)
 assert np.max(np.abs(distant-active))<.001
-assert blank[:,:,0].max()==0 and np.max(residual[:,:,0])<.1*np.max(alive)
-assert alive[40,128]>.04 and alive[13].max()==0 and alive[100:].max()==0
-assert alive[:,:53].max()==0 and alive[:,203:].max()==0
-assert np.sum(alive[:,128]>.002)>45 and alive[:,128].std()>.05
-day = draw(volume,image,Light=1)
-night = draw(volume,image,Light=1,CloudLight=(.03,.03,.03),SkyLight=(0,0,0),Sun=(0,-1,0))
-core = active[:,:,1]>.6
-assert day[core,:3].std()>.02 and day[core,:3].mean()<.33
+# A sea-level section must fill in below the former suspended lobe. In dry
+# air the broader deck influence alone must not create a dense upper blob.
+assert blank[:,:,0].max()==0 and residual[:,:,0].max() < .1*alive.max()
+assert alive[:7].max()==0 and alive[8,128]>.05 and alive[13,128]>.03
+assert alive[27:].max()<.002 and alive[:,:53].max()==0 and alive[:,203:].max()==0
+assert np.max(np.diff(alive[9:26,128]))<=0 and np.max(-np.diff(alive[9:26,128]))<.009
+assert np.all(np.diff(alive[8,128:])<=0) and alive[8,172]>.003
+# r = 600 and 900 still affect the broad deck even beyond the ground radius.
+assert .48<active[40,203,1]<.51 and .14<active[40,240,1]<.17
+assert np.max(abs(np.diff(active[40,:,1])))<.011
+terrain = draw(volume,image,**disc(),Origin=0,BodyPhase=(0,0),TerrainCycle=(1,0),TerrainShift=(3,3,3,3),
+               TerrainGrid=[(155,0,0,1)]*128)
+assert terrain[23,128,0]>.035 and terrain[40,128,0]<.002
+day = draw(volume,image,Light=1,TerrainCycle=(0,0))
+night = draw(volume,image,Light=1,CloudLight=(.03,.03,.03),SkyLight=(0,0,0),Sun=(0,-1,0),
+             FalloutHaze=(0.,0.,8.,105.))
+core = (active[:,:,2]>.95) & (alive>.02)
 assert (night[core,:3].min(axis=0)>[.05,.045,.04]).all()
-edge = core & (alive<.08)
-assert (day[edge,0]-day[edge,2]).mean()>.03
+rgb = day[core,:3].mean(axis=0)
+assert .35<rgb.mean()<.61 and abs(rgb[0]-rgb[1])<.02 and .02<rgb[1]-rgb[2]<.09
+# Exercise the existing cloud profile with strong cover as well as clear air.
+deck = draw(volume,image,**sky,**disc(),Light=0,Weather=(.53,.61,0,.47))
+clean = draw(volume,image,**disc(count=0))
+assert np.max(clean[30:,:,0])>.03 and np.max(abs(deck[30:,:,0]-clean[30:,:,0]))>.01
 
 # Run the real terrain shadow shader with the production layer spacing.
 atlas = make(source('ground_shadow.frag'))
 ground = ctx.simple_framebuffer((64,64),components=4,dtype='f4')
 plain = draw(atlas,ground,**sky,**disc(count=0),ShadowLayout=(64,8),ShadowSamples=16,ShadowExtent=8192)
 covered = draw(atlas,ground,**disc())
-assert plain[:,:,0].min()==1 and covered[0,0,0]==1 and covered[31:33,31:33,0].max()<.32
+# An empty sky should now show only a shallow dust column. Compare that
+# column to a covered day rather than demanding thunderhead absorption in both.
+central = np.s_[31:33,31:33,0]
+assert plain[:,:,0].min()==1 and covered[0,0,0]==1
+assert .93 < covered[central].min() <= covered[central].max() < .98
+noise.write(bytes((130,100,118,0)))
+moderate = draw(atlas,ground,**disc())
+assert moderate[central].max()<covered[central].min() and moderate[0,0,0]==1
+noise.write(bytes((180,100,118,0)))
+overcast = draw(atlas,ground,**disc())
+outside = draw(atlas,ground,**disc(count=0))
+assert overcast[central].max()<.32 and overcast[0,0,0]==outside[0,0,0]
+# Drifting 3D noise must break up the skirt in world space, not camera space.
+rng = np.random.default_rng(7)
+turbulent = ctx.texture3d((32,32,32),4,rng.integers(0,256,(32,32,32,4),dtype=np.uint8).tobytes())
+turbulent.use(location=2)
+field = draw(volume,image,**sky,**disc(),Weather=(0,0,0,0),Origin=0,BodyPhase=(0,0))
+shift = draw(volume,image,**disc(1800),Origin=1800,BodyPhase=(1-1800/8000,0))
+assert np.max(abs(field[:20]-shift[:20]))<.001
+assert np.max(abs(field[8,:,0]-field[8,::-1,0]))>.005
 print(f"PASS {ctx.info['GL_RENDERER']} 4 shader links, {len(rows)} pressure samples max error={error:.3g}, "
-      f"240 s Wilson, cloud core day={day[core,:3].mean():.3f}, night={night[core,:3].mean():.3f}, "
-      f"ground transmission={covered[31:33,31:33,0].mean():.3f}")
+      f"240 s Wilson, dust day={day[core,:3].mean():.3f}, night={night[core,:3].mean():.3f}, "
+      f"dry/overcast transmission={covered[central].mean():.3f}/{overcast[central].mean():.3f}")

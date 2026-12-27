@@ -4,6 +4,7 @@
 
 ## 活跃任务
 
+- **nuke1226 · [贴地辐射尘霾](工作经验/lessons/2026-12-27-fallout-ground.md)**　海猴 integrate-fallout-ground-20261227@c20b2f241bfa 沿 c9ddbca69，7 个云着色器已推登记。TK-017 hot_shader rainroom08dust 两图已审，9/9。已通知 rivers 接入雨效联验与统一部署，未单独覆盖。前景水面接缝仍待远景线排查。
 - **rivers · [雨雾与远景恢复](docs/ai/tasks/2026-12-27-rainroom.md)**　integrate-rainroom-20261227@ae90697ed929，已推登记并装入海猴，已通知相关会话。保留原协议和插帧附件。待玩家确认实际听感和长航程表现，密集区块超限、区外海面拼接另查。
 - **director1227 · 导出复查** [导演 v2](docs/ai/tasks/2026-12-27-director.md) 基线 5abdb5035，integrate-director-20261227。负责 client/director、渲染观测和 tools/director。先查 Create、BER、船体坐标与黑帧，再做隔离复验。与 limb1227 协调构建窗口，暂不覆盖。
 - **limb1227 / Codex** [S50 战斗](docs/ai/tasks/2026-12-27-s50-combat.md) 海猴，C:/Users/3k9s/CodexBuilds/limb1227，feature-s50-combat-1227，基于导演 5abdb5035，机枪、蝎尾、载具与跳杀联调。
