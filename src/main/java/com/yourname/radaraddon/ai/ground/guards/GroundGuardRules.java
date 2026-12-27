@@ -6,6 +6,8 @@ public final class GroundGuardRules {
     public static final int CANNON_RELOAD = 110;
     public static final int SCAN_INTERVAL = 4, DEVICE_SCAN_INTERVAL = 20, WARMUP_TICKS = 20;
     public static final double RANGE = 250.0;
+    static final int CREST_TICKS = 16, CREST_TRIES = 3, REVERSE_TICKS = 50, RETURN_TICKS = 20;
+    static final double MIN_MOBILE_HP = .45, BOUND_DISTANCE = 40, GROUP_RADIUS = 96;
     private GroundGuardRules() {}
 
     // Connected non-CBC shell cells from the shipped glue groups. Keep the design size after damage.

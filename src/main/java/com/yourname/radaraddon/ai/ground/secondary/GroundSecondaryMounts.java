@@ -22,7 +22,8 @@ public final class GroundSecondaryMounts {
 
     public static boolean supported(BlockEntity be) {
         if (be == null || be.isRemoved()) return false;
-        if (GroundTankAps.supported(be) || GroundUr77Guns.supported(be)) return true;
+        if (be instanceof com.yourname.radaraddon.bread.block.entity.SmokeLauncherBlockEntity
+                || GroundTankAps.supported(be) || GroundUr77Guns.supported(be)) return true;
         var id = ForgeRegistries.BLOCKS.getKey(be.getBlockState().getBlock());
         if (id == null || !"radaraddon".equals(id.getNamespace())) return false;
         return "heavymachinegunstandlow".equals(id.getPath()) && be instanceof BreadHmgGun

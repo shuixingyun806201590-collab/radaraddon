@@ -7,6 +7,7 @@ package com.yourname.radaraddon.ai.ground.tac;
  * per platoon, held by the owner of the platoon (GV-5); pure, top-level class.
  */
 public final class GroundPlatoonNet {
+	public final GroundBounds bounds = new GroundBounds();
 	public static final int SLOTS = 16;
 	/** GV-21 P3: an own fix this fresh (ticks) is not overwritten by a mate's. */
 	public static final int OWN_FRESH = 20;
@@ -179,6 +180,7 @@ public final class GroundPlatoonNet {
 	}
 
 	public void clear() {
+		bounds.clear();
 		java.util.Arrays.fill(binding, null);
 		for (int i = 0; i < SLOTS; i++) seen[i] = Long.MIN_VALUE;
 		for (int i = 0; i < KILLS; i++) killedTick[i] = Long.MIN_VALUE;

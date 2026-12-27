@@ -31,7 +31,7 @@ final class FrontTank {
     long id, lease;
     GroundTankBuild build;
     GroundCoreBlockEntity core;
-    boolean fielded, lost, drill;
+    boolean fielded, lost, drill, patrol;
     FrontHull parked;
     final FrontService service=new FrontService();
     BlockPos goal,crossing,assembly,flankEnd;
@@ -60,6 +60,10 @@ final class FrontTank {
         t.putBoolean("home",home);t.putString("team",team);t.putBoolean("fielded",fielded);
         t.putDouble("carried80",service.loss()*FrontHull.MAX);
         service.save(t);
+        if (patrol && fielded) {
+            t.putDouble("patrolDebit",service.debit(id));
+            if (parked!=null) t.put("patrolParking",parked.save(slot));
+        }
         t.putLong("ship",build==null?id:GroundTankSpawner.shipId(build));
         if(goal!=null)t.putLong("approach",goal.asLong());
         if(flankEnd!=null)t.putLong("flank83",flankEnd.asLong());
@@ -73,6 +77,8 @@ final class FrontTank {
         var v=new FrontTank(t.getUUID("spawn"),t.getBoolean("home"),t.getUUID("owner"),t.getString("team"));
         if("n1000".equals(t.getString("armorModel")))v.model="n1000";
         v.service.load(t);
+        if (t.contains("patrolDebit")) v.service.rebind(t.getDouble("patrolDebit"));
+        if (t.contains("patrolParking")) v.parked=FrontHull.load(t.getCompound("patrolParking"));
         v.id=t.getLong("ship");v.fielded=t.getBoolean("fielded");v.restoring=v.fielded;
         if(t.contains("approach"))v.goal=BlockPos.of(t.getLong("approach"));
         if(v.goal!=null && t.contains("flank83"))v.flankEnd=BlockPos.of(t.getLong("flank83"));
@@ -94,7 +100,7 @@ final class FrontTank {
     // A missing loaded ship can be an unloaded section. Keep its slot until the global id is gone.
     private boolean detached(ServerLevel level){
         if(restoring && level.getGameTime()<bindUntil)return false;
-        return end(fielded && !restoring);
+        return end(fielded && !restoring && parked==null);
     }
     boolean finished(ServerLevel l,boolean wanted,UUID observer,String observerTeam,FrontHull pending){
         if(death>=0)return end(true);
@@ -103,7 +109,7 @@ final class FrontTank {
         boolean built=fielded;
         if(build!=null){
             if(!GroundTankSpawner.done(build)){
-                if(wanted && assembly!=null)AmmoChunkLeases.request(l,token,new ChunkPos(assembly),LeasePurpose.OBSERVATION,3);
+                if(!patrol && wanted && assembly!=null)AmmoChunkLeases.request(l,token,new ChunkPos(assembly),LeasePurpose.OBSERVATION,3);
                 return false;
             }
             assembly=null;
@@ -124,7 +130,7 @@ final class FrontTank {
             if(dormant!=null){
                 // A distant /clear must be able to finish even after a restart.
                 // Wake the hull for the normal token checks before releasing it.
-                if(wanted || drill || fielded){
+                if(!patrol && (wanted || drill || fielded)){
                     var pos=VsPhysics.worldPos(dormant);
                     if(CampaignIntel.inWorld(pos))
                         AmmoChunkLeases.request(l,token,new ChunkPos(BlockPos.containing(pos)),LeasePurpose.OBSERVATION,2);
@@ -158,24 +164,30 @@ final class FrontTank {
                     || !token.equals(tag.getUUID("SupportOrder"))))return end(fielded);
         }
         restoring=false;
-        if(!built || c==null || !wanted || home && !team.equals(observerTeam)){
+        if(!built || c==null || !wanted || patrol && parked!=null || home && !team.equals(observerTeam)){
             // Only park the exact healthy, identified hull relinquished by
             // its observer. Interrupted assembly and wrecks never mint a unit.
             // A different team's observer may replace the drop observer before touchdown.
             // Preserve this slot's hull and damage rather than ordering a second airlift.
-            if(fielded && built && c!=null){
+            if(fielded && built && c!=null && parked==null){
+                if (patrol) service.hit(GroundGuardCasualties.wear(l,id));
                 service.live(l,id,ship,true);
                 if(service.loss()>=1)lost=true;
                 else parked=FrontHull.park(this,ship);
             }
             FriendlyArmor.frontExit(this);
-            if(navigating && GroundNavGoto.frontOrder(id))GroundNavGoto.stop(id);
+            if((navigating || patrol) && GroundNavGoto.frontOrder(id))GroundNavGoto.stop(id);
             GroundGuardCombat.buildFinished(l,id,null,false);
+            if (patrol) {
+                // Leave the exact spawn token intact until TAOV acknowledges retirement.
+                com.yourname.radaraddon.munitions.AiCombatMass.discardExact(l,id);
+                return com.verr1.taov.unstable.AIServer.MANAGER.isInPool(id) || VsPhysics.shipById(l,id)==null;
+            }
             ship.setSlug("ai_"+id);
             TaovAiBridge.release(id);
             return true;
         }
-        if(!FriendlyArmor.frontIndex(l))return false;
+        FriendlyArmor.frontIndex(l); // Optional provider. The ground IFF index is independent.
         if(!fielded || home && !owner.equals(observer)){
             FriendlyArmor.frontExit(this);
             tag.putUUID("FrontSpawn",token);
@@ -190,9 +202,11 @@ final class FrontTank {
         if(!fielded && pending!=null)service.copy(pending.service);
         fielded=true;build=null;lease=l.getGameTime()+22;
         FriendlyArmor.frontEnter(l,this,c);
+        if (patrol) service.hit(GroundGuardCasualties.wear(l,id));
         service.live(l,id,ship,false);
         var pos=VsPhysics.worldPos(ship);
         if(!CampaignIntel.inWorld(pos))return false;
+        if (patrol) return false; // no front chunk leases or cross-trench destination
         BlockPos current=BlockPos.containing(pos);
         AmmoChunkLeases.request(l,token,new ChunkPos(current),LeasePurpose.OBSERVATION,3);
         // Keep the real objective for persistence. Only its next short leg is
@@ -278,7 +292,7 @@ final class FrontTank {
                     return false;
                 }
                 navigating=VsPhysics.wake(ship) && !VsPhysics.isStaticNow(ship)
-                        && pilot!=null && pilot.lastState()!=null && GroundNavGoto.startFront(l,id,x,z,5)==null;
+                        && pilot!=null && pilot.lastState()!=null && GroundNavGoto.startFront(l,id,x,z,14.5)==null;
             }else watch.reset();
         }
         return false;

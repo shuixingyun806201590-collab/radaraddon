@@ -43,6 +43,7 @@ public final class CumulusRenderer {
     private static CloudProgram march, resolve, composite;
     private static ClientLevel world;
     private static int noise, shape, vao, depthTarget, sceneDepth, width, height, halfWidth, halfHeight, frame, write;
+    private static final CloudDepthBlit DEPTH_BLIT = new CloudDepthBlit();
     private static int traceTarget, traceColor, traceMeta;
     private static boolean validHistory, failed, frameActive, cloudReady, effectsDepthReady, previousPrecipitation;
     private static double previousX, previousY, previousZ, previousPartialTick;
@@ -117,7 +118,12 @@ public final class CumulusRenderer {
         var mc = Minecraft.getInstance();
         if (world != mc.level || mc.level == null) { validHistory = false; return; }
         var main = mc.getMainRenderTarget();
-        if (main.width < 2 || main.height < 2) return;
+        // Clear-weather rays can still contribute fog, shade and water
+        // coverage. Only skip a non-visible framebuffer, never guess from rain.
+        if (main.width < 2 || main.height < 2 || main.viewWidth < 1 || main.viewHeight < 1) {
+            validHistory = cloudReady = effectsDepthReady = false;
+            return;
+        }
         var stage = event.getStage();
         if (stage == RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES && !cloudReady) {
             // Ground, cutouts and opaque entity batches have depth here. Glass sheets and
@@ -145,6 +151,12 @@ public final class CumulusRenderer {
             } catch (Exception error) {
                 failFrame(error);
             } finally { STATE.restore(); }
+            // Fabulous composites its own translucent target later. Keep smoke on the main target.
+            if (!cloudReady || Minecraft.useShaderTransparency()) SoldierSmokeRenderer.drawAfterFog();
+        } else if (stage == RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS
+                || stage == RenderLevelStageEvent.Stage.AFTER_PARTICLES) {
+            // Water must already be in the colour buffer behind depth-read-only smoke.
+            // The second event drains only if a chunk backend omitted the first one.
             SoldierSmokeRenderer.drawAfterFog();
         } else if (stage == RenderLevelStageEvent.Stage.AFTER_WEATHER && cloudReady) {
             // Deferred particles and lightning still need the final world depth.
@@ -442,22 +454,10 @@ public final class CumulusRenderer {
     private static void bindTexture(int unit, int type, int texture) {
         glActiveTexture(GL_TEXTURE0 + unit); glBindTexture(type, texture);
     }
-    /** A depth copy touches only the read framebuffer and unit-zero 2D binding.
-     * Avoid saving/restoring six texture units, samplers and all draw state twice per frame. */
+    // This snapshot must outlive opaque draws for water repair. Sampling the
+    // main depth while compositing back to its FBO would be a feedback loop.
     private static void copySceneDepth(int framebuffer) {
-        int oldRead = glGetInteger(GL_READ_FRAMEBUFFER_BINDING);
-        int oldActive = glGetInteger(GL_ACTIVE_TEXTURE);
-        glActiveTexture(GL_TEXTURE0);
-        int oldTexture = glGetInteger(GL_TEXTURE_BINDING_2D);
-        try {
-            glBindFramebuffer(GL_READ_FRAMEBUFFER, framebuffer);
-            glBindTexture(GL_TEXTURE_2D, sceneDepth);
-            glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, 0, 0, width, height);
-        } finally {
-            glBindFramebuffer(GL_READ_FRAMEBUFFER, oldRead);
-            glBindTexture(GL_TEXTURE_2D, oldTexture);
-            glActiveTexture(oldActive);
-        }
+        DEPTH_BLIT.copy(framebuffer, depthTarget, sceneDepth, width, height, UNPACK);
     }
     private static void createNoise() throws java.io.IOException {
         java.nio.FloatBuffer bytes = BufferUtils.createFloatBuffer(WeatherNoise.BYTE_COUNT);
@@ -563,6 +563,7 @@ public final class CumulusRenderer {
         if (traceColor != 0) glDeleteTextures(traceColor);
         if (traceMeta != 0) glDeleteTextures(traceMeta);
         traceTarget = traceColor = traceMeta = 0;
+        DEPTH_BLIT.reset();
         depthTarget = sceneDepth = width = height = halfWidth = halfHeight = 0;
     }
     public static void reload() {

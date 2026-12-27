@@ -25,6 +25,9 @@ import net.minecraftforge.fml.common.Mod;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -65,8 +68,23 @@ public final class StrikeZoneXaeroOverlay {
 	private static Field camZF;
 	private static Field scaleF;
 	private static Field screenScaleF;
-	private static Method dimDivM;
-	private static Object dimDivTarget;
+	private static MethodHandle dimDivM;
+	private static final class DimensionGetter extends ClassValue<java.util.Optional<MethodHandle>> {
+		private final String name;
+		DimensionGetter(String name){this.name=name;}
+		@Override protected java.util.Optional<MethodHandle> computeValue(Class<?> type) {
+			try {
+				return java.util.Optional.of(MethodHandles.publicLookup().unreflect(type.getMethod(name))
+						.asType(MethodType.methodType(Object.class,Object.class)));
+			} catch (ReflectiveOperationException | RuntimeException unavailable) {return java.util.Optional.empty();}
+		}
+		Object read(Object receiver) throws Throwable {
+			MethodHandle getter=get(receiver.getClass()).orElse(null);
+			return getter==null?null:(Object)getter.invokeExact(receiver);
+		}
+	}
+	private static final DimensionGetter FUTURE_DIM=new DimensionGetter("getFutureDimension");
+	private static final DimensionGetter DIM_KEY=new DimensionGetter("getDimId");
 	private static boolean guiTried;
 	private static Field rightMenuF, waypointMenuF, playersMenuF;
 	private static Screen legendScreen, captured;
@@ -457,12 +475,16 @@ public final class StrikeZoneXaeroOverlay {
 				int sy = (int) Math.round(h * 0.5 + (mz - camZ) * px);
 				int r = Math.max(8, (int) Math.round(Math.max(8.0, s.radius) * px));
 				if (sx + r < 0 || sy + r < 0 || sx - r > w || sy - r > h) continue;
-				if (r > 1800) r = 1800;
-				int fillR = Math.min(r - 2, 240);
-				if (fillR >= 4) RadioCopChrome.fillDisc(g, sx, sy, fillR, 0x28E02020);
-				int ring = Math.max(2, Math.min(8, r / 16));
-				RadioCopChrome.fillAnnulus(g, sx, sy, Math.max(1, r - ring), r, 0xE0E02020);
-				RadioCopChrome.fillDisc(g, sx, sy, Math.max(3, Math.min(10, r / 8)), 0xFFE04030);
+				final int radius = Math.min(1800,r);
+				r=radius;
+				// Thousands of scanline fills share one GUI batch. Flush before labels.
+				g.drawManaged(() -> {
+					int fillR = Math.min(radius - 2, 240);
+					if (fillR >= 4) RadioCopChrome.fillDisc(g, sx, sy, fillR, 0x28E02020);
+					int ring = Math.max(2, Math.min(8, radius / 16));
+					RadioCopChrome.fillAnnulus(g, sx, sy, Math.max(1, radius - ring), radius, 0xE0E02020);
+					RadioCopChrome.fillDisc(g, sx, sy, Math.max(3, Math.min(10, radius / 8)), 0xFFE04030);
+				});
 				String t = String.format("战区#%d  %.0f/%.0f", s.id, s.hp, s.maxHp);
 				if (CampaignClient.onCurrentMap(mc) && sx>=0 && sx<w && sy>=0 && sy<h) {
 					XaeroLabels.current().priority(g,font,t,sx,sy,Math.min(40,r+10));
@@ -519,8 +541,8 @@ public final class StrikeZoneXaeroOverlay {
 			if (mods == null) return;
 			Object mini = mods.getField("xaeroMinimap").get(null);
 			if (mini == null) return;
-			dimDivM = mini.getClass().getMethod("getDimDiv");
-			dimDivTarget = mini;
+			dimDivM = MethodHandles.publicLookup().unreflect(mini.getClass().getMethod("getDimDiv"))
+					.bindTo(mini).asType(MethodType.methodType(double.class));
 		} catch (Throwable ignored) {}
 	}
 
@@ -540,9 +562,9 @@ public final class StrikeZoneXaeroOverlay {
 
 	private static double readDimDiv() {
 		try {
-			if (dimDivM != null && dimDivTarget != null) {
-				Object o = dimDivM.invoke(dimDivTarget);
-				if (o instanceof Double d && d > 1.0e-6 && Double.isFinite(d)) return d;
+			if (dimDivM != null) {
+				double d = (double)dimDivM.invokeExact();
+				if (d > 1.0e-6 && Double.isFinite(d)) return d;
 			}
 		} catch (Throwable ignored) {}
 		return 1.0;
@@ -557,10 +579,9 @@ public final class StrikeZoneXaeroOverlay {
 
 	private static boolean mapIsOverworld(Screen screen) {
 		try {
-			Method m = screen.getClass().getMethod("getFutureDimension");
-			Object dim = m.invoke(screen);
+			Object dim = FUTURE_DIM.read(screen);
 			if (dim == null) return true;
-			Object key = dim.getClass().getMethod("getDimId").invoke(dim);
+			Object key = DIM_KEY.read(dim);
 			if (key instanceof ResourceKey<?> rk) {
 				ResourceLocation loc = rk.location();
 				return loc != null && loc.equals(Level.OVERWORLD.location());

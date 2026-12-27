@@ -54,10 +54,7 @@ public final class GroundDriver {
 	 * 航向偏 3° 不能修，20 m 漂 0.55 m，到点半径 0.5 m 进不去），刹车只留给发动机制动顶不住的情况。
 	 */
 	public static final double DOWNHILL_BRAKE_START = GroundDriver.RAMP + 0.3, DOWNHILL_BRAKE_SPAN = 1.2;
-	/**
-	 * 下坡刹车与转向隔拍交替（GV-INT）：刹着车的履带不驱动、没有差速，长下坡只刹不转航向会一路漂（真蓝图 51 t：发动机制动按设定加速度 2 m/s² 封顶，
-	 * 顶不住 15° 坡的 2.5 m/s²，必须刹车）。航向误差超过 {@link #PULSE_ERR} 时奇数拍刹车加倍（封顶 1）、偶数拍松刹只给差速，10 Hz 交替，平均制动力不变。
-	 */
+	/** Retained for existing driver benchmarks. Downhill braking now uses speed feedback. */
 	public static final double PULSE_ERR = Math.toRadians(1.0);
 	/** 侧倾告警（模型侧坡极限的比例）与告警时限速 m/s。 */
 	public static final double ROLL_WARN = 0.75, ROLL_SPEED = 2.0;
@@ -106,8 +103,7 @@ public final class GroundDriver {
 	private int attempts;
 	private double stuckX = Double.NaN, stuckZ = Double.NaN, stuckDist = Double.NaN;
 	private boolean stuckLatched;
-	/** 下坡刹车 / 转向交替的拍计数。 */
-	private boolean pulse;
+
 	/** GV-10 汽车：停车点在转弯圆里，正在反向挪出来（+1 前进 / −1 倒车；0 = 没有）。 */
 	private int circleDir;
 	// 脱困
@@ -219,13 +215,16 @@ public final class GroundDriver {
 					hDes = ahead > 0 ? bearing : GroundState.wrap(bearing + Math.PI);
 					vMax = Math.min(vMax, CREEP * 2.0);
 				}
-				if (dir < 0) vMax = Math.min(vMax, m.maxReverse());
 			}
-			double vStop = Math.sqrt(2.0 * STOP_DECEL_SHARE * m.brakeDecel() * Math.max(0.0, dist - ARRIVE_RADIUS * 0.5));
+			if (dir < 0) vMax = Math.min(vMax, m.maxReverse());
+			double slope = Math.max(0, -dir * Math.sin(s.pitch()));
+			double decel = Math.max(m.brakeDecel() * .35, m.brakeDecel() - 9.81 * slope);
+			double runway = dist - ARRIVE_RADIUS * .5 - Math.max(0, v0 - 3) * (BRAKE_LAG + .12);
+			double vStop = Math.sqrt(2 * (car ? STOP_DECEL_SHARE : .46) * decel * Math.max(0, runway));
 			vCmd = Math.min(vMax, Math.max(CREEP, vStop));
 		} else if (in.hasHeading()) {
 			hDes = in.heading();
-			vCmd = car && dir < 0 ? Math.min(vMax, m.maxReverse()) : vMax;
+			vCmd = dir < 0 ? Math.min(vMax, m.maxReverse()) : vMax;
 		} else if (in.hasCurvature()) {
 			// 曲率模式（GV-2 局部层的定义，PL-007 第 6 段）：偏航率 = 曲率 × max(|实际速度|, 1 m/s)，倒车不反号（两侧差速决定偏航，与行进方向无关）；
 			// 按实际速度而不是指令速度算，起步 / 减速时才不会按目标车速转过头
@@ -264,12 +263,12 @@ public final class GroundDriver {
 		if (!car && !Double.isNaN(hDes) && (pivoting ? Math.abs(err) > PIVOT_EXIT : Math.abs(err) > PIVOT_ENTER)) {
 			if (!pivoting) yawI = 0;
 			pivoting = true;
-			double rateMax = PIVOT_SHARE * m.pivotRate(0.0);
+			double rateMax = pivotLimit(s);
 			double w = clamp(K_HEADING * err, -rateMax, rateMax);
 			// 快对正时别甩过头：按剩余角度 √(2·α·err) 封顶（α 取原地角速度 / 0.5 s）
 			w = clamp(w, -Math.sqrt(2 * rateMax / 0.5 * Math.abs(err)), Math.sqrt(2 * rateMax / 0.5 * Math.abs(err)));
 			double pivotLimit=m==GroundModel.N1000 ? m.maxSpeed(3) : m.maxSpeed(1);
-            double d = clamp(trackDelta(w, s.yawRate(), dt), -pivotLimit, pivotLimit);  // 原地转向挂 1 档
+            double d = clamp(trackDelta(w, s.yawRate(), dt, rateMax), -pivotLimit, pivotLimit);  // 原地转向挂 1 档
 			stuckChecks(s, 0.0, w, dist, true, dt);
 			if (stuckNow()) return startEscape(s, in, dist, 1.0, err);
 			double mean = ramp(0.0, s);
@@ -280,14 +279,26 @@ public final class GroundDriver {
 
 		// ---- 行进 ----
 		double v = vCmd * Math.max(0.3, Math.cos(err));
+		if (dir < 0) v = Math.min(v, m.maxReverse());
 		double downhill = s.pitch() * dir;  // 行进方向朝下 < 0
+		if (!car) {
+			// Reserve grip for cross slopes and slip. Reduce entry speed before a tight turn.
+			double tilt = Math.max(Math.abs(s.pitch()), Math.abs(s.roll()));
+			double slopeCap = m.maxSpeed() - (m.maxSpeed() - DOWNHILL_SPEED)
+					* clamp((tilt - .06) / (downhill < 0 ? .13 : .24), 0, 1);
+			v = Math.min(v, slopeCap);
+			if (Math.abs(s.lateral()) > 1.5 || Math.abs(s.roll()) > .30) v = Math.min(v, DOWNHILL_SPEED);
+			double curvature = in.hasCurvature() ? Math.abs(in.curvature()) : Math.abs(Math.sin(err)) / 7;
+			if (curvature > .001) v = Math.min(v, Math.sqrt(m.lateralAccel / curvature));
+		}
 		if (steep && downhill < -STEEP) v = Math.min(v, DOWNHILL_SPEED);
 		double wMax = TURN_SHARE * m.pivotRate(Math.max(Math.abs(s.speed()), v));
+		if (!car) wMax = Math.min(wMax, m.lateralAccel / Math.max(1, Math.abs(s.speed())));
 		if (steep) wMax = Math.min(wMax, STEEP_YAW);
 		double w = Double.isNaN(omegaFF) ? K_HEADING * err : omegaFF;
 		w = clamp(w, -wMax, wMax);
 		double vSigned = dir * v;
-		double d = car ? 0.0 : trackDelta(w, s.yawRate(), dt);
+		double d = car ? 0.0 : trackDelta(w, s.yawRate(), dt, wMax);
 		double mean = ramp(vSigned, s);
         // Use the full tire response band at crawl speed without raising the cruise cap.
         if(m.heavyWheeled() && Math.abs(s.speed())<2 && Math.abs(vSigned)>Math.abs(s.speed())
@@ -311,14 +322,7 @@ public final class GroundDriver {
 		// 陡坡直下：超过下坡限速就刹（不等超出 BRAKE_START；重力一直在加速）
 		if (steep && downhill < -STEEP) {
 			double b = clamp((Math.abs(s.speed()) - v - DOWNHILL_BRAKE_START) / DOWNHILL_BRAKE_SPAN, 0, 1);
-			if (b >= BRAKE_MIN) {
-				brake = Math.max(brake, b);
-				if (!car && Math.abs(err) > PULSE_ERR && brake < 1.0) {
-					// 刹车与差速互斥：要修航向就隔拍松刹（平均制动力不变）
-					pulse = !pulse;
-					brake = pulse ? Math.min(1.0, 2.0 * brake) : 0.0;
-				}
-			}
+			if (b >= BRAKE_MIN) brake = Math.max(brake, b);
 		}
 		if (brake > 0 && !car) yawI = 0;  // 刹着车没有差速：积分不累积（松刹后不甩）
 		stuckChecks(s, vSigned, w, dist, false, dt);
@@ -346,6 +350,18 @@ public final class GroundDriver {
 	}
 
 	/** 两侧速度差的一半：偏航角速度指令 + 积分（补滑移）× 等效轮距 / 2。 */
+	private double pivotLimit(GroundState s) {
+		double limit = PIVOT_SHARE * m.pivotRate(0);
+		if (Math.abs(s.pitch()) > STEEP) limit = Math.min(limit, STEEP_YAW);
+		return Math.min(limit, m.lateralAccel / Math.max(1, Math.abs(s.speed())));
+	}
+
+	private double trackDelta(double w, double yawRate, double dt, double limit) {
+		double demand = clamp(yawCmd(w, yawRate, dt), -limit, limit);
+		yawI = demand - w;
+		return 0.5 * demand * m.effTrack;
+	}
+
 	private double trackDelta(double w, double yawRate, double dt) {
 		return 0.5 * yawCmd(w, yawRate, dt) * m.effTrack;
 	}
@@ -500,8 +516,8 @@ public final class GroundDriver {
 				escZ = s.z();
 				yawI = 0;
 			} else {
-				double rateMax = PIVOT_SHARE * m.pivotRate(0.0);
-				double d = clamp(trackDelta(clamp(K_HEADING * err, -rateMax, rateMax), s.yawRate(), dt), -m.maxSpeed(1), m.maxSpeed(1));
+				double rateMax = pivotLimit(s);
+				double d = clamp(trackDelta(clamp(K_HEADING * err, -rateMax, rateMax), s.yawRate(), dt, rateMax), -m.maxSpeed(1), m.maxSpeed(1));
 				double mean = ramp(0.0, s);
 				return out(mean + d, mean - d, brakeFor(0.0, s), ESCAPE, dist);
 			}

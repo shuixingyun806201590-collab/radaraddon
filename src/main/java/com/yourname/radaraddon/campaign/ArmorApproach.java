@@ -24,7 +24,7 @@ final class ArmorApproach {
     boolean engaged() { return target > 0; }
     Vec3 waypoint() { return waypoint; }
     boolean holding() { return holding; }
-    double speed() { return covered ? 3 : 5; }
+    double speed() { return covered ? 7 : 12; }
 
     private void clear() {
         target = nextProbe = nextOrder = 0;

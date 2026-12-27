@@ -488,6 +488,9 @@ public final class ContraptionRackAccess {
 			return;
 		}
 		Contraption c = ace.getContraption();
+		// CBC riders receive their own fireShot from TEL. Other Create structures use this bus.
+		if (!(c instanceof com.yourname.radaraddon.quad.MountedQuadContraption))
+			com.yourname.radaraddon.quad.QuadSalvo.trigger(sl, ace);
 		if (c == null || c.getBlocks() == null || c.anchor == null) {
 			return;
 		}

@@ -75,6 +75,11 @@ public class VS2ReflectionHelper {
     private static boolean directShipId;
     private static MethodHandle velocityGetter;
     private static Method m_getTransform;
+    private static final RenderTransformLookup RENDER_TRANSFORM = new RenderTransformLookup("getRenderTransform");
+    private static final RenderTransformLookup TRANSFORM = new RenderTransformLookup("getTransform");
+    private static final RenderTransformLookup SHIP_TO_WORLD = new RenderTransformLookup("getShipToWorld");
+    private static final RenderTransformLookup WORLD_TO_SHIP = new RenderTransformLookup("getWorldToShip");
+    private static final RenderTransformLookup WORLD_POSITION = new RenderTransformLookup("getPositionInWorld");
     private static Method m_getPositionInWorld;
     private static Method m_getWorldAABB;
     private static Method m_getAABB;
@@ -144,6 +149,11 @@ public class VS2ReflectionHelper {
         if (m_getTransform != null) {
             try {
                 Class<?> transformClass = m_getTransform.getReturnType();
+                RENDER_TRANSFORM.get(shipClass);
+                TRANSFORM.get(shipClass);
+                SHIP_TO_WORLD.get(transformClass);
+                WORLD_TO_SHIP.get(transformClass);
+                WORLD_POSITION.get(transformClass);
                 m_getPositionInWorld = safeGetMethod(transformClass, "getPositionInWorld");
             } catch (Exception e) {
                 agentDbgWarn("getPositionInWorld FAILED: " + e.getMessage());
@@ -1774,8 +1784,8 @@ public class VS2ReflectionHelper {
     public static Vec3 getTickPositionInWorld(Object ship) {
         if (!isVS2Present() || ship == null || m_getTransform == null || m_getPositionInWorld == null) return null;
         try {
-            Object transform = m_getTransform.invoke(ship);
-            Object vec = transform == null ? null : m_getPositionInWorld.invoke(transform);
+            Object transform = TRANSFORM.read(ship);
+            Object vec = transform == null ? null : WORLD_POSITION.read(transform);
             if (vec == null) return null;
             double x = vecCoord(vec, "x"), y = vecCoord(vec, "y"), z = vecCoord(vec, "z");
             return Double.isFinite(x) && Double.isFinite(y) && Double.isFinite(z) ? new Vec3(x, y, z) : null;
@@ -1789,10 +1799,10 @@ public class VS2ReflectionHelper {
         try {
             Object transform = resolveShipTransform(ship);
             if (transform == null && m_getTransform != null) {
-                transform = m_getTransform.invoke(ship);
+                transform = TRANSFORM.read(ship);
             }
             if (transform == null) return null;
-            Object vec = m_getPositionInWorld.invoke(transform);
+            Object vec = WORLD_POSITION.read(transform);
             if (vec == null) return null;
             double x = vecCoord(vec, "x");
             double y = vecCoord(vec, "y");
@@ -2218,11 +2228,6 @@ public class VS2ReflectionHelper {
         Method transformPosition;
         Method transform;
         Class<?> matrixClz;
-        Method getShipToWorld;
-        Class<?> shipToWorldClz;
-        Method getWorldToShip;
-        Class<?> worldToShipClz;
-
         void ensure(Object ctx) throws Exception {
             ClassLoader cl = ctx != null ? ctx.getClass().getClassLoader() : VS2ReflectionHelper.class.getClassLoader();
             if (cl == null) cl = VS2ReflectionHelper.class.getClassLoader();
@@ -2235,16 +2240,17 @@ public class VS2ReflectionHelper {
             transformPosition = null;
             transform = null;
             matrixClz = null;
-            getShipToWorld = null;
-            shipToWorldClz = null;
-            getWorldToShip = null;
-            worldToShipClz = null;
         }
 
         Vec3 transform(Object matrix, double x, double y, double z) throws Exception {
             // Matrix4d's vector overload delegates to this scalar overload. Other implementations may override it.
             if (matrix != null && matrix.getClass() == org.joml.Matrix4d.class) {
                 org.joml.Vector3d out = ((org.joml.Matrix4d) matrix).transformPosition(x, y, z, new org.joml.Vector3d());
+                return new Vec3(out.x, out.y, out.z);
+            }
+            if (matrix == null) return null;
+            if (matrix instanceof org.joml.Matrix4dc affine) {
+                org.joml.Vector3d out = affine.transformPosition(new org.joml.Vector3d(x,y,z), new org.joml.Vector3d());
                 return new Vec3(out.x, out.y, out.z);
             }
             ensure(matrix);
@@ -2518,23 +2524,13 @@ public class VS2ReflectionHelper {
         return transformDirectionToWorld(ship, shipyardDir.x, shipyardDir.y, shipyardDir.z);
     }
 
-    private static volatile Method TD_SHIP_TO_WORLD;
-    private static volatile Class<?> TD_TRANSFORM_CLASS;
-
     public static Vec3 transformDirectionToWorld(Object ship, double dx, double dy, double dz) {
         if (!isVS2Present() || ship == null || m_getTransform == null) return null;
         try {
             Object transform = resolveShipTransform(ship);
             if (transform == null) return null;
-            // Cached accessor + direct JOML call: the per-call getMethod lookups were 0.2% of the server thread
-            // (spark 10-21, AI surface sensing). Same matrix, same result.
-            Method getter = TD_SHIP_TO_WORLD;
-            if (getter == null || TD_TRANSFORM_CLASS != transform.getClass()) {
-                getter = transform.getClass().getMethod("getShipToWorld");
-                TD_SHIP_TO_WORLD = getter;
-                TD_TRANSFORM_CLASS = transform.getClass();
-            }
-            Object matrix = getter.invoke(transform);
+            Object matrix = SHIP_TO_WORLD.read(transform);
+            if (matrix == null) return null;
             if (matrix instanceof org.joml.Matrix4dc m4) {
                 org.joml.Vector3d out = m4.transformDirection(dx, dy, dz, new org.joml.Vector3d());
                 return new Vec3(out.x, out.y, out.z);
@@ -2566,12 +2562,8 @@ public class VS2ReflectionHelper {
     public static Vec3 worldPosToShipyard(Object ship, double worldX, double worldY, double worldZ) {
         if (!isVS2Present() || ship == null || m_getTransform == null) return null;
         try {
-            Object transform = m_getTransform.invoke(ship);
-            if (JOML.getWorldToShip == null || JOML.worldToShipClz != transform.getClass()) {
-                JOML.getWorldToShip = transform.getClass().getMethod("getWorldToShip");
-                JOML.worldToShipClz = transform.getClass();
-            }
-            Object matrix = JOML.getWorldToShip.invoke(transform);
+            Object transform = TRANSFORM.read(ship);
+            Object matrix = WORLD_TO_SHIP.read(transform);
             return JOML.transform(matrix, worldX, worldY, worldZ);
         } catch (Exception e) {
             return null;
@@ -2587,11 +2579,7 @@ public class VS2ReflectionHelper {
         try {
             Object transform = resolveShipTransform(ship);
             if (transform == null) return null;
-            if (JOML.getShipToWorld == null || JOML.shipToWorldClz != transform.getClass()) {
-                JOML.getShipToWorld = transform.getClass().getMethod("getShipToWorld");
-                JOML.shipToWorldClz = transform.getClass();
-            }
-            Object matrix = JOML.getShipToWorld.invoke(transform);
+            Object matrix = SHIP_TO_WORLD.read(transform);
             return JOML.transform(matrix, shipyardX, shipyardY, shipyardZ);
         } catch (Exception e) {
             agentDbg("shipyardPosToWorld failed: " + e.getMessage());
@@ -2599,25 +2587,33 @@ public class VS2ReflectionHelper {
         }
     }
 
-    /** 客户端优先 renderTransform，保证跟画面同步 */
-    private static final ClassValue<java.lang.reflect.Method> RENDER_TRANSFORM = new RenderTransformLookup();
-
-    public static Object resolveShipTransform(Object ship) {
-        if (ship == null) return null;
-        // Per ship class: VS hands out several ship classes, and a Method cached from the first one threw
-        // IllegalArgumentException (receiver check) on every call for the others (spark 2026-10-17).
+    /** Caller-owned result for hot visual paths. Resolve the live transform on every call.
+     * Never retain the supplied vector or share scratch state across ships or threads. */
+    static boolean renderPointToWorld(Object ship, double x, double y, double z, org.joml.Vector3d dest) {
+        if (dest == null || !isVS2Present() || ship == null || m_getTransform == null) return false;
         try {
-            java.lang.reflect.Method render = RENDER_TRANSFORM.get(ship.getClass());
-            if (render != null) {
-                Object t = render.invoke(ship);
-                if (t != null) return t;
+            Object transform = resolveShipTransform(ship);
+            if (transform == null) return false;
+            Object matrix = SHIP_TO_WORLD.read(transform);
+            if (matrix != null && matrix.getClass() == org.joml.Matrix4d.class) {
+                ((org.joml.Matrix4d) matrix).transformPosition(x, y, z, dest);
+                return true;
             }
-        } catch (Throwable ignored) {}
-        try {
-            return m_getTransform.invoke(ship);
+            // Preserve the vector overload for alternate JOML implementations.
+            Vec3 p = JOML.transform(matrix, x, y, z);
+            if (p == null) return false;
+            dest.set(p.x, p.y, p.z);
+            return true;
         } catch (Exception e) {
-            return null;
+            agentDbg("renderPointToWorld failed: " + e.getMessage());
+            return false;
         }
+    }
+
+    /** 客户端优先 renderTransform，保证跟画面同步 */
+    public static Object resolveShipTransform(Object ship) {
+        Object render = RENDER_TRANSFORM.read(ship);
+        return render != null ? render : TRANSFORM.read(ship);
     }
 
     /** 点到世界 AABB 的最短距离（在盒内为 0） */

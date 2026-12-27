@@ -25,6 +25,15 @@ public final class TurretDebrisSnapshot {
     private final double radius;
     private final CompoundTag encoded;
 
+    /** Local effects are optional. Never loosen packet/save validation or partially detach a rejected structure. */
+    static TurretDebrisSnapshot tryCapture(List<TurretDebrisPart> parts) {
+        try {
+            return new TurretDebrisSnapshot(parts);
+        } catch (IllegalArgumentException invalidGeometryOrSize) {
+            return null;
+        }
+    }
+
     public TurretDebrisSnapshot(List<TurretDebrisPart> parts) {
         this(parts, null);
     }
@@ -102,7 +111,7 @@ public final class TurretDebrisSnapshot {
             long expanded = 0;
             for (var cell : part.cells()) {
                 int size = cell.visual().sizeInBytes();
-                if (size > MAX_BYTES) throw new IllegalArgumentException("turret visual size");
+                if (size > MAX_BYTES) return false;
                 expanded += size;
             }
             if (expanded > MAX_EXPANDED) fits = false;

@@ -5,6 +5,7 @@ import com.yourname.radaraddon.campaign.FriendlyArmor;
 import net.minecraft.server.level.ServerLevel;
 import com.yourname.radaraddon.ai.ground.core.GroundCores;
 import com.yourname.radaraddon.vehicle.wheel.GroundDriveOverride;
+import com.yourname.radaraddon.ai.ground.guards.GroundGuardCombat;
 import com.yourname.radaraddon.vehicle.wheel.WheelBodyState;
 import com.yourname.radaraddon.vehicle.wheel.WheelVec;
 import com.yourname.radaraddon.vs2.VsPhysics;
@@ -124,7 +125,36 @@ public final class GroundPilots {
 		GroundState s = GroundState.of(b, fwd);
 		if (p.debug) p.intentTick = now;
 		double age = p.intent == null ? Double.POSITIVE_INFINITY : (now - p.intentTick) * 0.05;
-		GroundDriveOutput o = p.driver.step(s, p.intent, age, 0.05);
+		GroundDriveIntent maneuver = null;
+		if (level instanceof ServerLevel server && GroundGuardCombat.supports(driveModel)) {
+			var input = ind.groundDrive();
+			boolean manual = input != null && !input.ai() && input.fresh(now);
+			boolean relinquish = GroundGuardCombat.yieldDrive(server, sid, corePos, manual);
+			if (manual || relinquish) {
+				if (!manual && input != null && input.ai()) ind.setGroundDrive(null);
+				p.lastState = s;
+				p.driver.reset();
+				p.tactical = false;
+				return;
+			}
+			maneuver = GroundGuardCombat.drive(server, sid, corePos, s, p.model(), p.debug);
+		}
+		// Never post a transient maneuver into the persistent goto/convoy heartbeat.
+		if (p.tactical != (maneuver != null)) p.driver.reset();
+		p.tactical = maneuver != null;
+		GroundDriveIntent selected = p.tactical ? maneuver : p.intent;
+		if (selected != null && GroundGuardCombat.supports(driveModel) && selected.speed() != 0) {
+			double cap = p.model().cruiseLimit(b.mass(), selected.speed() < 0);
+			if (Math.abs(selected.speed()) > cap)
+				selected = new GroundDriveIntent(Math.copySign(cap,selected.speed()),selected.heading(),
+						selected.curvature(),selected.stopX(),selected.stopZ());
+		}
+		GroundDriveOutput o = p.driver.step(s, selected, p.tactical ? 0 : age, 0.05);
+		if (p.tactical && (p.driver.status() == GroundDriver.ESCAPE || p.driver.status() == GroundDriver.STUCK)) {
+			GroundGuardCombat.obstructed((ServerLevel) level, sid);
+			p.driver.reset();
+			o = p.driver.step(s, GroundDriveIntent.STOP, 0, .05);
+		}
 		if (level instanceof ServerLevel server && !p.debug) {
 			int side = FriendlyArmor.armorSide(server, sid);
 			if (side != 0) {

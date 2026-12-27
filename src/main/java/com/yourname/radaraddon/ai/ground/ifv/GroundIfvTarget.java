@@ -8,6 +8,12 @@ import net.minecraft.world.phys.Vec3;
  * A snapshot is not permission to shoot: {@link GroundIfvTargets#refresh} must succeed again before firing.
  */
 public record GroundIfvTarget(String key, UUID owner, long shipId, UUID entityUuid,
-        String providerId, String providerKey, Vec3 position, Vec3 velocity, double radius) {
+        String providerId, String providerKey, Vec3 position, Vec3 velocity, double radius, boolean armored) {
+    public GroundIfvTarget(String key, UUID owner, long shipId, UUID entityUuid, String providerId,
+            String providerKey, Vec3 position, Vec3 velocity, double radius) {
+        this(key, owner, shipId, entityUuid, providerId, providerKey, position, velocity, radius, false);
+    }
+
+    public boolean npc() { return shipId == 0 && entityUuid != null && !entityUuid.equals(owner); }
     public boolean fromProvider() { return providerId != null && !providerId.isEmpty(); }
 }

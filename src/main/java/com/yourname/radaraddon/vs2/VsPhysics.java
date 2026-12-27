@@ -131,6 +131,24 @@ public final class VsPhysics {
       return ships;
    }
 
+   /** Current dimension only. Return one extra count on overflow, never copy the saved-ship list.
+    * A rotating window keeps the expensive identity/velocity work bounded in busy areas. */
+   public static int loadedShipsIn(net.minecraft.server.level.ServerLevel level, AABB area, long[] out, int start) {
+      if (!isLiveLevel(level) || area == null || out.length == 0) return 0;
+      var dimension = org.valkyrienskies.mod.common.VSGameUtilsKt.getDimensionId(level);
+      int seen = 0, count = 0;
+      for (var ship : org.valkyrienskies.mod.common.VSGameUtilsKt.getShipObjectWorld(level).getLoadedShips()) {
+         if (!dimension.equals(ship.getChunkClaimDimension())) continue;
+         var b = ship.getWorldAABB();
+         if (b == null || b.maxX() < area.minX || b.minX() > area.maxX || b.maxY() < area.minY
+               || b.minY() > area.maxY || b.maxZ() < area.minZ || b.minZ() > area.maxZ) continue;
+         if (seen++ < start) continue;
+         if (count == out.length) return count + 1;
+         out[count++] = ship.getId();
+      }
+      return count;
+   }
+
    /** Shared VS spatial broadphase, copied because the helper's scratch view is reused. */
    public static List<Object> rayShips(Level level, Vec3 from, Vec3 to) {
       if (!isLiveLevel(level)) return Collections.emptyList();
@@ -415,6 +433,11 @@ public final class VsPhysics {
 
    public static Vec3 pointVelocity(Object ship, Vec3 worldPoint) {
       return ship == null ? Vec3.ZERO : VS2ReflectionHelper.getPointWorldVelocity(ship, worldPoint);
+   }
+
+   /** Client visuals only. The caller owns dest, whose contents are unspecified on failure. */
+   public static boolean renderPointToWorld(Object ship, Vec3 local, org.joml.Vector3d dest) {
+      return local != null && VS2ReflectionHelper.renderPointToWorld(ship, local.x, local.y, local.z, dest);
    }
 
    /** render=false uses the simulation transform on both sides of the conversion. */

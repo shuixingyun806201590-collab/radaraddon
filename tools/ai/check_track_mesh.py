@@ -5,7 +5,16 @@ root=Path(__file__).resolve().parents[2]
 java=root/'src/main/java/com/yourname/radaraddon/client/TrackRigidMesh.java'
 src=java.read_text('utf8')
 src='\n'.join(l for l in src.splitlines() if not l.startswith(('package ','import software','import com.')))
+cache=java.with_name("TrackPlateCache.java").read_text("utf8")
+src="import java.util.WeakHashMap;\n"+src+"\n"+'\n'.join(l for l in cache.splitlines() if not l.startswith(('package ','import ')))
 stub="""
+class TrackLoop {
+ int visits;
+ void links(double d,int n,double[] y,double[] z,double[] a,boolean il) {
+  visits++;
+  for(int i=0;i<n;i++){y[i]=d+i; z[i]=d-i; a[i]=il?1:0;}
+ }
+}
 record GeoVertex(Vector3f position,float texU,float texV){}
 record GeoQuad(GeoVertex[] vertices,Vector3f normal){}
 record GeoCube(GeoQuad[] quads,Vector3f pivot,Vector3f rot){}
@@ -32,7 +41,28 @@ class Check{
  static Vector3f vec(java.util.Scanner in){return new Vector3f(in.nextFloat(),in.nextFloat(),in.nextFloat());}
  public static void main(String[] args)throws Exception{
  var in=new java.util.Scanner(System.in).useLocale(java.util.Locale.ROOT);
- int visible=0,total=0,fast=0,unique=0;float error=0;
+ int visible=0,total=0,fast=0,unique=0,replayed=0;float error=0;
+ var leaders=new Object[]{new Object(),new Object(),new Object(),new Object(),new Object(),new Object()};
+ for(int tick=1;tick<=3;tick++) {
+  long prev=TrackPlateCache.admitted;
+  for(int i=0;i<6;i++) {
+   var c=TrackPlateCache.row(leaders[i],1+i/2,tick,128);
+   if((c!=null)!=(i/2<tick))throw new AssertionError("hull order");
+  }
+  if(TrackPlateCache.admitted-prev!=1)throw new AssertionError("multiple rebuilds");
+ }
+ if(TrackPlateCache.row(leaders[0],1,4,129)!=null) throw new AssertionError("oversize");
+ var row=TrackPlateCache.row(leaders[0],1,4,128);
+ var loop=new TrackLoop(); double[] y=new double[128],z=y.clone(),angle=y.clone();
+ for(int i=0;i<128;i++) {
+  double dist=i/2;
+  TrackPlateCache.layout(row,loop,dist,128,y,z,angle,false);
+  if(y[0]!=dist || z[1]!=dist-1 || angle[127]!=0)throw new AssertionError("stale layout");
+  y[0]=-3; z[1]=1111; angle[127]=1;
+ }
+ if(loop.visits!=64)throw new AssertionError("layout hit");
+ TrackPlateCache.layout(row,loop,63,128,y,z,angle,true);
+ if(angle[127]!=1)throw new AssertionError("interleave invalidation");
  while(in.hasNext()){
  String label=in.next();int count=in.nextInt();
  var cubes=new ArrayList<GeoCube>();
@@ -69,6 +99,19 @@ class Check{
   var mv = new Matrix4f().translation(0,0,-30).rotateXYZ(a*.21f,a*.48f,a*.91f);
   var eye = new Matrix4f(mv).invert().getTranslation(new Vector3f());
   var actual = new VertexConsumer();cached.draw(pose,actual,33,13,.2f,.3f,.4f,1,mv,projection);
+  if(label.endsWith("_link")) {
+   if(!row.prepare(pose,cached,mv,projection,0,-6,0) || row.hit(0,1,2,3) || !row.begin(0,1,2,3))
+     throw new AssertionError("capture");
+   var cap=new VertexConsumer();
+   row.finish(0,cached.capture(pose,cap,33,13,.2f,.3f,.4f,1,mv,projection,row.data(),row.offset(0)));
+   if(!row.prepare(pose,cached,mv,projection,0,-6,0) || !row.hit(0,1,2,3) || row.hit(0,1,2,3.0001f))
+     throw new AssertionError("link pose");
+   var replay=new VertexConsumer();
+   cached.replay(replay,33,13,.2f,.3f,.4f,1,row.data(),row.offset(0),row.faces(0));
+   if(actual.n!=replay.n)throw new AssertionError("changed count");
+   for(int j=0;j<actual.n;j++)if(!java.util.Arrays.equals(actual.data.get(j),replay.data.get(j)))throw new AssertionError("vertex replay");
+   replayed+=actual.n;
+  }
   int k=0;
   for(int i=0;i<opt.n;i+=4){
    float[] v=opt.data.get(i);
@@ -93,7 +136,24 @@ class Check{
  total+=ref.n;fast+=opt.n;unique+=u;
  }
  if(!(error<.00002f)||fast>=total||visible>=fast||visible==0)throw new AssertionError();
- System.out.println("PASS vertices="+total+" kept="+fast+" perspective="+visible+" transforms="+unique+" maxError="+error);
+ // With all three camera-space poses changing every frame, a continuously
+ // moving first hull must not starve the second and third ones.
+ int[] accepted=new int[3];
+ for(int tick=5;tick<65;tick++){
+  long prev=TrackPlateCache.admitted;
+  for(int j=0;j<6;j++){
+   var c=TrackPlateCache.row(leaders[j],1+j/2,tick,128);
+   if(c.begin(0,tick,2,3)) {
+    if(c.hit(0,tick,2,3))throw new AssertionError("in-flight replay");
+    c.finish(0,123);
+    accepted[j/2]++;
+   }
+  }
+  if(TrackPlateCache.admitted-prev!=1)throw new AssertionError("frame limit");
+ }
+ for(int n:accepted)if(n!=40)throw new AssertionError("starvation "+n);
+ if(replayed==0)throw new AssertionError("no link replay");
+ System.out.println("PASS replayed="+replayed+" vertices="+total+" kept="+fast+" perspective="+visible+" transforms="+unique+" maxError="+error);
  }}
 """
 import math
@@ -109,5 +169,5 @@ with tempfile.TemporaryDirectory() as t:
  f=Path(t)/'Check.java'
  f.write_text(src+stub,encoding='utf8')
  cp=sys.argv[1]
- subprocess.run(['javac','-cp',cp,str(f)],check=True)
+ subprocess.run(['javac','-encoding','UTF-8','-cp',cp,str(f)],check=True)
  subprocess.run(['java','-cp',cp+os.pathsep+t,'Check'],input='\n'.join(lines),text=True,check=True)

@@ -7,6 +7,7 @@ import com.yourname.radaraddon.vehicle.wheel.TrackDamage;
 import com.yourname.radaraddon.vehicle.wheel.TrackLoop;
 import com.yourname.radaraddon.vehicle.wheel.TrackPose;
 import com.yourname.radaraddon.vehicle.wheel.TrackUnwind;
+import com.yourname.radaraddon.vehicle.wheel.WheelHeightProbe;
 import com.yourname.radaraddon.vehicle.wheel.WheelLevelProbe;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.client.renderer.LevelRenderer;
@@ -53,7 +54,13 @@ public class TrackUnwindView {
 		if (u != null && (u.cells != n || u.count != count)) u = null;
 		double[] fr = be.unwindFrame(false);
 		if (fr == null) return;
-		WheelLevelProbe probe = new WheelLevelProbe(level);
+		var camera = net.minecraft.client.Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+		try (var probe = be.clientFloor(fr, camera.distanceToSqr(fr[0], fr[1], fr[2]) > 72 * 72)) {
+			advance(be, u, n, count, fr, probe);
+		}
+	}
+
+	private static void advance(TrackBlockEntity be, TrackUnwind u, int n, int count, double[] fr, WheelHeightProbe probe) {
 		if (u == null) {
 			// 已经在铺：按服务端同步来的整份状态建（中途进视距 / 区块重载也接得上，已铺的板、C 段与服务端同一份，铺完换成甩出的实体不跳）；
 			// 还在绕行 / 没同步来 → 从断口按画面行驶距离起铺（断的那一刻板不跳）
@@ -71,7 +78,7 @@ public class TrackUnwindView {
 				return;
 			}
 			u = new TrackUnwind(be.kind(), n, count);
-		u.follower(true);
+			u.follower(true);
 			TrackLoop lp = be.unwindLoop(u, true, 1f);
 			if (lp == null) return;
 			u.begin(lp, be.breakAtShown(), TrackPose.P0 + 16.0 * be.renderDistance(1f), fr, probe);
@@ -93,7 +100,7 @@ public class TrackUnwindView {
 	 * C R9：这一 tick 推进完按 tick 时的环带 / 排架摆一份整条链画面记下（{@link TrackUnwind#snapshot}）；渲染每帧在上一 tick 与这一 tick 的
 	 * 两份之间按 partialTick 逐块插值（{@link #layout}），不再每帧拿插值的输入现摆（那样滚落折线 20 Hz 一跳、铺下一块那一帧整段弹一下）。
 	 */
-	private static void snapshot(TrackUnwind u, TrackLoop lp, double[] fr, WheelLevelProbe probe) {
+	private static void snapshot(TrackUnwind u, TrackLoop lp, double[] fr, WheelHeightProbe probe) {
 		u.refloor(lp, fr, probe);
 		u.snapshot(lp, fr);
 	}
@@ -111,9 +118,10 @@ public class TrackUnwindView {
 		TrackUnwind u = be.unwind();
 		Level level = be.getLevel();
 		if (u == null || level == null || u.state() == TrackUnwind.NONE || be.rowState() != TrackDamage.BROKEN) return false;
-		TrackLoop lp = be.unwindLoop(u, true, partial);
-		double[] fr = be.unwindFrame(true);
-		if (lp == null || fr == null) return false;
+		boolean snapshot = u.hasRenderSnapshot();
+		TrackLoop lp = snapshot ? null : be.unwindLoop(u, true, partial);
+		double[] fr = snapshot ? null : be.unwindFrame(true);
+		if (!snapshot && (lp == null || fr == null)) return false;
 		int m = u.plates;
 		grow(m);
 		// 上一 tick → 这一 tick 的两份画面逐块插值（C R9）；还没记过（刚建）才按插值的输入现摆

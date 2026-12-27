@@ -11,5 +11,9 @@ final class GroundIfvTargetWorld {
     final Set<String> failed = new HashSet<>();
     final GroundIfvTargetRef[] scratch = new GroundIfvTargetRef[GroundIfvTargets.MAX_CANDIDATES];
     String[] order = new String[0];
+    final long[] hulls = new long[128];
+    final GroundIfvTargetRef[] checked = new GroundIfvTargetRef[GroundIfvTargets.MAX_PROVIDERS * GroundIfvTargets.MAX_CANDIDATES];
+    // Bounded cursors only, never cached ownership. A hash collision just advances the next scan.
+    final int[] hullCursor = new int[256], nextBucket = new int[256];
     int playerCursor;
 }

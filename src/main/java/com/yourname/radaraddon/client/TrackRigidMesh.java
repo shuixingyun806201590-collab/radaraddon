@@ -118,6 +118,14 @@ final class TrackRigidMesh {
 
     void draw(PoseStack.Pose pose, VertexConsumer out, int light, int overlay, float r, float g, float b, float a,
               Matrix4f modelView, Matrix4f projection) {
+        capture(pose, out, light, overlay, r, g, b, a, modelView, projection, null, 0);
+    }
+
+    int faces() { return normals.length; }
+
+    int capture(PoseStack.Pose pose, VertexConsumer out, int light, int overlay, float r,float g,float b,float a,
+                Matrix4f modelView, Matrix4f projection,float[] data,int at) {
+        int mask=0;
         Matrix4f matrix = pose.pose();
         Matrix3f rotation = pose.normal();
         boolean cull = a == 1f && findEye(matrix, modelView, projection);
@@ -128,9 +136,27 @@ final class TrackRigidMesh {
                 if (n.x*(eye.x-p.x) + n.y*(eye.y-p.y) + n.z*(eye.z-p.z) < -.001f) continue;
             }
             rotation.transform(normals[i], normal);
+            if(data!=null) {
+                mask |= 1 << i;
+                data[at++]=normal.x; data[at++]=normal.y; data[at++]=normal.z;
+            }
             for (int k = i*4; k < i*4+4; k++) {
                 Vector3f p = transformed[index[k]];
+                if(data!=null) { data[at++]=p.x; data[at++]=p.y; data[at++]=p.z; }
                 out.vertex(p.x,p.y,p.z,r,g,b,a,uv[k*2],uv[k*2+1],overlay,light,normal.x,normal.y,normal.z);
+            }
+        }
+        return mask;
+    }
+
+    void replay(VertexConsumer out,int light,int overlay,float r,float g,float b,float a,
+                float[] data,int at,int mask) {
+        while(mask!=0) {
+            int i=Integer.numberOfTrailingZeros(mask);
+            mask &= mask-1;
+            float nx=data[at++],ny=data[at++],nz=data[at++];
+            for(int k=i*8;k<i*8+8;k+=2) {
+                out.vertex(data[at++],data[at++],data[at++],r,g,b,a,uv[k],uv[k+1],overlay,light,nx,ny,nz);
             }
         }
     }

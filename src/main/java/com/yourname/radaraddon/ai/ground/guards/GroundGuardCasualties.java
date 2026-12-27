@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.ai.ground.guards;
 
+import com.verr1.taov.unstable.AIServer;
 import com.verr1.taov.blocks.ai_manager.AIManagerBlockEntity;
 import com.verr1.taov.foundation.data.battles.AIVehicleBlackboard;
 import com.verr1.taov.util.TaovAISpawningUtils;
@@ -60,12 +61,13 @@ public final class GroundGuardCasualties {
         if (!GroundGuardRules.supports(model) || !live(level)) return true;
         Object ship = VsPhysics.shipAt(level, core.getBlockPos());
         long id = VsPhysics.shipId(ship), now = level.getGameTime();
-        if (ship == null || id <= 0 || TaovAiBridge.pooled(id) || GroundTankSpawner.building(level, id))
+        if (ship == null || id <= 0 || (AIServer.MANAGER != null && AIServer.MANAGER.isInPool(id)) || GroundTankSpawner.building(level, id))
             return !core.getPersistentData().getBoolean(DEAD);
         Map<Long, GroundGuardLife> units = LIVE.computeIfAbsent(level, unused -> new HashMap<>());
         GroundGuardLife state = units.get(id);
         if (state == null || state.core != core || state.ship != ship || !state.model.equals(model) || now < state.seen) {
-            PENDING.removeIf(old -> old.level == level && old.shipId == id);
+            if (state != null && state.dead && PENDING.remove(state) && state.hullWreck != null)
+                state.hullWreck.discard();
             state = new GroundGuardLife(level, id, ship, core, model, now);
             units.put(id, state);
             if (core.getPersistentData().getBoolean(DEAD)) {
@@ -76,12 +78,7 @@ public final class GroundGuardCasualties {
         }
         state.seen = now;
         if (now >= state.nextParts) { state.nextParts = now + 20; parts(state); }
-        if (state.dead) {
-            if (state.manager != null && !state.manager.getPersistentData().getBoolean(DEAD)) {
-                state.manager.getPersistentData().putBoolean(DEAD, true); state.manager.setChanged();
-            }
-            zero(state.manager);
-        }
+        if (state.dead) markManager(state);
         return !state.dead;
     }
 
@@ -103,6 +100,8 @@ public final class GroundGuardCasualties {
         if (!(world instanceof ServerLevel level) || !live(level) || old == null || next == null
                 || old.getBlock() == next.getBlock() || !criticalBlock(old)) return;
         GroundGuardLife state = at(level, pos);
+        if (state != null && pos.equals(state.core.getBlockPos()) && (state.dead || eligible(state)))
+            state.coreDestroyed = true;
         if (!eligible(state)) return;
         if (coreBlock(old) || GroundGuardRules.cannon(state.model) && pos.equals(state.mount))
             die(state, coreBlock(old) ? "AI core destroyed" : "cannon mount destroyed");
@@ -118,8 +117,10 @@ public final class GroundGuardCasualties {
         if (!(initialMass > 1) || !Double.isFinite(mass) || !Double.isFinite(deadlineFraction)
                 || deadlineFraction < 0 || deadlineFraction >= 1) return;
         AiCombatMass.noteHpSpan(state.shipId, initialMass * (1 - deadlineFraction));
-        if (AiCombatMass.effectiveMass(state.shipId, mass) <= initialMass * deadlineFraction)
-            die(state, "HP zero");
+        double effective = AiCombatMass.effectiveMass(state.shipId, mass);
+        if (!Double.isFinite(effective)) return;
+        state.hp = Math.max(0, Math.min(1, (effective / initialMass - deadlineFraction) / (1 - deadlineFraction)));
+        if (state.hp <= 0) die(state, "HP zero");
     }
 
     /** Also catches TAOV's native NO_MASS path before native selfExplode or its delayed pool recycling. */
@@ -143,15 +144,35 @@ public final class GroundGuardCasualties {
     public static void coreUnloaded(Level level, BlockPos pos) {
         Map<Long, GroundGuardLife> units = LIVE.get(level);
         if (units == null) return;
-        units.values().removeIf(state -> state.core.getBlockPos().equals(pos));
+        units.values().removeIf(state -> !state.dead && state.core.getBlockPos().equals(pos));
         if (units.isEmpty()) LIVE.remove(level);
     }
 
     /** Actual AIPool.discard RETURN, before that same native ship identity can be issued as another template. */
     public static void forget(long shipId) {
-        for (Map<Long, GroundGuardLife> units : LIVE.values()) units.remove(shipId);
+        for (Map<Long, GroundGuardLife> units : LIVE.values()) {
+            var state = units.get(shipId);
+            if (state != null && (!state.dead || retired(state))) units.remove(shipId, state);
+        }
         LIVE.values().removeIf(Map::isEmpty);
-        PENDING.removeIf(state -> state.shipId == shipId);
+        PENDING.removeIf(state -> {
+            if (state.shipId != shipId || !retired(state)) return false;
+            state.cleanupDone = true;
+            return true;
+        });
+    }
+
+    /** Same span as the native health bar, including physical block loss as well as combat debits. */
+    public static double wear(ServerLevel level, long id) {
+        var state = find(level,id);
+        double debit = AiCombatMass.groundWear(id);
+        if (state == null || !Double.isFinite(state.hp)) return debit;
+        return Math.max(1 - state.hp, debit);
+    }
+
+    public static boolean wreck(ServerLevel level, long shipId) {
+        GroundGuardLife state = find(level, shipId);
+        return state != null && state.dead;
     }
 
     private static GroundGuardLife at(ServerLevel level, BlockPos pos) {
@@ -192,21 +213,20 @@ public final class GroundGuardCasualties {
         die(state, cause, null);
     }
     private static void die(GroundGuardLife state, String cause, Entity source) {
-        state.dead = true; state.deadAt = state.level.getGameTime();
+        state.dead = true; state.hp = 0; state.deadAt = state.level.getGameTime();
         // Persist and stop first: block-removal callbacks, the native crash hook and campaign death can all re-enter.
         state.core.getPersistentData().putBoolean(DEAD, true);
         com.yourname.radaraddon.campaign.FriendlyArmor.frontLoss(state.level,state.shipId,state.core);
         state.core.getPersistentData().putBoolean("GuardAttackDisabled", true);
         state.core.setGuardCombatBlocked(true);
         state.core.setChanged();
-        if (state.manager != null) { state.manager.getPersistentData().putBoolean(DEAD, true); state.manager.setChanged(); }
-        zero(state.manager);
+        markManager(state);
         park(state);
         PENDING.add(state);
         Vec3 center = state.mount == null ? VsPhysics.worldPos(state.ship)
                 : VsPhysics.pointToWorld(state.ship, Vec3.atCenterOf(state.mount).add(0, 1, 0), false);
         double mass = GroundTaovTurret.inertiaMass(state.ship);
-        if (Double.isFinite(mass) && mass > 0) AiCombatMass.sinkNow(state.level, state.shipId, mass);
+        if (Double.isFinite(mass) && mass > 0) AiCombatMass.sinkExact(state.level, state.shipId, mass);
         if("n1000".equals(state.model))state.mount=com.yourname.radaraddon.ai.ground.body.GiantTurret.primary(state.core.getBlockPos());
         boolean detached = GroundGuardRules.cannon(state.model) && state.mount != null
                 && com.yourname.radaraddon.ai.ground.debris.GroundTurretBlowoff.detach(state.level, state.shipId, state.mount);
@@ -237,6 +257,19 @@ public final class GroundGuardCasualties {
         Direction facing = block.hasProperty(HorizontalDirectionalBlock.FACING) ? block.getValue(HorizontalDirectionalBlock.FACING) : Direction.NORTH;
         GroundPilots.coreBroken(state.level, state.core.getBlockPos(), facing);
     }
+    private static void markManager(GroundGuardLife state) {
+        if (!state.dead || !state.core.getPersistentData().getBoolean(DEAD)) return;
+        AIManagerBlockEntity manager = state.manager;
+        if (manager == null || manager.isRemoved() || manager.getLevel() != state.level
+                || ExistingBlockEntities.get(state.level, manager.getBlockPos()) != manager
+                || VsPhysics.shipAt(state.level, manager.getBlockPos()) != state.ship) return;
+        if (!manager.getPersistentData().getBoolean(DEAD)) {
+            manager.getPersistentData().putBoolean(DEAD, true);
+            manager.setChanged();
+        }
+        zero(manager);
+    }
+
     private static void zero(AIManagerBlockEntity manager) {
         if (manager == null) return;
         manager.hpLeft = 0;
@@ -260,48 +293,95 @@ public final class GroundGuardCasualties {
             hit(level, event.getPos(), event.getEntity());
     }
     @SubscribeEvent public static void tickEnd(TickEvent.ServerTickEvent event) {
-        if (event.phase != TickEvent.Phase.END) return;
-        // Campaign deletion may unload cores while this runs; the pending list is separate from the live-core index.
-        for (GroundGuardLife state : new ArrayList<>(PENDING)) {
-            if (!live(state.level) || VsPhysics.loadedShipById(state.level, state.shipId) != state.ship
-                    || TaovAiBridge.pooled(state.shipId)) { PENDING.remove(state); continue; }
-            BlockEntity currentCore = ExistingBlockEntities.get(state.level, state.core.getBlockPos());
-            if (currentCore != null && currentCore != state.core) { PENDING.remove(state); continue; }
-            zero(state.manager);
+        if (event.phase != TickEvent.Phase.END || PENDING.isEmpty()) return;
+        // Native settlement and campaign callbacks can synchronously pool a different pending hull.
+        for (GroundGuardLife state : List.copyOf(PENDING)) {
+            if (!live(state.level) || state.cleanupDone) continue;
+            long now = state.level.getGameTime();
+            if (now < state.nextRetry) continue;
+            if (!original(state, now)) continue;
+            if (now >= state.nextParts && (state.manager == null || state.manager.isRemoved())) {
+                state.nextParts = now + 20;
+                parts(state);
+            }
+            markManager(state);
             if (!state.campaignSettled) {
                 state.campaignSettled = true;
                 CampaignUnit unit = CampaignSavedData.get(state.level).byShip(state.shipId);
                 if (unit != null && unit.alive() && ("radaraddon:n1000".equals(unit.blueprint) || "radaraddon:n54".equals(unit.blueprint) || "radaraddon:n90m".equals(unit.blueprint) || "radaraddon:z90m".equals(unit.blueprint)))
                     CampaignCombat.damage(state.level, unit, unit.hp, null);
             }
-            long age = state.level.getGameTime() - state.deadAt;
-            boolean copied=state.hullWreck!=null && !state.hullWreck.isRemoved();
-            if(copied && (VsPhysics.loadedShipById(state.level,state.shipId)!=state.ship || TaovAiBridge.pooled(state.shipId))){
-                PENDING.remove(state);
-                continue;
-            }
-            if (copied || age < 0 || age >= CLEANUP_TICKS) {
-                // The exact old hull must still own the dead core/manager. A repaired pool incarnation is not this wreck.
-                boolean tagged = state.core.getPersistentData().getBoolean(DEAD)
-                        && (state.manager == null || state.manager.getPersistentData().getBoolean(DEAD));
-                if(copied){
-                    var current=ExistingBlockEntities.get(state.level,state.core.getBlockPos());
-                    if(!tagged || (current!=null && current!=state.core) || AiCombatMass.canonical(state.level,state.shipId)!=state.shipId){
-                        state.hullWreck.discard();
-                        PENDING.remove(state);
-                        continue;
-                    }
-                    if(!AiCombatMass.discardAi(state.level,state.shipId)){
-                        state.hullWreck.discard();
-                        state.hullWreck=null;
-                        RadarAddonMod.LOGGER.warn("[debris] hull {} retirement failed, reverted duplicate",state.shipId);
-                        continue;
-                    }
-                    state.cleanupDone=true;
-                }else if (tagged && !state.cleanupDone) { state.cleanupDone = true; AiCombatMass.discardAi(state.level, state.shipId); }
-                PENDING.remove(state);
+            boolean copied = state.hullWreck != null && !state.hullWreck.isRemoved();
+            if (!copied && now >= state.deadAt && now - state.deadAt < CLEANUP_TICKS) continue;
+            if (!original(state, now)) continue;
+            long id = state.shipId;
+            long canonical = AiCombatMass.canonical(state.level, id);
+            // A detached turret can change the group root. Never follow that remap for deletion.
+            boolean accepted = canonical == id ? AiCombatMass.discardAi(state.level, id)
+                    : AiCombatMass.discardExact(state.level, id);
+            if (state.cleanupDone || retired(state)) {
+                finish(state);
+            } else {
+                retry(state, now, (accepted ? "TAOV retirement unconfirmed" : "discardAi returned false")
+                        + (canonical == id ? "" : ", canonical=" + canonical));
             }
         }
+    }
+
+    private static boolean retired(GroundGuardLife state) {
+        return AIServer.MANAGER != null && AIServer.MANAGER.isInPool(state.shipId)
+                || VsPhysics.loadedShipById(state.level, state.shipId) == null
+                && VsPhysics.shipById(state.level, state.shipId) == null;
+    }
+
+    private static void finish(GroundGuardLife state) {
+        state.cleanupDone = true;
+        PENDING.remove(state);
+        var units = LIVE.get(state.level);
+        if (units != null) units.remove(state.shipId, state);
+    }
+
+    private static boolean original(GroundGuardLife state, long now) {
+        if (state.cleanupDone) return false;
+        if (retired(state)) { finish(state); return false; }
+        var level = state.level;
+        var pos = state.core.getBlockPos();
+        Object ship = VsPhysics.loadedShipById(level, state.shipId);
+        if (ship == null || !level.hasChunkAt(pos)) {
+            state.nextRetry = now + 20; // Unloaded does not mean deleted.
+            return false;
+        }
+        BlockEntity current = ExistingBlockEntities.get(level, pos);
+        if (ship != state.ship || find(level, state.shipId) != state || !state.dead
+                || !state.core.getPersistentData().getBoolean(DEAD)
+                || current != null && current != state.core || GroundTankSpawner.building(level, state.shipId)) {
+            // A different deployment owns this id. Never apply the old death tag to its manager.
+            if (state.hullWreck != null) state.hullWreck.discard();
+            RadarAddonMod.LOGGER.warn("[GuardCasualty] shipId={} deployment or death tag changed, cancelled stale cleanup",state.shipId);
+            finish(state);
+            return false;
+        }
+        if (current == null && !state.coreDestroyed || ShipYardCaptureGuard.isActive()
+                || CampaignBodies.isRetiring(state.shipId)) {
+            retry(state, now, current == null ? "core identity unavailable" : "capture/retirement in progress");
+            return false;
+        }
+        return true;
+    }
+
+    private static void retry(GroundGuardLife state, long now, String reason) {
+        if (state.hullWreck != null) {
+            state.hullWreck.discard();
+            state.hullWreck = null;
+        }
+        int attempt = ++state.failures;
+        // A forced VS delete bypasses TAOV and can corrupt a pool lease. Back off instead.
+        state.nextRetry = now + (attempt < 8 ? 20 : 200);
+        if (attempt < 8)
+            RadarAddonMod.LOGGER.warn("[GuardCasualty] shipId={} retry={} reason={}", state.shipId, attempt, reason);
+        else if (attempt == 8 || attempt % 30 == 0)
+            RadarAddonMod.LOGGER.error("[GuardCasualty] shipId={} retries={} reason={}, retaining guarded slow retry",
+                    state.shipId, attempt, reason);
     }
     @SubscribeEvent public static void unloaded(LevelEvent.Unload event) {
         if (event.getLevel() instanceof ServerLevel level) {

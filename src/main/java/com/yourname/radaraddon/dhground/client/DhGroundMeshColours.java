@@ -416,17 +416,11 @@ public final class DhGroundMeshColours {
 	 */
 	static void put(DhGroundTile t, int[] px, boolean sharp, java.util.function.LongPredicate had) {
 		lastFlushBytes = 0;
-		int size = size();
-		// (made anew when slots were switched: the texture's side is another then)
-		if (TEXTURES[t.tier] != null && (TEXTURES[t.tier].getPixels() == null || TEXTURES[t.tier].getPixels().getWidth() != size)) {
-			SHARP[t.tier] = null;
-			TEXTURES[t.tier].close();
-			TEXTURES[t.tier] = null;
-			if (WATER[t.tier] != null) WATER[t.tier].close();
-			WATER[t.tier] = null;
-		}
-		if (TEXTURES[t.tier] == null) TEXTURES[t.tier] = new DynamicTexture(size, size, false);
-		if (WATER[t.tier] == null) WATER[t.tier] = new DynamicTexture(size, size, false);
+		// The queue prepares planes on separate frames. Direct test and repair callers
+		// also require a complete pair on return.
+		if (!ready(t.tier) && !prepareOne(t.tier)) prepareOne(t.tier);
+		STATS[13]++;
+		long fill = System.nanoTime();
 		NativeImage img = TEXTURES[t.tier].getPixels(), wimg = WATER[t.tier].getPixels();
 		if (img == null || wimg == null) return;
 		int side = DhGroundColours.SIDE, x0, z0;
@@ -466,80 +460,160 @@ public final class DhGroundMeshColours {
 			dirty(t.tier, 1, x0, z0, side, side);
 		}
 		BLUR[t.tier] = !sharp || (slots() && DhGroundConfig.meshVisualUpgrade());
+		STATS[17] += System.nanoTime() - fill;
 		// (meshBatchUpload off: at once, as before)
 		if (!com.yourname.radaraddon.dhground.DhGroundConfig.meshBatchUpload()) lastFlushBytes = flush();
 	}
 
-	/**
-	 * Candidate blocker A (AIRC 11-25, batched upload): texels written by put() since the last flush, a tier and texture (0 ground,
-	 * 1 water): per row of blocks (z / the block's pitch) boxes {x0, z0, x1, z1}, one box for those at most GAP texels apart
-	 * along the row (a slot's neighbours may be anywhere in the texture: one box a row sent 9 times the bytes). Render thread.
-	 */
-	@SuppressWarnings("unchecked")
-	private static final java.util.Map<Integer, java.util.List<int[]>>[] DIRTY = new java.util.Map[2 * DhGroundTile.TIERS];
+	/** Render-thread counters for this upload pass, no per-frame objects.
+	 * 0 queue ns (includes creation), 1 flush ns, 2 atlas creation ns, 3 image upload ns,
+	 * 4 calls, 5 bytes, 6 slowest call ns, 7 tier, 8 plane (0 ground, 1 water), 9 width, 10 height,
+	 * 11 largest call bytes, 12 tile allowance, 13 written tiles, 14/15 created tier/plane,
+	 * 16 bind ns, 17 CPU fill and borders ns. Non-batched puts include flush in queue time. */
+	private static final long[] STATS = new long[18];
+	private static long costPerTile;
+
+	public static void uploadStats(long[] dst) {
+		System.arraycopy(STATS, 0, dst, 0, Math.min(dst.length, STATS.length));
+	}
+
+	static void beginUploads(long budget) {
+		// Normal and truth lanes share admission. Keep room for both; once started,
+		// the tile, water and every affected seam must be visible together.
+		long n = STATS[13];
+		if (n > 0) {
+			long sample = Math.min(1_500_000L, (STATS[1] + STATS[17]) / n);
+			costPerTile = Math.max(sample, (7 * costPerTile + sample) / 8);
+		}
+		java.util.Arrays.fill(STATS, 0);
+		STATS[7] = STATS[8] = STATS[14] = STATS[15] = -1;
+		STATS[12] = Math.max(2, Math.min(8, budget / Math.max(50_000L, costPerTile)));
+	}
+
+	static boolean canPut() { return STATS[13] < STATS[12]; }
+	static void queueTime(long ns) { STATS[0] += ns; }
+
+	/** Split cold allocation across frames. Tile remains queued with no atlas slot
+	 * or HAVE entry until both textures exist. */
+	static boolean prepareOne(int tier) {
+		int side = size();
+		if ((TEXTURES[tier] != null && !valid(TEXTURES[tier], side))
+				|| (WATER[tier] != null && !valid(WATER[tier], side))) {
+			SHARP[tier] = null;
+			if (TEXTURES[tier] != null) TEXTURES[tier].close();
+			if (WATER[tier] != null) WATER[tier].close();
+			TEXTURES[tier] = WATER[tier] = null;
+			discard(tier * 2);
+			discard(tier * 2 + 1);
+		}
+		if (TEXTURES[tier] != null && WATER[tier] != null) return true;
+		boolean ground = TEXTURES[tier] == null;
+		long start = System.nanoTime();
+		(ground ? TEXTURES : WATER)[tier] = new DynamicTexture(side, side, false);
+		STATS[2] += System.nanoTime() - start;
+		STATS[14] = tier;
+		STATS[15] = ground ? 0 : 1;
+		SHARP[tier] = null;
+		return TEXTURES[tier] != null && WATER[tier] != null;
+	}
+
+	// 32 x 32 slots per plane. All dirty rectangles (including exchanged borders)
+	// lie inside a single slot. Pack four local coordinates in one integer.
+	private static final int[] CELLS = new int[2 * DhGroundTile.TIERS * PER * PER];
+	private static final int[] ROWS = new int[2 * DhGroundTile.TIERS * PER];
+	private static final int[] PLANES = new int[2 * DhGroundTile.TIERS];
 	private static final boolean[] BLUR = new boolean[DhGroundTile.TIERS];
-	private static final int GAP = 2 * PITCH;
-	/** Uploads and bytes flush() sent, since the reset (status). */
 	static long flushes, flushUploads, flushBytes;
-	/** Bytes the last put() sent itself (meshBatchUpload off), for the frame's count. */
 	static long lastFlushBytes;
 
 	private static void dirty(int tier, int tex, int x, int z, int w, int h) {
-		int k = tier * 2 + tex;
-		if (DIRTY[k] == null) DIRTY[k] = new java.util.HashMap<>();
-		java.util.List<int[]> row = DIRTY[k].computeIfAbsent(Math.floorDiv(z, slots() ? PITCH : DhGroundColours.SIDE), b -> new java.util.ArrayList<>());
-		int[] r = {x, z, x + w, z + h};
-		// (taken into every box it comes within GAP of, those boxes into one)
-		for (int i = row.size() - 1; i >= 0; i--) {
-			int[] q = row.get(i);
-			if (q[0] - GAP <= r[2] && r[0] <= q[2] + GAP) {
-				r[0] = Math.min(r[0], q[0]);
-				r[1] = Math.min(r[1], q[1]);
-				r[2] = Math.max(r[2], q[2]);
-				r[3] = Math.max(r[3], q[3]);
-				row.remove(i);
-			}
+		int pitch = slots() ? PITCH : DhGroundColours.SIDE;
+		int k = tier * 2 + tex, col = x / pitch, row = z / pitch;
+		int line = k * PER + row, index = line * PER + col;
+		int a = x % pitch, b = z % pitch, c = a + w, d = b + h;
+		if ((ROWS[line] & (1 << col)) != 0) {
+			int old = CELLS[index];
+			a = Math.min(a, old & 255); b = Math.min(b, old >>> 8 & 255);
+			c = Math.max(c, old >>> 16 & 255); d = Math.max(d, old >>> 24);
 		}
-		row.add(r);
+		CELLS[index] = a | b << 8 | c << 16 | d << 24;
+		ROWS[line] |= 1 << col;
+		PLANES[k] |= 1 << row;
 	}
 
-	/** Is anything put and not yet uploaded? */
 	static boolean dirty() {
-		for (java.util.Map<Integer, java.util.List<int[]>> m : DIRTY) if (m != null && !m.isEmpty()) return true;
+		for (int mask : PLANES) if (mask != 0) return true;
 		return false;
 	}
 
-	/**
-	 * What put() wrote since the last flush to the GPU: one upload a box (dirty(): a row's blocks and strips near each other;
-	 * what lies between them is the image's own, unchanged, so sending it again is harmless). Bytes sent. Render thread.
-	 */
+	private static void discard(int k) {
+		for (int lines = PLANES[k]; lines != 0; lines &= lines - 1)
+			ROWS[k * PER + Integer.numberOfTrailingZeros(lines)] = 0;
+		PLANES[k] = 0;
+	}
+
+	/** NativeImage is the persistent staging image. Cap each call at three
+	 * full blocks (15552 bytes); narrow border strips can share a longer run.
+	 * Defer whole tiles before writing to keep ground, water and seams atomic. */
 	static long flush() {
-		long bytes = 0;
-		for (int tier = 0; tier < DhGroundTile.TIERS; tier++) {
-			for (int tex = 0; tex < 2; tex++) {
-				java.util.Map<Integer, java.util.List<int[]>> m = DIRTY[tier * 2 + tex];
-				if (m == null || m.isEmpty()) continue;
-				DynamicTexture dt = tex == 0 ? TEXTURES[tier] : WATER[tier];
-				NativeImage img = dt == null ? null : dt.getPixels();
-				if (img != null) {
-					// Upload may mutate filtering before throwing; invalidate first.
-					SHARP[tier] = null;
-					dt.bind();
-					int side = img.getWidth(), high = img.getHeight();
-					for (java.util.List<int[]> row : m.values()) for (int[] r : row) {
-						int x0 = Math.max(0, r[0]), z0 = Math.max(0, r[1]), x1 = Math.min(side, r[2]), z1 = Math.min(high, r[3]);
-						if (x1 <= x0 || z1 <= z0) continue;
-						img.upload(0, x0, z0, x0, z0, x1 - x0, z1 - z0, BLUR[tier], false, false, false);
-						bytes += 4L * (x1 - x0) * (z1 - z0);
-						flushUploads++;
+		if (!dirty()) return 0;
+		long started = System.nanoTime(), bytes = 0;
+		int pitch = slots() ? PITCH : DhGroundColours.SIDE;
+		for (int k = 0; k < PLANES.length; k++) {
+			if (PLANES[k] == 0) continue;
+			int tier = k / 2, tex = k & 1;
+			DynamicTexture dt = tex == 0 ? TEXTURES[tier] : WATER[tier];
+			NativeImage img = dt == null ? null : dt.getPixels();
+			if (img == null) continue;
+			SHARP[tier] = null;
+			long bind = System.nanoTime();
+			dt.bind();
+			STATS[16] += System.nanoTime() - bind;
+			for (int lines = PLANES[k]; lines != 0; lines &= lines - 1) {
+				int row = Integer.numberOfTrailingZeros(lines);
+				int line = k * PER + row, origin = row * pitch;
+				for (int bits = ROWS[line]; bits != 0; ) {
+					int col = Integer.numberOfTrailingZeros(bits);
+					int r = CELLS[line * PER + col];
+					int x = col * pitch + (r & 255), y = origin + (r >>> 8 & 255);
+					int x1 = col * pitch + (r >>> 16 & 255), y1 = origin + (r >>> 24);
+					bits &= bits - 1;
+					while (bits != 0) {
+						int next = Integer.numberOfTrailingZeros(bits);
+						int q = CELLS[line * PER + next];
+						if (next * pitch + (q & 255) - x1 > 2 * pitch) break;
+						int right = next * pitch + (q >>> 16 & 255);
+						int top = Math.min(y, origin + (q >>> 8 & 255));
+						int bottom = Math.max(y1, origin + (q >>> 24));
+						if ((right - x) * (bottom - top) > 3 * PITCH * PITCH) break;
+						x1 = right;
+						y = top;
+						y1 = bottom;
+						bits &= bits - 1;
 					}
-					// Only acknowledge writes after all boxes for this texture succeeded.
-					m.clear();
+					int w = x1 - x, h = y1 - y;
+					long before = System.nanoTime();
+					img.upload(0, x, y, x, y, w, h, BLUR[tier], false, false, false);
+					long elapsed = System.nanoTime() - before;
+					int count = 4 * w * h;
+					bytes += count;
+					flushUploads++;
+					STATS[3] += elapsed;
+					STATS[4]++;
+					STATS[5] += count;
+					STATS[11] = Math.max(STATS[11], count);
+					if (elapsed > STATS[6]) {
+						STATS[6] = elapsed; STATS[7] = tier; STATS[8] = tex;
+						STATS[9] = w; STATS[10] = h;
+					}
 				}
 			}
+			// Keep the plane dirty on an exception for an idempotent retry.
+			discard(k);
 		}
 		if (bytes > 0) flushes++;
 		flushBytes += bytes;
+		STATS[1] += System.nanoTime() - started;
 		return bytes;
 	}
 
@@ -656,7 +730,9 @@ public final class DhGroundMeshColours {
 	static void clear() {
 		overwrites = slotsFull = 0;
 		lastFlushBytes = 0;
-		for (java.util.Map<Integer, java.util.List<int[]>> m : DIRTY) if (m != null) m.clear();
+		for (int k = 0; k < PLANES.length; k++) discard(k);
+		costPerTile = 0;
+		java.util.Arrays.fill(STATS, 0);
 		SLOT.clear();
 		java.util.Arrays.fill(SHARP, null);
 		java.util.Arrays.fill(FREE_SLOTS, null);

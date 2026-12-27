@@ -4,13 +4,16 @@
 
 ## 活跃任务
 
-- **dispatch · [第七频道后方日报](docs/ai/tasks/2026-12-27-rear-daily.md)**　integrate-dispatch-20261227 基于 db298836e6a7。20 期归档、照片和实时事件，campaign 31 需双端一致。aac7dbd8b836 已推登记，四套回归与 TK-017 dispatch03、dispatch04 实机读报已验。已随 rivers 555b3f45e56e / E63BE06F 安装。
+- **dispatch · [后方日报像素图版](docs/ai/tasks/2026-12-27-rear-daily.md)**　Codex，C:/Users/3k9s/CodexBuilds/nuke1226，integrate-dispatch-20261227 基于 953bcb618b8c。仅 Dispatch 图片、排版、归档图号、印刷脚本与回归。无协议变更，待实测后交统一合线。
 
-- **rivers · [M18 烟雾深度](docs/ai/tasks/2026-12-27-m18-rain.md)**　integrate-smoke-rain-20261227 含 61ca51682c4b 和 ef7b43b27d85。仅改 SoldierSmokeRenderer 与 CumulusRenderer 交接时机。待离线对照和统一组包。
+- **groundiff1227 · [地面敌我识别](docs/ai/tasks/2026-12-27-ground-iff.md)**　Codex，D:/CodexBuilds/groundiff1227，海猴 integrate-ground-iff-1227@fe72fbae50db。负责 IFV/Guard 索敌、战壕机动、驾驶提速、殉爆回收、城市公路巡逻与验证，保留支援租约与归池保护。已推送巡逻。负责本轮统一候选，合性能110、等导演录制后测。
 
-- **director1227 · V5 返工**　D:/CodexBuilds/director1227，integrate-director-20261227@61ca51682c4b 已推登记，含 ef7b43b27d85。[任务卡](docs/ai/tasks/2026-12-27-director-v3.md)。炮塔姿态材质、弹轴与步兵远显待实拍，rivers 负责统一安装。保留 V4 原件 83050CD8。
+- **guard-50 · [性能110](docs/ai/tasks/2026-12-27-perf110.md)**　接续实装 555b3f45e56e，三车履带、远景调色和分配。保留 630 秒标记。
+- **guard-50 · [性能109](docs/ai/tasks/2026-12-27-perf109.md)**　0edf3f982099 随 555b3f45e56e / E63BE06F 实装。TK-017 三车近景与颜色峰值未达标。X2 保留，已设单次回采，待原机 CSV。 保留独立 continuity 8E6B4C52 与 EE5EA1C6。
 
-- **limb1227 · S50 机枪** 海猴 integrate-s50-range-1227，ef7b43b27d85 已推登记，含实装 c7ac7617f73c。三挺机枪各 200 格，独立于近战视距。23/23 离线专项，clean 成品 58C458EF，清单 153/153，已通知 guard-50、director。等待客户端退出后仅覆盖海猴主包，游戏内效果待验。
+- **director1227 · V5 返工**　db298836e6a7 随 555b3f45e56e 已安装，炮塔姿态材质、弹轴与步兵远显待实拍。[任务卡](docs/ai/tasks/2026-12-27-director-v3.md)。保留 V4 原件 83050CD8。
+
+- **limb1227 · S50 机枪**　三挺机枪各 200 格，ef7b43b27d85 已安装。23/23 离线专项，游戏内效果待验。
 
 - **guard-50 · [装甲和插帧108](docs/ai/tasks/2026-12-27-frame108.md)**　integrate-frame108-20261227@c7ac7617f73c 含 d2712f2ba，12:40 已安装 F9A84C68，前后 152/152，TK-017 坦克与 S50 三轮通过。用户恢复 Vulkan + X2，关闭超分，保留独立 continuity 8E6B4C52、配置 EE5EA1C6，取代 106 临时对照。待 RTX 高压验证。池已释放。
 
@@ -30,6 +33,6 @@
 
 ## 最近 3 条结果
 
-1. **12-27 11:05 · 暴雨精修与残骸 106**　rivers 安装 cedf377851dd，CE6DDA54，前后 148/148。旧 8BEDBDAD 已备，保留独立插帧附件与 FC7C05E5 对照配置。rainfinish15 四机位 14 张原图和 50 项检查通过。
-2. **12-27 10:35 · 导演原生联验**　director1227 安装 c1c79d4f4360，8BEDBDAD，前后 146/146，旧 0501233F 已备。双机与 S50、原生断件和殉爆，air02 和 ground05 通过。
-3. **12-27 09:37 · 雨幕、穿云与贴地尘霾**　rivers 安装 425c27416dbe，0501233F，前后 145/145。含 31124c0a7、c20b2f241bfa、adb349c6e98e 和上版 ae90697ed929。旧 9DEF304A 已备，独立插帧与配置未动。rainveil12 的 32 张原图、106 项检查和六机位审图通过。池已退出。
+1. **12-27 23:00 · [M18 烟雾](docs/ai/tasks/2026-12-27-m18-rain.md)**　rivers 合包 555b3f45e56e / E63BE06F 已装，旧 F9A84C68 已备。TK-017 m18final02 四天气和水面 16 图、[日报](docs/ai/tasks/2026-12-27-rear-daily.md) dispatch03、[四联装](docs/ai/tasks/2026-12-27-quad-cbc.md) quadcbc01 通过。campaign 31、四联装需双端同版。
+2. **12-27 11:05 · 暴雨精修与残骸 106**　rivers 安装 cedf377851dd，CE6DDA54，前后 148/148。旧 8BEDBDAD 已备，保留独立插帧附件与 FC7C05E5 对照配置。rainfinish15 四机位 14 张原图和 50 项检查通过。
+3. **12-27 10:35 · 导演原生联验**　director1227 安装 c1c79d4f4360，8BEDBDAD，前后 146/146，旧 0501233F 已备。双机与 S50、原生断件和殉爆，air02 和 ground05 通过。

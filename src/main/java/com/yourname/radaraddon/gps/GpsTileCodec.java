@@ -49,7 +49,7 @@ public final class GpsTileCodec {
             for(int i=0;i<colors.length;i++)if(quality[i]==GpsTileData.SEED&&colors[i]==0xff000000){
                 colors[i]=GpsTileData.BLANK;quality[i]=GpsTileData.UNKNOWN;heights[i]=GpsTileData.UNKNOWN_HEIGHT;
             }
-            GpsTileData data=new GpsTileData(lod,rx,rz,colors,heights,quality,mask);validate(data);return data;
+            GpsTileData data=GpsTileData.takeDecoded(lod,rx,rz,colors,heights,quality,mask);validate(data);return data;
         } catch(IllegalArgumentException e){throw new IOException("Invalid GPS tile",e);}
     }
 
@@ -67,13 +67,19 @@ public final class GpsTileCodec {
     public static GpsTileData merge(GpsTileData old,GpsTileData fresh) {
         if(old==null)return fresh;
         if(old.lod()!=fresh.lod()||old.rx()!=fresh.rx()||old.rz()!=fresh.rz())throw new IllegalArgumentException("GPS merge key mismatch");
-        // The canonical constructor already owns a defensive copy. Complete it
+        // The public constructor already owns a defensive copy. Complete it
         // here, before publication, keeping both caller-owned snapshots untouched.
         GpsTileData merged=new GpsTileData(fresh.lod(),fresh.rx(),fresh.rz(),fresh.colors(),fresh.heights(),fresh.quality(),fresh.chunkMask());
+        fillMissing(old,merged);
+        return merged;
+    }
+
+    // Only the unpublished destination may be mutated.
+    static void fillMissing(GpsTileData old,GpsTileData merged) {
+        if(old.lod()!=merged.lod()||old.rx()!=merged.rx()||old.rz()!=merged.rz())throw new IllegalArgumentException("GPS merge key mismatch");
         int[] c=merged.colors();short[] h=merged.heights();byte[] q=merged.quality();long[] mask=merged.chunkMask();
         for(int i=0;i<c.length;i++)if(old.quality()[i]>q[i]){c[i]=old.colors()[i];h[i]=old.heights()[i];q[i]=old.quality()[i];}
         for(int i=0;i<4;i++)mask[i]|=old.chunkMask()[i];
-        return merged;
     }
 
     /** Invalid existing cache is preserved. Temp files are published only after a complete CRC protected payload. */
@@ -81,7 +87,17 @@ public final class GpsTileCodec {
         validate(fresh);
         Path target=file.toAbsolutePath().normalize();
         Files.createDirectories(target.getParent());
-        GpsTileData data=merge(read(target,fresh.lod(),fresh.rx(),fresh.rz()),fresh);
+        // The disk tile has just been read into private arrays. Merge into them
+        // in place, leaving the queued snapshot untouched for reads and retries.
+        GpsTileData data=read(target,fresh.lod(),fresh.rx(),fresh.rz());
+        if(data==null)data=fresh;
+        else {
+            int[] c=data.colors();short[] h=data.heights();byte[] q=data.quality();
+            for(int i=0;i<c.length;i++)if(fresh.quality()[i]>=q[i]){
+                c[i]=fresh.colors()[i];h[i]=fresh.heights()[i];q[i]=fresh.quality()[i];
+            }
+            for(int i=0;i<4;i++)data.chunkMask()[i]|=fresh.chunkMask()[i];
+        }
         Path tmp=target.resolveSibling(target.getFileName()+"."+UUID.randomUUID()+".tmp");
         try {
             CRC32 checksum=new CRC32();

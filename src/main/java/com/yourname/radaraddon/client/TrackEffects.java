@@ -76,35 +76,51 @@ public final class TrackEffects {
 		if (level == null || mc.player == null || mc.level != level || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) return;
 		if (!(be.getBlockState().getBlock() instanceof TrackBlock)) return;
 		Object ship = VsPhysics.shipAt(level, be.getBlockPos());
-		WheelVec cs = be.contactShip();
-		Vec3 c = new Vec3(cs.x, cs.y, cs.z);
-		if (ship != null) {
-			c = VsPhysics.pointToWorld(ship, c, true);
-			if (c == null) return;
+		TrackFxState st = STATES.get(be);
+		if (st == null) {
+			st = new TrackFxState();
+			STATES.put(be, st);
 		}
-		TrackFxState st = STATES.computeIfAbsent(be, k -> new TrackFxState());
-		if (c.distanceToSqr(mc.player.position()) > NEAR * NEAR) {
+		WheelVec cs = be.contactShip();
+		Vec3 local = st.localContact(cs);
+		double cx = local.x, cy = local.y, cz = local.z;
+		// Test the live VS render transform on every tick even when the belt
+		// is stopped: towing, pitch and suspension can all move the contact.
+		if (ship != null) {
+			if (!VsPhysics.renderPointToWorld(ship, local, st.transformed)) return;
+			cx = st.transformed.x;
+			cy = st.transformed.y;
+			cz = st.transformed.z;
+		}
+		if (mc.player.position().distanceToSqr(cx, cy, cz) > NEAR * NEAR) {
 			st.hasLast = false;
 			st.hasMark = false;
 			return;
 		}
-		double vx = st.hasLast ? (c.x - st.lastX) * 20 : 0, vz = st.hasLast ? (c.z - st.lastZ) * 20 : 0;
+		double vx = st.hasLast ? (cx - st.lastX) * 20 : 0, vz = st.hasLast ? (cz - st.lastZ) * 20 : 0;
 		boolean jump = st.hasLast && (vx * vx + vz * vz) > 80 * 80;
-		st.lastX = c.x;
-		st.lastY = c.y;
-		st.lastZ = c.z;
+		st.lastX = cx;
+		st.lastY = cy;
+		st.lastZ = cz;
 		st.hasLast = true;
 		if (jump || !be.grounded()) {
 			st.hasMark = false;
 			return;
 		}
+		double speed = Math.sqrt(vx * vx + vz * vz);
+		double mx = cx - st.markX, mz = cz - st.markZ;
+		// Dust requires speed >= .5 or slip >= 1. A leader still needs its first and every half-metre mark.
+		if (speed < 0.5 && speed + Math.abs(be.beltSpeed()) < 1.0
+				&& (!be.isLeader() || st.hasMark && mx * mx + mz * mz < SEG * SEG)) return;
+		Vec3 c = ship == null ? local : new Vec3(cx, cy, cz);
 		Direction f = be.getBlockState().getValue(TrackBlock.FACING);
 		Vec3 h = new Vec3(f.getStepX(), 0, f.getStepZ());
 		if (ship != null) {
-			Vec3 hw = VsPhysics.directionToWorld(ship, h, true);
+			Vec3 ahead = VsPhysics.pointToWorld(ship, new Vec3(cs.x + h.x, cs.y, cs.z + h.z), true);
+			Vec3 hw = ahead == null ? null : ahead.subtract(c);
 			if (hw != null && hw.x * hw.x + hw.z * hw.z > 1e-6) h = new Vec3(hw.x, 0, hw.z).normalize();
 		}
-		double ground = vx * h.x + vz * h.z, speed = Math.sqrt(vx * vx + vz * vz);
+		double ground = vx * h.x + vz * h.z;
 		double slip = Math.abs(ground - be.beltSpeed());
 		boolean skid = speed > 1.0 && Math.abs(be.beltSpeed()) < 0.2;
 		BlockPos gp = surface(level, c.x, c.y, c.z);
