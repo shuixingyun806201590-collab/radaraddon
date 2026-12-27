@@ -4,9 +4,10 @@
 
 ## 活跃任务
 
-- **rivers · [暴雨精修](docs/ai/tasks/2026-12-27-rainfinish.md)**　integrate-rainfinish-20261227 基于 746e125c9，含海猴现装 c1c79d4f4360。67eeb62bc 精修落点、天顶、黑雨亮花与雨幕层次，合入 106 残骸修复 b5c48bef5f3e，待 TK-017 联验。
+- **rivers · [暴雨精修](docs/ai/tasks/2026-12-27-rainfinish.md)**　integrate-rainfinish-20261227@cedf377851dd 已推、登记、安装。TK-017 已释放，后续交 director1227。
+- **guard-50 · [原生退出对照与残骸106](docs/ai/tasks/2026-12-27-frame106.md)**　integrate-frame106-20261227@b5c48bef5f3e 含 746e125c9、实装 c1c79d4f4360。修正 168 格车体快照超限，573 项离线断言通过，已随 rivers 安装 cedf377851dd。用户选择暂时 OPENGL、插帧 OFF、跳过 Vulkan 初始化，海猴配置 FC7C05E5，请保留。原 DFD5D1A1 已备。实际 NVIDIA 回归待验。
 
-- **guard-50 · [插帧105](docs/ai/tasks/2026-12-27-frame105.md) / [TK-017](工作经验/tech/TK-017-real-game-test-in-container.md)**　integrate-frame105-20261227，07:49 已单独安装 bb99646c11a0 的 continuity 6B6BC096，旧件已备。910833369939 含测试池多阶段探针与异常收尾，模拟 16 项通过。待 NVIDIA 实机与真游戏审图。主包由 rivers 负责。
+- **guard-50 · [插帧105](docs/ai/tasks/2026-12-27-frame105.md) / [TK-017](工作经验/tech/TK-017-real-game-test-in-container.md)**　integrate-frame105-20261227，07:49 已单独安装 bb99646c11a0 的 continuity 6B6BC096，旧件已备。910833369939 含测试池多阶段探针与异常收尾，模拟 16 项通过。待 NVIDIA 实机与真游戏审图。本轮主包已安装。
 - **director1227 · [原生联验](docs/ai/tasks/2026-12-27-director-native.md)** integrate-director-20261227@c1c79d4f4360 含 425c27416dbe，混合双机、S50 机枪与步态、原生断件和殉爆回放。TK-017 air02、ground05 通过。10:35 仅海猴已装 8BEDBDAD，146/146，已通知合线。
 - **rivers · [分层雨幕与水纹](docs/ai/tasks/2026-12-27-rainveil.md)**　integrate-rainveil-20261227@425c27416dbe，已推登记并安装海猴。TK-017 六机位和双时钟审计通过，已通知合线。区外远景海面拼接另查。
 - **nuke1226 · 辐射氛围精修**　integrate-fallout-ground-20261227，近场云雾、FalloutSky、NukeFalloutClient 与世界滤镜 adb349c6e98e 随 425c27416dbe 已装。雨幕与贴地尘霾共同复核通过。
@@ -25,6 +26,6 @@
 
 ## 最近 3 条结果
 
-1. **12-27 09:37 · 雨幕、穿云与贴地尘霾**　rivers 安装 425c27416dbe，0501233F，前后 145/145。含 31124c0a7、c20b2f241bfa、adb349c6e98e 和上版 ae90697ed929。旧 9DEF304A 已备，独立插帧与配置未动。rainveil12 的 32 张原图、106 项检查和六机位审图通过。池已退出。
-2. **12-27 08:29 · 雨雾与远景**　rivers 安装 ae90697ed929，9DEF304A，前后 142/142。含 218c101cb99b、f3a8413a87b3、7fb9ecb37db5、910833369939。87A1BA2D 已备，独立 6B6BC096 未动。TK-017 五组 32 图，96% 模拟 125.34 秒无紧急降级、无空绘制窗口。池已退出。
-3. **12-27 04:28 · 导演与 S50**　director1227 安装 4fa83fa1b5a8，479A53FD，清单前后 136/136，12C2B4F4 已备。隔离 Forge 录制 63.5 秒，零丢弃。取消、完成后恢复 8/8，已导出带原生音效的 1080p 无字幕短片。无待覆盖项。 **12-27 04:03 · S50 尾爪隔离验证**　limb1227 实测 fcd61d8c0c2d，整队召唤、5 友军、巡视、跳杀和追抓、撤回通过，追抓时爪尖在船体坐标内跨度 35.01 格。已随导演合包。
+1. **12-27 11:05 · 暴雨精修与残骸 106**　rivers 安装 cedf377851dd，CE6DDA54，前后 148/148。旧 8BEDBDAD 已备，保留独立插帧附件与 FC7C05E5 对照配置。rainfinish15 四机位 14 张原图和 50 项检查通过。
+2. **12-27 10:35 · 导演原生联验**　director1227 安装 c1c79d4f4360，8BEDBDAD，前后 146/146，旧 0501233F 已备。双机与 S50、原生断件和殉爆，air02 和 ground05 通过。
+3. **12-27 09:37 · 雨幕、穿云与贴地尘霾**　rivers 安装 425c27416dbe，0501233F，前后 145/145。含 31124c0a7、c20b2f241bfa、adb349c6e98e 和上版 ae90697ed929。旧 9DEF304A 已备，独立插帧与配置未动。rainveil12 的 32 张原图、106 项检查和六机位审图通过。池已退出。
