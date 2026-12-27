@@ -45,11 +45,14 @@ public final class DirectorRecorder {
         DirectorScene scene = new DirectorScene(mc.level, mc.player, writer);
         DirectorHulls.start(id);
         try {
+            DirectorAnchorClient.begin();
             scene.bodies.start(scene);
             gameTime = mc.level.getGameTime();
             scene.sample(mc.player);
+            DirectorAnchorClient.record(scene.center);
             writer.start();
         } catch (RuntimeException failure) {
+            DirectorAnchorClient.release();
             scene.bodies.stop(scene);
             DirectorHulls.finish();
             throw failure;
@@ -60,12 +63,16 @@ public final class DirectorRecorder {
     }
 
     static String stop() {
-        if (active == null) return status();
+        if (active == null) {
+            if(!DirectorClient.ownsCamera()) DirectorAnchorClient.release();
+            return status();
+        }
         finish();
         return "录制停止，正在保存 " + draining.summary();
     }
 
     private static void finish() {
+        DirectorAnchorClient.release();
         var bodies = active.bodies;
         bodies.stop(active);
         draining = active.writer;
@@ -107,6 +114,7 @@ public final class DirectorRecorder {
                 } else if (!mc.isPaused() && mc.level.getGameTime() != gameTime) {
                     gameTime = mc.level.getGameTime();
                     scene.sample(mc.player);
+                    DirectorAnchorClient.record(scene.center);
                     if (scene.tick + 1 >= MAX_TICKS) finish();
                 }
             } catch (RuntimeException failure) {

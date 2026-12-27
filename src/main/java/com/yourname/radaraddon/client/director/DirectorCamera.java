@@ -16,6 +16,15 @@ final class DirectorCamera {
     private DirectorPose last;
     private double lastTick = Double.NaN, missingSec, clearance = 1, hold;
 
+    // Resolve the subject before collision tests so the first ray of a distant cut has real terrain.
+    Vec3 subject(DirectorShot shot, DirectorTake take, double tick) {
+        String id=shot.lens().lookAtEntity();
+        if(id==null) return shot.lens().lookAt();
+        var actor=take.actor(id,tick);
+        if(actor==null) actor=last==null?take.first(id,shot):target;
+        return actor==null?shot.lens().lookAt():actor.focus();
+    }
+
     DirectorPose solve(DirectorShot shot, DirectorTake take, double tick, Minecraft mc, int fps) {
         if (lastTick == tick) return last;
         DirectorLens lens = shot.lens();

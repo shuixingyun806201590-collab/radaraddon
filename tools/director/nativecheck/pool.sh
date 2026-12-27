@@ -9,7 +9,9 @@ mode="$2"
 out="$PWD/build/nativecheck/$id"
 jar="$PWD/build/nativecheck/check-$mode.jar"
 mkdir "$out"
-printf '%s\n' '{"await_marker":"native.done","timeout_seconds":1500,"settle_ticks":8,"hide_gui":true,"grab_screenshot":true}' > "$out/scene.json"
+timeout=1500
+if [ "$mode" = anchor ]; then timeout=480; fi
+printf '{"await_marker":"native.done","timeout_seconds":%s,"settle_ticks":8,"hide_gui":true,"grab_screenshot":true}\n' "$timeout" > "$out/scene.json"
 if [ "$mode" != air ]; then
   python3 -B tools/director/nativecheck/collect.py "$jar" "$out" &
   collector=$!
@@ -17,3 +19,7 @@ if [ "$mode" != air ]; then
 fi
 bash tools/ai/tk017_pool/tk017_submit.sh --task-id "$id" --jar "$jar" --vs2 --mode java_restart \
   --out "$out" --scene "$out/scene.json" --resolution "${SIZE:-960x540x24}"
+if [ "$mode" = anchor ]; then
+  test -s "$out/anchor-report.json"
+  grep -q '^COMPLETE_RESTORED ' "$out/anchor-check.txt"
+fi

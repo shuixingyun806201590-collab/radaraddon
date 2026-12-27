@@ -4,6 +4,8 @@
 
 ## 活跃任务
 
+- **director1227 · [导演临时保活](docs/ai/tasks/2026-12-27-director-anchor.md)** integrate-director-20261227 含已装 cedf377851dd，负责内存区块票、单机旁观跟随和 192 格隔离验收。
+
 - **rivers · [暴雨精修](docs/ai/tasks/2026-12-27-rainfinish.md)**　integrate-rainfinish-20261227@cedf377851dd 已推、登记、安装。TK-017 已释放，后续交 director1227。
 - **guard-50 · [原生退出对照与残骸106](docs/ai/tasks/2026-12-27-frame106.md)**　integrate-frame106-20261227@b5c48bef5f3e 含 746e125c9、实装 c1c79d4f4360。修正 168 格车体快照超限，573 项离线断言通过，已随 rivers 安装 cedf377851dd。用户选择暂时 OPENGL、插帧 OFF、跳过 Vulkan 初始化，海猴配置 FC7C05E5，请保留。原 DFD5D1A1 已备。实际 NVIDIA 回归待验。
 

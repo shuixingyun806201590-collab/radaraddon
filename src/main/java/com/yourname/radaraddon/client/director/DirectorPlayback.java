@@ -30,6 +30,7 @@ import java.util.*;
 /** Live terrain, recorded clock and actors. Never spawn, tick or move world entities. */
 final class DirectorPlayback implements AutoCloseable {
     private final ClientLevel level;
+    private final String localActor;
     private final DirectorOutput output;
     private final DirectorFragments fragments;
     private final Map<Long, List<DirectorMount>> mounts;
@@ -49,6 +50,7 @@ final class DirectorPlayback implements AutoCloseable {
 
     DirectorPlayback(ClientLevel level, DirectorOutput output) {
         this.level = level;
+        localActor=DirectorScene.entityId(Minecraft.getInstance().player);
         this.output = output;
         mounts = DirectorMount.index(output.hulls);
         fragments = new DirectorFragments(level, output.take);
@@ -172,7 +174,7 @@ final class DirectorPlayback implements AutoCloseable {
                 meshes.draw(entry.getKey(), matrix, e.getProjectionMatrix());
             }
             for (DirectorActor a : actors) {
-                if (a.kind().equals("ship") || a.pos().distanceToSqr(camera) < .09) continue;
+                if (a.kind().equals("ship") || a.id().equals(localActor) || a.pos().distanceToSqr(camera) < .09) continue;
                 if (!doubles.containsKey(a.id())) doubles.put(a.id(), model(a));
                 Entity proxy = doubles.get(a.id());
                 if (proxy == null) { note(a); continue; }

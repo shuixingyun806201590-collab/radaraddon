@@ -259,8 +259,11 @@ public final class VsPhysics {
    }
 
    public static boolean clientShipyard(Level level, Vec3 point) {
-      return isLiveLevel(level) && level.isClientSide
-            && org.valkyrienskies.mod.common.VSGameUtilsKt.isBlockInShipyard(level, point);
+      return level != null && level.isClientSide && inShipyard(level,point);
+   }
+
+   public static boolean inShipyard(Level level, Vec3 point) {
+      return isLiveLevel(level) && org.valkyrienskies.mod.common.VSGameUtilsKt.isBlockInShipyard(level, point);
    }
 
    /** VS 2.3 getIntersecting copies every match after a full scan. Limit the live iterator at the caller instead. */

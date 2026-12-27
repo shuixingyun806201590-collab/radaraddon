@@ -40,6 +40,6 @@ def build(jar,mode):
 if __name__=='__main__':
     p=argparse.ArgumentParser()
     p.add_argument('--jar',type=Path,default=BUILD/'libs/early-warning-0.1.7.0.jar')
-    p.add_argument('--mode',choices=('air','ground','both','walk'),default='both')
+    p.add_argument('--mode',choices=('air','ground','both','walk','anchor'),default='both')
     a=p.parse_args()
     build(a.jar,a.mode)

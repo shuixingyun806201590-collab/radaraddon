@@ -26,6 +26,9 @@ final class DirectorExport {
     private PeriscopeCameraEntity lens;
     private DirectorCamera solver;
     private DirectorPose pose;
+    private net.minecraft.world.phys.Vec3 focus;
+    private boolean anchorReleased;
+    private long lastProgress=System.nanoTime();
     private int segment, frame, warmup, skipped;
     private int tracedSegment = -1, tracedFrame = -1;
     private boolean applied, drawn, eligible;
@@ -54,7 +57,13 @@ final class DirectorExport {
     }
 
     boolean poll() {
-        if (!cancelled && (mc.level != level || mc.player == null || mc.player.isRemoved())) cancel();
+        if (!cancelled && (mc.level != level || mc.player == null || mc.player.isRemoved() || !mc.player.isAlive())) cancel();
+        if (!cancelled && !finished) {
+            var failure=DirectorAnchorClient.failure();
+            if(failure!=null) failed(new IllegalStateException(failure));
+            else if(System.nanoTime()-lastProgress>60_000_000_000L)
+                failed(new IllegalStateException("超过 60 秒未写帧，已释放镜头和临时保活"));
+        }
         if (!output.done) return false;
         release();
         if (problem != null) DirectorClient.tell("已停止导出，" + problem);
@@ -97,17 +106,22 @@ final class DirectorExport {
             if (mc.getCameraEntity() != lens) throw new IllegalStateException("机位已由其他视角接管");
             mc.options.hideGui = true;
             if (!mc.options.getCameraType().isFirstPerson()) mc.options.setCameraType(CameraType.FIRST_PERSON);
-            if (pose == null) {
-                DirectorShot shot = output.plan.shots().get(segment);
+            DirectorShot shot = output.plan.shots().get(segment);
+            double tick = shot.startTick() + frame * 20.0 / output.plan.fps();
+            if (focus == null) {
                 if (frame == 0) {
                     solver = new DirectorCamera();
                     warmup = 3;
                 }
-                double tick = shot.startTick() + frame * 20.0 / output.plan.fps();
+                focus=solver.subject(shot, output.take, tick);
+            }
+            if(!DirectorAnchorClient.ready(focus)) return;
+            if (pose == null) {
                 pose = solver.solve(shot, output.take, tick, mc, output.plan.fps());
                 lens.snapTo(pose.pos(), pose.yaw(), pose.pitch());
                 playback.sample(tick);
             }
+            if(!DirectorAnchorClient.terrain(focus,pose.pos())) return;
             eligible = playback.begin();
             if (eligible && warmup == 0 && (segment != tracedSegment || frame != tracedFrame)
                     && (frame == 0 || frame == output.count(output.plan.shots().get(segment)) / 2)) {
@@ -144,6 +158,8 @@ final class DirectorExport {
             if (target.width < 2 || target.height < 2 || (long) target.width * target.height > 16_777_216L)
                 throw new IllegalStateException("游戏窗口大小不适合导出");
             if (!output.offer(Screenshot.takeScreenshot(target))) return;
+            lastProgress=System.nanoTime();
+            focus=null;
             pose = null;
             if (++frame == output.count(output.plan.shots().get(segment))) {
                 frame = 0;
@@ -165,6 +181,10 @@ final class DirectorExport {
     }
 
     private void release() {
+        if(!anchorReleased) {
+            anchorReleased=true;
+            DirectorAnchorClient.release();
+        }
         DirectorTrace.clear();
         if (!owns) return;
         owns = false;

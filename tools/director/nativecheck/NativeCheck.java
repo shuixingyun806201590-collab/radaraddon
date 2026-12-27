@@ -55,6 +55,10 @@ public final class NativeCheck {
         var player=s.getPlayerList().getPlayers().get(0);
         try {
             int t=++age;
+            if(mode.equals("anchor")) {
+                AnchorCheck.server(l,player,t);
+                return; // This scenario never runs the combat setup or its forced chunk command.
+            }
             if(t==1) {
                 say("start "+mode+" "+game);
                 cmd(l,"gamerule doMobSpawning false");cmd(l,"gamerule doDaylightCycle false");
@@ -107,15 +111,27 @@ public final class NativeCheck {
         } catch(Exception err){fail(err);}
     }
 
-    private static void director(String sub) {
+    static void director(String sub) {
         if(!ClientCommandHandler.runCommand("director "+sub))throw new IllegalStateException(sub);
         say(sub);
+    }
+    @SubscribeEvent(priority=EventPriority.NORMAL) public static void render(TickEvent.RenderTickEvent e) {
+        if(!mode.equals("anchor")||done||failure!=null||e.phase!=TickEvent.Phase.END)return;
+        try { AnchorCheck.drawn(Minecraft.getInstance(),age); }
+        catch(Exception err) { fail(err); }
     }
     @SubscribeEvent(priority=EventPriority.LOWEST) public static void client(TickEvent.ClientTickEvent e) {
         if(mode.isEmpty()||done||e.phase!=TickEvent.Phase.END)return;
         Minecraft mc=Minecraft.getInstance();
         if(mc.player==null||mc.level==null||mc.screen!=null||mc.getOverlay()!=null)return;
         try {
+            if(mode.equals("anchor")) {
+                if(failure!=null) {
+                    try { AnchorCheck.cleanup(); }
+                    finally { finish(); }
+                } else if(AnchorCheck.client(mc,age))finish();
+                return;
+            }
             if(failure!=null && phase==1) {stop=true; say("retain incomplete trial for diagnosis");}
             else if(failure!=null && phase!=2 || step==6) {finish();return;}
             if(phase==0 && march) {

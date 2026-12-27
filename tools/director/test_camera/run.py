@@ -40,7 +40,8 @@ def run(base, mutate=False):
         sources += [MODULE / 'director' / f'Capture{name}.java'
                     for name in 'Actor Fields Event Transform Writer Frame'.split()]
         sources += [TOOLS / 'CameraSelfTest.java', TOOLS / 'TimelineSelfTest.java',
-                    MODULE / 'vehcam/VehicleCamRules.java', MODULE.parent / 'director/NativeBreak.java']
+                    MODULE / 'vehcam/VehicleCamRules.java', MODULE.parent / 'director/NativeBreak.java',
+                    MODULE.parent / 'director/DirectorWindow.java', TOOLS / 'AnchorWindowTest.java']
         if mutate:
             original = MODULE / 'director/DirectorCamera.java'
             bad = work / original.name
@@ -48,6 +49,8 @@ def run(base, mutate=False):
             sources[sources.index(original)] = bad
         subprocess.run(['javac', '-J-Xmx384m', '-J-XX:ActiveProcessorCount=2', '-proc:none', '-encoding',
                         'UTF-8', '-cp', cp, '-d', work, *sources], check=True)
+        subprocess.run(['java', '-Xmx160m', '-cp', cp, 'com.yourname.radaraddon.director.AnchorWindowTest'],
+                       check=True, cwd=work)
         for case in ('CameraSelfTest', 'TimelineSelfTest'):
             subprocess.run(['java', '-Xmx256m', '-XX:ActiveProcessorCount=2', '-cp', cp,
                             'com.yourname.radaraddon.client.director.' + case, TOOLS.parent, work],

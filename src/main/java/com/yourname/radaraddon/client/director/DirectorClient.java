@@ -1,6 +1,8 @@
 package com.yourname.radaraddon.client.director;
 
 import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
+import com.yourname.radaraddon.director.DirectorAnchor;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.client.CameraOwnership;
 import com.yourname.radaraddon.client.CameraPositions;
@@ -30,13 +32,19 @@ public final class DirectorClient {
 
     @SubscribeEvent public static void register(RegisterClientCommandsEvent e) {
         e.getDispatcher().register(literal("director")
+            .then(literal("anchor")
+                .then(literal("set").executes(c -> command(() -> DirectorAnchorClient.set(DirectorAnchor.DEFAULT_RADIUS)))
+                    .then(argument("radiusChunks",IntegerArgumentType.integer())
+                        .executes(c -> command(() -> DirectorAnchorClient.set(IntegerArgumentType.getInteger(c,"radiusChunks"))))))
+                .then(literal("clear").executes(c -> command(() ->
+                    export==null ? DirectorAnchorClient.clear() : abort()))))
             .then(literal("rec")
                 .then(literal("start").executes(c -> start(""))
                     .then(argument("name", StringArgumentType.greedyString())
                         .executes(c -> start(StringArgumentType.getString(c, "name")))))
-                .then(literal("stop").executes(c -> command(DirectorRecorder::stop)))
+                .then(literal("stop").executes(c -> command(() -> export==null ? DirectorRecorder.stop() : abort())))
                 .then(literal("status").executes(c -> command(() ->
-                    export == null ? DirectorRecorder.status() : export.status()))))
+                    (export == null ? DirectorRecorder.status() : export.status())+DirectorAnchorClient.status()))))
             .then(literal("mark").executes(c -> command(() -> DirectorRecorder.mark("")))
                 .then(argument("tag", StringArgumentType.greedyString()).executes(c ->
                     command(() -> DirectorRecorder.mark(StringArgumentType.getString(c, "tag"))))))
@@ -72,24 +80,32 @@ public final class DirectorClient {
 
     private static String begin(String file) {
         if (export != null || DirectorRecorder.busy()) return "正在录制、写入或导出，请稍候再试";
-        export = new DirectorExport(DirectorFiles.plan(file), Minecraft.getInstance());
+        try { export = new DirectorExport(DirectorFiles.plan(file), Minecraft.getInstance()); }
+        catch(RuntimeException ex) { DirectorAnchorClient.release(); throw ex; }
+        DirectorAnchorClient.begin();
         return "正在加载 " + file + "，按 Esc 或 /director abort 取消。导出时游戏仍会运行";
     }
 
     private static String abort() {
-        if (export == null) return "当前没有导出任务";
+        if (export == null) {
+            if (DirectorRecorder.recording()) return DirectorRecorder.stop();
+            DirectorAnchorClient.release();
+            return "无导出任务，已释放临时保活";
+        }
         if (!export.cancel()) return "已完成导出";
         return "已取消导出，未完成的目录不会作为成片使用";
     }
 
     @SubscribeEvent public static void tick(TickEvent.ClientTickEvent e) {
         if (e.phase != TickEvent.Phase.END) return;
+        DirectorAnchorClient.tick(DirectorRecorder.recording() || export!=null);
         DirectorRecorder.tick();
         DirectorAudio.listen(DirectorRecorder.recording());
         if (export != null && export.poll()) export = null;
     }
 
     @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut e) {
+        DirectorAnchorClient.release();
         DirectorAudio.listen(false);
         DirectorRecorder.logout();
         if (export != null) export.cancel();
@@ -133,7 +149,8 @@ public final class DirectorClient {
     }
 
     @SubscribeEvent public static void living(RenderLivingEvent.Pre<?, ?> e) {
-        if (ownsCamera() && !CameraOwnership.feedCapturing() && export.hideLive(e.getEntity())) e.setCanceled(true);
+        if (ownsCamera() && !CameraOwnership.feedCapturing() &&
+                (e.getEntity()==Minecraft.getInstance().player || export.hideLive(e.getEntity()))) e.setCanceled(true);
     }
 
     @SubscribeEvent public static void hud(RenderGuiEvent.Pre e) {
