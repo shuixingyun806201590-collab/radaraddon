@@ -18,6 +18,8 @@ import tempfile
 import time
 import traceback
 
+from player_guard import PlayerBusy, PlayerGuard
+
 
 # Different checkouts must compete for the same two locks. Only mock tests
 # get their own directory and shorter clock, never a second real pool.
@@ -97,6 +99,8 @@ def deploy(candidate):
             os.fsync(dst.fileno())
         if digest(tmp) != candidate["jar_sha256"]:
             raise ValueError("candidate SHA256 mismatch before deployment")
+        # The player can join during the grace period or a large jar copy.
+        PlayerGuard(ROOT if MOCK else None).check(force=True)
         os.replace(tmp, target)
         if digest(target) != candidate["jar_sha256"]:
             raise ValueError("deployed SHA256 mismatch")
@@ -279,6 +283,7 @@ def worker(slot, fd):
         raise ValueError("worker requires an inherited TK-017 slot")
     fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
     client = current = deadline = None
+    guard = PlayerGuard(ROOT if MOCK else None)
     try:
         while True:
             with locked():
@@ -289,10 +294,18 @@ def worker(slot, fd):
                         write(running(current), current)
                     break
             if task is None:
+                try:
+                    guard.check()
+                except PlayerBusy:
+                    # Don't keep a warm JVM while the player is starting.
+                    if client is not None:
+                        client.close(timeout=3)
+                    break
                 time.sleep(min(POLL, max(0.01, deadline - time.monotonic())))
                 continue
 
             try:
+                guard.check(force=True)
                 # Import only after claiming. A broken installation produces a
                 # failure receipt rather than spawning new workers indefinitely.
                 if client is None:
@@ -303,8 +316,17 @@ def worker(slot, fd):
                                       and signature(current) == signature(task))
                 if not task["reused"]:
                     client.close()
-                    client.start(task)
-                result = client.run(task)
+                    client.start(task, guard)
+                result = client.run(task, guard)
+            except PlayerBusy as exc:
+                # Refuse this task explicitly. No delayed retest or silent deployment.
+                result = failure(str(exc))
+                if client is not None:
+                    client.close(timeout=3)
+                task.update(result=result, closing=True)
+                with locked():
+                    write(running(task), task)
+                break
             except Exception as exc:
                 traceback.print_exc()
                 result = failure(str(exc))

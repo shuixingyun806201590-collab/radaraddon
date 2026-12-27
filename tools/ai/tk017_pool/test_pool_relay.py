@@ -12,6 +12,7 @@ import tempfile
 import threading
 import time
 import unittest
+from unittest.mock import patch
 import zipfile
 
 HERE = Path(__file__).resolve()
@@ -70,6 +71,8 @@ def mock_client():
             assert task == scene["tag"]
             event("run", task, scene.get("render_distance"))
             while scene.get("hold") and not (root / f"release-{task}").exists():
+                if read(command).get("action") == "shutdown":
+                    return 0
                 if os.getppid() != parent or time.monotonic() >= deadline:
                     return 9
                 time.sleep(0.01)
@@ -425,6 +428,61 @@ class PoolRelay(unittest.TestCase):
             for key, value in [("--width","960"),("--height","540"),("--gameDir",str(game)),
                                ("--quickPlaySingleplayer","tk017")]:
                 self.assertEqual(args[args.index(key)+1], value)
+
+    def test_player_already_online(self):
+        (self.root / "player.online").touch()
+        self.submit("busy")
+        done = self.finish(failed={"busy"})
+        self.assertIn("TK017_PLAYER_ACTIVE", done["busy"]["summary"])
+        self.assertFalse(self.events())
+        self.assertEqual(self.target.read_bytes(), b"original")
+
+    def test_player_joins_both_slots(self):
+        self.submit("one", hold=True)
+        self.started("one")
+        self.submit("two", hold=True)
+        self.started("two")
+        self.submit("queued")
+        self.wait_until(lambda: list((self.root / "queue").glob("*.json")), "not queued")
+        (self.root / "player.online").touch()
+        done = self.finish(failed={"one", "two", "queued"})
+        for result in done.values():
+            self.assertIn("TK017_PLAYER_ACTIVE", result["summary"])
+        self.assertEqual(sum(e["event"] == "start" for e in self.events()), 2)
+        self.assertEqual(sum(e["event"] == "stop" for e in self.events()), 2)
+        self.assertEqual(self.target.read_bytes(), b"original")
+
+    def test_player_joins_before_deployment(self):
+        self.submit("verified")
+        def completed():
+            path = self.root / "running/verified.json"
+            return path.exists() and read(path).get("result", {}).get("ok")
+        self.wait_until(completed, "not verified")
+        (self.root / "player.online").touch()
+        done = self.finish(status="failed")
+        self.assertIn("TK017_PLAYER_ACTIVE", done["verified"]["deploy_error"])
+        self.assertEqual(self.target.read_bytes(), b"original")
+        self.assertFalse(list(self.target.parent.glob(".tk017-*.tmp")))
+
+    def test_host_probe(self):
+        from player_guard import PlayerGuard, PlayerBusy
+        with patch("player_guard.subprocess.run") as probe:
+            guard = PlayerGuard()
+            guard.wsl = False
+            guard.check(force=True)
+            probe.assert_not_called()
+            guard.wsl = True
+            probe.return_value.stdout = b"IDLE\r\n"
+            guard.check(force=True)
+            guard.check()
+            self.assertEqual(probe.call_count, 1)
+            for status in (b"BUSY", b"", b"unknown"):
+                probe.return_value.stdout = status
+                with self.assertRaises(PlayerBusy):
+                    guard.check(force=True)
+            probe.side_effect = subprocess.TimeoutExpired("powershell", 6)
+            with self.assertRaisesRegex(PlayerBusy, "TK017_PROBE_FAILED"):
+                guard.check(force=True)
 
     def test_no_target_no_ready(self):
         self.submit("observe", deploy=False)

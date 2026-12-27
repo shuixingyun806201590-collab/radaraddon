@@ -16,7 +16,9 @@ python "$tools/plan_director.py" $take
 python "$tools/validate_director_plan.py" $plan --take $take
 ```
 
-3. 校验通过后，在录制所在世界和维度执行 `/director export director_plan.json`。先退出观战、武器或载具独立视角。多人服沿用观战权限，导出需旁观或管理员身份，录制可正常进行。保持原场景区块已加载，窗口固定为 16:9，建议 1920×1080。世界继续运行，导出期间可按 Esc 或执行 `/director abort`。等客户端报告本次导出完成，避免用到上一次的清单。
+3. 在原世界和维度执行 `/director export director_plan.json`。离开坐骑、床和独立视角，放下肩宠。固定 16:9 窗口，建议 1920×1080。世界继续运行，Esc 或 `/director abort` 可取消。等客户端报告导出完成。
+
+单机录制跟随录制中心，导出时临时旁观跟随目标，结束还原。用 `/director anchor set [radiusChunks]` 固定当前位置，半径 2–5，默认 4。状态显示模拟票和完整区块范围。空闲五分钟、停录、导出结束、退出或 `/director anchor clear` 自动释放。导出中清除会取消导出。远程服不移动玩家，导出需旁观或管理员且目标已加载。
 4. 回到同一 PowerShell 窗口，执行一条合成命令。
 
 ```powershell

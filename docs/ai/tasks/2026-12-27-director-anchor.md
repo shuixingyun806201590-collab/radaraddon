@@ -16,3 +16,10 @@
 
 ## 首轮问题
 TK-017 director-anchor01 的 192 格重载、Forge 实票 49/25/0 和双路径返回通过，但只有一名士兵的 take 首图出现两名与蓝色友军标记。SiegeSoldierRenderer 直接继承 EntityRenderer，绕过了 RenderLivingEvent。改为在 shouldRender 按导演当前帧 UUID 排除实体现身，在主导出视口隐藏专用喊话和友军标记。复测同时检查客户端仍持有该 UUID、实兵绘制时钟冻结、回放模型已画。
+
+## 构建、实测和交付
+- 已推登记 81c80b02a7a3，含 147ba13c49a1。干净离线 reobfJar 与 sealCores 通过。正式包 SHA-256 为 6ABA0E6A18A58E9B6BAEC1F50456135391AACA95D36718E481351B2B61A7176A，无探针。共享清单 149/149。轻测窗口 2093、镜头 2652、时间轴 126 项通过，命令见 [nativecheck](../../../tools/director/nativecheck/README.md)。
+- TK-017 director-anchor02，960×540、视距 4。临时世界保留 AI，手动半径 999 收缩为 5，Forge 实测 49 张实体票。录制默认 25 张，玩家保持创造。clear、rec stop、abort、完成后两地 shouldForceTicks 均零，getForcedChunks 始终为零。
+- 从 (8.5,72,8.5) 两次远切到水平相距 192 格的步兵，客户端事先均无目标区块或该 UUID。首绘亮度 15，步兵已重新同步。3 帧取消和 40 帧完成均恢复创造和原位，误差 0。正常轮实兵 tick 前进 1371，含预热 43 次都有地面及模型，重复绘制 0。40 张 PNG 均不同，首中尾亲审。IS_LAST_CLEANUP=true。
+- 证据在 D:/CodexBuilds/director1227-anchor-proof，含原图、视频、events.txt、anchor-check.txt、frames.txt、build.txt 和正式包。首中帧背景远岸仍有 LOD 接缝。按水面 Y=63、首图像素 (600,265) 投影估计约 130 格，超出当前保活窗口，非深度读回。未改远景或扩大票预算。未实机强制掉线、停服及换维度，未测试专服。
+- 玩家正常退出后经协调，11:36:30 仅海猴已装 81c80b02a7a3，覆盖前后均为 149/149，SHA-256 与正式包一致。旧 CE6DDA54 在 C:/Users/3k9s/CodexBuilds/director1227-backup，主包已交 limb1227。未启动玩家客户端，未修改配置或插帧附件。workspace.py check 有既存 crew-controls 旧包路径失效。

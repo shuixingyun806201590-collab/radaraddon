@@ -9,6 +9,12 @@
 
 **只在重视觉对照、UI、着色器、天气云雾、辐射区、3D 效果和 VS2 实机联动时用真游戏**。小改动和纯逻辑只编译、单测或回放。所有截图自检从 [tk017_submit.sh](../../tools/ai/tk017_pool/tk017_submit.sh) 提交，禁止手工启动游戏、绕开池调用 xvfb-run 或 launch-vs.sh，也不要结束其他会话的客户端。
 
+### 玩家优先
+
+WSL 上统一使用含 `d739ca45ff26` 的入口。提交前先确认玩家已退出。每个槽位在冷启动、热接力前检查 Windows 的 Minecraft 客户端，等回执和保温时约每 6 秒复查，末棒原子替换前再查一次。需要可用的 Windows PowerShell 互操作。识别 Forge 客户端、原版入口、海猴版本路径或相符的 Java 窗口标题。只返回忙闲，不输出启动命令或令牌。独立 Linux 不调用 Windows 探针。
+
+遇到 `TK017_PLAYER_ACTIVE` 或 `TK017_PROBE_FAILED` 时，不启动新客户端。运行中的任务给出失败回执，只关闭本槽测试进程。已出图的任务保留验图结果，部署复查遇阻则 `DEPLOY_STATUS=failed`，目标不换包。没有后台重试。待玩家下线或恢复互操作后，重新核验分支并换新任务 ID 提交。沿用旧工作树时可把脚本入口指向已更新的工作树，Jar、场景和输出传原任务的绝对路径。真游戏只能通过池运行。
+
 ### 准备一次
 
 同机各工作树使用同一 Linux 或 WSL 发行版、同一账号、同一 PID 命名空间、共享本地 `/tmp/tk017_pool`。两把 flock 不能跨不同宿主或不共享 /tmp 的容器计数。需要 Python 3.10+、Bash、OpenJDK 17、Mesa llvmpipe、Xvfb。这里不支持 Windows 原生 GPU 录制、DLSS-G 或第三方启动脚本直通。

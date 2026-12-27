@@ -18,6 +18,12 @@ N1000 首次实拍误报 track_giant_sprocket 的 part=0。hasBlockEntity 只说
 
 证据在 D:/CodexBuilds/director1227-live-8ad6ec4bfb5c 和 D:/CodexBuilds/director1227-promo38。隔离实机验证范围见[任务卡](../../docs/ai/tasks/2026-12-27-director.md)。
 
+## 远切地形与实兵重影
+
+仅移动 Camera 不会改变玩家订阅。集成服用距离 2 的短期区域票维持实体模拟，按 FULL 外扩两圈反推预算，先退旧票再加新票。Forge 强制模拟索引必须用相同的 forceTicks=true 显式退票，不能只等过期。用 DistanceManager.shouldForceTicks 与 getForcedChunks 分别核验内存强制模拟和永久列表。
+
+先查目标 UUID 和区块是否真的已从客户端卸载，等待旁观订阅、目标邻块与近景网格，再看导出首帧。TK-017 director-anchor01 已查到一个 UUID 同屏两具模型。SiegeSoldierRenderer 直接继承 EntityRenderer，绕过 RenderLivingEvent。只对回放本帧已有的 UUID 取消实兵 shouldRender，保留实体同步。复核实兵绘制时钟、代理模型和 PNG，见[192 格验收](../../docs/ai/tasks/2026-12-27-director-anchor.md)。
+
 ## 断件与联机时钟
 
 TK-017 隔离服装不出 S50 时先看蓝图缺块和 TAOV 核心绑定。缺 Railways、Copycats 时有 1053 个缺块，恢复依赖后四腿一爪装配成功。不要放松阵营或所有权判定。

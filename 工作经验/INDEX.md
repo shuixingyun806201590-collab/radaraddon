@@ -16,7 +16,7 @@
 - [小车体多层贴图触发 turret snapshot size 与车体消失](lessons/2026-12-27-wreck106.md)
 
 - [Frame93 低帧下 NGX 采集切换、历史重置与退役门控](lessons/2026-12-27-frame105.md)
-- [导演静态外壳、机枪与 Create 消失、断件时间、步态采样和切镜黑帧](lessons/director-resident-mounts.md)
+- [导演远切保活、步兵重影、机枪与 Create 消失、断件时间、步态采样和切镜黑帧](lessons/director-resident-mounts.md)
 
 - [导演跟拍在雪地整屏变灰、五射线从脚底误撞雪层](lessons/director-snow-clip.md)
 
@@ -51,7 +51,7 @@
 - [天空合成出现蓝色圆盘与远景过亮](lessons/2026-12-21-frame75.md)
 - [光影预览可用，游戏资源名无效](lessons/2026-12-20-optics74.md)
 - [开关远景无反应且基础绘制为零](lessons/2026-12-18-farmesh-reserve.md)
-- [远景调速、并发压测与系统内存](lessons/dh-pressure.md) · [铁路重试、慢帧与渲染提交](lessons/rail-pacing.md) · [上传分流](lessons/stream-recovery.md)
+- [远景调速、测试池让路与系统内存](lessons/dh-pressure.md) · [铁路重试、慢帧与渲染提交](lessons/rail-pacing.md) · [上传分流](lessons/stream-recovery.md)
 - [远景查询与客户端更新](lessons/client-tick.md)
 - [天空和小批次上传](lessons/sky-stream.md)
 

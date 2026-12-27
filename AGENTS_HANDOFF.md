@@ -6,7 +6,9 @@
 
 - **limb1227 · [原生坦克对 S50](docs/ai/tasks/2026-12-27-tank-s50.md)**　fix-tank-s50-1227 接续 81c80b02a7a3，排查阵营、核心瞄点和真实炮击。
 
-- **director1227 · [导演临时保活](docs/ai/tasks/2026-12-27-director-anchor.md)** integrate-director-20261227 含已装 cedf377851dd，负责内存区块票、单机旁观跟随和 192 格隔离验收。
+- **guard-50 · [测试池让路](工作经验/tech/TK-017-real-game-test-in-container.md)**　integrate-playguard107-20261227，基于 8740a76a5，[记录](docs/ai/tasks/2026-12-27-playguard107.md)。仅工具 d739ca45ff26，WSL 玩家在线时让路，20 项模拟通过。保留 FC7C05E5，不接主包。
+
+- **director1227 · [导演临时保活](docs/ai/tasks/2026-12-27-director-anchor.md)** integrate-director-20261227@81c80b02a7a3 已推登记，含 cedf377851dd。11:36 仅海猴已装 6ABA0E6A，前后 149/149，TK-017 192 格远切、步兵去重、归零和返回通过。远岸 LOD 接缝另存证。已通知 rivers 和 limb1227，主包交后者接续。
 
 - **rivers · [暴雨精修](docs/ai/tasks/2026-12-27-rainfinish.md)**　integrate-rainfinish-20261227@cedf377851dd 已推、登记、安装。TK-017 已释放，后续交 director1227。
 - **guard-50 · [原生退出对照与残骸106](docs/ai/tasks/2026-12-27-frame106.md)**　integrate-frame106-20261227@b5c48bef5f3e 含 746e125c9、实装 c1c79d4f4360。修正 168 格车体快照超限，573 项离线断言通过，已随 rivers 安装 cedf377851dd。用户选择暂时 OPENGL、插帧 OFF、跳过 Vulkan 初始化，海猴配置 FC7C05E5，请保留。原 DFD5D1A1 已备。实际 NVIDIA 回归待验。
