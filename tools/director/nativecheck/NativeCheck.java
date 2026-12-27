@@ -86,7 +86,7 @@ public final class NativeCheck {
                     if(mode.equals("air")){step=6;return;}
                 }
                 player.setGameMode(GameType.SPECTATOR);
-                player.teleportTo(l,30.5,y+4,-25,90,-8);
+                player.teleportTo(l,15.5,y+3,-26,90,-8);
                 step=1;wait=t;
             }
             if(step==1&&t-wait>15) {
@@ -111,13 +111,14 @@ public final class NativeCheck {
         Minecraft mc=Minecraft.getInstance();
         if(mc.player==null||mc.level==null||mc.screen!=null||mc.getOverlay()!=null)return;
         try {
-            if(failure!=null||step==6) {finish();return;}
+            if(failure!=null && phase==1) {stop=true; say("retain incomplete trial for diagnosis");}
+            else if(failure!=null && phase!=2 || step==6) {finish();return;}
             if(phase==0 && march) {
                 director("rec start native");recording=true;phase=1;
             }
             if(phase==1&&stop) {director("rec stop");phase=2;deadline=age+450;}
-            if(phase==2 && age%5==0) {
-                if(age>deadline)throw new IllegalStateException("record write timeout");
+            if(phase==2 && (age%5==0 || failure!=null)) {
+                if(age>deadline || ++frames>580){finish();return;}
                 Path take;
                 try(var ls=Files.list(root.resolve("takes"))){
                     take=ls.filter(f->f.toString().endsWith("_native.json")).findFirst().orElse(null);
@@ -125,6 +126,7 @@ public final class NativeCheck {
                 if(take==null)return;
                 String id=take.getFileName().toString().replace(".json","");
                 say("take="+id+" bytes="+Files.size(take));
+                if(failure!=null){if(frames>80)finish();return;}
                 Path plan=root.resolve("native.json");
                 if(!Files.isRegularFile(plan))return;
                 director("export native.json");

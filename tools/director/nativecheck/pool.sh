@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Run from the project root in the shared TK-017 WSL instance.
 set -euo pipefail
+export ALSOFT_DRIVERS=null
 export TK017_HOME="${TK017_HOME:-/root/director-native-tk}"
 export TK017_VERSION="${TK017_VERSION:-1.20.1-forge-47.3.32}"
 id="$1"
