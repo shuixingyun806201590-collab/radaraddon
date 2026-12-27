@@ -1,7 +1,7 @@
 #version 330 core
 uniform samplerBuffer Surface;
 uniform ivec2 GridOrigin,FarOrigin,RainBands,FallCycle;
-uniform vec2 GridRelative,FarRelative,FallPhase,RainSlant;
+uniform vec2 GridRelative,FarRelative,FallPhase,RainSlant,Viewport;
 uniform float CameraHeight,ImpactTime;
 uniform mat4 ViewProjection,InverseView;
 out vec2 tex;
@@ -90,7 +90,7 @@ void main(){
  // Long, striped sheets projected as spokes when looking up. Use all
  // bands for independent drops. The volume still owns distant extinction.
  if(snow<.5){
-  float tilt=.17+.06*medium+.11*storm;
+  float tilt=.235+.025*medium+.08*storm;
   slope=RainSlant*(tilt/max(.07,length(RainSlant)));
   // Reserve the full swept width, shortening only the very steep streaks.
   // Bounce-free sub-cell drift is continuous and never wraps across a roof.
@@ -117,5 +117,21 @@ void main(){
  relativePoint=centre+right*tex.x*width+along*tex.y;
  strength*=1.0-smoothstep(.375*span,.49*span,abs(worldY-CameraHeight));
  vec4 clip=ViewProjection*vec4(relativePoint,1.0);axial=clip.w;
+ if(snow<.5&&strength>.002&&clip.w>.01){
+  // A subpixel quad can miss the pixel centre completely, leaving a dotted line.
+  // Pad only the raster footprint. Keep the actual drop, roof and depth tests in world space.
+  vec4 lateral=ViewProjection*vec4(right,0.0);
+  vec2 axis=(lateral.xy-clip.xy*(lateral.w/clip.w))*Viewport;
+  float pixels=max(length(axis),.001);
+  float halfPixels=width*pixels/(2.0*clip.w);
+  float support=mix(1.34,1.02,medium);
+  clip.xy+=axis*(max(0.0,support-halfPixels)*2.0*clip.w*tex.x/pixels)/Viewport;
+  rainOpacity*=mix(.57,1.0,smoothstep(.05,.66*support,halfPixels));
+  // Limit angular streak length, particularly when looking into the wind.
+  float overhead=smoothstep(.48,.96,abs(InverseView[2].y));
+  float depth=max(1.0,-dot(centre,InverseView[2].xyz));
+  float exposure=mix(.056,.032,overhead)*(.80+.40*float(random&255u)/255.0);
+  tex.y*=max(1.0,halfLength/(depth*exposure));
+ }
  gl_Position=strength>.002?clip:vec4(2.0,2.0,2.0,1.0);
 }

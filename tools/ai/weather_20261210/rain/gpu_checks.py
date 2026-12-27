@@ -284,7 +284,8 @@ for amount, layers, daylight in [(.02,8,1.), (1.,16,.18)]:
         peak=float(rgba[:,3].max())
         if amount<1:
             contrast=int(np.count_nonzero(np.abs(luma-.94*rgba[:,3])>.03))
-            ok(.34<peak<.42 and contrast>250,'drizzle readable against bright overcast')
+            # TK-017 at 540p showed broken, almost invisible dashes without pixel coverage.
+            ok(.34<peak<.42 and contrast>(1800 if degrees==0 else 600),'drizzle readable against bright overcast')
             visibility[f'drizzle_{degrees}_contrast_gt_3pct']=contrast
         else:
             ok(.27<peak<.38 and luma.max()<.06,'no glowing storm rods at night')
