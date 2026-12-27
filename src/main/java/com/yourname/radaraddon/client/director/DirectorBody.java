@@ -21,6 +21,7 @@ final class DirectorBody {
     private final ArrayList<DirectorBodyPose> poses = new ArrayList<>();
     ReplayBody mesh;
     int removed = Integer.MAX_VALUE;
+    int born;
 
     DirectorBody(String id, String kind, long ship, long owner, List<ReplayBlock> blocks, byte[] spawn, int smoke) {
         this.id=id; this.kind=kind; this.ship=ship; this.owner=owner;
@@ -37,7 +38,9 @@ final class DirectorBody {
     int first(){ return poses.get(0).tick(); }
     int last(){ return poses.isEmpty() ? -1 : poses.get(poses.size()-1).tick(); }
     DirectorBodyPose at(double tick) {
-        if (poses.isEmpty() || tick < first() || tick >= removed || tick >= last()+1) return null;
+        if (poses.isEmpty() || tick < born || tick < first() || tick >= removed) return null;
+        if (tick >= last()+1)
+            return assembly() && removed-last()<=13 ? poses.get(poses.size()-1) : null;
         int a=0, b=poses.size();
         while (a+1<b) {
             int m=(a+b)>>>1;

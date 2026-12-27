@@ -167,10 +167,13 @@ final class DirectorScene {
         var pivot = at.getPositionInShip();
         var scale = at.getShipToWorldScaling();
         var q = at.getShipToWorldRotation();
-        var rig=bodies.hull(ship.getId());
-        if(rig!=null) {
+        var hull=bodies.hull(ship.getId());
+        if(hull!=null) {
+            var rig=hull.pose();
             p=new Vector3d(rig.point().x,rig.point().y,rig.point().z);
             q=new org.joml.Quaterniond(rig.x(),rig.y(),rig.z(),rig.w());
+            pivot=new Vector3d(hull.pivot().x,hull.pivot().y,hull.pivot().z);
+            scale=new Vector3d(hull.scale().x,hull.scale().y,hull.scale().z);
         }
         var v = ship.getVelocity();
         q.getEulerAnglesYXZ(rotation);

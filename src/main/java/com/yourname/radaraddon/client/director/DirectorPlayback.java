@@ -150,7 +150,10 @@ final class DirectorPlayback implements AutoCloseable {
     }
 
     private void note(DirectorActor actor) {
-        if (missing.size() < 4096 && missing.add(actor.id())) output.missingModels++;
+        if (missing.size() < 4096 && missing.add(actor.id())) {
+            output.missingModels++;
+            RadarAddonMod.LOGGER.warn("[Director] incomplete replay model id={} type={} tick={}",actor.id(),actor.type(),sourceTick);
+        }
     }
 
     void draw(RenderLevelStageEvent e, boolean publish) {

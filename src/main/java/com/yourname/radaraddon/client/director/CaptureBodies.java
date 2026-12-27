@@ -31,13 +31,17 @@ final class CaptureBodies {
     private int cells,bytes,poses,events,drops;
     private boolean local;
     private NativeRig rig;
+    private int coalesced, held;
+    private final LinkedHashMap<NativeMoment,List<NativeBreak>> pending=new LinkedHashMap<>();
+    private int waiting;
 
     void advance() {
         if (!local) return;
         NativeRig next=NativeBreaks.nextRig();
         if(next!=null) rig=next;
+        else if(rig!=null) held++;
     }
-    NativePose hull(long id) { return rig==null ? null : rig.hulls().get(id); }
+    NativeHull hull(long id) { return rig==null ? null : rig.hulls().get(id); }
 
     void start(DirectorScene scene) {
         var server=Minecraft.getInstance().getSingleplayerServer();
@@ -51,7 +55,6 @@ final class CaptureBodies {
     }
 
     void sample(DirectorScene s) {
-        drain(s);
         if (s.tick%20==0) {
             int n=0;
             for(Entity e:s.level.entitiesForRendering()) { if (++n>2048) break; join(e); }
@@ -78,7 +81,7 @@ final class CaptureBodies {
                     if (body!=null && !local) {
                         // Remote clients know exactly which debris arrived, but not the killer.
                         String kind=e instanceof LimbDebrisEntity?"PART_DETACH":body.smoke>0?"COOKOFF":"TURRET_EJECT";
-                        record(s,new NativeBreak(kind,0,s.level.getGameTime(),e.getX(),e.getY(),e.getZ(),
+                        record(s,s.tick,new NativeBreak(kind,0,s.level.getGameTime(),e.getX(),e.getY(),e.getZ(),
                                 "observed_spawn",uuid.toString()));
                     }
                 }
@@ -111,6 +114,7 @@ final class CaptureBodies {
             } else body.sample(s.tick,e.position(),new Quaterniond(((LimbDebrisEntity)e).rotation(1)));
             poses++;
         }
+        drain(s,false);
     }
 
     private DirectorBody mount(AbstractContraptionEntity e,long ship,BlockPos key) {
@@ -146,30 +150,55 @@ final class CaptureBodies {
         } catch(IndexOutOfBoundsException tooLarge) { return null; }
         finally {buf.release();}
     }
-    private void record(DirectorScene s,NativeBreak event) {
-        if(events>=DirectorLife.LIMIT || !s.writer.event(DirectorLife.event(s.tick,event))) drops++;
+    private void record(DirectorScene s,int tick,NativeBreak event) {
+        if(events>=DirectorLife.LIMIT || !s.writer.event(DirectorLife.event(tick,event))) drops++;
         else events++;
     }
-    void drain(DirectorScene s) {
+    private void drain(DirectorScene s,boolean stop) {
         if(!local) return;
         for(int n=0;n<2048;n++) {
             NativeBreak e=NativeBreaks.poll(rig==null ? Long.MAX_VALUE : rig.tick());
             if(e==null) break;
-            if(s.center.distanceToSqr(e.x(),e.y(),e.z())<=256*256) record(s,e);
+            if(s.center.distanceToSqr(e.x(),e.y(),e.z())>256*256) continue;
+            if(waiting>=2048) { drops++; continue; }
+            var key=new NativeMoment(s.tick,e.tick(),e.ship());
+            pending.computeIfAbsent(key,k->new ArrayList<>()).add(e);
+            waiting++;
+        }
+        // Client entity insertion and the rig stream run on different clocks. Match the entire
+        // destruction burst to the first real debris pose, retaining the original server tick.
+        for(var it=pending.entrySet().iterator();it.hasNext();) {
+            var row=it.next();
+            int tick=row.getKey().take();
+            if(!stop && tick>s.tick-12) break;
+            int first=Integer.MAX_VALUE;
+            for(var event:row.getValue()) {
+                if(event.entity().isEmpty()) continue;
+                var body=captured.get(UUID.fromString(event.entity()));
+                if(body!=null && !body.assembly() && Math.abs(body.first()-tick)<=12)
+                    first=Math.min(first,body.first());
+            }
+            for(var event:row.getValue()) record(s,first==Integer.MAX_VALUE?tick:first,event);
+            waiting-=row.getValue().size();
+            it.remove();
         }
     }
     void stop(DirectorScene s) {
         if(local) {
+            drain(s,true);
             rig=null;
-            drain(s);
+            coalesced=NativeBreaks.coalesced();
             drops+=NativeBreaks.dropped();
             NativeBreaks.stop();
         }
         near.clear();palette.clear();rejected.clear();
     }
     void write(JsonWriter out) throws IOException {
+        out.name("rigCoalesced").value(coalesced).name("rigHeld").value(held);
         out.name("nativeDrops").value(drops).name("nativeBodies").beginArray();
         for (var body:captured.values()) if(body.size()>0)body.write(out);
         out.endArray();
     }
 }
+
+record NativeMoment(int take,long server,long ship) {}

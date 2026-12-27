@@ -23,7 +23,7 @@ public final class NativeBreaks {
     private static final Map<UUID,Long> TRACKED = new HashMap<>();
     private static final ArrayDeque<NativeRig> RIGS = new ArrayDeque<>();
     private static volatile MinecraftServer recording;
-    private static int dropped;
+    private static int dropped, coalesced;
 
     private NativeBreaks() {}
 
@@ -38,6 +38,7 @@ public final class NativeBreaks {
         TRACKED.clear();
         RIGS.clear();
         dropped = 0;
+        coalesced = 0;
     }
 
     @SubscribeEvent
@@ -53,16 +54,17 @@ public final class NativeBreaks {
     }
     public static synchronized NativeRig nextRig() {
         // Client ticks can arrive in bursts. Keep contiguous server samples and bound lag after lengthy stalls.
-        if(RIGS.size()>10) RIGS.pollFirst();
+        if(RIGS.size()>10) { RIGS.removeFirst(); coalesced++; }
         return RIGS.pollFirst();
     }
+    public static synchronized int coalesced() { return coalesced; }
     @SubscribeEvent(priority=EventPriority.LOWEST)
     public static void sample(TickEvent.ServerTickEvent e) {
         if(recording==null || e.phase!=TickEvent.Phase.END || e.getServer()!=recording) return;
         var level=e.getServer().overworld();
         synchronized(NativeBreaks.class) {
             if(!accepting(level) || TRACKED.isEmpty()) return;
-            var hulls=new HashMap<Long,NativePose>();
+            var hulls=new HashMap<Long,NativeHull>();
             var joints=new HashMap<UUID,NativePose>();
             for(var entry:TRACKED.entrySet()) {
                 if(!(level.getEntity(entry.getKey()) instanceof CranePartEntity part) || !part.isAlive()) continue;

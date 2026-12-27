@@ -123,6 +123,14 @@ public final class TimelineSelfTest {
         check(tip.at(3.999) != null && tip.at(4) == null && limb.at(3.999) == null && limb.at(4) != null,
                 "source joint hands off to detached entity once");
         check(limb.at(4).pos().x == 36 && limb.at(6.999) != null && limb.at(7) == null, "world-space limb lifetime");
+        var delayed = body(TIP,"joint",21,0,1,2);
+        delayed.removed=6;
+        check(delayed.at(5.9)!=null && delayed.at(6)==null, "keep final attached pose until network handoff");
+        var early = body(LIMB,"limb",0,2,3,4,5,6);
+        early.born=5;
+        check(early.at(4.9)==null && early.at(5)!=null, "no early duplicate debris");
+        delayed.removed=30;
+        check(delayed.at(4)==null,"do not extend an unrelated or unloaded part");
         check(mount.at(1.75).pos().equals(mount.at(1).pos()) && mount.at(2) == null
                 && mount.at(3.99) == null && mount.at(4) != null, "never interpolate through a capture gap");
         check(wreck.at(5.99) == null && wreck.at(6) != null && wreck.at(9.99) != null && wreck.at(10) == null,

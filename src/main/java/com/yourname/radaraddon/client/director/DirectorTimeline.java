@@ -39,12 +39,21 @@ final class DirectorTimeline {
         for (var ev:events) {
             check(ev.tick()<duration,"破坏事件越界");
             if (ev.ship()<=0) continue;
+            var arriving=bodies.get(ev.entity());
+            if(arriving!=null && !arriving.assembly() && !ev.type().equals("NATIVE_FX_CUE"))
+                arriving.born=ev.tick();
             switch(ev.type()) {
                 case "COOKOFF" -> {
                     deaths.merge("ship_"+ev.ship(),ev.tick(),Math::min);
                     affected.add(ev.ship());
                 }
-                case "TURRET_EJECT" -> affected.add(ev.ship());
+                case "TURRET_EJECT" -> {
+                    affected.add(ev.ship());
+                    if(ev.detail().startsWith("gun=")) {
+                        var gun=bodies.get(ev.detail().substring(4));
+                        if(gun!=null && gun.ship==ev.ship())gun.removed=Math.min(gun.removed,ev.tick());
+                    }
+                }
                 case "PART_DETACH", "PART_BREAK" -> {
                     String id=ev.entity();
                     for (String element:ev.detail().split(";")) {
