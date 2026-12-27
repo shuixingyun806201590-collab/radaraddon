@@ -50,6 +50,8 @@ public final class StalkerSensorTest {
         check(StalkerSensorRules.fallout(300,0,600,NukeRules.FADE/2)==.25,"radial/temporal falloff");
         check(StalkerSensorRules.fallout(600,0,600,NukeRules.DURATION)==0,"outside");
         check(StalkerSensorRules.fallout(0,0,600,0)==0,"expired tactical exclusion");
+        check(StalkerSensorRules.priority(216*216,true,false)<StalkerSensorRules.priority(0,false,true),"distant marked before shaken");
+        check(StalkerSensorRules.priority(216*216,false,true)<0,"distant shaken before ordinary");
         check(StalkerSensorRules.priority(72*72,true,false)<StalkerSensorRules.priority(0,false,true),"marked before shaken");
         check(StalkerSensorRules.priority(72*72,false,true)<StalkerSensorRules.priority(0,false,false),"shaken before ordinary");
         for (int n=1;n<=24;n++) for (int cursor=0;cursor<n;cursor++) for (boolean priority:new boolean[]{false,true}) {

@@ -162,7 +162,7 @@ final class StalkerGuns {
             Vec3 own=VsPhysics.pointVelocity(ship,muzzle);
             if (!finite(own)) return false;
             own=own.scale(1.0/20);
-            var shot=GroundSecondaryBallistics.hmg(v(spawn),v(at),v(motion),v(own),BreadHmgCbcRound.SPEED,12);
+            var shot=GroundSecondaryBallistics.hmg(v(spawn),v(at),v(motion),v(own),BreadHmgCbcRound.SPEED,StalkerGunAim.FLIGHT_TICKS);
             if (shot==null) return false;
             double dot=v(axis).dot(shot.direction());
             if (attempt<2 && dot<.9999995) {

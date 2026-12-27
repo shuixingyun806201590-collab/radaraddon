@@ -32,7 +32,9 @@ final class StalkerGunTargets {
     private long armor;
     private UUID held,marked;
     private boolean friendly;
-    private double rangeSq;
+    private static final double RANGE_SQ=StalkerGunAim.RANGE*StalkerGunAim.RANGE;
+    private final StalkerPerception armorSight=new StalkerPerception(true);
+    private final StalkerSense armorSense=new StalkerSense();
     private int size,playerCursor;
 
     StalkerGunTargets(BlockPos core) { this.core=core; }
@@ -47,11 +49,11 @@ final class StalkerGunTargets {
 
     boolean inRange(Vec3 origin,LivingEntity target) {
         return origin!=null && target!=null && hullCenter!=null
-                && StalkerGunAim.clearOfBelly(target.getX()-hullCenter.x,target.getZ()-hullCenter.z)
-                && origin.distanceToSqr(target.getBoundingBox().getCenter())<=rangeSq;
+                && StalkerGunAim.inRange(target.getX()-hullCenter.x,target.getZ()-hullCenter.z,
+                         origin.distanceToSqr(target.getBoundingBox().getCenter()),RANGE_SQ);
     }
 
-    // Only the current tick's affirmative hull contact can be used. The gunner never searches the ship list.
+    // Only a surface revalidated by the selected sensor this tick can be used.
     long armor() { return armor; }
     Vec3 surface() { return sensor.target; }
 
@@ -62,8 +64,8 @@ final class StalkerGunTargets {
 
     boolean inRange(Vec3 origin,long id) {
         return id>0 && armor==id && sensor.hull()==id && sensor.target!=null && hullCenter!=null
-                && StalkerGunAim.hullRange(sensor.target.x-hullCenter.x,sensor.target.z-hullCenter.z,
-                         origin.distanceToSqr(sensor.target),rangeSq);
+                && StalkerGunAim.inRange(sensor.target.x-hullCenter.x,sensor.target.z-hullCenter.z,
+                         origin.distanceToSqr(sensor.target),RANGE_SQ);
     }
 
     void update(ServerLevel level,Object ship,Vec3 origin,boolean friendly,StalkerSense sense,UUID held,
@@ -76,39 +78,41 @@ final class StalkerGunTargets {
         this.held=held;
         this.marked=marked;
         this.friendly=friendly;
-        double range=StalkerSensorRules.vision(sense.rain,sense.storm,sense.nukeHaze);
-        rangeSq=range*range;
-        sensor=contact;
-        armor=sense.s50 && sense.visible && sense.heavy && !sense.covered && contact.target!=null
-                && sense.range<=range ? contact.hull() : 0;
+        // Retain a verified near hull. Distant contacts must never feed back into pursuit or the claw.
+        if (sense.visible && sense.heavy && !sense.covered && contact.target!=null) sensor=contact;
+        else {
+            armorSight.update(level,ship,origin,friendly,armorSense);
+            sensor=armorSight;
+        }
+        armor=sense.s50 && sensor.target!=null ? sensor.hull() : 0;
         if (!first && Math.floorMod(sense.now+VsPhysics.shipId(ship),PERIOD)!=0) return;
         java.util.Arrays.fill(bodies,null);
         java.util.Arrays.fill(count,0);
         size=0;
-        if (marked!=null && level.getEntity(marked) instanceof LivingEntity body) consider(body,origin,range);
+        if (marked!=null && level.getEntity(marked) instanceof LivingEntity body) consider(body,origin);
         if (!friendly && level.getServer().isPvpAllowed()) {
             var players=level.players();
             int n=players.size(), limit=Math.min(n,24);
-            for (int i=0;i<limit;i++) consider(players.get((playerCursor+i)%n),origin,range);
+            for (int i=0;i<limit;i++) consider(players.get((playerCursor+i)%n),origin);
             if (n>0) playerCursor=(playerCursor+limit)%n;
         }
-        level.getEntities(SOLDIERS,new AABB(origin,origin).inflate(range+16),
+        level.getEntities(SOLDIERS,new AABB(origin,origin).inflate(StalkerGunAim.SEARCH),
                 friendly ? StalkerGunTargets::enemy : StalkerGunTargets::allied,soldiers,48);
-        for (int i=0;i<soldiers.size();i++) consider(soldiers.get(i),origin,range);
+        for (int i=0;i<soldiers.size();i++) consider(soldiers.get(i),origin);
         soldiers.clear();
         // Keep all three sectors interleaved inside each priority band.
         for (int tier=0;tier<3;tier++) for (int i=0;i<PER_SIDE;i++) for (int sector=0;sector<3;sector++) {
             int index=sector*PER_SIDE+i;
-            if (i<count[sector] && tier==(costs[index]<-8192 ? 0 : costs[index]<0 ? 1 : 2)) selected[size++]=index;
+            if (i<count[sector] && tier==(costs[index]<-StalkerSensorRules.PRIORITY_BAND ? 0 : costs[index]<0 ? 1 : 2)) selected[size++]=index;
         }
     }
 
     private static boolean enemy(SoldierMob soldier) { return soldier.isAlive() && soldier.side()==SoldierSide.ENEMY; }
     private static boolean allied(SoldierMob soldier) { return soldier.isAlive() && soldier.side()==SoldierSide.FRIENDLY; }
 
-    private void consider(LivingEntity e,Vec3 origin,double range) {
+    private void consider(LivingEntity e,Vec3 origin) {
         double dist=e.distanceToSqr(origin);
-        if (dist>(range+16)*(range+16) || !allowed(e)) return;
+        if (dist>StalkerGunAim.SEARCH*StalkerGunAim.SEARCH || !allowed(e)) return;
         Vec3 pos=VsPhysics.pointToLocal(ship,e.position(),false);
         if (pos==null) return;
         double x=pos.x-core.getX()-.5, z=pos.z-core.getZ()-.5;

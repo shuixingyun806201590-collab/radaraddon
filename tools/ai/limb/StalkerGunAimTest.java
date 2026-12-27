@@ -32,7 +32,7 @@ public final class StalkerGunAimTest {
             double[] aim=BreadHmgRules.relAim(dir.x(),dir.y(),dir.z(),face);
             Vec3d bore=axis(face,aim[0],aim[1]);
             Vec3d spawn=muzzle(face,aim[0],aim[1]).add(bore.scale(AHEAD));
-            var aimPoint=GroundSecondaryBallistics.hmg(spawn,target,velocity,own,SPEED,12);
+            var aimPoint=GroundSecondaryBallistics.hmg(spawn,target,velocity,own,SPEED,StalkerGunAim.FLIGHT_TICKS);
             check(aimPoint!=null,"no intercept");
             double dot=aimPoint.direction().dot(bore);
             if (i<2 && dot<.9999995) {
@@ -59,11 +59,14 @@ public final class StalkerGunAimTest {
         check(StalkerGunAim.belowArc(4,-5,1) && !StalkerGunAim.belowArc(4,-5,.99)
                 && !StalkerGunAim.belowArc(4,-5,-2) && !StalkerGunAim.belowArc(4,-1,2),"steep bow shot");
         check(StalkerGunAim.clearOfBelly(6,0) && !StalkerGunAim.clearOfBelly(-4,4),"horizontal blind spot");
-        check(StalkerGunAim.hullRange(6,0,56*56,56*56),"armour maximum visibility");
-        check(!StalkerGunAim.hullRange(5.9,0,80,56*56),"armour underfoot");
-        check(!StalkerGunAim.hullRange(8,0,23*23,22*22),"armour lost in haze");
-        check(!StalkerGunAim.hullRange(7,0,Double.NaN,56*56),"invalid armour range");
-        check(!StalkerGunAim.hullRange(10,0,57*57,57*57),"armour range cap");
+        check(StalkerGunAim.inRange(6,0,56*56,56*56),"prior range still valid");
+        check(!StalkerGunAim.inRange(5.9,0,80,56*56),"armour underfoot");
+        check(!StalkerGunAim.inRange(8,0,23*23,22*22),"narrower caller limit");
+        check(!StalkerGunAim.inRange(7,0,Double.NaN,56*56),"invalid armour range");
+        check(StalkerGunAim.RANGE==200,"fixed 200 block gun acquisition");
+        check(StalkerGunAim.inRange(10,0,200*200,200*200),"include exact maximum");
+        check(!StalkerGunAim.inRange(10,0,40000.01,200*200),"exclude beyond maximum");
+        check(!StalkerGunAim.inRange(10,0,201*201,201*201),"armour range cap");
         check(!StalkerGunAim.inside(Double.NaN,0) && !StalkerGunAim.inside(0,Double.NaN),"bad pose");
         for (float face:new float[]{90,180,0}) {
             Vec3d front=axis(face,0,0);
@@ -75,7 +78,7 @@ public final class StalkerGunAimTest {
                 double extent=Math.max(Math.abs(exit.x()),Math.max(Math.abs(exit.y()),Math.abs(exit.z())));
                 check(Math.abs(extent-.501)<1e-9,"barrel begins in mount or skips neighbour");
             }
-            for (int y=-45;y<=45;y+=15) for (int p=-24;p<=32;p+=8) for (int r:new int[]{3,5,10,22,40,56}) {
+            for (int y=-45;y<=45;y+=15) for (int p=-24;p<=32;p+=8) for (int r:new int[]{3,5,10,22,40,56,100,160,200}) {
                 Vec3d target=axis(face,y,p).scale(r);
                 track(face,target,Vec3d.ZERO,Vec3d.ZERO);
                 track(face,target,new Vec3d(.13,0,-.16),new Vec3d(-.15,.01,.08));
