@@ -4,7 +4,7 @@
 
 ## 活跃任务
 
-- **guard-50 · [性能110](docs/ai/tasks/2026-12-27-perf110.md)**　接续实装 555b3f45e56e，三车履带、远景调色和分配。保留 630 秒标记。
+- **guard-50 · [性能110](docs/ai/tasks/2026-12-27-perf110.md)**　8e9ca3da17b6 随 fae87310d7f9 候选复测，三车 105 帧及运动记录见任务卡。近景最慢帧、分配、颜色仍有差距。保留 630 秒标记，由 ground-iff 统包。
 - **guard-50 · [性能109](docs/ai/tasks/2026-12-27-perf109.md)**　0edf3f982099 随 555b3f45e56e / E63BE06F 实装。TK-017 三车近景与颜色峰值未达标。X2 保留，已设单次回采，待原机 CSV。
 - **limb1227 · 四联装 CBC**　海猴 integrate-quad-cbc-1227 基于 addbdae72f07，quad、炮架类型与通用发射入口。连片装载与 14 刻连射，离线通过。[任务记录](docs/ai/tasks/2026-12-27-quad-cbc.md)。待日报释放后 TK-017，rivers 统一组包。
 

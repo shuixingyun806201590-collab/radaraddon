@@ -833,8 +833,9 @@ def static_checks():
     hud = _text(SRC / "client/TrackDriveState.java")
     out.append(("p.follow(phaseSync, phaseSnap, PHASE_SNAP)" in cli and "p.blend(PHASE_BLEND);" in cli and "p.unpack(plateSync);" in cli
                 and "double phase = be.renderPhase(partial);" in rend and "double dist = TrackPlates.distance(loop, count, phase);" in rend
-                and rend.index("double dist = TrackPlates.distance(") < rend.index("loop.links(dist, count, linkY, linkZ, linkRot, il);")
-                and "shade(Math.min(be.plateHp(k), cellBelt[cellOf(linkZ[k], n)]))" in rend and "be.sprocketTurn(partialTick)" in rend
+                and "loop.links(dist,n,y,z,a,il);" in _text(SRC / "client/TrackPlateCache.java")
+                and rend.index("double dist = TrackPlates.distance(") < rend.index("TrackPlateCache.layout(plates,loop,dist,count,linkY,linkZ,linkRot,il);")
+                and "shade(Math.min(be.leaderPlateHp(k), cellBelt[cellOf(linkZ[k], n)]))" in rend and "be.sprocketTurn(partialTick)" in rend
                 and "double dist = be.wheelDistance(partialTick);" in rend and "lead.wheelDistance(partial), hp[0], hp[1]);" in chainc
                 and "lead.plateWorst() / TrackDamage.FULL" in hud
                 and "TrackPlates.distance(lp, lead.plates.count(), lead.renderPhase(partial))" in _method(be, "public double renderDistance(float partial)"),
