@@ -392,6 +392,18 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
     }
 
     public static boolean ready(ServerLevel l,long id,GroundCoreBlockEntity core) {
+        return ready(l, id, core, false);
+    }
+
+    public static boolean independentAlly(Object ship) {
+        if (!(ship instanceof ServerShip hull)) return false;
+        var bb = AIBlockNetwork.getOrCreate(hull).getAttachedData().get(TaovAISpawningUtils.AI_INFO);
+        return bb != null && "radaraddon".equals(bb.namespace) && (bb.isFriendly || bb.hired)
+                && com.yourname.radaraddon.ai.ground.guards.GroundGuardRules.cannon(bb.name);
+    }
+
+    /** Only an independent allied gun tank can take the walker-only path. Keep all lease and build vetoes. */
+    public static boolean ready(ServerLevel l,long id,GroundCoreBlockEntity core,boolean walkersOnly) {
         var tag = core.getPersistentData();
         FriendlyTank t = ACTIVE.get(id);
         if(tag.hasUUID("FrontSpawn")){
@@ -411,7 +423,10 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
                 if(hull.getSlug()!=null && (hull.getSlug().startsWith("ai_front_") || hull.getSlug().startsWith("ai_lift_")))return false;
                 var bb = AIBlockNetwork.getOrCreate(hull).getAttachedData().get(TaovAISpawningUtils.AI_INFO);
                 if (bb != null && "radaraddon".equals(bb.namespace) && supported(bb.name)
-                        && (bb.isFriendly || bb.hired)) return false;
+                        && (bb.isFriendly || bb.hired))
+                    return walkersOnly && !tag.contains("SupportOwner") && !tag.contains("SupportOrder")
+                            && !tag.contains("SupportHull") && !tag.contains("FrontSpawn")
+                            && com.yourname.radaraddon.ai.ground.guards.GroundGuardRules.cannon(bb.name);
             }
             return true;
         }
@@ -803,7 +818,7 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
 
     @Override public String campaignKey(ServerLevel l,long id) {
         CampaignGroundTank tank = CampaignGroundTanks.byShip(id);
-        if (tank != null) return tank.build != null || TaovAiBridge.pooled(id) ? null : tank.unit.toString();
+        if (tank != null) return tank.stalker || tank.build != null || TaovAiBridge.pooled(id) ? null : tank.unit.toString();
         TestVehicle test = TESTS.get(id);
         return test != null && test.level() == l && !ACTIVE.containsKey(id) && test.live() ? test.token().toString() : null;
     }

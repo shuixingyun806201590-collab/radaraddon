@@ -23,6 +23,7 @@ import net.minecraft.world.phys.Vec3;
  * Never repair battle damage, reset health on chunk reload or transfer control to a recycled id. */
 public final class StalkerCore {
     private static final Long2ObjectOpenHashMap<StalkerCore> LIVE=new Long2ObjectOpenHashMap<>();
+    private static final Iterable<StalkerCore> CONTACTS=java.util.Collections.unmodifiableCollection(LIVE.values());
     private static final Direction[] FACE={Direction.NORTH,Direction.SOUTH,Direction.NORTH,Direction.SOUTH,Direction.EAST};
     private static final float[] YAW={-45,45,45,-45,0};
     private final GroundCoreBlockEntity core;
@@ -30,6 +31,7 @@ public final class StalkerCore {
     private final BlockPos[] parts;
     private final BlockPos managerPos;
     private long id;
+    private String contactKey;
     private double hullMass;
     private AIManagerBlockEntity baselineOwner;
     private int ticks;
@@ -53,6 +55,20 @@ public final class StalkerCore {
         if (hullMass>1) tag.putDouble("S50HullMass",hullMass);
         if (paused) tag.putBoolean("S50Paused",true);
         if (campaignOwner!=null) tag.putUUID("S50Campaign",campaignOwner);
+    }
+
+    /** Server thread only. At most 64 bindings, never a search of the shipyard. */
+    public static Iterable<StalkerCore> contacts() { return CONTACTS; }
+    public long shipId() { return id; }
+    public String contactKey() { return contactKey; }
+
+    public int targetSide(ServerLevel level,Object hull) {
+        if (failed || campaignHold || !owns(level,hull) || health(hull)<=0) return 0;
+        var net=AIServer.MANAGER.getNetworkOf(id);
+        var info=net==null ? null : net.getAttachedData().get(TaovAISpawningUtils.AI_INFO);
+        if (info==null || !"radaraddon".equals(info.namespace) || !"s50".equals(info.name)
+                || friendly!=(info.isFriendly || info.hired)) return 0;
+        return friendly ? 1 : -1;
     }
 
     public static StalkerCore bound(long id) { return LIVE.get(id); }
@@ -216,6 +232,7 @@ public final class StalkerCore {
             com.yourname.radaraddon.ai.ground.GroundPilots.forget(shipId);
             id=shipId;
             friendly=info.isFriendly || info.hired;
+            contactKey="s50:"+UUID.randomUUID()+":"+id; // even the same BE can be rebound after pooling
             LIVE.put(id,this);
             reason="等待方块和强力胶";
         }

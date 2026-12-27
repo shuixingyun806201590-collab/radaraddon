@@ -8,6 +8,8 @@ package com.yourname.radaraddon.ai.ground.tac;
  */
 public final class GroundObs {
 	public long id;
+	/** Optional per-deployment identity of a recyclable AI hull. */
+	public String binding;
 	/** {@link GroundTrack#FOOT} / VEHICLE / SHIP / HELI. */
 	public int kind;
 	public double x, y, z, vx, vy, vz;
@@ -28,6 +30,7 @@ public final class GroundObs {
 		this.firedTick = Long.MIN_VALUE;
 		this.reportErr = 0.0;
 		this.id = id;
+		this.binding = null;
 		this.kind = kind;
 		this.x = x;
 		this.y = y;

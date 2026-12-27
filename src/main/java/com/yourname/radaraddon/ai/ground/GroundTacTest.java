@@ -5,6 +5,7 @@ import com.yourname.radaraddon.ai.ground.body.GroundTankBuild;
 import com.yourname.radaraddon.ai.ground.body.GroundTankSpawner;
 import com.yourname.radaraddon.ai.ground.gun.GroundGunEntry;
 import com.yourname.radaraddon.ai.ground.gun.GroundGunRegistry;
+import com.yourname.radaraddon.ai.ground.ifv.GroundIfvTargets;
 import com.yourname.radaraddon.ai.ground.nav.GroundContact;
 import com.yourname.radaraddon.ai.ground.nav.GroundNavBudget;
 import com.yourname.radaraddon.ai.ground.nav.GroundNavMap;
@@ -218,6 +219,10 @@ public final class GroundTacTest {
 			pilot.team = t.team;   // GV-18: red / blue share the map; each pays only its own team's danger discs
 			t.unit = t.ifv ? new GroundTacUnit(t.shipId, slot, pilot, t.wheeled ? ifvWheeledRules : ifvRules, rcws, navBudget)
 					: new GroundTacUnit(t.shipId, slot, pilot, rules, gun, navBudget);
+			if (!t.ifv) {
+				long own = t.shipId;
+				t.unit.tac.hullFireAllowed = other -> GroundIfvTargets.walkerSafeToEngage(l, own, other.id, other.binding);
+			}
 			t.unit.home(t.homeX, t.homeZ);
 			t.why = "";
 			RadarAddonMod.LOGGER.info("[GV-11] test {} ship {} (team {}) under full ground AI{}", t.wheeled ? "wheeled IFV" : t.ifv ? "IFV" : "tank", t.shipId, t.team,
@@ -247,6 +252,7 @@ public final class GroundTacTest {
 			t.unit.immobile = TrackRowWatch.disabled(t.shipId) > 0;
 			int nObs = GroundTacSense.gather(l, t.homeX, t.homeZ, REACH, OBS);
 			if (t.team != 0) nObs = enemies(l, t, nObs);
+			if (!t.ifv) nObs = GroundIfvTargets.observeWalkers(l, t.shipId, t.homeX, t.homeZ, REACH, OBS, nObs);
 			report(t, nObs, now);
 			int nc = contacts(t);
 			// only same-team tanks are mates (lane rule, flank); others are just traffic

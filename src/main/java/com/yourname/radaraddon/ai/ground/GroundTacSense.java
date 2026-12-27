@@ -47,6 +47,7 @@ public final class GroundTacSense {
 			if (at == null || !Double.isFinite(at.x + at.z) || Math.abs(at.x) >= 27_000_000 || Math.abs(at.z) >= 27_000_000) continue;
 			if (Math.hypot(at.x - homeX, at.z - homeZ) > reach) continue;
 			long ship = CampaignIntel.playerShip(p);
+			if (ship > 0 && com.yourname.radaraddon.limb.StalkerCore.bound(ship) != null) continue;
 			if (ship == 0) {
 				if (CampaignIntel.airborne(l, p)) continue;
 				Vec3 v = p.getDeltaMovement().scale(20.0);

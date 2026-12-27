@@ -145,6 +145,7 @@ public final class GroundSense {
 	/** A position fix from the candidate itself (GV-4 feed / GV-14 sight or smoke track). */
 	private void fix(GroundTrack t, GroundObs o, long now) {
 		t.kind = o.kind;
+		t.binding = o.binding;
 		t.x = o.x;
 		t.y = o.y;
 		t.z = o.z;
@@ -283,6 +284,7 @@ public final class GroundSense {
 		h ^= h >>> 32;
 		double a = (h & 0xFFFF) / 65536.0 * 2.0 * Math.PI, f = 0.5 + 0.5 * ((h >>> 16) & 0xFFFF) / 65536.0;
 		t.kind = o.kind;
+		t.binding = o.binding;
 		// never inside a house / on a roof: shrink the error until the spot is on the source's own ground level (bench tac_urban_crush:
 		// a report 6 m off landed in a block and the approach searched the roofs for 20 s)
 		double ox = Math.sin(a) * err * f, oz = Math.cos(a) * err * f, g0 = sight.ground(o.x, o.z);

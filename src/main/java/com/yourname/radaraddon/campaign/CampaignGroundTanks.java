@@ -21,6 +21,7 @@ import com.yourname.radaraddon.ai.ground.camp.GroundCampPlatoons;
 import com.yourname.radaraddon.ai.ground.camp.GroundCampRules;
 import com.yourname.radaraddon.ai.ground.gun.GroundGunEntry;
 import com.yourname.radaraddon.ai.ground.gun.GroundGunRegistry;
+import com.yourname.radaraddon.ai.ground.ifv.GroundIfvTargets;
 import com.yourname.radaraddon.ai.ground.nav.GroundContact;
 import com.yourname.radaraddon.campaign.siege.SiegeRoadPad;
 import com.yourname.radaraddon.limb.StalkerCore;
@@ -1064,6 +1065,7 @@ public final class CampaignGroundTanks {
 		rt.tac = driverOnly ? GroundTacUnit.driver(sid, id, pilot, tacRules, navBudget)
                 : new GroundTacUnit(sid, id, pilot, tacRules, gun, navBudget);
 		rt.tac.label = String.valueOf(u.contact);   // GV-21 P4: the id the log lines name
+		if (!driverOnly) rt.tac.tac.hullFireAllowed = other -> GroundIfvTargets.walkerSafeToEngage(l, sid, other.id, other.binding);
 		rt.tac.home(u.home.x, u.home.z);
 		rt.tac.zone = zoneOf(CampaignSavedData.get(l), u);
 		rt.immobile = HOLD_TASK.equals(u.task);
@@ -1156,6 +1158,7 @@ public final class CampaignGroundTanks {
             for (CampaignGroundTank tank : p.members) {
                 if (tank.tac == null || tank.tac.driverOnly() || tank.shipId <= 0) continue;
                 p.nObs = FriendlyArmor.observeForPlatoon(l, tank.shipId, p.homeX, p.homeZ, RULES.senseReach, p.obs, p.nObs);
+                p.nObs = GroundIfvTargets.observeWalkers(l, tank.shipId, p.homeX, p.homeZ, RULES.senseReach, p.obs, p.nObs);
                 break;
             }
         }

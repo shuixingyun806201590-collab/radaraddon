@@ -12,6 +12,7 @@ public final class GroundPlatoonNet {
 	public static final int OWN_FRESH = 20;
 	final long[] id = new long[SLOTS];
 	final int[] kind = new int[SLOTS];
+	final String[] binding = new String[SLOTS];
 	final double[] x = new double[SLOTS], y = new double[SLOTS], z = new double[SLOTS], vx = new double[SLOTS], vy = new double[SLOTS], vz = new double[SLOTS], radius = new double[SLOTS];
 	final long[] seen = new long[SLOTS], still = new long[SLOTS];
 	final int[] reporter = new int[SLOTS];
@@ -49,6 +50,7 @@ public final class GroundPlatoonNet {
 			if (seen[slot] != Long.MIN_VALUE && id[slot] == t.id && seen[slot] >= t.lastSeen) continue;
 			id[slot] = t.id;
 			kind[slot] = t.kind;
+			binding[slot] = t.binding;
 			x[slot] = t.x;
 			y[slot] = t.y;
 			z[slot] = t.z;
@@ -133,6 +135,7 @@ public final class GroundPlatoonNet {
 			} else if (t.lastSeen >= seen[i]) {
 				continue;
 			}
+			t.binding = binding[i];
 			t.x = x[i];
 			t.y = y[i];
 			t.z = z[i];
@@ -176,6 +179,7 @@ public final class GroundPlatoonNet {
 	}
 
 	public void clear() {
+		java.util.Arrays.fill(binding, null);
 		for (int i = 0; i < SLOTS; i++) seen[i] = Long.MIN_VALUE;
 		for (int i = 0; i < KILLS; i++) killedTick[i] = Long.MIN_VALUE;
 		for (int i = 0; i < 4; i++) {

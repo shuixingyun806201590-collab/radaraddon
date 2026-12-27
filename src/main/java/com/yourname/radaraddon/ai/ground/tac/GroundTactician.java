@@ -19,6 +19,8 @@ public final class GroundTactician {
 	public final GroundSense sense;
 	public final GroundPlanner planner;
 	public final GroundOrder order = new GroundOrder();
+	/** Optional live IFF veto. A platoon report or a retained sight fix can outlive a change of allegiance. */
+	public java.util.function.Predicate<GroundTrack> hullFireAllowed;
 	private final double[] aim = new double[3], scanAim = new double[3], still = new double[3];
 	private double faceSent = Double.NaN, capSent = Double.NaN, backSent = Double.NaN;
 	/** Report: wall-clock (ns) and ticks of the sense + tactics work; shots, shots refused by the lane rule, shots without own line of sight. */
@@ -109,7 +111,8 @@ public final class GroundTactician {
 		}
 		// every tick: the gun
 		GroundTrack t = memory.target();
-		if (t != null && order.aimId == t.id && t.age(now) <= t.ttl(rules)) {
+		if (t != null && order.aimId == t.id && t.age(now) <= t.ttl(rules)
+				&& (t.kind == GroundTrack.FOOT || hullFireAllowed == null || hullFireAllowed.test(t))) {
 			t.predict(now, rules.maxLead, aim);
 			if (order.suppress) {   // GV-21: HE at the cover of its last fix (not where it would have walked on to)
 				aim[0] = memory.suppressX;

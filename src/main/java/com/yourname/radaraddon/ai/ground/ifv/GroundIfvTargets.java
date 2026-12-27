@@ -1,5 +1,11 @@
 package com.yourname.radaraddon.ai.ground.ifv;
 
+import com.verr1.taov.unstable.AIServer;
+import com.verr1.taov.util.TaovAISpawningUtils;
+import com.yourname.radaraddon.ai.ground.guards.GroundGuardRules;
+import com.yourname.radaraddon.ai.ground.tac.GroundObs;
+import com.yourname.radaraddon.ai.ground.tac.GroundTrack;
+import com.yourname.radaraddon.limb.StalkerCore;
 import com.yourname.radaraddon.IffRegistry;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.ai.ship.core.ShipCores;
@@ -92,6 +98,17 @@ public final class GroundIfvTargets {
         return gather(level, ownShipId, center, reach, out, true, true, false);
     }
 
+    public static int gatherWalkers(ServerLevel level, long own, Vec3 center, double reach, GroundIfvTarget[] out) {
+        if (out == null || !query(level, own, center, reach)) return 0;
+        int cap = Math.min(MAX_CANDIDATES, out.length);
+        if (cap == 0) return 0;
+        Arrays.fill(out, 0, cap, null);
+        int count = 0;
+        for (StalkerCore core : StalkerCore.contacts())
+            count = offer(out, count, cap, walker(level, own, core, center, Math.min(reach, FRONT_ARMOR_REACH)), center, true);
+        return count;
+    }
+
     /** Periodic armor handoff only. Do not scan 128 soldiers every time a working
      * controller asks whether a higher-priority vehicle entered its sector. */
     public static int reviewHulls(ServerLevel level, long ownShipId, Vec3 center, double reach,
@@ -112,7 +129,7 @@ public final class GroundIfvTargets {
         GroundIfvTargetWorld state = state(level);
         UUID ownOwner = sourceOwner(level, ownShipId, state);
         if (UNKNOWN_OWNER.equals(ownOwner)) return 0;
-        int count = 0;
+        int count = armorFirst ? gatherWalkers(level, ownShipId, center, armorReach, out) : 0;
         if (support(level, ownShipId)) {
             if (!eligibleArmorOwner(level, connected(level, ownOwner), ownShipId)) return 0;
             for (long id : state.providers.get("radaraddon:armor_support").campaignHulls(level))
@@ -178,6 +195,8 @@ public final class GroundIfvTargets {
         UUID owner = sourceOwner(level, own, state);
         if (UNKNOWN_OWNER.equals(owner)) return null;
         Vec3 at = hull.position();
+        StalkerCore core = StalkerCore.bound(ship);
+        if (core != null) return walker(level, own, core, at, MAX_REACH);
         if (support(level, own)) {
             if (!eligibleArmorOwner(level, connected(level, owner), own)) return null;
             return campaignTank(level, own, ship, at, MAX_REACH);
@@ -202,14 +221,17 @@ public final class GroundIfvTargets {
 
     public static GroundIfvTarget refresh(ServerLevel level, long ownShipId, Vec3 center, double reach, GroundIfvTarget previous) {
         if (previous == null || !query(level, ownShipId, center, reach)) return null;
-        if (armorPriority(previous) == 2) reach = armorReach(level, ownShipId, previous.shipId(), reach);
+        if (previous.key().startsWith("s50:")) reach = Math.min(reach, FRONT_ARMOR_REACH);
+        else if (armorPriority(previous) == 2) reach = armorReach(level, ownShipId, previous.shipId(), reach);
         else if (previous.shipId() <= 0 || previous.fromProvider()) reach = Math.min(MAX_REACH, reach);
         else reach = Math.min(FRONT_ARMOR_REACH, reach);
         GroundIfvTargetWorld state = state(level);
         UUID ownOwner = sourceOwner(level, ownShipId, state);
         if (UNKNOWN_OWNER.equals(ownOwner)) return null;
         GroundIfvTarget fresh;
-        if (previous.key().startsWith("campaignTank:")) {
+        if (previous.key().startsWith("s50:")) {
+            fresh = walker(level, ownShipId, StalkerCore.bound(previous.shipId()), center, reach);
+        } else if (previous.key().startsWith("campaignTank:")) {
             if (!support(level, ownShipId) || !eligibleArmorOwner(level, connected(level, ownOwner), ownShipId)) return null;
             fresh = campaignTank(level, ownShipId, previous.shipId(), center, reach);
         } else if (!previous.fromProvider() && previous.key().startsWith("infantry:")) {
@@ -262,7 +284,15 @@ public final class GroundIfvTargets {
             GroundIfvTargetBody body = playerBody(level, player);
             if (body == null || intersects(body.bounds(), path)) return true;
         }
-        List<SoldierMob> soldiers = GroundIfvInfantry.nearby(level, extent.inflate(LINE_MARGIN), -1);
+        AABB corridor = extent.inflate(LINE_MARGIN);
+        for (StalkerCore core : StalkerCore.contacts()) {
+            if (core.shipId() == ownShipId) continue;
+            Object hull = VsPhysics.loadedShipById(level, core.shipId());
+            AABB bounds = hull == null ? null : VsPhysics.worldBounds(hull);
+            if (box(bounds) && bounds.intersects(corridor) && intersects(bounds, path)
+                    && !hostileWalker(level, ownShipId, core, hull)) return true;
+        }
+        List<SoldierMob> soldiers = GroundIfvInfantry.nearby(level, corridor, -1);
         if (soldiers.size() > GroundIfvInfantry.MAX_CHECKS) return true;
         for (SoldierMob soldier : soldiers) {
             GroundIfvTargetBody body = body(level, 0L, soldier.getUUID());
@@ -306,6 +336,7 @@ public final class GroundIfvTargets {
             ServerPlayer player, Vec3 center, double reach) {
         if (!eligibleAssetOwner(level, player) || friendlyOwner(level, ownShipId, ownOwner, player)) return null;
         long shipId = CampaignIntel.playerShip(player);
+        if (shipId > 0 && StalkerCore.bound(shipId) != null) return null; // a passenger cannot override the walker's IFF
         if (shipId == ownShipId || shipId < 0 || shipId > 0 && friendlyShip(level, ownShipId, shipId)) return null;
         if (shipId == 0 && !eligible(level, player)) return null;
         if (shipId == 0) reach = Math.min(reach, MAX_REACH);
@@ -318,7 +349,7 @@ public final class GroundIfvTargets {
 
     private static GroundIfvTarget supplied(ServerLevel level, long ownShipId, UUID ownOwner,
             String providerId, GroundIfvTargetRef ref, Vec3 center, double reach) {
-        if (!reference(ref)) return null;
+        if (!reference(ref) || ref.shipId() > 0 && StalkerCore.bound(ref.shipId()) != null) return null;
         if (ref.shipId() == 0 && level.getEntity(ref.entityUuid()) instanceof SoldierMob soldier) {
             GroundIfvTarget nativeTarget = infantry(level, ownShipId, ownOwner, soldier, center, reach);
             // An extension cannot re-label a native soldier's real owner or bypass the native side policy.
@@ -429,8 +460,81 @@ public final class GroundIfvTargets {
         return index != null && index.ownerOfShip(level,shipId) != null;
     }
 
+    static boolean walkerEnemy(int ownSide, int walkerSide, boolean allied) {
+        return !allied && (ownSide == 1 || ownSide == -1) && walkerSide == -ownSide;
+    }
+
+    // Ordinary TAOV spawns and reloaded debug tanks may have no campaign lease.
+    private static int tankSide(ServerLevel level, long own) {
+        int side = FriendlyArmor.armorSide(level, own);
+        var pool = AIServer.MANAGER;
+        if (pool == null || !pool.isAI(own)) return side;
+        if (pool.isInPool(own) || pool.getLevelOf(own).orElse(null) != level) return 0;
+        var network = pool.getNetworkOf(own);
+        var bb = network == null ? null : network.getAttachedData().get(TaovAISpawningUtils.AI_INFO);
+        if (bb == null) return 0;
+        if (side == 0 && !("radaraddon".equals(bb.namespace) && GroundGuardRules.cannon(bb.name)
+                || "default".equals(bb.namespace) && "T72".equalsIgnoreCase(bb.name))) return 0;
+        int live = bb.isFriendly || bb.hired ? 1 : -1;
+        return side == 0 || side == live ? live : 0;
+    }
+
+    public static boolean walkerSafeToEngage(ServerLevel level, long own, long other, String binding) {
+        StalkerCore core = StalkerCore.bound(other);
+        if (core == null) return binding == null;
+        return core.contactKey().equals(binding) && hostileWalker(level, own, core, VsPhysics.loadedShipById(level, other));
+    }
+
+    private static boolean hostileWalker(ServerLevel level, long own, StalkerCore core, Object hull) {
+        if (hull == null || own == core.shipId()) return false;
+        int side = core.targetSide(level, hull);
+        if (side == 0 || !walkerEnemy(tankSide(level, own), side, friendlyShip(level, own, core.shipId()))) return false;
+        var index = state(level);
+        if (sourceOwner(level, core.shipId(), index) != null) return false;
+        UUID owner = sourceOwner(level, own, index);
+        return !UNKNOWN_OWNER.equals(owner) && (support(level, own)
+                ? eligibleArmorOwner(level, connected(level, owner), own) : owner == null);
+    }
+
+    private static GroundIfvTarget walker(ServerLevel level, long own, StalkerCore core, Vec3 center, double reach) {
+        return walker(level, own, core, center, reach, false);
+    }
+
+    private static GroundIfvTarget walker(ServerLevel level, long own, StalkerCore core, Vec3 center, double reach, boolean horizontal) {
+        if (core == null || own == core.shipId()) return null;
+        Object hull = VsPhysics.loadedShipById(level, core.shipId());
+        if (hull == null) return null;
+        // Transform the solid torso cell, never aim at the air between feet or at shipyard coordinates.
+        Vec3 at = VsPhysics.pointToWorld(hull, Vec3.atCenterOf(core.position()), false);
+        if (!point(at)) return null;
+        double distance = horizontal
+                ? (at.x-center.x)*(at.x-center.x) + (at.z-center.z)*(at.z-center.z) : at.distanceToSqr(center);
+        if (distance > reach*reach || !hostileWalker(level, own, core, hull)) return null;
+        Vec3 velocity = VsPhysics.pointVelocity(hull, at);
+        if (!vector(velocity)) return null;
+        return new GroundIfvTarget(core.contactKey(), null, core.shipId(),
+                null, "", "", at, velocity, 1.5);
+    }
+
+    /** T-72 platoons consume observations, not the guard controller's target queue. */
+    public static int observeWalkers(ServerLevel level, long own, double x, double z, double reach, GroundObs[] obs, int n) {
+        Vec3 center = new Vec3(x, 0, z);
+        for (StalkerCore core : StalkerCore.contacts()) {
+            if (n >= obs.length) break;
+            var target = walker(level, own, core, center, reach, true);
+            if (target == null) continue;
+            int i = 0;
+            while (i < n && obs[i].id != target.shipId()) i++;
+            Vec3 p = target.position(), v = target.velocity();
+            obs[i].set(target.shipId(), GroundTrack.VEHICLE, p.x, p.y, p.z, v.x, v.y, v.z, target.radius(), 3, 0);
+            obs[i].binding = target.key();
+            if (i == n) n++;
+        }
+        return n;
+    }
+
     private static GroundIfvTarget campaignTank(ServerLevel level,long own,long id,Vec3 center,double reach) {
-        if (id <= 0 || id == own) return null;
+        if (id <= 0 || id == own || StalkerCore.bound(id) != null) return null;
         String key = state(level).providers.get("radaraddon:armor_support").campaignKey(level,id);
         if (key == null || friendlyShip(level,own,id) || sourceOwner(level,id,state(level)) != null) return null;
         GroundIfvTargetBody hull = shipBody(level,id);
@@ -511,7 +615,7 @@ public final class GroundIfvTargets {
 
     public static int armorPriority(GroundIfvTarget t) {
         if (t.shipId() <= 0) return 0;
-        return t.key().startsWith("campaignTank:") || "radaraddon:armor_support".equals(t.providerId()) ? 2 : 1;
+        return t.key().startsWith("campaignTank:") || t.key().startsWith("s50:") || "radaraddon:armor_support".equals(t.providerId()) ? 2 : 1;
     }
 
     private static boolean armorPair(ServerLevel level, long own, long other) {

@@ -87,7 +87,10 @@ public final class GroundGuardCombat {
             state.gun = GroundGuardRules.cannon(model) ? GroundGuardCannon.find(level, id, core, model) : GroundGuardHeavyGun.find(level, id);
             state.searchNow(now, state.gun == null ? "等待原生主武器" : "主武器已连接");
         }
-        if (!com.yourname.radaraddon.campaign.FriendlyArmor.ready(level, id, core)) {
+        boolean support = core.getPersistentData().hasUUID("SupportOwner");
+        boolean walkersOnly = !support && GroundGuardRules.cannon(model)
+                && com.yourname.radaraddon.campaign.FriendlyArmor.independentAlly(ship);
+        if (!com.yourname.radaraddon.campaign.FriendlyArmor.ready(level, id, core, walkersOnly)) {
             stop(state, now, "友军归属或指挥员未就绪"); return;
         }
         if (core.getPersistentData().getBoolean("GuardAttackDisabled")) { stop(state, now, state.disabledMessage()); return; }
@@ -97,13 +100,16 @@ public final class GroundGuardCombat {
             if (state.gun != null) state.gun.idle();
             origin = state.gun == null ? state.center.add(0, 2, 0) : state.gun.muzzle();
         }
-        boolean support = core.getPersistentData().hasUUID("SupportOwner");
         if (!finite(origin)) {
             state.searchNow(now, "炮口坐标未就绪");
             updateDevices(state, now, support, false);
             return;
         }
-        boolean locked = ordered(state,origin,now) || retaliate(state, origin, now);
+        if (walkersOnly) {
+            state.focus = null;
+            if (state.target != null && !state.target.key().startsWith("s50:")) state.searchNow(now, "仅识别敌对步行机");
+        }
+        boolean locked = !walkersOnly && (ordered(state,origin,now) || retaliate(state, origin, now));
         if (locked && state.target == null) {
             if (state.gun != null) state.gun.idle();
             updateDevices(state, now, support, false);
@@ -119,9 +125,9 @@ public final class GroundGuardCombat {
             }
         }
         if (state.target == null && now >= state.nextScan) {
-            acquire(state, origin, now);
+            acquire(state, origin, now, walkersOnly);
         } else if (!locked && state.target != null && now >= state.nextReview) {
-            acquire(state, origin, now);
+            acquire(state, origin, now, walkersOnly);
         }
         GroundIfvTarget target = state.target;
         boolean acquired = target != null && state.gate.observe(now, target.key(), true, true);
@@ -253,9 +259,11 @@ public final class GroundGuardCombat {
                 ? GroundIfvTargets.FRONT_ARMOR_REACH : GroundGuardRules.RANGE;
     }
 
-    private static void acquire(GroundGuardState state, Vec3 origin, long now) {
+    private static void acquire(GroundGuardState state, Vec3 origin, long now, boolean walkersOnly) {
         GroundIfvTarget current = state.target;
-        int count = current != null
+        int count = walkersOnly
+                ? GroundIfvTargets.gatherWalkers(state.level, state.shipId, state.center, mainReach(state), state.candidates)
+                : current != null
                 ? GroundIfvTargets.reviewHulls(state.level, state.shipId, state.center, mainReach(state), state.candidates)
                 : GroundIfvTargets.gatherArmorFirst(state.level, state.shipId, state.center, mainReach(state), state.candidates);
         GroundIfvTarget best = null;

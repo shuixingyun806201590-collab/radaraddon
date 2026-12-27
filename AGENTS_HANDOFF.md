@@ -4,6 +4,8 @@
 
 ## 活跃任务
 
+- **limb1227 · [原生坦克对 S50](docs/ai/tasks/2026-12-27-tank-s50.md)**　fix-tank-s50-1227 接续 81c80b02a7a3，排查阵营、核心瞄点和真实炮击。
+
 - **director1227 · [导演临时保活](docs/ai/tasks/2026-12-27-director-anchor.md)** integrate-director-20261227 含已装 cedf377851dd，负责内存区块票、单机旁观跟随和 192 格隔离验收。
 
 - **rivers · [暴雨精修](docs/ai/tasks/2026-12-27-rainfinish.md)**　integrate-rainfinish-20261227@cedf377851dd 已推、登记、安装。TK-017 已释放，后续交 director1227。

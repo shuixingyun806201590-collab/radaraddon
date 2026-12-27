@@ -10,6 +10,7 @@ public final class GroundTrack {
 	public static final int FOOT = 0, VEHICLE = 1, SHIP = 2, HELI = 3;
 	public static final int LOS_UNKNOWN = 0, LOS_CLEAR = 1, LOS_BLOCKED = 2;
 	public long id;
+	public String binding;
 	public int kind;
 	public double x, y, z, vx, vy, vz, radius;
 	/** Tick of the first / last own observation (position fix), and of the last confirmed own line of sight. */
@@ -40,6 +41,7 @@ public final class GroundTrack {
 	public long obsTick = Long.MIN_VALUE;
 
 	public void clear() {
+		binding = null;
 		lastFiredTick = Long.MIN_VALUE;
 		fireGap = -1;
 		fixVisible = false;
