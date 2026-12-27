@@ -112,7 +112,29 @@ public class TrackLoopCacheProbe {
 
  static double rotDiff(double a, double b) { return Math.abs(Math.IEEEremainder(a - b, 2 * Math.PI)); }
 
+ static void checkRest() {
+  WheelKind k = WheelKind.TRACK_HEAVY;
+  double[] u = new double[8];
+  boolean[] lost = new boolean[8];
+  TrackLoop a = TrackLoop.of(k, u, 0, 1, 0, 4);
+  int n = TrackLoop.linkCount(k, 8, 0, 1, 0, 4);
+  if (a != TrackLoop.of(k, u, 0, 1, 0, 4, 0, 0, lost, 0)
+      || a.length / n != TrackPlates.restStep(k, 8, 0, 1, 0, 4, 0)) throw new AssertionError("static reuse");
+  u[1] = .001;
+  if (a == TrackLoop.of(k, u, 0, 1, 0, 4)) throw new AssertionError("lift alias");
+  u[1] = 0;
+  lost[3] = true;
+  if (a == TrackLoop.of(k, u, 0, 1, 0, 4, 0, 0, lost, 0)) throw new AssertionError("lost alias");
+  for (int opt : new int[]{TrackLoop.OPT_IB, TrackLoop.OPT_VV}) {
+   TrackLoop b = TrackLoop.of(k, u, 0, 1, 0, 4, 0, 0, null, opt);
+   if (a == b || b == TrackLoop.of(k, u, 0, 1, 0, 4, 0, 0, null, opt)) throw new AssertionError("mutable state shared");
+  }
+  TrackLoop b = TrackLoop.of(k, u, 0, 2, 0, 4);
+  if (a == b || a == TrackLoop.of(k, u, 0, 1, 0, 4)) throw new AssertionError("one entry only");
+ }
  public static void main(String[] args) {
+  checkRest();
+  if (args.length == 1 && args[0].equals("rest")) return;
   WheelKind[] kinds = {WheelKind.TRACK_LIGHT, WheelKind.TRACK_HEAVY};
   int[] widths = {4, 5}, cellsN = {5, 6};
   double[] masses = {8000, 30000};

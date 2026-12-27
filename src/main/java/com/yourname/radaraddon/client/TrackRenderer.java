@@ -97,7 +97,37 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 	private static final int GAP_LINKS = 2;
 
 	private static final boolean FAST = !Boolean.getBoolean("radaraddon.disableTrackMesh");
-	private final java.util.IdentityHashMap<BakedGeoModel, BoneCache> models = new java.util.IdentityHashMap<>();
+	private static final java.util.IdentityHashMap<BakedGeoModel, BoneCache> models = new java.util.IdentityHashMap<>();
+	private static BakedGeoModel warmLight, warmHeavy;
+	private static int nextBone;
+	private static final String[] STOCK_PARTS = {"link", "road", "sprocket", "idler",
+			"road_tbar", "road_arm", "idler_tbar", "idler_arm", "idler_boom", "road_strut", "idler_strut"};
+	private RenderType trackType;
+	private ResourceLocation lastTexture;
+
+	// Client thread, after GeckoLib publishes its baked resources. Build one rigid
+	// template at a time. No game world, fake BE or off-thread GPU access needed.
+	static void prepareTemplates() {
+		if (!FAST || !software.bernie.geckolib.GeckoLib.hasInitialized) return;
+		var baked = software.bernie.geckolib.cache.GeckoLibCache.getBakedModels();
+		BakedGeoModel light = baked.get(TrackGeoModel.LIGHT), heavy = baked.get(TrackGeoModel.HEAVY);
+		if (light != warmLight || heavy != warmHeavy) {
+			models.clear();
+			warmLight = light;
+			warmHeavy = heavy;
+			nextBone = 0;
+		}
+		// Both distances share a source bone. Leave nonstandard suspension lazy.
+		if (nextBone >= 2 * STOCK_PARTS.length) return;
+		BakedGeoModel model = (nextBone & 1) == 0 ? light : heavy;
+		String name = STOCK_PARTS[nextBone++ / 2];
+		if (model == null) return;
+		BoneCache cache = models.computeIfAbsent(model, BoneCache::new);
+		GeoBone bone = model.getBone(name).orElse(null);
+		if (bone != null && cache.opaque && !bone.getCubes().isEmpty()
+				&& bone.getCubes().size() <= 40 && bone.getChildBones().isEmpty() && cache.mesh(bone) != null)
+			cache.distantMesh(bone);
+	}
 	private BoneCache current;
 	private boolean perspectiveCull, farRow;
 	// Render-thread scratch. Only rigid leaves use this, so no nested calls can overwrite a parent.
@@ -266,14 +296,15 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 		Direction in = CarTireBlock.inboard(state);
 		float s = (float) TrackPose.shaftScale(be.kind());
 		float fx = 0.5f + 0.5f * in.getStepX(), fz = 0.5f + 0.5f * in.getStepZ();
-		poseStack.pushPose();
-		poseStack.translate(fx, 0.0f, fz);
-		poseStack.scale(in.getAxis() == Direction.Axis.X ? s : 1.0f, 1.0f, in.getAxis() == Direction.Axis.Z ? s : 1.0f);
-		poseStack.translate(-fx, 0.0f, -fz);
+		// This is the final leaf, and Create consumes both matrices immediately.
+		leaf.last().pose().set(poseStack.last().pose());
+		leaf.last().normal().set(poseStack.last().normal());
+		leaf.translate(fx, 0.0f, fz);
+		leaf.scale(in.getAxis() == Direction.Axis.X ? s : 1.0f, 1.0f, in.getAxis() == Direction.Axis.Z ? s : 1.0f);
+		leaf.translate(-fx, 0.0f, -fz);
 		KineticBlockEntityRenderer.renderRotatingBuffer(be,
 				CachedBufferer.partialFacing(AllPartialModels.SHAFT_HALF, state, in),
-				poseStack, bufferSource.getBuffer(RenderType.solid()), packedLight);
-		poseStack.popPose();
+				leaf, bufferSource.getBuffer(RenderType.solid()), packedLight);
 	}
 
 	/**
@@ -404,7 +435,7 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 		}
 		for (int k = 0; k < count; k++) {
 			// TR-6 H R1 ③ 每块按自己的耐久（跟着履带走）；断在这格 / 老档还没折算的按格
-			linkShade[k] = shade(Math.min(be.plateHp(k), cellBelt[cellOf(linkZ[k], n)]));
+			linkShade[k] = shade(Math.min(be.leaderPlateHp(k), cellBelt[cellOf(linkZ[k], n)]));
 			linkHide[k] = false;
 		}
 		// TR-4 断带 / 诱导轮坏（履带松了）：上段塌到负重轮上；断带再在断口拿掉两块板、两头往外翘。断口跟着履带走（断的那一刻定下是第几块板）
@@ -591,6 +622,7 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 		var projection=perspectiveCull ? RenderSystem.getProjectionMatrix() : null;
 		boolean replay = plates!=null && mesh!=null && !isReRender && !unwindDrawn && alpha==1f
 				&& bone.getRotZ()==0f && bone.getScaleX()==1f && bone.getScaleY()==1f && bone.getScaleZ()==1f
+				&& plates.stable(poseStack.last(),view,projection)
 				&& plates.prepare(poseStack.last(),mesh,view,projection,bone.getPivotX(),bone.getPivotY(),bone.getPivotZ());
 		TrackPlateCache.links+=linkCount;
 		for (int k = 0; k < linkCount; k++) {
@@ -715,7 +747,12 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 	@Override
 	public RenderType getRenderType(TrackBlockEntity animatable, ResourceLocation texture,
 			@Nullable MultiBufferSource bufferSource, float partialTick) {
-		return RenderType.entityCutoutNoCull(getTextureLocation(animatable));
+		ResourceLocation key = getTextureLocation(animatable);
+		if (trackType == null || !key.equals(lastTexture)) {
+			trackType = RenderType.entityCutoutNoCull(key);
+			lastTexture = key;
+		}
+		return trackType;
 	}
 
 	@Override
