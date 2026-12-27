@@ -29,20 +29,26 @@ void main(){
    float width=clamp(.48*radialPixel,.032,.134);
    float ring=(length(tex)-.78)/width;
    float glint=.78+.20*dot(tex,vec2(cos(6.283*impactSeed),sin(6.283*impactSeed)));
-   mask=(.30+.033*storm)*glint*exp(-ring*ring)*(1.0-smoothstep(.16,1.0,impactAge));
+   mask=(.30+.033*storm)*glint*exp(-ring*ring)*(1.0-smoothstep(.16,1.0,impactAge*mix(1.,.95,storm)));
   }else{
    // A short ballistic fan with independent launch angle, size and
    // lifetime per bead. No mirrored pair, glow or persistent foam.
    mask=0.0;
    float land=impactKind<2.5?storm:0.;
    int beads=1+int(3.0*fract(impactSeed*13.67));
-   if(land>.5)beads=max(2,beads);
    for(int i=0;i<beads;i++){
     vec3 v=fract((impactSeed+.371*float(i))*vec3(79.31,23.49,59.47));
+    float secondary=i==0?0.:land;
+    v.z*=1.-.58*secondary;
     float t=min(1.0,impactAge*(1.0+.42*v.x));
     vec2 p=vec2((v.y-.46)*(.29+1.29*t),-.77+4.0*t*(1.0-t)*(.56+.94*v.z));
-    vec2 delta=(tex-p)/((.70+.61*v.x)*vec2(.102+.036*land,.213));
-    mask=max(mask,(.36+.16*land)*exp(-dot(delta,delta))*(1.0-smoothstep(.45,1.0,t)));
+    vec2 delta=(tex-p)/((.70+.61*v.x)*vec2(.102+.029*land,.213-.03*land));
+    mask=max(mask,(.36+.14*land-.18*secondary)*exp(-dot(delta,delta))*(1.0-smoothstep(.45,1.0,t)));
+   }
+   if(land>.0){
+    // Low, fleeting contact spray directly below the airborne flecks.
+    vec2 foot=(tex-vec2(0.,-.78))/vec2(.20+.45*impactAge,.105);
+    mask=max(mask,.16*land*exp(-dot(foot,foot))*(1.-smoothstep(.03,.56,impactAge)));
    }
   }
   float alpha=mask*strength;

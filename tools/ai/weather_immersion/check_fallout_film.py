@@ -53,3 +53,17 @@ strip=draw(1.)[250,:,:3]
 f=lambda i:abs(strip[i,0]-strip[i,2])
 assert f(14)>.06 and f(449)<.012
 print('outer edge RGB separation',f(14), 'centre',f(449),'PASS')
+raw[:,:,:3]=.18
+raw[260:270,375:410,:3]=.62
+raw[260:270,420:455,:3]=1.
+raw[260:270,465:500,:3]=(.3,.84,.12)
+raw[:170,:,:3]=.58
+tex.write(raw.tobytes())
+dry=draw(1.)
+p['LocalRain'].value=1.
+wet=draw(1.)
+assert wet[265,390,0]<dry[265,390,0]*.77
+assert np.array_equal(wet[265,420:500],dry[265,420:500])
+assert np.array_equal(wet[:140],dry[:140])
+assert np.array_equal(draw(0.),raw)
+print('black rain diffuse local highlights, white flash, chroma, uniform sky, film bypass PASS')

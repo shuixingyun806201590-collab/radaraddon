@@ -157,11 +157,29 @@ public final class RainBehaviorChecks {
    ok(d<=32,"splash pool bounded by 32 blocks");if(d>18)distant++;
   }
   ok(distant>0,"production cache emits real distant water impacts");
+  // Simulate sparse client frames over an exposed pond. The view only
+  // biases new arrivals. Turning twice in the same tick cannot move them.
+  cache.impactView(180,3);
+  w.time+=19;
+  tick(cache,w,wetX,66,wetZ);
+  data=cache.upload();
+  int rings=0,ahead=0;
+  for(int i=PrecipitationLayout.COLUMNS*4;i<data.limit();i+=8){
+   if(data.get(i+3)!=RainImpactPool.WATER)continue;
+   rings++;
+   double dx=data.get(i)+cache.originX()*4.-wetX,dz=data.get(i+2)+cache.originZ()*4.-wetZ;
+   if(dz<0&&Math.abs(dx)<-1.25*dz)ahead++;
+  }
+  ok(rings>PrecipitationLayout.IMPACT_BUDGET&&ahead>=12,"storm reuses exposed water samples in the visible arc");
+  float[] frozen=new float[data.remaining()];data.get(frozen);
+  cache.impactView(0,3);cache.update(w,wetX,66,wetZ);
+  ok(cache.upload().equals(FloatBuffer.wrap(frozen)),"turning cannot teleport existing ripples");
   RainSurface surface=new RainSurface();w.chunks.chunk.location=new ChunkPos(0,0);
   w.chunks.chunk.material=Blocks.STONE_SLAB.defaultBlockState();
   ok(surface.read(w,w.chunks.chunk,2,2,2.3,2.7,64)&&surface.kind==RainImpactPool.GROUND&&Math.abs(surface.height-63.512)<.0001,"actual half slab collision height");
   w.chunks.chunk.material=Blocks.STONE_SLAB.defaultBlockState().setValue(BlockStateProperties.WATERLOGGED,true);
   ok(surface.read(w,w.chunks.chunk,2,2,2.3,2.7,64)&&surface.kind==RainImpactPool.WATER,"exposed waterlogged lower slab uses water surface");
+  ok(!surface.openWater,"waterlogged blocks cannot borrow a second splash location");
   w.chunks.chunk.material=w.chunks.chunk.material.setValue(BlockStateProperties.SLAB_TYPE,SlabType.TOP);
   ok(surface.read(w,w.chunks.chunk,2,2,2.3,2.7,64)&&surface.kind==RainImpactPool.GROUND,"solid top slab above fluid gets ground splash");
   w.chunks.chunk.material=Blocks.LAVA.defaultBlockState();ok(!surface.read(w,w.chunks.chunk,2,2,2.3,2.7,64),"lava never gets water ripple");

@@ -236,6 +236,24 @@ for start,end in ((0,4096),(4096,5120)):
     tilt = np.linalg.norm(axis[:,[0,2]],axis=1)/np.maximum(.0001,np.abs(axis[:,1]))
     ok(.32 < tilt.max() < .341,'storm wind tilt')
 # Impacts, including cold water spray, share the rain draw.
+if not ARGS.baseline:
+    # Look vertically up. Only previously culled far-ring slots may
+    # contribute the windward cap. Verify the whole 12 m cell separation.
+    up = np.array([[1,0,0,0],[0,0,1,0],[0,-1,0,0],[0,0,0,1]], dtype=float)
+    looking_up = dict(wind, ViewProjection=projection@up, InverseView=up.T)
+    outer = capture(looking_up, 5120)[4096:]
+    columns = np.arange(1024)//4
+    gap = np.maximum(0, np.abs(np.stack((columns%16,columns//16),axis=1)-8)-1)
+    safe = np.linalg.norm(gap,axis=1)*12>80
+    cap = safe & (outer[:,0,3]>.01)
+    ok(np.count_nonzero(cap)>90 and not (storm[4096:][safe,0,3]>.002).any(), 'cap reuses only idle slots')
+    centre = outer[cap,:,:3].mean(axis=1)
+    ok(np.count_nonzero(np.linalg.norm(centre[:,[0,2]],axis=1)<centre[:,1]*.33)>8, 'droplets fill the zenith')
+    for roof, rain in [(150,1), (0,0), (0,-1)]:
+        sheltered = surface.copy()
+        sheltered[:256,0], sheltered[:256,1] = roof, rain
+        blocked = capture(looking_up, 5120, buffer_surface(sheltered))[4096:]
+        ok(not (blocked[safe,0,3]>.002).any(), 'no upper volume under roofs, in dry columns or in snow')
 theta = np.deg2rad(30)
 view = np.array([[1, 0, 0, 0], [0, np.cos(theta), -np.sin(theta), 0], [0, np.sin(theta), np.cos(theta), 0], [0, 0, 0, 1]])
 u = uniforms(104, camera=(0, 65, 0))

@@ -125,7 +125,15 @@ public final class PrecipitationCache {
    double jitter=(hash&65535)/65536.;
    double angle=ordinal<front?forward+((ordinal+jitter)/front-.5)*1.83
      :(ordinal-front+jitter)*(2*Math.PI/(nearby-front));
-   double radius=2.35+8.4*(hash>>>16)/65536.;
+   double fraction=(hash>>>16)/65536.;
+   // Pair the angular strata with different distance bands. Five is
+   // coprime to each supported large fan (6..9), so even a single
+   // low-FPS batch covers both the near apron and the water beyond it.
+   if(ordinal<front&&front>=6){
+    int rotate=PrecipitationLayout.hash((int)tick,0x1384)&65535;
+    fraction=((ordinal*5+rotate)%front+fraction)/front;
+   }
+   double radius=2.12+8.28*fraction;
    dx=Math.cos(angle)*radius;dz=Math.sin(angle)*radius;
   }else{
    double radius=(ordinal&1)==0?10:IMPACT_RADIUS;
@@ -147,7 +155,11 @@ public final class PrecipitationCache {
   if(near&&elapsed>1){
    int phase=PrecipitationLayout.hash(hash,ordinal)&255;
    int span=Math.min(elapsed-1,surface.kind==RainImpactPool.WATER?11:5);
-   age=phase*(span+1)/256;
+   // Keep some mature crests in sparse batches without aging every
+   // short ground splash past its ballistic peak.
+   if(surface.kind==RainImpactPool.WATER){
+    age=span>=6?2+phase*(Math.min(span,9)-1)/256:(span+1)/2+phase*(span/2+1)/256;
+   }else age=phase*(span+1)/256;
   }
   impacts.add(x,surface.height,z,surface.kind,(float)sample.rain,hash,tick-age);
   // A slow frame may skip most of a ripple's lifetime. Only reuse an open
@@ -156,7 +168,8 @@ public final class PrecipitationCache {
    int second=PrecipitationLayout.hash(hash,ordinal+77);
    double sx=bx+.14+.72*((x-bx+.31+(second&255)*.0014)%1.);
    double sz=bz+.14+.72*((z-bz+.31+((second>>>8)&255)*.0014)%1.);
-   impacts.add(sx,surface.height,sz,surface.kind,(float)sample.rain,second,tick-(age+5)%11);
+   int otherAge=elapsed>=10?2+(age+2)%8:(age+1)%elapsed;
+   impacts.add(sx,surface.height,sz,surface.kind,(float)sample.rain,second,tick-otherAge);
   }
   return true;
  }

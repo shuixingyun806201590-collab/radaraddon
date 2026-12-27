@@ -22,9 +22,9 @@ void overheadDrop(int index,float lift){
  vec2 eye=vec2(GridOrigin&ivec2(3))*4.-GridRelative;
  vec2 start=vec2(float(h&65535u),float(h>>16u))/4096.;
  vec2 xz=mod(start-eye+8.,16.)-8.;
- float y=2.+mod(12.*float(v&65535u)/65536.-CameraHeight-2.25*ImpactTime,12.);
+ float y=2.+mod(8.*float(v&65535u)/65536.-CameraHeight-2.25*ImpactTime,8.);
  float fade=(1.-smoothstep(5.8,8.,max(abs(xz.x),abs(xz.y))))*
-            smoothstep(2.,3.8,y)*(1.-smoothstep(11.,14.,y));
+            smoothstep(2.,3.3,y)*(1.-smoothstep(8.4,10.,y));
  if(fade<.005)return;
  ivec2 cell=GridOrigin+ivec2(floor((xz-GridRelative)*.25));
  vec4 site=texelFetch(Surface,(cell.x&15)+((cell.y&15)<<4));
@@ -39,7 +39,7 @@ void overheadDrop(int index,float lift){
  axis=dot(axis,axis)>.00001?normalize(axis):vec2(.7,-.714);
  float tilt=(float((v>>16u)&255u)/255.-.5)*.57;
  axis=normalize(axis+vec2(-axis.y,axis.x)*tilt);
- float span=(.012+.014*float(v>>24u)/255.)*min(d,12.);
+ float span=(.014+.013*float(v>>24u)/255.)*min(d,10.);
  vec2 delta=axis*span*tex.y+vec2(-axis.y,axis.x)*max(.009,1.56*d/Viewport.y)*tex.x;
  relativePoint=p+delta.x*side+delta.y*top;
  vec4 clip=ViewProjection*vec4(relativePoint,1.);
@@ -158,6 +158,11 @@ void main(){
  vec3 centre=vec3(horizontal.x,worldY-CameraHeight,horizontal.y);
  if(snow<.5)strength*=smoothstep(1.2,2.8,length(centre));
  vec3 fall=normalize(vec3(-slope.x,-1.0,-slope.y));
+ // Shorten the vertical component of the *exposure* as it lines up
+ // with the eye. Keep the wind vector and true falling centres intact.
+ // This removes the radial vanishing point from the wide-angle corners.
+ float windward=lift*medium*smoothstep(.025,.14,length(slope));
+ fall.y*=1.-.915*windward;
  vec3 facing=cross(fall,centre);
  vec3 right=dot(facing,facing)>.000001?normalize(facing):normalize(InverseView[0].xyz);
  vec3 up=normalize(InverseView[1].xyz);
@@ -180,11 +185,11 @@ void main(){
   rainOpacity*=mix(.57,1.0,smoothstep(.05,.66*support,halfPixels));
   // Fade the radially projected component and its corner fragments while
   // the upper volume takes over. Keep the original trajectories for snow.
-  rainOpacity*=1.-lift*medium*(.10+.46*smoothstep(.42,.99,max(abs(clip.x),abs(clip.y))/clip.w));
+  rainOpacity*=1.-lift*medium*(.075+.22*smoothstep(.52,1.,max(abs(clip.x),abs(clip.y))/clip.w));
   // Limit angular streak length, particularly when looking into the wind.
   float overhead=smoothstep(.48,.96,abs(InverseView[2].y));
   float depth=max(1.0,-dot(centre,InverseView[2].xyz));
-  float exposure=mix(.056,.032,overhead)*(.80+.40*float(random&255u)/255.0);
+  float exposure=mix(.056,.032+.019*windward,overhead)*(.80+.40*float(random&255u)/255.0);
   tex.y*=max(1.0,halfLength/(depth*exposure));
  }
  gl_Position=strength>.002?clip:vec4(2.0,2.0,2.0,1.0);
