@@ -1671,11 +1671,29 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 
 	// ---- 客户端特效用（client.TrackEffects） ----
 
+	// Client effects only, two immutable vectors per cell. A VS transform can
+	// change at any time, so neither cache holds world space or a VS reference.
+	private BlockState contactState;
+	private BlockPos contactPosition;
+	private WheelVec contactAnchor, lastContact;
+
 	/** 接地点（船坞坐标；按画面减震）：轮心 = 挂点下 (行程 − 压缩) + 液气升高（+ TU-1 A 负重轮下移），再下一个接地半径。 */
 	public WheelVec contactShip() {
-		Direction f = getBlockState().getValue(TrackBlock.FACING);
-		WheelVec a = anchorShip(kind, new WheelVec(f.getStepX(), 0, f.getStepZ()));
-		return new WheelVec(a.x, a.y - (kind.travel - dispComp) - kind.radius - hydroShown - TrackPose.dropM(activeDrop()), a.z);
+		BlockState state = getBlockState();
+		if (state != contactState || !worldPosition.equals(contactPosition)) {
+			Direction f = state.getValue(TrackBlock.FACING);
+			contactAnchor = anchorShip(kind, new WheelVec(f.getStepX(), 0, f.getStepZ()));
+			contactState = state;
+			contactPosition = worldPosition.immutable();
+		}
+		WheelVec a = contactAnchor;
+		return contactAt(a.x, a.y - (kind.travel - dispComp) - kind.radius - hydroShown - TrackPose.dropM(activeDrop()), a.z);
+	}
+
+	private WheelVec contactAt(double x, double y, double z) {
+		WheelVec c = lastContact;
+		if (c == null || c.x != x || c.y != y || c.z != z) lastContact = c = new WheelVec(x, y, z);
+		return c;
 	}
 
 	/** 服务端最近一次说本格接地。 */

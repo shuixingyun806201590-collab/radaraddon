@@ -2587,6 +2587,29 @@ public class VS2ReflectionHelper {
         }
     }
 
+    /** Caller-owned result for hot visual paths. Resolve the live transform on every call.
+     * Never retain the supplied vector or share scratch state across ships or threads. */
+    static boolean renderPointToWorld(Object ship, double x, double y, double z, org.joml.Vector3d dest) {
+        if (dest == null || !isVS2Present() || ship == null || m_getTransform == null) return false;
+        try {
+            Object transform = resolveShipTransform(ship);
+            if (transform == null) return false;
+            Object matrix = SHIP_TO_WORLD.read(transform);
+            if (matrix != null && matrix.getClass() == org.joml.Matrix4d.class) {
+                ((org.joml.Matrix4d) matrix).transformPosition(x, y, z, dest);
+                return true;
+            }
+            // Preserve the vector overload for alternate JOML implementations.
+            Vec3 p = JOML.transform(matrix, x, y, z);
+            if (p == null) return false;
+            dest.set(p.x, p.y, p.z);
+            return true;
+        } catch (Exception e) {
+            agentDbg("renderPointToWorld failed: " + e.getMessage());
+            return false;
+        }
+    }
+
     /** 客户端优先 renderTransform，保证跟画面同步 */
     public static Object resolveShipTransform(Object ship) {
         Object render = RENDER_TRANSFORM.read(ship);

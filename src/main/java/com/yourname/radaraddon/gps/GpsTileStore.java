@@ -74,13 +74,12 @@ public final class GpsTileStore implements AutoCloseable {
         if(closed || (index<0 && writes.size()>=MAX_WRITES))return false;
         if(colors.length!=GpsTileData.PIXELS || heights.length!=colors.length ||
                 quality.length!=colors.length || mask.length!=4)throw new IllegalArgumentException("GPS tile array size");
-        GpsTileData copy=null;
-        for(var it=recycled.iterator();it.hasNext();){
-            var slot=it.next();
-            if(slot.lod()==lod && slot.rx()==rx && slot.rz()==rz){copy=slot;it.remove();break;}
-        }
-        if(copy==null)copy=new GpsTileData(lod,rx,rz,colors,heights,quality,mask);
+        // Every LOD has the same fixed size. An idle slot is valid for any tile
+        // after replacing all four planes, even when a flight never revisits a key.
+        GpsTileData slot=recycled.pollLast(),copy;
+        if(slot==null)copy=new GpsTileData(lod,rx,rz,colors,heights,quality,mask);
         else {
+            copy=slot.rekeyCompleted(lod,rx,rz);
             System.arraycopy(colors,0,copy.colors(),0,colors.length);
             System.arraycopy(heights,0,copy.heights(),0,heights.length);
             System.arraycopy(quality,0,copy.quality(),0,quality.length);

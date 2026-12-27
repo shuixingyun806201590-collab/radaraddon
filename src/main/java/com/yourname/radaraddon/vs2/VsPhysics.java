@@ -417,6 +417,11 @@ public final class VsPhysics {
       return ship == null ? Vec3.ZERO : VS2ReflectionHelper.getPointWorldVelocity(ship, worldPoint);
    }
 
+   /** Client visuals only. The caller owns dest, whose contents are unspecified on failure. */
+   public static boolean renderPointToWorld(Object ship, Vec3 local, org.joml.Vector3d dest) {
+      return local != null && VS2ReflectionHelper.renderPointToWorld(ship, local.x, local.y, local.z, dest);
+   }
+
    /** render=false uses the simulation transform on both sides of the conversion. */
    @Nullable
    public static Vec3 pointToWorld(Object ship, Vec3 local, boolean render) {
