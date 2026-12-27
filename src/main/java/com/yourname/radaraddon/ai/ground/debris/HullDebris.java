@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.ai.ground.debris;
 
 import com.mojang.logging.LogUtils;
+import com.yourname.radaraddon.director.NativeBreaks;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import com.yourname.radaraddon.world.ExistingBlockEntities;
 import java.util.ArrayList;
@@ -55,6 +56,8 @@ public final class HullDebris {
             entity.initialize(snapshot,center,Vec3.ZERO,Vec3.ZERO,id,null);
             entity.startSmoke();
             if(level.addFreshEntity(entity)&&!entity.isRemoved()){
+                if(NativeBreaks.accepting(level))
+                    NativeBreaks.note(level,"NATIVE_FX_CUE",id,center.x,center.y,center.z,"hull_smoke",entity.getUUID());
                 LogUtils.getLogger().info("[debris] hull {} copied {} cells at {}",id,cells.size(),center);
                 return entity;
             }

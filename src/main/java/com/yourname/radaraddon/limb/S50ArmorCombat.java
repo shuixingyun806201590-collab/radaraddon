@@ -78,6 +78,7 @@ final class S50ArmorCombat {
         if (normal==null) { arm.release(); return; }
         arm.sting(target,point.surface(),normal,false,null);
         arm.predator=this;
+        if (arm.task()==LimbTentacle.TASK_STING && arm.targetShip()==victim) StalkerUnit.stingStarted(owner,victim);
     }
 
     private Vec3 normal(Object target) {

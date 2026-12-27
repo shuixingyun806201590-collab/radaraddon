@@ -43,6 +43,7 @@ public final class LimbCoreWalker {
 	boolean unsupported;
 	private long retryAt;
 	private long nextSlipReport, nextStepSound;
+	private long nextPadDust;
 
 	private double fallSpeed;
 	private static final net.minecraft.resources.ResourceLocation BUNKER_STEP =
@@ -74,6 +75,10 @@ public final class LimbCoreWalker {
 		double speed=Math.hypot(s.v[0],s.v[2]);
 
 		if (!landing && speed<(heavyStep ? .12 : .7) && Math.abs(s.w[1])<(heavyStep ? .04 : .25)) return;
+		long now = level.getGameTime();
+		boolean dust = heavyStep && now >= nextPadDust;
+		Vec3 nearest = null;
+		double distance = 48 * 48;
 		for (int i=0;i<tg.foot.length;i++) {
 			if (tg.foot[i]!=CoreTargets.FOOT_PLANTED || last.foot[i]==CoreTargets.FOOT_PLANTED
 					|| last.foot[i]==CoreTargets.FOOT_LOST || tg.anchor[i]==null
@@ -86,11 +91,14 @@ public final class LimbCoreWalker {
 			if (state==null || state.isAir()) continue;
 			if (heavyStep) {
 				Vec3 pad=new Vec3(at[0],y,at[2]);
-				BionicSounds.play(level,pad,"servo_step");
-				level.sendParticles(new net.minecraft.core.particles.BlockParticleOption(
-						net.minecraft.core.particles.ParticleTypes.BLOCK,state),pad.x,y+.1,pad.z,6,.4,.08,.4,.055);
-				S50Impact.shake(level,pad,12,.085f,3);
-				continue; // A diagonal pair produces a footfall at BOTH contacts.
+				double d = Double.POSITIVE_INFINITY;
+				for (var player : level.players()) d = Math.min(d, player.distanceToSqr(pad));
+				if (d < distance) { distance = d; nearest = pad; }
+				if (dust && d < 32 * 32) {
+					S50PadFx.land(level,ship,state,pad,d < 18 * 18 ? 7 : 3);
+					nextPadDust = now + 3;
+				}
+				continue;
 			}
 			double weight=Math.min(1,Math.max(0,(plan.legs[i].length-4)/10.0)+(1-hull.mobility));
 			double power=Math.min(1,0.18+0.48*weight+speed*0.035+(landing?0.4:0));
@@ -110,6 +118,12 @@ public final class LimbCoreWalker {
 					net.minecraft.core.particles.ParticleTypes.BLOCK,state),at[0],y+0.08,at[2],(int)(power*9),0.32,0.07,0.32,0.055*power);
 			nextStepSound=level.getGameTime()+4;
 			break;
+		}
+		// One spatial hit per diagonal, even when the opposite pad lands a tick late.
+		if (nearest != null && now >= nextStepSound) {
+			BionicSounds.play(level,nearest,"servo_step");
+			if (distance < 12 * 12) S50Impact.shake(level,nearest,12,.085f,3);
+			nextStepSound = now + (distance < 28 * 28 ? 5 : 9);
 		}
 	}
 	// Requested pose assistance is accumulated once per arm, then consumed by the next walker tick.
@@ -131,6 +145,36 @@ public final class LimbCoreWalker {
     }
     final LimbClimbAssist assist=new LimbClimbAssist();
 	private static final org.slf4j.Logger LOG = com.mojang.logging.LogUtils.getLogger();
+	private static final boolean TRACE_S50 = Boolean.getBoolean("radaraddon.s50.trace");
+
+	/** Actual server poses and contacts, not the commanded velocity or planned swing amplitude. */
+	private void traceS50(long now, CoreState s, CoreTargets tg, CoreHull hull) {
+		double[] forward = plan.direction(), nose = s.dirToWorld(forward);
+		double[] side = s.dirToWorld(new double[]{-forward[2], 0, forward[0]});
+		double pitch = Math.toDegrees(Math.atan2(nose[1], Math.hypot(nose[0], nose[2])));
+		double roll = Math.toDegrees(Math.atan2(side[1], s.up()[1]));
+		StringBuilder line = new StringBuilder(540);
+		try (java.util.Formatter log = new java.util.Formatter(line, java.util.Locale.ROOT)) {
+			log.format("[S50Gait] ship=%d tick=%d pos=%.3f,%.3f,%.3f speed=%.3f support=%d mode=%d phase=%.3f yRef=%.3f roll=%.3f pitch=%.3f",
+					ship, now, s.p[0], s.p[1], s.p[2], Math.hypot(s.v[0], s.v[2]), hull.lastUsed,
+					tg.mode, plan.phase, tg.yRef, roll, pitch);
+			for (int i = 0; i < plan.n; i++) {
+				CorePose pose = plan.poses[i];
+				log.format(" | leg=%d group=%d mode=%d", i, plan.group[i], tg.foot[i]);
+				if (pose == null) continue;
+				double[] foot = s.toWorld(pose.foot), start = plan.from[i], end = tg.anchor[i];
+				boolean planted = tg.foot[i] == CoreTargets.FOOT_PLANTED && end != null;
+				boolean land = planted && start != null && last != null && last.foot.length == plan.n
+						&& (last.foot[i] == CoreTargets.FOOT_SWING || last.foot[i] == CoreTargets.FOOT_READY);
+				double stride = land ? Math.hypot(end[0] - start[0], end[2] - start[2]) : 0;
+				double lift = start != null && tg.foot[i] == CoreTargets.FOOT_SWING ? foot[1] - start[1] : 0;
+				double slip = planted ? Math.hypot(foot[0] - end[0], foot[2] - end[2]) : 0;
+				log.format(" hip=%.2f lift=%.3f land=%d stride=%.3f slip=%.3f foot=%.3f,%.3f,%.3f",
+						pose.yaw, lift, land ? 1 : 0, stride, slip, foot[0], foot[1], foot[2]);
+			}
+		}
+		LOG.info("{}", line);
+	}
 	private int retries;
 	private boolean[] lost = new boolean[0];
 	@Nullable
@@ -315,6 +359,7 @@ public final class LimbCoreWalker {
 			plan.brace=null;
 		} else assist.tick(level,anchor,plan,s,ground,cmd);
 		if (cmd.manual && hull!=null) footfall(level,s,tg,hull);
+		if (TRACE_S50 && stalkerForward != null && hull != null) traceS50(level.getGameTime(), s, tg, hull);
 		if (hull!=null && tg.mode==CoreTargets.NORMAL && level.getGameTime()>=nextSlipReport) {
 			double miss=0;
 			for (CorePose pose:plan.poses) if (pose!=null) miss=Math.max(miss,pose.miss);

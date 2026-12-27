@@ -44,7 +44,7 @@ final class DirectorExport {
     boolean ownsCamera() { return owns; }
     DirectorPose pose() { return pose; }
     void cameraApplied() { applied = true; }
-    boolean hideLive(LivingEntity e) { return playback != null && playback.hideLive(e); }
+    boolean hideLive(net.minecraft.world.entity.Entity e) { return playback != null && playback.hideLive(e); }
 
     String status() {
         if (cancelled) return "导出收尾中";
@@ -121,7 +121,7 @@ final class DirectorExport {
     void draw(RenderLevelStageEvent e) {
         if (!eligible || !applied || drawn || e.getCamera() != mc.gameRenderer.getMainCamera()) return;
         try {
-            playback.draw(e);
+            playback.draw(e,warmup==0 && output.capacity());
             drawn = true;
         } catch (RuntimeException ex) { failed(ex); }
     }

@@ -20,6 +20,7 @@ import static com.yourname.radaraddon.client.director.DirectorJson.*;
 final class DirectorTake {
     private final NavigableMap<Integer, DirectorFrame> frames = new TreeMap<>();
     private final List<DirectorSound> sounds = new ArrayList<>();
+    final DirectorTimeline timeline = new DirectorTimeline();
     private String dimension;
     private int actorCount;
     private DirectorHulls hulls;
@@ -75,10 +76,8 @@ final class DirectorTake {
                         check(last == -1, "重复 frames");
                         last = take.readFrames(r, plan.shots());
                     }
-                    case "events" -> {
-                        if (plan.audio()) take.readSounds(r);
-                        else r.skipValue();
-                    }
+                    case "events" -> take.readEvents(r, plan.audio());
+                    case "nativeBodies" -> take.timeline.read(r);
                     case "activeMounts", "occupiedMounts" -> {
                         if (hulls == null) r.skipValue();
                         else hulls.readMounts(r, key.equals("activeMounts"));
@@ -95,6 +94,7 @@ final class DirectorTake {
         }
         check(version == 2 && plan.takeId().equals(id) && take.dimension != null, "take 版本、编号或维度");
         check(last >= 0 && last < duration && !take.frames.isEmpty(), "frames / durationTicks");
+        take.timeline.seal(duration);
         for (DirectorShot shot : plan.shots()) {
             check(shot.endTick() <= duration, shot.camId() + " 超出录制范围");
             DirectorLens lens = shot.lens();
@@ -171,11 +171,13 @@ final class DirectorTake {
         return actors;
     }
 
-    private void readSounds(JsonReader r) throws IOException {
+    private void readEvents(JsonReader r, boolean audio) throws IOException {
         r.beginArray();
         while (r.hasNext()) {
             JsonObject event = row(r, true);
-            if (!"SOUND".equals(text(event, "type"))) continue;
+            String type = text(event, "type");
+            if (DirectorLife.known(type)) timeline.add(DirectorLife.read(event));
+            if (!audio || !"SOUND".equals(type)) continue;
             check(sounds.size() < 4096, "声音事件过多");
             sounds.add(new DirectorSound(integer(event, "t", 0, Integer.MAX_VALUE), text(event, "path"),
                     (float) number(event, "volume", 0, 1e4, 1), (float) number(event, "pitch", 0, 64, 1)));
@@ -211,7 +213,7 @@ final class DirectorTake {
         at(tick);
         if (tick < left.tick() || tick - left.tick() > 20) return null;
         DirectorActor actor = left.actors().get(id);
-        return actor == null ? null : actor.interpolate(right.actors().get(id), alpha);
+        return actor == null || timeline.retired(id,tick) ? null : actor.interpolate(right.actors().get(id), alpha);
     }
 
     List<DirectorActor> actors(double tick) {
@@ -219,7 +221,7 @@ final class DirectorTake {
         if (tick < left.tick() || tick - left.tick() > 20) return List.of();
         List<DirectorActor> result = new ArrayList<>(left.actors().size());
         for (DirectorActor actor : left.actors().values())
-            result.add(actor.interpolate(right.actors().get(actor.id()), alpha));
+            if (!timeline.retired(actor.id(),tick)) result.add(actor.interpolate(right.actors().get(actor.id()), alpha));
         return result;
     }
 

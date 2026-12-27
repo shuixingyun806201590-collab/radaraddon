@@ -2,15 +2,18 @@ package com.yourname.radaraddon.limb.damage;
 
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.crane.rig.CranePartEntity;
+import com.yourname.radaraddon.director.NativeBreaks;
 import com.yourname.radaraddon.limb.LimbBaseBlockEntity;
 import com.yourname.radaraddon.limb.LimbDamage;
 import com.yourname.radaraddon.limb.LimbWalk;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.BlockParticleOption;
+import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundLevelParticlesPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -19,11 +22,13 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 
 /**
  * LIMB-4 (§3.1): what happens to a leg. Server: {@link #hit} (points off, sparks; a broken part and every part after it fall off
@@ -55,7 +60,7 @@ public final class LimbDamageEvents {
 	}
 
 	/** Server: one round of {@code round} on part {@code part} at {@code at} (world), travelling {@code dir}. */
-	static void hit(ServerLevel sl, LimbBaseBlockEntity be, int part, int round, boolean fast, Vec3 at, Vec3 dir, String what) {
+	static void hit(ServerLevel sl, LimbBaseBlockEntity be, int part, int round, boolean fast, Vec3 at, Vec3 dir, String what, Entity projectile) {
 		LimbDamage d = be.damage();
 		LimbDamageCore c = d.core();
 		c.size(be.jointCount());
@@ -64,17 +69,11 @@ public final class LimbDamageEvents {
 		BlockState joint = jointState(part < bound.size() ? bound.get(part) : null);
 		int brokeAt = c.hit(part, round, fast);
 		// the hit: sparks and chips of the joint (its own texture, as a block being mined)
-		sl.sendParticles(ParticleTypes.CRIT, at.x, at.y, at.z, 16, 0.2, 0.2, 0.2, 0.5);
-		sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x, at.y, at.z, 14, 0.2, 0.2, 0.2, 0.35);
-		if (joint != null) {
-			sl.sendParticles(new BlockParticleOption(ParticleTypes.BLOCK, joint), at.x, at.y, at.z, brokeAt >= 0 ? 60 : 18, 0.3, 0.3, 0.3, 0.25);
-		}
+		impact(sl, at, joint, brokeAt >= 0, null);
 		sl.playSound(null, BlockPos.containing(at), SoundEvents.ANVIL_LAND, SoundSource.HOSTILE, 3.0F, 0.8F);
 		if (brokeAt >= 0) {
 			// it gives way: a burst of sparks and embers, a puff, a crack and the iron tearing
-			sl.sendParticles(ParticleTypes.ELECTRIC_SPARK, at.x, at.y, at.z, 40, 0.35, 0.35, 0.35, 0.5);
-			sl.sendParticles(ParticleTypes.LAVA, at.x, at.y, at.z, 6, 0.2, 0.2, 0.2, 0.0);
-			sl.sendParticles(ParticleTypes.POOF, at.x, at.y, at.z, 12, 0.3, 0.3, 0.3, 0.05);
+			burst(sl, at, null);
 			sl.playSound(null, BlockPos.containing(at), SoundEvents.ANVIL_DESTROY, SoundSource.HOSTILE, 2.5F, 0.7F);
 			sl.playSound(null, BlockPos.containing(at), SoundEvents.GENERIC_EXPLODE, SoundSource.HOSTILE, 1.2F, 1.6F);
 		}
@@ -82,6 +81,16 @@ public final class LimbDamageEvents {
 				round == LimbDamageCore.BIG_AP ? "big AP" : round == LimbDamageCore.AUTO_AP ? "autocannon AP" : "HEAT", Math.round(c.hp(part)),
 				brokeAt >= 0 ? ", broken there" : "");
 		if (brokeAt >= 0) {
+			if (NativeBreaks.accepting(sl)) {
+				long id = VsPhysics.shipId(VsPhysics.shipAt(sl, be.getBlockPos()));
+				CranePartEntity source = part < bound.size() ? bound.get(part) : null;
+				NativeBreaks.note(sl, "PART_BREAK", id, at.x, at.y, at.z,
+						"base=" + be.getBlockPos().asLong() + ";part=" + part + ";hp=" + c.hp(part) + ";round=" + round
+								+ (projectile == null ? "" : ";projectile=" + projectile.getUUID()),
+						source == null ? null : source.getUUID());
+				NativeBreaks.note(sl, "NATIVE_FX_CUE", id, at.x, at.y, at.z, "limb_break;state=" + (joint == null ? -1 : Block.getId(joint)),
+						source == null ? null : source.getUUID());
+			}
 			breakOff(sl, be, d, brokeAt, before, dir);
 		}
 		be.setChanged();
@@ -89,6 +98,42 @@ public final class LimbDamageEvents {
 		if (brokeAt >= 0) {
 			String walk = LimbWalk.legLost(sl, be.getBlockPos());
 			RadarAddonMod.LOGGER.info("[LIMB-4] leg {} lost from part {}: {}", be.getBlockPos().toShortString(), brokeAt, walk);
+		}
+	}
+
+	/** Only the visual part of a recorded break. The live damage and sound paths are deliberately unreachable. */
+	public static void replay(Level world, String category, double x, double y, double z,
+			Consumer<ClientboundLevelParticlesPacket> sink) {
+		String prefix = "limb_break;state=";
+		if (world == null || !world.isClientSide() || sink == null || category == null || !category.startsWith(prefix)
+				|| !Double.isFinite(x) || !Double.isFinite(y) || !Double.isFinite(z)) return;
+		int id;
+		try { id = Integer.parseInt(category, prefix.length(), category.length(), 10); }
+		catch (NumberFormatException invalid) { return; }
+		Vec3 at = new Vec3(x, y, z);
+		impact(world, at, id < 0 ? null : Block.stateById(id), true, sink);
+		burst(world, at, sink);
+	}
+
+	private static void impact(Level level, Vec3 at, BlockState joint, boolean broken, Consumer<ClientboundLevelParticlesPacket> sink) {
+		spray(level, at, sink, ParticleTypes.CRIT, 16, 0.2, 0.5);
+		spray(level, at, sink, ParticleTypes.ELECTRIC_SPARK, 14, 0.2, 0.35);
+		if (joint != null) spray(level, at, sink, new BlockParticleOption(ParticleTypes.BLOCK, joint), broken ? 60 : 18, 0.3, 0.25);
+	}
+
+	private static void burst(Level level, Vec3 at, Consumer<ClientboundLevelParticlesPacket> sink) {
+		spray(level, at, sink, ParticleTypes.ELECTRIC_SPARK, 40, 0.35, 0.5);
+		spray(level, at, sink, ParticleTypes.LAVA, 6, 0.2, 0);
+		spray(level, at, sink, ParticleTypes.POOF, 12, 0.3, 0.05);
+	}
+
+	private static void spray(Level level, Vec3 at, Consumer<ClientboundLevelParticlesPacket> sink, ParticleOptions type,
+			int count, double spread, double speed) {
+		if (level instanceof ServerLevel sl) {
+			sl.sendParticles(type, at.x, at.y, at.z, count, spread, spread, spread, speed);
+		} else if (sink != null) {
+			float s = (float) spread;
+			sink.accept(new ClientboundLevelParticlesPacket(type, false, at.x, at.y, at.z, s, s, s, (float) speed, count));
 		}
 	}
 
@@ -108,8 +153,12 @@ public final class LimbDamageEvents {
 				continue;
 			}
 			saved.add(t);
-			LimbDebrisEntity.spawn(sl, part, ship, kick);
+			LimbDebrisEntity debris = LimbDebrisEntity.spawn(sl, part, ship, kick);
 			part.discard();
+			if (debris != null && NativeBreaks.accepting(sl)) {
+				NativeBreaks.note(sl, "PART_DETACH", VsPhysics.shipId(ship), debris.getX(), debris.getY(), debris.getZ(),
+						"base=" + be.getBlockPos().asLong() + ";part=" + j + ";source=" + part.getUUID(), debris.getUUID());
+			}
 		}
 		d.lost().addAll(0, saved);
 		sl.playSound(null, be.getBlockPos(), SoundEvents.IRON_DOOR_CLOSE, SoundSource.HOSTILE, 3.0F, 0.5F);

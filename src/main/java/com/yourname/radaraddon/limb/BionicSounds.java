@@ -41,7 +41,7 @@ public final class BionicSounds {
     public static void play(ServerLevel level,Vec3 at,String key) {
         BionicCue cue=CUES.get(key);
         if (cue==null || at==null || !Double.isFinite(at.lengthSqr())) return;
-        float pitch="servo_step".equals(key) ? .94f+level.getRandom().nextFloat()*.12f : 1;
+        float pitch="servo_step".equals(key) ? .72f+level.getRandom().nextFloat()*.045f : 1;
         level.playSound(null,at.x,at.y,at.z,cue.sound().get(),SoundSource.HOSTILE,cue.gain(),pitch);
     }
 

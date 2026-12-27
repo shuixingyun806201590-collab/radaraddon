@@ -24,6 +24,9 @@ public final class DirectorClient {
     private DirectorClient() {}
 
     public static boolean ownsCamera() { return export != null && export.ownsCamera(); }
+    public static boolean hideDebris(net.minecraft.world.entity.Entity entity) {
+        return ownsCamera() && !CameraOwnership.feedCapturing() && export.hideLive(entity);
+    }
 
     @SubscribeEvent public static void register(RegisterClientCommandsEvent e) {
         e.getDispatcher().register(literal("director")

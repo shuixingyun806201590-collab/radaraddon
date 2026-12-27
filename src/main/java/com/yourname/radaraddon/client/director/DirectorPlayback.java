@@ -31,6 +31,7 @@ import java.util.*;
 final class DirectorPlayback implements AutoCloseable {
     private final ClientLevel level;
     private final DirectorOutput output;
+    private final DirectorFragments fragments;
     private final Map<Long, List<DirectorMount>> mounts;
     private long waitingSince;
     private int warm;
@@ -50,6 +51,7 @@ final class DirectorPlayback implements AutoCloseable {
         this.level = level;
         this.output = output;
         mounts = DirectorMount.index(output.hulls);
+        fragments = new DirectorFragments(level, output.take);
     }
 
     void sample(double tick) {
@@ -65,8 +67,9 @@ final class DirectorPlayback implements AutoCloseable {
         });
     }
 
-    boolean hideLive(LivingEntity entity) {
-        return !drawing && entity.level() == level && hidden.contains(DirectorScene.entityId(entity));
+    boolean hideLive(Entity entity) {
+        return changed && !drawing && entity.level() == level && (fragments.hide(entity)
+                || entity instanceof LivingEntity && hidden.contains(DirectorScene.entityId(entity)));
     }
 
     // Never publish a static substitute as a successful replay of a moving assembly.
@@ -77,11 +80,13 @@ final class DirectorPlayback implements AutoCloseable {
             long id = Long.parseLong(actor.id().substring(5));
             var required = mounts.get(id);
             if (required == null) continue;
+            if (output.take.timeline.affected(id)) continue;
             var ship = VsPhysics.clientShip(level, id);
             String reason = null;
             if (!(ship instanceof ShipObjectClient client) || !nearPivot(actor, client)) reason = "原船未加载或已回收";
             else if (client.getTransformProvider() != null) reason = "船体正由其他视角接管";
             else for (DirectorMount part : required) {
+                if (output.take.timeline.broken(part.pos().asLong())) continue;
                 if (!part.ready(level, id)) {
                     reason = "部件未同步或已改变 " + part.block() + " " + part.pos();
                     break;
@@ -132,7 +137,7 @@ final class DirectorPlayback implements AutoCloseable {
             if (meshes.ready(id) && (!hull.appearanceComplete() || !meshes.hasGeometry(id))) note(actor);
             fallback.put(id, actor);
         }
-        return ready;
+        return ready && fragments.prepare(sourceTick,meshes);
     }
 
     void trace(String shot, int frame, Vec3 camera) {
@@ -148,7 +153,7 @@ final class DirectorPlayback implements AutoCloseable {
         if (missing.size() < 4096 && missing.add(actor.id())) output.missingModels++;
     }
 
-    void draw(RenderLevelStageEvent e) {
+    void draw(RenderLevelStageEvent e, boolean publish) {
         if (!changed || drawing) return;
         drawing = true;
         Vec3 camera = e.getCamera().getPosition();
@@ -170,6 +175,7 @@ final class DirectorPlayback implements AutoCloseable {
                 if (proxy == null) { note(a); continue; }
                 render(e, camera, proxy, a);
             }
+            fragments.draw(e,buffers,meshes,publish);
         } finally {
             drawing = false;
             buffers.endBatch();
@@ -227,6 +233,7 @@ final class DirectorPlayback implements AutoCloseable {
     void restore() {
         if (!changed) return;
         changed = false;
+        fragments.restore();
         level.getLevelData().setDayTime(day);
         RegionalWeatherAccess.previewFrame(null, 0, 0);
         RuntimeException failure = null;
@@ -243,6 +250,6 @@ final class DirectorPlayback implements AutoCloseable {
 
     public void close() {
         try { restore(); }
-        finally { meshes.close(); doubles.clear(); }
+        finally { fragments.close(); meshes.close(); doubles.clear(); }
     }
 }

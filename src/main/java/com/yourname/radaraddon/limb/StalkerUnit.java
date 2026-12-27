@@ -23,6 +23,7 @@ import net.minecraft.world.phys.Vec3;
 /** Opt-in runtime for one assembled hull. No prefab, spawn list, world ticket or persistent AI ownership. */
 final class StalkerUnit {
     private static final int MAX_ACTIVE=64;
+    private static final boolean TRACE=Boolean.getBoolean("radaraddon.s50.trace");
     private static final Map<Long,StalkerUnit> ACTIVE=new HashMap<>();
     private static final String[] NAMES={"STALK","STARE","FLANK","ENGAGE","CRIPPLED"};
     private final ResourceKey<Level> dimension;
@@ -42,6 +43,7 @@ final class StalkerUnit {
     private UUID pursuing;
     private long started, nextServo, nextScrape, nextSpark, nextArmor, nextStomp, stompAt;
     private boolean armorActive;
+    private long nextReport,lastSting;
     private int slams, stalled;
     private double tailRate, rootPitch;
     private int tailSections;
@@ -59,6 +61,30 @@ final class StalkerUnit {
     }
 
     static boolean active(long id) { return ACTIVE.containsKey(id); }
+
+    static long lockedHull(long id) {
+        var unit=ACTIVE.get(id);
+        return unit==null ? 0 : unit.sensor.hull();
+    }
+
+    static int hullShots(long id,long target) {
+        var unit=ACTIVE.get(id);
+        return unit==null || unit.guns==null ? 0 : unit.guns.hullShots(target);
+    }
+
+    static long lastSting(long id) {
+        var unit=ACTIVE.get(id);
+        return unit==null ? 0 : unit.lastSting;
+    }
+
+    static void stingStarted(long id,long target) {
+        var unit=ACTIVE.get(id);
+        if (unit==null) return;
+        if (TRACE && unit.lastSting!=target)
+            RadarAddonMod.LOGGER.info("[S50] ship={} TASK_STING targetShip={} confirmedShots={}",
+                    id,target,hullShots(id,target));
+        unit.lastSting=target;
+    }
 
     static boolean locking(long id) {
         var unit=ACTIVE.get(id);
@@ -100,6 +126,12 @@ final class StalkerUnit {
         var unit=ACTIVE.get(id);
         return unit!=null && unit.owner!=null && unit.candidates!=null && unit.candidates.allowed(body)
                 && (unit.arm==null || !body.getUUID().equals(unit.arm.heldId()));
+    }
+
+    static boolean authorizedHull(ServerLevel level,long id,long target) {
+        var unit=ACTIVE.get(id);
+        return unit!=null && unit.owner!=null && unit.candidates!=null
+                && unit.candidates.authorizedHull(level,target);
     }
 
     static boolean bind(ServerLevel level,long id,BlockPos[] parts,StalkerCore owner) {
@@ -414,8 +446,13 @@ final class StalkerUnit {
         if (arm!=null) actuate(level,ship,origin,now);
         // Each gun has its own firing arc, irrespective of the claw, locomotion or a missing tail.
         if (guns!=null && sense.health>0) {
-            candidates.update(level,ship,origin,friendly,sense,arm==null ? null : arm.heldId(),sensor.marked);
+            candidates.update(level,ship,origin,friendly,sense,arm==null ? null : arm.heldId(),sensor);
             guns.tick(level,ship,friendly,candidates);
+            if (TRACE && candidates.armor()>0 && now>=nextReport) {
+                nextReport=now+100;
+                RadarAddonMod.LOGGER.info("[S50] ship={} lockedShip={} distance={} confirmedShots={} lastStingShip={}",
+                        id,candidates.armor(),Math.round(sense.range),guns.hullShots(candidates.armor()),lastSting);
+            }
         }
         if (brain.alert) StalkerSounds.play(level,origin,StalkerSounds.ALERT,.74f,1);
         if (brain.charge) StalkerSounds.play(level,origin,StalkerSounds.CHARGE,.86f,1);

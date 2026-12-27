@@ -9,6 +9,7 @@ import com.mojang.logging.LogUtils;
 import com.simibubi.create.content.contraptions.AbstractContraptionEntity;
 import com.yourname.radaraddon.contraption.weapon.ContraptionWeapons;
 import com.yourname.radaraddon.contraption.weapon.TaovCompanionPose;
+import com.yourname.radaraddon.director.NativeBreaks;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -91,6 +92,9 @@ public final class GroundTurretBlowoff {
             if(!binding.current())return false;
             binding.clear();
             committed=true;
+            if(NativeBreaks.accepting(level))
+                NativeBreaks.note(level,"TURRET_EJECT",shipId,center.x,center.y,center.z,
+                        "gun="+binding.gun.getUUID(),wreck.getUUID());
             for(AbstractContraptionEntity part:binding.parts())retire(part);
             binding.dirty();
             return true;

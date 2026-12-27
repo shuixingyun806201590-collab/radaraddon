@@ -29,6 +29,15 @@ public final class StalkerShot {
         return true;
     }
 
+    /** Same session and IFF checks for an armour shot. No living entity is designated for CBC damage. */
+    public static boolean authorizeHull(ServerLevel level,long ship,Entity round,long target) {
+        var owner=StalkerCore.bound(ship);
+        if (owner==null || !owner.owns(level,VsPhysics.loadedShipById(level,ship))
+                || !StalkerUnit.authorizedHull(level,ship,target) || !round.addTag(MARK)) return false;
+        round.getPersistentData().putUUID(SESSION,owner.session);
+        return true;
+    }
+
     private static boolean mayHit(Entity round,Entity other) {
         // Existing in-flight rounds without the capsule marker retain their original native gate.
         var tag=round.getPersistentData();

@@ -33,6 +33,8 @@ final class DirectorScene {
     final ClientLevel level;
     final CaptureWriter writer;
     final CaptureMunitions ammo;
+    final CaptureBodies bodies = new CaptureBodies();
+    boolean tracks(long ship) { return shipIds.containsKey(ship); }
     private final UUID playerId;
     private final Vector3d rotation = new Vector3d();
     private final java.util.Map<UUID,String> ids = new java.util.HashMap<>();
@@ -89,6 +91,7 @@ final class DirectorScene {
         writer.frame(new CaptureFrame(t, source.id(), level.getDayTime(), level.getRainLevel(1),
                 level.getThunderLevel(1), actors));
         DirectorHulls.tick(level);
+        bodies.sample(this);
     }
 
     Vec3 worldPosition(LocalPlayer player, ClientShip ship) {

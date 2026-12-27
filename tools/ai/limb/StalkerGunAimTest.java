@@ -59,6 +59,11 @@ public final class StalkerGunAimTest {
         check(StalkerGunAim.belowArc(4,-5,1) && !StalkerGunAim.belowArc(4,-5,.99)
                 && !StalkerGunAim.belowArc(4,-5,-2) && !StalkerGunAim.belowArc(4,-1,2),"steep bow shot");
         check(StalkerGunAim.clearOfBelly(6,0) && !StalkerGunAim.clearOfBelly(-4,4),"horizontal blind spot");
+        check(StalkerGunAim.hullRange(6,0,56*56,56*56),"armour maximum visibility");
+        check(!StalkerGunAim.hullRange(5.9,0,80,56*56),"armour underfoot");
+        check(!StalkerGunAim.hullRange(8,0,23*23,22*22),"armour lost in haze");
+        check(!StalkerGunAim.hullRange(7,0,Double.NaN,56*56),"invalid armour range");
+        check(!StalkerGunAim.hullRange(10,0,57*57,57*57),"armour range cap");
         check(!StalkerGunAim.inside(Double.NaN,0) && !StalkerGunAim.inside(0,Double.NaN),"bad pose");
         for (float face:new float[]{90,180,0}) {
             Vec3d front=axis(face,0,0);

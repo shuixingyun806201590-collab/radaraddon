@@ -33,6 +33,10 @@ final class StalkerGuns {
     private final Vec3[] localTargets=new Vec3[24];
     private final StalkerGunLine sight=new StalkerGunLine();
     private long lowerUntil=Long.MIN_VALUE;
+    private long lastHull;
+    private int hullShots;
+
+    int hullShots(long target) { return lastHull==target ? hullShots : 0; }
 
     StalkerGuns(BlockPos core) {
         this.core=core.immutable();
@@ -55,11 +59,12 @@ final class StalkerGuns {
                 || !VsPhysics.isLiveLevel(level) || !owner.owns(level,ship)) return;
         long now=level.getGameTime();
         int count=targets.size();
+        long hull=targets.armor();
         if (count>0) java.util.Arrays.fill(localTargets,null);
         for (int i=0;i<mounts.length;i++) {
             BlockPos p=mounts[i];
             BlockEntity be=ExistingBlockEntities.get(level,p);
-            if (!(be instanceof BreadHmgGun gun) || count==0 && gun.belt()>0
+            if (!(be instanceof BreadHmgGun gun) || count==0 && hull==0 && gun.belt()>0
                     || !automatic(level,id,p,be,gun,now)) continue;
             // The original VMod guns are empty and have never fired. A spent gun retains HmgShot
             // across unloads, so reattaching an AI cannot bypass a belt change.
@@ -69,14 +74,27 @@ final class StalkerGuns {
             } else if (gun.belt()==0) {
                 GroundSecondaryReload.service(be,now);
             }
-            if (count==0 || gun.belt()<=0 || !GroundSecondaryRules.cooled(now,gun.lastShotTick(),gun.fireIntervalTicks())) continue;
+            if (count==0 && hull==0 || gun.belt()<=0 || !GroundSecondaryRules.cooled(now,gun.lastShotTick(),gun.fireIntervalTicks())) continue;
             Direction face=be.getBlockState().getValue(BreadHmgBlock.FACING);
             Vec3 origin=Vec3.atCenterOf(p), center=VsPhysics.pointToWorld(ship,origin,false);
             if (!finite(center)) continue;
+            int tried=0;
+            if (hull>0 && targets.inRange(center,hull)) {
+                Vec3 local=VsPhysics.pointToLocal(ship,targets.surface(),false);
+                if (finite(local)) {
+                    Vec3 delta=local.subtract(origin);
+                    double forward=delta.x*face.getStepX()+delta.z*face.getStepZ();
+                    if (StalkerGunAim.possible(delta.x,delta.y,delta.z,forward)) {
+                        tried++;
+                        if (fire(level,ship,id,p,be,gun,face,center,targets,null,hull,now,i==0)) continue;
+                    }
+                }
+            }
+            if (count==0) continue;
             // One cursor per gun. Move past concealed candidates even when the ray budget is exhausted.
             int start=cursor[i]%count;
             boolean priority=targets.priority();
-            for (int c=0,tried=0;c<count && tried<ATTEMPTS;c++) {
+            for (int c=0;c<count && tried<ATTEMPTS;c++) {
                 int index=StalkerSensorRules.gunIndex(start,c,count,priority);
                 LivingEntity target=targets.get(index);
                 if (!targets.inRange(center,target)) continue;
@@ -97,7 +115,7 @@ final class StalkerGuns {
                 if (!targets.allowed(target)) continue;
                 if (!priority || c>0) cursor[i]=index+1;
                 tried++;
-                if (fire(level,ship,id,p,be,gun,face,center,targets,target,now,i==0)) {
+                if (fire(level,ship,id,p,be,gun,face,center,targets,target,0,now,i==0)) {
                     cursor[i]=index;
                     break;
                 }
@@ -117,8 +135,19 @@ final class StalkerGuns {
     }
 
     private boolean fire(ServerLevel level,Object ship,long id,BlockPos p,BlockEntity be,BreadHmgGun gun,Direction face,
-                         Vec3 center,StalkerGunTargets targets,LivingEntity target,long now,boolean bow) {
-        Vec3 at=target.getBoundingBox().getCenter(), motion=target.getDeltaMovement();
+                         Vec3 center,StalkerGunTargets targets,LivingEntity target,long hull,long now,boolean bow) {
+        Vec3 at,motion;
+        if (hull>0) {
+            Object victim=VsPhysics.loadedShipById(level,hull);
+            if (victim==null || !VsPhysics.isShipInDimension(level,victim) || !targets.authorizedHull(level,hull)) return false;
+            at=targets.surface();
+            Vec3 velocity=VsPhysics.pointVelocity(victim,at);
+            if (!finite(velocity)) return false;
+            motion=velocity.scale(1.0/20);
+        } else {
+            at=target.getBoundingBox().getCenter();
+            motion=target.getDeltaMovement();
+        }
         Vec3 dir=at.subtract(center).normalize();
         if (!finite(motion) || !finite(dir)) return false;
         for (int attempt=0;attempt<3;attempt++) {
@@ -145,13 +174,20 @@ final class StalkerGuns {
             if (!(dot>=MIN_DOT) || !StalkerGunAim.inside(aim[0],aim[1])) return false;
             Vec3 start=center.lerp(muzzle,StalkerGunAim.exit(face.toYRot(),aim[0],aim[1]));
             Vec3 launch=axis.scale(BreadHmgCbcRound.SPEED).add(own);
-            if (!sight.clear(level,ship,start,muzzle,spawn,launch,shot.ticks(),target,targets)
-                    || !targets.allowed(target) || !targets.inRange(center,target)
+            if (!sight.clear(level,ship,start,muzzle,spawn,launch,shot.ticks(),target,targets,at,hull)
+                    || (hull>0 ? !targets.inRange(center,hull) : !targets.allowed(target) || !targets.inRange(center,target))
                     || ExistingBlockEntities.get(level,p)!=be || !automatic(level,id,p,be,gun,now)) return false;
             // BreadHmgControl applies a new pose directly. Native fire rechecks the muzzle against the
             // ship, the actual belt and the gun's last-shot tick. No trigger is left behind on handoff.
             gun.setAim(aim[0],aim[1]);
-            boolean fired=BreadHmgFire.fireS50(level,p,be.getBlockState(),be,target);
+            int belt=gun.belt();
+            boolean fired=hull>0 ? BreadHmgFire.fireS50Hull(level,p,be.getBlockState(),be,hull)
+                    : BreadHmgFire.fireS50(level,p,be.getBlockState(),be,target);
+            if (hull>0 && fired && gun.belt()==belt-1 && gun.lastShotTick()==now) {
+                if (lastHull!=hull) hullShots=0;
+                lastHull=hull;
+                hullShots++;
+            }
             if (fired && gun.belt()==0) GroundSecondaryReload.service(be,now);
             return fired;
         }

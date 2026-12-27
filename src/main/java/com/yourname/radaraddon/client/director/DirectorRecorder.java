@@ -45,10 +45,12 @@ public final class DirectorRecorder {
         DirectorScene scene = new DirectorScene(mc.level, mc.player, writer);
         DirectorHulls.start(id);
         try {
+            scene.bodies.start(scene);
             gameTime = mc.level.getGameTime();
             scene.sample(mc.player);
             writer.start();
         } catch (RuntimeException failure) {
+            scene.bodies.stop(scene);
             DirectorHulls.finish();
             throw failure;
         }
@@ -64,10 +66,15 @@ public final class DirectorRecorder {
     }
 
     private static void finish() {
+        var bodies = active.bodies;
+        bodies.stop(active);
         draining = active.writer;
         active = null;
         DirectorHulls hulls = DirectorHulls.finish();
-        draining.finish(hulls == null ? null : hulls::write);
+        draining.finish(out -> {
+            if (hulls != null) hulls.write(out);
+            bodies.write(out);
+        });
     }
 
     static String status() {
@@ -153,11 +160,12 @@ public final class DirectorRecorder {
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void join(EntityJoinLevelEvent event) {
-        if (!event.getLevel().isClientSide() || !(event.getEntity() instanceof Projectile projectile)) return;
+        if (!event.getLevel().isClientSide()) return;
         var scene = active;
         if (scene == null || event.getLevel() != scene.level
                 || !Minecraft.getInstance().isSameThread()) return;
-        scene.ammo.joined(projectile, scene.center);
+        if (event.getEntity() instanceof Projectile projectile) scene.ammo.joined(projectile, scene.center);
+        else scene.bodies.join(event.getEntity());
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)

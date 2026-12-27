@@ -15,6 +15,7 @@ import com.yourname.radaraddon.campaign.CampaignCombat;
 import com.yourname.radaraddon.campaign.CampaignSavedData;
 import com.yourname.radaraddon.campaign.CampaignUnit;
 import com.yourname.radaraddon.crew.CrewShipScan;
+import com.yourname.radaraddon.director.NativeBreaks;
 import com.yourname.radaraddon.munitions.AiCombatMass;
 import com.yourname.radaraddon.shipyard.ShipYardCaptureGuard;
 import com.yourname.radaraddon.vs2.VsPhysics;
@@ -208,8 +209,13 @@ public final class GroundGuardCasualties {
             state.hullWreck=com.yourname.radaraddon.ai.ground.debris.HullDebris.create(state.level,state.ship,state.shipId);
             if(state.hullWreck==null)RadarAddonMod.LOGGER.warn("[debris] no complete hull snapshot for {}, retaining normal cleanup",state.shipId);
         }
-        if (center != null && Double.isFinite(center.lengthSqr()) && Math.abs(center.x) < 27_000_000 && Math.abs(center.z) < 27_000_000)
-            ShellrackexplodeProcedure.execute(state.level, center.x, center.y, center.z);
+        if (center != null && Double.isFinite(center.lengthSqr()) && Math.abs(center.x) < 27_000_000 && Math.abs(center.z) < 27_000_000) {
+            ShellrackexplodeProcedure.execute(state.level, center.x, center.y, center.z, state.shipId);
+            if (NativeBreaks.accepting(state.level))
+                NativeBreaks.note(state.level, "COOKOFF", state.shipId, center.x, center.y, center.z,
+                        "model=" + state.model + ";cause=" + cause + ";detached=" + detached,
+                        state.hullWreck == null ? null : state.hullWreck.getUUID());
+        }
         // Native battle notification may retire a hull; transfer its turret and capture the world effect before that callback.
         GroundGuardNativeDeath.settle(state.manager);
         RadarAddonMod.LOGGER.info("[GuardCasualty] {} ship {}: {}; turret detached={}", state.model, state.shipId, cause, detached);

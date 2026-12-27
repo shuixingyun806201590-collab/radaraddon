@@ -42,9 +42,9 @@ public final class ThrownTurretEntity extends Entity implements IEntityAdditiona
     private boolean invalid;
     private long expiresAt,sourceShip,smokeUntil;
     void startSmoke(){smokeUntil=level().getGameTime()+600;}
-    private void smoke(){
-        long left=smokeUntil-level().getGameTime();
-        if(left<=0 || left>600 || tickCount%(left>400?2:5)!=0)return;
+    private void smoke(long gameTime,int age){
+        long left=smokeUntil-gameTime;
+        if(left<=0 || left>600 || age%(left>400?2:5)!=0)return;
         var rng=level().random;
         double x=getX()+rng.nextGaussian()*.85,z=getZ()+rng.nextGaussian()*.85,y=getY()+1.35;
         var type=left>240&&rng.nextBoolean()?MianbaosModernwarfareModParticleTypes.SHELLRACKEXPLODEPRACTICLEBLACKSMALL:
@@ -73,6 +73,34 @@ public final class ThrownTurretEntity extends Entity implements IEntityAdditiona
         setPos(center);expiresAt=level().getGameTime()+LIFETIME;syncPose();
     }
     public TurretDebrisSnapshot snapshot(){return snapshot;}
+    /** Already sent in the visual snapshot. Only a hull has a positive smoke deadline, even after it expires. */
+    public long hullSmokeUntil(){return smokeUntil;}
+    /** Server provenance for checking the physical handover. These fields do not travel over the network. */
+    public long sourceShipId(){return sourceShip;}
+    public UUID sourceGunId(){return sourceGun;}
+
+    private boolean replayProxy(){
+        return level().isClientSide() && !isAddedToWorld() && !isRemoved() && snapshot!=null;
+    }
+
+    /** An unregistered playback double has no tracker. Its source poses are already interpolated, in XYZW order. */
+    public void setReplayRotation(float x,float y,float z,float w){
+        if(!replayProxy())return;
+        float n=x*x+y*y+z*z+w*w;
+        if(!Float.isFinite(n) || n<1e-8f)return;
+        float inv=(float)(1.0/Math.sqrt(n));
+        display[0]=w*inv;display[1]=x*inv;display[2]=y*inv;display[3]=z*inv;
+        System.arraycopy(display,0,previous,0,4);
+    }
+
+    public void setReplaySmokeUntil(long tick){
+        if(replayProxy() && smokeUntil>0)smokeUntil=Math.max(0L,tick);
+    }
+
+    /** Called once per recorded source tick, never per rendered frame. Uses the live hull emitter. */
+    public void emitReplaySmoke(long gameTime,int age){
+        if(replayProxy() && smokeUntil>0 && gameTime>=0 && age>0)smoke(gameTime,age);
+    }
 
     @Override protected void defineSynchedData(){entityData.define(QW,1f);entityData.define(QX,0f);entityData.define(QY,0f);entityData.define(QZ,0f);}
     private void syncPose(){
@@ -90,7 +118,7 @@ public final class ThrownTurretEntity extends Entity implements IEntityAdditiona
     @Override public void tick(){
         super.tick();
         if(level().isClientSide){
-            smoke();
+            smoke(level().getGameTime(),tickCount);
             System.arraycopy(display,0,previous,0,4);
             if(lerpSteps>0){setPos(getX()+(lerpX-getX())/lerpSteps,getY()+(lerpY-getY())/lerpSteps,getZ()+(lerpZ-getZ())/lerpSteps);lerpSteps--;}
             slerp(display,new float[]{entityData.get(QW),entityData.get(QX),entityData.get(QY),entityData.get(QZ)},.6f,display);

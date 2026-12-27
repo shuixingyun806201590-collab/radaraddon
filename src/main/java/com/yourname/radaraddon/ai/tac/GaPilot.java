@@ -124,6 +124,17 @@ public final class GaPilot {
 	GaDropOrder drop;
 	private boolean gone;
 
+	/** These cumulative counts change only on successful native projectile spawns. */
+	public long gunRounds() { return gunRounds; }
+	public long bombShots() { return bombShots; }
+	public long leaderId() { return flight.leaderId; }
+	public int formationRank() { return flight.rank; }
+	public int formationSize() { return flight.size; }
+	public int loadout() { return loadout; }
+	public GaMode mode() { return memory.mode; }
+	public int leaderPass() { return flight.role == GaWing.WING ? flight.joinedPass : memory.passes; }
+	public long strikeTarget() { return target == null ? 0 : target.shipId; }
+
 	GaPilot(long shipId, int loadout) {
 		this.shipId = shipId;
 		this.loadout = loadout;

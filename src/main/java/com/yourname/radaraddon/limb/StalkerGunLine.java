@@ -22,13 +22,16 @@ final class StalkerGunLine {
     private final Vec3[] path=new Vec3[10];
 
     boolean clear(ServerLevel level,Object ship,Vec3 start,Vec3 muzzle,Vec3 spawn,Vec3 launch,double ticks,
-                  LivingEntity target,StalkerGunTargets targets) {
+                  LivingEntity target,StalkerGunTargets targets,Vec3 at,long hull) {
         if (!(ticks>0 && ticks<=12) || !StalkerGuns.finite(start) || !StalkerGuns.finite(launch)) return false;
         var own=new WorldShipRayTarget(ship,VsPhysics.shipId(ship),VsPhysics.worldBounds(ship));
         if (own.bounds()==null) return false;
         try (ShipRayQuery ignored=ShipRayQuery.open()) {
             // Cut the line at the outside of the gun block, not at the muzzle on the far side of a wall.
-            if (!visible(level,own,start,muzzle) || !visible(level,own,muzzle,target.getBoundingBox().getCenter())) return false;
+            if (!visible(level,own,start,muzzle)) return false;
+            // The sensor sees a voxel surface. Cross it slightly to verify the gun's own first contact.
+            Vec3 end=hull>0 ? at.add(at.subtract(muzzle).normalize().scale(.5)) : at;
+            if (BreadHmgImpact.firstShip(level,own,muzzle,end,ships)!=hull) return false;
             int last=2+(int)Math.ceil(ticks/2);
             path[0]=start;
             path[1]=muzzle;
@@ -43,7 +46,12 @@ final class StalkerGunLine {
                 path[i]=point;
                 area=area.minmax(new AABB(path[i-1],point));
             }
-            for (int i=2;i<=last;i++) if (!visible(level,own,path[i-1],path[i])) return false;
+            for (int i=2;i<=last;i++) {
+                long contact=BreadHmgImpact.firstShip(level,own,path[i-1],path[i],ships);
+                if (contact==0) continue;
+                if (contact!=hull || i==2) return false;
+                break;
+            }
             // Check beyond the intended impact too. Protected bodies veto, including captured infantry.
             Vec3 extra=path[last].subtract(path[last-1]).normalize().scale(8);
             path[last+1]=path[last].add(extra);

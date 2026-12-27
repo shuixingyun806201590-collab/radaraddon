@@ -64,13 +64,14 @@ public class LimbDebrisEntity extends Entity implements IEntityAdditionalSpawnDa
 	}
 
 	/** Server: the debris of {@code part} (on {@code ship} or not), thrown with {@code kick} (blocks/tick). */
-	static void spawn(ServerLevel sl, CranePartEntity part, @Nullable Object ship, Vec3 kick) {
+	@Nullable
+	static LimbDebrisEntity spawn(ServerLevel sl, CranePartEntity part, @Nullable Object ship, Vec3 kick) {
 		if (part.getContraption() == null) {
-			return;
+			return null;
 		}
 		Map<BlockPos, StructureTemplate.StructureBlockInfo> blocks = part.getContraption().getBlocks();
 		if (blocks.isEmpty()) {
-			return;
+			return null;
 		}
 		LimbDebrisEntity e = new LimbDebrisEntity(LimbRegistry.DEBRIS.get(), sl);
 		Vec3 mean = Vec3.ZERO;
@@ -81,7 +82,7 @@ public class LimbDebrisEntity extends Entity implements IEntityAdditionalSpawnDa
 		Vec3 origin = world(part, mean, ship);
 		Vec3 ex = world(part, mean.add(1, 0, 0), ship), ey = world(part, mean.add(0, 1, 0), ship), ez = world(part, mean.add(0, 0, 1), ship);
 		if (origin == null || ex == null || ey == null || ez == null) {
-			return;
+			return null;
 		}
 		Vec3 x = ex.subtract(origin).normalize(), y = ey.subtract(origin).normalize(), z = ez.subtract(origin).normalize();
 		Matrix3f m = new Matrix3f((float) x.x, (float) x.y, (float) x.z, (float) y.x, (float) y.y, (float) y.z, (float) z.x, (float) z.y, (float) z.z);
@@ -99,7 +100,7 @@ public class LimbDebrisEntity extends Entity implements IEntityAdditionalSpawnDa
 		float roll = 0.18F + sl.random.nextFloat() * 0.12F;
 		e.spin.set((float) across.x * roll + (sl.random.nextFloat() - 0.5F) * 0.08F, (sl.random.nextFloat() - 0.5F) * 0.1F,
 				(float) across.z * roll + (sl.random.nextFloat() - 0.5F) * 0.08F);
-		sl.addFreshEntity(e);
+		return sl.addFreshEntity(e) && !e.isRemoved() ? e : null;
 	}
 
 	@Nullable
@@ -136,7 +137,11 @@ public class LimbDebrisEntity extends Entity implements IEntityAdditionalSpawnDa
 		if (Math.abs(ox - hx) + Math.abs(oy - hy) + Math.abs(oz - hz) > 0.02F) {
 			refreshDimensions();
 		}
-		if (level().isClientSide() && age < 80 && random.nextInt(age < 20 ? 2 : 5) == 0) {
+		if (level().isClientSide()) smoke(age);
+	}
+
+	private void smoke(int elapsed) {
+		if (elapsed < 80 && random.nextInt(elapsed < 20 ? 2 : 5) == 0) {
 			// a little smoke off the torn end while it falls and just after
 			level().addParticle(ParticleTypes.SMOKE, getX() + (random.nextDouble() - 0.5) * hx, getY() + hy * 2 * random.nextDouble(),
 					getZ() + (random.nextDouble() - 0.5) * hz, 0.0, 0.03, 0.0);
@@ -215,6 +220,25 @@ public class LimbDebrisEntity extends Entity implements IEntityAdditionalSpawnDa
 	/** Turn between the last two ticks. */
 	public Quaternionf rotation(float partialTicks) {
 		return new Quaternionf(prevRot).slerp(rot, partialTicks);
+	}
+
+	private boolean replayProxy() {
+		return level().isClientSide() && !isAddedToWorld() && !isRemoved() && !states.isEmpty();
+	}
+
+	/** Restore the native renderer's pose on an unregistered double, without simulating a second fall. */
+	public void setReplayRotation(float x, float y, float z, float w) {
+		if (!replayProxy()) return;
+		float n = x*x + y*y + z*z + w*w;
+		if (!Float.isFinite(n) || n < 1e-8f) return;
+		rot.set(x, y, z, w).normalize();
+		prevRot.set(rot);
+		extent();
+	}
+
+	/** Called once per recorded source tick, never per rendered frame. Uses the live torn-end emitter. */
+	public void emitReplaySmoke(int elapsed) {
+		if (replayProxy() && elapsed > 0) smoke(elapsed);
 	}
 
 	@Override

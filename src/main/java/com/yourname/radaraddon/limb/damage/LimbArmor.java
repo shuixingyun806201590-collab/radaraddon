@@ -81,7 +81,7 @@ public final class LimbArmor {
 		}
 		STRUCK.computeIfAbsent(projectile, k -> new HashSet<>()).add(key(h.be, h.part));
 		hits++;
-		LimbDamageEvents.hit(sl, h.be, h.part, round, TrackArmor.fast(projectile), h.at, b.subtract(a), projectile.getClass().getSimpleName());
+		LimbDamageEvents.hit(sl, h.be, h.part, round, TrackArmor.fast(projectile), h.at, b.subtract(a), projectile.getClass().getSimpleName(), projectile);
 		return false;
 	}
 
@@ -100,7 +100,7 @@ public final class LimbArmor {
 			return;
 		}
 		heatHits++;
-		LimbDamageEvents.hit(sl, h.be, h.part, LimbDamageCore.HEAT, false, h.at, b.subtract(origin), "HEAT jet");
+		LimbDamageEvents.hit(sl, h.be, h.part, LimbDamageCore.HEAT, false, h.at, b.subtract(origin), "HEAT jet", null);
 	}
 
 	static long key(LimbBaseBlockEntity be, int part) {
