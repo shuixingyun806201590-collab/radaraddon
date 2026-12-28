@@ -68,6 +68,14 @@ public final class ShellServer implements FarUnitProvider {
     public static void publish(ServerLevel l,long id,String kind,int faction,ShellShape model,Vec3 pos,Quaternionfc q,Vec3 v){
         world(l).light(id,kind,faction,model,pos,q,v,-1,1);
     }
+    /** Appearance only. The low nibble and the shape still belong to the damage ledger. */
+    public static void appearance(ServerLevel l,long id,int visual,double spin){
+        var w=worlds.get(l);
+        var s=w==null?null:w.bodies.get(id);
+        if(s==null)return;
+        s.visual=visual;
+        s.flags=(s.flags&15)|((int)Math.round(Math.max(0,Math.min(1,spin))*15)<<4);
+    }
     public static void withdraw(ServerLevel l,long id){
         var w=worlds.get(l);
         if(w!=null)w.drop(id);

@@ -113,8 +113,11 @@ final class MunitionDisplayTrack {
         shownX = tx + offsetX; shownY = ty + offsetY; shownZ = tz + offsetZ;
     }
 
-    // Cover two undelivered sends and one tick of phase error before freezing a moving model.
+    // MunitionTypes kind 3 is close missile, kind 5 is the modular ordinance missile.
+    private boolean missile() { return current.kind() == 3 || current.kind() == 5; }
+
     private double horizon() {
+        if (missile()) return 8;
         // Bridge the first four-tick send plus one missed packet. Late arrivals stay bounded.
         if (currentTick == previousTick && predictionStart <= currentTick) return 9;
         return Math.min(12, 1 + 2*Math.max(2, currentTick - previousTick));
@@ -144,7 +147,8 @@ final class MunitionDisplayTrack {
             // Never fabricate prolonged flight after a dropped/late lifecycle update.
             boolean stopped = previousTick < currentTick && previous.x()==current.x()
                     && previous.y()==current.y() && previous.z()==current.z();
-            double seconds = stopped ? 0 : Math.max(0, Math.min(horizon(), tick - predictionStart)) / 20.0;
+            double elapsed = Math.max(0, tick - predictionStart);
+            double seconds = stopped ? 0 : (missile() ? FlightPlayout.missileLead(elapsed) : Math.min(horizon(), elapsed)) / 20.0;
             x = b.x() + b.vx() * seconds;
             y = b.y() + b.vy() * seconds;
             z = b.z() + b.vz() * seconds;

@@ -7,6 +7,10 @@ package com.yourname.radaraddon.campaign.road;
 public final class RoadParams {
     /** A* grid cell (blocks). Coarse routing on generator noise; the centerline is refined to 1-block samples afterwards. */
     public int cell = 8;
+    /** Use a 16-block lattice for 8-block A* scoring only. Profiles, water spans and construction stay exact. */
+    public boolean cachedRouting;
+    /** First free block over the sea, captured from the planning world before the worker starts. */
+    public int routeSeaLevel = 63;
     /** Maximum road grade (rise/run); profile and router both honour it. 0.25 = 1:4 ≈ 14°. */
     public double maxGrade = 0.25;
     /** Earthwork the road may do per cell endpoint to meet the grade (blocks of cut or fill) before the move is impossible (cliff). */
@@ -311,6 +315,8 @@ public final class RoadParams {
 
     public RoadParams copy() {
         RoadParams p = new RoadParams();
+        p.cachedRouting = cachedRouting;
+        p.routeSeaLevel = routeSeaLevel;
         p.cell = cell; p.maxGrade = maxGrade; p.cutLimit = cutLimit; p.fillLimit = fillLimit; p.shallowFill = shallowFill;
         p.bridgeMaxSpan = bridgeMaxSpan; p.seaBridgeMaxSpan = seaBridgeMaxSpan; p.trussMin = trussMin; p.trussSpan = trussSpan; p.trussPerZone = trussPerZone; p.grandSpan = grandSpan; p.openWater = openWater; p.navClearance = navClearance; p.navMin = navMin; p.grandArch = grandArch; p.pitWindow = pitWindow; p.pitDepth = pitDepth; p.tunnelCover = tunnelCover; p.tunnelGap = tunnelGap; p.tunnelHalf = tunnelHalf; p.openCutMax = openCutMax; p.tunnelMaxRise = tunnelMaxRise; p.tunnelWindow = tunnelWindow; p.verge = verge; p.cutWiden = cutWiden; p.batter = batter; p.batterReach = batterReach; p.townReach = townReach; p.wildFrom = wildFrom; p.lampReach = lampReach; p.lampSpacing = lampSpacing; p.portalLamps = portalLamps; p.restEvery = restEvery; p.retainDepth = retainDepth; p.retainHeight = retainHeight; p.vergePlants = vergePlants; p.abutment = abutment; p.treeReach = treeReach; p.treeHeight = treeHeight; p.halfWidth = halfWidth; p.clearance = clearance; p.pierSpacing = pierSpacing; p.apron = apron; p.ringOffset = ringOffset; p.dipWindow = dipWindow;
         p.newRoadCost = newRoadCost; p.wobble = wobble; p.slopeWeight = slopeWeight; p.earthworkWeight = earthworkWeight; p.causewayWeight = causewayWeight;

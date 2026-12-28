@@ -7,6 +7,43 @@ package com.yourname.radaraddon.campaign.soldier;
  * live here too (SoldierObjective). Pure Java, top-level; one per squad, kept by SiegeInfantry.
  */
 public final class SoldierSquad {
+    // One short, transient copy of the leader's route. Never retain an entity, a Path, or a live Node.
+    private final int[] trail=new int[24*3];
+    private int trailSize;
+    private long trailAt;
+    private double trailX,trailZ;
+    public void lead(long now,double x,double z){
+        trailAt=now;trailSize=0;trailX=x;trailZ=z;
+    }
+    public boolean waypoint(int x,int y,int z){
+        if(trailSize>=trail.length)return false;
+        trail[trailSize++]=x;trail[trailSize++]=y;trail[trailSize++]=z;
+        return true;
+    }
+    /** Apply the member's own formation offset. Return a validated flat prefix, or let vanilla search. */
+    public int trace(long now,double goalX,double goalZ,int x,int y,int z,SoldierGround world,int[] out){
+        double dx=goalX-trailX,dz=goalZ-trailZ;
+        if(now<trailAt || now-trailAt>20 || trailSize<6 || dx*dx+dz*dz>100)return 0;
+        int ox=(int)Math.round(dx),oz=(int)Math.round(dz);
+        int start=-1,best=3;
+        for(int i=0;i<trailSize;i+=3){
+            if(trail[i+1]!=y)continue;
+            int ax=trail[i]+ox-x,az=trail[i+2]+oz-z;
+            if(Math.abs(ax)>1 || Math.abs(az)>1)continue;
+            int d=ax*ax+az*az;
+            if(d<best){best=d;start=i;}
+        }
+        if(start<0)return 0;
+        int size=0;
+        for(int i=start;i<trailSize && size+1<out.length;i+=3){
+            int nx=trail[i]+ox,nz=trail[i+2]+oz;
+            if(nx==x && nz==z)continue;
+            if(trail[i+1]!=y || Math.abs(nx-x)>1 || Math.abs(nz-z)>1 || !world.standable(nx,y,nz))break;
+            if(nx!=x && nz!=z && (!world.standable(nx,y,z) || !world.standable(x,y,nz)))break;
+            out[size++]=x=nx;out[size++]=z=nz;
+        }
+        return size/2;
+    }
     public static final int CONTACT = 60, BOUND = 100;
     public final int id, town;
     public final SquadMind mind;

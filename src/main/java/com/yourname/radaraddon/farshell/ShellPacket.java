@@ -13,7 +13,7 @@ public final class ShellPacket {
     public ResourceLocation dimension;
     public long hash,id;
     public String kind="";
-    public int token,entity=-1,faction=-1;
+    public int token,entity=-1,faction=-1,visual;
     public ShellMesh mesh;
     public ShellShape shape;
     public BitSet lost;
@@ -42,7 +42,7 @@ public final class ShellPacket {
             }
             case SPAWN -> {
                 b.writeInt(p.token);b.writeLong(p.hash);b.writeLong(p.id);b.writeInt(p.entity);
-                b.writeInt(p.faction);b.writeUtf(p.kind,80);b.writeByteArray(p.lost.toByteArray());
+                b.writeInt(p.faction);b.writeUtf(p.kind,80);b.writeByte(p.visual);b.writeByteArray(p.lost.toByteArray());
             }
             case DAMAGE -> {
                 b.writeInt(p.token);b.writeVarInt(p.lost.cardinality());
@@ -89,7 +89,9 @@ public final class ShellPacket {
             }
             case SPAWN -> {
                 p.token=b.readInt();p.hash=b.readLong();p.id=b.readLong();p.entity=b.readInt();
-                p.faction=b.readInt();p.kind=b.readUtf(80);p.lost=BitSet.valueOf(b.readByteArray(ShellMesh.MAX_CELLS/8));
+                p.faction=b.readInt();p.kind=b.readUtf(80);p.visual=b.readUnsignedByte();
+                if(p.visual>GroundImage.TANK)throw new IllegalArgumentException("shell visual");
+                p.lost=BitSet.valueOf(b.readByteArray(ShellMesh.MAX_CELLS/8));
             }
             case DAMAGE -> {
                 p.token=b.readInt();int n=range(b,0,ShellMesh.MAX_CELLS);

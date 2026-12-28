@@ -660,6 +660,7 @@ public class MissileGuidanceSystem {
 
             MissileSeekerRuntime runtime = MissileSeekerRuntime.get(uuid);
 
+            Vec3 rememberedArmFix = null;
             // 反辐射 / HOJ / 记忆段
             if (AntiRadiationHelper.isArm(missile)) {
                 EmitterArmCheck arm = EmitterWatch.ensureArm(level, missile, contract);
@@ -678,6 +679,7 @@ public class MissileGuidanceSystem {
                     continue;
                 }
                 if (arm.memory()) {
+                    rememberedArmFix = com.yourname.radaraddon.guidance.ArmSeeker.lastFix(missile);
                     runtime.markLostMemory();
                 }
             }
@@ -719,7 +721,10 @@ public class MissileGuidanceSystem {
             final UUID uuidFinal = uuid;
 
             boolean measuredRf = RadarGuidanceLink.managed(missile);
-            SharedTargetPredictSnap snap = resolveTargetPrediction(level, missile, trackIdFinal, shipIdFinal);
+            // A silent source contributes neither hull position nor velocity. A missing hull is not a lost INS fix.
+            SharedTargetPredictSnap snap = rememberedArmFix == null
+                    ? resolveTargetPrediction(level, missile, trackIdFinal, shipIdFinal)
+                    : new SharedTargetPredictSnap(rememberedArmFix, Vec3.ZERO, 1, 1, 1, level.getGameTime());
             boolean reacquiringRf = snap == null && measuredRf
                     && RadarGuidanceLink.canReacquireActive(missile, shipIdFinal);
             if (reacquiringRf) {
@@ -779,7 +784,7 @@ public class MissileGuidanceSystem {
             if (AamKind.isVlsMunitionName(track.className()) && !AamKind.isVlsSamName(track.className())) {
                 aamKind = AamKind.NONE;
             }
-            if (!aamKind.isAam()
+            if (!aamKind.isAam() && rememberedArmFix == null
                     && com.yourname.radaraddon.guidance.aam.DecoyBreakLock.tryBreakMissileRadar(level, missile, centerPos)) {
                 AntiRadiationHelper.applyLostBallistics(missile);
                 missile.getPersistentData().remove("target_ship");
@@ -1506,7 +1511,8 @@ public class MissileGuidanceSystem {
         long passId = missile.getPersistentData().getLong("target_ship");
         if (passId == 0L) passId = missile.getPersistentData().getLong("ai_target_ship");
         boolean shaping = com.yourname.radaraddon.fleet.FleetRadarGuidance.acquiring(missile)
-                || (profile.topAttack() && horiz > 90.0)
+                || (profile.topAttack() && (namedRound == null ? horiz > 90.0 :
+                        namedRound.antiRadiation() && distAim > 390.0))
                 || AgmSeaSkim.cruise(missile, horiz)
                 || (className.contains("groundmissile") && fadongji < 40 && vel.y > 0.15);
         if (com.yourname.radaraddon.guidance.AamPassGate.suppress(

@@ -53,16 +53,17 @@ final class SupplyView {
         t.putBoolean("fastcd",clock.enabled());
         var rear=p.field?book.posts.get(p.rear):p;
         t.putBoolean("auto",rear!=null&&rear.auto);
-        var pool=new ListTag();int trucks=0,helis=0;
+        var pool=new ListTag();int trucks=0,helis=0,planes=0;
         if(rear!=null){
             for(var u:rear.pool.values())if(u.parked()&&!u.mercenary){
                 if(u.model.equals("truck"))trucks++;
                 if(u.model.equals("ch53"))helis++;
+                if(u.model.equals("il76"))planes++;
             }
             t.putInt("needTruck",rear.deficits.getOrDefault("truck",0));t.putInt("needHeli",rear.deficits.getOrDefault("ch53",0));
         }
         t.putInt("truckPrice",price("truck"));t.putInt("heliPrice",price("ch53"));
-        t.putInt("trucks",trucks);t.putInt("helis",helis);
+        t.putInt("trucks",trucks);t.putInt("helis",helis);t.putInt("planes",planes);
         for(var u:p.pool.values()){
             var row=new CompoundTag();row.putString("id",u.id.toString());row.putString("model",u.model);
             String label=u.roster.contains("squadLot")?SquadTemplate.common(u.roster.getInt("squadLot")).title:u.model;
@@ -70,17 +71,37 @@ final class SupplyView {
             row.putBoolean("deployed","ACTIVE".equals(u.state)||"RECALL".equals(u.state));
             row.putBoolean("home",u.parked());row.putString("state",u.state);row.putBoolean("mercenary",u.mercenary);
             long due=Supplies.airPending(u,p.id)?clock.deadline(u.roster.getLong("paidUntil"),REARM):u.readyAt(clock);
-            row.putInt("remaining",(int)Math.max(0,(due-l.getGameTime()+19)/20));row.putInt("count",1);pool.add(row);
+            row.putInt("remaining",(int)Math.max(0,(due-l.getGameTime()+19)/20));row.putInt("count",1);
+            if("RECALL".equals(u.state)&&u.type()==0)FootRecovery.describe(l,p,u,row);
+            if(p.sea())row.putBoolean("canLand",SeaLanding.available(p,u));
+            pool.add(row);
         }
+        if(p.sea())t.putString("landingHint",SeaLanding.readiness(l,p));
+        DepotOrders.manifest(book,p,t);
         t.put("pool",pool);ListTag targets=new ListTag(),cargo=new ListTag();
+        Vec3 origin=p.world(l);
         for(var other:book.posts.values()){
-            if(other!=p&&other.owner.equals(p.owner))targets.add(base(l,other));
-            if(targets.size()>=48)break;
+            if(other!=p&&other.owner.equals(p.owner)){
+                var target=base(l,other);
+                if(!target.contains("x"))continue;
+                if(!p.field&&origin!=null&&t.getBoolean("ready")&&target.getBoolean("ready")){
+                    Vec3 dest=other.world(l);
+                    target.putBoolean("direct",dest!=null&&!other.field&&direct(p.sea(),other.sea(),origin.distanceToSqr(dest)));
+                    target.putBoolean("capacity",book.jobs.size()<MAX_JOBS);
+                    target.putBoolean("air",p.airfield()&&other.airfield());
+                }
+                targets.add(target);
+            }
+            if(targets.size()>=MAX_SITES)break;
         }
-        p.stock.forEach((k,v)->{
+        var keys=new java.util.TreeSet<>(p.stock.keySet());
+        keys.add(FUEL);keys.add(MATERIALS);
+        for(String k:keys){
+            int v=p.get(k);
             var row=new CompoundTag();row.putString("id",k);row.putString("name",k.substring(k.indexOf(':')+1));row.putInt("count",v);
-            cargo.add(row);
-        });
+            row.putInt("max",STOCK);
+            if(v>0)cargo.add(0,row);else cargo.add(row);
+        }
         t.put("targets",targets);t.put("cargo",cargo);return t;
     }
     static CompoundTag map(ServerPlayer player){

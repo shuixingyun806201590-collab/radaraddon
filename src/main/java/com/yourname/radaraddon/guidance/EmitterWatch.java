@@ -28,6 +28,23 @@ public final class EmitterWatch {
     private static final int POLL_INTERVAL = 10;
     /** HOJ：全舰寂静后记忆飞行 tick（末端硬锁不走此路径） */
     public static final int MEMORY_TICKS = 100;
+    public static final int MODERN_MEMORY_TICKS = 400;
+    static final String MEMORY_AT = "radaraddon_arm_memory_at";
+    public static int memoryLimit(net.minecraft.world.entity.Entity missile) {
+        return ArmSeeker.modern(missile) ? MODERN_MEMORY_TICKS : MEMORY_TICKS;
+    }
+
+    // Off and unknown both freeze the fix. Only a positive, observable shutdown can sound an alert.
+    public static boolean known(ServerLevel level, BlockPos emitter) {
+        if (!level.isLoaded(emitter))
+            return com.yourname.radaraddon.campaign.CampaignBases.emitter(level, emitter) != null;
+        var entry = RadiatingEmitterIndex.all(level).get(emitter);
+        return entry == null || level.isLoaded(entry.rf());
+    }
+
+    public static boolean receiving(ServerLevel level, BlockPos emitter) {
+        return known(level, emitter) && isRadiating(level, emitter);
+    }
     /** 同舰换源：新源须在导弹当前视线这个角度内，且要重新截获这么多 tick */
     public static final double HOJ_SWITCH_DEG = 15.0;
     public static final int REACQ_TICKS = 20;
@@ -109,7 +126,7 @@ public final class EmitterWatch {
         if (shipId == 0L) return null;
         net.minecraft.world.phys.Vec3 from = missile.position();
         net.minecraft.world.phys.Vec3 ref = ArmSeeker.lastFix(missile);
-        if (ref == null) ref = RadiatingEmitterIndex.worldPos(level, exclude);
+        if (ref == null) return null;
         net.minecraft.world.phys.Vec3 los = ref.subtract(from);
         if (los.lengthSqr() < 1e-6) return null;
         los = los.normalize();
@@ -123,6 +140,7 @@ public final class EmitterWatch {
         BlockPos registryAlt = findAlternateOnShip(level, shipId, exclude);
         if (registryAlt != null && !candidates.contains(registryAlt)) candidates.add(registryAlt);
         for (BlockPos c : candidates) {
+            if (!known(level, c)) continue;
             if (!isRadiating(level, c)) continue;
             net.minecraft.world.phys.Vec3 to = RadiatingEmitterIndex.worldPos(level, c).subtract(from);
             if (to.lengthSqr() < 1e-6) continue;
@@ -156,26 +174,34 @@ public final class EmitterWatch {
         long shipId = contract != null ? contract.shipId()
                 : missile.getPersistentData().getLong("target_ship");
 
-        // 末端硬锁：≤COMMIT_RANGE 无论关机都不失锁（关机时飞向冻结的最后测得点）
-        double dist = ArmSeeker.distanceToEmitter(level, missile);
-        if (dist <= ArmSeeker.COMMIT_RANGE) {
-            missile.getPersistentData().putBoolean("radaraddon_arm_commit", true);
-            missile.getPersistentData().putBoolean(AntiRadiationHelper.NBT_ARM_LOST, false);
-            // 刷新虚拟目标坐标（陆地雷达）
-            if (shipId != 0L) {
-                VirtualTargetRegistry.updatePos(level, shipId,
-                        RadiatingEmitterIndex.worldPos(level, emitter));
-            }
-            return EmitterArmCheck.memory(contract);
-        }
-
         var nbt = missile.getPersistentData();
-        if (isRadiating(level, emitter)) {
+        boolean active = receiving(level, emitter);
+        long observedAt = level.getGameTime();
+        boolean modern = ArmSeeker.modern(missile);
+        var fix = active ? RadiatingEmitterIndex.worldPos(level, emitter) : ArmSeeker.lastFix(missile);
+        double range = modern ? ArmSeeker.MODERN_COMMIT_RANGE : ArmSeeker.COMMIT_RANGE;
+        if (fix != null && missile.position().distanceToSqr(fix) <= range * range)
+            nbt.putBoolean("radaraddon_arm_commit", true);
+        if (active) {
+            nbt.putBoolean(ArmSeeker.NBT_FROZEN, false);
             nbt.putBoolean(AntiRadiationHelper.NBT_ARM_LOST, false);
             nbt.putInt("radaraddon_arm_memory", 0);
+            nbt.putLong(MEMORY_AT, observedAt);
             nbt.remove(NBT_REACQ_DUE);
             nbt.remove(NBT_REACQ_POS);
+            if (shipId != 0L && nbt.getBoolean("radaraddon_arm_commit"))
+                VirtualTargetRegistry.updatePos(level, shipId, fix);
             return EmitterArmCheck.ok(contract);
+        }
+        if (fix == null) {
+            AntiRadiationHelper.loseLock(missile);
+            return EmitterArmCheck.lost();
+        }
+        nbt.putBoolean(ArmSeeker.NBT_FROZEN, true);
+        int mem = advanceMemory(nbt, observedAt);
+        if (nbt.getBoolean("radaraddon_arm_commit")) {
+            nbt.putBoolean(AntiRadiationHelper.NBT_ARM_LOST, false);
+            return EmitterArmCheck.memory(contract);
         }
 
         // 同舰仍有搜索或火控在辐射、且就在当前视线附近 → 重新截获后换源（期间按冻结点飞），不脱离
@@ -200,14 +226,18 @@ public final class EmitterWatch {
         nbt.remove(NBT_REACQ_DUE);
         nbt.remove(NBT_REACQ_POS);
 
-        // 全舰（搜索+火控）均已关机 → 短暂记忆后失锁
-        int mem = missile.getPersistentData().getInt("radaraddon_arm_memory");
-        if (mem < MEMORY_TICKS) {
-            missile.getPersistentData().putInt("radaraddon_arm_memory", mem + 1);
-            return EmitterArmCheck.memory(contract);
-        }
-
+        if (mem <= (modern ? MODERN_MEMORY_TICKS : MEMORY_TICKS)) return EmitterArmCheck.memory(contract);
         AntiRadiationHelper.loseLock(missile);
         return EmitterArmCheck.lost();
+    }
+
+    /** Multiple guidance consumers in the same game tick cannot run down the timer twice. */
+    static int advanceMemory(net.minecraft.nbt.CompoundTag data, long now) {
+        long elapsed = data.contains(MEMORY_AT) ? Math.max(0, now - data.getLong(MEMORY_AT)) : 1;
+        int age = (int)Math.min(MODERN_MEMORY_TICKS + 1L,
+                Math.max(0, data.getInt("radaraddon_arm_memory")) + Math.min(MODERN_MEMORY_TICKS + 1, elapsed));
+        data.putInt("radaraddon_arm_memory", age);
+        data.putLong(MEMORY_AT, now);
+        return age;
     }
 }

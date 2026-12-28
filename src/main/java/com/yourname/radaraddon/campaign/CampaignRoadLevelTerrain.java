@@ -5,36 +5,25 @@ import com.yourname.radaraddon.campaign.road.RoadTerrain;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.levelgen.Heightmap;
 
-/**
- * Server-thread planner terrain (fallback for non-vanilla generators): loaded chunks answer from their heightmaps, anything
- * else from CampaignTerrain's memoised generator probe. Never loads a chunk. Only RoadColumnGate.serve may request a planner column on a tick.
- */
+/** Last resort for unknown terrain. Only copy existing heightmaps; never load, prime or generate. */
 final class CampaignRoadLevelTerrain implements RoadTerrain {
     private final ServerLevel level;
     private final RoadArea area;
+    private final CampaignRoadArchive archive;
 
-    CampaignRoadLevelTerrain(ServerLevel level, RoadArea area) {
-        this.level = level;
-        this.area = area;
+    CampaignRoadLevelTerrain(ServerLevel level, RoadArea area, CampaignRoadArchive archive) {
+        this.level=level; this.area=area; this.archive=archive;
     }
 
-    @Override public int floor(int x, int z) {
-        var c = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
-        if (c != null) return c.getHeight(Heightmap.Types.OCEAN_FLOOR, x & 15, z & 15) + 1;
-        return CampaignTerrain.genHeight(level, x, z, Heightmap.Types.OCEAN_FLOOR_WG);
-    }
-
-    @Override public int surface(int x, int z) {
-        var c = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
-        if (c != null) return c.getHeight(Heightmap.Types.WORLD_SURFACE, x & 15, z & 15) + 1;
-        return CampaignTerrain.genHeight(level, x, z, Heightmap.Types.WORLD_SURFACE_WG);
-    }
-
-    /** CAMP-PERF B: both heights at once: a loaded chunk's two heightmaps, else one generator column for both. */
-    @Override public int[] column(int x, int z) {
-        var c = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
-        if (c != null) return new int[]{c.getHeight(Heightmap.Types.OCEAN_FLOOR, x & 15, z & 15) + 1, c.getHeight(Heightmap.Types.WORLD_SURFACE, x & 15, z & 15) + 1};
-        return CampaignTerrain.genColumn(level, x, z);
+    @Override public int floor(int x,int z){return column(x,z)[0];}
+    @Override public int surface(int x,int z){return column(x,z)[1];}
+    @Override public int[] column(int x,int z) {
+        if(!level.getServer().isSameThread())throw new IllegalStateException("live snapshot off server");
+        var chunk=level.getChunkSource().getChunkNow(x>>4,z>>4);
+        if(chunk==null||!chunk.hasPrimedHeightmap(Heightmap.Types.OCEAN_FLOOR)||!chunk.hasPrimedHeightmap(Heightmap.Types.WORLD_SURFACE))
+            throw new IllegalStateException("路网等待完整高度图，缺少已生成区块 "+(x>>4)+","+(z>>4));
+        return archive.supply(x,z,chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.OCEAN_FLOOR).getRawData().clone(),
+                chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.WORLD_SURFACE).getRawData().clone());
     }
 
     @Override public boolean blocked(int x, int z) { return area.blocked(x, z); }

@@ -40,22 +40,31 @@ public final class GroundTankSpawner {
 	@Nullable
 	public static GroundTankBuild request(ServerLevel level, String blueprint, Vec3 ground, double headingDeg) {
 		if (ACTIVE.size() >= MAX_ACTIVE) {
+            if("s50".equals(blueprint))GroundS50Site.reject(level,ground,GroundS50Site.MAX_ACTIVE);
 			return null;
 		}
 		GroundBlueprint bp = CACHE.computeIfAbsent(blueprint, n -> GroundBlueprint.load(level, n));
 		if (bp == null) {
+            if("s50".equals(blueprint))GroundS50Site.reject(level,ground,GroundS50Site.SCHEMATIC_MISSING);
 			CACHE.remove(blueprint);
 			return null;
 		}
-		if(reserved(level,bp,ground.x,ground.z))return null;
+		if(reserved(level,bp,ground.x,ground.z)){
+            if("s50".equals(blueprint))GroundS50Site.reject(level,ground,GroundS50Site.RESERVED);
+            return null;
+        }
         GroundTankBuild b = new GroundTankBuild(level, bp, ground, headingDeg);
 		// GV-9: the T-72 hull comes from the bundled TAOV schematic when TAOV knows it (the old place-and-glue path cannot assemble a
 		// gun in this pack: CBC refuses loose cannon blocks to a Create bearing, GV-8). GV-16: the IFVs too — a TAOV pool ship (ai_manager
 		// HP / wreck / pool recycling like the T-72) spawned in the air, not blocks placed into the hillside where the old path stood them
 		String key = GroundTaovSpawn.keyFor(blueprint);
-		if ("s50".equals(blueprint) && !bp.stalker()) return null;
-        if ((bp.unarmed() || bp.guardTank() || bp.stalker()) && (key == null || !GroundTaovSpawn.available(key))) return null;
-		b.taovKey = key != null && GroundTaovSpawn.available(key) ? key : null;
+        boolean available=key!=null&&GroundTaovSpawn.available(key);
+        if ("s50".equals(blueprint) && (!bp.stalker()||!available)) {
+            GroundS50Site.reject(level,ground,GroundS50Site.SCHEMATIC_MISSING);
+            return null;
+        }
+        if ((bp.unarmed() || bp.guardTank() || bp.stalker()) && !available) return null;
+		b.taovKey = available ? key : null;
 		b.taov = b.taovKey != null;
 		ACTIVE.add(b);
 		return b;
@@ -151,6 +160,7 @@ public final class GroundTankSpawner {
 		ACTIVE.clear();
 		FINISHED.clear();
 		CACHE.clear();
+        GroundS50Site.reset();
 	}
 
 	public static boolean ok(GroundTankBuild b) {

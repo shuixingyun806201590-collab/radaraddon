@@ -11,6 +11,7 @@ public final class FactoryClient {
         var mc=Minecraft.getInstance();
         if(mc.player==null || mc.level==null || r.data()==null) return;
         switch(r.kind()) {
+            case RADIO -> RadioDepotLayer.receive(r);
             case SCOPE -> WrenchOverlay.update(r.data());
             case STOCK -> {
                 if(mc.screen instanceof CompanyHallScreen hall) hall.applyFactory(r.pos(),r.data(),r.message());

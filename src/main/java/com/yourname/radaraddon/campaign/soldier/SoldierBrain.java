@@ -19,18 +19,18 @@ public final class SoldierBrain {
     /** Moves the brain asks for (the goal turns them into points). */
     public static final int GO_NONE = 0, GO_GOAL = 1, GO_COVER = 2, GO_ASIDE = 3, GO_TACTIC = 4, GO_SEARCH = 5, GO_PATROL = 6,
             GO_PEEK = 7, GO_RETURN = 8, GO_DUCK = 9;
-    /** SOLDIER-4A #3 (user 11-17 agreed): a rifleman covering a bounding squad mate fires a 3-round burst every 30 ticks at its own fresh sighting. */
-    public static final int RIFLE_SUPPRESS_EVERY = 30, RIFLE_SUPPRESS_ROUNDS = 3;
+    /** SOLDIER-4A #3 (user 11-17 agreed): a rifleman covering a bounding squad mate fires a 3-round burst every 18 ticks at its own fresh sighting. */
+    public static final int RIFLE_SUPPRESS_EVERY = 18, RIFLE_SUPPRESS_ROUNDS = 3;
     /** Ticks a lost target keeps the weapon up before the soldier goes hunting. */
     public static final int AIM_HOLD = 20;
     /** Ticks the MG keeps firing at the last seen point after losing sight. */
-    public static final int SUPPRESS = 30;
+    public static final int SUPPRESS = 20;
     /** Longest run to cover before fighting again from wherever the soldier got to. */
     public static final int COVER_RUN = 60;
     /** After a run to cover, this long before another (no endless dodging). */
     public static final int COVER_REST = 200;
     /** A fight this long (ticks) before the soldier may move up on its team's turn; the longest single move up; rest after one. */
-    public static final int ENGAGE_MIN = 40, ADVANCE_RUN = 60, ADVANCE_REST = 60;
+    public static final int ENGAGE_MIN = 18, ADVANCE_RUN = 60, ADVANCE_REST = 25;
     /** SOLDIER-4B3: a fight in the open this long (ticks) before the soldier goes to a firing position near it. */
     public static final int EXPOSED_MIN = 20;
     /** Change cover after this many ticks of fighting from one spot: [min, max]. */
@@ -99,7 +99,7 @@ public final class SoldierBrain {
             if (s.target) { peekSeen = true; peekLostT = 0; } else if (peekSeen) peekLostT++;
             atPeekT = s.atPeek ? atPeekT + 1 : 0;
         }
-        // SOLDIER-4A #3: rifle suppression cadence - a burst of 3 every 30 ticks while it lasts
+        // SOLDIER-4A #3: rifle suppression cadence - a burst of 3 every 18 ticks while it lasts
         boolean sup = rifleSuppress(s);
         if (sup) { if (supT % RIFLE_SUPPRESS_EVERY == 0) supLeft = RIFLE_SUPPRESS_ROUNDS; supT++; } else { supT = 0; supLeft = 0; supFired = false; }
         rifleSup = sup;
@@ -245,11 +245,12 @@ public final class SoldierBrain {
         if (cycle && gun.reloading() && (state == PEEK || state == RETURN && !s.atOrigin)) return RETURN;
         if (gun.reloading()) return RELOAD;
         boolean anti = SoldierKind.antiAir(kind), launcher = SoldierKind.launcher(kind);
+        if (s.throwing && state==ADVANCE && s.tacticPoint && !s.retreating) return ADVANCE;
         // Losing sight behind the destination wall does not cancel a committed path.
         if (!s.throwing && !cycle) {
             if (state == ADVANCE && s.relayMove && !s.arrived && advanceT < ADVANCE_RUN && s.tacticPoint) return ADVANCE;
             if (state == COVER && s.committedCover && coverT < (s.floorMove ? 180 : COVER_RUN) && !s.arrived && !s.retreating) return COVER;
-            if (s.proactive && s.coverNear && !s.retreating && !s.supporting && !s.arrived) return COVER;
+            if (s.proactive && !(s.assault && s.mayMove && s.tacticPoint && !s.weak && advanceRest == 0) && s.coverNear && !s.retreating && !s.supporting && !s.arrived) return COVER;
             if (s.relayMove && s.mayMove && !s.arrived && s.tacticPoint && state != ADVANCE && advanceRest == 0
                     && (s.retreating || !s.weak && !launcher && state == ENGAGE && engageT >= ENGAGE_MIN)) return ADVANCE;
         }

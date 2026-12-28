@@ -33,6 +33,12 @@ public final class ArmSeeker {
     public static final double AUTO_HALF_CONE_DEG = CUED_HALF_CONE_DEG;
     /** 末端硬锁：进入该距离后不再因关机失锁（瞄点仍是冻结的最后测得点） */
     public static final double COMMIT_RANGE = 25.0;
+    public static final double MODERN_COMMIT_RANGE = 72.0;
+
+    public static boolean modern(Entity missile) {
+        var round = com.yourname.radaraddon.fleet.FleetRound.of(missile);
+        return round != null && round.antiRadiation();
+    }
 
     /** 测向误差（1σ，度）：ERR_NEAR 格内 ERR_NEAR_DEG，ERR_FAR 格外 ERR_FAR_DEG，之间线性；每 ERR_STEP tick 缓慢漂移一次 */
     static final double ERR_FAR_DEG = 1.5, ERR_NEAR_DEG = 0.6, ERR_NEAR = 150.0, ERR_FAR = 1000.0;
@@ -239,20 +245,24 @@ public final class ArmSeeker {
             Vec3 wp = RadiatingEmitterIndex.worldPos(sl, emitter);
             shipId = com.yourname.radaraddon.VirtualTargetRegistry.createVirtualTarget(sl, emitter, wp);
         }
-        return bindEmitter(sl, missile, emitter, shipId);
+        if (!EmitterWatch.receiving(sl, emitter) || !bindEmitter(sl, missile, emitter, shipId)) return false;
+        // Store the first observation now, including if the emitter switches off before the next tick.
+        measuredAim(sl, missile, RadiatingEmitterIndex.worldPos(sl, emitter));
+        return true;
     }
 
     /** Crew receiver handoff, including a silent source's last observation. Never resolve its hidden current position. */
     public static boolean lockMeasured(ServerLevel level, Entity missile, BlockPos emitter, long shipId, Vec3 point, int memoryTicks) {
         if (!com.yourname.radaraddon.vs2.VsPhysics.isLiveLevel(level) || missile == null || missile.level() != level || missile.isRemoved()
                 || emitter == null || !AntiRadiationHelper.isArmCapable(missile) || point == null || !Double.isFinite(point.lengthSqr())
-                || memoryTicks < 0 || memoryTicks > EmitterWatch.MEMORY_TICKS) return false;
+                || memoryTicks < 0 || memoryTicks > EmitterWatch.memoryLimit(missile)) return false;
         BreadMissileVsSafety.rememberLaunchContext(missile);
         if (shipId == 0L) shipId = com.yourname.radaraddon.VirtualTargetRegistry.createVirtualTarget(level, emitter, point);
         if (!bindEmitter(level, missile, emitter, shipId)) return false;
         measuredAim(level, missile, point);
         missile.getPersistentData().putBoolean(NBT_FROZEN, memoryTicks > 0);
         missile.getPersistentData().putInt("radaraddon_arm_memory", memoryTicks);
+        missile.getPersistentData().putLong(EmitterWatch.MEMORY_AT, level.getGameTime());
         return true;
     }
 
@@ -262,7 +272,12 @@ public final class ArmSeeker {
         }
 
         AntiRadiationHelper.tagMissile(missile, emitter);
-        missile.getPersistentData().putBoolean("radaraddon_arm_commit", false);
+        var nbt = missile.getPersistentData();
+        nbt.putBoolean("radaraddon_arm_commit", false);
+        nbt.putInt("radaraddon_arm_memory", 0);
+        nbt.putLong(EmitterWatch.MEMORY_AT, sl.getGameTime());
+        nbt.remove(EmitterWatch.NBT_REACQ_DUE);
+        nbt.remove(EmitterWatch.NBT_REACQ_POS);
         WeaponLockHit hit = new WeaponLockHit(
                 shipId, GuidanceMode.PROPORTIONAL, emitter, false,
                 TrackFileSource.AUTONOMOUS, emitter);
@@ -285,9 +300,10 @@ public final class ArmSeeker {
      */
     public static Vec3 perceivedAim(ServerLevel level, Entity missile, BlockPos emitter) {
         CompoundTag nbt = missile.getPersistentData();
-        if (!EmitterWatch.isRadiating(level, emitter) && nbt.contains(NBT_FIX_X)) {
+        if (!EmitterWatch.receiving(level, emitter)) {
             nbt.putBoolean(NBT_FROZEN, true);
-            return lastFix(nbt);
+            // No silent-source truth lookup even when restoring an old save without a measured fix.
+            return nbt.contains(NBT_FIX_X) ? lastFix(nbt) : missile.position().add(missile.getDeltaMovement().scale(20));
         }
         Vec3 truth = RadiatingEmitterIndex.worldPos(level, emitter);
         return measuredAim(level, missile, truth);
@@ -307,6 +323,7 @@ public final class ArmSeeker {
             u = u.normalize();
             Vec3 v = u.cross(n).normalize();
             double lateral = dist * Math.tan(Math.toRadians(errDeg(dist)));
+            if (modern(missile)) lateral = modernError(dist);
             aim = truth.add(u.scale(nbt.getDouble(NBT_ERR_A) * lateral)).add(v.scale(nbt.getDouble(NBT_ERR_B) * lateral));
         }
         nbt.putDouble(NBT_FIX_X, aim.x);
@@ -330,6 +347,11 @@ public final class ArmSeeker {
 
     private static Vec3 lastFix(CompoundTag nbt) {
         return new Vec3(nbt.getDouble(NBT_FIX_X), nbt.getDouble(NBT_FIX_Y), nbt.getDouble(NBT_FIX_Z));
+    }
+
+    /** RMS per perpendicular axis. Two axes at the existing 2σ clamp remain inside the 6-block fuse. */
+    static double modernError(double blocks) {
+        return Math.min(1.8, blocks * .004);
     }
 
     static double errDeg(double dist) {

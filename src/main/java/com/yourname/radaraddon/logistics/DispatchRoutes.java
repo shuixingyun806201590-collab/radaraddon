@@ -163,11 +163,15 @@ final class DispatchRoutes {
         java.util.function.LongPredicate passable=point->LogisticRoads.passable(l,point);
         for(var it=b.jobs.values().iterator();it.hasNext();){
             FreightOrder o=it.next();
+            if(o.rescue!=null){
+                if(RecoveryFlight.tick(l,b,o))it.remove();
+                continue;
+            }
             SupplyPost src=b.posts.get(o.from),dst=b.posts.get(o.to);
             boolean walk=o.mode.equals("walk"),truck=o.mode.equals("truck");
             if(!walk&&(src==null||!src.owner.equals(o.owner)||o.carrier==null||truck&&o.path.length==0)){
                 FreightLift.remove(l,o.leg);
-                it.remove();b.loss(o.owner,o.position,l.getGameTime(),o.mode);continue;
+                it.remove();b.loss(o.owner,o.position,l.getGameTime(),o.mode,o.from);continue;
             }
             if(walk){
                 if(l.getGameTime()%20!=0)continue;
@@ -175,7 +179,7 @@ final class DispatchRoutes {
                 Vec3 camp=dst.point(0);
                 String state=LogisticsRoster.tick(l,o.unit.roster,camp);
                 o.position=LogisticsRoster.position(o.unit.roster);
-                if("LOST".equals(state)){it.remove();b.loss(o.owner,o.position,l.getGameTime(),"walk");}
+                if("LOST".equals(state)){it.remove();b.loss(o.owner,o.position,l.getGameTime(),"walk",o.from);}
                 else if("RETRY".equals(state)){
                     if(src!=null)src.pool.put(o.unit.id,o.unit);else dst.pool.put(o.unit.id,o.unit);
                     it.remove();
@@ -203,7 +207,7 @@ final class DispatchRoutes {
             if(o.motion.contains("deckY"))o.position=step.position();
             if(o.motion.getBoolean("waitingForDock"))o.broken=true;
             if(step.destroyed()){
-                b.loss(o.owner,o.position,l.getGameTime(),o.mode);src.deficits.merge(o.mode,1,Integer::sum);it.remove();continue;
+                b.loss(o.owner,o.position,l.getGameTime(),o.mode,src.id);src.deficits.merge(o.mode,1,Integer::sum);it.remove();continue;
             }
             if(!truck&&!o.broken&&!step.reached()&&!step.physical()&&o.motion.getFloat("structureHp")>0&&l.getGameTime()>=o.nextThreat){
                 o.nextThreat=l.getGameTime()+100;

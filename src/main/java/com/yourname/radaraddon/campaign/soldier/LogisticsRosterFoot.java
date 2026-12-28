@@ -112,6 +112,9 @@ public final class LogisticsRosterFoot {
         var unique = new HashSet<UUID>();
         for (int i=0; i<members.size(); i++) {
             var person = members.getCompound(i);
+            person.putInt("index74",i);
+            person.putDouble("dx92",SquadLayout.lateral(i));
+            person.putDouble("dz92",SquadLayout.forward(i));
             person.remove(FriendlySoldier.HOLD);
             person.remove(FriendlySoldier.HOLD_YAW);
             if (!person.hasUUID("UUID") || !unique.add(person.getUUID("UUID")) || level.getEntity(person.getUUID("UUID")) != null
@@ -136,6 +139,12 @@ public final class LogisticsRosterFoot {
     /** A partially unloaded squad still occupies one slot. Never recall its live half
      * without the unloaded half, or a transport manifest still in flight. */
     public String tick(ServerLevel level, CompoundTag state, Vec3 target) {
+        return inspect(level,state,target,false);
+    }
+
+    // A forced recall may waive travel distance only. It cannot pull a passenger, a contested
+    // transport manifest, a wounded-in-combat soldier, a pending grenade or a different lease.
+    private String inspect(ServerLevel level, CompoundTag state, Vec3 target, boolean force) {
         var lease = state.getUUID("lease");
         var owner = state.getUUID("owner");
         int squad = state.getInt("squad");
@@ -152,7 +161,8 @@ public final class LogisticsRosterFoot {
             count = members.size();
             total = center.scale(count);
             for (int i=0; i<count; i++) damaged |= members.getCompound(i).getFloat("Health") < 20;
-            arrived &= close(center, target) && !saved.contains("carrier76") && !saved.getBoolean("firing75");
+            arrived &= (force || close(center, target)) && !saved.contains("carrier76")
+                    && !saved.getBoolean("aboard76") && !saved.getBoolean("firing75");
             if (recall && !saved.contains("carrier76")) destination(saved, target, true);
         }
         for (var member : FriendGroup.of(level, owner)) {
@@ -161,7 +171,7 @@ public final class LogisticsRosterFoot {
             total = total.add(member.position());
             count++;
             damaged |= member.getHealth() < member.getMaxHealth();
-            arrived &= close(member.position(), target) && Math.abs(member.getY() - target.y) <= 6
+            arrived &= (force || close(member.position(), target) && Math.abs(member.getY() - target.y) <= 6)
                     && !member.isPassenger() && !member.isVehicle() && !member.busyTransport()
                     && member.hurtTime == 0 && !member.grenadeThrowActive() && !member.smokeReserved;
             if (recall && !member.isPassenger() && !member.busyTransport()) {
@@ -193,7 +203,12 @@ public final class LogisticsRosterFoot {
     }
 
     public boolean park(ServerLevel level, CompoundTag state, Vec3 target, boolean serviced) {
-        if (!"ARRIVED".equals(tick(level, state, target))) return false;
+        return park(level,state,target,serviced,false);
+    }
+
+    public boolean park(ServerLevel level, CompoundTag state, Vec3 target, boolean serviced, boolean force) {
+        if (force && (!state.getBoolean("recall") || serviced)) return false;
+        if (!"ARRIVED".equals(inspect(level, state, target,force))) return false;
         UUID lease = state.getUUID("lease"), owner = state.getUUID("owner");
         var saved = find(rows, lease);
         var live = new ArrayList<FriendlySoldier>();
@@ -204,6 +219,14 @@ public final class LogisticsRosterFoot {
             members.add(RemoteSquads.member(soldier, soldier.member));
         }
         if (members.isEmpty() || members.size() > FriendRules.SQUAD) return false;
+        var seen = new HashSet<UUID>();
+        for (int i=0; i<members.size(); i++) {
+            var tag=members.getCompound(i);
+            if (!tag.hasUUID("UUID") || !seen.add(tag.getUUID("UUID")) || !tag.hasUUID(FriendlySoldier.OWNER)
+                    || !owner.equals(tag.getUUID(FriendlySoldier.OWNER))) return false;
+        }
+        if(!serviced && state.contains("footRecovery",10))
+            state.getCompound("footRecovery").putBoolean("damaged",state.getBoolean("damaged"));
         storeMembers(state, members, serviced);
         if (saved != null) rows.remove(saved);
         for (var soldier : live) soldier.discard();

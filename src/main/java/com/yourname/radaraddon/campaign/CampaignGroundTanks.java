@@ -642,6 +642,7 @@ public final class CampaignGroundTanks {
 		GroundBlueprint bp = GroundTankSpawner.blueprint(l, model);
 		if (bp == null) {
 			rt.why = "没有蓝图 " + model;
+            if("s50".equals(model))GroundS50Site.reject(l,u.pos,GroundS50Site.SCHEMATIC_MISSING);
             if(CampaignSiegeTanks.siege(u) && CityHeavy.heavy(model)){
                 RadarAddonMod.LOGGER.warn("[HeavySite] missing blueprint {}, releasing unit {}",model,u.contact);
                 u.retired=true;d.setDirty();
@@ -657,12 +658,18 @@ public final class CampaignGroundTanks {
         }
 		Vec3 ground;
         if(heavy){
-            BlockPos pad=HeavySite.check(l,u.home,bp,bp.localHeading(),bp.stalker());
+            BlockPos pad=HeavySite.check(l,u.home,bp,bp.localHeading(),bp.stalker()&&!u.dropped);
             if(pad==null){
                 int town=com.yourname.radaraddon.campaign.siege.SiegeTankPlan.zoneOf(u.group);
                 pad=bp.stalker()?HeavySite.roof(l,town):HeavySite.outskirts(l,town);
             }
-            if(pad==null){u.retired=true;d.setDirty();return false;}
+            if(pad==null){
+                if(bp.stalker()){
+                    p.retryAt=d.clock+60+Math.floorMod(rt.contact,20);
+                    rt.why="S50 等待已加载的安全落区";
+                }else{u.retired=true;d.setDirty();}
+                return false;
+            }
             ground=Vec3.atBottomCenterOf(pad);
             u.home=ground.add(0,1,0);
         }else ground=defender ? siegeSpot(l, bp, u, rt) : spot(l, bp, u.pos.x, u.pos.z);
@@ -679,6 +686,13 @@ public final class CampaignGroundTanks {
             BlockState s = l.getBlockState(c);
 			if (s.getBlock() instanceof CampaignVehicleBlock && s.getValue(CampaignVehicleBlock.WRECK)) l.setBlock(c, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
 		}
+        int lift=heavy&&bp.stalker()?GroundS50Site.lift(l,ground.add(0,1,0),bp.localHeading(),u.dropped?0:HeavySite.DROP):0;
+        if(lift<0){
+            GroundS50Site.reject(l,ground,lift);
+            p.retryAt=d.clock+60;
+            rt.why="S50 "+GroundS50Site.reason(lift);
+            return false;
+        }
 		GroundTankBuild b = GroundTankSpawner.request(l, model, ground, defender ? bp.localHeading() : u.farHeading);
         if(b!=null)b.farContact(u.contact);
 		if (b == null) {
@@ -687,8 +701,11 @@ public final class CampaignGroundTanks {
 		}
         if (bp.stalker()) b.campaignUnit(u.id);
         if(heavy){
-            if(bp.stalker() && !u.dropped)b.dropHeight(HeavySite.DROP);
-            b.streetCheck(()->u.alive() && BlockPos.containing(ground).equals(HeavySite.check(l,ground,bp,bp.localHeading(),bp.stalker())));
+            if(bp.stalker()){
+                b.dropHeight(lift);
+                b.streetCheck(()->u.alive() && HeavySite.recheck(l,BlockPos.containing(ground),bp.localHeading(),lift));
+                RadarAddonMod.LOGGER.info("[S50] campaign {} pad={} assemblyLift={}",u.contact,ground,lift);
+            }else b.streetCheck(()->u.alive() && BlockPos.containing(ground).equals(HeavySite.check(l,ground,bp,bp.localHeading(),false)));
         }else if(defender)b.streetCheck(()->stillClear(l,bp,ground,u));
 		rt.build = b;
 		rt.buildAt = d.clock;

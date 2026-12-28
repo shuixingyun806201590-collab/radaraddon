@@ -74,6 +74,8 @@ public final class CampaignFarShells {
         var q=new Quaternionf().rotationY((float)Math.toRadians(bp.localHeading()-heading));
         Vec3 at=u.pos.add(0,model.sy*.5,0);
         ShellServer.publish(l,u.contact,u.kind.name(),u.faction,model,at,q,u.vel.scale(.05));
+        if(u.kind==CampaignKind.T72 && CampaignGroundTanks.usesLegacyWreck(u))
+            ShellServer.appearance(l,u.contact,GroundImage.TANK,0);
     }
     private static ShellShape ship(ServerLevel l,CampaignUnit u){
         return world(l).models.computeIfAbsent("sea/"+u.blueprint,k->{

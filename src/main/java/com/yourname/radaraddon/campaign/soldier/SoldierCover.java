@@ -6,7 +6,7 @@ package com.yourname.radaraddon.campaign.soldier;
  * one floor up or down), prefer the nearest cover that does not take the soldier away from the squad's point. Pure Java, top-level.
  */
 public final class SoldierCover {
-    public static final int RADIUS = 6, MAX_CELLS = 170;
+    public static final int RADIUS = 10, MAX_CELLS = 317;
     /** Same floor first, then one up, then one down. */
     private static final int[] FLOORS = {0, 1, -1};
 
@@ -34,6 +34,7 @@ public final class SoldierCover {
             for (int ox = -r; ox <= r && looked < MAX_CELLS; ox++) {
                 for (int oz = -r; oz <= r && looked < MAX_CELLS; oz++) {
                     if (Math.max(Math.abs(ox), Math.abs(oz)) != r) continue;   // ring r only
+                    if (ox * ox + oz * oz > RADIUS * RADIUS) continue;
                     looked++;
                     for (int oy : FLOORS) {
                         int cx = x + ox, cy = y + oy, cz = z + oz;

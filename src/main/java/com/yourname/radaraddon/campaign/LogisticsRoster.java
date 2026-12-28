@@ -120,9 +120,14 @@ public final class LogisticsRoster {
     /** Only call serviced=true after validating the full cost, on the same server tick as
      * the debit. A rejected park must neither charge the player nor start a cooldown. */
     public static boolean park(ServerLevel level, CompoundTag state, Vec3 destination, boolean serviced) {
+        return park(level,state,destination,serviced,false);
+    }
+
+    public static boolean park(ServerLevel level, CompoundTag state, Vec3 destination, boolean serviced,boolean force) {
         if (!usable(level) || !deployed(state) || !inside(level, destination)) return false;
+        if(force&&!foot(state.getString("model")))return false;
         boolean parked = foot(state.getString("model"))
-                ? RegionOrders.remoteGroups(level).logistics.park(level, state, destination, serviced)
+                ? RegionOrders.remoteGroups(level).logistics.park(level, state, destination, serviced,force)
                 : serviced && LogisticsRosterArmor.park(level, state, destination);
         if (!parked) return false;
         clearDeployment(state);

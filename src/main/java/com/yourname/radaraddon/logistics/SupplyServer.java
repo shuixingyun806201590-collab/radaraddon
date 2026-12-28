@@ -46,7 +46,8 @@ final class SupplyServer implements FactoryLink.Backend,SupplyBaseEndpoint {
                 if(rear==null||!rear.owner.equals(p.owner))return "尚无绑定的后方基地";
                 return Supplies.buy(player,b,rear,action.equals("buy_truck")?"truck":"ch53");
             }
-            case "deploy","recall","fill","service" -> {return Supplies.order(player,b,p,action,key);}
+            case "deploy","recall","fill","service","force_recall" -> {return Supplies.order(player,b,p,action,key);}
+            case "land" -> {return SeaLanding.manual(player,b,p,key);}
             case "transfer" -> {return DispatchRoutes.transfer(l,b,p,key,value);}
             default -> {return "未知后勤指令";}
         }

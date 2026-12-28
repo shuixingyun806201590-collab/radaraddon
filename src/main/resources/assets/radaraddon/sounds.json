@@ -1,4 +1,5 @@
 {
+  "assault_whistle": {"sounds": [{"name": "radaraddon:assault_whistle", "stream": false, "attenuation_distance": 132}]},
   "bionic.s50.signal_horn": {"sounds": [{"name": "radaraddon:bionic/signal_horn", "stream": false, "attenuation_distance": 152}]},
   "bionic.s50.hydraulic_charge": {"sounds": [{"name": "radaraddon:bionic/hydraulic_charge", "stream": false, "attenuation_distance": 80}]},
   "bionic.s50.leap_roar": {"sounds": [{"name": "radaraddon:bionic/leap_roar", "stream": false, "attenuation_distance": 144}]},

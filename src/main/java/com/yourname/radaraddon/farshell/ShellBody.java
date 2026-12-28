@@ -13,7 +13,7 @@ final class ShellBody {
     int entity=-1;
     Vec3 center=Vec3.ZERO, velocity=Vec3.ZERO, local;
     final Quaternionf rotation=new Quaternionf();
-    int flags;
+    int flags,visual;
     long seen,lastProbe;
     long hash;
     ShellScan scan;

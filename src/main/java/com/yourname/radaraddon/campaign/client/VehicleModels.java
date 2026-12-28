@@ -23,6 +23,8 @@ public final class VehicleModels {
 
     public static void reset() {
         MODELS.clear();
+        if (com.mojang.blaze3d.systems.RenderSystem.isOnRenderThread()) GroundGeometry.clear();
+        else com.mojang.blaze3d.systems.RenderSystem.recordRenderCall(GroundGeometry::clear);
     }
 
     public static ResourceLocation texture(String id) {

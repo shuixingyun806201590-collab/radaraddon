@@ -104,13 +104,8 @@ final class FreightBlueprint {
                 int extra = cell.getInt("extraDataId");
                 CompoundTag be = tags.getCompound("element_" + extra);
                 if (be.isEmpty()) be = tags.getCompound(Integer.toString(extra));
-                String type = be.getString("id");
-                if (!type.contains("copycat") && !type.startsWith("copyfoxies:") &&
-                        !type.equals("radaraddon:heli_rotor") && !type.equals("radaraddon:car_tire")) continue;
-                CompoundTag visual = new CompoundTag();
-                for (String field : new String[]{"id", "Material", "material_data", "EnableCT", "Integrity", "TuneHeight"})
-                    if (be.contains(field)) visual.put(field, be.get(field).copy());
-                visuals.put(p, visual);
+                CompoundTag visual = FreightVisuals.read(be);
+                if (visual != null) visuals.put(p, visual);
             }
             if (bounds == null) throw new IOException("Empty transport " + key);
             // Rebase the long aircraft on its centre so the moving light volume follows the fuselage.
@@ -126,6 +121,13 @@ final class FreightBlueprint {
             com.mojang.logging.LogUtils.getLogger().error("Cannot read logistics schematic {}", key, e);
             return Optional.empty();
         }
+    }
+
+    int rotorLayout() {
+        if ("default:ch53-lift".equals(key) || "default:ch53-2".equals(key))
+            return com.yourname.radaraddon.farshell.GroundImage.CH53_Z;
+        if ("default:ch53".equals(key)) return com.yourname.radaraddon.farshell.GroundImage.CH53_X;
+        return com.yourname.radaraddon.farshell.GroundImage.NONE;
     }
 
     LoyalWingmanContraption body(boolean render) {

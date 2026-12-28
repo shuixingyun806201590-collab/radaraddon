@@ -10,6 +10,8 @@ final class ShellViewer {
     private final Map<Long,Integer> refs=new HashMap<>();
     private long nextTime;
     private final ServerPlayer player;
+    private final com.yourname.radaraddon.campaign.CampaignGroundView ground =
+            new com.yourname.radaraddon.campaign.CampaignGroundView();
     private int bytes;
     ShellViewer(ServerPlayer player){this.player=player;}
 
@@ -18,6 +20,10 @@ final class ShellViewer {
     void send(ShellWorld world,long now,Vec3 eye){
         if(nextTime>now)return;
         nextTime=now+1;
+        if(Math.floorMod(now+player.getId(),GroundImage.PERIOD)==0){
+            GroundImage image=ground.snapshot(world.level,player,eye);
+            if(image!=null)ShellNetwork.send(player,image);
+        }
         var dim=world.level.dimension().location();
         ArrayList<FarProxyPosePacket> batch=null;
         int cold=0;
@@ -25,7 +31,7 @@ final class ShellViewer {
             if(!s.ready()||s.center.distanceToSqr(eye)>(s.target==null?2500*2500:2000*2000))continue;
             var k=known.get(s.token);
             if(k!=null)k.seen=now;
-            boolean enter=k==null||k.hash!=s.hash||k.entity!=s.entity;
+            boolean enter=k==null||k.hash!=s.hash||k.entity!=s.entity||k.visual!=s.visual;
             if(enter){
                 if(!refs.containsKey(s.hash)){
                     if(cold>=4 || bytes>=65536)continue;
@@ -38,9 +44,10 @@ final class ShellViewer {
                 ref(s.hash);
                 var meta=new ShellPacket(ShellPacket.SPAWN,dim);
                 meta.token=s.token;meta.id=s.id;meta.hash=s.hash;meta.entity=s.entity;
-                meta.faction=s.faction;meta.kind=s.kind;meta.lost=(BitSet)s.lost.clone();
+                meta.faction=s.faction;meta.kind=s.kind;meta.lost=(BitSet)s.lost.clone();meta.visual=s.visual;
                 ShellNetwork.send(player,meta);
                 k=new ShellKnown();k.damage=meta.lost;k.hash=s.hash;k.seen=now;k.entity=s.entity;k.version=s.revision;
+                k.visual=s.visual;
                 known.put(s.token,k);
             }
             if(!enter && k.version!=s.revision){

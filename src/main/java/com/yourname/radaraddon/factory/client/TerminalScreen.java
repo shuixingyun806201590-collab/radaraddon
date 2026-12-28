@@ -42,7 +42,7 @@ abstract class TerminalScreen extends Screen {
     }
     @Override public void render(GuiGraphics g,int mx,int my,float pt) {
         ui.begin(g,width,height,mx,my,getTitle().getString(),type,"关闭",this::onClose);
-        ui.label(283,11,308,state.getString("name"),AQUA);
+        ui.label(283,11,kind==FactoryNetwork.Kind.FOB?110:308,state.getString("name"),AQUA);
         String note=draw(g,pt);
         ui.fill(9,310,W-18,1,LINE);
         ui.label(12,319,575,Util.getMillis()<until?message:note,MUTED);

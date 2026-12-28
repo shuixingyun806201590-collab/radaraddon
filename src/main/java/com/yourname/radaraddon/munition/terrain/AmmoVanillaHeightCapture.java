@@ -121,7 +121,37 @@ public final class AmmoVanillaHeightCapture {
     }
 
     static AmmoDensityReview reviewedRouter(NoiseRouter router, TerrainWorldSnapshot terrain) {
-        if (router == null) return null;
+        return reviewedRouter(router,terrain,null);
+    }
+
+    // Carry the first failing component back to /campaign roads status. No changes to ammo admission.
+    public record RoadRecipe(boolean accepted, TerrainWorldSnapshot terrain, String detail) {}
+
+    /** Road workers construct a new RandomState. Check the actual recipe, not the registry namespace
+     * or the runtime router (which can contain server-only optimizer wrappers). */
+    public static RoadRecipe roadRecipe(ServerLevel level) {
+        if (!level.getServer().isSameThread()) throw new IllegalStateException("road capture off server thread");
+        var generator = level.getChunkSource().getGenerator();
+        var noise = vanillaGenerator(level);
+        if (noise == null) return new RoadRecipe(false,null,"generator=" + generator.getClass().getName()
+                + (generator instanceof NoiseBasedChunkGenerator ? " (non-live or subclass)" : ""));
+        var original = ContinentWorldOverlay.originalSettings(noise);
+        String id = original == null ? "missing" : original.unwrapKey().map(k -> k.location().toString()).orElse("inline");
+        TerrainWorldSnapshot terrain = terrainSnapshot(level);
+        var recipe = noise.generatorSettings().value().noiseRouter();
+        StringBuilder reason = new StringBuilder();
+        AmmoDensityReview review = reviewedRouter(recipe, terrain, reason);
+        if (review == null) return new RoadRecipe(false,null,id+" "+reason);
+        if (review.usesTerrain && (terrain == null || !terrain.isCurrent(level.getServer(),level.getSeed())))
+            return new RoadRecipe(false,null,id+" stale terrain snapshot");
+        return new RoadRecipe(true,review.usesTerrain ? terrain : null,id+(review.usesTerrain ? " + regional" : ""));
+    }
+
+    private static AmmoDensityReview reviewedRouter(NoiseRouter router, TerrainWorldSnapshot terrain, StringBuilder why) {
+        if (router == null) {
+            if (why != null) why.append("missing router");
+            return null;
+        }
         AmmoDensityReview review = new AmmoDensityReview(terrain);
         DensityFunction[] parts = {
                 router.barrierNoise(), router.fluidLevelFloodednessNoise(), router.fluidLevelSpreadNoise(),
@@ -129,14 +159,22 @@ public final class AmmoVanillaHeightCapture {
                 router.erosion(), router.depth(), router.ridges(), router.initialDensityWithoutJaggedness(),
                 router.finalDensity(), router.veinToggle(), router.veinRidged(), router.veinGap()
         };
-        for (DensityFunction part : parts) {
-            if (part == null) return null;
+        for (int i=0;i<parts.length;i++) {
+            DensityFunction part=parts[i];
+            if (part == null) {
+                if (why != null) why.append("missing component #").append(i);
+                return null;
+            }
             try {
                 part.mapAll(review);
             } catch (Throwable ignored) {
+                if (why != null) why.append("component #").append(i).append(" traversal: ").append(ignored.getClass().getName());
                 return null;
             }
-            if (!review.allowed) return null;
+            if (!review.allowed) {
+                if (why != null) why.append("component #").append(i).append(" rejected ").append(review.rejected);
+                return null;
+            }
         }
         return review;
     }

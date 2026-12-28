@@ -4,6 +4,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.yourname.radaraddon.dhground.client.FarFxDepth;
 import com.yourname.radaraddon.dhground.client.ShellPass;
 import com.yourname.radaraddon.farshell.*;
+import com.yourname.radaraddon.campaign.client.GroundScene;
 import it.unimi.dsi.fastutil.ints.IntOpenHashSet;
 import java.util.*;
 import java.util.concurrent.*;
@@ -46,11 +47,18 @@ public final class ShellClient {
         if(event.getLevel()==world)clear();
     }
     private static void clear(){
+        GroundScene.clear();
         for(var m:models.values())release(m.gpu);
         for(var s:active.values())release(s.own);
         models.clear();active.clear();queued.clear();worker.getQueue().clear();world=null;
         if(RenderSystem.isOnRenderThread()){dispose();ShellTrails.close();}
         else RenderSystem.recordRenderCall(()->{dispose();ShellTrails.close();});
+    }
+    public static void ground(GroundImage image){
+        ClientLevel level=Minecraft.getInstance().level;
+        if(level==null||!level.dimension().location().equals(image.dimension()))return;
+        if(world!=level){clear();world=level;}
+        GroundScene.accept(image,level.getGameTime());
     }
     public static void accept(ShellPacket p){
         ClientLevel level=Minecraft.getInstance().level;
@@ -111,11 +119,15 @@ public final class ShellClient {
     public static void stage(RenderLevelStageEvent e){
         if(e.getStage()==RenderLevelStageEvent.Stage.AFTER_SKY){
             queued.clear();
-            if(!active.isEmpty())FarFxDepth.request();
+            var level=Minecraft.getInstance().level;
+            if(level!=null)GroundScene.begin(e.getProjectionMatrix(),level.getGameTime(),GroundScene.active()&&ShellPass.available());
+            if(!active.isEmpty()||GroundScene.active())FarFxDepth.request();
         }
         if(e.getStage()!=RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES)return;
         dispose();
-        if(!active.isEmpty()&&Minecraft.getInstance().level==world)ShellPass.draw(e);
+        try{
+            if((!active.isEmpty()||GroundScene.active())&&Minecraft.getInstance().level==world)ShellPass.draw(e);
+        }finally{GroundScene.end();}
     }
     public static void draw(RenderLevelStageEvent e,ShaderInstance shader,Matrix4f view,Matrix4f projection){
         var mc=Minecraft.getInstance();
@@ -125,6 +137,7 @@ public final class ShellClient {
         shader.safeGetUniform("Light").set(.31f+.69f*world.getSkyDarken(e.getPartialTick()));
         int uploads=2;
         ShellTrails.begin();
+        GroundScene.draw(eye,time,shader,view,projection,frustum);
         for(var s:active.values()){
             if(s.latest==null)continue;
             var m=s.model;
@@ -146,7 +159,14 @@ public final class ShellClient {
             double dist=x*x+y*y+z*z;
             if(dist>2500*2500||!frustum.testSphere(x,y,z,.5f*(gpu.sx+gpu.sy+gpu.sz)))continue;
             if(m.shape==null&&(s.latest.flags()&2)!=0)ShellTrails.smoke(x,y+gpu.sy*.3f,z,time+s.token);
-            if(s.ready(mc,dist))continue;
+            boolean nativeBody=s.ready(mc,dist);
+            ShellTrails.rotor(s,x,y,z,time,dist,nativeBody);
+            if(nativeBody)continue;
+            if(s.visual==GroundImage.TANK && s.lost.isEmpty()){
+                s.lod=GroundScene.tank(x,y,z,gpu.sy*.5f,s.orientation(time),s.faction,s.lod,
+                        Math.sqrt(dist),time,shader,view,projection);
+                continue;
+            }
             transform.set(view).translate(x,y,z).rotate(s.orientation(time));
             gpu.draw(shader,transform,projection);
             if(m.shape!=null)ShellTrails.add(s,gpu,x,y,z,time);

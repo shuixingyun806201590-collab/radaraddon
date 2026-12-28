@@ -223,6 +223,13 @@ public final class SamModels {
   var out=b.getBuffer(RenderType.eyes(glow));
   for(SamNode node:model)node.draw(p,out,light,overlay,mask,ages,icon);
  }
+ /** Bake the parked launcher in its authored local frame. No global icon flag changes. */
+ public static void patriotView(String id,com.mojang.blaze3d.vertex.VertexConsumer out,boolean simplified){
+  var nodes=MODELS.get(id);
+  if(nodes==null)return;
+  PoseStack pose=new PoseStack();
+  for(SamNode node:nodes)node.draw(pose,out,0,0,-1,null,simplified);
+ }
  public static void launcher(FleetLauncherKind kind,int mask,float[] ages,PoseStack p,MultiBufferSource b,int light,int overlay){
   p.pushPose();p.translate(.5,0,.5);p.mulPose(Axis.YP.rotationDegrees(180));raw(kind.id,mask,ages,p,b,light,overlay);p.popPose();
  }

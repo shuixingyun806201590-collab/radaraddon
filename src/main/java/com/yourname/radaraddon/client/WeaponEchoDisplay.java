@@ -55,6 +55,8 @@ public final class WeaponEchoDisplay {
                 track=new WeaponEchoTrack();TRACKS.put(row.id(),track);
             }
             var type=BuiltInRegistries.ENTITY_TYPE.byId(row.typeId());
+            if (track.current == null || track.current.typeId() != row.typeId())
+                track.missile = type != null && MunitionSmoothing.missile(type);
             boolean whistle=type!=null && type.is(WeaponEchoTags.FALL_WHISTLE);
             if(track.fallWhistle && !whistle)JdamFallLoopSound.echoEnded(row.id());
             track.fallWhistle=whistle;

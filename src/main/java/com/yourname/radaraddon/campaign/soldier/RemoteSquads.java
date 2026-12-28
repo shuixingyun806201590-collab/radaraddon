@@ -383,9 +383,14 @@ public final class RemoteSquads {
             if(unit==null)return;
             unit.load(tag);unit.setKind(tag.getInt("role74"));
             boolean safe=false;
-            for(int j=0;j<(district==null?49:32);j++){
+            boolean wedge=r.hasUUID(LogisticsRosterFoot.LEASE);
+            for(int j=wedge?-1:0;j<(district==null?49:32);j++){
                 int q0=(j*17+24)%49;
                 int x=(int)Math.floor(center.x)+(q0%7-3)*2,z=(int)Math.floor(center.z)+(q0/7-3)*2;
+                if(j<0){
+                    x=(int)Math.floor(center.x)+SquadLayout.lateral(n);
+                    z=(int)Math.floor(center.z)+SquadLayout.forward(n);
+                }
                 if(district!=null){
                     var home=district.zones.get(r.getInt(POST));
                     int q=Math.floorMod(j*137+n*47+id,625);
@@ -403,6 +408,7 @@ public final class RemoteSquads {
                 }
                 var p=new BlockPos(x,y,z);
                 if(reserved.contains(p) || !l.isPositionEntityTicking(p) || !l.getWorldBorder().isWithinBounds(p)
+                        || wedge && (!chunk.getFluidState(p).isEmpty()||!chunk.getFluidState(p.below()).isEmpty())
                         || !chunk.getBlockState(p.below()).isFaceSturdy(chunk,p.below(),net.minecraft.core.Direction.UP))continue;
                 unit.moveTo(x+.5,y,z+.5,unit.getYRot(),0);
                 if(l.noCollision(unit,unit.getBoundingBox()) && l.getEntities(unit,unit.getBoundingBox()).isEmpty()){reserved.add(p);safe=true;break;}
@@ -445,6 +451,8 @@ public final class RemoteSquads {
     }
     private static void hurt(ServerLevel l,CompoundTag r,double hit){
         int lost=RemoteRoster.hurt(r,hit,l.random::nextInt);
+        if(lost>0 && r.hasUUID(LogisticsRosterFoot.LEASE) && r.hasUUID("owner"))
+            SquadCamp.casualties(l,r.getUUID("owner"),SoldierKind.RIFLE,lost);
         if(r.hasUUID("owner"))for(int n=0;n<lost;n++)CounterRaid.casualty(l,pos(r));
     }
     private final BlastReceipts receipts=new BlastReceipts();
@@ -475,6 +483,8 @@ public final class RemoteSquads {
                 if(hp>0)member.putFloat("Health",(float)hp);
                 else{
                     if(r.hasUUID("owner"))CounterRaid.casualty(l,body);
+                    if(r.hasUUID(LogisticsRosterFoot.LEASE) && r.hasUUID("owner"))
+                        SquadCamp.casualties(l,r.getUUID("owner"),member.getInt("role74"),1);
                     group.remove(i);
                 }
             }

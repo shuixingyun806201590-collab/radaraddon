@@ -15,7 +15,10 @@ public final class ArmPilotLockState {
     long ship;
     int kind;
     int memory;
-    @Nullable Vec3 lastDir;
+    @Nullable Vec3 lastDir, lastPoint;
+    long seenAt, relockedUntil;
+    int limit;
+    final java.util.LinkedHashMap<BlockPos,ArmBearing> bearings = new java.util.LinkedHashMap<>();
     /** 足够早但减法不溢出 */
     long lastPoll = Long.MIN_VALUE / 4;
     long lastSwitch = Long.MIN_VALUE / 4;

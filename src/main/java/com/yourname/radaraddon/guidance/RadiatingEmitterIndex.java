@@ -33,7 +33,7 @@ public final class RadiatingEmitterIndex {
         BlockPos key = pos.immutable();
         Map<BlockPos, RadiatingEmitterEntry> map = BY_DIM.computeIfAbsent(level.dimension(), d -> new ConcurrentHashMap<>());
         if (!radiating || rfBlock == null) {
-            map.remove(key);
+            if (map.remove(key) != null) EmitterWatch.invalidate(level, key);
             return;
         }
         long sid = shipId;
@@ -42,13 +42,14 @@ public final class RadiatingEmitterIndex {
             if (ship == null) ship = VS2ReflectionHelper.getShipManagingPos(level, key);
             if (ship != null) sid = VS2ReflectionHelper.getShipId(ship);
         }
-        map.put(key, new RadiatingEmitterEntry(key, sid, kind, rfBlock.immutable()));
+        if (map.put(key, new RadiatingEmitterEntry(key, sid, kind, rfBlock.immutable())) == null)
+            EmitterWatch.invalidate(level, key);
     }
 
     public static void remove(ServerLevel level, BlockPos pos) {
         if (level == null || pos == null) return;
         Map<BlockPos, RadiatingEmitterEntry> map = BY_DIM.get(level.dimension());
-        if (map != null) map.remove(pos.immutable());
+        if (map != null && map.remove(pos.immutable()) != null) EmitterWatch.invalidate(level, pos);
     }
 
     public static void clearDimension(ResourceKey<Level> dim) {

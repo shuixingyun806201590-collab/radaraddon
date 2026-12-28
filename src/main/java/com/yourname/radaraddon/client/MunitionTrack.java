@@ -32,6 +32,7 @@ public final class MunitionTrack {
     long shownAt;          // last display() call
     int updates;
     boolean drawable;
+    boolean missile;
     NativeFlightSamples flight;
     long lastStampedPacket;
     double drawX, drawY, drawZ, lastX, lastY, lastZ;
@@ -171,6 +172,10 @@ public final class MunitionTrack {
 
     double lead(long now) {
         double ahead = updates > 1 ? Math.max(0, (now - at) / period) : 0;
+        if (missile) {
+            double ticksPerPacket = period / PERIOD_START;
+            return FlightPlayout.missileLead(ahead * ticksPerPacket) / ticksPerPacket;
+        }
         if (vx*vx + vy*vy + vz*vz >= FAST_STEP * FAST_STEP) return NativeFlightSamples.lead(ahead);
         double late = Math.max(0, ahead - 2);
         return late == 0 ? ahead : 2 + late / (1 + late / (LEAD_MAX - 2));

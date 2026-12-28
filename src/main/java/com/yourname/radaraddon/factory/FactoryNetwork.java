@@ -25,14 +25,14 @@ import java.util.function.Supplier;
 /** A bounded C2S command, no client-provided NBT or inventory contents. */
 public final class FactoryNetwork {
     private FactoryNetwork() {}
-    private static final String VERSION="1";
+    private static final String VERSION="2";
     private static final SimpleChannel CHANNEL=NetworkRegistry.newSimpleChannel(
             new ResourceLocation("radaraddon","factory07"),()->VERSION,VERSION::equals,VERSION::equals);
-    public enum Kind { STOCK, START, TAKE, MAP, FOB, PORT, SCOPE, SELECT }
+    public enum Kind { STOCK, START, TAKE, MAP, FOB, PORT, SCOPE, SELECT, RADIO }
     private static final BlockPos ZERO=BlockPos.ZERO;
     private static final ResourceLocation WRENCH=new ResourceLocation("create","wrench");
     private static final Set<String> ACTIONS=Set.of("threshold","hire_vehicle","hire_infantry","auto","buy_truck",
-            "buy_heli","deploy","recall","service","fill","transfer");
+            "buy_heli","deploy","recall","service","fill","transfer","land","force_recall");
     private static final int CHANNELS=Kind.values().length;
     private static final Map<ServerPlayer,long[]> LIMITS=new WeakHashMap<>();
     private record Command(Kind kind,BlockPos pos,String op,String key,int value,boolean flag,BlockPos a,BlockPos b) {
@@ -101,15 +101,19 @@ public final class FactoryNetwork {
     private static void process(ServerPlayer p,Command q) {
         if(!p.isAlive() || p.isSpectator() || p instanceof net.minecraftforge.common.util.FakePlayer) return;
         // Periodic terminal reads never consume the next purchase, slider release or rename.
-        boolean poll=(q.kind==Kind.FOB || q.kind==Kind.PORT) && q.op.isEmpty();
+        boolean poll=(q.kind==Kind.FOB || q.kind==Kind.PORT || q.kind==Kind.RADIO) && q.op.isEmpty();
         int idx=q.kind.ordinal()+(poll?CHANNELS:0);
         long now=Integer.toUnsignedLong(p.server.getTickCount());
         var times=LIMITS.computeIfAbsent(p,x->new long[CHANNELS*2]);
         if(now<times[idx]) return;
-        int delay=switch(q.kind) {case STOCK,MAP,SCOPE->5; default->poll?5:2;};
+        int delay=switch(q.kind) {case STOCK,MAP,SCOPE->5; case RADIO->poll?5:4; default->poll?5:2;};
         times[idx]=now+delay;
         var backend=FactoryLink.backend();
         switch(q.kind) {
+            case RADIO -> {
+                var data=com.yourname.radaraddon.logistics.DepotOrders.radio(p,q.pos,q.op,q.key,q.value);
+                reply(p,q.kind,q.pos,data,data.getString("info"),false);
+            }
             case SCOPE,SELECT -> {
                 if(backend==null || !holding(p)) {
                     reply(p,Kind.SCOPE,ZERO,new CompoundTag(),"",false); return;

@@ -54,6 +54,15 @@ public final class SoldierShout {
         return a >= -LAG && a < SHOW;
     }
 
+    /** Vocal delivery only. Text, order relay and squad cadence remain authoritative. */
+    public static final int VOICE_REPLY = 1, VOICE_MOVE = 2, VOICE_ALARM = 3, VOICE_CHARGE = 4;
+    public static int voice(int line) {
+        if (clamp(line) == NONE) return 0;
+        if (urgent(line) || line == GRENADE) return VOICE_ALARM;
+        if (line == CONTACT || line == SUPPRESS || line == FLANK) return VOICE_CHARGE;
+        return reply(line) || line == RELOAD ? VOICE_REPLY : VOICE_MOVE;
+    }
+
     public static boolean reply(int line) {
         return line == COVERING || line == IN_POSITION;
     }

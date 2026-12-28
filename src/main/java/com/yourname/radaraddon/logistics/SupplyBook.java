@@ -39,8 +39,11 @@ final class SupplyBook extends SavedData {
         if(journal.size()>16384)journal.remove(journal.keySet().iterator().next());
         setDirty();
     }
-    void loss(UUID owner,Vec3 point,long tick,String type){
-        var t=new CompoundTag();t.putUUID("owner",owner);t.putLong("tick",tick);t.putString("type",type);
+    void loss(UUID owner,Vec3 point,long tick,String type){loss(owner,point,tick,type,null);}
+    void loss(UUID owner,Vec3 point,long tick,String type,UUID base){
+        var t=new CompoundTag();
+        if(base!=null)t.putUUID("base",base);
+        t.putUUID("owner",owner);t.putLong("tick",tick);t.putString("type",type);
         t.putInt("x",(int)Math.floor(point.x));t.putInt("z",(int)Math.floor(point.z));
         losses.addLast(t);if(losses.size()>64)losses.removeFirst();setDirty();
     }

@@ -54,6 +54,7 @@ public final class VehicleNode {
 
     void draw(PoseStack p, VertexConsumer out, int light, int overlay, VehiclePose pose) {
         if (pose.hidden(name)) return;
+        if (out instanceof GroundPaint ground) ground.part(name, px, pz);
         float yaw = pose.yaw(name), pitch = pose.pitch(name), recoil = pose.recoil(name);
         int rig = pose.move(name);
         boolean moved = yaw != 0 || pitch != 0 || recoil != 0 || rig >= 0;

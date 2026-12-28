@@ -10,6 +10,14 @@ public final class SoldierYield {
 
     private SoldierYield() {}
 
+    /** Staggered horizontal separation. Wall/door or cover pressure contracts the preferred gap. */
+    static double spacing(boolean cover, int openSides) {
+        return (cover?1.0:1.2)+(cover?.25:.45)*Math.max(0,Math.min(4,openSides));
+    }
+    static double push(double distance,double preferred) {
+        return Math.max(0,Math.min(.115,(preferred-distance)*.065));
+    }
+
     /** Should a soldier at (x, z) clear the way of a tank at (tx, tz) moving (vx, vz) blocks a tick. */
     public static boolean inWay(double x, double z, double tx, double tz, double vx, double vz) {
         double dx = x - tx, dz = z - tz;

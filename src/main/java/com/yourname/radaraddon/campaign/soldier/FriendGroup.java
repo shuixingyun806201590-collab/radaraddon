@@ -395,9 +395,9 @@ public final class FriendGroup implements SoldierGroup {
                     s.following && ok, ok ? at.x : 0, ok ? at.z : 0, owner == null || com.yourname.radaraddon.campaign.FilmMode.hidden(owner) ? 0 : owner.getYRot(), s.getX(), s.getZ(), s.member, n);
             if (s.autonomous()) {
                 if (s.objective != null) {
-                    double[] offset = SoldierSquads.offset(s.member,Math.max(n,SoldierSquads.MIN));
-                    g[0] = s.objective.x + offset[0];
-                    g[1] = s.objective.z + offset[1];
+                    g[0] = s.objective.x;
+                    g[1] = s.objective.z;
+                    SquadLayout.fan(g,s.member,s.squad,s.logisticsRecall);
                 } else if (s.localPost != null) {
                     g[0] = s.localPost.x;
                     g[1] = s.localPost.z;
@@ -472,15 +472,16 @@ public final class FriendGroup implements SoldierGroup {
         if (len < 1e-3) { hx = 0; hz = 1; } else { hx /= len; hz /= len; }
         int made = 0;
         for (int i = 0; i < n; i++) {
-            double d = 6 + (i / SQUAD) * 2, side = (i % SQUAD - 2) * 1.5;
+            int slot=i%SQUAD;
+            double d = 8 + (i / SQUAD) * 6 + SquadLayout.forward(slot), side = SquadLayout.lateral(slot);
             double x = p.getX() + hx * d - hz * side, z = p.getZ() + hz * d + hx * side;
             int bx = net.minecraft.util.Mth.floor(x), bz = net.minecraft.util.Mth.floor(z), by = p.getBlockY();
             int found = Integer.MIN_VALUE;
             for (int dy = 3; dy >= -4 && found == Integer.MIN_VALUE; dy--) if (w.standable(bx, by + dy, bz)) found = by + dy;
             if (found == Integer.MIN_VALUE) continue;
-            if(deployed!=null && (!l.getWorldBorder().isWithinBounds(new BlockPos(bx,found,bz))
+            if(!l.getWorldBorder().isWithinBounds(new BlockPos(bx,found,bz))
                     || !l.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class,
-                        new net.minecraft.world.phys.AABB(bx,found,bz,bx+1,found+2,bz+1)).isEmpty()))continue;
+                        new net.minecraft.world.phys.AABB(bx,found,bz,bx+1,found+2,bz+1)).isEmpty())continue;
             FriendlySoldier s = SoldierContent.FRIENDLY.create(l);
             if (s == null) continue;
             s.owner = p.getUUID();

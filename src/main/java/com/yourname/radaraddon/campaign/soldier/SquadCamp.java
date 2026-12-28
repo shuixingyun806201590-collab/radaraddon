@@ -73,6 +73,7 @@ public final class SquadCamp extends SavedData {
         SquadCamp data=get(l);
         CompoundTag row=data.entry(p.getUUID());
         row.putUUID("Active",token);
+        row.putLong("CampPos",pos.asLong());
         row.putLong("Next",l.getGameTime()+600);
         data.setDirty();
         TrackDamageFx.repaired(l,pos,Vec3.atCenterOf(pos));
@@ -84,7 +85,7 @@ public final class SquadCamp extends SavedData {
         SquadCamp data=get(l);
         CompoundTag row=data.entry(tag.getUUID("CampOwner"));
         if(row.hasUUID("Active")&&row.getUUID("Active").equals(tag.getUUID("CampId"))){
-            row.remove("Active");row.remove("Lost");data.setDirty();
+            row.remove("Active");row.remove("CampPos");row.remove("Lost");data.setDirty();
         }
     }
     public static void bind(ServerPlayer p,BlockPos pos){
@@ -104,18 +105,35 @@ public final class SquadCamp extends SavedData {
         }
         data.setDirty();
     }
+    /** Never use a guest's spawn binding as an extraction point. Only the active, loaded owner tent qualifies. */
+    public static Vec3 rally(ServerLevel l,UUID owner){
+        if(l.dimension()!=Level.OVERWORLD||owner==null)return null;
+        var row=get(l).roster.getCompound(owner.toString());
+        if(!row.hasUUID("Active")||!row.contains("CampPos"))return null;
+        BlockPos pos=BlockPos.of(row.getLong("CampPos"));
+        if(!l.getWorldBorder().isWithinBounds(pos)||l.getChunkSource().getChunkNow(pos.getX()>>4,pos.getZ()>>4)==null
+                ||!(l.getBlockEntity(pos) instanceof TacticalRadioBlockEntity be)
+                ||!be.getBlockState().hasProperty(TacticalRadioBlock.PACK)||!be.getBlockState().getValue(TacticalRadioBlock.PACK))return null;
+        var tag=be.getPersistentData();
+        if(!tag.hasUUID("CampOwner")||!owner.equals(tag.getUUID("CampOwner"))||!tag.hasUUID("CampId")
+                ||!row.getUUID("Active").equals(tag.getUUID("CampId"))||!ground(l,pos))return null;
+        return Vec3.atBottomCenterOf(pos);
+    }
     static void fallen(FriendlySoldier s){
-        // Deployed units already have a casualty ledger. Never let their deaths chain new sorties.
-        if(s.paratrooper()||s.logistics!=null)return;
+        if(s.paratrooper())return;
         if(!(s.level() instanceof ServerLevel l)||s.owner==null||s.idle||l.dimension()!=Level.OVERWORLD)return;
+        casualties(l,s.owner,s.kind(),1);
+    }
+    static void casualties(ServerLevel l,UUID owner,int role,int count){
+        if(count<=0||owner==null||l.dimension()!=Level.OVERWORLD)return;
         SquadCamp data=get(l);
-        CompoundTag row=data.entry(s.owner);
+        CompoundTag row=data.roster.getCompound(owner.toString());
         if(!row.hasUUID("Active"))return;
         int[] lost=row.getIntArray("Lost");
         if(lost.length>=FriendRules.PER_OWNER)return;
         if(lost.length==0)row.putLong("Next",l.getGameTime()+600);
-        int[] updated=Arrays.copyOf(lost,lost.length+1);
-        updated[lost.length]=SoldierKind.friendly(s.kind());
+        int[] updated=Arrays.copyOf(lost,Math.min(FriendRules.PER_OWNER,lost.length+count));
+        Arrays.fill(updated,lost.length,updated.length,SoldierKind.friendly(role));
         row.putIntArray("Lost",updated);
         data.setDirty();
     }
@@ -151,8 +169,9 @@ public final class SquadCamp extends SavedData {
         UUID owner=tag.getUUID("CampOwner");
         SquadCamp data=get(l);
         CompoundTag row=data.entry(owner);
-        if(!row.hasUUID("Active")||!row.getUUID("Active").equals(tag.getUUID("CampId"))
-                ||l.getGameTime()<row.getLong("Next"))return;
+        if(!row.hasUUID("Active")||!row.getUUID("Active").equals(tag.getUUID("CampId")))return;
+        if(!row.contains("CampPos")){row.putLong("CampPos",be.getBlockPos().asLong());data.setDirty();}
+        if(l.getGameTime()<row.getLong("Next"))return;
         if(row.getIntArray("Lost").length==0)return;
         ServerPlayer p=l.getServer().getPlayerList().getPlayer(owner);
         BlockPos pos=be.getBlockPos();

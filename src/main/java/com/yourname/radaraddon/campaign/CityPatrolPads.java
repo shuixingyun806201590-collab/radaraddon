@@ -114,6 +114,8 @@ final class CityPatrolPads {
         var at = p.pos().add(axis.scale((i==0?offset:-offset)+((p.turn%5)-2)*4));
         if(!p.bionic && p.attempts==0) at=support(at,axis);
         if(bp==null || ("s50".equals(model) && !bp.stalker())){
+            if("s50".equals(model))com.yourname.radaraddon.ai.ground.body.GroundS50Site.reject(l,at,
+                    com.yourname.radaraddon.ai.ground.body.GroundS50Site.SCHEMATIC_MISSING);
             com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[CityPatrol] town={} missing blueprint {}",p.town,model);
             return false;
         }
@@ -121,6 +123,8 @@ final class CityPatrolPads {
         var pad = heavy ? HeavySite.near(l,at,bp,yaw) : pad(l,at,bp,yaw);
         if (pad==null) return false;
         var point = new Vec3(pad.getX()+.5,pad.getY(),pad.getZ()+.5);
+        int height=bp.stalker()?com.yourname.radaraddon.ai.ground.body.GroundS50Site.lift(l,point.add(0,1,0),yaw,0):0;
+        if(height<0){com.yourname.radaraddon.ai.ground.body.GroundS50Site.reject(l,point,height);return false;}
         var v = new FrontTank(p.parked[i].token,p.home,viewer.getUUID(),team);
         v.patrol = true;
         v.model=model;
@@ -128,7 +132,10 @@ final class CityPatrolPads {
         if (v.build == null) return false;
         v.assembly = pad;
         p.tanks[i] = v;
-        v.build.streetCheck(() -> !p.retiring && p.tanks[i] == v && pad.equals(heavy?HeavySite.check(l,point,bp,yaw,false):pad(l,point,bp,yaw)));
+        if(bp.stalker()){
+            v.build.dropHeight(height);
+            v.build.streetCheck(()->!p.retiring && p.tanks[i]==v && HeavySite.recheck(l,pad,yaw,height));
+        }else v.build.streetCheck(() -> !p.retiring && p.tanks[i] == v && pad.equals(heavy?HeavySite.check(l,point,bp,yaw,false):pad(l,point,bp,yaw)));
         return true;
     }
 

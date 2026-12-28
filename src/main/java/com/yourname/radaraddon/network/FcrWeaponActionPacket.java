@@ -236,6 +236,9 @@ public class FcrWeaponActionPacket {
             // 无制导 / 诱饵 / 自由落体航弹，不绑雷达锁
         } else if (isArm) {
             munition = tagArmNearby(sl, rackPos, targetId);
+            if (irSpawned != null && irSpawned == munition)
+                com.yourname.radaraddon.guidance.ArmPilotLock.released(
+                        player, fcrPos, rackPos, irSpawned, null, targetId, false);
             if (munition == null) {
                 final BlockPos rack = rackPos;
                 final long tid = targetId;

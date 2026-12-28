@@ -17,8 +17,6 @@ import net.minecraft.util.Mth;
 public class CampaignVehicleRenderer implements BlockEntityRenderer<CampaignVehicleBlockEntity> {
     /** Search radar turn rate, degrees per tick. */
     static final float RADAR_SPIN = 9f;
-    /** Distance LODs (tools/ai/vehicle_lod.py; user 10-21: the T-72 mesh dropped frames): squared camera distance. */
-    static final double LOD1 = 24 * 24, LOD2 = 64 * 64;
     /** Gepard firing: barrels alternate every 2 ticks (600 a minute), each runs back this far. */
     static final float RECOIL = .35f;
 
@@ -30,7 +28,11 @@ public class CampaignVehicleRenderer implements BlockEntityRenderer<CampaignVehi
         String id = kind == CampaignKind.TOR ? "tor" : kind == CampaignKind.GEPARD ? "gepard" : kind == CampaignKind.SMERCH ? "smerch" : "t72";
         var cam = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
         double d2 = cam.distanceToSqr(be.getBlockPos().getX() + .5, be.getBlockPos().getY() + 1, be.getBlockPos().getZ() + .5);
-        String lod = d2 > LOD2 ? "_lod2" : d2 > LOD1 ? "_lod1" : "";
+        int band = GroundScene.nativeLevel(be.getBlockPos(), com.yourname.radaraddon.farshell.GroundImage.model(kind),
+                Math.sqrt(d2), be.renderLod);
+        if (band < 0) return;
+        be.renderLod = band;
+        String lod = be.renderLod >= 2 ? "_lod2" : be.renderLod == 1 ? "_lod1" : "";
         float hull = be.hullYaw();
         p.pushPose();
         p.translate(.5, 0, .5);
@@ -63,6 +65,6 @@ public class CampaignVehicleRenderer implements BlockEntityRenderer<CampaignVehi
 
     @Override
     public int getViewDistance() {
-        return 384; // far ones draw the 1.6k-triangle LOD2 (user 10-21: vehicles vanished at range)
+        return 384; // native renderer budget only. GroundScene draws beyond the vanilla projection and chunk range.
     }
 }

@@ -12,12 +12,10 @@ import java.lang.management.ThreadMXBean;
 
 /**
  * One zone's planner. A reviewed detached generator supplies the worker directly.
- * For other generators only the server answers individual requests, through the gate.
+ * Other generator types use async chunk scans with a gate only for already loaded unsaved heightmaps.
  */
 final class CampaignRoadJob {
     static final long WORKER_SLICE_NS = 10_000_000L;
-    // Preserve a finite fallback workload allowance despite the reduced per-tick budget.
-    static final long MAIN_HARD_TIMEOUT_MS = 90 * 60_000L * (5_000_000L / RoadColumnGate.BUDGET_NS);
     private static final ThreadMXBean THREADS = ManagementFactory.getThreadMXBean();
     final int zone;
     final long startedAt;
@@ -36,13 +34,15 @@ final class CampaignRoadJob {
     /** Watchdog state (server thread only). */
     private long lastWork = -1, lastWorkNanos = System.nanoTime(), nextLogNanos = System.nanoTime() + 60_000_000_000L;
     private boolean stallWarned, budgetWarned;
+    final CampaignRoadSource source;
     private final RoadColumnGate gate;
     private final CampaignRoadLevelTerrain live;
-    private long serviceTicks, interruptedAt;
+    private long interruptedAt;
 
-    CampaignRoadJob(int zone, RoadPlanner planner, Thread thread, RoadColumnGate gate, CampaignRoadLevelTerrain live, long startedAt, RoadPlanGuard guard) {
-        this.gate = gate;
-        this.live = live;
+    CampaignRoadJob(int zone, RoadPlanner planner, Thread thread, CampaignRoadSource source, long startedAt, RoadPlanGuard guard) {
+        this.source = source;
+        this.gate = source.gate();
+        this.live = source.live();
         this.guard = guard;
         this.zone = zone;
         this.planner = planner;
@@ -60,8 +60,7 @@ final class CampaignRoadJob {
                     allocations = new CityPlanningSlice();
                     allocations.run(); // baseline before the first pressured step
                 }
-                // The gate already waits for the next server tick. Counting that wait as CPU
-                // work would sleep a second time and would also delay cancellation.
+                // The archive already waits for IO. Counting the wait as CPU would sleep twice.
                 if (gate != null) {
                     if (planner.step(WORKER_SLICE_NS)) break;
                     if (allocations != null && !superseded) allocations.run();
@@ -72,7 +71,7 @@ final class CampaignRoadJob {
                 // extra wait out of the next CPU batch so it cannot compound.
                 try (CampaignPlanningBudget ignored = CampaignPlanningBudget.open()) {
                     if (planner.step(WORKER_SLICE_NS)) break;
-                    CampaignPlanningBudget.checkpoint(spareCore);
+                    CampaignPlanningBudget.roadCheckpoint(spareCore);
                 }
                 if (allocations != null && !superseded) allocations.run();
             }
@@ -90,11 +89,10 @@ final class CampaignRoadJob {
 
     void serve() {
         if (gate == null || done || failed || superseded) return;
-        serviceTicks++;
         gate.serve(live);
     }
 
-    long hardTimeoutMs() { return gate == null ? 2 * CampaignRoads.HARD_TIMEOUT_MS : MAIN_HARD_TIMEOUT_MS; }
+    long hardTimeoutMs() { return 2 * CampaignRoads.HARD_TIMEOUT_MS; }
 
     boolean done() { return done; }
 
@@ -156,11 +154,16 @@ final class CampaignRoadJob {
 
     boolean stalled() { return !done && idleMs() >= CampaignRoads.STALL_MS; }
 
+    String mode() {
+        return source.mode()+(source.terrain() instanceof CampaignRoadArchive archive
+                ?" 扫描 "+archive.scans()+" 已加载快照 "+gate.calls()+" 次/"+gate.costNanos()/1_000_000+" ms":"");
+    }
+
     /** One status line: mode, edges, stage and its progress, probes (ms each), A* expansions, elapsed, CPU share, ETA, stall flag. */
     String progress() {
         double ms = msPerProbe(), cpu = cpuShare();
         long eta = etaSeconds();
-        return (gate == null ? "后台线程" : "后台规划 主线程采列 " + gate.calls() + " 次/" + gate.costNanos()/1_000_000 + " ms") + " 边 " + planner.pairsDone() + "/" + planner.pairsTotal()
+        return mode() + " 边 " + planner.pairsDone() + "/" + planner.pairsTotal()
                 + " 阶段 " + planner.stage() + " 总进度 " + Math.round(planner.fraction() * 100) + "%"
                 + " 探针 " + probes() + (Double.isNaN(ms) ? "" : String.format("（%.2f ms/针）", ms))
                 + (noise == null ? "" : " 复用地形 " + noise.reused())
@@ -191,7 +194,7 @@ final class CampaignRoadJob {
             budgetWarned = true;
             RadarAddonMod.LOGGER.warn("Campaign roads: zone {} planning over its {} s budget: {}", zone, CampaignRoads.SOFT_BUDGET_MS / 1000, progress());
         }
-        long activeMs = gate == null ? elapsedMs() : serviceTicks * 50L;
+        long activeMs = elapsedMs();
         if (activeMs >= hardTimeoutMs() && !failed) {
             String why = "timeout after " + elapsedMs() / 1000 + " s (" + probes() + " probes, " + planner.pairsDone() + "/" + planner.pairsTotal() + " edges, stage " + planner.stage() + ")";
             RadarAddonMod.LOGGER.error("Campaign roads: zone {} planning {}", zone, why);

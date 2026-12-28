@@ -17,9 +17,9 @@ public final class SiegeDirector {
     /** User 11-06: at most 3 T-72s at once (frame rate; was 5). Garrison, director buys and S5's cap all read this. */
     public static final int TANK_CAP = 3;
     /** PL-016 D7: soldiers alive for one town at most, and a squad's size. */
-    public static final int INFANTRY_CAP = 24, SQUAD_MIN = 4, SQUAD_MAX = 6;
+    public static final int INFANTRY_CAP = 40, SQUAD_MIN = 4, SQUAD_MAX = 6;
     public static final double TAU = 60, PEAK_AT = 0.6, CALM_AT = 0.3;
-    public static final double BUILD_MAX = 240, PEAK_MAX = 60, RELAX_MIN = 60, RELAX_MAX = 120, EVENT_GAP = 40, MAX_GAP = 150;
+    public static final double BUILD_MAX = 240, PEAK_MAX = 60, RELAX_MIN = 20, RELAX_MAX = 45, EVENT_GAP = 18, MAX_GAP = 150;
     public static final double M_MIN = 0.6, M_MAX = 1.5, M_UP = 0.1, M_DOWN = 0.15;
     /** After this long (s) the factor is held down: the town must stay takeable. */
     public static final double SOFT_TOWN = 30 * 60, SOFT_CAPITAL = 45 * 60, SOFT_M = 0.7;
@@ -41,9 +41,13 @@ public final class SiegeDirector {
         return Math.min(TANK_CAP, (capital ? 2 : 1) + Math.max(1, players));
     }
 
-    /** Budget of one build-up for n players: (6 + 4(n-1)) x m. */
+    public static int scaled(int base, int players) {
+        return Math.min(64, Math.max(24, Math.min(64, base)) + 6 * (Math.max(1, Math.min(8, players)) - 1));
+    }
+
+    /** Budget of one build-up for n players: (12 + 4(n-1)) x m. */
     public static double budgetFor(int players, double m) {
-        return (6 + 4 * (Math.max(1, players) - 1)) * m;
+        return (12 + 4 * (Math.max(1, players) - 1)) * m;
     }
 
     /** One step of dt seconds; returns the action to take now, or null. */
@@ -99,7 +103,7 @@ public final class SiegeDirector {
     private int cheapest(SiegeDirectorInput in) {
         int c = COST[GUN_HELI];
         if (!in.airborne && in.liveTanks < TANK_CAP) c = Math.min(c, COST[TANKS]);
-        if (!in.airborne && in.infantry && in.liveInfantry + minimumSquad(in) <= INFANTRY_CAP) c = Math.min(c, COST[INFANTRY] * minimumSquad(in));
+        if (!in.airborne && in.infantry && in.liveInfantry + minimumSquad(in) <= scaled(in.infantryBase, in.players)) c = Math.min(c, COST[INFANTRY] * minimumSquad(in));
         return c;
     }
 
@@ -108,7 +112,7 @@ public final class SiegeDirector {
         double money = forced ? COST[GUN_HELI] : budget;
         boolean late = clock >= (in.capital ? SOFT_CAPITAL : SOFT_TOWN);
         boolean tanks = !in.airborne && !late && in.liveTanks < TANK_CAP && money >= COST[TANKS] && in.frontTarget >= 0;
-        boolean foot = !in.airborne && !late && in.infantry && in.liveInfantry + minimumSquad(in) <= INFANTRY_CAP && money >= COST[INFANTRY] * minimumSquad(in) && in.frontTarget >= 0;
+        boolean foot = !in.airborne && !late && in.infantry && in.liveInfantry + minimumSquad(in) <= scaled(in.infantryBase, in.players) && money >= COST[INFANTRY] * minimumSquad(in) && in.frontTarget >= 0;
         int kind;
         if ((tanks || foot) && rand() < 0.55) kind = tanks && (!foot || rand() < 0.6) ? TANKS : INFANTRY;
         else {
@@ -131,7 +135,7 @@ public final class SiegeDirector {
             count = Math.max(1, Math.min(Math.min(2, TANK_CAP - in.liveTanks), (int) (money / COST[TANKS])));
             target = target(in);
         } else if (kind == INFANTRY) {
-            count = Math.max(SQUAD_MIN, Math.min(Math.min(SQUAD_MAX, INFANTRY_CAP - in.liveInfantry), (int) (money / COST[INFANTRY])));
+            count = Math.max(SQUAD_MIN, Math.min(Math.min(SQUAD_MAX, scaled(in.infantryBase, in.players) - in.liveInfantry), (int) (money / COST[INFANTRY])));
             target = target(in);
         }
         int cost = COST[kind] * (kind == TANKS || kind == INFANTRY ? count : 1);

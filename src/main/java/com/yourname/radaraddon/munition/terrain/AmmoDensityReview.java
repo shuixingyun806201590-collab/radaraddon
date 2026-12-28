@@ -8,6 +8,7 @@ import net.minecraft.world.level.levelgen.DensityFunction;
 final class AmmoDensityReview implements DensityFunction.Visitor {
     boolean allowed = true;
     boolean usesTerrain;
+    String rejected;
     private final TerrainWorldSnapshot terrain;
 
     AmmoDensityReview() { this(null); }
@@ -20,7 +21,10 @@ final class AmmoDensityReview implements DensityFunction.Visitor {
         if (!AmmoVanillaHeightCapture.vanillaFunction(type)) {
             if (AmmoVanillaHeightCapture.terrainFunction(type, terrain)
                     || ContinentRegionDensity.belongsTo(function, terrain)) usesTerrain = true;
-            else allowed = false;
+            else {
+                if (allowed) rejected = type == null ? "null" : type.getName();
+                allowed = false;
+            }
         }
         return function;
     }

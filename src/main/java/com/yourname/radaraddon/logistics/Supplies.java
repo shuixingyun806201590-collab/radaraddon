@@ -51,6 +51,7 @@ final class Supplies {
         SupplyUnit u=find(p,key);
         if(!p.online()||u==null)return "该编制当前不可用";
         ServerLevel l=player.serverLevel();
+        if("force_recall".equals(action))return FootRecovery.force(player,b,p,u);
         Vec3 from=p.world(l,p.point(u.type()));
         if(from==null||!Double.isFinite(from.lengthSqr()))return "基地坐标不可用";
         if(action.equals("fill")){
@@ -70,6 +71,7 @@ final class Supplies {
                 u.stay=true;b.setDirty();return "";
             }
             if(!u.state.equals("ACTIVE"))return "该单位尚未出营或正在整备";
+            if(u.type()==0)return FootRecovery.begin(player,b,p,u,action.equals("service"));
             if(p.sea() && u.type()!=2 && SeaLanding.deployed(u.roster)){
                 Vec3 beach=SeaLanding.pickup(p,u);
                 if(!player.getUUID().equals(p.owner)||beach==null||!PostSites.carrierReady(l,p,true)
@@ -87,8 +89,7 @@ final class Supplies {
                 Vec3 last=LogisticsRoster.position(u.roster);
                 if(last==null||!player.getUUID().equals(p.owner)||!u.roster.hasUUID("owner")
                         ||!p.owner.equals(u.roster.getUUID("owner")))return "无法确认单位归属与位置";
-                var destination=u.type()==0 && !p.sea() && RadioInfantry.deployed(u.roster)
-                        ? p : b.nearestGround(p.owner,u,last,p,null,true);
+                var destination=b.nearestGround(p.owner,u,last,p,null,true);
                 if(destination==null||!LogisticsRoster.recall(l,u.roster,destination.point(u.type())))return "附近没有可接收该编制的前线基地";
                 u.target=last;
                 if(destination!=p){
@@ -218,6 +219,10 @@ final class Supplies {
         for(var it=p.pool.values().iterator();it.hasNext();){
             SupplyUnit u=it.next();if(u.parked()||u.state.equals("AIRLIFT"))continue;
             long now=level.getGameTime();
+            if(u.type()==0&&("RECALL".equals(u.state)||"WAIT_STOCK".equals(u.state))){
+                if(FootRecovery.upkeep(level,book,p,u))it.remove();
+                continue;
+            }
             if(u.state.equals("REARM")){
                 var clock=FastCd.get(level);
                 long due=u.readyAt(clock);
@@ -268,7 +273,7 @@ final class Supplies {
                 String result=LogisticsRoster.tick(level,u.roster,recall?point:null);
                 if(result.equals("LOST")){
                     var at=LogisticsRoster.position(u.roster);
-                    book.loss(p.owner,at==null?point:at,now,u.model);it.remove();continue;
+                    book.loss(p.owner,at==null?point:at,now,u.model,p.id);it.remove();continue;
                 }
                 if(result.equals("RETRY")){
                     if(!u.stay&&u.readyAt>0){u.state="REARM";u.ready(now+100,100);}
@@ -284,11 +289,14 @@ final class Supplies {
             }
             u.state="REARM";
         }
+        // A rescue may reserve a helicopter from this pool. Never mutate its membership during iteration.
+        if(p.sea())FootRecovery.dispatch(level,book,p);
     }
     static void orphan(ServerLevel l,SupplyBook b,SupplyPost p){
         // Base loss wipes stored units, not survivors fighting outside. Reassign their command records.
         for(var u:p.pool.values()){
             if(!u.state.equals("ACTIVE")&&!u.state.equals("RECALL"))continue;
+            if(u.type()==0&&!u.roster.hasUUID("lease"))continue;
             if(u.type()==0||u.type()==1){
                 var at=LogisticsRoster.position(u.roster);
                 if(at==null||!u.roster.hasUUID("owner")||!p.owner.equals(u.roster.getUUID("owner")))continue;
@@ -356,7 +364,7 @@ final class Supplies {
         order.position = LogisticsRoster.position(unit.roster);
         book.setDirty();
         if ("LOST".equals(phase)) {
-            book.loss(order.owner,order.position,level.getGameTime(),order.mode);
+            book.loss(order.owner,order.position,level.getGameTime(),order.mode,order.from);
             return true;
         }
         if (camp == null || !"ARRIVED".equals(phase) || !LogisticsRoster.park(level,unit.roster,point)) return false;

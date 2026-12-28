@@ -8,7 +8,7 @@ import net.minecraft.world.entity.Entity;
 final class WeaponEchoTrack {
     private final FlightSnapshotHistory<WeaponEchoRow> history = new FlightSnapshotHistory<>();
     private final FlightPlayout playout = new FlightPlayout(2, 12);
-    boolean farPass, fallWhistle;
+    boolean farPass, fallWhistle, missile;
     WeaponEchoRow current;
     long currentTick, received;
     Entity proxy;
@@ -18,6 +18,7 @@ final class WeaponEchoTrack {
     private double offsetX, offsetY, offsetZ;
     private double correctionStart, correctionTicks, span = 2, leadLimit = 12;
     private boolean stationary;
+    private double predictionStart;
     private float yawOffset, pitchOffset;
 
     /** Travel between the last frame drawn by one renderer and the first frame drawn by the other. */
@@ -43,9 +44,10 @@ final class WeaponEchoTrack {
         received = local;
         history.add(tick, row);
         playout.observe(tick, receiptNanos, rate);
-        // A late but fresh update still covers the next normal ten-tick far send interval.
-        // Never let an arbitrarily old authority sample extend prediction without limit.
-        leadLimit = 12 + Math.max(0, Math.min(6, playout.sample(time)-tick));
+        // An accepted delayed snapshot must not arrive with its entire lead already spent.
+        double arrival = playout.sample(time);
+        predictionStart = arrival > tick + 8 ? arrival : tick;
+        leadLimit = 12 + Math.max(0, Math.min(6, arrival-tick));
         yawOffset = pitchOffset = 0;
         handoff(fromX, fromY, fromZ, time);
         if (same) {
@@ -71,7 +73,7 @@ final class WeaponEchoTrack {
     void sample(double time) {
         double at = playout.sample(time);
         raw(at);
-        double elapsed = Math.min(at, currentTick + (stationary ? 0 : leadLimit)) - correctionStart;
+        double elapsed = cursor(at) - cursor(correctionStart);
         double remaining = 1 - Math.min(1, Math.max(0, elapsed) / correctionTicks);
         x += offsetX * remaining;
         y += offsetY * remaining;
@@ -79,6 +81,13 @@ final class WeaponEchoTrack {
         double angleKeep = 1 - Math.min(1, Math.max(0, elapsed) / Math.min(2, span));
         yaw += (float)(yawOffset * angleKeep);
         pitch += (float)(pitchOffset * angleKeep);
+    }
+
+    private double cursor(double at) {
+        if (stationary) return Math.min(at, currentTick);
+        if (missile && at >= currentTick)
+            return currentTick + FlightPlayout.missileLead(Math.max(0, at - predictionStart));
+        return currentTick + Math.min(leadLimit, at - currentTick);
     }
 
     private void raw(double at) {
@@ -96,7 +105,7 @@ final class WeaponEchoTrack {
             pitch = Mth.rotLerp((float)fraction, a.xRot(), b.xRot());
             return;
         }
-        double dt = stationary && at >= currentTick ? 0 : Math.max(-12, Math.min(leadLimit, at-from));
+        double dt = Math.max(-12, cursor(at) - from);
         x = a.x() + a.vx() * dt;
         y = a.y() + a.vy() * dt;
         z = a.z() + a.vz() * dt;

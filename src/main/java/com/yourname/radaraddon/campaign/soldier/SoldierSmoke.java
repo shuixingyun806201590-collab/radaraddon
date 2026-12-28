@@ -11,7 +11,7 @@ public final class SoldierSmoke {
     public static final double BLOCK = 0.1;
     public static final int OPEN_RUN = 8;
     public static final double THROW_MAX = 20;
-    public static final int SQUAD_GAP = 1200;
+    public static final int SQUAD_GAP = 400;
     public static final double SCREEN = 5;
     /** The bounder's enemy within this of the smoke spot (a cap: the spot is between the two, rifles reach 72). */
     public static final double WATCH = 64;

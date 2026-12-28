@@ -379,10 +379,8 @@ public abstract class SoldierMob extends PathfinderMob implements SoldierBody {
         entityData.set(DATA_SHOUT, SoldierShout.encode(line, now));
         relayOrder(line);
         if (DEBUG) com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[Soldier] shout {} by {} side {} squad {}", SoldierShout.KEYS[SoldierShout.clamp(line)], getId(), side(), squad());
-        net.minecraft.sounds.SoundEvent sound = line == SoldierShout.CONTACT || line == SoldierShout.SUPPRESS || line == SoldierShout.FLANK
-                ? net.minecraft.sounds.SoundEvents.ARMOR_EQUIP_GENERIC
-                : line == SoldierShout.DRONE || line == SoldierShout.ARTY ? net.minecraft.sounds.SoundEvents.NOTE_BLOCK_HAT.value() : null;
-        if (sound != null) level().playSound(null, getX(), getEyeY(), getZ(), sound, net.minecraft.sounds.SoundSource.HOSTILE, 0.6f, 1.0f);
+        if (level() instanceof net.minecraft.server.level.ServerLevel server)
+            SiegeAtmosphere.call(server, getEyePosition(), SoldierShout.voice(line));
     }
 
     static final boolean DEBUG = Boolean.getBoolean("radaraddon.soldier.debug");

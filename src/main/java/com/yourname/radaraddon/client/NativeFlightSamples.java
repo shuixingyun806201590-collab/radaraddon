@@ -12,6 +12,7 @@ final class NativeFlightSamples {
     private double previousTime, rawX, rawY, rawZ, offsetX, offsetY, offsetZ;
     private boolean teleport;
     boolean active;
+    boolean missile;
     double vx, vy, vz;
 
     long latestTick() { return ticks[last]; }
@@ -107,6 +108,16 @@ final class NativeFlightSamples {
                 segmentY = (positions[b+1] - positions[a+1]) / span;
                 segmentZ = (positions[b+2] - positions[a+2]) / span;
                 double ahead = Math.max(0, at - ticks[right]);
+                if (missile && ahead > 0 && (segmentX != 0 || segmentY != 0 || segmentZ != 0)) {
+                    // During turns the last stamped tangent is newer than the chord across the last two packets.
+                    // Repeated positions are an authoritative stop even if an old velocity is still attached.
+                    segmentX = latestVx; segmentY = latestVy; segmentZ = latestVz;
+                    double duration = FlightPlayout.missileLead(ahead);
+                    out[0] = positions[b] + duration * segmentX;
+                    out[1] = positions[b+1] + duration * segmentY;
+                    out[2] = positions[b+2] + duration * segmentZ;
+                    return;
+                }
                 double elapsed = Math.max(0,Math.min(span,at-ticks[left])) + lead(ahead);
                 out[0] = positions[a] + elapsed * segmentX;
                 out[1] = positions[a+1] + elapsed * segmentY;

@@ -37,7 +37,10 @@ final class CampaignRoundTrack {
 
     boolean sample(double now) {
         if (origin == null || now-received > 40) return false;
-        double dt=Math.min(24, Math.max(0,now-received));
+        // A normal command window is 20 ticks. Ease to rest over the next 8 ticks if the delta is late.
+        double elapsed=Math.max(0,now-received);
+        double braking=Math.min(8,Math.max(0,elapsed-20));
+        double dt=Math.min(20,elapsed)+braking*(1-braking/16);
         double keep=Math.exp(-dt/decay);
         x=origin.x+velocity.x*dt+dx*keep;
         y=origin.y+velocity.y*dt+dy*keep;

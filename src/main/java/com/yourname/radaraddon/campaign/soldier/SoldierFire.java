@@ -189,9 +189,9 @@ public final class SoldierFire {
         // The central trace drives the single visual effect even when a peripheral pellet connects.
         boolean pelletHit=shells && pellets(l,soldier,kind,from,o,d,nearby,met==SoldierShot.BODY?body:null,bodyAt,rng);
         if(!musket)for(SoldierMob n:nearby)if(n!=body)SoldierFlyby.pass(n,from,at,l.getGameTime());
+        SoldierFx.shot(l, from, dir, at, met, kind == SoldierKind.LMG, musket);
         if (musket) return met;   // its smoke, shot sound, fly-by and hit effects
         if (met == SoldierShot.HULL || met == SoldierShot.BLOCK) hitSfx(l, hit, at, dir);   // SFX-HIT-1 card 3.2-9 (only without Musket Mod, L2)
-        SoldierFx.shot(l, from, dir, at, met != SoldierShot.MISS);
         l.playSound(null, from.x, from.y, from.z, MianbaosModernwarfareModSounds.MUSKET_FIRE.get(), SoundSource.HOSTILE, volume, pitch);
         if (met != SoldierShot.BODY) flyby(l, from, dir, at);
         return pelletHit?SoldierShot.BODY:met;

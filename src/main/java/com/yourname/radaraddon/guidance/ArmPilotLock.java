@@ -7,7 +7,7 @@ import com.yourname.radaraddon.network.ExtNetwork;
 import com.yourname.radaraddon.network.NetworkGuards;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.Vec3;
@@ -45,7 +45,9 @@ public final class ArmPilotLock {
         if (player == null || radar == null || rack == null || !(player.level() instanceof ServerLevel sl)) return;
         if (!VS2ReflectionHelper.isLiveMinecraftLevel(sl)) return;
         if (!NetworkGuards.requireNearBlock(player, radar) || !NetworkGuards.requireNearBlock(player, rack)) return;
-        if (!sl.isLoaded(rack) || !LaserPodRackScan.isArmKind(LaserPodRackScan.kindOf(sl.getBlockState(rack)))) return;
+        if (!sl.isLoaded(rack)) return;
+        byte rackKind = LaserPodRackScan.kindOf(sl.getBlockState(rack));
+        if (!LaserPodRackScan.isArmKind(rackKind)) return;
 
         long now = sl.getGameTime();
         ArmPilotLockState st = STATES.computeIfAbsent(player.getUUID(), u -> new ArmPilotLockState());
@@ -53,9 +55,10 @@ public final class ArmPilotLock {
             st.radar = radar.immutable();
             st.rack = rack.immutable();
             clear(st);
+            st.bearings.clear();
             st.lastSwitch = Long.MIN_VALUE / 4;
         }
-        int dt = (int) Math.max(1, Math.min(20, now - st.lastPoll));
+        st.limit = rackKind == 15 ? EmitterWatch.MEMORY_TICKS : EmitterWatch.MODERN_MEMORY_TICKS;
         st.lastPoll = now;
 
         Vec3 origin = RackVsLaunch.opticalOrigin(sl, rack);
@@ -64,27 +67,90 @@ public final class ArmPilotLock {
         long own = ownShip != null ? VS2ReflectionHelper.getShipId(ownShip) : 0L;
         List<RadiatingEmitterEntry> seen = visible(sl, own, origin, axis);
 
-        int state = maintain(sl, st, origin, axis, dt);
-        state = autoSelect(sl, st, seen, origin, now, state);
-
-        List<RadiatingEmitterEntry> shown = new ArrayList<>();
-        for (RadiatingEmitterEntry e : seen) {
-            if (st.emitter != null && st.emitter.equals(e.pos())) continue;
-            if (shown.size() >= MAX_SHOWN) break;
-            shown.add(e);
+        int state = maintain(sl, st, origin, axis, now);
+        if (state != MEMORY || lockPress) state = autoSelect(sl, st, seen, origin, now, state);
+        int flags = st.relockedUntil > now ? ArmSeekerHudPacket.RELOCK : 0;
+        // Only a confirmed radiating -> silent transition qualifies. Rank, gimbal and chunk loss do not.
+        for (var it = st.bearings.entrySet().iterator(); it.hasNext();) {
+            var row = it.next();
+            ArmBearing mark = row.getValue();
+            if (mark.silentUntil != 0) {
+                if (now >= mark.silentUntil || EmitterWatch.receiving(sl, row.getKey())) it.remove();
+            } else if (now - mark.observed > 12 || mark.dir.dot(axis) < Math.cos(Math.toRadians(
+                    row.getKey().equals(st.emitter) ? GIMBAL_DEG : FOV_DEG))) {
+                it.remove();
+            } else if (EmitterWatch.known(sl, row.getKey()) && !EmitterWatch.isRadiating(sl, row.getKey())) {
+                mark.silentUntil = now + ArmSeekerHudPacket.OFF_TICKS;
+                flags |= ArmSeekerHudPacket.ALERT;
+            }
         }
-        float[] dirs = new float[shown.size() * 3];
-        byte[] kinds = new byte[shown.size()];
-        for (int i = 0; i < shown.size(); i++) {
-            Vec3 d = RadiatingEmitterIndex.worldPos(sl, shown.get(i).pos()).subtract(origin).normalize();
-            dirs[i * 3] = (float) d.x;
-            dirs[i * 3 + 1] = (float) d.y;
-            dirs[i * 3 + 2] = (float) d.z;
-            kinds[i] = (byte) shown.get(i).kind().ordinal();
+        if (state == LOCKED) remember(st, st.emitter, st.lastDir, st.kind, now);
+        int count = 0;
+        for (RadiatingEmitterEntry e : seen) {
+            if (e.pos().equals(st.emitter)) continue;
+            if (++count > MAX_SHOWN) break;
+            remember(st, e.pos(), RadiatingEmitterIndex.worldPos(sl, e.pos()).subtract(origin).normalize(),
+                    e.kind().ordinal(), now);
+        }
+        int shown = 0;
+        for (var row : st.bearings.entrySet()) {
+            ArmBearing mark = row.getValue();
+            if (row.getKey().equals(st.emitter)) {
+                if (mark.silentUntil > now) flags |= ArmSeekerHudPacket.SILENT;
+            } else if (mark.observed == now || mark.silentUntil > now) shown++;
+        }
+        float[] dirs = new float[shown * 3];
+        byte[] kinds = new byte[shown];
+        int i = 0;
+        for (var row : st.bearings.entrySet()) {
+            ArmBearing mark = row.getValue();
+            if (row.getKey().equals(st.emitter) || (mark.observed != now && mark.silentUntil <= now)) continue;
+            dirs[i * 3] = (float)mark.dir.x;
+            dirs[i * 3 + 1] = (float)mark.dir.y;
+            dirs[i * 3 + 2] = (float)mark.dir.z;
+            kinds[i++] = (byte)(mark.kind | (mark.silentUntil > now ? ArmSeekerHudPacket.OFF_KIND : 0));
         }
         Vec3 ld = st.lastDir != null ? st.lastDir : Vec3.ZERO;
         ExtNetwork.sendToClient(player, new ArmSeekerHudPacket(rack, (float) axis.x, (float) axis.y, (float) axis.z,
-                dirs, kinds, state, st.kind, (float) ld.x, (float) ld.y, (float) ld.z));
+                dirs, kinds, state, st.kind, (float) ld.x, (float) ld.y, (float) ld.z,
+                radar, 0, state == MEMORY ? Math.max(0, st.limit - st.memory) : 0, flags));
+    }
+
+    private static void remember(ArmPilotLockState st, BlockPos key, Vec3 dir, int kind, long now) {
+        ArmBearing mark = st.bearings.remove(key);
+        if (mark == null) {
+            if (st.bearings.size() == ArmSeekerHudPacket.MAX)
+                st.bearings.remove(st.bearings.keySet().iterator().next());
+            mark = new ArmBearing();
+        }
+        mark.see(dir, kind, now);
+        st.bearings.put(key.immutable(), mark);
+    }
+
+    static void clearPlayer(UUID id) { STATES.remove(id); }
+    static void clearAll() { STATES.clear(); }
+
+    /** Only the projectile acknowledged by the successful rack transaction can be linked to this pilot. */
+    public static void released(ServerPlayer pilot, BlockPos radar, BlockPos rack, Entity shot,
+                                @Nullable ArmPilotLockState cue, long preferredShip, boolean assign) {
+        if (shot == null || shot.level() != pilot.level() || shot.isRemoved() || !shot.isAddedToWorld()
+                || !com.yourname.radaraddon.AntiRadiationHelper.isArmCapable(shot)) return;
+        ServerLevel level = pilot.serverLevel();
+        if (assign) {
+            boolean bound = false;
+            if (cue != null && rack.equals(cue.rack) && cue.lastPoint != null && cue.emitter != null) {
+                long age = level.getGameTime() - cue.seenAt;
+                if (age >= 0 && age <= EmitterWatch.memoryLimit(shot)) {
+                    bound = ArmSeeker.lockMeasured(level, shot, cue.emitter, cue.ship, cue.lastPoint,
+                            EmitterWatch.receiving(level, cue.emitter) ? 0 : (int)Math.max(1, age));
+                }
+            }
+            if (!bound) {
+                if (preferredShip != 0) shot.getPersistentData().putLong(ArmSeeker.NBT_PREFER_SHIP, preferredShip);
+                ArmSeeker.tryAutonomousAcquire(shot);
+            }
+        }
+        ArmFlightHud.track(pilot, radar, rack, shot, cue != null ? cue.kind : 0);
     }
 
     /** 发射用：HUD 仍在轮询、且该座舱有锁定（含记忆）时返回状态，否则 null。 */
@@ -102,7 +168,7 @@ public final class ArmPilotLock {
         List<RadiatingEmitterEntry> out = new ArrayList<>();
         for (RadiatingEmitterEntry e : RadiatingEmitterIndex.all(sl).values()) {
             if (own != 0L && e.shipId() == own) continue;
-            if (!EmitterWatch.isRadiating(sl, e.pos())) continue;
+            if (!EmitterWatch.known(sl, e.pos()) || !EmitterWatch.isRadiating(sl, e.pos())) continue;
             Vec3 to = RadiatingEmitterIndex.worldPos(sl, e.pos()).subtract(origin);
             double d2 = to.lengthSqr();
             if (d2 < 1.0 || d2 > RANGE * RANGE) continue;
@@ -113,23 +179,27 @@ public final class ArmPilotLock {
         return out;
     }
 
-    private static int maintain(ServerLevel sl, ArmPilotLockState st, Vec3 origin, Vec3 axis, int dt) {
+    private static int maintain(ServerLevel sl, ArmPilotLockState st, Vec3 origin, Vec3 axis, long now) {
         if (st.emitter == null) return NONE;
-        Vec3 to = RadiatingEmitterIndex.worldPos(sl, st.emitter).subtract(origin);
-        double d2 = to.lengthSqr();
-        boolean radiating = EmitterWatch.isRadiating(sl, st.emitter);
+        boolean radiating = EmitterWatch.receiving(sl, st.emitter);
         if (radiating) {
+            Vec3 point = RadiatingEmitterIndex.worldPos(sl, st.emitter);
+            Vec3 to = point.subtract(origin);
+            double d2 = to.lengthSqr();
             if (d2 < 1.0 || d2 > RANGE * RANGE || to.normalize().dot(axis) < Math.cos(Math.toRadians(GIMBAL_DEG))) {
                 clear(st);
                 return NONE;
             }
+            if (st.memory > 0) st.relockedUntil = now + 30;
+            st.lastPoint = point;
+            st.seenAt = now;
             st.lastDir = to.normalize();
             st.memory = 0;
             return LOCKED;
         }
         // 关机：方向停在最后测得的那一刻（不跟随目标），记忆期内仍可发射
-        st.memory += dt;
-        if (st.memory > EmitterWatch.MEMORY_TICKS || st.lastDir == null || st.lastDir.dot(axis) < Math.cos(Math.toRadians(GIMBAL_DEG))) {
+        st.memory = (int)Math.max(0, Math.min(st.limit + 1L, now - st.seenAt));
+        if (st.memory > st.limit || st.lastDir == null || st.lastDir.dot(axis) < Math.cos(Math.toRadians(GIMBAL_DEG))) {
             clear(st);
             return NONE;
         }
@@ -147,7 +217,10 @@ public final class ArmPilotLock {
         st.ship = pick.shipId();
         st.kind = pick.kind().ordinal();
         st.memory = 0;
-        st.lastDir = RadiatingEmitterIndex.worldPos(sl, pick.pos()).subtract(origin).normalize();
+        st.lastPoint = RadiatingEmitterIndex.worldPos(sl, pick.pos());
+        st.seenAt = now;
+        st.relockedUntil = 0;
+        st.lastDir = st.lastPoint.subtract(origin).normalize();
         st.lastSwitch = now;
         return LOCKED;
     }
@@ -158,6 +231,8 @@ public final class ArmPilotLock {
         st.kind = 0;
         st.memory = 0;
         st.lastDir = null;
+        st.lastPoint = null;
+        st.relockedUntil = 0;
     }
 
     /** 按 {@link RadiatingEmitterKind} 序号（不用 enum switch：会生成 $1 内部类）。 */

@@ -27,8 +27,11 @@ public final class ShellPass {
         e.registerShader(new ShaderInstance(e.getResourceProvider(),new ResourceLocation("radaraddon","far_shell"),
                 DefaultVertexFormat.POSITION_COLOR),s->shader=s);
     }
+    public static boolean available(){
+        return shader!=null&&!ParticleWaterDepth.skipFrame()&&!ShaderPipelineCompat.shadowPass();
+    }
     public static void draw(RenderLevelStageEvent e){
-        if(shader==null||ParticleWaterDepth.skipFrame()||ShaderPipelineCompat.shadowPass())return;
+        if(!available())return;
         var p=e.getProjectionMatrix();
         float n=p.m32()/(p.m22()-1),f=3000;
         if(!(n>0&&n<f)||p.m23()>=0)return;

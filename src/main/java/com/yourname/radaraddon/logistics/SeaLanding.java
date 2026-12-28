@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.logistics;
 
 import com.yourname.radaraddon.campaign.LandingRules;
+import com.yourname.radaraddon.campaign.CampaignBeach;
 import com.yourname.radaraddon.campaign.LogisticsRoster;
 import com.yourname.radaraddon.compat.taov.TaovAllyIff;
 import com.yourname.radaraddon.vs2.FarCoordEntityGuard;
@@ -45,6 +46,80 @@ public final class SeaLanding {
                 && (!u.roster.hasUUID("unit") || (u.id.equals(u.roster.getUUID("unit"))
                 && u.roster.hasUUID("owner") && p.owner.equals(u.roster.getUUID("owner"))
                 && u.model.equals(u.roster.getString("model"))));
+    }
+
+    static String readiness(ServerLevel l, SupplyPost post) {
+        if(!post.sea() || !post.online() || !PostSites.carrierReady(l,post,false))return "航母或跑道未就绪";
+        if(!PostSites.carrierReady(l,post,true))return "缺同舰军营核心";
+        long remain=FastCd.deadline(l,post.nextLanding,WAVE_TICKS)-l.getGameTime();
+        if(remain>0)return "波次冷却 "+((remain+19)/20)+" 秒";
+        for(var u:post.pool.values())if(available(post,u))return "";
+        return "驻留池无可投送陆军";
+    }
+
+    /** Run only on explicit orders. Reject stale unit IDs, untrusted city radii and cross-owner requests. */
+    static String manual(ServerPlayer player, SupplyBook book, SupplyPost post, String key) {
+        var l=player.serverLevel();
+        if(!PostSites.live(l)||!l.getServer().isSameThread()||book.locked()||!post.owner.equals(player.getUUID())
+                ||book.posts.get(post.id)!=post || !player.isAlive() || player.isSpectator()
+                ||FarCoordEntityGuard.isForgeFakePlayer(player))return "无权下达登陆指令";
+        String reason=readiness(l,post);
+        if(!reason.isEmpty())return reason;
+        String[] parts=key.split("\\|",-1);
+        var unit=Supplies.find(post,parts[0]);
+        if(unit==null||!available(post,unit))return "编制状态已变，请重新选择驻留陆军";
+        Vec3 ship=post.world(l);
+        if(ship==null)return "船体位置暂不可用";
+        boolean picked=parts.length==3;
+        int x=0,z=0;
+        if(picked){
+            try { x=Integer.parseInt(parts[1]);z=Integer.parseInt(parts[2]); }
+            catch(NumberFormatException e){return "无效的岸线坐标";}
+            if(Math.abs((long)x)>30_000_000 || Math.abs((long)z)>30_000_000)return "岸线超出世界范围";
+        }else if(parts.length!=1)return "无效的登陆命令";
+        var beach=CampaignBeach.current(l);
+        boolean town=beach!=null && (!picked || beach.contains(x,z)) && friendly(l,post,beach.sponsor());
+        int sx,sz;
+        Vec3 from;
+        if(town && LandingRules.inRange(ship.x,ship.z,beach.x(),beach.z(),beach.radius(),beach.shoreX(),beach.shoreZ())){
+            sx=beach.shoreX();sz=beach.shoreZ();
+            x=beach.x();z=beach.z();
+            from=pad(l,sx,sz,post.landingAttempt);
+        }else{
+            if(picked&&!LandingRules.inRange(ship.x,ship.z,x,z,0,x,z))return "距岸超过 300 格";
+            // Outside an operation require a real nearby shoreline. No chunk creation on a click.
+            from=coast(l,ship,picked,x,z);
+            if(from==null)return picked?"所选岸边无已加载的干地落脚点":"300 格内未找到已加载的干燥海岸，请靠岸或标点";
+            sx=(int)Math.floor(from.x);sz=(int)Math.floor(from.z);
+            x=sx;z=sz;
+        }
+        if(from==null)return "登陆区无已加载的干地落脚点";
+        if(!Supplies.launch(l,post,unit,from,new Vec3(x+.5,from.y,z+.5))){
+            post.landingAttempt++;
+            return "落点被占或编制无法展开，未扣波次";
+        }
+        launched(book,post,unit,from,sx,sz,l.getGameTime());
+        return "";
+    }
+
+    private static Vec3 coast(ServerLevel l,Vec3 at,boolean picked,int x,int z) {
+        int count=picked?PADS.length:24*19;
+        for(int i=0;i<count;i++){
+            double angle=(i%24)*Math.PI/12;
+            int radius=Math.min(300,16*(i/24+1));
+            int tx=picked?x+PADS[i][0]:(int)Math.floor(at.x+radius*Math.cos(angle));
+            int tz=picked?z+PADS[i][1]:(int)Math.floor(at.z+radius*Math.sin(angle));
+            if(!LandingRules.inRange(at.x,at.z,tx,tz,0,tx,tz))continue;
+            Vec3 pos=dry(l,tx,tz);
+            if(pos==null || Math.abs(pos.y-l.getSeaLevel())>12)continue;
+            for(int dir=0;dir<4;dir++){
+                int wx=tx+(dir==0?16:dir==1?-16:0),wz=tz+(dir==2?16:dir==3?-16:0);
+                var water=l.getChunkSource().getChunkNow(wx>>4,wz>>4);
+                if(water!=null && water.getFluidState(new BlockPos(wx,l.getSeaLevel()-1,wz))
+                        .is(net.minecraft.tags.FluidTags.WATER))return pos;
+            }
+        }
+        return null;
     }
 
     private static boolean scan(ServerLevel level, UUID sponsor, int x, int z, int radius, int sx, int sz, boolean launch) {
@@ -93,17 +168,22 @@ public final class SeaLanding {
         for (int i = 0; i < PADS.length; i++) {
             int[] offset = PADS[Math.floorMod(attempt + i, PADS.length)];
             int x = sx + offset[0], z = sz + offset[1];
-            var chunk = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
-            if (chunk == null) continue;
-            int y = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, x & 15, z & 15);
-            if (y < level.getMinBuildHeight() || y + 2 >= level.getMaxBuildHeight()) continue;
-            BlockPos ground = new BlockPos(x, y, z);
-            if (!level.getWorldBorder().isWithinBounds(ground) || !chunk.getFluidState(ground).isEmpty()
-                    || chunk.getBlockState(ground).is(BlockTags.LEAVES) || !chunk.getBlockState(ground.above()).isAir()
-                    || !chunk.getBlockState(ground.above(2)).isAir()) continue;
-            return Vec3.atBottomCenterOf(ground.above());
+            Vec3 pos=dry(level,x,z);
+            if(pos!=null)return pos;
         }
         return null;
+    }
+
+    private static Vec3 dry(ServerLevel level,int x,int z) {
+        var chunk = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
+        if (chunk == null) return null;
+        int y = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, x & 15, z & 15);
+        if (y < level.getMinBuildHeight() || y + 2 >= level.getMaxBuildHeight()) return null;
+        BlockPos ground = new BlockPos(x, y, z);
+        if (!level.getWorldBorder().isWithinBounds(ground) || !chunk.getFluidState(ground).isEmpty()
+                || chunk.getBlockState(ground).is(BlockTags.LEAVES) || !chunk.getBlockState(ground.above()).isAir()
+                || !chunk.getBlockState(ground.above(2)).isAir()) return null;
+        return Vec3.atBottomCenterOf(ground.above());
     }
 
     // A pickup belongs to one sortie, never to a recycled slot or a subsequent radio order.

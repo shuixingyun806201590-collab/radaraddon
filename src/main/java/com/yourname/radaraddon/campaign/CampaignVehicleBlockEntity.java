@@ -27,6 +27,8 @@ import java.util.UUID;
  * pitch = degrees above the horizon.
  */
 public class CampaignVehicleBlockEntity extends BlockEntity implements ThermalEmitter {
+    /** Client-only LOD history. Never saved or sent to the server. */
+    public transient int renderLod = -1;
     /** Gepard bursts of GEPARD_BURST ticks, then GEPARD_COOL; the rate is CampaignGepardGun.perTick (gepard_rpm). */
     static final int GEPARD_BURST = 30, GEPARD_COOL = 25;
     static final float GEPARD_SLEW = 7f, T72_SLEW = 1.6f, TOR_SLEW = 4f, SMERCH_SLEW = 1.2f, AIM_TOLERANCE = 3f;

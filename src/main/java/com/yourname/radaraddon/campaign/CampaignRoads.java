@@ -13,7 +13,6 @@ import com.yourname.radaraddon.campaign.road.RoadParams;
 import com.yourname.radaraddon.campaign.road.RoadPlanner;
 import com.yourname.radaraddon.campaign.road.RoadPlanGuard;
 import com.yourname.radaraddon.campaign.road.RoadTerrain;
-import com.yourname.radaraddon.campaign.road.RoadColumnGate;
 import com.yourname.radaraddon.campaign.road.RoadVerifier;
 import com.yourname.radaraddon.campaign.road.RoadVertex;
 import net.minecraft.core.BlockPos;
@@ -32,8 +31,8 @@ import java.util.List;
 
 /**
  * RD-1 control-zone road network (user 10-29): every 100 ticks each zone's vertex set (nodes incl. depots, captured sites,
- * the zone gate on the player side) is compared with the saved plan; a change starts one planning job (worker thread on vanilla
- * noise, budgeted server columns otherwise). Finished plans are laid by CampaignRoadBuilder with the {@code road_blocks_tick}
+ * the zone gate on the player side) is compared with the saved plan; a change starts one planning job (reviewed snapshots or saved
+ * heightmaps on a worker). Finished plans are laid by CampaignRoadBuilder with the {@code road_blocks_tick}
  * budget in loaded chunks only. Config {@code roads}=0 stops both. State is per server; cleared on stop/unload.
  */
 @Mod.EventBusSubscriber(modid = "radaraddon")
@@ -165,7 +164,7 @@ public final class CampaignRoads {
                     FRESH_PLAN[job.zone] = false;
                 }
             }
-            if (job.needsServer() && !l.players().isEmpty()) job.serve();
+            if (job.needsServer()) job.serve();
             if (!job.done() && !job.superseded && !job.previewLive && (rd.graphs[job.zone] == null || rd.graphs[job.zone].signature == 0L)) {
                 RoadGraph early = job.planner.firstRoad();
                 if (early != null && !matches(l, d, job)) {
@@ -179,7 +178,7 @@ public final class CampaignRoads {
                     RadarAddonMod.LOGGER.info("Campaign roads: first trunk available in zone {} after {} ms; remaining network planning", job.zone, job.elapsedMs());
                 }
             }
-            if (now % 20 == 0 && !job.done() && (!job.needsServer() || !l.players().isEmpty())) job.watch();
+            if (now % 20 == 0 && !job.done()) job.watch();
             // Finish the section before replacing its builder, but never wait on paused/unloaded work indefinitely.
             if (job.done() && (!job.previewLive || job.superseded || !builder(job.zone).writingSection()
                     || ++job.publishWait >= 20)) finishJob(l, rd);
@@ -426,14 +425,15 @@ public final class CampaignRoads {
         // RD-1 used MIN_PRIORITY (Windows THREAD_PRIORITY_LOWEST: starved while chunk generation saturates the cores). One thread
         // at normal priority takes at most one core; status shows its CPU share so starvation is visible either way.
         worker.setPriority(Thread.NORM_PRIORITY);
-        CampaignRoadNoise noise = CampaignRoadNoise.capture(l, area, worker);
-        RoadColumnGate gate = noise == null ? new RoadColumnGate(area, worker) : null;
-        RoadTerrain terrain = noise != null ? noise : gate;
+        var source=CampaignRoadSource.capture(l,area,worker);
+        var noise=source.noise();
+        RoadTerrain terrain=source.terrain();
         RoadParams planning = PARAMS.copy();
+        planning.cachedRouting=true;
+        planning.routeSeaLevel=l.getSeaLevel();
         if (noise != null && d.zoneCount() == 1) planning.continental();
         RoadPlanner planner = new RoadPlanner(vs, previous, terrain, planning);
-        made[0] = new CampaignRoadJob(zone, planner, worker, gate,
-                gate == null ? null : new CampaignRoadLevelTerrain(l, area), startedAt, new RoadPlanGuard(vs, area.nodeObstacles.toArray(new double[0][])));
+        made[0] = new CampaignRoadJob(zone, planner, worker, source, startedAt, new RoadPlanGuard(vs, area.nodeObstacles.toArray(new double[0][])));
         if (d.zoneCount() == 1) {
             planner.shortBatches();
             if (rd.graphs[zone] == null || (rd.graphs[zone].signature == 0L && previous != null && previous.usableEdges() == 0))
@@ -448,9 +448,9 @@ public final class CampaignRoads {
         if(previous!=null)for(RoadEdge e:previous.edges)if(e.usable())made[0].retained.add(e.id);
         PENDING[zone] = null;
         job = made[0];
-        RadarAddonMod.LOGGER.info("Campaign roads: planning zone {} ({} vertices, {}, {})", zone, vs.size(), noise != null ? "worker thread" : "worker with budgeted server columns", why);
+        RadarAddonMod.LOGGER.info("Campaign roads: planning zone {} ({} vertices, {}, {})", zone, vs.size(), source.mode(), why);
         worker.start();
-        return "区 " + zone + " 开始规划：" + vs.size() + " 个节点，" + (noise != null ? "后台线程" : "后台规划，主线程限量采列") + "（" + why + "）";
+        return "区 " + zone + " 开始规划：" + vs.size() + " 个节点，" + source.mode() + "（" + why + "）";
     }
 
     static boolean retained(int zone,int edge){
@@ -466,7 +466,7 @@ public final class CampaignRoads {
         job = null;
         if (j.failed()) {
             RETRY_AT[j.zone] = l.getGameTime() + RETRY_TICKS;
-            rd.lastRun[j.zone] = "failed: " + j.error() + " (" + j.elapsedMs() / 1000 + " s, " + j.probes() + " probes)";
+            rd.lastRun[j.zone] = j.source.mode()+" failed: " + j.error() + " (" + j.elapsedMs() / 1000 + " s, " + j.probes() + " probes)";
             RadarAddonMod.LOGGER.warn("Campaign roads: zone {} planning failed ({}); retry in {} ticks", j.zone, j.error(), RETRY_TICKS);
             return;
         }
@@ -479,7 +479,7 @@ public final class CampaignRoads {
             REPLAN_REQUIRED[j.zone] = true;
             FRESH_PLAN[j.zone] = false;
             RETRY_AT[j.zone] = RoadPlanGuard.retryAt(l.getGameTime());
-            rd.lastRun[j.zone] = "discarded stale fixed-component snapshot; fresh replan queued";
+            rd.lastRun[j.zone] = j.mode()+" discarded stale fixed-component snapshot; fresh replan queued";
             rd.setDirty();
             RadarAddonMod.LOGGER.info("Campaign roads: zone {} component snapshot changed while planning; discarded, fresh retry queued", j.zone);
             return;
@@ -490,7 +490,7 @@ public final class CampaignRoads {
         FRESH_PLAN[j.zone] = true;
         RoadMetrics m = RoadMetrics.of(g, PARAMS);
         String took = String.format("took %d ticks, %d s, %d probes (%.2f ms/probe)", l.getGameTime() - j.startedAt, j.elapsedMs() / 1000, j.probes(), j.msPerProbe());
-        rd.lastRun[j.zone] = m.line() + " " + took;
+        rd.lastRun[j.zone] = j.mode()+" "+m.line()+" "+took;
         RadarAddonMod.LOGGER.info("Campaign roads: zone {} planned: {} {} ({})", j.zone, m.line(), took, j.planner.log().replace('\n', ' '));
     }
 

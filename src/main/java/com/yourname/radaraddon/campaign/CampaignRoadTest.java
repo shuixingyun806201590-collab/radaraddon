@@ -15,7 +15,6 @@ import com.yourname.radaraddon.campaign.road.RoadPlanGuard;
 import com.yourname.radaraddon.campaign.road.RoadPlanner;
 import com.yourname.radaraddon.campaign.road.RoadSection;
 import com.yourname.radaraddon.campaign.road.RoadTerrain;
-import com.yourname.radaraddon.campaign.road.RoadColumnGate;
 import com.yourname.radaraddon.campaign.road.RoadVertex;
 import com.yourname.radaraddon.munition.terrain.AmmoChunkLeases;
 import com.yourname.radaraddon.munition.terrain.LeasePurpose;
@@ -132,16 +131,16 @@ public final class CampaignRoadTest {
         CampaignRoadJob[] made = new CampaignRoadJob[1];
         Thread worker = new Thread(() -> made[0].run(), "radaraddon-road-test");
         worker.setDaemon(true);
-        CampaignRoadNoise noise = CampaignRoadNoise.capture(l, area, worker);
-        RoadColumnGate gate = noise == null ? new RoadColumnGate(area, worker) : null;
-        RoadTerrain terrain = noise != null ? noise : gate;
+        var source=CampaignRoadSource.capture(l,area,worker);
+        s.params.cachedRouting=true;
+        s.params.routeSeaLevel=l.getSeaLevel();
+        RoadTerrain terrain=source.terrain();
         RoadPlanner planner = new RoadPlanner(vs, null, terrain, s.params);
-        made[0] = new CampaignRoadJob(ZONE, planner, worker, gate,
-                gate == null ? null : new CampaignRoadLevelTerrain(l, area), s.startedAt, new RoadPlanGuard(vs, area.nodeObstacles.toArray(new double[0][])));
+        made[0] = new CampaignRoadJob(ZONE, planner, worker, source, s.startedAt, new RoadPlanGuard(vs, area.nodeObstacles.toArray(new double[0][])));
         s.job = made[0];
         st = s;
         worker.start();
-        RadarAddonMod.LOGGER.info("Campaign road test: {} m road {},{} -> town {},{} (radius {}), {}", length, s.ax, s.az, s.cx, s.cz, radius, noise != null ? "worker thread" : "worker with budgeted server columns");
+        RadarAddonMod.LOGGER.info("Campaign road test: {} m road {},{} -> town {},{} (radius {}), {}", length, s.ax, s.az, s.cx, s.cz, radius, source.mode());
         return "测试开始：起点 (" + s.ax + ", " + s.az + ") 在你" + CampaignRoadCommands.direction(s.ax - px, s.az - pz) + " " + Math.round(Math.hypot(s.ax - px, s.az - pz))
                 + " 格；城镇中心 (" + s.cx + ", " + s.cz + ") 在你" + CampaignRoadCommands.direction(s.cx - px, s.cz - pz) + " " + Math.round(Math.hypot(s.cx - px, s.cz - pz))
                 + " 格（半径 " + radius + "）。规划约需 " + Math.max(5, length / 50) + " s，之后直接开修，沿路区块自动借用；进度 /campaign roads test status";

@@ -3,7 +3,7 @@ package com.yourname.radaraddon.campaign.soldier;
 /** Campaign ticks. Freeze the deficit at muster time so new losses wait until the next wave. */
 public final class SiegeStrength {
     public static final int SQUAD = 5, POST = 3 * SQUAD;
-    public static final long INTERVAL = 5 * 60 * 20L;
+    public static final long INTERVAL = 75 * 20L;
     private long next = Long.MIN_VALUE;
     private int queued;
     private int lastLimit;
@@ -14,6 +14,11 @@ public final class SiegeStrength {
     public static boolean window(long seconds,long delayTicks){
         long period=Math.max(100,delayTicks);
         return seconds*20>=period && seconds*20/period>(seconds-5)*20/period;
+    }
+    /** Director is sampled once per second, independently from legacy five-second muster windows. */
+    public static boolean crossed(long seconds,long delayTicks){
+        long interval=Math.max(20,delayTicks);
+        return seconds>0 && seconds*20/interval>(seconds-1)*20/interval;
     }
     public static int enemyLimit(int ours, int enemy) {
         return enemy <= 1 ? 0 : POST * Math.min(Math.max(1,ours),enemy);

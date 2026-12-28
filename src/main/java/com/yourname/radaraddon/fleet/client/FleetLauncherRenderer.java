@@ -13,7 +13,17 @@ public class FleetLauncherRenderer implements BlockEntityRenderer<FleetLauncherB
   if(com.yourname.radaraddon.client.perf.GpuProbe.off(com.yourname.radaraddon.client.perf.GpuProbe.AB_LAUNCHERS))return;
   long start=CombatPerfProbe.start();
   if(start!=0)CombatPerfProbe.count(CombatPerfProbe.MODEL_COUNT);
-  SamModels.lod(SamModels.far(p,LOD_DIST));
+  boolean far=SamModels.far(p,LOD_DIST);
+  if(be.intact() && be.getLevel()==net.minecraft.client.Minecraft.getInstance().level &&
+          (be.kind()==FleetLauncherKind.PATRIOT_PAC2 || be.kind()==FleetLauncherKind.PATRIOT_PAC3_MSE)){
+   var pose=p.last().pose();
+   double d=Math.sqrt(pose.m30()*pose.m30()+pose.m31()*pose.m31()+pose.m32()*pose.m32());
+   int band=com.yourname.radaraddon.campaign.client.GroundScene.nativeLevel(be.getBlockPos(),
+           be.kind()==FleetLauncherKind.PATRIOT_PAC2?0:1,d,-1);
+   if(band<0){CombatPerfProbe.end(CombatPerfProbe.MODEL_NS,start);return;}
+   far=band>0;
+  }
+  SamModels.lod(far);
   try{draw(be,pt,p,b,light,overlay);}finally{SamModels.lod(false);CombatPerfProbe.end(CombatPerfProbe.MODEL_NS,start);}
  }
  /** Beyond this many blocks launchers draw the icon mesh (10-24 hitch: launcher meshes were the main client cost of this mod). */

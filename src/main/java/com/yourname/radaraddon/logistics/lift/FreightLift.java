@@ -163,6 +163,8 @@ public final class FreightLift {
         // The common shell owns the external OBB and VirtualTargetRegistry id. Never create a duplicate target.
         long target = FarUnits.dynamic(level, source, model.key, center,
                 FreightPose.rotation(model.nose, m.yaw, m.pitch, m.roll), velocity, track.hp() / track.kind.health, entity);
+        if (target > 0 && track.kind == FreightKind.HELICOPTER)
+            com.yourname.radaraddon.farshell.ShellServer.appearance(level, target, model.rotorLayout(), m.spin);
         track.lastPose = now;
         track.lastEntity = entity;
         track.moving = moving;

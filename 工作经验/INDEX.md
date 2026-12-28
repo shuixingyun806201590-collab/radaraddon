@@ -13,6 +13,7 @@
 
 ## 飞行与交战性能
 
+- [道路主线程高度回退、拥挤小队寻路和对地取证](lessons/2026-12-29-shore.md)
 - [小车体多层贴图触发 turret snapshot size 与车体消失](lessons/2026-12-27-wreck106.md)
 
 - [Frame93 低帧下 NGX 采集切换、历史重置与退役门控](lessons/2026-12-27-frame105.md)

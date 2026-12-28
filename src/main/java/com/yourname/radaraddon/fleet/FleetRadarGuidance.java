@@ -55,7 +55,9 @@ public final class FleetRadarGuidance {
  public static Vec3 direction(Entity e,Vec3 target,Vec3 targetVelocity){
   Vec3 pos=MunitionKinematics.worldPos(e),velocity=MunitionKinematics.worldDelta(e);
   Vec3 aim=MissileGuidanceSystem.computeInterceptPoint(pos,Math.max(15,velocity.length()*20),target,targetVelocity);
-  aim=SpikeAttack.aim(e,pos,aim);
+  if (FleetRound.of(e).antiRadiation() && AntiRadiationHelper.isArm(e))
+   aim=com.yourname.radaraddon.guidance.ArmLoft.aim(e,pos,aim,target,velocity.length());
+  else aim=SpikeAttack.aim(e,pos,aim);
   Vec3 course=FleetRound.of(e).airDefense()?aim.subtract(pos):FleetTerrainAvoidance.course(e,pos,aim,target,velocity.length());
   double g=MissileDynamics.availableG(e,FleetRound.of(e).profile(),velocity.length(),pos.distanceTo(target)<120,SeekerGLimit.isAi(e));
   double[] command=FleetAimCommand.direction(course.x,course.y,course.z,g);

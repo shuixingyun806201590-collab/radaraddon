@@ -10,7 +10,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 
 @Mod.EventBusSubscriber(modid="radaraddon",bus=Mod.EventBusSubscriber.Bus.MOD)
 public final class ShellNetwork {
-    private static final String VERSION="1";
+    private static final String VERSION="2";
     private static final SimpleChannel CHANNEL=NetworkRegistry.newSimpleChannel(
         new ResourceLocation("radaraddon","far_shell"),()->VERSION,VERSION::equals,VERSION::equals);
     private ShellNetwork(){}
@@ -20,7 +20,15 @@ public final class ShellNetwork {
             ctx.enqueueWork(()->com.yourname.radaraddon.farshell.client.ShellClient.accept(packet));
             ctx.setPacketHandled(true);
         },java.util.Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(1,GroundImage.class,GroundImage::encode,GroundImage::decode,(packet,supplier)->{
+            var ctx=supplier.get();
+            ctx.enqueueWork(()->com.yourname.radaraddon.farshell.client.ShellClient.ground(packet));
+            ctx.setPacketHandled(true);
+        },java.util.Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         ShellServer.init();
+    }
+    static void send(ServerPlayer player,GroundImage packet){
+        CHANNEL.send(PacketDistributor.PLAYER.with(()->player),packet);
     }
     static void send(ServerPlayer player,ShellPacket packet){
         CHANNEL.send(PacketDistributor.PLAYER.with(()->player),packet);

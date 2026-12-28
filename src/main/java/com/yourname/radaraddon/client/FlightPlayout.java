@@ -54,5 +54,13 @@ final class FlightPlayout {
         return cursor;
     }
 
+    // Integrate a linear velocity fade, preserving position and velocity continuity at both joins.
+    // 250 ms steady, 150 ms braking at 20 TPS; never coast beyond 6.5 ticks of actual travel.
+    static double missileLead(double ticks) {
+        if (ticks <= 5) return ticks;
+        double braking = Math.min(3, ticks - 5);
+        return 5 + braking * (1 - braking / 6);
+    }
+
     double delay() { return delay; }
 }

@@ -2,7 +2,7 @@ package com.yourname.radaraddon.campaign;
 
 import com.yourname.radaraddon.campaign.road.RoadArea;
 import com.yourname.radaraddon.campaign.road.RoadTerrain;
-import com.yourname.radaraddon.munition.terrain.AmmoVanillaHeightColumn;
+import com.yourname.radaraddon.munition.terrain.AmmoVanillaHeightCapture;
 import com.yourname.radaraddon.worldgen.continent.ContinentSurface;
 import com.yourname.radaraddon.worldgen.continent.ContinentNativeColumns;
 import com.yourname.radaraddon.worldgen.zone.TerrainWorldScope;
@@ -24,8 +24,8 @@ import net.minecraft.world.level.levelgen.synth.NormalNoise;
 /**
  * Planner terrain on a detached copy of the vanilla noise generator (same recipe as AmmoVanillaHeightColumn: immutable settings
  * captured on the server thread, generator + RandomState built on the worker that samples). Never touches the live level or a
- * chunk. Reviewed vanilla noise and the matching campaign terrain snapshot qualify (AmmoVanillaHeightCapture.tryCapture);
- * otherwise the planner requests one column at a time through RoadColumnGate.
+ * chunk. Review the immutable recipe for datapack and continental noise; reject unknown density functions.
+ * Other generator implementations use the asynchronous heightmap reader.
  * Fine grids reuse native interpolation/aquifer buffers within a 16-block tile. Sparse grids without a regional overlay,
  * or deep inside its continent, use one interpolation cell matching vanilla's horizontal construction extent.
  * Regional edge/outside and unspecified grids retain the original full-column path.
@@ -59,17 +59,13 @@ final class CampaignRoadNoise implements RoadTerrain {
         this.biomes = biomes; this.settings = settings; this.noises = noises; this.seed = seed; this.height = height; this.area = area; this.owner = owner; this.terrain = terrain;
     }
 
-    /** Server thread. null for an unreviewed generator. {@code owner} is the worker allowed to sample. */
     static CampaignRoadNoise capture(ServerLevel l, RoadArea area, Thread owner) {
-        var captured = com.yourname.radaraddon.munition.terrain.AmmoVanillaHeightCapture.tryCapture(l);
-        TerrainWorldSnapshot snapshot;
-        if (captured != null && captured.column() instanceof AmmoVanillaHeightColumn column)
-            snapshot = column.terrainSnapshot();
-        else {
-            snapshot = com.yourname.radaraddon.munition.terrain.AmmoVanillaHeightCapture.reviewedRoadRecipe(l);
-            if (snapshot == null) return null;
-        }
-        if (!(l.getChunkSource().getGenerator() instanceof NoiseBasedChunkGenerator noise)) return null;
+        return capture(l,area,owner,AmmoVanillaHeightCapture.roadRecipe(l));
+    }
+
+    static CampaignRoadNoise capture(ServerLevel l, RoadArea area, Thread owner, AmmoVanillaHeightCapture.RoadRecipe recipe) {
+        if (!recipe.accepted() || !(l.getChunkSource().getGenerator() instanceof NoiseBasedChunkGenerator noise)) return null;
+        var snapshot=recipe.terrain();
         return new CampaignRoadNoise(noise.getBiomeSource(), noise.generatorSettings(), l.registryAccess().lookupOrThrow(Registries.NOISE), l.getSeed(),
                 LevelHeightAccessor.create(l.getMinBuildHeight(), l.getHeight()), area, owner, snapshot);
     }

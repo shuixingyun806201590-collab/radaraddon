@@ -14,6 +14,8 @@ final class FreightOrder {
     long[] path=new long[0];
     SupplyUnit carrier,unit;
     CompoundTag motion=new CompoundTag();
+    // A rescue points to one locked survivor record at the owning base, never a second unit copy.
+    CompoundTag rescue;
     boolean broken,returning,arrived;
     final FreightRoad road = new FreightRoad();
     Vec3 position;
@@ -31,6 +33,7 @@ final class FreightOrder {
         if(carrier!=null)t.put("carrier",carrier.save());
         if(unit!=null)t.put("unit",unit.save());
         t.put("motion",motion.copy());t.putLong("nextThreat",nextThreat);
+        if(rescue!=null)t.put("rescue",rescue.copy());
         CampaignUnit.vector(t,"p",position);return t;
     }
     static FreightOrder load(CompoundTag t){
@@ -43,6 +46,7 @@ final class FreightOrder {
         if(t.contains("blockedAt"))order.road.blocked=t.getInt("blockedAt");
         if(t.contains("carrier"))order.carrier=new SupplyUnit(t.getCompound("carrier"));
         if(t.contains("unit"))order.unit=new SupplyUnit(t.getCompound("unit"));
+        if(t.contains("rescue",10))order.rescue=t.getCompound("rescue");
         order.motion=t.getCompound("motion");order.nextThreat=t.getLong("nextThreat");return order;
     }
 }

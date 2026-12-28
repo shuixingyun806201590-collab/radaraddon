@@ -192,9 +192,14 @@ public final class CampaignCombat {
             if(illuminated || fighter || terminal){aim=lift.position;targetVelocity=lift.velocity;}
         }
         else if(target!=null&&target.alive()){
-            if(AntiRadiationHelper.isArm(e)){if(com.yourname.radaraddon.guidance.EmitterWatch.ensureArm(l,e,com.yourname.radaraddon.guidance.GuidanceContract.fromEntity(e)).guiding())aim=target.pos;}
+            if(AntiRadiationHelper.isArm(e)){
+                var arm=com.yourname.radaraddon.guidance.EmitterWatch.ensureArm(l,e,com.yourname.radaraddon.guidance.GuidanceContract.fromEntity(e));
+                var emitter=AntiRadiationHelper.getEmitterBlockPos(e);
+                if(arm.guiding()&&emitter!=null)aim=com.yourname.radaraddon.guidance.ArmSeeker.perceivedAim(l,e,emitter);
+            }
             else{aim=CampaignIntel.observedAim(l,s.owner,target.contact);if(s.pos.distanceToSqr(target.pos)<1200*1200&&com.yourname.radaraddon.radar.SensorScanOps.pitbullSees(l,s.pos,s.body,60,1400,target.contact,e))aim=target.pos;}
-            targetVelocity=CampaignIntel.observedVelocity(l,s.owner,target.contact);
+            if(!AntiRadiationHelper.isArm(e)||!com.yourname.radaraddon.guidance.ArmSeeker.frozen(e))
+                targetVelocity=CampaignIntel.observedVelocity(l,s.owner,target.contact);
             // Evasion and decoys need the target's own sensor to have detected this missile.
             if(s.pos.distanceToSqr(target.pos)<1800*1800&&d.clock%20==0&&target.radiating&&canDetectMissile(l,target,e)){target.lastThreat=d.clock;if(target.decoys>0&&target.skill>.45&&d.clock%80==0){target.decoys--;if(feel.decoyBreaks(s.id.getLeastSignificantBits(),d.clock)){s.decoyUntil=d.clock+Math.round(20+target.skill*30);aim=null;}}}
             ServerPlayer owner=s.owner==null?null:l.getServer().getPlayerList().getPlayer(s.owner);if(owner!=null&&target.hostile==null)CampaignRuntime.engage(l,d,target,owner,false);
@@ -243,7 +248,13 @@ public final class CampaignCombat {
             int limit=s.pacNode>=0||s.torShot?CampaignPacCycle.UNGUIDED_RELEASE_TICKS+20:FleetRound.of(e)==FleetRound.ONIKS?ASM_BLIND_LIMIT:BLIND_LIMIT;
             if(s.blind>limit){selfDestruct(l,s);return;}
         }
-        double distance=aim==null?1e9:s.pos.distanceTo(aim);Vec3 desired=aim==null?s.body:MissileGuidanceSystem.computeInterceptPoint(s.pos,Math.max(15,s.vel.length()*20),aim,targetVelocity).subtract(s.pos).normalize();
+        double distance=aim==null?1e9:s.pos.distanceTo(aim);
+        Vec3 desired;
+        if(aim!=null && AntiRadiationHelper.isArm(e) && com.yourname.radaraddon.guidance.ArmSeeker.modern(e)) {
+            // Detached shell owns no tick. Use only the same course command as the live fleet entity.
+            desired=com.yourname.radaraddon.fleet.FleetRadarGuidance.direction(e,aim,targetVelocity);
+            if(desired==null)desired=s.body;
+        } else desired=aim==null?s.body:MissileGuidanceSystem.computeInterceptPoint(s.pos,Math.max(15,s.vel.length()*20),aim,targetVelocity).subtract(s.pos).normalize();
         if(aim!=null&&FleetRound.of(e)==FleetRound.ONIKS){desired=asmSteer(s,desired);if(s.missed>=0&&s.age-s.missed>ASM_MISS_FUSE){selfDestruct(l,s);return;}}
         FlightSample f=new FlightSample();f.uuidMost=s.id.getMostSignificantBits();f.uuidLeast=s.id.getLeastSignificantBits();f.gameTime=l.getGameTime();f.px=s.pos.x;f.py=s.pos.y;f.pz=s.pos.z;f.vx=s.vel.x;f.vy=s.vel.y;f.vz=s.vel.z;f.bodyX=s.body.x;f.bodyY=s.body.y;f.bodyZ=s.body.z;f.desiredX=desired.x;f.desiredY=desired.y;f.desiredZ=desired.z;
         f.engineTicks=(int)s.age;f.powered=s.age<profile.burnTicks();f.thrustPerTick=profile.thrustPerTick();f.boostTicks=profile.boostTicks();f.burnTicks=profile.burnTicks();f.boostThrustMultiplier=profile.boostThrustMultiplier();f.maxSpeed=profile.maxSpeed();f.minSpeed=profile.minSpeed();f.poweredDrag=profile.poweredDrag();f.coastDrag=profile.coastDrag();f.turnEnergyLoss=profile.turnEnergyLoss();f.structG=profile.structG(distance<120);f.minControlSpeed=profile.minControlSpeed();f.maxTurnDegPerTick=profile.maxTurnDegPerTick();f.turnScale=1;f.maxDiveAngleDeg=profile.maxDiveAngleDeg();f.overshootRad=Math.PI;f.terminal=distance<120;f.aam=true;f.ai=s.source!=0;f.gravity=profile.useGravity()||!f.powered;f.distAim=distance;f.aero=true;f.maxAoADeg=20;f.dragCoeff=profile.dragCoeff();f.inducedCoeff=profile.inducedCoeff();

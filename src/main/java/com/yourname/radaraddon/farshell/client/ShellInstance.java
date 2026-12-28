@@ -13,7 +13,9 @@ final class ShellInstance {
     final int token,entity;
     final long id;
     final String kind;
-    final int faction;
+    final int faction,visual;
+    int lod=-1;
+    double rotorEpoch,rotorPhase;
     final BitSet lost;
     final ShellTemplate model;
     ShellGpu own;
@@ -27,11 +29,13 @@ final class ShellInstance {
     ShellMesh pending;
     int revision;
     ShellInstance(ShellPacket p,ShellTemplate m){
-        token=p.token;entity=p.entity;id=p.id;kind=p.kind;faction=p.faction;
+        token=p.token;entity=p.entity;id=p.id;kind=p.kind;faction=p.faction;visual=p.visual;
         lost=p.lost;model=m;model.users++;dirty=!lost.isEmpty();
     }
     void pose(ClientLevel level,FarProxyPosePacket p){
         double now=level.getGameTime();
+        if(latest!=null)rotorPhase=angle(now)%(Math.PI*10);
+        rotorEpoch=now;
         previous=latest==null||latest.point().distanceToSqr(p.point())>128*128?p.point():position(now);
         if(latest==null)start.set(p.rotation());else start.set(orientation(now));
         latest=p;tick=now;
@@ -42,6 +46,9 @@ final class ShellInstance {
                 FarTargets.put(level,contact);
             }else contact.move(p.point(),p.rotation(),p.velocity(),(long)now);
         }
+    }
+    double angle(double now){
+        return rotorPhase+Math.max(0,now-rotorEpoch)*.95*(latest.flags()>>>4)/15;
     }
     Vec3 position(double now){
         double dt=Math.max(0,Math.min(10,now-tick));

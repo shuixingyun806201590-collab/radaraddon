@@ -66,7 +66,7 @@ final class SoldierSmokeThrow {
                 if (actor.front != null) actor.front.spentSmoke(actor);
                 if (actor.isRemoved() || actor.squad() != squad) continue;
                 var group = actor.group().squad(actor);
-                if (group != null) group.smokeSpent = true;
+                if (group != null) {group.smokeSpent = true; group.released(level.getGameTime());}
                 // A reinforcement can join between windup and release.
                 for (SoldierBody mate : actor.group().mates(actor)) {
                     if (mate.squad() == squad && mate.side() == actor.side() && mate.mob() instanceof SoldierMob other)

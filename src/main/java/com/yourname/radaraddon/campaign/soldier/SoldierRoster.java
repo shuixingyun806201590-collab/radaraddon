@@ -96,8 +96,11 @@ public final class SoldierRoster {
      * hold or contest get none.
      */
     public static java.util.List<int[]> resumeGarrison(int[] kinds, int[] holder, int squareKind) {
+        return resumeGarrison(kinds,holder,squareKind,SoldierSquads.CAP);
+    }
+    public static java.util.List<int[]> resumeGarrison(int[] kinds,int[] holder,int squareKind,int cityLimit) {
         java.util.List<int[]> out = new ArrayList<>();
-        int left = SoldierSquads.CAP;
+        int left = cityLimit;
         for (int pass = 0; pass < 2; pass++)
             for (int i = 0; i < holder.length && left >= SoldierSquads.MIN; i++) {
                 if (holder[i] != FOE || (kinds[i] == squareKind) != (pass == 0)) continue;

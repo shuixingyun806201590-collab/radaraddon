@@ -38,7 +38,11 @@ final class CampaignPlanningBudget implements AutoCloseable {
 
     static void checkpoint() { checkpoint(false); }
 
-    static void checkpoint(boolean spareCore) {
+    static void checkpoint(boolean spareCore) { checkpoint(spareCore, false); }
+
+    static void roadCheckpoint(boolean spareCore) { checkpoint(spareCore, true); }
+
+    private static void checkpoint(boolean spareCore,boolean road) {
         CampaignPlanningBudget budget = ACTIVE.get();
         if (budget == null || Thread.currentThread().isInterrupted()) return;
         long now = System.nanoTime(), worked = now - budget.resumedAt;
@@ -46,7 +50,10 @@ final class CampaignPlanningBudget implements AutoCloseable {
         // Keep the original 1:1 pacing outside active low flight; charge overruns.
         boolean flight = FlightWorkPressure.active();
         int pressure = com.yourname.radaraddon.world.BackgroundBudget.LIVE.band();
-        long rest = restNanos(worked, flight || pressure >= 2, spareCore && pressure == 0);
+        // Roads have a single worker. With no pressure, let the OS schedule it.
+        // On smaller/busier hosts leave a short slice for simulation. City pacing is unchanged.
+        long rest = road && !flight && pressure == 0 ? (spareCore ? 0L : Math.min(1_000_000L,worked/8))
+                : restNanos(worked, flight || pressure >= 2, spareCore && pressure == 0);
         long end = now + rest;
         long remaining = rest;
         while (remaining > 0 && !Thread.currentThread().isInterrupted()) {

@@ -86,6 +86,8 @@ public final class SoldierPose {
         // SOLDIER-4A: back to aim from a hand sign / throw: the weapon never came down - straight to shouldered
         // (AIM after AIM only happens in the renderer's fallback for SIGNAL / THROW: same rule)
         if (pose == AIM && (before == SIGNAL || before == THROW || before == AIM)) return new float[]{AIM, SHOULDERED};
+        // The original clip still spans 24 frames. Match the twelve-tick aim transition at double speed.
+        if (pose == AIM) since *= 2;
         if (pose == AIM) return new float[]{AIM, since < RAISE_END ? since : SHOULDERED};
         // An interjected gesture starts now; AIM's 24-tick lowering used to swallow an entire 18-tick throw.
         if (pose == SIGNAL) return new float[]{SIGNAL, Math.min(SIGNAL_LEN, since)};

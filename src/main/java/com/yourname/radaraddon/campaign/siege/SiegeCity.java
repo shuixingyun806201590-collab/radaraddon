@@ -11,6 +11,7 @@ import java.util.List;
  * Pure Java, top-level.
  */
 public final class SiegeCity {
+    public int infantryCap = SiegeDirector.INFANTRY_CAP;
     public static final int EV_TAKE = 0, EV_LOST = 1, EV_HOLD = 2, EV_WIN = 3;
     public static final double PAUSE_AFTER = 600, DRIFT_EVERY = 600;
     static final int FORMAT = 1;
@@ -177,7 +178,7 @@ public final class SiegeCity {
             return c != 0 ? c : Integer.compare(a, b);
         });
         java.util.List<int[]> out = new java.util.ArrayList<>();
-        int left = SiegeDirector.INFANTRY_CAP;
+        int left = infantryCap;
         for (int i : order) {
             if (left < SiegeDirector.SQUAD_MIN) break;
             out.add(new int[]{i, SiegeDirector.SQUAD_MIN});

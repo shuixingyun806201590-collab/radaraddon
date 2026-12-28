@@ -76,7 +76,7 @@ public final class SiegeInfantry {
      * player comes near; gone when the town's siege ends. Not saved (like the soldiers).
      */
     private static final Map<Integer, java.util.ArrayDeque<CampaignSiegeInfantryOrder>> WAITING = new HashMap<>();
-    static final int WAITING_MAX = 8;
+    static final int WAITING_MAX = 16;
     static final int RETRY = 5 * 20;
     private static volatile List<double[]> tanks = List.of();
     // Outside both city slots and stronghold keys. Transient like the soldiers themselves.
@@ -162,7 +162,7 @@ public final class SiegeInfantry {
     // ---------------- SiegeInfantrySource (through SoldierSource) ----------------
 
     static boolean available(ServerLevel l, int town) {
-        return VS2ReflectionHelper.isLiveMinecraftLevel(l) && SoldierContent.SOLDIER != null && alive(town) < CampaignCitySiege.limit(l,town);
+        return VS2ReflectionHelper.isLiveMinecraftLevel(l) && SoldierContent.SOLDIER != null && alive(town)+com.yourname.radaraddon.campaign.RegionOrders.remote(l,null,town) < CampaignCitySiege.limit(l,town);
     }
 
     /** Each live soldier into the tally, in the sector polygon it stands in (ground from loaded chunks only). */
@@ -710,7 +710,7 @@ public final class SiegeInfantry {
      * queues its garrison only when it begins, so a siege resumed after a restart (or begun on a build without the garrison) had
      * no soldiers at all - and past the soft time the director orders no more ground units. The first time the siege counts a
      * town this run, with no soldier alive and nothing queued for it, its garrison is queued again: a squad of four in each
-     * sector the enemy still holds, the square first, within 24 (SoldierRoster.resumeGarrison), through the normal intake.
+     * sector the enemy still holds, the square first, within the active town limit (SoldierRoster.resumeGarrison), through the normal intake.
      */
     private static void resume(ServerLevel l, int town, SiegeSectors sec) {
         if (alive(town) > 0 || com.yourname.radaraddon.campaign.RegionOrders.remote(l,null,town)>0 || CampaignCitySiege.limit(l,town) == 0) return;
@@ -722,7 +722,7 @@ public final class SiegeInfantry {
         for (int i = 0; i < n; i++) { kinds[i] = sec.zones.get(i).kind; holder[i] = CampaignCitySiege.holder(town, i); }
         long clock = CampaignSavedData.get(l).clock;
         int soldiers = 0;
-        var groups=SoldierRoster.resumeGarrison(kinds, holder, SiegeZone.SQUARE);
+        var groups=SoldierRoster.resumeGarrison(kinds, holder, SiegeZone.SQUARE, CampaignCitySiege.limit(l,town));
         if(CampaignCitySiege.jointGarrison(l,town,sec,groups,clock))return;
         for (int[] sq : groups) {
             SiegeZone z = sec.zones.get(sq[0]);
@@ -1094,8 +1094,9 @@ public final class SiegeInfantry {
             if (town < 0 || e.getValue().at(Mth.floor(me.x), Mth.floor(me.z)) >= 0) { town = e.getKey(); sec = e.getValue(); }
         }
         if (town < 0) return "§c[攻城] 没有进行中的攻城（先 /campaign siege test，等 1–2 秒区块切好）";
-        int room = SoldierSquads.room(alive(town));
-        if (room <= 0) return "§e[攻城] 第 " + town + " 城已有 " + alive(town) + " 名士兵（上限 24）";
+        int limit = CampaignCitySiege.limit(l,town);
+        int room = limit-alive(town)-com.yourname.radaraddon.campaign.RegionOrders.remote(l,null,town);
+        if (room <= 0) return "§e[攻城] 第 " + town + " 城已有 " + alive(town) + " 名士兵（上限 " + limit + "）";
         n = Math.min(n, room);
         boolean air = CampaignIntel.airborne(l, p);
         int[] full = SoldierSquads.compose(Math.max(SoldierSquads.MIN, n), air, CampaignIntel.playerShip(p) != 0 && !air);

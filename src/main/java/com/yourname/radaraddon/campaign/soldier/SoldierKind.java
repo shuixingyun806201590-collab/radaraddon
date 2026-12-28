@@ -26,10 +26,10 @@ public final class SoldierKind {
     public static final float[] DAMAGE = {3.0f, 2.5f, 9.0f, 0f, 0f};
     /** Ticks between rounds inside a burst (rifle 600/min, MG 650/min, marksman one aimed shot per 1.6 s). */
     public static final int[] INTERVAL = {2, 2, 32, 0, 0};
-    /** Rounds per burst: [min, max]. The marksman fires single shots; the MG holds long bursts to pin. */
-    public static final int[][] BURST = {{3, 5}, {8, 15}, {1, 1}, {1, 1}, {1, 1}};
+    /** Rounds per burst: [min, max]. The marksman fires single shots; the MG fires short suppressive strings. */
+    public static final int[][] BURST = {{3, 5}, {5, 8}, {1, 1}, {1, 1}, {1, 1}};
     /** Ticks between bursts: [min, max]. */
-    public static final int[][] PAUSE = {{20, 40}, {16, 30}, {0, 0}, {0, 0}, {0, 0}};
+    public static final int[][] PAUSE = {{8, 18}, {8, 14}, {0, 0}, {0, 0}, {0, 0}};
     /** Magazine (rounds); VERBA: one missile in the tube, the next after the cooldown (RELOAD). */
     public static final int[] MAGAZINE = {30, 100, 10, 1, 1};
     /** Reload ticks: the art's reload clip is 64 ticks (3.2 s); the MG box takes the same clip. VERBA: launcher cooldown. */
@@ -42,8 +42,8 @@ public final class SoldierKind {
     public static final double[] VEHICLE_CHIP = {0.08, 0.06, 0.20, 0, 0};
     /** Hardest block (destroy speed) a soldier's round can chip; harder armour is never damaged. */
     public static final float CHIP_HARDNESS = 2.0f;
-    /** Ticks to shoulder the weapon before the first round (the aim clip's raise: 1.2 s). */
-    public static final int RAISE = 24;
+    /** Ticks to shoulder the weapon before the first round (the aim clip plays at double speed for 0.6 s). */
+    public static final int RAISE = 12;
     /** Ticks the shoulder SAM tracks a target with its seeker before it may launch. */
     public static final int VERBA_LOCK = 30;
 

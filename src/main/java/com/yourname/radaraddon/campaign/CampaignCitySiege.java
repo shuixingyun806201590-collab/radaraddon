@@ -425,7 +425,7 @@ public final class CampaignCitySiege {
         if(sectors.isEmpty())return true;
         int raw=infantryLimit(slot),next=0;
         // Interleave complete squads so one corps cannot consume all the opening spawn slots.
-        for(int i=0;i<4;i++){
+        for(int i=0;i<6;i++){
             boolean added=false;
             for(CityCorps corps:List.of(pair.first,pair.second)){
                 if((i+1)*corps.strength()>pair.quota(raw,corps))continue;
@@ -484,6 +484,7 @@ public final class CampaignCitySiege {
         int phase=CampaignNuke.phase(l,slot);
         if(phase==1)return;
         int players = Math.max(1, inTown);
+        city.infantryCap = SiegeDirector.scaled((int)d.config.get("siege_infantry_cap"), players);
         int soldiers = 0;
         boolean mechanized=mechanized(l,slot);
         if (infantry != null && infantry.available(l, slot)) {
@@ -640,13 +641,14 @@ public final class CampaignCitySiege {
             return;
         }
         if(phase!=1 && left%(phase==2?180:90)==0 && infantry!=null){
-            int available=Math.max(0,30-com.yourname.radaraddon.campaign.soldier.SiegeInfantry.alive(slot)-RegionOrders.remote(l,null,slot));
+            int available=Math.max(0,city.infantryCap-com.yourname.radaraddon.campaign.soldier.SiegeInfantry.alive(slot)-RegionOrders.remote(l,null,slot));
             for(var q:infantryOrders)if(q.town==slot)available-=q.count;
             for(int j=0;j<6 && available>=5;j++){
                 int k=(left/90+j*city.sectors/6)%city.sectors;
                 var z=sec.zones.get(k);
                 var template=SquadTemplate.common(left/90+j);
                 int count=template.roster(0).length;
+                if(count>available)continue;
                 var cd=CampaignCityData.get(l);
                 double angle=(j+(left/90)*.19)*Math.PI/3;
                 double radius=cd.radius[slot]+60;
@@ -718,6 +720,7 @@ public final class CampaignCitySiege {
             }
             if ((u.kind == CampaignKind.T72 && u.live() || u.group == group(slot)) && touches(u.pos, near)) contact++;
         }
+        city.infantryCap = SiegeDirector.scaled((int)d.config.get("siege_infantry_cap"), inTown.size());
         if (infantry != null) { infantry.count(l, slot, sec, tally); contact += infantry.contact(l, slot, CONTACT); }   // S8 soldiers count as enemies in their sectors and as contact
 
         RegionOrders.remoteGroups(l).tally(l,slot,sec,tally);
@@ -749,6 +752,7 @@ public final class CampaignCitySiege {
         }
         boolean fighting=java.util.Arrays.stream(tally.players).sum()>0;
         city.step(tally.players,tally.enemies,fighting||!inTown.isEmpty(),fighting||!near.isEmpty(),1);
+        com.yourname.radaraddon.campaign.soldier.SiegeAtmosphere.observe(l,slot,city,sec,tally,contact);
         if(!city.won()&&board.active()==slot){
             board.carrier(l,cd,slot,true);
             RegionOrders.remoteGroups(l).objectives(l,slot,sec,city);
@@ -771,7 +775,7 @@ public final class CampaignCitySiege {
         }
         steer(l, d, slot, c, inTown);
         airTrace(l, d, slot);
-        if (d.clock % 100 == 0) director(l, d, cd, slot, city, sec, inTown, liveTanks, contact);
+        director(l, d, cd, slot, city, sec, inTown, liveTanks, contact);
         sd.siege.put(slot, city.pack());
         sd.setDirty();
     }
@@ -916,7 +920,7 @@ public final class CampaignCitySiege {
         if (!besieged(slot)) return 0;
         int enemy = 0;
         for (SiegeCapture cap : CITY[slot].cap) if (cap.holder == SiegeCapture.FOE) enemy++;
-        return com.yourname.radaraddon.campaign.soldier.SiegeStrength.enemyLimit(CITY[slot].held(),enemy);
+        return enemy <= 1 ? 0 : CITY[slot].infantryCap;
     }
 
     public static boolean quietSector(int slot, int sector) {
@@ -1187,6 +1191,7 @@ public final class CampaignCitySiege {
         SiegeDirectorInput in = new SiegeDirectorInput();
         city.fill(in);
         if (in.frontTarget < 0) in.frontTarget = SiegeCity.busiest(LAST_P[slot]);   // nothing held yet: send them where the players are
+        in.infantryBase = (int)d.config.get("siege_infantry_cap");
         in.players = Math.max(inTown.size(),java.util.Arrays.stream(LAST_P[slot]).sum()>0?1:0);
         in.newDeaths = deaths;
         in.newDamage = damage;
@@ -1207,7 +1212,7 @@ public final class CampaignCitySiege {
         if(pair!=null){
             int sector=in.frontTarget;
             if(in.players>0){
-                if(phase==0)requestVehicle(l,d,slot,city,sec);
+                if(phase==0 && d.clock%100==0)requestVehicle(l,d,slot,city,sec);
                 long interval=CampaignSiegeData.frontInterval(l,slot,false,city.clock<180?360:700);
                 if(in.infantry && city.clock*20>=interval && sector>=0 && sector<sec.zones.size()){
                     for(CityCorps corps:List.of(pair.first,pair.second)){
@@ -1216,18 +1221,20 @@ public final class CampaignCitySiege {
                             int free=room(l,slot,corps,t);
                             if(free<t.size() || SiegeInfantry.pendingGarrison(slot,t.order)
                                     || infantryOrders.stream().anyMatch(q->q.town==slot && q.kind==t.order))continue;
-                            if(phase==0 && corps==CityCorps.AIR_ASSAULT)CityAirlift.request(l,d,slot,sector,sec.zones.get(sector),free,interval);
-                            else if(com.yourname.radaraddon.campaign.soldier.SiegeStrength.window((long)city.clock,interval))squad(slot,sec,sector,t,d.clock);
+                            if(phase==0 && corps==CityCorps.AIR_ASSAULT){
+                                if(d.clock%100==0)CityAirlift.request(l,d,slot,sector,sec.zones.get(sector),free,interval);
+                            }else if(com.yourname.radaraddon.campaign.soldier.SiegeStrength.crossed((long)city.clock,interval))squad(slot,sec,sector,t,d.clock);
                         }
                     }
                 }
             }
-            if(!in.airborne)return;
+            // Joint corps pay from their own quotas. Keep the phase clock live without buying a second wave.
+            if(!in.airborne){if(phase==0)city.director.step(in,1);return;}
         }
         // The residual garrison replenishes only on its doubled muster clock (pair above or SiegePosts).
         if(phase==2)return;
         for (ServerPlayer p : inTown) { if (CampaignIntel.airborne(l, p)) in.playersFlying = true; if (CampaignIntel.playerShip(p) != 0) in.playersInVehicles = true; }
-        SiegeOrder o = city.director.step(in, 5);
+        SiegeOrder o = city.director.step(in, 1);
         if (o == null || inTown.isEmpty()) return;
         RadarAddonMod.LOGGER.info("[Siege] town {} director {}", slot, o);
         ArrayDeque<String> log = ORDERS.computeIfAbsent(slot, k -> new ArrayDeque<>());

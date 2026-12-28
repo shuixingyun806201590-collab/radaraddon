@@ -48,6 +48,17 @@ public final class MunitionSmoothing {
         return id != null && RadarAddonMod.MOD_ID.equals(id.getNamespace());
     }
 
+    static boolean missile(net.minecraft.world.entity.EntityType<?> type) {
+        var key = ForgeRegistries.ENTITY_TYPES.getKey(type);
+        return key != null && RadarAddonMod.MOD_ID.equals(key.getNamespace()) && key.getPath().contains("missile");
+    }
+
+    private static MunitionTrack createTrack(Entity e) {
+        MunitionTrack track = new MunitionTrack();
+        track.missile = missile(e.getType());
+        return track;
+    }
+
     private static boolean ownAnimation(Entity e) {
         return e instanceof com.yourname.radaraddon.pbk.PbkBombEntity || e instanceof com.yourname.radaraddon.fleet.NavalMineEntity;
     }
@@ -77,7 +88,7 @@ public final class MunitionSmoothing {
                 if (!positionOnly) DEPARTURES.put(entity, new ClientRackDeparture(packet));
             }
         }
-        MunitionTrack track = TRACKS.computeIfAbsent(entity, key -> new MunitionTrack());
+        MunitionTrack track = TRACKS.computeIfAbsent(entity, MunitionSmoothing::createTrack);
         track.seed(p.x,p.y,p.z, v.x,v.y,v.z, drawn.x,drawn.y,drawn.z, MunitionFrameClock.receiptNanos());
     }
 
@@ -89,14 +100,17 @@ public final class MunitionSmoothing {
         if (ownAnimation(e)) {
             if (!airborne(e) || MunitionDisplay.tracked(e.getUUID()) || (!TRACKS.containsKey(e) && velocity.lengthSqr() < 1)) return;
         } else if (!smoothed(e)) return;
-        MunitionTrack t = TRACKS.computeIfAbsent(e, key -> new MunitionTrack());
+        MunitionTrack t = TRACKS.computeIfAbsent(e, MunitionSmoothing::createTrack);
         long now = MunitionFrameClock.receiptNanos();
         if (t.updates == 0) {
             Vec3 drawn = WeaponEchoDisplay.lastDrawn(e.getUUID());
             if (drawn == null) drawn = e.position();
             t.seed(position.x, position.y, position.z, velocity.x, velocity.y, velocity.z, drawn.x, drawn.y, drawn.z, now);
         }
-        if (t.flight == null) t.flight = new NativeFlightSamples();
+        if (t.flight == null) {
+            t.flight = new NativeFlightSamples();
+            t.flight.missile = t.missile;
+        }
         if (t.flight.add(serverTick, now, MunitionFrameClock.rate(), position.x, position.y, position.z, velocity.x, velocity.y, velocity.z))
             t.lastStampedPacket = now;
     }
@@ -105,12 +119,14 @@ public final class MunitionSmoothing {
     public static void server(Entity e, Vec3 pos) {
         if (e == null || pos == null || !smoothed(e)) return;
         if (Math.abs(pos.x) > FAR || Math.abs(pos.z) > FAR) { TRACKS.remove(e); return; }
-        MunitionTrack t = TRACKS.computeIfAbsent(e, k -> new MunitionTrack());
+        MunitionTrack t = TRACKS.computeIfAbsent(e, MunitionSmoothing::createTrack);
         if (t.updates == 0) {
             var echo = WeaponEchoDisplay.lastDrawn(e.getUUID());
-            if (echo != null) {
-                var v = e.getDeltaMovement();
-                t.seed(pos.x,pos.y,pos.z,v.x,v.y,v.z,echo.x,echo.y,echo.z,MunitionFrameClock.receiptNanos());
+            var v = e.getDeltaMovement();
+            if (echo != null || t.missile && v.lengthSqr() > 1e-8) {
+                // lerpTo has already applied the authoritative endpoint. Seed only the display track.
+                Vec3 drawn = echo == null ? pos : echo;
+                t.seed(pos.x,pos.y,pos.z,v.x,v.y,v.z,drawn.x,drawn.y,drawn.z,MunitionFrameClock.receiptNanos());
                 return;
             }
         }
