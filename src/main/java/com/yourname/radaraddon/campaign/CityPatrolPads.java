@@ -89,6 +89,22 @@ final class CityPatrolPads {
         return com.yourname.radaraddon.ai.ground.body.GroundS50Site.clear(l,top,yaw,true) ? p : null;
     }
 
+    // Avoid a four-chunk junction under a cold suspension. Stay on the road axis and
+    // prefer the closest offset with a wheelbase clear of at least one boundary.
+    private static Vec3 support(Vec3 at,Vec3 axis) {
+        Vec3 best=at;
+        double clearance=0;
+        for (int k=0;k<=12;k++) {
+            var q=at.add(axis.scale((k%2==0?-1:1)*((k+1)/2)));
+            double x=Math.floorMod((int)Math.floor(q.x),16)+.5;
+            double z=Math.floorMod((int)Math.floor(q.z),16)+.5;
+            double room=Math.max(Math.min(x,16-x),Math.min(z,16-z));
+            if (room>clearance) { best=q; clearance=room; }
+            if (clearance>=6) break;
+        }
+        return best;
+    }
+
     static boolean build(ServerLevel l,CityRoadPatrol p,int i,net.minecraft.server.level.ServerPlayer viewer,String team) {
         String model=p.model(i);
         var bp = GroundTankSpawner.blueprint(l,model);
@@ -96,6 +112,7 @@ final class CityPatrolPads {
         double yaw=Math.toDegrees(Math.atan2(-axis.x,axis.z));
         double offset=p.bionic ? 24 : 15;
         var at = p.pos().add(axis.scale((i==0?offset:-offset)+((p.turn%5)-2)*4));
+        if(!p.bionic && p.attempts==0) at=support(at,axis);
         var pad = pad(l,at,bp,yaw);
         if (pad==null) return false;
         var point = new Vec3(pad.getX()+.5,pad.getY(),pad.getZ()+.5);
