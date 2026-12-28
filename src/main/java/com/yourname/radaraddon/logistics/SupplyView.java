@@ -89,15 +89,18 @@ final class SupplyView {
             row.putInt("supply",p.online()?p.health():0);row.putBoolean("road",p.road);fobs.add(row);
             if(p.field&&p.commissioned&&!p.road&&routes.size()<32){
                 var source=book.posts.get(p.rear);
-                if(source!=null&&source.world(l)!=null)routes.add(route(source.world(l),p.world(l),null,false,true));
+                if(source!=null&&source.world(l)!=null)routes.add(route(source.world(l),p.world(l),null,0,false,true));
             }
             if(fobs.size()>=64)break;
         }
         for(var o:book.jobs.values()){
             if(!player.getUUID().equals(o.owner))continue;
             var a=book.posts.get(o.from);var b=book.posts.get(o.to);
-            if(a==null||b==null||a.world(l)==null||b.world(l)==null)continue;
-            var row=route(a.world(l),b.world(l),o.path,o.mode.equals("ch53")||o.mode.equals("il76"),o.broken);
+            if(a==null||a.world(l)==null)continue;
+            var target=b==null?null:b.world(l);
+            int n=o.returning?Math.max(0,Math.min(o.index+1,o.path.length)):o.path.length;
+            var row=route(a.world(l),o.returning||target==null?o.position:target,o.path,n,
+                o.mode.equals("ch53")||o.mode.equals("il76"),o.broken);
             row.putInt("x",(int)o.position.x);row.putInt("z",(int)o.position.z);
             row.putString("mode",o.mode);row.putBoolean("returning",o.returning);routes.add(row);
             if(routes.size()>=64)break;
@@ -105,11 +108,11 @@ final class SupplyView {
         for(var hit:book.losses)if(player.getUUID().equals(hit.getUUID("owner")))losses.add(hit.copy());
         t.put("zones",zones);t.put("routes",routes);t.put("fobs",fobs);t.put("losses",losses);return t;
     }
-    private static CompoundTag route(Vec3 a,Vec3 b,long[] path,boolean air,boolean broken){
-        int n=path==null?0:Math.min(32,path.length);
+    private static CompoundTag route(Vec3 a,Vec3 b,long[] path,int length,boolean air,boolean broken){
+        int n=Math.min(32,length);
         int[] points=new int[4+2*n];points[0]=(int)a.x;points[1]=(int)a.z;
         for(int i=0;i<n;i++){
-            BlockPos p=BlockPos.of(path[i*(path.length-1)/Math.max(1,n-1)]);
+            BlockPos p=BlockPos.of(path[i*(length-1)/Math.max(1,n-1)]);
             points[2+2*i]=p.getX();points[3+2*i]=p.getZ();
         }
         points[2+2*n]=(int)b.x;points[3+2*n]=(int)b.z;

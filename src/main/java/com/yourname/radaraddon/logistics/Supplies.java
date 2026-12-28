@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.logistics;
 
 import com.yourname.radaraddon.campaign.*;
+import com.yourname.radaraddon.ai.tac.HeliDriver;
 import com.yourname.radaraddon.radionet.*;
 import com.yourname.radaraddon.shipyard.*;
 import com.yourname.radaraddon.vs2.VsPhysics;
@@ -60,6 +61,11 @@ final class Supplies {
             Vec3 target=u.target.equals(Vec3.ZERO)?from.add(player.getLookAngle().multiply(1,0,1).normalize().scale(36)):u.target;
             if(!launch(l,p,u,from,target))return "未找到安全出营点，或缺少同网电台";
         }else if(action.equals("recall")||action.equals("service")){
+            if(u.type()==2&&action.equals("recall")&&!u.stay&&
+                    (u.state.equals("REARM")||u.state.equals("WAIT_STOCK"))){
+                // Cancel automatic redeployment without waiving an outstanding bill or cooldown.
+                u.stay=true;b.setDirty();return "";
+            }
             if(!u.state.equals("ACTIVE"))return "该单位尚未出营或正在整备";
             if(u.type()==2){
                 if(!p.airfield())return "无合法停机坪";
@@ -91,7 +97,6 @@ final class Supplies {
             if(radio==null||radio.iff<=0||AirSupportOps.launch(l,p.owner,u.id,u.model,from,target,radio.iff)<=0)return false;
             clearAirPayment(u);
             u.roster.remove("absent");
-            u.roster.putLong("airHull",AirSupportOps.hull(l,p.owner,u.id));
             u.readyAt=0;
         }else if(!LogisticsRoster.start(l,u.roster,u.id,p.owner,u.model,from,target))return false;
         u.target=target;u.state="ACTIVE";return true;
@@ -131,28 +136,30 @@ final class Supplies {
             if(!p.owner.equals(owner)||base!=null&&!p.id.equals(base))continue;
             SupplyUnit u=p.pool.get(unit);
             if(u==null||!u.model.equals(model))continue;
-            long live=AirSupportOps.hull(l,owner,unit);
-            if((live>0?live:u.roster.getLong("airHull"))!=shipId)return false;
+            // The controller notifies before releasing the hull. Stale callbacks cannot
+            // claim a new sortie, or turn a lost aircraft back into stock.
+            if(AirSupportOps.hull(l,owner,unit)!=shipId)return false;
             var cost=kit(ammo,1,repair);
-            if(cost==null||!recordDeparture(u,p.id,shipId,cost))return false;
+            if(cost==null||!recordDeparture(u,p.id,cost))return false;
             book.setDirty();return true;
         }
         return false;
     }
-    static boolean recordDeparture(SupplyUnit u,UUID base,long hull,Map<String,Integer> cost){
-        if(u.type()!=2||hull<=0||cost.getOrDefault(FUEL,0)!=1||
+    static boolean recordDeparture(SupplyUnit u,UUID base,Map<String,Integer> cost){
+        if(!("ch53".equals(u.model)||"attack".equals(u.model)||"fighter".equals(u.model))
+                ||base==null||cost.getOrDefault(FUEL,0)!=1||
                 !u.state.equals("RECALL")&&!u.state.equals("ACTIVE"))return false;
         if(u.state.equals("ACTIVE"))u.stay=true; // Automatic RTB, not a player-requested turnaround.
         var debt=new CompoundTag();
         cost.forEach(debt::putInt);
         clearAirPayment(u);
-        u.roster.remove("absent");u.roster.remove("airHull");
+        u.roster.remove("absent");
         u.roster.putUUID("returnBase",base);u.roster.put("returnCost",debt);
         u.state="WAIT_STOCK";u.readyAt=0;
         return true;
     }
     static boolean settleDeparture(SupplyPost p,SupplyUnit u,long now){
-        if(!u.state.equals("WAIT_STOCK")||u.type()!=2||!u.roster.hasUUID("returnBase")
+        if(p.pool.get(u.id)!=u||!u.state.equals("WAIT_STOCK")||u.type()!=2||!u.roster.hasUUID("returnBase")
                 ||!p.id.equals(u.roster.getUUID("returnBase")))return false;
         var debt=u.roster.getCompound("returnCost");
         if(debt.getInt(FUEL)!=1)return false;
@@ -188,7 +195,7 @@ final class Supplies {
             if(u.state.equals("REARM")){
                 if(now>=u.readyAt){
                     u.state="PARK";
-                    if(!u.stay&&!launch(level,p,u,point,u.target)&&u.type()!=2){
+                    if(!u.stay&&!launch(level,p,u,point,u.target)){
                         // The pad may be occupied or outside the naturally loaded world.
                         // Keep the paid return pending and retry without another debit.
                         u.state="REARM";u.readyAt=now+100;
@@ -198,6 +205,10 @@ final class Supplies {
             }
             boolean recall=u.state.equals("RECALL");
             if(u.type()==2){
+                if(u.state.equals("WAIT_STOCK")){
+                    if(p.airfield())settleDeparture(p,u,now);
+                    continue;
+                }
                 long hull=AirSupportOps.hull(level,p.owner,u.id);
                 if(hull<=0){
                     if(!u.roster.contains("absent"))u.roster.putLong("absent",now);
@@ -205,12 +216,31 @@ final class Supplies {
                     continue;
                 }
                 u.roster.remove("absent");
-                if(!recall||!nearPad(level,p,u,point))continue;
-                // The return controller supplies the exact expended rack list to begin().
+                if(!recall||!u.model.startsWith("rseji")||!AirSupportOps.airborne(level,p.owner,u.id))continue;
+                var pilot=HeliDriver.pilot(hull);
+                if(pilot==null)continue;
+                // A rejected order or loss of its pad sends the pilot back to STATION.
+                // A newly rebuilt pilot instead arrives directly in PARK on a different hull.
+                if(!pilot.parked()&&!pilot.servicing(p.id)){airDenied(u);continue;}
+                if(!pilot.parked()||!p.airfield()||!airPending(u,p.id))continue;
                 long paid=u.roster.getLong("paidUntil");
-                if(paid==0||now>paid+600)continue;
+                if(now<paid)continue;
+                Object ship=VsPhysics.shipById(level,hull);
+                Vec3 at=ship==null?null:VsPhysics.worldPos(ship);
+                if(at==null||!Double.isFinite(point.lengthSqr()+at.lengthSqr()))continue;
+                if(at.distanceToSqr(point)>24*24){
+                    // PARK stops following the moving deck. Only re-vector an
+                    // already serviced, crew-free aircraft, never skip INBOUND.
+                    AirSupportOps.requestReturn(level,p.owner,u.id,point);
+                    continue;
+                }
+                // Crew or a moving pad may delay parking indefinitely. A paid service
+                // does not expire, but damage sustained since it finished is not free.
+                boolean damaged=pilot.needsRepair(ship);
+                if(damaged&&p.get(MATERIALS)<1)continue;
                 if(!AirSupportOps.park(level,p.owner,u.id,point))continue;
-                u.roster.remove("paidUntil");u.readyAt=paid;
+                if(damaged)p.pay(Map.of(MATERIALS,1));
+                clearAirPayment(u);u.readyAt=paid;
             }else{
                 String result=LogisticsRoster.tick(level,u.roster,recall?point:null);
                 if(result.equals("LOST")){
@@ -245,10 +275,10 @@ final class Supplies {
                 }
                 continue;
             }
-            var nearest=b.posts.values().stream().filter(o->o!=p&&o.owner.equals(p.owner)&&o.online()
-                    &&(o.field||u.type()==2)&&b.room(o,u.model,1)&&o.world(l)!=null)
+            var nearest=b.posts.values().stream().filter(o->o!=p&&o.owner.equals(p.owner)&&o.airfield()
+                    &&b.room(o,u.model,1)&&o.world(l)!=null)
                 .min(Comparator.comparingDouble(o->o.world(l).distanceToSqr(u.target))).orElse(null);
-            if(nearest!=null){u.state="ACTIVE";nearest.pool.put(u.id,u);}
+            if(nearest!=null){airDenied(u);nearest.pool.put(u.id,u);}
         }
     }
     private static boolean reassign(ServerLevel level, SupplyBook book, UUID owner, SupplyUnit unit,

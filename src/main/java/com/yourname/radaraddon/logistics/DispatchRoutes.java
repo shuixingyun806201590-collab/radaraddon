@@ -110,14 +110,17 @@ final class DispatchRoutes {
             p.pool.put(unit.id,unit);p.deficits.computeIfPresent(model,(k,v)->v<=1?null:v-1);b.setDirty();
         }
     }
-    private static boolean dock(SupplyPost home,FreightOrder order){
-        if(!home.online()||order.carrier==null||home.pool.containsKey(order.carrier.id)
+    static boolean dock(SupplyPost home,FreightOrder order){
+        if(!order.returning||!order.arrived||!home.id.equals(order.from)||!home.owner.equals(order.owner)
+                ||!home.online()||order.carrier==null||home.pool.containsKey(order.carrier.id)
+                ||order.unit!=null&&(home.pool.containsKey(order.unit.id)||order.unit.id.equals(order.carrier.id))
                 ||home.pool.size()+1+(order.unit==null?0:1)>MAX_UNITS)return false;
         if(!unload(home,order))return false;
         home.pool.put(order.carrier.id,order.carrier);
         return true;
     }
-    private static void recall(FreightOrder order,boolean truck){
+    static void recall(FreightOrder order,boolean truck){
+        if(order.returning)return;
         order.returning=true;
         order.road.reset();
         if(truck)order.index=Math.max(0,order.index-1);

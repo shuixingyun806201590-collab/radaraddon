@@ -134,7 +134,8 @@ public final class LogisticFront {
     }
 
     int morale(FrontEdge edge) {
-        if (sampled < 0 || edge.drill()) return 0;
+        if (sampled < 0 || edge.held() < 0 || edge.held() >= towns.length
+                || edge.other() < 0 || edge.other() >= towns.length) return 0;
         var home = towns[edge.held()];
         var away = towns[edge.other()];
         if (home.strength == 0 && away.strength == 0) return 0;
@@ -145,7 +146,7 @@ public final class LogisticFront {
     /** Advance by one adjacent land cell per formation pulse. Only inspect existing territory data.
      * Never flip a city or a cell with an actual ground order or a contested physical trench. */
     boolean march(CampaignFronts fronts, CampaignSavedData d, ProvinceGrid grid, int zone, Map<Integer, Integer> occupied) {
-        if (sampled < 0 || d.clock < sampled || d.clock - sampled >= 40 || !enabled(d)
+        if (zone < 0 || zone >= lastMarch.length || sampled < 0 || d.clock < sampled || d.clock - sampled >= 40 || !enabled(d)
                 || lastMarch[zone] == d.clock) return false;
         lastMarch[zone] = d.clock;
         return move(fronts, d.clock, grid, zone, occupied);
@@ -174,8 +175,10 @@ public final class LogisticFront {
                 if (sector.strength == 0) sector = towns[theirTown];
                 if (sector.strength == 0 || clock < sector.nextMarch) continue;
                 probes++;
-                int direction = sector.direction(local(grid.worldX(k), grid.worldZ(k), sector));
-                if (direction == 0) continue;
+                // A formation in a lost district may push back into it from a neighbouring foothold.
+                // Its raid penalty must never force a withdrawal in that neighbouring district.
+                int direction = sector.direction(local(grid.worldX(k), grid.worldZ(k), towns[ourTown]));
+                if (direction == 0 || direction < 0 && sector != towns[ourTown]) continue;
                 int cell = direction > 0 ? n : k;
                 if (grid.urban.get(cell) || occupied.containsKey(cell)) continue;
                 int px = grid.worldX(cell), pz = grid.worldZ(cell);

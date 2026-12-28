@@ -15,6 +15,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.Container;
 import net.minecraft.world.level.Explosion;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.level.ExplosionEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
@@ -72,6 +73,29 @@ public final class PostBlasts {
                 && pos.getZ() >= root.getZ() && pos.getZ() <= root.getZ() + 1;
     }
 
+    /** An unloaded core remains authoritative in the ledger. A loaded replacement belongs to its own owner. */
+    private static boolean registered(ServerLevel level, SupplyPost p) {
+        var chunk = level.getChunkSource().getChunkNow(p.core.getX() >> 4, p.core.getZ() >> 4);
+        if (chunk == null) return true;
+        return chunk.getBlockState(p.core).is(LogisticsRegistry.FOB.get())
+                && chunk.getBlockEntity(p.core, LevelChunk.EntityCreationType.CHECK) instanceof SupplyAnchor anchor
+                && !anchor.isRemoved() && p.id.equals(anchor.base) && p.owner.equals(anchor.owner);
+    }
+
+    private static boolean protect(ServerLevel level, BlockPos root, BlockPos pos) {
+        if (!coreCell(root, pos)) return false;
+        var chunk = level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
+        if (chunk == null) return false;
+        var state = chunk.getBlockState(pos);
+        return root.equals(pos) ? state.is(LogisticsRegistry.FOB.get())
+                : state.is(LogisticsRegistry.PART.get()) && root.equals(FobPart.root(pos, state));
+    }
+
+    static boolean inBounds(SupplyPost p, int area) {
+        var zone = p.zone[area];
+        return zone != null && zone.fits(area) && zone.inside(p.core, SupplyRules.RADIUS);
+    }
+
     @SubscribeEvent(priority = EventPriority.HIGHEST)
     public static void detonate(ExplosionEvent.Detonate event) {
         if (failed || SECONDARY.get() != null || !(event.getLevel() instanceof ServerLevel level)
@@ -93,9 +117,9 @@ public final class PostBlasts {
         var destroyed = new ArrayList<SupplyPost>();
         for (var p : book.posts.values()) {
             int damage = hit(p, center, radius);
-            if (damage <= 0) continue;
+            if (damage <= 0 || !registered(level, p)) continue;
             // Let HP decide the lifetime of exactly this 2x2x2 core. Keep every other affected block.
-            if (!SupplyRules.fuse(radius)) event.getAffectedBlocks().removeIf(cell -> coreCell(p.core, cell));
+            if (!SupplyRules.fuse(radius)) event.getAffectedBlocks().removeIf(cell -> protect(level, p.core, cell));
             // A destruction job may post both entity and terrain descriptors on the same tick.
             if (!SupplyRules.fuse(radius) && LAST_HIT.getOrDefault(p, Long.MIN_VALUE) == now) continue;
             LAST_HIT.put(p, now);
@@ -113,8 +137,8 @@ public final class PostBlasts {
         try {
             for (var p : destroyed) destroy(level, book, p, now);
             for (var p : destroyed) {
-                if (p.zone[1] != null) burst(level, p.zone[1].landing(), 8);
-                if (p.zone[0] != null) burst(level, p.zone[0].landing(), 7);
+                if (inBounds(p, 1)) burst(level, p.zone[1].landing(), 8);
+                if (inBounds(p, 0)) burst(level, p.zone[0].landing(), 7);
             }
         } finally {
             SECONDARY.remove();
@@ -126,9 +150,9 @@ public final class PostBlasts {
         p.stock.clear();
         p.deficits.clear();
         // Only admitted supply stacks still waiting in loaded registered boxes are warehouse cargo.
-        for (long key : p.containers) {
+        if (inBounds(p, 1)) for (long key : p.containers) {
             var pos = BlockPos.of(key);
-            if (p.zone[1] == null || !p.zone[1].has(pos)) continue;
+            if (!p.zone[1].has(pos)) continue;
             var be = Warehouse.existing(level, pos);
             if (!Warehouse.eligible(be)) continue;
             var box = (Container) be;

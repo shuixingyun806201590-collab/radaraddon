@@ -138,6 +138,18 @@ public final class LogisticFrontChecks {
         check(resume.snapshot(cd, 12840).get(0).supply() == 100, "debuff expired");
         loaded.forget(0);
         check(resume.snapshot(cd, 12840).get(0).reserve() == 0, "resite clears formation");
+
+        var frontier = new CampaignFronts();
+        var border = frontier.logistics;
+        for (int k = 0; k <= 12; k++) grid.set(k, true);
+        check(grid.district[12] == 0 && grid.district[13] == 4, "district boundary");
+        border.assign(4, 8, 20);
+        border.defeated(4, 40);
+        border.sample(cd, List.of(new FrontDepot(400,16,100)), 40);
+        check(!border.move(frontier, 40, grid, 0, Map.of()) && grid.blue.get(12),
+                "raid in adjacent town cannot dislodge a supplied friendly foothold");
+        border.sample(cd, List.of(new FrontDepot(400,16,100)), 24040);
+        check(border.move(frontier, 24040, grid, 0, Map.of()) && grid.blue.get(13), "recover into assigned district");
     }
 
     public static void main(String[] args) {

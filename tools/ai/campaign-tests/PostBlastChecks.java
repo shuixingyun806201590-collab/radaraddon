@@ -25,6 +25,11 @@ public final class PostBlastChecks {
         }
         Vec3 center = Vec3.atCenterOf(p.core);
         Vec3 edge = center.add(96,0,0);
+        check(PostBlasts.inBounds(p,0) && PostBlasts.inBounds(p,1), "admitted secondary sites");
+        var warehouse = p.zone[1];
+        p.zone[1] = SupplyZone.of(warehouse.min().offset(120,0,0),warehouse.max().offset(120,0,0));
+        check(!PostBlasts.inBounds(p,1), "a stale warehouse outside the field must not detonate");
+        p.zone[1] = warehouse;
         check(PostBlasts.hit(p,edge,8)==0,"unfinished site");
         p.commissioned = true;
         var source = new DamageSource(Holder.direct(new DamageType("test",0f)));

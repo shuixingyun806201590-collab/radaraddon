@@ -113,7 +113,17 @@ public final class LogisticRoads {
         return route;
     }
     public static boolean passable(ServerLevel l,long cell){
+        if(l==null||!CampaignProtection.active(l))return false;
         BlockPos p=BlockPos.of(cell);
-        return CampaignRoadQuery.isRoad(l,p.getX(),p.getZ())&&friendly(l,p.getX(),p.getZ());
+        // While a zone is being undone its old pavement index survives until the journal drains.
+        // Use the same eligibility as dispatch, but retain constant-time mask probes for moving trucks.
+        var roads=CampaignRoadData.get(l);
+        for(int zone=0;zone<CampaignRoadData.ZONES;zone++){
+            if(roads.graphs[zone]==null||!roads.build[zone]||CampaignRoads.undoing(zone))continue;
+            var index=CampaignRoads.builder(zone);
+            if(index.built.test(p.getX(),p.getZ())||index.bridges.test(p.getX(),p.getZ()))
+                return friendly(l,p.getX(),p.getZ());
+        }
+        return false;
     }
 }

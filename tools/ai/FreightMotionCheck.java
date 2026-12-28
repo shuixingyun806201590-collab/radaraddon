@@ -114,7 +114,51 @@ public final class FreightMotionCheck {
         check(next && banked && m.reached, "coordinated turn");
     }
 
+    private static void closures() {
+        long[] samples = new long[8192];
+        for (int i = 0; i < samples.length; i++) samples[i] = i;
+        FreightRoad gate = new FreightRoad();
+        int[] calls = {0};
+        long tick = 0;
+        for (; tick < 3000; tick++) {
+            calls[0] = 0;
+            boolean clear = gate.open(samples, 0, false, tick, p -> { calls[0]++; return p != 8191; });
+            check(calls[0] <= FreightRoad.BUDGET, "unbounded road scan");
+            if (!clear) break;
+        }
+        check(gate.blocked == 8191, "never checked end");
+        check(!gate.open(samples, 0, false, tick + 1, p -> true), "retry flood");
+        check(gate.open(samples, 0, false, tick + 20, p -> true), "outbound did not resume");
+        check(!gate.open(samples, 177, false, tick + 21, p -> p != 177), "entered newly hostile cell");
+        gate.reset();
+        check(gate.open(samples, 176, true, tick + 22, p -> p != 177), "broken road behind recall");
+        check(!gate.open(samples, 175, true, tick + 23, p -> p != 175), "return crossed blocked sample");
+        check(gate.open(samples, 175, true, tick + 43, p -> true), "return did not resume");
+        check(!gate.open(new long[0], 0, false, tick + 44, p -> true), "invalid route accepted");
+    }
+
+    private static void divert(FreightKind kind, int after) {
+        FreightMotion m = new FreightMotion();
+        m.launch(0, 64, 0, 2500, 0);
+        double speed = kind == FreightKind.HELICOPTER ? 1.35 : 2.9;
+        for (int i = 0; i < after && !m.reached; i++) m.step(kind, 2500, 63, 0, true, speed, 0, 0, 0);
+        double old = m.x;
+        m.recall(kind);
+        check(m.x == old && !m.reached, "teleported on recall");
+        for (int i = 0; i < 16000 && !m.reached; i++) {
+            double x = m.x, z = m.z;
+            m.step(kind, 0, 64, 0, true, speed, 0, 0, 0);
+            check(Math.hypot(x - m.x, z - m.z) < 3.5, "return teleport");
+        }
+        check(m.reached && Math.hypot(m.x, m.z) < .1 && Math.abs(m.y - 64) < .1, "failed divert " + kind + " " + after);
+    }
+
     public static void main(String[] args) {
+        closures();
+        for (int tick : new int[]{5, 85, 200, 640, 920}) {
+            divert(FreightKind.PLANE, tick);
+            divert(FreightKind.HELICOPTER, tick);
+        }
         for (double spacing : new double[]{.1, 1, 4, 12})
             for (double speed : new double[]{.17, .4, 1.1}) road(spacing, speed);
         for (double speed : new double[]{.5, 1, 1.8, 2.5})
