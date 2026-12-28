@@ -74,7 +74,7 @@ public final class TacPilot {
 			p.mpos = last.mpos.add(last.mvel.scale(1 / 20.0));
 			p.mvel = last.mvel;
 		}
-		if (!p.hasTarget && p.t - memory.lastTarget > REFILL_IDLE && (far < FAR_ROUNDS || close < CLOSE_ROUNDS)) {
+		if ((support == null || !support.limited()) && !p.hasTarget && p.t - memory.lastTarget > REFILL_IDLE && (far < FAR_ROUNDS || close < CLOSE_ROUNDS)) {
 			far = FAR_ROUNDS;
 			close = CLOSE_ROUNDS;
 			note(l, "补满导弹（" + Math.round(REFILL_IDLE) + " 秒无目标）");
@@ -118,7 +118,7 @@ public final class TacPilot {
 			com.yourname.radaraddon.radar.SensorIlluminateIndex.publish(l, guideTarget, shipId,
 					com.yourname.radaraddon.sensor.IlluminateKind.TRACK, Math.toDegrees(Math.atan2(to.z, to.x)), 1f);
 		}
-		if (c.fireGun && c.gunAim != null) gunRounds += TacWeapons.gun(gun, l, ship, shipId, new Vec3(c.gunAim.x, c.gunAim.y, c.gunAim.z));
+		if (c.fireGun && c.gunAim != null) gunRounds += TacWeapons.gun(gun, l, ship, shipId, new Vec3(c.gunAim.x, c.gunAim.y, c.gunAim.z), GaSupport.gunLeft(support, gunRounds));
 		else gun.rest();
 		if (c.flare) {
 			TacWeapons.flares(l, ship, shipId, own, nose);

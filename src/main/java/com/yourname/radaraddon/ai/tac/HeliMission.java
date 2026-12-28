@@ -41,6 +41,7 @@ final class HeliMission {
         fly(here,false,"待命");
     }
     boolean start(ServerLevel l,HeliPilot p,AirSupportSortie s){
+        if(s.radioStock())return AirSupportOps.recallRadio(l,s);
         return start(l,p,s,null);
     }
     boolean start(ServerLevel l,HeliPilot p,AirSupportSortie s,UUID destination){

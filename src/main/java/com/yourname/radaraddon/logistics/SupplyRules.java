@@ -13,6 +13,7 @@ public final class SupplyRules {
     private static final Set<String> AMMO=Set.of(
         "createbigcannons:big_cartridge","createbigcannons:ap_shot","createbigcannons:autocannon_cartridge",
         "radaraddon:far_missile_1","radaraddon:agmmissile_1",
+        "radaraddon:jdam_2","radaraddon:cluster500_bomb",
         "radaraddon:spike_nlos","radaraddon:kh38mt","radaraddon:laser_guided_missile","radaraddon:closemissile_1","radaraddon:tvguidedmissile",
         "radaraddon:rockets","radaraddon:machinegun_normal_ammunition","radaraddon:ammobox_1",
         "radaraddon:antitankmissile_2","radaraddon:ap_sammo","radaraddon:ur77_line_charge");

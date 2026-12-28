@@ -99,15 +99,18 @@ final class Supplies {
             if(radio==null||radio.iff<=0)return false;
             long sortie=AirSupportOps.launch(l,p.owner,u.id,u.model,from,target,radio.iff);
             if(sortie<=0)return false;
-            AirSlot.clear(u);
-            u.roster.putLong("sortie",sortie);
-            u.roster.putLong("airHull",AirSupportOps.hull(l,p.owner,u.id));
-            u.roster.remove("lastReceipt");u.roster.remove("handoff");
-            clearAirPayment(u);
-            u.roster.remove("absent");
-            u.readyAt=0;
+            bindFlight(l,p,u,sortie);
         }else if(!LogisticsRoster.start(l,u.roster,u.id,p.owner,u.model,from,target))return false;
         u.target=target;u.state="ACTIVE";return true;
+    }
+    static void bindFlight(ServerLevel l,SupplyPost p,SupplyUnit u,long sortie){
+        AirSlot.clear(u);
+        u.roster.putLong("sortie",sortie);
+        u.roster.putLong("airHull",AirSupportOps.hull(l,p.owner,u.id));
+        u.roster.remove("lastReceipt");u.roster.remove("handoff");
+        clearAirPayment(u);
+        u.roster.remove("absent");
+        u.readyAt=0;
     }
     static Vec3 airPosition(ServerLevel l,SupplyPost p,SupplyUnit u){
         long hull=AirSupportOps.hull(l,p.owner,u.id);
