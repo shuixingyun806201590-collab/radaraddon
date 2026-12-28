@@ -154,6 +154,13 @@ public final class CityRoadProbe {
             initial=row.z;next();return;
         }
         if(stage==3){
+            if(elapsed%40==0 || elapsed==1) for(var tank:row.tanks)if(tank!=null) {
+                var pilot=com.yourname.radaraddon.ai.ground.GroundPilots.pilot(tank.id);
+                say("drive "+tank.id+" start="+tank.roadStart+" pos="+com.yourname.radaraddon.vs2.VsPhysics.worldPos(
+                        com.yourname.radaraddon.vs2.VsPhysics.loadedShipById(l,tank.id))+" "
+                        +(pilot==null?"no pilot":pilot.describe(l.getGameTime()))+" "
+                        +com.yourname.radaraddon.ai.ground.GroundNavGoto.describe(tank.id));
+            }
             if(elapsed==180)p.teleportTo(l,-760,y+30,0,-90,25);
             if(elapsed<330)return;
             check(cars==2 && count==10 && row.tanks[0].id==killed && row.tanks[1].id==survivor,"760m retains same vehicles and squads");

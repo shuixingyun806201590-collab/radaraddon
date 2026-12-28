@@ -21,3 +21,9 @@ GuardCatastrophic 核心先锁死，管理器可迟到。检查同一艘实体�
 ## 冷池错峰
 
 TAOV 首次组装可能长于请求冷却。groundcity03 第 2971–2972 行记录 t556 从一辆车直接变为两辆车加五人。除了限制发起部署的次数，还要在 FrontTank.fielded 从 false 变 true 时，重新将下一批推迟 20 tick。测试看实车在场数量和同刻新增人数。远端撤收前还须排除接触记忆，步兵刚阵亡后接触与巡逻脱战缓冲可能累计约 400 tick。
+
+复验 375784f166c9 在 t425/575/595/615 到齐。领车路线 FOUND 仍可能在同一坐标停留。巡逻的 FrontTank.finished 在跨壕导航、票及其脱困逻辑前返回，因此需要单独接回已加载船体唤醒和 FrontDriveWatch。验两车实车坐标和输出。
+
+## 离线封装身份
+
+本机 Gradle 传递环境时可能丢失空的 GIT_CONFIG_VALUE_0，让 Git 无法读提交。先用工作树的 git status 和 rev-parse 复核，离线 Gradle 单次进程可设 GIT_CONFIG_COUNT=0，不改全局 Git 或推送环境。完整重跑 reobfJar，检查生成的 build.properties 与候选 JAR 的 commit、dirty、seal。曾出现构建成功但 commit=unknown，必须拦截，禁止手改产物。

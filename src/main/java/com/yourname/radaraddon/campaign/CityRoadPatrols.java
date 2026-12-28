@@ -196,8 +196,11 @@ final class CityRoadPatrols {
                 built=deploy(level,p,player,team==null?"gv_ground":team,now);
             }
             if (engaged) {
-                for (var t:p.tanks) if (t!=null && t.present(level) && !t.approach.engaged()
-                        && GroundNavGoto.frontOrder(t.id)) GroundNavGoto.stop(t.id);
+                for (var t:p.tanks) if (t!=null && t.present(level) && !t.approach.engaged()) {
+                    if (GroundNavGoto.frontOrder(t.id)) GroundNavGoto.stop(t.id);
+                    if (t.roadStart && !GroundNavGoto.active(t.id)) stopPatrol(t,now);
+                    t.watch.reset();
+                }
             } else if (!assembling && player!=null && p.parked[0]==null && p.parked[1]==null
                     && (now>=p.formUntil || p.troops.count()>=p.soldiers(0)+p.soldiers(1))) follow(level,p,now);
             if (p.attempts>=8 && !engaged && !aboard(level,p)) {
@@ -300,20 +303,8 @@ final class CityRoadPatrols {
                 if (pad!=null) com.yourname.radaraddon.limb.StalkerCore.patrolOrder(l,t.id,t.token,Vec3.atBottomCenterOf(pad.above()));
                 continue;
             }
-            var pilot=GroundPilots.pilot(t.id);
-            if (pilot==null || pilot.hasDebugOrder() || GroundNavGoto.active(t.id) && !GroundNavGoto.frontOrder(t.id)) continue;
             Vec3 to=j==0 || p.tanks[0]==null ? destination : p.pos().subtract(axis.scale(23));
-            if (CityPatrolPads.surface(l,to)==null) {
-                if (GroundNavGoto.frontOrder(t.id)) GroundNavGoto.stop(t.id);
-                continue;
-            }
-            if (distance(VsPhysics.worldPos(VsPhysics.loadedShipById(l,t.id)),to)<5) {
-                if (GroundNavGoto.frontOrder(t.id)) GroundNavGoto.stop(t.id);
-                GroundPilots.post(t.id,GroundDriveIntent.STOP,now);
-            } else if (!GroundNavGoto.active(t.id) || !BlockPos.containing(to).equals(t.goal)) {
-                GroundNavGoto.approachFront(l,t.id,to.x,to.z,6);
-                t.goal=BlockPos.containing(to);
-            }
+            order(l,t,to,now);
         }
         for(int i=0;i<p.strength();i++) {
             var s=p.troops.at(i);
@@ -324,6 +315,64 @@ final class CityRoadPatrols {
             if (p.tanks[0]==null && p.tanks[1]==null) at=destination.add(right.scale(i<5?5:-5));
             var pad=CityPatrolPads.surface(l,at);
             if (pad!=null) p.troops.movePost(s,pad.above());
+        }
+    }
+
+    private static void stopPatrol(FrontTank t,long now) {
+        var pilot=GroundPilots.pilot(t.id);
+        if (pilot!=null && !pilot.hasDebugOrder()) GroundPilots.post(t.id,GroundDriveIntent.STOP,now);
+        t.roadStart=false;
+    }
+
+    private static void order(ServerLevel l,FrontTank t,Vec3 to,long now) {
+        var pilot=GroundPilots.pilot(t.id);
+        boolean active=GroundNavGoto.active(t.id);
+        if (pilot==null || pilot.hasDebugOrder() || active && !GroundNavGoto.frontOrder(t.id)) {
+            t.roadStart=false;
+            t.watch.reset();
+            return;
+        }
+        Object ship=VsPhysics.loadedShipById(l,t.id);
+        if (ship==null) return;
+        Vec3 from=VsPhysics.worldPos(ship);
+        double remaining=distance(from,to);
+        if (!Double.isFinite(remaining) || remaining<5 || CityPatrolPads.surface(l,to)==null) {
+            if (active) GroundNavGoto.stop(t.id);
+            stopPatrol(t,now);
+            t.watch.reset();
+            return;
+        }
+        if (pilot.waitingForTraffic(now)) { t.watch.reset(); return; }
+        var goal=BlockPos.containing(to);
+        boolean changed=!goal.equals(t.goal);
+        if (changed) t.watch.reset();
+        boolean stalled=t.watch.stalled(now,remaining);
+        if (active && !changed && !stalled && !GroundNavGoto.needsRetry(t.id)) return;
+        if (pilot.lastState()==null || !VsPhysics.wake(ship) || VsPhysics.isStaticNow(ship)) return;
+        // Wake a cold hull with a single checked launch. Hand the following leg back to GV-2.
+        if ((!active && t.goal==null || stalled) && remaining>=9) {
+            Vec3 direction=new Vec3(to.x-from.x,0,to.z-from.z).normalize();
+            double yaw=pilot.lastState().yaw();
+            Vec3 end=from.add(direction.scale(9));
+            if (direction.x*Math.sin(yaw)-direction.z*Math.cos(yaw)>.97
+                    && CityPatrolPads.straight(l,t.id,from,end,pilot.model())) {
+                if (active) GroundNavGoto.stop(t.id);
+                GroundPilots.reset(t.id);
+                GroundPilots.post(t.id,GroundDriveIntent.toPoint(end.x,end.z,5),now);
+                t.roadStart=true;
+                t.goal=goal;
+                t.watch.reset();
+                return;
+            }
+        }
+        t.roadStart=false;
+        if (stalled && active && GroundNavGoto.recoverFront(t.id,to.x,to.z)) {
+            t.watch.reset();
+            return;
+        }
+        if (GroundNavGoto.approachFront(l,t.id,to.x,to.z,6)) {
+            t.goal=goal;
+            if (stalled) t.watch.reset();
         }
     }
 
