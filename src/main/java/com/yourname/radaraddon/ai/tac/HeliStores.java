@@ -131,12 +131,14 @@ final class HeliStores {
         }
         return fallback;
     }
-    void consume(HeliRack r){
+    boolean consume(HeliRack r){
         cursor=racks.indexOf(r)+1;
         if(!r.show(yard,r.left-1)){
             racks.remove(r);lost(r);
             RadarAddonMod.LOGGER.warn("Helicopter rack unavailable after launch at {}",r.pos);
+            return false;
         }
+        return true;
     }
     Map<String,Integer> cost(){
         Map<String,Integer> need=new HashMap<>(destroyed);

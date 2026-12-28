@@ -74,7 +74,14 @@ public final class SupportDrivers {
     /** Snapshot actual expenditure before end() releases the pilot. Only JH-17 and FOX2 are roster templates. */
     public static java.util.Map<String,Integer> expenditure(int driver,long sid) {
         var out=new java.util.HashMap<String,Integer>();
-        if(driver==GaSupport.TAC){
+        if(driver==GaSupport.HELI){
+            var p=HeliDriver.pilot(sid);
+            if(p==null || p.transport())return java.util.Map.of();
+            p.stores.verify(sid);
+            out.putAll(p.stores.cost());
+            if(p.mission.state==HeliMission.SERVICE)
+                p.mission.charged.forEach((k,n)->out.computeIfPresent(k,(key,x)->x>n?x-n:null));
+        }else if(driver==GaSupport.TAC){
             var p=TacDriver.pilot(sid);
             if(p!=null){
                 debit(out,"radaraddon:far_missile_1",p.shotsFar);

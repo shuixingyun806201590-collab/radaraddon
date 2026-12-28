@@ -35,9 +35,10 @@ public final class HeliProbeUi {
         centered.set(screen,true);
         WorldMapView view=(WorldMapView)camera.get(screen);
         int right=(int)rail.get(screen),bottom=(int)bar.get(screen);
-        view.pxPerBlock=Math.min(.8,(bottom-130)/265.);
-        view.center(HeliProbe.ax,HeliProbe.az+75);
-        screen.mouseClicked(right*.5,30+(bottom-36)*.5-75*view.pxPerBlock,0);
-        HeliProbe.clicked=true;
+        // Reserve the lower 65 px for the panel and leave space for the rotor label.
+        view.pxPerBlock=Math.min(.8,(bottom-143)/245.);
+        double clickY=53;
+        view.center(HeliProbe.ax,HeliProbe.az+(30+(bottom-36)*.5-clickY)/view.pxPerBlock);
+        HeliProbe.clicked=screen.mouseClicked(right*.5,clickY,0);
     }
 }

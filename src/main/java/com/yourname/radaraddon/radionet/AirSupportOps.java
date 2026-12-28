@@ -63,13 +63,28 @@ public final class AirSupportOps {
 
     @Nullable
     public static AirSupportSortie ownedBy(UUID owner) {
-        for (AirSupportSortie s : SORTIES.values()) if (s.owner.equals(owner) && s.state != AirSupportSortie.GONE) return s;
+        for (AirSupportSortie s : SORTIES.values())
+            if (s.logisticsUnit==null && s.owner.equals(owner) && s.state != AirSupportSortie.GONE) return s;
         return null;
+    }
+
+    /** Prefer the actual cabin, then a radio shuttle, then an available industrial lift. */
+    @Nullable
+    public static AirSupportSortie transport(ServerPlayer player) {
+        AirSupportSortie pick=null;
+        for(var s:SORTIES.values()){
+            if(!"ch53-lift".equals(s.blueprint) || !s.owner.equals(player.getUUID())
+                    || !s.dim.equals(player.serverLevel().dimension()) || s.state==AirSupportSortie.GONE)continue;
+            if(com.yourname.radaraddon.campaign.AirTaxi.aboard(player,s))return s;
+            if(s.state!=AirSupportSortie.LOITER && s.state!=AirSupportSortie.SPAWNING)continue;
+            if(pick==null || pick.logisticsUnit!=null && s.logisticsUnit==null)pick=s;
+        }
+        return pick;
     }
 
     public static int activeOnNet(net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dim, int iff) {
         int n = 0;
-        for (AirSupportSortie s : SORTIES.values()) if (s.iff == iff && s.dim.equals(dim) && s.state != AirSupportSortie.GONE) n++;
+        for (AirSupportSortie s : SORTIES.values()) if (s.logisticsUnit==null && s.iff == iff && s.dim.equals(dim) && s.state != AirSupportSortie.GONE) n++;
         return n;
     }
 
@@ -87,6 +102,11 @@ public final class AirSupportOps {
         return s == null ? 0 : s.shipId;
     }
 
+    public static boolean unconfirmed(ServerLevel l,UUID owner,UUID unit) {
+        var s=unit(l,owner,unit);
+        return s!=null && s.state==AirSupportSortie.SPAWNING && s.replacementTick==0;
+    }
+
     public static boolean airborne(ServerLevel l, UUID owner, UUID unit) {
         var s = unit(l, owner, unit);
         return s != null && s.state == AirSupportSortie.LOITER;
@@ -101,6 +121,7 @@ public final class AirSupportOps {
     }
 
     private static boolean occupied(ServerLevel l,long id){
+        if(l==null)return true;
         for (var p : l.players()) if (com.yourname.radaraddon.campaign.CampaignIntel.playerShip(p)==id) return true;
         return false;
     }
@@ -129,7 +150,7 @@ public final class AirSupportOps {
         var s=unit(l,owner,unit);
         if(!clearOfCrew(l,s) || !s.gunship())return false;
         var pilot=com.yourname.radaraddon.ai.tac.HeliDriver.pilot(s.shipId);
-        return pilot!=null && pilot.parkAt(pad);
+        return pilot!=null && pilot.parked() && pilot.parkAt(pad);
     }
 
     // Runs from the sortie maintenance pass, outside HeliDriver's iterator.
@@ -161,13 +182,14 @@ public final class AirSupportOps {
         }
         Vec3 at = VsPhysics.worldPos(VsPhysics.shipById(l,s.shipId));
         if (at == null || !(at.distanceToSqr(pad) <= 24*24)) return false;
+        if(!removeOwned(l,s))return false;
         end(l.getServer(),s,"驻留入库",0);
         return true;
     }
 
     /** The logistics roster owns the unit identity. A retry never spawns a second aircraft. */
     public static long launch(ServerLevel l, UUID owner, UUID unit, String model, Vec3 pad, Vec3 target, int iff) {
-        if (unit == null || owner == null || iff <= 0 || model == null || pad == null || target == null
+        if (l==null || l!=l.getServer().overworld() || unit == null || owner == null || iff <= 0 || model == null || pad == null || target == null
                 || !Double.isFinite(pad.lengthSqr()+target.lengthSqr()) || !VsPhysics.isLiveLevel(l)) return 0;
         var existing = unit(l, owner, unit);
         if (existing != null) return existing.id;
@@ -224,12 +246,12 @@ public final class AirSupportOps {
         if(!Double.isFinite(x) || !Double.isFinite(z) || Math.hypot(x-player.getX(),z-player.getZ())>8192
             || !player.serverLevel().getWorldBorder().isWithinBounds(BlockPos.containing(x,0,z)))return "§e目的地超出范围";
         if(!groups.isEmpty() && !groups.matches("F[0-9]{1,10}(,F[0-9]{1,10}){0,7}"))return "§e请重新选择步兵";
-        AirSupportSortie s=ownedBy(player.getUUID());
+        AirSupportSortie s=transport(player);
         boolean fresh=s==null;
         if(fresh){
             if(player.isPassenger())return "§e请先离开当前载具";
             String result=summon(player,radio,AirSupportCatalog.SHUTTLE,player.position());
-            s=ownedBy(player.getUUID());
+            s=transport(player);
             if(s==null)return result;
         }
         if(!"ch53-lift".equals(s.blueprint) || !s.dim.equals(player.serverLevel().dimension()))return "§e已有其他队友机在执行任务";
@@ -359,7 +381,7 @@ public final class AirSupportOps {
         double best = Double.MAX_VALUE;
         lastPickWhy = "§e本网没有盘旋中的队友机";
         for (AirSupportSortie s : SORTIES.values()) {
-            if ("ch53-lift".equals(s.blueprint) || s.iff != iff || s.state != AirSupportSortie.LOITER || !s.dim.equals(l.dimension())) continue;
+            if (s.logisticsUnit!=null || "ch53-lift".equals(s.blueprint) || s.iff != iff || s.state != AirSupportSortie.LOITER || !s.dim.equals(l.dimension())) continue;
             GaSupport g = SupportDrivers.supportOf(s.driver, s.shipId);
             if (g == null) continue;
             if (!g.canStrike()) {
@@ -380,7 +402,7 @@ public final class AirSupportOps {
         AirSupportSortie s = player == null ? null : ownedBy(player.getUUID());
         if (s == null) return "§e你没有队友机";
         GaSupport support=SupportDrivers.supportOf(s.driver,s.shipId);
-        if(support!=null && support.passengers)return "§e机上有乘员，请先取消区域任务，待乘员下机后解散";
+        if(occupied(player.getServer().getLevel(s.dim),s.shipId) || support!=null && support.passengers)return "§e机上有乘员，请先取消区域任务，待乘员下机后解散";
         end(player.getServer(), s, "召唤者解散", 0);
         return "§a" + s.label() + " 已解散";
     }
@@ -446,7 +468,7 @@ public final class AirSupportOps {
     public static void tick(MinecraftServer server) {
         if (server == null || SORTIES.isEmpty()) return;
         Set<Long> hulls = new HashSet<>();
-        for (AirSupportSortie s : SORTIES.values()) if (s.shipId > 0) hulls.add(s.shipId);
+        for (AirSupportSortie s : SORTIES.values()) if (!s.purged && s.shipId > 0) hulls.add(s.shipId);
         boolean pvp = RadioServerConfig.supportPvp();
         Map<UUID, List<String>> fuel = new LinkedHashMap<>();
         Set<UUID> owners = new HashSet<>();
@@ -458,6 +480,11 @@ public final class AirSupportOps {
             }
             long now = l.getGameTime();
             Object ship = VsPhysics.shipById(l, s.shipId);
+            if(s.logisticsUnit!=null){
+                if(ship!=null && !s.purged)s.lastPosition=VsPhysics.worldPos(ship);
+                if(s.destroyed){settleLoss(l,s);continue;}
+                if(s.suspending){suspend(l,s);continue;}
+            }
             if (s.state == AirSupportSortie.SPAWNING) {
                 String no = ship == null ? "等待 TAOV 生成" : SupportDrivers.support(l, s.driver, s.shipId, s.blueprint, s.anchor);
                 if (no == null) {
@@ -479,13 +506,16 @@ public final class AirSupportOps {
                             tell(server,s.owner,com.yourname.radaraddon.campaign.AirTaxi.land(caller,target.x,target.z,s.shuttleGroups));
                     }else tell(server, s.owner, "§a队友机 " + s.label() + " 就位，开始盘旋");
                 } else if (now - Math.max(s.startTick,s.replacementTick) > ACK_TICKS) {
-                    end(server, s, "没能接管：" + no, s.cost);
+                    if(s.logisticsUnit!=null)suspend(l,s);
+                    else end(server, s, "没能接管：" + no, s.cost);
                 }
                 continue;
             }
             GaSupport g = SupportDrivers.supportOf(s.driver, s.shipId);
             Vec3 pos = ship == null ? null : VsPhysics.worldPos(ship);
             if (ship == null || g == null) {
+                // Missing, unloaded and destroyed are distinct. Only an explicit loss consumes a roster unit.
+                if(s.logisticsUnit!=null)continue;
                 end(server, s, s.state == AirSupportSortie.RTB ? "返航途中失去联系" : "队友机被击落或被收回", 0);
                 continue;
             }
@@ -529,6 +559,7 @@ public final class AirSupportOps {
                 var spent=roster?SupportDrivers.expenditure(s.driver,s.shipId):Map.<String,Integer>of();
                 boolean damaged=roster && (com.yourname.radaraddon.munitions.AiCombatMass.hasDebit(s.shipId)
                         || VsPhysics.mass(ship)<s.launchedMass*.94);
+                if(s.logisticsUnit!=null && (!roster || !removeOwned(l,s)))continue;
                 mark(s, 7, now);
                 try {
                     if(roster)provider.returned(l,s.owner,s.logisticsUnit,s.returnBase,s.shipId,s.logisticsModel,spent,damaged);
@@ -592,12 +623,99 @@ public final class AirSupportOps {
 
     /** E6（11-05 修订）：召唤者下线 → 队友机消失，按剩余油量（时间）比例退券；返航中下线不退。 */
     public static void logout(ServerPlayer player) {
-        AirSupportSortie s = player == null ? null : ownedBy(player.getUUID());
-        if (s == null) return;
-        ServerLevel l = player.getServer() == null ? null : player.getServer().getLevel(s.dim);
-        long now = l == null ? s.startTick : l.getGameTime();
-        int refund = s.state == AirSupportSortie.SPAWNING ? s.cost : s.state == AirSupportSortie.RTB ? 0 : s.proRata(now);
-        end(player.getServer(), s, "召唤者下线", refund, player);
+        if(player==null || player.getServer()==null)return;
+        for(var s:all()){
+            if(!player.getUUID().equals(s.owner))continue;
+            ServerLevel l=player.getServer().getLevel(s.dim);
+            if(s.logisticsUnit!=null){
+                if(l!=null)suspend(l,s);
+                continue;
+            }
+            long now=l==null?s.startTick:l.getGameTime();
+            int refund=s.state==AirSupportSortie.SPAWNING?s.cost:s.state==AirSupportSortie.RTB?0:s.proRata(now);
+            end(player.getServer(),s,"召唤者下线",refund,player);
+        }
+    }
+
+    /** Mark only. Do not release drivers from inside a driver iterator. */
+    public static void destroyed(ServerLevel l,long ship){
+        if(l==null || !AirSupportHulls.contains(ship))return;
+        for(var s:SORTIES.values())if(s.logisticsUnit!=null && s.shipId==ship && s.dim.equals(l.dimension()) && !s.purged)
+            s.destroyed=true;
+    }
+
+    private static void settleLoss(ServerLevel l,AirSupportSortie s){
+        var provider=com.yourname.radaraddon.logistics.SupplyBaseEndpoint.current();
+        if(provider==null)return;
+        Vec3 at=s.lastPosition==null?s.anchor:s.lastPosition;
+        provider.lost(l,s.owner,s.logisticsUnit,s.shipId,at);
+        end(l.getServer(),s,"工业机战损",0);
+    }
+
+    private static boolean removeOwned(ServerLevel l,AirSupportSortie s){
+        if(s.purged)return true;
+        if(s.logisticsUnit==null || !AirSupportHulls.contains(s.shipId) || occupied(l,s.shipId)
+                || TaovAiBridge.pooled(s.shipId))return false;
+        var pilot=SupportDrivers.supportOf(s.driver,s.shipId);
+        if(pilot!=null && pilot.passengers)return false;
+        var ship=VsPhysics.shipById(l,s.shipId);
+        if(ship==null || !VS2ReflectionHelper.isShipInDimension(ship,l))return false;
+        String name=com.yourname.radaraddon.ai.AiInfoName.of(ship);
+        if(name==null || !(name.equalsIgnoreCase(s.key.substring(8))
+                || name.equalsIgnoreCase("rsAGM") && s.key.equals("default:rseji-AGM")))return false;
+        if(!TaovAiBridge.purge(l,s.shipId))return false;
+        s.purged=true;
+        return true;
+    }
+
+    private static void suspend(ServerLevel l,AirSupportSortie s){
+        if(s.destroyed){settleLoss(l,s);return;}
+        s.suspending=true;
+        var provider=com.yourname.radaraddon.logistics.SupplyBaseEndpoint.current();
+        if(provider==null)return;
+        if(s.debt==null){
+            boolean pending=s.state==AirSupportSortie.SPAWNING;
+            var g=SupportDrivers.supportOf(s.driver,s.shipId);
+            if(!pending && g==null)return;
+            var ship=VsPhysics.shipById(l,s.shipId);
+            if(occupied(l,s.shipId) || g!=null && g.passengers)return;
+            if(ship==null){
+                // A failed first launch with no VS hull AND no TAOV registration never took off.
+                if(!pending || !com.yourname.radaraddon.munitions.AiCombatMass.confirmedAbsent(s.shipId))return;
+                s.purged=true;
+            }
+            var heli=s.gunship()?com.yourname.radaraddon.ai.tac.HeliDriver.pilot(s.shipId):null;
+            if(!pending && s.gunship() && heli==null)return;
+            long paid=heli!=null?heli.paidUntil(l.getGameTime()):pending && s.replacementTick>0?l.getGameTime():0;
+            var spent=pending?Map.<String,Integer>of():SupportDrivers.expenditure(s.driver,s.shipId);
+            boolean damaged=!pending && (heli!=null?heli.needsRepair(ship) && !heli.rebuilding():
+                    com.yourname.radaraddon.munitions.AiCombatMass.hasDebit(s.shipId)
+                    || VsPhysics.mass(ship)<s.launchedMass*.94);
+            if(!removeOwned(l,s))return;
+            s.debt=new AirSupportDebt(spent,damaged,paid);
+            SupportDrivers.end(l,s.driver,s.shipId,"工业机封存");
+            AirSupportHulls.remove(s.shipId);
+            IffRegistry.setTransient(l,s.shipId,0);
+            var book=ledger(l.getServer());
+            if(book!=null){book.handoffs.put(s.logisticsUnit,s.debt.save(s));book.setDirty();}
+        }
+        var d=s.debt;
+        if(provider.suspended(l,s.owner,s.logisticsUnit,s.shipId,s.logisticsModel,d.ammo(),d.repair(),d.paidUntil())){
+            var book=ledger(l.getServer());
+            if(book!=null && book.handoffs.remove(s.logisticsUnit)!=null)book.setDirty();
+            SORTIES.remove(s.id);
+            s.state=AirSupportSortie.GONE;
+            if(book!=null)book.settle(s.id);
+        }
+    }
+
+    public static void stopping(MinecraftServer server){
+        for(var s:all())if(s.logisticsUnit!=null){
+            var l=server.getLevel(s.dim);
+            if(l!=null)suspend(l,s);
+            if(s.state!=AirSupportSortie.GONE)
+                RadarAddonMod.LOGGER.warn("Roster aircraft {} hull {} not acknowledged, keeping roster unresolved",s.logisticsUnit,s.shipId);
+        }
     }
 
     /** E6：开服时上一次运行未结的账——没打完一轮的全额转待退。 */
@@ -605,7 +723,13 @@ public final class AirSupportOps {
         SORTIES.clear();
         AirSupportHulls.clear();
         AirSupportLedger ledger = ledger(server);
-        if (ledger != null) ledger.restartSweep();
+        if (ledger != null) {
+            ledger.restartSweep();
+            for(var tag:ledger.handoffs.values()){
+                var pending=AirSupportDebt.pending(server.overworld(),tag);
+                SORTIES.put(pending.id,pending);
+            }
+        }
     }
 
     /** 登录时发还待退的券。 */
@@ -638,7 +762,7 @@ public final class AirSupportOps {
         ServerLevel l = server == null ? null : server.getLevel(s.dim);
         if (l != null && s.shipId > 0) {
             SupportDrivers.end(l, s.driver, s.shipId, why);
-            TaovAiBridge.purge(l, s.shipId);
+            if(!s.purged && s.logisticsUnit==null)TaovAiBridge.purge(l,s.shipId);
             IffRegistry.setTransient(l, s.shipId, 0);
             for (long t : s.selftestTargets) TaovAiBridge.purge(l, t);
         }

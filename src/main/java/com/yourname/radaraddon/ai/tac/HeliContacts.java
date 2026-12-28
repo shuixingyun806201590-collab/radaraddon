@@ -24,11 +24,10 @@ final class HeliContacts {
         if(g.shipId>0){
             var far=FarTargets.get(l,g.shipId);
             if(far!=null && far.faction>=0 && p.support!=null){
-                var unit=CampaignRuntime.unit(l,g.shipId);
-                if(unit==null || !unit.alive() || unit.faction!=far.faction ||
+                if(HeliFarSight.current(l,g.shipId)!=far ||
                         FriendlyArmor.armorSide(l,g.shipId)>0 || AirSupportHulls.contains(g.shipId) ||
                         com.yourname.radaraddon.IffRegistry.isFriend(l,p.shipId,g.shipId))return null;
-                return new GaTarget(g.shipId,null,far.center,far.velocity,far.center.distanceTo(own));
+                return new GaTarget(g.shipId,null,far.center,HeliFarSight.velocity(far),far.center.distanceTo(own));
             }
         }
         return HeliSense.now(l,p.shipId,g,own);
@@ -69,7 +68,7 @@ final class HeliContacts {
         if(p.support!=null)for(var far:FarTargets.all(l)){
             if(out.size()>=80)break;
             if(far.faction<0 || own.distanceToSqr(far.center)>1500*1500)continue;
-            var g=refresh(l,p,own,new GaTarget(far.id,null,far.center,far.velocity,0));
+            var g=refresh(l,p,own,new GaTarget(far.id,null,far.center,HeliFarSight.velocity(far),0));
             if(g!=null)out.add(g);
         }
         var box=new AABB(own,own).inflate(700,400,700);
@@ -91,6 +90,10 @@ final class HeliContacts {
     }
 
     static boolean flying(ServerLevel level,GaTarget g){
+        if(g.shipId>0 && FarTargets.get(level,g.shipId)!=null){
+            String kind=FarTargets.kind(level,g.shipId);
+            if("T72".equals(kind) || "TRUCK".equals(kind) || "SHIP".equals(kind))return false;
+        }
         return g.shipId>0 && (HeliDriver.pilot(g.shipId)!=null ||
                 g.pos.y-TacSense.ground(level,g.pos.x,g.pos.z)>GaSense.GROUND_AGL);
     }

@@ -75,6 +75,7 @@ public final class HeliDriver {
 				p.release(l, ship, p.rotors == 0 ? "旋翼被毁，坠落" : "飞控被毁，坠落");
 				RadarAddonMod.LOGGER.info("Attack helicopter {} lost its {}: back to physics", sid, p.rotors == 0 ? "rotors" : "ai_flight");
 				DOWN.add(sid);
+                if(SUPPORT.contains(sid))com.yourname.radaraddon.radionet.AirSupportOps.destroyed(l,sid);
 				HeliRoster.activate(sid, false);
 				WORLD.remove(sid);
 				it.remove();

@@ -25,6 +25,14 @@ public interface SupplyBaseEndpoint {
      * Null base denotes fuel expiry. The unit is unserviced; no automatic repair or inventory credit. */
     default void returned(ServerLevel level, UUID owner, UUID unit, UUID base, long shipId, String model,
                           Map<String,Integer> ammo, boolean repair) {}
+    /** Explicit destruction while hull() still identifies this roster entry. A missing pilot is insufficient. */
+    default void lost(ServerLevel level,UUID owner,UUID unit,long shipId,Vec3 at) {}
+
+    /** Before logout / shutdown or a failed launch. Persist uncharged expenditure before acknowledging.
+     * paidUntil > 0 means service was already paid through that absolute game tick. */
+    default boolean suspended(ServerLevel level,UUID owner,UUID unit,long shipId,String model,
+                              Map<String,Integer> ammo,boolean repair,long paidUntil) { return false; }
+
     default boolean canCommand(ServerLevel level, UUID owner, long shipId) { return true; }
 }
 

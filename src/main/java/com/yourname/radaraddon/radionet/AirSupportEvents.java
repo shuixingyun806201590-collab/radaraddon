@@ -50,7 +50,18 @@ public final class AirSupportEvents {
     }
 
     @SubscribeEvent
+    public static void lost(com.yourname.radaraddon.combat.ShipLostEvent event) {
+        if(event.reason==com.yourname.radaraddon.combat.ShipLostReason.SUNK)
+            AirSupportOps.destroyed(event.level,event.targetShipId);
+    }
+
+    @SubscribeEvent(priority=net.minecraftforge.eventbus.api.EventPriority.HIGHEST)
     public static void onStopping(ServerStoppingEvent event) {
+        AirSupportOps.stopping(event.getServer());
+    }
+
+    @SubscribeEvent(priority=net.minecraftforge.eventbus.api.EventPriority.LOWEST)
+    public static void afterStopping(ServerStoppingEvent event) {
         AirSupportOps.stopped();
     }
 

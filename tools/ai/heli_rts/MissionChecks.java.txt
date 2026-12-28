@@ -1,0 +1,107 @@
+package com.yourname.radaraddon.ai.tac;
+
+import com.yourname.radaraddon.logistics.SupplyBaseEndpoint;
+import com.yourname.radaraddon.radionet.*;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.phys.Vec3;
+import java.util.*;
+
+class TacPlanner {static double clamp(double v,double lo,double hi){return Math.min(hi,Math.max(lo,v));}}
+class HeliPlanner {static double wrap(double a){return Math.atan2(Math.sin(a),Math.cos(a));}}
+class TacSense {static TacV v(Vec3 a){return new TacV(a.x,a.y,a.z);}}
+class GaTarget {}
+class HeliPilot {
+    long shipId=13;
+    HeliBody body=new HeliBody(new TacV(256,75,320),TacV.ZERO,0,0);
+    Vec3 location(){return new Vec3(body.pos.x,body.pos.y,body.pos.z);}
+    HeliPilot stores=this;
+    int reloads;
+    boolean damage;
+    void verify(long id){assert id==shipId;}
+    void reload(long id){assert id==shipId;reloads++;}
+    boolean damaged(Object ship){return damage;}
+    Map<String,Integer> cost(){return Map.of("radaraddon:laser_guided_missile",3);}
+}
+
+public class MissionChecks implements SupplyBaseEndpoint {
+    final UUID base=UUID.randomUUID();
+    final AirSupportSortie s=new AirSupportSortie();
+    final HeliPilot p=new HeliPilot();
+    final ServerLevel level=new ServerLevel();
+    final HeliFlight flight=new HeliFlight();
+    final HeliMission m=new HeliMission();
+    final Vec3 origin=p.location();
+    Vec3 pad=new Vec3(0,0,0);
+    int paid;
+    boolean available=true;
+    public UUID nearest(ServerLevel l,UUID owner,long id,Vec3 from){return base;}
+    public Vec3 pad(ServerLevel l,UUID owner,UUID b){return b.equals(base)&&owner.equals(s.owner)?pad:null;}
+    public boolean begin(ServerLevel l,UUID owner,UUID b,long id,UUID order,Map<String,Integer> ammo,boolean repair){
+        assert order!=null && m.order.equals(order) && repair==p.damage && ammo.equals(p.cost());
+        assert b.equals(base) && id==13 && owner.equals(s.owner) && p.location().distanceToSqr(pad.add(0,7,0))<=9;
+        assert ++paid==1;
+        return available;
+    }
+    void step(int now){
+        m.tick(level,p,flight.arrived,now);
+        var b=p.body;
+        var pic=new HeliPicture();
+        pic.pos=b.pos;pic.vel=b.vel;pic.agl=b.pos.y;pic.t=now*.05;pic.yaw=b.yaw;
+        var c=new HeliCommand(HeliMode.PATROL,TacV.ZERO,0,"");
+        flight.update(m.leg,pic,(x,z)->0,now,false,true,TacV.ZERO,c);
+        b.step(c.vel,c.yaw,c.pitch);
+        if(b.pos.y<6){b.pos=new TacV(b.pos.x,6,b.pos.z);b.vel=b.vel.flat();}
+    }
+    void run(String mode){
+        SupplyBaseEndpoint.install(this);
+        boolean park=mode.equals("park");
+        m.hold=true;
+        p.damage=mode.equals("repair");
+        available=!mode.equals("unpaid");
+        AirSupportOps.crew=true;
+        assert !m.start(level,p,s);
+        AirSupportOps.crew=false;
+        assert m.start(level,p,s,park?base:null);
+        assert !m.start(level,p,s);
+        int charged=-1;
+        for(int n=1;n<=7200;n++){
+            if(n==180 && mode.equals("move"))pad=new Vec3(-55,4,42);
+            if(n==180 && mode.equals("lost"))pad=null;
+            step(n);
+            if(m.state==HeliMission.STATION && (!available || pad==null)){
+                assert p.reloads==0 && paid==(available?0:1);
+                System.out.println("PASS "+mode+" no reload at tick "+n);
+                return;
+            }
+            if(charged<0 && paid>0){
+                charged=n;
+                assert m.state==HeliMission.SERVICE && m.finish==n+3600;
+            }
+            if(charged<0 || n<charged+3600){
+                assert p.reloads==0 && s.rebuildAt==null;
+                continue;
+            }
+            if(p.damage){
+                assert n==charged+3600 && s.rebuildAt.distanceToSqr(origin)==0 && s.rebuildHold && p.reloads==0;
+                System.out.println("PASS repair handoff at "+n);
+                return;
+            }
+            assert p.reloads==1 && m.hold && paid==1;
+            if(park){
+                assert n==charged+3600 && m.state==HeliMission.PARK;
+                System.out.println("PASS park at "+n);
+                return;
+            }
+            if(m.state==HeliMission.STATION){
+                assert p.location().distanceToSqr(origin)<225;
+                System.out.println("PASS "+mode+" paid="+charged+" reloaded="+(charged+3600)+" back="+n);
+                return;
+            }
+            assert m.state==HeliMission.OUTBOUND;
+        }
+        throw new AssertionError(mode+" stuck in state "+m.state+" at "+p.body.pos+" phase "+flight.phase);
+    }
+    public static void main(String[] args){
+        for(var mode:List.of("normal","move","park","repair","lost","unpaid"))new MissionChecks().run(mode);
+    }
+}
