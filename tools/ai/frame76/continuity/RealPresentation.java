@@ -1,5 +1,7 @@
 package haihou.frame.continuity;
 
+import haihou.frame.continuity.FramePulse.Dispatch;
+
 import io.homo.superresolution.api.registry.framegeneration.*;
 import io.homo.superresolution.common.framegeneration.FrameGeneration;
 import io.homo.superresolution.common.framegeneration.FrameGenerationMode;
@@ -82,19 +84,31 @@ public final class RealPresentation {
             result = FrameGeneration.dispatchAsync(input);
         } finally {
             long end = System.nanoTime();
-            if (result == null || !result.succeeded()) GenerationGuard.NGX.fail(budget.issued());
+            if (result == null || !result.succeeded()) {
+                GenerationGuard.NGX.fail(budget.issued());
+                FramePulse.evaluated(Dispatch.ERROR);
+            }
             NativeFrameWatch.NGX.end();
             GenerationGuard.NGX.finish(end - start);
             FramePulse.dispatched(end - start);
         }
-        if (result == null ||
-                !result.succeeded() || result.actualGeneratedCount() != 1) return result;
+        if (result == null || !result.succeeded()) return result;
+        if (result.actualGeneratedCount() != 1) {
+            FramePulse.evaluated(Dispatch.UNEXPECTED_COUNT);
+            return result;
+        }
         boolean reset = budget.historyResetRequested() ||
                 result.historyDisposition() == FrameGenerationDispatchResult.HistoryDisposition.RESET;
         boolean late = GenerationGuard.NGX.late(budget.issued(), System.nanoTime());
         if (!reset && !GenerationGuard.NGX.obsolete(budget.issued())) {
-            if (budget.decision() == RealFramePolicy.PRESENT && !late) return result;
+            if (budget.decision() == RealFramePolicy.PRESENT && !late) {
+                FramePulse.evaluated(Dispatch.FORWARDED);
+                return result;
+            }
             if (late || budget.decision() == RealFramePolicy.SKIP) FramePulse.softSkip();
+            FramePulse.evaluated(late ? Dispatch.LATE : Dispatch.HIDDEN);
+        } else {
+            FramePulse.evaluated(reset ? Dispatch.RESET : Dispatch.OBSOLETE);
         }
         // Before validation, semaphore allocation and batch construction, expose only the
         // real image. SR submits max(1,count) command buffers, exactly one on both X2

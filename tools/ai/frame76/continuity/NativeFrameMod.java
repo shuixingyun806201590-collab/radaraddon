@@ -38,9 +38,16 @@ public final class NativeFrameMod {
 
         @SubscribeEvent(priority=EventPriority.LOWEST)
         public static void capture(RenderLevelStageEvent event) {
-            if (!HAS_SR || failed || event.getStage()!=RenderLevelStageEvent.Stage.AFTER_LEVEL) return;
+            if (event.getStage()!=RenderLevelStageEvent.Stage.AFTER_LEVEL) return;
+            if (!HAS_SR || failed) {
+                FramePulse.gate(!HAS_SR ? FramePulse.Gate.NO_SR : FramePulse.Gate.FAILED);
+                return;
+            }
             var mc=Minecraft.m_91087_();
-            if (mc.f_91073_==null || event.getCamera()!=mc.f_91063_.m_109153_()) return;
+            if (mc.f_91073_==null || event.getCamera()!=mc.f_91063_.m_109153_()) {
+                FramePulse.gate(FramePulse.Gate.OTHER_VIEW);
+                return;
+            }
             try {
                 var entity=event.getCamera().m_90592_();
                 var view=mc.f_91066_.m_92176_();

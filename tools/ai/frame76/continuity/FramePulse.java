@@ -87,6 +87,71 @@ public final class FramePulse {
         worstQueue = queueLate = 0;
     }
 
+    // AFTER_LEVEL only. This window deliberately survives reset(), including when
+    // every frame is rejected before render(). No allocations between reports.
+    enum Gate {
+        NO_SR, FAILED, OTHER_VIEW, NOT_READY, DISABLED, UPSCALE, NO_STATE,
+        SHADER_LOADING, SHADER_ACTIVE, NO_MANAGER, FG_OFF, INVALID_INPUT, GUI,
+        DUPLICATE, WATCHDOG, WARM, BELOW, ENOUGH, LIMITED, COOLING, POLICY,
+        MISMATCH, CONTEXT, CUT, INVALID_CAMERA, EMPTY, OTHER_PROVIDER,
+        HISTORY, SOFT_SKIP, MOTION_SKIP, REQUEST
+    }
+    private static final Gate[] reasons = Gate.values();
+    private static final int[] counts = new int[reasons.length];
+    // Single FG writer per total. The render-thread report samples cumulative
+    // values. Jobs can span log windows, so never subtract them from attempts.
+    enum Dispatch { ERROR, UNEXPECTED_COUNT, RESET, OBSOLETE, LATE, HIDDEN, FORWARDED }
+    private static final Dispatch[] results = Dispatch.values();
+    private static final int[] reportBase = new int[results.length];
+    private static final java.util.concurrent.atomic.AtomicIntegerArray evaluated =
+            new java.util.concurrent.atomic.AtomicIntegerArray(results.length);
+    static void evaluated(Dispatch result) { evaluated.incrementAndGet(result.ordinal()); }
+
+    private static long gateStart;
+    private static int attempts, shownAtStart, generatedAtStart;
+
+    static void gate(Gate reason) {
+        long now = System.nanoTime();
+        if (gateStart == 0) {
+            gateStart = now;
+            shownAtStart = shown;
+            generatedAtStart = generated;
+        }
+        counts[reason.ordinal()]++;
+        attempts++;
+        if (now - gateStart < 5_000_000_000L) return;
+        int displayed = shown, synthetic = generated;
+        StringBuilder detail = new StringBuilder(160);
+        for (Gate key : reasons) {
+            int n = counts[key.ordinal()];
+            if (n != 0) detail.append(' ').append(key.name()).append('=').append(n);
+        }
+        for (Dispatch key : results) {
+            int i = key.ordinal(), value = evaluated.get(i), n = value - reportBase[i];
+            reportBase[i] = value;
+            if (n != 0) detail.append(" FG_").append(key.name()).append('=').append(n);
+        }
+        LOG.info("[Frame111] ms={} attempts={} present={} generated={} gates{}",
+                (now - gateStart) / 1_000_000L, attempts, displayed - shownAtStart,
+                synthetic - generatedAtStart, detail);
+        java.util.Arrays.fill(counts, 0);
+        attempts = 0;
+        gateStart = now;
+        shownAtStart = displayed;
+        generatedAtStart = synthetic;
+    }
+
+    static void policyGate(int state) {
+        gate(switch (state) {
+            case RealFramePolicy.WARM -> Gate.WARM;
+            case RealFramePolicy.BELOW -> Gate.BELOW;
+            case RealFramePolicy.ENOUGH -> Gate.ENOUGH;
+            case RealFramePolicy.LIMITED -> Gate.LIMITED;
+            case RealFramePolicy.COOLING -> Gate.COOLING;
+            default -> Gate.POLICY;
+        });
+    }
+
     static void reset() {
         last = copy = 0;
         state = -1;
