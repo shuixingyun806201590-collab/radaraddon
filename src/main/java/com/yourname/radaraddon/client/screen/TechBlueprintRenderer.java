@@ -168,7 +168,10 @@ public final class TechBlueprintRenderer {
         }
         if (detailed) {
             String source = atlas.fallback ? "无可用模型  /  参考框架" : atlas.concept ? "工业概念图" : "模型  /  "+atlas.source;
-            if (node==null && !atlas.fallback) source=(reference?"缺模型 · 关联参考  /  ":"模型  /  ")+atlas.source;
+            if (node==null && !atlas.fallback) {
+                String kind=reference?"缺模型 · 关联参考":atlas.source.startsWith("unit/")?"编制参考模型":"模型";
+                source=kind+"  /  "+atlas.source;
+            }
             fit(source,left+7,top+18,splitX-left-12,reference?GOLD:DIM);
             label("中段剖切   /   45° 剖面线",splitX+7,top+18,right-splitX-12,DIM);
             label("方位 "+atlas.drawing.yaw+"°   /   俯角 +"+atlas.drawing.pitch+"°",headingX,splitY+18,splitX-headingX-5,DIM);
