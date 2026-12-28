@@ -105,7 +105,9 @@ public class AuditChecks {
             assert (recovered.state==AirSupportSortie.SPAWNING)==(mode==0);
         }
         System.out.println("PASS ammunition, repair, paid tick and identity survive restart sweep");
-        gun.state=1;gun.proof=UUID.randomUUID();gun.proofPos=101;gun.crewAtSave=true;
+        gun.state=1;
+        assert gun.launchRetry("rseji")==gun.id && gun.launchRetry("ch53")==0 && !gun.receiptOnly();
+        gun.proof=UUID.randomUUID();gun.proofPos=101;gun.crewAtSave=true;
         gun.reviewCost=new AirSupportDebt(Map.of("rocket",9),true,4200);
         var book=new AirSupportLedger();
         for(int retry=0;retry<4;retry++){
@@ -113,6 +115,7 @@ public class AuditChecks {
             book=AirSupportLedger.load(book.save(new CompoundTag()));book.restartSweep();
             var review=AirSupportDebt.review(p.level,book.reviews.get(gun.logisticsUnit));
             assert book.reviews.size()==1 && book.handoffs.isEmpty();
+            assert !review.receiptOnly() && review.launchRetry("rseji")==0;
             assert review.crewAtSave && review.proof.equals(gun.proof) && review.proofPos==101;
             assert review.suspending && review.recovering && !review.purged && review.debt==null;
             assert review.reviewCost.equals(gun.reviewCost) && review.owner.equals(gun.owner);
@@ -122,6 +125,10 @@ public class AuditChecks {
         book.handoffs.put(gun.logisticsUnit,gun.reviewCost.save(gun));
         book=AirSupportLedger.load(book.save(new CompoundTag()));book.restartSweep();
         assert book.reviews.isEmpty() && book.handoffs.size()==1;
+        var receipt=AirSupportDebt.pending(p.level,book.handoffs.get(gun.logisticsUnit));
+        assert receipt.receiptOnly() && receipt.launchRetry("rseji")==0;
+        receipt.purged=false;
+        assert !receipt.receiptOnly();
         System.out.println("PASS unremoved occupancy, four reloads, duplicate suppression, receipt precedence");
         var h=new Pilot();
         for(int i=1;i<=4;i++){h.state=i;volley(h,1,false,false);}

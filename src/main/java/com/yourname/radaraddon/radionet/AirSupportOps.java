@@ -198,7 +198,7 @@ public final class AirSupportOps {
         if (l==null || l!=l.getServer().overworld() || unit == null || owner == null || iff <= 0 || model == null || pad == null || target == null
                 || !Double.isFinite(pad.lengthSqr()+target.lengthSqr()) || !VsPhysics.isLiveLevel(l)) return 0;
         var existing = unit(l, owner, unit);
-        if (existing != null) return existing.id;
+        if (existing != null) return existing.launchRetry(model);
         var p = l.getServer().getPlayerList().getPlayer(owner);
         if (p == null || p.serverLevel()!=l || SORTIES.size()>=128) return 0;
         String name = switch (model) {
@@ -716,8 +716,11 @@ public final class AirSupportOps {
         if(s.destroyed){settleLoss(l,s);return;}
         review(l,s);
         var provider=com.yourname.radaraddon.logistics.SupplyBaseEndpoint.current();
-        if(provider==null || !flightBound(l,s))return;
-        if(s.debt==null){
+        if(provider==null)return;
+        // Only an already purged receipt may be replayed to an idempotent logistics backend.
+        // A review must still prove the active roster and physical binding before removal.
+        if(!s.receiptOnly()){
+            if(s.purged || s.debt!=null || !flightBound(l,s))return;
             if(s.reviewCost==null || occupied(l,s.shipId))return;
             var ship=VsPhysics.shipById(l,s.shipId);
             if(ship==null){
