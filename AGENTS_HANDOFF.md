@@ -5,6 +5,7 @@
 ## 活跃任务
 
 - **后勤 · [FOB](docs/ai/tasks/2026-12-28-logistics.md)**　feature-logistics-1228 以 987fb6c5ef49 为基线，负责第二册服务端、实体、战线和科技。与工厂、武直、远景约定接口。
+- 海猴武直与 RTS · Codex 70a83 · integrate-heli-rts-1228 · D:/CodexBuilds/heli-rts1228 · [任务卡](docs/ai/tasks/2026-12-28-heli-rts.md) · 基线 987fb6c5ef49，接口先行，本轮不覆盖。
 
 - **limb1227 · T6**　海猴 integrate-bionic-t6-1227，C:/Users/3k9s/CodexBuilds/limb1227，基于 953bcb618。限仿生军团、徽章、巡逻编制与 S50 联动，已合 dd6f4d82d011、3c2e705ad917 和性能 110 第二轮，交 groundiff 本轮统包。见 [T6](docs/ai/tasks/2026-12-27-bionic-t6.md)。
 
