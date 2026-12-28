@@ -890,6 +890,7 @@ public final class DhGroundMesh {
 			sh.safeGetUniform("FarArt").set(0f);
 			sh.safeGetUniform("FarSurface").set(0f, 0f, 0f, 0f);
 			sh.safeGetUniform("FarPolish").set(0f, 0f, 0f, 0f);
+			sh.safeGetUniform("FarAtmosphere").set(0f, 0f);
 			sh.safeGetUniform("FarOrigin").set(0f, 0f, 0f);
 			boolean wasDepthTest = GL11.glIsEnabled(GL11.GL_DEPTH_TEST), wasMask = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK), wasCull = GL11.glIsEnabled(GL11.GL_CULL_FACE);
 			int wasTex0 = RenderSystem.getShaderTexture(0), wasTex1 = RenderSystem.getShaderTexture(1);
@@ -924,7 +925,15 @@ public final class DhGroundMesh {
 		// update cannot turn the nominal-radius mask back on between the passes.
 		latchNearBackfill();
 		arrive(cam);
-		if (ringPlan == null) return; // no invented 1-cell fog disk before the first worker publication
+		if (ringPlan == null) {
+			// Only sky while waiting for terrain. Never invent a one-cell fog disk.
+			if (afterPack) {
+				PACK_CHANNELS.save();
+				try { DhGroundMeshAfterPack.skyOnly(); }
+				finally { PACK_CHANNELS.restore(); }
+			}
+			return;
+		}
 		// (AIRC review 11-23: the state as it was found is put back afterwards)
 		boolean wasDepthTest = GL11.glIsEnabled(GL11.GL_DEPTH_TEST), wasBlend = GL11.glIsEnabled(GL11.GL_BLEND), wasMask = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK), wasCull = GL11.glIsEnabled(GL11.GL_CULL_FACE);
 		// (texture unit 1 is the game's overlay texture: put back; Sampler1 is the water's colour here)
@@ -942,6 +951,7 @@ public final class DhGroundMesh {
 		boolean art = DhGroundConfig.meshArt() && !afterPack;
 		boolean surface = art && atlasUpgraded;
 		boolean polish = surface && DhGroundConfig.meshPolish();
+		boolean atmosphere = polish && DhGroundConfig.meshAtmosphere();
 		float solarY = (float) Math.cos(2 * Math.PI * level.getTimeOfDay(e.getPartialTick()));
 		// No visual tone mapping for third-party packs. Positions repeat exactly at 64 km, independently of cloud drift.
 		shader.safeGetUniform("FarSurface").set(surface ? 1f : 0f, (float) (cam.x % 65536), (float) (cam.z % 65536), solarY);
@@ -1005,6 +1015,11 @@ public final class DhGroundMesh {
 		// (round 4: the desaturation sooner from high up: at 2000 m the half way was twice as saturated as near, r2)
 		// (r10: the haze by height, analytic in the shader: 6.5 km long at the sea, its density down by e every 1350 blocks up)
 		shader.safeGetUniform("FarPolish").set(polish ? 1f : 0f, (float) level.getSeaLevel(), 1f - dry, solarY);
+		// Volume clouds own the nearby shadow map. Only fill the distance where it fades.
+		boolean volumeShade = atmosphere && com.yourname.radaraddon.dhground.client.cloud.CumulusRenderer.active()
+				&& com.yourname.radaraddon.weather.WeatherConfig.cloudGroundShadows();
+		shader.safeGetUniform("FarAtmosphere").set(atmosphere ? 1f : 0f,
+				!atmosphere || !DhGroundConfig.cloudsEnabled() ? 0f : volumeShade ? 2f : 1f);
 		shader.safeGetUniform("FarHazeH").set((float) hazeH, polish ? 1550f - 170f * dry : 1350f);
 		float altitudeMix = (float) Math.max(0, Math.min(1, (hazeH - 500) / 1500));
 		if (polish) shader.safeGetUniform("FarHaze").set(5300f + 1850f * dry, 1.53f + 0.23f * dry - 0.42f * altitudeMix);
@@ -1074,6 +1089,7 @@ public final class DhGroundMesh {
 			DhGroundMacroLod.bind(DhGroundMeshShader.highSky(),macroSnapshot,cam.x,cam.z,reach,level.getSeaLevel(),macroActive);
 		}
 		int wasTex2 = RenderSystem.getShaderTexture(2);
+		if (afterPack) PACK_CHANNELS.save();
 		try {
 		RenderSystem.disableCull();
 		RenderSystem.disableBlend();
@@ -1160,11 +1176,13 @@ public final class DhGroundMesh {
 				if (afterPack) DhGroundMeshAfterPack.abort();
 			} finally {
 				RenderSystem.setShaderTexture(2, wasTex2);
-				restoreAfterDraw(wasTex0, wasTex1, wasCull, wasBlend, wasDepthTest, wasMask);
+				try { restoreAfterDraw(wasTex0, wasTex1, wasCull, wasBlend, wasDepthTest, wasMask); }
+				finally { if (afterPack) PACK_CHANNELS.restore(); }
 			}
 		}
 	}
 
+	private static final DhGroundPackChannels PACK_CHANNELS = new DhGroundPackChannels();
 	/** The live tiers drawn (one matrix kept, set anew each tier: no allocation a tier a frame); the parts drawn. */
 	private static final boolean TIER_BATCH=!Boolean.getBoolean("radar.farmesh.opt.noTierBatch");
 	private static final boolean PART_CULL=!Boolean.getBoolean("radar.farmesh.opt.noPartCull");

@@ -68,13 +68,13 @@ public final class FarTerrainSpriteDraw {
             draw(TRANSLUCENT, true, masked, e);
         } finally {
             MESH.discardQuiet(); MESH.exit(); OPAQUE.clear(); TRANSLUCENT.clear();
-            FarEffectView.end();
             RenderSystem.setShaderTexture(0,atlas); RenderSystem.setShaderTexture(1,depth); RenderSystem.setShaderTexture(2,light);
             RenderSystem.setShader(()->oldShader); RenderSystem.depthMask(oldMask); RenderSystem.depthFunc(oldFunc);
             GlStateManager._blendFuncSeparate(srcRgb,dstRgb,srcAlpha,dstAlpha);
             if (oldBlend) RenderSystem.enableBlend(); else RenderSystem.disableBlend();
             if (oldCull) RenderSystem.enableCull(); else RenderSystem.disableCull();
             if (oldDepth) RenderSystem.enableDepthTest(); else RenderSystem.disableDepthTest();
+            FarEffectView.end();
         }
     }
     private static void draw(ArrayList<TerrainSpriteParticle> batch, boolean translucent, boolean masked, RenderLevelStageEvent e) {

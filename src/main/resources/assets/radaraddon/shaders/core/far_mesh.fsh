@@ -98,6 +98,7 @@ uniform vec4 FarCloudSun;
 uniform float FarGlow;
 uniform vec4 FarSurface; // surface mode, wrapped absolute camera XZ, sun altitude sine
 uniform vec4 FarPolish; // enabled, world sea level, rain, sine of solar altitude
+uniform vec2 FarAtmosphere; // built-in lighting, shadow coverage (0=off, 1=all, 2=beyond volume shadow)
 uniform vec4 FarPlan; // dusk fade, two NDC pixel scales and rain
 const float FIELD_LUMA = 0.086;
 const float FIELD_TINT = 0.024;
@@ -161,7 +162,7 @@ vec3 fields(vec3 base, vec2 p, float weight) {
 
 // Keep every octave periodic over the same 65536 blocks as FarSurface.yz.
 // A grazing pixel can span more ground than a whole clump of vegetation.
-vec3 polishedFields(vec3 base, vec2 p, float weight, float ny, vec3 footprint) {
+vec3 polishedFields(vec3 base, vec2 p, float weight, vec3 footprint) {
     float span = max(footprint.x, footprint.y);
     float broad = 1.0 - smoothstep(32.0, 96.0, span);
     if (broad <= 0.0) return base;
@@ -172,12 +173,6 @@ vec3 polishedFields(vec3 base, vec2 p, float weight, float ny, vec3 footprint) {
     float tips = fine > 0.0 ? cloudPeriodic(p / 8.0 + vec2(41.0, 13.0), 8192.0) - 0.5 : 0.0;
     float light = 0.132 * field + 0.116 * mid * tuft + 0.108 * fine * tips;
     float warmth = 0.040 * field + 0.052 * mid * tuft;
-
-    // Terrain vertices use the sea as Y origin. The uncurved, unmorphed
-    // height keeps contours stationary as the camera and tier fades move.
-    float relief = smoothstep(0.0002, 0.007, 1.0 - ny) * (1.0 - smoothstep(0.22, 0.85, footprint.z));
-    float phase = abs(fract(objectWorldY * 0.5 + 0.09 * field) - 0.5);
-    light += 0.052 * relief * (smoothstep(0.02, 0.27, phase) - 0.71);
 
     // A few warm seed heads only where both field and fine detail agree.
     float bloom = smoothstep(0.10, 0.34, field) * smoothstep(0.30, 0.45, tips)
@@ -216,6 +211,57 @@ float polishedShadow(vec2 relativeXZ, float heightAboveSea) {
     }
     vec2 under = p + FarCloudSun.xy * max(FarCloudSun.z - heightAboveSea, 0.0);
     return 1.0 - FarCloud.w * FarCloudSun.w * cloudCover(under, FarHighAir);
+}
+
+// All three functions operate on the light already sampled from the world.
+// They do not raise the night floor or replace the light map in rain.
+float atmosphereDay() {
+    return smoothstep(-0.035, 0.23, FarSurface.w) * FarSkyParams.z * (1.0 - FarHighAir);
+}
+float atmosphereSun() {
+    vec3 n = normalV * inversesqrt(max(dot(normalV, normalV), 1e-8));
+    return smoothstep(-0.15, 0.84, dot(n, SunDir));
+}
+vec3 sunTint(float face) {
+    float gold = 1.0 - smoothstep(0.05, 0.75, FarSurface.w);
+    return mix(vec3(0.79, 0.87, 1.015), vec3(1.092, 1.05, 0.931)
+        + gold * vec3(0.065, 0.002, -0.092), face);
+}
+// Low-frequency moving light, not a recurring contour of ground elevation.
+// The CPU wraps FarCloud.xy at 192000 m. Both octaves match across the wrap.
+float skyShade(float day) {
+    if (FarAtmosphere.y < 0.5 || FarCloud.w > 0.0 || day < 0.001) return 1.0;
+    float edge = max(abs(relXZ.x), abs(relXZ.y));
+    float amount = FarAtmosphere.y > 1.5 ? smoothstep(6553.6, 8192.0, edge)
+                                         : smoothstep(140.0, 640.0, edge);
+    if (amount <= 0.001) return 1.0;
+    float n = 0.72 * cloudPeriodic(worldXZ / 1500.0, 128.0)
+            + 0.28 * cloudPeriodic(worldXZ / 600.0 + vec2(19.0, 7.0), 320.0);
+    return 1.0 - 0.115 * amount * day * smoothstep(0.32, 0.71, n);
+}
+// Only bare steep faces. Filter strata before their spacing is subpixel.
+float rockRelief(float ny, vec3 footprint) {
+    float cliff = (1.0 - smoothstep(0.52, 0.83, ny))
+        * (1.0 - smoothstep(2.0, 7.0, footprint.z))
+        * (1.0 - smoothstep(8.0, 32.0, max(footprint.x, footprint.y)));
+    if (cliff < 0.001) return 1.0;
+    vec2 p = relXZ + FarSurface.yz;
+    float bend = cloudPeriodic(p / 64.0, 1024.0);
+    float cracks = cloudPeriodic(p / 8.0, 8192.0);
+    float strata = objectWorldY / 12.0 + 1.12 * bend + 0.09 * cracks;
+    float seam = abs(fract(strata) - 0.5);
+    float cavity = (1.0 - smoothstep(0.015, 0.14, seam)) * (1.0 - smoothstep(0.6, 2.8, footprint.z));
+    return 1.0 + cliff * (0.074 * (smoothstep(0.04, 0.34, seam) - 0.6)
+            - 0.12 * cavity - 0.065 * (1.0 - smoothstep(0.12, 0.36, cracks)));
+}
+vec3 directionalHaze(vec3 haze, float day) {
+    vec3 ray = viewPos * inversesqrt(max(dot(viewPos, viewPos), 1e-8));
+    float forward = max(0.0, dot(ray, SunDir));
+    float scatter = forward * forward;
+    scatter *= scatter;
+    float lum = dot(haze, LUMA);
+    vec3 air = mix(vec3(0.855, 0.993, 1.147), vec3(1.25, 1.065, 0.819), scatter);
+    return mix(haze, min(vec3(1.0), air * lum), day * (0.36 + 0.41 * scatter));
 }
 
 // Match the exposure of the existing fog. Neither rain nor sunset can
@@ -700,6 +746,17 @@ void main() {
                             * (1.0 - smoothstep(1800.0, 3900.0, d));
                 }
                 haze = polishedHaze(haze);
+                if (FarAtmosphere.x > 0.5) {
+                    float day = atmosphereDay();
+                    if (FarObject > 4.5) {
+                        float top = smoothstep(0.24, 0.84, objectNormal.y);
+                        float faceSun = atmosphereSun() * (0.42 + 0.58 * top);
+                        vec3 leaves = mix(vec3(0.84, 0.94, 0.96), vec3(1.045, 1.092, 0.95), top);
+                        albedo *= mix(vec3(1.0), leaves * sunTint(faceSun), day);
+                    }
+                    albedo *= skyShade(day);
+                    haze = directionalHaze(haze, day);
+                }
                 albedo *= polishedShadow(relXZ, height);
                 albedo = mix(albedo, vec3(dot(albedo, LUMA)), pow(1.0 - transmission, FarHaze.y));
             }
@@ -930,7 +987,9 @@ void main() {
                 float pale = smoothstep(0.61, 0.87, value) * (1.0 - smoothstep(0.06, 0.21, abs(colour.b - colour.r)));
                 blur *= 1.0 - 0.80 * max(steep, pale);
                 float stone = steep * (1.0 - pale);
-                colour = mix(colour, vec3(value) * vec3(0.96, 0.97, 1.01), stone * 0.46);
+                // Retain the pigment of terracotta, crystal and red sandstone on cliffs.
+                float bleach = FarAtmosphere.x > 0.5 && bedLight >= 0.999 ? 0.16 : 0.46;
+                colour = mix(colour, vec3(value) * vec3(0.96, 0.97, 1.01), stone * bleach);
                 colour = clamp(colour + (value - 0.58) * ROCK_CONTRAST * max(steep, pale), 0.0, 1.0);
                 float vegetation = smoothstep(0.005, 0.085, colour.g - colour.b)
                     * (1.0 - smoothstep(0.02, 0.095, colour.r - colour.g));
@@ -940,7 +999,16 @@ void main() {
                     // Exclude submerged land and the sand palette before varying hue.
                     fieldWeight *= step(0.999, bedLight) * smoothstep(0.08, 0.16, distance(colour, SAND));
                     if (fieldWeight > 0.005)
-                        colour = polishedFields(colour, relXZ + FarSurface.yz, fieldWeight, ny, polishFootprint);
+                        colour = polishedFields(colour, relXZ + FarSurface.yz, fieldWeight, polishFootprint);
+                    if (FarAtmosphere.x > 0.5 && bedLight >= 0.999) {
+                        float day = atmosphereDay();
+                        float weight = day * smoothstep(110.0, 590.0, horizontal);
+                        float green = vegetation * (1.0 - steep) * smoothstep(0.006, 0.08, colour.g - colour.r);
+                        vec3 lit = mix(colour, vec3(dot(colour, LUMA)), -0.13 * green);
+                        lit *= sunTint(atmosphereSun()) * (1.0 + green * vec3(0.015, 0.042, 0.0));
+                        colour = max(vec3(0.0), mix(colour, lit, weight));
+                        ao *= mix(1.0, rockRelief(ny, polishFootprint), weight) * skyShade(day);
+                    }
                 } else if (fieldWeight > 0.005) colour = fields(colour, relXZ + FarSurface.yz, fieldWeight);
             }
         }
@@ -984,6 +1052,8 @@ void main() {
         }
         g = mix(g, vec3(gl), pow(1.0 - T, FarHaze.y));
         vec3 hazeTarget = polishedHaze(FarHazeColor);
+        if (polishSurface && FarAtmosphere.x > 0.5 && !emissive)
+            hazeTarget = directionalHaze(hazeTarget, atmosphereDay());
         vec3 airSun = vec3(0.0,-1.0,0.0);
         float twilightMix = 0.0;
         if (FarSkyParams.y > 0.0) {

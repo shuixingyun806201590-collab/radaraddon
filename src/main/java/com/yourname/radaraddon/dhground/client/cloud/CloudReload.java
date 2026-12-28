@@ -14,6 +14,7 @@ public final class CloudReload {
         event.registerReloadListener((ResourceManagerReloadListener) manager -> {
             CumulusRenderer.reload();
             FalloutFilm.reload();
+            com.mojang.blaze3d.systems.RenderSystem.recordRenderCall(PackAtmosphere::release);
         });
     }
 }

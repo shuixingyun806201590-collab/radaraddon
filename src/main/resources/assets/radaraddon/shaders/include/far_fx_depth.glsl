@@ -5,7 +5,15 @@ uniform vec2 FxViewport;
 // mesh's depth only (0 where vanilla or DH own the pixel), so far trails, sprites and bodies showed through DH's terrain.
 uniform sampler2D DhDepth;
 uniform vec2 DhPlanes;
+// Particle, sprite and supersampled body outputs use straight alpha. Never
+// feed a non-finite source into a blend, even when its opacity would be zero.
+vec4 farFxOutput(vec4 rgba) {
+    if (any(isnan(rgba)) || any(isinf(rgba))) discard;
+    return clamp(rgba, vec4(0.0), vec4(8.0, 8.0, 8.0, 1.0));
+}
+
 bool farFxOccluded(float axial) {
+    if (isnan(axial) || isinf(axial) || axial <= 0.0) return true;
     if (DhPlanes.x > 0.0 && DhPlanes.y > DhPlanes.x) {
         ivec2 ds = textureSize(DhDepth, 0);
         float dd = texelFetch(DhDepth, clamp(ivec2(gl_FragCoord.xy * vec2(ds) / FxViewport), ivec2(0), ds - 1), 0).r;

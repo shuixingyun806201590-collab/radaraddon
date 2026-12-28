@@ -15,7 +15,21 @@ import java.nio.ByteBuffer;
  * RenderSystem's cache (the pack may have set it directly); the colour mask goes back through RenderSystem too so its cache
  * agrees. Top-level (project rule); one instance, render thread only.
  */
-final class DhGroundGlState {
+public final class DhGroundGlState {
+	/** Only the resolved Minecraft colour target, never a GUI or pack attachment set. */
+	public static boolean worldColourTarget() {
+		var mc = net.minecraft.client.Minecraft.getInstance();
+		if (mc.level == null || mc.screen != null || mc.getOverlay() != null) return false;
+		var target = mc.getMainRenderTarget();
+		if (target.frameBufferId <= 0 || target.viewWidth <= 0 || target.viewHeight <= 0
+				|| GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING) != target.frameBufferId
+				|| GL11.glGetInteger(GL20.GL_DRAW_BUFFER0) != GL30.GL_COLOR_ATTACHMENT0) return false;
+		int count = GL11.glGetInteger(GL20.GL_MAX_DRAW_BUFFERS);
+		for (int i = 1; i < count; ++i)
+			if (GL11.glGetInteger(GL20.GL_DRAW_BUFFER0 + i) != GL11.GL_NONE) return false;
+		return true;
+	}
+
 	static final int UNITS = 9; // macro, integer ownership/shadow and world lightmap samplers
 	int drawFbo, readFbo, program, vao, activeTexture, depthFunc, clipBits, blendSrcRgb, blendDstRgb, blendSrcAlpha, blendDstAlpha, blendEquationRgb, blendEquationAlpha;
 

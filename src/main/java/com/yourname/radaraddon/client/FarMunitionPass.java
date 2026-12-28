@@ -125,6 +125,7 @@ public final class FarMunitionPass {
                 || ParticleWaterDepth.skipFrame() || ShaderPipelineCompat.shadowPass()) return;
         pending=false;
         if(!FarFxDepth.available() || !quad.tryEnter())return;
+        if(!FarEffectView.beginEffects()){quad.exit();return;}
         var shader=RenderSystem.getShader();
         int t0=RenderSystem.getShaderTexture(0),t1=RenderSystem.getShaderTexture(1),t2=RenderSystem.getShaderTexture(2);
         boolean depth=GL11.glIsEnabled(GL11.GL_DEPTH_TEST),mask=GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK);
@@ -152,6 +153,7 @@ public final class FarMunitionPass {
             if(blend)RenderSystem.enableBlend();else RenderSystem.disableBlend();
             if(depth)RenderSystem.enableDepthTest();else RenderSystem.disableDepthTest();
             if(cull)RenderSystem.enableCull();else RenderSystem.disableCull();
+            FarEffectView.endEffects();
         }
     }
 }

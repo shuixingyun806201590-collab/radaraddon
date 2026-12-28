@@ -8,6 +8,6 @@ uniform float AlphaCutoff;
 out vec4 fragColor;
 void main() {
     if (farFxOccluded(axial)) discard;
-    fragColor = tint * texture(Sampler0, uv);
+    fragColor = farFxOutput(tint * texture(Sampler0, uv));
     if (fragColor.a <= AlphaCutoff) discard;
 }

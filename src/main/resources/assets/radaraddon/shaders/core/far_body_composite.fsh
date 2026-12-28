@@ -14,11 +14,11 @@ void main() {
     for(int y=0;y<samples;y++) for(int x=0;x<samples;x++) {
         ivec2 at = base + ivec2(x,y);
         vec4 body = texelFetch(Sampler0,at,0);
-        if (body.a <= 0.0) continue;
+        if (body.a <= 0.0 || any(isnan(body)) || any(isinf(body))) continue;
         float z = texelFetch(Sampler2,at,0).r;
-        if (farFxOccluded(n*f / (f-z*(f-n)))) continue;
+        if (!(z >= 0.0 && z <= 1.0) || farFxOccluded(n*f / (f*(1.0-z)+n*z))) continue;
         covered += vec4(body.rgb * body.a,body.a);
     }
     if (covered.a <= 0.0) discard;
-    fragColor = vec4(covered.rgb/covered.a,covered.a/float(samples*samples));
+    fragColor = farFxOutput(vec4(covered.rgb/covered.a,covered.a/float(samples*samples)));
 }

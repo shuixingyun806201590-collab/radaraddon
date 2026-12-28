@@ -3,6 +3,7 @@ package com.yourname.radaraddon.dhground.client;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.dhground.DhGroundConfig;
+import com.yourname.radaraddon.dhground.client.cloud.PackAtmosphere;
 import net.minecraft.client.Minecraft;
 import org.joml.Matrix4f;
 import org.lwjgl.BufferUtils;
@@ -299,6 +300,10 @@ public final class DhGroundMeshAfterPack {
 	 * draw state set. False: nothing to draw into (end() is not called, the state is already put back).
 	 */
 	static boolean begin() {
+		if (!DhGroundGlState.worldColourTarget()) {
+			clearCapture();
+			return false;
+		}
 		if (broken) return false;
 		RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
 		if (main.width <= 0 || main.height <= 0 || System.nanoTime() < fboRetryAt) return false;
@@ -714,6 +719,11 @@ public final class DhGroundMeshAfterPack {
 			}
 			GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);
 			FarFxDepth.publish(meshDepthTex, meshNear, meshFar);
+			if (V4_DEBUG == 0 && hdrFrameReady(main)) {
+				// After the pack's final pass and our terrain. No draw into its gbuffer or weather programmes.
+				PackAtmosphere.draw(main, KEPT_VIEW, KEPT_PROJ, sceneCopy, dh, packDhNear, packDhFar,
+					meshDepthTex, meshNear, meshFar, packCloud ? highSky * smooth(8000f, 18000f, (float)geoCam.y - DhGroundConfig.meshCloudY()) : 0f);
+			}
 		} finally {
 			if(oldMacroBinding>=0){
 				GL13.glActiveTexture(GL13.GL_TEXTURE0+10);
@@ -762,6 +772,36 @@ public final class DhGroundMeshAfterPack {
 
 	// Called on exceptional exits before end(), too. Never leave the private FBO bound.
 	static void abort() { if (passActive) finishPass(); }
+
+	private static void clearCapture() {
+		sceneFresh = hdrViewFresh = hdrDepthFresh = primed = false;
+		capturedLevel = null;
+		capturedFbo = -1;
+	}
+
+	/** The sky needn't wait for the first terrain plan. Only the current world/depth pair is usable. */
+	static void skyOnly() {
+		if (!DhGroundGlState.worldColourTarget() || V4_DEBUG != 0 || !PackAtmosphere.enabled()) {
+			clearCapture();
+			return;
+		}
+		RenderTarget main = Minecraft.getInstance().getMainRenderTarget();
+		if (!hdrFrameReady(main)) {
+			clearCapture();
+			return;
+		}
+		STATE.save();
+		try {
+			for (int c = 0; c < 8; c++) if ((STATE.clipBits & 1 << c) != 0) GL11.glDisable(GL30.GL_CLIP_DISTANCE0 + c);
+			if (STATE.rasterDiscard) GL11.glDisable(GL30.GL_RASTERIZER_DISCARD);
+			int dh = dhDepth();
+			PackAtmosphere.draw(main, KEPT_VIEW, KEPT_PROJ, sceneCopy, dh, packDhNear, packDhFar,
+				0, 0f, 0f, 0f);
+		} finally {
+			clearCapture();
+			STATE.restore(org.lwjgl.opengl.GL.getCapabilities().OpenGL40);
+		}
+	}
 	private static void finishPass() {
 		if (!passActive) return;
 		passActive = false;
@@ -806,6 +846,7 @@ public final class DhGroundMeshAfterPack {
 
 	/** The pack turned off, or meshWithShaders: our frame buffer, textures and program let go (made again when next wanted). */
 	static void release() {
+		PackAtmosphere.release();
 		DhGroundPackHdr.release();
 		abort();
 		broken = false;

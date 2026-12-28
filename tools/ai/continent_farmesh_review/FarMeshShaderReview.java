@@ -12,7 +12,7 @@ import static org.lwjgl.opengl.GL33C.*;
 /** Hidden GL smoke test using the real GLSL and JSON bindings. Fixtures replace world data, not shader code. */
 public final class FarMeshShaderReview {
     private static final int SIZE = 33; // odd: the lamp centre is exactly the centre pixel
-    private static int program, coverage, instance, uv2, checks;
+    private static int program, coverage, instance, uv2, positions, checks;
 
     private static void check(boolean ok, String label) {
         if (!ok) throw new AssertionError(label);
@@ -131,7 +131,7 @@ public final class FarMeshShaderReview {
         glViewport(0, 0, SIZE, SIZE);
         glClearColor(-1, -1, -1, -1); // unambiguously different from an additive halo (alpha zero)
         glBindVertexArray(glGenVertexArrays());
-        glBindBuffer(GL_ARRAY_BUFFER, glGenBuffers());
+        glBindBuffer(GL_ARRAY_BUFFER, positions = glGenBuffers());
         glBufferData(GL_ARRAY_BUFFER, new float[]{-8,64,-8, 8,64,-8, -8,64,8, 8,64,8}, GL_STATIC_DRAW);
         int pos = glGetAttribLocation(program, "Position");
         glEnableVertexAttribArray(pos);
@@ -184,6 +184,61 @@ public final class FarMeshShaderReview {
 
     private static float luma(float[] p) { return .2126f*p[0] + .7152f*p[1] + .0722f*p[2]; }
 
+    private static float rangeByHeight(float x, float y) {
+        glVertexAttrib3f(glGetAttribLocation(program, "Normal"),x,y,0);
+        glBindBuffer(GL_ARRAY_BUFFER, positions);
+        float lo = 2, hi = 0;
+        for (int i=0; i<=48; i++) {
+            float h = 64 + i * .25f;
+            glBufferSubData(GL_ARRAY_BUFFER, 0, new float[]{-8,h,-8, 8,h,-8, -8,h,8, 8,h,8});
+            // Translate the fixture back so ONLY the material height changes.
+            glUniformMatrix4fv(loc("ModelViewMat"), false,
+                new float[]{1,0,0,0, 0,0,1,0, 0,-1,0,0, 8,-1000,-100-(h-64),1});
+            float light = luma(draw(0));
+            lo = Math.min(lo, light);
+            hi = Math.max(hi, light);
+        }
+        glBufferSubData(GL_ARRAY_BUFFER, 0, new float[]{-8,64,-8, 8,64,-8, -8,64,8, 8,64,8});
+        glUniformMatrix4fv(loc("ModelViewMat"), false,
+            new float[]{1,0,0,0, 0,0,1,0, 0,-1,0,0, 8,-1000,-100,1});
+        return hi-lo;
+    }
+
+    private static void atmosphere() {
+        int n = glGetAttribLocation(program, "Normal");
+        glUniform4f(loc("FarPolish"),1,63,0,.6f);
+        scene("sun",.6f,1,.99f,0);
+        glUniform3f(loc("SunDir"),.8f,0,.6f);
+        float before = luma(draw(0));
+        glUniform2f(loc("FarAtmosphere"),1,1);
+        float plains = rangeByHeight(.15f,.988686f);
+        float cliff = rangeByHeight(.94f,.341174f);
+        float[] lit = draw(0);
+        glVertexAttrib3f(n,-.94f,.341174f,0);
+        float[] back = draw(0);
+        check(plains < .00002f, "a gentle slope cannot acquire height stripes");
+        check(cliff > .012f && cliff < .15f, "rock strata contrast");
+        check(luma(lit) > luma(back) && lit[0]/lit[2] > back[0]/back[2] && luma(back)>.15f, "warm face, cool shade");
+        glVertexAttrib3f(n,0,1,0);
+        float lo=1,hi=0;
+        for(int i=0;i<=36;i++) {
+            glUniform4f(loc("FarCloud"),i*480,i*288,1,0);
+            float value=luma(draw(0));
+            lo=Math.min(lo,value);
+            hi=Math.max(hi,value);
+        }
+        check(hi-lo > .01f && lo > hi*.88f,"bounded drifting shade");
+        glUniform4f(loc("FarCloud"),0,0,1,0);
+        float wrap = luma(draw(0));
+        glUniform4f(loc("FarCloud"),192000,192000,1,0);
+        check(Math.abs(luma(draw(0))-wrap)<.0001f,"cloud wrap");
+        glUniform2f(loc("FarAtmosphere"),0,0);
+        glUniform4f(loc("FarCloud"),0,0,1,0);
+        check(Math.abs(before-luma(draw(0)))<.00002,"atmosphere switch rollback");
+        System.out.printf("plainsDelta=%.6f cliffDelta=%.5f lit=%.4f shade=%.4f cloud=%.4f..%.4f%n",
+                plains,cliff,luma(lit),luma(back),lo,hi);
+    }
+
     private static float scene(String name, float sun, float dry, float sky, float glow) {
         glUniform3f(loc("FarAirSun"), (float)Math.sqrt(1 - sun*sun),sun,0);
         glUniform3f(loc("FarSkyParams"), 0,0,dry);
@@ -206,6 +261,8 @@ public final class FarMeshShaderReview {
     private static void weather() {
         int color = glGetAttribLocation(program, "Color");
         glVertexAttrib4f(color, .90f,0,1,.5f);
+        atmosphere();
+        glUniform4f(loc("FarPolish"),0,0,0,0);
         float day = scene("day",1,1,.99f,0);
         float rain = scene("rain",1,0,.70f,0);
         float dusk = scene("dusk",0,1,.40f,1);

@@ -27,6 +27,7 @@ public final class DhGroundConfig {
 	private static final ForgeConfigSpec.IntValue MESH_KM, MESH_CELLS, MESH_PLANET_KM, MESH_CLOUD_Y, MESH_DISK_MB;
 	private static final ForgeConfigSpec.IntValue PER_SECOND, THREADS, RANGE, MIN_SPEED, HALF, AHEAD, CONFIG_VERSION;
 	private static final ForgeConfigSpec.ConfigValue<String> MESH_WITH_SHADERS, MESH_SHADER_CLOUDS;
+	private static final ForgeConfigSpec.BooleanValue MESH_ATMOSPHERE, MESH_PACK_ATMOSPHERE;
 	private static final ForgeConfigSpec.BooleanValue MESH_SHADER_DIAG, MESH_ART, MESH_ART_SKY, MESH_ART_CLOUD_SHADOWS, MESH_CLOUDS, MESH_TRUTH, MESH_FINAL_DENSITY, MESH_FINAL_DENSITY_COAST, MESH_TRUTH_HEIGHTS, MESH_ADAPTIVE, MESH_DH_DATA, MESH_SHADER_WEATHER_TONE, MESH_SHARED_CLIMATE, MESH_BIOME_LATTICE4, MESH_CLIMATE_LERP, MESH_CLIMATE_CHECK, MESH_CORNER_CURVE, MESH_ART_LIGHT, MESH_DH_COVER, MESH_COMPOSITE, MESH_ART_AO, MESH_WATER_OPTICS, MESH_PUT_QUOTA, MESH_BATCH_UPLOAD, MESH_YIELD_DH, MESH_DH_DATA_MP, MESH_YIELD_LOADED;
 	private static ForgeConfigSpec.IntValue MESH_DH_REACH_MP;
 	private static final ForgeConfigSpec.DoubleValue MESH_SHADER_BRIGHTNESS, MESH_SHADER_SATURATION, MESH_SHADER_CONTRAST, MESH_SHADER_WARMTH, MESH_SHADER_SUN, MESH_SHADER_SKY, MESH_SHADER_FLOOR, MESH_SHADER_HAZE, MESH_SHADER_EDGE_BLUR;
@@ -112,6 +113,9 @@ public final class DhGroundConfig {
 		MESH_PLAN_LIGHTS = b.comment("Distant dusk lights from known settlements and airfields. Independent of the daytime silhouettes.").define("meshPlanLights", true);
 		MESH_PLAN_BRIGHTNESS = b.comment("Relative distant settlement light intensity. Zero disables the lights.").defineInRange("meshPlanBrightness", 1.0, 0.0, 1.5);
 		MESH_ART_LIGHT = b.comment("FAR-MESH meshArt (Fable 11-24 item 2, not yet seen in a game): the land lit by the frame's own sun or moon and the sky's light (dark at night, warm low sun), not a sun fixed in the south-east.").define("meshArtLight", false);
+		MESH_ATMOSPHERE = b.comment("FarMesh terrain and canopy light, soft moving shade and directional haze. Only with meshArt + meshPolish, without an active shader pack.").define("meshAtmosphere", true);
+		MESH_PACK_ATMOSPHERE = b.comment("With meshWithShaders=after, add the mod's clouds, lightning and high sky after the pack. Disable the pack's own clouds to avoid two layers. Rain and snow stay with the pack.",
+				"启用外部光影时建议关闭光影包自身的云层，保留包内雨雪。关闭本项可恢复原合成。").define("meshPackAtmosphere", true);
 		MESH_CLOUDS = b.comment("FAR-MESH ⑩: a far cloud layer of our own past vanilla's clouds out to the mesh's edge (a made-up pattern, drifting, gone into the haze far off). Vanilla's clouds untouched. On by default from 0.1.6.9 (user 11-25), not yet verified in a full game. Only with meshArt, without a shader pack.").define("meshClouds", true);
 		MESH_CLOUD_Y = b.comment("FAR-MESH ⑩: the far cloud layer's height (vanilla's clouds are at 192).").defineInRange("meshCloudY", 192, 0, 2000);
         CLOUD_QUALITY = b.comment("Client clouds: 0 economy, 1 balanced, 2 fine. Changes trace resolution, not weather or server visibility.")
@@ -385,6 +389,9 @@ public final class DhGroundConfig {
 	public static boolean meshArtLight() {
 		return on(MESH_ART_LIGHT, false);
 	}
+
+	public static boolean meshAtmosphere() { return on(MESH_ATMOSPHERE, true); }
+	public static boolean meshPackAtmosphere() { return on(MESH_PACK_ATMOSPHERE, true); }
 
 	public static boolean meshClouds() {
 		return cloudsEnabled() && on(MESH_CLOUDS, true);

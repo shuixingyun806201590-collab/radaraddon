@@ -11,5 +11,5 @@ void main() {
     if (farFxOccluded(axial) || cloudSceneOccluded(axial,FxViewport)) discard;
     fragColor = tint * texture(Sampler0, uv);
     if (fragColor.a <= AlphaCutoff) discard;
-    fragColor.rgb = cloudTransparentColor(fragColor.rgb,axial,FxViewport);
+    fragColor = farFxOutput(vec4(cloudTransparentColor(fragColor.rgb,axial,FxViewport), fragColor.a));
 }
