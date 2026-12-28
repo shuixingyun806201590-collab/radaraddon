@@ -27,9 +27,9 @@ vec4 wetGroundLayer(vec3 ray, float reach, bool nativeNearest, float day, float 
     // A roof's height rejects its sheltered floor, even through a doorway.
     float delta = abs((receiver.x+128.0)-hit.y);
     if (!(receiver.y > .0 && delta < .078)) return vec4(0.0);
-    vec2 edge = abs(fract(hit.xz)-.5);
-    float plane = (1.0-smoothstep(.018,.078,delta))
-                * (1.0-smoothstep(.495,.4995,max(edge.x,edge.y)));
+    // Cell borders are not seams in a continuous wet surface. Reject
+    // vertical sides by plane error rather than outlining every block.
+    float plane = 1.0-smoothstep(.012,.060,delta);
     float facing = clamp(-ray.y,.0,1.0);
     float wet = WetEye.w * plane * smoothstep(.035,.20,facing)
               * smoothstep(.55,1.05,reach) * (1.0-smoothstep(10.0,15.0,reach));

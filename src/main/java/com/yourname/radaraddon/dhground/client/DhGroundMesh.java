@@ -239,7 +239,7 @@ public final class DhGroundMesh {
 	}
 
 	/** Client tick: switched on but a shader pack came on: what the mesh had is let go (once), said in the log. */
-	private static boolean migratedHere;
+	private static boolean migratedHere, packActive, compositeActive;
 
 	static void fallBack() {
 		if (!DhGroundConfig.legacyTerrain()) return;
@@ -251,13 +251,11 @@ public final class DhGroundMesh {
 			String m = DhGroundConfig.migrate();
 			if (!m.isEmpty()) RadarAddonMod.LOGGER.info("[DhGround] config brought up to its new defaults (client):{}", m);
 		}
-		boolean now = DhGroundConfig.mesh() && shaderPack() && !DhGroundConfig.meshWithShaders();
-		// (②B: not drawn after a pack now: its frame buffer and textures let go; Fable 11-24)
-		if (!(DhGroundConfig.mesh() && DhGroundConfig.meshWithShaders() && shaderPack()) || Minecraft.getInstance().level == null) DhGroundMeshAfterPack.release();
-		// (unified composite: its frame buffer, prime program and queries let go when not drawn: the mesh off, the composite off,
-		// a pack in use, no world or one without open ground (leaving, another dimension); each enter / leave counted, S1)
 		ClientLevel cl = Minecraft.getInstance().level;
-		if (!(DhGroundConfig.mesh() && DhGroundComposite.requested() && !shaderPack() && cl != null && groundWorld(cl))) DhGroundComposite.release();
+		boolean mesh = DhGroundConfig.mesh(), pack = mesh && shaderPack();
+		boolean now = pack && !DhGroundConfig.meshWithShaders();
+		boolean after = pack && !now && cl != null;
+		boolean composite = mesh && !pack && DhGroundComposite.requested() && cl != null && groundWorld(cl);
 		if (now && !fellBack) {
 			fellBack = true;
 			forget();
@@ -265,7 +263,14 @@ public final class DhGroundMesh {
 			// (user 11-24: "with BSL on, mesh on and off are the same": said in the chat too, once)
 			Minecraft mc = Minecraft.getInstance();
 			if (mc.player != null) mc.player.displayClientMessage(Component.literal(PACK_NOTE), false);
+		} else {
+			// Both weather paths use WetGroundMap. Releasing the inactive path
+			// every tick continually resets the other path's progressive survey.
+			if (packActive && !after) DhGroundMeshAfterPack.release();
+			if (compositeActive && !composite) DhGroundComposite.release();
 		}
+		packActive = after;
+		compositeActive = composite;
 		if (!now) fellBack = false;
 	}
 

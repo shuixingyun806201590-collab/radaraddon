@@ -25,7 +25,7 @@ final class WetGroundMap {
     private static final CloudPixelUnpack UNPACK = new CloudPixelUnpack();
     private static ClientLevel world;
     private static long tick;
-    private static int texture, centerX, centerZ, fill, refresh;
+    private static int texture, centerX, centerZ, fill, refresh, surveyed;
     private static boolean dirty;
 
     static {
@@ -90,10 +90,11 @@ final class WetGroundMap {
     private static void update(ClientLevel level, Vec3 eye) {
         int cx = (int)Math.floor(eye.x), cz = (int)Math.floor(eye.z);
         long now = level.getGameTime();
-        if (world != level || now < tick || now - tick > 80) {
+        if (world != level || now < tick || now - tick > 80
+                || Math.abs(cx-centerX) >= SIDE || Math.abs(cz-centerZ) >= SIDE) {
             world = level;
             tick = now - 1;
-            fill = refresh = 0;
+            fill = refresh = surveyed = 0;
             Arrays.fill(X, Integer.MIN_VALUE);
             for (int i = 1; i < COUNT * 2; i += 2) DATA.put(i, 0f);
             dirty = true;
@@ -124,6 +125,7 @@ final class WetGroundMap {
             int i = (z & MASK) * SIDE + (x & MASK);
             if (X[i] == x && Z[i] == z) continue;
             sample(level, i, x, z);
+            if (surveyed < COUNT) surveyed++;
             budget--;
         }
         while (budget-- > 0) {
@@ -167,12 +169,17 @@ final class WetGroundMap {
             }
         }
         if (!active) program.quartet("WetEye", 0, 0, 0, 0);
-        else program.quartet("WetEye", (float)(eye.x - 4096 * Math.floor(eye.x / 4096)), (float)eye.y,
-                (float)(eye.z - 4096 * Math.floor(eye.z / 4096)), Math.min(1f, wetness));
+        else {
+            // Hide the first incomplete rings after a cut, without resetting on ordinary motion.
+            float ready = Math.min(1f, Math.max(0f, (surveyed - 25) / 200f));
+            program.quartet("WetEye", (float)(eye.x - 4096 * Math.floor(eye.x / 4096)), (float)eye.y,
+                    (float)(eye.z - 4096 * Math.floor(eye.z / 4096)), Math.min(1f, wetness)*ready);
+        }
     }
 
     static void release() {
-        if (texture != 0) glDeleteTextures(texture);
+        if (texture <= 0) return;
+        glDeleteTextures(texture);
         texture = 0;
         world = null;
     }
