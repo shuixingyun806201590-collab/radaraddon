@@ -522,13 +522,19 @@ public final class AirSupportOps {
             } else if (s.state == AirSupportSortie.RTB && g.gone(pos, now)) {
                 if(s.logisticsUnit!=null && !s.gunship() && (g.passengers || occupied(l,s.shipId)))continue;
                 var provider=com.yourname.radaraddon.logistics.SupplyBaseEndpoint.current();
-                boolean roster=s.logisticsUnit!=null && !s.gunship() && provider!=null;
+                boolean roster=s.logisticsUnit!=null && !s.gunship() && provider!=null && pos!=null
+                        && server.getPlayerList().getPlayer(s.owner)!=null && AirSupportHulls.contains(s.shipId)
+                        && !TaovAiBridge.pooled(s.shipId) && VsPhysics.mass(ship)>0
+                        && s.blueprint.equalsIgnoreCase(com.yourname.radaraddon.ai.AiInfoName.of(ship));
                 var spent=roster?SupportDrivers.expenditure(s.driver,s.shipId):Map.<String,Integer>of();
                 boolean damaged=roster && (com.yourname.radaraddon.munitions.AiCombatMass.hasDebit(s.shipId)
                         || VsPhysics.mass(ship)<s.launchedMass*.94);
                 mark(s, 7, now);
-                end(server, s, "返航离场", 0);
-                if(roster)provider.returned(l,s.owner,s.logisticsUnit,s.returnBase,s.shipId,s.logisticsModel,spent,damaged);
+                try {
+                    if(roster)provider.returned(l,s.owner,s.logisticsUnit,s.returnBase,s.shipId,s.logisticsModel,spent,damaged);
+                } finally {
+                    end(server,s,"返航离场",0);
+                }
             } else if (s.state == AirSupportSortie.LOITER) {
                 // 留空提示：50% / 2 分钟 / 1 分钟 / 30 秒各一次（一秒内跨几个节点只出一行）
                 long total = s.untilTick - s.startTick, left = s.untilTick - now;
