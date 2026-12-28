@@ -79,7 +79,13 @@ public final class RemoteBattle {
             else if(nearest[0]!=null && distance[0]<=reach)vehicleShot(nearest[0]);
         }
     }
+    private java.util.function.Predicate<RemoteBattle> debit;
+    public RemoteBattle flightStore(java.util.function.Predicate<RemoteBattle> debit){
+        this.debit=debit;
+        return this;
+    }
     private void vehicleShot(RemoteBattle target){
+        if(debit!=null && !debit.test(target))return;
         shoot(target,target.type==FOOT?(type==HELI?26:32):(type==HELI?44:38));
     }
     public static void resolve(List<RemoteBattle> units){

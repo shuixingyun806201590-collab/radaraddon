@@ -39,6 +39,33 @@ public final class HeliPilot {
         return base!=null && mission.park && base.equals(mission.base) &&
                 (mission.state==HeliMission.INBOUND || mission.state==HeliMission.SERVICE || mission.state==HeliMission.PARK);
     }
+    /** Unloaded ground encounters share the real magazines. Live locks always take priority. */
+    public boolean remoteReady(){
+        return !dead && !transport() && body!=null && stores.initialized && support!=null && support.canStrike()
+                && !support.setup && !mission.hold && mission.state==HeliMission.STATION
+                && mission.focus==null && target==null && combat.tracked==null
+                && (stores.gun>0 || stores.rounds(HeliPlanner.KIND_RK)>0 || agm>0);
+    }
+    public boolean remoteShot(boolean vehicle){
+        if(!remoteReady())return false;
+        HeliRack r=null;
+        if(vehicle){
+            r=stores.next(HeliPlanner.KIND_AGM,0,shipId);
+            if(r==null)r=stores.next(HeliPlanner.KIND_TV,0,shipId);
+            if(r==null)r=stores.next(HeliPlanner.KIND_KH,0,shipId);
+        }
+        if(r==null)r=stores.next(HeliPlanner.KIND_RK,-combat.side,shipId);
+        if(r!=null){
+            if(!stores.consume(r))return false;
+            if(r.type==HeliPlanner.KIND_RK){combat.side=r.side;rockets++;}
+            else shotsAgm++;
+            return true;
+        }
+        if(stores.gun==0)return false;
+        int burst=Math.min(8,stores.gun);
+        stores.gun-=burst;gunRounds+=burst;
+        return true;
+    }
     public boolean needsRepair(Object ship){return stores.damaged(ship);}
     public boolean parked(){return mission.state==HeliMission.PARK;}
     public boolean parkAt(Vec3 pad){
