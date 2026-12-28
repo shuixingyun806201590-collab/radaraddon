@@ -55,6 +55,7 @@ final class HeliMission {
         if(state!=SERVICE && state!=INBOUND)return;
         Vec3 pad=pad(l);
         if(pad==null || sortie.shipId!=p.shipId){
+            sortie.rebuildAt=null;
             standby(p.location());return;
         }
         if(leg.point().sub(TacSense.v(pad)).len()>.5)fly(pad,true,"返航");
@@ -63,6 +64,7 @@ final class HeliMission {
             return;
         }
         if(state==INBOUND){
+            p.stores.verify(p.shipId);
             if(!AirSupportOps.clearOfCrew(l,sortie))return;
             repair=p.stores.damaged(VsPhysics.shipById(l,p.shipId));
             if(provider!=null && !provider.begin(l,sortie.owner,base,p.shipId,order,p.stores.cost(),repair)){

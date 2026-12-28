@@ -35,6 +35,11 @@ public final class HeliPilot {
     public boolean supplyAt(ServerLevel l,com.yourname.radaraddon.radionet.AirSupportSortie s,java.util.UUID base){
         return !transport() && base!=null && mission.start(l,this,s,base);
     }
+    public boolean servicing(java.util.UUID base){
+        return base!=null && mission.park && base.equals(mission.base) &&
+                (mission.state==HeliMission.INBOUND || mission.state==HeliMission.SERVICE || mission.state==HeliMission.PARK);
+    }
+    public boolean needsRepair(Object ship){return stores.damaged(ship);}
     public boolean parked(){return mission.state==HeliMission.PARK;}
     public boolean parkAt(Vec3 pad){
         if(transport() || mission.state==HeliMission.SERVICE || pad==null || !Double.isFinite(pad.lengthSqr()))return false;

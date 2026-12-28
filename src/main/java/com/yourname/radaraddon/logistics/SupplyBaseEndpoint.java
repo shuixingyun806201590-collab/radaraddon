@@ -23,7 +23,8 @@ public interface SupplyBaseEndpoint {
                   Map<String, Integer> ammo, boolean repair);
     /** A roster-owned fixed-wing aircraft or empty CH-53 completed its existing egress.
      * Null base denotes fuel expiry. The unit is unserviced; no automatic repair or inventory credit. */
-    default void returned(ServerLevel level, UUID owner, UUID unit, UUID base, long shipId, String model) {}
+    default void returned(ServerLevel level, UUID owner, UUID unit, UUID base, long shipId, String model,
+                          Map<String,Integer> ammo, boolean repair) {}
     default boolean canCommand(ServerLevel level, UUID owner, long shipId) { return true; }
 }
 

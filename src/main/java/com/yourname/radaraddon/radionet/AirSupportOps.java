@@ -462,6 +462,7 @@ public final class AirSupportOps {
                 String no = ship == null ? "等待 TAOV 生成" : SupportDrivers.support(l, s.driver, s.shipId, s.blueprint, s.anchor);
                 if (no == null) {
                     s.state = AirSupportSortie.LOITER;
+                    s.launchedMass=VsPhysics.mass(ship);
                     mark(s, 1, now);
                     if(s.rebuildAt!=null){
                         var pilot=com.yourname.radaraddon.ai.tac.HeliDriver.pilot(s.shipId);
@@ -520,11 +521,14 @@ public final class AirSupportOps {
                 fuelNote(l, s, AirSupportFuel.outLine(s.label()), now, fuel, owners);
             } else if (s.state == AirSupportSortie.RTB && g.gone(pos, now)) {
                 if(s.logisticsUnit!=null && !s.gunship() && (g.passengers || occupied(l,s.shipId)))continue;
+                var provider=com.yourname.radaraddon.logistics.SupplyBaseEndpoint.current();
+                boolean roster=s.logisticsUnit!=null && !s.gunship() && provider!=null;
+                var spent=roster?SupportDrivers.expenditure(s.driver,s.shipId):Map.<String,Integer>of();
+                boolean damaged=roster && (com.yourname.radaraddon.munitions.AiCombatMass.hasDebit(s.shipId)
+                        || VsPhysics.mass(ship)<s.launchedMass*.94);
                 mark(s, 7, now);
                 end(server, s, "返航离场", 0);
-                var provider=com.yourname.radaraddon.logistics.SupplyBaseEndpoint.current();
-                if(s.logisticsUnit!=null && !s.gunship() && provider!=null)
-                    provider.returned(l,s.owner,s.logisticsUnit,s.returnBase,s.shipId,s.logisticsModel);
+                if(roster)provider.returned(l,s.owner,s.logisticsUnit,s.returnBase,s.shipId,s.logisticsModel,spent,damaged);
             } else if (s.state == AirSupportSortie.LOITER) {
                 // 留空提示：50% / 2 分钟 / 1 分钟 / 30 秒各一次（一秒内跨几个节点只出一行）
                 long total = s.untilTick - s.startTick, left = s.untilTick - now;

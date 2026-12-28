@@ -71,6 +71,30 @@ public final class SupportDrivers {
 	}
 
 	/** 地面高度（已加载区块），与驾驶员看到的一样。 */
+    /** Snapshot actual expenditure before end() releases the pilot. Only JH-17 and FOX2 are roster templates. */
+    public static java.util.Map<String,Integer> expenditure(int driver,long sid) {
+        var out=new java.util.HashMap<String,Integer>();
+        if(driver==GaSupport.TAC){
+            var p=TacDriver.pilot(sid);
+            if(p!=null){
+                debit(out,"radaraddon:far_missile_1",p.shotsFar);
+                debit(out,"radaraddon:closemissile_1",p.shotsClose);
+                debit(out,"createbigcannons:autocannon_cartridge",p.gunRounds);
+            }
+        }else if(driver==GaSupport.GA){
+            var p=GaDriver.pilot(sid);
+            if(p!=null){
+                debit(out,"radaraddon:agmmissile_1",p.shotsAgm);
+                debit(out,"radaraddon:rockets",p.rockets);
+                debit(out,"createbigcannons:autocannon_cartridge",p.gunRounds);
+            }
+        }
+        return java.util.Map.copyOf(out);
+    }
+    private static void debit(java.util.Map<String,Integer> out,String key,long count){
+        if(count>0)out.put(key,(int)Math.min(Integer.MAX_VALUE,count));
+    }
+
 	public static double groundAt(ServerLevel l, double x, double z) {
 		return TacSense.ground(l, x, z);
 	}
