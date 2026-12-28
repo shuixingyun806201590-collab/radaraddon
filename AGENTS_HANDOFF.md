@@ -4,6 +4,8 @@
 
 ## 活跃任务
 
+- **radioinf1228 · [队包步兵库存](docs/ai/tasks/2026-12-28-radio-infantry.md)**　Codex，D:/CodexBuilds/radioinf1228，integrate-radio-infantry-1228@db0b058b8270 已登记。队包补员、原营召回与登陆残班 104 项离线通过，需合 RadioStock 和 SeaLanding，交主线联验。
+
 - **guard-50 · [1228 统一合流与后勤](docs/ai/tasks/2026-12-28-flow1228.md)**　integrate-flow-1228 汇合工厂、武直、v6、观瞄、飞行、后勤及四军团，旧运行包 194ba37db6c1。由主线统一核验，测试副本不覆盖。
 
 - **后勤 · [FOB](docs/ai/tasks/2026-12-28-logistics.md)**　feature-logistics-1228 已推登记 4413f89813a2，含工厂、武直、观瞄、远景，14 组轻测通过。后勤牵头 TK-017，guard-50 统一部署。
