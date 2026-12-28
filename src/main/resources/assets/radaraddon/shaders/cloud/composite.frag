@@ -4,10 +4,22 @@ out vec4 result;
 #include "depth.glsl"
 #include "volume.glsl"
 #include "ground_shadow.glsl"
+#include "wet_ground.glsl"
 uniform sampler2D Cloud, Metadata;
 uniform sampler2D WaterCoverage;
 uniform int RepairWaterOnly;
 uniform vec2 Resolution;
+
+// The surface is behind the atmosphere, including its cutout recovery paths.
+vec4 overWetGround(vec4 cloud, vec3 eyeRay, float scene, bool nativeNearest) {
+    vec4 air = cloudOverLitSurface(cloud, eyeRay, scene, nativeNearest);
+    if (RepairWaterOnly == 0 && nativeNearest && WetEye.w > .001 && scene < 32.0) {
+        vec3 ray = normalize(mat3(InverseView) * eyeRay);
+        vec4 wet = wetGroundLayer(ray,scene,true,smoothstep(-.18,.25,Sun.y),RainFog.a);
+        air += (1.0-air.a)*wet;
+    }
+    return air;
+}
 
 vec4 homogeneousCloud(vec2 origin, vec3 wx, vec3 wy, ivec2 extent) {
     // The depth factor is common to all nine valid taps and cancels out of
@@ -63,7 +75,7 @@ void main() {
         for (int y = -1; y <= 1; ++y) for (int x = -1; x <= 1; ++x)
             weights += (wx[x + 1] * wy[y + 1]) * depthWeight;
         if (difference < 4.0 && weights > 0.00001) {
-            result = cloudOverLitSurface(allClear ? vec4(0.0) : homogeneousCloud(origin, wx, wy, texSize), eyeRay, scene, nativeNearest);
+            result = overWetGround(allClear ? vec4(0.0) : homogeneousCloud(origin, wx, wy, texSize), eyeRay, scene, nativeNearest);
             return;
         }
     } else {
@@ -83,7 +95,7 @@ void main() {
             weights += w;
         }
         if (weights > 0.00001) {
-            result = cloudOverLitSurface(sum / weights, eyeRay, scene, nativeNearest);
+            result = overWetGround(sum / weights, eyeRay, scene, nativeNearest);
             return;
         }
     }
@@ -93,7 +105,7 @@ void main() {
     // Reuse the already classified depth; fixed jitter avoids phase flicker.
     float mean;
     vec3 ray = normalize(mat3(InverseView) * eyeRay);
-    result = cloudOverLitSurface(traceCloudPrepared(ray, scene, floor(gl_FragCoord.xy), 0.0, mean), eyeRay, scene, nativeNearest);
+    result = overWetGround(traceCloudPrepared(ray, scene, floor(gl_FragCoord.xy), 0.0, mean), eyeRay, scene, nativeNearest);
 }
 
 

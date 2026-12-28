@@ -25,6 +25,10 @@ public final class PrecipitationCache {
   for(int i=0;i<256;i++)ORDER[i]=values[i];}
  private ClientLevel world;
  private long tick=Long.MIN_VALUE;
+ private long budgetTick=Long.MIN_VALUE;
+ private int budgetWorld;
+ private boolean sheltered=true;
+ private float peakRain;
  private int remaining,refresh,originX,originZ,farX,farZ,revision,impactBudget=IMPACT_BUDGET;
  private int nearLayers,farLayers;
  private double lastY;
@@ -39,6 +43,18 @@ public final class PrecipitationCache {
  public int instances(){return (nearLayers+farLayers)*COUNT+(impacts()?IMPACTS*2:0);}
  public int originX(){return originX;}public int originZ(){return originZ;}public int revision(){return revision;}public boolean wet(){return wet;}
  public boolean impacts(){return impacts.count()>0;}
+ public boolean sheltered(){return sheltered;}
+ public float peakRain(){return peakRain;}
+ // The wet-surface pass can run before the pack overlay or after the native
+ // survey. Both consume this same allowance, even on a render-path change.
+ private void budget(ClientLevel level){
+  int id=System.identityHashCode(level);long now=level.getGameTime();
+  if(now!=budgetTick||id!=budgetWorld){budgetTick=now;budgetWorld=id;remaining=64;}
+ }
+ public int takeWetColumns(ClientLevel level,int max){
+  if(level==null||max<=0)return 0;
+  budget(level);int n=Math.min(Math.min(max,16),remaining);remaining-=n;return n;
+ }
  public void impactBudget(int budget){impactBudget=Math.max(0,Math.min(IMPACT_BUDGET,budget));}
  public boolean matches(ClientLevel level){return level!=null&&world==level;}
  public void clear(){java.util.Arrays.fill(valid,false);java.util.Arrays.fill(loaded,false);java.util.Arrays.fill(data,0);impacts.clear();world=null;tick=Long.MIN_VALUE;revision++;wet=positioned=false;nearLayers=farLayers=refresh=0;}
@@ -47,7 +63,8 @@ public final class PrecipitationCache {
   long now=level.getGameTime();
   boolean newTick=tick!=now;
   int elapsed=tick==Long.MIN_VALUE||now<=tick||now-tick>40?1:(int)Math.min(12,now-tick);
-  if(newTick){tick=now;remaining=64;}
+  budget(level);
+  if(newTick)tick=now;
   int ox=Math.floorDiv((int)Math.floor(x),CELL)-SIDE/2,oz=Math.floorDiv((int)Math.floor(z),CELL)-SIDE/2;
   boolean moved=!positioned||originX!=ox||originZ!=oz;
   if(!newTick&&!moved&&lastY==y)return;
@@ -57,13 +74,21 @@ public final class PrecipitationCache {
   farZ=Math.floorDiv((int)Math.floor(z),FAR_CELL)-SIDE/2;
   boolean changed=moved;
   if(newTick||moved){
-   // Resolve the near ring first. Invalidate both grids even when this tick's
-   // budget is gone, so a jump can never reuse a roof from the old position.
+   // Exact camera shelter gates the procedural spray and veils. The 3D
+   // drops still use their own landing column and can be seen from a window.
+   sheltered=true;
+   if(remaining>0){
+    int bx=(int)Math.floor(x),bz=(int)Math.floor(z);
+    var chunk=RegionalWeatherAccess.loaded(level,bx,bz);remaining--;
+    sheltered=chunk==null||chunk.getHeight(Heightmap.Types.MOTION_BLOCKING,bx&15,bz&15)+1>y;
+   }
+   // Survey the eye before filling the grids so rapid travel never starves
+   // the shelter check. Always invalidate old positions on exhausted ticks.
    fill(level,0,originX,originZ,CELL,y);
    fill(level,COUNT,farX,farZ,FAR_CELL,y);
-   // A full refresh takes 16 ticks. Physical slots rotate independently of
-   // camera movement and the same 64 reads also pay for warming and impacts.
-   int n=Math.min(32,remaining);
+   // Rotate independently of camera movement. Leave up to 16 contacts and
+   // 16 wet-ground samples in the same 64-column allowance.
+   int n=Math.min(31,remaining);
    for(int i=0;i<n;i++){
     int at=refresh++&(COLUMNS-1),far=at&1,local=at>>1;
     int cx=(far==0?originX:farX)+local%SIDE,cz=(far==0?originZ:farZ)+local/SIDE;
@@ -75,10 +100,12 @@ public final class PrecipitationCache {
   // Clip conservatively in height. Only submit the near layers needed for
   // the heaviest visible local rain. Snow stays on its original two layers.
   nearLayers=farLayers=0;
+  peakRain=0;
   for(int i=0;i<COLUMNS;i++){
    int at=i*4;
    if(!valid[i]||Math.abs(data[at+1])<=RegionalWeatherField.PRECIPITATION_THRESHOLD
      ||y+48.0<data[at]+1.5||y-48.0>data[at+2])continue;
+   peakRain=Math.max(peakRain,data[at+1]);
    if(i<COUNT)nearLayers=Math.max(nearLayers,data[at+1]<0?2:layers(data[at+1]));
    else if(data[at+1]>0)farLayers=FAR_LAYERS;
   }
@@ -88,7 +115,7 @@ public final class PrecipitationCache {
    int tries=wet?Math.min(impactBudget,remaining):0;
    // Reuse part of this frame's budget for the missed ticks. Never replay ticks
    // or query more columns when the client is slow.
-   int nearby=Math.min(tries,Math.min(12,(nearLayers>=16?9:nearLayers>=12?7:2)+elapsed));
+   int nearby=Math.min(tries,Math.min(14,(nearLayers>=16?12:nearLayers>=12?8:2)+elapsed));
    for(int i=0;i<tries;i++){remaining--;changed|=impact(level,x,y,z,i,nearby,elapsed);}
   }
   if(changed)revision++;
@@ -126,12 +153,12 @@ public final class PrecipitationCache {
    double angle=ordinal<front?forward+((ordinal+jitter)/front-.5)*1.83
      :(ordinal-front+jitter)*(2*Math.PI/(nearby-front));
    double fraction=(hash>>>16)/65536.;
-   // Pair the angular strata with different distance bands. Five is
-   // coprime to each supported large fan (6..9), so even a single
+   // Pair the angular strata with different distance bands. Eleven is
+   // coprime to each supported large fan (6..10), so even a single
    // low-FPS batch covers both the near apron and the water beyond it.
    if(ordinal<front&&front>=6){
     int rotate=PrecipitationLayout.hash((int)tick,0x1384)&65535;
-    fraction=((ordinal*5+rotate)%front+fraction)/front;
+    fraction=((ordinal*11+rotate)%front+fraction)/front;
    }
    double radius=2.12+8.28*fraction;
    dx=Math.cos(angle)*radius;dz=Math.sin(angle)*radius;

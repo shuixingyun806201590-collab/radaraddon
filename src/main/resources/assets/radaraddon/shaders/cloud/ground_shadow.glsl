@@ -85,6 +85,8 @@ vec4 falloutAir(vec4 cloud, vec3 eyeRay, float scene, float light) {
 
 vec4 cloudOverLitSurface(vec4 cloud, vec3 eyeRay, float scene, bool nativeNearest) {
     float light = cloudSurfaceLight(eyeRay, scene);
+    if (RainEnabled != 0 && scene > 38.0 && scene < 3800.0 && cloud.a < .998)
+        light *= 1.0-rainShadow(Camera + normalize(mat3(InverseView)*eyeRay)*scene,scene);
     if (RainFog.a > .0001 && nativeNearest) {
         // RenderFog handles the foreground. At the far end of the fog band,
         // converge cutout pixels to the same colour even if their shader

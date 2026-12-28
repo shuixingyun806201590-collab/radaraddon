@@ -1,8 +1,10 @@
 #version 330 core
 #include "pack_ray.glsl"
+#include "wet_ground.glsl"
 in vec2 uv;
 out vec4 color;
 uniform sampler2D Volume;
+uniform int RainEnabled;
 uniform float CurtainPhase;
 uniform vec2 Layers; // cloud enabled, existing outer-layer weight
 
@@ -58,13 +60,22 @@ void main() {
     vec3 cloud = vec3(0.0);
     if (Layers.x > .5) {
         vec2 segment = slab(Climate.w,Climate.w+2590.0,ray.y,reach);
-        // Protect the cockpit and local geometry when flying inside a deck.
-        if (segment.y > segment.x && reach > 64.0)
-            cloud = filteredCloud(uv,reach)*(1.0-Layers.y)*smoothstep(64.0,130.0,reach);
+        // The cloud and downdraft have distinct near fades in the trace.
+        vec2 rainBand = slab(CameraHeight-Climate.x-12.0,435.0,ray.y,min(3800.0,reach));
+        if ((segment.y>segment.x && reach>64.0)
+            || (RainEnabled!=0 && rainBand.y>max(24.0,rainBand.x)))
+            cloud = filteredCloud(uv,reach)*(1.0-Layers.y);
     }
     float skyAlpha = sky.a*(1.0-cloud.z);
     vec3 light = mix(vec3(.105,.13,.18), vec3(.87,.91,.97), day);
     vec3 result = sky.rgb*skyAlpha + cloud.x*light + cloud.y*vec3(.72,.82,1.0);
     float opacity = skyAlpha + cloud.z;
+    if (WetEye.w > .001 && reach < 32.0) {
+        float nativeRange = packLimit(Scene, uv, Planes.xy, false)
+                * length(vec3((uv*2.0-1.0)*InvScale, 1.0));
+        vec4 wet = wetGroundLayer(ray,reach,nativeRange <= reach+.01,day,rain);
+        result += (1.0-opacity)*wet.rgb;
+        opacity += (1.0-opacity)*wet.a;
+    }
     color = packColour(result/max(.001,opacity),opacity);
 }

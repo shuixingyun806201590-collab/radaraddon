@@ -12,13 +12,18 @@ public final class RainImpactPool {
  private final int[] kind=new int[PrecipitationLayout.IMPACTS],life=new int[PrecipitationLayout.IMPACTS];
  private final long[] born=new long[PrecipitationLayout.IMPACTS];
  private int cursor,count;
+ private long splashes;
  public int count(){return count;}
- public void clear(){Arrays.fill(kind,0);count=cursor=0;}
+ public void clear(){Arrays.fill(kind,0);count=cursor=0;splashes=0;}
  public void add(double px,double py,double pz,int type,float strength,int random,long tick){
   if(type!=WATER&&type!=GROUND||!(strength>0))return;
   int i=cursor;cursor=(cursor+1)%kind.length;if(kind[i]==0)count++;
   x[i]=px;y[i]=(float)py;z[i]=pz;kind[i]=type;amount[i]=Math.min(1,strength);
-  born[i]=tick;life[i]=type==WATER?16:8;seed[i]=(random&65535)/65536f;
+  boolean spray=type==GROUND&&amount[i]>.53f;
+  if(spray)splashes++;
+  // Reuse the paired foam slot for drifting spray after the first beads
+  // land. No additional records or quads, even when all 256 events are live.
+  born[i]=tick;life[i]=type==WATER?16:spray?10:8;seed[i]=(random&65535)/65536f;
  }
  public boolean expire(long tick){
   boolean changed=false;

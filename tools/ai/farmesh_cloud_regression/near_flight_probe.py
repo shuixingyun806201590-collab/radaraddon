@@ -165,12 +165,14 @@ def execute(root, wiring=None):
         cells = np.zeros((maximum_z - minimum_z + 1, maximum_x - minimum_x + 1), np.int32)
         for x, z in occupied:
             cells[z - minimum_z, x - minimum_x] = 1
-        texture = atlas(gl, [{"minimum": (ccx + minimum_x, ccz + minimum_z), "shift": 0, "cells": cells}])
+        texture = atlas(gl, [{"minimum": (ccx + minimum_x, ccz + minimum_z), "shift": 0,
+                             "channel": 1 if from_near_producer else 0, "cells": cells}])
         wx, wz = world_point if world_point is not None else ((ccx + cell[0]) * 16 + 1., (ccz + cell[1]) * 16 + 1.)
         pixel = render_probe(gl, fragment, (wx - camera_x, wz - camera_z), water=water,
             textures={"Unused4": np.zeros((1, 1), np.float32), "Unused5": np.zeros((1, 1), np.float32),
                       "FarDhCoverage": texture},
             uniforms={"FarVanillaSquare": tuple(map(float, policy["square"])),
+                      "FarDhOwnershipRadius": 2048.,
                       "FarDhCoverageLevels": levels, "FarDhCoverageCameraCell": (ccx, ccz),
                       "FarDhCoverageCameraFraction": (camera_x - ccx * 16, camera_z - ccz * 16),
                       "FarPass": (2. if water else 1.) if route == "composite" else 0.,

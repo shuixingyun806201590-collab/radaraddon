@@ -293,7 +293,9 @@ public final class NearCoverageProbe {
         nextFrame();sample();check(LevelChunk.heightReads==0&&area()==65*65,"stable full view reuses complete height proofs");
         check(ViewArea.lookups==65*65,"stable columns still recheck current compilation every frame");
         setup(32);LevelChunk far=ground(32,32,64);sample();check(owns(32,32),"far column initially known");
-        for(int z=-6;z<=6;z++)for(int x=-6;x<=6;x++)ground(x,z,64);
+        // These arrivals must invalidate cached misses to actually saturate
+        // the per-frame budget. Missed notifications are checked separately.
+        for(int z=-6;z<=6;z++)for(int x=-6;x<=6;x++){ground(x,z,64);DhGroundNearCoverage.chunkChanged(x,z);}
         far.heightmap.set(1,1,96);nextFrame();sample();
         check(!owns(32,32)&&LevelChunk.heightReads==128*256,"changed old proof revoked even when scan budget is exhausted");
     }
@@ -326,9 +328,9 @@ public final class NearCoverageProbe {
         DhGroundFlightRadius.off=false;
         ground(1,0,64);nextFrame();sample();check(owns(1,0),"resume without event");
         setup(13);sample();int before=mc.level.source.queries;
-        nextFrame();sample();check(mc.level.source.queries==before+169,"active view rechecks immediate ring");
+        nextFrame();sample();check(mc.level.source.queries==before+25,"active view rechecks immediate 5x5");
         ground(-9,7,64);DhGroundNearCoverage.chunkChanged(-9,7);sample();
-        check(owns(-9,7)&&mc.level.source.queries==before+339,"targeted arrival in active view");
+        check(owns(-9,7)&&mc.level.source.queries==before+2*25+1,"targeted arrival in active view");
         nextFrame();sample();check(owns(-9,7),"positive rechecked");
         ground(10,8,64);nextFrame();sample();nextFrame();sample();
         check(owns(10,8),"fallback refresh after missed event");

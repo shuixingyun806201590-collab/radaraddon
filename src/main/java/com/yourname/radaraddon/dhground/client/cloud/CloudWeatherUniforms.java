@@ -41,7 +41,7 @@ final class CloudWeatherUniforms {
             shader.quartet("FalloutBounds",minX,minZ,maxX,maxZ);
         }
     }
-    static void bind(CloudProgram shader,Vec3 camera,long tick,double partial){
+    static void bindImpulses(CloudProgram shader,Vec3 camera,long tick,double partial){
         var timeline=WeatherClientState.cloudImpulses();int count=0;
         for(int i=0;i<timeline.size();i++){
             WeatherImpulse event=timeline.get(i);double age=event.age(tick,partial);
@@ -51,6 +51,9 @@ final class CloudWeatherUniforms {
             shader.pair(SHAPES[count],event.radius(),event.strength());count++;
         }
         shader.integer("ImpulseCount",count);
+    }
+    static void bind(CloudProgram shader,Vec3 camera,long tick,double partial){
+        bindImpulses(shader,camera,tick,partial);
         bindFallout(shader,camera);
         shader.integer("RainEnabled",RegionalPrecipitationRenderer.active()?1:0);
         var air = com.yourname.radaraddon.weather.client.WeatherAtmosphere.distant();

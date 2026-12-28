@@ -3,6 +3,8 @@ uniform samplerBuffer Surface;
 uniform ivec2 GridOrigin,FarOrigin,RainBands,FallCycle;
 uniform vec2 GridRelative,FarRelative,FallPhase,RainSlant,Viewport;
 uniform float CameraHeight,ImpactTime;
+uniform vec3 CameraMotion;
+uniform int PackRain,Sheltered;
 uniform mat4 ViewProjection,InverseView;
 out vec2 tex;
 out vec3 relativePoint;
@@ -17,7 +19,7 @@ uint dropHash(uint value){value^=value>>16u;value*=2246822507u;value^=value>>13u
 void overheadDrop(int index,float lift){
  strength=axial=0.;relativePoint=vec3(0.);
  gl_Position=vec4(2.,2.,2.,1.);
- if(lift<=.001)return;
+ if(lift<=.001||Sheltered!=0)return;
  uint h=dropHash(uint(index)+7163u),v=dropHash(h);
  vec2 eye=vec2(GridOrigin&ivec2(3))*4.-GridRelative;
  vec2 start=vec2(float(h&65535u),float(h>>16u))/4096.;
@@ -34,7 +36,7 @@ void overheadDrop(int index,float lift){
  vec3 side=InverseView[0].xyz,top=InverseView[1].xyz;
  float d=-dot(InverseView[2].xyz,p);
  if(d<1.)return;
- vec3 wind=vec3(-RainSlant.x,0.,-RainSlant.y);
+ vec3 wind=vec3(-RainSlant.x,0.,-RainSlant.y)-CameraMotion*(1.-smoothstep(6.,10.,d))*.14;
  vec2 axis=vec2(dot(wind,side),dot(wind,top));
  axis=dot(axis,axis)>.00001?normalize(axis):vec2(.7,-.714);
  float tilt=(float((v>>16u)&255u)/255.-.5)*.57;
@@ -47,6 +49,7 @@ void overheadDrop(int index,float lift){
  strength=lift*fade*(1.-.36*smoothstep(.67,1.1,edge))*smoothstep(.01,.09,site.g);
  storm=smoothstep(.65,.91,site.g);
  rainOpacity=mix(.115,.29,wet);
+ if(PackRain!=0)strength*=.62*smoothstep(.35,.72,site.g);
  axial=clip.w;gl_Position=clip;
 }
 // A column's identity never depends on the number of layers drawn this frame.
@@ -64,10 +67,13 @@ void main(){
   vec4 point=texelFetch(Surface,512+event*2),life=texelFetch(Surface,513+event*2);
   bool foam=id>=256;
   float age=mod(ImpactTime-life.x+4096.0,4096.0);
-  if(point.w<.5||age>=life.w||(foam&&(point.w>1.5||age>=.44*life.w))){
+  // Reuse the second quad of a ground event for a delayed spray puff.
+  // Water keeps its thin ring and the original short asymmetrical fan.
+  bool spray=foam&&point.w>1.5;
+  if(point.w<.5||age>=life.w||(spray?life.y<.53:(foam&&age>=.44*life.w))){
    strength=0.0;gl_Position=vec4(2.0,2.0,2.0,1.0);return;
   }
-  impactKind=foam?3.0:point.w;impactAge=age/life.w;impactSeed=life.z;
+  impactKind=spray?4.0:(foam?3.0:point.w);impactAge=age/life.w;impactSeed=life.z;
   vec3 centre=vec3(GridRelative.x+point.x,point.y-CameraHeight,GridRelative.y+point.z);
   float t=impactAge,medium=smoothstep(.30,.56,life.y);
   storm=smoothstep(.65,.91,life.y);
@@ -77,13 +83,19 @@ void main(){
    relativePoint=centre+vec3(tex.x*radius,0.0,tex.y*radius);
   }else{
    vec3 right=normalize(InverseView[0].xyz),up=normalize(InverseView[1].xyz);
-   if(foam)impactAge=t/.44;
-   float kick=foam?1.:1.+.54*storm;
-   centre.y+=.073*kick;
-   vec2 size=vec2(.134,.081*kick);
+   if(foam&&!spray)impactAge=t/.44;
+   float kick=foam?1.:1.+.26*medium+.67*storm;
+   vec2 size=vec2(.134+.035*storm*float(!foam),.081*kick);
+   if(spray){
+    centre.xz-=RainSlant*(.15+1.6*t);
+    centre.y+=.025+.125*t;
+    size=vec2(.092+.23*t,.045+.102*t);
+   }else centre.y+=.073*kick;
    relativePoint=centre+right*tex.x*size.x+up*tex.y*size.y;
   }
   strength=mix(.78,1.0,life.y)*(1.0-smoothstep(.76*reach,reach,length(centre.xz)));
+  if(spray)strength*=smoothstep(.53,.89,life.y);
+  if(PackRain!=0)strength*=.84*smoothstep(.35,.72,life.y);
   vec4 clip=ViewProjection*vec4(relativePoint,1.0);axial=clip.w;
   gl_Position=strength>.002?clip:vec4(2.0,2.0,2.0,1.0);return;
  }
@@ -120,11 +132,13 @@ void main(){
  float range=distant?blend*(1.0-smoothstep(28.0+12.0*medium+8.0*storm,44.0+20.0*medium+16.0*storm,d))
                      :1.0-(snow>.5?smoothstep(20.0,32.0,d):blend);
  strength=mix(smoothstep(.01,.02,amount),amount,snow)*presence*range;
+ // Packs keep their own snow and drizzle and supply the base in a storm.
+ if(PackRain!=0)strength*=smoothstep(.35,.72,surface.g)*(distant?.26:.62);
  if(strength<=.002){strength=0.0;gl_Position=vec4(2.0,2.0,2.0,1.0);return;}
  uint perLayer=dropHash(hash^(uint(layer)+1u)*2654435769u);
  // Keep three times as many close drops in the visible band at the
  // same draw budget and fall speed. Snow and the outer ring retain 96 m.
- float repeats=(!distant&&snow<.5)?3.0:1.0;
+ float repeats=(!distant&&snow<.5)?(layer>=12?4.0:3.0):1.0;
  float span=96.0/repeats;
  float group=float(layer&3)*.25+float((layer>>2)&1)*.125+float(layer>>3)*.0625;
  float offset=fract(float((hash>>20u)&1023u)/1024.0+mix(group,float(layer)*.5,snow)+float(perLayer&255u)/8192.0)*span;
@@ -138,30 +152,34 @@ void main(){
  float coreWidth=mix(.010,.018,amount);
  float width=mix(coreWidth*min(1.8,1.0+d*.003),.065,snow);
  float halfLength=.26+.36*amount+.14*storm;
+ float nearEye=1.-smoothstep(4.,10.,length(vec3(base+.5,worldY-CameraHeight)));
+ vec3 fall=vec3(0.,-1.,0.);
  // Long, striped sheets projected as spokes when looking up. Use all
  // bands for independent drops. The volume still owns distant extinction.
  if(snow<.5){
-  float tilt=.235+.025*medium+.08*storm;
+  float tilt=.235+.14*medium+.117*storm;
   slope=RainSlant*(tilt/max(.07,length(RainSlant)));
-  // Reserve the full swept width, shortening only the very steep streaks.
-  // Bounce-free sub-cell drift is continuous and never wraps across a roof.
-  float speed=max(abs(slope.x),abs(slope.y));
-  // The landing position and length cannot depend on the camera distance.
-  // Reserve the largest possible width at the edge of this ring.
+  // The drop descends at 2.25 m/tick. Adjust only its exposure for
+  // camera velocity. Its world anchor always stays in the surveyed column.
+  vec3 motion=vec3(-slope.x,-1.,-slope.y)-CameraMotion*(nearEye/2.25);
+  float speed=length(motion);
+  fall=motion/max(.04,speed);
+  halfLength*=mix(.76,1.15,smoothstep(.2,1.8,speed));
   float bound=coreWidth*(1.0+(distant?80.0:28.0)*.003);
-  halfLength=min(halfLength,(.375-bound)/max(.001,speed));
-  vec2 drift=slope*.18;
-  vec2 margin=vec2(bound+.003)+abs(slope)*halfLength+abs(drift);
+  vec2 drift=slope*.122;
+  vec2 margin=vec2(bound+.003)+min(vec2(.37),abs(slope)*halfLength)+abs(drift);
   jitter=mix(margin,1.0-margin,jitter)+drift*sin(worldY*.74+jitter.y*6.283185);
+  vec2 room=(min(jitter,1.-jitter)-bound)/max(vec2(.001),abs(fall.xz));
+  halfLength=min(halfLength,min(room.x,room.y));
+  rainOpacity*=1.+.17*nearEye;
  }
  vec2 horizontal=base+jitter;
  vec3 centre=vec3(horizontal.x,worldY-CameraHeight,horizontal.y);
  if(snow<.5)strength*=smoothstep(1.2,2.8,length(centre));
- vec3 fall=normalize(vec3(-slope.x,-1.0,-slope.y));
  // Shorten the vertical component of the *exposure* as it lines up
  // with the eye. Keep the wind vector and true falling centres intact.
  // This removes the radial vanishing point from the wide-angle corners.
- float windward=lift*medium*smoothstep(.025,.14,length(slope));
+ float windward=lift*medium*smoothstep(.025,.14,length(fall.xz));
  fall.y*=1.-.915*windward;
  vec3 facing=cross(fall,centre);
  vec3 right=dot(facing,facing)>.000001?normalize(facing):normalize(InverseView[0].xyz);

@@ -345,8 +345,11 @@ public final class CumulusRenderer {
         bindTexture(2, GL_TEXTURE_2D, COLORS[historyIndex]); bindTexture(3, GL_TEXTURE_2D, META[historyIndex]);
         composite.integer("Cloud", 2); composite.integer("Metadata", 3);
         CloudGroundShadow.bindTexture(composite);
-        // Unit 7 carries only the repair mask. Always assign its sampler to a 2D unit.
-        bindTexture(7, GL_TEXTURE_2D, coverageTexture);
+        // Mutually exclusive 2D inputs. Water repair must not shade the wet surface twice.
+        if (coverageTexture != 0) bindTexture(7, GL_TEXTURE_2D, coverageTexture);
+        else WetGroundMap.bind(composite, 7, Minecraft.getInstance().gameRenderer.getMainCamera().getPosition(),
+                com.yourname.radaraddon.weather.client.WeatherClientState.localWetness());
+        composite.integer("WetGround", 7);
         composite.integer("WaterCoverage", 7); composite.integer("RepairWaterOnly", coverageTexture == 0 ? 0 : 1);
         glEnable(GL_BLEND); glBlendEquationSeparate(GL_FUNC_ADD, GL_FUNC_ADD);
         glBlendFuncSeparate(GL_ONE, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE);
@@ -571,6 +574,7 @@ public final class CumulusRenderer {
             releaseTargets();
             CloudPrefixVolume.release();
             CloudGroundShadow.release();
+            WetGroundMap.release();
             RegionalPrecipitationRenderer.release();
             StormWeatherVisual.release();
             StormCloudFootprint.clear();

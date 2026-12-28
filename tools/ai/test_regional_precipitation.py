@@ -1,15 +1,42 @@
 """Existing cache/budget/loaded-only checks, with their original assertions retained.
 
-The old synthetic Minecraft world has no collision/fluid shapes, so its RainSurface boundary
-rejects impacts. Actual impact surfaces/pool and the combined 64-read budget are exercised with
+The synthetic world has no collision/fluid shapes. Its RainSurface boundary rejects impacts
+except for an opt-in flat pad used to check the shared wetness/spray budget.
+Actual impact surfaces/pool and the combined 64-read budget are exercised with
 official MC classes in tools/ai/weather_20261210/rain/run_java_checks.py.
 """
 from pathlib import Path
 import subprocess,tempfile,shutil
 ROOT=Path(__file__).resolve().parents[2]
 STUBS={
+'com/yourname/radaraddon/weather/client/WetnessProbe.java':r'''package com.yourname.radaraddon.weather.client;
+public final class WetnessProbe {
+ public static void verify() {
+  RainWetness field=new RainWetness();
+  for (int t=0;t<24;t++) field.tick(t,0,1);
+  if (Math.abs(field.value()-.5f)>.02f) throw new AssertionError("wetting half response");
+  for (int t=0;t<170;t++) field.tick(24,0,1);
+  float full=field.value();
+  if (full<.99f) throw new AssertionError("saturation");
+  for (int t=0;t<340;t++) field.tick(24,0,0);
+  if (Math.abs(field.value()/full-.5f)>.02f) throw new AssertionError("evaporation");
+  field.tick(9000,0,0);
+  if (field.value()!=0) throw new AssertionError("old street after teleport");
+  field.tick(9000,0,1);
+  field.reset();
+  if (field.value()!=0) throw new AssertionError("old world after logout");
+ }
+}''',
 'net/minecraft/world/phys/Vec3.java':r'package net.minecraft.world.phys;public class Vec3{public double x,y,z;public double distanceTo(Vec3 b){return Math.sqrt((x-b.x)*(x-b.x)+(y-b.y)*(y-b.y)+(z-b.z)*(z-b.z));}}',
-'com/yourname/radaraddon/weather/client/RainSurface.java':r'package com.yourname.radaraddon.weather.client;final class RainSurface{double height;int kind;boolean openWater;boolean read(net.minecraft.world.level.Level level,net.minecraft.world.level.chunk.LevelChunk chunk,int bx,int bz,double px,double pz,int roof){return false;}}',
+'com/yourname/radaraddon/weather/client/RainSurface.java':r'''package com.yourname.radaraddon.weather.client;
+public final class RainSurface {
+ public static boolean flatPad;
+ double height;int kind;boolean openWater;
+ boolean read(net.minecraft.world.level.Level level,net.minecraft.world.level.chunk.LevelChunk chunk,int bx,int bz,double px,double pz,int roof){
+  if(!flatPad)return false;
+  height=roof;kind=RainImpactPool.GROUND;return true;
+ }
+}''',
 'com/yourname/radaraddon/weather/server/RegionalWeatherServer.java':r'package com.yourname.radaraddon.weather.server;public final class RegionalWeatherServer{public static com.yourname.radaraddon.weather.WeatherTimeline events;public static com.yourname.radaraddon.weather.WeatherTimeline timeline(net.minecraft.server.level.ServerLevel level){return events;}}',
 'net/minecraft/core/BlockPos.java':r'package net.minecraft.core; public class BlockPos{protected int x,y,z;public BlockPos(int x,int y,int z){this.x=x;this.y=y;this.z=z;}public int getX(){return x;}public int getY(){return y;}public int getZ(){return z;}public static class MutableBlockPos extends BlockPos{public MutableBlockPos(){super(0,0,0);}public void set(int x,int y,int z){this.x=x;this.y=y;this.z=z;}}}',
 'net/minecraft/world/level/biome/Biome.java':r'package net.minecraft.world.level.biome; import net.minecraft.core.BlockPos;public class Biome{public enum Precipitation{NONE,RAIN,SNOW}public Precipitation type=Precipitation.RAIN;public Precipitation getPrecipitationAt(BlockPos p){return type;}public Biome value(){return this;}}',
@@ -102,6 +129,39 @@ public static void main(String[] args)throws Exception{
  data=cache.upload();for(int i=0;i<256;i++)if(data.get(i*4+1)!=0)ok(data.get(i*4)==223,"world swap never uses previous roof");
  RegionalWeatherAccess.bindClient(null,false);ok(!RegionalWeatherAccess.enabled(other)&&Float.isNaN(RegionalWeatherAccess.clientRain(other,1)),"logout fallback");
  cache.clear();ok(!cache.wet(),"cache clear");
+ // Native and pack paths call the wet-ground atlas on opposite sides of
+ // the rain survey. Exercise both orders including subframes and fast travel.
+ ClientLevel pad=new ClientLevel();RegionalWeatherAccess.bindClient(pad,true);
+ com.yourname.radaraddon.weather.client.RainSurface.flatPad=true;
+ for(boolean wetFirst:new boolean[]{false,true}){
+  PrecipitationCache survey=new PrecipitationCache();
+  int peak=0,ground=0;
+  for(int i=0;i<120;i++){
+   pad.time=1000+i;pad.chunks.chunk.roof=i==66?90:63;
+   int before=pad.chunks.reads;
+   int wet=wetFirst?survey.takeWetColumns(pad,16):0;
+   for(int f=0;f<5;f++)survey.update(pad,wetX+(i<95?0:i*10+f),70,wetZ);
+   if(!wetFirst)wet=survey.takeWetColumns(pad,16);
+   int reads=pad.chunks.reads-before+wet;
+   peak=Math.max(peak,reads);
+   ok(reads<=64,"wetness, roof, impacts and survey share 64 columns");
+   ok(survey.instances()<=5632,"single fixed instance budget");
+   ok(survey.upload().remaining()==4096,"fixed 16 KiB TBO");
+   if(i>=15&&i<95)ok(wet==16,"stable 16 wet-ground samples");
+   if(i==66)ok(survey.sheltered(),"camera shelter blocks procedural spray");
+   if(i==67)ok(!survey.sheltered(),"camera reopens outside shelter");
+   if(i==52){
+    var stream=survey.upload();
+    for(int at=PrecipitationLayout.COLUMNS*4;at<stream.limit();at+=8)
+     if(stream.get(at+3)==com.yourname.radaraddon.weather.client.RainImpactPool.GROUND&&stream.get(at+7)==10)ground++;
+   }
+  }
+  ok(ground>=80,"sustained heavy ground spray");
+  System.out.println("Wet map first="+wetFirst+" peak columns="+peak+" spray records="+ground);
+ }
+ com.yourname.radaraddon.weather.client.RainSurface.flatPad=false;
+ com.yourname.radaraddon.weather.client.WetnessProbe.verify();
+ RegionalWeatherAccess.bindClient(null,false);
  for(long t:new long[]{0,1,9599,9600,Long.MAX_VALUE-1,Long.MIN_VALUE+1})for(boolean snow:new boolean[]{false,true}){
   float a=PrecipitationLayout.fallPhase(t,.5,snow);ok(a>=0&&a<1,"bounded ancient phase");}
  double last=PrecipitationLayout.fallPhase(9599,.99999,false),next=PrecipitationLayout.fallPhase(9600,0,false);ok(Math.min(Math.abs(next-last),1-Math.abs(next-last))<.00001,"fall cycle continuous");
@@ -121,7 +181,7 @@ if __name__=='__main__':
   for name,text in STUBS.items():
    p=td/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(text,encoding='utf8')
   (td/'RainProbe.java').write_text(JAVA,encoding='utf8')
-  sources=[p for p in (ROOT/'src/main/java/com/yourname/radaraddon/weather').glob('*.java') if p.name not in {'WeatherConfig.java','RadioWeather.java'}]+[ROOT/'src/main/java/com/yourname/radaraddon/weather/client'/name for name in ['PrecipitationCache.java','RainImpactPool.java','RainAudioSample.java']]+list(td.rglob('*.java'))
+  sources=[p for p in (ROOT/'src/main/java/com/yourname/radaraddon/weather').glob('*.java') if p.name not in {'WeatherConfig.java','RadioWeather.java'}]+[ROOT/'src/main/java/com/yourname/radaraddon/weather/client'/name for name in ['PrecipitationCache.java','RainImpactPool.java','RainAudioSample.java','RainWetness.java']]+list(td.rglob('*.java'))
   r=subprocess.run([shutil.which('javac'),'--release','17','-encoding','UTF-8','-d',str(td),*[str(p) for p in sources]],capture_output=True,text=True);assert r.returncode==0,r.stderr
   r=subprocess.run([shutil.which('java'),'-cp',str(td),'RainProbe',str(out)],capture_output=True,text=True)
   (out/'precipitation-test.txt').write_text(r.stdout+r.stderr,encoding='utf8');print(r.stdout+r.stderr,end='');assert r.returncode==0

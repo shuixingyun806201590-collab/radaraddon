@@ -42,7 +42,7 @@ def native(gl, name, result, arguments):
 def programs(gl, sources):
     composite = sources[COMPOSITE]
     main = re.search(r'private static final String PRIME_MAIN = """(.*?)""";', composite, re.S).group(1)
-    vertex_literal = re.search(r'private static final String PRIME_VSH = ("(?:[^"\\]|\\.)*");', composite).group(1)
+    vertex_literal = re.search(r'(?:private )?static final String PRIME_VSH = ("(?:[^"\\]|\\.)*");', composite).group(1)
     prime_vertex = json.loads(vertex_literal)
     prime_fragment = "#version 150\n" + sources[COVER] + "\n" + main
     prime = gl.program(prime_vertex, prime_fragment, "actual Java PRIME_MAIN and far_cover")

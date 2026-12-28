@@ -15,6 +15,8 @@ import net.minecraftforge.fml.common.Mod;
 public final class WeatherClientState {
     private static final WeatherTimeline TIMELINE=new WeatherTimeline();
     private static final CloudImpulseHistory CLOUDS=new CloudImpulseHistory();
+    private static final RainWetness SURFACE=new RainWetness();
+    public static float localWetness(){return SURFACE.value();}
     private static ClientLevel world;
     private static WeatherSnapshotPacket pending;
     private static boolean synchronised;
@@ -23,7 +25,7 @@ public final class WeatherClientState {
     public static void receive(WeatherSnapshotPacket packet){pending=packet;refresh();}
     private static void refresh(){
         var level=Minecraft.getInstance().level;
-        if(world!=level){WeatherAtmosphere.reset();TIMELINE.clear();CLOUDS.clear();synchronised=false;world=level;com.yourname.radaraddon.weather.RegionalWeatherAccess.bindClient(level,false);}
+        if(world!=level){SURFACE.reset();WeatherAtmosphere.reset();TIMELINE.clear();CLOUDS.clear();synchronised=false;world=level;com.yourname.radaraddon.weather.RegionalWeatherAccess.bindClient(level,false);}
         if(level!=null && pending!=null && pending.dimension().equals(level.dimension().location())){
             var snapshot=pending.impulses();
             CLOUDS.update(pending.serverTick(),snapshot);
@@ -38,6 +40,9 @@ public final class WeatherClientState {
             com.yourname.radaraddon.weather.RegionalWeatherAccess.sample(world,0,eye.x,eye.z,LOCAL);
             float rain=eye.y>com.yourname.radaraddon.weather.RegionalWeatherField.precipitationTop(LOCAL)?0:(float)LOCAL.rain;
             WeatherAtmosphere.tick(world,eye,LOCAL,rain);
+            if (com.yourname.radaraddon.weather.RegionalWeatherAccess.enabled(world)
+                    && com.yourname.radaraddon.weather.WeatherConfig.precipitation()) SURFACE.tick(eye.x,eye.z,rain);
+            else SURFACE.reset();
             com.yourname.radaraddon.weather.RegionalWeatherAccess.clientAtmosphere(rain,(float)(LOCAL.storm*rain));}}}
-    @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut event){WeatherAtmosphere.reset();world=null;pending=null;synchronised=false;TIMELINE.clear();CLOUDS.clear();com.yourname.radaraddon.weather.RegionalWeatherAccess.bindClient(null,false);com.yourname.radaraddon.weather.RegionalWeatherAccess.bindTimeline(null);}
+    @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut event){SURFACE.reset();WeatherAtmosphere.reset();world=null;pending=null;synchronised=false;TIMELINE.clear();CLOUDS.clear();com.yourname.radaraddon.weather.RegionalWeatherAccess.bindClient(null,false);com.yourname.radaraddon.weather.RegionalWeatherAccess.bindTimeline(null);}
 }

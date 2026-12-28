@@ -5,8 +5,12 @@ import com.mojang.logging.LogUtils;
 import com.yourname.radaraddon.client.ParticleWaterDepth;
 import com.yourname.radaraddon.dhground.DhGroundConfig;
 import com.yourname.radaraddon.weather.RegionalWeatherAccess;
+import com.yourname.radaraddon.weather.RegionalWeatherField;
 import com.yourname.radaraddon.weather.StormFlash;
 import com.yourname.radaraddon.weather.StormFlashField;
+import com.yourname.radaraddon.weather.WeatherConfig;
+import com.yourname.radaraddon.weather.WeatherMotion;
+import com.yourname.radaraddon.weather.WeatherNoise;
 import com.yourname.radaraddon.weather.WeatherSample;
 import com.yourname.radaraddon.weather.client.WeatherClientState;
 import net.minecraft.client.Minecraft;
@@ -32,13 +36,13 @@ import static org.lwjgl.opengl.GL33C.*;
  */
 public final class PackAtmosphere {
     private static final Matrix4f CLIP = new Matrix4f(), INV = new Matrix4f(), BASIS = new Matrix4f();
-    private static final int[] SAMPLERS = new int[4];
+    private static final int[] SAMPLERS = new int[5];
     private static final CloudPixelUnpack UNPACK = new CloudPixelUnpack();
     private static final StormFlash[] EVENTS = new StormFlash[StormFlashField.LIMIT];
     private static final WeatherSample SAMPLE = new WeatherSample();
     private static final String[] ORIGIN = new String[EVENTS.length], SHAPE = new String[EVENTS.length];
     private static CloudProgram clouds, forks, march;
-    private static int shape, volume, trace, traceWidth, traceHeight;
+    private static int shape, noise, volume, trace, traceWidth, traceHeight;
     private static int vao, nearest, count, cellX, cellZ;
     private static long lastTick = Long.MIN_VALUE;
     private static ClientLevel world;
@@ -81,7 +85,7 @@ public final class PackAtmosphere {
         float partial = mc.getFrameTime();
         float rain = level.getRainLevel(partial), sun = (float)Math.cos(2 * Math.PI * level.getTimeOfDay(partial));
         if (!Float.isFinite(sun) || !Float.isFinite(rain) || !Float.isFinite(partial)) return;
-        int saved = 0, savedShape = -1;
+        int saved = 0, savedShape = -1, savedNoise = -1;
         try {
             if (clouds == null) {
                 clouds = new CloudProgram("pack_atmosphere.frag");
@@ -105,7 +109,8 @@ public final class PackAtmosphere {
             for (int i = 0; i < SAMPLERS.length; i++) {
                 SAMPLERS[i] = glGetIntegeri(GL_SAMPLER_BINDING, i);
                 saved++;
-                glBindSampler(i, i == 3 ? 0 : nearest);
+                glBindSampler(i, i >= 3 ? 0 : nearest);
+                if (i == 4) continue; // only borrowing a 3D binding
                 glActiveTexture(GL_TEXTURE0 + i);
                 int depth = i == 1 ? dh : i == 2 ? mesh : scene;
                 glBindTexture(GL_TEXTURE_2D, depth > 0 ? depth : scene);
@@ -115,7 +120,14 @@ public final class PackAtmosphere {
             // Only the private cloud target receives the ray march. The final
             // pass checks the full resolution depths even at half-grid edges.
             boolean traceClouds = showClouds && outer < 1;
+            // A dry eye is not a dry horizon. Match the server's regional weather switch.
+            boolean rainField = traceClouds && WeatherClientState.ready()
+                    && RegionalWeatherAccess.enabled(level) && WeatherConfig.precipitation();
             if (traceClouds) {
+                glActiveTexture(GL_TEXTURE4);
+                savedNoise = glGetInteger(GL_TEXTURE_BINDING_3D);
+                bindNoise();
+                glActiveTexture(GL_TEXTURE3);
                 savedShape = glGetInteger(GL_TEXTURE_BINDING_3D); // unit 3
                 prepareVolume(main);
                 glColorMaski(0, true, true, true, true);
@@ -123,6 +135,21 @@ public final class PackAtmosphere {
                 march.use();
                 bind(march, eye, tick, partial, n, f, dh > 0, dhNear, dhFar, mesh > 0, meshNear, meshFar);
                 skyInputs(march, projection, eye, level, sun, rain);
+                march.integer("Noise", 4);
+                march.integer("RainEnabled", rainField ? 1 : 0);
+                march.scalar("SeaLevel", level.getSeaLevel());
+                if (rainField) {
+                    double angle = 2 * Math.PI * level.getTimeOfDay(partial);
+                    march.vector("Sun", (float)(-Math.sin(angle) / Math.sqrt(1.04)),
+                            (float)(sun / Math.sqrt(1.04)), (float)(.2 / Math.sqrt(1.04)));
+                    march.scalar("WeatherEvolution", WeatherMotion.evolution(tick, partial));
+                    march.pair("WeatherPhase", CloudMotion.phaseX(tick, partial, eye.x, RegionalWeatherField.WEATHER_PERIOD),
+                            CloudMotion.phaseZ(tick, partial, eye.z, RegionalWeatherField.WEATHER_PERIOD));
+                    march.pair("StormWeatherPhase", CloudMotion.phaseX(tick, partial, eye.x, RegionalWeatherField.STORM_PERIOD),
+                            CloudMotion.phaseZ(tick, partial, eye.z, RegionalWeatherField.STORM_PERIOD));
+                    march.pair("RainSlant", CloudShear.rainX(tick, partial), CloudShear.rainZ(tick, partial));
+                    CloudWeatherUniforms.bindImpulses(march, eye, tick, partial);
+                }
                 march.integer("Shape", 3);
                 march.quartet("Wind", CloudMotion.phaseX(tick, partial, eye.x, 8000),
                         CloudMotion.phaseZ(tick, partial, eye.z, 8000),
@@ -149,9 +176,18 @@ public final class PackAtmosphere {
             int visible = bind(clouds, eye, tick, partial, n, f, dh > 0, dhNear, dhFar, mesh > 0, meshNear, meshFar);
             skyInputs(clouds, projection, eye, level, sun, rain);
             clouds.integer("Volume", 3);
+            clouds.integer("RainEnabled", rainField ? 1 : 0);
             clouds.scalar("CurtainPhase", (float)((time % 3000.0) * (2.0 * Math.PI / 3000.0)));
             clouds.pair("Layers", traceClouds ? 1f : 0f, outer);
-            glDrawArrays(GL_TRIANGLES, 0, 3);
+            int oldSampler = glGetIntegeri(GL_SAMPLER_BINDING, 7);
+            try {
+                glBindSampler(7, nearest);
+                WetGroundMap.bind(clouds, 7, eye,
+                        com.yourname.radaraddon.weather.client.WeatherClientState.localWetness());
+                glDrawArrays(GL_TRIANGLES, 0, 3);
+            } finally {
+                glBindSampler(7, oldSampler);
+            }
             draws++;
             if (visible > 0 && BASIS.set(view).invert().isFinite()) {
                 forks.use();
@@ -162,10 +198,17 @@ public final class PackAtmosphere {
                 glDrawArraysInstanced(GL_TRIANGLES, 0, 6, 24 * visible);
                 flashes++;
             }
+            if (BASIS.set(view).invert().isFinite())
+                RegionalPrecipitationRenderer.drawPack(CLIP, BASIS, projection, eye, tick, partial,
+                        main.width, main.height, dh > 0, dhNear, dhFar, mesh > 0, meshNear, meshFar);
         } catch (Exception failure) {
             failed = true;
             LogUtils.getLogger().warn("[FarMesh] Pack sky overlay unavailable; preserving pack output", failure);
         } finally {
+            if (savedNoise >= 0) {
+                glActiveTexture(GL_TEXTURE4);
+                glBindTexture(GL_TEXTURE_3D, savedNoise);
+            }
             if (savedShape >= 0) {
                 glActiveTexture(GL_TEXTURE3);
                 glBindTexture(GL_TEXTURE_3D, savedShape);
@@ -178,6 +221,29 @@ public final class PackAtmosphere {
         p.matrix("InvClip", INV);
         p.pair("InvScale", 1f / projection.m00(), 1f / projection.m11());
         p.quartet("Climate", (float)(eye.y - level.getSeaLevel()), sun, rain, DhGroundConfig.meshCloudY());
+    }
+
+    // A pack can start without Cumulus ever having run. Keep an independent
+    // 256 KiB copy of the same 32^3 field, never regenerate it during a flight.
+    private static void bindNoise() throws IOException {
+        if (noise != 0) {
+            glBindTexture(GL_TEXTURE_3D, noise);
+            return;
+        }
+        var data = BufferUtils.createFloatBuffer(WeatherNoise.BYTE_COUNT);
+        WeatherNoise.upload(data);
+        data.flip();
+        noise = glGenTextures();
+        glBindTexture(GL_TEXTURE_3D, noise);
+        UNPACK.begin();
+        try {
+            glTexImage3D(GL_TEXTURE_3D, 0, GL_RGBA16F, 32, 32, 32, 0, GL_RGBA, GL_FLOAT, data);
+        } finally { UNPACK.restore(); }
+        if (glGetTexLevelParameteri(GL_TEXTURE_3D, 0, GL_TEXTURE_WIDTH) != 32)
+            throw new IOException("Weather field allocation");
+        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        // GL_REPEAT is the default on a new texture, as needed by WeatherMotion.
     }
 
     // Cumulus' actual 128^3 cellular volume. Neither its rain renderer nor
@@ -267,12 +333,14 @@ public final class PackAtmosphere {
     }
 
     public static void release() {
+        WetGroundMap.release();
         if (march != null) march.close();
         if (shape != 0) glDeleteTextures(shape);
+        if (noise != 0) glDeleteTextures(noise);
         if (volume != 0) glDeleteTextures(volume);
         if (trace != 0) glDeleteFramebuffers(trace);
         march = null;
-        traceWidth = traceHeight = shape = volume = trace = 0;
+        traceWidth = traceHeight = shape = noise = volume = trace = 0;
         if (clouds != null) clouds.close();
         if (forks != null) forks.close();
         if (nearest != 0) glDeleteSamplers(nearest);
