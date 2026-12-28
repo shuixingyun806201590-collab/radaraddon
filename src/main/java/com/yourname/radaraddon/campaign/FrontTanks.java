@@ -33,6 +33,7 @@ final class FrontTanks {
     // One vehicle owns the primary slot and an empty, blocked slot for its entire lifetime.
     private int heavy=-1,extra=-1;
     private boolean eligible;
+    private CampaignSavedData campaign;
     boolean hasHeavy(){return heavy>=0;}
     void heavyAllowed(ServerLevel level,boolean yes){
         eligible=yes;
@@ -43,7 +44,11 @@ final class FrontTanks {
         }
     }
     private String model(int slot){return slot==heavy?"n1000":"n54";}
-    private void pairHeavy(FrontSector area,long time,int us,int them,boolean watched){
+    private void pairHeavy(ServerLevel level,FrontSector area,long time,int us,int them,boolean watched){
+        if(CityHeavy.GLOBAL && (eligible || hasHeavy())){
+            campaign=CampaignSavedData.get(level);
+            if(!hasHeavy() && !campaign.heavy.free(campaign,0,"n1000"))return;
+        }
         if(!eligible || hasHeavy() || area.edge().drill() || retiring)return;
         int first=-1,second=-1,used=0;
         for(int j=0;j<slots.length;j++){
@@ -73,7 +78,13 @@ final class FrontTanks {
     private void loss(int i,long now){
         parked[i]=null;offered[i]=-1;flight[i]=null;pads[i]=null;
         plan.destroyed(i,now);
-        if(i==heavy){plan.destroyed(extra,now);heavy=extra=-1;}
+        if(i==heavy){
+            if(CityHeavy.GLOBAL && campaign!=null){
+                campaign.heavy.lost(0,"n1000",campaign.clock);
+                campaign.setDirty();
+            }
+            plan.destroyed(extra,now);heavy=extra=-1;
+        }
     }
     private void releasePad(ServerLevel l,int i){
         AmmoChunkLeases.release(l,preparing[i]);
@@ -123,7 +134,7 @@ final class FrontTanks {
     }
     void distant(ServerLevel l,FrontSector sector,int us,int them,int y,long time){
         if(retiring || observer!=null)return;
-        pairHeavy(sector,time,us,them,false);
+        pairHeavy(l,sector,time,us,them,false);
         var e=sector.edge();
         for(int i=0;i<slots.length;i++){
             if(slots[i]!=null || parked[i]!=null || !plan.ready(i,time))continue;
@@ -299,6 +310,7 @@ final class FrontTanks {
         team=viewer==null?null:TaovFactionBridge.teamKey(viewer);
     }
     boolean maintain(ServerLevel l,long time){
+        if(heavy>=0 && CityHeavy.GLOBAL)campaign=CampaignSavedData.get(l);
         boolean watching=observer!=null && observer.isAlive() && !observer.isSpectator() && observer.serverLevel()==l;
         boolean keep=watching;
         for(int i=0;i<slots.length;i++){
@@ -412,7 +424,7 @@ final class FrontTanks {
         waiting="";
         var section=parties[0].area;
         int ours=parties[0].troops.count(),theirs=parties[1].troops.count();
-        pairHeavy(section,time,ours,theirs,true);
+        pairHeavy(l,section,time,ours,theirs,true);
         for(var v:slots)if(v!=null && v.build!=null && !GroundTankSpawner.done(v.build))return false;
         // Rotate probes and reserve alternate grants for deployment and replacements.
         if((passTurn++&1)==0){

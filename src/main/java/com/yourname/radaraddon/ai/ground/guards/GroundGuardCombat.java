@@ -38,7 +38,23 @@ public final class GroundGuardCombat {
     private GroundGuardCombat() {}
     public static boolean supports(String model) { return GroundGuardRules.supports(model); }
 
-    /** Never feed navigation a remembered contact or an inactive core. */
+    // Eight already-loaded terrain samples, once a second. A single isolated tree is not a ridge.
+    private static boolean mountain(ServerLevel l,Vec3 center){
+        int steep=0;
+        for(int dx=-24;dx<=24;dx+=24)for(int dz=-24;dz<=24;dz+=24){
+            if(dx==0 && dz==0)continue;
+            int x=(int)Math.floor(center.x)+dx;
+            int z=(int)Math.floor(center.z)+dz;
+            var chunk=l.getChunkSource().getChunkNow(x>>4,z>>4);
+            if(chunk==null)continue;
+            int y=chunk.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x&15,z&15);
+            if(y<=l.getMinBuildHeight() || Math.abs(y+4-center.y)<9)continue;
+            var block=chunk.getBlockState(new BlockPos(x,y,z));
+            if(block.is(net.minecraft.tags.BlockTags.LOGS)||!block.getFluidState().isEmpty())continue;
+            if(++steep>=2)return true;
+        }
+        return false;
+    }
     public static boolean fixed(ServerLevel l,long ship){
         var s=get(l,ship);
         return s!=null && s.battery;
@@ -69,6 +85,7 @@ public final class GroundGuardCombat {
                 && s.level.getEntity(s.spotter) instanceof net.minecraft.world.entity.LivingEntity scout
                 && scout.isAlive() && allied(s,scout) && s.mark.position().distanceToSqr(t.position())<16*16;
     }
+    /** Never feed navigation a remembered contact or an inactive core. */
     public static boolean engaged(ServerLevel level, long shipId) {
         GroundGuardState state = get(level, shipId);
         return state != null && state.target != null && level.getGameTime() - state.lastTick <= 2;
@@ -136,7 +153,7 @@ public final class GroundGuardCombat {
         if("n1000".equals(model)){
             if((now+id)%20==0){
                 Vec3 up=VsPhysics.directionToWorld(ship,new Vec3(0,1,0),false);
-                if(up!=null && up.y<.978)pin(level,id,200);
+                if(up!=null && up.y<.978 || mountain(level,state.center))pin(level,id,200);
                 var unit=com.yourname.radaraddon.campaign.CampaignRuntime.unit(level,id);
                 if(com.yourname.radaraddon.campaign.CampaignSiegeTanks.siege(unit))pin(level,id,80);
             }

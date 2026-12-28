@@ -236,11 +236,7 @@ final class CityRoadPatrols {
     }
 
     private static void complete(CampaignSavedData d,CityRoadPatrol p,int j,FrontTank t) {
-        if (t.lost) {
-            p.parked[j]=null;
-            d.heavy.lost(p.town,t.model,d.clock);
-            p.due[j]=d.clock+(CityHeavy.heavy(t.model)?CityHeavy.DELAY:MotorRoster.DELAY);
-        }
+        if (t.lost) p.casualty(d,j,t);
         else if (t.parked!=null) p.parked[j]=t.parked;
         else if (t.restoring && t.fielded) {
             // A stale saved lease cannot claim a reused number. Preserve the last known service state.
@@ -255,7 +251,7 @@ final class CityRoadPatrols {
     private static boolean deploy(ServerLevel l,CampaignSavedData d,CityRoadPatrol p,ServerPlayer player,String team,long now) {
         for (int i=0;i<2;i++) {
             if(p.tanks[i]!=null || p.model(i).isEmpty() || d.clock<p.due[i])continue;
-            if(!d.heavy.free(d,p.town,p.model(i))){p.standby[i]=true;continue;}
+            if(!d.heavy.free(l,d,p.town,p.model(i))){p.standby[i]=true;continue;}
             if(p.parked[i]==null) {
                 if(p.due[i]==0)continue;
                 p.parked[i]=new FrontHull(p.home,BlockPos.containing(p.pos()),0);
@@ -335,7 +331,7 @@ final class CityRoadPatrols {
             var s=p.troops.at(i);
             if (s==null || !s.isAlive()) continue;
             // Keep both marching columns outside the S50 foot sweep.
-            int flank=p.bionic && p.tanks[0]!=null ? 13 : 7;
+            int flank=p.wide() ? 13 : 7;
             boolean first=i<p.end(0);
             var at=p.pos().add(right.scale(first?flank:-flank)).subtract(axis.scale(6+2*(first?i:i-p.end(0))));
             if (p.tanks[0]==null && p.tanks[1]==null) at=destination.add(right.scale(first?5:-5));
@@ -363,6 +359,7 @@ final class CityRoadPatrols {
         Vec3 from=VsPhysics.worldPos(ship);
         double remaining=distance(from,to);
         if (!Double.isFinite(remaining) || remaining<5 || CityPatrolPads.surface(l,to)==null) {
+            if ("n1000".equals(t.model) && remaining>=5)GroundGuardCombat.pin(l,t.id,200);
             if (active) GroundNavGoto.stop(t.id);
             stopPatrol(t,now);
             t.watch.reset();

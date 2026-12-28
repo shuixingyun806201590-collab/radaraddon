@@ -90,6 +90,12 @@ public final class CampaignSavedData extends SavedData {
         if(changed){shipIndexValid=false;setDirty();}
     }
     @Override public CompoundTag save(CompoundTag t){if(foreign!=null){for(String k:foreign.getAllKeys())t.put(k,foreign.get(k).copy());return t;}
+        // A dying hull is omitted from the patrol NBT even if the next patrol tick has not run.
+        for(var patrol:patrols.rows)if(patrol!=null)for(int i=0;i<patrol.tanks.length;i++){
+            var tank=patrol.tanks[i];
+            if(tank!=null && tank.death>=0)patrol.casualty(this,i,tank);
+        }
+        for(var unit:units.values())heavy.casualty(this,unit);
         heavy.save(t);
         t.put("roadPatrols",patrols.save(clock));
         t.put("fieldDispatch",dispatch.save());

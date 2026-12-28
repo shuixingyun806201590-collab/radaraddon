@@ -13,12 +13,21 @@ public enum CityCorps {
 
     public final String title, description;
     CityCorps(String title,String description){this.title=title;this.description=description;}
+    private static final class BionicTemplate {
+        static final SquadTemplate HERDERS=resolve();
+        private static SquadTemplate resolve(){
+            var squad=SquadTemplate.forOrder(23);
+            if(squad!=null && squad.name().equals("SPIDER_HERDER") && squad.size()>0)return squad;
+            com.yourname.radaraddon.RadarAddonMod.LOGGER.error("[CityCorps] BIONIC missing SPIDER_HERDER (23), using infantry");
+            return SquadTemplate.INFANTRY;
+        }
+    }
     public SquadTemplate template(){
         return switch(this){
             case MOTORIZED -> SquadTemplate.MOTORIZED;
             case MECHANIZED -> SquadTemplate.MECHANIZED;
             case AIR_ASSAULT -> SquadTemplate.INFANTRY;
-            case BIONIC -> SquadTemplate.SPIDER_HERDER;
+            case BIONIC -> BionicTemplate.HERDERS;
             default -> throw new IllegalStateException(title);
         };
     }

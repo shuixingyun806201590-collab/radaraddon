@@ -12,6 +12,10 @@ import net.minecraft.world.phys.Vec3;
 /** Save-local simulation. Only the nearest section per observer is physical. */
 final class FrontBattle {
     private Long hottest;
+    boolean hasHeavy(){
+        for(var row:armor.values())if(row.hasHeavy())return true;
+        return false;
+    }
 
     private void allocateHeavy(ServerLevel level,long now) {
         FrontSector best=null;

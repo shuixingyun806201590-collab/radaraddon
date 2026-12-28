@@ -30,6 +30,12 @@ public final class CorpsHeavyCheck {
             check(copy.strength()==p.strength() && copy.pair==pair,"pair reload");
             check(copy.soldiers(0)==pair.first.template().size()-1 && copy.soldiers(1)==pair.second.template().size()-1,"losses");
         }
+        var old=new CityRoadPatrol(0,1,UUID.randomUUID(),false,0,0);
+        old.bionic=true;
+        old.roster.lost(0,3);old.roster.lost(10,5);
+        var oldS50=old.parked[0].token;
+        old.assign(CityDefense.HUNTER);
+        check(old.parked[1].token.equals(oldS50) && old.soldiers(0)==12 && old.soldiers(1)==4,"legacy hunter");
         var d=new CampaignSavedData();
         check(CityHeavy.DELAY==14400 && MotorRoster.DELAY==3600,"respawn timing");
         var p=new CityRoadPatrol(2,1,UUID.randomUUID(),false,0,0);
@@ -37,7 +43,11 @@ public final class CorpsHeavyCheck {
         p.tanks[1]=new FrontTank(p.parked[1].token,false,UUID.randomUUID(),"gv_ground");
         p.tanks[1].model="s50";
         check(!d.heavy.free(d,1,"s50"),"assembling patrol");
-        p.tanks[1]=null;
+        p.tanks[1].death=1;
+        d.clock=100;p.casualty(d,1,p.tanks[1]);d.clock++;p.casualty(d,1,p.tanks[1]);
+        var restore=CityRoadPatrol.load(p.save(d.clock),d.clock);
+        check(restore.due[1]==14500 && restore.parked[1]==null && restore.tanks[1]==null,"death before next patrol update");
+        p.tanks[1]=null;d=new CampaignSavedData();
         var u=unit(d,CityDefense.N1000,CampaignKind.T72);
         u.group=SiegeTankPlan.group(0);
         check(!d.heavy.free(d,1,"n1000"),"virtual defender");
@@ -51,11 +61,17 @@ public final class CorpsHeavyCheck {
         check(HeavySite.level(42,43)&& !HeavySite.level(42,45),"slope");
         check(!HeavySite.outside(208,0,200)&&HeavySite.outside(223,0,200),"perimeter");
         System.out.println("S50 / N1000 shared limit 1 deadline 14400");
+        d.clock=50;
+        var runway=new AirBase(1,17,2000,72,0,1,0,200);
         for(int i=0;i<4;i++){
-            if(!PatrolAir.room(d,i))continue;
-            var jet=unit(d,AirCorps.JETS.get(i),CampaignKind.FIGHTER);
-            jet.supportTown=i;jet.supportUntil=12050;jet.supportBase=1;
-            check(!PatrolAir.room(d,i),"same town");
+            var patrol=new CityRoadPatrol(i,i,UUID.randomUUID(),false,0,0);
+            patrol.assign(CityDefense.MOBILE);
+            d.patrols.rows[i]=patrol;
+            var jet=PatrolAir.launch(d,patrol,runway,new CampaignNode(),AirCorps.JETS.get(i),UUID.randomUUID(),72);
+            check((jet!=null)==(i<3),"dispatch "+i);
+            if(jet==null)continue;
+            check(!PatrolAir.room(d,i) && jet.supportUntil==d.clock+12000,"same town");
+            d.clock=runway.nextLaunch;
             jet.representation=i==0?"LIVE":i==1?"MATERIALIZING":"VIRTUAL";
             jet.shipId=i==0?119:0;
         }
@@ -67,11 +83,26 @@ public final class CorpsHeavyCheck {
             check(jet.supportTown==0&&jet.supportUntil==12050&&jet.armed(),"transfer "+mode);
         }
         check(!PatrolAir.expired(jet,12049)&&PatrolAir.expired(jet,12050),"fuel");
-        jet.task="RETURN";jet.pos=new Vec3(400,170,100);
+        var air=new CityRoadPatrol(0,17,UUID.randomUUID(),false,0,0);
+        air.assign(CityDefense.MOBILE);
+        for(int now=50;now<12050;now++){
+            jet.ammo=0;
+            if(now%300==0)jet=CampaignUnit.load(jet.save());
+            check(!PatrolAir.recall(jet,air,now)&&jet.ammo>0&&jet.armed()&&!"RETURN".equals(jet.task)
+                    && Math.abs(jet.fuel-(12050-now)*.05)<.001,"sustained attack");
+        }
+        check(PatrolAir.recall(jet,air,12050)&&"RETURN".equals(jet.task)&&jet.fuel==0,"automatic RTB");
+        jet.pos=new Vec3(400,170,100);
         double before=jet.pos.distanceTo(jet.home);
-        PatrolAir.move(jet,12051);
+        PatrolAir.move(null,jet,12051);
         check(jet.pos.distanceTo(jet.home)<before,"virtual return");
         check(PatrolAir.blocked(d,"default:jh17-nuke")&&!PatrolAir.blocked(d,"default:noxes-FOX2"),"other formations");
+        d.clock=12051;jet.shipId=0;d.units.put(jet.id,jet);
+        for(int i=0;i<1500 && jet.pos.distanceTo(jet.home)>=180;i++)PatrolAir.move(null,jet,d.clock++);
+        check(PatrolAir.finish(d,jet,air,runway)&&air.nextAir==d.clock+PatrolAir.SERVICE,"capital service");
+        check(PatrolAir.room(d,3)&&PatrolAir.count(d)==2,"released global quota");
+        runway.state=AirRules.CLOSED;
+        check(PatrolAir.launch(d,air,runway,new CampaignNode(),AirCorps.JETS.get(0),UUID.randomUUID(),72)==null,"closed runway");
         System.out.println("four requests, three jets, ammo=0, deadline 12050 at launch 50, return");
         double[] dir=new double[3],zero=new double[3];
         for(int x=180;x<=500;x+=5){

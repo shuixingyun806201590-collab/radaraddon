@@ -26,6 +26,10 @@ final class CityHeavy {
         System.arraycopy(data,0,deadlines,0,Math.min(deadlines.length,data.length));
     }
     void save(CompoundTag t){t.putLongArray("heavyCooldown",deadlines);}
+    boolean free(net.minecraft.server.level.ServerLevel level,CampaignSavedData d,int town,String model){
+        if(GLOBAL && "n1000".equals(model) && CampaignSiegeData.get(level).fronts.battle.hasHeavy())return false;
+        return free(d,town,model);
+    }
     boolean free(CampaignSavedData d,int town,String model){
         if(!heavy(model))return true;
         if(d.clock<due(town,model))return false;

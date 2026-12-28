@@ -110,7 +110,7 @@ final class CityPatrolPads {
         var bp = GroundTankSpawner.blueprint(l,model);
         var axis = p.axis();
         double yaw=Math.toDegrees(Math.atan2(-axis.x,axis.z));
-        double offset=p.bionic ? 24 : 15;
+        double offset=p.wide() ? 24 : 15;
         var at = p.pos().add(axis.scale((i==0?offset:-offset)+((p.turn%5)-2)*4));
         if(!p.bionic && p.attempts==0) at=support(at,axis);
         if(bp==null || ("s50".equals(model) && !bp.stalker())){
@@ -141,7 +141,7 @@ final class CityPatrolPads {
             if (p.roster.replacement(i) || p.troops.at(i)!=null) continue;
             // If a moving hull or a tree covers the shoulder, keep the same flank and try aft.
             for (int pad=0;pad<3;pad++) {
-                int side=(p.bionic?13:6)+p.turn%3+(pad==1?3:0);
+                int side=(p.wide()?13:6)+p.turn%3+(pad==1?3:0);
                 var point = p.pos().add(right.scale(squad==0?side:-side)).add(axis.scale(2*j-4-pad*5));
                 var ground = surface(l,point);
                 if (ground==null) continue;

@@ -30,17 +30,27 @@ final class CityRoadPatrol {
     final boolean[] standby=new boolean[2];
     long nextAir;
     CityCorps corps(int i){ return i==0?pair.first:pair.second; }
+    boolean wide(){return bionic || pair!=null && pair.has(CityCorps.MECHANIZED);}
     int start(int squad){return squad==0?0:end(0);}
     int strength() { return pair!=null?pair.first.template().size()+pair.second.template().size():bionic ? 11 : MEN; }
     void assign(CityDefense defense) {
         if (pair==defense || active()) return;
+        boolean oldHunter=pair==null && bionic && defense==CityDefense.HUNTER;
         int oldSplit=end(0), oldTotal=strength();
         long losses=roster.missing;
         pair=defense;
         bionic=defense.has(CityCorps.BIONIC);
         int split=end(0);
         // Preserve legacy rows by section, even when the first squad grows to 13.
-        if (split!=oldSplit) {
+        if(oldHunter){
+            FrontHull swap=parked[0];parked[0]=parked[1];parked[1]=swap;
+            roster.missing=((losses&31)<<split)|(losses>>>5);
+            for(int i=0;i<5;i++)roster.watch.health(split+i,roster.watch.health(i));
+            for(int i=0;i<6;i++){
+                roster.watch.health(i,roster.watch.health(5+i));
+                roster.watch.health(5+i,20);
+            }
+        } else if (split!=oldSplit) {
             for(int k=oldTotal-1;k>=oldSplit;k--){
                 if(k-oldSplit+split>=strength())continue;
                 roster.watch.health(k-oldSplit+split,roster.watch.health(k));
@@ -68,6 +78,12 @@ final class CityRoadPatrol {
         for (int i = 0; i < 2; i++) parked[i] = new FrontHull(home, new BlockPos(x,0,z),0);
     }
 
+    void casualty(CampaignSavedData d,int slot,FrontTank tank){
+        parked[slot]=null;
+        if(due[slot]>d.clock)return;
+        d.heavy.lost(town,tank.model,d.clock);
+        due[slot]=d.clock+(CityHeavy.heavy(tank.model)?CityHeavy.DELAY:MotorRoster.DELAY);
+    }
     boolean active() { return troops != null || tanks[0] != null || tanks[1] != null; }
     int soldiers(int squad) {
         int size=end(squad)-start(squad);

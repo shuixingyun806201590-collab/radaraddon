@@ -411,7 +411,9 @@ public final class CampaignGroundTanks {
 			for (CampaignGroundTank rt : p.members) {
 				CampaignUnit u = d.units.get(rt.unit);
 				if (u == null) continue;
-				closest[i]=Math.min(closest[i],CampaignConvoys.distance(l,u.pos));
+				double distance=CampaignConvoys.distance(l,u.pos);
+                if(CityDefense.N1000.equals(u.blueprint))distance*=RULES.liveNear/560.0;
+                closest[i]=Math.min(closest[i],distance);
                 if (rt.build != null || u.live() && rt.tac == null && !rt.stalker || pendingMigration(d, u)) busy[i] = true;
 				if (rt.stalker && rt.tac != null && rt.tac.fighting()) fighting[i] = true;
                 if (rt.stalker && airborneOrLocking(rt.shipId)) busy[i]=true;
@@ -640,13 +642,17 @@ public final class CampaignGroundTanks {
 		GroundBlueprint bp = GroundTankSpawner.blueprint(l, model);
 		if (bp == null) {
 			rt.why = "没有蓝图 " + model;
+            if(CampaignSiegeTanks.siege(u) && CityHeavy.heavy(model)){
+                RadarAddonMod.LOGGER.warn("[HeavySite] missing blueprint {}, releasing unit {}",model,u.contact);
+                u.retired=true;d.setDirty();
+            }
 			return false;
 		}
 		boolean defender = CampaignSiegeTanks.siege(u);
 		boolean heavy=defender && CityHeavy.heavy(model);
         double[] seed = defender && !heavy ? siegeOrigin(u) : null;   // PL-016 S5: where a defender's spot search starts
 		net.minecraft.world.level.ChunkPos cp = new net.minecraft.world.level.ChunkPos(seed != null ? BlockPos.containing(seed[0], 0, seed[1]) : BlockPos.containing(u.pos));
-		if(l.getChunkSource().getChunkNow(cp.x,cp.z)==null){
+		if(!heavy && l.getChunkSource().getChunkNow(cp.x,cp.z)==null){
             p.retryAt=d.clock+10;return false;
         }
 		Vec3 ground;

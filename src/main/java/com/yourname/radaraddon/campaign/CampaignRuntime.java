@@ -427,7 +427,7 @@ public final class CampaignRuntime {
     static boolean takeSlot(CampaignSavedData d,CampaignUnit u,ServerPlayer p){
         Vec3 pp=CampaignIntel.playerPos(p);double mine=u.pos.distanceTo(pp),worst=-1;CampaignUnit far=null;
         for(CampaignUnit o:d.units.values()){
-            if(o==u||o.air!=null||!o.alive()||slot(o.kind)!=slot(u.kind)||!committed(o)||o.live()||o.task.equals("RAID"))continue;
+            if(o==u||o.air!=null||o.supportTown>=0||!o.alive()||slot(o.kind)!=slot(u.kind)||!committed(o)||o.live()||o.task.equals("RAID"))continue;
             double dist=o.pos.distanceTo(pp);if((u.live()||dist>mine+200)&&dist>worst){worst=dist;far=o;}
         }
         if(far==null)return false;
@@ -521,7 +521,7 @@ public final class CampaignRuntime {
     }
     public static long restockPeriod(long strikes,double bonus){return Math.max(3000,Math.round(12000/(1+bonus*strikes)));}
     public static void engage(ServerLevel l,CampaignSavedData d,CampaignUnit u,ServerPlayer p,boolean observed){
-        if(u.air!=null)return; // a node broadcast must not count as onboard detection
+        if(u.air!=null||u.supportTown>=0)return; // a node broadcast must not count as onboard detection
         // Only players aboard a VS vehicle are engaged; exempt players (creative/spectator) and persons on foot get detection/HUD only (user 10-19).
         if(CampaignIntel.exempt(d,p))return;
         // PL-016 S5 (11-12 audit): a town defender picks its own targets (ground AI); engaging it opened a battle at the node it only
@@ -548,7 +548,7 @@ public final class CampaignRuntime {
     }
     /** Virtual mover; also flies live shells (CampaignShell.tick). */
     static void move(ServerLevel l,CampaignSavedData d,CampaignUnit u){
-        if(u.supportTown>=0){PatrolAir.move(u,d.clock);return;}
+        if(u.supportTown>=0){PatrolAir.move(l,u,d.clock);return;}
         if(u.kind==CampaignKind.SHIP&&(CampaignFarShells.flags(l,u)&2)!=0){u.vel=Vec3.ZERO;return;}
         if(AirRoute.landing(u)){AirRoute.land(l,d,u);return;}
         if(AirRoute.departure(l,d,u))return;
@@ -620,6 +620,7 @@ public final class CampaignRuntime {
      * 只找在 VS 载具里的玩家：在本区内，或在 materialize（1800）内 —— 原来区外只认 64 格内且"带武器"的，区与区之间的海面没人打（10-19）。
      */
     static void acquire(ServerLevel l,CampaignSavedData d,CampaignUnit u){
+        if(u.supportTown>=0)return;
         if(u.air!=null){AirRoute.scan(l,d,u);return;}
         if(u.task.equals("RETURN")||u.task.equals("RETAKE")||u.task.equals("SUPPLY")||u.task.equals("EGRESS")||u.kind==CampaignKind.BOMBER&&u.task.equals("RAID"))return;
         if(u.hostile!=null){ServerPlayer current=l.getServer().getPlayerList().getPlayer(u.hostile);
@@ -640,7 +641,7 @@ public final class CampaignRuntime {
     static void lostContact(CampaignUnit u){u.hostile=null;u.task=!u.reinforcement&&u.fuel>900&&u.armed()?"PATROL":"RETURN";}
     // Modded pilots can appear in Level.players() alongside the first materialized hull.
     // Keep the same-world check and the standoff ring for every connected human.
-    private static boolean observer(ServerLevel level, ServerPlayer player) {
+    static boolean observer(ServerLevel level, ServerPlayer player) {
         return !player.isSpectator() && !(player instanceof net.minecraftforge.common.util.FakePlayer)
                 && level.getServer().getPlayerList().getPlayer(player.getUUID()) == player;
     }

@@ -573,11 +573,11 @@ public final class CampaignBodies {
         if(VsPhysics.knownElsewhere(l,ship))return; // DIM-1: never flown in another dimension; schedule() lets it go (exiles)
         Vec3 p=VsPhysics.worldPos(ship);if(p==null||!Double.isFinite(p.lengthSqr())){u.diagnostic="invalid_ship_pose";return;}
         if(ship instanceof org.valkyrienskies.core.api.ships.ServerShip vs&&d.clock%20==0)keepInfo(vs,u);
-        u.pos=p;u.vel=VsPhysics.pointVelocity(ship,p);var hullRot=VsPhysics.rotation(ship);CampaignShell.learnNose(u,hullRot);u.rotation=CampaignShell.attitude(u,hullRot);u.fuel=Math.max(0,u.fuel-.05);
+        u.pos=p;u.vel=VsPhysics.pointVelocity(ship,p);var hullRot=VsPhysics.rotation(ship);CampaignShell.learnNose(u,hullRot);u.rotation=CampaignShell.attitude(u,hullRot);if(u.supportTown<0)u.fuel=Math.max(0,u.fuel-.05);
         if(AirRoute.landing(u)){CampaignShell.enter(l,d,u,ship);return;}
         if(u.task.equals("REINFORCE")&&u.pos.distanceToSqr(u.lastKnown)<250*250)u.task="ENGAGE";
         if(d.clock%40==Math.floorMod(u.contact+11,40))scanLoadout(l,u);
-        if(u.fuel<=60||!u.armed()&&!u.task.equals("EGRESS"))u.task="RETURN"; // an emptied stronghold bomber flies its egress leg (CampaignFront.egress)
+        if(u.supportTown<0 && (u.fuel<=60||!u.armed()&&!u.task.equals("EGRESS")))u.task="RETURN"; // an emptied stronghold bomber flies its egress leg (CampaignFront.egress)
         // A live unit looks for players itself (same rule as the virtual mover, CampaignRuntime.acquire).
         if(u.supportTown<0 && d.clock%20==Math.floorMod(u.contact,20)){CampaignRuntime.acquire(l,d,u);
             if(u.air==null&&u.hostile!=null&&!u.task.equals("RAID")&&(l.getServer().getPlayerList().getPlayer(u.hostile)==null||d.clock-u.lastSeen>d.config.ticks("lost_contact")))CampaignRuntime.lostContact(u);}

@@ -28,9 +28,10 @@ final class CampaignSiegeSpawner implements SiegeTankSpawner {
         String key=null;
         if(town.zone==activeTown && defense!=null){
             boolean spider=defense.has(CityCorps.BIONIC);
-            boolean ready=nReady && (!spider || d.heavy.free(d,activeTown,"s50"));
+            boolean ready=nReady && (spider ? d.heavy.free(level,d,activeTown,"s50")
+                    : !defense.has(CityCorps.MECHANIZED) || d.clock>=d.heavy.due(activeTown,"n1000"));
             key=defense.nextVehicle(ready,zReady,tankReady,ifvReady,live);
-            if(CityDefense.N90.equals(key) && d.heavy.free(d,activeTown,"n1000")) {
+            if(CityDefense.N90.equals(key) && d.heavy.free(level,d,activeTown,"n1000")) {
                 var pad=HeavySite.outskirts(level,activeTown);
                 if(pad!=null){key=CityDefense.N1000;at=Vec3.atBottomCenterOf(pad.above());}
             }
