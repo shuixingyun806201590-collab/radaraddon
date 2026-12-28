@@ -15,8 +15,8 @@ public final class DhGroundConfig {
 	private static final ForgeConfigSpec.IntValue POI_RADIUS;
 	private static final ForgeConfigSpec.BooleanValue MESH_OBJECTS;
 	private static final ForgeConfigSpec.IntValue MESH_OBJECTS_RADIUS;
-	private static final ForgeConfigSpec.BooleanValue MESH_OBJECTS_GENERATE, MESH_OBJECTS_DH_IMPORT, MESH_OBJECTS_CITIES;
-	private static final ForgeConfigSpec.IntValue MESH_OBJECTS_GENERATION_CONCURRENCY;
+	private static final ForgeConfigSpec.BooleanValue MESH_OBJECTS_GENERATE, MESH_OBJECTS_WONDER_ONLY, MESH_OBJECTS_DH_IMPORT, MESH_OBJECTS_CITIES;
+	private static final ForgeConfigSpec.IntValue MESH_OBJECTS_GENERATION_CONCURRENCY, MESH_OBJECTS_PREPARE_INTERVAL_TICKS;
 	private static final ForgeConfigSpec.BooleanValue MESH_VISUAL_UPGRADE, MESH_PLAN_PROXIES, MESH_PLAN_LIGHTS;
 	private static final ForgeConfigSpec.BooleanValue MESH_POLISH, MESH_FOREST_BELTS, MESH_PLAN_ROADS, MESH_PLAN_BUILDINGS;
 	private static final ForgeConfigSpec.DoubleValue MESH_PLAN_BRIGHTNESS;
@@ -62,6 +62,8 @@ public final class DhGroundConfig {
 		MESH_OBJECTS_GENERATION_MAX_MSPT = b.comment("Do not start background FarMesh terrain generation while the server's average tick time exceeds this many milliseconds. Existing work is drained and leases still expire.").defineInRange("meshObjectsGenerationMaxMspt", 35.0, 10.0, 45.0);
 		MESH_OBJECTS_DH_IMPORT = b.comment("Client: read complete already available Distant Horizons columns, including materials and light, on a dedicated bounded worker. Does not write DH settings or its database. Unsupported APIs or a stuck query disable this source without blocking rendering.").define("meshObjectsDhImport", true);
 		MESH_OBJECTS_CITIES = b.comment("Allow existing campaign city preparation and construction to progress for nearby subscribed FarMesh viewers before they physically reach the city. Uses the city's real protected/journaled plan and existing work limits. Requires meshObjectsGenerate.").define("meshObjectsCities", true);
+		MESH_OBJECTS_WONDER_ONLY = b.comment("Server: when a continent guide is active in the Overworld, only enqueue asynchronous background terrain preparation for unexplored chunks overlapping continent wonder massifs instead of all surrounding terrain.").define("meshObjectsGenerateWonderOnly", true);
+		MESH_OBJECTS_PREPARE_INTERVAL_TICKS = b.comment("Server: minimum tick interval between draining missing FarMesh object chunks into the asynchronous preparation queue (20 ticks = 1 second).").defineInRange("meshObjectsPrepareIntervalTicks", 20, 1, 200);
 		b.pop();
 		b.push("client");
 		CLIENT_ON = b.comment("Enable this addon's terrain extension and POI preparation requests. Independent volumetric clouds keep their own switch. Does not change Distant Horizons settings.").define("enabled", true);
@@ -215,6 +217,8 @@ public final class DhGroundConfig {
 	public static boolean meshObjectsCities() { return on(MESH_OBJECTS_CITIES, true); }
 	public static int meshObjectsGenerationConcurrency() { return Math.max(1, Math.min(4, of(MESH_OBJECTS_GENERATION_CONCURRENCY, 2))); }
 	public static double meshObjectsGenerationMaxMspt() { return Math.max(10.0, Math.min(45.0, of(MESH_OBJECTS_GENERATION_MAX_MSPT, 35.0))); }
+	public static boolean meshObjectsGenerateWonderOnly() { return on(MESH_OBJECTS_WONDER_ONLY, true); }
+	public static int meshObjectsPrepareIntervalTicks() { return Math.max(1, Math.min(200, of(MESH_OBJECTS_PREPARE_INTERVAL_TICKS, 20))); }
 
 	/** /radar_farmesh: switched and written back to the file. */
 	public static void setMesh(boolean v) {

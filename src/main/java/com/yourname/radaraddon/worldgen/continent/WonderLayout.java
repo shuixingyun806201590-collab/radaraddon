@@ -29,6 +29,20 @@ public final class WonderLayout {
         return high;
     }
 
+    /** Returns the immutable wonder layout for an Overworld with an active continent guide (v3+), or null. Never loads chunks. */
+    public static WonderLayout forLevel(net.minecraft.server.level.ServerLevel l){
+        if(l==null || l.dimension()!=net.minecraft.world.level.Level.OVERWORLD || !l.getServer().isSameThread())return null;
+        var snap=com.yourname.radaraddon.worldgen.zone.TerrainWorldSnapshot.capture(l.getServer(),l.getSeed());
+        if(snap==null || snap.guide()==null || snap.guide().version<3)return null;
+        return forGuide(snap.guide());
+    }
+
+    /** True when chunk (cx, cz) overlaps any continent wonder massif (plus margin blocks). Never loads chunks. */
+    public boolean overlapsChunk(int cx,int cz,int margin){
+        int x=(cx<<4)+8,z=(cz<<4)+8;
+        return at(x,z,Math.max(0,margin)+12)!=null;
+    }
+
     /** Immutable landform cores, sampled off-thread by the campaign survey. */
     public static java.util.function.BiPredicate<Integer,Integer> difficult(ContinentGuide guide){
         if(guide==null || guide.version<3)return (x,z)->false;

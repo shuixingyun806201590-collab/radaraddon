@@ -4,6 +4,7 @@ import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.world.FlightVisualBudget;
 import com.yourname.radaraddon.world.FlightWorkPressure;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
+import com.yourname.radaraddon.worldgen.continent.WonderLayout;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -45,7 +46,7 @@ public final class DhGroundObjectServer {
     private static final DhGroundObjectPrepareMinecraft PRODUCER = new DhGroundObjectPrepareMinecraft();
     private static final DhGroundObjectPrepareQueue<DhGroundObjectWorld> PREPARE = new DhGroundObjectPrepareQueue<>(PRODUCER);
     private static long tick, packets, bytes, previews, readyPreviews;
-    private static int scanCursor, sendCursor, worldCursor;
+    private static int scanCursor, sendCursor, worldCursor, prepareCursor;
     private static boolean wasMoving;
     private static final ArrayList<DhGroundObjectWatch> interests = new ArrayList<>(MAX_WATCHERS);
 
@@ -153,10 +154,19 @@ public final class DhGroundObjectServer {
         // One selected world, one deadline, at most one same-tick copy attempt across the entire server.
         DhGroundObjectWorld selected = worlds.get(Math.floorMod(worldCursor++, worlds.size()));
         selected.store.tick(selected.level, tick, started + CAPTURE_NANOS);
-        for (long key : selected.store.drainMissing(8)) {
-            int cx = DhGroundObjectChunk.x(key), cz = DhGroundObjectChunk.z(key);
-            if (selected.level.getChunkSource().getChunkNow(cx, cz) == null)
-                PREPARE.offer(selected, cx, cz, priority(selected, cx, cz), tick, null);
+        if (tick % DhGroundConfig.meshObjectsPrepareIntervalTicks() == 0) {
+            // Advance independently so a shared factor of interval and world count cannot starve dimensions.
+            DhGroundObjectWorld pendingWorld = worlds.get(Math.floorMod(prepareCursor++, worlds.size()));
+            boolean generate = DhGroundConfig.meshObjectsGenerate();
+            WonderLayout wonderLayout = generate && DhGroundConfig.meshObjectsGenerateWonderOnly()
+                    ? WonderLayout.forLevel(pendingWorld.level) : null;
+            for (long key : pendingWorld.store.drainMissing(32)) {
+                if (!generate) continue;
+                int cx = DhGroundObjectChunk.x(key), cz = DhGroundObjectChunk.z(key);
+                if (wonderLayout != null && !wonderLayout.overlapsChunk(cx, cz, 32)) continue;
+                if (pendingWorld.level.getChunkSource().getChunkNow(cx, cz) == null)
+                    PREPARE.offer(pendingWorld, cx, cz, priority(pendingWorld, cx, cz), tick, null);
+            }
         }
         for (DhGroundObjectChunk chunk : selected.store.drain(4))
             for (DhGroundObjectWatch w : watches) if (w.world == selected) w.offer(chunk);
