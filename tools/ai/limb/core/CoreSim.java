@@ -128,7 +128,9 @@ public class CoreSim {
 		if ("cave".equals(terrain) && z > -20 && z <= 10 && y >= 16 && y < 18) {
 			return true;
 		}
-		return y < groundAt(x + 0.5, z + 0.5);
+		if ("s50WallGrip".equals(terrain)) return z < -16 || y < 0;
+        if ("s50CeilingGrip".equals(terrain)) return y >= 56 || y < 0;
+        return y < groundAt(x + 0.5, z + 0.5);
 	}
 
 	/** Course length (blocks north of the start) of each terrain: progress past it counts as through. */
@@ -301,7 +303,15 @@ public class CoreSim {
 		}
 		s.p[2] = comB[2];
 		s.setInertia(ix, iy, iz);
-		plan.plantAll(s, ground);
+		boolean wallGrip = "s50WallGrip".equals(terrain);
+        boolean grip = wallGrip || "s50CeilingGrip".equals(terrain);
+        if (grip) {
+            // Restore the pose once. The regular force solver must carry it for the rest of the run.
+            s.p[1] = wallGrip ? 26 : 56 - plan.h0;
+            s.p[2] = wallGrip ? -16 + plan.h0 : 8.5;
+            s.q = wallGrip ? new double[]{Math.sqrt(.5),Math.sqrt(.5),0,0} : new double[]{0,1,0,0};
+            if (!plan.restoreGrip(s,ground)) throw new AssertionError("missing surface contact");
+        } else plan.plantAll(s, ground);
 		// ---- run --------------------------------------------------------------------------------------------------
 		CoreState[] hist = new CoreState[8];
 		for (int k = 0; k < hist.length; k++) hist[k] = s.copy();
@@ -539,6 +549,12 @@ public class CoreSim {
 			hist[0] = s.copy();
 			// ---- metrics ------------------------------------------------------------------------------------------
 			double tilt = s.tilt();
+            if (grip && t >= 2) {
+                double gap = wallGrip ? s.p[2]+16 : 56-s.p[1];
+                if (hull.lastUsed < 3 || !(Math.abs(tilt-(wallGrip?90:180)) < 2)
+                        || !(Math.abs(gap-plan.hOn()) < .5) || wallGrip && Math.abs(s.p[1]-26) > .8)
+                    throw new AssertionError("lost grip t="+t+" tilt="+tilt+" gap="+gap+" feet="+hull.lastUsed);
+            }
 			tiltMax = Math.max(tiltMax, tilt);
 			// LIMB-9 wall metrics: highest, falls (dropping faster than 6 m/s), tilt from the target up, distance hung under a ceiling
 			wMaxY = Math.max(wMaxY, s.p[1]);

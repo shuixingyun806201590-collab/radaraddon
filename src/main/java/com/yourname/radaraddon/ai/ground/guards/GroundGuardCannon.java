@@ -40,8 +40,8 @@ final class GroundGuardCannon implements GroundGuardGun {
         // N1000 faces east (+X), with the mount at -5 and the final barrel at +16.
         giant = "n1000".equals(model);
         double floor=giant?-10:-5;
-        GroundGunSpec spec = new GroundGunSpec(GroundGuardRules.yawDps(model), 6, floor, 25, new double[] {floor}, 360, giant ? -90 : 90,
-                GroundGuardRules.CANNON_RELOAD, 8, -.05, .01, true, 200, giant ? 21 : 9, Integer.MAX_VALUE);
+        GroundGunSpec spec = new GroundGunSpec(GroundGuardRules.yawDps(model), 6, floor, giant?82:25, new double[] {floor}, 360, giant ? -90 : 90,
+                GroundGuardRules.CANNON_RELOAD, 8, -.05, .01, true, giant?260:200, giant ? 21 : 9, Integer.MAX_VALUE);
         port = new GroundTurretMount(level, shipId, mount.getBlockPos(), spec.yawSlewDps);
         port.guardMount(giant, false);
         // All four barrels must use the same transform as CBC fireShot (partial tick 0).
@@ -101,6 +101,8 @@ final class GroundGuardCannon implements GroundGuardGun {
         return false;
     }
 
+    private boolean indirect;
+    void indirect(boolean mode){indirect=giant && mode;gun.indirect(indirect);}
     public void aim(GroundIfvTarget target) {
         if (!available() || manual()) return;
         Vec3 p = target.position(), v = target.velocity();
@@ -148,13 +150,13 @@ final class GroundGuardCannon implements GroundGuardGun {
             from = new Vec3(pivot[0],pivot[1],pivot[2]).add(direction[0]*21,direction[1]*21,direction[2]*21);
         }
         double ticks = gun.timeOfFlight() * 20;
-        if (!available() || from == null || !gun.solved() || !Double.isFinite(ticks) || ticks <= 0 || ticks > 200) return null;
+        if (!available() || from == null || !gun.solved() || !Double.isFinite(ticks) || ticks <= 0 || ticks > (indirect?260:200)) return null;
         Vec3 own = VsPhysics.pointVelocity(VsPhysics.loadedShipById(level, shipId), from).scale(.05);
         Vec3 launch = new Vec3(direction[0], direction[1], direction[2]).scale(8).add(own);
-        Vec3[] path = new Vec3[9];
+        Vec3[] path = new Vec3[indirect?49:9];
         path[0] = from;
         for (int i = 1; i < path.length; i++) {
-            double t = ticks * i / 8.0, sum = (1 - Math.pow(.99, t)) / .01;
+            double t = ticks * i / (path.length-1.0), sum = (1 - Math.pow(.99, t)) / .01;
             Vec3 sumVel = launch.scale(sum).add(0, -.05 * (t - sum) / .01, 0);
             path[i] = from.add(sumVel.scale(.995)).add(0, -.025 * t, 0);
         }

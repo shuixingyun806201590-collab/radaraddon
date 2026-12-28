@@ -326,6 +326,7 @@ public final class CampaignFront {
     }
     private static boolean spawnSlot(ServerLevel l,CampaignSavedData d,CampaignSite s,int type,List<ServerPlayer> in){
         if(in.isEmpty())return false;CampaignNode from=owner(d,s);if(from==null)return false;CampaignKind k=CampaignSiege.KIND[type];
+        if(PatrolAir.blocked(d,CampaignSiege.blueprint(type,d.nextId)))return false;
         CampaignUnit u=CampaignRuntime.newUnit(d,from,k,entry(l,s).add(0,k==CampaignKind.HELI?CampaignRuntime.HELI_ALT:k==CampaignKind.BOMBER?200:220,0));u.blueprint=CampaignSiege.blueprint(type,u.contact);
         aim(d,u,s,in.get((int)Math.floorMod(u.contact,(long)in.size())).getUUID(),"REINFORCE");
         SiegeSlot slot=new SiegeSlot();slot.bomber=CampaignSiege.bomber(type);slot.type=type;slot.unit=u.id;slot.lastTarget=d.clock;s.slots.add(slot);d.setDirty();
@@ -518,6 +519,7 @@ public final class CampaignFront {
         s.sideEnd=d.clock+NukeMission.timeout(s.fast)+NukeMission.TOF+NukeMission.DUD+CampaignSiege.sideBreak(s); // nukeSide ends it as it goes
         CampaignNode from=owner(d,s);
         if(from==null){nukeOver(l,d,s,"没有出发节点");return;}
+        if(PatrolAir.blocked(d,NukeMission.BLUEPRINT))return; // INBOUND with no contact waits for a free slot
         double a=l.random.nextDouble()*Math.PI*2;
         CampaignUnit u=CampaignRuntime.newUnit(d,from,CampaignKind.FIGHTER,new Vec3(s.pos.x+Math.cos(a)*NukeMission.ENTRY_R,s.pos.y+NukeMission.ENTRY_ALT,s.pos.z+Math.sin(a)*NukeMission.ENTRY_R));
         u.blueprint=NukeMission.BLUEPRINT;u.hp*=NukeMission.HP_SCALE;aim(d,u,s,anyHolder(l,d,s),"REINFORCE");s.nukeUnit=u.id;d.setDirty();
@@ -526,6 +528,10 @@ public final class CampaignFront {
     /** 每秒：按 NukeMission.step 推进，处理状态变化。 */
     private static void nukeSide(ServerLevel l,CampaignSavedData d,CampaignSite s){
         if(!NukeMission.active(s.nukeState))return;
+        if(s.nukeState==NukeMission.INBOUND && s.nukeUnit==null){
+            if(!PatrolAir.blocked(d,NukeMission.BLUEPRINT))nukeStart(l,d,s);
+            return;
+        }
         CampaignUnit u=s.nukeUnit==null?null:d.units.get(s.nukeUnit);
         boolean live=u!=null&&u.live();int ai=live?com.yourname.radaraddon.ai.tac.GaDriver.nukeStatus(u.shipId):-1;
         int was=s.nukeState,now=NukeMission.step(was,u!=null&&u.destroyed,u==null||!u.alive(),live,ai==2,ai==1,u==null?1e9:flat(u.pos,s.pos),d.clock,s.nukeStart,s.nukeImpact,s.nukeVirtual,s.fast);

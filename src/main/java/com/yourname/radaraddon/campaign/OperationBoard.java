@@ -99,7 +99,7 @@ final class OperationBoard extends SavedData {
         for(CampaignUnit u:d.units.values()){
             if(!u.alive() || !CampaignSiegeTanks.siege(u)
                 || com.yourname.radaraddon.campaign.siege.SiegeTankPlan.zoneOf(u.group)!=active())continue;
-            if(CityDefense.N90.equals(u.blueprint)||CityDefense.S50.equals(u.blueprint))n=u.contact;
+            if(CityDefense.N90.equals(u.blueprint)||CityDefense.N1000.equals(u.blueprint)||CityDefense.S50.equals(u.blueprint))n=u.contact;
             if(CityDefense.Z90.equals(u.blueprint))z=u.contact;
         }
         long[] old=plan.getLongArray("guardSlots"),next=CityDefense.trackPair(old,d.clock,n,z);

@@ -49,6 +49,7 @@ public enum CityDefense {
     }
     int vehicleCap(){return this==GROUND?3:2;}
     boolean sharedMotor(){return this==GROUND || this==HUNTER;}
+    static final String N1000="radaraddon:n1000";
     static final String S50="radaraddon:s50";
     static final String N54="radaraddon:n54", N90="radaraddon:n90m", Z90="radaraddon:z90m", IFV="radaraddon:ifv8";
     // A destroyed hull cools down independently. Virtualisation keeps the contact alive.

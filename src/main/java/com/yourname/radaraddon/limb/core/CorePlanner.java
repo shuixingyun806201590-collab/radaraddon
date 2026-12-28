@@ -468,8 +468,44 @@ public final class CorePlanner {
 		return true;
 	}
 
-	/** Every foot planted at its neutral point on the ground under it (the walker standing as built). */
+	/** Rebind a loaded S50 on a facade or soffit. Never invent support from the terrain height map. */
+    public boolean restoreGrip(CoreState s,CoreGround g){
+        if(!s50 || n!=4 || missing!=0 || lgF!=null || s.up()[1]>.2)return false;
+        // A just-restored completely stationary hull may have run its fall detector before the blocks loaded.
+        if(jump!=JUMP_NONE && !(jump==JUMP_AIR && falling && flight==null))return false;
+        if(dot(s.v,s.v)>2.25 || dot(s.w,s.w)>.25)return false;
+        double[] up=s.up(), down={-up[0],-up[1],-up[2]};
+        double[][] pads=new double[n][];
+        double[] normal=null;
+        double plane=0;
+        for(int i=0;i<n;i++){
+            if(mode[i]==CoreTargets.FOOT_LOST)return false;
+            double[] origin=s.toWorld(home(i));
+            for(int k=0;k<3;k++)origin[k]+=up[k]*h0;
+            double[] hit=g.cast(origin,down,h0+2);
+            if(hit==null || hit[6]<hOn()-legs[i].footR-1)return false;
+            double[] face={hit[3],hit[4],hit[5]};
+            if(dot(face,up)<.97 || normal!=null && dot(face,normal)<.99)return false;
+            normal=face;
+            double offset=dot(hit,face);
+            if(i==0)plane=offset;
+            if(Math.abs(plane-offset)>.2)return false;
+            double[] pad={hit[0]+face[0]*legs[i].footR,hit[1]+face[1]*legs[i].footR,hit[2]+face[2]*legs[i].footR};
+            if(!legs[i].reaches(s.toBody(pad)))return false;
+            pads[i]=pad;
+        }
+        surfN=normal;surfC=plane;surfHead=gripHold=null;
+        for(int i=0;i<n;i++){
+            anchor[i]=pads[i];nrmA[i]=normal.clone();
+            pending[i]=noHold[i]=false;mode[i]=CoreTargets.FOOT_PLANTED;
+        }
+        jump=JUMP_NONE;jumpWanted=falling=lying=false;fallSince=Double.NaN;
+        return true;
+    }
+
+    /** Every foot planted at its neutral point on the ground under it (the walker standing as built). */
 	public void plantAll(CoreState s, CoreGround g) {
+        if(restoreGrip(s,g))return;
 		for (int i = 0; i < n; i++) {
 			if (mode[i] == CoreTargets.FOOT_LOST) {
 				continue;
@@ -787,7 +823,16 @@ public final class CorePlanner {
 					&& surfN[1] > 0.9 && (readyN[i] == null || readyN[i][1] > 0.9)) {
 				lift(i, now, now, s, SETTLE_SWING, 0.0, g);
 			}
-			// A floor can disappear after touchdown. Do not retain support on air.
+			// A demolished facade must release its pads as soon as the backing block disappears.
+            if(s50 && mode[i]==CoreTargets.FOOT_PLANTED && !pending[i] && nrmA[i]!=null && nrmA[i][1]<.9){
+                double[] grip=anchor[i], normal=nrmA[i];
+                double d=legs[i].footR+.05;
+                if(!g.solid((int)Math.floor(grip[0]-d*normal[0]),(int)Math.floor(grip[1]-d*normal[1]),(int)Math.floor(grip[2]-d*normal[2]))){
+                    mode[i]=CoreTargets.FOOT_READY;readyB[i]=s.toBody(grip);noHold[i]=true;
+                    ground[i]=Double.NaN;readyN[i]=null;t1[i]=now;
+                }
+            }
+            // A floor can disappear after touchdown. Do not retain support on air.
 			if (mode[i] == CoreTargets.FOOT_PLANTED && !pending[i] && nrmA[i] != null && nrmA[i][1] > 0.9
 					&& lgF == null && surfN[1] > 0.9) {
 				double[] foot = anchor[i];
@@ -1521,6 +1566,7 @@ public final class CorePlanner {
 						fallSince = now;
 					}
 					if (Double.isFinite(fallSince) && now - fallSince >= FALL_SECS) {
+                        if (s50 && restoreGrip(s,g)) return;
 						fallSince = Double.NaN;
 						falling = true;
 						jump = JUMP_AIR;
@@ -1925,6 +1971,9 @@ public final class CorePlanner {
 		double[] hN = null;
 		double hD = 0.0;
 		wallW = 0.0;
+        boolean stationed=s50 && jump==JUMP_NONE && !lying && lgF==null && surfN[1]<.2
+                && travelSpeed()<.01 && Math.abs(wCmd)<.01;
+        if(!stationed)gripHold=null;
 		if (jump == JUMP_NONE && !lying) {
 			double[] fw = s.dirToWorld(dirB);
 			double sg = vCmd < 0 ? -1.0 : 1.0;
@@ -1973,6 +2022,7 @@ public final class CorePlanner {
 				double[] ft = {fw[0] - fn * up[0], fw[1] - fn * up[1], fw[2] - fn * up[2]};
 				double fl = Math.sqrt(ft[0] * ft[0] + ft[1] * ft[1] + ft[2] * ft[2]);
 				vT = fl > 1.0e-6 ? new double[] {ft[0] / fl * vt, ft[1] / fl * vt, ft[2] / fl * vt} : new double[3];
+                if(stationed && lgF==null && up[1]<.2)holdTangent(s,up,vT);
 				// the reach limit (as the stroke limit, for a hull turning round a ledge or moving off its feet across the
 				// walk): no planted foot is left past its reach before its lift
 				double vs = Math.sqrt(dot(vT, vT));
@@ -2053,6 +2103,17 @@ public final class CorePlanner {
 
 	/** LIMB-9: the surface the hull walks on - its normal (world up: the ground, as before) and offset (normal · x on it). */
 	private double[] surfN = CoreForces.UP.clone();
+    private double[] gripHold;
+    private void holdTangent(CoreState s,double[] up,double[] v){
+        int planted=0;
+        for(int i=0;i<n;i++)if(mode[i]==CoreTargets.FOOT_PLANTED && nrmA[i]!=null && dot(nrmA[i],up)>.97)planted++;
+        if(planted<3){gripHold=null;return;}
+        if(gripHold==null)gripHold=s.p.clone();
+        // The normal spring controls stand-off. Correct only slow slip parallel to the contact plane.
+        double offset=dot(gripHold,up)-dot(s.p,up);
+        for(int i=0;i<3;i++)
+            v[i]=Math.max(-.35,Math.min(.35,1.4*(gripHold[i]-s.p[i]-offset*up[i])));
+    }
 	private double surfC;
 	/**
 	 * LIMB-9: the ledge being gone round (null: none) - a floor (normal, offset), a face across it (normal, offset; block

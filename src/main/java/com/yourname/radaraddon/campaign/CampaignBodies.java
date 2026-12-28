@@ -278,6 +278,7 @@ public final class CampaignBodies {
     }
     /** Where a live aircraft flies while the campaign holds its stick (same intent as the virtual mover; no stale lastKnown orbit). */
     static Vec3 liveGoal(CampaignSavedData d,CampaignUnit u){
+        if(u.supportTown>=0)return PatrolAir.goal(u);
         if(u.air!=null)return AirRoute.goal(u);
         if(u.task.equals("RETURN"))return u.home;
         if(u.task.equals("RAID"))return u.lastKnown.add(0,u.kind==CampaignKind.BOMBER?160:220,0);
@@ -572,13 +573,13 @@ public final class CampaignBodies {
         if(VsPhysics.knownElsewhere(l,ship))return; // DIM-1: never flown in another dimension; schedule() lets it go (exiles)
         Vec3 p=VsPhysics.worldPos(ship);if(p==null||!Double.isFinite(p.lengthSqr())){u.diagnostic="invalid_ship_pose";return;}
         if(ship instanceof org.valkyrienskies.core.api.ships.ServerShip vs&&d.clock%20==0)keepInfo(vs,u);
-        u.pos=p;u.vel=VsPhysics.pointVelocity(ship,p);var hullRot=VsPhysics.rotation(ship);CampaignShell.learnNose(u,hullRot);u.rotation=CampaignShell.attitude(u,hullRot);u.fuel=Math.max(0,u.fuel-.05);
+        u.pos=p;u.vel=VsPhysics.pointVelocity(ship,p);var hullRot=VsPhysics.rotation(ship);CampaignShell.learnNose(u,hullRot);u.rotation=CampaignShell.attitude(u,hullRot);if(u.supportTown<0)u.fuel=Math.max(0,u.fuel-.05);
         if(AirRoute.landing(u)){CampaignShell.enter(l,d,u,ship);return;}
         if(u.task.equals("REINFORCE")&&u.pos.distanceToSqr(u.lastKnown)<250*250)u.task="ENGAGE";
         if(d.clock%40==Math.floorMod(u.contact+11,40))scanLoadout(l,u);
-        if(u.fuel<=60||!u.armed()&&!u.task.equals("EGRESS"))u.task="RETURN"; // an emptied stronghold bomber flies its egress leg (CampaignFront.egress)
+        if(u.supportTown<0 && (u.fuel<=60||!u.armed()&&!u.task.equals("EGRESS")))u.task="RETURN"; // an emptied stronghold bomber flies its egress leg (CampaignFront.egress)
         // A live unit looks for players itself (same rule as the virtual mover, CampaignRuntime.acquire).
-        if(d.clock%20==Math.floorMod(u.contact,20)){CampaignRuntime.acquire(l,d,u);
+        if(u.supportTown<0 && d.clock%20==Math.floorMod(u.contact,20)){CampaignRuntime.acquire(l,d,u);
             if(u.air==null&&u.hostile!=null&&!u.task.equals("RAID")&&(l.getServer().getPlayerList().getPlayer(u.hostile)==null||d.clock-u.lastSeen>d.config.ticks("lost_contact")))CampaignRuntime.lostContact(u);}
         if(u.hostile==null&&u.task.equals("PATROL")){Vec3 wp=CampaignPatrol.point(d,u);if(wp!=null&&CampaignPatrol.arrived(u.pos,wp)){u.leg++;d.setDirty();}}
         // Hulls without a radaraddon ghost pilot (e.g. the il-28 without racks/radar) were never steered by the campaign: steer them here,
@@ -631,7 +632,7 @@ public final class CampaignBodies {
             if(!clear){u.pos=at;u.diagnostic="spawn_volume_not_clear";return false;}
         }
         AIVehicleUnit template=spawnable(u.blueprint);
-        if(template==null&&u.kind==CampaignKind.FIGHTER){String other=u.blueprint.endsWith("FOX3")?"default:noxes-FOX2":"default:noxes-FOX3";template=spawnable(other);if(template!=null)u.blueprint=other;}
+        if(template==null&&u.supportTown<0&&u.kind==CampaignKind.FIGHTER){String other=u.blueprint.endsWith("FOX3")?"default:noxes-FOX2":"default:noxes-FOX3";template=spawnable(other);if(template!=null)u.blueprint=other;}
         // Missing variant (an older bundle without the torpedo/mine/AGM il-28 or the AGM helicopter): fall back to the base airframe.
         if(template==null&&u.kind==CampaignKind.BOMBER&&!u.blueprint.equals(CampaignRuntime.BOMBER_RAID)){template=spawnable(CampaignRuntime.BOMBER_RAID);if(template!=null)u.blueprint=CampaignRuntime.BOMBER_RAID;}
         if(template==null && "default:ch53-lift".equals(u.blueprint)){
@@ -723,7 +724,7 @@ public final class CampaignBodies {
         if(AirRoute.runwayMotion(u)||CampaignShell.wants(l,d,u))CampaignShell.enter(l,d,u,ship);
         d.setDirty();return true;
     }
-    private static boolean virtualize(ServerLevel l,CampaignSavedData d,CampaignUnit u){
+    static boolean virtualize(ServerLevel l,CampaignSavedData d,CampaignUnit u){
         Object ship=VsPhysics.shipById(l,u.shipId);if(ship==null)return false;
         if(com.yourname.radaraddon.blueprint.BlueprintIO.hasPlayerOnShip(l,ship)){u.diagnostic="occupied_ship";return false;}
         var box=VsPhysics.worldBounds(ship);if(box!=null){

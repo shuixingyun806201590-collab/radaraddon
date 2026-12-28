@@ -11,6 +11,7 @@ public final class CampaignSavedData extends SavedData {
     public static final long IMPACT_TTL=36000;
     /** New worlds start disabled; an administrator opts in with /campaign enable. Saved worlds keep their stored flag. */
     public boolean enabled=false,paused,initialized;
+    final CityHeavy heavy=new CityHeavy();
     final CityRoadPatrols patrols = new CityRoadPatrols();
     public final FieldDispatchData dispatch=new FieldDispatchData();
     final AirCommand air=new AirCommand();
@@ -89,6 +90,13 @@ public final class CampaignSavedData extends SavedData {
         if(changed){shipIndexValid=false;setDirty();}
     }
     @Override public CompoundTag save(CompoundTag t){if(foreign!=null){for(String k:foreign.getAllKeys())t.put(k,foreign.get(k).copy());return t;}
+        // A dying hull is omitted from the patrol NBT even if the next patrol tick has not run.
+        for(var patrol:patrols.rows)if(patrol!=null)for(int i=0;i<patrol.tanks.length;i++){
+            var tank=patrol.tanks[i];
+            if(tank!=null && tank.death>=0)patrol.casualty(this,i,tank);
+        }
+        for(var unit:units.values())heavy.casualty(this,unit);
+        heavy.save(t);
         t.put("roadPatrols",patrols.save(clock));
         t.put("fieldDispatch",dispatch.save());
         t.putInt("pacTestNode",pacTestNode);t.putBoolean("pacTestReset",pacTestReset);t.putBoolean("pacTestAir",pacTestAir);t.putDouble("pacTestCreative",pacTestCreative);t.putInt("schema",1);t.putBoolean("enabled",enabled);t.putBoolean("paused",paused);t.putBoolean("initialized",initialized);t.putLong("clock",clock);t.putLong("nextId",nextId);t.putLong("nextSpawn",nextSpawn);t.putInt("armTolerance",armTolerance);t.put("airCommand",air.save());t.put("raid",raid.save());t.put("config",config.save());
@@ -102,6 +110,7 @@ public final class CampaignSavedData extends SavedData {
     public static CampaignSavedData load(CompoundTag t){CampaignSavedData d=new CampaignSavedData();if(t.getInt("schema")!=1){d.enabled=false;d.foreign=t.copy();return d;}
         d.dispatch.load(t.getCompound("fieldDispatch"));
         d.air.load(t.getCompound("airCommand"));
+        d.heavy.load(t);
         d.patrols.load(t.getList("roadPatrols",Tag.TAG_COMPOUND),t.getLong("clock"),d.unread);
         d.pacTestNode=t.contains("pacTestNode")?t.getInt("pacTestNode"):-1;d.pacTestReset=t.getBoolean("pacTestReset");d.pacTestAir=d.pacTestNode>=0&&t.getBoolean("pacTestAir");d.pacTestCreative=t.getDouble("pacTestCreative");d.enabled=t.getBoolean("enabled");d.paused=t.getBoolean("paused");d.initialized=t.getBoolean("initialized");d.clock=t.getLong("clock");d.nextId=Math.max(1,t.getLong("nextId"));d.nextSpawn=t.getLong("nextSpawn");d.armTolerance=t.contains("armTolerance")?Math.max(0,Math.min(CampaignEmcon.TOLERANCE_START,t.getInt("armTolerance"))):CampaignEmcon.TOLERANCE_START;if(t.contains("raid"))d.raid=CampaignRaidState.load(t.getCompound("raid"));d.config.load(t.getCompound("config"));
         for(long id:t.getLongArray("removed"))d.removed.add(id);

@@ -139,7 +139,7 @@ public final class CampaignSiegeTanks {
 	 */
 	private static void anchor(ServerLevel l, CampaignSavedData d, List<double[]> watchers) {
 		for (CampaignUnit u : new ArrayList<>(d.units.values())) {
-			if (!siege(u) || !u.alive() || u.retired) continue;
+			if (!siege(u) || !u.alive() || u.retired || CityDefense.N1000.equals(u.blueprint)) continue;
 			SiegeTankTown t = town(u);
 			if (t == null || t.count() == 0 || !CampaignCitySiege.running(l, d, t.zone)) continue;
 			int s = u.siegeSector >= 0 && u.siegeSector < t.count() ? u.siegeSector : 0;
@@ -304,6 +304,7 @@ public final class CampaignSiegeTanks {
 		if (BOARD.pending().isEmpty()) return;
 		int[][] already = new int[SiegeTankBoard.ZONES][];
         int activeTown=motorBoard.active();
+        SPAWNER.level=l;
         SPAWNER.activeTown=activeTown;
         SPAWNER.defense=motorBoard.defense(activeTown);
         SPAWNER.nReady=motorBoard.guardReady(0,d.clock);
@@ -338,6 +339,7 @@ public final class CampaignSiegeTanks {
             SiegeTankPlan.consume(BOARD, already, px, pz, px.length, SPAWNER);
         } finally {
             SPAWNER.d = null;
+            SPAWNER.level=null;
             SPAWNER.activeTown=-1;
             SPAWNER.defense=null;
         }

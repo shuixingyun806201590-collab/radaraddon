@@ -371,7 +371,7 @@ public final class GroundGunnery {
 			range = GroundGunFrame.length(los);
 			double losYaw = GroundGunFrame.yawDeg(los), losPitch = GroundGunFrame.pitchDeg(los);
 			if (now >= nextSolve) {
-				solve(spawn, p, losYaw, losPitch);
+				solve(spawn, p, losYaw, losPitch, q, w);
 				nextSolve = now + SOLVE_GAP;
 			}
 			wantDir = GroundGunFrame.dir(losYaw + offYaw, losPitch + offPitch);
@@ -431,9 +431,32 @@ public final class GroundGunnery {
 		sentAt = now;
 	}
 
-	private void solve(double[] spawn, double[] target, double losYaw, double losPitch) {
+	private boolean indirect;
+    public void indirect(boolean enable){
+        if(indirect!=enable){indirect=enable;nextSolve=Long.MIN_VALUE;stable=0;}
+    }
+    private void solve(double[] spawn, double[] target, double losYaw, double losPitch, double[] q, double[] w) {
 		solves++;
 		double[] u = port.pointVelocity(spawn);
+        if(indirect){
+            double[] dir=new double[3];
+            double[] delta={target[0]-spawn[0],target[1]-spawn[1],target[2]-spawn[2]};
+            double t=GiantArc.solve(delta,u,tVel,dir);
+            // A close observer mark can require more elevation than the CBC mount allows.
+            // Try the other physical arc, still subject to all barrel, terrain and IFF gates.
+            if(t>0 && GroundGunFrame.localAim(q,w,LEAD_S,dir)[1]>spec.maxElev())
+                t=GiantArc.solve(delta,u,tVel,dir,false);
+            if(t>0){
+                double pitch=GroundGunFrame.pitchDeg(dir);
+                solOk=true;
+                offYaw=GroundGunFrame.wrap(GroundGunFrame.yawDeg(dir)-losYaw);
+                offPitch=pitch-losPitch;
+                tofSec=t/20;
+                return;
+            }
+            solOk=false;offPitch=offYaw=0;
+            return;
+        }
 		// gunVel in blocks/tick (VS adds the hull's point velocity × 0.05 to a round spawned in the shipyard); targetVel in
 		// blocks/second (the solver leads with it × time of flight in seconds).
 		FireControlSolution s = FireControlSolver.solveCbcOrMaxWarm(bank, new Vec3(spawn[0], spawn[1], spawn[2]),

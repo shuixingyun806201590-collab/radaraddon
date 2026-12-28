@@ -776,6 +776,13 @@ public class LimbBaseBlockEntity extends SmartBlockEntity implements CranePartOw
 
     void stalkerHull(long shipId) { stalkerHull=shipId; }
 
+    void retireStalker(ServerLevel level,long ship){
+        if(ship<=0 || stalkerHull!=ship || !assembled)return;
+        if(tentacleCtl!=null)tentacleCtl.release();
+        dropFoot(level);
+        for(UUID part:parts)retirePart(level,part);
+        clearTable();
+    }
     private void retirePart(ServerLevel level, UUID id) {
         CranePartEntity part=current(id);
         if (part==null && level.getEntity(id) instanceof CranePartEntity found) part=found;

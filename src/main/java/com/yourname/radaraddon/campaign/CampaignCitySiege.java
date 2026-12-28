@@ -452,8 +452,8 @@ public final class CampaignCitySiege {
         if(pair==null)return;
         int live=CampaignSiegeTanks.BOARD.liveTanks(slot);
         int open=(pair.has(CityCorps.MECHANIZED)?
-                (board.guardReady(0,d.clock)?1:0)+(board.guardReady(1,d.clock)?1:0):0)
-                +(pair.has(CityCorps.BIONIC) && board.guardReady(0,d.clock)?1:0)
+                (board.guardReady(0,d.clock) && d.clock>=d.heavy.due(slot,"n1000")?1:0)+(board.guardReady(1,d.clock)?1:0):0)
+                +(pair.has(CityCorps.BIONIC) && board.guardReady(0,d.clock) && d.heavy.free(l,d,slot,"s50")?1:0)
                 +(pair.has(CityCorps.MOTORIZED)?
                   (board.motorWait(d.clock,0)==0?1:0)+(board.motorWait(d.clock,1)==0?1:0):0);
         if(open==0 || live>=pair.vehicleCap()
@@ -1087,8 +1087,8 @@ public final class CampaignCitySiege {
         }
         if(pair!=null){
             var data=CampaignSavedData.get(l);
-            for(String key:List.of(CityDefense.N90,CityDefense.Z90,CityDefense.N54,CityDefense.IFV,CityDefense.S50)){
-                boolean guards=key.equals(CityDefense.N90) || key.equals(CityDefense.Z90);
+            for(String key:List.of(CityDefense.N90,CityDefense.Z90,CityDefense.N1000,CityDefense.N54,CityDefense.IFV,CityDefense.S50)){
+                boolean guards=key.equals(CityDefense.N90) || key.equals(CityDefense.Z90) || key.equals(CityDefense.N1000);
                 boolean spider=key.equals(CityDefense.S50);
                 if(!pair.has(spider?CityCorps.BIONIC:guards?CityCorps.MECHANIZED:CityCorps.MOTORIZED))continue;
                 int count=0,real=0;
@@ -1099,6 +1099,8 @@ public final class CampaignCitySiege {
                 long wait=guards || spider?board.guardWait(key.equals(CityDefense.Z90)?1:0,data.clock)
                         :board.motorWait(data.clock,key.equals(CityDefense.N54)?0:1);
                 if(count==0 && wait==Long.MAX_VALUE)continue;
+                String heavy=CityHeavy.name(key);
+                if(!heavy.isEmpty())wait=Math.max(wait,data.heavy.due(slot,heavy)-data.clock);
                 b.append(key.equals(CityDefense.N54)?"N-54":key.substring(11).toUpperCase(java.util.Locale.ROOT))
                  .append(" · 实体 ").append(real).append(" · 虚拟/构建 ").append(count-real);
                 if(count==0)b.append(wait==0?" · 等待入场":" · 下次补充 "+((wait+19)/20)+" 秒");
@@ -1281,6 +1283,8 @@ public final class CampaignCitySiege {
         Vec3 at;
         if (k == CampaignKind.HELI) at = new Vec3(c.x + Math.cos(a) * CampaignFront.ENTRY_R, base + CampaignRuntime.HELI_ALT, c.z + Math.sin(a) * CampaignFront.ENTRY_R);
         else { double[] p = SiegeAirEntry.order(c.x, c.z, base, a, l.random.nextDouble()); at = new Vec3(p[0], p[1], p[2]); }   // 1.5-3 km out, 220 up
+        if(PatrolAir.blocked(d,air && k!=CampaignKind.HELI ? AirCorps.JETS.get(0)
+                : CampaignSiege.blueprint(type,d.nextId)))return;
         CampaignUnit u = CampaignRuntime.newUnit(d, from, k, at);
         if(air){
             if(k==CampaignKind.HELI) CampaignSiegeData.get(l).observeHelicopter(slot,true,l.getGameTime());

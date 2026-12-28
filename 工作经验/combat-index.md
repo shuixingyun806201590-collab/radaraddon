@@ -61,6 +61,8 @@
 
 ## 操控与机械肢
 
+- [S50 挂墙四足承重仍滑移、倒挂恢复与动态复验](lessons/s50-grip-1228.md)
+
 - [转桨、超载与弹射崩溃](lessons/seat-heli.md)
 - [跨城、转向、测试车身份与旧残骸](lessons/region-march.md)
 - [VSafe 施力计时冲突](lessons/vs-inducer-vsafe.md)
