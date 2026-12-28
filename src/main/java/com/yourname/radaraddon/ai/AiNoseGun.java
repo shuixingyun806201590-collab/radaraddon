@@ -233,6 +233,10 @@ public final class AiNoseGun {
 
 	/** @return rounds whose entity was actually created */
 	public int fireCounted(ServerLevel sl, Object ship, long myId, double tx, double ty, double tz, double minDot) {
+        return fireCounted(sl,ship,myId,tx,ty,tz,minDot,Integer.MAX_VALUE);
+    }
+
+    public int fireCounted(ServerLevel sl, Object ship, long myId, double tx, double ty, double tz, double minDot, int remaining) {
 		if (sl == null || ship == null || myId == 0L
 				|| !Double.isFinite(tx) || !Double.isFinite(ty) || !Double.isFinite(tz)) {
 			return 0;
@@ -300,11 +304,11 @@ public final class AiNoseGun {
 		}
 		acc += SHOTS_PER_TICK;
 		int spawned = 0;
-		while (acc >= 1.0f && burstLeft > 0) {
+		while (acc >= 1.0f && burstLeft > 0 && spawned < remaining) {
 			acc -= 1.0f;
 			if (virtual) {
 			boolean ap = spawnAlong(sl, spawn, nose, myId, true);
-			boolean flak = spawnAlong(sl, spawn, nose, myId, false);
+			boolean flak = spawned + (ap ? 1 : 0) < remaining && spawnAlong(sl, spawn, nose, myId, false);
 			if (ap || flak) {
 				spawned += (ap ? 1 : 0) + (flak ? 1 : 0);
 				playSound(sl, spawn);

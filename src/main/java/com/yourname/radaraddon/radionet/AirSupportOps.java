@@ -101,9 +101,47 @@ public final class AirSupportOps {
         return true;
     }
 
+    public static boolean requestReturn(ServerLevel l, UUID owner, UUID unit, UUID base){
+        var s=unit(l,owner,unit);
+        if(!clearOfCrew(l,s) || !s.gunship())return false;
+        var pilot=com.yourname.radaraddon.ai.tac.HeliDriver.pilot(s.shipId);
+        return pilot!=null && pilot.supplyAt(l,s,base);
+    }
+
+    public static boolean requestReturn(ServerLevel l, UUID owner, UUID unit, Vec3 pad){
+        var s=unit(l,owner,unit);
+        if(!clearOfCrew(l,s) || !s.gunship())return false;
+        var pilot=com.yourname.radaraddon.ai.tac.HeliDriver.pilot(s.shipId);
+        return pilot!=null && pilot.parkAt(pad);
+    }
+
+    // Runs from the sortie maintenance pass, outside HeliDriver's iterator.
+    private static void repair(ServerLevel l,AirSupportSortie s,Object old,Vec3 pos,long now){
+        if(!clearOfCrew(l,s) || !s.gunship() || !AirSupportHulls.contains(s.shipId))return;
+        var pilot=com.yourname.radaraddon.ai.tac.HeliDriver.pilot(s.shipId);
+        String live=com.yourname.radaraddon.ai.AiInfoName.of(old);
+        if(pilot==null || !pilot.rebuilding() || live==null ||
+                !(live.equalsIgnoreCase(s.key.substring(8)) || live.equalsIgnoreCase("rsAGM") && s.key.equals("default:rseji-AGM")))return;
+        long[] fresh=new long[1];
+        if(AirSupportSpawn.spawn(l,s.key,pos,s.team,fresh)!=null)return;
+        long previous=s.shipId;
+        if(!TaovAiBridge.purge(l,previous)){TaovAiBridge.purge(l,fresh[0]);return;}
+        SupportDrivers.end(l,s.driver,previous,"整备换机");
+        AirSupportHulls.remove(previous);
+        IffRegistry.setTransient(l,previous,0);
+        s.shipId=fresh[0];s.replacementTick=now;s.state=AirSupportSortie.SPAWNING;
+        SupportDrivers.reserve(s.driver,s.shipId);
+        AirSupportHulls.add(s.shipId);
+        IffRegistry.setTransient(l,s.shipId,s.iff);
+    }
+
     public static boolean park(ServerLevel l, UUID owner, UUID unit, Vec3 pad) {
         var s = unit(l, owner, unit);
         if (pad == null || !clearOfCrew(l, s)) return false;
+        if(s.gunship()){
+            var pilot=com.yourname.radaraddon.ai.tac.HeliDriver.pilot(s.shipId);
+            if(pilot==null || !pilot.parked())return false;
+        }
         Vec3 at = VsPhysics.worldPos(VsPhysics.shipById(l,s.shipId));
         if (at == null || !(at.distanceToSqr(pad) <= 24*24)) return false;
         end(l.getServer(),s,"驻留入库",0);
@@ -407,14 +445,21 @@ public final class AirSupportOps {
                 if (no == null) {
                     s.state = AirSupportSortie.LOITER;
                     mark(s, 1, now);
-                    if(s.shuttleTarget!=null){
+                    if(s.rebuildAt!=null){
+                        var pilot=com.yourname.radaraddon.ai.tac.HeliDriver.pilot(s.shipId);
+                        if(pilot!=null){
+                            if(s.rebuildPark)pilot.parkAt(s.rebuildAt);
+                            else pilot.returnTo(s.rebuildAt,s.rebuildHold);
+                        }
+                        s.rebuildAt=null;
+                    }else if(s.shuttleTarget!=null){
                         var caller=server.getPlayerList().getPlayer(s.owner);
                         Vec3 target=s.shuttleTarget;
                         s.shuttleTarget=null;
                         if(caller!=null && caller.serverLevel()==l)
                             tell(server,s.owner,com.yourname.radaraddon.campaign.AirTaxi.land(caller,target.x,target.z,s.shuttleGroups));
                     }else tell(server, s.owner, "§a队友机 " + s.label() + " 就位，开始盘旋");
-                } else if (now - s.startTick > ACK_TICKS) {
+                } else if (now - Math.max(s.startTick,s.replacementTick) > ACK_TICKS) {
                     end(server, s, "没能接管：" + no, s.cost);
                 }
                 continue;
@@ -425,6 +470,7 @@ public final class AirSupportOps {
                 end(server, s, s.state == AirSupportSortie.RTB ? "返航途中失去联系" : "队友机被击落或被收回", 0);
                 continue;
             }
+            if(s.rebuildAt!=null && pos!=null){repair(l,s,ship,pos,now);continue;}
             g.pvp = pvp;
             g.exclude = hulls;
             g.zones = zones(l, s.iff);

@@ -77,6 +77,27 @@ public final class DsBundledAiSchematics {
 		int skip = 0;
 		for (String file : files()) {
 			CompoundTag root = readBundled(file);
+            // Preserve legacy keys and per-sortie AI_INFO. Decode a fresh copy of one fuselage.
+            if (root != null && file.startsWith("default-rseji")) {
+                CompoundTag base = readBundled("default-rseji.nbt");
+                if (base != null) {
+                    CompoundTag body = base.getCompound("schematicsContent");
+                    CompoundTag palette = body.getCompound("offset_palette");
+                    for (String id : palette.getAllKeys()) {
+                        CompoundTag slot = palette.getCompound(id);
+                        if (!"radaraddon:agm_missile_4rack".equals(slot.getString("Name"))) continue;
+                        slot.putString("Name","radaraddon:weapon_hardpoint_placeholder");
+                        slot.getCompound("Properties").putString("type","primary");
+                        slot.getCompound("Properties").putString("mount","up");
+                        CompoundTag blocks = body.getCompound("block_data");
+                        for (String k : blocks.getAllKeys()) {
+                            CompoundTag b = blocks.getCompound(k);
+                            if (id.equals(Integer.toString(b.getInt("paletteId")))) b.putInt("extraDataId",-1);
+                        }
+                    }
+                    root.put("schematicsContent",body);
+                }
+            }
 			if (root == null || !root.contains("schematicsKey", 10) || !root.contains("schematicsContent", 10)) {
 				RadarAddonMod.LOGGER.warn("[radaraddon] bundled AI schematic missing: {}", file);
 				continue;

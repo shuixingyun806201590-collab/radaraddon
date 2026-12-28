@@ -27,7 +27,15 @@ public final class OpticalSeekerAdapter {
         // Only a dual-mode release records both the selected source and its cooperation group.
         if (gps && (c.laserSourceId() == null || !n.contains(LaserSpotGuidance.NBT_LASER_GROUP))) return c.aim();
         boolean laser = gps || c.mode() == WeaponSeekerMode.LASER;
-        int period = OpticalTuning.SEEKER_OBSERVATION_TICKS;
+        boolean heliLaser=laser && n.getBoolean("heli_laser");
+        if(heliLaser) {
+            if(n.getBoolean("heli_coast"))return null;
+            long last=n.contains("heli_lit")?n.getLong("heli_lit"):c.observedTick();
+            if(now-last>50){n.putBoolean("heli_coast",true);return null;}
+            var spot=OpticalLaserSources.get(level,c.laserSourceId(),c.laserCode());
+            if(spot==null || now-spot.tick()>1)return null;
+        }
+        int period = heliLaser?1:OpticalTuning.SEEKER_OBSERVATION_TICKS;
         if (s.checkedTick == Long.MIN_VALUE || now != s.checkedTick
                 && Math.floorMod(now, period) == Math.floorMod(e.getUUID().hashCode(), period)) {
             OpticalTargetRef ref = s.anchor;
@@ -71,6 +79,11 @@ public final class OpticalSeekerAdapter {
                     }
                 }
             }
+        }
+        if(heliLaser) {
+            if(!s.captured || s.observedTick!=now)return null;
+            n.putLong("heli_lit",now);
+            return s.point;
         }
         if (gps && !n.getBoolean(LaserSpotGuidance.NBT_FROM_POD)) return c.aim();
         if (gps && !s.captured) return null; // Reloaded laser mission has no fresh observation yet.
