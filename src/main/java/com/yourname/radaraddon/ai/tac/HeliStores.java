@@ -14,6 +14,49 @@ final class HeliStores {
     int gun=300, cursor, missing;
     ServerLevel yard;
     boolean initialized;
+    private BlockPos ledger;
+    private static final String KEY="radaraddon_heli_stores_v1";
+
+    // Preserve an existing AI hull's expenditure when a campaign lease is temporarily released.
+    // Ship identity and the actual rack state must still agree. Never place blocks from stored positions.
+    void save(long sid){
+        if(!initialized || ledger==null || !yard.isLoaded(ledger) || VsPhysics.shipId(VsPhysics.shipAt(yard,ledger))!=sid)return;
+        var be=yard.getExistingBlockEntity(ledger);
+        if(!(be instanceof com.yourname.radaraddon.rotor.HeliRotorBlockEntity))return;
+        var tag=new net.minecraft.nbt.CompoundTag();
+        tag.putLong("id",sid);tag.putInt("gun",gun);
+        var list=new net.minecraft.nbt.ListTag();
+        for(var r:racks){
+            var t=new net.minecraft.nbt.CompoundTag();
+            t.putLong("pos",r.pos.asLong());t.putInt("type",r.type);t.putInt("left",r.left);
+            t.putInt("side",r.side);t.putInt("dir",r.facing.get3DDataValue());
+            t.putString("block",r.state.getBlock().getDescriptionId());
+            list.add(t);
+        }
+        tag.put("racks",list);
+        be.getPersistentData().put(KEY,tag);be.setChanged();
+    }
+    private void restore(long sid){
+        if(ledger==null || !racks.isEmpty())return;
+        var be=yard.getExistingBlockEntity(ledger);
+        if(be==null)return;
+        var tag=be.getPersistentData().getCompound(KEY);
+        if(tag.getLong("id")!=sid)return;
+        gun=Math.max(0,Math.min(300,tag.getInt("gun")));
+        var list=tag.getList("racks",10);
+        for(int i=0;i<Math.min(32,list.size());i++){
+            var t=list.getCompound(i);
+            var pos=BlockPos.of(t.getLong("pos"));
+            if(!yard.isLoaded(pos) || VsPhysics.shipId(VsPhysics.shipAt(yard,pos))!=sid)continue;
+            var state=yard.getBlockState(pos);
+            if(state.isAir() || !state.getBlock().getDescriptionId().equals(t.getString("block")))continue;
+            var dir=Direction.from3DDataValue(t.getInt("dir"));
+            if(dir.getAxis().isVertical())continue;
+            var rack=new HeliRack(pos,t.getInt("type"),dir,t.getInt("side"));
+            rack.left=Math.min(rack.capacity,Math.max(0,t.getInt("left")));
+            rack.state=state;racks.add(rack);
+        }
+    }
     double mass;
     final Map<String,Integer> destroyed=new HashMap<>();
     private void lost(HeliRack r){
@@ -36,6 +79,8 @@ final class HeliStores {
             if(yard.getChunkSource().getChunkNow(x,z)==null)return;
         for(var pos:BlockPos.betweenClosed(min,max)){
             var state=yard.getBlockState(pos);
+            if(ledger==null && state.getBlock() instanceof com.yourname.radaraddon.rotor.HeliRotorBlock
+                    && VsPhysics.shipId(VsPhysics.shipAt(yard,pos))==sid)ledger=pos.immutable();
             boolean slot=state.is(RadarAddonMod.HELI_SLOT.get());
             // Previously cached copies of the bundled blueprint still contain two legacy racks.
             if(!slot && !state.is(com.yourname.radaraddon.bread.init.MianbaosModernwarfareModBlocks.AGM_MISSILE_4RACK.get()))continue;
@@ -53,6 +98,7 @@ final class HeliStores {
             if(rack.show(yard,rack.capacity))racks.add(rack);
             if(racks.size()>=32)break;
         }
+        restore(sid);
         mass=VsPhysics.mass(ship);
         initialized=true;
     }

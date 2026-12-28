@@ -1,0 +1,45 @@
+package com.yourname.radaraddon.ai.tac;
+
+public final class TriggerChecks {
+    static int checks;
+    static void check(boolean ok,String why){
+        checks++;
+        if(!ok)throw new AssertionError(why);
+    }
+    public static void main(String[] args){
+        for(int delay:new int[]{8,20,40,24,30}){
+            var t=new HeliTrigger(delay,delay==40?80:1);
+            for(int i=0;i<delay;i++)check(!t.track(i,true,false),"early release");
+            check(!t.track(delay,true,true) && t.ready,"hold with lock");
+            check(t.track(delay+1,true,false),"release without reacquiring");
+            check(t.track(delay+2,true,false) && t.next==0,"failed launch must not commit");
+            t.reset();
+            check(!t.ready && !t.track(delay+3,true,false),"reset loss");
+        }
+        var wave=new HeliTrigger(40,80);
+        int count=0;
+        for(int i=0;i<=280;i++){
+            if(!wave.track(i,true,false))continue;
+            check(i==40+80*count,"spacing");
+            wave.fired(i,4,false);count++;
+        }
+        check(count==4 && wave.burst==0,"four racks per wave");
+        var broken=new HeliTrigger(40,80);
+        broken.track(0,true,false);broken.fired(40,4,false);
+        broken.track(115,false,false);
+        for(int i=116;i<166;i++)check(!broken.track(i,true,false),"full interrupted lock");
+        check(broken.track(166,true,false),"reacquire");
+        check(!HeliRules.expired(95,145) && HeliRules.expired(95,146),"2.5 s window");
+        check(HeliRules.SERVICE_TICKS==3600 && HeliRules.remaining(3700,100)==180,"service");
+        check(HeliRules.remaining(3700,1020)==134 && HeliRules.remaining(3700,3699)==1
+                && HeliRules.remaining(3700,3700)==0,"countdown");
+        check(HeliRules.enRoute(0,530,false,false,false),"lateral target");
+        check(!HeliRules.enRoute(-90,530,false,false,false),"do not turn back");
+        check(!HeliRules.enRoute(10,890,false,false,false) && HeliRules.enRoute(10,890,false,true,false),"fallback range");
+        check(HeliRules.rank(true,false,false,false,true,true,true)==0,"airborne priority");
+        check(HeliRules.rank(false,false,false,false,false,true,false)<HeliRules.rank(false,true,false,false,false,true,false),"armor first");
+        check(HeliRules.rank(false,true,false,true,false,false,true)<HeliRules.rank(false,true,false,false,false,false,true),"rocket clusters");
+        check(HeliRules.rank(false,true,false,false,false,false,false)<HeliRules.rank(false,false,true,false,false,false,false),"gun fallback");
+        System.out.println("HeliTrigger/HeliRules checks="+checks+" passed");
+    }
+}
