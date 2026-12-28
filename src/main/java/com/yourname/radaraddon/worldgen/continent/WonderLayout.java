@@ -133,6 +133,17 @@ public final class WonderLayout {
             if(!progress)break;
         }
     }
+    /** Inclusive tile bounds, including the mesh's shared edge samples. No site list or per-point work. */
+    boolean intersects(int x0,int z0,int x1,int z1){
+        int firstX=max(0,floorDiv(x0,CELL)-minX), lastX=min(nx-1,floorDiv(x1,CELL)-minX);
+        int firstZ=max(0,floorDiv(z0,CELL)-minZ), lastZ=min(nz-1,floorDiv(z1,CELL)-minZ);
+        for(int j=firstZ;j<=lastZ;j++)for(int i=firstX;i<=lastX;i++){
+            WonderSite s=cells[j*nx+i];
+            if(s!=null && s.x()+s.radius()>=x0 && s.x()-s.radius()<=x1
+                    && s.z()+s.radius()>=z0 && s.z()-s.radius()<=z1)return true;
+        }
+        return false;
+    }
     WonderSite at(int x,int z,int pad){
         int ix=floorDiv(x,CELL)-minX,iz=floorDiv(z,CELL)-minZ;
         if(ix<0||ix>=nx||iz<0||iz>=nz)return null;

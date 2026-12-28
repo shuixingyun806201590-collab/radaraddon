@@ -44,7 +44,8 @@ public final class DhGroundTile {
 	/**
 	 * FAR-MESH truth (Fable 11-24): per colour sample what the loaded world has on top there, read by the server on its own
 	 * thread ({@link DhGroundTruth}): 0 none (the rules' colour), TRUTH_LEAVES woods (the biome's leaves), else TRUTH_RGB | the
-	 * top block's map colour. Null: none of the tile's samples. Only with colours.
+	 * top block's map colour. Before observations, a generated tile may carry deterministic wonder RGB here.
+	 * Null: none of the tile's samples. Only with colours.
 	 */
 	public final int[] truth;
 	/**
@@ -130,6 +131,13 @@ public final class DhGroundTile {
 	/** This tile with `truth` (the same arrays otherwise: tiles are not changed once made). */
 	public DhGroundTile withTruth(int[] truth) {
 		return new DhGroundTile(tier, tx, tz, sea, floor, heights, biomes, palette, colours, truth, corners, cornerFrom, heightFrom, cornerWater, fine, heightWater);
+	}
+
+	/** Called on the original generated tile. Never feed predictions into the observation cache. */
+	DhGroundTile withObservations(int[] observed) {
+		int[] merged = observed.clone();
+		if (truth != null) for (int i = 0; i < merged.length; i++) if (merged[i] == 0) merged[i] = truth[i];
+		return withTruth(merged);
 	}
 
 	/** This tile with its samples (and their sources and water) replaced (DhGroundTruthApply). */
