@@ -4,6 +4,8 @@
 
 ## 活跃任务
 
+- **rivers · [V9 外海](docs/ai/tasks/2026-12-28-ocean.md)**　feature-ocean-1228@3c297ec7b3af 基于实装 6fb1e57da86a。新世界海床 -59 与含水层，ocean09c 实测 512 列无熔岩，双瓦片 162 角一致。已交 guard-50 合流，未独立部署。
+
 - **guard-50 · [海上 FOB、电台库存与极速测试](docs/ai/tasks/2026-12-28-sea-support.md)**　integrate-flow-1228 接 [前期合流](docs/ai/tasks/2026-12-28-flow1228.md) c4aab271e665。含登陆 5cc8c42aea73、队包 db0b058b8270、空支 3c0ecd94fc81，radionet 23。主线统一验证与部署。
 - 1228 各组保留 [后勤](docs/ai/tasks/2026-12-28-logistics.md)、[观瞄](docs/ai/tasks/2026-12-28-optics.md)、[武直 RTS](docs/ai/tasks/2026-12-28-heli-rts.md)、[v6 壳](docs/ai/tasks/2026-12-28-far-shell.md)、[工厂](docs/ai/tasks/2026-12-28-factory07.md)。已合武直 8fe16af010f6、观瞄 be4a1e53、远景 5f6300ac3032、驻防 5b184454、后勤 247b927e。另轮 OKB-07 工厂界面沿本次合流接续。
 
