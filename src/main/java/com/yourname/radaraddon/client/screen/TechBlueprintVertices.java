@@ -22,8 +22,23 @@ final class TechBlueprintVertices implements VertexConsumer {
         FleetVisual model = switch (item) {
             case "ww2_contact_mine" -> FleetVisual.CONTACT_MINE;
             case "p15_termit" -> FleetVisual.TERMIT;
+            case "kh38mt" -> FleetVisual.KH38MT;
+            case "spike_nlos" -> FleetVisual.SPIKE;
             case "rgm84_harpoon" -> FleetVisual.HARPOON;
-            case "mk41_essm_vls" -> FleetVisual.MK41_EIGHT;
+            case "mk62_quickstrike" -> FleetVisual.MK62;
+            case "mine_rail_release" -> FleetVisual.MINE_RAIL_RELEASE;
+            case "mine_rail_extension" -> FleetVisual.MINE_RAIL_EXTENSION;
+            case "mine_rail_rear" -> FleetVisual.MINE_RAIL_REAR;
+            case "mk41_essm_cell","mk41_sm6_cell" -> FleetVisual.MK41_SINGLE;
+            case "mk41_essm_vls","mk41_sm6_vls" -> FleetVisual.MK41_EIGHT;
+            case "sm6_canister" -> FleetVisual.SM6_TUBE;
+            case "spike_nlos_box" -> FleetVisual.SPIKE_BOX;
+            case "spike_nlos_twin" -> FleetVisual.SPIKE_TWIN;
+            case "p800_canister" -> FleetVisual.ONIKS_TUBE;
+            case "p800_twin_launcher" -> FleetVisual.ONIKS_TWIN;
+            case "3s14_vls" -> FleetVisual.VLS;
+            case "p15_rack" -> FleetVisual.TERMIT_RACK;
+            case "p15_launcher" -> FleetVisual.TERMIT_BOX;
             case "p800_oniks" -> FleetVisual.ONIKS;
             case "aim54c" -> FleetVisual.AIM54;
             case "kh58" -> FleetVisual.KH58;
@@ -38,10 +53,23 @@ final class TechBlueprintVertices implements VertexConsumer {
         if (model == null) return null;
         var output = new TechBlueprintVertices();
         var pose = new PoseStack();
-        if (model == FleetVisual.CONTACT_MINE) pose.mulPose(Axis.XP.rotationDegrees(180));
-        else if (model != FleetVisual.MK41_EIGHT) pose.mulPose(Axis.XP.rotationDegrees(-90));
+        switch (model) {
+            case MK41_EIGHT,MK41_SINGLE -> { }
+            case CONTACT_MINE,MINE_RAIL_RELEASE,MINE_RAIL_EXTENSION,MINE_RAIL_REAR,
+                 SPIKE_BOX,SPIKE_TWIN,TERMIT_RACK,TERMIT_BOX,ONIKS_TWIN,ONIKS_TUBE,VLS,SM6_TUBE ->
+                    pose.mulPose(Axis.XP.rotationDegrees(180));
+            default -> pose.mulPose(Axis.XP.rotationDegrees(-90));
+        }
         mc.getEntityModels().bakeLayer(model.layer).render(pose,output,0,0);
         return output.draft.faces() > 0 ? output.draft : null;
+    }
+
+    static TechProjection infantry(Minecraft mc) {
+        var output = new TechBlueprintVertices();
+        var pose = new PoseStack();
+        pose.mulPose(Axis.XP.rotationDegrees(180));
+        mc.getEntityModels().bakeLayer(net.minecraft.client.model.geom.ModelLayers.PLAYER).render(pose,output,0,0);
+        return output.draft;
     }
 
     static TechProjection mesh(Resource[] files) throws IOException {

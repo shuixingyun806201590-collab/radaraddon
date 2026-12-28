@@ -46,7 +46,7 @@ final class TechBlueprintAtlas {
     private static TechBlueprintAtlas last;
 
     private final String key;
-    private CompletableFuture<TechProjection> task;
+    private CompletableFuture<NativeImage> task;
     String source = "", product = "";
     boolean concept, fallback, nuclear;
     TechProjection drawing;
@@ -54,7 +54,7 @@ final class TechBlueprintAtlas {
 
     private TechBlueprintAtlas(String key) { this.key = key; }
 
-    static TechBlueprintAtlas get(TechSnapshot.NodeView n) {
+    private static Minecraft prepare() {
         Minecraft mc = Minecraft.getInstance();
         BakedModel missing = mc.getModelManager().getMissingModel();
         if (generation != missing) {
@@ -62,18 +62,25 @@ final class TechBlueprintAtlas {
             CACHE.clear();
             generation = missing;
             lastNode = null;
+            if (pending!=null) pending.task.thenAccept(NativeImage::close);
             last = pending = null;
         }
-        if (n == lastNode && last != null) return last;
         if (pending != null && pending.task.isDone()) {
             pending.upload(mc);
             CACHE.put(pending.key, pending);
             pending = null;
             if (CACHE.size() > 5) {
                 var oldest = CACHE.remove(CACHE.keySet().iterator().next());
+                if (last==oldest) { lastNode=null; last=null; }
                 mc.getTextureManager().release(oldest.texture);
             }
         }
+        return mc;
+    }
+
+    static TechBlueprintAtlas get(TechSnapshot.NodeView n) {
+        Minecraft mc=prepare();
+        if (n==lastNode && last!=null) return last;
         var recipes = TechCatalog.recipesForTech(n.id);
         String key = n.id+"|"+n.iconId+"|"+recipes.hashCode();
         var hit = CACHE.get(key);
@@ -143,32 +150,7 @@ final class TechBlueprintAtlas {
                         simpleProduct = entry.product;
                     }
                     if (!"radaraddon".equals(item.getNamespace())) continue;
-                    var fleet = TechBlueprintVertices.fleet(mc,entry.source);
-                    if (fleet != null) {
-                        entry.schedule(fleet);
-                        break;
-                    }
-                    boolean radar = RADARS.contains(entry.source);
-                    if (entry.source.equals("searam")) {
-                        var resources = mc.getResourceManager();
-                        var base = resources.getResource(new ResourceLocation("radaraddon","sam_models/searam_base.json"));
-                        var yaw = resources.getResource(new ResourceLocation("radaraddon","sam_models/searam_yaw.json"));
-                        var pitch = resources.getResource(new ResourceLocation("radaraddon","sam_models/searam_pitch.json"));
-                        if (base.isPresent() && yaw.isPresent() && pitch.isPresent()) {
-                            entry.schedule(null,base.get(),yaw.get(),pitch.get());
-                            break;
-                        }
-                    }
-                    if (radar || entry.source.equals("fab9000_umpk") || entry.source.equals("kh32")) {
-                        String path = radar ? "models/meshes/"+entry.source+".bbmodel"
-                                : "sam_models/"+entry.source+".json";
-                        var file = new ResourceLocation("radaraddon",path);
-                        var resource = mc.getResourceManager().getResource(file);
-                        if (resource.isPresent()) {
-                            entry.schedule(null,resource.get());
-                            break;
-                        }
-                    }
+                    if (entry.special(mc)) break;
                 } catch (RuntimeException e) {
                     RadarAddonMod.LOGGER.warn("[OKB-07] Cannot sample {} for {}",item,n.id,e);
                 }
@@ -180,6 +162,71 @@ final class TechBlueprintAtlas {
             }
         }
         pending = entry;
+        return null;
+    }
+
+    private boolean special(Minecraft mc) {
+        var fleet = TechBlueprintVertices.fleet(mc,source);
+        if (fleet != null) {
+            schedule(fleet);
+            return true;
+        }
+        boolean radar = RADARS.contains(source);
+        if (source.equals("searam")) {
+            var resources = mc.getResourceManager();
+            var base = resources.getResource(new ResourceLocation("radaraddon","sam_models/searam_base.json"));
+            var yaw = resources.getResource(new ResourceLocation("radaraddon","sam_models/searam_yaw.json"));
+            var pitch = resources.getResource(new ResourceLocation("radaraddon","sam_models/searam_pitch.json"));
+            if (base.isPresent() && yaw.isPresent() && pitch.isPresent()) {
+                schedule(null,base.get(),yaw.get(),pitch.get());
+                return true;
+            }
+        }
+        String path = radar ? "models/meshes/"+source+".bbmodel" : "sam_models/"+source+".json";
+        var resource = mc.getResourceManager().getResource(new ResourceLocation("radaraddon",path));
+        if (resource.isEmpty()) return false;
+        schedule(null,resource.get());
+        return true;
+    }
+
+    // Product cache keys never include ticks, stack size, hover position, labels or player identity.
+    static TechBlueprintAtlas product(String subject) {
+        Minecraft mc=prepare();
+        String key="product|"+subject;
+        var hit=CACHE.get(key);
+        if (hit!=null || pending!=null) return hit;
+        var entry=new TechBlueprintAtlas(key);
+        entry.source=subject;
+        try {
+            if (subject.startsWith("unit/")) {
+                String unit=subject.substring(5);
+                if (unit.equals("infantry")) entry.schedule(TechBlueprintVertices.infantry(mc));
+                else entry.geometry(()->TechBlueprintAssembly.vehicle(unit));
+            } else if (subject.startsWith("site/")) {
+                String[] parts=subject.split("/");
+                int site=Integer.parseInt(parts[1]);
+                int x=Integer.parseInt(parts[2]), z=Integer.parseInt(parts[3]), y=Integer.parseInt(parts[4]);
+                TechProjection gear=switch(site) {
+                    case 1 -> capture(mc,new ResourceLocation("radaraddon","industrial_materials"));
+                    case 3 -> capture(mc,new ResourceLocation("radaraddon","barracks_core"));
+                    default -> null;
+                };
+                entry.geometry(()->TechBlueprintAssembly.site(site,x,z,y,gear));
+            } else {
+                ResourceLocation id=ResourceLocation.tryParse(subject);
+                if (id!=null && ForgeRegistries.ITEMS.containsKey(id)) {
+                    entry.source=id.getPath();
+                    entry.nuclear=NUCLEAR.contains(subject);
+                    var model=capture(mc,id);
+                    if (model!=null && model.faces()>6) entry.schedule(model);
+                    else if (!"radaraddon".equals(id.getNamespace()) || !entry.special(mc)) entry.schedule(model);
+                }
+            }
+        } catch (RuntimeException e) {
+            RadarAddonMod.LOGGER.warn("[OKB-07] Cannot sample production model {}",subject,e);
+        }
+        if (entry.task==null) entry.schedule(null);
+        pending=entry;
         return null;
     }
 
@@ -219,19 +266,30 @@ final class TechBlueprintAtlas {
     }
 
     private void schedule(TechProjection model, Resource... files) {
+        if (concept && files.length>0 && files[0]!=null) {
+            geometry(()->readConcept(files[0]));
+            return;
+        }
+        geometry(()->{
+            if (model!=null || files.length==0 || files[0]==null) return model;
+            if (RADARS.contains(source)) return readRadar(files[0]);
+            return TechBlueprintVertices.mesh(files);
+        });
+    }
+
+    private void geometry(java.util.concurrent.Callable<TechProjection> sourceModel) {
         task = CompletableFuture.supplyAsync(() -> {
             try {
-                if (model != null) return model.draw(nuclear);
-                if (files.length>0 && files[0] != null) {
-                    if (concept) return readConcept(files[0]);
-                    if (RADARS.contains(source)) return readRadar(files[0]).draw(nuclear);
-                    return TechBlueprintVertices.mesh(files).draw(nuclear);
-                }
-            } catch (IOException | RuntimeException e) {
+                var model=sourceModel.call();
+                if (model!=null) drawing=model.pixels==null ? model.draw(nuclear) : model;
+            } catch (Exception e) {
                 RadarAddonMod.LOGGER.warn("[OKB-07] Cannot project {}, drawing reference frame", source, e);
             }
-            fallback = true;
-            return TechProjection.frame().draw(nuclear);
+            if (drawing==null) {
+                fallback=true;
+                drawing=TechProjection.frame().draw(nuclear);
+            }
+            return pixels(drawing);
         }, Util.backgroundExecutor());
     }
 
@@ -276,9 +334,8 @@ final class TechBlueprintAtlas {
         }
     }
 
-    private void upload(Minecraft mc) {
-        drawing = task.join();
-        task = null;
+    // Convert all 655,360 texels off the render thread; GL upload still belongs to Minecraft.
+    private static NativeImage pixels(TechProjection drawing) {
         int width = TechProjection.WIDTH, height = TechProjection.HEIGHT;
         var image = new NativeImage(width,height,false);
         for (int y=0; y<height; y++) for (int x=0; x<width; x++) {
@@ -286,6 +343,12 @@ final class TechBlueprintAtlas {
             image.setPixelRGBA(x,y,(argb&0xff00ff00) | (argb>>16&255) | ((argb&255)<<16));
         }
         drawing.pixels = null;
+        return image;
+    }
+
+    private void upload(Minecraft mc) {
+        var image=task.join();
+        task=null;
         ShaderPipelineCompat.aroundTextureUpload(() -> {
             var dynamic = new DynamicTexture(image);
             dynamic.setFilter(true,false);

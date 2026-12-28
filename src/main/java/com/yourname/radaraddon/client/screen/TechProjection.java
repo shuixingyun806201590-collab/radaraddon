@@ -49,6 +49,26 @@ final class TechProjection {
         quad(new float[]{x1,y0,z0, x1,y1,z0, x1,y1,z1, x1,y0,z1});
     }
 
+    // Place an unprojected model within a drawing envelope. No scaling of a rasterized view.
+    void place(TechProjection model,float x,float y,float z,float width,float height,float depth) {
+        if (model == null || model.count == 0 || model.points == null) return;
+        float dx=model.high[0]-model.low[0], dy=model.high[1]-model.low[1], dz=model.high[2]-model.low[2];
+        boolean turn=(dx<dz)!=(width<depth);
+        float scale=Math.min(Math.min(width/Math.max(.01f,turn?dz:dx),depth/Math.max(.01f,turn?dx:dz)),
+                height/Math.max(.01f,dy));
+        float[] face=new float[12];
+        for(int start=0;start<model.count;start+=12) {
+            for(int j=0;j<12;j+=3) {
+                float a=model.points[start+j]-model.low[0]-dx/2;
+                float b=model.points[start+j+2]-model.low[2]-dz/2;
+                face[j]=x+(turn?b:a)*scale;
+                face[j+1]=y+(model.points[start+j+1]-model.low[1])*scale;
+                face[j+2]=z+(turn?-a:b)*scale;
+            }
+            quad(face);
+        }
+    }
+
     // Missing assets still have a measured drawing board, explicitly labelled as a schematic.
     static TechProjection frame() {
         TechProjection p = new TechProjection();
