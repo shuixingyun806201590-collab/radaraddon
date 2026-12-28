@@ -113,6 +113,21 @@ public static void main(String[] args)throws Exception{
  t.push(30,0,0,true,6,6);ok(!t.joined[t.prev(0)],"restart never bridges");
  t.push(1000,0,0,true,8,8);ok(!t.joined[t.prev(0)],"teleport never bridges");
  t.push(1001,0,0,true,30,30);ok(!t.joined[t.prev(0)],"packet gap never bridges");
+ // Every five 2-tick samples, a stalled renderer gets a larger world-time correction.
+ var slow=new MissileFarTrailTrack(UUID.randomUUID());long clock=0;
+ for(int i=0;i<21;i++){
+  clock+=i>0&&i%5==0?22:2;
+  slow.push(i*36,Math.sin(i*.3)*5,0,true,clock,clock);
+  ok(i==0||slow.joined[slow.prev(0)],"low FPS clock correction does not cut out an entire span");
+ }
+ slow.push(19*36,0,0,true,clock+22,clock+22);
+ ok(!slow.joined[slow.prev(0)],"clock correction cannot join a reversal");
+ var stale=new MissileFarTrailTrack(UUID.randomUUID());
+ stale.push(0,0,0,true,0,0);stale.push(12,0,0,true,2,2);stale.push(24,0,0,true,90,90);
+ ok(!stale.joined[stale.prev(0)],"stale run remains disconnected");
+ var jump=new MissileFarTrailTrack(UUID.randomUUID());
+ jump.push(0,0,0,true,0,0);jump.push(12,0,0,true,2,2);jump.push(92,0,0,true,24,24);
+ ok(!jump.joined[jump.prev(0)],"large position jump cannot bridge a clock correction");
  var longTrail=new MissileFarTrailTrack(UUID.randomUUID());for(int tick=0;tick<=2000;tick+=2){longTrail.push(tick,0,0,true,tick,tick);if(tick%20==0)longTrail.compact(tick);}
  ok(longTrail.count<=MissileFarTrailTrack.CAP,"history capacity");ok(2000-longTrail.time[longTrail.prev(longTrail.count-1)]>=120,"visible wake survives wrapping");
  ok(!longTrail.expired(2120)&&longTrail.expired(2125),"expiry follows last smoke");
