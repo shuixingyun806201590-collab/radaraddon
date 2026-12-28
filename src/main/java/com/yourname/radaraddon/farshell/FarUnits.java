@@ -14,7 +14,7 @@ import org.joml.Quaternionfc;
 public final class FarUnits {
     public static final int SILENT=1, STOPPED=2, DESTROYED=4;
     static FarDamageSink damage;
-    static Provider provider;
+    static FarUnitProvider provider;
     private FarUnits(){}
     public static void onDamage(FarDamageSink sink){damage=sink;}
     public static void define(ServerLevel level,String name,Map<BlockPos,BlockState> cells){
@@ -34,10 +34,5 @@ public final class FarUnits {
     }
     public static int disabled(ServerLevel level,long id){return provider==null?0:provider.disabled(level,id);}
     public static void remove(ServerLevel level,long id){if(provider!=null)provider.remove(level,id);}
-    interface Provider {
-        void define(ServerLevel level,String name,Map<BlockPos,BlockState> cells);
-        long update(ServerLevel l,long id,String name,Vec3 center,Quaternionfc q,Vec3 v,float hp,int entity,String type);
-        int disabled(ServerLevel l,long id);
-        void remove(ServerLevel l,long id);
-    }
+
 }

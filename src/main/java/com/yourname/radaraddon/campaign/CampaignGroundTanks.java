@@ -129,6 +129,12 @@ public final class CampaignGroundTanks {
 	static final String WRECK_LAID = "gv_wreck";
 	static final int PILOTS = 16;
 	static final GroundCampRules RULES = new GroundCampRules();
+    static {
+        RULES.liveNear=220;
+        RULES.liveFar=Math.nextDown(280.0);
+        RULES.farHoldTicks=0;
+        RULES.keepAfterHitTicks=0;
+    }
 	private static final Map<UUID, CampaignGroundTank> TANKS = new HashMap<>();
 	private static final Map<Long, CampaignGroundPlatoon> PLATOONS = new HashMap<>();
 	private static final Map<Integer, GroundRoadNet> ROADS = new HashMap<>();
@@ -388,8 +394,10 @@ public final class CampaignGroundTanks {
 		// decisions
 		List<CampaignGroundPlatoon> ps = new ArrayList<>(PLATOONS.values());
 		int n = ps.size(), liveCount = 0;
-		double[] px = new double[n], pz = new double[n];
-		int[] members = new int[n];
+        // Include aircraft height and protect the nearest member, not the platoon centroid.
+        double[] closest=new double[n];
+        java.util.Arrays.fill(closest,Double.POSITIVE_INFINITY);
+        int[] members = new int[n];
 		boolean[] live = new boolean[n], busy = new boolean[n], fighting = new boolean[n];
 		long[] lastHit = new long[n], farSince = new long[n], retryAt = new long[n];
 		for (int i = 0; i < n; i++) {
@@ -399,34 +407,20 @@ public final class CampaignGroundTanks {
 			lastHit[i] = p.lastHit;
 			farSince[i] = p.farSince;
 			retryAt[i] = p.retryAt;
-			double sx = 0, sz = 0;
-			int k = 0;
 			for (CampaignGroundTank rt : p.members) {
 				CampaignUnit u = d.units.get(rt.unit);
 				if (u == null) continue;
-				if (rt.build != null || u.live() && rt.tac == null && !rt.stalker || pendingMigration(d, u)) busy[i] = true;
-				if (rt.tac != null && rt.tac.fighting()) fighting[i] = true;
+				closest[i]=Math.min(closest[i],CampaignConvoys.distance(l,u.pos));
+                if (rt.build != null || u.live() && rt.tac == null && !rt.stalker || pendingMigration(d, u)) busy[i] = true;
+				if (rt.stalker && rt.tac != null && rt.tac.fighting()) fighting[i] = true;
                 if (rt.stalker && airborneOrLocking(rt.shipId)) busy[i]=true;
 				if (rt.build != null || u.live()) liveCount++;
-				if (k == 0 || p.real) {
-					sx += u.pos.x;
-					sz += u.pos.z;
-					k++;
-				}
 			}
-			px[i] = k == 0 ? p.homeX : sx / k;
-			pz[i] = k == 0 ? p.homeZ : sz / k;
 			// PL-016 S5 (11-06, after a reload: defenders built on the beach by the spawn): a defenders' platoon whose town is not on the
 			// board (sectors still being cut after the reload) has no goal: it neither marches nor materializes until it is
 			if (!p.real && !held(p)) virtualMarch(l, d, p);
 		}
-		List<double[]> players = observers(l);
-		double[] plx = new double[players.size()], plz = new double[players.size()];
-		for (int i = 0; i < players.size(); i++) {
-			plx[i] = players.get(i)[0];
-			plz[i] = players.get(i)[1];
-		}
-		int[] out = GroundCampPlan.decide(RULES, d.clock, n, px, pz, members, live, busy, fighting, lastHit, farSince, retryAt, liveCount, plx, plz, plx.length);
+		int[] out = GroundCampPlan.byDistance(RULES,d.clock,n,members,live,busy,fighting,lastHit,farSince,retryAt,liveCount,closest);
 		for (int i = 0; i < n; i++) {
 			CampaignGroundPlatoon p = ps.get(i);
 			p.farSince = farSince[i];
@@ -440,7 +434,7 @@ public final class CampaignGroundTanks {
 				// near" — presence counted only players the tanks may fight. Keep it while the OP hold runs or any non-spectator player
 				// (creative included: watching, not a target) is within liveFar.
 				if (p.holdUntil > d.clock) p.why = "OP 实体化：保留 " + (p.holdUntil - d.clock) / 20 + " s";
-				else if (watcherNear(l, px[i], pz[i], RULES.liveFar)) p.why = "有玩家在看（创造 / 生存）：不回虚拟";
+				else if (closest[i] < 280) p.why = "有玩家在看（创造 / 生存）：不回虚拟";
 				else if (virtualizePlatoon(l, d, p)) p.why = "玩家远离：回虚拟";
 			}
 		}
@@ -488,34 +482,11 @@ public final class CampaignGroundTanks {
 		}
 	}
 
-	// This list drives only the platoon representation budget. A camera
-    // operator or creative observer can see a battle without being a target.
-    // Combat and siege orders retain their separate CampaignIntel.exempt checks.
-    private static List<double[]> observers(ServerLevel l) {
-		List<double[]> out = new ArrayList<>();
-		for (ServerPlayer p : l.players()) {
-			if (p == null || !p.isAlive() || p.isSpectator() || p instanceof net.minecraftforge.common.util.FakePlayer) continue;
-			Vec3 at = CampaignIntel.playerPos(p);
-			if (at != null) out.add(new double[] {at.x, at.z});
-		}
-		return out;
-	}
-
-	/** GV-11: any living, non-spectator player (creative included) within {@code range} of (x, z). */
-	private static boolean watcherNear(ServerLevel l, double x, double z, double range) {
-		for (ServerPlayer p : l.players()) {
-			if (p == null || !p.isAlive() || p.isSpectator() || p instanceof net.minecraftforge.common.util.FakePlayer) continue;
-			Vec3 at = CampaignIntel.playerPos(p);
-			if (at != null && Math.hypot(at.x - x, at.z - z) <= range) return true;
-		}
-		return false;
-	}
-
 	/** Virtual platoon: march to the node under attack, else back home; the members' positions follow the column. */
 	private static void virtualMarch(ServerLevel l, CampaignSavedData d, CampaignGroundPlatoon p) {
 		if (p.members.isEmpty()) return;
 		CampaignUnit lead = d.units.get(p.members.get(0).unit);
-		if (lead == null || p.members.get(0).immobile || HOLD_TASK.equals(lead.task)) return;
+		if (lead == null || (CampaignFarShells.flags(l,lead)&2)!=0 || p.members.get(0).immobile || HOLD_TASK.equals(lead.task)) return;
 		double gx = Double.isNaN(p.goalX) ? p.homeX : p.goalX, gz = Double.isNaN(p.goalZ) ? p.homeZ : p.goalZ;
         Vec3 shared=RegionOrders.location(l,"P"+p.key,0);
         if(shared!=null){gx=shared.x;gz=shared.z;}
@@ -530,7 +501,13 @@ public final class CampaignGroundTanks {
 			CampaignUnit u = d.units.get(rt.unit);
 			if (u == null || u.live() || rt.build != null) continue;
 			p.march.member(rt.rank, RULES, at);
-			if (Double.isFinite(at[0] + at[1])) u.pos = new Vec3(at[0], u.pos.y, at[1]);
+			if (Double.isFinite(at[0] + at[1]) && (CampaignFarShells.flags(l,u)&2)==0) {
+                u.farHeading=-Math.toDegrees(at[2]);
+                int y=CampaignRoadQuery.deckY(l,(int)Math.floor(at[0]),(int)Math.floor(at[1]));
+                Vec3 next=new Vec3(at[0],y==com.yourname.radaraddon.campaign.road.RoadDeck.NONE?u.pos.y:y+1,at[1]);
+                u.vel=next.subtract(u.pos);
+                u.pos=next;
+            }
 		}
 		if (p.march.arrived()) p.march.clear();
 		d.setDirty();
@@ -616,6 +593,7 @@ public final class CampaignGroundTanks {
 			u.shipId = sid;
 			u.representation = "LIVE";
 			u.gvTel = GroundTankSpawner.telYard(b) == null ? 0 : GroundTankSpawner.telYard(b).asLong();
+            CampaignFarShells.bind(l,u,u.gvTel);
 			u.gvBuild = 0;
 			u.hullBlocks = 100;
 			d.shipsChanged();
@@ -634,6 +612,7 @@ public final class CampaignGroundTanks {
 				if (active >= RULES.maxBuilding) return;
 				CampaignUnit u = d.units.get(rt.unit);
 				if (u == null || !GroundCampLedger.mayBuild(u.alive(), u.live(), u.shipId, rt.build != null, pendingMigration(d, u))) continue;
+                if(p.holdUntil<=d.clock&&CampaignConvoys.distance(l,u.pos)>220)continue;
                 // At most one expensive street search per tick, including
                 // misses. A cold road index must not stall other platoons.
                 if (CampaignSiegeTanks.siege(u)) {
@@ -659,21 +638,25 @@ public final class CampaignGroundTanks {
 		boolean defender = CampaignSiegeTanks.siege(u);
 		double[] seed = defender ? siegeOrigin(u) : null;   // PL-016 S5: where a defender's spot search starts
 		net.minecraft.world.level.ChunkPos cp = new net.minecraft.world.level.ChunkPos(seed != null ? BlockPos.containing(seed[0], 0, seed[1]) : BlockPos.containing(u.pos));
-		com.yourname.radaraddon.munition.terrain.AmmoChunkLeases.request(l, u.id, cp, com.yourname.radaraddon.munition.terrain.LeasePurpose.REPRESENTATION, 3);
+		if(l.getChunkSource().getChunkNow(cp.x,cp.z)==null){
+            p.retryAt=d.clock+10;return false;
+        }
 		Vec3 ground = defender ? siegeSpot(l, bp, u, rt) : spot(l, bp, u.pos.x, u.pos.z);
 		if (ground == null) {
 			if (!defender) rt.why = "附近没有能放车的平地（或区块未加载）";
-            // The lease was just requested. No attempt was made to assemble
+            // No attempt was made to assemble
             // anything. Do not compound the 10–120s assembly backoff while
             // cycling through unloaded origins or waiting for the road index.
             else p.retryAt = d.clock + 40 + Math.floorMod(rt.contact, 20);
 			return false;
 		}
 		if (!bp.stalker()) for (BlockPos c : GroundTankSpawner.footprint(bp, ground)) {
-			BlockState s = l.getBlockState(c);
+			if(!CampaignChunks.loaded(l,c))return false;
+            BlockState s = l.getBlockState(c);
 			if (s.getBlock() instanceof CampaignVehicleBlock && s.getValue(CampaignVehicleBlock.WRECK)) l.setBlock(c, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
 		}
-		GroundTankBuild b = GroundTankSpawner.request(l, model, ground, defender ? bp.localHeading() : 0.0);
+		GroundTankBuild b = GroundTankSpawner.request(l, model, ground, defender ? bp.localHeading() : u.farHeading);
+        if(b!=null)b.farContact(u.contact);
 		if (b == null) {
 			rt.why = model + " 建造队列已满或 TAOV 模板不可用";
 			return false;
@@ -1052,7 +1035,7 @@ public final class CampaignGroundTanks {
             rt.why="S50 · 机械肢自主驾驶";
             return;
         }
-        boolean driverOnly = !BLUEPRINT.equals(hullModel(u));
+        boolean driverOnly = !BLUEPRINT.equals(hullModel(u)) || (CampaignFarShells.flags(l,u)&1)!=0;
         GroundGunEntry gun = driverOnly ? null : tel == null ? GroundGunRegistry.get(sid) : GroundGunRegistry.attach(l, sid, tel, bp);
 		int id = rt.pilotId >= 0 ? rt.pilotId : allocPilot();
 		if (id < 0) {
@@ -1222,14 +1205,15 @@ public final class CampaignGroundTanks {
 				d.setDirty();
 				RadarAddonMod.LOGGER.info("[GV-11] T-72 {} track repaired by the crew: mobile again", u.contact);
 			}
-			rt.immobile = broken || HOLD_TASK.equals(u.task);
+			int disabled=CampaignFarShells.flags(l,u);
+            rt.immobile = broken || (disabled&2)!=0 || HOLD_TASK.equals(u.task);
 			rt.tac.immobile = rt.immobile;
 			rt.tac.rank = rank;
 			Vec3 shared=rank==0 ? RegionOrders.location(l,"P"+p.key,0) : null;
             rt.tac.march(rank == 0 ? (shared==null?p.goalX:shared.x) : Double.NaN,
                     rank == 0 ? (shared==null?p.goalZ:shared.z) : Double.NaN);
 			approachArmor(l, rt, gameTime, p.key, hold);
-			int nc = contacts(rt);
+			int nc = (disabled&1)!=0?0:contacts(rt);
 			sight.own(rt.shipId, rt.box);
 			try {
 				rt.tac.tick(l, gameTime, CONTACTS, nc, navBudget, sightBudget, sight, p.obs, p.nObs, roads(p), nMates > 1 ? p.net : null, rank,
@@ -1369,6 +1353,7 @@ public final class CampaignGroundTanks {
 				p.why = "有玩家在车上：不回虚拟";
 				return false;
 			}
+            if(ship!=null&&!CampaignFarShells.capture(l,u,u.gvTel))return false;
 		}
 		for (CampaignGroundTank rt : p.members) {
 			CampaignUnit u = d.units.get(rt.unit);
@@ -1389,7 +1374,12 @@ public final class CampaignGroundTanks {
 		if (sid != 0) {
 			Object ship = VsPhysics.shipById(l, sid);
 			Vec3 at = ship == null ? null : VsPhysics.worldPos(ship);
-			if (at != null && Double.isFinite(at.lengthSqr())) u.pos = at;
+			if (at != null && Double.isFinite(at.lengthSqr())) {
+                u.pos=at;
+                var b=VsPhysics.worldBounds(ship);
+                if(b!=null&&Double.isFinite(b.minY))u.pos=new Vec3(at.x,b.minY,at.z);
+                u.vel=Vec3.ZERO;
+            }
 		}
 		release(l, rt);
 		u.shipId = 0;

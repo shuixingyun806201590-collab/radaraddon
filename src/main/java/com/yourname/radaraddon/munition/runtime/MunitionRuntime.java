@@ -277,6 +277,20 @@ public final class MunitionRuntime {
                 if(intercept.isPresent() && intercept.get().distanceToSqr(from)<best) { hit=intercept.get(); best=from.distanceToSqr(hit); entityHit=candidate; }
             }
             var campaignHit=com.yourname.radaraddon.campaign.CampaignCollision.trace(level,from,to);
+            var proxy=com.yourname.radaraddon.farshell.FarTargets.get(level,
+                    com.yourname.radaraddon.farshell.FarTargets.pick(level,from,to));
+            if(proxy!=null&&proxy.faction<0){
+                Vec3 at=from.lerp(to,proxy.entry(from,to));
+                double d=from.distanceToSqr(at);
+                if(d<best&&(campaignHit==null||d<from.distanceToSqr(campaignHit.point()))){
+                    if(!terrain.exact()){for(ChunkPos cp:terrain.requiredChunks())AmmoChunkLeases.request(level,r.id,cp,LeasePurpose.COLLISION);waitTerrain(r,TerrainWaitReason.PRECISE_REGION);return false;}
+                    if(r.definition.blocksDetonation().test(r.representation)||CloseMissileCommand.coldContact(r))return false;
+                    com.yourname.radaraddon.farshell.ShellServer.impact(level,proxy.id,at,(float)Math.max(1,r.definition.eventRadius()/3));
+                    r.state.copyFrom(r.result.nextState);
+                    r.state.positionX=at.x;r.state.positionY=at.y;r.state.positionZ=at.z;
+                    r.impactEntity=null;r.contact=null;metrics.steps++;requestImpact(r,at);return false;
+                }
+            }
             if(campaignHit!=null&&from.distanceToSqr(campaignHit.point())<best){
                 if(!terrain.exact()){for(ChunkPos cp:terrain.requiredChunks())AmmoChunkLeases.request(level,r.id,cp,LeasePurpose.COLLISION);waitTerrain(r,TerrainWaitReason.PRECISE_REGION);return false;}
                 if(r.definition.blocksDetonation().test(r.representation)||CloseMissileCommand.coldContact(r))return false;
@@ -289,7 +303,7 @@ public final class MunitionRuntime {
                     return false;
                 }
                 double damage=Math.max(5,r.definition.eventRadius()*4);
-                com.yourname.radaraddon.campaign.CampaignCollision.commit(level,r.id,campaignHit.unit(),damage,r.owner);
+                com.yourname.radaraddon.campaign.CampaignCollision.commit(level,r.id,campaignHit.unit(),damage,r.owner,campaignHit.point());
                 terminate(r);data.setDirty();return false;
             }
             if(hit!=null) {

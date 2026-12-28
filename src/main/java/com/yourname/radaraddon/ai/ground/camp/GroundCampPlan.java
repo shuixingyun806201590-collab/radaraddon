@@ -38,9 +38,14 @@ public final class GroundCampPlan {
 	 */
 	public static int[] decide(GroundCampRules r, long now, int nP, double[] px, double[] pz, int[] members, boolean[] live, boolean[] busy,
 			boolean[] fighting, long[] lastHit, long[] farSince, long[] retryAt, int liveCount, double[] playerX, double[] playerZ, int nPlayers) {
-		int[] out = new int[nP];
 		double[] dist = new double[nP];
 		for (int p = 0; p < nP; p++) dist[p] = nearest(px[p], pz[p], playerX, playerZ, nPlayers);
+        return byDistance(r,now,nP,members,live,busy,fighting,lastHit,farSince,retryAt,liveCount,dist);
+    }
+
+    public static int[] byDistance(GroundCampRules r,long now,int nP,int[] members,boolean[] live,boolean[] busy,
+            boolean[] fighting,long[] lastHit,long[] farSince,long[] retryAt,int liveCount,double[] dist){
+        int[] out=new int[nP];
 		int count = liveCount;
 		for (int p = 0; p < nP; p++) {
 			if (!live[p] || busy[p]) continue;
@@ -65,7 +70,7 @@ public final class GroundCampPlan {
 			if (count + members[best] > r.maxLive && !swapped) {
 				int give = -1;
 				for (int p = 0; p < nP; p++) {
-					if (!live[p] || busy[p] || out[p] != KEEP || dist[p] <= r.liveNear || dist[p] <= dist[best] || !idle(r, now, fighting[p], lastHit[p])) continue;
+					if (!live[p] || busy[p] || out[p] != KEEP || dist[p] <= (r.farHoldTicks==0?r.liveFar:r.liveNear) || dist[p] <= dist[best] || !idle(r, now, fighting[p], lastHit[p])) continue;
 					if (count - members[p] + members[best] > r.maxLive) continue;
 					if (give < 0 || dist[p] > dist[give]) give = p;
 				}

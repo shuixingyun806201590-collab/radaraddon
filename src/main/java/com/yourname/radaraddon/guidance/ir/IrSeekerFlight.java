@@ -332,12 +332,15 @@ public final class IrSeekerFlight {
     private static void campaignContact(ServerLevel l,Entity m,Vec3 pos,Vec3 vel){
         if(!m.isAlive()||vel.lengthSqr()<1e-8)return;
         var hit=com.yourname.radaraddon.campaign.CampaignCollision.trace(l,pos,pos.add(vel));
-        if(hit==null)return;hitCampaign(l,m,hit.unit().contact);
+        if(hit==null)return;hitCampaign(l,m,hit.unit().contact,hit.point());
         MissileGuidanceSystem.explodeNow(m,l);
     }
     private static void hitCampaign(ServerLevel l,Entity m,long contact){
+        hitCampaign(l,m,contact,m.position());
+    }
+    private static void hitCampaign(ServerLevel l,Entity m,long contact,Vec3 point){
         var u=com.yourname.radaraddon.campaign.CampaignRuntime.unit(l,contact);if(u==null||!u.alive()||u.live())return;
-        com.yourname.radaraddon.campaign.CampaignCollision.commit(l,m.getUUID(),u,CAMPAIGN_DAMAGE,com.yourname.radaraddon.campaign.CampaignCombat.owner(m));
+        com.yourname.radaraddon.campaign.CampaignCollision.commit(l,m.getUUID(),u,CAMPAIGN_DAMAGE,com.yourname.radaraddon.campaign.CampaignCombat.owner(m),point);
     }
     /** 与战役逻辑弹的默认弹头一致（威力 6 × 12）。 */
     public static final double CAMPAIGN_DAMAGE=72;

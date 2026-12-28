@@ -30,6 +30,12 @@ public final class FarContact {
     public Vector3f local(Vec3 p) {
         return rotation.transformInverse(new Vector3f((float)(p.x-center.x),(float)(p.y-center.y),(float)(p.z-center.z)));
     }
+    public Vec3 closest(Vec3 p){
+        Vector3f v=local(p);
+        v.set(Math.min(hx,Math.max(-hx,v.x)),Math.min(hy,Math.max(-hy,v.y)),Math.min(hz,Math.max(-hz,v.z)));
+        rotation.transform(v);
+        return center.add(v.x,v.y,v.z);
+    }
     /** Slab intersection in local space. Infinity denotes a miss, 0 a start inside. */
     public double entry(Vec3 a, Vec3 b) {
         double dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z;

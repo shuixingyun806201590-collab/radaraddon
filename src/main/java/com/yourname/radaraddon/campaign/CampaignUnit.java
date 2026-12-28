@@ -17,6 +17,7 @@ public final class CampaignUnit {
     public final long contact;
     public final int node,faction;
     public final CampaignKind kind;
+    transient double farHeading;
     public Vec3 pos,vel=Vec3.ZERO,lastKnown=Vec3.ZERO;
     public String blueprint="default:noxes",task="PATROL",representation="VIRTUAL",diagnostic="";
     public long shipId,generation=1,farSince=-1,lastSeen,born,lastThreat=-1000,restartAfter;

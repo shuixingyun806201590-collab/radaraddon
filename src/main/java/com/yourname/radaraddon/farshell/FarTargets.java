@@ -16,11 +16,11 @@ public final class FarTargets {
     private static FarDamageSink impact;
     private FarTargets(){}
     static void handler(FarDamageSink sink){impact=sink;}
-    static void put(Level level,FarContact c){
+    public static void put(Level level,FarContact c){
         var map=WORLDS.computeIfAbsent(level,k->new LinkedHashMap<>());
         if(map.size()<LIMIT || map.containsKey(c.id))map.put(c.id,c);
     }
-    static void drop(Level l,long id){var m=WORLDS.get(l); if(m!=null)m.remove(id);}
+    public static void drop(Level l,long id){var m=WORLDS.get(l); if(m!=null)m.remove(id);}
     @SubscribeEvent public static void unload(LevelEvent.Unload e){if(e.getLevel() instanceof Level l) WORLDS.remove(l);}
     public static Collection<FarContact> all(Level l) {
         var map=WORLDS.get(l);

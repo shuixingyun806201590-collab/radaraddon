@@ -344,6 +344,7 @@
         "client.MixinBlockEntityRenderDispatcherCrewSight",
         "client.MixinDirectorBlockTrace",
         "client.MixinDirectorEntityTrace",
+        "client.MixinShellQueued",
         "client.MixinDirectorCullTrace",
         "create.MixinDirectorCreateTrace",
         "create.MixinDirectorLayerTrace",

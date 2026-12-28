@@ -546,6 +546,7 @@ public final class CampaignRuntime {
     }
     /** Virtual mover; also flies live shells (CampaignShell.tick). */
     static void move(ServerLevel l,CampaignSavedData d,CampaignUnit u){
+        if(u.kind==CampaignKind.SHIP&&(CampaignFarShells.flags(l,u)&2)!=0){u.vel=Vec3.ZERO;return;}
         if(AirRoute.landing(u)){AirRoute.land(l,d,u);return;}
         if(AirRoute.departure(l,d,u))return;
         CampaignNode n=d.nodes.get(u.node);if(n==null)return;
