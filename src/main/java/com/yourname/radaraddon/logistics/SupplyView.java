@@ -15,11 +15,14 @@ final class SupplyView {
         t.putString("id",p.id.toString());t.putString("name",p.name());t.putLong("pos",p.anchor().asLong());
         Vec3 at=p.world(l);
         if(at!=null){t.putInt("x",(int)Math.floor(at.x));t.putInt("z",(int)Math.floor(at.z));}
-        t.putBoolean("ready",p.online()&&at!=null);t.putBoolean("sea",p.sea());t.putBoolean("field",p.field);
-        t.putBoolean("barracks",p.barracks!=null);t.putBoolean("airport",p.airport!=null);
+        boolean ready=at!=null&&(p.sea()?PostSites.carrierReady(l,p,false):p.online());
+        boolean barracks=PostSites.hasBarracks(l,p);
+        t.putBoolean("ready",ready);t.putBoolean("sea",p.sea());t.putBoolean("field",p.field);
+        t.putBoolean("barracks",barracks);t.putBoolean("airport",p.airport!=null);
+        if(p.sea()&&barracks)t.putString("name","海上 FOB "+p.id.toString().substring(0,6));
         t.putInt("materials",p.get(MATERIALS));t.putInt("fuel",p.get(FUEL));
-        t.putString("reason",at==null?"航母暂不可用":p.online()?"":p.field?"缺少功能区或友占公路":
-            p.sea()?"缺机场区域":p.airport==null?"缺机场控制端":"缺军营核心");
+        t.putString("reason",ready?"":at==null?"航母暂不可用":p.field?"缺少功能区或友占公路":
+            p.airport==null?"缺机场控制端":p.sea()?(p.zone[4]==null?"缺机场区域":"航母或甲板暂不可用"):"缺军营核心");
         return t;
     }
     static CompoundTag bases(ServerPlayer player){
@@ -42,10 +45,12 @@ final class SupplyView {
         t.merge(scope(l,p));t.putLong("core",pos.asLong());
         t.putBoolean("road",p.road);t.putInt("hp",p.hp);
         t.putInt("ammo",p.ammo());t.putInt("ammoMax",256);t.putInt("fuelMax",64);
-        t.putInt("threshold",p.threshold);t.putBoolean("active",p.online());
+        t.putInt("threshold",p.threshold);t.putBoolean("active",t.getBoolean("ready"));
         t.putString("vehicle",p.offer());t.putInt("vehiclePrice",price(p.offer()));
         t.putString("infantry",SquadTemplate.common(p.squadLot()).title);t.putInt("infantryPrice",2000);
-        t.putInt("cd",Supplies.remaining(p));
+        t.putInt("cd",Supplies.remaining(l,p));
+        var clock=FastCd.get(l);
+        t.putBoolean("fastcd",clock.enabled());
         var rear=p.field?book.posts.get(p.rear):p;
         t.putBoolean("auto",rear!=null&&rear.auto);
         var pool=new ListTag();int trucks=0,helis=0;
@@ -64,7 +69,8 @@ final class SupplyView {
             row.putString("name",label+(u.mercenary?" · 雇佣":""));
             row.putBoolean("deployed","ACTIVE".equals(u.state)||"RECALL".equals(u.state));
             row.putBoolean("home",u.parked());row.putString("state",u.state);row.putBoolean("mercenary",u.mercenary);
-            row.putInt("remaining",(int)Math.max(0,(u.readyAt-l.getGameTime()+19)/20));row.putInt("count",1);pool.add(row);
+            long due=Supplies.airPending(u,p.id)?clock.deadline(u.roster.getLong("paidUntil"),REARM):u.readyAt(clock);
+            row.putInt("remaining",(int)Math.max(0,(due-l.getGameTime()+19)/20));row.putInt("count",1);pool.add(row);
         }
         t.put("pool",pool);ListTag targets=new ListTag(),cargo=new ListTag();
         for(var other:book.posts.values()){
@@ -88,7 +94,7 @@ final class SupplyView {
         for(var p:book.posts.values()){
             if(!p.owner.equals(player.getUUID())||p.world(l)==null)continue;
             var row=base(l,p);row.putInt("radius",p.sea()?300:p.field?600:128);
-            row.putInt("supply",p.online()?p.health():0);row.putBoolean("road",p.road);fobs.add(row);
+            row.putInt("supply",row.getBoolean("ready")?p.health():0);row.putBoolean("road",p.road);fobs.add(row);
             if(p.field&&p.commissioned&&!p.road&&routes.size()<32){
                 var source=book.posts.get(p.rear);
                 if(source!=null&&source.world(l)!=null)routes.add(route(source.world(l),p.world(l),null,0,false,true));

@@ -7,7 +7,7 @@ import com.yourname.radaraddon.client.RegionLink;
 import com.yourname.radaraddon.network.RegionRequest;
 import com.yourname.radaraddon.network.RadioNetChannel;
 import com.yourname.radaraddon.network.RadioNetOpPacket;
-import com.yourname.radaraddon.radionet.AirSupportCatalog;
+import com.yourname.radaraddon.client.RadioStockView;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
@@ -762,7 +762,7 @@ public final class RadioCommandMap {
     public void draw(GuiGraphics g,Font f,int a,int b) {
         mx=a;my=b;
         header(g,f);
-        String hint=landing?"左键指定降落点  ·  Esc 取消"+(lift(false)==null?"  ·  新机 "+AirSupportCatalog.COST+" 券":""):
+        String hint=landing?"左键指定降落点  ·  Esc 取消"+(lift(false)==null?"  ·  可用 CH-53 ×"+RadioStockView.lift():""):
             !placeArgs.isEmpty()?"左键指定新位置   Esc 取消":movement.follow?"跟随中   G 解除跟随":
             !drawer && age<noticeUntil?notice:!link.mayOrder()?link.status():
             mode!=0?"右键"+RegionLink.PRESETS[mode]+"  ·  Esc 取消":"";

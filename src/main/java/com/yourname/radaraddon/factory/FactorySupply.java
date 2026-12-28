@@ -5,6 +5,7 @@ import com.yourname.radaraddon.factory.FactoryBindings.Address;
 import com.yourname.radaraddon.network.NetworkGuards;
 import com.yourname.radaraddon.world.ExistingBlockEntities;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceKey;
@@ -14,6 +15,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraftforge.common.util.FakePlayer;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.minecraftforge.items.IItemHandler;
 import net.minecraftforge.registries.ForgeRegistries;
 
 import java.util.Collection;
@@ -51,6 +54,16 @@ public final class FactorySupply {
     }
 
     static boolean canAccess(ServerPlayer player, BlockPos pos) { return nearby(player, pos) != null; }
+
+    /** Server automation uses the same output-only extraction view as a hopper, never the ingredient store. */
+    public static IItemHandler adjacentPort(ServerPlayer owner, BlockPos box, Direction side) {
+        if (!allowed(owner) || box == null || side == null) return null;
+        ServerLevel level = owner.serverLevel();
+        BlockPos at = box.relative(side);
+        DispatchTerminalEntity port = owned(level, at, owner.getUUID());
+        if (port == null || !level.mayInteract(owner, box) || !level.mayInteract(owner, at)) return null;
+        return port.getCapability(ForgeCapabilities.ITEM_HANDLER, side.getOpposite()).orElse(null);
+    }
 
     private static DispatchTerminalEntity resolve(ServerLevel level, UUID owner, Address address) {
         if (level == null || address == null || !level.dimension().location().equals(address.dim())) return null;

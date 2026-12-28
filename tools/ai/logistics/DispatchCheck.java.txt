@@ -1,0 +1,99 @@
+package com.yourname.radaraddon.logistics;
+
+import java.util.*;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.phys.Vec3;
+import static com.yourname.radaraddon.radionet.AirSupportOps.hulls;
+import static com.yourname.radaraddon.logistics.SupplyRules.FUEL;
+
+public class DispatchCheck {
+    static int n;
+    static final ServerPlayer player = new ServerPlayer();
+    static final SupplyBook book = SupplyBook.get(player.level);
+    static final UUID me = player.owner;
+    static final Vec3 point = new Vec3(34,95,-44);
+    static void ck(boolean yes,String msg){if(!yes)throw new AssertionError(msg);n++;}
+    static SupplyPost base(UUID owner,int x,String model,boolean fob){
+        var p = new SupplyPost(UUID.randomUUID(),owner,fob);
+        var pos=new BlockPos(x,64,0);
+        var zone=SupplyZone.of(pos.offset(10,0,0),pos.offset(24,7,14));
+        if(fob) {
+            p.core=pos;p.commissioned=true;
+            Arrays.fill(p.zone,zone);
+        } else {
+            p.airport=pos;p.barracks=pos.offset(3,0,0);p.zone[4]=zone;
+        }
+        var u=new SupplyUnit(model,false);
+        p.pool.put(u.id,u);
+        book.posts.put(p.id,p);
+        return p;
+    }
+    static void reject(String m) {
+        var r=RadioAircraft.dispatch(player,m,point,(unit,base,pad)->{throw new AssertionError("launched "+m);});
+        ck(r.sortie()==0 && r.reason().contains("缺机"),"missing");
+    }
+    public static void main(String[] args){
+        reject("attack");
+        var wrong=base(UUID.randomUUID(),2,"attack",false);
+        var down=base(me,3,"attack",false);down.hp=0;
+        var cold=base(me,5,"attack",false);cold.zone[4]=null;
+        var sea=base(me,8,"attack",false);sea.ship=11;
+        reject("attack");
+        var rear=base(me,400,"attack",false);
+        var fob=base(me,40,"attack",true);
+        var u=RadioStock.first(fob,"attack");
+        ck(RadioStock.count(player,"attack")==2 && RadioStock.nearest(player,"attack")==fob,"nearest");
+        player.spectator=true;reject("attack");player.spectator=false;
+        player.dead=true;reject("attack");player.dead=false;
+        player.level.s.sync=false;reject("attack");player.level.s.sync=true;
+        for(var state:List.of("ACTIVE","REARM","WAIT_STOCK","RECALL")){
+            u.state=state;ck(RadioStock.nearest(player,"attack")==rear,state);
+        }
+        u.state="PARK";
+        var denied=RadioAircraft.dispatch(player,"attack",point,(id,home,pad)->{
+            ck("ACTIVE".equals(u.state) && RadioStock.nearest(player,"attack")==rear,"claim before external launch");
+            return 0;
+        });
+        ck(denied.sortie()==0 && u.parked() && u.roster.isEmpty(),"rollback");
+        try{
+            RadioAircraft.dispatch(player,"attack",point,(a,b,c)->{throw new IllegalStateException("spawn failed");});
+            throw new AssertionError("swallowed");
+        }catch(IllegalStateException ex){ck(u.parked(),"exception unwind");}
+        var r=RadioAircraft.dispatch(player,"attack",point,(id,home,pad)->{
+            ck(u.id.equals(id) && home.equals(fob.id) && pad.equals(fob.pad()),"incorrect origin");
+            hulls.put(id,525L);return 123;
+        });
+        ck(r.sortie()==123 && u.stay && u.target.equals(point) && "ACTIVE".equals(u.state),"active");
+        ck(AirSlot.match(book,me,u.id,123,525,"attack")==u && book.isDirty(),"bound");
+        ck(RadioStock.count(player,"attack")==1 && RadioStock.nearest(player,"attack")==rear,"no duplicate");
+        ck(!RadioAircraft.recall(player,u.id,789),"wrong sortie");
+        ck(RadioAircraft.recall(player,u.id,123) && u.state.equals("RECALL"),"recall");
+        var service=new SupplyServer();
+        String cbu="radaraddon:cluster500_bomb";
+        var bill=Map.of(cbu,8);
+        service.returned(player.level,me,u.id,rear.id,525,"attack",bill,false);
+        ck(u.state.equals("RECALL"),"wrong base");
+        service.returned(player.level,me,u.id,fob.id,525,"attack",bill,false);
+        ck(u.state.equals("WAIT_STOCK"),"debt");
+        fob.add(cbu,7); fob.add(FUEL,1);
+        ck(!Supplies.settleDeparture(fob,u,90) && fob.stock.get(FUEL)==1,"partial debit");
+        fob.add(cbu,1);
+        ck(Supplies.settleDeparture(fob,u,100) && fob.stock.isEmpty() && u.state.equals("REARM"),"settle");
+        ck(!Supplies.settleDeparture(fob,u,110),"duplicate");
+        for (var m:List.of("fighter","ch53","rseji","attack")) {
+            var p=base(me,10,m,false);
+            if(!m.equals("fighter") && !m.equals("attack"))p.ship=11;
+            var plane=RadioStock.first(p,m);
+            RadioAircraft.dispatch(player,m,point,(id,home,pad)->{hulls.put(id,200L);return 124;});
+            ck(AirSlot.match(book,me,plane.id,124,200,m)==plane,"dispatch "+m);
+            service.lost(player.level,me,plane.id,201,point);
+            ck(p.pool.containsKey(plane.id),"wrong hull");
+            int before=book.losses.size();
+            service.lost(player.level,me,plane.id,200,point);
+            service.lost(player.level,me,plane.id,200,point);
+            ck(p.pool.isEmpty() && book.losses.size()==before+1,"lost "+m);
+        }
+        System.out.println("DispatchCheck PASS "+n);
+    }
+}

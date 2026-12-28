@@ -13,6 +13,7 @@ import com.yourname.radaraddon.client.worldmap.WorldMapEngine;
 import com.yourname.radaraddon.client.worldmap.WorldMapShips;
 import com.yourname.radaraddon.client.worldmap.WorldMapView;
 import com.yourname.radaraddon.client.MiluHoldClient;
+import com.yourname.radaraddon.client.RadioStockView;
 import com.yourname.radaraddon.network.RadarAddonNetwork;
 import com.yourname.radaraddon.network.RadioNetActionPacket;
 import com.yourname.radaraddon.radionet.RadioCallSnap;
@@ -40,6 +41,7 @@ public class TacticalRadioScreen extends Screen {
     private final com.yourname.radaraddon.client.worldmap.RadioCommandMap command;
     @Override public void tick() {
         command.tick();
+        RadioStockView.tick();
         if(operationPoll++%20==0) com.yourname.radaraddon.campaign.client.OperationView.poll();
     }
     private final WorldMapView mapView = new WorldMapView();
@@ -266,7 +268,12 @@ public class TacticalRadioScreen extends Screen {
         }
         RadioCopHandoff.draw(g, this.font, mouseX, mouseY);
         if(command.network()){
-            String hint=MiluHoldClient.holding()?"支援待命  ·  右击选点开始打击":MiluHoldClient.hot()?"支援来袭  "+MiluHoldClient.inboundSecondsLeft()+" 秒":"右击地图  放置兵牌     中键  平移     Esc  收起通信";
+            String hint=MiluHoldClient.holding()?RadioStockView.quote()+" 待命  ·  右击选点开始打击":
+                    MiluHoldClient.hot()?RadioStockView.quote()+" 来袭  "+MiluHoldClient.inboundSecondsLeft()+" 秒":
+                    "右击地图  放置兵牌     中键  平移     Esc  收起通信";
+            String stock=RadioStockView.summary();
+            if(font.width(hint)+font.width(stock)+32<=width)hint+="     "+stock;
+            else if(!MiluHoldClient.holding()&&!MiluHoldClient.hot()&&mouseY>=height-16)hint=stock;
             g.drawString(font,font.plainSubstrByWidth(hint,width-16),8,height-12,0xffa4b9b0,false);
         }else command.footer(g,font,width,height-12);
     }

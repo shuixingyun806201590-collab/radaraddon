@@ -7,6 +7,7 @@ import com.yourname.radaraddon.ai.tac.SupportDrivers;
 import com.yourname.radaraddon.ai.tac.SupportOrbit;
 import com.yourname.radaraddon.arena.TaovAiBridge;
 import com.yourname.radaraddon.compat.taov.TaovFactionBridge;
+import com.yourname.radaraddon.logistics.RadioAircraft;
 import com.yourname.radaraddon.network.NetworkGuards;
 import com.yourname.radaraddon.shipyard.ChequeCurrency;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
@@ -31,8 +32,8 @@ import java.util.UUID;
 /**
  * 召唤友方 AI 队友机（PL-014 R6，用户 11-05）：真 VS 实体 + jar 内 TAOV 蓝图，四种机型分给三种驾驶员（{@link SupportDrivers}）：
  * jh17 / noxes-jdam 对地攻击，noxes-FOX2 制空，rseji-AGM 直升机。绕召唤点盘旋；本网新鲜敌对标记附近的敌方 AI 自己打；
- * 同网电台站点在地图上选标记"队友机打击"。弹药不限，只有油量：{@link #LOITER_TICKS} 到了先返航飞远（{@code GaSupport.rtb}）再删船。
- * 付费照米露：先扣券后生成，生成/接管失败当场全额退；召唤者下线按剩余油量（时间）比例退；重启由 {@link AirSupportLedger} 处理。
+ * 电台按所选蓝图从最近合法基地调出真实编制，离场结算油弹，确认击落后核销。
+ * 旧券账仅处理历史退款。只有 OP 自检使用独立的临时靶场架次。
  * 探针：每架记里程碑（生成→接管→到达盘旋→发现目标→开火→完成呼叫→返航→消失），{@code /radar_support probe} 与日志 [R6] 行可查；
  * {@code /radar_support selftest <机型> <iff>} 免费召唤并刷一个敌方靶机、标敌对标记、到位后自动呼叫，结束时报告每个里程碑是否通过。
  * 服务器线程。顶层类。
@@ -40,7 +41,7 @@ import java.util.UUID;
 public final class AirSupportOps {
 
     public static final List<String> BLUEPRINTS = AirSupportCatalog.BLUEPRINTS;
-    public static final int COST = AirSupportCatalog.COST, PER_PLAYER = 1, PER_NET = 2;
+    public static final int PER_PLAYER = 1, PER_NET = 2;
     /** 油量：8 分钟（自检 3 分钟）。 */
     public static final long LOITER_TICKS = 8L * 60L * 20L, SELFTEST_TICKS = 3L * 60L * 20L;
     /** 召唤点地面以上（E8）。 */
@@ -64,7 +65,7 @@ public final class AirSupportOps {
     @Nullable
     public static AirSupportSortie ownedBy(UUID owner) {
         for (AirSupportSortie s : SORTIES.values())
-            if (s.logisticsUnit==null && s.owner.equals(owner) && s.state != AirSupportSortie.GONE) return s;
+            if (s.onRadio() && s.owner.equals(owner) && s.state != AirSupportSortie.GONE) return s;
         return null;
     }
 
@@ -77,20 +78,19 @@ public final class AirSupportOps {
                     || !s.dim.equals(player.serverLevel().dimension()) || s.state==AirSupportSortie.GONE)continue;
             if(com.yourname.radaraddon.campaign.AirTaxi.aboard(player,s))return s;
             if(s.state!=AirSupportSortie.LOITER && s.state!=AirSupportSortie.SPAWNING)continue;
-            if(pick==null || pick.logisticsUnit!=null && s.logisticsUnit==null)pick=s;
+            if(pick==null || !pick.onRadio() && s.onRadio())pick=s;
         }
         return pick;
     }
 
     public static int activeOnNet(net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dim, int iff) {
         int n = 0;
-        for (AirSupportSortie s : SORTIES.values()) if (s.logisticsUnit==null && s.iff == iff && s.dim.equals(dim) && s.state != AirSupportSortie.GONE) n++;
+        for (AirSupportSortie s : SORTIES.values()) if (s.onRadio() && s.iff == iff && s.dim.equals(dim) && s.state != AirSupportSortie.GONE) n++;
         return n;
     }
 
     // ------------------------------------------------------------------ entry points
 
-    /** 电台入口：玩家在本网电台/机载火控 10 格内，在 {@code point} 召唤第 {@code blueprint} 种队友机（付费）。 */
     private static AirSupportSortie unit(ServerLevel l, UUID owner, UUID unit) {
         if (unit != null) for (AirSupportSortie s : SORTIES.values())
             if (unit.equals(s.logisticsUnit) && s.dim.equals(l.dimension()) && s.owner.equals(owner)) return s;
@@ -195,13 +195,20 @@ public final class AirSupportOps {
 
     /** The logistics roster owns the unit identity. A retry never spawns a second aircraft. */
     public static long launch(ServerLevel l, UUID owner, UUID unit, String model, Vec3 pad, Vec3 target, int iff) {
+        return launch(l, owner, unit, model, pad, target, iff, -1, null);
+    }
+
+    private static long launch(ServerLevel l, UUID owner, UUID unit, String model, Vec3 pad, Vec3 target,
+                               int iff, int blueprint, UUID home) {
+        boolean radio = home != null;
+        if (radio && !AirSupportCatalog.model(blueprint).equals(model)) return 0;
         if (l==null || l!=l.getServer().overworld() || unit == null || owner == null || iff <= 0 || model == null || pad == null || target == null
                 || !Double.isFinite(pad.lengthSqr()+target.lengthSqr()) || !VsPhysics.isLiveLevel(l)) return 0;
         var existing = unit(l, owner, unit);
-        if (existing != null) return existing.launchRetry(model);
+        if (existing != null) return radio ? 0 : existing.launchRetry(model);
         var p = l.getServer().getPlayerList().getPlayer(owner);
         if (p == null || p.serverLevel()!=l || SORTIES.size()>=128) return 0;
-        String name = switch (model) {
+        String name = radio ? BLUEPRINTS.get(blueprint) : switch (model) {
             case "attack" -> "jh17";
             case "fighter" -> "noxes-FOX2";
             case "ch53" -> "ch53-lift";
@@ -211,6 +218,9 @@ public final class AirSupportOps {
         if (name == null) return 0;
         int driver = model.equals("attack") ? GaSupport.GA : model.equals("fighter") ? GaSupport.TAC : GaSupport.HELI;
         Vec3 at = pad.add(0,driver==GaSupport.HELI?9:120,0);
+        // A remote land base can be legal while its chunks are cold. Enter over the
+        // already loaded mission area in that case, never force-load a distant runway.
+        if (radio && !AirSupportSpawn.chunksReady(l, pad)) at = entry(l, target);
         if (!AirSupportSpawn.clear(l,at)) return 0;
         String team = TaovFactionBridge.teamKey(p);
         if (team == null || team.isBlank()) team = owner.toString();
@@ -221,7 +231,9 @@ public final class AirSupportOps {
         long id = ledger==null ? nextLocal++ : ledger.take(owner,0);
         long now = l.getGameTime();
         var s = new AirSupportSortie(id, driver, owner, p.getGameProfile().getName(), l.dimension(), iff,
-                name, key, team, target, 0, now, now+72000);
+                name, key, team, target, 0, now, now + (radio ? LOITER_TICKS : 72000));
+        s.radioStock = radio;
+        s.returnBase = home;
         s.shipId = out[0];
         s.exit = pad;
         s.logisticsUnit = unit;
@@ -244,10 +256,10 @@ public final class AirSupportOps {
         if (!RadioNetOps.nearRadio(player, radio)) return "§c附近 10 格需要电台或机载火控，或背上背负电台";
         RadioStationSnap self = RadioNetIndex.get(player.serverLevel(), radio);
         if (self == null || self.iff <= 0) return "§c先打开电台/火控设置 IFF";
-        return summonAs(player, self.iff, blueprint, point, true);
+        return summonAs(player, self.iff, blueprint, point);
     }
 
-    /** Spawn above the caller, then fly directly to the selected landing area. */
+    /** Reuse the caller’s transport before dispatching a parked CH-53. */
     public static String shuttle(ServerPlayer player,BlockPos radio,double x,double z,String groups) {
         if(!player.isAlive() || player.isSpectator())return "§e当前无法乘机";
         if(!Double.isFinite(x) || !Double.isFinite(z) || Math.hypot(x-player.getX(),z-player.getZ())>8192
@@ -265,54 +277,55 @@ public final class AirSupportOps {
         if(s.state==AirSupportSortie.SPAWNING){
             s.shuttleTarget=new Vec3(x,0,z);
             s.shuttleGroups=groups;
-            return "§aCH-53 正在前往指定落点"+(fresh?" · 已扣 "+s.cost+" 券":" · 已更新落点");
+            return "§aCH-53 正在前往指定落点"+(fresh?" · 已从基地调出":" · 已更新落点");
         }
         return com.yourname.radaraddon.campaign.AirTaxi.land(player,x,z,groups);
     }
 
-    /** 核心：{@code pay=false} 只给 OP 验证命令 / 自检用。 */
-    public static String summonAs(ServerPlayer player, int iff, int blueprint, Vec3 point, boolean pay) {
-        AirSupportSortie s = summonSortie(player, iff, blueprint, point, pay, LOITER_TICKS);
-        return s == null ? lastRefusal : "§a队友机 " + s.label() + " 起飞，在 (" + Math.round(point.x) + ", " + Math.round(point.z)
-                + ") 上空盘旋" + (s.gunship()?"，手动返航补给":"，油量 " + (s.untilTick - s.startTick) / 1200 + " 分钟") + (s.cost > 0 ? "，已扣 " + s.cost + " 券" : "");
+    public static String summonAs(ServerPlayer player, int iff, int blueprint, Vec3 point) {
+        String reason = refuse(player, iff, blueprint, point);
+        if (reason != null) return reason;
+        String model = AirSupportCatalog.model(blueprint);
+        var result = RadioAircraft.dispatch(player, model, point, (unit, home, pad) ->
+                launch(player.serverLevel(), player.getUUID(), unit, model, pad, point, iff, blueprint, home));
+        if (result.sortie() <= 0) return result.reason();
+        var s = SORTIES.get(result.sortie());
+        return "§a基地已派出 " + s.label() + "，前往 (" + Math.round(point.x) + ", " + Math.round(point.z)
+                + ")，油量 " + (s.untilTick - s.startTick) / 1200 + " 分钟";
+    }
+
+    private static Vec3 entry(ServerLevel l, Vec3 point) {
+        double ground = SupportDrivers.groundAt(l, point.x, point.z);
+        return new Vec3(point.x, Math.max(ground, l.getSeaLevel()) + SPAWN_UP, point.z);
     }
 
     @Nullable
-    private static AirSupportSortie summonSortie(ServerPlayer player, int iff, int blueprint, Vec3 point, boolean pay, long fuel) {
+    private static AirSupportSortie probeFlight(ServerPlayer player, int iff, int blueprint, Vec3 point) {
         lastRefusal = refuse(player, iff, blueprint, point);
         if (lastRefusal != null) return null;
-        ServerLevel l = (ServerLevel) player.level();
+        ServerLevel l = player.serverLevel();
         String name = BLUEPRINTS.get(blueprint);
         String key = "default:" + name;
         int driver = AirSupportCatalog.DRIVERS.get(blueprint);
-        double ground = SupportDrivers.groundAt(l, point.x, point.z);
-        Vec3 at = new Vec3(point.x, Math.max(ground, l.getSeaLevel()) + SPAWN_UP, point.z);
+        Vec3 at = entry(l, point);
         if (!AirSupportSpawn.clear(l, at)) {
             lastRefusal = "§c召唤点上空不空，换个地方";
             return null;
         }
-        int cost = pay ? COST : 0;
-        if (pay) {
-            if (!ChequeCurrency.itemsPresent()) { lastRefusal = "§c未安装绿宝石券（taov_core:emerald_cheque）"; return null; }
-            int have = ChequeCurrency.balanceInInventory(player.getInventory());
-            if (have < cost) { lastRefusal = "§c券不够（队友机 " + cost + "，现有 " + have + "）"; return null; }
-            if (!ChequeCurrency.tryTake(player, cost)) { lastRefusal = "§c扣券失败"; return null; }
-        }
         AirSupportLedger ledger = ledger(l.getServer());
-        long id = ledger == null ? nextLocal++ : ledger.take(player.getUUID(), cost);
+        long id = ledger == null ? nextLocal++ : ledger.take(player.getUUID(), 0);
         String team = TaovFactionBridge.teamKey(player);
         if (team == null || team.isBlank()) team = player.getUUID().toString();
         long[] out = new long[1];
         String err = AirSupportSpawn.spawn(l, key, at, team, out);
         if (err != null) {
             if (ledger != null) ledger.settle(id);
-            if (cost > 0) ChequeCurrency.giveChequePoints(player, cost);
-            lastRefusal = "§c队友机没能起飞：" + err + (cost > 0 ? "，已退 " + cost + " 券" : "");
+            lastRefusal = "§c队友机没能起飞：" + err;
             return null;
         }
         long now = l.getGameTime();
         AirSupportSortie s = new AirSupportSortie(id, driver, player.getUUID(), player.getGameProfile().getName(), l.dimension(), iff, name, key,
-                team, point, cost, now, now + fuel);
+                team, point, 0, now, now + SELFTEST_TICKS);
         s.shipId = out[0];
         s.exit = com.yourname.radaraddon.campaign.CampaignIntel.playerPos(player);
         SORTIES.put(id, s);
@@ -388,7 +401,7 @@ public final class AirSupportOps {
         double best = Double.MAX_VALUE;
         lastPickWhy = "§e本网没有盘旋中的队友机";
         for (AirSupportSortie s : SORTIES.values()) {
-            if (s.logisticsUnit!=null || "ch53-lift".equals(s.blueprint) || s.iff != iff || s.state != AirSupportSortie.LOITER || !s.dim.equals(l.dimension())) continue;
+            if (!s.onRadio() || "ch53-lift".equals(s.blueprint) || s.iff != iff || s.state != AirSupportSortie.LOITER || !s.dim.equals(l.dimension())) continue;
             GaSupport g = SupportDrivers.supportOf(s.driver, s.shipId);
             if (g == null) continue;
             if (!g.canStrike()) {
@@ -404,12 +417,20 @@ public final class AirSupportOps {
         return pick;
     }
 
-    /** 召唤者主动解散（不退券）。 */
+    /** A recall changes the roster as well as the pilot. Never discard a live stock hull. */
+    public static boolean recallRadio(ServerLevel level, AirSupportSortie s) {
+        var player = level.getServer().getPlayerList().getPlayer(s.owner);
+        return s.radioStock && player != null && player.serverLevel() == level && flightBound(level, s)
+                && RadioAircraft.recall(player, s.logisticsUnit, s.id);
+    }
+
     public static String dismiss(ServerPlayer player) {
         AirSupportSortie s = player == null ? null : ownedBy(player.getUUID());
         if (s == null) return "§e你没有队友机";
         GaSupport support=SupportDrivers.supportOf(s.driver,s.shipId);
         if(occupied(player.getServer().getLevel(s.dim),s.shipId) || support!=null && support.passengers)return "§e机上有乘员，请先取消区域任务，待乘员下机后解散";
+        if (s.radioStock) return recallRadio(player.serverLevel(), s)
+                ? "§a" + s.label() + " 正在返航" : "§e暂无法召回，请检查接管、返航状态和停机坪";
         end(player.getServer(), s, "召唤者解散", 0);
         return "§a" + s.label() + " 已解散";
     }
@@ -426,7 +447,7 @@ public final class AirSupportOps {
         Vec3 flat = new Vec3(look.x, 0, look.z);
         flat = flat.lengthSqr() < 1e-6 ? new Vec3(0, 0, 1) : flat.normalize();
         Vec3 point = player.position().add(flat.scale(60)); // 召唤点与靶机都要在已加载区块里（默认视距约 160 格）
-        AirSupportSortie s = summonSortie(player, iff, type, point, false, SELFTEST_TICKS);
+        AirSupportSortie s = probeFlight(player, iff, type, point);
         if (s == null) return "§c自检召唤失败：" + lastRefusal;
         s.selftest = true;
         boolean air = s.driver == GaSupport.TAC;
@@ -496,6 +517,11 @@ public final class AirSupportOps {
             if (s.state == AirSupportSortie.SPAWNING) {
                 String no = ship == null ? "等待 TAOV 生成" : SupportDrivers.support(l, s.driver, s.shipId, s.blueprint, s.anchor);
                 if (no == null) {
+                    if (s.radioStock) {
+                        var support = SupportDrivers.supportOf(s.driver, s.shipId);
+                        if (support == null) { suspend(l, s); continue; }
+                        support.useBaseStores(s.exit);
+                    }
                     s.state = AirSupportSortie.LOITER;
                     s.launchedMass=VsPhysics.mass(ship);
                     mark(s, 1, now);
@@ -549,14 +575,21 @@ public final class AirSupportOps {
                 Vec3 ep = enemy == null ? null : VsPhysics.worldPos(enemy);
                 if (ep != null && SupportDrivers.strike(l, s.driver, s.shipId, ep) == null) s.lastCaller = s.owner;
             }
-            if (s.gunship() && !s.selftest) continue;
-            if (s.state == AirSupportSortie.LOITER && now >= s.untilTick &&
+            boolean empty = s.radioStock && g.outOfAmmo();
+            if (s.gunship() && !s.selftest) {
+                if (s.radioStock && (empty || now >= s.untilTick) && now >= s.nextRecall) {
+                    s.nextRecall = now + 200;
+                    if (recallRadio(l, s)) tell(server, s.owner, "§e" + s.label() + " 油弹不足，返航整备");
+                }
+                continue;
+            }
+            if (s.state == AirSupportSortie.LOITER && (empty || now >= s.untilTick) &&
                 !com.yourname.radaraddon.campaign.AirTaxi.extending(s) && (!g.passengers || now>=s.untilTick+800)) {
                 g.rtb(pos, now);
                 s.state = AirSupportSortie.RTB;
                 mark(s, 6, now);
                 s.fuelNoted |= 1 << AirSupportFuel.OUT;
-                fuelNote(l, s, AirSupportFuel.outLine(s.label()), now, fuel, owners);
+                fuelNote(l, s, empty ? s.label() + " 弹药耗尽，返航整备" : AirSupportFuel.outLine(s.label()), now, fuel, owners);
             } else if (s.state == AirSupportSortie.RTB && g.gone(pos, now)) {
                 if(s.logisticsUnit!=null && !s.gunship() && (g.passengers || occupied(l,s.shipId)))continue;
                 var provider=com.yourname.radaraddon.logistics.SupplyBaseEndpoint.current();
@@ -629,7 +662,7 @@ public final class AirSupportOps {
         }
     }
 
-    /** E6（11-05 修订）：召唤者下线 → 队友机消失，按剩余油量（时间）比例退券；返航中下线不退。 */
+    /** 下线时冻结在籍飞机的油弹账。只有旧临时架次处理券退款。 */
     public static void logout(ServerPlayer player) {
         if(player==null || player.getServer()==null)return;
         for(var s:all()){

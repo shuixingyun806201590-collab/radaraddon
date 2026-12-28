@@ -104,17 +104,17 @@ final class TechCatalogSeed {
     private static void armyLogistics() {
         // dev_radio is the retired ID. Both radios now belong to dev_wheel.
         n("army_fob_base", "基础后勤包", "army_logistics", List.of("dev_wheel"), 450, 10, 5,
-                "fob_core", "radaraddon:fob_core", "工业建材、燃料补给、一体出货、军营与前线 FOB，开放步兵班、卡车和轻型车编制。", 2, 15);
+                "fob_core", "radaraddon:fob_core", "解锁一体出货终端、军营核心、机场控制端、前线 FOB 和 CBC 机炮弹，可编制步兵班、卡车和步兵战车。", 2, 15);
         n("army_armor_heli", "装甲与陆航包", "army_logistics", List.of("army_fob_base"), 1000, 22, 18,
                 "", "radaraddon:heli_rotor", "主战坦克、基础运输直升机，以及搭载机炮或火箭弹的武装直升机。", 6, 15);
         // bmb_jdam includes KH-38MT / Spike and already requires laser and IR via msl_sarh → msl_ir.
         n("army_adv_air", "精锐制导与航空包", "army_logistics", List.of("army_armor_heli", "bmb_jdam"), 2400, 55, 40,
-                "airport_control", "radaraddon:airport_control", "机场控制端、航母机场、激光与红外及电视制导陆航编制、固定翼战机与大型运输机。", 10, 15);
+                "", "radaraddon:kh38mt", "航母机场、激光与红外及电视制导陆航编制、固定翼战机与大型运输机。", 10, 15);
     }
 
     private static void firstEra() {
         n("ind_build", "基础工业与仓储", "industry", List.of(), 200, 4, 2,
-                "", "radaraddon:industrial_materials", "工业园建设基础。为轮履底盘和陆军后勤研究提供前置条件。", 0, 0);
+                "", "radaraddon:industrial_materials", "工业建材和燃料补给开局即可生产。研究后可继续研发轮履底盘和陆军后勤。", 0, 0);
 
         n("radar_search", "基础防空感知套件", "radar", List.of(), 350, 8, 3,
                 "search_radar", "radaraddon:search_radar", "搜索雷达、跟踪雷达、天线、馈源、传感器屏和 HUD 墙屏。", 0, 3);
@@ -125,7 +125,7 @@ final class TechCatalogSeed {
         r("radar_hud", "传感器屏", "radar_search", 4, "radaraddon:sensor_display", 1, 40, "radar_disp");
         r("radar_hmd", "HUD 墙屏", "radar_search", 4, "radaraddon:hud_display", 1, 40, "radar_disp");
 
-        n("msl_pads", "单兵防空与烟幕包", "radar", List.of("radar_search"), 450, 10, 5,
+        n("msl_pads", "单兵防空与烟幕包", "radar", List.of(), 450, 10, 5,
                 "pads_launcher", "radaraddon:portableantiairmissilelauncher", "便携式防空导弹、反导弹及烟幕发射器与弹药。", 1, 3);
         r("pads_launcher", "单兵防空发射器", "msl_pads", 4, "radaraddon:portableantiairmissilelauncher", 1, 40);
         r("pads_1", "便携防空弹", "msl_pads", 2, "radaraddon:portableantiairmissile", 1, 30);
@@ -287,7 +287,7 @@ final class TechCatalogSeed {
                 "sarh_aam", "radaraddon:medium_missile", "半主动与激光制导空空弹、空对地导弹 I 至 IV 型及挂架。", 7, 6);
         r("sarh_aam", "半主动弹", "msl_sarh", 8, "radaraddon:medium_missile", 1, 60);
         r("sarh_rack", "中距挂架", "msl_sarh", 2, "radaraddon:medium_missile_rack", 1, 30);
-        r("laser_aam", "激光空空弹", "msl_sarh", 6, "radaraddon:laser_guided_missile", 1, 50, "msl_laser");
+        r("laser_aam", "地狱火 · 激光制导弹", "msl_sarh", 6, "radaraddon:laser_guided_missile", 1, 50, "msl_laser");
         r("laser_rack", "激光挂架", "msl_sarh", 2, "radaraddon:laser_guided_missile_rack", 1, 30, "msl_laser");
         r("mix_rack", "混装挂架", "msl_sarh", 6, "radaraddon:mixedrack", 1, 50, "msl_laser");
         r("mix_lsr_1", "激光混装 I", "msl_sarh", 6, "radaraddon:mixedracklasermissile_1", 1, 50, "msl_laser");

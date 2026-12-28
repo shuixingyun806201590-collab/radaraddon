@@ -4,6 +4,7 @@ import com.yourname.radaraddon.company.tech.WorldTechSavedData.LineState;
 import com.yourname.radaraddon.factory.FactoryLink;
 import com.yourname.radaraddon.factory.FactorySupply;
 import com.yourname.radaraddon.industry.ParkData;
+import com.yourname.radaraddon.logistics.FastCd;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.resources.ResourceLocation;
@@ -34,8 +35,8 @@ public final class FactoryOrders {
         var r=TechCatalog.recipe(data,id);
         if(!WorldTechOps.recipeAvailable(data,r)) return "§e配方不存在或前置科技尚未完成";
         boolean unit=HeavyRecipes.isUnit(id);
-        String base=unit || HeavyRecipes.category(r)==0?destination:"";
-        String product=unit?HeavyRecipes.unitKey(id):r.id();
+        String product=HeavyRecipes.strategicProduct(r.id(),r.outputId());
+        String base=product.isEmpty() || destination==null?"":destination;
         var lines=data.linesOf(p.getUUID());
         int slot=slot(lines,unit,ParkData.lines(p.serverLevel(),p.getUUID()));
         if(slot<0) return unit?"§e整备线已占满":"§e制造线已占满，请先取货或扩建";
@@ -47,16 +48,8 @@ public final class FactoryOrders {
             String why=b.validate(p,base,product,amount);
             if(!why.isEmpty()) return "§e"+why;
         }
-        CompoundTag job=new CompoundTag();
-        job.putString("label",r.name());
-        job.putString("out",r.outputId());
-        job.putInt("amount",amount);
-        job.putInt("duration",r.seconds()*20*qty);
-        if(!base.isEmpty()) {
-            job.putString("base",base);
-            job.putString("product",product);
-            job.putUUID("ticket",UUID.randomUUID());
-        } else if(automatic) {
+        CompoundTag job=freeze(r,qty,base);
+        if(base.isEmpty() && automatic) {
             var port=FactorySupply.binding(p);
             if(port.isEmpty()) return "§e请绑定默认出货口或关闭自动吐货";
             job.put("port",port.copy());
@@ -67,15 +60,59 @@ public final class FactoryOrders {
         line.batchQty=qty;
         line.order=job;
         line.ticksLeft=job.getInt("duration");
+        line.dueAt=p.server.overworld().getGameTime()+line.ticksLeft;
         line.busy=true;
+        int wait=FastCd.ticks(p.serverLevel(),line.ticksLeft);
+        data.nextDeadline=Math.min(data.nextDeadline,p.server.overworld().getGameTime()+wait);
         data.setDirty();
-        return "§a已排产  "+r.name()+" ×"+amount+"  /  "+line.ticksLeft/20+" 秒";
+        return "§a已排产  "+r.name()+" ×"+amount+"  /  "+wait/20+" 秒";
+    }
+
+    // Quantities and item keys come exclusively from the server's recipe.
+    // The same ticket follows a finished job through unload, retry and redirection.
+    static CompoundTag freeze(TechCatalog.Recipe r,int qty,String base) {
+        CompoundTag job=new CompoundTag();
+        job.putString("label",r.name());
+        job.putString("out",r.outputId());
+        job.putInt("amount",r.outputCount()*qty);
+        job.putInt("duration",r.seconds()*20*qty);
+        String product=HeavyRecipes.strategicProduct(r.id(),r.outputId());
+        if(!product.isEmpty() && !base.isEmpty()) {
+            job.putString("base",base);
+            job.putString("product",product);
+            job.putUUID("ticket",UUID.randomUUID());
+        }
+        return job;
     }
 
     static boolean advance(LineState line) {
         if(!line.busy) return false;
         line.ticksLeft=Math.max(0,line.ticksLeft-20);
-        if(line.ticksLeft>0) return false;
+        return line.ticksLeft==0 && finish(line);
+    }
+
+    static int remaining(LineState line,FastCd clock,long now) {
+        if(!line.busy)return 0;
+        int duration=Math.max(Math.max(line.ticksLeft,line.legacyDuration),line.order.getInt("duration"));
+        long due=line.dueAt>0?line.dueAt:now+line.ticksLeft;
+        return (int)Math.max(0,clock.deadline(due,duration)-now);
+    }
+
+    static boolean advance(LineState line,FastCd clock,long now) {
+        if(!line.busy)return false;
+        if(line.dueAt<=0)line.dueAt=now+line.ticksLeft;
+        if(line.legacyDuration==0&&!line.order.contains("duration"))line.legacyDuration=line.ticksLeft;
+        if(remaining(line,clock,now)>0){
+            line.ticksLeft=(int)Math.max(0,line.dueAt-now);
+            return false;
+        }
+        return finish(line);
+    }
+
+    private static boolean finish(LineState line){
+        line.dueAt=0;
+        line.legacyDuration=0;
+        line.ticksLeft=0;
         line.busy=false;
         line.outputReady=Math.max(1,line.batchQty);
         return true;
@@ -83,21 +120,30 @@ public final class FactoryOrders {
 
     static boolean tick(MinecraftServer server,WorldTechSavedData data) {
         boolean changed=false;
+        var clock=server==null?null:FastCd.get(server.overworld());
+        long now=server==null?0:server.overworld().getGameTime();
         for(var e:data.lines.entrySet()) for(LineState line:e.getValue()) {
             if(!line.busy) continue;
             changed=true;
-            if(!advance(line)) continue;
-            if(line.order.contains("base")) credit(server,e.getKey(),line);
+            boolean finished=clock==null?advance(line):advance(line,clock,now);
+            if(!finished){
+                if(server!=null)data.nextDeadline=Math.min(data.nextDeadline,now+remaining(line,clock,now));
+                continue;
+            }
+            if(line.order.contains("base")) credit(server,e.getKey(),line,"");
             else if(line.order.contains("port")) deliver(server,e.getKey(),line,null);
         }
         return changed;
     }
 
-    private static String credit(MinecraftServer server,UUID owner,LineState line) {
+    // A rejected redirect must not overwrite the original address. Its receipt
+    // may already exist in the warehouse after a save between credit and reset.
+    static String credit(MinecraftServer server,UUID owner,LineState line,String redirect) {
         var b=FactoryLink.backend();
         var job=line.order;
         if(b==null || !job.hasUUID("ticket")) return "基地后勤未连接";
-        String why=b.credit(server,owner,job.getString("base"),job.getString("product"),
+        String address=redirect.isEmpty()?job.getString("base"):redirect;
+        String why=b.credit(server,owner,address,job.getString("product"),
                 job.getInt("amount"),job.getUUID("ticket"));
         if(why.isEmpty()) reset(line);
         else job.putString("hold",why);
@@ -106,6 +152,8 @@ public final class FactoryOrders {
 
     private static void reset(LineState line) {
         line.outputReady=line.batchQty=line.ticksLeft=0;
+        line.dueAt=0;
+        line.legacyDuration=0;
         line.busy=false;
         line.recipeId="";
         line.order=new CompoundTag();
@@ -136,6 +184,14 @@ public final class FactoryOrders {
         int initial=job.getInt("amount"),left=initial;
         for(int step=0;left>0 && step<64;step++) {
             ItemStack stack=new ItemStack(item);
+            if ("createbigcannons:autocannon_cartridge".equals(job.getString("out"))) {
+                // CBC stores the projectile on a loaded cartridge. An untagged
+                // stack looks like ammunition but cannot be fired.
+                CompoundTag round=new CompoundTag();
+                round.putString("id","createbigcannons:ap_autocannon_round");
+                round.putByte("Count",(byte)1);
+                stack.getOrCreateTag().put("Projectile",round);
+            }
             int n=Math.min(stack.getMaxStackSize(),left);
             stack.setCount(n);
             int rest;
@@ -182,9 +238,8 @@ public final class FactoryOrders {
                     if(b==null) return "§e基地后勤未连接";
                     why=b.validate(p,target,job.getString("product"),job.getInt("amount"));
                     if(!why.isEmpty()) return "§e"+why;
-                    job.putString("base",target);
                 }
-                why=credit(p.server,p.getUUID(),line);
+                why=credit(p.server,p.getUUID(),line,target);
                 return why.isEmpty()?"§a已入战略库":"§e"+why;
             }
             int n=deliver(p.server,p.getUUID(),line,p);
@@ -204,6 +259,9 @@ public final class FactoryOrders {
     public static CompoundTag snapshot(ServerPlayer p) {
         var data=WorldTechSavedData.get(p.server);
         var out=new CompoundTag();
+        var clock=FastCd.get(p.serverLevel());
+        long now=p.server.overworld().getGameTime();
+        out.putBoolean("fastcd",clock.enabled());
         var b=FactoryLink.backend();
         if(b!=null) out.merge(b.bases(p));
         out.put("port",FactorySupply.binding(p));
@@ -222,8 +280,8 @@ public final class FactoryOrders {
             j.putBoolean("base",line.order.contains("base"));
             j.putString("destination",line.order.getString("base"));
             j.putBoolean("auto",line.order.contains("port"));
-            j.putInt("ticks",line.ticksLeft);
-            j.putInt("duration",line.order.getInt("duration"));
+            j.putInt("ticks",remaining(line,clock,now));
+            j.putInt("duration",clock.ticks(line.order.getInt("duration")));
             j.putInt("qty",line.batchQty);
             if(line.outputReady>0) j.putInt("ready",line.order.contains("amount")?line.order.getInt("amount"):line.outputReady);
             jobs.add(j);

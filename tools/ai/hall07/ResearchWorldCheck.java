@@ -78,7 +78,7 @@ public final class ResearchWorldCheck {
         for (String id : List.of("pads_cell","radar_fueler","dev_landing_0","dev_landing_2","dev_rack_1"))
             check(!WorldTechOps.recipeUnlocked(entry,id), "later product "+id);
         var fresh = new WorldTechSavedData();
-        for (String id : List.of("ind_build", "radar_airborne", "radar_search", "radar_sonar")) {
+        for (String id : List.of("ind_build", "radar_airborne", "radar_search", "msl_pads", "radar_sonar")) {
             check(WorldTechOps.unlocked(fresh,id), "parallel opening "+id);
             fresh.node(id).chequePts = 1;
         }
@@ -115,8 +115,9 @@ public final class ResearchWorldCheck {
         }
         for (int i=0;i<TechCatalog.MAX_LINES;i++) snap.lines.add(new TechSnapshot.LineView());
         boolean army=TechCatalog.isBuiltin("army_fob_base");
-        check(snap.nodes.size()==(army?47:44) && snap.recipes.size()==(army?382:359),"runtime catalogue");
-        check(snap.recipes.stream().filter(r->HeavyRecipes.category(r.id)==0).count()==(army?2:0), "raw material gates");
+        check(snap.nodes.size()==(army?47:44) && snap.recipes.size()==(army?383:361),"runtime catalogue");
+        check(snap.recipes.stream().filter(r->HeavyRecipes.category(r.id)==0 && r.techId.isEmpty() && r.unlocked)
+                .count()==2, "raw material gates");
         check(snap.recipes.stream().filter(r->HeavyRecipes.isUnit(r.id)).count()==(army?17:0), "unit gates");
         check(TechCatalogSeed.retiredOrderCount("ind_rail")==6 && TechCatalogSeed.retiredOrderCount("eng_signal")==6
                 && "minecraft:observer".equals(TechCatalogSeed.retiredOrderOutput("ind_sensor")), "retired industry orders");
@@ -143,7 +144,8 @@ public final class ResearchWorldCheck {
             decoded.installClientCatalog();
             for (var r:snap.recipes) {
                 var decodedRecipe = TechCatalog.recipe(r.id);
-                check(decodedRecipe.outputId().equals(r.outputId) && decodedRecipe.inputs().equals(r.inputs)
+                check(decodedRecipe.techId().equals(r.techId) && decodedRecipe.outputId().equals(r.outputId)
+                        && decodedRecipe.inputs().equals(r.inputs)
                         && decodedRecipe.outputCount()==r.outputCount && decodedRecipe.seconds()==r.seconds, r.id);
             }
             return size;

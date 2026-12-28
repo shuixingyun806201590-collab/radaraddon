@@ -18,13 +18,13 @@ final class Supplies {
         if(!ChequeCurrency.pay(yard.profile(p.getUUID()),p,cost))return false;
         yard.setDirty();return true;
     }
-    static int remaining(SupplyPost post){
-        long left=post.nextOffer-System.currentTimeMillis();
+    static int remaining(ServerLevel level,SupplyPost post){
+        long left=FastCd.get(level).millisDeadline(post.nextOffer,MERC_SECONDS*1000L)-System.currentTimeMillis();
         return (int)Math.min(MERC_SECONDS,Math.max(0,(left+999)/1000));
     }
     static String hire(ServerPlayer player,SupplyBook book,SupplyPost p,boolean vehicle){
         if(!p.field||!p.online())return "请先完成前线基地建设";
-        if(remaining(p)>0)return "本基地正在等待下一批雇佣兵";
+        if(remaining(player.serverLevel(),p)>0)return "本基地正在等待下一批雇佣兵";
         String model=vehicle?p.offer():"infantry";
         if(!book.room(p,model,1))return "没有空闲指挥位";
         int cost=price(model);
@@ -36,6 +36,7 @@ final class Supplies {
         book.setDirty();return "";
     }
     static String buy(ServerPlayer player,SupplyBook book,SupplyPost p,String model){
+        if(p.sea()&&(!carrierAllows(model)||!PostSites.carrierReady(player.serverLevel(),p,false)))return "航母只可补购运输直升机，请确认甲板在线";
         if(!p.rearReady()||!book.room(p,model,1))return "请在合法后方基地补购可用运力";
         if(!charge(player,price(model)))return "绿宝石券不足，需要 "+price(model);
         var u=new SupplyUnit(model,false);p.pool.put(u.id,u);
@@ -69,6 +70,13 @@ final class Supplies {
                 u.stay=true;b.setDirty();return "";
             }
             if(!u.state.equals("ACTIVE"))return "该单位尚未出营或正在整备";
+            if(p.sea() && u.type()!=2 && SeaLanding.deployed(u.roster)){
+                Vec3 beach=SeaLanding.pickup(p,u);
+                if(!player.getUUID().equals(p.owner)||beach==null||!PostSites.carrierReady(l,p,true)
+                        ||!LogisticsRoster.recall(l,u.roster,beach))return "请确认原航母军营和滩头集合点可用";
+                // Never relaunch a ground unit onto a moving runway. Only the next legal wave may reissue it.
+                u.stay=true;u.state="RECALL";b.setDirty();return "";
+            }
             if(u.type()==2){
                 if(!p.airfield())return "无合法停机坪";
                 Vec3 at=airPosition(l,p,u);
@@ -79,7 +87,8 @@ final class Supplies {
                 Vec3 last=LogisticsRoster.position(u.roster);
                 if(last==null||!player.getUUID().equals(p.owner)||!u.roster.hasUUID("owner")
                         ||!p.owner.equals(u.roster.getUUID("owner")))return "无法确认单位归属与位置";
-                var destination=b.nearestGround(p.owner,u,last,p,null,true);
+                var destination=u.type()==0 && !p.sea() && RadioInfantry.deployed(u.roster)
+                        ? p : b.nearestGround(p.owner,u,last,p,null,true);
                 if(destination==null||!LogisticsRoster.recall(l,u.roster,destination.point(u.type())))return "附近没有可接收该编制的前线基地";
                 u.target=last;
                 if(destination!=p){
@@ -94,20 +103,24 @@ final class Supplies {
     static boolean launch(ServerLevel l,SupplyPost p,SupplyUnit u,Vec3 from,Vec3 target){
         if(u.type()==2){
             var player=l.getServer().getPlayerList().getPlayer(p.owner);
-            if(!p.airfield()||player==null)return false;
+            if(!p.airfield()||player==null||p.sea()&&(!carrierAllows(u.model)||!PostSites.carrierReady(l,p,false)))return false;
             var radio=RadioNetOps.findNear(player);
             if(radio==null||radio.iff<=0)return false;
             long sortie=AirSupportOps.launch(l,p.owner,u.id,u.model,from,target,radio.iff);
             if(sortie<=0)return false;
-            AirSlot.clear(u);
-            u.roster.putLong("sortie",sortie);
-            u.roster.putLong("airHull",AirSupportOps.hull(l,p.owner,u.id));
-            u.roster.remove("lastReceipt");u.roster.remove("handoff");
-            clearAirPayment(u);
-            u.roster.remove("absent");
-            u.readyAt=0;
+            bindFlight(l,p,u,sortie);
         }else if(!LogisticsRoster.start(l,u.roster,u.id,p.owner,u.model,from,target))return false;
+        RadioInfantry.launched(u);
         u.target=target;u.state="ACTIVE";return true;
+    }
+    static void bindFlight(ServerLevel l,SupplyPost p,SupplyUnit u,long sortie){
+        AirSlot.clear(u);
+        u.roster.putLong("sortie",sortie);
+        u.roster.putLong("airHull",AirSupportOps.hull(l,p.owner,u.id));
+        u.roster.remove("lastReceipt");u.roster.remove("handoff");
+        clearAirPayment(u);
+        u.roster.remove("absent");
+        u.readyAt=0;
     }
     static Vec3 airPosition(ServerLevel l,SupplyPost p,SupplyUnit u){
         long hull=AirSupportOps.hull(l,p.owner,u.id);
@@ -173,7 +186,7 @@ final class Supplies {
         if(!p.pay(cost))return false;
         u.roster.remove("returnCost");u.roster.remove("returnBase");
         u.roster.remove("returnPrepaid");
-        u.state="REARM";u.readyAt=prepaid?Math.max(now,u.readyAt):now+REARM;
+        u.state="REARM";u.ready(prepaid?Math.max(now,u.readyAt):now+REARM,REARM);
         return true;
     }
     static Map<String,Integer> kit(Map<String,Integer> ammo,int fuel,boolean repair){
@@ -191,24 +204,29 @@ final class Supplies {
     static boolean has(SupplyPost p,Map<String,Integer> cost){
         return cost!=null&&cost.entrySet().stream().allMatch(e->p.get(e.getKey())>=e.getValue());
     }
+    static void finishService(ServerLevel level,SupplyBook book,SupplyPost p,SupplyUnit u,long now){
+        Vec3 point=p.world(level,p.point(u.type()));if(point==null)return;
+        u.state="PARK";
+        if(!u.stay&&!launch(level,p,u,point,u.target)){
+            // Keep the paid return pending without another debit.
+            u.state="REARM";u.ready(now+100,100);
+        }
+        book.setDirty();
+    }
     static void upkeep(ServerLevel level,SupplyBook book,SupplyPost p){
         if(!p.online())return;
         for(var it=p.pool.values().iterator();it.hasNext();){
-            SupplyUnit u=it.next();if(u.parked())continue;
-            Vec3 point=p.world(level,p.point(u.type()));if(point==null)continue;
+            SupplyUnit u=it.next();if(u.parked()||u.state.equals("AIRLIFT"))continue;
             long now=level.getGameTime();
-            book.setDirty();
             if(u.state.equals("REARM")){
-                if(now>=u.readyAt){
-                    u.state="PARK";
-                    if(!u.stay&&!launch(level,p,u,point,u.target)){
-                        // The pad may be occupied or outside the naturally loaded world.
-                        // Keep the paid return pending and retry without another debit.
-                        u.state="REARM";u.readyAt=now+100;
-                    }
-                }
+                var clock=FastCd.get(level);
+                long due=u.readyAt(clock);
+                if(now>=due)finishService(level,book,p,u,now);
+                else if(clock.enabled())book.nextServiceTick=Math.min(book.nextServiceTick,due);
                 continue;
             }
+            Vec3 point=p.world(level,p.point(u.type()));if(point==null)continue;
+            book.setDirty();
             boolean recall=u.state.equals("RECALL");
             if(u.type()==2){
                 if(u.state.equals("WAIT_STOCK")){
@@ -227,7 +245,7 @@ final class Supplies {
                 if(!pilot.parked()&&!pilot.servicing(p.id)){airDenied(u);continue;}
                 if(!pilot.parked()||!p.airfield()||!airPending(u,p.id))continue;
                 long paid=u.roster.getLong("paidUntil");
-                if(now<paid)continue;
+                if(now<FastCd.deadline(level,paid,REARM))continue;
                 Object ship=VsPhysics.shipById(level,hull);
                 Vec3 at=ship==null?null:VsPhysics.worldPos(ship);
                 if(at==null||!Double.isFinite(point.lengthSqr()+at.lengthSqr()))continue;
@@ -243,23 +261,26 @@ final class Supplies {
                 if(damaged&&p.get(MATERIALS)<1)continue;
                 if(!AirSupportOps.park(level,p.owner,u.id,point))continue;
                 if(damaged)p.pay(Map.of(MATERIALS,1));
-                clearAirPayment(u);u.readyAt=paid;
+                clearAirPayment(u);u.ready(paid,REARM);
             }else{
+                Vec3 pickup=SeaLanding.pickup(p,u);
+                if(pickup!=null)point=pickup;
                 String result=LogisticsRoster.tick(level,u.roster,recall?point:null);
                 if(result.equals("LOST")){
                     var at=LogisticsRoster.position(u.roster);
                     book.loss(p.owner,at==null?point:at,now,u.model);it.remove();continue;
                 }
                 if(result.equals("RETRY")){
-                    if(!u.stay&&u.readyAt>0){u.state="REARM";u.readyAt=now+100;}
+                    if(!u.stay&&u.readyAt>0){u.state="REARM";u.ready(now+100,100);}
                     else u.state="PARK";
                     continue;
                 }
                 if(!recall||!"ARRIVED".equals(result))continue;
+                if(pickup!=null&&!PostSites.carrierReady(level,p,true))continue;
                 var cost=kit(LogisticsRoster.ammo(level,u.roster),u.type()==1?1:0,
                     u.type()==1||LogisticsRoster.damaged(level,u.roster));
                 if(!has(p,cost)||!LogisticsRoster.park(level,u.roster,point,true))continue;
-                p.pay(cost);u.readyAt=now+REARM;
+                p.pay(cost);u.ready(now+REARM,REARM);
             }
             u.state="REARM";
         }

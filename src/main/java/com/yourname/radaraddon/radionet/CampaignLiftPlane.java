@@ -34,7 +34,7 @@ public final class CampaignLiftPlane {
         AirSupportHulls.add(ship);
         IffRegistry.setTransient(l,ship,iff);
         var s=new AirdropSortie(ship,key,"",l.dimension(),iff,team,target,
-                Math.toDegrees(Math.atan2(dir.x,dir.z)),0,0,l.getGameTime(),-1);
+                Math.toDegrees(Math.atan2(dir.x,dir.z)),0,null,l.getGameTime(),-1);
         s.shipId=ship;s.routeHeight=position.y;s.lastMotion=s.startTick;
         return new CampaignLiftPlane(s,VsPhysics.shipById(l,ship));
     }

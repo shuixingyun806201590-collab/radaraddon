@@ -34,6 +34,11 @@ public final class FactoryPanel {
     private String selected="",target="",message="";
     private long until;
 
+    private int seconds(RecipeView recipe,int batches) {
+        int normal=recipe.seconds*batches;
+        return state.getBoolean("fastcd")?Math.min(5,normal):normal;
+    }
+
     public void enter(BlockPos hall,String recipe) {
         this.hall=hall;
         selected=recipe;
@@ -97,7 +102,7 @@ public final class FactoryPanel {
                 g.renderItem(new ItemStack(ForgeRegistries.ITEMS.getValue(new ResourceLocation(r.outputId))),15,y+3);
             }
             ui.label(37,y+7,134,r.name,focus?MINT:r.unlocked?PAPER:MUTED);
-            ui.label(174,y+7,40,r.unlocked?r.seconds+"s":"锁定",r.unlocked?MUTED:GOLD);
+            ui.label(174,y+7,40,r.unlocked?seconds(r,1)+"s":"锁定",r.unlocked?MUTED:GOLD);
             ui.hit(9,y,206,23,()->choose(r.id));
         }
         if(rows.size()>10) {
@@ -162,29 +167,33 @@ public final class FactoryPanel {
         ui.label(301,112,30,"×"+qty,PAPER);
         ui.button(331,107,20,17,"+",AQUA,false,()->qty=Math.min(16,qty+1));
         ui.button(355,107,34,17,"×16",AQUA,false,()->qty=16);
-        ui.label(396,112,83,(qty*r.seconds)+" 秒",PAPER);
+        ui.label(396,112,83,seconds(r,qty)+" 秒",PAPER);
         var port=state.getCompound("port");
         var dest=base();
-        boolean strategic=tab==2 || tab==0&&!target.isEmpty();
-        boolean valid=!strategic || dest.getBoolean("ready") && (!dest.getBoolean("sea") || tab!=2 || HeavyRecipes.carrierEligible(r.id));
+        boolean cargo=!HeavyRecipes.strategicProduct(r.id,r.outputId).isEmpty();
+        boolean strategic=tab==2 || cargo&&!target.isEmpty();
+        boolean shipBlocked=tab==2 && dest.getBoolean("sea") && !HeavyRecipes.carrierEligible(r.id,dest.getBoolean("barracks"));
+        boolean valid=!strategic || dest.getBoolean("ready") && !shipBlocked;
         boolean enabled=!state.isEmpty() && enough && r.unlocked && valid && (strategic || !auto || !port.isEmpty());
         String id=r.id;
         String receiver=strategic?target:"";
         ui.button(482,107,100,17,enabled?"开工  ▶":!r.unlocked?"待解锁":!enough?"缺料":!valid?"需合格基地":"未绑定",MINT,enabled,
                 enabled?()->FactoryNetwork.request(START,hall,id,receiver,qty,!strategic&&auto):null);
-        ui.label(236,133,168,port.isEmpty()?"未绑定  /  使用背包":port.getString("name")+(port.getBoolean("loaded")?"":" · 离线"),port.getBoolean("loaded")?MINT:MUTED);
+        ui.label(236,133,168,strategic?(tab==1?"弹药直发  /  后方战略库":"后方基地收货"):port.isEmpty()?"未绑定  /  使用背包":port.getString("name")+(port.getBoolean("loaded")?"":" · 离线"),port.getBoolean("loaded")?MINT:MUTED);
         ui.button(409,128,88,18,strategic?"战略库入账":auto?"■ 自动吐货":"□ 自动吐货",MINT,!strategic&&auto,strategic?null:()->auto=!auto);
         ui.button(501,128,81,18,"地图选点",BLUE,false,()->Minecraft.getInstance().setScreen(
-                new OperationScreen(parent,hall,baseId->{target=baseId;refresh();})));
-        String route=tab==1?"军工  →  "+(auto?"绑定出货口":"电台取货"):target.isEmpty()?
+                new OperationScreen(parent,hall,baseId->{target=baseId;refresh();},id)));
+        String route=tab==1&&!strategic?(cargo?"弹药  →  ":"军工  →  ")+(auto?"绑定出货口":"电台取货"):target.isEmpty()?
                 (tab==2?"请选择后方基地":"本地出货  /  可用于建造首座基地"):
                 (dest.getBoolean("sea")?"航母":"陆基")+"  →  "+dest.getString("name")+"  "+dest.getString("reason");
-        if(tab==2 && dest.getBoolean("sea") && !HeavyRecipes.carrierEligible(r.id))
-            route="航母只接收垂直起降航空器与补给";
+        if(shipBlocked && dest.getBoolean("ready"))
+            route=HeavyRecipes.carrierEligible(r.id,true)?"步兵与装甲需同舰军营核心在线":"航母不接收卡车或固定翼飞机";
         ui.label(236,151,293,route,valid?BLUE:GOLD);
         if(!target.isEmpty()) ui.button(537,148,45,14,"清除",GOLD,false,()->target="");
         var techNode=tech.node(r.techId);
         String note=!r.unlocked?"前置科技  /  "+(techNode==null?r.techId:techNode.name):
+                strategic?"完工后直接入库，拒收时可在产线重试或改送。":
+                tab==1&&cargo?"地图选定后方基地可直发弹药，未选时按本地方式出货。":
                 !port.isEmpty()&&!port.getBoolean("loaded")?"出货口未加载，仅从背包扣料。完工未投递可手取。":"左栏滚轮浏览  ·  图纸区滚轮调整批量";
         ui.label(236,166,346,Util.getMillis()<until?message:note,r.unlocked?MUTED:GOLD);
     }
@@ -212,7 +221,7 @@ public final class FactoryPanel {
             ui.label(260,y+5,149,idleLine?locked?"需要扩建厂房":"空闲":label+" ×"+j.getInt("qty"),idleLine?MUTED:PAPER);
             if(idleLine) continue;
             int total=Math.max(1,j.getInt("duration"));
-            if(total==1 && r!=null) total=Math.max(1,r.seconds*20*j.getInt("qty"));
+            if(total==1 && r!=null) total=Math.max(1,seconds(r,j.getInt("qty"))*20);
             ui.bar(413,y+8,95,3,out>0?1:1-(double)ticks/total,out>0?GOLD:hue);
             if(out<=0) ui.label(520,y+5,66,((ticks+19)/20)+" 秒",hue);
             else {

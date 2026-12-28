@@ -126,17 +126,21 @@ public final class FactoryOrdersCheck {
         var original = FactoryLink.backend();
         var data = new WorldTechSavedData();
         var line = begin(data.linesOf(OWNER), recipe, 2);
-        UUID ticket = UUID.randomUUID();
-        line.order.putUUID("ticket", ticket);
-        line.order.putString("base", "base.windward");
-        line.order.putString("product", HeavyRecipes.unitKey(line.recipeId));
+        var r = TechCatalog.builtinRecipes().get(recipe);
+        int amount = 2 * r.outputCount();
+        int slot = data.linesOf(OWNER).indexOf(line);
+        line.order = FactoryOrders.freeze(r, 2, "base.windward");
+        check(line.order.hasUUID("ticket"), "missing receipt for " + recipe);
+        UUID ticket = line.order.getUUID("ticket");
         line.ticksLeft = 20;
         var credited = new HashSet<UUID>();
         int[] calls = {0}, total = {0};
         var mock = new FactoryLink.Backend() {
             public String credit(MinecraftServer server, UUID owner, String base, String product, int count, UUID id) {
-                check(OWNER.equals(owner) && "base.windward".equals(base) && expectedKey.equals(product)
-                        && count == 2 && ticket.equals(id), "credit identity");
+                check(OWNER.equals(owner) && expectedKey.equals(product)
+                        && count == amount && ticket.equals(id), "credit identity");
+                if ("base.redirect".equals(base)) return "conflicting receipt";
+                check("base.windward".equals(base), "original base");
                 if (++calls[0] == 1) return "full";
                 if (credited.add(id)) total[0] += count;
                 return "";
@@ -155,16 +159,20 @@ public final class FactoryOrdersCheck {
                     && !line.busy && line.order.getString("hold").equals("full"), "failed credit held");
             check(!FactoryOrders.tick(null, data) && calls[0] == 1, "no runaway retries");
             var checkpoint = data.save(new CompoundTag());
-            var credit = FactoryOrders.class.getDeclaredMethod("credit", MinecraftServer.class, UUID.class, LineState.class);
-            credit.setAccessible(true);
             // Replay the same saved order after a simulated lost acknowledgement.
             for (int attempt = 0; attempt < 2; attempt++) {
-                var order = WorldTechSavedData.load(checkpoint.copy()).linesOf(OWNER).get(3);
-                check("".equals(credit.invoke(null, null, OWNER, order)), "retry acknowledgement");
+                var order = WorldTechSavedData.load(checkpoint.copy()).linesOf(OWNER).get(slot);
+                if (attempt == 1) {
+                    check("conflicting receipt".equals(FactoryOrders.credit(null, OWNER, order, "base.redirect"))
+                            && "base.windward".equals(order.order.getString("base"))
+                            && ticket.equals(order.order.getUUID("ticket"))
+                            && order.outputReady == 2, "failed redirect must preserve the saved receipt");
+                }
+                check(FactoryOrders.credit(null, OWNER, order, "").isEmpty(), "retry acknowledgement");
                 check(order.outputReady == 0 && order.batchQty == 0 && order.order.isEmpty()
                         && order.recipeId.isEmpty() && !order.busy, "release only on confirmation");
             }
-            check(calls[0] == 3 && total[0] == 2 && credited.size() == 1, "stable ticket and idempotent mock");
+            check(calls[0] == 3 && total[0] == amount && credited.size() == 1, "stable ticket and idempotent mock");
         } finally {
             FactoryLink.install(original);
         }
@@ -178,6 +186,18 @@ public final class FactoryOrdersCheck {
         legacy();
         pools();
         frozenPort();
+        retry("industrial_materials", "industrial_materials");
+        retry("fuel_supply", "fuel_supply");
+        retry("cbc_autocannon", "createbigcannons:autocannon_cartridge");
+        retry("laser_aam", "radaraddon:laser_guided_missile");
+        retry("dev_tactical_6", "radaraddon:kh38mt");
+        for (String id : List.of("cbc_autocannon", "laser_aam", "dev_tactical_6", "dev_tactical_2")) {
+            var r = TechCatalog.builtinRecipes().get(id);
+            var physical = FactoryOrders.freeze(r, 2, id.equals("dev_tactical_2") ? "base.windward" : "");
+            check(!physical.contains("base") && !physical.contains("ticket") && !physical.contains("product")
+                    && physical.getInt("amount") == 2 * r.outputCount()
+                    && physical.getString("out").equals(r.outputId()), "physical fallback for " + id);
+        }
         retry("unit_rseji_agm","rseji-AGM");
         retry("unit_rseji_tv","rseji-tv");
         retry("unit_rseji_kh38","rseji-kh38");

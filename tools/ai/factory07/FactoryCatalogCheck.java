@@ -9,6 +9,9 @@ import static com.yourname.radaraddon.company.tech.TechCatalog.cost;
 
 /** Standalone JVM test. Supply the actual merged army_logistics seed for the integration checks. */
 public final class FactoryCatalogCheck {
+    private static final Set<String> RAW = Set.of("industrial_materials", "fuel_supply");
+    private static final String CBC = "createbigcannons:autocannon_cartridge";
+
     private static void check(boolean condition, String label) {
         if (!condition) throw new AssertionError(label);
     }
@@ -33,22 +36,55 @@ public final class FactoryCatalogCheck {
         }
     }
 
+    private static Set<String> available(WorldTechSavedData data) {
+        var ids = new HashSet<String>();
+        for (var r : TechCatalog.recipes(data)) if (WorldTechOps.recipeAvailable(data, r)) ids.add(r.id());
+        return ids;
+    }
+
+    private static void opening() {
+        // The two raw conversions work in an empty save, without completing or funding any node.
+        var fresh = new WorldTechSavedData();
+        check(available(fresh).equals(RAW) && fresh.nodes.isEmpty(), "only two raw recipes at T0");
+        var recipes = TechCatalog.mergedRecipes(fresh);
+        price(recipes, "search_radar", 4, 2, 40);
+        price(recipes, "pads_launcher", 4, 2, 40);
+        for (String id : List.of("radar_search", "msl_pads", "radar_airborne", "radar_sonar")) {
+            var data = new WorldTechSavedData();
+            var node = TechCatalog.node(data, id);
+            check(node.prereqs().isEmpty() && node.extraMats().isEmpty()
+                    && WorldTechOps.unlocked(data, id), "first research " + id);
+            var progress = data.node(id);
+            progress.chequePts = node.chequeNeed();
+            progress.rpPts = node.rpNeed();
+            check(available(data).equals(RAW), "incomplete " + id);
+            progress.timePts = node.timeNeed();
+            progress.complete = true;
+            var expected = new HashSet<>(RAW);
+            for (var r : recipes.values()) if (r.techId().equals(id)) expected.add(r.id());
+            check(expected.contains(node.unlockRecipe()) && available(data).equals(expected), "isolated unlock " + id);
+        }
+        fresh.removedRecipeIds.add("fuel_supply");
+        check(available(fresh).equals(Set.of("industrial_materials")), "respect explicit removal");
+    }
+
     private static void armyGates(WorldTechSavedData data) {
-        // No industrial goods, units or base required to unlock the two raw recipes.
+        var base = Set.of("dispatch_terminal", "fob_core", "barracks_core", "airport_control",
+                "cbc_autocannon", "unit_truck", "unit_ifv8", "unit_infantry");
         for (String id : List.of("ind_build", "dev_wheel", "army_fob_base")) {
-            check(!WorldTechOps.recipeUnlocked(data,"industrial_materials"), "premature unlock " + id);
+            var ids = available(data);
+            check(ids.containsAll(RAW) && base.stream().noneMatch(ids::contains), "before " + id);
             check(WorldTechOps.unlocked(data, id), "bootstrap " + id);
             check(TechCatalog.node(data, id).extraMats().isEmpty(), "external costs " + id);
             data.node(id).complete = true;
         }
-        for (String id : List.of("industrial_materials", "fuel_supply", "dispatch_terminal", "fob_core",
-                "barracks_core", "unit_truck", "unit_ifv8", "unit_infantry"))
-            check(WorldTechOps.recipeUnlocked(data,id), "base tier " + id);
-        check(!WorldTechOps.recipeUnlocked(data,"airport_control")
+        check(available(data).containsAll(base), "base tier");
+        check(!WorldTechOps.recipeUnlocked(data,"unit_fighter")
                 && !WorldTechOps.recipeUnlocked(data,"unit_n90m"), "late tiers");
         // Even a completed record cannot bypass a removed definition.
         data.removedIds.add("army_fob_base");
-        check(!WorldTechOps.recipeUnlocked(data,"unit_truck") && !WorldTechOps.recipeUnlocked(data,"fuel_supply"), "removed gate");
+        var remaining = available(data);
+        check(remaining.containsAll(RAW) && base.stream().noneMatch(remaining::contains), "removed gate");
         data.removedIds.clear();
         var air=TechCatalog.node(data,"army_adv_air");
         check(air.prereqs().containsAll(List.of("army_armor_heli","bmb_jdam")), "guided aviation prerequisites");
@@ -62,13 +98,14 @@ public final class FactoryCatalogCheck {
     public static void main(String[] args) {
         var data = new WorldTechSavedData();
         var all = TechCatalog.builtinRecipes();
-        check(all.size() == 382, "seed count " + all.size());
+        check(all.size() == 383, "seed count " + all.size());
         var unitKeys = new HashSet<String>();
         int[] byCategory = new int[3];
         for (var r : all.values()) {
             int category = HeavyRecipes.category(r);
             byCategory[category]++;
-            check(r.outputId().startsWith("radaraddon:") && !r.techId().isBlank(), "output " + r.id());
+            check(r.id().equals("cbc_autocannon") ? r.outputId().equals(CBC) : r.outputId().startsWith("radaraddon:"), "output " + r.id());
+            check(r.techId().isBlank() == RAW.contains(r.id()), "gate " + r.id());
             check(TechCatalogSeed.retiredOrderOutput(r.id()) == null, "retired " + r.id());
             check(r.id().equals(TechCatalog.sanitizeId(r.id())), "unstable id " + r.id());
             if (category != 0) {
@@ -81,16 +118,25 @@ public final class FactoryCatalogCheck {
                 check(r.outputId().equals("radaraddon:" + r.id()), "unit label");
             }
         }
-        check(byCategory[0] == 2 && byCategory[1] == 363 && byCategory[2] == 17, "categories");
+        check(byCategory[0] == 2 && byCategory[1] == 364 && byCategory[2] == 17, "categories");
         check(unitKeys.equals(Set.of("infantry", "truck", "ifv8", "n54", "n90m", "z90m", "n1000",
                 "ch53", "rseji", "rseji-aa", "rseji-rk", "rseji-AGM", "rseji-tv", "rseji-kh38", "attack", "fighter", "il76")), "backend roster");
         check(HeavyRecipes.carrierEligible("fuel_supply") && HeavyRecipes.carrierEligible("unit_rseji_tv")
                 && HeavyRecipes.isAir("unit_fighter") && !HeavyRecipes.carrierEligible("unit_fighter")
                 && !HeavyRecipes.carrierEligible("unit_n90m") && !HeavyRecipes.isUnit("unit_fake"), "carrier");
+        for(var model:List.of("infantry","ifv8","n54","n90m","z90m","n1000"))
+            check(!HeavyRecipes.carrierEligible("unit_"+model)
+                    && HeavyRecipes.carrierEligible("unit_"+model,true),"same-ship core required "+model);
+        for(var model:List.of("truck","attack","fighter","il76","fake"))
+            check(!HeavyRecipes.carrierEligible("unit_"+model,true),"carrier rejection "+model);
         price(all, "aesa", 16, 8, 75);
         price(all, "dispatch_terminal", 4, 2, 40);
         price(all, "barracks_core", 12, 6, 60);
         price(all, "airport_control", 12, 6, 60);
+        price(all, "cbc_autocannon", 1, 1, 30);
+        var ammo = all.get("cbc_autocannon");
+        check(ammo.outputCount() == 64 && ammo.equals(TechCatalog.recipeFromNbt(TechCatalog.recipeNbt(ammo)))
+                && ammo.equals(TechCatalog.recipeFromJson(TechCatalog.recipeJson(ammo))), "CBC batch and codec");
         price(all, "fob_core", 24, 12, 90);
         for (String id : List.of("dev_naval_4", "dev_naval_6", "dev_ocean_2")) price(all, id, 32, 16, 120);
         price(all, "unit_infantry", 6, 3, 90);
@@ -113,13 +159,14 @@ public final class FactoryCatalogCheck {
         price(all, "unit_fighter", 56, 36, 360);
         boolean army = TechCatalog.isBuiltin("army_fob_base");
         if (army) armyGates(data);
-        else check(TechCatalog.mergedRecipes(data).size() == 359, "missing army gate");
+        else check(TechCatalog.mergedRecipes(data).size() == 361, "missing army gate");
         // An item registry deliberately containing no virtual units, both with and without Create.
         for (boolean create : List.of(false,true)) {
             TechCatalog.bindItems(id -> !id.startsWith("radaraddon:unit_") && !id.equals("radaraddon:missing")
                     && (create || !id.equals("create:andesite_alloy")));
             materials(all, create);
-            check(TechCatalog.mergedRecipes(data).size() == (army ? 382 : 359), "after binding");
+            opening();
+            check(TechCatalog.mergedRecipes(data).size() == (army ? 383 : 361), "after binding");
         }
         var aesa = all.get("aesa");
         data.recipeOverlays.put("aesa", TechCatalog.withRecipeInputs(aesa,List.of(cost("minecraft:diamond",1))));
@@ -133,12 +180,14 @@ public final class FactoryCatalogCheck {
                 List.of(cost("minecraft:iron_ingot",1)), "radaraddon:cheap",1,40));
         for (int i=0; i<2; i++) {
             var merged = TechCatalog.mergedRecipes(data);
-            check(merged.size() == (army ? 383 : 360) && merged.containsKey("new"), "overlay policy");
+            check(merged.size() == (army ? 384 : 362) && merged.containsKey("new"), "overlay policy");
             price(merged, "aesa", 16, 8, 75);
         }
         // A pre-existing unknown output must disappear at load, even with an old override.
-        TechCatalog.bindItems(id -> !id.equals(aesa.outputId()) && !id.equals("radaraddon:missing"));
+        data.recipeOverlays.put(ammo.id(), ammo);
+        TechCatalog.bindItems(id -> !id.equals(CBC) && !id.equals(aesa.outputId()) && !id.equals("radaraddon:missing"));
+        check(!all.containsKey(ammo.id()) && TechCatalog.recipe(data, ammo.id()) == null, "no CBC installed");
         check(!all.containsKey("aesa") && TechCatalog.recipe(data, "aesa") == null, "registry removal");
-        System.out.println("PASS production catalogue 2/363/17, registry, NBT, JSON, carrier and overlay checks. Army nodes=" + army);
+        System.out.println("PASS production catalogue 2/364/17, T0, independent research, T1, CBC, registry, NBT, JSON, carrier and overlays. Army nodes=" + army);
     }
 }

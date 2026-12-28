@@ -56,6 +56,14 @@ public final class HeavyRecipes {
         return isUnit(id) ? 2 : 1;
     }
 
+    /** Only an explicitly selected rear base receives cargo. Never treat a
+     * user-defined recipe key as a blueprint or an ammunition item. */
+    public static String strategicProduct(String id, String output) {
+        if (isUnit(id)) return unitKey(id);
+        if (category(id) == 0) return id;
+        return com.yourname.radaraddon.logistics.SupplyRules.ammunition(output) ? output : "";
+    }
+
     public static boolean isUnit(String id) {
         return UNITS.containsKey(id);
     }
@@ -70,10 +78,13 @@ public final class HeavyRecipes {
         return u == null ? "" : u.key();
     }
 
-    /** Naval bases receive supplies and VTOL aircraft only. The server validates the actual site. */
+    /** Callers without a live barracks proof can only select deck aircraft and supplies. */
     public static boolean carrierEligible(String id) {
-        String key = unitKey(id);
-        return category(id) == 0 || "ch53".equals(key) || key.startsWith("rseji");
+        return carrierEligible(id,false);
+    }
+
+    public static boolean carrierEligible(String id,boolean barracks) {
+        return category(id) == 0 || com.yourname.radaraddon.logistics.SupplyRules.carrierAllows(unitKey(id),barracks);
     }
 
     static List<TechCatalog.Cost> costs(int materials, int fuel) {
@@ -87,15 +98,17 @@ public final class HeavyRecipes {
     }
 
     static void install() {
-        recipe("industrial_materials", "工业建材", BASE, materialsInputs(false), MATERIALS, 1, 30);
-        recipe("fuel_supply", "燃料补给", BASE, List.of(cost("minecraft:coal", 256),
+        // Both raw conversions must be available before the first research investment.
+        recipe("industrial_materials", "工业建材", "", materialsInputs(false), MATERIALS, 1, 30);
+        recipe("fuel_supply", "燃料补给", "", List.of(cost("minecraft:coal", 256),
                 cost("minecraft:iron_ingot", 64), cost("minecraft:gunpowder", 64),
                 cost("minecraft:redstone", 32)), FUEL, 1, 30);
         recipe("dispatch_terminal", "物流一体出货终端", BASE, costs(4, 2),
                 "radaraddon:logistics_dispatch_terminal", 1, 40);
         recipe("barracks_core", "军营核心", BASE, costs(12, 6), "radaraddon:barracks_core", 1, 60);
-        recipe("airport_control", "机场控制端", AIR, costs(12, 6), "radaraddon:airport_control", 1, 60);
+        recipe("airport_control", "机场控制端", BASE, costs(12, 6), "radaraddon:airport_control", 1, 60);
         recipe("fob_core", "前线 FOB 核心", BASE, costs(24, 12), "radaraddon:fob_core", 1, 90);
+        recipe("cbc_autocannon", "CBC 机炮弹", BASE, costs(1, 1), "createbigcannons:autocannon_cartridge", 64, 30);
         UNITS.forEach((id, u) -> recipe(id, u.label(), u.tech(), costs(u.materials(), u.fuel()),
                 "radaraddon:" + id, 1, u.seconds()));
     }

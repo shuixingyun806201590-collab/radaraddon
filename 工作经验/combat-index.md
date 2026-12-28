@@ -4,6 +4,8 @@
 
 ## 机载雷达、光电与飞行控制
 
+- [电台出击、油弹结算和战损](lessons/2026-12-28-radio-air.md)
+- [海上 FOB、登陆、编制与极速测试](lessons/2026-12-28-sea-support.md)
 - `B跟飞叠影 T高倍地稳 火箭落点 LOCK计数 断节尾烟`→[观瞄与弹效](lessons/optics-flight-fx-1228.md)
 - [rseji 跟随时哑火、禁火预瞄、挂架结算和返航](lessons/2026-12-28-heli-rts.md)
 
@@ -47,7 +49,7 @@
 
 ## 战役、电台与 AI
 
-- 电台工厂旧单、六件一批、出货口换块、战略库重试见 [旧订单交付与端口绑定](lessons/2026-12-28-factory-orders.md)。
+- 电台工厂旧单、出货口换块、真实弹药入库、旧址解绑、战略库重试、武直挂载与前线收货见 [旧订单交付与端口绑定](lessons/2026-12-28-factory-orders.md)。
 
 - [第七频道后方日报、战果去重与旧报还原](lessons/2026-12-27-rear-daily.md)
 

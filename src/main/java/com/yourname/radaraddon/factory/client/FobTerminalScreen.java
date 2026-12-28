@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.factory.client;
 
 import com.yourname.radaraddon.factory.FactoryNetwork;
+import com.yourname.radaraddon.logistics.SupplyRules;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -63,13 +64,14 @@ public final class FobTerminalScreen extends TerminalScreen {
             ui.label(134,y+11,48,ok?"达标":found?"缺格":"未划区",ok?MINT:GOLD);
         }
         if(airport) {
-            ui.label(20,118,160,state.getBoolean("sea")?"航母  /  仅垂直起降与补给":"陆基  /  军营与机场配对",BLUE);
+            ui.label(20,118,160,state.getBoolean("sea")?(state.getBoolean("barracks")?"海上 FOB  /  步兵与装甲":"航母  /  同舰军营可收陆军"):"陆基  /  军营与机场配对",BLUE);
             ui.label(20,160,160,state.getBoolean("ready")?"战略库在线":state.getString("reason"),state.getBoolean("ready")?MINT:GOLD);
             ui.label(20,184,160,"工业建材    "+state.getInt("materials"),PAPER);
             ui.label(20,139,160,"机械动力扳手右键两角划区",MUTED);
         }
         boolean road=state.getBoolean("road");
-        ui.label(20,221,156,road?"●   公路连通":"×   公路中断",road?MINT:RED);
+        if(state.getBoolean("sea"))ui.label(20,221,156,"武直整备  /  无需公路",BLUE);
+        else ui.label(20,221,156,road?"●   公路连通":"×   公路中断",road?MINT:RED);
         int hp=state.getInt("hp");
         ui.label(20,245,159,"核心耐久     "+hp+"%",hp<35?RED:PAPER);
         ui.bar(20,262,159,4,hp*.01,hp<35?RED:MINT);
@@ -90,6 +92,7 @@ public final class FobTerminalScreen extends TerminalScreen {
     private void logistics() {
         ui.card(201,38,186,264,LINE);
         ui.label(211,49,165,"02    库存   /   SUPPLY",AQUA);
+        ui.label(211,286,165,"弹药直发与补给箱  ·  悬停查看",MUTED);
         int value=threshold>=0?threshold:state.getInt("threshold");
         stock("ammo","弹药",69,value);
         stock("fuel","燃料",99,value);
@@ -97,14 +100,20 @@ public final class FobTerminalScreen extends TerminalScreen {
             ui.label(211,134,162,"自动补货阈值    "+value+"%",PAPER);
             ui.bar(211,155,165,3,value*.01,BLUE);
             ui.fill(209+165*value/100,151,5,11,BLUE);
+        } else if(state.getBoolean("sea")){
+            ui.label(211,134,162,"直升机缺口    "+state.getInt("needHeli"),GOLD);
+            ui.label(211,151,162,"岸舰 300 格内可直调",MUTED);
         } else {
             ui.label(211,134,162,"运力缺口    卡车 "+state.getInt("needTruck")+"  直升机 "+state.getInt("needHeli"),GOLD);
             ui.label(211,151,162,"在前线 FOB 调整补货阈值",MUTED);
         }
         ui.fill(211,173,165,1,LINE);
         ui.label(211,183,162,"运力   /   TRANSPORT",AQUA);
-        ui.label(211,205,75,"卡车 "+state.getInt("trucks")+"  缺"+state.getInt("needTruck"),PAPER);
-        ui.button(288,199,88,19,price("truckPrice"),GOLD,false,()->action("buy_truck","",1));
+        if(state.getBoolean("sea"))ui.label(211,205,165,"海上基地不派陆路卡车",MUTED);
+        else {
+            ui.label(211,205,75,"卡车 "+state.getInt("trucks")+"  缺"+state.getInt("needTruck"),PAPER);
+            ui.button(288,199,88,19,price("truckPrice"),GOLD,false,()->action("buy_truck","",1));
+        }
         ui.label(211,231,75,"直升机 "+state.getInt("helis")+"  缺"+state.getInt("needHeli"),PAPER);
         ui.button(288,225,88,19,price("heliPrice"),GOLD,false,()->action("buy_heli","",1));
         boolean on=state.getBoolean("auto");
@@ -149,7 +158,7 @@ public final class FobTerminalScreen extends TerminalScreen {
     private static String poolStatus(CompoundTag row) {
         return switch(row.getString("state")) {
             case "WAIT_STOCK" -> "待料";
-            case "RECALL" -> "归队中";
+            case "RECALL" -> row.getInt("remaining")>0?"整备 "+row.getInt("remaining")+"s":"归队中";
             default -> row.getBoolean("deployed")?"已部署":row.getBoolean("home")?"驻留":
                     row.getInt("remaining")>0?"整备 "+row.getInt("remaining")+"s":"在途";
         };
@@ -167,7 +176,8 @@ public final class FobTerminalScreen extends TerminalScreen {
     private void garrison() {
         ui.card(395,38,196,264,LINE);
         int cd=state.getInt("cd");
-        String time=cd>0?String.format("%d:%02d:%02d",cd/3600,cd/60%60,cd%60):"冷却 8h";
+        String time=cd>0?String.format("%d:%02d:%02d",cd/3600,cd/60%60,cd%60):
+                state.getBoolean("fastcd")?"冷却 5s":"冷却 8h";
         if(state.getBoolean("field")) {
             ui.label(405,49,179,"03    明牌招募  /  "+time,AQUA);
             offer("vehicle","hire_vehicle",65,cd);
@@ -175,7 +185,7 @@ public final class FobTerminalScreen extends TerminalScreen {
         } else {
             ui.label(405,49,179,"03    战略库  /  RESERVES",AQUA);
             ui.label(405,69,179,"雇佣兵可在前线 FOB 招募",MUTED);
-            ui.label(405,89,179,"调拨单位到前线后派出",PAPER);
+            ui.label(405,89,179,state.getBoolean("sea")?"步兵与装甲靠岸自动投送":"调拨单位到前线后派出",PAPER);
         }
         var pool=state.getList("pool",10);
         var row=find(pool,unit);
@@ -193,8 +203,9 @@ public final class FobTerminalScreen extends TerminalScreen {
             ui.button(405,151,86,18,"返航补给",BLUE,false,returning?null:()->action("service",selected,1));
             ui.button(495,151,87,18,"收回驻留",MINT,false,returning?null:()->action("recall",selected,1));
         } else {
-            ui.button(405,151,86,18,"派出",BLUE,false,parked?()->action("deploy",selected,1):null);
-            ui.button(495,151,87,18,"划入填线池",BLUE,false,parked&&!row.getBoolean("mercenary")?()->action("fill",selected,1):null);
+            boolean landing=state.getBoolean("sea")&&!SupplyRules.carrierAllows(row.getString("model"),false);
+            ui.button(405,151,86,18,landing&&can?"靠岸投送":"派出",BLUE,false,parked&&!landing?()->action("deploy",selected,1):null);
+            ui.button(495,151,87,18,"划入填线池",BLUE,false,parked&&!state.getBoolean("sea")&&!row.getBoolean("mercenary")?()->action("fill",selected,1):null);
         }
         if(state.getBoolean("field")) {
             receiving();
@@ -214,12 +225,16 @@ public final class FobTerminalScreen extends TerminalScreen {
         ui.button(405,216,48,18,transferUnit?"单位":"物资",MINT,transferUnit,()->{transferUnit=!transferUnit;qty=1;});
         ui.button(457,216,125,18,transferUnit?poolName(row):stock.isEmpty()?"无可用物资":unitName(stock.getString("name"))+" ×"+limit+" ›",PAPER,false,
                 transferUnit?null:()->{cargo=next("cargo",goods);qty=1;});
-        ui.button(405,237,61,18,TRANSPORT[mode]+" ›",BLUE,false,()->mode=(mode+1)%MODE.length);
+        boolean maritime=state.getBoolean("sea")||dest.getBoolean("sea");
+        if(maritime&&mode!=2)mode=0;
+        ui.button(405,237,61,18,TRANSPORT[mode]+" ›",BLUE,false,()->mode=maritime?(mode==0?2:0):(mode+1)%MODE.length);
         ui.button(470,237,23,18,"−",AQUA,false,()->qty=Math.max(1,qty-(hasShiftDown()?16:1)));
         ui.label(498,242,55,"×"+qty,PAPER);
         ui.button(557,237,25,18,"+",AQUA,false,()->qty=Math.min(limit,qty+(hasShiftDown()?16:1)));
-        boolean send=state.getBoolean("ready") && !to.isEmpty() && !goods.isEmpty() && (!transferUnit || parked) && dest.getBoolean("ready");
-        ui.button(405,264,177,23,"确认调拨",MINT,send,send?()->action("transfer",to+"|"+goods+"|"+MODE[mode],qty):null);
+        boolean blocked=transferUnit&&parked&&maritime&&!SupplyRules.carrierAllows(row.getString("model"),
+                (!state.getBoolean("sea")||state.getBoolean("barracks"))&&(!dest.getBoolean("sea")||dest.getBoolean("barracks")));
+        boolean send=!blocked&&state.getBoolean("ready") && !to.isEmpty() && !goods.isEmpty() && (!transferUnit || parked) && dest.getBoolean("ready");
+        ui.button(405,264,177,23,blocked?"舰上编制不符或缺军营":"确认调拨",MINT,send,send?()->action("transfer",to+"|"+goods+"|"+MODE[mode],qty):null);
     }
     private void receiving() {
         boolean ready=state.getBoolean("ready");
@@ -233,6 +248,7 @@ public final class FobTerminalScreen extends TerminalScreen {
     }
     @Override String draw(GuiGraphics g,float pt) {
         areas(); logistics(); garrison();
+        if(ui.over(201,38,186,92)||ui.over(201,283,186,18))return AMMO_GUIDE;
         var selected=find(state.getList("pool",10),unit);
         if(ui.over(405,130,177,39) && "WAIT_STOCK".equals(selected.getString("state")))
             return "待料  /  飞机已离场，等待弹药或建材补足后整备。";
@@ -240,7 +256,9 @@ public final class FobTerminalScreen extends TerminalScreen {
             return "返航补给将在整备后继续任务，收回驻留会让单位留在基地。";
         if(ui.over(495,151,87,18)) return "填线后，该常规编制将转入就近已占领战区，退出驻留池与直接指挥。";
         if(ui.over(405,65,177,41) && state.getBoolean("field"))
-            return "单击价格招募一项。载具和班组共用本基地的 8 小时冷却。";
+            return "单击价格招募一项。载具和班组共用本基地的 "+(state.getBoolean("fastcd")?"5 秒":"8 小时")+"冷却。";
+        if(!ui.over(9,38,184,264)&&!ui.over(395,38,196,264)&&!ui.over(201,130,186,172))
+            return AMMO_GUIDE;
         if(state.getBoolean("field"))
             return "扳手 + Shift 滚轮切换区域   /   拖动滑块调整补货阈值   /   单击单位名称切换驻留单位";
         return "单击名称切换调拨目标   /   Shift 加减 16   /   补购消耗绿宝石券";

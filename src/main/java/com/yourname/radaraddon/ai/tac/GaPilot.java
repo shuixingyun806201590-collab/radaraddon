@@ -231,15 +231,17 @@ public final class GaPilot {
 			p.tpos = TacSense.v(target.pos);
 			p.tvel = TacSense.v(target.vel);
 		}
+		boolean limited = support != null && support.limited();
+		int gunLeft = GaSupport.gunLeft(support, gunRounds);
 		p.hasAgm = agmT != null && !jdam && !bomb && !nuke;
 		if (agmT != null) p.apos = TacSense.v(agmT.pos);
 		p.agm = jdam || bomb || nuke ? 0 : agm.rounds;
 		if (memory.phase == GaMode.DIVE && lastPhase != GaMode.DIVE) { // a new pass: four S-25O, six bombs
 			heavyLeft = HEAVY_ROUNDS;
-			bombsLeft = stick();
+			if (!limited) bombsLeft = stick();
 		}
 		lastPhase = memory.phase;
-		p.light = !heavy && !jdam && !bomb && !nuke;
+		p.light = !heavy && !jdam && !bomb && !nuke && (!limited || rockets < GaSupport.ROCKETS);
 		p.heavy = heavy ? heavyLeft : 0;
 		p.jdam = jdam;
 		p.bomb = bomb;
@@ -251,7 +253,7 @@ public final class GaPilot {
 		}
 		p.nuke = nuke;
 		p.nukes = nuke ? nukesLeft : 0;
-		p.gun = !jdam && !bomb && !nuke;
+		p.gun = !jdam && !bomb && !nuke && gunLeft > 0;
 		p.hasThreat = tp.hasThreat;
 		p.mpos = tp.mpos;
 		p.mvel = tp.mvel;
@@ -265,7 +267,7 @@ public final class GaPilot {
 		long previousShots = groundShots();
 		GaCommand c = GaFlight.plan(p, memory, flight);
 		// JH-2: one round back every GaAgmStock.every() s in the effective egress/orbit command (before: all 8 only after 30 s with no target at all)
-		if (!jdam && !bomb && !nuke && agm.tick(memory.phase, c.mode, 1 / 20.0))
+		if (!limited && !jdam && !bomb && !nuke && agm.tick(memory.phase, c.mode, 1 / 20.0))
 			note(l, "补回 1 发 AGM（每 " + Math.round(GaAgmStock.every()) + " 秒），现 " + agm.rounds + "/" + AGM_ROUNDS);
 		if (c.mode != was) note(l, c.mode.label + "：" + c.why);
 		passLog(l, p, wasPhase, c);
@@ -295,7 +297,7 @@ public final class GaPilot {
 		}
 		// JH-1: every round is laid on the strike point itself through its real flight (GaBallistics), the target's motion led
 		Vec3 tv = target == null ? Vec3.ZERO : target.vel;
-		if (c.fireRockets && c.strikeAt != null && now - lastRocket >= ROCKET_EVERY) {
+		if (p.light && c.fireRockets && c.strikeAt != null && now - lastRocket >= ROCKET_EVERY) {
 			side = -side;
 			if (GaWeapons.rocketAt(l, ship, own, nose, vec(c.strikeAt), tv, side)) {
 				lastRocket = now;
@@ -313,7 +315,7 @@ public final class GaPilot {
 				if (heavyLeft == 0) note(l, "S-25O 四发打完，" + (target == null ? "" : Math.round(target.dist) + " m"));
 			} else passFail++;
 		}
-		if (jdam && c.fireJdam && target != null) {
+		if (jdam && (!limited || jdamShots == 0) && c.fireJdam && target != null) {
 			if (dropJdam(l, ship, target)) note(l, "抛投 JDAM → " + target.label() + "，" + Math.round(target.dist) + " m");
 			else passFail++;
 		}
@@ -345,7 +347,7 @@ public final class GaPilot {
 		Vec3 lay = c.fireGun && c.strikeAt != null ? GaWeapons.gunLay(ship, nose, vec(c.strikeAt), tv, GaPlanner.GUN_CONE) : null;
 		gun.lay(lay);
 		if (lay != null) {
-			int n = TacWeapons.gun(gun, l, ship, shipId, own.add(lay.scale(Math.max(GaPlanner.GUN_MAX, target == null ? 0 : target.dist))));
+			int n = TacWeapons.gun(gun, l, ship, shipId, own.add(lay.scale(Math.max(GaPlanner.GUN_MAX, target == null ? 0 : target.dist))), gunLeft);
 			gunRounds += n;
 			passGun += n;
 		} else gun.rest();

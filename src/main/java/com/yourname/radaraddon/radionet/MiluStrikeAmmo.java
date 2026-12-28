@@ -20,7 +20,8 @@ public final class MiluStrikeAmmo {
         this.id = id;
         this.kind = kind;
         this.zh = zh == null ? "" : zh;
-        this.cost = Math.max(1, Math.min(MiluStrikeCatalog.MAX_COST, cost));
+        if (cost <= 0) throw new IllegalArgumentException("Invalid support price");
+        this.cost = cost;
         this.laser = laser;
         this.type = type;
     }
