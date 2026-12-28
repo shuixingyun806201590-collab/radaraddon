@@ -21,7 +21,7 @@ public final class FxScene {
     private static long previous;
     public static void rendered(int age) {
         long now = System.nanoTime();
-        int i = age >= -35 && age < -3 ? 0 : age >= 5 && age < 37 ? 1 : -1;
+        int i = age >= -30 && age < -7 ? 0 : age >= 5 && age < 28 ? 1 : -1;
         if (i >= 0 && previous != 0 && count[i] < frames[i].length) frames[i][count[i]++] = now-previous;
         previous = now;
     }
@@ -74,7 +74,7 @@ public final class FxScene {
             }
         }
         switch (frame) {
-            case 37 -> {metrics();OpticsProbe.shot(mc, "trail");}
+            case 28 -> {metrics();OpticsProbe.shot(mc, "trail");}
             case 43 -> OpticsProbe.shot(mc, "blast-flash");
             case 54 -> OpticsProbe.shot(mc, "blast-fire");
             case 76 -> OpticsProbe.shot(mc, "blast-column");

@@ -29,8 +29,10 @@ public final class LaserLockNetwork {
         if (e.phase != TickEvent.Phase.END || !(e.player instanceof ServerPlayer player)) return;
         var level = player.serverLevel();
         LaserLockLedger ledger = LaserLockLedger.find(level, player.getUUID());
-        if (ledger == null || !ledger.due(level.getGameTime()) || player.connection == null
-                || !CHANNEL.isRemotePresent(player.connection.connection)) return;
+        if (ledger == null || player.connection == null || !ledger.due(level.getGameTime())) return;
+        // The integrated client shares this registration, but Forge can omit the remote channel list locally.
+        var connection = player.connection.connection;
+        if (!connection.isMemoryConnection() && !CHANNEL.isRemotePresent(connection)) return;
         CHANNEL.send(PacketDistributor.PLAYER.with(() -> player), new LaserLockPacket(level.dimension().location(),
                 level.getGameTime(), ledger.code(), ledger.active(), ledger.locks(), ledger.point(), ledger.reason()));
     }

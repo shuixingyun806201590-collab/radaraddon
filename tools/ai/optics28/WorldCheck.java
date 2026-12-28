@@ -40,13 +40,18 @@ public final class WorldCheck {
         ServerLevel level=sp.serverLevel();
         try {
             if(++ticks==1) {
+                var f=com.yourname.radaraddon.eo.net.LaserLockNetwork.class.getDeclaredField("CHANNEL");
+                f.setAccessible(true);
+                var channel=(net.minecraftforge.network.simple.SimpleChannel)f.get(null);
+                var connection=sp.connection.connection;
+                System.out.println("OPTICS_TRANSPORT memory="+connection.isMemoryConnection()+" advertised="+channel.isRemotePresent(connection));
                 p=sp.blockPosition().above(24);
-                wall=p.south(18).below(4);
+                wall=p.south(18).below(10);
                 if(!level.hasChunkAt(p)||!level.hasChunkAt(wall)||!level.isEmptyBlock(p))throw new IllegalStateException("fixture busy");
-                for(int i=0;i<6;i++)if(!level.isEmptyBlock(wall.above(i)))throw new IllegalStateException("wall unavailable");
+                for(int i=0;i<15;i++)if(!level.isEmptyBlock(wall.above(i)))throw new IllegalStateException("wall unavailable");
                 placed=true;
                 level.setBlock(p,MianbaosModernwarfareModBlocks.ROCKETPOD.get().defaultBlockState().setValue(RocketpodBlock.FACING,Direction.SOUTH),2);
-                for(int i=0;i<6;i++)level.setBlock(wall.above(i),Blocks.STONE.defaultBlockState(),2);
+                for(int i=0;i<15;i++)level.setBlock(wall.above(i),Blocks.STONE.defaultBlockState(),2);
                 var predictor=new RocketPrediction();
                 Vec3 logical=predictor.solve(level,p,(byte)31,true);
                 Vec3 nativeShot=predictor.solve(level,p,(byte)31,false);
@@ -54,7 +59,7 @@ public final class WorldCheck {
                     System.out.println("OPTICS_WORLD FAIL wall="+wall+" logical="+logical+" native="+nativeShot);
                 else System.out.println("OPTICS_WORLD PASS wall="+wall+" logical="+logical+" native="+nativeShot);
             }
-            if(ticks>=46) {
+            if((ticks>=46 && locks==2)||ticks>=180) {
                 OpticalLaserSources.remove(level,SOURCE);
                 LaserLockLedger.status(level,sp.getUUID(),SOURCE,2311,5,false,null,"");
                 if(OpticalSeekerAdapter.observedAim(a)!=null || OpticalSeekerAdapter.observedAim(b)!=null || !confirmed)
@@ -63,7 +68,7 @@ public final class WorldCheck {
                 done=true;
                 return;
             }
-            Vec3 point=Vec3.atCenterOf(wall.above(2)).add(0,0,-.499);
+            Vec3 point=Vec3.atCenterOf(wall.above(8)).add(0,0,-.499);
             Vec3 origin=point.add(0,0,-14);
             var ref=OpticalTargetRef.world(level.dimension().location(),point);
             long now=level.getGameTime();
@@ -86,7 +91,7 @@ public final class WorldCheck {
             if(placed&&done) {
                 OpticalLaserSources.remove(level,SOURCE);
                 level.setBlock(p,Blocks.AIR.defaultBlockState(),2);
-                for(int i=0;i<6;i++)level.setBlock(wall.above(i),Blocks.AIR.defaultBlockState(),2);
+                for(int i=0;i<15;i++)level.setBlock(wall.above(i),Blocks.AIR.defaultBlockState(),2);
                 placed=false;a=null;b=null;
             }
         }

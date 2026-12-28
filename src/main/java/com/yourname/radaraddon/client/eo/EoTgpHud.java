@@ -374,9 +374,9 @@ public final class EoTgpHud {
         if (slots != null && sel >= 0 && sel < slots.size()) {
             LaserPodRackEntry e = slots.get(sel);
             if (e.kind() == LaserPodRackScan.KIND_VIKHR)
-                weapon = LaserPodRackScan.zhName(e.kind(), e.count()) + " " + FlightPhotoWeapons.ammoText(e);
+                weapon = LaserPodRackScan.zhName(e.kind(), 0) + " " + FlightPhotoWeapons.ammoText(e);
             else if (e.loaded())
-                weapon = LaserPodRackScan.zhName(e.kind(), e.count()) + " x" + Math.max(1, e.count());
+                weapon = LaserPodRackScan.zhName(e.kind(), 0) + " ×" + Math.max(1, e.count());
         }
         EoStatePacket s = EoClientSession.state();
         String state = s == null || s.weaponState == null ? "" : s.weaponState;

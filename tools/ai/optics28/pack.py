@@ -21,3 +21,6 @@ os.environ["JAVA_TOOL_OPTIONS"] = "-XX:ActiveProcessorCount=1 -Dfile.encoding=UT
 build = runpy.run_path("tools/director/nativecheck/pack.py")["build"]
 build.__globals__.update(HERE=here, PROBE=out)
 build(jar, "optics28")
+if "--repeat" in sys.argv[2:]:
+    with ZipFile(out / "check-optics28.jar", "a") as z:
+        z.writestr("optics-repeat.txt","Skip the completed chase pass")

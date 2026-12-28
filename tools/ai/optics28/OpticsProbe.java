@@ -50,31 +50,41 @@ public final class OpticsProbe {
             WorldCheck.locks=ack.locks();
             System.out.println("OPTICS_S2C PASS code=2311 locks=2");
         }
-        if(++age >= -48 && age<=140)FxScene.tick(mc,age);
+        ++age;
+        if(age>=-48 && age<=140)FxScene.tick(mc,age);
         if(age<0)return;
-        if(frame>65 && sight<27) {
+        if(frame>65 && sight<12) {
             mc.options.hideGui=false;
             mc.player.setYRot(0); mc.player.yRotO=0;
             mc.player.setXRot(8); mc.player.xRotO=8;
         }
     }
 
+    @SubscribeEvent(priority=EventPriority.HIGHEST)
+    public static void hand(net.minecraftforge.client.event.RenderHandEvent e) {
+        if (!done && ready) e.setCanceled(true);
+    }
+    @SubscribeEvent(priority=EventPriority.HIGHEST)
+    public static void overlays(net.minecraftforge.client.event.RenderGuiOverlayEvent.Pre e) {
+        if (!done && ready) e.setCanceled(true);
+    }
+
     @SubscribeEvent(priority=EventPriority.LOWEST)
     public static void fov(ViewportEvent.ComputeFov event) {
-        if(ready && sight<27 && event.usedConfiguredFov())event.setFOV(EoCameraMath.POD_FOV[4]);
+        if(ready && sight<12 && event.usedConfiguredFov())event.setFOV(EoCameraMath.POD_FOV[4]);
     }
 
     @SubscribeEvent(priority=EventPriority.LOWEST)
     public static void gui(RenderGuiEvent.Post e) throws Exception {
         Minecraft mc=Minecraft.getInstance();
-        if(done || !ready || sight>=27 || !inGame(mc))return;
-        boolean rocket=sight>=18, bomb=sight>=9&&!rocket;
+        if(done || !ready || sight>=12 || !inGame(mc))return;
+        boolean rocket=sight>=8, bomb=sight>=4&&!rocket;
         var g=e.getGuiGraphics();
         var cam=mc.gameRenderer.getMainCamera();
         Vec3 pos=cam.getPosition();
         Vec3 point=pos.add(Vec3.directionFromRotation(cam.getXRot()+.65f,cam.getYRot()-.68f).scale(170));
         long now=mc.level.getGameTime();
-        var rack=new LaserPodRackEntry(new BlockPos(12,66,10),true,rocket?14:1,(byte)(rocket?31:bomb?3:47));
+        var rack=new LaserPodRackEntry(new BlockPos(12,66,10),true,rocket?14:1,(byte)(rocket?31:bomb?26:47));
         Class<?> c=LaserPodClientController.class;
         set(c,"lastFovDeg",EoCameraMath.POD_FOV[4]);
         set(c,"targetFovMul",(float)EoCameraMath.fovMulOfLevel(4));
@@ -102,7 +112,7 @@ public final class OpticsProbe {
         set(EoClientSession.class,"state",null);
         HeadTrackRenderer.activeRadarPos=null;
         LaserPodClientController.onRackSync(0,List.of());
-        if (sight==7 || sight==16 || sight==25)shot(mc,rocket?"rkt":bomb?"ccip":"laser");
+        if (sight==3 || sight==7 || sight==11)shot(mc,rocket?"rkt":bomb?"ccip":"laser");
         ++sight;
     }
     @SubscribeEvent(priority=EventPriority.LOWEST)
@@ -110,6 +120,7 @@ public final class OpticsProbe {
         Minecraft mc=Minecraft.getInstance();
         if(done || e.phase!=TickEvent.Phase.END || !inGame(mc))return;
         if(age<=138)FxScene.rendered(age);
+        if(age>150 && frame==0 && OpticsProbe.class.getResource("/optics-repeat.txt")!=null)frame=66;
         if(age>150 && frame<=65) {
             try {ChaseScene.tick(mc,frame++);}catch(Exception ex){ex.printStackTrace();frame=66;}
         } else if(frame>65) ready=true;
@@ -120,7 +131,7 @@ public final class OpticsProbe {
                 System.out.println("OPTICS_PROBE screenshot "+name+" "+text.getString());writes.decrementAndGet();
             });
         }
-        if((sight>=27 || age>1100) && writes.get()==0) {
+        if((sight>=12 || age>1100) && writes.get()==0) {
             Path root=mc.gameDirectory.toPath();
             Path tmp=Files.writeString(root.resolve("optics28.tmp"),"shots="+shots);
             Files.move(tmp,root.resolve("optics28.done"),StandardCopyOption.ATOMIC_MOVE);
