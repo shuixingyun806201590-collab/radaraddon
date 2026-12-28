@@ -113,10 +113,16 @@ public final class HeliProbe {
             if(p.stores.gun==300 && age-started<25)return;
             check(age-started<=2 && p.stores.gun<300,"free on lock delay="+(age-started));
             check(p.stores.gun+p.gunRounds==300 && p.shotsAgm==0,"gun only vs infantry");
+            next();return;
+        }
+        if(stage==5){
+            // Separate commands by the production server's two-tick rate limit.
+            if(age-started<2)return;
             HeliNet.handle(player,new HeliRequest(HeliRequest.HOLD,new long[]{sortie},0,null,0,0));
+            check(p.mission.hold,"hold after real gun release");
             open=true;next();return;
         }
-        if(stage==5 && clicked && age-started>=70){
+        if(stage==6 && clicked && age-started>=70){
             check(p.mission.focus!=null && p.mission.hold,"focused pre-aim survives HUD refresh");
             finish();
         }
