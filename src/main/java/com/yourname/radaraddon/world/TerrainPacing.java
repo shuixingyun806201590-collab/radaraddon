@@ -16,11 +16,15 @@ public final class TerrainPacing {
     private static volatile int packetTier;
     private static int packets, windowPackets, windowLate;
     private static long windowStart;
-    private static volatile long streamUntil;
+    private static volatile long streamUntil, burstUntil;
 
     // Many cheap decodes may never cross the per-frame time threshold.
     // Latch only while arrivals coincide with slow frames AND heap pressure.
     private static void streamWindow(long now, long dt, boolean highHeap) {
+        // Several cheap chunk applies can allocate MiBs without reaching packetNs.
+        // Limit only subsequent outer sends. Never hold a decoded packet or a buffer.
+        if (!highHeap) burstUntil = 0;
+        else if (packets >= 4 && host != null) burstUntil = now + 200_000_000L;
         windowPackets += packets;
         if (dt >= 32_000_000L) windowLate++;
         if (now - windowStart < 250_000_000L) return;
@@ -59,6 +63,10 @@ public final class TerrainPacing {
      * Backlog relief prevents repeated bursts from starving fast flight. */
     static int outerBatch(UUID player,long now,int requested,int backlog) {
         if (player==null || !player.equals(host)) return requested;
+        if (burstUntil != 0 && now < burstUntil) {
+            // Leave a progress lane even at high debt. Normal backlog relief resumes on expiry.
+            return Math.min(requested, backlog >= 64 ? 3 : 2);
+        }
         boolean stream = streaming(now);
         if (!stream && now>=packetUntil) return requested;
         int cap=stream || packetTier==2 ? 2 : 4;
@@ -116,7 +124,7 @@ public final class TerrainPacing {
             contentionUntil = packetUntil = 0;
             packetTier = windowPackets = windowLate = 0;
             windowStart = now;
-            streamUntil = 0;
+            streamUntil = burstUntil = 0;
             activeUntil = strongUntil = softUntil = expires = now;
             host = localHost;
         } else {

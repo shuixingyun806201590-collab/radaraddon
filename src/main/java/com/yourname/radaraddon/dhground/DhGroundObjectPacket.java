@@ -26,9 +26,24 @@ public final class DhGroundObjectPacket {
         if (!DhGroundNetwork.sameFormat(b.readUnsignedByte(), "observed objects")) {
             b.skipBytes(b.readableBytes()); return new DhGroundObjectPacket("", 0, 0, null);
         }
+        return decodeCurrent(b);
+    }
+
+    static DhGroundObjectPacket decodeCurrent(FriendlyByteBuf b) {
         String dimension = b.readUtf(128); long epoch = b.readLong(), subscription = b.readLong();
-        DhGroundObjectChunk chunk = DhGroundObjectCodec.decode(b.readByteArray(DhGroundObjectCodec.MAX_BYTES));
-        if (b.readableBytes() != 0) throw new IllegalArgumentException("Trailing observed chunk bytes");
+        int length = b.readVarInt();
+        if (length < DhGroundObjectCodec.HEADER_BYTES || length > DhGroundObjectCodec.MAX_BYTES
+                || length != b.readableBytes()) throw new IllegalArgumentException("Observed chunk payload length");
+        // Decode before returning the network buffer. Only detached arrays reach enqueueWork.
+        DhGroundObjectChunk chunk;
+        if (b.nioBufferCount() == 1) {
+            chunk = DhGroundObjectCodec.decodeBody(b.nioBuffer(b.readerIndex(), length));
+            b.skipBytes(length);
+        } else {
+            byte[] body = new byte[length];
+            b.readBytes(body);
+            chunk = DhGroundObjectCodec.decode(body);
+        }
         return new DhGroundObjectPacket(dimension, epoch, subscription, chunk);
     }
 

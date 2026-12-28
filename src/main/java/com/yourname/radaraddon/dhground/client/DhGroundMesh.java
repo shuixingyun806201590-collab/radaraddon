@@ -348,24 +348,28 @@ public final class DhGroundMesh {
 	private static int ringCells;
 	private static long ringReuseHits;
 	private static boolean prunePending = true;
+	// One immutable snapshot for the current membership, shared only with the single ring job.
+	private static LongOpenHashSet ringSnapshot;
 
 	private static void pruneTiles(LongOpenHashSet now, LongOpenHashSet above) {
 		// (kept: what is wanted, and the tiles above it, which stand in until their place is there in finer tiles)
-		for (Iterator<Map.Entry<Long, DhGroundTile>> it = HAVE.entrySet().iterator(); it.hasNext(); ) {
-			Map.Entry<Long, DhGroundTile> e = it.next();
-			long key = e.getKey();
+		// CHM entry iterators materialize a MapEntry even for every retained tile.
+		// Its key iterator has the same traversal and removal semantics, including release order.
+		for (Iterator<Long> it = HAVE.keySet().iterator(); it.hasNext(); ) {
+			Long boxed = it.next();
+			long key = boxed;
 			if (now.contains(key) || above.contains(key) || drawn.contains(key)) continue;
 			pruned++;
 			REQUEST_HAVE.remove(key);
-			CAME.remove(e.getKey());
-			FIRST_LIVE.remove(e.getKey());
-			// (Fable 11-24, "same input, same picture": a tile still in its tier's buffer on the GPU keeps its colour block until
-			// that buffer is replaced; given back at once, the block went to another tile and the old buffer drew this place in
-			// that tile's colours till the swap, a near tile showing one of two looks by when the picture was taken)
-			LongOpenHashSet inLive = LIVE_KEYS[DhGroundTile.keyTier(key)];
-			if (inLive != null && inLive.contains(key)) RELEASE_LATER.add(e.getKey());
-			else DhGroundMeshColours.release(e.getKey());
-			DIRTY[DhGroundTile.keyTier(key)] = true;
+			ringSnapshot = null;
+			CAME.remove(key);
+			FIRST_LIVE.remove(boxed);
+			// The old VBO still samples its colour slot until the tier swap.
+			int tier = DhGroundTile.keyTier(key);
+			LongOpenHashSet inLive = LIVE_KEYS[tier];
+			if (inLive != null && inLive.contains(key)) RELEASE_LATER.add(boxed);
+			else DhGroundMeshColours.release(key);
+			DIRTY[tier] = true;
 			it.remove();
 		}
 	}
@@ -410,8 +414,9 @@ public final class DhGroundMesh {
 		DhGroundRingPlanner.Plan previous = RING_REUSE ? ringPlan : null;
 		boolean stable = previous != null && previous.x() == cam.x && previous.z() == cam.z
 				&& previous.from() == first && previous.top() == highest && previous.cells() == cells && previous.quota() == quota;
+		if (quota && !stable && ringSnapshot == null) ringSnapshot = REQUEST_HAVE.clone();
 		RINGS.submit(cam.x, cam.y, cam.z, vx, vz, now, first, highest, cells, quota, previous,
-				quota && !stable ? REQUEST_HAVE.clone() : null);
+				quota && !stable ? ringSnapshot : null);
 	}
 
 	private static void installRings(DhGroundRingPlanner.Plan plan, long now) {
@@ -701,7 +706,7 @@ public final class DhGroundMesh {
 			if (!DhGroundConfig.meshBatchUpload()) DhGroundFrameClock.uploaded(DhGroundMeshColours.lastFlushBytes);
 			putThisFrame++;
 			HAVE.put(key, t);
-			REQUEST_HAVE.add(key);
+			if (REQUEST_HAVE.add(key)) ringSnapshot = null;
 			CAME.put(key, System.nanoTime());
 			DIRTY[t.tier] = true;
 			// (the next finer tier's edge meets this one's tiles: DhGroundMeshBand)
@@ -1410,7 +1415,6 @@ public final class DhGroundMesh {
 		Matrix4f vp = e.getProjectionMatrix();
 		float m22 = vp.m22(), m32 = vp.m32();
 		COMP_VIEW.transformDirection(COMP_UP.set(0, 1, 0));
-		boolean wasDepthTest = GL11.glIsEnabled(GL11.GL_DEPTH_TEST), wasBlend = GL11.glIsEnabled(GL11.GL_BLEND), wasMask = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK), wasCull = GL11.glIsEnabled(GL11.GL_CULL_FACE);
 		int wasTex0 = RenderSystem.getShaderTexture(0), wasTex1 = RenderSystem.getShaderTexture(1), wasTex2 = RenderSystem.getShaderTexture(2);
 		COMP_STATE.save();
 		boolean ok = false;
@@ -1488,7 +1492,7 @@ public final class DhGroundMesh {
 				} finally {
 					try { RenderSystem.setShaderTexture(2, wasTex2); }
 					finally {
-						restoreAfterDraw(wasTex0, wasTex1, wasCull, wasBlend, wasDepthTest, wasMask);
+						restoreAfterDraw(wasTex0, wasTex1, COMP_STATE.cull, COMP_STATE.blend, COMP_STATE.depthTest, COMP_STATE.depthMask);
 						long ns = System.nanoTime() - t0;
 						if (!water) FRAME_BUDGET.ground(ns);
 						DhGroundComposite.cpu(pass, ns);
@@ -2039,7 +2043,7 @@ public final class DhGroundMesh {
 		}
 	}
 	/** When each tile came (for come -> on screen: the last LAT_KEPT delays, ns). */
-	private static final Map<Long, Long> CAME = new HashMap<>();
+	private static final it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap CAME = new it.unimi.dsi.fastutil.longs.Long2LongOpenHashMap();
 	// A completed worker result can publish a fade timestamp after its tile was evicted.
 	private static final it.unimi.dsi.fastutil.longs.LongOpenHashSet ABSENT_LIVE = new it.unimi.dsi.fastutil.longs.LongOpenHashSet();
 	private static final int LAT_KEPT = 1024;
@@ -2338,9 +2342,9 @@ public final class DhGroundMesh {
 				STAGING[t] = null;
 				LongOpenHashSet nowLive = (LongOpenHashSet) r[8];
 				long seen = System.nanoTime();
-				for (long k : nowLive) {
-					Long came = CAME.remove(k);
-					if (came != null) LAT[latN++ % LAT_KEPT] = seen - came;
+				for (var it = nowLive.iterator(); it.hasNext(); ) {
+					long k = it.nextLong();
+					if (CAME.containsKey(k)) LAT[latN++ % LAT_KEPT] = seen - CAME.remove(k);
 				}
 				LIVE_KEYS[t] = nowLive;
 				int liveNow = fadeNow();
@@ -2490,6 +2494,7 @@ public final class DhGroundMesh {
 		FarFxDepth.release();
 		HAVE.clear();
 		REQUEST_HAVE.clear();
+		ringSnapshot = null;
 		RELEASE_LATER.clear();
 		ASKED.clear();
 		wanted = new LongOpenHashSet();
@@ -2549,24 +2554,8 @@ public final class DhGroundMesh {
 		level = null;
 	}
 
-	private static Boolean packApi;
-	private static java.lang.reflect.Method packInUse;
-	private static Object packInstance;
-
-	/** Is an Oculus / Iris shader pack in use? (by name; not installed: no) */
 	static boolean shaderPack() {
-		try {
-			if (packApi == null) {
-				Class<?> api = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
-				packInstance = api.getMethod("getInstance").invoke(null);
-				packInUse = api.getMethod("isShaderPackInUse");
-				packApi = true;
-			}
-			return packApi && (Boolean) packInUse.invoke(packInstance);
-		} catch (Throwable notThere) {
-			packApi = false;
-			return false;
-		}
+		return com.yourname.radaraddon.client.ShaderPipelineCompat.confirmedPackInUse();
 	}
 
 	@SubscribeEvent

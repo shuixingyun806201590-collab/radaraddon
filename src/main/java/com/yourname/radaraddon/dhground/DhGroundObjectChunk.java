@@ -34,6 +34,15 @@ public final class DhGroundObjectChunk {
                 palette, tintKinds, materialIds, lights, false);
     }
 
+    /** Only for the decoder's exact-sized arrays. Ownership transfers here;
+     * caller-owned buffers and reusable scratch must still be copied. */
+    static DhGroundObjectChunk fromDecoded(int cx, int cz, int min, int max, long revision,
+            int[] offsets, short[] bottoms, short[] tops, int[] colors, byte[] kinds,
+            String[] palette, byte[] tints, short[] ids, byte[] lights) {
+        return new DhGroundObjectChunk(cx, cz, min, max, revision, offsets, bottoms, tops,
+                colors, kinds, palette, tints, ids, lights, true);
+    }
+
     /** Copy the populated prefix once. No caller-owned arrays escape, even
      * when a worker filled its scratch arrays exactly. */
     static DhGroundObjectChunk snapshot(int cx, int cz, int min, int max, long revision,
