@@ -2,6 +2,8 @@ package com.yourname.radaraddon.campaign.soldier;
 
 import com.yourname.radaraddon.campaign.LogisticsRoster;
 import com.yourname.radaraddon.campaign.RegionOrders;
+import com.yourname.radaraddon.logistics.RadioInfantry;
+import com.yourname.radaraddon.logistics.SeaLanding;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
@@ -175,6 +177,21 @@ public final class LogisticsRosterFoot {
         return arrived ? "ARRIVED" : "ACTIVE";
     }
 
+    static void storeMembers(CompoundTag state, ListTag members, boolean serviced) {
+        // A paid resupply heals the survivors. A camp or shore sortie never recreates casualties.
+        if (serviced && !RadioInfantry.deployed(state) && !SeaLanding.deployed(state)) {
+            state.remove("resting");
+            return;
+        }
+        if (serviced) {
+            for (int i=0; i<members.size(); i++) {
+                var member = members.getCompound(i);
+                member.putFloat("Health", Math.max(20F, member.getFloat("Health")));
+            }
+        }
+        state.put("resting", members);
+    }
+
     public boolean park(ServerLevel level, CompoundTag state, Vec3 target, boolean serviced) {
         if (!"ARRIVED".equals(tick(level, state, target))) return false;
         UUID lease = state.getUUID("lease"), owner = state.getUUID("owner");
@@ -187,8 +204,7 @@ public final class LogisticsRosterFoot {
             members.add(RemoteSquads.member(soldier, soldier.member));
         }
         if (members.isEmpty() || members.size() > FriendRules.SQUAD) return false;
-        if (!serviced) state.put("resting", members);
-        else state.remove("resting");
+        storeMembers(state, members, serviced);
         if (saved != null) rows.remove(saved);
         for (var soldier : live) soldier.discard();
         RegionOrders.remoteDirty(level);

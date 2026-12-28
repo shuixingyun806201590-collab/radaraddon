@@ -3,6 +3,8 @@ package com.yourname.radaraddon.campaign.soldier;
 import com.yourname.radaraddon.arena.ArenaRoom;
 import com.yourname.radaraddon.block.SensorDisplayWrench;
 import com.yourname.radaraddon.block.TacticalRadioBlock;
+import com.yourname.radaraddon.campaign.RegionOrders;
+import com.yourname.radaraddon.logistics.RadioInfantry;
 import com.yourname.radaraddon.radionet.TacticalRadioBlockEntity;
 import com.yourname.radaraddon.vehicle.wheel.TrackDamageFx;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
@@ -74,7 +76,7 @@ public final class SquadCamp extends SavedData {
         row.putLong("Next",l.getGameTime()+600);
         data.setDirty();
         TrackDamageFx.repaired(l,pos,Vec3.atCenterOf(pos));
-        p.sendSystemMessage(Component.literal("§a队包已建成 · 每 30 秒补回一名阵亡队员。空手右键绑定临时复活点，潜行右键解除。"));
+        p.sendSystemMessage(Component.literal("§a队包已建成 · 减员后每 30 秒检查附近军营，增援占用一个驻留班。空手右键绑定临时复活点，潜行右键解除。"));
     }
     public static void removed(ServerLevel l,TacticalRadioBlockEntity be){
         var tag=be.getPersistentData();
@@ -103,7 +105,8 @@ public final class SquadCamp extends SavedData {
         data.setDirty();
     }
     static void fallen(FriendlySoldier s){
-        if(s.paratrooper())return;
+        // Deployed units already have a casualty ledger. Never let their deaths chain new sorties.
+        if(s.paratrooper()||s.logistics!=null)return;
         if(!(s.level() instanceof ServerLevel l)||s.owner==null||s.idle||l.dimension()!=Level.OVERWORLD)return;
         SquadCamp data=get(l);
         CompoundTag row=data.entry(s.owner);
@@ -150,27 +153,20 @@ public final class SquadCamp extends SavedData {
         CompoundTag row=data.entry(owner);
         if(!row.hasUUID("Active")||!row.getUUID("Active").equals(tag.getUUID("CampId"))
                 ||l.getGameTime()<row.getLong("Next"))return;
-        int[] lost=row.getIntArray("Lost");
+        if(row.getIntArray("Lost").length==0)return;
         ServerPlayer p=l.getServer().getPlayerList().getPlayer(owner);
-        if(lost.length==0||p==null||p.level()!=l||p.isSpectator()||!p.isAlive()||SoldierContent.FRIENDLY==null
-                ||FriendRules.room(FriendGroup.countOwner(owner),FriendGroup.countAll(),1)==0||!ground(l,be.getBlockPos()))return;
-        BlockPos q=safe(l,be.getBlockPos());
+        BlockPos pos=be.getBlockPos();
+        // Match the native foot-squad wake radius. A chunk loader must not spend the owner's stock.
+        if(p==null||p.level()!=l||p.isSpectator()||!p.isAlive()||!pos.closerToCenterThan(p.position(),128)
+                ||SoldierContent.FRIENDLY==null||!ground(l,pos))return;
+        row.putLong("Next",l.getGameTime()+600);
+        data.setDirty();
+        BlockPos q=safe(l,pos);
         if(q==null)return;
-        FriendlySoldier s=SoldierContent.FRIENDLY.create(l);
-        if(s==null)return;
-        s.owner=owner;s.setKind(lost[0]);
-        s.moveTo(q.getX()+.5,q.getY(),q.getZ()+.5,p.getYRot(),0);
-        s.following = "follow".equals(row.getString("Mode"));
-        s.holdYaw=p.getYRot();
-        if(row.contains("Goal")){
-            BlockPos goal=BlockPos.of(row.getLong("Goal"));
-            if(row.getString("Mode").equals("hold"))s.hold=goal;
-            else s.attack=Vec3.atBottomCenterOf(goal);
-        }
-        if(!l.addFreshEntity(s)||s.isRemoved())return;
-        row.putIntArray("Lost",Arrays.copyOfRange(lost,1,lost.length));
-        row.putLong("Next",l.getGameTime()+600);data.setDirty();
-        hint(p,"§a队包补员 +1 · 待归队 "+(lost.length-1));
+        int room=FriendRules.room(FriendGroup.countOwner(owner)+RegionOrders.remote(l,owner,-1),
+                FriendGroup.countAll()+RegionOrders.remote(l,null,-1),FriendRules.SQUAD);
+        // One batch of losses is one request, even for legacy saves with several individual roles.
+        if(RadioInfantry.reinforce(p,Vec3.atBottomCenterOf(q),room))row.remove("Lost");
     }
     @SubscribeEvent public static void respawn(PlayerEvent.PlayerRespawnEvent event){
         if(event.isEndConquered()||!(event.getEntity() instanceof ServerPlayer p)||ArenaRoom.get().isParticipant(p.getUUID()))return;

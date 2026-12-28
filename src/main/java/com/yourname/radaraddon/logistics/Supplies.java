@@ -79,7 +79,8 @@ final class Supplies {
                 Vec3 last=LogisticsRoster.position(u.roster);
                 if(last==null||!player.getUUID().equals(p.owner)||!u.roster.hasUUID("owner")
                         ||!p.owner.equals(u.roster.getUUID("owner")))return "无法确认单位归属与位置";
-                var destination=b.nearestGround(p.owner,u,last,p,null,true);
+                var destination=u.type()==0 && !p.sea() && RadioInfantry.deployed(u.roster)
+                        ? p : b.nearestGround(p.owner,u,last,p,null,true);
                 if(destination==null||!LogisticsRoster.recall(l,u.roster,destination.point(u.type())))return "附近没有可接收该编制的前线基地";
                 u.target=last;
                 if(destination!=p){
@@ -107,6 +108,7 @@ final class Supplies {
             u.roster.remove("absent");
             u.readyAt=0;
         }else if(!LogisticsRoster.start(l,u.roster,u.id,p.owner,u.model,from,target))return false;
+        RadioInfantry.launched(u);
         u.target=target;u.state="ACTIVE";return true;
     }
     static Vec3 airPosition(ServerLevel l,SupplyPost p,SupplyUnit u){
