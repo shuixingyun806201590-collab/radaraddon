@@ -19,7 +19,7 @@ public final class HeliProbe {
     static final Vec3 pad=new Vec3(0,146,0);
     static int age,checks,errors,stage,started;
     static long sortie;
-    static SiegeSoldier target;
+    static net.minecraft.world.entity.Mob target;
     static volatile boolean open,clicked;
     static volatile double ax,az;
     static void say(String s){RadarAddonMod.LOGGER.info("[HeliProbe] t={} stage={} {}",age,stage,s);}
