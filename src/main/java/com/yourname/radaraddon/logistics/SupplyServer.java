@@ -110,6 +110,26 @@ final class SupplyServer implements FactoryLink.Backend,SupplyBaseEndpoint {
         // Non-industrial radio sorties remain permission-checked by their owning flight controller.
         return true;
     }
+    @Override public void lost(ServerLevel l,UUID owner,UUID unit,long shipId,Vec3 at){
+        SupplyPost post=AirReceipts.active(l,owner,unit,shipId);
+        if(post==null)return;
+        var book=SupplyBook.get(l);
+        var u=post.pool.remove(unit);
+        book.loss(owner,at!=null&&Double.isFinite(at.lengthSqr())?at:u.target,l.getGameTime(),u.model);
+        book.setDirty();
+    }
+    @Override public boolean suspended(ServerLevel l,UUID owner,UUID unit,long shipId,String model,
+                                       Map<String,Integer> ammo,boolean repair,long paidUntil){
+        SupplyPost post=AirReceipts.active(l,owner,unit,shipId);
+        if(post==null)return false;
+        var u=post.pool.get(unit);
+        if(!u.model.equals(model)||paidUntil<0)return false;
+        boolean pending=AirSupportOps.unconfirmed(l,owner,unit);
+        var cost=Supplies.kit(ammo,pending||paidUntil>0?0:1,repair);
+        if(cost==null||!AirReceipts.suspend(post,u,pending,paidUntil,cost))return false;
+        SupplyBook.get(l).setDirty();
+        return true;
+    }
     @Override public void returned(ServerLevel l,UUID owner,UUID unit,UUID base,long shipId,String model,Map<String,Integer> ammo,boolean repair){
         if(PostSites.live(l)&&l.getServer().isSameThread()&&owner!=null&&unit!=null&&shipId>0)
             Supplies.returned(l,owner,unit,base,shipId,model,ammo,repair);
@@ -127,7 +147,11 @@ final class SupplyServer implements FactoryLink.Backend,SupplyBaseEndpoint {
         if(at==null||!(at.distanceToSqr(point)<=24*24))return false;
         var p=b.posts.get(base);
         SupplyUnit unit=null;
-        for(var u:p.pool.values())if(u.type()==2&&!u.parked()&&AirSupportOps.hull(l,owner,u.id)==shipId){unit=u;break;}
+        for(var home:b.posts.values()){
+            if(!owner.equals(home.owner))continue;
+            for(var u:home.pool.values())if(AirReceipts.flying(u)&&AirSupportOps.hull(l,owner,u.id)==shipId){unit=u;break;}
+            if(unit!=null)break;
+        }
         if(unit!=null&&Supplies.airPending(unit,base))return false;
         UUID token=new UUID(owner.getMostSignificantBits(),shipId);
         long now=l.getGameTime();
@@ -135,7 +159,10 @@ final class SupplyServer implements FactoryLink.Backend,SupplyBaseEndpoint {
             if(unit!=null&&unit.state.equals("RECALL")){Supplies.airDenied(unit);b.setDirty();}
             return false;
         }
-        if(unit!=null&&unit.state.equals("RECALL"))Supplies.airPaid(unit,base,now+REARM);
+        if(unit!=null){
+            AirReceipts.record(unit,order,base,now+REARM,cost);
+            if(unit.state.equals("RECALL"))Supplies.airPaid(unit,base,now+REARM);
+        }
         b.service.put(token,now+REARM);
         b.remember(order,signature);return true;
     }

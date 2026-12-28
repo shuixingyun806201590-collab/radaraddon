@@ -96,7 +96,7 @@ public class ResearchCheck {
             if(unit){units++;key="unit_"+key.toLowerCase(Locale.ROOT).replace('-','_');}
             check(ids.add(key),"duplicate industrial recipe "+key);
         }
-        check(units==16 && ids.size()==381 && ids.containsAll(Set.of("industrial_materials","fuel_supply",
+        check(units==17 && ids.size()==382 && ids.containsAll(Set.of("industrial_materials","fuel_supply",
                 "dispatch_terminal","barracks_core","airport_control","fob_core")),"industrial outputs "+ids.size());
         check("dev_sam".equals(outputs.get("radaraddon:patriot_radar")) && "msl_ncruise".equals(outputs.get("radaraddon:naval_nuke_shell")),"endgame");
         check("radar_airborne".equals(outputs.get("radaraddon:seatblock")) && "radar_sonar".equals(outputs.get("radaraddon:torpedo_net")),"entry kit");

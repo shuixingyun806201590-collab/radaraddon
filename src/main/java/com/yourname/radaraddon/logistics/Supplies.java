@@ -96,7 +96,11 @@ final class Supplies {
             var player=l.getServer().getPlayerList().getPlayer(p.owner);
             if(!p.airfield()||player==null)return false;
             var radio=RadioNetOps.findNear(player);
-            if(radio==null||radio.iff<=0||AirSupportOps.launch(l,p.owner,u.id,u.model,from,target,radio.iff)<=0)return false;
+            if(radio==null||radio.iff<=0)return false;
+            long sortie=AirSupportOps.launch(l,p.owner,u.id,u.model,from,target,radio.iff);
+            if(sortie<=0)return false;
+            u.roster.putLong("sortie",sortie);
+            u.roster.remove("lastReceipt");
             clearAirPayment(u);
             u.roster.remove("absent");
             u.readyAt=0;
@@ -164,12 +168,14 @@ final class Supplies {
         if(p.pool.get(u.id)!=u||!u.state.equals("WAIT_STOCK")||u.type()!=2||!u.roster.hasUUID("returnBase")
                 ||!p.id.equals(u.roster.getUUID("returnBase")))return false;
         var debt=u.roster.getCompound("returnCost");
-        if(debt.getInt(FUEL)!=1)return false;
+        boolean prepaid=u.roster.getBoolean("returnPrepaid");
+        if(debt.isEmpty()||debt.getInt(FUEL)!=(prepaid?0:1))return false;
         var cost=new TreeMap<String,Integer>();
         for(String key:debt.getAllKeys())cost.put(key,debt.getInt(key));
         if(!p.pay(cost))return false;
         u.roster.remove("returnCost");u.roster.remove("returnBase");
-        u.state="REARM";u.readyAt=now+REARM;
+        u.roster.remove("returnPrepaid");
+        u.state="REARM";u.readyAt=prepaid?Math.max(now,u.readyAt):now+REARM;
         return true;
     }
     static Map<String,Integer> kit(Map<String,Integer> ammo,int fuel,boolean repair){
@@ -212,11 +218,8 @@ final class Supplies {
                     continue;
                 }
                 long hull=AirSupportOps.hull(level,p.owner,u.id);
-                if(hull<=0){
-                    if(!u.roster.contains("absent"))u.roster.putLong("absent",now);
-                    if(now-u.roster.getLong("absent")>=600){book.loss(p.owner,point,now,u.model);it.remove();}
-                    continue;
-                }
+                // A missing controller during logout, restart or hull replacement is not a loss report.
+                if(hull<=0)continue;
                 u.roster.remove("absent");
                 if(!recall||!u.model.startsWith("rseji")||!AirSupportOps.airborne(level,p.owner,u.id))continue;
                 var pilot=HeliDriver.pilot(hull);
