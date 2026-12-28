@@ -4,6 +4,7 @@ import com.yourname.radaraddon.worldgen.continent.ContinentField;
 import com.yourname.radaraddon.worldgen.continent.ContinentGuide;
 import com.yourname.radaraddon.worldgen.continent.ContinentRegion;
 import com.yourname.radaraddon.worldgen.continent.ContinentShaping;
+import com.yourname.radaraddon.worldgen.continent.WonderMesh;
 import com.yourname.radaraddon.worldgen.zone.TerrainWorldSnapshot;
 import java.io.DataOutputStream;
 import java.io.IOException;
@@ -22,6 +23,7 @@ public final class DhGroundContinent {
 	private final ContinentGuide guide;
 	private final ThreadLocal<double[]> river = ThreadLocal.withInitial(() -> new double[6]);
 	private final DensityFunction surfaceDensity;
+	private volatile WonderMesh relief;
 
 	public DhGroundContinent(TerrainWorldSnapshot snapshot, boolean overworld, DensityFunction finalDensity) {
 		this.snapshot = snapshot;
@@ -42,6 +44,27 @@ public final class DhGroundContinent {
 	public boolean active() { return guide != null; }
 	public DensityFunction surfaceDensity() { return surfaceDensity; }
 	public TerrainWorldSnapshot snapshot() { return snapshot; }
+
+	// Build the immutable layout once on first worker demand, never during snapshot capture.
+	WonderMesh wonders() {
+		if (guide == null || guide.version < 3 || !guide.hasWater()) return null;
+		WonderMesh mesh = relief;
+		if (mesh == null) {
+			synchronized (this) {
+				mesh = relief;
+				if (mesh == null) relief = mesh = new WonderMesh(guide, snapshot.table());
+			}
+		}
+		return mesh;
+	}
+
+	WonderMesh wonders(int tier, int tx, int tz) {
+		WonderMesh mesh = wonders();
+		if (mesh == null) return null;
+		int size = DhGroundTile.size(tier), pad = DhGroundTile.cell(tier);
+		int x = tx * size, z = tz * size;
+		return mesh.intersects(x - pad, z - pad, x + size + pad, z + size + pad) ? mesh : null;
+	}
 
 	/** Force final-density refinement only in the terrain region, even if a user chose rough/coast-only LODs. */
 	public boolean refine(int x, int z) {
@@ -91,13 +114,25 @@ public final class DhGroundContinent {
 
 	/** ContinentRiverWaterFeature fills through this water block, including levels above the sea. */
 	public short riverWater(int x, int z) {
+		return riverWater(x, z, wonders());
+	}
+
+	private short riverWater(int x, int z, WonderMesh mesh) {
 		if (weight(x, z) != 1) return DhGroundTile.NO_WATER;
 		int w = com.yourname.radaraddon.worldgen.continent.ContinentSurface.riverWater(guide, x, z);
-		return w == com.yourname.radaraddon.worldgen.continent.ContinentSurface.NO_WATER ? DhGroundTile.NO_WATER : (short) w;
+		if (w != com.yourname.radaraddon.worldgen.continent.ContinentSurface.NO_WATER) return (short) w;
+		int local = mesh == null ? 0 : mesh.water(x, z);
+		return local == 0 ? DhGroundTile.NO_WATER : (short) local;
 	}
 
 	/** Landmark top_slide can lie above both vanilla's y256 and rough+64. Start above its actual upper bound there only. */
 	public int ceiling(int x, int z, int ordinary) {
+		WonderMesh mesh = wonders();
+		int start = nativeCeiling(x, z, ordinary);
+		return mesh == null ? start : mesh.ceiling(x, z, start);
+	}
+
+	int nativeCeiling(int x, int z, int ordinary) {
 		if (weight(x, z) <= 0) return ordinary;
 		double shift = guide.slide(x, z) * ContinentShaping.weight(snapshot.table().distance(x, z));
 		return shift > 0 ? Math.max(ordinary, (int) Math.ceil(256 + shift) + 8) : ordinary;
@@ -105,16 +140,20 @@ public final class DhGroundContinent {
 
 	/** Water on the existing samples. Tiles without any guide channel keep the unchanged ocean-only path. */
 	public DhGroundTile water(DhGroundTile tile) {
+		return water(tile, wonders(tile.tier, tile.tx, tile.tz));
+	}
+
+	DhGroundTile water(DhGroundTile tile, WonderMesh mesh) {
 		if (guide == null || tile.corners == null) return tile;
 		short[] cw = DhGroundWater.corners(tile), hw = DhGroundWater.middles(tile);
 		int cell = tile.cell(), x0 = tile.tx * tile.size(), z0 = tile.tz * tile.size();
 		boolean found = false;
 		for (int i = -1; i <= DhGroundTile.N + 1; i++) for (int j = -1; j <= DhGroundTile.N + 1; j++) {
-			short w = riverWater(x0 + i * cell, z0 + j * cell);
+			short w = riverWater(x0 + i * cell, z0 + j * cell, mesh);
 			if (w != DhGroundTile.NO_WATER) { cw[(i + 1) * DhGroundTile.CORNERS + j + 1] = w; found = true; }
 		}
 		for (int i = -1; i <= DhGroundTile.N; i++) for (int j = -1; j <= DhGroundTile.N; j++) {
-			short w = riverWater(x0 + i * cell + cell / 2, z0 + j * cell + cell / 2);
+			short w = riverWater(x0 + i * cell + cell / 2, z0 + j * cell + cell / 2, mesh);
 			if (w != DhGroundTile.NO_WATER) { hw[DhGroundTile.at(i, j)] = w; found = true; }
 		}
 		DhGroundFine fine = tile.fine;
@@ -124,13 +163,13 @@ public final class DhGroundContinent {
 			java.util.Arrays.fill(wz, DhGroundTile.NO_WATER);
 			for (int i = 0; i < DhGroundTile.N; i++) for (int j = 0; j <= DhGroundTile.N; j++) if (fine.hasEdgeX(i, j)) {
 				int k = DhGroundFine.edgeXAt(i, j);
-				short w = riverWater(x0 + i * cell + cell / 2, z0 + j * cell);
+				short w = riverWater(x0 + i * cell + cell / 2, z0 + j * cell, mesh);
 				wx[k] = w == DhGroundTile.NO_WATER ? DhGroundWater.seaTop(fine.edgeX[k], tile.sea) : w;
 				found |= w != DhGroundTile.NO_WATER;
 			}
 			for (int i = 0; i <= DhGroundTile.N; i++) for (int j = 0; j < DhGroundTile.N; j++) if (fine.hasEdgeZ(i, j)) {
 				int k = DhGroundFine.edgeZAt(i, j);
-				short w = riverWater(x0 + i * cell, z0 + j * cell + cell / 2);
+				short w = riverWater(x0 + i * cell, z0 + j * cell + cell / 2, mesh);
 				wz[k] = w == DhGroundTile.NO_WATER ? DhGroundWater.seaTop(fine.edgeZ[k], tile.sea) : w;
 				found |= w != DhGroundTile.NO_WATER;
 			}
@@ -143,7 +182,7 @@ public final class DhGroundContinent {
 	public long fingerprint() throws IOException {
 		CRC32 crc = new CRC32();
 		try (DataOutputStream out = new DataOutputStream(new CheckedOutputStream(OutputStream.nullOutputStream(), crc))) {
-			out.writeInt(guide != null && guide.version >= 3 ? 4 : 3); // v3 river/lake beds use their shared profile.
+			out.writeInt(guide == null || guide.version < 3 ? 3 : guide.hasWater() ? 5 : 4); // 5: analytic wonders and their RGB caps.
 			out.writeBoolean(snapshot.table() != null);
 			out.writeBoolean(guide != null);
 			double[] x = snapshot.polygonX(), z = snapshot.polygonZ();

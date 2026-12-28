@@ -25,7 +25,8 @@ import java.util.zip.InflaterInputStream;
  * generator, the biome numbers, the rules' code and the settings that change a tile: a file of another stamp is not read and
  * is written over). Read by the tile threads (a few regions kept in memory); written by one thread of its own, a file at a time
  * to a .tmp and then moved over the old (no half file after a crash), a while after its last new tile. Over `maxBytes` the
- * files least lately used go. Any failure to write: writing stops, said once, the game goes on without it. Truth is not kept.
+ * files least lately used go. Any failure to write: writing stops, said once, the game goes on without it. Observations
+ * are not kept. A predicted wonder tile may carry a 32x32 RGB overlay (at most 4096 bytes before region compression).
  * No game types (tested offline).
  */
 public final class DhGroundDiskCache {
@@ -103,10 +104,15 @@ public final class DhGroundDiskCache {
 
 	/** Keeps tile t (written a while later by the writer). */
 	public void put(DhGroundTile t, boolean colours) {
+		putGenerated(t, colours, null);
+	}
+
+	/** The maker alone supplies the optional predicted caps. Observed truth is never persisted here. */
+	void putGenerated(DhGroundTile t, boolean colours, int[] caps) {
 		if (!writing || !current.getAsBoolean() || t == null || (t.colours != null) != colours) return;
 		byte[] b;
 		try {
-			b = encode(t);
+			b = encode(t, caps);
 		} catch (IOException e) {
 			return;
 		}
@@ -299,6 +305,10 @@ public final class DhGroundDiskCache {
 	}
 
 	static byte[] encode(DhGroundTile t) throws IOException {
+		return encode(t, null);
+	}
+
+	static byte[] encode(DhGroundTile t, int[] caps) throws IOException {
 		ByteArrayOutputStream bytes = new ByteArrayOutputStream(512);
 		DataOutputStream out = new DataOutputStream(bytes);
 		out.writeByte(t.tier);
@@ -321,6 +331,8 @@ public final class DhGroundDiskCache {
 		out.writeBoolean(t.fine != null);
 		if (t.fine != null) DhGroundFine.write(out, t);
 		DhGroundWater.write(out, t);
+		// Only guide fingerprint v5 tiles may have this fixed, bounded suffix.
+		if (caps != null) for (int rgb : caps) out.writeInt(rgb);
 		return bytes.toByteArray();
 	}
 
@@ -350,7 +362,16 @@ public final class DhGroundDiskCache {
 		boolean fine = in.readBoolean();
 		if (fine && corners == null) throw new IOException("fine samples without corners");
 		if (fine) t = t.withFine(DhGroundFine.read(in, t));
-		return DhGroundWater.read(in, t);
+		t = DhGroundWater.read(in, t);
+		if (in.available() == 0) return t;
+		if (colours == null || in.available() != colours.length * Integer.BYTES) throw new IOException("wonder colours");
+		int[] caps = new int[colours.length];
+		for (int i = 0; i < caps.length; i++) {
+			int rgb = in.readInt();
+			if (rgb != 0 && (rgb & 0xff000000) != DhGroundTile.TRUTH_RGB) throw new IOException("wonder RGB");
+			caps[i] = rgb;
+		}
+		return t.withTruth(caps);
 	}
 }
 

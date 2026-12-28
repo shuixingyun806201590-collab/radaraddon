@@ -509,6 +509,8 @@ public final class DhGroundServer {
 			for (Class<?> c : new Class<?>[] {DhGroundMaker.class, DhGroundColours.class, DhGroundTile.class, DhGroundColumnCache.class, DhGroundMeshMath.class, DhGroundFine.class, DhGroundSplit.class,
 					DhGroundContinent.class, DhGroundWater.class, DhGroundFineSurface.class, com.yourname.radaraddon.worldgen.continent.ContinentField.class,
 					com.yourname.radaraddon.worldgen.continent.ContinentSurface.class,
+					com.yourname.radaraddon.worldgen.continent.WonderMesh.class,
+					com.yourname.radaraddon.worldgen.continent.WonderLayout.class,
 					com.yourname.radaraddon.worldgen.continent.ContinentRegion.class, com.yourname.radaraddon.worldgen.continent.ContinentRegionDensity.class,
 					com.yourname.radaraddon.worldgen.continent.ContinentWorldOverlay.class,
 					com.yourname.radaraddon.worldgen.continent.ContinentTransitionSampler.class,
@@ -595,7 +597,7 @@ public final class DhGroundServer {
 				else {
 					t = world.maker.make(DhGroundTile.keyTier(key), DhGroundTile.keyX(key), DhGroundTile.keyZ(key), colours);
 					if (!world.maker.current()) { t = null; return; }
-					if (disk != null) disk.put(t, colours);
+					if (disk != null) disk.putGenerated(t, colours, t.truth);
 				}
 				if (!world.maker.current()) { t = null; return; }
 				made.incrementAndGet();
@@ -873,7 +875,7 @@ public final class DhGroundServer {
 		asker.sent(key);
 		if (DhGroundTruth.near(key, p.getX(), p.getZ(), loadedReach(level)) && world.truth.merge(key, DhGroundTruth.read(level, t))) DhGroundTruth.gained++;
 		int[] kept = world.truth.get(key);
-		return kept == null ? t : t.withTruth(kept.clone());
+		return kept == null ? t : t.withObservations(kept);
 	}
 
 	/**
@@ -911,7 +913,7 @@ public final class DhGroundServer {
 				int[] kept = world.truth.get(key);
 				if (t == null || kept == null) continue;
 				if (!world.maker.current(level)) break;
-				DhGroundTile fresh = t.withTruth(kept.clone());
+				DhGroundTile fresh = t.withObservations(kept);
 				if (DhGroundConfig.meshTruthHeights()) fresh = DhGroundTruthHeights.overlay(world.heights, fresh);
 				DhGroundNetwork.CHANNEL.send(PacketDistributor.PLAYER.with(() -> p), new DhGroundTilesPacket(world.name, new DhGroundTile[] {fresh}));
 				DhGroundTruth.pushed++;

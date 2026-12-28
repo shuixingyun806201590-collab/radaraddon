@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.dhground;
 
 import java.util.concurrent.ConcurrentHashMap;
+import com.yourname.radaraddon.worldgen.continent.WonderMesh;
 import com.yourname.radaraddon.worldgen.zone.TerrainWorldSnapshot;
 import com.yourname.radaraddon.worldgen.zone.TerrainWorldScope;
 import net.minecraft.core.BlockPos;
@@ -171,9 +172,9 @@ public final class DhGroundMaker {
 	 * samples, a shallow floor left rough pulls the shore out; and cost as much, the first density asked in a column being
 	 * the dear one.)
 	 */
-	private int finer(DensityFunction rough, DensityFunction fine, int x, int z, int guess) {
+	private int finer(DensityFunction fine, int x, int z, int guess, WonderMesh.Column relief) {
 		if (fine == null || guess == DhGroundTile.NONE) return guess;
-		if (heightsBy == HEIGHTS_FINAL || continent.refine(x, z) || heightsBy == HEIGHTS_COAST && guess >= sea - coastBelow && guess <= sea + coastAbove) return scan(fine, x, z, guess);
+		if (heightsBy == HEIGHTS_FINAL || continent.refine(x, z) || heightsBy == HEIGHTS_COAST && guess >= sea - coastBelow && guess <= sea + coastAbove) return scan(fine, x, z, guess, relief);
 		return guess;
 	}
 
@@ -203,9 +204,10 @@ public final class DhGroundMaker {
 
 	private DhGroundTile makeTile(int tier, int tx, int tz, boolean colours) {
 		int n = DhGroundTile.N;
+		WonderMesh mesh = continent.wonders(tier, tx, tz);
 		short[] h = new short[DhGroundTile.LATTICE * DhGroundTile.LATTICE], b = new short[n * n];
 		long c0 = cpu();
-		for (int i = -1; i <= n; i++) for (int j = -1; j <= n; j++) h[DhGroundTile.at(i, j)] = ground(DhGroundTile.middle(tier, tx, i), DhGroundTile.middle(tier, tz, j));
+		for (int i = -1; i <= n; i++) for (int j = -1; j <= n; j++) h[DhGroundTile.at(i, j)] = ground(DhGroundTile.middle(tier, tx, i), DhGroundTile.middle(tier, tz, j), mesh);
 		for (int i = 0; i < n; i++) {
 			for (int j = 0; j < n; j++) {
 				if (h[DhGroundTile.at(i, j)] == DhGroundTile.NONE) {
@@ -225,28 +227,28 @@ public final class DhGroundMaker {
 		// tiles have none: they draw cells)
 		short[] corners = new short[DhGroundTile.CORNERS * DhGroundTile.CORNERS];
 		int size = DhGroundTile.size(tier), cell = DhGroundTile.cell(tier);
-		for (int i = -1; i <= n + 1; i++) for (int j = -1; j <= n + 1; j++) corners[(i + 1) * DhGroundTile.CORNERS + j + 1] = ground(tx * size + i * cell, tz * size + j * cell);
+		for (int i = -1; i <= n + 1; i++) for (int j = -1; j <= n + 1; j++) corners[(i + 1) * DhGroundTile.CORNERS + j + 1] = ground(tx * size + i * cell, tz * size + j * cell, mesh);
 		plain = plain.withCorners(corners);
 		// (FM2-1b adaptive cells, card §3h: tier 0, while the server is not too busy (DhGroundServer.adaptiveLevel); the split
 		// decided and the samples taken by the same column heights as the corners, so a cell is split the same in every tile)
-		DhGroundFine fine = tier == 0 && DhGroundConfig.meshAdaptive() && DhGroundServer.adaptiveLevel() >= 2 ? DhGroundFine.make(this::ground, plain, ADAPTIVE_EDGE_OFF, true, true, splits) : null;
+		DhGroundFine fine = tier == 0 && DhGroundConfig.meshAdaptive() && DhGroundServer.adaptiveLevel() >= 2 ? DhGroundFine.make((x, z) -> ground(x, z, mesh), plain, ADAPTIVE_EDGE_OFF, true, true, splits) : null;
 		if (splits.size() > SPLITS_KEPT) splits.clear();
 		if (fine != null) {
 			ADAPTIVE_TILES.incrementAndGet();
 			ADAPTIVE_CELLS.addAndGet(fine.splitCells());
 			plain = plain.withFine(fine);
 		}
-		plain = continent.water(plain);
+		plain = continent.water(plain, mesh);
 		STAGE[0].addAndGet(cpu() - c0);
 		STAGED.incrementAndGet();
-		return colours(plain);
+		return colours(plain, mesh);
 	}
 
 	/**
 	 * FAR-MESH: the tile's colour codes ({@link DhGroundColours}): what is there from its heights, the biome by the generator at
 	 * each sample ({@link DhGroundColours#biomes}).
 	 */
-	private DhGroundTile colours(DhGroundTile t) {
+	private DhGroundTile colours(DhGroundTile t, WonderMesh mesh) {
 		int side = DhGroundColours.SIDE, cell = t.cell();
 		long c0 = cpu();
 		int[] kinds = DhGroundColours.kinds(t);
@@ -342,8 +344,9 @@ public final class DhGroundMaker {
 		short[] cells = t.biomes.clone();
 		int n = DhGroundTile.N, mid = DhGroundColours.SUB / 2;
 		for (int i = 0; i < n; i++) for (int j = 0; j < n; j++) if (cells[i * n + j] != -1) cells[i * n + j] = (short) ids[(i * DhGroundColours.SUB + mid) * side + j * DhGroundColours.SUB + mid];
+		int[] caps = mesh == null ? null : wonderColours(mesh, t, kinds);
 		STAGE[4].addAndGet(cpu() - c3);
-		return new DhGroundTile(t.tier, t.tx, t.tz, t.sea, t.floor, t.heights, cells, java.util.Arrays.copyOf(palette, used), codes, null, t.corners,
+		return new DhGroundTile(t.tier, t.tx, t.tz, t.sea, t.floor, t.heights, cells, java.util.Arrays.copyOf(palette, used), codes, caps, t.corners,
 				t.cornerFrom, t.heightFrom, t.cornerWater, t.fine, t.heightWater);
 	}
 
@@ -486,14 +489,36 @@ public final class DhGroundMaker {
 		return id;
 	}
 
-	private short ground(int x, int z) {
+	// Same 32x32 sample centres as the biome pass. Use the existing RGB overlay, retaining biome IDs
+	// (including water tint) and letting a later observation supersede each predicted cap independently.
+	private static int[] wonderColours(WonderMesh mesh, DhGroundTile tile, int[] kinds) {
+		int side = DhGroundColours.SIDE;
+		double step = (double) tile.cell() / DhGroundColours.SUB;
+		int x0 = tile.tx * tile.size(), z0 = tile.tz * tile.size();
+		if (!mesh.intersects(x0, z0, x0 + tile.size() - 1, z0 + tile.size() - 1)) return null;
+		int[] caps = null;
+		for (int i = 0; i < side; i++) for (int j = 0; j < side; j++) {
+			int k = i * side + j;
+			if (kinds[k] >= DhGroundColours.WATER) continue;
+			int x = x0 + (int) ((i + 0.5) * step), z = z0 + (int) ((j + 0.5) * step);
+			double y = DhGroundColours.height(tile, (i + 0.5) / DhGroundColours.SUB, (j + 0.5) / DhGroundColours.SUB);
+			int rgb = mesh.colour(x, z, y, step);
+			if (rgb != 0) {
+				if (caps == null) caps = new int[side * side];
+				caps[k] = DhGroundTile.TRUTH_RGB | rgb;
+			}
+		}
+		return caps;
+	}
+
+	private short ground(int x, int z, WonderMesh mesh) {
 		long key = (long) x << 32 | (z & 0xFFFFFFFFL);
 		Short was = heights.get(key);
 		if (was != null) return was;
-		int lo = surface(density, finalCached, x, z);
+		int lo = surface(density, finalCached, x, z, mesh);
 		if (DhGroundConfig.verifyColumnCache()) {
 			COLUMNS_CHECKED.incrementAndGet();
-			int direct = surface(plain, finalPlain, x, z);
+			int direct = surface(plain, finalPlain, x, z, mesh);
 			if (direct != lo) {
 				COLUMNS_DIFFERENT.incrementAndGet();
 				TILE_DIFFERS.get()[0] = true;
@@ -504,10 +529,13 @@ public final class DhGroundMaker {
 		return (short) lo;
 	}
 
-	private int surface(DensityFunction rough, DensityFunction fine, int x, int z) {
+	private int surface(DensityFunction rough, DensityFunction fine, int x, int z, WonderMesh mesh) {
 		int channel = continent.channelBed(x, z);
 		if (channel != DhGroundTile.NONE) return Math.max(minY, Math.min(maxY - 1, channel));
-		int top = heightsBy == HEIGHTS_BASE ? base(x, z) : finer(rough, fine, x, z, search(rough, x, z));
+		WonderMesh.Column relief = mesh == null ? null : mesh.column(x, z);
+		int top = heightsBy == HEIGHTS_BASE ? base(x, z) : finer(fine, x, z, search(rough, x, z), relief);
+		// FINAL was removed from the interpolated graph. Apply its union before the bank, at block precision.
+		if (relief != null) top = Math.min(maxY - 1, relief.surface(top));
 		return continent.bankTop(x, z, top);
 	}
 
@@ -529,13 +557,17 @@ public final class DhGroundMaker {
 	 */
 	private static final int SCAN_FROM = 24;
 
-	private int scan(DensityFunction f, int x, int z, int from) {
+	private int scan(DensityFunction f, int x, int z, int from, WonderMesh.Column relief) {
 		// (profile2b: the ground is mostly 0-13 over the guess. hacc_on 11-24: sample p95 3.0 against the generator with the
 		// density asked a block at a time: vanilla asks it at cell corners (y a multiple of 8 over the floor) and interpolates
 		// between, the column's blocks by that line. Now the same up and down the column: 8 at a time, then where the line
 		// between the last solid and the first open corner crosses 0)
-		int start = continent.ceiling(x, z, from + SCAN_FROM);
+		int nativeStart = continent.nativeCeiling(x, z, from + SCAN_FROM);
+		int start = relief == null ? nativeStart : Math.max(nativeStart, relief.ceiling());
 		int hiCap = Math.min(maxY - 1, Math.max(from + 64, start)), floor = Math.max(minY + BOTTOM, from - 72);
+		// FINAL is analytic above the ordinary scan. Jump over the empty part of the site envelope,
+		// retaining the first interpolation corner at/above this column's cap and the native scan range.
+		if (relief != null) start = Math.min(start, Math.max(nativeStart, relief.top() + CELL_Y - 1));
 		int y = minY + Math.floorDiv(Math.min(hiCap, start) - minY, CELL_Y) * CELL_Y;
 		double d = density(f, x, y, z);
 		if (d > 0) {
@@ -549,6 +581,8 @@ public final class DhGroundMaker {
 		}
 		double open = d;
 		for (y -= CELL_Y; y >= floor; y -= CELL_Y) {
+			// No terrain below this cap can change the visible surface.
+			if (relief != null && y + CELL_Y <= relief.top()) return relief.top();
 			double here = density(f, x, y, z);
 			if (here > 0) return cross(y, here, open, hiCap);
 			open = here;
@@ -576,7 +610,7 @@ public final class DhGroundMaker {
 	/** The bench (FM2-1b (b)): column (x, z) worked out afresh (no cache), as ground() does. */
 	int groundFresh(int x, int z) {
 		try (TerrainWorldScope scope = TerrainWorldSnapshot.bind(terrain)) {
-			return surface(density, finalCached, x, z);
+			return surface(density, finalCached, x, z, continent.wonders());
 		}
 	}
 
@@ -591,7 +625,7 @@ public final class DhGroundMaker {
 		// (the rough density still solid where the scan would start: the ground is higher than the seed (a ravine's floor at both
 		// ends of an edge, the land between): the full search's answer; bench seeded3 11-25)
 		if (density.compute(new DensityFunction.SinglePointContext(x, Math.min(maxY - 1, seed + SCAN_FROM), z)) > 0) return groundFresh(x, z);
-		int r = scan(finalCached, x, z, seed);
+		int r = scan(finalCached, x, z, seed, null);
 		// (far from its seed: a different surface (a river's bed by its bank, a ledge): the full search's answer)
 		return Math.abs(r - seed) > SEED_GUARD ? groundFresh(x, z) : r;
 		}
@@ -600,7 +634,7 @@ public final class DhGroundMaker {
 	/** The bench (corner sampling prototype): column (x, z)'s top solid block as this maker has heights, cached as tiles are. */
 	int heightAt(int x, int z) {
 		try (TerrainWorldScope scope = TerrainWorldSnapshot.bind(terrain)) {
-			return ground(x, z);
+			return ground(x, z, continent.wonders());
 		}
 	}
 
