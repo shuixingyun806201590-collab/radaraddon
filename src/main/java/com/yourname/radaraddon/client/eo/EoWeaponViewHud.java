@@ -21,6 +21,7 @@ public final class EoWeaponViewHud {
         EoTgpLayout L = EoTgpLayout.of(w, h);
         int cx = L.cx, cy = L.cy;
 
+        OpticalSightHud.laser(g,Minecraft.getInstance(),cx,cy + h/4);
         // Boresight: open cross, the pod's reticle at a smaller scale.
         int gap = 6, arm = 12;
         EoTgpHud.hLine(g, cx - gap - arm, cx - gap, cy, EoTgpHud.SYM);

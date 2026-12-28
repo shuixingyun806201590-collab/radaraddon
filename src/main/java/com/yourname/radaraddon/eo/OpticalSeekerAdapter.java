@@ -19,6 +19,13 @@ import net.minecraft.world.phys.Vec3;
 public final class OpticalSeekerAdapter {
     private OpticalSeekerAdapter() {}
 
+    /** Revoke cached laser commands between raycasts. Other seekers keep their staggered cadence. */
+    public static int runtimePeriod(Entity e) {
+        OpticalFlightState s = OpticalWeaponService.state(e);
+        return s != null && (s.context.mode() == WeaponSeekerMode.LASER || s.laserBomb)
+                ? 1 : OpticalTuning.SEEKER_OBSERVATION_TICKS;
+    }
+
     static Vec3 aim(ServerLevel level, Entity e, OpticalFlightState s) {
         long now = level.getGameTime();
         WeaponLaunchContext c = s.context;
@@ -32,24 +39,45 @@ public final class OpticalSeekerAdapter {
             if(n.getBoolean("heli_coast"))return null;
             long last=n.contains("heli_lit")?n.getLong("heli_lit"):c.observedTick();
             if(com.yourname.radaraddon.ai.tac.HeliRules.expired(last,now)){n.putBoolean("heli_coast",true);return null;}
-            var spot=OpticalLaserSources.get(level,c.laserSourceId(),c.laserCode());
-            if(spot==null || now-spot.tick()>1)return null;
+        }
+        // A switched-off laser, a destroyed anchor or a changed channel cancels the old cue even
+        // between staggered observations. Temporary obstruction can only coast on measured history.
+        boolean bomb = laser && !heliLaser && (gps || s.laserBomb);
+        OpticalLaserSpot spot = null;
+        if (laser) {
+            var id = c.laserSourceId();
+            if (bomb && n.hasUUID(LaserSpotGuidance.NBT_SPOT)) id = n.getUUID(LaserSpotGuidance.NBT_SPOT);
+            spot = id == null ? null : OpticalLaserSources.get(level, id, c.laserCode());
+            if (heliLaser) {
+                if (spot == null || now - spot.tick() > 1) return null;
+            } else {
+                OpticalLaserSpot last = spot == null ? OpticalLaserSources.memory(level, id) : spot;
+                boolean fromPod = n.getBoolean(LaserSpotGuidance.NBT_FROM_POD);
+                boolean missing = last == null || (last.ownerShip() != 0
+                        && com.yourname.radaraddon.vs2.VsPhysics.shipById(level, last.ownerShip()) == null);
+                boolean wrongOwner = bomb && (last == null || !last.station()
+                        || c.operator() == null || !c.operator().equals(last.operator()));
+                boolean wrongSource = fromPod && (!n.hasUUID(LaserSpotGuidance.NBT_SPOT)
+                        || last == null || !n.getUUID(LaserSpotGuidance.NBT_SPOT).equals(last.sourceId()));
+                boolean wrongChannel = (bomb || fromPod) && (n.getInt(LaserSpotGuidance.NBT_LASER_CODE) != c.laserCode()
+                        || !OpticalLaserSources.matches(last, c.laserCode(), n.getInt(LaserSpotGuidance.NBT_LASER_GROUP)));
+                if (missing || wrongOwner || wrongSource || wrongChannel) {
+                    LaserLockLedger.sample(level, c.operator(), id, e.getUUID(), missing && last != null ? "NO POD" : "CODE ERR");
+                    s.captured = false; s.lost = true; s.point = null;
+                    return gps && !fromPod ? c.aim() : null;
+                }
+                if (bomb && spot == null) spot = OpticalLaserSources.replacement(level, last);
+            }
+            double gate = OpticalTuning.FAR_LASER_RECEIVE;
+            if (spot != null && LaserSpotGuidance.isFarLaserRocket(e)
+                    && spot.point().distanceToSqr(e.position()) > gate * gate
+                    && spot.origin().distanceToSqr(e.position()) > gate * gate) spot = null;
         }
         int period = heliLaser?1:OpticalTuning.SEEKER_OBSERVATION_TICKS;
         if (s.checkedTick == Long.MIN_VALUE || now != s.checkedTick
                 && Math.floorMod(now, period) == Math.floorMod(e.getUUID().hashCode(), period)) {
             OpticalTargetRef ref = s.anchor;
             if (laser) {
-                OpticalLaserSpot spot = c.laserSourceId() == null ? null : OpticalLaserSources.get(level, c.laserSourceId(), c.laserCode());
-                if (gps && spot != null && (!spot.station() || spot.group() != n.getInt(LaserSpotGuidance.NBT_LASER_GROUP))) spot = null;
-                if (spot != null && n.getBoolean(LaserSpotGuidance.NBT_FROM_POD)
-                        && (!n.hasUUID(LaserSpotGuidance.NBT_SPOT) || !spot.sourceId().equals(n.getUUID(LaserSpotGuidance.NBT_SPOT))
-                        || !OpticalLaserSources.matches(spot, n.getInt(LaserSpotGuidance.NBT_LASER_CODE),
-                                n.getInt(LaserSpotGuidance.NBT_LASER_GROUP)))) spot = null;
-                double gate = OpticalTuning.FAR_LASER_RECEIVE;
-                if (spot != null && com.yourname.radaraddon.guidance.LaserSpotGuidance.isFarLaserRocket(e)
-                        && spot.point().distanceToSqr(e.position()) > gate * gate
-                        && spot.origin().distanceToSqr(e.position()) > gate * gate) spot = null;
                 // Preserve a ship-local surface or entity offset; a world point inside a moving hull is air in the level.
                 ref = spot == null ? null : spot.target();
             }
@@ -65,9 +93,18 @@ public final class OpticalSeekerAdapter {
                         OpticalObservation other = reanchor(level, e, s, ref, c.mode().channel(), skip, now, budget);
                         if (other != null) { o = other; s.anchor = other.target(); }
                     }
-                    if (usable(e, o)) {
-                        if (gps && !n.getBoolean(LaserSpotGuidance.NBT_FROM_POD)) {
-                            n.putUUID(LaserSpotGuidance.NBT_SPOT, c.laserSourceId());
+                    boolean captured = usable(e, o);
+                    if (laser && spot != null) {
+                        String failure = captured ? "" : o.position() != null && o.visibility().clear() ? "OUT FOV" : "BLOCKED";
+                        LaserLockLedger.sample(level, c.operator(), spot.sourceId(), e.getUUID(), failure);
+                        if (bomb && ("anchor_destroyed".equals(o.visibility().reason()) || "target_missing".equals(o.visibility().reason()))) {
+                            s.captured = false; s.lost = true; s.point = null;
+                            return gps && !n.getBoolean(LaserSpotGuidance.NBT_FROM_POD) ? c.aim() : null;
+                        }
+                    }
+                    if (captured) {
+                        if (bomb && (!n.hasUUID(LaserSpotGuidance.NBT_SPOT) || !spot.sourceId().equals(n.getUUID(LaserSpotGuidance.NBT_SPOT)))) {
+                            n.putUUID(LaserSpotGuidance.NBT_SPOT, spot.sourceId());
                             n.putBoolean(LaserSpotGuidance.NBT_FROM_POD, true);
                         }
                         if (laser) LaserSpotGuidance.clearGps(n);

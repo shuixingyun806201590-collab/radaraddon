@@ -81,7 +81,7 @@ public final class FeedCaptureEyeFix {
         } else {
             hasSnap = false;
         }
-        logTelemetry("BEGIN", mc, eye, old, null);
+        if (LOG.isDebugEnabled()) logTelemetry("BEGIN", mc, eye, old, null);
     }
 
     public static void forceEyeHeight(Minecraft mc, float eye) {
@@ -143,7 +143,7 @@ public final class FeedCaptureEyeFix {
         float afterEye = readEye(mc);
         float afterOld = readEyeOld(mc);
         markDirty();
-        logTelemetry("END", mc, beforeEye, beforeOld,
+        if (LOG.isDebugEnabled()) logTelemetry("END", mc, beforeEye, beforeOld,
                 String.format("restored=%.3f/%.3f after=%.3f/%.3f fields=%s/%s",
                         eye, eyeOld, afterEye, afterOld,
                         fEye != null ? fEye.getName() : "?",
@@ -158,6 +158,9 @@ public final class FeedCaptureEyeFix {
 
     public static void sanitizeIfNeeded(Minecraft mc) {
         if (mc == null || mc.player == null || mc.gameRenderer == null) return;
+        // The common uncaptured frame needs no feed class initialisation or eye inspection.
+        boolean designatorGui = mc.screen instanceof com.yourname.radaraddon.client.screen.CoordinateDesignatorScreen;
+        if (!designatorGui && sanitizeFrames <= 0) return;
         if (mc.getCameraEntity() != mc.player) return;
         if (DesignatorFeedCapture.isCapturing()
                 || MissileChaseFeedCapture.isCapturing()
@@ -169,7 +172,6 @@ public final class FeedCaptureEyeFix {
             return;
         }
 
-        boolean designatorGui = mc.screen instanceof com.yourname.radaraddon.client.screen.CoordinateDesignatorScreen;
         if (sanitizeFrames > 0) sanitizeFrames--;
         // 只钉抓帧还原窗口 / 指示器 GUI。勿用「低于站立眼高 92%」——潜行 1.01、游泳 0.40、VS 水里会每帧钉回 1.62。
         if (!designatorGui && sanitizeFrames <= 0) return;
@@ -321,7 +323,7 @@ public final class FeedCaptureEyeFix {
         boolean shift = mc.player != null && mc.player.isShiftKeyDown();
         boolean crouch = mc.player != null && mc.player.isCrouching();
         boolean inputShift = mc.player != null && mc.player.input != null && mc.player.input.shiftKeyDown;
-        LOG.info("[radaraddon/eye] {} src={} #{} camEye={}/{} camEnt={} entEye={} pose={} shift={} crouch={} inShift={} san={} ok={}{}",
+        LOG.debug("[radaraddon/eye] {} src={} #{} camEye={}/{} camEnt={} entEye={} pose={} shift={} crouch={} inShift={} san={} ok={}{}",
                 phase, lastSource, captureSeq,
                 fmt(eye), fmt(old), camName, fmt(entEye),
                 pose, shift, crouch, inputShift, sanitizeFrames, fieldsOk,

@@ -35,18 +35,11 @@ public class FarModelDriver {
   static float lookPitch(double x, double y, double z) { return (float) Math.toDegrees(Math.atan2(-y, Math.sqrt(x * x + z * z))); }
   public static void main(String[] a) {
     long F = 100_000_000L;
-    // --- draw / clear truth table
-    check(WeaponCamProxyRules.shouldDraw(true, false, false, false, true, F, true), "entity missing + fresh pose -> draw");
-    check(!WeaponCamProxyRules.shouldDraw(true, false, true, false, true, F, true), "client entity present -> no second model");
-    check(!WeaponCamProxyRules.shouldDraw(true, false, false, false, true, WeaponCamProxyRules.STALE_NS, true), "pose expired -> clear");
-    check(WeaponCamProxyRules.shouldDraw(true, false, false, false, true, WeaponCamProxyRules.STALE_NS - 1, true), "pose just inside the window -> draw");
-    check(!WeaponCamProxyRules.shouldDraw(true, false, false, false, true, Long.MAX_VALUE, true), "no pose time yet -> clear");
-    check(!WeaponCamProxyRules.shouldDraw(true, true, false, false, true, F, true), "dead / linger -> clear");
-    check(!WeaponCamProxyRules.shouldDraw(false, false, false, false, true, F, true), "exited or MITL -> clear");
-    check(!WeaponCamProxyRules.shouldDraw(true, false, false, false, false, F, true), "no server pose -> clear");
-    check(!WeaponCamProxyRules.shouldDraw(true, false, false, true, true, F, true), "MunitionDisplay far proxy already draws it -> clear");
-    check(!WeaponCamProxyRules.shouldDraw(true, false, false, false, true, F, false), "type never seen -> clear");
-    check(!WeaponCamProxyRules.shouldDraw(true, false, false, false, true, -5, true), "negative age -> clear");
+    // The publish gate has no independent wall-clock timeout. The camera owns the lifetime.
+    for(int mask=0;mask<32;mask++) {
+      boolean follow=(mask&1)!=0, linger=(mask&2)!=0, live=(mask&4)!=0, pose=(mask&8)!=0, type=(mask&16)!=0;
+      check(WeaponCamProxyRules.canPublish(follow,linger,live,pose,type)==(mask==25), "publish gate #"+mask);
+    }
     // --- dead reckoning: same formula as computeFollowCamera (cur + (cur-prev) * 1e9/max(40ms,gap) * clamp(age,0,.25))
     java.util.Random r = new java.util.Random(11);
     for (int i = 0; i < 400; i++) {
@@ -147,6 +140,7 @@ check(ok, "production rules/rotation: truth table, dead reckoning, angles, conve
 cam = (CLIENT / "MissileChaseCamController.java").read_text(encoding="utf-8")
 proxy = (CLIENT / "WeaponCamProxy.java").read_text(encoding="utf-8")
 md = (CLIENT / "MunitionDisplay.java").read_text(encoding="utf-8")
+echo = (CLIENT / "WeaponEchoDisplay.java").read_text(encoding="utf-8")
 pkt = (ROOT / "src/main/java/com/yourname/radaraddon/network/MissileChaseStatePacket.java").read_text(encoding="utf-8")
 mem = (CLIENT / "WeaponCamProxyMemory.java").read_text(encoding="utf-8")
 
@@ -198,11 +192,24 @@ def wiring(cam, proxy, md):
     res.append(("py - e.getBbHeight() * 0.45" in proxy, "server pose is the body centre (+0.45 h): proxy foot moved back down"))
     res.append(("EntityJoinLevelEvent" in proxy and "event.getLevel().isClientSide()" in proxy and "LIVE.put(" in proxy,
                 "type remembered as soon as the round joins the client (covers far-bound enterFar slots)"))
-    res.append(("MunitionDisplay.drawsDetached(id)" in proxy and "public static boolean drawsDetached(UUID id)" in md
-                and "track != null && actual(track) == null" in md.split("drawsDetached(UUID id)")[1][:400],
-                "no double model with MunitionDisplay's own far proxy"))
-    res.append(("System.nanoTime() - publishNs < PUBLISH_STALE_NS" in proxy and "MissileChaseCamController.isFollowView()" in proxy.split("private static boolean showing")[1][:400],
-                "render needs a publish this frame and the follow view"))
+    submit = body(proxy, "public static void onRender(")
+    publish = body(proxy, "public static void publish(")
+    res.append(("LIVE.get(shownId)" in body(proxy,"private static boolean showing") and "mc.level.getEntity(live.getId()) == live" in proxy,
+                "a rejoined UUID with a new entity id suppresses its old proxy immediately"))
+    res.append(("MunitionDisplay.drawsDetached(shownId)" in submit and "EventPriority.LOW" in proxy
+                and "track.submittedPass == renderPass" in body(md, "public static boolean drawsDetached(")
+                and "drawsDetached" not in publish, "fallback is gated on this pass's actual detached draw"))
+    res.append(("WeaponEchoDisplay.drawsDetached(shownId)" in submit and "WeaponEchoDisplay.cameraModel(id)" in publish
+                and echo.index("NATIVE.contains(entry.getKey())") < echo.index("FarMunitionPass.beyond(")
+                and echo.index("getRenderer(e).render(") < echo.index("submittedFollow=watching"), "unmigrated echo obeys the same ownership order"))
+    res.append(("MunitionDisplay.cameraModel(id)" in publish and "LightTexture.FULL_BRIGHT" not in proxy+md+echo,
+                "snapshot UUID supplies a missing type and lighting is not emissive"))
+    res.append(("PUBLISH_STALE_NS" not in proxy and "MissileChaseCamController.isFollowView()" in body(proxy,"private static boolean showing")
+                and "!MunitionDisplay.finished(shownId)" in proxy and "++serverMissTicks >= SERVER_MISS_LIMIT" in tick
+                and "hasServerPose || tp != null" in pub, "hold through jitter until the camera times out or the round terminates"))
+    res.append(("!isFollowView()" in body(cam,"public static boolean isThermalSeeker()")
+                and "if (isFollowView()) eoSmoothZoom = 1f" in body(cam,"public static void onFov(")
+                and "!sessionMitl" in body(cam,"private static void rememberView()"), "B is a colour view at 1x and preserves seeker memory"))
     res.append(("MunitionTypes.CATALOG.byEntity(e)" in proxy and "OrdinanceTrail.logical(om, axis)" in proxy and "Rocket_trailProcedure.visual(" in proxy,
                 "trail: catalog rounds reuse the far-proxy visual styles"))
     res.append(("!old.equals(watching)" in proxy and "SEEN.size() > MEMORY" in proxy, "bounded memory never evicts the round being followed"))
@@ -220,11 +227,11 @@ check(base.returncode == 0 and base.stdout == pkt, "MissileChaseStatePacket unch
 
 # --- mutants: pure classes
 MUTANTS = [
-    ("clientLive ignored (double model)", RULES, "|| clientLive ||", "||"),
-    ("no staleness window", RULES, "poseAgeNs >= 0L && poseAgeNs < STALE_NS", "poseAgeNs >= 0L"),
-    ("linger still drawn", RULES, "if (!followView || lingering ||", "if (!followView ||"),
-    ("MunitionDisplay overlap ignored", RULES, "|| drawsElsewhere ||".replace("drawsElsewhere", "drawnElsewhere"), "||"),
-    ("unknown type drawn", RULES, " || !typeKnown) return false;", ") return false;"),
+    ("clientLive ignored (double model)", RULES, "&& !clientLive", ""),
+    ("exited or MITL still drawn", RULES, "return followView &&", "return"),
+    ("linger still drawn", RULES, "&& !lingering", ""),
+    ("no pose yet", RULES, "&& hasPose", ""),
+    ("unknown type drawn", RULES, "&& typeKnown", ""),
     ("dead reckon unclamped", RULES, "clamp(ageNs / 1.0e9, 0.0, MAX_AHEAD_S)", "Math.max(0.0, ageNs / 1.0e9)"),
     ("dead reckon wrong gap floor", RULES, "Math.max(MIN_GAP_NS, gapNs);\n        double age", "Math.max(1L, gapNs);\n        double age"),
     ("angle not wrapped", RULES, "return (float) wrapDegrees(newest + wrapDegrees(newest - older) * t);", "return (float) (newest + (newest - older) * t);"),
@@ -253,7 +260,14 @@ WIRE_MUTANTS = [
     ("proxy added to the world", "proxy", "            made.setUUID(shownId);", "            made.setUUID(shownId);\n            mc.level.addEntity(made);"),
     ("FakeLevel guard dropped", "proxy", "VS2ReflectionHelper.isLiveMinecraftLevel(mc.level)", "mc.level != null"),
     ("shared buffer", "proxy", "MultiBufferSource.immediate(new BufferBuilder(65536))", "Minecraft.getInstance().renderBuffers().bufferSource()"),
-    ("MunitionDisplay overlap", "proxy", "MunitionDisplay.drawsDetached(id)", "false"),
+    ("MunitionDisplay overlap", "proxy", "MunitionDisplay.drawsDetached(shownId)", "false"),
+    ("rejoined native missed", "proxy", "LIVE.get(shownId)", "null"),
+    ("echo overlap", "proxy", "WeaponEchoDisplay.drawsDetached(shownId)", "false"),
+    ("stale draw stamp", "proxy", "EventPriority.LOW", "EventPriority.HIGH"),
+    ("lost type fallback", "proxy", "MunitionDisplay.cameraModel(id)", "null"),
+    ("exploded round still drawn", "proxy", "!MunitionDisplay.finished(shownId)", "true"),
+    ("B inherits thermal", "cam", "active && !isFollowView() && noSignalTicks", "active && noSignalTicks"),
+    ("B inherits zoom", "cam", "if (isFollowView()) eoSmoothZoom = 1f", ""),
     ("followed round evictable", "proxy", " && !old.equals(watching)", ""),
 ]
 for name, which, old, new in WIRE_MUTANTS:

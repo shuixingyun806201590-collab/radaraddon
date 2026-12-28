@@ -53,8 +53,16 @@ public final class EoFlightLaserLink {
         if(designator==null)return null;
         ServerPlayer player=actor();
         if(!valid(player)){
-            designator=null;source=null;owner=null;
-            if(player!=null)rack.eo().setLaserEnabled(player,false);
+            // Sending the post-shot ACK can retire a now empty rack before its EXIT packet.
+            // Pin only the original, still loaded physical pod. Never touch a replacement.
+            if(player!=null&&!designator.isRemoved()&&designator.getLevel()==player.serverLevel()
+                    &&player.serverLevel().hasChunkAt(designator.getBlockPos())
+                    &&player.serverLevel().getExistingBlockEntity(designator.getBlockPos())==designator)
+                detach(player);
+            else{
+                designator=null;source=null;owner=null;
+                if(player!=null)rack.eo().setLaserEnabled(player,false);
+            }
             return null;
         }
         selectSource();return designator.eo();
@@ -70,6 +78,11 @@ public final class EoFlightLaserLink {
 
     private static void message(ServerPlayer player,String text){player.displayClientMessage(Component.literal(text),true);}
 
+    private void unavailable(ServerPlayer player,String reason){
+        LaserLockLedger.status(player.serverLevel(),player.getUUID(),null,rack.eo().laserCode(),
+                rack.eo().laserGroup(),false,null,reason);
+    }
+
     /** Invoked by EoStationRuntime only after session identity and sequence acceptance. */
     public boolean handle(ServerPlayer player,EoIntentPacket packet){
         if(!enabled)return false;
@@ -79,16 +92,18 @@ public final class EoFlightLaserLink {
             if(actual==null){
                 LaserTargetingPodBlockEntity found=EoStations.flightDesignator(player.serverLevel(),player,rack,false);
                 if(found==null||!bind(player,found)){
-                    rack.eo().setLaserEnabled(player,false);message(player,"本机没有空闲且已加载的激光吊舱");return true;
+                    rack.eo().setLaserEnabled(player,false);
+                    unavailable(player,EoStations.unavailable(player.serverLevel(),player,rack));
+                    message(player,"本机没有空闲且已加载的激光吊舱");return true;
                 }
                 actual=designator.eo();
             }
             boolean next=!actual.laserEnabled();
             if(next&&!designator.setUser(player.getUUID())){
-                message(player,"激光吊舱已被占用");return true;
+                unavailable(player,"BUSY");message(player,"激光吊舱已被占用");return true;
             }
             if(!actual.setLaserEnabled(player,next)){
-                message(player,"激光吊舱已不可用");return true;
+                unavailable(player,"NO POD");message(player,"激光吊舱已不可用");return true;
             }
             rack.eo().setLaserEnabled(player,next);selectSource();
             if(next)actual.followLaserDirection(player,rack.computeLookDir(rack.getBlockState()));
@@ -145,12 +160,19 @@ public final class EoFlightLaserLink {
                 &&designator.eoCanAimAt(spot.point());
     }
 
-    /** Closing a view preserves an established fixed-point mission; an unpinned manual beam has no owner input. */
+    /** Keep the last authenticated measurement across a rack switch. Never pin a client cursor or a miss. */
     public void detach(ServerPlayer player){
         if(designator!=null&&player!=null&&owner!=null&&owner.equals(player.getUUID())
                 &&owner.equals(designator.getUser())&&!designator.eo().hasSession()
-                &&source.equals(designator.eo().sourceId())&&designator.eo().laserHoldPoint()==null)
-            designator.eo().setLaserEnabled(player,false);
+                &&source.equals(designator.eo().sourceId())&&designator.eo().laserHoldPoint()==null){
+            EoStationRuntime actual=designator.eo();
+            var level=player.serverLevel();
+            OpticalLaserSpot last=OpticalLaserSources.get(level,source,actual.laserCode());
+            if(last==null)last=OpticalLaserSources.memory(level,source);
+            if(last==null||!last.station()||!owner.equals(last.operator())||last.ownerShip()!=designator.eoOwnShipId()
+                    ||last.code()!=actual.laserCode()||last.group()!=actual.laserGroup()
+                    ||!actual.holdLaserPoint(player,last.point()))actual.setLaserEnabled(player,false);
+        }
         designator=null;source=null;owner=null;enabled=false;
         // The closed rack view must not retain a fake mirror task; only the physical pod retains its point.
         if(player!=null&&rack.eo().hasSession())rack.eo().setLaserEnabled(player,false);

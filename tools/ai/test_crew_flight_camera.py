@@ -31,8 +31,11 @@ stub(P+'network/ExitLaserPodPacket','public class ExitLaserPodPacket {public fin
 pod=method((JAVA/(P+'client/LaserPodClientController.java')).read_text(encoding='utf-8'),'private static void finishExit()')
 pod_bools='isActive preCueAimPending fireGateOpen stabInit hasBodyLook mouseSlewing needsStabRecapture wasEscDown wasFDown wasLaseKeyDown wasGDown wasTDown wasNDown wasVDown wasLmbDown wasSpaceDown wasHDown wasJDown wasKDown wasUDown wasYDown wasBDown wasMDown wasCDown wsoSession pendingWsoSession flirMode'
 pod_ints='wingmanEntityId exitGuardTicks cameraRestoreTicks fireSuppressTicks edgeGraceTicks stabIdleFrames selectedRack lastPodMunitionId'
+S[P+'client/eo/EoLaserCommandState.java']=(JAVA/(P+'client/eo/EoLaserCommandState.java')).read_text(encoding='utf-8')
 stub(P+'client/LaserPodClientController','''import net.minecraft.client.*;import net.minecraft.core.BlockPos;import net.minecraft.world.phys.Vec3;
+import com.yourname.radaraddon.client.eo.EoLaserCommandState;
 public class LaserPodClientController {
+ public static final EoLaserCommandState LASER_COMMAND=new EoLaserCommandState();
  public static final Minecraft mc=Minecraft.getInstance();public static int mouseRestores;public static void restoreVanillaMouse(){mouseRestores++;}
  public static BlockPos activePodPos;public static Object wingmanLocalPod,lastWingmanState,lastPodMunitionUuid;public static Vec3 lastWingmanMount;
  public static final Reset VIEW_ROLL=new Reset();public static class Reset {public void reset(){}}

@@ -51,13 +51,19 @@ public final class NordenCcipService {
     static final double SEA_LEVEL = 63;
     private static final Map<UUID, NordenCcipWatch> WATCH = new ConcurrentHashMap<>();
 
+    private static final RocketPrediction ROCKET = new RocketPrediction();
+
     private NordenCcipService() {}
 
     public static void onWatch(ServerPlayer sp, NordenCcipWatchPacket p) {
         if (!p.on) { WATCH.remove(sp.getUUID()); return; }
         ServerLevel sl = sp.serverLevel();
         if (!VS2ReflectionHelper.isLiveMinecraftLevel(sl) || !NetworkGuards.requireNearBlock(sp, p.radar, NetworkGuards.DEFAULT_BLOCK_RANGE)) return;
-        if (!isCockpit(ExistingBlockEntities.get(sl, p.radar))) return;
+        BlockEntity station = ExistingBlockEntities.get(sl, p.radar);
+        // A sole pod also has a T view. Require its current operator and a real shared carrier.
+        if (!isCockpit(station) && !(station instanceof com.yourname.radaraddon.block.entity.LaserTargetingPodBlockEntity pod
+                && sp.getUUID().equals(pod.getUser()) && VS2ReflectionHelper.getShipManagingPos(sl, p.radar) != null
+                && sameShip(sl, p.radar, p.rack))) return;
         long now = sl.getGameTime();
         NordenCcipWatch w = WATCH.get(sp.getUUID());
         if (w == null || w.dim != sl.dimension()) {
@@ -97,8 +103,21 @@ public final class NordenCcipService {
         long now = sl.getGameTime();
         boolean send = --w.cooldown <= 0;
         if (send) w.cooldown = SEND_EVERY;
+        BlockState state = sl.isLoaded(w.rack) && sameShip(sl, w.radar, w.rack) ? sl.getBlockState(w.rack) : null;
+        var slot = state == null ? null : LaserPodRackScan.classify(sl, state, w.rack, ExistingBlockEntities.get(sl,w.rack));
+        if (slot != null && slot.loaded() && LaserPodRackScan.isRocketKind(slot.kind())) {
+            w.prevSpawn = null; w.prevPlat = null;
+            if (!send) return;
+            boolean logical = com.yourname.radaraddon.munition.runtime.MunitionRuntime.get(sl).enabled();
+            Vec3 p = ROCKET.solve(sl, w.rack, slot.kind(), logical);
+            Vec3 v = ROCKET.platform;
+            NordenNetwork.sendTo(sp, new NordenCcipPacket(w.radar, w.rack, p == null ? 0 : NordenCcipPacket.HAS_SOLUTION,
+                    p == null ? 0 : p.x, p == null ? 0 : p.y, p == null ? 0 : p.z, ROCKET.ticks, 0,
+                    (float)v.x, (float)v.y, (float)v.z));
+            return;
+        }
         int[] burst = new int[1];
-        BombDrag drag = sameShip(sl, w.radar, w.rack) && sl.isLoaded(w.rack) ? dragOf(sl, w.rack, burst) : null;
+        BombDrag drag = slot == null ? null : dragOf(state, slot, burst);
         if (drag == null) {
             w.prevSpawn = null; w.prevPlat = null;
             if (send) NordenNetwork.sendTo(sp, new NordenCcipPacket(w.radar, w.rack, NordenCcipPacket.UNSUPPORTED, 0, 0, 0, 0, 0, 0, 0, 0));
@@ -139,9 +158,7 @@ public final class NordenCcipService {
     }
 
     /** Drag class of a loaded free-fall bomb rack the CCIP takes, else null; burst[0] = its airburst age (cluster), else 0. */
-    static BombDrag dragOf(ServerLevel sl, BlockPos rack, int[] burst) {
-        BlockState st = sl.getBlockState(rack);
-        LaserPodRackScan.Slot slot = LaserPodRackScan.classify(sl, st, rack, ExistingBlockEntities.get(sl, rack));
+    private static BombDrag dragOf(BlockState st, LaserPodRackScan.Slot slot, int[] burst) {
         if (slot == null || !slot.loaded() || !NordenRackGeometry.freeFall(slot.kind())) return null;
         Block b = st.getBlock();
         burst[0] = NordenRackGeometry.ccipBurstAge(b, slot.kind());

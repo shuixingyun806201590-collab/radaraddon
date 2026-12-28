@@ -44,6 +44,7 @@ public final class MunitionDisplay {
     private static ClientLevel world;
     private static UUID session;
     private static boolean rendering;
+    private static long renderPass;
     // Only holds references for the duration of this render pass.
     private static final ArrayList<MunitionDisplayTrack> FAR = new ArrayList<>();
     private MunitionDisplay() {}
@@ -135,12 +136,24 @@ public final class MunitionDisplay {
     public static boolean tracked(UUID id) {
         return ensureWorld() && (TRACKS.containsKey(id) || HELD_ENTITIES.containsKey(id) || finished(id));
     }
-    /** WCAM-1: this UUID already has a detached far model drawn here (virtual, no native entity), so the weapon camera must not add one. */
+    /** Per AFTER_ENTITIES pass, not per tick or per frame: a second camera can have a different frustum. */
     public static boolean drawsDetached(UUID id) {
-        if (!ensureWorld()) return false;
-        MunitionDisplayTrack track = TRACKS.get(id);
-        return track != null && actual(track) == null
-                && world.getGameTime() - track.receivedTick <= 60;
+        MunitionDisplayTrack track = ensureWorld() ? TRACKS.get(id) : null;
+        return track != null && track.submittedPass == renderPass && actual(track) == null;
+    }
+
+    /** Exact type and synced appearance for a followed UUID that never entered native client tracking. */
+    static Entity cameraModel(UUID id) {
+        MunitionDisplayTrack track = ensureWorld() ? TRACKS.get(id) : null;
+        if (track == null) return null;
+        Entity model = proxy(track);
+        applyLayout(model, track.current);
+        return model;
+    }
+
+    static int modelLight(ClientLevel level, BlockPos pos) {
+        // An untracked outdoor chunk still uses the sky lightmap (including night), never emissive block light.
+        return level.hasChunkAt(pos) ? LevelRenderer.getLightColor(level, pos) : LightTexture.pack(0, 15);
     }
     /** Called once from a migrated client entity tick, before vanilla arrow physics. */
     public static boolean apply(Entity entity) {
@@ -321,8 +334,9 @@ public final class MunitionDisplay {
         }
     }
     @SubscribeEvent public static void onRender(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES || rendering
-                || !ensureWorld() || TRACKS.isEmpty()) return;
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES || rendering) return;
+        renderPass++;
+        if (!ensureWorld() || TRACKS.isEmpty()) return;
         Minecraft mc = Minecraft.getInstance();
         Vec3 camera = event.getCamera().getPosition();
         double time = MunitionFrameClock.present(event.getPartialTick());
@@ -336,13 +350,13 @@ public final class MunitionDisplay {
                 double x=track.shownX, y=track.shownY, z=track.shownZ;
                 if (measure && track.current.kind()==3 && world.getGameTime()-track.receivedTick<=60)
                     AirCombatProbe.infrared(x-camera.x,y-camera.y,z-camera.z);
+                if (actual(track)!=null) continue;
                 double extent=Math.max(2,track.current.layout().size()*.5+1);
                 // Classify against the original camera projection before changing framebuffers.
                 if (FarMunitionPass.beyond(event,x,y,z,extent)) {
                     FAR.add(track);
                     continue;
                 }
-                if (actual(track)!=null) continue;
                 if (!event.getFrustum().isVisible(new AABB(x-extent,y-extent,z-extent,x+extent,y+extent,z+extent))) continue;
                 drawProxy(track,mc,event,camera);
                 draws++;
@@ -375,13 +389,14 @@ public final class MunitionDisplay {
         proxy.xo=x; proxy.yo=y; proxy.zo=z;
         proxy.setYRot(0); proxy.yRotO=0; proxy.setXRot(0); proxy.xRotO=0;
         BlockPos pos = BlockPos.containing(x,y,z);
-        int light = world.hasChunkAt(pos) ? LevelRenderer.getLightColor(world,pos) : LightTexture.FULL_BRIGHT;
+        int light = modelLight(world, pos);
         PoseStack pose=event.getPoseStack();
         pose.pushPose();
         try {
             pose.translate(x-camera.x,y-camera.y,z-camera.z);
             pose.mulPose(track.shownRotation);
             mc.getEntityRenderDispatcher().getRenderer(proxy).render(proxy,0,event.getPartialTick(),pose,BUFFERS,light);
+            track.submittedPass = renderPass;
             MissileFarTrail.noteModel(proxy,x,y,z);
         } finally {
             pose.popPose();

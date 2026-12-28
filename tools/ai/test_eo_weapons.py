@@ -60,7 +60,7 @@ stub('net/minecraft/world/entity/Entity', '''import java.util.UUID; import net.m
  public Vec3 getDeltaMovement(){return vel;} public Vec3 getLookAngle(){return new Vec3(0,0,1);} public double getX(){return pos.x;} public double getY(){return pos.y;} public double getZ(){return pos.z;}
 }''')
 stub(P+'vs2/VS2ReflectionHelper', '''public class VS2ReflectionHelper {public static boolean isLiveMinecraftLevel(net.minecraft.server.level.ServerLevel l){return l!=null;}}''')
-stub(P+'vs2/VsPhysics', '''public class VsPhysics {public static Object shipAt(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){return null;} public static long shipId(Object x){return 0;} public static Object shipById(net.minecraft.server.level.ServerLevel l,long id){return id>0?id:null;} public static net.minecraft.world.phys.Vec3 worldPos(Object s){return s==null?null:new net.minecraft.world.phys.Vec3(0,0,100);} public static net.minecraft.world.phys.Vec3 pointToLocal(Object s,net.minecraft.world.phys.Vec3 p,boolean r){return p;}public static net.minecraft.world.phys.Vec3 directionToLocal(Object s,net.minecraft.world.phys.Vec3 p,boolean r){return p;}public static net.minecraft.world.phys.Vec3 pointToWorld(Object s,net.minecraft.world.phys.Vec3 p,boolean r){return p;}public static net.minecraft.world.phys.Vec3 directionToWorld(Object s,net.minecraft.world.phys.Vec3 p,boolean r){return p;}}''')
+stub(P+'vs2/VsPhysics', '''public class VsPhysics {public static long missingShip;public static Object shipAt(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){return null;} public static long shipId(Object x){return 0;} public static Object shipById(net.minecraft.server.level.ServerLevel l,long id){return id>0&&id!=missingShip?id:null;} public static net.minecraft.world.phys.Vec3 worldPos(Object s){return s==null?null:new net.minecraft.world.phys.Vec3(0,0,100);} public static net.minecraft.world.phys.Vec3 pointToLocal(Object s,net.minecraft.world.phys.Vec3 p,boolean r){return p;}public static net.minecraft.world.phys.Vec3 directionToLocal(Object s,net.minecraft.world.phys.Vec3 p,boolean r){return p;}public static net.minecraft.world.phys.Vec3 pointToWorld(Object s,net.minecraft.world.phys.Vec3 p,boolean r){return p;}public static net.minecraft.world.phys.Vec3 directionToWorld(Object s,net.minecraft.world.phys.Vec3 p,boolean r){return p;}}''')
 stub(P+'LaserPodRackScan', '''public class LaserPodRackScan {public static final byte KIND_KH38MT=46; public static byte kind=7; public record Slot(byte kind){} public static Slot classify(net.minecraft.server.level.ServerLevel l,Object state,net.minecraft.core.BlockPos p,net.minecraft.world.level.block.entity.BlockEntity be){return new Slot(kind);} public static boolean supportsOpticalMode(byte k,com.yourname.radaraddon.eo.WeaponSeekerMode m){return k==46?m==com.yourname.radaraddon.eo.WeaponSeekerMode.INFRARED:k==7||k==1&&m==com.yourname.radaraddon.eo.WeaponSeekerMode.LASER;} public static boolean isLaserSeekerKind(byte k){return k==1;} public static boolean isDualModeBombKind(byte k){return k==4;} public static boolean isOpticalMitlKind(byte k){return false;} public static boolean fire(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){return false;} public static byte kindOf(Object state){return kind;}}''')
 stub(P+'bread/procedures/RackLaunchSpawn', '''public record RackLaunchSpawn(net.minecraft.world.phys.Vec3 pos){}''')
 stub(P+'bread/procedures/RackVsLaunch', '''public class RackVsLaunch {public static net.minecraft.world.phys.Vec3 opticalOrigin(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){return net.minecraft.world.phys.Vec3.ZERO;} public static RackLaunchSpawn resolve(net.minecraft.server.level.ServerLevel l,double x,double y,double z,double a,double b,double c){return new RackLaunchSpawn(net.minecraft.world.phys.Vec3.ZERO);} public static net.minecraft.world.phys.Vec3 seekerBoresight(net.minecraft.server.level.ServerLevel l,double x,double y,double z){return new net.minecraft.world.phys.Vec3(0,0,1);}}''')
@@ -73,7 +73,7 @@ def laser_method(name):
 stub(P+'guidance/LaserSpotGuidance', '''import net.minecraft.nbt.CompoundTag;import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.entity.Entity;import com.yourname.radaraddon.fleet.FleetRound;
 public class LaserSpotGuidance {public static final String NBT_FROM_POD="fromPod",NBT_SPOT="spot",NBT_LASER_CODE="code",NBT_LASER_GROUP="group";public static boolean isFarLaserRocket(Entity e){return e.n.getBoolean("far");}
-'''+laser_method('void clearGps')+laser_method('Vec3 laserCommand')+'}')
+'''+laser_method('void clearGps')+laser_method('boolean isBomb')+laser_method('Vec3 laserCommand')+'}')
 stub(P+'munition/runtime/MunitionRuntime', '''public class MunitionRuntime {public static Object live(net.minecraft.world.entity.Entity e){return e.managed?e:null;}}''')
 stub(P+'ActiveMissileIndex', '''public class ActiveMissileIndex {public static net.minecraft.world.entity.Entity resolve(net.minecraft.server.level.ServerLevel l,java.util.UUID id){return l.getEntity(id);}}''')
 stub(P+'BreadMissileVsSafety', '''public class BreadMissileVsSafety {public static final String NBT_LAUNCH_SHIP="launchShip";}''')
@@ -97,12 +97,12 @@ stub(P+'fleet/FleetRadarGuidance', '''import net.minecraft.world.entity.Entity; 
 stub(P+'eo/EoDiagnostics', '''public class EoDiagnostics {public static int samples;public static void addSeeker(net.minecraft.server.level.ServerLevel l,long nanos){if(nanos<0)throw new AssertionError();samples++;}}''')
 stub(P+'eo/OpticalFlightNotifications', '''public class OpticalFlightNotifications {public static int sent;public static void launched(net.minecraft.server.level.ServerLevel l,net.minecraft.world.entity.Entity e,WeaponLaunchContext c){sent++;}}''')
 stub(P+'eo/OpticalVisibilityService', '''import net.minecraft.server.level.ServerLevel;import net.minecraft.world.phys.Vec3; public class OpticalVisibilityService {
- public static OpticalTargetRef acquired;public static boolean clear=true; public static int calls;public static Vec3 measured=new Vec3(0,0,100),velocity=new Vec3(2,0,0);
+ public static OpticalChannel lastBand;public static OpticalTargetRef acquired;public static boolean clear=true; public static int calls;public static Vec3 measured=new Vec3(0,0,100),velocity=new Vec3(2,0,0);
  public static OpticalObservation acquire(ServerLevel l,Vec3 o,Vec3 d,double range,OpticalChannel c,long skip){return observe(l,o,acquired,c,skip);}
  public static final double MAX_RANGE=5000;
  public static OpticalObservation acquire(ServerLevel l,Vec3 o,Vec3 d,double range,OpticalChannel c,long skip,OpticalSensorSpec spec){return observe(l,o,acquired,c,skip);}
  public static OpticalObservation observe(ServerLevel l,Vec3 o,OpticalTargetRef r,OpticalChannel c,long skip,OpticalSensorSpec spec){return observe(l,o,r,c,skip);}
- public static OpticalObservation observe(ServerLevel l,Vec3 o,OpticalTargetRef r,OpticalChannel c,long skip){calls++;return new OpticalObservation(r,measured,velocity,l.getGameTime(),c,clear?1:0,new OpticalVisibilityResult(clear?OpticalVisibility.CLEAR:OpticalVisibility.BLOCKED,measured,clear?1:0,"fixture"));}
+ public static OpticalObservation observe(ServerLevel l,Vec3 o,OpticalTargetRef r,OpticalChannel c,long skip){lastBand=c;calls++;return new OpticalObservation(r,measured,velocity,l.getGameTime(),c,clear?1:0,new OpticalVisibilityResult(clear?OpticalVisibility.CLEAR:OpticalVisibility.BLOCKED,measured,clear?1:0,"fixture"));}
 }''')
 
 stub(P+'eo/OpticalTargets', '''public class OpticalTargets {public static net.minecraft.world.phys.Vec3 center;public static net.minecraft.world.phys.Vec3 bodyCenter(net.minecraft.server.level.ServerLevel l,OpticalTargetRef r){return center;}}''')
@@ -203,6 +203,7 @@ public class EoWeaponChecks {
   OpticalVisibilityService.clear=true;OpticalVisibilityService.measured=new Vec3(0,0,100);l.time+=2;
   Entity runtime=launch(l,rack,context(l,WeaponSeekerMode.VISIBLE,op,null));runtime.managed=true;
   FlightCommand command=new FlightCommand();MunitionState state=new MunitionState();state.elapsedSeconds=12;
+  check(OpticalSeekerAdapter.runtimePeriod(runtime)==2,"visible runtime retains staggered scans");
   before=FlightPublisher.steers;OpticalSeekerAdapter.observe(l,runtime,state,command);
   check(command.guidance.active&&command.guidance.expiresAtSeconds>12,"runtime receives fresh guidance request");
   check(FlightPublisher.steers==before,"runtime observer never advances entity physics");
@@ -282,8 +283,121 @@ public class EoWeaponChecks {
   check(launchRejected(l,rack,stale),"stale IR observation cannot release");l.time=saved;
   OpticalVisibilityService.clear=false;
   check(launchRejected(l,rack,context(l,WeaponSeekerMode.INFRARED,op,null)),"blocked IR nose observation denied");
-  checkVikhr(rack,op);checkBombPickup(rack,op);
+  checkVikhr(rack,op);checkBombPickup(rack,op);checkLaserReceipts(rack,op);checkHeliLaser();checkStationRevocation(rack,op);
   System.out.println("EO weapons: "+count+" checks passed");
+ }
+ static void checkHeliLaser(){
+  ServerLevel l=new ServerLevel();UUID id=UUID.randomUUID();
+  Vec3 point=new Vec3(0,0,100);int code=OpticalTuning.DEFAULT_LASER_CODE;
+  var ref=OpticalTargetRef.ship(l.dimension().location(),51,point);
+  var ctx=new WeaponLaunchContext(null,null,WeaponSeekerMode.LASER,ref,point,Vec3.ZERO,l.time,id,code,1);
+  Runnable publish=()->OpticalLaserSources.publish(l,new OpticalLaserSpot(id,code,1,Vec3.ZERO,point,ref,l.time,null,13,true));
+  OpticalVisibilityService.clear=true;OpticalVisibilityService.measured=point;publish.run();
+  var shot=new com.yourname.radaraddon.bread.entity.MissiletansheEntity(l);
+  shot.n.putBoolean("ai_controlled",true);shot.n.putLong("radaraddon_host_ship",13);shot.n.putLong("launchShip",13);
+  check(!OpticalWeaponService.bindObservedAgm(shot,ctx),"unmarked AI launcher cannot take helicopter laser contract");
+  shot.n.putBoolean("heli_laser",true);
+  check(OpticalWeaponService.bindObservedAgm(shot,ctx)&&OpticalVisibilityService.lastBand==OpticalChannel.LASER,
+      "helicopter nose fire uses live laser rather than a TV observation");
+  for(int i=0;i<4;i++){
+   l.time++;publish.run();OpticalVisibilityService.measured=new Vec3(i,0,100);
+   check(OpticalVisibilityService.measured.equals(OpticalSeekerAdapter.observedAim(shot))
+       &&shot.n.getLong("heli_lit")==l.time,"each helicopter tick requires a new measurement");
+  }
+  int steers=FlightPublisher.steers,holds=FlightPublisher.holds;
+  check(OpticalWeaponService.guide(shot)&&FlightPublisher.steers==steers+1,"helicopter entity submits a command only while lit");
+  l.time++;OpticalVisibilityService.clear=false;publish.run();
+  check(OpticalSeekerAdapter.observedAim(shot)==null&&shot.n.getLong("heli_lit")==l.time-1,"obstructed seeker cannot reuse a lit cue");
+  check(OpticalWeaponService.guide(shot)&&FlightPublisher.steers==steers+1&&FlightPublisher.holds==holds+1,
+      "obstruction holds current flight instead of a second steering owner");
+  OpticalVisibilityService.clear=true;l.time++;
+  check(OpticalSeekerAdapter.observedAim(shot)!=null,"one-tick emitter order tolerance");
+  long last=shot.n.getLong("heli_lit");l.time++;
+  check(OpticalSeekerAdapter.observedAim(shot)==null&&shot.n.getLong("heli_lit")==last,
+      "a two-tick helicopter spot is stale inside the normal station TTL");
+  l.time++;publish.run();OpticalRayBudget.of(l).charge(OpticalRayBudget.RAYS_PER_TICK);
+  check(OpticalSeekerAdapter.observedAim(shot)==null&&shot.n.getLong("heli_lit")==last,"missing budget cannot extend laser lifetime");
+  l.time++;OpticalLaserSources.remove(l,id);
+  check(OpticalSeekerAdapter.observedAim(shot)==null&&!shot.n.getBoolean("heli_coast"),"lost spot immediately withholds steering");
+  l.time=last+50;publish.run();
+  check(OpticalSeekerAdapter.observedAim(shot)!=null&&shot.n.getLong("heli_lit")==l.time,"50 tick reacquisition boundary");
+  l.time+=51;publish.run();
+  check(OpticalSeekerAdapter.observedAim(shot)==null&&shot.n.getBoolean("heli_coast"),"51 ticks forces permanent coast");
+  l.time++;publish.run();
+  check(OpticalSeekerAdapter.observedAim(shot)==null,"a fresh spot cannot revive a coasting helicopter round");
+  check(OpticalWeaponService.guide(shot)&&FlightPublisher.steers==steers+1&&FlightPublisher.holds==holds+2,
+      "permanent coast retains optical authority and never steers");
+ }
+ static void checkStationRevocation(BlockPos rack,UUID op){
+  var point=new Vec3(0,0,100);
+  OpticalVisibilityService.clear=true;OpticalVisibilityService.measured=point;
+  for(int cause=0;cause<4;cause++){
+   var l=new ServerLevel();UUID id=UUID.randomUUID();
+   var ref=OpticalTargetRef.world(l.dimension().location(),point);
+   OpticalLaserSources.publish(l,new OpticalLaserSpot(id,1688,7,Vec3.ZERO,point,ref,l.time,op,13,true));
+   var shot=new Entity(l);shot.n.putLong("launchShip",13);shot.n.putBoolean("vikhr",true);
+   check(OpticalWeaponService.bindVikhr(l,rack,shot)&&point.equals(OpticalSeekerAdapter.observedAim(shot)),"station capture before revocation");
+   var command=new FlightCommand();var state=new MunitionState();
+   OpticalSeekerAdapter.observe(l,shot,state,command);
+   check(command.guidance.active && OpticalSeekerAdapter.runtimePeriod(shot)==1,"runtime laser checks source on intervening ticks");
+   l.time++;
+   if(cause==0)OpticalLaserSources.remove(l,id);
+   if(cause==1||cause==2)OpticalLaserSources.publish(l,new OpticalLaserSpot(id,cause==1?1777:1688,cause==2?8:7,Vec3.ZERO,point,ref,l.time,op,13,true));
+   if(cause==3)com.yourname.radaraddon.vs2.VsPhysics.missingShip=13;
+   try{
+    OpticalSeekerAdapter.observe(l,shot,state,command);
+    check(!command.guidance.active,"clear previously cached runtime request");
+    check(OpticalSeekerAdapter.observedAim(shot)==null,"no stale command after "+List.of("off","code","group","carrier loss").get(cause));
+   }finally{com.yourname.radaraddon.vs2.VsPhysics.missingShip=0;}
+  }
+ }
+ static void checkLaserReceipts(BlockPos rack,UUID op){
+  ServerLevel l=new ServerLevel(); UUID source=UUID.randomUUID(),other=UUID.randomUUID();
+  Vec3 point=new Vec3(0,0,100);
+  var ref=OpticalTargetRef.world(l.dimension().location(),point);
+  var c=new WeaponLaunchContext(op,rack,WeaponSeekerMode.LASER,ref,point,Vec3.ZERO,l.time,source,1688,1);
+  var spot=new OpticalLaserSpot(source,1688,7,Vec3.ZERO,point,ref,l.time,op,13,true);
+  OpticalLaserSources.publish(l,spot);
+  Entity a=launch(l,rack,c), b=launch(l,rack,c);
+  OpticalWeaponService.rememberBombLaser(a,(byte)3,c,7);
+  OpticalWeaponService.rememberBombLaser(b,(byte)4,c,7);
+  var ledger=LaserLockLedger.find(l,op);
+  check(ledger!=null&&ledger.locks()==0&&ledger.active(),"no receipts for launch alone");
+  OpticalVisibilityService.clear=true;OpticalVisibilityService.measured=point;OpticalVisibilityService.velocity=Vec3.ZERO;
+  check(point.equals(OpticalSeekerAdapter.observedAim(a))&&point.equals(OpticalSeekerAdapter.observedAim(b)),"actual observations");
+  OpticalSeekerAdapter.observedAim(a);
+  check(ledger.due(l.time)&&ledger.locks()==2&&!ledger.due(l.time),"two unique in-flight receipts");
+  check(LaserLockLedger.find(l,other)==null&&LaserLockLedger.find(new ServerLevel(),op)==null,"operator and level isolate HUD");
+  OpticalLaserSources.suspend(l,source);
+  l.time+=11;
+  check(OpticalLaserSources.get(l,source,1688)==null&&OpticalLaserSources.liveStations(l).isEmpty(),"occlusion cannot enable another launch");
+  check(point.equals(OpticalSeekerAdapter.observedAim(a)),"brief loss coasts on last observation");
+  check(ledger.due(l.time)&&ledger.locks()==0,"a vanished receiver ages out");
+  l.time=spot.tick()+18;
+  check(OpticalLaserSources.memory(l,source)!=null,"18-tick boundary");
+  l.time++;
+  check(OpticalLaserSources.memory(l,source)==null&&OpticalSeekerAdapter.observedAim(a)==null,"unobserved spot expires at 19");
+  OpticalLaserSources.publish(l,new OpticalLaserSpot(source,1688,7,Vec3.ZERO,point,ref,l.time,other,13,true));
+  check(OpticalSeekerAdapter.observedAim(a)==null,"same source cannot be taken over by another player");
+  OpticalLaserSources.publish(l,new OpticalLaserSpot(source,1688,7,Vec3.ZERO,point,ref,l.time,op,13,true));
+  for(int i=0;i<2;i++){l.time++;OpticalSeekerAdapter.observedAim(a);}
+  check(ledger.locks()==1,"reacquire after visibility returns");
+  OpticalLaserSources.suspend(l,source);
+  UUID alt=UUID.randomUUID();
+  OpticalLaserSources.publish(l,new OpticalLaserSpot(alt,1688,7,Vec3.ZERO,point,ref,l.time,op,14,true));
+  check(OpticalLaserSources.replacement(l,OpticalLaserSources.memory(l,source))==null,"reject other carrier");
+  OpticalLaserSources.publish(l,new OpticalLaserSpot(alt,1688,7,Vec3.ZERO,point,ref,l.time,op,13,true));
+  for(int i=0;i<2;i++){l.time++;OpticalSeekerAdapter.observedAim(a);}
+  check(a.n.getUUID("spot").equals(alt)&&ledger.locks()==1,"handoff only after the new return was measured");
+  OpticalLaserSources.remove(l,alt);LaserLockLedger.status(l,op,alt,1688,7,false,null,"");
+  check(!ledger.active()&&ledger.locks()==0&&OpticalSeekerAdapter.observedAim(a)==null,"off cancels old cue in same tick");
+  OpticalLaserSources.publish(l,new OpticalLaserSpot(alt,1688,7,Vec3.ZERO,point,ref,l.time,op,13,true));
+  a.vel=new Vec3(0,0,-1);
+  for(int i=0;i<5;i++){l.time++;OpticalSeekerAdapter.observedAim(a);}
+  check(ledger.due(l.time)&&ledger.locks()==0&&"OUT FOV".equals(ledger.reason()),"wrong cone never reports lock");
+  OpticalLaserSources.publish(l,new OpticalLaserSpot(alt,1234,7,Vec3.ZERO,point,ref,l.time,op,13,true));
+  check(OpticalSeekerAdapter.observedAim(a)==null&&ledger.due(l.time)&&"CODE ERR".equals(ledger.reason()),"changed code immediately rejects");
+  OpticalLaserSources.clear(l);check(LaserLockLedger.find(l,op)==null,"unload releases HUD and receiver history");
  }
  static void checkBombPickup(BlockPos rack,UUID op){
   ServerLevel l=new ServerLevel();l.blocks.put(rack,new BlockEntity());
@@ -350,14 +464,14 @@ def main():
     javac = shutil.which('javac') or r'C:\Program Files\BellSoft\LibericaJDK-17\bin\javac.exe'
     java = str(Path(javac).with_name('java.exe' if javac.endswith('.exe') else 'java'))
     production = ['WeaponSeekerMode','WeaponLaunchContext','OpticalLaunchScope','OpticalFlightState','OpticalWeaponService','OpticalSeekerAdapter',
-                  'OpticalTargetRef','OpticalTargetKind','OpticalChannel','OpticalObservation','OpticalVisibility','OpticalVisibilityResult','OpticalLaserSpot','OpticalLaserSources','OpticalTrack','OpticalTrackState','OpticalAiPending','OpticalAiLaunches',
+                  'OpticalTargetRef','OpticalTargetKind','OpticalChannel','OpticalObservation','OpticalVisibility','OpticalVisibilityResult','OpticalLaserSpot','OpticalLaserSources','LaserLockLedger','OpticalTrack','OpticalTrackState','OpticalAiPending','OpticalAiLaunches',
                   'OpticalTuning','OpticalRayBudget','OpticalSensorSpec','OpticalEnvironment']
     with tempfile.TemporaryDirectory(prefix='eo-weapons-') as directory:
         out = Path(directory)
         for name, text in S.items():
             path=out/name;path.parent.mkdir(parents=True,exist_ok=True);path.write_text(text,encoding='utf-8')
         harness=out/(P+'eo/EoWeaponChecks.java');harness.write_text(HARNESS,encoding='utf-8')
-        files=[JAVA/(P+'eo/'+n+'.java') for n in production]+[JAVA/(P+'flight/FlightGuidance.java'),JAVA/(P+'ai/tac/HeliAgmGuidance.java'),JAVA/(P+'ai/tac/TacV.java')]
+        files=[JAVA/(P+'eo/'+n+'.java') for n in production]+[JAVA/(P+'flight/FlightGuidance.java'),JAVA/(P+'ai/tac/HeliAgmGuidance.java'),JAVA/(P+'ai/tac/HeliRules.java'),JAVA/(P+'ai/tac/TacV.java')]
         subprocess.run([javac,'-encoding','UTF-8','-d',str(out/'classes'),*map(str,files),*map(str,out.rglob('*.java'))],check=True)
         subprocess.run([java,'-cp',str(out/'classes'),'com.yourname.radaraddon.eo.EoWeaponChecks'],check=True)
     # Wiring assertions supplement, and do not replace, executable behavior above.
@@ -366,7 +480,7 @@ def main():
     for name in ('Agm1trailProcedure','Agm2trailProcedure'):
         assert 'OpticalWeaponService.guide' in (JAVA/(P+'bread/procedures/'+name+'.java')).read_text(encoding='utf-8')
     runtime=(JAVA/(P+'munition/runtime/MunitionRuntime.java')).read_text(encoding='utf-8')
-    assert 'OpticalSeekerAdapter.observe' in runtime and 'observationPeriod=optical?2:4' in runtime
+    assert 'OpticalSeekerAdapter.observe' in runtime and 'OpticalSeekerAdapter.runtimePeriod(r.representation):4' in runtime
     laser=(JAVA/(P+'guidance/LaserSpotGuidance.java')).read_text(encoding='utf-8')
     capable=laser[laser.index('public static boolean isLaserCapable('):]
     assert capable.index('f.round() == FleetRound.VIKHR) return true;') < capable.index('n.contains("cruise")')

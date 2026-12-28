@@ -218,7 +218,7 @@ def main():
     names=['crew/CrewOpticalStations','crew/CrewOpticalDevice','crew/CrewOpticalFrame','crew/CrewOpticalGeometry','crew/CrewOpticalEnterPacket',
            'eo/EoControlSession','eo/OpticalWeaponService','eo/OpticalFlightNotifications','eo/OpticalLaunchScope','eo/OpticalFlightState',
            'eo/WeaponLaunchContext','eo/WeaponSeekerMode','eo/OpticalTargetRef','eo/OpticalTargetKind','eo/OpticalChannel','eo/OpticalObservation',
-           'eo/OpticalVisibility','eo/OpticalVisibilityResult','eo/OpticalLaserSpot','eo/OpticalLaserSources','eo/OpticalTuning','eo/OpticalSensorSpec','eo/net/EoAction',
+           'eo/OpticalVisibility','eo/OpticalVisibilityResult','eo/OpticalLaserSpot','eo/OpticalLaserSources','eo/LaserLockLedger','eo/OpticalTuning','eo/OpticalSensorSpec','eo/net/EoAction',
            'flight/FlightGuidance','eo/OpticalEnvironment']
     files={name:(JAVA/(P+name+'.java')).read_text(encoding='utf-8') for name in names}
     files['crew/CrewOpticalTest']=TEST

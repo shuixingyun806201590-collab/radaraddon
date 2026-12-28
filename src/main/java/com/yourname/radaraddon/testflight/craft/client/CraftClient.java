@@ -96,6 +96,8 @@ public final class CraftClient {
     private static void orientPhoto(Vec3 at,Object ship,double dt){
         if(directing && FlightPhotoView.cinematic()){
             var point=FlightPhotoView.trackPoint();
+            boolean stabilize=point==null && com.yourname.radaraddon.client.eo.FlightPhotoOptics.stabilized()!=null;
+            if(stabilize)point=com.yourname.radaraddon.client.eo.FlightPhotoOptics.stabilized();
             Vec3 offset=point==null?null:point.subtract(at);
             boolean follow=offset!=null && Double.isFinite(offset.lengthSqr()) && offset.lengthSqr()>1e-6;
             double yaw=view.yaw(),pitch=view.pitch();
@@ -105,7 +107,8 @@ public final class CraftClient {
                 pitch=Math.toDegrees(Math.atan2(-offset.y,horizontal));
             }
             FlightPhotoView.compose(gimbal,follow);
-            gimbal.update(view,dt,follow,yaw,pitch);
+            if(stabilize && follow)gimbal.stabilize(view,yaw,pitch);
+            else gimbal.update(view,dt,follow,yaw,pitch);
         }
         double mix=FlightPhotoView.cinematic()?FlightPhotoView.blend():0;
         photoRoll=gimbal.bank(mix>0 && ship!=null?FlightPhotoMount.rightY(ship):0,mix,dt);

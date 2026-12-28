@@ -11,7 +11,8 @@ final class FlightPhotoMotion {
     private final boolean cinematic;
     private long pressed, transition, lastZoom;
     private boolean holding, consumed;
-    private double start, steps, remainder, lens = 1;
+    private double start, remainder, lens = 1;
+    private int steps;
     boolean selected;
 
     FlightPhotoMotion() { this(true); }
@@ -19,7 +20,8 @@ final class FlightPhotoMotion {
 
     void reset() {
         selected = holding = consumed = false;
-        start = steps = remainder = 0;
+        start = remainder = 0;
+        steps = 0;
         lens = 1;
         transition = lastZoom = 0;
     }
@@ -90,12 +92,14 @@ final class FlightPhotoMotion {
         zoom(now);
         double[] movement = EoCameraMath.wheelSteps(remainder, delta);
         remainder = movement[1];
-        steps = Math.max(0, Math.min(8, steps + movement[0]));
+        steps = (int) Math.max(0, Math.min(EoCameraMath.MAGNIFICATION.length - 1, steps + movement[0]));
     }
+
+    boolean highPower() { return selected && steps >= 2; }
 
     double zoom(long now) {
         double dt = EoCameraMath.deltaSeconds(lastZoom, now);
-        lens = EoCameraMath.smoothZoomLog(lens, Math.pow(2, steps / 4), dt);
+        lens = EoCameraMath.smoothZoomLog(lens, EoCameraMath.MAGNIFICATION[steps], dt);
         lastZoom = now;
         return Math.pow(lens, blend(now));
     }

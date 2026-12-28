@@ -7,7 +7,7 @@ final class OpticalFlightState {
     final WeaponLaunchContext context;
     Vec3 point, velocity;
     long observedTick, checkedTick = Long.MIN_VALUE, guidedTick = Long.MIN_VALUE;
-    boolean lost, captured;
+    boolean lost, captured, laserBomb;
     /** Current hull anchor for a ship target: re-anchored to any still-visible part of the same ship (never another ship). */
     OpticalTargetRef anchor;
     Vec3 manualDirection;

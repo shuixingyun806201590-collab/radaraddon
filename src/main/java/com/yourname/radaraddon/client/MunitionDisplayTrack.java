@@ -15,6 +15,7 @@ final class MunitionDisplayTrack {
     double x, y, z;
     double shownX, shownY, shownZ;
     long poseFrame = Long.MIN_VALUE;
+    long submittedPass = Long.MIN_VALUE;
     float shownYaw, shownPitch;
     final Quaternionf shownRotation = new Quaternionf();
     private double shownAt = Double.NaN;

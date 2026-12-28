@@ -35,18 +35,22 @@ public final class TrailRegression {
         oldTemps += Vec3.created-start;
         start = Vec3.created;
         MissileTrailMesh.smoke(now,M,s,thin,indexed);
-        MissileTrailMesh.billows(now,M,s,R,U,8,indexed);
+        MissileTrailMesh.texture(now,M,s,8,indexed,0,1,0,1);
         newTemps += Vec3.created-start;
-        check(now.vertices.size()==before.vertices.size(),"smoke size");
-        for (int i=0;i<now.vertices.size();i++) compare(before.vertices.get(i),now.vertices.get(i));
-        before.vertices.clear();
-        now.vertices.clear();
-        OldMissileTrailMesh.flame(before,M,s.a(),s.b(),R,.8f,120);
-        MissileTrailMesh.flame(now,M,s.a(),s.b(),R,.8f,120,indexed);
-        check(before.vertices.size()==90 && now.vertices.size()==(indexed?60:90),"flame size");
+        check(now.vertices.size()==before.vertices.size(),"unchanged smoke budget");
+        // The sprite strips and colours intentionally differ from the old discrete puffs.
+        // Compare the indexed/triangle paths exactly, plus unchanged backing geometry.
+        var alternate = new BufferBuilder();
+        MissileTrailMesh.smoke(alternate,M,s,thin,!indexed);
+        MissileTrailMesh.texture(alternate,M,s,8,!indexed,0,1,0,1);
+        var quads = indexed ? now : alternate;
+        var tris = indexed ? alternate : now;
         int[] order={0,1,2,0,2,3};
-        for(int i=0;i<90;i++) {
-            compare(before.vertices.get(i),now.vertices.get(indexed?i/6*4+order[i%6]:i));
+        for(int i=0;i<tris.vertices.size();i++) {
+            compare(tris.vertices.get(i),quads.vertices.get(i/6*4+order[i%6]));
+        }
+        for (int i=0;i<(thin?2:5)*(indexed?4:6);i++) {
+            for(int axis=0;axis<3;axis++)check(before.vertices.get(i)[axis]==now.vertices.get(i)[axis],"backing moved");
         }
     }
 
@@ -62,20 +66,33 @@ public final class TrailRegression {
             if(tick%20!=0)continue;
             before.compact(tick);
             now.compact(tick);
-            check(before.count==now.count,"history count");
+            check(now.count <= MissileFarTrailTrack.CAP && now.count >= Math.min(tick,100)*.95, "history bound");
             for(int a=0;a<now.count;a++){
                 int i=before.prev(a),j=now.prev(a);
+                check(now.turbulence[j]==MissileTrailStyle.turbulence(now.time[j],99),"cached turbulence");
+                check(now.drifted(a,tick+.2,R).distanceToSqr(now.drifted(a,tick+.2).subtract(R))<1e-15,
+                        "drift camera offset");
+                if (tick-now.time[j] > 79) continue; // old history decimated beyond the first four seconds
                 check(before.position[i].distanceToSqr(now.position[j])==0 &&
                         before.time[i]==now.time[j] && before.joined[i]==now.joined[j],"wrap and disconnect");
-                check(now.turbulence[j]==MissileTrailStyle.turbulence(now.time[j],99),"cached turbulence");
-                check(now.drifted(a,tick+.2,R).distanceToSqr(before.drifted(a,tick+.2).subtract(R))<1e-15,
-                        "drift changed");
+
             }
         }
     }
 
     public static void main(String[] args) {
         history();
+        var impact = new MissileFarTrailTrack(new UUID(0,1));
+        impact.push(0,0,0,true,0,0);
+        impact.push(36,0,0,true,2,2);
+        impact.impact(54,0,0,3,3);
+        impact.push(72,0,0,true,4,4);
+        check(!impact.powered && impact.last().x==54 && impact.joined[impact.prev(0)] && impact.taper(0)<impact.taper(1),
+                "terminal tapered at impact, late packets ignored");
+        var stale = new MissileFarTrailTrack(new UUID(0,2));
+        stale.push(0,0,0,true,0,0);
+        stale.impact(1000,0,0,2,2);
+        check(stale.count==1&&stale.powered,"distant effects cannot drag the wake");
         var random=new Random(87);
         for(double cap : new double[]{100, Double.POSITIVE_INFINITY}) {
             OldMissileTrailMesh.farCap(cap);

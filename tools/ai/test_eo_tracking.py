@@ -50,7 +50,7 @@ public class TrackProbe {
  }
 }'''
     names=['OpticalChannel','OpticalTargetKind','OpticalTargetRef','OpticalVisibility','OpticalVisibilityResult','OpticalObservation',
-           'OpticalTrack','OpticalTrackState','EoControlSession','OpticalLaserSpot','OpticalLaserSources','OpticalTuning']
+           'OpticalTrack','OpticalTrackState','EoControlSession','OpticalLaserSpot','OpticalLaserSources','LaserLockLedger','OpticalTuning']
     javac, runner = jdk_tools()
     with tempfile.TemporaryDirectory(prefix='eo-track-') as tmp:
         work=Path(tmp)
