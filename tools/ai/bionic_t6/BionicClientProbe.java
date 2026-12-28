@@ -15,7 +15,12 @@ import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 
 @Mod.EventBusSubscriber(modid="radaraddon",value=Dist.CLIENT)
-public final class BionicClientProbe {
+public final class BionicClientProbe extends net.minecraft.client.gui.screens.Screen {
+    private BionicClientProbe(){super(net.minecraft.network.chat.Component.literal("T6"));}
+    @Override public boolean isPauseScreen(){return false;}
+    @Override public void render(GuiGraphics graphics,int x,int y,float partial){
+        draw(Minecraft.getInstance(),graphics);
+    }
     static int frames;
     static String prior="";
     @SubscribeEvent public static void frame(TickEvent.RenderTickEvent e) {
@@ -25,7 +30,11 @@ public final class BionicClientProbe {
         var game=Minecraft.getInstance();
         if (game.level==null)return;
         if (!request.equals(prior)){prior=request;frames=0;}
-        if (++frames<(request.equals("leap")?1:4))return;
+        if (request.equals("insignia") && !(game.screen instanceof BionicClientProbe)){
+            game.setScreen(new BionicClientProbe());
+            return;
+        }
+        if (++frames<(request.equals("leap")?1:request.equals("patrol")?14:request.equals("reenter")?9:5))return;
         try {
             var client=game.level;
             long live=BionicProbe.tails.stream().filter(uuid -> {
@@ -33,18 +42,18 @@ public final class BionicClientProbe {
                 return false;
             }).count();
             RadarAddonMod.LOGGER.info("[BionicProbe] CLIENT shot={} tail={}",request,live);
-            if (request.equals("insignia")) draw(game);
+
             try(var image=Screenshot.takeScreenshot(game.getMainRenderTarget())){
                 var path=Path.of("screenshots",request+".png");
                 Files.createDirectories(path.getParent());
                 image.writeToFile(path.toFile());
             }
         } catch(Throwable ex) {RadarAddonMod.LOGGER.error("[BionicProbe] client",ex);}
+        if(game.screen instanceof BionicClientProbe) game.setScreen(null);
         if(BionicProbe.photo.equals(request))BionicProbe.photo="";
     }
 
-    static void draw(Minecraft game) {
-        var gfx=new GuiGraphics(game,game.renderBuffers().bufferSource());
+    static void draw(Minecraft game,GuiGraphics gfx) {
         var page=new CompoundTag();
         page.putLong("no",14);page.putLong("day",14);page.putString("time","08:00");
         page.putInt("layout",1);page.putInt("plate",4);

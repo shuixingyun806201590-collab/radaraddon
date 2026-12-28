@@ -1,4 +1,4 @@
-"""Map only the four TK-017 subscribers/helpers. Attach them to an isolated copy."""
+"""Map only the five TK-017 subscribers/helpers. Attach them to an isolated copy."""
 import hashlib
 from pathlib import Path
 import shutil
@@ -13,7 +13,7 @@ mapped = out/'probes.jar'
 prefix = 'com/yourname/radaraddon/'
 names = {prefix + path + '.class' for path in (
     'campaign/BionicProbe', 'campaign/client/BionicMapProbe',
-    'campaign/soldier/BionicRadioTest', 'client/screen/BionicClientProbe')}
+    'limb/BionicGunsTest', 'campaign/soldier/BionicRadioTest', 'client/screen/BionicClientProbe')}
 
 
 def prepare(base, classes):
@@ -42,7 +42,7 @@ def prepare(base, classes):
         print(mapped)
 
 
-def attach(src, digest):
+def attach(src, digest, combat=False):
     if hashlib.sha256(src.read_bytes()).hexdigest().upper() != digest.upper():
         raise ValueError('Candidate SHA256 mismatch')
     dest = out/'check-bionic-t6.jar'
@@ -53,18 +53,20 @@ def attach(src, digest):
         with ZipFile(dest, 'a', ZIP_DEFLATED) as z:
             for n in sorted(names):
                 z.writestr(n, probe.read(n))
+            if combat:
+                z.writestr(prefix+'campaign/combat-only.txt','isolated combat scene')
         with ZipFile(dest) as test:
-            assert set(test.namelist())-names == set(production.namelist())
+            assert set(test.namelist())-names-{prefix+"campaign/combat-only.txt"} == set(production.namelist())
             assert all(test.getinfo(i.filename).CRC == i.CRC for i in production.infolist())
             assert test.testzip() is None
-        print('Verified original entries and four test-only classes', dest)
+        print('Verified original entries and five test-only classes', dest)
 
 
 if __name__ == '__main__':
     mode, arg, value = sys.argv[1:]
     if mode == 'map':
         prepare(Path(arg).resolve(), Path(value))
-    elif mode == 'attach':
-        attach(Path(arg), value)
+    elif mode in ('attach','combat'):
+        attach(Path(arg), value, mode=='combat')
     else:
-        raise ValueError('map <Forge build directory with director.cp> <classes> | attach <candidate.jar> <SHA256>')
+        raise ValueError('map <Forge build directory with director.cp> <classes> | attach|combat <candidate.jar> <SHA256>')

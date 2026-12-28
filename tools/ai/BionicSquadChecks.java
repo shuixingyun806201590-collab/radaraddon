@@ -76,6 +76,15 @@ public final class BionicSquadChecks {
         assert BionicMask.active(false,0,1,0) && BionicMask.active(false,0,.7,.9);
         assert BionicMask.active(false,.4,0,0) && BionicMask.active(true,0,0,0);
         assert !BionicMask.active(false,0,.3,0) && !BionicMask.breathing(false,0);
+        // A landing is one area incident even when two witnesses are in the 24-block radius.
+        var landing=new SquadStress();
+        landing.report(50,a,35,false);
+        landing.report(50,b,35,false);
+        landing.tick(51);
+        assert landing.pressure()==35 && landing.mood()==SquadMood.NERVOUS;
+        landing.report(65,b,35,false);
+        landing.tick(66);
+        assert landing.pressure()==70 && landing.mood()==SquadMood.PINNED;
         var stress=new SquadStress();
         stress.report(50,a,33,false); stress.report(50,b,33,false); stress.tick(51);
         assert stress.pressure()==33 && stress.mood()==SquadMood.NERVOUS;

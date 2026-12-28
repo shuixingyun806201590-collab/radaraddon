@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.campaign;
 import com.yourname.radaraddon.campaign.road.*;
+import com.yourname.radaraddon.ai.ground.body.*;
 import com.yourname.radaraddon.ai.ground.guards.*;
 
 import com.yourname.radaraddon.RadarAddonMod;
@@ -29,6 +30,7 @@ import static com.yourname.radaraddon.ai.ground.ifv.GroundRelation.*;
 /** TK-017 isolated fixture. Never include this subscriber in the deliverable mod. */
 @Mod.EventBusSubscriber(modid="radaraddon")
 public final class BionicProbe {
+    static final boolean combatOnly=BionicProbe.class.getResource("combat-only.txt")!=null;
     static int stage, checks, errors, y, age, start, round, lastBodies, lastBatch;
     static long killed,survivor;
     static UUID id;
@@ -41,7 +43,10 @@ public final class BionicProbe {
     static String last="";
     static double initial,apex;
     static boolean shaken;
-    static int landed;
+    static int landed, restored;
+    static GroundTankBuild armor;
+    static boolean hostileArmor, locked;
+    static int stressBefore=-1;
     @SubscribeEvent public static void audio(net.minecraftforge.event.PlayLevelSoundEvent.AtPosition e) {
         if (e.getLevel().isClientSide || done || data==null || e.getSound()==null) return;
         String name=e.getSound().value().getLocation().toString();
@@ -101,6 +106,11 @@ public final class BionicProbe {
         var s=l.getServer();
         s.getCommands().performPrefixedCommand(s.createCommandSourceStack().withSuppressedOutput(),line);
     }
+    static void protect(LivingEntity actor){
+        actor.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MAX_HEALTH).setBaseValue(1000);
+        actor.setHealth(1000);
+        actor.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE,1200,5,false,false));
+    }
     static void tick(ServerLevel l,ServerPlayer p,int t){
         if(t==1){
             say("world start");
@@ -124,6 +134,7 @@ public final class BionicProbe {
             p.getAbilities().flying=true;p.onUpdateAbilities();p.teleportTo(l,-920,y+30,0,-90,28);
             data=new CampaignSavedData();
             data.initialized=true;
+            if(combatOnly) CampaignSiegeData.get(l).taken.add(0);
             var cities=CampaignCityData.get(l);
             cities.state[0]=CampaignCityData.BUILT;cities.x[0]=0;cities.z[0]=-72;cities.own[0]=false;
             for(int attempt=0;attempt<256 && CityDefense.forSite(0,OperationAtlas.site(cities,0))!=CityDefense.HUNTER;attempt++) cities.seed[0]++;
@@ -143,7 +154,7 @@ public final class BionicProbe {
         data.clock++;
         if(l.getGameTime()%10==0)data.patrols.tick(l,data);
         int elapsed=t-start;
-        if(elapsed>900 || t>3200){check(false,"timeout");finish();return;}
+        if(elapsed>1100 || t>4400){check(false,"timeout");finish();return;}
         var row=data.patrols.rows[0];
         if(row==null)return;
         int count=row.troops==null?0:row.troops.count();
@@ -171,23 +182,29 @@ public final class BionicProbe {
             check(id.equals(row.id),"same patrol");
             check(row.soldiers(0)==5 && row.soldiers(1)==6 && row.strength()==11,"5+6");
             roster(row,false);tail(l,survivor);
-            var copy=CampaignSavedData.load(data.save(new net.minecraft.nbt.CompoundTag())).patrols.rows[0];
+            var copy=CampaignSavedData.load(((net.minecraft.world.level.saveddata.SavedData)data).save(new net.minecraft.nbt.CompoundTag())).patrols.rows[0];
             check(copy.id.equals(row.id)&&copy.bionic&&copy.tanks[0].id==survivor&&copy.tanks[0].model.equals("s50")
                 &&copy.tanks[1].id==killed&&copy.parked[1]==null,"restore live slots");
             initial=VsPhysics.worldPos(VsPhysics.loadedShipById(l,survivor)).z;
-            photo="patrol";
+            p.teleportTo(l,-33,y+10,initial+25,-125,8);
+            if(combatOnly){
+                check(row.home && FriendlyArmor.armorSide(l,survivor)==1,"friendly combat patrol");
+                photo="ready";
+                stage=6;
+                round=3;
+            } else photo="patrol";
             next();return;
         }
         if(stage==3){
             if(!photo.isEmpty())return;
             if(round==0){
                 var scout=row.troops.at(0);
-                p.teleportTo(l,scout.getX()-7,scout.getY()+2,scout.getZ()+6,-130,13);
+                p.teleportTo(l,scout.getX()-4,scout.getY()+1,scout.getZ()+9,-155,9);
                 photo="herders";round++;return;
             }
             if(round==1){
                 var scout=row.troops.at(10);
-                p.teleportTo(l,scout.getX()+7,scout.getY()+1,scout.getZ()+5,125,11);
+                p.teleportTo(l,scout.getX()+5,scout.getY()+1,scout.getZ()+8,150,10);
                 photo="masks";round++;return;
             }
             if(round==2){photo="insignia";round++;return;}
@@ -205,42 +222,49 @@ public final class BionicProbe {
             check(row.parked[1]==null && row.parked[0]!=null && row.parked[0].service.loss()>=.20,"parked damaged S50");
             check(row.soldiers(0)==5 && row.soldiers(1)==5,"slot 10 died, others retained");
             check(tails.stream().noneMatch(uuid -> l.getEntity(uuid)!=null),"retired tail=0");
-            var copy=CampaignSavedData.load(data.save(new net.minecraft.nbt.CompoundTag())).patrols.rows[0];
+            var copy=CampaignSavedData.load(((net.minecraft.world.level.saveddata.SavedData)data).save(new net.minecraft.nbt.CompoundTag())).patrols.rows[0];
             check(copy.id.equals(id) && copy.bionic && copy.parked[1]==null && copy.soldiers(1)==5
                 && copy.roster.replacement(10),"save residual force");
-            p.teleportTo(l,-45,y+19,row.z,-90,16);
+            p.teleportTo(l,-45,y+19,row.z,-90,16);photo="retired";
             next();return;
         }
         if(stage==5){
-            if(cars<1 || count<10 || elapsed<115)return;
+            if(cars<1 || count<10 || elapsed<115 || !photo.isEmpty())return;
+            if(restored!=0){
+                CampaignSiegeData.get(l).taken.add(0);
+                next();return;
+            }
             check(row.tanks[1]==null && cars==1 && count==10 && row.id.equals(id),"re-enter one S50 and ten men");
-            roster(row,true);tail(l,row.tanks[0].id);
+            roster(row,true);tail(l,row.tanks[0].id);photo="reenter";
             check(com.yourname.radaraddon.munitions.AiCombatMass.groundWear(row.tanks[0].id)>.19,"health restored");
-            CampaignSiegeData.get(l).taken.add(0);
-            next();return;
+            restored=t;
+            return;
         }
-        if(stage==6 && elapsed>=130 && cars==2 && count==11 && row.home){
+        if(stage==6 && elapsed>=130 && cars==2 && count==11 && row.home && photo.isEmpty()){
             check(!row.id.equals(id) && FriendlyArmor.armorSide(l,row.tanks[0].id)==1,"city changes side");
             check(tails.stream().noneMatch(uuid -> l.getEntity(uuid)!=null),"former garrison tail=0");
             survivor=row.tanks[0].id;
             check(GroundIff.ship(l,survivor,row.tanks[1].id)==FRIENDLY,"liberated allies");
-            tail(l,survivor);roster(row,false);
+            tail(l,survivor);roster(row,false);photo="liberated";
             p.teleportTo(l,56,y+30,row.z,90,12);
             next();return;
         }
         if(stage==7){
             var pos=VsPhysics.worldPos(VsPhysics.loadedShipById(l,survivor));
-            if(elapsed<90)return;
+            if(elapsed<90 || !photo.isEmpty())return;
+            // Let both sides spot and shoot naturally. Keep the squad leaders alive through the warning.
+            for(int i=0;i<row.strength();i++)if(row.troops.at(i)!=null) protect(row.troops.at(i));
             contacts=new FrontPlatoon(false,475L,new FrontPressure(475),new FrontRoster());
-            int az=(int)Math.max(-54,Math.min(54,pos.z));
+            contacts.update(l.getGameTime(),data.clock,5);
+            int az=(int)Math.max(-56,Math.min(40,pos.z+22));
             for(int k=0;k<5;k++){
                 BlockPos at=new BlockPos(-54+k%2,y,az+3*k);
                 check(contacts.spawn(l,k,at,at,-90,List.of()),"enemy "+k);
                 LivingEntity enemy=contacts.at(k);
-                enemy.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE,1200,5,false,false));
-                ((Mob)enemy).setNoAi(true);
+                protect(enemy);
+                enemy.getAttribute(net.minecraft.world.entity.ai.attributes.Attributes.MOVEMENT_SPEED).setBaseValue(0);
             }
-            check(GroundIff.entity(l,survivor,contacts.at(0))==HOSTILE,"hostile soldier");
+            check(contacts.at(0).onFront() && GroundIff.entity(l,survivor,contacts.at(0))==HOSTILE,"hostile soldier");
             p.teleportTo(l,-23,y+28,az+62,180,-4);
             next();return;
         }
@@ -251,19 +275,49 @@ public final class BionicProbe {
             var pos=VsPhysics.worldPos(VsPhysics.loadedShipById(l,survivor));
             apex=Math.max(apex,pos.y-y);
             if(elapsed%80==0)say("hull "+pos+" "+StalkerCore.bound(survivor).status());
-            if(elapsed==100 && !cues.contains("radaraddon:bionic.herder.beacon_ping")){
-                say("controlled squad sighting after 100 ticks");
-                BionicRadioTest.report(l,row.troops.at(0),contacts.at(0));
+            if(elapsed%80==10)say("opposing patrol active="+contacts.count()+" sender="+row.troops.at(0)+" pressure="+BionicRadioTest.stress(contacts));
+            if(phase.equals("HIGH_LEAP") && pos.y-y>36 && round==3){photo="leap";round++;}
+            if(phase.equals("GLIDE_DESCENT") && pos.y-y<24 && round==4){
+                p.teleportTo(l,pos.x+24,y+10,pos.z+26,137,11);
+                round++;
             }
-            if(phase.equals("HIGH_LEAP") && pos.y-y>29 && round==3){photo="leap";round++;}
+            if(phase.equals("GLIDE_DESCENT"))stressBefore=BionicRadioTest.stress(contacts);
             if(phase.equals("LAND_IMPACT") && landed==0){landed=t;photo="impact";}
-            for(int k=0;k<5;k++)if(contacts.at(k)!=null && BionicSignals.shaken(contacts.at(k)))shaken=true;
+            if(landed!=0 && t==landed+3)say("pressure before="+stressBefore+" after="+BionicRadioTest.stress(contacts));
+            for(int k=0;k<5;k++)if(landed!=0 && contacts.at(k)!=null && BionicSignals.shaken(contacts.at(k)))shaken=true;
             if((landed!=0 && t-landed>50 && photo.isEmpty()) || elapsed>730) {
                 say("flight apex="+apex+" phases="+phases+" audio="+cues+" stress="+shaken);
                 check(phases.containsAll(List.of("SIGNAL_LOCK","HIGH_LEAP","GLIDE_DESCENT","LAND_IMPACT")),"full jump cycle");
                 check(shaken,"stress response");
                 check(cues.contains("radaraddon:bionic.herder.beacon_ping") && cues.contains("radaraddon:bionic.s50.leap_roar")
                     && cues.contains("radaraddon:bionic.s50.land_impact"),"cue events");
+                contacts.close();
+                next();
+            }
+            return;
+        }
+        if(stage==9){
+            var pos=VsPhysics.worldPos(VsPhysics.loadedShipById(l,survivor));
+            if(armor==null){
+                int x=(int)Math.max(-55,Math.min(55,pos.x));
+                int z=pos.z<0 ? 83 : -83;
+                armor=GroundTankSpawner.request(l,"n54",new Vec3(x+.5,y-1,z+.5),z>0?180:0);
+                if(armor!=null){
+                    say("enemy tank at "+x+","+z+" walker="+pos);
+                    p.teleportTo(l,x+40,y+26,(pos.z+z)*.5,90,21);
+                }
+                return;
+            }
+            if(!GroundTankSpawner.done(armor))return;
+            if(!GroundTankSpawner.ok(armor)){check(false,GroundTankSpawner.result(armor));finish();return;}
+            long target=GroundTankSpawner.shipId(armor);
+            var relation=GroundIff.ship(l,survivor,target);
+            hostileArmor|=relation==HOSTILE;
+            locked|=BionicGunsTest.locked(l,survivor,target);
+            int shots=BionicGunsTest.shots(survivor,target);
+            if(elapsed%70==0)say("armor "+relation+" lock="+locked+" shots="+shots);
+            if(shots>0 || elapsed>480){
+                check(hostileArmor && locked && shots>0,"S50 vs N54 id="+target+" hostile="+hostileArmor+" lock="+locked+" confirmedShots="+shots);
                 finish();
             }
         }
