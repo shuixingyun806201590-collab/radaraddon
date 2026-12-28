@@ -257,13 +257,13 @@ public class RadarAddonMod {
    public static final String MOD_ID = "radaraddon";
    public static final Logger LOGGER = LoggerFactory.getLogger("radaraddon");
    public static java.util.Properties BUILD;
-   public static String BUILD_LINE = "Early Warning 1.0.0 build=unknown dirty=true";
+   public static String BUILD_LINE = "Early Warning " + BuildIdentity.FALLBACK_VERSION + " build=unknown dirty=true";
 
    public static String buildVersion() {
       if (BUILD == null) {
          BUILD = loadBuildProps();
       }
-      return BUILD.getProperty("version", "1.0.0");
+      return BUILD.getProperty("version", BuildIdentity.FALLBACK_VERSION);
    }
 
    public static String buildCommit() {

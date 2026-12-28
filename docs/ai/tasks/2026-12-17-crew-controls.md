@@ -29,6 +29,6 @@ Codex · crew-controls-20261217 · C:/Users/3k9s/.codex/worktrees/crew17/radarad
 
 ## 本机候选包
 
-- [early-warning-0.1.7.0.jar](D:/CodexBuilds/crew17/release-5aa1403d534c/early-warning-0.1.7.0.jar)，SHA-256 `08CFA4368540345D7597AEFE917C5CC0BC489AFEFA65E13B65FBA0C60A577CA9`。
+- 历史包路径（本机副本已清理） `D:/CodexBuilds/crew17/release-5aa1403d534c/early-warning-0.1.7.0.jar`，SHA-256 `08CFA4368540345D7597AEFE917C5CC0BC489AFEFA65E13B65FBA0C60A577CA9`。
 - Gradle `reobfJar --offline --no-daemon` 和 `sealCores` 完成，版本记录与清单同为 5aa1403d534c，dirty=false。ZIP 校验、中英文按键、封存项和协议正常。对照已装包没有缺失的类。
 - 已在本机共享清单登记，成品和实装对照 52 项无遗漏。分支含其他本地尚未外推的合线提交，未推远程、未通知外部会话。海猴仍运行，保留原包 F72DFB03，未覆盖或改动存档。后续退出后先查新合线和当前包哈希，变化则重新合并打包。

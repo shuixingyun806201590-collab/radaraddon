@@ -11,13 +11,14 @@ import java.util.Properties;
  * Jar build identity. Pure Java so tests can compile it without Minecraft.
  */
 public final class BuildIdentity {
+	static final String FALLBACK_VERSION = "1.0.0-alpha";
 
 	private BuildIdentity() {
 	}
 
 	public static Properties load(InputStream in) {
 		Properties p = new Properties();
-		p.setProperty("version", "1.0.0");
+		p.setProperty("version", FALLBACK_VERSION);
 		p.setProperty("commit", "unknown");
 		p.setProperty("dirty", "true");
 		if (in == null) {
@@ -36,7 +37,7 @@ public final class BuildIdentity {
 			p.setProperty("dirty", "true");
 		}
 		if (p.getProperty("version") == null || p.getProperty("version").isBlank()) {
-			p.setProperty("version", "1.0.0");
+			p.setProperty("version", FALLBACK_VERSION);
 		}
 		return p;
 	}
@@ -45,7 +46,7 @@ public final class BuildIdentity {
 		if (p == null) {
 			p = load(null);
 		}
-		String version = text(p.getProperty("version"), "1.0.0");
+		String version = text(p.getProperty("version"), FALLBACK_VERSION);
 		String commit = text(p.getProperty("commit"), "unknown");
 		boolean dirty = "true".equalsIgnoreCase(p.getProperty("dirty")) || "unknown".equals(commit);
 		StringBuilder sb = new StringBuilder(160);

@@ -126,9 +126,6 @@ public final class DsBundledAiSchematics {
 				Object existing = loaded.get(key);
 				if (existing != null && !pair) {
 					skip++;
-					// #region agent log
-					dbgInject(file, true, key, existing);
-					// #endregion
 					continue;
 				}
 				Object body = bodyDecode.invoke(null, root.getCompound("schematicsContent"));
@@ -137,9 +134,6 @@ public final class DsBundledAiSchematics {
 				}
 				loaded.put(key, body);
 				added++;
-				// #region agent log
-				dbgInject(file, false, key, existing);
-				// #endregion
 			} catch (Throwable t) {
 				RadarAddonMod.LOGGER.warn("[radaraddon] bundled AI schematic fail {}: {}", file, t.toString());
 			}
@@ -226,32 +220,5 @@ public final class DsBundledAiSchematics {
 			RadarAddonMod.LOGGER.warn("[radaraddon] bundled AI schematics map: {}", t.toString());
 		}
 		return null;
-	}
-
-	private static void dbgInject(String file, boolean skipped, Object key, Object existing) {
-		if (file == null || (!file.contains("FOX2-2") && !file.contains("FOX3-2"))) {
-			return;
-		}
-		// #region agent log
-		try {
-			String kn = "";
-			if (key != null) {
-				java.lang.reflect.Field nf = key.getClass().getDeclaredField("name");
-				nf.setAccessible(true);
-				Object v = nf.get(key);
-				kn = v == null ? "" : v.toString();
-			}
-			long now = System.currentTimeMillis();
-			String line = "{\"sessionId\":\"a1aecd\",\"hypothesisId\":\"F2\",\"location\":\"DsBundledAiSchematics.inject\",\"message\":\""
-					+ (skipped ? "skip" : "added") + "\",\"data\":{\"file\":\"" + file
-					+ "\",\"skip\":" + skipped + ",\"key\":\"" + kn.replace("\"", "'")
-					+ "\",\"had\":" + (existing != null) + "},\"timestamp\":" + now
-					+ ",\"runId\":\"fox-pair-2\"}\n";
-			if (com.yourname.radaraddon.debug.DebugProbe.ON) java.nio.file.Files.write(java.nio.file.Path.of("D:/5/debug-a1aecd.log"),
-					line.getBytes(java.nio.charset.StandardCharsets.UTF_8),
-					java.nio.file.StandardOpenOption.CREATE, java.nio.file.StandardOpenOption.APPEND);
-		} catch (Throwable ignored) {
-		}
-		// #endregion
 	}
 }

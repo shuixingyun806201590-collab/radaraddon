@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Compile real BuildIdentity and check the identity line. No game build."""
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -9,8 +10,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 SRC = ROOT / "src/main/java/com/yourname/radaraddon/BuildIdentity.java"
+VERSION = re.search(r"(?m)^version\s*=\s*'([^']+)'", (ROOT / "build.gradle").read_text(encoding="utf-8")).group(1)
 EXPECTED = (
-    "Early Warning 1.0.0 build=abc123def456 dirty=false protocols "
+    f"Early Warning {VERSION} build=abc123def456 dirty=false protocols "
     "main=356 eo=4 munition=6 ext=1 rcws=1 dsAsset=7 dsFigurine=5 dsPolicy=11 bread=1"
 )
 HARNESS = r"""
@@ -43,8 +45,8 @@ public class BuildIdentityHarness {
         return m;
     }
     public static void main(String[] args) {
-        String expected = "Early Warning 1.0.0 build=abc123def456 dirty=false protocols main=356 eo=4 munition=6 ext=1 rcws=1 dsAsset=7 dsFigurine=5 dsPolicy=11 bread=1";
-        Properties full = props("version=1.0.0\ncommit=abc123def456\ndirty=false\nbuilt=2026-10-15T00:00:00Z\n");
+        String expected = "Early Warning @VERSION@ build=abc123def456 dirty=false protocols main=356 eo=4 munition=6 ext=1 rcws=1 dsAsset=7 dsFigurine=5 dsPolicy=11 bread=1";
+        Properties full = props("version=@VERSION@\ncommit=abc123def456\ndirty=false\nbuilt=2026-10-15T00:00:00Z\n");
         String line = BuildIdentity.line(full, proto());
         if (!expected.equals(line)) {
             throw new AssertionError("want=" + expected + " got=" + line);
@@ -52,10 +54,14 @@ public class BuildIdentityHarness {
         n++;
         Properties missing = BuildIdentity.load(null);
         String miss = BuildIdentity.line(missing, proto());
+        check(miss.startsWith("Early Warning @VERSION@ "), "missing resource version");
+        check(BuildIdentity.line(new Properties(), proto()).startsWith("Early Warning @VERSION@ "), "empty properties version");
+        check("@VERSION@".equals(props("version=   \n").getProperty("version")), "blank version");
         check(miss.contains("build=unknown"), "missing file commit");
         check(miss.contains("dirty=true"), "missing file dirty");
-        Properties unk = props("version=1.0.0\ncommit=unknown\ndirty=false\n");
+        Properties unk = props("version=0.9.0\ncommit=unknown\ndirty=false\n");
         String u = BuildIdentity.line(unk, proto());
+        check(u.startsWith("Early Warning 0.9.0 "), "provided metadata takes precedence");
         check(u.contains("build=unknown"), "unknown commit");
         check(u.contains("dirty=true"), "unknown forces dirty");
         check(u.contains("main=356 eo=4 munition=6 ext=1 rcws=1 dsAsset=7 dsFigurine=5 dsPolicy=11 bread=1"), "protocol order");
@@ -80,7 +86,7 @@ def compile_and_run(source: Path) -> subprocess.CompletedProcess:
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(source, dest)
         harness = work / "src/BuildIdentityHarness.java"
-        harness.write_text(HARNESS, encoding="utf-8")
+        harness.write_text(HARNESS.replace("@VERSION@", VERSION), encoding="utf-8")
         files = [str(p) for p in (work / "src").rglob("*.java")]
         subprocess.check_call(
             [javac, "-encoding", "UTF-8", "-d", str(work / "out")] + files,
