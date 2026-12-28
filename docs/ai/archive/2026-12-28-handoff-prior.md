@@ -15,3 +15,4 @@
 
 - **12-27 11:05 · 暴雨精修与残骸 106**　rivers 安装 cedf377851dd，CE6DDA54，前后 148/148。旧 8BEDBDAD 已备，保留独立插帧附件与 FC7C05E5 对照配置。rainfinish15 四机位 14 张原图和 50 项检查通过。
 - **12-27 10:35 · 导演原生联验**　director1227 安装 c1c79d4f4360，8BEDBDAD，前后 146/146，旧 0501233F 已备。双机与 S50、原生断件和殉爆，air02 和 ground05 通过。
+- **12-27 23:00 · [M18 烟雾](../tasks/2026-12-27-m18-rain.md)**　rivers 合包 555b3f45e56e / E63BE06F 已装，旧 F9A84C68 已备。TK-017 m18final02 四天气和水面 16 图、[日报](../tasks/2026-12-27-rear-daily.md) dispatch03、[四联装](../tasks/2026-12-27-quad-cbc.md) quadcbc01 通过。campaign 31、四联装需双端同版。

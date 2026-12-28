@@ -4,9 +4,9 @@
 
 ## 活跃任务
 
-- **guard-50 · [海猴 1.0.0-alpha](docs/ai/tasks/2026-12-28-alpha.md)**　integrate-flow-1228。正式合线接 6fb1e57da86a 和交接 2a9fdfa42392，含武直 047a9525148d、外海 3c297ec7b3af、OKB-07 4223058b46f2、双军团 d01b0ab7ffd7。协议未变，统一发布待验。
+- **guard-50 · [海猴 1.0.0-alpha](docs/ai/tasks/2026-12-28-alpha.md)**　integrate-flow-1228。正式合线接 6fb1e57da86a 和交接 2a9fdfa42392，含武直 047a9525148d、外海 3c297ec7b3af、OKB-07 4223058b46f2、双军团 d01b0ab7ffd7。已装 212d4f67d0f9 / 1E42AA68，协议未变。
 
-- **guard-50 · [海上 FOB、电台库存与极速测试](docs/ai/tasks/2026-12-28-sea-support.md)**　integrate-flow-1228 接 [前期合流](docs/ai/tasks/2026-12-28-flow1228.md) c4aab271e665。含登陆 5cc8c42aea73、队包 db0b058b8270、空支 3c0ecd94fc81，radionet 23。已装 6fb1e57da86a，后续接本版。
+- **guard-50 · [海上 FOB、电台库存与极速测试](docs/ai/tasks/2026-12-28-sea-support.md)**　integrate-flow-1228 接 [前期合流](docs/ai/tasks/2026-12-28-flow1228.md) c4aab271e665。含登陆 5cc8c42aea73、队包 db0b058b8270、空支 3c0ecd94fc81，radionet 23。原包 6fb1e57da86a 已含在本次发布中。
 - 1228 各组保留 [后勤](docs/ai/tasks/2026-12-28-logistics.md)、[观瞄](docs/ai/tasks/2026-12-28-optics.md)、[武直 RTS](docs/ai/tasks/2026-12-28-heli-rts.md)、[v6 壳](docs/ai/tasks/2026-12-28-far-shell.md)、[工厂](docs/ai/tasks/2026-12-28-factory07.md)。已合武直 8fe16af010f6、观瞄 be4a1e53、远景 5f6300ac3032、驻防 5b184454、后勤 247b927e。
 
 - **limb1227 · T6**　海猴 integrate-bionic-t6-1227，C:/Users/3k9s/CodexBuilds/limb1227，基于 953bcb618。限仿生军团、徽章、巡逻编制与 S50 联动，已合 dd6f4d82d011、3c2e705ad917 和性能 110 第二轮，交 groundiff 本轮统包。见 [T6](docs/ai/tasks/2026-12-27-bionic-t6.md)。
@@ -33,6 +33,6 @@
 
 ## 最近 3 条结果
 
-1. **12-28 11:06 · 海上 FOB 与电台**　guard-50 安装 6fb1e57da86a / 89C55696，旧 F9939EB5 已备。factory07-flow03、sea03 和 radio69-release1 验过，radionet 23。余项见任务卡。
-2. **12-28 09:58 · 地面**　groundiff 安装 194ba37db6c1 / F9939EB5，含城市巡逻、T6、日报与性能 110。
-3. **12-27 23:00 · [M18 烟雾](docs/ai/tasks/2026-12-27-m18-rain.md)**　rivers 合包 555b3f45e56e / E63BE06F 已装，旧 F9A84C68 已备。TK-017 m18final02 四天气和水面 16 图、[日报](docs/ai/tasks/2026-12-27-rear-daily.md) dispatch03、[四联装](docs/ai/tasks/2026-12-27-quad-cbc.md) quadcbc01 通过。campaign 31、四联装需双端同版。
+1. **12-28 11:59 · [1.0.0-alpha](docs/ai/tasks/2026-12-28-alpha.md)**　guard-50 安装 212d4f67d0f9 / 1E42AA68，已备 89C55696。清单 213/213，单实例 radio69-alpha01 进入世界，保留上游 Mixin 警告记录。
+2. **12-28 11:06 · 海上 FOB 与电台**　guard-50 安装 6fb1e57da86a / 89C55696，旧 F9939EB5 已备。factory07-flow03、sea03 和 radio69-release1 验过，radionet 23。余项见任务卡。
+3. **12-28 09:58 · 地面**　groundiff 安装 194ba37db6c1 / F9939EB5，含城市巡逻、T6、日报与性能 110。
