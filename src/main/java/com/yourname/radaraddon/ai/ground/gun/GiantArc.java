@@ -16,12 +16,16 @@ public final class GiantArc {
         return x*x+y*y+z*z-64;
     }
     public static double solve(double[] delta,double[] own,double[] target,double[] dir){
+        return solve(delta,own,target,dir,true);
+    }
+    public static double solve(double[] delta,double[] own,double[] target,double[] dir,boolean highArc){
         if(Math.hypot(delta[0],delta[2])<150)return 0;
-        double prev=residual(260,delta,own,target,null);
-        for(int t=258;t>=12;t-=2){
+        int start=highArc?260:12,step=highArc?-2:2;
+        double prev=residual(start,delta,own,target,null);
+        for(int t=start+step;t>=12 && t<=260;t+=step){
             double value=residual(t,delta,own,target,null);
             if(value<=0 && prev>0){
-                double low=t,high=t+2;
+                double low=t,high=t-step;
                 for(int j=0;j<22;j++){
                     double mid=(low+high)*.5;
                     if(residual(mid,delta,own,target,null)>0)high=mid;else low=mid;

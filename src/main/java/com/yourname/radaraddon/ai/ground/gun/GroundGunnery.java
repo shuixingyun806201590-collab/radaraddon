@@ -371,7 +371,7 @@ public final class GroundGunnery {
 			range = GroundGunFrame.length(los);
 			double losYaw = GroundGunFrame.yawDeg(los), losPitch = GroundGunFrame.pitchDeg(los);
 			if (now >= nextSolve) {
-				solve(spawn, p, losYaw, losPitch);
+				solve(spawn, p, losYaw, losPitch, q, w);
 				nextSolve = now + SOLVE_GAP;
 			}
 			wantDir = GroundGunFrame.dir(losYaw + offYaw, losPitch + offPitch);
@@ -435,12 +435,17 @@ public final class GroundGunnery {
     public void indirect(boolean enable){
         if(indirect!=enable){indirect=enable;nextSolve=Long.MIN_VALUE;stable=0;}
     }
-    private void solve(double[] spawn, double[] target, double losYaw, double losPitch) {
+    private void solve(double[] spawn, double[] target, double losYaw, double losPitch, double[] q, double[] w) {
 		solves++;
 		double[] u = port.pointVelocity(spawn);
         if(indirect){
             double[] dir=new double[3];
-            double t=GiantArc.solve(new double[]{target[0]-spawn[0],target[1]-spawn[1],target[2]-spawn[2]},u,tVel,dir);
+            double[] delta={target[0]-spawn[0],target[1]-spawn[1],target[2]-spawn[2]};
+            double t=GiantArc.solve(delta,u,tVel,dir);
+            // A close observer mark can require more elevation than the CBC mount allows.
+            // Try the other physical arc, still subject to all barrel, terrain and IFF gates.
+            if(t>0 && GroundGunFrame.localAim(q,w,LEAD_S,dir)[1]>spec.maxElev())
+                t=GiantArc.solve(delta,u,tVel,dir,false);
             if(t>0){
                 double pitch=GroundGunFrame.pitchDeg(dir);
                 solOk=true;

@@ -115,6 +115,9 @@ public final class CorpsHeavyCheck {
                 vx*=.99;vy=vy*.99-.05;
             }
             check(Math.hypot(x-px,y)<.012,"native arc endpoint "+x);
+            double early=GiantArc.solve(new double[]{x,0,0},zero,zero,dir,false);
+            double k=.995*GiantArc.sum(early);
+            check(early>0 && early<t && Math.hypot(dir[0]*k-x,dir[1]*k-GiantArc.drop(early))<.001,"alternate arc "+x);
         }
         check(GiantArc.solve(new double[]{70,0,0},zero,zero,dir)==0,"near");
         check(GiantArc.solve(new double[]{570,0,0},zero,zero,dir)==0,"beyond reach");
