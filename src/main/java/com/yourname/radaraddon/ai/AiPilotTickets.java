@@ -40,7 +40,8 @@ public final class AiPilotTickets {
         if (c != known) return false;
         if (!(player.level() instanceof ServerLevel sl) || !VS2ReflectionHelper.isLiveMinecraftLevel(sl)) return false;
         long id = owner(player);
-        if (id <= 0L || !AiFarKeep.holdsChunksFor(sl, id)) return false;
+        if (id <= 0L || !AiFarKeep.holdsChunksFor(sl, id)
+                && !com.yourname.radaraddon.campaign.FriendlyArmor.patrol(sl, id)) return false;
         count();
         return true;
     }

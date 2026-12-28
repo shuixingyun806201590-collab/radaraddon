@@ -91,9 +91,17 @@ public final class AiCombatMass {
 	}
 
 	public static void sinkNow(@Nullable ServerLevel level, long shipId, double vsMass) {
+		sink(level, shipId, vsMass, false);
+	}
+
+	public static void sinkExact(ServerLevel level, long shipId, double vsMass) {
+		sink(level, shipId, vsMass, true);
+	}
+
+	private static void sink(@Nullable ServerLevel level, long shipId, double vsMass, boolean exact) {
 		SINKING.set(Boolean.TRUE);
 		try {
-			double removed = applyFraction(shipId, vsMass, SPAN_CAP, level, null, null, false);
+			double removed = applyFraction(shipId, vsMass, SPAN_CAP, exact ? null : level, null, null, false);
 			if (level != null && shipId > 0L) {
 				try {
 					ShipDamageEvents.sink(level, shipId, null, removed);
@@ -112,7 +120,12 @@ public final class AiCombatMass {
 
 	public static boolean discardAi(@Nullable ServerLevel level, long shipId) {
 		if (shipId <= 0L) return false;
-		shipId = canonical(level, shipId);
+		return discardExact(level, canonical(level, shipId));
+	}
+
+	/** For callers that verified the original hull instance. Never redirect a wreck to a live group member. */
+	public static boolean discardExact(@Nullable ServerLevel level, long shipId) {
+		if (shipId <= 0L) return false;
 		ensureAi();
 		Method m = discardMethod;
 		Object mgr = aiManager;
@@ -209,6 +222,9 @@ public final class AiCombatMass {
 
 	/** 关服：船 id 在换存档后会复用，账必须清空。 */
 	public static void clearAll() {
+		RESOLVED.set(false);
+		aiManager = null;
+		discardMethod = isAiMethod = null;
 		BY_SHIP.clear();
 		HP_SPAN.clear();
 		DEBITED_THIS_TICK.clear();
@@ -533,7 +549,7 @@ public final class AiCombatMass {
 				}
 			} catch (Throwable ignored) {
 			}
-			RESOLVED.set(true);
+			RESOLVED.set(aiManager != null && discardMethod != null && isAiMethod != null);
 		}
 	}
 

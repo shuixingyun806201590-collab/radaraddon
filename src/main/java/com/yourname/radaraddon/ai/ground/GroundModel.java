@@ -93,7 +93,16 @@ public final class GroundModel {
 
 	/** 倒车最高车速 m/s（正数；履带倒档与前进同号档同速，GV-2 局部层另有上限；汽车按 {@link #reverseTop}）。 */
 	public double maxReverse() {
-		return car() && Double.isFinite(reverseTop) ? reverseTop : maxSpeed();
+		if (car()) return Double.isFinite(reverseTop) ? reverseTop : maxSpeed();
+		// TrackGearbox has four reverse gears. Its fourth gear is not forward overdrive.
+		return maxSpeed(4);
+	}
+
+	/** Keep the calibrated stopping energy envelope when an assembled hull outweighs the reference chassis. */
+	public double cruiseLimit(double actualMass, boolean reverse) {
+		double top = reverse ? maxReverse() : maxSpeed();
+		if (!Double.isFinite(actualMass) || actualMass <= mass || mass <= 0) return top;
+		return top * Math.max(.72, Math.sqrt(mass / actualMass));
 	}
 
 	// ---- GV-10 汽车 ----

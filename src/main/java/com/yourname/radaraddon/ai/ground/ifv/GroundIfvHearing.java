@@ -42,10 +42,10 @@ public final class GroundIfvHearing {
     /** Called only for an already eligible bounded candidate. A sprint flag alone is not evidence: actual motion is required. */
     static GroundIfvNoise listen(ServerLevel level, GroundIfvTarget target, Vec3 observer, long now) {
         if (target == null || target.owner() == null || target.fromProvider()
-                || !(target.key().startsWith("player:") || target.key().startsWith("ship:")) || !finite(observer)) return null;
+                || target.npc() || !finite(observer)) return null;
         if (!VsPhysics.isLiveLevel(level) || level.getServer() == null) return null;
         ServerPlayer player = level.getServer().getPlayerList().getPlayer(target.owner());
-        if (!valid(level, player)) return null;
+        if (!valid(level, player) || CampaignIntel.playerShip(player) != target.shipId()) return null;
         GroundIfvHearingWorld world = world(level, now);
         // Quiet walking/crouching and stationary sprint-key presses do not reveal a never-seen player through a wall.
         if (target.shipId() == 0 && player.isSprinting() && !player.isCrouching() && player.onGround()) {

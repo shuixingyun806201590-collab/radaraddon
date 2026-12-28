@@ -23,22 +23,29 @@ public final class TankS50Checks {
             for (int walker = -1; walker <= 1; walker++) {
                 String pair = " own=" + own + " walker=" + walker;
                 boolean enemy = (own == 1 && walker == -1) || (own == -1 && walker == 1);
-                check(GroundIfvTargets.walkerEnemy(own, walker, false) == enemy, "side mismatch" + pair);
-                check(!GroundIfvTargets.walkerEnemy(own, walker, true), "alliance ignored" + pair);
+                check(GroundRelation.sides(own, walker, true) == GroundRelation.FRIENDLY, "alliance ignored" + pair);
+                check((GroundRelation.sides(own, walker) == GroundRelation.HOSTILE) == enemy, "side mismatch" + pair);
+                check(GroundRelation.sides(own, walker) == (own == 0 || walker == 0 ? GroundRelation.NEUTRAL : enemy ? GroundRelation.HOSTILE : GroundRelation.FRIENDLY), "side polarity" + pair);
             }
         }
     }
 
     private static GroundIfvTarget target(String key, long ship, int range) {
-        return new GroundIfvTarget(key, null, ship, null, "", "", new Vec3(range, 0, 0), Vec3.ZERO, 1);
+        return target(key, ship, range, false);
+    }
+
+    private static GroundIfvTarget target(String key, long ship, int range, boolean armor) {
+        return new GroundIfvTarget(key, null, ship, null, "", "", new Vec3(range, 0, 0), Vec3.ZERO, 1, armor);
     }
 
     private static void queue() {
-        var walker = target(WALKER, 50, 249);
+        var walker = target(WALKER, 50, 249, true);
         var passenger = target("ship:50", 50, 249);
         var generic = target("ship:51", 51, 6);
-        var tank = target("campaignTank:A:52", 52, 100);
+        var tank = target("unrelated-key", 52, 100, true);
         var foot = target("infantry:B", 0, 1);
+        check(GroundIfvTargets.armorPriority(target("campaignTank:invented", 65, 2)) == 1, "prefix promoted unmarked hull");
+        check(GroundIfvTargets.armorPriority(tank) == 2, "opaque key lost armor priority");
         check(GroundIfvTargets.armorPriority(walker) == 2, "walker missing armor priority");
         check(GroundIfvTargets.armorPriority(passenger) == 1, "passenger promoted without walker identity");
         check(GroundIfvTargets.armorPriority(foot) == 0, "infantry treated as armor");
@@ -49,7 +56,7 @@ public final class TankS50Checks {
         for (var t : new GroundIfvTarget[]{passenger, generic, foot, tank})
             n = GroundIfvTargets.offer(out, n, out.length, t, Vec3.ZERO, true);
         check(n == 4 && out[0] == tank && out[1] == generic && out[2] == passenger, "initial armor order");
-        for (var t : new GroundIfvTarget[]{walker, passenger, target(WALKER, 50, 2)}) {
+        for (var t : new GroundIfvTarget[]{walker, passenger, target(WALKER, 50, 2, true)}) {
             n = GroundIfvTargets.offer(out, n, out.length, t, Vec3.ZERO, true);
             check(n == 4 && out[0] == tank && out[1] == walker && out[2] == generic && out[3] == foot,
                     "ship or key deduplication failed for " + t.key());
@@ -101,7 +108,7 @@ public final class TankS50Checks {
         for (int t = 0; t < 10; t++)
             check(!gate.observe(t, WALKER, true, true), "early acquisition at " + t);
         check(gate.observe(10, WALKER, true, true), "walker never acquired");
-        check(!gate.mayFire(10, WALKER, GroundIfvTargets.walkerEnemy(1, -1, true), true, true, true),
+        check(!gate.mayFire(10, WALKER, GroundRelation.sides(1, -1, true) == GroundRelation.HOSTILE, true, true, true),
                 "alliance change at fire time");
         check(!gate.mayFire(10, WALKER, true, false, true, true), "lost sight");
         check(!gate.mayFire(10, WALKER, true, true, false, true), "unsafe path");

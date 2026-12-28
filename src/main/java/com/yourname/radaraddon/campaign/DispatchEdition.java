@@ -4,7 +4,8 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 
 /** Bind the layout and illustration to an edition, not a reader's local RNG or the current date. */
-final class DispatchEdition {
+public final class DispatchEdition {
+    public static final int PLATES=44;
     private DispatchEdition() {}
 
     static void style(CompoundTag page,CompoundTag previous) {
@@ -34,6 +35,13 @@ final class DispatchEdition {
         else if(topic.contains("S50")) picture=prev==4?18:4;
         else if(topic.contains("N1000")) picture=prev==5?18:5;
         else if(topic.contains("殉爆")) picture=prev==18?5:18;
+        else if(topic.contains("伞兵") || topic.contains("空降")) picture=prev==24?11:24;
+        else if(topic.contains("浮桥")) picture=prev==26?28:26;
+        else if(topic.contains("潜艇")) picture=prev==29?30:29;
+        else if(topic.contains("护航")) picture=prev==30?36:30;
+        else if(topic.contains("航母") || topic.contains("舰载机")) picture=prev==31?35:31;
+        else if(topic.contains("炮击") || topic.contains("齐射")) picture=prev==21?23:21;
+        else if(topic.contains("烟幕")) picture=prev==25?6:25;
         else if(topic.contains("城区") || topic.contains("城防")) picture=prev==16?14:16;
         else if(topic.contains("防线")) picture=prev==6?12:6;
         else if(topic.contains("轰炸") || topic.contains("重弹")) picture=prev==11?1:11;
@@ -55,9 +63,11 @@ final class DispatchEdition {
         page.putInt("plate",picture);
     }
 
-    private static final int[] AIR={11,1,10,9,3};
-    private static final int[] LAND={4,5,6,12,14,16,18,19,20};
-    private static final int[] SEA={7,8,9};
-    private static final int[] DESK={13,14,15,19};
-    private static final int[] DAILY={1,7,4,16,3,14,20,5,19,11,9,13,8,15,6,17,12,10,18,2};
+    private static final int[] AIR={11,1,10,9,3,22,24,31,35,40};
+    private static final int[] LAND={4,5,6,12,14,16,18,19,20,21,23,25,26,27,28,33,37,39};
+    private static final int[] SEA={7,8,9,29,30,31,34,36};
+    private static final int[] DESK={13,14,15,19,32,33,34,35,38,41,42,43,44};
+    private static final int[] DAILY={
+            1,7,4,16,22,32,40,5,38,11,23,13,29,6,24,34,9,18,42,26,31,17,
+            21,35,8,37,39,3,28,14,30,12,20,36,2,19,44,10,27,41,25,15,43,33};
 }

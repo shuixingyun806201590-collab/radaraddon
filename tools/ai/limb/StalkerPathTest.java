@@ -65,6 +65,12 @@ public final class StalkerPathTest {
         check(p.valid && p.x > .9, "patrol without a target");
         p.choose(flat, 21, .5, 1, 0, 1, 6, Double.NaN, Double.NaN, b, s);
         check(p.valid && p.x < -.9, "return to patrol centre");
+        p.roadX=55; p.roadZ=.5;
+        p.choose(flat, 21, .5, 1, 0, 1, 6, Double.NaN, Double.NaN, b, s);
+        check(p.valid && p.x > .9, "city waypoint replaces local wander centre");
+        p.roadX=Double.NaN; p.roadZ=Double.NaN;
+        p.choose(flat, 21, .5, 1, 0, 1, 6, Double.NaN, Double.NaN, b, s);
+        check(p.valid && p.x < -.9, "expired waypoint restores local patrol");
         b.climb = b.high = 1;
         CoreGround lip = (x,z) -> x <= -12 ? 3 : 0;
         p = new StalkerPath();

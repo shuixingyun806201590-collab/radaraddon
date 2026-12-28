@@ -172,6 +172,7 @@ final class GroundGuardCannon implements GroundGuardGun {
         return GroundGuardRules.ready(now, started, until, present);
     }
 
+    int ammunition() { return gun.ammo(); }
     public double aimError() { return gun.aimError(); }
     public boolean loading() { return !cooled() || readyBores() == 0; }
     private int readyBores() {

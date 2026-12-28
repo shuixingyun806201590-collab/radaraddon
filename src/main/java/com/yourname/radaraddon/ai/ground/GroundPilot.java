@@ -16,7 +16,7 @@ public final class GroundPilot {
 	/** 意图最近一次更新的 gameTime（心跳）。 */
 	long intentTick = Long.MIN_VALUE;
 	/** 调试指令下的意图（OP 指令自己当心跳源，一直有效，直到 stop / 新的上层意图）。 */
-	boolean debug;
+	boolean debug, tactical;
 	/** 本船最近一次跑驾驶员的 gameTime（一船多个核心只跑一次）。 */
 	long lastTick = Long.MIN_VALUE;
 	GroundDriveOutput lastOut;

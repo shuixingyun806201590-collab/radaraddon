@@ -16,6 +16,10 @@
     "center": [
       0.5,
       0.09
+    ],
+    "source_pixels": [
+      1853,
+      1258
     ]
   },
   {
@@ -37,11 +41,16 @@
       0.5
     ],
     "crop": [
-      0.039,
-      0.13,
-      0.947,
-      0.731
-    ]
+      0.333,
+      0.14,
+      0.943,
+      0.616
+    ],
+    "source_pixels": [
+      1280,
+      1026
+    ],
+    "gamma": 1.32
   },
   {
     "id": 3,
@@ -60,43 +69,57 @@
     "center": [
       0.5,
       0
+    ],
+    "source_pixels": [
+      589,
+      415
     ]
   },
   {
     "id": 4,
-    "title": "S50 低机位实拍",
-    "original_title": "S50 / ascent / frame 40",
-    "author": "海猴 · 游戏内导演机位",
+    "title": "雨雾平原上的 S50 四足步战体",
+    "original_title": "S50 / fictional press illustration",
+    "label": "S50",
+    "source": "tools/newspaper/originals/04.png",
+    "image": "tools/newspaper/originals/04.png",
+    "author": "Channel 07 / OpenAI ImageGen",
+    "license": "AI-generated illustration",
+    "rights": "本项目虚构装备的 AI 生成档案风插图。非历史照片、非游戏截图，不作公有领域声明。",
     "date": "2026-12-27",
-    "source": "director1227/run-promov3w/game/config/radaraddon/director/exports/take_20261227_144919678_96897d_v3/run_13937330993618383444/shot_001/000040.png",
-    "license": "Project gameplay capture",
-    "rights": "海猴自有模组实机无 HUD 机位原始帧，仅作本项目配图，非历史照片，未声明为公有领域。",
-    "image": "04.png",
+    "license_url": "",
+    "file": "04.png",
+    "sha256": "e1e8feff1fb258a9588c2314b9953f8500f806dffc9164bfd7d045b1166f7fd1",
     "center": [
       0.5,
-      0.51
+      0.5
     ],
-    "file": "04.png",
-    "sha256": "c60b71744278de7b386126f17385780c67b485c799a59d736802c62964a5c4b4",
-    "label": "S50"
+    "source_pixels": [
+      1586,
+      992
+    ]
   },
   {
     "id": 5,
-    "title": "N1000 履带近景",
-    "original_title": "N1000 / tracks / frame 2",
-    "author": "海猴 · 游戏内导演机位",
+    "title": "泥地上的 N1000 多炮塔重坦",
+    "original_title": "N1000 / fictional press illustration",
+    "label": "N1000",
+    "source": "tools/newspaper/originals/05.png",
+    "image": "tools/newspaper/originals/05.png",
+    "author": "Channel 07 / OpenAI ImageGen",
+    "license": "AI-generated illustration",
+    "rights": "本项目虚构装备的 AI 生成档案风插图。非历史照片、非游戏截图，不作公有领域声明。",
     "date": "2026-12-27",
-    "source": "director1227/run-promov3t/game/config/radaraddon/director/exports/take_20261227_143019520_70593b_v3/run_15869555161238471168/shot_001/000002.png",
-    "license": "Project gameplay capture",
-    "rights": "海猴自有模组实机无 HUD 机位原始帧，仅作本项目配图，非历史照片，未声明为公有领域。",
-    "image": "05.png",
+    "license_url": "",
+    "file": "05.png",
+    "sha256": "bf62b083123248491db1d39288a04837e08b77926a8ce9c171823cab36720f57",
     "center": [
-      0.83,
+      0.5,
       0.5
     ],
-    "file": "05.png",
-    "sha256": "6fd8745ea77af7722425c273ef819873b8925e577b9386936b63848c70fb16ae",
-    "label": "N1000"
+    "source_pixels": [
+      1586,
+      992
+    ]
   },
   {
     "id": 6,
@@ -115,6 +138,10 @@
     "center": [
       0.5,
       0.57
+    ],
+    "source_pixels": [
+      1536,
+      1187
     ]
   },
   {
@@ -134,6 +161,10 @@
     "center": [
       0.5,
       0.57
+    ],
+    "source_pixels": [
+      2329,
+      1829
     ]
   },
   {
@@ -153,6 +184,10 @@
     "center": [
       0.05,
       0.5
+    ],
+    "source_pixels": [
+      1925,
+      1032
     ]
   },
   {
@@ -172,6 +207,10 @@
     "center": [
       0.5,
       0.72
+    ],
+    "source_pixels": [
+      1079,
+      1092
     ]
   },
   {
@@ -187,7 +226,11 @@
     "license_url": "https://commons.wikimedia.org/wiki/File:Searchlights_pierce_the_night_sky_during_an_air-raid_practice_on_Gibraltar,_20_November_1942._GM1852.jpg#Licensing",
     "file": "10.jpg",
     "sha256": "6c89f47dff34a0a86551dd1d97d32ed2508ec0bf44ce4c359bd4ade056839828",
-    "label": "SEARCHLIGHTS"
+    "label": "SEARCHLIGHTS",
+    "source_pixels": [
+      2480,
+      1722
+    ]
   },
   {
     "id": 11,
@@ -206,6 +249,10 @@
     "center": [
       0.5,
       0.45
+    ],
+    "source_pixels": [
+      1800,
+      1229
     ]
   },
   {
@@ -225,6 +272,10 @@
     "center": [
       0.5,
       0.64
+    ],
+    "source_pixels": [
+      5149,
+      4023
     ]
   },
   {
@@ -250,6 +301,10 @@
       0.04,
       0.948,
       0.966
+    ],
+    "source_pixels": [
+      1024,
+      1024
     ]
   },
   {
@@ -269,6 +324,10 @@
     "center": [
       0.5,
       0.98
+    ],
+    "source_pixels": [
+      1024,
+      725
     ]
   },
   {
@@ -288,6 +347,10 @@
     "center": [
       0.5,
       0.65
+    ],
+    "source_pixels": [
+      1355,
+      965
     ]
   },
   {
@@ -307,6 +370,10 @@
     "center": [
       0.5,
       0.52
+    ],
+    "source_pixels": [
+      1866,
+      1778
     ]
   },
   {
@@ -326,7 +393,12 @@
     "center": [
       0.5,
       0.68
-    ]
+    ],
+    "source_pixels": [
+      650,
+      502
+    ],
+    "gamma": 0.78
   },
   {
     "id": 18,
@@ -345,6 +417,10 @@
     "center": [
       0.5,
       0.45
+    ],
+    "source_pixels": [
+      2775,
+      2247
     ]
   },
   {
@@ -370,6 +446,10 @@
       0.045,
       0.933,
       0.91
+    ],
+    "source_pixels": [
+      6517,
+      5198
     ]
   },
   {
@@ -389,6 +469,586 @@
     "center": [
       0.5,
       0.45
+    ],
+    "source_pixels": [
+      548,
+      436
+    ]
+  },
+  {
+    "id": 21,
+    "title": "阿拉曼夜间炮火",
+    "original_title": "The Campaign in North Africa 1940-1943 E18467",
+    "source": "https://commons.wikimedia.org/wiki/File:The_Campaign_in_North_Africa_1940-1943_E18467.jpg",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5d/The_Campaign_in_North_Africa_1940-1943_E18467.jpg/500px-The_Campaign_in_North_Africa_1940-1943_E18467.jpg",
+    "author": "No 1 Army Film & Photographic Unit",
+    "date": "1942-10-23",
+    "license": "Public Domain",
+    "rights": "英国陆军部公务摄影，帝国战争博物馆档号 E 18467。Commons 标明该照片的王室版权已届满，原片及其机械扫描件属公有领域。",
+    "license_url": "https://commons.wikimedia.org/wiki/File:The_Campaign_in_North_Africa_1940-1943_E18467.jpg#Licensing",
+    "file": "21.jpg",
+    "sha256": "56f803730c9c37fe38cae8518dadb37f7c559887d71fdbe82be1f1d2933d30d3",
+    "label": "NIGHT BARRAGE",
+    "center": [
+      0.5,
+      0.54
+    ],
+    "source_pixels": [
+      500,
+      488
+    ]
+  },
+  {
+    "id": 22,
+    "title": "肯特郡三英寸防空炮阵地",
+    "original_title": "3-inch gun crew of 303rd Battery, 99th Anti-Aircraft Regiment, Royal Artillery, in action at Hayes Common in Kent, May 1940. H1388",
+    "source": "https://commons.wikimedia.org/wiki/File:3-inch_gun_crew_of_303rd_Battery,_99th_Anti-Aircraft_Regiment,_Royal_Artillery,_in_action_at_Hayes_Common_in_Kent,_May_1940._H1388.jpg",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/a6/3-inch_gun_crew_of_303rd_Battery,_99th_Anti-Aircraft_Regiment,_Royal_Artillery,_in_action_at_Hayes_Common_in_Kent,_May_1940._H1388.jpg/960px-3-inch_gun_crew_of_303rd_Battery,_99th_Anti-Aircraft_Regiment,_Royal_Artillery,_in_action_at_Hayes_Common_in_Kent,_May_1940._H1388.jpg",
+    "author": "War Office official photographer",
+    "date": "1940-05",
+    "license": "Public Domain",
+    "rights": "英国陆军部公务摄影，帝国战争博物馆档号 H 1388。Commons 标明该照片的王室版权已届满，原片及其机械扫描件属公有领域。",
+    "license_url": "https://commons.wikimedia.org/wiki/File:3-inch_gun_crew_of_303rd_Battery,_99th_Anti-Aircraft_Regiment,_Royal_Artillery,_in_action_at_Hayes_Common_in_Kent,_May_1940._H1388.jpg#Licensing",
+    "file": "22.jpg",
+    "sha256": "4ce9a3a89cd720fe274ae717c655e3005a211fee16b58ba3c036fa738f73d1aa",
+    "label": "AA BATTERY",
+    "center": [
+      0.5,
+      0.33
+    ],
+    "source_pixels": [
+      960,
+      720
+    ]
+  },
+  {
+    "id": 23,
+    "title": "诺曼底反坦克炮牵引车队",
+    "original_title": "The British Army in Normandy 1944 B9529",
+    "source": "https://commons.wikimedia.org/wiki/File:The_British_Army_in_Normandy_1944_B9529.jpg",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5f/The_British_Army_in_Normandy_1944_B9529.jpg/500px-The_British_Army_in_Normandy_1944_B9529.jpg",
+    "author": "Sgt. Laing, No 5 Army Film & Photographic Unit",
+    "date": "1944-08-21",
+    "license": "Public Domain",
+    "rights": "英国陆军部公务摄影，帝国战争博物馆档号 B 9529。Commons 标明该照片的王室版权已届满，原片及其机械扫描件属公有领域。",
+    "license_url": "https://commons.wikimedia.org/wiki/File:The_British_Army_in_Normandy_1944_B9529.jpg#Licensing",
+    "file": "23.jpg",
+    "sha256": "e11b63815697c2c316657e6abdd09f6c211c95e12c701c61885af7960d2a499a",
+    "label": "GUN TRACTORS",
+    "center": [
+      0.26,
+      0.58
+    ],
+    "source_pixels": [
+      500,
+      500
+    ],
+    "gamma": 0.74
+  },
+  {
+    "id": 24,
+    "title": "莱茵河东岸伞兵空降",
+    "original_title": "U.S. paratroopers are dropped in the Rees-Wesel area, Germany, during Operation Varsity, 24 March 1945 (342-FH-3A20505-57481AC)",
+    "source": "https://commons.wikimedia.org/wiki/File:U.S._paratroopers_are_dropped_in_the_Rees-Wesel_area,_Germany,_during_Operation_Varsity,_24_March_1945_(342-FH-3A20505-57481AC).jpg",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0a/U.S._paratroopers_are_dropped_in_the_Rees-Wesel_area,_Germany,_during_Operation_Varsity,_24_March_1945_(342-FH-3A20505-57481AC).jpg/960px-U.S._paratroopers_are_dropped_in_the_Rees-Wesel_area,_Germany,_during_Operation_Varsity,_24_March_1945_(342-FH-3A20505-57481AC).jpg",
+    "author": "Sgt. Fred W. Quandt, U.S. Army Air Forces",
+    "date": "1945-03-24",
+    "license": "Public Domain",
+    "rights": "美国陆军航空队公务摄影，档号 342-FH-3A20505-57481AC，NARA 204901648。Commons 标为美国军方公有领域作品。",
+    "license_url": "https://commons.wikimedia.org/wiki/File:U.S._paratroopers_are_dropped_in_the_Rees-Wesel_area,_Germany,_during_Operation_Varsity,_24_March_1945_(342-FH-3A20505-57481AC).jpg#Licensing",
+    "file": "24.jpg",
+    "sha256": "187093b485027cbe2198fa4eda2955faea2a768d5e9c5f36924511d4821cd509",
+    "label": "AIRBORNE DROP",
+    "center": [
+      0.5,
+      0.08
+    ],
+    "source_pixels": [
+      960,
+      762
+    ],
+    "crop": [
+      0.302,
+      0.094,
+      0.887,
+      0.555
+    ],
+    "gamma": 1.04
+  },
+  {
+    "id": 25,
+    "title": "烟雾中的苏格兰步兵",
+    "original_title": "Men of 12 Platoon, 'B' Company, 6th Royal Scots Fusiliers advancing through mist and smoke at the start of Operation 'Epsom', Normandy, 26 June 1944 B5953",
+    "source": "https://commons.wikimedia.org/wiki/File:Men_of_12_Platoon,_'B'_Company,_6th_Royal_Scots_Fusiliers_advancing_through_mist_and_smoke_at_the_start_of_Operation_'Epsom',_Normandy,_26_June_1944_B5953.jpg",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/48/Men_of_12_Platoon,_'B'_Company,_6th_Royal_Scots_Fusiliers_advancing_through_mist_and_smoke_at_the_start_of_Operation_'Epsom',_Normandy,_26_June_1944_B5953.jpg/960px-Men_of_12_Platoon,_'B'_Company,_6th_Royal_Scots_Fusiliers_advancing_through_mist_and_smoke_at_the_start_of_Operation_'Epsom',_Normandy,_26_June_1944_B5953.jpg",
+    "author": "Maj. Stewart, No 5 Army Film & Photographic Unit",
+    "date": "1944-06-26",
+    "license": "Public Domain",
+    "rights": "英国陆军部公务摄影，帝国战争博物馆档号 B 5953。Commons 标明该照片的王室版权已届满，原片及其机械扫描件属公有领域。",
+    "license_url": "https://commons.wikimedia.org/wiki/File:Men_of_12_Platoon,_'B'_Company,_6th_Royal_Scots_Fusiliers_advancing_through_mist_and_smoke_at_the_start_of_Operation_'Epsom',_Normandy,_26_June_1944_B5953.jpg#Licensing",
+    "file": "25.jpg",
+    "sha256": "f453e75f0dd68e39b283a27c07938977739951f30dcf2ba7f405199dc0a67777",
+    "label": "SMOKE ADVANCE",
+    "center": [
+      0.77,
+      0.7
+    ],
+    "source_pixels": [
+      960,
+      591
+    ]
+  },
+  {
+    "id": 26,
+    "title": "莱茵河上的四十级浮桥",
+    "original_title": "The British Army in North-west Europe 1944-45 BU2480",
+    "source": "https://commons.wikimedia.org/wiki/File:The_British_Army_in_North-west_Europe_1944-45_BU2480.jpg",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5a/The_British_Army_in_North-west_Europe_1944-45_BU2480.jpg/500px-The_British_Army_in_North-west_Europe_1944-45_BU2480.jpg",
+    "author": "Sgt. Johnson, No 5 Army Film & Photographic Unit",
+    "date": "1945-03-25",
+    "license": "Public Domain",
+    "rights": "英国陆军部公务摄影，帝国战争博物馆档号 BU 2480。Commons 标明该照片的王室版权已届满，原片及其机械扫描件属公有领域。",
+    "license_url": "https://commons.wikimedia.org/wiki/File:The_British_Army_in_North-west_Europe_1944-45_BU2480.jpg#Licensing",
+    "file": "26.jpg",
+    "sha256": "7036b0e5dbc168d79e3f002136b65d2b826e01c446aec8534df11336e494ec78",
+    "label": "PONTOON BRIDGE",
+    "center": [
+      0.5,
+      0.5
+    ],
+    "source_pixels": [
+      500,
+      314
+    ]
+  },
+  {
+    "id": 27,
+    "title": "雪林中的步坦协同",
+    "original_title": "Tanks and Infantrymen on the way",
+    "source": "https://commons.wikimedia.org/wiki/File:Tanks_and_Infantrymen_on_the_way.jpg",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/de/Tanks_and_Infantrymen_on_the_way.jpg/500px-Tanks_and_Infantrymen_on_the_way.jpg",
+    "author": "U.S. Army, archived version by W.wolny",
+    "date": "1945-01-28",
+    "license": "Public Domain",
+    "rights": "美国陆军历史影像中的比利时雪地行军照，Commons 记录 W.wolny 后期处理并标注 PD-USGov-Military-Army，公有领域。",
+    "license_url": "https://commons.wikimedia.org/wiki/File:Tanks_and_Infantrymen_on_the_way.jpg",
+    "file": "27.jpg",
+    "sha256": "ea7946363ad7b6b54813ea6962ff67f90f56c97bb0ef61d8110f9cf8be2fc57b",
+    "label": "WINTER COLUMN",
+    "center": [
+      0.5,
+      0.87
+    ],
+    "source_pixels": [
+      500,
+      453
+    ]
+  },
+  {
+    "id": 28,
+    "title": "卡昂街区废墟清障",
+    "original_title": "Canadian bulldozer in Caen",
+    "source": "https://commons.wikimedia.org/wiki/File:Canadian_bulldozer_in_Caen.jpg",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d6/Canadian_bulldozer_in_Caen.jpg/960px-Canadian_bulldozer_in_Caen.jpg",
+    "author": "National Archives of Canada, photographer uncredited",
+    "date": "1944-07-10",
+    "license": "Public Domain",
+    "rights": "加拿大国家档案馆藏，Archives Normandie 1939–1945 编号 p000006，档案来源标注 libres de droits。Commons 同时标记加拿大公有领域和该档案库公有领域声明。",
+    "license_url": "https://commons.wikimedia.org/wiki/File:Canadian_bulldozer_in_Caen.jpg#Licensing",
+    "file": "28.jpg",
+    "sha256": "6fd059e34ad568bbbfff22d4ce7af9b0ef17710cc3e189c75f4e7d1f7ead4298",
+    "label": "RUBBLE CLEARANCE",
+    "center": [
+      0.5,
+      0.6
+    ],
+    "source_pixels": [
+      960,
+      1497
+    ]
+  },
+  {
+    "id": 29,
+    "title": "水面航行的皇后鱼号潜艇",
+    "original_title": "USS Queenfish (SS-393) underway, 29 April 1944 (80-G-233790).jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:USS_Queenfish_(SS-393)_underway,_29_April_1944_(80-G-233790).jpg",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/47/USS_Queenfish_(SS-393)_underway,_29_April_1944_(80-G-233790).jpg/960px-USS_Queenfish_(SS-393)_underway,_29_April_1944_(80-G-233790).jpg",
+    "author": "U.S. Navy, NHHC 80-G-233790",
+    "date": "1944-04-29",
+    "license": "Public Domain",
+    "rights": "美国海军飞艇拍摄的潜艇航行照片。美国联邦政府公务作品，Commons 标为 PD-USGov-Military-Navy。",
+    "license_url": "https://commons.wikimedia.org/wiki/File:USS_Queenfish_(SS-393)_underway,_29_April_1944_(80-G-233790).jpg#Licensing",
+    "file": "29.jpg",
+    "sha256": "93fb74573397fb899e563f7457c47f6cf269291e5bef06840025b18e98eca098",
+    "label": "SUBMARINE",
+    "center": [
+      0.5,
+      0.93
+    ],
+    "source_pixels": [
+      960,
+      749
+    ]
+  },
+  {
+    "id": 30,
+    "title": "大西洋护航船队",
+    "original_title": "Atlantic convoy underway c1942.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Atlantic_convoy_underway_c1942.jpg",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/1/16/Atlantic_convoy_underway_c1942.jpg/960px-Atlantic_convoy_underway_c1942.jpg",
+    "author": "U.S. Navy, Library of Congress fsa.8e01532",
+    "date": "约 1942 年",
+    "license": "Public Domain",
+    "rights": "美国国会图书馆收藏的美国海军公务照片。Commons 标为 PD-USGov-Military-Navy。",
+    "license_url": "https://commons.wikimedia.org/wiki/File:Atlantic_convoy_underway_c1942.jpg#Licensing",
+    "file": "30.jpg",
+    "sha256": "36d71f9c43d7b60570f71a1bfc12f51e15da3b16c01ce84f3d763b7d70f2346a",
+    "label": "ATLANTIC CONVOY",
+    "center": [
+      0.5,
+      0.94
+    ],
+    "source_pixels": [
+      960,
+      689
+    ],
+    "gamma": 1.06
+  },
+  {
+    "id": 31,
+    "title": "企业号甲板上准备起飞的舰载机",
+    "original_title": "SBDs of VB-6 taking off from USS Enterprise (CV-6) on 24 February 1942.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:SBDs_of_VB-6_taking_off_from_USS_Enterprise_(CV-6)_on_24_February_1942.jpg",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d3/SBDs_of_VB-6_taking_off_from_USS_Enterprise_(CV-6)_on_24_February_1942.jpg/960px-SBDs_of_VB-6_taking_off_from_USS_Enterprise_(CV-6)_on_24_February_1942.jpg",
+    "author": "U.S. Navy, NHHC 80-G-66037",
+    "date": "1942-02-24",
+    "license": "Public Domain",
+    "rights": "美国海军公务照片，Commons 标为 PD-USGov-Military-Navy。",
+    "license_url": "https://commons.wikimedia.org/wiki/File:SBDs_of_VB-6_taking_off_from_USS_Enterprise_(CV-6)_on_24_February_1942.jpg#Licensing",
+    "file": "31.jpg",
+    "sha256": "2b2533e45275092b506083cda914dacde561c92f2677cd53ea3fc37c097576cd",
+    "label": "FLIGHT DECK",
+    "center": [
+      0.5,
+      0.62
+    ],
+    "source_pixels": [
+      960,
+      761
+    ]
+  },
+  {
+    "id": 32,
+    "title": "沃思堡飞机总装线",
+    "original_title": "B-24 Liberator Consolidated-Vultee Plant, Fort Worth Texas.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:B-24_Liberator_Consolidated-Vultee_Plant,_Fort_Worth_Texas.jpg",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2d/B-24_Liberator_Consolidated-Vultee_Plant,_Fort_Worth_Texas.jpg/330px-B-24_Liberator_Consolidated-Vultee_Plant,_Fort_Worth_Texas.jpg",
+    "author": "U.S. Air Force Historical Research Agency, photographer unknown",
+    "date": "约 1943 年",
+    "license": "Public Domain",
+    "rights": "美国空军历史研究机构收录的官方影像。Commons 明示美国空军公务作品为公有领域，标记 PD-USGov-Military-Air Force。",
+    "license_url": "https://commons.wikimedia.org/wiki/File:B-24_Liberator_Consolidated-Vultee_Plant,_Fort_Worth_Texas.jpg#Licensing",
+    "file": "32.jpg",
+    "sha256": "3bf98a93139160a21f1cba8d23cb292a71e40777916b9dda38b5bdd32a1ab1d8",
+    "label": "ASSEMBLY LINE",
+    "center": [
+      0.5,
+      0.66
+    ],
+    "source_pixels": [
+      330,
+      255
+    ]
+  },
+  {
+    "id": 33,
+    "title": "铁路平板车上的谢尔曼坦克与乘员",
+    "original_title": "Troopers with a Sherman tank of the Ontario Regiment on a railway flatcar en route from Italy to Northwest Europe.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Troopers_with_a_Sherman_tank_of_the_Ontario_Regiment_on_a_railway_flatcar_en_route_from_Italy_to_Northwest_Europe.jpg",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/39/Troopers_with_a_Sherman_tank_of_the_Ontario_Regiment_on_a_railway_flatcar_en_route_from_Italy_to_Northwest_Europe.jpg/250px-Troopers_with_a_Sherman_tank_of_the_Ontario_Regiment_on_a_railway_flatcar_en_route_from_Italy_to_Northwest_Europe.jpg",
+    "author": "Daniel Guravich, Library and Archives Canada",
+    "date": "1945-03-24",
+    "license": "Public Domain",
+    "rights": "加拿大图书档案馆藏。Commons 许可栏注明加拿大王室版权已到期，作品在全球进入公有领域。",
+    "license_url": "https://commons.wikimedia.org/wiki/File:Troopers_with_a_Sherman_tank_of_the_Ontario_Regiment_on_a_railway_flatcar_en_route_from_Italy_to_Northwest_Europe.jpg#Licensing",
+    "file": "33.jpg",
+    "sha256": "3378095e0801361b8c1407ee3b9c078903b8fb76a0d31c74709a2247252eb133",
+    "label": "ARMOR BY RAIL",
+    "center": [
+      0.5,
+      0.32
+    ],
+    "source_pixels": [
+      250,
+      264
+    ]
+  },
+  {
+    "id": 34,
+    "title": "印度港口吊卸美军物资",
+    "original_title": "Unloading American supplies at a port in India.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Unloading_American_supplies_at_a_port_in_India.jpg",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/fd/Unloading_American_supplies_at_a_port_in_India.jpg/960px-Unloading_American_supplies_at_a_port_in_India.jpg",
+    "author": "U.S. Army, The War Against Japan, pp. 416–417",
+    "date": "约 1944 年",
+    "license": "Public Domain",
+    "rights": "美国陆军战史图册收录的公务照片。Commons 标为 PD-USGov-Military-Army。",
+    "license_url": "https://commons.wikimedia.org/wiki/File:Unloading_American_supplies_at_a_port_in_India.jpg#Licensing",
+    "file": "34.jpg",
+    "sha256": "52e82b5f282752a04c63ba70805bd651d634308b91b7404837da92f589fd246c",
+    "label": "DOCKSIDE CARGO",
+    "center": [
+      0.5,
+      0.5
+    ],
+    "source_pixels": [
+      960,
+      534
+    ]
+  },
+  {
+    "id": 35,
+    "title": "第 99 战斗机中队检修 P-40 发动机",
+    "original_title": "Tuskeegee repair engine P-40.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Tuskeegee_repair_engine_P-40.jpg",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6e/Tuskeegee_repair_engine_P-40.jpg/960px-Tuskeegee_repair_engine_P-40.jpg",
+    "author": "U.S. Army Air Forces, NARA 208-AA-49E-1-1",
+    "date": "约 1944 年 2 月",
+    "license": "Public Domain",
+    "rights": "美国国家档案馆藏美国陆军航空军公务照片。Commons 许可栏标注美国空军公务作品为公有领域。",
+    "license_url": "https://commons.wikimedia.org/wiki/File:Tuskeegee_repair_engine_P-40.jpg#fileinfotpl_perm",
+    "file": "35.jpg",
+    "sha256": "bf5bda72138cfc2c41e87af07f2010680963824bd540d4d68a668c5a724d1619",
+    "label": "ENGINE CREW",
+    "center": [
+      0.5,
+      0.43
+    ],
+    "source_pixels": [
+      960,
+      759
+    ]
+  },
+  {
+    "id": 36,
+    "title": "油船与驱逐舰海上补给",
+    "original_title": "USS Kaskaskia (AO-27) refueling USS Hart (DD-594) on 16 December 1944 (80-G-293946).jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:USS_Kaskaskia_(AO-27)_refueling_USS_Hart_(DD-594)_on_16_December_1944_(80-G-293946).jpg",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/46/USS_Kaskaskia_(AO-27)_refueling_USS_Hart_(DD-594)_on_16_December_1944_(80-G-293946).jpg/960px-USS_Kaskaskia_(AO-27)_refueling_USS_Hart_(DD-594)_on_16_December_1944_(80-G-293946).jpg",
+    "author": "U.S. Navy, NHHC 80-G-293946",
+    "date": "1944-12-16",
+    "license": "Public Domain",
+    "rights": "美国海军历史与遗产司令部收录的海上补给演练公务照片。Commons 标为 PD-USGov-Military-Navy。",
+    "license_url": "https://commons.wikimedia.org/wiki/File:USS_Kaskaskia_(AO-27)_refueling_USS_Hart_(DD-594)_on_16_December_1944_(80-G-293946).jpg#Licensing",
+    "file": "36.jpg",
+    "sha256": "f3b722cb23528b1537db14c704ed257cdf5d11d7353569aeffcc84761c9fdc5a",
+    "label": "AT-SEA REFUELING",
+    "center": [
+      0.5,
+      0.33
+    ],
+    "source_pixels": [
+      960,
+      659
+    ]
+  },
+  {
+    "id": 37,
+    "title": "诺曼底野战医院",
+    "original_title": "The British Army in the Normandy Campaign 1944 B9222.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:The_British_Army_in_the_Normandy_Campaign_1944_B9222.jpg",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/72/The_British_Army_in_the_Normandy_Campaign_1944_B9222.jpg/330px-The_British_Army_in_the_Normandy_Campaign_1944_B9222.jpg",
+    "author": "Capt. E. G. Malindine, No. 5 Army Film & Photographic Unit, IWM B 9222",
+    "date": "1944-08-15",
+    "license": "Public Domain",
+    "rights": "英国陆军第五摄影队公务照，帝国战争博物馆 B 9222。拍摄于 1957 年 6 月 1 日前，Commons 标为 PD-scan / PD-UKGov。",
+    "license_url": "https://commons.wikimedia.org/wiki/File:The_British_Army_in_the_Normandy_Campaign_1944_B9222.jpg#Licensing",
+    "file": "37.jpg",
+    "sha256": "895bbc6c46998651ce17f37c77e29446611f959dae3c6056ffc02d4b70c6392b",
+    "label": "FIELD HOSPITAL",
+    "center": [
+      0.5,
+      0.51
+    ],
+    "crop": [
+      0.009,
+      0.014,
+      0.991,
+      0.99
+    ],
+    "source_pixels": [
+      330,
+      225
+    ],
+    "gamma": 0.86
+  },
+  {
+    "id": 38,
+    "title": "塞班岛纳瓦霍密码通信兵",
+    "original_title": "Navajo Code Talkers.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Navajo_Code_Talkers.jpg",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8b/Navajo_Code_Talkers.jpg/330px-Navajo_Code_Talkers.jpg",
+    "author": "U.S. Navy, NARA 532526",
+    "date": "1944-06",
+    "license": "Public Domain",
+    "rights": "美国海军军务照片，Commons 明示 PD-USGov-Military-Navy，公有领域。",
+    "license_url": "https://commons.wikimedia.org/wiki/File:Navajo_Code_Talkers.jpg#Licensing",
+    "file": "38.jpg",
+    "sha256": "5f8b6a400a74e7c6d61b6c408e74b226f145b5f378c292efeb27d41051c2aaa1",
+    "label": "CODE TALKERS",
+    "center": [
+      0.5,
+      0.35
+    ],
+    "source_pixels": [
+      330,
+      238
+    ]
+  },
+  {
+    "id": 39,
+    "title": "硫黄岛前沿观察哨",
+    "original_title": "127-GW-304-112399 (25071629466).jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:127-GW-304-112399_(25071629466).jpg",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2e/127-GW-304-112399_%2825071629466%29.jpg/960px-127-GW-304-112399_%2825071629466%29.jpg",
+    "author": "U.S. Marine Corps, National Museum of the U.S. Navy, NARA 127-GW-304-112399",
+    "date": "1945-02-25",
+    "license": "Public Domain",
+    "rights": "美国海军陆战队公务照，由美国海军国家博物馆公开。Commons 标为公有领域，PD-USGov-Military-Navy。日期按档案描述中的拍摄日，非数字化时间。",
+    "license_url": "https://commons.wikimedia.org/wiki/File:127-GW-304-112399_(25071629466).jpg#Licensing",
+    "file": "39.jpg",
+    "sha256": "2438cb704817ed67042487869a7aef335a23b26274366a80dfcd562847442aa3",
+    "label": "OBSERVATION POST",
+    "center": [
+      0.5,
+      0.2
+    ],
+    "source_pixels": [
+      960,
+      710
+    ]
+  },
+  {
+    "id": 40,
+    "title": "机场气象站施放探空气球",
+    "original_title": "Weather-bureau4.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Weather-bureau4.jpg",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f4/Weather-bureau4.jpg/960px-Weather-bureau4.jpg",
+    "author": "Fred Driscoll, U.S. Office of War Information, Library of Congress fsa.8d40750",
+    "date": "1943-10",
+    "license": "Public Domain",
+    "rights": "美国国会图书馆 FSA/OWI 黑白摄影档案，联邦政府公务照。Commons 许可栏标为公有领域。",
+    "license_url": "https://commons.wikimedia.org/wiki/File:Weather-bureau4.jpg#Licensing",
+    "file": "40.jpg",
+    "sha256": "77a82a5de5cf7e6791d605f73727842d8f2b3729e82385311d0f107c1acd1932",
+    "label": "WEATHER BALLOON",
+    "center": [
+      0.5,
+      0.45
+    ],
+    "source_pixels": [
+      960,
+      624
+    ],
+    "gamma": 1.09
+  },
+  {
+    "id": 41,
+    "title": "中国战场航空燃油储备场",
+    "original_title": "China-fuel-dump.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:China-fuel-dump.jpg",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/b/be/China-fuel-dump.jpg/330px-China-fuel-dump.jpg",
+    "author": "USAAF, U.S. Air Force Historical Research Agency",
+    "date": "1944",
+    "license": "Public Domain",
+    "rights": "美国陆军航空队公务照片，来自美国空军历史研究局。Commons 标为 PD-USGov-Military-Air Force，公有领域。",
+    "license_url": "https://commons.wikimedia.org/wiki/File:China-fuel-dump.jpg#Licensing",
+    "file": "41.jpg",
+    "sha256": "7093eef1ba1faf48c37ab5d2abd82b47d857f8719cc8ccb8d0b7055b13bdd002",
+    "label": "AVIATION FUEL",
+    "center": [
+      0.5,
+      0.45
+    ],
+    "source_pixels": [
+      330,
+      223
+    ]
+  },
+  {
+    "id": 42,
+    "title": "多伦多一家人共读停战号外",
+    "original_title": "Family reads newspaper on Armistice Day.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Family_reads_newspaper_on_Armistice_Day.jpg",
+    "image": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/de/Family_reads_newspaper_on_Armistice_Day.jpg/960px-Family_reads_newspaper_on_Armistice_Day.jpg",
+    "author": "William James, City of Toronto Archives, Fonds 1244, Item 892",
+    "date": "1918-11-11",
+    "license": "Public Domain",
+    "rights": "多伦多市档案馆藏。Commons 标注作者于 1948 年去世，作品在来源国已进入公有领域，在美国也适用早期出版物公有领域标注。",
+    "license_url": "https://commons.wikimedia.org/wiki/File:Family_reads_newspaper_on_Armistice_Day.jpg#Licensing",
+    "file": "42.jpg",
+    "sha256": "8ae5e8c0d3fb2e7a17ccb0bf6faeed2ab3cbe9edc3da37357280b0d645af81f4",
+    "label": "ARMISTICE EXTRA",
+    "center": [
+      0.5,
+      0.38
+    ],
+    "source_pixels": [
+      960,
+      701
+    ]
+  },
+  {
+    "id": 43,
+    "title": "缅甸战场野战厨房",
+    "original_title": "The British Army in Burma 1944 SE1080.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:The_British_Army_in_Burma_1944_SE1080.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/3/31/The_British_Army_in_Burma_1944_SE1080.jpg",
+    "author": "No. 9 Army Film & Photographic Unit, IWM SE 1080",
+    "date": "1944",
+    "license": "Public Domain",
+    "rights": "英国陆军第九摄影队公务照，帝国战争博物馆 SE 1080。Commons 标为 PD-scan / PD-UKGov。年份取档案题名。",
+    "license_url": "https://commons.wikimedia.org/wiki/File:The_British_Army_in_Burma_1944_SE1080.jpg#Licensing",
+    "file": "43.jpg",
+    "sha256": "b54015ca8422be6ff405d9f84bedd7a07523132574195c6dcf3007405be93b2e",
+    "label": "FIELD KITCHEN",
+    "center": [
+      0.5,
+      0.05
+    ],
+    "source_pixels": [
+      800,
+      633
+    ],
+    "gamma": 1.18
+  },
+  {
+    "id": 44,
+    "title": "报社印刷车间装版",
+    "original_title": "Pressroom of the New York Times newspaper. 8d22713v.jpg",
+    "source": "https://commons.wikimedia.org/wiki/File:Pressroom_of_the_New_York_Times_newspaper._8d22713v.jpg",
+    "image": "https://upload.wikimedia.org/wikipedia/commons/e/ee/Pressroom_of_the_New_York_Times_newspaper._8d22713v.jpg",
+    "author": "Marjory Collins, U.S. Office of War Information, Library of Congress fsa.8d22713",
+    "date": "1942-09",
+    "license": "Public Domain",
+    "rights": "美国国会图书馆 FSA/OWI 黑白摄影档案，联邦政府公务照。Commons 明示公有领域。预裁去底片黑边及手写编号。",
+    "license_url": "https://commons.wikimedia.org/wiki/File:Pressroom_of_the_New_York_Times_newspaper._8d22713v.jpg#Licensing",
+    "file": "44.jpg",
+    "sha256": "b5843921d064218448d48bdf2d01e67f779a91ae9a2562c67d863afae4cf9bd9",
+    "label": "ROTARY PRESS",
+    "center": [
+      0.5,
+      0.27
+    ],
+    "crop": [
+      0.078,
+      0.05,
+      0.929,
+      0.922
+    ],
+    "source_pixels": [
+      1024,
+      1022
     ]
   }
 ]

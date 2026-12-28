@@ -360,6 +360,11 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
         var v=FRONT.get(id);
         if(v==null || v.core!=core || v.death>=0 || !core.getPersistentData().hasUUID("FrontSpawn")
                 || !v.token.equals(core.getPersistentData().getUUID("FrontSpawn")))return;
+        if(v.patrol){
+            v.death=l.getGameTime();
+            CampaignSavedData.get(l).setDirty();
+            return;
+        }
         if(v.drill){v.death=l.getGameTime();return;}
         var sd=CampaignSiegeData.get(l);
         v.death=sd.fronts.clock();
@@ -377,9 +382,20 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
         var v = FRONT.get(id);
         if (v != null && v.present(l)) return v.home ? 1 : -1;
         TestVehicle test = TESTS.get(id);
-        if (test != null && test.level() == l && test.live()) return -1;
+        if (test != null && test.level() == l && test.live())
+            return com.yourname.radaraddon.compat.taov.TaovAllyIff.isPlayerSideAi(l, id) ? 1 : -1;
         var tank = CampaignGroundTanks.byShip(id);
         return tank != null && !TaovAiBridge.pooled(id) ? -1 : 0;
+    }
+
+    /** The observer of a city patrol can change or disconnect. Its active lease belongs to the city. */
+    public static boolean patrol(ServerLevel l, long id) {
+        var v = FRONT.get(id);
+        if (v == null || !v.patrol || v.death >= 0 || !v.present(l)) return false;
+        var tag = v.core.getPersistentData();
+        return tag.hasUUID("FrontSpawn") && v.token.equals(tag.getUUID("FrontSpawn"))
+                && ExistingBlockEntities.get(l,v.core.getBlockPos()) == v.core
+                && VsPhysics.shipId(VsPhysics.shipAt(l,v.core.getBlockPos())) == id;
     }
 
     public static boolean frontAlly(ServerLevel l,long id){
@@ -391,29 +407,38 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
         return v!=null && !v.home && v.present(l);
     }
 
+    /** Retain the deployment identity even when the optional provider is absent.
+     * null means a known but invalid lease, empty means no campaign lease. */
+    public static String groundBinding(ServerLevel level, long id) {
+        if (ACTIVE.containsKey(id)) {
+            UUID token = campaignToken(level, id);
+            return token == null ? null : token.toString();
+        }
+        if (TESTS.containsKey(id) || CampaignGroundTanks.byShip(id) != null) return INDEX.campaignKey(level, id);
+        return "";
+    }
+
+    public static UUID groundOwner(ServerLevel level, long id) {
+        return INDEX.ownerOfShip(level, id);
+    }
+
+    /** Independent units use normal IFF. A broken support or front lease must never turn into one. */
     public static boolean ready(ServerLevel l,long id,GroundCoreBlockEntity core) {
-        return ready(l, id, core, false);
-    }
-
-    public static boolean independentAlly(Object ship) {
-        if (!(ship instanceof ServerShip hull)) return false;
-        var bb = AIBlockNetwork.getOrCreate(hull).getAttachedData().get(TaovAISpawningUtils.AI_INFO);
-        return bb != null && "radaraddon".equals(bb.namespace) && (bb.isFriendly || bb.hired)
-                && com.yourname.radaraddon.ai.ground.guards.GroundGuardRules.cannon(bb.name);
-    }
-
-    /** Only an independent allied gun tank can take the walker-only path. Keep all lease and build vetoes. */
-    public static boolean ready(ServerLevel l,long id,GroundCoreBlockEntity core,boolean walkersOnly) {
         var tag = core.getPersistentData();
         FriendlyTank t = ACTIVE.get(id);
         if(tag.hasUUID("FrontSpawn")){
             var v=FRONT.get(id);
             if(v==null || v.core!=core || !v.present(l) || !v.token.equals(tag.getUUID("FrontSpawn")))return false;
             var campaign=CampaignSavedData.get(l);
-            if(!v.drill && (!campaign.enabled || campaign.paused || !CampaignCitySiege.enabled(campaign)))return false;
+            if(!v.drill && (!campaign.enabled || campaign.paused || !v.patrol && !CampaignCitySiege.enabled(campaign)))return false;
             if(!v.service.canFire())return false;
             if(!v.home)return !tag.hasUUID("SupportOwner");
             if(t==null || !t.token.equals(v.token))return false;
+            if(v.patrol) {
+                if (!valid(t) || !ownsCore(t)) return false;
+                t.seen=l.getGameTime();
+                return !t.cease;
+            }
         }
         if (!tag.hasUUID("SupportOwner")) {
             if (t != null) return false;
@@ -421,14 +446,9 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
                 if (pending.build != null && GroundTankSpawner.shipId(pending.build)==id) return false;
             if (VsPhysics.loadedShipById(l,id) instanceof ServerShip hull) {
                 if(hull.getSlug()!=null && (hull.getSlug().startsWith("ai_front_") || hull.getSlug().startsWith("ai_lift_")))return false;
-                var bb = AIBlockNetwork.getOrCreate(hull).getAttachedData().get(TaovAISpawningUtils.AI_INFO);
-                if (bb != null && "radaraddon".equals(bb.namespace) && supported(bb.name)
-                        && (bb.isFriendly || bb.hired))
-                    return walkersOnly && !tag.contains("SupportOwner") && !tag.contains("SupportOrder")
-                            && !tag.contains("SupportHull") && !tag.contains("FrontSpawn")
-                            && com.yourname.radaraddon.ai.ground.guards.GroundGuardRules.cannon(bb.name);
             }
-            return true;
+            return !tag.contains("SupportOwner") && !tag.contains("SupportOrder")
+                    && !tag.contains("SupportHull") && !tag.contains("FrontSpawn");
         }
         if (tag.getLong("SupportHull") != id || !tag.hasUUID("SupportOrder")) return false;
         UUID owner = tag.getUUID("SupportOwner");
@@ -501,7 +521,7 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
             if(t.level!=l || t.build!=null || t.returning || t.ship<=0 || t.token==null)continue;
             var front=FRONT.get(t.ship);
             if(front!=null){
-                if(!front.home || front.drill || front.death>=0 || !front.present(l) || !t.token.equals(front.token))continue;
+                if(!front.home || front.drill || front.patrol || front.death>=0 || !front.present(l) || !t.token.equals(front.token))continue;
             }else if(!t.token.equals(campaignToken(l,t.ship)))continue;
             sink.accept(t);
         }
@@ -748,6 +768,11 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
     /** Current spawn identity for campaign NPCs. Never classify a hull just by its model or recycled ship id. */
     public static UUID campaignToken(ServerLevel level, long id) {
         FriendlyTank t = ACTIVE.get(id);
+        var front = FRONT.get(id);
+        if (front != null && front.patrol) {
+            return t != null && t.level == level && front.home && front.token.equals(t.token)
+                    && front.present(level) && valid(t) && ownsCore(t) ? t.token : null;
+        }
         if (t == null || t.level != level || t.build != null || level.getGameTime() < t.seen
                 || level.getGameTime()-t.seen > 5 || !valid(t) || !ownsCore(t)) return null;
         if (!(level.getPlayerByUUID(t.owner) instanceof ServerPlayer owner) || !owner.isAlive()
@@ -831,7 +856,11 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
     @Override public int collect(ServerLevel l,Vec3 center,double reach,GroundIfvTargetRef[] out) {
         int n = 0;
         for (FriendlyTank t : ACTIVE.values()) {
-            if (t.level != l || l.getGameTime()-t.seen > 5) continue;
+            if (t.level != l || l.getGameTime()-t.seen > 5 || patrol(l,t.ship)) continue;
+            var ship = VsPhysics.loadedShipById(l,t.ship);
+            var box = VsPhysics.worldBounds(ship);
+            if (ship == null || (box == null ? VsPhysics.worldPos(ship).distanceToSqr(center) > reach*reach
+                    : box.distanceToSqr(center) > reach*reach)) continue;
             if (n == out.length) return -1;
             out[n++] = GroundIfvTargetRef.ship(t.token.toString(),t.owner,t.ship);
         }

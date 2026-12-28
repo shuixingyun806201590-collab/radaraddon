@@ -187,7 +187,10 @@ public final class OperationView {
                 String s=cityLabel(t);
                 int l=font.width(s)/2,k=b+(r>40?(int)(r*.84):r)+6;
                 if(k+10>y+h) k=b-r-15;
-                g.fill(a-l-3,k-2,a+l+4,k+10,0xe312191e);
+                boolean legacy=id==target() && plan.getLong("site")==t.getLong("site") && !plan.getBoolean("bionicRoster");
+                boolean hunter=t.contains("site") && CityDefense.forSite(id,t.getLong("site"),legacy).has(CityCorps.BIONIC);
+                g.fill(a-l-(hunter?19:3),k-2,a+l+4,k+10,0xe312191e);
+                if (hunter) GuiShaderSafeMesh.blit(g,BionicBadge.ICON,a-l-17,k-3,14,14,0,0,1,1);
                 g.drawString(font,s,a-l,k,col,false);
             }
         }

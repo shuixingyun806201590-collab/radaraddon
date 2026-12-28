@@ -9,6 +9,7 @@ final class StalkerPath {
     private static final double SIDE_STEP = Math.PI / 8;
     double x, z;
     boolean wall, valid, align;
+    double roadX=Double.NaN,roadZ=Double.NaN;
     private double patrolX, patrolZ, lastX, lastZ;
     private int stuck;
     private boolean home;
@@ -56,8 +57,10 @@ final class StalkerPath {
             dx /= distance;
             dz /= distance;
         } else {
-            double homeX = patrolX - px, homeZ = patrolZ - pz, away = Math.hypot(homeX, homeZ);
-            boolean returnHome = away > 18 || wounded && away > 3;
+            boolean ordered=Double.isFinite(roadX+roadZ);
+            double homeX=(ordered?roadX:patrolX)-px, homeZ=(ordered?roadZ:patrolZ)-pz;
+            double away=Math.hypot(homeX,homeZ);
+            boolean returnHome = away > 18 || (wounded || ordered) && away > 3;
             dx = returnHome ? homeX / away : fx;
             dz = returnHome ? homeZ / away : fz;
         }

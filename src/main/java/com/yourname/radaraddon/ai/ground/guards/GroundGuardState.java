@@ -18,6 +18,7 @@ final class GroundGuardState {
     final GroundCoreBlockEntity core;
     final String model;
     final GroundGuardDevices devices;
+    final GroundGuardMotion motion;
     final GroundTacSight terrain;
     final GroundOpticalSight sight;
     final GroundIfvFireGate gate = new GroundIfvFireGate();
@@ -40,6 +41,7 @@ final class GroundGuardState {
 
     GroundGuardState(ServerLevel level, long shipId, GroundCoreBlockEntity core, String model, long now) {
         this.level = level; this.shipId = shipId; this.core = core; this.model = model; this.createdAt = now;
+        motion = new GroundGuardMotion(this);
         devices = new GroundGuardDevices(shipId, core);
         terrain = GroundTacSight.of(level);
         sight = terrain == null ? null : new GroundOpticalSight(level, terrain);
@@ -49,6 +51,7 @@ final class GroundGuardState {
     void clear(String why) { target = null; upper = false; gate.clear(); review.resetAim(); status = why; }
     void searchNow(long now, String why) { clear(why); scanChecked.clear(); nextScan = now; }
     void release(String why) {
+        motion.cancel();
         clear(why);
         if (gun != null) gun.release();
         devices.release(level, level.getGameTime());
@@ -57,7 +60,7 @@ final class GroundGuardState {
         return GroundGuardRules.hasAps(model) ? "攻击关闭，APS保持激活" : "攻击关闭";
     }
     String describe() {
-        return model.toUpperCase(java.util.Locale.ROOT) + " 船" + shipId + "；" + status + "；目标 "
+        return model.toUpperCase(java.util.Locale.ROOT) + " 船" + shipId + "；" + status + motion.describe() + "；目标 "
                 + (target == null ? "无" : target.key()) + (focus == null ? "" : "；反击船" + focus.shipId() + " 剩余" + Math.max(0, (focusUntil - lastTick + 19) / 20) + "秒")
                 + "；主武器已发 " + shots + "；副武器已发 " + devices.shots()
                 + (infantry == null ? "" : "；机枪跟踪 " + infantry.key())

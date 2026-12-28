@@ -72,6 +72,7 @@
 - [战役机身份与机场回收](lessons/2026-12-18-air-wing.md)
 - [防空失效后无飞机与工具枪卡顿](lessons/2026-12-18-air-tps.md)
 - [N-54 VMOD 转 TAOV 双蓝图与设备显示核验](lessons/2026-12-17-n54.md)
+- [地面敌我、战壕机动、殉爆回池和城市巡逻](lessons/2026-12-27-guard-patrol.md)
 - [守城刷车选址、队列占位与实体化复查](lessons/2026-12-17-siege-road.md)
 
 ## 地形、城市与运行故障
