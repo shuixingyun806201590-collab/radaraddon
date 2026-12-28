@@ -4,9 +4,9 @@
 
 ## 活跃任务
 
-- **guard-50 · [后勤登陆与对地升级](docs/ai/tasks/2026-12-29-shore.md)**　海猴 integrate-flow-1228 含 673ba731a77e 和 e5aa95ae22a4，桥头堡独立增援与道路采样复用通过离线检查。40 人交火 30 秒、后勤、对地和导弹记录见任务卡。等待光影五组复验再统一封装。
+- **guard-50 · [后勤登陆与对地升级](docs/ai/tasks/2026-12-29-shore.md)**　海猴 03:40:40 已覆盖 integrate-flow-1228@fcecd3c30a23 / DC34950D，含 673ba731a77e、e5aa95ae22a4、桥头堡与道路缓冲复用。前后 228/228，旧 B92C2FB4 已备。40 人交火、道路和九项专项见任务卡，桥头堡只做离线校验。专服另需同包。
 
-- **rivers · [光影深度](docs/ai/tasks/2026-12-28-pack-depth.md) 与 [体积暴雨](docs/ai/tasks/2026-12-29-rain-depth.md)**　海猴 integrate-atmos-depth-1228@12fbbc50e424 含 5040b91f2607，已登记。等待 guard-50 联编后接力五组串行验收，统一部署。
+- **rivers · [光影深度](docs/ai/tasks/2026-12-28-pack-depth.md) 与 [体积暴雨](docs/ai/tasks/2026-12-29-rain-depth.md)**　海猴 integrate-atmos-depth-1228@e5aa95ae22a4 五组 160 张通过本轮重点核验，已入 fcecd3c30a23。内置高空冷块直边、海面零星黑点、急速入雨细亮缝待跟进。
 
 - **rivers · [远景大气与四包兼容](docs/ai/tasks/2026-12-28-atmosphere.md)**　海猴 integrate-atmosphere-1228 沿 3305d19d7、a2d60db6d3ea，含奇观。18:42:13 已装 cda016664920 / B92C2FB4，前后 223/223，原 A8E74B3F 已备。TK-017 五组 75 图与旧 Photon 对照 15 图，双槽已空。未改配置，外部包需按[设置](docs/ai/SHADER-PACKS.md)关闭包内云。俯视海面接缝旧版同样可见，见卡。
 
