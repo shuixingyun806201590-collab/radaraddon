@@ -5,7 +5,8 @@ import org.joml.Quaternionf;
 import org.joml.Quaternionfc;
 import org.joml.Vector3f;
 
-/** Centre and half extents in blocks. Rotation maps blueprint axes to world axes. */
+/** Centre and half extents in blocks, velocity in blocks per tick (multiply by 20 for m/s).
+ * Rotation maps blueprint axes to world axes. */
 public final class FarContact {
     public final long id;
     public final String kind;
