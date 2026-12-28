@@ -251,13 +251,17 @@ public final class DhGroundMesh {
 			String m = DhGroundConfig.migrate();
 			if (!m.isEmpty()) RadarAddonMod.LOGGER.info("[DhGround] config brought up to its new defaults (client):{}", m);
 		}
-		boolean now = DhGroundConfig.mesh() && shaderPack() && !DhGroundConfig.meshWithShaders();
-		// (②B: not drawn after a pack now: its frame buffer and textures let go; Fable 11-24)
-		if (!(DhGroundConfig.mesh() && DhGroundConfig.meshWithShaders() && shaderPack()) || Minecraft.getInstance().level == null) DhGroundMeshAfterPack.release();
-		// (unified composite: its frame buffer, prime program and queries let go when not drawn: the mesh off, the composite off,
-		// a pack in use, no world or one without open ground (leaving, another dimension); each enter / leave counted, S1)
 		ClientLevel cl = Minecraft.getInstance().level;
-		if (!(DhGroundConfig.mesh() && DhGroundComposite.requested() && !shaderPack() && cl != null && groundWorld(cl))) DhGroundComposite.release();
+		boolean mesh = DhGroundConfig.mesh(), pack = mesh && shaderPack();
+		boolean now = pack && !DhGroundConfig.meshWithShaders();
+		// The pack and built-in clouds share WetGroundMap. Releasing an inactive
+		// pack each tick tears down the built-in renderer's live texture.
+		boolean afterPack = pack && !now && cl != null;
+		boolean composite = mesh && !pack && cl != null && groundWorld(cl) && DhGroundComposite.requested();
+		if (usingAfterPack && !afterPack) DhGroundMeshAfterPack.release();
+		if (usingComposite && !composite) DhGroundComposite.release();
+		usingAfterPack = afterPack;
+		usingComposite = composite;
 		if (now && !fellBack) {
 			fellBack = true;
 			forget();
@@ -269,7 +273,7 @@ public final class DhGroundMesh {
 		if (!now) fellBack = false;
 	}
 
-	private static boolean fellBack;
+	private static boolean fellBack, usingAfterPack, usingComposite;
 	/** Said when a shader pack keeps the mesh from being drawn (user 11-24). */
 	static final String PACK_NOTE = "[DhGround] FAR-MESH: a shader pack is on and the mesh is NOT drawn (meshWithShaders = off); Distant Horizons' boxes stand in. To draw it with the pack: set meshWithShaders = after in config/radaraddon-dhground.toml (光影开启，网格未画：meshWithShaders=off)";
 
@@ -2513,6 +2517,7 @@ public final class DhGroundMesh {
 	}
 
 	static void forget() {
+		usingAfterPack = usingComposite = false;
 		DhGroundProxies.reset();
 		DhGroundObjectClient.forget();
 		compFrame = dhFrame = dhReady = false;

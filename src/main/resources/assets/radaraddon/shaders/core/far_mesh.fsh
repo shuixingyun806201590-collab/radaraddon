@@ -657,13 +657,11 @@ void main() {
             bool packSurface = FarMode > 1.5 && FarObject < 0.5;
             if (!packSurface && owners.x != 0 && FarDhOwnershipRadius > 0.0
                     && dot(relXZ, relXZ) < FarDhOwnershipRadius * FarDhOwnershipRadius) {
-                // A submitted DH chunk can lose pixels to the near clip or the dither test.
-                // Only test depth in the overlap; keep world ownership elsewhere (runways).
-                if (proxy) discard; // never claim a matching DH column, even at an empty sky pixel
-                float overlap = 1.6 * FarVanillaSquare.x + 48.0;
-                if (FarPass < 0.5 || FarDh.y < 0.5 || dot(relXZ, relXZ) > overlap * overlap) discard;
+                // The atlas records submitted rectangles, not covered pixels.
+                // Test the matching depth texel even beyond the vanilla overlap.
+                if (proxy || FarPass < 0.5 || FarDh.y < 0.5) discard;
                 ivec2 depthSize = textureSize(DhDepth, 0);
-                ivec2 pixel = min(ivec2(gl_FragCoord.xy * FarDh.zw * vec2(depthSize)), depthSize - 1);
+                ivec2 pixel = clamp(ivec2(gl_FragCoord.xy * FarDh.zw * vec2(depthSize)), ivec2(0), depthSize - 1);
                 if (texelFetch(DhDepth, pixel, 0).r < 1.0) discard;
             }
             coarseSource = coarseSource || owners.w == 1;
