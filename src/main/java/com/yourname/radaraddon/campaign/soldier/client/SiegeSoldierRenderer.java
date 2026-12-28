@@ -134,6 +134,10 @@ public final class SiegeSoldierRenderer extends EntityRenderer<SoldierMob> {
 
     @Override
     protected boolean shouldShowName(SoldierMob soldier) {
+        if (soldier instanceof com.yourname.radaraddon.campaign.soldier.FriendlySoldier
+                && soldier.isCustomNameVisible() && soldier.hasCustomName()
+                && "前线友军".equals(soldier.getCustomName().getString())
+                && entityRenderDispatcher.distanceToSqr(soldier) <= 18*18) return true;
         if (soldier.hasCustomName())
             return entityRenderDispatcher.crosshairPickEntity == soldier
                 && entityRenderDispatcher.distanceToSqr(soldier) <= 32*32;

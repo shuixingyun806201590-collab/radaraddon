@@ -130,11 +130,13 @@ final class CampaignRoadNoise implements RoadTerrain {
     private int[] sampleColumn(int x, int z, int spacing) {
         if (spacing <= 0) return column(x, z);
         requireCurrent();
-        if (spacing >= 16 && !sparseColumnAllowed(x, z)) return column(x, z);
+        if (spacing >= 32 && !sparseColumnAllowed(x, z)) return column(x, z);
         try (TerrainWorldScope scope = terrain == null ? null : TerrainWorldSnapshot.bind(terrain)) {
             ensure();
             ContinentNativeColumns sampler;
-            if (spacing >= 16) {
+            // 16-block anchors overlap exact 8-block edge and profile probes in the same chunk.
+            // Keep their NoiseChunk warm. The independent 32-block corridor rarely returns.
+            if (spacing >= 32) {
                 if (sparseColumns == null) sparseColumns = ContinentNativeColumns.singleCell(settings.value(), random, height);
                 sampler = sparseColumns;
             } else {

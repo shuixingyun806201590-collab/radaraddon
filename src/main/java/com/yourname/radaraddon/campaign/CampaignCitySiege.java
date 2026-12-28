@@ -132,6 +132,7 @@ public final class CampaignCitySiege {
         java.util.Arrays.fill(REPLAN, null);
         java.util.Arrays.fill(REPLAN_ASKED, false);
         java.util.Arrays.fill(WANTED, 0L);
+        CampaignBridgehead.clear();
         java.util.Arrays.fill(CITY, null);
         java.util.Arrays.fill(LAST_P, null);
         java.util.Arrays.fill(LAST_E, null);
@@ -194,7 +195,7 @@ public final class CampaignCitySiege {
     /** Once a second (CampaignRuntime, after CampaignFront.tick). */
     public static void tick(ServerLevel l, CampaignSavedData d) {
         CityAirlift.tick(l,enabled(d));
-        if (!enabled(d)) return;
+        if (!enabled(d)) { CampaignBridgehead.clear(); return; }
         CampaignCityData cd = CampaignCityData.get(l);
         CampaignSiegeData sd = CampaignSiegeData.get(l);
         int slots = Math.min(MAX_SLOTS, cd.state.length);
@@ -286,6 +287,7 @@ public final class CampaignCitySiege {
             REPLAN[s] = null;
             REPLAN_ASKED[s] = false;
             WANTED[s] = 0;
+            CampaignBridgehead.end(s);
             CITY[s] = null;
             RadarAddonMod.LOGGER.info("[Siege] town {} gone (state {}): its siege is forgotten", s, st);
         }
@@ -518,6 +520,7 @@ public final class CampaignCitySiege {
         if (sec == null) return null;
         SiegeCity city = SiegeCity.of(slot, capital(cd, slot), sec, cd.x[slot], cd.z[slot], cd.seed[slot]);
         if (!city.unpack(saved)) RadarAddonMod.LOGGER.warn("[Siege] town {} saved siege does not fit its sectors; its sectors start fresh", slot);
+        else CampaignBridgehead.restored(slot,cd.seed[slot],city);
         CITY[slot] = city;
         if (!HOUSES.containsKey(slot)) {
             CityPlan plan = CampaignCityBuild.planOf(slot);
@@ -747,11 +750,13 @@ public final class CampaignCitySiege {
         LAST_P[slot] = tally.players;
         LAST_E[slot] = tally.enemies;
         if(sd.raid.defending(slot)){
+            CampaignBridgehead.end(slot);
             defenseStep(l,d,sd,slot,city,sec,tally,liveTanks);
             return;
         }
         boolean fighting=java.util.Arrays.stream(tally.players).sum()>0;
         city.step(tally.players,tally.enemies,fighting||!inTown.isEmpty(),fighting||!near.isEmpty(),1);
+        CampaignBridgehead.update(l,d,slot,city,sec,near);
         com.yourname.radaraddon.campaign.soldier.SiegeAtmosphere.observe(l,slot,city,sec,tally,contact);
         if(!city.won()&&board.active()==slot){
             board.carrier(l,cd,slot,true);
@@ -831,6 +836,7 @@ public final class CampaignCitySiege {
         sd.siege.remove(slot);
         sd.setDirty();
         HOUSES.remove(slot);
+        CampaignBridgehead.end(slot);
         CITY[slot] = null;
         TOWN.remove(slot);
         RECENT_IN.remove(slot);

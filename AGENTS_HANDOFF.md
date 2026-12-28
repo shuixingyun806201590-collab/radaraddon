@@ -4,7 +4,7 @@
 
 ## 活跃任务
 
-- **guard-50 · [后勤登陆与对地升级](docs/ai/tasks/2026-12-29-shore.md)**　海猴 integrate-flow-1228 快进至 5040b91f2607。四组同树分文件实现，主线负责统一验收和封装，玩家在线不占池，保留原 CH-53 飞控与运输。
+- **guard-50 · [后勤登陆与对地升级](docs/ai/tasks/2026-12-29-shore.md)**　海猴 integrate-flow-1228 含 673ba731a77e 和 e5aa95ae22a4，桥头堡独立增援与道路采样复用通过离线检查。40 人交火 30 秒、后勤、对地和导弹记录见任务卡。等待光影五组复验再统一封装。
 
 - **rivers · [光影深度](docs/ai/tasks/2026-12-28-pack-depth.md) 与 [体积暴雨](docs/ai/tasks/2026-12-29-rain-depth.md)**　海猴 integrate-atmos-depth-1228@12fbbc50e424 含 5040b91f2607，已登记。等待 guard-50 联编后接力五组串行验收，统一部署。
 

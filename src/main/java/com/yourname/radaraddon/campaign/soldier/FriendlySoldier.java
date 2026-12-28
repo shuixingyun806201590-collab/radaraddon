@@ -262,7 +262,7 @@ public final class FriendlySoldier extends SoldierMob {
         UUID was = owner;
         owner = tag.hasUUID(OWNER) ? tag.getUUID(OWNER) : null;
         // an owner changed while in a level (/data merge): leave the old owner's register and squad, join the new one's
-        if (was != null && !java.util.Objects.equals(was, owner) && level() instanceof ServerLevel l && isAddedToWorld()) {
+        if (front == null && was != null && !java.util.Objects.equals(was, owner) && level() instanceof ServerLevel l && isAddedToWorld()) {
             UUID now = owner;
             owner = was;
             FriendGroup.leave(this);
@@ -296,7 +296,7 @@ public final class FriendlySoldier extends SoldierMob {
     public void onRemovedFromWorld() {
         if (logistics != null && level() instanceof ServerLevel l && getRemovalReason() == RemovalReason.UNLOADED_TO_CHUNK)
             com.yourname.radaraddon.campaign.RegionOrders.remoteGroups(l).logistics.unloaded(l, this);
-        if(postGroup!=null && level() instanceof ServerLevel l && getRemovalReason()==RemovalReason.UNLOADED_TO_CHUNK)
+        if(front==null && postGroup!=null && level() instanceof ServerLevel l && getRemovalReason()==RemovalReason.UNLOADED_TO_CHUNK)
             com.yourname.radaraddon.campaign.RegionOrders.remoteGroups(l).parkPost(l,this);
         super.onRemovedFromWorld();
         if(front!=null)return;
