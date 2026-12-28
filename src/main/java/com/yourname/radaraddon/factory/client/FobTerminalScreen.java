@@ -79,6 +79,10 @@ public final class FobTerminalScreen extends TerminalScreen {
         ui.bar(211,y+14,165,4,ratio,hue);
         ui.fill(211+165*trigger/100,y+12,1,8,PAPER);
     }
+    private String price(String key) {
+        int n=state.getInt(key);
+        return n>0?"补购 "+n+" 券":"补购";
+    }
     private void logistics() {
         ui.card(201,38,186,264,LINE);
         ui.label(211,49,165,"02    库存   /   SUPPLY",AQUA);
@@ -95,10 +99,10 @@ public final class FobTerminalScreen extends TerminalScreen {
         }
         ui.fill(211,173,165,1,LINE);
         ui.label(211,183,162,"运力   /   TRANSPORT",AQUA);
-        ui.label(211,205,101,"运输卡车  "+state.getInt("trucks"),PAPER);
-        ui.button(312,199,64,19,"补购卡车",GOLD,false,()->action("buy_truck","",1));
-        ui.label(211,231,101,"直升机  "+state.getInt("helis"),PAPER);
-        ui.button(312,225,64,19,"补购直升机",GOLD,false,()->action("buy_heli","",1));
+        ui.label(211,205,75,"卡车 "+state.getInt("trucks")+"  缺"+state.getInt("needTruck"),PAPER);
+        ui.button(288,199,88,19,price("truckPrice"),GOLD,false,()->action("buy_truck","",1));
+        ui.label(211,231,75,"直升机 "+state.getInt("helis")+"  缺"+state.getInt("needHeli"),PAPER);
+        ui.button(288,225,88,19,price("heliPrice"),GOLD,false,()->action("buy_heli","",1));
         boolean on=state.getBoolean("auto");
         ui.button(211,258,165,23,on?"■ 自动补充运输载具":"□ 自动补充运输载具",MINT,on,()->action("auto","",on?0:1));
     }
@@ -156,13 +160,18 @@ public final class FobTerminalScreen extends TerminalScreen {
         boolean busy=row.getBoolean("deployed");
         boolean can=!selected.isEmpty();
         boolean parked=can && row.getBoolean("home");
-        String status=busy?"已部署":parked?"驻留":row.getInt("remaining")>0?"整备 "+row.getInt("remaining")+"s":"在途";
+        boolean returning="RECALL".equals(row.getString("state"));
+        String status=returning?"归队中":busy?"已部署":parked?"驻留":row.getInt("remaining")>0?"整备 "+row.getInt("remaining")+"s":"在途";
         ui.label(405,116,175,"虚拟驻留池    /    "+pool.size(),BLUE);
         String title=can?(row.getBoolean("mercenary")?"雇佣 ":"")+unitName(row.getString("model"))+" · "+status:"暂无驻留单位";
         ui.button(405,130,177,18,title+"  ›",PAPER,false,can?()->unit=next("pool",selected):null);
-        ui.button(405,151,56,18,"派出",BLUE,false,parked?()->action("deploy",selected,1):null);
-        ui.button(465,151,56,18,"填线",BLUE,false,parked&&!row.getBoolean("mercenary")?()->action("fill",selected,1):null);
-        ui.button(525,151,57,18,"收回",MINT,false,can&&busy?()->action("recall",selected,1):null);
+        if(busy) {
+            ui.button(405,151,86,18,"返航补给",BLUE,false,returning?null:()->action("service",selected,1));
+            ui.button(495,151,87,18,"收回驻留",MINT,false,returning?null:()->action("recall",selected,1));
+        } else {
+            ui.button(405,151,86,18,"派出",BLUE,false,parked?()->action("deploy",selected,1):null);
+            ui.button(495,151,87,18,"划入填线池",BLUE,false,parked&&!row.getBoolean("mercenary")?()->action("fill",selected,1):null);
+        }
         var dest=find(state.getList("targets",10),target);
         target=dest.getString("id");
         final String to=target;
@@ -186,6 +195,11 @@ public final class FobTerminalScreen extends TerminalScreen {
     }
     @Override String draw(GuiGraphics g,float pt) {
         areas(); logistics(); garrison();
+        if(ui.over(405,151,177,18) && find(state.getList("pool",10),unit).getBoolean("deployed"))
+            return "返航补给将在整备后继续任务，收回驻留会让单位留在基地。";
+        if(ui.over(495,151,87,18)) return "填线后，该常规编制将转入就近已占领战区，退出驻留池与直接指挥。";
+        if(ui.over(405,65,177,41) && state.getBoolean("field"))
+            return "单击价格招募一项。载具和班组共用本基地的 8 小时冷却。";
         return "扳手 + Shift 滚轮切换区域   /   单击名称切换目标   /   Shift 加减 16   /   招募与补购消耗绿宝石券";
     }
 }

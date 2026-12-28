@@ -171,6 +171,10 @@ public final class FactoryOrdersCheck {
     }
 
     public static void main(String[] args) throws Exception {
+        check(FactoryOrders.fitting(64,64,64,63)==1,"one free in an existing stack");
+        check(FactoryOrders.fitting(64,1,64,0)==1,"unstackable");
+        check(FactoryOrders.fitting(5,64,64,64)==0,"full inventory");
+        check(FactoryOrders.fitting(8,64,16,14)==2,"container limit");
         legacy();
         pools();
         frozenPort();
