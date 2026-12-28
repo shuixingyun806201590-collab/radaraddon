@@ -17,7 +17,7 @@ final class Groundwork {
         if(age==1) {
             // Terrain decoration can still populate herds with doMobSpawning=false.
             // Keep animals away from the construction crew in this newly generated private set.
-            var yard=new net.minecraft.world.phys.AABB(center).inflate(142,20,142);
+            var yard=new net.minecraft.world.phys.AABB(center).inflate(Pickup.front?165:142,20,Pickup.front?165:142);
             var herd=level.getEntitiesOfClass(net.minecraft.world.entity.animal.Animal.class,yard,
                     a->!a.isPersistenceRequired() && !a.hasCustomName() && !a.isLeashed());
             for(var animal:herd)animal.discard();

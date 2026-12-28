@@ -13,6 +13,6 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class SkipSpareLimbs {
     @Inject(method="onStage",at=@At("HEAD"),cancellable=true)
     private static void film$spares(RenderLevelStageEvent event,CallbackInfo ci) {
-        if(V3.replay && !V3.pickup && V3.hold && DirectorClient.mainExportView())ci.cancel();
+        if(V3.replay && V3.hold && DirectorClient.mainExportView())ci.cancel();
     }
 }

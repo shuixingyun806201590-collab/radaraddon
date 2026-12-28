@@ -35,7 +35,8 @@ public final class V3 {
             && Files.isRegularFile(game.resolve("field92-isolated")) && Files.isRegularFile(game.resolve("v3-session"));
     private static final BlockPos center=new BlockPos(Integer.getInteger("v3.x",22976),70,Integer.getInteger("v3.z",6376));
     private static final BlockPos flank=center.offset(76,0,-30);
-    public static final boolean replay=enabled && Files.isRegularFile(game.resolve("play-v3m"));
+    public static final boolean repeat=enabled && Files.isRegularFile(game.resolve("play-pickup"));
+    public static final boolean replay=enabled && (repeat || Files.isRegularFile(game.resolve("play-v3m")));
     public static final boolean pickup=enabled && System.getProperty("pickup.kind")!=null;
     public static volatile boolean hold;
     private static int settling;
@@ -47,7 +48,21 @@ public final class V3 {
     private static volatile boolean closed;
     private static Path manifest;
     private static boolean textureChecked;
-    private static VarHandle active,sample;
+    private static volatile int residentTicks;
+    private static boolean resident(Minecraft mc,long id) {
+        if(id<=0)return false;
+        var ship=com.yourname.radaraddon.vs2.VsPhysics.clientShip(mc.level,id);
+        if(ship==null||ship.getShipAABB()==null)return false;
+        var box=ship.getShipAABB();
+        int x0=box.minX()>>4,x1=box.maxX()>>4,z0=box.minZ()>>4,z1=box.maxZ()>>4;
+        if(x1-x0>8 || z1-z0>8)throw new IllegalStateException("unexpected resident hull");
+        var active=ship.getActiveChunksSet();
+        if(active==null || active.getSize()==0)return false;
+        for(int x=x0;x<=x1;x++)for(int z=z0;z<=z1;z++)
+            if((id==Armor.s50 || active.contains(x,z)) && mc.level.getChunkSource().getChunkNow(x,z)==null)return false;
+        return true;
+    }
+    private static VarHandle active,sample,bodies,rig;
     private static final AtomicBoolean stopping=new AtomicBoolean();
 
     static synchronized void note(String text) {
@@ -152,6 +167,13 @@ public final class V3 {
                 int local=t-launch;
                 if(local>850 && start<0)throw new IllegalStateException("pickup not assembled");
                 roll=Pickup.tick(l,p,center,local,rec);
+                if(repeat && roll && residentTicks>=12 && (!Pickup.wide || Armor.n1000!=0)) {
+                    if(Armor.s50!=6 || (Pickup.wide && Armor.n1000!=7))
+                        throw new IllegalStateException("pickup ship order mismatch");
+                    closing=true;
+                    closure(l);
+                    report("resident models ready for sealed pickup");
+                }
                 if(rec>=DURATION || Pickup.complete(rec))finished=true;
                 return;
             }
@@ -228,6 +250,14 @@ public final class V3 {
                 textureChecked=true;report("sensor display texture paths verified");
             }
             if(!roll)return;
+            if(Pickup.front && job==0) {
+                if(!resident(mc,Armor.s50) || (Pickup.wide && !resident(mc,Armor.n1000))){
+                    residentTicks=0;
+                    return;
+                }
+                if(++residentTicks<12)return;
+                if(residentTicks==12)report("all pickup shipyard chunks resident for 12 ticks");
+            }
             if(replay && job==0) {
                 if(hold && settling==0)SingleAssembly.prepare();
                 if(!hold || ++settling<45)return;
@@ -237,15 +267,21 @@ public final class V3 {
                     return;
                 }
                 report("projection terrain resident 225/225, no extra forced tickets");
-                if(!sha(game.resolve("original.bin")).equals("1da01870d91c9ce8c09a63df94e8df13803b98dc3540d8e3c5439d2cd65ffbe2"))
-                    throw new IOException("native packet archive changed");
-                Continuity.restore(game.resolve("original.bin"));
+                if(!repeat) {
+                    if(!sha(game.resolve("original.bin")).equals("1da01870d91c9ce8c09a63df94e8df13803b98dc3540d8e3c5439d2cd65ffbe2"))
+                        throw new IOException("native packet archive changed");
+                    Continuity.restore(game.resolve("original.bin"));
+                } else report("replaying recorded actors, rig, sounds and native cues only");
                 job=2;
             }
             if(job==0){
                 Files.createDirectories(out);
                 active=bind(DirectorRecorder.class,"active");
                 sample=bind(active.varType(),"tick");
+                if(Pickup.front) {
+                    bodies=bind(active.varType(),"bodies");
+                    rig=bind(bodies.varType(),"rig");
+                }
                 start=age;rec=0;cmd("rec start v3");job=1;
             }
             if(job==1){
@@ -256,6 +292,10 @@ public final class V3 {
                     clock=n;
                     Continuity.recording=n;
                     note("CLOCK "+n+" "+mc.level.getGameTime());
+                    if(Pickup.front) {
+                        var frame=(com.yourname.radaraddon.director.NativeRig)rig.get(bodies.get(scene));
+                        if(frame!=null)note("RIG_CLOCK "+n+" "+frame.tick());
+                    }
                 }
                 if(finished||Files.exists(game.resolve("cut"))){
                     Continuity.recording=-1;
@@ -265,7 +305,7 @@ public final class V3 {
             }
             if(job==2 && closed && Files.isRegularFile(out.resolve("approved.txt"))){
                 List<String> lines=Files.readAllLines(out.resolve("approved.txt"));
-                if(lines.size()<6||!lines.get(0).equals("NATIVE_V3_PASS")||!lines.get(1).matches("take_[a-zA-Z0-9_]+_v3(_flight|_wing(_line)?)?"))
+                if(lines.size()<6||!lines.get(0).equals("NATIVE_V3_PASS")||!lines.get(1).matches("take_[a-zA-Z0-9_]+_v3(_flight|_grip|_wing(_line)?)?"))
                     throw new IllegalStateException("no verified take");
                 String id=lines.get(1);
                 if(!sha(out.resolve("takes/"+id+".json")).equals(lines.get(2))||!sha(game.resolve("field.tsv")).equals(lines.get(3))

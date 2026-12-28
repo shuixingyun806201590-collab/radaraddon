@@ -10,6 +10,7 @@ import java.util.UUID;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraftforge.event.entity.living.LivingDamageEvent;
 
 /** One native deployment. A claw animation or a gun kill alone never qualifies. */
@@ -31,6 +32,15 @@ final class ClawWitness {
             if(tail==null)return;
             slams=tail.mobSlams();
         }
+        if(!deployed && (rec==38||rec==64)) {
+            // Decoration can finish after the terrain survey. Keep the recorder's 24
+            // nearby slots free of stray farm animals only in this new production world.
+            var field=new net.minecraft.world.phys.AABB(place,place).inflate(173,60,204);
+            var herd=level.getEntitiesOfClass(net.minecraft.world.entity.animal.Animal.class,field,
+                a->!a.isPersistenceRequired() && !a.hasCustomName() && !a.isLeashed());
+            for(var animal:herd)animal.discard();
+            V3.note("CLAW_PREP wild animals removed="+herd.size());
+        }
         if(!deployed && rec>=66) {
             var ship=VsPhysics.loadedShipById(level,Armor.s50);
             Vec3 center=ship==null?null:VsPhysics.worldPos(ship);
@@ -45,7 +55,7 @@ final class ClawWitness {
         var id=tail.heldId();
         if(id!=null && !id.equals(victim) && level.getEntity(id) instanceof SiegeSoldier s) {
             victim=id;
-            String info="CLAW_HOLD tick="+level.getGameTime()+" victim="+id+" pos="+Armor.pos(s.position());
+            String info="CLAW_HOLD tick="+level.getGameTime()+" victim="+id+" pos="+Armor.pos(((LivingEntity)s).position());
             V3.note(info);V3.report(info);
         }
         if(tail.task()!=lastTask) {
@@ -54,7 +64,9 @@ final class ClawWitness {
         }
         if(victim!=null && level.getEntity(victim) instanceof SiegeSoldier s && tail.grip()!=null)
             V3.note("CLAW_TRACE tick="+level.getGameTime()+" victim="+victim+" tip="+Armor.pos(tail.grip())
-                +" pos="+Armor.pos(s.position())+" hp="+s.getHealth()+" held="+victim.equals(id));
+                +" yaw="+((LivingEntity)s).getYRot()+" pitch="+((LivingEntity)s).getXRot()
+                +" vel="+Armor.pos(((LivingEntity)s).getDeltaMovement().scale(20))
+                +" pos="+Armor.pos(((LivingEntity)s).position())+" hp="+((LivingEntity)s).getHealth()+" held="+victim.equals(id));
         if(tail.mobSlams()>slams) {
             slams=tail.mobSlams();
             if(victim!=null && damageTick==level.getGameTime()) {

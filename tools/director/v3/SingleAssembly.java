@@ -21,7 +21,7 @@ public final class SingleAssembly {
     private SingleAssembly() {}
 
     public static void prepare() {
-        if(!V3.replay || V3.pickup || !V3.hold)return;
+        if(!V3.replay || !V3.hold)return;
         V3.report("projection only: Flywheel "+Backend.getBackendType()+" -> OFF");
         if(Backend.getBackendType()!=BackendType.OFF && !ClientCommandHandler.runCommand("flywheel backend off"))
             throw new IllegalStateException("Flywheel backend command unavailable");
@@ -29,7 +29,7 @@ public final class SingleAssembly {
 
     @SubscribeEvent(priority=EventPriority.LOWEST)
     public static void frame(TickEvent.RenderTickEvent event) {
-        if(!V3.replay || V3.pickup || !V3.hold || event.phase!=TickEvent.Phase.START)return;
+        if(!V3.replay || !V3.hold || event.phase!=TickEvent.Phase.START)return;
         if(!DirectorClient.mainExportView()){active=false;return;}
         var level=Minecraft.getInstance().level;
         if(level==null)return;

@@ -62,6 +62,8 @@ def copyset(fixture):
             for file in directory.iterdir():
                 safe(file,fixture)
                 if file.is_dir():
+                    # Historical performance logs are not part of a new world.
+                    if file==fixture/'config'/'super_resolution'/'reports':continue
                     if part!='mods' and file.name.lower() not in ('saves','logs','crash-reports'):todo.append(file)
                     continue
                 if part=='mods' and (file.suffix.lower()!='.jar' or file.name.lower() in (GAME_JAR,'field92probe.jar','framebench.jar')

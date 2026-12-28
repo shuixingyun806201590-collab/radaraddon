@@ -25,7 +25,7 @@ import net.minecraft.world.phys.Vec3;
 final class Armor {
     private Armor() {}
     private static GroundTankBuild walker, heavy;
-    static long s50, n1000, n54;
+    static volatile long s50, n1000, n54;
     private static boolean started, supportRequested, heavyOrder, lightOrder;
     private static int heavyReady=-1, lightReady=-1, summonAttempt;
     private static long lastTarget=-1;
@@ -151,7 +151,7 @@ final class Armor {
     }
 
     /** Straight approach offered by GroundCommands.go when no route fits. The stock driver owns all track outputs. */
-    private static boolean drive(ServerLevel l,long id,double x,int z,double speed) {
+    static boolean drive(ServerLevel l,long id,double x,int z,double speed) {
         Object hull=VsPhysics.loadedShipById(l,id);
         Vec3 at=hull==null?null:VsPhysics.worldPos(hull);
         if(at==null || GroundPilots.pilot(id)==null)return false;

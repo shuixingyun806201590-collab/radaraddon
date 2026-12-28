@@ -30,9 +30,9 @@ def issue(root,take,proof,groups):
     tmp.write_text('\n'.join(sig)+'\n',encoding='utf8')
     tmp.rename(approval)
 
-def setup(game,release=SHIP):
+def setup(game,release=SHIP,*,read_only=False):
     root=game/'config/radaraddon/director'
-    require(not (root/'approved.txt').exists(),'already released')
+    require(read_only or not (root/'approved.txt').exists(),'already released')
     checks=(game/'checks.txt').read_text(encoding='utf8')
     require(' sealed ' in checks and '/director rec stop' in checks and ' FAIL ' not in checks,'unsealed')
     file,=(root/'takes').glob('take_*_v3.json')

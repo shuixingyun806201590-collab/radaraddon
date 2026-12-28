@@ -27,6 +27,7 @@ public final class Continuity {
     private static VarHandle key;
     private static EntityDataAccessor<Byte> kind,kit,pose,shot;
     private static int previous=-1,count,played,sampled,restored;
+    private static final Map<String,Double> shellTimes=new HashMap<>();
     private static final Map<Entity,Integer> lastStride=new WeakHashMap<>();
     private static int shells,spectacles,blasts,playedSpectacles,playedBlasts;
     private static boolean emitting;
@@ -122,8 +123,13 @@ public final class Continuity {
         if(entity instanceof rbasamoyai.createbigcannons.munitions.big_cannon.AbstractBigCannonProjectile big) {
             if(entity.getDeltaMovement().lengthSqr()>1e-6) {
                 big.setOrientation(entity.getDeltaMovement());
-                if(Pickup.front && ++shells<=512)V3.report("CBC_MODEL "+id+" source="+time+" pos="
-                    +Armor.pos(big.position())+" axis="+Armor.pos(big.getOrientation()));
+                // Repeated draws of one source frame while the PNG queue drains
+                // must not consume the entire proof budget before impact.
+                if(Pickup.front && shells<512 && !Objects.equals(shellTimes.put(id,time),time)) {
+                    shells++;
+                    V3.report("CBC_MODEL "+id+" source="+time+" pos="
+                    +Armor.pos(entity.position())+" axis="+Armor.pos(big.getOrientation()));
+                }
             }
             return;
         }
@@ -215,6 +221,8 @@ public final class Continuity {
     static void report(){V3.report("original packet deliveries="+played+" soldier samples="+sampled+" CBC tracer samples="+restored
             +" spectacle deliveries="+playedSpectacles+" warium deliveries="+playedBlasts);
         SingleParticles.report();
+        shells=0;
+        shellTimes.clear();
         previous=-1;
     }
 }

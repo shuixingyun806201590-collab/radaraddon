@@ -27,8 +27,8 @@ public final class Pickup {
     private static final boolean jump="jump".equals(kind),far="range".equals(kind)||"duel".equals(kind);
     private static final String model=far?"n1000":System.getProperty("pickup.tank","n90m");
     private static GroundTankBuild walker,tank;
-    private static int ready=-1,landed=-1,impact=-1,last=-1;
-    private static boolean locked,air;
+    private static int ready=-1,landed=-1,impact=-1,last=-1,advance=-200;
+    private static boolean locked,air,ordered;
     private static LivingEntity enemy;
     private static String phase="";
     private static Vec3 place;
@@ -41,8 +41,8 @@ public final class Pickup {
             if(!jump&&!far&&!claw)p.teleportTo(l,c.getX()+22.5,c.getY()+11,c.getZ()-.5,90,-65);
         }
         if(walker==null && t%10==0){
-            place=Armor.walkerSite(l,c.offset(0,0,front?(claw?3:-163):far?-54:jump?-12:2));
-            if(front && far && place!=null && Math.abs(place.z-c.getZ()+189)>10)
+            place=Armor.walkerSite(l,c.offset(0,0,front?(claw?3:-180):far?-54:jump?-12:2));
+            if(front && far && place!=null && Math.abs(place.z-c.getZ()+206)>10)
                 throw new IllegalStateException("No far pad in the verified corridor");
             if(place!=null)walker=GroundTankSpawner.ally(l,place,TaovFactionBridge.teamKey(p),"s50",0);
         }
@@ -82,7 +82,7 @@ public final class Pickup {
             }
         }
         if(!jump && !claw && tank==null && t-ready>=25 && (t-ready)%5==0){
-            int x=(int)Math.floor(place.x), z=far?(front?c.getZ()+188:c.getZ()+83):(int)Math.floor(place.z)+distance;
+            int x=(int)Math.floor(place.x), z=far?(front?c.getZ()+207:c.getZ()+83):(int)Math.floor(place.z)+distance;
             if(!far)x-=Integer.getInteger("pickup.side",7);
             int y=0;
             for(int dx=-8;dx<=8;dx+=2)for(int dz=-12;dz<=12;dz+=2)y=Math.max(y,(int)top(l,x+dx,z+dz));
@@ -114,6 +114,10 @@ public final class Pickup {
                 +" mass="+VsPhysics.inertiaMassOrNaN(host)+" s50="+VsPhysics.inertiaMassOrNaN(base);
             V3.note(identity);V3.report(identity);
         }
+        // Use the normal terrain driver, as in the original tank column. Stop at the
+        // firing line instead of pursuing at full throttle while the gun is traversing.
+        if(wide && Armor.n1000>0 && !ordered)
+            ordered=Armor.drive(l,Armor.n1000,Double.NaN,c.getZ()+187,2.4);
         if(rec>=0){
             last=rec;
             var body=VsPhysics.loadedShipById(l,Armor.s50);
@@ -127,6 +131,11 @@ public final class Pickup {
             Vec3 pos=body==null?null:VsPhysics.worldPos(body);
             Vec3 target=opponent==null?null:VsPhysics.worldPos(opponent);
             if(pos!=null) {
+                // When the walker patrol turns away, let the driver advance to the
+                // new firing line. Do not steer the turret or touch the AI's range.
+                if(wide && target!=null && rec>=400 && rec-advance>=100 && rec%10==0
+                        && target.z-pos.z>384 && Armor.drive(l,Armor.n1000,Double.NaN,
+                            (int)Math.floor(pos.z+377),2.4))advance=rec;
                 V3.note("LIVE "+l.getGameTime()+" "+phase+" "+Armor.pos(pos)+" "+Armor.pos(target)+" "+(target==null?0:pos.subtract(target).horizontalDistance()));
                 if(rec%100==0)V3.report("stage "+phase+" s50="+Armor.pos(pos)+" enemy="+Armor.pos(target));
                 if(opponent!=null && !far && rec%10==0 && StalkerCore.bound(Armor.s50)!=null)

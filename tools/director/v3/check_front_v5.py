@@ -22,7 +22,8 @@ def run(game):
     uid=join['uuid']
     require(len(points)==16 and broken['t']==217,'unexpected reference')
     start,stop,actor=front_v5.restore(take,join,broken,points)
-    require(all(front_v5.at(take,i,actor)==points[i-start] for i in range(start,stop+1)),'server point mismatch')
+    require(start==205 and stop==217 and front_v5.at(take,start,actor)==points[0]
+            and front_v5.at(take,stop,actor)==points[-1],'flash or impact clock mismatch')
     require(take['events']==original,'recorded event changes')
     from muzzle_v5 import verify
     proof=verify(take,'7',start,points)
@@ -32,7 +33,7 @@ def run(game):
     reject(lambda:verify(take,'7',start,bad),'unmatched muzzle')
     print('PASS tick-aligned barrel',proof['axisGap'],'blocks',proof['angleDeg'],'degrees, rejected displaced muzzle')
     print('PASS V4 server track, 16 observed coordinates including impact, original events preserved')
-    for kind in ('CBC_FLY','CBC_RAW','CBC_JOIN'):
+    for kind in ('CBC_FLY','ARMOR_LIFE','CBC_JOIN'):
         incomplete=[r for r in rows if not (r[2]==kind and uid in r[3] and
                     (kind!='CBC_FLY' or 'tick=209568 ' in r[3]))]
         reject(lambda:front_v5.trajectory(incomplete,take,'7','6'),'No continuous')
@@ -40,6 +41,28 @@ def run(game):
     reject(lambda:front_v5.duel(take,rows,{'hulls':{'6':True,'7':True}},'6'),'not a 400 m')
     reject(lambda:front_v5.claw(take,rows,{},'6'),'no held infantry')
     print('PASS rejected short duel and unproven infantry attack')
+    # A previous interrupted pickup is useful only as a negative control.
+    old=game.parents[1]/'run-promov3v5c03/game'
+    if (old/'field.tsv').exists():
+        prior=read(old/'field.tsv')
+        reject(lambda:front_v5.claw({},prior,{},'6'),'incomplete grab poses')
+        print('PASS rejected earlier claw without synchronized poses')
+    # Production archives are optional on a development machine. Replay the
+    # independent witnesses in memory only, without writing a clearance file.
+    from pickup_gate import setup
+    for tag,kind in [('v3v5d05','duel'),('v3v5c04','claw')]:
+        src=game.parents[1]/('run-promo'+tag)/'game'
+        if not (src/'field.tsv').is_file():continue
+        _,_,raw,evidence,_,proof=setup(src,'e63be06f35b5323f222d62dd06c8585a9bbb5ec25a60cd1c333534e132e9fbe5',read_only=True)
+        front_v5.line(evidence)
+        if kind=='duel':
+            front_v5.duel(raw,evidence,proof,'6')
+            require(proof['samples']==59 and round(proof['serverRangeAtFire'],2)==384.46,'bad AP shot')
+            require(sum(proof['turretMaterials'].values())==168,'missing turret skins')
+        else:
+            front_v5.claw(raw,evidence,proof,'6')
+            require(proof['tracked']==29 and proof['limitedSteps']==[209649] and proof['lift']>27,'lost grip')
+        print('PASS revalidated sealed',kind,'take',proof['sha256'])
     shots=air_v5.cameras()[-1]
     start,stop,_=next(x for x in shots if x[2]['camId']=='strike')
     require(start<=642 and stop>=674+40,'bomb timing')

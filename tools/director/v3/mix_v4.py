@@ -151,6 +151,17 @@ def preflight(edit):
                 stills.add(cut["start"] + pulse)
             else:
                 require("kickTick" not in row, f"Kick outside trim {cam}")
+        if "framing" in row:
+            framing = row["framing"]
+            require(isinstance(framing, list) and len(framing) == 7 and
+                    all(type(v) is int for v in framing), "Invalid framing data")
+            width, y, left, y2, right, begin, end = framing
+            height = width * 9 // 16
+            require(pulse is None and width % 32 == 0 and 800 <= width <= 1920 and
+                    0 <= min(y,y2) <= max(y,y2) <= 1080-height and
+                    0 <= min(left,right) <= max(left,right) <= 1920-width
+                    and 0 <= begin < end < length, f"Invalid framing {cam}")
+            cut["framing"] = framing
         cut.update(dir=str(folder), first=first, count=count, speed=count/length, sourceLuma=luma,
                    eventTicks=row.get("eventTicks", []),
                    kickFrame=pulse, **audio_info(folder, src, first, count),
@@ -191,6 +202,13 @@ def encode(common, work, cut, index):
     picture = (f"trim=end_frame={count},tpad=stop_mode=clone:stop=2,settb=1/90000,"
                f"setpts=round(N*3000*{length}/{count}),fps={FPS}:round=near,trim=end_frame={length}")
     k = cut["kickFrame"]
+    if "framing" in cut:
+        width, y, left, y2, right, begin, end = cut["framing"]
+        fraction = f"clip((n-{begin})/{end-begin},0,1)"
+        x = f"{left}+({right-left})*(0.5-0.5*cos(PI*{fraction}))"
+        top = f"{y}+({y2-y})*(0.5-0.5*cos(PI*{fraction}))"
+        picture += (f",crop={width}:{width*9//16}:x='{x}':y='{top}':exact=1,"
+                    "scale=1920:1080:flags=lanczos")
     if k is not None:
         pulse = f"between(n,{k},{k+8})*(1-(n-{k})/9)"
         picture += (f",crop=1888:1062:x='16+5*{pulse}*cos(2.33*(n-{k}))':"
@@ -245,6 +263,9 @@ def check_cut(cut, decoded):
     # Verify the actual picture at the scheduled IN, independently of mux timestamps.
     i = cut["start"]
     with Image.open(Path(cut["dir"]) / f"{cut['first']:06d}.png") as source:
+        if "framing" in cut:
+            width, y, x, *_ = cut["framing"]
+            source = source.crop((x, y, x+width, y+width*9//16))
         if cut["kickFrame"] is not None:
             x, y = (21, 13) if cut["kickFrame"] == 0 else (16, 9)
             source = source.crop((x, y, x+1888, y+1062))

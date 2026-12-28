@@ -63,8 +63,8 @@ def ready(game, root, mode):
     return True
 
 
-def supervise(process, game, root, mode, sha):
-    if mode != "air":
+def supervise(process, game, root, mode, sha, repeat=False):
+    if mode != "air" and not repeat:
         while process.poll() is None:
             if ready(game, root, mode):
                 front_v5.approve(game, sha.lower())
@@ -81,7 +81,22 @@ def supervise(process, game, root, mode, sha):
     print("Completed", mode, export, flush=True)
 
 
-def run(mode, label, sha, duration=None):
+def replay_pickup(game,mode):
+    # Paired hashes refer to the raw capture and server log only. Never import a
+    # partial render or the result of a previous gate.
+    name,expected_take,expected_log={
+        'duel':('v3v5d05','317a2d1d6279b9c9cbe8c12e4784aa5094a572ba65cbc6ed8cb17b887193a838',
+                'e67a7583c1a5e4cb00a94ea71b720c50c1659f691e681a13abb4f1fa8641d69f'),
+        'claw':('v3v5c04','ff20a99b79197fbada62ab1b441aabb14d9988c9174b10f424006eb338ee773e',
+                'eccfb87fd362bc3553cb00b696181742d572250551b82032928adc2c400cc1da')
+    }[mode]
+    original=BASE/('run-promo'+name)/'game'
+    release='e63be06f35b5323f222d62dd06c8585a9bbb5ec25a60cd1c333534e132e9fbe5'
+    front_v5.approve(original,release,projection=(game,mode,expected_take,expected_log))
+
+
+def run(mode, label, sha, duration=None, repeat=False):
+    require(not repeat or (mode in ('duel','claw') and duration is None),'invalid projection')
     cmd = command(mode, label, sha, duration)
     out = BASE / ("run-promo" + label)
     require(not out.exists(), f"choose a new session ID, {out} exists")
@@ -96,10 +111,12 @@ def run(mode, label, sha, duration=None):
         # shoot_v3 owns deployment checks, isolated world creation and the Forge watchdog.
         # Air revalidates the archived recording and packet hashes in reproject.prepare.
         subprocess.run(cmd + ["--prepare"], check=True)
+        if repeat:
+            replay_pickup(game,mode)
         if mode == "air":
             require((root / "approved.txt").is_file(), "V3m projection was not approved")
         process = subprocess.Popen(cmd + ["--ready"], creationflags=subprocess.CREATE_NEW_PROCESS_GROUP)
-        supervise(process, game, root, mode, sha)
+        supervise(process, game, root, mode, sha, repeat)
     except (Exception, KeyboardInterrupt) as exc:
         marker = game / "v3-session"
         if marker.is_file() and marker.read_text(encoding="utf8") == "Field92" + label:
@@ -123,12 +140,13 @@ def main():
         action.add_argument("--release-sha256", required=True, help="full SHA-256 of the installed jar")
         if mode != "air":
             action.add_argument("--duration", type=int, help="recording limit in ticks")
+            action.add_argument("--replay-pickup", action="store_true", help="recheck and project the sealed V5 recording")
     args = parser.parse_args()
     if args.mode == "check":
         from check_front_v5 import run as check
         check(BASE / "run-promov3t/game")
     else:
-        run(args.mode, args.label, args.release_sha256, getattr(args, "duration", None))
+        run(args.mode, args.label, args.release_sha256, getattr(args,"duration",None),getattr(args,"replay_pickup",False))
 
 
 if __name__ == "__main__":

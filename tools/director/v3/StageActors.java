@@ -19,7 +19,7 @@ abstract class StageActors {
     @Inject(method="m_114384_",at=@At("HEAD"),cancellable=true)
     private void v3$hideDuplicate(Entity e,double x,double y,double z,float yaw,float tick,PoseStack p,
                                   MultiBufferSource b,int light,CallbackInfo ci) {
-        if(V3.replay && !V3.pickup && V3.hold && DirectorClient.mainExportView() && (e instanceof LivingEntity
+        if(V3.replay && V3.hold && DirectorClient.mainExportView() && (e instanceof LivingEntity
                 || e instanceof AbstractContraptionEntity || e instanceof Projectile))ci.cancel();
     }
 }

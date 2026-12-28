@@ -21,6 +21,10 @@ def game_processes():
     $all=Get-CimInstance Win32_Process -Filter "Name='java.exe' or Name='javaw.exe'"
     $builders=@($all | Where-Object {$_.CommandLine -match 'org[.]gradle[.](wrapper[.]GradleWrapperMain|launcher[.]daemon[.]bootstrap[.]GradleDaemon)\b'} | ForEach-Object {$_.ProcessId})
     foreach ($p in $all) {
+        # The standalone tread arithmetic check has neither a game nor a graphics context.
+        if ($p.CommandLine -match '\scom[.]yourname[.]radaraddon[.]vehicle[.]wheel[.]TrackLoopCacheProbe(?:\s|$)' -and
+            $p.CommandLine -notmatch 'forgeclient|bootstraplauncher|--gameDir|net[.]minecraft[.]client[.]main' -and
+            !(Get-Process -Id $p.ProcessId -ErrorAction SilentlyContinue).MainWindowTitle) { continue }
         if(!$p.CommandLine -or $p.CommandLine -match '\bforgeclient(?:userdev|dev)?\b|net\.minecraft\.client\.main\.Main\b|--gameDir|\.minecraft[\\/]versions[\\/]|bootstraplauncher\.BootstrapLauncher' -or
            (Get-Process -Id $p.ProcessId -ErrorAction SilentlyContinue).MainWindowTitle -match 'Minecraft|海猴' -or
            ($p.ProcessId -notin $builders -and $p.ParentProcessId -notin $builders)) { $p.ProcessId }
@@ -116,6 +120,10 @@ def main():
                         .replace('soundCategory_master:0.0','soundCategory_master:1.0')
                         .replace('maxFps:40','maxFps:45')+'bobView:false\nparticles:0\nmusicVolume:0.0\nsoundCategory_music:0.0\n')
         args=out/'run.args'
+        if a.pickup in ('duel','claw'):
+            # Leave system RAM for the client renderer, Forge and the PNG queue.
+            args.write_text(args.read_text().replace('-Xmx8200m','-Xmx4300m')
+                            .replace('ActiveProcessorCount=8','ActiveProcessorCount=6'))
         args.write_text(f'"-Dradaraddon.soldier.debug=true"\n"-Dv3.release={pinned}"\n"-Dv3.duration={a.duration}"\n"-Dv3.x={a.x}"\n"-Dv3.z={a.z}"\n'+args.read_text())
         if a.pickup:
             if a.project:raise ValueError("a pickup must be a new recording")
