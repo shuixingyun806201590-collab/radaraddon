@@ -20,11 +20,11 @@ final class DhGroundGlState {
 	int drawFbo, readFbo, program, vao, activeTexture, depthFunc, clipBits, blendSrcRgb, blendDstRgb, blendSrcAlpha, blendDstAlpha, blendEquationRgb, blendEquationAlpha;
 
 	double clearDepth;
-	final int[] viewport = new int[4];
+	private final java.nio.IntBuffer viewport = BufferUtils.createIntBuffer(4);
 	final int[] textures = new int[UNITS];
 	boolean blend, depthTest, cull, scissor, depthMask, rasterDiscard;
 	final boolean[] colourMask = new boolean[4];
-	final float[] clearColour = new float[4];
+	private final java.nio.FloatBuffer clearColour = BufferUtils.createFloatBuffer(4);
 	private final ByteBuffer mask = BufferUtils.createByteBuffer(16);
 
 	void save() {
@@ -93,12 +93,16 @@ final class DhGroundGlState {
 			RenderSystem.colorMask(colourMask[0], colourMask[1], colourMask[2], colourMask[3]);
 			GL11.glColorMask(colourMask[0], colourMask[1], colourMask[2], colourMask[3]);
 		}
-		GL11.glClearColor(clearColour[0], clearColour[1], clearColour[2], clearColour[3]);
+		GL11.glClearColor(clearColour.get(0), clearColour.get(1), clearColour.get(2), clearColour.get(3));
 		for (int c = 0; c < 8; c++) set(GL30.GL_CLIP_DISTANCE0 + c, (clipBits & 1 << c) != 0);
 		set(GL30.GL_RASTERIZER_DISCARD, rasterDiscard);
-		GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, drawFbo);
-		GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, readFbo);
-		GL11.glViewport(viewport[0], viewport[1], viewport[2], viewport[3]);
+		if (drawFbo == readFbo) {
+			GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, drawFbo);
+		} else {
+			GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, drawFbo);
+			GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, readFbo);
+		}
+		GL11.glViewport(viewport.get(0), viewport.get(1), viewport.get(2), viewport.get(3));
 	}
 
 	/**

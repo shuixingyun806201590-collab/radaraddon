@@ -140,27 +140,8 @@ public final class DhGroundMeshAfterPack {
 		}
 	}
 
-	// ---- Iris by reflection
-	private static Object api;
-	private static java.lang.reflect.Method shadow;
-	private static boolean apiTried;
-
 	static boolean shadowPass() {
-		if (!apiTried) {
-			apiTried = true;
-			try {
-				Class<?> c = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
-				api = c.getMethod("getInstance").invoke(null);
-				shadow = c.getMethod("isRenderingShadowPass");
-			} catch (Throwable t) {
-				shadow = null;
-			}
-		}
-		try {
-			return shadow != null && Boolean.TRUE.equals(shadow.invoke(api));
-		} catch (Throwable t) {
-			return false;
-		}
+		return com.yourname.radaraddon.client.ShaderPipelineCompat.shadowPass();
 	}
 
 	/** Iris's DH depth texture, or 0 with depthWay saying why not. */

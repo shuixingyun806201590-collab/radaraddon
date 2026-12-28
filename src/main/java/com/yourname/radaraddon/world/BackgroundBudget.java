@@ -15,8 +15,8 @@ public final class BackgroundBudget {
     private final AtomicLong left=new AtomicLong();
     private volatile int band;
     private volatile boolean reserve;
-    private long previous, before=-1, next, relax, logAt;
-    private int busy, rate;
+    private long previous, before=-1, next, relax, logAt, retryCounterAt;
+    private int busy, rate, squeezed;
     private boolean noCounter;
     private com.sun.management.ThreadMXBean counter;
 
@@ -25,7 +25,6 @@ public final class BackgroundBudget {
     public long remainingKiB() { return left.get()>>10; }
 
     private long allocated() {
-        if (noCounter) return -1;
         try {
             if (counter == null) counter=(com.sun.management.ThreadMXBean)ManagementFactory.getThreadMXBean();
             if (counter.isThreadAllocatedMemorySupported() && counter.isThreadAllocatedMemoryEnabled())
@@ -39,9 +38,13 @@ public final class BackgroundBudget {
 
     boolean sample(long now,int host,int timing,long used,long max) {
         if (OFF || (next!=0 && now-next<0)) return false;
-        long start=System.nanoTime();
-        long bytes=allocated();
-        if (System.nanoTime()-start>3_000_000L) noCounter=true;
+        long bytes = -1;
+        if (!noCounter && (retryCounterAt == 0 || now - retryCounterAt >= 0)) {
+            long start = System.nanoTime();
+            bytes = allocated();
+            // Cold initialization or a GC stall is not evidence of an unsupported counter.
+            retryCounterAt = System.nanoTime() - start > 3_000_000L ? now + 30_000_000_000L : 0;
+        }
         update(now,host,timing,used,max,bytes);
         if (logAt!=0 && now-logAt<0) return false;
         logAt=now+10_000_000_000L;
@@ -61,9 +64,16 @@ public final class BackgroundBudget {
         busy=Math.max(0,Math.min(6,busy+(burst||tight?1:-2)));
         int want=host>=2 && (timing>0 || tight || busy>=2) || busy>=3 && tight ? 2
                 : host>0 || busy>=2 || timing>=2 ? 1 : 0;
-        // Host 3 is the integrated server with critically low process/OS headroom.
-        // The client owns that signal's hysteresis. Do not react to a single slow frame.
-        reserve = host >= 3;
+        // The integrated host can exhaust a small heap even with ample Windows commit.
+        // Require four consecutive samples with <2s of headroom and corroborating load.
+        // Never change the client emergency signal, view distance or requested tile admission.
+        boolean holding = squeezed == 4;
+        // A sampling gap cannot trigger protection or prove recovery on its own.
+        boolean validRate = dt > 0 && dt <= 2 * PERIOD && rate > 0;
+        boolean tightHeap = host > 0 && timing > 0 && max > 0 && used >= max * (holding ? .92 : .95)
+                && (validRate ? free < rate * MB * (holding ? 3 : 2) : holding);
+        squeezed = tightHeap ? Math.min(4, squeezed + 1) : 0;
+        reserve = host >= 3 || squeezed == 4;
         if (reserve) want = 2;
         if (want>=band) {
             band=want;
@@ -73,7 +83,7 @@ public final class BackgroundBudget {
             if(dt<=2*PERIOD) band--;
             relax=now+3_000_000_000L;
         }
-        // Emergency 16, otherwise 48 or 160 MiB/s across all dimensions. No idle credit.
+        // Reserve 16, otherwise 48 or 160 MiB/s across all dimensions. No idle credit.
         left.set(reserve ? 8*MB : band==2 ? 24*MB : band==1 ? 80*MB : 0);
     }
 
@@ -99,8 +109,8 @@ public final class BackgroundBudget {
     }
     public void reset() {
         reserve=false;
-        band=busy=rate=0;
-        previous=next=relax=logAt=0; before=-1;
+        band=busy=rate=squeezed=0;
+        previous=next=relax=logAt=retryCounterAt=0; before=-1;
         left.set(0);
     }
 }
