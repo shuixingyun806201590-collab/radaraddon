@@ -233,9 +233,10 @@ public final class OpticalWeaponService {
     /** For AI nose launchers: validate their already acquired optical contract at the actual launch point. */
     public static boolean bindObservedAgm(Entity e, WeaponLaunchContext context) {
         if(e==null||!(e.level() instanceof ServerLevel level)||context==null||context.mode()!=WeaponSeekerMode.VISIBLE
+                && !(context.mode()==WeaponSeekerMode.LASER && e.getPersistentData().getBoolean("heli_laser"))
                 ||!validContext(level,context))return false;
         long skip=e.getPersistentData().getLong(com.yourname.radaraddon.BreadMissileVsSafety.NBT_LAUNCH_SHIP);
-        OpticalObservation observation=OpticalVisibilityService.observe(level,e.position(),context.target(),OpticalChannel.TV,skip);
+        OpticalObservation observation=OpticalVisibilityService.observe(level,e.position(),context.target(),context.mode()==WeaponSeekerMode.LASER?OpticalChannel.LASER:OpticalChannel.TV,skip);
         if(observation==null||observation.position()==null||!observation.visibility().clear()||observation.quality()<.1)return false;
         Vec3 delta=observation.position().subtract(e.position());
         if(delta.lengthSqr()>1e-10&&e.getLookAngle().normalize().dot(delta.normalize())<Math.cos(Math.toRadians(OpticalTuning.FLIGHT_CONE_DEGREES)))return false;

@@ -302,12 +302,10 @@ public final class GaSupport {
 		probe(p.targetId != 0, p.targetId == 0 ? "" : "船" + p.targetId, p.lastCmd == null ? "" : p.lastCmd.mode.label, pos);
 	}
 
-	/** 直升机 tick 前：盘旋中心、AGM / 空空弹补满。 */
+	/** 直升机 tick 前：仅维护盘旋中心与呼叫时限。 */
 	void beforeHeli(HeliPilot p, long now) {
 		setupTick(p.body == null ? null : p.body.pos, now);
 		p.memory.anchor = centre();
-		p.agm = p.kind == HeliPlanner.KIND_AGM ? HeliPilot.AGM_ROUNDS : 0;
-		p.aam = p.kind == HeliPlanner.KIND_AA ? HeliPilot.AAM_ROUNDS : 0;
 		callTimedOut(now);
 	}
 

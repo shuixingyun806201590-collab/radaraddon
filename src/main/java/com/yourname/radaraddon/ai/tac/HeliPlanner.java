@@ -38,9 +38,9 @@ public final class HeliPlanner {
 	static final double RUN_TRIGGER = 350, BIG_SPAN = 30, RUN_START = 1100, RUN_SPEED = 60, RUN_HEIGHT = 30, RUN_MIN_AGL = 30;
 	static final double BREAK_RANGE = 150, MISSED = 100 * DEG, MISS_RANGE = 500, RUN_SETTLE = 2, BREAK_CLIMB = 5, BREAK_AGL = 100, EGRESS_RANGE = 600, BREAK_MAX = 20;
 	static final double BREAK_FLARE_TIME = 3, BREAK_FLARE_GAP = 0.7, REATTACK = 90 * DEG;
-	static final double GUN_MIN = 60, GUN_HOVER = 600, GUN_RUN = 500, GUN_CONE = 2.5 * DEG;
+	static final double GUN_MIN = 60, GUN_HOVER = 600, GUN_RUN = 500, GUN_CONE = 7 * DEG;
 	static final double ROCKET_MIN = 150, ROCKET_HOVER = 600, ROCKET_RUN = 450, ROCKET_CONE = 4 * DEG, ROCKET_WALK = 4;
-	static final double AGM_STAND = 800, AGM_MIN = 700, AGM_MAX = 900, AGM_CONE = 10 * DEG, AGM_GAP = 6, MASK_AGL = 40, POP_MAX = 60, POP_CLIMB = 5,
+	static final double AGM_STAND = 800, AGM_MIN = 100, AGM_MAX = 900, AGM_CONE = 10 * DEG, AGM_GAP = 4, MASK_AGL = 40, POP_MAX = 60, POP_CLIMB = 5,
 			POP_TIME = 12, MASK_TIME = 8, MASK_SHIFT = 150, MASK_SPEED = 20;
 	static final double AIR_RANGE = 1200, AIR_AGL = 80, AAM_MIN = 85, AAM_MAX = 800, AAM_CONE = 18 * DEG, AAM_GAP = 4, GUN_AIR = 500;
 
@@ -143,7 +143,7 @@ public final class HeliPlanner {
 		HeliCommand c = new HeliCommand(HeliMode.AIR, new TacV(side.x, vHold(p, AIR_AGL), side.z), heading(to, p.yaw), "对空 " + Math.round(d) + " m");
 		c.pitch = elevation(to);
 		c.fireAam = p.aam > 0 && d >= AAM_MIN && d <= AAM_MAX && nose.angle(arel) < AAM_CONE && p.t - m.lastAam >= AAM_GAP;
-		if (c.fireAam) m.lastAam = p.t;
+		
 		c.fireGun = p.gun && d >= GUN_MIN && d <= GUN_AIR && nose.angle(lead.sub(p.pos)) < GUN_CONE;
 		c.gunAim = p.pos.add(nose.scale(d));
 		return c;
@@ -251,7 +251,7 @@ public final class HeliPlanner {
 		if (m.phase == HeliMode.TRANSIT && ds < ARRIVE) setPhase(m, HeliMode.POPUP, p.t);
 		if (m.phase == HeliMode.MASK && p.t - m.phaseSince >= MASK_TIME && ds < ARRIVE) setPhase(m, HeliMode.POPUP, p.t);
 		if (m.phase == HeliMode.POPUP) {
-			if (p.t - m.phaseSince > POP_TIME) startMask(p, m);
+			if (!p.los && p.t - m.phaseSince > POP_TIME) startMask(p, m);
 			else {
 				TacV hold = to.scale(HOLD_K);
 				if (hold.len() > HOLD_MAX) hold = hold.scale(HOLD_MAX / hold.len());
@@ -260,11 +260,6 @@ public final class HeliPlanner {
 						(p.los ? "跃升发射 " : "跃升找视线 ") + Math.round(r) + " m");
 				c.pitch = elevation(rel);
 				c.fireAgm = p.los && r >= AGM_MIN && r <= AGM_MAX && nose.angle(rel) < AGM_CONE && p.t - m.lastAgm >= AGM_GAP;
-				if (c.fireAgm) {
-					m.lastAgm = p.t;
-					m.popups++;
-					startMask(p, m);
-				}
 				return c;
 			}
 		}

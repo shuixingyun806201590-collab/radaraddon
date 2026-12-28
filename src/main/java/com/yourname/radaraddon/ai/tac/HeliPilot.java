@@ -22,17 +22,26 @@ import java.util.List;
  * One helicopter flown by the attack-helicopter AI (HA-1). TAOV's ai_flight is a fixed-wing law (user 10-25: the old helicopters were
  * "非常僵硬"), so the hull is held static and posed every tick from {@link HeliBody} (VS2ShipOps.teleportKinematic, KinematicShipVelocity:
  * what AcePilot does through a figure), TAOV muted as {@link TaovPilotOwner#PROGRAM} with its flight ticket kept (AiFarKeep). Senses
- * targets (GaSense / HeliSense, every SCAN_EVERY ticks), {@link HeliPlanner#plan}, steps the body, poses the hull, fires the virtual
- * weapons: the fixed gun down the nose (AiNoseGun, continuous), AGMs (HeliWeapons.agm, salvo of two SALVO_GAP ticks apart, AGM_ROUNDS),
- * short-range AAMs (TacWeapons.missile, AAM_ROUNDS refilled AAM_REFILL s after the last), pod rockets (GaWeapons.rocket), flares.
- * Back to physics (static off, the body's velocity handed over) when released: off the list, gone, rotors or ai_flight shot off
- * ({@link #dead}), server stop. Top-level class.
+ * targets independently of navigation. HeliStores owns physical racks and HeliCombat owns trigger state.
  */
 public final class HeliPilot {
-	static final int AGM_ROUNDS = 16, SALVO_GAP = 20, AAM_ROUNDS = 4, ROCKET_EVERY = 3, SCAN_EVERY = 10, LOS_EVERY = 5, LOG_KEEP = 24;
-	/** Resync the body from the hull when they drift this far apart (m: something else moved it); never closer than FLOOR_CLEAR m over the ground. */
-	static final double RESYNC = 24, FLOOR_CLEAR = 6, AAM_REFILL = 60, SECOND_MAX = 1000;
-
+    static final int SCAN_EVERY=10, LOG_KEEP=24;
+    static final double RESYNC=24, FLOOR_CLEAR=6;
+    final HeliStores stores=new HeliStores();
+    final HeliCombat combat=new HeliCombat();
+    final HeliMission mission=new HeliMission();
+    Vec3 location(){return vec(body.pos);}
+    Vec3 nose(){return vec(body.nose());}
+    public boolean supplyAt(ServerLevel l,com.yourname.radaraddon.radionet.AirSupportSortie s,java.util.UUID base){
+        return !transport() && base!=null && mission.start(l,this,s,base);
+    }
+    public boolean parked(){return mission.state==HeliMission.PARK;}
+    public boolean parkAt(Vec3 pad){
+        if(transport() || mission.state==HeliMission.SERVICE || pad==null || !Double.isFinite(pad.lengthSqr()))return false;
+        mission.focus=null;mission.state=HeliMission.PARK;mission.fly(pad,true,"驻留");return true;
+    }
+    public void returnTo(Vec3 at,boolean hold){mission.resume(at,hold);}
+    public boolean rebuilding(){return mission.state==HeliMission.SERVICE && mission.repair;}
 	final long shipId;
 	final int kind;
 	final HeliMemory memory = new HeliMemory();
@@ -40,13 +49,13 @@ public final class HeliPilot {
 	final ArrayDeque<String> log = new ArrayDeque<>();
 	HeliBody body;
 	int agm, aam;
-	double aamEmpty = -1;
+	
 	GaTarget target, air;
 	List<GaTarget> seen = List.of();
 	boolean los = true, dead, posed;
-	long salvoAt = -1, lastRocket = Long.MIN_VALUE / 4, ticks;
-	GaTarget salvoSecond;
-	int side = 1, rotors;
+	long ticks;
+	
+	int rotors;
 	double span = 12;
 	HeliCommand lastCmd;
 	TacPicture last;
@@ -84,8 +93,6 @@ public final class HeliPilot {
 	HeliPilot(long shipId, int kind) {
 		this.shipId = shipId;
 		this.kind = kind;
-		agm = kind == HeliPlanner.KIND_AGM ? AGM_ROUNDS : 0;
-		aam = kind == HeliPlanner.KIND_AA ? AAM_ROUNDS : 0;
 		gun.continuous(true);
 	}
 
@@ -116,32 +123,41 @@ public final class HeliPilot {
 		if (ticks % 5 == 1) AiFarKeep.touch(l, ship, shipId, TacSense.brainPos(ship)); // physics terrain ahead (AiFarKeep.terrain)
 		Vec3 own = vec(body.pos);
 		if(order!=null && order.until()<now)assign(null);
-		boolean assigned=order!=null && (support==null || support.canStrike());
-		if(assigned && body.pos.sub(order.destination(false)).flat().len()>48)onStation=false;
-		if(transport() || assigned && !onStation){
-			seen=List.of();air=null;target=null;
-		} else {
-		if (ticks % SCAN_EVERY == 1) {
-			seen = com.yourname.radaraddon.campaign.CampaignAiPilots.flies(shipId) ? HeliSense.campaign(l, shipId, own)
-					: support != null ? GaSupport.scan(l, ship, shipId, own, support) : GaSense.scan(l, ship, shipId, own);
-			air = kind == HeliPlanner.KIND_AA ? HeliSense.air(l, ship, shipId, own) : null;
-		} else if (air != null) air = GaSense.now(l, air, own);
-		pick(l, own);
-		}
-		if (target == null) los = true;
-		else if (ticks % LOS_EVERY == 0) los = GaSense.clear(l, own, target.pos);
-		if (kind == HeliPlanner.KIND_AA && aam == 0) {
-			if (aamEmpty < 0) aamEmpty = t;
-			else if (t - aamEmpty >= AAM_REFILL) {
-				aam = AAM_ROUNDS;
-				aamEmpty = -1;
-				note(l, "补满空空导弹");
-			}
-		}
-		HeliPicture p = picture(l, ship, t);
+		HeliOrder leg=order!=null && (support==null || support.canStrike())?order:null;
+        boolean assigned=leg!=null;
+        if(!transport()){
+            if(!stores.initialized && (ticks==1 || ticks%20==0))stores.scan(l,ship,shipId,kind);
+            if(ticks%20==0)stores.verify(shipId);
+            mission.tick(l,this,flight.arrived,now);
+            if(mission.leg!=null)leg=mission.leg;
+            if(mission.focus!=null)leg=null;
+            if(leg!=null && body.pos.sub(leg.destination(false)).flat().len()>48)onStation=false;
+            agm=stores.rounds(HeliPlanner.KIND_AGM)+stores.rounds(HeliPlanner.KIND_TV);
+            aam=stores.rounds(HeliPlanner.KIND_AA);
+            boolean travelling=leg!=null && !onStation && !flight.arrived;
+            boolean silent=mission.state!=HeliMission.STATION || mission.hold && travelling
+                    || support!=null && (support.returning() || support.setup);
+            if(!silent && ticks%SCAN_EVERY==1)seen=HeliContacts.scan(l,this,ship,own);
+            if(silent){target=null;air=null;}
+            else {
+                if(ticks%SCAN_EVERY==1 || mission.focus!=null && !mission.focus.same(target))
+                    target=HeliContacts.choose(l,this,own,travelling?leg:null);
+                target=HeliContacts.refresh(l,this,own,target);
+                los=HeliContacts.clear(l,own,target);
+                if(!los && mission.focus!=null){
+                    mission.standby(own);leg=mission.leg;target=null;
+                }
+                if(target!=null && travelling && leg!=null && (target.dist>900 ||
+                        TacSense.v(target.pos).sub(body.pos).flat().dot(leg.destination(false).sub(body.pos).flat().unit())< -35))target=null;
+                air=target!=null && HeliContacts.flying(l,target)?target:null;
+                if(ticks%SCAN_EVERY==1)span=HeliSense.span(l,target);
+            }
+        }else {seen=List.of();air=null;target=null;}
+        HeliPicture p = picture(l, ship, t);
 		HeliMode was = memory.mode;
 		HeliCommand c = HeliPlanner.plan(p, memory);
-		HeliOrder leg=assigned?order:null;
+		if(mission.focus!=null && target!=null && target.dist>(air!=null?700:agm>0?850:550))
+            leg=new HeliOrder(-120,TacSense.v(target.pos),"追击",0,1,0,Double.NaN,34,now);
 		if(support!=null && (support.returning() || transport()) && leg==null)
 			leg=new HeliOrder(support.returning()?-2:-3,support.centre(),support.returning()?"返航":"待命",0,1,0,Double.NaN,30,now);
 		if(leg==null && c.mode==HeliMode.PATROL && !transport()){
@@ -149,17 +165,14 @@ public final class HeliPilot {
 			leg=new HeliOrder(-5,orbit,"巡逻",0,1,0,Double.NaN,HeliPlanner.PATROL_SPEED,now);
 		}
 		boolean guided=leg!=null && c.mode!=HeliMode.EVADE &&
-			(!onStation || c.mode==HeliMode.PATROL || c.mode==HeliMode.FLOOR || c.mode==HeliMode.SEPARATE);
+			(mission.leg!=null || mission.focus!=null || !onStation || c.mode==HeliMode.PATROL || c.mode==HeliMode.FLOOR || c.mode==HeliMode.SEPARATE);
 		if(guided){
 			HeliSpace space=HeliSpace.of(l);
 			flight.update(leg,p,space,now,transport(),flight.planning(now,leg) && space.reserve(),traffic,c);
-			if(assigned && !transport() && flight.arrived)onStation=true;
+			if(!transport())onStation=flight.arrived;
 		}else if(guiding)flight=new HeliFlight();
 		guiding=guided;
-		if(!transport() && !guided){
-			aimGun(ship, c);
-			aimRockets(l, ship, c);
-		}
+		if(!transport())combat.aim(l,ship,this,c,guided && !flight.arrived);
 		if (c.mode != was) note(l, c.mode.label + "：" + c.why);
 		if(transport())body.step(c.vel,c.yaw,c.pitch,true);
 		else body.step(c.vel, c.yaw, c.pitch);
@@ -172,7 +185,7 @@ public final class HeliPilot {
 		Vec3 vel = vec(body.vel);
 		VS2ShipOps.teleportKinematic(l, ship, vec(body.pos), q, vel);
 		KinematicShipVelocity.put(shipId, vel);
-		if(!transport() && !guided)fire(l, ship, c, now);
+		if(!transport())combat.release(l,ship,this,c,now);
 		lastCmd = c;
 	}
 
@@ -190,7 +203,9 @@ public final class HeliPilot {
 			least = Math.min(least, at.y - TacSense.ground(l, at.x, at.z));
 		}
 		p.aglAhead = least;
-		p.kind = kind;
+		p.kind = transport()?kind:air!=null?HeliPlanner.KIND_AA:
+                target!=null && target.shipId>0 && agm>0?HeliPlanner.KIND_AGM:
+                stores.rounds(HeliPlanner.KIND_RK)>0?HeliPlanner.KIND_RK:HeliPlanner.KIND_GUN;
 		p.hasTarget = target != null;
 		if (target != null) {
 			p.tpos = TacSense.v(target.pos);
@@ -236,37 +251,6 @@ public final class HeliPilot {
 		return p;
 	}
 
-	/** Holds the target while it is still seen; rseji-rk takes the nearest player first ("玩家仇恨优先"), the others VS hulls only. */
-	private void pick(ServerLevel l, Vec3 own) {
-		GaTarget want = null;
-        if (com.yourname.radaraddon.campaign.CampaignAiPilots.flies(shipId)) {
-            for (GaTarget g : seen) {
-                if (want == null) want = g;
-                if (target != null && g.same(target)) { want = g; break; }
-            }
-            target = HeliSense.now(l, shipId, want, own);
-            span = HeliSense.span(l, target);
-            return;
-        }
-		boolean players = kind == HeliPlanner.KIND_RK;
-		for (GaTarget g : seen) if (players && g.shipId <= 0 && (want == null || g.dist < want.dist)) want = g;
-		if (want == null) {
-			for (GaTarget g : seen) {
-				if (g.shipId <= 0) continue;
-				if (target != null && g.same(target)) {
-					want = g;
-					break;
-				}
-				if (want == null) want = g;
-			}
-		}
-		if (want != null && !want.same(target)) {
-			note(l, "攻击目标 " + want.label() + "，" + Math.round(want.dist) + " m");
-			span = HeliSense.span(l, want);
-		}
-		target = GaSense.now(l, want, own);
-	}
-
     private static boolean overLand(ServerLevel level,GaTarget g){
         if(g.shipId<=0)return true;
         // VS also represents tanks. Check the surface below the contact without loading new chunks.
@@ -278,84 +262,10 @@ public final class HeliPilot {
         return y>=level.getMinBuildHeight() && chunk.getFluidState(at.atY(y)).isEmpty();
     }
 
-    /** The planner chooses a run; the real muzzle/ballistics choose the nose attitude and the firing cone. */
-    private void aimGun(Object ship, HeliCommand c) {
-        GaTarget g=c.mode==HeliMode.AIR?air:target;
-        if(c.gunAim==null||g==null)return;
-        if(c.mode!=HeliMode.AIR && !los){c.fireGun=false;return;}
-        Vec3 nose=vec(body.nose());
-        Vec3 d=GaWeapons.gunLay(ship,nose,g.pos,g.vel,Math.PI);
-        double range=g.pos.distanceTo(vec(body.pos));
-        double max=c.mode==HeliMode.AIR?HeliPlanner.GUN_AIR:c.mode==HeliMode.RUN?HeliPlanner.GUN_RUN:HeliPlanner.GUN_HOVER;
-        c.fireGun=d!=null&&range>=HeliPlanner.GUN_MIN&&range<=max&&nose.dot(d)>=Math.cos(HeliPlanner.GUN_CONE);
-        // The rocket variant must keep its rocket run's attitude; its cannon still obeys the real cone.
-        if(d!=null&&kind!=HeliPlanner.KIND_RK){c.yaw=Math.atan2(d.x,d.z);c.pitch=Math.atan2(d.y,Math.hypot(d.x,d.z));}
-    }
-
-	private void aimRockets(ServerLevel level, Object ship, HeliCommand c) {
-		if (kind != HeliPlanner.KIND_RK || c.rocketAim == null || target == null) return;
-		Vec3 nose = vec(body.nose());
-		Vec3 d = HeliWeapons.rocketLay(level,ship,vec(body.pos),nose,target,-side);
-		double r = target.pos.distanceTo(vec(body.pos));
-		c.fireRockets = d != null && r >= HeliPlanner.ROCKET_MIN
-				&& r <= (c.mode == HeliMode.RUN ? HeliPlanner.ROCKET_RUN : HeliPlanner.ROCKET_HOVER)
-				&& nose.dot(d) >= Math.cos(HeliPlanner.ROCKET_CONE);
-		if (d != null) { c.yaw = Math.atan2(d.x,d.z); c.pitch = Math.atan2(d.y,Math.hypot(d.x,d.z)); }
-	}
-
-	private void fire(ServerLevel l, Object ship, HeliCommand c, long now) {
-		Vec3 own = vec(body.pos), nose = vec(body.nose());
-		if (c.fireAgm && agm > 0 && target != null) {
-			GaTarget second = target;
-			for (GaTarget g : seen) {
-				if (g.shipId > 0 && !g.same(target) && g.dist <= SECOND_MAX) {
-					second = g;
-					break;
-				}
-			}
-			if (fireAgm(l, ship, target)) {
-				salvoSecond = second;
-				salvoAt = now + SALVO_GAP;
-			}
-		}
-		if (salvoAt >= 0 && now >= salvoAt) {
-			salvoAt = -1;
-			if (agm > 0) fireAgm(l, ship, HeliSense.now(l, shipId, salvoSecond, own));
-		}
-		if (c.fireAam && aam > 0 && air != null && TacWeapons.missile(l, ship, shipId, air.shipId, own, nose, air.pos, true)) {
-			aam--;
-			shotsAam++;
-			note(l, "发射空空导弹 → 船" + air.shipId + "，" + Math.round(air.dist) + " m，剩 " + aam);
-		}
-		if (c.fireRockets && c.rocketAim != null && now - lastRocket >= ROCKET_EVERY) {
-			side = -side;
-			if (HeliWeapons.rocket(l, ship, own, nose, target, side)) {
-				lastRocket = now;
-				rockets++;
-			}
-		}
-		GaTarget gunTarget = c.mode == HeliMode.AIR ? air : target;
-        Vec3 lay = c.fireGun && gunTarget != null ? GaWeapons.gunLay(ship, nose, gunTarget.pos, gunTarget.vel, HeliPlanner.GUN_CONE) : null;
-        gun.lay(lay);
-        if (c.fireGun && c.gunAim != null && lay != null) gunRounds += TacWeapons.gun(gun, l, ship, shipId, vec(c.gunAim));
-		else gun.rest();
-		if (c.flare) {
-			TacWeapons.flares(l, ship, shipId, own, nose);
-			flares++;
-		}
-	}
-
-	private boolean fireAgm(ServerLevel l, Object ship, GaTarget t) {
-		if (t == null || !HeliWeapons.agm(l, ship, shipId, t)) return false;
-		agm--;
-		shotsAgm++;
-		note(l, "发射 AGM → " + t.label() + "，" + Math.round(t.dist) + " m，剩 " + agm);
-		return true;
-	}
-
 	/** Back to physics: static off, the body's velocity handed over (a shot-off rotor falls), TAOV's lease released. */
 	void release(ServerLevel l, Object ship, String why) {
-		if(taxi!=null)taxi.close(l,this);
+		combat.reset(l);
+        if(taxi!=null)taxi.close(l,this);
 		if (ship != null) {
 			if (posed) {
 				VsPhysics.setStatic(ship, false);
@@ -392,7 +302,8 @@ public final class HeliPilot {
 			case LIFT -> "CH-53 运输";
 			case HeliPlanner.KIND_AGM -> "AGM 型";
 			case HeliPlanner.KIND_AA -> "防空型";
-			case HeliPlanner.KIND_RK -> "火箭型";
+			case HeliPlanner.KIND_TV -> "图像制导型";
+            case HeliPlanner.KIND_RK -> "火箭型";
 			default -> "机炮型";
 		};
 	}
@@ -405,7 +316,7 @@ public final class HeliPilot {
 				+ "，已通场 " + memory.passes + " 轮" + (kind == HeliPlanner.KIND_AGM ? "、跃升 " + memory.popups + " 次" : "") + "，旋翼 " + rotors);
 		out.add("  目标 " + (target == null ? "无" : target.label() + " " + Math.round(target.dist) + " m" + (los ? "" : "（视线被挡）"))
 				+ (air == null ? "" : "，空中目标 船" + air.shipId + " " + Math.round(air.dist) + " m")
-				+ (kind == HeliPlanner.KIND_AGM ? "，AGM " + agm + "/" + AGM_ROUNDS : "") + (kind == HeliPlanner.KIND_AA ? "，空空导弹 " + aam + "/" + AAM_ROUNDS : "")
+				+ (kind == HeliPlanner.KIND_AGM ? "，AGM " + agm : "") + (kind == HeliPlanner.KIND_AA ? "，空空导弹 " + aam : "")
 				+ "；累计 AGM " + shotsAgm + " 空空 " + shotsAam + " 火箭 " + rockets + " 炮弹 " + gunRounds + " 干扰 " + flares);
 		if (body != null) out.add("  速度 " + Math.round(body.vel.len()) + " m/s，航向 " + Math.round(Math.toDegrees(body.yaw)) + "°，俯仰 "
 				+ Math.round(Math.toDegrees(body.pitch)) + "°，横滚 " + Math.round(Math.toDegrees(body.roll)) + "°");

@@ -311,6 +311,10 @@ public class RadarAddonMod {
    public static final DeferredRegister<CreativeModeTab> CREATIVE_MODE_TABS = DeferredRegister.create(
       new ResourceLocation("minecraft", "creative_mode_tab"), "radaraddon"
    );
+   public static final RegistryObject<Block> HELI_SLOT = BLOCKS.register("weapon_hardpoint_placeholder",
+         com.yourname.radaraddon.ai.tac.HeliHardpointBlock::new);
+   public static final RegistryObject<Item> HELI_SLOT_ITEM = ITEMS.register("weapon_hardpoint_placeholder",
+         () -> new BlockItem(HELI_SLOT.get(), new Item.Properties()));
    public static final RegistryObject<Block> GUIDED_SHELL_BLOCK = BLOCKS.register(
       "guided_shell", () -> new GuidedShellBlock(Properties.of().mapColor(MapColor.COLOR_RED).strength(2.0F).sound(SoundType.METAL))
    );
