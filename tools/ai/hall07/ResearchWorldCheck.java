@@ -115,9 +115,9 @@ public final class ResearchWorldCheck {
         }
         for (int i=0;i<TechCatalog.MAX_LINES;i++) snap.lines.add(new TechSnapshot.LineView());
         boolean army=TechCatalog.isBuiltin("army_fob_base");
-        check(snap.nodes.size()==(army?47:44) && snap.recipes.size()==(army?381:359),"runtime catalogue");
+        check(snap.nodes.size()==(army?47:44) && snap.recipes.size()==(army?382:359),"runtime catalogue");
         check(snap.recipes.stream().filter(r->HeavyRecipes.category(r.id)==0).count()==(army?2:0), "raw material gates");
-        check(snap.recipes.stream().filter(r->HeavyRecipes.isUnit(r.id)).count()==(army?16:0), "unit gates");
+        check(snap.recipes.stream().filter(r->HeavyRecipes.isUnit(r.id)).count()==(army?17:0), "unit gates");
         check(TechCatalogSeed.retiredOrderCount("ind_rail")==6 && TechCatalogSeed.retiredOrderCount("eng_signal")==6
                 && "minecraft:observer".equals(TechCatalogSeed.retiredOrderOutput("ind_sensor")), "retired industry orders");
         int payload=wire(snap);
