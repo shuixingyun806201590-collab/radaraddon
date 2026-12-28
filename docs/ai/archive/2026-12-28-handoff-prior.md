@@ -18,3 +18,5 @@
 - **12-27 23:00 · [M18 烟雾](../tasks/2026-12-27-m18-rain.md)**　rivers 合包 555b3f45e56e / E63BE06F 已装，旧 F9A84C68 已备。TK-017 m18final02 四天气和水面 16 图、[日报](../tasks/2026-12-27-rear-daily.md) dispatch03、[四联装](../tasks/2026-12-27-quad-cbc.md) quadcbc01 通过。campaign 31、四联装需双端同版。
 
 **12-28 09:58 · 地面**　groundiff 安装 194ba37db6c1 / F9939EB5，含城市巡逻、T6、日报与性能 110。
+
+**12-28 11:06 · 海上 FOB 与电台**　guard-50 安装 6fb1e57da86a / 89C55696，旧 F9939EB5 已备。factory07-flow03、sea03 和 radio69-release1 验过，radionet 23。余项见任务卡。
