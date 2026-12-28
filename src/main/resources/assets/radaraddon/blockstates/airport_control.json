@@ -1,0 +1,1 @@
+{"variants":{"facing=north":{"model":"radaraddon:block/airport_control"},"facing=east":{"model":"radaraddon:block/airport_control","y":90},"facing=south":{"model":"radaraddon:block/airport_control","y":180},"facing=west":{"model":"radaraddon:block/airport_control","y":270}}}

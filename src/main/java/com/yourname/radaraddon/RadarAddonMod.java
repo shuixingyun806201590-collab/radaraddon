@@ -2516,6 +2516,8 @@ public class RadarAddonMod {
       com.yourname.radaraddon.quad.QuadRegistry.init();
       com.yourname.radaraddon.campaign.CampaignNetwork.init();
       IEventBus bus = FMLJavaModLoadingContext.get().getModEventBus();
+      com.yourname.radaraddon.factory.FactoryBlocks.register(bus);
+      com.yourname.radaraddon.factory.FactoryNetwork.init();
       com.yourname.radaraddon.fleet.FleetRegistry.register(bus);
       com.yourname.radaraddon.linecharge.LineChargeRegistry.register(bus);
       com.yourname.radaraddon.cannon.lance.LanceRegistry.register(bus); // LANCE-1 CBC light lance (own channel radaraddon:light_lance)

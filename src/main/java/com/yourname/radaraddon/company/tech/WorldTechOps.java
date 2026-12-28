@@ -152,7 +152,7 @@ public final class WorldTechOps {
             if(next.current>phase.current) broadcast(server,"§a全服研究进入阶段 "+next.title(next.current));
         }
         dirty |= pruneQuests(data, now);
-        dirty |= tickLines(data);
+        dirty |= FactoryOrders.tick(server,data);
         if (dirty) data.setDirty();
     }
 
@@ -217,69 +217,11 @@ public final class WorldTechOps {
     }
 
     public static String startLine(ServerPlayer player, String recipeId, int qty) {
-        WorldTechSavedData data = WorldTechSavedData.get(player.server);
-        TechCatalog.Recipe rec = TechCatalog.recipe(data, recipeId);
-        if (rec == null) return "§c没有这个配方";
-        if (!recipeUnlocked(data, recipeId)) return "§e全服还没研究完对应科技";
-        qty = Math.max(1, Math.min(TechCatalog.MAX_FACTORY_BATCH, qty));
-        List<WorldTechSavedData.LineState> lines = data.linesOf(player.getUUID());
-        WorldTechSavedData.LineState free = null;
-        int capacity=com.yourname.radaraddon.industry.ParkData.lines(player.serverLevel(),player.getUUID());
-        for (WorldTechSavedData.LineState line : lines.subList(0,Math.min(capacity,lines.size()))) {
-            if (!line.busy && line.outputReady <= 0) {
-                free = line;
-                break;
-            }
-        }
-        if (free == null) return capacity<TechCatalog.MAX_LINES ? "§e可用产线忙碌或有成品未取，扩建生产厂房可增加产线" : "§e三条产线都在忙或有成品未取";
-        if (!takeRecipe(player, rec, qty)) return "§e材料不够（×" + qty + "）";
-        free.recipeId = rec.id();
-        free.batchQty = qty;
-        int speedCost=capacity==1?2:1;
-        free.ticksLeft = rec.seconds() * 20 * qty * speedCost;
-        free.busy = true;
-        data.setDirty();
-        int sec = rec.seconds() * qty * speedCost;
-        int items = rec.outputCount() * qty;
-        return "§a产线开工：「" + rec.name() + "」×" + items + "  约 " + sec + " 秒";
+        return FactoryOrders.start(player,recipeId,qty,"",false);
     }
 
     public static String collect(ServerPlayer player) {
-        WorldTechSavedData data = WorldTechSavedData.get(player.server);
-        List<WorldTechSavedData.LineState> lines = data.linesOf(player.getUUID());
-        int got = 0;
-        for (WorldTechSavedData.LineState line : lines) {
-            if (line.outputReady <= 0) continue;
-            TechCatalog.Recipe rec = TechCatalog.recipe(data, line.recipeId);
-            // These pre-upgrade orders have already consumed materials. Their products are
-            // collectable once, but there is no recipe to start another batch.
-            String output = rec == null ? TechCatalogSeed.retiredOrderOutput(line.recipeId) : rec.outputId();
-            if (output == null) {
-                line.outputReady = 0;
-                line.batchQty = 0;
-                continue;
-            }
-            Item item = ForgeRegistries.ITEMS.getValue(new ResourceLocation(output));
-            if (item == null) {
-                line.outputReady = 0;
-                line.batchQty = 0;
-                continue;
-            }
-            int n = (rec == null ? 1 : rec.outputCount()) * line.outputReady;
-            int max = Math.max(1, item.getMaxStackSize());
-            int left = n;
-            while (left > 0) {
-                int k = Math.min(max, left);
-                player.getInventory().placeItemBackInInventory(new ItemStack(item, k));
-                left -= k;
-            }
-            got += n;
-            line.outputReady = 0;
-            line.batchQty = 0;
-            line.recipeId = "";
-        }
-        data.setDirty();
-        return got <= 0 ? "§e没有可取的成品" : "§a已取出成品 ×" + got;
+        return FactoryOrders.collect(player,-1,"");
     }
 
     public static String fundItems(ServerPlayer player, String nodeId) {
@@ -409,24 +351,6 @@ public final class WorldTechOps {
         return data.quests.removeIf(q -> q.done || (q.expiresAtMs > 0 && now > q.expiresAtMs + 60_000));
     }
 
-    private static boolean tickLines(WorldTechSavedData data) {
-        boolean dirty = false;
-        for (List<WorldTechSavedData.LineState> lines : data.lines.values()) {
-            for (WorldTechSavedData.LineState line : lines) {
-                if (!line.busy || line.ticksLeft <= 0) continue;
-                line.ticksLeft = Math.max(0, line.ticksLeft - 20);
-                if (line.ticksLeft <= 0) {
-                    line.busy = false;
-                    line.outputReady += Math.max(1, line.batchQty);
-                    dirty = true;
-                } else {
-                    dirty = true;
-                }
-            }
-        }
-        return dirty;
-    }
-
     private static int takeMatching(ServerPlayer player, List<TechCatalog.Cost> costs, int remain) {
         if (player == null || costs == null || remain <= 0) return 0;
         int took = 0;
@@ -449,32 +373,6 @@ public final class WorldTechOps {
             took += n - left;
         }
         return took;
-    }
-
-    private static boolean takeRecipe(ServerPlayer player, TechCatalog.Recipe rec, int qty) {
-        qty = Math.max(1, qty);
-        // 同一物品可能在配方里出现多行：先合并再校验/扣除，否则逐行校验会放过总量不足
-        Map<Item, Long> needs = new LinkedHashMap<>();
-        for (TechCatalog.Cost c : rec.inputs()) {
-            Item item = ForgeRegistries.ITEMS.getValue(new ResourceLocation(c.itemId()));
-            if (item == null) return false;
-            needs.merge(item, (long) Math.max(1, c.count()) * qty, Long::sum);
-        }
-        for (Map.Entry<Item, Long> e : needs.entrySet()) {
-            if (player.getInventory().countItem(e.getKey()) < e.getValue()) return false;
-        }
-        for (Map.Entry<Item, Long> e : needs.entrySet()) {
-            Item item = e.getKey();
-            long left = e.getValue();
-            for (int i = 0; i < player.getInventory().getContainerSize() && left > 0; i++) {
-                ItemStack st = player.getInventory().getItem(i);
-                if (st.isEmpty() || st.getItem() != item) continue;
-                int n = (int) Math.min(left, st.getCount());
-                st.shrink(n);
-                left -= n;
-            }
-        }
-        return true;
     }
 
     private static void broadcast(MinecraftServer server, String msg) {

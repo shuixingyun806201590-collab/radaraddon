@@ -22,16 +22,18 @@ public final class FactoryLink {
         String validate(ServerPlayer p,String base,String product,int count);
         /** Atomic, offline capable. Same ticket must succeed without duplicate credit. Return "" on success. */
         String credit(MinecraftServer server,UUID owner,String base,String product,int count,UUID ticket);
-        /** Empty outside own zone. {core:long,radius:int,airport:bool,areas:list of {type:int,a:long,b:long}} */
+        /** Empty outside own zone. {core:long,radius:int,worldX:double,worldZ:double,airport:bool,areas:list of {type:int,a:long,b:long}} */
         CompoundTag scope(ServerPlayer p);
         /** 0 pad, 1 depot, 2 repair, 3 camp, 4 runway. Check current mainhand, access, overlap and size. */
         String select(ServerPlayer p,BlockPos core,int type,BlockPos a,BlockPos b);
         /** Empty if denied. {id,name,core,areas as scope,road:bool,hp:int (percent),ammo,fuel,ammoMax,fuelMax,
          * threshold:int %,vehicle:string,infantry:string,vehiclePrice,infantryPrice,cd:seconds,auto:bool,
-         * pool:list of {id:string,name:string,count:int}, trucks:int,helis:int,sea:bool,airport:bool}. */
+         * pool:list of {id:string,name:string,model:string,count:int,home,deployed,mercenary,remaining},
+         * targets:list of {id,name,ready,sea},cargo:list of {id,name,count},trucks,helis,needTruck,needHeli,
+         * field:bool,active:bool,sea:bool,airport:bool}. */
         CompoundTag terminal(ServerPlayer p,BlockPos core);
         /** Revalidate every action. threshold(value), hire_vehicle, hire_infantry, auto(0/1), buy_truck, buy_heli,
-         * deploy(unit ID, count), recall(unit ID, count), fill(unit ID, count), transfer(target base ID, count). */
+         * deploy(unit ID, count), recall(unit ID, count), fill(unit ID, count), transfer("target UUID|cargo ID or unit UUID|mode", count). */
         String action(ServerPlayer p,BlockPos core,String op,String key,int value);
         /** {zones:[{x,z,radius,supply:0..100}],routes:[{points:int[] x,z pairs,air:bool,broken:bool}],
          * fobs:[{x,z,radius,supply,sea:bool,name}],losses:[{x,z}]}. */

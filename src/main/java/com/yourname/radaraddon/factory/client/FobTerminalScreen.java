@@ -1,0 +1,191 @@
+package com.yourname.radaraddon.factory.client;
+
+import com.yourname.radaraddon.factory.FactoryNetwork;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.util.Mth;
+import static com.yourname.radaraddon.factory.client.ConsoleCanvas.*;
+
+/** Commands always reference stable backend IDs, never the visual index of a row. */
+public final class FobTerminalScreen extends TerminalScreen {
+    private static final String[] AREAS={"直升机停机坪","物资仓","维修站","步兵营地","机场跑道"};
+    private static final int[] SIDE={15,9,12,11,15}, HEIGHT={8,5,6,5,8};
+    private static final String[] MODE={"auto","truck","heli","plane","walk"};
+    private static final String[] TRANSPORT={"自动","卡车","直升机","运输机","徒步"};
+    private int threshold=-1,mode,qty=1;
+    private String unit="",target="",cargo="";
+    private boolean transferUnit;
+    FobTerminalScreen(FactoryNetwork.Reply reply) { super(reply,"指挥终端","FOB    /    LOGISTICS"); }
+    private void action(String op,String key,int value) { send(op,key,value,false); }
+    private void slider(double x) { threshold=Mth.clamp((int)Math.round((ui.x(x)-211)*100/165),0,100); }
+    @Override public boolean mouseClicked(double x,double y,int b) {
+        if(state.getBoolean("field") && b==0 && ui.x(x)>=207 && ui.x(x)<=380 && ui.y(y)>=148 && ui.y(y)<165) {
+            slider(x); return true;
+        }
+        return super.mouseClicked(x,y,b);
+    }
+    @Override public boolean mouseDragged(double x,double y,int b,double dx,double dy) {
+        if(threshold<0) return false;
+        slider(x);return true;
+    }
+    @Override public boolean mouseReleased(double x,double y,int b) {
+        if(threshold<0) return false;
+        slider(x);action("threshold","",threshold); threshold=-1;return true;
+    }
+    private void areas() {
+        ui.card(9,38,184,264,LINE);
+        ui.label(19,49,161,"01    蓝图区   /   SITE",AQUA);
+        var areas=state.getList("areas",10);
+        boolean airport=!state.getBoolean("field");
+        for(int row=0;row<(airport?1:4);row++) {
+            int kind=airport?4:row,y=68+row*36;
+            String size=SIDE[kind]+"×"+SIDE[kind]+"×"+HEIGHT[kind];
+            boolean ok=false,found=false;
+            for(var value:areas) {
+                var t=(CompoundTag)value;
+                if(t.getInt("type")!=kind) continue;
+                var a=BlockPos.of(t.getLong("a"));
+                var b=BlockPos.of(t.getLong("b"));
+                int x=Math.abs(a.getX()-b.getX())+1,z=Math.abs(a.getZ()-b.getZ())+1,h=Math.abs(a.getY()-b.getY())+1;
+                size=x+"×"+z+"×"+h;
+                found=true;
+                ok=x>=SIDE[kind] && z>=SIDE[kind] && h>=HEIGHT[kind];
+            }
+            ui.fill(18,y,166,32,DARK);
+            ui.label(24,y+5,115,AREAS[kind],PAPER);
+            ui.label(24,y+18,107,(found?"实测 ":"至少 ")+size,MUTED);
+            ui.label(134,y+11,48,ok?"达标":found?"缺格":"未划区",ok?MINT:GOLD);
+        }
+        if(airport) {
+            ui.label(20,118,160,state.getBoolean("sea")?"航母  /  仅垂直起降与补给":"陆基  /  军营与机场配对",BLUE);
+            ui.label(20,160,160,state.getBoolean("ready")?"战略库在线":state.getString("reason"),state.getBoolean("ready")?MINT:GOLD);
+            ui.label(20,184,160,"工业建材    "+state.getInt("materials"),PAPER);
+            ui.label(20,139,160,"机械动力扳手右键两角划区",MUTED);
+        }
+        boolean road=state.getBoolean("road");
+        ui.label(20,221,156,road?"●   公路连通":"×   公路中断",road?MINT:RED);
+        int hp=state.getInt("hp");
+        ui.label(20,245,159,"核心耐久     "+hp+"%",hp<35?RED:PAPER);
+        ui.bar(20,262,159,4,hp*.01,hp<35?RED:MINT);
+        ui.label(20,278,159,hp<35?"低耐久  /  警惕殉爆":"核心状态正常",hp<35?RED:MUTED);
+    }
+    private void stock(String key,String title,int y,int trigger) {
+        int n=state.getInt(key),max=state.getInt(key+"Max");
+        double ratio=max>0?(double)n/max:0;
+        int hue=ratio*100<trigger?GOLD:MINT;
+        ui.label(211,y,165,title+"    "+n+" / "+max,PAPER);
+        ui.bar(211,y+14,165,4,ratio,hue);
+        ui.fill(211+165*trigger/100,y+12,1,8,PAPER);
+    }
+    private void logistics() {
+        ui.card(201,38,186,264,LINE);
+        ui.label(211,49,165,"02    库存   /   SUPPLY",AQUA);
+        int value=threshold>=0?threshold:state.getInt("threshold");
+        stock("ammo","弹药",69,value);
+        stock("fuel","燃料",99,value);
+        if(state.getBoolean("field")) {
+            ui.label(211,134,162,"自动补货阈值    "+value+"%",PAPER);
+            ui.bar(211,155,165,3,value*.01,BLUE);
+            ui.fill(209+165*value/100,151,5,11,BLUE);
+        } else {
+            ui.label(211,134,162,"运力缺口    卡车 "+state.getInt("needTruck")+"  直升机 "+state.getInt("needHeli"),GOLD);
+            ui.label(211,151,162,"在前线 FOB 调整补货阈值",MUTED);
+        }
+        ui.fill(211,173,165,1,LINE);
+        ui.label(211,183,162,"运力   /   TRANSPORT",AQUA);
+        ui.label(211,205,101,"运输卡车  "+state.getInt("trucks"),PAPER);
+        ui.button(312,199,64,19,"补购卡车",GOLD,false,()->action("buy_truck","",1));
+        ui.label(211,231,101,"直升机  "+state.getInt("helis"),PAPER);
+        ui.button(312,225,64,19,"补购直升机",GOLD,false,()->action("buy_heli","",1));
+        boolean on=state.getBoolean("auto");
+        ui.button(211,258,165,23,on?"■ 自动补充运输载具":"□ 自动补充运输载具",MINT,on,()->action("auto","",on?0:1));
+    }
+    private void offer(String key,String op,int y,int cd) {
+        String name=state.getString(key);
+        int price=state.getInt(key+"Price");
+        boolean enabled=state.getBoolean("field") && state.getBoolean("active") && cd<=0 && !name.isBlank() && price>0;
+        ui.label(405,y+5,110,name.isBlank()?"暂无招募":unitName(name),PAPER);
+        ui.button(515,y,67,19,price<=0?"—":price+" 券",GOLD,false,enabled?()->action(op,"",1):null);
+    }
+    private static String unitName(String model) {
+        return switch(model) {
+            case "infantry" -> "步兵班组";
+            case "ifv8" -> "IFV8 步兵战车";
+            case "n54","n90m","n1000" -> model.toUpperCase(java.util.Locale.ROOT)+" 主战坦克";
+            case "z90m" -> "Z90M 装甲车";
+            case "truck" -> "运输卡车";
+            case "ch53" -> "CH-53 运输机";
+            case "rseji" -> "武装直升机";
+            case "attack" -> "对地攻击机";
+            case "fighter" -> "重型战斗机";
+            case "il76" -> "IL-76 运输机";
+            case "industrial_materials" -> "工业建材";
+            case "fuel_supply" -> "燃料补给";
+            default -> model;
+        };
+    }
+    private CompoundTag find(ListTag list,String id) {
+        for(var e:list) if(((CompoundTag)e).getString("id").equals(id)) return (CompoundTag)e;
+        return list.getCompound(0);
+    }
+    private String next(String key,String id) {
+        ListTag list=state.getList(key,10);
+        for(int i=0;i<list.size();i++) if(list.getCompound(i).getString("id").equals(id))
+            return list.getCompound((i+1)%list.size()).getString("id");
+        return list.getCompound(0).getString("id");
+    }
+    private void garrison() {
+        ui.card(395,38,196,264,LINE);
+        int cd=state.getInt("cd");
+        String time=cd>0?String.format("%d:%02d:%02d",cd/3600,cd/60%60,cd%60):"冷却 8h";
+        if(state.getBoolean("field")) {
+            ui.label(405,49,179,"03    明牌招募  /  "+time,AQUA);
+            offer("vehicle","hire_vehicle",65,cd);
+            offer("infantry","hire_infantry",87,cd);
+        } else {
+            ui.label(405,49,179,"03    战略库  /  RESERVES",AQUA);
+            ui.label(405,69,179,"雇佣兵可在前线 FOB 招募",MUTED);
+            ui.label(405,89,179,"调拨单位到前线后派出",PAPER);
+        }
+        var pool=state.getList("pool",10);
+        var row=find(pool,unit);
+        unit=row.getString("id");
+        final String selected=unit;
+        boolean busy=row.getBoolean("deployed");
+        boolean can=!selected.isEmpty();
+        boolean parked=can && row.getBoolean("home");
+        String status=busy?"已部署":parked?"驻留":row.getInt("remaining")>0?"整备 "+row.getInt("remaining")+"s":"在途";
+        ui.label(405,116,175,"虚拟驻留池    /    "+pool.size(),BLUE);
+        String title=can?(row.getBoolean("mercenary")?"雇佣 ":"")+unitName(row.getString("model"))+" · "+status:"暂无驻留单位";
+        ui.button(405,130,177,18,title+"  ›",PAPER,false,can?()->unit=next("pool",selected):null);
+        ui.button(405,151,56,18,"派出",BLUE,false,parked?()->action("deploy",selected,1):null);
+        ui.button(465,151,56,18,"填线",BLUE,false,parked&&!row.getBoolean("mercenary")?()->action("fill",selected,1):null);
+        ui.button(525,151,57,18,"收回",MINT,false,can&&busy?()->action("recall",selected,1):null);
+        var dest=find(state.getList("targets",10),target);
+        target=dest.getString("id");
+        final String to=target;
+        ui.label(405,180,176,"基地调拨   /   TRANSFER",AQUA);
+        ui.button(405,195,177,18,to.isEmpty()?"没有可选目的地":"→ "+dest.getString("name")+"  ›",dest.getBoolean("ready")?BLUE:GOLD,false,
+                to.isEmpty()?null:()->target=next("targets",to));
+        var stock=find(state.getList("cargo",10),cargo);
+        cargo=stock.getString("id");
+        final String goods=transferUnit?selected:cargo;
+        int limit=transferUnit?1:Math.max(1,stock.getInt("count"));
+        qty=Mth.clamp(qty,1,limit);
+        ui.button(405,216,48,18,transferUnit?"单位":"物资",MINT,transferUnit,()->{transferUnit=!transferUnit;qty=1;});
+        ui.button(457,216,125,18,transferUnit?row.getString("name"):stock.isEmpty()?"无可用物资":unitName(stock.getString("name"))+" ×"+limit+" ›",PAPER,false,
+                transferUnit?null:()->{cargo=next("cargo",goods);qty=1;});
+        ui.button(405,237,61,18,TRANSPORT[mode]+" ›",BLUE,false,()->mode=(mode+1)%MODE.length);
+        ui.button(470,237,23,18,"−",AQUA,false,()->qty=Math.max(1,qty-(hasShiftDown()?16:1)));
+        ui.label(498,242,55,"×"+qty,PAPER);
+        ui.button(557,237,25,18,"+",AQUA,false,()->qty=Math.min(limit,qty+(hasShiftDown()?16:1)));
+        boolean send=!to.isEmpty() && !goods.isEmpty() && (!transferUnit || parked) && dest.getBoolean("ready");
+        ui.button(405,264,177,23,"确认调拨",MINT,send,send?()->action("transfer",to+"|"+goods+"|"+MODE[mode],qty):null);
+    }
+    @Override String draw(GuiGraphics g,float pt) {
+        areas(); logistics(); garrison();
+        return "扳手 + Shift 滚轮切换区域   /   单击名称切换目标   /   Shift 加减 16   /   招募与补购消耗绿宝石券";
+    }
+}
