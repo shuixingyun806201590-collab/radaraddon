@@ -7,7 +7,7 @@
 - **后勤 · [FOB](docs/ai/tasks/2026-12-28-logistics.md)**　feature-logistics-1228 已推登记 4413f89813a2，含工厂、武直、观瞄、远景，14 组轻测通过。后勤牵头 TK-017，guard-50 统一部署。
 - **optics28 · [观瞄与跟飞](docs/ai/tasks/2026-12-28-optics.md)**　Codex，D:/CodexBuilds/radar-optics-1226，海猴 integrate-optics-20261228 基于 987fb6c5ef49，B/T、激光状态与远景弹效 cbfea7f58f3f，含武直 32d77645459d、飞行 9b01767567bb 和工厂 5248e596094e。激光联合测试已过，待隔离验图，交 guard-50 统包。
 
-- 海猴武直与 RTS · Codex 70a83 · integrate-heli-rts-1228 · D:/CodexBuilds/heli-rts1228 · [任务卡](docs/ai/tasks/2026-12-28-heli-rts.md) · 32d77645459d 已入 4413f89813a2，等待联验，不单独部署。
+- 海猴武直与 RTS · Codex 70a83 · integrate-heli-rts-1228 · D:/CodexBuilds/heli-rts1228 · [任务卡](docs/ai/tasks/2026-12-28-heli-rts.md) · 1a1ab8291654 已入 247b927e4448。按用户新要求将武直 UI 从 OperationScreen 移至 RadioCommandMap，统一封包。
 - **rivers · [v6 远景壳](docs/ai/tasks/2026-12-28-far-shell.md)**　海猴 feature-v6-shell-1228 基于 987fb6c5ef49。负责 §5.3、§5.4 的作战载具损伤、目标和通用壳，独立 farshell 与 far_shell 通道。后勤另负责 §5.2，不部署。
 - **hall07 · [工厂](docs/ai/tasks/2026-12-28-factory07.md)**　海猴 integrate-factory-kh38-1228，基于首轮 94d41a637d0e，KH-38MT 与前线收货 a6dafbd7689d 已登记并入后勤 eac54012d。后勤 TK-017 二轮，guard-50 统包。
 

@@ -46,7 +46,7 @@ public final class HeliProbeUi {
         view.center(HeliProbe.ax,HeliProbe.az+(30+(bottom-36)*.5-clickY)/view.pxPerBlock);
         var state=heli.get(screen);
         if(!((java.util.Set<?>)selected.get(state)).contains(HeliProbe.sortie)){
-            if(frames%10==8)screen.mouseClicked(right*.5,clickY,0);
+            if(frames%10==8)((net.minecraft.client.gui.screens.Screen)screen).mouseClicked(right*.5,clickY,0);
             return;
         }
         var contacts=(net.minecraft.nbt.ListTag)foes.get(state);
@@ -55,7 +55,7 @@ public final class HeliProbeUi {
             if(!tag.hasUUID("mob") || !tag.getUUID("mob").equals(HeliProbe.target.getUUID()))continue;
             double x=right*.5+(tag.getDouble("x")-HeliProbe.ax)*view.pxPerBlock;
             double y=clickY+(tag.getDouble("z")-HeliProbe.az)*view.pxPerBlock;
-            HeliProbe.clicked=screen.mouseClicked(x,y,1);
+            HeliProbe.clicked=((net.minecraft.client.gui.screens.Screen)screen).mouseClicked(x,y,1);
             break;
         }
     }
