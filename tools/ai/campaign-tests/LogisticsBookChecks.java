@@ -98,7 +98,7 @@ public final class LogisticsBookChecks {
         carrier.ship = 987;
         carrier.airport = ORIGIN;
         carrier.zone[4] = zone(4);
-        for (var model : List.of("ch53", "rseji", "rseji-aa", "rseji-rk", "rseji-AGM", "rseji-tv"))
+        for (var model : List.of("ch53", "rseji", "rseji-aa", "rseji-rk", "rseji-AGM", "rseji-tv", "rseji-kh38"))
             check(book.room(carrier, model, 1), "VTOL " + model);
         for (var model : List.of("infantry", "n54", "ifv8", "truck", "fighter", "il76", "invalid"))
             check(!book.room(carrier, model, 1), "carrier exclusion " + model);

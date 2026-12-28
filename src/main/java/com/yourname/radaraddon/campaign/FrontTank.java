@@ -32,6 +32,8 @@ final class FrontTank {
     GroundTankBuild build;
     GroundCoreBlockEntity core;
     boolean fielded, lost, drill, patrol, roadStart;
+    private long settleUntil;
+    private boolean rejectedPad;
     FrontHull parked;
     final FrontService service=new FrontService();
     BlockPos goal,crossing,assembly,flankEnd;
@@ -115,10 +117,10 @@ final class FrontTank {
                 if(!patrol && wanted && assembly!=null)AmmoChunkLeases.request(l,token,new ChunkPos(assembly),LeasePurpose.OBSERVATION,3);
                 return false;
             }
-            assembly=null;
             id=GroundTankSpawner.shipId(build);
             built=GroundTankSpawner.ok(build);
             if(id<=0)return end(false);
+            if(!patrol) assembly=null;
         }
         if(core!=null && core.getPersistentData().getBoolean(GroundGuardCasualties.DEAD))return end(true);
         // Pool membership and VS names can precede the core data on world load.
@@ -165,6 +167,31 @@ final class FrontTank {
                     || !token.equals(tag.getUUID("FrontSpawn"))))return end(fielded);
             if(tag.hasUUID("SupportOwner") && (!home || !tag.hasUUID("SupportOrder")
                     || !token.equals(tag.getUUID("SupportOrder"))))return end(fielded);
+        }
+        // Only newly assembled tracked patrols are still provisional. A saved or
+        // already fielded vehicle must never be judged by its old launch point.
+        if (wanted && patrol && built && !fielded && assembly!=null && !restoring && c!=null
+                && !"s50".equals(model) && !rejectedPad) {
+            long now=l.getGameTime();
+            if (settleUntil==0) settleUntil=now+60;
+            if (now<settleUntil) return false;
+            var center=VsPhysics.worldPos(ship);
+            var pilot=GroundPilots.pilot(id);
+            var pose=pilot==null?null:pilot.lastState();
+            boolean displaced=!CampaignIntel.inWorld(center) || !Double.isFinite(center.y)
+                    || Math.hypot(center.x-assembly.getX()-.5,center.z-assembly.getZ()-.5)>2.5
+                    || center.y<assembly.getY()+2.35
+                    || pose!=null && (Math.abs(pose.roll())>.32 || Math.abs(pose.pitch())>.32);
+            if(displaced && !GroundGuardCombat.engaged(l,id) && (pilot==null || !pilot.hasDebugOrder())
+                    && !CityRoadPatrols.aboard(l,id)) {
+                rejectedPad=true;
+                com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[CityRoadPatrol] unstable landing ship={} pad={} center={}, retrying slot",id,assembly,center);
+            }
+            assembly=null;
+        }
+        if(rejectedPad) {
+            if (CityRoadPatrols.aboard(l,id)) return false;
+            wanted=false;
         }
         restoring=false;
         if(!built || c==null || !wanted || patrol && parked!=null || home && !team.equals(observerTeam)){
