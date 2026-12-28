@@ -101,6 +101,13 @@ public final class ShellChecks {
         var restored=ShellDamage.load(db.save(new net.minecraft.nbt.CompoundTag()));
         check(restored.read(123,45).equals(bits)&&bits.toByteArray().length==75,"saved");
         check(restored.read(123,46).isEmpty(),"different blueprint");
+        check(restored.contains(123)&&!restored.contains(124),"pending damage before blueprint load");
+        restored.read(123,45).clear();
+        check(restored.read(123,45).equals(bits),"failed restoration cannot clear durable holes");
+        restored.record(123,45,bits);
+        check(restored.read(123,45).equals(bits),"idempotent retry");
+        restored.retire(123);
+        check(!restored.contains(123),"retire");
         var small=Arrays.copyOf(keys,600);var paint=Arrays.copyOf(colors,600);
         long[] ns=new long[600];int sum=0;
         for(int i=-500;i<ns.length;i++){

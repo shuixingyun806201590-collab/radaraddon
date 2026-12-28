@@ -591,9 +591,15 @@ public final class CampaignGroundTanks {
 				continue;
 			}
 			u.shipId = sid;
-			u.representation = "LIVE";
 			u.gvTel = GroundTankSpawner.telYard(b) == null ? 0 : GroundTankSpawner.telYard(b).asLong();
-            CampaignFarShells.bind(l,u,u.gvTel);
+            if(!CampaignFarShells.bind(l,u,u.gvTel)){
+                // Retain the completed handle and gvBuild. No second spawn, no tactics before restoration.
+                rt.build=b;
+                u.shipId=0;
+                rt.why="等待船坞损伤格就绪";
+                continue;
+            }
+            u.representation = "LIVE";
 			u.gvBuild = 0;
 			u.hullBlocks = 100;
 			d.shipsChanged();
@@ -1011,6 +1017,10 @@ public final class CampaignGroundTanks {
 			u.gvTel = tel.asLong();
 			d.setDirty();
 		}
+        if(!CampaignFarShells.resume(l,u,u.gvTel)){
+            rt.why="等待原车损伤复核";
+            return;
+        }
 		createTac(l, u, rt, u.shipId, tel, GroundTankSpawner.blueprint(l, hullModel(u)));
 		RadarAddonMod.LOGGER.info("[GV-5] {} {} re-attached to ship {} (turret {})", hullModel(u), u.contact, u.shipId, tel == null ? "not found" : tel.toShortString());
 	}

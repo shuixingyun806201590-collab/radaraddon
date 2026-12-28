@@ -18,6 +18,9 @@ public final class CampaignUnit {
     public final int node,faction;
     public final CampaignKind kind;
     transient double farHeading;
+    transient long farVerifiedShip;
+    // A missing outer row changes a ship's AABB. Keep the original blueprint transform across reloads.
+    long farOriginShip,farOrigin;
     public Vec3 pos,vel=Vec3.ZERO,lastKnown=Vec3.ZERO;
     public String blueprint="default:noxes",task="PATROL",representation="VIRTUAL",diagnostic="";
     public long shipId,generation=1,farSince=-1,lastSeen,born,lastThreat=-1000,restartAfter;
@@ -90,6 +93,7 @@ public final class CampaignUnit {
         CompoundTag t=new CompoundTag();if(air!=null)t.put("airportOrder",air.save());t.putUUID("id",id);t.putLong("contact",contact);t.putInt("node",node);t.putInt("faction",faction);t.putString("kind",kind.name());
         t.putDouble("qx",rotation.x);t.putDouble("qy",rotation.y);t.putDouble("qz",rotation.z);t.putDouble("qw",rotation.w);t.putInt("hullBlocks",hullBlocks);t.putInt("battleNode",battleNode);vector(t,"home",home);vector(t,"p",pos);vector(t,"v",vel);vector(t,"known",lastKnown);
         t.putString("blueprint",blueprint);t.putString("task",task);t.putString("representation",representation);t.putString("diagnostic",diagnostic);
+        if(farOriginShip>0){t.putLong("farOriginShip",farOriginShip);t.putLong("farOrigin",farOrigin);}
         t.putLong("ship",shipId);t.putLong("generation",generation);t.putLong("far",farSince);t.putLong("seen",lastSeen);t.putLong("born",born);t.putLong("threat",lastThreat);t.putLong("restart",restartAfter);
         t.putDouble("hp",hp);t.putDouble("fuel",fuel);t.putDouble("skill",skill);t.putInt("ammo",ammo);t.putInt("decoys",decoys);t.putInt("group",group);t.putInt("route",route);t.putInt("leg",leg);
         if(ace)t.putBoolean("ace",true);t.putBoolean("loadoutKnown",loadoutKnown);t.putBoolean("shell",shell);t.putInt("bvr",bvr);t.putBoolean("pausedHeld",pausedHeld);t.putBoolean("destroyed",destroyed);t.putBoolean("settled",settled);t.putBoolean("radiating",radiating);t.putBoolean("reinforcement",reinforcement);t.putBoolean("retired",retired);t.putLong("hit",lastHit);t.putLong("ended",endedAt);
@@ -111,6 +115,7 @@ public final class CampaignUnit {
         if(u.awaitingLift && !CityDefense.N54.equals(u.blueprint) && !CityDefense.Z90.equals(u.blueprint))
             u.blueprint=CityDefense.N90;
         u.ace=t.getBoolean("ace");u.loadoutKnown=t.getBoolean("loadoutKnown");u.shell=t.getBoolean("shell");u.bvr=Math.max(0,t.getInt("bvr"));u.pausedHeld=t.getBoolean("pausedHeld");u.destroyed=t.getBoolean("destroyed");u.settled=t.getBoolean("settled");u.radiating=t.getBoolean("radiating");u.reinforcement=t.getBoolean("reinforcement");u.retired=t.getBoolean("retired");u.lastHit=t.contains("hit")?t.getLong("hit"):-1000;u.endedAt=t.contains("ended")?t.getLong("ended"):-1;
+        u.farOriginShip=t.getLong("farOriginShip");u.farOrigin=t.getLong("farOrigin");
         if(t.hasUUID("hostile"))u.hostile=t.getUUID("hostile");u.pending=t.getCompound("pending").copy();u.gvTel=t.getLong("gvTel");u.gvBuild=t.getLong("gvBuild");u.siegeSector=t.contains("siegeSector")?t.getInt("siegeSector"):-1; // a schema-1 "hull" key is ignored
         if(t.contains("guardApsRemaining",Tag.TAG_INT))u.guardApsRemaining=Math.max(0,Math.min(4,t.getInt("guardApsRemaining")));
         for(Tag tag:t.getList("damage",Tag.TAG_COMPOUND)){CompoundTag s=(CompoundTag)tag;double amount=s.getDouble("damage");if(!Double.isFinite(amount)||amount<0)throw new IllegalArgumentException("Invalid contribution");u.damage.put(s.getUUID("who"),amount);}

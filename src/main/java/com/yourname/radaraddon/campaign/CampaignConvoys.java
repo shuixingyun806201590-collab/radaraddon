@@ -189,15 +189,28 @@ public final class CampaignConvoys {
                     if(!GroundTankSpawner.ok(v.build)){
                         u.diagnostic=GroundTankSpawner.result(v.build);CampaignConstruction.release(l,u.id);remove(l,v);v.build=null;v.phase="VIRTUAL";v.retryAt=d.clock+200;continue;
                     }
-                    u.shipId=GroundTankSpawner.shipId(v.build);v.anchor=GroundTankSpawner.telYard(v.build).asLong();v.build=null;u.gvBuild=0;
+                    u.shipId=GroundTankSpawner.shipId(v.build);v.anchor=GroundTankSpawner.telYard(v.build).asLong();
                     Object hull=VsPhysics.shipById(l,u.shipId);
+                    if(hull==null||TaovAiBridge.pooled(u.shipId)){c.status="等待原车体就绪";continue;}
                     if(hull instanceof org.valkyrienskies.core.api.ships.ServerShip vs)vs.setSlug("ai_convoy_"+u.id);
-                    if(hull==null||!CampaignConvoyHull.restore(l,hull,BlockPos.of(v.anchor),v.hull)){
-                        u.diagnostic="损伤恢复失败，保留快照并暂停";v.phase="BLOCKED";if(hull!=null)VsPhysics.setStatic(hull,true);continue;
+                    v.build=null;u.gvBuild=0;v.phase="RESTORING";data.setDirty();
+                }
+                if(v.phase.equals("RESTORING")||v.phase.equals("BINDING")){
+                    Object hull=VsPhysics.shipById(l,u.shipId);
+                    if(!owned(hull,v)||TaovAiBridge.pooled(u.shipId)){c.status="等待原车体恢复";continue;}
+                    if(v.phase.equals("RESTORING")){
+                        if(!v.hull.isEmpty()&&(v.hull.getInt("schema")!=1||v.hull.getList("cells",10).size()!=432)){
+                            u.diagnostic="损伤快照格式异常，保留原车";v.phase="BLOCKED";VsPhysics.setStatic(hull,true);data.setDirty();continue;
+                        }
+                        if(!CampaignConvoyHull.restore(l,hull,BlockPos.of(v.anchor),v.hull)){
+                            c.status="等待船坞快照区块";continue;
+                        }
+                        // Persist the seam between applying a full snapshot and subtracting subsequent losses.
+                        v.phase="BINDING";data.setDirty();
                     }
-                    if(hull instanceof org.valkyrienskies.core.api.ships.ServerShip vs)vs.setSlug("ai_convoy_"+u.id);
-                    CampaignFarShells.bind(l,u,v.anchor);
+                    if(!CampaignFarShells.bind(l,u,v.anchor)){c.status="等待损伤格就绪";continue;}
                     v.phase="LIVE";u.representation="LIVE";u.hullBlocks=CampaignBodies.countHull(l,hull);v.restored=true;
+                    data.setDirty();
                     CampaignConstruction.release(l,u.id);GroundPilots.setModel(u.shipId,GroundModel.TRUCK);
                 }
                 if(v.phase.equals("BUILDING")&&v.build==null&&u.gvBuild>0){v.phase="BLOCKED";u.diagnostic="造车中途重启，保留原车待核对";Object partial=VsPhysics.shipById(l,u.shipId);if(owned(partial,v))VsPhysics.setStatic(partial,true);}
@@ -209,6 +222,7 @@ public final class CampaignConvoys {
                         // Never turn an unknown missing hull into a repaired template. May simply be waiting for VS after load.
                         v.progress.reset();u.diagnostic="等待原车体恢复；不会生成替身";c.status=u.diagnostic;continue;
                     }
+                    if(!CampaignFarShells.resume(l,u,v.anchor)){c.status="等待原车损伤复核";continue;}
                     if(!v.phase.equals("LIVE")){v.phase="LIVE";u.representation="LIVE";}
                     AiFarKeep.keepCampaign(l,ship,u.shipId);Vec3 p=VsPhysics.worldPos(ship);if(p!=null&&CampaignIntel.inWorld(p))u.pos=p;
                     u.vel=VsPhysics.linearVelocity(ship);u.rotation=VsPhysics.rotation(ship);
