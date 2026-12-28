@@ -63,8 +63,16 @@ public final class CampaignIntel {
     }
     public static boolean airborne(double bottom,double floor){return bottom-floor>AIR_CLEARANCE;}
     public static List<SensorBody> bodies(ServerLevel l,Vec3 origin,double range){
-        if(!CampaignRuntime.enabled(l))return List.of();List<SensorBody> result=new ArrayList<>();
-        for(CampaignUnit u:CampaignSavedData.get(l).units.values())if(u.alive()&&!u.awaitingLift&&!u.live()&&u.pos.distanceToSqr(origin)<=range*range)result.add(body(u,l.getGameTime()));return result;
+        List<SensorBody> result=new ArrayList<>();
+        for(var p:com.yourname.radaraddon.farshell.FarTargets.all(l)){
+            if(p.center.distanceToSqr(origin)>range*range)continue;
+            var v=p.velocity.scale(20);
+            result.add(new SensorBody(p.id,p.center.x,p.center.y,p.center.z,v.x,v.y,v.z,2*p.hx,2*p.hy,2*p.hz,l.getGameTime(),null,false,false,true,p.kind));
+        }
+        if(CampaignRuntime.enabled(l))for(CampaignUnit u:CampaignSavedData.get(l).units.values())
+            if(u.alive()&&!u.awaitingLift&&!u.live()&&u.pos.distanceToSqr(origin)<=range*range&&com.yourname.radaraddon.farshell.FarTargets.get(l,u.contact)==null)
+                result.add(body(u,l.getGameTime()));
+        return result;
     }
     public static SensorBody body(CampaignUnit u,long now){return new SensorBody(u.contact,u.pos.x,u.pos.y,u.pos.z,u.vel.x,u.vel.y,u.vel.z,u.kind.dx,u.kind.dy,u.kind.dz,now,null,false,false,true,u.kind.name());}
     public static void observe(ServerLevel l,Vec3 origin,long ownShip,RadarFrame frame){

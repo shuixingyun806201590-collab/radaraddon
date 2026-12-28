@@ -371,7 +371,7 @@ public final class CampaignCombat {
         if(s.ended)return;Entity e=s.shell;e.setPos(s.pos);FleetRound r=FleetRound.of(e);float power=r==null?6:r.power;
         if(target!=null){s.ended=true;
             RegionOrders.splash(l,s.pos,power*2,com.yourname.radaraddon.destruction.WeaponDestruction.mainBlastId(s.id),true);
-            if(AntiRadiationHelper.isArm(e))CampaignEmcon.armHit(d,target);CampaignCollision.commit(l,s.id,target,power*12,s.owner);
+            if(AntiRadiationHelper.isArm(e))CampaignEmcon.armHit(d,target);CampaignCollision.commit(l,s.id,target,power*12,s.owner,s.pos);
             return;}
         s.impactPending=true;s.waitTicks=0;d.shots.put(s.id,s.save());d.setDirty();worldImpact(l,d,s);
     }
