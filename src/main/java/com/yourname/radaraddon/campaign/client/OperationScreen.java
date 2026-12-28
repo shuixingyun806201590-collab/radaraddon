@@ -21,6 +21,10 @@ public final class OperationScreen extends Screen {
     private static final String[] STAMPS={"集合","注意","运输","待命"};
     private static final String[] LAYERS={"城市","公路","边界","标绘"};
     private final boolean[] layers={true,true,true,true};
+    private final HeliMap heli=new HeliMap();
+    public static void helicopters(CompoundTag t){
+        if(net.minecraft.client.Minecraft.getInstance().screen instanceof OperationScreen s)s.heli.receive(t);
+    }
     private final Screen parent;
     private final BlockPos hall;
     private final WorldMapView camera=new WorldMapView();
@@ -40,11 +44,12 @@ public final class OperationScreen extends Screen {
         map=new OperationView(camera,6,30,rail-12,bar-36);
         text=addRenderableWidget(new EditBox(font,12,bar-30,Math.min(map.w-12,210),16,Component.literal("地图文字")));
         text.setMaxLength(48);text.setVisible(false);anchor=null;stroke=null;
-        WorldMapEngine.INSTANCE.mapOpen=true;poll();
+        WorldMapEngine.INSTANCE.mapOpen=true;poll();heli.poll();
     }
     @Override public void tick(){
         if(region!=null)region.tick();
         if(++counter%20==0)poll();
+        if(counter%10==0)heli.poll();
         if(anchor!=null)text.tick();
         if(!centered&&!atlas.getList("regions",11).isEmpty()){fit();centered=true;selected=target();}
         if(selected>=0&&city(selected)==null)selected=-1;
@@ -224,6 +229,7 @@ public final class OperationScreen extends Screen {
                 tool==2?"拖动绘制直箭头，按住 Shift 绘制曲线":tool==6?"右键图章切换  ·  "+STAMPS[stamp]:tool==0?"Shift + 右键 区域指挥  /  滚轮缩放  /  拖动平移":"右键拖动平移";
             if(executing()&&plan.getBoolean("landing")&&tool==0&&System.currentTimeMillis()>=until)
                 note=(plan.contains("shoreX")?"上岸参考 "+plan.getInt("shoreX")+", "+plan.getInt("shoreZ")+"  ·  ":"")+"下船后 /campaign squad land";
+            if(tool==0 && heli.visible() && System.currentTimeMillis()>=until && !executing())note=heli.hint();
             g.drawString(font,font.plainSubstrByWidth(note,map.w-10),12,36,0xffe9e7ce,true);
             int edge=map.x+map.w-12;
             g.drawCenteredString(font,"N",edge-2,38,PAPER);
@@ -239,6 +245,7 @@ public final class OperationScreen extends Screen {
             String units=span>=1000?(int)(span/1000)+" km":(int)span+" m";
             g.drawString(font,units,edge-font.width(units),bar-27,PAPER,true);
             if(inside(mx,my)&&anchor==null)g.drawString(font,"X "+map.wx(mx)+"   Z "+map.wz(my),12,bar-19,MUTED,true);
+            if(tool==0)heli.draw(g,map,mx,my);
         }finally{g.disableScissor();}
         RadioCopChrome.drawMapFrame(g,map.x,map.y,map.w,map.h);
         panel(g,mx,my);
@@ -330,6 +337,7 @@ public final class OperationScreen extends Screen {
             return true;
         }
         if(!inside(x,y))return false;
+        if(tool==0 && heli.click(map,x,y,b,hasShiftDown()))return true;
         if(b==1 && hasShiftDown()) {
             region=new com.yourname.radaraddon.client.worldmap.RegionMapMenu(hall,
                 new BlockPos(map.wx(x),0,map.wz(y)),(int)x,(int)y);
@@ -409,6 +417,7 @@ public final class OperationScreen extends Screen {
     @Override public boolean keyPressed(int key,int scan,int mods){
         if(region!=null){if(key==256)region=null;return true;}
         if(anchor!=null&&(key==257||key==335||key==256)){finish(key!=256);return true;}
+        if(tool==0 && anchor==null && heli.key(key))return true;
         return super.keyPressed(key,scan,mods);
     }
 }

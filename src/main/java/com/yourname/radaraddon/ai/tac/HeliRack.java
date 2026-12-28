@@ -25,7 +25,7 @@ final class HeliRack {
         capacity=switch(type) {
             case HeliPlanner.KIND_AGM -> 4;
             case HeliPlanner.KIND_RK -> 14;
-            case HeliPlanner.KIND_AA, HeliPlanner.KIND_TV -> 1;
+            case HeliPlanner.KIND_AA, HeliPlanner.KIND_TV, HeliPlanner.KIND_KH -> 1;
             default -> 0;
         };
     }
@@ -34,7 +34,8 @@ final class HeliRack {
         return switch(type) {
             case HeliPlanner.KIND_AGM -> "radaraddon:laser_guided_missile";
             case HeliPlanner.KIND_AA -> "radaraddon:closemissile_1";
-            case HeliPlanner.KIND_TV -> "radaraddon:tvguidedmissile";
+            case HeliPlanner.KIND_TV -> "radaraddon:spike_nlos";
+            case HeliPlanner.KIND_KH -> "radaraddon:kh38mt";
             default -> "radaraddon:rockets";
         };
     }
@@ -50,7 +51,8 @@ final class HeliRack {
             case HeliPlanner.KIND_AGM -> n==0?"mixedrack":"mixedracklasermissile_"+n;
             case HeliPlanner.KIND_RK -> n==14?"rocketpod":"rocketpod_"+(14-n);
             case HeliPlanner.KIND_AA -> n==0?"rack":"close_missile_1rack";
-            case HeliPlanner.KIND_TV -> n==0?"rack":"tv_guided_missile_rack";
+            case HeliPlanner.KIND_TV -> "spike_nlos_box";
+            case HeliPlanner.KIND_KH -> "kh38mt_rack";
             default -> "rack";
         };
         var block=ForgeRegistries.BLOCKS.getValue(new ResourceLocation("radaraddon",path));
@@ -59,6 +61,8 @@ final class HeliRack {
         if(next.hasProperty(BlockStateProperties.HORIZONTAL_FACING))
             next=next.setValue(BlockStateProperties.HORIZONTAL_FACING,facing);
         else if(next.hasProperty(BlockStateProperties.FACING))next=next.setValue(BlockStateProperties.FACING,facing);
+        if(block instanceof com.yourname.radaraddon.fleet.FleetLauncherBlock)
+            next=next.setValue(com.yourname.radaraddon.fleet.FleetLauncherBlock.AMMO,n);
         if(l.getBlockState(pos)!=next && !l.setBlock(pos,next,2|16))return false;
         state=next;
         left=n;

@@ -13,6 +13,8 @@ final class HeliCombat {
     GaTarget tracked;
     int side=1;
     long illuminateUntil;
+    GaTarget lit;
+    boolean illumination(GaTarget g,long now){return now<illuminateUntil && g.same(lit);}
     boolean ready(){return gun.ready || pod.ready || ir.ready || image.ready || laser.ready;}
     void reset(ServerLevel l){
         gun.reset();pod.reset();laser.reset();image.reset();ir.reset();
@@ -24,7 +26,7 @@ final class HeliCombat {
     void aim(ServerLevel l,Object ship,HeliPilot p,HeliCommand c,boolean route) {
         GaTarget g=p.target;
         if(g==null || !p.los || c.mode==HeliMode.EVADE || c.mode==HeliMode.SEPARATE || c.mode==HeliMode.FLOOR){
-            reset(l);return;
+            reset(l);p.gun.rest();return;
         }
         if(!g.same(tracked))reset(l);
         tracked=g;
@@ -57,6 +59,7 @@ final class HeliCombat {
         boolean illuminating=now<illuminateUntil && vehicle && dot>.5 && g.dist<1500;
         var lr=canAgm?s.next(KIND_AGM,0,p.shipId):null;
         var tv=canAgm && lr==null?s.next(KIND_TV,0,p.shipId):null;
+        if(canAgm && lr==null && tv==null)tv=s.next(KIND_KH,0,p.shipId);
         OpticalObservation spot=lr!=null || illuminating ?
                 HeliWeapons.observe(l,ship,p.shipId,g,OpticalChannel.LASER):null;
         if(spot==null)OpticalLaserSources.remove(l,source);
@@ -65,10 +68,10 @@ final class HeliCombat {
         if(laser.track(now,lr!=null && spot!=null,hold) && HeliWeapons.agm(l,ship,p.shipId,g,spot,source)){
             laser.fired(now,s.loaded(KIND_AGM),false);
             s.consume(lr);p.shotsAgm++;p.memory.lastAgm=now/20.;p.memory.popups++;
-            illuminateUntil=now+600;
+            illuminateUntil=now+320;lit=g;
         }
-        var obs=tv==null?null:HeliWeapons.observe(l,ship,p.shipId,g,OpticalChannel.TV);
-        if(image.track(now,obs!=null,hold) && HeliWeapons.agm(l,ship,p.shipId,g,obs,null)){
+        var obs=tv==null?null:HeliWeapons.observe(l,ship,p.shipId,g,tv.type==KIND_KH?OpticalChannel.THERMAL:OpticalChannel.TV);
+        if(image.track(now,obs!=null,hold) && HeliWeapons.imaging(l,p.shipId,g,obs,tv)){
             image.fired(now,1,false);
             s.consume(tv);p.shotsAgm++;p.memory.lastAgm=now/20.;
         }

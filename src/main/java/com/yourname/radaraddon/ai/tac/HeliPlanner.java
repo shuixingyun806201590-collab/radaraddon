@@ -28,7 +28,7 @@ public final class HeliPlanner {
 	}
 
 	static final double DEG = Math.PI / 180.0;
-	public static final int KIND_GUN = 0, KIND_AGM = 1, KIND_AA = 2, KIND_RK = 3, KIND_TV = 4;
+	public static final int KIND_GUN = 0, KIND_AGM = 1, KIND_AA = 2, KIND_RK = 3, KIND_TV = 4, KIND_KH = 5;
 	static final double HARD_AGL = 12, LOOK = 4, FLOOR_CLIMB = 10, V_K = 0.4, V_MAX = 12, BRAKE = 2.5, SLOW_AGL = 30, SLOW_SPEED = 15;
 	static final double EVADE_TTI = 4, FLARE_TTI = 4, FLARE_GAP = 0.5, EVADE_SPEED = 50, EVADE_AGL = 25;
 	static final double MIN_CLEAR = 30, SEP_LEAD = 1.0, SEP_SPEED = 20;
@@ -143,7 +143,7 @@ public final class HeliPlanner {
 		HeliCommand c = new HeliCommand(HeliMode.AIR, new TacV(side.x, vHold(p, AIR_AGL), side.z), heading(to, p.yaw), "对空 " + Math.round(d) + " m");
 		c.pitch = elevation(to);
 		c.fireAam = p.aam > 0 && d >= AAM_MIN && d <= AAM_MAX && nose.angle(arel) < AAM_CONE && p.t - m.lastAam >= AAM_GAP;
-		
+
 		c.fireGun = p.gun && d >= GUN_MIN && d <= GUN_AIR && nose.angle(lead.sub(p.pos)) < GUN_CONE;
 		c.gunAim = p.pos.add(nose.scale(d));
 		return c;
