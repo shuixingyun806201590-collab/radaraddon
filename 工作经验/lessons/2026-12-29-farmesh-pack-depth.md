@@ -10,3 +10,9 @@
 - 联验以 TK-017 回执、成品摘要、实际镜头和前后景覆盖为准。仅有截图数或对象 draw 次数不能证明基础地形可见。两路 llvmpipe 并发时曾出现内存保护限制排队，改为逐包串行并记录 terrainPixels、groundDraws、tileCount。不能放宽内存保护来让探针过关。
 
 离屏检查见 `tools/ai/farmesh_cloud_regression/test_pack_cover.py`、`test_pack_sky.py`、`test_wet_ground.py` 和 `tools/ai/test_regional_precipitation.py`。实机记录见[联合任务卡](../../docs/ai/tasks/2026-12-29-rain-depth.md)。
+
+## TK-017 实测的深度错绑
+
+Photon 的交界相机有 16 次地形绘制但 alpha 超过半值的像素为 0。仅测试副本在预写前取实际槽 0 绑定，按每 20 帧交替强制绑定与原路径。期望 sceneCopy 109，实读 129、131 或 0，DH 槽 1 一直正确。只修正绑定的时段恢复到 66849、73913、125765 个像素，撤回又为零。原始记录在本机 D:/CodexBuilds/atmos1228/final/binding.txt 与 diag/runs/diagphoton01/checks.txt。题中编号只适用于此次进程。
+
+光影取色使用原始 GL，GlStateManager 的缓存并不保证接下来的实际绑定。紧靠深度采样处同步两者，不在正式画面中查询或读回。高空还需处理非完整瓦片环，复用四分之一边长的接缝场从实际覆盖向内软化；仅用预计环半径无法去掉内部空列边界。
