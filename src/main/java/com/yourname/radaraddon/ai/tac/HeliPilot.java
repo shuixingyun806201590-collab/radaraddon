@@ -275,6 +275,7 @@ public final class HeliPilot {
 	/** Back to physics: static off, the body's velocity handed over (a shot-off rotor falls), TAOV's lease released. */
 	void release(ServerLevel l, Object ship, String why) {
 		combat.reset(l);
+        if(ship!=null && !transport() && support==null)stores.save(shipId);
         if(taxi!=null)taxi.close(l,this);
 		if (ship != null) {
 			if (posed) {
