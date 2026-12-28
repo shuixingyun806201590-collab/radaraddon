@@ -4,6 +4,7 @@ import com.yourname.radaraddon.company.tech.WorldTechSavedData.LineState;
 import com.yourname.radaraddon.factory.FactoryLink;
 import com.yourname.radaraddon.factory.FactorySupply;
 import com.yourname.radaraddon.industry.ParkData;
+import com.yourname.radaraddon.logistics.FastCd;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.resources.ResourceLocation;
@@ -59,9 +60,12 @@ public final class FactoryOrders {
         line.batchQty=qty;
         line.order=job;
         line.ticksLeft=job.getInt("duration");
+        line.dueAt=p.server.overworld().getGameTime()+line.ticksLeft;
         line.busy=true;
+        int wait=FastCd.ticks(p.serverLevel(),line.ticksLeft);
+        data.nextDeadline=Math.min(data.nextDeadline,p.server.overworld().getGameTime()+wait);
         data.setDirty();
-        return "§a已排产  "+r.name()+" ×"+amount+"  /  "+line.ticksLeft/20+" 秒";
+        return "§a已排产  "+r.name()+" ×"+amount+"  /  "+wait/20+" 秒";
     }
 
     // Quantities and item keys come exclusively from the server's recipe.
@@ -84,7 +88,31 @@ public final class FactoryOrders {
     static boolean advance(LineState line) {
         if(!line.busy) return false;
         line.ticksLeft=Math.max(0,line.ticksLeft-20);
-        if(line.ticksLeft>0) return false;
+        return line.ticksLeft==0 && finish(line);
+    }
+
+    static int remaining(LineState line,FastCd clock,long now) {
+        if(!line.busy)return 0;
+        int duration=Math.max(Math.max(line.ticksLeft,line.legacyDuration),line.order.getInt("duration"));
+        long due=line.dueAt>0?line.dueAt:now+line.ticksLeft;
+        return (int)Math.max(0,clock.deadline(due,duration)-now);
+    }
+
+    static boolean advance(LineState line,FastCd clock,long now) {
+        if(!line.busy)return false;
+        if(line.dueAt<=0)line.dueAt=now+line.ticksLeft;
+        if(line.legacyDuration==0&&!line.order.contains("duration"))line.legacyDuration=line.ticksLeft;
+        if(remaining(line,clock,now)>0){
+            line.ticksLeft=(int)Math.max(0,line.dueAt-now);
+            return false;
+        }
+        return finish(line);
+    }
+
+    private static boolean finish(LineState line){
+        line.dueAt=0;
+        line.legacyDuration=0;
+        line.ticksLeft=0;
         line.busy=false;
         line.outputReady=Math.max(1,line.batchQty);
         return true;
@@ -92,10 +120,16 @@ public final class FactoryOrders {
 
     static boolean tick(MinecraftServer server,WorldTechSavedData data) {
         boolean changed=false;
+        var clock=server==null?null:FastCd.get(server.overworld());
+        long now=server==null?0:server.overworld().getGameTime();
         for(var e:data.lines.entrySet()) for(LineState line:e.getValue()) {
             if(!line.busy) continue;
             changed=true;
-            if(!advance(line)) continue;
+            boolean finished=clock==null?advance(line):advance(line,clock,now);
+            if(!finished){
+                if(server!=null)data.nextDeadline=Math.min(data.nextDeadline,now+remaining(line,clock,now));
+                continue;
+            }
             if(line.order.contains("base")) credit(server,e.getKey(),line,"");
             else if(line.order.contains("port")) deliver(server,e.getKey(),line,null);
         }
@@ -118,6 +152,8 @@ public final class FactoryOrders {
 
     private static void reset(LineState line) {
         line.outputReady=line.batchQty=line.ticksLeft=0;
+        line.dueAt=0;
+        line.legacyDuration=0;
         line.busy=false;
         line.recipeId="";
         line.order=new CompoundTag();
@@ -223,6 +259,9 @@ public final class FactoryOrders {
     public static CompoundTag snapshot(ServerPlayer p) {
         var data=WorldTechSavedData.get(p.server);
         var out=new CompoundTag();
+        var clock=FastCd.get(p.serverLevel());
+        long now=p.server.overworld().getGameTime();
+        out.putBoolean("fastcd",clock.enabled());
         var b=FactoryLink.backend();
         if(b!=null) out.merge(b.bases(p));
         out.put("port",FactorySupply.binding(p));
@@ -241,8 +280,8 @@ public final class FactoryOrders {
             j.putBoolean("base",line.order.contains("base"));
             j.putString("destination",line.order.getString("base"));
             j.putBoolean("auto",line.order.contains("port"));
-            j.putInt("ticks",line.ticksLeft);
-            j.putInt("duration",line.order.getInt("duration"));
+            j.putInt("ticks",remaining(line,clock,now));
+            j.putInt("duration",clock.ticks(line.order.getInt("duration")));
             j.putInt("qty",line.batchQty);
             if(line.outputReady>0) j.putInt("ready",line.order.contains("amount")?line.order.getInt("amount"):line.outputReady);
             jobs.add(j);

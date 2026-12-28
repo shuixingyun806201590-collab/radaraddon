@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.company.tech;
 
 import com.yourname.radaraddon.compat.taov.TaovFactionBridge;
+import com.yourname.radaraddon.logistics.FastCd;
 import com.yourname.radaraddon.shipyard.ChequeCurrency;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
@@ -26,6 +27,8 @@ public class TechSnapshot {
         public int chequeNeed;
         public int rpNeed;
         public int timeNeed;
+        private boolean fastCd;
+        public int displayedTimeNeed() { return fastCd ? Math.min(timeNeed, FastCd.TICKS / 20) : timeNeed; }
         public int questNeed;
         public int matNeed;
         public TechCatalog.QuestKind questKind = TechCatalog.QuestKind.NONE;
@@ -76,6 +79,11 @@ public class TechSnapshot {
     public final List<RecipeView> recipes = new ArrayList<>();
     public int walletCheque;
     public int walletRp;
+    private boolean fastCd;
+    void fastCd(boolean enabled) {
+        fastCd = enabled;
+        for (var node : nodes) node.fastCd = enabled;
+    }
 
     public NodeView node(String id) {
         if (id == null || id.isEmpty()) return null;
@@ -119,6 +127,8 @@ public class TechSnapshot {
         TechSnapshot snap = new TechSnapshot();
         if (player == null || player.server == null) return snap;
         WorldTechSavedData data = WorldTechSavedData.get(player.server);
+        var clock = FastCd.get(player.serverLevel());
+        long tick = player.server.overworld().getGameTime();
         var catalog=TechCatalog.merged(data);
         var phase=WorldTechOps.stages(data,catalog);
         for (TechCatalog.Node def : catalog.values()) {
@@ -132,7 +142,7 @@ public class TechSnapshot {
             n.complete = st != null && st.complete;
             n.cheque = st == null ? 0 : st.chequePts;
             n.rp = st == null ? 0 : st.rpPts;
-            n.time = st == null ? 0 : st.timePts;
+            n.time = WorldTechOps.progress(def, st, clock, tick);
             n.quest = st == null ? 0 : st.questPts;
             n.mat = st == null ? 0 : st.matPts;
             n.chequeNeed = def.chequeNeed();
@@ -176,7 +186,7 @@ public class TechSnapshot {
             if (i < src.size()) {
                 WorldTechSavedData.LineState line = src.get(i);
                 v.recipeId = line.recipeId == null ? "" : line.recipeId;
-                v.ticksLeft = line.ticksLeft;
+                v.ticksLeft = FactoryOrders.remaining(line, clock, tick);
                 v.outputReady = line.outputReady;
                 v.batchQty = line.batchQty;
                 v.busy = line.busy;
@@ -195,6 +205,7 @@ public class TechSnapshot {
             v.seconds = rec.seconds();
             snap.recipes.add(v);
         }
+        snap.fastCd(clock.enabled());
         return snap;
     }
 
@@ -281,6 +292,9 @@ public class TechSnapshot {
                 buf.writeVarInt(c.count());
             }
         }
+        // TechSyncPacket contains only this snapshot. Keep formal editor values
+        // untouched, append an optional display flag only in debug mode.
+        if (fastCd) buf.writeBoolean(true);
     }
 
     public static TechSnapshot read(FriendlyByteBuf buf) {
@@ -361,6 +375,7 @@ public class TechSnapshot {
             }
             snap.recipes.add(r);
         }
+        if (buf.isReadable()) snap.fastCd(buf.readBoolean());
         return snap;
     }
 }

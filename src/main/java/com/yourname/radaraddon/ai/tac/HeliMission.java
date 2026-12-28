@@ -41,6 +41,7 @@ final class HeliMission {
         fly(here,false,"待命");
     }
     boolean start(ServerLevel l,HeliPilot p,AirSupportSortie s){
+        if(s.radioStock())return AirSupportOps.recallRadio(l,s);
         return start(l,p,s,null);
     }
     boolean start(ServerLevel l,HeliPilot p,AirSupportSortie s,UUID destination){
@@ -89,7 +90,8 @@ final class HeliMission {
             charged=cost;
             state=SERVICE;paid=finish=now+DURATION;
         }
-        if(now<finish || !AirSupportOps.clearOfCrew(l,sortie))return;
+        if(now<com.yourname.radaraddon.logistics.FastCd.deadline(l,finish,DURATION)
+                || !AirSupportOps.clearOfCrew(l,sortie))return;
         p.stores.verify(p.shipId);
         if(!due(p.stores.cost()).isEmpty() || !repair && p.stores.damaged(VsPhysics.shipById(l,p.shipId))){
             standby(p.location());

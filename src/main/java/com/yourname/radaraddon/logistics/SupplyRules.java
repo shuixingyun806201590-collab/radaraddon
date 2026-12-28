@@ -13,6 +13,7 @@ public final class SupplyRules {
     private static final Set<String> AMMO=Set.of(
         "createbigcannons:big_cartridge","createbigcannons:ap_shot","createbigcannons:autocannon_cartridge",
         "radaraddon:far_missile_1","radaraddon:agmmissile_1",
+        "radaraddon:jdam_2","radaraddon:cluster500_bomb",
         "radaraddon:spike_nlos","radaraddon:kh38mt","radaraddon:laser_guided_missile","radaraddon:closemissile_1","radaraddon:tvguidedmissile",
         "radaraddon:rockets","radaraddon:machinegun_normal_ammunition","radaraddon:ammobox_1",
         "radaraddon:antitankmissile_2","radaraddon:ap_sammo","radaraddon:ur77_line_charge");
@@ -25,11 +26,16 @@ public final class SupplyRules {
     static final Set<String> GROUND=Set.of("truck","ifv8","n54","n90m","z90m","n1000");
     static final Set<String> AIR=Set.of("rseji","rseji-aa","rseji-AGM","rseji-rk","rseji-tv","rseji-kh38","ch53","il76","attack","fighter");
     static final Set<String> VTOL=Set.of("ch53","rseji","rseji-aa","rseji-AGM","rseji-rk","rseji-tv","rseji-kh38");
+    private static final Set<String> LANDING=Set.of("infantry","ifv8","n54","n90m","z90m","n1000");
     static final Map<String,Integer> PRICE=Map.of("truck",5200,"ifv8",8000,"n54",12000,"n90m",16000,"z90m",18000,"rseji",22000,"ch53",13500);
     static final String[] OFFERS={"ifv8","n54","n90m","z90m","rseji"};
     static int group(String model){ return INF.contains(model)?0:GROUND.contains(model)?1:AIR.contains(model)?2:-1; }
     static int cap(int group){return group==2?2:group==1||group==0?4:0;}
-    static boolean carrierAllows(String model){return group(model)<0 || VTOL.contains(model);}
+    static boolean carrierAllows(String model){return carrierAllows(model,false);}
+    public static boolean carrierAllows(String model,boolean barracks){
+        return model!=null&&(VTOL.contains(model)||barracks&&LANDING.contains(model)
+                ||ammunition(model)||MATERIALS.equals(cargo(model))||FUEL.equals(cargo(model)));
+    }
     static boolean accept(boolean fob,boolean sea,boolean barracks,boolean field,boolean runway){
         return !fob && field && (sea?runway:barracks);
     }

@@ -70,8 +70,7 @@ public final class SupportDrivers {
 		}
 	}
 
-	/** 地面高度（已加载区块），与驾驶员看到的一样。 */
-    /** Snapshot actual expenditure before end() releases the pilot. Only JH-17 and FOX2 are roster templates. */
+    /** Snapshot actual expenditure before end() releases the pilot. */
     public static java.util.Map<String,Integer> expenditure(int driver,long sid) {
         var out=new java.util.HashMap<String,Integer>();
         if(driver==GaSupport.HELI){
@@ -92,6 +91,8 @@ public final class SupportDrivers {
             if(p!=null){
                 debit(out,"radaraddon:agmmissile_1",p.shotsAgm);
                 debit(out,"radaraddon:rockets",p.rockets);
+                if(p.jdam)debit(out,"radaraddon:jdam_2",p.jdamShots);
+                if(p.cbu)debit(out,"radaraddon:cluster500_bomb",p.bombShots);
                 debit(out,"createbigcannons:autocannon_cartridge",p.gunRounds);
             }
         }
@@ -101,6 +102,7 @@ public final class SupportDrivers {
         if(count>0)out.put(key,(int)Math.min(Integer.MAX_VALUE,count));
     }
 
+	/** 地面高度（已加载区块），与驾驶员看到的一样。 */
 	public static double groundAt(ServerLevel l, double x, double z) {
 		return TacSense.ground(l, x, z);
 	}

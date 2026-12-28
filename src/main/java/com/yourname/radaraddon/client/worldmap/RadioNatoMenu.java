@@ -2,6 +2,7 @@ package com.yourname.radaraddon.client.worldmap;
 
 import com.yourname.radaraddon.client.GuiShaderSafeMesh;
 import com.yourname.radaraddon.client.MiluHoldClient;
+import com.yourname.radaraddon.client.RadioStockView;
 import com.yourname.radaraddon.client.RadioNatoPick;
 import com.yourname.radaraddon.client.RadioNetClient;
 import com.yourname.radaraddon.client.RadioWheelChrome;
@@ -203,7 +204,14 @@ public final class RadioNatoMenu {
                 RadioNatoSymbology.drawSymbol(g, font, x + 14, ry + 8, aff, fn, "", null, 7);
                 tx = x + 26;
             }
-            g.drawString(font, rowText[idx], tx, ry + 4, col, false);
+            String label = switch (kind) {
+                case K_SUMMON_TYPE -> RadioStockView.flightLabel(rowArg[idx]);
+                case K_AIRDROP -> "伞兵空投 · 可用步兵 " + RadioStockView.infantry() + " 班";
+                case K_ARMOR_DROP -> RadioStockView.armorLabel();
+                case K_MILU -> "开始打击 · " + RadioStockView.quote();
+                default -> rowText[idx];
+            };
+            g.drawString(font, font.plainSubstrByWidth(label, W - (tx - x) - 6), tx, ry + 4, col, false);
         }
     }
 
@@ -319,13 +327,12 @@ public final class RadioNatoMenu {
 
     private static void goSummon() {
         stage = ST_SUMMON;
-        title = "队友机 · " + com.yourname.radaraddon.radionet.AirSupportCatalog.COST + " 券 · 8 分钟";
+        title = "航空支援 · 基地可用库存";
         clearRows();
         List<String> labels = com.yourname.radaraddon.radionet.AirSupportCatalog.LABELS;
         for (int i = 0; i < labels.size(); i++) add(labels.get(i), K_SUMMON_TYPE, i);
-        add("伞兵空投 ×" + com.yourname.radaraddon.radionet.AirdropCatalog.SEATS + " · "
-                + com.yourname.radaraddon.radionet.AirdropCatalog.cost(com.yourname.radaraddon.radionet.AirdropCatalog.SEATS) + "券", K_AIRDROP, 0);
-            add(com.yourname.radaraddon.radionet.AirdropCatalog.ARMOR_LABEL, K_ARMOR_DROP, 0);
+        add("伞兵空投", K_AIRDROP, 0);
+        add("N90M 空投", K_ARMOR_DROP, 0);
         add("CH-53 · 在我附近降落",K_LIFT,0);
         add("CH-53 · 在此降落",K_LIFT,1);
         add("CH-53 · 交还区域指挥",K_LIFT,4);

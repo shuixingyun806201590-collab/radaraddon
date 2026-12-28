@@ -93,9 +93,10 @@ public final class TacWeapons {
 	}
 
 	/** One gun tick at the lead point; returns rounds spawned (the gun keeps its own bursts and cool-down). */
-	static int gun(AiNoseGun gun, ServerLevel sl, Object ship, long myId, Vec3 aim) {
+	static int gun(AiNoseGun gun, ServerLevel sl, Object ship, long myId, Vec3 aim, int remaining) {
+		if (remaining <= 0) { gun.rest(); return 0; }
 		gun.virtual(true);
-		return aim == null ? 0 : gun.fireCounted(sl, ship, myId, aim.x, aim.y, aim.z, 0.97);
+		return aim == null ? 0 : gun.fireCounted(sl, ship, myId, aim.x, aim.y, aim.z, 0.97, remaining);
 	}
 
 	/** Four decoy clouds thrown sideways and up behind the nose. */

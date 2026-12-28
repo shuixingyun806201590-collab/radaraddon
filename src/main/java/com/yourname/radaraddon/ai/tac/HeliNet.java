@@ -55,7 +55,8 @@ public final class HeliNet {
                 default -> "empty";
             },true);
             row.putInt("state",m.state);
-            row.putInt("seconds",HeliRules.remaining(m.finish,now));
+            row.putInt("seconds",HeliRules.remaining(
+                    com.yourname.radaraddon.logistics.FastCd.deadline(l,m.finish,HeliMission.DURATION),now));
             if(m.focus!=null && p.target!=null && m.focus.same(p.target) && p.los){
                 row.putDouble("tx",p.target.pos.x);row.putDouble("tz",p.target.pos.z);
             }

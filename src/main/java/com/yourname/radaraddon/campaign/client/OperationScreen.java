@@ -39,8 +39,11 @@ public final class OperationScreen extends Screen {
         if(pos.equals(hall)) supply.update(tag);
     }
     public OperationScreen(Screen parent,BlockPos hall,java.util.function.Consumer<String> receiver){
+        this(parent,hall,receiver,"");
+    }
+    public OperationScreen(Screen parent,BlockPos hall,java.util.function.Consumer<String> receiver,String recipe){
         super(Component.literal("战略计划"));this.parent=parent;this.hall=hall;
-        this.supply=new SupplyLayer(receiver);
+        this.supply=new SupplyLayer(receiver,recipe);
     }
     @Override protected void init(){
         side=width<470?109:148;

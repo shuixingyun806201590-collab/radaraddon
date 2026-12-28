@@ -30,6 +30,12 @@ public final class AirSupportSortie {
     public final long startTick, untilTick;
     public long shipId;
     UUID logisticsUnit, returnBase;
+    boolean radioStock;
+    long nextRecall;
+    public boolean radioStock() { return radioStock; }
+    // Industrial dispatch and radio dispatch both own a roster slot. Only radio calls
+    // (including the OP probe) participate in the radio quota and strike picker.
+    boolean onRadio() { return radioStock || logisticsUnit == null; }
     String logisticsModel;
     double launchedMass;
     public boolean gunship() { return driver == 2 && blueprint.startsWith("rseji"); }

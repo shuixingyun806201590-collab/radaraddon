@@ -25,7 +25,8 @@ public final class AirdropSortie {
     public final Vec3 point;
     public final double headingDeg;
     public final int seats;
-    public final int cost;
+    final com.yourname.radaraddon.logistics.AirliftStock load;
+    boolean transportLost;
     public final long startTick;
     public final int campaignSite;
     public long shipId;
@@ -43,7 +44,7 @@ public final class AirdropSortie {
     public boolean armor() { return seats == 0 && campaignSite < 0 && owner != null; }
 
     public AirdropSortie(long id, UUID owner, String ownerName, ResourceKey<Level> dim, int iff, String team,
-                         Vec3 point, double headingDeg, int seats, int cost, long startTick, int campaignSite) {
+                         Vec3 point, double headingDeg, int seats, com.yourname.radaraddon.logistics.AirliftStock load, long startTick, int campaignSite) {
         this.id = id;
         this.owner = owner;
         this.ownerName = ownerName == null ? "" : ownerName;
@@ -53,7 +54,7 @@ public final class AirdropSortie {
         this.point = point;
         this.headingDeg = headingDeg;
         this.seats = seats;
-        this.cost = cost;
+        this.load = load;
         this.startTick = startTick;
         this.campaignSite = campaignSite;
     }

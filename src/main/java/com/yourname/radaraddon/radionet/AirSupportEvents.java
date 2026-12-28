@@ -74,7 +74,7 @@ public final class AirSupportEvents {
                                         .executes(c -> {
                                             ServerPlayer p = c.getSource().getPlayerOrException();
                                             return reply(c.getSource(), AirSupportOps.summonAs(p, IntegerArgumentType.getInteger(c, "iff"),
-                                                    IntegerArgumentType.getInteger(c, "type"), p.position(), false));
+                                                    IntegerArgumentType.getInteger(c, "type"), p.position()));
                                         }))))
                 .then(Commands.literal("strike")
                         .then(Commands.argument("iff", IntegerArgumentType.integer(1, 9999))

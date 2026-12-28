@@ -622,7 +622,7 @@ public class CompanyHallScreen extends Screen {
         g.fill(x,b,split-5,bot,0xff09221b);
         meter(g,x+3,b+5,w,"券",n.cheque,n.chequeNeed,MINT);
         meter(g,x+3,b+22,w,"研发点",n.rp,n.rpNeed,0xff6cd9f4);
-        meter(g,x+3,b+39,w,"秒",n.time,n.timeNeed,0xffffcd79);
+        meter(g,x+3,b+39,w,"秒",n.time,n.displayedTimeNeed(),0xffffcd79);
         TechBlueprintRenderer.render(g,n,split+2,y,right-split-2,bot-y-21);
         var pre=missing(n);
         String hint=pre!=null ? "前置  >  "+pre.name : !n.unlocked ? "需进入时代 "+(studyStage+1)
@@ -853,7 +853,7 @@ public class CompanyHallScreen extends Screen {
             blitTechIcon(g,id,a+6,b+7,1.1f);
             label(g,n.name,a+28,b+5,CARD-31,n.unlocked ? PALE : DIM);
             label(g,(phases.stage(id)+1)+(phases.isCore(id) ? " 核心 " : "  ")+statusOf(n),a+28,b+18,CARD-31,tint);
-            if(n.time>0 && n.timeNeed>0) g.fill(a,b+HIGH-2,a+Math.min(CARD,Math.round(CARD*n.time/(float)n.timeNeed)),b+HIGH,tint);
+            if(n.time>0 && n.displayedTimeNeed()>0) g.fill(a,b+HIGH-2,a+Math.min(CARD,Math.round(CARD*n.time/(float)n.displayedTimeNeed())),b+HIGH,tint);
         }
         g.pose().popPose();
         g.disableScissor();
@@ -869,7 +869,7 @@ public class CompanyHallScreen extends Screen {
             g.fill(end-102,bot+5,end-3,bot+20,0xff18543e);
             g.drawCenteredString(font,"工厂配方  "+recipes.size()+"  >",end-52,bot+8,MINT);
         }
-        String info="券 "+n.cheque+"/"+n.chequeNeed+"   点 "+n.rp+"/"+n.rpNeed+"   剩余 "+TechCatalog.formatSec(Math.max(0,n.timeNeed-n.time));
+        String info="券 "+n.cheque+"/"+n.chequeNeed+"   点 "+n.rp+"/"+n.rpNeed+"   剩余 "+TechCatalog.formatSec(Math.max(0,n.displayedTimeNeed()-n.time));
         if(n.matNeed>0) info+="   料 "+n.mat+"/"+n.matNeed;
         if(n.questNeed>0) info+="   任务 "+n.quest+"/"+n.questNeed;
         label(g,info,x+6,bot+21,treeW()-10,DIM);

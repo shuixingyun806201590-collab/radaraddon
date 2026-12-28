@@ -78,10 +78,13 @@ public final class HeavyRecipes {
         return u == null ? "" : u.key();
     }
 
-    /** Naval bases receive supplies and VTOL aircraft only. The server validates the actual site. */
+    /** Callers without a live barracks proof can only select deck aircraft and supplies. */
     public static boolean carrierEligible(String id) {
-        String key = unitKey(id);
-        return category(id) == 0 || "ch53".equals(key) || key.startsWith("rseji");
+        return carrierEligible(id,false);
+    }
+
+    public static boolean carrierEligible(String id,boolean barracks) {
+        return category(id) == 0 || com.yourname.radaraddon.logistics.SupplyRules.carrierAllows(unitKey(id),barracks);
     }
 
     static List<TechCatalog.Cost> costs(int materials, int fuel) {

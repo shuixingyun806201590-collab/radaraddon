@@ -40,7 +40,7 @@ public final class TechBlueprintRenderer {
         if (n.rpNeed > 0) { total++; sum += ratio(n.rp,n.rpNeed); }
         if (n.matNeed > 0) { total++; sum += ratio(n.mat,n.matNeed); }
         if (n.questNeed > 0) { total++; sum += ratio(n.quest,n.questNeed); }
-        if (n.timeNeed > 0) { total++; sum += ratio(n.time,n.timeNeed); }
+        if (n.displayedTimeNeed() > 0) { total++; sum += ratio(n.time,n.displayedTimeNeed()); }
         return total == 0 ? 0 : sum / total;
     }
 

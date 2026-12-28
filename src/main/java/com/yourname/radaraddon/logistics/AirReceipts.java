@@ -74,7 +74,7 @@ final class AirReceipts {
             until=Math.max(until,paid);
         }
         u.stay=true;
-        u.readyAt=until;
+        u.ready(until,SupplyRules.REARM);
         u.roster.remove("paidBase");
         u.roster.remove("paidUntil");
         u.roster.remove("absent");

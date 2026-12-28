@@ -53,6 +53,18 @@ public final class MiluStrikeOps {
 
     private MiluStrikeOps() {}
 
+    /** Quote only the requesting player's server-approved order. Zero means none. */
+    public static byte activeAmmo(ServerPlayer player) {
+        MiluStrikeJob job = JOBS.get(player.getUUID());
+        return job == null ? 0 : job.ammo;
+    }
+
+    private static boolean refundable(MiluStrikeJob job) {
+        // The first round in each volley is prepaid. A failed spawn may be retried
+        // without charging again. Once a round has launched its volley is final.
+        return job.firstCost > 0 && job.roundsLeft == MiluStrikeCatalog.roundsPerVolley(job.kind);
+    }
+
     @Nullable
     public static String call(ServerPlayer player, MiluStrikePacket p) {
         if (player == null || p == null) return "§c呼叫失败";
@@ -77,11 +89,11 @@ public final class MiluStrikeOps {
         }
         if (!ChequeCurrency.itemsPresent()) return "§c未安装绿宝石券（taov_core:emerald_cheque）";
         int cost = MiluStrikeCatalog.costPerVolley(ammo);
-        if (ChequeCurrency.balanceInInventory(player.getInventory()) < cost) {
+        if (cost <= 0) return "§c支援弹种未定价";
+        if (!ChequeCurrency.tryTake(player, cost)) {
             return "§c券不够（本轮 " + cost + "，现有 "
                     + ChequeCurrency.balanceInInventory(player.getInventory()) + "）";
         }
-        if (!ChequeCurrency.tryTake(player, cost)) return "§c扣券失败";
         // D3：服务器可禁止"破坏方块"的场外支援；禁止时改为不破坏（只免米露自身弹药）。
         boolean grief = p.grief && RadioServerConfig.miluAllowGrief();
         String griefNote = p.grief && !grief ? " §e（本服禁止破坏方块，已改为不破坏）" : "";
@@ -97,7 +109,7 @@ public final class MiluStrikeOps {
         String laser = ammo.laser ? " · 激光弹开火后跟同 IFF 照射收束" : "";
         return "§a场外支援已挂起：" + MiluStrikeCatalog.kindZh(ammo.kind) + "·" + ammo.zh
                 + " ×" + volleys + "轮 · " + MiluStrikeCatalog.scatterZh(scatterId)
-                + "，已扣" + cost + "券。地图右键「开始打击」或激光指示器左键开火" + laser + griefNote;
+                + "，首轮已扣" + cost + "券" + (volleys > 1 ? "，后续每轮扣" + cost + "券" : "") + "。地图右键「开始打击」或激光指示器左键开火" + laser + griefNote;
     }
 
     @Nullable
@@ -120,7 +132,7 @@ public final class MiluStrikeOps {
             pushHold(player, MiluHoldSnapPacket.IDLE);
             return "§e没有场外支援任务";
         }
-        if (job.firstCost > 0 && (job.holding || job.waitingInbound)) {
+        if (refundable(job)) {
             ChequeCurrency.giveChequePoints(player, job.firstCost);
             pushHold(player, MiluHoldSnapPacket.IDLE);
             return "§a已取消场外支援，退回" + job.firstCost + "券";
@@ -172,7 +184,7 @@ public final class MiluStrikeOps {
         if (!(event.getEntity() instanceof ServerPlayer sp)) return;
         RadioNetRules.forget(sp.getUUID());
         MiluStrikeJob job = JOBS.remove(sp.getUUID());
-        if (job != null && job.firstCost > 0 && (job.holding || job.waitingInbound)) {
+        if (job != null && refundable(job)) {
             ChequeCurrency.giveChequePoints(sp, job.firstCost);
         }
         pushHold(sp, MiluHoldSnapPacket.IDLE);
@@ -257,14 +269,14 @@ public final class MiluStrikeOps {
                 finish(sl, job, "§a场外支援结束");
                 return;
             }
-            MiluStrikeAmmo ammo = MiluStrikeCatalog.byId(job.ammo);
-            int cost = MiluStrikeCatalog.costPerVolley(ammo);
+            // Keep the approved unit price throughout the order, including any refund.
+            int cost = job.firstCost;
             ServerPlayer p = sl.getServer().getPlayerList().getPlayer(job.player);
             if (p == null || p.level() != sl) {
                 JOBS.remove(job.player);
                 return;
             }
-            if (!ChequeCurrency.tryTake(p, cost)) {
+            if (cost <= 0 || !ChequeCurrency.tryTake(p, cost)) {
                 JOBS.remove(job.player);
                 pushHold(p, MiluHoldSnapPacket.IDLE);
                 tell(sl, job, "§e券不够，后续轮次取消（本轮 " + cost + "）");
