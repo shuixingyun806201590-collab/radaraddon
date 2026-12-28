@@ -49,6 +49,18 @@ final class TechCatalogSeed {
         secondEra();
         thirdEra();
         finalEra();
+        armyLogistics();
+    }
+
+    private static void armyLogistics() {
+        // dev_radio is the retired ID. Both radios now belong to dev_wheel.
+        n("army_fob_base", "基础后勤包", "army_logistics", List.of("dev_wheel"), 450, 10, 5,
+                "fob_core", "radaraddon:fob_core", "工业建材、燃料补给、一体出货、军营与前线 FOB，开放步兵班、卡车和轻型车编制。", 2, 15);
+        n("army_armor_heli", "装甲与陆航包", "army_logistics", List.of("army_fob_base"), 1000, 22, 18,
+                "", "radaraddon:heli_rotor", "主战坦克、基础运输直升机，以及搭载机炮或火箭弹的武装直升机。", 6, 15);
+        // bmb_jdam includes KH-38MT / Spike and already requires laser and IR via msl_sarh → msl_ir.
+        n("army_adv_air", "精锐制导与航空包", "army_logistics", List.of("army_armor_heli", "bmb_jdam"), 2400, 55, 40,
+                "airport_control", "radaraddon:airport_control", "机场控制端、航母机场、激光与红外及电视制导陆航编制、固定翼战机与大型运输机。", 10, 15);
     }
 
     private static void firstEra() {

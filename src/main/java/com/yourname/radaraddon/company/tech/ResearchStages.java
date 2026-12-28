@@ -10,13 +10,13 @@ public final class ResearchStages {
     private static final List<String> CORES = List.of("ind_build","ind_tools","ind_freight","ind_control");
     private static final List<Set<String>> CHOICES = List.of(
         Set.of("radar_search", "msl_pads", "radar_airborne", "msl_ir", "n001",
-                "radar_sonar", "dev_naval_1", "dev_wheel", "dev_ground_1"),
+                "radar_sonar", "dev_naval_1", "dev_wheel", "dev_ground_1", "army_fob_base"),
         Set.of("ecm_esm", "radar_track", "dev_landing", "bmb_med", "msl_sarh",
                 "radar_nfc", "ecm_gun", "msl_vls", "dev_rig", "dev_atgm_2",
-                "msl_rkt_mlrs"),
+                "msl_rkt_mlrs", "army_armor_heli"),
         Set.of("radar_cbr", "ecm_ciws", "dev_recovery", "dev_payload", "bmb_jdam",
                 "ecm_spec", "dev_deck", "dev_naval_mk41", "dev_heavy", "dev_limb",
-                "dev_heli"),
+                "dev_heli", "army_adv_air"),
         Set.of("radar_aesa", "dev_sam", "dev_air", "dev_special", "dev_large",
                 "bmb_nuke", "dev_ocean", "dev_strike", "msl_ncruise")
     );

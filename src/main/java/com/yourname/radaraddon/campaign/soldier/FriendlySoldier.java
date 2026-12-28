@@ -38,11 +38,14 @@ public final class FriendlySoldier extends SoldierMob {
 
     CompoundTag savedMind;
     UUID owner;
+    UUID logistics;
+    Vec3 logisticsGoal;
+    boolean logisticsRecall;
     // Siege garrisons share the player's side, but their squad register and lifetime belong to their point.
     UUID postGroup;
     int homeTown = -1, homeSector = -1;
     UUID groupId() { return postGroup == null ? owner : postGroup; }
-    @Override public boolean shouldBeSaved() { return postGroup == null && super.shouldBeSaved(); }
+    @Override public boolean shouldBeSaved() { return postGroup == null && logistics == null && super.shouldBeSaved(); }
     int squad = -1, member;
     double goalX, goalZ;
     private Vec3 marchPoint;
@@ -291,6 +294,8 @@ public final class FriendlySoldier extends SoldierMob {
 
     @Override
     public void onRemovedFromWorld() {
+        if (logistics != null && level() instanceof ServerLevel l && getRemovalReason() == RemovalReason.UNLOADED_TO_CHUNK)
+            com.yourname.radaraddon.campaign.RegionOrders.remoteGroups(l).logistics.unloaded(l, this);
         if(postGroup!=null && level() instanceof ServerLevel l && getRemovalReason()==RemovalReason.UNLOADED_TO_CHUNK)
             com.yourname.radaraddon.campaign.RegionOrders.remoteGroups(l).parkPost(l,this);
         super.onRemovedFromWorld();

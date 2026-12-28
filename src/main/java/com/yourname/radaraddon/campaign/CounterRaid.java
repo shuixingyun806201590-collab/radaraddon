@@ -85,7 +85,7 @@ public final class CounterRaid {
             for(int i=0;i<64;i++)losses[i]=Math.max(0,losses[i]-1);
             decay=d.clock+1200;sd.setDirty();
         }
-        if(target>=cd.state.length || target>=0 && !cd.vertex(target)){end(sd,false,d.clock);return;}
+        if(target>=cd.state.length || target>=0 && !cd.vertex(target)){clear(sd,false,d.clock);return;}
         if(target>=0){
             if(remaining>=0)return;
             CampaignConvoy found=null;
@@ -93,13 +93,13 @@ public final class CounterRaid {
             var base=d.nodes.get(TEMP);
             if(!sd.taken.contains(target) || d.clock>=next){
                 if(found!=null)ReliefColumn.retire(found);
-                end(sd,false,d.clock);return;
+                clear(sd,false,d.clock);return;
             }
             if(found==null || found.alive()==0){
                 // Convoys may be pruned before this tick. Keep the same raid and its
                 // original timeout while a surviving temporary base musters a replacement.
                 if(base==null || !base.temporary || base.disabled || base.pacRepairAt>=0){
-                    end(sd,false,d.clock);return;
+                    clear(sd,false,d.clock);return;
                 }
                 if(reinforceAt==0){reinforceAt=d.clock+6000;sd.setDirty();}
                 if(d.clock>=reinforceAt && CampaignBudget.room()){
@@ -153,6 +153,11 @@ public final class CounterRaid {
                 "§c[反攻] 敌车队逼近城 "+pick+"  X "+cd.x[pick]+"  Z "+cd.z[pick]+"，请拦截"),false);
     }
     void end(CampaignSiegeData sd,boolean won,long clock){
+        // Only called after an actual defence. An intercepted convoy or a timed-out raid never counts.
+        if(!won && defending(target))sd.fronts.logistics.defeated(target,clock);
+        clear(sd,won,clock);
+    }
+    private void clear(CampaignSiegeData sd,boolean won,long clock){
         if(target>=0)losses[target]=0;
         if(won)ceasefire=System.currentTimeMillis()+32L*3600000;
         next=clock+12000;reinforceAt=0;target=remaining=-1;column=null;sd.setDirty();

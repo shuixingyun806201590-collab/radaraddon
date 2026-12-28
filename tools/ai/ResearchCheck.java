@@ -23,8 +23,12 @@ public class ResearchCheck {
             branches.computeIfAbsent(nodes.group(3), k->new LinkedHashMap<>()).put(id, graph.get(id));
             costs.put(id,new int[]{1,Integer.parseInt(nodes.group(5)),Integer.parseInt(nodes.group(6)),Integer.parseInt(nodes.group(7))});
         }
-        check(graph.size()==44,"node count "+graph.size());
-        check(branches.keySet().equals(Set.of("industry","radar","aviation","naval","ground")),"branches");
+        check(graph.size()==47,"node count "+graph.size());
+        check(branches.keySet().equals(Set.of("industry","radar","aviation","naval","ground","army_logistics")),"branches");
+        check(graph.get("army_fob_base").equals(List.of("dev_wheel")) &&
+                graph.get("army_armor_heli").equals(List.of("army_fob_base")) &&
+                graph.get("army_adv_air").equals(List.of("army_armor_heli","bmb_jdam")) &&
+                graph.get("bmb_jdam").contains("msl_sarh") && graph.get("msl_sarh").contains("msl_ir"), "army prerequisites");
         Set<String> done=new HashSet<>();
         var initial=new ResearchStages(graph,done::contains);
         int[][] sums=new int[4][4];
@@ -41,7 +45,7 @@ public class ResearchCheck {
                 }
             }
         }
-        check(Arrays.deepEquals(sums,new int[][]{{10,4000,90,40},{12,9900,226,170},{12,21200,488,340},{10,44000,995,670}}),Arrays.deepToString(sums));
+        check(Arrays.deepEquals(sums,new int[][]{{11,4450,100,45},{13,10900,248,188},{13,23600,543,380},{10,44000,995,670}}),Arrays.deepToString(sums));
         for (String id:List.of("bmb_nuke","msl_ncruise")) check(costs.get(id)[3]==120,"nuclear cap");
         check(initial.current==0 && !initial.allows("ind_tools",false) && initial.allows("ind_tools",true),"old investment");
         for(int s=0;s<3;s++) {
@@ -65,7 +69,7 @@ public class ResearchCheck {
         }
         for(int i=0;i<graph.size();i++) for(var id:graph.keySet())
             if(done.containsAll(graph.get(id)) && new ResearchStages(graph,done::contains).allows(id,false)) done.add(id);
-        check(done.size()==44,"inaccessible node");
+        check(done.size()==graph.size(),"inaccessible node");
         var recipes=Pattern.compile("r\\(\"(\\w+)\", \"([^\"]+)\", \"(\\w+)\", .*?\"((?:minecraft|radaraddon):\\w+)\", \\d+, \\d+").matcher(seed);
         Set<String> ids=new HashSet<>();
         Map<String,String> outputs=new HashMap<>();
@@ -77,7 +81,10 @@ public class ResearchCheck {
             check(outputs.put(out,tech)==null,"duplicate product "+out);
             check(!out.matches(".*:(steering_gear|engine_telegraph|.*torpedo(item|block)|fightercockpit.*|tank_gun_.*|tank_apfsds_round|naval_(core|panel|edge|corner)|carrier_deck|portable_aps|rotary_giant_.*|.*armor_steel.*|era_.*)"),"excluded "+out);
         }
-        check(ids.size()==389 && outputs.values().containsAll(graph.keySet()),"factory count "+ids.size());
+        // The three new UNIT BAY bundles are gated separately from the original item recipes.
+        var itemNodes=new HashSet<>(graph.keySet());
+        itemNodes.removeAll(branches.get("army_logistics").keySet());
+        check(ids.size()==389 && outputs.values().containsAll(itemNodes),"factory count "+ids.size());
         check("dev_sam".equals(outputs.get("radaraddon:patriot_radar")) && "msl_ncruise".equals(outputs.get("radaraddon:naval_nuke_shell")),"endgame");
         check("radar_airborne".equals(outputs.get("radaraddon:seatblock")) && "radar_sonar".equals(outputs.get("radaraddon:torpedo_net")),"entry kit");
         check(graph.get("radar_track").equals(List.of("radar_search")) &&
@@ -101,6 +108,6 @@ public class ResearchCheck {
         check(new ResearchStages(graph,id->id.equals("ind_build")).current==1,"removed electives");
         graph.keySet().removeIf(initial::isCore);
         check(!new ResearchStages(graph,done::contains).enabled,"pack fallback");
-        System.out.println("PASS 44 nodes, 4 eras, "+ids.size()+" products, 3 gates, backfill, DAG, 79100 / 1799 / 1220, custom packs");
+        System.out.println("PASS 47 nodes, 4 eras, "+ids.size()+" products, 3 gates, backfill, DAG, 82950 / 1886 / 1283, custom packs");
     }
 }

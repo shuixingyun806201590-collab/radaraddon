@@ -12,6 +12,7 @@ import java.util.function.Consumer;
 /** A squad has one owner of its members. Only walking groups can transfer into this ledger. */
 public final class RemoteSquads {
     private final List<CompoundTag> rows=new ArrayList<>();
+    public final LogisticsRosterFoot logistics = new LogisticsRosterFoot(rows);
     private CompoundTag postTimers=new CompoundTag();
     private static final String POST="post92";
     private static final int GARRISON=-2;
@@ -33,6 +34,7 @@ public final class RemoteSquads {
         t.put("postTimers92",postTimers.copy());
         ListTag out=new ListTag();
         for(var r:rows)out.add(r.copy());
+        logistics.write(out);
         t.put("outside74",out);
     }
     private static String id(CompoundTag r){return (r.hasUUID("owner")?"F":"S")+r.getInt("id");}
@@ -47,7 +49,7 @@ public final class RemoteSquads {
         return size;
     }
     // Garrison quotas are per sector. They do not take player radio, transport, or assault slots.
-    private boolean full(){
+    boolean full(){
         if(rows.size()<96)return false;
         int count=0;
         for(var r:rows)if(!r.contains(POST) && ++count>=96)return true;
@@ -81,7 +83,7 @@ public final class RemoteSquads {
         r.put("people",new ListTag());
         return r;
     }
-    private static CompoundTag member(FriendlySoldier s,int index){
+    static CompoundTag member(FriendlySoldier s,int index){
         var tag=s.saveWithoutId(new CompoundTag());
         tag.putInt("role74",s.roleId());tag.putInt("kit74",s.kit());tag.putInt("index74",index);
         return tag;
@@ -131,6 +133,7 @@ public final class RemoteSquads {
     public void stopping(ServerLevel l){
         for(var s:SiegeInfantry.everyone())if(s.level()==l && s.isAlive())parkEnemy(l,s);
         for(var s:FriendGroup.all(l))if(s.isAlive() && s.postGroup!=null)parkPost(l,s);
+        RegionOrders.remoteDirty(l); // include live FOB members even between two ledger ticks
     }
     void parkEnemy(ServerLevel l,SiegeSoldier s){
         if(s.town<0 || (s.town>=64 && s.town!=FIELD) || s.squad<0 || s.getHealth()<=0 || s.isPassenger())return;
@@ -274,7 +277,7 @@ public final class RemoteSquads {
     public void objectives(ServerLevel l,int town,com.yourname.radaraddon.campaign.siege.SiegeSectors sec,
                            com.yourname.radaraddon.campaign.siege.SiegeCity city){
         for(var r:rows){
-            if(r.contains(POST)||r.contains("carrier76")||r.getBoolean("radio76")||r.getList("people",10).isEmpty())continue;
+            if(r.contains(POST)||r.contains(LogisticsRosterFoot.LEASE)||r.contains("carrier76")||r.getBoolean("radio76")||r.getList("people",10).isEmpty())continue;
             var p=pos(r);
             int k=sec.at((int)Math.floor(p.x),(int)Math.floor(p.z));
             boolean ours=r.hasUUID("owner");
@@ -324,7 +327,8 @@ public final class RemoteSquads {
         for(var m:units){
             if(m.isPassenger() || m.isVehicle() || !m.isAlive() || m.isRemoved() || m.hurtTime>0 || m.tickCount<60
                 || m.distanceToSqr(first)>40*40 || near(l,m.position(),128) || m.isLeashed() || m.smoking() || m.smokeReserved || m.grenadeThrowActive() || !m.onGround())return;
-            if(m instanceof FriendlySoldier a && (a.busyTransport() || a.idle || a.paratrooper() || a.postGroup!=null))return;
+            if(m instanceof FriendlySoldier a && (a.busyTransport() || a.idle || a.paratrooper() || a.postGroup!=null
+                    || a.logistics!=null && nearFoot(l,a.position())))return;
             if(m instanceof SiegeSoldier e && (e.town!=FIELD && !CampaignCitySiege.running(l,CampaignSavedData.get(l),e.town)))return;
             var member=m.saveWithoutId(new CompoundTag());
             member.putDouble("dx92",m.getX()-first.getX());member.putDouble("dz92",m.getZ()-first.getZ());
@@ -332,10 +336,31 @@ public final class RemoteSquads {
             if(!r.hasUUID("wounded") && m.getHealth()<m.getMaxHealth())r.putUUID("wounded",m.getUUID());
             people.add(member);
         }
+        if (first instanceof FriendlySoldier leader && leader.logistics != null) {
+            r.putUUID(LogisticsRosterFoot.LEASE, leader.logistics);
+            r.putBoolean(LogisticsRosterFoot.RETURNING, leader.logisticsRecall);
+            if (leader.logisticsGoal != null) {
+                r.putDouble("gx", leader.logisticsGoal.x);
+                r.putDouble("gz", leader.logisticsGoal.z);
+            }
+        }
         if(r.getInt("town")==FIELD)r.putLong("retire92",l.getGameTime()+18000);
         r.put("people",people);rows.add(r);
         for(var m:units)m.discard();
     }
+    private boolean shouldWake(ServerLevel l, CompoundTag row) {
+        return row.hasUUID(LogisticsRosterFoot.LEASE) ? nearFoot(l, pos(row)) : near(l, pos(row), 104);
+    }
+
+    private static boolean nearFoot(ServerLevel l, Vec3 center) {
+        for (var viewer : l.players()) {
+            if (viewer.isSpectator() || !viewer.isAlive() || com.yourname.radaraddon.vs2.FarCoordEntityGuard.isForgeFakePlayer(viewer)) continue;
+            Vec3 here = SoldierPlayers.at(l, viewer);
+            if (here != null && here.distanceToSqr(center) < 128 * 128) return true;
+        }
+        return false;
+    }
+
     private void wake(ServerLevel l,CompoundTag r){
         var people=r.getList("people",10);
         Vec3 center=pos(r);
@@ -343,7 +368,9 @@ public final class RemoteSquads {
         var district=r.contains(POST)?CampaignCitySiege.sectorsOf(r.getInt("siege92")):null;
         if(r.contains(POST) && (district==null || r.getInt(POST)<0 || r.getInt(POST)>=district.zones.size()))return;
         // Do not wake over capacity into permanently idle units.
-        if(own && !r.contains(POST) && FriendRules.room(FriendGroup.countOwner(r.getUUID("owner")),
+        if (r.hasUUID(LogisticsRosterFoot.LEASE)) {
+            if (FriendGroup.countAll() + people.size() > FriendRules.ALL) return;
+        } else if(own && !r.contains(POST) && FriendRules.room(FriendGroup.countOwner(r.getUUID("owner")),
                 FriendGroup.countAll(),people.size())<people.size())return;
         int id=r.getInt("id");
         // A blocked fifth landing must leave one squad, one radio handle and one smoke charge.
@@ -391,6 +418,7 @@ public final class RemoteSquads {
                 s.hasGoal=r.contains("gx");s.goalX=r.getDouble("gx");s.goalZ=r.getDouble("gz");
             }else if(unit instanceof FriendlySoldier s){
                 s.remoteId=id;
+                if (r.hasUUID(LogisticsRosterFoot.LEASE)) logistics.waking(l, r, s);
                 if(r.contains(POST)){
                     s.homeTown=r.getInt("siege92");s.homeSector=r.getInt(POST);
                     s.postGroup=SiegePosts.group(s.homeTown,s.homeSector);
@@ -621,7 +649,7 @@ public final class RemoteSquads {
     }
     private void advance(ServerLevel l,CompoundTag r,RemoteBattle frame){
         Vec3 p=pos(r);
-        var goal=r.contains(POST)?null:RegionOrders.location(l,id(r),p.y);
+        var goal=r.contains(POST) || r.getBoolean(LogisticsRosterFoot.RETURNING)?null:RegionOrders.location(l,id(r),p.y);
         if(goal!=null){
             r.putDouble("gx",goal.x);r.putDouble("gz",goal.z);r.putBoolean("radio76",true);
         }else if(r.getBoolean("radio76")){
@@ -635,7 +663,10 @@ public final class RemoteSquads {
             SquadSmoke.remote(l,r);
         boolean mounting=r.getBoolean("mounting92");
         r.remove("mounting92");
-        if(!mounting && !r.contains("carrier76") && r.contains("gx") && (!frame.fired || goal!=null) && !r.getList("people",10).isEmpty()){
+        if(!mounting && (!frame.fired || goal!=null))walk(l,r,p);
+    }
+    private static void walk(ServerLevel l, CompoundTag r, Vec3 p) {
+        if(!r.contains("carrier76") && r.contains("gx") && !r.getList("people",10).isEmpty()){
             Vec3 delta=new Vec3(r.getDouble("gx")-p.x,0,r.getDouble("gz")-p.z);
             if(delta.lengthSqr()>1)for(var member:r.getList("people",10))((CompoundTag)member).remove("AtSetup92");
             Vec3 next=p.add(delta.normalize().scale(Math.min(3,delta.length())));
@@ -685,7 +716,7 @@ public final class RemoteSquads {
                     !CampaignCitySiege.running(l,campaign,r.getInt("town")))){
                 r.remove("people");continue;
             }
-            if(near(l,pos(r),104)){
+            if(shouldWake(l,r)){
                 if(r.contains("carrier76"))release(r);
                 wake(l,r);
                 if(r.getList("people",10).isEmpty())continue;
@@ -725,16 +756,23 @@ public final class RemoteSquads {
     }
     public boolean tick(ServerLevel l,boolean enabled){
         sightings.clear();reports.clear();sightTick=-1;
-        if(SoldierPlayers.of(l).isEmpty())return false;
+        boolean empty = SoldierPlayers.of(l).isEmpty();
+        if (empty && rows.stream().noneMatch(row -> row.hasUUID(LogisticsRosterFoot.LEASE))) return false;
         var campaign=CampaignSavedData.get(l);
         if(campaign.paused)return false;
         // The radio coordination toggle controls orders, not the existence of deployed soldiers.
-        if(!enabled)for(var r:rows)if(r.contains("carrier76"))release(r);
-        if(!campaign.enabled){
+        if(!empty && !enabled)for(var r:rows)if(r.contains("carrier76"))release(r);
+        if(empty || !campaign.enabled){
             // Disabling coordination must not strand a previously parked group.
             boolean changed=false;
-            for(var r:rows)if(r.contains("carrier76")){release(r);changed=true;}
-            for(var r:rows)if(near(l,pos(r),104)){
+            if(!empty)for(var r:rows)if(r.contains("carrier76")){release(r);changed=true;}
+            for(var r:rows){
+                if (r.hasUUID(LogisticsRosterFoot.LEASE) && !r.contains("carrier76")) {
+                    walk(l,r,pos(r));
+                    r.remove("firing75");
+                    changed=true;
+                }
+                if (empty || !shouldWake(l,r)) continue;
                 int n=r.getList("people",10).size();
                 wake(l,r);
                 changed|=r.getList("people",10).size()!=n;

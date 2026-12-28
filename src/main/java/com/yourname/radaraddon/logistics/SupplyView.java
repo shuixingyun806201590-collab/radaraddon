@@ -1,0 +1,119 @@
+package com.yourname.radaraddon.logistics;
+
+import com.yourname.radaraddon.campaign.*;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.*;
+import net.minecraft.server.level.*;
+import net.minecraft.world.phys.Vec3;
+import static com.yourname.radaraddon.logistics.SupplyRules.*;
+
+/** Owner-filtered, bounded copies. The factory channel owns all screens and network IDs. */
+final class SupplyView {
+    static CompoundTag base(ServerLevel l,SupplyPost p){
+        CompoundTag t=new CompoundTag();
+        t.putString("id",p.id.toString());t.putString("name",p.name());t.putLong("pos",p.anchor().asLong());
+        Vec3 at=p.world(l);
+        if(at!=null){t.putInt("x",(int)Math.floor(at.x));t.putInt("z",(int)Math.floor(at.z));}
+        t.putBoolean("ready",p.online()&&at!=null);t.putBoolean("sea",p.sea());t.putBoolean("field",p.field);
+        t.putBoolean("barracks",p.barracks!=null);t.putBoolean("airport",p.airport!=null);
+        t.putInt("materials",p.get(MATERIALS));t.putInt("fuel",p.get(FUEL));
+        t.putString("reason",at==null?"航母暂不可用":p.online()?"":p.field?"缺少功能区或友占公路":
+            p.sea()?"缺机场区域":p.airport==null?"缺机场控制端":"缺军营核心");
+        return t;
+    }
+    static CompoundTag bases(ServerPlayer player){
+        CompoundTag t=new CompoundTag();ListTag bases=new ListTag();
+        var l=player.serverLevel();
+        if(PostSites.live(l))for(var p:SupplyBook.get(l).posts.values()){
+            if(!p.field&&p.owner.equals(player.getUUID()))bases.add(base(l,p));
+            if(bases.size()>=48)break;
+        }
+        t.put("bases",bases);return t;
+    }
+    static CompoundTag scope(ServerLevel l,SupplyPost p){
+        CompoundTag t=new CompoundTag();Vec3 pt=p.world(l);
+        if(pt==null)return t;
+        t.putLong("core",p.anchor().asLong());t.putInt("radius",p.field?RADIUS:AIRFIELD);t.putBoolean("airport",!p.field);
+        t.putDouble("worldX",pt.x);t.putDouble("worldZ",pt.z);t.put("areas",p.areas());return t;
+    }
+    static CompoundTag terminal(ServerLevel l,SupplyPost p,BlockPos pos){
+        SupplyBook book=SupplyBook.get(l);CompoundTag t=base(l,p);
+        t.merge(scope(l,p));t.putLong("core",pos.asLong());
+        t.putBoolean("road",p.road);t.putInt("hp",p.hp);
+        t.putInt("ammo",p.ammo());t.putInt("ammoMax",256);t.putInt("fuelMax",64);
+        t.putInt("threshold",p.threshold);t.putBoolean("active",p.online());
+        t.putString("vehicle",p.offer());t.putInt("vehiclePrice",price(p.offer()));
+        t.putString("infantry","infantry");t.putInt("infantryPrice",2000);
+        t.putInt("cd",Supplies.remaining(p));
+        var rear=p.field?book.posts.get(p.rear):p;
+        t.putBoolean("auto",rear!=null&&rear.auto);
+        var pool=new ListTag();int trucks=0,helis=0;
+        if(rear!=null){
+            for(var u:rear.pool.values())if(u.parked()&&!u.mercenary){
+                if(u.model.equals("truck"))trucks++;
+                if(u.model.equals("ch53"))helis++;
+            }
+            t.putInt("needTruck",rear.deficits.getOrDefault("truck",0));t.putInt("needHeli",rear.deficits.getOrDefault("ch53",0));
+        }
+        t.putInt("truckPrice",price("truck"));t.putInt("heliPrice",price("ch53"));
+        t.putInt("trucks",trucks);t.putInt("helis",helis);
+        for(var u:p.pool.values()){
+            var row=new CompoundTag();row.putString("id",u.id.toString());row.putString("model",u.model);
+            row.putString("name",u.model+(u.mercenary?" · 雇佣":""));
+            row.putBoolean("deployed","ACTIVE".equals(u.state)||"RECALL".equals(u.state));
+            row.putBoolean("home",u.parked());row.putString("state",u.state);row.putBoolean("mercenary",u.mercenary);
+            row.putInt("remaining",(int)Math.max(0,(u.readyAt-l.getGameTime()+19)/20));row.putInt("count",1);pool.add(row);
+        }
+        t.put("pool",pool);ListTag targets=new ListTag(),cargo=new ListTag();
+        for(var other:book.posts.values()){
+            if(other!=p&&other.owner.equals(p.owner))targets.add(base(l,other));
+            if(targets.size()>=48)break;
+        }
+        p.stock.forEach((k,v)->{
+            var row=new CompoundTag();row.putString("id",k);row.putString("name",k.substring(k.indexOf(':')+1));row.putInt("count",v);
+            cargo.add(row);
+        });
+        t.put("targets",targets);t.put("cargo",cargo);return t;
+    }
+    static CompoundTag map(ServerPlayer player){
+        var t=new CompoundTag();ServerLevel l=player.serverLevel();if(!PostSites.live(l))return t;
+        var book=SupplyBook.get(l);ListTag zones=new ListTag(),routes=new ListTag(),fobs=new ListTag(),losses=new ListTag();
+        for(FrontRegion region:LogisticFront.regions(l)){
+            var row=new CompoundTag();row.putInt("x",region.x());row.putInt("z",region.z());
+            row.putInt("supply",region.supply());row.putInt("radius",600);row.putInt("reserve",region.reserve());
+            row.putInt("advance",region.advance());row.putInt("suppressed",region.suppressedSeconds());zones.add(row);
+        }
+        for(var p:book.posts.values()){
+            if(!p.owner.equals(player.getUUID())||p.world(l)==null)continue;
+            var row=base(l,p);row.putInt("radius",p.sea()?300:p.field?600:128);
+            row.putInt("supply",p.online()?p.health():0);row.putBoolean("road",p.road);fobs.add(row);
+            if(p.field&&p.commissioned&&!p.road&&routes.size()<32){
+                var source=book.posts.get(p.rear);
+                if(source!=null&&source.world(l)!=null)routes.add(route(source.world(l),p.world(l),null,false,true));
+            }
+            if(fobs.size()>=64)break;
+        }
+        for(var o:book.jobs.values()){
+            if(!player.getUUID().equals(o.owner))continue;
+            var a=book.posts.get(o.from);var b=book.posts.get(o.to);
+            if(a==null||b==null||a.world(l)==null||b.world(l)==null)continue;
+            var row=route(a.world(l),b.world(l),o.path,o.mode.equals("ch53")||o.mode.equals("il76"),o.broken);
+            row.putInt("x",(int)o.position.x);row.putInt("z",(int)o.position.z);
+            row.putString("mode",o.mode);row.putBoolean("returning",o.returning);routes.add(row);
+            if(routes.size()>=64)break;
+        }
+        for(var hit:book.losses)if(player.getUUID().equals(hit.getUUID("owner")))losses.add(hit.copy());
+        t.put("zones",zones);t.put("routes",routes);t.put("fobs",fobs);t.put("losses",losses);return t;
+    }
+    private static CompoundTag route(Vec3 a,Vec3 b,long[] path,boolean air,boolean broken){
+        int n=path==null?0:Math.min(32,path.length);
+        int[] points=new int[4+2*n];points[0]=(int)a.x;points[1]=(int)a.z;
+        for(int i=0;i<n;i++){
+            BlockPos p=BlockPos.of(path[i*(path.length-1)/Math.max(1,n-1)]);
+            points[2+2*i]=p.getX();points[3+2*i]=p.getZ();
+        }
+        points[2+2*n]=(int)b.x;points[3+2*n]=(int)b.z;
+        var t=new CompoundTag();t.putIntArray("points",points);t.putBoolean("air",air);t.putBoolean("broken",broken);return t;
+    }
+    private SupplyView(){}
+}

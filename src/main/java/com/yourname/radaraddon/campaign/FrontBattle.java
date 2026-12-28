@@ -93,7 +93,7 @@ final class FrontBattle {
         for(Tag raw:tag.getList("rosters",Tag.TAG_COMPOUND)){
             var t=(CompoundTag)raw;FrontRoster r=new FrontRoster();
             r.restoreLoss(t.getLong("loss"),t.getLong("loss92"));
-            r.due=Math.min(now+FrontRoster.WAVE,t.getLong("next"));
+            r.due=Math.min(now+2*FrontRoster.WAVE,t.getLong("next"));
             r.chargeAfter=Math.min(now+FrontRoster.CHARGE_REST,t.getLong("rush"));
             r.smokeSpent=t.getInt("smokeSpent");
             r.searched=t.getLong("searched92");
@@ -215,6 +215,12 @@ final class FrontBattle {
               Map<Long,Long> done,long time){
         if(time>=scanAt){
             scanAt=time+20;
+            for (var e : edges) if (!e.drill()) {
+                int morale = fronts.logistics.morale(e);
+                // Do not allocate pressure ledgers for unvisited fronts in a pre-logistics world.
+                var pressure = morale == 0 ? lines.get(e.seed()) : line(e,time);
+                if (pressure != null) pressure.morale(morale);
+            }
             wanted.clear();
             notice.values().removeIf(next->time>=next);
             var previous=new HashMap<>(watching);
@@ -253,7 +259,7 @@ final class FrontBattle {
                 int home=key.edge().home();
                 return new FrontParty[]{create(key,home,time,done),create(key,-home,time,done)};
             });
-            standby.advance(fronts,edges,active,reserves,time);
+            standby.advance(fronts,edges,active,reserves,lines,time);
             allocateHeavy(l,time);
             standby.armor(armor);
             standby.reinforce(l,time,(sector)->line(sector.edge(),time).intensity());
@@ -310,6 +316,7 @@ final class FrontBattle {
         for(var pair:active.values()){
             if(time%10==0 || pair[0].limit==0){
                 var p=line(pair[0].area.edge(),time);
+                pair[0].troops.roster.morale(p.morale());
                 for(var party:pair)party.update(l,time,p.strength());
                 coordinate(l,armor.get(pair[0].area.key()),pair);
                 pair[0].attack(l,pair[1],time);pair[1].attack(l,pair[0],time);

@@ -9,7 +9,11 @@ public final class FrontPressure {
     private final ArrayDeque<Long> hits=new ArrayDeque<>();
     private long sample=-1;
     private double heat,base,tilt,extra;
+    // Supply is sampled by the server, never reconstructed from kills. Zero preserves old fronts.
+    private int morale;
     public FrontPressure(long seed){this.seed=seed;}
+    public void morale(int value){morale=Math.max(-100,Math.min(100,value));}
+    public int morale(){return morale;}
     public void kill(long now){
         if(hits.size()>=2048)hits.removeFirst();
         hits.addLast(now);sample=-1;
@@ -51,7 +55,7 @@ public final class FrontPressure {
     }
     public double rate(boolean ally){
         double rate=base*(1+(ally?tilt:-tilt));
-        return ally?rate*(1-.74*extra/(extra+12)):rate+extra;
+        return ally?rate*(1-.74*extra/(extra+12))*(1-.004*morale):(rate+extra)*(1+.004*morale);
     }
     /** At baseline a defender musters five times as often. Extra losses extend its cycle;
      * relieving the attacking city reduces the allied cycle. */
@@ -61,7 +65,7 @@ public final class FrontPressure {
         // comes from actual player kills, even on an already busy front.
         double pace=.94+.12*(base-24)/95;
         if(ally)return Math.max(.2,normalized*pace);
-        return Math.min(2,.2*(1-tilt)*pace+extra/48);
+        return Math.min(2,(.2*(1-tilt)*pace+extra/48)*(1+.004*morale));
     }
     public double tankChance(){return .125+.375*Math.max(0,(heat-.30)/.70);}
 }

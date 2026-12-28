@@ -172,6 +172,11 @@ public final class CampaignTerritory {
             sd.setDirty();
             if(score>0)advanced.add((((long)g.worldX(i))<<32)|(g.worldZ(i)&0xffffffffL));
         }));
+        for (var entry : grids.entrySet()) {
+            var g = entry.getValue();
+            if (!scans.containsKey(entry.getKey()) && sd.fronts.logistics.march(sd.fronts, d, g, entry.getKey(),
+                    influence.getOrDefault(g, Map.of()))) sd.setDirty();
+        }
         for(var p:list){
             if(p.owner()==null||!active.add(p.key()))continue;
             int x=(int)Math.floor(p.x()),z=(int)Math.floor(p.z());

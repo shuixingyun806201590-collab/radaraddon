@@ -19,10 +19,12 @@ final class CampaignFronts {
     private int stageCursor;
     boolean hasHistory(){return !done.isEmpty() || !pending.isEmpty();}
     static boolean contested(ServerLevel l,int x,int z){
-        var f=CampaignSiegeData.get(l).fronts;
-        for(var e:f.edges){
+        return CampaignSiegeData.get(l).fronts.contested(x,z);
+    }
+    boolean contested(int x,int z){
+        for(var e:edges){
             int k=e.major(x,z);
-            if(k<e.lo()-10 || k>e.hi()+10 || !f.battle.contested(e))continue;
+            if(k<e.lo()-10 || k>e.hi()+10 || !battle.contested(e))continue;
             int m=e.minor(x,z);
             if(m>=FrontPlan.center(e,k,-1,0)-8 && m<=FrontPlan.center(e,k,1,0)+8)return true;
         }
@@ -44,6 +46,7 @@ final class CampaignFronts {
         if(sd.fronts.battle.retire(l,sd.fronts.time))sd.setDirty();
     }
     final FrontBattle battle=new FrontBattle();
+    final LogisticFront logistics=new LogisticFront();
     static long enemyBase(ServerLevel level,int town){return CampaignCitySiege.defense(level,town)!=null?900:6000;}
     long interval(int town,boolean ally,long ordinary){
         return battle.interval(this,edges,time,town,ally,ordinary);
@@ -73,6 +76,8 @@ final class CampaignFronts {
     int stage(int slot) {return FrontAge.stage(time,since[slot]);}
 
     void save(CompoundTag root) {
+        // A pool can exist before the first successful siege and survive losing the last city.
+        logistics.save(root);
         if(time==0 && done.isEmpty() && pending.isEmpty() && Arrays.stream(since).allMatch(v->v<0))return;
         CompoundTag tag=new CompoundTag();
         tag.putLong("active",time);
@@ -92,6 +97,7 @@ final class CampaignFronts {
         root.put("fronts",tag);
     }
     void load(CompoundTag root) {
+        logistics.load(root);
         CompoundTag tag=root.getCompound("fronts");
         closeLines=tag.getBoolean("compact74") || (!tag.contains("pending") && !tag.contains("strips"));
         time=Math.max(0,tag.getLong("active"));
