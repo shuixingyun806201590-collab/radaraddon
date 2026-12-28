@@ -157,6 +157,14 @@ public class TrackLoopCacheProbe {
   if (frame(c,x,u[4],u[4],9) || c.exact() || c.solves()!=5) throw new AssertionError("retain stationary");
   if (frame(c,x,u[2],u[2],14) || c.exact() || c.solves()!=6) throw new AssertionError("stationary miss");
   if (!frame(c,x,u[0],u[1],2) || c.exact() || c.solves()!=8) throw new AssertionError("world time rollback");
+  if (frame(c,x,u[2],u[3],10) || !c.exact()) throw new AssertionError("first sparse pose");
+  if (frame(c,x,u[3],u[4],18) || !c.exact()) throw new AssertionError("sparse motion");
+  for (int i = 1; i <= 105; i++)
+   if (!frame(c,x,u[3],u[4],18+8*i) || c.exact() || c.solves()!=10)
+    throw new AssertionError("repeating sparse endpoints never cached");
+  if (frame(c,x,u[0],u[1],900) || !c.exact()) throw new AssertionError("different sparse pose");
+  u[1][5] += .0001;
+  if (frame(c,x,u[0],u[1],908) || !c.exact()) throw new AssertionError("interior suspension changed");
  }
  public static void main(String[] args) {
   checkRest();
