@@ -81,10 +81,23 @@ public class ResearchCheck {
             check(outputs.put(out,tech)==null,"duplicate product "+out);
             check(!out.matches(".*:(steering_gear|engine_telegraph|.*torpedo(item|block)|fightercockpit.*|tank_gun_.*|tank_apfsds_round|naval_(core|panel|edge|corner)|carrier_deck|portable_aps|rotary_giant_.*|.*armor_steel.*|era_.*)"),"excluded "+out);
         }
-        // The three new UNIT BAY bundles are gated separately from the original item recipes.
-        var itemNodes=new HashSet<>(graph.keySet());
-        itemNodes.removeAll(branches.get("army_logistics").keySet());
-        check(ids.size()==389 && outputs.values().containsAll(itemNodes),"factory count "+ids.size());
+        // Four industrial nodes retain research effects. Their vanilla recipes were retired.
+        var separate=new HashSet<>(graph.keySet());
+        separate.removeAll(outputs.values());
+        check(ids.size()==359 && separate.equals(Set.of("ind_build","ind_tools","ind_control","ind_freight",
+                "army_fob_base","army_armor_heli","army_adv_air")),"factory count "+ids.size()+" "+separate);
+        var heavy=Files.readString(dir.resolve("HeavyRecipes.java"));
+        check(seed.contains("HeavyRecipes.install();"),"heavy production missing");
+        var lines=Pattern.compile("^\\s+(unit|recipe)\\(\"([\\w-]+)\",",Pattern.MULTILINE).matcher(heavy);
+        int units=0;
+        while(lines.find()){
+            boolean unit=lines.group(1).equals("unit");
+            String key=lines.group(2);
+            if(unit){units++;key="unit_"+key.toLowerCase(Locale.ROOT).replace('-','_');}
+            check(ids.add(key),"duplicate industrial recipe "+key);
+        }
+        check(units==16 && ids.size()==381 && ids.containsAll(Set.of("industrial_materials","fuel_supply",
+                "dispatch_terminal","barracks_core","airport_control","fob_core")),"industrial outputs "+ids.size());
         check("dev_sam".equals(outputs.get("radaraddon:patriot_radar")) && "msl_ncruise".equals(outputs.get("radaraddon:naval_nuke_shell")),"endgame");
         check("radar_airborne".equals(outputs.get("radaraddon:seatblock")) && "radar_sonar".equals(outputs.get("radaraddon:torpedo_net")),"entry kit");
         check(graph.get("radar_track").equals(List.of("radar_search")) &&

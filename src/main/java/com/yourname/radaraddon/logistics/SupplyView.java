@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.logistics;
 
 import com.yourname.radaraddon.campaign.*;
+import com.yourname.radaraddon.campaign.soldier.SquadTemplate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.*;
 import net.minecraft.server.level.*;
@@ -43,7 +44,7 @@ final class SupplyView {
         t.putInt("ammo",p.ammo());t.putInt("ammoMax",256);t.putInt("fuelMax",64);
         t.putInt("threshold",p.threshold);t.putBoolean("active",p.online());
         t.putString("vehicle",p.offer());t.putInt("vehiclePrice",price(p.offer()));
-        t.putString("infantry","infantry");t.putInt("infantryPrice",2000);
+        t.putString("infantry",SquadTemplate.common(p.squadLot()).title);t.putInt("infantryPrice",2000);
         t.putInt("cd",Supplies.remaining(p));
         var rear=p.field?book.posts.get(p.rear):p;
         t.putBoolean("auto",rear!=null&&rear.auto);
@@ -59,7 +60,8 @@ final class SupplyView {
         t.putInt("trucks",trucks);t.putInt("helis",helis);
         for(var u:p.pool.values()){
             var row=new CompoundTag();row.putString("id",u.id.toString());row.putString("model",u.model);
-            row.putString("name",u.model+(u.mercenary?" · 雇佣":""));
+            String label=u.roster.contains("squadLot")?SquadTemplate.common(u.roster.getInt("squadLot")).title:u.model;
+            row.putString("name",label+(u.mercenary?" · 雇佣":""));
             row.putBoolean("deployed","ACTIVE".equals(u.state)||"RECALL".equals(u.state));
             row.putBoolean("home",u.parked());row.putString("state",u.state);row.putBoolean("mercenary",u.mercenary);
             row.putInt("remaining",(int)Math.max(0,(u.readyAt-l.getGameTime()+19)/20));row.putInt("count",1);pool.add(row);

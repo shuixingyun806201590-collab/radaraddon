@@ -53,7 +53,18 @@ final class SupplyPost {
     Vec3 world(ServerLevel l){return world(l,Vec3.atCenterOf(anchor()));}
     String name(){return (field?"前线 FOB ":sea()?"航母机场 ":"陆地基地 ")+id.toString().substring(0,6);}
     String offer(){
-        return OFFERS[Math.floorMod(id.hashCode()+cycle,OFFERS.length)];
+        return OFFERS[lot(OFFERS.length,id.getMostSignificantBits())];
+    }
+    int squadLot(){return lot(8,id.getLeastSignificantBits());}
+    private int lot(int count,long seed){
+        // Deterministic shuffled lots survive reconnects, restarts and multiple viewers.
+        var random=new Random(seed ^ Math.floorDiv(cycle,count)*0x9E3779B97F4A7C15L);
+        int[] draw=new int[count];
+        for(int i=0;i<count;i++){
+            int swap=random.nextInt(i+1);
+            draw[i]=draw[swap];draw[swap]=i;
+        }
+        return draw[Math.floorMod(cycle,count)];
     }
     int get(String item){return stock.getOrDefault(item,0);}
     int ammo(){

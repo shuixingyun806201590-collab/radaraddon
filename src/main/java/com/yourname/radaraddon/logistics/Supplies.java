@@ -29,7 +29,9 @@ final class Supplies {
         if(!book.room(p,model,1))return "没有空闲指挥位";
         int cost=price(model);
         if(!charge(player,cost))return "绿宝石券不足，需要 "+cost;
-        SupplyUnit u=new SupplyUnit(model,true);p.pool.put(u.id,u);
+        SupplyUnit u=new SupplyUnit(model,true);
+        if(!vehicle)u.roster.putInt("squadLot",p.squadLot());
+        p.pool.put(u.id,u);
         p.nextOffer=System.currentTimeMillis()+MERC_SECONDS*1000L;p.cycle++;
         book.setDirty();return "";
     }

@@ -229,6 +229,15 @@ public final class LogisticsBookChecks {
                 && reloaded.debris.equals(book.debris), "replay receipts");
         check(reloaded.losses.size()==64 && reloaded.losses.getFirst().getLong("tick")==2
                 && reloaded.losses.getLast().getInt("x")==-2, "recent loss history");
+        var squads = new java.util.HashSet<Integer>();
+        var vehicles = new java.util.HashSet<String>();
+        for(int i=0;i<8;i++){
+            post.cycle=restored.cycle=i;
+            check(post.squadLot()==restored.squadLot() && post.offer().equals(restored.offer()), "frozen offer pair");
+            squads.add(post.squadLot());
+            if(i<5)vehicles.add(post.offer());
+        }
+        check(squads.size()==8 && vehicles.size()==5, "no repeats inside a lot");
         var future = new CompoundTag();
         future.putInt("version",SupplyBook.VERSION+1);
         future.putLong("unknown",42L);
@@ -240,6 +249,10 @@ public final class LogisticsBookChecks {
         zones();
         bases();
         inventory();
+        check(shipment("createbigcannons:autocannon_cartridge",0,600,50,0)==256,"gun crate batch");
+        check(shipment("createbigcannons:autocannon_cartridge",256,344,50,0)==256,"gun minimum load");
+        check(shipment("createbigcannons:autocannon_cartridge",260,90,30,300)==90,"aircraft debt exceeds threshold");
+        check(shipment(FUEL,0,80,0,4)==0 && shipment(FUEL,32,80,50,0)==0,"disabled and equal trigger");
         saved();
         freight();
         System.out.println("LogisticsBookChecks PASS " + checks);

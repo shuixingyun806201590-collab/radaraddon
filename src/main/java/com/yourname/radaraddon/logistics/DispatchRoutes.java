@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.logistics;
 
 import com.yourname.radaraddon.campaign.*;
+import com.yourname.radaraddon.company.tech.*;
 import com.yourname.radaraddon.logistics.lift.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -81,20 +82,38 @@ final class DispatchRoutes {
     }
     static void restock(ServerLevel l,SupplyBook b,SupplyPost f){
         if(!f.online()||!f.field||f.threshold<=0)return;
-        for(var job:b.jobs.values())if(job.to.equals(f.id)&&!job.returning)return;
+        // A stranded road column retains its cargo. Permit one emergency flight
+        // until access is restored, never stack orders behind a disabled aircraft.
+        var inbound=new HashSet<String>();
+        for(var job:b.jobs.values()){
+            if(!job.to.equals(f.id)||job.returning)continue;
+            if(!job.broken||!job.mode.equals("truck"))return;
+            inbound.add(job.item);
+        }
+        var demand=new LinkedHashMap<String,Integer>();
+        for(var u:f.pool.values())if(u.state.equals("WAIT_STOCK")){
+            var owed=u.roster.getCompound("returnCost");
+            for(var item:owed.getAllKeys())demand.merge(item,owed.getInt(item),Integer::sum);
+        }
         var sources=new ArrayList<SupplyPost>();
         for(var p:b.posts.values())if(p.rearReady()&&p.owner.equals(f.owner)&&p.world(l)!=null)sources.add(p);
         Vec3 goal=f.world(l);
         sources.sort(Comparator.comparingDouble(s->s.world(l).distanceToSqr(goal)));
         for(var p:sources){
-            if(low(f.get(FUEL),64,f.threshold)&&p.get(FUEL)>0&&
-                send(l,b,p,f,FUEL,Math.min(64-f.get(FUEL),p.get(FUEL)),"auto").isEmpty())return;
-            if(low(f.get(MATERIALS),16,f.threshold)&&p.get(MATERIALS)>0&&
-                send(l,b,p,f,MATERIALS,Math.min(16-f.get(MATERIALS),p.get(MATERIALS)),"auto").isEmpty())return;
-            for(var entry:p.stock.entrySet()){
-                String item=entry.getKey();
-                if(!Warehouse.munition(item)||!low(f.get(item),32,f.threshold))continue;
-                if(send(l,b,p,f,item,Math.min(entry.getValue(),32-f.get(item)),"auto").isEmpty())return;
+            var keys=new LinkedHashSet<>(demand.keySet());
+            keys.add(FUEL);keys.add(MATERIALS);keys.addAll(p.stock.keySet());
+            for(String item:keys){
+                int have=f.get(item);
+                int need=demand.getOrDefault(item,0);
+                int count=shipment(item,have,p.get(item),f.threshold,need);
+                if(count<=0)continue;
+                if(!inbound.isEmpty()){
+                    // Only fly emergency cargo around an existing cut. The stranded
+                    // truck keeps its cargo until the road reopens.
+                    if(!p.airfield()||idle(p,"ch53",null)==null)break;
+                    if(inbound.contains(item)&&have>=need&&have>0)continue;
+                }
+                if(send(l,b,p,f,item,count,inbound.isEmpty()?"auto":"heli").isEmpty())return;
             }
         }
     }
@@ -102,11 +121,16 @@ final class DispatchRoutes {
         if(!p.auto||!p.rearReady()||p.deficits.isEmpty())return;
         for(String model:List.copyOf(p.deficits.keySet())){
             if(!b.room(p,model,1))continue;
-            int mat=switch(model){case "truck"->12;case "ch53"->44;default->56;};
-            int fuel=switch(model){case "truck"->6;case "ch53"->26;default->36;};
-            if(!p.pay(Map.of(MATERIALS,mat,FUEL,fuel)))continue;
+            var data=WorldTechSavedData.get(l.getServer());
+            String recipeId="unit_"+model;
+            if(!WorldTechOps.recipeUnlocked(data,recipeId))continue;
+            var recipe=TechCatalog.recipe(data,recipeId);
+            if(recipe==null||!model.equals(HeavyRecipes.unitKey(recipeId)))continue;
+            var cost=new HashMap<String,Integer>();
+            for(var input:recipe.inputs())cost.merge(input.itemId(),input.count(),Integer::sum);
+            if(cost.isEmpty()||!p.pay(cost))continue;
             var unit=new SupplyUnit(model,false);
-            unit.state="REARM";unit.readyAt=l.getGameTime()+(model.equals("truck")?2400:6000);
+            unit.state="REARM";unit.readyAt=l.getGameTime()+20L*recipe.seconds();
             p.pool.put(unit.id,unit);p.deficits.computeIfPresent(model,(k,v)->v<=1?null:v-1);b.setDirty();
         }
     }

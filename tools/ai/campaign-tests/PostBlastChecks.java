@@ -2,9 +2,7 @@ package com.yourname.radaraddon.logistics;
 
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Holder;
 import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.damagesource.DamageType;
 import net.minecraft.world.level.Explosion;
 import net.minecraft.world.phys.Vec3;
 
@@ -32,7 +30,9 @@ public final class PostBlastChecks {
         p.zone[1] = warehouse;
         check(PostBlasts.hit(p,edge,8)==0,"unfinished site");
         p.commissioned = true;
-        var source = new DamageSource(Holder.direct(new DamageType("test",0f)));
+        // The descriptor never performs damage or touches a type. A real DamageType
+        // would bootstrap the entire sound registry outside Forge.
+        var source = new DamageSource(null);
         for (float strength : new float[]{0f, 1.5f, 5f, Math.nextUp(5f), 8f}) {
             var explosion = new Explosion(null,null,source,null,edge.x,edge.y,edge.z,strength,false,Explosion.BlockInteraction.KEEP);
             check(PostBlasts.power(explosion)==strength,"real descriptor power");

@@ -30,6 +30,18 @@ public final class SupplyRules {
     }
     static boolean fuse(float power){return power>5 && Float.isFinite(power);}
     static boolean low(int have,int max,int trigger){return have*100L < (long)max*trigger;}
+    static int shipment(String item,int have,int source,int threshold,int outstanding){
+        if(threshold<=0||source<=0||have<0||have>=STOCK)return 0;
+        int nominal=switch(item){
+            case FUEL -> 64;
+            case MATERIALS -> 16;
+            case "createbigcannons:autocannon_cartridge" -> 600;
+            default -> 32;
+        };
+        int target=Math.min(STOCK,Math.max(nominal,outstanding));
+        if(!low(have,nominal,threshold)&&have>=outstanding)return 0;
+        return Math.min(source,Math.min(256,target-have));
+    }
     static int available(int stock,int count){return count>0 && count<=STOCK-stock ? stock+count:-1;}
     static String cargo(String id){
         return switch(id){case "industrial_materials" -> MATERIALS;case "fuel_supply" -> FUEL;default -> id;};

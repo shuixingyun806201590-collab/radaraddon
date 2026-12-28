@@ -84,8 +84,8 @@ public final class LogisticsRosterFoot {
         if (row.contains("gx")) soldier.logisticsGoal = new Vec3(row.getDouble("gx"), soldier.getY(), row.getDouble("gz"));
     }
 
-    private static ListTag fresh(ServerLevel level, UUID owner, Vec3 from) {
-        var template = SquadTemplate.INFANTRY;
+    private static ListTag fresh(ServerLevel level, UUID owner, Vec3 from, int lot) {
+        var template = SquadTemplate.common(lot);
         int[] roles = template.roster(0);
         var members = new ListTag();
         for (int i=0; i<roles.length; i++) {
@@ -105,7 +105,7 @@ public final class LogisticsRosterFoot {
         if (SoldierContent.FRIENDLY == null || RegionOrders.remoteGroups(level).full()) return false;
         var lease = state.getUUID("lease");
         var owner = state.getUUID("owner");
-        var members = state.contains("resting") ? state.getList("resting", 10).copy() : fresh(level, owner, from);
+        var members = state.contains("resting") ? state.getList("resting", 10).copy() : fresh(level, owner, from, state.getInt("squadLot"));
         if (members.isEmpty() || members.size() > FriendRules.SQUAD || find(rows, lease) != null) return false;
         var unique = new HashSet<UUID>();
         for (int i=0; i<members.size(); i++) {
