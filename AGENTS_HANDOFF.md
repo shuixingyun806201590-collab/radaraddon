@@ -4,6 +4,8 @@
 
 ## 活跃任务
 
+- **corpsheavy1228 · [双军团战役](docs/ai/tasks/2026-12-28-corps-heavy.md)**　Codex，D:/CodexBuilds/corpsheavy1228，integrate-corps-heavy-1228，forest99 快进 c4aab271e665，战役、地面炮控、肢体与巡逻支援，待主线部署后合入。
+
 - **guard-50 · [1228 统一合流与后勤](docs/ai/tasks/2026-12-28-flow1228.md)**　integrate-flow-1228 汇合工厂、武直、v6、观瞄、飞行、后勤及四军团，旧运行包 194ba37db6c1。由主线统一核验，测试副本不覆盖。
 
 - **后勤 · [FOB](docs/ai/tasks/2026-12-28-logistics.md)**　feature-logistics-1228 已推登记 4413f89813a2，含工厂、武直、观瞄、远景，14 组轻测通过。后勤牵头 TK-017，guard-50 统一部署。
