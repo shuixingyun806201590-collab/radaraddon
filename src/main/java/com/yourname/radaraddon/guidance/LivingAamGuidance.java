@@ -91,7 +91,7 @@ public final class LivingAamGuidance {
             }
             // #endregion
             boolean saturated = SeekerGLimit.saturated(cmd, gMax);
-            cmd = SeekerGLimit.clamp(cmd, speed, gMax);
+            cmd = SeekerGLimit.clamp(cmd, vel, gMax);
             SeekerBrain.markG(missile, saturated);
             desired = cmd.desiredDir();
             nbt.putDouble(PREV_VX, targetVel.x);

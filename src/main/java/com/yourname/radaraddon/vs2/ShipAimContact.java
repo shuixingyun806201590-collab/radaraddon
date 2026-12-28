@@ -72,8 +72,20 @@ public final class ShipAimContact {
         Vec3 velocity = missile.getDeltaMovement();
         if (velocity == null) velocity = Vec3.ZERO;
         double sane = Math.max(16.0, velocity.length() * 4.0 + 4.0);
-        if (previous.distanceToSqr(current) > sane * sane) previous = current;
-        Vec3 next = current.add(velocity);
+        double prevDistSqr = previous.distanceToSqr(current);
+        boolean hasPrev = prevDistSqr > 1.0e-8 && prevDistSqr <= sane * sane;
+        boolean hasNext = velocity.lengthSqr() > 1.0e-8;
+        if (!hasPrev) previous = current;
+        Vec3 next = hasNext ? current.add(velocity) : current;
+        Object ship = VsPhysics.loadedShipById(level, shipId);
+        Vec3 shipVel = ship == null ? null : VsPhysics.pointVelocity(ship, current);
+        if (shipVel != null && finite(shipVel)) {
+            Vec3 shipDelta = shipVel.scale(0.05);
+            if (shipDelta.lengthSqr() <= 2500.0) {
+                if (hasPrev) previous = previous.add(shipDelta);
+                if (hasNext) next = next.subtract(shipDelta);
+            }
+        }
         return raycast(level, shipId, previous, next);
     }
 
@@ -107,14 +119,17 @@ public final class ShipAimContact {
         Vec3 old = new Vec3(missile.xo, missile.yo, missile.zo);
         Vec3 vel = missile.getDeltaMovement();
         if (vel == null) vel = Vec3.ZERO;
-        Vec3 next = now.add(vel);
         double sane = Math.max(16.0, vel.length() * 4.0 + 4.0);
-        if (old.distanceToSqr(now) > sane * sane) old = now;
+        double prevDistSqr = old.distanceToSqr(now);
+        boolean hasPrev = prevDistSqr > 1.0e-8 && prevDistSqr <= sane * sane;
+        boolean hasNext = vel.lengthSqr() > 1.0e-8;
+        if (!hasPrev) old = now;
+        Vec3 next = hasNext ? now.add(vel) : now;
         // In the target's frame: a 4 b/t aircraft moves about one fuze radius per tick (user 10-21 pass-through).
         Vec3 step = VsPhysics.pointVelocity(VsPhysics.shipById(level, shipId), aim).scale(1.0 / 20.0);
-        if (step.lengthSqr() <= 64.0) {
-            old = old.add(step);
-            next = next.subtract(step);
+        if (step.lengthSqr() <= 2500.0) {
+            if (hasPrev) old = old.add(step);
+            if (hasNext) next = next.subtract(step);
         }
         Vec3 closest = closestOnSegment(old, next, aim);
         return closest.distanceToSqr(aim) <= radius * radius ? closest : null;
@@ -137,13 +152,16 @@ public final class ShipAimContact {
         if (vel == null) vel = Vec3.ZERO;
         if (!finite(center) || !finite(now) || !finite(old) || !finite(vel)) return null;
         double sane = Math.max(16.0, vel.length() * 4.0 + 4.0);
-        if (old.distanceToSqr(now) > sane * sane) old = now;
-        Vec3 next = now.add(vel);
+        double prevDistSqr = old.distanceToSqr(now);
+        boolean hasPrev = prevDistSqr > 1.0e-8 && prevDistSqr <= sane * sane;
+        boolean hasNext = vel.lengthSqr() > 1.0e-8;
+        if (!hasPrev) old = now;
+        Vec3 next = hasNext ? now.add(vel) : now;
         Vec3 pointVelocity = VsPhysics.pointVelocity(ship, center);
         Vec3 step = pointVelocity == null ? Vec3.ZERO : pointVelocity.scale(1.0 / 20.0);
-        if (finite(step) && step.lengthSqr() <= 64.0) {
-            old = old.add(step);
-            next = next.subtract(step);
+        if (finite(step) && step.lengthSqr() <= 2500.0) {
+            if (hasPrev) old = old.add(step);
+            if (hasNext) next = next.subtract(step);
         }
         Vec3 closest = closestOnSegment(old, next, center);
         Vec3 segment = next.subtract(old);

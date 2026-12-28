@@ -19,6 +19,8 @@ public final class ProportionalNav {
     /** 中段与碰撞三角方向混合，让“提前点”肉眼更明显 */
     public static final double LEAD_BLEND = 0.38;
     public static final double LEAD_BLEND_MIN_DIST = 45.0;
+    /** 对应 FlightKernelWork.KERNEL_GRAVITY_BPT (0.025 b/t = 10.0 m/s²) */
+    public static final double GRAVITY_COMP_MPS2 = 10.0;
 
     private ProportionalNav() {}
 
@@ -38,6 +40,19 @@ public final class ProportionalNav {
             @org.jetbrains.annotations.Nullable Vec3 prevTargetVelMps,
             boolean useApn,
             @org.jetbrains.annotations.Nullable Vec3 interceptHint
+    ) {
+        return compute(missilePos, missileVelBpt, targetPos, targetVelMps, prevTargetVelMps, useApn, interceptHint, 0.05);
+    }
+
+    public static ProportionalNavCmd compute(
+            Vec3 missilePos,
+            Vec3 missileVelBpt,
+            Vec3 targetPos,
+            Vec3 targetVelMps,
+            @org.jetbrains.annotations.Nullable Vec3 prevTargetVelMps,
+            boolean useApn,
+            @org.jetbrains.annotations.Nullable Vec3 interceptHint,
+            double dtSec
     ) {
         Vec3 r = targetPos.subtract(missilePos);
         double dist = r.length();
@@ -64,14 +79,23 @@ public final class ProportionalNav {
 
         double n = useApn ? N_APN : N_PN;
         Vec3 aCmd = omega.cross(los).scale(n * closing);
+        double ax = aCmd.x - GRAVITY_COMP_MPS2 * los.y * los.x;
+        double ay = aCmd.y + GRAVITY_COMP_MPS2 * (1.0 - los.y * los.y);
+        double az = aCmd.z - GRAVITY_COMP_MPS2 * los.y * los.z;
 
         if (useApn && prevTargetVelMps != null) {
-            // a_t ≈ Δv / Δt，Δt = 0.05s
-            Vec3 aTarget = prevTargetVelMps.subtract(vt).scale(-1.0 / 0.05);
-            // 只保留垂直于视线的分量
-            Vec3 aPerp = aTarget.subtract(los.scale(aTarget.dot(los)));
-            aCmd = aCmd.add(aPerp.scale(n * 0.5));
+            double safeDt = Double.isFinite(dtSec) ? Math.max(0.05, Math.min(0.50, dtSec)) : 0.05;
+            double invDt = 1.0 / safeDt;
+            double atx = (vt.x - prevTargetVelMps.x) * invDt;
+            double aty = (vt.y - prevTargetVelMps.y) * invDt;
+            double atz = (vt.z - prevTargetVelMps.z) * invDt;
+            double dot = atx * los.x + aty * los.y + atz * los.z;
+            double k = n * 0.5;
+            ax += (atx - los.x * dot) * k;
+            ay += (aty - los.y * dot) * k;
+            az += (atz - los.z * dot) * k;
         }
+        aCmd = new Vec3(ax, ay, az);
 
         // 期望速度：当前速度 + 加速度·dt·增益
         Vec3 vDesire = vm.add(aCmd.scale(0.05 * CMD_GAIN));
@@ -89,27 +113,31 @@ public final class ProportionalNav {
                 Vec3 leadDir = toLead.normalize();
                 double b = LEAD_BLEND;
                 if (useApn) b = Math.min(0.55, b + 0.12);
-                desired = new Vec3(
+                Vec3 blended = new Vec3(
                         desired.x * (1.0 - b) + leadDir.x * b,
                         desired.y * (1.0 - b) + leadDir.y * b,
                         desired.z * (1.0 - b) + leadDir.z * b
-                ).normalize();
+                );
+                if (blended.lengthSqr() > 1.0e-8) {
+                    desired = blended.normalize();
+                }
             }
         }
 
-        // 近距略压低垂直视线分量，避免末段乱甩
-        if (dist < 25.0) {
-            desired = blendToward(desired, los, 0.35);
+        // 近距仅在极近段轻度抑制摆动，保留高速横飞提前量
+        if (dist < 10.0) {
+            desired = blendToward(desired, los, 0.20);
         }
 
         return new ProportionalNavCmd(desired, aCmd, closing, omegaMag, leadAhead);
     }
 
     private static Vec3 blendToward(Vec3 a, Vec3 b, double t) {
-        return new Vec3(
+        Vec3 blended = new Vec3(
                 a.x + (b.x - a.x) * t,
                 a.y + (b.y - a.y) * t,
                 a.z + (b.z - a.z) * t
-        ).normalize();
+        );
+        return blended.lengthSqr() > 1.0e-8 ? blended.normalize() : a;
     }
 }

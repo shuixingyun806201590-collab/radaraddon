@@ -14,7 +14,7 @@ public final class MissileSeekerRuntime {
     public static final double TERMINAL_RANGE = 80.0;
     public static final int MID_PERIOD = 3;
     /** 单维每 tick 高精度末制导上限 */
-    public static final int MAX_TERMINAL_PER_TICK = 64;
+    public static final int MAX_TERMINAL_PER_TICK = 128;
     public static final int MEM_HOLD = 12;
     public static final int MEM_LOST = 24;
     public static final int MEM_IR = 25;

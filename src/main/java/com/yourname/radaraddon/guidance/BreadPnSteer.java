@@ -65,10 +65,17 @@ public final class BreadPnSteer {
 		Vec3 targetVel = Vec3.ZERO;
 		boolean moving = false;
 		if (shipId > 0L && missile.level() instanceof ServerLevel level) {
-			var cached = VsShipCache.get(level, shipId);
-			if (cached.isPresent() && cached.get().vel() != null) {
-				targetVel = cached.get().vel();
+			Object ship = com.yourname.radaraddon.vs2.VsPhysics.loadedShipById(level, shipId);
+			Vec3 ptVel = ship == null ? null : com.yourname.radaraddon.vs2.VsPhysics.pointVelocity(ship, aim);
+			if (ptVel != null) {
+				targetVel = ptVel;
 				moving = targetVel.lengthSqr() > 1.0e-6;
+			} else {
+				var cached = VsShipCache.get(level, shipId);
+				if (cached.isPresent() && cached.get().vel() != null) {
+					targetVel = cached.get().vel();
+					moving = targetVel.lengthSqr() > 1.0e-6;
+				}
 			}
 		}
 		Vec3 prev = null;
@@ -79,10 +86,10 @@ public final class BreadPnSteer {
 		tag.putDouble(PREV_Y, targetVel.y);
 		tag.putDouble(PREV_Z, targetVel.z);
 		tag.putBoolean(PREV_OK, true);
-		ProportionalNavCmd cmd = ProportionalNav.compute(pos, vel, aim, targetVel, prev, moving && prev != null, null);
+		ProportionalNavCmd cmd = ProportionalNav.compute(pos, vel, aim, targetVel, prev, moving && prev != null, null, 0.10);
 		double gMax = MissileDynamics.availableG(missile, MissileFlightProfiles.forEntity(missile),
 				vel.length(), false, SeekerGLimit.isAi(missile));
-		cmd = SeekerGLimit.clamp(cmd, vel.length(), gMax);
+		cmd = SeekerGLimit.clamp(cmd, vel, gMax);
 		Vec3 dir = cmd.desiredDir() == null ? aim.subtract(pos) : cmd.desiredDir();
 		if (flattenHoriz) {
 			Vec3 losH = new Vec3(aim.x - pos.x, 0.0, aim.z - pos.z);

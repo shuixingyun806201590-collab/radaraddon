@@ -225,7 +225,7 @@ public final class IrSeekerFlight {
         Vec3 prev=t.contains("radaraddon_irs_pvx")?new Vec3(t.getDouble("radaraddon_irs_pvx"),t.getDouble("radaraddon_irs_pvy"),t.getDouble("radaraddon_irs_pvz")):null;
         ProportionalNavCmd cmd=ProportionalNav.compute(pos,vel,aim,aimVelBps,prev,false,intercept);
         double gMax=MissileDynamics.availableG(m,flight,speed,terminal,SeekerGLimit.isAi(m));
-        return SeekerGLimit.clamp(cmd,speed,gMax).desiredDir();
+        return SeekerGLimit.clamp(cmd,vel,gMax).desiredDir();
     }
 
     private static void steer(ServerLevel l,Entity m,Vec3 pos,Vec3 vel,Vec3 aim,Vec3 aimVelBps){
@@ -236,7 +236,7 @@ public final class IrSeekerFlight {
         CompoundTag t=m.getPersistentData();Vec3 prev=t.contains("radaraddon_irs_pvx")?new Vec3(t.getDouble("radaraddon_irs_pvx"),t.getDouble("radaraddon_irs_pvy"),t.getDouble("radaraddon_irs_pvz")):null;
         ProportionalNavCmd cmd=ProportionalNav.compute(pos,vel,aim,aimVelBps,prev,false,intercept);
         double gMax=MissileDynamics.availableG(m,flight,speed,terminal,SeekerGLimit.isAi(m));
-        boolean saturated=SeekerGLimit.saturated(cmd,gMax);cmd=SeekerGLimit.clamp(cmd,speed,gMax);SeekerBrain.markG(m,saturated);
+        boolean saturated=SeekerGLimit.saturated(cmd,gMax);cmd=SeekerGLimit.clamp(cmd,vel,gMax);SeekerBrain.markG(m,saturated);
         t.putDouble("radaraddon_irs_pvx",aimVelBps.x);t.putDouble("radaraddon_irs_pvy",aimVelBps.y);t.putDouble("radaraddon_irs_pvz",aimVelBps.z);
         Vec3 desired=cmd.desiredDir();
         if(desired==null||desired.lengthSqr()<1e-8||!FlightPublisher.steer(m,desired,flight,terminal,dist))FlightPublisher.hold(m);

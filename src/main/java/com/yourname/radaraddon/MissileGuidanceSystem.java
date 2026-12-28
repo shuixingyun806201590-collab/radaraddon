@@ -84,8 +84,9 @@ public class MissileGuidanceSystem {
     private static final Set<UUID> TRACKED_MISSILES = ConcurrentHashMap.newKeySet();
     private static final Map<UUID, MissileTrackSnap> TRACK_DATA = new ConcurrentHashMap<>();
     private static final Map<UUID, Vec3> SMOOTH_TARGET_VEL = new ConcurrentHashMap<>();
-    /** APN：上一拍目标速度（块/秒） */
+    /** APN：上一拍目标速度（块/秒）与对应游戏 tick */
     private static final Map<UUID, Vec3> PREV_TARGET_VEL_MPS = new ConcurrentHashMap<>();
+    private static final Map<UUID, Long> PREV_TARGET_TICK = new ConcurrentHashMap<>();
     /** Join 后首几 tick 叠本舰速度（等 shoot() 写完初速）；value = 维度 */
     private static final Map<UUID, ResourceKey<Level>> PENDING_INERTIA = new ConcurrentHashMap<>();
     private static final Map<String, Method> EXPLODE_PROC_CACHE = new ConcurrentHashMap<>();
@@ -128,7 +129,7 @@ public class MissileGuidanceSystem {
         TRACK_DATA.remove(id);
         MissileSeekerRuntime.remove(id);
         SMOOTH_TARGET_VEL.remove(id);
-        PREV_TARGET_VEL_MPS.remove(id);
+        PREV_TARGET_VEL_MPS.remove(id); PREV_TARGET_TICK.remove(id);
     }
 
     /**
@@ -584,7 +585,7 @@ public class MissileGuidanceSystem {
                 it.remove();
                 TRACK_DATA.remove(uuid);
                 SMOOTH_TARGET_VEL.remove(uuid);
-                PREV_TARGET_VEL_MPS.remove(uuid);
+                PREV_TARGET_VEL_MPS.remove(uuid); PREV_TARGET_TICK.remove(uuid);
                 ActiveMissileIndex.remove(level, uuid);
                 MissileSeekerRuntime.remove(uuid);
                 continue;
@@ -593,7 +594,7 @@ public class MissileGuidanceSystem {
             ActiveMissileIndex.put(level, uuid, missile.position());
             if (com.yourname.radaraddon.eo.OpticalWeaponService.owns(missile)) {
                 it.remove(); TRACK_DATA.remove(uuid); MissileSeekerRuntime.remove(uuid);
-                SMOOTH_TARGET_VEL.remove(uuid); PREV_TARGET_VEL_MPS.remove(uuid);
+                SMOOTH_TARGET_VEL.remove(uuid); PREV_TARGET_VEL_MPS.remove(uuid); PREV_TARGET_TICK.remove(uuid);
                 continue;
             }
 
@@ -606,7 +607,7 @@ public class MissileGuidanceSystem {
                 it.remove();
                 TRACK_DATA.remove(uuid);
                 SMOOTH_TARGET_VEL.remove(uuid);
-                PREV_TARGET_VEL_MPS.remove(uuid);
+                PREV_TARGET_VEL_MPS.remove(uuid); PREV_TARGET_TICK.remove(uuid);
                 ActiveMissileIndex.remove(level, uuid);
                 MissileSeekerRuntime.remove(uuid);
                 continue;
@@ -747,7 +748,7 @@ public class MissileGuidanceSystem {
                     it.remove();
                     TRACK_DATA.remove(uuid);
                     SMOOTH_TARGET_VEL.remove(uuid);
-                    PREV_TARGET_VEL_MPS.remove(uuid);
+                    PREV_TARGET_VEL_MPS.remove(uuid); PREV_TARGET_TICK.remove(uuid);
                     ActiveMissileIndex.remove(level, uuid);
                     MissileSeekerRuntime.remove(uuid);
                 }
@@ -829,7 +830,7 @@ public class MissileGuidanceSystem {
                     it.remove();
                     TRACK_DATA.remove(uuid);
                     SMOOTH_TARGET_VEL.remove(uuid);
-                    PREV_TARGET_VEL_MPS.remove(uuid);
+                    PREV_TARGET_VEL_MPS.remove(uuid); PREV_TARGET_TICK.remove(uuid);
                     ActiveMissileIndex.remove(level, uuid);
                     MissileSeekerRuntime.remove(uuid);
                     continue;
@@ -927,7 +928,7 @@ public class MissileGuidanceSystem {
                 it.remove();
                 TRACK_DATA.remove(uuid);
                 SMOOTH_TARGET_VEL.remove(uuid);
-                PREV_TARGET_VEL_MPS.remove(uuid);
+                PREV_TARGET_VEL_MPS.remove(uuid); PREV_TARGET_TICK.remove(uuid);
                 ActiveMissileIndex.remove(level, uuid);
                 MissileSeekerRuntime.remove(uuid);
                 continue;
@@ -948,7 +949,7 @@ public class MissileGuidanceSystem {
                 it.remove();
                 TRACK_DATA.remove(uuid);
                 SMOOTH_TARGET_VEL.remove(uuid);
-                PREV_TARGET_VEL_MPS.remove(uuid);
+                PREV_TARGET_VEL_MPS.remove(uuid); PREV_TARGET_TICK.remove(uuid);
                 ActiveMissileIndex.remove(level, uuid);
                 MissileSeekerRuntime.remove(uuid);
             } else if (fadongji % 40 == 0 && track.className().contains("groundmissile")) {
@@ -1453,7 +1454,8 @@ public class MissileGuidanceSystem {
             if (sid != 0L && !ShipAimContact.isArmorPiercing(missile) && !decoyCommitted) {
                 double radius = missile instanceof com.yourname.radaraddon.fleet.SpikeTvguidedEntity ? 2.0
                         : aam ? 5.0 : (className.contains("groundmissile") ? 4.0 : 6.0);
-                double gate = radius + Math.max(8.0, vel.length() * 2.0 + 2.0);
+                double tgtSpdBpt = targetVelMps == null ? 0.0 : targetVelMps.length() * 0.05;
+                double gate = radius + Math.max(8.0, (vel.length() + tgtSpdBpt) * 2.0 + 2.0);
                 Vec3 closest = distAim <= gate ? ShipAimContact.proximityPoint(sl, missile, sid, radius) : null;
                 if (closest != null) {
                     // TC-1: the fuze judges the whole prev->next segment, but the round used to burst where it stood,
@@ -1611,10 +1613,14 @@ public class MissileGuidanceSystem {
         if (mode.usesProNav()) {
             double speedMps = Math.max(speed * 20.0, 15.0);
             Vec3 intercept = computeInterceptPoint(pos, speedMps, impactAim, targetVelMps);
-            Vec3 prevVt = PREV_TARGET_VEL_MPS.get(missile.getUUID());
+            UUID mid = missile.getUUID();
+            long nowTick = missile.level().getGameTime();
+            Long prevTick = PREV_TARGET_TICK.get(mid);
+            double dtSec = prevTick == null ? 0.05 : Math.max(0.05, (nowTick - prevTick) * 0.05);
+            Vec3 prevVt = PREV_TARGET_VEL_MPS.get(mid);
             ProportionalNavCmd cmd = ProportionalNav.compute(
                     pos, vel, impactAim, targetVelMps, prevVt,
-                    mode == GuidanceMode.APN, intercept);
+                    mode == GuidanceMode.APN, intercept, dtSec);
             if (com.yourname.radaraddon.guidance.SeekerBrain.enabled()) {
                 AamKind gk = AamKind.fromEntity(missile);
                 boolean termG = distAim <= MissileSeekerRuntime.TERMINAL_RANGE;
@@ -1622,10 +1628,11 @@ public class MissileGuidanceSystem {
                         missile, profile, speed, termG,
                         com.yourname.radaraddon.guidance.SeekerGLimit.isAi(missile));
                 boolean sat = com.yourname.radaraddon.guidance.SeekerGLimit.saturated(cmd, gMax);
-                cmd = com.yourname.radaraddon.guidance.SeekerGLimit.clamp(cmd, speed, gMax);
+                cmd = com.yourname.radaraddon.guidance.SeekerGLimit.clamp(cmd, vel, gMax);
                 com.yourname.radaraddon.guidance.SeekerBrain.markG(missile, sat);
             }
-            PREV_TARGET_VEL_MPS.put(missile.getUUID(), targetVelMps);
+            PREV_TARGET_VEL_MPS.put(mid, targetVelMps);
+            PREV_TARGET_TICK.put(mid, nowTick);
 
             applyAngularSteer(missile, vel, speed, cmd.desiredDir(), profile, distAim);
             return null;

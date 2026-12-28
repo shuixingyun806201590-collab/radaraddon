@@ -23,6 +23,7 @@ public record MissileFlightScale(double speed, double acceleration) {
         s.minSpeed *= Math.min(1, speed);
         s.thrustPerTick *= acceleration;
         s.dragCoeff = quadraticDrag(s.dragCoeff);
+        s.inducedCoeff = quadraticDrag(s.inducedCoeff);
         s.poweredDrag = linearDrag(s.poweredDrag);
         // Coast cap is a measured velocity, not a baseline parameter. Platform speed is also unscaled.
         return s;

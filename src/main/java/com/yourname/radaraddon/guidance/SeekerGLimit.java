@@ -147,7 +147,7 @@ public final class SeekerGLimit {
         return MissileDynamics.availableG(missile, MissileFlightProfiles.ordinanceSam(), speedBpt, terminal, false);
     }
 
-    public static ProportionalNavCmd clamp(ProportionalNavCmd cmd, double speedBpt, double gMax) {
+    public static ProportionalNavCmd clamp(ProportionalNavCmd cmd, Vec3 velBpt, double gMax) {
         if (cmd == null || cmd.accelMps2() == null) {
             return cmd;
         }
@@ -157,13 +157,19 @@ public final class SeekerGLimit {
             return cmd;
         }
         Vec3 scaled = a.scale(gMax / mag);
-        Vec3 vm = new Vec3(0, 0, 0);
-        if (cmd.desiredDir() != null && cmd.desiredDir().lengthSqr() > 1.0e-8) {
-            vm = cmd.desiredDir().scale(Math.max(speedBpt, 0.05) * 20.0);
-        }
+        Vec3 vm = (velBpt != null && velBpt.lengthSqr() > 1.0e-8)
+                ? velBpt.scale(20.0)
+                : (cmd.desiredDir() != null && cmd.desiredDir().lengthSqr() > 1.0e-8
+                        ? cmd.desiredDir() : Vec3.ZERO);
         Vec3 vDesire = vm.add(scaled.scale(0.05 * ProportionalNav.CMD_GAIN));
         Vec3 dir = vDesire.lengthSqr() > 1.0e-8 ? vDesire.normalize() : cmd.desiredDir();
         return new ProportionalNavCmd(dir, scaled, cmd.closingMps(), cmd.omegaRadPerSec(), cmd.leadAhead());
+    }
+
+    public static ProportionalNavCmd clamp(ProportionalNavCmd cmd, double speedBpt, double gMax) {
+        Vec3 fallback = (cmd != null && cmd.desiredDir() != null && cmd.desiredDir().lengthSqr() > 1.0e-8)
+                ? cmd.desiredDir().scale(Math.max(speedBpt, 0.05)) : Vec3.ZERO;
+        return clamp(cmd, fallback, gMax);
     }
 
     public static boolean saturated(ProportionalNavCmd raw, double gMax) {

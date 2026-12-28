@@ -930,7 +930,7 @@ public final class OrdinanceBallisticFlight {
 				double gMax = com.yourname.radaraddon.guidance.SeekerGLimit.gMaxOrdinanceSam(
 						missile, vel.length(), to.length() <= 80.0);
 				boolean sat = com.yourname.radaraddon.guidance.SeekerGLimit.saturated(cmd, gMax);
-				cmd = com.yourname.radaraddon.guidance.SeekerGLimit.clamp(cmd, vel.length(), gMax);
+				cmd = com.yourname.radaraddon.guidance.SeekerGLimit.clamp(cmd, vel, gMax);
 				com.yourname.radaraddon.guidance.SeekerBrain.markG(missile, sat);
 			}
 			Vec3 want = cmd.desiredDir();
