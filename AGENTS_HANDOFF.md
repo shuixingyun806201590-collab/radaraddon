@@ -10,7 +10,7 @@
 
 - **groundiff1227 · [地面敌我识别](docs/ai/tasks/2026-12-27-ground-iff.md)**　Codex，D:/CodexBuilds/groundiff1227，海猴 integrate-ground-iff-1227。地面 IFF、战壕机动、殉爆、城市巡逻，合日报、性能110、T6。987fb6c5ef49 复查 700 m 进入与错峰，第二班未到，追加集结及路肩修正后复验。1228 新项目另轮。
 
-- **guard-50 · [性能111](docs/ai/tasks/2026-12-28-perf111.md)**　integrate-perf109-20261227 接 987fb6c5ef49，续查近景履带和颜色提交、FramePulse。仅自有客户端代码与测试。
+- **guard-50 · [性能111](docs/ai/tasks/2026-12-28-perf111.md)**　海猴 integrate-perf109-20261227@1e61b83ee35e 已推登记，接 375784f166c9。三车两轮及运动已验，重复姿态回填增量交 1228 后勤线 c1a38141a 联验。FramePulse 离线原型，未部署。
 - **guard-50 · [性能110](docs/ai/tasks/2026-12-27-perf110.md)**　8e9ca3da17b6 随 fae87310d7f9 复测，详见三车与运动记录。近景最慢帧及分配仍有差距。交 ground-iff 统包。
 - **guard-50 · [性能109](docs/ai/tasks/2026-12-27-perf109.md)**　555b3f45e56e / E63BE06F 已完成原机单次回采 1798390868142，未含性能 110，未重设。
 
