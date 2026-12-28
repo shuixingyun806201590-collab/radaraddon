@@ -80,8 +80,14 @@ public final class ContinentNativeColumns {
 		int sea = settings.seaLevel();
 		Aquifer.FluidStatus lava = new Aquifer.FluidStatus(-54, Blocks.LAVA.defaultBlockState());
 		Aquifer.FluidStatus fluid = new Aquifer.FluidStatus(sea, settings.defaultFluid());
-		// Identical to NoiseBasedChunkGenerator.createFluidPicker, including the strict lava cutoff.
-		fluids = (x, y, z) -> y < Math.min(-54, sea) ? lava : fluid;
+		// Match the vanilla picker everywhere except the open V9 sea. Also used by detached,
+		// untransformed workers. The live NoiseChunk handles pressure barriers as well.
+		ContinentOcean ocean = ContinentOcean.from(state);
+		fluids = (x, y, z) -> {
+			if (y >= Math.min(-54, sea)) return fluid;
+			ContinentShaping.Bed bed = ocean == null ? null : ocean.at(x, z);
+			return bed != null && y > bed.high() ? fluid : lava;
+		};
 	}
 
 	/** Native OCEAN_FLOOR_WG height (first air above solid), for an already reviewed detached recipe.

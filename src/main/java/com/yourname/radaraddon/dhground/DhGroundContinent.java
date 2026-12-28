@@ -59,6 +59,9 @@ public final class DhGroundContinent {
 
 	/** Exact channel floor, or NONE when this is not a channel. Uses FINAL's fractional level, not a rounded approximation. */
 	public int channelBed(int x, int z) {
+		// The short LOD search around the rough height cannot reach the abyss.
+		ContinentShaping.Bed bed = ocean(x, z);
+		if (bed != null && bed.low() == bed.high()) return bed.high();
 		double[] r = river.get();
 		if (guide != null && guide.version >= 3) {
 			return weight(x, z) == 1 && guide.water(x, z, r) && r[0] < 0
@@ -70,6 +73,8 @@ public final class DhGroundContinent {
 
 	/** The exact solid lower bound imposed outside the channel by FINAL; the input's higher terrain is retained. */
 	public int bankTop(int x, int z, int top) {
+		ContinentShaping.Bed bed = ocean(x, z);
+		if (bed != null) return bed.limit(top);
 		double[] r = river.get();
 		if (guide != null && guide.version >= 3) {
 			if (weight(x, z) != 1 || !guide.water(x, z, r) || r[0] < 0 || r[0] >= r[3]) return top;
@@ -77,6 +82,11 @@ public final class DhGroundContinent {
 		}
 		if (!river(x, z, r) || r[0] < r[1] / 2 || r[2] <= 63 || r[0] >= r[1] / 2 + ContinentGuide.BANK_REACH) return top;
 		return Math.max(top, (int) Math.floor(r[2] + 1 - (r[0] - r[1] / 2) * 0.5));
+	}
+
+	private ContinentShaping.Bed ocean(int x, int z) {
+		return guide == null || guide.version < ContinentGuide.DEEP_OCEAN ? null
+				: ContinentShaping.oceanBed(guide, snapshot.sea().distance(x, z), x, z);
 	}
 
 	/** ContinentRiverWaterFeature fills through this water block, including levels above the sea. */

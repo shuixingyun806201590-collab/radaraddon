@@ -513,6 +513,8 @@ public final class DhGroundServer {
 					com.yourname.radaraddon.worldgen.continent.ContinentWorldOverlay.class,
 					com.yourname.radaraddon.worldgen.continent.ContinentTransitionSampler.class,
 					com.yourname.radaraddon.worldgen.continent.ContinentNativeColumns.class,
+					com.yourname.radaraddon.worldgen.continent.ContinentOcean.class,
+					com.yourname.radaraddon.worldgen.continent.ContinentShaping.Bed.class,
 					com.yourname.radaraddon.worldgen.continent.ContinentNoiseChunk.class,
 					com.yourname.radaraddon.worldgen.continent.ContinentShaping.class, com.yourname.radaraddon.worldgen.continent.ContinentGuide.class,
 					com.yourname.radaraddon.worldgen.zone.ZoneFieldConstants.class, com.yourname.radaraddon.worldgen.zone.ZoneDistanceTable.class}) {

@@ -20,6 +20,7 @@ public final class ZoneFieldConstants {
 	public static final double CORE = 64.0;
 
 	/** Continentalness in the middle of the band: deep ocean (-1.05..-0.455); never below -1.05 (mushroom fields). */
+	// Continentalness (biome input), not a block height. V9 limits the ocean floor in the regional FINAL only.
 	public static final double DEEP = -0.7;
 	/** Continentalness inside the zone: LAND_MIN..LAND_MAX, all far inland (&gt; 0.3). Card start values 0.12..0.6; raised after the
 	 *  offline sweep (TERR-1 card 6): slightly drier (+1.5% columns above sea), no change in flatness. */

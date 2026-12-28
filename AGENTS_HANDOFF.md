@@ -4,6 +4,8 @@
 
 ## 活跃任务
 
+- **rivers · [V9 外海](docs/ai/tasks/2026-12-28-ocean.md)**　feature-ocean-1228@3c297ec7b3af 基于实装 6fb1e57da86a。新世界海床 -59 与含水层，ocean09c 实测 512 列无熔岩，双瓦片 162 角一致。已交 guard-50 合流，未独立部署。
+
 - **武直 APP-6** · 70a83 · integrate-heli-rts-1228 · D:/CodexBuilds/heli-rts1228 · HeliMap、RadioNatoSymbology 与地图选框，单实例实拍，交 OKB-07 联编。[任务卡](docs/ai/tasks/2026-12-28-heli-rts.md)
 
 - **guard-50 · [海上 FOB、电台库存与极速测试](docs/ai/tasks/2026-12-28-sea-support.md)**　integrate-flow-1228 接 [前期合流](docs/ai/tasks/2026-12-28-flow1228.md) c4aab271e665。含登陆 5cc8c42aea73、队包 db0b058b8270、空支 3c0ecd94fc81，radionet 23。已装 6fb1e57da86a，后续接本版。

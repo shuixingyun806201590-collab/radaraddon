@@ -65,6 +65,40 @@ public final class ContinentShaping {
 		return ZoneFieldConstants.smoothstep((-ZoneFieldConstants.CORE - d) / (ZoneFieldConstants.OUTER - ZoneFieldConstants.CORE));
 	}
 
+	// Keep the base offset, drainage inputs and climate identical to V8. Noise and the vanilla bottom
+	// slide can both defeat a negative offset, so apply these solid-top bounds after interpolation.
+	public static final int OCEAN_FLOOR = -59; // highest vanilla bedrock is -60
+	public static final int SHELF_END = 384, ABYSS_START = 832, OUTER_RELEASE = 32;
+
+	public record Bed(int low, int high) {
+		public int limit(int top) { return Math.max(low, Math.min(high, top)); }
+		public double density(double v, int y) {
+			if (y > high) return Math.min(v, -.125);
+			if (y <= low) return Math.max(v, .125);
+			return v;
+		}
+	}
+	private static final Bed ABYSS = new Bed(OCEAN_FLOOR, OCEAN_FLOOR);
+
+	/** Negative dc is offshore. The second distance is relative to the OUTER edge of the 2 km sea.
+	 * Release to the unmodified ocean before the 64..240 native island blend. Both inputs are in blocks.
+	 * Null leaves the entire column (including caves) to the original recipe. */
+	public static Bed oceanBed(ContinentGuide guide, double seaDistance, int x, int z) {
+		if (guide == null || guide.version < ContinentGuide.DEEP_OCEAN || seaDistance >= OUTER_RELEASE) return null;
+		double run = Math.min(-guide.coast(x, z), SHELF_END + OUTER_RELEASE - seaDistance);
+		if (run <= SHELF_END || (guide.nearWater(x, z) && guide.water(x, z, WATER_SCRATCH.get()))) return null;
+		return bedProfile(run);
+	}
+
+	static Bed bedProfile(double run) {
+		if (run >= ABYSS_START) return ABYSS;
+		// First retain the native shelf between two converging bounds, then cut a continuous
+		// slope with a solid foundation. This never needs a second NoiseChunk or a vertical scan.
+		double cap = lerp(76, OCEAN_FLOOR, smoothstep(SHELF_END, ABYSS_START, run));
+		double base = lerp(-64, cap, smoothstep(448, 576, run));
+		return new Bed((int) Math.round(base), (int) Math.round(cap));
+	}
+
 	/** Card 3.2: continentalness target by distance to the guide coast (deep sea -0.75 .. coast -0.08 .. inland 0.5). */
 	public static double continentsTarget(double dc) {
 		if (dc <= -1200) return -0.75;

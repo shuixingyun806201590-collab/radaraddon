@@ -23,6 +23,7 @@ public final class ContinentTransitionSampler {
 	public static final int CACHE_CAPACITY = 2048;
 
 	private final TerrainWorldSnapshot snapshot;
+	private final ContinentOcean ocean;
 	private final ContinentNativeColumns originalColumns;
 	private final ContinentNativeColumns continentColumns;
 	private final AtomicLong sampleMisses = new AtomicLong();
@@ -43,6 +44,7 @@ public final class ContinentTransitionSampler {
 			throw new IllegalArgumentException("Regional transition requires a completed continent snapshot");
 		if (snapshot.guide().seed != seed)
 			throw new IllegalArgumentException("Regional transition seed does not match its continent guide");
+		ocean = snapshot.guide().version >= ContinentGuide.DEEP_OCEAN ? new ContinentOcean(snapshot) : null;
 		LevelHeightAccessor originalHeight = LevelHeightAccessor.create(original.noiseSettings().minY(), original.noiseSettings().height());
 		LevelHeightAccessor continentHeight = LevelHeightAccessor.create(continent.noiseSettings().minY(), continent.noiseSettings().height());
 		try (TerrainWorldScope ignored = bind()) {
@@ -53,6 +55,7 @@ public final class ContinentTransitionSampler {
 	}
 
 	public TerrainWorldSnapshot snapshot() { return snapshot; }
+	ContinentOcean ocean() { return ocean; }
 
 	/** The immutable snapshot's distance field, never a newly started world's global table. */
 	public double weightAt(int x, int z) {
