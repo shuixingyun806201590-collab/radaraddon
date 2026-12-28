@@ -109,6 +109,7 @@ public final class CampaignGroundTanks {
     static String hullModel(CampaignUnit u) {
         // Existing non-airlift saves retain their original hull. New automatic armor
         // records the selected vehicle independently of the historical tank enum.
+        if(CityDefense.N1000.equals(u.blueprint))return "n1000";
         if(CityDefense.N90.equals(u.blueprint))return "n90m";
         if(CityDefense.Z90.equals(u.blueprint))return "z90m";
         if(CityDefense.N54.equals(u.blueprint))return "n54";
@@ -618,7 +619,7 @@ public final class CampaignGroundTanks {
 				if (active >= RULES.maxBuilding) return;
 				CampaignUnit u = d.units.get(rt.unit);
 				if (u == null || !GroundCampLedger.mayBuild(u.alive(), u.live(), u.shipId, rt.build != null, pendingMigration(d, u))) continue;
-                if(p.holdUntil<=d.clock&&CampaignConvoys.distance(l,u.pos)>220)continue;
+                if(p.holdUntil<=d.clock&&CampaignConvoys.distance(l,u.pos)>(CityDefense.N1000.equals(u.blueprint)?560:220))continue;
                 // At most one expensive street search per tick, including
                 // misses. A cold road index must not stall other platoons.
                 if (CampaignSiegeTanks.siege(u)) {
@@ -642,12 +643,23 @@ public final class CampaignGroundTanks {
 			return false;
 		}
 		boolean defender = CampaignSiegeTanks.siege(u);
-		double[] seed = defender ? siegeOrigin(u) : null;   // PL-016 S5: where a defender's spot search starts
+		boolean heavy=defender && CityHeavy.heavy(model);
+        double[] seed = defender && !heavy ? siegeOrigin(u) : null;   // PL-016 S5: where a defender's spot search starts
 		net.minecraft.world.level.ChunkPos cp = new net.minecraft.world.level.ChunkPos(seed != null ? BlockPos.containing(seed[0], 0, seed[1]) : BlockPos.containing(u.pos));
 		if(l.getChunkSource().getChunkNow(cp.x,cp.z)==null){
             p.retryAt=d.clock+10;return false;
         }
-		Vec3 ground = defender ? siegeSpot(l, bp, u, rt) : spot(l, bp, u.pos.x, u.pos.z);
+		Vec3 ground;
+        if(heavy){
+            BlockPos pad=HeavySite.check(l,u.home,bp,bp.localHeading(),bp.stalker());
+            if(pad==null){
+                int town=com.yourname.radaraddon.campaign.siege.SiegeTankPlan.zoneOf(u.group);
+                pad=bp.stalker()?HeavySite.roof(l,town):HeavySite.outskirts(l,town);
+            }
+            if(pad==null){u.retired=true;d.setDirty();return false;}
+            ground=Vec3.atBottomCenterOf(pad);
+            u.home=ground.add(0,1,0);
+        }else ground=defender ? siegeSpot(l, bp, u, rt) : spot(l, bp, u.pos.x, u.pos.z);
 		if (ground == null) {
 			if (!defender) rt.why = "附近没有能放车的平地（或区块未加载）";
             // No attempt was made to assemble
@@ -668,7 +680,10 @@ public final class CampaignGroundTanks {
 			return false;
 		}
         if (bp.stalker()) b.campaignUnit(u.id);
-        if(defender)b.streetCheck(()->stillClear(l,bp,ground,u));
+        if(heavy){
+            if(bp.stalker() && !u.dropped)b.dropHeight(HeavySite.DROP);
+            b.streetCheck(()->u.alive() && BlockPos.containing(ground).equals(HeavySite.check(l,ground,bp,bp.localHeading(),bp.stalker())));
+        }else if(defender)b.streetCheck(()->stillClear(l,bp,ground,u));
 		rt.build = b;
 		rt.buildAt = d.clock;
 		rt.x = ground.x;
@@ -1041,6 +1056,7 @@ public final class CampaignGroundTanks {
 	private static void createTac(ServerLevel l, CampaignUnit u, CampaignGroundTank rt, long sid, @Nullable BlockPos tel, @Nullable GroundBlueprint bp) {
 		rt.shipId = sid;
 		if (CityDefense.S50.equals(u.blueprint)) {
+            u.dropped=true;
             rt.stalker=true;
             rt.why="S50 · 机械肢自主驾驶";
             return;
@@ -1053,7 +1069,7 @@ public final class CampaignGroundTanks {
 			return;
 		}
 		rt.pilotId = id;
-		GroundNavPilot pilot = new GroundNavPilot(id, GroundModel.T72, map, reservations);
+		GroundNavPilot pilot = new GroundNavPilot(id, CityDefense.N1000.equals(u.blueprint)?GroundModel.N1000:GroundModel.T72, map, reservations);
 		rt.approach = new ArmorApproach();
 		rt.tac = driverOnly ? GroundTacUnit.driver(sid, id, pilot, tacRules, navBudget)
                 : new GroundTacUnit(sid, id, pilot, tacRules, gun, navBudget);
@@ -1216,7 +1232,7 @@ public final class CampaignGroundTanks {
 				RadarAddonMod.LOGGER.info("[GV-11] T-72 {} track repaired by the crew: mobile again", u.contact);
 			}
 			int disabled=CampaignFarShells.flags(l,u);
-            rt.immobile = broken || (disabled&2)!=0 || HOLD_TASK.equals(u.task);
+            rt.immobile = CityDefense.N1000.equals(u.blueprint) || broken || (disabled&2)!=0 || HOLD_TASK.equals(u.task);
 			rt.tac.immobile = rt.immobile;
 			rt.tac.rank = rank;
 			Vec3 shared=rank==0 ? RegionOrders.location(l,"P"+p.key,0) : null;

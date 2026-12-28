@@ -74,12 +74,16 @@ public final class CampaignAiPilots {
         boolean city=s==null && town>=0 && AirCorps.flies(u.blueprint) && CampaignCitySiege.airborne(l,town)
                 && CampaignCitySiege.besieged(town);
         // the nuke bomber is flown until GaDriver has let it go (its run done); the slot types until the campaign sends them home
-        boolean want=(s!=null||city)&&u.alive()&&!u.shell&&!CampaignWreck.falling(u)&&!d.paused&&(nuke?NukeMission.active(s.nukeState)&&(s.nukeState<NukeMission.AWAY||GaDriver.pilot(sid)!=null):!u.task.equals("RETURN"));
+        boolean patrol=u.supportTown>=0 && u.task.equals("ENGAGE");
+        boolean want=(s!=null||city||patrol)&&u.alive()&&!u.shell&&!CampaignWreck.falling(u)&&!d.paused&&(nuke?NukeMission.active(s.nukeState)&&(s.nukeState<NukeMission.AWAY||GaDriver.pilot(sid)!=null):!u.task.equals("RETURN"));
         if(flies(sid)){if(!want)release(l,sid,ship,u.task.equals("RETURN")?"战役召回":"战役交还");return;}
         if(!want||nuke&&s.nukeState>=NukeMission.AWAY)return;
         String name=AiInfoName.of(ship);if(name==null||name.isBlank())name=bare(u.blueprint);
         Vec3 centre;
-        if(city){
+        if(patrol){
+            centre=u.lastKnown;
+            name=bare(u.blueprint);
+        }else if(city){
             CampaignCityData cd=CampaignCityData.get(l);
             centre=new Vec3(cd.x[town]+.5,cd.ey[town],cd.z[town]+.5);
             name=bare(u.blueprint);

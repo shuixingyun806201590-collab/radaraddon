@@ -12,6 +12,7 @@ import net.minecraft.world.phys.Vec3;
  */
 final class CampaignSiegeSpawner implements SiegeTankSpawner {
 	CampaignSavedData d;
+    net.minecraft.server.level.ServerLevel level;
     int activeTown=-1;
     CityDefense defense;
     boolean nReady,zReady,tankReady,ifvReady;
@@ -26,9 +27,20 @@ final class CampaignSiegeSpawner implements SiegeTankSpawner {
 		Vec3 at = new Vec3(town.seedX[in], town.seedY(in), town.seedZ[in]);   // 11-12 audit: a quarter's seed has no street level (was y 1)
         String key=null;
         if(town.zone==activeTown && defense!=null){
-            key=defense.nextVehicle(nReady,zReady,tankReady,ifvReady,live);
+            boolean spider=defense.has(CityCorps.BIONIC);
+            boolean ready=nReady && (!spider || d.heavy.free(d,activeTown,"s50"));
+            key=defense.nextVehicle(ready,zReady,tankReady,ifvReady,live);
+            if(CityDefense.N90.equals(key) && d.heavy.free(d,activeTown,"n1000")) {
+                var pad=HeavySite.outskirts(level,activeTown);
+                if(pad!=null){key=CityDefense.N1000;at=Vec3.atBottomCenterOf(pad.above());}
+            }
+            if(CityDefense.S50.equals(key)){
+                var pad=HeavySite.roof(level,activeTown);
+                if(pad==null) key=defense.nextVehicle(false,zReady,tankReady,ifvReady,live);
+                else at=Vec3.atBottomCenterOf(pad.above());
+            }
             if(key==null)return false;
-            if(CityDefense.N90.equals(key)||CityDefense.S50.equals(key))nReady=false;
+            if(CityDefense.N90.equals(key)||CityDefense.N1000.equals(key)||CityDefense.S50.equals(key))nReady=false;
             if(CityDefense.Z90.equals(key))zReady=false;
             if(CityDefense.N54.equals(key))tankReady=false;
             if(CityDefense.IFV.equals(key))ifvReady=false;
@@ -37,11 +49,15 @@ final class CampaignSiegeSpawner implements SiegeTankSpawner {
         CampaignUnit u = CampaignRuntime.newUnit(d, owner, CampaignKind.T72, at);
         u.group = SiegeTankPlan.group(town.zone);
         if(key!=null)u.blueprint=key;
-        if(CityDefense.IFV.equals(key)||CityDefense.S50.equals(key))u.awaitingLift=false;
+        if(CityDefense.IFV.equals(key)||CityDefense.N1000.equals(key)||CityDefense.S50.equals(key))u.awaitingLift=false;
 		u.siegeSector = hold;
 		// home = the sector it holds (11-12 audit: was its way in): with no goal posted (a reload) it patrols round the sector it holds
 		u.home = new Vec3(town.seedX[hold], town.seedY(hold), town.seedZ[hold]);
 		u.task = "PATROL";
+        if(CityHeavy.heavy(CityHeavy.name(key))){
+            u.home=at;
+            u.task=CampaignGroundTanks.HOLD_TASK;
+        }
 		d.setDirty();
 		return true;
 	}

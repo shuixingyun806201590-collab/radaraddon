@@ -24,7 +24,7 @@ final class CityPatrolPads {
         return ground;
     }
 
-    private static BlockPos column(ServerLevel l, Vec3 at) {
+    static BlockPos column(ServerLevel l, Vec3 at) {
         int x = (int)Math.floor(at.x), z = (int)Math.floor(at.z);
         var c = l.getChunkSource().getChunkNow(x >> 4,z >> 4);
         if (c == null) return null;
@@ -113,7 +113,12 @@ final class CityPatrolPads {
         double offset=p.bionic ? 24 : 15;
         var at = p.pos().add(axis.scale((i==0?offset:-offset)+((p.turn%5)-2)*4));
         if(!p.bionic && p.attempts==0) at=support(at,axis);
-        var pad = pad(l,at,bp,yaw);
+        if(bp==null || ("s50".equals(model) && !bp.stalker())){
+            com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[CityPatrol] town={} missing blueprint {}",p.town,model);
+            return false;
+        }
+        boolean heavy=CityHeavy.heavy(model);
+        var pad = heavy ? HeavySite.near(l,at,bp,yaw) : pad(l,at,bp,yaw);
         if (pad==null) return false;
         var point = new Vec3(pad.getX()+.5,pad.getY(),pad.getZ()+.5);
         var v = new FrontTank(p.parked[i].token,p.home,viewer.getUUID(),team);
@@ -123,7 +128,7 @@ final class CityPatrolPads {
         if (v.build == null) return false;
         v.assembly = pad;
         p.tanks[i] = v;
-        v.build.streetCheck(() -> !p.retiring && p.tanks[i] == v && pad.equals(pad(l,point,bp,yaw)));
+        v.build.streetCheck(() -> !p.retiring && p.tanks[i] == v && pad.equals(heavy?HeavySite.check(l,point,bp,yaw,false):pad(l,point,bp,yaw)));
         return true;
     }
 
@@ -131,8 +136,8 @@ final class CityPatrolPads {
         var axis = p.axis();
         var right = new Vec3(-axis.z,0,axis.x);
         boolean spawned = false;
-        for (int j=0; squad*5+j<p.end(squad); j++) {
-            int i = squad*5+j;
+        for (int j=0; p.start(squad)+j<p.end(squad); j++) {
+            int i = p.start(squad)+j;
             if (p.roster.replacement(i) || p.troops.at(i)!=null) continue;
             // If a moving hull or a tree covers the shoulder, keep the same flank and try aft.
             for (int pad=0;pad<3;pad++) {

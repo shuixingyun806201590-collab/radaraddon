@@ -39,6 +39,36 @@ public final class GroundGuardCombat {
     public static boolean supports(String model) { return GroundGuardRules.supports(model); }
 
     /** Never feed navigation a remembered contact or an inactive core. */
+    public static boolean fixed(ServerLevel l,long ship){
+        var s=get(l,ship);
+        return s!=null && s.battery;
+    }
+    public static void pin(ServerLevel l,long ship,int ticks){
+        var s=get(l,ship);
+        if(s!=null && "n1000".equals(s.model))s.fixedUntil=Math.max(s.fixedUntil,l.getGameTime()+ticks);
+    }
+    public static void spotted(ServerLevel l,net.minecraft.world.entity.LivingEntity scout,long hull,java.util.UUID body){
+        var units=WORLDS.get(l);
+        if(units==null || !scout.isAlive() || hull<=0 && body==null)return;
+        for(var s:units.values()){
+            if(!s.battery || s.center==null || s.center.distanceToSqr(scout.position())>720*720
+                    || !allied(s,scout))continue;
+            var t=GroundIfvTargets.marked(l,s.shipId,s.center,mainReach(s),hull,body);
+            if(t==null || t.position().distanceToSqr(s.center)<180*180)continue;
+            if(s.mark!=null && !s.mark.key().equals(t.key()) && validMark(s,s.mark))continue;
+            s.spotter=scout.getUUID();s.mark=t;s.spotUntil=l.getGameTime()+24;
+        }
+    }
+    private static boolean allied(GroundGuardState s,net.minecraft.world.entity.LivingEntity scout){
+        return com.yourname.radaraddon.ai.ground.ifv.GroundIff.entity(s.level,s.shipId,scout)
+                ==com.yourname.radaraddon.ai.ground.ifv.GroundRelation.FRIENDLY;
+    }
+    private static boolean validMark(GroundGuardState s,GroundIfvTarget t){
+        return s.battery && s.mark!=null && t!=null && s.mark.key().equals(t.key())
+                && java.util.Objects.equals(t.owner(),s.mark.owner()) && s.level.getGameTime()<=s.spotUntil
+                && s.level.getEntity(s.spotter) instanceof net.minecraft.world.entity.LivingEntity scout
+                && scout.isAlive() && allied(s,scout) && s.mark.position().distanceToSqr(t.position())<16*16;
+    }
     public static boolean engaged(ServerLevel level, long shipId) {
         GroundGuardState state = get(level, shipId);
         return state != null && state.target != null && level.getGameTime() - state.lastTick <= 2;
@@ -67,12 +97,13 @@ public final class GroundGuardCombat {
     public static GroundDriveIntent drive(ServerLevel level, long id, BlockPos pos, GroundState hull, GroundModel model, boolean debug) {
         GroundGuardState state = get(level, id);
         if (state == null || !state.core.getBlockPos().equals(pos) || state.core.isRemoved()) return null;
+        if(state.battery && !debug && !state.motion.manualDriver)return GroundDriveIntent.STOP;
         return state.motion.drive(level.getGameTime(), hull, model, debug);
     }
 
     public static void obstructed(ServerLevel level, long id) {
         GroundGuardState state = get(level, id);
-        if (state != null) state.motion.abort(level.getGameTime());
+        if (state != null){state.motion.abort(level.getGameTime());pin(level,id,240);}
     }
 
     public static void coreTick(ServerLevel level, BlockPos pos, String model) {
@@ -101,6 +132,19 @@ public final class GroundGuardCombat {
         state.center = VsPhysics.worldPos(ship);
         if (!finite(state.center) || state.sight == null || GroundTankSpawner.building(level, id)) {
             state.searchNow(now, "等待 TAOV 车体初始化"); return;
+        }
+        if("n1000".equals(model)){
+            if((now+id)%20==0){
+                Vec3 up=VsPhysics.directionToWorld(ship,new Vec3(0,1,0),false);
+                if(up!=null && up.y<.978)pin(level,id,200);
+                var unit=com.yourname.radaraddon.campaign.CampaignRuntime.unit(level,id);
+                if(com.yourname.radaraddon.campaign.CampaignSiegeTanks.siege(unit))pin(level,id,80);
+            }
+            boolean fixed=now<state.fixedUntil;
+            if(fixed!=state.battery){
+                state.battery=fixed;state.motion.cancel();state.searchNow(now,"切换阵地模式");
+                RadarAddonMod.LOGGER.info("[N1000] ship={} mode={}",id,fixed?"BATTERY":"MOBILE");
+            }
         }
         // APS stays active during targeting, reloads, explicit attack-off and manual gun control.
         state.devices.defend(level, now);
@@ -143,6 +187,12 @@ public final class GroundGuardCombat {
             updateDevices(state, now, support, false);
             return;
         }
+        if(!locked && validMark(state,state.mark)){
+            var fresh=GroundIfvTargets.refresh(level,id,state.center,mainReach(state),state.mark);
+            if(validMark(state,fresh)){
+                state.target=fresh;state.upper=false;locked=true;
+            }
+        }
         if (!locked && state.target != null) {
             GroundIfvTarget fresh = GroundIfvTargets.refresh(level, id, state.center, mainReach(state), state.target);
             if (fresh == null) state.searchNow(now, "目标资格变化，立即转移");
@@ -162,6 +212,9 @@ public final class GroundGuardCombat {
         boolean acquired = target != null && state.gate.observe(now, target.key(), true, true);
         if (target != null && target.shipId() > 0 && GroundGuardRules.cannon(state.model))
             state.reserveArmorUntil = now + GroundGuardReview.CONTACT_MEMORY;
+        state.indirect=state.battery && target!=null && (validMark(state,target)
+                || target.position().distanceToSqr(state.center)>384*384);
+        if(state.gun instanceof GroundGuardCannon cannon)cannon.indirect(state.indirect);
         if (target != null && state.gun != null) state.gun.aim(target);
         updateDevices(state, now, support, acquired);
         if (target == null) {
@@ -194,7 +247,7 @@ public final class GroundGuardCombat {
             int index = Integer.numberOfTrailingZeros(bits);
             Vec3[] path = state.gun.path(index);
             boolean sight = current != null && path != null && path.length >= 2
-                    && clearTo(state, path[0], current, state.upper);
+                    && (clearTo(state, path[0], current, state.upper) || state.indirect && validMark(state,current));
             boolean clear = sight && pathClear(state, path, current.shipId());
             boolean lane = clear && !GroundIfvTargets.friendlyInPath(level, id, path, current);
             anyClear |= clear;
@@ -209,6 +262,8 @@ public final class GroundGuardCombat {
         }
         int fired = Integer.bitCount(state.gun.fireBarrels(allowed));
         if (fired != 0) {
+            if(state.indirect)RadarAddonMod.LOGGER.info("[N1000] indirect ship={} observer={} target={} range={} allowed={} realShots={}",
+                    id,validMark(state,current)?state.spotter:"self",current.key(),Math.round(current.position().distanceTo(state.center)),allowed,fired);
             if (GroundIfvTargets.armorPriority(current) == 2) {
                 state.armorShots += fired;
                 state.lastArmor = current.shipId();
@@ -296,6 +351,7 @@ public final class GroundGuardCombat {
     }
 
     private static double mainReach(GroundGuardState state) {
+        if(state.battery)return com.yourname.radaraddon.ai.ground.gun.GiantArc.REACH;
         return GroundGuardRules.cannon(state.model)
                 ? GroundIfvTargets.FRONT_ARMOR_REACH : GroundGuardRules.RANGE;
     }
@@ -447,7 +503,7 @@ public final class GroundGuardCombat {
         return finite(from) && finite(to) && state.sight.rayClear(from.x, from.y, from.z, to.x, to.y, to.z);
     }
     private static boolean pathClear(GroundGuardState state, Vec3[] path, long targetShip) {
-        if (path == null || path.length < 2 || path.length > 9) return false;
+        if (path == null || path.length < 2 || path.length > GroundIfvTargets.MAX_PATH_POINTS) return false;
         for (int i = 1; i < path.length; i++) {
             Vec3 a = path[i - 1], b = path[i];
             state.sightTests++;

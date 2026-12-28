@@ -25,9 +25,34 @@ final class CityRoadPatrol {
     FrontPlatoon troops;
     CityPatrolState state = CityPatrolState.PATROL;
     boolean home, retiring, localRoad, bionic;
-    int strength() { return bionic ? 11 : MEN; }
-    int end(int squad) { return squad==0 ? 5 : strength(); }
-    String model(int slot) { return bionic && slot==0 ? "s50" : "n54"; }
+    CityDefense pair;
+    final long[] due=new long[2];
+    final boolean[] standby=new boolean[2];
+    long nextAir;
+    CityCorps corps(int i){ return i==0?pair.first:pair.second; }
+    int start(int squad){return squad==0?0:end(0);}
+    int strength() { return pair!=null?pair.first.template().size()+pair.second.template().size():bionic ? 11 : MEN; }
+    void assign(CityDefense defense) {
+        if (pair==defense || active()) return;
+        int oldSplit=end(0), oldTotal=strength();
+        long losses=roster.missing;
+        pair=defense;
+        bionic=defense.has(CityCorps.BIONIC);
+        int split=end(0);
+        // Preserve legacy rows by section, even when the first squad grows to 13.
+        if (split!=oldSplit) {
+            for(int k=oldTotal-1;k>=oldSplit;k--){
+                if(k-oldSplit+split>=strength())continue;
+                roster.watch.health(k-oldSplit+split,roster.watch.health(k));
+                roster.watch.health(k,20);
+            }
+            roster.missing=(losses&((1L<<oldSplit)-1))|((losses>>>oldSplit)<<split);
+        }
+        roster.missing&=(1L<<strength())-1;
+        for(int i=0;i<2;i++) if(model(i).isEmpty())parked[i]=null;
+    }
+    int end(int squad) { return squad==0 ? (pair==null?5:pair.first.template().size()) : strength(); }
+    String model(int slot) { return pair!=null ? corps(slot).patrolModel(seed) : bionic && slot==0 ? "s50" : "n54"; }
     int[] route = new int[0];
     int edge = -1, next = 1, dir = 1, turn, attempts;
     long signature, supply, lastCombat = -1000, retry, nextOrder, formUntil;
@@ -45,8 +70,8 @@ final class CityRoadPatrol {
 
     boolean active() { return troops != null || tanks[0] != null || tanks[1] != null; }
     int soldiers(int squad) {
-        int size=end(squad)-squad*5;
-        return size-Long.bitCount((roster.missing >>> (squad*5)) & ((1L<<size)-1));
+        int size=end(squad)-start(squad);
+        return size-Long.bitCount((roster.missing >>> start(squad)) & ((1L<<size)-1));
     }
     boolean wiped() {
         return tanks[0] == null && tanks[1] == null && parked[0] == null && parked[1] == null
@@ -167,10 +192,14 @@ final class CityRoadPatrol {
         t.putLong("signature",signature);
         t.putInt("next",next);
         t.putInt("dir",dir);
+        if(pair!=null)t.putString("defenders",pair.name());
+        t.putLongArray("armorReady",due);
+        t.putLong("airReady",nextAir);
         t.putLong("missing",roster.missing);
         t.putInt("smoke",roster.smokeSpent);
         t.putLongArray("watch",roster.watch.save(now));
         for (int i=0; i<2; i++) {
+            t.putBoolean("standby"+i,standby[i]);
             t.putInt("squad"+i,soldiers(i));
             var tank = tanks[i];
             if (tank != null && tank.death >= 0) continue;
@@ -202,10 +231,18 @@ final class CityRoadPatrol {
         // Existing patrol saves already store both surviving headcounts and the loss mask.
         long missing=t.getLong("missing");
         p.bionic=t.getInt("squad1")+Long.bitCount((missing>>>5)&63)==6;
+        if(t.contains("defenders")){
+            p.pair=CityDefense.valueOf(t.getString("defenders"));
+            p.bionic=p.pair.has(CityCorps.BIONIC);
+        }
+        long[] due=t.getLongArray("armorReady");
+        if(due.length==2)System.arraycopy(due,0,p.due,0,2);
+        p.nextAir=t.getLong("airReady");
         p.roster.restoreLoss(missing & ((1L<<p.strength())-1),0);
         p.roster.smokeSpent = t.getInt("smoke");
         p.roster.watch.load(t.getLongArray("watch"),now);
         for (int i=0; i<2; i++) {
+            p.standby[i]=t.getBoolean("standby"+i);
             p.parked[i] = FrontHull.load(t.getCompound("park"+i));
             var tank = FrontTank.load(t.getCompound("live"+i));
             if (tank != null) {

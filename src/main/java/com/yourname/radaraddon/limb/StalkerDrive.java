@@ -144,6 +144,9 @@ final class StalkerDrive {
         }
         started = true;
         if (now < walker.riseUntil || hull.lastUsed < 2 || plan.falling || plan.jump != CorePlanner.JUMP_NONE) return;
+        var core=StalkerCore.bound(walker.ship);
+        if(core!=null && core.descending())return;
+        boolean urban=core!=null && core.urban();
         boolean hurt = sense.lostLegs > 0 || plan.impaired();
         climbing = plan.wallW > .01 || Double.isFinite(plan.cornerTh);
         cmd.low = !climbing && (brain.state == StalkerBrain.STALK || brain.state == StalkerBrain.STARE || hurt
@@ -163,6 +166,9 @@ final class StalkerDrive {
                 return;
             }
         }
+        // Guard a roof or a stable plane. A validated herder leap above always has priority.
+        if(urban && !Double.isFinite(plan.cornerTh) && (climbing || !Double.isFinite(targetX)
+                || sense.visible || Math.hypot(targetX-s.p[0],targetZ-s.p[2])>40))return;
         if (!(brain.speed > 0) || !Double.isFinite(brain.speed) || brain.feint || brain.state == StalkerBrain.STARE) return;
         if (climbing) {
             // Maintain forward around the surface tangent. A horizontal yaw is singular on a vertical wall.
@@ -214,6 +220,11 @@ final class StalkerDrive {
         cmd.turn = Math.max(-rate, Math.min(rate, Math.toDegrees(yaw) * 2.6));
         if (path.wall) { cmd.low=false; cmd.pitchDeg=0; }
         double speed = path.wall ? CLIMB_SPEED : Math.min(hurt ? brain.speed * .54 : brain.speed, hurt ? .85 : 4.0);
+        if(urban && !path.wall){
+            double next=ground.top((int)Math.floor(s.p[0]+path.x*12),(int)Math.floor(s.p[2]+path.z*12));
+            if(!Double.isFinite(next) || s.p[1]-plan.h0-next>2)return;
+            speed=Math.min(speed,1.4);
+        }
         cmd.brake = false;
         // Align to the wall first. On flat ground a healthy walker may strafe around a firing arc.
         if (hurt || path.wall || path.align) {

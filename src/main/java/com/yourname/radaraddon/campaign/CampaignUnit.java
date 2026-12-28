@@ -24,6 +24,9 @@ public final class CampaignUnit {
     public Vec3 pos,vel=Vec3.ZERO,lastKnown=Vec3.ZERO;
     public String blueprint="default:noxes",task="PATROL",representation="VIRTUAL",diagnostic="";
     public long shipId,generation=1,farSince=-1,lastSeen,born,lastThreat=-1000,restartAfter;
+    int supportTown=-1,supportBase=-1;
+    long supportUntil,supportExit;
+    boolean heavyLoss,dropped;
     public double hp,fuel=3600,skill=.5;
     public int ammo=4,decoys=12,group,battleNode;
     /** 巡逻航线：0 绕家盘旋（舰艇/旧档），1 沿控制区边界，2 节点之间；leg 为当前航点序号。 */
@@ -95,6 +98,12 @@ public final class CampaignUnit {
         t.putString("blueprint",blueprint);t.putString("task",task);t.putString("representation",representation);t.putString("diagnostic",diagnostic);
         if(farOriginShip>0){t.putLong("farOriginShip",farOriginShip);t.putLong("farOrigin",farOrigin);}
         t.putLong("ship",shipId);t.putLong("generation",generation);t.putLong("far",farSince);t.putLong("seen",lastSeen);t.putLong("born",born);t.putLong("threat",lastThreat);t.putLong("restart",restartAfter);
+        if(supportTown>=0){
+            t.putInt("supportTown",supportTown);t.putInt("supportBase",supportBase);
+            t.putLong("supportUntil",supportUntil);t.putLong("supportExit",supportExit);
+        }
+        if(dropped)t.putBoolean("cityDrop",true);
+        if(heavyLoss)t.putBoolean("heavyLoss",true);
         t.putDouble("hp",hp);t.putDouble("fuel",fuel);t.putDouble("skill",skill);t.putInt("ammo",ammo);t.putInt("decoys",decoys);t.putInt("group",group);t.putInt("route",route);t.putInt("leg",leg);
         if(ace)t.putBoolean("ace",true);t.putBoolean("loadoutKnown",loadoutKnown);t.putBoolean("shell",shell);t.putInt("bvr",bvr);t.putBoolean("pausedHeld",pausedHeld);t.putBoolean("destroyed",destroyed);t.putBoolean("settled",settled);t.putBoolean("radiating",radiating);t.putBoolean("reinforcement",reinforcement);t.putBoolean("retired",retired);t.putLong("hit",lastHit);t.putLong("ended",endedAt);
         if(awaitingLift)t.putBoolean("awaitingLift",true);
@@ -108,9 +117,18 @@ public final class CampaignUnit {
         if(t.contains("qw")){u.rotation.set(t.getDouble("qx"),t.getDouble("qy"),t.getDouble("qz"),t.getDouble("qw"));if(!Double.isFinite(u.rotation.lengthSquared())||u.rotation.lengthSquared()<.01)throw new IllegalArgumentException("Invalid pose");u.rotation.normalize();}
         u.hullBlocks=Math.max(100,t.getInt("hullBlocks"));u.battleNode=t.contains("battleNode")?t.getInt("battleNode"):u.node;u.home=t.contains("homex")?vector(t,"home"):u.pos;u.vel=vector(t,"v");u.lastKnown=vector(t,"known");u.blueprint=t.getString("blueprint");u.task=t.getString("task");u.representation=t.getString("representation");u.diagnostic=t.getString("diagnostic");
         u.shipId=t.getLong("ship");u.generation=t.getLong("generation");u.farSince=t.getLong("far");u.lastSeen=t.getLong("seen");u.born=t.getLong("born");u.lastThreat=t.getLong("threat");u.restartAfter=t.getLong("restart");
+        if(t.contains("supportTown") && PatrolAir.jet(u.blueprint) && u.kind==CampaignKind.FIGHTER){
+            int slot=t.getInt("supportTown");
+            if(slot>=0 && slot<CampaignCityData.SLOTS){
+                u.supportTown=slot;u.supportBase=t.getInt("supportBase");
+                u.supportUntil=t.getLong("supportUntil");u.supportExit=t.getLong("supportExit");
+            }
+        }
+        u.dropped=t.getBoolean("cityDrop");
+        u.heavyLoss=t.getBoolean("heavyLoss");
         u.hp=t.getDouble("hp");u.fuel=t.getDouble("fuel");u.skill=t.getDouble("skill");u.ammo=t.getInt("ammo");if(CampaignPacCycle.launcher(u.kind))u.ammo=Math.min(CampaignPacCycle.capacity(u.kind),u.ammo);u.decoys=t.getInt("decoys");u.group=t.getInt("group");u.route=t.getInt("route");u.leg=t.getInt("leg");if(u.route<0||u.route>2)u.route=0;
         if(t.contains("airportOrder",10))u.air=AirMission.read(t.getCompound("airportOrder"));
-        u.awaitingLift=u.kind==CampaignKind.T72 && t.getBoolean("awaitingLift") && u.shipId==0 && !CityDefense.S50.equals(u.blueprint);
+        u.awaitingLift=u.kind==CampaignKind.T72 && t.getBoolean("awaitingLift") && u.shipId==0 && !CityDefense.S50.equals(u.blueprint) && !CityDefense.N1000.equals(u.blueprint);
         // Migrate only the pending orders from before armor manifests carried a model.
         if(u.awaitingLift && !CityDefense.N54.equals(u.blueprint) && !CityDefense.Z90.equals(u.blueprint))
             u.blueprint=CityDefense.N90;

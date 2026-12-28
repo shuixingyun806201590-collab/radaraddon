@@ -287,7 +287,7 @@ public final class GroundTankBuild {
 
 	private void turn() {
 		double yaw = Math.toRadians(headingDeg - bp.localHeading());
-		if (Math.abs(Math.sin(yaw)) > 1.0e-6 || Math.cos(yaw) < 0) {
+		if (drop>0 || Math.abs(Math.sin(yaw)) > 1.0e-6 || Math.cos(yaw) < 0) {
 			// A newly repaired TAOV pool ship can still expose the empty hull's
 			// pivot for one tick. Feeding that transient position back to VS for
 			// yaw drove an N-54 31.5 blocks into the ground. Use the actual spawn
@@ -349,7 +349,8 @@ public final class GroundTankBuild {
 		finish(false, "turret did not assemble after " + tries + " attempts: " + why[0] + " (" + GroundTurretWhy.text(why[0]) + ") | " + why[1]);
 	}
 
-    private int blankWait;
+    private int blankWait, drop;
+    public void dropHeight(int height){if(bp.stalker())drop=Math.max(0,Math.min(48,height));}
 
 	private void taovTick() {
 		if (step == 0) {
@@ -365,8 +366,8 @@ public final class GroundTankBuild {
                 return;
             }
             // A large clearance check is needed only once the pool slot is available.
-            if (bp.stalker() && street!=null && !street.getAsBoolean()) {
-                finish(false,"S50 展开空间已被占用，请重选落点");
+            if ((bp.stalker() || "n1000".equals(bp.name)) && street!=null && !street.getAsBoolean()) {
+                finish(false,bp.name+" 展开空间已被占用，请重选落点");
                 return;
             }
 			long[] id = new long[1];
@@ -422,6 +423,7 @@ public final class GroundTankBuild {
             }
             if (core!=null && campaignUnit!=null) {
                 core.assign(campaignUnit);
+                if(drop>0 && core.matches(campaignUnit))core.dropAt(ground.add(0,1,0));
                 if (!core.matches(campaignUnit)) { finish(false,"S50 已归属其他战役单位"); return; }
             }
             if (core!=null && core.ready()) {
@@ -537,7 +539,7 @@ public final class GroundTankBuild {
     }
 
     private double streetLift(){
-        if (bp.stalker()) return 1.0+taovLift(bp);
+        if (bp.stalker()) return 1.0+taovLift(bp)+drop;
         // ground.y is the street block, so start above its top face. IFV8 inherited the taller truck's 4.5 m offset.
         double center=bp.comHeight;
         if(center<=0.5 || center>=bp.size.getY())center=bp.size.getY()*.5;

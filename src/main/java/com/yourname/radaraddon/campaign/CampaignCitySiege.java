@@ -1276,6 +1276,8 @@ public final class CampaignCitySiege {
         Vec3 at;
         if (k == CampaignKind.HELI) at = new Vec3(c.x + Math.cos(a) * CampaignFront.ENTRY_R, base + CampaignRuntime.HELI_ALT, c.z + Math.sin(a) * CampaignFront.ENTRY_R);
         else { double[] p = SiegeAirEntry.order(c.x, c.z, base, a, l.random.nextDouble()); at = new Vec3(p[0], p[1], p[2]); }   // 1.5-3 km out, 220 up
+        if(PatrolAir.blocked(d,air && k!=CampaignKind.HELI ? AirCorps.JETS.get(0)
+                : CampaignSiege.blueprint(type,d.nextId)))return;
         CampaignUnit u = CampaignRuntime.newUnit(d, from, k, at);
         if(air){
             if(k==CampaignKind.HELI) CampaignSiegeData.get(l).observeHelicopter(slot,true,l.getGameTime());

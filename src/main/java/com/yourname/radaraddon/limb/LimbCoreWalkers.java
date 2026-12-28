@@ -97,7 +97,7 @@ public final class LimbCoreWalkers {
 	}
 
 	/** The walker of ship {@code id} back on the old core: the physics drops the new core's targets at once. */
-	private static void remove(@Nullable ServerLevel level, long id) {
+	static void remove(@Nullable ServerLevel level, long id) {
 		LimbCoreWalker w = BY_SHIP.remove(id);
 		if (w != null) release(level, w);
 	}

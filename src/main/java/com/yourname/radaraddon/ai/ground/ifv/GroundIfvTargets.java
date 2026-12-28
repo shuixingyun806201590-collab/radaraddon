@@ -29,10 +29,10 @@ public final class GroundIfvTargets {
     public static final int MAX_CANDIDATES = 32;
     public static final int MAX_PLAYER_CHECKS = 64;
     public static final int MAX_PROVIDERS = 4;
-    public static final int MAX_PATH_POINTS = 9;
+    public static final int MAX_PATH_POINTS = 49;
     public static final double MAX_REACH = 250.0;
     public static final double FRONT_ARMOR_REACH = 384.0;
-    private static final double MAX_PATH_LENGTH = 512.0;
+    private static final double MAX_PATH_LENGTH = 1100.0;
     private static final double LINE_MARGIN = 0.35;
     private static final Map<ServerLevel, GroundIfvTargetWorld> WORLDS = new IdentityHashMap<>();
 
@@ -95,7 +95,7 @@ public final class GroundIfvTargets {
         if (iff == null) return 0;
         GroundIfvTargetWorld state = state(level);
         double radius = Math.min(reach, MAX_REACH);
-        double hullReach = Math.min(reach, armorFirst ? FRONT_ARMOR_REACH : MAX_REACH);
+        double hullReach = limit(reach, armorFirst ? FRONT_ARMOR_REACH : MAX_REACH);
         int count = 0;
         int slot = Math.floorMod(Long.hashCode(own), state.hullCursor.length);
         int ships = VsPhysics.loadedShipsIn(level, new AABB(center, center).inflate(hullReach), state.hulls, state.hullCursor[slot]);
@@ -165,6 +165,17 @@ public final class GroundIfvTargets {
     }
 
     /** Keys are opaque incarnation checks. Geometry, live ownership and IFF are always resolved again. */
+    /** A spotter supplies identity only. Rebuild the contact under the observing gun's current IFF. */
+    public static GroundIfvTarget marked(ServerLevel level,long own,Vec3 center,double reach,long ship,UUID person){
+        if(!query(level,own,center,reach))return null;
+        GroundIff iff=observer(level,own);
+        if(iff==null)return null;
+        if(ship>0)return hull(iff,ship,null,null,center,reach,false);
+        return person!=null && level.getEntity(person) instanceof LivingEntity e?living(iff,e,null,null,center,reach):null;
+    }
+    private static double limit(double reach,double normal){
+        return reach==com.yourname.radaraddon.ai.ground.gun.GiantArc.REACH?reach:Math.min(reach,normal);
+    }
     public static GroundIfvTarget refresh(ServerLevel level, long own, Vec3 center, double reach, GroundIfvTarget previous) {
         if (previous == null || !query(level, own, center, reach)) return null;
         GroundIff iff = observer(level, own);
@@ -215,7 +226,7 @@ public final class GroundIfvTargets {
         } else {
             body = livingBody(iff.level, entity);
         }
-        if (body == null || center != null && !within(body.position(), center, Math.min(MAX_REACH, reach))) return null;
+        if (body == null || center != null && !within(body.position(), center, limit(reach,MAX_REACH))) return null;
         UUID uuid = entity.getUUID();
         String key = ref == null ? "entity:" + uuid : id + "/" + ref.key();
         return new GroundIfvTarget(key, owner, 0, uuid, id, ref == null ? null : ref.key(),
@@ -236,7 +247,7 @@ public final class GroundIfvTargets {
         if (!point(at)) return null;
         boolean armored = hull.side() != 0;
         if (center != null) {
-            double limit = Math.min(reach, armored ? FRONT_ARMOR_REACH : MAX_REACH);
+            double limit = limit(reach, armored ? FRONT_ARMOR_REACH : MAX_REACH);
             double distance = horizontal ? (at.x-center.x)*(at.x-center.x) + (at.z-center.z)*(at.z-center.z)
                     : at.distanceToSqr(center);
             if (distance > limit * limit) return null;

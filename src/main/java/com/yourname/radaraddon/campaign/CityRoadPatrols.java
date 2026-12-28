@@ -134,11 +134,10 @@ final class CityRoadPatrols {
             if (!p.active()) {
                 var defense=CampaignCitySiege.defense(level,i);
                 if (defense==null) defense=CityDefense.forSite(i,OperationAtlas.site(cities,i));
-                boolean hunter=defense.has(CityCorps.BIONIC);
-                if (p.bionic!=hunter && p.state!=CityPatrolState.WIPED) {
-                    if (!hunter) p.roster.missing&=1023;
-                    else if (p.soldiers(1)==0) p.roster.missing|=1L<<10;
-                    p.bionic=hunter;
+                if(p.pair!=defense){
+                    p.assign(defense);
+                    RadarAddonMod.LOGGER.info("[CityPatrol] town={} {}={}+{} {}={}+{}",i,defense.first,p.model(0),
+                            p.soldiers(0),defense.second,p.model(1),p.soldiers(1));
                     d.setDirty();
                 }
             }
@@ -166,8 +165,11 @@ final class CityRoadPatrols {
             if (p.troops==null) {
                 long key=p.id.getLeastSignificantBits();
                 p.troops=new FrontPlatoon(friendly,key,new FrontPressure(key),p.roster);
-                if (p.bionic) p.troops.bionicPatrol();
+                if(p.pair!=null)p.troops.patrol(p.pair);
+                else if (p.bionic) p.troops.bionicPatrol();
             }
+            if(!friendly && player!=null && p.pair!=null && p.pair.has(CityCorps.AIR_ASSAULT))
+                PatrolAir.request(level,d,p,player);
             p.troops.update(now,clock,p.strength());
             String team=player==null?null:TaovFactionBridge.teamKey(player);
             boolean combat=p.troops.contact(now), assembling=false;
@@ -176,7 +178,7 @@ final class CityRoadPatrols {
                 if (t==null) continue;
                 boolean fielded=t.fielded;
                 if (t.finished(level,true,player!=null && t.team.equals(team)?player.getUUID():t.owner,t.team,p.parked[j])) {
-                    complete(p,j,t);
+                    complete(d,p,j,t);
                     if (!fielded && p.parked[j]!=null) {
                         p.attempts++;
                         p.retry=Math.max(p.retry,now+20);
@@ -203,7 +205,7 @@ final class CityRoadPatrols {
             if (player==null && !engaged && !aboard(level,p)) { withdraw(level,p,d); continue; }
             p.state=engaged?CityPatrolState.ENGAGED:p.dir>0?CityPatrolState.PATROL:CityPatrolState.RETURNING;
             if (!built && !assembling && player!=null && now>=p.retry && (!friendly || team!=null && !team.isBlank())) {
-                built=deploy(level,p,player,team==null?"gv_ground":team,now);
+                built=deploy(level,d,p,player,team==null?"gv_ground":team,now);
             }
             if (engaged) {
                 for (var t:p.tanks) if (t!=null && t.present(level) && !t.approach.engaged()) {
@@ -211,7 +213,7 @@ final class CityRoadPatrols {
                     if (t.roadStart && !GroundNavGoto.active(t.id)) stopPatrol(t,now);
                     t.watch.reset();
                 }
-            } else if (!assembling && player!=null && p.parked[0]==null && p.parked[1]==null
+            } else if (!assembling && player!=null && (p.parked[0]==null || p.standby[0]) && (p.parked[1]==null || p.standby[1])
                     && (now>=p.formUntil || p.troops.count()>=p.soldiers(0)+p.soldiers(1))) follow(level,p,now);
             if (p.attempts>=8 && !engaged && !aboard(level,p)) {
                 withdraw(level,p,d);
@@ -233,8 +235,12 @@ final class CityRoadPatrols {
         d.setDirty();
     }
 
-    private static void complete(CityRoadPatrol p,int j,FrontTank t) {
-        if (t.lost) p.parked[j]=null;
+    private static void complete(CampaignSavedData d,CityRoadPatrol p,int j,FrontTank t) {
+        if (t.lost) {
+            p.parked[j]=null;
+            d.heavy.lost(p.town,t.model,d.clock);
+            p.due[j]=d.clock+(CityHeavy.heavy(t.model)?CityHeavy.DELAY:MotorRoster.DELAY);
+        }
         else if (t.parked!=null) p.parked[j]=t.parked;
         else if (t.restoring && t.fielded) {
             // A stale saved lease cannot claim a reused number. Preserve the last known service state.
@@ -246,18 +252,28 @@ final class CityRoadPatrols {
         p.tanks[j]=null;
     }
 
-    private static boolean deploy(ServerLevel l,CityRoadPatrol p,ServerPlayer player,String team,long now) {
-        for (int i=0;i<2;i++) if (p.tanks[i]==null && p.parked[i]!=null) {
+    private static boolean deploy(ServerLevel l,CampaignSavedData d,CityRoadPatrol p,ServerPlayer player,String team,long now) {
+        for (int i=0;i<2;i++) {
+            if(p.tanks[i]!=null || p.model(i).isEmpty() || d.clock<p.due[i])continue;
+            if(!d.heavy.free(d,p.town,p.model(i))){p.standby[i]=true;continue;}
+            if(p.parked[i]==null) {
+                if(p.due[i]==0)continue;
+                p.parked[i]=new FrontHull(p.home,BlockPos.containing(p.pos()),0);
+            }
+            p.standby[i]=false;
             p.retry=now+20;
             p.turn++;
             if (CityPatrolPads.build(l,p,i,player,team)) {
                 announce(p,"armor "+i);
+            } else if(CityHeavy.heavy(p.model(i))){
+                p.standby[i]=true;
+                p.due[i]=d.clock+200;
             } else p.attempts++;
             return true;
         }
         for (int k=0;k<2;k++) {
             int i=(p.turn+k)%2;
-            for (int j=i*5;j<p.end(i);j++) {
+            for (int j=p.start(i);j<p.end(i);j++) {
                 if (p.roster.replacement(j) || p.troops.at(j)!=null) continue;
                 p.retry=now+20;
                 p.turn++;
@@ -320,8 +336,9 @@ final class CityRoadPatrols {
             if (s==null || !s.isAlive()) continue;
             // Keep both marching columns outside the S50 foot sweep.
             int flank=p.bionic && p.tanks[0]!=null ? 13 : 7;
-            var at=p.pos().add(right.scale(i<5?flank:-flank)).subtract(axis.scale(6+2*(i<5?i:i-5)));
-            if (p.tanks[0]==null && p.tanks[1]==null) at=destination.add(right.scale(i<5?5:-5));
+            boolean first=i<p.end(0);
+            var at=p.pos().add(right.scale(first?flank:-flank)).subtract(axis.scale(6+2*(first?i:i-p.end(0))));
+            if (p.tanks[0]==null && p.tanks[1]==null) at=destination.add(right.scale(first?5:-5));
             var pad=CityPatrolPads.surface(l,at);
             if (pad!=null) p.troops.movePost(s,pad.above());
         }
@@ -351,11 +368,20 @@ final class CityRoadPatrols {
             t.watch.reset();
             return;
         }
+        if("n1000".equals(t.model) && GroundGuardCombat.fixed(l,t.id)){
+            if(active)GroundNavGoto.stop(t.id);
+            stopPatrol(t,now);t.watch.reset();return;
+        }
         if (pilot.waitingForTraffic(now)) { t.watch.reset(); return; }
         var goal=BlockPos.containing(to);
         boolean changed=!goal.equals(t.goal);
         if (changed) t.watch.reset();
         boolean stalled=t.watch.stalled(now,remaining);
+        if("n1000".equals(t.model) && (stalled || active && GroundNavGoto.needsRetry(t.id))){
+            GroundGuardCombat.pin(l,t.id,240);
+            if(active)GroundNavGoto.stop(t.id);
+            stopPatrol(t,now);t.watch.reset();return;
+        }
         if (active && !changed && !stalled && !GroundNavGoto.needsRetry(t.id)) return;
         if (pilot.lastState()==null || !VsPhysics.wake(ship) || VsPhysics.isStaticNow(ship)) return;
         // Wake a cold hull with a single checked launch. Hand the following leg back to GV-2.
@@ -382,7 +408,7 @@ final class CityRoadPatrols {
         if (GroundNavGoto.approachFront(l,t.id,to.x,to.z,6)) {
             t.goal=goal;
             if (stalled) t.watch.reset();
-        }
+        } else if("n1000".equals(t.model))GroundGuardCombat.pin(l,t.id,240);
     }
 
     private static void withdraw(ServerLevel l,CityRoadPatrol p,CampaignSavedData d) {
@@ -391,7 +417,7 @@ final class CityRoadPatrols {
         for (int j=0;j<2;j++) {
             var t=p.tanks[j];
             if (t==null) continue;
-            if (t.finished(l,false,t.owner,t.team,p.parked[j])) complete(p,j,t);
+            if (t.finished(l,false,t.owner,t.team,p.parked[j])) complete(d,p,j,t);
         }
         if (!p.active()) {
             p.retiring=false;

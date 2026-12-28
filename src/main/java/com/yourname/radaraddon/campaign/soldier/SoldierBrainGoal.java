@@ -1017,7 +1017,11 @@ public final class SoldierBrainGoal extends Goal {
         sense.friendlyInLine = aim != null && (body.group().friendInLine(body, eye, aim) || CampaignGepardGun.friendlyInLine(l, eye, aim, ship > 0 ? ship : -1L, s instanceof FriendlySoldier));
         // SOLDIER-2b / GV-21: what this soldier sees goes to its group (the town's memory and shared vision; SiegeGroup.sighted)
         bionicContact(l,squad);
-        if (aim != null) body.group().sighted(body, aim, person, ship, l, l.getGameTime());
+        if (aim != null) {
+            body.group().sighted(body, aim, person, ship, l, l.getGameTime());
+            if(!SoldierKind.antiAir(brain.kind) && !sense.friendlyInLine)
+                com.yourname.radaraddon.ai.ground.guards.GroundGuardCombat.spotted(l,s,ship,person!=null?person:npc);
+        }
         body.group().visited(body);
         Vec3 threat = aim != null ? aim : lastSeen;
         boolean needCover = threat != null && !SoldierKind.antiAir(kind) && (body.recentlyHurt() || brain.gun.reloading());

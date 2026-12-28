@@ -37,6 +37,39 @@ public final class StalkerCore {
     private int ticks;
     private boolean paused, friendly, failed, campaignHold;
     private UUID campaignOwner;
+    private Vec3 dropPad;
+    private int descent,settled;
+    public void dropAt(Vec3 pad){
+        if(campaignOwner!=null && dropPad==null && descent==0 && pad!=null && Double.isFinite(pad.lengthSqr())){
+            dropPad=pad;core.setChanged();
+        }
+    }
+    boolean urban(){return campaignOwner!=null;}
+    boolean descending(){return dropPad!=null;}
+    private void land(ServerLevel level,Object ship){
+        if(dropPad==null || paused)return;
+        var w=LimbCoreWalkers.walker(id);
+        var s=LimbCoreWalker.state(ship);
+        if(s==null || w==null || w.planner()==null)return;
+        double gap=s.p[1]-dropPad.y-w.planner().h0;
+        double max=Math.sqrt(16+13*Math.max(0,gap));
+        if(s.v[1]<-max)VsPhysics.applyDeltaV(ship,new Vec3(0,Math.min(3,-max-s.v[1]),0));
+        descent++;
+        if(w.supports>=3 && s.tilt()<10 && Math.abs(s.v[1])<1.5 && Math.abs(gap)<3){
+            if(++settled>=3){
+                S50Impact.burst(level,dropPad,5,32);
+                S50Impact.shake(level,dropPad,20,.5f,10);
+                StalkerSounds.play(level,dropPad,StalkerSounds.IMPACT,1.4f,.75f);
+                RadarAddonMod.LOGGER.info("[S50Drop] ship={} landed={} tilt={} supports={} vy={}",id,dropPad,s.tilt(),w.supports,s.v[1]);
+                dropPad=null;core.setChanged();
+            }
+        }else settled=0;
+        if(dropPad!=null && descent>300){
+            RadarAddonMod.LOGGER.warn("[S50Drop] ship={} unstable pad={} gap={} tilt={} feet={} cancel",id,dropPad,gap,s.tilt(),w.supports);
+            dropPad=null;
+            if(owns(level,ship))AIServer.MANAGER.discard(id);
+        }
+    }
     private String reason="等待船体";
     private long retry;
 
@@ -48,11 +81,13 @@ public final class StalkerCore {
         double saved=tag.getDouble("S50HullMass");
         if (saved>1 && Double.isFinite(saved)) hullMass=saved;
         paused=tag.getBoolean("S50Paused");
+        if(tag.contains("S50Pad"))dropPad=Vec3.atBottomCenterOf(BlockPos.of(tag.getLong("S50Pad")));
         if (tag.hasUUID("S50Campaign")) campaignOwner=tag.getUUID("S50Campaign");
     }
 
     public void save(CompoundTag tag) {
         if (hullMass>1) tag.putDouble("S50HullMass",hullMass);
+        if(dropPad!=null)tag.putLong("S50Pad",BlockPos.containing(dropPad).asLong());
         if (paused) tag.putBoolean("S50Paused",true);
         if (campaignOwner!=null) tag.putUUID("S50Campaign",campaignOwner);
     }
@@ -85,7 +120,14 @@ public final class StalkerCore {
     public static String phase(long id) { return StalkerUnit.phase(id); }
     public static void pooled(long id) {
         StalkerCore owner=LIVE.get(id);
-        if (owner!=null) owner.detach();
+        if(owner!=null){
+            if(owner.core.getLevel() instanceof ServerLevel level){
+                for(var pos:owner.parts)if(ExistingBlockEntities.get(level,pos) instanceof LimbBaseBlockEntity base)
+                    base.retireStalker(level,id);
+                LimbCoreWalkers.remove(level,id);
+            }
+            owner.detach();
+        }
     }
 
     public void detach() {
@@ -279,6 +321,7 @@ public final class StalkerCore {
             }
         }
         baselineOwner=manager;
+        land(level,ship);
         if (locking(id)) BionicSounds.warning(level,ship,Vec3.atCenterOf(position()));
         if (!AiCombatMass.spanKnown(id)) AiCombatMass.noteHpSpan(id,hullMass*(1-GroundTacCrew.MASS_DEADLINE));
         if (paused || campaignHold || StalkerUnit.active(id)) return;

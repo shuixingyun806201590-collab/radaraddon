@@ -32,7 +32,10 @@ final class GroundGuardState {
     long checkedAttacker, checkedUntil;
     int infantryCursor;
     Vec3 center, look;
-    boolean upper;
+    boolean upper,battery,indirect;
+    long fixedUntil,spotUntil;
+    java.util.UUID spotter;
+    GroundIfvTarget mark;
     int sightTests, armorChecks, armorMasked, aimBlocked, laneBlocked, friendlyBlocked;
     long lastTick = Long.MIN_VALUE, nextScan, nextFind, shots, armorShots, lastArmor;
     final GroundGuardReview review = new GroundGuardReview();

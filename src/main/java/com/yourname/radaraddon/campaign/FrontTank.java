@@ -79,6 +79,7 @@ final class FrontTank {
     static FrontTank load(CompoundTag t){
         if(t.getLong("ship")<=0 || !t.hasUUID("owner") || !t.hasUUID("spawn"))return null;
         var v=new FrontTank(t.getUUID("spawn"),t.getBoolean("home"),t.getUUID("owner"),t.getString("team"));
+        if("ifv8".equals(t.getString("armorModel")))v.model="ifv8";
         if("n1000".equals(t.getString("armorModel")))v.model="n1000";
         if("s50".equals(t.getString("armorModel")))v.model="s50";
         v.service.load(t);

@@ -468,8 +468,41 @@ public final class CorePlanner {
 		return true;
 	}
 
-	/** Every foot planted at its neutral point on the ground under it (the walker standing as built). */
+	/** Rebind a loaded S50 on a facade or soffit. Never invent support from the terrain height map. */
+    public boolean restoreGrip(CoreState s,CoreGround g){
+        if(!s50 || n!=4 || missing!=0 || jump!=JUMP_NONE || lgF!=null || s.up()[1]>.2)return false;
+        double[] up=s.up(), down={-up[0],-up[1],-up[2]};
+        double[][] pads=new double[n][];
+        double[] normal=null;
+        double plane=0;
+        for(int i=0;i<n;i++){
+            if(mode[i]==CoreTargets.FOOT_LOST)return false;
+            double[] origin=s.toWorld(home(i));
+            for(int k=0;k<3;k++)origin[k]+=up[k]*h0;
+            double[] hit=g.cast(origin,down,h0+2);
+            if(hit==null || hit[6]<hOn()-legs[i].footR-1)return false;
+            double[] face={hit[3],hit[4],hit[5]};
+            if(dot(face,up)<.97 || normal!=null && dot(face,normal)<.99)return false;
+            normal=face;
+            double offset=dot(hit,face);
+            if(i==0)plane=offset;
+            if(Math.abs(plane-offset)>.2)return false;
+            double[] pad={hit[0]+face[0]*legs[i].footR,hit[1]+face[1]*legs[i].footR,hit[2]+face[2]*legs[i].footR};
+            if(!legs[i].reaches(s.toBody(pad)))return false;
+            pads[i]=pad;
+        }
+        surfN=normal;surfC=plane;surfHead=null;
+        for(int i=0;i<n;i++){
+            anchor[i]=pads[i];nrmA[i]=normal.clone();
+            pending[i]=noHold[i]=false;mode[i]=CoreTargets.FOOT_PLANTED;
+        }
+        falling=lying=false;fallSince=Double.NaN;
+        return true;
+    }
+
+    /** Every foot planted at its neutral point on the ground under it (the walker standing as built). */
 	public void plantAll(CoreState s, CoreGround g) {
+        if(restoreGrip(s,g))return;
 		for (int i = 0; i < n; i++) {
 			if (mode[i] == CoreTargets.FOOT_LOST) {
 				continue;
@@ -787,7 +820,16 @@ public final class CorePlanner {
 					&& surfN[1] > 0.9 && (readyN[i] == null || readyN[i][1] > 0.9)) {
 				lift(i, now, now, s, SETTLE_SWING, 0.0, g);
 			}
-			// A floor can disappear after touchdown. Do not retain support on air.
+			// A demolished facade must release its pads as soon as the backing block disappears.
+            if(s50 && mode[i]==CoreTargets.FOOT_PLANTED && !pending[i] && nrmA[i]!=null && nrmA[i][1]<.9){
+                double[] grip=anchor[i], normal=nrmA[i];
+                double d=legs[i].footR+.05;
+                if(!g.solid((int)Math.floor(grip[0]-d*normal[0]),(int)Math.floor(grip[1]-d*normal[1]),(int)Math.floor(grip[2]-d*normal[2]))){
+                    mode[i]=CoreTargets.FOOT_READY;readyB[i]=s.toBody(grip);noHold[i]=true;
+                    ground[i]=Double.NaN;readyN[i]=null;t1[i]=now;
+                }
+            }
+            // A floor can disappear after touchdown. Do not retain support on air.
 			if (mode[i] == CoreTargets.FOOT_PLANTED && !pending[i] && nrmA[i] != null && nrmA[i][1] > 0.9
 					&& lgF == null && surfN[1] > 0.9) {
 				double[] foot = anchor[i];

@@ -88,7 +88,7 @@ public final class GroundTankSpawner {
     }
 
     public static GroundTankBuild front(ServerLevel level,Vec3 at,double yaw,String alliedTeam,java.util.UUID token,String model) {
-        if(!"n54".equals(model) && !"n1000".equals(model) && !"s50".equals(model))return null;
+        if(!"n54".equals(model) && !"ifv8".equals(model) && !"n1000".equals(model) && !"s50".equals(model))return null;
         GroundTankBuild build = request(level,model,at,yaw);
         if(build!=null){
             build.alliedTeam=alliedTeam;

@@ -22,6 +22,15 @@ public enum CityCorps {
             default -> throw new IllegalStateException(title);
         };
     }
+    String patrolModel(long seed) {
+        return switch(this) {
+            case MOTORIZED -> (seed&1)==0 ? "ifv8" : "n54";
+            case MECHANIZED -> "n1000";
+            case BIONIC -> "s50";
+            case AIR_ASSAULT -> "";
+            default -> throw new IllegalStateException(title);
+        };
+    }
     public boolean fields(int order){
         return order==template().order || this==BIONIC && order==SquadTemplate.ASH_FOG_WALKER.order;
     }

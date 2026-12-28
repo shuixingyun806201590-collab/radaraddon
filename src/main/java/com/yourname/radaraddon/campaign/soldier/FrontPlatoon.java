@@ -21,10 +21,13 @@ public final class FrontPlatoon implements SoldierGroup {
     public final FrontRoster roster;
     private long seen=-1000,activeUntil,clock;
     private final int base;
+    private com.yourname.radaraddon.campaign.CityDefense patrol;
+    public void patrol(com.yourname.radaraddon.campaign.CityDefense pair){patrol=pair;}
+    private int offset(int q){return patrol!=null && q==1?patrol.first.template().size():q*5;}
     private boolean bionic;
     /** The final smoke operator belongs to the second squad, not a third five-man section. */
     public void bionicPatrol() { bionic=true; }
-    private int section(int slot) { return bionic && slot==10 ? 1 : slot/5; }
+    private int section(int slot) { return patrol!=null?(slot<offset(1)?0:1):bionic && slot==10 ? 1 : slot/5; }
     void spentSmoke(SoldierMob member){roster.smokeSpent |= 1 << (member.squad()-base);}
 
     public FrontPlatoon(boolean friendly,long key,FrontPressure pressure,FrontRoster roster){
@@ -81,7 +84,7 @@ public final class FrontPlatoon implements SoldierGroup {
     void down(SoldierMob s,DamageSource source){
         if(!FIELD.remove(s))return;
         seen=s.level().getGameTime();
-        int i=(s.squad()-base)*5+s.member();
+        int i=offset(s.squad()-base)+s.member();
         roster.lost(i,clock);
         if(friendly || source==null || !valid(seen))return;
         var attacker=source.getEntity();
@@ -95,7 +98,7 @@ public final class FrontPlatoon implements SoldierGroup {
         if(posts[i]!=null || SoldierContent.SOLDIER==null || SoldierContent.FRIENDLY==null)return false;
         SoldierMob s=friendly?SoldierContent.FRIENDLY.create(l):SoldierContent.SOLDIER.create(l);
         if(s==null)return false;
-        int q=section(i),member=i-q*5,id=base+q;
+        int q=section(i),member=i-offset(q),id=base+q;
         if(squads[q]==null)squads[q]=new SoldierSquad(id,-1,-1,home.getX()+.5,home.getZ()+.5);
         s.front=this;
         if(s instanceof FriendlySoldier ally){
@@ -104,13 +107,14 @@ public final class FrontPlatoon implements SoldierGroup {
         }else if(s instanceof SiegeSoldier foe){
             foe.squad=id;foe.member=member;foe.goalX=home.getX()+.5;foe.goalZ=home.getZ()+.5;foe.hasGoal=true;
         }
-        if (bionic) {
-            var template=q==0 ? SquadTemplate.SPIDER_HERDER : SquadTemplate.ASH_FOG_WALKER;
+        if (patrol!=null || bionic) {
+            var corps=patrol==null?com.yourname.radaraddon.campaign.CityCorps.BIONIC:q==0?patrol.first:patrol.second;
+            var template=patrol!=null?corps.template():q==0 ? SquadTemplate.SPIDER_HERDER : SquadTemplate.ASH_FOG_WALKER;
             s.setKind(template.roster(0)[member]);
             s.equip(template,member);
             s.dress(member,false,false);
             if (s instanceof SiegeSoldier foe) {
-                foe.corps=com.yourname.radaraddon.campaign.CityCorps.BIONIC;
+                foe.corps=corps;
                 foe.rosterOrder=template.order;
             }
         } else s.setKind(i%5==0?SoldierKind.LMG:i%15==4?SoldierKind.SNIPER:SoldierKind.RIFLE);

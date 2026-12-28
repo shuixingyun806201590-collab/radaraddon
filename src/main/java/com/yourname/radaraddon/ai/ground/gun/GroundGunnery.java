@@ -431,9 +431,27 @@ public final class GroundGunnery {
 		sentAt = now;
 	}
 
-	private void solve(double[] spawn, double[] target, double losYaw, double losPitch) {
+	private boolean indirect;
+    public void indirect(boolean enable){
+        if(indirect!=enable){indirect=enable;nextSolve=Long.MIN_VALUE;stable=0;}
+    }
+    private void solve(double[] spawn, double[] target, double losYaw, double losPitch) {
 		solves++;
 		double[] u = port.pointVelocity(spawn);
+        if(indirect){
+            double[] dir=new double[3];
+            double t=GiantArc.solve(new double[]{target[0]-spawn[0],target[1]-spawn[1],target[2]-spawn[2]},u,tVel,dir);
+            if(t>0){
+                double pitch=GroundGunFrame.pitchDeg(dir);
+                solOk=true;
+                offYaw=GroundGunFrame.wrap(GroundGunFrame.yawDeg(dir)-losYaw);
+                offPitch=pitch-losPitch;
+                tofSec=t/20;
+                return;
+            }
+            solOk=false;offPitch=offYaw=0;
+            return;
+        }
 		// gunVel in blocks/tick (VS adds the hull's point velocity × 0.05 to a round spawned in the shipyard); targetVel in
 		// blocks/second (the solver leads with it × time of flight in seconds).
 		FireControlSolution s = FireControlSolver.solveCbcOrMaxWarm(bank, new Vec3(spawn[0], spawn[1], spawn[2]),

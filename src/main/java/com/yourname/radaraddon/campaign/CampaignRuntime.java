@@ -69,7 +69,9 @@ public final class CampaignRuntime {
         t=CampaignBudget.mark(CampaignBudget.POOL,t);
         CampaignCombat.tick(l,d);t=CampaignBudget.mark(CampaignBudget.COMBAT,t);CampaignThreats.tick(l,d);t=CampaignBudget.mark(CampaignBudget.THREATS,t);boolean moved=false;
         for(CampaignUnit u:new ArrayList<>(d.units.values())){
-            if(!u.alive()||!u.kind.mobile())continue;
+            if(!u.alive()){d.heavy.casualty(d,u);continue;}
+            if(!u.kind.mobile())continue;
+            if(u.supportTown>=0){PatrolAir.tick(l,d,u);if(!u.alive())continue;}
             if(u.air!=null&&u.hostile!=null&&u.air.fighter())AirRoute.boundary(l,d,u);
             if(u.live()&&d.clock%20==7)CampaignBodies.keepFromTaov(l,u); // PERF-PHYS: TAOV managers on our hull keep the long range
             if(u.live()){if(u.shell)CampaignShell.tick(l,d,u);else CampaignBodies.update(l,d,u);moved=true;continue;}
@@ -546,6 +548,7 @@ public final class CampaignRuntime {
     }
     /** Virtual mover; also flies live shells (CampaignShell.tick). */
     static void move(ServerLevel l,CampaignSavedData d,CampaignUnit u){
+        if(u.supportTown>=0){PatrolAir.move(u,d.clock);return;}
         if(u.kind==CampaignKind.SHIP&&(CampaignFarShells.flags(l,u)&2)!=0){u.vel=Vec3.ZERO;return;}
         if(AirRoute.landing(u)){AirRoute.land(l,d,u);return;}
         if(AirRoute.departure(l,d,u))return;
