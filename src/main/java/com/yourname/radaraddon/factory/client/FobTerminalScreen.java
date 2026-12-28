@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.factory.client;
 
 import com.yourname.radaraddon.factory.FactoryNetwork;
+import com.yourname.radaraddon.client.screen.TechBlueprintRenderer;
 import com.yourname.radaraddon.logistics.SupplyRules;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.BlockPos;
@@ -39,51 +40,79 @@ public final class FobTerminalScreen extends TerminalScreen {
         if(threshold<0) return false;
         slider(x);action("threshold","",threshold); threshold=-1;return true;
     }
-    private void areas() {
+    private int pinned;
+    private void areas(GuiGraphics g) {
         ui.card(9,38,184,264,LINE);
-        ui.label(19,49,161,"01    蓝图区   /   SITE",AQUA);
+        ui.label(17,47,165,"01    蓝图区   /   SITE",AQUA);
         var areas=state.getList("areas",10);
         boolean airport=!state.getBoolean("field");
+        int highlight=airport?4:pinned;
+        if (!airport && ui.over(15,61,172,72)) highlight=(ui.my-61)/18;
+        String measurement="",subject="";
         for(int row=0;row<(airport?1:4);row++) {
-            int kind=airport?4:row,y=68+row*36;
-            String size=SIDE[kind]+"×"+SIDE[kind]+"×"+HEIGHT[kind];
-            boolean ok=false,found=false;
+            int kind=airport?4:row,y=61+row*18;
+            int width=SIDE[kind],depth=SIDE[kind],height=HEIGHT[kind];
+            boolean found=false;
             for(var value:areas) {
                 var t=(CompoundTag)value;
                 if(t.getInt("type")!=kind) continue;
                 var a=BlockPos.of(t.getLong("a"));
                 var b=BlockPos.of(t.getLong("b"));
-                int x=Math.abs(a.getX()-b.getX())+1,z=Math.abs(a.getZ()-b.getZ())+1,h=Math.abs(a.getY()-b.getY())+1;
-                size=x+"×"+z+"×"+h;
+                width=Math.abs(a.getX()-b.getX())+1;
+                depth=Math.abs(a.getZ()-b.getZ())+1;
+                height=Math.abs(a.getY()-b.getY())+1;
                 found=true;
-                ok=x>=SIDE[kind] && z>=SIDE[kind] && h>=HEIGHT[kind];
             }
-            ui.fill(18,y,166,32,DARK);
-            ui.label(24,y+5,115,AREAS[kind],PAPER);
-            ui.label(24,y+18,107,(found?"实测 ":"至少 ")+size,MUTED);
-            ui.label(134,y+11,48,ok?"达标":found?"缺格":"未划区",ok?MINT:GOLD);
+            boolean ok=found && width>=SIDE[kind] && depth>=SIDE[kind] && height>=HEIGHT[kind];
+            String size=width+"×"+depth+"×"+height;
+            boolean focus=kind==highlight;
+            ui.fill(15,y,172,17,focus?WELL:DARK);
+            if (focus) {
+                ui.fill(15,y,2,17,MINT);
+                measurement=(found?"实测  ":"至少  ")+size;
+                subject="site/"+kind+"/"+width+"/"+depth+"/"+height;
+            }
+            int index=kind;
+            if(!airport) ui.hit(15,y,172,17,()->pinned=index);
+            ui.label(20,y+5,67,AREAS[kind],focus?MINT:PAPER);
+            ui.compact(89,y+5,62,size,MUTED);
+            ui.label(155,y+5,31,ok?"达标":found?"缺格":"未划区",ok?MINT:GOLD);
         }
         if(airport) {
-            ui.label(20,118,160,state.getBoolean("sea")?(state.getBoolean("barracks")?"海上 FOB  /  步兵与装甲":"航母  /  同舰军营可收陆军"):"陆基  /  军营与机场配对",BLUE);
-            ui.label(20,160,160,state.getBoolean("ready")?"战略库在线":state.getString("reason"),state.getBoolean("ready")?MINT:GOLD);
-            ui.label(20,184,160,"工业建材    "+state.getInt("materials"),PAPER);
-            ui.label(20,139,160,"机械动力扳手右键两角划区",MUTED);
+            ui.compact(17,83,168,state.getBoolean("sea")?(state.getBoolean("barracks")?"海上 FOB  /  步兵与装甲":"航母  /  同舰军营可收陆军"):"陆基  /  军营与机场配对",JADE);
+            ui.compact(17,96,168,"机械动力扳手右键两角划区",MUTED);
+            ui.compact(17,109,168,state.getBoolean("ready")?"战略库在线":state.getString("reason"),state.getBoolean("ready")?MINT:GOLD);
+            ui.label(17,122,168,"工业建材    "+state.getInt("materials"),PAPER);
         }
+        String name=AREAS[highlight];
+        String model="";
+        if (!state.getBoolean("sea") && ui.over(211,199,165,19)) model="truck";
+        else if (ui.over(211,225,165,19)) model="ch53";
+        else if (!airport && ui.over(405,65,177,19)) model=state.getString("vehicle");
+        else if (!airport && ui.over(405,87,177,19)) model="infantry";
+        else if (ui.over(405,130,177,39) || (airport && transferUnit && ui.over(457,216,125,18)))
+            model=find(state.getList("pool",10),unit).getString("model");
+        if (!model.isEmpty()) {
+            subject="unit/"+model;
+            name=unitName(model);
+            measurement="";
+        }
+        TechBlueprintRenderer.preview(g,15,137,172,121,subject,name,measurement);
         boolean road=state.getBoolean("road");
-        if(state.getBoolean("sea"))ui.label(20,221,156,"武直整备  /  无需公路",BLUE);
-        else ui.label(20,221,156,road?"●   公路连通":"×   公路中断",road?MINT:RED);
         int hp=state.getInt("hp");
-        ui.label(20,245,159,"核心耐久     "+hp+"%",hp<35?RED:PAPER);
-        ui.bar(20,262,159,4,hp*.01,hp<35?RED:MINT);
-        ui.label(20,278,159,hp<35?"低耐久  /  警惕殉爆":"核心状态正常",hp<35?RED:MUTED);
+        if (state.getBoolean("sea")) ui.compact(16,264,76,"武直整备 / 无需公路",JADE);
+        else ui.label(16,264,76,road?"● 公路连通":"× 公路中断",road?MINT:RED);
+        ui.label(97,264,89,"核心耐久 "+hp+"%",hp<35?RED:PAPER);
+        ui.bar(16,277,170,3,hp*.01,hp<35?RED:MINT);
+        ui.label(16,286,170,hp<35?"低耐久  /  警惕殉爆":"核心正常  ·  悬停查看蓝图",hp<35?RED:MUTED);
     }
     private void stock(String key,String title,int y,int trigger) {
         int n=state.getInt(key),max=state.getInt(key+"Max");
         double ratio=max>0?(double)n/max:0;
         int hue=ratio*100<trigger?GOLD:MINT;
-        ui.label(211,y,165,title+"    "+n+" / "+max,PAPER);
+        ui.compact(211,y,165,title+"    "+n+" / "+max,hue==GOLD?GOLD:PAPER);
         ui.bar(211,y+14,165,4,ratio,hue);
-        ui.fill(211+165*trigger/100,y+12,1,8,PAPER);
+        ui.fill(211+165*trigger/100,y+12,1,8,AQUA);
     }
     private String price(String key) {
         int n=state.getInt(key);
@@ -98,8 +127,8 @@ public final class FobTerminalScreen extends TerminalScreen {
         stock("fuel","燃料",99,value);
         if(state.getBoolean("field")) {
             ui.label(211,134,162,"自动补货阈值    "+value+"%",PAPER);
-            ui.bar(211,155,165,3,value*.01,BLUE);
-            ui.fill(209+165*value/100,151,5,11,BLUE);
+            ui.bar(211,155,165,3,value*.01,JADE);
+            ui.fill(209+165*value/100,151,5,11,JADE);
         } else if(state.getBoolean("sea")){
             ui.label(211,134,162,"直升机缺口    "+state.getInt("needHeli"),GOLD);
             ui.label(211,151,162,"岸舰 300 格内可直调",MUTED);
@@ -111,11 +140,11 @@ public final class FobTerminalScreen extends TerminalScreen {
         ui.label(211,183,162,"运力   /   TRANSPORT",AQUA);
         if(state.getBoolean("sea"))ui.label(211,205,165,"海上基地不派陆路卡车",MUTED);
         else {
-            ui.label(211,205,75,"卡车 "+state.getInt("trucks")+"  缺"+state.getInt("needTruck"),PAPER);
-            ui.button(288,199,88,19,price("truckPrice"),GOLD,false,()->action("buy_truck","",1));
+            ui.compact(211,205,75,"卡车 "+state.getInt("trucks")+"  缺"+state.getInt("needTruck"),PAPER);
+            ui.button(288,199,88,19,price("truckPrice"),MINT,false,()->action("buy_truck","",1));
         }
-        ui.label(211,231,75,"直升机 "+state.getInt("helis")+"  缺"+state.getInt("needHeli"),PAPER);
-        ui.button(288,225,88,19,price("heliPrice"),GOLD,false,()->action("buy_heli","",1));
+        ui.compact(211,231,75,"直升机 "+state.getInt("helis")+"  缺"+state.getInt("needHeli"),PAPER);
+        ui.button(288,225,88,19,price("heliPrice"),MINT,false,()->action("buy_heli","",1));
         boolean on=state.getBoolean("auto");
         ui.button(211,258,165,23,on?"■ 自动补充运输载具":"□ 自动补充运输载具",MINT,on,()->action("auto","",on?0:1));
     }
@@ -123,8 +152,8 @@ public final class FobTerminalScreen extends TerminalScreen {
         String name=state.getString(key);
         int price=state.getInt(key+"Price");
         boolean enabled=state.getBoolean("field") && state.getBoolean("active") && cd<=0 && !name.isBlank() && price>0;
-        ui.label(405,y+5,110,name.isBlank()?"暂无招募":unitName(name),PAPER);
-        ui.button(515,y,67,19,price<=0?"—":price+" 券",GOLD,false,enabled?()->action(op,"",1):null);
+        ui.compact(405,y+5,110,name.isBlank()?"暂无招募":unitName(name),PAPER);
+        ui.button(515,y,67,19,price<=0?"—":price+" 券",MINT,false,enabled?()->action(op,"",1):null);
     }
     private static String unitName(String model) {
         return switch(model) {
@@ -135,6 +164,9 @@ public final class FobTerminalScreen extends TerminalScreen {
             case "truck" -> "运输卡车";
             case "ch53" -> "CH-53 运输机";
             case "rseji" -> "武装直升机";
+            case "rseji-aa" -> "防空武直";
+            case "rseji-AGM" -> "反装甲武直";
+            case "rseji-rk" -> "火箭武直";
             case "rseji-tv" -> "长钉电视制导武直";
             case "rseji-kh38" -> "KH-38MT 武直";
             case "attack" -> "对地攻击机";
@@ -179,7 +211,7 @@ public final class FobTerminalScreen extends TerminalScreen {
         String time=cd>0?String.format("%d:%02d:%02d",cd/3600,cd/60%60,cd%60):
                 state.getBoolean("fastcd")?"冷却 5s":"冷却 8h";
         if(state.getBoolean("field")) {
-            ui.label(405,49,179,"03    明牌招募  /  "+time,AQUA);
+            ui.compact(405,49,179,"03    明牌招募  /  "+time,AQUA);
             offer("vehicle","hire_vehicle",65,cd);
             offer("infantry","hire_infantry",87,cd);
         } else {
@@ -196,16 +228,16 @@ public final class FobTerminalScreen extends TerminalScreen {
         boolean parked=can && row.getBoolean("home");
         boolean returning="RECALL".equals(row.getString("state"));
         String status=poolStatus(row);
-        ui.label(405,116,175,"虚拟驻留池    /    "+pool.size(),BLUE);
+        ui.label(405,116,175,"虚拟驻留池    /    "+pool.size(),JADE);
         String title=can?ui.fit(poolName(row),167-ui.font.width(" · "+status+"  ›"))+" · "+status:"暂无驻留单位";
         ui.button(405,130,177,18,title+"  ›",PAPER,false,can?()->unit=next("pool",selected):null);
         if(busy) {
-            ui.button(405,151,86,18,"返航补给",BLUE,false,returning?null:()->action("service",selected,1));
+            ui.button(405,151,86,18,"返航补给",JADE,false,returning?null:()->action("service",selected,1));
             ui.button(495,151,87,18,"收回驻留",MINT,false,returning?null:()->action("recall",selected,1));
         } else {
             boolean landing=state.getBoolean("sea")&&!SupplyRules.carrierAllows(row.getString("model"),false);
-            ui.button(405,151,86,18,landing&&can?"靠岸投送":"派出",BLUE,false,parked&&!landing?()->action("deploy",selected,1):null);
-            ui.button(495,151,87,18,"划入填线池",BLUE,false,parked&&!state.getBoolean("sea")&&!row.getBoolean("mercenary")?()->action("fill",selected,1):null);
+            ui.button(405,151,86,18,landing&&can?"靠岸投送":"派出",JADE,false,parked&&!landing?()->action("deploy",selected,1):null);
+            ui.button(495,151,87,18,"划入填线池",JADE,false,parked&&!state.getBoolean("sea")&&!row.getBoolean("mercenary")?()->action("fill",selected,1):null);
         }
         if(state.getBoolean("field")) {
             receiving();
@@ -215,7 +247,7 @@ public final class FobTerminalScreen extends TerminalScreen {
         target=dest.getString("id");
         final String to=target;
         ui.label(405,180,176,"基地调拨   /   TRANSFER",AQUA);
-        ui.button(405,195,177,18,to.isEmpty()?"没有可选目的地":"→ "+dest.getString("name")+"  ›",dest.getBoolean("ready")?BLUE:GOLD,false,
+        ui.button(405,195,177,18,to.isEmpty()?"没有可选目的地":"→ "+dest.getString("name")+"  ›",dest.getBoolean("ready")?JADE:GOLD,false,
                 to.isEmpty()?null:()->target=next("targets",to));
         var stock=find(state.getList("cargo",10),cargo);
         cargo=stock.getString("id");
@@ -227,7 +259,7 @@ public final class FobTerminalScreen extends TerminalScreen {
                 transferUnit?null:()->{cargo=next("cargo",goods);qty=1;});
         boolean maritime=state.getBoolean("sea")||dest.getBoolean("sea");
         if(maritime&&mode!=2)mode=0;
-        ui.button(405,237,61,18,TRANSPORT[mode]+" ›",BLUE,false,()->mode=maritime?(mode==0?2:0):(mode+1)%MODE.length);
+        ui.button(405,237,61,18,TRANSPORT[mode]+" ›",JADE,false,()->mode=maritime?(mode==0?2:0):(mode+1)%MODE.length);
         ui.button(470,237,23,18,"−",AQUA,false,()->qty=Math.max(1,qty-(hasShiftDown()?16:1)));
         ui.label(498,242,55,"×"+qty,PAPER);
         ui.button(557,237,25,18,"+",AQUA,false,()->qty=Math.min(limit,qty+(hasShiftDown()?16:1)));
@@ -247,7 +279,7 @@ public final class FobTerminalScreen extends TerminalScreen {
         ui.label(413,266,160,"工业建材    "+state.getInt("materials"),MINT);
     }
     @Override String draw(GuiGraphics g,float pt) {
-        areas(); logistics(); garrison();
+        logistics(); garrison(); areas(g);
         if(ui.over(201,38,186,92)||ui.over(201,283,186,18))return AMMO_GUIDE;
         var selected=find(state.getList("pool",10),unit);
         if(ui.over(405,130,177,39) && "WAIT_STOCK".equals(selected.getString("state")))

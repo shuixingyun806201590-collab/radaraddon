@@ -19,6 +19,8 @@ public final class TechBlueprintRenderer {
     private final int width, height;
     private final boolean detailed;
     private final float progress;
+    private final String name, id, station;
+    private final boolean reference;
 
     private TechBlueprintRenderer(GuiGraphics g, TechSnapshot.NodeView n, int width, int height) {
         this.g = g;
@@ -29,6 +31,48 @@ public final class TechBlueprintRenderer {
         this.height = height;
         this.detailed = width >= 540 && height >= 300;
         this.progress = progress(n);
+        this.name=n.name; this.id=n.id; this.station=""; this.reference=false;
+    }
+
+    private TechBlueprintRenderer(GuiGraphics g,int width,int height,String subject,String name,String id,
+                                  String bay,float fraction,String alternate) {
+        this.g=g;
+        this.font=Minecraft.getInstance().font;
+        this.width=width; this.height=height;
+        this.detailed=height>=300;
+        this.node=null;
+        this.name=name; this.id=id; this.station=bay;
+        this.progress=Math.max(0,Math.min(1,fraction));
+        var primary=TechBlueprintAtlas.product(subject);
+        reference=primary!=null && primary.fallback;
+        if (reference && !alternate.isBlank() && !alternate.equals(subject))
+            primary=TechBlueprintAtlas.product(alternate);
+        this.atlas=primary;
+    }
+
+    /** Same drawing and async texture atlas as research. No synthetic tech state or tick-based keys. */
+    public static void production(GuiGraphics g,int x,int y,int w,int h,String subject,String name,String id,
+                                  String bay,float progress,String alternate) {
+        sheet(g,x,y,w,h,subject,name,id,bay,progress,alternate,false);
+    }
+
+    public static void preview(GuiGraphics g,int x,int y,int w,int h,String subject,String name,String measurement) {
+        sheet(g,x,y,w,h,subject,name,measurement,"",1,"",true);
+    }
+
+    private static void sheet(GuiGraphics g,int x,int y,int w,int h,String subject,String name,String id,
+                               String bay,float progress,String alternate,boolean small) {
+        if (w<=0 || h<=0) return;
+        float scale=small?w/270f:w/546f;
+        g.pose().pushPose();
+        try {
+            g.pose().translate(x,y,0);
+            g.pose().scale(scale,scale,1);
+            var page=new TechBlueprintRenderer(g,Math.round(w/scale),(int)(h/scale),subject,name,id,bay,progress,alternate);
+            g.drawManaged(small?page::compact:page::draw);
+        } finally {
+            g.pose().popPose();
+        }
     }
 
     public static float progress(TechSnapshot.NodeView n) {
@@ -63,16 +107,12 @@ public final class TechBlueprintRenderer {
         }
     }
 
-    private void draw() {
-        int left=12, top=12, right=width-12, bottom=height-12;
-        int splitX=left+(right-left)*68/100, splitY=top+(bottom-top)*44/100;
+    private void grid(int left,int top,int right,int bottom) {
         g.fill(0,0,width,height,BG);
         for (int x=left+16; x<right; x+=16) line(x,top,x,bottom,GRID);
         for (int y=top+16; y<bottom; y+=16) line(left,y,right,y,GRID);
         frame(0,0,width-1,height-1);
         frame(left,top,right,bottom);
-        line(left,splitY,right,splitY,RULE);
-        line(splitX,top,splitX,splitY,RULE);
         for (int i=0; i<6; i++) {
             int x=left+(right-left)*i/6, mid=left+(right-left)*(2*i+1)/12;
             if (i!=0) { line(x,0,x,top,RULE); line(x,bottom,x,height-1,RULE); }
@@ -86,6 +126,33 @@ public final class TechBlueprintRenderer {
             center(tag,6,mid-4,DIM);
             center(tag,width-6,mid-4,DIM);
         }
+    }
+
+    private void compact() {
+        int right=width-12,bottom=height-12;
+        grid(12,12,right,bottom);
+        label("OKB-07",18,18,50,INK);
+        fit(name,68,18,right-74,PALE);
+        line(12,30,right,30,RULE);
+        if (atlas==null) {
+            center("正在生成投影…",width/2,height/2,INK);
+            return;
+        }
+        boolean site=!id.isEmpty();
+        view(2,22,35,right-11,bottom-29);
+        String measure=site?id:hundredths(atlas.drawing.length/16)+" m";
+        hDimension(22,right-10,bottom-21,atlas.fallback?"缺少模型":measure);
+        line(12,bottom-14,right,bottom-14,RULE);
+        label(atlas.fallback?"模型缺失 · 参考框架":site?"设施布置示意":"编制参考模型",18,bottom-10,119,reference?GOLD:DIM);
+        if (!atlas.fallback) label(atlas.drawing.faces()+" 面   /   ISO",141,bottom-10,right-144,INK);
+    }
+
+    private void draw() {
+        int left=12, top=12, right=width-12, bottom=height-12;
+        int splitX=left+(right-left)*68/100, splitY=top+(bottom-top)*44/100;
+        grid(left,top,right,bottom);
+        line(left,splitY,right,splitY,RULE);
+        line(splitX,top,splitX,splitY,RULE);
         label(detailed ? "VIEW 01  /  俯视图   TOP PLAN VIEW" : "01  /  俯视图",left+7,top+6,splitX-left-12,INK);
         label(detailed ? "VIEW 02  /  横截面   A-A" : "02  /  剖面 A-A",splitX+7,top+6,right-splitX-12,GOLD);
         int headingX = left+7;
@@ -94,14 +161,18 @@ public final class TechBlueprintRenderer {
             emblem(headingX,splitY+6,size);
             headingX += size+6;
         }
-        label(detailed ? "VIEW 03  /  左上俯视图    ISOMETRIC" : "03  /  左上俯视图",headingX,splitY+6,splitX-headingX-5,INK);
+        label(detailed ? "VIEW 03  /  等轴测    ISOMETRIC" : "03  /  左上俯视图",headingX,splitY+6,splitX-headingX-5,INK);
         if (atlas == null) {
             center("正在生成投影…",width/2,(splitY+bottom)/2,INK);
             return;
         }
         if (detailed) {
             String source = atlas.fallback ? "无可用模型  /  参考框架" : atlas.concept ? "工业概念图" : "模型  /  "+atlas.source;
-            label(source,left+7,top+18,splitX-left-12,DIM);
+            if (node==null && !atlas.fallback) {
+                String kind=reference?"缺模型 · 关联参考":atlas.source.startsWith("unit/")?"编制参考模型":"模型";
+                source=kind+"  /  "+atlas.source;
+            }
+            fit(source,left+7,top+18,splitX-left-12,reference?GOLD:DIM);
             label("中段剖切   /   45° 剖面线",splitX+7,top+18,right-splitX-12,DIM);
             label("方位 "+atlas.drawing.yaw+"°   /   俯角 +"+atlas.drawing.pitch+"°",headingX,splitY+18,splitX-headingX-5,DIM);
         }
@@ -145,10 +216,10 @@ public final class TechBlueprintRenderer {
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
         try {
-            if (index == 2) g.setColor(.55f,.59f,.59f,1f);
+            if (index == 2 && progress < 1) g.setColor(.55f,.59f,.59f,1f);
             g.blit(atlas.texture,a,b,w,h,p.u[index],p.v[index],p.w[index],p.h[index],
                     TechProjection.WIDTH,TechProjection.HEIGHT);
-            if (index == 2 && progress > 0) {
+            if (index == 2 && progress > 0 && progress < 1) {
                 int edge = Math.round(w*progress);
                 g.setColor(1f,1f,1f,1f);
                 if (edge>0) g.blit(atlas.texture,a,b,edge,h,p.u[index],p.v[index],
@@ -172,9 +243,10 @@ public final class TechBlueprintRenderer {
             line(cut,b-2,cut,b+h+1,GOLD);
             label("A",cut+2,b-2,8,GOLD);
             if (h>22) label("A",cut+2,b+h-8,8,GOLD);
-            if (detailed && w>=136) {
+            if (detailed && (w>=136 || node==null)) {
                 for (int step=0; step<=3; step++) {
                     int sx=a+w*step/3;
+                    if (w<136) sx=x+19+(maxWidth-38)*step/3;
                     String mark=step==0?"00":Integer.toString(step*16);
                     String station="STA."+mark;
                     center(station,Math.max(x+font.width(station)/2,sx),bottom+3,DIM);
@@ -192,7 +264,7 @@ public final class TechBlueprintRenderer {
             line(vx-j,b+j,vx+j,b+j,RULE);
             line(vx-j,b+h-j,vx+j,b+h-j,RULE);
         }
-        if (detailed && measure) label(units(index==0?p.span:p.height),vx+3,b+h/2-4,right-vx,DIM);
+        if (detailed && measure) fit(units(index==0?p.span:p.height),vx+3,b+h/2-4,right-vx-3,DIM);
     }
 
     private void hDimension(int a, int b, int y, String text) {
@@ -223,6 +295,16 @@ public final class TechBlueprintRenderer {
         }
         label("OKB-07   /   工程蓝图",x+5,row,w,INK);
         line(x,row+10,right,row+10,RULE);
+        if (node==null) {
+            fit(name,x+5,row+gap,w,PALE);
+            fit("ID  /  "+id,x+5,row+gap*2,w,DIM);
+            line(x,row+gap*2+10,right,row+gap*2+10,RULE);
+            label(atlas.fallback?"模型缺失 · 参考框架":(reference?"参考  /  ":"")+atlas.drawing.faces()+" 面",x+5,row+gap*3,w,reference?GOLD:INK);
+            label(station,x+5,row+gap*4,w,DIM);
+            label("绘制进度    "+percent,x+5,row+gap*5,w,INK);
+            gauge(x,right,bottom);
+            return;
+        }
         String name=node.name;
         if (atlas.nuclear && name.startsWith("战略") && font.width(name)>w) name=name.substring(2);
         label(name,x+5,row+gap,w,PALE);
@@ -233,6 +315,10 @@ public final class TechBlueprintRenderer {
         String source=atlas.fallback ? "模型缺失" : atlas.concept ? "概念设计" : atlas.drawing.faces()+" 面";
         label(source,x+5,row+gap*4,w,DIM);
         label((node.complete ? "已定型   " : "绘制进度   ")+percent,x+5,row+gap*5,w,node.complete?INK:GOLD);
+        gauge(x,right,bottom);
+    }
+
+    private void gauge(int x,int right,int bottom) {
         line(x+4,bottom-5,right-4,bottom-5,RULE);
         if (progress>0) line(x+4,bottom-5,x+4+Math.round((right-x-8)*progress),bottom-5,INK);
     }
@@ -254,6 +340,17 @@ public final class TechBlueprintRenderer {
     private void frame(int x, int y, int x2, int y2) {
         line(x,y,x2,y,RULE); line(x,y2,x2,y2,RULE);
         line(x,y,x,y2,RULE); line(x2,y,x2,y2,RULE);
+    }
+
+    private void fit(String text,int x,int y,int width,int color) {
+        int size=font.width(text);
+        if (size<=width) { label(text,x,y,width,color); return; }
+        g.pose().pushPose();
+        try {
+            g.pose().translate(x,y,0);
+            g.pose().scale(width/(float)size,1,1);
+            g.drawString(font,text,0,0,color,false);
+        } finally { g.pose().popPose(); }
     }
 
     private void label(String text, int x, int y, int width, int color) {

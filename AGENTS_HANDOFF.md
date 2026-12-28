@@ -4,6 +4,8 @@
 
 ## 活跃任务
 
+- **hall07 · [OKB-07 视口](docs/ai/tasks/2026-12-28-okb07-panels.md)**　海猴 integrate-okb07-panels-1228 @ 4223058b46f2，沿 6fb1e57da86a。工厂与 FOB 只改客户端蓝图，单实例 05 双图已验，交 guard-50 合入 1.0.0-alpha。
+
 - **rivers · [V9 外海](docs/ai/tasks/2026-12-28-ocean.md)**　feature-ocean-1228@3c297ec7b3af 基于实装 6fb1e57da86a。新世界海床 -59 与含水层，ocean09c 实测 512 列无熔岩，双瓦片 162 角一致。已交 guard-50 合流，未独立部署。
 
 - **武直 APP-6** · 70a83 · integrate-heli-rts-1228 · D:/CodexBuilds/heli-rts1228 · HeliMap、RadioNatoSymbology 与地图选框，单实例实拍，交 OKB-07 联编。[任务卡](docs/ai/tasks/2026-12-28-heli-rts.md)
