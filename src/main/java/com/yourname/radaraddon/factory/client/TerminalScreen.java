@@ -41,9 +41,8 @@ abstract class TerminalScreen extends Screen {
         return ui.click(x,y,b) || super.mouseClicked(x,y,b);
     }
     @Override public void render(GuiGraphics g,int mx,int my,float pt) {
-        ui.begin(g,width,height,mx,my,getTitle().getString(),type);
-        ui.label(247,11,266,state.getString("name"),AQUA);
-        ui.button(533,6,58,18,"关闭",MINT,false,this::onClose);
+        ui.begin(g,width,height,mx,my,getTitle().getString(),type,"关闭",this::onClose);
+        ui.label(283,11,308,state.getString("name"),AQUA);
         String note=draw(g,pt);
         ui.fill(9,310,W-18,1,LINE);
         ui.label(12,319,575,Util.getMillis()<until?message:note,MUTED);

@@ -59,6 +59,10 @@ public class ClientLevel { public Entity entity; public double ground=Double.NEG
 public final class WeaponChaseSource { public static final int NONE=0,CLIENT=1,SERVER=2;
  public int select(long now,boolean client,boolean fresh,boolean has,double d2){return client&&!(fresh&&d2>64.0)?CLIENT:has?SERVER:NONE;}
  public boolean switched(){return false;} public void reset(){} }''',
+"com/yourname/radaraddon/client/MunitionSmoothing.java": r"""package com.yourname.radaraddon.client;
+import net.minecraft.world.phys.Vec3; import net.minecraft.world.entity.Entity;
+public class MunitionSmoothing { public static Vec3 modelPosition(Entity m,float pt){return m.getPosition(pt);}
+ public static Vec3 travelPerTick(Entity m){return m.getDeltaMovement();} }""",
 "com/yourname/radaraddon/client/Clock.java": "package com.yourname.radaraddon.client; public class Clock { public static long t=1_000_000_000L; public static long now(){return t;} }",
 }
 
@@ -130,7 +134,31 @@ package com.yourname.radaraddon.client;
 import java.util.*;
 /** WCAM-3 replaced the OBS-03 bit-equivalence (the follow feel was changed on purpose): same scripted session, property checks. */
 public class EquivalenceCheck {
+    static void checkTerrain() {
+        var point = new net.minecraft.world.phys.Vec3(8,15,30);
+        int n = 0;
+        for(float pitch : new float[]{-79f,-48f,0f,48f,79f}) for(float yaw : new float[]{0f,55f,180f,-80f}) {
+            WeaponChaseRig rig = new WeaponChaseRig();
+            var view = net.minecraft.world.phys.Vec3.directionFromRotation(pitch,yaw);
+            rig.follow(1L,.016,point,view,view.scale(100),1,null);
+            var lifted = rig.camera().subtract(point).add(view.scale(WeaponChaseRig.FOLLOW_BACK));
+            var up = net.minecraft.world.phys.Vec3.directionFromRotation(pitch-90,yaw);
+            if (lifted.distanceTo(up.scale(WeaponChaseRig.LIFT*WeaponChaseRig.FOLLOW_BACK))>.005)
+                throw new AssertionError("local lift "+pitch+"/"+yaw);
+            rig.follow(2L,.016,point,view,view.scale(100),1,(a,b)->a.add(b.subtract(a).normalize().scale(3.2)));
+            if (Math.abs(rig.camera().distanceTo(point)-2.8)>1e-6) throw new AssertionError("clearance "+pitch+"/"+yaw);
+            for(int i=0;i<30;i++) {
+                rig.linger(.05,point,point,(a,b)->a.add(b.subtract(a).normalize().scale(1.5)));
+                if (rig.camera().distanceTo(point)>1.10001) throw new AssertionError("linger clip");
+            }
+            rig.follow(3L,.016,point,view,view.scale(100),1,(a,b)->a.add(b.subtract(a).normalize().scale(.1)));
+            if (rig.camera().distanceTo(point)>.1) throw new AssertionError("near wall penetration");
+            n++;
+        }
+        System.out.println("PASS: local lift, ray clearance, close wall and 30-frame blast hold over "+n+" pitch/yaw combinations");
+    }
     public static void main(String[] a){
+        checkTerrain();
         List<double[]> now=NewCam.drive();
         int checks=0;double moved=0,worstStep=0;
         for(int i=0;i<now.size()-1;i++){double[] y=now.get(i);
@@ -261,7 +289,7 @@ def main():
         replay = JAVA / "client/observer/replay"
         production = [JAVA / "client/WeaponChaseRig.java", JAVA / "client/observer/ReplayChase.java"]
         production += [p for p in replay.glob("*.java") if p.name not in {"ReplayRecorder.java", "ReplayBodyCapture.java", "ReplayAppearanceCapture.java", "ReplayFeed.java"}]
-        production += [JAVA / 'observer/ReplayCombatEvent.java', JAVA / "gps/GpsTileCodec.java", JAVA / "gps/GpsTileData.java"]
+        production += [JAVA / 'observer/ReplayCombatEvent.java', JAVA / "gps/GpsTileCodec.java", JAVA / "gps/GpsTileData.java", JAVA / "gps/GpsWorldProfile.java"]
         classes = work / "classes"
         classes.mkdir()
         subprocess.run([javac, "-encoding", "UTF-8", "-d", str(classes), *map(str, files + production),

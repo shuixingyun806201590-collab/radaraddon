@@ -87,7 +87,7 @@ public final class CampaignSiegeData extends SavedData {
         seeds.remove(slot);
         siege.remove(slot);
         taken.remove(slot);
-        fronts.forget(slot);territory.forget(slot);
+        fronts.forget(slot);fronts.logistics.forget(slot);territory.forget(slot);
         for (int z = 0; z < main.length; z++) if (main[z] == slot) main[z] = -1;
         setDirty();
     }

@@ -76,6 +76,8 @@ public class VirtualTargetRegistry {
     }
 
     public static Optional<VirtualTarget> get(ServerLevel level, long id) {
+        var proxy=com.yourname.radaraddon.farshell.FarTargets.get(level,id);
+        if(proxy!=null)return Optional.of(new VirtualTarget(id,BlockPos.containing(proxy.center),proxy.center,proxy.velocity.scale(20),level.getGameTime()));
         if (id < 10) return Optional.empty();
         Map<Long, VirtualTarget> map = REGISTRY.get(level.dimension());
         if (map == null) return Optional.empty();

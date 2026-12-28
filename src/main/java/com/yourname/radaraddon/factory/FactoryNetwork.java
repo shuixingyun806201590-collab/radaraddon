@@ -32,8 +32,9 @@ public final class FactoryNetwork {
     private static final BlockPos ZERO=BlockPos.ZERO;
     private static final ResourceLocation WRENCH=new ResourceLocation("create","wrench");
     private static final Set<String> ACTIONS=Set.of("threshold","hire_vehicle","hire_infantry","auto","buy_truck",
-            "buy_heli","deploy","recall","fill","transfer");
-    private static final Map<ServerPlayer,int[]> LIMITS=new WeakHashMap<>();
+            "buy_heli","deploy","recall","service","fill","transfer");
+    private static final int CHANNELS=Kind.values().length;
+    private static final Map<ServerPlayer,long[]> LIMITS=new WeakHashMap<>();
     private record Command(Kind kind,BlockPos pos,String op,String key,int value,boolean flag,BlockPos a,BlockPos b) {
         void write(FriendlyByteBuf buf) {
             buf.writeEnum(kind); buf.writeBlockPos(pos);
@@ -99,11 +100,14 @@ public final class FactoryNetwork {
     }
     private static void process(ServerPlayer p,Command q) {
         if(!p.isAlive() || p.isSpectator() || p instanceof net.minecraftforge.common.util.FakePlayer) return;
-        int now=p.server.getTickCount();
-        var times=LIMITS.computeIfAbsent(p,x->new int[Kind.values().length]);
-        int idx=q.kind.ordinal();
+        // Periodic terminal reads never consume the next purchase, slider release or rename.
+        boolean poll=(q.kind==Kind.FOB || q.kind==Kind.PORT) && q.op.isEmpty();
+        int idx=q.kind.ordinal()+(poll?CHANNELS:0);
+        long now=Integer.toUnsignedLong(p.server.getTickCount());
+        var times=LIMITS.computeIfAbsent(p,x->new long[CHANNELS*2]);
         if(now<times[idx]) return;
-        times[idx]=now+switch(q.kind) {case STOCK,MAP,SCOPE->5; default->2;};
+        int delay=switch(q.kind) {case STOCK,MAP,SCOPE->5; default->poll?5:2;};
+        times[idx]=now+delay;
         var backend=FactoryLink.backend();
         switch(q.kind) {
             case SCOPE,SELECT -> {

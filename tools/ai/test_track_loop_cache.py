@@ -132,8 +132,43 @@ public class TrackLoopCacheProbe {
   TrackLoop b = TrackLoop.of(k, u, 0, 2, 0, 4);
   if (a == b || a == TrackLoop.of(k, u, 0, 1, 0, 4)) throw new AssertionError("one entry only");
  }
+ static boolean frame(TrackLoopCache cache, Ctx x, double[] a, double[] b, long tick) {
+  return cache.update(x.kind, x.n, a, b, x.dyF, x.dzF, x.dyR, x.dzR, x.lf(a), x.lf(b),
+    x.lr(a), x.lr(b), new boolean[x.n], false, false, tick);
+ }
+ static void checkCadence() {
+  Ctx x = new Ctx(WheelKind.TRACK_HEAVY, 10);
+  TrackLoopCache c = new TrackLoopCache();
+  double[][] u = new double[5][x.n];
+  for (int i = 0; i < u.length; i++) Arrays.fill(u[i], .52 + i * .001);
+  if (!frame(c,x,u[0],u[1],1) || c.solves()!=2) throw new AssertionError("cold endpoints");
+  if (frame(c,x,u[2],u[3],4) || !c.exact() || c.solves()!=2) throw new AssertionError("both expired");
+  double[] actual = u[2].clone();
+  actual[2] += .0003;
+  TrackLoop e = c.solveExact(x.kind,actual,x.dyF,x.dzF,x.dyR,x.dzR,x.lf(actual),x.lr(actual),new boolean[x.n],false,false);
+  int n = c.count();
+  double[] y = new double[n], z = new double[n], r = new double[n], py = new double[n], pz = new double[n], pr = new double[n];
+  x.exact(actual).links(1.37,n,y,z,r);
+  e.links(1.37,n,py,pz,pr);
+  if (c.exactSolves()!=1 || !Arrays.equals(y,py) || !Arrays.equals(z,pz) || !Arrays.equals(r,pr))
+   throw new AssertionError("subtick precision");
+  if (!frame(c,x,u[2],u[3],4) || c.solves()!=4 || c.exact()) throw new AssertionError("same tick recovery");
+  if (!frame(c,x,u[3],u[4],5) || c.solves()!=5) throw new AssertionError("B reused as A");
+  if (frame(c,x,u[4],u[4],9) || c.exact() || c.solves()!=5) throw new AssertionError("retain stationary");
+  if (frame(c,x,u[2],u[2],14) || c.exact() || c.solves()!=6) throw new AssertionError("stationary miss");
+  if (!frame(c,x,u[0],u[1],2) || c.exact() || c.solves()!=8) throw new AssertionError("world time rollback");
+  if (frame(c,x,u[2],u[3],10) || !c.exact()) throw new AssertionError("first sparse pose");
+  if (frame(c,x,u[3],u[4],18) || !c.exact()) throw new AssertionError("sparse motion");
+  for (int i = 1; i <= 105; i++)
+   if (!frame(c,x,u[3],u[4],18+8*i) || c.exact() || c.solves()!=10)
+    throw new AssertionError("repeating sparse endpoints never cached");
+  if (frame(c,x,u[0],u[1],900) || !c.exact()) throw new AssertionError("different sparse pose");
+  u[1][5] += .0001;
+  if (frame(c,x,u[0],u[1],908) || !c.exact()) throw new AssertionError("interior suspension changed");
+ }
  public static void main(String[] args) {
   checkRest();
+  checkCadence();
   if (args.length == 1 && args[0].equals("rest")) return;
   WheelKind[] kinds = {WheelKind.TRACK_LIGHT, WheelKind.TRACK_HEAVY};
   int[] widths = {4, 5}, cellsN = {5, 6};

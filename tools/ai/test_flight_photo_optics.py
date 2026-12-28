@@ -17,7 +17,7 @@ def main():
     def extend(name, code):
         src[name + '.java'] = src[name + '.java'].rstrip()[:-1] + code + '}'
 
-    extend('net/minecraft/client/Minecraft', '''public Object screen;
+    extend('net/minecraft/client/Minecraft', '''public Object screen,level=new Object(),player=new Object();
         public boolean isWindowActive(){return true;} public float getFrameTime(){return .5f;}''')
     extend('net/minecraft/world/phys/Vec3', 'public static Vec3 directionFromRotation(float p,float y){return new Vec3(0,0,1);}')
     extend(P+'eo/net/EoStatePacket', '''public boolean laserEnabled,laser; public net.minecraft.world.phys.Vec3 laserHold,aim;
@@ -25,6 +25,13 @@ def main():
     stub(P+'eo/OpticalTargetRef', '''public record OpticalTargetRef(long shipId){
         public static boolean finite(net.minecraft.world.phys.Vec3 v){return v!=null&&Double.isFinite(v.lengthSqr());}}''')
     stub('net/minecraft/client/KeyMapping', 'public class KeyMapping {public Object getKey(){return this;}}')
+    stub(P+'vs2/WorldShipRayHit', '''import net.minecraft.world.phys.Vec3;
+        public record WorldShipRayHit(Vec3 location,boolean miss) {}''')
+    stub(P+'vs2/WorldShipRayClip', '''import net.minecraft.world.phys.Vec3;
+        public class WorldShipRayClip {
+        public static Vec3 hit;public static int calls;
+        public static WorldShipRayHit clipWorld(Object level,Vec3 eye,Vec3 end){
+            calls++;return new WorldShipRayHit(hit==null?end:hit,hit==null);}}''')
     stub(client+'EoKeys', '''import net.minecraft.client.KeyMapping; class EoKeys {
         static KeyMapping TRACK=new KeyMapping(),UNTRACK=new KeyMapping(),LASER=new KeyMapping();
         static boolean down(KeyMapping k){return false;}}''')
@@ -34,9 +41,11 @@ def main():
     stub(client+'RackSeekerTile', 'class RackSeekerTile {static void preparePhoto(){}}')
     stub(craft+'FlightPhotoView', '''public class FlightPhotoView {
         public static boolean selected=true;public static boolean selected(){return selected;}
-        public static double blend(){return 1;} public static double zoom(){return 2;}}''')
+        public static boolean high;public static boolean highPower(){return selected&&high;}
+        public static double blend(){return 1;} public static double zoom(){return highPower()?10:2;}}''')
     stub(craft+'CraftClient', '''import net.minecraft.world.phys.Vec3;public class CraftClient {
-        public static Vec3 photoPosition(){return Vec3.ZERO;}public static boolean photoSlewing(){return false;}
+        public static boolean slewing;public static Vec3 photoPosition(){return Vec3.ZERO;}
+        public static boolean photoSlewing(){return slewing;}
         public static float photoYaw(){return 23;}public static float photoPitch(){return 30;}}''')
     stub(client+'FlightPhotoBeam', '''class FlightPhotoBeam {
         static boolean live;
@@ -47,7 +56,8 @@ def main():
         static int scans;static boolean visible;
         static void tick(Object mc,long id){scans++;visible=true;}static void clear(){visible=false;}}''')
     stub(P+'LaserPodRackScan', 'public class LaserPodRackScan {public static final byte KIND_VIKHR=47;}')
-    stub(client+'FlightPhotoWeapons', '''class FlightPhotoWeapons {
+    stub(client+'FlightPhotoWeapons', '''import net.minecraft.core.BlockPos;class FlightPhotoWeapons {
+        static BlockPos rack=BlockPos.ZERO;BlockPos rackPos(){return rack;}
         static byte current=47;static FlightPhotoWeapons selected(){return new FlightPhotoWeapons();}
         byte kind(){return current;}
         static boolean image;static boolean imageSelected(){return image;}}''')
@@ -67,7 +77,7 @@ def main():
         static FlightPhotoPick next;static int picks;
         static FlightPhotoPick pick(Minecraft mc,Vec3 eye,Vec3 dir,long own,double zoom){picks++;return next;}
         FlightPhotoPick sample(Minecraft mc,Vec3 eye,long own){return next;}
-        boolean covers(Minecraft m,Vec3 v){return v!=null&&point.distanceToSqr(v)<4;}Vec3 localAnchor(){return null;}boolean area(){return shipId==0;}boolean same(FlightPhotoPick p){return p!=null&&shipId==p.shipId;}
+        boolean covers(Minecraft m,Vec3 v){return v!=null&&point.distanceToSqr(v)<4;}Vec3 localAnchor(){return null;}boolean area(){return shipId==0&&entityId==null;}boolean same(FlightPhotoPick p){return p!=null&&shipId==p.shipId;}
         boolean matches(OpticalTargetRef ref){return ref!=null&&shipId==ref.shipId();}
         static boolean rejected(Minecraft m,long own,OpticalTargetRef r){return r.shipId()==own||r.shipId()==44;}}''')
     stub(client+'EoTrackFollow', '''import net.minecraft.client.Minecraft;import net.minecraft.world.phys.Vec3;
@@ -94,6 +104,8 @@ import static com.yourname.radaraddon.client.eo.FlightPhotoOptics.*;
 import com.yourname.radaraddon.eo.net.*;
 import com.yourname.radaraddon.eo.OpticalTargetRef;
 import com.yourname.radaraddon.testflight.craft.client.FlightPhotoView;
+import com.yourname.radaraddon.testflight.craft.client.CraftClient;
+import com.yourname.radaraddon.vs2.WorldShipRayClip;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.core.BlockPos;
@@ -122,7 +134,22 @@ public class PhotoSessionProbe {
         ok(count(EoAction.TRACK)==1,"single track request");
         ok("ACQ".equals(code()),"waiting for server");
     }
+    static void groundStability(){
+        FlightPhotoView.high=true;WorldShipRayClip.hit=p;
+        step();step();step();
+        ok(stabilized()==null&&WorldShipRayClip.calls==0,"settle before measuring a new rack");
+        step();ok(stabilized()==p&&WorldShipRayClip.calls==1,"high power acquires one ground anchor");
+        step();step();step();ok(WorldShipRayClip.calls==1,"ground anchor is reused");
+        CraftClient.slewing=true;step();ok(stabilized()==null,"manual slew releases the anchor");
+        CraftClient.slewing=false;WorldShipRayClip.hit=null;
+        step();step();step();ok(stabilized()==null&&WorldShipRayClip.calls==2,"a miss cannot pin the ray end");
+        WorldShipRayClip.hit=p;step();step();step();ok(stabilized()==p,"fresh return restores stabilization");
+        FlightPhotoWeapons.rack=new BlockPos(4,5,6);step();ok(stabilized()==null,"switching racks releases the old ground point");
+        FlightPhotoWeapons.rack=BlockPos.ZERO;FlightPhotoView.high=false;step();
+        ok(stabilized()==null&&!active()&&EoNetwork.sent.isEmpty(),"local stabilization grants no session or lock");
+    }
     public static void main(String[] args){
+        groundStability();
         var t=new FlightPhotoTracker();t.sent(1);ok(!t.aimDue(100000000)&&t.aimDue(100000001),"10 Hz");
         FlightPhotoSource.device=false;show();step();ok(!active()&&code()==null&&EoNetwork.sent.isEmpty(),"camera alone");
         FlightPhotoSource.device=true;step();ok(active(),"late rack connects");

@@ -4,10 +4,15 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import java.util.UUID;
+import com.yourname.radaraddon.farshell.*;
 
 public final class CampaignCollision {
     private CampaignCollision() {}
     public static boolean nearby(ServerLevel l,AABB sweep){
+        for(var t:FarTargets.all(l)){
+            double r=Math.sqrt(t.hx*t.hx+t.hy*t.hy+t.hz*t.hz);
+            if(sweep.inflate(r).contains(t.center))return true;
+        }
         if(!CampaignRuntime.enabled(l))return false;
         for(CampaignUnit u:CampaignSavedData.get(l).units.values())
             if(u.alive()&&!u.awaitingLift&&!u.live()&&bounds(u).intersects(sweep))return true;
@@ -17,8 +22,17 @@ public final class CampaignCollision {
     public static CampaignContact trace(ServerLevel l,Vec3 from,Vec3 to,long source){
         if(!CampaignRuntime.enabled(l))return null;
         CampaignContact best=null;double distance=Double.POSITIVE_INFINITY;
+        for(var proxy:FarTargets.all(l)){
+            if(proxy.id==source||proxy.faction<0)continue;
+            double hit=proxy.entry(from,to);
+            if(!Double.isFinite(hit))continue;
+            CampaignUnit u=CampaignRuntime.unit(l,proxy.id);
+            if(u==null||!u.alive()||u.live()||u.awaitingLift)continue;
+            Vec3 point=from.lerp(to,hit);
+            if(from.distanceToSqr(point)<distance){distance=from.distanceToSqr(point);best=new CampaignContact(u,point);}
+        }
         for(CampaignUnit u:CampaignSavedData.get(l).units.values()){
-            if(!u.alive()||u.awaitingLift||u.live()||u.contact==source)continue;
+            if(!u.alive()||u.awaitingLift||u.live()||u.contact==source||FarTargets.get(l,u.contact)!=null)continue;
             AABB box=bounds(u);Vec3 p=box.contains(from)?from:box.clip(from,to).orElse(null);
             if(p!=null&&from.distanceToSqr(p)<distance){distance=from.distanceToSqr(p);best=new CampaignContact(u,p);}
         }
@@ -52,6 +66,8 @@ public final class CampaignCollision {
                     && (CampaignGroundTanks.owns(d,u) || u.kind==CampaignKind.HELI || CampaignConvoys.owns(u));
             CampaignNode n=d.nodes.get(u.node);boolean placed=!remote&&!u.kind.mobile()&&n!=null&&n.placed;
             AABB b=bounds(u);Vec3 closest=new Vec3(Math.max(b.minX,Math.min(at.x,b.maxX)),Math.max(b.minY,Math.min(at.y,b.maxY)),Math.max(b.minZ,Math.min(at.z,b.maxZ)));
+            var proxy=FarTargets.get(l,u.contact);
+            if(proxy!=null)closest=proxy.closest(at);
             double distance=closest.distanceTo(at);if(distance>radius)continue;
             // A placed component dies when the blast takes its block (CampaignBases.tick), which carries no shooter: record the shooter's
             // share here (no hp change) so that kill pays the player who blew it up.
@@ -60,7 +76,7 @@ public final class CampaignCollision {
             if(terrain.hasHit() || (!terrain.exact() && !remote))continue;
             UUID receipt=UUID.nameUUIDFromBytes((event+":campaign:"+u.id).getBytes(java.nio.charset.StandardCharsets.UTF_8));
             double before=u.hp;
-            commit(l,receipt,u,Math.max(1,power*12*(1-distance/radius)),owner);
+            commit(l,receipt,u,Math.max(1,power*12*(1-distance/radius)),owner,at);
             if(u.hp<before) DispatchCombat.hit(l,shot);
         }
         if(miss) DispatchCombat.checkMiss(l,at);
@@ -83,11 +99,21 @@ public final class CampaignCollision {
     }
     private static final java.util.Set<Long> UNTRACKED=java.util.concurrent.ConcurrentHashMap.newKeySet();
     public static void commit(ServerLevel l,UUID shot,CampaignUnit u,double damage,UUID owner){
+        commit(l,shot,u,damage,owner,null);
+    }
+    public static void commit(ServerLevel l,UUID shot,CampaignUnit u,double damage,UUID owner,Vec3 at){
         CampaignSavedData d=CampaignSavedData.get(l);
         if(d.impacts.putIfAbsent(shot,d.clock)!=null)return;
         double before=u.hp;
+        if(at!=null&&!u.live()&&FarTargets.get(l,u.contact)!=null){
+            int flags=ShellServer.impact(l,u.contact,at,(float)(damage/12));
+            CampaignFarShells.hit(l,u,flags);
+            if((flags&FarUnits.DESTROYED)!=0)damage=Math.max(damage,u.hp);
+        }
         CampaignCombat.damage(l,u,damage,owner);d.setDirty();
+        if(!u.alive()&&FarTargets.get(l,u.contact)!=null)CampaignFarShells.retire(l,u);
+        if(at==null)at=u.pos;
         if(u.hp<before) DispatchCombat.hit(l,shot);
-        com.yourname.radaraddon.munitions.WeaponSpectacle.broadcast(l,u.pos.x,u.pos.y,u.pos.z,com.yourname.radaraddon.munitions.WeaponSpectacle.SMALL,(float)Math.max(2,damage/12));
+        com.yourname.radaraddon.munitions.WeaponSpectacle.broadcast(l,at.x,at.y,at.z,com.yourname.radaraddon.munitions.WeaponSpectacle.SMALL,(float)Math.max(2,damage/12));
     }
 }

@@ -149,7 +149,7 @@ public final class FriendGroup implements SoldierGroup {
         boolean para = s.paratrooper();
         int own = count(s.groupId(), para), all = s.postGroup == null ? count(null, para) : 0;
         REG.computeIfAbsent(l, k -> new LinkedHashMap<>()).computeIfAbsent(s.groupId(), k -> new ArrayList<>()).add(s);
-        if (FriendRules.full(para, own, all)) {
+        if (s.logistics != null ? all >= FriendRules.ALL : FriendRules.full(para, own, all)) {
             s.idle = true;
             RadarAddonMod.LOGGER.info("[Soldier] friendly soldier {} of {} idle: over the limit ({} of {}, {} of {} in all)", s.getId(), s.owner, own, para ? FriendRules.PARA_OWNER : PER_OWNER, all, para ? FriendRules.PARA_ALL : ALL);
             return;
@@ -161,6 +161,7 @@ public final class FriendGroup implements SoldierGroup {
         boolean mg = s.kind() == SoldierKind.LMG;
         for (FriendlySoldier[] q : squads) {
             if(s.remoteId>=FriendRules.SQUAD_BASE && SQUADS.get(q).id!=s.remoteId)continue;
+            if (java.util.Arrays.stream(q).anyMatch(member -> member != null && !java.util.Objects.equals(member.logistics, s.logistics))) continue;
             if(stored!=null && !stored.equals(SQUADS.get(q).mind.identity))continue;
             if(stored!=null)conflict=true;
             if (java.util.Arrays.stream(q).anyMatch(member -> member != null && member.paratrooper() != para)) continue;
@@ -186,7 +187,7 @@ public final class FriendGroup implements SoldierGroup {
                 if(aboard.contains(s.getUUID()) && s.isPassenger())seated.add(s.getUUID());
                 else rest.add(s);
             }
-            if(seated.isEmpty() || rest.isEmpty() || java.util.Arrays.stream(old).anyMatch(s -> s != null && s.smokeReserved))continue;
+            if(seated.isEmpty() || rest.isEmpty() || java.util.Arrays.stream(old).anyMatch(s -> s != null && (s.smokeReserved || s.logistics != null)))continue;
             var leader=rest.get(0);
             var data=new SoldierSquad(FriendRules.nextSquadId(),-1,-1,leader.getX(),leader.getZ());
             var before=SQUADS.get(old);
@@ -223,6 +224,7 @@ public final class FriendGroup implements SoldierGroup {
                 if(!s.isAlive() || !owner.equals(s.owner) || s.idle || s.postGroup!=null || s.isPassenger()
                     || s.boarding() || s.meetingTransport() || !s.autonomous() || s.squadData.skipPick(l.getGameTime()))
                     return "请等成员离开载具并结束独立指令";
+                if(s.logistics!=null)return "FOB 驻留班组需保持原编制";
                 if(s.smokeReserved)return "请等齐投烟雾弹结束再重编";
                 if(!members.isEmpty() && members.get(0).paratrooper()!=s.paratrooper())return "不同类型的步兵请分别编组";
                 members.add(s);
@@ -369,6 +371,10 @@ public final class FriendGroup implements SoldierGroup {
             if(q!=null)q.mind.stress.tick(l.getGameTime());
             if (q != null && !q.skipPick(l.getGameTime())) {
                 Vec3 point=RegionSquads.goal(l,"F"+q.id,0);
+                for (var member : slots) if (member != null && member.logistics != null) {
+                    if (point != null && !member.logisticsRecall) member.logisticsGoal = null;
+                    if (member.logisticsGoal != null) { point = member.logisticsGoal; break; }
+                }
                 if(point==null) assign(l, slots, assigned);
                 else for(FriendlySoldier member:slots) if(member!=null && member.autonomous()) {
                     member.objective=new Vec3(point.x,member.getY(),point.z);

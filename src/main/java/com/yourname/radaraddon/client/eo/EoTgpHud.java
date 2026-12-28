@@ -69,13 +69,25 @@ public final class EoTgpHud {
         String code = EoTgpText.track(trackState, worldPoint);
         boolean tracking = "PT".equals(code) || "AREA".equals(code);
 
+        List<LaserPodRackEntry> slots = LaserPodClientController.getRackSlots();
+        int index = LaserPodClientController.getSelectedRack();
+        LaserPodRackEntry rack = slots != null && index >= 0 && index < slots.size() ? slots.get(index) : null;
+        boolean ballistic = rack != null && rack.loaded() &&
+                (com.yourname.radaraddon.bombsight.NordenRackGeometry.freeFall(rack.kind())
+                        || LaserPodRackScan.isRocketKind(rack.kind()));
+        int half = OpticalSightHud.half(Math.min(w/2 - 6, Math.max(40,h/2 - 54)),
+                EoCameraMath.screenGain(EoCameraMath.POD_FOV[0],LaserPodClientController.getLastFovDeg()),
+                LaserPodClientController.isRackView());
+        box(g,cx-half,cy-half,cx+half,cy+half,SYM);
         crosshair(g, L, tracking ? 26 : 16);
-        gate(g, font, mc, s, track, code, w, h, now);
+        if (!ballistic) gate(g, font, mc, s, track, code, w, h, now);
+        if (!wingman) com.yourname.radaraddon.client.hmd.CcipHud.optical(g,mc,rack,tracking ? track : null);
+        OpticalSightHud.laser(g,mc,cx,cy+half-12);
         gpsMark(g, font, mc, s, w, h);
         status(g, font, L, s, code, now);
         heading(g, font, cx, L.headingY, L.headingHalf, LaserPodClientController.getLookYaw());
         fovSteps(g, L.fovX, L.fovY);
-        bottom(g, font, L, track);
+        bottom(g, font, L, track, ballistic);
         gimbal(g, font, L);
         String fb = LaserPodClientController.getFeedback();
         if (fb != null && !fb.isEmpty()) centered(g, font, fb.replaceAll("§.", ""), cx, L.feedbackY, SYM);
@@ -347,13 +359,14 @@ public final class EoTgpHud {
         }
     }
 
-    private static void bottom(GuiGraphics g, Font font, EoTgpLayout L, Vec3 track) {
+    private static void bottom(GuiGraphics g, Font font, EoTgpLayout L, Vec3 track, boolean ballistic) {
         Vec3 tip = LaserPodClientController.getTipPos();
         double range = track != null && tip != null ? tip.distanceTo(track) : LaserPodClientController.getAimRange();
         List<LaserPodRackEntry> slots = LaserPodClientController.getRackSlots();
         int sel = LaserPodClientController.getSelectedRack();
         String line = EoTgpText.range(range);
-        if (range > 0.5 && range < LaserTargetingPodBlockEntity.MAX_LASE_RANGE + 1) {
+        // A ballistic pipper owns its own solution. Line-of-sight range / nominal speed is not fall time.
+        if (!ballistic && range > 0.5 && range < LaserTargetingPodBlockEntity.MAX_LASE_RANGE + 1) {
             double tof = range / Math.max(1.0, EoWeapons.tofSpeedSelected(slots, sel));
             line += String.format(Locale.ROOT, "   TOF %.1f", tof);
         }
@@ -362,13 +375,16 @@ public final class EoTgpHud {
         if (slots != null && sel >= 0 && sel < slots.size()) {
             LaserPodRackEntry e = slots.get(sel);
             if (e.kind() == LaserPodRackScan.KIND_VIKHR)
-                weapon = LaserPodRackScan.zhName(e.kind(), e.count()) + " " + FlightPhotoWeapons.ammoText(e);
+                weapon = LaserPodRackScan.zhName(e.kind(), 0) + " " + FlightPhotoWeapons.ammoText(e);
             else if (e.loaded())
-                weapon = LaserPodRackScan.zhName(e.kind(), e.count()) + " x" + Math.max(1, e.count());
+                weapon = LaserPodRackScan.zhName(e.kind(), 0) + " ×" + Math.max(1, e.count());
         }
         EoStatePacket s = EoClientSession.state();
         String state = s == null || s.weaponState == null ? "" : s.weaponState;
-        centered(g, font, weapon + (state.isEmpty() ? "" : "   " + state), L.cx, L.weaponY, SYM_DIM);
+        String ready = s == null || !EoClientSession.observationFresh() || "NO WPN".equals(weapon)
+                ? "" : s.fireReady ? "  RDY" : "  WAIT";
+        String line2 = weapon + ready + (state.isEmpty() ? "" : "   " + state);
+        centered(g, font, font.plainSubstrByWidth(line2, Math.max(20,L.w-16)), L.cx, L.weaponY, SYM_DIM);
     }
 
     /** Line-of-sight position inside the pod's field of regard; amber near a mechanical limit. */

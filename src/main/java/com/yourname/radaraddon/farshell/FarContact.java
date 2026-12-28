@@ -5,7 +5,8 @@ import org.joml.Quaternionf;
 import org.joml.Quaternionfc;
 import org.joml.Vector3f;
 
-/** Centre and half extents in blocks. Rotation maps blueprint axes to world axes. */
+/** Centre and half extents in blocks, velocity in blocks per tick (multiply by 20 for m/s).
+ * Rotation maps blueprint axes to world axes. */
 public final class FarContact {
     public final long id;
     public final String kind;
@@ -29,6 +30,12 @@ public final class FarContact {
     }
     public Vector3f local(Vec3 p) {
         return rotation.transformInverse(new Vector3f((float)(p.x-center.x),(float)(p.y-center.y),(float)(p.z-center.z)));
+    }
+    public Vec3 closest(Vec3 p){
+        Vector3f v=local(p);
+        v.set(Math.min(hx,Math.max(-hx,v.x)),Math.min(hy,Math.max(-hy,v.y)),Math.min(hz,Math.max(-hz,v.z)));
+        rotation.transform(v);
+        return center.add(v.x,v.y,v.z);
     }
     /** Slab intersection in local space. Infinity denotes a miss, 0 a start inside. */
     public double entry(Vec3 a, Vec3 b) {

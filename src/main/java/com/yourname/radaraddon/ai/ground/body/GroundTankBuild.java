@@ -95,6 +95,16 @@ public final class GroundTankBuild {
     private boolean frontStamped;
     private Object s50Identity;
     private java.util.UUID campaignUnit;
+    private long farContact;
+    public void farContact(long id){farContact=id;}
+    private boolean waitOrSuppress(){
+        if(farContact<=0)return false;
+        int state=com.yourname.radaraddon.campaign.CampaignFarShells.prepare(level,farContact,bp,shipId,telYard);
+        if(state<0)return true; // Retry this step, without spawning another hull or lifting the barrel.
+        if((state&1)==0)return false;
+        finish(true,"Hull restored with disabled turret");
+        return true;
+    }
     public void campaignUnit(java.util.UUID unit) { this.campaignUnit=unit; }
 	/** GV-16: the TAOV schematic ({@link GroundTaovSpawn#keyFor}); null on the old path. */
 	@Nullable
@@ -133,7 +143,8 @@ public final class GroundTankBuild {
 			} else if (step == 1) {
 				turn();
 			} else if (step == 2) {
-				if (bp.unarmed()) {
+				if(waitOrSuppress())return;
+                else if (bp.unarmed()) {
 					finish(true, "ship " + shipId + " unarmed hull; ground driver ready");
 				} else if (bp.rcws()) {
 					// GV-15: the IFV's heavy RCWS is one block entity — nothing to glue, no turret to assemble
@@ -473,6 +484,7 @@ public final class GroundTankBuild {
 				}
 				return;
 			}
+            if(waitOrSuppress())return;
 			step = 3;
 			return;
 		}

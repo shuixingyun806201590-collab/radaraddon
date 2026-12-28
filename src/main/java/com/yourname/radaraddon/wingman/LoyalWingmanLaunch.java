@@ -111,7 +111,7 @@ public final class LoyalWingmanLaunch {
 		return DroneStationIndex.nearest(sl, rackPos, 24.0);
 	}
 
-	private static Vec3 worldOrigin(Object ship, BlockPos origin) {
+	public static Vec3 worldOrigin(Object ship, BlockPos origin) {
 		if (origin == null) return null;
 		if (ship == null) {
 			return new Vec3(origin.getX() + 0.5, origin.getY(), origin.getZ() + 0.5);

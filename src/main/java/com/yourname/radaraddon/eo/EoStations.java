@@ -44,6 +44,15 @@ public final class EoStations {
         if(pod.getUser()!=null&&!actor.equals(pod.getUser())||runtime.hasSession())return false;
         return runtime.taskOwner()==null||actor.equals(runtime.taskOwner())||!runtime.laserEnabled()&&runtime.laserHoldPoint()==null;
     }
+    /** Only distinguish a busy emitter from missing hardware on an explicit command, never load a chunk. */
+    static String unavailable(ServerLevel level,ServerPlayer player,EoRackDevice rack){
+        if(sameFlightCraft(level,player,rack))for(var pod:WORLDS.getOrDefault(level,Map.of()).values()){
+            if(pod!=rack&&!pod.isRemoved()&&pod.getLevel()==level&&pod.eoCanIlluminate()
+                    &&pod.eoOwnShipId()==rack.eoOwnShipId()&&level.hasChunkAt(pod.getBlockPos())
+                    &&level.getExistingBlockEntity(pod.getBlockPos())==pod)return "BUSY";
+        }
+        return "NO POD";
+    }
     /** Only called on explicit L / a new flight-view session; never searches blocks or creates chunk tickets. */
     static LaserTargetingPodBlockEntity flightDesignator(ServerLevel level,ServerPlayer player,EoRackDevice rack,boolean heldOnly){
         if(!sameFlightCraft(level,player,rack))return null;

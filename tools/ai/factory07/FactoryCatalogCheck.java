@@ -50,12 +50,19 @@ public final class FactoryCatalogCheck {
         data.removedIds.add("army_fob_base");
         check(!WorldTechOps.recipeUnlocked(data,"unit_truck") && !WorldTechOps.recipeUnlocked(data,"fuel_supply"), "removed gate");
         data.removedIds.clear();
+        var air=TechCatalog.node(data,"army_adv_air");
+        check(air.prereqs().containsAll(List.of("army_armor_heli","bmb_jdam")), "guided aviation prerequisites");
+        for(String id:List.of("unit_rseji_tv","unit_rseji_kh38"))
+            check(!WorldTechOps.recipeUnlocked(data,id),"early guided unlock "+id);
+        data.node("army_adv_air").complete=true;
+        for(String id:List.of("unit_rseji_tv","unit_rseji_kh38"))
+            check(WorldTechOps.recipeUnlocked(data,id),"guided unlock "+id);
     }
 
     public static void main(String[] args) {
         var data = new WorldTechSavedData();
         var all = TechCatalog.builtinRecipes();
-        check(all.size() == 381, "seed count " + all.size());
+        check(all.size() == 382, "seed count " + all.size());
         var unitKeys = new HashSet<String>();
         int[] byCategory = new int[3];
         for (var r : all.values()) {
@@ -74,9 +81,9 @@ public final class FactoryCatalogCheck {
                 check(r.outputId().equals("radaraddon:" + r.id()), "unit label");
             }
         }
-        check(byCategory[0] == 2 && byCategory[1] == 363 && byCategory[2] == 16, "categories");
+        check(byCategory[0] == 2 && byCategory[1] == 363 && byCategory[2] == 17, "categories");
         check(unitKeys.equals(Set.of("infantry", "truck", "ifv8", "n54", "n90m", "z90m", "n1000",
-                "ch53", "rseji", "rseji-aa", "rseji-rk", "rseji-AGM", "rseji-tv", "attack", "fighter", "il76")), "backend roster");
+                "ch53", "rseji", "rseji-aa", "rseji-rk", "rseji-AGM", "rseji-tv", "rseji-kh38", "attack", "fighter", "il76")), "backend roster");
         check(HeavyRecipes.carrierEligible("fuel_supply") && HeavyRecipes.carrierEligible("unit_rseji_tv")
                 && HeavyRecipes.isAir("unit_fighter") && !HeavyRecipes.carrierEligible("unit_fighter")
                 && !HeavyRecipes.carrierEligible("unit_n90m") && !HeavyRecipes.isUnit("unit_fake"), "carrier");
@@ -90,6 +97,19 @@ public final class FactoryCatalogCheck {
         price(all, "unit_ifv8", 16, 8, 180);
         price(all, "unit_n90m", 28, 16, 240);
         price(all, "unit_rseji", 44, 26, 300);
+        for(var key:List.of("rseji-tv","rseji-kh38")) {
+            String id="unit_"+key.replace('-','_');
+            price(all,id,44,26,300);
+            var r=all.get(id);
+            check("army_adv_air".equals(r.techId()) && HeavyRecipes.isAir(id)
+                    && HeavyRecipes.carrierEligible(id) && key.equals(HeavyRecipes.unitKey(id)), "guided loadout "+id);
+            check(r.equals(TechCatalog.recipeFromNbt(TechCatalog.recipeNbt(r)))
+                    && r.equals(TechCatalog.recipeFromJson(TechCatalog.recipeJson(r))),"guided order codec "+id);
+        }
+        check(all.get("unit_rseji_tv").name().contains("长钉")
+                && all.get("unit_rseji_kh38").name().contains("KH-38MT"),"distinct guided labels");
+        check(all.get("dev_tactical_6").outputId().equals("radaraddon:kh38mt")
+                && all.get("dev_tactical_2").outputId().equals("radaraddon:kh38mt_rack"),"physical KH round and rack");
         price(all, "unit_fighter", 56, 36, 360);
         boolean army = TechCatalog.isBuiltin("army_fob_base");
         if (army) armyGates(data);
@@ -99,7 +119,7 @@ public final class FactoryCatalogCheck {
             TechCatalog.bindItems(id -> !id.startsWith("radaraddon:unit_") && !id.equals("radaraddon:missing")
                     && (create || !id.equals("create:andesite_alloy")));
             materials(all, create);
-            check(TechCatalog.mergedRecipes(data).size() == (army ? 381 : 359), "after binding");
+            check(TechCatalog.mergedRecipes(data).size() == (army ? 382 : 359), "after binding");
         }
         var aesa = all.get("aesa");
         data.recipeOverlays.put("aesa", TechCatalog.withRecipeInputs(aesa,List.of(cost("minecraft:diamond",1))));
@@ -113,12 +133,12 @@ public final class FactoryCatalogCheck {
                 List.of(cost("minecraft:iron_ingot",1)), "radaraddon:cheap",1,40));
         for (int i=0; i<2; i++) {
             var merged = TechCatalog.mergedRecipes(data);
-            check(merged.size() == (army ? 382 : 360) && merged.containsKey("new"), "overlay policy");
+            check(merged.size() == (army ? 383 : 360) && merged.containsKey("new"), "overlay policy");
             price(merged, "aesa", 16, 8, 75);
         }
         // A pre-existing unknown output must disappear at load, even with an old override.
         TechCatalog.bindItems(id -> !id.equals(aesa.outputId()) && !id.equals("radaraddon:missing"));
         check(!all.containsKey("aesa") && TechCatalog.recipe(data, "aesa") == null, "registry removal");
-        System.out.println("PASS production catalogue 2/363/16, registry, NBT, JSON, carrier and overlay checks. Army nodes=" + army);
+        System.out.println("PASS production catalogue 2/363/17, registry, NBT, JSON, carrier and overlay checks. Army nodes=" + army);
     }
 }

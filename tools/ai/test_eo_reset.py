@@ -56,7 +56,9 @@ public class EoResetChecks {
   var stations=OpticalLaserSources.liveStations(l);
   ok(stations.size()==1&&stations.get(0).sourceId().equals(pod)&&stations.get(0).ownerShip()==42L,"only EO station spots are listed for legacy consumers");
   ok(OpticalLaserSources.get(l,pod,1511)!=null&&OpticalLaserSources.get(l,pod,1688)==null,"exact source lookup enforces code");
-  l.time+=6;ok(OpticalLaserSources.liveStations(l).isEmpty(),"stale station spot (>5 ticks) is gone");
+  l.time+=6;ok(OpticalLaserSources.get(l,hand,1688)==null,"handheld retains its original timeout");
+  l.time+=12;ok(OpticalLaserSources.liveStations(l).size()==1,"station return remains valid at 18 ticks");
+  l.time++;ok(OpticalLaserSources.liveStations(l).isEmpty(),"station return expires after 18 ticks");
   System.out.println("EO-R1 production checks: "+n+" passed");
  }
 }'''
@@ -71,7 +73,7 @@ public class OpticalVisibilityService {
 
 
 def run_probe():
-    names = ['OpticalTuning', 'OpticalRayBudget', 'OpticalLaserSpot', 'OpticalLaserSources', 'OpticalTargetRef', 'OpticalTargetKind',
+    names = ['OpticalTuning', 'OpticalRayBudget', 'OpticalLaserSpot', 'OpticalLaserSources', 'LaserLockLedger', 'OpticalTargetRef', 'OpticalTargetKind',
              'OpticalChannel', 'OpticalObservation', 'OpticalVisibility', 'OpticalVisibilityResult', 'OpticalSensorSpec', 'OpticalEnvironment']
     missing = [n for n in names if not (PKG / (n + '.java')).exists()]
     if missing:

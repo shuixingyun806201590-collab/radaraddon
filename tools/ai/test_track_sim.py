@@ -4376,9 +4376,10 @@ def static_checks(repo):
         ("registry: 2 blocks + 2 items + BE track", all(mod.count(f'"{i}"') == 2 for i in ids) and mod.count('"track"') == 1),
         ("client renderer registered", "TrackRenderer::new" in client),
         ("TR-5 B renderer: upper-run slack right after links(), intact row only",
-         "loop.links(dist, count, linkY, linkZ, linkRot, il);" in rend
+         "TrackPlateCache.layout(plates,loop,dist,count,linkY,linkZ,linkRot,il);" in rend
+         and "loop.links(dist,n,y,z,a,il);" in (src / "client/TrackPlateCache.java").read_text(encoding="utf-8")
          and "if (breakCell < 0 && !idlerDead) TrackChainClient.apply(be, loop, usLoop, dist, count, linkY, linkZ, linkRot, partial);" in rend
-         and rend.index("TrackChainClient.apply(") > rend.index("loop.links(dist, count, linkY, linkZ, linkRot, il);")
+         and rend.index("TrackChainClient.apply(") > rend.index("TrackPlateCache.layout(plates,loop,dist,count,linkY,linkZ,linkRot,il);")
          and rend.index("TrackChainClient.apply(") < rend.index("linkY[k] -= restY;")),
         ("TR-5 B client glue: live level only, per-leader weak state, no packets / NBT",
          "isLiveMinecraftLevel(level)" in chainc and "WeakHashMap" in chainc and "Network" not in chainc and "CompoundTag" not in chainc

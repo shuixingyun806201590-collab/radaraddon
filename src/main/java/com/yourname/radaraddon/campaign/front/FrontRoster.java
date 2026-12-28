@@ -33,6 +33,10 @@ public final class FrontRoster {
     }
     private int available;
     private long next;
+    private int waveTicks=WAVE;
+    public void morale(int value){
+        waveTicks=WAVE-Math.max(-100,Math.min(100,value))*(value<0?4:2);
+    }
 
     /** A wave leaves a garrison and has a separate window for the other side. */
     public int sortie(int us,int them,boolean contact,long time,int side,long seed) {
@@ -47,13 +51,13 @@ public final class FrontRoster {
 
     public void lost(int slot,long time) {
         watch.lost(slot);
-        if(!depleted()){due=time+WAVE;available=0;}
+        if(!depleted()){due=time+waveTicks;available=0;}
         if(slot<64)missing|=1L<<slot;else missingHigh|=1L<<(slot-64);
     }
     public boolean replacement(int slot){return slot<64?(missing&(1L<<slot))!=0:(missingHigh&(1L<<(slot-64)))!=0;}
     public boolean ready(long time,int limit) {
         if(!depleted())return false;
-        if(time>=due){due=time+WAVE;available=Math.max(BATCH,limit/3);next=time;}
+        if(time>=due){due=time+waveTicks;available=Math.max(1,Math.max(BATCH,limit/3)*WAVE/waveTicks);next=time;}
         return available>0 && time>=next;
     }
     public void joined(int slot,long time){

@@ -29,7 +29,8 @@ def compile_run(work: Path, sources: list, main: str, extra=None):
     classes.mkdir(exist_ok=True)
     cmd = [javac, '-encoding', 'UTF-8', '-d', str(classes), *map(str, sources)]
     subprocess.run(cmd, check=True, cwd=str(work))
-    run = subprocess.run([java, '-cp', str(classes), main], cwd=str(work), capture_output=True, text=True)
+    run = subprocess.run([java, '-Dfile.encoding=UTF-8', '-cp', str(classes), main],
+                         cwd=str(work), capture_output=True, text=True, encoding='utf-8')
     if extra is not None:
         extra.append(run)
     if run.returncode != 0:
@@ -231,6 +232,10 @@ def item3_laser(work: Path, mutate: str | None = None):
                 end += 1
                 break
         end += 1
+    line_start = hud.index("String line = EoTgpText.range(range);")
+    line_end = hud.index("centered(g, font, line, L.cx, L.rangeY", line_start)
+    range_line = hud[line_start:line_end]
+    assert "bottom(g, font, L, track, ballistic);" in hud
     method = hud[start:end].replace('private static int laserSeconds', 'static int laserSeconds')
     if mutate == 'no-reset':
         method = method.replace('laserWasOn = false;', '/* keep was-on */;', 1)
@@ -239,11 +244,21 @@ def item3_laser(work: Path, mutate: str | None = None):
         'com/yourname/radaraddon/client/eo/EoTgpText.java': (JAVA / (P + 'client/eo/EoTgpText.java')).read_text(encoding='utf-8'),
         'LaserProbe.java': f'''
 import com.yourname.radaraddon.client.eo.EoTgpText;
+import java.util.Locale;
 public class LaserProbe {{
+ static class LaserTargetingPodBlockEntity {{ static final int MAX_LASE_RANGE=5000; }}
+ static class EoWeapons {{ static double tofSpeedSelected(Object slots,int sel){{return 70;}} }}
+ static String rangeLine(boolean ballistic) {{
+  Object slots=null; int sel=0; double range=170;
+  {range_line}
+  return line;
+ }}
  static int n; static void check(boolean c,String m){{n++; if(!c) throw new AssertionError(m);}}
  static long laserOnNanos; static boolean laserWasOn;
  {method}
  public static void main(String[] a){{
+  check(!rangeLine(true).contains("TOF") && rangeLine(true).contains("170"),"CCIP and rocket sights own their flight time");
+  check(rangeLine(false).contains("TOF 2.4"),"guided sight retains line-of-sight estimate");
   long t0=1_000_000_000L;
   check(laserSeconds(false,t0)==0,"off is zero");
   check(laserSeconds(true,t0)==0,"rising edge starts at 0");
@@ -277,7 +292,7 @@ public class EoNetwork {public static final java.util.List<Object> sent=new java
         'com/yourname/radaraddon/eo/net/EoIntentPacket.java': '''package com.yourname.radaraddon.eo.net;
 public record EoIntentPacket(net.minecraft.core.BlockPos pos,java.util.UUID session,long sequence,EoAction action,
  float yaw,float pitch,float zoom,int mode,int code,int group,java.util.UUID source,net.minecraft.world.phys.Vec3 point){
- public static final int BEGIN_SUBVIEW=1,AIM_SLEWING=1;
+ public static final int BEGIN_SUBVIEW=1,BEGIN_FLIGHT_SUBVIEW=2,AIM_SLEWING=1;
  public EoIntentPacket(net.minecraft.core.BlockPos pos,java.util.UUID session,long sequence,EoAction action,
   float yaw,float pitch,float zoom,int mode,int code,int group,java.util.UUID source){
   this(pos,session,sequence,action,yaw,pitch,zoom,mode,code,group,source,null);}}''',
@@ -312,7 +327,7 @@ public class AimProbe {
   for(Object o:EoNetwork.sent) if(o instanceof EoIntentPacket p && p.action()==EoAction.AIM) worldAim=true;
   check(!worldAim,"sendAimWorld never emits old AIM");
   System.out.println("tgp aimWorld: "+n+" checks passed");
-  System.out.println("待生产修复: still emits AIM at EoClientSession.java:36, RackSeekerTile.java:123/131, DroneStationTgpKeys.java:106");
+  System.out.println("AIM_WORLD probe covers world aiming. Relative gimbal input retains AIM.");
  }
 }''',
     }
@@ -403,9 +418,10 @@ public class PacketProbe {
 def item6_follow(work: Path, mutate: str | None = None):
     follow = (JAVA / (P + 'client/eo/EoTrackFollow.java')).read_text(encoding='utf-8')
     if mutate == 'memory-live':
-        follow = follow.replace(
-            'Vec3 live = fresh && "TRACKING".equals(state.trackState) ? live(mc, state.target, partial) : null;',
-            'Vec3 live = live(mc, state.target, partial);')
+        guarded = 'fresh && "TRACKING".equals(state.trackState) ? live(mc, state.target, partial, entityNumber, centre) : null'
+        if follow.count(guarded) != 1:
+            raise RuntimeError('MEMORY mutation no longer matches the production live-point guard')
+        follow = follow.replace(guarded, 'live(mc, state.target, partial, entityNumber, centre)')
     files = {
         **{k: COMMON[k] for k in (
             'net/minecraft/world/phys/Vec3.java',
@@ -418,6 +434,10 @@ public class Entity {
  public UUID id; public int nid; public Vec3 pos=Vec3.ZERO;
  public UUID getUUID(){return id;} public int getId(){return nid;} public boolean isAlive(){return true;}
  public Vec3 getPosition(float p){return pos;} public float getBbWidth(){return 2;} public float getBbHeight(){return 2;}
+ public Vec3 position(){return pos;}
+ public net.minecraft.world.phys.AABB getBoundingBox(){
+  return new net.minecraft.world.phys.AABB(pos.add(new Vec3(0,getBbHeight()/2,0)));
+ }
 }''',
         'net/minecraft/world/level/Level.java': '''package net.minecraft.world.level;
 import net.minecraft.resources.ResourceLocation; import net.minecraft.world.entity.Entity;
@@ -432,11 +452,16 @@ public class Level {
         'net/minecraft/client/Minecraft.java': '''package net.minecraft.client;
 public class Minecraft {public net.minecraft.world.level.Level level=new net.minecraft.world.level.Level();}''',
         'net/minecraft/world/phys/AABB.java': '''package net.minecraft.world.phys;
-public class AABB {public double getXsize(){return 4;} public double getYsize(){return 4;} public double getZsize(){return 4;}}''',
+public record AABB(Vec3 getCenter) {
+ public double getXsize(){return 4;} public double getYsize(){return 4;} public double getZsize(){return 4;}
+}''',
         'com/yourname/radaraddon/vs2/VsPhysics.java': '''package com.yourname.radaraddon.vs2;
 public final class VsPhysics {
- public static Object shipById(net.minecraft.world.level.Level l,long id){return null;}
+ public static Object shipById(net.minecraft.world.level.Level l,long id){return id==42?new Object():null;}
  public static net.minecraft.world.phys.AABB worldBounds(Object s){return null;}
+ public static net.minecraft.world.phys.AABB localBounds(Object s){
+  return s==null?null:new net.minecraft.world.phys.AABB(new net.minecraft.world.phys.Vec3(4,5,6));
+ }
  public static net.minecraft.world.phys.Vec3 pointToWorld(Object s,net.minecraft.world.phys.Vec3 p,boolean r){return p;}
 }''',
         'com/yourname/radaraddon/eo/net/EoStatePacket.java': '''package com.yourname.radaraddon.eo.net;
@@ -444,7 +469,7 @@ import com.yourname.radaraddon.eo.OpticalTargetRef; import net.minecraft.world.p
 public class EoStatePacket {public Vec3 aim; public OpticalTargetRef target; public String trackState;
  public EoStatePacket(String t,Vec3 aim,OpticalTargetRef target){trackState=t;this.aim=aim;this.target=target;}}''',
         'FollowProbe.java': '''
-import com.yourname.radaraddon.client.eo.EoTrackFollow;
+package com.yourname.radaraddon.client.eo;
 import com.yourname.radaraddon.eo.*;
 import com.yourname.radaraddon.eo.net.EoStatePacket;
 import net.minecraft.client.Minecraft; import net.minecraft.resources.ResourceLocation;
@@ -464,6 +489,17 @@ public class FollowProbe {
   EoTrackFollow.reset();
   Vec3 acq=EoTrackFollow.point(mc,new EoStatePacket("ACQUIRING",aim,tgt),true,0);
   check(acq!=null && acq.x==0 && acq.y==0 && acq.z==0,"ACQUIRING eases to server aim, not live");
+  var dim=mc.level.dimension().location();
+  var offset=OpticalTargetRef.entity(dim,e.id,new Vec3(1,0,1));
+  var entityState=new EoStatePacket("TRACKING",aim,offset);
+  Vec3 body=EoTrackFollow.flightPoint(mc,entityState,true,0,e.nid,true);
+  check(body!=null && body.x==100 && body.y==1 && body.z==0,"flight camera can follow bounding-box centre");
+  var hull=OpticalTargetRef.ship(dim,42,new Vec3(7,8,9));
+  var shipState=new EoStatePacket("TRACKING",aim,hull);
+  Vec3 centre=EoTrackFollow.flightPoint(mc,shipState,true,0,-1,true);
+  check(centre!=null && centre.x==4 && centre.y==5 && centre.z==6,"flight ship centre uses local bounds");
+  Vec3 surface=EoTrackFollow.point(mc,shipState,true,0);
+  check(surface!=null && surface.x==7 && surface.y==8 && surface.z==9,"native view preserves selected surface");
   System.out.println("tgp follow: "+n+" checks passed");
  }
 }''',
@@ -478,7 +514,7 @@ public class FollowProbe {
         JAVA / (P + 'client/eo/EoAngles.java'),
         JAVA / (P + 'eo/OpticalTargetKind.java'),
         JAVA / (P + 'eo/OpticalTargetRef.java'),
-    ], 'FollowProbe')
+    ], 'com.yourname.radaraddon.client.eo.FollowProbe')
 
 
 def expect_fail(label, fn):

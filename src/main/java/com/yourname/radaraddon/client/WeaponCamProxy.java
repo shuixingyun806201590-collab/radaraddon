@@ -10,8 +10,6 @@ import com.yourname.radaraddon.ordnance.OrdinanceMissileEntity;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.LevelRenderer;
-import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.syncher.SynchedEntityData;
@@ -25,6 +23,7 @@ import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
@@ -39,14 +38,11 @@ import java.util.UUID;
 /**
  * WCAM-1（用户 11-04）：武器跟随视角里弹飞出客户端实体追踪范围后，在服务端位姿上画一个同类型的替身模型。
  * 替身用 EntityType.create 本地建、从不加入世界；同步数据从本机最后一次见到的活实体抄来；自有 BufferSource。
- * 实体回到追踪范围、爆炸停留、退出、MITL、位姿过期时一律不画。只读客户端数据。
+ * 实体回到追踪范围、爆炸停留、退出、MITL 时一律不画。只读客户端数据。
  */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT)
 public final class WeaponCamProxy {
     private static final int MEMORY = 64;
-    /** 控制器每帧发布一次；超过这么久没发布（视角已走）就不画。 */
-    private static final long PUBLISH_STALE_NS = 200_000_000L;
-
     private static final LinkedHashMap<UUID, WeaponCamProxyMemory> SEEN = new LinkedHashMap<>();
     /** 本机追踪中的可跟飞弹：每 4 tick 刷一次记忆（加入世界时同步数据还没到）。 */
     private static final LinkedHashMap<UUID, Entity> LIVE = new LinkedHashMap<>();
@@ -56,7 +52,6 @@ public final class WeaponCamProxy {
 
     private static boolean visible;
     @Nullable private static UUID shownId;
-    private static long publishNs;
     private static double px, py, pz, vx, vy, vz;
     private static float lookYaw, lookPitch;
 
@@ -70,6 +65,10 @@ public final class WeaponCamProxy {
 
     /** 本机见到一枚可跟飞的弹：记类型、同步数据；在动时按它实际的 yRot/xRot 学朝向约定。 */
     public static void remember(@Nullable Entity e) {
+        remember(e, true);
+    }
+
+    private static void remember(@Nullable Entity e, boolean learnRotation) {
         if (e == null || e.getUUID() == null) return;
         WeaponCamProxyMemory m = SEEN.remove(e.getUUID());   // re-put: newest last, oldest evicted first
         if (m == null || m.type != e.getType()) {
@@ -88,6 +87,7 @@ public final class WeaponCamProxy {
             m.data = data;
             m.dataVersion++;
         }
+        if (!learnRotation) return; // A detached snapshot uses an identity pose and a separate render matrix.
         Vec3 step = e.position().subtract(e.xo, e.yo, e.zo);
         if (step.lengthSqr() < 1.0e-4) step = e.getDeltaMovement();
         if (step.lengthSqr() > 1.0e-4) {
@@ -99,16 +99,19 @@ public final class WeaponCamProxy {
     }
 
     /** 控制器每帧调用（ComputeCameraAngles，普通跟随视角）。pos 为弹体中心（服务端 y 已含 0.45×高）。 */
-    public static void publish(@Nullable UUID id, boolean clientLive, boolean hasPose, boolean lingering, long poseAgeNs,
+    public static void publish(@Nullable UUID id, boolean clientLive, boolean hasPose, boolean lingering,
                                double[] pos, float yaw, float pitch, double[] velPerTick) {
+        if (id != null && !clientLive && !lingering && hasPose && !SEEN.containsKey(id)
+                && VS2ReflectionHelper.isLiveMinecraftLevel(Minecraft.getInstance().level)) {
+            // The chase packet only has coordinates. Use the UUID-bound snapshot's catalog factory, never guess by name.
+            Entity model = MunitionDisplay.cameraModel(id);
+            remember(model != null ? model : WeaponEchoDisplay.cameraModel(id), false);
+        }
         WeaponCamProxyMemory m = id == null ? null : SEEN.get(id);
-        boolean typeOk = m != null && !BROKEN.contains(m.type);
-        boolean elsewhere = id != null && MunitionDisplay.drawsDetached(id);
-        visible = WeaponCamProxyRules.shouldDraw(MissileChaseCamController.isFollowView(), lingering, clientLive,
-                elsewhere, hasPose, poseAgeNs, typeOk);
+        visible = WeaponCamProxyRules.canPublish(MissileChaseCamController.isFollowView(), lingering, clientLive,
+                hasPose, m != null && !BROKEN.contains(m.type));
         if (!visible) return;
         shownId = id;
-        publishNs = System.nanoTime();
         px = pos[0]; py = pos[1]; pz = pos[2];
         vx = velPerTick[0]; vy = velPerTick[1]; vz = velPerTick[2];
         lookYaw = yaw; lookPitch = pitch;
@@ -129,8 +132,14 @@ public final class WeaponCamProxy {
     }
 
     private static boolean showing(Minecraft mc) {
-        return visible && shownId != null && mc.level != null && VS2ReflectionHelper.isLiveMinecraftLevel(mc.level)
-                && MissileChaseCamController.isFollowView() && System.nanoTime() - publishNs < PUBLISH_STALE_NS;
+        if (!visible || shownId == null || mc.level == null) return false;
+        // Re-entry may assign a new numeric ID one packet before the controller rebinds.
+        Entity live = LIVE.get(shownId);
+        if (live != null && live.level() == mc.level && live.isAlive() && !live.isRemoved()
+                && mc.level.getEntity(live.getId()) == live) return false;
+        return VS2ReflectionHelper.isLiveMinecraftLevel(mc.level)
+                && MissileChaseCamController.isFollowView() && shownId.equals(MissileChaseCamController.watchingUuid())
+                && !MunitionDisplay.finished(shownId);
     }
 
     @Nullable
@@ -168,11 +177,12 @@ public final class WeaponCamProxy {
         e.setDeltaMovement(vx, vy, vz);
     }
 
-    @SubscribeEvent
+    // Run after MunitionDisplay (NORMAL). A fresh snapshot or an earlier camera pass is not a draw.
+    @SubscribeEvent(priority = EventPriority.LOW)
     public static void onRender(RenderLevelStageEvent event) {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES || rendering) return;
         Minecraft mc = Minecraft.getInstance();
-        if (!showing(mc)) return;
+        if (!showing(mc) || MunitionDisplay.drawsDetached(shownId) || WeaponEchoDisplay.drawsDetached(shownId)) return;
         Entity e = ensureProxy(mc);
         WeaponCamProxyMemory m = SEEN.get(shownId);
         if (e == null || m == null) return;
@@ -181,13 +191,14 @@ public final class WeaponCamProxy {
         if (!event.getFrustum().isVisible(new AABB(px - r, py - r, pz - r, px + r, py + r, pz + r))) return;
         Vec3 cam = event.getCamera().getPosition();
         BlockPos at = BlockPos.containing(px, py, pz);
-        int light = mc.level.hasChunkAt(at) ? LevelRenderer.getLightColor(mc.level, at) : LightTexture.FULL_BRIGHT;
+        int light = MunitionDisplay.modelLight(mc.level, at);
         PoseStack pose = event.getPoseStack();
         rendering = true;
         pose.pushPose();
         try {
             pose.translate(e.getX() - cam.x, e.getY() - cam.y, e.getZ() - cam.z);
             mc.getEntityRenderDispatcher().getRenderer(e).render(e, e.getYRot(), event.getPartialTick(), pose, BUFFERS, light);
+            MissileFarTrail.noteModel(e, e.getX(), e.getY(), e.getZ());
         } catch (RuntimeException ex) {
             // A third-party renderer that needs a live entity: log once, stop proxying that type, keep the camera alive.
             BROKEN.add(m.type);
@@ -210,7 +221,7 @@ public final class WeaponCamProxy {
             LIVE.values().removeIf(w -> w.isRemoved() || w.level() != mc.level);
             for (Entity w : LIVE.values()) remember(w);
         }
-        if (!showing(mc)) return;
+        if (!showing(mc) || MunitionDisplay.tracked(shownId)) return;
         Entity e = ensureProxy(mc);
         WeaponCamProxyMemory m = SEEN.get(shownId);
         if (e == null || m == null) return;

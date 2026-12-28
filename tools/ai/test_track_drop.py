@@ -562,7 +562,10 @@ def static_checks():
                 and "u.row(us, lost, lyF, dzF, lyR, endDz, liftF, liftR," in ul,
                 "环带（服务端 / 断带）：端轮 dy 按 loopDy、随减震上下按扳手 dy（挡泥板截）"))
     cs, tt = method(be, "public WheelVec contactShip()"), method(be, "private void throwTrack(@Nullable TrackUnwind u)")
-    out.append(("- hydroShown - TrackPose.dropM(activeDrop()), a.z)" in cs and "- TrackPose.dropM(front.activeDrop()), a.z)" in tt,
+    tick_contact = method(be, "public void contactShip(org.joml.Vector3d dest)")
+    out.append(("contactY(a)" in cs and "contactY(a)" in tick_contact
+                and "- hydroShown - TrackPose.dropM(activeDrop())" in method(be, "private double contactY(WheelVec a)")
+                and "- TrackPose.dropM(front.activeDrop()), a.z)" in tt,
                 "印 / 扬尘接地点 contactShip、诱导轮坏直链甩出起点都减下移"))
     rb = method(be, "public AABB getRenderBoundingBox()")
     out.append(("if (activeDrop() > 0) box = box.expandTowards(0, -TrackPose.dropM(activeDrop()), 0);" in rb, "剔除框：往下多扩下移量"))

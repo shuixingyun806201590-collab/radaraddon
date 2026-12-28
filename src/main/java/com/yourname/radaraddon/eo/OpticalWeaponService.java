@@ -159,13 +159,16 @@ public final class OpticalWeaponService {
             bind(e, new WeaponLaunchContext(spot.operator(), rack, WeaponSeekerMode.LASER, spot.target(),
                     spot.point(), Vec3.ZERO, spot.tick(), spot.sourceId(), spot.code(), 1).withPodCue());
         }
-        // Mirror the source for legacy consumers. EO remains the sole steering owner.
+        rememberSource(e, spot);
+        return true;
+    }
+    // Mirror the selected channel for legacy consumers. EO remains the sole steering owner.
+    private static void rememberSource(Entity e, OpticalLaserSpot spot) {
         CompoundTag n = e.getPersistentData();
         n.putUUID(LaserSpotGuidance.NBT_SPOT, spot.sourceId());
         n.putInt(LaserSpotGuidance.NBT_LASER_CODE, spot.code());
         n.putInt(LaserSpotGuidance.NBT_LASER_GROUP, spot.group());
         n.putBoolean(LaserSpotGuidance.NBT_FROM_POD, true);
-        return true;
     }
 
     /** A native launcher may serialize then restore within this request. Match its UUID and immutable contract. */
@@ -196,6 +199,8 @@ public final class OpticalWeaponService {
     /** JDAM-1 and dual-mode bombs share a channel. A GPS release has no confirmed laser return yet. */
     public static void rememberBombLaser(Entity fired, byte kind, WeaponLaunchContext c, int group) {
         if (c.laserSourceId() == null || (kind != 3 && !LaserPodRackScan.isDualModeBombKind(kind))) return;
+        OpticalFlightState state = state(fired);
+        if (state != null) state.laserBomb = true;
         CompoundTag n = fired.getPersistentData();
         n.putInt(LaserSpotGuidance.NBT_LASER_CODE, c.laserCode());
         n.putInt(LaserSpotGuidance.NBT_LASER_GROUP, group);
@@ -248,7 +253,12 @@ public final class OpticalWeaponService {
         if (e == null || !(e.level() instanceof ServerLevel level) || rack == null || owns(e)) return;
         OpticalLaunchScope scope = LAUNCH.get();
         if (scope == null || scope.level != level || !scope.rack.equals(rack) || scope.spawned != null) return;
-        bind(e, scope.context);com.yourname.radaraddon.crew.CrewOpticalStations.mark(level,rack,e);scope.spawned = e;
+        bind(e, scope.context);
+        if (scope.context.mode() == WeaponSeekerMode.LASER) {
+            OpticalLaserSpot spot = OpticalLaserSources.get(level, scope.context.laserSourceId(), scope.context.laserCode());
+            if (spot != null && spot.station()) rememberSource(e, spot);
+        }
+        com.yourname.radaraddon.crew.CrewOpticalStations.mark(level,rack,e);scope.spawned = e;
     }
     /** Returns false before spawn when a fresh imaging weapon has no independently acquired target. */
     public static boolean defaultAgmBeforeSpawn(Entity e, BlockPos rack) {
@@ -297,6 +307,8 @@ public final class OpticalWeaponService {
             WeaponLaunchContext c = WeaponLaunchContext.load(e.getPersistentData().getCompound(NBT_CONTEXT));
             if (c != null) {
                 state = new OpticalFlightState(c);
+                state.laserBomb = e.getPersistentData().contains(LaserSpotGuidance.NBT_LASER_GROUP)
+                        && (c.mode() == WeaponSeekerMode.GPS || LaserSpotGuidance.isBomb(e));
                 // A restored intent is not a restored sensor observation. First flight sample must re-observe.
                 if (c.mode() != WeaponSeekerMode.GPS) { state.point = null; state.observedTick = Long.MIN_VALUE; }
                 FLIGHTS.put(e, state);

@@ -47,6 +47,13 @@ final class FriendlyArmorPad {
         return null;
     }
 
+    /** A service bay is an exact anchor. Never shift a replacement to another installation. */
+    Vec3 serviceBay(Vec3 center) {
+        if (GroundTankSpawner.reserved(level, bp, center.x, center.z)) return null;
+        Vec3 ground = test(Math.floor(center.x) + .5, Math.floor(center.z) + .5);
+        return ground != null && Math.abs(ground.y - center.y) <= 6 ? ground : null;
+    }
+
     boolean stillClear(Vec3 pad) {
         Vec3 now = test(pad.x, pad.z);
         return now != null && now.y == pad.y;

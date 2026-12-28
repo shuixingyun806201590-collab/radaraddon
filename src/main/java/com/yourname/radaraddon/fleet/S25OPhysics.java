@@ -12,11 +12,15 @@ public final class S25OPhysics {
     public static double[] step(double x,double y,double z,int age,boolean wet) {
         double speed=Math.sqrt(x*x+y*y+z*z);
         if(!Double.isFinite(speed))return new double[]{0,-GRAVITY,0};
+        double factor = speedFactor(speed, age, wet);
+        return new double[]{x*factor,y*factor-GRAVITY,z*factor};
+    }
+    public static double speedFactor(double speed,int age,boolean wet) {
         // Thrust follows current motion: no cruise hold, lift, or radar/laser correction.
         double factor=wet?.78:DRAG;
         if(!wet&&age<BURN_TICKS&&speed>1e-8)
             factor+=Math.min(THRUST,Math.max(0,MAX_SPEED-speed))/speed;
-        return new double[]{x*factor,y*factor-GRAVITY,z*factor};
+        return factor;
     }
 }
 

@@ -17,7 +17,7 @@ import java.util.Arrays;
  * 某格减震一 tick 变化超过 {@link #JUMP_PX}（环带形状变得太快，线性插值过不了精度门 0.1 px / 0.5°）→ {@link #exact()} = true：
  * 这一 tick 的帧不用 A / B（也不动它们），由调用方 {@link #solveExact} 按本帧精确输入求一条（等于改前的做法，{@link #exactSolves()} 另计）。
  * <p>
- * 判断"输入变没变"按输入逐位比较（不看 tick 号）：输入只会在 tick 之间变，所以与"新 tick"同义，还顺带接住帧中间同步包改了输入的情形。
+ * 输入是否命中逐位比较。若渲染间隔跨过多个 tick 且需要重算两个不同端点，直接求本帧的精确姿态，不对过期状态做近似。
  * 入参全是基本类型数组，缓存自己拷一份。{@link #solves()} 数 A / B 的求解次数（回归计数用），{@link #countSolves()} 数算块数用的静载环带。
  */
 public final class TrackLoopCache {
@@ -42,6 +42,9 @@ public final class TrackLoopCache {
 	private final double[][] rest = {new double[0], new double[0]};
 	private int solves, countSolves, exactSolves;
 	private boolean blend, exact;
+	private long lastSampleTick = Long.MIN_VALUE;
+	private boolean deferred;
+	private int deferredPose;
 	/** 环带选项（{@link TrackLoop#opts}：BE-1 两头大端轮、VV-2 VVSS 托带轮）；变了缓存全作废（{@link #setOpts}）。 */
 	private int opts;
 	/**
@@ -67,9 +70,21 @@ public final class TrackLoopCache {
 	 */
 	public boolean update(WheelKind kind, int n, double[] us0, double[] us1, int dyF, int dzF, int dyR, int dzR, double liftF0, double liftF1,
 			double liftR0, double liftR1, boolean[] lost, boolean goneF, boolean goneR) {
+		return update(kind, n, us0, us1, dyF, dzF, dyR, dzR, liftF0, liftF1, liftR0, liftR1, lost, goneF, goneR, Long.MIN_VALUE);
+	}
+
+	/** tick 只用于选择双端点插值或单次精确求解，不参与命中判断。无真实世界时用 Long.MIN_VALUE。 */
+	public boolean update(WheelKind kind, int n, double[] us0, double[] us1, int dyF, int dzF, int dyR, int dzR, double liftF0, double liftF1,
+			double liftR0, double liftR1, boolean[] lost, boolean goneF, boolean goneR, long tick) {
+		boolean multiTick = lastSampleTick != Long.MIN_VALUE && tick > lastSampleTick && tick - lastSampleTick > 1;
+		lastSampleTick = tick;
+		boolean wasDeferred = deferred;
+		deferred = false;
 		ensureCount(kind, n, dyF, dzF, dyR, dzR);
 		exact = false;
+		boolean moving = liftF0 != liftF1 || liftR0 != liftR1;
 		for (int i = 0; i < n; i++) {
+			if (us0[i] != us1[i]) moving = true;
 			if (Math.abs(us0[i] - us1[i]) > jumpPx) {
 				exact = true;
 				blend = false;
@@ -83,6 +98,27 @@ public final class TrackLoopCache {
 		if (needA && needB && valid[B] && matches(B, kind, n, us0, dyF, dzF, dyR, dzR, liftF0, liftR0, lost, goneF, goneR)) {
 			share(A, B);
 			needA = false;
+		}
+		// A、B 均失效且相邻可见帧隔了多个 tick：用本帧真实减震一次摆板和求上段松紧。
+		// 两端相同仍让下面的 share 缓存静止形状，正常帧率保留 A/B 跨帧复用。
+		if (multiTick && moving && needA && needB) {
+			// 低帧率下相同的两端可能连续出现。第二次就填回 A/B，避免一直逐帧精确重建。
+			// 指纹仅决定是否值得求两个端点，绝不作为命中依据。碰撞也会按真实输入重建。
+			int pose = Double.hashCode(liftF0);
+			pose = 31 * pose + Double.hashCode(liftF1);
+			pose = 31 * pose + Double.hashCode(liftR0);
+			pose = 31 * pose + Double.hashCode(liftR1);
+			for (int i = 0; i < n; i++) {
+				pose = 31 * pose + Double.hashCode(us0[i]);
+				pose = 31 * pose + Double.hashCode(us1[i]);
+			}
+			if (!wasDeferred || pose != deferredPose) {
+				deferredPose = pose;
+				deferred = true;
+				exact = true;
+				blend = false;
+				return false;
+			}
 		}
 		if (needB) {
 			if (valid[A] && !needA && matches(A, kind, n, us1, dyF, dzF, dyR, dzR, liftF1, liftR1, lost, goneF, goneR)) share(B, A);
@@ -100,12 +136,13 @@ public final class TrackLoopCache {
 	public void setOpts(int o) {
 		if (o == opts) return;
 		opts = o;
+		deferred = false;
 		valid[A] = false;
 		valid[B] = false;
 		countCells = -1;
 	}
 
-	/** 本帧输入跳得太多（{@link #JUMP_PX}）：不用 A / B，调 {@link #solveExact}。 */
+	/** 本帧跳变大或跨多 tick 且双端点失效：不用 A / B，调 {@link #solveExact}。 */
 	public boolean exact() {
 		return exact;
 	}

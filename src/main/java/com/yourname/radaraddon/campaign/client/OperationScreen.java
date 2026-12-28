@@ -3,6 +3,8 @@ package com.yourname.radaraddon.campaign.client;
 import com.yourname.radaraddon.campaign.*;
 import com.yourname.radaraddon.client.worldmap.*;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.resources.ResourceLocation;
+import com.yourname.radaraddon.client.GuiShaderSafeMesh;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
@@ -275,32 +277,68 @@ public final class OperationScreen extends Screen {
         if(corps==CityCorps.BIONIC)return "仿生";
         return corps==CityCorps.MOTORIZED?"摩托化":corps==CityCorps.MECHANIZED?"近卫":"空降";
     }
+    private static final ResourceLocation MOTOR_PHOTO=photo("motorized");
+    private static final ResourceLocation MECH_PHOTO=photo("mechanized");
+    private static final ResourceLocation AIR_PHOTO=photo("air_assault");
+    private static final ResourceLocation BIONIC_PHOTO=photo("bionic");
+
+    private static ResourceLocation photo(String name){
+        return new ResourceLocation("radaraddon","textures/gui/corps/"+name+".png");
+    }
+
+    private static void corpsBackdrop(GuiGraphics g,CityCorps corps,int x,int y,int w,int h){
+        ResourceLocation image=switch(corps){
+            case MOTORIZED -> MOTOR_PHOTO;
+            case MECHANIZED -> MECH_PHOTO;
+            case AIR_ASSAULT -> AIR_PHOTO;
+            case BIONIC -> BIONIC_PHOTO;
+            default -> null;
+        };
+        if(image==null)return;
+        // 16:9 原片只裁长边，UV 关于画面中心对称。
+        float ratio=(9f*w)/(16f*h);
+        float u=Math.min(1f,ratio)*.5f,v=Math.min(1f,1f/ratio)*.5f;
+        GuiShaderSafeMesh.blit(g,image,x,y,w,h,.5f-u,.5f-v,.5f+u,.5f+v);
+    }
+
     private void defenseCard(GuiGraphics g,CityDefense pair){
-        int w=Math.min(224,rail-10),x=rail-w-4;
-        int lines=font.split(Component.literal(pair.first.description),w-16).size()
-                +font.split(Component.literal(pair.second.description),w-16).size();
+        int w=Math.min(248,rail-10),x=rail-w-4;
+        var firstLines=font.split(Component.literal(pair.first.description),w-16);
+        var secondLines=font.split(Component.literal(pair.second.description),w-16);
+        int lines=firstLines.size()+secondLines.size();
         boolean detail=height>=114+lines*11;
-        int h=104+(detail?lines*11:0),y=Math.max(4,Math.min(64,height-h-5));
+        int textHeight=detail?lines*11:0;
+        // Stay within the map even on short screens. Give spare height to the photos.
+        int extra=Math.max(0,Math.min(w*9/16-38-textHeight/2,(height-114-textHeight)/2));
+        int h=104+textHeight+2*extra,y=Math.max(4,Math.min(64,height-h-5));
         g.fill(x,y,x+w,y+h,0xfa101f22);
         g.fill(x,y,x+w,y+2,C_ACCENT);
         g.drawString(font,"联合守备军团",x+8,y+7,C_ACCENT,false);
         y+=20;
-        for(CityCorps corps:java.util.List.of(pair.first,pair.second)){
-            g.fill(x+7,y,x+w-7,y+1,0xff274341);
-            com.yourname.radaraddon.client.GuiShaderSafeMesh.blit(g,badge(corps),x+6,y+4,32,32,0,0,1,1);
-            g.drawString(font,corps.title,x+44,y+7,PAPER,false);
+        for(int i=0;i<2;i++){
+            CityCorps corps=i==0?pair.first:pair.second;
+            var description=i==0?firstLines:secondLines;
+            int body=y+38+extra,end=body+(detail?description.size()*11:0);
+            corpsBackdrop(g,corps,x+2,y,w-4,end-y+2);
+            g.fillGradient(x+2,y,x+w-2,y+30,0xe6061218,0xb0061218);
+            g.fillGradient(x+2,y+30,x+w-2,y+38,0xb0061218,0x12061218);
+            if(detail){
+                if(extra>0)g.fillGradient(x+2,body-Math.min(extra,22),x+w-2,body,0x12061218,0xc8061218);
+                g.fillGradient(x+2,body,x+w-2,end+2,0xc8061218,0xf0061218);
+            }
+            GuiShaderSafeMesh.blit(g,badge(corps),x+6,y+3,32,32,0,0,1,1);
+            g.drawString(font,corps.title,x+44,y+6,PAPER,true);
             String units=switch(corps){
                 case BIONIC -> "牧蜘者 5 + 灰雾行者 6 · S50";
                 case AIR_ASSAULT -> "5 人伞兵班 · IL-76 / JH17 / rseji";
                 case MOTORIZED -> "13 人班 · N-54 / IFV8 / 火炮";
                 default -> "6 人班 · N90M / Z90M";
             };
-            g.drawString(font,font.plainSubstrByWidth(units,w-49),x+44,y+21,C_AMBER,false);
-            y+=38;
-            if(detail)for(var line:font.split(Component.literal(corps.description),w-16)){
-                g.drawString(font,line,x+8,y,PAPER,false);y+=11;
+            g.drawString(font,font.plainSubstrByWidth(units,w-49),x+44,y+20,C_AMBER,true);
+            if(detail)for(var line:description){
+                g.drawString(font,line,x+8,body,PAPER,true);body+=11;
             }
-            y+=4;
+            y=end+4;
         }
     }
     private boolean inside(double x,double y){return x>=map.x&&x<map.x+map.w&&y>=map.y&&y<map.y+map.h;}

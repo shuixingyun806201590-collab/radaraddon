@@ -30,7 +30,7 @@ public final class EoTgpText {
     /** Magnification relative to the widest step, as players read it ("x5.7"). */
     public static String magnification(double fovDeg) {
         if (!(fovDeg > 0.0)) return "x-";
-        return String.format(Locale.ROOT, "x%.1f", EoCameraMath.POD_FOV[0] / fovDeg);
+        return String.format(Locale.ROOT, "x%.1f", EoCameraMath.screenGain(EoCameraMath.POD_FOV[0], fovDeg));
     }
 
     /** "R 640" below a kilometre, "R 2.43" (km) above, "R ----" when unknown. */

@@ -8,7 +8,35 @@ ref=subprocess.check_output(['git','show','a0abc28b6fcd:'+(wheel/'TrackChain.jav
 src="""package com.yourname.radaraddon.vehicle.wheel;
 import java.util.Arrays;
 class ShapeCheck {
- public static void main(String[] args){
+ // Renderer order: step once, place B, then use A only for interpolation.
+ static void checkEndpoints() throws ReflectiveOperationException {
+  var recent=TrackChain.class.getDeclaredField("recent");
+  var previous=TrackChain.class.getDeclaredField("previous");
+  recent.setAccessible(true); previous.setAccessible(true);
+  WheelKind kind=WheelKind.TRACK_HEAVY;
+  int n=10,count=TrackLoop.linkCount(kind,n,0,0,0,0);
+  double[] y=new double[count],z=y.clone(),r=y.clone();
+  double[] us=new double[n];boolean[] f=new boolean[n];
+  TrackChain chain=new TrackChain();
+  TrackLoop last=TrackLoop.of(kind,us,0,0,0,0);
+  Object anchor=null;
+  for(int t=0;t<16;t++){
+   double[] next=us.clone();next[3]+=.001;
+   TrackLoop cur=TrackLoop.of(kind,next,0,0,0,0);
+   double dist=t*.01;
+   chain.step(t*.05,dist,.2,0);
+   cur.links(dist,count,y,z,r);
+   chain.apply(cur,kind,next,0,0,0,0,0,0,f,0,dist,count,y,z,r);
+   if(t>0 && previous.get(chain)!=anchor) throw new AssertionError("overwrote previous B");
+   anchor=recent.get(chain);
+   last.links(dist,count,y,z,r);
+   chain.apply(last,kind,us,0,0,0,0,0,0,f,0,dist,count,y,z,r);
+   if(anchor==null || recent.get(chain)!=anchor) throw new AssertionError("A evicted current B");
+   last=cur;us=next;
+  }
+ }
+ public static void main(String[] args) throws ReflectiveOperationException {
+  checkEndpoints();
   int checks=0;
   for(WheelKind kind:WheelKind.values()) if(kind.isTrack()) for(int n=2;n<=14;n+=2){
    double[] us=new double[n];boolean[] f=new boolean[n];

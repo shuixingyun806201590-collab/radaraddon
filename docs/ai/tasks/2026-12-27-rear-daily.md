@@ -18,6 +18,13 @@ Codex · integrate-dispatch-20261227，像素图版接 953bcb618b8c。由 ground
 - tools/ai/campaign-tests 下 DispatchCombatChecks、FieldDispatchChecks、DispatchEditionChecks、DispatchLayoutChecks。检查归档、首次与回拨、发刊边界、签收隔离、NBT/网络往返、30 种文案、10 种排版与长字段。
 - 离线校样用实际排版源码，Java2D 替身绘字，非 Forge 实拍。TK-017 只在玩家退出后按池让路规则运行，夹具在 D:/CodexBuilds/dispatch-probe。模拟三条新闻不改真实存档。
 
+## 12 月 28 日图版实测
+
+- 功能提交 3c2e705ad917。44 张离线复印与 44 份最近邻配置逐项一致，18 张历史原片的摘要未变，04 和 05 换为注明出处的 AI 插图，新增 24 张档案照。reobfJar --offline 与 sealCores 成功，专项包 234F1178 为干净工作树构建。DispatchCombatChecks、FieldDispatchChecks 通过，DispatchEditionChecks 2337 项、DispatchLayoutChecks 3479 项通过。
+- TK-017 隔离 Forge、java_restart、dispatch44，服务端模拟十期与一期加急号外，战役暂停以固定数据。用 70687 为种子，按 11、3、8、10、7、6、4、1、9、2、5 依次翻页，再返回 11。前线来电、本日战况和十套版面可见，图注条均已移除。第 3 期为 04 S50，第 8 期为 05 N1000，第 11 期为 02 核爆，另含 22、32、38、40 新图。11 张 Screenshot.grab 原图均为 1920×1080，回执成功，测试池清理完成。
+- 按每版画框与屏幕变换回算原图。11 个图框内抽去边缘一像素共 1,407,044 个采样点，六色以外为零。第 4 期 x=1207 列恰落在源图第 77 格边界，74 点与一律取右侧的预测不同，均为等距的左邻。按最近邻含等距规则复核，无混色或错位。
+- 证据根目录 D:/CodexBuilds/dispatch-probe/pixel42。results/dispatch44 内有检查记录、存档快照与 11 张原图。Channel07-44/review.html 可离线切换图版和实机图，Channel07-44.zip 包含原稿、印前脚本、接触表、权利清单与逐图核验。统一合线另含 T6 仿生报道报头徽记，专项截图取自日报独立包。
+
 ## 上版实测与交接
 
 - 日报功能为 4d1c72e67a99 与 aac7dbd8b836，离线 reobfJar、sealCores 通过，独立联验包 A38D232F。封包内 20 图逐字节匹配，原片离线复印逐像素一致。DispatchCombatChecks、FieldDispatchChecks 通过，DispatchEditionChecks 1724 项、DispatchLayoutChecks 3602 项通过。共享主包交 rivers 合线，不能用这份专项包覆盖其它已登记工作。

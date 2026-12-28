@@ -81,6 +81,7 @@ public final class FlightPhotoOptics {
     }
 
     public static void stop() {
+        ground = null; rest = 0;
         FlightPhotoRecognition.clear();
         FlightPhotoBeam.clear();
         if (source.active()) {
@@ -232,7 +233,47 @@ public final class FlightPhotoOptics {
         lastReference = now;
     }
 
+    // Local world-space anchor. It never confirms a track, changes the laser or sends an aim command.
+    private static Vec3 ground;
+    private static BlockPos groundRack;
+    private static int rest;
+    public static Vec3 stabilized() {
+        return FlightPhotoView.highPower() && !CraftClient.photoSlewing() && !track.locked() && !track.pending()
+                ? ground : null;
+    }
+    private static void stabilize(Minecraft mc) {
+        if (!FlightPhotoView.highPower()) {
+            ground = null;
+            groundRack = null;
+            rest = 0;
+            return;
+        }
+        var entry = FlightPhotoWeapons.selected();
+        BlockPos rack = entry == null ? null : entry.rackPos();
+        Vec3 eye = CraftClient.photoPosition();
+        if (FlightPhotoView.blend() < .98 || CraftClient.photoSlewing()
+                || track.locked() || track.pending() || mc.level == null || mc.player == null || eye == null
+                || !java.util.Objects.equals(groundRack, rack)) {
+            ground = null;
+            groundRack = rack;
+            rest = 0;
+            return;
+        }
+        if (ground != null) {
+            double d = eye.distanceToSqr(ground);
+            if (d > 4 && d < 4096 * 4096) return;
+            ground = null;
+            rest = 0;
+        }
+        if (++rest < 3) return;
+        rest = 0;
+        Vec3 end = eye.add(Vec3.directionFromRotation(CraftClient.photoPitch(), CraftClient.photoYaw()).scale(4096));
+        var ray = com.yourname.radaraddon.vs2.WorldShipRayClip.clipWorld(mc.level, eye, end);
+        if (!ray.miss() && ray.location().distanceToSqr(eye) > 4) ground = ray.location();
+    }
+
     static void tick(Minecraft mc) {
+        stabilize(mc);
         if (searching > 0) searching--;
         if (!source.active() && !watchForRack) return;
         boolean focused = mc.screen == null && mc.isWindowActive();

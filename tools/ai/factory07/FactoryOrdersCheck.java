@@ -122,10 +122,10 @@ public final class FactoryOrdersCheck {
                 && held.order.getInt("duration") == held.ticksLeft && held.batchQty == 16, "frozen receiver and amount");
     }
 
-    private static void retry() throws Exception {
+    private static void retry(String recipe, String expectedKey) throws Exception {
         var original = FactoryLink.backend();
         var data = new WorldTechSavedData();
-        var line = begin(data.linesOf(OWNER), "unit_rseji_agm", 2);
+        var line = begin(data.linesOf(OWNER), recipe, 2);
         UUID ticket = UUID.randomUUID();
         line.order.putUUID("ticket", ticket);
         line.order.putString("base", "base.windward");
@@ -135,7 +135,7 @@ public final class FactoryOrdersCheck {
         int[] calls = {0}, total = {0};
         var mock = new FactoryLink.Backend() {
             public String credit(MinecraftServer server, UUID owner, String base, String product, int count, UUID id) {
-                check(OWNER.equals(owner) && "base.windward".equals(base) && "rseji-AGM".equals(product)
+                check(OWNER.equals(owner) && "base.windward".equals(base) && expectedKey.equals(product)
                         && count == 2 && ticket.equals(id), "credit identity");
                 if (++calls[0] == 1) return "full";
                 if (credited.add(id)) total[0] += count;
@@ -171,10 +171,16 @@ public final class FactoryOrdersCheck {
     }
 
     public static void main(String[] args) throws Exception {
+        check(FactoryOrders.fitting(64,64,64,63)==1,"one free in an existing stack");
+        check(FactoryOrders.fitting(64,1,64,0)==1,"unstackable");
+        check(FactoryOrders.fitting(5,64,64,64)==0,"full inventory");
+        check(FactoryOrders.fitting(8,64,16,14)==2,"container limit");
         legacy();
         pools();
         frozenPort();
-        retry();
+        retry("unit_rseji_agm","rseji-AGM");
+        retry("unit_rseji_tv","rseji-tv");
+        retry("unit_rseji_kh38","rseji-kh38");
         System.out.println("PASS production timers, pools, old NBT, frozen receiver, retry and mock ticket replay");
     }
 }

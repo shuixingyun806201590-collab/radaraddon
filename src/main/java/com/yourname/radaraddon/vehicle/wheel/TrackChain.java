@@ -76,6 +76,7 @@ public final class TrackChain {
 	 * @param pitchSin  车头方向的抬头正弦（车头朝上坡为正；不在船上 = 0）
 	 */
 	public void step(double time, double distance, double hullSpeed, double pitchSin) {
+		placedCurrent = false;
 		if (!Double.isFinite(time) || !Double.isFinite(distance)) return;
 		boolean hasHull = Double.isFinite(hullSpeed);
 		if (Double.isNaN(lastT) || time < lastT || time - lastT > MAX_GAP) {
@@ -174,6 +175,7 @@ public final class TrackChain {
 
 	// The renderer alternates previous/current immutable loops. Never key live arrays by identity.
 	private Shape recent, previous;
+	private boolean placedCurrent;
 	private static final class Shape {
 		TrackLoop loop;
 		WheelKind kind;
@@ -236,8 +238,14 @@ public final class TrackChain {
 				if (shape==null) shape=new Shape();
 				shape.rebuild(loop,kind,us,dyF,dzF,dyR,dzR,liftF,liftR,fender,drop,count,fenderY,half,top,step);
 			}
-			if (owner!=null) { owner.previous=owner.recent; owner.recent=shape; }
+			if (owner!=null) {
+				// After step(), B is drawn first and A is only an interpolation input.
+				// Keep B first so next tick's B replaces the old A, not the reusable B.
+				if (owner.placedCurrent) owner.previous=shape;
+				else { owner.previous=owner.recent; owner.recent=shape; }
+			}
 		}
+		if (owner!=null) owner.placedCurrent=true;
 		double[][] wh=shape.wh;
 		double[][] run=run(shape,sag,amp,phase);
 		double ref = loop.ref(-8.0 * (n - 1));

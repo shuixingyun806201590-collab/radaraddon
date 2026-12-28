@@ -35,7 +35,7 @@ public final class FrontReserve {
 
     // Rebuild in the same pass that transfers ownership to/from FrontPlatoon.
     void advance(CampaignFronts fronts,List<FrontEdge> edges,Map<FrontSector,FrontParty[]> active,
-                 Map<Long,FrontRoster> rosters,long now){
+                 Map<Long,FrontRoster> rosters,Map<Long,FrontPressure> pressure,long now){
         clear();
         time=now;
         if(rosters.isEmpty())return;
@@ -48,16 +48,21 @@ public final class FrontReserve {
                 if(sector==null || sector.to()<=k)break;
                 k=sector.to();
                 if(active.containsKey(sector))continue;
-                section(sector,rosters);
+                var p=pressure.get(edge.seed());
+                section(sector,rosters,p==null?0:p.morale());
             }
         }
     }
     void section(FrontSector sector,Map<Long,FrontRoster> rosters){
+        section(sector,rosters,0);
+    }
+    private void section(FrontSector sector,Map<Long,FrontRoster> rosters,int morale){
         var edge=sector.edge();
         int strip=Math.floorDiv(sector.from(),32);
         var home=rosters.get(edge.key(strip,edge.home(),71));
         var away=rosters.get(edge.key(strip,-edge.home(),71));
         if(home==null || away==null || !home.watch.changed() && !away.watch.changed())return;
+        home.morale(morale);
         replenish(home,sector,edge.home());replenish(away,sector,-edge.home());
         dormant.put(sector,new FrontRoster[]{home,away});
     }

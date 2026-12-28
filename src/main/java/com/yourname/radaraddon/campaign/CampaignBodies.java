@@ -190,6 +190,7 @@ public final class CampaignBodies {
         return target>0&&permits(l,id,target)?target:0;
     }
     public static boolean permits(ServerLevel l,long ship,long target){
+        if((CampaignFarShells.realFlags(l,ship)&1)!=0)return false;
         CampaignUnit u=CampaignRuntime.unit(l,ship);if(u==null)return true;
         CampaignSavedData d=CampaignSavedData.get(l);
         if(!(u.alive()&&u.live()&&!d.paused&&u.fuel>0))return false;
@@ -212,6 +213,7 @@ public final class CampaignBodies {
     /** Null means an unrelated native AI; empty means a campaign AI must withhold fire. */
     public static java.util.List<Object> nativeTargets(ServerLevel l,long id,boolean players){
         if(l==null||!member(l,id))return null;
+        if((CampaignFarShells.realFlags(l,id)&1)!=0)return java.util.List.of();
         long target=focus(l,id);Object ship=VsPhysics.shipById(l,target);
         // Players list: only the focus player while they are aboard the focus vehicle (TAOV AIs that pick targets by player); never a person on foot.
         // A helicopter on a person: that player is its only target (TAOV's own gun aims at players); no ships.
@@ -317,11 +319,16 @@ public final class CampaignBodies {
             }
             if(u.live()){
                 if(VsPhysics.shipById(l,u.shipId)==null){if(missing(l,d,u))live--;continue;}
-                u.missingSince=-1;if(!u.shell&&!CampaignFlightRuntime.guarded(l,u))lease(l,u); // a shell holds no world-chunk lease
+                if(u.kind==CampaignKind.SHIP&&!CampaignFarShells.resume(l,u,0))continue;
+                u.missingSince=-1;if(u.kind!=CampaignKind.SHIP&&!u.shell&&!CampaignFlightRuntime.guarded(l,u))lease(l,u); // a shell holds no world-chunk lease
                 double distance=CampaignRuntime.near(l,u.pos);
                 // Flying home out past `materialize`: no player will meet it, so it gives its physics slot back now (10-23: six live aircraft going
                 // home to a node 3300 blocks out sat inside dropRange 4100 for good, "实体上限 6/6", and nothing new became real near the player).
                 if(u.task.equals("RETURN")&&!u.shell&&distance>d.config.get("materialize")&&d.clock-u.lastHit>=QUIET_TICKS&&!CampaignCombat.engagedNear(l,u.pos,256)){if(virtualize(l,d,u))live--;continue;}
+                if(u.kind==CampaignKind.SHIP){
+                    if(distance>=280&&virtualize(l,d,u))live--;
+                    continue;
+                }
                 if(distance>CampaignShell.dropRange(d,u.kind)){if(u.farSince<0)u.farSince=d.clock;boolean wasShell=u.shell;
                     // Why it is still real goes in its diagnostic (/campaign debug shows it in brackets): 10-24 five hulls 16 km out held every slot, none marked.
                     // Out past twice dropRange for FAR_FORCE: nobody can see it, so a stale hit or a round index entry no longer pins it (10-24: five hulls 16-19 km out).
@@ -339,7 +346,7 @@ public final class CampaignBodies {
             // Fighters and bombers only become real once committed (engaging/reinforcing/raiding): a patrol passing a player stays virtual (caps, user 10-19).
             // Aircraft never pop up inside SPAWN_MIN_AIR of a player (in-face spawns); the virtual mover holds them out on the standoff ring meanwhile.
             double gap=CampaignRuntime.near(l,u.pos);
-            if((!AirRoute.taxi(u)||d.clock>=u.air.departure&&AirRoute.runwayFree(d,u))&&d.clock>=u.spawnRetryAt&&gap<=CampaignShell.spawnRange(d,u.kind)&&(u.kind==CampaignKind.SHIP||gap>=CampaignRuntime.SPAWN_MIN_AIR||AirRoute.nearRunway(d,u,gap)||repooled(d,u))&&(!CampaignRuntime.capped(u.kind)||CampaignRuntime.committed(u)||u.task.equals("SUPPLY")))candidates.add(u); // the stronghold transport is not "committed" but must become real (10-23: it waited on the 0.9 km ring for good)
+            if((!AirRoute.taxi(u)||d.clock>=u.air.departure&&AirRoute.runwayFree(d,u))&&d.clock>=u.spawnRetryAt&&gap<=(u.kind==CampaignKind.SHIP?220:CampaignShell.spawnRange(d,u.kind))&&(u.kind==CampaignKind.SHIP||gap>=CampaignRuntime.SPAWN_MIN_AIR||AirRoute.nearRunway(d,u,gap)||repooled(d,u))&&(!CampaignRuntime.capped(u.kind)||CampaignRuntime.committed(u)||u.task.equals("SUPPLY")))candidates.add(u); // the stronghold transport is not "committed" but must become real (10-23: it waited on the 0.9 km ring for good)
         }
         // At most fighter_cap real fighters+helicopters / bomber_cap real bombers at once: a committed one replaces a live one that has left the fight
         // (patrol/return), else waits virtual on the standoff ring.
@@ -612,7 +619,7 @@ public final class CampaignBodies {
     /** Fixed-wing aircraft use a prepared layout when supported; strategic damage stays on the unit. */
     private static boolean materialize(ServerLevel l,CampaignSavedData d,CampaignUnit u,boolean mate){
         CampaignCitySiege.beforeSpawn(l,u); // a town's siege jet/bomber: out of town and at cruise height first, and its spawn point logged (user 11-06)
-        lease(l,u);
+        if(u.kind!=CampaignKind.SHIP)lease(l,u);
         // Missing chunks queue; a lease never grants invulnerability.
         // The whole leased square, not just the centre: TAOV/VS touch the chunks around the new hull at once, and one still loading
         // was then loaded on the server thread (hitch 10-23: CampaignRuntime.tick 1111 ms waiting in beforeAwaitChunk).
@@ -691,6 +698,10 @@ public final class CampaignBodies {
         com.yourname.radaraddon.deadlystrike.DsAirPilotClaim.retire(u.shipId);
         u.flightRuntime=null;
         u.pilotReturnFirst=u.pilotReturnLast=-1;
+        if(u.kind==CampaignKind.SHIP&&!CampaignFarShells.bind(l,u,0)){
+            u.representation="MATERIALIZING";u.diagnostic="awaiting_damage_cells";d.setDirty();
+            return false;
+        }
         u.representation="LIVE";u.generation++;u.farSince=-1;u.missingSince=-1;u.diagnostic="";d.setDirty();
         com.yourname.radaraddon.ai.AiFarKeep.keepCampaign(l,ship,u.shipId); // PERF-PHYS: long TAOV expire range before TAOV's first range check
         int blocks=countHull(l,ship);if(blocks>100)u.hullBlocks=blocks; // the block-damage channel's hull size (it stayed at its default 100)
@@ -721,6 +732,7 @@ public final class CampaignBodies {
             // Another campaign hull touching it does not pin it (10-23: returning aircraft parked together at their node all refused teardown).
             for(Object other:com.yourname.radaraddon.destruction.WeaponDestructionService.shipCandidates(l,box.inflate(8)))if(VsPhysics.shipId(other)!=u.shipId&&!member(l,VsPhysics.shipId(other))){var bounds=VsPhysics.worldBounds(other);if(bounds!=null&&bounds.intersects(box.inflate(8))){u.diagnostic="nearby_ship_contact";return false;}}
         }
+        if(u.kind==CampaignKind.SHIP&&!CampaignFarShells.capture(l,u,0))return false;
         // No hull snapshot and no forced save: the marker plus schedule() reconciliation cover an interrupted teardown.
         CampaignAiPilots.release(l,u.shipId,ship,"战役虚化"); // CZ-1: hand the stick back before the hull goes
         u.representation="DEMATERIALIZING";d.setDirty();

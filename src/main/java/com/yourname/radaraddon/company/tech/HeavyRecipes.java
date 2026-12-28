@@ -32,7 +32,9 @@ public final class HeavyRecipes {
         unit("rseji-rk", "武装直升机 · 火箭", ARMOR, true, 44, 26, 300);
         unit("rseji-AGM", "武装直升机 · 反装甲", AIR, true, 44, 26, 300);
         unit("rseji-aa", "武装直升机 · 防空", AIR, true, 44, 26, 300);
-        unit("rseji-tv", "武装直升机 · 电视制导", AIR, true, 44, 26, 300);
+        // One rseji hull, two different primary loadouts. Never repurpose a saved Spike order.
+        unit("rseji-tv", "武装直升机 · 长钉电视制导", AIR, true, 44, 26, 300);
+        unit("rseji-kh38", "武装直升机 · KH-38MT", AIR, true, 44, 26, 300);
         unit("attack", "对地攻击机", AIR, true, 56, 36, 360);
         unit("fighter", "重型战斗机", AIR, true, 56, 36, 360);
         unit("il76", "IL-76 大型运输机", AIR, true, 56, 36, 360);

@@ -18,6 +18,7 @@ import org.lwjgl.glfw.GLFW;
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE, value = Dist.CLIENT)
 public final class EoKeyLatch {
     private static final Set<KeyMapping> PRESSED = new HashSet<>();
+    private static KeyMapping[] bindings, conflicts;
     private EoKeyLatch() {}
 
     /** START precedes vanilla key handling. Drain only competing clicks for this view's actual bindings. */
@@ -32,15 +33,18 @@ public final class EoKeyLatch {
         if (!eo.isUnbound() && eo.getKey().equals(chute.getKey())) drain(chute);
         if (!eo.isUnbound() && eo.getKey().equals(mc.options.keyChat.getKey())) drain(mc.options.keyChat);
         if (!FlightPhotoOptics.active()) return;
-        for (KeyMapping other : mc.options.keyMappings) {
-            if (other.isUnbound() || !FlightPhotoOptics.ownsBinding(other)) continue;
-            if (other == mc.options.keySwapOffhand || other == mc.options.keyAdvancements
+        // Cache mapping references only. Live Key values still follow user remaps immediately.
+        if (bindings != mc.options.keyMappings) {
+            bindings = mc.options.keyMappings;
+            conflicts = java.util.Arrays.stream(bindings).filter(other -> other == mc.options.keySwapOffhand || other == mc.options.keyAdvancements
                     || other == com.yourname.radaraddon.client.KeyBindings.HUD_RADAR_MODE
                     || other == com.yourname.radaraddon.client.KeyBindings.HEADTRACK_LOCK
                     || other == com.yourname.radaraddon.client.KeyBindings.HUD_CUE_LOCK
                     || "key.curios.open.desc".equals(other.getName())
-                    || "key.controlcraft.open_control_chair_bindings".equals(other.getName())) drain(other);
+                    || "key.controlcraft.open_control_chair_bindings".equals(other.getName())).toArray(KeyMapping[]::new);
         }
+        for (KeyMapping other : conflicts)
+            if (!other.isUnbound() && FlightPhotoOptics.ownsBinding(other)) drain(other);
     }
 
     private static void drain(KeyMapping mapping) {

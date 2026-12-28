@@ -123,6 +123,10 @@ public final class FactoryOrders {
         line.order.putInt("amount",Math.max(1,per)*line.outputReady);
     }
 
+    static int fitting(int requested,int stackLimit,int slotLimit,int occupied) {
+        return Math.max(0,Math.min(requested,Math.min(stackLimit,slotLimit)-occupied));
+    }
+
     // Null recipient means delivery to the original terminal. Never spill or discard the remainder.
     private static int deliver(MinecraftServer server,UUID owner,LineState line,ServerPlayer recipient) {
         var job=line.order;
@@ -142,8 +146,13 @@ public final class FactoryOrders {
                 int slot=inv.getSlotWithRemainingSpace(stack);
                 if(slot<0) slot=inv.getFreeSlot();
                 if(slot<0) break;
+                int before=inv.getItem(slot).getCount();
+                n=fitting(n,stack.getMaxStackSize(),inv.getMaxStackSize(),before);
+                if(n==0) break;
+                stack.setCount(n);
                 inv.add(slot,stack);
-                rest=stack.getCount();
+                // Charge only the observed slot delta. Creative insertion may clear its argument.
+                rest=n-Math.min(n,Math.max(0,inv.getItem(slot).getCount()-before));
             }
             if(rest>=n) break;
             left-=n-rest;
@@ -211,6 +220,7 @@ public final class FactoryOrders {
             j.putString("label",line.order.getString("label"));
             j.putString("hold",line.order.getString("hold"));
             j.putBoolean("base",line.order.contains("base"));
+            j.putString("destination",line.order.getString("base"));
             j.putBoolean("auto",line.order.contains("port"));
             j.putInt("ticks",line.ticksLeft);
             j.putInt("duration",line.order.getInt("duration"));

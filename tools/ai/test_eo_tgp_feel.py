@@ -26,15 +26,15 @@ public class TgpFeelTest {
  static void near(double a,double b,double e,String m){check(Math.abs(a-b)<=e,m+": "+a+" vs "+b);}
  public static void main(String[] a){
   // Fixed optics, inside the server's 0.05..1 zoom clamp, independent of the player's FOV.
-  double[] expect={40,20,10,5,3.5};
+  double[] expect={1,2,4,6,10};
   check(EoCameraMath.POD_FOV.length==expect.length,"fov step count");
   for(int i=0;i<expect.length;i++){
-   near(EoCameraMath.POD_FOV[i],expect[i],1e-12,"fov step "+i);
+   near(EoCameraMath.screenGain(40,EoCameraMath.POD_FOV[i]),expect[i],1e-12,"fov step "+i);
    double mul=EoCameraMath.fovMulOfLevel(i);
-   near(mul*EoCameraMath.REF_FOV,expect[i],1e-9,"level fov "+i);
+   near(mul*EoCameraMath.REF_FOV,EoCameraMath.POD_FOV[i],1e-9,"level fov "+i);
    check(mul>=0.05-1e-9&&mul<=1.0,"server clamp "+i);
    check(EoCameraMath.levelOfFovMul(mul)==i,"round trip "+i);
-   if(i>0)check(expect[i]<expect[i-1],"wide to narrow");
+   if(i>0)check(EoCameraMath.POD_FOV[i]<EoCameraMath.POD_FOV[i-1],"wide to narrow");
   }
   check(EoCameraMath.levelOfFovMul(0.28)==1,"old default 0.28 is the 20 degree step");
   check(EoCameraMath.levelOfFovMul(1.0)==0,"old 1x maps to widest");
@@ -79,7 +79,7 @@ public class TgpFeelTest {
    &&EoTgpText.track("LOST",false).equals("LOST")&&EoTgpText.track("SEARCHING",false).equals("SRCH")&&EoTgpText.track(null,false).equals("----"),"states");
   check(EoTgpText.channel(false,true).equals("TV")&&EoTgpText.channel(true,false).equals("IR WHT")&&EoTgpText.channel(true,true).equals("IR BHT"),"channel");
   check(EoTgpText.range(640.4).equals("R 640")&&EoTgpText.range(2431).equals("R 2.43K")&&EoTgpText.range(Double.NaN).equals("R ----"),"range");
-  check(EoTgpText.magnification(40).equals("x1.0")&&EoTgpText.magnification(3.5).equals("x11.4"),"magnification");
+  check(EoTgpText.magnification(40).equals("x1.0")&&EoTgpText.magnification(EoCameraMath.POD_FOV[4]).equals("x10.0"),"magnification");
   check(EoTgpText.fov(2,10).startsWith("NAR 10.0"),"fov label");
   for(long t=0;t<2_000_000_000L;t+=7_000_000L){double s=EoTgpText.acquireScale(t);check(s>=1.0-1e-9&&s<=1.6+1e-9,"acquire scale");}
   check(EoTgpText.blink(0,2)&&!EoTgpText.blink(260_000_000L,2),"blink phase");
@@ -128,7 +128,7 @@ def main():
         subprocess.run([tool('javac'), '-encoding', 'UTF-8', '-d', str(work / 'out'), *sources], check=True)
         subprocess.run([tool('java'), '-cp', str(work / 'out'), 'com.yourname.radaraddon.client.eo.TgpFeelTest'], check=True)
     math = (EO / 'EoCameraMath.java').read_text(encoding='utf-8')
-    broken = math.replace('{40.0, 20.0, 10.0, 5.0, 3.5}', '{40.0, 20.0, 10.0, 7.0, 3.5}')
+    broken = math.replace('{1, 2, 4, 6, 10}', '{1, 2, 4, 7, 10}')
     with tempfile.TemporaryDirectory(prefix='eo-feel-demo-') as t:
         work = Path(t)
         test = work / 'TgpFeelTest.java'
@@ -140,8 +140,8 @@ def main():
         subprocess.run([tool('javac'), '-encoding', 'UTF-8', '-d', str(work / 'out'), *sources], check=True)
         run = subprocess.run([tool('java'), '-cp', str(work / 'out'), 'com.yourname.radaraddon.client.eo.TgpFeelTest'], capture_output=True, text=True)
         if run.returncode == 0:
-            raise SystemExit('demo unexpectedly passed: fov 5 to 7')
-        print('demo: fov 5 becomes 7')
+            raise SystemExit('demo unexpectedly passed: zoom 6 to 7')
+        print('demo: zoom 6 becomes 7')
         print((run.stderr or run.stdout)[-800:])
 
 if __name__ == '__main__':

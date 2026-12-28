@@ -9,7 +9,7 @@ public final class MissileTrailStyle {
  private MissileTrailStyle(){}
  public static double clamp(double v){return Math.max(0,Math.min(1,v));}
  public static double smooth(double v){v=clamp(v);return v*v*(3-2*v);}
- public static float fade(double age){return (float)(1-smooth((age-1200)/200));}
+ public static float fade(double age){return (float)(1-smooth((age-MissileFarTrailTrack.HOLD)/MissileFarTrailTrack.FADE));}
  public static double width(double age,double distance){
   double growth=Math.sqrt(Math.max(0,age))*.15;
   return (.18+2.15*(1-Math.exp(-growth/2.15)))*(Math.min(1.9,1+distance/1500)+Math.max(0,(distance-WIDE_FROM)/1500));
@@ -20,13 +20,15 @@ public final class MissileTrailStyle {
  }
  public static float range(double distance){return (float)smooth((VIEW-distance)/150);}
  public static float ribbonAlpha(double age,double distance){
-  // Dissipation reduces density before the final fade; retain a thin readable distant trail.
-  return fade(age)*(float)(.14+.06*Math.exp(-Math.max(0,age)/160)+.055*smooth((distance-150)/650))*range(distance);
+  // Warm, dense jet softens into a translucent cool wake.
+  return fade(age)*(float)(.25+.36*Math.exp(-Math.max(0,age)/19)+.055*smooth((distance-150)/650))*range(distance);
  }
  public static int billows(double length,double width,double distance){
   if(!Double.isFinite(length)||!Double.isFinite(width)||length<=0||width<=0||distance>=VIEW)return 0;
-  return Math.max(1,Math.min(8,(int)Math.ceil(length/Math.max(.7,width*1.5))));
+  return Math.max(1,Math.min(8,(int)Math.ceil(length/Math.max(1.75+distance*.012,width*2.25))));
  }
+ // Ease towards cool grey as the jet mixes with the surrounding air.
+ static float cooling(double age){return (float)smooth((age-2)/46);}
  // Estimate projected length from the midpoint ray. Long trails viewed down
  // the axis would otherwise draw eight overlapping sprites on the same pixels.
  static int detailCount(MissileTrailSegment segment,int pressure){
@@ -39,7 +41,7 @@ public final class MissileTrailStyle {
   double x=a.y*b.z-a.z*b.y,y=a.z*b.x-a.x*b.z,z=a.x*b.y-a.y*b.x;
   double projected=Math.sqrt((x*x+y*y+z*z)/d2);
   int visible=Math.min(full,billows(projected,width,Math.sqrt(d2)));
-  // Always leave the ribbon, at least one billow and the newly deposited plume.
+  // Always leave the ribbon, at least one textured section and the newly deposited plume.
   if(pressure>0&&segment.ageA()>12)visible=Math.min(visible,pressure>=2?2:4);
   return Math.max(1,visible);
  }

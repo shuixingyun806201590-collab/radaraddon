@@ -21,7 +21,7 @@ import net.minecraftforge.fml.common.Mod;
 /** Bounded explicit test director. No natural spawn and no scanning of terrain outside prepared chunks. */
 @Mod.EventBusSubscriber(modid="radaraddon")
 public final class CampaignConvoys {
-    static final double NEAR=3500,FAR=4500;
+    static final double NEAR=220,FAR=280;
     static final long QUIET=5*60*20;
     private CampaignConvoys(){}
     @SubscribeEvent public static void register(RegisterCommandsEvent e){
@@ -46,7 +46,7 @@ public final class CampaignConvoys {
             u.blueprint="radaraddon:truck";u.task="CONVOY";u.ammo=0;u.decoys=0;u.radiating=false;
             c.vehicles.add(new CampaignConvoyVehicle(u,sample));
         }
-        data.convoys.add(c);for(var v:c.vehicles)focus(l,c,v);data.setDirty();d.setDirty();Vec3 at=c.point(start);
+        data.convoys.add(c);for(var v:c.vehicles)if(distance(l,v.unit.pos)<=NEAR)focus(l,c,v);data.setDirty();d.setDirty();Vec3 at=c.point(start);
         source.sendSuccess(()->Component.literal("已建立3辆卡车的公路车队，地图已标注："+Math.round(at.x)+", "+Math.round(at.z)+"。靠近后自动准备公路并实体化；/campaign convoy status 查看状态。"),false);return 1;
     }
     // Prefer a continuous finished window even when the far end of the road is unfinished.
@@ -108,7 +108,7 @@ public final class CampaignConvoys {
     }
     static boolean owned(Object ship,CampaignConvoyVehicle v){return ship instanceof org.valkyrienskies.core.api.ships.ServerShip s&&("ai_convoy_"+v.unit.id).equals(s.getSlug());}
     public static boolean owns(CampaignUnit u){return u!=null&&u.kind==CampaignKind.TRUCK;}
-    static double distance(ServerLevel l,Vec3 pos){double best=Double.POSITIVE_INFINITY;for(ServerPlayer p:l.players())if(!p.isSpectator())best=Math.min(best,CampaignIntel.playerPos(p).distanceTo(pos));return best;}
+    static double distance(ServerLevel l,Vec3 pos){double best=Double.POSITIVE_INFINITY;for(ServerPlayer p:l.players())if(p.isAlive()&&!p.isSpectator()&&!(p instanceof net.minecraftforge.common.util.FakePlayer))best=Math.min(best,CampaignIntel.playerPos(p).distanceTo(pos));return best;}
     static void stop(ServerLevel l,CampaignConvoyVehicle v){GroundNavGoto.stop(v.unit.shipId);GroundPilots.post(v.unit.shipId,GroundDriveIntent.STOP,l.getGameTime());v.goal=-1;v.progress.reset();}
     static int priorityEdge(ServerLevel l,int zone){
         for(var c:CampaignConvoyData.get(l).convoys)if(c.zone==zone&&c.alive()>0)return c.edge;
@@ -185,18 +185,32 @@ public final class CampaignConvoys {
                 double near=distance(l,u.pos);contact|=near<=FAR||CampaignCombat.engagedNear(l,u.pos,1500);
                 if(v.build!=null){
                     long building=GroundTankSpawner.shipId(v.build);if(building>0){u.shipId=building;u.gvBuild=building;}
-                    if(!GroundTankSpawner.done(v.build)){CampaignConstruction.prepareBounds(l,u.id,(int)u.pos.x-24,(int)u.pos.z-24,(int)u.pos.x+24,(int)u.pos.z+24);c.status="TAOV造车中";continue;}
+                    if(!GroundTankSpawner.done(v.build)){c.status="TAOV造车中";continue;}
                     if(!GroundTankSpawner.ok(v.build)){
                         u.diagnostic=GroundTankSpawner.result(v.build);CampaignConstruction.release(l,u.id);remove(l,v);v.build=null;v.phase="VIRTUAL";v.retryAt=d.clock+200;continue;
                     }
-                    u.shipId=GroundTankSpawner.shipId(v.build);v.anchor=GroundTankSpawner.telYard(v.build).asLong();v.build=null;u.gvBuild=0;
+                    u.shipId=GroundTankSpawner.shipId(v.build);v.anchor=GroundTankSpawner.telYard(v.build).asLong();
                     Object hull=VsPhysics.shipById(l,u.shipId);
+                    if(hull==null||TaovAiBridge.pooled(u.shipId)){c.status="等待原车体就绪";continue;}
                     if(hull instanceof org.valkyrienskies.core.api.ships.ServerShip vs)vs.setSlug("ai_convoy_"+u.id);
-                    if(hull==null||!CampaignConvoyHull.restore(l,hull,BlockPos.of(v.anchor),v.hull)){
-                        u.diagnostic="损伤恢复失败，保留快照并暂停";v.phase="BLOCKED";if(hull!=null)VsPhysics.setStatic(hull,true);continue;
+                    v.build=null;u.gvBuild=0;v.phase="RESTORING";data.setDirty();
+                }
+                if(v.phase.equals("RESTORING")||v.phase.equals("BINDING")){
+                    Object hull=VsPhysics.shipById(l,u.shipId);
+                    if(!owned(hull,v)||TaovAiBridge.pooled(u.shipId)){c.status="等待原车体恢复";continue;}
+                    if(v.phase.equals("RESTORING")){
+                        if(!v.hull.isEmpty()&&(v.hull.getInt("schema")!=1||v.hull.getList("cells",10).size()!=432)){
+                            u.diagnostic="损伤快照格式异常，保留原车";v.phase="BLOCKED";VsPhysics.setStatic(hull,true);data.setDirty();continue;
+                        }
+                        if(!CampaignConvoyHull.restore(l,hull,BlockPos.of(v.anchor),v.hull)){
+                            c.status="等待船坞快照区块";continue;
+                        }
+                        // Persist the seam between applying a full snapshot and subtracting subsequent losses.
+                        v.phase="BINDING";data.setDirty();
                     }
-                    if(hull instanceof org.valkyrienskies.core.api.ships.ServerShip vs)vs.setSlug("ai_convoy_"+u.id);
+                    if(!CampaignFarShells.bind(l,u,v.anchor)){c.status="等待损伤格就绪";continue;}
                     v.phase="LIVE";u.representation="LIVE";u.hullBlocks=CampaignBodies.countHull(l,hull);v.restored=true;
+                    data.setDirty();
                     CampaignConstruction.release(l,u.id);GroundPilots.setModel(u.shipId,GroundModel.TRUCK);
                 }
                 if(v.phase.equals("BUILDING")&&v.build==null&&u.gvBuild>0){v.phase="BLOCKED";u.diagnostic="造车中途重启，保留原车待核对";Object partial=VsPhysics.shipById(l,u.shipId);if(owned(partial,v))VsPhysics.setStatic(partial,true);}
@@ -208,18 +222,21 @@ public final class CampaignConvoys {
                         // Never turn an unknown missing hull into a repaired template. May simply be waiting for VS after load.
                         v.progress.reset();u.diagnostic="等待原车体恢复；不会生成替身";c.status=u.diagnostic;continue;
                     }
+                    if(!CampaignFarShells.resume(l,u,v.anchor)){c.status="等待原车损伤复核";continue;}
                     if(!v.phase.equals("LIVE")){v.phase="LIVE";u.representation="LIVE";}
                     AiFarKeep.keepCampaign(l,ship,u.shipId);Vec3 p=VsPhysics.worldPos(ship);if(p!=null&&CampaignIntel.inWorld(p))u.pos=p;
                     u.vel=VsPhysics.linearVelocity(ship);u.rotation=VsPhysics.rotation(ship);
                     int best=v.sample;double dist=Double.POSITIVE_INFINITY;
                     for(int i=Math.max(0,v.sample-32);i<Math.min(c.x.length,v.sample+65);i++){double ds=c.point(i).distanceToSqr(u.pos);if(ds<dist){dist=ds;best=i;}}
-                    v.sample=best;focus(l,c,v);
+                    v.sample=best;if(near<FAR)focus(l,c,v);
                     v.quietSince=CampaignConvoyRules.quietSince(d.clock,v.quietSince,distance(l,u.pos),CampaignCombat.engagedNear(l,u.pos,1500));
-                    if(CampaignConvoyRules.maySleep(d.clock,v.quietSince,u.lastHit)&&!nativeRounds(l,u.pos)){
+                    if(near>=FAR&&!nativeRounds(l,u.pos)&&!com.yourname.radaraddon.blueprint.BlueprintIO.hasPlayerOnShip(l,ship)){
+                        if(!CampaignFarShells.capture(l,u,v.anchor))continue;
                         stop(l,v);CompoundTag snapshot=CampaignConvoyHull.capture(l,ship,BlockPos.of(v.anchor));
                         if(snapshot!=null){v.hull=snapshot;v.phase="SLEEPING";data.setDirty();if(remove(l,v)){v.phase="VIRTUAL";u.representation="VIRTUAL";u.vel=Vec3.ZERO;v.quietSince=-1;}continue;}
                         u.diagnostic="等待船坞区块完成损伤保存";
                     }
+                    if((CampaignFarShells.flags(l,u)&2)!=0){stop(l,v);continue;}
                     // A heavy car enters final approach at ~21 m. Renew its target before reaching that range.
                     int goal=Math.min(c.x.length-1,v.sample+56);
                     if(!roadReady(l,c,v.sample-8,goal+12))goal=Math.min(c.x.length-1,v.sample+24);
@@ -251,9 +268,15 @@ public final class CampaignConvoys {
                 }
                 if(v.phase.equals("SLEEPING")&&!v.hull.isEmpty()){v.phase="VIRTUAL";u.representation="VIRTUAL";}
                 if(v.phase.equals("BUILDING")){v.phase="BLOCKED";u.diagnostic="造车中途重启，待核对原车体；不会重复造车";continue;}
+                if(near>NEAR){
+                    boolean movable=(CampaignFarShells.flags(l,u)&2)==0&&CampaignConvoyHull.movable(v.hull);
+                    int proposed=CampaignConvoyRules.advance(v.sample,c.x.length,movable);
+                    v.sample=preceding==null?proposed:CampaignConvoyRules.follow(v.sample,proposed,preceding.sample);
+                    Vec3 previous=u.pos;
+                    if(movable)u.pos=c.point(v.sample);
+                    u.vel=u.pos.subtract(previous);v.phase="VIRTUAL";continue;
+                }
                 focus(l,c,v);
-                if(near>NEAR&&!CampaignCombat.engagedNear(l,u.pos,1500)){boolean movable=CampaignConvoyHull.movable(v.hull)&&roadReady(l,c,v.sample-16,v.sample+52);int proposed=CampaignConvoyRules.advance(v.sample,c.x.length,movable);
-                    v.sample=preceding==null?proposed:CampaignConvoyRules.follow(v.sample,proposed,preceding.sample);if(movable)u.pos=c.point(v.sample);u.vel=Vec3.ZERO;v.phase="VIRTUAL";continue;}
                 c.status="准备路面/实体化";
                 boolean movable=CampaignConvoyHull.movable(v.hull);
                 // Old compressed saves can relocate an unbuilt template, never a surviving hull.
@@ -274,7 +297,7 @@ public final class CampaignConvoys {
                 }
                 int x=(int)at.x,z=(int)at.z;
                 if(spawned || d.clock<v.retryAt)continue;
-                if(!CampaignConstruction.prepareBounds(l,u.id,x-24,z-24,x+24,z+24)||!CampaignConstruction.hasBudget(l))continue;
+                if(!CampaignFarShells.loadedFootprint(l,x,z,24)||!CampaignConstruction.hasBudget(l))continue;
                 Vec3 direction=c.point(v.sample+8).subtract(c.point(v.sample));double yaw=Math.toDegrees(Math.atan2(-direction.x,direction.z));
                 v.build=GroundTankSpawner.request(l,"truck",at,yaw);
                 if(v.build!=null){

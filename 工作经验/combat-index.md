@@ -4,6 +4,7 @@
 
 ## 机载雷达、光电与飞行控制
 
+- `B跟飞叠影 T高倍地稳 火箭落点 LOCK计数 断节尾烟`→[观瞄与弹效](lessons/optics-flight-fx-1228.md)
 - [rseji 跟随时哑火、禁火预瞄、挂架结算和返航](lessons/2026-12-28-heli-rts.md)
 
 - `机载雷达 近处消失 拉远出现 雷达屏中心点不中 黄框没出现 红外圈一直捕获中 临近雷达串图 高速 NONE S0 红外探针 空中分类未通过 TAOV默认船舶 1200m 雷达贴脸 丢失后 SLV`→[近距离航迹显示](lessons/airborne-close-contact-display.md)
@@ -45,6 +46,8 @@
 - `摩托化 火炮 HE 全服名额 原生炮弹 卸载/维度交接` → [支援生命周期](lessons/motor-artillery-lifetime.md)；源码/台架/API已验，原机待验。
 
 ## 战役、电台与 AI
+
+- 电台工厂旧单、六件一批、出货口换块、战略库重试见 [旧订单交付与端口绑定](lessons/2026-12-28-factory-orders.md)。
 
 - [第七频道后方日报、战果去重与旧报还原](lessons/2026-12-27-rear-daily.md)
 

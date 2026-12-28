@@ -104,9 +104,11 @@ stub(P+'eo/OpticalWeaponService','''public class OpticalWeaponService {
   return new net.minecraft.world.entity.Entity();
  }
 }''')
+stub(P+'eo/LaserLockLedger','public class LaserLockLedger {public static void status(Object... args){}}')
 stub(P+'eo/OpticalLaserSources','''public class OpticalLaserSources {
  public static final java.util.Map<java.util.UUID,OpticalLaserSpot> spots=new java.util.HashMap<>();public static java.util.UUID requestedSource;public static int requestedCode;
  public static void clear(Object level){spots.clear();}
+ public static OpticalLaserSpot memory(Object level,java.util.UUID id){return null;}
  public static OpticalLaserSpot get(Object level,java.util.UUID source,int code){requestedSource=source;requestedCode=code;OpticalLaserSpot found=spots.get(source);return found!=null&&found.code()==code?found:null;}
 }''')
 stub(P+'eo/OpticalLaserSpot','''public record OpticalLaserSpot(java.util.UUID operator,boolean station,long ownerShip,int group,net.minecraft.world.phys.Vec3 point,int code) {}''')

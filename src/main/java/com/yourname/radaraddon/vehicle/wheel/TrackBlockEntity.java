@@ -1675,14 +1675,12 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 
 	// ---- 客户端特效用（client.TrackEffects） ----
 
-	// Client effects only, two immutable vectors per cell. A VS transform can
-	// change at any time, so neither cache holds world space or a VS reference.
+	// Effects reuse the shipyard anchor, but re-evaluate suspension and the VS transform every tick.
 	private BlockState contactState;
 	private BlockPos contactPosition;
 	private WheelVec contactAnchor, lastContact;
 
-	/** 接地点（船坞坐标；按画面减震）：轮心 = 挂点下 (行程 − 压缩) + 液气升高（+ TU-1 A 负重轮下移），再下一个接地半径。 */
-	public WheelVec contactShip() {
+	private WheelVec contactAnchor() {
 		BlockState state = getBlockState();
 		if (state != contactState || !worldPosition.equals(contactPosition)) {
 			Direction f = state.getValue(TrackBlock.FACING);
@@ -1690,13 +1688,25 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 			contactState = state;
 			contactPosition = worldPosition.immutable();
 		}
-		WheelVec a = contactAnchor;
-		return contactAt(a.x, a.y - (kind.travel - dispComp) - kind.radius - hydroShown - TrackPose.dropM(activeDrop()), a.z);
+		return contactAnchor;
 	}
 
-	private WheelVec contactAt(double x, double y, double z) {
+	/** 接地点（船坞坐标；按画面减震）：轮心 = 挂点下 (行程 − 压缩) + 液气升高（+ TU-1 A 负重轮下移），再下一个接地半径。 */
+	private double contactY(WheelVec a) {
+		return a.y - (kind.travel - dispComp) - kind.radius - hydroShown - TrackPose.dropM(activeDrop());
+	}
+
+	/** Client tick: write into per-cell scratch even when the suspension changes every tick. */
+	public void contactShip(org.joml.Vector3d dest) {
+		WheelVec a = contactAnchor();
+		dest.set(a.x, contactY(a), a.z);
+	}
+
+	public WheelVec contactShip() {
+		WheelVec a = contactAnchor();
+		double y = contactY(a);
 		WheelVec c = lastContact;
-		if (c == null || c.x != x || c.y != y || c.z != z) lastContact = c = new WheelVec(x, y, z);
+		if (c == null || c.x != a.x || c.y != y || c.z != a.z) lastContact = c = new WheelVec(a.x, y, a.z);
 		return c;
 	}
 

@@ -16,11 +16,11 @@ import net.minecraft.world.phys.Vec3;
  * 机载火箭巢弹道：短燃加速、燃尽后轻阻/轻坠。不再每 tick 冻 Vx/Vz 再猛扣 Vy，也不 forceload。
  */
 public class Rocket_trailProcedure {
-	private static final int MOTOR_TICKS = 14;
-	private static final int LIFE_TICKS = 250;
-	private static final double MOTOR_BOOST = 0.10;
-	private static final double CRUISE_DRAG = 0.998;
-	private static final double CRUISE_GRAVITY = 0.005;
+	public static final int MOTOR_TICKS = 14;
+	public static final int LIFE_TICKS = 250;
+	public static final double MOTOR_BOOST = 0.10;
+	public static final double CRUISE_DRAG = 0.998;
+	public static final double CRUISE_GRAVITY = 0.005;
 
 	public static void execute(LevelAccessor world, double x, double y, double z, Entity rocket) {
 		if (rocket == null || world == null) {

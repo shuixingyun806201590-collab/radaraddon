@@ -77,7 +77,7 @@ public final class WorldShipRayClip {
     }
 
     /** Readiness only: no shipyard tickets, no terrain generation. Includes corner-touch columns. */
-    private static boolean loadedColumns(Level level, Vec3 from, Vec3 to) {
+    public static boolean loadedColumns(Level level, Vec3 from, Vec3 to) {
         if (!ShipRayQuery.active()) {
             try (ShipRayQuery ignored = ShipRayQuery.open()) {
                 return loadedColumns(level, from, to);

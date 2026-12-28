@@ -43,6 +43,30 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
     private static final Map<Long, FriendlyTank> ACTIVE = new HashMap<>();
     private FriendlyArmor() {}
 
+    // Personal support retains one slot per player. Each FOB vehicle has its own deployment token.
+    private static long personalCount() {
+        return ORDERS.values().stream().filter(t -> !t.logistics).count();
+    }
+
+    static FriendlyTank logistics(ServerLevel level, UUID token) {
+        var tank = ORDERS.get(token);
+        return tank != null && tank.logistics && tank.level == level && token.equals(tank.token) ? tank : null;
+    }
+
+    static boolean enlist(FriendlyTank tank, FriendlyArmorPad pad, Vec3 point) {
+        if (!GroundIfvTargets.register(tank.level, INDEX) || ORDERS.containsKey(tank.token)) return false;
+        tank.build = GroundTankSpawner.ally(tank.level, point, tank.team, tank.model, pad.heading);
+        if (tank.build == null) return false;
+        tank.build.streetCheck(() -> pad.stillClear(point));
+        ORDERS.put(tank.orderKey(), tank);
+        return true;
+    }
+
+    static boolean bound(FriendlyTank tank) {
+        return tank != null && tank.logistics && tank.build == null && ACTIVE.get(tank.ship) == tank
+                && valid(tank) && ownsCore(tank);
+    }
+
     @SubscribeEvent
     public static void register(RegisterCommandsEvent event) {
         var root = Commands.literal("tank");
@@ -67,7 +91,7 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
         FriendlyTank t = ORDERS.get(p.getUUID());
         if (mode.equals("spawn") || mode.startsWith("spawn-")) {
             String model=mode.equals("spawn")?"n90m":mode.substring(6);
-            if (t != null || ORDERS.size() >= 8) return fail(src,"已有支援车或支援名额已满");
+            if (t != null || personalCount() >= 8) return fail(src,"已有支援车或支援名额已满");
             if (p.isPassenger() || p.isSpectator()) return fail(src,"请站在地面呼叫支援");
             String team = TaovFactionBridge.teamKey(p);
             if (team == null || team.isBlank() || !GroundIfvTargets.register(l, INDEX)) return fail(src,"友军身份尚未就绪");
@@ -132,7 +156,7 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
         ServerLevel l=p.serverLevel();
         if (l.dimension()!=Level.OVERWORLD || !VsPhysics.isLiveLevel(l) || p.isSpectator() || !p.isAlive()) return "仅限主世界存活玩家";
         if (team==null || team.isBlank() || !team.equals(TaovFactionBridge.teamKey(p)) || !GroundIfvTargets.register(l,INDEX)) return "友军身份尚未就绪";
-        if (ORDERS.containsKey(p.getUUID()) || ORDERS.size()>=8) return "已有支援车或支援名额已满";
+        if (ORDERS.containsKey(p.getUUID()) || personalCount()>=8) return "已有支援车或支援名额已满";
         if (GroundTankSpawner.blueprint(l,"n90m")==null || TaovAiBridge.schematicMissing("radaraddon-n90m")) return "缺少 N90M 蓝图";
         return null;
     }
@@ -186,9 +210,13 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
         return cores.size() == 1 ? cores.get(0) : null;
     }
 
-    private static boolean valid(FriendlyTank t) {
-        if (t.ship <= 0 || (t.build == null ? TaovAiBridge.pooled(t.ship) : TaovAiBridge.availableNow().contains(t.ship)) || CampaignGroundTanks.byShip(t.ship) != null) return false;
+    static boolean valid(FriendlyTank t) {
+        if (t.ship <= 0 || CampaignGroundTanks.byShip(t.ship) != null) return false;
+        // The cached pool can still contain the id immediately after a new deployment.
+        if (t.build != null ? TaovAiBridge.availableNow().contains(t.ship)
+                : TaovAiBridge.pooled(t.ship) && (!t.logistics || TaovAiBridge.availableNow().contains(t.ship))) return false;
         if (!(VsPhysics.loadedShipById(t.level,t.ship) instanceof ServerShip ship)) return false;
+        if (t.logistics && t.build == null && !LogisticsRosterArmor.stamped(ship, t.token)) return false;
         var info = AIBlockNetwork.getOrCreate(ship).getAttachedData().get(TaovAISpawningUtils.AI_INFO);
         return info != null && t.model.equalsIgnoreCase(info.name) && "radaraddon".equals(info.namespace)
                 && AirSupportIdentity.ok(t.team,info.team,info.allies,info.hired,info.isFriendly);
@@ -251,17 +279,20 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
                         || VsPhysics.shipById(l,t.ship) == null)) forget(t.ship);
                 continue;
             }
+            if (t.logistics) LogisticsRosterArmor.assembling(t);
             if (!GroundTankSpawner.done(t.build)) continue;
             t.ship = GroundTankSpawner.shipId(t.build);
             GroundCoreBlockEntity core = t.ship > 0 && GroundTankSpawner.ok(t.build) ? findCore(t) : null;
             ServerPlayer p = l.getPlayerByUUID(t.owner) instanceof ServerPlayer player ? player : null;
-            boolean complete = GroundTankSpawner.ok(t.build) && core != null && valid(t);
+            boolean complete = GroundTankSpawner.ok(t.build) && core != null && valid(t)
+                    && (!t.logistics || LogisticsRosterArmor.stamped(VsPhysics.loadedShipById(l,t.ship),t.token));
             net.minecraft.core.BlockPos pack = complete && t.airDelivery && p != null
                     && t.team.equals(TaovFactionBridge.teamKey(p)) ? ArmorDelivery.deliver(t,p) : null;
             if (!complete || (t.airDelivery && pack == null)) {
                 if (t.airDelivery) com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[ArmorDrop] delivery failed id={} built={} online={} reason={}",t.ship,complete,p!=null,GroundTankSpawner.result(t.build));
-                ORDERS.remove(t.owner,t);
-                if (valid(t)) {
+                ORDERS.remove(t.orderKey(),t);
+                if (t.logistics) LogisticsRosterArmor.rejected(t);
+                if (!t.logistics && valid(t)) {
                     GroundGuardCombat.buildFinished(l,t.ship,null,false);
                     TaovAiBridge.release(t.ship);
                 }
@@ -275,6 +306,12 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
                 data.putLong("SupportDropPack",pack.asLong());
                 com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[ArmorDrop] N90M {} chute opened at {}",t.ship,pack);
             }
+            if (t.logistics) {
+                data.putBoolean("SupportFob", true);
+                LogisticsRosterArmor.equip(t);
+                t.assembling.remove("building");
+                t.assembling = null;
+            } else data.remove("SupportFob");
             data.putString("SupportModel",t.model);
             data.putUUID("SupportOwner",t.owner);
             data.putUUID("SupportOrder",t.token);
@@ -283,12 +320,13 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
             core.setChanged();
             t.mode = "auto";
             t.home = VsPhysics.worldPos(VsPhysics.loadedShipById(l,t.ship));
-            t.driveStatus = "等待步兵班";
+            t.driveStatus = t.logistics ? "FOB 待命" : "等待步兵班";
             data.putBoolean("SupportAuto",true);
             t.build = null;
             t.seen = l.getGameTime();
             ACTIVE.put(t.ship,t);
-            if (p != null) p.sendSystemMessage(Component.literal(t.airDelivery ? "N90M 反推伞已展开，落地后自动支援步兵" : t.model+" 自动支援步兵，/campaign tank hold 驻守"));
+            if (p != null) p.sendSystemMessage(Component.literal(t.airDelivery ? "N90M 反推伞已展开，落地后自动支援步兵"
+                    : t.logistics ? t.model + " 已出营，请在战术地图下令" : t.model+" 自动支援步兵，/campaign tank hold 驻守"));
         }
     }
 
@@ -445,7 +483,7 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
             for (FriendlyTank pending : ORDERS.values())
                 if (pending.build != null && GroundTankSpawner.shipId(pending.build)==id) return false;
             if (VsPhysics.loadedShipById(l,id) instanceof ServerShip hull) {
-                if(hull.getSlug()!=null && (hull.getSlug().startsWith("ai_front_") || hull.getSlug().startsWith("ai_lift_")))return false;
+                if(hull.getSlug()!=null && (hull.getSlug().startsWith("ai_front_") || hull.getSlug().startsWith("ai_lift_") || hull.getSlug().startsWith("ai_fob_")))return false;
             }
             return !tag.contains("SupportOwner") && !tag.contains("SupportOrder")
                     && !tag.contains("SupportHull") && !tag.contains("FrontSpawn");
@@ -453,9 +491,13 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
         if (tag.getLong("SupportHull") != id || !tag.hasUUID("SupportOrder")) return false;
         UUID owner = tag.getUUID("SupportOwner");
         if (t == null) {
-            if (ORDERS.containsKey(owner) || !GroundIfvTargets.register(l, INDEX)) return false;
+            boolean logistics = tag.getBoolean("SupportFob");
+            UUID orderKey = logistics ? tag.getUUID("SupportOrder") : owner;
+            if (logistics && !LogisticsRosterArmor.stamped(VsPhysics.loadedShipById(l,id), orderKey)) return false;
+            if (ORDERS.containsKey(orderKey) || !GroundIfvTargets.register(l, INDEX)) return false;
             t = new FriendlyTank(l, owner, tag.getUUID("SupportOrder"),tag.getString("SupportTeam"));
             t.ship = id;
+            t.logistics = logistics;
             if(tag.contains("SupportModel"))t.model=tag.getString("SupportModel");
             if(!supported(t.model))return false;
             t.corePos = core.getBlockPos().immutable();
@@ -464,7 +506,7 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
             if (tag.getBoolean("SupportAuto")) t.mode = "auto";
             t.home = VsPhysics.worldPos(VsPhysics.loadedShipById(l,id));
             ACTIVE.put(id,t);
-            ORDERS.put(owner,t);
+            ORDERS.put(t.orderKey(),t);
         }
         if (t.level != l || !t.corePos.equals(core.getBlockPos()) || !t.team.equals(tag.getString("SupportTeam")) || !t.token.equals(tag.getUUID("SupportOrder")) || !t.owner.equals(owner) || !valid(t)) return false;
         t.seen = l.getGameTime();
@@ -542,12 +584,14 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
 
     public static double[] aside(FriendlySoldier soldier) {
         if (!(soldier.level() instanceof ServerLevel level) || soldier.owner() == null) return null;
-        FriendlyTank t = ORDERS.get(soldier.owner());
-        if (t == null || t.level != level || t.laneOrigin == null || level.getGameTime() > t.laneUntil
-                || Math.abs(soldier.getY()-t.laneOrigin.y) > 3) return null;
-        double x=soldier.getX(), z=soldier.getZ(), tx=t.laneOrigin.x, tz=t.laneOrigin.z;
-        double dx=t.laneDirection.x, dz=t.laneDirection.z;
-        return SoldierYield.inWay(x,z,tx,tz,dx,dz) ? SoldierYield.aside(x,z,tx,tz,dx,dz) : null;
+        for (var t : ORDERS.values()) {
+            if (!t.owner.equals(soldier.owner()) || t.level != level || t.laneOrigin == null || level.getGameTime() > t.laneUntil
+                    || Math.abs(soldier.getY()-t.laneOrigin.y) > 3) continue;
+            double x=soldier.getX(), z=soldier.getZ(), tx=t.laneOrigin.x, tz=t.laneOrigin.z;
+            double dx=t.laneDirection.x, dz=t.laneDirection.z;
+            if (SoldierYield.inWay(x,z,tx,tz,dx,dz)) return SoldierYield.aside(x,z,tx,tz,dx,dz);
+        }
+        return null;
     }
 
     static String repair(ServerPlayer player,FriendlyTank tank) {
@@ -640,8 +684,15 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
         }
         if(shared!=null) {
             goal=shared;
+            if (t.logistics) t.goal = null;
             t.escort=Integer.MIN_VALUE;
             t.returning=false;
+        } else if (auto && t.logistics) {
+            if (goal == null) {
+                if (t.routed != null) stop(t);
+                t.driveStatus = "FOB 待命";
+                return;
+            }
         } else if (auto && CampaignIntel.inWorld(here)) {
             if (!t.returning && t.seen < t.regroup) return;
             FriendlySoldier leader = t.returning ? null : FriendGroup.autoEscort(t.level,t.owner,t.escort,here);
@@ -690,7 +741,8 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
                 t.returning = false;
                 t.regroup = t.seen + 100;
                 t.driveStatus = "已回防";
-            } else if (!follow && shared==null) t.mode = "hold";
+            } else if (auto && t.logistics && shared == null) t.goal = null;
+            else if (!follow && shared==null) t.mode = "hold";
             return;
         }
         Vec3 aim = follow ? goal.subtract(delta.normalize().scale(10)) : goal;
@@ -784,7 +836,7 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
         FriendlyTank t = ACTIVE.remove(id);
         if (t != null) {
             t.approach.cancel(id);
-            ORDERS.remove(t.owner,t);
+            ORDERS.remove(t.orderKey(),t);
         }
     }
 

@@ -4,6 +4,7 @@ import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import com.yourname.radaraddon.ActiveMissileIndex;
+import com.yourname.radaraddon.guidance.FarOptics;
 import com.yourname.radaraddon.munition.runtime.MunitionRuntime;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.core.BlockPos;
@@ -34,11 +35,23 @@ public final class OpticalVisibilityService {
     }
     public static OpticalObservation acquire(ServerLevel level, Vec3 origin, Vec3 direction, double range,
                                               OpticalChannel channel, long skipShipId, OpticalSensorSpec spec) {
+        return acquire(level, origin, direction, range, channel, skipShipId, spec, false);
+    }
+    static OpticalObservation acquire(ServerLevel level, Vec3 origin, Vec3 direction, double range,
+                                      OpticalChannel channel, long skipShipId, OpticalSensorSpec spec, boolean designation) {
         if (!valid(level, origin) || !OpticalTargetRef.finite(direction) || direction.lengthSqr() < 1e-12
                 || !Double.isFinite(range) || range <= 0 || channel == null)
             return failed(level, null, channel, origin, OpticalVisibility.UNKNOWN, "invalid_input");
         Vec3 end = origin.add(direction.normalize().scale(Math.min(MAX_RANGE, range)));
         OpticalRayHit hit = scene(level, origin, end, channel, skipShipId);
+        // Only a pod acquisition or laser ray consults the distant OBB directory. The first
+        // terrain/ship/unknown boundary limits the segment, even when a box straddles it.
+        if (designation || channel == OpticalChannel.LASER) {
+            Vec3 shell = FarOptics.pick(level, origin, hit.point());
+            if (shell != null && origin.distanceToSqr(shell) <= Math.min(MAX_RANGE * MAX_RANGE, range * range))
+                return measured(level, origin, OpticalTargetRef.world(level.dimension().location(), shell),
+                        shell, channel, hit.transmission(), spec);
+        }
         if (hit.visibility() != OpticalVisibility.CLEAR || hit.target() == null)
             return failed(level, null, channel, hit.point(), hit.visibility(), hit.reason());
         return measured(level, origin, hit.target(), hit.point(), channel, hit.transmission(), spec);
@@ -82,6 +95,7 @@ public final class OpticalVisibilityService {
                 return failed(level, target, channel, origin, OpticalVisibility.UNKNOWN, "target_geometry_pending");
         }
         if (origin.distanceTo(point) > MAX_RANGE) return failed(level, target, channel, origin, OpticalVisibility.BLOCKED, "range");
+        boolean emptyAnchor = false, pendingAnchor = false;
         // A destroyed world/ship anchor must not silently become a valid patch of air.
         if (target.kind() == OpticalTargetKind.WORLD_POINT || target.kind() == OpticalTargetKind.SHIP) {
             Level targetLevel = level;
@@ -94,13 +108,23 @@ public final class OpticalVisibilityService {
                 // ground point there must still sit at or under the estimated surface.
                 if (target.kind() == OpticalTargetKind.WORLD_POINT) {
                     int surface = OpticalTerrainEstimate.surface(level, anchor.getX(), anchor.getZ());
-                    if (surface == OpticalTerrainEstimate.NONE)
-                        return failed(level, target, channel, origin, OpticalVisibility.UNKNOWN, "terrain_pending");
-                    if (anchor.getY() >= surface) return failed(level, target, channel, origin, OpticalVisibility.BLOCKED, "anchor_destroyed");
+                    pendingAnchor = surface == OpticalTerrainEstimate.NONE;
+                    emptyAnchor = pendingAnchor || anchor.getY() >= surface;
                 }
-            } else if (state.isAir()) return failed(level, target, channel, origin, OpticalVisibility.BLOCKED, "anchor_destroyed");
+            } else emptyAnchor = state.isAir();
         }
         OpticalRayHit hit = scene(level, origin, point, channel, skipShipId);
+        if (emptyAnchor) {
+            // A far contact has no voxel. Revalidate it from this observer, never accept arbitrary air.
+            Vec3 shell = target.kind() == OpticalTargetKind.WORLD_POINT ? FarOptics.pick(level, origin, hit.point()) : null;
+            if (shell != null && shell.distanceToSqr(point) < OpticalTuning.SURFACE_HIT_TOLERANCE_SQ)
+                return measured(level, origin, target, point, channel, hit.transmission(), spec);
+            if (pendingAnchor || hit.visibility() == OpticalVisibility.UNKNOWN)
+                return failed(level, target, channel, origin, OpticalVisibility.UNKNOWN, "terrain_pending");
+            if (hit.visibility() == OpticalVisibility.BLOCKED || origin.distanceToSqr(hit.point()) + .04 < origin.distanceToSqr(point))
+                return failed(level, target, channel, hit.point(), OpticalVisibility.BLOCKED, "occluded");
+            return failed(level, target, channel, origin, OpticalVisibility.BLOCKED, "anchor_destroyed");
+        }
         if (hit.visibility() != OpticalVisibility.CLEAR)
             return failed(level, target, channel, hit.point(), hit.visibility(), hit.reason());
         OpticalVisibility visible = OpticalVisibilityRules.observed(target.kind(), hit.visibility(), hit.target() != null,
