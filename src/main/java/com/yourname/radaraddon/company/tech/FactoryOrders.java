@@ -34,8 +34,8 @@ public final class FactoryOrders {
         var r=TechCatalog.recipe(data,id);
         if(!WorldTechOps.recipeAvailable(data,r)) return "§e配方不存在或前置科技尚未完成";
         boolean unit=HeavyRecipes.isUnit(id);
-        String base=unit || HeavyRecipes.category(r)==0?destination:"";
-        String product=unit?HeavyRecipes.unitKey(id):r.id();
+        String product=HeavyRecipes.strategicProduct(r.id(),r.outputId());
+        String base=product.isEmpty() || destination==null?"":destination;
         var lines=data.linesOf(p.getUUID());
         int slot=slot(lines,unit,ParkData.lines(p.serverLevel(),p.getUUID()));
         if(slot<0) return unit?"§e整备线已占满":"§e制造线已占满，请先取货或扩建";
@@ -47,16 +47,8 @@ public final class FactoryOrders {
             String why=b.validate(p,base,product,amount);
             if(!why.isEmpty()) return "§e"+why;
         }
-        CompoundTag job=new CompoundTag();
-        job.putString("label",r.name());
-        job.putString("out",r.outputId());
-        job.putInt("amount",amount);
-        job.putInt("duration",r.seconds()*20*qty);
-        if(!base.isEmpty()) {
-            job.putString("base",base);
-            job.putString("product",product);
-            job.putUUID("ticket",UUID.randomUUID());
-        } else if(automatic) {
+        CompoundTag job=freeze(r,qty,base);
+        if(base.isEmpty() && automatic) {
             var port=FactorySupply.binding(p);
             if(port.isEmpty()) return "§e请绑定默认出货口或关闭自动吐货";
             job.put("port",port.copy());
@@ -70,6 +62,23 @@ public final class FactoryOrders {
         line.busy=true;
         data.setDirty();
         return "§a已排产  "+r.name()+" ×"+amount+"  /  "+line.ticksLeft/20+" 秒";
+    }
+
+    // Quantities and item keys come exclusively from the server's recipe.
+    // The same ticket follows a finished job through unload, retry and redirection.
+    static CompoundTag freeze(TechCatalog.Recipe r,int qty,String base) {
+        CompoundTag job=new CompoundTag();
+        job.putString("label",r.name());
+        job.putString("out",r.outputId());
+        job.putInt("amount",r.outputCount()*qty);
+        job.putInt("duration",r.seconds()*20*qty);
+        String product=HeavyRecipes.strategicProduct(r.id(),r.outputId());
+        if(!product.isEmpty() && !base.isEmpty()) {
+            job.putString("base",base);
+            job.putString("product",product);
+            job.putUUID("ticket",UUID.randomUUID());
+        }
+        return job;
     }
 
     static boolean advance(LineState line) {
@@ -87,17 +96,20 @@ public final class FactoryOrders {
             if(!line.busy) continue;
             changed=true;
             if(!advance(line)) continue;
-            if(line.order.contains("base")) credit(server,e.getKey(),line);
+            if(line.order.contains("base")) credit(server,e.getKey(),line,"");
             else if(line.order.contains("port")) deliver(server,e.getKey(),line,null);
         }
         return changed;
     }
 
-    private static String credit(MinecraftServer server,UUID owner,LineState line) {
+    // A rejected redirect must not overwrite the original address. Its receipt
+    // may already exist in the warehouse after a save between credit and reset.
+    static String credit(MinecraftServer server,UUID owner,LineState line,String redirect) {
         var b=FactoryLink.backend();
         var job=line.order;
         if(b==null || !job.hasUUID("ticket")) return "基地后勤未连接";
-        String why=b.credit(server,owner,job.getString("base"),job.getString("product"),
+        String address=redirect.isEmpty()?job.getString("base"):redirect;
+        String why=b.credit(server,owner,address,job.getString("product"),
                 job.getInt("amount"),job.getUUID("ticket"));
         if(why.isEmpty()) reset(line);
         else job.putString("hold",why);
@@ -136,6 +148,14 @@ public final class FactoryOrders {
         int initial=job.getInt("amount"),left=initial;
         for(int step=0;left>0 && step<64;step++) {
             ItemStack stack=new ItemStack(item);
+            if ("createbigcannons:autocannon_cartridge".equals(job.getString("out"))) {
+                // CBC stores the projectile on a loaded cartridge. An untagged
+                // stack looks like ammunition but cannot be fired.
+                CompoundTag round=new CompoundTag();
+                round.putString("id","createbigcannons:ap_autocannon_round");
+                round.putByte("Count",(byte)1);
+                stack.getOrCreateTag().put("Projectile",round);
+            }
             int n=Math.min(stack.getMaxStackSize(),left);
             stack.setCount(n);
             int rest;
@@ -182,9 +202,8 @@ public final class FactoryOrders {
                     if(b==null) return "§e基地后勤未连接";
                     why=b.validate(p,target,job.getString("product"),job.getInt("amount"));
                     if(!why.isEmpty()) return "§e"+why;
-                    job.putString("base",target);
                 }
-                why=credit(p.server,p.getUUID(),line);
+                why=credit(p.server,p.getUUID(),line,target);
                 return why.isEmpty()?"§a已入战略库":"§e"+why;
             }
             int n=deliver(p.server,p.getUUID(),line,p);

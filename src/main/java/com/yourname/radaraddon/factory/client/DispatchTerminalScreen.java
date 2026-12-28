@@ -64,8 +64,10 @@ final class DispatchTerminalScreen extends TerminalScreen {
             ui.label(384,223,195,ok?"可接收战略物资":closest.getString("reason"),ok?MINT:GOLD);
             ui.label(384,245,195,"建材 "+closest.getInt("materials")+"     燃料 "+closest.getInt("fuel"),AQUA);
         }
-        ui.label(384,279,195,"收货基地在电台地图选择",MUTED);
-        return tooltip.isEmpty()?"潜行手持战术电台右键可快速绑定    /    输入只投料，输出只取货":tooltip;
+        ui.label(384,266,195,"地图选后方基地可直发弹药",AQUA);
+        ui.label(384,282,195,"贴近已接入的补给箱也可入库",MUTED);
+        if(!tooltip.isEmpty()) return tooltip;
+        return ui.over(373,39,218,118)?"潜行手持战术电台右键可快速绑定    /    输入只投料，输出只取货":AMMO_GUIDE;
     }
     private void slots(GuiGraphics g,String key,int x,int color,String title) {
         var list=state.getList(key,10);

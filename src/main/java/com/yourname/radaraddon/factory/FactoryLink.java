@@ -18,7 +18,7 @@ public final class FactoryLink {
         /** bases:list of {id:string,name:string,pos:long,x:int,z:int,sea:bool,barracks:bool,airport:bool,
          * materials:int,fuel:int,ready:bool,reason:string}. Only owned rear bases. */
         CompoundTag bases(ServerPlayer p);
-        /** Return "" on success. Product is a bare blueprint key, industrial_materials or fuel_supply. */
+        /** Return "" on success. Product is a unit key, an industrial supply recipe ID or the registered ammunition output ID. */
         String validate(ServerPlayer p,String base,String product,int count);
         /** Atomic, offline capable. Same ticket must succeed without duplicate credit. Return "" on success. */
         String credit(MinecraftServer server,UUID owner,String base,String product,int count,UUID ticket);

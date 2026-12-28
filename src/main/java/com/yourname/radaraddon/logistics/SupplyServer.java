@@ -61,6 +61,7 @@ final class SupplyServer implements FactoryLink.Backend,SupplyBaseEndpoint {
     static String canDeliver(ServerLevel l,SupplyBook b,SupplyPost p,String product,int count){
         if(p==null||p.field||b.locked())return "请选定自己的后方战略库";
         if(!p.rearReady())return p.sea()?"请先划设航母机场区":"陆地收货需军营与机场控制端";
+        if(!p.online())return "后方战略库已离线";
         if(p.sea()&&p.world(l)==null)return "航母暂不可用";
         if(product==null||count<=0||count>STOCK)return "无效订单";
         String cargo=SupplyRules.cargo(product);

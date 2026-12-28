@@ -48,5 +48,6 @@ abstract class TerminalScreen extends Screen {
         ui.label(12,319,575,Util.getMillis()<until?message:note,MUTED);
         ui.end();
     }
+    static final String AMMO_GUIDE="真实弹药可在地图选定后方基地直发入库，也可将出货终端紧贴后方核心 8 格内的补给箱自动入库。";
     abstract String draw(GuiGraphics g,float pt);
 }

@@ -10,6 +10,17 @@ public final class SupplyRules {
     public static final int RADIUS=96, AIRFIELD=128, BUNKER=128, REARM=3600, STOCK=65536, MERC_SECONDS=28800;
     static final int MAX_SITES=512, MAX_UNITS=128, MAX_JOBS=128, MAX_CARGO=192;
     static final int[] X={15,9,12,11,15}, Z={15,9,12,11,15}, Y={8,5,6,5,8};
+    private static final Set<String> AMMO=Set.of(
+        "createbigcannons:big_cartridge","createbigcannons:ap_shot","createbigcannons:autocannon_cartridge",
+        "radaraddon:far_missile_1","radaraddon:agmmissile_1",
+        "radaraddon:spike_nlos","radaraddon:kh38mt","radaraddon:laser_guided_missile","radaraddon:closemissile_1","radaraddon:tvguidedmissile",
+        "radaraddon:rockets","radaraddon:machinegun_normal_ammunition","radaraddon:ammobox_1",
+        "radaraddon:antitankmissile_2","radaraddon:ap_sammo","radaraddon:ur77_line_charge");
+    /** Shared recipe routing. Server receipt also requires a registered item. */
+    public static boolean ammunition(String output){
+        return output!=null && AMMO.contains(output);
+    }
+
     static final Set<String> INF=Set.of("infantry","squad");
     static final Set<String> GROUND=Set.of("truck","ifv8","n54","n90m","z90m","n1000");
     static final Set<String> AIR=Set.of("rseji","rseji-aa","rseji-AGM","rseji-rk","rseji-tv","rseji-kh38","ch53","il76","attack","fighter");

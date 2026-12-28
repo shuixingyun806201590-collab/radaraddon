@@ -90,6 +90,7 @@ public final class FobTerminalScreen extends TerminalScreen {
     private void logistics() {
         ui.card(201,38,186,264,LINE);
         ui.label(211,49,165,"02    库存   /   SUPPLY",AQUA);
+        ui.label(211,286,165,"弹药直发与补给箱  ·  悬停查看",MUTED);
         int value=threshold>=0?threshold:state.getInt("threshold");
         stock("ammo","弹药",69,value);
         stock("fuel","燃料",99,value);
@@ -233,6 +234,7 @@ public final class FobTerminalScreen extends TerminalScreen {
     }
     @Override String draw(GuiGraphics g,float pt) {
         areas(); logistics(); garrison();
+        if(ui.over(201,38,186,92)||ui.over(201,283,186,18))return AMMO_GUIDE;
         var selected=find(state.getList("pool",10),unit);
         if(ui.over(405,130,177,39) && "WAIT_STOCK".equals(selected.getString("state")))
             return "待料  /  飞机已离场，等待弹药或建材补足后整备。";
@@ -241,6 +243,8 @@ public final class FobTerminalScreen extends TerminalScreen {
         if(ui.over(495,151,87,18)) return "填线后，该常规编制将转入就近已占领战区，退出驻留池与直接指挥。";
         if(ui.over(405,65,177,41) && state.getBoolean("field"))
             return "单击价格招募一项。载具和班组共用本基地的 8 小时冷却。";
+        if(!ui.over(9,38,184,264)&&!ui.over(395,38,196,264)&&!ui.over(201,130,186,172))
+            return AMMO_GUIDE;
         if(state.getBoolean("field"))
             return "扳手 + Shift 滚轮切换区域   /   拖动滑块调整补货阈值   /   单击单位名称切换驻留单位";
         return "单击名称切换调拨目标   /   Shift 加减 16   /   补购消耗绿宝石券";

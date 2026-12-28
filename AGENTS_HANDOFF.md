@@ -4,6 +4,8 @@
 
 ## 活跃任务
 
+- **guard-50 · [1228 统一合流与后勤](docs/ai/tasks/2026-12-28-flow1228.md)**　integrate-flow-1228 汇合工厂、武直、v6、观瞄、飞行、后勤及四军团，旧运行包 194ba37db6c1。由主线统一核验，测试副本不覆盖。
+
 - **后勤 · [FOB](docs/ai/tasks/2026-12-28-logistics.md)**　feature-logistics-1228 已推登记 4413f89813a2，含工厂、武直、观瞄、远景，14 组轻测通过。后勤牵头 TK-017，guard-50 统一部署。
 - **optics28 · [观瞄与跟飞](docs/ai/tasks/2026-12-28-optics.md)**　Codex，D:/CodexBuilds/radar-optics-1226，海猴 integrate-optics-20261228 基于 987fb6c5ef49，B/T、激光状态与远景弹效 cbfea7f58f3f，含武直 32d77645459d、飞行 9b01767567bb 和工厂 5248e596094e。激光联合测试已过，待隔离验图，交 guard-50 统包。
 

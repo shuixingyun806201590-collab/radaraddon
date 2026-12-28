@@ -98,7 +98,7 @@ final class PostSites {
         var l=player.serverLevel();if(!live(l)||player.isSpectator())return null;
         SupplyPost chosen=null;double best=Double.MAX_VALUE;
         for(var p:SupplyBook.get(l).posts.values()){
-            if(!p.owner.equals(player.getUUID())||!p.field&&(p.airport==null||p.zone[4]!=null))continue;
+            if(!p.owner.equals(player.getUUID())||!p.field&&p.airport==null)continue;
             var point=p.world(l);if(point==null)continue;
             int radius=p.field?RADIUS:AIRFIELD;
             double dx=player.getX()-point.x,dz=player.getZ()-point.z,d=dx*dx+dz*dz;
@@ -120,6 +120,10 @@ final class PostSites {
         var book=SupplyBook.get(l);
         for(var other:book.posts.values()){
             if(other.ship!=p.ship)continue;
+            // A runway can replace its own box, but never cover a facility in the same coordinate space.
+            if(kind==4&&(other.airport!=null&&selected.has(other.airport)
+                    ||other.barracks!=null&&selected.has(other.barracks)
+                    ||other.core!=null&&selected.overlaps(SupplyZone.of(other.core,other.core.offset(1,1,1)))))return "区域不可占用核心";
             for(int i=0;i<5;i++)if((p!=other||i!=kind)&&other.zone[i]!=null&&other.zone[i].overlaps(selected))return "功能区不可重叠";
         }
         if(kind==1)p.containers.clear();
