@@ -300,6 +300,9 @@ public final class DhGroundMeshBuild {
 				int k = (i + 1) * m + j + 1;
 				double wx = x0 + (double) i * c, wz = z0 + (double) j * c;
 				double wt = band == null ? 0 : DhGroundMeshMath.band(wx, wz, band.x0, band.x1, band.z0, band.z1, band.width);
+				// Compare immutable halo samples only. Neighbouring tiles see the same stencil.
+				if (t.corners != null && i >= 0 && i <= n && j >= 0 && j <= n)
+					fine[k] = limitPeak(fine[k], t.sea, c, base[k-m], base[k+m], base[k-1], base[k+1]);
 				double tg = band == null ? fine[k] : coarser(t, base, i, j, m, wx, wz, band);
 				if (Double.isNaN(tg)) {
 					tg = fine[k];
@@ -389,6 +392,13 @@ public final class DhGroundMeshBuild {
 		out[3] = le;
 	}
 
+	// Only unsupported needles, never a continuous ridge, a shoreline or an unknown sample.
+	private static double limitPeak(double y, double sea, int cell, double a, double b, double c, double d) {
+		if (!(a > sea && b > sea && c > sea && d > sea)) return y;
+		double top = Math.max(Math.max(a, b), Math.max(c, d));
+		return Math.min(y, top + Math.max(16, cell * 2));
+	}
+
 	/**
 	 * Cell (i, j)'s middle as drawn: fanned, its own sample (in the band toward the coarser tier's surface, by the corners' mean
 	 * weight); not, the middle of the diagonal a-e (on its two triangles' surface: FM2-1b, a morph between a fanned and a plain cell).
@@ -398,7 +408,7 @@ public final class DhGroundMeshBuild {
 		double[] h = sc.h, w = sc.w, target = sc.target;
 		if (!fanned) return (h[a] + h[e]) / 2;
 		double wm = (w[a] + w[b] + w[d] + w[e]) / 4, own = DhGroundMeshMath.mid(t, i, j), tg = (target[a] + target[b] + target[d] + target[e]) / 4;
-		return Double.isNaN(tg) ? own : own + wm * (tg - own);
+		return limitPeak(Double.isNaN(tg) ? own : own + wm * (tg - own), t.sea, t.cell(), h[a], h[b], h[d], h[e]);
 	}
 
 	/**
@@ -506,7 +516,7 @@ public final class DhGroundMeshBuild {
 			double own = u == 2 && v == 2 ? DhGroundMeshMath.mid(tt, i, j) : DhGroundMeshSplit.at(tt, f, i, j, u, v, tiles);
 			if (Double.isNaN(own)) return Double.NaN;
 			double wm = (w[ca] + w[cb] + w[cd] + w[ce]) / 4, tg = (target[ca] + target[cb] + target[cd] + target[ce]) / 4;
-			return Double.isNaN(tg) ? own : own + wm * (tg - own);
+			return limitPeak(Double.isNaN(tg) ? own : own + wm * (tg - own), tt.sea, tt.cell(), h[ca], h[cb], h[cd], h[ce]);
 		}
 		double own = DhGroundMeshSplit.at(tt, f, i, j, u, v, tiles);
 		if (Double.isNaN(own)) return Double.NaN;
@@ -535,7 +545,7 @@ public final class DhGroundMeshBuild {
 			}
 		}
 		double tg = (target[e0] + target[e1]) / 2, wm = (w[e0] + w[e1]) / 2;
-		return Double.isNaN(tg) ? own : own + wm * (tg - own);
+		return limitPeak(Double.isNaN(tg) ? own : own + wm * (tg - own), tt.sea, tt.cell(), h[e0], h[e1], h[e0], h[e1]);
 	}
 
 	/** The band's weight at place (u, v) of cell (i, j): its corners' (an edge middle its two ends'), as place() takes the target. */
@@ -708,8 +718,11 @@ public final class DhGroundMeshBuild {
 		DhGroundMeshScratch sc = DhGroundMeshScratch.current();
 		int[] aoTop = sc.ao;
 		double y0 = h[(i0 + 1) * m + j0 + 1], y1 = h[(i1 + 1) * m + j1 + 1];
-		if (Double.isNaN(y0) || Double.isNaN(y1)) return 0;
+		if (!Double.isFinite(y0) || !Double.isFinite(y1)) return 0;
 		int c = t.cell(), sub = DhGroundColours.SUB;
+		// A seam overlap, not a cliff wall. Steep edges need the shortest overlap.
+		double slope = Math.abs(y1 - y0) / c;
+		drop = Math.min(drop, (float) Math.max(1.5, Math.min(8, c) / (1 + slope)));
 		double x0 = (double) t.tx * t.size(), z0 = (double) t.tz * t.size();
 		float xa = (float) (x0 + (double) i0 * c - ox), za = (float) (z0 + (double) j0 * c - oz), xb = (float) (x0 + (double) i1 * c - ox), zb = (float) (z0 + (double) j1 * c - oz);
 		// (a skirt is only where the next tile is not drawn: its texture place is the tile's own, held in)
