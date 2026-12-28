@@ -67,14 +67,20 @@ void main() {
             if (fade < .001) continue;
             vec3 point = vec3(t*ray.x, h, t*ray.z);
             vec2 p = point.xz + (top ? vec2(1370.0,-920.0) : vec2(0.0));
-            float n = .62 * cloudValueQ(Wind.xy + p / 3000.0) + .30 * cloudValueQ(Wind.zw + p / 1300.0 + vec2(17,5))
-                    + .08 * cloudValueQ(DetailWind.xy + p / 420.0 + vec2(3,11));
-            n += .14 * (cloudValueQ(DetailWind.zw + p / 187.5) - .5) * (1.0-smoothstep(6000.0,16000.0,t));
-            float cover = smoothstep(.43, .64, n + .19*rain);
+            // Rotate alternate octaves with an integer basis so wind wrapping
+            // stays seamless and the lattice is not visible from above.
+            const mat2 diagonal = mat2(1.0,1.0,-1.0,1.0);
+            float body = cloudValueQ(diagonal * (Wind.zw + p / 1300.0) + vec2(17,5));
+            float detail = cloudValueQ(DetailWind.xy + p / 420.0 + vec2(3,11));
+            float fringe = cloudValueQ(diagonal * (DetailWind.zw + p / 187.5));
+            float n = .56 * cloudValueQ(Wind.xy + p / 3000.0 + .18 * vec2(detail,body))
+                    + .29 * body + .15 * detail;
+            n += .14 * (fringe - .5) * (1.0-smoothstep(6000.0,16000.0,t));
+            float cover = smoothstep(.45, .69, n + .22*rain);
             cover = mix(cover, .58 + .42*cover, rain*rain);
             vec3 flash = StormCount > 0 ? stormLighting(point) : vec3(0.0);
             float over = step(h, CameraHeight);
-            float mass = mix(1.04, .76, cover) + .19*over;
+            float mass = mix(1.04, .76, cover) + .19*over + .10*(detail-.5) + .07*(body-.5);
             vec3 light = mix(vec3(.105,.13,.18), vec3(.87,.91,.97), day);
             light *= mass * (1.0 - rain * mix(.47,.21,over));
             float distanceFade = exp(-t / (18000.0 + 3.0 * max(Climate.x, 0.0)));
