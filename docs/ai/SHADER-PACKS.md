@@ -1,5 +1,14 @@
 # 海猴远景与四款光影包
 
+## 切换远景效果
+
+在 `config/radaraddon-dhground.toml` 的 `[client]` 中，保留远景网格和云层总开关。切换配置前先退出游戏。新项由 Forge 在启动后补齐。
+
+- 不开光影包时，`meshAtmosphere = true` 默认启用地表与林冠的暖光冷影、岩层和方向雾。它依赖 `meshArt`、`meshVisualUpgrade` 与 `meshPolish`。保留旧的独立开关，`meshArtCloudShadows = false` 时不画移动云影。想看柔和云影可单独改成 `true`。
+- 开光影包时，使用 `meshWithShaders = "after"` 和默认的 `meshPackAtmosphere = true`。保留 `meshClouds` 与 `volumetricClouds`。关掉 `meshPackAtmosphere` 可退出新增的包后合成，适合完全使用包内天空。
+
+## 光影包内的设置
+
 想只看模组的云层和闪电，同时保留光影包的雨雪，请在所选**光影包的设置**中关闭它自己的云。只关 Minecraft 原版云可能仍会看到两层云。保留包内天气和降水透明度，切换预设后再检查一次。
 
 | 光影包 | 建议关闭的包内云 | 实际雨雪输出 |

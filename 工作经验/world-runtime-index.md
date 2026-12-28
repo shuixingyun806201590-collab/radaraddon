@@ -44,6 +44,8 @@
 
 ## 云雨与光照
 
+- [FarMesh 光影包末端天空、深度让位与闪电采样](lessons/2026-12-28-farmesh-atmosphere.md) · DH 让位零值、各槽混合状态、天气分工与验图
+
 - [M18 烟雾挖穿雨雾、半透明写深度与合成时机](lessons/2026-12-27-m18-rain.md)
 
 - [雨声卡顿、校时重播与 OpenAL 循环接缝](lessons/2026-12-27-rainloop.md)
