@@ -163,7 +163,7 @@ public final class CampaignCitySiege {
         all(l,"§6[攻城] "+townName(CampaignCityData.get(l),slot)+" "+board.mode()+"开始，2 小时内须占领新区域");
         if(board.landing(slot)){
             CampaignCityData cd=CampaignCityData.get(l);
-            all(l,"§b[登陆战] "+board.destination()+" · 城心 "+cd.x[slot]+", "+cd.z[slot]+"。下船站稳，面向空地输入 /campaign squad land 集合步兵。");
+            all(l,"§b[登陆战] "+board.destination()+" · 城心 "+cd.x[slot]+", "+cd.z[slot]+"。航母靠岸 300 格内自动投放驻军。无航母参与时，下船站稳输入 /campaign squad land 集合步兵。");
         }
         return "计划已施行";
     }
@@ -178,6 +178,8 @@ public final class CampaignCitySiege {
         CampaignCityData cd=CampaignCityData.get(l);
         if(!d.enabled||!d.initialized||d.paused||!enabled(d)||!b.matches(cd,slot)||!CampaignCityBuild.operational(cd,slot))return "§c战役暂停或城市尚未建成";
         if(CampaignIntel.exempt(d,p))return "§c请切换生存模式参加登陆战";
+        if(CampaignSiegeData.get(l).taken.contains(slot))return "§c该城已占领";
+        if(b.carrier(l,cd,slot,false))return OperationBoard.CARRIER_NOTICE;
         if(!LandingRules.near(p.getX()-cd.x[slot],p.getZ()-cd.z[slot],cd.radius[slot]))
             return "§c请靠近 "+townName(cd,slot)+"（城心 "+cd.x[slot]+", "+cd.z[slot]+"），"+b.destination();
         if(!p.onGround()||p.isPassenger()||p.isInWater()||CampaignIntel.playerShip(p)!=0)return "§c请先下船，在岸上站稳";
@@ -720,6 +722,7 @@ public final class CampaignCitySiege {
 
         RegionOrders.remoteGroups(l).tally(l,slot,sec,tally);
         if(OperationBoard.get(l).landing(slot) && d.clock%100==0){
+            boolean carrier=!inTown.isEmpty() && board.carrier(l,cd,slot,false);
             for(ServerPlayer p:inTown){
                 Vec3 pos=CampaignIntel.playerPos(p);
                 SiegeZone next=null;
@@ -732,7 +735,8 @@ public final class CampaignCitySiege {
                 }
                 if(next!=null){
                     String hint="§b[登陆] "+city.held()+"/"+city.sectors+"  §f"+next.name()+"  "+(int)best+" m  X "+next.x+" Z "+next.z;
-                    if(OperationBoard.get(l).remaining(p.getUUID())==LandingRules.PARTY)hint+="  §e/campaign squad land";
+                    if(carrier)hint+="  §e航母驻军投放中";
+                    else if(board.remaining(p.getUUID())==LandingRules.PARTY)hint+="  §e/campaign squad land";
                     p.displayClientMessage(Component.literal(hint),true);
                 }
             }
@@ -746,6 +750,7 @@ public final class CampaignCitySiege {
         boolean fighting=java.util.Arrays.stream(tally.players).sum()>0;
         city.step(tally.players,tally.enemies,fighting||!inTown.isEmpty(),fighting||!near.isEmpty(),1);
         if(!city.won()&&board.active()==slot){
+            board.carrier(l,cd,slot,true);
             RegionOrders.remoteGroups(l).objectives(l,slot,sec,city);
             if(board.sponsor()!=null&&"空降作战".equals(board.mode())){
                 int wave=l.random.nextInt(city.sectors);

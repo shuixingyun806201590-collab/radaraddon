@@ -20,6 +20,8 @@ final class SupplyPost {
     int hp=100,threshold=40;
     boolean auto,commissioned,road;
     long nextOffer;
+    long nextLanding;
+    int landingAttempt;
     int cycle;
     final Map<String,Integer> deficits=new HashMap<>();
     UUID rear;
@@ -105,6 +107,7 @@ final class SupplyPost {
         t.putBoolean("auto",auto);t.putBoolean("commissioned",commissioned);
         if(rear!=null)t.putUUID("rear",rear);
         t.putLong("offer",nextOffer);t.putInt("cycle",cycle);
+        if(nextLanding>0)t.putLong("nextLanding",nextLanding);
         var cargo=new CompoundTag();stock.forEach(cargo::putInt);t.put("cargo",cargo);
         var need=new CompoundTag();deficits.forEach(need::putInt);t.put("deficits",need);
         var units=new ListTag();pool.values().forEach(u->units.add(u.save()));t.put("units",units);
@@ -119,6 +122,7 @@ final class SupplyPost {
         p.ship=t.getLong("ship");p.hp=Math.max(0,Math.min(100,t.getInt("hp")));
         p.threshold=Math.max(0,Math.min(100,t.getInt("threshold")));
         p.auto=t.getBoolean("auto");p.commissioned=t.getBoolean("commissioned");p.nextOffer=t.getLong("offer");
+        p.nextLanding=t.getLong("nextLanding");
         if(t.hasUUID("rear"))p.rear=t.getUUID("rear");p.cycle=t.getInt("cycle");
         for(Tag e:t.getList("areas",Tag.TAG_COMPOUND)){
             CompoundTag a=(CompoundTag)e;int i=a.getInt("type");

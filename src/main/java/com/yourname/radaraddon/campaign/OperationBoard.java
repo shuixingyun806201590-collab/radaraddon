@@ -5,6 +5,7 @@ import net.minecraft.nbt.*;
 import net.minecraft.server.level.*;
 import net.minecraft.world.level.saveddata.SavedData;
 import com.yourname.radaraddon.network.CompanyHallActionPacket;
+import com.yourname.radaraddon.logistics.SeaLanding;
 import static com.yourname.radaraddon.campaign.OperationRequest.*;
 
 /** A draft belongs to the save. Only the server thread can claim it or append marks. */
@@ -62,6 +63,22 @@ final class OperationBoard extends SavedData {
         return plan.getString("phase")+"，已占 "+plan.getInt("held")+"/"+plan.getInt("total")+"，剩余 "+plan.getInt("left")+" 秒";
     }
     boolean landing(int slot){return slot>=0 && active()==slot && plan.getBoolean("landing");}
+    // Also use the sampled shore of a coastal city reached by land. Older plans only copied it for landing battles.
+    CompoundTag shore(CampaignCityData cd,int slot){
+        if(slot<0 || active()!=slot || !matches(cd,slot) || sponsor()==null)return null;
+        if(plan.contains("shoreX") && plan.contains("shoreZ"))return plan;
+        var chart=cd.charts[slot];
+        if(chart==null || !chart.contains("shoreX") || !chart.contains("shoreZ"))return null;
+        return landing(slot) || chart.getBoolean("coast") || chart.getBoolean("port") ? chart : null;
+    }
+    boolean carrier(ServerLevel level,CampaignCityData cd,int slot,boolean dispatch){
+        var shore=shore(cd,slot);
+        if(shore==null)return false;
+        int x=cd.x[slot],z=cd.z[slot],r=cd.radius[slot],sx=shore.getInt("shoreX"),sz=shore.getInt("shoreZ");
+        return dispatch ? SeaLanding.tick(level,sponsor(),x,z,r,sx,sz)
+                : SeaLanding.participating(level,sponsor(),x,z,r,sx,sz);
+    }
+    static final String CARRIER_NOTICE="航母正在按波次投放驻军，本场暂不派出免费登陆兵";
     String destination(){
         return plan.contains("shoreX")?"建议上岸 X "+plan.getInt("shoreX")+" Z "+plan.getInt("shoreZ"):"就近上岸";
     }
@@ -147,11 +164,14 @@ final class OperationBoard extends SavedData {
     private String beach(ServerLevel l,UUID id,OperationRequest q){
         if(!landing(q.id()) || !plan.hasUUID("key") || q.plan()!=plan.getUUID("key").getLeastSignificantBits())return "登陆任务已变更";
         var d=CampaignSavedData.get(l);
-        if(!d.enabled || d.paused || !matches(CampaignCityData.get(l),q.id()))return "本场暂不可增援";
-        if(!plan.contains("shoreX"))return "未找到可用滩头，请现场登陆";
-        if(remaining(id)<=0)return "本场登陆名额已用完";
         var cd=CampaignCityData.get(l);
-        var from=new net.minecraft.world.phys.Vec3(plan.getInt("shoreX")+.5,64,plan.getInt("shoreZ")+.5);
+        if(!d.enabled || !d.initialized || d.paused || !CampaignCitySiege.enabled(d) || !matches(cd,q.id())
+                || !CampaignCityBuild.operational(cd,q.id()) || CampaignSiegeData.get(l).taken.contains(q.id()))return "本场暂不可增援";
+        if(carrier(l,cd,q.id(),false))return CARRIER_NOTICE;
+        var shore=shore(cd,q.id());
+        if(shore==null)return "未找到可用滩头，请现场登陆";
+        if(remaining(id)<=0)return "本场登陆名额已用完";
+        var from=new net.minecraft.world.phys.Vec3(shore.getInt("shoreX")+.5,64,shore.getInt("shoreZ")+.5);
         from=new net.minecraft.world.phys.Vec3(from.x,RemoteVehicle.surface(l,from),from.z);
         var to=new net.minecraft.world.phys.Vec3(cd.x[q.id()],from.y,cd.z[q.id()]);
         int n=RegionOrders.deploy(l,q.id(),id,from,to,Math.min(5,remaining(id)));
@@ -163,11 +183,10 @@ final class OperationBoard extends SavedData {
         CompoundTag city=map.city(plan.getInt("target"));
         boolean land=CampaignSiegeData.get(l).territory.path(CampaignCityData.get(l),plan.getInt("target"));
         plan.putString("battle92",land?"地面战":city!=null&&city.getBoolean("coast")?"登陆战":"空降作战");
-        if(city!=null && "登陆战".equals(mode())){
-            plan.putBoolean("landing",true);
-            if(city.contains("shoreX")){
-                plan.putInt("shoreX",city.getInt("shoreX"));plan.putInt("shoreZ",city.getInt("shoreZ"));
-            }
+        if("登陆战".equals(mode()))plan.putBoolean("landing",true);
+        if(city!=null && (city.getBoolean("coast") || city.getBoolean("port"))
+                && city.contains("shoreX") && city.contains("shoreZ")){
+            plan.putInt("shoreX",city.getInt("shoreX"));plan.putInt("shoreZ",city.getInt("shoreZ"));
         }
         plan.putBoolean("active",true);
         plan.putInt("left",7200);
@@ -294,7 +313,17 @@ final class OperationBoard extends SavedData {
     private void reply(ServerPlayer p,OperationRequest q,String msg){
         CompoundTag t=new CompoundTag();
         if(q.atlas()!=map.version) {t.put("atlas",map.atlas); t.putLong("version",map.version);}
-        if(q.action()!=READ||q.plan()!=revision) {var snapshot=plan.copy();snapshot.putInt("quota",remaining(p.getUUID()));snapshot.remove("credits92");snapshot.remove("parties");snapshot.remove("ifvSlots");snapshot.remove("guardSlots");snapshot.remove("motorSlots");t.put("plan",snapshot);t.putLong("rev",revision);}
+        var level=p.serverLevel().getServer().overworld();
+        boolean reserved=landing(active()) && carrier(level,CampaignCityData.get(level),active(),false);
+        // Moving in and out of range refreshes the existing button without spending any of the player's quota.
+        long view=reserved ? ~revision : revision;
+        if(q.action()!=READ||q.plan()!=view) {
+            var snapshot=plan.copy();
+            snapshot.putInt("quota",reserved?0:remaining(p.getUUID()));
+            snapshot.remove("credits92");snapshot.remove("parties");snapshot.remove("ifvSlots");
+            snapshot.remove("guardSlots");snapshot.remove("motorSlots");
+            t.put("plan",snapshot);t.putLong("rev",view);
+        }
         if(active()>=0)t.putInt("left",plan.getInt("left"));
         t.putBoolean("available",available(p.serverLevel().getServer().overworld().getGameTime()));
         if(!msg.isEmpty())t.putString("msg",msg);

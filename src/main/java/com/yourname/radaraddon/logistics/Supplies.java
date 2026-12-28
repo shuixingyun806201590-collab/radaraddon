@@ -69,6 +69,13 @@ final class Supplies {
                 u.stay=true;b.setDirty();return "";
             }
             if(!u.state.equals("ACTIVE"))return "该单位尚未出营或正在整备";
+            if(p.sea() && u.type()!=2 && SeaLanding.deployed(u.roster)){
+                Vec3 beach=SeaLanding.pickup(p,u);
+                if(!player.getUUID().equals(p.owner)||beach==null||!PostSites.carrierReady(l,p,true)
+                        ||!LogisticsRoster.recall(l,u.roster,beach))return "请确认原航母军营和滩头集合点可用";
+                // Never relaunch a ground unit onto a moving runway. Only the next legal wave may reissue it.
+                u.stay=true;u.state="RECALL";b.setDirty();return "";
+            }
             if(u.type()==2){
                 if(!p.airfield())return "无合法停机坪";
                 Vec3 at=airPosition(l,p,u);
@@ -245,6 +252,8 @@ final class Supplies {
                 if(damaged)p.pay(Map.of(MATERIALS,1));
                 clearAirPayment(u);u.readyAt=paid;
             }else{
+                Vec3 pickup=SeaLanding.pickup(p,u);
+                if(pickup!=null)point=pickup;
                 String result=LogisticsRoster.tick(level,u.roster,recall?point:null);
                 if(result.equals("LOST")){
                     var at=LogisticsRoster.position(u.roster);
@@ -256,6 +265,7 @@ final class Supplies {
                     continue;
                 }
                 if(!recall||!"ARRIVED".equals(result))continue;
+                if(pickup!=null&&!PostSites.carrierReady(level,p,true))continue;
                 var cost=kit(LogisticsRoster.ammo(level,u.roster),u.type()==1?1:0,
                     u.type()==1||LogisticsRoster.damaged(level,u.roster));
                 if(!has(p,cost)||!LogisticsRoster.park(level,u.roster,point,true))continue;

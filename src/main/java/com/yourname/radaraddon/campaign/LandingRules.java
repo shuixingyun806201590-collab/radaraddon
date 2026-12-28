@@ -4,6 +4,15 @@ package com.yourname.radaraddon.campaign;
 public final class LandingRules {
     private LandingRules() {}
     public static final int PARTY = 15, BUFFER = 96;
+    public static final int CARRIER_RANGE = 300, WAVE_TICKS = 700;
+
+    public static boolean inRange(double x,double z,int cx,int cz,int radius,int shoreX,int shoreZ){
+        if(radius<0 || !Double.isFinite(x) || !Double.isFinite(z))return false;
+        double edge=(double)radius+CARRIER_RANGE, dx=x-cx, dz=z-cz;
+        if(dx*dx+dz*dz<=edge*edge)return true;
+        dx=x-shoreX; dz=z-shoreZ;
+        return dx*dx+dz*dz<=CARRIER_RANGE*CARRIER_RANGE;
+    }
     public static int shore(byte[] map, int n) {
         if(n<3 || map.length!=n*n)return -1;
         int best=-1, score=Integer.MIN_VALUE;
