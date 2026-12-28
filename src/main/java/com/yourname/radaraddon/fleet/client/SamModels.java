@@ -30,6 +30,13 @@ public final class SamModels {
   float x = pose.m30(), y = pose.m31(), z = pose.m32();
   return x*x + y*y + z*z > dist*dist;
  }
+ /** Distance LOD check with hysteresis and no per-frame pressure jitter to prevent popping at handoff edges. */
+ static boolean farHysteresis(PoseStack p,boolean wasFar,double nearDist,double farDist){
+  var pose = p.last().pose();
+  float x = pose.m30(), y = pose.m31(), z = pose.m32();
+  double limit = wasFar ? nearDist : farDist;
+  return x*x + y*y + z*z > limit*limit;
+ }
  /** Draw with the icon mesh while set (render thread only); FleetLauncherRenderer / FleetMissileRenderer set it by distance. */
  static void lod(boolean on){icon=on;}
  public static void reset(){MODELS.clear();LOADING.clear();SOLDIER_LOD.clear();SamRigidMesh.reset();}

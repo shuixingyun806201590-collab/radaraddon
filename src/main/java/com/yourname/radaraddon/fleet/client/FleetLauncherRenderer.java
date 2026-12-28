@@ -7,13 +7,15 @@ import net.minecraft.client.renderer.blockentity.*;
 import net.minecraft.client.renderer.MultiBufferSource;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
+import java.util.WeakHashMap;
 public class FleetLauncherRenderer implements BlockEntityRenderer<FleetLauncherBlockEntity> {
+ private final WeakHashMap<FleetLauncherBlockEntity,Boolean> farState=new WeakHashMap<>();
  public FleetLauncherRenderer(BlockEntityRendererProvider.Context c){}
  @Override public void render(FleetLauncherBlockEntity be,float pt,PoseStack p,MultiBufferSource b,int light,int overlay){
   if(com.yourname.radaraddon.client.perf.GpuProbe.off(com.yourname.radaraddon.client.perf.GpuProbe.AB_LAUNCHERS))return;
   long start=CombatPerfProbe.start();
   if(start!=0)CombatPerfProbe.count(CombatPerfProbe.MODEL_COUNT);
-  boolean far=SamModels.far(p,LOD_DIST);
+  boolean far;
   if(be.intact() && be.getLevel()==net.minecraft.client.Minecraft.getInstance().level &&
           (be.kind()==FleetLauncherKind.PATRIOT_PAC2 || be.kind()==FleetLauncherKind.PATRIOT_PAC3_MSE)){
    var pose=p.last().pose();
@@ -22,12 +24,15 @@ public class FleetLauncherRenderer implements BlockEntityRenderer<FleetLauncherB
            be.kind()==FleetLauncherKind.PATRIOT_PAC2?0:1,d,-1);
    if(band<0){CombatPerfProbe.end(CombatPerfProbe.MODEL_NS,start);return;}
    far=band>0;
+  }else{
+   boolean wasFar=Boolean.TRUE.equals(farState.get(be));
+   far=SamModels.farHysteresis(p,wasFar,LOD_NEAR_DIST,LOD_FAR_DIST);
+   if(far!=wasFar)farState.put(be,far);
   }
   SamModels.lod(far);
   try{draw(be,pt,p,b,light,overlay);}finally{SamModels.lod(false);CombatPerfProbe.end(CombatPerfProbe.MODEL_NS,start);}
  }
- /** Beyond this many blocks launchers draw the icon mesh (10-24 hitch: launcher meshes were the main client cost of this mod). */
- static final double LOD_DIST=48;
+ static final double LOD_NEAR_DIST=48, LOD_FAR_DIST=64;
  private void draw(FleetLauncherBlockEntity be,float pt,PoseStack p,MultiBufferSource b,int light,int overlay){
   if(!be.intact())return; // a launcher entity left under another block (a contraption swap, KH38 crash 10-25): nothing to draw
   float[] a=new float[16];for(int i=0;i<be.kind().cells;i++)a[i]=be.kind().sam()?be.launchAge(i,pt):be.hatch(i,pt);
@@ -41,5 +46,5 @@ public class FleetLauncherRenderer implements BlockEntityRenderer<FleetLauncherB
   int packed=RackVisualShift.readForge(be);if(packed==0)packed=RackVisualShift.cachedPacked(be.getBlockPos());if(packed==0)return;
   p.translate(RackVisualShift.unpackX(packed)/16.0,RackVisualShift.unpackY(packed)/16.0,RackVisualShift.unpackZ(packed)/16.0);
  }
- @Override public int getViewDistance(){return 256;}
+ @Override public int getViewDistance(){return 512;}
 }

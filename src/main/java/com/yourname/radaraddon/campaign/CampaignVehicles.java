@@ -197,8 +197,8 @@ public final class CampaignVehicles {
         double range = d.config.get("tor_range");
         for (CampaignUnit u : d.units.values()) {
             if (u.node != n.id || u.kind != CampaignKind.TOR || !u.alive()) continue;
-            u.radiating = true;
-            RadiatingEmitterIndex.upsert(l, BlockPos.containing(u.pos), u.contact, RadiatingEmitterKind.SEARCH, true);
+            RadiatingEmitterIndex.upsert(l, BlockPos.containing(u.pos), u.contact, RadiatingEmitterKind.SEARCH, u.radiating);
+            if (!u.radiating) continue;
             if (u.ammo <= 0) {
                 if (d.clock < u.restartAfter) continue;
                 u.ammo = TOR_CELLS;
@@ -251,7 +251,7 @@ public final class CampaignVehicles {
 
     /** Command guidance for a Tor round: the Tor must be alive and still within reach of the target. */
     static boolean torGuides(CampaignSavedData d, CampaignUnit launcher, Vec3 target) {
-        if (launcher == null || launcher.kind != CampaignKind.TOR || !launcher.alive() || target == null) return false;
+        if (launcher == null || launcher.kind != CampaignKind.TOR || !launcher.alive() || !launcher.radiating || target == null) return false;
         double reach = d.config.get("tor_range") * 1.2;
         return launcher.pos.distanceToSqr(target) <= reach * reach;
     }

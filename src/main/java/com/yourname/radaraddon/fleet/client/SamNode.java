@@ -12,8 +12,10 @@ public final class SamNode {
  private final boolean missile,seal;
  private final float[] pivot,rotation;
  private final List<float[]> quads=new ArrayList<>();
+ private final boolean[] quadsFlat;
  /** Quads an inventory icon still shows (see lod); null until lod ran: draw the full list. */
  private List<float[]> iconQuads;
+ private boolean[] iconQuadsFlat;
  private final List<SamNode> children=new ArrayList<>();
  private final SamTrack[] ready,launch;
  // One weapon layer per parsed soldier root. Released with the model on resource reload.
@@ -22,6 +24,7 @@ public final class SamNode {
   name=j.get("name").getAsString();cell=j.get("cell").getAsInt();missile=name.matches("missile_\\d+");seal=name.matches("(?:cap|cover|rear_cover)_.*");pivot=vector(j.getAsJsonArray("p"));rotation=vector(j.getAsJsonArray("r"));
   ready=tracks(j.getAsJsonObject("ready"));launch=tracks(j.getAsJsonObject("launch"));
   for(JsonElement e:j.getAsJsonArray("q")){JsonArray a=e.getAsJsonArray();float[] q=new float[a.size()];for(int i=0;i<q.length;i++)q[i]=a.get(i).getAsFloat();quads.add(q);}
+  quadsFlat=SamMeshVertices.precomputeFlat(quads);
   for(JsonElement e:j.getAsJsonArray("children"))children.add(new SamNode(e.getAsJsonObject()));
  }
  private static float[] vector(JsonArray a){return new float[]{a.get(0).getAsFloat(),a.get(1).getAsFloat(),a.get(2).getAsFloat()};}
@@ -39,11 +42,14 @@ public final class SamNode {
   List<float[]> keep=new ArrayList<>();
   for(float[] q:quads){float e=0;for(int a=0;a<4;a++){int b=(a+1)%4;float dx=q[a*8]-q[b*8],dy=q[a*8+1]-q[b*8+1],dz=q[a*8+2]-q[b*8+2];e=Math.max(e,dx*dx+dy*dy+dz*dz);}if(e>=minEdge*minEdge)keep.add(q);}
   iconQuads=keep;
+  iconQuadsFlat=SamMeshVertices.precomputeFlat(keep);
   for(SamNode child:children)child.lod(minEdge);
  }
  public void draw(PoseStack p,VertexConsumer out,int light,int overlay,int mask,float[] ages){draw(p,out,light,overlay,mask,ages,false);}
  public void draw(PoseStack p,VertexConsumer out,int light,int overlay,int mask,float[] ages,boolean icon){
-  List<float[]> visible=icon&&iconQuads!=null?iconQuads:quads;
+  boolean useIcon=icon&&iconQuads!=null;
+  List<float[]> visible=useIcon?iconQuads:quads;
+  boolean[] visibleFlat=useIcon?iconQuadsFlat:quadsFlat;
   if(visible.isEmpty()&&children.isEmpty())return;
   if(cell>=0&&missile&&(mask&(1<<cell))==0)return;
   float age=cell>=0&&ages!=null?ages[cell]:-1;
@@ -60,7 +66,7 @@ public final class SamNode {
   if(sx!=1||sy!=1||sz!=1)p.scale(sx,sy,sz);
   p.translate(-pivot[0],-pivot[1],-pivot[2]);
   var pose=p.last();
-  SamMeshVertices.draw(visible,pose,out,light,overlay);
+  SamMeshVertices.draw(visible,visibleFlat,pose,out,light,overlay);
   for(SamNode child:children)child.draw(p,out,light,overlay,mask,ages,icon);
   p.popPose();
  }

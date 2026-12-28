@@ -217,7 +217,7 @@ public final class CampaignCombat {
         }else if(s.targetPlayer!=null&&s.source!=0){ // a person in the air (elytra / flying), not aboard a VS vehicle
             ServerPlayer p=l.getServer().getPlayerList().getPlayer(s.targetPlayer);
             if(p!=null&&p.serverLevel()==l&&p.isAlive()){Vec3 actual=CampaignIntel.playerPos(p).add(0,1,0);
-                if(FleetRound.of(e)==CampaignShell.AAM && s.pos.distanceToSqr(actual)<AAM_SEEKER*AAM_SEEKER
+                if(!s.torShot && FleetRound.of(e)==CampaignShell.AAM && s.pos.distanceToSqr(actual)<AAM_SEEKER*AAM_SEEKER
                         && com.yourname.radaraddon.radar.SensorScanOps.irClear(l,s.pos,actual)){
                     aim=actual;
                     targetVelocity=p.getDeltaMovement().scale(20);

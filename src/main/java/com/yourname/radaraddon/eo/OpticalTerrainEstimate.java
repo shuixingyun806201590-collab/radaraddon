@@ -1,7 +1,7 @@
 package com.yourname.radaraddon.eo;
 
+import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
 import java.util.IdentityHashMap;
-import java.util.LinkedHashMap;
 import java.util.Map;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -15,16 +15,20 @@ import net.minecraft.world.level.levelgen.Heightmap;
 final class OpticalTerrainEstimate {
     // Generator heights are noise evaluations: 96 a tick per pod was ~1.2% of the server thread (spark 10-21); the cache
     // fills over a few ticks instead (unknown columns read as terrain_pending meanwhile).
-    static final int NONE = Integer.MIN_VALUE, GRID = 8, BUDGET_PER_TICK = 24, MAX_CACHE = 16384;
+    static final int NONE = Integer.MIN_VALUE, GRID = 16, BUDGET_PER_TICK = 6, MAX_CACHE = 16384;
+    private static final long BUDGET_NANOS_PER_TICK = 500_000L;
     private static final Map<ServerLevel, OpticalTerrainEstimate> LEVELS = new IdentityHashMap<>();
-    private final LinkedHashMap<Long, Integer> heights = new LinkedHashMap<>(256, .75f, true);
+    private final Long2IntOpenHashMap heights = new Long2IntOpenHashMap(256);
     private long budgetTick = Long.MIN_VALUE;
     private int budget;
+    private long budgetNanos;
     private boolean failed;
-    /** A ray walks many cells of one 8x8 column in a row: answer those without the access-ordered map. */
+    /** A ray walks many cells of one grid column in a row: answer those without probing the map. */
     private long lastKey = Long.MIN_VALUE;
     private int lastHeight;
-    private OpticalTerrainEstimate() {}
+    private OpticalTerrainEstimate() {
+        heights.defaultReturnValue(NONE);
+    }
 
     static void clear(ServerLevel level) { LEVELS.remove(level); }
     static void clearAll() { LEVELS.clear(); }
@@ -39,12 +43,13 @@ final class OpticalTerrainEstimate {
         int gx = Math.floorDiv(x, GRID), gz = Math.floorDiv(z, GRID);
         long key = ((long) gx << 32) ^ (gz & 0xffffffffL);
         if (key == lastKey) return lastHeight;
-        Integer known = heights.get(key);
-        if (known != null) { lastKey = key; lastHeight = known; return known; }
+        int known = heights.get(key);
+        if (known != NONE) { lastKey = key; lastHeight = known; return known; }
         long now = level.getGameTime();
-        if (budgetTick != now) { budgetTick = now; budget = BUDGET_PER_TICK; }
-        if (budget <= 0) return NONE;
+        if (budgetTick != now) { budgetTick = now; budget = BUDGET_PER_TICK; budgetNanos = BUDGET_NANOS_PER_TICK; }
+        if (budget <= 0 || budgetNanos <= 0L) return NONE;
         budget--;
+        long t0 = System.nanoTime();
         int h;
         try {
             var source = level.getChunkSource();
@@ -54,11 +59,13 @@ final class OpticalTerrainEstimate {
             // A generator that cannot answer off-chunk: keep the old UNKNOWN behaviour for this level.
             failed = true;
             return NONE;
+        } finally {
+            budgetNanos -= Math.max(0L, System.nanoTime() - t0);
         }
+        if (heights.size() >= MAX_CACHE) heights.clear();
         heights.put(key, h);
         lastKey = key;
         lastHeight = h;
-        while (heights.size() > MAX_CACHE) heights.remove(heights.keySet().iterator().next());
         return h;
     }
 }
