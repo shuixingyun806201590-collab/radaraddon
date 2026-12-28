@@ -279,19 +279,19 @@ vec3 macroSurface(vec3 base,vec3 fog,vec3 ray,vec3 sun,float h,float dip,float c
     float distance=outerCloudHit(ray,h,curve,start);
     if (distance<=MacroMapParams.w || distance>=800000.0) return base;
     vec2 direction=ray.xz/max(length(ray.xz),0.000001);
-    vec4 patch=macroAt(direction,distance);
-    if(patch.a<=0.05) return base;
+    vec4 macroSample=macroAt(direction,distance);
+    if(macroSample.a<=0.05) return base;
     // One bounded height-aware correction. Require the refined point to
     // have coverage and compatible class/height, not invented silhouettes.
-    float ground=macroHeight(patch)-MacroSea;
+    float ground=macroHeight(macroSample)-MacroSea;
     float corrected=outerCloudHit(ray,h-ground,curve,start);
     if(corrected<=MacroMapParams.w || corrected>=800000.0 || abs(corrected-distance)>32000.0) return base;
     vec4 refined=macroAt(direction,corrected);
     if(refined.a<=0.05) return base;
-    float water=clamp(patch.b/patch.a,0.0,1.0);
+    float water=clamp(macroSample.b/macroSample.a,0.0,1.0);
     float refinedWater=clamp(refined.b/refined.a,0.0,1.0);
     float agreement=(1.0-smoothstep(0.15,0.45,abs(water-refinedWater)))
-        *(1.0-smoothstep(128.0,512.0,abs(macroHeight(patch)-macroHeight(refined))));
+        *(1.0-smoothstep(128.0,512.0,abs(macroHeight(macroSample)-macroHeight(refined))));
     float fade=smoothstep(MacroMapParams.w,MacroMapParams.w+32000.0,min(distance,corrected))
         *(1.0-smoothstep(720000.0,800000.0,max(distance,corrected)))
         *outerSurfaceWeight(h,dip,elev,curve,start)*agreement;
@@ -301,7 +301,7 @@ vec3 macroSurface(vec3 base,vec3 fog,vec3 ray,vec3 sun,float h,float dip,float c
     vec3 material=mix(land,vec3(0.14,0.33,0.49),refinedWater)*day;
     float trans=exp(-0.22*corrected/max(h,1.0));
     vec3 target=mix(fog*vec3(0.52,0.63,0.72),material,trans);
-    return mix(base,target,clamp(min(patch.a,refined.a)*fade,0.0,1.0));
+    return mix(base,target,clamp(min(macroSample.a,refined.a)*fade,0.0,1.0));
 }
 
 vec3 solarLayer(vec3 ray, vec3 sun, float h, float dip, float dry) {

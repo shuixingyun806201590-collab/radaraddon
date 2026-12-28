@@ -85,6 +85,10 @@ public final class NearFlightWiringProbe {
     private static int checks;
 
     static final class Minecraft { Object entity; Object getCameraEntity() { return entity; } }
+    static final class DhGroundNearCoverage {
+        static boolean compiled;
+        static boolean available() { return compiled; }
+    }
     static final class Vec3 {
         final double x,y,z;
         Vec3(double x,double y,double z) { this.x=x; this.y=y; this.z=z; }
@@ -171,6 +175,11 @@ public final class NearFlightWiringProbe {
         resetHook(); check(!nearBackfillFrame && !NEAR_BACKFILL.active(),"forget reset clears both modes");
         sample(new Object(),entity,10000,64,-10000,150_000_000L,false); beginFrame(); snapshot("world_reset",false);
         sample(level,new Object(),10000,64,-10000,200_000_000L,false); beginFrame(); snapshot("camera_entity_reset",false);
+        if (@@CHECK_COMPILED@@) {
+            DhGroundNearCoverage.compiled=true;
+            beginFrame();
+            check(shader.uniform.values[3]==0 && primeHalf(false)==0, "compiled columns supersede the radius estimate");
+        }
         System.out.println("{\"checks\":"+checks+",\"failed_checks\":"+failures.size()
             +",\"failures\":["+String.join(",",failures)+"],\"cases\":{"+String.join(",",cases)+"}}");
     }
@@ -184,7 +193,7 @@ def collect_wiring(root=ROOT, *, baseline=False, baseline_ref=DEFAULT_BASELINE_R
     source = (subprocess.check_output(["git", "show", baseline_ref + ":" + MESH], cwd=root, text=True)
               if baseline else (root / MESH).read_text())
     parts = routing(source, baseline=baseline)
-    java = JAVA
+    java = JAVA.replace("@@CHECK_COMPILED@@", "false" if baseline else "true")
     for key in ("update", "latch", "predicate", "frame_call", "square", "loaded", "resets"):
         java = java.replace("@@" + key.upper() + "@@", parts[key])
     with tempfile.TemporaryDirectory(prefix="farmesh-near-flight-wiring-") as work:

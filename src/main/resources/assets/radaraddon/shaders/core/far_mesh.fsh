@@ -651,7 +651,11 @@ void main() {
         if (all(lessThan(at, size))) {
             ivec4 owners = texelFetch(FarDhCoverage, ivec2(at.x, at.y + h.w), 0);
             if (owners.y != 0) discard;
-            if (owners.x != 0 && FarDhOwnershipRadius > 0.0
+            // A DH submission is not proof that the top of every column was
+            // drawn. In mode 2, depth already protects top faces and nearer
+            // geometry. Allow only bare terrain to close the remaining gaps.
+            bool packSurface = FarMode > 1.5 && FarObject < 0.5;
+            if (!packSurface && owners.x != 0 && FarDhOwnershipRadius > 0.0
                     && dot(relXZ, relXZ) < FarDhOwnershipRadius * FarDhOwnershipRadius) {
                 // A submitted DH chunk can lose pixels to the near clip or the dither test.
                 // Only test depth in the overlap; keep world ownership elsewhere (runways).

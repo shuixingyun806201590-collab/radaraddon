@@ -295,6 +295,18 @@ public final class FarMeshShaderReview {
         glUniform1f(loc("FarMode"), 1);
         glUniform4f(loc("FarSurface"), 0,0,0,0);
         check(draw(0)[3] == .75f, "pack water coverage");
+        owners(1,0,0,0);
+        glUniform1f(loc("FarPass"), 0);
+        check(draw(0)[3] == -1, "sky fallback must still yield to DH");
+        glUniform1f(loc("FarMode"), 2);
+        check(draw(0)[3] == .75f, "primed pack can close a DH water gap");
+        glVertexAttrib4f(color, .7f,.32f,.23f,1);
+        check(draw(0)[3] == 1, "primed pack can close a DH land gap");
+        owners(1,1,0,0);
+        check(draw(0)[3] == -1, "priming preserves compiled vanilla ownership");
+        owners(0,0,1,0);
+        check(draw(0)[3] == -1, "priming preserves observed columns");
+        owners(0,0,0,0);
         glUniform1f(loc("FarMode"), 0);
         glUniform1f(loc("FarPass"), 1);
         glVertexAttrib4f(color, .7f,.32f,.23f,1);

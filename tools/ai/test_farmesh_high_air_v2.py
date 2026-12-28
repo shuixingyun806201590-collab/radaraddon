@@ -403,13 +403,24 @@ class HighAirV2(unittest.TestCase):
         l1 = text(CLIENT / "DhGroundL1Feed.java")
         def body(source, name):
             return re.search(r"(?:float|vec3) "+name+r"\([^\n]*\) \{[\s\S]*?\n\}", source).group()
-        self.assertEqual(body(mesh, "cloudCover"), body(cloud, "cloudCover"))
+        # The terrain shader can soften the shadow transfer function. Check
+        # both opt-in curves and parity of the legacy branch with the sky.
+        cover = body(mesh, "cloudCover")
+        for curve in ("FarPolish.x > 0.5 ? smoothstep(0.24, 0.80, n)",
+                      "FarSurface.x > 0.5 ? smoothstep(0.36, 0.68, n)",
+                      "FarSurface.x > 0.5 ? smoothstep(0.42,0.72,density) * smoothstep(0.26,0.59,macro)"):
+            self.assertIn(curve, cover)
+            cover = re.sub(re.escape(curve) + r"\s*:\s*", "", cover)
+        self.assertEqual(cover, body(cloud, "cloudCover"))
         self.assertEqual(body(mesh, "airColumn"), body(sky, "airColumn"))
         self.assertEqual(body(mesh, "atmosphereColour"), body(sky, "atmosphereColour"))
         self.assertEqual(body(mesh, "outerSurfaceWeight"), body(sky, "outerSurfaceWeight"))
         self.assertEqual(body(mesh, "outerSurfaceColour"), body(sky, "outerSurfaceColour"))
         self.assertEqual(body(mesh, "outerCloudHit"), body(sky, "outerCloudHit"))
-        self.assertEqual(body(mesh, "outerCloudColour"), body(sky, "outerCloudColour"))
+        overlap = body(mesh, "outerCloudColour")
+        self.assertIn("if (cap <= 0.76*params.w) return base;", overlap)
+        self.assertEqual(re.sub(r"    // Allow the overlap[^\n]*\n", "", overlap)
+                         .replace("cap <= 0.76*params.w", "cap <= params.w"), body(sky, "outerCloudColour"))
         self.assertIn("min(tangent, 1000000.0)", sky)
         self.assertIn("float localSun = sunAlt+dip*azimuth*limb;", sky)
         self.assertIn("nightGate", sky)
@@ -422,7 +433,7 @@ class HighAirV2(unittest.TestCase):
         self.assertIn("if (day >= 1.0)", sky)
         self.assertIn("airColumn(h,dip,sunAlt)", sky)
         self.assertIn("smoothstep(0.75,0.85,d)*unoccluded*dry", sky)
-        self.assertEqual(body(mesh, "cloudCover"), body(sky, "cloudCover"))
+        self.assertEqual(cover, body(sky, "cloudCover"))
         self.assertIn("DhGroundHighAir.meshFarPlane", java)
         self.assertIn("DhGroundMeshAfterPack.meshProjection(near,far,(float)reach)", java)
         self.assertIn("uniform float MeshReach;", pack)
@@ -434,8 +445,9 @@ class HighAirV2(unittest.TestCase):
         self.assertEqual(body(mesh, "cloudPeriodic"), body(cloud, "cloudPeriodic"))
         self.assertIn("uniform vec2 PlanetCurve;", pack)
         self.assertIn("MeshPlanes.y <= 0.0 || !clearPackSky(p)", pack)
-        self.assertIn("HighAir.z <= 0.0 || MeshPlanes.y", pack)
-        self.assertIn("min(HighAir.x,HighAir.z) * edge", pack)
+        self.assertIn("HighAir.y <= 2500.0 || MeshPlanes.y", pack)
+        self.assertIn("smoothstep(2500.0, 4900.0, HighAir.y) * edge", pack)
+        self.assertIn("DhGroundMesh.radialReach(meshReach)", pack)
         self.assertIn("float horizonAA = clamp(fwidth(rayAbove)", sky)
         self.assertIn("airDither(gl_FragCoord.xy)", sky)
         self.assertIn("abs(sun.z) > 0.9999", sky)

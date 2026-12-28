@@ -197,7 +197,7 @@ public final class DhGroundComposite {
 
 	// ---- the depth prime: the scene's depth, less the bias, into the mesh's own depth (far_cover.glsl farLimitZ)
 	private static int program, vao, uMc, uDh, uScene, uBias, uProj, uUp, uYield, uGap, uDhYield;
-	private static int uGuard, uBackdrop, uCurrentColor, uOpaqueDepth;
+	private static int uGuard, uBackdrop, uCurrentColor, uOpaqueDepth, uPackCover;
 	private static boolean programBroken;
 	private static String programError = "";
 	static final String PRIME_VSH = "#version 150\nvoid main(){vec2 p=vec2((gl_VertexID<<1)&2,gl_VertexID&2);gl_Position=vec4(p*2.0-1.0,0.0,1.0);}\n";
@@ -205,6 +205,7 @@ public final class DhGroundComposite {
 			uniform sampler2D Mc; uniform sampler2D Dh;
 			uniform sampler2D CloudBackdrop, CurrentSceneColor, OpaqueDepth;
 			uniform int GuardForeground;
+			uniform int PackCover;
 			uniform vec4 FarScene; uniform vec4 FarBias; uniform vec4 FarProj; uniform vec4 FarUp; uniform vec4 FarYield; uniform float FarDhYield;
 			void main() {
 			    if (GuardForeground != 0) {
@@ -215,6 +216,21 @@ public final class DhGroundComposite {
 			                && abs(texelFetch(Mc, p, 0).r - texelFetch(OpaqueDepth, p, 0).r) <= 1.0 / 16777215.0) {
 			            gl_FragDepth = 0.0;
 			            return;
+			        }
+			    }
+			    // In the private after-pack target, never replace the near field or a
+			    // visible native top. A deeper section wall beyond a missing column
+			    // still competes with the mesh in eye space (farLimitZ below).
+			    if (PackCover != 0) {
+			        ivec2 p = ivec2(gl_FragCoord.xy);
+			        float vd = texelFetch(Mc, p, 0).r;
+			        if (!(vd >= 0.0)) { gl_FragDepth = 0.0; return; }
+			        if (vd < 1.0 - FarEmptyGap) {
+			            float zv = farLinear(vd, FarScene.x, FarScene.y);
+			            if (zv <= 32.0 || farTopFace(Mc, Dh, p, zv, FarScene, FarProj, FarUp.xyz)) {
+			                gl_FragDepth = 0.0;
+			                return;
+			            }
 			        }
 			    }
 			    // loaded yield (pass G, AIRC 11-25): where vanilla's own ground is inside the loaded square (half side FarYield.w,
@@ -297,6 +313,7 @@ public final class DhGroundComposite {
 		uYield = org.lwjgl.opengl.GL20.glGetUniformLocation(p, "FarYield");
 		uGap = org.lwjgl.opengl.GL20.glGetUniformLocation(p, "FarEmptyGap");
 		uDhYield = org.lwjgl.opengl.GL20.glGetUniformLocation(p, "FarDhYield");
+		uPackCover = org.lwjgl.opengl.GL20.glGetUniformLocation(p, "PackCover");
 		return true;
 	}
 
@@ -325,15 +342,16 @@ public final class DhGroundComposite {
 	 * what is there (GL_LESS: pass W keeps pass G's mesh), in the mesh projection's planes meshNear / meshFar. Colour untouched.
 	 * The caller has saved the GL state and puts it back.
 	 */
-	static void prime(int mcDepth, float mcNear, float mcFar, float p00, float p11, int dhDepth, float dhNear, float dhFar, float meshNear, float meshFar, float upX, float upY, float upZ, boolean water) {
-		prime(mcDepth, mcNear, mcFar, p00, p11, dhDepth, dhNear, dhFar, meshNear, meshFar, upX, upY, upZ, water, 0f, 0f, 0f, 0f);
+	static void primePack(int mcDepth, float mcNear, float mcFar, float p00, float p11, int dhDepth, float dhNear, float dhFar, float meshNear, float meshFar, float upX, float upY, float upZ) {
+		prime(mcDepth, mcNear, mcFar, p00, p11, dhDepth, dhNear, dhFar, meshNear, meshFar, upX, upY, upZ, false, 0f, 0f, 0f, 0f, true);
 	}
-
-	/** Depths within this of 1 taken as nothing drawn by the next prime (the shader-pack path: 1e-5), then 0 again. */
-	static float emptyGap;
 
 	/** As above; eastX/Y/Z the world's east in eye space and half the loaded square's side (blocks, 0: no loaded yield). */
 	static void prime(int mcDepth, float mcNear, float mcFar, float p00, float p11, int dhDepth, float dhNear, float dhFar, float meshNear, float meshFar, float upX, float upY, float upZ, boolean water, float eastX, float eastY, float eastZ, float loadedHalf) {
+		prime(mcDepth, mcNear, mcFar, p00, p11, dhDepth, dhNear, dhFar, meshNear, meshFar, upX, upY, upZ, water, eastX, eastY, eastZ, loadedHalf, false);
+	}
+
+	private static void prime(int mcDepth, float mcNear, float mcFar, float p00, float p11, int dhDepth, float dhNear, float dhFar, float meshNear, float meshFar, float upX, float upY, float upZ, boolean water, float eastX, float eastY, float eastZ, float loadedHalf, boolean pack) {
 		org.lwjgl.opengl.GL20.glUseProgram(program);
 		GL30.glBindVertexArray(vao);
 		GL11.glDisable(GL11.GL_BLEND);
@@ -357,7 +375,8 @@ public final class DhGroundComposite {
 		org.lwjgl.opengl.GL20.glUniform4f(uProj, p00, p11, meshNear, meshFar);
 		org.lwjgl.opengl.GL20.glUniform4f(uUp, upX, upY, upZ, water ? (float) waterClear : 0f);
 		org.lwjgl.opengl.GL20.glUniform4f(uYield, eastX, eastY, eastZ, loadedHalf);
-		org.lwjgl.opengl.GL20.glUniform1f(uGap, emptyGap);
+		org.lwjgl.opengl.GL20.glUniform1f(uGap, pack ? 1e-5f : 0f);
+		org.lwjgl.opengl.GL20.glUniform1i(uPackCover, pack ? 1 : 0);
 		org.lwjgl.opengl.GL20.glUniform1f(uDhYield, com.yourname.radaraddon.dhground.DhGroundConfig.meshYieldToDh() ? 1f : 0f);
 		boolean guard = water && FarWaterCloudCoverage.bindForeground();
 		try {
@@ -538,8 +557,8 @@ public final class DhGroundComposite {
 	/** Pass G: the mesh gives way to vanilla's ground anywhere in the loaded square (no distance test there); off: by distance. */
 	/** User 12-02 (mesh water and hills over a runway built on the sea, seen level from the ground): on by default. */
 	static boolean loadedYield = true;
-	/** With a shader pack (meshWithShaders after): the same prime there (off: the pack's sky pixels only, as before; bench D 11-25 b8402: primed, no mesh drawn, cause open). */
-	static boolean packPrime;
+	/** The pack target owns its own depth. The diagnostic switch still permits a sky-only comparison. */
+	static boolean packPrime = true;
 
 	// ---- GPU time: GL_TIMESTAMP pairs per pass, a ring of frames, read when available
 	static final int PASS_G = 0, PASS_W = 1, PASSES = 11, RING = 4;

@@ -390,7 +390,9 @@ public final class DhGroundMeshAfterPack {
 		meshReach = reach;
 	}
 
-	static boolean prime(float meshNear, float meshFar, Matrix4f view, boolean dhReady, float dhNear, float dhFar) {
+	private static final org.joml.Vector3f PRIME_UP = new org.joml.Vector3f();
+
+	static boolean prime(float meshNear, float meshFar, Matrix4f view, boolean dhReady) {
 		if (broken || !sceneFresh || sceneCopy == 0 || !DhGroundComposite.primeReady()) return false;
 		int dh = dhDepth();
 		// The prime compares depths numerically too; feeding it native DH
@@ -399,12 +401,22 @@ public final class DhGroundMeshAfterPack {
 		// the existing sky-only composite instead of covering unknown geometry.
 		if ((dh > 0 && !validPlanes(packDhNear, packDhFar)) || (dhReady && dh == 0)) return false;
 		float m22 = KEPT_PROJ.m22(), m32 = KEPT_PROJ.m32();
-		org.joml.Vector3f up = view.transformDirection(new org.joml.Vector3f(0, 1, 0));
-		DhGroundComposite.emptyGap = 1e-5f;
+		if (!validPlanes(m32 / (m22 - 1f), m32 / (m22 + 1f)) || !validPlanes(meshNear, meshFar)
+				|| !(Math.abs(KEPT_PROJ.m00()) > 1e-5f && Math.abs(KEPT_PROJ.m11()) > 1e-5f)) return false;
+		org.joml.Vector3f up = view.transformDirection(PRIME_UP.set(0, 1, 0));
+		if (!up.isFinite()) return false;
+		// Shadow samplers override the texture's own compare mode. Detach them
+		// only for the two raw depth inputs and restore even on a failed draw.
+		boolean samplers = org.lwjgl.opengl.GL.getCapabilities().OpenGL33;
+		int mcSampler = samplers ? GL30.glGetIntegeri(org.lwjgl.opengl.GL33.GL_SAMPLER_BINDING, 0) : 0;
+		int dhSampler = samplers ? GL30.glGetIntegeri(org.lwjgl.opengl.GL33.GL_SAMPLER_BINDING, 1) : 0;
 		try {
-			DhGroundComposite.prime(sceneCopy, m32 / (m22 - 1f), m32 / (m22 + 1f), KEPT_PROJ.m00(), KEPT_PROJ.m11(), dh, packDhNear, packDhFar, meshNear, meshFar, up.x, up.y, up.z, false);
+			if (mcSampler != 0) org.lwjgl.opengl.GL33.glBindSampler(0, 0);
+			if (dhSampler != 0) org.lwjgl.opengl.GL33.glBindSampler(1, 0);
+			DhGroundComposite.primePack(sceneCopy, m32 / (m22 - 1f), m32 / (m22 + 1f), KEPT_PROJ.m00(), KEPT_PROJ.m11(), dh, packDhNear, packDhFar, meshNear, meshFar, up.x, up.y, up.z);
 		} finally {
-			DhGroundComposite.emptyGap = 0f;
+			if (mcSampler != 0) org.lwjgl.opengl.GL33.glBindSampler(0, mcSampler);
+			if (dhSampler != 0) org.lwjgl.opengl.GL33.glBindSampler(1, dhSampler);
 		}
 		// (begin()'s draw state for the tiles back: depth test LEQUAL with writes, all colours)
 		GL11.glEnable(GL11.GL_DEPTH_TEST);
@@ -552,7 +564,7 @@ public final class DhGroundMeshAfterPack {
 			// dhDepth() resolved the projection of the actual sampled pack texture.
 			GL20.glUniform4f(uDepthPlanes, mn, mf, packDhNear, packDhFar);
 			GL20.glUniform2f(uMeshPlanes, meshNear, meshFar);
-			GL20.glUniform1f(uMeshReach,meshReach);
+			GL20.glUniform1f(uMeshReach,DhGroundMesh.radialReach(meshReach));
 			GL20.glUniform2f(uProjScale, KEPT_PROJ.m00(), KEPT_PROJ.m11());
 			GL20.glUniform1i(uEdgePass, 0);
 			GL20.glUniform1i(uEdgeReady, 0);
@@ -1293,7 +1305,11 @@ public final class DhGroundMeshAfterPack {
 				lockWay = "Iris write lock could not be lifted (" + t.getClass().getSimpleName() + ")";
 			}
 		}
-		// (whatever the unlock put back from the cache: writes on as set for the mesh; begin()'s state put back in end())
+		// Apply/unlock can restore a shadow pass's cull state or write masks.
+		// Both windings of the skirts must reach the same private depth target.
+		GL30.glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, fbo);
+		GL11.glDisable(GL11.GL_CULL_FACE);
+		GL11.glDisable(GL11.GL_BLEND);
 		GL11.glColorMask(true, true, true, true);
 		GL11.glDepthMask(true);
 		GL11.glEnable(GL11.GL_DEPTH_TEST);
@@ -1453,6 +1469,10 @@ public final class DhGroundMeshAfterPack {
 			}
 			float meshDistance(vec2 p, float elev) {
 			    float z = terrainDepth(p, 1);
+			    // An unmeasured mountain has no sea-plane intersection. Use the
+			    // far limit even above the horizon, independent of eye bob.
+			    if (!(z > 0.0) && !meshWater(p))
+			        return MeshPlanes.y > 0.0 ? min(MeshPlanes.y, 4000000.0) : 0.0;
 			    if (HighAir.x > 0.0) {
 			        // The legacy 60 km cap is for its old fog formula only. A high
 			        // view can reach much farther, and needs the actual slant length.
@@ -1514,8 +1534,20 @@ public final class DhGroundMeshAfterPack {
 			vec3 meshShown(vec2 p, float elev) {
 			    vec3 c = meshTone(p);
 			    if (Clouds != 2) return c;
-			    vec3 pic = texture(Pic, p).rgb;
 			    vec3 base = texture(FogSky, vec2(0.5)).rgb;
+			    if (!meshWater(p)) {
+			        // Pic contains the finished sky *behind* this opaque surface.
+			        // Luminance cannot establish cloud depth. Even a small change
+			        // in camera height can slide a bright cloud across a ridge.
+			        vec3 air = clamp(base, 0.0, 1.0);
+			        if (HighAir.z > 0.0) air = mix(air, packAirTarget(p,elev), HighAir.x * HighAir.z);
+			        float haze = 1.0 - atmosphereT(meshDistance(p,elev), elev);
+			        // Keep relief through display-space haze at low altitude.
+			        // Restore the full slant column smoothly for orbital views.
+			        float strength = mix(mix(0.82, 0.60, HighAir.w), 1.0, HighAir.x);
+			        return mix(c, air, haze * strength);
+			    }
+			    vec3 pic = texture(Pic, p).rgb;
 			    bool behindTerrain = Primed == 1 && (skyDepthAt(Scene,p) < 0.99999 || dhAt(p));
 			    if (behindTerrain) pic = base;
 			    float hi = max(pic.r, max(pic.g, pic.b));
@@ -1531,12 +1563,12 @@ public final class DhGroundMeshAfterPack {
 			        cloud *= 1.0-HighAir.x*packSolarKeep(dot(packRay(p),highAirSun()));
 			    c = mix(c, pic, cloud);
 			    float hazeFar = meshDistance(p, elev);
-			    // Do not change the cloud detection or the land path.
+			    // Preserve the water cloud detection and haze used by seam matching.
 			    // At full high-air weight the regional estimate is unused.
 			    vec3 air = pic;
 			    // Use one stable haze input before the regional estimate so the
 			    // directional probe is not run twice. Cloud overlay stays above.
-			    if (LowWaterHaze > 0.0 && meshWater(p))
+			    if (LowWaterHaze > 0.0)
 			        air = mix(air, clamp(base,0.0,1.0), LowWaterHaze);
 			    if (HighAir.x < 1.0) air = waterAir(p, air);
 			    if (HighAir.x > 0.0) {
@@ -2394,19 +2426,19 @@ public final class DhGroundMeshAfterPack {
 			    float distance=outerCloudHit(ray,h,curve,start);
 			    if (distance<=MacroMapParams.w || distance>=800000.0) return base;
 			    vec2 direction=ray.xz/max(length(ray.xz),0.000001);
-			    vec4 patch=macroAt(direction,distance);
-			    if(patch.a<=0.05) return base;
+			    vec4 macroSample=macroAt(direction,distance);
+			    if(macroSample.a<=0.05) return base;
 			    // One bounded height-aware correction. Require the refined point to
 			    // have coverage and compatible class/height, not invented silhouettes.
-			    float ground=macroHeight(patch)-MacroSea;
+			    float ground=macroHeight(macroSample)-MacroSea;
 			    float corrected=outerCloudHit(ray,h-ground,curve,start);
 			    if(corrected<=MacroMapParams.w || corrected>=800000.0 || abs(corrected-distance)>32000.0) return base;
 			    vec4 refined=macroAt(direction,corrected);
 			    if(refined.a<=0.05) return base;
-			    float water=clamp(patch.b/patch.a,0.0,1.0);
+			    float water=clamp(macroSample.b/macroSample.a,0.0,1.0);
 			    float refinedWater=clamp(refined.b/refined.a,0.0,1.0);
 			    float agreement=(1.0-smoothstep(0.15,0.45,abs(water-refinedWater)))
-			        *(1.0-smoothstep(128.0,512.0,abs(macroHeight(patch)-macroHeight(refined))));
+			        *(1.0-smoothstep(128.0,512.0,abs(macroHeight(macroSample)-macroHeight(refined))));
 			    float fade=smoothstep(MacroMapParams.w,MacroMapParams.w+32000.0,min(distance,corrected))
 			        *(1.0-smoothstep(720000.0,800000.0,max(distance,corrected)))
 			        *outerSurfaceWeight(h,dip,elev,curve,start)*agreement;
@@ -2416,7 +2448,7 @@ public final class DhGroundMeshAfterPack {
 			    vec3 material=mix(land,vec3(0.14,0.33,0.49),refinedWater)*day;
 			    float trans=exp(-0.22*corrected/max(h,1.0));
 			    vec3 target=mix(fog*vec3(0.52,0.63,0.72),material,trans);
-			    return mix(base,target,clamp(min(patch.a,refined.a)*fade,0.0,1.0));
+			    return mix(base,target,clamp(min(macroSample.a,refined.a)*fade,0.0,1.0));
 			}
 			bool clearPackSky(vec2 p) {
 			    if (!(skyDepthAt(Scene,p) >= 0.999999)) return false;
@@ -2494,13 +2526,14 @@ public final class DhGroundMeshAfterPack {
 			// Keep material tags in Mesh.a untouched. Coverage is a separate, final
 			// compositor weight; use the measured mesh depth, not a colour heuristic.
 			float highCoverage(vec2 p, float elev) {
-			    if (Clouds != 2 || HighAir.x <= 0.0 || HighAir.z <= 0.0 || MeshPlanes.y <= 0.0 || !clearPackSky(p)) return 1.0;
+			    // A missing fog sample changes the sky grade, never the outline of the mesh.
+			    if (Clouds != 2 || HighAir.y <= 2500.0 || MeshPlanes.y <= 0.0 || !clearPackSky(p)) return 1.0;
 			    float z = terrainDepth(p, 1);
 			    if (z <= 0.0) return 1.0;
 			    float reach = MeshReach > 0.0 ? MeshReach : MeshPlanes.y / 1.5;
 			    float horizontal = z * rayLength(p) * max(0.0, cos(elev));
 			    float edge = smoothstep(0.48, 0.98, horizontal / max(1.0, reach));
-			    return 1.0 - min(HighAir.x,HighAir.z) * edge;
+			    return 1.0 - smoothstep(2500.0, 4900.0, HighAir.y) * edge;
 			}
 			void main() {
 			    if (EdgePass != 0) {

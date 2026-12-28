@@ -4,6 +4,8 @@
 
 ## 活跃任务
 
+- **rivers · [外部光影深度与体积云](docs/ai/tasks/2026-12-28-pack-depth.md)**　海猴 integrate-atmos-depth-1228 接 c4be6ac746fd，排查交界侧壁、远山透明、立体云和高空外缘。玩家在线只做离线验证，退出后再进池和部署。
+
 - **rivers · [远景大气与四包兼容](docs/ai/tasks/2026-12-28-atmosphere.md)**　海猴 integrate-atmosphere-1228 沿 3305d19d7、a2d60db6d3ea，含奇观。18:42:13 已装 cda016664920 / B92C2FB4，前后 223/223，原 A8E74B3F 已备。TK-017 五组 75 图与旧 Photon 对照 15 图，双槽已空。未改配置，外部包需按[设置](docs/ai/SHADER-PACKS.md)关闭包内云。俯视海面接缝旧版同样可见，见卡。
 
 - **guard-50 · 火箭 CCIP 与 T 视角**　integrate-flow-1228 沿 3e099d30c289。未发射时按下一挂架预瞄，缺地形用虚线 EST，选中非制导火箭与自由落体弹时机头接管鼠标。12:45:43 已按用户要求覆盖海猴 954c7c7b2c9e / 8F50926F，前后 215/215。旧包 1E42AA68 备于 D:/CodexBuilds/flow1228-test/sight/backup-212d4f67d0f9-1E42AA68/。火箭路径、挂架 24 项、离线落点与 100 轮输入切换通过。原进程 16876 未关，双视角与实际飞行待重启验证。

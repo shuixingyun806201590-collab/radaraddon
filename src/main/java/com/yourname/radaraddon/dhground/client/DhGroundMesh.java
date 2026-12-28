@@ -514,6 +514,17 @@ public final class DhGroundMesh {
 	private static Vec3 lastCam;
 	private static long lastAt;
 
+	/** Radius for the final pack colour transition only. DhGroundRings tests tile centres, so the
+	 * last face can fall half a tile short. The camera can also move while the next plan is pending.
+	 * Keep the nominal reach for requests, mesh projection, macro data and private depth. */
+	static float radialReach(float nominal) {
+		if (!(nominal > 0f) || !Float.isFinite(nominal) || ringPlan == null) return 0f;
+		Vec3 eye = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+		double drift = Math.hypot(eye.x - ringPlan.x(), eye.z - ringPlan.z());
+		if (!Double.isFinite(drift)) return 0f;
+		return (float) Math.max(1.0, nominal - 0.5 * DhGroundTile.size(ringPlan.top()) - drift);
+	}
+
 	private static void ask(long now, long deadline) {
 		if (!DhGroundMemoryGuard.baseRoom()) { requestHeld++; return; }
 		// Expired timestamps no longer suppress retries. Prune in the original scan
@@ -1138,7 +1149,10 @@ public final class DhGroundMesh {
 		}
 		// (0.1.6.9, the mesh under a shader pack: the same per-pixel decision as without one, into our frame buffer's depth; with
 		// meshComposite only, the old sky-pixels-only way otherwise)
-		if (packPrime && DhGroundMeshAfterPack.prime(near, far, camView, DhGroundMeshDh.ready(e.getPartialTick()), DhGroundMeshDh.near, DhGroundMeshDh.far)) {
+		if (packPrime && DhGroundMeshAfterPack.prime(near, far, camView, DhGroundMeshDh.ready(e.getPartialTick()))) {
+			// Only a depth-primed private target can resolve an incomplete DH
+			// rectangle per pixel. Never enable this for the sky-only fallback.
+			if (DhGroundConfig.meshDhCover()) shader.safeGetUniform("FarMode").set(2f);
 			shader.clear();
 			VertexBuffer.unbind();
 		}

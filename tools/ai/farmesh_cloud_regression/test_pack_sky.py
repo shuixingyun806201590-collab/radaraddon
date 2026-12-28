@@ -19,7 +19,7 @@ def source(name):
                   (SHADERS / name).read_text(encoding="utf-8"), flags=re.M)
 
 
-def uniforms(props, y, sun, rain, flash, wind, pitch, cloud, old, seconds):
+def uniforms(props, y, sun, rain, flash, wind, pitch, cloud, old, seconds, terrain_far):
     n, f = .05, 1400.
     proj = np.array([[1, 0, 0, 0], [0, W/H, 0, 0], [0, 0, -(f+n)/(f-n), -2*f*n/(f-n)], [0, 0, -1, 0]])
     a = math.radians(pitch)
@@ -30,13 +30,14 @@ def uniforms(props, y, sun, rain, flash, wind, pitch, cloud, old, seconds):
     def flat(m):
         return tuple(m.T.flatten())
 
-    def phase(scales):
-        return tuple(math.fmod(coord / scale, 64) for scale in scales for coord in wind)
+    def phase(scale):
+        return tuple((coord / scale) % 1 for coord in wind)
 
     values = dict(
         Scene=0, Distant=1, Terrain=2, DepthSources=(1, 1), Planes=(n, f, 2, 12000),
-        TerrainPlanes=(1, 56000), CameraHeight=y, InvClip=flat(np.linalg.inv(clip)), InvScale=(1., H/W),
-        Wind=phase((3000, 1300)), DetailWind=phase((420, 187.5)), CurtainPhase=seconds % 3000 * math.tau / 3000,
+        TerrainPlanes=(1, terrain_far), CameraHeight=y, InvClip=flat(np.linalg.inv(clip)), InvScale=(1., H/W),
+        Wind=phase(8000)+phase(1800), MacroWind=phase(24000), CurtainPhase=seconds % 3000 * math.tau / 3000,
+        Shape=3, Volume=3, LayerDrift=(0.,65.,0.,645.),
         Climate=(y-63, sun, rain, 192), Layers=(cloud, old), StormCount=1 if flash else 0,
         StormOrigin=[(0., 265., -1000., flash)] + [(0., 0., -1200., 0.)] * 3,
         StormShape=[(300., 103.)] * 4, Viewport=(W, H),
@@ -56,27 +57,41 @@ def main():
         return shader, ctx.vertex_array(shader, [])
 
     clouds = program("cumulus.vert", "pack_atmosphere.frag")
+    march = program("cumulus.vert", "pack_volume.frag")
+    data = (SHADERS.parents[1] / "clouds/shape128.rgba8").read_bytes()
+    shape = ctx.texture3d((128, 128, 128), 4, data=data)
+    shape.build_mipmaps()
+    shape.filter = (gl.LINEAR_MIPMAP_LINEAR, gl.LINEAR)
+    field = ctx.texture((W//2, H//2), 4, dtype="f2")
+    field.filter = (gl.NEAREST, gl.NEAREST)
+    trace = ctx.framebuffer(color_attachments=[field])
     bolts = program("lightning.vert", "pack_lightning.frag")
     depths = [ctx.texture((W, H), 1, dtype="f4") for _ in range(3)]
     frame = ctx.framebuffer(color_attachments=[ctx.texture((W, H), 4, dtype="f4")])
 
     def draw(target=frame, bolt=False, y=70, sun=1, rain=0, flash=0, mask=None, wind=(41350, 6570),
-             pitch=0., cloud=1., old=0., invalid=False, blend=False, seconds=0., samples=(1., 1., 1.)):
-        target.use()
-        target.clear(0, 0, 0, .25 if blend else 0)
-        if blend:
-            ctx.enable(gl.BLEND)
-            ctx.blend_func = gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE
-        else:
-            ctx.disable(gl.BLEND)
+             pitch=0., cloud=1., old=0., invalid=False, blend=False, seconds=0., samples=(1., 1., 1.),
+             terrain_far=56000):
+        ctx.disable(gl.BLEND)
         for i, depth in enumerate(depths):
             plane = np.full((H, W), samples[i], dtype="f4")
             if i == mask:
                 plane[:] = np.nan if invalid else .95
             depth.write(plane)
             depth.use(i)
+        if not bolt:
+            trace.use()
+            shape.use(3)
+            uniforms(march[0], y, sun, rain, flash, wind, pitch, cloud, old, seconds, terrain_far)
+            march[1].render(vertices=3)
+            field.use(3)
+        target.use()
+        target.clear(0, 0, 0, .25 if blend else 0)
+        if blend:
+            ctx.enable(gl.BLEND)
+            ctx.blend_func = gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ZERO, gl.ONE
         shader, vao = bolts if bolt else clouds
-        uniforms(shader, y, sun, rain, flash, wind, pitch, cloud, old, seconds)
+        uniforms(shader, y, sun, rain, flash, wind, pitch, cloud, old, seconds, terrain_far)
         if bolt:
             vao.render(vertices=6, instances=24)
         else:
@@ -120,8 +135,27 @@ def main():
         assert visible(draw(y=5500, pitch=-35, sun=sun, rain=.5))
         assert not visible(draw(y=22000, rain=1, old=1))
     print("upper sky, no clouds, flight and outer hand-off OK")
+    # A flat XZ card misses horizontal rays inside the cloud. Both decks must
+    # contribute here, with no camera-height switch at old or new boundaries.
+    for height in (680, 1800):
+        band = draw(y=height, pitch=0.)[H//2-1:H//2+1, :, 3]
+        assert np.mean(band) > .05
+        print("in-cloud horizontal alpha", height, np.mean(band))
+    for height in (192, 277, 902, 1172, 2782):
+        lo = draw(y=height-.25)[..., 3]
+        hi = draw(y=height+.25)[..., 3]
+        assert np.mean(np.abs(hi-lo)) < .005
+    # At Y=7554 the horizon used to be clipped by a binary clear-sky flag.
+    # Compare all visible pixels across a synthetic 90km tier boundary.
+    far = 160000.
+    depth90 = (far-far/90000.)/(far-1.)
+    limb = dict(y=7554, pitch=-4.6, terrain_far=far)
+    sky = draw(**limb)
+    mesh = draw(**limb, samples=(1., 1., depth90))
+    assert visible(sky) and np.max(np.abs(sky-mesh)) < .001
+    print("continuous fly-through and 90km sky/mesh transition OK")
     # Cross each individual octave wrap, including the old common origin.
-    for boundary in (0., 192000., 83200., 26880., 12000.):
+    for boundary in (0., 192000., 83200., 26880., 12000., 8000., 1800.):
         a = draw(wind=(boundary - .1, 6500), pitch=25)
         b = draw(wind=(boundary + .1, 6500), pitch=25)
         assert np.abs(a[..., 3] - b[..., 3]).max() < .01
