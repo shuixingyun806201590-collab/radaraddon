@@ -80,12 +80,15 @@ final class CityRoadPatrols {
     }
 
     private static boolean aboard(ServerLevel l,CityRoadPatrol p) {
-        for (var t:p.tanks) if (t!=null && t.id>0) {
-            for (var player:l.players()) if (player.isPassenger()
-                    && !com.yourname.radaraddon.vs2.FarCoordEntityGuard.isForgeFakePlayer(player)
-                    && l.getServer().getPlayerList().getPlayer(player.getUUID()) == player &&
-                    (VsPhysics.shipId(VsPhysics.seatedShip(player))==t.id || CampaignPlayerShip.of(player)==t.id)) return true;
-        }
+        for (var t:p.tanks) if (t!=null && t.id>0 && aboard(l,t.id)) return true;
+        return false;
+    }
+
+    static boolean aboard(ServerLevel l,long id) {
+        for (var player:l.players()) if (player.isPassenger()
+                && !com.yourname.radaraddon.vs2.FarCoordEntityGuard.isForgeFakePlayer(player)
+                && l.getServer().getPlayerList().getPlayer(player.getUUID()) == player &&
+                (VsPhysics.shipId(VsPhysics.seatedShip(player))==id || CampaignPlayerShip.of(player)==id)) return true;
         return false;
     }
 
@@ -156,6 +159,8 @@ final class CityRoadPatrols {
                     }
                     continue;
                 }
+                // Keep the virtual point fixed for a full update after the observer arrives.
+                p.retry=now+20;
                 announce(p,"deploy");
             }
             if (p.troops==null) {
@@ -172,11 +177,16 @@ final class CityRoadPatrols {
                 boolean fielded=t.fielded;
                 if (t.finished(level,true,player!=null && t.team.equals(team)?player.getUUID():t.owner,t.team,p.parked[j])) {
                     complete(p,j,t);
+                    if (!fielded && p.parked[j]!=null) {
+                        p.attempts++;
+                        p.retry=Math.max(p.retry,now+20);
+                    }
                     continue;
                 }
                 if (t.fielded) p.parked[j]=null;
                 // A cold TAOV build can outlive the request cooldown. Space batches from completion too.
                 if (!fielded && t.fielded) {
+                    p.attempts=0;
                     p.retry=Math.max(p.retry,now+20);
                     // Keep the initial squad pads between the two hulls while the batches form.
                     p.formUntil=now+60;
@@ -241,7 +251,6 @@ final class CityRoadPatrols {
             p.retry=now+20;
             p.turn++;
             if (CityPatrolPads.build(l,p,i,player,team)) {
-                p.attempts=0;
                 announce(p,"armor "+i);
             } else p.attempts++;
             return true;
