@@ -30,6 +30,7 @@ import java.io.DataOutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.util.StringJoiner;
 
 /**
  * TERR-2 (card 3.1): the continent guide for a world with the TERR-2 pack enabled, ready before any chunk is generated. Runs at
@@ -48,6 +49,32 @@ public final class ContinentTerrainEvents {
 	static final long SLOW_MS = 10_000;
 
 	private ContinentTerrainEvents() {}
+
+	private static void logIncompatibleBase(Holder<NoiseGeneratorSettings> original, NoiseGeneratorSettings expected) {
+		var actual = original.value();
+		var want = expected.noiseSettings();
+		var got = actual.noiseSettings();
+		var differences = new StringJoiner(", ", "[", "]");
+		var fields = new StringJoiner("; ");
+		// The key is diagnostic only. compatibleBase accepts matching parameters under other keys too.
+		var id = original.unwrapKey().map(key -> key.location().toString()).orElse("<inline>");
+		compare(fields, differences, "minY", want.minY(), got.minY());
+		compare(fields, differences, "height", want.height(), got.height());
+		compare(fields, differences, "noiseSizeHorizontal", want.noiseSizeHorizontal(), got.noiseSizeHorizontal());
+		compare(fields, differences, "noiseSizeVertical", want.noiseSizeVertical(), got.noiseSizeVertical());
+		compare(fields, differences, "defaultBlock", expected.defaultBlock(), actual.defaultBlock());
+		compare(fields, differences, "defaultFluid", expected.defaultFluid(), actual.defaultFluid());
+		compare(fields, differences, "seaLevel", expected.seaLevel(), actual.seaLevel());
+		compare(fields, differences, "useLegacyRandomSource", expected.useLegacyRandomSource(), actual.useLegacyRandomSource());
+		LOG.warn("[TERR2] not applicable: mismatches={} (expected vs actual). Preserving original terrain and disabling continent features. "
+				+ "noiseSettingsId expected={} actual={} (reference only, not a rejection criterion); {}",
+				differences, NoiseGeneratorSettings.OVERWORLD.location(), id, fields);
+	}
+
+	private static void compare(StringJoiner fields, StringJoiner differences, String name, Object expected, Object actual) {
+		if (!expected.equals(actual)) differences.add(name);
+		fields.add(name + " expected=" + expected + " actual=" + actual);
+	}
 
 	@SubscribeEvent(priority = EventPriority.NORMAL)
 	public static void onAboutToStart(ServerAboutToStartEvent event) {
@@ -75,7 +102,7 @@ public final class ContinentTerrainEvents {
 			ZoneTerrain.set(null);
 			ContinentTerrain.set(null);
 			TerrainWorldSnapshot.publish(server, server.getWorldData().worldGenOptions().seed(), null, null);
-			LOG.warn("[TERR2] not applicable: original overworld height/cell, block/fluid, sea or random settings differ from v2; preserving its terrain and disabling continent features");
+			logIncompatibleBase(original, continent);
 			return;
 		}
 		long baseFingerprint = TerrainBaseFingerprint.compute(server.registryAccess(), server.getResourceManager(),
