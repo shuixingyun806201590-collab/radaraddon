@@ -38,17 +38,25 @@ public final class FlightPhotoFrame {
         int w = g.guiWidth(), h = g.guiHeight();
         if (w < 216 || h < 184 || blend <= .2 && hold < .05) return;
         g.drawManaged(() -> {
-            int half = FlightPhotoTvLayout.half(w, h);
+            int half = OpticalSightHud.half(FlightPhotoTvLayout.half(w,h), zoom, FlightPhotoOptics.controlsRack());
             if (blend > .2) {
                 FlightPhotoRecognition.draw(g, mc, w, h, blend);
                 int ink = fade(EoTgpHud.SYM, blend), warm = fade(EoTgpHud.CAUTION, blend);
-                if (code != null && point != null) gate(g, w, h, point, code, snap, ink, warm);
+                LaserPodRackEntry station = FlightPhotoWeapons.selected();
+                boolean ballistic = station != null && (com.yourname.radaraddon.bombsight.NordenRackGeometry.freeFall(station.kind())
+                        || com.yourname.radaraddon.LaserPodRackScan.isRocketKind(station.kind()));
+                if (!ballistic && code != null && point != null) gate(g, w, h, point, code, snap, ink, warm);
                 Vec3 nose = FlightPhotoView.noseDirection();
                 Vec3 aim = FlightPhotoOptics.aimPoint();
+                if (aim == null) aim = FlightPhotoOptics.stabilized();
                 pane(g, mc, w, h, half, zoom, code, nose, aim, ink, warm);
                 direction(g, w, h, FlightPhotoView.inputDirection(), INPUT, ink);
                 direction(g, w, h, nose, NOSE, ink);
-                sight(g, w, h, half, aim, warm);
+                if (!ballistic) sight(g, w, h, half, aim, warm);
+                if (blend > .7 && FlightPhotoView.selected()) {
+                    com.yourname.radaraddon.client.hmd.CcipHud.optical(g, mc, station, confirmed(code) ? point : null);
+                    OpticalSightHud.laser(g,mc,w/2,h/2+half+14);
+                }
             }
             if (hold >= .05) {
                 int span = Math.min(54, half - 4);
@@ -67,6 +75,7 @@ public final class FlightPhotoFrame {
         EoTgpHud.text(g, font, FlightPhotoView.mountLabel(),
                 FlightPhotoTvLayout.labelX(w), FlightPhotoTvLayout.labelY(h), ink);
         EoTgpHud.box(g, l, t, r, b, ink);
+        OpticalSightHud.scale(g,cx,cy,half,ink);
         // Leave room for both concentric flight rings even when the pointer is centred.
         EoTgpHud.hLine(g, l + 8, cx - 15, cy, ink);
         EoTgpHud.hLine(g, cx + 15, r - 8, cy, ink);
@@ -74,12 +83,13 @@ public final class FlightPhotoFrame {
         EoTgpHud.vLine(g, cx, cy + 15, b - 26, ink);
 
         String mode = code == null ? "CAGE" : "MARK".equals(code) ? "SRCH" : code;
+        if (FlightPhotoOptics.stabilized() != null) mode = "STB";
         int mx = r - 5 - font.width(mode), row = t + 5;
         EoTgpHud.text(g, font, mode, mx, row, "MEM".equals(mode) || "ACQ".equals(mode) ? warm : ink);
         LaserPodRackEntry rack = FlightPhotoWeapons.display();
         String store = "NO WPN";
         if (rack != null) {
-            String ammo = " " + FlightPhotoWeapons.ammoText(rack);
+            String ammo = " " + FlightPhotoWeapons.ammoText(rack) + (rack.loaded() ? " RDY" : " EMPTY");
             int space = mx - l - 10 - font.width(ammo);
             store = font.plainSubstrByWidth(AirbornePylonSnap.hudTag(rack.kind()), space) + ammo;
             // A U below the frame denotes a selected station. Never imply a rack on an empty airframe.
@@ -89,7 +99,7 @@ public final class FlightPhotoFrame {
         }
         EoTgpHud.text(g, font, store, l + 5, row, ink);
         row += font.lineHeight + 2;
-        String laser = laserStatus();
+        String laser = OpticalSightHud.clock(laserStatus());
         EoTgpHud.text(g, font, laser, l + 5, row, warm);
         String lens = magnification(zoom);
         EoTgpHud.text(g, font, lens, r - 5 - font.width(lens), row, ink);

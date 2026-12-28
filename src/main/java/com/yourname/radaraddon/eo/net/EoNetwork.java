@@ -15,6 +15,7 @@ public final class EoNetwork {
     private EoNetwork() {}
     public static void register() {
         if(registered)return; registered=true;
+        LaserLockNetwork.register();
         CHANNEL.registerMessage(0,EoIntentPacket.class,EoIntentPacket::encode,EoIntentPacket::decode,EoIntentPacket::handle,Optional.of(NetworkDirection.PLAY_TO_SERVER));
         CHANNEL.registerMessage(3,EoFlightPacket.class,EoFlightPacket::encode,EoFlightPacket::decode,EoFlightPacket::handle,Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         CHANNEL.registerMessage(2,EoTvIntentPacket.class,EoTvIntentPacket::encode,EoTvIntentPacket::decode,EoTvIntentPacket::handle,Optional.of(NetworkDirection.PLAY_TO_SERVER));

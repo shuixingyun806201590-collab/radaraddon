@@ -19,6 +19,16 @@ public abstract class DetachedBreadExplosionParticle extends TerrainSpritePartic
         super(level, x, y, z);
     }
 
+    @Override
+    public void tick() {
+        // Native particles and the detached event can arrive in either order.
+        if (age < 4 && com.yourname.radaraddon.client.MunitionEventFx.coversBlast(level, x, y, z)) {
+            remove();
+            return;
+        }
+        super.tick();
+    }
+
     public void displayAtDistance(float radiusScale, float minimumSize) {
         detached = true;
         hasPhysics = false;

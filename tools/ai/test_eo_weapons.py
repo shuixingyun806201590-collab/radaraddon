@@ -73,7 +73,7 @@ def laser_method(name):
 stub(P+'guidance/LaserSpotGuidance', '''import net.minecraft.nbt.CompoundTag;import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.entity.Entity;import com.yourname.radaraddon.fleet.FleetRound;
 public class LaserSpotGuidance {public static final String NBT_FROM_POD="fromPod",NBT_SPOT="spot",NBT_LASER_CODE="code",NBT_LASER_GROUP="group";public static boolean isFarLaserRocket(Entity e){return e.n.getBoolean("far");}
-'''+laser_method('void clearGps')+laser_method('Vec3 laserCommand')+'}')
+'''+laser_method('void clearGps')+laser_method('boolean isBomb')+laser_method('Vec3 laserCommand')+'}')
 stub(P+'munition/runtime/MunitionRuntime', '''public class MunitionRuntime {public static Object live(net.minecraft.world.entity.Entity e){return e.managed?e:null;}}''')
 stub(P+'ActiveMissileIndex', '''public class ActiveMissileIndex {public static net.minecraft.world.entity.Entity resolve(net.minecraft.server.level.ServerLevel l,java.util.UUID id){return l.getEntity(id);}}''')
 stub(P+'BreadMissileVsSafety', '''public class BreadMissileVsSafety {public static final String NBT_LAUNCH_SHIP="launchShip";}''')
@@ -282,8 +282,56 @@ public class EoWeaponChecks {
   check(launchRejected(l,rack,stale),"stale IR observation cannot release");l.time=saved;
   OpticalVisibilityService.clear=false;
   check(launchRejected(l,rack,context(l,WeaponSeekerMode.INFRARED,op,null)),"blocked IR nose observation denied");
-  checkVikhr(rack,op);checkBombPickup(rack,op);
+  checkVikhr(rack,op);checkBombPickup(rack,op);checkLaserReceipts(rack,op);
   System.out.println("EO weapons: "+count+" checks passed");
+ }
+ static void checkLaserReceipts(BlockPos rack,UUID op){
+  ServerLevel l=new ServerLevel(); UUID source=UUID.randomUUID(),other=UUID.randomUUID();
+  Vec3 point=new Vec3(0,0,100);
+  var ref=OpticalTargetRef.world(l.dimension().location(),point);
+  var c=new WeaponLaunchContext(op,rack,WeaponSeekerMode.LASER,ref,point,Vec3.ZERO,l.time,source,1688,1);
+  var spot=new OpticalLaserSpot(source,1688,7,Vec3.ZERO,point,ref,l.time,op,13,true);
+  OpticalLaserSources.publish(l,spot);
+  Entity a=launch(l,rack,c), b=launch(l,rack,c);
+  OpticalWeaponService.rememberBombLaser(a,(byte)3,c,7);
+  OpticalWeaponService.rememberBombLaser(b,(byte)4,c,7);
+  var ledger=LaserLockLedger.find(l,op);
+  check(ledger!=null&&ledger.locks()==0&&ledger.active(),"no receipts for launch alone");
+  OpticalVisibilityService.clear=true;OpticalVisibilityService.measured=point;OpticalVisibilityService.velocity=Vec3.ZERO;
+  check(point.equals(OpticalSeekerAdapter.observedAim(a))&&point.equals(OpticalSeekerAdapter.observedAim(b)),"actual observations");
+  OpticalSeekerAdapter.observedAim(a);
+  check(ledger.due(l.time)&&ledger.locks()==2&&!ledger.due(l.time),"two unique in-flight receipts");
+  check(LaserLockLedger.find(l,other)==null&&LaserLockLedger.find(new ServerLevel(),op)==null,"operator and level isolate HUD");
+  OpticalLaserSources.suspend(l,source);
+  l.time+=11;
+  check(OpticalLaserSources.get(l,source,1688)==null&&OpticalLaserSources.liveStations(l).isEmpty(),"occlusion cannot enable another launch");
+  check(point.equals(OpticalSeekerAdapter.observedAim(a)),"brief loss coasts on last observation");
+  check(ledger.due(l.time)&&ledger.locks()==0,"a vanished receiver ages out");
+  l.time=spot.tick()+18;
+  check(OpticalLaserSources.memory(l,source)!=null,"18-tick boundary");
+  l.time++;
+  check(OpticalLaserSources.memory(l,source)==null&&OpticalSeekerAdapter.observedAim(a)==null,"unobserved spot expires at 19");
+  OpticalLaserSources.publish(l,new OpticalLaserSpot(source,1688,7,Vec3.ZERO,point,ref,l.time,other,13,true));
+  check(OpticalSeekerAdapter.observedAim(a)==null,"same source cannot be taken over by another player");
+  OpticalLaserSources.publish(l,new OpticalLaserSpot(source,1688,7,Vec3.ZERO,point,ref,l.time,op,13,true));
+  for(int i=0;i<2;i++){l.time++;OpticalSeekerAdapter.observedAim(a);}
+  check(ledger.locks()==1,"reacquire after visibility returns");
+  OpticalLaserSources.suspend(l,source);
+  UUID alt=UUID.randomUUID();
+  OpticalLaserSources.publish(l,new OpticalLaserSpot(alt,1688,7,Vec3.ZERO,point,ref,l.time,op,14,true));
+  check(OpticalLaserSources.replacement(l,OpticalLaserSources.memory(l,source))==null,"reject other carrier");
+  OpticalLaserSources.publish(l,new OpticalLaserSpot(alt,1688,7,Vec3.ZERO,point,ref,l.time,op,13,true));
+  for(int i=0;i<2;i++){l.time++;OpticalSeekerAdapter.observedAim(a);}
+  check(a.n.getUUID("spot").equals(alt)&&ledger.locks()==1,"handoff only after the new return was measured");
+  OpticalLaserSources.remove(l,alt);LaserLockLedger.status(l,op,alt,1688,7,false,null,"");
+  check(!ledger.active()&&ledger.locks()==0&&OpticalSeekerAdapter.observedAim(a)==null,"off cancels old cue in same tick");
+  OpticalLaserSources.publish(l,new OpticalLaserSpot(alt,1688,7,Vec3.ZERO,point,ref,l.time,op,13,true));
+  a.vel=new Vec3(0,0,-1);
+  for(int i=0;i<5;i++){l.time++;OpticalSeekerAdapter.observedAim(a);}
+  check(ledger.due(l.time)&&ledger.locks()==0&&"OUT FOV".equals(ledger.reason()),"wrong cone never reports lock");
+  OpticalLaserSources.publish(l,new OpticalLaserSpot(alt,1234,7,Vec3.ZERO,point,ref,l.time,op,13,true));
+  check(OpticalSeekerAdapter.observedAim(a)==null&&ledger.due(l.time)&&"CODE ERR".equals(ledger.reason()),"changed code immediately rejects");
+  OpticalLaserSources.clear(l);check(LaserLockLedger.find(l,op)==null,"unload releases HUD and receiver history");
  }
  static void checkBombPickup(BlockPos rack,UUID op){
   ServerLevel l=new ServerLevel();l.blocks.put(rack,new BlockEntity());
@@ -350,7 +398,7 @@ def main():
     javac = shutil.which('javac') or r'C:\Program Files\BellSoft\LibericaJDK-17\bin\javac.exe'
     java = str(Path(javac).with_name('java.exe' if javac.endswith('.exe') else 'java'))
     production = ['WeaponSeekerMode','WeaponLaunchContext','OpticalLaunchScope','OpticalFlightState','OpticalWeaponService','OpticalSeekerAdapter',
-                  'OpticalTargetRef','OpticalTargetKind','OpticalChannel','OpticalObservation','OpticalVisibility','OpticalVisibilityResult','OpticalLaserSpot','OpticalLaserSources','OpticalTrack','OpticalTrackState','OpticalAiPending','OpticalAiLaunches',
+                  'OpticalTargetRef','OpticalTargetKind','OpticalChannel','OpticalObservation','OpticalVisibility','OpticalVisibilityResult','OpticalLaserSpot','OpticalLaserSources','LaserLockLedger','OpticalTrack','OpticalTrackState','OpticalAiPending','OpticalAiLaunches',
                   'OpticalTuning','OpticalRayBudget','OpticalSensorSpec','OpticalEnvironment']
     with tempfile.TemporaryDirectory(prefix='eo-weapons-') as directory:
         out = Path(directory)

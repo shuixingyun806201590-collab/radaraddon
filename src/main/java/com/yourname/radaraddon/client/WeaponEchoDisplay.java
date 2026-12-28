@@ -5,7 +5,6 @@ import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.weaponecho.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -31,6 +30,7 @@ public final class WeaponEchoDisplay {
     private static final MultiBufferSource.BufferSource BUFFERS=MultiBufferSource.immediate(new BufferBuilder(131072));
     private static ClientLevel world;
     private static long ticks,lastPacket=Long.MIN_VALUE;
+    private static UUID submittedFollow;
     private WeaponEchoDisplay(){}
     private static boolean ensureWorld(){
         ClientLevel next=Minecraft.getInstance().level;
@@ -107,19 +107,45 @@ public final class WeaponEchoDisplay {
             }
         }
     }
+    static boolean drawsDetached(UUID id) {
+        return submittedFollow != null && submittedFollow.equals(id);
+    }
+
+    /** Unmigrated rounds expose their registered EntityType only through the UUID-bound echo. */
+    static Entity cameraModel(UUID id) {
+        var track=ensureWorld()?TRACKS.get(id):null;
+        return track==null || BLACKLIST.contains(track.current.typeId()) ? null : model(track);
+    }
+
+    private static Entity model(WeaponEchoTrack track) {
+        if(track.proxy!=null)return track.proxy;
+        try {
+            var type=BuiltInRegistries.ENTITY_TYPE.byId(track.current.typeId());
+            Entity e=type==null?null:type.create(world);
+            if(e==null)throw new IllegalStateException("no render proxy");
+            e.setUUID(track.current.id());
+            return track.proxy=e;
+        } catch(RuntimeException|LinkageError ex) {
+            if(BLACKLIST.add(track.current.typeId()))RadarAddonMod.LOGGER.warn("[HSE-VIS-2] echo model disabled for type {}",track.current.typeId(),ex);
+            return null;
+        }
+    }
+
     @SubscribeEvent public static void render(RenderLevelStageEvent event){
-        if(event.getStage()!=RenderLevelStageEvent.Stage.AFTER_ENTITIES||!ensureWorld()||TRACKS.isEmpty())return;
+        if(event.getStage()!=RenderLevelStageEvent.Stage.AFTER_ENTITIES)return;
+        submittedFollow=null;
+        if(!ensureWorld()||TRACKS.isEmpty())return;
+        UUID watching=MissileChaseCamController.watchingUuid();
         Minecraft mc=Minecraft.getInstance();var cam=event.getCamera().getPosition();var pose=event.getPoseStack();
         NATIVE.clear();DRAW.clear();
         for(Entity e:world.entitiesForRendering())if(TRACKS.containsKey(e.getUUID()))NATIVE.add(e.getUUID());
         double time = MunitionFrameClock.present(event.getPartialTick());
         for(var entry:TRACKS.entrySet()){
             var t=entry.getValue();
-            if(MunitionDisplay.tracked(entry.getKey())||BLACKLIST.contains(t.current.typeId())){t.proxy=null;continue;}
+            if(NATIVE.contains(entry.getKey())||MunitionDisplay.tracked(entry.getKey())||BLACKLIST.contains(t.current.typeId())){t.proxy=null;continue;}
             t.sample(time);
             t.farPass=FarMunitionPass.beyond(event,t.x,t.y,t.z,2);
-            if(!t.farPass && (NATIVE.contains(entry.getKey()) ||
-                    !event.getFrustum().isVisible(new AABB(t.x-2,t.y-2,t.z-2,t.x+2,t.y+2,t.z+2)))){t.proxy=null;continue;}
+            if(!t.farPass && !event.getFrustum().isVisible(new AABB(t.x-2,t.y-2,t.z-2,t.x+2,t.y+2,t.z+2))){t.proxy=null;continue;}
             var nativeDraw = MunitionSmoothing.takeNativeDraw(t.current, MunitionFrameClock.rate());
             if (nativeDraw != null) t.handoff(nativeDraw.x,nativeDraw.y,nativeDraw.z,time);
             DRAW.add(t);
@@ -131,17 +157,13 @@ public final class WeaponEchoDisplay {
                 var t=DRAW.get(i);if(i>=WeaponEchoPolicy.MAX_PROXIES){t.proxy=null;continue;}
                 if(BLACKLIST.contains(t.current.typeId()))continue;
                 try{
-                    if(t.proxy==null){
-                        var type=BuiltInRegistries.ENTITY_TYPE.byId(t.current.typeId());
-                        t.proxy=type==null?null:type.create(world);
-                        if(t.proxy==null)throw new IllegalStateException("no render proxy");
-                        t.proxy.setUUID(t.current.id());
-                    }
-                    Entity e=t.proxy;e.setPos(t.x,t.y,t.z);e.xOld=e.xo=t.x;e.yOld=e.yo=t.y;e.zOld=e.zo=t.z;
+                    Entity e=model(t);
+                    if(e==null)continue;
+                    e.setPos(t.x,t.y,t.z);e.xOld=e.xo=t.x;e.yOld=e.yo=t.y;e.zOld=e.zo=t.z;
                     e.setYRot(t.yaw);e.yRotO=t.yaw;e.setXRot(t.pitch);e.xRotO=t.pitch;
                     e.setDeltaMovement(t.current.vx(),t.current.vy(),t.current.vz());
                     var pos=BlockPos.containing(t.x,t.y,t.z);
-                    int light=world.hasChunkAt(pos)?net.minecraft.client.renderer.LevelRenderer.getLightColor(world,pos):LightTexture.FULL_BRIGHT;
+                    int light=MunitionDisplay.modelLight(world,pos);
                     pose.pushPose();
                     try{
                         pose.translate(t.x-cam.x,t.y-cam.y,t.z-cam.z);
@@ -149,6 +171,7 @@ public final class WeaponEchoDisplay {
                         if(t.farPass)FarMunitionPass.begin(BUFFERS);
                         try {mc.getEntityRenderDispatcher().getRenderer(e).render(e,t.yaw,event.getPartialTick(),pose,BUFFERS,light);}
                         finally {if(t.farPass)FarMunitionPass.end(BUFFERS);}
+                        if(t.current.id().equals(watching))submittedFollow=watching;
                         t.lastDrawX=t.x; t.lastDrawY=t.y; t.lastDrawZ=t.z; t.lastDrawTime=System.nanoTime();
                         MissileFarTrail.noteModel(e,t.x,t.y,t.z);
                     }finally{pose.popPose();}

@@ -17,7 +17,7 @@ public final class FlightPhotoGimbalCheck {
         for (int i=1;i<=30;i++) retained.zoom(start+500_000_000L+i*100_000_000L);
         retained.input(true,false,start+4_000_000_000L);
         retained.input(true,false,start+5_000_000_000L,true);
-        near(retained.zoom(start+6_000_000_000L),4,1e-8);
+        near(retained.zoom(start+6_000_000_000L),10,1e-8);
         var legacy = new FlightPhotoMotion(false);
         assert !legacy.input(true, false, start);
         near(legacy.blend(start + 210_000_000L), .5, 1e-12);

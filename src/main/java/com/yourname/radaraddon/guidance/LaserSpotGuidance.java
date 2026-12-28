@@ -158,11 +158,11 @@ public final class LaserSpotGuidance {
         boolean far = isFarLaserRocket(munition);
         if (munition.getPersistentData().getBoolean(NBT_FROM_POD)) {
             Vec3 exact = podSourcePoint(world, munition);
-            return exact == null ? null : laserHit(world, munition, exact);
+            return exact == null ? null : laserHit(world, munition, exact, munition.getPersistentData().getUUID(NBT_SPOT));
         }
         if (isLaserCapable(munition)) {
             LaserIlluminationSnap illum = LaserIlluminationIndex.pick(world, munition, far);
-            if (illum != null && illum.aim != null) return laserHit(world, munition, illum.aim);
+            if (illum != null && illum.aim != null) return laserHit(world, munition, illum.aim, illum.stationId);
         }
         return null;
     }
@@ -258,7 +258,7 @@ public final class LaserSpotGuidance {
             // Pod-fired rounds: exact bound source only. Others: joint illumination pick (code + group for EO pods).
             LaserIlluminationSnap illum = fromPod ? null : LaserIlluminationIndex.pick(world, munition, far);
             Vec3 laser = fromPod ? resolveLaserPoint(world, munition)
-                    : illum != null && illum.aim != null ? laserHit(world, munition, illum.aim) : null;
+                    : illum != null && illum.aim != null ? laserHit(world, munition, illum.aim, illum.stationId) : null;
             if (laser != null) {
                 if (illum != null) applyIllum(munition, laser);
                 // Only the legacy bomb blend consumes this divisor. Missiles use their flight profiles.
@@ -278,9 +278,19 @@ public final class LaserSpotGuidance {
         tag.remove("radaraddon_gps_only");
     }
 
-    private static Vec3 laserHit(LevelAccessor world, Entity munition, Vec3 point) {
+    private static Vec3 laserHit(LevelAccessor world, Entity munition, Vec3 point, UUID source) {
         Vec3 hit = clipLos(world, munition, point);
         if (hit == null || !Double.isFinite(hit.lengthSqr())) return null;
+        if (source != null && world instanceof ServerLevel sl) {
+            int code = LaserIlluminationIndex.laserCode(munition.getPersistentData());
+            var spot = com.yourname.radaraddon.eo.OpticalLaserSources.get(sl, source, code);
+            // Legacy steering clips to the first obstruction. A clipped waypoint is not a laser lock.
+            if (spot != null && spot.station()) {
+                boolean clear = hit.distanceToSqr(spot.point()) <= com.yourname.radaraddon.eo.OpticalTuning.SURFACE_HIT_TOLERANCE_SQ;
+                com.yourname.radaraddon.eo.LaserLockLedger.sample(sl, spot.operator(), source, munition.getUUID(),
+                        clear ? "" : "BLOCKED");
+            }
+        }
         clearGps(munition.getPersistentData());
         return hit;
     }
@@ -427,7 +437,7 @@ public final class LaserSpotGuidance {
         return podSourcePoint(level, missile) != null;
     }
 
-    private static boolean isBomb(Entity munition) {
+    public static boolean isBomb(Entity munition) {
         if (munition == null) return true;
         String cn = munition.getClass().getName().toLowerCase();
         return cn.contains("bomb") || cn.contains("jdam") || cn.contains("dynamite")

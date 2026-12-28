@@ -196,6 +196,8 @@ public final class OpticalWeaponService {
     /** JDAM-1 and dual-mode bombs share a channel. A GPS release has no confirmed laser return yet. */
     public static void rememberBombLaser(Entity fired, byte kind, WeaponLaunchContext c, int group) {
         if (c.laserSourceId() == null || (kind != 3 && !LaserPodRackScan.isDualModeBombKind(kind))) return;
+        OpticalFlightState state = state(fired);
+        if (state != null) state.laserBomb = true;
         CompoundTag n = fired.getPersistentData();
         n.putInt(LaserSpotGuidance.NBT_LASER_CODE, c.laserCode());
         n.putInt(LaserSpotGuidance.NBT_LASER_GROUP, group);
@@ -296,6 +298,8 @@ public final class OpticalWeaponService {
             WeaponLaunchContext c = WeaponLaunchContext.load(e.getPersistentData().getCompound(NBT_CONTEXT));
             if (c != null) {
                 state = new OpticalFlightState(c);
+                state.laserBomb = e.getPersistentData().contains(LaserSpotGuidance.NBT_LASER_GROUP)
+                        && (c.mode() == WeaponSeekerMode.GPS || LaserSpotGuidance.isBomb(e));
                 // A restored intent is not a restored sensor observation. First flight sample must re-observe.
                 if (c.mode() != WeaponSeekerMode.GPS) { state.point = null; state.observedTick = Long.MIN_VALUE; }
                 FLIGHTS.put(e, state);

@@ -25,7 +25,7 @@ public final class FlightPhotoCheck {
         p.scroll(Double.NaN,start+501*ms);
         for(int i=502;i<4000;i+=16)p.zoom(start+i*ms);
         double angle=p.fov(90,start+4000*ms);
-        assert Math.abs(Math.tan(Math.toRadians(angle/2))-.25)<1e-9;
+        assert Math.abs(Math.tan(Math.toRadians(angle/2))-.1)<1e-9;
         start+=5000*ms;
         assert !p.input(true,false,start);
         assert !p.selected && p.blend(start)==1;

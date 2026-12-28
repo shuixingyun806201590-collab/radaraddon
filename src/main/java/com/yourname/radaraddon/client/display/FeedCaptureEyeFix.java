@@ -81,7 +81,7 @@ public final class FeedCaptureEyeFix {
         } else {
             hasSnap = false;
         }
-        logTelemetry("BEGIN", mc, eye, old, null);
+        if (LOG.isDebugEnabled()) logTelemetry("BEGIN", mc, eye, old, null);
     }
 
     public static void forceEyeHeight(Minecraft mc, float eye) {
@@ -143,7 +143,7 @@ public final class FeedCaptureEyeFix {
         float afterEye = readEye(mc);
         float afterOld = readEyeOld(mc);
         markDirty();
-        logTelemetry("END", mc, beforeEye, beforeOld,
+        if (LOG.isDebugEnabled()) logTelemetry("END", mc, beforeEye, beforeOld,
                 String.format("restored=%.3f/%.3f after=%.3f/%.3f fields=%s/%s",
                         eye, eyeOld, afterEye, afterOld,
                         fEye != null ? fEye.getName() : "?",
@@ -321,7 +321,7 @@ public final class FeedCaptureEyeFix {
         boolean shift = mc.player != null && mc.player.isShiftKeyDown();
         boolean crouch = mc.player != null && mc.player.isCrouching();
         boolean inputShift = mc.player != null && mc.player.input != null && mc.player.input.shiftKeyDown;
-        LOG.info("[radaraddon/eye] {} src={} #{} camEye={}/{} camEnt={} entEye={} pose={} shift={} crouch={} inShift={} san={} ok={}{}",
+        LOG.debug("[radaraddon/eye] {} src={} #{} camEye={}/{} camEnt={} entEye={} pose={} shift={} crouch={} inShift={} san={} ok={}{}",
                 phase, lastSource, captureSeq,
                 fmt(eye), fmt(old), camName, fmt(entEye),
                 pose, shift, crouch, inputShift, sanitizeFrames, fieldsOk,

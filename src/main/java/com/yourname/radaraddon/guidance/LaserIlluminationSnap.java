@@ -26,9 +26,16 @@ public final class LaserIlluminationSnap {
     @Nullable
     public final BlockPos podPos;
     public final long ownerShipId;
+    /** Present only on a server EO station return. Never inferred from a nearby entity. */
+    @Nullable final UUID stationId;
 
     public LaserIlluminationSnap(int source, int priority, int iff, Vec3 aim, Vec3 operatorPos,
                                  @Nullable UUID playerId, @Nullable BlockPos podPos, long ownerShipId) {
+        this(source, priority, iff, aim, operatorPos, playerId, podPos, ownerShipId, null);
+    }
+    LaserIlluminationSnap(int source, int priority, int iff, Vec3 aim, Vec3 operatorPos,
+                          @Nullable UUID playerId, @Nullable BlockPos podPos, long ownerShipId, @Nullable UUID stationId) {
+        this.stationId = stationId;
         this.source = source;
         this.priority = priority;
         this.iff = iff;

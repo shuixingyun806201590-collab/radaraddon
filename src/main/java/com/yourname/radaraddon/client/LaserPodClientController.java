@@ -996,7 +996,9 @@ public final class LaserPodClientController {
                 needsStabRecapture = stabEnabled;
             }
             var actual = EoCameraMath.limitGimbal(frameMechanicalYaw, frameMechanicalPitch,
-                    yawOffset, pitchOffset, frameSeconds, EoCameraMath.POD_GIMBAL_RATE);
+                    yawOffset, pitchOffset, frameSeconds, followedTarget != null || getZoomLevel() < 2
+                            ? EoCameraMath.POD_GIMBAL_RATE : EoCameraMath.opticalRate(150,
+                            EoCameraMath.screenGain(EoCameraMath.POD_FOV[0], smoothFovMul * EoCameraMath.REF_FOV)));
             mechanicalLimited = Math.abs(actual.yaw() - yawOffset) > 1e-5 || Math.abs(actual.pitch() - pitchOffset) > 1e-5;
             yawOffset = (float) actual.yaw(); pitchOffset = (float) actual.pitch();
             worldLookDir = mountToWorld(yawOffset, pitchOffset);
@@ -1901,6 +1903,7 @@ public final class LaserPodClientController {
         if (steps[0] == 0.0) return;
         int level = EoCameraMath.levelOfFovMul(targetFovMul) + (int) steps[0];
         level = Mth.clamp(level, 0, EoCameraMath.POD_FOV.length - 1);
+        if (level >= 2 && getZoomLevel() < 2 && !stabEnabled) toggleStab();
         targetFovMul = Mth.clamp((float) EoCameraMath.fovMulOfLevel(level), MIN_FOV, MAX_FOV);
     }
 

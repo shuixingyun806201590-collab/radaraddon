@@ -4,6 +4,8 @@
 
 ## 活跃任务
 
+- **optics28 · [观瞄与跟飞](docs/ai/tasks/2026-12-28-optics.md)**　Codex，D:/CodexBuilds/radar-optics-1226，海猴 integrate-optics-20261228 基于 987fb6c5ef49，负责 B/T、激光状态与远景弹效，不独立安装。
+
 - 海猴武直与 RTS · Codex 70a83 · integrate-heli-rts-1228 · D:/CodexBuilds/heli-rts1228 · [任务卡](docs/ai/tasks/2026-12-28-heli-rts.md) · 基线 987fb6c5ef49，接口先行，本轮不覆盖。
 
 - **rivers · [v6 远景壳](docs/ai/tasks/2026-12-28-far-shell.md)**　海猴 feature-v6-shell-1228 基于 987fb6c5ef49。负责 §5.3、§5.4 的作战载具损伤、目标和通用壳，独立 farshell 与 far_shell 通道。后勤另负责 §5.2，不部署。

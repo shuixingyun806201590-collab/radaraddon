@@ -57,7 +57,11 @@ public final class NordenCcipService {
         if (!p.on) { WATCH.remove(sp.getUUID()); return; }
         ServerLevel sl = sp.serverLevel();
         if (!VS2ReflectionHelper.isLiveMinecraftLevel(sl) || !NetworkGuards.requireNearBlock(sp, p.radar, NetworkGuards.DEFAULT_BLOCK_RANGE)) return;
-        if (!isCockpit(ExistingBlockEntities.get(sl, p.radar))) return;
+        BlockEntity station = ExistingBlockEntities.get(sl, p.radar);
+        // A sole pod also has a T view. Require its current operator and a real shared carrier.
+        if (!isCockpit(station) && !(station instanceof com.yourname.radaraddon.block.entity.LaserTargetingPodBlockEntity pod
+                && sp.getUUID().equals(pod.getUser()) && VS2ReflectionHelper.getShipManagingPos(sl, p.radar) != null
+                && sameShip(sl, p.radar, p.rack))) return;
         long now = sl.getGameTime();
         NordenCcipWatch w = WATCH.get(sp.getUUID());
         if (w == null || w.dim != sl.dimension()) {

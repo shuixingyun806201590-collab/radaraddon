@@ -63,6 +63,10 @@ public class RuntimeLinkProbe {
     }
     public static void main(String[] args){
         inventorySync();
+        setup();world.entities.remove(POD);action(EoAction.LASER);
+        ok("NO POD".equals(LaserLockLedger.find(world,player.getUUID()).reason()),"missing hardware has a separate refusal");
+        setup();pod.setUser(UUID.randomUUID());action(EoAction.LASER);
+        ok("BUSY".equals(LaserLockLedger.find(world,player.getUUID()).reason()),"occupied pod stays with its operator");
         setup();Vec3 point=hold();step(8,true);
         ok(spot()!=null&&point.equals(spot().point()),"rack-first ticking publishes the exact point through the real pod");
         ok(!rack.isLasing()&&OpticalLaserSources.get(world,rack.eo().sourceId(),rack.eo().laserCode())==null,"real rack runtime cannot publish its own emitter");
@@ -74,6 +78,7 @@ public class RuntimeLinkProbe {
         setup();point=hold();step(8,false);ok(rack.eoFireReady(world),"physical-first order has same release result");
         pod.canAim=false;world.time++;ok(!rack.eoFireReady(world),"first call in new tick invalidates physical bounds before stale release");
         ok(spot()==null&&!pod.eo().laserEnabled()&&pod.eo().laserHoldPoint()==null,"canFire ticks actual runtime and withdraws source immediately");
+        ok("OUT FOV".equals(LaserLockLedger.find(world,player.getUUID()).reason()),"physical gimbal limit reaches HUD");
         rack.eo().tick(world);ok(!rack.eo().laserEnabled()&&rack.eo().laserHoldPoint()==null,"rack mirror is cleared after delegate bounds failure");
 
         setup();point=hold();step(8,true);action(EoAction.EXIT);
@@ -86,6 +91,15 @@ public class RuntimeLinkProbe {
         step(8,true);ok(rack.eoFireReady(world),"reopened flight view rebuilds authorized launch context");
         action(EoAction.LASER);ok(spot()==null&&!pod.eo().laserEnabled()&&!rack.eo().laserEnabled(),"L off clears source and both real interacting runtimes");
         ok(!rack.eoFireReady(world),"L off immediately denies prior release context");
+        setup();action(EoAction.LASER);step(8,true);
+        ok(spot()!=null&&pod.eo().laserHoldPoint()==null,"free beam has a real, unpinned return");
+        Vec3 free=spot().point();
+        action(EoAction.EXIT);
+        ok(pod.eo().laserEnabled()&&free.equals(pod.eo().laserHoldPoint()),"exit pins the last physical return");
+        for(int i=0;i<5;i++){world.time++;pod.eo().tick(world);ok(spot()!=null&&spot().tick()==world.time,"background physical emitter refreshes every tick");}
+        OpticalVisibilityService.laserBlocked=true;world.time++;pod.eo().tick(world);
+        var blocked=LaserLockLedger.find(world,player.getUUID());
+        ok(blocked.active()&&blocked.point()==null&&"BLOCKED".equals(blocked.reason()),"obstruction revokes point but not switch state");
         System.out.println("Independent full-runtime/flight-link review: "+checks+" assertions passed");
     }
 }

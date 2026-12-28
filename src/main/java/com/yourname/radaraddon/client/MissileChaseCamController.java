@@ -149,7 +149,7 @@ public final class MissileChaseCamController {
         return active || noSignalTicks > 0;
     }
     public static boolean isThermalSeeker() {
-        return active && noSignalTicks<=0 && targetId!=null
+        return active && !isFollowView() && noSignalTicks<=0 && targetId!=null
                 && com.yourname.radaraddon.client.eo.EoClientSession.flightMode(targetId)==1;
     }
 
@@ -380,9 +380,9 @@ public final class MissileChaseCamController {
             }
             updateCamera();
         }
-        EoSeekerView view = uuid == null ? null : EO_VIEWS.get(uuid);
+        EoSeekerView view = !mitl || uuid == null ? null : EO_VIEWS.get(uuid);
         eoZoom = eoSmoothZoom = view == null ? 1f : view.zoom();
-        if (view != null && mitl) {
+        if (view != null) {
             camYaw = view.yaw(); camPitch = view.pitch();
             trackedShipId = view.trackedShip(); lastWorldAim = view.aim(); trackedSurfaceLocal = view.localSurface();
         }
@@ -915,7 +915,11 @@ public final class MissileChaseCamController {
         } else if (hasServerPose) {
             // 远距：客户端仿真距离外没有实体是正常的，用服务端位姿维持镜头。
             // 真销毁只信 pkt_dead / notifyDestroyed，不要因为「本机见过实体」或「区块已加载」立刻无信号。
-            serverMissTicks = 0;
+            // A live packet resets this counter. Hold through jitter, retire the camera and its model together.
+            if (isFollowView() && !mc.isPaused() && ++serverMissTicks >= SERVER_MISS_LIMIT) {
+                exit();
+                return;
+            }
             loadedGoneTicks = 0;
             applyServerPoseToCamera();
             if (mitlSteer) {
@@ -1328,8 +1332,13 @@ public final class MissileChaseCamController {
         long now = System.nanoTime();
         double dt = followNs == 0L ? 1.0 / 60.0 : Mth.clamp((now - followNs) / 1.0e9, 0.0, 0.1);
         followNs = now;
+        java.util.function.BinaryOperator<Vec3> clip = mc.level == null || mc.player == null ? null : (from, to) -> {   // never through terrain
+            var hit = mc.level.clip(new net.minecraft.world.level.ClipContext(from, to, net.minecraft.world.level.ClipContext.Block.VISUAL,
+                    net.minecraft.world.level.ClipContext.Fluid.NONE, mc.player));
+            return hit.getType() != net.minecraft.world.phys.HitResult.Type.MISS ? hit.getLocation() : null;
+        };
         if (lingerTicks > 0 && lingerPos != null) {   // hold, keep the blast centred, ease back a little
-            setFollowPose(RIG.linger(dt, lingerPos, new Vec3(camX, camY, camZ)), lingerPos);
+            setFollowPose(RIG.linger(dt, lingerPos, new Vec3(camX, camY, camZ), clip), lingerPos);
             return;
         }
         Vec3 p = null, v = null, ps = null, pv = null, velS = Vec3.ZERO;
@@ -1381,11 +1390,6 @@ public final class MissileChaseCamController {
                     RIG.target() == null ? "-" : String.format(java.util.Locale.ROOT, "%.0f,%.0f,%.0f", RIG.target().x, RIG.target().y, RIG.target().z));
         }
         double size = m != null ? Math.max(m.getBbWidth(), m.getBbHeight()) : 1.0;
-        java.util.function.BinaryOperator<Vec3> clip = mc.level == null || mc.player == null ? null : (from, to) -> {   // never through terrain
-            var hit = mc.level.clip(new net.minecraft.world.level.ClipContext(from, to, net.minecraft.world.level.ClipContext.Block.VISUAL,
-                    net.minecraft.world.level.ClipContext.Fluid.NONE, mc.player));
-            return hit.getType() != net.minecraft.world.phys.HitResult.Type.MISS ? hit.getLocation() : null;
-        };
         if (RIG.follow(now, dt, p, v, velS, size, clip)) setFollowPose(RIG.camera(), RIG.lookAt());
     }
 
@@ -1412,7 +1416,8 @@ public final class MissileChaseCamController {
                 pitch = (float) (Mth.atan2(-tv.y, Math.sqrt(tv.x * tv.x + tv.z * tv.z)) * Mth.RAD_TO_DEG);
             }
         }
-        WeaponCamProxy.publish(targetId, client, hasServerPose, lingerTicks > 0, age, p, yaw, pitch, v);
+        // The native copy may leave before the first server pose. Keep the rig's bounded coast visible.
+        WeaponCamProxy.publish(targetId, client, hasServerPose || tp != null, lingerTicks > 0, p, yaw, pitch, v);
     }
 
     private static void setFollowPose(Vec3 cam, Vec3 look) {
@@ -1433,6 +1438,7 @@ public final class MissileChaseCamController {
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void onFov(ViewportEvent.ComputeFov event) {
         if (!active && noSignalTicks <= 0) return;
+        if (isFollowView()) eoSmoothZoom = 1f;
         event.setFOV(event.getFOV() * eoSmoothZoom);
         lastFovDeg = event.getFOV();
         LaserPodTrackClient.noteFov(lastFovDeg);
@@ -1681,7 +1687,7 @@ public final class MissileChaseCamController {
     }
 
     private static void rememberView() {
-        if (targetId == null || !active) return;
+        if (targetId == null || !active || !sessionMitl) return;
         if (EO_VIEWS.size() >= 64 && !EO_VIEWS.containsKey(targetId)) EO_VIEWS.remove(EO_VIEWS.keySet().iterator().next());
         EO_VIEWS.put(targetId, new EoSeekerView(camYaw, camPitch, eoZoom, trackedShipId, lastWorldAim, trackedSurfaceLocal));
     }

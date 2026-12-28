@@ -165,7 +165,7 @@ stub('net.minecraft.client.renderer.MultiBufferSource', '''public class MultiBuf
  public static class BufferSource {public void endBatch(){}}}
 ''')
 stub('net.minecraft.client.renderer.LevelRenderer', 'public class LevelRenderer {public static int getLightColor(net.minecraft.client.multiplayer.ClientLevel l,net.minecraft.core.BlockPos p){return 0;}}')
-stub('net.minecraft.client.renderer.LightTexture', 'public class LightTexture {public static final int FULL_BRIGHT=0;}')
+stub('net.minecraft.client.renderer.LightTexture', 'public class LightTexture {public static int pack(int block,int sky){return (sky<<20)|(block<<4);}}')
 stub('net.minecraft.client.renderer.entity.EntityRenderDispatcher', '''public class EntityRenderDispatcher {
  public EntityRenderDispatcher getRenderer(net.minecraft.world.entity.Entity e){return this;}
  public void render(net.minecraft.world.entity.Entity e,int yaw,float tick,com.mojang.blaze3d.vertex.PoseStack p,net.minecraft.client.renderer.MultiBufferSource.BufferSource b,int light){}}
@@ -192,7 +192,7 @@ stub('net.minecraftforge.client.event.RenderLevelStageEvent', '''public class Re
  public net.minecraft.client.Camera getCamera(){return new net.minecraft.client.Camera();}
  public com.mojang.blaze3d.vertex.PoseStack getPoseStack(){return new com.mojang.blaze3d.vertex.PoseStack();}
  public float getPartialTick(){return .5f;} public RenderLevelStageEvent getFrustum(){return this;}
- public boolean isVisible(net.minecraft.world.phys.AABB b){return true;}}
+ public boolean visible=true; public boolean isVisible(net.minecraft.world.phys.AABB b){return visible;}}
 ''')
 stub('com.yourname.radaraddon.munition.runtime.net.MunitionBatchPacket', '''public record MunitionBatchPacket(java.util.UUID session,String dimension,long tick,
  java.util.List<MunitionSnapshot> snapshots,java.util.List<MunitionRemoval> removed){}
@@ -338,16 +338,27 @@ public class FxHarness {
   check(BombWhistleOutput.active()==1,"vanilla removal cannot stop colliding logical sound");
   check(rp.physicsWrites==0 && bp.physicsWrites==0,"FX never ticks or changes flight");
   tick(0);check(mc.level.flame==1,"same client tick cannot duplicate emissions");
+  check(MunitionDisplay.cameraModel(bomb)==bp && !MunitionDisplay.drawsDetached(bomb),"catalog fallback does not claim an undrawn model");
   FarMunitionPass.far=true;
   for(int n=0;n<12;n++)MunitionDisplay.onRender(new RenderLevelStageEvent());
   check(FarMunitionPass.begins==12 && FarMunitionPass.ends==12,"two far models share one pass per view");
+  check(MunitionDisplay.drawsDetached(bomb) && MunitionDisplay.drawsDetached(rocket),"far pass owns both submitted models");
   FarMunitionPass.far=false;
+  RenderLevelStageEvent culled=new RenderLevelStageEvent();culled.visible=false;
+  MunitionDisplay.onRender(culled);
+  check(!MunitionDisplay.drawsDetached(bomb),"same frame, next frustum: culled model yields to chase camera");
+  MunitionDisplay.onRender(new RenderLevelStageEvent());
+  check(MunitionDisplay.drawsDetached(bomb),"near detached pass reclaims model when visible");
   check(mc.level.flame==1 && BombWhistleOutput.active()==1,"render/PiP does not emit or start sounds");
 
   Entity nearBomb=new BombtansheEntity(null,mc.level);nearBomb.setUUID(bomb);mc.level.entities.put(nearBomb.getId(),nearBomb);
   Entity nearRocket=new RocketstanshewuEntity(null,mc.level);nearRocket.setUUID(rocket);mc.level.entities.put(nearRocket.getId(),nearRocket);
   mc.level.tick=1;accept(row(bomb,2,0,nearBomb.getId(),false),101);accept(row(rocket,2,1,nearRocket.getId(),false),101);
   check(MunitionDisplay.apply(nearBomb) && MunitionDisplay.apply(nearRocket),"near entities stay snapshot managed");
+  FarMunitionPass.far=true;
+  MunitionDisplay.onRender(new RenderLevelStageEvent());
+  check(!MunitionDisplay.drawsDetached(bomb) && FarMunitionPass.begins==12,"native model beats FAR before enqueue");
+  FarMunitionPass.far=false;
   com.yourname.radaraddon.debug.AirCombatProbe.enable(true);
   MunitionDisplay.onRender(new RenderLevelStageEvent());
   long[] counters=new long[com.yourname.radaraddon.debug.AirCombatProbe.WORDS];

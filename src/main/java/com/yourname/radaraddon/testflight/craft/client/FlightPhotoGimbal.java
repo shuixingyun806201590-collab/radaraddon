@@ -10,7 +10,7 @@ final class FlightPhotoGimbal {
     private static final double BREAK_DEGREES = 2.5;
     private static final long STROKE_NANOS = 150_000_000L;
     private final CraftAim goal = new CraftAim(), cursor = new CraftAim();
-    private double roll, strokeX, strokeY;
+    private double roll, strokeX, strokeY, manualRate;
     private long lastStroke;
     private boolean following, reframing;
 
@@ -19,7 +19,7 @@ final class FlightPhotoGimbal {
         cursor.set(view.yaw(), view.pitch());
         following = reframing = false;
         lastStroke = 0;
-        strokeX = strokeY = 0;
+        strokeX = strokeY = manualRate = 0;
     }
 
     void reset(CraftAim view) {
@@ -57,6 +57,7 @@ final class FlightPhotoGimbal {
             cursor.set(goal.yaw(), goal.pitch());
         }
         reframing = false;
+        manualRate = zoom >= 3.95 ? EoCameraMath.opticalRate(90, zoom) : 0;
         lastStroke = now;
         // Input y points down. Undo the picture's bank, then divide by optical magnification.
         double r = Math.toRadians(rollDegrees);
@@ -78,6 +79,12 @@ final class FlightPhotoGimbal {
         return release;
     }
 
+    /** Ground compensation is independent of the mouse and does not impose the track-break threshold. */
+    void stabilize(CraftAim view, double yaw, double pitch) {
+        view.set(yaw, pitch);
+        begin(view);
+    }
+
     void update(CraftAim view, double dt, boolean tracking, double yaw, double pitch) {
         if (tracking) {
             reframing = false;
@@ -94,8 +101,21 @@ final class FlightPhotoGimbal {
         following = tracking;
         double seconds = tracking ? FOLLOW_SECONDS : reframing ? REFRAME_SECONDS : MOUSE_SECONDS;
         double amount = EoCameraMath.approach(0, 1, dt, seconds);
-        view.move(Math.IEEEremainder(goal.yaw() - view.yaw(), 360) * amount,
-                (goal.pitch() - view.pitch()) * amount);
+        double dx = Math.IEEEremainder(goal.yaw() - view.yaw(), 360);
+        double dy = goal.pitch() - view.pitch();
+        if (!tracking && !reframing && manualRate > 0) {
+            double distance = Math.hypot(dx, dy);
+            if (distance > manualRate * .1) {
+                // Keep at most 100ms of pending motion. Letting STB recapture while still slewing would jump.
+                double fraction = manualRate * .1 / distance;
+                dx *= fraction;
+                dy *= fraction;
+                goal.set(view.yaw()+dx, view.pitch()+dy);
+                cursor.set(goal.yaw(), goal.pitch());
+            }
+            amount = Math.min(amount, manualRate * dt / Math.max(1e-8, Math.hypot(dx, dy)));
+        }
+        view.move(dx * amount, dy * amount);
         if (tracking) {
             goal.set(view.yaw(), view.pitch());
             if (lastStroke == 0 || System.nanoTime() - lastStroke >= STROKE_NANOS)

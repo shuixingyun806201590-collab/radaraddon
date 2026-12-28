@@ -63,9 +63,16 @@ public final class EoCameraMath {
     public static final double REF_FOV = 70.0;
     /**
      * Pod fields of view, wide to narrow, in degrees. Independent of the player's own FOV setting:
-     * a 110-degree player must not get a 110-degree pod. The last step is the server's minimum zoom 0.05.
+     * a 110-degree player must not get a 110-degree pod. The narrowest field stays inside the server minimum of 3.5 degrees.
      */
-    public static final double[] POD_FOV = {40.0, 20.0, 10.0, 5.0, 3.5};
+    public static final double[] MAGNIFICATION = {1, 2, 4, 6, 10};
+    public static final double[] POD_FOV = java.util.Arrays.stream(MAGNIFICATION)
+            .map(m -> 2 * Math.toDegrees(Math.atan(Math.tan(Math.toRadians(20)) / m))).toArray();
+
+    public static double opticalRate(double wideRate, double magnification) {
+        // A flick should not carry the scene through several fields after the hand stops.
+        return wideRate / Math.max(1, magnification / 2);
+    }
     public static final String[] POD_FOV_NAME = {"WIDE", "MED", "NAR", "NAR2", "NAR3"};
     /** Fast enough that a mouse flick at the widest step is never felt as lag; angle limits still apply. */
     public static final double POD_GIMBAL_RATE = 540.0;

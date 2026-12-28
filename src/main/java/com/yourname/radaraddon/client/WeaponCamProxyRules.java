@@ -6,22 +6,16 @@ package com.yourname.radaraddon.client;
  * 顶层类；只读客户端数据，不改服务端弹的逻辑。
  */
 public final class WeaponCamProxyRules {
-    /** 服务端位姿每 2 tick 一包；超过 0.5 s 没有新包就不再画（镜头自身 400 ms 判新鲜）。 */
-    public static final long STALE_NS = 500_000_000L;
     /** 与 MissileChaseCamController.computeFollowCamera 相同：最多外推 0.25 s，包间隔下限 40 ms。 */
     public static final double MAX_AHEAD_S = 0.25;
     public static final long MIN_GAP_NS = 40_000_000L;
 
     private WeaponCamProxyRules() {}
 
-    /**
-     * 替身只在：普通跟随视角、非爆炸停留、客户端没有该弹的活实体、别处（MunitionDisplay 远处代理）也没画、
-     * 有服务端位姿且新鲜、并且记得它的实体类型时画。
-     */
-    public static boolean shouldDraw(boolean followView, boolean lingering, boolean clientLive, boolean drawnElsewhere,
-                                     boolean hasPose, long poseAgeNs, boolean typeKnown) {
-        if (!followView || lingering || clientLive || drawnElsewhere || !hasPose || !typeKnown) return false;
-        return poseAgeNs >= 0L && poseAgeNs < STALE_NS;
+    /** Follow the rig's lifetime. Only a submitted snapshot model can veto rendering later in this pass. */
+    public static boolean canPublish(boolean followView, boolean lingering, boolean clientLive,
+                                     boolean hasPose, boolean typeKnown) {
+        return followView && !lingering && !clientLive && hasPose && typeKnown;
     }
 
     /** 最新位姿 + 实测包速 × 包龄（≤0.25 s）；与镜头追的点同一公式，模型正好在镜头看的位置。 */

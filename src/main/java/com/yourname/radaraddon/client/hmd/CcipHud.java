@@ -3,6 +3,12 @@ package com.yourname.radaraddon.client.hmd;
 import com.yourname.radaraddon.bombsight.net.NordenCcipPacket;
 import com.yourname.radaraddon.bombsight.net.NordenCcipWatchPacket;
 import com.yourname.radaraddon.bombsight.net.NordenNetwork;
+import com.yourname.radaraddon.bombsight.NordenRackGeometry;
+import com.yourname.radaraddon.client.LaserPodClientController;
+import com.yourname.radaraddon.client.eo.EoClientSession;
+import com.yourname.radaraddon.client.HeadTrackRenderer;
+import com.yourname.radaraddon.network.LaserPodRackEntry;
+import com.yourname.radaraddon.testflight.craft.client.FlightPhotoView;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
@@ -49,7 +55,7 @@ public final class CcipHud {
     private CcipHud() {}
 
     public static void onPacket(NordenCcipPacket p) {
-        if (watchRack == null || !watchRack.equals(p.rack)) return;
+        if (watchRack == null || !watchRack.equals(p.rack) || !p.radar.equals(watchRadar)) return;
         long ns = System.nanoTime();
         sol = p;
         solNs = ns;
@@ -67,10 +73,9 @@ public final class CcipHud {
     }
 
     /** Keep the server's watch on the rack the fire key takes; drop it when that is no free-fall bomb. Main thread. */
-    private static void watch(BlockPos radarPos) {
-        BlockPos rack = HudRadarScope.ccipRack(radarPos);
+    private static void watch(BlockPos radarPos, BlockPos rack) {
         long ms = System.currentTimeMillis();
-        if (rack == null) {
+        if (rack == null || radarPos == null) {
             if (watching && watchRadar != null && watchRack != null && Minecraft.getInstance().getConnection() != null) {
                 NordenNetwork.sendToServer(new NordenCcipWatchPacket(watchRadar, watchRack, false));
             }
@@ -105,11 +110,37 @@ public final class CcipHud {
 
     static void draw(GuiGraphics g, Font font, Minecraft mc, BlockPos radarPos, int cx, int cy, int sw, int sh, float alpha) {
         if (mc == null || mc.player == null || radarPos == null) return;
-        watch(radarPos);
+        if (FlightPhotoView.selected() || LaserPodClientController.isActive()) return;
+        watch(radarPos, HudRadarScope.ccipRack(radarPos));
+        paint(g, font, mc, cx, cy, sw, sh, alpha, null, false);
+    }
+
+    /** The optical sight and the helmet share one subscription. Never pick a second rack behind the pilot's back. */
+    public static void optical(GuiGraphics g, Minecraft mc, LaserPodRackEntry rack, Vec3 target) {
+        BlockPos station = HeadTrackRenderer.activeFcrPos != null ? HeadTrackRenderer.activeFcrPos
+                : HeadTrackRenderer.activeRadarPos;
+        if (station == null) station = EoClientSession.position();
+        boolean loaded = rack != null && rack.loaded() && rack.rackPos() != null;
+        boolean bomb = loaded && NordenRackGeometry.freeFall(rack.kind());
+        watch(station, bomb ? rack.rackPos() : null);
+        if (bomb) {
+            int w = g.guiWidth(), h = g.guiHeight();
+            if (sol == null || System.nanoTime() - solNs > STALE_NS || (sol.flags & NordenCcipPacket.UNSUPPORTED) != 0) {
+                HmdSymbology.textCentered(g, mc.font, "CCIP ---", w/2, h/2+28, 0xffeeeeee);
+                return;
+            }
+            paint(g, mc.font, mc, w/2, h/2, w, h, 1, target, true);
+        } else if (loaded && com.yourname.radaraddon.LaserPodRackScan.isRocketKind(rack.kind())) {
+            RocketSight.draw(g, mc, rack);
+        }
+    }
+
+    private static void paint(GuiGraphics g, Font font, Minecraft mc, int cx, int cy, int sw, int sh,
+                              float alpha, Vec3 target, boolean optical) {
         NordenCcipPacket s = sol;
         if (s == null || System.nanoTime() - solNs > STALE_NS || (s.flags & NordenCcipPacket.UNSUPPORTED) != 0) return;
-        int col = HmdSymbology.withAlpha(HmdSymbology.PHOS, alpha);
-        int dim = HmdSymbology.withAlpha(HmdSymbology.PHOS, alpha * 0.7f);
+        int col = optical ? 0xfff7faf9 : HmdSymbology.withAlpha(HmdSymbology.PHOS, alpha);
+        int dim = HmdSymbology.withAlpha(col, alpha * 0.7f);
         Vec3 cam = mc.gameRenderer.getMainCamera().getPosition();
 
         // flight path marker: where the aircraft is actually going
@@ -117,10 +148,11 @@ public final class CcipHud {
         Vec3 v = new Vec3(s.px, s.py, s.pz);
         if (v.lengthSqr() > 0.05 * 0.05) {
             int[] f = HudWorldProjector.project(mc, cam.add(v.normalize().scale(2000)), cx, cy, sw, sh);
-            if (f != null && f.length >= 3 && f[2] != 0) {
+            if (f != null && f.length >= 3 && (f[2] != 0 || optical)) {
                 fx = f[0];
                 fy = f[1];
-                drawFpm(g, fx, fy, col);
+                if (f[2] != 0) drawFpm(g, fx, fy, col);
+                else HmdSymbology.drawCaret(g, fx, fy, Integer.compare(fx,cx), Integer.compare(fy,cy), col);
             }
         }
 
@@ -133,6 +165,10 @@ public final class CcipHud {
         if (p == null || p.length < 2) return;
         boolean on = p.length < 3 || p[2] != 0;
         boolean est = (s.flags & NordenCcipPacket.ESTIMATED_GROUND) != 0, burst = (s.flags & NordenCcipPacket.BURST) != 0;
+        if (optical && target != null && !est) {
+            String timing = GroundSightMath.release(target.x-imp.x, target.z-imp.z, s.px, s.pz, s.step);
+            if (timing != null) HmdSymbology.textCentered(g, font, timing, cx, cy - sh/3, col);
+        }
         if (fx != Integer.MIN_VALUE) {
             // bomb fall line: from the marker to the pipper's edge
             double dx = p[0] - fx, dy = p[1] - fy, d = Math.hypot(dx, dy);
@@ -159,7 +195,7 @@ public final class CcipHud {
         String line = String.format(Locale.ROOT, "%.1fs  R%d", s.fallTicks / 20.0, Math.round(range));
         if (s.step > 4) line += String.format(Locale.ROOT, "  ±%d", Math.round(s.step / 2));
         HmdSymbology.textCentered(g, font, line, p[0], p[1] + PIPPER_R + 4, col);
-        String tag = burst ? "CBU" : est ? "CCIP EST" : "CCIP";
+        String tag = (burst ? "CBU" : "CCIP") + (est ? " EST" : "");
         HmdSymbology.text(g, font, tag, p[0] + PIPPER_R + 4, p[1] - PIPPER_R - 4, dim);
         if ((s.flags & NordenCcipPacket.CYCLING) != 0) { // KG bay bringing its next round down: the fire key would be refused now
             HmdSymbology.text(g, font, "WAIT", p[0] + PIPPER_R + 4, p[1] - PIPPER_R + 6, HmdSymbology.withAlpha(HmdSymbology.AMBER, alpha));
@@ -174,7 +210,7 @@ public final class CcipHud {
         HmdSymbology.vLine(g, x, y - 9, y - 5, col);
     }
 
-    private static void dashedRing(GuiGraphics g, int x, int y, int r, int col) {
+    static void dashedRing(GuiGraphics g, int x, int y, int r, int col) {
         int n = Math.max(12, Math.min(48, r * 2));
         for (int i = 0; i < n; i += 2) {
             double a0 = Math.PI * 2 * i / n, a1 = Math.PI * 2 * (i + 1) / n;

@@ -76,6 +76,7 @@ def main():
         public static OpticalTargetRef target=OpticalTargetRef.ship(new net.minecraft.resources.ResourceLocation("test:world"),1,new Vec3(0,0,100));
         static OpticalObservation result(ServerLevel l,OpticalTargetRef t,OpticalChannel c){calls++;
           return new OpticalObservation(t,t.point(),Vec3.ZERO,l.time,c,1,new OpticalVisibilityResult(blocked?OpticalVisibility.BLOCKED:OpticalVisibility.CLEAR,t.point(),1,"test"));}
+        public static OpticalObservation acquire(ServerLevel l,Vec3 o,Vec3 d,double range,OpticalChannel c,long own,OpticalSensorSpec spec,boolean designation){return acquire(l,o,d,range,c,own,spec);}
         public static OpticalObservation acquire(ServerLevel l,Vec3 o,Vec3 d,double range,OpticalChannel c,long own,OpticalSensorSpec spec){
           Vec3 n=d.normalize();boolean centre=n.x*look.x+n.y*look.y+n.z*look.z>1-1e-9;
           if(allGround||(groundAtCentre&&centre))return result(l,ground,c);
@@ -181,7 +182,7 @@ def main():
         }
       }'''
     names = ['OpticalTargetKind','OpticalTargetRef','OpticalChannel','OpticalVisibility','OpticalVisibilityResult','OpticalObservation',
-             'OpticalTrack','OpticalTrackState','EoControlSession','OpticalLaserSpot','OpticalLaserSources','OpticalSensorSpec',
+             'OpticalTrack','OpticalTrackState','EoControlSession','OpticalLaserSpot','OpticalLaserSources','LaserLockLedger','OpticalSensorSpec',
              'OpticalEnvironment','WeaponSeekerMode','WeaponLaunchContext','EoMetrics','EoStationRuntime','net/EoAction',
              'OpticalTuning','OpticalRayBudget']
     javac, runner = jdk_tools()

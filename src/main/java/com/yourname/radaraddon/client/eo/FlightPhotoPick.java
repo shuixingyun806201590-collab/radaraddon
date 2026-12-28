@@ -165,6 +165,8 @@ public record FlightPhotoPick(long shipId, UUID entityId, int entityNumber, Vec3
             FlightPhotoPick visible = hint.visible(mc, eye, own, frame);
             if (visible != null) return visible;
         }
+        Vec3 far = com.yourname.radaraddon.guidance.FarOptics.pick(mc.level, eye, stop);
+        if (far != null && inRange(eye, far)) return new FlightPhotoPick(0, null, -1, far);
         return !ray.miss() && inRange(eye, ray.location()) ? new FlightPhotoPick(0, null, -1, ray.location()) : null;
     }
 

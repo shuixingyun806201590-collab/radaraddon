@@ -185,7 +185,7 @@ public final class LaserIlluminationIndex {
     /** Read-only view of an EO station spot in the legacy snap shape (priority P2). */
     static LaserIlluminationSnap snap(ServerLevel level, com.yourname.radaraddon.eo.OpticalLaserSpot spot) {
         int iff = spot.ownerShip() != 0L ? IffRegistry.get(level, spot.ownerShip()) : 0;
-        return new LaserIlluminationSnap(LaserIlluminationSnap.POD, 2, iff, spot.point(), spot.origin(), spot.operator(), null, spot.ownerShip());
+        return new LaserIlluminationSnap(LaserIlluminationSnap.POD, 2, iff, spot.point(), spot.origin(), spot.operator(), null, spot.ownerShip(), spot.sourceId());
     }
 
     /** 吊舱激光：IFF 相同的友军，或者从这架飞机自己打出去的。 */

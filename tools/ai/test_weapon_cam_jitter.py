@@ -290,8 +290,8 @@ MUTANTS = [
     ("rig ignores glide", "rig", "if (glide) offset = ahead.subtract(p);", ""),
     ("glide not one-shot", "rig", "            glide = false;\n            coastNs = nowNs;", "            coastNs = nowNs;"),
     ("switch offset never fades", "rig", "offset = offset.scale(1.0 - k(dt, TAU_BLEND));", ""),
-    ("camera lags the round (pre-WCAM-3 smoothing)", "rig", "camera = point.subtract(view.scale(d)).add(0, d * LIFT, 0);",
-     "Vec3 cw = point.subtract(view.scale(d)).add(0, d * LIFT, 0); camera = camera == null ? cw : camera.add(cw.subtract(camera).scale(k(dt, 0.05)));"),
+    ("camera lags the round (pre-WCAM-3 smoothing)", "rig", "camera = point.add(back.scale(d));",
+     "Vec3 cw = point.add(back.scale(d)); camera = camera == null ? cw : camera.add(cw.subtract(camera).scale(k(dt, 0.05)));"),
     ("heading not smoothed", "rig", "chaseDir = chaseDir.add(dir.subtract(chaseDir).scale(k(dt, TAU_DIR)));", "chaseDir = dir;"),
 ]
 for name, which, old, new in MUTANTS:

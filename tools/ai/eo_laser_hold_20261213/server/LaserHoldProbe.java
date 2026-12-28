@@ -142,6 +142,12 @@ public class LaserHoldProbe {
         ok(runtime.setLaserEnabled(owner,true),"repeated enable accepted for same owner");
         equal(runtime.laserHoldPoint(),new Vec3(0,0,100),"repeated enable preserves established pin");
         ok(spot()==before&&identity.equals(runtime.sourceId()),"repeated enable is idempotent for published source");
+        setup();action(EoAction.LASER);
+        Vec3 surface=new Vec3(0,80,80),interior=new Vec3(0,79.998,80);
+        OpticalVisibilityService.target=OpticalTargetRef.world(level.dimension().location(),interior);
+        OpticalVisibilityService.acquisitionPoint=surface;
+        action(EoAction.TRACK);
+        equal(runtime.laserHoldPoint(),interior,"a surface pin stays inside the measured solid voxel");
         System.out.println("EO production fixed-laser assertions: "+count+" passed");
     }
 }

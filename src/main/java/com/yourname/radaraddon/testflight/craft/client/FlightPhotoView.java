@@ -34,6 +34,7 @@ public final class FlightPhotoView {
         return CINEMATIC && visible() && CraftClient.ownsView() ? mount.forward() : null;
     }
     static void compose(FlightPhotoGimbal gimbal, boolean tracking) { mount.compose(gimbal, tracking); }
+    public static boolean highPower() { return CINEMATIC && motion.highPower(); }
     public static double zoom() { return motion.zoom(System.nanoTime()); }
     public static double blend() { return motion.blend(System.nanoTime()); }
     public static float hmdOpacity() {

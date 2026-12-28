@@ -140,31 +140,49 @@ public final class WeaponChaseRig {
         }
         float baseYaw = (float) (Math.atan2(-chaseDir.x, chaseDir.z) * Mth.RAD_TO_DEG);
         float basePitch = (float) (Math.atan2(-chaseDir.y, Math.sqrt(chaseDir.x * chaseDir.x + chaseDir.z * chaseDir.z)) * Mth.RAD_TO_DEG);
-        Vec3 view = Vec3.directionFromRotation(Mth.clamp(basePitch + orbitPitch, -80f, 80f), baseYaw + orbitYaw);
+        float pitch = Mth.clamp(basePitch + orbitPitch, -80f, 80f), yaw = baseYaw + orbitYaw;
+        Vec3 view = Vec3.directionFromRotation(pitch, yaw);
+        Vec3 up = Vec3.directionFromRotation(pitch - 90f, yaw);
+        Vec3 back = up.scale(LIFT).subtract(view);
         double want = Math.max(FOLLOW_BACK, size * 6.0) * distance;
         dist = dist < 0 ? want : dist + (want - dist) * k(dt, TAU_DIST);
         double d = dist;
         if (clip != null) {   // never through terrain: pull in at once, let out slowly
-            Vec3 full = point.subtract(view.scale(d)).add(0, d * LIFT, 0);
+            Vec3 full = point.add(back.scale(d));
             Vec3 hit = clip.apply(point, full);
             double free = d;
-            if (hit != null) free = Math.max(0.4, point.distanceTo(hit) / Math.sqrt(1 + LIFT * LIFT) - 0.4);
+            if (hit != null) free *= clearFraction(point, full, hit);
             clipDist = clipDist < 0 || free < clipDist ? free : clipDist + (free - clipDist) * k(dt, TAU_CLIP_OUT);
             d = Math.min(d, clipDist);
         } else {
             clipDist = -1;
         }
-        camera = point.subtract(view.scale(d)).add(0, d * LIFT, 0);
+        camera = point.add(back.scale(d));
         look = point.add(view.scale(4.0));
         return true;
     }
 
     private long coastNs;
 
-    /** The round is gone: hold where we are, keep the blast centred and ease back a little. Returns the camera position. */
+    // Clearance is measured along the actual ray, including the lift and any pitch. Never force a
+    // minimum camera distance through a wall when the round itself is less than 0.4 blocks away.
+    private static double clearFraction(Vec3 origin, Vec3 full, Vec3 hit) {
+        double length = origin.distanceTo(full);
+        return length < 1.0e-6 ? 0.0 : Mth.clamp((origin.distanceTo(hit) - 0.4) / length, 0.0, 1.0);
+    }
+
     public Vec3 linger(double dt, Vec3 blast, Vec3 fallbackCamera) {
+        return linger(dt, blast, fallbackCamera, null);
+    }
+
+    /** The round is gone: hold where we are, keep the blast centred and ease back a little. */
+    public Vec3 linger(double dt, Vec3 blast, Vec3 fallbackCamera, @javax.annotation.Nullable BinaryOperator<Vec3> clip) {
         Vec3 cam = camera != null ? camera : fallbackCamera, away = cam.subtract(blast);
         if (away.lengthSqr() > 1.0e-4) cam = cam.add(away.normalize().scale(6.0 * dt));
+        if (clip != null) {
+            Vec3 hit = clip.apply(blast, cam);
+            if (hit != null) cam = blast.add(cam.subtract(blast).scale(clearFraction(blast, cam, hit)));
+        }
         camera = cam;
         look = blast;
         return cam;

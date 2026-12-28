@@ -56,7 +56,7 @@ upd = cam.split("private static void updateCamera()")[1][:500]
 check("if (isFollowView())" in upd and "mc.setCameraEntity(mc.player)" in upd, "player stays the camera entity (vanilla only applies input when the player is the camera)")
 check("if (mc.player != null && !wasFollow)" in cam, "returning from a follow does not snap the player's look back")
 fc = cam.split("private static void computeFollowCamera(float pt)")[1].split("private static void setFollowPose")[0]
-check("k(dt, TAU_DIR)" in rig and "TAU_DIR = 0.35" in rig and "camera = point.subtract(view.scale(d)).add(0, d * LIFT, 0);" in rig, "WCAM-3 WT/WoWS: lazy chase heading (0.35 s), camera rigid on the round (no positional lag)")
+check("k(dt, TAU_DIR)" in rig and "TAU_DIR = 0.35" in rig and "camera = point.add(back.scale(d));" in rig and "up.scale(LIFT).subtract(view)" in rig, "WCAM-3 WT/WoWS: lazy chase heading (0.35 s), camera rigid on the round (no positional lag)")
 check("nowNs - orbitInputNs > 1_000_000_000L" in rig and "TAU_ORBIT" in rig and "RIG.look(dYaw, dPitch, System.nanoTime());" in cam, "look-around eases back astern after 1 s hands-off")
 check("ClipContext" in fc and "HitResult.Type.MISS" in fc and "Vec3 hit = clip.apply(point, full);" in rig and "free < clipDist ? free" in rig, "camera never goes through terrain (pulled in at once, let out slowly)")
 check("MunitionSmoothing.modelPosition(m, pt)" in fc and "hdgPoseNs) / 1.0e9" in fc, "per-frame motion: live entity by partial tick, far rounds dead-reckoned between server poses")
