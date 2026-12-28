@@ -4,6 +4,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.util.Mth;
+import net.minecraft.world.item.ItemStack;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -72,6 +73,21 @@ final class ConsoleCanvas {
         return font.width(s)<=width?s:font.plainSubstrByWidth(s,Math.max(0,width-font.width("…")))+"…";
     }
     void label(int x,int y,int w,String text,int color) { g.drawString(font,fit(text,w),x,y,color,false); }
+    /** Oversized rack models can extend past a vanilla slot. Clip in screen coordinates. */
+    void item(int x,int y,int size,ItemStack stack) {
+        g.enableScissor(Math.round(ox+x*scale),Math.round(oy+y*scale),
+                Math.round(ox+(x+size)*scale),Math.round(oy+(y+size)*scale));
+        g.pose().pushPose();
+        try {
+            g.pose().translate(x+size*.5f,y+size*.5f,0);
+            float zoom=size/34f;
+            g.pose().scale(zoom,zoom,zoom);
+            g.renderItem(stack,-8,-8);
+        } finally {
+            g.pose().popPose();
+            g.disableScissor();
+        }
+    }
     void compact(int x,int y,int w,String text,int color) {
         int size=font.width(text);
         if (size<=w) { label(x,y,w,text,color); return; }

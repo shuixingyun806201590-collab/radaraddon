@@ -27,6 +27,9 @@ public final class FactoryPanel {
     private static final String[] TABS={"后勤物资","军工装备","友军编制"};
     private final ConsoleCanvas ui=new ConsoleCanvas(800,450);
     private final List<RecipeView> rows=new ArrayList<>();
+    // Only the selected and hovered products need a live inventory render.
+    private final String[] iconIds={"",""};
+    private final ItemStack[] icons={ItemStack.EMPTY,ItemStack.EMPTY};
     private TechSnapshot last;
     private BlockPos hall;
     private CompoundTag state=new CompoundTag();
@@ -79,7 +82,16 @@ public final class FactoryPanel {
     }
     private void choose(String id) { selected=id; qty=1; }
     private void page(int n) { offset=Mth.clamp(offset+n,0,Math.max(0,rows.size()-10)); }
-    private void catalog(GuiGraphics g) {
+    private ItemStack icon(int slot,String output) {
+        if (!output.equals(iconIds[slot])) {
+            var key=ResourceLocation.tryParse(output);
+            var item=key==null?null:ForgeRegistries.ITEMS.getValue(key);
+            icons[slot]=item==null?ItemStack.EMPTY:new ItemStack(item);
+            iconIds[slot]=output;
+        }
+        return icons[slot];
+    }
+    private void catalog() {
         for(int i=0;i<3;i++) {
             int k=i;
             ui.button(9+71*i,36,69,19,TABS[i],MINT,tab==i,()->{
@@ -95,12 +107,18 @@ public final class FactoryPanel {
             var r=rows.get(i+offset);
             int y=80+36*i;
             boolean focus=selected.equals(r.id);
-            ui.fill(9,y,206,34,focus?WELL:ui.over(9,y,206,34)?LINE:CARD);
+            boolean hover=ui.over(9,y,206,34);
+            ui.fill(9,y,206,34,focus?WELL:hover?LINE:CARD);
             ui.fill(9,y,2,34,focus?MINT:r.unlocked?LINE:0xff775d3d);
             if(tab==2) {
                 ui.label(16,y+13,16,HeavyRecipes.isAir(r.id)?"空":"陆",JADE);
-            } else if(ForgeRegistries.ITEMS.containsKey(new ResourceLocation(r.outputId))) {
-                g.renderItem(new ItemStack(ForgeRegistries.ITEMS.getValue(new ResourceLocation(r.outputId))),15,y+9);
+            } else {
+                var stack=focus || hover ? icon(focus?0:1,r.outputId) : ItemStack.EMPTY;
+                if (!stack.isEmpty()) ui.item(12,y+6,22,stack);
+                else {
+                    int ordinal=offset+i+1;
+                    ui.compact(15,y+13,19,(ordinal<10?"00":ordinal<100?"0":"")+ordinal,MUTED);
+                }
             }
             ui.compact(37,y+13,134,r.name,focus?MINT:r.unlocked?PAPER:MUTED);
             ui.label(174,y+13,40,r.unlocked?seconds(r,1)+"s":"锁定",r.unlocked?MUTED:GOLD);
@@ -122,7 +140,7 @@ public final class FactoryPanel {
         ui.label(465,11,120,"绿宝石券 "+tech.walletCheque,MINT);
         ui.label(596,11,116,"研发点 "+tech.walletRp,AQUA);
         if(Industry.ENABLED) ui.button(736,6,55,18,"工业园",AQUA,false,()->Minecraft.getInstance().setScreen(new ParkScreen(parent)));
-        catalog(g);
+        catalog();
         var recipe=tech.recipe(selected);
         var jobs=state.getList("jobs",10);
         if(recipe!=null && !rows.isEmpty()) {
