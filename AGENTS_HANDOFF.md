@@ -9,7 +9,7 @@
 
 - 海猴武直与 RTS · Codex 70a83 · integrate-heli-rts-1228 · D:/CodexBuilds/heli-rts1228 · [任务卡](docs/ai/tasks/2026-12-28-heli-rts.md) · 基线 987fb6c5ef49，接口先行，本轮不覆盖。
 - **rivers · [v6 远景壳](docs/ai/tasks/2026-12-28-far-shell.md)**　海猴 feature-v6-shell-1228 基于 987fb6c5ef49。负责 §5.3、§5.4 的作战载具损伤、目标和通用壳，独立 farshell 与 far_shell 通道。后勤另负责 §5.2，不部署。
-- **hall07 · [工厂](docs/ai/tasks/2026-12-28-factory07.md)**　海猴 integrate-factory-kh38-1228，基于首轮 94d41a637d0e，KH-38MT 与前线收货 a6dafbd7689d 已登记并入后勤 eac54012d。后勤 TK-017 二轮，guard-50 统包。
+- **hall07 · [工厂](docs/ai/tasks/2026-12-28-factory07.md)**　海猴 integrate-factory-kh38-1228，基于首轮 94d41a637d0e，KH-38MT 与前线收货 a6dafbd7689d 已登记。后勤 199436cd7606 二轮 TK-017 双机入库、八图通过，待 guard-50 统包。
 
 - **limb1227 · T6**　海猴 integrate-bionic-t6-1227，C:/Users/3k9s/CodexBuilds/limb1227，基于 953bcb618。限仿生军团、徽章、巡逻编制与 S50 联动，已合 dd6f4d82d011、3c2e705ad917 和性能 110 第二轮，交 groundiff 本轮统包。见 [T6](docs/ai/tasks/2026-12-27-bionic-t6.md)。
 
