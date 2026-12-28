@@ -16,7 +16,10 @@ import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.commands.arguments.blocks.BlockStateParser;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
 /** Client-thread resource-pack albedo bake. Workers receive immutable numerical faces, never models or images. */
@@ -81,6 +84,9 @@ final class DhGroundObjectMaterials {
         try {
             BlockState state = BlockStateParser.parseForBlock(BuiltInRegistries.BLOCK.asLookup(), id, false).blockState();
             BakedModel model = Minecraft.getInstance().getBlockRenderer().getBlockModel(state);
+            // Fluid faces are emitted by the liquid renderer. Their particle sprite has no tinted BakedQuad.
+            // A waterlogged solid must still use its own model and particle.
+            boolean water = state.getBlock() instanceof LiquidBlock && state.getFluidState().is(FluidTags.WATER);
             float[][] out = new float[6][6];
             float[][] sums = new float[6][7];
             for (int face = 0; face < 6; face++) {
@@ -98,9 +104,7 @@ final class DhGroundObjectMaterials {
             for (int face = 0; face < 6; face++) {
                 float[] sum = sums[face];
                 if (sum[6] < 1e-5f) {
-                    float[] particle = sprite(model.getParticleIcon());
-                    int offset = state.is(net.minecraft.tags.BlockTags.LEAVES) ? 3 : 0;
-                    sum[offset] = particle[0]; sum[offset + 1] = particle[1]; sum[offset + 2] = particle[2]; sum[6] = 1;
+                    DhGroundObjectFaceMaterial.particle(sum, sprite(model.getParticleIcon()), state.is(BlockTags.LEAVES), water);
                 }
                 for (int c = 0; c < 6; c++) out[face][c] = sum[c] / sum[6];
             }
