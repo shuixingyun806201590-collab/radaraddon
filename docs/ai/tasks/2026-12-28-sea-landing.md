@@ -17,3 +17,10 @@ Codex groundiff 负责 feature-sea-landing-1228，D:/CodexBuilds/sea-landing1228
 - 稀疏树未检出历史档案和工具全集，workspace.py check 的全库链接检查不作为通过项。后勤联验需在真实服务器核对 SeaLanding.tick、编队物化、阵亡出账和原营整备。此分支未封装、未启动游戏、未覆盖。
 
 功能提交 5cc8c42aea73 已推送登记，已通知 guard-50、后勤和电台步兵组。仅交接更新无需再打包。稀疏树缺少的交接链接已逐一核对 Git 对象。
+
+## 12-28 11:01 联验回执
+
+- 统包提交 integrate-flow-1228@6fb1e57da86a 已包含 5cc8c42aea73。复核 SeaLanding、OperationBoard、CampaignCitySiege 三处与功能提交一致。
+- 后勤使用 TK-017 隔离测试副本 factory07-sea03，SHA256 4293F9D0B20B153533A0A0FD00AFD9242BDE720D98BD4697F1343CBACF8416AA。回执 ok=true、is_last_cleanup=true、deployed=false。本机证据位于 D:/CodexBuilds/logistics1228 下的 sea.html、seaproof.txt 和 results/factory07-sea03-receipt.json。
+- seaproof.txt 对应游戏行号 2846–2848，母舰 6 横向距离从 306.5 进入 294.506。2910–2912 为独立港口草案与首波 N54，2973–2975 首班五人、间隔 100 tick，3032–3038 为实体 N54 船 8 绑定首波租约、第二班五人、间隔 700 tick，三席仍为 ACTIVE，滩头十名步兵与名册一致。首轮精简档缺依赖时装配失败回收，后勤改用完整地面测试档并修复测试映射，未据此变更生产逻辑。
+- 该场覆盖波次和出营，完整攻城、真实战损回写、幸存者走回滩头并完成舰上整备仍待实机覆盖。正式安装由 guard-50 记录。
