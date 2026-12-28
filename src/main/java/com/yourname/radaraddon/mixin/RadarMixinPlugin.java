@@ -28,6 +28,16 @@ public class RadarMixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
+        if (mixinClassName.endsWith(".MixinDynamicVertexUpload")) {
+            // ImmediatelyFast owns a required Redirect. Do not load its plugin or VertexBuffer during prepare.
+            if (!resourcePresent("immediatelyfast-common.mixins.json")
+                    && !resourcePresent("net/raphimc/immediatelyfast/injection/mixins/fast_buffer_upload/MixinVertexBuffer.class")) return true;
+            try {
+                return uploadAvailable(net.minecraftforge.fml.loading.FMLPaths.CONFIGDIR.get().resolve("immediatelyfast.json"));
+            } catch (RuntimeException | LinkageError unavailable) {
+                return false;
+            }
+        }
         if (mixinClassName.endsWith(".MixinProjectileChunkQueue"))
             return matchesResource("rbasamoyai/ritchiesprojectilelib/chunkloading/ChunkManager.class",
                     "2ccdd95517d1831f7f412b67da08abb0927e7db493df91bb67c738a1a6440b33");
@@ -412,6 +422,17 @@ public class RadarMixinPlugin implements IMixinConfigPlugin {
             byte[] digest = java.security.MessageDigest.getInstance("SHA-256").digest(in.readAllBytes());
             return java.util.HexFormat.of().formatHex(digest).equals(sha256);
         } catch (java.io.IOException | java.security.NoSuchAlgorithmException e) {
+            return false;
+        }
+    }
+
+    // IF defaults to enabled. Missing or unreadable config must not claim its call site.
+    static boolean uploadAvailable(java.nio.file.Path config) {
+        try (var reader = java.nio.file.Files.newBufferedReader(config)) {
+            var value = com.google.gson.JsonParser.parseReader(reader).getAsJsonObject().get("fast_buffer_upload");
+            return value != null && value.isJsonPrimitive() && value.getAsJsonPrimitive().isBoolean()
+                    && !value.getAsBoolean();
+        } catch (java.io.IOException | RuntimeException unavailable) {
             return false;
         }
     }

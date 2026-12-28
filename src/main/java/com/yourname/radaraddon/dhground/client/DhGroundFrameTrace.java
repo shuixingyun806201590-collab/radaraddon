@@ -30,7 +30,7 @@ final class DhGroundFrameTrace {
 	private static final int C_START = 0, C_WHOLE = 1, C_STAGE = 2, C_PART = C_STAGE + STAGES, C_GC_N = C_PART + DhGroundFrameClock.ALL, C_GC_MS = C_GC_N + 1,
 		C_SERVER = C_GC_MS + 1, C_MESH = C_SERVER + 1, C_LANDING=C_MESH+1, C_TAIL=C_LANDING+8, C_FLIGHT=C_TAIL+DhGroundFrameTail.WIDTH, C_HEAP=C_FLIGHT+DhGroundMesh.FLIGHT_TRACE_WIDTH, C_COMBAT=C_HEAP+1, C_LIGHT=C_COMBAT+com.yourname.radaraddon.debug.CombatPerfProbe.WIDTH, C_GPU=C_LIGHT+com.yourname.radaraddon.dhground.client.cloud.CumulusRenderer.LIGHT_TRACE_WIDTH, C_EXTRA=C_GPU+3, C_CONTEXT=C_EXTRA+5,
         C_VERIFY=C_CONTEXT+1, C_PRESENT=C_VERIFY+1, C_GENERATED=C_PRESENT+1,
-        C_DETAIL=C_GENERATED+1, C_GC_SPLIT=C_DETAIL+CombatPerfProbe.DETAIL_WIDTH, C_AIR=C_GC_SPLIT+FlightTraceGc.WIDTH, C_QUEUE=C_AIR+AirCombatProbe.WORDS, W=C_QUEUE+4;
+        C_DETAIL=C_GENERATED+1, C_GC_SPLIT=C_DETAIL+CombatPerfProbe.DETAIL_WIDTH, C_AIR=C_GC_SPLIT+FlightTraceGc.WIDTH, C_QUEUE=C_AIR+AirCombatProbe.WORDS, C_GROUND=C_QUEUE+4, W=C_GROUND+DhGroundFrameClock.GROUND_PHASES.length;
     private static final long[] extra=new long[3];
     private static long allocStart;
     private static final long[] discarded=new long[com.yourname.radaraddon.debug.CombatPerfProbe.WIDTH];
@@ -190,6 +190,7 @@ final class DhGroundFrameTrace {
 			DhGroundMesh.landingTrace(rows,o+C_LANDING);
 			DhGroundMesh.flightTrace(rows,o+C_FLIGHT);
 			DhGroundMesh.queueTrace(rows, o+C_QUEUE);
+			System.arraycopy(DhGroundFrameClock.GROUND_PHASES,0,rows,o+C_GROUND,DhGroundFrameClock.GROUND_PHASES.length);
 			rows[o+C_VERIFY] = DhGroundFrameTail.copy(rows,o+C_TAIL,t);
 			rows[o+C_CONTEXT] = FlightTraceContext.interval(frameStart, paused, rows[o+C_VERIFY]!=0);
 			// Heap in use (MiB) at this frame end: with ZGC near its maximum, collections run back to back and threads stall on allocation.
@@ -451,7 +452,7 @@ final class DhGroundFrameTrace {
 			StringBuilder b = new StringBuilder("t_ms,whole_ms,solid_ms,transl_ms,level_ms");
 			for (int p = 0; p < DhGroundFrameClock.ALL; p++) b.append(',').append(DhGroundFrameClock.NAMES[p].replace(' ', '_')).append("_ms");
 			b.append(",gc_n,gc_ms,server_tick_ms,mesh,speed_est_mps,height_above_sea,from_tier,top_tier,backlog,pacer,part_draws,shader_applies,level_event_end_ms,render_end_begin_ms,render_end_done_ms,next_render_start_begin_ms,next_render_start_done_ms,flip_ms,poll_ms,flip_calls,poll_calls,render_thread_cpu_ms,level_end_events,low_cruise,cruise_pressure,colour_pending,ready_parts,truth_pending,requests_held_total,build_held_total,slow_flush_total,fence_busy_total,heap_used_mb,").append(com.yourname.radaraddon.debug.CombatPerfProbe.CSV).append(',').append(com.yourname.radaraddon.dhground.client.cloud.CumulusRenderer.LIGHT_TRACE_CSV).append(",gpu_interval_ns,gpu_sky_level_ns,gpu_level_render_end_ns,after_entities_ns,after_block_entities_ns,after_particles_ns,render_alloc_bytes,gap_2s,context_flags,render_evidence,present_completed,generated_completed,").append(CombatPerfProbe.DETAIL_CSV).append(',').append(FlightTraceGc.CSV).append(',').append(AirCombatProbe.CSV)
-				.append(",request_keys_pending,build_dirty_tiers,building_tiers,resident_tiles\n");
+				.append(",request_keys_pending,build_dirty_tiers,building_tiers,resident_tiles,ground_save_ns,ground_prime_ns,ground_draw_ns,ground_objects_in_draw_ns,object_shader_reuses,ground_before_restore_ns\n");
 			int m = frames();
 	        b.ensureCapacity(36 * 1024);
 			for (int i = 0; i < m; i++) {

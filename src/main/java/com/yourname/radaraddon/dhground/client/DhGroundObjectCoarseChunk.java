@@ -26,14 +26,14 @@ final class DhGroundObjectCoarseChunk {
         this.compact = compact; empty = chunk.size() == 0;
         long total = 240; // chunk, arrays, map node and boxed key; independent of the fine source's lifetime
         long[] order = new long[64];
-        boolean[] built = DhGroundObjectAirColumns.builtPalette(chunk);
+        var built = chunk.builtPalette();
         int best = 0, urban = -1;
         for (int x = 0; x < 2; x++) for (int z = 0; z < 2; z++) {
             int index = x * 2 + z, n = 0, features = 0, highest = Integer.MIN_VALUE, lowest = Short.MAX_VALUE;
             for (int dx = 0; dx < 8; dx++) for (int dz = 0; dz < 8; dz++) {
                 int col = (x * 8 + dx) * 16 + z * 8 + dz, begin = chunk.offset(col), end = chunk.end(col);
                 int top = end > begin ? chunk.top(end - 1) : Short.MIN_VALUE;
-                if (end > begin && built[chunk.materialIndex(end - 1)]) features++;
+                if (end > begin && built.test(chunk.materialIndex(end - 1))) features++;
                 lowest = Math.min(lowest, top);
                 for (int span = end - 1; span >= begin; span--) if (chunk.kind(span) != DhGroundObjectChunk.WATER) {
                     highest = Math.max(highest, chunk.top(span)); break;

@@ -335,7 +335,10 @@ public final class DhGroundMesh {
 			RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH: {} tiles coloured and waiting, none taken in for {} s (frames {}, shader pack {}, after-pack frames {}, shadow-pass skips {}, composite {})", COLOURED.size(), (now - colourCallAt) / 1_000_000_000L, frames, shaderPack(), DhGroundMeshAfterPack.frames, DhGroundMeshAfterPack.shadowSkips, DhGroundComposite.status());
 		}
 		// (FM2-1b: true columns laid into the tiles; DhGroundMeshTruth)
-		if (!DhGroundMemoryGuard.critical() && DhGroundConfig.meshTruthHeights() && on()) DhGroundMeshTruth.tick(level.dimension().location().hashCode(), top);
+		if (!DhGroundMemoryGuard.critical() && DhGroundConfig.meshTruthHeights() && on()) {
+			DhGroundTruthClient.camera(cam.x, cam.z);
+			DhGroundMeshTruth.tick(level.dimension().location().hashCode(), top);
+		}
 		// (L1: Distant Horizons' stored columns past the loaded chunks, offered to the same; DhGroundL1Feed)
 		if (!ISOLATE_DH_L1 && DhGroundMemoryGuard.pressure() == 0 && DhGroundConfig.meshTruthHeights() && DhGroundL1Feed.dhDataNow() && on()) DhGroundL1Feed.tick(level.dimension().location().toString(), level.dimension().location().hashCode(), cam.x, cam.z, Minecraft.getInstance().options.getEffectiveRenderDistance() * 16, LAND_PACER && (System.nanoTime() < landingUntil || System.nanoTime() < recoveryUntil || DhGroundFrameClock.lastWhole() > 80_000_000L), level.dimension() == net.minecraft.world.level.Level.OVERWORLD && cam.y-level.getSeaLevel()>8000 && !shaderPack(), LAND_PACER && (lowCruise || DhGroundUploadPacer.limitedDh(DhGroundFrameClock.lastWhole(), DhGroundFrameClock.wholeMedian())));
 		else DhGroundL1Feed.suspend();
@@ -1269,10 +1272,13 @@ public final class DhGroundMesh {
 			}
 		}
 		frameTerrainDraws += drawn;
+		long beforeObjects = compositePass && !waterPass ? System.nanoTime() : 0L;
 		int objects = DhGroundObjectClient.draw(shader, camView, proj, cam, afterPack, waterPass, compositePass, drawCurve, drawCurveFrom);
 		if (!waterPass && drawn > 0) objects += DhGroundProxies.draw(shader, camView, proj, cam, afterPack);
+		if (beforeObjects != 0L) DhGroundFrameClock.GROUND_PHASES[3] += System.nanoTime() - beforeObjects;
+		DhGroundFrameClock.GROUND_PHASES[4] += DhGroundObjectBatch.reused();
 		drawn += objects;
-		frameShaderApplies += objects;
+		frameShaderApplies += objects - DhGroundObjectBatch.reused();
 		framePartDraws+=drawn;
 		return drawn;
 	}
@@ -1417,6 +1423,7 @@ public final class DhGroundMesh {
 		COMP_VIEW.transformDirection(COMP_UP.set(0, 1, 0));
 		int wasTex0 = RenderSystem.getShaderTexture(0), wasTex1 = RenderSystem.getShaderTexture(1), wasTex2 = RenderSystem.getShaderTexture(2);
 		COMP_STATE.save();
+		long savedAt = water ? 0L : System.nanoTime();
 		boolean ok = false;
 		try {
 			DhGroundComposite.gpuBegin(pass);
@@ -1454,7 +1461,13 @@ public final class DhGroundMesh {
 			if (dh) shader.setSampler("DhDepth", DhGroundMeshDh.depthTex);
 			shader.safeGetUniform("FarDh").set(0f, dh ? 1f : 0f, 1f / DhGroundComposite.width(), 1f / DhGroundComposite.height());
 			if (water && cloudWaterFrame) FarWaterCloudCoverage.begin();
+			long preparedAt = water ? 0L : System.nanoTime();
 			int drawnParts = drawTiers(shader, COMP_VIEW, COMP_PROJ, compCam, false, water);
+			if (!water) {
+				DhGroundFrameClock.GROUND_PHASES[0] += savedAt - t0;
+				DhGroundFrameClock.GROUND_PHASES[1] += preparedAt - savedAt;
+				DhGroundFrameClock.GROUND_PHASES[2] += System.nanoTime() - preparedAt;
+			}
 			boolean repairWater = water && cloudWaterFrame && drawnParts > 0;
 			if (water && cloudWaterFrame) FarWaterCloudCoverage.restrictToWater();
 			VertexBuffer.unbind();
@@ -1476,6 +1489,7 @@ public final class DhGroundMesh {
 			if (water && cloudWaterFrame) FarWaterCloudCoverage.restore();
 			if (water) DhGroundComposite.ownerOverlay();
 			DhGroundComposite.gpuEnd(pass);
+			if (!water) DhGroundFrameClock.GROUND_PHASES[5] += System.nanoTime() - t0;
 			ok = true;
 		} catch (RuntimeException ex) {
 			RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH composite: {} pass threw {}", water ? "water" : "ground", ex.toString());

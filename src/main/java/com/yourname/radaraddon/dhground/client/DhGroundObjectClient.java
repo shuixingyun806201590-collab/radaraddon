@@ -475,11 +475,28 @@ public final class DhGroundObjectClient {
     }
 
     private static void changed(long group) { FIRST.invalidate(group); dirty(group); }
-    private static void dirty(long group) {
+    private static void forgetGroup(long group) {
+        FIRST.invalidate(group);
+        DIRTY.remove(group);
         WAITING_ROOM.remove(group);
-        if (!LIVE.containsKey(group) && !hasMembers(group)) {
-            DIRTY.remove(group); VERSIONS.remove(group); return;
+        VERSIONS.remove(group);
+    }
+
+    // Both distance pruning and GPU pressure can retire the last copy of a group.
+    private static void afterEviction(long group) {
+        if (!hasMembers(group) || !VERSIONS.containsKey(group)) {
+            forgetGroup(group);
+            return;
         }
+        DIRTY.remove(group);
+        WAITING_ROOM.add(group);
+    }
+
+    private static void dirty(long group) {
+        if (!LIVE.containsKey(group) && !hasMembers(group)) {
+            forgetGroup(group); return;
+        }
+        WAITING_ROOM.remove(group);
         VERSIONS.put(group, ++serial);
         DIRTY.add(group);
     }
@@ -526,8 +543,7 @@ public final class DhGroundObjectClient {
             if (nearGroup(shown.group, camera, reach + 64)) continue;
             if(retired>=2){lastPrune=null;break;}
             live.remove(); retire(shown);retired++;
-            if (hasMembers(shown.group)) { DIRTY.remove(shown.group); WAITING_ROOM.add(shown.group); }
-            else { DIRTY.remove(shown.group); VERSIONS.remove(shown.group); WAITING_ROOM.remove(shown.group); }
+            afterEviction(shown.group);
         }
     }
 
@@ -541,13 +557,23 @@ public final class DhGroundObjectClient {
             // can actually win, preserving equal-distance order and rechecking on demand.
             if (distance(key, camera) >= best) continue;
             double d = groupScore(key, camera, null);
-            if (d >= 1e18) { candidates.remove(); WAITING_ROOM.add(key); continue; }
+            if (d >= 1e18) {
+                candidates.remove();
+                if (VERSIONS.containsKey(key)) WAITING_ROOM.add(key);
+                else WAITING_ROOM.remove(key);
+                continue;
+            }
             if (d < best) { best = d; nearest = key; }
         }
         if (!Double.isFinite(best)) return;
+        Long version = VERSIONS.get(nearest);
+        if (version == null) {
+            forgetGroup(nearest);
+            return;
+        }
         DhGroundObjectChunk[] chunks = members(nearest);
         if (!DhGroundObjectMaterials.prepare(chunks)) return;
-        DhGroundObjectJob job = new DhGroundObjectJob(generation, nearest, VERSIONS.get(nearest), chunks);
+        DhGroundObjectJob job = new DhGroundObjectJob(generation, nearest, version, chunks);
         job.materials = DhGroundObjectMaterials.snapshot();
         job.sources = new byte[job.chunks.length];
         for (int i = 0; i < job.chunks.length; i++) if (job.chunks[i] != null)
@@ -704,9 +730,8 @@ public final class DhGroundObjectClient {
                 DhGroundObjectLive old = LIVE.put(replacement.group, replacement);
                 gpuBytes += replacement.bytes;
                 if (old != null) retire(old);
-                if (FIRST.complete(replacement.group, upload.built.version, VERSIONS.get(replacement.group))) DIRTY.remove(replacement.group);
+                finishBuild(replacement.group, upload.built.version, replacement.chunks.length == 0);
                 staging = null;
-                if (replacement.chunks.length == 0) { LIVE.remove(replacement.group); VERSIONS.remove(replacement.group); }
                 if ((old != null && replacement.bytes < old.bytes) || replacement.chunks.length == 0) {
                     // Actual committed capacity was released. Wake cached candidates even while the camera is stationary;
                     // do not do this while evicting for an incoming group, which would thrash the same VICTIMS.
@@ -735,13 +760,27 @@ public final class DhGroundObjectClient {
         }
         return true;
     }
+    private static void finishBuild(long group, long version, boolean empty) {
+        if (empty) LIVE.remove(group);
+        // A first page can finish after new chunks arrive. Even an empty old page
+        // must leave the newer revision queued for the next build.
+        if (!FIRST.complete(group, version, VERSIONS.get(group))) return;
+        if (empty) forgetGroup(group);
+        else {
+            DIRTY.remove(group);
+            WAITING_ROOM.remove(group);
+        }
+    }
+
     /** A real committed parent can unblock deferred candidates without a new packet or camera movement. */
     static void parentCommitted() {
         wakeWaiting();
     }
     /** Every wake source must preserve LIVE-only groups whose CPU samples have already been evicted. */
     private static void wakeWaiting() {
-        for (long key : WAITING_ROOM) if (hasMembers(key) || LIVE.containsKey(key)) DIRTY.add(key);
+        for (long key : WAITING_ROOM) {
+            if (VERSIONS.containsKey(key) && (hasMembers(key) || LIVE.containsKey(key))) DIRTY.add(key);
+        }
         WAITING_ROOM.clear();
     }
     private static boolean makeRoom(DhGroundObjectBuilt candidate) {
@@ -756,7 +795,7 @@ public final class DhGroundObjectClient {
             }
             if (victim == null) return false;
             LIVE.remove(victim.group); retire(victim); evicted++;
-            if (hasMembers(victim.group)) WAITING_ROOM.add(victim.group);
+            afterEviction(victim.group);
         }
         return true;
     }
@@ -801,6 +840,7 @@ public final class DhGroundObjectClient {
     static int draw(ShaderInstance shader, Matrix4f view, Matrix4f projection, Vec3 cam,
             boolean afterPack, boolean waterPass, boolean compositePass, float curve, float curveFrom) {
         int calls = 0;
+        DhGroundObjectBatch.begin(compositePass, afterPack);
         shader.safeGetUniform("FarObject").set(1f);
         shader.safeGetUniform("FarObjectLod").set(0f);
         try {
@@ -818,19 +858,23 @@ public final class DhGroundObjectClient {
                             ? !(waterPass ? part.packed().water : part.packed().solid) : part.water() != waterPass)) continue;
                     if (!afterPack && part.bounds() != null && !part.bounds().visible(FRUSTUM, x, z, curve, curveFrom)) continue;
                     if (part.packed() != null) {
-                        part.packed().draw(mv, projection, shader, afterPack);
+                        DhGroundObjectBatch.draw(part.packed(), mv, projection, shader, afterPack, false);
                         calls++;
                         continue;
                     }
+                    DhGroundObjectBatch.flush();
                     part.buffer().bind();
                     if (afterPack) DhGroundMeshAfterPack.draw(part.buffer(), mv, projection, shader);
                     else part.buffer().drawWithShader(mv, projection, shader);
                     calls++;
                 }
             }
+            DhGroundObjectBatch.flush();
             calls += DhGroundObjectRoofs.draw(shader, view, projection, cam, afterPack, waterPass, compositePass, curve, curveFrom);
+            DhGroundObjectBatch.flush();
             calls += DhGroundObjectCoarse.draw(shader, view, projection, cam, afterPack, waterPass, compositePass, curve, curveFrom);
         } finally {
+            DhGroundObjectBatch.flush();
             shader.safeGetUniform("FarObjectLod").set(0f);
             shader.safeGetUniform("FarObject").set(0f);
             VertexBuffer.unbind();

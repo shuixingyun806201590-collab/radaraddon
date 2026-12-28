@@ -49,7 +49,7 @@ public final class DhGroundMeshTruth {
 		Map<Long, DhGroundTile> tier = LIVE_BY_TIER.get(DhGroundTile.keyTier(key));
 		return tier == null ? null : tier.get(key);
 	}
-	private static final ArrayDeque<DhGroundMeshWait> WAITING = new ArrayDeque<>();
+	private static final java.util.LinkedHashMap<DhGroundColumnKey, DhGroundMeshWait> WAITING = new java.util.LinkedHashMap<>();
 	private static final ArrayDeque<DhGroundMeshLaid> TO_PUT = new ArrayDeque<>();
 	private static volatile List<DhGroundMeshLaid> done;
 	private static volatile boolean working;
@@ -83,9 +83,24 @@ public final class DhGroundMeshTruth {
 	}
 
 	private static void waitFor(DhGroundTruthApply.Column c) {
-		waitFor(c,(1 << DhGroundTile.TIERS) - 1);
+		waitFor(c, 0);
 	}
 	private static void waitFor(DhGroundTruthApply.Column c,int tiers) {
+		// World has already been checked by take(). Never mutate a wait owned by the worker.
+		var key = new DhGroundColumnKey(0, c.x(), c.z(), c.from());
+		var previous = WAITING.get(key);
+		if (tiers == 0) {
+			tiers = DhGroundMeshWait.sampleTiers(c);
+			if (tiers == 0) return;
+		} else if (previous != null) {
+			// put() runs after the worker finishes. An older retry must not overwrite a fresh observation.
+			tiers |= previous.tiers;
+			c = previous.column;
+		}
+		if (previous != null) {
+			WAITING.put(key, new DhGroundMeshWait(c, tiers));
+			return;
+		}
 		// (bench B 11-25, with Distant Horizons' columns coming by the thousand: the queue full, the oldest pushed out, the
 		// server's true columns among them. A column of DH's does not push anything out: it is read again later)
 		if (WAITING.size() >= WAITING_MOST && c.from() != DhGroundTruthApply.L0) {
@@ -93,10 +108,10 @@ public final class DhGroundMeshTruth {
 			return;
 		}
 		if (WAITING.size() >= WAITING_MOST) {
-			WAITING.poll();
+			WAITING.remove(WAITING.keySet().iterator().next());
 			dropped++;
 		}
-		WAITING.add(new DhGroundMeshWait(c, tiers));
+		WAITING.put(key, new DhGroundMeshWait(c, tiers));
 	}
 
 	/** The client tick's part (meshTruthHeights on): batches put in, columns taken, a batch handed over, morphs moved on. */
@@ -136,7 +151,7 @@ public final class DhGroundMeshTruth {
 		boolean[] tierBusy = new boolean[DhGroundTile.TIERS];
 		for (DhGroundMeshMorph m : MORPH.values()) tierBusy[m.now.tier] = true;
 		List<DhGroundMeshWait> waits = new ArrayList<>(Math.min(BATCH, WAITING.size()));
-		for (DhGroundMeshWait w : WAITING) {
+		for (DhGroundMeshWait w : WAITING.values()) {
 			if (waits.size() >= BATCH) break;
 			waits.add(w);
 		}
@@ -188,7 +203,7 @@ public final class DhGroundMeshTruth {
 			working = false;
 			TO_PUT.addAll(d);
 			// (the waits handed over had their laid tiers' bits cleared there: the ones with none left go)
-			WAITING.removeIf(w -> w.tiers == 0);
+			WAITING.values().removeIf(w -> w.tiers == 0);
 		}
 		for (Iterator<DhGroundMeshLaid> it = TO_PUT.iterator(); it.hasNext() && System.nanoTime() - t0 < TAKE_NS; ) {
 			DhGroundMeshLaid l = it.next();

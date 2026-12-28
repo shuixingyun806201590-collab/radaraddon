@@ -306,19 +306,20 @@ public final class WorldMapShips {
         int y2 = s[1] + (int) (Math.cos(rad) * len);
         g.fill(s[0] - 1, s[1] - 1, s[0] + 2, s[1] + 2, edge);
         line(g, s[0], s[1], x2, y2, edge);
-        String slug = VS2ReflectionHelper.getShipSlug(ship);
         boolean hover = Math.hypot(s[0] - mx, s[1] - my) < 14;
+        boolean show = !quiet() && (hover || mine || friend || view.pxPerBlock >= 0.35);
+        String slug = hover || show ? VS2ReflectionHelper.getShipSlug(ship) : null;
         if (hover) {
             hoverSlug = slug;
             hoverId = VS2ReflectionHelper.getShipId(ship);
         }
-        if (!quiet() && (hover || mine || friend || view.pxPerBlock >= 0.35) && slug != null && !slug.isBlank()) {
-            g.drawString(font, slug, s[0] + 6, s[1] - 10, edge, false);
+        if (show && slug != null && !slug.isBlank()) {
+            com.yourname.radaraddon.client.MapLabel.drawShip(g, font, slug, s[0] + 6, s[1] - 10, edge, x, y, w, h);
         }
         if (friend) {
             HmdSymbology.drawIffFriend(g, s[0], s[1], 5, HmdSymbology.FRIEND);
             if (!quiet()) {
-                g.drawString(font, "FND", s[0] + 6, s[1] + 1, HmdSymbology.FRIEND, false);
+                com.yourname.radaraddon.client.MapLabel.drawShip(g, font, "FND", s[0] + 6, s[1] + 1, HmdSymbology.FRIEND, x, y, w, h);
             }
         }
     }

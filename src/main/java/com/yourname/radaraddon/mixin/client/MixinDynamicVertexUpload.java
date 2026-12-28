@@ -10,16 +10,17 @@ import java.nio.ByteBuffer;
 import org.lwjgl.opengl.GL15;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import org.spongepowered.asm.mixin.injection.Redirect;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 
-@Mixin(value = VertexBuffer.class, priority = 900)
+@Mixin(value = VertexBuffer.class, priority = 400)
 public abstract class MixinDynamicVertexUpload {
-    @Redirect(method = {
+    @WrapOperation(method = {
             "uploadVertexBuffer(Lcom/mojang/blaze3d/vertex/BufferBuilder$DrawState;Ljava/nio/ByteBuffer;)Lcom/mojang/blaze3d/vertex/VertexFormat;",
             "m_231218_(Lcom/mojang/blaze3d/vertex/BufferBuilder$DrawState;Ljava/nio/ByteBuffer;)Lcom/mojang/blaze3d/vertex/VertexFormat;"
     }, at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/systems/RenderSystem;glBufferData(ILjava/nio/ByteBuffer;I)V"),
             require = 0, remap = false)
-    private void radaraddon$upload(int target, ByteBuffer data, int usage) {
+    private void radaraddon$upload(int target, ByteBuffer data, int usage, Operation<Void> original) {
         boolean dynamic = usage == GL15.GL_DYNAMIC_DRAW;
         if (dynamic) RenderSystem.assertOnRenderThreadOrInit();
         long start = dynamic ? CombatPerfProbe.start() : 0;
@@ -28,7 +29,7 @@ public abstract class MixinDynamicVertexUpload {
         long begin = lane == null ? 0 : System.nanoTime();
         boolean trial = lane != null && (dynamic ? UploadBackoff.choose(lane, data.remaining(), begin) : lane.chooseAt(begin));
         boolean named = trial && DynamicVertexUpload.tryUpload(target, data, usage);
-        if (!named) RenderSystem.glBufferData(target, data, usage);
+        if (!named) original.call(target, data, usage);
         if (lane != null) {
             long end = System.nanoTime();
             if (trial && !named) lane.unavailable();

@@ -470,8 +470,9 @@ final class DhGroundObjectCoarse {
                 if (compositePass && (part.packed() != null
                         ? !(waterPass ? part.packed().water : part.packed().solid) : part.water() != waterPass)) continue;
                 if (!afterPack && part.bounds() != null && !part.bounds().visible(FRUSTUM, x, z, curve, curveFrom)) continue;
-                if (part.packed() != null) part.packed().draw(mv, projection, shader, afterPack);
+                if (part.packed() != null) DhGroundObjectBatch.draw(part.packed(), mv, projection, shader, afterPack, false);
                 else {
+                    DhGroundObjectBatch.flush();
                     part.buffer().bind();
                     if (afterPack) DhGroundMeshAfterPack.draw(part.buffer(), mv, projection, shader); else part.buffer().drawWithShader(mv, projection, shader);
                 }

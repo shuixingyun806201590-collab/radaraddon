@@ -4,7 +4,7 @@
 
 ## 活跃任务
 
-- **guard-50 · [联机海面](docs/ai/tasks/2026-12-28-water-colour.md)**　integrate-flow-1228，沿 aed58a6e6a48。定位海上灰块，专服与 TK-017 同机位对照。
+- **guard-50 · [联机海面](docs/ai/tasks/2026-12-28-water-colour.md)**　integrate-flow-1228，沿 aed58a6e6a48。海面灰块、退出队列、多人飞行与快速上传兼容，专服与 TK-017 对照。
 
 - **guard-50 · 火箭 CCIP 与 T 视角**　integrate-flow-1228 沿 3e099d30c289。未发射时按下一挂架预瞄，缺地形用虚线 EST，选中非制导火箭与自由落体弹时机头接管鼠标。12:45:43 已按用户要求覆盖海猴 954c7c7b2c9e / 8F50926F，前后 215/215。旧包 1E42AA68 备于 D:/CodexBuilds/flow1228-test/sight/backup-212d4f67d0f9-1E42AA68/。火箭路径、挂架 24 项、离线落点与 100 轮输入切换通过。原进程 16876 未关，双视角与实际飞行待重启验证。
 

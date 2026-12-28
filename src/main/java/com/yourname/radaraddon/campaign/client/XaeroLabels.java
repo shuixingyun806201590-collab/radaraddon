@@ -3,7 +3,6 @@ package com.yourname.radaraddon.campaign.client;
 import com.yourname.radaraddon.campaign.CampaignSite;
 import com.yourname.radaraddon.client.StrikeTargetClient;
 import com.yourname.radaraddon.strike.StrikeZoneSnap;
-import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.nbt.CompoundTag;
@@ -108,16 +107,16 @@ public final class XaeroLabels {
     }
 
     public void priority(GuiGraphics g,Font font,String text,int x,int y,int gap) {
-        if (text.indexOf('§')>=0) text=ChatFormatting.stripFormatting(text);
-        if (text.isEmpty()) return;
-        int width=font.width(text),rx=(width+1)/2+4,ry=(font.lineHeight+1)/2+2;
+        var label=com.yourname.radaraddon.client.MapLabel.measure(font,text);
+        if (label.text().isEmpty()) return;
+        int width=label.width(),rx=(width+1)/2+4,ry=(font.lineHeight+1)/2+2;
         int pos=place(x,y,rx,ry,gap);
         if (pos<0) return;
         x=x(pos); y=y(pos);
         g.fill(x-rx+1,y-ry,x+rx-1,y+ry,0xc90d141b);
         g.fill(x-rx,y-ry+1,x-rx+1,y+ry-1,0xc90d141b);
         g.fill(x+rx-1,y-ry+1,x+rx,y+ry-1,0xc90d141b);
-        g.drawString(font,text,x-width/2,y-font.lineHeight/2,0xfff0f3f6,false);
+        label.draw(g,font,x-width/2,y-font.lineHeight/2,0xfff0f3f6);
     }
 
     void enqueue(String text,int x,int y,int gap) {

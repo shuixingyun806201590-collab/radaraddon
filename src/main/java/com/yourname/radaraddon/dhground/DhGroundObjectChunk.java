@@ -117,6 +117,29 @@ public final class DhGroundObjectChunk {
     public int top(int span) { return tops[span]; }
     public int color(int span) { return colors[span]; }
     public int kind(int span) { return kinds[span]; }
+    // Detached descriptor strings only. Network decode primes this before enqueueWork.
+    // The two LOD consumers share the immutable classification, including for local imports.
+    private volatile java.util.function.IntPredicate built;
+    public java.util.function.IntPredicate builtPalette() {
+        var paletteFlags = built;
+        if (paletteFlags == null) built = paletteFlags = classifyPalette();
+        return paletteFlags;
+    }
+
+    private java.util.function.IntPredicate classifyPalette() {
+        boolean[] result = new boolean[palette.length];
+        for (int i = 0; i < result.length; i++) {
+            String id = palette[i];
+            int properties = id.indexOf('[');
+            if (properties >= 0) id = id.substring(0, properties);
+            result[i] = id.endsWith(":dirt_path") || id.endsWith(":gravel") || id.contains("asphalt")
+                    || id.contains("concrete") || id.contains("brick") || id.contains("cobblestone")
+                    || id.endsWith("_slab") || id.endsWith("_stairs") || id.endsWith("_planks")
+                    || id.endsWith(":packed_mud") || id.endsWith(":smooth_stone") || id.contains("pavement");
+        }
+        return index -> result[index];
+    }
+
     public int materialCount() { return palette.length; }
     public int paletteWireBytes() { return paletteWireBytes; }
     public String materialName(int index) { return palette[index]; }
@@ -129,7 +152,7 @@ public final class DhGroundObjectChunk {
         return lights[span * FACE_COUNT + face] & 0xff;
     }
     public long estimatedBytes() {
-        long bytes = 1152L + size() * 18L + palette.length * 40L;
+        long bytes = 1152L + size() * 18L + palette.length * 40L + 40 + palette.length;
         for (String name : palette) bytes += name.length() * 2L;
         return bytes;
     }
@@ -144,7 +167,7 @@ public final class DhGroundObjectChunk {
         revision = next;
         offsets = src.offsets; colors = src.colors; bottoms = src.bottoms; tops = src.tops;
         kinds = src.kinds; palette = src.palette; tintKinds = src.tintKinds; lights = src.lights;
-        materialIds = src.materialIds; paletteWireBytes = src.paletteWireBytes;
+        materialIds = src.materialIds; paletteWireBytes = src.paletteWireBytes; built = src.built;
     }
     public DhGroundObjectChunk withRevision(long next) {
         return next == revision ? this : new DhGroundObjectChunk(this, next);

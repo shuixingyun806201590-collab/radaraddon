@@ -239,7 +239,7 @@ final class DhGroundObjectRoofs {
                 if (!afterPack && !r.bounds.visible(frustum,x,z,curve,from)) continue;
                 shader.safeGetUniform("FarOrigin").set(x,(float)-camera.y,z);
                 shader.safeGetUniform("FarPreviewMask").set(r.visible);
-                r.gpu.draw(mv,projection,shader,afterPack);
+                DhGroundObjectBatch.draw(r.gpu, mv, projection, shader, afterPack, true);
                 calls++;
             }
         } finally { shader.safeGetUniform("FarObject").set(1f); }

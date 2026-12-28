@@ -13,7 +13,7 @@ final class DhGroundObjectAirColumns {
 
     DhGroundObjectAirColumns(DhGroundObjectChunk chunk, IntUnaryOperator rgb) {
         revision = chunk.revision;
-        boolean[] built = builtPalette(chunk);
+        var built = chunk.builtPalette();
         for (int col = 0; col < 256; col++) {
             int first = chunk.offset(col), i = chunk.end(col) - 1;
             for (int n = 0; n < DEPTH && i >= first; n++) {
@@ -44,26 +44,12 @@ final class DhGroundObjectAirColumns {
             }
     }
 
-    static boolean[] builtPalette(DhGroundObjectChunk chunk) {
-        boolean[] result = new boolean[chunk.materialCount()];
-        for (int i = 0; i < result.length; i++) {
-            String id = chunk.materialName(i);
-            int properties = id.indexOf('[');
-            if (properties >= 0) id = id.substring(0, properties);
-            result[i] = id.endsWith(":dirt_path") || id.endsWith(":gravel") || id.contains("asphalt")
-                    || id.contains("concrete") || id.contains("brick") || id.contains("cobblestone")
-                    || id.endsWith("_slab") || id.endsWith("_stairs") || id.endsWith("_planks")
-                    || id.endsWith(":packed_mud") || id.endsWith(":smooth_stone") || id.contains("pavement");
-        }
-        return result;
-    }
-
     // Preserve real strips and roofs covering >= 1/4 of a sample, without magnifying a single block.
-    static int select(DhGroundObjectChunk chunk, boolean[] built, long[] sorted, int count) {
+    static int select(DhGroundObjectChunk chunk, java.util.function.IntPredicate built, long[] sorted, int count) {
         int median = (int) sorted[count / 2] & 65535, hits = 0;
         for (int i = 0; i < count; i++) {
             int col = (int) sorted[i] & 65535, last = chunk.end(col) - 1;
-            if (last >= chunk.offset(col) && built[chunk.materialIndex(last)]
+            if (last >= chunk.offset(col) && built.test(chunk.materialIndex(last))
                     && ++hits == Math.max(2, count / 4)) return col;
         }
         return median;

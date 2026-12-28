@@ -44,6 +44,7 @@ public final class DhGroundObjectPacket {
             b.readBytes(body);
             chunk = DhGroundObjectCodec.decode(body);
         }
+        chunk.builtPalette();
         return new DhGroundObjectPacket(dimension, epoch, subscription, chunk);
     }
 
