@@ -2,8 +2,6 @@ package com.yourname.radaraddon.campaign;
 
 import com.yourname.radaraddon.ai.ground.body.GroundTankSpawner;
 import com.yourname.radaraddon.parachute.*;
-import com.yourname.radaraddon.radionet.AirdropCatalog;
-import com.yourname.radaraddon.shipyard.ChequeCurrency;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -71,12 +69,12 @@ final class ArmorDelivery {
         if (p==null || !p.isAlive() || p.isSpectator()) return null;
         BlockPos pack=open(l,hull);
         if(pack==null)return null;
-        if(ChequeCurrency.tryTake(p,AirdropCatalog.ARMOR_COST))return pack;
+        if(t.airlift != null && t.airlift.consume())return pack;
         if(VsPhysics.shipLevel(l,hull) instanceof ServerLevel yard)remove(yard,pack);
         return null;
     }
 
-    // Shared by paid orders and automatic reinforcements. The latter have no player account.
+    // Shared by inventory-backed orders and automatic reinforcements. The latter have no player account.
     static BlockPos open(ServerLevel l,Object hull){
         if(hull==null || RetroCanopyEntity.airBelow(l,hull)<20
                 || !(VsPhysics.shipLevel(l,hull) instanceof ServerLevel yard))return null;

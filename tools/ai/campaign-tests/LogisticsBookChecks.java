@@ -102,6 +102,13 @@ public final class LogisticsBookChecks {
             check(book.room(carrier, model, 1), "VTOL " + model);
         for (var model : List.of("infantry", "n54", "ifv8", "truck", "fighter", "il76", "invalid"))
             check(!book.room(carrier, model, 1), "carrier exclusion " + model);
+        carrier.barracks=ORIGIN.west();
+        for(var model:List.of("infantry","ifv8","n54","n90m","z90m","n1000","ch53","rseji"))
+            check(book.room(carrier,model,1), "crew deck admission "+model);
+        for(var model:List.of("truck","squad","attack","fighter","il76","invalid"))
+            check(!book.room(carrier,model,1),"crew deck exclusion "+model);
+        carrier.barracks=null;
+        check(!book.room(carrier,"n1000",1)&&book.room(carrier,"rseji",1),"lost deck barracks");
         carrier.ship = 0;
         check(book.room(carrier, "il76", MAX_UNITS) && !book.room(carrier, "il76", MAX_UNITS+1), "rear capacity");
         park(carrier, "il76", false);

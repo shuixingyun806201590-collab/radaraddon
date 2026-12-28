@@ -19,7 +19,8 @@ import com.yourname.radaraddon.para.ParaRules;
 import com.yourname.radaraddon.para.ParaZone;
 import com.yourname.radaraddon.para.ParaZones;
 import com.yourname.radaraddon.para.ParatrooperEntity;
-import com.yourname.radaraddon.shipyard.ChequeCurrency;
+import com.yourname.radaraddon.logistics.AirliftStock;
+import com.yourname.radaraddon.logistics.FastCd;
 import com.yourname.radaraddon.campaign.FriendlyArmor;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.VS2ShipOps;
@@ -76,12 +77,19 @@ public final class AirdropOps {
     }
 
     @SubscribeEvent
+    public static void onStopping(net.minecraftforge.event.server.ServerStoppingEvent event) {
+        for (var s : List.copyOf(SORTIES.values())) {
+            if (s.load != null) finish(event.getServer(), s, "服务器关闭", s.phase == AirdropSortie.SEAT);
+        }
+    }
+
+    @SubscribeEvent
     public static void onStopped(ServerStoppedEvent event) {
         SORTIES.clear();
         COOLDOWN_UNTIL.clear();
     }
 
-    /** Radio order: n people at the looked-at point, paid. */
+    /** A radio calls a real squad, or one tank with a dedicated transport. */
     public static String summon(ServerPlayer player, BlockPos radio, Vec3 point, int n) {
         if (player == null) return "§c空投失败";
         if (radio == null || BlockPos.ZERO.equals(radio)) {
@@ -92,48 +100,56 @@ public final class AirdropOps {
         RadioStationSnap self = RadioNetIndex.get(player.serverLevel(), radio);
         if (self == null || self.iff <= 0) return "§c先打开电台/火控设置 IFF";
         if (n == 0) {
-            String no = refuse(player, self.iff, point, 0, true);
+            String no = refuse(player, self.iff, point, 0);
             if (no != null) return no;
             String team = TaovFactionBridge.teamKey(player);
             String issue = FriendlyArmor.dropRefusal(player, team);
             if (issue != null) return "§c" + issue;
-            if (ChequeCurrency.balanceInInventory(player.getInventory()) < AirdropCatalog.ARMOR_COST) return "§c空投 N90M 需要 " + AirdropCatalog.ARMOR_COST + " 券";
             ServerLevel l = player.serverLevel();
             if (!l.getWorldBorder().isWithinBounds(BlockPos.containing(point))) return "§c投放点在世界边界外";
             Vec3 dz = new Vec3(point.x, GaDriver.groundAt(l,point.x,point.z), point.z);
-            String err = launch(l,player.getUUID(),player.getGameProfile().getName(),self.iff,team,dz,headingOf(player,dz),0,AirdropCatalog.ARMOR_COST,-1);
-            return err == null ? "§aIL-76 已起飞，N90M 开伞时扣 " + AirdropCatalog.ARMOR_COST + " 券" : "§c运输机起飞失败：" + err;
+            return dispatch(player, self.iff, team, dz, 0, true);
         }
         return summonAs(player, self.iff, point, n, true);
     }
 
-    /**
-     * Command ({@code pay} false) and radio ({@code pay} true). Null owner is not used here;
-     * campaign sorties go through {@link #launchCampaign}.
-     */
-    public static String summonAs(ServerPlayer player, int iff, Vec3 point, int n, boolean pay) {
-        if(n<1)return "§c伞兵人数无效";
-        String no = refuse(player, iff, point, n, pay);
+    /** Only the existing permission-2 test command bypasses industrial inventory. */
+    public static String summonAs(ServerPlayer player, int iff, Vec3 point, int n, boolean radio) {
+        if (n < 1 || n > AirdropCatalog.SEATS) return "§c伞兵人数无效";
+        // For radio orders, the roster (not the requested seat count) determines the cap check below.
+        String no = refuse(player, iff, point, radio ? 0 : n);
         if (no != null) return no;
-        ServerLevel l = player.serverLevel();
-        int count = Mth.clamp(n, 1, AirdropCatalog.SEATS);
+        if (!radio && !player.hasPermissions(2)) return "§c需要管理员权限";
         int room = com.yourname.radaraddon.campaign.soldier.FriendGroup.paraRoom(player.getUUID());
-        if (room == 0) return "§c空降增援编制已满，未扣券";
-        count = Math.min(count, room);
-        int cost = pay ? AirdropCatalog.cost(count) : 0;
-        if (pay) {
-            if (!ChequeCurrency.itemsPresent()) return "§c未安装绿宝石券（taov_core:emerald_cheque）";
-            int have = ChequeCurrency.balanceInInventory(player.getInventory());
-            if (have < cost) return "§c券不够（伞兵空投 " + cost + "，现有 " + have + "）";
-            if (!ChequeCurrency.tryTake(player, cost)) return "§c扣券失败";
+        if (room <= 0) return "§c空降增援编制已满";
+        return dispatch(player, iff, teamOf(player), point, Math.min(n, room), radio);
+    }
+
+    private static String dispatch(ServerPlayer player, int iff, String team, Vec3 point, int count, boolean radio) {
+        AirliftStock load = null;
+        if (radio) {
+            var request = AirliftStock.reserve(player, count == 0);
+            if (request.load() == null) return "§c" + request.refusal();
+            load = request.load();
         }
-        String err = launch(l, player.getUUID(), player.getGameProfile().getName(), iff, teamOf(player), point, headingOf(player, point), count, cost, -1);
-        if (err != null) {
-            if (cost > 0) ChequeCurrency.giveChequePoints(player, cost);
-            return "§c运输机没能起飞：" + err + (cost > 0 ? "，已退 " + cost + " 券" : "");
+        ServerLevel level = player.serverLevel();
+        boolean launched = false;
+        try {
+            if (load != null && count > 0) {
+                int members = load.personnel();
+                if (members < 1 || members > count || ParaRules.spawnCode(members, alive(player)) != ParaRules.SPAWN_OK)
+                    return "§c无法容纳完整步兵班，未消耗库存";
+                count = members;
+            }
+            String err = launch(level, player.getUUID(), player.getGameProfile().getName(), iff, team,
+                    point, headingOf(player, point), count, load, -1);
+            if (err != null) return "§c运输机起飞失败：" + err;
+            launched = true;
+            return count == 0 ? "§a已调度 IL-76 与 N90M，开伞时核销载具"
+                    : "§a运输机准备起飞，" + count + " 名伞兵，目标 (" + Math.round(point.x) + ", " + Math.round(point.z) + ")";
+        } finally {
+            if (!launched && load != null) load.finish(false, false, level.getGameTime());
         }
-        return "§a运输机起飞，" + count + " 名伞兵，目标 (" + Math.round(point.x) + ", " + Math.round(point.z) + ")"
-                + (cost > 0 ? "，已扣 " + cost + " 券" : "");
     }
 
     /** Campaign enemy drop. No payment. The node's team string is the TAOV side; the nameplates are hostile. */
@@ -147,7 +163,7 @@ public final class AirdropOps {
     public static String launchCampaign(ServerLevel l, int site, String team, Vec3 point, int n, double headingDeg) {
         if (l == null || point == null || !NetworkGuards.isFiniteVec(point)) return "空投点无效";
         int count = Mth.clamp(n, 1, AirdropCatalog.SEATS);
-        return launch(l, null, "", CAMPAIGN_IFF, team == null || team.isBlank() ? "campaign" : team, point, headingDeg, count, 0, site);
+        return launch(l, null, "", CAMPAIGN_IFF, team == null || team.isBlank() ? "campaign" : team, point, headingDeg, count, null, site);
     }
 
     public static void tick(MinecraftServer server) {
@@ -163,7 +179,8 @@ public final class AirdropOps {
             }
             Object ship = s.shipId > 0 ? VsPhysics.shipById(l, s.shipId) : null;
             if (ship == null) {
-                finish(server, s, "船没了", false);
+                s.transportLost = true;
+                finish(server, s, "运输机损失", s.phase == AirdropSortie.SEAT);
                 it.remove();
                 continue;
             }
@@ -184,7 +201,6 @@ public final class AirdropOps {
                     if (s.seatedAt < 0) s.seatedAt = now;
                     if (now - s.seatedAt >= AirdropCatalog.SEAT_HOLD_TICKS) release(l, s);
                 } else if (now - s.startTick > AirdropCatalog.SEAT_HOLD_TICKS) {
-                    refund(server, s, s.cost);
                     finish(server, s, "入座超时", true);
                     it.remove();
                 }
@@ -201,7 +217,7 @@ public final class AirdropOps {
                 }
                 if (s.offShipAt < 0 && order.phase == GaDropRun.RUN && now % 5 == 0) {
                     ServerPlayer p = server.getPlayerList().getPlayer(s.owner);
-                    if (p != null && p.level()==l && FriendlyArmor.drop(p,s.team,s.point,ship,s.headingDeg,why -> s.failure=why)) {
+                    if (p != null && p.level()==l && FriendlyArmor.drop(p,s.team,s.point,ship,s.headingDeg,s.load,why -> s.failure=why)) {
                         s.offShipAt=now;
                         RadarAddonMod.LOGGER.info("[ArmorDrop] sortie {} released at {}",s.id,VsPhysics.worldPos(ship));
                     }
@@ -247,7 +263,7 @@ public final class AirdropOps {
     }
 
     @Nullable
-    private static String launch(ServerLevel l, @Nullable UUID owner, String ownerName, int iff, String team, Vec3 point, double headingDeg, int n, int cost, int site) {
+    private static String launch(ServerLevel l, @Nullable UUID owner, String ownerName, int iff, String team, Vec3 point, double headingDeg, int n, AirliftStock load, int site) {
         double heading = Math.toRadians(headingDeg);
         Vec3 dir = new Vec3(Math.sin(heading), 0, Math.cos(heading));
         Vec3 flat = point.subtract(dir.scale(AirdropCatalog.SPAWN_DIST));
@@ -271,7 +287,7 @@ public final class AirdropOps {
             AirSupportHulls.remove(sid);
             return "蓝图只有 " + seats.size() + " 个运兵座，需要 " + n;
         }
-        AirdropSortie s = new AirdropSortie(nextId++, owner, ownerName, l.dimension(), iff, team, point, headingDeg, n, cost, l.getGameTime(), site);
+        AirdropSortie s = new AirdropSortie(nextId++, owner, ownerName, l.dimension(), iff, team, point, headingDeg, n, load, l.getGameTime(), site);
         s.shipId = sid;
         if (s.armor()) {
             s.routeHeight=initial;
@@ -285,11 +301,9 @@ public final class AirdropOps {
             if (id == null) missed++;
             else s.troops.add(id);
         }
-        if (missed > 0 && cost > 0 && owner != null) {
-            ServerPlayer p = l.getServer().getPlayerList().getPlayer(owner);
-            int back = cost * missed / n;
-            if (p != null && back > 0) ChequeCurrency.giveChequePoints(p, back);
-            RadarAddonMod.LOGGER.info("[PA4] sortie {} seated {}/{} refund {}", s.id, s.troops.size(), n, back);
+        if (missed > 0 && load != null) {
+            finish(l.getServer(), s, "伞兵未能全员登机", true);
+            return "伞兵未能全员登机，班组已归还";
         }
         if (s.troops.isEmpty()) {
             deleteShip(l, sid);
@@ -305,8 +319,11 @@ public final class AirdropOps {
     private static void release(ServerLevel l, AirdropSortie s) {
         String no = GaDriver.drop(l, s.shipId, s.point, s.headingDeg);
         if (no != null) {
-            refund(l.getServer(), s, s.cost);
             finish(l.getServer(), s, "接管失败：" + no, true);
+            return;
+        }
+        if (s.load != null && !s.load.takeOff()) {
+            finish(l.getServer(), s, "载荷或运力已失效", true);
             return;
         }
         if (s.armor()) {
@@ -327,6 +344,8 @@ public final class AirdropOps {
         boolean flew = s.phase == AirdropSortie.FLY;
         s.phase = AirdropSortie.DONE;
         ServerLevel l = server == null ? null : server.getLevel(s.dim);
+        if (s.load != null) s.load.finish(s.transportLost, s.armor() && s.offShipAt >= 0,
+                l == null ? s.startTick : l.getGameTime());
         if (l != null) {
             GaDriver.endDrop(l, s.shipId, why);
             if (s.zone != null) ParaZones.remove(s.dim, s.zone);
@@ -338,17 +357,12 @@ public final class AirdropOps {
             deleteShip(l, s.shipId);
             if (s.armor() && s.offShipAt < 0) {
                 ServerPlayer p = server.getPlayerList().getPlayer(s.owner);
-                if (p != null) p.sendSystemMessage(net.minecraft.network.chat.Component.literal("IL-76 未投放 N90M，未扣券。原因：" + why));
-            } else if (flew && s.owner != null) COOLDOWN_UNTIL.put(s.owner, l.getGameTime() + AirdropCatalog.COOLDOWN_TICKS);
+                if (p != null) p.sendSystemMessage(net.minecraft.network.chat.Component.literal("IL-76 未投放 N90M。原因：" + why));
+            }
+            if (flew && s.owner != null) COOLDOWN_UNTIL.put(s.owner, l.getGameTime() + AirdropCatalog.COOLDOWN_TICKS);
         }
         AirSupportHulls.remove(s.shipId);
         RadarAddonMod.LOGGER.info("[PA4] sortie {} done ({})", s.id, why);
-    }
-
-    private static void refund(MinecraftServer server, AirdropSortie s, int amount) {
-        if (s.armor() || amount <= 0 || s.owner == null || server == null) return;
-        ServerPlayer p = server.getPlayerList().getPlayer(s.owner);
-        if (p != null) ChequeCurrency.giveChequePoints(p, amount);
     }
 
     @Nullable
@@ -420,7 +434,7 @@ public final class AirdropOps {
     }
 
     @Nullable
-    private static String refuse(ServerPlayer player, int iff, Vec3 point, int n, boolean pay) {
+    private static String refuse(ServerPlayer player, int iff, Vec3 point, int n) {
         lastRefusal = null;
         if (player == null || !(player.level() instanceof ServerLevel l) || !VS2ReflectionHelper.isLiveMinecraftLevel(l)) return lastRefusal = "§c空投失败";
         if (iff <= 0) return lastRefusal = "§c先设置 IFF";
@@ -429,13 +443,12 @@ public final class AirdropOps {
         Vec3 me = player.position();
         if (me.distanceToSqr(point.x, me.y, point.z) > AirdropCatalog.MAX_RANGE * AirdropCatalog.MAX_RANGE) return lastRefusal = "§c空投点太远（2100 格内）";
         if (ownedBy(player.getUUID()) != null) return lastRefusal = "§e你已有一架运输机（每人同时 " + AirdropCatalog.PER_PLAYER + " 架）";
-        long until = COOLDOWN_UNTIL.getOrDefault(player.getUUID(), 0L);
+        long until = FastCd.deadline(l, COOLDOWN_UNTIL.getOrDefault(player.getUUID(), 0L), AirdropCatalog.COOLDOWN_TICKS);
         long now = l.getGameTime();
         if (until > now) return lastRefusal = "§e空投冷却中，还要 " + Math.max(1, (until - now + 19) / 20) + " 秒";
         int code = n == 0 ? ParaRules.SPAWN_OK : ParaRules.spawnCode(n, alive(player));
         if (code != ParaRules.SPAWN_OK) return lastRefusal = code == ParaRules.SPAWN_FULL ? "§c空降兵太多了" : "§c人数不对";
         if (!AirSupportSpawn.available("default:" + AirdropCatalog.BLUEPRINT)) return lastRefusal = "§c服务器没有蓝图 default:" + AirdropCatalog.BLUEPRINT;
-        if (pay && !ChequeCurrency.itemsPresent()) return lastRefusal = "§c未安装绿宝石券（taov_core:emerald_cheque）";
         return null;
     }
 

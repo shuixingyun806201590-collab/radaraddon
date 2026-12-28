@@ -26,7 +26,8 @@ final class SupplyBlock extends HorizontalDirectionalBlock implements EntityBloc
     @Override public BlockState getStateForPlacement(BlockPlaceContext ctx){
         Level level=ctx.getLevel();BlockPos pos=ctx.getClickedPos();
         if(level.dimension()!=Level.OVERWORLD||ctx.getPlayer()==null||!VsPhysics.isLiveLevel(level))return null;
-        if(type!=1&&VsPhysics.isShipyardBlock(level,pos))return null;
+        if(VsPhysics.isShipyardBlock(level,pos)&&(type==2||level instanceof ServerLevel
+                &&VsPhysics.shipId(VsPhysics.shipAt(level,pos))<=0))return null;
         if(level instanceof ServerLevel l&&!PostSites.canPlace(l,pos))return null;
         if(type==2)for(BlockPos p:BlockPos.betweenClosed(pos,pos.offset(1,1,1))){
             if(p.equals(pos))continue;

@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.campaign.client;
 
 import com.yourname.radaraddon.factory.FactoryNetwork;
+import com.yourname.radaraddon.company.tech.HeavyRecipes;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.core.BlockPos;
@@ -16,7 +17,8 @@ final class SupplyLayer {
     private final Consumer<String> receiver;
     private int scroll;
     private boolean enabled;
-    SupplyLayer(Consumer<String> receiver) { this.receiver=receiver; enabled=picking(); }
+    private final String recipe;
+    SupplyLayer(Consumer<String> receiver,String recipe) { this.receiver=receiver;this.recipe=recipe;enabled=picking(); }
     boolean picking() { return receiver!=null; }
     boolean enabled() { return enabled; }
     void update(CompoundTag next) { data=next; }
@@ -48,6 +50,12 @@ final class SupplyLayer {
         }
     }
     private ListTag bases() { return data.getList("bases",10); }
+    private String reason(CompoundTag base) {
+        if(!base.getBoolean("ready"))return base.getString("reason").isBlank()?"基地未就绪":base.getString("reason");
+        if(!picking()||!base.getBoolean("sea")||!HeavyRecipes.isUnit(recipe)
+                ||HeavyRecipes.carrierEligible(recipe,base.getBoolean("barracks")))return "";
+        return HeavyRecipes.carrierEligible(recipe,true)?"需同舰军营在线":"该编制仅限陆基";
+    }
     void draw(GuiGraphics g,OperationView m,int mx,int my) {
         if(!enabled) return;
         var font=Minecraft.getInstance().font;
@@ -76,15 +84,17 @@ final class SupplyLayer {
         }
         for(var tag:bases()) {
             var t=(CompoundTag)tag;
+            if(!t.contains("x")||!t.contains("z"))continue;
             int x=m.sx(t.getInt("x")),y=m.sy(t.getInt("z"));
             boolean sea=t.getBoolean("sea"),hot=Math.hypot(x-mx,y-my)<10;
             if(sea) ring(g,m,x,y,Math.max(4,300*scale),MINT);
             if(x<m.x-8||x>m.x+m.w+8||y<m.y-8||y>m.y+m.h+8) continue;
-            int ink=!t.getBoolean("ready")?GOLD:hot?MINT:BLUE;
+            String why=reason(t);
+            int ink=!why.isEmpty()?GOLD:hot?MINT:BLUE;
             g.fill(x-7,y-7,x+7,y+7,ink);
             g.fill(x-6,y-6,x+6,y+6,0xff071b19);
             g.drawString(font,sea?"舰":"陆",x-4,y-4,ink,false);
-            if(hot) g.drawCenteredString(font,t.getString("name")+" "+t.getString("reason"),x,y-19,ink);
+            if(hot) g.drawCenteredString(font,t.getString("name")+" "+why,x,y-19,ink);
         }
         for(var tag:data.getList("losses",10)) {
             var t=(CompoundTag)tag;
@@ -113,10 +123,11 @@ final class SupplyLayer {
         if(list.isEmpty()) g.drawString(font,"尚无后方基地",rail+5,63,GOLD,false);
         for(int i=0;i<visible(bar) && i+scroll<list.size();i++) {
             var t=list.getCompound(scroll+i);
-            int y=56+37*i,ink=t.getBoolean("ready")?BLUE:GOLD;
+            String why=reason(t);
+            int y=56+37*i,ink=why.isEmpty()?BLUE:GOLD;
             g.fill(rail+3,y,width-8,y+34,mx>=rail&&my>=y&&my<y+34?0xff27504e:0xff071b19);
             g.drawString(font,font.plainSubstrByWidth((t.getBoolean("sea")?"舰 ":"陆 ")+t.getString("name"),width-rail-17),rail+7,y+5,ink,false);
-            String status=t.getBoolean("ready")?"建材 "+t.getInt("materials")+"  燃料 "+t.getInt("fuel"):t.getString("reason");
+            String status=why.isEmpty()?"建材 "+t.getInt("materials")+"  燃料 "+t.getInt("fuel"):why;
             g.drawString(font,font.plainSubstrByWidth(status,width-rail-17),rail+7,y+20,PAPER,false);
         }
         g.drawString(font,"选择蓝色基地入账   /   琥珀色尚未达标   /   Esc 返回",10,bar+6,MINT,false);
@@ -129,14 +140,16 @@ final class SupplyLayer {
             double best=11;
             for(int i=0;i<list.size();i++) {
                 var t=list.getCompound(i);
+                if(!t.contains("x")||!t.contains("z"))continue;
                 double d=Math.hypot(x-m.sx(t.getInt("x")),y-m.sy(t.getInt("z")));
                 if(d<best) { best=d; hit=i; }
             }
         }
         if(hit<0 || hit>=list.size()) return false;
         var base=list.getCompound(hit);
-        if(!base.getBoolean("ready")) {
-            OperationView.message(base.getString("reason")); return false;
+        String why=reason(base);
+        if(!why.isEmpty()) {
+            OperationView.message(why); return false;
         }
         receiver.accept(base.getString("id"));
         return true;

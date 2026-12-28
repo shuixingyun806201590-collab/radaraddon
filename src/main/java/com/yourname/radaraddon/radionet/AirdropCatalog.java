@@ -8,10 +8,6 @@ public final class AirdropCatalog {
 
     public static final String BLUEPRINT = "para-transport";
     public static final int SEATS = 12;
-    public static final int ARMOR_COST = 120;
-    public static final String ARMOR_LABEL = "IL-76 空投 N90M · " + ARMOR_COST + "券";
-    /** Cheques for one seat. A full ship is {@code SEATS} times this. */
-    public static final int COST_PER_SEAT = 5;
     public static final int PER_PLAYER = 1;
     public static final int COOLDOWN_TICKS = 6000;
     public static final double DROP_AGL = 80;
@@ -24,8 +20,4 @@ public final class AirdropCatalog {
     public static final double GONE_DIST = 3000;
     public static final int SEAT_HOLD_TICKS = 40;
     public static final double MAX_RANGE = 2100;
-
-    public static int cost(int n) {
-        return COST_PER_SEAT * n;
-    }
 }

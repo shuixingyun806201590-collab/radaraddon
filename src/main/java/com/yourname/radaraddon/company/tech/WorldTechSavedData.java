@@ -25,6 +25,7 @@ public class WorldTechSavedData extends SavedData {
     public final Map<String, NodeState> nodes = new LinkedHashMap<>();
     public final List<QuestState> quests = new ArrayList<>();
     public final Map<UUID, List<LineState>> lines = new HashMap<>();
+    long nextDeadline; // Transient exact wake-up between regular one-second updates.
     /** OP 覆盖 / 新增的科技定义（按 id 盖掉内置）。 */
     public final Map<String, TechCatalog.Node> overlays = new LinkedHashMap<>();
     public final Map<String, TechCatalog.Recipe> recipeOverlays = new LinkedHashMap<>();
@@ -58,6 +59,7 @@ public class WorldTechSavedData extends SavedData {
         public int chequePts;
         public int rpPts;
         public int timePts;
+        long timeMark = -1;
         public int questPts;
         public int matPts;
         public boolean complete;
@@ -86,6 +88,8 @@ public class WorldTechSavedData extends SavedData {
     public static class LineState {
         public String recipeId = "";
         public int ticksLeft;
+        long dueAt;
+        int legacyDuration; // Older jobs have no frozen duration in the order.
         public int outputReady;
         public int batchQty;
         public boolean busy;
@@ -101,6 +105,7 @@ public class WorldTechSavedData extends SavedData {
             t.putInt("cheque", n.chequePts);
             t.putInt("rp", n.rpPts);
             t.putInt("sec", n.timePts);
+            if (n.timeMark >= 0 && !n.complete) t.putLong("timeMark", n.timeMark);
             t.putInt("quest", n.questPts);
             t.putInt("mat", n.matPts);
             t.putBoolean("ok", n.complete);
@@ -155,6 +160,8 @@ public class WorldTechSavedData extends SavedData {
                 CompoundTag lt = new CompoundTag();
                 lt.putString("r", line.recipeId == null ? "" : line.recipeId);
                 lt.putInt("t", line.ticksLeft);
+                if (line.busy && line.dueAt > 0) lt.putLong("dueAt", line.dueAt);
+                if (line.busy && line.legacyDuration > 0) lt.putInt("legacyDuration", line.legacyDuration);
                 lt.putInt("out", line.outputReady);
                 lt.putInt("n", line.batchQty);
                 lt.putBoolean("b", line.busy);
@@ -177,6 +184,7 @@ public class WorldTechSavedData extends SavedData {
             n.chequePts = t.contains("cheque") ? t.getInt("cheque") : 0;
             n.rpPts = t.getInt("rp");
             n.timePts = t.contains("sec") ? t.getInt("sec") : 0;
+            if (t.contains("timeMark")) n.timeMark = t.getLong("timeMark");
             n.questPts = t.getInt("quest");
             n.matPts = t.getInt("mat");
             n.complete = t.getBoolean("ok");
@@ -235,6 +243,8 @@ public class WorldTechSavedData extends SavedData {
                 LineState line = new LineState();
                 line.recipeId = lt.getString("r");
                 line.ticksLeft = lt.getInt("t");
+                line.dueAt = lt.getLong("dueAt");
+                line.legacyDuration = lt.getInt("legacyDuration");
                 line.outputReady = lt.getInt("out");
                 line.batchQty = lt.contains("n") ? Math.max(0, lt.getInt("n")) : 0;
                 line.busy = lt.getBoolean("b");

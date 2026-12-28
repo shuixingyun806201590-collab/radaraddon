@@ -10,6 +10,7 @@ import net.minecraft.world.phys.Vec3;
 final class SupplyBook extends SavedData {
     static final String KEY="radaraddon_logistics";
     static final int VERSION=1;
+    long nextServiceTick; // Transient, rebuilt from paid units on the first tick.
     // Job completion retries may span saves. Keep a bounded journal independent of production queues.
     final Map<UUID,SupplyPost> posts=new LinkedHashMap<>();
     final Map<UUID,FreightOrder> jobs=new LinkedHashMap<>();
@@ -45,7 +46,7 @@ final class SupplyBook extends SavedData {
     }
     boolean room(SupplyPost p,String model,int n){
         int group=SupplyRules.group(model),pending=0,all=0;
-        if(group<0 || n>SupplyRules.MAX_UNITS || n<=0 || p.sea()&&!SupplyRules.carrierAllows(model))return false;
+        if(group<0 || n>SupplyRules.MAX_UNITS || n<=0 || p.sea()&&!SupplyRules.carrierAllows(model,p.barracks!=null))return false;
         for(var job:jobs.values()){
             if(p.id.equals(job.from)&&job.carrier!=null)all+=job.unit==null?1:2;
             if(p.id.equals(job.to)&&!job.returning&&job.unit!=null){

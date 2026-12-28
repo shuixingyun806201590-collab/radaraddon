@@ -161,7 +161,8 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
         return null;
     }
 
-    public static boolean drop(ServerPlayer p,String team,Vec3 zone,Object plane,double heading,java.util.function.Consumer<String> reason) {
+    public static boolean drop(ServerPlayer p,String team,Vec3 zone,Object plane,double heading,com.yourname.radaraddon.logistics.AirliftStock load,java.util.function.Consumer<String> reason) {
+        if (load == null) return false;
         Vec3 pos=VsPhysics.worldPos(plane);
         if (pos==null || Math.hypot(pos.x-zone.x,pos.z-zone.z)>80) return false;
         String issue=dropRefusal(p,team);
@@ -171,6 +172,7 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
         if (where==null) return false;
         FriendlyTank t=new FriendlyTank(l,p.getUUID(),UUID.randomUUID(),team);
         t.airDelivery=true;
+        t.airlift=load;
         t.build=GroundTankSpawner.ally(l,where,team);
         if (t.build==null) { reason.accept("载具构建队列忙"); return false; }
         ORDERS.put(t.owner,t);
@@ -289,6 +291,7 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
             net.minecraft.core.BlockPos pack = complete && t.airDelivery && p != null
                     && t.team.equals(TaovFactionBridge.teamKey(p)) ? ArmorDelivery.deliver(t,p) : null;
             if (!complete || (t.airDelivery && pack == null)) {
+                if (t.airlift != null) t.airlift.cancelCargo();
                 if (t.airDelivery) com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[ArmorDrop] delivery failed id={} built={} online={} reason={}",t.ship,complete,p!=null,GroundTankSpawner.result(t.build));
                 ORDERS.remove(t.orderKey(),t);
                 if (t.logistics) LogisticsRosterArmor.rejected(t);
@@ -296,9 +299,10 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
                     GroundGuardCombat.buildFinished(l,t.ship,null,false);
                     TaovAiBridge.release(t.ship);
                 }
-                if (p != null) p.sendSystemMessage(Component.literal(t.airDelivery ? "N90M 投放失败，检查伞包安装位置及券余额，未扣券" : "友军车初始化失败 " + GroundTankSpawner.result(t.build)));
+                if (p != null) p.sendSystemMessage(Component.literal(t.airDelivery ? "N90M 投放失败，请检查伞包安装位置及基地库存" : "友军车初始化失败 " + GroundTankSpawner.result(t.build)));
                 continue;
             }
+            t.airlift = null;
             var data = core.getPersistentData();
             t.corePos = core.getBlockPos().immutable();
             data.remove("SupportDropPack");

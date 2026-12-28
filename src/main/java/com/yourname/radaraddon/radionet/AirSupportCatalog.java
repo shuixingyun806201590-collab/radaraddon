@@ -13,8 +13,18 @@ public final class AirSupportCatalog {
     public static final List<Integer> DRIVERS = List.of(0, 1, 0, 2, 0, 2);
     public static final List<String> LABELS = List.of("JH-17 对地（火箭/机炮/AGM）", "NOXES FOX2 制空", "NOXES JDAM 轰炸",
             "RSEJI 直升机（AGM+机枪）", "JH-17 集束轰炸（8×500kg）", "CH-53 运输机（指定降落）");
-    /** E2：每架次券价。弹药不限，只有油量（{@code AirSupportOps.LOITER_TICKS}）。 */
-    public static final int COST = 20;
+
+    /** The requested blueprint still determines the loadout, even when three share one roster type. */
+    public static String model(int blueprint) {
+        if (blueprint < 0 || blueprint >= BLUEPRINTS.size()) return "";
+        return switch (BLUEPRINTS.get(blueprint)) {
+            case "jh17", "jh17-cbu", "noxes-jdam" -> "attack";
+            case "noxes-FOX2" -> "fighter";
+            case "rseji-AGM" -> "rseji";
+            case "ch53-lift" -> "ch53";
+            default -> "";
+        };
+    }
 
     public static final int SHUTTLE = BLUEPRINTS.indexOf("ch53-lift");
 

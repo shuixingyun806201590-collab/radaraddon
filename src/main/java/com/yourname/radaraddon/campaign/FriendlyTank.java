@@ -26,6 +26,7 @@ final class FriendlyTank {
     long regroup;
     int escort = Integer.MIN_VALUE;
     boolean cease, airDelivery, logistics;
+    com.yourname.radaraddon.logistics.AirliftStock airlift;
     // The FOB ledger owns this tag. Referenced only while the async builder allocates a hull.
     net.minecraft.nbt.CompoundTag assembling;
     UUID orderKey() { return logistics ? token : owner; }
