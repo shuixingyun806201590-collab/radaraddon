@@ -20,3 +20,5 @@
 **12-28 09:58 · 地面**　groundiff 安装 194ba37db6c1 / F9939EB5，含城市巡逻、T6、日报与性能 110。
 
 **12-28 11:06 · 海上 FOB 与电台**　guard-50 安装 6fb1e57da86a / 89C55696，旧 F9939EB5 已备。factory07-flow03、sea03 和 radio69-release1 验过，radionet 23。余项见任务卡。
+
+**12-28 11:59 · [1.0.0-alpha](docs/ai/tasks/2026-12-28-alpha.md)**　guard-50 安装 212d4f67d0f9 / 1E42AA68，已备 89C55696。清单 213/213，单实例 radio69-alpha01 进入世界，保留上游 Mixin 警告记录。
