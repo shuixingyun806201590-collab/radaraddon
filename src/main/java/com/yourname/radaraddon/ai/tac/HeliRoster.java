@@ -17,7 +17,7 @@ import java.util.Set;
  */
 public final class HeliRoster {
 	public static final Map<String, Integer> KINDS = Map.of("rseji", HeliPlanner.KIND_GUN, "rsagm", HeliPlanner.KIND_AGM, "rseji-agm", HeliPlanner.KIND_AGM,
-			"rseji-tv", HeliPlanner.KIND_TV, "rseji-aa", HeliPlanner.KIND_AA, "rseji-rk", HeliPlanner.KIND_RK);
+			"rseji-kh38", HeliPlanner.KIND_KH, "rseji-tv", HeliPlanner.KIND_TV, "rseji-aa", HeliPlanner.KIND_AA, "rseji-rk", HeliPlanner.KIND_RK);
 	public static final List<String> DEFAULT_BLUEPRINTS = List.of("rseji", "rsagm", "rseji-agm", "rseji-aa", "rseji-rk");
 	private static final Set<Long> NAMED = new HashSet<>();
 	private static final Set<String> BLUEPRINTS = new HashSet<>(DEFAULT_BLUEPRINTS);

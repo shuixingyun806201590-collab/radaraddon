@@ -49,12 +49,12 @@ public final class HeliPilot {
 	final ArrayDeque<String> log = new ArrayDeque<>();
 	HeliBody body;
 	int agm, aam;
-	
+
 	GaTarget target, air;
 	List<GaTarget> seen = List.of();
 	boolean los = true, dead, posed;
 	long ticks;
-	
+
 	int rotors;
 	double span = 12;
 	HeliCommand lastCmd;
@@ -93,7 +93,8 @@ public final class HeliPilot {
 	HeliPilot(long shipId, int kind) {
 		this.shipId = shipId;
 		this.kind = kind;
-		gun.continuous(true);
+		gun.virtual(true);
+        gun.continuous(true);
 	}
 
 	void tick(ServerLevel l, Object ship) {
@@ -124,7 +125,7 @@ public final class HeliPilot {
 		Vec3 own = vec(body.pos);
 		if(order!=null && order.until()<now)assign(null);
 		HeliOrder leg=order!=null && (support==null || support.canStrike())?order:null;
-        boolean assigned=leg!=null;
+
         if(!transport()){
             if(!stores.initialized && (ticks==1 || ticks%20==0))stores.scan(l,ship,shipId,kind);
             if(ticks%20==0)stores.verify(shipId);
@@ -132,13 +133,14 @@ public final class HeliPilot {
             if(mission.leg!=null)leg=mission.leg;
             if(mission.focus!=null)leg=null;
             if(leg!=null && body.pos.sub(leg.destination(false)).flat().len()>48)onStation=false;
-            agm=stores.rounds(HeliPlanner.KIND_AGM)+stores.rounds(HeliPlanner.KIND_TV);
+            agm=stores.rounds(HeliPlanner.KIND_AGM)+stores.rounds(HeliPlanner.KIND_TV)+stores.rounds(HeliPlanner.KIND_KH);
             aam=stores.rounds(HeliPlanner.KIND_AA);
-            boolean travelling=leg!=null && !onStation && !flight.arrived;
+            boolean travelling=leg!=null && (!onStation || !flight.arrived ||
+                    body.pos.sub(leg.destination(false)).flat().len()>=18);
             boolean silent=mission.state!=HeliMission.STATION || mission.hold && travelling
                     || support!=null && (support.returning() || support.setup);
-            if(!silent && ticks%SCAN_EVERY==1)seen=HeliContacts.scan(l,this,ship,own);
-            if(silent){target=null;air=null;}
+            if(ticks%SCAN_EVERY==1 && mission.state==HeliMission.STATION)seen=HeliContacts.scan(l,this,ship,own);
+            if(silent){target=null;air=null;if(mission.state!=HeliMission.STATION)seen=List.of();}
             else {
                 if(ticks%SCAN_EVERY==1 || mission.focus!=null && !mission.focus.same(target))
                     target=HeliContacts.choose(l,this,own,travelling?leg:null);
@@ -147,9 +149,10 @@ public final class HeliPilot {
                 if(!los && mission.focus!=null){
                     mission.standby(own);leg=mission.leg;target=null;
                 }
-                if(target!=null && travelling && leg!=null && (target.dist>900 ||
-                        TacSense.v(target.pos).sub(body.pos).flat().dot(leg.destination(false).sub(body.pos).flat().unit())< -35))target=null;
                 air=target!=null && HeliContacts.flying(l,target)?target:null;
+                if(target!=null && travelling && leg!=null && (!los || !HeliContacts.along(this,target,leg,air!=null))){
+                    target=null;air=null;
+                }
                 if(ticks%SCAN_EVERY==1)span=HeliSense.span(l,target);
             }
         }else {seen=List.of();air=null;target=null;}
@@ -172,7 +175,7 @@ public final class HeliPilot {
 			if(!transport())onStation=flight.arrived;
 		}else if(guiding)flight=new HeliFlight();
 		guiding=guided;
-		if(!transport())combat.aim(l,ship,this,c,guided && !flight.arrived);
+		if(!transport())combat.aim(l,ship,this,c,guided && !flight.arrived && mission.focus==null);
 		if (c.mode != was) note(l, c.mode.label + "：" + c.why);
 		if(transport())body.step(c.vel,c.yaw,c.pitch,true);
 		else body.step(c.vel, c.yaw, c.pitch);
@@ -302,7 +305,7 @@ public final class HeliPilot {
 			case LIFT -> "CH-53 运输";
 			case HeliPlanner.KIND_AGM -> "AGM 型";
 			case HeliPlanner.KIND_AA -> "防空型";
-			case HeliPlanner.KIND_TV -> "图像制导型";
+			case HeliPlanner.KIND_TV, HeliPlanner.KIND_KH -> "图像制导型";
             case HeliPlanner.KIND_RK -> "火箭型";
 			default -> "机炮型";
 		};

@@ -31,7 +31,7 @@ public final class OpticalSeekerAdapter {
         if(heliLaser) {
             if(n.getBoolean("heli_coast"))return null;
             long last=n.contains("heli_lit")?n.getLong("heli_lit"):c.observedTick();
-            if(now-last>50){n.putBoolean("heli_coast",true);return null;}
+            if(com.yourname.radaraddon.ai.tac.HeliRules.expired(last,now)){n.putBoolean("heli_coast",true);return null;}
             var spot=OpticalLaserSources.get(level,c.laserSourceId(),c.laserCode());
             if(spot==null || now-spot.tick()>1)return null;
         }

@@ -25,7 +25,9 @@ final class HeliContacts {
             var far=FarTargets.get(l,g.shipId);
             if(far!=null && far.faction>=0 && p.support!=null){
                 var unit=CampaignRuntime.unit(l,g.shipId);
-                if(unit==null || !unit.alive() || unit.faction!=far.faction)return null;
+                if(unit==null || !unit.alive() || unit.faction!=far.faction ||
+                        FriendlyArmor.armorSide(l,g.shipId)>0 || AirSupportHulls.contains(g.shipId) ||
+                        com.yourname.radaraddon.IffRegistry.isFriend(l,p.shipId,g.shipId))return null;
                 return new GaTarget(g.shipId,null,far.center,far.velocity,far.center.distanceTo(own));
             }
         }
@@ -49,12 +51,17 @@ final class HeliContacts {
             Vec3 at=VsPhysics.worldPos(other);
             if(at==null || at.distanceToSqr(own)>1500*1500)continue;
             if(p.support!=null && (AirSupportHulls.contains(id)||p.support.exclude.contains(id)))continue;
-            if(!GaSupport.aiHull(l,other,id))continue;
+            int armor=FriendlyArmor.armorSide(l,id);
+            if(!GaSupport.aiHull(l,other,id) && armor==0 && !AirSupportHulls.contains(id))continue;
+            if(p.support!=null && (armor>0 || com.yourname.radaraddon.compat.taov.TaovAllyIff.isPlayerSideAi(l,id)))continue;
             var relation=GroundIff.ship(l,p.shipId,id);
             if(relation==GroundRelation.FRIENDLY)continue;
             if(relation!=GroundRelation.HOSTILE && !(p.support!=null && CampaignBodies.member(l,id))
                     && !(campaign && AirSupportHulls.contains(id)))continue;
-            if(!com.yourname.radaraddon.ai.AiMissileTargeting.stillLegalBvr(l,brain,p.shipId,id,1,1500))continue;
+            if(campaign && relation==GroundRelation.HOSTILE){
+                if(com.yourname.radaraddon.IffRegistry.isFriend(l,p.shipId,id)
+                        || com.yourname.radaraddon.compat.taov.TaovAllyIff.isSameTeamOrAlly(l,p.shipId,id))continue;
+            }else if(!com.yourname.radaraddon.ai.AiMissileTargeting.stillLegalBvr(l,brain,p.shipId,id,1,1500))continue;
             if(p.support!=null && crew(l,id))continue;
             out.add(new GaTarget(id,null,at,VsPhysics.pointVelocity(other,at),at.distanceTo(own)));
             if(out.size()>=64)break;
@@ -85,6 +92,11 @@ final class HeliContacts {
                 g.pos.y-TacSense.ground(level,g.pos.x,g.pos.z)>GaSense.GROUND_AGL);
     }
 
+    static boolean along(HeliPilot p,GaTarget g,HeliOrder route,boolean air){
+        double forward=TacSense.v(g.pos).sub(p.body.pos).flat().dot(route.destination(false).sub(p.body.pos).flat().unit());
+        return HeliRules.enRoute(forward,g.dist,air,p.agm>0 && g.shipId>0,p.aam>0);
+    }
+
     static GaTarget choose(ServerLevel l,HeliPilot p,Vec3 own,HeliOrder route){
         GaTarget best=null;
         double score=Double.MAX_VALUE;
@@ -95,16 +107,17 @@ final class HeliContacts {
             if(focus && !g.same(p.mission.focus))continue;
             boolean flying=flying(l,g);
             boolean foot=g.shipId<=0;
-            if(!focus && route!=null && (g.dist>(flying?800:p.agm>0 && !foot?900:600)
-                    || TacSense.v(g.pos).sub(p.body.pos).flat().dot(route.destination(false).sub(p.body.pos).flat().unit()) < -35))continue;
+            if(!focus && route!=null && !along(p,g,route,flying))continue;
             if(!focus && flying && p.aam==0 && g.dist>500)continue;
-            int rank=flying ? (p.aam>0?0:4) : p.agm>0 ? (foot?3:1) :
-                    foot ? 1 : HeliSense.span(l,g)<14 ? 2:3;
+            if(!focus && !flying && (foot || p.agm==0) && g.dist>600 && p.support!=null)continue;
+            boolean clustered=false;
             if(pod && p.agm==0 && foot){
                 int nearby=0;
                 for(var t:p.seen)if(t.shipId<=0 && t.pos.distanceToSqr(g.pos)<225 && ++nearby>=3)break;
-                if(nearby<3)rank=2;
+                clustered=nearby>=3;
             }
+            int rank=HeliRules.rank(flying,foot,!foot && HeliSense.span(l,g)<14,clustered,p.aam>0,p.agm>0,pod);
+            if(p.combat.illumination(g,l.getGameTime()))rank=-1;
             double value=rank*2000+g.dist-(g.same(p.target)?60:0);
             if(value>=score || !clear(l,own,g))continue;
             best=g;score=value;

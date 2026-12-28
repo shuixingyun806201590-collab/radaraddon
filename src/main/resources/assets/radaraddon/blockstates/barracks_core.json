@@ -1,0 +1,1 @@
+{"variants":{"facing=north":{"model":"radaraddon:block/barracks_core"},"facing=east":{"model":"radaraddon:block/barracks_core","y":90},"facing=south":{"model":"radaraddon:block/barracks_core","y":180},"facing=west":{"model":"radaraddon:block/barracks_core","y":270}}}

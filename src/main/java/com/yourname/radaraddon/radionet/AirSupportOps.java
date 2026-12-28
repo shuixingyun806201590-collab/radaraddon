@@ -160,7 +160,7 @@ public final class AirSupportOps {
             case "attack" -> "jh17";
             case "fighter" -> "noxes-FOX2";
             case "ch53" -> "ch53-lift";
-            case "rseji", "rseji-aa", "rseji-AGM", "rseji-tv", "rseji-rk" -> model;
+            case "rseji", "rseji-aa", "rseji-AGM", "rseji-tv", "rseji-kh38", "rseji-rk" -> model;
             default -> null;
         };
         if (name == null) return 0;
@@ -170,7 +170,7 @@ public final class AirSupportOps {
         String team = TaovFactionBridge.teamKey(p);
         if (team == null || team.isBlank()) team = owner.toString();
         long[] out = new long[1];
-        String key = "default:" + (name.equals("rseji-tv") ? "rseji" : name);
+        String key = "default:" + (name.equals("rseji-tv") || name.equals("rseji-kh38") ? "rseji" : name);
         if (AirSupportSpawn.spawn(l,key,at,team,out)!=null) return 0;
         var ledger = ledger(l.getServer());
         long id = ledger==null ? nextLocal++ : ledger.take(owner,0);

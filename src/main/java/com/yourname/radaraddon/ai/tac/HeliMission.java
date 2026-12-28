@@ -10,7 +10,7 @@ import java.util.UUID;
 /** Overrides are local to a sortie. A region's refreshed 35-tick lease cannot cancel them. */
 final class HeliMission {
     static final int STATION=0, INBOUND=1, SERVICE=2, OUTBOUND=3, PARK=4;
-    static final int DURATION=3600;
+    static final int DURATION=HeliRules.SERVICE_TICKS;
     int state;
     boolean hold;
     GaTarget focus;

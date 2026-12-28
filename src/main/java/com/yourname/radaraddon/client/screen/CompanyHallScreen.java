@@ -73,11 +73,12 @@ public class CompanyHallScreen extends Screen {
     private float techZoom = 1f;
     private boolean techDrag;
     private double techDragMx, techDragMy;
-    private int factoryScroll;
-    private boolean factoryShowAll;
-    private int factoryQty = 1;
-    private boolean factoryQtyDrag;
-    private int fqBarX, fqBarY, fqBarW;
+    private final com.yourname.radaraddon.factory.client.FactoryPanel factoryPanel=
+            new com.yourname.radaraddon.factory.client.FactoryPanel();
+
+    public void applyFactory(BlockPos pos,net.minecraft.nbt.CompoundTag data,String message) {
+        if(tab==HallTab.FACTORY && hallPos.equals(pos)) factoryPanel.update(data,message);
+    }
 
     private int railX;
     private int panelX, panelY, panelW, panelH;
@@ -85,7 +86,7 @@ public class CompanyHallScreen extends Screen {
     private Button btnRefresh, btnBack;
     private String claimFeedback = "";
     private int feedbackTicks;
-    private Button btnFund, btnFundRp, btnFundItems, btnDeliver, btnMake, btnTake, btnFactoryAll, btnPark;
+    private Button btnFund, btnFundRp, btnFundItems, btnDeliver;
     private int contractTick;
 
     public CompanyHallScreen(CompanySnapshot snapshot, BlockPos hallPos) {
@@ -120,9 +121,6 @@ public class CompanyHallScreen extends Screen {
         if (tech.node(selectedNodeId) == null && !tech.nodes.isEmpty()) {
             selectedNodeId = tech.nodes.get(0).id;
         }
-        if (tech.recipe(selectedRecipeId) == null && !tech.recipes.isEmpty() && factoryShowAll) {
-            selectedRecipeId = tech.recipes.get(0).id;
-        }
     }
 
     private CompanyHallActionPacket act(CompanyHallActionPacket.Action action, UUID target, int i, String s) {
@@ -130,8 +128,7 @@ public class CompanyHallScreen extends Screen {
     }
 
     private TechActionPacket techAct(TechActionPacket.Op op, String id) {
-        int n = op == TechActionPacket.Op.MAKE ? factoryQty : 1;
-        return new TechActionPacket(op, id, hallPos, n);
+        return new TechActionPacket(op,id,hallPos,1);
     }
 
     private void layout() {
@@ -290,10 +287,7 @@ public class CompanyHallScreen extends Screen {
 
     private void setTab(HallTab t) {
         if(t==HallTab.HALL) camera.pull(net.minecraft.Util.getMillis());
-        if(tab==HallTab.HALL && t==HallTab.FACTORY) {
-            factoryShowAll=true;
-            factoryScroll=0;
-        }
+        if(t==HallTab.FACTORY) factoryPanel.enter(hallPos,tab==HallTab.TECH?selectedRecipeId:"");
         tab = t;
         if(t==HallTab.TECH && !treeView && phases.enabled) browseStage(phases.current);
         if (t == HallTab.TECH || t == HallTab.FACTORY) {
@@ -308,15 +302,11 @@ public class CompanyHallScreen extends Screen {
         removeIfPresent(btnFundRp);
         removeIfPresent(btnFundItems);
         removeIfPresent(btnDeliver);
-        removeIfPresent(btnMake);
-        removeIfPresent(btnTake);
-        removeIfPresent(btnFactoryAll);
-        removeIfPresent(btnPark);
         boolean home = tab == HallTab.HALL;
         boolean shortcuts=home && quickList;
         railTalk.visible=railTech.visible=railFactory.visible=railContracts.visible=shortcuts;
         railNews.visible=railOperations.visible=btnRefresh.visible=shortcuts;
-        btnBack.visible=!home;
+        btnBack.visible=!home && tab!=HallTab.FACTORY;
         toggleList.visible=home && !camera.active();
         if (home) return;
         int y = panelY + panelH - 22;
@@ -347,22 +337,6 @@ public class CompanyHallScreen extends Screen {
                     b -> RadarAddonNetwork.sendToServer(techAct(TechActionPacket.Op.DELIVER, ""))));
             btnFill=addRenderableWidget(new RadarGuiTheme.PrimaryButton(x+4*pitch,y,pitch-3,16,
                     Component.literal(pitch>=52 ? "一键补满" : "补满"),b->fundMissing()));
-        } else if (tab == HallTab.FACTORY) {
-            if(com.yourname.radaraddon.industry.Industry.ENABLED) btnPark = addRenderableWidget(new RadarGuiTheme.StyledButton(x+218,y,60,16,Component.literal("工业园"),
-                    b -> minecraft.setScreen(new com.yourname.radaraddon.campaign.client.ParkScreen(this))));
-            btnMake = addRenderableWidget(new RadarGuiTheme.PrimaryButton(x, y, 72, 16,
-                    Component.literal("开工"),
-                    b -> RadarAddonNetwork.sendToServer(techAct(TechActionPacket.Op.MAKE, selectedRecipeId))));
-            btnTake = addRenderableWidget(new RadarGuiTheme.StyledButton(x + 78, y, 56, 16,
-                    Component.literal("取货"),
-                    b -> RadarAddonNetwork.sendToServer(techAct(TechActionPacket.Op.TAKE, ""))));
-            btnFactoryAll = addRenderableWidget(new RadarGuiTheme.StyledButton(x + 140, y, 72, 16,
-                    Component.literal(factoryShowAll ? "本科技" : "全部配方"),
-                    b -> {
-                        factoryShowAll = !factoryShowAll;
-                        factoryScroll = 0;
-                        init();
-                    }));
         }
     }
 
@@ -378,6 +352,7 @@ public class CompanyHallScreen extends Screen {
 
     @Override
     public void tick() {
+        if(tab==HallTab.FACTORY) factoryPanel.tick();
         super.tick();
         if(tab==HallTab.HALL) {
             inbox=HallInbox.read(snap);
@@ -412,6 +387,10 @@ public class CompanyHallScreen extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mx, int my, float pt) {
+        if(tab==HallTab.FACTORY) {
+            factoryPanel.draw(this,g,tech,width,height,mx,my,()->setTab(HallTab.HALL));
+            return;
+        }
         layout();
         if (tab == HallTab.HALL) {
             renderDesk(g,mx,my);
@@ -446,14 +425,13 @@ public class CompanyHallScreen extends Screen {
             int chipY = topBar + 4;
             chipRight -= RadarGuiTheme.drawResourceChip(g, font, "研发点 ", String.valueOf(tech.walletRp), chipRight, chipY);
             RadarGuiTheme.drawResourceChip(g, font, "绿宝石券 ", String.valueOf(tech.walletCheque), chipRight, chipY);
-            String en = tab == HallTab.FACTORY ? "FACTORY  //  PRODUCTION" : "WORLD TECH  //  TREE";
-            String zh = tab == HallTab.FACTORY ? "制造序列" : "全服科技";
+            String en = "WORLD TECH  //  TREE";
+            String zh = "全服科技";
             RadarGuiTheme.drawEpicPanel(g, panelX, panelY, panelW, panelH, en, zh, font);
             int contentTop = panelY + 26;
             int contentBot = panelY + panelH - 28;
             switch (tab) {
                 case TECH -> renderTech(g, contentTop, contentBot, mx, my);
-                case FACTORY -> renderFactory(g, contentTop, contentBot, mx, my);
                 default -> {
                 }
             }
@@ -548,7 +526,6 @@ public class CompanyHallScreen extends Screen {
         selectedNodeId=id;
         var recipes=TechCatalog.recipesForTech(id);
         selectedRecipeId=recipes.isEmpty() ? "" : recipes.get(0).id();
-        factoryScroll=0;
     }
 
     private void browseStage(int stage) {
@@ -691,7 +668,6 @@ public class CompanyHallScreen extends Screen {
         var pre=missing(n);
         if(mx>=right-76 && !TechCatalog.recipesForTech(n.id).isEmpty()) {
             chooseStudy(n.id);
-            factoryShowAll=false;
             setTab(HallTab.FACTORY);
         } else if(pre!=null) {
             browseStage(phases.stage(pre.id));
@@ -726,6 +702,7 @@ public class CompanyHallScreen extends Screen {
     private static String branchName(String s) {
         return switch(s) {
             case "industry" -> "工业";
+            case "army_logistics" -> "陆军后勤";
             case "field" -> "工具";
             case "vehicle" -> "载具";
             case "radar" -> "雷达防空";
@@ -953,7 +930,6 @@ public class CompanyHallScreen extends Screen {
         if(my>=treeBottom()+5 && my<treeBottom()+20 && mx>=treeX()+treeW()-102
                 && !TechCatalog.recipesForTech(n.id).isEmpty()) {
             chooseStudy(n.id);
-            factoryShowAll=false;
             setTab(HallTab.FACTORY);
             return true;
         }
@@ -998,243 +974,6 @@ public class CompanyHallScreen extends Screen {
         long min = left / 60000;
         long sec = (left / 1000) % 60;
         return String.format("%d:%02d", min, sec);
-    }
-
-    private void renderFactory(GuiGraphics g, int contentTop, int contentBot, int mx, int my) {
-        factoryQty = Mth.clamp(factoryQty, 1, TechCatalog.MAX_FACTORY_BATCH);
-        RadarGuiTheme.drawTnoGrid(g, panelX + 6, contentTop + 2, panelW - 12, contentBot - contentTop - 4);
-        RadarGuiTheme.drawFactorySweep(g, panelX + 6, contentTop + 2, panelW - 12, contentBot - contentTop - 4);
-        List<TechCatalog.Recipe> recs = factoryRecipes();
-        String scope = factoryShowAll ? "全部配方" : (TechCatalog.node(selectedNodeId) == null
-                ? selectedNodeId : TechCatalog.node(selectedNodeId).name());
-        int idle = 0;
-        int busy = 0;
-        int ready = 0;
-        for (int i = 0; i < tech.lines.size(); i++) {
-            TechSnapshot.LineView line = i < tech.lines.size() ? tech.lines.get(i) : null;
-            if (line == null || (!line.busy && line.outputReady <= 0)) idle++;
-            else if (line.outputReady > 0) ready++;
-            else busy++;
-        }
-        int tileW = Math.max(86, (panelW - 48) / 3);
-        int tileH = 32;
-        RadarGuiTheme.drawMetricTile(g, font, panelX + 10, contentTop + 4, tileW, tileH,
-                "空闲", idle + "/" + Math.max(1,tech.lines.size()), RadarGuiTheme.C_MUTED);
-        RadarGuiTheme.drawLamp(g, panelX + 10 + tileW - 12, contentTop + 10, 6, RadarGuiTheme.C_MUTED, idle > 0);
-        RadarGuiTheme.drawMetricTile(g, font, panelX + 16 + tileW, contentTop + 4, tileW, tileH,
-                "运转", String.valueOf(busy), busy > 0 ? RadarGuiTheme.C_AMBER : RadarGuiTheme.C_MUTED);
-        RadarGuiTheme.drawLamp(g, panelX + 16 + tileW + tileW - 12, contentTop + 10, 6, RadarGuiTheme.C_AMBER, busy > 0);
-        RadarGuiTheme.drawMetricTile(g, font, panelX + 22 + tileW * 2, contentTop + 4, tileW, tileH,
-                "可取", String.valueOf(ready), ready > 0 ? RadarGuiTheme.C_GREEN : RadarGuiTheme.C_MUTED);
-        RadarGuiTheme.drawLamp(g, panelX + 22 + tileW * 2 + tileW - 12, contentTop + 10, 6, RadarGuiTheme.C_GREEN, ready > 0);
-
-        int[] geo = factoryGeom(contentTop, contentBot);
-        int listTop = geo[0];
-        int listBot = geo[1];
-        int bayTop = geo[2];
-        int detailY = geo[3];
-        int rowH = geo[4];
-        int vis = geo[5];
-        int split = geo[6];
-        int detailH = geo[7];
-        int bayEach = geo[8];
-        int listW = split - panelX - 18;
-
-        RadarGuiTheme.drawSectionLabel(g, font, "订单  //  " + scope + "  " + recs.size(),
-                panelX + 10, listTop - 14, listW);
-        factoryScroll = clampScroll(factoryScroll, recs.size(), vis);
-        g.enableScissor(panelX + 8, listTop, split - 6, listBot);
-        if (recs.isEmpty()) {
-            RadarGuiTheme.drawEmptyPlaceholder(g, font, panelX + 16, listTop + 8, listW - 8, 50,
-                    factoryShowAll ? "没有配方" : "该科技没有工厂配方，点「全部配方」");
-        } else {
-            for (int i = 0; i < vis && i + factoryScroll < recs.size(); i++) {
-                TechCatalog.Recipe rec = recs.get(i + factoryScroll);
-                TechSnapshot.RecipeView rv = tech.recipe(rec.id());
-                boolean unlocked = rv != null && rv.unlocked;
-                boolean sel = rec.id().equals(selectedRecipeId);
-                int y = listTop + i * rowH;
-                boolean hover = mx >= panelX + 10 && mx < split - 10 && my >= y && my < y + rowH - 3;
-                RadarGuiTheme.drawFactoryCard(g, panelX + 10, y, listW, rowH - 4, sel || hover, !unlocked);
-                RadarGuiTheme.drawItemWell(g, panelX + 16, y + 6, 22, sel);
-                blitItemId(g, rec.outputId(), panelX + 19, y + 9, 1.15f);
-                g.drawString(font, clip(rec.name(), 12), panelX + 42, y + 6,
-                        sel ? RadarGuiTheme.C_ACCENT : RadarGuiTheme.C_TEXT, false);
-                String time = unlocked ? TechCatalog.formatSecShort(rec.seconds() * (tech.lines.size()==1?2:1)) : "锁定";
-                g.drawString(font, time, panelX + 10 + listW - 8 - font.width(time), y + 6,
-                        unlocked ? RadarGuiTheme.C_AMBER : RadarGuiTheme.C_MUTED, false);
-                int ix = panelX + 42;
-                for (TechCatalog.Cost c : rec.inputs()) {
-                    boolean enough = haveCount(c.itemId()) >= c.count();
-                    RadarGuiTheme.drawItemWell(g, ix, y + 22, 16, enough && unlocked);
-                    blitItemId(g, c.itemId(), ix + 1, y + 23, 0.85f);
-                    String n = "×" + c.count();
-                    g.drawString(font, n, ix + 16, y + 26,
-                            unlocked ? (enough ? RadarGuiTheme.C_GREEN : RadarGuiTheme.C_WARN) : RadarGuiTheme.C_MUTED,
-                            false);
-                    ix += 36;
-                    if (ix > panelX + listW - 8) break;
-                }
-            }
-        }
-        g.disableScissor();
-        if (recs.size() > vis) {
-            RadarGuiTheme.drawScrollbar(g, split - 12, listTop, listBot - listTop, factoryScroll, recs.size(), vis);
-        }
-
-        int rightX = split + 2;
-        int rightW = panelX + panelW - 12 - rightX;
-        RadarGuiTheme.drawSectionLabel(g, font, "图纸  //  SCHEMATIC", rightX, detailY - 14, rightW);
-        TechCatalog.Recipe selRec = TechCatalog.recipe(selectedRecipeId);
-        boolean unlocked = false;
-        if (selRec != null) {
-            TechSnapshot.RecipeView rv = tech.recipe(selRec.id());
-            unlocked = rv != null && rv.unlocked;
-        }
-        RadarGuiTheme.drawFactoryCard(g, rightX, detailY, rightW, detailH, true, selRec != null && !unlocked);
-        if (selRec == null) {
-            fqBarW = 0;
-            g.drawString(font, "点左侧订单看图纸", rightX + 12, detailY + detailH / 2 - 4, RadarGuiTheme.C_MUTED, false);
-        } else {
-            g.drawString(font, clip(selRec.name(), 14), rightX + 10, detailY + 6, RadarGuiTheme.C_TNO, false);
-            TechCatalog.Node techDef = TechCatalog.node(selRec.techId());
-            String techName = techDef == null ? selRec.techId() : techDef.name();
-            String chip = unlocked ? "可制造" : "未研究";
-            int chipX = rightX + rightW - 10 - font.width(chip) - 16;
-            RadarGuiTheme.drawChip(g, font, chip, Math.max(rightX + 80, chipX), detailY + 4,
-                    unlocked ? RadarGuiTheme.C_GREEN : RadarGuiTheme.C_AMBER);
-            g.drawString(font, "科技  " + clip(techName, 14), rightX + 10, detailY + 18, RadarGuiTheme.C_MUTED, false);
-            int wellY = detailY + 32;
-            int ix = rightX + 10;
-            for (int i = 0; i < TechCatalog.MAX_MAT_SLOTS; i++) {
-                RadarGuiTheme.drawItemWell(g, ix, wellY, 20, false);
-                if (i < selRec.inputs().size()) {
-                    TechCatalog.Cost c = selRec.inputs().get(i);
-                    int need = Math.max(1, c.count()) * factoryQty;
-                    blitItemId(g, c.itemId(), ix + 2, wellY + 2, 1.0f);
-                    boolean enough = haveCount(c.itemId()) >= need;
-                    g.drawString(font, "×" + need, ix, wellY + 22,
-                            enough ? RadarGuiTheme.C_GREEN : RadarGuiTheme.C_WARN, false);
-                }
-                ix += 28;
-            }
-            int arrowW = Math.min(78, Math.max(48, rightW / 4));
-            int totalSec = selRec.seconds() * factoryQty * (tech.lines.size()==1?2:1);
-            RadarGuiTheme.drawCraftArrow(g, font, ix + 4, wellY, arrowW, 20,
-                    TechCatalog.formatSecShort(totalSec), unlocked);
-            int outX = ix + 8 + arrowW;
-            int outN = selRec.outputCount() * factoryQty;
-            RadarGuiTheme.drawItemWell(g, outX, wellY - 4, 28, unlocked);
-            blitItemId(g, selRec.outputId(), outX + 6, wellY + 2, 1.4f);
-            g.drawString(font, "×" + outN, outX + 2, wellY + 26, RadarGuiTheme.C_TEXT, false);
-            int sliderY = wellY + 38;
-            int sliderW = Math.max(80, rightW - 20);
-            boolean sliderHot = mx >= rightX + 10 && mx <= rightX + 10 + sliderW
-                    && my >= sliderY && my < sliderY + 20;
-            int[] bar = RadarGuiTheme.drawQtySlider(g, font, rightX + 10, sliderY, sliderW,
-                    factoryQty, TechCatalog.MAX_FACTORY_BATCH, sliderHot || factoryQtyDrag);
-            fqBarX = bar[0];
-            fqBarW = bar[1];
-            fqBarY = bar[2];
-            int can = affordableQty(selRec);
-            String sum = "工时 " + TechCatalog.formatSec(totalSec)
-                    + "   产出 ×" + outN
-                    + (can < factoryQty ? "   料不足（最多 ×" + can + "）" : "");
-            g.drawString(font, clip(sum, 28), rightX + 10, sliderY + 22,
-                    can < factoryQty ? RadarGuiTheme.C_WARN : RadarGuiTheme.C_MUTED, false);
-        }
-
-        RadarGuiTheme.drawSectionLabel(g, font, "产线  //  BAYS", rightX, bayTop, rightW);
-        for (int i = 0; i < tech.lines.size(); i++) {
-            int y = bayTop + 14 + i * bayEach;
-            TechSnapshot.LineView line = i < tech.lines.size() ? tech.lines.get(i) : null;
-            String title;
-            String sub;
-            int led = RadarGuiTheme.C_MUTED;
-            String iconId = "";
-            float prog = 0f;
-            boolean hoverBay = mx >= rightX && mx <= rightX + rightW && my >= y && my < y + bayEach - 3;
-            if (line == null || (!line.busy && line.outputReady <= 0 && (line.recipeId == null || line.recipeId.isEmpty()))) {
-                title = "BAY " + (i + 1);
-                sub = "STANDBY";
-            } else if (line.outputReady > 0) {
-                TechCatalog.Recipe rec = TechCatalog.recipe(line.recipeId);
-                String name = rec == null ? line.recipeId : rec.name();
-                int items = rec == null ? line.outputReady : rec.outputCount() * line.outputReady;
-                title = "BAY " + (i + 1) + "  READY";
-                sub = clip(name, 8) + " ×" + items;
-                led = RadarGuiTheme.C_GREEN;
-                prog = 1f;
-                if (rec != null) iconId = rec.outputId();
-            } else {
-                TechCatalog.Recipe rec = TechCatalog.recipe(line.recipeId);
-                String name = rec == null ? line.recipeId : rec.name();
-                int sec = Math.max(0, (line.ticksLeft + 19) / 20);
-                int batches = Math.max(1, line.batchQty);
-                title = "BAY " + (i + 1) + "  RUN";
-                sub = clip(name, 8) + " ×" + batches + "  " + TechCatalog.formatSec(sec);
-                led = RadarGuiTheme.C_AMBER;
-                if (rec != null) {
-                    iconId = rec.outputId();
-                    int total = Math.max(1, rec.seconds() * 20 * batches * (tech.lines.size()==1?2:1));
-                    prog = Math.max(0,1f - line.ticksLeft / (float) total);
-                } else {
-                    prog = 0.15f;
-                }
-            }
-            RadarGuiTheme.drawFactoryLine(g, font, rightX, y, rightW, bayEach - 4, hoverBay, led, title, sub, prog);
-            if (!iconId.isEmpty()) {
-                int iy = y + Math.max(3, (bayEach - 4 - 20) / 2 - 3);
-                blitItemId(g, iconId, rightX + 11, iy + 1, 1.05f);
-            }
-        }
-    }
-
-    private int haveCount(String itemId) {
-        if (itemId == null || itemId.isBlank() || minecraft == null || minecraft.player == null) return 0;
-        Item item = ForgeRegistries.ITEMS.getValue(new ResourceLocation(itemId));
-        if (item == null) return 0;
-        int n = 0;
-        for (ItemStack st : minecraft.player.getInventory().items) {
-            if (!st.isEmpty() && st.is(item)) n += st.getCount();
-        }
-        return n;
-    }
-
-    private int affordableQty(TechCatalog.Recipe rec) {
-        if (rec == null) return 0;
-        if (rec.inputs().isEmpty()) return TechCatalog.MAX_FACTORY_BATCH;
-        int max = TechCatalog.MAX_FACTORY_BATCH;
-        for (TechCatalog.Cost c : rec.inputs()) {
-            int need = Math.max(1, c.count());
-            max = Math.min(max, haveCount(c.itemId()) / need);
-        }
-        return Math.max(0, max);
-    }
-
-    private boolean hitFactoryQtyBar(double mx, double my) {
-        return fqBarW > 0 && mx >= fqBarX - 4 && mx <= fqBarX + fqBarW + 4
-                && my >= fqBarY - 6 && my <= fqBarY + 12;
-    }
-
-    private void applyFactoryQty(double mx) {
-        factoryQty = RadarGuiTheme.qtyFromBar(mx, fqBarX, fqBarW, TechCatalog.MAX_FACTORY_BATCH);
-    }
-
-    private int[] factoryGeom(int contentTop, int contentBot) {
-        int workTop = contentTop + 38;
-        int split = panelX + Mth.clamp(panelW * 5 / 9, 260, Math.max(261, panelW - 220));
-        int listTop = workTop + 14;
-        int listBot = contentBot - 2;
-        int rowH = 48;
-        int vis = Math.max(1, (listBot - listTop) / rowH);
-        int detailY = workTop + 14;
-        int rightH = Math.max(80, contentBot - workTop);
-        int detailH = Mth.clamp(rightH / 3, 108, 140);
-        int bayTop = detailY + detailH + 6;
-        int bayRoom = Math.max(40, contentBot - bayTop);
-        int bayEach = Math.max(30, Math.min(52, (bayRoom - 16) / TechCatalog.MAX_LINES));
-        return new int[]{listTop, listBot, bayTop, detailY, rowH, vis, split, detailH, bayEach};
     }
 
     private static String itemZh(String id) {
@@ -1322,13 +1061,9 @@ public class CompanyHallScreen extends Screen {
         RadarAddonNetwork.sendToServer(new GalActionPacket(GalActionPacket.Op.PLAY, "welcome", "", ""));
     }
 
-    private List<TechCatalog.Recipe> factoryRecipes() {
-        if (factoryShowAll) return TechCatalog.recipes();
-        return TechCatalog.recipesForTech(selectedNodeId);
-    }
-
     @Override
     public boolean mouseClicked(double mx, double my, int button) {
+        if(tab==HallTab.FACTORY) return factoryPanel.click(mx,my,button);
         if(tab==HallTab.HALL) {
             if(camera.active()) return true;
             if(button==0) clickAt=net.minecraft.Util.getMillis();
@@ -1355,55 +1090,11 @@ public class CompanyHallScreen extends Screen {
             if(!treeView) return clickStudy(mx,my,contentTop,contentBot);
             return clickTree(mx,my);
         }
-        if (tab == HallTab.FACTORY) {
-            List<TechCatalog.Recipe> recs = factoryRecipes();
-            int[] geo = factoryGeom(contentTop, contentBot);
-            int listTop = geo[0];
-            int listBot = geo[1];
-            int bayTop = geo[2];
-            int rowH = geo[4];
-            int vis = geo[5];
-            int split = geo[6];
-            int bayEach = geo[8];
-            if (hitFactoryQtyBar(mx, my)) {
-                factoryQtyDrag = true;
-                applyFactoryQty(mx);
-                return true;
-            }
-            if (mx >= panelX + 10 && mx < split - 8 && my >= listTop && my < listBot) {
-                for (int i = 0; i < vis && i + factoryScroll < recs.size(); i++) {
-                    int y = listTop + i * rowH;
-                    if (my >= y && my < y + rowH - 3) {
-                        selectedRecipeId = recs.get(i + factoryScroll).id();
-                        return true;
-                    }
-                }
-            }
-            int rightX = split + 2;
-            int rightW = panelX + panelW - 12 - rightX;
-            if (mx >= rightX && mx <= rightX + rightW) {
-                for (int i = 0; i < tech.lines.size(); i++) {
-                    int y = bayTop + 14 + i * bayEach;
-                    if (my >= y && my < y + bayEach - 3) {
-                        TechSnapshot.LineView line = i < tech.lines.size() ? tech.lines.get(i) : null;
-                        if (line != null && line.outputReady > 0) {
-                            RadarAddonNetwork.sendToServer(techAct(TechActionPacket.Op.TAKE, ""));
-                        }
-                        return true;
-                    }
-                }
-            }
-            return false;
-        }
         return false;
     }
 
     @Override
     public boolean mouseDragged(double mx, double my, int button, double dx, double dy) {
-        if (tab == HallTab.FACTORY && factoryQtyDrag && button == 0) {
-            applyFactoryQty(mx);
-            return true;
-        }
         if (tab == HallTab.TECH && treeView && techDrag && button == 0) {
             techPanX += (int) Math.round(mx - techDragMx);
             techPanY += (int) Math.round(my - techDragMy);
@@ -1417,12 +1108,12 @@ public class CompanyHallScreen extends Screen {
     @Override
     public boolean mouseReleased(double mx, double my, int button) {
         techDrag = false;
-        factoryQtyDrag = false;
         return super.mouseReleased(mx, my, button);
     }
 
     @Override
     public boolean mouseScrolled(double mx, double my, double delta) {
+        if(tab==HallTab.FACTORY) return factoryPanel.scroll(mx,my,delta);
         if (tab==HallTab.CONTRACTS) return dossier.scroll(mx,my,delta);
         int contentTop = panelY + 26;
         int contentBot = panelY + panelH - 28;
@@ -1438,15 +1129,6 @@ public class CompanyHallScreen extends Screen {
             } else {
                 applyTechZoom(mx, my, delta);
             }
-            return true;
-        }
-        if (tab == HallTab.FACTORY && mx >= panelX && mx <= panelX + panelW && my >= contentTop && my <= contentBot) {
-            if (hitFactoryQtyBar(mx, my) || factoryQtyDrag) {
-                factoryQty = Mth.clamp(factoryQty + (int) Math.signum(delta), 1, TechCatalog.MAX_FACTORY_BATCH);
-                return true;
-            }
-            factoryScroll -= (int) Math.signum(delta);
-            factoryScroll = Math.max(0, factoryScroll);
             return true;
         }
         return super.mouseScrolled(mx, my, delta);
