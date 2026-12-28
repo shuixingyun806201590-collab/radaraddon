@@ -61,7 +61,7 @@ def main():
     frame = ctx.framebuffer(color_attachments=[ctx.texture((W, H), 4, dtype="f4")])
 
     def draw(target=frame, bolt=False, y=70, sun=1, rain=0, flash=0, mask=None, wind=(41350, 6570),
-             pitch=0., cloud=1., old=0., invalid=False, blend=False, seconds=0.):
+             pitch=0., cloud=1., old=0., invalid=False, blend=False, seconds=0., samples=(1., 1., 1.)):
         target.use()
         target.clear(0, 0, 0, .25 if blend else 0)
         if blend:
@@ -70,7 +70,7 @@ def main():
         else:
             ctx.disable(gl.BLEND)
         for i, depth in enumerate(depths):
-            plane = np.full((H, W), 1., dtype="f4")
+            plane = np.full((H, W), samples[i], dtype="f4")
             if i == mask:
                 plane[:] = np.nan if invalid else .95
             depth.write(plane)
@@ -107,6 +107,13 @@ def main():
             for fork in (False, True):
                 assert not visible(draw(mask=layer, flash=.72, bolt=fork, rain=1, invalid=invalid))
     print("scene, DH, mesh: near and invalid depth suppress both draws")
+    # A terrain zero marks a transfer of ownership, not a foreground object.
+    for fork in (False, True):
+        view = dict(flash=.72, bolt=fork, rain=1., **({} if fork else dict(y=1260, pitch=-35)))
+        assert visible(draw(**view, samples=(1., .9998, 0.)))
+        for blocker in ((0., .9998, 0.), (1., 0., 0.), (1., .95, 0.)):
+            assert not visible(draw(**view, samples=blocker))
+    print("DH handoff: distant owner preserves foreground sky FX, close owners block them")
     for sun in (-1., 0., 1.):
         assert visible(draw(sun=sun, y=5500, cloud=0))
         assert not visible(draw(y=80, cloud=0, sun=sun))

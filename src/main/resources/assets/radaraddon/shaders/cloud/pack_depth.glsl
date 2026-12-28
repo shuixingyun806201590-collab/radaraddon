@@ -6,12 +6,14 @@ uniform vec4 Planes; // native near/far, DH near/far
 uniform vec2 TerrainPlanes;
 uniform float CameraHeight;
 
-float packLimit(sampler2D depthMap, vec2 p, vec2 clipPlanes) {
+float packLimit(sampler2D depthMap, vec2 p, vec2 clipPlanes, bool privateMesh) {
     ivec2 size = textureSize(depthMap, 0);
     if (any(lessThanEqual(size, ivec2(0)))) return 0.0;
     float d = texelFetch(depthMap, clamp(ivec2(p * vec2(size)), ivec2(0), size - 1), 0).r;
     if (!(d >= 0.0 && d <= 1.0)) return 0.0;
-    if (d == 1.0) return 1e8;
+    // DhGroundComposite.prime writes zero to yield this pixel to MC or DH.
+    // Only their own depth determines occlusion there. Zero on MC/DH is near.
+    if (d == 1.0 || (privateMesh && d == 0.0)) return 1e8;
     // A valid depth but missing projection is an occluder, never an empty sky.
     if (!(clipPlanes.x > 0.0 && clipPlanes.y > clipPlanes.x)) return 0.0;
     float limit = clipPlanes.x * clipPlanes.y / mix(clipPlanes.y, clipPlanes.x, d);
@@ -19,9 +21,9 @@ float packLimit(sampler2D depthMap, vec2 p, vec2 clipPlanes) {
 }
 
 float packDepth(vec2 p) {
-    float limit = packLimit(Scene, p, Planes.xy);
-    if (DepthSources.x != 0) limit = min(limit, packLimit(Distant, p, Planes.zw));
-    if (DepthSources.y != 0) limit = min(limit, packLimit(Terrain, p, TerrainPlanes));
+    float limit = packLimit(Scene, p, Planes.xy, false);
+    if (DepthSources.x != 0) limit = min(limit, packLimit(Distant, p, Planes.zw, false));
+    if (DepthSources.y != 0) limit = min(limit, packLimit(Terrain, p, TerrainPlanes, true));
     return limit;
 }
 

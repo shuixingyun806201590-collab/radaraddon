@@ -1016,10 +1016,11 @@ public final class DhGroundMesh {
 		// (r10: the haze by height, analytic in the shader: 6.5 km long at the sea, its density down by e every 1350 blocks up)
 		shader.safeGetUniform("FarPolish").set(polish ? 1f : 0f, (float) level.getSeaLevel(), 1f - dry, solarY);
 		// Volume clouds own the nearby shadow map. Only fill the distance where it fades.
-		boolean volumeShade = atmosphere && com.yourname.radaraddon.dhground.client.cloud.CumulusRenderer.active()
+		boolean cloudShade = art && DhGroundConfig.cloudsEnabled() && DhGroundConfig.meshArtCloudShadows();
+		boolean volumeShade = atmosphere && cloudShade && com.yourname.radaraddon.dhground.client.cloud.CumulusRenderer.active()
 				&& com.yourname.radaraddon.weather.WeatherConfig.cloudGroundShadows();
 		shader.safeGetUniform("FarAtmosphere").set(atmosphere ? 1f : 0f,
-				!atmosphere || !DhGroundConfig.cloudsEnabled() ? 0f : volumeShade ? 2f : 1f);
+				!atmosphere || !cloudShade ? 0f : volumeShade ? 2f : 1f);
 		shader.safeGetUniform("FarHazeH").set((float) hazeH, polish ? 1550f - 170f * dry : 1350f);
 		float altitudeMix = (float) Math.max(0, Math.min(1, (hazeH - 500) / 1500));
 		if (polish) shader.safeGetUniform("FarHaze").set(5300f + 1850f * dry, 1.53f + 0.23f * dry - 0.42f * altitudeMix);
@@ -1029,7 +1030,7 @@ public final class DhGroundMesh {
 		// (cloud shadows, Fable E: 6 blocks a second east, 3.6 south; the place wrapped at the pattern's period, 64 x 3000 blocks;
 		// 6.5% at most with polish. Disabled with volumetric clouds and in full rain.)
 		double drift = (level.getGameTime() + e.getPartialTick()) / 20.0, period = 64 * 3000.0;
-		float shadow = art && DhGroundConfig.cloudsEnabled() && DhGroundConfig.meshArtCloudShadows() && !com.yourname.radaraddon.dhground.client.cloud.CumulusRenderer.active() ? (polish ? 0.065f : surface ? 0.105f : 0.18f) * (1 - level.getRainLevel(e.getPartialTick())) : 0f;
+		float shadow = cloudShade && !com.yourname.radaraddon.dhground.client.cloud.CumulusRenderer.active() ? (polish ? 0.065f : surface ? 0.105f : 0.18f) * (1 - level.getRainLevel(e.getPartialTick())) : 0f;
 		double driftX = cam.x + 6 * drift, driftZ = cam.z + 3.6 * drift;
 		CLOUD_X = (float) ((driftX % period + period) % period);
 		CLOUD_Z = (float) ((driftZ % period + period) % period);
