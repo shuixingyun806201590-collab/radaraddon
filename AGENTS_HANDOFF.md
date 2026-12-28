@@ -4,6 +4,8 @@
 
 ## 活跃任务
 
+- **corps1227 · [四军团实拍](docs/ai/tasks/2026-12-27-corps-photo.md)**　Codex，D:/CodexBuilds/corps1227，integrate-corps-photo-1227@5b184454dfa3（含 e01e96b49ff0，基于 375784f166c9）。原片四张和驻防卡已推登记。199436cd7606 加前景修正的定向副本 TK-017 四组已验，交 1228 主线合入 5b184454dfa3 统一安装，本会话未覆盖。
+
 - **limb1227 · T6**　海猴 integrate-bionic-t6-1227，C:/Users/3k9s/CodexBuilds/limb1227，基于 953bcb618。限仿生军团、徽章、巡逻编制与 S50 联动，已合 dd6f4d82d011、3c2e705ad917 和性能 110 第二轮，交 groundiff 本轮统包。见 [T6](docs/ai/tasks/2026-12-27-bionic-t6.md)。
 
 - **dispatch · [后方日报像素图版](docs/ai/tasks/2026-12-27-rear-daily.md)**　Codex，C:/Users/3k9s/CodexBuilds/nuke1226，integrate-dispatch-20261227 基于 953bcb618b8c。仅 Dispatch 图片、排版、归档图号、印刷脚本与回归。无协议变更，待实测后交统一合线。
