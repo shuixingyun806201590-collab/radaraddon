@@ -29,6 +29,9 @@ public final class AirSupportSortie {
     public final int cost;
     public final long startTick, untilTick;
     public long shipId;
+    UUID logisticsUnit;
+    public boolean gunship() { return driver == 2 && blueprint.startsWith("rseji"); }
+    public Vec3 exit;
     public int state = SPAWNING;
     /** 最近一次呼叫打击的玩家（轮末回报也发给他）。 */
     public UUID lastCaller;

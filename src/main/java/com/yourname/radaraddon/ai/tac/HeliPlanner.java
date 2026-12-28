@@ -28,7 +28,7 @@ public final class HeliPlanner {
 	}
 
 	static final double DEG = Math.PI / 180.0;
-	public static final int KIND_GUN = 0, KIND_AGM = 1, KIND_AA = 2, KIND_RK = 3;
+	public static final int KIND_GUN = 0, KIND_AGM = 1, KIND_AA = 2, KIND_RK = 3, KIND_TV = 4;
 	static final double HARD_AGL = 12, LOOK = 4, FLOOR_CLIMB = 10, V_K = 0.4, V_MAX = 12, BRAKE = 2.5, SLOW_AGL = 30, SLOW_SPEED = 15;
 	static final double EVADE_TTI = 4, FLARE_TTI = 4, FLARE_GAP = 0.5, EVADE_SPEED = 50, EVADE_AGL = 25;
 	static final double MIN_CLEAR = 30, SEP_LEAD = 1.0, SEP_SPEED = 20;
