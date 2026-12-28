@@ -494,7 +494,7 @@ public final class CorePlanner {
             if(!legs[i].reaches(s.toBody(pad)))return false;
             pads[i]=pad;
         }
-        surfN=normal;surfC=plane;surfHead=null;
+        surfN=normal;surfC=plane;surfHead=gripHold=null;
         for(int i=0;i<n;i++){
             anchor[i]=pads[i];nrmA[i]=normal.clone();
             pending[i]=noHold[i]=false;mode[i]=CoreTargets.FOOT_PLANTED;
@@ -1971,6 +1971,9 @@ public final class CorePlanner {
 		double[] hN = null;
 		double hD = 0.0;
 		wallW = 0.0;
+        boolean stationed=s50 && jump==JUMP_NONE && !lying && lgF==null && surfN[1]<.2
+                && travelSpeed()<.01 && Math.abs(wCmd)<.01;
+        if(!stationed)gripHold=null;
 		if (jump == JUMP_NONE && !lying) {
 			double[] fw = s.dirToWorld(dirB);
 			double sg = vCmd < 0 ? -1.0 : 1.0;
@@ -2019,6 +2022,7 @@ public final class CorePlanner {
 				double[] ft = {fw[0] - fn * up[0], fw[1] - fn * up[1], fw[2] - fn * up[2]};
 				double fl = Math.sqrt(ft[0] * ft[0] + ft[1] * ft[1] + ft[2] * ft[2]);
 				vT = fl > 1.0e-6 ? new double[] {ft[0] / fl * vt, ft[1] / fl * vt, ft[2] / fl * vt} : new double[3];
+                if(stationed && lgF==null && up[1]<.2)holdTangent(s,up,vT);
 				// the reach limit (as the stroke limit, for a hull turning round a ledge or moving off its feet across the
 				// walk): no planted foot is left past its reach before its lift
 				double vs = Math.sqrt(dot(vT, vT));
@@ -2099,6 +2103,17 @@ public final class CorePlanner {
 
 	/** LIMB-9: the surface the hull walks on - its normal (world up: the ground, as before) and offset (normal · x on it). */
 	private double[] surfN = CoreForces.UP.clone();
+    private double[] gripHold;
+    private void holdTangent(CoreState s,double[] up,double[] v){
+        int planted=0;
+        for(int i=0;i<n;i++)if(mode[i]==CoreTargets.FOOT_PLANTED && nrmA[i]!=null && dot(nrmA[i],up)>.97)planted++;
+        if(planted<3){gripHold=null;return;}
+        if(gripHold==null)gripHold=s.p.clone();
+        // The normal spring controls stand-off. Correct only slow slip parallel to the contact plane.
+        double offset=dot(gripHold,up)-dot(s.p,up);
+        for(int i=0;i<3;i++)
+            v[i]=Math.max(-.35,Math.min(.35,1.4*(gripHold[i]-s.p[i]-offset*up[i])));
+    }
 	private double surfC;
 	/**
 	 * LIMB-9: the ledge being gone round (null: none) - a floor (normal, offset), a face across it (normal, offset; block
