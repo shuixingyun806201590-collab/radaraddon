@@ -20,7 +20,9 @@ public final class HeliProbe {
     static int age,checks,errors,stage,started;
     static long sortie;
     static net.minecraft.world.entity.Mob target;
-    static volatile boolean open,clicked;
+    static volatile boolean open,clicked,lockShown;
+    static volatile int ui;
+    static final net.minecraft.core.BlockPos radio=new net.minecraft.core.BlockPos(10,155,-8);
     static volatile double ax,az;
     static void say(String s){RadarAddonMod.LOGGER.info("[HeliProbe] t={} stage={} {}",age,stage,s);}
     static void check(boolean ok,String s){checks++;if(!ok)errors++;say((ok?"PASS ":"FAIL ")+s);}
@@ -38,7 +40,12 @@ public final class HeliProbe {
     }
     static void next(){started=age;stage++;}
     @SubscribeEvent public static void tick(TickEvent.ServerTickEvent e){
-        if(stage==99 || e.phase!=TickEvent.Phase.END || System.getProperty("tk017.clientId")==null)return;
+        if(e.phase!=TickEvent.Phase.END || System.getProperty("tk017.clientId")==null)return;
+        if(stage==99){
+            // Keep the non-siege target alive through the driver's delayed screenshot.
+            if(target!=null && target.isAlive())target.tickCount=0;
+            return;
+        }
         var s=e.getServer();
         if(s.getPlayerList().getPlayerCount()!=1)return;
         try{run(s.overworld(),s.getPlayerList().getPlayers().get(0));}
@@ -146,13 +153,21 @@ public final class HeliProbe {
             HeliNet.handle(player,new HeliRequest(HeliRequest.HOLD,new long[]{sortie},0,null,0,0));
             check(p.mission.hold,"hold after real gun release");
             p.mission.standby(p.location());
+            check(l.setBlockAndUpdate(radio,RadarAddonMod.TACTICAL_RADIO.get().defaultBlockState()),"placed tactical radio");
             open=true;next();return;
         }
+        if(stage==6 && ui==1 && p.mission.leg!=null && "前往".equals(p.mission.leg.action())){
+            check(p.mission.focus==null && p.mission.hold && Math.abs(p.mission.leg.point().x-20)<2,"map MOVE coordinates");
+            ui=2;
+        }
+        if(stage==6 && ui==3 && !p.mission.hold){check(true,"F release via screen");ui=4;}
+        if(stage==6 && ui==5 && p.mission.hold){check(true,"H hold via screen");ui=6;}
         if(stage==6 && clicked && p.mission.focus!=null){
             check(p.mission.hold && target.getUUID().equals(p.mission.focus.player),"RTS network right click on infantry");
             next();return;
         }
-        if(stage==7 && age-started>=75){
+        if(stage==7 && age-started>=75 && lockShown){
+            check(lockShown,"client shows focus line and ready status");
             check(p.mission.focus!=null && p.mission.hold,"focused pre-aim survives HUD refresh");
             finish();
         }
