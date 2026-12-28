@@ -31,7 +31,7 @@ final class FrontTank {
     long id, lease;
     GroundTankBuild build;
     GroundCoreBlockEntity core;
-    boolean fielded, lost, drill, patrol;
+    boolean fielded, lost, drill, patrol, roadStart;
     FrontHull parked;
     final FrontService service=new FrontService();
     BlockPos goal,crossing,assembly,flankEnd;

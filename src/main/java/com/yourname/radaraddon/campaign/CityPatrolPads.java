@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.campaign;
 
+import com.yourname.radaraddon.ai.ground.GroundModel;
 import com.yourname.radaraddon.ai.ground.body.GroundBlueprint;
 import com.yourname.radaraddon.ai.ground.body.GroundTankSpawner;
 import com.yourname.radaraddon.vs2.VsPhysics;
@@ -34,6 +35,29 @@ final class CityPatrolPads {
         if (b.is(BlockTags.LEAVES) || b.is(BlockTags.LOGS) || b.hasBlockEntity() || !b.getFluidState().isEmpty()
                 || !b.isFaceSturdy(l,p,net.minecraft.core.Direction.UP)) return null;
         return p;
+    }
+
+    /** A single straight start on a level road. Use the navigator for turns, slopes and obstacles. */
+    static boolean straight(ServerLevel l,long id,Vec3 from,Vec3 end,GroundModel model) {
+        var axis=end.subtract(from).normalize();
+        var right=new Vec3(-axis.z,0,axis.x);
+        var ground=surface(l,from);
+        if (ground==null || Math.abs(ground.getY()+1-from.y)>model.height+1) return false;
+        int width=(int)Math.ceil(model.width/2);
+        int length=(int)Math.ceil(end.distanceTo(from)+model.length/2);
+        if (length>16 || width>4) return false;
+        for (int k=1;k<=length;k++) {
+            var center=from.add(axis.scale(k));
+            for(int x=-width;x<=width;x++) {
+                var pos=column(l,center.add(right.scale(x)));
+                if(pos==null || pos.getY()!=ground.getY()) return false;
+            }
+        }
+        var box=new AABB(from,from.add(axis.scale(length))).inflate(width,model.height,width);
+        long[] hull=new long[1];
+        int count=VsPhysics.loadedShipsIn(l,box,hull,0);
+        return count==1 && hull[0]==id
+                && l.getEntitiesOfClass(LivingEntity.class,box,e->e.isAlive() && !e.isSpectator()).isEmpty();
     }
 
     static BlockPos armor(ServerLevel l, Vec3 at, GroundBlueprint bp) {

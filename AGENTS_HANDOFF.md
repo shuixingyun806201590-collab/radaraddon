@@ -15,7 +15,7 @@
 
 - **dispatch · [后方日报像素图版](docs/ai/tasks/2026-12-27-rear-daily.md)**　3c2e705ad917，42 张档案照与 2 张生成插图，移除图注。TK-017 dispatch44 随机翻 11 期、十版实机通过。已交 groundiff1227 统一部署。
 
-- **groundiff1227 · [地面敌我识别](docs/ai/tasks/2026-12-27-ground-iff.md)**　Codex，D:/CodexBuilds/groundiff1227，海猴 integrate-ground-iff-1227。地面 IFF、战壕机动、殉爆、城市巡逻，合日报、性能110、T6。987fb6c5ef49 复查 700 m 进入与错峰，第二班未到，追加集结及路肩修正后复验。1228 新项目另轮。
+- **groundiff1227 · [地面敌我识别](docs/ai/tasks/2026-12-27-ground-iff.md)**　Codex，D:/CodexBuilds/groundiff1227，海猴 integrate-ground-iff-1227。地面 IFF、战壕机动、殉爆、城市巡逻，合日报、性能110、T6。375784f166c9 实机单城 21/22，已验错峰、读档损伤、补给和易主，追加起步和停滞检测后复验。1228 新项目另轮。
 
 - **guard-50 · [性能111](docs/ai/tasks/2026-12-28-perf111.md)**　integrate-perf109-20261227 接 987fb6c5ef49，续查近景履带和颜色提交、FramePulse。仅自有客户端代码与测试。
 - **guard-50 · [性能110](docs/ai/tasks/2026-12-27-perf110.md)**　8e9ca3da17b6 随 fae87310d7f9 复测，详见三车与运动记录。近景最慢帧及分配仍有差距。交 ground-iff 统包。
