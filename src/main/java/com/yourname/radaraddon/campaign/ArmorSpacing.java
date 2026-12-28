@@ -17,6 +17,12 @@ final class ArmorSpacing {
         return covered ? 5.0 : 50.0;
     }
 
+    // Width projected on the line of fire can grow while a stopped hull
+    // pivots. Start the tangent leg before that sweep consumes the hard gap.
+    static double maneuverRoom(double clearance, boolean covered) {
+        return clearance - gap(covered) - (covered ? 1.5 : 3);
+    }
+
     static double extent(double dx, double dz, double minX, double maxX, double minZ, double maxZ) {
         return Math.max(0, dx * (dx > 0 ? maxX : minX) + dz * (dz > 0 ? maxZ : minZ));
     }

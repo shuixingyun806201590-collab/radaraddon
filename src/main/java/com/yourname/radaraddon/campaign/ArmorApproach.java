@@ -118,7 +118,7 @@ final class ArmorApproach {
             nextProbe = now + 12 + (id & 3);
         }
         double clearance = distance - extent(self, a, dx, dz) - extent(other, b, -dx, -dz);
-        double available = clearance - ArmorSpacing.gap(covered);
+        double available = ArmorSpacing.maneuverRoom(clearance, covered);
         Vec3 v = VsPhysics.linearVelocity(own), w = VsPhysics.linearVelocity(enemy);
         double closing = v.x * dx + v.z * dz;
         double brake = ArmorSpacing.brake(closing, -w.x * dx - w.z * dz, GroundPilots.modelOf(id).brakeDecel);

@@ -10,6 +10,12 @@ public final class ArmorSpacingChecks {
 
     public static void main(String[] args) {
         check(ArmorSpacing.gap(false) == 50 && ArmorSpacing.gap(true) == 5, "clearance");
+        check(ArmorSpacing.maneuverRoom(53,false)==0,"turn reserve on plain");
+        check(ArmorSpacing.maneuverRoom(6.5,true)==0,"turn reserve in town");
+        double room=ArmorSpacing.maneuverRoom(51.42,false); // Before the observed pivot to 49.83.
+        check(ArmorSpacing.mustBrake(room,1.5,.5,false),"brake before sweep");
+        check(ArmorSpacing.forward(room,true,false)<0 && !ArmorSpacing.mustBrake(room,1.5,0,true),
+                "at rest head back outward instead of parking");
         check(!ArmorSpacing.covered(0), "plain");
         for (int i = 0; i < 8; i++) {
             int a = 1 << i;
