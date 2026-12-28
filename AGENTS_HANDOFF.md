@@ -4,6 +4,8 @@
 
 ## 活跃任务
 
+- **rivers · [FarMesh 大陆奇观](docs/ai/tasks/2026-12-28-wondermesh.md)**　feature-wonder-mesh-1228 游戏 d1e3135bf3a4 已推登记，兼容 ee3808f8d9dd。V9 导引 139 处、八族峰顶与 7342 色点、露天和暗河、共边及读回通过。仅预测缓存更新，不改协议和存档。guard-50 接续统一封装，未单独部署。
+
 - **guard-50 · [专服地形诊断](docs/ai/tasks/2026-12-28-mp-sea.md)**　integrate-flow-1228，仅改 TERR-2 拒绝日志，核查专服类加载和蓝图。
 
 - **guard-50 · 火箭 CCIP 与 T 视角**　integrate-flow-1228 沿 3e099d30c289。未发射时按下一挂架预瞄，缺地形用虚线 EST，选中非制导火箭与自由落体弹时机头接管鼠标。12:45:43 已按用户要求覆盖海猴 954c7c7b2c9e / 8F50926F，前后 215/215。旧包 1E42AA68 备于 D:/CodexBuilds/flow1228-test/sight/backup-212d4f67d0f9-1E42AA68/。火箭路径、挂架 24 项、离线落点与 100 轮输入切换通过。原进程 16876 未关，双视角与实际飞行待重启验证。

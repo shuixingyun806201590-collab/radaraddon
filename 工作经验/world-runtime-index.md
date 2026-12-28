@@ -4,6 +4,8 @@
 
 ## 区块、远景与城市生成
 
+- [FarMesh 奇观削顶、柱表着色和岩拱下暗河](lessons/2026-12-28-wondermesh.md)
+
 - [V9 近基岩海床、深水含水层与 FarMesh 同源采样](lessons/2026-12-28-deep-ocean.md)
 
 - [三车履带的缓存写入、冷态峰值与小块纹理等待](lessons/2026-12-27-perf110.md)
