@@ -87,7 +87,7 @@ public final class EoTgpHud {
         status(g, font, L, s, code, now);
         heading(g, font, cx, L.headingY, L.headingHalf, LaserPodClientController.getLookYaw());
         fovSteps(g, L.fovX, L.fovY);
-        bottom(g, font, L, track);
+        bottom(g, font, L, track, ballistic);
         gimbal(g, font, L);
         String fb = LaserPodClientController.getFeedback();
         if (fb != null && !fb.isEmpty()) centered(g, font, fb.replaceAll("§.", ""), cx, L.feedbackY, SYM);
@@ -359,13 +359,14 @@ public final class EoTgpHud {
         }
     }
 
-    private static void bottom(GuiGraphics g, Font font, EoTgpLayout L, Vec3 track) {
+    private static void bottom(GuiGraphics g, Font font, EoTgpLayout L, Vec3 track, boolean ballistic) {
         Vec3 tip = LaserPodClientController.getTipPos();
         double range = track != null && tip != null ? tip.distanceTo(track) : LaserPodClientController.getAimRange();
         List<LaserPodRackEntry> slots = LaserPodClientController.getRackSlots();
         int sel = LaserPodClientController.getSelectedRack();
         String line = EoTgpText.range(range);
-        if (range > 0.5 && range < LaserTargetingPodBlockEntity.MAX_LASE_RANGE + 1) {
+        // A ballistic pipper owns its own solution. Line-of-sight range / nominal speed is not fall time.
+        if (!ballistic && range > 0.5 && range < LaserTargetingPodBlockEntity.MAX_LASE_RANGE + 1) {
             double tof = range / Math.max(1.0, EoWeapons.tofSpeedSelected(slots, sel));
             line += String.format(Locale.ROOT, "   TOF %.1f", tof);
         }
