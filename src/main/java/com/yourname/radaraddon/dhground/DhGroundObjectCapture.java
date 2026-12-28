@@ -238,9 +238,40 @@ public final class DhGroundObjectCapture {
             }
         }
         DhGroundObjectChunk reduced = compress(snapshot, area, palette, tints, revision);
-        if (reduced == null) throw new IllegalArgumentException("Observed object spans exceed bounded snapshot "
+        if (reduced != null) return reduced;
+        // Fallback 1: normalize buried opaque strata on chunk boundary columns (x=0/15, z=0/15) whose in-chunk neighbors are opaque.
+        for (int x = 0; x < 16; x++) for (int z = 0; z < 16; z++) {
+            if (x > 0 && x < 15 && z > 0 && z < 15) continue;
+            checkInterrupted();
+            int base = (x * 16 + z) * height;
+            for (int y = 1; y < height - 1; y++) {
+                int at = base + y;
+                if ((cells[at] >>> 24) == DhGroundObjectChunk.SOLID && opaque[at]
+                        && opaque[at - 1] && opaque[at + 1]
+                        && (x == 0 || opaque[at - height * 16]) && (x == 15 || opaque[at + height * 16])
+                        && (z == 0 || opaque[at - height]) && (z == 15 || opaque[at + height])) {
+                    cells[at] = (DhGroundObjectChunk.SOLID << 24) | 0x777777;
+                    materialIds[at] = 0; sideLight[at] = 0;
+                }
+            }
+        }
+        DhGroundObjectChunk boundaryReduced = compress(snapshot, area, palette, tints, revision);
+        if (boundaryReduced != null) return boundaryReduced;
+        // Fallback 2: coalesce vertical side-light gradients on identical adjacent blocks while preserving real light values.
+        for (int column = 0; column < DhGroundObjectChunk.COLUMNS; column++) {
+            checkInterrupted();
+            int base = column * height;
+            for (int y = 1; y < height; y++) {
+                int at = base + y;
+                if (cells[at] != 0 && cells[at] == cells[at - 1] && materialIds[at] == materialIds[at - 1]) {
+                    sideLight[at] = sideLight[at - 1];
+                }
+            }
+        }
+        DhGroundObjectChunk lightReduced = compress(snapshot, area, palette, tints, revision);
+        if (lightReduced == null) throw new IllegalArgumentException("Observed object spans exceed bounded snapshot "
                 + spanDemand(cells, materialIds, sideLight, height));
-        return reduced;
+        return lightReduced;
     }
 
     private static String spanDemand(int[] cells, short[] materials, int[] lights, int height) {

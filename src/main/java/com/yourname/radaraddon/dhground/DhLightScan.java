@@ -39,18 +39,19 @@ public final class DhLightScan {
             return;
         }
         BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
-        Predicate<BlockState> emits = state -> state.getLightEmission(chunk, BlockPos.ZERO) != 0;
+        Predicate<BlockState> emits = state -> state != null && state.getLightEmission(chunk, BlockPos.ZERO) != 0;
         int x0 = chunk.getPos().getMinBlockX(), z0 = chunk.getPos().getMinBlockZ();
         Class<?> last = null;
         boolean standard = false;
         for (int section = chunk.getMinSection(); section < chunk.getMaxSection(); section++) {
             var blocks = chunk.getSection(chunk.getSectionIndexFromSectionY(section));
-            if (!blocks.maybeHas(emits)) continue;
+            if (blocks == null || !blocks.maybeHas(emits)) continue;
             // Same palette prefilter, Y/Z/X order and mutable consumer cursor as
             // Forge ChunkAccess.findBlocks. A custom getter can retain its input,
             // so it still receives a distinct immutable world position.
             for (int y = 0; y < 16; y++) for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
                 BlockState state = blocks.getBlockState(x, y, z);
+                if (state == null) continue;
                 Class<?> type = state.getBlock().getClass();
                 if (type != last) {
                     last = type;

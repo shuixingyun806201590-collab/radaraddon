@@ -43,9 +43,10 @@ public final class DhGroundMemoryGuard {
             } else tightSamples = 0;
             // Six half-second samples outlast the two-second hold from one slow frame.
             boolean saturated = tightSamples >= (constrained ? 3 : 6);
+            boolean heapHigh = ceiling > 0 && used >= ceiling * .93
+                    && (afterGc < 0 || afterGc >= ceiling * .85 || slow);
             int demand = low(phys, 1024) || low(available, 2048) || saturated ? 2
-                    : low(phys, 2048) || low(available, 5120)
-                    || (ceiling > 0 && used >= ceiling * .93) ? 1 : 0;
+                    : low(phys, 2048) || low(available, 5120) || heapHigh ? 1 : 0;
             if (demand >= state || low(phys, state == 2 ? 1536 : 2560)
                     || low(available, state == 2 ? 3072 : 6144)) {
                 state = Math.max(demand, state);
@@ -100,7 +101,7 @@ public final class DhGroundMemoryGuard {
                 physical = commit = -1;
             }
         }
-        long afterGc = max > 0 && heap > max * .97 ? zHeapAfterGc() : -1;
+        long afterGc = max > 0 && heap >= max * .93 ? zHeapAfterGc() : -1;
         return publish(now, physical, commit, heap, max, afterGc);
     }
 
