@@ -1,10 +1,9 @@
 package com.yourname.radaraddon.dhground;
 
-import java.io.ByteArrayInputStream;
-import java.io.DataInputStream;
-import java.io.IOException;
+import java.nio.BufferUnderflowException;
 import java.nio.ByteBuffer;
 import java.nio.charset.CharacterCodingException;
+import java.nio.charset.CharsetDecoder;
 import java.nio.charset.CodingErrorAction;
 import java.nio.charset.StandardCharsets;
 
@@ -42,51 +41,59 @@ public final class DhGroundObjectCodec {
     }
 
     public static DhGroundObjectChunk decode(byte[] bytes) {
-        if (bytes.length < HEADER_BYTES || bytes.length > MAX_BYTES) throw new IllegalArgumentException("Observed chunk payload length");
+        return decodeBody(ByteBuffer.wrap(bytes));
+    }
+
+    /** Consume only this bounded view, synchronously. No reference to the source survives decode. */
+    static DhGroundObjectChunk decodeBody(ByteBuffer in) {
+        int length = in.remaining();
+        if (length < HEADER_BYTES || length > MAX_BYTES) throw new IllegalArgumentException("Observed chunk payload length");
+        int end = in.limit();
+        in.order(java.nio.ByteOrder.BIG_ENDIAN);
         try {
-            DataInputStream in = new DataInputStream(new ByteArrayInputStream(bytes));
-            if (in.readInt() != MAGIC || in.readUnsignedByte() != VERSION)
+            if (in.getInt() != MAGIC || Byte.toUnsignedInt(in.get()) != VERSION)
                 throw new IllegalArgumentException("Unsupported object data format");
-            int cx = in.readInt(), cz = in.readInt(), min = in.readShort(), max = in.readShort();
-            long revision = in.readLong(); int count = in.readUnsignedShort();
-            int paletteCount = in.readUnsignedShort();
+            int cx = in.getInt(), cz = in.getInt(), min = in.getShort(), max = in.getShort();
+            long revision = in.getLong(); int count = Short.toUnsignedInt(in.getShort());
+            int paletteCount = Short.toUnsignedInt(in.getShort());
             if (count > DhGroundObjectChunk.MAX_SPANS || paletteCount > DhGroundObjectChunk.MAX_MATERIALS
-                    || (count != 0 && paletteCount == 0) || bytes.length < HEADER_BYTES + count * SPAN_BYTES + paletteCount * 3)
+                    || (count != 0 && paletteCount == 0) || length < HEADER_BYTES + count * SPAN_BYTES + paletteCount * 3)
                 throw new IllegalArgumentException("Observed chunk span count/length");
             int[] offsets = new int[DhGroundObjectChunk.COLUMNS + 1];
             for (int c = 0; c < DhGroundObjectChunk.COLUMNS; c++) {
-                int n = in.readUnsignedByte();
+                int n = Byte.toUnsignedInt(in.get());
                 if (n > DhGroundObjectChunk.MAX_COLUMN_SPANS || offsets[c] + n > count)
                     throw new IllegalArgumentException("Observed chunk column count");
                 offsets[c + 1] = offsets[c] + n;
             }
             if (offsets[DhGroundObjectChunk.COLUMNS] != count) throw new IllegalArgumentException("Observed chunk column sum");
             String[] palette = new String[paletteCount]; byte[] tints = new byte[paletteCount];
+            CharsetDecoder utf8 = StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT);
             for (int p = 0; p < paletteCount; p++) {
-                tints[p] = in.readByte(); int size = in.readUnsignedShort();
-                if (size > DhGroundObjectChunk.MAX_MATERIAL_BYTES || size > in.available() - count * SPAN_BYTES)
+                tints[p] = in.get(); int size = Short.toUnsignedInt(in.getShort());
+                if (size > DhGroundObjectChunk.MAX_MATERIAL_BYTES || size > in.remaining() - count * SPAN_BYTES)
                     throw new IllegalArgumentException("Object palette string exceeds body");
-                byte[] utf8 = in.readNBytes(size);
-                if (utf8.length != size) throw new IllegalArgumentException("Truncated object palette string");
-                palette[p] = decodeUtf8(utf8);
+                // Bound each strict decode to this name, without copying its bytes.
+                in.limit(in.position() + size);
+                palette[p] = utf8.decode(in).toString();
+                in.limit(end);
             }
-            if (in.available() != count * SPAN_BYTES) throw new IllegalArgumentException("Object payload length mismatch");
+            if (in.remaining() != count * SPAN_BYTES) throw new IllegalArgumentException("Object payload length mismatch");
             short[] bottom = new short[count], top = new short[count]; int[] rgb = new int[count]; byte[] kind = new byte[count];
             short[] ids = new short[count]; byte[] lights = new byte[count * DhGroundObjectChunk.FACE_COUNT];
             for (int i = 0; i < count; i++) {
-                bottom[i] = in.readShort(); top[i] = in.readShort();
-                rgb[i] = (in.readUnsignedByte() << 16) | (in.readUnsignedByte() << 8) | in.readUnsignedByte(); kind[i] = in.readByte();
-                ids[i] = in.readShort();
-                for (int face = 0; face < DhGroundObjectChunk.FACE_COUNT; face++) lights[i * DhGroundObjectChunk.FACE_COUNT + face] = in.readByte();
+                bottom[i] = in.getShort(); top[i] = in.getShort();
+                int packed = in.getInt();
+                rgb[i] = packed >>> 8; kind[i] = (byte) packed;
+                ids[i] = in.getShort();
+                in.get(lights, i * DhGroundObjectChunk.FACE_COUNT, DhGroundObjectChunk.FACE_COUNT);
             }
-            return new DhGroundObjectChunk(cx, cz, min, max, revision, offsets, bottom, top, rgb, kind, palette, tints, ids, lights);
-        } catch (IOException e) { throw new IllegalArgumentException("Truncated observed chunk", e); }
-    }
-
-    private static String decodeUtf8(byte[] bytes) {
-        try {
-            return StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)
-                    .onUnmappableCharacter(CodingErrorAction.REPORT).decode(ByteBuffer.wrap(bytes)).toString();
-        } catch (CharacterCodingException e) { throw new IllegalArgumentException("Invalid material UTF-8", e); }
+            return DhGroundObjectChunk.fromDecoded(cx, cz, min, max, revision, offsets, bottom, top, rgb, kind, palette, tints, ids, lights);
+        } catch (BufferUnderflowException e) {
+            throw new IllegalArgumentException("Truncated observed chunk", e);
+        } catch (CharacterCodingException e) {
+            throw new IllegalArgumentException("Invalid material UTF-8", e);
+        }
     }
 }

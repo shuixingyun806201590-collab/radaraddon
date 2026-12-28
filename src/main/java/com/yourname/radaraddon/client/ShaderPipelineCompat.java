@@ -3,9 +3,18 @@ package com.yourname.radaraddon.client;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
+import java.util.Objects;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.ModList;
+import net.minecraftforge.fml.common.Mod;
 import org.lwjgl.opengl.GL11;
 import org.lwjgl.opengl.GL20;
 import org.lwjgl.opengl.GL30;
@@ -22,6 +31,7 @@ import org.lwjgl.opengl.GL30;
  * 范本：{@link ParticleWaterDepth}。离屏抓帧只许写 {@code getMainRenderTarget()}。
  * 独立顶层类，禁止内部类型。
  */
+@Mod.EventBusSubscriber(modid = "radaraddon", value = Dist.CLIENT)
 public final class ShaderPipelineCompat {
 
 	private static final int STACK_STRIDE = 7;
@@ -29,66 +39,104 @@ public final class ShaderPipelineCompat {
 	private static final int[] VIEWPORT = new int[4];
 	private static int pipeSp;
 
-	private static boolean irisKnown;
+	private static volatile boolean irisKnown;
 	private static boolean irisLoaded;
-	private static boolean apiKnown;
-	private static Object irisApi;
-	private static java.lang.reflect.Method isPackInUse;
-	private static java.lang.reflect.Method isShadowPass;
+	private static volatile boolean apiKnown;
+	private static MethodHandle isPackInUse;
+	private static MethodHandle isShadowPass;
 	private static boolean packNameKnown;
-	private static java.lang.reflect.Method packName;
-	private static long emissiveChecked;
+	private static MethodHandle packName;
+	private static String emissiveName;
 	private static boolean emissive;
 	private static boolean packNameLogged;
+
+	// One lazy sample per render thread frame. No world, pack or pipeline objects are retained.
+	private static final int UNSAMPLED = -2, UNKNOWN = -1, OFF = 0, ON = 1;
+	private static volatile Thread frameThread;
+	private static int framePack = UNSAMPLED;
+	private static int frameEmissive = UNSAMPLED;
 
 	private ShaderPipelineCompat() {}
 
 	public static boolean irisLoaded() {
 		if (irisKnown) return irisLoaded;
-		irisKnown = true;
 		try {
-			irisLoaded = ModList.get().isLoaded("oculus") || ModList.get().isLoaded("iris");
+			ModList mods = ModList.get();
+			if (mods == null) return false;
+			irisLoaded = mods.isLoaded("oculus") || mods.isLoaded("iris");
+			irisKnown = true;
 		} catch (Throwable t) {
-			irisLoaded = false;
+			return false;
 		}
 		return irisLoaded;
 	}
 
+	/** Forge brackets menu and paused rendering too. Outside a frame always query the live API. */
+	@SubscribeEvent(priority = EventPriority.HIGHEST)
+	public static void renderTick(TickEvent.RenderTickEvent event) {
+		framePack = UNSAMPLED;
+		frameEmissive = UNSAMPLED;
+		frameThread = event.phase == TickEvent.Phase.START ? Thread.currentThread() : null;
+	}
+
 	/** 光影包真正开着（装了 Oculus 但没选包时为 false）。 */
 	public static boolean packInUse() {
-		if (!irisLoaded()) return false;
+		return packState() != OFF;
+	}
+
+	/** Far mesh requires a positive API result. GL restoration assumes shaders if detection fails. */
+	public static boolean confirmedPackInUse() {
+		return packState() == ON;
+	}
+
+	private static int packState() {
+		if (Thread.currentThread() != frameThread) return queryPack();
+		if (framePack == UNSAMPLED) framePack = queryPack();
+		return framePack;
+	}
+
+	private static int queryPack() {
+		if (!irisLoaded()) return OFF;
+		if (!apiKnown) resolveApi();
+		if (isPackInUse == null) return UNKNOWN;
 		try {
-			Object api = irisApi();
-			if (api == null || isPackInUse == null) return true;
-			Object v = isPackInUse.invoke(api, (Object[]) null);
-			return v instanceof Boolean b && b;
+			return (boolean) isPackInUse.invokeExact() ? ON : OFF;
 		} catch (Throwable t) {
-			return true;
+			return UNKNOWN;
 		}
 	}
 
 	/** Oculus may render the world again for its shadow map. Camera-space effects do not belong there. */
 	public static boolean shadowPass() {
 		if (!irisLoaded()) return false;
-		Object api = irisApi();
-		if (api == null || isShadowPass == null) return false;
+		if (!apiKnown) resolveApi();
+		if (isShadowPass == null) return false;
 		try {
-			return Boolean.TRUE.equals(isShadowPass.invoke(api, (Object[]) null));
-		} catch (ReflectiveOperationException e) {
+			// This can change multiple times within one frame.
+			return (boolean) isShadowPass.invokeExact();
+		} catch (Throwable e) {
 			return false;
 		}
 	}
 
 	/**
 	 * 当前光影包的不受光程序和色调映射是 {@link PackEmissive} 反推过的那一种（BSL）。
-	 * 其他光影包返回 false，自发光内容继续走受光通道。每秒重查一次，换包后跟上。
+	 * 其他光影包返回 false，自发光内容继续走受光通道。每帧首次使用时重查，换包后跟上。
 	 */
 	public static boolean emissivePack() {
 		if (!packInUse()) return false;
-		long now = System.nanoTime();
-		if (emissiveChecked != 0L && now - emissiveChecked < 1_000_000_000L) return emissive;
-		emissiveChecked = now == 0L ? 1L : now;
-		emissive = PackEmissive.supports(currentPackName());
+		if (Thread.currentThread() != frameThread) return queryEmissive();
+		if (frameEmissive == UNSAMPLED) frameEmissive = queryEmissive() ? ON : OFF;
+		return frameEmissive == ON;
+	}
+
+	private static synchronized boolean queryEmissive() {
+		String name = currentPackName();
+		// Keep just the last name; only case-fold it when it changes.
+		if (!Objects.equals(name, emissiveName)) {
+			emissiveName = name;
+			emissive = PackEmissive.supports(name);
+		}
 		return emissive;
 	}
 
@@ -96,15 +144,15 @@ public final class ShaderPipelineCompat {
 		try {
 			if (!packNameKnown) {
 				packNameKnown = true;
-				packName = Class.forName("net.irisshaders.iris.Iris").getMethod("getCurrentPackName");
+				Class<?> iris = Class.forName("net.irisshaders.iris.Iris", false, ShaderPipelineCompat.class.getClassLoader());
+				packName = MethodHandles.publicLookup().findStatic(iris, "getCurrentPackName", MethodType.methodType(String.class));
 			}
-			return packName == null ? null : (String) packName.invoke(null);
-		} catch (ReflectiveOperationException | LinkageError e) {
-			if (packName != null || !packNameLogged) {
+			return packName == null ? null : (String) packName.invokeExact();
+		} catch (Throwable e) {
+			if (!packNameLogged) {
 				packNameLogged = true;
 				com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[Shaders] Cannot read the shader pack name; self-lit marks stay on the lit route", e);
 			}
-			packName = null;
 			return null;
 		}
 	}
@@ -247,23 +295,27 @@ public final class ShaderPipelineCompat {
 		} catch (Throwable ignored) {}
 	}
 
-	private static Object irisApi() {
-		if (apiKnown) return irisApi;
-		apiKnown = true;
+	private static synchronized void resolveApi() {
+		if (apiKnown) return;
 		try {
-			Class<?> cls = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
-			irisApi = cls.getMethod("getInstance").invoke(null);
-			isPackInUse = cls.getMethod("isShaderPackInUse");
-			try {
-				isShadowPass = cls.getMethod("isRenderingShadowPass");
-			} catch (NoSuchMethodException ignored) {
-				// Older APIs still provide pack detection.
-			}
-		} catch (Throwable t) {
-			irisApi = null;
-			isPackInUse = null;
+			bindApi(Class.forName("net.irisshaders.iris.api.v0.IrisApi", false, ShaderPipelineCompat.class.getClassLoader()));
+		} catch (ReflectiveOperationException | LinkageError | SecurityException unavailable) {
+			// Installed but incompatible. Callers keep their original, distinct fallbacks.
 		}
-		return irisApi;
+		apiKnown = true;
+	}
+
+	private static void bindApi(Class<?> api) throws ReflectiveOperationException {
+		MethodHandles.Lookup lookup = MethodHandles.publicLookup();
+		MethodHandle instance = lookup.findStatic(api, "getInstance", MethodType.methodType(api));
+		MethodType flag = MethodType.methodType(boolean.class);
+		// Compose () -> boolean once. The accessor still follows the live singleton after reload.
+		isPackInUse = MethodHandles.filterReturnValue(instance, lookup.findVirtual(api, "isShaderPackInUse", flag));
+		try {
+			isShadowPass = MethodHandles.filterReturnValue(instance, lookup.findVirtual(api, "isRenderingShadowPass", flag));
+		} catch (NoSuchMethodException | IllegalAccessException ignored) {
+			// Older APIs still provide pack detection.
+		}
 	}
 
 	/** 仅调试 / 抓帧备份用：当前 DRAW FBO。 */
