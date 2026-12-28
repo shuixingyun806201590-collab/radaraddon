@@ -13,7 +13,7 @@ BASE = ROOT / "src/main/java" / MOD.replace(".", "/")
 PRODUCTION = ["client/eo/" + c for c in (
     "FlightPhotoPick", "FlightPhotoPickCone", "FlightPhotoRecognition", "FlightPhotoTvLayout",
     "RackSeekerProjection"
-)] + ["eo/OpticalTargetRef", "eo/OpticalTargetKind", "eo/OpticalTuning", "radar/EoHeadAimRules"]
+)] + ["eo/OpticalTargetRef", "eo/OpticalTargetKind", "eo/OpticalTuning", "radar/EoHeadAimRules", "guidance/FarOptics"]
 
 
 def classpath():
@@ -39,6 +39,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import com.yourname.radaraddon.client.eo.*;
 import com.yourname.radaraddon.vs2.*;
 import com.yourname.radaraddon.client.worldmap.WorldMapSaClient;
+import com.yourname.radaraddon.farshell.FarTargets;
 import java.util.*;
 """
 
@@ -54,7 +55,7 @@ public class Minecraft {
     public Minecraft font=this;
     public int lineHeight=9;
     public int width(String s){return 6*s.length();}
-    public static class Level {
+    public static class Level extends net.minecraft.world.level.Level {
         public List<Entity> bodies=new ArrayList<>();
         public Iterable<Entity> entitiesForRendering(){return bodies;}
         public Entity getEntity(int id){for(Entity e:bodies)if(e.getId()==id)return e;return null;}
@@ -63,6 +64,16 @@ public class Minecraft {
         public Level dimension(){return this;}
         public net.minecraft.resources.ResourceLocation location(){return new net.minecraft.resources.ResourceLocation("test","sky");}
     }
+}""",
+    "net.minecraft.world.level.Level": "public class Level {}",
+    "@.farshell.FarTargets": """
+public class FarTargets {
+    public static Vec3 target,stop;
+    public static long pick(net.minecraft.world.level.Level l,Vec3 start,Vec3 end){
+        stop=end;
+        return target!=null && start.distanceToSqr(target)<=start.distanceToSqr(end) ? 92L : 0L;
+    }
+    public static Vec3 position(net.minecraft.world.level.Level l,long id){assert id==92L;return target;}
 }""",
     "net.minecraft.world.entity.Entity": """
 public class Entity {
@@ -198,7 +209,15 @@ public class RecognitionCheck {
         e.uuid=UUID.randomUUID();tick(1);assert draw().isEmpty();
         e.ally=true;tick(5);assert draw().isEmpty();
         mc.level=null;tick(1);assert FlightPhotoPick.imageHints==null;
-        System.out.println("PASS image range, independent 5 km cue, IFF, occlusion, memory, 16 boxes, budget, UI, teardown");
+        mc.level=new Minecraft.Level();
+        FarTargets.target=new Vec3(0,0,-4500);
+        var far=FlightPhotoPick.pick(mc,Vec3.ZERO,new Vec3(0,0,-1),1,10);
+        assert far!=null && far.area() && far.point().equals(FarTargets.target);
+        WorldShipRayClip.wall=AABB.ofSize(new Vec3(0,0,-250),10,10,5);
+        var blocked=FlightPhotoPick.pick(mc,Vec3.ZERO,new Vec3(0,0,-1),1,10);
+        assert blocked!=null && blocked.area() && blocked.point().equals(FarTargets.stop) && FarTargets.stop.z>-250;
+        WorldShipRayClip.wall=null; FarTargets.target=null;
+        System.out.println("PASS image range, independent 5 km cue, IFF, occlusion, memory, 16 boxes, budget, UI, teardown, 10x far and blocked cues");
     }
 }"""
 }

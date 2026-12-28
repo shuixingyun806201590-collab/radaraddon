@@ -158,6 +158,9 @@ public final class FeedCaptureEyeFix {
 
     public static void sanitizeIfNeeded(Minecraft mc) {
         if (mc == null || mc.player == null || mc.gameRenderer == null) return;
+        // The common uncaptured frame needs no feed class initialisation or eye inspection.
+        boolean designatorGui = mc.screen instanceof com.yourname.radaraddon.client.screen.CoordinateDesignatorScreen;
+        if (!designatorGui && sanitizeFrames <= 0) return;
         if (mc.getCameraEntity() != mc.player) return;
         if (DesignatorFeedCapture.isCapturing()
                 || MissileChaseFeedCapture.isCapturing()
@@ -169,7 +172,6 @@ public final class FeedCaptureEyeFix {
             return;
         }
 
-        boolean designatorGui = mc.screen instanceof com.yourname.radaraddon.client.screen.CoordinateDesignatorScreen;
         if (sanitizeFrames > 0) sanitizeFrames--;
         // 只钉抓帧还原窗口 / 指示器 GUI。勿用「低于站立眼高 92%」——潜行 1.01、游泳 0.40、VS 水里会每帧钉回 1.62。
         if (!designatorGui && sanitizeFrames <= 0) return;

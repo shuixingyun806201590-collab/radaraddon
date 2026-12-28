@@ -242,10 +242,16 @@ public final class FlightPhotoOptics {
                 ? ground : null;
     }
     private static void stabilize(Minecraft mc) {
-        var entry = FlightPhotoView.highPower() ? FlightPhotoWeapons.selected() : null;
+        if (!FlightPhotoView.highPower()) {
+            ground = null;
+            groundRack = null;
+            rest = 0;
+            return;
+        }
+        var entry = FlightPhotoWeapons.selected();
         BlockPos rack = entry == null ? null : entry.rackPos();
         Vec3 eye = CraftClient.photoPosition();
-        if (!FlightPhotoView.highPower() || FlightPhotoView.blend() < .98 || CraftClient.photoSlewing()
+        if (FlightPhotoView.blend() < .98 || CraftClient.photoSlewing()
                 || track.locked() || track.pending() || mc.level == null || mc.player == null || eye == null
                 || !java.util.Objects.equals(groundRack, rack)) {
             ground = null;

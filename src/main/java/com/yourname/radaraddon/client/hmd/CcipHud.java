@@ -119,10 +119,12 @@ public final class CcipHud {
     public static void optical(GuiGraphics g, Minecraft mc, LaserPodRackEntry rack, Vec3 target) {
         BlockPos station = HeadTrackRenderer.activeFcrPos != null ? HeadTrackRenderer.activeFcrPos
                 : HeadTrackRenderer.activeRadarPos;
-        if (station == null) station = EoClientSession.position();
+        if (station == null || LaserPodClientController.isActive() && !LaserPodClientController.isRackView()
+                && EoClientSession.ready()) station = EoClientSession.position();
         boolean loaded = rack != null && rack.loaded() && rack.rackPos() != null;
         boolean bomb = loaded && NordenRackGeometry.freeFall(rack.kind());
-        watch(station, bomb ? rack.rackPos() : null);
+        boolean rocket = loaded && com.yourname.radaraddon.LaserPodRackScan.isRocketKind(rack.kind());
+        watch(station, bomb || rocket ? rack.rackPos() : null);
         if (bomb) {
             int w = g.guiWidth(), h = g.guiHeight();
             if (sol == null || System.nanoTime() - solNs > STALE_NS || (sol.flags & NordenCcipPacket.UNSUPPORTED) != 0) {
@@ -130,8 +132,10 @@ public final class CcipHud {
                 return;
             }
             paint(g, mc.font, mc, w/2, h/2, w, h, 1, target, true);
-        } else if (loaded && com.yourname.radaraddon.LaserPodRackScan.isRocketKind(rack.kind())) {
-            RocketSight.draw(g, mc, rack);
+        } else if (rocket) {
+            boolean current = sol != null && System.nanoTime() - solNs <= STALE_NS
+                    && (sol.flags & NordenCcipPacket.UNSUPPORTED) == 0;
+            RocketSight.draw(g, mc, rack, current, current ? impactNow() : null);
         }
     }
 

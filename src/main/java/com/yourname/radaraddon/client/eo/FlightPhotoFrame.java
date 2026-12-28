@@ -89,9 +89,12 @@ public final class FlightPhotoFrame {
         LaserPodRackEntry rack = FlightPhotoWeapons.display();
         String store = "NO WPN";
         if (rack != null) {
-            String ammo = " " + FlightPhotoWeapons.ammoText(rack) + (rack.loaded() ? " RDY" : " EMPTY");
-            int space = mx - l - 10 - font.width(ammo);
-            store = font.plainSubstrByWidth(AirbornePylonSnap.hudTag(rack.kind()), space) + ammo;
+            String ammo = " " + FlightPhotoWeapons.ammoText(rack);
+            int space = Math.max(0, mx - l - 10 - font.width(ammo));
+            String name = font.plainSubstrByWidth(AirbornePylonSnap.hudTag(rack.kind()), space);
+            var status = EoClientSession.observationFresh() ? EoClientSession.state() : null;
+            String readiness = !rack.loaded() ? " EMPTY" : status == null ? "" : status.fireReady ? " RDY" : " WAIT";
+            store = name + ammo + (font.width(name) + font.width(readiness) <= space ? readiness : "");
             // A U below the frame denotes a selected station. Never imply a rack on an empty airframe.
             EoTgpHud.vLine(g, cx - 6, b + 5, b + 10, ink);
             EoTgpHud.vLine(g, cx + 6, b + 5, b + 10, ink);

@@ -380,7 +380,10 @@ public final class EoTgpHud {
         }
         EoStatePacket s = EoClientSession.state();
         String state = s == null || s.weaponState == null ? "" : s.weaponState;
-        centered(g, font, weapon + (state.isEmpty() ? "" : "   " + state), L.cx, L.weaponY, SYM_DIM);
+        String ready = s == null || !EoClientSession.observationFresh() || "NO WPN".equals(weapon)
+                ? "" : s.fireReady ? "  RDY" : "  WAIT";
+        String line2 = weapon + ready + (state.isEmpty() ? "" : "   " + state);
+        centered(g, font, font.plainSubstrByWidth(line2, Math.max(20,L.w-16)), L.cx, L.weaponY, SYM_DIM);
     }
 
     /** Line-of-sight position inside the pod's field of regard; amber near a mechanical limit. */
