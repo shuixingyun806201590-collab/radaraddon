@@ -47,7 +47,13 @@ public final class FactoryPanel {
         state=tag;
         if(!msg.isBlank()) { message=msg; until=Util.getMillis()+3600; }
     }
-    public boolean click(double x,double y,int b) { return ui.click(x,y,b); }
+    public boolean click(double x,double y,int b) {
+        if(b==0 && rows.size()>10 && ui.x(x)>=215 && ui.x(x)<225 && ui.y(y)>=80 && ui.y(y)<328) {
+            offset=Mth.clamp((int)Math.round((ui.y(y)-80)/248*rows.size())-5,0,rows.size()-10);
+            return true;
+        }
+        return ui.click(x,y,b);
+    }
     public boolean scroll(double x,double y,double delta) {
         int step=(int)Math.signum(delta);
         if(ui.x(x)<225) offset=Mth.clamp(offset-step*3,0,Math.max(0,rows.size()-10));
@@ -74,7 +80,7 @@ public final class FactoryPanel {
                 tab=k; choose(""); offset=0; last=null;
             });
         }
-        ui.label(12,64,86,"图纸  /  "+rows.size(),MUTED);
+        ui.label(12,64,86,rows.size()>10?(offset+1)+"–"+(offset+10)+" / "+rows.size():"图纸  /  "+rows.size(),MUTED);
         ui.button(103,60,70,16,unlocked?"仅已解锁":"含未解锁",MINT,unlocked,()->{unlocked=!unlocked;offset=0;last=null;});
         ui.button(177,60,20,16,"‹",MINT,false,()->page(-10));
         ui.button(199,60,20,16,"›",MINT,false,()->page(10));
@@ -96,8 +102,8 @@ public final class FactoryPanel {
         }
         if(rows.size()>10) {
             int len=Math.max(9,2480/rows.size());
-            ui.fill(218,80,2,248,LINE);
-            ui.fill(218,80+(248-len)*offset/(rows.size()-10),2,len,MINT);
+            ui.fill(217,80,4,248,ui.over(215,80,10,248)?MUTED:LINE);
+            ui.fill(217,80+(248-len)*offset/(rows.size()-10),4,len,MINT);
         }
     }
     private CompoundTag base() {
@@ -146,7 +152,7 @@ public final class FactoryPanel {
         var dest=base();
         boolean strategic=tab==2 || tab==0&&!target.isEmpty();
         boolean valid=!strategic || dest.getBoolean("ready") && (!dest.getBoolean("sea") || tab!=2 || HeavyRecipes.carrierEligible(r.id));
-        boolean enabled=enough && r.unlocked && valid && (strategic || !auto || !port.isEmpty());
+        boolean enabled=!state.isEmpty() && enough && r.unlocked && valid && (strategic || !auto || !port.isEmpty());
         String id=r.id;
         String receiver=strategic?target:"";
         ui.button(482,107,100,17,enabled?"开工  ▶":!r.unlocked?"待解锁":!enough?"缺料":!valid?"需合格基地":"未绑定",MINT,enabled,
@@ -196,11 +202,17 @@ public final class FactoryPanel {
             if(out<=0) ui.label(520,y+5,66,((ticks+19)/20)+" 秒",hue);
             else {
                 boolean credit=j.getBoolean("base");
-                ui.button(515,y+1,71,17,credit?"重试入账":"取货 ×"+out,GOLD,false,
-                        ()->FactoryNetwork.request(TAKE,hall,"",credit?target:"",slot,false));
+                ui.button(515,y+1,71,17,credit?"重试原址":"取货 ×"+out,GOLD,false,
+                        ()->FactoryNetwork.request(TAKE,hall,"","",slot,false));
+                String to=target;
+                boolean redirect=credit && !to.isEmpty() && !to.equals(j.getString("destination"));
+                if(redirect) ui.button(413,y+1,95,17,"改送所选基地",BLUE,false,
+                        ()->FactoryNetwork.request(TAKE,hall,"",to,slot,false));
                 if(ui.over(227,y,364,19)) {
                     ui.fill(234,164,351,14,CARD);
-                    ui.label(236,166,346,credit?j.getString("hold")+"  /  可改选基地":j.getBoolean("auto")?"出货口未收完，可手动取货":"领取到背包",GOLD);
+                    String hint=credit?j.getString("hold")+"  /  可改选基地":j.getBoolean("auto")?"出货口未收完，可手动取货":"领取到背包";
+                    if(redirect && ui.over(413,y+1,95,17)) hint="改送  →  "+base().getString("name");
+                    ui.label(236,166,346,hint,GOLD);
                 }
             }
         }

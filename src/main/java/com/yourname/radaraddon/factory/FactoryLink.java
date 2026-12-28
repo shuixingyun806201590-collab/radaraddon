@@ -33,7 +33,7 @@ public final class FactoryLink {
          * field:bool,active:bool,sea:bool,airport:bool}. */
         CompoundTag terminal(ServerPlayer p,BlockPos core);
         /** Revalidate every action. threshold(value), hire_vehicle, hire_infantry, auto(0/1), buy_truck, buy_heli,
-         * deploy(unit ID, count), recall(unit ID, count), fill(unit ID, count), transfer("target UUID|cargo ID or unit UUID|mode", count). */
+         * deploy(unit ID, count), recall(unit ID, count), service(unit ID, count), fill(unit ID, count), transfer("target UUID|cargo ID or unit UUID|mode", count). */
         String action(ServerPlayer p,BlockPos core,String op,String key,int value);
         /** {zones:[{x,z,radius,supply:0..100}],routes:[{points:int[] x,z pairs,air:bool,broken:bool}],
          * fobs:[{x,z,radius,supply,sea:bool,name}],losses:[{x,z}]}. */
