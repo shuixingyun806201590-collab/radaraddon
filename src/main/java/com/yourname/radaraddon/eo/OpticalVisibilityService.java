@@ -70,6 +70,23 @@ public final class OpticalVisibilityService {
                                               OpticalChannel channel, long skipShipId, OpticalSensorSpec spec) {
         if (!valid(level, origin) || target == null || channel == null || !level.dimension().location().equals(target.dimension()))
             return failed(level, target, channel, origin, OpticalVisibility.UNKNOWN, "invalid_target");
+        // A helicopter round remembers only the contact id. Re-observe at the missile's
+        // own origin each sample, including TV / IR. Ordinary world points have id zero.
+        if (target.kind() == OpticalTargetKind.WORLD_POINT && target.shipId() > 0) {
+            var far = HeliFarSight.current(level, target.shipId());
+            if (far == null || origin.distanceToSqr(far.center) > MAX_RANGE * MAX_RANGE)
+                return failed(level, target, channel, origin, OpticalVisibility.BLOCKED, "target_missing");
+            var boundary = scene(level, origin, far.center, channel, skipShipId);
+            Vec3 surface = HeliFarSight.firstSurface(level, origin, boundary.point(), far);
+            if (surface == null)
+                return failed(level, target, channel, origin,
+                        boundary.visibility() == OpticalVisibility.UNKNOWN ? OpticalVisibility.UNKNOWN : OpticalVisibility.BLOCKED, "occluded");
+            var ref = new OpticalTargetRef(target.dimension(), OpticalTargetKind.WORLD_POINT, far.id, null, surface);
+            var sample = measured(level, origin, ref, surface, channel, boundary.transmission(), spec);
+            if (!sample.visibility().clear()) return sample;
+            return new OpticalObservation(ref, surface, HeliFarSight.velocity(far), sample.tick(), channel,
+                    sample.quality(), sample.visibility());
+        }
         Vec3 point = OpticalTargets.position(level, target);
         if (point == null) return failed(level, target, channel, origin, OpticalVisibility.BLOCKED, "target_missing");
         if (target.kind() == OpticalTargetKind.MUNITION) {

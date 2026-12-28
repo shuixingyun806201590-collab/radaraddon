@@ -117,7 +117,7 @@ class AirSupportSortie {
 class AirSupportOps {
  static AirSupportSortie flight=new AirSupportSortie();
  static List<AirSupportSortie> all(){return List.of(flight);}
- static AirSupportSortie ownedBy(UUID id){return id.equals(flight.owner)?flight:null;}
+ static AirSupportSortie transport(ServerPlayer p){return p.getUUID().equals(flight.owner)?flight:null;}
 }
 class HeliDriver {static HeliPilot current;static HeliPilot pilot(long id){return current;}}
 class MarchWindow {

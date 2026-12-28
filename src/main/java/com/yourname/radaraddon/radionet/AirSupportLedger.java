@@ -23,6 +23,8 @@ public final class AirSupportLedger extends SavedData {
     public final Map<Long, AirSupportLedgerEntry> open = new LinkedHashMap<>();
     /** 待退给玩家的券。 */
     public final Map<UUID, Integer> pending = new HashMap<>();
+    // Only acknowledged physical removals can be retried as stock. No ship is created from this record.
+    final Map<UUID,CompoundTag> handoffs=new LinkedHashMap<>();
     public long nextId = 1;
 
     public static AirSupportLedger get(ServerLevel overworld) {
@@ -42,6 +44,11 @@ public final class AirSupportLedger extends SavedData {
         for (int i = 0; i < p.size(); i++) {
             CompoundTag t = p.getCompound(i);
             if (t.hasUUID("o") && t.getInt("c") > 0) d.pending.merge(t.getUUID("o"), t.getInt("c"), Integer::sum);
+        }
+        for(var raw:tag.getList("airDebts",Tag.TAG_COMPOUND)){
+            var t=(CompoundTag)raw;
+            if(t.hasUUID("unit") && t.hasUUID("owner") && t.getLong("ship")>0 && t.getLong("sortie")>0)
+                d.handoffs.put(t.getUUID("unit"),t.copy());
         }
         return d;
     }
@@ -69,6 +76,9 @@ public final class AirSupportLedger extends SavedData {
             p.add(t);
         }
         tag.put("pending", p);
+        var debts=new ListTag();
+        for(var debt:handoffs.values())debts.add(debt.copy());
+        tag.put("airDebts",debts);
         return tag;
     }
 

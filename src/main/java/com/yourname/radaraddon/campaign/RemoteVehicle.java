@@ -53,7 +53,7 @@ public final class RemoteVehicle {
             Vec3 p=VsPhysics.worldPos(VsPhysics.loadedShipById(l,s.shipId));
             if(!CampaignIntel.inWorld(p) || !used.add(s.shipId))continue;
             String key="R"+s.id;
-            out.put(key,new RemoteVehicle(key,s.owner,p,pilot.transport()?RemoteBattle.LIFT:RemoteBattle.HELI,s.shipId,s,null,support.canStrike() && (s.gunship() || l.getGameTime()<s.untilTick)));
+            out.put(key,new RemoteVehicle(key,s.owner,p,pilot.transport()?RemoteBattle.LIFT:RemoteBattle.HELI,s.shipId,s,null,s.gunship() && pilot.remoteReady()));
         }
         var campaignUnits=new ArrayList<>(d.units.values());
         var convoys=CampaignConvoyData.get(l);
@@ -92,7 +92,13 @@ public final class RemoteVehicle {
     }
     public RemoteBattle sample(long tick){
         boolean ready=armed && tick%100==7 && (unit==null || unit.armed());
-        return new RemoteBattle(key,owner,type,hull>0,pos.x,pos.y,pos.z,ready,0,EMPTY,EMPTY);
+        var frame=new RemoteBattle(key,owner,type,hull>0,pos.x,pos.y,pos.z,ready,0,EMPTY,EMPTY);
+        if(flight!=null && type==RemoteBattle.HELI && ready)frame.flightStore(target->{
+            var pilot=HeliDriver.pilot(hull);
+            return pilot!=null && flight.shipId==hull && flight.state==AirSupportSortie.LOITER
+                    && pilot.remoteShot(target.type!=RemoteBattle.FOOT);
+        });
+        return frame;
     }
     public void apply(ServerLevel l,CampaignSavedData d,RemoteBattle frame){
         if(unit!=null){

@@ -86,7 +86,8 @@ public final class RegionControl {
         CompoundTag data=new CompoundTag();
         if(!service.enabled || !access(p,r))data.putString("error",service.enabled?"请靠近设备或手持对讲机":"区域协同已关闭");
         else if(r.source()==CABIN){
-            AirSupportSortie flight=AirSupportOps.ownedBy(p.getUUID());
+            AirSupportSortie flight=AirSupportOps.transport(p);
+            if(flight==null)return;
             String key="R"+flight.id;
             String op=r.action().startsWith("+")?r.action().substring(1):r.action();
             String reply=reading?"":!key.equals(r.arg()) || !Set.of("advance","hold","gather","return","unload","pop","cancel").contains(op)

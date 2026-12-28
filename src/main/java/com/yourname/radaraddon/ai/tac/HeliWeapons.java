@@ -34,6 +34,14 @@ final class HeliWeapons {
         Vec3 nose=VsPhysics.directionToWorld(ship,new Vec3(0,0,1),false);
         Vec3 origin=nose==null?null:GaWeapons.gunMuzzle(ship,nose.normalize());
         if(origin==null)return null;
+        var far=target.shipId>0?com.yourname.radaraddon.farshell.FarTargets.get(level,target.shipId):null;
+        if(far!=null){
+            if(!OpticalRayBudget.of(level).tryCharge(1))return null;
+            var o=HeliFarSight.acquire(level,origin,far,channel,host);
+            return o!=null && o.target()!=null && o.target().kind()==OpticalTargetKind.WORLD_POINT
+                    && o.target().shipId()==target.shipId && o.position()!=null && o.visibility().clear()
+                    && o.quality()>=.1 ? o : null;
+        }
         Vec3 line=target.pos.subtract(origin);
         for(int i=0;i<4;i++){
             if(!OpticalRayBudget.of(level).tryCharge(1))return null;
