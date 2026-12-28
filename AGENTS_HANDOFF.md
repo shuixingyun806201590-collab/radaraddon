@@ -4,8 +4,6 @@
 
 ## 活跃任务
 
-- **guard-50 · [装甲冲阵](docs/ai/tasks/2026-12-28-assault.md)**　integrate-flow-1228 沿 954c7c7b2c9e。负责 ArmorApproach、守卫驾驶仲裁、窄壕与履带表现、双侧 N54 验证。
-
 - **guard-50 · 火箭 CCIP 与 T 视角**　integrate-flow-1228 沿 3e099d30c289。未发射时按下一挂架预瞄，缺地形用虚线 EST，选中非制导火箭与自由落体弹时机头接管鼠标。12:45:43 已按用户要求覆盖海猴 954c7c7b2c9e / 8F50926F，前后 215/215。旧包 1E42AA68 备于 D:/CodexBuilds/flow1228-test/sight/backup-212d4f67d0f9-1E42AA68/。火箭路径、挂架 24 项、离线落点与 100 轮输入切换通过。原进程 16876 未关，双视角与实际飞行待重启验证。
 
 - **guard-50 · 呼叫电台**　integrate-flow-1228 接 67558b661c80。战区侦察与日报按主世界换日更新，移除手动刷新，保留告警、号外和签收。大厅与日报 10 组离线回归、24,000 刻客户端模拟通过。已随 954c7c7b2c9e 覆盖。
@@ -39,6 +37,6 @@
 
 ## 最近 3 条结果
 
-1. **12-28 11:59 · [1.0.0-alpha](docs/ai/tasks/2026-12-28-alpha.md)**　guard-50 安装 212d4f67d0f9 / 1E42AA68，已备 89C55696。清单 213/213，单实例 radio69-alpha01 进入世界，保留上游 Mixin 警告记录。
-2. **12-28 11:06 · 海上 FOB 与电台**　guard-50 安装 6fb1e57da86a / 89C55696，旧 F9939EB5 已备。factory07-flow03、sea03 和 radio69-release1 验过，radionet 23。余项见任务卡。
-3. **12-28 09:58 · 地面**　groundiff 安装 194ba37db6c1 / F9939EB5，含城市巡逻、T6、日报与性能 110。
+1. **12-28 13:27 · [装甲冲阵](docs/ai/tasks/2026-12-28-assault.md)**　guard-50 安装 integrate-flow-1228@eb7b039891ed / 6E919501，含 d3219e315aac、954c7c7b2c9e。旧 8F50926F 已备份，TK-017 平地干壕 N54 双向三车实弹，清单 217/217。
+2. **12-28 11:59 · [1.0.0-alpha](docs/ai/tasks/2026-12-28-alpha.md)**　guard-50 安装 212d4f67d0f9 / 1E42AA68，已备 89C55696。清单 213/213，单实例 radio69-alpha01 进入世界，保留上游 Mixin 警告记录。
+3. **12-28 11:06 · 海上 FOB 与电台**　guard-50 安装 6fb1e57da86a / 89C55696，旧 F9939EB5 已备。factory07-flow03、sea03 和 radio69-release1 验过，radionet 23。余项见任务卡。
