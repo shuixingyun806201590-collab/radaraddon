@@ -21,6 +21,7 @@ final class HeliMission {
     AirSupportSortie sortie;
     SupplyBaseEndpoint provider;
     boolean repair, park;
+    java.util.Map<String,Integer> charged=java.util.Map.of();
 
     void fly(Vec3 at,boolean landing,String action) {
         leg=new HeliOrder(-100-state,TacSense.v(at),action,0,1,0,landing?at.y+7:Double.NaN,34,Long.MAX_VALUE);
@@ -73,6 +74,7 @@ final class HeliMission {
                 if(player!=null)player.displayClientMessage(net.minecraft.network.chat.Component.literal("补给点不可用或库存不足，武直原地待命"),true);
                 return;
             }
+            charged=p.stores.cost();
             state=SERVICE;finish=now+DURATION;
         }
         if(now<finish || !AirSupportOps.clearOfCrew(l,sortie))return;

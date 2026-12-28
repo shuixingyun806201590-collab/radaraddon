@@ -36,6 +36,9 @@ public final class AirSupportSortie {
     public Vec3 exit, rebuildAt;
     public boolean rebuildHold,rebuildPark;
     long replacementTick;
+    boolean destroyed,suspending,purged;
+    Vec3 lastPosition;
+    AirSupportDebt debt;
     public int state = SPAWNING;
     /** 最近一次呼叫打击的玩家（轮末回报也发给他）。 */
     public UUID lastCaller;
