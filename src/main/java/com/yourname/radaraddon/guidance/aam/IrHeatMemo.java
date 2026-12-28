@@ -7,6 +7,11 @@ public final class IrHeatMemo {
     public double raw;
     public double heat;
     public int scanned;
+    public double thrustOffsetX;
+    public double thrustOffsetY;
+    public double thrustOffsetZ;
+    public float hullWidth;
+    public float hullHeight;
 
     public IrHeatMemo() {}
 }

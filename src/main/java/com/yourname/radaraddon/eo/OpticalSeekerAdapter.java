@@ -162,6 +162,9 @@ public final class OpticalSeekerAdapter {
         } finally { EoDiagnostics.addSeeker(level,System.nanoTime()-start); }
     }
     private static boolean withinCone(Entity e, Vec3 target) {
+        return withinCone(e, target, OpticalTuning.FLIGHT_CONE_DEGREES);
+    }
+    public static boolean withinCone(Entity e, Vec3 target, double maxHalfAngleDeg) {
         Vec3 axis = e.getDeltaMovement();
         // Arrow yaw/pitch differ from camera angles. Use the stamped rail axis on release.
         if (e.tickCount < 12 && FleetRound.of(e) == FleetRound.VIKHR) {
@@ -169,8 +172,9 @@ public final class OpticalSeekerAdapter {
             if (launch != null) axis = launch;
         } else if (axis == null || axis.lengthSqr() < 1.0e-8 || e.tickCount < 12) axis = e.getLookAngle();
         Vec3 line = target.subtract(e.position());
+        double half = Double.isFinite(maxHalfAngleDeg) ? Math.max(1, Math.min(89, maxHalfAngleDeg)) : OpticalTuning.FLIGHT_CONE_DEGREES;
         return line.lengthSqr() < 1.0e-8 || axis == null || axis.lengthSqr() < 1.0e-8
-                || axis.normalize().dot(line.normalize()) >= Math.cos(Math.toRadians(OpticalTuning.FLIGHT_CONE_DEGREES));
+                || axis.normalize().dot(line.normalize()) >= Math.cos(Math.toRadians(half));
     }
     /** Entity path. true also means lost/corrupt EO ownership: callers must not fall back to radar. */
     public static boolean guide(Entity e) {

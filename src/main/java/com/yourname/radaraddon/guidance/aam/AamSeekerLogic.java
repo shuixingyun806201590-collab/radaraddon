@@ -67,11 +67,26 @@ public final class AamSeekerLogic {
         if (stuck != null && stuck.alive()) {
             return AamSeekerResult.seduced(stuck.pos());
         }
+        var tag = missile.getPersistentData();
         if (CountermeasureCloud.isCommitted(missile)) {
             CountermeasureCloud.clearCommit(missile);
+            tag.putLong("ir_seduced_coast", level.getGameTime());
+        }
+        long age = tag.contains("ir_seduced_coast") ? level.getGameTime() - tag.getLong("ir_seduced_coast") : -1;
+        if (age > 20) {
+            tag.remove("ir_seduced_coast");
             return AamSeekerResult.lost();
         }
+        AamSeekerResult result = acquire(level, missile, targetPos, targetVel, profile, contract, phase, pos, vel, dir);
+        if (age >= 0) {
+            if (result.outcome() == AamSeekerOutcome.LOST) return AamSeekerResult.okInertial(16.0);
+            if (result.datalinkFresh() || result.outcome() != AamSeekerOutcome.OK) tag.remove("ir_seduced_coast");
+        }
+        return result;
+    }
 
+    private static AamSeekerResult acquire(ServerLevel level, Entity missile, Vec3 targetPos, Vec3 targetVel,
+            AamProfile profile, GuidanceContractSpec contract, AamSeekerPhaseContext phase, Vec3 pos, Vec3 vel, Vec3 dir) {
         long shipId = contract != null ? contract.shipId()
                 : missile.getPersistentData().getLong("target_ship");
         if (profile.isRadar() && shipId != 0) {

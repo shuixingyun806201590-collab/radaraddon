@@ -29,6 +29,7 @@ public final class IrHeatIndex {
     public static final double FLARE_HEAT = 2.5 * JET_UNIT;
     /** 低于此视为冷目标，不能锁 */
     public static final double COLD_GATE = JET_UNIT * 0.05;
+    public static final double FLARE_WIN = 1.15;
     private static final int MEMO_TICKS = 12;
     private static final double DECAY = 0.88;
     private static final int MAX_BE = 384;
@@ -44,6 +45,32 @@ public final class IrHeatIndex {
     public static double apparent(double heat, double dist) {
         double d = Math.max(8.0, dist);
         return heat / (d * d);
+    }
+
+    /** 1 次点乘的轻量方位角热特征权重：迎头(0.62) / 侧向(0.95) / 尾后(1.35)。 */
+    public static double aspectWeight(@Nullable Vec3 targetForward, @Nullable Vec3 targetToSeeker) {
+        if (targetForward == null || targetToSeeker == null
+                || targetForward.lengthSqr() < 1.0e-8 || targetToSeeker.lengthSqr() < 1.0e-8) {
+            return 1.0;
+        }
+        double dot = targetForward.dot(targetToSeeker) / Math.sqrt(targetForward.lengthSqr() * targetToSeeker.lengthSqr());
+        dot = Math.max(-1.0, Math.min(1.0, dot));
+        return dot >= 0.0 ? (0.95 - 0.33 * dot) : (0.95 - 0.40 * dot);
+    }
+
+    @Nullable
+    public static IrHeatMemo memoOfShip(long shipId) {
+        return shipId == 0L ? null : MEMO.get(shipId);
+    }
+
+    public static boolean flareBeatsShip(double shipHeat, double shipDist, double flareAppSum) {
+        if (flareAppSum <= 0.0) {
+            return false;
+        }
+        if (!isHot(shipHeat)) {
+            return true;
+        }
+        return flareAppSum > apparent(shipHeat, shipDist) * FLARE_WIN;
     }
 
     public static double heatOfShip(@Nullable Level level, long shipId) {
@@ -63,8 +90,8 @@ public final class IrHeatIndex {
         if (prev != null && now - prev.at >= 0 && now - prev.at < MEMO_TICKS) {
             return prev.heat;
         }
-        double raw = scanRaw(level, shipId);
         IrHeatMemo m = prev != null ? prev : new IrHeatMemo();
+        double raw = scanRaw(level, shipId, m);
         if (raw >= m.heat) {
             m.heat = raw;
         } else {
@@ -82,7 +109,7 @@ public final class IrHeatIndex {
         }
     }
 
-    private static double scanRaw(Level level, long shipId) {
+    private static double scanRaw(Level level, long shipId, IrHeatMemo memo) {
         Object ship = VS2ReflectionHelper.getShipById(level, shipId);
         if (ship == null) {
             return ledgerFallback(shipId, 0);
@@ -93,6 +120,12 @@ public final class IrHeatIndex {
         }
         int[] n = {0};
         double[] sum = {0.0};
+        double[] wx = {0.0}, wy = {0.0}, wz = {0.0};
+        double cx = (yard.minX + yard.maxX) * 0.5;
+        double cy = (yard.minY + yard.maxY) * 0.5;
+        double cz = (yard.minZ + yard.maxZ) * 0.5;
+        memo.hullWidth = (float) Math.max(1.0, Math.max(yard.getXsize(), yard.getZsize()));
+        memo.hullHeight = (float) Math.max(1.0, yard.getYsize());
         int minX = (int) Math.floor(yard.minX);
         int minY = (int) Math.floor(yard.minY);
         int minZ = (int) Math.floor(yard.minZ);
@@ -106,11 +139,24 @@ public final class IrHeatIndex {
             double t = thrustOf(be);
             if (t > 0.0) {
                 sum[0] += t;
+                wx[0] += (be.getBlockPos().getX() + 0.5 - cx) * t;
+                wy[0] += (be.getBlockPos().getY() + 0.5 - cy) * t;
+                wz[0] += (be.getBlockPos().getZ() + 0.5 - cz) * t;
                 n[0]++;
             } else if (t < 0.0) {
                 n[0]++;
             }
         });
+        memo.scanned = n[0];
+        if (sum[0] > 0.0) {
+            memo.thrustOffsetX = wx[0] / sum[0];
+            memo.thrustOffsetY = wy[0] / sum[0];
+            memo.thrustOffsetZ = wz[0] / sum[0];
+        } else {
+            memo.thrustOffsetX = 0.0;
+            memo.thrustOffsetY = 0.0;
+            memo.thrustOffsetZ = 0.0;
+        }
         double read = n[0] <= 0 ? ledgerFallback(shipId, 0) : sum[0];
         if (read > 0.0) {
             return read;
