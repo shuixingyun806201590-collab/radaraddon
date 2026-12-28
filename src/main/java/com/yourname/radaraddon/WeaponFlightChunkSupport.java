@@ -312,7 +312,9 @@ public final class WeaponFlightChunkSupport {
      * 弹道导弹点火坐架再三次方离架，两秒挪不到 4 格，这段不拆。
      */
     private static boolean hoverExpired(Entity e, WeaponFlightTrack t) {
-        if (!borderMissile(e) || AamDropSafe.inFreefall(e) || AamDropSafe.isDud(e) || ordinanceCrawling(e)) {
+        // A parked wingman shares the flight ticket tag, but holding station is not a stuck missile.
+        if (e instanceof com.yourname.radaraddon.wingman.LoyalWingmanEntity
+                || !borderMissile(e) || AamDropSafe.inFreefall(e) || AamDropSafe.isDud(e) || ordinanceCrawling(e)) {
             t.anchorSet = false;
             t.stillTicks = 0;
             return false;
