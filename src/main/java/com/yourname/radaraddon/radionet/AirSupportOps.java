@@ -87,6 +87,11 @@ public final class AirSupportOps {
         return s == null ? 0 : s.shipId;
     }
 
+    public static boolean unconfirmed(ServerLevel l,UUID owner,UUID unit) {
+        var s=unit(l,owner,unit);
+        return s!=null && s.state==AirSupportSortie.SPAWNING && s.replacementTick==0;
+    }
+
     public static boolean airborne(ServerLevel l, UUID owner, UUID unit) {
         var s = unit(l, owner, unit);
         return s != null && s.state == AirSupportSortie.LOITER;
