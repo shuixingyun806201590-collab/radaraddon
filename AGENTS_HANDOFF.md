@@ -4,9 +4,11 @@
 
 ## 活跃任务
 
+- **后勤 · [FOB](docs/ai/tasks/2026-12-28-logistics.md)**　feature-logistics-1228 以 987fb6c5ef49 为基线，负责第二册服务端、实体、战线和科技。与工厂、武直、远景约定接口。
+
 - **limb1227 · T6**　海猴 integrate-bionic-t6-1227，C:/Users/3k9s/CodexBuilds/limb1227，基于 953bcb618。限仿生军团、徽章、巡逻编制与 S50 联动，已合 dd6f4d82d011、3c2e705ad917 和性能 110 第二轮，交 groundiff 本轮统包。见 [T6](docs/ai/tasks/2026-12-27-bionic-t6.md)。
 
-- **dispatch · [后方日报像素图版](docs/ai/tasks/2026-12-27-rear-daily.md)**　Codex，C:/Users/3k9s/CodexBuilds/nuke1226，integrate-dispatch-20261227 基于 953bcb618b8c。仅 Dispatch 图片、排版、归档图号、印刷脚本与回归。无协议变更，待实测后交统一合线。
+- **dispatch · [后方日报像素图版](docs/ai/tasks/2026-12-27-rear-daily.md)**　3c2e705ad917，42 张档案照与 2 张生成插图，移除图注。TK-017 dispatch44 随机翻 11 期、十版实机通过。已交 groundiff1227 统一部署。
 
 - **groundiff1227 · [地面敌我识别](docs/ai/tasks/2026-12-27-ground-iff.md)**　Codex，D:/CodexBuilds/groundiff1227，海猴 integrate-ground-iff-1227@dd6f4d82d011。负责 IFV/Guard 索敌、战壕机动、驾驶提速、殉爆回收、城市公路巡逻与验证，保留支援租约与归池保护。首轮 953bcb618b8c 实机验双方开火、回池与巡逻生成。负责本轮合日报、性能110 与 T6，等导演释放后构建复验。
 
