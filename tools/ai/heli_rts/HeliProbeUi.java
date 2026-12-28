@@ -12,7 +12,7 @@ import net.minecraftforge.fml.common.Mod;
 
 @Mod.EventBusSubscriber(modid="radaraddon",value=Dist.CLIENT)
 public final class HeliProbeUi {
-    static final VarHandle camera,centered,rail,bar;
+    static final VarHandle camera,centered,rail,bar,heli,selected,foes;
     static {
         try{
             var c=OperationScreen.class;
@@ -21,6 +21,11 @@ public final class HeliProbeUi {
             centered=lookup.findVarHandle(c,"centered",boolean.class);
             rail=lookup.findVarHandle(c,"rail",int.class);
             bar=lookup.findVarHandle(c,"bar",int.class);
+            var map=c.getDeclaredField("heli").getType();
+            heli=lookup.findVarHandle(c,"heli",map);
+            var state=MethodHandles.privateLookupIn(map,MethodHandles.lookup());
+            selected=state.findVarHandle(map,"selected",java.util.Set.class);
+            foes=state.findVarHandle(map,"foes",net.minecraft.nbt.ListTag.class);
         }catch(Exception e){throw new ExceptionInInitializerError(e);}
     }
     static int frames;
@@ -36,9 +41,22 @@ public final class HeliProbeUi {
         WorldMapView view=(WorldMapView)camera.get(screen);
         int right=(int)rail.get(screen),bottom=(int)bar.get(screen);
         // Reserve the lower 65 px for the panel and leave space for the rotor label.
-        view.pxPerBlock=Math.min(.8,(bottom-143)/245.);
+        view.pxPerBlock=Math.max(.08,Math.min(.8,(bottom-143)/245.));
         double clickY=53;
         view.center(HeliProbe.ax,HeliProbe.az+(30+(bottom-36)*.5-clickY)/view.pxPerBlock);
-        HeliProbe.clicked=screen.mouseClicked(right*.5,clickY,0);
+        var state=heli.get(screen);
+        if(!((java.util.Set<?>)selected.get(state)).contains(HeliProbe.sortie)){
+            if(frames%10==8)screen.mouseClicked(right*.5,clickY,0);
+            return;
+        }
+        var contacts=(net.minecraft.nbt.ListTag)foes.get(state);
+        for(int i=0;i<contacts.size();i++){
+            var tag=contacts.getCompound(i);
+            if(!tag.hasUUID("mob") || !tag.getUUID("mob").equals(HeliProbe.target.getUUID()))continue;
+            double x=right*.5+(tag.getDouble("x")-HeliProbe.ax)*view.pxPerBlock;
+            double y=clickY+(tag.getDouble("z")-HeliProbe.az)*view.pxPerBlock;
+            HeliProbe.clicked=screen.mouseClicked(x,y,1);
+            break;
+        }
     }
 }
