@@ -122,6 +122,8 @@ public final class FobTerminalScreen extends TerminalScreen {
             case "truck" -> "运输卡车";
             case "ch53" -> "CH-53 运输机";
             case "rseji" -> "武装直升机";
+            case "rseji-tv" -> "长钉电视制导武直";
+            case "rseji-kh38" -> "KH-38MT 武直";
             case "attack" -> "对地攻击机";
             case "fighter" -> "重型战斗机";
             case "il76" -> "IL-76 运输机";
