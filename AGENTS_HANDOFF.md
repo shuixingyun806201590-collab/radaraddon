@@ -6,7 +6,7 @@
 
 - **guard-50 · [后勤登陆与对地升级](docs/ai/tasks/2026-12-29-shore.md)**　海猴 integrate-flow-1228 快进至 5040b91f2607。四组同树分文件实现，主线负责统一验收和封装，玩家在线不占池，保留原 CH-53 飞控与运输。
 
-- **rivers · [外部光影深度与体积云](docs/ai/tasks/2026-12-28-pack-depth.md)**　海猴 integrate-atmos-depth-1228 接 c4be6ac746fd，排查交界侧壁、远山透明、立体云和高空外缘。玩家在线只做离线验证，退出后再进池和部署。
+- **rivers · [光影深度](docs/ai/tasks/2026-12-28-pack-depth.md) 与 [体积暴雨](docs/ai/tasks/2026-12-29-rain-depth.md)**　海猴 integrate-atmos-depth-1228@12fbbc50e424 含 5040b91f2607，已登记。等待 guard-50 联编后接力五组串行验收，统一部署。
 
 - **rivers · [远景大气与四包兼容](docs/ai/tasks/2026-12-28-atmosphere.md)**　海猴 integrate-atmosphere-1228 沿 3305d19d7、a2d60db6d3ea，含奇观。18:42:13 已装 cda016664920 / B92C2FB4，前后 223/223，原 A8E74B3F 已备。TK-017 五组 75 图与旧 Photon 对照 15 图，双槽已空。未改配置，外部包需按[设置](docs/ai/SHADER-PACKS.md)关闭包内云。俯视海面接缝旧版同样可见，见卡。
 

@@ -727,7 +727,9 @@ public final class DhGroundMeshAfterPack {
 						}
 					}
 				}
-				if (edgeField(main)) GL20.glUniform1i(uEdgeReady, 1);
+				// High above the deck use the same quarter-size field for the
+				// footprint of *resident* tiles, including holes after a teleport.
+				if (edgeField(main)) GL20.glUniform1i(uEdgeReady, highHeight > 2500f && highAir > 0f ? 2 : 1);
 			}
 			GL11.glDrawArrays(GL11.GL_TRIANGLES, 0, 3);
 			FarFxDepth.publish(meshDepthTex, meshNear, meshFar);
@@ -1797,8 +1799,39 @@ public final class DhGroundMeshAfterPack {
 			    }
 			    return 0.0;
 			}
+			// The nominal circular limit alone cannot catch an incomplete ring.
+			// Trace the actual coverage tag outwards at quarter resolution. Clamp
+			// screen edges rather than inventing a gap at the camera border.
+			float coverageInset(vec2 p) {
+			    if (meshTag(p) < .5) return 0.0;
+			    vec2 size = vec2(textureSize(Mesh,0));
+			    float span = max(12.0,size.y*.16), best = span;
+			    for (int d=0; d<8; ++d) {
+			        vec2 stepUV = vec2(cos(.78539816*float(d)),sin(.78539816*float(d))) / size;
+			        float lo = 0.0;
+			        for (int i=0; i<6; ++i) {
+			            float hi = min(best, span*exp2(float(i)-5.0));
+			            if (meshTag(clamp(p+stepUV*hi,vec2(0),vec2(1))) < .5) {
+			                for (int j=0; j<5; ++j) {
+			                    float mid = .5*(lo+hi);
+			                    if (meshTag(clamp(p+stepUV*mid,vec2(0),vec2(1))) < .5) hi=mid;
+			                    else lo=mid;
+			                }
+			                best=lo;
+			                break;
+			            }
+			            if (hi>=best) break;
+			            lo=hi;
+			        }
+			    }
+			    return smoothstep(.03,1.0,best/span);
+			}
 			void buildEdge(vec2 p) {
 			    o = vec4(0.0); oPack = vec4(0.0);
+			    if (HighAir.y > 2500.0) {
+			        o.r = coverageInset(p);
+			        return;
+			    }
 			    float geometryHint = V5Reconstruct != 0 ? coarseSearchHint(p) : 0.0;
 			    oPack.a = geometryHint;
 			    int here = waterPairOwner(p);
@@ -2533,6 +2566,7 @@ public final class DhGroundMeshAfterPack {
 			    float reach = MeshReach > 0.0 ? MeshReach : MeshPlanes.y / 1.5;
 			    float horizontal = z * rayLength(p) * max(0.0, cos(elev));
 			    float edge = smoothstep(0.48, 0.98, horizontal / max(1.0, reach));
+			    if (EdgeReady == 2) edge = max(edge,1.0-texture(EdgeField,p).r);
 			    return 1.0 - smoothstep(2500.0, 4900.0, HighAir.y) * edge;
 			}
 			void main() {
@@ -2555,7 +2589,7 @@ public final class DhGroundMeshAfterPack {
 			        return;
 			    }
 			    if (kind == 2) {
-			        if (V4Hybrid == 0 || Clouds != 2 || EdgeReady == 0) discard;
+			        if (V4Hybrid == 0 || Clouds != 2 || EdgeReady != 1) discard;
 			        // The alpha difference encodes the narrow reverse band. Outside
 			        // it, avoid four-tap reconstruction and all receiver depth checks.
 			        if (V5Reconstruct == 0 && texture(EdgePackField, uv).a - texture(EdgeField, uv).a <= 0.0001) discard;

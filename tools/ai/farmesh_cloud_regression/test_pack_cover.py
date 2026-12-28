@@ -21,6 +21,11 @@ def depth(z, n, f):
 def main():
     ctx = gl.create_standalone_context(require=330)
     source = (CLIENT / "DhGroundComposite.java").read_text("utf8")
+    bind = source.split("private static void prime(", 1)[1].split("int dhCompare", 1)[0]
+    # A cached _bindTexture hit does not repair a raw sampler binding changed by the pack.
+    assert "if (pack) org.lwjgl.opengl.GL13.glActiveTexture(org.lwjgl.opengl.GL13.GL_TEXTURE0)" in bind
+    for raw in ("mcDepth", "dhDepth > 0 ? dhDepth : mcDepth"):
+        assert f"if (pack) GL11.glBindTexture(GL11.GL_TEXTURE_2D, {raw})" in bind
     cover = (MAIN / "resources/assets/radaraddon/shaders/include/far_cover.glsl").read_text("utf8")
     vs = re.search(r'PRIME_VSH = "(.+)";', source)[1].replace(r'\n', '\n')
     prime = ctx.program(vertex_shader=vs, fragment_shader="#version 150\n" + cover + "\n" + block(source, "PRIME_MAIN"))
@@ -56,6 +61,23 @@ def main():
     assert depth(120,*mesh) < run(native=140) < depth(139,*mesh)
     assert run(native=50, distant=140) < depth(120,*mesh)
     assert run(native=140, distant=70) < depth(120,*mesh)
+    pack = (CLIENT / "DhGroundMeshAfterPack.java").read_text("utf8")
+    tag = pack[pack.index("float meshTag("):pack.index("// One owner classification")]
+    inset = pack[pack.index("float coverageInset("):pack.index("void buildEdge(")]
+    test = ctx.program(vertex_shader=vs, fragment_shader="#version 150\nuniform sampler2D Mesh; out float shade;\n"
+                       + tag + inset + "void main(){shade=coverageInset(gl_FragCoord.xy/128.);}")
+    mask = np.ones((128,128,4), dtype='f4')
+    mask[:,64:,3] = .75
+    mask[48:80,48:80,3] = 0
+    ctx.texture((128,128),4,mask.tobytes(),dtype='f4').use(0)
+    target = ctx.framebuffer(ctx.texture((128,128),1,dtype='f4'))
+    target.use()
+    ctx.disable(gl.DEPTH_TEST)
+    ctx.vertex_array(test,[]).render(vertices=3)
+    a = np.frombuffer(target.read(components=1,dtype='f4'),np.float32).reshape(128,128)
+    assert a[64,64] == 0 and a[0,0] == 1 and a[20,64] == 1
+    assert a[64,47] < .02 and .2 < a[64,37] < .8 and a[64,18] == 1
+    assert np.allclose(a[64,:46],a[64,:81:-1],atol=.03)
     assert ctx.error == "GL_NO_ERROR"
     print("PASS pack depth prime, 32/16 depth grids, protected tops, foreground, rear walls and sky")
 

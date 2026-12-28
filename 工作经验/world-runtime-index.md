@@ -8,6 +8,7 @@
 
 - [专服 TERR-2 拒绝、客户端类解析与蓝图路径告警](lessons/2026-12-28-terr2-dedicated.md)
 
+- [外部光影深度、交界侧壁、高空边线与区域暴雨](lessons/2026-12-29-farmesh-pack-depth.md)
 - [V9 近基岩海床、深水含水层与 FarMesh 同源采样](lessons/2026-12-28-deep-ocean.md)
 
 - [三车履带的缓存写入、冷态峰值与小块纹理等待](lessons/2026-12-27-perf110.md)

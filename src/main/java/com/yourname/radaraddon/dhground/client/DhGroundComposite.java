@@ -363,10 +363,16 @@ public final class DhGroundComposite {
 		GL11.glColorMask(false, false, false, false);
 		// (bound through GlStateManager: its cache kept true for the mesh's own samplers bound after)
 		com.mojang.blaze3d.platform.GlStateManager._activeTexture(org.lwjgl.opengl.GL13.GL_TEXTURE0);
+		// The pack's light pass binds textures through raw GL. A cached unit
+		// or texture hit must not let the scene sampler read a previous colour
+		// attachment as depth. Keep Minecraft's cache and GL in agreement.
+		if (pack) org.lwjgl.opengl.GL13.glActiveTexture(org.lwjgl.opengl.GL13.GL_TEXTURE0);
 		com.mojang.blaze3d.platform.GlStateManager._bindTexture(mcDepth);
+		if (pack) GL11.glBindTexture(GL11.GL_TEXTURE_2D, mcDepth);
 		int mcCompare = noCompare();
 		com.mojang.blaze3d.platform.GlStateManager._activeTexture(org.lwjgl.opengl.GL13.GL_TEXTURE1);
 		com.mojang.blaze3d.platform.GlStateManager._bindTexture(dhDepth > 0 ? dhDepth : mcDepth);
+		if (pack) GL11.glBindTexture(GL11.GL_TEXTURE_2D, dhDepth > 0 ? dhDepth : mcDepth);
 		int dhCompare = dhDepth > 0 ? noCompare() : GL11.GL_NONE;
 		org.lwjgl.opengl.GL20.glUniform1i(uMc, 0);
 		org.lwjgl.opengl.GL20.glUniform1i(uDh, 1);
