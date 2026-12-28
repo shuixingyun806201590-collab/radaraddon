@@ -18,7 +18,11 @@ public final class FobTerminalScreen extends TerminalScreen {
     private String unit="",target="",cargo="";
     private boolean transferUnit;
     FobTerminalScreen(FactoryNetwork.Reply reply) { super(reply,"指挥终端","FOB    /    LOGISTICS"); }
-    private void action(String op,String key,int value) { send(op,key,value,false); }
+    private void action(String op,String key,int value) {
+        // A server refresh can arrive between drawing a button and clicking it.
+        if ("transfer".equals(op) && (state.getBoolean("field") || !state.getBoolean("ready"))) return;
+        send(op,key,value,false);
+    }
     private void slider(double x) { threshold=Mth.clamp((int)Math.round((ui.x(x)-211)*100/165),0,100); }
     @Override public boolean mouseClicked(double x,double y,int b) {
         if(state.getBoolean("field") && b==0 && ui.x(x)>=207 && ui.x(x)<=380 && ui.y(y)>=148 && ui.y(y)<165) {
@@ -192,6 +196,10 @@ public final class FobTerminalScreen extends TerminalScreen {
             ui.button(405,151,86,18,"派出",BLUE,false,parked?()->action("deploy",selected,1):null);
             ui.button(495,151,87,18,"划入填线池",BLUE,false,parked&&!row.getBoolean("mercenary")?()->action("fill",selected,1):null);
         }
+        if(state.getBoolean("field")) {
+            receiving();
+            return;
+        }
         var dest=find(state.getList("targets",10),target);
         target=dest.getString("id");
         final String to=target;
@@ -210,8 +218,18 @@ public final class FobTerminalScreen extends TerminalScreen {
         ui.button(470,237,23,18,"−",AQUA,false,()->qty=Math.max(1,qty-(hasShiftDown()?16:1)));
         ui.label(498,242,55,"×"+qty,PAPER);
         ui.button(557,237,25,18,"+",AQUA,false,()->qty=Math.min(limit,qty+(hasShiftDown()?16:1)));
-        boolean send=!to.isEmpty() && !goods.isEmpty() && (!transferUnit || parked) && dest.getBoolean("ready");
+        boolean send=state.getBoolean("ready") && !to.isEmpty() && !goods.isEmpty() && (!transferUnit || parked) && dest.getBoolean("ready");
         ui.button(405,264,177,23,"确认调拨",MINT,send,send?()->action("transfer",to+"|"+goods+"|"+MODE[mode],qty):null);
+    }
+    private void receiving() {
+        boolean ready=state.getBoolean("ready");
+        ui.label(405,180,176,"前线收货   /   INBOUND",AQUA);
+        ui.fill(405,195,177,92,DARK);
+        ui.label(413,204,160,ready?"仅接收后方调拨":"暂不可收货",ready?MINT:GOLD);
+        ui.label(413,221,160,ready?"在后方战略库选择本基地，":state.getString("reason"),PAPER);
+        ui.label(413,235,160,ready?"调入物资或驻留单位。":"就绪后从后方战略库调入物资。",PAPER);
+        ui.fill(413,254,160,1,LINE);
+        ui.label(413,266,160,"工业建材    "+state.getInt("materials"),MINT);
     }
     @Override String draw(GuiGraphics g,float pt) {
         areas(); logistics(); garrison();
@@ -223,6 +241,8 @@ public final class FobTerminalScreen extends TerminalScreen {
         if(ui.over(495,151,87,18)) return "填线后，该常规编制将转入就近已占领战区，退出驻留池与直接指挥。";
         if(ui.over(405,65,177,41) && state.getBoolean("field"))
             return "单击价格招募一项。载具和班组共用本基地的 8 小时冷却。";
-        return "扳手 + Shift 滚轮切换区域   /   单击名称切换目标   /   Shift 加减 16   /   招募与补购消耗绿宝石券";
+        if(state.getBoolean("field"))
+            return "扳手 + Shift 滚轮切换区域   /   拖动滑块调整补货阈值   /   单击单位名称切换驻留单位";
+        return "单击名称切换调拨目标   /   Shift 加减 16   /   补购消耗绿宝石券";
     }
 }

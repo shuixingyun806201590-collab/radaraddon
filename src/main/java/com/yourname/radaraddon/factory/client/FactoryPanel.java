@@ -112,11 +112,10 @@ public final class FactoryPanel {
     }
     public void draw(Screen parent,GuiGraphics g,TechSnapshot tech,int w,int h,int mx,int my,Runnable back) {
         rebuild(tech);
-        ui.begin(g,w,h,mx,my,"制造序列","FACTORY   /   PRODUCTION");
-        ui.label(240,11,111,"绿宝石券 "+tech.walletCheque,GOLD);
-        ui.label(354,11,108,"研发点 "+tech.walletRp,AQUA);
-        if(Industry.ENABLED) ui.button(466,6,55,18,"工业园",AQUA,false,()->Minecraft.getInstance().setScreen(new ParkScreen(parent)));
-        ui.button(527,6,64,18,"← 大厅",MINT,false,back);
+        ui.begin(g,w,h,mx,my,"制造序列","FACTORY / PRODUCTION","← 大厅",back);
+        ui.label(283,11,117,"绿宝石券 "+tech.walletCheque,GOLD);
+        ui.label(405,11,116,"研发点 "+tech.walletRp,AQUA);
+        if(Industry.ENABLED) ui.button(536,6,55,18,"工业园",AQUA,false,()->Minecraft.getInstance().setScreen(new ParkScreen(parent)));
         catalog(g);
         ui.card(227,36,364,146,LINE);
         var recipe=tech.recipe(selected);
@@ -124,6 +123,23 @@ public final class FactoryPanel {
         else ui.label(240,49,336,"图纸  //  SCHEMATIC     等待生产目录",MUTED);
         bays(state.getList("jobs",10),tech);
         ui.end();
+    }
+    private static String materialName(String id) {
+        return switch(id) {
+            case HeavyRecipes.MATERIALS -> "工业建材";
+            case HeavyRecipes.FUEL -> "燃料补给";
+            case "minecraft:iron_ingot" -> "铁锭";
+            case "minecraft:copper_ingot" -> "铜锭";
+            case "minecraft:stone_bricks" -> "石砖";
+            case "minecraft:coal" -> "煤炭";
+            case "minecraft:gunpowder" -> "火药";
+            case "minecraft:redstone" -> "红石";
+            case "create:andesite_alloy" -> "安山合金";
+            default -> {
+                var item=ForgeRegistries.ITEMS.getValue(new ResourceLocation(id));
+                yield item==null?id:item.getDescription().getString();
+            }
+        };
     }
     private void schematic(Screen parent,RecipeView r,TechSnapshot tech) {
         ui.label(236,44,119,"图纸  //  SCHEMATIC",AQUA);
@@ -136,8 +152,7 @@ public final class FactoryPanel {
             var cost=r.inputs.get(i);
             int need=cost.count()*qty,have=stock.getInt(cost.itemId());
             int x=236+i%2*175,y=65+i/2*14;
-            var item=ForgeRegistries.ITEMS.getValue(new ResourceLocation(cost.itemId()));
-            ui.label(x,y,78,item==null?cost.itemId():item.getDescription().getString(),PAPER);
+            ui.label(x,y,78,materialName(cost.itemId()),PAPER);
             ui.label(x+79,y,92,have+" / "+need,have<need?RED:MINT);
             enough&=have>=need;
         }
