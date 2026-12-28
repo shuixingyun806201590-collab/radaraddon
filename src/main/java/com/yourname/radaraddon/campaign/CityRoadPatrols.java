@@ -176,7 +176,11 @@ final class CityRoadPatrols {
                 }
                 if (t.fielded) p.parked[j]=null;
                 // A cold TAOV build can outlive the request cooldown. Space batches from completion too.
-                if (!fielded && t.fielded) p.retry=Math.max(p.retry,now+20);
+                if (!fielded && t.fielded) {
+                    p.retry=Math.max(p.retry,now+20);
+                    // Keep the initial squad pads between the two hulls while the batches form.
+                    p.formUntil=now+60;
+                }
                 assembling |= !t.present(level);
                 combat |= "s50".equals(t.model)
                         ? com.yourname.radaraddon.limb.StalkerCore.patrolContact(level,t.id,t.token)
@@ -194,7 +198,8 @@ final class CityRoadPatrols {
             if (engaged) {
                 for (var t:p.tanks) if (t!=null && t.present(level) && !t.approach.engaged()
                         && GroundNavGoto.frontOrder(t.id)) GroundNavGoto.stop(t.id);
-            } else if (!assembling && player!=null && p.parked[0]==null && p.parked[1]==null) follow(level,p,now);
+            } else if (!assembling && player!=null && p.parked[0]==null && p.parked[1]==null
+                    && (now>=p.formUntil || p.troops.count()>=p.soldiers(0)+p.soldiers(1))) follow(level,p,now);
             if (p.attempts>=8 && !engaged && !aboard(level,p)) {
                 withdraw(level,p,d);
                 p.attempts=0;
@@ -280,6 +285,12 @@ final class CityRoadPatrols {
         var axis=p.axis();
         var right=new Vec3(-axis.z,0,axis.x);
         Vec3 destination=p.point(p.next);
+        // A nearly reached sampling point on a straight is not a stop. Never skip a bend or a turnaround.
+        int ahead=p.next+p.dir;
+        if (distance(destination,p.pos())<14 && ahead>=0 && ahead<p.route.length/2) {
+            Vec3 following=p.point(ahead);
+            if (following.subtract(destination).normalize().dot(axis)>.999) destination=following;
+        }
         if (distance(destination,p.pos())>36) destination=p.pos().add(axis.scale(36));
         for(int j=0;j<2;j++) {
             var t=p.tanks[j];
