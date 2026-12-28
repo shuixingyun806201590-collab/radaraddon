@@ -1,6 +1,6 @@
 # 清理工厂图纸后旧订单仍须按原件数交付
 
-- 已通过独立 Java 与库存边界替身回归。真实保险库、航母、远距区块卸载另由 TK-017 联验。
+- 已通过独立 Java 与库存边界替身回归。TK-017 首轮 94d41a637d0e 另验真实相邻单块保险库与出货口。航母、传送带和远距卸载仍待核对。
 - 适用海猴 1.20.1 的 WorldTechSavedData、FactoryOrders、FactoryInventory 和 FactoryLink，2026-12-28。
 - 关键词包括 retiredOrderOutput、retiredOrderCount、outputReady、portId、credit、部分取货、重放。
 - 证据见 [工厂第三册](../../docs/ai/tasks/2026-12-28-factory07.md) 和 5248e596094e 下 tools/ai/factory07。
@@ -16,6 +16,14 @@
 ## 出货端和基地
 
 同一坐标拆掉再放回的方块可能已属于不同订单。核对维度、坐标、所有者及随机端口编号。方块实体的 id 由 Minecraft 保存注册名，编号单独用 portId。邻接保险库先确认控制器与成员均已载入，再获取物品能力。取料失败按实际扣出内容逆序回退。虚拟编制只发票据，收货成功才清槽。
+
+## 同时核对图纸、入库和实际挂载
+
+查到导弹与挂架的物品图纸，仍须逐个核对 UNIT BAY 的下单入口。94d41a637d0e 里 rseji-tv 对应长钉。重用这个键会让已有订单或机队换装。caa26d487873 为 KH-38MT 单独增加 rseji-kh38，沿 HeavyRecipes.unitKey、HeliRoster.kind 和 HeliRack.item 校验实际挂载。离线运行 FactoryLoadoutCheck，再由联合包核对两单入库。
+
+## 收货与调拨方向
+
+首轮 01-fob 图中前线可以选目的地，但 DispatchRoutes 要求来源是已就绪的后方基地。SupplyView.targets 是同阵营列表，存在目标不能证明可以发送。前线保留招募与驻留操作，跳过整组发送控件，后方核对双方 ready。刷新可能早于下一次渲染，点旧按钮时再校验发送方。按钮参数与最终权限仍由服务端校验。
 
 ## 复验
 
