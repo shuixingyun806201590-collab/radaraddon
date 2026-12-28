@@ -27,3 +27,7 @@ TAOV 首次组装可能长于请求冷却。groundcity03 第 2971–2972 行记�
 ## 离线封装身份
 
 本机 Gradle 传递环境时可能丢失空的 GIT_CONFIG_VALUE_0，让 Git 无法读提交。先用工作树的 git status 和 rev-parse 复核，离线 Gradle 单次进程可设 GIT_CONFIG_COUNT=0，不改全局 Git 或推送环境。完整重跑 reobfJar，检查生成的 build.properties 与候选 JAR 的 commit、dirty、seal。曾出现构建成功但 commit=unknown，必须拦截，禁止手改产物。
+
+## 实车不动时先核实落地
+
+groundcity07 第 3019、3041、3058 行，控制输出正常且进入 ESCAPE，实测车体中心偏出路轴约 3.8 m 且下沉。194ba37db6c1 在首次交车前复核，groundcity08 第 2968 行触发异常落地原槽重试，两车 t847 到 t1166 分别沿路前进约 42 和 39 m。只校验新部署、未占用、未接敌的受控车，复用绑定和回池校验。真实殉爆可额外杀伤随行步兵，复测要对比撤离前后人数；固定 4+5 单损场景可用 --city --single-loss 同时保留全伤害场的记录。

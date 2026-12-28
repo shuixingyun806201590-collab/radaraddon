@@ -22,6 +22,8 @@ import static com.yourname.radaraddon.ai.ground.ifv.GroundRelation.*;
 /** TK-017 isolated fixture. Never include this subscriber in the deliverable mod. */
 @Mod.EventBusSubscriber(modid="radaraddon")
 public final class CityRoadProbe {
+    static final boolean SINGLE_LOSS=false;
+    static boolean cookoff;
     static int stage, checks, errors, y, age, start, round, lastBodies, lastBatch, liveSince;
     static long killed,survivor;
     static UUID id;
@@ -49,6 +51,15 @@ public final class CityRoadProbe {
     public static void damage(net.minecraftforge.event.entity.living.LivingHurtEvent event) {
         if(done || data==null || !(event.getEntity() instanceof com.yourname.radaraddon.campaign.soldier.SoldierMob))return;
         say("damage "+event.getSource().getMsgId()+" "+event.getEntity().position()+" amount="+event.getAmount());
+        if (SINGLE_LOSS && cookoff && stage<=4 && event.getSource().getMsgId().startsWith("explosion")) {
+            var row=data.patrols.rows[0];
+            if (row!=null && row.troops!=null) for(int j=0;j<row.strength();j++) {
+                if(row.troops.at(j)!=event.getEntity())continue;
+                say("single-loss fixture: excluding secondary cookoff injury to slot "+j);
+                event.setCanceled(true);
+                break;
+            }
+        }
     }
     @SubscribeEvent(priority=EventPriority.HIGHEST)
     public static void beforeWorldEnd(TickEvent.LevelTickEvent event) {
@@ -166,6 +177,8 @@ public final class CityRoadProbe {
             check(cars==2 && count==10 && row.tanks[0].id==killed && row.tanks[1].id==survivor,"760m retains same vehicles and squads");
             check(Math.abs(row.z-initial)>2,"patrol moving along road");
             com.yourname.radaraddon.munitions.AiCombatMass.restoreGroundWear(survivor,.22);
+            cookoff=true;
+            if(SINGLE_LOSS)say("controlled loss: one tank, one infantryman, no collateral blast damage");
             GroundGuardCasualties.campaignDeath(l,killed);
             var man=row.troops.at(3);
             ((LivingEntity)man).hurt(l.damageSources().genericKill(),1000);

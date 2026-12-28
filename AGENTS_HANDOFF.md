@@ -8,7 +8,7 @@
 
 - **dispatch · [后方日报像素图版](docs/ai/tasks/2026-12-27-rear-daily.md)**　Codex，C:/Users/3k9s/CodexBuilds/nuke1226，integrate-dispatch-20261227 基于 953bcb618b8c。仅 Dispatch 图片、排版、归档图号、印刷脚本与回归。无协议变更，待实测后交统一合线。
 
-- **groundiff1227 · [地面敌我识别](docs/ai/tasks/2026-12-27-ground-iff.md)**　Codex，D:/CodexBuilds/groundiff1227，海猴 integrate-ground-iff-1227。地面 IFF、战壕机动、殉爆、城市巡逻，合日报、性能110、T6。7ec27ae5e35c 定位领车着地异常，已验错峰、读档损伤、补给和易主，追加着地复核再验。1228 新项目另轮。
+- **groundiff1227 · [地面敌我识别](docs/ai/tasks/2026-12-27-ground-iff.md)**　Codex，D:/CodexBuilds/groundiff1227，海猴 integrate-ground-iff-1227@194ba37db6c1，已安装 F9939EB5，含日报、性能110、仿生 T6。敌我 22/22、战壕和回收 17/17、单城定损 22/22。实弹殉爆额外阵亡一人，带损返场仍为一车八人。未测原存档整服重启。1228 另轮交 guard-50，须保留地面和 630 秒设置。
 
 - **guard-50 · [性能110](docs/ai/tasks/2026-12-27-perf110.md)**　接续实装 555b3f45e56e，三车履带、远景调色和分配。保留 630 秒标记。
 - **guard-50 · [性能109](docs/ai/tasks/2026-12-27-perf109.md)**　0edf3f982099 随 555b3f45e56e / E63BE06F 实装。TK-017 三车近景与颜色峰值未达标。X2 保留，已设单次回采，待原机 CSV。 保留独立 continuity 8E6B4C52 与 EE5EA1C6。
