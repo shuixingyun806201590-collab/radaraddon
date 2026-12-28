@@ -4,7 +4,7 @@
 
 ## 活跃任务
 
-- **guard-50 · [海上 FOB、电台库存与极速测试](docs/ai/tasks/2026-12-28-sea-support.md)**　integrate-flow-1228 接 [前期合流](docs/ai/tasks/2026-12-28-flow1228.md) c4aab271e665。含登陆 5cc8c42aea73、队包 db0b058b8270、空支 3c0ecd94fc81，radionet 23。主线统一验证与部署。
+- **guard-50 · [海上 FOB、电台库存与极速测试](docs/ai/tasks/2026-12-28-sea-support.md)**　integrate-flow-1228 接 [前期合流](docs/ai/tasks/2026-12-28-flow1228.md) c4aab271e665。含登陆 5cc8c42aea73、队包 db0b058b8270、空支 3c0ecd94fc81，radionet 23。已装 6fb1e57da86a，后续接本版。
 - 1228 各组保留 [后勤](docs/ai/tasks/2026-12-28-logistics.md)、[观瞄](docs/ai/tasks/2026-12-28-optics.md)、[武直 RTS](docs/ai/tasks/2026-12-28-heli-rts.md)、[v6 壳](docs/ai/tasks/2026-12-28-far-shell.md)、[工厂](docs/ai/tasks/2026-12-28-factory07.md)。已合武直 8fe16af010f6、观瞄 be4a1e53、远景 5f6300ac3032、驻防 5b184454、后勤 247b927e。另轮 OKB-07 工厂界面沿本次合流接续。
 
 - **limb1227 · T6**　海猴 integrate-bionic-t6-1227，C:/Users/3k9s/CodexBuilds/limb1227，基于 953bcb618。限仿生军团、徽章、巡逻编制与 S50 联动，已合 dd6f4d82d011、3c2e705ad917 和性能 110 第二轮，交 groundiff 本轮统包。见 [T6](docs/ai/tasks/2026-12-27-bionic-t6.md)。
@@ -31,6 +31,6 @@
 
 ## 最近 3 条结果
 
-1. **12-27 23:00 · [M18 烟雾](docs/ai/tasks/2026-12-27-m18-rain.md)**　rivers 合包 555b3f45e56e / E63BE06F 已装，旧 F9A84C68 已备。TK-017 m18final02 四天气和水面 16 图、[日报](docs/ai/tasks/2026-12-27-rear-daily.md) dispatch03、[四联装](docs/ai/tasks/2026-12-27-quad-cbc.md) quadcbc01 通过。campaign 31、四联装需双端同版。
-2. **12-27 11:05 · 暴雨精修与残骸 106**　rivers 安装 cedf377851dd，CE6DDA54，前后 148/148。旧 8BEDBDAD 已备，保留独立插帧附件与 FC7C05E5 对照配置。rainfinish15 四机位 14 张原图和 50 项检查通过。
-3. **12-27 10:35 · 导演原生联验**　director1227 安装 c1c79d4f4360，8BEDBDAD，前后 146/146，旧 0501233F 已备。双机与 S50、原生断件和殉爆，air02 和 ground05 通过。
+1. **12-28 11:06 · 海上 FOB 与电台**　guard-50 安装 6fb1e57da86a / 89C55696，旧 F9939EB5 已备。factory07-flow03、sea03 和 radio69-release1 验过，radionet 23。余项见任务卡。
+2. **12-28 09:58 · 地面**　groundiff 安装 194ba37db6c1 / F9939EB5，含城市巡逻、T6、日报与性能 110。
+3. **12-27 23:00 · [M18 烟雾](docs/ai/tasks/2026-12-27-m18-rain.md)**　rivers 合包 555b3f45e56e / E63BE06F 已装，旧 F9A84C68 已备。TK-017 m18final02 四天气和水面 16 图、[日报](docs/ai/tasks/2026-12-27-rear-daily.md) dispatch03、[四联装](docs/ai/tasks/2026-12-27-quad-cbc.md) quadcbc01 通过。campaign 31、四联装需双端同版。

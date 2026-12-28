@@ -18,3 +18,7 @@
 - 上轮 factory07-hover01 三张原图已核，前线、陆地后方和出货终端均能读到弹药直发及八格补给箱路径，见 D:/CodexBuilds/logistics1228/flow.html。
 - TK-017 radio69-r01 和 radio69-r02 各 74 项。第二轮只缩短库存字样，轮盘同时显示 IL-76 与 N90M 从 1/1 到 0/0。实测 JH-17 出击、队包派兵、缺货拒派、巡航弹 4999 券不足、5000 券下单及一次退款、HE 450 券。压缩队包等待并模拟缺员，未实测完整落伞或击落结算。截图与脚本保留在 D:/CodexBuilds/flow1228-test/radioprobe/。
 - TK-017 factory07-sea01 的精简档缺少组装依赖，失败后库存退回。采用含 Copycats 和 Steam 'n' Rails 的完整测试档，sea02 波次通过后，探针末尾的 isAlive 名称映射失败。修正探针并跑 factory07-sea03，同一测试包 4293F9D0，地面与海上编制实扣，双船相隔 38 格不串配，306.5 到 294.5 格入范围。船 8 的 N54 组装成功，两班共 10 个实体逐一核对 UUID 和占用记录，三席均为 ACTIVE。快进边界 99/100、恢复后 599/600 和 699/700 均通过。使用试验港口和服务端入口，完整攻城和武直全程返航仍需另验。
+
+## 正式交付
+
+12-28 11:06，海猴 integrate-flow-1228@6fb1e57da86a，133656743 字节，SHA256 89C55696E60848FF41FBC1FD4328634BB34CB88A7E3B847EFAB24DCF8FAAA4EC。reobfJar、sealCores、3 项封存与 CRC 通过，构建标识 dirty=false。TK-017 radio69-release1 使用原包，74 项通过，8 张原图已审，合线清单安装前后均 208/208，通过后由最后一个槽位原子覆盖，读回一致。客户端与服务器需配套更新。旧包保存在 D:/CodexBuilds/flow1228-test/backup-194ba37db6c1-F9939EB56F.jar。本机记录和原图见 D:/CodexBuilds/flow1228-test/acceptance.html。独立插帧 8E6B4C52、超分配置 EE5EA1C6 未动。
