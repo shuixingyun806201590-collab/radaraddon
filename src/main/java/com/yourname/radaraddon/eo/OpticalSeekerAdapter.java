@@ -19,6 +19,13 @@ import net.minecraft.world.phys.Vec3;
 public final class OpticalSeekerAdapter {
     private OpticalSeekerAdapter() {}
 
+    /** Revoke cached laser commands between raycasts. Other seekers keep their staggered cadence. */
+    public static int runtimePeriod(Entity e) {
+        OpticalFlightState s = OpticalWeaponService.state(e);
+        return s != null && (s.context.mode() == WeaponSeekerMode.LASER || s.laserBomb)
+                ? 1 : OpticalTuning.SEEKER_OBSERVATION_TICKS;
+    }
+
     static Vec3 aim(ServerLevel level, Entity e, OpticalFlightState s) {
         long now = level.getGameTime();
         WeaponLaunchContext c = s.context;
@@ -46,13 +53,16 @@ public final class OpticalSeekerAdapter {
             } else {
                 OpticalLaserSpot last = spot == null ? OpticalLaserSources.memory(level, id) : spot;
                 boolean fromPod = n.getBoolean(LaserSpotGuidance.NBT_FROM_POD);
-                if (last == null || last.ownerShip() != 0
-                        && com.yourname.radaraddon.vs2.VsPhysics.shipById(level, last.ownerShip()) == null
-                        || bomb && (!last.station() || c.operator() == null || !c.operator().equals(last.operator()))
-                        || fromPod && (!n.hasUUID(LaserSpotGuidance.NBT_SPOT) || !last.sourceId().equals(n.getUUID(LaserSpotGuidance.NBT_SPOT)))
-                        || (bomb || fromPod) && (!OpticalLaserSources.matches(last, c.laserCode(), n.getInt(LaserSpotGuidance.NBT_LASER_GROUP))
-                                || n.getInt(LaserSpotGuidance.NBT_LASER_CODE) != c.laserCode())) {
-                    LaserLockLedger.sample(level, c.operator(), id, e.getUUID(), "CODE ERR");
+                boolean missing = last == null || (last.ownerShip() != 0
+                        && com.yourname.radaraddon.vs2.VsPhysics.shipById(level, last.ownerShip()) == null);
+                boolean wrongOwner = bomb && (last == null || !last.station()
+                        || c.operator() == null || !c.operator().equals(last.operator()));
+                boolean wrongSource = fromPod && (!n.hasUUID(LaserSpotGuidance.NBT_SPOT)
+                        || last == null || !n.getUUID(LaserSpotGuidance.NBT_SPOT).equals(last.sourceId()));
+                boolean wrongChannel = (bomb || fromPod) && (n.getInt(LaserSpotGuidance.NBT_LASER_CODE) != c.laserCode()
+                        || !OpticalLaserSources.matches(last, c.laserCode(), n.getInt(LaserSpotGuidance.NBT_LASER_GROUP)));
+                if (missing || wrongOwner || wrongSource || wrongChannel) {
+                    LaserLockLedger.sample(level, c.operator(), id, e.getUUID(), missing && last != null ? "NO POD" : "CODE ERR");
                     s.captured = false; s.lost = true; s.point = null;
                     return gps && !fromPod ? c.aim() : null;
                 }

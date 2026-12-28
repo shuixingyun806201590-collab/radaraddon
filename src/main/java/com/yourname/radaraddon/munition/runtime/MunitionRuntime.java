@@ -172,7 +172,7 @@ public final class MunitionRuntime {
             if(r.kind==com.yourname.radaraddon.ordnance.OrdinanceAssembly.KIND)
                 com.yourname.radaraddon.ordnance.OrdinanceIgnition.observe(level,r.representation,r.state,r.command);
             boolean optical=com.yourname.radaraddon.eo.OpticalWeaponService.owns(r.representation);
-            int observationPeriod=optical?2:4;
+            int observationPeriod=optical?com.yourname.radaraddon.eo.OpticalSeekerAdapter.runtimePeriod(r.representation):4;
             if((r.definition.guidance()!=MunitionGuidanceAdapter.NONE || optical) && (!r.guidanceObserved
                     || Math.floorMod(now,observationPeriod)==Math.floorMod(r.id.hashCode(),observationPeriod))) {
                 r.command.guidance.clear();
