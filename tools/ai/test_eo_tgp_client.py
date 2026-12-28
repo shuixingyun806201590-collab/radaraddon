@@ -232,6 +232,10 @@ def item3_laser(work: Path, mutate: str | None = None):
                 end += 1
                 break
         end += 1
+    line_start = hud.index("String line = EoTgpText.range(range);")
+    line_end = hud.index("centered(g, font, line, L.cx, L.rangeY", line_start)
+    range_line = hud[line_start:line_end]
+    assert "bottom(g, font, L, track, ballistic);" in hud
     method = hud[start:end].replace('private static int laserSeconds', 'static int laserSeconds')
     if mutate == 'no-reset':
         method = method.replace('laserWasOn = false;', '/* keep was-on */;', 1)
@@ -240,11 +244,21 @@ def item3_laser(work: Path, mutate: str | None = None):
         'com/yourname/radaraddon/client/eo/EoTgpText.java': (JAVA / (P + 'client/eo/EoTgpText.java')).read_text(encoding='utf-8'),
         'LaserProbe.java': f'''
 import com.yourname.radaraddon.client.eo.EoTgpText;
+import java.util.Locale;
 public class LaserProbe {{
+ static class LaserTargetingPodBlockEntity {{ static final int MAX_LASE_RANGE=5000; }}
+ static class EoWeapons {{ static double tofSpeedSelected(Object slots,int sel){{return 70;}} }}
+ static String rangeLine(boolean ballistic) {{
+  Object slots=null; int sel=0; double range=170;
+  {range_line}
+  return line;
+ }}
  static int n; static void check(boolean c,String m){{n++; if(!c) throw new AssertionError(m);}}
  static long laserOnNanos; static boolean laserWasOn;
  {method}
  public static void main(String[] a){{
+  check(!rangeLine(true).contains("TOF") && rangeLine(true).contains("170"),"CCIP and rocket sights own their flight time");
+  check(rangeLine(false).contains("TOF 2.4"),"guided sight retains line-of-sight estimate");
   long t0=1_000_000_000L;
   check(laserSeconds(false,t0)==0,"off is zero");
   check(laserSeconds(true,t0)==0,"rising edge starts at 0");
