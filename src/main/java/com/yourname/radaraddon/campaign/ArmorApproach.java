@@ -19,17 +19,23 @@ final class ArmorApproach {
     private long target, nextProbe, nextOrder;
     private boolean covered, holding;
     private Vec3 waypoint;
-    private int failures;
+    private int failures, flank;
+    // Anchor the first close pass. A continuing lock must not turn into an
+    // endless orbit, or launch both wings out of the defended sector.
+    private double anchorX, anchorZ, acrossX, acrossZ;
+    private boolean cutting, formed;
+    private double pace;
+    private long started;
 
     boolean engaged() { return target > 0; }
     Vec3 waypoint() { return waypoint; }
     boolean holding() { return holding; }
-    double speed() { return covered ? 7 : 12; }
+    double speed() { return pace; }
 
     private void clear() {
         target = nextProbe = nextOrder = 0;
         failures = 0;
-        covered = holding = false;
+        covered = holding = cutting = formed = false;
         waypoint = null;
     }
 
@@ -64,7 +70,7 @@ final class ArmorApproach {
             nextOrder = 0;
         }
         boolean wasHolding = holding;
-        boolean replan = plan(level, id, opponent, now, GroundNavGoto.needsRetry(id));
+        boolean replan = plan(level, id, opponent, now, GroundNavGoto.needsRetry(id), 0);
         if (holding) {
             if (GroundNavGoto.frontOrder(id)) GroundNavGoto.stop(id);
             if (!wasHolding) GroundPilots.reset(id);
@@ -80,17 +86,20 @@ final class ArmorApproach {
 
     // Campaign platoons own a different navigator. They consume only the computed
     // waypoint and brake state and never allocate a competing GroundNavGoto slot.
-    boolean plan(ServerLevel level, long id, long opponent, long now, boolean retry) {
+    boolean plan(ServerLevel level, long id, long opponent, long now, boolean retry, double fallbackLane) {
         if (opponent <= 0 || opponent == id) {
             clear();
             return false;
         }
-        if (opponent != target) {
-            target = opponent;
+        double wing = GroundGuardCombat.assaultLane(level, id, now, fallbackLane);
+        if (!engaged()) {
+            flank = (id & 1) == 0 ? 1 : -1;
             nextOrder = 0;
             failures = 0;
-            holding = false;
+            holding = cutting = false;
         }
+        // A turret changing targets must not tear down the current route every scan.
+        target = opponent;
         Object own = VsPhysics.loadedShipById(level, id), enemy = VsPhysics.loadedShipById(level, opponent);
         Vec3 a = VsPhysics.worldPos(own), b = VsPhysics.worldPos(enemy);
         AABB self = VsPhysics.worldBounds(own), other = VsPhysics.worldBounds(enemy);
@@ -111,25 +120,52 @@ final class ArmorApproach {
         double clearance = distance - extent(self, a, dx, dz) - extent(other, b, -dx, -dz);
         double available = clearance - ArmorSpacing.gap(covered);
         Vec3 v = VsPhysics.linearVelocity(own), w = VsPhysics.linearVelocity(enemy);
-        double brake = ArmorSpacing.brake(v.x * dx + v.z * dz, -w.x * dx - w.z * dz,
-                GroundPilots.modelOf(id).brakeDecel);
-        if (!Double.isFinite(available + brake) || ArmorSpacing.hold(available, brake, holding)) return halt();
+        double closing = v.x * dx + v.z * dz;
+        double brake = ArmorSpacing.brake(closing, -w.x * dx - w.z * dz, GroundPilots.modelOf(id).brakeDecel);
+        if (!Double.isFinite(available + brake) || ArmorSpacing.mustBrake(available, brake, closing, holding))
+            return halt();
+
         holding = false;
-        if (now < nextOrder) return false;
-        nextOrder = now + 12;
-        double step = ArmorSpacing.step(available);
-        // Alternate a small lateral detour after a failed leg. Never advance the
-        // longitudinal goal through the clearance boundary to get around cover.
-        failures = retry ? failures % 4 + 1 : 0;
-        double side = failures == 0 ? 0 : (failures % 2 == 1 ? 1 : -1) * ((failures + 1) / 2) * 5;
-        Vec3 next = a.add(dx * step - dz * side, 0, dz * step + dx * side);
-        if (!retry && waypoint != null) {
-            if (waypoint.distanceToSqr(next) < 16) return false;
-            double wx = waypoint.x - a.x, wz = waypoint.z - a.z;
-            double forward = wx * dx + wz * dz;
-            if (forward > 9 && forward <= available && Math.abs(wx * dz - wz * dx) < 6) return false;
+        boolean cut = ArmorSpacing.cut(available, brake, covered, cutting);
+        // The platoon is formed on a five-tick cadence, often after our first leg.
+        // Spread once at join, without restarting on every reshuffle or turret handoff.
+        if (!formed && !cut && Math.abs(wing) > .1) {
+            formed = true;
+            waypoint = null;
         }
-        waypoint = next;
+        if (waypoint != null && cut == cutting) {
+            double wx = waypoint.x - a.x, wz = waypoint.z - a.z;
+            double remaining = Math.hypot(wx, wz);
+            double forward = wx * dx + wz * dz;
+            // Give the shared planner time to finish and the hull time to pivot.
+            // Preserve a safe leg even if the turret picks a neighbouring target.
+            if (forward <= Math.max(0, available - 1) && forward >= -remaining * .7) {
+                if (now < nextOrder) return false;
+                if (!retry && remaining > (cut ? 5 : 10) && now - started < 180) return false;
+            }
+        }
+        if (retry && now < nextOrder && waypoint != null) return false;
+        if (cut && !cutting) {
+            if (Math.abs(wing) > .1) flank = wing > 0 ? 1 : -1;
+            anchorX = a.x;
+            anchorZ = a.z;
+            acrossX = -dz;
+            acrossZ = dx;
+        } else if (cut) {
+            double offset = (a.x - anchorX) * acrossX + (a.z - anchorZ) * acrossZ;
+            flank = ArmorSpacing.returnLeg(offset, dx * acrossZ - dz * acrossX, flank, covered);
+        }
+        if (retry || waypoint != null && now - started >= 180) {
+            flank = -flank;
+            failures = failures % 4 + 1;
+        } else failures = 0;
+        cutting = cut;
+        started = now;
+        nextOrder = now + 12 + (id & 3);
+        pace = cut ? (covered ? 4 : 6) : (covered ? 6 : 10);
+        double step = ArmorSpacing.forward(available, cut, covered);
+        double side = ArmorSpacing.lateral(wing, flank, cut, covered, failures);
+        waypoint = a.add(dx * step - dz * side, 0, dz * step + dx * side);
         return true;
     }
 

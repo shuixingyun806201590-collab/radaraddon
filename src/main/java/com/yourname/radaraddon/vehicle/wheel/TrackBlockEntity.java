@@ -1181,6 +1181,28 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		if (src != null && src.dropPx != 0) setDrop(src.dropPx);
 	}
 
+    // Client pose only. Tension in a continuous belt limits the unsupported
+    // run between two loaded road wheels. Keep hydro, impacts and broken rows.
+    double bridgeCompression(double target) {
+        if (!(roadHp > 0) || beltOff || level == null || !getBlockState().hasProperty(TrackBlock.FACING)
+                || kind() == WheelKind.TRACK_GIANT) return target;
+        int i = rowIndex(), n = rowCells();
+        int left = supportedWheel(i, -1, n, 3);
+        if (left == 0 || supportedWheel(i, 1, n, 4 - left) == 0) return target;
+        return Math.max(target, kind().sag * kind().travel - 1.0 / 16);
+    }
+
+    private int supportedWheel(int index, int dir, int count, int limit) {
+        for (int d = 1; d <= limit; d++) {
+            int j = index + dir * d;
+            if (j < 0 || j >= count) break;
+            var wheel = rowCell(j);
+            if (wheel == null || wheel.beltOff || !(wheel.roadHp > 0)) break;
+            if (wheel.visContact) return d;
+        }
+        return 0;
+    }
+
 	/** 本格在本排是第几格（0 = 车头格 … rowCells−1 = 排尾格）。 */
 	public int rowIndex() {
 		if (level == null) return 0;

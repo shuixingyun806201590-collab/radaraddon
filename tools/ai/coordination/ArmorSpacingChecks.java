@@ -46,6 +46,32 @@ public final class ArmorSpacingChecks {
                 }
             }
         }
+        for (boolean urban : new boolean[]{false,true}) {
+            for (int available=-20;available<=180;available++) {
+                check(!ArmorSpacing.mustBrake(available,1.5,0,true),"resume lateral from rest");
+                check(!ArmorSpacing.mustBrake(available,1.5,-1,true),"leaving gap");
+                boolean cut=ArmorSpacing.cut(available,1.5,urban,false);
+                double f=ArmorSpacing.forward(available,cut,urban);
+                if(available<0)check(cut && f<0,"recover invaded gap");
+                if(available>0)check(f<=available,"never plan through clearance");
+                double left=ArmorSpacing.lateral(-1,-1,cut,urban,0);
+                double right=ArmorSpacing.lateral(1,1,cut,urban,0);
+                check(left<0 && left==-right,"split without crossing");
+                if(cut)check(Math.abs(left)>=10,"brisk sidestep");
+                else check(f>0,"advance");
+                for (int v=1;v<=14;v++) {
+                    double b=ArmorSpacing.brake(v,v,7.79);
+                    check(ArmorSpacing.mustBrake(available,b,v,false)==ArmorSpacing.hold(available,b,false),
+                            "preserve braking for closing hull");
+                }
+            }
+        }
+        for (int sign : new int[]{-1,1}) {
+            check(ArmorSpacing.returnLeg(16*sign,1,sign,false)==-sign,"open return leg");
+            check(ArmorSpacing.returnLeg(8*sign,1,sign,false)==sign,"finish current pass");
+            check(ArmorSpacing.returnLeg(8*sign,1,sign,true)==-sign,"short urban pass");
+            check(ArmorSpacing.returnLeg(16*sign,-1,sign,false)==sign,"reversed bearing");
+        }
         System.out.println("ArmorSpacingChecks " + count + " passed");
     }
 }

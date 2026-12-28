@@ -32,6 +32,34 @@ final class ArmorSpacing {
         return available <= braking + (holding ? 5 : 0);
     }
 
+    // Arrest inward momentum only. A hull at rest can pivot and leave
+    // tangentially, even if an opponent already entered the exclusion zone.
+    static boolean mustBrake(double available, double braking, double closing, boolean holding) {
+        return closing > .35 && hold(available, braking, holding);
+    }
+
+    static boolean cut(double available, double braking, boolean covered, boolean cutting) {
+        return available <= Math.max(braking + 5, covered ? 11 : 22) + (cutting ? 9 : 0);
+    }
+
+    static double forward(double available, boolean cut, boolean covered) {
+        if (!cut) return Math.min(step(available), Math.max(0, available - (covered ? 5 : 12)));
+        return Math.max(covered ? -5 : -9, Math.min(covered ? 4 : 9, (available - (covered ? 5 : 12)) * .65));
+    }
+
+    // Choose the tangent leading back into this tank's lane, accounting
+    // for the changing bearing to a moving or newly selected opponent.
+    static int returnLeg(double offset, double alignment, int flank, boolean covered) {
+        if (Math.abs(offset) < (covered ? 6 : 12) || Math.abs(alignment) < .2) return flank;
+        return offset * alignment > 0 ? -1 : 1;
+    }
+
+    static double lateral(double wing, int flank, boolean cut, boolean covered, int failures) {
+        if (cut) return flank * (covered ? 10 : 19);
+        if (failures > 0) return flank * (6 + 4 * ((failures-1)/2));
+        return wing * (covered ? 5 : 11);
+    }
+
     static double step(double available) {
         return Math.max(0, Math.min(36, available - 1));
     }

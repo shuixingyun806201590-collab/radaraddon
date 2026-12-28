@@ -1238,7 +1238,7 @@ public final class CampaignGroundTanks {
 				RadarAddonMod.LOGGER.info("[GV-11] T-72 {} track repaired by the crew: mobile again", u.contact);
 			}
 			int disabled=CampaignFarShells.flags(l,u);
-            rt.immobile = CityDefense.N1000.equals(u.blueprint) || broken || (disabled&2)!=0 || HOLD_TASK.equals(u.task);
+            rt.immobile = (CityDefense.N1000.equals(u.blueprint) && CampaignSiegeTanks.siege(u)) || broken || (disabled&2)!=0 || HOLD_TASK.equals(u.task);
 			rt.tac.immobile = rt.immobile;
 			rt.tac.rank = rank;
 			Vec3 shared=rank==0 ? RegionOrders.location(l,"P"+p.key,0) : null;
@@ -1276,9 +1276,10 @@ public final class CampaignGroundTanks {
 		var unit = rt.tac;
 		var memory = unit.tac.memory;
 		long opponent = 0;
-		if (!standDown && !rt.immobile && memory.mode != GroundMode.REPAIR && memory.mode != GroundMode.BREAK
-				&& memory.mode != GroundMode.SCOOT && memory.mode != GroundMode.FLANK
-				&& (RegionOrders.location(level, "P" + platoon, 0) == null || RegionOrders.focusShip(level, "P" + platoon) > 0)) {
+		boolean mayPush = !standDown && !rt.immobile && RegionOrders.armorMayPush(level, "P" + platoon);
+		if (!mayPush) GroundGuardCombat.yieldToOrder(level, rt.shipId);
+		if (mayPush && memory.mode != GroundMode.REPAIR && memory.mode != GroundMode.BREAK
+				&& memory.mode != GroundMode.SCOOT && memory.mode != GroundMode.FLANK) {
 			if (unit.driverOnly()) opponent = GroundGuardCombat.approachTarget(level, rt.shipId);
 			else {
 				GroundTrack track = memory.target();
@@ -1286,7 +1287,7 @@ public final class CampaignGroundTanks {
 			}
 		}
 		var approach = rt.approach;
-		boolean changed = approach.plan(level, rt.shipId, opponent, now, unit.nav.failed());
+		boolean changed = approach.plan(level, rt.shipId, opponent, now, unit.nav.failed(), unit.rank == 0 ? 0 : (unit.rank % 2 == 1 ? -1 : 1));
 		Vec3 point = approach.waypoint();
 		unit.nav.approach(approach.engaged(), changed, point == null ? 0 : point.x,
 				point == null ? 0 : point.z, point == null ? 0 : approach.speed());

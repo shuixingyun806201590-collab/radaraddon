@@ -93,10 +93,24 @@ public final class GroundGuardCombat {
 
     public static long approachTarget(ServerLevel level, long shipId) {
         GroundGuardState state = get(level, shipId);
-        if (state == null || !GroundGuardRules.cannon(state.model) || state.target == null
+        if (state == null || state.battery || !GroundGuardRules.cannon(state.model) || state.target == null
                 || state.target.shipId() <= 0 || state.gun == null || state.gun.manual()) return 0;
         long age = level.getGameTime() - state.lastTick;
         return age >= 0 && age <= 2 ? state.target.shipId() : 0;
+    }
+
+    /** Leave driving to the order (including a stationary hold), independently of gunnery. */
+    public static void yieldToOrder(ServerLevel level, long id) {
+        GroundGuardState state = get(level, id);
+        if (state != null) state.motion.routeAt = level.getGameTime();
+    }
+
+    /** Called only by an active automatic armour navigator. */
+    public static double assaultLane(ServerLevel level, long id, long now, double fallback) {
+        GroundGuardState state = get(level, id);
+        if (state == null || state.battery) return fallback;
+        state.motion.routeAt = now;
+        return state.motion.net != null ? state.motion.wing : fallback;
     }
 
     public static boolean yieldDrive(ServerLevel level, long id, BlockPos pos, boolean manual) {

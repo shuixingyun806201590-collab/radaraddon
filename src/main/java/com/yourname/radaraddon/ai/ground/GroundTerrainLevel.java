@@ -230,7 +230,7 @@ public final class GroundTerrainLevel implements GroundTerrain {
 		}
 		// [rule crush] GV-13: a fence / garden wall / glass the tracks crush (before the overhang and tag rules that would call it SOLID)
 		if (gap>0 && road==CampaignRoadQuery.NONE && floorMaterial(state)) {
-            int bank=bridgeHeight(x,z,top);
+            int bank=bridgeHeight(level,pos,x,z,top,gap);
             if (bank>top) {
                 lastHeight=bank+1.0;
                 lastClass=GroundCell.OPEN;
@@ -353,32 +353,32 @@ public final class GroundTerrainLevel implements GroundTerrain {
     }
 
     // A continuous dry depression with two solid shoulders. Reject cliffs, fluid, roofs and unloaded columns.
-    private int bridgeHeight(int x,int z,int floor) {
+    public static int bridgeHeight(ServerLevel level, BlockPos.MutableBlockPos pos, int x, int z, int floor, int gap) {
         for(int dx=0;dx<=1;dx++){
             int dz=1-dx;
-            int l=rawHeight(x-dx,z-dz), r=rawHeight(x+dx,z+dz);
+            int l=rawHeight(level,x-dx,z-dz), r=rawHeight(level,x+dx,z+dz);
             if(l<floor || r<floor) continue;
             int left=1,right=1;
-            while(left<=gap && l==floor)l=rawHeight(x-(++left)*dx,z-left*dz);
+            while(left<=gap && l==floor)l=rawHeight(level,x-(++left)*dx,z-left*dz);
             if(left>gap || l<=floor)continue;
-            while(left+right<=gap+1 && r==floor)r=rawHeight(x+(++right)*dx,z+right*dz);
+            while(left+right<=gap+1 && r==floor)r=rawHeight(level,x+(++right)*dx,z+right*dz);
             if(left+right>gap+1 || l<=floor || r<=floor || Math.abs(l-r)>1 || Math.max(l,r)>floor+5)continue;
-            if(!shoulder(x,z,-dx,-dz,left,l) || !shoulder(x,z,dx,dz,right,r))continue;
+            if(!shoulder(level,pos,x,z,-dx,-dz,left,l) || !shoulder(level,pos,x,z,dx,dz,right,r))continue;
             boolean ok=true;
             for(int k=1-left;k<right;k++){
                 int px=x+dx*k,pz=z+dz*k;
                 var ch=level.getChunkSource().getChunkNow(px>>4,pz>>4);
-                if(ch==null || !floorMaterial(ch.getBlockState(pos.set(px,floor,pz)))){ok=false;break;}
+                if(ch==null || rawHeight(level,px,pz)!=floor || !floorMaterial(ch.getBlockState(pos.set(px,floor,pz)))){ok=false;break;}
             }
             if(ok)return Math.min(l,r);
         }
         return floor;
     }
 
-    private boolean shoulder(int x,int z,int dx,int dz,int step,int lip){
+    private static boolean shoulder(ServerLevel level, BlockPos.MutableBlockPos pos, int x,int z,int dx,int dz,int step,int lip){
         for(int i=0;i<2;i++){
             int px=x+dx*(step+i),pz=z+dz*(step+i);
-            int top=rawHeight(px,pz);
+            int top=rawHeight(level,px,pz);
             if(top<lip-1 || top>lip+1)return false;
             var ch=level.getChunkSource().getChunkNow(px>>4,pz>>4);
             if(ch==null)return false;
@@ -414,7 +414,8 @@ public final class GroundTerrainLevel implements GroundTerrain {
 	static boolean shoulders(int floor,int lip,int a,int b){
 		return lip>floor && lip<=floor+4 && a>=lip-1 && a<=lip && b>=lip-1 && b<=lip;
 	}
-	private int rawHeight(int x,int z){
+	private int rawHeight(int x,int z){return rawHeight(level,x,z);}
+	private static int rawHeight(ServerLevel level,int x,int z){
 		var chunk=level.getChunkSource().getChunkNow(x>>4,z>>4);
 		return chunk==null?Integer.MIN_VALUE:chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x&15,z&15);
 	}

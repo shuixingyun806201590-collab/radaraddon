@@ -22,6 +22,8 @@ final class GroundGuardRoute {
         int steps = (int)Math.ceil(length);
         double[] window = new double[5];
         double[] prev = new double[3];
+        var probe = new BlockPos.MutableBlockPos();
+        int gap = model == GroundModel.T72 ? 3 : model == GroundModel.N1000 ? 8 : 0;
         double initial = 0;
         for (int k = 0; k <= steps; k++) {
             double d = length * k / steps;
@@ -35,6 +37,10 @@ final class GroundGuardRoute {
                 var pos = BlockPos.containing(x, y, z);
                 if (chunk == null || !s.level.getWorldBorder().isWithinBounds(pos)
                         || !chunk.getFluidState(pos).isEmpty() || !chunk.getFluidState(pos.below()).isEmpty()) return false;
+                // Match the tracked navigation map even when the first sample
+                // is already over a dry slot. Keep sight and projectile rays raw.
+                if (gap > 0 && (k == 0 || y < prev[j])) y = com.yourname.radaraddon.ai.ground.GroundTerrainLevel.bridgeHeight(
+                        s.level, probe, pos.getX(), pos.getZ(), pos.getY()-1, gap) + 1.0;
                 if (k != 0 && Math.abs(y - prev[j]) > Math.min(1.05, model.maxStepBlocks + .05)) return false;
                 prev[j] = y;
             }

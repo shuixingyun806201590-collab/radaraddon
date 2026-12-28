@@ -31,6 +31,10 @@ final class GroundGuardMotion {
     GroundManeuver move = FREE;
     GroundIfvTarget threat;
     Vec3 goal, firingPoint, axis;
+    // The route owner sends a heartbeat AFTER the core tick. A missing owner
+    // relinquishes the hull on the next tick; the cannon never depends on it.
+    long routeAt = Long.MIN_VALUE;
+    double wing;
     long lastContact, firedAt = -999, started, cool, nextProbe, stable, assigned, smokeAt = -999;
     long lastBlocked = -999, lastCrew, killed;
     int tries, blocks, slot, flank = 1;
@@ -67,6 +71,8 @@ final class GroundGuardMotion {
     }
 
     void cancel() {
+        routeAt = Long.MIN_VALUE;
+        wing = 0;
         autonomous = shot = screen = false;
         threat = null;
         tries = blocks = 0;
@@ -226,6 +232,13 @@ final class GroundGuardMotion {
         if (now - lastCrew >= 5 || lastCrew == 0) {
             crew.update(s.level, s.sight, RULES, hull.x(), hull.y(), hull.z(), hull.yaw(), now);
             lastCrew = now;
+        }
+        if (routeAt >= now - 1) {
+            // Do not brake an active routed column just because its platoon
+            // assigned OVERWATCH or the gun reloaded. Keep the casualty stop.
+            free();
+            shot = false;
+            return mobile() ? null : GroundDriveIntent.STOP;
         }
         if (threat == null) return null;
         if (s.target == null || now - lastContact > 1 || move != FREE || shot || role != GroundBoundRole.DEFEND) {

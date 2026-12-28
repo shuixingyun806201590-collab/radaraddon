@@ -560,6 +560,8 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 		// 支柱加长：客户端按同一规则走（同步包只纠偏）
 		dispExtender.step(TICK, LandingGearPose.extendable(kind) ? extTenths / 10.0 : 0.0, wantDown, sequencer.gear());
 		double target = sequencer.gear() >= 1.0 ? visComp : 0.0;
+        if (!visContact && this instanceof TrackBlockEntity track)
+            target = track.bridgeCompression(target);
 		if (target < dispComp) {
 			dispComp = Math.max(target, dispComp - VIS_EXTEND_SPEED * TICK);
 		} else {

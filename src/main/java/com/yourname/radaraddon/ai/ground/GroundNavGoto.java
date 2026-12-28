@@ -69,7 +69,10 @@ public final class GroundNavGoto {
         if(name==null||name.isBlank())name="t72";
         int length=spans.computeIfAbsent(name,n->span(level,n));
         if(length<2)return map;
-        return tracks.computeIfAbsent(length,n->{
+        // The N54's outer guides span the slot even on blueprints with only
+        // six heavy contact cells. Do not grant this clearance to wheeled cars.
+        int span = "n54".equals(name) ? Math.max(7, length) : length;
+        return tracks.computeIfAbsent(span,n->{
             var terrain=GroundTerrainLevel.of(level);
             if(terrain==null)return map;
             terrain.tracked(n);

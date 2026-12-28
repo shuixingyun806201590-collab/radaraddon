@@ -26,6 +26,9 @@ public final class RegionTask {
     public Integer attack;
     public long attackHull;
     public RegionGoal goal;
+    // ADVANCE completes as a hold for route planning, but is not a gun emplacement order.
+    public boolean completedAdvance;
+    public boolean allowsArmorPush() { return order == ADVANCE || order == HOLD && completedAdvance; }
     public int order, mask=Participant.ALL, priority=1, stage;
     public long version=1, round;
     public int rosterHash, iff;
@@ -61,7 +64,7 @@ public final class RegionTask {
         release(key);
     }
     public void move(RegionGoal next,int mode) {
-        attack=null;attackHull=0;goal=next; order=mode; stage++; phase="转移";
+        completedAdvance=false;attack=null;attackHull=0;goal=next; order=mode; stage++; phase="转移";
         flightState.clear();settled.clear();flightBearing=Double.NaN;
         best.clear(); progress.clear(); waiting.clear(); blocked.clear();
         dirty=true; version++;
@@ -88,7 +91,7 @@ public final class RegionTask {
         if(goal.sector()>=0 && !captured){phase="等待区域归属";return false;}
         RegionGoal next=queue.pollFirst();
         if(next==null && goal.sector()>=0)next=adjacent.get();
-        if(next==null){order=HOLD;version++;phase="驻留";}
+        if(next==null){completedAdvance=true;order=HOLD;version++;phase="驻留";}
         else move(next,ADVANCE);
         return true;
     }

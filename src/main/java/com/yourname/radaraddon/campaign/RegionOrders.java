@@ -44,6 +44,12 @@ public final class RegionOrders extends SavedData {
         if(l!=l.getServer().overworld())return null;
         var t=get(l).focus.get(key);return t==null?null:t.attack;
     }
+    private final Set<String> assault=new HashSet<>();
+    static boolean armorMayPush(ServerLevel level,String key) {
+        if(level!=level.getServer().overworld())return true;
+        var r=get(level);
+        return !r.goals.containsKey(key) || r.assault.contains(key);
+    }
     private final Map<String,Vec3> goals=new HashMap<>();
     private final Map<String,Participant> assigned=new HashMap<>();
     private final Set<UUID> ready=new HashSet<>();
@@ -277,7 +283,7 @@ public final class RegionOrders extends SavedData {
             if(now-lastAuto>=20 || urgent){auto(d);lastAuto=now;}
             if(plans.isEmpty() && campaign.isEmpty() && goals.isEmpty()) {
                 helicopters.begin();helicopters.finish(l);
-                focus.clear();transit.clear(l);
+                focus.clear();assault.clear();transit.clear(l);
                 lastScan=now; lastSnapshot=-100; urgent=false; pending.clear(); air.clear(); units.clear(); owners.clear(); towns.clear();
                 return;
             }
@@ -378,7 +384,7 @@ public final class RegionOrders extends SavedData {
         for(RegionTask t:work)if(t.leader!=null && enabled && ready.contains(t.leader))
             transit.apply(l,t,units,helicopters.reserved,p->p.available() && t.permits(p) && ready.contains(p.owner()) && air.allowed(p.key(),t.team,t.iff));
         transit.finish(l);
-        focus.clear();
+        focus.clear();assault.clear();
         for(RegionTask t:work)if(t.leader==null || enabled && ready.contains(t.leader))for(var entry:t.active.entrySet()) {
             String key=entry.getKey();
             Participant p=units.get(key);
@@ -387,6 +393,9 @@ public final class RegionOrders extends SavedData {
             if(t.attack!=null)focus.put(key,t);
             Assignment a=entry.getValue();
             if(a.waiting() && p.air())continue;
+            // Refresh even if the new order targets the exact same coordinates.
+            if(!a.waiting() && (t.allowsArmorPush() || t.attack!=null && t.attackHull>0))assault.add(key);
+            else assault.remove(key);
             RegionGoal goal=a.goal();
             if(!remoteFoot.contains(key) && !goal.equals(t.goal) && !CampaignChunks.loaded(l,new BlockPos(goal.x(),0,goal.z())))goal=t.goal;
             Vec3 target=a.waiting()?new Vec3(p.x(),0,p.z()):new Vec3(goal.x()+.5,0,goal.z()+.5);

@@ -231,7 +231,8 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
         if (event.phase != TickEvent.Phase.END) return;
         ServerLevel l = event.getServer().overworld();
         for (FrontTank v : FRONT.values()) {
-            if (v.present(l) && v.death < 0 && !v.service.busy()) v.approach.update(l, v.id, false);
+            if (v.present(l) && v.death < 0 && !v.service.busy()
+                    && (!v.home || mayPush(l, v.id, v.token))) v.approach.update(l, v.id, false);
             else v.approach.cancel(v.id);
         }
         if (!TESTS.isEmpty()) TESTS.values().removeIf(v -> {
@@ -244,9 +245,9 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
         });
         for (FriendlyTank t : ORDERS.values()) {
             if (t.build != null || t.ship <= 0) continue;
-            if (t.level != l || !t.mode.equals("auto") || t.cease || t.returning || t.ride != null || t.service.busy()
+            if (t.level != l || !(t.mode.equals("auto") || t.mode.equals("attack")) || t.cease || t.returning || t.ride != null || t.service.busy()
                     || t.seen < t.regroup || l.getGameTime() - t.seen > 2
-                    || (RegionOrders.location(l, "T"+t.token, 0) != null && orderedShip(l, t.ship) <= 0)) {
+                    || !mayPush(l, t.ship, t.token)) {
                 t.approach.cancel(t.ship);
                 continue;
             }
@@ -578,6 +579,12 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
         return null;
     }
 
+    private static boolean mayPush(ServerLevel level, long ship, UUID token) {
+        if (RegionOrders.armorMayPush(level, "T"+token)) return true;
+        GroundGuardCombat.yieldToOrder(level, ship);
+        return false;
+    }
+
     static void stop(FriendlyTank t) {
         t.approach.cancel(t.ship);
         GroundNavGoto.stop(t.ship);
@@ -746,7 +753,10 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
                 t.regroup = t.seen + 100;
                 t.driveStatus = "已回防";
             } else if (auto && t.logistics && shared == null) t.goal = null;
-            else if (!follow && shared==null) t.mode = "hold";
+            else if (t.mode.equals("goto") || t.mode.equals("attack")) {
+                t.mode = "auto";
+                t.goal = null;
+            } else if (!follow && shared==null) t.mode = "hold";
             return;
         }
         Vec3 aim = follow ? goal.subtract(delta.normalize().scale(10)) : goal;

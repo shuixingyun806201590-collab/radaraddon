@@ -50,6 +50,7 @@ final class RegionPlanData {
         ListTag list=new ListTag();
         for(RegionTask t:plans.values()) {
             CompoundTag tag=describe(t);
+            if(t.completedAdvance)tag.putBoolean("completedAdvance",true);
             tag.putString("team",t.team); tag.putInt("iff",t.iff);
             tag.putLong("round",t.round);
             tag.putIntArray("recent",t.recent.stream().mapToInt(i->i).toArray());
@@ -72,6 +73,7 @@ final class RegionPlanData {
             if(plans.containsKey(tag.getUUID("id")) || !owners.add(leader))continue;
             RegionTask t=new RegionTask(tag.getUUID("id"),leader,tag.getString("team"),point(tag),
                 Math.max(0,Math.min(3,tag.getInt("order"))));
+            t.completedAdvance=t.order==RegionTask.HOLD && tag.getBoolean("completedAdvance");
             t.version=tag.getLong("version")+1; t.iff=tag.getInt("iff");
             t.priority=Math.max(0,Math.min(2,tag.getInt("priority")));
             t.mask=tag.getInt("mask") & Participant.ALL;

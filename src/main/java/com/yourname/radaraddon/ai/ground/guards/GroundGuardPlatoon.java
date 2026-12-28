@@ -21,6 +21,7 @@ final class GroundGuardPlatoon {
         Map<Long, ArrayList<GroundGuardState>> cells = new HashMap<>();
         for (var s : units.values()) {
             var m = s.motion;
+            m.wing = 0;
             if (s.lastTick != now || !m.autonomous || m.threat == null || now - m.lastContact > 200) {
                 m.assign(null, 0, GroundBoundRole.DEFEND);
                 continue;
@@ -58,6 +59,18 @@ final class GroundGuardPlatoon {
             Arrays.fill(group, n, group.length, null);
             if (!Arrays.equals(previous,group) || first.local.members != n) first.local.clear();
             if (n == 1) { first.assign(null, 0, GroundBoundRole.DEFEND); continue; }
+            // Rank across the attack axis, not by spawn order: the left and
+            // right hulls fan outward without crossing the leader's track.
+            for (int j=0; j<n; j++) {
+                var self = group[j];
+                int rank = 0;
+                for (int k=0; k<n; k++) {
+                    var mate = group[k];
+                    double across = (self.center.z - mate.center.z)*axis.x - (self.center.x - mate.center.x)*axis.z;
+                    if (across > 0 || across == 0 && self.shipId > mate.shipId) rank++;
+                }
+                self.motion.wing = (2.0*rank - n + 1)/(n - 1);
+            }
             plan(first, n, now);
         }
     }
