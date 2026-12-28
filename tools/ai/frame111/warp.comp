@@ -1,0 +1,142 @@
+#version 430 core
+// Offline reference only. No SR textures or in-flight provider resources.
+// Dispatch passes 0..5 over the same positive dimensions, ceil(size / 8).
+// Between dispatches use glMemoryBarrier(GL_SHADER_STORAGE_BARRIER_BIT).
+// Include GL_BUFFER_UPDATE_BARRIER_BIT before a test reads the final buffers.
+// Colors stay packed 32-bit words; no averaging or format conversion.
+layout(local_size_x = 8, local_size_y = 8) in;
+
+layout(std430, binding = 0) readonly buffer WorldLayer { uint world[]; };
+layout(std430, binding = 1) readonly buffer FinalLayer { uint finalRGBA[]; };
+layout(std430, binding = 2) readonly buffer HudCoverage { uint hudMask[]; };
+layout(std430, binding = 3) readonly buffer DepthLayer { float depth[]; };
+layout(std430, binding = 4) readonly buffer ObjectMotion { vec2 velocity[]; };
+// Three N-word planes: nearest depth key, winning source index, safe source index.
+layout(std430, binding = 5) buffer Scratch { uint work[]; };
+layout(std430, binding = 6) writeonly buffer ResultLayer { uint resultRGBA[]; };
+layout(std430, binding = 7) buffer Decision {
+    uint reason;
+    uint rejected;
+    uint visibleCount;
+    uint reservedWord;
+};
+
+layout(location = 0) uniform int uPass;
+layout(location = 1) uniform ivec2 uSize;
+layout(location = 2) uniform float uDtMs;
+layout(location = 3) uniform float uNearOverFar;
+layout(location = 4) uniform float uMaxRejected;
+layout(location = 5) uniform int uForceHold;
+layout(location = 6) uniform mat4 uClip; // latest.worldToClip * A.clipToWorld
+
+const uint EMPTY = 0xffffffffu;
+const uint WARP = 0u, HOLD = 1u, TURN = 2u, COVERAGE = 3u;
+
+bool projectNdc(vec3 src, out vec3 dst) {
+    vec4 q = uClip * vec4(src, 1.0);
+    if (q.w <= 1e-6 || any(isnan(q)) || any(isinf(q))) return false;
+    dst = q.xyz / q.w;
+    return !any(isnan(dst)) && !any(isinf(dst));
+}
+
+uint viewCheck() {
+    // Pose freshness, view cuts, real-frame ownership and cap are host inputs.
+    if (uForceHold != 0 || !(uDtMs > 0.0 && uDtMs <= 80.0) ||
+            !(uNearOverFar > 0.0 && uNearOverFar < 1.0) ||
+            !(uMaxRejected >= 0.0 && uMaxRejected < 1.0)) return HOLD;
+    const vec2 probes[5] = vec2[5](vec2(0.0), vec2(-1,-1), vec2(-1,1),
+                                  vec2(1,-1), vec2(1,1));
+    for (int k = 0; k < 5; ++k) {
+        vec3 p;
+        if (!projectNdc(vec3(probes[k], 1.0), p)) return TURN;
+        if (any(greaterThan(abs(p.xy - probes[k]), vec2(0.32)))) return TURN;
+    }
+    return WARP;
+}
+
+bool validInput(uint i) {
+    float d = depth[i];
+    vec2 v = velocity[i]; // object-only pixels per ms, right and down positive
+    return d >= 0.0 && d <= 1.0 && !any(isnan(v)) && !any(isinf(v))
+        && all(lessThanEqual(abs(v) * uDtMs / vec2(uSize), vec2(0.16)));
+}
+
+// Sort finite NDC depth as unsigned integers. Canonicalize signed zero.
+uint depthKey(float z) {
+    uint bits = z == 0.0 ? 0u : floatBitsToUint(z);
+    return (bits & 0x80000000u) != 0u ? ~bits : bits ^ 0x80000000u;
+}
+
+void scatter(ivec2 xy, uint i, uint n) {
+    if (!validInput(i)) return;
+    vec2 uv = (vec2(xy) + 0.5) / vec2(uSize);
+    vec3 src = vec3(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, depth[i] * 2.0 - 1.0);
+    vec3 p;
+    if (!projectNdc(src, p)) return;
+    if (abs(p.z) > 1.0) return;
+    vec2 dst = (vec2(0.5) + p.xy * vec2(0.5, -0.5)) * vec2(uSize)
+             + velocity[i] * uDtMs;
+    if (any(lessThan(dst, vec2(0.0))) || any(greaterThanEqual(dst, vec2(uSize)))) return;
+    uint j = uint(dst.y) * uint(uSize.x) + uint(dst.x);
+    uint key = depthKey(p.z);
+    // A separate tie pass gives the same winner as the CPU's scan order.
+    if (uPass == 1) atomicMin(work[j], key);
+    else if (work[j] == key) atomicMin(work[n + j], i);
+}
+
+bool acceptPair(uint i, uint j) {
+    if (i == EMPTY || !validInput(j)) return false;
+    vec2 invZ = vec2(1.0) - (1.0 - uNearOverFar) * vec2(depth[i], depth[j]);
+    return max(invZ.x, invZ.y) <= 1.2 * min(invZ.x, invZ.y);
+}
+
+// Aggregate rejections locally. Even a partial tile must reach both barriers.
+shared uint localVisible;
+shared uint localRejected;
+void main() {
+    ivec2 xy = ivec2(gl_GlobalInvocationID.xy);
+    bool inside = all(lessThan(xy, uSize));
+    uint n = uint(uSize.x) * uint(uSize.y);
+    uint j = uint(xy.y) * uint(uSize.x) + uint(xy.x);
+    if (uPass == 3) {
+        if (gl_LocalInvocationIndex == 0u) {
+            localVisible = 0u;
+            localRejected = 0u;
+        }
+        barrier();
+        if (inside && reason == WARP && hudMask[j] == 0u) {
+            atomicAdd(localVisible, 1u);
+            uint i = work[n + j];
+            if (acceptPair(i, j)) work[2u*n + j] = i;
+            else atomicAdd(localRejected, 1u);
+        }
+        barrier();
+        if (gl_LocalInvocationIndex == 0u) {
+            if (localVisible != 0u) atomicAdd(visibleCount, localVisible);
+            if (localRejected != 0u) atomicAdd(rejected, localRejected);
+        }
+        return;
+    }
+    if (!inside) return;
+    if (uPass == 0) {
+        work[j] = EMPTY;
+        work[n + j] = EMPTY;
+        work[2u*n + j] = EMPTY;
+        if (j == 0u) {
+            reason = viewCheck();
+            rejected = 0u;
+            visibleCount = 0u;
+            reservedWord = 0u;
+        }
+    } else if (uPass == 1 || uPass == 2) {
+        if (reason == WARP) scatter(xy, j, n);
+    } else if (uPass == 4) {
+        if (j != 0u) return;
+        if (reason == WARP && (visibleCount == 0u ||
+                float(rejected) > uMaxRejected * float(visibleCount))) reason = COVERAGE;
+    } else if (uPass == 5) {
+        uint i = work[2u*n + j];
+        if (reason == WARP && i != EMPTY) resultRGBA[j] = world[i];
+        else resultRGBA[j] = finalRGBA[j];
+    }
+}

@@ -1,5 +1,7 @@
 package haihou.frame.continuity;
 
+import haihou.frame.continuity.FramePulse.Gate;
+
 import io.homo.superresolution.common.upscale.InteropResourcesPreprocessor;
 import io.homo.superresolution.common.framegeneration.FrameGeneration;
 import io.homo.superresolution.common.presentation.capture.FrameCaptureManager;
@@ -65,9 +67,16 @@ public final class NativeInputs {
   return s!=null && s.id()==id?s.data():null;
  }
  public static boolean available() {
-  if(!ready || disabled || io.homo.superresolution.common.config.SuperResolutionConfig.isEnableUpscale())return false;
+  return unavailable()==null;
+ }
+ private static Gate unavailable() {
+  if(!ready)return Gate.NOT_READY;
+  if(disabled)return Gate.DISABLED;
+  if(io.homo.superresolution.common.config.SuperResolutionConfig.isEnableUpscale())return Gate.UPSCALE;
   var state=io.homo.superresolution.common.workmode.SRWorkModeManager.getCurrentState();
-  return state!=null && !state.shaderPackLoading() && !state.shaderPackInUse();
+  if(state==null)return Gate.NO_STATE;
+  if(state.shaderPackLoading())return Gate.SHADER_LOADING;
+  return state.shaderPackInUse()?Gate.SHADER_ACTIVE:null;
  }
  // Keep Reflex queue control. Multi-frame output on this provider can repeat
  // the driver's interval wait, so schedule one deadline per real frame.
@@ -223,13 +232,19 @@ public final class NativeInputs {
   program=copyProgram=w=h=observedWidth=observedHeight=observedDepth=0;
  }
  static void capture(int src,int width,int height,Matrix4f proj,org.joml.Quaternionf view,Vec3 eye){
-  if(!available()||!FrameCaptureManager.isInitialized()||!FrameGeneration.isFrameGenerationEnabled()||
-       width<2||height<2||src<=0||!proj.isFinite()||!view.isFinite()||
-       net.minecraft.client.Minecraft.m_91087_().f_91080_!=null){
+  Gate reject=unavailable();
+  if(reject==null){
+   if(!FrameCaptureManager.isInitialized())reject=Gate.NO_MANAGER;
+   else if(!FrameGeneration.isFrameGenerationEnabled())reject=Gate.FG_OFF;
+   else if(width<2||height<2||src<=0||!proj.isFinite()||!view.isFinite())reject=Gate.INVALID_INPUT;
+   else if(net.minecraft.client.Minecraft.m_91087_().f_91080_!=null)reject=Gate.GUI;
+  }
+  if(reject!=null){
+   FramePulse.gate(reject);
    stopCapture();budget.clear();sampled=false;FramePulse.reset();return;
   }
   int id=GameFrameIndex.current();
-  if(sampled && lastSample==id)return;
+  if(sampled && lastSample==id){FramePulse.gate(Gate.DUPLICATE);return;}
   // A resize can replace the main depth texture before the external capture
   // ring has switched. Restart history even when the pixel dimensions coincide.
   if(width!=observedWidth || height!=observedHeight || src!=observedDepth){
@@ -241,6 +256,7 @@ public final class NativeInputs {
   long now=System.nanoTime();
   if(producing && (producingNgx!=ngx || (ngx && GenerationGuard.NGX.failed())))stopCapture();
   if(ngx && NativeFrameWatch.NGX.blocked()){
+   FramePulse.gate(Gate.WATCHDOG);
    if(producing)stopCapture();
    needsColour=false;
    return;
@@ -252,6 +268,7 @@ public final class NativeInputs {
    if(budget.softSkip())choice=RealFramePolicy.SKIP;
   }else FramePulse.reset();
   if(choice==RealFramePolicy.REAL){
+   FramePulse.policyGate(budget.state());
    needsColour=false;
    if(producing)stopCapture();
    return;
@@ -263,9 +280,10 @@ public final class NativeInputs {
     || width!=io.homo.superresolution.common.minecraft.handler.RenderHandlerManager.getRenderWidth()
     || height!=io.homo.superresolution.common.minecraft.handler.RenderHandlerManager.getRenderHeight()
     || !glIsTexture(src)){
-   stopCapture();budget.clear();needsColour=false;FramePulse.mismatch();return;
+   stopCapture();budget.clear();needsColour=false;FramePulse.mismatch();FramePulse.gate(Gate.MISMATCH);return;
   }
   if(programContext!=gl){
+   FramePulse.gate(Gate.CONTEXT);
    resetHistory();
    warmup();
    return;
@@ -276,6 +294,7 @@ public final class NativeInputs {
    motion=CaptureInput.of("HaihouMotion",TextureFormat.RG16F,w,h);
   }
   // A discontinuity must not reproject across a level change or a camera cut.
+  boolean motionRejected=false;
   if(camera==null || camera.frameIndex()+1!=id)last=null;
   // Match MinecraftCameraState. The pose stack can be reset by AFTER_LEVEL.
   vp.set(proj).mul(rotation.rotation(view.conjugate(conjugate)));
@@ -292,16 +311,17 @@ public final class NativeInputs {
         !RealFramePolicy.safeMotion(dx/width,dy/height,delta.m01(),delta.m23()+delta.m33(),delta.m00())){
     // Feed the new viewpoint to NGX without presenting a smeared midpoint.
     choice=RealFramePolicy.SKIP;
-    FramePulse.motionSkip();
+    motionRejected=true;FramePulse.motionSkip();
    }
   }else {moving=false;camera=null;delta.identity();}
   if(ngx && producing && camera==null){
+   FramePulse.gate(Gate.CUT);
    // Never pass a cut into the same history or reinitialize in the cut frame.
    stopCapture();needsColour=false;return;
   }
   previous.set(vp);last=eye;lastCapture=now;
   gpu.set(delta).get(matrix);
-  if(!delta.isFinite()||!gpu.isFinite()){moving=false;last=null;return;}
+  if(!delta.isFinite()||!gpu.isFinite()){FramePulse.gate(Gate.INVALID_CAMERA);moving=false;last=null;return;}
   var shot=MinecraftCameraState.capture(id,proj,MinecraftUtils.getCameraNear(),MinecraftUtils.getCameraFar(),
        FGConstantsBuilder.resolveAspectRatio(proj,w,h));
   boolean reset=camera==null||camera.frameIndex()+1!=id;
@@ -309,6 +329,7 @@ public final class NativeInputs {
   try {values=FGConstantsBuilder.build(shot,reset?null:camera,reset,false,false,0f,0f,1f,1f);}
   catch(IllegalArgumentException e){
    camera=null;last=null;
+   FramePulse.gate(Gate.INVALID_CAMERA);
    if(++skips==1||skips==60)LOG.log(System.Logger.Level.WARNING,"Skipped invalid camera frame "+id,e);
    return;
   }
@@ -322,12 +343,15 @@ public final class NativeInputs {
    var frame=FrameCaptureManager.captureCopiedVulkanInputs(id,depth,motion);
    FramePulse.copied(System.nanoTime()-begin);
    if(frame==null){
+    FramePulse.gate(Gate.EMPTY);
     if(ngx){stopCapture();budget.stopped(System.nanoTime());}
     else {camera=null;moving=false;}
     return;
    }
    if(writes!=3)throw new IllegalStateException("Missing native depth or motion attachment");
    frames.set(id&15,new Snapshot(id,values,choice,reset));
+   FramePulse.gate(!ngx?Gate.OTHER_PROVIDER:choice==RealFramePolicy.HISTORY?Gate.HISTORY:
+       motionRejected?Gate.MOTION_SKIP:choice==RealFramePolicy.SKIP?Gate.SOFT_SKIP:Gate.REQUEST);
    if(!producing){
     producing=true;
     producingNgx=ngx;
