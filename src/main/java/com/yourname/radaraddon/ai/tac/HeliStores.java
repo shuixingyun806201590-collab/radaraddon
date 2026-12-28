@@ -15,8 +15,14 @@ final class HeliStores {
     ServerLevel yard;
     boolean initialized;
     double mass;
+    final Map<String,Integer> destroyed=new HashMap<>();
+    private void lost(HeliRack r){
+        if(r.capacity>0)destroyed.merge(r.item(),r.capacity,Integer::sum);
+        missing++;
+    }
     boolean damaged(Object ship){
-        return missing>0 || (mass>0 && VsPhysics.mass(ship)<mass*.94);
+        return ship==null || missing>0 || (mass>0 && VsPhysics.mass(ship)<mass*.94) ||
+                com.yourname.radaraddon.munitions.AiCombatMass.hasDebit(VsPhysics.shipId(ship));
     }
 
     void scan(ServerLevel level,Object ship,long sid,int variant) {
@@ -52,7 +58,12 @@ final class HeliStores {
     }
 
     void verify(long sid) {
-        for(int i=racks.size()-1;i>=0;i--)if(!racks.get(i).intact(yard,sid)){racks.remove(i);missing++;}
+        for(int i=racks.size()-1;i>=0;i--){
+            var r=racks.get(i);
+            if(yard.getChunkSource().getChunkNow(r.pos.getX()>>4,r.pos.getZ()>>4)!=null && !r.intact(yard,sid)){
+                racks.remove(i);lost(r);
+            }
+        }
     }
     int rounds(int type){
         int n=0;
@@ -77,12 +88,12 @@ final class HeliStores {
     void consume(HeliRack r){
         cursor=racks.indexOf(r)+1;
         if(!r.show(yard,r.left-1)){
-            racks.remove(r);missing++;
+            racks.remove(r);lost(r);
             RadarAddonMod.LOGGER.warn("Helicopter rack unavailable after launch at {}",r.pos);
         }
     }
     Map<String,Integer> cost(){
-        Map<String,Integer> need=new HashMap<>();
+        Map<String,Integer> need=new HashMap<>(destroyed);
         if(gun<300)need.put("createbigcannons:autocannon_cartridge",300-gun);
         for(var r:racks)if(r.capacity>r.left)need.merge(r.item(),r.capacity-r.left,Integer::sum);
         return Map.copyOf(need);

@@ -65,7 +65,7 @@ final class RegionAir {
             int kind=s.driver==2?Participant.HELI:s.driver==1?Participant.FIGHTER:Participant.BOMBER;
             String key="R"+s.id;
             borrowed.put(key,g); flights.put(key,s);
-            sink.accept(new Participant(key,s.owner,-1,kind,at.x,at.z,1,g.canStrike() && (l.getGameTime()<s.untilTick || pilot!=null && pilot.taxi!=null),true));
+            sink.accept(new Participant(key,s.owner,-1,kind,at.x,at.z,1,g.canStrike() && (s.gunship() || l.getGameTime()<s.untilTick || pilot!=null && pilot.taxi!=null),true));
         }
     }
 

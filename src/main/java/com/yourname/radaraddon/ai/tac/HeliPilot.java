@@ -35,6 +35,11 @@ public final class HeliPilot {
     public boolean supplyAt(ServerLevel l,com.yourname.radaraddon.radionet.AirSupportSortie s,java.util.UUID base){
         return !transport() && base!=null && mission.start(l,this,s,base);
     }
+    public boolean servicing(java.util.UUID base){
+        return base!=null && mission.park && base.equals(mission.base) &&
+                (mission.state==HeliMission.INBOUND || mission.state==HeliMission.SERVICE || mission.state==HeliMission.PARK);
+    }
+    public boolean needsRepair(Object ship){return stores.damaged(ship);}
     public boolean parked(){return mission.state==HeliMission.PARK;}
     public boolean parkAt(Vec3 pad){
         if(transport() || mission.state==HeliMission.SERVICE || pad==null || !Double.isFinite(pad.lengthSqr()))return false;
@@ -77,7 +82,9 @@ public final class HeliPilot {
 	public boolean settled(long id){return order!=null && order.id()==id && (guiding && flight.arrived || onStation);}
 	public String navigation(){return guiding?flight.phase+" "+Math.round(flight.remaining)+"m":"";}
 	public void assign(HeliOrder next){
-		if(next==null || order==null || next.id()!=order.id() || next.slot()!=order.slot() || next.count()!=order.count()){
+		if(next!=null && (order==null || next.id()!=order.id()) && !transport()
+                && mission.state==HeliMission.STATION && mission.focus==null)mission.leg=null;
+        if(next==null || order==null || next.id()!=order.id() || next.slot()!=order.slot() || next.count()!=order.count()){
 			onStation=guiding=false;
 			flight=new HeliFlight();
 		}

@@ -73,7 +73,10 @@ final class HeliContacts {
             if(g!=null)out.add(g);
         }
         var box=new AABB(own,own).inflate(700,400,700);
-        for(var m:l.getEntitiesOfClass(SoldierMob.class,box,e->e.isAlive() && !e.isPassenger())){
+        var infantry=new ArrayList<SoldierMob>();
+        l.getEntities(net.minecraft.world.level.entity.EntityTypeTest.forClass(SoldierMob.class),box,
+                e->e.isAlive() && !e.isPassenger() && (p.support==null || e instanceof SiegeSoldier),infantry,96);
+        for(var m:infantry){
             boolean enemy=m instanceof SiegeSoldier;
             if(p.support!=null?!enemy:campaign?enemy:GroundIff.entity(l,p.shipId,m)!=GroundRelation.HOSTILE)continue;
             out.add(foot(m,own));
