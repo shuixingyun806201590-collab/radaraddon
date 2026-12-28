@@ -16,6 +16,26 @@ record AirSupportDebt(Map<String,Integer> ammo, boolean repair, long paidUntil) 
         var a=new CompoundTag();ammo.forEach(a::putInt);t.put("ammo",a);
         return t;
     }
+    static CompoundTag review(AirSupportSortie s){
+        var t=(s.reviewCost==null?new AirSupportDebt(Map.of(),false,0):s.reviewCost).save(s);
+        t.putBoolean("snapshot",s.reviewCost!=null);
+        t.putString("team",s.team);t.putString("key",s.key);t.putString("blueprint",s.blueprint);
+        t.putInt("driver",s.driver);t.putInt("iff",s.iff);
+        t.putLong("previous",s.previousShip);t.putBoolean("crew",s.crewAtSave);
+        if(s.proof!=null){t.putUUID("proof",s.proof);t.putLong("at",s.proofPos);}
+        return t;
+    }
+    static AirSupportSortie review(ServerLevel l,CompoundTag t){
+        var held=pending(l,t);
+        var s=new AirSupportSortie(held.id,t.getInt("driver"),held.owner,"",l.dimension(),t.getInt("iff"),
+                t.getString("blueprint"),t.getString("key"),t.getString("team"),Vec3.ZERO,0,0,0);
+        s.logisticsUnit=held.logisticsUnit;s.logisticsModel=held.logisticsModel;s.shipId=held.shipId;
+        s.recovering=s.suspending=true;s.state=held.state;
+        s.reviewCost=t.getBoolean("snapshot")?held.debt:null;
+        s.previousShip=t.getLong("previous");s.crewAtSave=t.getBoolean("crew");
+        if(t.hasUUID("proof")){s.proof=t.getUUID("proof");s.proofPos=t.getLong("at");}
+        return s;
+    }
     static AirSupportSortie pending(ServerLevel l,CompoundTag t){
         var a=t.getCompound("ammo");
         var cost=new java.util.HashMap<String,Integer>();

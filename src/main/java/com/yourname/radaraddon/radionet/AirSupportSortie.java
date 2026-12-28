@@ -38,7 +38,10 @@ public final class AirSupportSortie {
     long replacementTick;
     boolean destroyed,suspending,purged;
     Vec3 lastPosition;
-    AirSupportDebt debt;
+    AirSupportDebt debt,reviewCost;
+    boolean recovering,crewAtSave;
+    long previousShip,proofPos;
+    UUID proof;
     public int state = SPAWNING;
     /** 最近一次呼叫打击的玩家（轮末回报也发给他）。 */
     public UUID lastCaller;
