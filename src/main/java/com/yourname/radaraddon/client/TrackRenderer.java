@@ -373,7 +373,8 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 			cache.setOpts(opts);
 			blend = cache.update(kind, n, usA, usB, lyF, dzF, lyR, dzR, TrackPose.endLift(kind, dyF, usA[0], skirtF),
 					TrackPose.endLift(kind, dyF, usB[0], skirtF), TrackPose.endLift(kind, dyR, usA[n - 1], skirtR),
-					TrackPose.endLift(kind, dyR, usB[n - 1], skirtR), lost, goneF, goneR);
+					TrackPose.endLift(kind, dyR, usB[n - 1], skirtR), lost, goneF, goneR,
+					live && be.getLevel() != null ? be.getLevel().getGameTime() : Long.MIN_VALUE);
 			exact = cache.exact();
 		}
 		TrackLoop loop = !exact ? cache.b() : cache != null ? cache.solveExact(kind, us, lyF, dzF, lyR, dzR, liftF, liftR, lost, goneF, goneR)

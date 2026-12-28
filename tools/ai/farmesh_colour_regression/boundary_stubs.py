@@ -5,6 +5,18 @@ Biome/registry/config values are explicit deterministic fixture inputs.
 """
 
 STUBS = {
+    "com/yourname/radaraddon/dhground/client/DhGroundColourStream.java": """
+package com.yourname.radaraddon.dhground.client;
+final class DhGroundColourStream {
+    static int detachUnpack() { return 0; }
+    static void restoreUnpack(int binding) {}
+    static void begin() {}
+    static boolean active() { return false; }
+    static boolean put(com.mojang.blaze3d.platform.NativeImage source,int x,int y,int w,int h) { return false; }
+    static void finish() {}
+    static void clear() {}
+}
+""",
     "com/mojang/blaze3d/platform/NativeImage.java": """
 package com.mojang.blaze3d.platform;
 public class NativeImage {

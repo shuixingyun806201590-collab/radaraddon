@@ -437,7 +437,12 @@ public final class VsPhysics {
 
    /** Client visuals only. The caller owns dest, whose contents are unspecified on failure. */
    public static boolean renderPointToWorld(Object ship, Vec3 local, org.joml.Vector3d dest) {
-      return local != null && VS2ReflectionHelper.renderPointToWorld(ship, local.x, local.y, local.z, dest);
+      return local != null && renderPointToWorld(ship, local.x, local.y, local.z, dest);
+   }
+
+   /** Client visuals only. Does not retain the caller's destination or a snapshot of the ship. */
+   public static boolean renderPointToWorld(Object ship, double x, double y, double z, org.joml.Vector3d dest) {
+      return VS2ReflectionHelper.renderPointToWorld(ship, x, y, z, dest);
    }
 
    /** render=false uses the simulation transform on both sides of the conversion. */

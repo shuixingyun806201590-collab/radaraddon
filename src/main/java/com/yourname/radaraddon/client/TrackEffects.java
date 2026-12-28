@@ -7,7 +7,6 @@ import com.yourname.radaraddon.init.ModParticles;
 import com.yourname.radaraddon.vehicle.wheel.TrackBlock;
 import com.yourname.radaraddon.vehicle.wheel.TrackBlockEntity;
 import com.yourname.radaraddon.vehicle.wheel.TrackPose;
-import com.yourname.radaraddon.vehicle.wheel.WheelVec;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import java.util.Map;
@@ -39,6 +38,7 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
+import org.joml.Vector3d;
 
 /**
  * TR-2 履带的地面细节（只在客户端）：
@@ -81,17 +81,13 @@ public final class TrackEffects {
 			st = new TrackFxState();
 			STATES.put(be, st);
 		}
-		WheelVec cs = be.contactShip();
-		Vec3 local = st.localContact(cs);
-		double cx = local.x, cy = local.y, cz = local.z;
+		Vector3d c = st.transformed;
+		be.contactShip(c);
+		double localX = c.x, localY = c.y, localZ = c.z;
 		// Test the live VS render transform on every tick even when the belt
 		// is stopped: towing, pitch and suspension can all move the contact.
-		if (ship != null) {
-			if (!VsPhysics.renderPointToWorld(ship, local, st.transformed)) return;
-			cx = st.transformed.x;
-			cy = st.transformed.y;
-			cz = st.transformed.z;
-		}
+		if (ship != null && !VsPhysics.renderPointToWorld(ship, localX, localY, localZ, c)) return;
+		double cx = c.x, cy = c.y, cz = c.z;
 		if (mc.player.position().distanceToSqr(cx, cy, cz) > NEAR * NEAR) {
 			st.hasLast = false;
 			st.hasMark = false;
@@ -112,14 +108,19 @@ public final class TrackEffects {
 		// Dust requires speed >= .5 or slip >= 1. A leader still needs its first and every half-metre mark.
 		if (speed < 0.5 && speed + Math.abs(be.beltSpeed()) < 1.0
 				&& (!be.isLeader() || st.hasMark && mx * mx + mz * mz < SEG * SEG)) return;
-		Vec3 c = ship == null ? local : new Vec3(cx, cy, cz);
 		Direction f = be.getBlockState().getValue(TrackBlock.FACING);
-		Vec3 h = new Vec3(f.getStepX(), 0, f.getStepZ());
-		if (ship != null) {
-			Vec3 ahead = VsPhysics.pointToWorld(ship, new Vec3(cs.x + h.x, cs.y, cs.z + h.z), true);
-			Vec3 hw = ahead == null ? null : ahead.subtract(c);
-			if (hw != null && hw.x * hw.x + hw.z * hw.z > 1e-6) h = new Vec3(hw.x, 0, hw.z).normalize();
+		Vector3d h = st.heading;
+		double hx = f.getStepX(), hz = f.getStepZ();
+		if (ship != null && VsPhysics.renderPointToWorld(ship, localX + hx, localY, localZ + hz, h)) {
+			double dx = h.x - cx, dz = h.z - cz;
+			double lengthSqr = dx * dx + dz * dz;
+			if (lengthSqr > 1e-6) {
+				double length = Math.sqrt(lengthSqr);
+				hx = dx / length;
+				hz = dz / length;
+			}
 		}
+		h.set(hx, 0, hz);
 		double ground = vx * h.x + vz * h.z;
 		double slip = Math.abs(ground - be.beltSpeed());
 		boolean skid = speed > 1.0 && Math.abs(be.beltSpeed()) < 0.2;
@@ -180,7 +181,7 @@ public final class TrackEffects {
 	}
 
 	/** 排尾格：离上一节末端 ≥ 0.5 m 就接一节（起端两角沿用上一节末端，条带连续）。 */
-	private static void mark(Level level, TrackBlockEntity be, TrackFxState st, Vec3 c, Vec3 h, double top, int mat, int col,
+	private static void mark(Level level, TrackBlockEntity be, TrackFxState st, Vector3d c, Vector3d h, double top, int mat, int col,
 			boolean skid, BlockPos gp) {
 		double half = TrackPose.beltWidth(be.kind()) / 2.0;
 		double sx = -h.z * half, sz = h.x * half;
@@ -256,7 +257,7 @@ public final class TrackEffects {
 	 * 粒子和贴图）：{@code ROTOR_SAND} 土块 / 砂粒，按地面颜色染。TR-5 R1 用户 10-29 截图"这团白的不要"：去掉 {@code ROTOR_DUST} 尘云
 	 * （沙地上发白）、硬地急刹的面包灰烟、湿地水雾，只留贴地往后甩的地面色土粒（急刹时多一倍）。
 	 */
-	private static void dust(Level level, TrackBlockEntity be, Vec3 c, Vec3 h, double top, double speed, double slip, boolean skid,
+	private static void dust(Level level, TrackBlockEntity be, Vector3d c, Vector3d h, double top, double speed, double slip, boolean skid,
 			boolean wet, int mat, int col) {
 		if (speed < 0.5 && slip < 1.0) return;
 		BlockState s = be.getBlockState();

@@ -469,8 +469,8 @@ public final class DhGroundMeshColours {
 	 * 0 queue ns (includes creation), 1 flush ns, 2 atlas creation ns, 3 image upload ns,
 	 * 4 calls, 5 bytes, 6 slowest call ns, 7 tier, 8 plane (0 ground, 1 water), 9 width, 10 height,
 	 * 11 largest call bytes, 12 tile allowance, 13 written tiles, 14/15 created tier/plane,
-	 * 16 bind ns, 17 CPU fill and borders ns. Non-batched puts include flush in queue time. */
-	private static final long[] STATS = new long[18];
+	 * 16 bind ns, 17 CPU fill and borders ns, 18 PBO copies. Non-batched puts include flush in queue time. */
+	private static final long[] STATS = new long[19];
 	private static long costPerTile;
 
 	public static void uploadStats(long[] dst) {
@@ -509,7 +509,12 @@ public final class DhGroundMeshColours {
 		if (TEXTURES[tier] != null && WATER[tier] != null) return true;
 		boolean ground = TEXTURES[tier] == null;
 		long start = System.nanoTime();
-		(ground ? TEXTURES : WATER)[tier] = new DynamicTexture(side, side, false);
+		int unpack = DhGroundColourStream.detachUnpack();
+		try {
+			(ground ? TEXTURES : WATER)[tier] = new DynamicTexture(side, side, false);
+		} finally {
+			DhGroundColourStream.restoreUnpack(unpack);
+		}
 		STATS[2] += System.nanoTime() - start;
 		STATS[14] = tier;
 		STATS[15] = ground ? 0 : 1;
@@ -557,7 +562,18 @@ public final class DhGroundMeshColours {
 	 * Defer whole tiles before writing to keep ground, water and seams atomic. */
 	static long flush() {
 		if (!dirty()) return 0;
-		long started = System.nanoTime(), bytes = 0;
+		long started = System.nanoTime();
+		try {
+			DhGroundColourStream.begin();
+			return flushPlanes();
+		} finally {
+			DhGroundColourStream.finish();
+			STATS[1] += System.nanoTime() - started;
+		}
+	}
+
+	private static long flushPlanes() {
+		long bytes = 0;
 		int pitch = slots() ? PITCH : DhGroundColours.SIDE;
 		for (int k = 0; k < PLANES.length; k++) {
 			if (PLANES[k] == 0) continue;
@@ -568,6 +584,9 @@ public final class DhGroundMeshColours {
 			SHARP[tier] = null;
 			long bind = System.nanoTime();
 			dt.bind();
+			// NativeImage sets the min/mag filters per upload. Offset-based transfers
+			// bypass it, so apply the identical filter once per dirty plane.
+			if (DhGroundColourStream.active()) dt.setFilter(BLUR[tier], false);
 			STATS[16] += System.nanoTime() - bind;
 			for (int lines = PLANES[k]; lines != 0; lines &= lines - 1) {
 				int row = Integer.numberOfTrailingZeros(lines);
@@ -593,7 +612,9 @@ public final class DhGroundMeshColours {
 					}
 					int w = x1 - x, h = y1 - y;
 					long before = System.nanoTime();
-					img.upload(0, x, y, x, y, w, h, BLUR[tier], false, false, false);
+					if (!DhGroundColourStream.put(img, x, y, w, h))
+						img.upload(0, x, y, x, y, w, h, BLUR[tier], false, false, false);
+					else STATS[18]++;
 					long elapsed = System.nanoTime() - before;
 					int count = 4 * w * h;
 					bytes += count;
@@ -613,7 +634,6 @@ public final class DhGroundMeshColours {
 		}
 		if (bytes > 0) flushes++;
 		flushBytes += bytes;
-		STATS[1] += System.nanoTime() - started;
 		return bytes;
 	}
 
@@ -736,6 +756,7 @@ public final class DhGroundMeshColours {
 	}
 
 	static void clear() {
+		DhGroundColourStream.clear();
 		overwrites = slotsFull = 0;
 		lastFlushBytes = 0;
 		for (int k = 0; k < PLANES.length; k++) discard(k);
