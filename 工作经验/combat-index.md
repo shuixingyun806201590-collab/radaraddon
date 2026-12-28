@@ -46,6 +46,8 @@
 
 ## 战役、电台与 AI
 
+- 电台工厂旧单、六件一批、出货口换块、战略库重试见 [旧订单交付与端口绑定](lessons/2026-12-28-factory-orders.md)。
+
 - [第七频道后方日报、战果去重与旧报还原](lessons/2026-12-27-rear-daily.md)
 
 - `TAOV假驾驶员 多AI FPS 客户端遍历 seenBy`→[假驾驶员客户端工作裁剪](lessons/ai-fake-player-client-work.md)
