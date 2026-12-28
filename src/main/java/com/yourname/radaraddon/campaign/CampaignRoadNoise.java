@@ -25,7 +25,7 @@ import net.minecraft.world.level.levelgen.synth.NormalNoise;
  * Planner terrain on a detached copy of the vanilla noise generator (same recipe as AmmoVanillaHeightColumn: immutable settings
  * captured on the server thread, generator + RandomState built on the worker that samples). Never touches the live level or a
  * chunk. Reviewed vanilla noise and the matching campaign terrain snapshot qualify (AmmoVanillaHeightCapture.tryCapture);
- * otherwise the road job runs on the server thread in time slices on CampaignRoadLevelTerrain.
+ * otherwise the planner requests one column at a time through RoadColumnGate.
  * Fine grids reuse native interpolation/aquifer buffers within a 16-block tile. Sparse grids without a regional overlay,
  * or deep inside its continent, use one interpolation cell matching vanilla's horizontal construction extent.
  * Regional edge/outside and unspecified grids retain the original full-column path.
@@ -62,10 +62,16 @@ final class CampaignRoadNoise implements RoadTerrain {
     /** Server thread. null for an unreviewed generator. {@code owner} is the worker allowed to sample. */
     static CampaignRoadNoise capture(ServerLevel l, RoadArea area, Thread owner) {
         var captured = com.yourname.radaraddon.munition.terrain.AmmoVanillaHeightCapture.tryCapture(l);
-        if (captured == null || !(captured.column() instanceof AmmoVanillaHeightColumn column)) return null;
+        TerrainWorldSnapshot snapshot;
+        if (captured != null && captured.column() instanceof AmmoVanillaHeightColumn column)
+            snapshot = column.terrainSnapshot();
+        else {
+            snapshot = com.yourname.radaraddon.munition.terrain.AmmoVanillaHeightCapture.reviewedRoadRecipe(l);
+            if (snapshot == null) return null;
+        }
         if (!(l.getChunkSource().getGenerator() instanceof NoiseBasedChunkGenerator noise)) return null;
         return new CampaignRoadNoise(noise.getBiomeSource(), noise.generatorSettings(), l.registryAccess().lookupOrThrow(Registries.NOISE), l.getSeed(),
-                LevelHeightAccessor.create(l.getMinBuildHeight(), l.getHeight()), area, owner, column.terrainSnapshot());
+                LevelHeightAccessor.create(l.getMinBuildHeight(), l.getHeight()), area, owner, snapshot);
     }
 
     private void ensure() {

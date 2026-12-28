@@ -27,6 +27,15 @@ final class MunitionDisplayTrack {
     final Quaternionf nextRotation = new Quaternionf();
 
     void update(MunitionSnapshot state, long serverTick, long clientTick, double clock, long receiptNanos, double rate) {
+        if (current != null && discontinuous(state, serverTick)) {
+            history.reset();
+            playout.reset();
+            current = null;
+            predictionStart = serverTick;
+            shownAt = Double.NaN;
+            poseFrame = Long.MIN_VALUE;
+            offsetX = offsetY = offsetZ = 0;
+        }
         playout.observe(serverTick, receiptNanos, rate);
         history.add(serverTick, state);
         if (current == null) {
@@ -52,6 +61,26 @@ final class MunitionDisplayTrack {
             targetX += dx; targetY += dy; targetZ += dz;
             rawX = x; rawY = y; rawZ = z;
         }
+    }
+
+    // Long flights can cover hundreds of blocks between samples. Test the motion envelope,
+    // not a fixed packet distance. A berth transfer must never interpolate through the world.
+    private boolean discontinuous(MunitionSnapshot next, long stamp) {
+        double dt = Math.max(1L, stamp - currentTick) / 20.0;
+        double dx = next.x()-current.x(), dy = next.y()-current.y(), dz = next.z()-current.z();
+        double limit = 128 + 1.5 * dt * Math.max(speed(current), speed(next));
+        return dx*dx + dy*dy + dz*dz > limit*limit;
+    }
+
+    private static double speed(MunitionSnapshot s) {
+        return Math.sqrt((double)s.vx()*s.vx() + (double)s.vy()*s.vy() + (double)s.vz()*s.vz());
+    }
+
+    // Only the render pass advances this state. poseWriter sampling must not consume a correction.
+    void orient(double at) {
+        if (!Double.isFinite(shownAt)) shownRotation.set(rotation);
+        else if (at > shownAt)
+            shownRotation.slerp(rotation, (float)-Math.expm1(-(at-shownAt)/.65)).normalize();
     }
 
     double presentationTime(double clock) {
@@ -85,7 +114,11 @@ final class MunitionDisplayTrack {
     }
 
     // Cover two undelivered sends and one tick of phase error before freezing a moving model.
-    private double horizon() { return Math.min(12, 1 + 2*Math.max(2, currentTick - previousTick)); }
+    private double horizon() {
+        // Bridge the first four-tick send plus one missed packet. Late arrivals stay bounded.
+        if (currentTick == previousTick && predictionStart <= currentTick) return 9;
+        return Math.min(12, 1 + 2*Math.max(2, currentTick - previousTick));
+    }
 
     void sample(double tick) {
         int left = history.floor(tick);

@@ -92,6 +92,11 @@ public abstract class MixinAbstractArrowMunitionLife {
                 self.level(), Mth.floor(x) >> 4, Mth.floor(z) >> 4);
         boolean fast = vel.lengthSqr() > 4.0;
         boolean spawn = self.tickCount < 4;
+        if (!yard && self instanceof com.yourname.radaraddon.fleet.FleetCruisemissileEntity) {
+            com.yourname.radaraddon.munition.MissilePacketPose.apply(self, x, y, z, yRot, xRot, teleport);
+            ci.cancel();
+            return;
+        }
         if (!(teleport || rewind || yard || fast || spawn || jump > 256.0)) return;
         self.setPos(x, y, z);
         self.setYRot(yRot);

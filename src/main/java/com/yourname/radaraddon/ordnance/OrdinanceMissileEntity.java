@@ -226,13 +226,7 @@ public class OrdinanceMissileEntity extends AbstractArrow implements IEntityAddi
 				this.level(), Mth.floor(x) >> 4, Mth.floor(z) >> 4)) {
 			return;
 		}
-		this.setPos(x, y, z);
-		this.xo = x;
-		this.yo = y;
-		this.zo = z;
-		this.xOld = x;
-		this.yOld = y;
-		this.zOld = z;
+		com.yourname.radaraddon.munition.MissilePacketPose.apply(this, x, y, z, yRot, xRot, teleport);
 	}
 
 	@Override

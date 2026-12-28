@@ -8,7 +8,7 @@ public final class MunitionSyncPolicy {
         if (!Double.isFinite(distanceSquared) || distanceSquared < 0) return 0;
         double range = owner ? 8192.0 : 2048.0;
         if (distanceSquared > range * range) return 0;
-        return owner || distanceSquared <= 128.0*128.0 ? 1 : distanceSquared <= 512.0*512.0 ? 2 : 10;
+        return owner || distanceSquared <= 256.0*256.0 ? 1 : distanceSquared <= 768.0*768.0 ? 2 : 4;
     }
     public static boolean older(long generation, long tick, long oldGeneration, long oldTick) {
         return generation < oldGeneration || (generation == oldGeneration && tick < oldTick);

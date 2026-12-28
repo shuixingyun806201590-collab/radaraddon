@@ -18,6 +18,7 @@ final class WeaponEchoTrack {
     private double offsetX, offsetY, offsetZ;
     private double correctionStart, correctionTicks, span = 2, leadLimit = 12;
     private boolean stationary;
+    private float yawOffset, pitchOffset;
 
     /** Travel between the last frame drawn by one renderer and the first frame drawn by the other. */
     static double handoffTicks(long elapsedNanos, double tickRate) {
@@ -33,6 +34,7 @@ final class WeaponEchoTrack {
             playout.reset();
             proxy = null;
         }
+        float oldYaw = yaw, oldPitch = pitch;
         double fromX = same ? x : row.x(), fromY = same ? y : row.y(), fromZ = same ? z : row.z();
         span = same ? Math.max(1, Math.min(10, tick-currentTick)) : 2;
         stationary = same && row.x()==current.x() && row.y()==current.y() && row.z()==current.z();
@@ -44,7 +46,14 @@ final class WeaponEchoTrack {
         // A late but fresh update still covers the next normal ten-tick far send interval.
         // Never let an arbitrarily old authority sample extend prediction without limit.
         leadLimit = 12 + Math.max(0, Math.min(6, playout.sample(time)-tick));
+        yawOffset = pitchOffset = 0;
         handoff(fromX, fromY, fromZ, time);
+        if (same) {
+            yawOffset = Mth.rotLerp(1, yaw, oldYaw) - yaw;
+            pitchOffset = Mth.rotLerp(1, pitch, oldPitch) - pitch;
+            yaw += yawOffset;
+            pitch += pitchOffset;
+        }
     }
 
     void handoff(double fromX, double fromY, double fromZ, double time) {
@@ -67,6 +76,9 @@ final class WeaponEchoTrack {
         x += offsetX * remaining;
         y += offsetY * remaining;
         z += offsetZ * remaining;
+        double angleKeep = 1 - Math.min(1, Math.max(0, elapsed) / Math.min(2, span));
+        yaw += (float)(yawOffset * angleKeep);
+        pitch += (float)(pitchOffset * angleKeep);
     }
 
     private void raw(double at) {

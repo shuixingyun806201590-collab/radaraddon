@@ -14,9 +14,9 @@ public class MunitionSyncPolicyCheck {
         check(MunitionSyncPolicy.interval(distance*distance, owner) == expected, "range " + distance);
     }
     public static void main(String[] args) {
-        interval(0,false,1); interval(128,false,1); interval(128.01,false,2);
-        interval(512,false,2); interval(512.01,false,10);
-        interval(2048,false,10); interval(2048.01,false,0);
+        interval(0,false,1); interval(200,false,1); interval(256,false,1); interval(256.01,false,2);
+        interval(600,false,2); interval(768,false,2); interval(768.01,false,4);
+        interval(800,false,4); interval(1200,false,4); interval(2048,false,4); interval(2048.01,false,0);
         interval(2048.01,true,1); interval(8192,true,1); interval(8192.01,true,0);
         check(MunitionSyncPolicy.interval(Double.NaN,false)==0,"reject NaN");
         check(MunitionSyncPolicy.interval(Double.POSITIVE_INFINITY,true)==0,"reject infinity");

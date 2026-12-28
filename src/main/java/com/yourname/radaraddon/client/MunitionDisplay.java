@@ -218,7 +218,7 @@ public final class MunitionDisplay {
         track.poseFrame = frame;
         double at = track.presentationTime(clock);
         track.sample(at);
-        track.shownRotation.set(track.rotation);
+        track.orient(at);
         FORWARD.set(0, 0, 1).rotate(track.shownRotation);
         track.shownYaw = (float)Math.toDegrees(Math.atan2(FORWARD.x, FORWARD.z));
         track.shownPitch = (float)Math.toDegrees(Math.atan2(FORWARD.y, Math.hypot(FORWARD.x, FORWARD.z)));

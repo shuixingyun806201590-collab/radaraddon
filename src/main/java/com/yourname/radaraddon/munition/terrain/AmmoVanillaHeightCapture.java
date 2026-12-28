@@ -75,6 +75,26 @@ public final class AmmoVanillaHeightCapture {
                 level.registryAccess().lookupOrThrow(Registries.NOISE), level.getSeed(), height, captured), fingerprint);
     }
 
+    /**
+     * Roads rebuild RandomState from the immutable generator recipe, never from live
+     * router wrappers. Admit that recipe only for our current regional overworld.
+     * This does not change the live-router gate used by ammo, ships or seed preview.
+     */
+    public static TerrainWorldSnapshot reviewedRoadRecipe(ServerLevel level) {
+        if (fingerprint(level) == 0) return null;
+        NoiseBasedChunkGenerator noise = vanillaGenerator(level);
+        TerrainWorldSnapshot terrain = terrainSnapshot(level);
+        if (noise == null || terrain == null || terrain.table() == null || terrain.guide() == null) return null;
+        var original = ContinentWorldOverlay.originalSettings(noise);
+        if (!original.is(net.minecraft.world.level.levelgen.NoiseGeneratorSettings.OVERWORLD)) return null;
+        NoiseRouter recipe = noise.generatorSettings().value().noiseRouter();
+        if (!com.yourname.radaraddon.worldgen.continent.ContinentRegionDensity.belongsTo(
+                recipe.finalDensity(), terrain)) return null;
+        AmmoDensityReview review = reviewedRouter(recipe, terrain);
+        return review != null && review.usesTerrain && terrain.isCurrent(level.getServer(), level.getSeed())
+                ? terrain : null;
+    }
+
     private static TerrainWorldSnapshot terrainSnapshot(ServerLevel level) {
         return level.dimension() == Level.OVERWORLD ? TerrainWorldSnapshot.capture(level.getServer(), level.getSeed()) : null;
     }

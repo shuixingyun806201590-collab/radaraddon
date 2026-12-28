@@ -18,13 +18,50 @@ import net.minecraftforge.fml.common.Mod;
 public final class CampaignVisuals {
     private static final MultiBufferSource.BufferSource BUFFERS=MultiBufferSource.immediate(new BufferBuilder(32768));
     private CampaignVisuals(){}
-    public static void clear(){}
+    private static final java.util.Map<java.util.UUID, CampaignRoundTrack> TRACKS=new java.util.HashMap<>();
+    private record Shot(CampaignRoundTrack track, com.yourname.radaraddon.fleet.FleetRound model) {}
+    private static final java.util.List<Shot> ACTIVE=new java.util.ArrayList<>();
+    private static CompoundTag last;
+
+    public static void clear(){TRACKS.clear();ACTIVE.clear();last=null;}
+
+    private static void accept(CompoundTag state,double now) {
+        ACTIVE.clear();
+        var seen=new java.util.HashSet<java.util.UUID>();
+        for(Tag tag:state.getList("shots",10)) {
+            CompoundTag t=(CompoundTag)tag;
+            if (!t.hasUUID("id")) continue;
+            var id=t.getUUID("id");
+            if (!seen.add(id)) continue;
+            var track=TRACKS.computeIfAbsent(id,unused -> new CampaignRoundTrack());
+            track.update(t.getLong("age"),CampaignUnit.vector(t,"p"),CampaignUnit.vector(t,"v"),now);
+            ACTIVE.add(new Shot(track,round(t.getString("round"))));
+        }
+        TRACKS.keySet().retainAll(seen);
+        last=state;
+    }
     @SubscribeEvent public static void render(RenderLevelStageEvent e){
         if(e.getStage()!=RenderLevelStageEvent.Stage.AFTER_ENTITIES)return;var mc=Minecraft.getInstance();if(mc.level==null||mc.player==null||!CampaignClient.state.getString("dimension").equals(mc.level.dimension().location().toString()))return;
-        double age=mc.level.getGameTime()-CampaignClient.received+e.getPartialTick();if(age>40)return;var camera=e.getCamera().getPosition();PoseStack pose=e.getPoseStack();
-        // Virtual aircraft/ships are no longer drawn as block silhouettes: within 1800 blocks they are real TAOV vehicles.
-        for(Tag tag:CampaignClient.state.getList("shots",10)){
-            CompoundTag t=(CompoundTag)tag;var p=CampaignUnit.vector(t,"p").add(CampaignUnit.vector(t,"v").scale(Math.min(20,age))).subtract(camera);var v=CampaignUnit.vector(t,"v");pose.pushPose();pose.translate(p.x,p.y,p.z);pose.mulPose(Axis.YP.rotation((float)Math.atan2(v.x,v.z)));pose.mulPose(Axis.XP.rotation((float)-Math.atan2(v.y,Math.hypot(v.x,v.z))));var model=round(t.getString("round"));if(model!=null){pose.mulPose(Axis.XP.rotationDegrees(-90));com.yourname.radaraddon.fleet.client.FleetModels.campaignRound(model,t.getLong("age")+(float)age,pose,BUFFERS,0x00f000f0,OverlayTexture.NO_OVERLAY);}else{box(pose,-.15,-.15,-1.5,.3,.3,3,false);box(pose,-.35,-.05,-1,.7,.1,.5,true);}pose.popPose();
+        double now=com.yourname.radaraddon.client.MunitionFrameClock.frameNanos()*2e-8;
+        if (last!=CampaignClient.state) accept(CampaignClient.state,now);
+        var camera=e.getCamera().getPosition();
+        PoseStack pose=e.getPoseStack();
+        for (Shot shot:ACTIVE) {
+            CampaignRoundTrack p=shot.track();
+            if (!p.sample(now)) continue;
+            pose.pushPose();
+            pose.translate(p.x-camera.x,p.y-camera.y,p.z-camera.z);
+            pose.mulPose(Axis.YP.rotationDegrees(p.yaw));
+            pose.mulPose(Axis.XP.rotationDegrees(-p.pitch));
+            var model=shot.model();
+            if (model!=null) {
+                pose.mulPose(Axis.XP.rotationDegrees(-90));
+                com.yourname.radaraddon.fleet.client.FleetModels.campaignRound(model,p.age,pose,BUFFERS,0x00f000f0,OverlayTexture.NO_OVERLAY);
+            } else {
+                box(pose,-.15,-.15,-1.5,.3,.3,3,false);
+                box(pose,-.35,-.05,-1,.7,.1,.5,true);
+            }
+            pose.popPose();
         }
         BUFFERS.endBatch();
     }

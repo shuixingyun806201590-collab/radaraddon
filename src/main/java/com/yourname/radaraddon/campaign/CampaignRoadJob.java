@@ -2,6 +2,7 @@ package com.yourname.radaraddon.campaign;
 
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.campaign.road.RoadGraph;
+import com.yourname.radaraddon.campaign.road.RoadColumnGate;
 import com.yourname.radaraddon.campaign.road.RoadPlanner;
 import com.yourname.radaraddon.campaign.road.RoadPlanGuard;
 import com.yourname.radaraddon.world.FlightWorkPressure;
@@ -10,21 +11,13 @@ import java.lang.management.ManagementFactory;
 import java.lang.management.ThreadMXBean;
 
 /**
- * One zone's planning run. On a vanilla noise world the planner runs to completion on its own daemon thread (pure data, its own
- * generator copy, no level access); otherwise it is stepped on the server thread MAIN_SLICE_NS per tick. Top-level class.
- * RD-2: live progress for /campaign roads status (probes, ms per probe, A* expansions, stage, ETA, worker CPU share) and the
- * watchdog CampaignRoads runs on it (progress log, stall warning with the worker's stack, hard timeout → failed branch).
+ * One zone's planner. A reviewed detached generator supplies the worker directly.
+ * For other generators only the server answers individual requests, through the gate.
  */
 final class CampaignRoadJob {
-    static final long WORKER_SLICE_NS = 10_000_000L, MAIN_SLICE_NS = 1_500_000L;
-    /**
-     * Server-thread planning (a non-vanilla generator: no worker): average nanos a tick it may take. One A* step can probe tens of
-     * noise columns (~2.5 ms each) past MAIN_SLICE_NS - spark 4uorewmQQ7 (11-06): 74 % of the server thread, TPS 12 - so the
-     * overrun is a debt paid back by skipped ticks; the average stays at this, a single step is one short spike.
-     */
-    static final long MAIN_BUDGET_NS = 5_000_000L;
-    /** Hard timeout of a server-thread job (it runs at a tenth of a tick, not on its own core like the worker). */
-    static final long MAIN_HARD_TIMEOUT_MS = 90 * 60_000L;
+    static final long WORKER_SLICE_NS = 10_000_000L;
+    // Preserve a finite fallback workload allowance despite the reduced per-tick budget.
+    static final long MAIN_HARD_TIMEOUT_MS = 90 * 60_000L * (5_000_000L / RoadColumnGate.BUDGET_NS);
     private static final ThreadMXBean THREADS = ManagementFactory.getThreadMXBean();
     final int zone;
     final long startedAt;
@@ -43,10 +36,13 @@ final class CampaignRoadJob {
     /** Watchdog state (server thread only). */
     private long lastWork = -1, lastWorkNanos = System.nanoTime(), nextLogNanos = System.nanoTime() + 60_000_000_000L;
     private boolean stallWarned, budgetWarned;
-    /** Server-thread nanos used past MAIN_BUDGET_NS, paid back one MAIN_BUDGET_NS per skipped tick (server thread only). */
-    private long debtNanos;
+    private final RoadColumnGate gate;
+    private final CampaignRoadLevelTerrain live;
+    private long serviceTicks, interruptedAt;
 
-    CampaignRoadJob(int zone, RoadPlanner planner, Thread thread, long startedAt, RoadPlanGuard guard) {
+    CampaignRoadJob(int zone, RoadPlanner planner, Thread thread, RoadColumnGate gate, CampaignRoadLevelTerrain live, long startedAt, RoadPlanGuard guard) {
+        this.gate = gate;
+        this.live = live;
         this.guard = guard;
         this.zone = zone;
         this.planner = planner;
@@ -64,6 +60,13 @@ final class CampaignRoadJob {
                     allocations = new CityPlanningSlice();
                     allocations.run(); // baseline before the first pressured step
                 }
+                // The gate already waits for the next server tick. Counting that wait as CPU
+                // work would sleep a second time and would also delay cancellation.
+                if (gate != null) {
+                    if (planner.step(WORKER_SLICE_NS)) break;
+                    if (allocations != null && !superseded) allocations.run();
+                    continue;
+                }
                 // A non-final step consumes at least WORKER_SLICE_NS. Include its
                 // usual flight/spare-core rest in the allocation window. Keep any
                 // extra wait out of the next CPU batch so it cannot compound.
@@ -73,7 +76,9 @@ final class CampaignRoadJob {
                 }
                 if (allocations != null && !superseded) allocations.run();
             }
-            if (!failed && Thread.currentThread().isInterrupted()) { failed = true; if (error.isEmpty()) error = "interrupted"; } // planner.step ends early on interrupt
+            if (!failed && !superseded && Thread.currentThread().isInterrupted()) { failed = true; if (error.isEmpty()) error = "interrupted"; } // planner.step ends early on interrupt
+        } catch (java.util.concurrent.CancellationException stopped) {
+            if (!superseded && !failed) { failed = true; error = stopped.toString(); }
         } catch (Throwable t) {
             failed = true;
             error = t.toString();
@@ -83,20 +88,13 @@ final class CampaignRoadJob {
         }
     }
 
-    /** Server-thread stepping (no worker). */
-    void stepMain() {
-        if (thread != null || done) return;
-        if (superseded) { done = true; return; }
-        if (debtNanos > 0) { debtNanos -= MAIN_BUDGET_NS; return; }   // pay back the last overrun: this tick plans nothing
-        long t0 = System.nanoTime();
-        try { if (planner.holdSlice(true).step(MAIN_SLICE_NS)) done = true; }
-        catch (RuntimeException t) { failed = true; error = t.toString(); done = true; RadarAddonMod.LOGGER.error("Campaign road planning for zone {} failed", zone, t); }
-        debtNanos += Math.max(0L, System.nanoTime() - t0 - MAIN_BUDGET_NS);
+    void serve() {
+        if (gate == null || done || failed || superseded) return;
+        serviceTicks++;
+        gate.serve(live);
     }
 
-    /** The hard timeout for this job: the worker's, or the longer server-thread one. */
-    // The detached worker now rests between batches; retain its original approximate amount of active planning time.
-    long hardTimeoutMs() { return thread != null ? 2 * CampaignRoads.HARD_TIMEOUT_MS : MAIN_HARD_TIMEOUT_MS; }
+    long hardTimeoutMs() { return gate == null ? 2 * CampaignRoads.HARD_TIMEOUT_MS : MAIN_HARD_TIMEOUT_MS; }
 
     boolean done() { return done; }
 
@@ -104,18 +102,21 @@ final class CampaignRoadJob {
 
     String error() { return error; }
 
-    boolean async() { return thread != null; }
+    boolean needsServer() { return gate != null; }
 
     RoadGraph result() { return planner.result(); }
 
-    void cancel() { if (thread != null) thread.interrupt(); }
+    void cancel() {
+        superseded = true;
+        thread.interrupt();
+    }
 
     /** Hard timeout: stop the worker and end as failed (CampaignRoads.finishJob logs it and schedules the retry). */
     void timeout(String why) {
+        interruptedAt = System.nanoTime();
         error = why;
         failed = true;
-        if (thread != null) thread.interrupt();
-        else done = true;
+        thread.interrupt();
     }
 
     long elapsedMs() { return (System.nanoTime() - startedNanos) / 1_000_000; }
@@ -159,7 +160,7 @@ final class CampaignRoadJob {
     String progress() {
         double ms = msPerProbe(), cpu = cpuShare();
         long eta = etaSeconds();
-        return (async() ? "后台线程" : "主线程时间片") + " 边 " + planner.pairsDone() + "/" + planner.pairsTotal()
+        return (gate == null ? "后台线程" : "后台规划 主线程采列 " + gate.calls() + " 次/" + gate.costNanos()/1_000_000 + " ms") + " 边 " + planner.pairsDone() + "/" + planner.pairsTotal()
                 + " 阶段 " + planner.stage() + " 总进度 " + Math.round(planner.fraction() * 100) + "%"
                 + " 探针 " + probes() + (Double.isNaN(ms) ? "" : String.format("（%.2f ms/针）", ms))
                 + (noise == null ? "" : " 复用地形 " + noise.reused())
@@ -190,11 +191,12 @@ final class CampaignRoadJob {
             budgetWarned = true;
             RadarAddonMod.LOGGER.warn("Campaign roads: zone {} planning over its {} s budget: {}", zone, CampaignRoads.SOFT_BUDGET_MS / 1000, progress());
         }
-        if (elapsedMs() >= hardTimeoutMs() && !failed) {
+        long activeMs = gate == null ? elapsedMs() : serviceTicks * 50L;
+        if (activeMs >= hardTimeoutMs() && !failed) {
             String why = "timeout after " + elapsedMs() / 1000 + " s (" + probes() + " probes, " + planner.pairsDone() + "/" + planner.pairsTotal() + " edges, stage " + planner.stage() + ")";
             RadarAddonMod.LOGGER.error("Campaign roads: zone {} planning {}", zone, why);
             timeout(why);
-        } else if (failed && !done && elapsedMs() >= hardTimeoutMs() + 30_000) {
+        } else if (failed && !done && interruptedAt != 0 && now - interruptedAt >= 30_000_000_000L) {
             // the worker did not answer the interrupt (blocked inside the generator?): let the zone queue move on without it
             RadarAddonMod.LOGGER.error("Campaign roads: zone {} planning worker ignored the interrupt ({}); abandoned", zone, thread == null ? "-" : thread.getState());
             done = true;

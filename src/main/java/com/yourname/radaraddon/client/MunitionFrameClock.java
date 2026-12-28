@@ -69,7 +69,7 @@ public final class MunitionFrameClock {
         frameTick = Double.NaN;
     }
 
-    static long frameNanos() {
+    public static long frameNanos() {
         world();
         if (wall == Long.MIN_VALUE) startFrame(System.nanoTime(), Minecraft.getInstance().isPaused());
         return nanos;

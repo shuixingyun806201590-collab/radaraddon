@@ -7,7 +7,7 @@ import net.minecraft.world.level.levelgen.Heightmap;
 
 /**
  * Server-thread planner terrain (fallback for non-vanilla generators): loaded chunks answer from their heightmaps, anything
- * else from CampaignTerrain's memoised generator probe. Never loads a chunk. Used only in time slices (CampaignRoadJob.MAIN_SLICE_NS).
+ * else from CampaignTerrain's memoised generator probe. Never loads a chunk. Only RoadColumnGate.serve may request a planner column on a tick.
  */
 final class CampaignRoadLevelTerrain implements RoadTerrain {
     private final ServerLevel level;
