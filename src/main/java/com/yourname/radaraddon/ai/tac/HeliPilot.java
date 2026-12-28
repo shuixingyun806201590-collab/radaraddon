@@ -77,7 +77,9 @@ public final class HeliPilot {
 	public boolean settled(long id){return order!=null && order.id()==id && (guiding && flight.arrived || onStation);}
 	public String navigation(){return guiding?flight.phase+" "+Math.round(flight.remaining)+"m":"";}
 	public void assign(HeliOrder next){
-		if(next==null || order==null || next.id()!=order.id() || next.slot()!=order.slot() || next.count()!=order.count()){
+		if(next!=null && (order==null || next.id()!=order.id()) && !transport()
+                && mission.state==HeliMission.STATION && mission.focus==null)mission.leg=null;
+        if(next==null || order==null || next.id()!=order.id() || next.slot()!=order.slot() || next.count()!=order.count()){
 			onStation=guiding=false;
 			flight=new HeliFlight();
 		}

@@ -29,7 +29,8 @@ public final class AirSupportSortie {
     public final int cost;
     public final long startTick, untilTick;
     public long shipId;
-    UUID logisticsUnit;
+    UUID logisticsUnit, returnBase;
+    String logisticsModel;
     public boolean gunship() { return driver == 2 && blueprint.startsWith("rseji"); }
     public Vec3 exit, rebuildAt;
     public boolean rebuildHold,rebuildPark;

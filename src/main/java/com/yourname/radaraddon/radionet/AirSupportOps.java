@@ -97,13 +97,30 @@ public final class AirSupportOps {
                 || !s.dim.equals(l.dimension()) || VsPhysics.shipById(l,s.shipId)==null) return false;
         GaSupport g = SupportDrivers.supportOf(s.driver, s.shipId);
         if (g == null || g.passengers) return false;
-        for (var p : l.players()) if (com.yourname.radaraddon.campaign.CampaignIntel.playerShip(p)==s.shipId) return false;
-        return true;
+        return !occupied(l,s.shipId);
+    }
+
+    private static boolean occupied(ServerLevel l,long id){
+        for (var p : l.players()) if (com.yourname.radaraddon.campaign.CampaignIntel.playerShip(p)==id) return true;
+        return false;
     }
 
     public static boolean requestReturn(ServerLevel l, UUID owner, UUID unit, UUID base){
         var s=unit(l,owner,unit);
-        if(!clearOfCrew(l,s) || !s.gunship())return false;
+        if(!clearOfCrew(l,s) || base==null)return false;
+        if(!s.gunship()){
+            var provider=com.yourname.radaraddon.logistics.SupplyBaseEndpoint.current();
+            if(provider==null || provider.pad(l,owner,base)==null || !provider.canCommand(l,owner,s.shipId)
+                    || com.yourname.radaraddon.campaign.AirTaxi.extending(s))return false;
+            var g=SupportDrivers.supportOf(s.driver,s.shipId);
+            var pos=VsPhysics.worldPos(VsPhysics.shipById(l,s.shipId));
+            if(g==null || pos==null || g.returning())return false;
+            s.returnBase=base;
+            g.rtb(pos,l.getGameTime());
+            s.state=AirSupportSortie.RTB;
+            mark(s,6,l.getGameTime());
+            return true;
+        }
         var pilot=com.yourname.radaraddon.ai.tac.HeliDriver.pilot(s.shipId);
         return pilot!=null && pilot.supplyAt(l,s,base);
     }
@@ -180,6 +197,7 @@ public final class AirSupportOps {
         s.shipId = out[0];
         s.exit = pad;
         s.logisticsUnit = unit;
+        s.logisticsModel = model;
         SORTIES.put(id,s);
         SupportDrivers.reserve(driver,s.shipId);
         AirSupportHulls.add(s.shipId);
@@ -227,7 +245,7 @@ public final class AirSupportOps {
     public static String summonAs(ServerPlayer player, int iff, int blueprint, Vec3 point, boolean pay) {
         AirSupportSortie s = summonSortie(player, iff, blueprint, point, pay, LOITER_TICKS);
         return s == null ? lastRefusal : "§a队友机 " + s.label() + " 起飞，在 (" + Math.round(point.x) + ", " + Math.round(point.z)
-                + ") 上空盘旋，油量 " + (s.untilTick - s.startTick) / 1200 + " 分钟" + (s.cost > 0 ? "，已扣 " + s.cost + " 券" : "");
+                + ") 上空盘旋" + (s.gunship()?"，手动返航补给":"，油量 " + (s.untilTick - s.startTick) / 1200 + " 分钟") + (s.cost > 0 ? "，已扣 " + s.cost + " 券" : "");
     }
 
     @Nullable
@@ -267,7 +285,7 @@ public final class AirSupportOps {
         AirSupportSortie s = new AirSupportSortie(id, driver, player.getUUID(), player.getGameProfile().getName(), l.dimension(), iff, name, key,
                 team, point, cost, now, now + fuel);
         s.shipId = out[0];
-        s.exit = player.position();
+        s.exit = com.yourname.radaraddon.campaign.CampaignIntel.playerPos(player);
         SORTIES.put(id, s);
         SupportDrivers.reserve(driver, s.shipId);
         AirSupportHulls.add(s.shipId);
@@ -501,8 +519,12 @@ public final class AirSupportOps {
                 s.fuelNoted |= 1 << AirSupportFuel.OUT;
                 fuelNote(l, s, AirSupportFuel.outLine(s.label()), now, fuel, owners);
             } else if (s.state == AirSupportSortie.RTB && g.gone(pos, now)) {
+                if(s.logisticsUnit!=null && !s.gunship() && (g.passengers || occupied(l,s.shipId)))continue;
                 mark(s, 7, now);
                 end(server, s, "返航离场", 0);
+                var provider=com.yourname.radaraddon.logistics.SupplyBaseEndpoint.current();
+                if(s.logisticsUnit!=null && !s.gunship() && provider!=null)
+                    provider.returned(l,s.owner,s.logisticsUnit,s.returnBase,s.shipId,s.logisticsModel);
             } else if (s.state == AirSupportSortie.LOITER) {
                 // 留空提示：50% / 2 分钟 / 1 分钟 / 30 秒各一次（一秒内跨几个节点只出一行）
                 long total = s.untilTick - s.startTick, left = s.untilTick - now;
@@ -659,7 +681,7 @@ public final class AirSupportOps {
             b.append(s.label()).append(" 船").append(s.shipId).append(" 网").append(String.format(Locale.ROOT, "%04d", s.iff))
                     .append(" 主").append(s.ownerName)
                     .append(s.state == AirSupportSortie.SPAWNING ? " 生成中" : s.state == AirSupportSortie.RTB ? " 返航" : " 盘旋")
-                    .append(left < 0 ? "" : " 剩油 " + left + " s")
+                    .append(s.gunship() && !s.selftest ? " 手动返航" : left < 0 ? "" : " 剩油 " + left + " s")
                     .append(g == null ? "" : " 呼叫完成 " + g.calls() + (g.striking() ? "（执行中）" : ""));
             if (probe) {
                 b.append("\n  ").append(s.milestones());

@@ -88,7 +88,7 @@ public final class HeliNet {
             if(Math.abs((long)q.x())>=27000000 || Math.abs((long)q.z())>=27000000)return false;
             Vec3 at=new Vec3(q.x(),p.location().y,q.z());
             if(at.distanceToSqr(p.location())>16384.*16384)return false;
-            m.focus=null;
+            m.focus=null;p.target=null;p.air=null;
             m.leg=new HeliOrder(-200-l.getGameTime(),TacSense.v(at),"前往",slot,q.sorties().length,0,Double.NaN,34,Long.MAX_VALUE);
             return true;
         }
