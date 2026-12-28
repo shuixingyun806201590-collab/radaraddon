@@ -270,7 +270,14 @@ public final class OperationScreen extends Screen {
         if(region!=null){region.draw(g,font,width,height,mx,my);return;}
         var chosen=city(selected);
         if(chosen!=null&&!chosen.getBoolean("held")&&mx>=rail&&my>=94&&my<Math.min(150,bar-48)){
-            defenseCard(g,deployment(chosen));
+            // Keep map labels, including the raised glyphs of shadowed text, behind the card.
+            g.flush();
+            g.pose().pushPose();
+            try{
+                g.pose().translate(0,0,400);
+                defenseCard(g,deployment(chosen));
+                g.flush();
+            }finally{g.pose().popPose();}
         }
     }
     private String shortName(CityCorps corps){
@@ -311,7 +318,7 @@ public final class OperationScreen extends Screen {
         // Stay within the map even on short screens. Give spare height to the photos.
         int extra=Math.max(0,Math.min(w*9/16-38-textHeight/2,(height-114-textHeight)/2));
         int h=104+textHeight+2*extra,y=Math.max(4,Math.min(64,height-h-5));
-        g.fill(x,y,x+w,y+h,0xfa101f22);
+        g.fill(x,y,x+w,y+h,0xff101f22);
         g.fill(x,y,x+w,y+2,C_ACCENT);
         g.drawString(font,"联合守备军团",x+8,y+7,C_ACCENT,false);
         y+=20;
