@@ -24,6 +24,10 @@ public final class EoMouseInput {
         if (!LaserPodClientController.isActive() && !MissileChaseCamController.isActive())
             return com.yourname.radaraddon.testflight.craft.client.CraftClient.mouse(yaw,pitch);
         if (net.minecraft.client.Minecraft.getInstance().screen != null) { BUFFER.clear(); return true; }
+        if (LaserPodClientController.controlsNose()) {
+            // Unconsumed input goes to LocalPlayer.turn in MixinMouseHandlerEo.
+            return com.yourname.radaraddon.testflight.craft.client.CraftClient.mouse(yaw,pitch);
+        }
         if (!MissileChaseCamController.isActive() || MissileChaseCamController.isMitlSteer()) {
             // Entity.turn normally converts these input units to degrees with the same factor.
             BUFFER.add(yaw * 0.15, pitch * 0.15);

@@ -1467,41 +1467,53 @@ public final class HudRadarScope {
         return -1;
     }
 
-    /**
-     * CCIP-1: the rack a free-fall bomb would leave from if the fire key were pressed now (fireSelected's order: a planned
-     * mission drop, else {@link #firePylonIndex}); null when that is not a store the CCIP takes on the client's side
-     * (rocket, ordinance, decoy, or not a free-fall kind: NordenRackGeometry.freeFall). The server re-checks the rack.
-     */
+    /** Preview exactly the pylon fireSelected will use, without advancing the ripple or changing selection. */
     @Nullable
-    static BlockPos ccipRack(BlockPos radarPos) {
-        if (selectedStoreIsRocket(radarPos) || selectedStoreIsOrdinance(radarPos)) return null;
-        BlockPos mission = com.yourname.radaraddon.client.AirborneMissionClient.nextDropRack();
-        if (mission != null) return mission;
-        SensorFeedCache.AirborneFeed feed = pylonFeed(radarPos);
-        int i = firePylonIndex(feed, false);
+    static AirbornePylonSnap ccipPylon(BlockPos radarPos) {
+        var feed = pylonFeed(radarPos);
+        int i = firePylonIndex(feed, selectedStoreIsRocket(radarPos));
         if (i < 0) return null;
-        AirbornePylonSnap p = feed.pylons.get(i);
-        return p != null && p.pos() != null && com.yourname.radaraddon.bombsight.NordenRackGeometry.freeFall(p.kind()) ? p.pos() : null;
+        var p = feed.pylons.get(i);
+        if (p == null || !p.loaded() || p.pos() == null) return null;
+        if (!LaserPodRackScan.isRocketKind(p.kind())) return p;
+        int next = rippleIndex(feed, p.kind());
+        return next < 0 ? null : feed.pylons.get(next);
+    }
+
+    @Nullable
+    static BlockPos ccipRack(BlockPos radarPos, @Nullable AirbornePylonSnap p) {
+        if (selectedStoreIsOrdinance(radarPos)) return null;
+        var selected = selectedPylon(radarPos);
+        if (!HudStoresBar.hasRailSelection() && (selected == null || selected.rail == 0)
+                && !selectedStoreIsRocket(radarPos)) {
+            BlockPos mission = com.yourname.radaraddon.client.AirborneMissionClient.nextDropRack();
+            if (mission != null) return mission;
+        }
+        return p != null && (LaserPodRackScan.isRocketKind(p.kind())
+                || com.yourname.radaraddon.bombsight.NordenRackGeometry.freeFall(p.kind())) ? p.pos() : null;
+    }
+
+    private static boolean rippleCandidate(AirbornePylonSnap p, byte kind, boolean any) {
+        return p != null && p.pos() != null && p.loaded()
+                && (any ? LaserPodRackScan.isRocketKind(p.kind()) : p.kind() == kind);
+    }
+
+    private static int rippleIndex(SensorFeedCache.AirborneFeed feed, byte kind) {
+        for (int pass = 0; pass < 2; pass++) {
+            int count = 0;
+            for (var p : feed.pylons) if (rippleCandidate(p, kind, pass != 0)) count++;
+            if (count == 0) continue;
+            int n = Math.floorMod(rocketRipple, count);
+            for (int i = 0; i < feed.pylons.size(); i++)
+                if (rippleCandidate(feed.pylons.get(i), kind, pass != 0) && n-- == 0) return i;
+        }
+        return -1;
     }
 
     private static AirbornePylonSnap pickRocketRipple(SensorFeedCache.AirborneFeed feed, byte kind) {
-        List<Integer> idxs = new ArrayList<>();
-        for (int k = 0; k < feed.pylons.size(); k++) {
-            AirbornePylonSnap c = feed.pylons.get(k);
-            if (c != null && c.pos() != null && c.loaded() && c.kind() == kind) {
-                idxs.add(k);
-            }
-        }
-        if (idxs.isEmpty()) {
-            for (int k = 0; k < feed.pylons.size(); k++) {
-                AirbornePylonSnap c = feed.pylons.get(k);
-                if (c != null && c.pos() != null && c.loaded() && LaserPodRackScan.isRocketKind(c.kind())) {
-                    idxs.add(k);
-                }
-            }
-        }
-        if (idxs.isEmpty()) return null;
-        int pick = idxs.get(Math.floorMod(rocketRipple++, idxs.size()));
+        int pick = rippleIndex(feed, kind);
+        if (pick < 0) return null;
+        rocketRipple++;
         HudStoresBar.select(pick);
         return feed.pylons.get(pick);
     }

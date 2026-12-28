@@ -13,6 +13,11 @@ final class RocketPath {
         distance=0; age=0;
     }
 
+    static double crossing(double fromY, double toY, double ground) {
+        if (!(toY < fromY && fromY >= ground && toY <= ground)) return -1;
+        return (fromY - ground) / (fromY - toY);
+    }
+
     void advance(boolean heavy, double cap, int burn, double boost, double drag, double fall) {
         double speed = Math.sqrt(vx*vx + vy*vy + vz*vz);
         if (heavy) {

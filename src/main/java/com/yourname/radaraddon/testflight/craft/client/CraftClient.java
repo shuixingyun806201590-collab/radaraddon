@@ -116,14 +116,24 @@ public final class CraftClient {
     private static boolean cameraBroken;
     private static java.lang.reflect.Method cameraRotation;
     public static boolean ownsView(){
+        return !com.yourname.radaraddon.client.LaserPodClientController.isActive() && pilotInput();
+    }
+
+    private static boolean pilotInput(){
         var mc=Minecraft.getInstance();
         return !cameraBroken&&state!=null&&state.mode()==1&&mc.level==level&&mc.player!=null&&mc.player.isAlive()
                 && mc.player.getVehicle()!=null
                 && !(mc.player.getVehicle() instanceof com.yourname.radaraddon.testflight.craft.EscapeSeat)
-            &&!com.yourname.radaraddon.client.CameraOwnership.observerBlocked()
+            &&!com.yourname.radaraddon.client.CameraOwnership.observerBlockedExceptPod()
             &&!com.yourname.radaraddon.client.CameraOwnership.feedCapturing()
             &&!com.yourname.radaraddon.client.observer.ObserverController.active();
     }
+    /** Render the actual nose, including bank and pitch, rather than the commanded aim. */
+    public static Vec3 podForward(Object ship) {
+        if (ship == null || !pilotInput()) return null;
+        return com.yourname.radaraddon.vs2.VsPhysics.directionToWorld(ship, nose(), true);
+    }
+
     private static void initAim(){
         if(aimReady)return;
         var v=com.yourname.radaraddon.client.ControlCraftCameraCompat.lookVec(Minecraft.getInstance()).normalize();
@@ -138,10 +148,11 @@ public final class CraftClient {
     /** Called at the existing mouse ownership point, before passenger pitch is clamped/transformed. */
     public static boolean mouse(double yaw,double pitch){
         var mc=Minecraft.getInstance();
-        if(!ownsView()||mc.screen!=null||!mc.isWindowActive())return false;
-        if(com.yourname.radaraddon.client.HeadTrackRenderer.captureCraftHudMouse(yaw*.15,pitch*.15))return true;
+        boolean noseControl = com.yourname.radaraddon.client.LaserPodClientController.controlsNose();
+        if(!(noseControl ? pilotInput() : ownsView()) || mc.screen!=null || !mc.isWindowActive())return false;
+        if(!noseControl && com.yourname.radaraddon.client.HeadTrackRenderer.captureCraftHudMouse(yaw*.15,pitch*.15))return true;
         initAim();double factor=.075*Math.max(1,layout.getInt("sense"));
-        if(FlightPhotoView.selected()){
+        if(!noseControl && FlightPhotoView.selected()){
             detach();
             if(!FlightPhotoView.cinematic())view.move(yaw*factor,pitch*factor);
             else if(gimbal.mouse(yaw*factor,pitch*factor,FlightPhotoView.zoom(),photoRoll,System.nanoTime()))

@@ -23,8 +23,13 @@ public final class CameraOwnership {
 
     /** Another camera holds the view, so the observer may not start (and ends if one takes over). */
     public static boolean observerBlocked() {
+        return LaserPodClientController.isActive() || observerBlockedExceptPod();
+    }
+
+    /** CCIP can steer the airframe while T alone owns the camera. Other camera owners still win. */
+    public static boolean observerBlockedExceptPod() {
         if (DirectorClient.ownsCamera()) return true;
-        return LaserPodClientController.isActive() || MissileChaseCamController.isActive()
+        return MissileChaseCamController.isActive()
                 || PeriscopeClientController.isActive || CarrierTacticalController.active
                 || DesignatorRtsHudRenderer.rtsModeActive || RtsHudRenderer.rtsModeActive
                 || WingmanTacticalCam.active || CannonScopeClientController.isActive

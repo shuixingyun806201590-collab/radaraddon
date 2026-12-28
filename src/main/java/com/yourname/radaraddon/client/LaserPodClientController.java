@@ -138,6 +138,7 @@ public final class LaserPodClientController {
     private static Vec3 aimPoint = Vec3.ZERO;
 
     private static int selectedRack = 0;
+    private static boolean noseControl;
     private static java.util.List<LaserPodRackEntry> rackSlots = java.util.List.of();
 
     private static float bodyYaw, bodyPitch;
@@ -224,7 +225,7 @@ public final class LaserPodClientController {
     public static float getYawOffset() { return yawOffset; }
     public static float getPitchOffset() { return pitchOffset; }
     public static float getTargetFovMul() { return targetFovMul; }
-    public static boolean isStabEnabled() { return stabEnabled; }
+    public static boolean isStabEnabled() { return stabEnabled && !noseControl; }
     public static int getSelectedRack() { return selectedRack; }
     public static java.util.List<LaserPodRackEntry> getRackSlots() { return rackSlots; }
     public static String getModeName() {
@@ -285,6 +286,48 @@ public final class LaserPodClientController {
     public static void onRackSync(int selected, java.util.List<LaserPodRackEntry> slots) {
         selectedRack = selected;
         rackSlots = slots != null ? slots : java.util.List.of();
+        updateNoseControl();
+    }
+
+    public static boolean controlsNose() {
+        return isActive && noseControl && !MissileChaseCamController.isActive();
+    }
+
+    private static void updateNoseControl() {
+        if (!isActive || MissileChaseCamController.isActive()) return;
+        var rack = selectedRack >= 0 && selectedRack < rackSlots.size() ? rackSlots.get(selectedRack) : null;
+        boolean next = !wsoSession && wingmanEntityId == 0
+                && !com.yourname.radaraddon.crew.client.CrewOpticalClient.active()
+                && rack != null && rack.loaded() && rack.rackPos() != null
+                && (com.yourname.radaraddon.LaserPodRackScan.isRocketKind(rack.kind())
+                    || com.yourname.radaraddon.bombsight.NordenRackGeometry.freeFall(rack.kind()));
+        if (next == noseControl) return;
+        if (noseControl) rememberPilotLook();
+        noseControl = next;
+        EoMouseInput.BUFFER.clear();
+        SLEW.clear();
+        pendingStabYaw = pendingStabPitch = trackSlewYaw = trackSlewPitch = 0f;
+        mouseSlewing = movedLastFrame = manualIntent = bodyIntent = mechanicalLimited = false;
+        sendRetarget = retargetOnRelease = preCueAimPending = false;
+        lastSlewNanos = 0L;
+        manualIdleSeconds = 0;
+        followedTarget = null;
+        stabPointValid = false;
+        stabIdleFrames = 0;
+        needsStabRecapture = !next && stabEnabled;
+        // Resume stabilization from the current sight line, never an old buffered correction.
+        if (next) yawOffset = pitchOffset = 0f;
+        frameMechanicalYaw = bodyGoalYaw = yawOffset;
+        frameMechanicalPitch = bodyGoalPitch = pitchOffset;
+    }
+
+    // If no CraftClient owns steering, vanilla turn changed the seated player's angles.
+    // Returning from T must not restore the old, pre-CCIP heading.
+    private static void rememberPilotLook() {
+        if (hasBodyLook && mc.player != null) {
+            bodyYaw = mc.player.getYRot();
+            bodyPitch = mc.player.getXRot();
+        }
     }
 
     public static void onFeedback(String msg) {
@@ -551,6 +594,7 @@ public final class LaserPodClientController {
         pitchOffset = Mth.clamp(pitchOffset,
                 minPitch(), maxPitch());
         refreshMountBasis(posePartial());
+        updateNoseControl();
         worldLookDir = mountToWorld(yawOffset, pitchOffset);
         lastLoggedLook = worldLookDir;
 
@@ -595,7 +639,9 @@ public final class LaserPodClientController {
         boolean seekerOwnsView=MissileChaseCamController.isActive();
         EoClientSession.end();
         LASER_COMMAND.reset();
+        if (noseControl && !seekerOwnsView) rememberPilotLook();
         isActive = false;
+        noseControl = false;
         preCueAimPending = false;
         activePodPos = null; EoKeyLatch.clear();
         wingmanEntityId = 0;
@@ -682,7 +728,7 @@ public final class LaserPodClientController {
 
     /** One render-frame drain; vanilla sensitivity is applied before the input interception. */
     private static void stealMouseLook() {
-        if (!isActive || mc.player == null || !hasBodyLook) return;
+        if (!isActive || mc.player == null || !hasBodyLook || noseControl) return;
         if (MissileChaseCamController.isActive()) return;
         if(fixedLaserPoint()!=null){
             EoMouseInput.BUFFER.clear();SLEW.clear();
@@ -923,7 +969,7 @@ public final class LaserPodClientController {
         float basePitch = base[1];
 
         if (followedTarget == null) { trackSlewYaw = 0f; trackSlewPitch = 0f; }
-        if (followedTarget != null && !mouseSlewing) {
+        if (!noseControl && followedTarget != null && !mouseSlewing) {
             // Interpolated between 10 Hz observations; falls back to the old resolution below.
             Vec3 smooth = com.yourname.radaraddon.client.eo.EoTrackFollow.point(mc,
                     com.yourname.radaraddon.client.eo.EoClientSession.state(),
@@ -941,7 +987,14 @@ public final class LaserPodClientController {
             if (point != null) { stabPoint = point; stabPointValid = true; }
         }
 
-        if (stabEnabled || followedTarget != null) {
+        if (noseControl) {
+            var forward = com.yourname.radaraddon.testflight.craft.client.CraftClient.podForward(ship);
+            Vec3 nose = forward != null && forward.lengthSqr() > 1e-8 ? forward.normalize() : mountForward;
+            // Save a reachable gimbal angle for handover, but keep the ballistic view on the nose.
+            worldLookDir = nose;
+            applyGimbalClamp(baseYaw, basePitch);
+            worldLookDir = nose;
+        } else if (stabEnabled || followedTarget != null) {
             // 每帧先回看落点，鼠标增量叠在稳定视线之上，拨杆时也不松开。
             if (stabPointValid) {
                 Vec3 from = computeTipPos(state, mountPos, ship, worldLookDir, wingmanAce, partialTick);
@@ -987,7 +1040,7 @@ public final class LaserPodClientController {
             stabPointValid = false;
         }
 
-        if (enforceMechanical) {
+        if (enforceMechanical && !noseControl) {
             if (manualIntent && manualIdleSeconds >= .1 - 1e-9 && followedTarget == null) {
                 yawOffset = frameMechanicalYaw; pitchOffset = frameMechanicalPitch;
                 worldLookDir = mountToWorld(yawOffset, pitchOffset);
@@ -1101,7 +1154,7 @@ public final class LaserPodClientController {
         }
         yawOffset = cYaw;
         pitchOffset = cPitch;
-        if (hitLimit && stabEnabled) {
+        if (hitLimit && isStabEnabled()) {
             maybeLogStab("gimbal-limit");
         }
         return hitLimit;
@@ -1420,7 +1473,7 @@ public final class LaserPodClientController {
                 lockedShipId = optical.shipId;
                 aimPoint = optical.aim;
                 aimRange = tipPos.distanceTo(aimPoint);
-                if (!movedLastFrame && !retargetOnRelease && !sendRetarget && optical.ackSeq >= followBlockedUntilSeq
+                if (!noseControl && !movedLastFrame && !retargetOnRelease && !sendRetarget && optical.ackSeq >= followBlockedUntilSeq
                         && !"ACQUIRING".equals(optical.trackState)) {
                     // The re-lock (or its refusal) has landed: the new track point is under the cross.
                     trackSlewYaw = 0f; trackSlewPitch = 0f;
@@ -1641,6 +1694,7 @@ public final class LaserPodClientController {
             if (down && !wasDigitDown[i] && activePodPos != null && i < nSlots
                     && !(wingmanEntityId != 0 && clientProfile == WingmanPodProfile.CRUISE)) {
                 selectedRack = i;
+                updateNoseControl();
                 EoWeapons.sendSelect(activePodPos, i, nSlots);
             }
             wasDigitDown[i] = down;
@@ -1714,6 +1768,7 @@ public final class LaserPodClientController {
         frameSeconds = lastRenderNanos == 0L ? 1.0 / 60.0 : EoCameraMath.deltaSeconds(lastRenderNanos, now);
         lastRenderNanos = now;
         smoothFovMul = (float) EoCameraMath.smoothZoomLog(smoothFovMul, targetFovMul, frameSeconds);
+        updateNoseControl();
         frameMechanicalYaw = yawOffset; frameMechanicalPitch = pitchOffset;
         renderPoseFrame++;
         if (!(mc.screen instanceof com.yourname.radaraddon.client.eo.EoPanelScreen)) stealMouseLook();
@@ -1870,6 +1925,7 @@ public final class LaserPodClientController {
         if (Screen.hasShiftDown()) {
             int size = rackSlots == null ? 0 : rackSlots.size();
             selectedRack = EoWeapons.cycleRack(selectedRack, size, event.getScrollDelta());
+            updateNoseControl();
             EoWeapons.sendSelect(activePodPos, selectedRack, size);
             finishMouseScroll(event);
             return;

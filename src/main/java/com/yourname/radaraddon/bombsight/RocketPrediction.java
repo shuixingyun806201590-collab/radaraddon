@@ -21,7 +21,10 @@ import com.yourname.radaraddon.flight.MunitionState;
 import com.yourname.radaraddon.vs2.ShipRayQuery;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import com.yourname.radaraddon.vs2.WorldShipRayClip;
+import com.yourname.radaraddon.world.LoadedBlocks;
 import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaterniond;
@@ -38,16 +41,29 @@ public final class RocketPrediction {
     private final Quaterniond orientation = new Quaterniond();
     Vec3 platform = Vec3.ZERO;
     int ticks;
+    private boolean estimated;
+
+    /** True only for an impact whose line of flight crossed unobserved terrain. */
+    public boolean estimated() { return estimated; }
+
+    private static double terrain(Level level, Vec3 last) {
+        int y = LoadedBlocks.height(level, Heightmap.Types.MOTION_BLOCKING, Mth.floor(last.x), Mth.floor(last.z));
+        // Empty columns in test worlds and columns outside the view are not the build floor.
+        return y != LoadedBlocks.NOT_LOADED && y > level.getMinBuildHeight() && y < last.y
+                ? y : Math.min(level.getSeaLevel(), last.y - 1);
+    }
 
     public Vec3 solve(Level level, BlockPos pos, byte rackKind, boolean logical) {
         platform = Vec3.ZERO;
         ticks = 0;
+        estimated = false;
         if (!VsPhysics.isLiveLevel(level) || !level.hasChunkAt(pos)) return null;
         var state = level.getBlockState(pos);
-        if (state.isAir()) return null;
+        if (state.isAir() || !LaserPodRackScan.isRocketKind(rackKind)) return null;
         byte kind = FleetRackKinds.base(rackKind);
         boolean heavy = kind == LaserPodRackScan.KIND_S25O;
         boolean pod = RocketpodOps.isRocketKind(kind);
+        if (pod && !RocketpodOps.isFamily(state.getBlock())) return null;
         Object ship = VsPhysics.shipAt(level, pos);
         var face = RackVsLaunch.facing(state);
         Vec3 axis = Vec3.atLowerCornerOf(face.getNormal());
@@ -97,7 +113,8 @@ public final class RocketPrediction {
             initial.quaternionX = orientation.x; initial.quaternionY = orientation.y;
             initial.quaternionZ = orientation.z; initial.quaternionW = orientation.w;
         }
-        Vec3 origin = from;
+        double plane = Double.NaN;
+        double previousDistance = 0;
         int last = 0;
         try (ShipRayQuery ignored = ShipRayQuery.open()) {
             while (path.age < limit && path.distance < range) {
@@ -118,11 +135,27 @@ public final class RocketPrediction {
                 // Group the near-linear ticks. Sub-block sag, one world-only clip per segment.
                 if (!stop && path.age-last < (pod && !logical ? 8 : 4)) continue;
                 Vec3 end = new Vec3(path.x,path.y,path.z);
+                // Clip the final chord at the actual travel limit, including for an estimated fix.
+                if (path.distance > range) end = from.lerp(end, (range-previousDistance)/(path.distance-previousDistance));
+                previousDistance = path.distance;
                 var hit = WorldShipRayClip.clipWorld(level,from,end);
-                if (!WorldShipRayClip.loadedColumns(level,from,hit.location())) return null;
-                if (!hit.miss() && origin.distanceTo(hit.location()) <= range) {
+                Vec3 until = hit.location();
+                boolean loaded = WorldShipRayClip.loadedColumns(level,from,until);
+                if (!loaded) {
+                    if (Double.isNaN(plane)) plane = terrain(level,from);
+                    // Do not extend the line of sight. Keep integrating the same motor, drag,
+                    // carrier inertia and gravity until the descending trajectory crosses the plane.
+                    double crossing = RocketPath.crossing(from.y,until.y,plane);
+                    if (crossing >= 0) {
+                        ticks = path.age;
+                        estimated = true;
+                        return from.lerp(until,crossing);
+                    }
+                }
+                if (!hit.miss()) {
                     ticks = path.age;
-                    return hit.location();
+                    estimated = !Double.isNaN(plane);
+                    return until;
                 }
                 if (stop) return null;
                 from=end;

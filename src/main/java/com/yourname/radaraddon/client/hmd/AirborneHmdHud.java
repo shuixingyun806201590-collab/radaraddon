@@ -135,7 +135,7 @@ public final class AirborneHmdHud {
         }
 
         if (rej < REJ_2 && !photo) {
-            // CCIP-1: on by itself while the fire key's next store is a free-fall bomb
+            // Release-now prediction for unguided rockets and free-fall bombs.
             CcipHud.draw(g, font, mc, radarPos, cx, cy, sw, sh, alpha);
         }
 

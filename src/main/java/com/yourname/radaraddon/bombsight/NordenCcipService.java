@@ -37,11 +37,11 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * CCIP-1 server: the airborne HUD's CCIP solution (user 11-03: "做一个和战争雷霆差不多的CCIP"). A pilot whose HUD has a free-fall
- * bomb selected sends {@link NordenCcipWatchPacket} (radar, the rack its fire key releases next). At every server tick END this
+ * bomb or unguided rocket selected sends {@link NordenCcipWatchPacket} (radar, the rack its fire key releases next). At every server tick END this
  * reads that rack's spawn and VS point velocity: the state the fire packet will read when the server runs it from its task
  * queue before the next tick (the same functions BombDropSafe.finishDrop uses, loaded chunks and existing block entities only).
  * Every 2 ticks it solves NordenCcip.releaseNow on the real ground (heightmap, loaded chunks; sea level and the EST flag
- * elsewhere) and sends {@link NordenCcipPacket}. Racks the CCIP does not take (guided, cluster, mines, missiles, rockets) get
+ * elsewhere) and sends {@link NordenCcipPacket}. Loaded rocket racks use the release-now rocket predictor. Unsupported racks get
  * UNSUPPORTED. A watch lapses after WATCH_TICKS without a refresh, on logout, dimension change and server stop.
  * Nothing saved. Top-level class (EventBus subscriber).
  */
@@ -70,7 +70,7 @@ public final class NordenCcipService {
             WATCH.put(sp.getUUID(), new NordenCcipWatch(sl.dimension(), p.radar.immutable(), p.rack.immutable(), now + WATCH_TICKS));
             return;
         }
-        if (!w.rack.equals(p.rack)) { w.prevSpawn = null; w.prevPlat = null; }
+        if (!w.rack.equals(p.rack) || !w.radar.equals(p.radar)) { w.prevSpawn = null; w.prevPlat = null; w.cooldown = 0; }
         w.radar = p.radar.immutable();
         w.rack = p.rack.immutable();
         w.until = now + WATCH_TICKS;
@@ -111,7 +111,9 @@ public final class NordenCcipService {
             boolean logical = com.yourname.radaraddon.munition.runtime.MunitionRuntime.get(sl).enabled();
             Vec3 p = ROCKET.solve(sl, w.rack, slot.kind(), logical);
             Vec3 v = ROCKET.platform;
-            NordenNetwork.sendTo(sp, new NordenCcipPacket(w.radar, w.rack, p == null ? 0 : NordenCcipPacket.HAS_SOLUTION,
+            int rocketFlags = p == null ? 0 : NordenCcipPacket.HAS_SOLUTION
+                    | (ROCKET.estimated() ? NordenCcipPacket.ESTIMATED_GROUND : 0);
+            NordenNetwork.sendTo(sp, new NordenCcipPacket(w.radar, w.rack, rocketFlags,
                     p == null ? 0 : p.x, p == null ? 0 : p.y, p == null ? 0 : p.z, ROCKET.ticks, 0,
                     (float)v.x, (float)v.y, (float)v.z));
             return;

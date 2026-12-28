@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.client.hmd;
 
+import com.yourname.radaraddon.LaserPodRackScan;
 import com.yourname.radaraddon.bombsight.net.NordenCcipPacket;
 import com.yourname.radaraddon.bombsight.net.NordenCcipWatchPacket;
 import com.yourname.radaraddon.bombsight.net.NordenNetwork;
@@ -22,7 +23,7 @@ import java.util.Locale;
 
 /**
  * CCIP-1 pilot HUD layer, War Thunder style (user 11-03: "做一个和战争雷霆差不多的CCIP"; "飞行员切到自由下落的武器就自动开启CCIP").
- * On by itself while the rack the fire key takes next is a free-fall bomb ({@link HudRadarScope#ccipRack}); the server
+ * On by itself while the rack the fire key takes next is a free-fall bomb or rocket ({@link HudRadarScope#ccipRack}); the server
  * (NordenCcipService) answers with the true impact point of a bomb released now. Drawn, world-stabilised through
  * {@link HudWorldProjector}:
  * <ul>
@@ -72,7 +73,7 @@ public final class CcipHud {
         impactNs = ns;
     }
 
-    /** Keep the server's watch on the rack the fire key takes; drop it when that is no free-fall bomb. Main thread. */
+    /** Keep the server's watch on the rack the fire key takes; drop it when the selection has no CCIP. Main thread. */
     private static void watch(BlockPos radarPos, BlockPos rack) {
         long ms = System.currentTimeMillis();
         if (rack == null || radarPos == null) {
@@ -111,8 +112,12 @@ public final class CcipHud {
     static void draw(GuiGraphics g, Font font, Minecraft mc, BlockPos radarPos, int cx, int cy, int sw, int sh, float alpha) {
         if (mc == null || mc.player == null || radarPos == null) return;
         if (FlightPhotoView.selected() || LaserPodClientController.isActive()) return;
-        watch(radarPos, HudRadarScope.ccipRack(radarPos));
-        paint(g, font, mc, cx, cy, sw, sh, alpha, null, false);
+        var pylon = HudRadarScope.ccipPylon(radarPos);
+        BlockPos rackPos = HudRadarScope.ccipRack(radarPos, pylon);
+        watch(radarPos, rackPos);
+        if (rackPos != null && pylon != null && rackPos.equals(pylon.pos()) && LaserPodRackScan.isRocketKind(pylon.kind())) {
+            rocket(g, mc, rackPos, pylon.kind(), Byte.toUnsignedInt(pylon.count()));
+        } else paint(g, font, mc, cx, cy, sw, sh, alpha, null, false);
     }
 
     /** The optical sight and the helmet share one subscription. Never pick a second rack behind the pilot's back. */
@@ -133,10 +138,15 @@ public final class CcipHud {
             }
             paint(g, mc.font, mc, w/2, h/2, w, h, 1, target, true);
         } else if (rocket) {
-            boolean current = sol != null && System.nanoTime() - solNs <= STALE_NS
-                    && (sol.flags & NordenCcipPacket.UNSUPPORTED) == 0;
-            RocketSight.draw(g, mc, rack, current, current ? impactNow() : null);
+            rocket(g, mc, rack.rackPos(), rack.kind(), rack.count());
         }
+    }
+
+    private static void rocket(GuiGraphics g, Minecraft mc, BlockPos rack, byte kind, int count) {
+        boolean current = sol != null && System.nanoTime() - solNs <= STALE_NS
+                && (sol.flags & (NordenCcipPacket.HAS_SOLUTION | NordenCcipPacket.UNSUPPORTED)) == NordenCcipPacket.HAS_SOLUTION;
+        RocketSight.draw(g, mc, rack, kind, count, current, current ? impactNow() : null,
+                current && (sol.flags & NordenCcipPacket.ESTIMATED_GROUND) != 0);
     }
 
     private static void paint(GuiGraphics g, Font font, Minecraft mc, int cx, int cy, int sw, int sh,
