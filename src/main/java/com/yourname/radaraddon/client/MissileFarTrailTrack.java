@@ -37,11 +37,24 @@ public final class MissileFarTrailTrack {
   return frame == modelFrame && powered && count >= 2 && joined[prev(0)]
       && now >= receivedTick && now - receivedTick < 6 ? modelHead : null;
  }
+ // A time-sync packet can advance both clocks between consecutive nozzle
+ // samples on a slow client. Only repair a short missing link when the new
+ // displacement still looks like one ordinary step of the same powered run.
+ private boolean followsRun(Vec3 p,long serverTick,long tick){
+  long gap=serverTick-lastServerTick,local=tick-receivedTick;
+  if(gap<=8&&local<=10)return true;
+  if(gap>60||local>60||local<0||count<2||!joined[prev(0)])return false;
+  Vec3 a=position[prev(1)],b=last();
+  double dx=b.x-a.x,dy=b.y-a.y,dz=b.z-a.z;
+  double ux=p.x-b.x,uy=p.y-b.y,uz=p.z-b.z;
+  double step=dx*dx+dy*dy+dz*dz,next=ux*ux+uy*uy+uz*uz;
+  double forward=dx*ux+dy*uy+dz*uz;
+  return step>.0025&&next<=Math.min(128*128,step*3.24)&&forward>0&&forward*forward>=.49*step*next;
+ }
  public void push(double x,double y,double z,boolean on,long serverTick,long tick){
   if(terminal||serverTick<=lastServerTick)return;
   Vec3 p=new Vec3(x,y,z);
-  boolean link=count>0&&powered&&on&&serverTick-lastServerTick<=8&&tick-receivedTick<=10
-      &&last().distanceToSqr(p)<512*512;
+  boolean link=count>0&&powered&&on&&last().distanceToSqr(p)<512*512&&followsRun(p,serverTick,tick);
   lastServerTick=serverTick;receivedTick=tick;powered=on;
   // A motor-off hint stops emission, not the already deposited smoke.
   if(!on)return;
@@ -53,8 +66,9 @@ public final class MissileFarTrailTrack {
  /** End on the reported impact only when the emitting nozzle is still nearby.
   * No join over a gap, stale packet, engine cutoff or a UUID reused by a generic effect. */
  void impact(double x,double y,double z,long serverTick,long tick){
-  if(terminal||!powered||count==0||tick-receivedTick>8||serverTick<lastServerTick||serverTick-lastServerTick>8)return;
+  if(terminal||!powered||count==0||serverTick<lastServerTick)return;
   Vec3 hit=new Vec3(x,y,z);
+  if(!followsRun(hit,serverTick,tick))return;
   double limit=count>1 ? Math.min(384,Math.max(12,4*last().distanceTo(position[prev(1)]))) : 12;
   if(last().distanceToSqr(hit)>limit*limit)return;
   if(last().distanceToSqr(hit)>.0025)push(x,y,z,true,Math.max(serverTick,lastServerTick+1),tick);
