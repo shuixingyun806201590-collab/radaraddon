@@ -11,6 +11,7 @@
 - **groundiff1227 · [地面敌我识别](docs/ai/tasks/2026-12-27-ground-iff.md)**　Codex，D:/CodexBuilds/groundiff1227，海猴 integrate-ground-iff-1227@dd6f4d82d011。负责 IFV/Guard 索敌、战壕机动、驾驶提速、殉爆回收、城市公路巡逻与验证，保留支援租约与归池保护。首轮 953bcb618b8c 实机验双方开火、回池与巡逻生成。负责本轮合日报、性能110 与 T6，等导演释放后构建复验。
 
 - **guard-50 · [性能110](docs/ai/tasks/2026-12-27-perf110.md)**　接续实装 555b3f45e56e，三车履带、远景调色和分配。保留 630 秒标记。
+- **perf1228 · [飞行内存与采样](docs/ai/tasks/2026-12-28-flight1228.md)**　Codex，D:/CodexBuilds/perf1228，海猴 integrate-flight-memory-1228@9b01767567bb，基于 987fb6c5ef49。地表缓存、堆压力、区块分配与渲染热点。十项离线检查通过，交 guard-50 统一合线，未覆盖，实机待验。
 - **guard-50 · [性能109](docs/ai/tasks/2026-12-27-perf109.md)**　0edf3f982099 随 555b3f45e56e / E63BE06F 实装。TK-017 三车近景与颜色峰值未达标。X2 保留，已设单次回采，待原机 CSV。 保留独立 continuity 8E6B4C52 与 EE5EA1C6。
 
 - **director1227 · V5 返工**　db298836e6a7 随 555b3f45e56e 已安装，炮塔姿态材质、弹轴与步兵远显待实拍。[任务卡](docs/ai/tasks/2026-12-27-director-v3.md)。保留 V4 原件 83050CD8。
