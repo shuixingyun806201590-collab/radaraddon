@@ -19,6 +19,8 @@
 
 ## 挂架、导弹与命中判定
 
+- [道路取高与导弹旁观](lessons/2026-12-28-road-flight.md) · CampaignRoadLevelTerrain、RoadColumnGate、MunitionSyncPolicy、lerpTo、跳格
+
 - `雷达弹擦过玩家VS 红外命中 无anchor 同目标重捕 snap空停扫 radar-flight 分频hold 连续舵令 control_exit`→[雷达船体近炸与重捕](lessons/radar-player-vs-fuze-reacquire.md)
 - `静态船回调 超时丢命中 靶墙干扰`→[原生接触结果](lessons/native-contact-publication.md)
 - `HUD干扰弹 四联挂架分组 旋风APU6首发丢架/不跟光点`→[挂架发射与分组](lessons/hud-rack-live-ammo.md)

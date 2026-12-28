@@ -22,3 +22,5 @@
 **12-28 11:06 · 海上 FOB 与电台**　guard-50 安装 6fb1e57da86a / 89C55696，旧 F9939EB5 已备。factory07-flow03、sea03 和 radio69-release1 验过，radionet 23。余项见任务卡。
 
 **12-28 11:59 · [1.0.0-alpha](docs/ai/tasks/2026-12-28-alpha.md)**　guard-50 安装 212d4f67d0f9 / 1E42AA68，已备 89C55696。清单 213/213，单实例 radio69-alpha01 进入世界，保留上游 Mixin 警告记录。
+
+**12-28 13:27 · [装甲冲阵](docs/ai/tasks/2026-12-28-assault.md)**　guard-50 安装 integrate-flow-1228@eb7b039891ed / 6E919501，含 d3219e315aac、954c7c7b2c9e。旧 8F50926F 已备份，TK-017 平地干壕 N54 双向三车实弹，清单 217/217。
