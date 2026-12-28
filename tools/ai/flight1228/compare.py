@@ -3,6 +3,9 @@ python compare.py old-frames.csv new-frames.csv --heap-mib 10240 12288
 
 Use the heap limits reported by the corresponding recordings, never an observed peak.
 Compare matched routes/settings only. Whole-frame and nested allocation scopes overlap.
+1% low follows DhGroundFrameTrace.low (all, round) or FlightTraceContext.Summary
+(unflagged, ceil). Both tail sizes and rates are shown for historical comparisons.
+0.1% low always rounds and is supplemental for the unflagged section.
 """
 import argparse
 from array import array
@@ -55,9 +58,13 @@ def percentile(ordered, percent):
     return ordered[(len(ordered) * percent + 99) // 100 - 1]
 
 
-def low_fps(ordered, permille):
-    # DhGroundFrameTrace.low rounds the number of slowest frames, not their times.
-    n = max(1, (len(ordered) * permille + 500) // 1000)
+def tail_count(size, permille, *, ceil=False):
+    # Positive Java Math.round uses half-up, unlike Python's round at ties.
+    return max(1, (size * permille + (999 if ceil else 500)) // 1000)
+
+
+def low_fps(ordered, permille, *, ceil=False):
+    n = tail_count(len(ordered), permille, ceil=ceil)
     return 1000 / fmean(ordered[-n:])
 
 
@@ -69,7 +76,7 @@ def overlap(counts, indices):
     return f"{hits}/{len(valid)} ({hits / len(valid):.1%})"
 
 
-def report(data, indices, heap_mib):
+def report(data, indices, heap_mib, *, unflagged):
     if not indices:
         print("No frames")
         return
@@ -83,8 +90,14 @@ def report(data, indices, heap_mib):
     seconds = math.fsum(frames) / 1000
     stalls = [i for i in indices if whole[i] > 100]
     others = [i for i in indices if whole[i] <= 100]
+    rounded = low_fps(frames, 10)
+    ceiling = low_fps(frames, 10, ceil=True)
     print(f"frames={len(frames)} seconds={seconds:.3f} fps={len(frames)/seconds:.2f} "
-          f"1%low={low_fps(frames, 10):.2f} 0.1%low={low_fps(frames, 1):.2f}")
+          f"1%low={ceiling if unflagged else rounded:.2f} 0.1%low={low_fps(frames, 1):.2f}")
+    print(f"1%low_rule={'ceil' if unflagged else 'round'} "
+          f"round={rounded:.2f} (k={tail_count(len(frames), 10)}) "
+          f"ceil={ceiling:.2f} (k={tail_count(len(frames), 10, ceil=True)}) "
+          f"0.1%low_rule=round (k={tail_count(len(frames), 1)})")
     print(f"whole_ms mean={fmean(frames):.3f} p95={percentile(frames, 95):.3f} "
           f"p99={percentile(frames, 99):.3f} max={frames[-1]:.3f} "
           f">33={sum(t > 33 for t in frames)} >50={sum(t > 50 for t in frames)} "
@@ -145,9 +158,9 @@ def main():
             resets = sum(a[i] < a[i-1] for i in range(1, len(a)))
             print(f"{key} start={a[0]:.0f} end={a[-1]:.0f} observed increments={delta:.0f} resets={resets}")
         print("[all]")
-        report(data, range(len(data["whole_ms"])), limit)
+        report(data, range(len(data["whole_ms"])), limit, unflagged=False)
         print("[context_flags == 0]")
-        report(data, plain, limit)
+        report(data, plain, limit, unflagged=True)
 
 
 if __name__ == "__main__":
