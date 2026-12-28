@@ -17,12 +17,40 @@ import java.util.*;
 public final class CampaignCombat {
     private static final Map<ServerLevel,Map<UUID,CampaignShot>> SHOTS=new IdentityHashMap<>();
     private CampaignCombat(){}
-    public static boolean canDetectMissile(ServerLevel l,CampaignUnit radar,Entity e){return missileSeen(l,radar.pos.add(0,6,0),(l.getGameTime()*1.8)%360,65,3000,60,e);}
-    private static boolean missileSeen(ServerLevel l,Vec3 origin,double heading,double cone,double range,int aperture,Entity e){
+    public static boolean canDetectMissile(ServerLevel l,CampaignUnit radar,Entity e){
+        if (radar != null && radar.kind != CampaignKind.RADAR && radar.kind != CampaignKind.TOR)
+            return missileSeen(l,radar.pos.add(0,6,0),(l.getGameTime()*1.8)%360,65,3000,60,e,null,0);
+        return incomingEcho(l,radar,e,false)!=null;
+    }
+    static boolean confirmIncoming(ServerLevel l, CampaignUnit radar, Entity e) {
+        return incomingEcho(l,radar,e,true)!=null;
+    }
+    private static CampaignSamRadar.Channel incomingEcho(ServerLevel l,CampaignUnit radar,Entity e,boolean track) {
+        if (e==null || radar==null || !radar.alive() || !radar.radiating) return null;
+        long key = e.getUUID().getLeastSignificantBits() | Long.MIN_VALUE;
+        var ch = CampaignSamRadar.channel(radar,key);
+        long now = CampaignSavedData.get(l).clock;
+        if (now-ch.checked < CampaignSamRules.SAMPLE) return ch.fresh(now) ? ch : null;
+        double heading = track ? bearing(radar.pos,ch.measured>=0 ? ch.position : MunitionKinematics.worldPos(e))
+                : (l.getGameTime()*1.8)%360;
+        return missileSeen(l,radar.pos.add(0,6,0),heading,65,3000,60,e,ch,radar.contact) ? ch : null;
+    }
+    private static boolean missileSeen(ServerLevel l,Vec3 origin,double heading,double cone,double range,int aperture,Entity e,CampaignSamRadar.Channel ch,long receiver){
         Vec3 p=MunitionKinematics.worldPos(e),v=MunitionKinematics.worldDelta(e).scale(20);if(p.distanceToSqr(origin)>range*range)return false;
         var q=new com.yourname.radaraddon.sensor.RadarQuery();q.dimKey=com.yourname.radaraddon.radar.SensorPlatform.dimKey(l);q.ox=origin.x;q.oy=origin.y;q.oz=origin.z;q.headingDeg=heading;q.halfAzDeg=cone;q.halfElDeg=80;q.elBelowDeg=80;q.maxRange=range;q.peakPower=com.yourname.radaraddon.radar.RadarAperture.peakPower(aperture);q.gain=com.yourname.radaraddon.radar.RadarAperture.gainDb(aperture);q.worldTick=l.getGameTime();q.worldSeed=l.getSeed();q.minRange=0;q.lambda=.1;q.rayBudget=24;
         q.overlay=new com.yourname.radaraddon.sensor.SensorBody[]{new com.yourname.radaraddon.sensor.SensorBody(-31,p.x,p.y,p.z,v.x,v.y,v.z,1,1,4,l.getGameTime(),null,false,false,true,"MISSILE")};
-        com.yourname.radaraddon.radar.SensorPlatform.ingest(l,origin,range);for(var span:com.yourname.radaraddon.sensor.SensorCore.query(q).spans)if(span.shipId==-31&&(span.pdPass||span.pd>=.28))return true;return false;
+        if (ch == null) { // Existing aircraft self-defence is not a campaign SAM receiver.
+            com.yourname.radaraddon.radar.SensorPlatform.ingest(l,origin,range);
+            var hit=com.yourname.radaraddon.sensor.SensorCore.query(q).spanOf(-31);
+            return hit!=null && (hit.pdPass||hit.pd>=.28);
+        }
+        var d=CampaignSavedData.get(l);
+        double burn=aperture==4 ? range*d.config.get("tor_burn_ratio") : CampaignSamRules.burn(d.config,false);
+        q.receiverJamScale=com.yourname.radaraddon.ew.EwBurnThrough.radarNoise(origin,p,v,burn);
+        com.yourname.radaraddon.radar.SensorPlatform.ingest(l,origin,range);
+        long originShip=com.yourname.radaraddon.combat.IncomingMunitionFilter.resolveLaunchShip(l,e);
+        return CampaignSamRadar.receive(l,d,ch,receiver,0,-31,originShip,origin,
+                com.yourname.radaraddon.sensor.SensorCore.query(q),range,q.receiverJamScale,false,aperture==4);
     }
     public static void clear(ServerLevel l){SHOTS.remove(l);}
     /** Cancel hostile saved shots even before the runtime map has been hydrated. Player shots (source 0) survive. */
@@ -52,6 +80,13 @@ public final class CampaignCombat {
         CampaignUnit shooter=CampaignRuntime.unit(l,s.source);
         if(shooter!=null&&CampaignPacCycle.launcher(shooter.kind)&&CampaignPacCycle.manages(d.nodes.get(shooter.node)))s.pacNode=shooter.node;
         if(shooter!=null&&shooter.kind==CampaignKind.TOR)s.torShot=true;
+        if (shooter!=null && CampaignPacCycle.launcher(shooter.kind) && s.target!=0) {
+            var radar=CampaignRuntime.component(d,d.nodes.get(shooter.node),CampaignKind.RADAR);
+            if (radar!=null) {
+                var echo=CampaignSamRadar.channel(radar,s.target);
+                if(echo.fresh(d.clock))echo.remember(s);
+            }
+        }
         CampaignUnit victim=CampaignRuntime.unit(l,s.target);if(victim!=null){s.target=victim.contact;s.entityData.getCompound("ForgeData").putLong("target_ship",s.target);}s.shell=EntityType.loadEntityRecursive(s.entityData.copy(),l,x->x);if(s.shell==null)return false;s.shell.setUUID(s.id);
         s.shell.getPersistentData().putBoolean("CampaignLogical",true);map.put(s.id,s);d.shots.put(s.id,s.save());d.setDirty();
         // Count only a new entry. Duplicate adoptions and restored saves are not launches.
@@ -59,7 +94,11 @@ public final class CampaignCombat {
         if(e.isAddedToWorld()){e.getPersistentData().putBoolean("CampaignTransfer",true);e.discard();}WeaponFlightChunkSupport.forget(l,e.getUUID());return true;
     }
     static boolean isOurs(Entity e){return FleetRound.of(e)!=null||BreadMissileVsSafety.isRadaraddonEntity(e);}
-    /** 岸舰发射时把火控航迹交给导弹（中段第一拍就有方向，不靠下一次数据链）。 */
+    /** Preserve the receiving station’s timestamp even on the first flight tick. */
+    static void seedTrack(ServerLevel l,UUID id,CampaignSamRadar.Channel echo) {
+        CampaignShot shot=loadShots(l).get(id);
+        if(shot!=null)echo.remember(shot);
+    }
     static void seedTrack(ServerLevel l,UUID id,Vec3 aim,long clock){CampaignShot s=loadShots(l).get(id);if(s!=null&&aim!=null){s.track=aim;s.trackAt=clock;}}
     /** 制导丢失超过这么多 tick：战役防空弹空中自毁（只有特效，不炸方块）。 */
     static final int BLIND_LIMIT=60,ASM_BLIND_LIMIT=400,INTERCEPT_GRACE=10;
@@ -104,22 +143,51 @@ public final class CampaignCombat {
         // BAL1: a player's round at a virtual campaign aircraft uses the pm_* feel (decoy roll, body fuze); everything else stays LEGACY.
         PlayerAirFeel feel=s.source==0&&target!=null&&PlayerAirFeel.aircraft(target.kind)?d.config.playerAirFeel():PlayerAirFeel.LEGACY;
         CampaignUnit launcher=CampaignRuntime.unit(l,s.source);CampaignNode node=launcher==null?null:d.nodes.get(launcher.node);CampaignUnit radar=CampaignRuntime.component(d,node,CampaignKind.RADAR);
+        // Do not carry a queued/intercepting shot through a capture, IFF change or beaching.
+        if (launcher != null && (CampaignPacCycle.launcher(launcher.kind) || launcher.kind == CampaignKind.TOR
+                || launcher.kind == CampaignKind.ASM)) {
+            CampaignUnit sensor = launcher.kind == CampaignKind.TOR || radar == null ? launcher : radar;
+            if (node == null || node.occupied >= 0 || s.target != 0 &&
+                    (CampaignIff.protectedHull(l,d,CampaignIff.station(l,sensor),s.target)
+                    || launcher.kind == CampaignKind.ASM && !com.yourname.radaraddon.combat.NavalTargets.surface(l,s.target))) {
+                s.ended=true;return;
+            }
+        }
         if(s.source==0&&s.target!=0&&target!=null&&!target.alive()){s.ended=true;return;} // adopted player round whose virtual target already died
+        boolean sam=CampaignSamRadar.sam(s,launcher);
         if(s.intercept!=null){Entity incoming=ActiveMissileIndex.resolve(l,s.intercept);
             // Target gone (hit by another interceptor, impacted): free the launcher. A few ticks of grace for a missile crossing into an unloaded chunk.
             boolean incomingAlive=incoming!=null&&incoming.isAlive()&&!incoming.isRemoved();
+            if (incomingAlive && radar != null && !CampaignIff.interceptable(l,radar,incoming)) {s.ended=true;return;}
             if(!incomingAlive){if(++s.lostIncoming>INTERCEPT_GRACE){selfDestruct(l,s);return;}}else s.lostIncoming=0;
-            // A destroyed/removed interception target must not be passed to radar position/scan code during the grace interval.
-            boolean radarSees=incomingAlive&&radar!=null&&radar.alive()&&radar.radiating&&(d.clock-s.trackAt<80?missileSeen(l,radar.pos.add(0,6,0),bearing(radar.pos,MunitionKinematics.worldPos(incoming)),65,3000,60,incoming):canDetectMissile(l,radar,incoming));
-            if(incomingAlive&&d.clock%10==0&&(radarSees||(FleetRound.of(e)==FleetRound.PAC3_MSE&&missileSeen(l,s.pos,Math.toDegrees(Math.atan2(s.body.z,s.body.x)),40,1200,4,incoming)))){
-                s.track=MunitionKinematics.worldPos(incoming);s.trackVelocity=MunitionKinematics.worldDelta(incoming).scale(20);s.trackAt=d.clock;
+            if(incomingAlive && !s.pacReleased && d.clock>=s.nextSamCheck){
+                s.nextSamCheck=d.clock+CampaignSamRules.SAMPLE;
+                if(CampaignSamRules.canGoActive(s.torShot,FleetRound.of(e)==FleetRound.PAC3_MSE,
+                        s.pos.distanceToSqr(MunitionKinematics.worldPos(incoming)))){
+                    if(s.seeker==null)s.seeker=new CampaignSamRadar.Channel();
+                    if(missileSeen(l,s.pos,Math.toDegrees(Math.atan2(s.body.z,s.body.x)),40,
+                            CampaignSamRules.TERMINAL,4,incoming,s.seeker,s.id.getLeastSignificantBits())){
+                        s.samActive=true;
+                        s.seeker.remember(s);
+                    }
+                }
+                if(!s.samActive){
+                    var echo=incomingEcho(l,radar,incoming,CampaignSamRules.coast(d.clock,s.trackAt,d.config.ticks("sam_coast_seconds")));
+                    if(echo!=null)echo.remember(s);
+                }
             }
-            if(d.clock-s.trackAt<80){aim=s.track.add(s.trackVelocity.scale((d.clock-s.trackAt)/20d));targetVelocity=s.trackVelocity;}
+            aim=CampaignSamRadar.extrapolate(s,d.clock,d.config.ticks("sam_coast_seconds"));
+            targetVelocity=s.trackVelocity;
+        }
+        else if(sam){
+            // SAMs never fall through to air-to-air, lift, IR, or true VS position guidance.
+            aim=CampaignSamRadar.guide(l,d,s,launcher,node,radar,lift);
+            targetVelocity=s.trackVelocity;
         }
         else if(lift!=null && launcher!=null){
             boolean illuminated=node!=null && node.lockShip==lift.contact && radar!=null && radar.alive() && radar.radiating;
             boolean fighter=launcher.alive() && launcher.kind==CampaignKind.FIGHTER && launcher.radiating;
-            boolean terminal=(FleetRound.of(e)==FleetRound.PAC3_MSE || FleetRound.of(e)==CampaignShell.AAM)
+            boolean terminal=FleetRound.of(e)==CampaignShell.AAM
                     && s.pos.distanceToSqr(lift.position)<AAM_SEEKER*AAM_SEEKER;
             if(illuminated || fighter || terminal){aim=lift.position;targetVelocity=lift.velocity;}
         }
@@ -132,12 +200,6 @@ public final class CampaignCombat {
             ServerPlayer owner=s.owner==null?null:l.getServer().getPlayerList().getPlayer(s.owner);if(owner!=null&&target.hostile==null)CampaignRuntime.engage(l,d,target,owner,false);
         }else if(s.target!=0&&s.source!=0){
             Object ship=VsPhysics.shipById(l,s.target);Vec3 actual=ship==null?null:VsPhysics.worldPos(ship);
-            // Semi-active: while the node's fire-control lock stays on this vehicle the radar illuminates it; guide on the true hull with lead.
-            // A Tor relies on its own command radar; it must not keep receiving the PAC node's illumination after its own radar dies.
-            if(actual!=null&&!s.torShot&&radar!=null&&radar.alive()&&radar.radiating&&node!=null&&node.lockShip==s.target){aim=actual;targetVelocity=VsPhysics.pointVelocity(ship,actual);}
-            // Tor (10-21): command guidance from its own track radar while the Tor lives and the target stays in reach.
-            if(actual!=null&&CampaignVehicles.torGuides(d,launcher,actual)){aim=actual;targetVelocity=VsPhysics.pointVelocity(ship,actual);}
-            if(actual!=null&&FleetRound.of(e)==FleetRound.PAC3_MSE&&s.pos.distanceToSqr(actual)<1200*1200&&com.yourname.radaraddon.radar.SensorScanOps.pitbullSees(l,s.pos,s.body,60,1200,s.target,e)){aim=actual;targetVelocity=VsPhysics.pointVelocity(ship,actual);}
             // Air-launched by a campaign shell (user 10-22): midcourse on the launching aircraft's own fresh track (datalink),
             // then the round's active seeker; fire-and-forget once it has seen the hull.
             if(actual!=null&&launcher!=null&&launcher.kind.mobile()&&FleetRound.of(e)!=null&&FleetRound.of(e).airToAir()){
@@ -150,22 +212,20 @@ public final class CampaignCombat {
         }else if(s.targetPlayer!=null&&s.source!=0){ // a person in the air (elytra / flying), not aboard a VS vehicle
             ServerPlayer p=l.getServer().getPlayerList().getPlayer(s.targetPlayer);
             if(p!=null&&p.serverLevel()==l&&p.isAlive()){Vec3 actual=CampaignIntel.playerPos(p).add(0,1,0);
-                if(radar!=null&&radar.alive()&&radar.radiating&&d.clock-radar.lastSeen<=80&&s.targetPlayer.equals(radar.hostile))aim=radar.lastKnown.add(0,1,0);
-                if(CampaignVehicles.torGuides(d,launcher,actual)&&com.yourname.radaraddon.radar.SensorScanOps.irClear(l,launcher.pos.add(0,5,0),actual)){aim=actual;targetVelocity=p.getDeltaMovement().scale(20);}
-                if(s.pos.distanceToSqr(actual)<1200*1200&&com.yourname.radaraddon.radar.SensorScanOps.irClear(l,s.pos,actual)){aim=actual;targetVelocity=p.getDeltaMovement().scale(20);}
+                if(FleetRound.of(e)==CampaignShell.AAM && s.pos.distanceToSqr(actual)<AAM_SEEKER*AAM_SEEKER
+                        && com.yourname.radaraddon.radar.SensorScanOps.irClear(l,s.pos,actual)){
+                    aim=actual;
+                    targetVelocity=p.getDeltaMovement().scale(20);
+                }
             }
         }
-        if(d.clock<s.decoyUntil)aim=null;
-        // Semi-active node shots lose support when their radar goes dark; PAC3 can continue terminal seeking.
-        if(s.source!=0&&s.intercept==null&&FleetRound.of(e)!=FleetRound.ONIKS&&!(launcher!=null&&launcher.kind==CampaignKind.TOR)&&!(launcher!=null&&launcher.kind.mobile())){ // air-launched: the aircraft guides, not the node radar // anti-ship rounds are fire-and-forget (INS + own seeker); Tor rounds follow the Tor
-            if(radar==null||!radar.alive()||!radar.radiating)if(FleetRound.of(e)!=FleetRound.PAC3_MSE||aim==null||s.pos.distanceToSqr(aim)>1200*1200)aim=null;
-        }
+        if(!sam&&d.clock<s.decoyUntil)aim=null;
         // A PAC missile is released from its node's one-shot slot only after 200 consecutive unguided ticks.
         // Once released, it may not reacquire guidance and become a second guided round alongside the next shot.
         if(s.pacNode>=0){
             if(s.pacReleased)aim=null;
             else{
-                s.pacUnguidedTicks=CampaignPacCycle.nextUnguidedTicks(s.pacUnguidedTicks,aim!=null);
+                s.pacUnguidedTicks=CampaignSamRules.lostTicks(s.pacUnguidedTicks,d.clock,s.trackAt);
                 if(s.pacUnguidedTicks>=CampaignPacCycle.UNGUIDED_RELEASE_TICKS)s.pacReleased=true;
             }
         }
@@ -173,7 +233,7 @@ public final class CampaignCombat {
         if(s.torShot){
             if(s.torReleased)aim=null; // a released, unguided round cannot reacquire and overlap the next guided shot
             else{
-                s.torUnguidedTicks=CampaignPacCycle.nextUnguidedTicks(s.torUnguidedTicks,aim!=null);
+                s.torUnguidedTicks=CampaignSamRules.lostTicks(s.torUnguidedTicks,d.clock,s.trackAt);
                 if(s.torUnguidedTicks>=CampaignPacCycle.UNGUIDED_RELEASE_TICKS)s.torReleased=true;
             }
         }
@@ -243,7 +303,7 @@ public final class CampaignCombat {
                 if(!confirmation.exact()){for(var cp:confirmation.requiredChunks())AmmoChunkLeases.request(l,s.id,cp,LeasePurpose.COLLISION);if(++s.waitTicks>200)s.ended=true;return;}
                 if(confirmation.hasHit()&&!(s.age<OWN_GRACE&&ownBlock(l,confirmation.hit().location(),v))){s.pos=confirmation.hit().location();impact(l,d,s,null);return;}
                 s.pos=burst;if(FleetRound.of(e)==FleetRound.ONIKS&&v.lengthSqr()>1e-6)s.pos=burst.add(v.normalize().scale(1.5)); // anti-ship: the warhead goes off in the hull
-                if(s.intercept!=null){killIncoming(l,s.intercept);proximityKill(l,s,actual);s.ended=true;
+                if(s.intercept!=null){killIncoming(l,s.intercept);proximityKill(l,s,actual,radar);s.ended=true;
                 }else if(lift!=null && lift.plane==null){
                     s.ended=true;
                     if(d.impacts.putIfAbsent(s.id,d.clock)==null){
@@ -268,10 +328,10 @@ public final class CampaignCombat {
     /** Proximity fuze: a second incoming missile flying close to the intercepted one can die in the same blast (at most one extra). */
     public static final double PROXIMITY_KILL=12;
     public static double proximityKillChance(double distance){return distance>=PROXIMITY_KILL||!Double.isFinite(distance)?0:1-Math.max(0,distance)/PROXIMITY_KILL;}
-    private static void proximityKill(ServerLevel l,CampaignShot s,Vec3 at){
+    private static void proximityKill(ServerLevel l,CampaignShot s,Vec3 at,CampaignUnit radar){
         for(var snap:ActiveMissileIndex.query(l,at,PROXIMITY_KILL)){
             if(snap.id().equals(s.intercept)||snap.id().equals(s.id))continue;
-            Entity e=ActiveMissileIndex.resolve(l,snap.id());if(e==null||e.isRemoved()||e.getPersistentData().getLong("CampaignSource")!=0)continue;
+            Entity e=ActiveMissileIndex.resolve(l,snap.id());if(!CampaignIff.interceptable(l,radar,e))continue;
             double chance=proximityKillChance(MunitionKinematics.worldPos(e).distanceTo(at));
             if(new Random(s.id.getLeastSignificantBits()^snap.id().getMostSignificantBits()).nextDouble()<chance){killIncoming(l,snap.id());return;}
         }

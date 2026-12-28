@@ -39,9 +39,12 @@ public final class CampaignConfig {
         Map.entry("airdrop_enabled",1d), Map.entry("airdrop_size",6d),
         // HUD warning zones (blocks): node search radar query range (FleetRound.PAC2) and PAC-3 MSE envelope.
         Map.entry("threat_radar",7200d),Map.entry("threat_pac",6500d),
+        // Campaign SAM only. Burn-through as a fraction of threat_pac / tor_range.
+        Map.entry("pac_burn_ratio",.36d),Map.entry("tor_burn_ratio",.18d),
+        Map.entry("sam_chaff_base",.012d),Map.entry("sam_combo_mult",32d),Map.entry("sam_coast_seconds",3d),
         // 节点类型权重（建点与重建时随机）；每个存活打击节点让同控制区补员周期按 1/(1+strike_restock*n) 缩短。
         Map.entry("node_pac",40d),Map.entry("node_radar",30d),Map.entry("node_strike",30d),Map.entry("strike_restock",.5d),
-        // 岸舰导弹阵地（COASTAL）：只建在海岸（2500 格内有海）；对水面/地面上的玩家载具开火。
+        // 岸舰导弹阵地（COASTAL）：只建在海岸（2500 格内有海）；仅对确认在水面的玩家舰船开火。
         Map.entry("node_coastal",25d),Map.entry("asm_range",7000d),
         // 1 = 创造模式玩家也会被探测/攻击（测试用）；默认 0。
         Map.entry("engage_creative",0d),
@@ -102,6 +105,10 @@ public final class CampaignConfig {
     static final java.util.Set<String> SWITCHES=java.util.Set.of("cities","rails","ground_ai");
     private static boolean validValue(String key,double value){
         if(!DEFAULTS.containsKey(key)||!Double.isFinite(value)||value<0||value>72000)return false;
+        if(key.equals("pac_burn_ratio")||key.equals("tor_burn_ratio"))return value>0&&value<=1;
+        if(key.equals("sam_chaff_base"))return value<=1;
+        if(key.equals("sam_combo_mult"))return value>=1&&value<=100;
+        if(key.equals("sam_coast_seconds"))return value>=2&&value<=4;
         if(SECONDS.contains(key)&&value<(key.equals("lost_contact")?5:1))return false;
         if(key.equals("city_siege"))return value==0||value==1; // PL-016 S3: a 0/1 switch (0 must be settable)
         if(key.equals("pm_decoy")||key.equals("pm_flare")||key.equals("pm_chaff"))return value<=1;

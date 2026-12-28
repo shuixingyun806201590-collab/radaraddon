@@ -193,6 +193,13 @@ public final class SensorScanOps {
 
     public static boolean pitbullSees(ServerLevel sl, Vec3 pos, Vec3 dir, double halfCone, double range,
                                       long shipId, net.minecraft.world.entity.Entity missile) {
+        return pitbullSees(sl,pos,dir,halfCone,range,shipId,missile,1,null);
+    }
+
+    /** Strict receivers require a current measured echo. Cone-only and remembered RF cannot start an active lock. */
+    public static boolean pitbullSees(ServerLevel sl, Vec3 pos, Vec3 dir, double halfCone, double range,
+                                      long shipId, net.minecraft.world.entity.Entity missile, double receiverJamScale,
+                                      java.util.function.Predicate<RadarFrame> receiver) {
         if (sl == null || pos == null || dir == null || shipId == 0) return false;
         if (!VS2ReflectionHelper.isLiveMinecraftLevel(sl)) return false;
         boolean airToAir = AirTargetCheck.airOnly(missile);
@@ -200,6 +207,7 @@ public final class SensorScanOps {
                 com.yourname.radaraddon.BreadMissileVsSafety.launchShipId(missile), shipId)) return false;
         Vec3 tgt = com.yourname.radaraddon.radar.RadarContactResolve.pos(sl, shipId);
         boolean cone = coneSees(pos, dir, halfCone, range, tgt);
+        if (receiver != null && (!cone || !SensorCore.enabled() || pos.distanceToSqr(tgt) >= range*range)) return false;
         if (!SensorCore.enabled()) {
             com.yourname.radaraddon.guidance.SeekerBrain.noteRf(missile, cone);
             return cone;
@@ -208,7 +216,7 @@ public final class SensorScanOps {
             var snap = SensorCore.snapshot(SensorPlatform.dimKey(sl));
             long age = sl.getGameTime() - (snap != null ? snap.gameTime : 0L);
             if (snap == null || snap.gameTime == 0L || age > com.yourname.radaraddon.guidance.SeekerBrain.snapStaleTicks()) {
-                return com.yourname.radaraddon.guidance.SeekerBrain.lastRfSeen(missile, cone) && cone;
+                return receiver == null && com.yourname.radaraddon.guidance.SeekerBrain.lastRfSeen(missile, cone) && cone;
             }
             RadarQuery q = new RadarQuery();
             q.dimKey = SensorPlatform.dimKey(sl);
@@ -236,8 +244,9 @@ public final class SensorScanOps {
             q.rayBudget = 8;
             q.minRange = airToAir ? 0.0 : 8.0;
             q.closeAirborneHulls = airToAir;
+            q.receiverJamScale = receiverJamScale;
             RadarFrame f = SensorCore.query(q);
-            boolean hit = f.spanOf(shipId) != null;
+            boolean hit = f.spanOf(shipId) != null && (receiver == null || receiver.test(f));
             if (hit) {
                 SensorIlluminateIndex.publish(sl, shipId, 0L, IlluminateKind.PITBULL, q.headingDeg, 1f);
             }

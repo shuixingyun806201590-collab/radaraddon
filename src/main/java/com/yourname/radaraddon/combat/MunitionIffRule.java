@@ -39,6 +39,11 @@ public final class MunitionIffRule {
 		return own != 0L && (f.launchShip == own || f.hostShip == own || f.fromShip == own);
 	}
 
+	/** Zero is unassigned on both sides, never an implied alliance. */
+	public static boolean sameCode(int defender, int contact) {
+		return defender > 0 && defender == contact;
+	}
+
 	public static boolean codeMatch(MunitionIffFacts f) {
 		int c = f.ownCode;
 		if (c == 0) return false;

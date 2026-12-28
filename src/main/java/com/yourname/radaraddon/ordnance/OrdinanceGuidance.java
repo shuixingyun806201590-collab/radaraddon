@@ -4,6 +4,7 @@ import com.yourname.radaraddon.ActiveMissileIndex;
 import com.yourname.radaraddon.BreadMissileVsSafety;
 import com.yourname.radaraddon.aps.ApsInterceptorGuidance;
 import com.yourname.radaraddon.combat.CombatRangeConfig;
+import com.yourname.radaraddon.combat.NavalTargets;
 import com.yourname.radaraddon.guidance.LaserIlluminationIndex;
 import com.yourname.radaraddon.guidance.LaserIlluminationSnap;
 import com.yourname.radaraddon.guidance.LaserSpotGuidance;
@@ -63,6 +64,11 @@ public final class OrdinanceGuidance {
 	public static boolean beforeSteer(OrdinanceMissileEntity missile, CompoundTag nbt) {
 		nbt.putBoolean(NBT_HOLD, false);
 		OrdinanceKind guide = guideOf(missile);
+		long prior = nbt.getLong("target_ship");
+		if (guide == OrdinanceKind.GUIDE_ARH && prior != 0 && missile.level() instanceof ServerLevel sl
+				&& !NavalTargets.allowedArh(sl, missile, prior)) {
+			com.yourname.radaraddon.MissileGuidanceSystem.dropMovingAim(missile);
+		}
 		if (SeekerBrain.enabled()) {
 			if (guide == OrdinanceKind.GUIDE_LASER) {
 				return tryLaser(missile, nbt);
@@ -274,7 +280,7 @@ public final class OrdinanceGuidance {
 				continue;
 			}
 			double ang = Math.toDegrees(Math.acos(Mth.clamp(dir.dot(to.normalize()), -1.0, 1.0)));
-			if (ang > ARH_CONE) {
+			if (ang > ARH_CONE || !NavalTargets.allowedArh(sl, missile, ship.id())) {
 				continue;
 			}
 			best = d2;

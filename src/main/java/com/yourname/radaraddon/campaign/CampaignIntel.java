@@ -235,10 +235,33 @@ public final class CampaignIntel {
         if(sensor.live())q.ownId=sensor.shipId; // never mask with its own hull
         // Search sweeps (1.8°/tick); once this sensor holds a fresh track on the player it stays on it (track mode) instead of losing it every rotation.
         boolean tracking=p.getUUID().equals(sensor.hostile)&&CampaignSavedData.get(l).clock-sensor.trackSeen<=TRACK_HOLD;
+        boolean tor = sensor.kind==CampaignKind.TOR;
+        boolean station = tor || sensor.kind==CampaignKind.RADAR;
+        CampaignSavedData data = CampaignSavedData.get(l);
+        CampaignSamRadar.Channel contact = null;
+        if (station) {
+            contact = report ? CampaignSamRadar.channel(sensor,ship) : new CampaignSamRadar.Channel();
+            if (data.clock-contact.checked < CampaignSamRules.SAMPLE) return contact.fresh(data.clock);
+            tracking = CampaignSamRules.coast(data.clock,contact.measured,data.config.ticks("sam_coast_seconds"));
+        }
         boolean aircraft=sensor.kind==CampaignKind.FIGHTER||sensor.kind==CampaignKind.BOMBER||sensor.kind==CampaignKind.HELI;
         q.headingDeg=tracking?Math.toDegrees(Math.atan2(target.z-sensor.pos.z,target.x-sensor.pos.x)):(l.getGameTime()*1.8)%360;q.halfAzDeg=65;q.halfElDeg=70;q.elBelowDeg=aircraft?80:25;q.peakPower=com.yourname.radaraddon.radar.RadarAperture.peakPower(sensor.kind.mobile()?16:60);q.gain=com.yourname.radaraddon.radar.RadarAperture.gainDb(sensor.kind.mobile()?16:60);q.lambda=.1;q.minRange=0;q.rayBudget=24;
+        if (station && tracking) {
+            Vec3 predicted = contact.position.add(contact.velocity.scale((data.clock-contact.measured)/20d));
+            q.headingDeg=Math.toDegrees(Math.atan2(predicted.z-origin.z,predicted.x-origin.x));
+        }
+        if (hull == null) return false;
         var box=VsPhysics.localBounds(hull);Vec3 vel=VsPhysics.pointVelocity(hull,target);
+        if (station) q.receiverJamScale=com.yourname.radaraddon.ew.EwBurnThrough.radarNoise(
+                origin,target,vel,CampaignSamRules.burn(data.config,tor));
         q.overlay=new SensorBody[]{new SensorBody(ship,target.x,target.y,target.z,vel.x,vel.y,vel.z,box==null?12:box.getXsize(),box==null?5:box.getYsize(),box==null?15:box.getZsize(),l.getGameTime(),null,false,false,false,"PLAYER")};
-        SensorPlatform.ingest(l,sensor.pos,range);RadarFrame f=SensorCore.query(q);for(RadarSpan s:f.spans)if(s.shipId==ship&&(s.pdPass||s.pd>=.28)){if(report)CampaignThreats.detected(p,l.getGameTime());return true;}return false;
+        SensorPlatform.ingest(l,sensor.pos,range);RadarFrame f=SensorCore.query(q);
+        if (station) {
+            boolean seen = CampaignSamRadar.receive(l,data,contact,sensor.contact,sensor.shipId,ship,ship,origin,f,
+                    range,q.receiverJamScale,tor,false);
+            if (seen && report) CampaignThreats.detected(p,l.getGameTime());
+            return seen;
+        }
+        for(RadarSpan s:f.spans)if(s.shipId==ship&&(s.pdPass||s.pd>=.28)){if(report)CampaignThreats.detected(p,l.getGameTime());return true;}return false;
     }
 }

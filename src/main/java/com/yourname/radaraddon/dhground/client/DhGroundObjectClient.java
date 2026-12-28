@@ -184,10 +184,15 @@ public final class DhGroundObjectClient {
         long until = System.nanoTime() + (limited ? 200_000L : 600_000L);
         for (int n = 0; n < (limited ? 1 : 4) && !AIR.isEmpty() && System.nanoTime() < until; n++) {
             DhGroundObjectChunk chunk = AIR.get(AIR.firstLongKey());
+            if (world != null && DhGroundObjectAirColumns.openSea(chunk,world.getSeaLevel())) {
+                AIR.removeFirst();
+                DhGroundObjectAirBridge.openSea(chunk.key(),chunk.revision);
+                continue;
+            }
             if (!DhGroundObjectMaterials.prepare(new DhGroundObjectChunk[]{chunk})) break;
             AIR.removeFirst();
             var materials = DhGroundObjectMaterials.snapshot();
-            DhGroundObjectAirBridge.put(chunk.key(), new DhGroundObjectAirColumns(chunk, i -> DhGroundObjectMaterials.color(
+            DhGroundObjectAirBridge.put(chunk.key(), new DhGroundObjectAirColumns(chunk, i -> DhGroundObjectMaterials.airColor(
                     materials, chunk.material(i), DhGroundObjectChunk.UP, chunk.color(i), chunk.tintKind(i))));
         }
     }

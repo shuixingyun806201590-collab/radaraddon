@@ -94,7 +94,11 @@ public class CampaignVehicleBlockEntity extends BlockEntity implements ThermalEm
             unit = u != null && u.alive() && CampaignVehicles.vehicle(u.kind) ? u : null;
         }
         if (syncCool > 0) syncCool--;
-        if (unit == null) {
+        if (unit == null || (unit.kind == CampaignKind.GEPARD || unit.kind == CampaignKind.TOR)
+                && !CampaignIff.armed(CampaignSavedData.get(l).nodes.get(unit.node))) {
+            keepShip = 0;
+            keepPerson = null;
+            shotAcc = 0;
             slew(hullYaw(), 0, TOR_SLEW);
         } else {
             // if-chain, not an enum switch: a switch on CampaignKind compiles to a synthetic $1 class (tick path, CNF rule).

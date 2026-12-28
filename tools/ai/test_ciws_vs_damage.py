@@ -192,7 +192,7 @@ def wiring(src):
 
 MUTANTS = [
     ("ray not used", "t", "BlockPos hull = struckVoxel(level, ship, shipId, muzzle, worldHit);", "BlockPos hull = null;"),
-    ("heli not aircraft", "iff", ' || t.contains("heli");', ";"),
+    ("heli not aircraft", "iff", ' || t.contains("heli")', ""),
     ("AI CIWS no muzzle", "ai", "CiwsVsTargeting.applyHit(level, muzzle, p, threat.shipId(), true);", "CiwsVsTargeting.applyHit(level, p, threat.shipId(), true);"),
 ]
 

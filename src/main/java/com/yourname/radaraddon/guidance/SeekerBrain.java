@@ -392,7 +392,10 @@ public final class SeekerBrain {
             if (span == null || span.friend || span.shipId == 0L || span.shipId == skip
                     || (!span.pdPass && span.pd < 0.28f)) continue;
             double distance = span.distance(worldPos.x, worldPos.y, worldPos.z);
-            if (distance < best) { best = distance; pick = span.shipId; }
+            if (distance < best && com.yourname.radaraddon.combat.NavalTargets.allowedArh(sl,missile,span.shipId)) {
+                best = distance;
+                pick = span.shipId;
+            }
         }
         if (pick == 0L) return false;
         var observation = RadarGuidanceLink.observeSeeker(sl, missile, pick, frame);

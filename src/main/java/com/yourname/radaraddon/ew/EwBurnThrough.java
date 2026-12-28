@@ -55,6 +55,15 @@ public final class EwBurnThrough {
         return Mth.clamp(e, 0.12f, 1f);
     }
 
+    /** Fraction of jammer noise at this receiver. The receiver-specific burn radius only
+     * changes the close-in transition. Existing fast closure and manoeuvre rules still apply. */
+    public static double radarNoise(Vec3 origin, Vec3 point, @Nullable Vec3 velocity, double radius) {
+        double range = origin.distanceTo(point);
+        if (range <= radius || lockBurn(origin,point,velocity)) return 0;
+        double transition = Mth.clamp((range-radius)/Math.max(1,radius),0,1);
+        return transition * ea(range,closing(origin,point,Vec3.ZERO,velocity),man39(velocity));
+    }
+
     public static double decoyOffsetM(float effect) {
         return 40.0 + 120.0 * Mth.clamp(effect, 0f, 1f);
     }

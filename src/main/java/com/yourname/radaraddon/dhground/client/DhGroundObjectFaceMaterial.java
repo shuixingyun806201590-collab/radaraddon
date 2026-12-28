@@ -4,10 +4,17 @@ package com.yourname.radaraddon.dhground.client;
 final class DhGroundObjectFaceMaterial {
     final boolean valid;
     private final float[][] faces;
+    // Only liquid water has a separate straight-alpha sample for the DH column bridge.
+    private final int straightWater;
     DhGroundObjectFaceMaterial(float[][] faces) {
         this(faces, true);
     }
     DhGroundObjectFaceMaterial(float[][] faces, boolean valid) {
+        this(faces, valid, null);
+    }
+    DhGroundObjectFaceMaterial(float[][] faces, boolean valid, float[] water) {
+        this.straightWater = water == null ? 0 :
+                (channel(water[3]*255) << 24) | ((int)water[0] << 16) | ((int)water[1] << 8) | (int)water[2];
         this.valid = valid;
         this.faces = new float[6][];
         for (int i = 0; i < 6; i++) this.faces[i] = faces[i].clone();
@@ -19,6 +26,15 @@ final class DhGroundObjectFaceMaterial {
         float weight = water ? rgba[3] : 1;
         for (int i = 0; i < 3; ++i) sum[offset + i] = rgba[i] * weight;
         sum[6] = 1;
+    }
+
+    // DH multiplies the particle by biome RGB with integer division, then applies opacity itself.
+    int airWater(int tint) {
+        int c = straightWater;
+        return (c & 0xff000000)
+                | (((c >>> 16 & 255) * (tint >>> 16 & 255) / 255) << 16)
+                | (((c >>> 8 & 255) * (tint >>> 8 & 255) / 255) << 8)
+                | ((c & 255) * (tint & 255) / 255);
     }
 
     int color(int face, int tint, boolean hasTint) {

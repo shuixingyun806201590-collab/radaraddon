@@ -7,6 +7,7 @@ import com.yourname.radaraddon.deadlystrike.DsContactKind;
 import com.yourname.radaraddon.munitions.AiCombatMass;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.VsShipCache;
+import com.yourname.radaraddon.combat.TargetIff;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
@@ -30,11 +31,10 @@ public final class AiCiwsTargeting {
         return !cn.contains("FakePlayer") && !cn.contains("AiBound");
     }
 
-    public static boolean isPlayerMissile(ServerLevel level, long ownShipId, Entity e) {
+    public static boolean isPlayerMissile(ServerLevel level, long ownShipId, Vec3 muzzle, Entity e) {
         if (e == null || !e.isAlive() || level == null) return false;
         if (e.getPersistentData().getBoolean("ai_controlled")) return false;
         if (!ApsInterceptorGuidance.isValidThreat(e)) return false;
-        Vec3 muzzle = e.position();
         if (IncomingMunitionFilter.ignoreForWarnAndAps(level, ownShipId, muzzle, e)) return false;
         long launch = IncomingMunitionFilter.resolveLaunchShip(level, e);
         if (launch != 0L && launch == ownShipId) return false;
@@ -51,15 +51,16 @@ public final class AiCiwsTargeting {
     @Nullable
     public static CiwsVsTargeting.Aim pickAircraft(ServerLevel level, Vec3 muzzle, long ownShipId, long keepId) {
         if (level == null || muzzle == null) return null;
+        TargetIff station = TargetIff.at(level, ownShipId, muzzle);
         if (keepId != 0L) {
-            CiwsVsTargeting.Aim keep = snapshotAir(level, muzzle, ownShipId, keepId);
+            CiwsVsTargeting.Aim keep = snapshotAir(level, muzzle, station, keepId);
             if (keep != null) return keep;
         }
         CiwsVsTargeting.Aim best = null;
         double bestScore = Double.MAX_VALUE;
         double scanR = CombatRangeConfig.CIWS_AIR_RANGE + 48.0;
         for (VsShipCache.CachedShip ship : VsShipCache.queryAround(level, muzzle, scanR, Double.NEGATIVE_INFINITY)) {
-            CiwsVsTargeting.Aim cand = snapshotAir(level, muzzle, ownShipId, ship);
+            CiwsVsTargeting.Aim cand = snapshotAir(level, muzzle, station, ship);
             if (cand == null) continue;
             Vec3 toMuzzle = muzzle.subtract(cand.pos());
             double closing = 0.0;
@@ -76,23 +77,23 @@ public final class AiCiwsTargeting {
     }
 
     @Nullable
-    private static CiwsVsTargeting.Aim snapshotAir(ServerLevel level, Vec3 muzzle, long ownShipId, long shipId) {
+    private static CiwsVsTargeting.Aim snapshotAir(ServerLevel level, Vec3 muzzle, TargetIff station, long shipId) {
         if (shipId == 0L) return null;
         return VsShipCache.get(level, shipId)
-                .map(s -> snapshotAir(level, muzzle, ownShipId, s))
+                .map(s -> snapshotAir(level, muzzle, station, s))
                 .orElse(null);
     }
 
     @Nullable
-    private static CiwsVsTargeting.Aim snapshotAir(ServerLevel level, Vec3 muzzle, long ownShipId,
+    private static CiwsVsTargeting.Aim snapshotAir(ServerLevel level, Vec3 muzzle, TargetIff station,
                                                    VsShipCache.CachedShip ship) {
         if (ship == null || ship.id() <= 0L) return null;
-        if (ownShipId != 0L && ship.id() == ownShipId) return null;
+        if (station.friendly(level, ship.id())) return null;
         if (AiCombatMass.isTaovAi(ship.id())) return null;
         Object raw = VS2ReflectionHelper.getLoadedShipById(level, ship.id());
         if (raw == null) raw = VS2ReflectionHelper.getShipById(level, ship.id());
         if (raw == null) return null;
-        int kind = DsContactKind.of(level, ownShipId, ship.id(), raw, ship.pos(), 48.0);
+        int kind = DsContactKind.of(level, station.hull(), ship.id(), raw, ship.pos(), 48.0);
         String slug = VS2ReflectionHelper.getShipSlug(raw);
         boolean air = DsContactKind.air(kind)
                 || TaovAllyIff.isAircraft(level, ship.id())

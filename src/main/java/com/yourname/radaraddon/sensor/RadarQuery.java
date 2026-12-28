@@ -54,6 +54,8 @@ public final class RadarQuery {
     public int jamOwnIff;
     /** AI ground jam already decided outside the kernel. */
     public boolean jamForcedBlind;
+    /** Receiver burn-through for one dedicated track query. Normal searches use unscaled noise. */
+    public double receiverJamScale = 1;
     /** 相干积累/信号处理增益（线性乘 SNR）。机载 PD/AESA 用，其余 1。 */
     public double procGain = 1.0;
     /** Zero retains legacy calibration. Positive values are a reference, never a range gate. */
@@ -121,6 +123,7 @@ public final class RadarQuery {
         q.jamAirPlatform = jamAirPlatform;
         q.jamOwnIff = jamOwnIff;
         q.jamForcedBlind = jamForcedBlind;
+        q.receiverJamScale = receiverJamScale;
         q.procGain = procGain;
         q.referenceRangeM = referenceRangeM;
         q.referenceSigmaM2 = referenceSigmaM2;

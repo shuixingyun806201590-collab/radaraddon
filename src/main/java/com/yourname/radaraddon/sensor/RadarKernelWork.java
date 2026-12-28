@@ -253,6 +253,7 @@ public final class RadarKernelWork {
                         b.vz - (unified ? q.observerVz : 0.0), dx, dy, dz, lookDownCell);
             }
             double noise = unified ? receiverNoise : jamAt(snap, q, x, y, z);
+            if (q.receiverJamScale < 1) noise *= Math.max(0,q.receiverJamScale);
             snrLin /= 1.0 + noise;
             float cfar = cfarMean(clut, ab, rb, azBins, rngBins, q.cfarWindow);
             thresh *= 1.0 + q.cfarK * cfar;

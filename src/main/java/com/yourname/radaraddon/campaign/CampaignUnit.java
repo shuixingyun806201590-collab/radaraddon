@@ -47,6 +47,8 @@ public final class CampaignUnit {
     public long lastHit=-1000,endedAt=-1,missingSince=-1;
     /** 真正看到 hostile 的时刻（不存档）：lastSeen 在"被打了先去查看"时也会刷新，火控/数据链/放手给 TAOV 只认这个。 */
     public long trackSeen=-100000;
+    // Each emitting station owns its measurements. No cross-node/Tor sharing or world references.
+    java.util.LinkedHashMap<Long, CampaignSamRadar.Channel> samChannels;
     /** 待发射弹交给发射架动画的时刻（不存档）：发射架实体不 tick 时超时改走逻辑发射。 */
     public long pendingAt;
     /** 实体化失败退避（不存档）：下次再试的时刻、连续失败次数。 */

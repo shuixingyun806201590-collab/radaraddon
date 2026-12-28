@@ -50,6 +50,13 @@ public final class DhGroundObjectAirBridge {
         }
     }
 
+    static synchronized void openSea(long key, long revision) {
+        DhGroundObjectAirColumns old = chunks.get(key);
+        if (old == null || old.revision >= revision) return;
+        chunks.remove(key);
+        change(key, -1);
+    }
+
     static synchronized void put(long key, DhGroundObjectAirColumns data) {
         DhGroundObjectAirColumns old = chunks.get(key);
         if (old != null && old.revision >= data.revision) return;

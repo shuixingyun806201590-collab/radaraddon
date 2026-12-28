@@ -108,7 +108,7 @@ final class DhGroundObjectMaterials {
                 }
                 for (int c = 0; c < 6; c++) out[face][c] = sum[c] / sum[6];
             }
-            result = new DhGroundObjectFaceMaterial(out);
+            result = new DhGroundObjectFaceMaterial(out, true, water ? sprite(model.getParticleIcon()) : null);
             baked++;
         } catch (Exception ex) {
             if (!warned) { warned = true; RadarAddonMod.LOGGER.warn("[DhGround] Object material bake unavailable; preserving fallback albedo", ex); }
@@ -155,6 +155,15 @@ final class DhGroundObjectMaterials {
             a += alpha; samples++;
         }
         return a == 0 ? new float[]{0, 0, 0, 0} : new float[]{(float) (r / a), (float) (g / a), (float) (b / a), (float) (a / samples)};
+    }
+
+    static int airColor(Map<String, DhGroundObjectFaceMaterial> materials, String id, int face, int fallback, int tint) {
+        DhGroundObjectFaceMaterial material = materials.get(id);
+        if (material != null && material.valid) {
+            int water = material.airWater(DhGroundObjectBiomeTint.resolve(fallback, tint));
+            if (water != 0) return water;
+        }
+        return color(materials, id, face, fallback, tint);
     }
 
     static int color(Map<String, DhGroundObjectFaceMaterial> materials, String id, int face, int fallback, int tint) {

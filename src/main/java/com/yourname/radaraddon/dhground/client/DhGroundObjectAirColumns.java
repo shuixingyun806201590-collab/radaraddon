@@ -23,8 +23,7 @@ final class DhGroundObjectAirColumns {
                         && kind == chunk.kind(i - 1) && (n == DEPTH - 1 ||
                         (chunk.materialIndex(i) == chunk.materialIndex(i - 1) && chunk.color(i) == chunk.color(i - 1)))) i--;
                 int light = chunk.light(high, DhGroundObjectChunk.UP);
-                long alpha = kind == DhGroundObjectChunk.WATER ? 10 : 15;
-                runs[col * DEPTH + n] = alpha << 56 | (rgb.applyAsInt(high) & 0xffffffL) << 32
+                runs[col * DEPTH + n] = material(kind, rgb.applyAsInt(high))
                         | (long) (chunk.top(high) - chunk.minY) << 20 | (long) (chunk.bottom(i) - chunk.minY) << 8
                         | (light & 15) << 4 | (light >>> 4);
                 i--;
@@ -42,6 +41,29 @@ final class DhGroundObjectAirColumns {
                 Arrays.sort(order, 0, n);
                 representatives[index++] = (byte) select(chunk, built, order, n);
             }
+    }
+
+    // Do not turn single observations in open sea into free-standing DH boxes. The native page
+    // and contiguous FarMesh surface already cover them. Shores, lakes and structures still overlay.
+    static boolean openSea(DhGroundObjectChunk chunk, int sea) {
+        for (int col = 0; col < 256; col++) {
+            int i = chunk.end(col) - 1, first = chunk.offset(col);
+            if (i < first || chunk.kind(i) != DhGroundObjectChunk.WATER || chunk.top(i) != sea) return false;
+            int bottom = chunk.bottom(i);
+            while (bottom > sea - 16 && i > first && chunk.top(i-1) == bottom
+                    && chunk.kind(i-1) == DhGroundObjectChunk.WATER) bottom = chunk.bottom(--i);
+            if (bottom > sea - 16) return false;
+        }
+        return true;
+    }
+
+    // DH 2.4.5b RenderDataPointUtil packs material in bits 60..63 and alpha in 56..59.
+    // Keep the water type even on an isolated page. Never feed the pre-darkened FarMesh colour to DH.
+    static long material(int kind, int argb) {
+        long rgba = (argb & 0xffffffL) << 32;
+        if (kind != DhGroundObjectChunk.WATER) return 15L << 56 | rgba;
+        int alpha = argb >>> 24 == 0 ? 11 : argb >>> 28;
+        return (12L << 60) | ((long)alpha << 56) | rgba;
     }
 
     // Preserve real strips and roofs covering >= 1/4 of a sample, without magnifying a single block.
@@ -88,7 +110,14 @@ final class DhGroundObjectAirColumns {
             int col = step == 1 ? n : Byte.toUnsignedInt(representatives[index + n]);
             int offset = ((x + dx) * 64 + z + dz) * depth;
             if (revision == 0 && target[offset] != 0L) continue;
-            System.arraycopy(runs, col * DEPTH, target, offset, Math.min(depth, DEPTH));
+            int src = col * DEPTH;
+            long original = target[offset], overlay = runs[src];
+            // DH already blended neighbouring biomes on an identical water surface. Keep that RGB only.
+            // The authoritative heights, wet/dry transitions, light and submerged runs still win.
+            boolean sameWater = (overlay >>> 60) == 12 && (original >>> 60) == 12
+                    && ((original ^ overlay) & 0xfff00000L) == 0;
+            System.arraycopy(runs, src, target, offset, Math.min(depth, DEPTH));
+            if (sameWater) target[offset] = (original & 0xffffffff00000000L) | (overlay & 0xffffffffL);
             if (depth > DEPTH) Arrays.fill(target, offset + DEPTH, offset + depth, 0L);
         }
     }

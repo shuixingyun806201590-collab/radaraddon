@@ -191,8 +191,9 @@ public final class CampaignVehicles {
         return false;
     }
 
-    /** Tor fire control, once per second from CampaignBases.tick (the node radar is up). */
+    /** Tor fire control, once per second from CampaignBases.tick, independently of the node radar. */
     static void tor(ServerLevel l, CampaignSavedData d, CampaignNode n) {
+        if (!CampaignIff.armed(n)) return;
         double range = d.config.get("tor_range");
         for (CampaignUnit u : d.units.values()) {
             if (u.node != n.id || u.kind != CampaignKind.TOR || !u.alive()) continue;
@@ -205,11 +206,12 @@ public final class CampaignVehicles {
             }
             if (d.clock < u.restartAfter) continue;
             if (torFireBlocked(d, u, CampaignCombat.shots(l))) continue;
+            var station = CampaignIff.station(l,u);
             ServerPlayer best = null;
             double bestD = range * range;
             for (ServerPlayer p : l.players()) {
                 // Aircraft only (user 10-21): a player on foot or on elytra is for the CIWS and the Gepard, never the Tor.
-                if (CampaignIntel.exempt(d, p) || !CampaignIntel.airborne(l, p) || CampaignIntel.playerShip(p) == 0) continue;
+                if (!CampaignIff.hostile(l,d,n,station,p) || !CampaignIntel.airborne(l, p) || CampaignIntel.playerShip(p) == 0) continue;
                 double d2 = CampaignIntel.playerPos(p).distanceToSqr(u.pos);
                 if (d2 > bestD || !CampaignIntel.enemySees(l, u, p, range)) continue;
                 best = p;
@@ -224,7 +226,9 @@ public final class CampaignVehicles {
         CampaignRuntime.engage(l, d, u, target, true);
         Projectile arrow = FleetLaunch.create(l, FleetRound.S400_9M96E2);
         if (arrow == null) return false;
-        Vec3 aim = CampaignIntel.playerPos(target);
+        var echo = CampaignSamRadar.channel(u,CampaignIntel.playerShip(target));
+        if (!echo.fresh(d.clock)) return false;
+        Vec3 aim = echo.position;
         Vec3 to = aim.subtract(u.pos), flat = new Vec3(to.x, 0, to.z);
         flat = flat.lengthSqr() < 1 ? new Vec3(0, 0, 1) : flat.normalize();
         Vec3 dir = new Vec3(flat.x * .25, 1, flat.z * .25).normalize();
@@ -238,7 +242,7 @@ public final class CampaignVehicles {
             u.restartAfter = d.clock + 40;
             return false;
         }
-        CampaignCombat.seedTrack(l, arrow.getUUID(), aim, d.clock);
+        CampaignCombat.seedTrack(l, arrow.getUUID(), echo);
         u.ammo = Math.max(0, u.ammo - 1);
         u.restartAfter = d.clock + (u.ammo == 0 ? TOR_RELOAD : TOR_GAP);
         CampaignLaunchFx.coldLaunch(l, start.x, start.y, start.z);

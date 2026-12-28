@@ -21,6 +21,26 @@ public final class OceanTintChecks {
     }
 
     public static void main(String[] args) {
+        var nativeWater = new DhGroundObjectFaceMaterial(new float[6][6], true, new float[]{178.9f,178.9f,178.9f,.7f});
+        int rgba = nativeWater.airWater(0x3f76e4);
+        check((rgba & 0xffffff) == 0x2b529f, "water not premultiplied in DH");
+        check(DhGroundObjectAirColumns.material(DhGroundObjectChunk.WATER, rgba) == 0xcb2b529f00000000L,
+                "captured native water material, alpha and RGB");
+        check(DhGroundObjectAirColumns.material(DhGroundObjectChunk.SOLID, rgba) == 0x0f2b529f00000000L,
+                "solid is opaque and unclassified");
+        int[] offsets = new int[257];
+        for (int i = 0; i <= 256; ++i) offsets[i] = i;
+        short[] bottoms = new short[256], tops = new short[256];
+        byte[] kinds = new byte[256];
+        Arrays.fill(tops,(short)63);
+        Arrays.fill(kinds,(byte)DhGroundObjectChunk.WATER);
+        for (int i = 0; i < 4; ++i) {
+            bottoms[255] = (short)(i == 1 ? 48 : 0);
+            tops[255] = (short)(i == 2 ? 62 : 63);
+            kinds[255] = (byte)(i == 3 ? DhGroundObjectChunk.SOLID : DhGroundObjectChunk.WATER);
+            var column = new DhGroundObjectChunk(0,0,-64,320,1L,offsets,bottoms,tops,new int[256],kinds);
+            check(DhGroundObjectAirColumns.openSea(column,63) == (i == 0), "only uniform deep sea");
+        }
         var ocean = particle(false, true);
         var foliage = particle(true, false);
         var stone = particle(false, false);

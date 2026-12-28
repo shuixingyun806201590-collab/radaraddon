@@ -189,7 +189,12 @@ public class AiCiwsBlockEntity extends BlockEntity implements CiwsTurretAnim, co
         }
         Entity threat;
         CiwsVsTargeting.Aim shipAim;
-        if (campaign) {
+        if (campaign && !com.yourname.radaraddon.campaign.CampaignCiws.canFire(level, pos)) {
+            threat = null;
+            shipAim = null;
+            assigned = null;
+            assignedShipId = 0;
+        } else if (campaign) {
             Vec3 muzzle = muzzleWorld(level, pos);
             shipAim = com.yourname.radaraddon.campaign.CampaignCiws.pickShip(level, muzzle, assignedShipId);
             net.minecraft.server.level.ServerPlayer person =
@@ -324,7 +329,7 @@ public class AiCiwsBlockEntity extends BlockEntity implements CiwsTurretAnim, co
         Object ship = VS2ReflectionHelper.getShipManagingPos(level, pos);
         long shipId = ship != null ? VS2ReflectionHelper.getShipId(ship) : 0L;
         Vec3 muzzle = muzzleWorld(level, pos);
-        if (!AiCiwsTargeting.isPlayerMissile(level, shipId, e)) return false;
+        if (!AiCiwsTargeting.isPlayerMissile(level, shipId, muzzle, e)) return false;
         return e.position().distanceTo(muzzle) <= CombatRangeConfig.CIWS_RANGE + 8;
     }
 
