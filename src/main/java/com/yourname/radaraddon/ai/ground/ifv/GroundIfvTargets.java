@@ -229,8 +229,12 @@ public final class GroundIfvTargets {
         if (body == null || center != null && !within(body.position(), center, limit(reach,MAX_REACH))) return null;
         UUID uuid = entity.getUUID();
         String key = ref == null ? "entity:" + uuid : id + "/" + ref.key();
+        // Minecraft stores gravity on a grounded mob. Over a long flight that predicts a point below the floor.
+        Vec3 velocity=body.velocity();
+        if(reach==com.yourname.radaraddon.ai.ground.gun.GiantArc.REACH && entity.onGround() && velocity.y<0)
+            velocity=new Vec3(velocity.x,0,velocity.z);
         return new GroundIfvTarget(key, owner, 0, uuid, id, ref == null ? null : ref.key(),
-                body.position(), body.velocity(), body.radius());
+                body.position(), velocity, body.radius());
     }
 
     private static GroundIfvTarget hull(GroundIff iff, long ship, String id, GroundIfvTargetRef ref,

@@ -470,7 +470,10 @@ public final class CorePlanner {
 
 	/** Rebind a loaded S50 on a facade or soffit. Never invent support from the terrain height map. */
     public boolean restoreGrip(CoreState s,CoreGround g){
-        if(!s50 || n!=4 || missing!=0 || jump!=JUMP_NONE || lgF!=null || s.up()[1]>.2)return false;
+        if(!s50 || n!=4 || missing!=0 || lgF!=null || s.up()[1]>.2)return false;
+        // A just-restored completely stationary hull may have run its fall detector before the blocks loaded.
+        if(jump!=JUMP_NONE && !(jump==JUMP_AIR && falling && flight==null))return false;
+        if(dot(s.v,s.v)>2.25 || dot(s.w,s.w)>.25)return false;
         double[] up=s.up(), down={-up[0],-up[1],-up[2]};
         double[][] pads=new double[n][];
         double[] normal=null;
@@ -496,7 +499,7 @@ public final class CorePlanner {
             anchor[i]=pads[i];nrmA[i]=normal.clone();
             pending[i]=noHold[i]=false;mode[i]=CoreTargets.FOOT_PLANTED;
         }
-        falling=lying=false;fallSince=Double.NaN;
+        jump=JUMP_NONE;jumpWanted=falling=lying=false;fallSince=Double.NaN;
         return true;
     }
 
@@ -1563,6 +1566,7 @@ public final class CorePlanner {
 						fallSince = now;
 					}
 					if (Double.isFinite(fallSince) && now - fallSince >= FALL_SECS) {
+                        if (s50 && restoreGrip(s,g)) return;
 						fallSince = Double.NaN;
 						falling = true;
 						jump = JUMP_AIR;

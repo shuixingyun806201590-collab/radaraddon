@@ -53,9 +53,12 @@ public final class StalkerCore {
         if(s==null || w==null || w.planner()==null)return;
         double gap=s.p[1]-dropPad.y-w.planner().h0;
         double max=Math.sqrt(16+13*Math.max(0,gap));
-        if(s.v[1]<-max)VsPhysics.applyDeltaV(ship,new Vec3(0,Math.min(3,-max-s.v[1]),0));
+        // Some VS backends accept continuous forces only. Stop braking as soon as the leg stroke takes over.
+        if(s.v[1]<-max && gap>0 && Double.isFinite(s.mass) && s.mass>0)
+            VsPhysics.applyForceY(ship,s.mass*Math.min(28,9.81+(-max-s.v[1])*6));
         descent++;
-        if(w.supports>=3 && s.tilt()<10 && Math.abs(s.v[1])<1.5 && Math.abs(gap)<3){
+        if(w.supports>=3 && w.planner().jump==com.yourname.radaraddon.limb.core.CorePlanner.JUMP_NONE
+                && s.tilt()<10 && Math.abs(s.v[1])<1.5 && Math.abs(gap)<3){
             if(++settled>=3){
                 S50Impact.burst(level,dropPad,5,32);
                 S50Impact.shake(level,dropPad,20,.5f,10);
