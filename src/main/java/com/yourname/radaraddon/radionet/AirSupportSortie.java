@@ -36,9 +36,16 @@ public final class AirSupportSortie {
     public Vec3 exit, rebuildAt;
     public boolean rebuildHold,rebuildPark;
     long replacementTick;
+    boolean receiptOnly(){return purged && debt!=null;}
+    long launchRetry(String requested){
+        return suspending || recovering || destroyed || purged || debt!=null || !requested.equals(logisticsModel)?0:id;
+    }
     boolean destroyed,suspending,purged;
     Vec3 lastPosition;
-    AirSupportDebt debt;
+    AirSupportDebt debt,reviewCost;
+    boolean recovering,crewAtSave;
+    long previousShip,proofPos;
+    UUID proof;
     public int state = SPAWNING;
     /** 最近一次呼叫打击的玩家（轮末回报也发给他）。 */
     public UUID lastCaller;

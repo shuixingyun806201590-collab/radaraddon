@@ -13,7 +13,7 @@ final class SupplyBook extends SavedData {
     // Job completion retries may span saves. Keep a bounded journal independent of production queues.
     final Map<UUID,SupplyPost> posts=new LinkedHashMap<>();
     final Map<UUID,FreightOrder> jobs=new LinkedHashMap<>();
-    // Only deployed, surviving ground units. They must not be credited as warehouse stock.
+    // Survivors in the field or awaiting a replacement airfield. No stock is created here.
     final Map<UUID,SupplyUnit> stranded=new LinkedHashMap<>();
     final Map<UUID,String> journal=new LinkedHashMap<>();
     final Deque<CompoundTag> losses=new ArrayDeque<>();
@@ -94,7 +94,7 @@ final class SupplyBook extends SavedData {
         for(var tag:t.getList("jobs",Tag.TAG_COMPOUND)){var job=FreightOrder.load((CompoundTag)tag);book.jobs.put(job.id,job);}
         for(var tag:t.getList("stranded",Tag.TAG_COMPOUND)){
             var unit=new SupplyUnit((CompoundTag)tag);
-            if((unit.type()==0||unit.type()==1) && (unit.state.equals("ACTIVE")||unit.state.equals("RECALL"))
+            if(AirSlot.valid(unit) || (unit.type()==0||unit.type()==1) && (unit.state.equals("ACTIVE")||unit.state.equals("RECALL"))
                     && unit.roster.hasUUID("owner") && unit.roster.hasUUID("lease")
                     && unit.roster.hasUUID("unit") && unit.id.equals(unit.roster.getUUID("unit"))
                     && unit.model.equals(unit.roster.getString("model")))

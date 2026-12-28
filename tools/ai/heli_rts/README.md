@@ -6,3 +6,9 @@
 完整 180 秒整备、动态基地、实际弹药结算、无人机队修复、实弹激光断照/转火和多机编队需在联验另测。测试模组不得安装到玩家目录。
 
 平地返航模拟运行 `python tools/ai/heli_rts/mission_check.py`。使用正式 HeliMission、HeliOrder、HeliFlight、HeliRoute、HeliBody 与 SupplyBaseEndpoint，替代 Minecraft 世界、载荷、玩家和仓库。逐刻模拟补给停留、重新归队、驻留、修复交接、基地消失和库存拒付。只验证修复请求，实际换船必须另做实机验证。
+
+补充回归
+
+- audit_check.py 提取正式归属选择、开火检查和扣弹方法，直接编译 RemoteBattle 与支援机账簿。世界、NBT、货架和客舱用测试替身，不能据此认定真实断线与换船已通过。
+- far_check.py 需要 build/director.cp。使用真实 FarContact、最近 OBB 拾取方法和专用观测分支，场景裁切、阵营和烟雾测量由夹具注入。
+- 联合成品使用 python tools/ai/heli_rts/pack.py 正式包路径 对应源码工作树，仅读取该树的 class 与映射。实机检查在同一真实武直槽位内短暂依次装配长钉、KH-38MT、近距红外、火箭巢并逐发扣除、重装，完成后恢复激光挂架。另验证屏幕左键选中、右键红标经网络到服务端集火。

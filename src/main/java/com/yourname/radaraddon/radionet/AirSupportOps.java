@@ -160,6 +160,7 @@ public final class AirSupportOps {
         String live=com.yourname.radaraddon.ai.AiInfoName.of(old);
         if(pilot==null || !pilot.rebuilding() || live==null ||
                 !(live.equalsIgnoreCase(s.key.substring(8)) || live.equalsIgnoreCase("rsAGM") && s.key.equals("default:rseji-AGM")))return;
+        if(s.logisticsUnit!=null && (!flightBound(l,s) || !AirSupportProof.matches(l,s,old)))return;
         long[] fresh=new long[1];
         if(AirSupportSpawn.spawn(l,s.key,pos,s.team,fresh)!=null)return;
         long previous=s.shipId;
@@ -168,6 +169,11 @@ public final class AirSupportOps {
         AirSupportHulls.remove(previous);
         IffRegistry.setTransient(l,previous,0);
         s.shipId=fresh[0];s.replacementTick=now;s.state=AirSupportSortie.SPAWNING;
+        if(s.logisticsUnit!=null){
+            s.proof=null;s.previousShip=previous;
+            AirSupportProof.stamp(l,s,VsPhysics.shipById(l,s.shipId));
+            if(!flightBound(l,s))review(l,s);
+        }
         SupportDrivers.reserve(s.driver,s.shipId);
         AirSupportHulls.add(s.shipId);
         IffRegistry.setTransient(l,s.shipId,s.iff);
@@ -192,7 +198,7 @@ public final class AirSupportOps {
         if (l==null || l!=l.getServer().overworld() || unit == null || owner == null || iff <= 0 || model == null || pad == null || target == null
                 || !Double.isFinite(pad.lengthSqr()+target.lengthSqr()) || !VsPhysics.isLiveLevel(l)) return 0;
         var existing = unit(l, owner, unit);
-        if (existing != null) return existing.id;
+        if (existing != null) return existing.launchRetry(model);
         var p = l.getServer().getPlayerList().getPlayer(owner);
         if (p == null || p.serverLevel()!=l || SORTIES.size()>=128) return 0;
         String name = switch (model) {
@@ -220,6 +226,7 @@ public final class AirSupportOps {
         s.exit = pad;
         s.logisticsUnit = unit;
         s.logisticsModel = model;
+        AirSupportProof.stamp(l,s,VsPhysics.shipById(l,s.shipId));
         SORTIES.put(id,s);
         SupportDrivers.reserve(driver,s.shipId);
         AirSupportHulls.add(s.shipId);
@@ -468,20 +475,21 @@ public final class AirSupportOps {
     public static void tick(MinecraftServer server) {
         if (server == null || SORTIES.isEmpty()) return;
         Set<Long> hulls = new HashSet<>();
-        for (AirSupportSortie s : SORTIES.values()) if (!s.purged && s.shipId > 0) hulls.add(s.shipId);
+        for (AirSupportSortie s : SORTIES.values()) if (!s.purged && !s.recovering && s.shipId > 0) hulls.add(s.shipId);
         boolean pvp = RadioServerConfig.supportPvp();
         Map<UUID, List<String>> fuel = new LinkedHashMap<>();
         Set<UUID> owners = new HashSet<>();
         for (AirSupportSortie s : new ArrayList<>(SORTIES.values())) {
             ServerLevel l = server.getLevel(s.dim);
             if (l == null || !VS2ReflectionHelper.isLiveMinecraftLevel(l)) {
-                end(server, s, "维度不在", s.used ? 0 : s.cost);
+                if(s.logisticsUnit==null)end(server,s,"维度不在",s.used?0:s.cost);
                 continue;
             }
             long now = l.getGameTime();
             Object ship = VsPhysics.shipById(l, s.shipId);
             if(s.logisticsUnit!=null){
                 if(ship!=null && !s.purged)s.lastPosition=VsPhysics.worldPos(ship);
+                if(!s.suspending && !s.recovering && s.proof==null && ship!=null)AirSupportProof.stamp(l,s,ship);
                 if(s.destroyed){settleLoss(l,s);continue;}
                 if(s.suspending){suspend(l,s);continue;}
             }
@@ -515,7 +523,7 @@ public final class AirSupportOps {
             Vec3 pos = ship == null ? null : VsPhysics.worldPos(ship);
             if (ship == null || g == null) {
                 // Missing, unloaded and destroyed are distinct. Only an explicit loss consumes a roster unit.
-                if(s.logisticsUnit!=null)continue;
+                if(s.logisticsUnit!=null){review(l,s);continue;}
                 end(server, s, s.state == AirSupportSortie.RTB ? "返航途中失去联系" : "队友机被击落或被收回", 0);
                 continue;
             }
@@ -646,7 +654,7 @@ public final class AirSupportOps {
 
     private static void settleLoss(ServerLevel l,AirSupportSortie s){
         var provider=com.yourname.radaraddon.logistics.SupplyBaseEndpoint.current();
-        if(provider==null)return;
+        if(provider==null || !flightBound(l,s))return;
         Vec3 at=s.lastPosition==null?s.anchor:s.lastPosition;
         provider.lost(l,s.owner,s.logisticsUnit,s.shipId,at);
         end(l.getServer(),s,"工业机战损",0);
@@ -654,50 +662,85 @@ public final class AirSupportOps {
 
     private static boolean removeOwned(ServerLevel l,AirSupportSortie s){
         if(s.purged)return true;
-        if(s.logisticsUnit==null || !AirSupportHulls.contains(s.shipId) || occupied(l,s.shipId)
+        if(s.logisticsUnit==null || !s.recovering && !AirSupportHulls.contains(s.shipId) || occupied(l,s.shipId)
                 || TaovAiBridge.pooled(s.shipId))return false;
         var pilot=SupportDrivers.supportOf(s.driver,s.shipId);
         if(pilot!=null && pilot.passengers)return false;
         var ship=VsPhysics.shipById(l,s.shipId);
         if(ship==null || !VS2ReflectionHelper.isShipInDimension(ship,l))return false;
-        String name=com.yourname.radaraddon.ai.AiInfoName.of(ship);
-        if(name==null || !(name.equalsIgnoreCase(s.key.substring(8))
-                || name.equalsIgnoreCase("rsAGM") && s.key.equals("default:rseji-AGM")))return false;
+        if(!flightBound(l,s) || !AirSupportProof.matches(l,s,ship) || !AirSupportProof.empty(l,s,ship))return false;
+        if(s.recovering && (AirSupportHulls.contains(s.shipId) || pilot!=null))return false;
         if(!TaovAiBridge.purge(l,s.shipId))return false;
         s.purged=true;
         return true;
     }
 
-    private static void suspend(ServerLevel l,AirSupportSortie s){
-        if(s.destroyed){settleLoss(l,s);return;}
-        s.suspending=true;
+    private static boolean flightBound(ServerLevel l,AirSupportSortie s){
         var provider=com.yourname.radaraddon.logistics.SupplyBaseEndpoint.current();
-        if(provider==null)return;
-        if(s.debt==null){
-            boolean pending=s.state==AirSupportSortie.SPAWNING;
-            var g=SupportDrivers.supportOf(s.driver,s.shipId);
-            if(!pending && g==null)return;
-            var ship=VsPhysics.shipById(l,s.shipId);
-            if(occupied(l,s.shipId) || g!=null && g.passengers)return;
-            if(ship==null){
-                // A failed first launch with no VS hull AND no TAOV registration never took off.
-                if(!pending || !com.yourname.radaraddon.munitions.AiCombatMass.confirmedAbsent(s.shipId))return;
-                s.purged=true;
-            }
-            var heli=s.gunship()?com.yourname.radaraddon.ai.tac.HeliDriver.pilot(s.shipId):null;
-            if(!pending && s.gunship() && heli==null)return;
+        if(provider==null)return false;
+        if(s.previousShip>0){
+            if(!provider.replacedHull(l,s.owner,s.logisticsUnit,s.id,s.previousShip,s.shipId,s.logisticsModel))return false;
+            s.previousShip=0;
+        }
+        return provider.matchesFlight(l,s.owner,s.logisticsUnit,s.id,s.shipId,s.logisticsModel);
+    }
+
+    /** Called while pilot counters still exist. Never purge ships inside a pilot iterator. */
+    public static void losingPilot(ServerLevel l,long id){
+        if(!AirSupportHulls.contains(id))return;
+        for(var s:SORTIES.values())if(s.shipId==id && s.dim.equals(l.dimension()) && s.logisticsUnit!=null
+                && !s.purged && !s.destroyed && !s.recovering)review(l,s);
+    }
+    private static void review(ServerLevel l,AirSupportSortie s){
+        s.suspending=true;
+        if(s.purged || s.recovering)return;
+        var g=SupportDrivers.supportOf(s.driver,s.shipId);
+        boolean pending=s.state==AirSupportSortie.SPAWNING;
+        var ship=VsPhysics.shipById(l,s.shipId);
+        var heli=s.gunship()?com.yourname.radaraddon.ai.tac.HeliDriver.pilot(s.shipId):null;
+        if(pending || g!=null && (!s.gunship() || heli!=null)){
+            s.crewAtSave=occupied(l,s.shipId) || g!=null && g.passengers;
             long paid=heli!=null?heli.paidUntil(l.getGameTime()):pending && s.replacementTick>0?l.getGameTime():0;
             var spent=pending?Map.<String,Integer>of():SupportDrivers.expenditure(s.driver,s.shipId);
-            boolean damaged=!pending && (heli!=null?heli.needsRepair(ship) && !heli.rebuilding():
-                    com.yourname.radaraddon.munitions.AiCombatMass.hasDebit(s.shipId)
-                    || VsPhysics.mass(ship)<s.launchedMass*.94);
+            boolean damaged=!pending && (ship==null?com.yourname.radaraddon.munitions.AiCombatMass.hasDebit(s.shipId)
+                    :heli!=null?heli.needsRepair(ship) && !heli.repairPaid():
+                    com.yourname.radaraddon.munitions.AiCombatMass.hasDebit(s.shipId) || VsPhysics.mass(ship)<s.launchedMass*.94);
+            s.reviewCost=new AirSupportDebt(spent,damaged,paid);
+        }
+        var book=ledger(l.getServer());
+        if(book==null)return;
+        var tag=AirSupportDebt.review(s);
+        if(!tag.equals(book.reviews.put(s.logisticsUnit,tag)))book.setDirty();
+    }
+    private static void suspend(ServerLevel l,AirSupportSortie s){
+        if(s.destroyed){settleLoss(l,s);return;}
+        review(l,s);
+        var provider=com.yourname.radaraddon.logistics.SupplyBaseEndpoint.current();
+        if(provider==null)return;
+        // Only an already purged receipt may be replayed to an idempotent logistics backend.
+        // A review must still prove the active roster and physical binding before removal.
+        if(!s.receiptOnly()){
+            if(s.purged || s.debt!=null || !flightBound(l,s))return;
+            if(s.reviewCost==null || occupied(l,s.shipId))return;
+            var ship=VsPhysics.shipById(l,s.shipId);
+            if(ship==null){
+                if(s.recovering || !unconfirmed(l,s.owner,s.logisticsUnit)
+                        || !com.yourname.radaraddon.munitions.AiCombatMass.confirmedAbsent(s.shipId))return;
+                s.purged=true;
+            }
             if(!removeOwned(l,s))return;
-            s.debt=new AirSupportDebt(spent,damaged,paid);
-            SupportDrivers.end(l,s.driver,s.shipId,"工业机封存");
-            AirSupportHulls.remove(s.shipId);
-            IffRegistry.setTransient(l,s.shipId,0);
+            s.debt=s.reviewCost;
+            if(!s.recovering){
+                SupportDrivers.end(l,s.driver,s.shipId,"工业机封存");
+                AirSupportHulls.remove(s.shipId);
+                IffRegistry.setTransient(l,s.shipId,0);
+            }
             var book=ledger(l.getServer());
-            if(book!=null){book.handoffs.put(s.logisticsUnit,s.debt.save(s));book.setDirty();}
+            if(book!=null){
+                book.reviews.remove(s.logisticsUnit);
+                book.handoffs.put(s.logisticsUnit,s.debt.save(s));
+                book.setDirty();
+            }
         }
         var d=s.debt;
         if(provider.suspended(l,s.owner,s.logisticsUnit,s.shipId,s.logisticsModel,d.ammo(),d.repair(),d.paidUntil())){
@@ -725,6 +768,10 @@ public final class AirSupportOps {
         AirSupportLedger ledger = ledger(server);
         if (ledger != null) {
             ledger.restartSweep();
+            for(var tag:ledger.reviews.values()){
+                var review=AirSupportDebt.review(server.overworld(),tag);
+                SORTIES.putIfAbsent(review.id,review);
+            }
             for(var tag:ledger.handoffs.values()){
                 var pending=AirSupportDebt.pending(server.overworld(),tag);
                 SORTIES.put(pending.id,pending);
@@ -767,6 +814,7 @@ public final class AirSupportOps {
             for (long t : s.selftestTargets) TaovAiBridge.purge(l, t);
         }
         AirSupportLedger ledger = ledger(server);
+        if(ledger!=null && s.logisticsUnit!=null && ledger.reviews.remove(s.logisticsUnit)!=null)ledger.setDirty();
         boolean first = ledger == null || ledger.settle(s.id);
         ServerPlayer owner = online != null ? online : server == null ? null : server.getPlayerList().getPlayer(s.owner);
         if (first && refund > 0 && owner != null) ChequeCurrency.giveChequePoints(owner, Math.min(refund, s.cost));

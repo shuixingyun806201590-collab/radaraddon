@@ -14,16 +14,19 @@ final class AirReceipts {
     static boolean flying(SupplyUnit u){
         return u!=null && u.type()==2 && (u.state.equals("ACTIVE") || u.state.equals("RECALL"));
     }
-    static SupplyPost verified(ServerLevel l,UUID owner,UUID unit,long shipId){
+    static AirSlot verified(ServerLevel l,UUID owner,UUID unit,long shipId){
         if(!PostSites.live(l)||!l.getServer().isSameThread()||owner==null||unit==null||shipId<=0)return null;
         var book=SupplyBook.get(l);
         if(book.locked()||AirSupportOps.hull(l,owner,unit)!=shipId)return null;
-        for(var post:book.posts.values())
-            if(owner.equals(post.owner)&&post.pool.containsKey(unit))return post;
-        return null;
+        AirSlot slot=AirSlot.find(book,owner,unit);
+        if(slot==null)return null;
+        long bound=slot.pool().get(unit).roster.getLong("airHull");
+        // A live controller can still close a pre-upgrade sortie. Recovery from disk
+        // requires the exact stored hull and never takes this compatibility path.
+        return bound==0||bound==shipId?slot:null;
     }
-    static boolean accept(SupplyPost post,SupplyUnit u,long ship,String model,boolean pending,long until,Map<String,Integer> due){
-        if(u==null||!u.model.equals(model)||ship<=0||until<0||due==null||post.pool.get(u.id)!=u)return false;
+    static boolean accept(AirSlot post,SupplyUnit u,long ship,String model,boolean pending,long until,Map<String,Integer> due){
+        if(u==null||!u.model.equals(model)||ship<=0||until<0||due==null||post.pool().get(u.id)!=u)return false;
         // A crash may save the roster before the flight ledger drops its handoff.
         // Acknowledge the already settled receipt without restoring the old debt.
         var previous=u.roster.getCompound("handoff");
@@ -40,6 +43,12 @@ final class AirReceipts {
         u.roster.put("handoff",ticket);
         return true;
     }
+    static boolean unfulfilled(SupplyUnit u,long pending){
+        if(!flying(u)||pending<=0)return false;
+        var receipt=u.roster.getCompound("lastReceipt");
+        return receipt.getLong("until")>0&&pending>=receipt.getLong("until")
+                &&receipt.getLong("sortie")==u.roster.getLong("sortie");
+    }
     static void record(SupplyUnit unit,UUID order,UUID destination,long until,Map<String,Integer> charged){
         var receipt=new CompoundTag();
         receipt.putUUID("order",order);
@@ -51,8 +60,8 @@ final class AirReceipts {
         receipt.put("charged",paid);
         unit.roster.put("lastReceipt",receipt);
     }
-    static boolean suspend(SupplyPost post,SupplyUnit u,boolean pending,long until,Map<String,Integer> due){
-        if(!flying(u)||post.pool.get(u.id)!=u||until<0)return false;
+    static boolean suspend(AirSlot post,SupplyUnit u,boolean pending,long until,Map<String,Integer> due){
+        if(!flying(u)||post.pool().get(u.id)!=u||until<0)return false;
         boolean prepaid=until>0;
         int fuel=due.getOrDefault(SupplyRules.FUEL,0);
         if(pending&&(prepaid||!due.isEmpty()))return false;
@@ -78,7 +87,7 @@ final class AirReceipts {
             var debt=new CompoundTag();
             due.forEach(debt::putInt);
             u.roster.put("returnCost",debt);
-            u.roster.putUUID("returnBase",post.id);
+            u.roster.putUUID("returnBase",post.id());
             u.roster.putBoolean("returnPrepaid",prepaid);
             u.state="WAIT_STOCK";
         }

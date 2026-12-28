@@ -86,6 +86,31 @@ public final class HeliProbe {
                 }
                 check(p.stores.cost().getOrDefault("radaraddon:laser_guided_missile",0)==4,"physical cost");
                 p.stores.reload(ship);check(p.stores.rounds(1)==8,"restore visuals");
+                // Use one real VS slot for short, synchronous loadout transitions, then restore its original rack.
+                for(String model:List.of("rseji-tv","rseji-kh38","rseji-aa","rseji-rk")){
+                    int type=HeliRoster.kind(model);
+                    String key=switch(model){
+                        case "rseji-tv" -> "radaraddon:spike_nlos";
+                        case "rseji-kh38" -> "radaraddon:kh38mt";
+                        case "rseji-aa" -> "radaraddon:closemissile_1";
+                        default -> "radaraddon:rockets";
+                    };
+                    var alt=new HeliRack(r.pos,type,r.facing,r.side);
+                    var test=new HeliStores();
+                    test.yard=p.stores.yard;
+                    test.racks.add(alt);
+                    boolean ok=alt.capacity>0 && alt.show(test.yard,alt.capacity) && alt.intact(test.yard,ship);
+                    for(int n=alt.capacity-1;n>=0 && ok;n--){
+                        ok=test.consume(alt) && alt.left==n && alt.intact(test.yard,ship)
+                                && test.cost().getOrDefault(key,0)==alt.capacity-n;
+                        if(type==HeliPlanner.KIND_TV || type==HeliPlanner.KIND_KH)
+                            ok &= test.yard.getExistingBlockEntity(alt.pos) instanceof com.yourname.radaraddon.fleet.FleetLauncherBlockEntity be
+                                    && be.ammo()==n;
+                    }
+                    test.reload(ship);
+                    check(ok && alt.left==alt.capacity,model+" real slot, debit and rearm");
+                }
+                check(r.show(p.stores.yard,r.capacity) && r.intact(p.stores.yard,ship),"fixture restored laser rack");
             }
             p.mission.standby(p.location());
             HeliNet.handle(player,new HeliRequest(HeliRequest.HOLD,new long[]{sortie},0,null,0,0));
@@ -120,9 +145,14 @@ public final class HeliProbe {
             if(age-started<2)return;
             HeliNet.handle(player,new HeliRequest(HeliRequest.HOLD,new long[]{sortie},0,null,0,0));
             check(p.mission.hold,"hold after real gun release");
+            p.mission.standby(p.location());
             open=true;next();return;
         }
-        if(stage==6 && clicked && age-started>=70){
+        if(stage==6 && clicked && p.mission.focus!=null){
+            check(p.mission.hold && target.getUUID().equals(p.mission.focus.player),"RTS network right click on infantry");
+            next();return;
+        }
+        if(stage==7 && age-started>=75){
             check(p.mission.focus!=null && p.mission.hold,"focused pre-aim survives HUD refresh");
             finish();
         }

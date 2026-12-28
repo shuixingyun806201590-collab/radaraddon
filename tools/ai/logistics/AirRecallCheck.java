@@ -60,9 +60,9 @@ public final class AirRecallCheck {
             plane.state="ACTIVE";
             plane.roster.putLong("sortie",19);
             String spent="radaraddon:rockets";
-            check(!AirReceipts.suspend(post,plane,false,123,Map.of()),"unpaid timer");
-            check(AirReceipts.suspend(post,plane,true,0,Map.of())&&plane.parked(),"unclaimed launch returns once");
-            check(!AirReceipts.suspend(post,plane,true,0,Map.of()),"duplicate launch return");
+            check(!AirReceipts.suspend(new AirSlot(post),plane,false,123,Map.of()),"unpaid timer");
+            check(AirReceipts.suspend(new AirSlot(post),plane,true,0,Map.of())&&plane.parked(),"unclaimed launch returns once");
+            check(!AirReceipts.suspend(new AirSlot(post),plane,true,0,Map.of()),"duplicate launch return");
             plane.state="ACTIVE";
             var ticket=UUID.randomUUID();
             AirReceipts.record(plane,ticket,other,5000,Map.of(FUEL,1,spent,8));
@@ -70,27 +70,32 @@ public final class AirRecallCheck {
             var receipt=plane.roster.getCompound("lastReceipt");
             check(receipt.getUUID("destination").equals(other)&&receipt.getUUID("order").equals(ticket)
                  &&receipt.getCompound("charged").getInt(spent)==8,"paid at another base");
-            check(AirReceipts.suspend(post,plane,false,5100,Map.of(MATERIALS,1,spent,2)),"purge after new damage");
+            check(AirReceipts.unfulfilled(plane,5100)&&AirReceipts.unfulfilled(plane,5000),"pad vanished after debit");
+            check(!AirReceipts.unfulfilled(plane,4999)&&!AirReceipts.unfulfilled(plane,0),"stale or fulfilled charge");
+            plane.roster.putLong("sortie",20);
+            check(!AirReceipts.unfulfilled(plane,5100),"a different sortie reused prepaid fuel");
+            plane.roster.putLong("sortie",19);
+            check(AirReceipts.suspend(new AirSlot(post),plane,false,5100,Map.of(MATERIALS,1,spent,2)),"purge after new damage");
             post.add(spent,2);
             check(!Supplies.settleDeparture(post,plane,2000)&&post.get(spent)==2,"missing repair parts atomic");
             post.add(MATERIALS,1);post=SupplyPost.load(post.save());plane=post.pool.get(plane.id);
             check(Supplies.settleDeparture(post,plane,2040)&&post.stock.isEmpty()&&plane.readyAt==5100,
                     "only new damage and rounds billed, retained service deadline");
-            check(!AirReceipts.flying(plane)&&!AirReceipts.suspend(post,plane,false,5100,Map.of()),"duplicate suppressed");
+            check(!AirReceipts.flying(plane)&&!AirReceipts.suspend(new AirSlot(post),plane,false,5100,Map.of()),"duplicate suppressed");
             plane.state="RECALL";
-            check(AirReceipts.suspend(post,plane,false,5100,Map.of())&&plane.state.equals("REARM")
+            check(AirReceipts.suspend(new AirSlot(post),plane,false,5100,Map.of())&&plane.state.equals("REARM")
                     &&plane.readyAt==5100,"no fuel twice on paid return");
             plane.state="ACTIVE";
-            check(AirReceipts.accept(post,plane,271,model,false,0,Map.of(FUEL,1,spent,3)),"new unpaid flight");
+            check(AirReceipts.accept(new AirSlot(post),plane,271,model,false,0,Map.of(FUEL,1,spent,3)),"new unpaid flight");
             post=SupplyPost.load(post.save());plane=post.pool.get(plane.id);
-            check(AirReceipts.accept(post,plane,271,model,false,0,Map.of(FUEL,1,spent,3)),"replayed shutdown receipt");
-            check(!AirReceipts.accept(post,plane,271,model,false,0,Map.of(FUEL,1,spent,4)),"replayed changed costs");
-            check(!AirReceipts.accept(post,plane,270,model,false,0,Map.of(FUEL,1,spent,3)),"stale hull denied");
+            check(AirReceipts.accept(new AirSlot(post),plane,271,model,false,0,Map.of(FUEL,1,spent,3)),"replayed shutdown receipt");
+            check(!AirReceipts.accept(new AirSlot(post),plane,271,model,false,0,Map.of(FUEL,1,spent,4)),"replayed changed costs");
+            check(!AirReceipts.accept(new AirSlot(post),plane,270,model,false,0,Map.of(FUEL,1,spent,3)),"stale hull denied");
             check(plane.state.equals("WAIT_STOCK")&&plane.stay,"offline debt retained");
             post.add(FUEL,1);post.add(spent,3);
             check(Supplies.settleDeparture(post,plane,7000)&&plane.readyAt==7000+REARM&&post.stock.isEmpty(),
                   "new service costs exact fresh debt");
-            check(AirReceipts.accept(post,plane,271,model,false,0,Map.of(FUEL,1,spent,3))
+            check(AirReceipts.accept(new AirSlot(post),plane,271,model,false,0,Map.of(FUEL,1,spent,3))
                     &&plane.state.equals("REARM")&&plane.readyAt==7000+REARM,"ack after settlement does not reopen bill");
         }
         System.out.println("AirRecallCheck PASS "+assertions);

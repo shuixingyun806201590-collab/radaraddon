@@ -63,7 +63,8 @@ public final class GaDriver {
 			if (!world.equals(WORLD.get(sid))) continue;
 			Object ship = VsPhysics.shipById(l, sid);
 			if (ship == null || !VS2ReflectionHelper.isShipInDimension(ship, l)) {
-				row.getValue().release(l, null, "船不在");
+				if(SUPPORT.contains(sid))com.yourname.radaraddon.radionet.AirSupportOps.losingPilot(l,sid);
+                row.getValue().release(l, null, "船不在");
 				GaRoster.activate(sid, false);
 				WORLD.remove(sid);
 				it.remove();
@@ -407,7 +408,8 @@ public final class GaDriver {
 		if (server == null) return;
 		if (!server.isSameThread()) { server.execute(() -> returnedToPool(sid)); return; }
 		if (!com.yourname.radaraddon.arena.TaovAiBridge.availableNow().contains(sid)) return;
-		String world = WORLD.remove(sid);
+		if(SUPPORT.contains(sid))com.yourname.radaraddon.radionet.AirSupportOps.losingPilot(server.overworld(),sid);
+        String world = WORLD.remove(sid);
 		if (world != null) for (ServerLevel level : server.getAllLevels()) {
 			if (!world.equals(TaovAirFlightBridge.worldKey(level))) continue;
 			com.yourname.radaraddon.compat.taov.TaovPilotAuthority.release(world, sid,
