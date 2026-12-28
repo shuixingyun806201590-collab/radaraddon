@@ -43,6 +43,8 @@ public final class TrackLoopCache {
 	private int solves, countSolves, exactSolves;
 	private boolean blend, exact;
 	private long lastSampleTick = Long.MIN_VALUE;
+	private boolean deferred;
+	private int deferredPose;
 	/** 环带选项（{@link TrackLoop#opts}：BE-1 两头大端轮、VV-2 VVSS 托带轮）；变了缓存全作废（{@link #setOpts}）。 */
 	private int opts;
 	/**
@@ -76,6 +78,8 @@ public final class TrackLoopCache {
 			double liftR0, double liftR1, boolean[] lost, boolean goneF, boolean goneR, long tick) {
 		boolean multiTick = lastSampleTick != Long.MIN_VALUE && tick > lastSampleTick && tick - lastSampleTick > 1;
 		lastSampleTick = tick;
+		boolean wasDeferred = deferred;
+		deferred = false;
 		ensureCount(kind, n, dyF, dzF, dyR, dzR);
 		exact = false;
 		boolean moving = liftF0 != liftF1 || liftR0 != liftR1;
@@ -98,9 +102,23 @@ public final class TrackLoopCache {
 		// A、B 均失效且相邻可见帧隔了多个 tick：用本帧真实减震一次摆板和求上段松紧。
 		// 两端相同仍让下面的 share 缓存静止形状，正常帧率保留 A/B 跨帧复用。
 		if (multiTick && moving && needA && needB) {
-			exact = true;
-			blend = false;
-			return false;
+			// 低帧率下相同的两端可能连续出现。第二次就填回 A/B，避免一直逐帧精确重建。
+			// 指纹仅决定是否值得求两个端点，绝不作为命中依据。碰撞也会按真实输入重建。
+			int pose = Double.hashCode(liftF0);
+			pose = 31 * pose + Double.hashCode(liftF1);
+			pose = 31 * pose + Double.hashCode(liftR0);
+			pose = 31 * pose + Double.hashCode(liftR1);
+			for (int i = 0; i < n; i++) {
+				pose = 31 * pose + Double.hashCode(us0[i]);
+				pose = 31 * pose + Double.hashCode(us1[i]);
+			}
+			if (!wasDeferred || pose != deferredPose) {
+				deferredPose = pose;
+				deferred = true;
+				exact = true;
+				blend = false;
+				return false;
+			}
 		}
 		if (needB) {
 			if (valid[A] && !needA && matches(A, kind, n, us1, dyF, dzF, dyR, dzR, liftF1, liftR1, lost, goneF, goneR)) share(B, A);
@@ -118,6 +136,7 @@ public final class TrackLoopCache {
 	public void setOpts(int o) {
 		if (o == opts) return;
 		opts = o;
+		deferred = false;
 		valid[A] = false;
 		valid[B] = false;
 		countCells = -1;
