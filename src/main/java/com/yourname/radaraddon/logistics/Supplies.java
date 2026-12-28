@@ -100,7 +100,7 @@ final class Supplies {
             long sortie=AirSupportOps.launch(l,p.owner,u.id,u.model,from,target,radio.iff);
             if(sortie<=0)return false;
             u.roster.putLong("sortie",sortie);
-            u.roster.remove("lastReceipt");
+            u.roster.remove("lastReceipt");u.roster.remove("handoff");
             clearAirPayment(u);
             u.roster.remove("absent");
             u.readyAt=0;

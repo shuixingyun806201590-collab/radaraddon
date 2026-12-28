@@ -81,11 +81,17 @@ public final class AirRecallCheck {
             check(AirReceipts.suspend(post,plane,false,5100,Map.of())&&plane.state.equals("REARM")
                     &&plane.readyAt==5100,"no fuel twice on paid return");
             plane.state="ACTIVE";
-            check(AirReceipts.suspend(post,plane,false,0,Map.of(FUEL,1,spent,3)),"new unpaid flight");
+            check(AirReceipts.accept(post,plane,271,model,false,0,Map.of(FUEL,1,spent,3)),"new unpaid flight");
+            post=SupplyPost.load(post.save());plane=post.pool.get(plane.id);
+            check(AirReceipts.accept(post,plane,271,model,false,0,Map.of(FUEL,1,spent,3)),"replayed shutdown receipt");
+            check(!AirReceipts.accept(post,plane,271,model,false,0,Map.of(FUEL,1,spent,4)),"replayed changed costs");
+            check(!AirReceipts.accept(post,plane,270,model,false,0,Map.of(FUEL,1,spent,3)),"stale hull denied");
             check(plane.state.equals("WAIT_STOCK")&&plane.stay,"offline debt retained");
             post.add(FUEL,1);post.add(spent,3);
             check(Supplies.settleDeparture(post,plane,7000)&&plane.readyAt==7000+REARM&&post.stock.isEmpty(),
                   "new service costs exact fresh debt");
+            check(AirReceipts.accept(post,plane,271,model,false,0,Map.of(FUEL,1,spent,3))
+                    &&plane.state.equals("REARM")&&plane.readyAt==7000+REARM,"ack after settlement does not reopen bill");
         }
         System.out.println("AirRecallCheck PASS "+assertions);
     }

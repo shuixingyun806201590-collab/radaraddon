@@ -111,8 +111,8 @@ final class SupplyServer implements FactoryLink.Backend,SupplyBaseEndpoint {
         return true;
     }
     @Override public void lost(ServerLevel l,UUID owner,UUID unit,long shipId,Vec3 at){
-        SupplyPost post=AirReceipts.active(l,owner,unit,shipId);
-        if(post==null)return;
+        SupplyPost post=AirReceipts.verified(l,owner,unit,shipId);
+        if(post==null||!AirReceipts.flying(post.pool.get(unit)))return;
         var book=SupplyBook.get(l);
         var u=post.pool.remove(unit);
         book.loss(owner,at!=null&&Double.isFinite(at.lengthSqr())?at:u.target,l.getGameTime(),u.model);
@@ -120,13 +120,13 @@ final class SupplyServer implements FactoryLink.Backend,SupplyBaseEndpoint {
     }
     @Override public boolean suspended(ServerLevel l,UUID owner,UUID unit,long shipId,String model,
                                        Map<String,Integer> ammo,boolean repair,long paidUntil){
-        SupplyPost post=AirReceipts.active(l,owner,unit,shipId);
+        SupplyPost post=AirReceipts.verified(l,owner,unit,shipId);
         if(post==null)return false;
         var u=post.pool.get(unit);
         if(!u.model.equals(model)||paidUntil<0)return false;
         boolean pending=AirSupportOps.unconfirmed(l,owner,unit);
         var cost=Supplies.kit(ammo,pending||paidUntil>0?0:1,repair);
-        if(cost==null||!AirReceipts.suspend(post,u,pending,paidUntil,cost))return false;
+        if(!AirReceipts.accept(post,u,shipId,model,pending,paidUntil,cost))return false;
         SupplyBook.get(l).setDirty();
         return true;
     }
