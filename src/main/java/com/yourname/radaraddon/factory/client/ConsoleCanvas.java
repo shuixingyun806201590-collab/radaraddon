@@ -22,7 +22,7 @@ final class ConsoleCanvas {
     int mx,my;
     double x(double px) { return (px-ox)/scale; }
     double y(double py) { return (py-oy)/scale; }
-    void begin(GuiGraphics gui,int w,int h,int mouseX,int mouseY,String title,String type) {
+    void begin(GuiGraphics gui,int w,int h,int mouseX,int mouseY,String title,String type,String navigation,Runnable back) {
         hits.clear();
         g=gui;
         scale=Math.min((float)w/W,(float)h/H);
@@ -32,9 +32,10 @@ final class ConsoleCanvas {
         g.pose().pushPose();
         g.pose().translate(ox,oy,0); g.pose().scale(scale,scale,1);
         fill(0,0,W,H,BASE);
-        fill(9,8,3,15,MINT);
-        label(18,11,80,title,PAPER);
-        label(90,11,146,type,MUTED);
+        button(9,6,58,18,navigation,MINT,false,back);
+        fill(75,8,3,15,MINT);
+        label(85,11,48,title,PAPER);
+        label(135,11,139,type,MUTED);
         fill(9,29,W-18,1,LINE);
     }
     void end() { g.pose().popPose(); g=null; }
