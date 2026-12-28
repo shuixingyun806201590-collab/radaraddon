@@ -55,6 +55,10 @@ public record ContinentRegionDensity(DensityFunction original, DensityFunction c
 		else if (weight >= 1.0) {
 			sampler.requireCurrent();
 			value = sampler.snapshot().sampleBound(continent, ctx, DensityFunction::compute);
+			if (mode == Mode.FINAL && sampler.ocean() != null) {
+				ContinentShaping.Bed bed = sampler.ocean().at(ctx.blockX(), ctx.blockZ());
+				if (bed != null) value = bed.density(value, ctx.blockY());
+			}
 		} else if (mode == Mode.FINAL) {
 			double height = sampler.height(ctx.blockX(), ctx.blockZ());
 			value = Math.max(-1.0, Math.min(1.0, (height + .5 - ctx.blockY()) * .125));
@@ -75,6 +79,7 @@ public record ContinentRegionDensity(DensityFunction original, DensityFunction c
 		if (side == 0) original.fillArray(values, provider);
 		else if (side == 1) {
 			try (TerrainWorldScope ignored = sampler.bind()) { continent.fillArray(values, provider); }
+			if (mode == Mode.FINAL && sampler.ocean() != null) sampler.ocean().shape(values, provider);
 		} else provider.fillAllDirectly(values, this);
 		sampler.requireCurrent();
 	}

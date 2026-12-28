@@ -45,15 +45,19 @@ public final class ContinentGenerationSurface {
         TerrainWorldSnapshot snapshot = snapshot(region);
         if (snapshot == null || !(chunk instanceof ProtoChunk proto) || chunk.getStatus().isOrAfter(ChunkStatus.FEATURES)) return;
         int bx = chunk.getPos().getMinBlockX(), bz = chunk.getPos().getMinBlockZ();
-        // A flagged 256-block table tile contains only whole, identically classified 16-block chunks.
-        if (snapshot.table().flagged(bx, bz)) {
-            if (protectedColumn(snapshot, bx, bz)) proto.getOrCreateCarvingMask(step).setAdditionalMask((x, y, z) -> true);
+        // A war-table tile can be uniformly outside while the 2 km sea still crosses this chunk.
+        // Use the sea table only for carving. River fill and decoration retain their original bounds.
+        boolean deep = snapshot.guide().version >= ContinentGuide.DEEP_OCEAN;
+        var limits = deep ? snapshot.sea() : snapshot.table();
+        double edge = deep ? ContinentShaping.OUTER_RELEASE : ContinentRegion.INNER;
+        if (limits.flagged(bx, bz)) {
+            if (limits.distance(bx, bz) <= edge) proto.getOrCreateCarvingMask(step).setAdditionalMask((x, y, z) -> true);
             return;
         }
         boolean[] protectedColumns = new boolean[256];
         boolean any = false;
         for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
-            boolean protect = protectedColumn(snapshot, bx + x, bz + z);
+            boolean protect = limits.distance(bx + x, bz + z) <= edge;
             protectedColumns[(z << 4) | x] = protect;
             any |= protect;
         }
