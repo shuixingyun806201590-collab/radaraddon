@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.logistics;
 
 import com.yourname.radaraddon.factory.FactoryLink;
+import com.yourname.radaraddon.ai.tac.HeliDriver;
 import com.yourname.radaraddon.radionet.AirSupportOps;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import java.util.*;
@@ -103,26 +104,41 @@ final class SupplyServer implements FactoryLink.Backend,SupplyBaseEndpoint {
     }
     @Override public boolean canCommand(ServerLevel l,UUID owner,long shipId){
         if(!PostSites.live(l)||owner==null||shipId<=0)return false;
-        for(var p:SupplyBook.get(l).posts.values())for(var u:p.pool.values()){
+        var book=SupplyBook.get(l);
+        if(book.locked())return false;
+        for(var u:book.stranded.values()){
+            if(AirReceipts.flying(u)&&u.roster.getLong("airHull")==shipId)return false;
+        }
+        for(var p:book.posts.values())for(var u:p.pool.values()){
             if(u.type()!=2||u.parked()||AirSupportOps.hull(l,p.owner,u.id)!=shipId)continue;
-            return p.owner.equals(owner)&&p.online()&&(!p.field||p.count(2)<=cap(2));
+            long bound=u.roster.getLong("airHull");
+            return (bound==0||bound==shipId)&&p.owner.equals(owner)&&p.online()&&(!p.field||p.count(2)<=cap(2));
         }
         // Non-industrial radio sorties remain permission-checked by their owning flight controller.
         return true;
     }
+    @Override public boolean matchesFlight(ServerLevel l,UUID owner,UUID unit,long sortie,long shipId,String model){
+        return PostSites.live(l)&&l.getServer().isSameThread()
+                &&AirSlot.match(SupplyBook.get(l),owner,unit,sortie,shipId,model)!=null;
+    }
+    @Override public boolean replacedHull(ServerLevel l,UUID owner,UUID unit,long sortie,long oldShip,long newShip,String model){
+        return PostSites.live(l)&&l.getServer().isSameThread()&&owner!=null&&unit!=null
+                &&AirSupportOps.hull(l,owner,unit)==newShip
+                &&AirSlot.replace(SupplyBook.get(l),owner,unit,sortie,oldShip,newShip,model);
+    }
     @Override public void lost(ServerLevel l,UUID owner,UUID unit,long shipId,Vec3 at){
-        SupplyPost post=AirReceipts.verified(l,owner,unit,shipId);
-        if(post==null||!AirReceipts.flying(post.pool.get(unit)))return;
+        AirSlot post=AirReceipts.verified(l,owner,unit,shipId);
+        if(post==null||!AirReceipts.flying(post.pool().get(unit)))return;
         var book=SupplyBook.get(l);
-        var u=post.pool.remove(unit);
+        var u=post.pool().remove(unit);
         book.loss(owner,at!=null&&Double.isFinite(at.lengthSqr())?at:u.target,l.getGameTime(),u.model);
         book.setDirty();
     }
     @Override public boolean suspended(ServerLevel l,UUID owner,UUID unit,long shipId,String model,
                                        Map<String,Integer> ammo,boolean repair,long paidUntil){
-        SupplyPost post=AirReceipts.verified(l,owner,unit,shipId);
+        AirSlot post=AirReceipts.verified(l,owner,unit,shipId);
         if(post==null)return false;
-        var u=post.pool.get(unit);
+        var u=post.pool().get(unit);
         if(!u.model.equals(model)||paidUntil<0)return false;
         boolean pending=AirSupportOps.unconfirmed(l,owner,unit);
         var cost=Supplies.kit(ammo,pending||paidUntil>0?0:1,repair);
@@ -152,16 +168,26 @@ final class SupplyServer implements FactoryLink.Backend,SupplyBaseEndpoint {
             for(var u:home.pool.values())if(AirReceipts.flying(u)&&AirSupportOps.hull(l,owner,u.id)==shipId){unit=u;break;}
             if(unit!=null)break;
         }
-        if(unit!=null&&Supplies.airPending(unit,base))return false;
+        // Journal the immutable request above. The fuel credit comes from the server-side pilot,
+        // not from the caller, and is consumed only once the actual reload has succeeded.
+        var pilot=HeliDriver.pilot(shipId);
+        long pending=pilot==null?0:pilot.outstandingService();
+        if(pending>0){
+            if(unit!=null&&!AirReceipts.unfulfilled(unit,pending))return false;
+            cost.remove(FUEL);
+        }else if(unit!=null&&Supplies.airPending(unit,base))return false;
         UUID token=new UUID(owner.getMostSignificantBits(),shipId);
         long now=l.getGameTime();
-        if(b.service.getOrDefault(token,0L)>now||!p.pay(cost)){
+        if((pending==0&&b.service.getOrDefault(token,0L)>now)||!p.pay(cost)){
             if(unit!=null&&unit.state.equals("RECALL")){Supplies.airDenied(unit);b.setDirty();}
             return false;
         }
         if(unit!=null){
             AirReceipts.record(unit,order,base,now+REARM,cost);
-            if(unit.state.equals("RECALL"))Supplies.airPaid(unit,base,now+REARM);
+            if(unit.state.equals("RECALL")){
+                if(pending>0)Supplies.clearAirPayment(unit);
+                Supplies.airPaid(unit,base,now+REARM);
+            }
         }
         b.service.put(token,now+REARM);
         b.remember(order,signature);return true;

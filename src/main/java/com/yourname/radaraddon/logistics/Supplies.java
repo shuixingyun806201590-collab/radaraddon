@@ -99,7 +99,9 @@ final class Supplies {
             if(radio==null||radio.iff<=0)return false;
             long sortie=AirSupportOps.launch(l,p.owner,u.id,u.model,from,target,radio.iff);
             if(sortie<=0)return false;
+            AirSlot.clear(u);
             u.roster.putLong("sortie",sortie);
+            u.roster.putLong("airHull",AirSupportOps.hull(l,p.owner,u.id));
             u.roster.remove("lastReceipt");u.roster.remove("handoff");
             clearAirPayment(u);
             u.roster.remove("absent");
@@ -114,7 +116,7 @@ final class Supplies {
     }
     // A paid helicopter can change hull during repair. Bind the receipt to the
     // persistent unit and its receiving base instead of the disposable ship id.
-    private static void clearAirPayment(SupplyUnit u){
+    static void clearAirPayment(SupplyUnit u){
         u.roster.remove("paidBase");u.roster.remove("paidUntil");
     }
     static boolean airPending(SupplyUnit u,UUID base){
@@ -138,18 +140,14 @@ final class Supplies {
                 ||!("ch53".equals(model)||"attack".equals(model)||"fighter".equals(model)))return false;
         SupplyBook book=SupplyBook.get(l);
         if(book.locked())return false;
-        for(SupplyPost p:book.posts.values()){
-            if(!p.owner.equals(owner)||base!=null&&!p.id.equals(base))continue;
-            SupplyUnit u=p.pool.get(unit);
-            if(u==null||!u.model.equals(model))continue;
-            // The controller notifies before releasing the hull. Stale callbacks cannot
-            // claim a new sortie, or turn a lost aircraft back into stock.
-            if(AirSupportOps.hull(l,owner,unit)!=shipId)return false;
-            var cost=kit(ammo,1,repair);
-            if(cost==null||!recordDeparture(u,p.id,cost))return false;
-            book.setDirty();return true;
-        }
-        return false;
+        // The controller reports the original runway even after an in-flight diversion.
+        AirSlot slot=AirReceipts.verified(l,owner,unit,shipId);
+        if(slot==null)return false;
+        SupplyUnit u=slot.pool().get(unit);
+        if(!u.model.equals(model)||!slot.accepts(book,u,base))return false;
+        var cost=kit(ammo,1,repair);
+        if(cost==null||!recordDeparture(u,slot.id(),cost))return false;
+        book.setDirty();return true;
     }
     static boolean recordDeparture(SupplyUnit u,UUID base,Map<String,Integer> cost){
         if(!("ch53".equals(u.model)||"attack".equals(u.model)||"fighter".equals(u.model))
@@ -280,10 +278,7 @@ final class Supplies {
                 }
                 continue;
             }
-            var nearest=b.posts.values().stream().filter(o->o!=p&&o.owner.equals(p.owner)&&o.airfield()
-                    &&b.room(o,u.model,1)&&o.world(l)!=null)
-                .min(Comparator.comparingDouble(o->o.world(l).distanceToSqr(u.target))).orElse(null);
-            if(nearest!=null){airDenied(u);nearest.pool.put(u.id,u);}
+            AirSlot.evacuate(b,p,u);
         }
     }
     private static boolean reassign(ServerLevel level, SupplyBook book, UUID owner, SupplyUnit unit,
@@ -302,6 +297,17 @@ final class Supplies {
         for (var it=book.stranded.values().iterator(); it.hasNext();) {
             var unit = it.next();
             UUID owner = unit.roster.getUUID("owner");
+            if(unit.type()==2){
+                var nearest=book.posts.values().stream().filter(o->o.owner.equals(owner)&&o.airfield()
+                        &&book.room(o,unit.model,1)&&o.world(level)!=null)
+                    .min(Comparator.comparingDouble(o->o.world(level).distanceToSqr(unit.target))).orElse(null);
+                if(nearest!=null){
+                    AirSlot.adopt(nearest,unit);
+                    it.remove();
+                    book.setDirty();
+                }
+                continue;
+            }
             String status = LogisticsRoster.tick(level,unit.roster,null);
             Vec3 at = LogisticsRoster.position(unit.roster);
             if ("LOST".equals(status) || "RETRY".equals(status)) {
