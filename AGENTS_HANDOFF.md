@@ -19,7 +19,8 @@
 
 - **guard-50 · [性能111](docs/ai/tasks/2026-12-28-perf111.md)**　integrate-perf109-20261227 接 987fb6c5ef49，续查近景履带和颜色提交、FramePulse。仅自有客户端代码与测试。
 - **guard-50 · [性能110](docs/ai/tasks/2026-12-27-perf110.md)**　8e9ca3da17b6 随 fae87310d7f9 复测，详见三车与运动记录。近景最慢帧及分配仍有差距。交 ground-iff 统包。
-- **guard-50 · [性能109](docs/ai/tasks/2026-12-27-perf109.md)**　555b3f45e56e / E63BE06F 已完成原机单次回采 1798390868142，未含性能 110，未重设。
+- **guard-50 · [性能109](docs/ai/tasks/2026-12-27-perf109.md)**　0edf3f982099 随 555b3f45e56e / E63BE06F 实装。TK-017 三车近景与颜色峰值未达标。X2 保留，已设单次回采，待原机 CSV。 保留独立 continuity 8E6B4C52 与 EE5EA1C6。
+- **perf1228 · [飞行内存与采样](docs/ai/tasks/2026-12-28-flight1228.md)**　Codex，D:/CodexBuilds/perf1228，海猴 integrate-flight-memory-1228@9b01767567bb，基于 987fb6c5ef49。地表缓存、堆压力、区块分配与渲染热点。十项离线检查通过，交 guard-50 统一合线，未覆盖，实机待验。
 
 - **director1227 · V5 返工**　db298836e6a7 随 555b3f45e56e 已安装，炮塔姿态材质、弹轴与步兵远显待实拍。[任务卡](docs/ai/tasks/2026-12-27-director-v3.md)。保留 V4 原件 83050CD8。
 
