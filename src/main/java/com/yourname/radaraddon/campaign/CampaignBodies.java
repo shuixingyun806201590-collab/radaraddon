@@ -319,6 +319,7 @@ public final class CampaignBodies {
             }
             if(u.live()){
                 if(VsPhysics.shipById(l,u.shipId)==null){if(missing(l,d,u))live--;continue;}
+                if(u.kind==CampaignKind.SHIP&&!CampaignFarShells.resume(l,u,0))continue;
                 u.missingSince=-1;if(u.kind!=CampaignKind.SHIP&&!u.shell&&!CampaignFlightRuntime.guarded(l,u))lease(l,u); // a shell holds no world-chunk lease
                 double distance=CampaignRuntime.near(l,u.pos);
                 // Flying home out past `materialize`: no player will meet it, so it gives its physics slot back now (10-23: six live aircraft going
@@ -697,9 +698,12 @@ public final class CampaignBodies {
         com.yourname.radaraddon.deadlystrike.DsAirPilotClaim.retire(u.shipId);
         u.flightRuntime=null;
         u.pilotReturnFirst=u.pilotReturnLast=-1;
+        if(u.kind==CampaignKind.SHIP&&!CampaignFarShells.bind(l,u,0)){
+            u.representation="MATERIALIZING";u.diagnostic="awaiting_damage_cells";d.setDirty();
+            return false;
+        }
         u.representation="LIVE";u.generation++;u.farSince=-1;u.missingSince=-1;u.diagnostic="";d.setDirty();
         com.yourname.radaraddon.ai.AiFarKeep.keepCampaign(l,ship,u.shipId); // PERF-PHYS: long TAOV expire range before TAOV's first range check
-        if(u.kind==CampaignKind.SHIP)CampaignFarShells.bind(l,u,0);
         int blocks=countHull(l,ship);if(blocks>100)u.hullBlocks=blocks; // the block-damage channel's hull size (it stayed at its default 100)
         com.yourname.radaraddon.RadarAddonMod.LOGGER.info("Campaign unit {} {} {} task {} is real: ship {} at ({}, {}, {})",u.contact,u.kind,u.blueprint,u.task,u.shipId,Math.round(u.pos.x),Math.round(u.pos.y),Math.round(u.pos.z));
         // TAOV already spawned the hull at u.pos: a failed pose restore only loses the heading. It used to abort the bind here, leaving a LIVE

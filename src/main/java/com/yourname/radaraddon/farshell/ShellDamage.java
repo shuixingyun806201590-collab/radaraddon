@@ -13,6 +13,7 @@ public final class ShellDamage extends SavedData {
     public static ShellDamage get(ServerLevel level){
         return level.getDataStorage().computeIfAbsent(ShellDamage::load,ShellDamage::new,"radaraddon_shell_damage");
     }
+    public boolean contains(long id){return entries.containsKey(id);}
     public BitSet read(long id,long hash){
         if(!Objects.equals(hashes.get(id),hash))return new BitSet();
         return (BitSet)entries.get(id).clone();

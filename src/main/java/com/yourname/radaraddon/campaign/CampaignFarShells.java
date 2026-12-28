@@ -50,7 +50,7 @@ public final class CampaignFarShells {
         }
     }
     private static boolean visible(ServerLevel l,CampaignUnit u){
-        if(!u.alive()||u.live()||u.awaitingLift||u.shipId!=0){
+        if(!u.alive()||u.live()||u.awaitingLift||u.shipId!=0||u.gvBuild!=0){
             ShellServer.withdraw(l,u.contact);
             return false;
         }
@@ -113,24 +113,30 @@ public final class CampaignFarShells {
         world(l).detached.remove(u.contact);
         ShellDamage.get(l).retire(u.contact);
     }
-    /** Called before the CBC mount lifts its barrel into a separate Create contraption. */
+    /** Called before CBC lifts the barrel. A negative result defers assembly on the same hull. */
     public static int prepare(ServerLevel l,long contact,GroundBlueprint bp,long sid,BlockPos anchor){
-        if(contact<=0||anchor==null||bp.stalker())return 0;
+        if(contact<=0||bp.stalker())return 0;
         var model=groundShape(l,bp);
-        if(model==null)return 0;
-        var offset=anchor.subtract(bp.rcws()?bp.mount:bp.unarmed()?bp.core:bp.tel);
-        world(l).origins.put(contact,offset);
+        if(model==null)return ShellDamage.get(l).contains(contact)?-1:0;
         var lost=ShellDamage.get(l).read(contact,model.hash);
+        if(lost.isEmpty())return 0;
+        if(anchor==null)return -1;
+        var offset=anchor.subtract(bp.rcws()?bp.mount:bp.unarmed()?bp.core:bp.tel);
         var ship=VsPhysics.shipById(l,sid);
-        if(!lost.isEmpty()&&ship!=null&&VsPhysics.shipLevel(l,ship) instanceof ServerLevel yard)
-            erase(yard,model,offset,lost);
+        if(ship==null||!(VsPhysics.shipLevel(l,ship) instanceof ServerLevel yard)||!erase(yard,model,offset,lost))return -1;
         return model.flags(lost);
     }
-    private static void erase(ServerLevel yard,ShellShape m,BlockPos offset,BitSet lost){
-        for(int i=lost.nextSetBit(0);i>=0&&i<m.xyz.length;i=lost.nextSetBit(i+1)){
+    // Preflight every missing cell before the first write. Repeating after a late block update is safe.
+    private static boolean erase(ServerLevel yard,ShellShape m,BlockPos offset,BitSet lost){
+        if(lost.length()>m.xyz.length)return false;
+        for(int i=lost.nextSetBit(0);i>=0;i=lost.nextSetBit(i+1))
+            if(!loaded(yard,m.position(i).offset(offset)))return false;
+        for(int i=lost.nextSetBit(0);i>=0;i=lost.nextSetBit(i+1)){
             BlockPos p=m.position(i).offset(offset);
-            if(loaded(yard,p))yard.setBlock(p,Blocks.AIR.defaultBlockState(),Block.UPDATE_CLIENTS|Block.UPDATE_KNOWN_SHAPE|Block.UPDATE_SUPPRESS_DROPS);
+            if(!yard.getBlockState(p).isAir())yard.setBlock(p,Blocks.AIR.defaultBlockState(),Block.UPDATE_CLIENTS|Block.UPDATE_KNOWN_SHAPE|Block.UPDATE_SUPPRESS_DROPS);
+            if(!yard.getBlockState(p).isAir())return false;
         }
+        return true;
     }
     static boolean loadedFootprint(ServerLevel level,int x,int z,int pad){
         for(int a=(x-pad)>>4;a<=(x+pad)>>4;a++)for(int b=(z-pad)>>4;b<=(z+pad)>>4;b++)
@@ -140,40 +146,48 @@ public final class CampaignFarShells {
     private static boolean loaded(ServerLevel yard,BlockPos p){
         return yard.getChunkSource().getChunkNow(p.getX()>>4,p.getZ()>>4)!=null;
     }
-    static void bind(ServerLevel l,CampaignUnit u,long anchor){
+    static boolean bind(ServerLevel l,CampaignUnit u,long anchor){return attach(l,u,anchor,false);}
+    static boolean resume(ServerLevel l,CampaignUnit u,long anchor){
+        return u.shipId>0&&(u.farVerifiedShip==u.shipId||attach(l,u,anchor,true));
+    }
+    private static boolean attach(ServerLevel l,CampaignUnit u,long anchor,boolean reload){
+        if(u.shipId<=0)return false;
+        if(!sync(l,u,anchor,true,reload))return false;
+        u.farVerifiedShip=u.shipId;
         ShellServer.withdraw(l,u.contact);
-        sync(l,u,anchor,true);
         int bits=flags(l,u);
         if(bits!=0)world(l).live.put(u.shipId,bits);
+        else world(l).live.remove(u.shipId);
         if((bits&1)!=0&&u.kind==CampaignKind.T72)
             com.yourname.radaraddon.ai.ground.guards.GroundGuardCombat.setAttackEnabled(l,u.shipId,false);
+        return true;
     }
-    static boolean capture(ServerLevel l,CampaignUnit u,long anchor){return sync(l,u,anchor,false);}
-    private static boolean sync(ServerLevel l,CampaignUnit u,long anchor,boolean bind){
+    static boolean capture(ServerLevel l,CampaignUnit u,long anchor){return sync(l,u,anchor,false,false);}
+    private static boolean sync(ServerLevel l,CampaignUnit u,long anchor,boolean bind,boolean reload){
         boolean sea=u.kind==CampaignKind.SHIP;
         var bp=sea?null:blueprint(l,u);
         if(bp!=null&&bp.stalker())return true;
         var m=sea?ship(l,u):groundShape(l,bp);
-        if(m==null)return true;
+        if(m==null)return !ShellDamage.get(l).contains(u.contact);
         var ship=VsPhysics.shipById(l,u.shipId);
         if(ship==null||!(VsPhysics.shipLevel(l,ship) instanceof ServerLevel yard))return false;
         var w=world(l);
         var origin=w.origins.get(u.contact);
         if(origin==null||bind){
-            if(sea){
+            if(sea&&u.farOriginShip==u.shipId){
+                origin=BlockPos.of(u.farOrigin);
+            }else if(sea){
                 var bounds=VsPhysics.localBounds(ship);
                 if(bounds==null)return false;
                 origin=BlockPos.containing(bounds.minX,bounds.minY,bounds.minZ).subtract(m.min);
             }else{
-                if(anchor==0)return false;
+                if(anchor==0)return reload&&!ShellDamage.get(l).contains(u.contact);
                 origin=BlockPos.of(anchor).subtract(bp.rcws()?bp.mount:bp.unarmed()?bp.core:bp.tel);
             }
-            w.origins.put(u.contact,origin);
         }
         var ledger=ShellDamage.get(l);
         var lost=ledger.read(u.contact,m.hash);
         var hidden=bind?new BitSet():w.detached.get(u.contact);
-        if(bind)erase(yard,m,origin,lost);
         for(int i=0;i<m.xyz.length;i++){
             if(lost.get(i))continue;
             var p=m.position(i);
@@ -186,11 +200,18 @@ public final class CampaignFarShells {
                 if(bind)hidden.set(i);else lost.set(i);
             }
         }
-        if(bind)w.detached.put(u.contact,hidden);
+        if(bind){
+            if(!erase(yard,m,origin,lost))return false;
+            if(sea){u.farOrigin=origin.asLong();u.farOriginShip=u.shipId;}
+            w.origins.put(u.contact,origin);
+            // On reload, don't classify new holes made in live combat as detached CBC components.
+            if(!reload)w.detached.put(u.contact,hidden);
+        }
         else{
             ledger.record(u.contact,m.hash,lost);
             w.faults.put(u.contact,m.flags(lost));
             w.live.remove(u.shipId);
+            u.farVerifiedShip=u.farOriginShip=0;
             w.origins.remove(u.contact);w.detached.remove(u.contact);
         }
         return true;
