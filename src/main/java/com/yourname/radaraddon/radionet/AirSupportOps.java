@@ -688,7 +688,7 @@ public final class AirSupportOps {
             if(!pending && s.gunship() && heli==null)return;
             long paid=heli!=null?heli.paidUntil(l.getGameTime()):pending && s.replacementTick>0?l.getGameTime():0;
             var spent=pending?Map.<String,Integer>of():SupportDrivers.expenditure(s.driver,s.shipId);
-            boolean damaged=!pending && (heli!=null?heli.needsRepair(ship) && !heli.rebuilding():
+            boolean damaged=!pending && (heli!=null?heli.needsRepair(ship) && !heli.repairPaid():
                     com.yourname.radaraddon.munitions.AiCombatMass.hasDebit(s.shipId)
                     || VsPhysics.mass(ship)<s.launchedMass*.94);
             if(!removeOwned(l,s))return;

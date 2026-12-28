@@ -20,7 +20,8 @@ class HeliPilot {
     void verify(long id){assert id==shipId;}
     void reload(long id){assert id==shipId;reloads++;}
     boolean damaged(Object ship){return damage;}
-    Map<String,Integer> cost(){return Map.of("radaraddon:laser_guided_missile",3);}
+    int missing=3;
+    Map<String,Integer> cost(){return reloads>0?Map.of():Map.of("radaraddon:laser_guided_missile",missing);}
 }
 
 public class MissionChecks implements SupplyBaseEndpoint {
@@ -33,11 +34,18 @@ public class MissionChecks implements SupplyBaseEndpoint {
     final Vec3 origin=p.location();
     Vec3 pad=new Vec3(0,0,0);
     int paid;
+    final Set<UUID> orders=new HashSet<>();
     boolean available=true;
     public UUID nearest(ServerLevel l,UUID owner,long id,Vec3 from){return base;}
     public Vec3 pad(ServerLevel l,UUID owner,UUID b){return b.equals(base)&&owner.equals(s.owner)?pad:null;}
     public boolean begin(ServerLevel l,UUID owner,UUID b,long id,UUID order,Map<String,Integer> ammo,boolean repair){
-        assert order!=null && m.order.equals(order) && repair==p.damage && ammo.equals(p.cost());
+        assert order!=null && m.order.equals(order) && orders.add(order);
+        if(paid>0){
+            assert m.outstanding()>0 && !repair;
+            assert ammo.equals(Map.of("radaraddon:laser_guided_missile",2));
+            paid++;return available;
+        }
+        assert repair==p.damage && ammo.equals(p.cost());
         assert b.equals(base) && id==13 && owner.equals(s.owner) && p.location().distanceToSqr(pad.add(0,7,0))<=9;
         assert ++paid==1;
         return available;
@@ -101,7 +109,32 @@ public class MissionChecks implements SupplyBaseEndpoint {
         }
         throw new AssertionError(mode+" stuck in state "+m.state+" at "+p.body.pos+" phase "+flight.phase);
     }
+    void interrupted(boolean repair){
+        SupplyBaseEndpoint.install(this);
+        p.damage=repair;
+        assert m.start(level,p,s);
+        for(int tick=1;tick<=600;tick++)step(tick);
+        long receipt=m.outstanding();assert receipt>3600 && m.state==HeliMission.SERVICE;
+        pad=null;step(601);
+        assert m.state==HeliMission.STATION && m.outstanding()==receipt && m.paidRepair()==repair;
+        assert m.due(p.cost()).isEmpty();
+        p.missing+=2;
+        assert m.due(p.cost()).equals(Map.of("radaraddon:laser_guided_missile",2));
+        pad=new Vec3(0,0,0);
+        available=false;
+        assert m.start(level,p,s);m.tick(level,p,true,602);
+        assert m.state==HeliMission.STATION && m.outstanding()==receipt && m.paidRepair()==repair;
+        available=true;
+        assert m.start(level,p,s);m.tick(level,p,true,603);
+        assert paid==3 && m.state==HeliMission.SERVICE && m.outstanding()==4203 && m.due(p.cost()).isEmpty();
+        m.tick(level,p,true,4203);
+        if(repair)assert s.rebuildAt!=null && p.reloads==0;
+        else assert p.reloads==1 && m.outstanding()==0;
+        System.out.println("PASS interrupted service, denied retry, difference only, repair="+repair);
+    }
     public static void main(String[] args){
+        new MissionChecks().interrupted(false);
+        new MissionChecks().interrupted(true);
         for(var mode:List.of("normal","move","park","repair","lost","unpaid"))new MissionChecks().run(mode);
     }
 }

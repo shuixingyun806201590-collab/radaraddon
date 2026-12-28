@@ -67,8 +67,10 @@ public final class HeliPilot {
         return true;
     }
     public boolean needsRepair(Object ship){return stores.damaged(ship);}
+    public long outstandingService(){return mission.outstanding();}
+    public boolean repairPaid(){return mission.paidRepair();}
     public long paidUntil(long now){
-        return mission.state==HeliMission.SERVICE?mission.finish:
+        return outstandingService()>0?outstandingService():
                 mission.state==HeliMission.PARK || mission.state==HeliMission.OUTBOUND?now:0;
     }
     public boolean parked(){return mission.state==HeliMission.PARK;}

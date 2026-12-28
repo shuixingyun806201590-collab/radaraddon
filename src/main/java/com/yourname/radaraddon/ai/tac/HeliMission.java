@@ -21,7 +21,17 @@ final class HeliMission {
     AirSupportSortie sortie;
     SupplyBaseEndpoint provider;
     boolean repair, park;
-    java.util.Map<String,Integer> charged=java.util.Map.of();
+    // Losing a pad cancels the flight leg, never the materials already spent on this hull.
+    private long paid;
+    private java.util.Map<String,Integer> charged=java.util.Map.of();
+    long outstanding(){return Math.max(paid,state==SERVICE?finish:0);}
+    boolean paidRepair(){return paid>0 && repair;}
+    java.util.Map<String,Integer> due(java.util.Map<String,Integer> current){
+        if(paid==0 || charged.isEmpty())return current;
+        var result=new java.util.HashMap<>(current);
+        charged.forEach((k,n)->result.computeIfPresent(k,(key,x)->x>n?x-n:null));
+        return java.util.Map.copyOf(result);
+    }
 
     void fly(Vec3 at,boolean landing,String action) {
         leg=new HeliOrder(-100-state,TacSense.v(at),action,0,1,0,landing?at.y+7:Double.NaN,34,Long.MAX_VALUE);
@@ -61,25 +71,34 @@ final class HeliMission {
         }
         if(leg.point().sub(TacSense.v(pad)).len()>.5)fly(pad,true,"返航");
         if(!arrived || p.location().distanceToSqr(pad.add(0,7,0))>9){
-            if(state==SERVICE)finish=now+DURATION;
+            if(state==SERVICE)paid=finish=now+DURATION;
             return;
         }
         if(state==INBOUND){
             p.stores.verify(p.shipId);
             if(!AirSupportOps.clearOfCrew(l,sortie))return;
-            repair=p.stores.damaged(VsPhysics.shipById(l,p.shipId));
-            if(provider!=null && !provider.begin(l,sortie.owner,base,p.shipId,order,p.stores.cost(),repair)){
+            boolean needsRepair=p.stores.damaged(VsPhysics.shipById(l,p.shipId));
+            var cost=p.stores.cost();
+            if(provider!=null && !provider.begin(l,sortie.owner,base,p.shipId,order,due(cost),needsRepair && !paidRepair())){
                 standby(p.location());
                 var player=l.getServer().getPlayerList().getPlayer(sortie.owner);
                 if(player!=null)player.displayClientMessage(net.minecraft.network.chat.Component.literal("补给点不可用或库存不足，武直原地待命"),true);
                 return;
             }
-            charged=p.stores.cost();
-            state=SERVICE;finish=now+DURATION;
+            repair=needsRepair || paidRepair();
+            charged=cost;
+            state=SERVICE;paid=finish=now+DURATION;
         }
         if(now<finish || !AirSupportOps.clearOfCrew(l,sortie))return;
+        p.stores.verify(p.shipId);
+        if(!due(p.stores.cost()).isEmpty() || !repair && p.stores.damaged(VsPhysics.shipById(l,p.shipId))){
+            standby(p.location());
+            return;
+        }
         if(repair){sortie.rebuildPark=park;sortie.rebuildAt=park?pad:origin;sortie.rebuildHold=hold;return;}
         p.stores.reload(p.shipId);
+        if(!p.stores.cost().isEmpty()){standby(p.location());return;}
+        paid=0;charged=java.util.Map.of();
         if(park){state=PARK;finish=0;}else resume(origin,hold);
     }
     void resume(Vec3 at,boolean held){
