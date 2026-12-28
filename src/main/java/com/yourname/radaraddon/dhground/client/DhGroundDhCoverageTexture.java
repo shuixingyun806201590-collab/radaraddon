@@ -20,6 +20,8 @@ final class DhGroundDhCoverageTexture {
     private static final DhGroundDhCoverageAtlas atlas = new DhGroundDhCoverageAtlas();
     private static int[] rectangles = new int[0];
     private static IntBuffer upload;
+    private static double anchorX = Double.NaN, anchorZ;
+    private static final double HOLD = 40.0;
     private static int texture, maxSize;
     private static int storageWidth, storageHeight;
     private static boolean allocated;
@@ -92,7 +94,7 @@ final class DhGroundDhCoverageTexture {
     static boolean bindPass(ShaderInstance shader, Vec3 camera, long frame, boolean paired, boolean water) {
         shader.safeGetUniform("FarDhCoverageLevels").set(-1);
         ClientLevel current = Minecraft.getInstance().level;
-        if (world != current) { invalidatePair(); atlas.invalidate(); world = current; }
+        if (world != current) { invalidatePair(); atlas.invalidate(); anchorX = Double.NaN; world = current; }
         boolean same = REUSE && paired && water && camera != null && pairedCamera == camera && frame == pairedFrame;
         invalidatePair();
         long near = DhGroundNearCoverage.coverageRevision(), dh = DhGroundDhCoverage.observationRevision();
@@ -157,6 +159,18 @@ final class DhGroundDhCoverageTexture {
         shader.safeGetUniform("FarDhCoverageCameraCell").set(cx, cz);
         shader.safeGetUniform("FarDhCoverageCameraFraction").set((float) (camera.x - cx * 16.0), (float) (camera.z - cz * 16.0));
         shader.safeGetUniform("FarDhCoverageLevels").set(atlas.levels());
+        // Drag the outer ownership circle with a 40-block deadband. Never move
+        // the lookup itself: chunk rectangles and depth remain frame-exact.
+        double dx = camera.x - anchorX, dz = camera.z - anchorZ;
+        double distance = Math.hypot(dx, dz);
+        if (!required || !Double.isFinite(distance) || distance > 256) {
+            anchorX = camera.x;
+            anchorZ = camera.z;
+        } else if (distance > HOLD) {
+            anchorX = camera.x - dx * HOLD / distance;
+            anchorZ = camera.z - dz * HOLD / distance;
+        }
+        shader.safeGetUniform("FarDhLag").set((float)(camera.x - anchorX), (float)(camera.z - anchorZ));
         shader.safeGetUniform("FarDhOwnershipRadius").set(required ? DhGroundDhRange.blocks() : 0f);
     }
 
@@ -175,7 +189,18 @@ final class DhGroundDhCoverageTexture {
         int count = atlas.width() * atlas.height() * 4;
         if (upload == null || upload.capacity() < count)
             upload = BufferUtils.createIntBuffer(DhGroundDhCoverageAtlas.capacity(count, DhGroundDhCoverageAtlas.MAX_TEXELS * 4));
-        upload.clear(); upload.put(atlas.pixels(), 0, count); upload.flip();
+        int stride = atlas.width() * 4, first = 0, end = count;
+        upload.clear();
+        if (reuse) {
+            int[] pixels = atlas.pixels();
+            while (first < end && upload.get(first) == pixels[first]) first++;
+            if (first == end) { allocated = true; return; }
+            while (end > first && upload.get(end - 1) == pixels[end - 1]) end--;
+            first -= first % stride;
+            end = ((end - 1) / stride + 1) * stride;
+        }
+        upload.position(first).put(atlas.pixels(), first, end - first);
+        upload.limit(end).position(first);
         int oldTexture = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         int oldPbo = GL11.glGetInteger(GL21.GL_PIXEL_UNPACK_BUFFER_BINDING);
         int rowLength = GL11.glGetInteger(GL11.GL_UNPACK_ROW_LENGTH), skipRows = GL11.glGetInteger(GL11.GL_UNPACK_SKIP_ROWS);
@@ -188,7 +213,7 @@ final class DhGroundDhCoverageTexture {
             if (texture == 0) throw new IllegalStateException("DH ownership texture allocation failed");
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, texture);
             if (reuse) {
-                GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, atlas.width(), atlas.height(),
+                GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, first / stride, atlas.width(), (end - first) / stride,
                         GL30.GL_RGBA_INTEGER, GL11.GL_INT, upload);
             } else {
                 GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
