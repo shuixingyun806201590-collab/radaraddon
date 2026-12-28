@@ -63,13 +63,28 @@ public final class AirSupportOps {
 
     @Nullable
     public static AirSupportSortie ownedBy(UUID owner) {
-        for (AirSupportSortie s : SORTIES.values()) if (s.owner.equals(owner) && s.state != AirSupportSortie.GONE) return s;
+        for (AirSupportSortie s : SORTIES.values())
+            if (s.logisticsUnit==null && s.owner.equals(owner) && s.state != AirSupportSortie.GONE) return s;
         return null;
+    }
+
+    /** Prefer the actual cabin, then a radio shuttle, then an available industrial lift. */
+    @Nullable
+    public static AirSupportSortie transport(ServerPlayer player) {
+        AirSupportSortie pick=null;
+        for(var s:SORTIES.values()){
+            if(!"ch53-lift".equals(s.blueprint) || !s.owner.equals(player.getUUID())
+                    || !s.dim.equals(player.serverLevel().dimension()) || s.state==AirSupportSortie.GONE)continue;
+            if(com.yourname.radaraddon.campaign.AirTaxi.aboard(player,s))return s;
+            if(s.state!=AirSupportSortie.LOITER && s.state!=AirSupportSortie.SPAWNING)continue;
+            if(pick==null || pick.logisticsUnit!=null && s.logisticsUnit==null)pick=s;
+        }
+        return pick;
     }
 
     public static int activeOnNet(net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dim, int iff) {
         int n = 0;
-        for (AirSupportSortie s : SORTIES.values()) if (s.iff == iff && s.dim.equals(dim) && s.state != AirSupportSortie.GONE) n++;
+        for (AirSupportSortie s : SORTIES.values()) if (s.logisticsUnit==null && s.iff == iff && s.dim.equals(dim) && s.state != AirSupportSortie.GONE) n++;
         return n;
     }
 
@@ -106,6 +121,7 @@ public final class AirSupportOps {
     }
 
     private static boolean occupied(ServerLevel l,long id){
+        if(l==null)return true;
         for (var p : l.players()) if (com.yourname.radaraddon.campaign.CampaignIntel.playerShip(p)==id) return true;
         return false;
     }
@@ -229,12 +245,12 @@ public final class AirSupportOps {
         if(!Double.isFinite(x) || !Double.isFinite(z) || Math.hypot(x-player.getX(),z-player.getZ())>8192
             || !player.serverLevel().getWorldBorder().isWithinBounds(BlockPos.containing(x,0,z)))return "§e目的地超出范围";
         if(!groups.isEmpty() && !groups.matches("F[0-9]{1,10}(,F[0-9]{1,10}){0,7}"))return "§e请重新选择步兵";
-        AirSupportSortie s=ownedBy(player.getUUID());
+        AirSupportSortie s=transport(player);
         boolean fresh=s==null;
         if(fresh){
             if(player.isPassenger())return "§e请先离开当前载具";
             String result=summon(player,radio,AirSupportCatalog.SHUTTLE,player.position());
-            s=ownedBy(player.getUUID());
+            s=transport(player);
             if(s==null)return result;
         }
         if(!"ch53-lift".equals(s.blueprint) || !s.dim.equals(player.serverLevel().dimension()))return "§e已有其他队友机在执行任务";
@@ -385,7 +401,7 @@ public final class AirSupportOps {
         AirSupportSortie s = player == null ? null : ownedBy(player.getUUID());
         if (s == null) return "§e你没有队友机";
         GaSupport support=SupportDrivers.supportOf(s.driver,s.shipId);
-        if(support!=null && support.passengers)return "§e机上有乘员，请先取消区域任务，待乘员下机后解散";
+        if(occupied(player.getServer().getLevel(s.dim),s.shipId) || support!=null && support.passengers)return "§e机上有乘员，请先取消区域任务，待乘员下机后解散";
         end(player.getServer(), s, "召唤者解散", 0);
         return "§a" + s.label() + " 已解散";
     }

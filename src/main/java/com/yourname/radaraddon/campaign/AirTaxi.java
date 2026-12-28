@@ -47,7 +47,9 @@ public final class AirTaxi {
         goal=new TacV(x,0,z);pad=null;search=started=now;notified=hover=moving=expanded=false;checking=-1;id++;
     }
     public static boolean aboard(ServerPlayer player){
-        var s=AirSupportOps.ownedBy(player.getUUID());
+        return aboard(player,AirSupportOps.transport(player));
+    }
+    public static boolean aboard(ServerPlayer player,AirSupportSortie s){
         if(s==null || !"ch53-lift".equals(s.blueprint) || !s.dim.equals(player.serverLevel().dimension()))return false;
         HeliPilot pilot=HeliDriver.pilot(s.shipId);
         if(pilot==null || pilot.taxi==null || pilot.taxi.cabin.origin==null)return false;
@@ -58,7 +60,7 @@ public final class AirTaxi {
         if(op==0)return land(player,player.getX(),player.getZ(),"");
         if(op==1)return land(player,x,z,"");
         if(op!=4)return "§e请从侧舱门自由上下机";
-        AirSupportSortie s=AirSupportOps.ownedBy(player.getUUID());
+        AirSupportSortie s=AirSupportOps.transport(player);
         if(s==null || !"ch53-lift".equals(s.blueprint) || !s.dim.equals(player.serverLevel().dimension()))return "§e未找到运输机";
         HeliPilot p=HeliDriver.pilot(s.shipId);
         if(p==null)return "§e运输机暂不可用";
@@ -69,7 +71,7 @@ public final class AirTaxi {
     }
     public static String land(ServerPlayer player,double x,double z,String groups){
         // Compatibility for the wheel and the existing point-and-summon packet.
-        return dispatch(player,AirSupportOps.ownedBy(player.getUUID()),"unload",x,z,
+        return dispatch(player,AirSupportOps.transport(player),"unload",x,z,
             groups.isEmpty()?Set.of():new LinkedHashSet<>(Arrays.asList(groups.split(","))),false);
     }
     static String dispatch(ServerPlayer player,AirSupportSortie s,String op,double x,double z,Set<String> groups,boolean append){
