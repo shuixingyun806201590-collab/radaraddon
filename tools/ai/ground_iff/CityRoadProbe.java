@@ -129,13 +129,20 @@ public final class CityRoadProbe {
             if(elapsed<100)return;
             id=row.id;
             check(!row.active() && row.z>-62 && row.edge==42,"virtual 920m, along built road");
-            p.teleportTo(l,-61,y+21,0,-90,21);
+            p.teleportTo(l,row.x-700,y+21,row.z,-90,21);
             next();return;
         }
         if(stage==2) {
+            if(t%100==0)say("batch="+row.turn+" cooldown="+(row.retry-l.getGameTime())
+                    +" alive="+row.soldiers(0)+"+"+row.soldiers(1)+" forming="+(row.formUntil-l.getGameTime()));
+            if(round==0 && (row.active() || elapsed>=40)){
+                check(row.active() && Math.hypot(p.getX()-row.x,p.getZ()-row.z)==700,"enter at 700m");
+                round++;
+                p.teleportTo(l,-61,y+21,0,-90,21);
+            }
             if(count+cars>lastBodies){
                 say("deployed "+cars+" + "+count+" dt="+(t-lastBatch));
-                check(t-lastBatch>=8 && count+cars-lastBodies<=5,"staggered");
+                check(t-lastBatch>=20 && count+cars-lastBodies<=5,"staggered");
                 lastBatch=t;lastBodies=count+cars;
             }
             if(cars<2 || count<10)return;
@@ -159,11 +166,16 @@ public final class CityRoadProbe {
             next();return;
         }
         if(stage==4){
-            if(row.active() || elapsed<50)return;
+            if(row.active() || elapsed<50 || l.getGameTime()/10%2!=0)return;
             check(row.parked[0]==null && row.parked[1]!=null && row.parked[1].service.loss()>=.20,"parked damaged survivor");
             check(row.soldiers(0)==4 && row.soldiers(1)==5,"preserve combat losses");
-            var copy=CampaignSavedData.load(((net.minecraft.world.level.saveddata.SavedData)data).save(new net.minecraft.nbt.CompoundTag())).patrols.rows[0];
+            var saved=((net.minecraft.world.level.saveddata.SavedData)data).save(new net.minecraft.nbt.CompoundTag());
+            data=CampaignSavedData.load(saved);
+            var copy=data.patrols.rows[0];
             check(copy.id.equals(id) && copy.parked[0]==null && copy.soldiers(0)==4,"save residual force");
+            check(copy.x==row.x && copy.z==row.z && copy.dir==row.dir && copy.next==row.next
+                    && Arrays.equals(copy.route,row.route),"restore route and direction");
+            checkResupply(l,saved);
             p.teleportTo(l,-62,y+21,0,-90,21);
             next();return;
         }
@@ -179,5 +191,26 @@ public final class CityRoadProbe {
             check(FriendlyArmor.campaignToken(l,row.tanks[0].id)!=null,"friendly patrol still bound after 5 ticks");
             finish();
         }
+    }
+    // A separate saved roster, beyond exit distance, never creates physical bodies.
+    static void checkResupply(ServerLevel level,net.minecraft.nbt.CompoundTag saved){
+        var sim=CampaignSavedData.load(saved);
+        sim.enabled=true;
+        var squad=sim.patrols.rows[0];
+        Arrays.fill(squad.parked,null);
+        squad.roster.missing=(1L<<squad.strength())-1;
+        sim.patrols.tick(level,sim);
+        check(squad.state==CityPatrolState.WIPED && squad.supply>sim.clock,"wiped waits for city supply");
+        var reload=CampaignSavedData.load(((net.minecraft.world.level.saveddata.SavedData)sim).save(new net.minecraft.nbt.CompoundTag()));
+        reload.enabled=true;
+        reload.clock=squad.supply-1;
+        reload.patrols.tick(level,reload);
+        var before=reload.patrols.rows[0];
+        check(before.id.equals(id) && before.supply==squad.supply && before.wiped(),"wiped cooldown survives reload");
+        reload.clock++;
+        reload.patrols.tick(level,reload);
+        var after=reload.patrols.rows[0];
+        check(!after.active() && !after.id.equals(id) && after.parked[0]!=null && after.parked[1]!=null
+                && after.soldiers(0)+after.soldiers(1)==10,"replenish virtually at cooldown");
     }
 }

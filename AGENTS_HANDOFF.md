@@ -8,7 +8,7 @@
 
 - **dispatch · [后方日报像素图版](docs/ai/tasks/2026-12-27-rear-daily.md)**　Codex，C:/Users/3k9s/CodexBuilds/nuke1226，integrate-dispatch-20261227 基于 953bcb618b8c。仅 Dispatch 图片、排版、归档图号、印刷脚本与回归。无协议变更，待实测后交统一合线。
 
-- **groundiff1227 · [地面敌我识别](docs/ai/tasks/2026-12-27-ground-iff.md)**　Codex，D:/CodexBuilds/groundiff1227，海猴 integrate-ground-iff-1227@dd6f4d82d011。负责 IFV/Guard 索敌、战壕机动、驾驶提速、殉爆回收、城市公路巡逻与验证，保留支援租约与归池保护。首轮 953bcb618b8c 实机验双方开火、回池与巡逻生成。负责本轮合日报、性能110 与 T6，等导演释放后构建复验。
+- **groundiff1227 · [地面敌我识别](docs/ai/tasks/2026-12-27-ground-iff.md)**　Codex，D:/CodexBuilds/groundiff1227，海猴 integrate-ground-iff-1227。地面 IFF、战壕机动、殉爆、城市巡逻，合日报、性能110、T6。987fb6c5ef49 复查 700 m 进入与错峰，第二班未到，追加集结及路肩修正后复验。1228 新项目另轮。
 
 - **guard-50 · [性能111](docs/ai/tasks/2026-12-28-perf111.md)**　integrate-perf109-20261227 接 987fb6c5ef49，续查近景履带和颜色提交、FramePulse。仅自有客户端代码与测试。
 - **guard-50 · [性能110](docs/ai/tasks/2026-12-27-perf110.md)**　8e9ca3da17b6 随 fae87310d7f9 复测，详见三车与运动记录。近景最慢帧及分配仍有差距。交 ground-iff 统包。

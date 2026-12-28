@@ -30,7 +30,7 @@ final class CityRoadPatrol {
     String model(int slot) { return bionic && slot==0 ? "s50" : "n54"; }
     int[] route = new int[0];
     int edge = -1, next = 1, dir = 1, turn, attempts;
-    long signature, supply, lastCombat = -1000, retry, nextOrder;
+    long signature, supply, lastCombat = -1000, retry, nextOrder, formUntil;
     double x, z;
 
     CityRoadPatrol(int town, long seed, UUID id, boolean home, int x, int z) {

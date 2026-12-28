@@ -93,14 +93,19 @@ final class CityPatrolPads {
         for (int j=0; squad*5+j<p.end(squad); j++) {
             int i = squad*5+j;
             if (p.roster.replacement(i) || p.troops.at(i)!=null) continue;
-            var point = p.pos().add(right.scale((squad==0?1:-1)*((p.bionic?13:5)+(p.turn%3)))).add(axis.scale(2*j-4));
-            var ground = surface(l,point);
-            if (ground==null) continue;
-            var start = ground.above();
-            var box = new AABB(start).expandTowards(0,1,0);
-            if (!l.noCollision(box) || VsPhysics.loadedShipsIn(l,box,new long[1],0)!=0
-                    || !l.getEntitiesOfClass(LivingEntity.class,box).isEmpty()) continue;
-            spawned |= p.troops.spawn(l,i,start,start,(float)Math.toDegrees(Math.atan2(-axis.x,axis.z)),java.util.List.of());
+            // If a moving hull or a tree covers the shoulder, keep the same flank and try aft.
+            for (int pad=0;pad<3;pad++) {
+                int side=(p.bionic?13:6)+p.turn%3+(pad==1?3:0);
+                var point = p.pos().add(right.scale(squad==0?side:-side)).add(axis.scale(2*j-4-pad*5));
+                var ground = surface(l,point);
+                if (ground==null) continue;
+                var start = ground.above();
+                var box = new AABB(start).expandTowards(0,1,0);
+                if (!l.noCollision(box) || VsPhysics.loadedShipsIn(l,box,new long[1],0)!=0
+                        || !l.getEntitiesOfClass(LivingEntity.class,box).isEmpty()) continue;
+                spawned |= p.troops.spawn(l,i,start,start,(float)Math.toDegrees(Math.atan2(-axis.x,axis.z)),java.util.List.of());
+                break;
+            }
         }
         return spawned;
     }
