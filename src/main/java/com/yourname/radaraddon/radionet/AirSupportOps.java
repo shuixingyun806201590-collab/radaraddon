@@ -76,6 +76,80 @@ public final class AirSupportOps {
     // ------------------------------------------------------------------ entry points
 
     /** 电台入口：玩家在本网电台/机载火控 10 格内，在 {@code point} 召唤第 {@code blueprint} 种队友机（付费）。 */
+    private static AirSupportSortie unit(ServerLevel l, UUID owner, UUID unit) {
+        if (unit != null) for (AirSupportSortie s : SORTIES.values())
+            if (unit.equals(s.logisticsUnit) && s.dim.equals(l.dimension()) && s.owner.equals(owner)) return s;
+        return null;
+    }
+
+    public static long hull(ServerLevel l, UUID owner, UUID unit) {
+        var s = unit(l, owner, unit);
+        return s == null ? 0 : s.shipId;
+    }
+
+    public static boolean airborne(ServerLevel l, UUID owner, UUID unit) {
+        var s = unit(l, owner, unit);
+        return s != null && s.state == AirSupportSortie.LOITER;
+    }
+
+    public static boolean clearOfCrew(ServerLevel l, AirSupportSortie s) {
+        if (s == null || s.state != AirSupportSortie.LOITER || !AirSupportHulls.contains(s.shipId)
+                || !s.dim.equals(l.dimension()) || VsPhysics.shipById(l,s.shipId)==null) return false;
+        GaSupport g = SupportDrivers.supportOf(s.driver, s.shipId);
+        if (g == null || g.passengers) return false;
+        for (var p : l.players()) if (com.yourname.radaraddon.campaign.CampaignIntel.playerShip(p)==s.shipId) return false;
+        return true;
+    }
+
+    public static boolean park(ServerLevel l, UUID owner, UUID unit, Vec3 pad) {
+        var s = unit(l, owner, unit);
+        if (pad == null || !clearOfCrew(l, s)) return false;
+        Vec3 at = VsPhysics.worldPos(VsPhysics.shipById(l,s.shipId));
+        if (at == null || !(at.distanceToSqr(pad) <= 24*24)) return false;
+        end(l.getServer(),s,"驻留入库",0);
+        return true;
+    }
+
+    /** The logistics roster owns the unit identity. A retry never spawns a second aircraft. */
+    public static long launch(ServerLevel l, UUID owner, UUID unit, String model, Vec3 pad, Vec3 target, int iff) {
+        if (unit == null || owner == null || iff <= 0 || model == null || pad == null || target == null
+                || !Double.isFinite(pad.lengthSqr()+target.lengthSqr()) || !VsPhysics.isLiveLevel(l)) return 0;
+        var existing = unit(l, owner, unit);
+        if (existing != null) return existing.id;
+        var p = l.getServer().getPlayerList().getPlayer(owner);
+        if (p == null || p.serverLevel()!=l || SORTIES.size()>=128) return 0;
+        String name = switch (model) {
+            case "attack" -> "jh17";
+            case "fighter" -> "noxes-FOX2";
+            case "ch53" -> "ch53-lift";
+            case "rseji", "rseji-aa", "rseji-AGM", "rseji-tv", "rseji-rk" -> model;
+            default -> null;
+        };
+        if (name == null) return 0;
+        int driver = model.equals("attack") ? GaSupport.GA : model.equals("fighter") ? GaSupport.TAC : GaSupport.HELI;
+        Vec3 at = pad.add(0,driver==GaSupport.HELI?9:120,0);
+        if (!AirSupportSpawn.clear(l,at)) return 0;
+        String team = TaovFactionBridge.teamKey(p);
+        if (team == null || team.isBlank()) team = owner.toString();
+        long[] out = new long[1];
+        String key = "default:" + (name.equals("rseji-tv") ? "rseji" : name);
+        if (AirSupportSpawn.spawn(l,key,at,team,out)!=null) return 0;
+        var ledger = ledger(l.getServer());
+        long id = ledger==null ? nextLocal++ : ledger.take(owner,0);
+        long now = l.getGameTime();
+        var s = new AirSupportSortie(id, driver, owner, p.getGameProfile().getName(), l.dimension(), iff,
+                name, key, team, target, 0, now, now+72000);
+        s.shipId = out[0];
+        s.exit = pad;
+        s.logisticsUnit = unit;
+        SORTIES.put(id,s);
+        SupportDrivers.reserve(driver,s.shipId);
+        AirSupportHulls.add(s.shipId);
+        IffRegistry.setTransient(l,s.shipId,iff);
+        mark(s,0,now);
+        return id;
+    }
+
     public static String summon(ServerPlayer player, BlockPos radio, int blueprint, Vec3 point) {
         if (player == null) return "§c召唤失败";
         if (radio == null || BlockPos.ZERO.equals(radio)) {
@@ -155,6 +229,7 @@ public final class AirSupportOps {
         AirSupportSortie s = new AirSupportSortie(id, driver, player.getUUID(), player.getGameProfile().getName(), l.dimension(), iff, name, key,
                 team, point, cost, now, now + fuel);
         s.shipId = out[0];
+        s.exit = player.position();
         SORTIES.put(id, s);
         SupportDrivers.reserve(driver, s.shipId);
         AirSupportHulls.add(s.shipId);
@@ -371,6 +446,7 @@ public final class AirSupportOps {
                 Vec3 ep = enemy == null ? null : VsPhysics.worldPos(enemy);
                 if (ep != null && SupportDrivers.strike(l, s.driver, s.shipId, ep) == null) s.lastCaller = s.owner;
             }
+            if (s.gunship() && !s.selftest) continue;
             if (s.state == AirSupportSortie.LOITER && now >= s.untilTick &&
                 !com.yourname.radaraddon.campaign.AirTaxi.extending(s) && (!g.passengers || now>=s.untilTick+800)) {
                 g.rtb(pos, now);
