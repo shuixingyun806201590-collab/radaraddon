@@ -77,7 +77,8 @@ public final class SupportDrivers {
         if(driver==GaSupport.HELI){
             var p=HeliDriver.pilot(sid);
             if(p==null || p.transport())return java.util.Map.of();
-            p.stores.verify(sid);
+            if(p.stores.yard!=null && com.yourname.radaraddon.vs2.VsPhysics.shipById(p.stores.yard,sid)!=null)
+                p.stores.verify(sid);
             out.putAll(p.mission.due(p.stores.cost()));
         }else if(driver==GaSupport.TAC){
             var p=TacDriver.pilot(sid);

@@ -105,6 +105,24 @@ public class AuditChecks {
             assert (recovered.state==AirSupportSortie.SPAWNING)==(mode==0);
         }
         System.out.println("PASS ammunition, repair, paid tick and identity survive restart sweep");
+        gun.state=1;gun.proof=UUID.randomUUID();gun.proofPos=101;gun.crewAtSave=true;
+        gun.reviewCost=new AirSupportDebt(Map.of("rocket",9),true,4200);
+        var book=new AirSupportLedger();
+        for(int retry=0;retry<4;retry++){
+            book.reviews.put(gun.logisticsUnit,AirSupportDebt.review(gun));
+            book=AirSupportLedger.load(book.save(new CompoundTag()));book.restartSweep();
+            var review=AirSupportDebt.review(p.level,book.reviews.get(gun.logisticsUnit));
+            assert book.reviews.size()==1 && book.handoffs.isEmpty();
+            assert review.crewAtSave && review.proof.equals(gun.proof) && review.proofPos==101;
+            assert review.suspending && review.recovering && !review.purged && review.debt==null;
+            assert review.reviewCost.equals(gun.reviewCost) && review.owner.equals(gun.owner);
+            assert review.shipId==gun.shipId && review.id==gun.id && review.logisticsUnit.equals(gun.logisticsUnit);
+            gun=review;
+        }
+        book.handoffs.put(gun.logisticsUnit,gun.reviewCost.save(gun));
+        book=AirSupportLedger.load(book.save(new CompoundTag()));book.restartSweep();
+        assert book.reviews.isEmpty() && book.handoffs.size()==1;
+        System.out.println("PASS unremoved occupancy, four reloads, duplicate suppression, receipt precedence");
         var h=new Pilot();
         for(int i=1;i<=4;i++){h.state=i;volley(h,1,false,false);}
         h.state=0;h.hold=true;volley(h,1,false,false);

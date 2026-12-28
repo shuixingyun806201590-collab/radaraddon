@@ -48,7 +48,8 @@ public final class TacDriver {
 			if (!world.equals(WORLD.get(sid))) continue;
 			Object ship = VsPhysics.shipById(l, sid);
 			if (ship == null || !VS2ReflectionHelper.isShipInDimension(ship, l)) {
-				row.getValue().release(l, null, "船不在");
+				if(SUPPORT.contains(sid))com.yourname.radaraddon.radionet.AirSupportOps.losingPilot(l,sid);
+                row.getValue().release(l, null, "船不在");
 				TacRoster.activate(sid, false);
 				WORLD.remove(sid);
 				it.remove();

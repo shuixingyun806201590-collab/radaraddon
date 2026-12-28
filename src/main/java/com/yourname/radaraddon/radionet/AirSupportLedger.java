@@ -25,6 +25,8 @@ public final class AirSupportLedger extends SavedData {
     public final Map<UUID, Integer> pending = new HashMap<>();
     // Only acknowledged physical removals can be retried as stock. No ship is created from this record.
     final Map<UUID,CompoundTag> handoffs=new LinkedHashMap<>();
+    // A review is never a receipt for an already removed hull.
+    final Map<UUID,CompoundTag> reviews=new LinkedHashMap<>();
     public long nextId = 1;
 
     public static AirSupportLedger get(ServerLevel overworld) {
@@ -49,6 +51,11 @@ public final class AirSupportLedger extends SavedData {
             var t=(CompoundTag)raw;
             if(t.hasUUID("unit") && t.hasUUID("owner") && t.getLong("ship")>0 && t.getLong("sortie")>0)
                 d.handoffs.put(t.getUUID("unit"),t.copy());
+        }
+        for(var raw:tag.getList("airReviews",Tag.TAG_COMPOUND)){
+            var t=(CompoundTag)raw;
+            if(t.hasUUID("unit") && t.hasUUID("owner") && t.getLong("ship")>0 && t.getLong("sortie")>0
+                    && !d.handoffs.containsKey(t.getUUID("unit")))d.reviews.put(t.getUUID("unit"),t.copy());
         }
         return d;
     }
@@ -79,6 +86,9 @@ public final class AirSupportLedger extends SavedData {
         var debts=new ListTag();
         for(var debt:handoffs.values())debts.add(debt.copy());
         tag.put("airDebts",debts);
+        var waiting=new ListTag();
+        for(var review:reviews.values())waiting.add(review.copy());
+        tag.put("airReviews",waiting);
         return tag;
     }
 
