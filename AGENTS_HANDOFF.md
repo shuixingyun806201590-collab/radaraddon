@@ -4,7 +4,7 @@
 
 ## 活跃任务
 
-- **rivers · [v6 远景壳](docs/ai/tasks/2026-12-28-far-shell.md)**　海猴 feature-v6-shell-1228 基于 987fb6c5ef49。负责 §5.3、§5.4 的作战载具损伤、目标和通用壳，独立 farshell 与 far_shell 通道。后勤另负责 §5.2，不部署。
+- **rivers · [v6 远景壳](docs/ai/tasks/2026-12-28-far-shell.md)**　海猴 feature-v6-shell-1228，e4c7ebc02b88、a3613173635e、5f6300ac3032 已合 c4aab271e665。06D822B4 仅测试，shellv606 与 shelllow08 验过战损、交接与范围。平视雾过厚、原生近景部分偏暗和实弹山体场景仍待后续，guard-50 统一部署。
 
 - **limb1227 · T6**　海猴 integrate-bionic-t6-1227，C:/Users/3k9s/CodexBuilds/limb1227，基于 953bcb618。限仿生军团、徽章、巡逻编制与 S50 联动，已合 dd6f4d82d011、3c2e705ad917 和性能 110 第二轮，交 groundiff 本轮统包。见 [T6](docs/ai/tasks/2026-12-27-bionic-t6.md)。
 
