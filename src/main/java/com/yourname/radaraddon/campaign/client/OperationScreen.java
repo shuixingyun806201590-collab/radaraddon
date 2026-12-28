@@ -35,8 +35,14 @@ public final class OperationScreen extends Screen {
     private boolean centered,pan,curve;
     private long confirm;
     private com.yourname.radaraddon.client.worldmap.RegionMapMenu region;
-    public OperationScreen(Screen parent,BlockPos hall){
+    private final SupplyLayer supply;
+    public OperationScreen(Screen parent,BlockPos hall) { this(parent,hall,null); }
+    public void updateSupply(BlockPos pos,CompoundTag tag) {
+        if(pos.equals(hall)) supply.update(tag);
+    }
+    public OperationScreen(Screen parent,BlockPos hall,java.util.function.Consumer<String> receiver){
         super(Component.literal("战略计划"));this.parent=parent;this.hall=hall;
+        this.supply=new SupplyLayer(receiver);
     }
     @Override protected void init(){
         side=width<470?109:148;
@@ -44,12 +50,13 @@ public final class OperationScreen extends Screen {
         map=new OperationView(camera,6,30,rail-12,bar-36);
         text=addRenderableWidget(new EditBox(font,12,bar-30,Math.min(map.w-12,210),16,Component.literal("地图文字")));
         text.setMaxLength(48);text.setVisible(false);anchor=null;stroke=null;
-        WorldMapEngine.INSTANCE.mapOpen=true;poll();heli.poll();
+        WorldMapEngine.INSTANCE.mapOpen=true;poll();supply.poll(hall);
+        if(!supply.picking())heli.poll();
     }
     @Override public void tick(){
         if(region!=null)region.tick();
-        if(++counter%20==0)poll();
-        if(counter%10==0)heli.poll();
+        if(++counter%20==0){poll();supply.poll(hall);}
+        if(counter%10==0 && !supply.picking())heli.poll();
         if(anchor!=null)text.tick();
         if(!centered&&!atlas.getList("regions",11).isEmpty()){fit();centered=true;selected=target();}
         if(selected>=0&&city(selected)==null)selected=-1;
@@ -192,8 +199,9 @@ public final class OperationScreen extends Screen {
         g.drawString(font,"战略计划",15,10,PAPER,false);
         boolean industry=com.yourname.radaraddon.industry.Industry.ENABLED;
         if(industry) button(g,72,5,47,19,"资源",false,mx>=72&&mx<119&&my<25);
-        if(width>(industry?505:435))g.drawString(font,"OPERATIONS   /   "+(target()<0?"STANDBY":"PLANNING"),industry?127:76,11,MUTED,false);
-        if(target()>=0)g.drawString(font,"◆ "+(city(target())==null?"":cityLabel(city(target()))),width-150,10,C_AMBER,false);
+        button(g,width-106,5,55,19,"补给 L",supply.enabled(),mx>=width-106&&mx<width-51&&my<25);
+        if(width>(industry?565:495))g.drawString(font,"OPERATIONS   /   "+(target()<0?"STANDBY":"PLANNING"),industry?127:76,11,MUTED,false);
+        if(target()>=0 && width>340)g.drawString(font,font.plainSubstrByWidth("◆ "+(city(target())==null?"":cityLabel(city(target()))),98),width-210,10,C_AMBER,false);
         button(g,width-47,5,41,19,"返回",false,mx>=width-47&&my<25);
         g.enableScissor(map.x,map.y,map.x+map.w,map.y+map.h);
         try{
@@ -213,6 +221,7 @@ public final class OperationScreen extends Screen {
             if(layers[3])map.marks(g);
             AirOverlay.paint(g,map::sx,map::sy);
             map.situation(g);
+            supply.draw(g,map,mx,my);
             CompoundTag focus=city(selected);
             if(layers[0] && focus!=null && "登陆战".equals(focus.getString("mode")) && focus.contains("shoreX") && camera.pxPerBlock*focus.getInt("radius")>=32){
                 int ax=map.sx(focus.getInt("shoreX")),az=map.sy(focus.getInt("shoreZ"));
@@ -224,12 +233,13 @@ public final class OperationScreen extends Screen {
             if(stroke!=null)map.mark(g,KINDS[tool],stroke,"",C_ACCENT);
             if(anchor!=null)map.mark(g,LABEL,anchor,text.getValue()+"_",C_ACCENT);
             g.flush();
-            if(atlas.getList("cities",10).isEmpty())g.drawCenteredString(font,version==0?"同步战区中…":"暂无已选址的城市",rail/2,height/2,PAPER);
+            if(!supply.picking() && atlas.getList("cities",10).isEmpty())g.drawCenteredString(font,version==0?"同步战区中…":"暂无已选址的城市",rail/2,height/2,PAPER);
             String note=System.currentTimeMillis()<until?notice:anchor!=null?"回车提交文字，Esc 取消":
                 tool==2?"拖动绘制直箭头，按住 Shift 绘制曲线":tool==6?"右键图章切换  ·  "+STAMPS[stamp]:tool==0?"Shift + 右键 区域指挥  /  滚轮缩放  /  拖动平移":"右键拖动平移";
             if(executing()&&plan.getBoolean("landing")&&tool==0&&System.currentTimeMillis()>=until)
                 note=(plan.contains("shoreX")?"上岸参考 "+plan.getInt("shoreX")+", "+plan.getInt("shoreZ")+"  ·  ":"")+"下船后 /campaign squad land";
             if(tool==0 && heli.visible() && System.currentTimeMillis()>=until && !executing())note=heli.hint();
+            if(supply.picking() && System.currentTimeMillis()>=until) note="点选基地  /  拖动平移  /  滚轮缩放";
             g.drawString(font,font.plainSubstrByWidth(note,map.w-10),12,36,0xffe9e7ce,true);
             int edge=map.x+map.w-12;
             g.drawCenteredString(font,"N",edge-2,38,PAPER);
@@ -245,9 +255,10 @@ public final class OperationScreen extends Screen {
             String units=span>=1000?(int)(span/1000)+" km":(int)span+" m";
             g.drawString(font,units,edge-font.width(units),bar-27,PAPER,true);
             if(inside(mx,my)&&anchor==null)g.drawString(font,"X "+map.wx(mx)+"   Z "+map.wz(my),12,bar-19,MUTED,true);
-            if(tool==0)heli.draw(g,map,mx,my);
+            if(tool==0 && !supply.picking())heli.draw(g,map,mx,my);
         }finally{g.disableScissor();}
         RadioCopChrome.drawMapFrame(g,map.x,map.y,map.w,map.h);
+        if(supply.picking()){supply.list(g,rail,width,bar,mx,my);return;}
         panel(g,mx,my);
         for(int i=0;i<TOOLS.length;i++){
             int a=i*width/10,b=(i+1)*width/10;
@@ -310,6 +321,14 @@ public final class OperationScreen extends Screen {
         }else if(available)send(TAKE,0,new int[0],"");
     }
     @Override public boolean mouseClicked(double x,double y,int b){
+        if(supply.picking()) {
+            if(y<26 && x>=width-47 || b==0 && supply.choose(map,rail,bar,x,y)) onClose();
+            else pan=inside(x,y);
+            return true;
+        }
+        if(region==null && anchor==null && y<26 && x>=width-106 && x<width-51) {
+            supply.toggle(hall);return true;
+        }
         if(region!=null){region.click(x,y,b);if(region.closed)region=null;return true;}
         if(anchor!=null){if(b==1)finish(false);else super.mouseClicked(x,y,b);return true;}
         if(com.yourname.radaraddon.industry.Industry.ENABLED && y<26&&x>=72&&x<119) {minecraft.setScreen(new MineralScreen(this));return true;}
@@ -403,6 +422,7 @@ public final class OperationScreen extends Screen {
         return super.mouseReleased(x,y,b);
     }
     @Override public boolean mouseScrolled(double x,double y,double delta){
+        if(supply.picking() && x>=rail) {supply.scroll(delta,bar);return true;}
         if(region!=null)return true;
         if(!inside(x,y))return false;
         double a=camera.camX+(x-map.x-map.w*.5)/camera.pxPerBlock,b=camera.camZ+(y-map.y-map.h*.5)/camera.pxPerBlock;
@@ -415,9 +435,10 @@ public final class OperationScreen extends Screen {
         text.setFocused(false);text.setVisible(false);setFocused(null);anchor=null;
     }
     @Override public boolean keyPressed(int key,int scan,int mods){
+        if(key==76 && region==null && anchor==null) {supply.toggle(hall);return true;}
         if(region!=null){if(key==256)region=null;return true;}
         if(anchor!=null&&(key==257||key==335||key==256)){finish(key!=256);return true;}
-        if(tool==0 && anchor==null && heli.key(key))return true;
+        if(!supply.picking() && tool==0 && anchor==null && heli.key(key))return true;
         return super.keyPressed(key,scan,mods);
     }
 }

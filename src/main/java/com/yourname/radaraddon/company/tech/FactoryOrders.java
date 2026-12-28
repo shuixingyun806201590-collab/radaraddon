@@ -1,0 +1,224 @@
+package com.yourname.radaraddon.company.tech;
+
+import com.yourname.radaraddon.company.tech.WorldTechSavedData.LineState;
+import com.yourname.radaraddon.factory.FactoryLink;
+import com.yourname.radaraddon.factory.FactorySupply;
+import com.yourname.radaraddon.industry.ParkData;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraftforge.registries.ForgeRegistries;
+import java.util.*;
+
+/** Single writer on the server thread. An accepted order freezes the product, amount and receiver. */
+public final class FactoryOrders {
+    private FactoryOrders() {}
+
+    static int slot(List<LineState> lines,boolean unit,int capacity) {
+        int from=unit?TechCatalog.FAB_LINES:0;
+        int end=unit?TechCatalog.MAX_LINES:Math.min(capacity,TechCatalog.FAB_LINES);
+        for(int i=from;i<Math.min(lines.size(),end);i++) {
+            LineState line=lines.get(i);
+            if(!line.busy && line.outputReady<=0) return i;
+        }
+        return -1;
+    }
+
+    public static String start(ServerPlayer p,String id,int qty,String destination,boolean automatic) {
+        if(p.isSpectator() || qty<1 || qty>TechCatalog.MAX_FACTORY_BATCH) return "§e批量应为 1 至 16";
+        var data=WorldTechSavedData.get(p.server);
+        var r=TechCatalog.recipe(data,id);
+        if(!WorldTechOps.recipeAvailable(data,r)) return "§e配方不存在或前置科技尚未完成";
+        boolean unit=HeavyRecipes.isUnit(id);
+        String base=unit || HeavyRecipes.category(r)==0?destination:"";
+        String product=unit?HeavyRecipes.unitKey(id):r.id();
+        var lines=data.linesOf(p.getUUID());
+        int slot=slot(lines,unit,ParkData.lines(p.serverLevel(),p.getUUID()));
+        if(slot<0) return unit?"§e整备线已占满":"§e制造线已占满，请先取货或扩建";
+        if(unit && (product.isEmpty() || base.isEmpty())) return "§e先从地图选择后方基地";
+        int amount=r.outputCount()*qty;
+        if(!base.isEmpty()) {
+            var b=FactoryLink.backend();
+            if(b==null) return "§e基地后勤未连接";
+            String why=b.validate(p,base,product,amount);
+            if(!why.isEmpty()) return "§e"+why;
+        }
+        CompoundTag job=new CompoundTag();
+        job.putString("label",r.name());
+        job.putString("out",r.outputId());
+        job.putInt("amount",amount);
+        job.putInt("duration",r.seconds()*20*qty);
+        if(!base.isEmpty()) {
+            job.putString("base",base);
+            job.putString("product",product);
+            job.putUUID("ticket",UUID.randomUUID());
+        } else if(automatic) {
+            var port=FactorySupply.binding(p);
+            if(port.isEmpty()) return "§e请绑定默认出货口或关闭自动吐货";
+            job.put("port",port.copy());
+        }
+        if(!FactorySupply.take(p,r,qty)) return "§e原料不足或仓库状态已变，未开工";
+        LineState line=lines.get(slot);
+        line.recipeId=id;
+        line.batchQty=qty;
+        line.order=job;
+        line.ticksLeft=job.getInt("duration");
+        line.busy=true;
+        data.setDirty();
+        return "§a已排产  "+r.name()+" ×"+amount+"  /  "+line.ticksLeft/20+" 秒";
+    }
+
+    static boolean advance(LineState line) {
+        if(!line.busy) return false;
+        line.ticksLeft=Math.max(0,line.ticksLeft-20);
+        if(line.ticksLeft>0) return false;
+        line.busy=false;
+        line.outputReady=Math.max(1,line.batchQty);
+        return true;
+    }
+
+    static boolean tick(MinecraftServer server,WorldTechSavedData data) {
+        boolean changed=false;
+        for(var e:data.lines.entrySet()) for(LineState line:e.getValue()) {
+            if(!line.busy) continue;
+            changed=true;
+            if(!advance(line)) continue;
+            if(line.order.contains("base")) credit(server,e.getKey(),line);
+            else if(line.order.contains("port")) deliver(server,e.getKey(),line,null);
+        }
+        return changed;
+    }
+
+    private static String credit(MinecraftServer server,UUID owner,LineState line) {
+        var b=FactoryLink.backend();
+        var job=line.order;
+        if(b==null || !job.hasUUID("ticket")) return "基地后勤未连接";
+        String why=b.credit(server,owner,job.getString("base"),job.getString("product"),
+                job.getInt("amount"),job.getUUID("ticket"));
+        if(why.isEmpty()) reset(line);
+        else job.putString("hold",why);
+        return why;
+    }
+
+    private static void reset(LineState line) {
+        line.outputReady=line.batchQty=line.ticksLeft=0;
+        line.busy=false;
+        line.recipeId="";
+        line.order=new CompoundTag();
+    }
+
+    // Old saves stored finished batches only. Resolve once before any partial insertion.
+    static void migrate(WorldTechSavedData data,LineState line) {
+        if(!line.order.isEmpty()) return;
+        String retired=TechCatalogSeed.retiredOrderOutput(line.recipeId);
+        var r=TechCatalog.recipe(data,line.recipeId);
+        boolean legacy=r==null && retired!=null && !retired.isBlank();
+        String id=legacy?retired:r==null?"":r.outputId();
+        int per=legacy?TechCatalogSeed.retiredOrderCount(line.recipeId):r==null?1:r.outputCount();
+        line.order.putString("out",id);
+        line.order.putInt("amount",Math.max(1,per)*line.outputReady);
+    }
+
+    // Null recipient means delivery to the original terminal. Never spill or discard the remainder.
+    private static int deliver(MinecraftServer server,UUID owner,LineState line,ServerPlayer recipient) {
+        var job=line.order;
+        var id=ResourceLocation.tryParse(job.getString("out"));
+        var item=id==null?null:ForgeRegistries.ITEMS.getValue(id);
+        if(item==null || item==Items.AIR) return -1;
+        int initial=job.getInt("amount"),left=initial;
+        for(int step=0;left>0 && step<64;step++) {
+            ItemStack stack=new ItemStack(item);
+            int n=Math.min(stack.getMaxStackSize(),left);
+            stack.setCount(n);
+            int rest;
+            if(recipient==null) rest=FactorySupply.deliver(server,owner,job.getCompound("port"),stack);
+            else {
+                var inv=recipient.getInventory();
+                // Inventory.add can void a full stack for players with instabuild.
+                int slot=inv.getSlotWithRemainingSpace(stack);
+                if(slot<0) slot=inv.getFreeSlot();
+                if(slot<0) break;
+                inv.add(slot,stack);
+                rest=stack.getCount();
+            }
+            if(rest>=n) break;
+            left-=n-rest;
+            job.putInt("amount",left);
+        }
+        if(left==0) reset(line);
+        else line.outputReady=left;
+        return initial-left;
+    }
+
+    public static String collect(ServerPlayer p,int requested,String target) {
+        if(p.isSpectator()) return "§e旁观模式不能取货";
+        var data=WorldTechSavedData.get(p.server);
+        var lines=data.linesOf(p.getUUID());
+        int got=0;
+        String why="没有可取的成品";
+        for(int i=0;i<lines.size();i++) {
+            var line=lines.get(i);
+            if((requested!=-1 && requested!=i) || line.busy || line.outputReady<=0) continue;
+            data.setDirty();
+            migrate(data,line);
+            var job=line.order;
+            if(job.contains("base")) {
+                if(requested==-1) continue;
+                if(!target.isEmpty()) {
+                    var b=FactoryLink.backend();
+                    if(b==null) return "§e基地后勤未连接";
+                    why=b.validate(p,target,job.getString("product"),job.getInt("amount"));
+                    if(!why.isEmpty()) return "§e"+why;
+                    job.putString("base",target);
+                }
+                why=credit(p.server,p.getUUID(),line);
+                return why.isEmpty()?"§a已入战略库":"§e"+why;
+            }
+            int n=deliver(p.server,p.getUUID(),line,p);
+            if(n<0) {
+                // Only explicitly acknowledge an old order with no longer registered output.
+                if(requested==i && !job.contains("label")) {
+                    reset(line);
+                    return "§e旧物品已下架，释放原产线";
+                }
+                why="原成品已下架";
+            } else if(n==0) why="背包已满，成品保留在产线";
+            else got+=n;
+        }
+        return got>0?"§a已取货 ×"+got:"§e"+why;
+    }
+
+    public static CompoundTag snapshot(ServerPlayer p) {
+        var data=WorldTechSavedData.get(p.server);
+        var out=new CompoundTag();
+        var b=FactoryLink.backend();
+        if(b!=null) out.merge(b.bases(p));
+        out.put("port",FactorySupply.binding(p));
+        out.putInt("capacity",Math.min(TechCatalog.FAB_LINES,ParkData.lines(p.serverLevel(),p.getUUID())));
+        var costs=new LinkedHashSet<String>();
+        for(var r:TechCatalog.mergedRecipes(data).values()) for(var c:r.inputs()) costs.add(c.itemId());
+        CompoundTag stock=new CompoundTag();
+        FactorySupply.available(p,costs).forEach(stock::putInt);
+        out.put("stock",stock);
+        ListTag jobs=new ListTag();
+        for(var line:data.linesOf(p.getUUID())) {
+            var j=new CompoundTag();
+            j.putString("id",line.recipeId);
+            j.putString("label",line.order.getString("label"));
+            j.putString("hold",line.order.getString("hold"));
+            j.putBoolean("base",line.order.contains("base"));
+            j.putBoolean("auto",line.order.contains("port"));
+            j.putInt("ticks",line.ticksLeft);
+            j.putInt("duration",line.order.getInt("duration"));
+            j.putInt("qty",line.batchQty);
+            if(line.outputReady>0) j.putInt("ready",line.order.contains("amount")?line.order.getInt("amount"):line.outputReady);
+            jobs.add(j);
+        }
+        out.put("jobs",jobs);
+        return out;
+    }
+}
