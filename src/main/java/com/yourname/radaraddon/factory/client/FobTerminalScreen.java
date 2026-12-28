@@ -130,6 +130,24 @@ public final class FobTerminalScreen extends TerminalScreen {
             default -> model;
         };
     }
+    private static String poolName(CompoundTag row) {
+        String model=row.getString("model");
+        boolean hired=row.getBoolean("mercenary");
+        if(hired && "infantry".equals(model)) {
+            // The server sends the actual squad type, including the hire marker.
+            String name=row.getString("name").strip();
+            if(!name.isEmpty() && !name.equals(model) && !name.equals("infantry · 雇佣")) return name;
+        }
+        return (hired?"雇佣 ":"")+unitName(model);
+    }
+    private static String poolStatus(CompoundTag row) {
+        return switch(row.getString("state")) {
+            case "WAIT_STOCK" -> "待料";
+            case "RECALL" -> "归队中";
+            default -> row.getBoolean("deployed")?"已部署":row.getBoolean("home")?"驻留":
+                    row.getInt("remaining")>0?"整备 "+row.getInt("remaining")+"s":"在途";
+        };
+    }
     private CompoundTag find(ListTag list,String id) {
         for(var e:list) if(((CompoundTag)e).getString("id").equals(id)) return (CompoundTag)e;
         return list.getCompound(0);
@@ -161,9 +179,9 @@ public final class FobTerminalScreen extends TerminalScreen {
         boolean can=!selected.isEmpty();
         boolean parked=can && row.getBoolean("home");
         boolean returning="RECALL".equals(row.getString("state"));
-        String status=returning?"归队中":busy?"已部署":parked?"驻留":row.getInt("remaining")>0?"整备 "+row.getInt("remaining")+"s":"在途";
+        String status=poolStatus(row);
         ui.label(405,116,175,"虚拟驻留池    /    "+pool.size(),BLUE);
-        String title=can?(row.getBoolean("mercenary")?"雇佣 ":"")+unitName(row.getString("model"))+" · "+status:"暂无驻留单位";
+        String title=can?ui.fit(poolName(row),167-ui.font.width(" · "+status+"  ›"))+" · "+status:"暂无驻留单位";
         ui.button(405,130,177,18,title+"  ›",PAPER,false,can?()->unit=next("pool",selected):null);
         if(busy) {
             ui.button(405,151,86,18,"返航补给",BLUE,false,returning?null:()->action("service",selected,1));
@@ -184,7 +202,7 @@ public final class FobTerminalScreen extends TerminalScreen {
         int limit=transferUnit?1:Math.max(1,stock.getInt("count"));
         qty=Mth.clamp(qty,1,limit);
         ui.button(405,216,48,18,transferUnit?"单位":"物资",MINT,transferUnit,()->{transferUnit=!transferUnit;qty=1;});
-        ui.button(457,216,125,18,transferUnit?row.getString("name"):stock.isEmpty()?"无可用物资":unitName(stock.getString("name"))+" ×"+limit+" ›",PAPER,false,
+        ui.button(457,216,125,18,transferUnit?poolName(row):stock.isEmpty()?"无可用物资":unitName(stock.getString("name"))+" ×"+limit+" ›",PAPER,false,
                 transferUnit?null:()->{cargo=next("cargo",goods);qty=1;});
         ui.button(405,237,61,18,TRANSPORT[mode]+" ›",BLUE,false,()->mode=(mode+1)%MODE.length);
         ui.button(470,237,23,18,"−",AQUA,false,()->qty=Math.max(1,qty-(hasShiftDown()?16:1)));
@@ -195,7 +213,10 @@ public final class FobTerminalScreen extends TerminalScreen {
     }
     @Override String draw(GuiGraphics g,float pt) {
         areas(); logistics(); garrison();
-        if(ui.over(405,151,177,18) && find(state.getList("pool",10),unit).getBoolean("deployed"))
+        var selected=find(state.getList("pool",10),unit);
+        if(ui.over(405,130,177,39) && "WAIT_STOCK".equals(selected.getString("state")))
+            return "待料  /  飞机已离场，等待弹药或建材补足后整备。";
+        if(ui.over(405,151,177,18) && selected.getBoolean("deployed"))
             return "返航补给将在整备后继续任务，收回驻留会让单位留在基地。";
         if(ui.over(495,151,87,18)) return "填线后，该常规编制将转入就近已占领战区，退出驻留池与直接指挥。";
         if(ui.over(405,65,177,41) && state.getBoolean("field"))
