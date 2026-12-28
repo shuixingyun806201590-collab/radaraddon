@@ -89,11 +89,11 @@ public final class OpticalSeekerAdapter {
                 // Budget exhausted this tick: coast on memory and look again next tick (checkedTick unchanged).
                 if (o != null) {
                     s.checkedTick = now;
-                    if (!usable(e, o) && ref.kind() == OpticalTargetKind.SHIP && !laser) {
+                    if (!usable(e, o, s.context.mode()) && ref.kind() == OpticalTargetKind.SHIP && !laser) {
                         OpticalObservation other = reanchor(level, e, s, ref, c.mode().channel(), skip, now, budget);
                         if (other != null) { o = other; s.anchor = other.target(); }
                     }
-                    boolean captured = usable(e, o);
+                    boolean captured = usable(e, o, s.context.mode());
                     if (laser && spot != null) {
                         String failure = captured ? "" : o.position() != null && o.visibility().clear() ? "OUT FOV" : "BLOCKED";
                         LaserLockLedger.sample(level, c.operator(), spot.sourceId(), e.getUUID(), failure);
@@ -133,8 +133,8 @@ public final class OpticalSeekerAdapter {
         // Before capture only the frozen launch cue is available; no live hidden-target updates.
         return s.point.add(s.velocity.scale(ahead / 20.0));
     }
-    private static boolean usable(Entity e, OpticalObservation o) {
-        return o != null && o.position() != null && o.visibility().clear() && o.quality() > 0.0 && withinCone(e, o.position());
+    private static boolean usable(Entity e, OpticalObservation o, WeaponSeekerMode mode) {
+        return o != null && o.position() != null && o.visibility().clear() && o.quality() > 0.0 && withinCone(e, o.position(), halfCone(mode));
     }
     /**
      * Weapon-seeker re-anchor (pod root cause #3 of eo-gimbal-stab-track): a turning ship hides the tracked surface
@@ -145,10 +145,10 @@ public final class OpticalSeekerAdapter {
         Vec3 from = e.position();
         Vec3 last = s.point == null ? null : s.point.add(s.velocity.scale(Math.max(0, now - s.observedTick) / 20.0));
         for (Vec3 p : new Vec3[]{last, OpticalTargets.bodyCenter(level, ref)}) {
-            if (p == null || !withinCone(e, p) || !budget.tryCharge(1)) continue;
+            if (p == null || !withinCone(e, p, halfCone(s.context.mode())) || !budget.tryCharge(1)) continue;
             Vec3 d = p.subtract(from); double length = d.length(); if (length < 1) continue;
             OpticalObservation o = OpticalVisibilityService.acquire(level, from, d, length + 64, channel, skip, OpticalSensorSpec.WEAPON_SEEKER);
-            if (o != null && o.target() != null && o.target().kind() == OpticalTargetKind.SHIP && o.target().shipId() == ref.shipId() && usable(e, o)) return o;
+            if (o != null && o.target() != null && o.target().kind() == OpticalTargetKind.SHIP && o.target().shipId() == ref.shipId() && usable(e, o, s.context.mode())) return o;
         }
         return null;
     }
@@ -161,8 +161,12 @@ public final class OpticalSeekerAdapter {
             return state == null ? null : aim(level, e, state);
         } finally { EoDiagnostics.addSeeker(level,System.nanoTime()-start); }
     }
-    private static boolean withinCone(Entity e, Vec3 target) {
-        return withinCone(e, target, OpticalTuning.FLIGHT_CONE_DEGREES);
+    private static double halfCone(WeaponSeekerMode mode) {
+        return switch (mode) {
+            case TV -> com.yourname.radaraddon.guidance.optical.SeekerOpticalProfile.GEN4_TV_64.halfConeDeg();
+            case VISIBLE, INFRARED -> com.yourname.radaraddon.guidance.optical.SeekerOpticalProfile.GEN3_IIR_32.halfConeDeg();
+            default -> OpticalTuning.FLIGHT_CONE_DEGREES;
+        };
     }
     public static boolean withinCone(Entity e, Vec3 target, double maxHalfAngleDeg) {
         Vec3 axis = e.getDeltaMovement();

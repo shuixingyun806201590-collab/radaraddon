@@ -39,7 +39,15 @@ public final class EoTvSessions {
         }
         var session=sessions.get(p.missile());if(session==null||!session.accept(player.getUUID(),p.session(),p.sequence()))return;
         if(optical){
-            if(p.clear()){session.close();return;}
+            if(p.clear()){
+                session.close();
+                com.yourname.radaraddon.guidance.optical.AnalyticalOpticalSeeker.handoffFromManualTv(
+                        com.yourname.radaraddon.guidance.optical.AnalyticalSeekerStateCache.of(missile).template,
+                        4.0f, 3.0f, missile.getDeltaMovement(),
+                        0.18 + 0.82 * OpticalEnvironment.clamp(OpticalEnvironment.daylight(level.getDayTime())),
+                        level.getGameTime());
+                return;
+            }
             if(p.direction().lengthSqr()<1e-10)return;
             OpticalWeaponService.steerTelevision(missile,player.getUUID(),p.direction().normalize());
             return;

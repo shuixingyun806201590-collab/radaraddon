@@ -191,7 +191,60 @@ public final class AamSeekerLogic {
             }
         }
 
-        // 红外弹（IR_FOX2 与双模 AA_IR_RADAR）全部由 guidance/ir 导引头接管（IR-R1/R2），这里只剩雷达弹。
+        // Only the legacy IR-only path here. Dedicated IR receivers retain ownership of their own tracks.
+        if (profile.kind().isIrOnly() && pitbull) {
+            double liveHalf = IrUncage.liveHalfCone(missile, profile);
+            List<CountermeasureDecoy> flares = CountermeasureCloud.inSeeker(
+                    level, pos, dir, targetPos, liveHalf,
+                    profile.seekerRange(), CountermeasureCloud.TYPE_FLARE);
+            CountermeasureDecoy pick = null;
+            double flareApp = 0.0;
+            double pickApp = 0.0;
+            for (CountermeasureDecoy f : flares) {
+                if (f == null || f.pos() == null) continue;
+                double a = IrHeatIndex.apparent(IrHeatIndex.FLARE_HEAT, pos.distanceTo(f.pos()));
+                flareApp += a;
+                if (a > pickApp) {
+                    pickApp = a;
+                    pick = f;
+                }
+            }
+            double shipHeat = shipId != 0 ? IrHeatIndex.heatOfShip(level, shipId) : 0.0;
+            double aspectW = IrHeatIndex.aspectWeight(targetVel, pos.subtract(targetPos));
+            double effShipHeat = shipHeat * aspectW;
+            IrHeatMemo heatMemo = IrHeatIndex.memoOfShip(shipId);
+            float hullW = heatMemo != null && heatMemo.hullWidth > 0.0f ? heatMemo.hullWidth : 4.0f;
+            float hullH = heatMemo != null && heatMemo.hullHeight > 0.0f ? heatMemo.hullHeight : 2.5f;
+
+            com.yourname.radaraddon.guidance.optical.SeekerOpticalProfile optProfile =
+                    com.yourname.radaraddon.guidance.optical.AnalyticalSeekerStateCache.profileForAamEntity(missile, profile.kind());
+            com.yourname.radaraddon.guidance.optical.AnalyticalSeekerState st =
+                    com.yourname.radaraddon.guidance.optical.AnalyticalSeekerStateCache.of(missile);
+            Vec3 tgtVelSafe = targetVel != null ? targetVel : Vec3.ZERO;
+            Vec3 decVelApprox = tgtVelSafe.scale(0.35).add(0.0, -0.25, 0.0);
+            com.yourname.radaraddon.guidance.optical.AnalyticalOpticalSeeker.resolveDual(
+                    level, pos, dir, targetPos, tgtVelSafe, effShipHeat, hullW, hullH,
+                    pick != null ? pick.pos() : null, decVelApprox, pick != null ? IrHeatIndex.FLARE_HEAT : 0.0,
+                    optProfile, st.template, false, st.sample);
+
+            if (st.sample.valid) {
+                if (pick != null && !st.sample.hasFlag(com.yourname.radaraddon.guidance.modular.SensorSample.FLAG_FLARE_SUSPECT)) {
+                    Vec3 resolvedAim = new Vec3(st.sample.aimX, st.sample.aimY, st.sample.aimZ);
+                    double shiftToDecoy = resolvedAim.distanceTo(targetPos);
+                    double decoyDistToTgt = pick.pos().distanceTo(targetPos);
+                    boolean pulledByFlare = decoyDistToTgt > 0.5 && shiftToDecoy > Math.min(2.5, decoyDistToTgt * 0.45);
+                    if (pulledByFlare && IrHeatIndex.flareBeatsShip(effShipHeat, dist, flareApp)) {
+                        CountermeasureCloud.commit(missile, pick.id());
+                        return AamSeekerResult.seduced(resolvedAim);
+                    }
+                }
+                if (st.sample.hasFlag(com.yourname.radaraddon.guidance.modular.SensorSample.FLAG_SMOKE_LOW_T)
+                        && st.sample.confidence < 0.25f) {
+                    return AamSeekerResult.okInertial(8.0);
+                }
+            }
+        }
+
 
         // Chaff deception is distinct from the kernel's Doppler and noise-jamming terms.
         if (profile.isRadar() && pitbull) {
