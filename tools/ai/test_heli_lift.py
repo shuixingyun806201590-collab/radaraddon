@@ -112,7 +112,7 @@ class LoadedBlocks {
 }
 class AirSupportSortie {
  static final int LOITER=1;
- UUID owner;String dim="main",blueprint="ch53-lift";long shipId=1,untilTick=10000;int state=1;
+ UUID owner;String dim="main",blueprint="ch53-lift";long id=42,shipId=1,untilTick=10000;int state=1;
 }
 class AirSupportOps {
  static AirSupportSortie flight=new AirSupportSortie();
@@ -141,9 +141,27 @@ class ServerPlayer extends FriendlySoldier {
  }
 }
 class FriendlyArmor {static boolean riding(FriendlySoldier s){return false;}}
-class RegionOrders{boolean urgent;static RegionOrders get(ServerLevel l){return new RegionOrders();}}
+class RegionOrders {
+ boolean urgent;
+ static final RegionOrders INSTANCE=new RegionOrders();
+ final RemoteCargo outside=new RemoteCargo();
+ static RegionOrders get(ServerLevel l){return INSTANCE;}
+ static RemoteCargo remoteGroups(ServerLevel l){return INSTANCE.outside;}
+ void setDirty(){}
+}
+class RemoteCargo {
+ boolean hasCargo(String key, UUID owner){return false;}
+ boolean cancelLift(ServerLevel l, UUID owner, String key){throw new AssertionError("unexpected remote cargo");}
+ String transport(ServerPlayer player,String key,String op,Set<String> groups,double x,double z,boolean append){
+  throw new AssertionError("unexpected remote order");
+ }
+}
 class FriendGroup{static int split;static int splitPassengers(ServerLevel l,UUID owner,Set<UUID> ids){split=ids.size();return 1;}}
 class FriendlySoldier extends LivingEntity {
+ UUID commander=AirSupportOps.flight.owner;
+ UUID owner(){return commander;}
+ boolean alive=true;
+ boolean isAlive(){return alive;}
  boolean busyTransport(){return false;}
  Vec3 position(){return new Vec3(0,0,0);}
  UUID id=UUID.randomUUID();boolean riding;

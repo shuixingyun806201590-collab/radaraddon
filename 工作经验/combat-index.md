@@ -4,6 +4,8 @@
 
 ## 机载雷达、光电与飞行控制
 
+- [rseji 跟随时哑火、禁火预瞄、挂架结算和返航](lessons/2026-12-28-heli-rts.md)
+
 - `机载雷达 近处消失 拉远出现 雷达屏中心点不中 黄框没出现 红外圈一直捕获中 临近雷达串图 高速 NONE S0 红外探针 空中分类未通过 TAOV默认船舶 1200m 雷达贴脸 丢失后 SLV`→[近距离航迹显示](lessons/airborne-close-contact-display.md)
 - `超速飞机 X 预热圈停在原地 挂架数据中断回中`→[机载预热圈逐帧投影](lessons/aam-warmup-render-pose.md)
 - `AESA漏点 干扰框冻结 TWS窄窗 ESM续龄 PPI点不中 型号/量程/候选扩展`→[机载观测](lessons/airborne-observation-hud.md)
