@@ -33,6 +33,10 @@ public interface SupplyBaseEndpoint {
     default boolean suspended(ServerLevel level,UUID owner,UUID unit,long shipId,String model,
                               Map<String,Integer> ammo,boolean repair,long paidUntil) { return false; }
 
+    /** Independent persistent roster proof. Never infer ownership from an in-memory flight lookup. */
+    default boolean matchesFlight(ServerLevel level,UUID owner,UUID unit,long sortie,long shipId,String model){return false;}
+    default boolean replacedHull(ServerLevel level,UUID owner,UUID unit,long sortie,long oldShip,long newShip,String model){return false;}
+
     default boolean canCommand(ServerLevel level, UUID owner, long shipId) { return true; }
 }
 
