@@ -4,7 +4,7 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 
 /** Command map-only artwork. Coordinates are GUI pixels, including the hit boxes. */
-final class RadioMapChrome {
+public final class RadioMapChrome {
     static final int INK=0xff091310, EDGE=0xff30453d, GREEN=0xff79f49f, WHITE=0xffdfebe4,
         GRAY=0xffa4b9b0, FADE=0xff688176, SELECT=0xff193c2b, GOLD=0xffffc968;
     static final int RAW=1, RELIEF=2, PLUS=3, MINUS=4, CENTER=5, GRID=6, OPEN=7;
@@ -45,8 +45,11 @@ final class RadioMapChrome {
         g.renderOutline(x,y,w,h,EDGE);
     }
     static void brackets(GuiGraphics g,int a,int b,int c){
+        brackets(g,a,b,11,9,c);
+    }
+    public static void brackets(GuiGraphics g,int a,int b,int rx,int ry,int c){
         for(int i=-1;i<=1;i+=2)for(int j=-1;j<=1;j+=2){
-            int l=a+i*11,t=b+j*9;
+            int l=a+i*rx,t=b+j*ry;
             g.fill(i<0?l:l-4,t,i<0?l+5:l+1,t+1,c);
             g.fill(l,j<0?t:t-4,l+1,j<0?t+5:t+1,c);
         }

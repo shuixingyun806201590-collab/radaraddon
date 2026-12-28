@@ -112,20 +112,49 @@ public final class RadioNatoSymbology {
     public static void drawSymbol(GuiGraphics g, Font font, int cx, int cy, byte affiliation, byte function,
                                    String tag, String extra, int r) {
         int col = color(affiliation);
-        glowFrame(g, cx, cy, r + 2, (col & 0x00FFFFFF) | 0x44000000);
-        switch (affiliation) {
-            case RadioMarkSnap.AFF_FRIEND -> rect(g, cx, cy, r, col);
-            case RadioMarkSnap.AFF_UNKNOWN -> quatrefoil(g, cx, cy, r, col);
-            case RadioMarkSnap.AFF_NEUTRAL -> square(g, cx, cy, r - 1, col);
-            default -> diamond(g, cx, cy, r, col);
+        boolean gunship = affiliation == RadioMarkSnap.AFF_FRIEND && function == RadioMarkSnap.FN_RW_A;
+        if (gunship) {
+            friendlyAirFrame(g, cx, cy, r, col);
+        } else {
+            glowFrame(g, cx, cy, r + 2, (col & 0x00FFFFFF) | 0x44000000);
+            switch (affiliation) {
+                case RadioMarkSnap.AFF_FRIEND -> rect(g, cx, cy, r, col);
+                case RadioMarkSnap.AFF_UNKNOWN -> quatrefoil(g, cx, cy, r, col);
+                case RadioMarkSnap.AFF_NEUTRAL -> square(g, cx, cy, r - 1, col);
+                default -> diamond(g, cx, cy, r, col);
+            }
         }
-        drawFunction(g, font, cx, cy, function, col, r);
+        if (gunship && r >= 9) {
+            // Keep the attack modifier above the rotor, including at 1x GUI scale.
+            int s = Math.max(5, r * 2 / 3);
+            int y = cy + r * 2 / 5;
+            rotary(g, cx, y, s, col, Math.max(2, s / 2));
+            letters(g, font, cx, cy - r / 3, "A", col);
+        } else drawFunction(g, font, cx, cy, function, col, r);
         if (tag != null && !tag.isEmpty() && font != null) {
             g.drawString(font, tag, cx + r + 3, cy - 4, col, true);
         }
         if (extra != null && !extra.isEmpty() && font != null) {
             g.drawString(font, extra, cx + r + 3, cy + 6, col, true);
         }
+    }
+
+    // The friendly air frame is open at the bottom. Keep the map out of the glyph.
+    private static void friendlyAirFrame(GuiGraphics g, int cx, int cy, int r, int col) {
+        int last = -1;
+        for (int row = 0; row <= r; row++) {
+            double dy = Math.max(0, r - row - 0.5);
+            int span = (int)Math.round(Math.sqrt(r * r - dy * dy));
+            int y = cy - r + row;
+            int edge = Math.min(span, last + 1);
+            if (edge > 0) g.fill(cx - edge + 1, y, cx + edge, y + 1, 0xF0050810);
+            g.fill(cx - span, y, cx - edge + 1, y + 1, col);
+            g.fill(cx + Math.max(1, edge), y, cx + span + 1, y + 1, col);
+            last = span;
+        }
+        g.fill(cx - r + 1, cy + 1, cx + r, cy + r, 0xF0050810);
+        g.fill(cx - r, cy + 1, cx - r + 1, cy + r, col);
+        g.fill(cx + r, cy + 1, cx + r + 1, cy + r, col);
     }
 
     private static void glowFrame(GuiGraphics g, int cx, int cy, int r, int col) {
@@ -629,11 +658,19 @@ public final class RadioNatoSymbology {
     }
 
     private static void rotary(GuiGraphics g, int cx, int cy, int s, int col) {
-        line(g, cx - s, cy - s / 3, cx, cy, col);
-        line(g, cx - s, cy + s / 3, cx, cy, col);
-        line(g, cx + s, cy - s / 3, cx, cy, col);
-        line(g, cx + s, cy + s / 3, cx, cy, col);
-        g.fill(cx - 1, cy - 1, cx + 2, cy + 2, col);
+        rotary(g, cx, cy, s, col, 0);
+    }
+
+    private static void rotary(GuiGraphics g, int cx, int cy, int s, int col, int closedHeight) {
+        int h = closedHeight > 0 ? closedHeight : s / 3;
+        for (int side = -1; side <= 1; side += 2) {
+            int x = cx + side * s;
+            line(g, x, cy - h, cx, cy, col);
+            line(g, x, cy + h, cx, cy, col);
+            if (closedHeight > 0) g.fill(x, cy - h, x + 1, cy + h + 1, col);
+        }
+        if (closedHeight > 0) g.fill(cx - 1, cy, cx + 2, cy + 1, col);
+        else g.fill(cx - 1, cy - 1, cx + 2, cy + 2, col);
     }
 
     private static void rotaryCross(GuiGraphics g, int cx, int cy, int s, int col) {

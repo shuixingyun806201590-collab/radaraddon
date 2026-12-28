@@ -2,6 +2,9 @@ package com.yourname.radaraddon.campaign.client;
 
 import com.yourname.radaraddon.ai.tac.*;
 import com.yourname.radaraddon.farshell.FarTargets;
+import com.yourname.radaraddon.client.worldmap.RadioMapChrome;
+import com.yourname.radaraddon.client.worldmap.RadioNatoSymbology;
+import com.yourname.radaraddon.radionet.RadioMarkSnap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.nbt.*;
@@ -36,6 +39,7 @@ public final class HeliMap {
     public void cancel(){selected.clear();foes.clear();feedbackUntil=0;}
     public void reset(){cancel();units.clear();screens.values().removeIf(v->v==this);}
 
+    private static final int RADIUS=10, CORNER=RADIUS+3;
     private static final int CYAN=0xff79efdf,RED=0xffff5852,WHITE=0xffe2eae8,GOLD=0xffffc777;
     private static final String[] ACTIONS={"自由开火 F","禁火 H","返航补给 R","取消选择"};
     private final Set<Long> selected=new LinkedHashSet<>();
@@ -59,7 +63,8 @@ public final class HeliMap {
             };
             StringBuilder b=new StringBuilder("炮").append(row.getInt("gun"));
             ammo(b,row,"laser","激");ammo(b,row,"tv","图");ammo(b,row,"ir","空");ammo(b,row,"pod","火");
-            row.putString("title","武直 "+row.getLong("id")+"  "+stance+" "+status);
+            row.putString("name","武直 "+row.getLong("id"));
+            row.putString("title",row.getString("name")+"  "+stance+" "+status);
             row.putString("ammo",b.toString());
         }
     }
@@ -98,7 +103,7 @@ public final class HeliMap {
     private int width(OperationView m){return Math.min(248,m.w-(m.h>=240 && m.w>=230?110:36));}
     private int left(OperationView m){return m.x+m.w-width(m)-6;}
     private CompoundTag nearest(ListTag list,OperationView m,double x,double y){
-        double best=100;CompoundTag found=null;
+        double best=list==units?(RADIUS+2)*(RADIUS+2):100;CompoundTag found=null;
         for(int i=0;i<list.size();i++){
             var t=list.getCompound(i);
             double dx=x-m.sx(t.getDouble("x")),dy=y-m.sy(t.getDouble("z"));
@@ -157,18 +162,26 @@ public final class HeliMap {
             boolean active=selected.contains(id);
             if(active && n++==Math.floorMod(page,selected.size()))detail=t;
             if(t.contains("tx"))m.line(g,x,y,m.sx(t.getDouble("tx")),m.sy(t.getDouble("tz")),RED,2);
-            int color=active?GOLD:CYAN;
-            g.fill(x-6,y-6,x+7,y+7,0xff102629);
-            g.fill(x-5,y-3,x+6,y-2,color);g.fill(x-1,y-2,x+2,y+5,color);g.fill(x-3,y,x+4,y+2,color);
-            if(active)g.renderOutline(x-7,y-7,15,15,color);
-            if(Math.abs(mx-x)<=8 && Math.abs(my-y)<=8 || detail==t){
-                String a=t.getString("title"),b=t.getString("ammo");
-                int w=Math.max(font.width(a),font.width(b))+8;
-                if(x<m.x || x>=m.x+m.w || y<m.y || y>=m.y+m.h-21)continue;
-                int left=Math.max(m.x+2,Math.min(m.x+m.w-w-2,x+10+w>=m.x+m.w?x-w-10:x+10));
-                int mid=Math.max(m.y+40,Math.min(y,m.y+m.h-35));
-                g.fill(left,mid-12,left+w,mid+13,0xee101b20);
-                g.drawString(font,a,left+4,mid-9,color,false);g.drawString(font,b,left+4,mid+2,WHITE,false);
+            if(x<m.x || x>=m.x+m.w || y<m.y || y>=m.y+m.h-21)continue;
+            boolean hot=Math.abs(mx-x)<=RADIUS && Math.abs(my-y)<=RADIUS;
+            RadioNatoSymbology.drawSymbol(g,font,x,y,RadioMarkSnap.AFF_FRIEND,RadioMarkSnap.FN_RW_A,"",null,RADIUS);
+            if(active || hot)RadioMapChrome.brackets(g,x,y,CORNER,CORNER,active?0xff79f49f:GOLD);
+            boolean expanded=hot || detail==t;
+            String a=t.getString(expanded?"title":"name"),b=expanded?t.getString("ammo"):"";
+            int w=Math.max(font.width(a),font.width(b))+8;
+            int gap=CORNER+4;
+            boolean right=x+gap+w<=m.x+m.w-2;
+            int left=right?x+gap:x-gap-w;
+            int mid=Math.max(m.y+40,Math.min(y,m.y+m.h-35));
+            int height=expanded?12:6;
+            g.fill(left,mid-height,left+w,mid+height+1,0xee101b20);
+            g.drawString(font,a,left+4,mid-height+3,expanded?CYAN:WHITE,false);
+            if(expanded)g.drawString(font,b,left+4,mid+2,WHITE,false);
+            if(t.getBoolean("hold")){
+                int hx=right?x-gap-11:x+gap;
+                if(hx<m.x || hx+11>=m.x+m.w)hx=right?left+w+2:left-13;
+                g.fill(hx,y-6,hx+11,y+7,GOLD);
+                g.drawString(font,"H",hx+(12-font.width("H"))/2,y-4,0xff211604,false);
             }
         }
         if(detail==null)return;
