@@ -4,7 +4,7 @@
 
 ## 活跃任务
 
-- **后勤 · [FOB](docs/ai/tasks/2026-12-28-logistics.md)**　feature-logistics-1228 已推登记 4413f89813a2，含工厂、武直、观瞄、远景，14 组轻测通过。后勤牵头 TK-017，guard-50 统一部署。
+- **后勤 · [FOB](docs/ai/tasks/2026-12-28-logistics.md)**　feature-logistics-1228@247b927e4448。工厂二轮 199436cd7606 八图通过，返航增量 300 项离线复核。交 guard-50 汇总，未独立部署。
 - **optics28 · [观瞄与跟飞](docs/ai/tasks/2026-12-28-optics.md)**　Codex，D:/CodexBuilds/radar-optics-1226，海猴 integrate-optics-20261228 基于 987fb6c5ef49，B/T、激光状态与远景弹效 cbfea7f58f3f，含武直 32d77645459d、飞行 9b01767567bb 和工厂 5248e596094e。激光联合测试已过，待隔离验图，交 guard-50 统包。
 
 - 海猴武直与 RTS · Codex 70a83 · integrate-heli-rts-1228 · D:/CodexBuilds/heli-rts1228 · [任务卡](docs/ai/tasks/2026-12-28-heli-rts.md) · 32d77645459d 已入 4413f89813a2，等待联验，不单独部署。
@@ -13,7 +13,7 @@
 
 - **limb1227 · T6**　海猴 integrate-bionic-t6-1227，C:/Users/3k9s/CodexBuilds/limb1227，基于 953bcb618。限仿生军团、徽章、巡逻编制与 S50 联动，已合 dd6f4d82d011、3c2e705ad917 和性能 110 第二轮，交 groundiff 本轮统包。见 [T6](docs/ai/tasks/2026-12-27-bionic-t6.md)。
 
-- **dispatch · [后方日报像素图版](docs/ai/tasks/2026-12-27-rear-daily.md)**　3c2e705ad917，42 张档案照与 2 张生成插图，移除图注。TK-017 dispatch44 随机翻 11 期、十版实机通过。已交 groundiff1227 统一部署。
+- **dispatch · [后方日报](docs/ai/tasks/2026-12-27-rear-daily.md)**　3c2e705ad917 随地面 194ba37db6c1 已安装。11 期十版实机通过，88 个图版文件读回一致。
 
 - **groundiff1227 · [地面敌我识别](docs/ai/tasks/2026-12-27-ground-iff.md)**　Codex，D:/CodexBuilds/groundiff1227，海猴 integrate-ground-iff-1227。地面 IFF、战壕机动、殉爆、城市巡逻，合日报、性能110、T6。7ec27ae5e35c 定位领车着地异常，已验错峰、读档损伤、补给和易主，追加着地复核再验。1228 新项目另轮。
 
@@ -29,17 +29,7 @@
 
 - **guard-50 · [测试池让路](工作经验/tech/TK-017-real-game-test-in-container.md)**　integrate-playguard107-20261227，基于 8740a76a5，[记录](docs/ai/tasks/2026-12-27-playguard107.md)。仅工具 d739ca45ff26，WSL 玩家在线时让路，20 项模拟通过。保留 FC7C05E5，不接主包。
 
-- **nuke1226 · [贴地辐射尘霾](工作经验/lessons/2026-12-27-fallout-ground.md)**　海猴 integrate-fallout-ground-20261227@c20b2f241bfa 沿 c9ddbca69，7 个云着色器已推登记。TK-017 hot_shader rainroom08dust 两图已审，9/9。已随 425c27416dbe 安装。前景水面接缝仍待远景线排查。
-- **rivers · [雨雾与远景恢复](docs/ai/tasks/2026-12-27-rainroom.md)**　integrate-rainroom-20261227@ae90697ed929，已推登记并装入海猴，已通知相关会话。保留原协议和插帧附件。待玩家确认实际听感和长航程表现，密集区块超限、区外海面拼接另查。
-- **limb1227 / Codex** [S50 战斗](docs/ai/tasks/2026-12-27-s50-combat.md) 海猴，C:/Users/3k9s/CodexBuilds/limb1227，feature-s50-combat-1227，基于导演 5abdb5035，机枪、蝎尾、载具与跳杀联调。
-
-- **director1227 / Codex** [导演 v2](docs/ai/tasks/2026-12-27-director.md) 海猴，D:/CodexBuilds/director1227，integrate-director-20261227@4fa83fa1b5a8 已装，含 507008a08979 和 fcd61d8c0c2d。已通知 limb1227。[工具与示例](tools/director/README.md)。待完整光影环境、多人和重载实飞复验。
-
-- **guard-50 · [客户端性能104](docs/ai/tasks/2026-12-26-perf104.md)**　integrate-giant94-20261224@b380df1a9356 含 9ede92be4、9adbe05ab，基线 e71866ee2。采样、地图、HUD、上传和客户端查询已联编验证，已合入 c3a72bb90e55，待实飞。
-- **rivers · [河岸与阴雨](docs/ai/tasks/2026-12-26-rivers.md)** 新版中大雨 ae3ed715fb1f 已随 d37f4543fa4f 装入海猴。待实机检查雾距、河段与林缘。
-- **limb1227 / Codex** [机械肢、S50 和仿生作战部队](docs/ai/tasks/2026-12-27-limb-bio.md) fix-s50-activation-20261227@fcd61d8c0c2d 已合入 764e2cf78c47，随 4fa83fa1b5a8 装入海猴。隔离世界通过巡视、接敌、起跳、滑翔、追抓和撤回，待机与追抓爪尖跨度 10.63 / 35.01 格。抓牢、抛掷及完整图形环境待验。
-- **nuke1226 · 面具外观**　[FM12](docs/ai/tasks/2026-12-26-nuke-fallout.md) 已装，新外观 `feature-mask-concept-20261227@9ee360a10ce9` 及精修 5124d49bf086 已装。复核玩家与步兵穿戴、远近层级和光影。
-- **实机回归**　[核爆与防化](docs/ai/tasks/2026-12-26-nuke-fallout.md)待验灰区、守军恢复与 Xaero 显示。[战地简报](docs/ai/tasks/2026-12-26-field-dispatch.md)、[行动卷宗](docs/ai/tasks/2026-12-26-ops07.md)、[研发蓝图](docs/ai/tasks/2026-12-26-tech07.md)按卡核对入口、领取与存档。已安装不代表实机通过。
+- [既有项目及未结实机项](docs/ai/archive/2026-12-28-logistics-handoff.md) 涵盖天气与水面接缝、面具、核爆、S50、导演、性能 104、仿生和战役界面。
 
 ## 最近 3 条结果
 
