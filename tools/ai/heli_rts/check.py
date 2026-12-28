@@ -26,8 +26,16 @@ for id in ["rack","mixedrack","close_missile_1rack","rocketpod"]+["rocketpod_"+s
     assert '"'+id+'"' in reg, id
 for id in ("spike_nlos_box","kh38mt_rack"):
     assert '"'+id+'"' in read(src/"fleet/FleetLauncherKind.java")
-op=read(src/"campaign/client/OperationScreen.java").split("boolean mouseClicked(")[1]
-assert op.index("supply.picking()")<op.index("heli.click(")<op.index("new com.yourname.radaraddon.client.worldmap.RegionMapMenu")
+op=read(src/"campaign/client/OperationScreen.java")
+assert "heli." not in op and "HeliMap" not in op and "helicopters(" not in op
+mouse=op.split("boolean mouseClicked(")[1]
+assert mouse.index("supply.picking()")<mouse.index("new com.yourname.radaraddon.client.worldmap.RegionMapMenu")
+radio=read(src/"client/worldmap/RadioCommandMap.java")
+assert "HeliMap.deliver" in read(a/"HeliSnapshot.java")
+assert "heli.poll()" in radio and "heli.draw(" in radio and "!heli.active() && mode==0" in radio
+press=radio.split("public boolean press(")[1]
+assert press.index("if(signalPoint)")<press.index("heli.click(")<press.index("if(button==1 && ground())")
+assert radio.index("heli.key(key)")<radio.index("if(key==70)")
 assert "AAM_REFILL" not in read(a/"HeliPilot.java")
 assert "HeliPilot.AGM_ROUNDS" not in read(a/"GaSupport.java")
 assert "gun.virtual(true)" in read(a/"HeliPilot.java")

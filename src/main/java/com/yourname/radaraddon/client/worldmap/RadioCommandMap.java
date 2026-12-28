@@ -1,6 +1,8 @@
 package com.yourname.radaraddon.client.worldmap;
 
 import com.yourname.radaraddon.client.RadioSelection;
+import com.yourname.radaraddon.campaign.client.HeliMap;
+import com.yourname.radaraddon.campaign.client.OperationView;
 import com.yourname.radaraddon.client.RegionLink;
 import com.yourname.radaraddon.network.RegionRequest;
 import com.yourname.radaraddon.network.RadioNetChannel;
@@ -21,6 +23,12 @@ import static com.yourname.radaraddon.radionet.RadioMarkSnap.*;
 /** Direct manipulation of the station map. Uses the station's own view, friendly symbols and marker menu. */
 public final class RadioCommandMap {
     private final RadioSelection selection;
+    private final HeliMap heli=new HeliMap();
+    private OperationView heliView;
+    private boolean heliLayer(){
+        return !handheld && !network && !plotting && !landing && !signalPoint && placeArgs.isEmpty()
+            && mode==0 && link!=null && link.ready() && heliView!=null;
+    }
     private final RadioRoster roster;
     private final RadioMovement movement;
     private final RadioLots lots;
@@ -129,7 +137,7 @@ public final class RadioCommandMap {
             case GRID -> lines=!lines;
             case CENTER -> centerSelection();
             case PLUS,MINUS -> view.zoomAt(x+visibleW()*.5,y+h*.5,x,y,w,h,tool==PLUS?1.25:.8);
-            case OPEN -> drawer(true);
+            case OPEN -> {heli.cancel();drawer(true);}
         }
     }
     public void openCabinMap(){
@@ -163,6 +171,7 @@ public final class RadioCommandMap {
     }
     public void layout(int x,int y,int w,int h,int rail,int rw) {
         this.x=x;this.y=y;this.w=w;this.h=h;this.rail=rail;this.rw=rw;
+        heliView=new OperationView(view,x,y,w,h);
         box=pan=right=false;movement.layout(x,y,w,h);lots.layout(x,y,w,h);drawer(drawer);
     }
     private boolean network, plotting;
@@ -171,12 +180,12 @@ public final class RadioCommandMap {
     public boolean network(){return network;}
     public boolean radioPoint(double a,double b){
         return !handheld && !plotting && !landing && !signalPoint && placeArgs.isEmpty() && inside(a,b) && control(a,b)==0
-            && (network || Screen.hasAltDown() || mode==0 && selection.automatic() && !link.active());
+            && (network || Screen.hasAltDown() || !heli.active() && mode==0 && selection.automatic() && !link.active());
     }
     public void showNetwork(boolean open){
         if(handheld)return;
         if(plotting){plotting=false;startSurvey=null;}
-        flushTap();network=open;drawer(open);pan=box=right=false;movement.cancel();clearTools();
+        flushTap();heli.reset();network=open;drawer(open);pan=box=right=false;movement.cancel();clearTools();
     }
     public void surveyButton(){
         if(handheld || !link.ready())return;
@@ -217,7 +226,7 @@ public final class RadioCommandMap {
     }
     public boolean enabled(){return link!=null;}
     public void toggle() {
-        flushTap();RadioCopHandoff.close();clearTools();contacts.clear();
+        flushTap();heli.reset();RadioCopHandoff.close();clearTools();contacts.clear();
         link=enabled()?null:new RegionLink(handheld?RegionRequest.CABIN:RegionRequest.RADIO,station);
         reopenKeys=List.of();selection.clear();drawer(false);rows=List.of();lastPick="";lastGroup=0;badges.clear();waypoints.clear();inFlight=null;echo=null;initialized=box=pan=false;landing=false;
         mode=tab=scroll=noticeUntil=confirm=revision=0;planId=null;
@@ -230,13 +239,14 @@ public final class RadioCommandMap {
     public void tick() {
         if(!enabled())return;
         age++;previewFlight();if(tap!=null && late())flushTap();link.tick();
-        if(!link.ready()){tap=null;waypoints.clear();inFlight=null;rows=List.of();clearTools();return;}
+        if(!link.ready()){heli.reset();tap=null;waypoints.clear();inFlight=null;rows=List.of();clearTools();return;}
         if(inFlight!=null && !link.busy() && !inFlight.action().equals(link.data.getString("op"))){
             String keys=inFlight.keys();
             removeDependent(keys);
             inFlight=null;rejected=true;note("未收到回执，请核对路线");
         }
         if(revision!=link.generation)sync();
+        if(heliLayer() && age%10==1)heli.poll();
         var active=targets();
         boolean map=inside(mx,my) && control(mx,my)==0;
         lots.tick(link,age,mx,my,!handheld && !landing && !box && !pan && map);
@@ -348,6 +358,7 @@ public final class RadioCommandMap {
         }
     }
     private void centerSelection(){
+        if(heliLayer() && heli.active()){heli.center(heliView);return;}
         double l=Double.POSITIVE_INFINITY,r=-l,t=l,b=-l;
         for(var unit:rows)if(selected(unit)){
             double a=unit.getDouble("x"),z=unit.getDouble("z");
@@ -359,6 +370,7 @@ public final class RadioCommandMap {
         view.center((l+r)*.5+offset(),(t+b)*.5);
     }
     private void reveal(){
+        heli.cancel();
         if(selection.size()>0)drawer(true);
         tab=0;
         for(int i=0;i<rows.size();i++)if(selected(rows.get(i))){
@@ -593,7 +605,7 @@ public final class RadioCommandMap {
                     (u.getBoolean("lift")?"右键降落接人 · ":"右键登车 · "):"")+roster.number(u)+"  "+description(u)+(u.getInt("eta")>0?" · 约 "+u.getInt("eta")+" 秒":"");
         }
         var active=targets();
-        if(link.ready() && !landing && !box && !pan && (right || inside(a,b) && control(a,b)==0)){
+        if(!heli.active() && link.ready() && !landing && !box && !pan && (right || inside(a,b) && control(a,b)==0)){
             boolean building=sight<0 && !handheld && !right && mode==0 && placeArgs.isEmpty() && !switchHit(a,b)
                 && (hover.isEmpty() || ground() && (types(true)&1)!=0)
                 && (active.isEmpty() || (types(true)&1)!=0) && lots.draw(g,f,a,b,ground());
@@ -761,6 +773,16 @@ public final class RadioCommandMap {
         if(hint.isEmpty() && link.ready() && contacts.size>0){
             hint="红色目击  ·  灰色旧位置";
         }
+        if(heliLayer() && heli.visible()){
+            if(heli.active())hint="";
+            else if(selection.automatic() && age>=noticeUntil && !drawer && !link.active())hint=heli.hint();
+            g.enableScissor(x,y,x+visibleW(),y+h-21);
+            g.pose().pushPose();
+            try{
+                g.pose().translate(0,0,70);
+                heli.draw(g,heliView,a,b);
+            }finally{g.pose().popPose();g.disableScissor();}
+        }
         instruments(g,f,x,y,visibleW(),h,view,cursor?a:-1,cursor?b:-1,hint);
         controls(g,f,x,y,visibleW(),drawer,relief,lines,rows.size(),selection.size(),control(a,b));
         if(!drawer || network)return;
@@ -884,6 +906,10 @@ public final class RadioCommandMap {
         }
     }
     public void footer(GuiGraphics g,Font f,int width,int top){
+        if(heliLayer() && heli.active()){
+            g.drawString(f,f.plainSubstrByWidth(heli.hint()+"   F 自由开火   H 禁火   R 返航   Esc 取消",width-16),8,top,GOLD,false);
+            return;
+        }
         if(width>=575){
             int px=x+2;
             for(String pair:new String[]{"右键 移动/攻击","双击 快移","Shift 追加","M 底图","Tab 轮选","F 居中","Esc 返回","Ctrl+数字 存组","I 步兵","G 跟随","B 边移"}){
@@ -1122,6 +1148,7 @@ public final class RadioCommandMap {
         pick(keys,add,false);reveal();
     }
     private void pick(List<String> keys,boolean add,boolean toggle) {
+        heli.cancel();
         confirm=0;clearTools();cue.accept(.93f);flash=age;
         if(!selection.pick(keys,add,toggle))note("每次最多 8 组");
         else if(selection.size()==0){selection.restore(List.of(),true);drawer(false);}
@@ -1261,6 +1288,12 @@ public final class RadioCommandMap {
         }
         if(landing && button==0){requestShuttle(a,b);return true;}
         if(button==1 && landing){landing=false;return true;}
+        if(heliLayer() && !box && !right && heli.click(heliView,a,b,button,Screen.hasShiftDown())){
+            if(button==0 && heli.active()){
+                clearTools();selection.clear();drawer(false);lastPick="";confirm=noticeUntil=0;
+            }
+            return true;
+        }
         if(button==1 && ground()){
             int hit=contacts.hit(a,b,false);
             if(hit>=0){
@@ -1336,6 +1369,7 @@ public final class RadioCommandMap {
     }
     public boolean key(int key) {
         if(key!=340 && key!=344)flushTap();
+        if(heliLayer() && heli.key(key))return true;
         if(key==256){
             if(plotting){plotting=false;startSurvey=null;return true;}
             if(signalPoint || !placeArgs.isEmpty() || right || age<rosterUntil && !pendingRoster.isEmpty()){

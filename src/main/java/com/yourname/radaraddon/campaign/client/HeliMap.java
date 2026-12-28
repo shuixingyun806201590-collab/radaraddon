@@ -10,18 +10,43 @@ import java.util.*;
 import static com.yourname.radaraddon.ai.tac.HeliRequest.*;
 
 /** Per-screen snapshot. Server authority is by sortie, never by client coordinates or ship name. */
-final class HeliMap {
+public final class HeliMap {
+    // Bind snapshots to the currently ticking tactical screen, never to its parent or a closed map.
+    private static final Map<net.minecraft.client.gui.screens.Screen,HeliMap> screens=new WeakHashMap<>();
+    public static void deliver(CompoundTag packet){
+        var screen=Minecraft.getInstance().screen;
+        if(screen instanceof com.yourname.radaraddon.client.screen.TacticalRadioScreen){
+            var layer=screens.get(screen);
+            if(layer!=null)layer.receive(packet);
+        }
+    }
+    private String feedback="";
+    private long feedbackUntil;
+    public boolean active(){return !selected.isEmpty();}
+    public void center(OperationView m){
+        int index=Math.floorMod(page,selected.size());
+        for(int i=0;i<units.size();i++){
+            var t=units.getCompound(i);
+            if(selected.contains(t.getLong("id")) && index--==0){
+                m.v.center(t.getDouble("x"),t.getDouble("z"));
+                return;
+            }
+        }
+    }
+    public void cancel(){selected.clear();foes.clear();feedbackUntil=0;}
+    public void reset(){cancel();units.clear();screens.values().removeIf(v->v==this);}
+
     private static final int CYAN=0xff79efdf,RED=0xffff5852,WHITE=0xffe2eae8,GOLD=0xffffc777;
     private static final String[] ACTIONS={"自由开火 F","禁火 H","返航补给 R","取消选择"};
     private final Set<Long> selected=new LinkedHashSet<>();
     private ListTag units=new ListTag(),foes=new ListTag();
     private long expires;
     private int page;
-    void receive(CompoundTag t){
+    private void receive(CompoundTag t){
         units=t.getList("units",10);foes=t.getList("foes",10);
         selected.removeIf(id->!contains(id));
         expires=System.currentTimeMillis()+3000;
-        if(t.contains("note"))OperationView.message(t.getString("note"));
+        if(t.contains("note")){feedback=t.getString("note");feedbackUntil=System.currentTimeMillis()+1800;}
         for(int i=0;i<units.size();i++){
             var row=units.getCompound(i);
             String stance=row.getBoolean("hold")?"禁火":"自由";
@@ -46,15 +71,18 @@ final class HeliMap {
         return false;
     }
     private long[] ids(){return selected.stream().mapToLong(Long::longValue).toArray();}
-    void poll(){
+    public void poll(){
+        var screen=Minecraft.getInstance().screen;
+        if(!(screen instanceof com.yourname.radaraddon.client.screen.TacticalRadioScreen))return;
+        screens.put(screen,this);
         if(System.currentTimeMillis()>expires){selected.clear();units.clear();foes.clear();}
         HeliNet.send(new HeliRequest(READ,ids(),0,null,0,0));
     }
     private void action(int key){
-        if(key==4){selected.clear();return;}
+        if(key==4){cancel();return;}
         HeliNet.send(new HeliRequest(key,ids(),0,null,0,0));
     }
-    boolean key(int key){
+    public boolean key(int key){
         if(selected.isEmpty())return false;
         switch(key){
             case 70 -> action(FREE);
@@ -66,8 +94,9 @@ final class HeliMap {
         }
         return true;
     }
-    private int top(OperationView m){return m.y+m.h-65;}
-    private int width(OperationView m){return Math.min(248,m.w-12);}
+    private int top(OperationView m){return m.y+m.h-73;}
+    private int width(OperationView m){return Math.min(248,m.w-(m.h>=240 && m.w>=230?110:36));}
+    private int left(OperationView m){return m.x+m.w-width(m)-6;}
     private CompoundTag nearest(ListTag list,OperationView m,double x,double y){
         double best=100;CompoundTag found=null;
         for(int i=0;i<list.size();i++){
@@ -77,14 +106,17 @@ final class HeliMap {
         }
         return found;
     }
-    boolean click(OperationView m,double x,double y,int button,boolean shift){
-        if(button==0){
-            int left=m.x+5,top=top(m),w=width(m);
-            if(!selected.isEmpty() && x>=left && x<left+w && y>=top && y<top+48){
-                if(y>=top+29)action(1+(int)((x-left)*4/w));
+    public boolean click(OperationView m,double x,double y,int button,boolean shift){
+        int left=left(m),top=top(m),w=width(m);
+        if(!m.v.valid())return false;
+        if(active() && x>=left && x<left+w && y>=top && y<top+48){
+            if(button==0){
+                if(y>=top+29)action(1+(((int)(x-left)+1)*4-1)/w);
                 else page++;
-                return true;
             }
+            return true;
+        }
+        if(button==0){
             var t=nearest(units,m,x,y);
             if(t==null)return false;
             long id=t.getLong("id");
@@ -93,7 +125,7 @@ final class HeliMap {
             page=0;poll();
             return true;
         }
-        if(button!=1 || shift || selected.isEmpty())return false;
+        if(button!=1 || selected.isEmpty())return false;
         int wx=m.wx(x),wz=m.wz(y);
         var t=nearest(foes,m,x,y);
         var level=Minecraft.getInstance().level;
@@ -106,7 +138,7 @@ final class HeliMap {
         return true;
     }
 
-    void draw(GuiGraphics g,OperationView m,int mx,int my){
+    public void draw(GuiGraphics g,OperationView m,int mx,int my){
         if(units.isEmpty())return;
         var font=Minecraft.getInstance().font;
         if(!selected.isEmpty()){
@@ -132,13 +164,15 @@ final class HeliMap {
             if(Math.abs(mx-x)<=8 && Math.abs(my-y)<=8 || detail==t){
                 String a=t.getString("title"),b=t.getString("ammo");
                 int w=Math.max(font.width(a),font.width(b))+8;
-                int left=x+10+w>=m.x+m.w?x-w-10:x+10;
-                g.fill(left,y-12,left+w,y+13,0xee101b20);
-                g.drawString(font,a,left+4,y-9,color,false);g.drawString(font,b,left+4,y+2,WHITE,false);
+                if(x<m.x || x>=m.x+m.w || y<m.y || y>=m.y+m.h-21)continue;
+                int left=Math.max(m.x+2,Math.min(m.x+m.w-w-2,x+10+w>=m.x+m.w?x-w-10:x+10));
+                int mid=Math.max(m.y+40,Math.min(y,m.y+m.h-35));
+                g.fill(left,mid-12,left+w,mid+13,0xee101b20);
+                g.drawString(font,a,left+4,mid-9,color,false);g.drawString(font,b,left+4,mid+2,WHITE,false);
             }
         }
         if(detail==null)return;
-        int left=m.x+5,top=top(m),w=width(m);
+        int left=left(m),top=top(m),w=width(m);
         g.fill(left,top,left+w,top+48,0xf20b171b);
         g.fill(left,top,left+2,top+27,CYAN);
         String label=detail.getString("title")+(n>1?"   "+(Math.floorMod(page,n)+1)+"/"+n+" Tab":"");
@@ -153,8 +187,9 @@ final class HeliMap {
             g.drawCenteredString(font,s,(a+b)/2,top+34,i==(detail.getBoolean("hold")?1:0)?GOLD:WHITE);
         }
     }
-    String hint(){
+    public String hint(){
+        if(System.currentTimeMillis()<feedbackUntil)return feedback;
         return selected.isEmpty()?"点武直选中  ·  Shift 多选":"右键红标集火 / 空地移动  ·  Tab 切换详情";
     }
-    boolean visible(){return !units.isEmpty();}
+    public boolean visible(){return !units.isEmpty();}
 }

@@ -13,7 +13,7 @@ record HeliSnapshot(CompoundTag data) {
     static void handle(HeliSnapshot p,Supplier<NetworkEvent.Context> supplier){
         var c=supplier.get();
         if(p.data!=null)c.enqueueWork(()->DistExecutor.unsafeRunWhenOn(Dist.CLIENT,()->()->
-                com.yourname.radaraddon.campaign.client.OperationScreen.helicopters(p.data)));
+                com.yourname.radaraddon.campaign.client.HeliMap.deliver(p.data)));
         c.setPacketHandled(true);
     }
 }

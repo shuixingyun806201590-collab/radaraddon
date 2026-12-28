@@ -8,7 +8,7 @@ final class RadioMapChrome {
     static final int INK=0xff091310, EDGE=0xff30453d, GREEN=0xff79f49f, WHITE=0xffdfebe4,
         GRAY=0xffa4b9b0, FADE=0xff688176, SELECT=0xff193c2b, GOLD=0xffffc968;
     static final int RAW=1, RELIEF=2, PLUS=3, MINUS=4, CENTER=5, GRID=6, OPEN=7;
-    private static final String[] TIPS={"","原色地图  M","战术地图  M","放大","缩小","定位选中单位  F","坐标网格","展开单位栏"};
+    private static final String[] TIPS={"","原色地图  M","战术地图  M","放大","缩小","定位选中单位","坐标网格","展开单位栏"};
     // Nine-pixel glyphs keep their edges at every Minecraft GUI scale.
     private static final int[][] ICONS={
         {124,130,313,68,16,40,40,124,130}, // antenna
