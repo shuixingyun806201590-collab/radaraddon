@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.campaign.client;
 
 import com.yourname.radaraddon.campaign.CampaignSite;
+import com.yourname.radaraddon.campaign.DispatchDay;
 import com.yourname.radaraddon.campaign.NukeMission;
 import java.lang.ref.WeakReference;
 import net.minecraft.client.Minecraft;
@@ -10,10 +11,10 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 
 /** One public, read-only situation for the desk and the operation map.
- * The bulletin clock counts active campaign time. It does not imply a payout or an edited daily paper. */
+ * Alerts remain live between daily reconnaissance reports. */
 public record HallSituation(String text, int alert, long bulletin, String marker, int town,
                             BlockPos focus, BlockPos depot) {
-    private static final long PERIOD = 40 * 60 * 20L;
+    private static long lastMinute = -1;
     private static final HallSituation EMPTY = new HallSituation("", 0, 0, "", -1, null, null);
     private static WeakReference<CompoundTag> source = new WeakReference<>(null);
     private static HallSituation latest = EMPTY;
@@ -40,8 +41,11 @@ public record HallSituation(String text, int alert, long bulletin, String marker
         long age = level.getGameTime() - CampaignClient.received;
         if (!fresh(state, level.dimension().location().toString(), age)) return EMPTY;
         // CampaignClient replaces state after applying a delta. Avoid rescanning every frame.
-        if (source.get() != state) {
-            latest = read(state);
+        long dayTime = level.getDayTime();
+        long minute = Math.floorDiv(dayTime, 1200);
+        if (source.get() != state || minute != lastMinute) {
+            latest = read(state, dayTime);
+            lastMinute = minute;
             source = new WeakReference<>(state);
         }
         return latest;
@@ -66,8 +70,11 @@ public record HallSituation(String text, int alert, long bulletin, String marker
     }
 
     static HallSituation read(CompoundTag state) {
-        long clock = Math.max(0, state.getLong("clock"));
-        long bulletin = clock / PERIOD;
+        return read(state, state.getLong("clock"));
+    }
+
+    static HallSituation read(CompoundTag state, long dayTime) {
+        long bulletin = DispatchDay.of(dayTime);
         BlockPos depot = supplyBreak(state);
         String alarm = state.getString("airAlarm");
         if (!alarm.isBlank()) {
@@ -116,7 +123,7 @@ public record HallSituation(String text, int alert, long bulletin, String marker
                         1, bulletin, "车队", -1, position(convoy, ""), null);
             }
         }
-        long minutes = (PERIOD - clock % PERIOD + 1199) / 1200;
+        long minutes = (DispatchDay.secondsLeft(dayTime) + 59) / 60;
         return new HallSituation("前线侦察中，距下轮快报还有 " + minutes + " 分钟。", 0, bulletin, "", -1, null, null);
     }
 }

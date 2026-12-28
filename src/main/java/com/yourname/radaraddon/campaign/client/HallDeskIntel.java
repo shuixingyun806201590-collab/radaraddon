@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.campaign.client;
 
 import com.yourname.radaraddon.campaign.CampaignSite;
+import com.yourname.radaraddon.campaign.DispatchDay;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -92,7 +93,8 @@ public record HallDeskIntel(int held, List<HallCityFlag> flags, List<HallContour
         long now=level.getGameTime();
         var intel=snapshotLevel.get()==level && HallSituation.fresh(CampaignClient.state,
                 level.dimension().location().toString(),now-CampaignClient.received) ? CampaignClient.state : NONE;
-        var chart=chartLevel.get()==level && now>=chartAt && now-chartAt<=120
+        // Keep the last accepted chart between daily polls. Live alarms still expire normally.
+        var chart=chartLevel.get()==level && now>=chartAt && now-chartAt<=DispatchDay.TICKS
                 && OperationView.atlas.getBoolean("enabled") ? OperationView.atlas : NONE;
         boolean recent=intel!=NONE && now<lossUntil;
         if (intel!=lastIntel || chart!=lastChart || recent!=latest.justLost()) {

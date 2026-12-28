@@ -29,9 +29,11 @@ public final class HallSituationChecks {
         check(!HallSituation.fresh(s, world, 101));
         check(!HallSituation.fresh(s, world, -1));
         check(!HallSituation.fresh(s, "minecraft:the_nether", 0));
-        check(HallSituation.read(s).bulletin() == 0 && HallSituation.read(s).text().contains("1 分钟"));
+        check(HallSituation.read(s,23999).bulletin() == 0 && HallSituation.read(s,23999).text().contains("1 分钟"));
+        check(HallSituation.read(s,24000).bulletin() == 1 && HallSituation.read(s,24000).text().contains("20 分钟"));
+        check(HallSituation.read(s).bulletin() == 1 && HallSituation.read(s).text().contains("1 分钟"));
         s.putLong("clock", 48000);
-        check(HallSituation.read(s).bulletin() == 1 && HallSituation.read(s).text().contains("40 分钟"));
+        check(HallSituation.read(s).bulletin() == 2 && HallSituation.read(s).text().contains("20 分钟"));
         var convoy = row(s, "convoys");
         convoy.putInt("alive", 0);
         check(!HallSituation.read(s).shortage() && HallSituation.read(s).alert() == 0);

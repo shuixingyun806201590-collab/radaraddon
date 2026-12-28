@@ -46,7 +46,7 @@ public record FieldDispatchRequest(BlockPos hall,int action,long no) {
             if(times[4]==5) FieldDispatchData.hit(l,"milu");
             return;
         }
-        FieldDispatchData.calendar(l,data);
+        // Reads and signatures must not run the publication clock.
         var press=data.dispatch;
         var archive=press.archive;
         if(action==STATUS) { notice(p,press); return; }

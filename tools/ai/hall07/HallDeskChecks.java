@@ -343,6 +343,12 @@ public final class HallDeskChecks {
         String catalog=Files.readString(ASSETS.resolve("sounds.json")).replaceAll("\\s+","");
         String audio=Files.readString(SCREENS.resolve("HallAudio.java")).replaceAll("\\s+","");
         String screen=Files.readString(SCREENS.resolve("CompanyHallScreen.java")).replaceAll("\\s+","");
+        expect(screen.contains("if(target==HallDeskHotspot.RADAR)returntrue;") && !screen.contains("refreshSituation(")
+                && !screen.contains("btnRefresh") && !screen.contains("syncUntil"),"display-only radar and no manual sync");
+        expect(!RADAR.hint.contains("点击") && RADAR.hint.contains("自动"),"automatic radar hint");
+        String reader=Files.readString(SCREENS.resolve("FieldDispatchScreen.java"));
+        expect(!reader.contains("GLFW_KEY_R ") && !reader.contains("按 R") && reader.contains("requestMissing()"),
+                "automatic newspaper delivery, no R key");
         var distinct=new HashSet<Long>();
         for(String id:CUES) {
             String key="\"hall07."+id+"\"";

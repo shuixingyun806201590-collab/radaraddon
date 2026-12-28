@@ -4,6 +4,8 @@
 
 ## 活跃任务
 
+- **guard-50 · 呼叫电台**　integrate-flow-1228 接 67558b661c80。战区侦察与日报按主世界换日更新，移除手动刷新，保留告警、号外和签收。大厅与日报 10 组离线回归、24,000 刻客户端模拟通过。
+
 - **guard-50 · [海猴 1.0.0-alpha](docs/ai/tasks/2026-12-28-alpha.md)**　integrate-flow-1228。正式合线接 6fb1e57da86a 和交接 2a9fdfa42392，含武直 047a9525148d、外海 3c297ec7b3af、OKB-07 4223058b46f2、双军团 d01b0ab7ffd7。已装 212d4f67d0f9 / 1E42AA68，协议未变。
 
 - **guard-50 · [海上 FOB、电台库存与极速测试](docs/ai/tasks/2026-12-28-sea-support.md)**　integrate-flow-1228 接 [前期合流](docs/ai/tasks/2026-12-28-flow1228.md) c4aab271e665。含登陆 5cc8c42aea73、队包 db0b058b8270、空支 3c0ecd94fc81，radionet 23。原包 6fb1e57da86a 已含在本次发布中。

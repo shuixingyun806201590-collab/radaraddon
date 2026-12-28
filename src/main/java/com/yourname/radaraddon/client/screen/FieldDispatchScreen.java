@@ -37,20 +37,17 @@ public final class FieldDispatchScreen extends Screen {
         left=(width-808*scale)/2;
         top=(height-652*scale)/2;
         wing=Math.min(198,Math.round(left/scale)-52);
-        retry();
-    }
-
-    private void retry() {
-        receivedAt=Util.getMillis();
-        timer=0;
-        FieldDispatchClient.refresh();
+        if(receivedAt==0) {
+            receivedAt=Util.getMillis();
+            FieldDispatchClient.requestMissing();
+        }
     }
 
     @Override public void tick() {
         if (timer==90 && archive().isEmpty() && parent instanceof CompanyHallScreen hall) hall.dispatchTimeout();
         if (++timer>=100) {
             timer=0;
-            FieldDispatchClient.refresh();
+            FieldDispatchClient.requestMissing(); // only while the announced edition is missing
         }
     }
 
@@ -87,7 +84,6 @@ public final class FieldDispatchScreen extends Screen {
         if (key==GLFW.GLFW_KEY_RIGHT || key==GLFW.GLFW_KEY_PAGE_DOWN) { turn(-1); return true; }
         if (key==GLFW.GLFW_KEY_HOME) { turn(-index(archive())); return true; }
         if (key==GLFW.GLFW_KEY_END) { turn(count-1-index(archive())); return true; }
-        if (key==GLFW.GLFW_KEY_R && Util.getMillis()-receivedAt>=1000) { retry(); return true; }
         return super.keyPressed(key,scan,modifiers);
     }
 
@@ -140,7 +136,7 @@ public final class FieldDispatchScreen extends Screen {
             });
             if (count==0) {
                 boolean slow=Util.getMillis()-receivedAt>4500;
-                center(g,slow?"未收到日报，请按 R 重试":"正在接收第七频道后方日报…",404,329,22,600,INK);
+                center(g,slow?"日报尚未送达，正在自动重试…":"正在接收第七频道后方日报…",404,329,22,600,INK);
                 center(g,"ESC  /  返回指挥室",404,380,15,300,GREEN);
                 return;
             }

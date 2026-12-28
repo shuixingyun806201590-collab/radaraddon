@@ -165,13 +165,8 @@ public final class FieldDispatchData {
         return board;
     }
 
-    static void recon(ServerLevel l,CampaignSavedData data) {
-        data.dispatch.lastReport=DispatchFront.situation(l,data);
-        data.setDirty();
-    }
-
     boolean due(long solarTicks) {
-        return !closing && Math.max(0,solarTicks/24000)>lastDay;
+        return !closing && DispatchDay.of(solarTicks)>lastDay;
     }
 
     // Called from the existing overworld scheduler and before counting each event at a day boundary.
@@ -179,7 +174,7 @@ public final class FieldDispatchData {
         var d=data.dispatch;
         long time=l.getDayTime();
         if(data.foreign!=null || !d.due(time)) return;
-        long day=Math.max(0,time/24000);
+        long day=DispatchDay.of(time);
         d.closing=true;
         try {
             if(d.lastDay>=0) {
@@ -187,6 +182,8 @@ public final class FieldDispatchData {
                 if(l.players().stream().anyMatch(p->d.archive.pending(p.getUUID())>=5)) d.add("backlog",1);
             }
             // Never invent back issues or vouchers when a command skips across several dates.
+            // The bulletin and the paper share the persisted day boundary, even after a reload.
+            d.lastReport=data.enabled && data.initialized && !data.paused ? DispatchFront.situation(l,data) : "";
             d.print(l,data,null,false);
             d.lastDay=day;
             d.record=Math.max(d.record,d.today.getInt("bombs"));
@@ -217,7 +214,7 @@ public final class FieldDispatchData {
         DispatchCopy story=flash!=null?flash:DispatchCopy.daily(today,total,record,board);
         if(flash==null && story.category().equals("front") && story.headline().equals("第七频道战区综述")
                 && data.enabled && !lastReport.isBlank())
-            story=new DispatchCopy(story.headline(),story.body()+"上轮侦察记录，"+lastReport,"front");
+            story=new DispatchCopy(story.headline(),story.body()+"本日侦察记录，"+lastReport,"front");
         archive.publish(l.getDayTime(),story,
                 urgent,board,wires(l,null,data,story.body()),random);
         archive.weather(weather(l));

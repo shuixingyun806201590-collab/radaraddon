@@ -2,6 +2,7 @@ package com.yourname.radaraddon.client.screen;
 
 import com.yourname.radaraddon.campaign.CampaignNetwork;
 import com.yourname.radaraddon.campaign.FieldDispatchRequest;
+import com.yourname.radaraddon.campaign.DispatchDay;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.core.BlockPos;
@@ -14,18 +15,16 @@ public final class FieldDispatchClient {
     private static BlockPos hall=BlockPos.ZERO;
     private static CompoundTag archive=new CompoundTag();
     private static boolean unread;
-    private static long received;
+    private static long checkedDay=-1, announced;
 
-    // Interpolate only the newest report between the server's five-second updates.
+    // The current edition counts down locally. Archived pages keep their printed time.
     static String pulse(CompoundTag board) {
         String clock=board.getString("pulse");
         int seconds=board.getInt("pulseSeconds");
         if(seconds<=0) return clock;
         var level=Minecraft.getInstance().level;
         if(level==null) return clock;
-        int passed=(int)Math.min(5,Math.max(0,(level.getGameTime()-received)/20));
-        if(passed==0) return clock;
-        int left=Math.max(0,seconds-passed);
+        int left=DispatchDay.secondsLeft(level.getDayTime());
         return (left/60<10?"0":"")+left/60+":"+(left%60<10?"0":"")+left%60;
     }
 
@@ -36,16 +35,27 @@ public final class FieldDispatchClient {
             hall=BlockPos.ZERO;
             archive=new CompoundTag();
             unread=false;
+            checkedDay=-1;
+            announced=0;
         }
     }
 
-    static void status(BlockPos pos) {
+    // Bound to the connection, not a screen instance: resizing or opening another radio
+    // must not force another poll. Keep the position current for receipts.
+    static boolean checkDay(BlockPos pos,long dayTime) {
         bind();
         hall=pos;
+        long day=DispatchDay.of(dayTime);
+        if(connection.get()==null || day<=checkedDay) return false;
+        checkedDay=day;
         send(FieldDispatchRequest.STATUS,0);
+        return true;
     }
     static void milu() { send(FieldDispatchRequest.MILU,0); }
-    static void refresh() { send(FieldDispatchRequest.READ,latest().getLong("no")); }
+    static void requestMissing() {
+        long cached=latest().getLong("no");
+        if(cached==0 || cached!=announced) send(FieldDispatchRequest.READ,cached);
+    }
     static void claim(long no) { send(FieldDispatchRequest.CLAIM,no); }
     static CompoundTag latest() { bind(); return archive; }
     static boolean unread() { bind(); return unread; }
@@ -58,13 +68,11 @@ public final class FieldDispatchClient {
     public static void receive(CompoundTag tag) {
         bind();
         unread=tag.getBoolean("unread");
+        announced=tag.getLong("no");
         if(!tag.contains("issues")) {
-            if(Minecraft.getInstance().screen instanceof FieldDispatchScreen && archive.getLong("no")!=tag.getLong("no"))
-                refresh();
+            if(Minecraft.getInstance().screen instanceof FieldDispatchScreen) requestMissing();
             return;
         }
-        var level=Minecraft.getInstance().level;
-        received=level!=null?level.getGameTime():0;
         if(tag.getBoolean("delta")) {
             var current=archive.getList("issues",Tag.TAG_COMPOUND);
             if(tag.getLong("no")==archive.getLong("no") && !current.isEmpty())

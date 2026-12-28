@@ -106,10 +106,13 @@ public final class FieldDispatchChecks {
         tag.remove("fieldDispatch");
         check(CampaignSavedData.load(tag).dispatch.archive.latest()==0,"legacy save");
         data.enabled=data.initialized=true;
-        check(DispatchFront.pulse(data).equals("40:00"),"recon period");
-        data.clock=47999;check(DispatchFront.pulse(data).equals("00:01"),"last second");
-        data.clock++;check(DispatchFront.pulse(data).equals("40:00"),"next interval");
-        data.paused=true;check(DispatchFront.pulse(data).equals("已暂停"),"frozen");
+        data.clock=47999; // Active campaign time may disagree with the overworld date.
+        check(DispatchFront.pulse(data,0).equals("20:00"),"recon period");
+        check(DispatchFront.pulse(data,23999).equals("00:01"),"last second");
+        check(DispatchFront.pulse(data,24000).equals("20:00"),"next interval");
+        check(DispatchFront.pulse(data,47999).equals("00:01"),"second day last tick");
+        check(DispatchFront.pulse(data,48000).equals("20:00"),"second interval");
+        data.paused=true;check(DispatchFront.pulse(data,24000).equals("已暂停"),"frozen");
     }
 
     public static void main(String[] args) {

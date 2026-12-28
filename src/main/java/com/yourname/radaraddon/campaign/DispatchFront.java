@@ -48,8 +48,8 @@ public final class DispatchFront {
         var siege=CampaignSiegeData.get(level);
         var out=towns(level,d,siege);
         out.putString("enemy",enemy(d,siege.raid));
-        out.putString("pulse",pulse(d));
-        if(d.enabled && d.initialized && !d.paused) out.putInt("pulseSeconds",secondsLeft(d));
+        out.putString("pulse",pulse(d,level.getDayTime()));
+        if(d.enabled && d.initialized && !d.paused) out.putInt("pulseSeconds",DispatchDay.secondsLeft(level.getDayTime()));
         var tech=WorldTechSavedData.get(level.getServer());
         int best=-1;
         String name="暂无项目";
@@ -78,14 +78,10 @@ public final class DispatchFront {
         return String.format(Locale.ROOT,"%02d:%02d",seconds/60,seconds%60);
     }
 
-    static String pulse(CampaignSavedData d) {
+    static String pulse(CampaignSavedData d,long dayTime) {
         if(!d.enabled || !d.initialized) return "未启用";
         if(d.paused) return "已暂停";
-        return clock(secondsLeft(d));
-    }
-
-    static int secondsLeft(CampaignSavedData d) {
-        return (int)((48000-Math.floorMod(d.clock,48000L)+19)/20);
+        return clock(DispatchDay.secondsLeft(dayTime));
     }
 
     static String situation(ServerLevel level,CampaignSavedData d) {
@@ -111,7 +107,7 @@ public final class DispatchFront {
         long now=System.currentTimeMillis();
         String alert=situation(level,d);
         if(d.enabled && d.initialized && !d.paused)
-            alert="侦察汇总倒计时 "+pulse(d)+"。"+alert;
+            alert="侦察汇总倒计时 "+pulse(d,level.getDayTime())+"。"+alert;
         String status="敌军动态："+enemy(d,raid)+"。";
         if(raid.ceasefire>now && d.enabled)
             status+="反攻停火期还剩 "+clock((raid.ceasefire-now)/1000)+"。";

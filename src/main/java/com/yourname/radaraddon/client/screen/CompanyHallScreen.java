@@ -44,7 +44,7 @@ public class CompanyHallScreen extends Screen {
     private HallInbox inbox=new HallInbox(false,false,-1);
     private HallCanvas desk;
     private boolean quickList, powered;
-    private long clickAt=-1000, syncUntil;
+    private long clickAt=-1000;
     private Button toggleList,btnFill;
     private int lastAlert,deskTicks;
     private HallDeskHotspot lastHover;
@@ -83,7 +83,7 @@ public class CompanyHallScreen extends Screen {
     private int railX;
     private int panelX, panelY, panelW, panelH;
     private HallTerminalButton railTalk, railTech, railFactory, railNews, railContracts, railOperations;
-    private Button btnRefresh, btnBack;
+    private Button btnBack;
     private String claimFeedback = "";
     private int feedbackTicks;
     private Button btnFund, btnFundRp, btnFundItems, btnDeliver;
@@ -178,8 +178,8 @@ public class CompanyHallScreen extends Screen {
         }
         dossier=null;
 
-        int pitch = (height - 49) / 8;
-        int railY = 28 + (height - 49 - pitch * 8) / 2;
+        int pitch = (height - 49) / 7;
+        int railY = 28 + (height - 49 - pitch * 7) / 2;
         int rowH = pitch - Math.min(6, pitch / 8);
         int w = width - railX - 8;
         railTalk = addRenderableWidget(new HallTerminalButton(railX, railY, w, rowH, 0, "对话", "CHANNEL 07", b -> playTalk()));
@@ -190,7 +190,6 @@ public class CompanyHallScreen extends Screen {
         railOperations = addRenderableWidget(new HallTerminalButton(railX, railY+pitch*5, w, rowH, 5, "战略计划", "OPERATIONS", b -> activate(HallDeskHotspot.MAP,false)));
         addRenderableWidget(new HallTerminalButton(railX,railY+pitch*6,w,rowH,6,"教程","MANUAL",
                 b->GalLessonClient.open("lesson:radar_station"))).visible=tab==HallTab.HALL && quickList;
-        btnRefresh = addRenderableWidget(new HallTerminalButton(railX,railY+pitch*7,w,rowH,7,"同步","REFRESH",b->refreshSituation()));
         toggleList=addRenderableWidget(new RadarGuiTheme.StyledButton(width-63,height-18,56,15,
                 Component.literal(quickList ? "回指挥室" : "快捷列表"), b->toggleQuickList()));
 
@@ -201,7 +200,7 @@ public class CompanyHallScreen extends Screen {
             if(!powered) { HallAudio.POWER.play(); powered=true; }
             inbox=HallInbox.read(snap);
             syncHall();
-            OperationView.poll();
+            dailyReport();
         }
         rebuildActions();
         cursorMode(tab==HallTab.HALL);
@@ -223,17 +222,17 @@ public class CompanyHallScreen extends Screen {
         init();
     }
 
-    private void refreshSituation() {
-        HallAudio.RADAR.play();
-        syncHall();
-        OperationView.poll();
-        syncUntil=net.minecraft.Util.getMillis()+1800;
+    private void dailyReport() {
+        if(minecraft.level==null) return;
+        if(FieldDispatchClient.checkDay(hallPos,minecraft.level.getDayTime())) {
+            OperationView.poll();
+            if(deskTicks>0) HallAudio.RADAR.play();
+        }
     }
 
     private void activate(HallDeskHotspot target,boolean factory) {
         if(camera.active()) return;
         if(target==HallDeskHotspot.MILU) { FieldDispatchClient.milu(); playTalk(); return; }
-        if(target==HallDeskHotspot.RADAR) { refreshSituation(); return; }
         if(!camera.push(target,net.minecraft.Util.getMillis())) return;
         factoryRequested=factory;
         if(quickList) {
@@ -280,7 +279,6 @@ public class CompanyHallScreen extends Screen {
     void dispatchTimeout() { HallAudio.GLITCH.play(); }
 
     private void syncHall() {
-        FieldDispatchClient.status(hallPos);
         RadarAddonNetwork.sendToServer(techAct(TechActionPacket.Op.REFRESH, ""));
         RadarAddonNetwork.sendToServer(act(CompanyHallActionPacket.Action.REFRESH, null, 0, ""));
     }
@@ -305,7 +303,7 @@ public class CompanyHallScreen extends Screen {
         boolean home = tab == HallTab.HALL;
         boolean shortcuts=home && quickList;
         railTalk.visible=railTech.visible=railFactory.visible=railContracts.visible=shortcuts;
-        railNews.visible=railOperations.visible=btnRefresh.visible=shortcuts;
+        railNews.visible=railOperations.visible=shortcuts;
         btnBack.visible=!home && tab!=HallTab.FACTORY;
         toggleList.visible=home && !camera.active();
         if (home) return;
@@ -356,9 +354,9 @@ public class CompanyHallScreen extends Screen {
         super.tick();
         if(tab==HallTab.HALL) {
             inbox=HallInbox.read(snap);
+            dailyReport();
             if(++deskTicks%40==0)
                 RadarAddonNetwork.sendToServer(act(CompanyHallActionPacket.Action.REFRESH,null,2,""));
-            if(deskTicks>=80) { deskTicks=0; OperationView.poll(); }
         }
         if (feedbackTicks > 0) feedbackTicks--;
         if (tab == HallTab.CONTRACTS) {
@@ -438,7 +436,8 @@ public class CompanyHallScreen extends Screen {
         }
         super.render(g, mx, my, pt);
         if(tab==HallTab.HALL) {
-            boolean hot=(!quickList && view.hit(mx,my)!=null) || getChildAt(mx,my).isPresent();
+            var target=quickList?null:view.hit(mx,my);
+            boolean hot=(target!=null && target!=HallDeskHotspot.RADAR) || getChildAt(mx,my).isPresent();
             HallDeskArt.cursor(g,mx,my,HallDeskArt.MINT,hot,net.minecraft.Util.getMillis()-clickAt);
         }
         if(tab==HallTab.TECH && btnFill.isHovered())
@@ -472,8 +471,7 @@ public class CompanyHallScreen extends Screen {
         if(alert>lastAlert) HallAudio.ALERT.play();
         lastAlert=alert;
         String line;
-        if(now<syncUntil) line="正在校准频道，同步最新态势。";
-        else if(hint && hover==HallDeskHotspot.FOLDER && inbox.claimable()) line="特殊行动的奖金已经备好，打开档案夹领取吧。";
+        if(hint && hover==HallDeskHotspot.FOLDER && inbox.claimable()) line="特殊行动的奖金已经备好，打开档案夹领取吧。";
         else if(hint && hover==HallDeskHotspot.FOLDER && inbox.special()) line="有份特殊行动等你签字，目标资料夹在里面。";
         else if(hint && hover==HallDeskHotspot.NEWS && inbox.unread()) line="今天的后方日报送到了，看看头版吧。";
         else if(hint) line=hover.hint;
@@ -1066,13 +1064,15 @@ public class CompanyHallScreen extends Screen {
         if(tab==HallTab.FACTORY) return factoryPanel.click(mx,my,button);
         if(tab==HallTab.HALL) {
             if(camera.active()) return true;
-            if(button==0) clickAt=net.minecraft.Util.getMillis();
             if(!quickList && !toggleList.isMouseOver(mx,my)) {
                 var target=view.hit(mx,my);
+                if(target==HallDeskHotspot.RADAR) return true; // display only, no click feedback or request
                 if(target==null || button!=0 && !(button==1 && target==HallDeskHotspot.TERMINAL)) return false;
+                if(button==0) clickAt=net.minecraft.Util.getMillis();
                 activate(target,button==1);
                 return true;
             }
+            if(button==0) clickAt=net.minecraft.Util.getMillis();
         }
         if (super.mouseClicked(mx, my, button)) return true;
         if (button != 0) return false;
