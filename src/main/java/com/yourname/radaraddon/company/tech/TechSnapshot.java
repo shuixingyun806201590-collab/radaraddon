@@ -170,8 +170,7 @@ public class TechSnapshot {
             snap.quests.add(v);
         }
         List<WorldTechSavedData.LineState> src = data.linesOf(player.getUUID());
-        int visible=com.yourname.radaraddon.industry.ParkData.lines(player.serverLevel(),player.getUUID());
-        for(int i=visible;i<src.size();i++) if(src.get(i).busy || src.get(i).outputReady>0) visible=i+1;
+        int visible=TechCatalog.MAX_LINES;
         for (int i = 0; i < visible; i++) {
             LineView v = new LineView();
             if (i < src.size()) {

@@ -89,6 +89,7 @@ public class WorldTechSavedData extends SavedData {
         public int outputReady;
         public int batchQty;
         public boolean busy;
+        public CompoundTag order = new CompoundTag();
     }
 
     @Override
@@ -157,6 +158,7 @@ public class WorldTechSavedData extends SavedData {
                 lt.putInt("out", line.outputReady);
                 lt.putInt("n", line.batchQty);
                 lt.putBoolean("b", line.busy);
+                if (!line.order.isEmpty()) lt.put("job", line.order.copy());
                 arr.add(lt);
             }
             t.put("ls", arr);
@@ -236,6 +238,7 @@ public class WorldTechSavedData extends SavedData {
                 line.outputReady = lt.getInt("out");
                 line.batchQty = lt.contains("n") ? Math.max(0, lt.getInt("n")) : 0;
                 line.busy = lt.getBoolean("b");
+                line.order = lt.getCompound("job");
                 arr.add(line);
             }
             while (arr.size() < TechCatalog.MAX_LINES) arr.add(new LineState());

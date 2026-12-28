@@ -21,6 +21,10 @@ public interface SupplyBaseEndpoint {
     /** Validate and charge atomically on arrival, deduplicated by order. Missing rounds by registry ID. */
     boolean begin(ServerLevel level, UUID owner, UUID base, long shipId, UUID order,
                   Map<String, Integer> ammo, boolean repair);
+    /** A roster-owned fixed-wing aircraft or empty CH-53 completed its existing egress.
+     * Null base denotes fuel expiry. The unit is unserviced; no automatic repair or inventory credit. */
+    default void returned(ServerLevel level, UUID owner, UUID unit, UUID base, long shipId, String model,
+                          Map<String,Integer> ammo, boolean repair) {}
     default boolean canCommand(ServerLevel level, UUID owner, long shipId) { return true; }
 }
 

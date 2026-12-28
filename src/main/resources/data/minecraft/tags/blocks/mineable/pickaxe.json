@@ -201,6 +201,10 @@
     "radaraddon:terrace_deepslate",
     "radaraddon:terrace_sandstone",
     "radaraddon:terrace_red_sandstone",
-    "radaraddon:terrace_terracotta"
+    "radaraddon:terrace_terracotta",
+    "radaraddon:logistics_dispatch_terminal",
+    "radaraddon:industrial_materials",
+    "radaraddon:fuel_supply",
+    "radaraddon:supply_module_part"
   ]
 }

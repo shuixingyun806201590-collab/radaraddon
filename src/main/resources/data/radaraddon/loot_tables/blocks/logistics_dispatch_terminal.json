@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:block",
+  "random_sequence": "radaraddon:blocks/logistics_dispatch_terminal",
+  "pools": [
+    {
+      "rolls": 1,
+      "conditions": [{ "condition": "minecraft:survives_explosion" }],
+      "entries": [{ "type": "minecraft:item", "name": "radaraddon:logistics_dispatch_terminal" }]
+    }
+  ]
+}

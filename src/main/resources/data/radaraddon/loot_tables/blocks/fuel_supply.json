@@ -1,0 +1,11 @@
+{
+  "type": "minecraft:block",
+  "random_sequence": "radaraddon:blocks/fuel_supply",
+  "pools": [
+    {
+      "rolls": 1,
+      "conditions": [{ "condition": "minecraft:survives_explosion" }],
+      "entries": [{ "type": "minecraft:item", "name": "radaraddon:fuel_supply" }]
+    }
+  ]
+}

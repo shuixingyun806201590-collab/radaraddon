@@ -1,0 +1,1 @@
+{"variants":{"facing=north":{"model":"radaraddon:block/fob_core"},"facing=east":{"model":"radaraddon:block/fob_core_east","y":90},"facing=south":{"model":"radaraddon:block/fob_core_south","y":180},"facing=west":{"model":"radaraddon:block/fob_core_west","y":270}}}

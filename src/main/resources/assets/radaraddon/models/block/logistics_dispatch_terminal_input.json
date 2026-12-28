@@ -1,0 +1,1 @@
+{"parent":"minecraft:block/block","ambientocclusion":false,"textures":{"mint":"radaraddon:block/factory07/mint","steel":"radaraddon:block/factory07/steel","particle":"radaraddon:block/factory07/steel"},"elements":[{"name":"Light","from":[9,5.25,0],"to":[12,6.25,0.125],"faces":{"north":{"uv":[4,9.75,7,10.75],"texture":"#mint"}},"shade":false}]}

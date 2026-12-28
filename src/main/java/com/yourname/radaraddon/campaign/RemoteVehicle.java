@@ -53,7 +53,7 @@ public final class RemoteVehicle {
             Vec3 p=VsPhysics.worldPos(VsPhysics.loadedShipById(l,s.shipId));
             if(!CampaignIntel.inWorld(p) || !used.add(s.shipId))continue;
             String key="R"+s.id;
-            out.put(key,new RemoteVehicle(key,s.owner,p,pilot.transport()?RemoteBattle.LIFT:RemoteBattle.HELI,s.shipId,s,null,support.canStrike() && l.getGameTime()<s.untilTick));
+            out.put(key,new RemoteVehicle(key,s.owner,p,pilot.transport()?RemoteBattle.LIFT:RemoteBattle.HELI,s.shipId,s,null,support.canStrike() && (s.gunship() || l.getGameTime()<s.untilTick)));
         }
         var campaignUnits=new ArrayList<>(d.units.values());
         var convoys=CampaignConvoyData.get(l);

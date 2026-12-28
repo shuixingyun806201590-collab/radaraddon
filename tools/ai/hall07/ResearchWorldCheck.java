@@ -97,7 +97,13 @@ public final class ResearchWorldCheck {
             v.unlockRecipe=n.unlockRecipe(); v.iconId=n.iconId(); v.col=n.col(); v.row=n.row();
             v.blurb=n.blurb(); v.media=n.media(); v.extraMats.addAll(n.extraMats());
             var product=TechCatalog.recipe(fresh,v.unlockRecipe);
-            check(product!=null && product.techId().equals(v.id) && product.outputId().equals(v.iconId), "representative "+v.id);
+            if (List.of("ind_build","ind_tools","ind_freight","ind_control").contains(v.id)) {
+                check(v.unlockRecipe.isEmpty() && v.iconId.startsWith("radaraddon:"), "industry gate "+v.id);
+            } else if ("army_logistics".equals(v.branch)) {
+                check(v.unlockRecipe.isEmpty() || product!=null && product.techId().equals(v.id), "army gate "+v.id);
+            } else {
+                check(product!=null && product.techId().equals(v.id) && product.outputId().equals(v.iconId), "representative "+v.id);
+            }
             snap.nodes.add(v);
         }
         for (var r : TechCatalog.recipes(fresh)) {
@@ -108,12 +114,18 @@ public final class ResearchWorldCheck {
             snap.recipes.add(v);
         }
         for (int i=0;i<TechCatalog.MAX_LINES;i++) snap.lines.add(new TechSnapshot.LineView());
-        check(snap.nodes.size()==44 && snap.recipes.size()==389,"runtime catalogue");
+        boolean army=TechCatalog.isBuiltin("army_fob_base");
+        check(snap.nodes.size()==(army?47:44) && snap.recipes.size()==(army?381:359),"runtime catalogue");
+        check(snap.recipes.stream().filter(r->HeavyRecipes.category(r.id)==0).count()==(army?2:0), "raw material gates");
+        check(snap.recipes.stream().filter(r->HeavyRecipes.isUnit(r.id)).count()==(army?16:0), "unit gates");
+        check(TechCatalogSeed.retiredOrderCount("ind_rail")==6 && TechCatalogSeed.retiredOrderCount("eng_signal")==6
+                && "minecraft:observer".equals(TechCatalogSeed.retiredOrderOutput("ind_sensor")), "retired industry orders");
         int payload=wire(snap);
         for (int i=0;i<TechCatalog.MAX_CUSTOM;i++) {
             var extra = new TechSnapshot.RecipeView();
             extra.id="extra_"+i; extra.name="OP "+i; extra.techId="ind_build";
-            extra.outputId="minecraft:stone"; extra.inputs.add(TechCatalog.cost("minecraft:cobblestone",1));
+            extra.outputId="radaraddon:extra_"+i; extra.inputs.add(TechCatalog.cost(HeavyRecipes.MATERIALS,1));
+            extra.seconds=20;
             snap.recipes.add(extra);
         }
         System.out.println("PASS old NBT, investments, retired orders, OP overlays, shared gates, diamonds, default payload "
@@ -129,7 +141,11 @@ public final class ResearchWorldCheck {
             var decoded=TechSnapshot.read(buf);
             check(!buf.isReadable() && decoded.recipes.size()==snap.recipes.size() && decoded.nodes.size()==snap.nodes.size(), "wire boundaries");
             decoded.installClientCatalog();
-            for (var r:snap.recipes) check(TechCatalog.recipe(r.id).outputId().equals(r.outputId),r.id);
+            for (var r:snap.recipes) {
+                var decodedRecipe = TechCatalog.recipe(r.id);
+                check(decodedRecipe.outputId().equals(r.outputId) && decodedRecipe.inputs().equals(r.inputs)
+                        && decodedRecipe.outputCount()==r.outputCount && decodedRecipe.seconds()==r.seconds, r.id);
+            }
             return size;
         } finally {
             buf.release();

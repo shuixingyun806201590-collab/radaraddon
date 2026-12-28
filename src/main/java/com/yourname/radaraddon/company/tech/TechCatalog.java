@@ -13,6 +13,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -88,7 +91,8 @@ public final class TechCatalog {
         }
     }
 
-    public static final int MAX_LINES = 3;
+    public static final int FAB_LINES = 3;
+    public static final int MAX_LINES = FAB_LINES + 2;
     public static final int MAX_CUSTOM = 32;
     public static final int MAX_MAT_SLOTS = 4;
     public static final int QUEST_TTL_MS = 45 * 60 * 1000;
@@ -96,7 +100,7 @@ public final class TechCatalog {
     /** 工厂单次制造秒数上限：7 天。 */
     public static final int MAX_FACTORY_SEC = 7 * 24 * 3600;
     /** 一次开工最多预定多少份（材料/工时按份数放大）。 */
-    public static final int MAX_FACTORY_BATCH = 64;
+    public static final int MAX_FACTORY_BATCH = 16;
     /** 内置种子大致占的列/行，仅参考；画布坐标不按这个封顶。 */
     public static final int LAYOUT_COLS = 32;
     public static final int LAYOUT_ROWS = 16;
@@ -112,12 +116,18 @@ public final class TechCatalog {
 
     private static final Map<String, Node> BUILTIN_NODES = new LinkedHashMap<>();
     private static final Map<String, Recipe> BUILTIN_RECIPES = new LinkedHashMap<>();
+    private static final Map<String, Recipe> SEED_RECIPES = new LinkedHashMap<>();
+    private static final Set<String> SEED_OUTPUTS = new java.util.HashSet<>();
+    private static final Set<String> WARNED = ConcurrentHashMap.newKeySet();
+    private static Predicate<String> registered;
 
     private static volatile Map<String, Node> clientNodes;
     private static volatile Map<String, Recipe> clientRecipes;
 
     static {
         TechCatalogSeed.install();
+        SEED_RECIPES.putAll(BUILTIN_RECIPES);
+        SEED_RECIPES.values().forEach(r -> SEED_OUTPUTS.add(r.outputId()));
         TechPackIO.installJarDefault();
     }
 
@@ -173,14 +183,72 @@ public final class TechCatalog {
         return out;
     }
 
+    /** Called after Forge registration, before loading any world. The registry is stable during play. */
+    static void bindItems(Predicate<String> items) {
+        registered = items;
+        HeavyRecipes.bindMaterials(SEED_RECIPES, items);
+        HeavyRecipes.bindMaterials(BUILTIN_RECIPES, items);
+        BUILTIN_RECIPES.replaceAll((id, r) -> checkedRecipe(r));
+        BUILTIN_RECIPES.values().removeIf(java.util.Objects::isNull);
+    }
+
+    private static boolean known(String itemId) {
+        if (registered == null || registered.test(itemId)) return true;
+        if (WARNED.size() < 1024 && WARNED.add(itemId)) {
+            com.mojang.logging.LogUtils.getLogger().warn("[Factory] Ignoring recipes with unregistered item {}", itemId);
+        }
+        return false;
+    }
+
+    /** Imported packs and world overrides cannot shadow a unit, revive a retired order or
+     * bypass industrial costs. Keep valid custom recipes and old overlays on disk unchanged. */
+    private static Recipe checkedRecipe(Recipe r) {
+        if (r == null || r.id() == null || r.id().isBlank() || r.outputId().isBlank()) return null;
+        Recipe original = SEED_RECIPES.get(r.id());
+        if (HeavyRecipes.isUnit(r.id())) {
+            if (!r.equals(original)) return null;
+        } else if (!known(r.outputId())) return null;
+        if (retiredAi(r)) return null;
+        if (!knownInputs(r)) return null;
+        if (original != null) {
+            // Do not let an old pack change product, gate, batch yield or cut material/time costs.
+            if (!original.outputId().equals(r.outputId()) || !original.techId().equals(r.techId())) return null;
+            if (original.outputCount() != r.outputCount() || !original.inputs().equals(r.inputs())
+                    || original.seconds() > r.seconds()) return knownInputs(original) ? original : null;
+            return r;
+        }
+        if (SEED_OUTPUTS.contains(r.outputId()) || !r.outputId().startsWith("radaraddon:")
+                || r.id().startsWith("unit_") || r.outputId().startsWith("radaraddon:unit_")
+                || r.outputCount() != 1 || r.seconds() < 20) return null;
+        boolean materials = false, fuel = false;
+        for (Cost c : r.inputs()) {
+            if (c.count() < 1 || c.count() > 256) return null;
+            if (HeavyRecipes.MATERIALS.equals(c.itemId()) && !materials) materials = true;
+            else if (HeavyRecipes.FUEL.equals(c.itemId()) && !fuel) fuel = true;
+            else return null;
+        }
+        return materials ? r : null;
+    }
+
+    private static boolean knownInputs(Recipe recipe) {
+        for (Cost c : recipe.inputs()) {
+            if (c.itemId() == null || !known(c.itemId())) return false;
+        }
+        return true;
+    }
+
     public static Map<String, Recipe> mergedRecipes(WorldTechSavedData data) {
+        Map<String, Node> nodes = merged(data);
         LinkedHashMap<String, Recipe> out = new LinkedHashMap<>();
         for (Recipe r : BUILTIN_RECIPES.values()) {
-            if (!retiredAi(r)) out.put(r.id(), r);
+            // Seed items were checked once in bindItems. Re-check non-seed entries at merge.
+            if (r != SEED_RECIPES.get(r.id())) r = checkedRecipe(r);
+            if (r != null && (r.techId().isBlank() || nodes.containsKey(r.techId()))) out.put(r.id(), r);
         }
         if (data != null) {
-            for (Recipe r : data.recipeOverlays.values()) {
-                if (r != null && r.id() != null && !r.id().isBlank() && !retiredAi(r)) out.put(r.id(), r);
+            for (Recipe overlay : data.recipeOverlays.values()) {
+                Recipe r = checkedRecipe(overlay);
+                if (r != null && (r.techId().isBlank() || nodes.containsKey(r.techId()))) out.put(r.id(), r);
             }
             out.entrySet().removeIf(e -> {
                 Recipe r = e.getValue();
@@ -201,6 +269,7 @@ public final class TechCatalog {
     private static boolean retiredAi(Recipe r) {
         if (r == null) return true;
         if ("ecm_ai".equals(r.techId())) return true;
+        if (TechCatalogSeed.retiredOrderOutput(r.id()) != null) return true;
         return isAiItem(r.outputId()) || isRetiredItem(r.outputId());
     }
 
@@ -233,7 +302,14 @@ public final class TechCatalog {
                  "radaraddon:heavy_rocket",
                  "radaraddon:rocket_warhead",
                  "radaraddon:rocket_fuel_tank",
-                 "radaraddon:rocket_thruster" -> true;
+                 "radaraddon:rocket_thruster",
+                 "radaraddon:weapon_hardpoint_placeholder",
+                 "radaraddon:quad_modular_charge", "radaraddon:quad_modular_cluster",
+                 "radaraddon:quad_modular_engine", "radaraddon:quad_modular_fuel",
+                 "radaraddon:quad_modular_gps", "radaraddon:quad_modular_he",
+                 "radaraddon:kg240_bomb", "radaraddon:kg540_bomb", "radaraddon:kg870_bomb",
+                 "radaraddon:fire250_bomb", "radaraddon:fire500_bomb", "radaraddon:fire1000_bomb",
+                 "radaraddon:cluster250_bomb", "radaraddon:cluster500_bomb", "radaraddon:cluster1000_bomb" -> true;
             default -> false;
         };
     }
@@ -532,7 +608,7 @@ public final class TechCatalog {
                 JsonObject m = e.getAsJsonObject();
                 String iid = str(m, "id", "");
                 int n = num(m, "n", 1);
-                if (!iid.isBlank() && n > 0) ins.add(new Cost(iid, Math.min(64, n)));
+                if (!iid.isBlank() && n > 0) ins.add(new Cost(iid, Math.min(256, n)));
             }
         }
         return new Recipe(id, str(o, "name", id), str(o, "techId", ""), ins,
@@ -627,7 +703,7 @@ public final class TechCatalog {
         for (int i = 0; i < in.size(); i++) {
             CompoundTag m = in.getCompound(i);
             String iid = m.getString("id");
-            int n = Math.max(1, Math.min(64, m.getInt("n")));
+            int n = Math.max(1, Math.min(256, m.getInt("n")));
             if (!iid.isBlank()) ins.add(new Cost(iid, n));
         }
         return new Recipe(id, t.getString("name"), t.getString("tech"), ins,

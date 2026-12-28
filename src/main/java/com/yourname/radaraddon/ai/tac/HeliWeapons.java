@@ -30,21 +30,51 @@ final class HeliWeapons {
         return GaWeapons.podRocket(level,ship,GaWeapons.muzzle(level,ship,own,nose,side),d,side);
     }
 
-    static boolean agm(ServerLevel level,Object ship,long host,GaTarget target) {
-        if(!VsPhysics.isLiveLevel(level)||ship==null||target==null)return false;
+    static OpticalObservation observe(ServerLevel level,Object ship,long host,GaTarget target,OpticalChannel channel) {
         Vec3 nose=VsPhysics.directionToWorld(ship,new Vec3(0,0,1),false);
         Vec3 origin=nose==null?null:GaWeapons.gunMuzzle(ship,nose.normalize());
-        if(origin==null||!OpticalRayBudget.of(level).tryCharge(2))return false;
+        if(origin==null)return null;
         Vec3 line=target.pos.subtract(origin);
-        if(line.lengthSqr()<1||nose.normalize().dot(line.normalize())<Math.cos(HeliPlanner.AGM_CONE))return false;
-        // Acquire a real exposed surface. An occluding ship/terrain is never silently accepted as the target.
-        OpticalObservation o=OpticalVisibilityService.acquire(level,origin,line,line.length()+32,OpticalChannel.TV,host);
-        if(o==null||o.target()==null||o.position()==null||!o.visibility().clear()||o.quality()<.1)return false;
-        boolean matches=(target.shipId>0&&o.target().kind()==OpticalTargetKind.SHIP&&o.target().shipId()==target.shipId)
-                || (target.player!=null&&o.target().kind()==OpticalTargetKind.ENTITY&&target.player.equals(o.target().entityId()));
-        if(!matches)return false;
-        var context=new WeaponLaunchContext(null,null,WeaponSeekerMode.VISIBLE,o.target(),o.position(),target.vel,
-                level.getGameTime(),null,OpticalTuning.DEFAULT_LASER_CODE,1);
+        for(int i=0;i<4;i++){
+            if(!OpticalRayBudget.of(level).tryCharge(1))return null;
+            Vec3 ray=switch(i){
+                case 0 -> line;
+                case 1 -> line.add(0,1.4,0);
+                default -> line.add(new Vec3(line.z,0,-line.x).normalize().scale(i==2?1.4:-1.4));
+            };
+            var o=OpticalVisibilityService.acquire(level,origin,ray,ray.length()+32,channel,host);
+            if(o==null||o.target()==null||o.position()==null||!o.visibility().clear()||o.quality()<.1)continue;
+            if(target.shipId>0 && o.target().kind()==OpticalTargetKind.SHIP && o.target().shipId()==target.shipId
+                    || target.player!=null && o.target().kind()==OpticalTargetKind.ENTITY && target.player.equals(o.target().entityId()))return o;
+        }
+        return null;
+    }
+
+    static boolean imaging(ServerLevel level,long host,GaTarget g,OpticalObservation o,HeliRack rack) {
+        boolean infrared=rack.type==HeliPlanner.KIND_KH;
+        var kind=infrared?com.yourname.radaraddon.fleet.FleetRound.KH38MT:com.yourname.radaraddon.fleet.FleetRound.SPIKE;
+        var mode=infrared?WeaponSeekerMode.INFRARED:WeaponSeekerMode.VISIBLE;
+        var origin=OpticalWeaponService.rackOrigin(level,rack.pos);
+        if(origin==null || o==null || o.position()==null)return false;
+        var dir=o.position().subtract(origin).normalize();
+        var context=new WeaponLaunchContext(null,rack.pos,mode,o.target(),o.position(),g.vel,
+                o.tick(),null,OpticalTuning.DEFAULT_LASER_CODE,1);
+        return OpticalWeaponService.fireUsing(level,rack.pos,context,()->{
+            var round=com.yourname.radaraddon.fleet.FleetLaunch.create(level,kind);
+            if(round==null)return false;
+            round.getPersistentData().putBoolean("ai_controlled",true);
+            round.getPersistentData().putLong("radaraddon_host_ship",host);
+            return com.yourname.radaraddon.fleet.FleetLaunch.spawn(level,round,rack.pos,origin,dir);
+        })!=null;
+    }
+
+    static boolean agm(ServerLevel level,Object ship,long host,GaTarget target,OpticalObservation o,java.util.UUID source) {
+        if(o==null || !VsPhysics.isLiveLevel(level))return false;
+        Vec3 nose=VsPhysics.directionToWorld(ship,new Vec3(0,0,1),false);
+        Vec3 origin=nose==null?null:GaWeapons.gunMuzzle(ship,nose.normalize());
+        if(origin==null || nose.normalize().dot(o.position().subtract(origin).normalize())<Math.cos(HeliPlanner.AGM_CONE))return false;
+        var context=new WeaponLaunchContext(null,null,WeaponSeekerMode.LASER,
+                o.target(),o.position(),target.vel,level.getGameTime(),source,OpticalTuning.DEFAULT_LASER_CODE,1);
         var round=McreatorArrow.of(new MissiletansheEntity(MianbaosModernwarfareModEntities.MISSILETANSHE.get(),level),20,5);
         Vec3 dir=o.position().subtract(origin).normalize();
         round.setPos(origin.x,origin.y,origin.z);
@@ -57,6 +87,7 @@ final class HeliWeapons {
         var brain=TacSense.brainPos(ship);
         if(brain==null)return false;
         RackVsLaunch.stampShipVelocityBeforeSpawn(round,level,brain);
+        round.getPersistentData().putBoolean("heli_laser",true);
         if(!OpticalWeaponService.bindObservedAgm(round,context))return false;
         // Binding precedes Join; no register/PendingPgBind may replace this contract with a radar/GPS lock.
         if(!level.addFreshEntity(round))return false;
