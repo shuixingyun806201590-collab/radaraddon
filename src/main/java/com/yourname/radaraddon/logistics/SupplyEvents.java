@@ -28,8 +28,20 @@ public final class SupplyEvents {
         var book=SupplyBook.get(l);if(book.locked())return;
         if(!book.jobs.isEmpty())DispatchRoutes.tick(l,book);
         long now=l.getGameTime();
-        if(now%20!=0)return;
-        if(book.service.values().removeIf(until->until<=now))book.setDirty();
+        if(now%20!=0&&now<book.nextServiceTick)return;
+        var clock=FastCd.get(l);
+        book.nextServiceTick=Long.MAX_VALUE;
+        if(now%20!=0){
+            // Wake only at a paid rearm deadline. Do not accelerate stock pulls or roster ticks.
+            if(clock.enabled())for(var p:book.posts.values())if(p.online())for(var u:p.pool.values()){
+                if(!u.state.equals("REARM"))continue;
+                long due=u.readyAt(clock);
+                if(now>=due)Supplies.finishService(l,book,p,u,now);
+                else book.nextServiceTick=Math.min(book.nextServiceTick,due);
+            }
+            return;
+        }
+        if(book.service.values().removeIf(until->clock.deadline(until,SupplyRules.REARM)<=now))book.setDirty();
         PostSites.debris(l,book);
         Supplies.rehome(l,book);
         var sources=new ArrayList<FrontDepot>();

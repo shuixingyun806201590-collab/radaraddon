@@ -193,6 +193,7 @@ public final class RadioWheelOverlay {
     private static byte miluScatter = MiluStrikeCatalog.SCATTER_MED;
     private static int miluAmmoPage;
     private static int wingMarkPage;
+    private static int stockRevision;
     /** 正在修改的我的标记代号；patching = 兵牌大类 / 类型层是在改它而不是新标。 */
     private static int editCode;
     private static boolean patching;
@@ -231,6 +232,7 @@ public final class RadioWheelOverlay {
             open = true;
             layer = resumeLayer;
             armFreeze(mc);
+            RadioStockView.tick();
             aimHold = aimFar(mc);
             rebuild();
             beginEnter();
@@ -299,6 +301,8 @@ public final class RadioWheelOverlay {
             closeWheel();
             return;
         }
+        RadioStockView.tick();
+        if (layer == LAYER_WING && stockRevision != RadioStockView.revision()) rebuild();
         if(layer==LAYER_REGION && region!=null) {
             region.tick();
             if(!regionStatus.equals(region.status()) && (hover<0 || kinds.size()==1))rebuild();
@@ -410,13 +414,17 @@ public final class RadioWheelOverlay {
         if (layer == LAYER_WING || layer == LAYER_WING_MARK || wingHover) {
             g.drawCenteredString(font, layer == LAYER_WING_MARK
                             ? "选本网标记：对地机下一轮进场打，制空 / 直升机飞过去交战"
-                            : "队友机 " + AirSupportCatalog.COST + "券 · CH-53 准星选落点，看天在附近降落",
+                            : "调用基地库存 · CH-53 准星选落点，看天在附近降落",
                     cx, foot, withAlpha(0xFFB0B0B0, t));
             foot += 12;
         } else if (layer >= LAYER_MILU_KIND && layer <= LAYER_MILU_GRIEF) {
-            MiluStrikeAmmo a = MiluStrikeCatalog.byId(miluAmmo);
-            int unit = MiluStrikeCatalog.costPerVolley(a);
-            g.drawCenteredString(font, "每轮 " + unit + "券 · 封顶10 · 后续轮开火再扣",
+            boolean selected = hover >= 0 && hover < kinds.size() && kinds.get(hover) == KIND_MILU_AMMO;
+            MiluStrikeAmmo a = MiluStrikeCatalog.byId(selected ? natoByteAt(hover) : miluAmmo);
+            String quote = layer == LAYER_MILU_KIND || a == null || layer == LAYER_MILU_AMMO && !selected
+                    ? "按轮扣券 · 选择弹种查看单价"
+                    : a.zh + (a.laser ? " · 激光" : "") + " · 每轮 " + MiluStrikeCatalog.costPerVolley(a)
+                    + "券 · 后续轮开火再扣";
+            g.drawCenteredString(font, quote,
                     cx, foot, withAlpha(0xFFB0B0B0, t));
             foot += 12;
             if (layer == LAYER_MILU_SCATTER) {
@@ -473,6 +481,12 @@ public final class RadioWheelOverlay {
 
     private static void drawSliceFace(GuiGraphics g, Font font, int lx, int ly, int kind, String label, boolean hi, float fade) {
         int ink = hi ? 0xFFFFFFFF : 0xFFB8B8B8;
+        // The center still shows the full action. Keep both inventory figures in the narrow sector.
+        if (kind == KIND_ARMOR_DROP && font.width(label) > 86) {
+            String armor = RadioStockView.armor(), lift = RadioStockView.transport();
+            label = "N90M×" + armor + " IL76×" + lift;
+            if (font.width(label) > 86) label = "坦" + armor + " 机" + lift;
+        }
         String shortL = clipLabel(font, label, 86);
         int tw = font.width(shortL);
         g.fill(lx - tw / 2 - 4, ly - 1, lx + tw / 2 + 4, ly + 11, withAlpha(hi ? 0xCC000000 : 0x66000000, fade));
@@ -624,7 +638,7 @@ public final class RadioWheelOverlay {
             case LAYER_MILU_SCATTER -> "弹幕散布";
             case LAYER_MILU_GRIEF -> "是否破坏方块";
             case LAYER_LIFT -> "CH-53 · 降落";
-            case LAYER_WING -> "队友机 · " + AirSupportCatalog.COST + "券 · 8分钟";
+            case LAYER_WING -> "航空支援 · 基地可用库存";
             case LAYER_WING_MARK -> "队友机打击 · 选标记";
             default -> "电台网";
         };
@@ -679,7 +693,7 @@ public final class RadioWheelOverlay {
             if (MiluHoldClient.holding()) {
                 add("取消场外支援", KIND_MILU_CANCEL);
             }
-            add("场外支援（绿宝石券）", KIND_MILU);
+            add("场外支援", KIND_MILU);
             add("返回", KIND_BACK);
         } else if (layer == 2) {
             add("火力支援", KIND_FIRE);
@@ -720,17 +734,17 @@ public final class RadioWheelOverlay {
             addNato(MiluStrikeCatalog.kindZh(MiluStrikeCatalog.KIND_ROCKET) + " 5发/轮", KIND_MILU_KIND, MiluStrikeCatalog.KIND_ROCKET);
             addNato(MiluStrikeCatalog.kindZh(MiluStrikeCatalog.KIND_MISSILE) + " 1发/轮", KIND_MILU_KIND, MiluStrikeCatalog.KIND_MISSILE);
             addNato(MiluStrikeCatalog.kindZh(MiluStrikeCatalog.KIND_BOMB) + " 1发/轮", KIND_MILU_KIND, MiluStrikeCatalog.KIND_BOMB);
-            add("队友机 " + AirSupportCatalog.COST + "券/8分钟", KIND_WING);
+            add("队友机与空投", KIND_WING);
             add("返回", KIND_BACK);
         } else if (layer == LAYER_WING) {
-            List<String> types = AirSupportCatalog.LABELS;
-            for (int i = 0; i < types.size(); i++) addNato(types.get(i), KIND_WING_TYPE, (byte) i);
+            stockRevision = RadioStockView.revision();
+            for (int i = 0; i < AirSupportCatalog.LABELS.size(); i++)
+                addNato(RadioStockView.flightLabel(i), KIND_WING_TYPE, (byte) i);
             add("队友机打击…", KIND_WING_STRIKE);
             add("CH-53 降落…",KIND_LIFT_MENU);
             add("解散我的队友机", KIND_WING_DISMISS);
-            add("伞兵空投 ×" + com.yourname.radaraddon.radionet.AirdropCatalog.SEATS + " · "
-                    + com.yourname.radaraddon.radionet.AirdropCatalog.cost(com.yourname.radaraddon.radionet.AirdropCatalog.SEATS) + "券", KIND_AIRDROP);
-            add(com.yourname.radaraddon.radionet.AirdropCatalog.ARMOR_LABEL, KIND_ARMOR_DROP);
+            add("空投步兵 余" + RadioStockView.infantry() + "班", KIND_AIRDROP);
+            add(RadioStockView.armorLabel(), KIND_ARMOR_DROP);
             add("返回", KIND_BACK);
         } else if(layer==LAYER_LIFT){
             addNato("在我附近降落",KIND_LIFT,(byte)0);
@@ -754,8 +768,7 @@ public final class RadioWheelOverlay {
             int start = Math.floorMod(miluAmmoPage, pages) * per;
             for (int i = start; i < Math.min(ammos.size(), start + per); i++) {
                 MiluStrikeAmmo a = ammos.get(i);
-                String laser = a.laser ? "·激光 " : " ";
-                addNato(a.zh + laser + a.cost + "券", KIND_MILU_AMMO, a.id);
+                addNato(a.zh + " " + MiluStrikeCatalog.costPerVolley(a) + "券", KIND_MILU_AMMO, a.id);
             }
             if (ammos.size() > per) add("下一组", KIND_PAGE);
             add("返回", KIND_BACK);
@@ -764,7 +777,7 @@ public final class RadioWheelOverlay {
             int unit = MiluStrikeCatalog.costPerVolley(a);
             int rounds = MiluStrikeCatalog.roundsPerVolley(miluKind);
             for (byte n = 1; n <= MiluStrikeCatalog.MAX_VOLLEYS; n++) {
-                addNato(n + "轮 · 每轮" + unit + "券（" + rounds + "发/轮）", KIND_MILU_VOLLEY, n);
+                addNato(n + "轮 " + (n * rounds) + "发 " + (n * unit) + "券", KIND_MILU_VOLLEY, n);
             }
             add("返回", KIND_BACK);
         } else if (layer == LAYER_MILU_SCATTER) {

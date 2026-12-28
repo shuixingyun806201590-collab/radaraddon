@@ -3,6 +3,7 @@ package com.yourname.radaraddon.company.tech;
 import com.yourname.radaraddon.company.CompanyOps;
 import com.yourname.radaraddon.compat.taov.TaovFactionBridge;
 import com.yourname.radaraddon.economy.CommodityIds;
+import com.yourname.radaraddon.logistics.FastCd;
 import com.yourname.radaraddon.shipyard.ChequeCurrency;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -91,6 +92,7 @@ public final class WorldTechOps {
         if (have <= 0) return "§e背包没有绿宝石券";
         int take = Math.min(remain, have);
         if (!ChequeCurrency.tryTake(player, take)) return "§c扣券失败";
+        if (!started(st)) st.timeMark = player.server.overworld().getGameTime();
         st.chequePts += take;
         data.setDirty();
         return "§a已向「" + def.name() + "」投入 " + take + " 绿宝石券（" + st.chequePts + "/" + def.chequeNeed() + "）";
@@ -110,30 +112,75 @@ public final class WorldTechOps {
         if (have <= 0) return "§e没有 TAOV 研发点";
         int take = Math.min(remain, have);
         if (!TaovFactionBridge.takeResearchPoints(player, take)) return "§c扣研发点失败";
+        if (!started(st)) st.timeMark = player.server.overworld().getGameTime();
         st.rpPts += take;
         data.setDirty();
         return "§a已向「" + def.name() + "」投入 " + take + " 研发点（" + st.rpPts + "/" + def.rpNeed() + "）";
     }
 
+    public static void wakeIfDue(MinecraftServer server) {
+        if (server.overworld().getGameTime() >= WorldTechSavedData.get(server).nextDeadline) tick(server);
+    }
+
+    static long researchDue(TechCatalog.Node def, WorldTechSavedData.NodeState st, FastCd clock, long tick) {
+        long mark = st.timeMark < 0 ? tick : st.timeMark;
+        long due = mark + Math.max(0, def.timeNeed() - st.timePts) * 20L;
+        return clock.deadline(due, def.timeNeed() * 20L);
+    }
+
+    static int progress(TechCatalog.Node def, WorldTechSavedData.NodeState st, FastCd clock, long tick) {
+        if (st == null) return 0;
+        int seconds = clock.seconds(def.timeNeed());
+        if (st.complete || st.timePts >= def.timeNeed()) return seconds;
+        if (!started(st)) return 0;
+        long left = Math.max(0, researchDue(def, st, clock, tick) - tick);
+        return (int)Math.max(0, seconds - (left + 19) / 20);
+    }
+
+    static long advanceResearch(TechCatalog.Node def, WorldTechSavedData.NodeState st, FastCd clock, long tick) {
+        if (!started(st) || st.timePts >= def.timeNeed()) return Long.MAX_VALUE;
+        if (st.timeMark < 0 || st.timeMark > tick) st.timeMark = tick;
+        long due = researchDue(def, st, clock, tick);
+        if (tick >= due) {
+            st.timePts = def.timeNeed();
+            return Long.MAX_VALUE;
+        }
+        int seconds = (int)((tick - st.timeMark) / 20);
+        st.timePts += seconds;
+        st.timeMark += seconds * 20L;
+        return due;
+    }
+
     public static void tick(MinecraftServer server) {
         if (server == null) return;
         WorldTechSavedData data = WorldTechSavedData.get(server);
+        data.nextDeadline = Long.MAX_VALUE;
+        var clock = FastCd.get(server.overworld());
+        long tick = server.overworld().getGameTime();
         boolean dirty = false;
         long now = System.currentTimeMillis();
         var catalog=TechCatalog.merged(data);
         var phase=stages(data,catalog);
         boolean completed=false;
         for (TechCatalog.Node def : catalog.values()) {
-            if (!unlocked(data,catalog,phase,def.id())) continue;
+            if (!unlocked(data,catalog,phase,def.id())) {
+                var paused = data.nodes.get(def.id());
+                if (paused != null && paused.timeMark >= 0) {
+                    paused.timeMark = -1;
+                    dirty = true;
+                }
+                continue;
+            }
             WorldTechSavedData.NodeState st = data.node(def.id());
             if (st.complete) continue;
             if (!started(st)) {
-                if (st.timePts != 0) {
+                if (st.timePts != 0 || st.timeMark >= 0) {
                     st.timePts = 0;
+                    st.timeMark = -1;
                     dirty = true;
                 }
             } else if (st.timePts < def.timeNeed()) {
-                st.timePts = Math.min(def.timeNeed(), st.timePts + 1);
+                data.nextDeadline = Math.min(data.nextDeadline, advanceResearch(def, st, clock, tick));
                 dirty = true;
             }
             if (def.quest() != TechCatalog.QuestKind.NONE) {
@@ -238,6 +285,7 @@ public final class WorldTechOps {
         if (remain <= 0) return "§e物品材料已经投满";
         int took = takeMatching(player, def.extraMats(), remain);
         if (took <= 0) return "§e背包没有对应材料";
+        if (!started(st)) st.timeMark = player.server.overworld().getGameTime();
         st.matPts += took;
         data.setDirty();
         return "§a已向「" + def.name() + "」投入材料 " + took + " 件（" + st.matPts + "/" + need + "）";
@@ -248,6 +296,8 @@ public final class WorldTechOps {
         var catalog=TechCatalog.merged(data);
         var phase=stages(data,catalog);
         StringBuilder sb = new StringBuilder("§b全服科技 "+phase.title(phase.current)+"  "+phase.summary(phase.current)+"\n");
+        var clock = FastCd.get(player.serverLevel());
+        long tick = player.server.overworld().getGameTime();
         for (TechCatalog.Node def : catalog.values()) {
             WorldTechSavedData.NodeState st = data.nodes.get(def.id());
             boolean open = unlocked(data,catalog,phase,def.id());
@@ -255,12 +305,12 @@ public final class WorldTechOps {
                     : (!open ? "§8锁" : "§e推");
             int cheque = st == null ? 0 : st.chequePts;
             int rp = st == null ? 0 : st.rpPts;
-            int time = st == null ? 0 : st.timePts;
+            int time = progress(def, st, clock, tick);
             sb.append(mark).append(" §f").append(def.name())
                     .append(" §7券").append(cheque).append("/").append(def.chequeNeed())
                     .append(" 点").append(rp).append("/").append(def.rpNeed())
                     .append(" 时").append(TechCatalog.formatSec(time)).append("/")
-                    .append(TechCatalog.formatSec(def.timeNeed()));
+                    .append(TechCatalog.formatSec(clock.seconds(def.timeNeed())));
             if (def.questNeed() > 0) {
                 int quest = st == null ? 0 : st.questPts;
                 sb.append(" 任").append(quest).append("/").append(def.questNeed());
@@ -274,7 +324,7 @@ public final class WorldTechOps {
         return st.chequePts > 0 || st.rpPts > 0 || st.matPts > 0;
     }
 
-    private static boolean isDone(TechCatalog.Node def, WorldTechSavedData.NodeState st) {
+    static boolean isDone(TechCatalog.Node def, WorldTechSavedData.NodeState st) {
         if (st.chequePts < def.chequeNeed()) return false;
         if (st.rpPts < def.rpNeed()) return false;
         if (st.timePts < def.timeNeed()) return false;

@@ -19,6 +19,7 @@ final class DispatchRoutes {
     }
     private static boolean unload(SupplyPost p,FreightOrder order){
         if(order.unit!=null){
+            if(p.sea()&&!carrierAllows(order.unit.model,p.barracks!=null))return false;
             if(p.pool.size()>=MAX_UNITS||p.field&&p.count(order.unit.type())>=cap(order.unit.type()))return false;
             p.pool.put(order.unit.id,order.unit);order.unit=null;
         }else if(order.amount>0){
@@ -38,9 +39,13 @@ final class DispatchRoutes {
     }
     static String send(ServerLevel l,SupplyBook book,SupplyPost from,SupplyPost to,String key,int count,String mode){
         if(!from.rearReady()||!from.online()||to==null||to==from||!from.owner.equals(to.owner)||!to.online())return "收发基地未就绪";
+        if((from.sea()||to.sea())&&!"auto".equals(mode)&&!"heli".equals(mode))return "航母仅支持自动交接或直升机调拨";
         Vec3 a=from.world(l),b=to.world(l);if(a==null||b==null)return "航母位置暂不可用";
         FreightOrder order;
         SupplyUnit unit=Supplies.find(from,key);
+        boolean troops=unit!=null&&unit.type()!=2;
+        if(from.sea()&&!PostSites.carrierReady(l,from,troops)||to.sea()&&!PostSites.carrierReady(l,to,troops))
+            return troops?"请确认同舰军营与甲板在线":"航母或甲板暂不可用";
         if(unit==null){
             if(count<1||from.get(key)<count||to.free(key)<count)return "发货库存或目标仓位不足";
         }else if(count!=1||!unit.parked()||!book.room(to,unit.model,1))return "单位未入库或目标编制已满";
@@ -119,6 +124,7 @@ final class DispatchRoutes {
     }
     static void replenish(ServerLevel l,SupplyBook b,SupplyPost p){
         if(!p.auto||!p.rearReady()||p.deficits.isEmpty())return;
+        if(p.sea()&&!PostSites.carrierReady(l,p,false))return;
         for(String model:List.copyOf(p.deficits.keySet())){
             if(!b.room(p,model,1))continue;
             var data=WorldTechSavedData.get(l.getServer());
@@ -130,7 +136,7 @@ final class DispatchRoutes {
             for(var input:recipe.inputs())cost.merge(input.itemId(),input.count(),Integer::sum);
             if(cost.isEmpty()||!p.pay(cost))continue;
             var unit=new SupplyUnit(model,false);
-            unit.state="REARM";unit.readyAt=l.getGameTime()+20L*recipe.seconds();
+            unit.state="REARM";unit.ready(l.getGameTime()+20L*recipe.seconds(),20*recipe.seconds());
             p.pool.put(unit.id,unit);p.deficits.computeIfPresent(model,(k,v)->v<=1?null:v-1);b.setDirty();
         }
     }
@@ -211,7 +217,7 @@ final class DispatchRoutes {
                 if(dock(src,o))it.remove();
                 else o.broken=true;
             }else{
-                boolean delivered=unload(dst,o);
+                boolean delivered=(!dst.sea()||PostSites.carrierReady(l,dst,o.unit!=null&&o.unit.type()!=2))&&unload(dst,o);
                 if(delivered&&!o.item.isEmpty()&&!truck&&dst.field)LogisticFront.airlift(l,o.position.x,o.position.z);
                 o.returning=true;o.road.reset();var previous=o.motion;o.motion=new CompoundTag();o.leg=UUID.randomUUID();
                 if(previous.contains("structureHp"))o.motion.putFloat("structureHp",previous.getFloat("structureHp"));

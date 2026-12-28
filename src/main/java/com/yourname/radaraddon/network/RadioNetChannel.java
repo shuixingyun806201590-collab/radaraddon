@@ -13,6 +13,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 public final class RadioNetChannel {
 
     /**
+     * 23: owner-only support counts and active artillery quote (IDs 4 and 5).
      * 22: support vehicle repair request, service and front formation reports.
      * 16: friendly squad profiles, three shared moods and movement status.
      * 15: quick moves, navigation polylines and individual buildings.
@@ -28,7 +29,7 @@ public final class RadioNetChannel {
      * 2: RadioNetOpPacket (C2S, D7: call with chosen marks / addressee marks done / caller cancels).
      * 1: RadioNetDeltaPacket (S2C, per-net incremental marks/stations for subscribed players).
      */
-    private static final String PROTOCOL = "22";
+    private static final String PROTOCOL = "23";
     public static String protocol() { return PROTOCOL; }
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation("radaraddon", "radionet"),
@@ -51,6 +52,10 @@ public final class RadioNetChannel {
                 RegionRequest::handle, java.util.Optional.of(net.minecraftforge.network.NetworkDirection.PLAY_TO_SERVER));
         CHANNEL.registerMessage(id++, RegionSnapshot.class, RegionSnapshot::encode, RegionSnapshot::decode,
                 RegionSnapshot::handle, java.util.Optional.of(net.minecraftforge.network.NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(id++, RadioStockRequest.class, RadioStockRequest::encode, RadioStockRequest::decode,
+                RadioStockRequest::handle, java.util.Optional.of(net.minecraftforge.network.NetworkDirection.PLAY_TO_SERVER));
+        CHANNEL.registerMessage(id++, RadioStockSnapshot.class, RadioStockSnapshot::encode, RadioStockSnapshot::decode,
+                RadioStockSnapshot::handle, java.util.Optional.of(net.minecraftforge.network.NetworkDirection.PLAY_TO_CLIENT));
     }
 
     /** 客户端发服务端。 */

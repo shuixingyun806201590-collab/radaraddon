@@ -124,6 +124,11 @@ public final class FactoryCatalogCheck {
         check(HeavyRecipes.carrierEligible("fuel_supply") && HeavyRecipes.carrierEligible("unit_rseji_tv")
                 && HeavyRecipes.isAir("unit_fighter") && !HeavyRecipes.carrierEligible("unit_fighter")
                 && !HeavyRecipes.carrierEligible("unit_n90m") && !HeavyRecipes.isUnit("unit_fake"), "carrier");
+        for(var model:List.of("infantry","ifv8","n54","n90m","z90m","n1000"))
+            check(!HeavyRecipes.carrierEligible("unit_"+model)
+                    && HeavyRecipes.carrierEligible("unit_"+model,true),"same-ship core required "+model);
+        for(var model:List.of("truck","attack","fighter","il76","fake"))
+            check(!HeavyRecipes.carrierEligible("unit_"+model,true),"carrier rejection "+model);
         price(all, "aesa", 16, 8, 75);
         price(all, "dispatch_terminal", 4, 2, 40);
         price(all, "barracks_core", 12, 6, 60);

@@ -20,7 +20,8 @@ public class LandingChecks {
                 if(i==2)check(t==(town==0?SquadTemplate.ANTI_AIR:SquadTemplate.ANTI_TANK));
                 count+=t.roster(count).length;
             }
-            check(count==(motor?22:19));
+            // The current motor group has 13 seats and the mechanized group has six.
+            check(count==(motor?23:21));
         }
         System.out.println("PASS shore, pier, range, party, garrison variants");
     }

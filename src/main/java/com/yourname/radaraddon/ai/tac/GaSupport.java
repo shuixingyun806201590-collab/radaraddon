@@ -21,7 +21,7 @@ import java.util.Set;
  * 其他飞机的 support 为 null，行为一字不变。三套规划器都不改，只换输入：巡逻中心 {@code memory.anchor}（{@link SupportOrbit}）、
  * 候选目标（本类 {@link #scan} / {@link #tacTarget}）、对地机的固定目标 {@code fixed}。
  * <ul>
- * <li>弹药不限（用户 11-05）：每 tick 补满；只有油量（时间）限制，到时 {@link #rtb} 飞向远处离场点，飞远即由电台侧删船；</li>
+ * <li>电台库存机携带有限弹药，沿用其他来源的原有补弹规则；油量（时间）受限，到时 {@link #rtb} 飞向远处离场点，飞远即由电台侧删船；</li>
  * <li>自主交战：对地 / 直升机只打本网新鲜敌对标记 {@link #ENGAGE_R} 米内的敌方 AI 地面目标；制空只打盘旋中心或敌对标记
  *     {@link #AIR_R} 米内的敌方 AI 飞机；没有就只盘旋；</li>
  * <li>永不打步行玩家；默认不打玩家载具与任何队友机（服务器 PvP 开关放开）；</li>
@@ -57,6 +57,20 @@ public final class GaSupport {
 	boolean striking;
 	long strikeSince, firstShotAt = -1, arrivedAt = -1, shotsAtCall;
 	Vec3 strikePoint;
+	// Inventory-backed radio flights have one magazine per sortie. No other pilot changes mode.
+	private boolean baseStores, empty;
+	static final int ROCKETS = 2 * 14, GUN_ROUNDS = 300; // two standard pods and one gun belt
+	private TacV home;
+	public void useBaseStores(Vec3 pad) {
+		baseStores = true;
+		if (driver != HELI && pad != null) home = TacSense.v(pad);
+	}
+	boolean limited() { return baseStores; }
+	public boolean outOfAmmo() { return baseStores && empty; }
+	static int gunLeft(GaSupport support, long used) {
+		return support != null && support.limited() ? (int)Math.max(0, GUN_ROUNDS - used) : Integer.MAX_VALUE;
+	}
+
 	boolean rtb;
 	long rtbSince;
 	TacV egress;
@@ -92,7 +106,7 @@ public final class GaSupport {
 
 	public boolean returning() { return rtb; }
 
-	public boolean canStrike() { return !striking && !rtb; }
+	public boolean canStrike() { return !striking && !rtb && !outOfAmmo(); }
 
 	/** 本次呼叫指定的进入钟点（0 = 不指定）。 */
 	public int ingressHour() { return ingressHour; }
@@ -146,7 +160,8 @@ public final class GaSupport {
 		rtb = true;
 		rtbSince = now;
 		striking = false;
-		egress = SupportOrbit.egress(anchor, pos == null ? anchor : TacSense.v(pos));
+		// Fixed wings leave the active scene toward their airfield. Helicopters keep their own approach.
+		egress = SupportOrbit.egress(anchor, home != null ? home : pos == null ? anchor : TacSense.v(pos));
 		setup = false;
 		heldFixed = null;
 	}
@@ -241,7 +256,7 @@ public final class GaSupport {
 
 	// ------------------------------------------------------------------ per-driver hooks
 
-	/** 对地机 tick 前：盘旋中心、弹药补满、呼叫超时 / 返航时清固定目标。 */
+	/** 对地机 tick 前：盘旋中心、弹药检查、呼叫超时 / 返航时清固定目标。 */
 	void before(GaPilot p, long now) {
 		if (setupTick(p.last == null ? null : p.last.pos, now) && heldFixed != null) {
 			p.fixed = heldFixed;
@@ -249,7 +264,7 @@ public final class GaSupport {
 			heldFixed = null;
 		}
 		p.memory.anchor = centre();
-		p.agm.rounds = GaAgmStock.ROUNDS;
+		if (!baseStores) p.agm.rounds = GaAgmStock.ROUNDS;
 		if (callTimedOut(now) || rtb) {
 			if (p.fixed != null) {
 				p.fixed = null;
@@ -263,6 +278,8 @@ public final class GaSupport {
 	 * 规划器自己结束了这一轮）不算，固定目标留着再进一轮，{@link #CALL_GIVE_UP} 秒兜底。探针。
 	 */
 	void after(GaPilot p) {
+		if (baseStores) empty = p.jdam ? p.jdamShots > 0 : p.cbu ? p.bombsLeft == 0
+				: p.agm.rounds == 0 && p.rockets >= ROCKETS && gunLeft(this, p.gunRounds) == 0;
 		shots = p.shotsAgm + p.rockets + p.gunRounds + p.jdamShots + p.bombShots + p.heavyShots;
 		int passes = p.memory.passes;
 		if (lastPasses < 0) lastPasses = passes;
@@ -286,16 +303,19 @@ public final class GaSupport {
 				p.last == null ? null : p.last.pos);
 	}
 
-	/** 制空机 tick 前：盘旋中心、导弹补满。 */
+	/** 制空机 tick 前：盘旋中心、弹药检查。 */
 	void beforeTac(TacPilot p, long now) {
 		setupTick(p.last == null ? null : p.last.pos, now);
 		p.memory.anchor = centre();
-		p.far = TacPilot.FAR_ROUNDS;
-		p.close = TacPilot.CLOSE_ROUNDS;
+		if (!baseStores) {
+			p.far = TacPilot.FAR_ROUNDS;
+			p.close = TacPilot.CLOSE_ROUNDS;
+		}
 		callTimedOut(now);
 	}
 
 	void afterTac(TacPilot p, long now) {
+		if (baseStores) empty = p.far == 0 && p.close == 0 && gunLeft(this, p.gunRounds) == 0;
 		shots = p.shotsFar + p.shotsClose + p.gunRounds;
 		TacV pos = p.last == null ? null : p.last.pos;
 		stationProgress(pos, now);
@@ -310,6 +330,8 @@ public final class GaSupport {
 	}
 
 	void afterHeli(HeliPilot p, long now) {
+		if (baseStores && !p.transport()) empty = p.stores.initialized && p.stores.gun == 0
+				&& p.stores.rounds(HeliPlanner.KIND_AGM) == 0;
 		shots = p.shotsAgm + p.shotsAam + p.gunRounds + p.rockets;
 		TacV pos = p.body == null ? null : p.body.pos;
 		stationProgress(pos, now);

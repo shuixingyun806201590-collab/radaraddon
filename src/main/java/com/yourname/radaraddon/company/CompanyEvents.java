@@ -25,7 +25,10 @@ public final class CompanyEvents {
         } catch (RuntimeException e) {
             RadarAddonMod.LOGGER.error("[Strike] photo tick failed", e);
         }
-        if ((event.getServer().getTickCount() % 20) != 0) return;
+        if ((event.getServer().getTickCount() % 20) != 0) {
+            com.yourname.radaraddon.company.tech.WorldTechOps.wakeIfDue(event.getServer());
+            return;
+        }
         try {
             CompanyOps.tickHolds(event.getServer());
         } catch (Throwable ignored) {}

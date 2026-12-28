@@ -35,6 +35,11 @@ public final class FactoryPanel {
     private String selected="",target="",message="";
     private long until;
 
+    private int seconds(RecipeView recipe,int batches) {
+        int normal=recipe.seconds*batches;
+        return state.getBoolean("fastcd")?Math.min(5,normal):normal;
+    }
+
     public void enter(BlockPos hall,String recipe) {
         this.hall=hall;
         selected=recipe;
@@ -98,7 +103,7 @@ public final class FactoryPanel {
                 g.renderItem(new ItemStack(ForgeRegistries.ITEMS.getValue(new ResourceLocation(r.outputId))),15,y+9);
             }
             ui.compact(37,y+13,134,r.name,focus?MINT:r.unlocked?PAPER:MUTED);
-            ui.label(174,y+13,40,r.unlocked?r.seconds+"s":"锁定",r.unlocked?MUTED:GOLD);
+            ui.label(174,y+13,40,r.unlocked?seconds(r,1)+"s":"锁定",r.unlocked?MUTED:GOLD);
             ui.hit(9,y,206,34,()->choose(r.id));
         }
         if(rows.size()>10) {
@@ -144,10 +149,10 @@ public final class FactoryPanel {
             }
         };
     }
-    private static float fraction(CompoundTag job,RecipeView recipe) {
+    private float fraction(CompoundTag job,RecipeView recipe) {
         if (job.getInt("ready")>0) return 1;
         int duration=job.getInt("duration");
-        if (duration<=0 && recipe!=null) duration=recipe.seconds*20*Math.max(1,job.getInt("qty"));
+        if (duration<=1 && recipe!=null) duration=20*seconds(recipe,Math.max(1,job.getInt("qty")));
         return Mth.clamp(1-job.getInt("ticks")/(float)Math.max(1,duration),0,1);
     }
     private void blueprint(GuiGraphics g,RecipeView r,TechSnapshot tech,ListTag jobs) {
@@ -186,23 +191,25 @@ public final class FactoryPanel {
         for(int i=0;i<r.inputs.size();i++) {
             var cost=r.inputs.get(i);
             int need=cost.count()*qty,have=stock.getInt(cost.itemId());
-            int y=99+i*13;
+            // A snapshot can carry up to six costs. Leave the stock-source line clear.
+            int y=r.inputs.size()>4 ? 95+i*10 : 99+i*13;
             ui.compact(597,y,89,materialName(cost.itemId()),PAPER);
             ui.compact(691,y,91,have+" / "+need,have<need?GOLD:MINT);
             enough&=have>=need;
         }
-        ui.compact(597,153,185,"出货口  +  相邻容器  +  背包",MUTED);
+        ui.compact(597,155,185,"出货口  +  相邻容器  +  背包",MUTED);
         ui.fill(597,166,185,1,LINE);
         ui.button(597,171,20,17,"−",AQUA,false,()->qty=Math.max(1,qty-1));
         ui.label(621,176,28,"×"+qty,PAPER);
         ui.button(649,171,20,17,"+",AQUA,false,()->qty=Math.min(16,qty+1));
         ui.button(673,171,33,17,"×16",AQUA,false,()->qty=16);
-        ui.compact(713,176,69,(qty*r.seconds)+" 秒",PAPER);
+        ui.compact(713,176,69,seconds(r,qty)+" 秒",PAPER);
         var port=state.getCompound("port");
         var dest=base();
         boolean cargo=!HeavyRecipes.strategicProduct(r.id,r.outputId).isEmpty();
         boolean strategic=tab==2 || cargo&&!target.isEmpty();
-        boolean valid=!strategic || dest.getBoolean("ready") && (!dest.getBoolean("sea") || tab!=2 || HeavyRecipes.carrierEligible(r.id));
+        boolean shipBlocked=tab==2 && dest.getBoolean("sea") && !HeavyRecipes.carrierEligible(r.id,dest.getBoolean("barracks"));
+        boolean valid=!strategic || dest.getBoolean("ready") && !shipBlocked;
         boolean enabled=!state.isEmpty() && enough && r.unlocked && valid && (strategic || !auto || !port.isEmpty());
         String id=r.id;
         String receiver=strategic?target:"";
@@ -211,12 +218,12 @@ public final class FactoryPanel {
         ui.compact(597,195,185,strategic?(tab==1?"弹药直发  /  后方战略库":"后方基地收货"):port.isEmpty()?"未绑定  /  使用背包":port.getString("name")+(port.getBoolean("loaded")?"":" · 离线"),port.getBoolean("loaded")?MINT:MUTED);
         ui.button(597,209,91,18,strategic?"战略库入账":auto?"■ 自动吐货":"□ 自动吐货",MINT,!strategic&&auto,strategic?null:()->auto=!auto);
         ui.button(692,209,90,18,"地图选点",JADE,false,()->Minecraft.getInstance().setScreen(
-                new OperationScreen(parent,hall,baseId->{target=baseId;refresh();})));
+                new OperationScreen(parent,hall,baseId->{target=baseId;refresh();},id)));
         String route=tab==1&&!strategic?(cargo?"弹药  →  ":"军工  →  ")+(auto?"绑定出货口":"电台取货"):target.isEmpty()?
                 (tab==2?"请选择后方基地":"本地出货  /  可用于建造首座基地"):
                 (dest.getBoolean("sea")?"航母":"陆基")+"  →  "+dest.getString("name")+"  "+dest.getString("reason");
-        if(tab==2 && dest.getBoolean("sea") && !HeavyRecipes.carrierEligible(r.id))
-            route="航母只接收垂直起降航空器与补给";
+        if(shipBlocked && dest.getBoolean("ready"))
+            route=HeavyRecipes.carrierEligible(r.id,true)?"步兵与装甲需同舰军营核心在线":"航母不接收卡车或固定翼飞机";
         ui.compact(597,236,target.isEmpty()?185:144,route,valid?JADE:GOLD);
         if(!target.isEmpty()) ui.button(745,231,37,18,"清除",JADE,false,()->target="");
         var techNode=tech.node(r.techId);

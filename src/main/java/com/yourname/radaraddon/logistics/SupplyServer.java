@@ -60,14 +60,17 @@ final class SupplyServer implements FactoryLink.Backend,SupplyBaseEndpoint {
     }
     static String canDeliver(ServerLevel l,SupplyBook b,SupplyPost p,String product,int count){
         if(p==null||p.field||b.locked())return "请选定自己的后方战略库";
-        if(!p.rearReady())return p.sea()?"请先划设航母机场区":"陆地收货需军营与机场控制端";
+        if(!p.rearReady())return p.sea()?(p.airport==null?"请在同舰放置机场控制端":"请先划设航母机场区"):"陆地收货需军营与机场控制端";
         if(!p.online())return "后方战略库已离线";
-        if(p.sea()&&p.world(l)==null)return "航母暂不可用";
+        if(p.sea()&&(!PostSites.carrierReady(l,p,false)||p.world(l)==null))return "航母或甲板暂不可用";
         if(product==null||count<=0||count>STOCK)return "无效订单";
         String cargo=SupplyRules.cargo(product);
         if(MATERIALS.equals(cargo)||FUEL.equals(cargo)||Warehouse.munition(cargo))return p.free(cargo)>=count?"":"仓位不足";
         if(group(product)<0)return "该编制没有合法蓝图";
-        if(p.sea()&&!carrierAllows(product))return "航母只接收垂直起降航空器及物资";
+        if(p.sea()&&!carrierAllows(product)){
+            if(!carrierAllows(product,true))return "航母不接收卡车或固定翼飞机";
+            if(!PostSites.carrierReady(l,p,true))return "步兵与装甲需同舰军营核心在线";
+        }
         return b.room(p,product,count)?"":"后方单位仓位不足";
     }
     @Override public String credit(MinecraftServer server,UUID owner,String base,String product,int count,UUID ticket){
@@ -91,17 +94,19 @@ final class SupplyServer implements FactoryLink.Backend,SupplyBaseEndpoint {
         if(!PostSites.live(l)||from==null||!canCommand(l,owner,shipId))return null;
         SupplyPost best=null;double range=Double.MAX_VALUE;
         for(var p:SupplyBook.get(l).posts.values()){
-            if(!p.owner.equals(owner)||!p.airfield())continue;
-            Vec3 where=p.world(l,p.pad());if(where==null)continue;
+            if(!p.owner.equals(owner))continue;
+            Vec3 where=PostSites.servicePad(l,p);if(where==null)continue;
             double d=from.distanceToSqr(where);
-            if(best==null||p.field&&!best.field||p.field==best.field&&d<range){best=p;range=d;}
+            // A moving deck is also a forward service point. It does not require a land road.
+            boolean forward=p.field||p.sea(),previous=best!=null&&(best.field||best.sea());
+            if(best==null||forward&&!previous||forward==previous&&d<range){best=p;range=d;}
         }
         return best==null?null:best.id;
     }
     @Override public Vec3 pad(ServerLevel l,UUID owner,UUID base){
         if(!PostSites.live(l))return null;
         var p=SupplyBook.get(l).posts.get(base);
-        return p!=null&&p.owner.equals(owner)&&p.airfield()?p.world(l,p.pad()):null;
+        return p!=null&&p.owner.equals(owner)?PostSites.servicePad(l,p):null;
     }
     @Override public boolean canCommand(ServerLevel l,UUID owner,long shipId){
         if(!PostSites.live(l)||owner==null||shipId<=0)return false;
@@ -179,7 +184,7 @@ final class SupplyServer implements FactoryLink.Backend,SupplyBaseEndpoint {
         }else if(unit!=null&&Supplies.airPending(unit,base))return false;
         UUID token=new UUID(owner.getMostSignificantBits(),shipId);
         long now=l.getGameTime();
-        if((pending==0&&b.service.getOrDefault(token,0L)>now)||!p.pay(cost)){
+        if((pending==0&&FastCd.deadline(l,b.service.getOrDefault(token,0L),REARM)>now)||!p.pay(cost)){
             if(unit!=null&&unit.state.equals("RECALL")){Supplies.airDenied(unit);b.setDirty();}
             return false;
         }

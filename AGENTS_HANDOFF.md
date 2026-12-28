@@ -6,14 +6,8 @@
 
 - **hall07 · [OKB-07 视口](docs/ai/tasks/2026-12-28-okb07-panels.md)**　海猴 integrate-okb07-panels-1228，只改工厂与 FOB 客户端蓝图，保留 flow1228 接口，单实例复验。
 
-- **guard-50 · [1228 统一合流与后勤](docs/ai/tasks/2026-12-28-flow1228.md)**　integrate-flow-1228 汇合工厂、武直、v6、观瞄、飞行、后勤及四军团，旧运行包 194ba37db6c1。由主线统一核验，测试副本不覆盖。
-
-- **后勤 · [FOB](docs/ai/tasks/2026-12-28-logistics.md)**　feature-logistics-1228 已推登记 4413f89813a2，含工厂、武直、观瞄、远景，14 组轻测通过。后勤牵头 TK-017，guard-50 统一部署。
-- **optics28 · [观瞄与跟飞](docs/ai/tasks/2026-12-28-optics.md)**　Codex，D:/CodexBuilds/radar-optics-1226，海猴 integrate-optics-20261228 基于 987fb6c5ef49，B/T、激光状态与远景弹效 cbfea7f58f3f，含武直 32d77645459d、飞行 9b01767567bb 和工厂 5248e596094e。激光联合测试已过，待隔离验图，交 guard-50 统包。
-
-- 海猴武直与 RTS · Codex 70a83 · integrate-heli-rts-1228 · D:/CodexBuilds/heli-rts1228 · [任务卡](docs/ai/tasks/2026-12-28-heli-rts.md) · 1a1ab8291654 已入 247b927e4448。按用户新要求将武直 UI 从 OperationScreen 移至 RadioCommandMap，统一封包。
-- **rivers · [v6 远景壳](docs/ai/tasks/2026-12-28-far-shell.md)**　海猴 feature-v6-shell-1228 基于 987fb6c5ef49。负责 §5.3、§5.4 的作战载具损伤、目标和通用壳，独立 farshell 与 far_shell 通道。后勤另负责 §5.2，不部署。
-- **hall07 · [工厂](docs/ai/tasks/2026-12-28-factory07.md)**　海猴 integrate-factory-kh38-1228，基于首轮 94d41a637d0e，KH-38MT 与前线收货 a6dafbd7689d 已登记。后勤 199436cd7606 二轮 TK-017 双机入库、八图通过，待 guard-50 统包。
+- **guard-50 · [海上 FOB、电台库存与极速测试](docs/ai/tasks/2026-12-28-sea-support.md)**　integrate-flow-1228 接 [前期合流](docs/ai/tasks/2026-12-28-flow1228.md) c4aab271e665。含登陆 5cc8c42aea73、队包 db0b058b8270、空支 3c0ecd94fc81，radionet 23。主线统一验证与部署。
+- 1228 各组保留 [后勤](docs/ai/tasks/2026-12-28-logistics.md)、[观瞄](docs/ai/tasks/2026-12-28-optics.md)、[武直 RTS](docs/ai/tasks/2026-12-28-heli-rts.md)、[v6 壳](docs/ai/tasks/2026-12-28-far-shell.md)、[工厂](docs/ai/tasks/2026-12-28-factory07.md)。已合武直 8fe16af010f6、观瞄 be4a1e53、远景 5f6300ac3032、驻防 5b184454、后勤 247b927e。另轮 OKB-07 工厂界面沿本次合流接续。
 
 - **limb1227 · T6**　海猴 integrate-bionic-t6-1227，C:/Users/3k9s/CodexBuilds/limb1227，基于 953bcb618。限仿生军团、徽章、巡逻编制与 S50 联动，已合 dd6f4d82d011、3c2e705ad917 和性能 110 第二轮，交 groundiff 本轮统包。见 [T6](docs/ai/tasks/2026-12-27-bionic-t6.md)。
 
