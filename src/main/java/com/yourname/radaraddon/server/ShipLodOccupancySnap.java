@@ -1,22 +1,63 @@
 package com.yourname.radaraddon.server;
 
 import com.yourname.radaraddon.network.ShipLodOccupancyPacket;
+import com.yourname.radaraddon.vessel.VesselCells;
+import java.util.*;
+import net.minecraft.server.level.ServerLevel;
+import org.valkyrienskies.core.api.ships.LoadedShip;
 
-/**
- * 船 LOD 占用缓存条目。必须是独立顶层类：挂在 {@code @EventBusSubscriber} 上的
- * 内部 record 会在 Forge {@code ModuleClassLoader} 下变成 {@code ClassNotFoundException}
- *（{@code ShipLodOccupancyServer$CachedSnap}），直接打崩服务端 tick。
- */
+/** State for a single loaded ship. Unchanged parts keep both their anchor and their last sent rotation. */
 final class ShipLodOccupancySnap {
-    final long yardSig;
-    final int solidCount;
-    final ShipLodOccupancyPacket packet;
-    final long builtAtMs;
+    final ServerLevel world;
+    final LoadedShip ship;
+    final ArrayList<VesselPart> parts=new ArrayList<>();
+    int seen, sampled;
+    ShipLodOccupancyPacket legacy;
 
-    ShipLodOccupancySnap(long yardSig, int solidCount, ShipLodOccupancyPacket packet, long builtAtMs) {
-        this.yardSig = yardSig;
-        this.solidCount = solidCount;
-        this.packet = packet;
-        this.builtAtMs = builtAtMs;
+    ShipLodOccupancySnap(ServerLevel level,LoadedShip ship) {
+        this.world=level;
+        this.ship=ship;
+    }
+    void commit(VesselCapture capture) {
+        for (int i=0;i<capture.result.size();i++) {
+            var fresh=capture.result.get(i);
+            for (var old:parts) {
+                if (old.entity==fresh.entity && old.data.yardSig()==fresh.data.yardSig()
+                        && old.data.revision()==fresh.data.revision()) {
+                    capture.result.set(i,old);
+                    break;
+                }
+            }
+        }
+        if (parts.isEmpty() || parts.get(0)!=capture.result.get(0)) legacy=null;
+        parts.clear();
+        parts.addAll(capture.result);
+    }
+
+    // Old peers only. Preserve the historical bit order and 24k-cell limit.
+    ShipLodOccupancyPacket legacy() {
+        if (legacy!=null) return legacy;
+        var data=parts.get(0).data;
+        var cells=data.cells();
+        int mx=0,my=0,mz=0;
+        for (int k:cells.positions()) {
+            mx=Math.max(mx,VesselCells.axis(k,0));
+            my=Math.max(my,VesselCells.axis(k,1));
+            mz=Math.max(mz,VesselCells.axis(k,2));
+        }
+        int step=0,nx,ny,nz;
+        do { step++; nx=mx/step+1; ny=my/step+1; nz=mz/step+1; } while ((long)nx*ny*nz>24000);
+        BitSet solid=new BitSet(),detail=new BitSet();
+        int[] colors=new int[nx*ny*nz];
+        for (int i=0;i<cells.positions().length;i++) {
+            int k=cells.positions()[i],m=cells.materials()[i];
+            int j=(VesselCells.axis(k,0)/step*ny+VesselCells.axis(k,1)/step)*nz+VesselCells.axis(k,2)/step;
+            if (!detail.get(j)) colors[j]=m&VesselCells.MASK;
+            solid.set(j);
+            if ((m&VesselCells.DETAIL)!=0) detail.set(j);
+        }
+        int[] rgb=solid.stream().map(i->colors[i]).toArray();
+        return legacy=new ShipLodOccupancyPacket(data.ship(),data.x(),data.y(),data.z(),step,nx,ny,nz,
+                data.yardSig(),solid.toByteArray(),detail.toByteArray(),rgb,rgb.length,detail.cardinality());
     }
 }

@@ -27,7 +27,9 @@ final class ShellViewer {
         var dim=world.level.dimension().location();
         ArrayList<FarProxyPosePacket> batch=null;
         int cold=0;
+        boolean vessel=com.yourname.radaraddon.network.VesselChannel.present(player.connection.connection);
         for(var s:world.bodies.values()){
+            if(vessel && s.target==null && ("vs".equals(s.kind)||s.shipMounted))continue;
             if(!s.ready()||s.center.distanceToSqr(eye)>(s.target==null?2500*2500:2000*2000))continue;
             var k=known.get(s.token);
             if(k!=null)k.seen=now;
