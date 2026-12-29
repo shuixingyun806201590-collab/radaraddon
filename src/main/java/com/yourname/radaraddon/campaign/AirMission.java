@@ -18,6 +18,7 @@ final class AirMission {
     Vec3 entry=Vec3.ZERO, tangent=Vec3.ZERO;
     double touchdown;
 
+    boolean raid(){return role==BOMBS || role==ARM;}
     boolean fighter(){return role==INTERCEPT || role==ESCORT || role==HIGH;}
     boolean taxi(){return airborneAt==0;}
     CompoundTag save(){

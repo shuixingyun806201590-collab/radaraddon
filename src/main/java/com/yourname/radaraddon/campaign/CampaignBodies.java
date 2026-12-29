@@ -447,8 +447,6 @@ public final class CampaignBodies {
     static void reconcileFlight(ServerLevel l,CampaignSavedData d,CampaignUnit u){
         if(u.shipId<=0 || u.missingSince<0 || d.clock-u.missingSince<MISSING_TICKS)return;
         if(VsPhysics.shipById(l,u.shipId)!=null){u.missingSince=-1;return;}
-        if(CampaignRuntime.near(l,u.pos)>d.config.get("virtualize") && !u.task.equals("RETURN")
-                && !u.air.taxi())AirRoute.recall(l,d,u);
         missing(l,d,u);
     }
     private static boolean missing(ServerLevel l,CampaignSavedData d,CampaignUnit u){
@@ -459,7 +457,10 @@ public final class CampaignBodies {
         // A hull that vanished right after being hit (TAOV's own crash/discard, another mod) was shot down: it must not come back at full health.
         if(u.shipId>0&&d.clock-u.lastHit<=QUIET_TICKS+MISSING_TICKS){com.yourname.radaraddon.RadarAddonMod.LOGGER.info("Campaign unit {} hull vanished after a hit; counted as destroyed",u.id);CampaignCombat.damage(l,u,u.hp,null);return true;}
         com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("Campaign unit {} lost ship {} while {}; returning to virtual",u.id,u.shipId,u.representation);
-        revert(l,d,u);return true;
+        revert(l,d,u);
+        if(u.air!=null&&!u.air.taxi()&&!u.task.equals("RETURN")&&CampaignRuntime.near(l,u.pos)>d.config.get("virtualize"))
+            AirRoute.recall(l,d,u);
+        return true;
     }
     /** Back to the virtual layer at the last known pose. hp/ammo/fuel stay on the unit. ownHull=false: another unit flies that hull now (its velocity stays). */
     private static void revert(ServerLevel l,CampaignSavedData d,CampaignUnit u,boolean ownHull){

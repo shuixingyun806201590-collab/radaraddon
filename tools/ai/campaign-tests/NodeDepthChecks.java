@@ -63,7 +63,12 @@ public class NodeDepthChecks {
         var b=new AirBase(0,21,-1200,84,2530,1,0,1000);d.air.bases.put(0,b);
         d.air.launch(d,n,b,7,0,AirMission.SUPPORT,-1,n.pos,pilot,CampaignSiege.TRANSPORT,2);
         var u=d.units.values().iterator().next();
-        check(u.kind==CampaignKind.HELI && !u.air.fighter() && u.ammo==0,"unarmed support");
+        check(u.kind==CampaignKind.HELI && !u.air.fighter() && !u.air.raid() && u.ammo==0,"unarmed support");
+        for(int role=1;role<=AirMission.HIGH;role++){
+            var mission=new AirMission();
+            mission.role=role;
+            check(mission.raid()==(role==AirMission.BOMBS||role==AirMission.ARM),"raid admission");
+        }
         check(CampaignUnit.load(u.save()).air.role==AirMission.SUPPORT && b.stock[2]==5,"reload support");
         System.out.println("NodeDepthChecks passed "+total);
     }

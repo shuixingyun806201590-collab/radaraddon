@@ -217,7 +217,7 @@ final class AirCommand {
         if(d.clock<nextWave || !d.enabled || d.paused || CampaignPacTest.active(d)
                 || zone<0 || zone>=d.zoneCount() || !CampaignBudget.room())return;
         for(var w:waves.values())if(w.getBoolean("pending") && d.clock<=w.getLong("expires"))return;
-        for(var u:d.units.values())if(u.alive() && u.air!=null && !u.air.fighter() && !u.task.equals("RETURN"))return;
+        for(var u:d.units.values())if(u.alive() && u.air!=null && u.air.raid() && !u.task.equals("RETURN"))return;
         var b=origin(l,d,cd,zone);
         if(b==null || b.stock[2]<3)return;
         for(var n:d.nodes.values())if(n.zone==zone && !n.temporary && !n.disabled && !n.depot()){
@@ -229,7 +229,7 @@ final class AirCommand {
     }
     private void dispatchWave(ServerLevel l,CampaignSavedData d,CampaignCityData cd){
         if(d.clock<nextWave)return;
-        for(var u:d.units.values())if(u.alive()&&u.air!=null&&!u.air.fighter()&&!u.task.equals("RETURN"))return;
+        for(var u:d.units.values())if(u.alive()&&u.air!=null&&u.air.raid()&&!u.task.equals("RETURN"))return;
         for(var w:waves.values()){
             int town=w.getInt("town");
             if(!w.getBoolean("pending")||!CampaignCitySiege.besieged(town))continue;

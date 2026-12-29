@@ -55,7 +55,8 @@ public final class NodeResponse {
         n.lossSent = lost;
         d.setDirty();
         if (!lost || CampaignPacTest.active(d) && (!d.pacTestAir || d.pacTestNode != n.id)) return;
-        enqueue(d,n,owner,false);
+        enqueue(d,n,owner!=null?owner:n.radarKiller,false);
+        n.radarKiller=null;
     }
 
     /** Optional scripted air challenge. Same airspace, cooldown, airport stock and quota as a real outage. */
