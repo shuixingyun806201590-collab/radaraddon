@@ -128,7 +128,7 @@ import java.util.List;
  * 同船激光制导挂架扫描 / 发射（BE 走 chunk.getBlockEntities；
  * mixedjdamrack_* / mixedracklasermissile_* 无 BE，走 paletted section）。
  * kind: 0=LGB 1=混挂 2=空架 3=JDAM1/混合JDAM 4=JDAM2 5=巡航 6=钻地
- *       7=AGM1 8=AGM2 9=AGM混 10=垂发1 11=垂发2 12=垂发3 13=格斗一型 14=远距 16=格斗二型 87=格斗三型
+ *       7=AGM1 8=AGM2 9=AGM混 10=垂发1 11=垂发2 12=垂发3 13=格斗一型 14=远距 16=格斗二型 88=格斗三型
  *       21=舰载防空发射器（红外 / 红外+雷达）
  *       22=核航弹 23=航空炸弹 24=集束 25=燃烧 26=中型航弹 27=高阻 28=核巡航 29=空炸弹复合挂架 30=滑翔炸弹
  *       31=火箭巢 32=中型火箭巢 33=光学制导导弹（MITL） 34=热诱弹 35=模块化弹道导弹

@@ -66,7 +66,7 @@ public final class IrSeekerSpec {
             switch (aircraftKind(className)) {
                 case 13: return AIRCRAFT_FLIGHT_1;
                 case 16: return AIRCRAFT_FLIGHT_2;
-                case 87: return AIRCRAFT_FLIGHT_3;
+                case 88: return AIRCRAFT_FLIGHT_3;
             }
         }
         return forAirframe(className, manpads);
@@ -84,7 +84,7 @@ public final class IrSeekerSpec {
         return switch (n.charAt(at)) {
             case '1' -> 13;
             case '2' -> 16;
-            case '3' -> 87;
+            case '3' -> 88;
             default -> 0;
         };
     }
@@ -93,7 +93,7 @@ public final class IrSeekerSpec {
         return switch (rackKind) {
             case 13, 80 -> AIRCRAFT_RACK_1;
             case 16, 81, 82 -> AIRCRAFT_RACK_2;
-            case 87 -> AIRCRAFT_RACK_3;
+            case 88 -> AIRCRAFT_RACK_3;
             default -> AAM;
         };
     }

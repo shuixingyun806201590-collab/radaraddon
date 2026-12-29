@@ -6,7 +6,7 @@ package com.yourname.radaraddon.ai.acm;
  */
 public final class AcmKinds {
 	public static final int NONE = 0;
-	/** AamKind.IR_FOX2 (racks 13, 16, 87). */
+	/** AamKind.IR_FOX2 (racks 13, 16, 88). */
 	public static final int IR = 1;
 	/** AamKind.SARH_FOX1 (rack 20 medium; bread medium entity is tagged SARH). */
 	public static final int SARH = 2;
@@ -43,7 +43,7 @@ public final class AcmKinds {
 
 	/** Rack kind (DsWeaponSlot.rackKind) to missile kind; NONE for non air-to-air racks. */
 	public static int ofRack(int rackKind) {
-		if (rackKind == 13 || rackKind == 16 || rackKind == 87) return IR;
+		if (rackKind == 13 || rackKind == 16 || rackKind == 88) return IR;
 		if (rackKind == 14 || rackKind == 17) return ARH_FAR;
 		if (rackKind == 20) return SARH;
 		return NONE;

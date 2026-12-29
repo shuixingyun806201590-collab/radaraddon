@@ -81,7 +81,7 @@ mod('block/entity/AesaArrayBlockEntity','''public class AesaArrayBlockEntity ext
 ''')
 mod('LaserPodRackScan','''import net.minecraft.core.BlockPos;public class LaserPodRackScan {
  public record Slot(BlockPos pos,byte kind,boolean loaded,int count){public Slot selectedRail(int r,byte expected){return r==1&&(expected==0||expected==kind)?this:null;}}
- public static boolean isRadarSeekerKind(byte k){return k==12||k==13||k==15||k==16||k==87||k==9;}
+ public static boolean isRadarSeekerKind(byte k){return k==12||k==13||k==15||k==16||k==88||k==9;}
  public static boolean isLaserSeekerKind(byte k){return k==1;}public static boolean isDualModeBombKind(byte k){return false;}
  public static boolean isAtgmDualKind(byte k){return false;}public static void invalidateCacheNear(BlockPos p){} }
 ''')
@@ -229,7 +229,7 @@ public class WingmanProbe {
   com.yourname.radaraddon.network.NetworkGuards.near=false;
   ok(!WingmanOps.tryFireFromStation(l,player,station,second.racks.get(0).pos(),0,(byte)0),"native fire keeps station proximity guard");com.yourname.radaraddon.network.NetworkGuards.near=true;
   ok(!WingmanOps.tryFireFromStation(l,player,station,new BlockPos(99,0,0),0,(byte)0),"rack outside own assembly rejected before launch");
-  ok(!WingmanOps.radarSeekerKind((byte)87)&&!WingmanOps.radarSeekerKind((byte)13)&&!WingmanOps.radarSeekerKind((byte)16)&&!WingmanOps.radarSeekerKind((byte)15)&&!WingmanOps.radarSeekerKind((byte)1),"IR/ARM/laser keep independent launch contracts");
+  ok(!WingmanOps.radarSeekerKind((byte)88)&&!WingmanOps.radarSeekerKind((byte)13)&&!WingmanOps.radarSeekerKind((byte)16)&&!WingmanOps.radarSeekerKind((byte)15)&&!WingmanOps.radarSeekerKind((byte)1),"IR/ARM/laser keep independent launch contracts");
   second.racks.set(0,new LaserPodRackScan.Slot(new BlockPos(3,0,0),(byte)13,true,1));second.power=false;
   ok(WingmanOps.tryFireFromStation(l,player,station,second.racks.get(0).pos(),0,(byte)0),"IR native route not blocked by RF capture gate");
   ok(!RadarGuidanceLink.bound(ContraptionRackAccess.last),"IR route not stamped as RF source");

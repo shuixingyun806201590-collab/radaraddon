@@ -143,7 +143,7 @@ public class GameScaleProbe {
   check(third.inducedCoeff()==.0042 && third.turnEnergyLoss()==.160,"T4 turn losses");
   check(near.boostTicks()==30 && second.boostTicks()==35 && near.thrustPerTick()==.09 &&
         second.thrustPerTick()==.11 && near.turnEnergyLoss()==.15 && second.turnEnergyLoss()==.13,"previous motor tiers");
-  for(int rack:new int[]{13,16,87}){
+  for(int rack:new int[]{13,16,88}){
    var spec=IrSeekerSpec.forRack(rack);
    var flight=IrSeekerSpec.forMissile(AamKind.IR_FOX2,rack==13?"closemissile_1":rack==16?"closemissile_2":"closemissile_3",false,true);
    var hud=AamProfile.forRack(AamKind.IR_FOX2,rack);

@@ -58,7 +58,7 @@ public final class CombatRangeConfig {
         return switch (rackKind) {
             case 13, 80 -> CLOSE_AAM_1_FLY;
             case 16, 81, 82 -> CLOSE_AAM_2_FLY;
-            case 87 -> CLOSE_AAM_3_FLY;
+            case 88 -> CLOSE_AAM_3_FLY;
             default -> CLOSE_AAM_FLY;
         };
     }

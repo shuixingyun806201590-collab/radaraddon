@@ -71,7 +71,7 @@ public class IrRackChecks {
         check(aam.isAircraftRack() && second.isAircraftRack() && second.trackScaled(2.5).isAircraftRack(),"scaled rack retains nose search");
         check(IrSeekerLogic.weight(flare,aam)>1.5*IrSeekerLogic.weight(flare,second),"same flare affects first tier more");
         check(IrSeekerLogic.weight(jet,aam)==IrSeekerLogic.weight(jet,second),"real targets keep their weight");
-        IrSeekerSpec third=IrSeekerSpec.forRack(87);
+        IrSeekerSpec third=IrSeekerSpec.forRack(88);
         check(third!=second && third!=aam && third.aircraftHullHeat && third.isAircraftRack(),"third tier is a separate aircraft rack");
         check(third.trackScaled(2.5).isAircraftRack() && third.trackScaled(2.5).aircraftHullHeat,"scaled T4 rack keeps nose search and hull heat");
         check(third.searchHalfDeg==55 && third.gateHalfDeg==2.2 && third.gimbalDeg==80 && third.trackRateDegPerTick==7.5

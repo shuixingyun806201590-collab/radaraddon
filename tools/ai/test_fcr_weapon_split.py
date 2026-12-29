@@ -159,7 +159,7 @@ public class FcrSplitProbe {
  static void check(String n, boolean ok){ if(!ok){fails++;System.out.println("FAIL "+n);} else oks++; }
  interface P { boolean t(byte k); }
  public static void main(String[] a){
-  byte[] rails = {13,16,87};
+  byte[] rails = {13,16,88};
   float[] range = {1600,2200,2400}, speed = {124,132,140};
   for(int i=0; i<rails.length; i++){
    byte k = rails[i];
@@ -171,8 +171,8 @@ public class FcrSplitProbe {
    check("FCR range "+k, weaponMaxRange(k)==range[i]);
    check("FCR speed "+k, missileCruiseSpeedMps(k)==speed[i]);
   }
-  check("Type 3 HUD", Pylon.hudTag((byte)87).equals("AAM-C3")
-        && LaserPodRackScan.zhName((byte)87,1).equals("近距离格斗导弹三型"));
+  check("Type 3 HUD", Pylon.hudTag((byte)88).equals("AAM-C3")
+        && LaserPodRackScan.zhName((byte)88,1).equals("近距离格斗导弹三型"));
   check("IR imports retain their legacy host", FleetRackKinds.base(80)==13
         && FleetRackKinds.base(81)==16 && FleetRackKinds.base(82)==16 && !FleetRackKinds.isCloseIr(83));
   check("non-IR racks", !FleetRackKinds.isCloseIr(21) && !FleetRackKinds.isCloseIr(85)

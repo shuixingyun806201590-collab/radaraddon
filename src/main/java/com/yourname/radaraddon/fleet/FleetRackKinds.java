@@ -34,7 +34,7 @@ public final class FleetRackKinds {
      */
     public static final byte ANTI_MISSILE = 79;
     /** Single-rail Type 3 keeps its own profile and range through base(). */
-    public static final byte CLOSE_3 = 87;
+    public static final byte CLOSE_3 = 88;
     public static final byte FIRST = HARPOON;
     public static final byte LAST = KH31P;
 

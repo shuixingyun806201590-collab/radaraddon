@@ -334,7 +334,7 @@ public class HudRenderProbe {
    case "near_reference" -> f.targets.set(0,target(7,new Vec3(50,0,0),t.vel(),50,2,0,false,false));
    case "close3_in","close3_out" -> {
     int distance = variant.equals("close3_in") ? 2400 : 2401;
-    f.pylons.set(0,new AirbornePylonSnap((byte)87,true,true,1));
+    f.pylons.set(0,new AirbornePylonSnap((byte)88,true,true,1));
     f.targets.set(0,target(7,new Vec3(distance,0,0),t.vel(),distance,2,0,false,false));
    }
    case "no_antenna" -> f.scan.rfReady=false;

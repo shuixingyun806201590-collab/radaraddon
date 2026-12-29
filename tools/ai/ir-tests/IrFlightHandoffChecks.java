@@ -157,7 +157,7 @@ public final class IrFlightHandoffChecks {
     }
     private static boolean dualSeen;
     public static void main(String[] args){
-        for(byte rack:new byte[]{13,16,87})for(double range:new double[]{475,rack==13?1000:rack==16?1400:1600})for(double angle:new double[]{0,rack==13?15:35,rack==13?23:rack==16?41:54})for(double scale:new double[]{1,2.5})
+        for(byte rack:new byte[]{13,16,88})for(double range:new double[]{475,rack==13?1000:rack==16?1400:1600})for(double angle:new double[]{0,rack==13?15:35,rack==13?23:rack==16?41:54})for(double scale:new double[]{1,2.5})
             staticHandoff(rack,range,angle,scale);
         currentPoseAndSpeed(0);currentPoseAndSpeed(200);currentPoseAndSpeed(500);
         for(String reason:List.of("unloaded","occluded","surface","outside-range"))lossAndReturn(reason);

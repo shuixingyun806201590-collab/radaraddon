@@ -1719,7 +1719,7 @@ public final class HudRadarScope {
         }
         byte kind = com.yourname.radaraddon.fleet.FleetRackKinds.base(p.kind());
         return switch (kind) {
-            case 13, 16, 87 -> CombatRangeConfig.closeAamFly(kind);
+            case 13, 16, 88 -> CombatRangeConfig.closeAamFly(kind);
             case 20 -> CombatRangeConfig.MEDIUM_AAM_FLY;
             case 14, 17 -> CombatRangeConfig.FAR_AAM_FLY;
             case 21 -> CombatRangeConfig.VLS_SAM_FLY;

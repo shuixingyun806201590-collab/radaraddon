@@ -143,7 +143,7 @@ public final class IrMovingSceneChecks {
         check(second.captured() == expected && (!expected || second.cue.shipId == 42), "HUD capture " + name);
         check(fireCheck.captured() == expected && (!expected || fireCheck.targetId == 42), "rack handoff " + name);
 
-        if (kind == 87 && expected) {
+        if (kind == 88 && expected) {
             check(!IrLaunchCueService.evaluate(LEVEL, null, rack, rack, 0, 0, true, true, (byte)13).captured(),
                     "a new tier cannot consume the last capture " + name);
             check(!IrLaunchCueService.observeView(LEVEL, null, rack, rack, 0, true, (byte)16).captured(),
@@ -222,12 +222,12 @@ public final class IrMovingSceneChecks {
     }
 
     private static void rackCases() {
-        for (byte kind : new byte[]{13, 16, 87}) {
+        for (byte kind : new byte[]{13, 16, 88}) {
             for (double heat : new double[]{0, IrSignature.JET}) {
                 int range = kind == 13 ? 1000 : kind == 16 ? 1400 : 1600;
                 int half = kind == 13 ? 24 : kind == 16 ? 42 : 55;
                 rackRange(kind, 600, 32, heat, Target.AIR, kind != 13);
-                rackRange(kind, 800, 50, heat, Target.AIR, kind == 87);
+                rackRange(kind, 800, 50, heat, Target.AIR, kind == 88);
                 rackRange(kind, range - 1, .1 - half, heat, Target.AIR, true);
                 rackRange(kind, range, 0, heat, Target.AIR, true);
                 rackRange(kind, range, half, heat, Target.AIR, true);

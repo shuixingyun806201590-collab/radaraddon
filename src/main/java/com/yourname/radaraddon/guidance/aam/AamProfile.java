@@ -69,7 +69,7 @@ public record AamProfile(
         IrSeekerSpec spec = IrSeekerSpec.forRack(rackKind);
         if (!spec.isAircraftRack()) return of(kind);
         String name = switch (rackKind) {
-            case 87 -> "近距离格斗导弹三型";
+            case 88 -> "近距离格斗导弹三型";
             case 16, 81, 82 -> "近距离格斗导弹二型";
             default -> "近距离空空格斗导弹";
         };

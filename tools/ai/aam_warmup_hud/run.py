@@ -148,7 +148,7 @@ public class AirbornePylonSnap {
     public AirbornePylonSnap(boolean ir,BlockPos position) {this.ir=ir; this.position=position;}
     public boolean irAam() {return ir;}
     public BlockPos pos() {return position;} public boolean loaded(){return true;}
-    public boolean aamFamily(){return true;} public AamKind aamKind(){return ir?AamKind.IR_FOX2:AamKind.SARH_FOX1;} public byte kind(){return (byte)(ir ? 87 : 20);}
+    public boolean aamFamily(){return true;} public AamKind aamKind(){return ir?AamKind.IR_FOX2:AamKind.SARH_FOX1;} public byte kind(){return (byte)(ir ? 88 : 20);}
 }""")
 stub(base+"network","SetHudCuesPacket","""import net.minecraft.core.BlockPos;
 public record SetHudCuesPacket(BlockPos seat,java.util.List<?> list,boolean b,BlockPos rack,long id,long lok,int seq,int session,int rail){}""")
