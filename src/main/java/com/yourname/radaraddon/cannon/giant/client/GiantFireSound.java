@@ -15,7 +15,7 @@ import org.jetbrains.annotations.Nullable;
  * contraption) and stops itself when it is no longer the gun's current loop. CBC's report marks each actual round on top.
  * Top-level class (client).
  */
-public class GiantFireSound extends AbstractTickableSoundInstance {
+public class GiantFireSound extends AbstractTickableSoundInstance implements com.yourname.radaraddon.audio.FrameSound {
     static final float VOLUME = 0.85f;
     private final GiantCasingBlockEntity be;
     @Nullable
@@ -33,8 +33,15 @@ public class GiantFireSound extends AbstractTickableSoundInstance {
         place();
     }
 
-    private void place() {
-        Vec3 w = host == null ? local : host.toGlobalVector(local, 1f);
+    private void place() { sampleFrame(1f); }
+
+    @Override public void sampleFrame(float partial) {
+        Vec3 w = host == null ? local : host.toGlobalVector(local, partial);
+        if (be.getLevel() != null) {
+            var ship = com.yourname.radaraddon.vs2.VsPhysics.clientShipAt(be.getLevel(), net.minecraft.core.BlockPos.containing(w));
+            if (ship != null) w = com.yourname.radaraddon.vs2.VsPhysics.pointToWorld(ship, w, true);
+        }
+        if (w == null) return;
         x = w.x;
         y = w.y;
         z = w.z;

@@ -77,6 +77,7 @@ public final class TrackDriveFx {
 			TrackBlockEntity c = i == n - 1 ? lead : lead.rowCell(i);
 			if (c != null) rough += Math.abs(c.renderCompression(1f) - c.renderCompression(0f));
 		}
+		st.localAnchor = ship == null ? null : Vec3.atCenterOf(pos);
 		st.report(lead, level.getGameTime(), world, rough / n * 20.0);
 		reported(mc, level, st, world, before);
 	}
@@ -119,6 +120,7 @@ public final class TrackDriveFx {
 		}
 		TrackDriveState st = SHIPS.computeIfAbsent(key, TrackDriveState::new);
 		int before = st.gear;
+		st.localAnchor = ship == null ? null : centre;
 		st.reportGiant(level.getGameTime(), world, rough / roads * 20.0, lead.gear(), lead.shifting(), lead.engine(), lead.load(), roll / roads,
 				rightOfCentre(ship, l, centre), d.state(), drive, Math.max(0.0, worst) / TrackDamage.FULL);
 		reported(mc, level, st, world, before);

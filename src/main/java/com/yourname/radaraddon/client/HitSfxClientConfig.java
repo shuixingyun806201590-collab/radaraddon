@@ -6,6 +6,9 @@ import net.minecraftforge.common.ForgeConfigSpec;
 public final class HitSfxClientConfig {
     public static final String FILE = "radaraddon-hitsfx-client.toml";
     public static final ForgeConfigSpec SPEC;
+    public static final ForgeConfigSpec.BooleanValue INDEPENDENT_AUDIO;
+    public static boolean independentAudio() { return get(INDEPENDENT_AUDIO, true); }
+
     public static final ForgeConfigSpec.BooleanValue ENABLED;
     public static final ForgeConfigSpec.BooleanValue FLYBY;
     public static final ForgeConfigSpec.BooleanValue REPLACE_CBC;
@@ -17,6 +20,10 @@ public final class HitSfxClientConfig {
 
     static {
         ForgeConfigSpec.Builder b = new ForgeConfigSpec.Builder();
+        b.push("audio");
+        INDEPENDENT_AUDIO = b.comment("Mix radaraddon events on one Java Sound output. Disable for vanilla playback.")
+                .define("independentAudio", true);
+        b.pop();
         b.push("hitSfx");
         ENABLED = b.comment("Ricochet / penetration / impact / flyby sounds for kinetic rounds. Off = the old sounds come back.")
                 .define("enabled", true);

@@ -16,7 +16,7 @@ import net.minecraftforge.fml.common.Mod;
 
 /** A four-tick heartbeat keeps the loop alive even outside VS tracking distance. */
 @Mod.EventBusSubscriber(modid="radaraddon",value=Dist.CLIENT)
-public final class BionicWind extends AbstractTickableSoundInstance {
+public final class BionicWind extends AbstractTickableSoundInstance implements com.yourname.radaraddon.audio.FrameSound {
     private static final Map<Long,BionicWind> ACTIVE=new HashMap<>();
     private final ClientLevel level;
     private final long id;
@@ -51,6 +51,15 @@ public final class BionicWind extends AbstractTickableSoundInstance {
             BionicWind sound=new BionicWind(mc.level,pulse);
             ACTIVE.put(pulse.id(),sound);
             mc.getSoundManager().play(sound);
+        }
+    }
+
+    @Override public void sampleFrame(float partial) {
+        var ship = VsPhysics.clientShip(level, id);
+        if (ship == null) return;
+        var pos = ship.getRenderTransform().getPositionInWorld();
+        if (point.distanceToSqr(pos.x(), pos.y(), pos.z()) < 256) {
+            x = pos.x(); y = pos.y(); z = pos.z();
         }
     }
 

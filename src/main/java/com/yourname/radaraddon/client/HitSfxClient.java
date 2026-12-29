@@ -68,8 +68,10 @@ public final class HitSfxClient {
         float pitch = 0.94f + RANDOM.nextFloat() * 0.12f;
         SoundSource src = kind.flyby() ? SoundSource.NEUTRAL : SoundSource.BLOCKS;
         SimpleSoundInstance s = new SimpleSoundInstance(ev.getLocation(), src, gain, pitch, RANDOM, false, 0, SoundInstance.Attenuation.NONE, x, y, z, false);
-        if (delay > 0) mc.getSoundManager().playDelayed(s, delay);
-        else mc.getSoundManager().play(s);
+        if (!com.yourname.radaraddon.audio.RadarAudioClient.play(s, delay, kind.flyby())) {
+            if (delay > 0) mc.getSoundManager().playDelayed(s, delay);
+            else mc.getSoundManager().play(s);
+        }
         if (LOG) LOGGER.info("[HITSFX] client play {} gain={} dist={} delay={}", name, String.format("%.2f", gain), String.format("%.1f", distance), delay);
     }
 

@@ -253,6 +253,7 @@
         "create.MixinFlapDisplaySectionCycleLock"
     ],
     "client": [
+        "client.MixinRadarAudio",
         "client.MixinIntegratedViewRelief",
         "client.MixinCumulusVanillaClouds",
         "client.MixinRegionalPrecipitation",

@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.client;
 
+import com.yourname.radaraddon.audio.RadarAudioClient;
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModSounds;
 import com.yourname.radaraddon.network.RackFlightSoundPacket;
 import net.minecraft.client.Minecraft;
@@ -68,12 +69,12 @@ public final class RackFlightSound extends AbstractTickableSoundInstance {
     @SubscribeEvent public static void frame(RenderLevelStageEvent event) {
         if (SOUNDS.isEmpty() || event.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES) return;
         var mc = Minecraft.getInstance();
-        var manager = mc.getSoundManager();
+        boolean independent = HitSfxClientConfig.independentAudio();
         for (var it = SOUNDS.values().iterator(); it.hasNext();) {
             var sound = it.next();
             if (mc.level != sound.level || sound.isStopped()) { sound.stop(); it.remove(); continue; }
             long now = sound.level.getGameTime();
-            if (sound.started >= 0 && now - sound.started > 5 && !manager.isActive(sound)) {
+            if (sound.started >= 0 && now - sound.started > 5 && !(independent ? RadarAudioClient.active(sound) : mc.getSoundManager().isActive(sound))) {
                 it.remove();
                 continue;
             }
@@ -81,7 +82,7 @@ public final class RackFlightSound extends AbstractTickableSoundInstance {
             if (sound.isStopped()) { it.remove(); continue; }
             if (sound.started < 0) {
                 sound.started = now;
-                manager.play(sound);
+                if (!RadarAudioClient.play(sound, 0, false)) mc.getSoundManager().play(sound);
             }
         }
     }
