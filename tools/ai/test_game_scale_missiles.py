@@ -133,14 +133,25 @@ public class GameScaleProbe {
   check(near.structGMid()==220 && second.structGMid()==320,"midcourse tiers");
   check(near.structGTerminal()==265 && second.structGTerminal()==380,"terminal tiers");
   check(near.inducedCoeff()==.0032 && second.inducedCoeff()==.0026,"induced drag tiers");
-  for(int rack:new int[]{13,16}){
+  var third=MissileFlightProfiles.forClass("Closemissile3tansheEntity");
+  check(third.equals(MissileFlightProfiles.forClass("radaraddon:closemissile_3tanshe")),"third entity alias");
+  check(third.equals(MissileFlightProfiles.forClass("closemissile_3")),"third item alias");
+  check(third.maxTurnDegPerTick()==11.5 && third.maxSpeed()==7 && third.thrustPerTick()==.14,"T4 turn and speed");
+  check(third.boostTicks()==28 && third.burnTicks()==150 && third.thrustAt(27)>.14 &&
+        third.thrustAt(28)==.14 && third.thrustAt(149)==.14 && third.thrustAt(150)==0,"T4 motor transitions");
+  check(third.structGMid()==420 && third.structGTerminal()==500,"T4 structural limits");
+  check(third.inducedCoeff()==.0042 && third.turnEnergyLoss()==.160,"T4 turn losses");
+  check(near.boostTicks()==30 && second.boostTicks()==35 && near.thrustPerTick()==.09 &&
+        second.thrustPerTick()==.11 && near.turnEnergyLoss()==.15 && second.turnEnergyLoss()==.13,"previous motor tiers");
+  for(int rack:new int[]{13,16,87}){
    var spec=IrSeekerSpec.forRack(rack);
-   var flight=IrSeekerSpec.forMissile(AamKind.IR_FOX2,rack==13?"closemissile_1":"closemissile_2",false,true);
+   var flight=IrSeekerSpec.forMissile(AamKind.IR_FOX2,rack==13?"closemissile_1":rack==16?"closemissile_2":"closemissile_3",false,true);
    var hud=AamProfile.forRack(AamKind.IR_FOX2,rack);
-   check(flight==(rack==13?IrSeekerSpec.AIRCRAFT_FLIGHT_1:IrSeekerSpec.AIRCRAFT_FLIGHT_2),"flight tier "+rack);
+   check(flight==(rack==13?IrSeekerSpec.AIRCRAFT_FLIGHT_1:rack==16?IrSeekerSpec.AIRCRAFT_FLIGHT_2:IrSeekerSpec.AIRCRAFT_FLIGHT_3),"flight tier "+rack);
    check(spec.isAircraftRack() && !flight.isAircraftRack() && flight.aircraftHullHeat && spec.aircraftHullHeat,"rack and flight roles "+rack);
-   check(spec.range==(rack==13?1000:1400) && spec.range==flight.range && spec.range==hud.seekerRange(),"lock limits "+rack);
-   check(spec.searchHalfDeg==(rack==13?24:42) && spec.searchHalfDeg==hud.railHalfConeDeg(),"rail cone "+rack);
+   check(spec.range==(rack==13?1000:rack==16?1400:1600) && spec.range==flight.range && spec.range==hud.seekerRange(),"lock limits "+rack);
+   check(spec.searchHalfDeg==(rack==13?24:rack==16?42:55) && spec.searchHalfDeg==hud.railHalfConeDeg(),"rail cone "+rack);
+   check(com.yourname.radaraddon.combat.CombatRangeConfig.closeAamFly(rack)==(rack==13?1600:rack==16?2200:2400),"travel budget "+rack);
    var scaled=flight.trackScaled(2.5);
    check(scaled.aircraftHullHeat && !scaled.isAircraftRack() && scaled.trackRateDegPerTick==spec.trackRateDegPerTick*2.5,"scaled flight role "+rack);
   }
@@ -151,6 +162,7 @@ public class GameScaleProbe {
   var far=MissileFlightProfiles.forClass("Farmissile1tansheEntity");
   var sam=MissileFlightProfiles.forClass("Groundmissile3tansheEntity");
   profile("GENERIC_IR",near,310);
+  profile("GENERIC_IR_3",third,350);
   profile("GENERIC_IR_2",MissileFlightProfiles.forClass("Closemissile2tansheEntity"),330);
   profile("GENERIC_SHIP_AA",MissileFlightProfiles.forClass("AntiairmissiletansheEntity"),290);
   profile("GENERIC_DUAL",MissileFlightProfiles.forClass("portableantiairmissile_2"),340);

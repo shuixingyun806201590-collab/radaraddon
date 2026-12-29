@@ -36,6 +36,7 @@ public final class AcmFireControl {
 		for (int k = 1; k < AcmKinds.COUNT; k++) {
 			if (in.loadout.count(k) <= 0) continue;
 			AcmMissileSpec spec = specs != null && k < specs.length && specs[k] != null ? specs[k] : AcmMissileSpec.defaults(k);
+			if (k == AcmKinds.IR && in.loadout.closeSpec != null) spec = in.loadout.closeSpec;
 			if (AcmKinds.radar(k)) {
 				if (!in.radarLocked) {
 					why = "no radar lock";
@@ -58,7 +59,7 @@ public final class AcmFireControl {
 					why = "no visual";
 					continue;
 				}
-				if (in.offNoseDeg > IR_CONE_DEG) {
+				if (in.offNoseDeg > (in.loadout.closeSpec == null ? IR_CONE_DEG : spec.railConeDeg)) {
 					why = "off nose";
 					continue;
 				}

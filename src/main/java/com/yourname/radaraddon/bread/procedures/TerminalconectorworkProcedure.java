@@ -42,6 +42,7 @@ public class TerminalconectorworkProcedure {
 				|| b == MianbaosModernwarfareModBlocks.CLUSTER_BOMBRACK.get()
 				|| b == MianbaosModernwarfareModBlocks.CLOSE_MISSILE_1RACK.get()
 				|| b == MianbaosModernwarfareModBlocks.CLOSE_MISSILE_2RACK.get()
+				|| b == MianbaosModernwarfareModBlocks.CLOSE_MISSILE_3RACK.get()
 				|| b == MianbaosModernwarfareModBlocks.FAR_MISSILE_1RACK.get()
 				|| b == MianbaosModernwarfareModBlocks.FAR_MISSILE_2RACK.get()
 				|| b == MianbaosModernwarfareModBlocks.ARM_MISSILE_RACK.get()

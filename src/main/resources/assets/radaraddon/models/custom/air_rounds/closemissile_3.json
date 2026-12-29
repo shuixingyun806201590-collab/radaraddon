@@ -1,0 +1,11 @@
+{
+  "loader": "forge:obj",
+  "model": "radaraddon:models/custom/air_rounds/closemissile_3.obj",
+  "automatic_culling": false,
+  "flip_v": true,
+  "shade_quads": true,
+  "ambientocclusion": false,
+  "textures": {
+    "particle": "radaraddon:block/closemissile_3"
+  }
+}

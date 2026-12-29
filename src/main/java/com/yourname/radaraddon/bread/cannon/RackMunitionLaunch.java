@@ -12,8 +12,6 @@ import com.yourname.radaraddon.bread.entity.Antitankmissile6tansheEntity;
 import com.yourname.radaraddon.bread.entity.TvguidedtansheEntity;
 import com.yourname.radaraddon.bread.entity.ArmmissiletansheEntity;
 import com.yourname.radaraddon.bread.entity.BombtansheEntity;
-import com.yourname.radaraddon.bread.entity.Closemissile1tansheEntity;
-import com.yourname.radaraddon.bread.entity.Closemissile2tansheEntity;
 import com.yourname.radaraddon.bread.entity.ClusterbombtansheEntity;
 import com.yourname.radaraddon.bread.entity.Kh101CruisemissileEntity;
 import com.yourname.radaraddon.bread.entity.EarthpenetratorbombtansheEntity;
@@ -38,6 +36,7 @@ import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModBlocks;
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModEntities;
 import com.yourname.radaraddon.bread.procedures.RackLaunchSpawn;
 import com.yourname.radaraddon.bread.procedures.RackVsLaunch;
+import com.yourname.radaraddon.fleet.FleetRackKinds;
 import com.yourname.radaraddon.munitions.TaovNukeStrike;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
@@ -93,6 +92,7 @@ public final class RackMunitionLaunch {
 		}
 		arrow.setPos(launch.x(), launch.y(), launch.z());
 		byte kind = slot.kind();
+		boolean ir = FleetRackKinds.isCloseIr(kind);
 		if (arrow instanceof com.yourname.radaraddon.minefield.MineDispenserTansheEntity mine) {
 			mine.setMineKind(com.yourname.radaraddon.minefield.GhostMineKind.byRackKind(kind));
 			mine.setScatterAgl(com.yourname.radaraddon.minefield.GhostMineServer.scatterAglOf(sl, tagPos, state));
@@ -105,8 +105,8 @@ public final class RackMunitionLaunch {
 		} else {
 			float speed = LaserPodRackScan.isRocketKind(kind)
 					? RocketpodOps.muzzleSpeed(kind)
-					: (LaserPodRackScan.isAgmKind(kind) || LaserPodRackScan.isOpticalMitlKind(kind) || kind == 13 || kind == 14
-					|| kind == 16 || kind == 17 || kind == 20 || kind == 15 || kind == 0 || kind == 1 ? 2.0F : 1.0F);
+					: (LaserPodRackScan.isAgmKind(kind) || LaserPodRackScan.isOpticalMitlKind(kind) || ir || kind == 14
+					|| kind == 17 || kind == 20 || kind == 15 || kind == 0 || kind == 1 ? 2.0F : 1.0F);
 			arrow.shoot(launch.dx(), launch.dy(), launch.dz(), speed, 0.0F);
 			if (LaserPodRackScan.isRocketKind(kind)) {
 				arrow.setNoGravity(true);
@@ -125,15 +125,25 @@ public final class RackMunitionLaunch {
 		if (!com.yourname.radaraddon.eo.OpticalWeaponService.defaultAgmBeforeSpawn(arrow, tagPos)) return false;
 		if (arrow instanceof com.yourname.radaraddon.pbk.PbkBombEntity pbk)
 			com.yourname.radaraddon.pbk.PbkRackLaunch.configure(pbk, sl, tagPos);
-		if (!RackNativeFire.add(sl,tagPos,arrow)) {
+		if (!RackNativeFire.add(sl,tagPos,arrow) || (ir && arrow.isRemoved())) {
+			if (ir) PendingPgBind.reject();
 			return false;
+		}
+		// ContraptionRackAccess consumes the rail only on success. Confirm the exact IR handoff first.
+		if (ir && PendingPgBind.hasIrTarget()) {
+			PendingPgBind.acceptAdded(arrow);
+			if (!PendingPgBind.committed()) {
+				arrow.discard();
+				PendingPgBind.reject();
+				return false;
+			}
 		}
 		play(sl, arrow, slot.kind());
 		if (LaserPodRackScan.isAgmKind(kind) || LaserPodRackScan.isOpticalMitlKind(kind)
 				|| LaserPodRackScan.isAtgmDualKind(kind)) {
 			PendingPgBind.onSpawned(arrow);
 		}
-		if (kind == 13 || kind == 14 || kind == 16 || kind == 17 || kind == 20
+		if (ir || kind == 14 || kind == 17 || kind == 20
 				|| kind == 0 || kind == 1 || LaserPodRackScan.isAgmKind(kind) || LaserPodRackScan.isOpticalMitlKind(kind) || kind == 15
 				|| LaserPodRackScan.isRocketKind(kind) || LaserPodRackScan.isAtgmDualKind(kind)) {
 			AamDropSafe.flushLaunchDirSync(arrow);
@@ -206,8 +216,7 @@ public final class RackMunitionLaunch {
 			case 10 -> new GroundmissiletansheEntity(MianbaosModernwarfareModEntities.GROUNDMISSILETANSHE.get(), sl);
 			case 11 -> new Groundmissile2tansheEntity(MianbaosModernwarfareModEntities.GROUNDMISSILE_2TANSHE.get(), sl);
 			case 12 -> new Groundmissile3tansheEntity(MianbaosModernwarfareModEntities.GROUNDMISSILE_3TANSHE.get(), sl);
-			case 13 -> new Closemissile1tansheEntity(MianbaosModernwarfareModEntities.CLOSEMISSILE_1TANSHE.get(), sl);
-			case 16 -> new Closemissile2tansheEntity(MianbaosModernwarfareModEntities.CLOSEMISSILE_2TANSHE.get(), sl);
+			case 13, 16, LaserPodRackScan.KIND_CLOSE_3 -> AirRoundMount.createClose(kind, sl);
 			case 14 -> new Farmissile1tansheEntity(MianbaosModernwarfareModEntities.FARMISSILE_1TANSHE.get(), sl);
 			case 17 -> new Farmissile2tansheEntity(MianbaosModernwarfareModEntities.FARMISSILE_2TANSHE.get(), sl);
 			case 15 -> new ArmmissiletansheEntity(MianbaosModernwarfareModEntities.ARM_MISSILE_TANSHE.get(), sl);
@@ -278,7 +287,7 @@ public final class RackMunitionLaunch {
         var arrow = createArrow(level, state, kind);
         if (arrow == null) return null;
         byte baseKind=com.yourname.radaraddon.fleet.FleetRackKinds.base(kind);
-        boolean ir = baseKind == 13 || baseKind == 16;
+        boolean ir = FleetRackKinds.isCloseIr(baseKind);
         boolean ownTransaction = false;
         if (ir && !PendingPgBind.active()) {
             var cue = com.yourname.radaraddon.guidance.aam.IrLaunchCueService.evaluateAutonomous(level, pos, baseKind);

@@ -29,21 +29,21 @@ public enum AamKind {
     /** 垂发 {@code Groundmissile*tansheEntity} 类名里带 {@code missile2}，绝不能当中距空空。 */
     public static boolean isVlsMunitionName(String cn) {
         if (cn == null || cn.isEmpty()) return false;
-        String n = cn.toLowerCase();
+        String n = cn.toLowerCase(java.util.Locale.ROOT);
         return n.contains("groundmissile") || n.contains("groundnuclear") || n.contains("ground_nuclear");
     }
 
     /** kind 12：{@code Groundmissile3tansheEntity} / {@code groundmissile_3tanshe}。 */
     public static boolean isVlsSamName(String cn) {
         if (cn == null || cn.isEmpty()) return false;
-        String n = cn.toLowerCase();
+        String n = cn.toLowerCase(java.util.Locale.ROOT);
         return n.contains("groundmissile3") || n.contains("groundmissile_3");
     }
 
     /** kind 11 集束。 */
     public static boolean isVlsClusterName(String cn) {
         if (cn == null || cn.isEmpty()) return false;
-        String n = cn.toLowerCase();
+        String n = cn.toLowerCase(java.util.Locale.ROOT);
         if (isVlsSamName(n)) return false;
         return n.contains("groundmissile2") || n.contains("groundmissile_2");
     }
@@ -51,13 +51,13 @@ public enum AamKind {
     /** 远距空空 {@code Farmissile*tansheEntity}。 */
     public static boolean isFarAamName(String cn) {
         if (cn == null || isVlsMunitionName(cn)) return false;
-        return cn.toLowerCase().contains("farmissile");
+        return cn.toLowerCase(java.util.Locale.ROOT).contains("farmissile");
     }
 
     /** 中距空空 {@code Missile2tansheEntity} / {@code missile_2tanshe}，不含垂发。 */
     public static boolean isMediumAamName(String cn) {
         if (isVlsMunitionName(cn) || cn == null) return false;
-        String n = cn.toLowerCase();
+        String n = cn.toLowerCase(java.util.Locale.ROOT);
         if (n.contains("closemissile") || n.contains("farmissile")) return false;
         return n.contains("missile2")
                 || n.contains("mediummissile")
@@ -65,12 +65,17 @@ public enum AamKind {
                 || (n.contains("medium") && n.contains("missile"));
     }
 
+    /** Includes all three close-range launchers, regardless of the entity/registry spelling. */
+    public static boolean isCloseAamName(String cn) {
+        return cn != null && cn.toLowerCase(java.util.Locale.ROOT).contains("closemissile");
+    }
+
     public static boolean isAamClassName(String cn) {
         if (cn == null) return false;
         if (isVlsSamName(cn)) return true;
         if (isVlsMunitionName(cn)) return false;
-        String n = cn.toLowerCase();
-        return n.contains("closemissile")
+        String n = cn.toLowerCase(java.util.Locale.ROOT);
+        return isCloseAamName(n)
                 || isFarAamName(n)
                 || n.contains("antiairmissiletanshe")
                 || n.contains("portableantiair")
@@ -107,8 +112,8 @@ public enum AamKind {
             } catch (Exception ignored) {
             }
         }
-        String cn = e.getClass().getName().toLowerCase();
-        if (cn.contains("closemissile")) return IR_FOX2;
+        String cn = e.getClass().getName().toLowerCase(java.util.Locale.ROOT);
+        if (isCloseAamName(cn)) return IR_FOX2;
         if (isFarAamName(cn)) return ARH_FOX3_FAR;
         if (isMediumAamName(cn)) {
             return SARH_FOX1;

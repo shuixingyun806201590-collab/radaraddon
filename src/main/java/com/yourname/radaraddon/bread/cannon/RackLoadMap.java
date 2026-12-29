@@ -175,6 +175,9 @@ public final class RackLoadMap {
 			if (item == MianbaosModernwarfareModItems.CLOSEMISSILE_2.get()) {
 				return MianbaosModernwarfareModBlocks.CLOSE_MISSILE_2RACK.get();
 			}
+			if (item == MianbaosModernwarfareModItems.CLOSEMISSILE_3.get()) {
+				return MianbaosModernwarfareModBlocks.CLOSE_MISSILE_3RACK.get();
+			}
 			if (item == MianbaosModernwarfareModItems.FAR_MISSILE_1.get()) {
 				return MianbaosModernwarfareModBlocks.FAR_MISSILE_1RACK.get();
 			}

@@ -11,6 +11,7 @@ import com.yourname.radaraddon.bread.entity.AntiairmissiletansheEntity;
 import com.yourname.radaraddon.bread.entity.ArmmissiletansheEntity;
 import com.yourname.radaraddon.bread.entity.Closemissile1tansheEntity;
 import com.yourname.radaraddon.bread.entity.Closemissile2tansheEntity;
+import com.yourname.radaraddon.bread.entity.Closemissile3tansheEntity;
 import com.yourname.radaraddon.bread.entity.Farmissile1tansheEntity;
 import com.yourname.radaraddon.bread.entity.Farmissile2tansheEntity;
 import com.yourname.radaraddon.bread.entity.Missile2tansheEntity;
@@ -617,6 +618,9 @@ public final class AamDropSafe {
     }
 
     public static ItemStack pickupStackFor(Entity missile) {
+        if (missile instanceof Closemissile3tansheEntity) {
+            return new ItemStack(MianbaosModernwarfareModItems.CLOSEMISSILE_3.get());
+        }
         if (missile instanceof Closemissile2tansheEntity) {
             if(missile.getType()==com.yourname.radaraddon.bread.init.MianbaosModernwarfareModEntities.LIGHT_IR_C.get())
                 return new ItemStack(MianbaosModernwarfareModItems.LIGHT_IR_C.get());

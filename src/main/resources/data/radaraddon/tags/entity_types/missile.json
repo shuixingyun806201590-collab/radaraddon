@@ -38,6 +38,10 @@
       "required": false
     },
     {
+      "id": "radaraddon:closemissile_3tanshe",
+      "required": false
+    },
+    {
       "id": "radaraddon:cruisemissiletanshe",
       "required": false
     },

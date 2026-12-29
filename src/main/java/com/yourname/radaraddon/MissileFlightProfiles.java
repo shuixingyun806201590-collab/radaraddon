@@ -100,6 +100,12 @@ public final class MissileFlightProfiles {
                         FlightAeroCoeff.IR_2_G_MID, FlightAeroCoeff.IR_2_G_TERM, 1.05,
                         FlightAeroCoeff.balance(.11, CombatRangeConfig.IR_AAM_MAX_BPT), FlightAeroCoeff.IR_2_INDUCED);
             }
+            if (ir == IrSeekerSpec.AIRCRAFT_FLIGHT_3) {
+                return p(11.5, .14, CombatRangeConfig.CLOSE_AAM_3_MAX_BPT, 1.45, 85, false, false,
+                        28, 150, 1.40, .9990, .990, .160,
+                        FlightAeroCoeff.IR_3_G_MID, FlightAeroCoeff.IR_3_G_TERM, 1.05,
+                        FlightAeroCoeff.balance(.14, CombatRangeConfig.CLOSE_AAM_3_MAX_BPT), FlightAeroCoeff.IR_3_INDUCED);
+            }
         }
         if (kind == AamKind.VLS_SAM) {
             return p(8.0, CombatRangeConfig.VLS_SAM_THRUST, CombatRangeConfig.VLS_SAM_MAX_BPT,

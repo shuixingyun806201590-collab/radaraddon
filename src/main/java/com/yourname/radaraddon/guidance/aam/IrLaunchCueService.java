@@ -76,7 +76,7 @@ public final class IrLaunchCueService {
         if (level == null || rackPos == null || !permitted || !rackOnShip) {
             return new IrLaunchDecision(IrCaptureRules.DENIED, 0L, shot, cue, request, IrCaptureRules.message(IrCaptureRules.DENIED));
         }
-        IrRackView v = IrRackSeeker.consume(level, new IrCaptureKey(playerKey(player), rackPos.asLong()));
+        IrRackView v = IrRackSeeker.consume(level, new IrCaptureKey(playerKey(player), rackPos.asLong(), rackKind));
         return decision(v, shot, cue, request);
     }
 
@@ -121,7 +121,7 @@ public final class IrLaunchCueService {
                     : IrSceneShips.get(level).position(cue);
             if (target != null) cueDir = target.subtract(from);
         }
-        return IrRackSeeker.observe(level, new IrCaptureKey(player, rackPos.asLong()), from, nose, cueDir,
+        return IrRackSeeker.observe(level, new IrCaptureKey(player, rackPos.asLong(), rackKind), from, nose, cueDir,
                 IrSeekerSpec.forRack(rackKind), own, null, true); // AIR-GND-1: aircraft IR racks see air heat only
     }
 

@@ -190,7 +190,10 @@ FIXTURES = {
 """,
 "com.yourname.radaraddon.fleet.FleetRackKinds": r"""
  package com.yourname.radaraddon.fleet;
- public class FleetRackKinds {public static int base(int kind){throw new AssertionError("rack outside codec test");}}
+ public class FleetRackKinds {
+  public static int base(int kind){throw new AssertionError("rack outside codec test");}
+  public static boolean isCloseIr(int kind){throw new AssertionError("rack outside codec test");}
+ }
 """,
 "com.yourname.radaraddon.guidance.aam.IrLaunchCueService": r"""
  package com.yourname.radaraddon.guidance.aam;

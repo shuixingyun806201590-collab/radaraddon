@@ -482,7 +482,7 @@ public final class LaserPodHudRenderer {
         return switch (com.yourname.radaraddon.fleet.FleetRackKinds.base(kind)) {
             case 0, 1, 3 -> "激光";
             case 4 -> "复合";
-            case 13, 14, 16, 17, 20 -> "空对空";
+            case 13, 14, 16, 17, 20, LaserPodRackScan.KIND_CLOSE_3 -> "空对空";
             case 15 -> "反辐射";
             case 10, 11 -> "垂发";
             case 12, 21 -> "防空";

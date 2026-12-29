@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ -z ${CLOSE3_MOUNT:-} ]] && mountpoint -q /tmp/.X11-unix && [[ ! -w /tmp/.X11-unix ]]; then
+  export CLOSE3_MOUNT=1
+  exec unshare --mount --propagation private bash -c 'mount -t tmpfs -o mode=1777 tmpfs /tmp/.X11-unix && exec bash "$@"' _ "$0" "$@"
+fi
+export TK017_HOME=/root/director-native-tk TK017_VERSION=1.20.1-forge-47.3.32 ALSOFT_DRIVERS=null
+export TK017_JAVA="$PWD/tools/ai/close3/exclusive-java.sh"
+unset TK017_DEPLOY_TARGET
+test -x "$TK017_JAVA"
+PYTHONPATH=tools/ai/tk017_pool python3 -B - <<'PY'
+from player_guard import PlayerGuard
+from pool import ROOT, SLOTS, try_slot
+PlayerGuard().check(force=True)
+for folder in ("queue", "running"):
+    if any((ROOT / folder).glob("*.json")):
+        raise SystemExit("TK-017 busy: " + folder)
+for n, path in enumerate(SLOTS):
+    if path.exists():
+        handle = try_slot(n)
+        if handle is None:
+            raise SystemExit(f"TK-017 busy: slot {n}")
+        handle.close()
+PY
+task="close3-$(date +%s%N)"
+out="$PWD/build/close3/$task"
+mkdir "$out"
+echo "$task" > build/close3/latest
+bash tools/ai/tk017_pool/tk017_submit.sh --task-id "$task" --jar "$PWD/build/close3/check-close3.jar" \
+  --vs2 --mode java_restart --resolution 1280x720x24 --out "$out" \
+  --scene '{"await_marker":"close3.done","timeout_seconds":660,"settle_ticks":5,"set_time":6000,"set_weather":"clear","grab_screenshot":false}'
+python3 -B - "$out/$task-screenshots" <<'PY'
+from pathlib import Path
+import sys
+files = sorted(Path(sys.argv[1]).glob('*.png'))
+if [f.name[:2] for f in files] != [f'{n:02}' for n in range(1, 10)] or len({f.read_bytes() for f in files}) != 9:
+    raise SystemExit("Expected nine distinct, settled screenshots")
+PY

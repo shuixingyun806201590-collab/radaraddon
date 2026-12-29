@@ -220,7 +220,7 @@ public final class WingmanOps {
 	/** The station shares airborne RF policy; IR, ARM and optical launch owners stay independent. */
 	public static boolean radarSeekerKind(byte kind) {
 		byte base = com.yourname.radaraddon.fleet.FleetRackKinds.base(kind);
-		return base != 15 && base != 13 && base != 16 && (LaserPodRackScan.isRadarSeekerKind(kind)
+		return base != 15 && !com.yourname.radaraddon.fleet.FleetRackKinds.isCloseIr(kind) && (LaserPodRackScan.isRadarSeekerKind(kind)
 				|| com.yourname.radaraddon.fleet.FleetRackKinds.isFleetRadarKind(kind));
 	}
 

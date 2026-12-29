@@ -47,15 +47,18 @@ public final class CombatRangeConfig {
     /** IR-1 (user 10-26 "射程太近"): 2500 from the launch point; a 900-block tail lock needs a ~1300+ block chase path. */
     public static final float CLOSE_AAM_FLY = 2500f;
     public static final float CLOSE_AAM_LOCK = 600f;
-    // Shared maximum travel budgets for the rack, scope and projectile. Lock ranges live in IrSeekerSpec.
+    // Travel budgets shared by fire control and the projectile, separate from thermal lock ranges.
     public static final float CLOSE_AAM_1_FLY = 1600f;
     public static final float CLOSE_AAM_2_FLY = 2200f;
+    public static final float CLOSE_AAM_3_FLY = 2400f;
     public static final double CLOSE_AAM_1_MAX_BPT = 6.2;
+    public static final double CLOSE_AAM_3_MAX_BPT = 7.0;
 
     public static float closeAamFly(int rackKind) {
         return switch (rackKind) {
-            case 13 -> CLOSE_AAM_1_FLY;
-            case 16 -> CLOSE_AAM_2_FLY;
+            case 13, 80 -> CLOSE_AAM_1_FLY;
+            case 16, 81, 82 -> CLOSE_AAM_2_FLY;
+            case 87 -> CLOSE_AAM_3_FLY;
             default -> CLOSE_AAM_FLY;
         };
     }

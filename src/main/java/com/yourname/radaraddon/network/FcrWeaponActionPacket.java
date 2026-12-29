@@ -142,7 +142,7 @@ public class FcrWeaponActionPacket {
         boolean isDecoy = LaserPodRackScan.isDecoyKind(hit.kind());
         boolean isDumb = LaserPodRackScan.isDumbBombKind(hit.kind());
         boolean isLineCharge = LaserPodRackScan.isLineChargeKind(hit.kind());
-        boolean irAam = com.yourname.radaraddon.fleet.FleetRackKinds.base(hit.kind()) == 13 || com.yourname.radaraddon.fleet.FleetRackKinds.base(hit.kind()) == 16;
+        boolean irAam = com.yourname.radaraddon.fleet.FleetRackKinds.isCloseIr(hit.kind());
         long targetId = fcr.getLockedShipId();
         boolean permitted = player.containerMenu instanceof com.yourname.radaraddon.menu.TrackingRadarMenu menu
                 && fcrPos.equals(menu.getBlockPos())
@@ -151,7 +151,7 @@ public class FcrWeaponActionPacket {
         if (irAam) {
             // 火控席没有 HUD 捕获会话（旧版永远"预热中"发不出去）：按挂架光轴自主捕获，
             // 没捕获就无锁发射，弹上导引头飞行中自己找热点（IR-R1）。
-            ir = com.yourname.radaraddon.guidance.aam.IrLaunchCueService.evaluateAutonomous(sl, rackPos, (byte) com.yourname.radaraddon.fleet.FleetRackKinds.base(hit.kind()));
+            ir = com.yourname.radaraddon.guidance.aam.IrLaunchCueService.evaluateAutonomous(sl, rackPos, baseKind);
             targetId = ir.captured() ? ir.targetId : 0L;
             if (!ir.captured()) player.displayClientMessage(Component.literal("§e红外未捕获：无锁发射，导引头飞行中自寻"), true);
         }
@@ -353,6 +353,7 @@ public class FcrWeaponActionPacket {
             case 10, 11 -> 60f;
             case 13 -> (float) (com.yourname.radaraddon.combat.CombatRangeConfig.CLOSE_AAM_1_MAX_BPT * 20.0);
             case 16 -> (float) (com.yourname.radaraddon.combat.CombatRangeConfig.IR_AAM_MAX_BPT * 20.0);
+            case LaserPodRackScan.KIND_CLOSE_3 -> (float) (com.yourname.radaraddon.combat.CombatRangeConfig.CLOSE_AAM_3_MAX_BPT * 20.0);
             case 14, 17 -> (float) (com.yourname.radaraddon.combat.CombatRangeConfig.FAR_AAM_MAX_BPT * 20.0);
             case 15 -> 85f;  // 反辐射
             case 18, 19 -> 70f; // AGM 二型
@@ -383,8 +384,7 @@ public class FcrWeaponActionPacket {
             case 10 -> com.yourname.radaraddon.combat.CombatRangeConfig.VLS_HE_FLY;
             case 11 -> com.yourname.radaraddon.combat.CombatRangeConfig.VLS_CLUSTER_FLY;
             case 12 -> com.yourname.radaraddon.combat.CombatRangeConfig.VLS_SAM_FLY;
-            case 13 -> com.yourname.radaraddon.combat.CombatRangeConfig.CLOSE_AAM_1_FLY;
-            case 16 -> com.yourname.radaraddon.combat.CombatRangeConfig.CLOSE_AAM_2_FLY;
+            case 13, 16, LaserPodRackScan.KIND_CLOSE_3 -> com.yourname.radaraddon.combat.CombatRangeConfig.closeAamFly(kind);
             case 14, 17 -> 8000f;     // 远距空空 / 二型（超5000主动+惯导）
             case 15 -> 6000f;        // 反辐射（无锁4000，有辐射锁可飞6000；发射门限取上限）
             case 18, 19 -> 2000f;     // AGM 二型

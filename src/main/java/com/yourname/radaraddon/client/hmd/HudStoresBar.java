@@ -307,7 +307,7 @@ public final class HudStoresBar {
     private static int colorOf(StoresVisuals.Group g, float alpha) {
         if (!g.loaded()) return HmdSymbology.withAlpha(HmdSymbology.DIM, alpha);
         byte k = com.yourname.radaraddon.fleet.FleetRackKinds.base(g.kind());
-        if (k == 13 || k == 14 || k == 16 || k == 17 || k == 20) {
+        if (com.yourname.radaraddon.fleet.FleetRackKinds.isCloseIr(k) || k == 14 || k == 17 || k == 20) {
             return HmdSymbology.withAlpha(HmdSymbology.PHOS, alpha);
         }
         if (k == 15) return HmdSymbology.withAlpha(HmdSymbology.AMBER, alpha);

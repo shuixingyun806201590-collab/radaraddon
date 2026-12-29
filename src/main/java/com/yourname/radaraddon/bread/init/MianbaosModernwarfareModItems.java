@@ -13,6 +13,7 @@ import com.yourname.radaraddon.bread.item.ChennelchangerItem;
 import com.yourname.radaraddon.bread.item.CordinatechangerItem;
 import com.yourname.radaraddon.bread.item.Closemissile1Item;
 import com.yourname.radaraddon.bread.item.Closemissile2Item;
+import com.yourname.radaraddon.bread.item.Closemissile3Item;
 import com.yourname.radaraddon.bread.item.FarMissile2Item;
 import com.yourname.radaraddon.bread.item.Agmmissile3Item;
 import com.yourname.radaraddon.bread.item.Agmmissile4Item;
@@ -87,6 +88,7 @@ public class MianbaosModernwarfareModItems {
 	public static final RegistryObject<Item> LIGHT_IR_C = REGISTRY.register("light_ir_c", com.yourname.radaraddon.item.ImportedIrRoundItem::new);
 	public static final RegistryObject<Item> LIGHT_IR_B = REGISTRY.register("light_ir_b", Closemissile2Item::new);
 	public static final RegistryObject<Item> CLOSEMISSILE_2 = REGISTRY.register("closemissile_2", () -> new Closemissile2Item());
+	public static final RegistryObject<Item> CLOSEMISSILE_3 = REGISTRY.register("closemissile_3", Closemissile3Item::new);
 	public static final RegistryObject<Item> CLUSTERBOMBITEM = REGISTRY.register("clusterbombitem", () -> new ClusterbombitemItem());
 	public static final RegistryObject<Item> HEAVY_NUCLEAR_CRUISE = REGISTRY.register("heavy_nuclear_cruise", NuclearcruisemissileitemItem::new);
 	public static final RegistryObject<Item> KH101 = REGISTRY.register("kh101", CruisemissileitemItem::new);
@@ -163,6 +165,7 @@ public class MianbaosModernwarfareModItems {
 	public static final RegistryObject<Item> CLUSTER_BOMBRACK = bombRack(MianbaosModernwarfareModBlocks.CLUSTER_BOMBRACK);
 	public static final RegistryObject<Item> CLOSE_MISSILE_1RACK = aamRack(MianbaosModernwarfareModBlocks.CLOSE_MISSILE_1RACK);
 	public static final RegistryObject<Item> CLOSE_MISSILE_2RACK = aamRack(MianbaosModernwarfareModBlocks.CLOSE_MISSILE_2RACK);
+	public static final RegistryObject<Item> CLOSE_MISSILE_3RACK = aamRack(MianbaosModernwarfareModBlocks.CLOSE_MISSILE_3RACK);
 	public static final RegistryObject<Item> FAR_MISSILE_1RACK = aamRack(MianbaosModernwarfareModBlocks.FAR_MISSILE_1RACK);
 	public static final RegistryObject<Item> FAR_MISSILE_2RACK = aamRack(MianbaosModernwarfareModBlocks.FAR_MISSILE_2RACK);
 	public static final RegistryObject<Item> ARM_MISSILE_RACK = block(MianbaosModernwarfareModBlocks.ARM_MISSILE_RACK);

@@ -73,6 +73,7 @@ public class MianbaosModernwarfareModBlockEntities {
 	public static final RegistryObject<BlockEntityType<?>> JDAM_1RACK = register("jdam_1rack", MianbaosModernwarfareModBlocks.JDAM_1RACK, Jdam1rackBlockEntity::new);
 	public static final RegistryObject<BlockEntityType<?>> CLOSE_MISSILE_1RACK = register("close_missile_1rack", MianbaosModernwarfareModBlocks.CLOSE_MISSILE_1RACK, CloseMissile1rackBlockEntity::new);
 	public static final RegistryObject<BlockEntityType<?>> CLOSE_MISSILE_2RACK = register("close_missile_2rack", MianbaosModernwarfareModBlocks.CLOSE_MISSILE_2RACK, CloseMissile2rackBlockEntity::new);
+	public static final RegistryObject<BlockEntityType<?>> CLOSE_MISSILE_3RACK = register("close_missile_3rack", MianbaosModernwarfareModBlocks.CLOSE_MISSILE_3RACK, CloseMissile2rackBlockEntity::new);
 	public static final RegistryObject<BlockEntityType<?>> FAR_MISSILE_1RACK = register("far_missile_1rack", MianbaosModernwarfareModBlocks.FAR_MISSILE_1RACK, FarMissile1rackBlockEntity::new);
 	public static final RegistryObject<BlockEntityType<?>> FAR_MISSILE_2RACK = register("far_missile_2rack", MianbaosModernwarfareModBlocks.FAR_MISSILE_2RACK, FarMissile2rackBlockEntity::new);
 	public static final RegistryObject<BlockEntityType<?>> ARM_MISSILE_RACK = register("arm_missile_rack", MianbaosModernwarfareModBlocks.ARM_MISSILE_RACK, ArmMissilerackBlockEntity::new);

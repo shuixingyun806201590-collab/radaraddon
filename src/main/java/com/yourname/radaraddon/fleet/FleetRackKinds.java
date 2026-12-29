@@ -33,6 +33,8 @@ public final class FleetRackKinds {
      * UR-77's 78, outside FIRST..LAST): it has no fleet table row; LaserPodRackScan.KIND_ANTI_MISSILE names it.
      */
     public static final byte ANTI_MISSILE = 79;
+    /** Single-rail Type 3 keeps its own profile and range through base(). */
+    public static final byte CLOSE_3 = 87;
     public static final byte FIRST = HARPOON;
     public static final byte LAST = KH31P;
 
@@ -96,6 +98,12 @@ public final class FleetRackKinds {
 
     public static int base(int kind) {
         return imported(kind) ? (byte)(kind==80?13:kind==83?20:kind==84?5:16) : isFleet(kind) ? BASE[idx(kind)] : kind;
+    }
+
+    /** Aircraft IR rails only. Imported rounds inherit their host rail's seeker tier. */
+    public static boolean isCloseIr(int kind) {
+        int k = base(kind);
+        return k == 13 || k == 16 || k == CLOSE_3;
     }
 
     /** Rack kind for a FleetRound id; 0 when the round keeps its legacy kind (Spike 33, Mk 62 1, Kh-38MT 46, Vikhr 47, S-25-O 48). */

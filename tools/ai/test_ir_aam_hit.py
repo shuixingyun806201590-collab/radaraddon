@@ -74,7 +74,8 @@ check("public static boolean locked(CompoundTag t)" in store
 check("public static final float CLOSE_AAM_FLY = 2500f;" in rd("combat/CombatRangeConfig.java")
       and "CLOSE_AAM_1_FLY = 1600f;" in rd("combat/CombatRangeConfig.java")
       and "CLOSE_AAM_2_FLY = 2200f;" in rd("combat/CombatRangeConfig.java")
-      and "1600.0, 0.0, false, 1000.0, 24.0)" in rd("ai/acm/AcmMissileSpec.java"), "IR fallback and both rack envelopes (ACM copy in sync)")
+      and "CLOSE_AAM_3_FLY = 2400f;" in rd("combat/CombatRangeConfig.java")
+      and "1600.0, 0.0, false, 1000.0, 24.0)" in rd("ai/acm/AcmMissileSpec.java"), "IR fallback and three rack envelopes (ACM copy in sync)")
 
 # The real sweptClosest against a Vec3 stub: a 30-block step passing 5 blocks off the centre is caught between samples.
 m = re.search(r"    static Vec3 sweptClosest\(Vec3 a,Vec3 b\)\{.*?\n    \}\n", fl, re.S)

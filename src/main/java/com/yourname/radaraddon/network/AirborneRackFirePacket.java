@@ -152,7 +152,7 @@ public class AirborneRackFirePacket {
             boolean isOptical = LaserPodRackScan.isOpticalMitlKind(hit.kind());
             boolean isLaser = LaserPodRackScan.isLaserSeekerKind(hit.kind());
             boolean isCruise = LaserPodRackScan.isCruiseKind(hit.kind());
-            boolean irAam = com.yourname.radaraddon.fleet.FleetRackKinds.base(hit.kind()) == 13 || com.yourname.radaraddon.fleet.FleetRackKinds.base(hit.kind()) == 16;
+            boolean irAam = com.yourname.radaraddon.fleet.FleetRackKinds.isCloseIr(hit.kind());
             boolean gpsCapable = (!isDumb && isBomb) || isAgm || isCruise || isOptical
                     || LaserPodRackScan.isOrdinanceKind(hit.kind());
             long gpsShip = (fcr != null && fcr.hasGps()) ? fcr.gpsShipId() : 0L;

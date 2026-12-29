@@ -21,15 +21,19 @@ public final class AcmRacks {
 
 	public static AcmLoadout loadout(ServerLevel sl, long myId, boolean gun) {
 		int[] counts = new int[AcmKinds.COUNT];
+		AcmMissileSpec closeSpec = null;
 		if (sl != null && myId > 0L) {
 			DsLoadout load = DsLoadoutScan.of(sl, myId);
 			for (DsWeaponSlot slot : load.slots) {
 				if (slot == null || slot.channel != DsWeaponChannel.RACK || !slot.loaded || !slot.airToAir()) continue;
 				int k = AcmKinds.ofRack(com.yourname.radaraddon.fleet.FleetRackKinds.base(slot.rackKind));
+				if (k == AcmKinds.IR && closeSpec == null) {
+					closeSpec = AcmSpecs.forCloseRack(com.yourname.radaraddon.fleet.FleetRackKinds.base(slot.rackKind));
+				}
 				if (k != AcmKinds.NONE) counts[k]++;
 			}
 		}
-		return new AcmLoadout(counts, gun);
+		return new AcmLoadout(counts, gun, closeSpec);
 	}
 
 	/** Fires one loaded rack of {@code kind} at {@code targetShipId}; true only if the rack launched. */

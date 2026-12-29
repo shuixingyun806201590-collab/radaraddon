@@ -23,6 +23,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.BlockPos;
 
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModBlockEntities;
+import com.yourname.radaraddon.bread.block.CloseMissile3rackBlock;
 
 import javax.annotation.Nullable;
 
@@ -33,7 +34,9 @@ public class CloseMissile2rackBlockEntity extends RandomizableContainerBlockEnti
 	private final LazyOptional<? extends IItemHandler>[] handlers = SidedInvWrapper.create(this, Direction.values());
 
 	public CloseMissile2rackBlockEntity(BlockPos position, BlockState state) {
-		super(MianbaosModernwarfareModBlockEntities.CLOSE_MISSILE_2RACK.get(), position, state);
+		super(state.getBlock() instanceof CloseMissile3rackBlock
+				? MianbaosModernwarfareModBlockEntities.CLOSE_MISSILE_3RACK.get()
+				: MianbaosModernwarfareModBlockEntities.CLOSE_MISSILE_2RACK.get(), position, state);
 	}
 
 	@Override
@@ -77,6 +80,7 @@ public class CloseMissile2rackBlockEntity extends RandomizableContainerBlockEnti
 
 	@Override
 	public Component getDefaultName() {
+		if (getBlockState().getBlock() instanceof CloseMissile3rackBlock) return getBlockState().getBlock().getName();
 		return Component.literal("close_missile_2rack");
 	}
 
@@ -92,6 +96,7 @@ public class CloseMissile2rackBlockEntity extends RandomizableContainerBlockEnti
 
 	@Override
 	public Component getDisplayName() {
+		if (getBlockState().getBlock() instanceof CloseMissile3rackBlock) return this.getName();
 		return Component.literal("Close-range Air-to-Air missile");
 	}
 

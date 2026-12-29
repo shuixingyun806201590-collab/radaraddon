@@ -65,6 +65,7 @@ import com.yourname.radaraddon.bread.block.CruisemissilerackBlock;
 import com.yourname.radaraddon.bread.block.ClusterBombrackBlock;
 import com.yourname.radaraddon.bread.block.CloseMissile1rackBlock;
 import com.yourname.radaraddon.bread.block.CloseMissile2rackBlock;
+import com.yourname.radaraddon.bread.block.CloseMissile3rackBlock;
 import com.yourname.radaraddon.bread.block.FarMissile2rackBlock;
 import com.yourname.radaraddon.bread.block.AgmMissile3rackBlock;
 import com.yourname.radaraddon.bread.block.AgmMissile4rackBlock;
@@ -128,6 +129,7 @@ public class MianbaosModernwarfareModBlocks {
 	public static final RegistryObject<Block> CLUSTER_BOMBRACK = REGISTRY.register("cluster_bombrack", () -> new ClusterBombrackBlock());
 	public static final RegistryObject<Block> CLOSE_MISSILE_1RACK = REGISTRY.register("close_missile_1rack", () -> new CloseMissile1rackBlock());
 	public static final RegistryObject<Block> CLOSE_MISSILE_2RACK = REGISTRY.register("close_missile_2rack", () -> new CloseMissile2rackBlock());
+	public static final RegistryObject<Block> CLOSE_MISSILE_3RACK = REGISTRY.register("close_missile_3rack", CloseMissile3rackBlock::new);
 	public static final RegistryObject<Block> FAR_MISSILE_1RACK = REGISTRY.register("far_missile_1rack", () -> new FarMissile1rackBlock());
 	public static final RegistryObject<Block> FAR_MISSILE_2RACK = REGISTRY.register("far_missile_2rack", () -> new FarMissile2rackBlock());
 	public static final RegistryObject<Block> ARM_MISSILE_RACK = REGISTRY.register("arm_missile_rack", () -> new ArmMissilerackBlock());

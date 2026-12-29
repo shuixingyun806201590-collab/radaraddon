@@ -128,12 +128,16 @@ public class SensorFeedCache {
     }
     public record Contact(long shipId,Vec3 pos,Vec3 vel) {}
 }""")
-stub(base+"fleet","FleetRackKinds","public class FleetRackKinds {public static byte base(byte k){return k;}}")
-stub(base+"guidance.ir","IrSeekerSpec","public class IrSeekerSpec {public double gateHalfDeg=5;public static IrSeekerSpec forRack(int k){return new IrSeekerSpec();}}")
-stub(base+"guidance.aam","AamKind","public enum AamKind { IR_FOX2, SARH_FOX1 }")
+stub(base+"guidance.aam","AamKind","public enum AamKind { IR_FOX2, SARH_FOX1, AA_IR_RADAR }")
 stub(base+"guidance.aam","AamProfile","""public class AamProfile {
-    public static AamProfile forRack(AamKind k,int rack){return new AamProfile();}
-    public double railHalfConeDeg(){return 30;} public double seekerRange(){return 16000;}
+    private double cone = 30;
+    public static AamProfile of(AamKind k){return new AamProfile();}
+    public static AamProfile forRack(AamKind k,int rack){
+        AamProfile p = of(k);
+        if(k==AamKind.IR_FOX2) p.cone=com.yourname.radaraddon.guidance.ir.IrSeekerSpec.forRack(rack).searchHalfDeg;
+        return p;
+    }
+    public double railHalfConeDeg(){return cone;} public double seekerRange(){return 16000;}
 }""")
 stub(base+"network","AirbornePylonSnap","""import net.minecraft.core.BlockPos;
 import com.yourname.radaraddon.guidance.aam.AamKind;
@@ -144,7 +148,7 @@ public class AirbornePylonSnap {
     public AirbornePylonSnap(boolean ir,BlockPos position) {this.ir=ir; this.position=position;}
     public boolean irAam() {return ir;}
     public BlockPos pos() {return position;} public boolean loaded(){return true;}
-    public boolean aamFamily(){return true;} public AamKind aamKind(){return ir?AamKind.IR_FOX2:AamKind.SARH_FOX1;} public byte kind(){return 1;}
+    public boolean aamFamily(){return true;} public AamKind aamKind(){return ir?AamKind.IR_FOX2:AamKind.SARH_FOX1;} public byte kind(){return (byte)(ir ? 87 : 20);}
 }""")
 stub(base+"network","SetHudCuesPacket","""import net.minecraft.core.BlockPos;
 public record SetHudCuesPacket(BlockPos seat,java.util.List<?> list,boolean b,BlockPos rack,long id,long lok,int seq,int session,int rail){}""")
@@ -241,6 +245,7 @@ with tempfile.TemporaryDirectory() as tmp:
         target.parent.mkdir(parents=True,exist_ok=True)
         target.write_text(body)
     classes = [str(path) for path in src.rglob("*.java")]
+    classes += [str(production/"guidance/ir/IrSeekerSpec.java"), str(production/"fleet/FleetRackKinds.java")]
     classes += [str(production/"guidance/aam/IrCaptureRules.java"), str(production/"guidance/aam/IrCaptureDetail.java")]
     classes += [str(source_under_test), str(production/"client/hmd/AamFireGate.java"), str(production/"client/hmd/AirborneHmdHudPos.java"), str(Path(__file__).with_name("Probe.java"))]
     subprocess.run(["java","-m","jdk.compiler/com.sun.tools.javac.Main","-source","17","-target","17","-Xlint:-options","-encoding","UTF-8","-d",str(out),*classes],check=True)

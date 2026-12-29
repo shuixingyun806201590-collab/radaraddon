@@ -33,12 +33,12 @@ public final class DsWeaponSlot {
 
 	public boolean airToAir() {
 		int rackKind = base();
-		return rackKind == 13 || rackKind == 14 || rackKind == 16 || rackKind == 17 || rackKind == 20;
+		return com.yourname.radaraddon.fleet.FleetRackKinds.isCloseIr(rackKind) || rackKind == 14 || rackKind == 17 || rackKind == 20;
 	}
 
 	public boolean closeAam() {
 		int rackKind = base();
-		return rackKind == 13 || rackKind == 16;
+		return com.yourname.radaraddon.fleet.FleetRackKinds.isCloseIr(rackKind);
 	}
 
 	public boolean farAam() {

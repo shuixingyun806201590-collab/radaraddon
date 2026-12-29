@@ -179,6 +179,7 @@ public final class StoresVisuals {
                 case 14 -> MianbaosModernwarfareModItems.FAR_MISSILE_1.get();
                 case 15 -> MianbaosModernwarfareModItems.ARM_MISSILE.get();
                 case 16 -> MianbaosModernwarfareModItems.CLOSEMISSILE_2.get();
+                case LaserPodRackScan.KIND_CLOSE_3 -> MianbaosModernwarfareModItems.CLOSEMISSILE_3.get();
                 case 17 -> MianbaosModernwarfareModItems.FAR_MISSILE_2.get();
                 case 18 -> MianbaosModernwarfareModItems.AGMMISSILE_3.get();
                 case 19 -> MianbaosModernwarfareModItems.AGMMISSILE_4.get();

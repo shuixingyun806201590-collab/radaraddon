@@ -1260,6 +1260,8 @@ private boolean canFire() {
         if (e == null || !e.loaded() || !e.fireReady()) return false;
         byte k = e.kind();
         if (com.yourname.radaraddon.fleet.FleetRackKinds.base(k) == 15 || k == 21) return true;
+        // The FCR seat can fire an autonomous IR shot without a radar target.
+        if (lockedShipId == 0 && com.yourname.radaraddon.fleet.FleetRackKinds.isCloseIr(k)) return true;
         if (LaserPodRackScan.isOrdinanceKind(k)) return true;
         if (LaserPodRackScan.isRocketKind(k)) return true;
         if (LaserPodRackScan.isDecoyKind(k)) return true;
@@ -1441,7 +1443,7 @@ protected void containerTick() {
     pollWeapons();
     if (selectedWeapon >= 0 && selectedWeapon < weapons.size()) {
         FcrWeaponListEntry selected = weapons.get(selectedWeapon);
-        if (selected.kind() == 13 || selected.kind() == 16) {
+        if (com.yourname.radaraddon.fleet.FleetRackKinds.isCloseIr(selected.kind())) {
             com.yourname.radaraddon.network.RadarAddonNetwork.INSTANCE.sendToServer(
                     new com.yourname.radaraddon.network.SetHudCuesPacket(
                             menu.getBlockPos(), java.util.List.of(), true, selected.rackPos(), lockedShipId, lockedShipId, 0, 0, selected.rail()));

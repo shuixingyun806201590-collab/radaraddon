@@ -63,13 +63,18 @@ public record AamProfile(
         };
     }
 
+    /** IR sight and launcher use the same search cone, even when the seeker slews. */
     public static AamProfile forRack(AamKind kind, int rackKind) {
         if (kind != AamKind.IR_FOX2) return of(kind);
         IrSeekerSpec spec = IrSeekerSpec.forRack(rackKind);
         if (!spec.isAircraftRack()) return of(kind);
+        String name = switch (rackKind) {
+            case 87 -> "近距离格斗导弹三型";
+            case 16, 81, 82 -> "近距离格斗导弹二型";
+            default -> "近距离空空格斗导弹";
+        };
         return new AamProfile(kind, spec.searchHalfDeg, spec.range, 0, 0, false, 0, 12, 1.0f,
-                spec.gimbalDeg, spec.trackRateDegPerTick, spec.memoryTicks, 25,
-                rackKind == 16 ? "近距离格斗导弹二型" : "近距离空空格斗导弹");
+                spec.gimbalDeg, spec.trackRateDegPerTick, spec.memoryTicks, 25, name);
     }
 
     public static AamProfile of(AamKind kind) {

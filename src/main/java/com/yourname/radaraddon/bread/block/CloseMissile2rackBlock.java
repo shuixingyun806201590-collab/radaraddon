@@ -39,7 +39,11 @@ public class CloseMissile2rackBlock extends Block implements EntityBlock {
 
 	public CloseMissile2rackBlock() {
 		super(BlockBehaviour.Properties.of().sound(SoundType.METAL).strength(1f, 10f).noOcclusion().isRedstoneConductor((bs, br, bp) -> false));
-		this.registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(AirRoundMount.ALTERNATE, false).setValue(AirRoundMount.THIRD_IR, false));
+		BlockState initial = this.stateDefinition.any().setValue(FACING, Direction.NORTH);
+		if (initial.hasProperty(AirRoundMount.ALTERNATE)) {
+			initial = initial.setValue(AirRoundMount.ALTERNATE, false).setValue(AirRoundMount.THIRD_IR, false);
+		}
+		this.registerDefaultState(initial);
 	}
 
 	@Override

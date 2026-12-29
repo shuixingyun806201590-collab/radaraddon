@@ -6,7 +6,7 @@ import com.yourname.radaraddon.ordnance.OrdinanceKind;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * 36 个挂架 kind 映射到六句人话。不改 LaserPodRackScan kind 表。
+ * 将挂架 kind 映射到导引方式。不改 LaserPodRackScan kind 表。
  */
 public enum SeekerArchetype {
     IR_DOGFIGHT("格斗红外"),
@@ -28,7 +28,7 @@ public enum SeekerArchetype {
         if (com.yourname.radaraddon.fleet.FleetRackKinds.isSam(kind)) return ARH_FAR;
         kind = com.yourname.radaraddon.fleet.FleetRackKinds.base(kind);
         return switch (kind) {
-            case 13, 16, 21 -> IR_DOGFIGHT;
+            case 13, 16, 21, LaserPodRackScan.KIND_CLOSE_3 -> IR_DOGFIGHT;
             case 20 -> SARH_MID;
             case 14, 17 -> ARH_FAR;
             case 5, 28 -> ANTISHIP_CRUISE;
@@ -58,7 +58,8 @@ public enum SeekerArchetype {
 
     public static String labelRack(byte kind, int count) {
         String base = LaserPodRackScan.zhName(kind, count);
-        if (com.yourname.radaraddon.fleet.FleetRackKinds.isFleet(kind)) return base; // own name, not the shared archetype
+        if (com.yourname.radaraddon.fleet.FleetRackKinds.isFleet(kind)
+                || com.yourname.radaraddon.fleet.FleetRackKinds.isCloseIr(kind)) return base; // distinguish seeker tiers in STORES
         SeekerArchetype a = ofRack(kind);
         if (a == OTHER || a.label.isEmpty()) return base;
         if (base != null && base.contains(a.label)) return base;

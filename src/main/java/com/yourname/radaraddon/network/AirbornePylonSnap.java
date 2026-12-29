@@ -196,6 +196,7 @@ public final class AirbornePylonSnap {
             case 14 -> "AAM-L";
             case 15 -> "ARM";
             case 16 -> "AAM-C2";
+            case LaserPodRackScan.KIND_CLOSE_3 -> "AAM-C3";
             case 17 -> "AAM-L2";
             case 18 -> "AGM2";
             case 19 -> "AGM2+";
@@ -238,12 +239,12 @@ public final class AirbornePylonSnap {
 
     public boolean aamFamily() {
         byte kind = com.yourname.radaraddon.fleet.FleetRackKinds.base(this.kind);
-        return kind == 13 || kind == 14 || kind == 16 || kind == 17 || kind == 20;
+        return com.yourname.radaraddon.fleet.FleetRackKinds.isCloseIr(kind) || kind == 14 || kind == 17 || kind == 20;
     }
 
     public boolean irAam() {
         byte kind = com.yourname.radaraddon.fleet.FleetRackKinds.base(this.kind);
-        return kind == 13 || kind == 16;
+        return com.yourname.radaraddon.fleet.FleetRackKinds.isCloseIr(kind);
     }
 
     public boolean radarAam() {

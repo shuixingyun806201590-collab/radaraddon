@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.bread.cannon;
 
+import com.yourname.radaraddon.LaserPodRackScan;
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModBlocks;
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModEntities;
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModItems;
@@ -39,6 +40,17 @@ public final class AirRoundMount {
 
     public static boolean fitted(BlockState state) {
         return state.hasProperty(ALTERNATE) && state.getValue(ALTERNATE);
+    }
+
+    /** The world trigger and an assembled pylon must instantiate the same physical round. */
+    @Nullable
+    public static AbstractArrow createClose(byte kind, Level level) {
+        return switch (kind) {
+            case 13 -> MianbaosModernwarfareModEntities.CLOSEMISSILE_1TANSHE.get().create(level);
+            case 16 -> MianbaosModernwarfareModEntities.CLOSEMISSILE_2TANSHE.get().create(level);
+            case LaserPodRackScan.KIND_CLOSE_3 -> MianbaosModernwarfareModEntities.CLOSEMISSILE_3TANSHE.get().create(level);
+            default -> null;
+        };
     }
 
     public static AbstractArrow create(BlockState rack, Level level) {

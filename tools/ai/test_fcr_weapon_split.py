@@ -5,7 +5,8 @@ Two parts:
    DsWeaponSlot, AcmKinds, FleetCellWire (stub FriendlyByteBuf), and the rack-kind predicates / zhName extracted
    verbatim from LaserPodRackScan and the round table / legacyRackKind() extracted from FleetRound. It proves every
    new code fires / locks / is chosen by the AI exactly like the old kind it shared (P(k) == P(base(k))), while
-   name, range and minimum safe range are its own.
+   name, range and minimum safe range are its own. Also exercise the three IR rails' actual pylon tags,
+   classification, speed and range methods with only unrelated Minecraft / ballistic types stubbed.
 2. Source contracts for the wiring that needs Minecraft to run (FCR fire handler, airborne fire, list / pylon
    packets, protocol, screens).
 
@@ -127,6 +128,14 @@ public class FriendlyByteBuf {
   public void flip(){b.flip();} public int size(){return b.position();} public int left(){return b.remaining();}
 }
 """,
+    "net/minecraft/world/entity/Entity.java": "package net.minecraft.world.entity; public class Entity {}",
+    "com/yourname/radaraddon/guidance/aam/AamKind.java": """package com.yourname.radaraddon.guidance.aam;
+public class AamKind {
+  public static boolean isVlsSamName(String n){throw new AssertionError("unexpected VLS lookup");}
+  public static boolean isVlsClusterName(String n){throw new AssertionError("unexpected VLS lookup");}
+}""",
+    "com/yourname/radaraddon/ordnance/OrdinanceBallisticFlight.java": """package com.yourname.radaraddon.ordnance;
+public class OrdinanceBallisticFlight { public static final double SAM_SPEED = 1; }""",
     "com/yourname/radaraddon/bread/cannon/RocketpodOps.java": None,  # extracted from production below
 }
 
@@ -143,9 +152,31 @@ import net.minecraft.network.FriendlyByteBuf;
 import java.util.*;
 public class FcrSplitProbe {
  static int fails, oks;
+ // INSERT_FCR
+ record Pylon(byte kind) {
+  // INSERT_PYLON
+ }
  static void check(String n, boolean ok){ if(!ok){fails++;System.out.println("FAIL "+n);} else oks++; }
  interface P { boolean t(byte k); }
  public static void main(String[] a){
+  byte[] rails = {13,16,87};
+  float[] range = {1600,2200,2400}, speed = {124,132,140};
+  for(int i=0; i<rails.length; i++){
+   byte k = rails[i];
+   Pylon p = new Pylon(k);
+   DsWeaponSlot slot = new DsWeaponSlot(DsWeaponChannel.RACK,BlockPos.ZERO,k,true,1);
+   check("IR own kind "+k, FleetRackKinds.base(k)==k && FleetRackKinds.isCloseIr(k) && !FleetRackKinds.isFleet(k));
+   check("IR classification "+k, p.irAam() && p.aamFamily() && !p.radarAam() && slot.closeAam()
+         && slot.airToAir() && !slot.farAam() && AcmKinds.ofRack(k)==AcmKinds.IR);
+   check("FCR range "+k, weaponMaxRange(k)==range[i]);
+   check("FCR speed "+k, missileCruiseSpeedMps(k)==speed[i]);
+  }
+  check("Type 3 HUD", Pylon.hudTag((byte)87).equals("AAM-C3")
+        && LaserPodRackScan.zhName((byte)87,1).equals("近距离格斗导弹三型"));
+  check("IR imports retain their legacy host", FleetRackKinds.base(80)==13
+        && FleetRackKinds.base(81)==16 && FleetRackKinds.base(82)==16 && !FleetRackKinds.isCloseIr(83));
+  check("non-IR racks", !FleetRackKinds.isCloseIr(21) && !FleetRackKinds.isCloseIr(85)
+        && !FleetRackKinds.isCloseIr(86) && !FleetRackKinds.isCloseIr(88));
   Map<String,P> preds = new LinkedHashMap<>();
   preds.put("isAirMineKind", LaserPodRackScan::isAirMineKind); preds.put("isJdamKind", LaserPodRackScan::isJdamKind);
   preds.put("isGlideKind", LaserPodRackScan::isGlideKind); preds.put("isBombKind", LaserPodRackScan::isBombKind);
@@ -283,6 +314,7 @@ def run_probe(tree, javac, java):
     files = {}
     need = {
         "fleet/FleetRackKinds.java": None, "fleet/FleetCellState.java": None, "fleet/HeavySamReadout.java": None,
+        "combat/CombatRangeConfig.java": None,
         "munition/MunitionLoadHud.java": None, "deadlystrike/DsWeaponSlot.java": None,
         "deadlystrike/DsWeaponChannel.java": None, "ai/acm/AcmKinds.java": None, "network/FleetCellWire.java": None,
     }
@@ -310,7 +342,17 @@ def run_probe(tree, javac, java):
     for rel, src in STUBS.items():
         if src is not None:
             files[rel] = src
-    files["com/yourname/radaraddon/fleet/FcrSplitProbe.java"] = PROBE
+    fcr = tree.read("network/FcrWeaponActionPacket.java") or ""
+    snap = tree.read("network/AirbornePylonSnap.java") or ""
+    firing = [method(fcr, "private static float " + name + "(byte kind)")
+              for name in ("missileCruiseSpeedMps", "weaponMaxRange")]
+    pylons = [method(snap, s) for s in ("public static String hudTag(byte kind)",
+              "public boolean irAam()", "public boolean aamFamily()", "public boolean radarAam()")]
+    check(all(firing + pylons), "IR firing and pylon methods extractable")
+    if not all(firing + pylons):
+        return False
+    files["com/yourname/radaraddon/fleet/FcrSplitProbe.java"] = (
+        PROBE.replace("// INSERT_FCR", "\n".join(firing)).replace("// INSERT_PYLON", "\n".join(pylons)))
     with tempfile.TemporaryDirectory(prefix="fcr-split-") as d:
         srcs = []
         for rel, src in files.items():

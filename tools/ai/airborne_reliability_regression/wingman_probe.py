@@ -81,11 +81,11 @@ mod('block/entity/AesaArrayBlockEntity','''public class AesaArrayBlockEntity ext
 ''')
 mod('LaserPodRackScan','''import net.minecraft.core.BlockPos;public class LaserPodRackScan {
  public record Slot(BlockPos pos,byte kind,boolean loaded,int count){public Slot selectedRail(int r,byte expected){return r==1&&(expected==0||expected==kind)?this:null;}}
- public static boolean isRadarSeekerKind(byte k){return k==12||k==13||k==15||k==16||k==9;}
+ public static boolean isRadarSeekerKind(byte k){return k==12||k==13||k==15||k==16||k==87||k==9;}
  public static boolean isLaserSeekerKind(byte k){return k==1;}public static boolean isDualModeBombKind(byte k){return false;}
  public static boolean isAtgmDualKind(byte k){return false;}public static void invalidateCacheNear(BlockPos p){} }
 ''')
-mod('fleet/FleetRackKinds','public class FleetRackKinds {public static byte base(byte k){return k;}public static boolean isFleetRadarKind(byte k){return k==12;}}')
+
 mod('network/NetworkGuards','public class NetworkGuards {public static final int DEFAULT_BLOCK_RANGE=64;public static boolean near=true;public static boolean requireNearBlock(Object... a){return near;}}')
 mod('eo/EoWingmanStations','''public class EoWingmanStations {public static Device resolve(Object... a){return null;}public static class Device {
  public net.minecraft.core.BlockPos eoSelectedRack(){return null;}public String tryFireSelectedRack(Object p){return "";}}}''')
@@ -101,8 +101,14 @@ mod('airborne/PendingPgBind','''public class PendingPgBind {public static net.mi
  public static void begin(net.minecraft.world.phys.Vec3 p,long id){aim=p;target=id;entity=null;}public static net.minecraft.world.entity.Entity spawned(){return entity;}public static void end(){aim=null;target=0;}}
 ''')
 mod('BreadMissileVsSafety','''public class BreadMissileVsSafety {public static final String NBT_LAUNCH_SHIP="launch_ship";
+ public static boolean isSameAsLaunchShip(net.minecraft.world.entity.Entity e,long id){return id!=0&&launchShipId(e)==id;}
  public static long launchShipId(net.minecraft.world.entity.Entity e){return e==null?0:e.getPersistentData().getLong(NBT_LAUNCH_SHIP);}}
 ''')
+mod('guidance/SeekerBrain','''import net.minecraft.world.entity.Entity;import net.minecraft.world.phys.Vec3;
+public class SeekerBrain {
+ public static boolean enabled(){return true;} public static Vec3 gimbalWorldDir(Entity e,Vec3 v){return v;}
+ public static void noteRf(Entity e,boolean seen){MissileSeekerRuntime.get(e.getUUID()).lastRfSeen=seen;}
+}''')
 mod('item/LaserPointerOps','public class LaserPointerOps {public static final String NBT_LAUNCH_IFF="launch_iff";}')
 mod('bread/cannon/ContraptionRackAccess','''import java.util.*;import net.minecraft.core.BlockPos;import net.minecraft.server.level.ServerLevel;import net.minecraft.world.entity.Entity;
 import com.yourname.radaraddon.*;import com.yourname.radaraddon.wingman.*;import com.yourname.radaraddon.guidance.*;
@@ -223,7 +229,7 @@ public class WingmanProbe {
   com.yourname.radaraddon.network.NetworkGuards.near=false;
   ok(!WingmanOps.tryFireFromStation(l,player,station,second.racks.get(0).pos(),0,(byte)0),"native fire keeps station proximity guard");com.yourname.radaraddon.network.NetworkGuards.near=true;
   ok(!WingmanOps.tryFireFromStation(l,player,station,new BlockPos(99,0,0),0,(byte)0),"rack outside own assembly rejected before launch");
-  ok(!WingmanOps.radarSeekerKind((byte)13)&&!WingmanOps.radarSeekerKind((byte)16)&&!WingmanOps.radarSeekerKind((byte)15)&&!WingmanOps.radarSeekerKind((byte)1),"IR/ARM/laser keep independent launch contracts");
+  ok(!WingmanOps.radarSeekerKind((byte)87)&&!WingmanOps.radarSeekerKind((byte)13)&&!WingmanOps.radarSeekerKind((byte)16)&&!WingmanOps.radarSeekerKind((byte)15)&&!WingmanOps.radarSeekerKind((byte)1),"IR/ARM/laser keep independent launch contracts");
   second.racks.set(0,new LaserPodRackScan.Slot(new BlockPos(3,0,0),(byte)13,true,1));second.power=false;
   ok(WingmanOps.tryFireFromStation(l,player,station,second.racks.get(0).pos(),0,(byte)0),"IR native route not blocked by RF capture gate");
   ok(!RadarGuidanceLink.bound(ContraptionRackAccess.last),"IR route not stamped as RF source");
@@ -281,6 +287,7 @@ public class WingmanBehaviors {public static final double ISR_STANDOFF=56,WEZ_MI
     mod('radar/SensorScanOps','''import java.util.*;import net.minecraft.server.level.ServerLevel;import net.minecraft.world.phys.Vec3;
 import com.yourname.radaraddon.sensor.*;import com.yourname.radaraddon.block.entity.*;
 public class SensorScanOps {public static RadarFrame raw=RadarFrame.empty(),shown=RadarFrame.empty();public static int calls;public static boolean fail;
+ public static RadarFrame seekerFrame(ServerLevel l,net.minecraft.world.entity.Entity e,Vec3 p,Vec3 v,Vec3 d,double cone,double range,long id){return RadarFrame.empty();}
  public static RadarFrame[] fillAirborneDwell(AirborneRadarBlockEntity b,ServerLevel l,ScanContext c,boolean air){calls++;if(fail)throw new IllegalStateException("query boundary failure");return new RadarFrame[]{raw,shown};}
 '''+g.method(scan,'public static List<AirborneRadarTarget> toAirborne(RadarFrame frame, Vec3 origin, RadarJamVerdict jam)')+'\n'+g.method(scan,'private static int observationState(')+'\n}')
     contact=(source/'wingman/WingmanContactRegistry.java').read_text()
@@ -304,7 +311,8 @@ def main():
     production=[p for p in g.PRODUCTION if not p.startswith(('ai/','guidance/aam/'))]
     # Keep the real link/assignment contracts and shared observation implementation; no unrelated seeker loop.
     production=[p for p in production if p not in ('guidance/SharedTargetPredict.java',)]
-    production+=['wingman/WingmanSensorTick.java','guidance/aam/AamProfile.java']
+    production+=['wingman/WingmanSensorTick.java','guidance/aam/AamProfile.java','fleet/FleetRackKinds.java']
+    production+=['sensor/RadarTargetClass.java','sensor/RadarAltitudeGain.java']
     # Dependencies of complete RGL/WeaponAssignment are explicit API fixtures already supplied by guidance_probe.
     for p in ('guidance/SharedTargetPredict.java',):production.append(p)
     with tempfile.TemporaryDirectory(prefix='radar-wingman-probe-') as tmp:

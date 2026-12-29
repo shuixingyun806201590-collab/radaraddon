@@ -16,6 +16,7 @@ import com.yourname.radaraddon.bread.entity.Agm2tansheEntity;
 import com.yourname.radaraddon.bread.entity.BombtansheEntity;
 import com.yourname.radaraddon.bread.entity.Closemissile1tansheEntity;
 import com.yourname.radaraddon.bread.entity.Closemissile2tansheEntity;
+import com.yourname.radaraddon.bread.entity.Closemissile3tansheEntity;
 import com.yourname.radaraddon.bread.entity.Farmissile2tansheEntity;
 import com.yourname.radaraddon.bread.entity.Agm3tansheEntity;
 import com.yourname.radaraddon.bread.entity.Agm4tansheEntity;
@@ -120,6 +121,8 @@ public static final RegistryObject<EntityType<Closemissile2tansheEntity>> LIGHT_
                     .setTrackingRange(128).setUpdateInterval(1).sized(0.5f, 0.5f));
 public static final RegistryObject<EntityType<Closemissile2tansheEntity>> CLOSEMISSILE_2TANSHE = register("closemissile_2tanshe", EntityType.Builder.<Closemissile2tansheEntity>of(Closemissile2tansheEntity::new, MobCategory.MISC)
 			.setCustomClientFactory(Closemissile2tansheEntity::new).setShouldReceiveVelocityUpdates(true).setTrackingRange(128).setUpdateInterval(1).sized(0.5f, 0.5f));
+public static final RegistryObject<EntityType<Closemissile3tansheEntity>> CLOSEMISSILE_3TANSHE = register("closemissile_3tanshe", EntityType.Builder.<Closemissile3tansheEntity>of(Closemissile3tansheEntity::new, MobCategory.MISC)
+			.setCustomClientFactory(Closemissile3tansheEntity::new).setShouldReceiveVelocityUpdates(true).setTrackingRange(128).setUpdateInterval(1).sized(0.5f, 0.5f));
 public static final RegistryObject<EntityType<Farmissile1tansheEntity>> FARMISSILE_1TANSHE = register("farmissile_1tanshe", EntityType.Builder.<Farmissile1tansheEntity>of(Farmissile1tansheEntity::new, MobCategory.MISC)
 			.setCustomClientFactory(Farmissile1tansheEntity::new).setShouldReceiveVelocityUpdates(true).setTrackingRange(128).setUpdateInterval(1).sized(0.5f, 0.5f));
 public static final RegistryObject<EntityType<Farmissile2tansheEntity>> FARMISSILE_2TANSHE = register("farmissile_2tanshe", EntityType.Builder.<Farmissile2tansheEntity>of(Farmissile2tansheEntity::new, MobCategory.MISC)

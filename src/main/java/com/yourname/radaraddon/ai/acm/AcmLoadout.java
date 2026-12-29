@@ -9,8 +9,15 @@ public final class AcmLoadout {
 
 	private final int[] counts;
 	public final boolean gun;
+	/** Profile of the first ready IR rail in the same slot order used by AcmRacks.fire. */
+	public final AcmMissileSpec closeSpec;
 
 	public AcmLoadout(int[] counts, boolean gun) {
+		this(counts, gun, null);
+	}
+
+	AcmLoadout(int[] counts, boolean gun, AcmMissileSpec closeSpec) {
+		this.closeSpec = closeSpec;
 		this.counts = new int[AcmKinds.COUNT];
 		if (counts != null) {
 			for (int i = 0; i < AcmKinds.COUNT && i < counts.length; i++) this.counts[i] = Math.max(0, counts[i]);
