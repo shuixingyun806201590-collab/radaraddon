@@ -5,18 +5,6 @@ package com.yourname.radaraddon.client.eo;
  * combinations can be checked without Minecraft.
  */
 public final class EoTgpLayout {
-    public record Clip(int x, int y, int width, int height) {}
-
-    /** Exclude the one-GUI-pixel frame on both sides. Convert edges before subtracting. */
-    public static Clip interior(int guiW, int guiH, int half, double scaleX, double scaleY, int fbW, int fbH) {
-        int cx = guiW / 2, cy = guiH / 2;
-        int left = Math.max(0, (int)Math.ceil((cx - half + 1) * scaleX));
-        int right = Math.min(fbW, (int)Math.floor((cx + half) * scaleX));
-        int top = Math.max(0, (int)Math.ceil((cy - half + 1) * scaleY));
-        int bottom = Math.min(fbH, (int)Math.floor((cy + half) * scaleY));
-        return new Clip(left, fbH - bottom, Math.max(0, right - left), Math.max(0, bottom - top));
-    }
-
 	public final int w, h, pad, cx, cy;
 	public final int statusX, statusY, statusW, statusH;
 	public final int headingY, headingHalf, headingH;

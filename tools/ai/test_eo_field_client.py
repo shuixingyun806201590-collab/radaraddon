@@ -34,7 +34,7 @@ def main():
         'public static void onFov(')).replace('net.minecraft.client.Camera','Camera').replace(
         'com.yourname.radaraddon.client.display.MissileChaseFeedCapture','MissileChaseFeedCapture')
     preview=r'''class PreviewProbe {
- static boolean isActive=true;static Vec3 cameraTip=new Vec3();static void solveRenderPose(){}static float lookYaw=17,lookPitch=-6,lookRoll=4;
+ static boolean isActive=true;static Vec3 tipPos=new Vec3();static void solveRenderPose(){}static float lookYaw=17,lookPitch=-6,lookRoll=4;
  static Object cameraEntity=new Object();static Minecraft mc=new Minecraft();static double smoothFovMul=.25,lastFovDeg;
  static void trySetPositionVS(Camera c,Vec3 p){c.pins++;}
  static boolean nestedFeedCapture(){return com.yourname.radaraddon.client.display.PeriscopeFeedCapture.isCapturing();}

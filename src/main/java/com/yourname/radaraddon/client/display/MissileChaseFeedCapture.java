@@ -344,6 +344,8 @@ public final class MissileChaseFeedCapture {
     // ---- Fixed-pose capture: a weapon's seeker still on its rack (RackSeekerTile). ----
     private static boolean poseWanted;
     private static boolean focusedPose;
+    private static boolean thermalPose;
+    public static boolean capturingThermalPose() { return capturing && thermalPose; }
     private static Object poseWorld;
     private static long poseUntilMs;
     private static Vec3 poseEye, poseDir;
@@ -396,7 +398,9 @@ public final class MissileChaseFeedCapture {
         if (!com.yourname.radaraddon.client.eo.EoSubviewBudget.claim("rack-seeker", 2, focusedPose)) return true;
         lastCaptureMs = now;
         long t0 = System.nanoTime();
+        thermalPose = focusedPose && com.yourname.radaraddon.client.eo.RackSeekerTile.localThermal();
         try { if (captureAt(mc, poseEye, poseDir, partial, null, true, poseFov)) lastFrameWasPose = true; } finally {
+            thermalPose = false;
             com.yourname.radaraddon.client.eo.EoSubviewBudget.finish();
             lastCaptureCostMs = Math.min(1000L, (System.nanoTime() - t0) / 1_000_000L);
         }
@@ -469,7 +473,7 @@ public final class MissileChaseFeedCapture {
             }
 
             RenderTarget after = mc.getMainRenderTarget() != null ? mc.getMainRenderTarget() : main;
-            if(seekerLook){
+            if(seekerLook && !thermalPose){
                 if(grayscale==null||grayscaleOwner!=after){
                     if(grayscale!=null)grayscale.close();
                     grayscale=new net.minecraft.client.renderer.PostChain(mc.getTextureManager(),mc.getResourceManager(),after,

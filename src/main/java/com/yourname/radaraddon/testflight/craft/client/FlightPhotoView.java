@@ -46,6 +46,7 @@ public final class FlightPhotoView {
     static void breakTrack() { FlightPhotoOptics.breakTrack(); }
     static void suspendInput() { motion.suspendInput(); }
     static void reset() {
+        RackSeekerTile.resetShortView();
         motion.reset();
         mount.reset();
         seekerFraming = false;
@@ -68,6 +69,8 @@ public final class FlightPhotoView {
         boolean selectedBefore = motion.selected;
         boolean enterPod = motion.input(click, EoKeys.down(KeyBindings.HUD_EO), System.nanoTime(),
                 CINEMATIC && FlightPhotoOptics.resumeLens());
+        if (enterPod || selectedBefore && !motion.selected) RackSeekerTile.resetShortView();
+        else if (!selectedBefore && motion.selected) RackSeekerTile.enterShortView();
         if (CINEMATIC) {
             if (enterPod) {
                 mount.reset();

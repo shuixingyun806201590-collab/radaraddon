@@ -1,19 +1,21 @@
 package com.yourname.radaraddon.client;
 
 /** Local offsets only. The rack and the authoritative sight stay on the original rail. */
-final class RackClearance {
-    interface Ray { boolean blocked(double side, double down); }
+public final class RackClearance {
+    public interface Ray { boolean blocked(double side, double down); }
 
     double side, down;
+    public double side() { return side; }
+    public double down() { return down; }
     private long carrier, rack;
     private double targetSide, targetDown;
 
-    void reset() {
+    public void reset() {
         carrier = 0;
         side = down = targetSide = targetDown = 0;
     }
 
-    void update(long shipId, long rackKey, double lateral, double dt, Ray ray) {
+    public void update(long shipId, long rackKey, double lateral, double dt, Ray ray) {
         if (carrier != shipId || rack != rackKey) {
             reset();
             carrier = shipId;
