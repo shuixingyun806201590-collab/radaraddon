@@ -11,6 +11,6 @@ subprocess.run(['javac','-proc:none','-encoding','UTF-8','-classpath',cp,'-d',ou
 subprocess.run([sys.executable, '-B', base/'resources.py'], check=True)
 for test in ('cannon.CannonAmmoTest', 'cannon.CannonVtTest', 'client.MountShiftTest',
              'cannon.seat.SeatCannonTest', 'cannon.CannonRadarTest', 'cannon.CannonEntityTest',
-             'cannon.ThinBarrierTest', 'cannon.CannonPlacementTest', 'cannon.CannonShakeTest', 'cannon.BeltMotionTest',
+             'cannon.ThinBarrierTest', 'cannon.CannonPlacementTest', 'cannon.CannonShakeTest', 'cannon.BeltMotionTest', 'cannon.CannonImpactTest',
              'testflight.craft.client.CannonSightTest'):
     subprocess.run(['java','-cp',cp,'com.yourname.radaraddon.' + test],cwd=output,check=True)

@@ -30,7 +30,7 @@ import static com.yourname.radaraddon.bread.init.MianbaosModernwarfareModParticl
 public final class AutocannonShellEntity extends AbstractArrow implements IEntityAdditionalSpawnData {
     private CannonAmmo ammo = CannonAmmo.HEI;
     private AircraftCannonProfile profile = AircraftCannonProfile.SINGLE_20;
-    private boolean tracer;
+    private boolean tracer, wet;
     private long sourceShip, targetShip;
     private Vec3 fusePoint;
     private Entity victim;
@@ -138,7 +138,8 @@ public final class AutocannonShellEntity extends AbstractArrow implements IEntit
                 discard();
                 return;
             }
-            if (!profile.rapid() || tracer) flyBy(server, start, stop);
+            water(server,start,stop);
+            flyBy(server, start, stop);
             if (profile.large() && !profile.rapid() && tracer && (tickCount & 3) == 0)
                 server.sendParticles(ROCKETMISSILETRAIL_3.get(), stop.x, stop.y, stop.z, 1, 0, 0, 0, .005);
             setPos(stop);
@@ -173,16 +174,16 @@ public final class AutocannonShellEntity extends AbstractArrow implements IEntit
     }
 
     private void flyBy(ServerLevel level, Vec3 start, Vec3 end) {
-        if (tickCount < 2) return;
+        if (tickCount <= 0) return;
         Vec3 segment = end.subtract(start);
         double len2 = segment.lengthSqr();
         if (len2 < 1e-8) return;
         for (var p : level.players()) {
             if (p.isSpectator() || sourceShip != 0 && VsPhysics.shipId(VsPhysics.seatedShip(p)) == sourceShip) continue;
             Vec3 ear = VsPhysics.viewerPosition(p).add(0, p.getEyeHeight(), 0);
-            if (ear.distanceToSqr(start) > 1600) continue;
+            if (ear.distanceToSqr(start) > 4096) continue;
             double distance = HitSfxRules.passDistance(ear.x, ear.y, ear.z, start.x, start.y, start.z, end.x, end.y, end.z);
-            if (distance < 0 || distance > 24) continue;
+            if (distance < 0 || distance > HitSfxRules.maxRange(HitSfxKind.FLYBY_SUPER,CannonImpact.caliber(caliberMm()))) continue;
             Vec3 near = start.add(segment.scale(ear.subtract(start).dot(segment) / len2));
             int cue = HitSfxRules.flybyKind(flight.length()) == HitSfxKind.FLYBY_SUPER
                     ? CannonAudioPacket.PASS_SUPER : CannonAudioPacket.PASS_SUB;
@@ -192,8 +193,23 @@ public final class AutocannonShellEntity extends AbstractArrow implements IEntit
     }
 
     private void report(ServerLevel level, Vec3 p, int cue) {
-        new CannonAudioPacket(level.dimension().location(), getId(), profile, cue,
-                ShipAnchorPoint.world(p.x, p.y, p.z)).broadcast(level);
+        var source = ShipAnchorPoint.world(p.x,p.y,p.z);
+        if (targetShip != 0) {
+            Object ship = VsPhysics.loadedShipById(level, targetShip);
+            Vec3 local = ship == null ? null : VsPhysics.pointToLocal(ship,p,false);
+            if (local != null) source = new ShipAnchorPoint(targetShip,local.x,local.y,local.z,p.x,p.y,p.z);
+        }
+        new CannonAudioPacket(level.dimension().location(), getId(), profile, cue, source).broadcast(level);
+    }
+
+    private void water(ServerLevel level, Vec3 start, Vec3 end) {
+        if (wet || ammo != CannonAmmo.APDS && ammo != CannonAmmo.API) return;
+        var hit = WorldShipRayClip.clipFluid(level,start,end);
+        if (hit == null || !level.getFluidState(hit.getBlockPos()).is(net.minecraft.tags.FluidTags.WATER)) return;
+        wet = true;
+        Vec3 at = hit.getLocation();
+        report(level,at,CannonImpact.cue(HitSfxKind.SURFACE,HitSfxMaterial.WATER));
+        CannonImpactFx.contact(level,at,flight,new Vec3(0,1,0),ammo,HitSfxMaterial.WATER,HitSfxKind.SURFACE,false);
     }
 
     private void impact(ServerLevel level, WorldShipRayHit hit, Entity direct) {
@@ -205,6 +221,7 @@ public final class AutocannonShellEntity extends AbstractArrow implements IEntit
         HitSfxMaterial material = direct instanceof LivingEntity victim && victim.getArmorValue() > 0
                 ? HitSfxMaterial.STEEL : HitSfxMaterial.EARTH;
         boolean debris = false;
+        Vec3 normal = flight.normalize().scale(-1);
         if (pos != null) {
             if (!(VsPhysics.shipLevel(level, ship) instanceof ServerLevel storage)
                     || !VsPhysics.isLiveLevel(storage) || !storage.hasChunkAt(pos)
@@ -214,9 +231,20 @@ public final class AutocannonShellEntity extends AbstractArrow implements IEntit
             var key = ForgeRegistries.BLOCKS.getKey(state.getBlock());
             boolean armored = material == HitSfxMaterial.STEEL || (key != null &&
                     AircraftCannonRules.armoredCore(key.getNamespace(), key.getPath()));
+            if (armored) material = HitSfxMaterial.STEEL;
+            Vec3 local = ship == null ? at : VsPhysics.pointToLocal(ship,at,false);
+            Vec3 face = local == null ? null : HitSfxService.faceNormal(storage,local,pos,flight);
+            if (face != null) normal = ship == null ? face : VsPhysics.directionToWorld(ship,face,false);
+            if (normal == null) normal = flight.normalize().scale(-1);
             debris = WeaponDestructionService.damageCell(storage, pos, profile.direct(ammo, armored), true);
         }
-        if (!profile.rapid() || tracer) report(level, at, CannonAudioPacket.IMPACT + material.ordinal());
+        var kind = CannonImpact.contact(ammo, material, debris || direct != null && ammo == CannonAmmo.APHE,
+                flight.normalize().dot(normal));
+        report(level, at, CannonImpact.cue(kind,material));
+        CannonImpactFx.contact(level,at,flight,normal,ammo,material,kind,profile.rapid() && !tracer);
+        if (ammo == CannonAmmo.API && kind != HitSfxKind.RICOCHET &&
+                (material == HitSfxMaterial.WOOD || material == HitSfxMaterial.STEEL || direct != null))
+            report(level,at,CannonAudioPacket.IGNITE);
         if (ammo == CannonAmmo.APHE) {
             // An intact or protected plate stops the shell. Only a confirmed opening admits it.
             penetration = debris || direct != null;
@@ -231,7 +259,6 @@ public final class AutocannonShellEntity extends AbstractArrow implements IEntit
                 fusePoint = ship == null ? inside : VsPhysics.pointToLocal(ship, inside, false);
             }
             setDeltaMovement(Vec3.ZERO);
-            if (!profile.rapid() || tracer) level.sendParticles(SPARK.get(), at.x, at.y, at.z, 3, .03, .03, .03, .04);
             return;
         }
         if (direct != null) hurtTarget(direct, profile.direct(ammo, material == HitSfxMaterial.STEEL)
@@ -284,18 +311,26 @@ public final class AutocannonShellEntity extends AbstractArrow implements IEntit
             if (WorldShipRayClip.clip(level, from, bounds.getCenter(), sourceShip).miss()) hurtTarget(victim, amount);
         }
         if (profile.rapid() && !tracer && !debris) return;
-        if (ammo == CannonAmmo.VT || ammo == CannonAmmo.HEI || ammo == CannonAmmo.APHE)
-            report(level, at, CannonAudioPacket.BLAST);
-        if (detonatedByProximity) {
+        var burst = CannonImpact.burst(ammo, fuseArmed(), detonatedByProximity);
+        if (burst == CannonImpact.Burst.NONE) return;
+        if (burst == CannonImpact.Burst.INTERNAL) {
+            report(level, at, CannonAudioPacket.INTERNAL);
+            CannonImpactFx.internal(level,at);
+            return;
+        }
+        if (burst == CannonImpact.Burst.AIR) {
+            report(level, at, CannonAudioPacket.AIRBURST);
             Vec3 axis = flight.normalize();
             Vec3 right = axis.cross(Math.abs(axis.y) < .98 ? new Vec3(0,1,0) : new Vec3(1,0,0)).normalize();
             new CannonFxPacket(profile, true, ShipAnchorPoint.world(at.x,at.y,at.z), axis, right, Vec3.ZERO, sourceShip).broadcast(level);
             level.sendParticles(NEWSMOKE_2.get(), at.x, at.y, at.z, 2, .18, .14, .16, .04);
+            level.sendParticles(SHELLRACKEXPLODEPRACTICLEBLACKSMALL.get(),at.x,at.y,at.z,2,.08,.12,.08,.05);
+            level.sendParticles(SHELLRACKEXPLODEPRACTICLEORANGESMALL.get(),at.x+.13,at.y+.08,at.z-.14,1,.04,.06,.05,.03);
+            return;
         }
-        boolean ap = isAP() && ammo != CannonAmmo.APHE;
-        level.sendParticles(ap ? SPARK.get() : EXPLOSIONBLAST.get(), at.x, at.y, at.z, ap ? 6 : 1, .08, .08, .08, .08);
-        level.sendParticles(ap ? SHELLRACKEXPLODEPRACTICLEBLACKSMALL.get() : SHELLRACKEXPLODEPRACTICLEORANGESMALL.get(),
-                at.x, at.y, at.z, detonatedByProximity ? 3 : 2, .10, .10, .10, .04);
+        report(level, at, CannonAudioPacket.BLAST);
+        level.sendParticles(EXPLOSIONBLAST.get(),at.x,at.y,at.z,1,.08,.08,.08,.08);
+        level.sendParticles(SHELLRACKEXPLODEPRACTICLEORANGESMALL.get(),at.x,at.y,at.z,2,.10,.10,.10,.04);
         if (debris) level.sendParticles(SHELLRACKEXPLODEPRACTICLEGRAY.get(), at.x, at.y, at.z, 3, .12, .12, .12, .06);
     }
 

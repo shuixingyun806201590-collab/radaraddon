@@ -19,6 +19,7 @@ public record CannonAudioPacket(ResourceLocation dimension, long source, Aircraf
                                 int action, ShipAnchorPoint point) {
     public static final int SPIN = 0, FIRE = 1, STOP = 2, LOAD = 3, EMPTY = 4;
     public static final int BLAST = 5, PASS_SUB = 6, PASS_SUPER = 7, IMPACT = 8;
+    public static final int STOPPED = 13, SKIP = 14, IGNITE = 15, INTERNAL = 16, AIRBURST = 17;
     private static final AircraftCannonProfile[] PROFILES = AircraftCannonProfile.values();
 
     static void encode(CannonAudioPacket p, FriendlyByteBuf b) {
@@ -34,7 +35,7 @@ public record CannonAudioPacket(ResourceLocation dimension, long source, Aircraf
         long pos = b.readLong();
         int id = b.readUnsignedByte(), cue = b.readUnsignedByte();
         var point = ShipAnchorCodec.read(b);
-        if (id >= PROFILES.length || (cue >= IMPACT && com.yourname.radaraddon.sfx.hit.HitSfxMaterial.byId(cue - IMPACT) == null) || !point.sane())
+        if (id >= PROFILES.length || cue > AIRBURST || !point.sane())
             throw new IllegalArgumentException("Invalid cannon audio source");
         return new CannonAudioPacket(dim, pos, PROFILES[id], cue, point);
     }
@@ -54,7 +55,7 @@ public record CannonAudioPacket(ResourceLocation dimension, long source, Aircraf
     public void broadcast(ServerLevel level) {
         if (!point.sane()) return;
         int radius = switch (action) {
-            case LOAD, EMPTY, SPIN -> CannonSoundRules.MECHANICAL_RANGE;
+            case LOAD, EMPTY, SPIN, IGNITE -> CannonSoundRules.MECHANICAL_RANGE;
             case PASS_SUPER, PASS_SUB -> 24;
             default -> CannonSoundRules.range(gun);
         };

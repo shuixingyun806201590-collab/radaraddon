@@ -72,6 +72,11 @@ public final class AircraftCannonRegistry {
     }
 
     private static void registerMixes() {
+        sound("cannon_mix.ignite", 40);
+        for (String layer : new String[]{"near", "mid", "far"}) {
+            sound("cannon_mix.internal." + layer, 640);
+            sound("cannon_mix.airburst." + layer, 640);
+        }
         for (String size : new String[]{"light", "medium", "heavy"})
             for (String zone : new String[]{"near", "mid", "far"})
                 sound("cannon_mix.blast." + size + "." + zone, 640);

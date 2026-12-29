@@ -1,6 +1,10 @@
 package com.yourname.radaraddon.cannon.client;
 
 import com.yourname.radaraddon.audio.RadarAudioClient;
+import com.yourname.radaraddon.cannon.CannonImpact;
+import com.yourname.radaraddon.cannon.CannonShake;
+import com.yourname.radaraddon.client.ClientPacketHooks;
+import com.yourname.radaraddon.network.ScreenShakePacket;
 import com.yourname.radaraddon.cannon.seat.CannonAudioPacket;
 import com.yourname.radaraddon.client.LaserPodClientController;
 import com.yourname.radaraddon.client.MissileChaseCamController;
@@ -38,7 +42,7 @@ public final class CannonAudioClient {
     private static final RandomSource RANDOM = RandomSource.create();
     private static final boolean LOG = Boolean.getBoolean("radaraddon.cannon.audio.log");
     private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger("radaraddon");
-    private static final HitSfxClientGate CONTACTS = new HitSfxClientGate(), BLASTS = new HitSfxClientGate();
+    private static final HitSfxClientGate CONTACTS = new HitSfxClientGate(), BLASTS = new HitSfxClientGate(), FIRES = new HitSfxClientGate();
     private static ClientLevel world;
     private static long clock, rider;
     private static int budget;
@@ -57,6 +61,7 @@ public final class CannonAudioClient {
         queue.clear();
         CONTACTS.clear();
         BLASTS.clear();
+        FIRES.clear();
         active.clear();
         world = next;
         clock = rider = 0;
@@ -198,36 +203,40 @@ public final class CannonAudioClient {
     }
 
     private void impact(Minecraft mc, int cue) {
-        if (!HitSfxClientConfig.enabled() || budget <= 8) return;
         var p = packet.point();
-        boolean pass = cue == PASS_SUB || cue == PASS_SUPER;
-        if (pass && !HitSfxClientConfig.flyby()) return;
-        HitSfxMaterial material = cue >= IMPACT ? HitSfxMaterial.byId(cue - IMPACT) : HitSfxMaterial.CONCRETE;
-        var kind = switch (cue) {
-            case PASS_SUB -> HitSfxKind.FLYBY_SUB;
-            case PASS_SUPER -> HitSfxKind.FLYBY_SUPER;
-            default -> material == HitSfxMaterial.STEEL ? HitSfxKind.PENETRATE : HitSfxKind.SURFACE;
-        };
         Vec3 point = new Vec3(p.wx, p.wy, p.wz);
         double d = mc.gameRenderer.getMainCamera().getPosition().distanceTo(point);
-        // Use the source-verified material and pass banks. The larger shell extends their distance scale.
         int mm = packet.gun().caliberMm;
-        double scaled = pass ? d : d * 320 / range(packet.gun());
-        var layer = HitSfxRules.layer(kind, HitSfxCaliber.MEDIUM, scaled);
-        if (layer == HitSfxLayer.NONE || (pass && !CONTACTS.firstFlyby((int)packet.source()))) return;
-        if (!(cue == BLAST ? BLASTS : CONTACTS).allowPlay(kind, p.wx, p.wy, p.wz, clock)) return;
-        String name;
-        if (cue == BLAST) {
-            String size = mm < 40 ? "light" : mm == 40 ? "medium" : "heavy";
-            name = "cannon_mix.blast." + size + "." + layer.id();
-        } else {
-            var sound = HitSfxSounds.get(HitSfxRules.eventName(kind, HitSfxCaliber.MEDIUM, material, layer));
+        boolean explosion = cue == BLAST || cue == INTERNAL || cue == AIRBURST;
+        // Only direct contact on a nearby hull can give a kinetic tap. VT uses its own
+        // synchronized wave in CannonEffects, so its audio never dispatches a second one.
+        if (cue == BLAST || cue == INTERNAL) {
+            double gain = CannonShake.strength(mm, packet.gun().volley, false, d*1.6, .5);
+            if (p.onShip() && p.shipId == rider) gain *= .10;
+            if (gain>0) ClientPacketHooks.screenShake(new ScreenShakePacket(
+                    (float)(gain*(cue==BLAST ? .48 : .28)), CannonShake.duration(mm,true)), 0);
+        } else if (p.onShip() && cue>=IMPACT && cue<=SKIP && d<4) {
+            ClientPacketHooks.screenShake(new ScreenShakePacket((float)(.12*(1-d/4)),1),0);
+        }
+        if (!HitSfxClientConfig.enabled() || budget <= 8) return;
+        var kind = CannonImpact.kind(cue);
+        boolean pass = kind.flyby();
+        if (pass && !HitSfxClientConfig.flyby()) return;
+        var caliber = CannonImpact.caliber(mm);
+        var layer = HitSfxRules.layer(kind,caliber,d);
+        if (layer == HitSfxLayer.NONE || pass && !CONTACTS.firstFlyby((int)packet.source())) return;
+        var gate = cue == IGNITE ? FIRES : explosion ? BLASTS : CONTACTS;
+        if (!gate.allowPlay(kind,p.wx,p.wy,p.wz,clock)) return;
+        String name = CannonImpact.event(cue, mm, layer);
+        if (!explosion && cue != IGNITE) {
+            var sound = HitSfxSounds.get(name);
             if (sound == null) return;
             name = sound.getLocation().getPath();
         }
-        float strength = pass ? .72f : cue == BLAST ? (mm >= 57 ? .80f : .61f) : .50f;
-        float volume = strength * HitSfxClientConfig.volume() * HitSfxRules.gain(kind, HitSfxCaliber.MEDIUM, scaled, 1);
-        float pitch = (mm >= 57 ? .88f : 1f) * (.965f + RANDOM.nextFloat() * .07f);
+        float strength = pass ? .72f : cue == IGNITE ? .12f : explosion ? (mm >= 57 ? .80f : .61f) : .50f;
+        float volume = strength * HitSfxClientConfig.volume() * HitSfxRules.gain(kind, caliber, d, 1);
+        if (cue==IGNITE) volume *= Math.max(0,1-d/40);
+        float pitch = (cue==INTERNAL ? .90f : 1f) * (.965f + RANDOM.nextFloat() * .07f);
         play(mc, name, false, point, volume, pitch);
     }
 
