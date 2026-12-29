@@ -1,0 +1,41 @@
+.../radaraddon/cannon/AircraftCannonBlock.java     |    10 +-
+ .../models/block/aircraft_cannon_20mm.obj          | 11868 +++++++++-
+ .../models/block/aircraft_cannon_30mm.obj          | 12298 +++++++++-
+ .../models/block/aircraft_cannon_40mm.obj          | 18021 +++++++-------
+ .../models/block/aircraft_cannon_40mm_barrel.obj   |  1996 +-
+ .../models/block/aircraft_cannon_40mm_whole.obj    | 19728 +++++++++-------
+ .../models/block/aircraft_cannon_57mm.obj          | 18039 +++++++++++---
+ .../models/block/aircraft_cannon_57mm_barrel.obj   |  2573 +-
+ .../models/block/aircraft_cannon_57mm_whole.obj    | 20370 ++++++++++++----
+ .../models/block/aircraft_cannon_75mm.obj          | 22222 ++++++++++++-----
+ .../models/block/aircraft_cannon_75mm_barrel.obj   |  1569 +-
+ .../models/block/aircraft_cannon_75mm_whole.obj    | 23581 +++++++++++++------
+ .../models/block/aircraft_cannon_rotary_20mm.obj   | 18309 +++++++-------
+ .../block/aircraft_cannon_rotary_20mm_drum.obj     |  1306 +-
+ .../block/aircraft_cannon_rotary_20mm_whole.obj    | 19513 ++++++++-------
+ .../models/block/heavy_rotary_cannon_30mm.obj      | 21196 +++++++++--------
+ .../models/block/heavy_rotary_cannon_30mm_drum.obj |  2216 +-
+ .../block/heavy_rotary_cannon_30mm_whole.obj       | 23238 ++++++++++--------
+ .../models/block/twin_autocannon_30mm.obj          | 15455 ++++++++++--
+ .../textures/block/aircraft_cannon_20mm.png        |   Bin 754 -> 38823 bytes
+ .../textures/block/aircraft_cannon_20mm.png.mcmeta |     1 +
+ .../textures/block/aircraft_cannon_30mm.png        |   Bin 1015 -> 40302 bytes
+ .../textures/block/aircraft_cannon_30mm.png.mcmeta |     1 +
+ .../assets/radaraddon/textures/block/ammo_apds.png |   Bin 450 -> 4928 bytes
+ .../radaraddon/textures/block/ammo_apds.png.mcmeta |     1 +
+ .../assets/radaraddon/textures/block/ammo_aphe.png |   Bin 451 -> 4905 bytes
+ .../radaraddon/textures/block/ammo_aphe.png.mcmeta |     1 +
+ .../assets/radaraddon/textures/block/ammo_api.png  |   Bin 442 -> 4937 bytes
+ .../radaraddon/textures/block/ammo_api.png.mcmeta  |     1 +
+ .../assets/radaraddon/textures/block/ammo_hei.png  |   Bin 442 -> 4894 bytes
+ .../radaraddon/textures/block/ammo_hei.png.mcmeta  |     1 +
+ .../assets/radaraddon/textures/block/ammo_vt.png   |   Bin 454 -> 4930 bytes
+ .../radaraddon/textures/block/ammo_vt.png.mcmeta   |     1 +
+ tools/ai/cannon20/tests/CannonPlacementTest.java   |   124 +
+ tools/ai/cannon20/tests/resources.py               |    27 +-
+ tools/art/aircraft_cannon.py                       |    55 +-
+ tools/art/aircraft_cannon_57mm.py                  |    91 +-
+ tools/art/aircraft_cannon_75mm.py                  |    76 +-
+ tools/art/aircraft_cannon_feed.py                  |    78 +-
+ tools/art/cannon_pixels.py                         |   119 +
+ 40 files changed, 170821 insertions(+), 83264 deletions(-)

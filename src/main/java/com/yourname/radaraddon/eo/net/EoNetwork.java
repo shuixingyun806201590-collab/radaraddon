@@ -8,7 +8,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 
 public final class EoNetwork {
     /** 6 (EO-R1): EoTvIntentPacket is now the only MITL channel (also non-EO chase-camera rounds). */
-    public static final String VERSION="10"; // 10: flight subview's physical designator, requested laser state and fixed point
+    public static final String VERSION="11"; // Flight subviews may use a seat-authorized turret optical head.
     private static final SimpleChannel CHANNEL=NetworkRegistry.newSimpleChannel(new ResourceLocation("radaraddon","optical"),
             ()->VERSION,VERSION::equals,VERSION::equals);
     private static boolean registered;

@@ -1,0 +1,44 @@
+.../radaraddon/cannon/AircraftCannonBlock.java     |     3 +
+ .../cannon/AircraftCannonBlockEntity.java          |     2 +-
+ .../radaraddon/cannon/AircraftCannonProfile.java   |    10 +-
+ .../radaraddon/cannon/AircraftCannonRegistry.java  |     3 +-
+ .../yourname/radaraddon/cannon/CannonShake.java    |     4 +
+ .../radaraddon/cannon/CannonSoundRules.java        |     2 +
+ .../cannon/client/CannonAudioClient.java           |     2 +-
+ .../radaraddon/cannon/client/CannonEffects.java    |     1 +
+ .../radaraddon/ctab/CreativeSubTabRules.java       |     2 +-
+ .../radaraddon/blockstates/aircraft_hmg_127mm.json |    27 +
+ .../resources/assets/radaraddon/lang/en_us.json    |     2 +
+ .../resources/assets/radaraddon/lang/zh_cn.json    |     2 +
+ .../models/block/aircraft_hmg_127mm.json           |    11 +
+ .../radaraddon/models/block/aircraft_hmg_127mm.mtl |     4 +
+ .../radaraddon/models/block/aircraft_hmg_127mm.obj | 20749 +++++++++++++++++++
+ .../radaraddon/models/item/aircraft_hmg_127mm.json |   132 +
+ src/main/resources/assets/radaraddon/sounds.json   |    74 +-
+ .../radaraddon/sounds/cannon_mix/h127/cab_end.ogg  |   Bin 0 -> 10542 bytes
+ .../radaraddon/sounds/cannon_mix/h127/cab_loop.ogg |   Bin 0 -> 57032 bytes
+ .../sounds/cannon_mix/h127/cab_start.ogg           |   Bin 0 -> 5710 bytes
+ .../radaraddon/sounds/cannon_mix/h127/far_end.ogg  |   Bin 0 -> 13963 bytes
+ .../radaraddon/sounds/cannon_mix/h127/far_loop.ogg |   Bin 0 -> 47274 bytes
+ .../sounds/cannon_mix/h127/far_start.ogg           |   Bin 0 -> 5276 bytes
+ .../radaraddon/sounds/cannon_mix/h127/mid_end.ogg  |   Bin 0 -> 12213 bytes
+ .../radaraddon/sounds/cannon_mix/h127/mid_loop.ogg |   Bin 0 -> 58069 bytes
+ .../sounds/cannon_mix/h127/mid_start.ogg           |   Bin 0 -> 6222 bytes
+ .../radaraddon/sounds/cannon_mix/h127/near_end.ogg |   Bin 0 -> 12480 bytes
+ .../sounds/cannon_mix/h127/near_loop.ogg           |   Bin 0 -> 68544 bytes
+ .../sounds/cannon_mix/h127/near_start.ogg          |   Bin 0 -> 5946 bytes
+ .../loot_tables/blocks/aircraft_hmg_127mm.json     |    52 +
+ .../radaraddon/recipes/aircraft_hmg_127mm.json     |    28 +
+ tools/ai/cannon20/CannonVfxProbe.java              |     3 +
+ tools/ai/cannon20/tests/CannonAmmoTest.java        |    12 +-
+ tools/ai/cannon20/tests/CannonPlacementTest.java   |     4 +-
+ tools/ai/cannon20/tests/CannonRadarTest.java       |     7 +-
+ tools/ai/cannon20/tests/CannonShakeTest.java       |    14 +-
+ tools/ai/cannon20/tests/resources.py               |     8 +-
+ tools/art/aircraft_cannon.py                       |     8 +-
+ tools/art/aircraft_cannon_feed.py                  |    14 +-
+ tools/art/aircraft_hmg_127mm.py                    |   192 +
+ tools/audio/cannon_audition.py                     |    23 +-
+ tools/audio/cannon_foley.py                        |     9 +-
+ tools/audio/cannon_h127.py                         |   150 +
+ 43 files changed, 21508 insertions(+), 46 deletions(-)

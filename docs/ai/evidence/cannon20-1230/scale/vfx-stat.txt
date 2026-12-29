@@ -1,0 +1,16 @@
+.../cannon/AircraftCannonBlockEntity.java          |   5 +-
+ .../yourname/radaraddon/cannon/CannonFxPacket.java |  12 +-
+ .../yourname/radaraddon/cannon/CannonImpact.java   |   7 +-
+ .../yourname/radaraddon/cannon/CannonImpactFx.java | 159 ++++---
+ .../yourname/radaraddon/cannon/CannonVisuals.java  |  86 ++++
+ .../radaraddon/cannon/client/CannonEffects.java    | 356 ++++++++++-----
+ .../radaraddon/cannon/client/CannonFxDraw.java     | 179 ++++++--
+ .../cannon/client/CannonSmokeTrails.java           |  81 ++++
+ .../radaraddon/cannon/client/CannonSurfaceFx.java  | 228 ++++++++++
+ .../radaraddon/cannon/client/CannonTraces.java     | 318 +++++++++++---
+ .../radaraddon/cannon/seat/SeatCannonNetwork.java  |   2 +-
+ tools/ai/cannon20/Cannon20Probe.java               |   2 +-
+ tools/ai/cannon20/CannonScaleProbe.java            | 484 +++++++++++++++++++++
+ .../cannon20/tests/AutocannonVfxProfileTest.java   | 207 +++++++++
+ tools/ai/cannon20/tests/run.py                     |   1 +
+ 15 files changed, 1834 insertions(+), 293 deletions(-)

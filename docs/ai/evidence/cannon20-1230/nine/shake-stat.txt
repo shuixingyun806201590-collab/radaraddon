@@ -1,0 +1,8 @@
+.../yourname/radaraddon/cannon/CannonFxPacket.java |  67 +++++
+ .../yourname/radaraddon/cannon/CannonShake.java    | 112 ++++++++
+ .../radaraddon/cannon/client/CannonEffects.java    | 307 +++++++++++++++++++++
+ .../radaraddon/client/ClientPacketHooks.java       |   5 +
+ .../radaraddon/client/ClientRecoilHandler.java     |  34 +++
+ .../testflight/craft/client/CraftClient.java       |   1 +
+ tools/ai/cannon20/tests/CannonShakeTest.java       |  92 ++++++
+ 7 files changed, 618 insertions(+)

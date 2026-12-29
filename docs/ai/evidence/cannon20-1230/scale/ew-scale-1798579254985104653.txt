@@ -1,0 +1,52 @@
+21 EW_PRIVATE PASS id=ewextra version=2.14.0 sha256=93914f95ec7c405f7e1319552904f862d02d1fb7816732c7c8b729982b85bc66
+4228 [05:21:48] [Server thread/INFO] [minecraft/MinecraftServer]: Tester joined the game
+4384 CSCALE_BEGIN rows=12.7,30x7,75 client=7ddd3ba4430b470d8b4ff6dbc2e1a2e0
+4385 CSCALE_CAMERA scale-day-FLASH time=6000 eye=(5899.1, 233.3, 5748.9) yaw=76.729355 pitch=24.659958 fov=53.0
+4410 CSCALE_WRITE scale-day-base source=live
+4412 CSCALE_LAUNCH PASS scale-day-FLASH tick=209370 rounds=5
+4443 CSCALE_BURST PASS ticks=14 rounds=42
+4444 CSCALE_IMPACT PASS scale-day-FLASH at=(5888.480593830524, 224.37082703897633, 5715.0)
+4465 CSCALE_WRITE scale-day-flash source=live t=1 partial=0.44 rows=82353,740850,1741386
+4466 CSCALE_WRITE scale-day-smoke source=live t=12 partial=0.5 rows=0,844433,2632987
+4467 CSCALE_REPLAY scale-day-FLASH reason=early-illumination
+4469 CSCALE_WRITE scale-day-first source=client-replay t=0 partial=0.14 rows=155273,2503739,7575469
+4470 CSCALE_CAMERA scale-day-TRACE time=6000 eye=(5908.5, 228.5, 5742.2) yaw=90.0 pitch=0.0 fov=46.0
+4482 CSCALE_LAUNCH PASS scale-day-TRACE tick=209567 rounds=5
+4483 CSCALE_IMPACT PASS scale-day-TRACE at=(5888.53917015834, 224.4187249135667, 5715.0)
+4513 CSCALE_REPLAY scale-day-TRACE reason=missed-frame
+4523 CSCALE_WRITE scale-day-trace source=client-replay t=2 partial=0.23 rows=28255,216236,592198
+4524 CSCALE_CAMERA scale-day-HEI time=6000 eye=(5892.2, 226.64999999999998, 5730.099999999999) yaw=144.56668 pitch=14.915757 fov=47.0
+4527 CSCALE_LAUNCH PASS scale-day-HEI tick=209884 rounds=1
+4530 CSCALE_IMPACT PASS scale-day-HEI at=(5888.566125424723, 224.46528841353637, 5724.0)
+4540 CSCALE_WRITE scale-day-hei source=live t=1 partial=0.34 rows=0,0,10705161
+4541 CSCALE_WRITE scale-day-column source=live t=12 partial=0.41
+4542 CSCALE_CAMERA scale-day-APDS time=6000 eye=(5892.2, 226.64999999999998, 5730.099999999999) yaw=144.56668 pitch=14.915757 fov=47.0
+4561 CSCALE_LAUNCH PASS scale-day-APDS tick=210041 rounds=1
+4562 CSCALE_IMPACT PASS scale-day-APDS at=(5888.558959479602, 224.51422145352583, 5724.0)
+4573 CSCALE_WRITE scale-day-apds source=live t=2 partial=0.34 rows=0,0,2598873
+4574 CSCALE_WRITE scale-day-settled source=live t=12 partial=0.41
+4575 CSCALE_CAMERA scale-night-FLASH time=13700 eye=(5899.1, 233.3, 5748.9) yaw=76.729355 pitch=24.659958 fov=53.0
+4581 CSCALE_WRITE scale-night-base source=live
+4584 CSCALE_LAUNCH PASS scale-night-FLASH tick=210208 rounds=5
+4601 CSCALE_BURST PASS ticks=14 rounds=42
+4602 CSCALE_IMPACT PASS scale-night-FLASH at=(5888.591513568814, 224.44810964842515, 5715.0)
+4614 CSCALE_WRITE scale-night-flash source=live t=1 partial=0.44 rows=101409,2430706,4769720
+4615 CSCALE_WRITE scale-night-smoke source=live t=12 partial=0.5 rows=0,452677,1079418
+4616 CSCALE_REPLAY scale-night-FLASH reason=early-illumination
+4619 CSCALE_WRITE scale-night-first source=client-replay t=0 partial=0.14 rows=122254,2434422,9345859
+4620 CSCALE_CAMERA scale-night-TRACE time=13700 eye=(5908.5, 228.5, 5742.2) yaw=90.0 pitch=0.0 fov=46.0
+4632 CSCALE_LAUNCH PASS scale-night-TRACE tick=210398 rounds=5
+4633 CSCALE_IMPACT PASS scale-night-TRACE at=(5888.597891513825, 224.51354403687628, 5715.0)
+4661 CSCALE_REPLAY scale-night-TRACE reason=missed-frame
+4669 CSCALE_WRITE scale-night-trace source=client-replay t=1 partial=0.23 rows=4343,197610,594277
+4670 CSCALE_CAMERA scale-night-HEI time=13700 eye=(5892.2, 226.64999999999998, 5730.099999999999) yaw=144.56668 pitch=14.915757 fov=47.0
+4673 CSCALE_LAUNCH PASS scale-night-HEI tick=210703 rounds=1
+4674 CSCALE_IMPACT PASS scale-night-HEI at=(5888.455718948521, 224.49104170003082, 5724.0)
+4685 CSCALE_WRITE scale-night-hei source=live t=1 partial=0.34 rows=0,0,12797042
+4686 CSCALE_WRITE scale-night-column source=live t=12 partial=0.41
+4687 CSCALE_CAMERA scale-night-APDS time=13700 eye=(5892.2, 226.64999999999998, 5730.099999999999) yaw=144.56668 pitch=14.915757 fov=47.0
+4694 CSCALE_LAUNCH PASS scale-night-APDS tick=210856 rounds=1
+4695 CSCALE_IMPACT PASS scale-night-APDS at=(5888.451124741717, 224.50721327620366, 5724.0)
+4705 CSCALE_WRITE scale-night-apds source=live t=2 partial=0.34 rows=0,0,3334300
+4706 CSCALE_WRITE scale-night-settled source=live t=12 partial=0.41
+4707 CSCALE_DONE PASS pictures=18 replays=4

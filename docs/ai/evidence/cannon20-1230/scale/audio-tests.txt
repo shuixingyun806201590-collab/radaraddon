@@ -1,0 +1,11 @@
+3 JUnit version 4.13.2
+4 .PCM transient recovery 1.416 s, writer can park
+5 .PCM ITD pan +/-0.5: opposing ear delayed 13 samples, mirror exact
+6 .PCM high RMS near/mid/far/cover 6000 > 2160 > 769 > 705, rear -2.44 dB
+7 .PCM sidechain bed -10.46 dB, distant -10.46 dB, local tail unchanged
+8 ..PCM 642 requests: voices=128 priority 0/1 retained, peak=32763
+9 ..PCM 170 m onset at frame 22050, moving loop pitch 1.17
+22 ..Decoded 1040 OGG, 7 WAV
+23 ...128 voices / 256 frames: mean 0.306 ms, p99 0.328 ms, max 0.349 ms
+25 Time: 2.986
+27 OK (17 tests)

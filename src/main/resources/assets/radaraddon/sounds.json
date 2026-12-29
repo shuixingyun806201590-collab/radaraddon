@@ -26,6 +26,34 @@
   "tank.inside125": {"sounds": [{"name": "radaraddon:tank/inside125", "attenuation_distance": 2048}]},
   "tank.mid125": {"sounds": [{"name": "radaraddon:tank/mid125", "attenuation_distance": 2048}]},
   "tank.far125": {"sounds": [{"name": "radaraddon:tank/far125", "attenuation_distance": 2048}]},
+  "cannon_mix.turret_servo": {
+    "sounds": [
+      {
+        "name": "radaraddon:cannon_mix/turret_servo_0",
+        "stream": false,
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "cannon_mix.turret_case": {
+    "sounds": [
+      {
+        "name": "radaraddon:cannon_mix/turret_case_1",
+        "stream": false,
+        "attenuation_distance": 40
+      },
+      {
+        "name": "radaraddon:cannon_mix/turret_case_2",
+        "stream": false,
+        "attenuation_distance": 40
+      },
+      {
+        "name": "radaraddon:cannon_mix/turret_case_3",
+        "stream": false,
+        "attenuation_distance": 40
+      }
+    ]
+  },
   "front.distant": {"sounds": [{"name": "radaraddon:front/distant", "stream": false, "attenuation_distance": 1400}]},
   "front.incoming": {"sounds": [{"name": "radaraddon:front/incoming", "stream": false, "attenuation_distance": 320}]},
   "front.flyby": {"sounds": [{"name": "radaraddon:front/flyby", "stream": false, "attenuation_distance": 800}]},

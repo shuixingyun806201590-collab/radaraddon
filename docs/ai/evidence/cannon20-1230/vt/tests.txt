@@ -1,0 +1,41 @@
+CANNON_RESOURCES PASS guns=8 supplies=5 recipes=13 loot=8 orientations=48 obj=18 inlets=3 skins=7 locales=2 keys=61 events=13 clips=28
+HE-I shared case PASS   30mm 28.0 > 20mm 14.0
+AP-I shared case PASS   30mm 35.0 > 20mm 17.5
+APDS shared case PASS   30mm 43.4 > 20mm 21.7
+APHE shared case PASS   30mm 37.8 > 20mm 18.9
+aircraft_cannon_40mm HE-I PASS direct=46.00 penetration=0.80 armored=36.80
+aircraft_cannon_40mm AP-I PASS direct=57.50 penetration=1.80 armored=103.50
+aircraft_cannon_40mm APDS PASS direct=71.30 penetration=2.60 armored=185.38
+aircraft_cannon_40mm APHE PASS direct=62.10 penetration=2.00 armored=124.20
+aircraft_cannon_40mm cadence PASS 180 rounds / 1200 ticks, intervals [7, 7, 6]
+aircraft_cannon_57mm HE-I PASS direct=68.00 penetration=0.80 armored=54.40
+aircraft_cannon_57mm AP-I PASS direct=85.00 penetration=1.80 armored=153.00
+aircraft_cannon_57mm APDS PASS direct=105.40 penetration=2.60 armored=274.04
+aircraft_cannon_57mm APHE PASS direct=91.80 penetration=2.00 armored=183.60
+aircraft_cannon_57mm cadence PASS 120 rounds / 1200 ticks, intervals [10]
+aircraft_cannon_75mm HE-I PASS direct=96.00 penetration=0.80 armored=76.80
+aircraft_cannon_75mm AP-I PASS direct=120.00 penetration=1.80 armored=216.00
+aircraft_cannon_75mm APDS PASS direct=148.80 penetration=2.60 armored=386.88
+aircraft_cannon_75mm APHE PASS direct=129.60 penetration=2.00 armored=259.20
+aircraft_cannon_75mm cadence PASS 45 rounds / 1200 ticks, intervals [27, 27, 26]
+Rotary 20mm PASS 500 rounds, 2400 RPM
+Convergence PASS   left/right +/-0.57294 deg, center 0, 100m > 800m
+CannonAmmoTest PASS  14575 checks, eight profiles, four shared payloads plus VT at 40mm and above
+VT safety PASS 12 blocks, threshold interpolation, operator and same ship excluded
+VT refusal PASS aircraft_cannon_20mm consumed=0 orderedBelt=unchanged
+VT refusal PASS aircraft_cannon_30mm consumed=0 orderedBelt=unchanged
+VT refusal PASS aircraft_cannon_rotary_20mm consumed=0 orderedBelt=unchanged
+VT refusal PASS heavy_rotary_cannon_30mm consumed=0 orderedBelt=unchanged
+VT refusal PASS twin_autocannon_30mm consumed=0 orderedBelt=unchanged
+VT sweep PASS aircraft_cannon_40mm radius=3.5 tangent, first entry, clipped contact, mixed belt
+VT sweep PASS aircraft_cannon_57mm radius=4.5 tangent, first entry, clipped contact, mixed belt
+VT sweep PASS aircraft_cannon_75mm radius=5.5 tangent, first entry, clipped contact, mixed belt
+CannonVtTest PASS checks=61
+2026-12-30 02:31:04,785 main WARN Advanced terminal features are not available in this environment
+MOUNT_SHIFT PASS checks=5125 legacy=4913 sides=2 NBT=177 range=+/-44px
+FlightPhotoMotion PASS <1500ms front/return=false, >=1500ms pod=true once, GUI interrupted=false
+Trigger PASS 3/3 simultaneous, empty wing 0, heavy pair 9+4, release 0, rotary 5/6
+Safety PASS short T, long T, pod exit, GUI, dismount, disconnect, heartbeat timeout
+SeatCannonTest 325 checks + FlightPhotoMotion PASS
+2026-12-30 02:31:05,910 main WARN Advanced terminal features are not available in this environment
+CANNON_RADAR PASS profiles=8 groups=2->2 guns=513 pages=3

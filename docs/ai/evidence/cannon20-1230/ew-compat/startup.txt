@@ -1,0 +1,27 @@
+radaraddon c885571d447d, clean reobfJar + sealCores
+release sha256=168164DDEAFD0DB118A14FD6C104ADB89198854B8A3F9C0D12EBE29080FDC349
+TK-017 isolated VS2, Forge 47.3.32, ewextra 2.14.0
+
+ew-seat-1798570084672138427
+ewextra=93914f95ec7c405f7e1319552904f862d02d1fb7816732c7c8b729982b85bc66
+RackVisualShift SHA256=7cc30bdff3d1f18956e9c6d97789bfc870d727309fb29755b31ae9350ec757ff
+handlers=decoshift$opposite,decoshift$isTunable
+L21 EW_PRIVATE PASS id=ewextra version=2.14.0 sha256=93914f95ec7c405f7e1319552904f862d02d1fb7816732c7c8b729982b85bc66
+L1455 [02:48:25] [Render thread/INFO] [mixin/]: Mixing CatapultSoundMixin from decoshift.mixins.json into com.yourname.radaraddon.vehicle.catapult.EmalsTrackBlockEntity
+L2081 [02:48:29] [Worker-ResourceReload-16/INFO] [mixin/]: Mixing RackVisualShiftAngleMixin from decoshift.mixins.json into com.yourname.radaraddon.client.RackVisualShiftModel
+L2082 [02:48:29] [Worker-ResourceReload-16/INFO] [mixin/]: Mixing RackVisualShiftMixin from decoshift.mixins.json into com.yourname.radaraddon.aam.RackVisualShift
+L4214 [02:48:53] [Server thread/INFO] [minecraft/MinecraftServer]: Tester joined the game
+L4219 [02:48:53] [Server thread/INFO] [mixin/]: Mixing RackVisualShiftStorageAccessor from decoshift.mixins.json into com.yourname.radaraddon.aam.RackVisualShiftStorage
+L4772 C20_DONE PASS
+L4868 CSEAT_DONE PASS phase=8 shots=18 shots40=6 shots57=6 shots75=3
+
+ew-sealed-1798570255414358703
+ewextra=93914f95ec7c405f7e1319552904f862d02d1fb7816732c7c8b729982b85bc66
+RackVisualShift SHA256=38f5c03a399f4d5f9bbc4566ba8fb5053493d14eec0e4631b2e3a3c755eb13ab
+handlers=decoshift$opposite,decoshift$isTunable
+L21 EW_PRIVATE PASS id=ewextra version=2.14.0 sha256=93914f95ec7c405f7e1319552904f862d02d1fb7816732c7c8b729982b85bc66
+L1455 [02:51:15] [Render thread/INFO] [mixin/]: Mixing CatapultSoundMixin from decoshift.mixins.json into com.yourname.radaraddon.vehicle.catapult.EmalsTrackBlockEntity
+L2080 [02:51:19] [Worker-ResourceReload-6/INFO] [mixin/]: Mixing RackVisualShiftAngleMixin from decoshift.mixins.json into com.yourname.radaraddon.client.RackVisualShiftModel
+L2081 [02:51:19] [Worker-ResourceReload-6/INFO] [mixin/]: Mixing RackVisualShiftMixin from decoshift.mixins.json into com.yourname.radaraddon.aam.RackVisualShift
+L4236 [02:51:45] [Server thread/INFO] [minecraft/MinecraftServer]: Tester joined the game
+L4240 [02:51:45] [Server thread/INFO] [mixin/]: Mixing RackVisualShiftStorageAccessor from decoshift.mixins.json into com.yourname.radaraddon.aam.RackVisualShiftStorage

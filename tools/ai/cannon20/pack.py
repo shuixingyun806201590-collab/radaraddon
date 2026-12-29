@@ -16,11 +16,13 @@ with ZipFile(candidate) as jar:
         raise ValueError("Use an uninstrumented production candidate")
     guns = ("aircraft_cannon_20mm", "aircraft_cannon_30mm", "aircraft_cannon_rotary_20mm",
             "heavy_rotary_cannon_30mm", "twin_autocannon_30mm", "aircraft_cannon_40mm",
-            "aircraft_cannon_57mm", "aircraft_cannon_75mm", "aircraft_hmg_127mm")
+            "aircraft_cannon_57mm", "aircraft_cannon_75mm", "aircraft_hmg_127mm", "belly_turret_cannon_30mm")
     for path in ("seal/f.dat", "seal/r.dat", "seal/p.dat",
                  *(f"blockstates/{gun}.json" for gun in guns),
                  *(f"models/item/{item}.json" for item in (*guns, "ammo_hei", "ammo_api", "ammo_apds", "ammo_aphe", "ammo_vt")),
-                 "textures/block/ammo_vt.png",
+                 "textures/block/ammo_vt.png", "textures/block/belly_turret_cannon_30mm.png",
+                 *(f"models/block/belly_turret_cannon_30mm_{part}.obj" for part in ("yaw", "pitch", "barrel", "whole")),
+                 *(f"sounds/cannon_mix/turret_{part}.ogg" for part in ("servo_0","case_1","case_2","case_3")),
                  *(f"models/block/{gun}.obj" for gun in guns),
                  *(f"models/block/{gun}_{part}.obj" for gun in (guns[2], guns[3]) for part in ("whole", "drum")),
                  *(f"models/block/aircraft_cannon_{mm}mm_{part}.obj" for mm in (40, 57, 75) for part in ("whole", "barrel")),
@@ -29,7 +31,7 @@ with ZipFile(candidate) as jar:
                  "sounds/aircraft_cannon_rotary_20mm/fire_loop.ogg", "sounds/aircraft_cannon_30mm/heavy_rotary_loop.ogg",
                  "sounds/aircraft_cannon_30mm/twin_loop.ogg"):
         jar.getinfo("assets/radaraddon/" + path)
-    for name in ("AircraftCannonBlockEntity", "AutocannonShot", "AutocannonBallisticsManager", "CannonHitPacket", "CannonTracePacket", "CannonAmmo", "CannonSupplyItem", "client/CannonSettingsScreen"):
+    for name in ("BellyTurretCannonBlockEntity", "client/BellyTurretRenderer", "AircraftCannonBlockEntity", "AutocannonShot", "AutocannonBallisticsManager", "CannonHitPacket", "CannonTracePacket", "CannonAmmo", "CannonSupplyItem", "client/CannonSettingsScreen"):
         jar.getinfo(f"com/yourname/radaraddon/cannon/{name}.class")
 
 os.environ["JAVA_TOOL_OPTIONS"] = "-XX:ActiveProcessorCount=1 -Dfile.encoding=UTF-8"

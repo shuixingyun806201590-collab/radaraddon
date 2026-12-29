@@ -3,6 +3,8 @@ package com.yourname.radaraddon.eo;
 import java.util.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.world.phys.Vec3;
+import com.yourname.radaraddon.testflight.craft.CraftSessions;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.event.entity.player.PlayerEvent;
@@ -21,6 +23,8 @@ import com.yourname.radaraddon.vs2.VsPhysics;
 @Mod.EventBusSubscriber(modid="radaraddon")
 public final class EoStations {
     private static final Map<ServerLevel,Map<BlockPos,LaserTargetingPodBlockEntity>> WORLDS=new WeakHashMap<>();
+    // One confirmed optical lease per pilot. Capture is explicit and never discovers a target from a rack list.
+    private static final Map<UUID,EoTurretLease> TURRET_LOCKS = new HashMap<>();
     private EoStations(){}
     public static boolean viewing(ServerPlayer p,long ship){
         if(EoRackStations.viewing(p,ship))return true;
@@ -28,6 +32,58 @@ public final class EoStations {
         if(devices!=null)for(var pod:devices.values())
             if(!pod.isRemoved()&&p.getUUID().equals(pod.getUser())&&pod.eo().hasSession()&&pod.eoOwnShipId()==ship)return true;
         return false;
+    }
+
+    static void acquired(ServerLevel level, LaserTargetingPodBlockEntity pod) {
+        UUID user = pod.eo().session().operator();
+        if (user == null || !user.equals(pod.getUser())) return;
+        ServerPlayer pilot = level.getServer().getPlayerList().getPlayer(user);
+        Object craft = VsPhysics.seatedShip(pilot);
+        long id = VsPhysics.shipId(craft);
+        if (pilot == null || id <= 0 || pod.eoOwnShipId() != id || CraftSessions.cannonHeading(pilot, craft) == null) return;
+        TURRET_LOCKS.put(user, new EoTurretLease(pod, pod.eo().session().id(), pilot.getVehicle().getUUID(), id));
+    }
+
+    static void released(LaserTargetingPodBlockEntity pod) {
+        UUID user = pod.eo().session().operator();
+        var lock = TURRET_LOCKS.get(user);
+        if (lock != null && lock.device() == pod) TURRET_LOCKS.remove(user);
+    }
+
+    /** Only the pilot's accepted TRACK and a current observation may override manual aim. */
+    public static TurretLock turretLock(ServerLevel level, ServerPlayer pilot, long shipId) {
+        if (pilot == null || pilot.serverLevel() != level || shipId <= 0) return null;
+        UUID user = pilot.getUUID();
+        var lease = TURRET_LOCKS.get(user);
+        if (lease == null || lease.ship() != shipId) return null;
+        var pod = lease.device();
+        var craft = VsPhysics.seatedShip(pilot);
+        if (!pilot.isAlive() || pilot.isSpectator() || pilot.getVehicle() == null
+                || !lease.seat().equals(pilot.getVehicle().getUUID()) || VsPhysics.shipId(craft) != shipId
+                || CraftSessions.cannonHeading(pilot, craft) == null || pod.isRemoved() || pod.getLevel() != level
+                || !level.hasChunkAt(pod.getBlockPos()) || !lease.nonce().equals(pod.eo().session().id())
+                || !user.equals(pod.getUser()) || !user.equals(pod.eo().session().operator())
+                || !(pod instanceof EoTurretDevice) && level.getExistingBlockEntity(pod.getBlockPos()) != pod
+                   && EoRackStations.get(level, pod.getBlockPos()) != pod
+                || pod.eoOwnShipId() != shipId || !pod.eoCanUse(pilot)) {
+            TURRET_LOCKS.remove(user);
+            return null;
+        }
+        var track = pod.eo().track();
+        if (!TurretLock.measured(track, level.getGameTime(), shipId)) return null;
+        var ref = track.target();
+        if (ref.kind() == OpticalTargetKind.ENTITY) {
+            var entity = level.getEntity(ref.entityId());
+            if (entity == null || entity.getRootVehicle() == pilot.getRootVehicle() || pilot.isAlliedTo(entity)
+                    || shipId == VsPhysics.shipId(VsPhysics.seatedShip(entity))) return null;
+        }
+        boolean area = ref.kind() == OpticalTargetKind.WORLD_POINT;
+        Vec3 point = area ? ref.point() : OpticalTargets.bodyCenter(level, ref);
+        Vec3 eye = pod.eoOrigin();
+        if (!OpticalTargetRef.finite(point) || !OpticalTargetRef.finite(eye) || point.distanceToSqr(eye) > 650 * 650)
+            return null;
+        Vec3 velocity = area ? Vec3.ZERO : OpticalTargets.velocity(level, ref);
+        return OpticalTargetRef.finite(velocity) ? new TurretLock(ref, point, velocity) : null;
     }
     public static void touch(ServerLevel level,LaserTargetingPodBlockEntity pod){
         WORLDS.computeIfAbsent(level,l->new HashMap<>()).put(pod.getBlockPos(),pod);
@@ -96,7 +152,10 @@ public final class EoStations {
         if(com.yourname.radaraddon.crew.CrewOpticalStations.handle(player,p))return;
         if(p.action()==EoAction.ENTER){
             Map<BlockPos,LaserTargetingPodBlockEntity> devices=WORLDS.getOrDefault(level,Map.of());
+            boolean flight = p.mode()==EoIntentPacket.ENTER_FLIGHT_SUBVIEW;
+            long own = flight ? VsPhysics.shipId(VsPhysics.seatedShip(player)) : 0;
             LaserTargetingPodBlockEntity selected=devices.values().stream().filter(d->!d.isRemoved()&&d.eoCanUse(player)
+                    &&(!flight||own>0&&d.eoOwnShipId()==own)
                     &&(d.getUser()==null||player.getUUID().equals(d.getUser())))
                     .min(Comparator.comparingDouble(d->player.position().distanceToSqr(d.eoOrigin()))).orElse(null);
             if(selected==null){player.displayClientMessage(net.minecraft.network.chat.Component.literal("附近或本载具没有可用光电设备"),true);return;}
@@ -105,6 +164,7 @@ public final class EoStations {
             RadarAddonNetwork.sendToClient(player,new EnterLaserPodPacket(selected.getBlockPos(),face.getStepX(),face.getStepZ(),
                     selected.getZoom(),selected.getYawOffset(),selected.getPitchOffset(),selected.getLockedShipId(),selected.isLasing()));return;
         }
+        if(EoTurretDevice.route(player,p))return;
         if(EoWingmanStations.handle(player,p))return;
         if(EoRackStations.handle(player,p))return;
         if(!level.hasChunkAt(p.pos()))return;
@@ -119,7 +179,21 @@ public final class EoStations {
         OpticalRayBudget b=OpticalRayBudget.of(level);
         return "活动设备="+active+" 查询="+queries+" 未知="+unknown+" 单播状态="+packets+" 射线累计="+b.totalRays+" 推迟="+b.deferred+" 共享="+b.reused;
     }
+    @SubscribeEvent public static void tick(net.minecraftforge.event.TickEvent.LevelTickEvent e) {
+        if (e.phase == net.minecraftforge.event.TickEvent.Phase.END && e.level instanceof ServerLevel level)
+            EoTurretDevice.tick(level);
+    }
+    @SubscribeEvent public static void dismount(net.minecraftforge.event.entity.EntityMountEvent e) {
+        if (e.isDismounting() && e.getEntityMounting() instanceof ServerPlayer pilot) {
+            TURRET_LOCKS.remove(pilot.getUUID());
+            EoTurretDevice.release(pilot.getUUID());
+        }
+    }
     @SubscribeEvent public static void logout(PlayerEvent.PlayerLoggedOutEvent e){
+        if (e.getEntity() instanceof ServerPlayer pilot) {
+            TURRET_LOCKS.remove(pilot.getUUID());
+            EoTurretDevice.release(pilot.getUUID());
+        }
         EoTvSessions.logout(e.getEntity().getUUID());
         UUID player=e.getEntity().getUUID();
         for(var world:WORLDS.entrySet())for(var pod:world.getValue().values()){
@@ -127,6 +201,13 @@ public final class EoStations {
             if(player.equals(pod.getUser()))pod.setUser(null);
         }
     }
-    @SubscribeEvent public static void unload(LevelEvent.Unload e){if(e.getLevel() instanceof ServerLevel level){WORLDS.remove(level);OpticalLaserSources.clear(level);EoTvSessions.clear(level);OpticalRayBudget.clear(level);}}
-    @SubscribeEvent public static void stop(ServerStoppedEvent e){WORLDS.clear();OpticalRayBudget.clearAll();}
+    @SubscribeEvent public static void unload(LevelEvent.Unload e){if(e.getLevel() instanceof ServerLevel level){
+        EoTurretDevice.clear(level);
+        TURRET_LOCKS.values().removeIf(lease -> lease.device().getLevel() == level);
+        WORLDS.remove(level);OpticalLaserSources.clear(level);EoTvSessions.clear(level);OpticalRayBudget.clear(level);}}
+    @SubscribeEvent public static void stop(ServerStoppedEvent e){
+        TURRET_LOCKS.clear();EoTurretDevice.clearAll();WORLDS.clear();OpticalRayBudget.clearAll();
+    }
 }
+
+record EoTurretLease(LaserTargetingPodBlockEntity device, UUID nonce, UUID seat, long ship) {}

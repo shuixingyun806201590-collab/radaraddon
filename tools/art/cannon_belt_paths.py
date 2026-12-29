@@ -25,6 +25,7 @@ MODELS = {
     'SINGLE_57': (57, 'aircraft_cannon_57mm'),
     'SINGLE_75': (75, 'aircraft_cannon_75mm'),
     'HMG_127': (127, 'aircraft_hmg_127mm'),
+    'BELLY_30': ('belly', 'belly_turret_cannon_30mm_yaw'),
 }
 
 

@@ -23,7 +23,7 @@ import java.util.Optional;
 /** Separate S2C channel. No changes to radar packet layout, main channel discriminators or controls. */
 @Mod.EventBusSubscriber(modid = "radaraddon", bus = Mod.EventBusSubscriber.Bus.MOD)
 public final class CannonRadarNetwork {
-    private static final String VERSION = "2";
+    private static final String VERSION = "3";
     private static final SimpleChannel NET = NetworkRegistry.newSimpleChannel(
             new ResourceLocation("radaraddon", "cannon_radar"), () -> VERSION, VERSION::equals, VERSION::equals);
 

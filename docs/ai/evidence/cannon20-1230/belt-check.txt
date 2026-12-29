@@ -1,0 +1,11 @@
+aircraft_cannon_rotary_20mm 3 rounds, -Z tips, +Z rims, parallel axes, individual bands: [8, 7, 8]
+heavy_rotary_cannon_30mm 3 rounds, -Z tips, +Z rims, parallel axes, individual bands: [8, 7, 8]
+aircraft_cannon_40mm 2 rounds, -Z tips, +Z rims, parallel axes, individual bands: [8, 7]
+aircraft_cannon_rotary_20mm 530 non-feed faces identical. Window UV corrections: 0
+heavy_rotary_cannon_30mm 1586 non-feed faces identical. Window UV corrections: 1
+aircraft_cannon_40mm 1262 non-feed faces identical. Window UV corrections: 0
+aircraft_cannon_rotary_20mm all references valid, planar faces and complete assembly: 986 + 484 = 1470
+heavy_rotary_cannon_30mm all references valid, planar faces and complete assembly: 1138 + 904 = 2042
+aircraft_cannon_40mm all references valid, planar faces and complete assembly: 896 + 710 = 1606
+49 other files unchanged, including textures, MTL, JSON and moving parts
+Only six OBJ and generator applied.

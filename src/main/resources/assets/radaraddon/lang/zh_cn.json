@@ -169,6 +169,7 @@
   "hud.radaraddon.mount_edit": "拖动轴或选面按方向键 · Shift 精调 · 右键或 Esc 保存",
   "block.radaraddon.aircraft_hmg_127mm": "12.7mm 航空重机枪",
   "block.radaraddon.aircraft_cannon_20mm": "20mm 单管机载航炮",
+  "block.radaraddon.belly_turret_cannon_30mm": "30mm 机腹随动链式武器站",
   "block.radaraddon.aircraft_cannon_30mm": "30mm 单管机载航炮",
   "block.radaraddon.aircraft_cannon_40mm": "40mm 重型机载航炮",
   "entity.radaraddon.shell_40mm_autocannon": "重型航炮弹丸",

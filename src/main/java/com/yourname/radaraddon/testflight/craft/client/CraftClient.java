@@ -116,13 +116,41 @@ public final class CraftClient {
     }
     private static boolean cameraBroken;
     private static java.lang.reflect.Method cameraRotation;
+    /** Manual seats keep the ordinary camera and mouse except while explicitly using the short-T lens. */
     public static boolean ownsView(){
-        return !com.yourname.radaraddon.client.LaserPodClientController.isActive() && pilotInput();
+        return !com.yourname.radaraddon.client.LaserPodClientController.isActive()
+                && (pilotInput() || FlightPhotoView.selected() && manualLens());
+    }
+
+    public static int turretMode(){
+        var mc=Minecraft.getInstance();
+        return state!=null && level==mc.level && mc.player!=null && mc.player.isAlive()
+                && mc.player.getVehicle() instanceof com.yourname.radaraddon.bread.entity.Seat2Entity ? state.mode() : 0;
+    }
+
+    private static boolean manualLens(){
+        return turretMode()==2 && cameraAvailable()
+                && com.yourname.radaraddon.client.eo.FlightPhotoSource.turret(Minecraft.getInstance())!=null;
+    }
+
+    public static boolean canPhoto(){
+        return !com.yourname.radaraddon.client.LaserPodClientController.isActive() && (pilotInput() || manualLens());
+    }
+
+    static void beginManualLens(){
+        if(turretMode()!=2)return;
+        resetPhoto();
+        var camera=Minecraft.getInstance().gameRenderer.getMainCamera();
+        view.set(camera.getYRot(),camera.getXRot());
+        detached=true;
     }
 
     private static boolean pilotInput(){
+        return state!=null && state.mode()==1 && cameraAvailable();
+    }
+    private static boolean cameraAvailable(){
         var mc=Minecraft.getInstance();
-        return !cameraBroken&&state!=null&&state.mode()==1&&mc.level==level&&mc.player!=null&&mc.player.isAlive()
+        return !cameraBroken&&mc.level==level&&mc.player!=null&&mc.player.isAlive()
                 && mc.player.getVehicle()!=null
                 && !(mc.player.getVehicle() instanceof com.yourname.radaraddon.testflight.craft.EscapeSeat)
             &&!com.yourname.radaraddon.client.CameraOwnership.observerBlockedExceptPod()
@@ -142,7 +170,7 @@ public final class CraftClient {
     }
     /** The same world direction sent to flight control and shown by the central white ring. */
     public static net.minecraft.world.phys.Vec3 aimDirection(){
-        if(!ownsView())return null;
+        if(state==null || state.mode()!=1 || !ownsView())return null;
         initAim();
         return net.minecraft.world.phys.Vec3.directionFromRotation((float)aim.pitch(),(float)aim.yaw());
     }
@@ -268,7 +296,7 @@ public final class CraftClient {
             }
             return;
         }
-        if(!ownsView()){
+        if(!canPhoto()){
             FlightPhotoView.reset();
             RackSeekerTile.stopFlightFollow();
         }else if(mc.screen!=null||!mc.isWindowActive())FlightPhotoView.suspendInput();
@@ -307,7 +335,7 @@ public final class CraftClient {
         int hold=RotorLaw.sightKey(layout.getBoolean("rotary"),RackSeekerTile.shortControl());
         if(hold!=0){keys|=hold;steps=0;wheel=0;}
         // Read the same world cursor as the large HUD ring. No queued command survives deselection.
-        if(directing && mc.screen==null && mc.isWindowActive() && (keys&128)==0 && RackSeekerTile.followNose()){
+        if(state.mode()==1 && directing && mc.screen==null && mc.isWindowActive() && (keys&128)==0 && RackSeekerTile.followNose()){
             boolean cinematic=FlightPhotoView.cinematic();
             double yaw=cinematic?gimbal.inputYaw():view.yaw();
             double pitch=cinematic?gimbal.inputPitch():view.pitch();

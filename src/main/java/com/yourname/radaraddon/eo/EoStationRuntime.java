@@ -20,7 +20,7 @@ public final class EoStationRuntime {
     private static final double[] GATE_RINGS = {.06, .12};
     private static final int GATE_SPOKES = 8;
     private final OpticalTrack track = new OpticalTrack(POD_ACQUIRE_TICKS, POD_MEMORY_TICKS), seeker = new OpticalTrack();
-    private UUID sourceId=UUID.randomUUID(), selectedSource, taskOwner;
+    private UUID sourceId=UUID.randomUUID(), selectedSource, taskOwner, turretRequest;
     private OpticalChannel channel=OpticalChannel.TV;
     private int code=OpticalTuning.DEFAULT_LASER_CODE, group=OpticalTuning.DEFAULT_LASER_GROUP;
     private boolean acquiring, seeking, laseRequested;
@@ -117,6 +117,8 @@ public final class EoStationRuntime {
         weaponState="照射源确认中";pod.setChanged();
     }
     private void clearOpticalTask(){
+        EoStations.released(pod);
+        turretRequest=null;
         track.clear();seeker.clear();launch=null;sight=null;laserObservation=null;seeking=false;
         acquiring=false;acquirePin=null;resumeTarget=null;resumeUntil=-1;manualUntil=-1;
     }
@@ -173,7 +175,7 @@ public final class EoStationRuntime {
         if(selectedSource==null)selectedSource=sourceId;
         send(player);
     }
-    public void close(){session.close();launch=null;seeker.clear();seeking=false;weaponState="未截获";designatedGps=null;}
+    public void close(){EoStations.released(pod);turretRequest=null;session.close();launch=null;seeker.clear();seeking=false;weaponState="未截获";designatedGps=null;}
     public void remove(ServerLevel level){stopLaser(level,"",true);close();taskOwner=null;}
     public void intent(ServerPlayer player,EoIntentPacket p){
         if(!session.accept(player.getUUID(),p.session(),p.sequence()))return;
@@ -197,7 +199,10 @@ public final class EoStationRuntime {
                     Vec3 point=captureLaserPoint(level);
                     if(point==null){reason="准星当前无有效激光定点";launch=null;}
                     else holdLaserPoint(player,point);
-                }else if(level.getGameTime()-lastAcquireRequest>=2){launch=null;weaponState="等待新目标捕获确认";acquiring=true;acquisitionUntil=level.getGameTime()+80;lastAcquireRequest=level.getGameTime();acquirePin=null;reason="捕获中";}
+                }else if(level.getGameTime()-lastAcquireRequest>=2){
+                    turretRequest=p.mode()==EoIntentPacket.TRACK_TURRET?session.id():null;
+                    launch=null;weaponState="等待新目标捕获确认";acquiring=true;acquisitionUntil=level.getGameTime()+80;lastAcquireRequest=level.getGameTime();acquirePin=null;reason="捕获中";
+                }
             }
             case UNTRACK -> {clearLaserPoint(player);reason="";}
             case LASER -> {if(pod.eoCanIlluminate())setLaserEnabled(player,!laseRequested);else reason="此导引头没有激光照射器";}
@@ -294,7 +299,12 @@ public final class EoStationRuntime {
             else {sight=OpticalVisibilityService.acquire(level,origin,look,OpticalTuning.ACQUIRE_RANGE,channel,own,sensorSpec(),laseRequested);metrics.measurements++;}
             if(sight.visibility().visibility()==OpticalVisibility.UNKNOWN)metrics.unknown++;
             if(acquiring){
-                if(track.acquire(sight,now)){acquiring=false;acquirePin=null;seeking=true;seeker.clear();reason="目标跟踪已建立";pod.setChanged();}
+                if(track.acquire(sight,now)){
+                    // A pending request may outlive the operator's view on a physical pod.
+                    if(session.id().equals(turretRequest)) EoStations.acquired(level,pod);
+                    else EoStations.released(pod);
+                    turretRequest=null;acquiring=false;acquirePin=null;seeking=true;seeker.clear();reason="目标跟踪已建立";pod.setChanged();
+                }
                 else if(now>acquisitionUntil){
                     acquiring=false;acquirePin=null;
                     String why=OpticalReasons.explain(sight.visibility().reason());

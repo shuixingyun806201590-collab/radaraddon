@@ -29,7 +29,8 @@ public final class FlightPhotoWeapons {
     }
 
     public static boolean cannonDirect() {
-        return RackSeekerTile.shortControl() && selected() == null && hasActiveAutocannon();
+        return RackSeekerTile.shortControl() && selected() == null && hasActiveAutocannon()
+                && FlightPhotoSource.turret(Minecraft.getInstance()) == null;
     }
 
     public static LaserPodRackEntry selected() {

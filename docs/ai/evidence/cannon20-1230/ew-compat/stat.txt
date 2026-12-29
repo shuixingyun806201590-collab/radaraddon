@@ -1,0 +1,12 @@
+ .../yourname/radaraddon/aam/RackVisualShift.java   |  65 +++++++++++--
+ .../radaraddon/aam/RackVisualShiftEvents.java      |  45 ++++++---
+ .../radaraddon/aam/RackVisualShiftStorage.java     |  33 +++++++
+ .../radaraddon/bread/block/CombinedRackBlock.java  |   4 +-
+ .../radaraddon/bread/block/Lmur305RackBlock.java   |   6 +-
+ .../radaraddon/client/MountShiftScreen.java        |   2 +-
+ .../radaraddon/client/RackVisualShiftClient.java   |   7 +-
+ .../radaraddon/client/RackVisualShiftModel.java    |  23 +++--
+ .../radaraddon/client/screen/ClientSetup.java      |   6 +-
+ .../fleet/client/FleetLauncherRenderer.java        |   2 +-
+ tools/ai/cannon20/tests/MountShiftTest.java        | 105 ++++++++++++++++++++-
+ 11 files changed, 251 insertions(+), 47 deletions(-)

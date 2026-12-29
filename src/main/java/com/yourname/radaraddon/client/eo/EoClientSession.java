@@ -32,6 +32,7 @@ public final class EoClientSession {
         EoNetwork.send(new EoIntentPacket(p,unused,0,EoAction.EXIT,0,0,zoom,0,1688,0,null));
     }
     public static void requestEnter(){EoNetwork.send(new EoIntentPacket(BlockPos.ZERO,UUID.randomUUID(),0,EoAction.ENTER,0,0,.28f,0,1688,0,null));}
+    static void requestFlightEnter(){EoNetwork.send(new EoIntentPacket(BlockPos.ZERO,UUID.randomUUID(),0,EoAction.ENTER,0,0,.28f,EoIntentPacket.ENTER_FLIGHT_SUBVIEW,1688,0,null));}
     public static EoStatePacket state(){return state;}
     static long silenceNanos(long now) { return confirmed ? Math.max(0, now - receivedNanos) : Long.MAX_VALUE; }
     public static boolean observationFresh(){return ready()&&state!=null&&System.nanoTime()-receivedNanos<500_000_000L;}
@@ -51,9 +52,13 @@ public final class EoClientSession {
                 state==null?1688:state.laserCode,state==null?0:state.group,state==null?null:state.selectedSource,point));
     }
     public static void action(EoAction action){
+        action(action,state==null?0:state.seekerMode);
+    }
+    static void trackTurret(){action(EoAction.TRACK,EoIntentPacket.TRACK_TURRET);}
+    private static void action(EoAction action,int mode){
         if(!ready())return;
         EoNetwork.send(new EoIntentPacket(pos,session,sequence++,action,yaw,pitch,zoom,
-                state==null?0:state.seekerMode,state==null?1688:state.laserCode,state==null?0:state.group,
+                mode,state==null?1688:state.laserCode,state==null?0:state.group,
                 state==null?null:state.selectedSource));
     }
     public static void configure(int head,int code,int group,UUID source){

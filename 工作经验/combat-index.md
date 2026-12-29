@@ -4,6 +4,11 @@
 
 ## 机载雷达、光电与飞行控制
 
+- [航炮日夜整帧验收、映射与独立音频采集](lessons/2026-12-30-cannon-vfx.md)
+- [补充包启动时找不到挂架微调方法，登录数据与半像素兼容](lessons/2026-12-30-cannon-shift-compat.md)
+- [航炮缺列推进、跨区命中与末刻引信](lessons/2026-12-30-cannon-flight.md)
+- [航炮弹链方向、弧形滑槽入仓与跨格右键](lessons/2026-12-30-cannon-feed.md)
+
 - [电台出击、油弹结算和战损](lessons/2026-12-28-radio-air.md)
 - [海上 FOB、登陆、编制与极速测试](lessons/2026-12-28-sea-support.md)
 - `换弹沿用捕获 挂架视锥 基础热源 机载红外分档 前翼后掠方向` → [机载红外判定和换弹](lessons/close3-1229.md)

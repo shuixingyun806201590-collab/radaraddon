@@ -1,0 +1,25 @@
+.../cannon/AircraftCannonBlockEntity.java          |  23 +-
+ .../radaraddon/cannon/AircraftCannonRegistry.java  |  16 -
+ .../cannon/AutocannonBallisticsManager.java        |  81 +++++
+ .../radaraddon/cannon/AutocannonShellEntity.java   | 341 ---------------------
+ .../yourname/radaraddon/cannon/AutocannonShot.java | 275 +++++++++++++++++
+ .../yourname/radaraddon/cannon/CannonFlight.java   |  45 +++
+ .../radaraddon/cannon/CannonHitPacket.java         |  66 ++++
+ .../yourname/radaraddon/cannon/CannonImpactFx.java |  84 ++++-
+ .../radaraddon/cannon/CannonTracePacket.java       |  93 ++++++
+ .../radaraddon/cannon/CannonVtTargets.java         |   4 +-
+ .../cannon/client/AircraftCannonRenderer.java      |   5 -
+ .../cannon/client/CannonTracerRenderer.java        |  60 ----
+ .../radaraddon/cannon/client/CannonTraces.java     | 205 +++++++++++++
+ .../radaraddon/cannon/seat/SeatCannonNetwork.java  |  16 +-
+ tools/ai/cannon20/Cannon20Probe.java               |  78 ++---
+ tools/ai/cannon20/CannonBeltProbe.java             |  17 +-
+ tools/ai/cannon20/CannonSeatProbe.java             |  28 +-
+ tools/ai/cannon20/CannonVfxProbe.java              | 143 +++++----
+ tools/ai/cannon20/pack.py                          |   4 +-
+ tools/ai/cannon20/tests/CannonBallisticsTest.java  | 236 ++++++++++++++
+ tools/ai/cannon20/tests/CannonEntityTest.java      | 150 +++++----
+ tools/ai/cannon20/tests/CannonImpactTest.java      |  15 +
+ tools/ai/cannon20/tests/resources.py               |   4 +-
+ tools/ai/cannon20/tests/run.py                     |   2 +-
+ 24 files changed, 1363 insertions(+), 628 deletions(-)

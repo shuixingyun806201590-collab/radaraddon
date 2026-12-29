@@ -2,6 +2,7 @@ package com.yourname.radaraddon.client.eo;
 
 import com.yourname.radaraddon.LaserPodRackScan;
 import com.yourname.radaraddon.block.entity.LaserTargetingPodBlockEntity;
+import com.yourname.radaraddon.cannon.client.CannonRadarClient;
 import com.yourname.radaraddon.client.HeadTrackRenderer;
 import com.yourname.radaraddon.client.display.SensorFeedCache;
 import com.yourname.radaraddon.eo.net.EoAction;
@@ -21,12 +22,22 @@ public final class FlightPhotoSource {
     private Object world, seat;
     private UUID nonce;
     private BlockPos pos;
-    private boolean rack, waiting;
+    private boolean rack, waiting, integral;
     private long ship, started, cancelledUntil, cancelledShip;
     private java.lang.ref.WeakReference<Object> cancelledWorld;
 
     boolean active() { return waiting || nonce != null; }
     boolean rack() { return rack; }
+    boolean integral() { return integral; }
+    public static BlockPos turret(Minecraft mc) {
+        if (mc == null || mc.player == null || !(mc.player.getVehicle() instanceof com.yourname.radaraddon.bread.entity.Seat2Entity))
+            return null;
+        var carrier = VsPhysics.clientCarrier(mc.player);
+        return carrier == null ? null : CannonRadarClient.turret(carrier.getId());
+    }
+    public static boolean useIntegral(boolean opticalRack, boolean physicalPod, boolean turret) {
+        return turret && !opticalRack && !physicalPod;
+    }
     long ship() { return ship; }
     boolean owns() {
         return nonce != null && nonce.equals(EoClientSession.sessionId()) && pos.equals(EoClientSession.position());
@@ -49,14 +60,17 @@ public final class FlightPhotoSource {
         var feed = radar == null ? null : SensorFeedCache.getAirborne(radar);
         boolean linked = feed != null && feed.hasLinkedLaserPod && id == VsPhysics.shipId(VsPhysics.shipAt(mc.level, radar));
         if (selected != null && id != VsPhysics.shipId(VsPhysics.shipAt(mc.level, selected))) selected = null;
-        if (selected == null && !linked && !hasPod(mc, carrier, id)) return;
+        boolean physical = linked || selected == null && hasPod(mc, carrier, id);
+        BlockPos mount = CannonRadarClient.turret(id);
+        integral = useIntegral(selected != null, physical, mount != null);
+        if (selected == null && !physical && !integral) return;
         world = mc.level;
         seat = mc.player.getVehicle();
         ship = id;
         started = System.nanoTime();
         rack = selected != null;
-        if (rack) {
-            pos = selected.immutable();
+        if (rack || integral) {
+            pos = (integral ? mount : selected).immutable();
             EoClientSession.beginSubview(pos, true);
             nonce = EoClientSession.sessionId();
         } else {
@@ -64,7 +78,7 @@ public final class FlightPhotoSource {
             waiting = true;
             forgetGrant();
             if (linked) RadarAddonNetwork.INSTANCE.sendToServer(new RequestEnterLaserPodPacket(radar));
-            else EoClientSession.requestEnter();
+            else EoClientSession.requestFlightEnter();
         }
     }
 
@@ -117,7 +131,7 @@ public final class FlightPhotoSource {
 
     private boolean sameSeat(Minecraft mc) {
         return active() && world == mc.level && mc.player != null && mc.player.isAlive() && mc.getConnection() != null
-                && seat == mc.player.getVehicle() && CraftClient.ownsView()
+                && seat == mc.player.getVehicle() && CraftClient.canPhoto()
                 && ship == VsPhysics.shipId(VsPhysics.seatedShip(mc.player));
     }
 
@@ -131,7 +145,7 @@ public final class FlightPhotoSource {
     boolean valid(Minecraft mc, long now) {
         if (!sameSeat(mc)) return false;
         if (waiting) return EoClientSession.sessionId() == null && now - started < TIMEOUT;
-        if (!owns() || rack && !pos.equals(selectedRack())) return false;
+        if (!owns() || rack && !pos.equals(selectedRack()) || integral && !pos.equals(CannonRadarClient.turret(ship))) return false;
         return EoClientSession.ready() ? EoClientSession.silenceNanos(now) < TIMEOUT : now - started < TIMEOUT;
     }
 
@@ -154,7 +168,7 @@ public final class FlightPhotoSource {
         nonce = null;
         pos = null;
         world = seat = null;
-        waiting = rack = false;
+        waiting = rack = integral = false;
         ship = started = 0;
     }
 }

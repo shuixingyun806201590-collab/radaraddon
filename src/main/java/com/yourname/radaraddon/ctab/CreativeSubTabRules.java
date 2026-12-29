@@ -50,7 +50,7 @@ public final class CreativeSubTabRules {
 				"crew_roster", "route_board", "adventure_daily", "adventure_floater");
 		explicit(CreativeSubTab.SENSORS, "tracking_radar", "ew_pod", "laser_targeting_pod", "heli_ircm_pod", "sapfir_23", "n001", "zhuk_me", "n011m_bars", "n035_irbis", "n036_byelka");
 		explicit(CreativeSubTab.VEHICLES, "emals_track", "landing_gear_pod", "naval_landing_pod");
-		explicit(CreativeSubTab.GUNS, "aircraft_hmg_127mm", "aircraft_cannon_20mm", "aircraft_cannon_30mm", "aircraft_cannon_40mm", "aircraft_cannon_57mm", "aircraft_cannon_75mm", "aircraft_cannon_rotary_20mm", "heavy_rotary_cannon_30mm", "twin_autocannon_30mm",
+		explicit(CreativeSubTab.GUNS, "aircraft_hmg_127mm", "aircraft_cannon_20mm", "aircraft_cannon_30mm", "belly_turret_cannon_30mm", "aircraft_cannon_40mm", "aircraft_cannon_57mm", "aircraft_cannon_75mm", "aircraft_cannon_rotary_20mm", "heavy_rotary_cannon_30mm", "twin_autocannon_30mm",
 				"ammo_hei", "ammo_api", "ammo_apds", "ammo_aphe", "ammo_vt",
 				"mortar", "beam_pd", "naval_built_up_chamber", "naval_screw_lock");
 		explicit(CreativeSubTab.MISSILES, "aim260a", "aim54c", "gbu57", "mk62_quickstrike", "p15_termit",

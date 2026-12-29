@@ -27,7 +27,9 @@ public final class CannonRadarTest {
 
     private static CannonRadarEntry gun(int n, AircraftCannonProfile profile) {
         BlockPos pos = RADAR.east(n + 1);
-        Vec3 muzzle = Vec3.atCenterOf(pos).add(1.0 / 32, -3.0 / 32, -profile.halfLength / 16.0);
+        // The moving trunnion has fractional-pixel offsets. Sample it in the wire's local float precision.
+        Vec3 muzzle = Vec3.atLowerCornerOf(pos).add(.5+1.0/32, .5-3.0/32, (float)(.5-profile.halfLength/16.0));
+        check(Math.abs(muzzle.z - pos.getZ() - .5 + profile.halfLength/16.0)<1.e-7,"muzzle precision");
         return new CannonRadarEntry(pos, profile, Direction.NORTH, muzzle, 400, n == 0 ? 0 : profile.capacity,
                 n == 0 ? null : profile.caliberMm >= 40 ? CannonAmmo.VT : CannonAmmo.APDS, 4, 0);
     }
@@ -67,10 +69,10 @@ public final class CannonRadarTest {
         var scan = new CannonRadarScan(SHIP);
         check(scan.finish(CENTER).cannons().isEmpty(), "racks alone are not internal guns");
         var profiles = AircraftCannonProfile.values();
-        check(profiles.length == 9 && profiles[8] == AircraftCannonProfile.HMG_127 && profiles[6] == AircraftCannonProfile.SINGLE_57
+        check(profiles.length == 10 && profiles[9] == AircraftCannonProfile.BELLY_30 && profiles[8] == AircraftCannonProfile.HMG_127 && profiles[6] == AircraftCannonProfile.SINGLE_57
                 && profiles[7] == AircraftCannonProfile.SINGLE_75, "preserve existing wire ids, append both heavy models");
         for (int i = 0; i < profiles.length; i++) {
-            installed.add(AircraftCannonBlock.class);
+            installed.add(profiles[i]==AircraftCannonProfile.BELLY_30 ? BellyTurretCannonBlock.class : AircraftCannonBlock.class);
             scan.include(SHIP, gun(i, profiles[i]));
         }
         scan.include(SHIP + 1, gun(20, profiles[0]));

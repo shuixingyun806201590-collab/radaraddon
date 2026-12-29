@@ -31,13 +31,14 @@ public final class AircraftCannonRegistry {
     public static final RegistryObject<Block> GUN_ROTARY = gun(AircraftCannonProfile.ROTARY_20);
     public static final RegistryObject<Block> GUN_HEAVY = gun(AircraftCannonProfile.HEAVY);
     public static final RegistryObject<Block> GUN_TWIN = gun(AircraftCannonProfile.TWIN);
+    public static final RegistryObject<Block> BELLY_30 = gun(AircraftCannonProfile.BELLY_30);
     public static final RegistryObject<Item> HEI = ITEMS.register("ammo_hei", () -> new CannonSupplyItem(CannonAmmo.HEI));
     public static final RegistryObject<Item> API = ITEMS.register("ammo_api", () -> new CannonSupplyItem(CannonAmmo.API));
     public static final RegistryObject<Item> APHE = ITEMS.register("ammo_aphe", () -> new CannonSupplyItem(CannonAmmo.APHE));
     public static final RegistryObject<Item> APDS = ITEMS.register("ammo_apds", () -> new CannonSupplyItem(CannonAmmo.APDS));
     public static final RegistryObject<Item> VT = ITEMS.register("ammo_vt", () -> new CannonSupplyItem(CannonAmmo.VT));
     public static final RegistryObject<BlockEntityType<AircraftCannonBlockEntity>> GUN_BE = BES.register(GUN_ID,
-            () -> BlockEntityType.Builder.of(AircraftCannonBlockEntity::new, GUN.get(), GUN30.get(), GUN_ROTARY.get(), GUN_HEAVY.get(), GUN_TWIN.get(), GUN40.get(), GUN57.get(), GUN75.get(), HMG_127.get()).build(null));
+            () -> BlockEntityType.Builder.of(AircraftCannonBlockEntity::create, GUN.get(), GUN30.get(), GUN_ROTARY.get(), GUN_HEAVY.get(), GUN_TWIN.get(), GUN40.get(), GUN57.get(), GUN75.get(), HMG_127.get(), BELLY_30.get()).build(null));
     public static final RegistryObject<SoundEvent> FIRE40 = sound("aircraft_cannon_40mm_fire", 128);
     public static final RegistryObject<SoundEvent> BOLT40 = sound("aircraft_cannon_40mm_bolt", 20);
     public static final RegistryObject<SoundEvent> FIRE57 = sound("aircraft_cannon_57mm_fire", 128);
@@ -57,6 +58,8 @@ public final class AircraftCannonRegistry {
     }
 
     private static void registerMixes() {
+        sound("cannon_mix.turret_servo",24);
+        sound("cannon_mix.turret_case",40);
         sound("cannon_mix.ignite", 40);
         for (String layer : new String[]{"near", "mid", "far"}) {
             sound("cannon_mix.internal." + layer, 640);
@@ -66,6 +69,7 @@ public final class AircraftCannonRegistry {
             for (String zone : new String[]{"near", "mid", "far"})
                 sound("cannon_mix.blast." + size + "." + zone, 640);
         for (var model : AircraftCannonProfile.values()) {
+            if (model == AircraftCannonProfile.BELLY_30) continue; // Shared 30 mm sound bank.
             int range = CannonSoundRules.range(model);
             for (int zone = 0; zone < 4; zone++) {
                 if (model.rapid()) {
@@ -87,7 +91,8 @@ public final class AircraftCannonRegistry {
     }
 
     private static RegistryObject<Block> gun(AircraftCannonProfile profile) {
-        RegistryObject<Block> block = BLOCKS.register(profile.id, () -> new AircraftCannonBlock(metal().dynamicShape(), profile));
+        RegistryObject<Block> block = BLOCKS.register(profile.id, () -> profile == AircraftCannonProfile.BELLY_30
+                ? new BellyTurretCannonBlock(metal().dynamicShape()) : new AircraftCannonBlock(metal().dynamicShape(), profile));
         ITEMS.register(profile.id, () -> new BlockItem(block.get(), new Item.Properties().stacksTo(16)));
         return block;
     }

@@ -20,7 +20,7 @@ import java.util.Optional;
 import java.util.WeakHashMap;
 
 public final class CannonSettingsNetwork {
-    private static final String VERSION = "2";
+    private static final String VERSION = "3";
     private static final SimpleChannel NET = NetworkRegistry.newSimpleChannel(
             new ResourceLocation("radaraddon", "cannon_settings"), () -> VERSION, VERSION::equals, VERSION::equals);
     // Server thread only, one use per player. No strong reference to players, chunks or gun entities.

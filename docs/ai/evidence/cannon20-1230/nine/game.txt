@@ -1,0 +1,119 @@
+TK-017 ew-seat-1798574832784354198
+Counter({'C20_SHOT': 91, 'C20_STOP': 91, 'C20_FIRE': 32, 'CSEAT_STEP': 22, 'C20_WRITE': 12, 'C20_GEOMETRY': 8, 'C20_APHE': 8, 'C20_ARMED': 8, 'C20_DETONATED': 8, 'C20_FUSE': 8, 'C20_VT_REJECT': 5, 'C20_ENTITY': 4, 'C20_VT_LOAD': 3, 'C20_VT_BURST': 3, 'C20_PICK': 3, 'CSEAT_VIEW': 3, 'CSEAT_WAIT': 2, 'C20_START': 1, 'C20_VT_CONTACT': 1, 'C20_PICK_RELOAD': 1, 'C20_DONE': 1, 'CSEAT_BUILD': 1, 'CSEAT_RIG': 1, 'CSEAT_RADAR': 1, 'CSEAT_WARMUP': 1, 'CSEAT_BOARD': 1, 'CSEAT_DONE': 1})
+L4416 C20_START client=4fe1bba160c945da8e957ba81b4ee863 world=tk017
+L4417 C20_GEOMETRY PASS Block{radaraddon:aircraft_cannon_20mm} faces=6 feed=250 shift=+/-24px
+L4418 C20_VT_REJECT PASS Block{radaraddon:aircraft_cannon_20mm} belt=2 boxLeft=250
+L4419 C20_APHE PASS Block{radaraddon:aircraft_cannon_20mm} reload=250 boxLeft=0
+L4431 C20_FIRE PASS Block{radaraddon:aircraft_cannon_20mm} MIXED rounds=4 hit=4 left=0 spin=0 group=1 interval=2 dryTicks=8
+L4453 C20_FIRE PASS Block{radaraddon:aircraft_cannon_20mm} HEI rounds=1 hit=1 left=249 spin=0 group=1 reload=250 boxLeft=0
+L4456 C20_FIRE PASS Block{radaraddon:aircraft_cannon_20mm} API rounds=1 hit=1 left=249 spin=0 group=1 reload=250 boxLeft=0
+L4459 C20_FIRE PASS Block{radaraddon:aircraft_cannon_20mm} APDS rounds=1 hit=1 left=249 spin=0 group=1 reload=250 boxLeft=0
+L4460 C20_GEOMETRY PASS Block{radaraddon:aircraft_cannon_30mm} faces=6 feed=150 shift=+/-28px
+L4461 C20_VT_REJECT PASS Block{radaraddon:aircraft_cannon_30mm} belt=2 boxLeft=250
+L4462 C20_APHE PASS Block{radaraddon:aircraft_cannon_30mm} reload=150 boxLeft=100
+L4494 C20_FIRE PASS Block{radaraddon:aircraft_cannon_30mm} MIXED rounds=4 hit=4 left=0 spin=0 group=1 interval=3 dryTicks=8
+L4502 C20_FIRE PASS Block{radaraddon:aircraft_cannon_30mm} HEI rounds=1 hit=1 left=149 spin=0 group=1 reload=150 boxLeft=100
+L4514 C20_FIRE PASS Block{radaraddon:aircraft_cannon_30mm} API rounds=1 hit=1 left=149 spin=0 group=1 reload=150 boxLeft=100
+L4517 C20_FIRE PASS Block{radaraddon:aircraft_cannon_30mm} APDS rounds=1 hit=1 left=149 spin=0 group=1 reload=150 boxLeft=100
+L4518 C20_GEOMETRY PASS Block{radaraddon:aircraft_cannon_rotary_20mm} faces=6 feed=500 shift=+/-24px
+L4519 C20_VT_REJECT PASS Block{radaraddon:aircraft_cannon_rotary_20mm} belt=2 boxLeft=250
+L4520 C20_APHE PASS Block{radaraddon:aircraft_cannon_rotary_20mm} reload=250 boxLeft=0
+L4571 C20_FIRE PASS Block{radaraddon:aircraft_cannon_rotary_20mm} MIXED rounds=8 hit=8 left=0 spin=5 group=2 interval=1 dryTicks=8
+L4578 C20_FIRE PASS Block{radaraddon:aircraft_cannon_rotary_20mm} HEI rounds=2 hit=2 left=248 spin=5 group=2 reload=250 boxLeft=0
+L4590 C20_FIRE PASS Block{radaraddon:aircraft_cannon_rotary_20mm} API rounds=2 hit=2 left=248 spin=5 group=2 reload=250 boxLeft=0
+L4601 C20_FIRE PASS Block{radaraddon:aircraft_cannon_rotary_20mm} APDS rounds=2 hit=2 left=248 spin=5 group=2 reload=250 boxLeft=0
+L4602 C20_GEOMETRY PASS Block{radaraddon:heavy_rotary_cannon_30mm} faces=6 feed=800 shift=+/-36px
+L4603 C20_VT_REJECT PASS Block{radaraddon:heavy_rotary_cannon_30mm} belt=2 boxLeft=250
+L4604 C20_APHE PASS Block{radaraddon:heavy_rotary_cannon_30mm} reload=250 boxLeft=0
+L4621 C20_FIRE PASS Block{radaraddon:heavy_rotary_cannon_30mm} MIXED rounds=8 hit=8 left=0 spin=6 group=3 interval=1 dryTicks=8
+L4628 C20_FIRE PASS Block{radaraddon:heavy_rotary_cannon_30mm} HEI rounds=3 hit=3 left=247 spin=6 group=3 reload=250 boxLeft=0
+L4635 C20_FIRE PASS Block{radaraddon:heavy_rotary_cannon_30mm} API rounds=3 hit=3 left=247 spin=6 group=3 reload=250 boxLeft=0
+L4642 C20_FIRE PASS Block{radaraddon:heavy_rotary_cannon_30mm} APDS rounds=3 hit=3 left=247 spin=6 group=3 reload=250 boxLeft=0
+L4643 C20_GEOMETRY PASS Block{radaraddon:twin_autocannon_30mm} faces=6 feed=250 shift=+/-28px
+L4644 C20_VT_REJECT PASS Block{radaraddon:twin_autocannon_30mm} belt=2 boxLeft=250
+L4645 C20_APHE PASS Block{radaraddon:twin_autocannon_30mm} reload=250 boxLeft=0
+L4684 C20_FIRE PASS Block{radaraddon:twin_autocannon_30mm} MIXED rounds=4 hit=4 left=0 spin=0 group=2 interval=1 dryTicks=8
+L4689 C20_FIRE PASS Block{radaraddon:twin_autocannon_30mm} HEI rounds=2 hit=2 left=248 spin=0 group=2 reload=250 boxLeft=0
+L4694 C20_FIRE PASS Block{radaraddon:twin_autocannon_30mm} API rounds=2 hit=2 left=248 spin=0 group=2 reload=250 boxLeft=0
+L4713 C20_FIRE PASS Block{radaraddon:twin_autocannon_30mm} APDS rounds=2 hit=2 left=248 spin=0 group=2 reload=250 boxLeft=0
+L4714 C20_GEOMETRY PASS Block{radaraddon:aircraft_cannon_40mm} faces=6 feed=80 shift=+/-36px
+L4715 C20_APHE PASS Block{radaraddon:aircraft_cannon_40mm} reload=80 boxLeft=170
+L4745 C20_FIRE PASS Block{radaraddon:aircraft_cannon_40mm} MIXED rounds=7 hit=7 left=0 spin=0 group=1 interval=7,7,6 dryTicks=8
+L4748 C20_FIRE PASS Block{radaraddon:aircraft_cannon_40mm} HEI rounds=1 hit=1 left=79 spin=0 group=1 reload=80 boxLeft=170
+L4751 C20_FIRE PASS Block{radaraddon:aircraft_cannon_40mm} API rounds=1 hit=1 left=79 spin=0 group=1 reload=80 boxLeft=170
+L4754 C20_FIRE PASS Block{radaraddon:aircraft_cannon_40mm} APDS rounds=1 hit=1 left=79 spin=0 group=1 reload=80 boxLeft=170
+L4755 C20_GEOMETRY PASS Block{radaraddon:aircraft_cannon_57mm} faces=6 feed=60 shift=+/-44px
+L4756 C20_APHE PASS Block{radaraddon:aircraft_cannon_57mm} reload=60 boxLeft=190
+L4784 C20_FIRE PASS Block{radaraddon:aircraft_cannon_57mm} MIXED rounds=4 hit=4 left=0 spin=0 group=1 interval=10 dryTicks=11
+L4787 C20_FIRE PASS Block{radaraddon:aircraft_cannon_57mm} HEI rounds=1 hit=1 left=59 spin=0 group=1 reload=60 boxLeft=190
+L4790 C20_FIRE PASS Block{radaraddon:aircraft_cannon_57mm} API rounds=1 hit=1 left=59 spin=0 group=1 reload=60 boxLeft=190
+L4802 C20_FIRE PASS Block{radaraddon:aircraft_cannon_57mm} APDS rounds=1 hit=1 left=59 spin=0 group=1 reload=60 boxLeft=190
+L4803 C20_GEOMETRY PASS Block{radaraddon:aircraft_cannon_75mm} faces=6 feed=36 shift=+/-44px
+L4804 C20_APHE PASS Block{radaraddon:aircraft_cannon_75mm} reload=36 boxLeft=214
+L4831 C20_FIRE PASS Block{radaraddon:aircraft_cannon_75mm} MIXED rounds=4 hit=4 left=0 spin=0 group=1 interval=27,27,26 dryTicks=28
+L4834 C20_FIRE PASS Block{radaraddon:aircraft_cannon_75mm} HEI rounds=1 hit=1 left=35 spin=0 group=1 reload=36 boxLeft=214
+L4837 C20_FIRE PASS Block{radaraddon:aircraft_cannon_75mm} API rounds=1 hit=1 left=35 spin=0 group=1 reload=36 boxLeft=214
+L4840 C20_FIRE PASS Block{radaraddon:aircraft_cannon_75mm} APDS rounds=1 hit=1 left=35 spin=0 group=1 reload=36 boxLeft=214
+L4851 C20_ARMED t=209620 hit=(5888.504072282437, 228.51413107853568, 5745.0)
+L4852 C20_DETONATED t=209621 position=(5888.5040339553025, 228.5139980809457, 5745.039999760533)
+L4854 C20_FUSE PASS Block{radaraddon:aircraft_cannon_30mm} APHE armedAt=209620 delay=1
+L4856 C20_ARMED t=209623 hit=(5888.493376856375, 228.50423870565706, 5747.259999986738)
+L4857 C20_DETONATED t=209624 position=(5888.5, 228.85000002384186, 5746.5)
+L4859 C20_FUSE PASS Block{radaraddon:aircraft_cannon_30mm} APHE armedAt=209623 delay=1
+L4860 C20_ENTITY PASS hurt=true delay=1 Block{radaraddon:aircraft_cannon_30mm}
+L4862 C20_ARMED t=209626 hit=(5888.508947198322, 228.5092110886793, 5745.0)
+L4863 C20_DETONATED t=209627 position=(5888.511325764701, 228.51165980894444, 5743.920005395295)
+L4865 C20_FUSE PASS Block{radaraddon:aircraft_cannon_40mm} APHE armedAt=209626 delay=1
+L4867 C20_ARMED t=209629 hit=(5888.502996659661, 228.49527782838766, 5747.259999986738)
+L4868 C20_DETONATED t=209630 position=(5888.5, 228.85000002384186, 5746.5)
+L4870 C20_FUSE PASS Block{radaraddon:aircraft_cannon_40mm} APHE armedAt=209629 delay=1
+L4871 C20_ENTITY PASS hurt=true delay=1 Block{radaraddon:aircraft_cannon_40mm}
+L4873 C20_ARMED t=209632 hit=(5888.498878712093, 228.50763938269276, 5745.0)
+L4874 C20_DETONATED t=209633 position=(5888.498475049783, 228.5103895513534, 5743.920003577029)
+L4876 C20_FUSE PASS Block{radaraddon:aircraft_cannon_57mm} APHE armedAt=209632 delay=1
+L4878 C20_ARMED t=209635 hit=(5888.500854173885, 228.50219653359946, 5747.259999986738)
+L4879 C20_DETONATED t=209636 position=(5888.5, 228.85000002384186, 5746.5)
+L4882 C20_FUSE PASS Block{radaraddon:aircraft_cannon_57mm} APHE armedAt=209635 delay=1
+L4883 C20_ENTITY PASS hurt=true delay=1 Block{radaraddon:aircraft_cannon_57mm}
+L4903 C20_ARMED t=209638 hit=(5888.502893219631, 228.49632781705762, 5745.0)
+L4904 C20_DETONATED t=209639 position=(5888.503873509463, 228.49508359641067, 5743.920001161599)
+L4906 C20_FUSE PASS Block{radaraddon:aircraft_cannon_75mm} APHE armedAt=209638 delay=1
+L4908 C20_ARMED t=209641 hit=(5888.498067051413, 228.49886267572674, 5747.259999986738)
+L4909 C20_DETONATED t=209642 position=(5888.5, 228.85000002384186, 5746.5)
+L4911 C20_FUSE PASS Block{radaraddon:aircraft_cannon_75mm} APHE armedAt=209641 delay=1
+L4912 C20_ENTITY PASS hurt=true delay=1 Block{radaraddon:aircraft_cannon_75mm}
+L4913 C20_VT_LOAD PASS Block{radaraddon:aircraft_cannon_40mm} reload=80 boxLeft=170
+L4915 C20_VT_BURST PASS Block{radaraddon:aircraft_cannon_40mm} travel=14.598169491736133 gap=3.4999999999708122 radius=3.5 safety=12
+L4917 C20_VT_LOAD PASS Block{radaraddon:aircraft_cannon_57mm} reload=60 boxLeft=190
+L4919 C20_VT_BURST PASS Block{radaraddon:aircraft_cannon_57mm} travel=13.537809255430588 gap=4.499999999812957 radius=4.5 safety=12
+L4921 C20_VT_LOAD PASS Block{radaraddon:aircraft_cannon_75mm} reload=36 boxLeft=214
+L4923 C20_VT_BURST PASS Block{radaraddon:aircraft_cannon_75mm} travel=12.46856932574779 gap=5.499999999775932 radius=5.5 safety=12
+L4926 C20_VT_CONTACT PASS 75mm travel=3.1875127018752996 proximity=false
+L4955 C20_WRITE 01-receiver.png Saved screenshot as 01-receiver.png
+L4958 C20_WRITE 02-30mm.png Saved screenshot as 02-30mm.png
+L4959 C20_WRITE 03-rotary.png Saved screenshot as 03-rotary.png
+L4964 C20_WRITE 04-heavy.png Saved screenshot as 04-heavy.png
+L4968 C20_WRITE 05-twin.png Saved screenshot as 05-twin.png
+L4978 C20_WRITE 06-40mm.png Saved screenshot as 06-40mm.png
+L4982 C20_WRITE 07-57mm.png Saved screenshot as 07-57mm.png
+L4984 C20_WRITE 08-75mm.png Saved screenshot as 08-75mm.png
+L4989 C20_WRITE 09-embedded.png Saved screenshot as 09-embedded.png
+L4992 C20_WRITE 10-supply.png Saved screenshot as 10-supply.png
+L5001 C20_WRITE 11-icons.png Saved screenshot as 11-icons.png
+L5002 C20_PICK click=1 rayHit=(5888.61875, 228.50648913083816, 5748.625) anchor=BlockPos{x=5888, y=228, z=5750} vanilla=MISS
+L5004 C20_PICK_RELOAD PASS 75mm APHE rounds=36 boxLeft=214
+L5005 C20_PICK click=2 rayHit=(5888.61875, 228.50648913083816, 5748.625) anchor=BlockPos{x=5888, y=228, z=5750} vanilla=MISS
+L5010 C20_PICK PASS 75mm side=EAST useEvents=2 emptyHand=settings
+L5012 C20_WRITE 12-settings.png Saved screenshot as 12-settings.png
+L5013 C20_DONE PASS
+L5047 CSEAT_BUILD ship=6 origin=BlockPos{x=5903, y=231, z=5748}
+L5054 CSEAT_RIG seat=BlockPos{x=-28669937, y=232, z=12290052} gun=BlockPos{x=-28669935, y=232, z=12290049} gun40=BlockPos{x=-28669939, y=232, z=12290049} gun57=BlockPos{x=-28669934, y=232, z=12290049} gun75=BlockPos{x=-28669940, y=232, z=12290049} pod=BlockPos{x=-28669937, y=232, z=12290049}
+L5056 CSEAT_RADAR PASS ship=6 guns=4 20mm=250 40mm=80 57mm=60 75mm=36
+L5062 CSEAT_WAIT phase=1 mode=0 vehicle=Seat2Entity['Seat entity'/352, l='ClientLevel', x=-28669936.50, y=232.05, z=12290052.50] focused=true screen=null pilot=false photo=false pod=null width=480 fps=1 warm=2 ship=6 session=false t=153 shots=0
+L5068 CSEAT_WARMUP client has seat and hull, ready for flight
+L5075 CSEAT_BOARD PASS 直升机 · 主旋翼 1/1 · 总距 0% · 手动总距
+L5078 CSEAT_WAIT phase=1 mode=0 vehicle=Seat2Entity['Seat entity'/352, l='ClientLevel', x=-28669936.50, y=232.05, z=12290052.50] focused=true screen=null pilot=true photo=false pod=null width=480 fps=4 warm=0 ship=6 session=false t=234 shots=0
+L5114 CSEAT_VIEW PASS seat fired=9 remaining=241 fired40=3 remaining40=77 fired57=2 remaining57=58 fired75=1 remaining75=35 release=quiet
+L5152 CSEAT_VIEW PASS short fired=9 remaining=232 fired40=3 remaining40=74 fired57=2 remaining57=56 fired75=1 remaining75=34 release=quiet
+L5180 CSEAT_VIEW PASS long fired=5 remaining=227 fired40=2 remaining40=72 fired57=1 remaining57=55 fired75=1 remaining75=33 release=quiet
+L5181 CSEAT_DONE PASS phase=8 shots=23 shots40=8 shots57=5 shots75=3

@@ -1,0 +1,38 @@
+{
+  "sample_rate": 44100,
+  "channels": 1,
+  "tracks": [
+    {
+      "archive": 1,
+      "source_path_sha256": "90718770c0fd048d56c571735650cd28316661b2eacbee7f18df7db958c9e51c",
+      "event": "cannon_mix.turret_servo",
+      "sound": "cannon_mix/turret_servo_0.ogg",
+      "sha256": "b075b65d097491eab2560aac21ec59b390ca74b3d503c8c577e7f054b82ef473",
+      "bytes": 7087
+    },
+    {
+      "archive": 1,
+      "source_path_sha256": "cbbd497fee828db75b58413fbd555e33632324bd4c0c7f4c3bb7076c466fdefb",
+      "event": "cannon_mix.turret_case",
+      "sound": "cannon_mix/turret_case_1.ogg",
+      "sha256": "1e6e73acdbc0495ec6d47f9ae442dc20ac3106d78942559222d81ab25964642e",
+      "bytes": 7119
+    },
+    {
+      "archive": 1,
+      "source_path_sha256": "021dcbd5c82d0ecbf8ef18647daa6ec4f51433975d8f81c856d89e7ae607ad40",
+      "event": "cannon_mix.turret_case",
+      "sound": "cannon_mix/turret_case_2.ogg",
+      "sha256": "f837724ff357f271364e88da64e95827cbcaeca2cf10474821c8248f3be20747",
+      "bytes": 7347
+    },
+    {
+      "archive": 1,
+      "source_path_sha256": "492f91779802402cfc78c563bd9a15b1daaa94f5f8701f5d89743bd04b6d98ce",
+      "event": "cannon_mix.turret_case",
+      "sound": "cannon_mix/turret_case_3.ogg",
+      "sha256": "a547d1970bab6b097a8b6237c33bda4dca1e6c5aa362122ae124c2019110a5a5",
+      "bytes": 7106
+    }
+  ]
+}

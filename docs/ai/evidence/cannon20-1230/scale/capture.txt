@@ -1,0 +1,10 @@
+PASS 180 frames 10fps 793800 sample frames, 44100 Hz stereo signed 16-bit
+cabin peak 12213 rms [1871.9 1880. ] HF diff rms 261.9
+outside peak 14474 rms [2055.8 2377.8] HF diff rms 413.8
+distant peak 7420 rms [696.9 690.1] HF diff rms 68.3
+pass peak 21192 rms [961.6 898.8] HF diff rms 374.4
+VT_airburst m 170.438 expected delay (sample frames) 22107
+VT_airburst m 170.804 expected delay (sample frames) 22154
+pass_left 14.600000000000001 [3576.5   73.2]
+pass_right 15.75 [ 147.1 3978.3]
+pass_left 16.900000000000002 [3267.4   56.5]
