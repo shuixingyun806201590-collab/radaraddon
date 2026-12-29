@@ -160,7 +160,8 @@ public final class RadioNatoMenu {
             return true;
         }
         int i = hit(mx, my);
-        if (i >= 0 && !empty(i)) activate(rowKind[i], rowArg[i], rowFn[i]);
+        if (i >= 0 && !empty(i) && (button == 0 || rowKind[i] != K_SUPPORT_DISMISS))
+            activate(rowKind[i], rowArg[i], rowFn[i]);
         return true;
     }
 
@@ -273,7 +274,8 @@ public final class RadioNatoMenu {
         int cx = l + w / 2, cy = t + h / 2, kind = rowKind[i], arg = rowArg[i];
         boolean disabled = empty(i), dismiss = kind == K_SUPPORT_DISMISS;
         int ink = disabled ? DIM : WHITE, sub = disabled ? DIM : GRAY;
-        if (stage == ST_SUMMON && kind != K_BACK || kind == K_CAT && (i & 1) == 1 || kind == K_AFF && arg != RadioMarkSnap.AFF_HOSTILE)
+        if ((stage == ST_SUMMON && kind != K_BACK) || (kind == K_CAT && (i & 1) == 1)
+                || (kind == K_AFF && arg != RadioMarkSnap.AFF_HOSTILE))
             g.fill(l, t, l + 1, t + h, LINE);
         if (kind == K_CAT && i >= 2) g.fill(l, t, l + w, t + 1, LINE);
         if (kind == K_SUMMON || kind == K_MILU) g.fill(l, t + h - 1, l + w, t + h, LINE);

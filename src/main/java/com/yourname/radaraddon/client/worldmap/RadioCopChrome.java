@@ -144,7 +144,7 @@ public final class RadioCopChrome {
     }
 
     public static String netLine(String callsign, String slug, int dist, double brg) {
-        String cs = callsign == null || callsign.isBlank() ? "??" : callsign;
+        String cs = RadioNatoSymbology.displayLabel(callsign);
         String ship = slug == null || slug.isBlank() ? "" : " " + slug;
         return String.format("%s  %dm %03.0f°%s", cs, dist, brg, ship);
     }

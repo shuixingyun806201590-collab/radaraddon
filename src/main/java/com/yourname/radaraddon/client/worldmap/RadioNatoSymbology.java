@@ -126,6 +126,10 @@ public final class RadioNatoSymbology {
         if (validLabel(extra)) g.drawString(font, extra, cx + r + 3, cy + 6, 0xFF98A2AA, false);
     }
 
+    public static String displayLabel(String value) {
+        return validLabel(value) ? value : "";
+    }
+
     private static boolean validLabel(String value) {
         return value != null && !value.isBlank() && !value.contains("??") && value.indexOf('\uFFFD') < 0;
     }

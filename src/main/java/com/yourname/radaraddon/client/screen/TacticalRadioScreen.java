@@ -266,7 +266,10 @@ public class TacticalRadioScreen extends Screen {
             field(g,"IFF",iff.box,iff.setBtn,iff.clrBtn,4,mouseX,mouseY);
             field(g,"CS",cs.box,cs.setBtn,cs.clrBtn,RadioCallsignPanel.CELLS,mouseX,mouseY);
         }
-        RadioCopHandoff.draw(g, this.font, mouseX, mouseY);
+        if (RadioCopHandoff.isOpen()) {
+            RadioCopHandoff.draw(g, this.font, mouseX, mouseY);
+            return;
+        }
         if(command.network()){
             String hint=MiluHoldClient.holding()?RadioStockView.quote()+" 待命  ·  右击选点开始打击":
                     MiluHoldClient.hot()?RadioStockView.quote()+" 来袭  "+MiluHoldClient.inboundSecondsLeft()+" 秒":
@@ -284,7 +287,9 @@ public class TacticalRadioScreen extends Screen {
         if(minecraft.player!=null && (detailMark!=null || detailStation!=null)){
             double wx=detailMark!=null?detailMark.x:detailStation.wx,wz=detailMark!=null?detailMark.z:detailStation.wz;
             var origin=minecraft.player.position();
-            String text=(detailMark!=null?"#"+detailMark.code:detailStation.shortCall())+"  "+RadioCopChrome.distM(origin,wx,wz)+" m  "+Math.round(RadioCopChrome.brgDeg(origin,wx,wz))+"°";
+            String name = detailMark == null ? com.yourname.radaraddon.client.worldmap.RadioNatoSymbology.displayLabel(detailStation.callsign)
+                    : detailMark.code > 0 ? "#" + detailMark.code : "";
+            String text=name+"  "+RadioCopChrome.distM(origin,wx,wz)+" m  "+Math.round(RadioCopChrome.brgDeg(origin,wx,wz))+"°";
             g.drawString(font,font.plainSubstrByWidth(text,netW-62),netX+54,netY,0xffdfebe4,false);
         }
         int y = netY + 10;
@@ -314,7 +319,7 @@ public class TacticalRadioScreen extends Screen {
                     : (inboxHit ? 0xff79f49f : 0xffdfebe4);
             int dist = RadioCopChrome.distM(origin, s.wx, s.wz);
             double brg = RadioCopChrome.brgDeg(origin, s.wx, s.wz);
-            String line = RadioCopChrome.netLine(s.shortCall(), s.slugOrId(), dist, brg);
+            String line = RadioCopChrome.netLine(s.callsign, s.slugOrId(), dist, brg);
             if (this.font.width(line) > netW - 12) {
                 line = this.font.plainSubstrByWidth(line, netW - 16) + "…";
             }
