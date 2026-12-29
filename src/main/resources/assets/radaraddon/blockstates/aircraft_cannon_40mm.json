@@ -1,0 +1,27 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "radaraddon:block/aircraft_cannon_40mm"
+    },
+    "facing=east": {
+      "model": "radaraddon:block/aircraft_cannon_40mm",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "radaraddon:block/aircraft_cannon_40mm",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "radaraddon:block/aircraft_cannon_40mm",
+      "y": 270
+    },
+    "facing=up": {
+      "model": "radaraddon:block/aircraft_cannon_40mm",
+      "x": 270
+    },
+    "facing=down": {
+      "model": "radaraddon:block/aircraft_cannon_40mm",
+      "x": 90
+    }
+  }
+}

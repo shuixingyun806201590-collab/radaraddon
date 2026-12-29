@@ -100,7 +100,7 @@ public final class AircraftCannonShell extends Entity implements IEntityAddition
                 stop = box.contains(start) ? start : box.clip(start, stop).orElse(stop);
             }
             if (!profile.rapid() || tracer) flyBy(server, start, stop);
-            if (profile == AircraftCannonProfile.SINGLE_30 && tracer && (tickCount & 3) == 0)
+            if (profile.large() && !profile.rapid() && tracer && (tickCount & 3) == 0)
                 server.sendParticles(ROCKETMISSILETRAIL_3.get(), stop.x, stop.y, stop.z, 1, 0, 0, 0, .005);
             setPos(stop);
             if (contact != null || !hit.miss()) {
@@ -120,7 +120,7 @@ public final class AircraftCannonShell extends Entity implements IEntityAddition
             }
             setPos(end);
         }
-        flight = flight.scale(profile == AircraftCannonProfile.SINGLE_30 ? .9988 : .998).add(0, -.003, 0);
+        flight = flight.scale(profile == AircraftCannonProfile.SINGLE_40 ? .9992 : profile == AircraftCannonProfile.SINGLE_30 ? .9988 : .998).add(0, -.003, 0);
         setDeltaMovement(flight);
         if (tickCount >= profile.lifetime()) discard();
     }

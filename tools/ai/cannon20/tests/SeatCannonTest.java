@@ -23,7 +23,7 @@ public final class SeatCannonTest {
         var tap = new SeatTrigger();
         tap.input(input.press(7), 0);
         tap.input(input.release(), 0);
-        for (AircraftCannonProfile profile : new AircraftCannonProfile[]{SINGLE_20, SINGLE_30, TWIN}) {
+        for (AircraftCannonProfile profile : new AircraftCannonProfile[]{SINGLE_20, SINGLE_30, SINGLE_40, TWIN}) {
             check(volley(new CannonCycle(profile), tap, 1, 20) == profile.volley, "same-tick press/release " + profile);
         }
         tap.afterGuns();
@@ -98,6 +98,8 @@ public final class SeatCannonTest {
         rotary();
         changes();
         SeatPhotoTest.run();
+        System.out.println("Trigger PASS 3/3 simultaneous; empty wing 0, remaining guns 3+2; release 0, rotary 5/6");
+        System.out.println("Safety PASS short T, long T, pod exit, GUI, dismount, disconnect, heartbeat timeout");
         System.out.println("SeatCannonTest " + checks + " checks + FlightPhotoMotion PASS");
     }
 }

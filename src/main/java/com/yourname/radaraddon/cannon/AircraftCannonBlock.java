@@ -50,6 +50,14 @@ public final class AircraftCannonBlock extends BaseEntityBlock implements IWrenc
                     var tube = segment(state, -20, 20, 1.2);
                     yield Shapes.or(tube.move(shift.x, shift.y, shift.z), tube.move(-shift.x, -shift.y, -shift.z));
                 }
+                case SINGLE_40 -> {
+                    Vec3 up = Vec3.atLowerCornerOf(IWrenchTunableMount.right(d).getNormal())
+                            .cross(Vec3.atLowerCornerOf(d.getNormal()));
+                    var cylinder = segment(state, -23, -5, 1.2);
+                    yield Shapes.or(segment(state, -23, -5, 1.6), segment(state, -5, 4, 1.49),
+                            segment(state, 4, 17, 1.34), segment(state, 17, 23, 1.6),
+                            cylinder.move(-2.8*up.x/16, -2.8*up.y/16, -2.8*up.z/16));
+                }
                 case SINGLE_30 -> Shapes.or(segment(state, -20, -13, 2), segment(state, -13, 0, 1.7),
                         segment(state, 0, 14, 1.5), segment(state, 14, 20, 1.65));
                 case SINGLE_20 -> Shapes.or(segment(state, -18, -12, 1.5), segment(state, -12, 0, 1.2),
@@ -89,6 +97,11 @@ public final class AircraftCannonBlock extends BaseEntityBlock implements IWrenc
     @Override public AABB embeddedBounds(BlockState state) {
         Vec3 right = Vec3.atLowerCornerOf(IWrenchTunableMount.right(state.getValue(FACING)).getNormal());
         return switch (profile) {
+            case SINGLE_40 -> {
+                Vec3 up = right.cross(Vec3.atLowerCornerOf(state.getValue(FACING).getNormal()));
+                yield IWrenchTunableMount.axial(state, -55, -23, 5, 6)
+                        .move(right.scale(1.5/16)).move(up.scale(2.0/16));
+            }
             case SINGLE_30 -> IWrenchTunableMount.axial(state, -42, -20, 6.375, 4.25).move(right.scale(2.625/16));
             case HEAVY -> IWrenchTunableMount.axial(state, -74, -22, 8.75, 8).move(right.scale(.75/16));
             case TWIN -> IWrenchTunableMount.axial(state, -54, -20, 5.25, 2.57).move(right.scale(1.75/16));
@@ -136,7 +149,7 @@ public final class AircraftCannonBlock extends BaseEntityBlock implements IWrenc
                 else if (player.isShiftKeyDown() && hand == InteractionHand.MAIN_HAND) gun.unload(player);
             }
             var message = status(gun.rounds(), gun.nextAmmo());
-            if (profile.rapid()) {
+            if (profile.thermal()) {
                 var temp = Component.translatable("tooltip.radaraddon.cannon_heat", gun.heat(), profile.threshold);
                 temp.withStyle(gun.heat() >= profile.warning ? net.minecraft.ChatFormatting.YELLOW : net.minecraft.ChatFormatting.GRAY);
                 if (gun.cooling() > 0)

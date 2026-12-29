@@ -33,6 +33,6 @@ python3 -B - "$out/$task-screenshots" <<'PY'
 from pathlib import Path
 import sys
 files = sorted(Path(sys.argv[1]).glob('*.png'))
-if [f.name[:2] for f in files] != [f'{n:02}' for n in range(1, 10)] or len({f.read_bytes() for f in files}) != 9:
-    raise SystemExit("Expected nine distinct, settled screenshots")
+if [f.name[:2] for f in files] != [f'{n:02}' for n in range(1, 11)] or len({f.read_bytes() for f in files}) != 10:
+    raise SystemExit("Expected ten distinct, settled screenshots")
 PY

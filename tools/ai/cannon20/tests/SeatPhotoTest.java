@@ -27,5 +27,6 @@ public final class SeatPhotoTest {
             if (lens.input(false, false, now + FlightPhotoMotion.HOLD) || lens.selected)
                 throw new AssertionError("menu interrupted hold");
         }
+        System.out.println("FlightPhotoMotion PASS <1500ms front/return=false, >=1500ms pod=true once, GUI interrupted=false");
     }
 }

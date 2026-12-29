@@ -3,7 +3,7 @@ package com.yourname.radaraddon.cannon;
 /** One call per server tick. Only successful launches advance the heat and cadence. */
 public final class CannonCycle {
     private final AircraftCannonProfile gun;
-    private int spin, delay, heat, cooling, burst;
+    private int spin, delay, heat, cooling, burst, phase;
     public CannonCycle(AircraftCannonProfile gun) { this.gun = gun; }
     /** Integral of linearly decreasing angular speed after the last powered tick. */
     public static float coastDegrees(AircraftCannonProfile model, float elapsed) {
@@ -19,8 +19,8 @@ public final class CannonCycle {
     public void restore(int heat, int cooling) {
         this.heat = Math.min(gun.threshold, Math.max(0, heat));
         this.cooling = Math.min(gun.cooldown, Math.max(0, cooling));
-        if (gun.rapid() && this.heat == gun.threshold && this.cooling == 0) this.cooling = gun.cooldown;
-        spin = burst = delay = 0;
+        if (gun.thermal() && this.heat == gun.threshold && this.cooling == 0) this.cooling = gun.cooldown;
+        spin = burst = delay = phase = 0;
     }
 
     public int advance(boolean powered, int available) {
@@ -41,15 +41,20 @@ public final class CannonCycle {
             return 0;
         }
         if (delay > 0) return 0;
-        int limit = gun.rapid() ? gun.threshold - heat : available;
+        int limit = gun.thermal() ? gun.threshold - heat : available;
         return Math.min(Math.min(limit, available), gun.volley);
     }
 
     public void fired(int n) {
         if (n <= 0) return;
+        // Three shots per second on a 20 Hz server, without truncating fractional intervals.
         delay = gun.interval;
+        if (gun == AircraftCannonProfile.SINGLE_40 && ++phase == 3) {
+            phase = 0;
+            delay--;
+        }
         burst = Math.min(20, burst + n);
-        if (gun.rapid()) {
+        if (gun.thermal()) {
             heat += n;
             if (heat >= gun.threshold) {
                 cooling = gun.cooldown;
