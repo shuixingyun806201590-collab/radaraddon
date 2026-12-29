@@ -4,6 +4,8 @@
 
 ## 活跃任务
 
+- **rivers · [湿地、远景交界与 3D 云雨](docs/ai/tasks/2026-12-29-wet-mesh.md)**　integrate-wet-mesh-1229@cf3d25992d90 已登记，含 guard-50 的 de57f0134。9 源联编、离屏与纹理生命周期检查通过。玩家在线，实机对照及安装交 guard-50。
+
 - **guard-50 · [后勤登陆与对地升级](docs/ai/tasks/2026-12-29-shore.md)**　海猴 03:40:40 已覆盖 integrate-flow-1228@fcecd3c30a23 / DC34950D，含 673ba731a77e、e5aa95ae22a4、桥头堡与道路缓冲复用。前后 228/228，旧 B92C2FB4 已备。40 人交火、道路和九项专项见任务卡，桥头堡只做离线校验。专服另需同包。
 
 - **rivers · [光影深度](docs/ai/tasks/2026-12-28-pack-depth.md) 与 [体积暴雨](docs/ai/tasks/2026-12-29-rain-depth.md)**　海猴 integrate-atmos-depth-1228@e5aa95ae22a4 五组 160 张通过本轮重点核验，已入 fcecd3c30a23。内置高空冷块直边、海面零星黑点、急速入雨细亮缝待跟进。

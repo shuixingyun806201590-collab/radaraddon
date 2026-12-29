@@ -23,9 +23,11 @@ def main():
     source = (CLIENT / "DhGroundComposite.java").read_text("utf8")
     bind = source.split("private static void prime(", 1)[1].split("int dhCompare", 1)[0]
     # A cached _bindTexture hit does not repair a raw sampler binding changed by the pack.
-    assert "if (pack) org.lwjgl.opengl.GL13.glActiveTexture(org.lwjgl.opengl.GL13.GL_TEXTURE0)" in bind
+    # The built-in cloud path also changes raw GL bindings. Both paths need this repair.
+    statements = [line.strip() for line in bind.splitlines()]
+    assert "org.lwjgl.opengl.GL13.glActiveTexture(org.lwjgl.opengl.GL13.GL_TEXTURE0);" in statements
     for raw in ("mcDepth", "dhDepth > 0 ? dhDepth : mcDepth"):
-        assert f"if (pack) GL11.glBindTexture(GL11.GL_TEXTURE_2D, {raw})" in bind
+        assert f"GL11.glBindTexture(GL11.GL_TEXTURE_2D, {raw});" in statements
     cover = (MAIN / "resources/assets/radaraddon/shaders/include/far_cover.glsl").read_text("utf8")
     vs = re.search(r'PRIME_VSH = "(.+)";', source)[1].replace(r'\n', '\n')
     prime = ctx.program(vertex_shader=vs, fragment_shader="#version 150\n" + cover + "\n" + block(source, "PRIME_MAIN"))
