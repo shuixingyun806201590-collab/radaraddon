@@ -4,6 +4,7 @@
 
 ## 机载雷达、光电与飞行控制
 
+- [航炮日夜整帧验收、映射与独立音频采集](lessons/2026-12-30-cannon-vfx.md)
 - [补充包启动时找不到挂架微调方法，登录数据与半像素兼容](lessons/2026-12-30-cannon-shift-compat.md)
 - [航炮缺列推进、跨区命中与末刻引信](lessons/2026-12-30-cannon-flight.md)
 - [航炮弹链方向、弧形滑槽入仓与跨格右键](lessons/2026-12-30-cannon-feed.md)

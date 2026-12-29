@@ -1,0 +1,3 @@
+21 EW_PRIVATE PASS id=ewextra version=2.14.0 sha256=93914f95ec7c405f7e1319552904f862d02d1fb7816732c7c8b729982b85bc66
+2076 [05:19:32] [Worker-ResourceReload-22/INFO] [mixin/]: Mixing RackVisualShiftMixin from decoshift.mixins.json into com.yourname.radaraddon.aam.RackVisualShift
+4259 [05:20:01] [Server thread/INFO] [minecraft/MinecraftServer]: Tester joined the game

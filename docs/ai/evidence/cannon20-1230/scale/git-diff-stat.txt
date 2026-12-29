@@ -1,0 +1,160 @@
+.../yourname/radaraddon/audio/BattleAcoustics.java |  244 +++
+ .../radaraddon/audio/IndependentAudioOutput.java   |   12 +-
+ .../radaraddon/audio/RadarAudioClient.java         |   31 +-
+ .../yourname/radaraddon/audio/RadarPcmMixer.java   |  214 +-
+ .../radaraddon/audio/RadarSoundCatalog.java        |   46 +-
+ .../cannon/AircraftCannonBlockEntity.java          |    5 +-
+ .../yourname/radaraddon/cannon/CannonFxPacket.java |   12 +-
+ .../yourname/radaraddon/cannon/CannonImpact.java   |    7 +-
+ .../yourname/radaraddon/cannon/CannonImpactFx.java |  159 +-
+ .../radaraddon/cannon/CannonSoundRules.java        |    7 +-
+ .../yourname/radaraddon/cannon/CannonVisuals.java  |   86 +
+ .../cannon/client/CannonAudioClient.java           |   44 +-
+ .../radaraddon/cannon/client/CannonEffects.java    |  356 +++-
+ .../radaraddon/cannon/client/CannonFxDraw.java     |  179 +-
+ .../cannon/client/CannonSmokeTrails.java           |   81 +
+ .../radaraddon/cannon/client/CannonSurfaceFx.java  |  228 +++
+ .../radaraddon/cannon/client/CannonTraces.java     |  318 ++-
+ .../radaraddon/cannon/seat/SeatCannonNetwork.java  |    2 +-
+ .../radaraddon/client/BombWhistleOutput.java       |    2 +
+ .../radaraddon/client/FlightSoundPlayback.java     |    2 +
+ .../yourname/radaraddon/client/HitSfxClient.java   |    7 +-
+ .../radaraddon/client/RackFlightSound.java         |    8 +
+ src/main/resources/assets/radaraddon/sounds.json   |   35 +-
+ .../radaraddon/sounds/chain/airburst_debris_01.ogg |  Bin 0 -> 16983 bytes
+ .../radaraddon/sounds/chain/airburst_debris_02.ogg |  Bin 0 -> 16997 bytes
+ .../radaraddon/sounds/chain/airburst_debris_03.ogg |  Bin 0 -> 17387 bytes
+ .../radaraddon/sounds/chain/airburst_debris_04.ogg |  Bin 0 -> 17030 bytes
+ .../radaraddon/sounds/chain/airburst_far_01.ogg    |  Bin 0 -> 15811 bytes
+ .../radaraddon/sounds/chain/airburst_far_02.ogg    |  Bin 0 -> 15221 bytes
+ .../radaraddon/sounds/chain/airburst_far_03.ogg    |  Bin 0 -> 15395 bytes
+ .../radaraddon/sounds/chain/airburst_far_04.ogg    |  Bin 0 -> 15189 bytes
+ .../radaraddon/sounds/chain/airburst_mid_01.ogg    |  Bin 0 -> 17897 bytes
+ .../radaraddon/sounds/chain/airburst_mid_02.ogg    |  Bin 0 -> 19461 bytes
+ .../radaraddon/sounds/chain/airburst_mid_03.ogg    |  Bin 0 -> 20152 bytes
+ .../radaraddon/sounds/chain/airburst_mid_04.ogg    |  Bin 0 -> 19512 bytes
+ .../radaraddon/sounds/chain/airburst_near_01.ogg   |  Bin 0 -> 29281 bytes
+ .../radaraddon/sounds/chain/airburst_near_02.ogg   |  Bin 0 -> 25405 bytes
+ .../radaraddon/sounds/chain/airburst_near_03.ogg   |  Bin 0 -> 28470 bytes
+ .../radaraddon/sounds/chain/airburst_near_04.ogg   |  Bin 0 -> 28741 bytes
+ .../assets/radaraddon/sounds/chain/airframe_01.ogg |  Bin 0 -> 77656 bytes
+ .../assets/radaraddon/sounds/chain/airframe_02.ogg |  Bin 0 -> 77278 bytes
+ .../assets/radaraddon/sounds/chain/airframe_03.ogg |  Bin 0 -> 77254 bytes
+ .../assets/radaraddon/sounds/chain/boom_far_01.ogg |  Bin 0 -> 25309 bytes
+ .../assets/radaraddon/sounds/chain/boom_far_02.ogg |  Bin 0 -> 25321 bytes
+ .../assets/radaraddon/sounds/chain/boom_far_03.ogg |  Bin 0 -> 25273 bytes
+ .../assets/radaraddon/sounds/chain/boom_far_04.ogg |  Bin 0 -> 32341 bytes
+ .../assets/radaraddon/sounds/chain/boom_mid_01.ogg |  Bin 0 -> 34952 bytes
+ .../assets/radaraddon/sounds/chain/boom_mid_02.ogg |  Bin 0 -> 36007 bytes
+ .../assets/radaraddon/sounds/chain/boom_mid_03.ogg |  Bin 0 -> 36567 bytes
+ .../assets/radaraddon/sounds/chain/boom_mid_04.ogg |  Bin 0 -> 33716 bytes
+ .../assets/radaraddon/sounds/chain/boom_mid_05.ogg |  Bin 0 -> 34670 bytes
+ .../radaraddon/sounds/chain/boom_near_01.ogg       |  Bin 0 -> 19701 bytes
+ .../radaraddon/sounds/chain/boom_near_02.ogg       |  Bin 0 -> 15770 bytes
+ .../radaraddon/sounds/chain/boom_near_03.ogg       |  Bin 0 -> 15450 bytes
+ .../radaraddon/sounds/chain/boom_near_04.ogg       |  Bin 0 -> 17381 bytes
+ .../radaraddon/sounds/chain/boom_near_05.ogg       |  Bin 0 -> 35941 bytes
+ .../assets/radaraddon/sounds/chain/cockpit_01.ogg  |  Bin 0 -> 70425 bytes
+ .../radaraddon/sounds/chain/combat_far_01.ogg      |  Bin 0 -> 17669 bytes
+ .../radaraddon/sounds/chain/combat_far_02.ogg      |  Bin 0 -> 17482 bytes
+ .../radaraddon/sounds/chain/combat_far_03.ogg      |  Bin 0 -> 18110 bytes
+ .../radaraddon/sounds/chain/combat_far_04.ogg      |  Bin 0 -> 19602 bytes
+ .../radaraddon/sounds/chain/combat_heavy_01.ogg    |  Bin 0 -> 13625 bytes
+ .../radaraddon/sounds/chain/combat_heavy_02.ogg    |  Bin 0 -> 12194 bytes
+ .../radaraddon/sounds/chain/combat_heavy_03.ogg    |  Bin 0 -> 14093 bytes
+ .../radaraddon/sounds/chain/combat_heavy_04.ogg    |  Bin 0 -> 17523 bytes
+ .../radaraddon/sounds/chain/combat_small_01.ogg    |  Bin 0 -> 22642 bytes
+ .../radaraddon/sounds/chain/combat_small_02.ogg    |  Bin 0 -> 22582 bytes
+ .../radaraddon/sounds/chain/combat_small_03.ogg    |  Bin 0 -> 22802 bytes
+ .../radaraddon/sounds/chain/combat_small_04.ogg    |  Bin 0 -> 22478 bytes
+ .../radaraddon/sounds/chain/combat_small_05.ogg    |  Bin 0 -> 21872 bytes
+ .../assets/radaraddon/sounds/chain/crack_01.ogg    |  Bin 0 -> 6486 bytes
+ .../assets/radaraddon/sounds/chain/crack_02.ogg    |  Bin 0 -> 6545 bytes
+ .../assets/radaraddon/sounds/chain/crack_03.ogg    |  Bin 0 -> 6354 bytes
+ .../assets/radaraddon/sounds/chain/crack_04.ogg    |  Bin 0 -> 6627 bytes
+ .../assets/radaraddon/sounds/chain/crack_05.ogg    |  Bin 0 -> 6612 bytes
+ .../assets/radaraddon/sounds/chain/crack_06.ogg    |  Bin 0 -> 6652 bytes
+ .../assets/radaraddon/sounds/chain/crack_07.ogg    |  Bin 0 -> 6737 bytes
+ .../radaraddon/sounds/chain/debris_air_01.ogg      |  Bin 0 -> 33430 bytes
+ .../radaraddon/sounds/chain/debris_air_02.ogg      |  Bin 0 -> 31636 bytes
+ .../radaraddon/sounds/chain/debris_air_03.ogg      |  Bin 0 -> 33013 bytes
+ .../radaraddon/sounds/chain/debris_air_04.ogg      |  Bin 0 -> 34050 bytes
+ .../radaraddon/sounds/chain/debris_earth_01.ogg    |  Bin 0 -> 17772 bytes
+ .../radaraddon/sounds/chain/debris_earth_02.ogg    |  Bin 0 -> 25730 bytes
+ .../radaraddon/sounds/chain/debris_earth_03.ogg    |  Bin 0 -> 26304 bytes
+ .../radaraddon/sounds/chain/debris_earth_04.ogg    |  Bin 0 -> 26200 bytes
+ .../radaraddon/sounds/chain/debris_metal_01.ogg    |  Bin 0 -> 25855 bytes
+ .../radaraddon/sounds/chain/debris_metal_02.ogg    |  Bin 0 -> 25556 bytes
+ .../radaraddon/sounds/chain/debris_metal_03.ogg    |  Bin 0 -> 25165 bytes
+ .../radaraddon/sounds/chain/debris_metal_04.ogg    |  Bin 0 -> 25368 bytes
+ .../radaraddon/sounds/chain/debris_stone_01.ogg    |  Bin 0 -> 31004 bytes
+ .../radaraddon/sounds/chain/debris_stone_02.ogg    |  Bin 0 -> 31756 bytes
+ .../radaraddon/sounds/chain/debris_stone_03.ogg    |  Bin 0 -> 33948 bytes
+ .../radaraddon/sounds/chain/debris_stone_04.ogg    |  Bin 0 -> 31451 bytes
+ .../radaraddon/sounds/chain/incoming_bomb_01.ogg   |  Bin 0 -> 26586 bytes
+ .../radaraddon/sounds/chain/incoming_bomb_02.ogg   |  Bin 0 -> 26449 bytes
+ .../radaraddon/sounds/chain/incoming_bomb_03.ogg   |  Bin 0 -> 26435 bytes
+ .../radaraddon/sounds/chain/incoming_bomb_04.ogg   |  Bin 0 -> 27174 bytes
+ .../assets/radaraddon/sounds/chain/jet_pass_01.ogg |  Bin 0 -> 23384 bytes
+ .../assets/radaraddon/sounds/chain/jet_pass_02.ogg |  Bin 0 -> 32875 bytes
+ .../assets/radaraddon/sounds/chain/jet_pass_03.ogg |  Bin 0 -> 38984 bytes
+ .../assets/radaraddon/sounds/chain/jet_pass_04.ogg |  Bin 0 -> 23733 bytes
+ .../assets/radaraddon/sounds/chain/jet_pass_05.ogg |  Bin 0 -> 24477 bytes
+ .../radaraddon/sounds/chain/mechanism_01.ogg       |  Bin 0 -> 6958 bytes
+ .../radaraddon/sounds/chain/mechanism_02.ogg       |  Bin 0 -> 6436 bytes
+ .../radaraddon/sounds/chain/mechanism_03.ogg       |  Bin 0 -> 5603 bytes
+ .../radaraddon/sounds/chain/mechanism_04.ogg       |  Bin 0 -> 9602 bytes
+ .../radaraddon/sounds/chain/mechanism_05.ogg       |  Bin 0 -> 10568 bytes
+ .../radaraddon/sounds/chain/missile_launch_01.ogg  |  Bin 0 -> 21254 bytes
+ .../radaraddon/sounds/chain/missile_launch_02.ogg  |  Bin 0 -> 20969 bytes
+ .../radaraddon/sounds/chain/missile_pass_01.ogg    |  Bin 0 -> 37303 bytes
+ .../radaraddon/sounds/chain/missile_pass_02.ogg    |  Bin 0 -> 42994 bytes
+ .../radaraddon/sounds/chain/missile_pass_03.ogg    |  Bin 0 -> 39100 bytes
+ .../radaraddon/sounds/chain/missile_pass_04.ogg    |  Bin 0 -> 42116 bytes
+ .../radaraddon/sounds/chain/pass_shell_01.ogg      |  Bin 0 -> 10269 bytes
+ .../radaraddon/sounds/chain/pass_shell_02.ogg      |  Bin 0 -> 10356 bytes
+ .../radaraddon/sounds/chain/pass_shell_03.ogg      |  Bin 0 -> 10107 bytes
+ .../radaraddon/sounds/chain/pass_shell_04.ogg      |  Bin 0 -> 9975 bytes
+ .../radaraddon/sounds/chain/pass_shell_05.ogg      |  Bin 0 -> 9682 bytes
+ .../radaraddon/sounds/chain/prop_pass_01.ogg       |  Bin 0 -> 33247 bytes
+ .../radaraddon/sounds/chain/prop_pass_02.ogg       |  Bin 0 -> 32486 bytes
+ .../radaraddon/sounds/chain/prop_pass_03.ogg       |  Bin 0 -> 35140 bytes
+ .../radaraddon/sounds/chain/prop_pass_04.ogg       |  Bin 0 -> 32588 bytes
+ .../assets/radaraddon/sounds/chain/shock_01.ogg    |  Bin 0 -> 6490 bytes
+ .../assets/radaraddon/sounds/chain/shock_02.ogg    |  Bin 0 -> 7290 bytes
+ .../assets/radaraddon/sounds/chain/shock_03.ogg    |  Bin 0 -> 9961 bytes
+ .../assets/radaraddon/sounds/chain/shock_04.ogg    |  Bin 0 -> 9579 bytes
+ .../radaraddon/sounds/chain/tail_forest_01.ogg     |  Bin 0 -> 37996 bytes
+ .../radaraddon/sounds/chain/tail_forest_02.ogg     |  Bin 0 -> 32745 bytes
+ .../radaraddon/sounds/chain/tail_indoor_01.ogg     |  Bin 0 -> 35014 bytes
+ .../radaraddon/sounds/chain/tail_indoor_02.ogg     |  Bin 0 -> 37593 bytes
+ .../radaraddon/sounds/chain/tail_indoor_03.ogg     |  Bin 0 -> 11480 bytes
+ .../radaraddon/sounds/chain/tail_indoor_04.ogg     |  Bin 0 -> 15779 bytes
+ .../radaraddon/sounds/chain/tail_open_01.ogg       |  Bin 0 -> 30803 bytes
+ .../radaraddon/sounds/chain/tail_open_02.ogg       |  Bin 0 -> 37277 bytes
+ .../radaraddon/sounds/chain/tail_urban_01.ogg      |  Bin 0 -> 26107 bytes
+ .../radaraddon/sounds/chain/tail_urban_02.ogg      |  Bin 0 -> 28028 bytes
+ .../radaraddon/sounds/chain/tail_urban_03.ogg      |  Bin 0 -> 24160 bytes
+ .../radaraddon/sounds/chain/tail_urban_04.ogg      |  Bin 0 -> 23104 bytes
+ .../radaraddon/sounds/chain/thunder_far_01.ogg     |  Bin 0 -> 34012 bytes
+ .../radaraddon/sounds/chain/thunder_far_02.ogg     |  Bin 0 -> 38616 bytes
+ .../radaraddon/sounds/chain/thunder_far_03.ogg     |  Bin 0 -> 48148 bytes
+ .../radaraddon/sounds/chain/thunder_far_04.ogg     |  Bin 0 -> 36000 bytes
+ .../assets/radaraddon/sounds/chain/whiz_01.ogg     |  Bin 0 -> 6172 bytes
+ .../assets/radaraddon/sounds/chain/whiz_02.ogg     |  Bin 0 -> 6241 bytes
+ .../assets/radaraddon/sounds/chain/whiz_03.ogg     |  Bin 0 -> 6160 bytes
+ .../assets/radaraddon/sounds/chain/whiz_04.ogg     |  Bin 0 -> 5859 bytes
+ .../assets/radaraddon/sounds/chain/whiz_05.ogg     |  Bin 0 -> 6747 bytes
+ .../assets/radaraddon/sounds/chain/whiz_06.ogg     |  Bin 0 -> 8421 bytes
+ .../assets/radaraddon/sounds/chain/whiz_07.ogg     |  Bin 0 -> 8687 bytes
+ .../radaraddon/sounds/chain/wind_buffet_01.ogg     |  Bin 0 -> 72193 bytes
+ .../radaraddon/sounds/chain/wind_high_01.ogg       |  Bin 0 -> 63521 bytes
+ .../radaraddon/sounds/chain/wind_high_02.ogg       |  Bin 0 -> 26904 bytes
+ .../yourname/radaraddon/audio/BattleMixerTest.java |  250 +++
+ tools/ai/cannon20/Cannon20Probe.java               |    2 +-
+ tools/ai/cannon20/CannonPcmProbe.java              |  554 ++++++
+ tools/ai/cannon20/CannonScaleProbe.java            |  484 +++++
+ .../cannon20/tests/AutocannonVfxProfileTest.java   |  207 ++
+ tools/ai/cannon20/tests/run.py                     |    1 +
+ tools/audio/audio_chain_manifest.json              | 2075 ++++++++++++++++++++
+ 159 files changed, 5307 insertions(+), 351 deletions(-)

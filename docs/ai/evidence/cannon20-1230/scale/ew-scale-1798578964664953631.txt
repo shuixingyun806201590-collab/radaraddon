@@ -1,0 +1,45 @@
+21 EW_PRIVATE PASS id=ewextra version=2.14.0 sha256=93914f95ec7c405f7e1319552904f862d02d1fb7816732c7c8b729982b85bc66
+2082 [05:16:29] [Worker-ResourceReload-15/INFO] [mixin/]: Mixing RackVisualShiftMixin from decoshift.mixins.json into com.yourname.radaraddon.aam.RackVisualShift
+4231 [05:17:02] [Server thread/INFO] [minecraft/MinecraftServer]: Tester joined the game
+4420 CSCALE_BEGIN rows=12.7,30x7,75 client=3ee06ad643ab4314b90300798559b1c6
+4424 CSCALE_CAMERA scale-day-FLASH time=6000 eye=(5899.1, 233.3, 5748.9) yaw=76.729355 pitch=24.659958 fov=53.0
+4452 CSCALE_WRITE scale-day-base source=live
+4454 CSCALE_LAUNCH PASS scale-day-FLASH tick=209485 rounds=5
+4474 CSCALE_BURST PASS ticks=14 rounds=42
+4475 CSCALE_IMPACT PASS scale-day-FLASH at=(5888.515012078701, 224.5847155471155, 5715.0)
+4513 CSCALE_REPLAY scale-day-FLASH reason=missed-frame
+4515 CSCALE_WRITE scale-day-flash source=client-replay t=0 partial=0.44 rows=185781,2400283,7556810
+4516 CSCALE_WRITE scale-day-smoke source=live t=12 partial=0.5 rows=0,935730,2306108
+4517 CSCALE_CAMERA scale-day-TRACE time=6000 eye=(5908.5, 228.5, 5742.2) yaw=90.0 pitch=0.0 fov=46.0
+4527 CSCALE_LAUNCH PASS scale-day-TRACE tick=209745 rounds=5
+4528 CSCALE_IMPACT PASS scale-day-TRACE at=(5888.482329934008, 224.56107916910003, 5715.0)
+4544 CSCALE_WRITE scale-day-trace source=live t=2 partial=0.23 rows=13666,181978,565233
+4545 CSCALE_CAMERA scale-day-HEI time=6000 eye=(5892.2, 226.64999999999998, 5730.099999999999) yaw=144.56668 pitch=14.915757 fov=47.0
+4549 CSCALE_LAUNCH PASS scale-day-HEI tick=209903 rounds=1
+4551 CSCALE_IMPACT PASS scale-day-HEI at=(5888.4623213217665, 224.4902395576963, 5724.0)
+4562 CSCALE_WRITE scale-day-hei source=live t=1 partial=0.34 rows=0,0,10034288
+4563 CSCALE_CAMERA scale-day-APDS time=6000 eye=(5892.2, 226.64999999999998, 5730.099999999999) yaw=144.56668 pitch=14.915757 fov=47.0
+4571 CSCALE_LAUNCH PASS scale-day-APDS tick=210062 rounds=1
+4572 CSCALE_IMPACT PASS scale-day-APDS at=(5888.455988883449, 224.44275432564183, 5724.0)
+4581 CSCALE_WRITE scale-day-apds source=live t=2 partial=0.34 rows=0,0,2901201
+4582 CSCALE_CAMERA scale-night-FLASH time=13700 eye=(5899.1, 233.3, 5748.9) yaw=76.729355 pitch=24.659958 fov=53.0
+4599 CSCALE_WRITE scale-night-base source=live
+4602 CSCALE_LAUNCH PASS scale-night-FLASH tick=210221 rounds=5
+4611 CSCALE_BURST PASS ticks=14 rounds=42
+4612 CSCALE_IMPACT PASS scale-night-FLASH at=(5888.430429526633, 224.43125953228528, 5715.0)
+4622 CSCALE_WRITE scale-night-flash source=live t=1 partial=0.44 rows=45947,847529,2202487
+4624 CSCALE_WRITE scale-night-smoke source=live t=12 partial=0.5 rows=0,429243,1257011
+4625 CSCALE_CAMERA scale-night-TRACE time=13700 eye=(5908.5, 228.5, 5742.2) yaw=90.0 pitch=0.0 fov=46.0
+4649 CSCALE_LAUNCH PASS scale-night-TRACE tick=210360 rounds=5
+4650 CSCALE_IMPACT PASS scale-night-TRACE at=(5888.539299186574, 224.52700647204293, 5715.0)
+4679 CSCALE_REPLAY scale-night-TRACE reason=missed-frame
+4689 CSCALE_WRITE scale-night-trace source=client-replay t=2 partial=0.23 rows=22387,200798,584362
+4690 CSCALE_CAMERA scale-night-HEI time=13700 eye=(5892.2, 226.64999999999998, 5730.099999999999) yaw=144.56668 pitch=14.915757 fov=47.0
+4694 CSCALE_LAUNCH PASS scale-night-HEI tick=210685 rounds=1
+4695 CSCALE_IMPACT PASS scale-night-HEI at=(5888.497513924999, 224.49767773508563, 5724.0)
+4706 CSCALE_WRITE scale-night-hei source=live t=1 partial=0.34 rows=0,0,13104443
+4707 CSCALE_CAMERA scale-night-APDS time=13700 eye=(5892.2, 226.64999999999998, 5730.099999999999) yaw=144.56668 pitch=14.915757 fov=47.0
+4713 CSCALE_LAUNCH PASS scale-night-APDS tick=210855 rounds=1
+4714 CSCALE_IMPACT PASS scale-night-APDS at=(5888.449486026686, 224.43756984381417, 5724.0)
+4724 CSCALE_WRITE scale-night-apds source=live t=2 partial=0.34 rows=0,0,3171078
+4725 CSCALE_DONE PASS pictures=12 replays=2

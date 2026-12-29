@@ -1,0 +1,24 @@
+21 EW_PRIVATE PASS id=ewextra version=2.14.0 sha256=93914f95ec7c405f7e1319552904f862d02d1fb7816732c7c8b729982b85bc66
+2082 [05:13:25] [Worker-ResourceReload-19/INFO] [mixin/]: Mixing RackVisualShiftMixin from decoshift.mixins.json into com.yourname.radaraddon.aam.RackVisualShift
+4238 [05:13:53] [Server thread/INFO] [minecraft/MinecraftServer]: Tester joined the game
+4435 CPCM_BEGIN private=082dee5a383c4ac6b713f421dd4229f9 output=/mnt/d/CodexBuilds/cannon1230/build/ew-check/ew-pcm-1798578781007626242/pcm timebase=20fps capture=10fps sample_rate=44100
+4443 CPCM_HULL id=6 origin=BlockPos{x=5888, y=212, z=5750}
+4471 CPCM_MOUNT seat=BlockPos{x=-28669952, y=213, z=12290054} mount=BlockPos{x=-28669950, y=213, z=12290051} ship=6
+4473 CPCM_SEAT PASS passenger=com.yourname.radaraddon.bread.entity.Seat2Entity hull=6
+4474 CPCM_SCENE cockpit tick=0 ship=6 eye=(5888.5, 214.5949998866768, 5750.5)
+4475 CPCM_RESOLUTION 768x432
+4496 CPCM_CUT cockpit tick=80 frames=40 pcm=176640 peak=12213
+4497 CPCM_GROUND scene=external eye=(5895.9, 215.7, 5748.825)
+4502 CPCM_SCENE external tick=80 ship=6 eye=(5895.9, 215.7, 5748.825)
+4521 CPCM_CUT external tick=160 frames=80 pcm=353024 peak=14474
+4522 CPCM_GROUND scene=airburst eye=(5903.5, 207.3, 5754.5)
+4523 CPCM_SCENE airburst tick=160 ship=6 eye=(5903.5, 207.3, 5754.5)
+4553 CPCM_CUT airburst tick=280 frames=140 pcm=617472 peak=7420
+4554 CPCM_GROUND scene=flyby eye=(5903.5, 207.3, 5754.5)
+4558 CPCM_SCENE flyby tick=280 ship=6 eye=(5903.5, 207.3, 5754.5)
+4574 CPCM_CUT flyby tick=360 frames=180 pcm=793856 peak=21192
+4575 CPCM_AUDIO cockpit peak=12213 from=0
+4576 CPCM_AUDIO external peak=14474 from=176400
+4577 CPCM_AUDIO airburst peak=7420 from=352800
+4578 CPCM_AUDIO flyby peak=21192 from=617400
+4579 CPCM_DONE PASS frames=180 samples=793800 fps=10 rate=44100 channels=2 format=s16le production=packet-replay sink=memory

@@ -1,0 +1,72 @@
+CANNON_RESOURCES PASS guns=9 supplies=5 recipes=14 loot=9 orientations=54 obj=19 inlets=9 skins=7 locales=2 keys=58 events=13 clips=28
+HE-I shared case PASS   30mm 28.0 > 20mm 14.0
+AP-I shared case PASS   30mm 35.0 > 20mm 17.5
+APDS shared case PASS   30mm 43.4 > 20mm 21.7
+APHE shared case PASS   30mm 37.8 > 20mm 18.9
+aircraft_cannon_40mm HE-I PASS direct=46.00 penetration=0.80 armored=36.80
+aircraft_cannon_40mm AP-I PASS direct=57.50 penetration=1.80 armored=103.50
+aircraft_cannon_40mm APDS PASS direct=71.30 penetration=2.60 armored=185.38
+aircraft_cannon_40mm APHE PASS direct=62.10 penetration=2.00 armored=124.20
+aircraft_cannon_40mm cadence PASS 180 rounds / 1200 ticks, intervals [7, 7, 6]
+aircraft_cannon_57mm HE-I PASS direct=68.00 penetration=0.80 armored=54.40
+aircraft_cannon_57mm AP-I PASS direct=85.00 penetration=1.80 armored=153.00
+aircraft_cannon_57mm APDS PASS direct=105.40 penetration=2.60 armored=274.04
+aircraft_cannon_57mm APHE PASS direct=91.80 penetration=2.00 armored=183.60
+aircraft_cannon_57mm cadence PASS 120 rounds / 1200 ticks, intervals [10]
+aircraft_cannon_75mm HE-I PASS direct=96.00 penetration=0.80 armored=76.80
+aircraft_cannon_75mm AP-I PASS direct=120.00 penetration=1.80 armored=216.00
+aircraft_cannon_75mm APDS PASS direct=148.80 penetration=2.60 armored=386.88
+aircraft_cannon_75mm APHE PASS direct=129.60 penetration=2.00 armored=259.20
+aircraft_cannon_75mm cadence PASS 45 rounds / 1200 ticks, intervals [27, 27, 26]
+Rotary 20mm PASS 500 rounds, 2400 RPM
+Convergence PASS   left/right +/-0.57294 deg, center 0, 100m > 800m
+CannonAmmoTest PASS  16582 checks, nine profiles, four shared payloads plus VT at 40mm and above
+VT safety PASS >=2 ticks AND >=12 blocks, threshold interpolation, operator and same ship excluded
+VT refusal PASS aircraft_cannon_20mm consumed=0 orderedBelt=unchanged
+VT refusal PASS aircraft_cannon_30mm consumed=0 orderedBelt=unchanged
+VT refusal PASS aircraft_cannon_rotary_20mm consumed=0 orderedBelt=unchanged
+VT refusal PASS heavy_rotary_cannon_30mm consumed=0 orderedBelt=unchanged
+VT refusal PASS twin_autocannon_30mm consumed=0 orderedBelt=unchanged
+VT sweep PASS aircraft_cannon_40mm radius=3.5 full=3.2 outer=4.8 tangent, first entry, clipped contact, mixed belt
+VT sweep PASS aircraft_cannon_57mm radius=4.5 full=4.0 outer=6.0 tangent, first entry, clipped contact, mixed belt
+VT sweep PASS aircraft_cannon_75mm radius=5.5 full=4.6 outer=7.0 tangent, first entry, clipped contact, mixed belt
+VT refusal PASS aircraft_hmg_127mm consumed=0 orderedBelt=unchanged
+CannonVtTest PASS checks=86
+MOUNT_SHIFT PASS checks=5852 legacy=4913 sides=2 NBT=177 range=+/-44px
+FlightPhotoMotion PASS <1500ms front/return=false, >=1500ms pod=true once, GUI interrupted=false
+Trigger PASS 3/3 simultaneous, empty wing 0, heavy pair 9+4, release 0, rotary 5/6
+Safety PASS short T, long T, pod exit, GUI, dismount, disconnect, heartbeat timeout
+SeatCannonTest 325 checks + FlightPhotoMotion PASS
+CANNON_RADAR PASS profiles=9 groups=2->2 guns=513 pages=3
+CannonEntityTest PASS payloads=39 trace roundtrip, muzzle, per-tick trajectory, maxAge=40/60, removal, cabin, distance crossfades
+CannonBallisticsTest PASS 39 re-entry payloads, x=32.02, 1/64-block plate, damage by ammo
+CannonBallisticsTest PASS final-tick APHE at age 40/60, fuse retained one tick, no extra sweep
+CannonBallisticsTest unloaded 12x3600RPM launches/tick=36 steps/tick=1440 warm=384 samples=1024 hits=0 mean=0.0326ms p95=0.0461ms p99=0.0710ms
+CannonBallisticsTest simulated-AABB 12x3600RPM launches/tick=36 steps/tick=1440 warm=384 samples=1024 hits=36864 mean=0.0459ms p95=0.0592ms p99=0.0830ms
+CannonBallisticsTest PASS 6 mixed paths, re-entry, thin plates, lifetime, capacity, cleanup
+ThinBarrierTest PASS speeds=16 (7.2..11) directions=6 thickness=1/16 hits=5184 clear=576 waterlogged_doors=192 checks=101185
+CannonPlacementTest PASS guns=9 headings=4 clicked_faces=6 placements=216 checks=5257
+12mm volley=1 [4..16] near=0.300 halfway=0.150 outside=0.000 cabin=0.066 sight=0.020
+20mm volley=1 [6..24] near=0.450 halfway=0.225 outside=0.000 cabin=0.099 sight=0.029
+20mm volley=2 [6..24] near=0.650 halfway=0.325 outside=0.000 cabin=0.143 sight=0.042
+30mm volley=1 [8..36] near=0.900 halfway=0.450 outside=0.000 cabin=0.198 sight=0.059
+30mm volley=2 [8..36] near=1.150 halfway=0.575 outside=0.000 cabin=0.253 sight=0.075
+30mm volley=3 [8..36] near=1.400 halfway=0.700 outside=0.000 cabin=0.308 sight=0.091
+40mm volley=1 [12..52] near=2.400 halfway=1.200 outside=0.000 cabin=0.528 sight=0.156
+57mm volley=1 [16..68] near=3.500 halfway=1.750 outside=0.000 cabin=0.770 sight=0.228
+75mm volley=1 [20..88] near=5.000 halfway=2.500 outside=0.000 cabin=1.100 sight=0.325
+CannonShakeTest PASS 9 profiles, VT, range, delay, cabin, roll and 15360 rapid pulses.
+BeltMotion OK: 16599 checks, 9 profiles
+CannonImpactTest PASS APDS/API blast=NONE, steel penetrate/nonpen/ricochet, wood/earth/concrete/water, flyby_super, 81 routes; APHE contact -> delayed INTERNAL; VT AIR
+HMG_127 width=0.038 core=0.01596 length=2.0 flash=0.55 gas=3 shock=0.00 casing=0.55 trail=3
+SINGLE_20 width=0.062 core=0.02604 length=3.0 flash=0.95 gas=6 shock=0.35 casing=0.75 trail=14
+SINGLE_30 width=0.105 core=0.04410 length=4.6 flash=1.55 gas=10 shock=0.90 casing=1.00 trail=30
+SINGLE_40 width=0.145 core=0.06090 length=6.0 flash=2.10 gas=14 shock=1.45 casing=1.25 trail=44
+SINGLE_57 width=0.195 core=0.08190 length=7.6 flash=2.85 gas=18 shock=2.10 casing=1.55 trail=60
+SINGLE_75 width=0.260 core=0.10920 length=9.5 flash=3.60 gas=24 shock=2.90 casing=1.90 trail=80
+9 models, vertex checks at 24/149m PASS, ratios W=6.84 L=4.75 F=6.55 VT=1.81
+APDS/API explosionFlash=false explosionSfx=false
+CannonFxPacket HEAVY fired=2/3, VT fired=0, trailing bytes=0
+3600 RPM x 100 ticks, peak particles=233/384 trails=3600/8192 casings=87/160
+AutocannonVfxProfileTest PASS, pools drained
+CannonSightTest PASS short T mouse -> aim packet yaw=3.6124425 pitch=-1.8047534 400m point moves left/up, long T exits, 256 station kinds unchanged with/without guns, rockets=7 optical=17
