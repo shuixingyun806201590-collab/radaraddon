@@ -4,7 +4,7 @@
 
 ## 活跃任务
 
-- **cm31229 · [近距离格斗导弹三型](docs/ai/tasks/2026-12-29-close3.md)**　Codex，D:/CodexBuilds/cm31229，海猴 integrate-optics-20261228@e1206fa26b9d，含 2ea91fe05997 和 38dd797a5414。编号 88，主协议 390，251 包。23 组回归、封装通过，51f3397688c9 单实例 TK-017 九图通过。交 guard-50 统包，未覆盖。cm31229 续修图 2 前翼后掠和翼尖，限模型及生成器，待单实例复核。
+- **cm31229 · [近距离格斗导弹三型](docs/ai/tasks/2026-12-29-close3.md)**　Codex，D:/CodexBuilds/cm31229，海猴 integrate-optics-20261228@dc8f0f8f3eaa 含 e1206fa26b9d，88／主协议 390，251 包。初版 23 组通过，前翼后掠及薄尖已修，封装及单实例 TK-017 九图已复验。交 guard-50 统包，未覆盖。
 
 - **lmur1229 · [产品 305](docs/ai/tasks/2026-12-29-lmur.md)**　Codex 在 D:/CodexBuilds/lmur1229，integrate-optics-20261228。单挂/四联、红外/电视与头瞄已接入，按用户意见移除尾翼双突出件。TK-017 单世界 13 图通过，交统包，未部署。
 
