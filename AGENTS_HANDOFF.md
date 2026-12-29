@@ -3,6 +3,7 @@
 [合线清单](docs/ai/MERGE-QUEUE.md) · [部署记录](docs/ai/deploy-log.md) · [历史交接与未结验收项](docs/ai/archive/2026-12-27-handoff.md)
 
 ## 活跃任务
+- 12-29 海猴 · rivers · investigate-wet-footprint-1229 · 湿面连续覆盖、顶面法线与草地亮度。用户指定跳过 TK-017，退出后备份并安装独立测试包，待原景确认再合线。
 - 12-29 海猴 · guard-50 · integrate-flow-1228 · 短按 T 和长按吊舱隔离、光电空地弹末段，范围 client/eo、craft、flight、fleet 及纯逻辑校验。
 - 12-29 海猴 · guard-50 · integrate-flow-1228 · 光电挂架与离架、T 视角避障及局部热像、键位和旋翼悬停。f5d69c1aa87d 合入 f33a26cd92b9 已推登记，249/249，海猴安装 30061873，备份见部署记录。下一挂架改句号，预指改小键盘小数点。悬停仿真 27 组通过，双端同包实机待验。未见其他活跃合线会话。
 - 12-29 海猴 · guard-50 · integrate-flow-1228 · 工厂空战与光电配方、合入观瞄 ad132ede875f，保留雷达烧穿与导引头修正。17e05e2c090c 已装海猴 C27A4CEC，协议 390，双端同包；三组纯逻辑通过，联机待验。

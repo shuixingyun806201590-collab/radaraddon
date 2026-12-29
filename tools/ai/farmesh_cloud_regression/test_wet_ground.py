@@ -28,20 +28,24 @@ def run(name):
     prog=C.program(vertex_shader=shader("cumulus.vert"),fragment_shader=shader(name))
     vao=C.vertex_array(prog,[])
     for i,t in enumerate([scene,other,cloud,metadata,noise,noise,other,wet,cloud]):t.use(i)
-    def draw(amt=1,material=1,top=64,plane=64,x=0,day=1,block=False,sky=False,repair=False):
+    def draw(amt=1,material=1,top=64,plane=64,x=0,day=1,block=False,sky=False,repair=False,
+             radius=15.,rain=1.,wall=False):
         uniforms=dict(Scene=0,Distant=1,Terrain=6,DepthSources=(1,1),Planes=(n,f,n,f),TerrainPlanes=(n,f),
             CameraHeight=plane+2,InvClip=mat(IV@np.linalg.inv(P)),InvScale=(1/P[0,0],1/P[1,1]),Volume=2,
             SceneDepth=0,FarDepth=1,DhDepth=6,FarPlanes=(n,f),DhPlanes=(n,f),HasFar=1,HasDh=1,
             Noise=4,Shape=5,GroundShadowMap=8,Cloud=2,Metadata=3,WaterCoverage=7,RepairWaterOnly=int(repair),
             InverseView=mat(IV),InverseProjection=mat(np.linalg.inv(P)),Sun=(0,day,0),Camera=(0,plane+2,0),
-            WetGround=7,WetEye=(x,plane+2,.5,amt),Resolution=(W,H),Climate=(3,day,1,192),Layers=(0,0),
-            RainFog=(.4,.5,.6,1.),RainGrade=(48.,90.,1.,1.))
+            WetGround=7,WetRadius=radius,WetEye=(x,plane+2,.5,amt),Resolution=(W,H),Climate=(3,day,rain,192),Layers=(0,0),
+            RainFog=(.4,.5,.6,rain),RainGrade=(48.,90.,1.,1.))
         for k,val in uniforms.items():
             if k in prog:prog[k].value=val
         a=np.zeros((32,32,2),'f2');a[...,0]=top-128;a[...,1]=material;wet.write(a)
-        scene.write(np.full((H,W),1.0 if sky else depth(2),'f4'))
+        # The wall crosses the receiver's Y plane at column 224. A height
+        # check alone will incorrectly shade part of this vertical face.
+        z=2.*(224.5-W/2)/np.maximum(u+.5-W/2,1.) if wall else np.full((H,W),2.)
+        scene.write(np.asarray(np.ones_like(z) if sky else depth(z),'f4'))
         other.write(np.full((H,W),depth(1) if block else 1.,'f4'))
-        m=np.zeros((H,W,4),'f4');m[...,1]=64000 if sky else ((1 if block else 2)*ray);m[...,3]=2;metadata.write(m)
+        m=np.zeros((H,W,4),'f4');m[...,1]=64000 if sky else ((1 if block else z)*ray);m[...,3]=2;metadata.write(m)
         target.use();target.clear(.4,.4,.4,.25)
         C.enable(gl.BLEND)
         C.blend_func=(gl.SRC_ALPHA if pack else gl.ONE),gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE
@@ -56,6 +60,15 @@ def run(name):
     assert np.allclose(draw(sky=True,amt=0),draw(sky=True))
     if not pack:assert np.allclose(draw(repair=True),dry)
     road=draw();soil=draw(material=.37);night=draw(day=-1)
+    for rain in (.5,1.):
+        # Compare the same wall in the same rain, with its distant fog intact.
+        assert np.allclose(draw(wall=True,rain=rain),draw(wall=True,rain=rain,amt=0))
+        grass=draw(material=.37,amt=rain,rain=rain)
+        assert grass.min()>=.3999 and grass.mean()<.414, (grass.min(),grass.mean())
+        partial=draw(radius=4.,rain=rain)
+        assert np.allclose(partial[2*ray>=4.],dry[2*ray>=4.])
+        assert not np.allclose(partial,dry)
+        print(name,'rain',rain,'grass delta',float(grass.mean()-.4),'vertical wall & coverage OK')
     assert road.mean()<.39 and road.min()<.31 and road.max()>.44, (road.min(),road.max(),road.mean())
     assert road.max()>soil.max()>night.max()
     for top in (73.375,300.375,-59.125):
