@@ -67,7 +67,8 @@ final class ShellWorld {
     void tick(){
         long now=level.getGameTime();
         eyes.clear();
-        for(var p:level.players())eyes.put(p,VsPhysics.viewerPosition(p));
+        for(var p:level.players()) if (com.yourname.radaraddon.network.VesselChannel.connected(p))
+            eyes.put(p,VsPhysics.viewerPosition(p));
         viewers.keySet().removeIf(p->!eyes.containsKey(p));
         if(eyes.isEmpty()){
             if(!bodies.isEmpty())for(long id:List.copyOf(bodies.keySet()))drop(id);
@@ -75,9 +76,16 @@ final class ShellWorld {
         }
         if(now%10==0)CampaignFarShells.visit(level);
         if(now%2==0){
+            boolean legacyShips=false;
+            for (var player:eyes.keySet()) {
+                if (!com.yourname.radaraddon.network.VesselChannel.present(player.connection.connection)) {
+                    legacyShips=true;
+                    break;
+                }
+            }
             visits=0;linked.clear();
             for(var s:bodies.values())if(s.target!=null&&s.entity>=0)linked.add(s.entity);
-            for(var eye:eyes.values()){
+            if(legacyShips) for(var eye:eyes.values()){
                 var area=net.minecraft.world.phys.AABB.ofSize(eye,5200,5200,5200);
                 int count=Math.min(ids.length,VsPhysics.loadedShipsIn(level,area,ids,0));
                 for(int index=0;index<count;index++){
@@ -107,7 +115,10 @@ final class ShellWorld {
                 }
             }
             for(var e:entities.values())if(e.isAlive()&&!linked.contains(e.getId())&&
-                    (near(e.position(),2600)||VsPhysics.inShipyard(level,e.position())))dynamic(e,now);
+                    (near(e.position(),2600)||VsPhysics.inShipyard(level,e.position()))) {
+                boolean mounted=VsPhysics.inShipyard(level,e.getAnchorVec());
+                if (!mounted || legacyShips) dynamic(e,now,mounted);
+            }
             for(var i=bodies.values().iterator();i.hasNext();){
                 var s=i.next();
                 if(now-s.seen>(s.target!=null?30:3)){
@@ -117,12 +128,12 @@ final class ShellWorld {
         }
         for(var e:eyes.entrySet())viewers.computeIfAbsent(e.getKey(),ShellViewer::new).send(this,now,e.getValue());
     }
-    private void dynamic(AbstractContraptionEntity e,long now){
+    private void dynamic(AbstractContraptionEntity e,long now,boolean mounted){
         if(e.getContraption()==null||e.getContraption().getBlocks()==null)return;
         long key=Long.MIN_VALUE|(e.getId()&0xffffffffL);
         ShellBody s=body(key,"create",-1);
         if(s==null)return;
-        s.entity=e.getId();s.seen=now;
+        s.entity=e.getId();s.seen=now;s.shipMounted=mounted;
         if(!s.building && now>=s.lastProbe && visits<3 && WORK.getQueue().remainingCapacity()>0){
             visits++;
             var src=e.getContraption().getBlocks();

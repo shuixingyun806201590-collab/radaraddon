@@ -582,7 +582,7 @@ public final class ClientPacketHooks {
    }
 
    public static void shipLodOccupancy(com.yourname.radaraddon.network.ShipLodOccupancyPacket pkt) {
-      // Distant Horizons 船 LOD 集成已拆除；占位包忽略
+      com.yourname.radaraddon.dhground.client.VesselRenderer.legacy(pkt);
    }
 
    public static void enterLaserPod(EnterLaserPodPacket pkt) {
