@@ -126,7 +126,7 @@ public class HudRadarDashBatch {
  public static void vertical(GuiGraphics g,int x,int y0,int y1,int color){HmdSymbology.dashedLine(g,x,y0,x,y1,color);}
  public static void horizontal(GuiGraphics g,int x0,int x1,int y,int color){HmdSymbology.dashedLine(g,x0,y,x1,y,color);}
 }''',
- PKG+'fleet/FleetRackKinds.java': '''package com.yourname.radaraddon.fleet;public class FleetRackKinds {public static boolean isFleet(byte b){return b==100;}public static double maxRange(byte b){return 25000;}public static byte base(byte b){return b;}}''',
+ PKG+'fleet/FleetRackKinds.java': '''package com.yourname.radaraddon.fleet;public class FleetRackKinds {public static final byte MEDIUM_RADAR_A=83,MEDIUM_RADAR_D=87;public static boolean isFleet(byte b){return b==100;}public static double maxRange(byte b){return 25000;}public static byte base(byte b){return b;}}''',
  PKG+'vehicle/wheel/LandingGearClientIndex.java': '''package com.yourname.radaraddon.vehicle.wheel;public class LandingGearClientIndex {public static final int NONE=0,DOWN=1;}''',
  PKG+'vehicle/wheel/WheelBlockEntityBase.java': '''package com.yourname.radaraddon.vehicle.wheel;public class WheelBlockEntityBase {public static final int CAT_NONE=0,CAT_HOOKED=1,CAT_ALIGN=2;}''',
  PKG+'vehicle/arrest/TailhookBlockEntity.java': '''package com.yourname.radaraddon.vehicle.arrest;public class TailhookBlockEntity {public boolean lowered(){return false;}public boolean engaged(){return false;}}''',
@@ -194,7 +194,7 @@ def build_sources(root, work):
         stubs[HMD+'HmdSymbology.java'] = stubs[HMD+'HmdSymbology.java'][:-1] + body + '}'
     # Retain the actual travel budgets and selector without importing VLS entity wiring.
     ranges = (source/PKG/'combat/CombatRangeConfig.java').read_text(encoding='utf-8')
-    constants = re.findall(r'public static final (?:int|float|double) (?:SEARCH_MIN_EFFECTIVE|CLOSE_AAM(?:_\d+)?_FLY|MEDIUM_AAM_FLY|FAR_AAM_FLY|VLS_SAM_FLY)\s*=[^;]+;', ranges)
+    constants = re.findall(r'public static final (?:int|float|double) (?:SEARCH_MIN_EFFECTIVE|CLOSE_AAM(?:_\d+)?_FLY|MEDIUM_AAM_FLY|MEDIUM_RADAR_[AD]_FLY|FAR_AAM_FLY|VLS_SAM_FLY)\s*=[^;]+;', ranges)
     stubs[PKG+'combat/CombatRangeConfig.java'] = ('package com.yourname.radaraddon.combat;public class CombatRangeConfig {'
         + '\n'.join(constants) + '\n'.join(b for _, b in method_bodies(ranges, {'closeAamFly'})) + '}')
     stubs['net/minecraft/client/Minecraft.java']=stubs['net/minecraft/client/Minecraft.java'].replace('public Window getWindow()', 'public float getFrameTime(){return 0;}public Window getWindow()')

@@ -32,7 +32,7 @@ public enum SeekerArchetype {
         if (com.yourname.radaraddon.fleet.FleetRackKinds.isSam(kind)) return ARH_FAR;
         kind = com.yourname.radaraddon.fleet.FleetRackKinds.base(kind);
         return switch (kind) {
-            case 13, 16, 21, LaserPodRackScan.KIND_CLOSE_3 -> IR_DOGFIGHT;
+            case 13, 16, 21, com.yourname.radaraddon.fleet.FleetRackKinds.CLOSE_3 -> IR_DOGFIGHT;
             case 20 -> SARH_MID;
             case 14, 17 -> ARH_FAR;
             case 5, 28 -> ANTISHIP_CRUISE;

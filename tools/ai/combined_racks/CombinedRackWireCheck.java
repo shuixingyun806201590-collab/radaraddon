@@ -50,11 +50,23 @@ public final class CombinedRackWireCheck {
                 new Slot(p.above(), true, 1, (byte)20)));
         FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
         try {
+            for (byte code : new byte[]{13, 16, 88}) {
+                var single = AirbornePylonSnap.fromScan(List.of(new Slot(p, true, 1, code))).get(0);
+                AirbornePylonSnap.write(buf, single);
+                var copy = AirbornePylonSnap.read(buf);
+                require(copy.kind == code && copy.rail == 0 && copy.loaded && copy.count == 1 && p.equals(copy.pos),
+                        "IR single rack round trip " + code);
+                require(copy.aamFamily() && copy.irAam() && !copy.radarAam(), "IR single family " + code);
+                require(copy.aamKind() == AamKind.IR_FOX2, "IR single seeker " + code);
+                require(copy.hudTag().equals(code == 13 ? "AAM-C" : code == 16 ? "AAM-C2" : "AAM-C3"),
+                        "IR single HUD " + code);
+            }
             for (byte code : new byte[]{20, 83, 87}) {
                 var single = AirbornePylonSnap.fromScan(List.of(new Slot(p, true, 1, code))).get(0);
                 AirbornePylonSnap.write(buf, single);
                 var copy = AirbornePylonSnap.read(buf);
-                require(copy.kind == code && copy.rail == 0 && copy.radarAam(), "medium single rack round trip");
+                require(copy.kind == code && copy.rail == 0 && copy.aamFamily() && copy.radarAam() && !copy.irAam(),
+                        "medium single rack round trip " + code);
                 AamKind expected = code == 20 ? AamKind.SARH_FOX1
                         : code == 83 ? AamKind.ARH_FOX3_MED : AamKind.ARH_FOX3_MED_2;
                 require(copy.aamKind() == expected, "medium single seeker");
@@ -94,6 +106,6 @@ public final class CombinedRackWireCheck {
         } finally {
             buf.release();
         }
-        System.out.println("PASS " + layouts + " mixed loadouts, exact selections and five production codecs");
+        System.out.println("PASS " + layouts + " mixed loadouts, IR 13/16/88 and radar 20/83/87 single racks, exact selections and five production codecs");
     }
 }

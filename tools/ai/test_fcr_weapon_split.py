@@ -151,6 +151,7 @@ import com.yourname.radaraddon.deadlystrike.DsWeaponSlot;
 import com.yourname.radaraddon.deadlystrike.DsWeaponChannel;
 import com.yourname.radaraddon.ai.acm.AcmKinds;
 import com.yourname.radaraddon.network.FleetCellWire;
+import com.yourname.radaraddon.combat.CombatRangeConfig;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import java.util.*;

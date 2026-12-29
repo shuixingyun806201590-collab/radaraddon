@@ -176,7 +176,7 @@ mod('guidance/aam/MediumAamSource','public interface MediumAamSource {AamKind me
 mod('guidance/ir/IrSeekerSpec','public class IrSeekerSpec { public double searchHalfDeg,range,gimbalDeg,trackRateDegPerTick; public int memoryTicks; public static IrSeekerSpec forRack(int k){return new IrSeekerSpec();} public boolean isAircraftRack(){return false;} }')
 mod('guidance/aam/AamKind',r'''public enum AamKind {NONE,IR_FOX2,AA_IR_RADAR,VLS_SAM,SARH_FOX1,ARH_FOX3_MED,ARH_FOX3_FAR,ARH_FOX3_MED_2;
  public boolean isArh(){return this==ARH_FOX3_MED||this==ARH_FOX3_MED_2||this==ARH_FOX3_FAR;}
- public static boolean isVlsMunitionName(String c){return false;} public static boolean isFarAamName(String c){return false;}
+ public static boolean isFarAamName(String c){return false;}
  public static AamKind fromEntity(net.minecraft.world.entity.Entity e){return e==null?NONE:e.aam;} public boolean isAam(){return this!=NONE;}
  public boolean isIr(){return this==IR_FOX2||this==AA_IR_RADAR;} public boolean isIrOnly(){return isIr();} public boolean isRadar(){return this!=NONE&&!isIr();}
  public void tag(net.minecraft.world.entity.Entity e){} public static boolean isVlsClusterName(String c){return false;}

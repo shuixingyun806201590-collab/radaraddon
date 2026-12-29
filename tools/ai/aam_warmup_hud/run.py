@@ -32,6 +32,7 @@ stub("net.minecraft.world.phys", "Vec3", """public class Vec3 {
     public double length() { return Math.sqrt(lengthSqr()); }
     public Vec3 normalize() { return scale(1/length()); }
     public double dot(Vec3 other) { return x*other.x+y*other.y+z*other.z; }
+    public static Vec3 atLowerCornerOf(net.minecraft.core.Direction d){return new Vec3(d.getStepX(),d.getStepY(),d.getStepZ());}
     public static Vec3 atCenterOf(net.minecraft.core.BlockPos p) {
         return new Vec3(p.getX()+.5,p.getY()+.5,p.getZ()+.5);
     }
@@ -44,7 +45,7 @@ stub("net.minecraft.core", "BlockPos", """public record BlockPos(int getX,int ge
     public BlockPos immutable(){ return this; }
     public long asLong(){return getX*100000L+getY*100+getZ;}
 }""")
-stub("net.minecraft.core","Direction","""public record Direction(int getStepX, int getStepY, int getStepZ) {}""")
+stub("net.minecraft.core","Direction","""public record Direction(int getStepX, int getStepY, int getStepZ) {public Direction getNormal(){return this;}}""")
 stub("net.minecraft.world.level.block.state","BlockState","""public class BlockState {
     public Object getBlock(){return this;} public boolean isAir(){return false;}
 }""")
@@ -57,11 +58,15 @@ rack_source = (production / "bread/procedures/RackVsLaunch.java").read_text(enco
 point_method = ""
 point_start = rack_source.find("    public static Vec3 localOpticalOrigin(")
 if point_start >= 0:
-    point_end = rack_source.index("\n    }", point_start) + len("\n    }")
+    point_end = rack_source.index("    public static Direction facing(", point_start)
     point_method = rack_source[point_start:point_end]
 stub("com.yourname.radaraddon.bread.procedures","RackVsLaunch","""import net.minecraft.core.*;
 import net.minecraft.world.phys.Vec3;import net.minecraft.world.level.block.state.BlockState;
 public class RackVsLaunch{
+    static class Lmur305RackBlock {
+        static Vec3 railCenter(BlockState s,BlockPos p,int shift){throw new AssertionError("unexpected optical rail");}
+    }
+    static class RackVisualShift {static int cachedPacked(BlockPos p){throw new AssertionError("unexpected rack shift");}}
     public static Direction direction = new Direction(0,0,1);
     public static Direction facing(BlockState state){return direction;}
 """ + point_method + "\n}")
