@@ -1,7 +1,8 @@
 """Build the north-facing Type 3 mesh and its single-rail and inventory views."""
 from collections import Counter
 import json
-from math import cos, sin, pi
+from itertools import product
+from math import cos, sin, pi, radians
 from pathlib import Path
 
 from PIL import Image, ImageDraw
@@ -116,9 +117,8 @@ for z, radius, c in [(-1.502, .032, 'lens'), (-1.481, .041, 'lens'), (-1.466, .0
 disk(section, False)
 
 
-def prism(polygon, direction, color, tex=None):
-    # Input points are counterclockwise seen from the extrusion direction.
-    other = [tuple(x+d for x, d in zip(p, direction)) for p in polygon]
+def solid(polygon, other, color, tex=None):
+    # Corresponding loops, counterclockwise seen from the second side.
     uv = tex or flat(color)
     face(polygon[::-1], uv[::-1])
     face(other, uv)
@@ -126,30 +126,79 @@ def prism(polygon, direction, color, tex=None):
         face([polygon[i-1], p, other[i], other[i-1]], flat(color))
 
 
+# Fig. 2, measured from the nose toward the tail. Tip near the aft root,
+# long swept leading edge, short trailing edge. Fig. 3 shows a thin tip.
+# (radius, axial position, thickness) in blocks.
+front = [(.066, -1.260, .014), (.203, -1.030, .004), (.066, -1.004, .014)]
+tail = [(.066, 1.115, .018), (.22, 1.326, .018), (.22, 1.42, .018), (.066, 1.474, .018)]
+vane = [(.009, 1.451, .009), (.046, 1.451, .009), (.046, 1.487, .009), (.009, 1.477, .009)]
+
+
+def fin_side(profile, x, y, sign):
+    return [(x*r+y*sign*w/2, y*r-x*sign*w/2, z) for r, z, w in profile]
+
+
 for i in range(4):
     angle = pi/4 + i*pi/2
     x, y = cos(angle), sin(angle)
     # In the (radius, z) plane the normal points along (y, -x, 0).
-    for profile, thickness, col in [
-        ([(.066, -1.26), (.165, -1.152), (.066, -.974)], .014, 2),
-        ([(.066, 1.115), (.22, 1.326), (.22, 1.42), (.066, 1.474)], .018, 3),
-        ([(.009, 1.451), (.046, 1.451), (.046, 1.487), (.009, 1.477)], .009, 4)
-    ]:
-        side = [(x*r-y*thickness/2, y*r+x*thickness/2, z) for r, z in profile]
-        tex = None if col == 4 else [(34+(z-profile[0][1])*32, 26-(r-.066)*50) for r, z in profile]
-        prism(side, (y*thickness, -x*thickness, 0), col, tex)
+    for profile, col in [(front, 2), (tail, 3), (vane, 4)]:
+        tex = None if col == 4 else [(34+(z-profile[0][1])*32, 26-(r-.066)*50) for r, z, _ in profile]
+        solid(fin_side(profile, x, y, -1), fin_side(profile, x, y, 1), col, tex)
 
 for z in (-.295, .235):
     for w, lo, hi, span, c in [(.029, .068, .083, .065, 2), (.017, .083, .099, .044, 4),
                                 (.031, .099, EYE, .049, 3)]:
-        prism([(-w, lo, z-span), (w, lo, z-span), (w, hi, z-span), (-w, hi, z-span)],
-              (0, 0, span*2), c)
+        outline = [(-w, lo), (w, lo), (w, hi), (-w, hi)]
+        solid([(x, y, z-span) for x, y in outline], [(x, y, z+span) for x, y in outline], c)
 # Check oriented, watertight surfaces and the complete contact footprint.
 edges = Counter((f[i-1][0], ref[0]) for f in faces for i, ref in enumerate(f))
 assert all(a != b and count == edges[b, a] == 1 for (a, b), count in edges.items())
 assert all(1/16 < z < 14/16 for _, y, z in verts if abs(y-.5-EYE) < 1e-6)
-assert all(y-.5 < EYE+1e-6 for _, y, z in verts if -10/16 < z < 24/16)
+# The tip passes below the forward extension (y=10/16), outside the contact
+# plate (y=9/16). Check the entire surface against the actual rack geometry.
+def rack_bounds(part):
+    rot = part.get('rotation', {})
+    assert not rot.get('rescale')
+    i = ('xyz'.index(rot.get('axis', 'x')) + 1) % 3
+    j = (i + 1) % 3
+    origin = rot.get('origin', (0, 0, 0))
+    angle = radians(rot.get('angle', 0))
+    corners = []
+    for point in product(*zip(part['from'], part['to'])):
+        q = list(point)
+        x, y = q[i]-origin[i], q[j]-origin[j]
+        q[i] = origin[i] + x*cos(angle) - y*sin(angle)
+        q[j] = origin[j] + x*sin(angle) + y*cos(angle)
+        corners.append(q)
+    return [(min(axis)/16, max(axis)/16) for axis in zip(*corners)]
+
+
+rack = json.loads((ASSET/'models/block/rack.json').read_text())
+parent = rack['parent'].split(':')[1]
+parts = json.loads((ASSET/f'models/{parent}.json').read_text())['elements']
+mounted = [(x, y+CONTACT-EYE-.5, z) for x, y, z in verts]
+for idx, part in enumerate(parts):
+    bounds = rack_bounds(part)
+    for f in faces:
+        axes = zip(*(mounted[v-1] for v, _ in f))
+        assert any(max(axis) <= low+1e-6 or min(axis) >= high-1e-6
+                   for axis, (low, high) in zip(axes, bounds)), (idx, f)
 assert abs(max(v[2] for v in verts)-min(v[2] for v in verts)-3.02) < 1e-7
+
+
+# Side-view landmarks of the actual mesh, independent of which way the camera looks.
+# The four tips occupy about 16% of body length aft of the nose and 4.8% off axis.
+nose = min(p[2] for p in verts)
+canards = [(x-.5, y-.5, z-nose) for x, y, z in verts if .20 < z-nose < .60]
+tips = [(x, y, s) for x, y, s in canards if abs(y) > .10]
+assert len(canards) == 24 and len(tips) == 8
+assert len({(x > 0, y > 0) for x, y, _ in tips}) == 4
+start, end = min(p[2] for p in canards), max(p[2] for p in canards)
+for x, y, s in tips:
+    assert .87 < (s-start)/(end-start) < .94 and .155 < s/3.02 < .165
+    assert .046 < abs(y)/3.02 < .050
+    assert .002 < abs(abs(x)-abs(y)) < .004  # taper at the tip
 
 
 def save(rel, data):
