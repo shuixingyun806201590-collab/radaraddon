@@ -9,7 +9,12 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.saveddata.SavedData;
 
+import java.util.AbstractMap;
+import java.util.AbstractSet;
+import java.util.Collections;
+import java.util.Iterator;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /** 挂架换块（火箭巢计数等）后仍记住视觉平移。独立顶层类。 */
@@ -18,6 +23,10 @@ public final class RackVisualShiftStorage extends SavedData {
 	public static final String KEY = "radaraddon_rack_visual_shift";
 
 	private final Map<Long, Map<Long, Integer>> chunks = new ConcurrentHashMap<>();
+
+	// A required accessor reads this exact field at login. Do not duplicate the saved shifts.
+	@SuppressWarnings("unused")
+	private final Map<Long, Integer> map = Collections.unmodifiableMap(new RackShiftView(chunks));
 
 	public RackVisualShiftStorage() {}
 
@@ -82,4 +91,28 @@ public final class RackVisualShiftStorage extends SavedData {
 		s.setDirty(false);
 		return s;
 	}
+}
+
+/** Live flat view for legacy login sync. Per-chunk storage remains authoritative. */
+final class RackShiftView extends AbstractMap<Long, Integer> {
+    private final Map<Long, Map<Long, Integer>> chunks;
+
+    RackShiftView(Map<Long, Map<Long, Integer>> chunks) { this.chunks = chunks; }
+
+    @Override public Integer get(Object key) {
+        if (!(key instanceof Long packed)) return null;
+        var bucket = chunks.get(ChunkPos.asLong(BlockPos.getX(packed) >> 4, BlockPos.getZ(packed) >> 4));
+        return bucket == null ? null : bucket.get(packed);
+    }
+
+    @Override public Set<Entry<Long, Integer>> entrySet() {
+        return new AbstractSet<>() {
+            @Override public int size() {
+                return chunks.values().stream().mapToInt(Map::size).sum();
+            }
+            @Override public Iterator<Entry<Long, Integer>> iterator() {
+                return chunks.values().stream().flatMap(bucket -> bucket.entrySet().stream()).iterator();
+            }
+        };
+    }
 }

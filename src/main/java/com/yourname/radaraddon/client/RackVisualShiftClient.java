@@ -50,9 +50,10 @@ public final class RackVisualShiftClient {
 		if (mc.level == null || !mc.level.hasChunkAt(pos)) return;
 		var state = mc.level.getBlockState(pos);
 		var mount = RackVisualShift.mount(state);
-		if (mount == null) return;
-		BlockEntity be = ExistingBlockEntities.get(mc.level, pos);
-		if (RackVisualShift.cachedPacked(pos) == packed && (be == null || RackVisualShift.readForge(be) == packed)) return;
+		if (mount == null && !RackVisualShift.isTunable(state)) return;
+		// Extension blocks keep the angle in the high byte and may update the shared cache before this packet.
+		BlockEntity be = mount == null ? null : ExistingBlockEntities.get(mc.level, pos);
+		if (mount != null && RackVisualShift.cachedPacked(pos) == packed && (be == null || RackVisualShift.readForge(be) == packed)) return;
 		RackVisualShift.remember(pos, packed);
 		if (be != null) {
 			RackVisualShift.writeForge(be, packed);

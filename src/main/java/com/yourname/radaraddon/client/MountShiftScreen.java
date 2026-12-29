@@ -143,7 +143,7 @@ final class MountShiftScreen extends Screen {
 
     @Override public void render(GuiGraphics gui, int x, int y, float partial) {
         int bottom = height - 9;
-        Component value = RackVisualShift.shiftHud(state, current);
+        Component value = RackVisualShift.shiftMessage(state, current);
         int half = Math.max(font.width(value), font.width(title))/2 + 8;
         gui.fill(width/2-half, bottom-28, width/2+half, bottom, 0xC0132028);
         gui.drawCenteredString(font, value, width/2, bottom-24, 0xFF70F5DA);

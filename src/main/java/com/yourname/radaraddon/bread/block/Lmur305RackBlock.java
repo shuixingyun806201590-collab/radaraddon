@@ -44,9 +44,9 @@ public class Lmur305RackBlock extends RackBlock {
         double lateral = rail == 0 ? 0 : (rail % 2 == 0 ? -6 : 6);
         double height = rail == 0 ? 7.4 : (rail <= 2 ? 7.9 : -2.1);
         return Vec3.atBottomCenterOf(pos).add(
-                (right.getStepX() * lateral + forward.getStepX() * .25 + RackVisualShift.unpackX(shift)) / 16,
-                (height + RackVisualShift.unpackY(shift)) / 16,
-                (right.getStepZ() * lateral + forward.getStepZ() * .25 + RackVisualShift.unpackZ(shift)) / 16);
+                (right.getStepX() * lateral + forward.getStepX() * .25 + RackVisualShift.pixelX(shift)) / 16,
+                (height + RackVisualShift.pixelY(shift)) / 16,
+                (right.getStepZ() * lateral + forward.getStepZ() * .25 + RackVisualShift.pixelZ(shift)) / 16);
     }
 
     @Override

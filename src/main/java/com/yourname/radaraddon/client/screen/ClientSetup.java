@@ -128,7 +128,7 @@ public class ClientSetup {
     private static void wrapRackShift(java.util.Map<net.minecraft.resources.ResourceLocation,
             net.minecraft.client.resources.model.BakedModel> map, net.minecraft.resources.ResourceLocation loc) {
         String ns = loc.getNamespace();
-        if (!RadarAddonMod.MOD_ID.equals(ns) && !"mianbaos_modernwarfare".equals(ns)) {
+        if (!RadarAddonMod.MOD_ID.equals(ns) && !"mianbaos_modernwarfare".equals(ns) && !"ewextra".equals(ns)) {
             return;
         }
         var inner = map.get(loc);
@@ -151,10 +151,10 @@ public class ClientSetup {
             return;
         }
         var mount = com.yourname.radaraddon.aam.RackVisualShift.mount(block.defaultBlockState());
-        if (mount == null || mount.syncMuzzle()) {
+        if (mount == null ? !com.yourname.radaraddon.aam.RackVisualShift.isTunable(block.defaultBlockState()) : mount.syncMuzzle()) {
             return;
         }
-        map.put(loc, new com.yourname.radaraddon.client.RackVisualShiftModel(inner));
+        map.put(loc, new com.yourname.radaraddon.client.RackVisualShiftModel(inner, mount != null));
     }
 
     @SubscribeEvent

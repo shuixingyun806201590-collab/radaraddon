@@ -1,5 +1,7 @@
 package com.yourname.radaraddon.aam;
 
+import com.yourname.radaraddon.network.RackVisualShiftSyncPacket;
+import com.yourname.radaraddon.network.SafeClientDispatch;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import com.yourname.radaraddon.world.ExistingBlockEntities;
 import net.minecraft.core.BlockPos;
@@ -7,6 +9,9 @@ import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -18,6 +23,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 /** The same translation feeds baked meshes, BERs, scope/cannon collision and launch anchors. */
 public final class RackVisualShift {
+    public static final int SHIFT_MIN = -8, SHIFT_MAX = 8;
     public static final String NBT_X = "rvsx", NBT_Y = "rvsy", NBT_Z = "rvsz";
     private static final String NBT_HALF = "rvss";
     private static final ConcurrentHashMap<Long, Integer> CLIENT_PACKED = new ConcurrentHashMap<>();
@@ -44,12 +50,17 @@ public final class RackVisualShift {
     }
 
     public static int pack(int x, int y, int z) { return MountShiftMath.pack(2*x, 2*y, 2*z); }
-    public static float unpackX(int packed) { return MountShiftMath.half(packed, 0) * .5f; }
-    public static float unpackY(int packed) { return MountShiftMath.half(packed, 1) * .5f; }
-    public static float unpackZ(int packed) { return MountShiftMath.half(packed, 2) * .5f; }
+    // Published integer descriptors are linked by decoration add-ons. Their high byte is an angle.
+    public static int unpackX(int packed) { return (byte)packed; }
+    public static int unpackY(int packed) { return (byte)(packed >> 8); }
+    public static int unpackZ(int packed) { return (byte)(packed >> 16); }
+
+    public static float pixelX(int packed) { return MountShiftMath.half(packed, 0) * .5f; }
+    public static float pixelY(int packed) { return MountShiftMath.half(packed, 1) * .5f; }
+    public static float pixelZ(int packed) { return MountShiftMath.half(packed, 2) * .5f; }
 
     public static Vec3 offset(int packed) {
-        return packed == 0 ? Vec3.ZERO : new Vec3(unpackX(packed)/16d, unpackY(packed)/16d, unpackZ(packed)/16d);
+        return packed == 0 ? Vec3.ZERO : new Vec3(pixelX(packed)/16d, pixelY(packed)/16d, pixelZ(packed)/16d);
     }
 
     public static Vec3 offset(@Nullable BlockEntity be) { return offset(readForge(be)); }
@@ -106,14 +117,14 @@ public final class RackVisualShift {
     }
 
     public static void afterNbt(BlockEntity be) {
-        if (be != null && be.getLevel() != null && be.getLevel().isClientSide && isTunable(be.getBlockState())) {
+        if (be != null && be.getLevel() != null && be.getLevel().isClientSide && mount(be.getBlockState()) != null) {
             remember(be.getBlockPos(), readForge(be));
         }
     }
 
     public static void afterLevel(BlockEntity be) {
         Level level = be.getLevel();
-        if (!VsPhysics.isLiveLevel(level) || !isTunable(be.getBlockState())) return;
+        if (!VsPhysics.isLiveLevel(level) || mount(be.getBlockState()) == null) return;
         int packed = readForge(be);
         if (level instanceof ServerLevel sl) {
             RackVisualShiftStorage stored = RackVisualShiftStorage.get(sl);
@@ -131,8 +142,46 @@ public final class RackVisualShift {
         else if (level.isClientSide) remember(pos, 0);
     }
 
-    public static Component shiftHud(BlockState state, int packed) {
-        Direction facing = IWrenchTunableMount.facing(state);
+    /** Legacy extension point. Native mounts still enter the three-axis editor through the event handler. */
+    public static boolean applyNudge(Level level, BlockPos pos, Direction face, @Nullable Player player) {
+        if (pos == null || face == null || !VsPhysics.isLiveLevel(level) || !level.hasChunkAt(pos)) return false;
+        BlockState state = level.getBlockState(pos);
+        if (!isTunable(state)) return false;
+        var mount = mount(state);
+        int current = mount != null ? packed(level, pos)
+                : level instanceof ServerLevel sl ? RackVisualShiftStorage.get(sl).get(pos) : cachedPacked(pos);
+        int next;
+        if (mount == null) {
+            next = (current & 0xff000000) | pack(
+                    Mth.clamp(unpackX(current) + face.getStepX(), SHIFT_MIN, SHIFT_MAX),
+                    Mth.clamp(unpackY(current) + face.getStepY(), SHIFT_MIN, SHIFT_MAX),
+                    Mth.clamp(unpackZ(current) + face.getStepZ(), SHIFT_MIN, SHIFT_MAX));
+        } else {
+            int axis = face.getAxis().ordinal();
+            next = MountShiftMath.set(current, axis, MountShiftMath.half(current, axis)
+                    + 2 * face.getAxisDirection().getStep(), mount.range(state, face.getAxis()));
+        }
+        if (next == current) return false;
+        if (level instanceof ServerLevel server) {
+            if (!RackVisualShiftEvents.update(server, pos, state, next,
+                    player instanceof ServerPlayer sp ? sp : null, mount != null)) return false;
+        } else if (level.isClientSide) {
+            applyClient(pos, next);
+        }
+        if (player != null) player.displayClientMessage(shiftMessage(state, mount == null ? next & 0xffffff : next), true);
+        return true;
+    }
+
+    public static void applyClient(BlockPos pos, int packed) {
+        SafeClientDispatch.run("rackVisualShift", RackVisualShiftSyncPacket.class, new RackVisualShiftSyncPacket(pos, packed));
+    }
+
+    public static String shiftHud(@Nullable BlockState state, int packed) {
+        return shiftMessage(state, packed & 0xffffff).getString();
+    }
+
+    public static Component shiftMessage(@Nullable BlockState state, int packed) {
+        Direction facing = state == null ? Direction.NORTH : IWrenchTunableMount.facing(state);
         Vec3 front = Vec3.atLowerCornerOf(facing.getNormal());
         Vec3 right = Vec3.atLowerCornerOf(IWrenchTunableMount.right(facing).getNormal());
         Vec3 px = offset(packed).scale(16);
