@@ -366,12 +366,23 @@ public final class OpticalWeaponService {
         m.putDouble("vx", s.velocity.x); m.putDouble("vy", s.velocity.y); m.putDouble("vz", s.velocity.z);
     }
 
+    static boolean frozenLmurCue(OpticalFlightState s) {
+        return s.context.mode() == WeaponSeekerMode.TV && s.context.target() == null && s.anchor == null;
+    }
+
+    // A coordinate has no sensor to refresh it. Never promote a released track to a coordinate.
+    static boolean liveLmurCue(Entity e, OpticalFlightState s) {
+        return !s.lost && OpticalTargetRef.finite(s.point) && !e.getPersistentData().getBoolean("lmur_lock_released")
+                && s.observedTick <= e.level().getGameTime() && com.yourname.radaraddon.munition.MissileBurnout.engineOn(e);
+    }
+
     private static void restoreLmurMemory(Entity e, OpticalFlightState s) {
         CompoundTag data = e.getPersistentData();
-        if (data.getBoolean("lmur_lock_released") && s.context.mode() == WeaponSeekerMode.TV) {
+        if (data.getBoolean("lmur_lock_released")) {
             releaseLmurLock(e, s);
             return;
         }
+        if (frozenLmurCue(s)) return;
         if (data.contains("lmur_sample") && s.anchor != null) {
             CompoundTag m = data.getCompound("lmur_sample");
             s.point = new Vec3(m.getDouble("x"), m.getDouble("y"), m.getDouble("z"));
@@ -379,10 +390,10 @@ public final class OpticalWeaponService {
             s.observedTick = m.getLong("tick");
             s.captured = true;
         }
-        if (data.getBoolean("lmur_lock_released") || !OpticalTargetRef.finite(s.point)
+        if (!OpticalTargetRef.finite(s.point)
                 || !OpticalTargetRef.finite(s.velocity) || s.observedTick < s.context.observedTick()
                 || OpticalTuning.extrapolationTicks(e.level().getGameTime() - s.observedTick,
-                    OpticalTuning.memoryTicks(s.context.podCue(), s.captured)) < 0) {
+                    OpticalTuning.CUE_MEMORY_TICKS) < 0) {
             s.point = null;
             s.velocity = Vec3.ZERO;
             s.captured = false;
@@ -402,7 +413,7 @@ public final class OpticalWeaponService {
     public static boolean hasLmurAim(Entity e) {
         OpticalFlightState s = state(e);
         return s != null && (s.manualDirection != null && e.level().getGameTime() <= s.manualExpires
-                || !s.lost && s.point != null);
+                || !s.lost && s.point != null && (!frozenLmurCue(s) || liveLmurCue(e, s)));
     }
 
     public static boolean guide(Entity e) { return OpticalSeekerAdapter.guide(e); }

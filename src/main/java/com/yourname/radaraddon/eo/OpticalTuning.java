@@ -27,6 +27,7 @@ public final class OpticalTuning {
     public static final double RACK_FIELD_DEGREES = 40.0;
     /** 在飞导引头视锥半角（相对速度方向）。 */
     public static final double FLIGHT_CONE_DEGREES = 60.0;
+    public static final double TV_LASER_FLIGHT_CONE_DEGREES = 135.0;
 
     /** 光学测量距离上限（可见性服务 MAX_RANGE 取此值）；客户端世界瞄点允许多 64 格余量（镜头前伸与载机移动）。 */
     public static final double ACQUIRE_RANGE = 5000.0, AIM_POINT_RANGE = ACQUIRE_RANGE + 64.0;

@@ -423,6 +423,10 @@ public class EoWeaponChecks {
   check(OpticalSeekerAdapter.observedAim(shot)!=null,"IR memory includes tick 20");
   check(OpticalSeekerAdapter.observedAim(reloadLmur(l,shot))!=null,"IR reload retains tick 20 since last observation");
   l.time++;
+  check(OpticalSeekerAdapter.observedAim(shot)!=null&&!shot.n.getBoolean("lmur_lock_released"),"IR tolerates tick 21");
+  l.time+=39;
+  check(OpticalSeekerAdapter.observedAim(reloadLmur(l,shot))!=null,"IR reload keeps 60 ticks of memory");
+  l.time++;
   check(OpticalSeekerAdapter.observedAim(shot)==null&&!OpticalWeaponService.hasLmurAim(shot)
         &&!OpticalWeaponService.state(shot).captured,"expired IR coasts with no aim");
   check(OpticalSeekerAdapter.observedAim(reloadLmur(l,shot))==null,"still blocked after reload");
@@ -434,6 +438,13 @@ public class EoWeaponChecks {
   shot.vel=new Vec3(0,0,2);
   check(point.equals(OpticalSeekerAdapter.observedAim(shot))&&OpticalWeaponService.hasLmurAim(shot),"clear ray reacquires");
   check(point.equals(OpticalSeekerAdapter.observedAim(reloadLmur(l,shot))),"reload accepts renewed IR");
+  OpticalVisibilityService.clear=false;
+  l.time+=120;
+  check(OpticalSeekerAdapter.observedAim(shot)==null&&!shot.n.getBoolean("lmur_lock_released"),"IR retry window");
+  l.time++;
+  check(OpticalSeekerAdapter.observedAim(shot)==null&&shot.n.getBoolean("lmur_lock_released"),"sustained loss releases");
+  OpticalVisibilityService.clear=true;
+  check(OpticalSeekerAdapter.observedAim(reloadLmur(l,shot))==null,"released IR stays released");
   int steers=FlightPublisher.steers,holds=FlightPublisher.holds;
   var tracked=lmur(l,rack,context(l,WeaponSeekerMode.TV,op,null).withPodCue());
   check(tracked!=null&&point.equals(OpticalSeekerAdapter.observedAim(tracked)),"T view TV anchor");
@@ -444,17 +455,36 @@ public class EoWeaponChecks {
   var cue=new WeaponLaunchContext(op,rack,WeaponSeekerMode.TV,null,point,Vec3.ZERO,l.time,null,1688,1).withPodCue();
   var tv=lmur(l,rack,cue);
   check(tv!=null&&OpticalWeaponService.flightContext(tv).target()==null,"TV carries only a frozen point");
+  tv.n.putBoolean("motor",true);
   queries=OpticalVisibilityService.calls;
-  l.time+=60;
-  check(point.equals(OpticalSeekerAdapter.observedAim(reloadLmur(l,tv))),"TV reload retains cue through tick 60");
-  check(point.equals(OpticalSeekerAdapter.observedAim(tv))&&!OpticalWeaponService.state(tv).captured,
-        "TV cue remains a coordinate through tick 60");
-  l.time++;
-  check(OpticalSeekerAdapter.observedAim(reloadLmur(l,tv))==null,"TV reload does not extend tick 60");
-  check(OpticalSeekerAdapter.observedAim(tv)==null&&!OpticalWeaponService.hasLmurAim(tv),"TV cue expires on tick 61");
-  l.time+=2;
-  check(OpticalSeekerAdapter.observedAim(tv)==null&&OpticalVisibilityService.calls==queries,
-        "expired TV cue cannot invent a sensor lock");
+  l.time+=100;
+  tv.tickCount=100;
+  tv.vel=new Vec3(0,0,1);
+  for(var mode:new WeaponSeekerMode[]{WeaponSeekerMode.TV,WeaponSeekerMode.LASER,WeaponSeekerMode.INFRARED}) {
+   int limit=mode==WeaponSeekerMode.INFRARED?60:135;
+   for(int degrees:new int[]{59,60,61,120,134,135,136,150}) {
+    double rad=Math.toRadians(degrees);
+    var target=tv.position().add(new Vec3(Math.sin(rad),0,Math.cos(rad)));
+    check(OpticalSeekerAdapter.withinCone(tv,target,mode)==(degrees<=limit),mode+" cone "+degrees);
+   }
+  }
+  var frozen=OpticalWeaponService.state(tv);
+  check(point.equals(OpticalSeekerAdapter.aim(l,tv,frozen))&&!tv.n.getBoolean("lmur_lock_released")
+        &&!frozen.captured&&frozen.observedTick==l.time-100,"TV snapshot survives 100 ticks without an observation");
+  check(point.equals(OpticalSeekerAdapter.observedAim(reloadLmur(l,tv)))&&OpticalVisibilityService.calls==queries,
+        "TV reload retains the same frozen coordinate without sensor queries");
+  var spent=reloadLmur(l,tv);
+  spent.n.putBoolean("motor",false);
+  check(OpticalSeekerAdapter.observedAim(spent)==null&&!OpticalWeaponService.hasLmurAim(spent),"burnout ends frozen cue");
+  var input=new Vec3(1,0,1);
+  check(OpticalWeaponService.steerTelevision(tv,op,input)&&tv.n.getBoolean("lmur_lock_released")&&frozen.point==null,
+        "accepted manual control releases the frozen coordinate");
+  steers=FlightPublisher.steers;
+  OpticalWeaponService.guide(tv);
+  check(FlightPublisher.steers==steers+1&&FlightPublisher.last.equals(input.normalize()),"manual direction wins at 100");
+  l.time+=6;
+  check(OpticalSeekerAdapter.observedAim(tv)==null&&OpticalSeekerAdapter.observedAim(reloadLmur(l,tv))==null,
+        "silence and reload cannot restore a manually released coordinate");
 
   var blind=lmur(l,rack,new WeaponLaunchContext(op,rack,WeaponSeekerMode.TV,null,null,Vec3.ZERO,l.time,null,1688,1));
   check(blind!=null&&!OpticalWeaponService.hasLmurAim(blind),"TV can launch without a target");
