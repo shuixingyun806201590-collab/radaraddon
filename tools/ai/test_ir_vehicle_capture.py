@@ -14,7 +14,7 @@ S.update({
 'net/minecraft/world/level/Level.java':'''package net.minecraft.world.level; public class Level {public boolean live=true;}''',
 'net/minecraft/world/level/levelgen/Heightmap.java':'''package net.minecraft.world.level.levelgen; public class Heightmap {public enum Types {MOTION_BLOCKING_NO_LEAVES}}''',
 'net/minecraft/server/level/ServerLevel.java':'''package net.minecraft.server.level; import java.util.*; import net.minecraft.world.entity.*;
-public class ServerLevel extends net.minecraft.world.level.Level {public long time=100;public List<LivingEntity> entities=new ArrayList<>();public long getGameTime(){return time;}public boolean hasChunkAt(net.minecraft.core.BlockPos p){return true;}public int getHeight(net.minecraft.world.level.levelgen.Heightmap.Types t,int x,int z){return 0;}public int getSeaLevel(){return 0;}public boolean isRaining(){return false;}
+public class ServerLevel extends net.minecraft.world.level.Level {public long time=100;public ServerLevel getChunkSource(){return this;}public ServerLevel getChunkNow(int x,int z){return this;}public List<LivingEntity> entities=new ArrayList<>();public long getGameTime(){return time;}public boolean hasChunkAt(net.minecraft.core.BlockPos p){return true;}public int getHeight(net.minecraft.world.level.levelgen.Heightmap.Types t,int x,int z){return 0;}public int getSeaLevel(){return 0;}public boolean isRaining(){return false;}
 public <T extends LivingEntity> List<T> getEntitiesOfClass(Class<T> c,net.minecraft.world.phys.AABB box,java.util.function.Predicate<T> f){return entities.stream().filter(c::isInstance).map(c::cast).filter(f).toList();}}''',
 'net/minecraft/world/entity/Drag.java':'''package net.minecraft.world.entity; public class Drag {public int age; public Long ship;public int getTicksSinceStoodOnShip(){return age;}public Long getLastShipStoodOn(){return ship;}}''',
 'net/minecraft/world/entity/Entity.java':'''package net.minecraft.world.entity; import net.minecraft.world.phys.Vec3;import net.minecraft.server.level.ServerLevel;
@@ -25,7 +25,13 @@ public class Entity {public ServerLevel world;public Vec3 pos=new Vec3(0,100,50)
 P+'vs2/VsPhysics.java':'''package com.yourname.radaraddon.vs2;import net.minecraft.world.entity.Entity;import net.minecraft.world.level.Level;import net.minecraft.core.BlockPos;import java.util.*;
 public class VsPhysics {public static Map<Long,Object> ships=new HashMap<>();public static Map<BlockPos,Object> at=new HashMap<>();public static Object foreign;public static boolean isLiveLevel(Level l){return l!=null&&l.live;}public static Object shipAt(Level l,BlockPos p){if(!l.live)throw new AssertionError("preview read");return at.get(p);}public static Object entityShip(Entity e){return VsEntityShip.of(e);}public static long shipId(Object s){return s instanceof Long n?n:0;}public static Object loadedShipById(Level l,long id){return ships.get(id);}public static boolean knownElsewhere(Level l,Object s){return s==foreign;}}''',
 P+'vs2/VsShipCache.java':'''package com.yourname.radaraddon.vs2;import net.minecraft.world.phys.Vec3;public class VsShipCache {public record CachedShip(long id,Vec3 pos,Vec3 vel,double dx,double dz){}public static java.util.Optional<CachedShip> get(net.minecraft.server.level.ServerLevel l,long id){return java.util.Arrays.stream(com.yourname.radaraddon.guidance.ir.IrSceneShips.snap.ships).filter(s->s.id()==id).findFirst();}}''',
-P+'guidance/ir/IrSceneShipsSnap.java':'''package com.yourname.radaraddon.guidance.ir; public class IrSceneShipsSnap {public com.yourname.radaraddon.vs2.VsShipCache.CachedShip[] ships;}''',
+P+'radar/OwnAirframe.java':'''package com.yourname.radaraddon.radar; public class OwnAirframe {public static long[] members(Object l,long id){return new long[]{id};}}''',
+P+'sensor/AirframeGraph.java':'''package com.yourname.radaraddon.sensor; public class AirframeGraph {public static final long[] NONE={};public static boolean contains(long[] ids,long id){for(long i:ids)if(i==id)return true;return false;}}''',
+P+'guidance/ir/IrSceneShipsSnap.java':'''package com.yourname.radaraddon.guidance.ir; public class IrSceneShipsSnap {public com.yourname.radaraddon.vs2.VsShipCache.CachedShip[] ships;
+ public int size(){return ships.length;} public long id(int i){return ships[i].id();}
+ public net.minecraft.world.phys.Vec3 position(int i){return ships[i].pos();}
+ public net.minecraft.world.phys.Vec3 velocity(Object l,int i){return ships[i].vel();}
+ public double halfWidth(Object l,int i){return ships[i].dx()/2;}}''',
 P+'guidance/ir/IrSceneShips.java':'''package com.yourname.radaraddon.guidance.ir;public class IrSceneShips {public static IrSceneShipsSnap snap=new IrSceneShipsSnap();public static double engine;public static IrSceneShipsSnap get(net.minecraft.server.level.ServerLevel l){return snap;}public static double heat(net.minecraft.server.level.ServerLevel l,IrSceneShipsSnap s,int i){return engine;}}''',
 P+'guidance/aam/IrHeatIndex.java':'package com.yourname.radaraddon.guidance.aam;public class IrHeatIndex {}',
 P+'guidance/aam/AamSeekerLogic.java':'''package com.yourname.radaraddon.guidance.aam;public class AamSeekerLogic {public static net.minecraft.world.phys.Vec3 sunDirection(net.minecraft.server.level.ServerLevel l){return sun; }public static net.minecraft.world.phys.Vec3 sun; }''',
@@ -68,7 +74,7 @@ public class CaptureChecks {
  com.yourname.radaraddon.IffRegistry.friend=true;l.time+=2;ok(IrVirtualLaunch.capture(l,8,7,origin,nose)==null,"friend rejected");com.yourname.radaraddon.IffRegistry.friend=false;
  IrRackSeeker.clear();com.yourname.radaraddon.radar.SensorScanOps.clear=false;l.time+=2;ok(IrVirtualLaunch.capture(l,8,7,origin,nose)==null,"occluded source rejected");
  com.yourname.radaraddon.radar.SensorScanOps.clear=true;IrRackSeeker.clear();IrSceneShips.engine=3000;com.yourname.radaraddon.guidance.aam.AamSeekerLogic.sun=nose;
- l.time+=2;IrVirtualLaunch.capture(l,8,7,origin,nose);l.time+=2;ok(IrVirtualLaunch.capture(l,8,7,origin,nose)==null,"sun capture is not the requested aircraft");
+ l.time+=2;IrVirtualLaunch.capture(l,8,7,origin,nose);l.time+=2;ok(IrVirtualLaunch.capture(l,8,7,origin,nose)!=null,"pre-launch sun is ignored and cannot replace the requested aircraft");
  System.out.println("PASS "+n+" real scene/lookup/virtual-capture cases");}}
 '''
 

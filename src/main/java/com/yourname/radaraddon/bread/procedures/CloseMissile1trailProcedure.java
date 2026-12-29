@@ -5,7 +5,7 @@ import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.server.level.ServerLevel;
 
-import com.yourname.radaraddon.combat.CombatRangeConfig;
+import com.yourname.radaraddon.munition.MissileBurnout;
 import com.yourname.radaraddon.combat.MunitionFlightBudget;
 
 /** 近距红外空空弹 trail：推力包线 + 尾烟；制导与近炸全部交给红外导引头（guidance/ir/IrSeekerFlight）。 */
@@ -33,7 +33,7 @@ public class CloseMissile1trailProcedure {
 		if (world instanceof ServerLevel sl)
 			com.yourname.radaraddon.guidance.ir.IrSeekerFlight.tick(sl, immediatesourceentity);
 		MunitionFlightBudget.rememberLaunch(immediatesourceentity);
-		if (com.yourname.radaraddon.munition.MissileBurnout.shouldExpire(immediatesourceentity, CombatRangeConfig.CLOSE_AAM_FLY)) {
+		if (MissileBurnout.shouldExpire(immediatesourceentity, MissileBurnout.envelope(immediatesourceentity))) {
 			CloseMissileexplodeProcedure.execute(world, x, y, z, immediatesourceentity);
 		}
 	}

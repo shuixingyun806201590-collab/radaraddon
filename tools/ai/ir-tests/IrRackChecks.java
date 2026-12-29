@@ -44,13 +44,13 @@ public class IrRackChecks {
         IrRackView none=obs(new IrRackSeekerState(),aam,null,List.of(),0);
         check(none.code==IrCaptureRules.NONE&&none.signal==0,"empty view reads NONE with no growl");
         // 5 radar cue only points the seeker: a source inside the displayed rack circle is available with and without a cue
-        IrHeatSource side=src(IrHeatSource.SHIP,"ship:5",at(25,500),1.5);side.shipId=5;
+        IrHeatSource side=src(IrHeatSource.SHIP,"ship:5",at(23,500),1.5);side.shipId=5;
         st=new IrRackSeekerState();IrRackView uncued=null;for(int t=0;t<12;t+=2)uncued=obs(st,aam,null,List.of(side),t);
-        check(uncued.captured()&&uncued.cue.shipOrZero()==5,"aircraft rack captures an uncued source 25 deg off boresight");
-        st=new IrRackSeekerState();IrRackView cued=null;for(int t=0;t<40&&(cued==null||!cued.captured());t+=2)cued=obs(st,aam,at(25,1),List.of(side),t);
+        check(uncued.captured()&&uncued.cue.shipOrZero()==5,"aircraft rack captures an uncued source 23 deg off boresight");
+        st=new IrRackSeekerState();IrRackView cued=null;for(int t=0;t<40&&(cued==null||!cued.captured());t+=2)cued=obs(st,aam,at(23,1),List.of(side),t);
         check(cued.captured()&&cued.cue.shipOrZero()==5,"radar cue slews the seeker there; the IR seeker still makes the lock");
         IrRackSeekerState cueCold=new IrRackSeekerState();IrRackView cc=null;
-        for(int t=0;t<40;t+=2)cc=obs(cueCold,aam,at(25,1),List.of(src(IrHeatSource.SHIP,"ship:6",at(25,500),aam.lockApparent*.2)),t);
+        for(int t=0;t<40;t+=2)cc=obs(cueCold,aam,at(23,1),List.of(src(IrHeatSource.SHIP,"ship:6",at(23,500),aam.lockApparent*.2)),t);
         check(!cc.captured(),"a radar cue onto a cold target never becomes a lock");
         // 6 growl follows heat
         double weak=obs(new IrRackSeekerState(),aam,null,List.of(src(IrHeatSource.SHIP,"s",at(1,600),.2)),0).signal;
@@ -66,7 +66,11 @@ public class IrRackChecks {
         // 9 dual-mode spec is longer-ranged and harder to decoy than the close AAM
         IrSeekerSpec dual=IrSeekerSpec.forMissile(com.yourname.radaraddon.guidance.aam.AamKind.AA_IR_RADAR,"antiairmissiletanshe",false);
         check(dual.range>aam.range&&dual.ccm>aam.ccm,"dual-mode seeker: longer range, better flare rejection");
-        check(IrSeekerSpec.forRack(16)==IrSeekerSpec.forRack(13),"rack 16 uses the same seeker as rack 13 (old 4000-block dual profile mismatch gone)");
+        IrSeekerSpec second=IrSeekerSpec.forRack(16);
+        check(aam!=second && aam.aircraftHullHeat && second.aircraftHullHeat,"two airborne tiers retain hull heat");
+        check(aam.isAircraftRack() && second.isAircraftRack() && second.trackScaled(2.5).isAircraftRack(),"scaled rack retains nose search");
+        check(IrSeekerLogic.weight(flare,aam)>1.5*IrSeekerLogic.weight(flare,second),"same flare affects first tier more");
+        check(IrSeekerLogic.weight(jet,aam)==IrSeekerLogic.weight(jet,second),"real targets keep their weight");
         System.out.println(fails==0?"ALL PASS "+passes:"FAILED "+fails);
         if(fails>0)System.exit(1);
     }

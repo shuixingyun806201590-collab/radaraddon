@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.guidance.aam;
 
 import com.yourname.radaraddon.combat.CombatRangeConfig;
+import com.yourname.radaraddon.guidance.ir.IrSeekerSpec;
 
 /**
  * 空空弹性能档案 — 对齐 DCS/WT 简化模型：
@@ -53,13 +54,22 @@ public record AamProfile(
      */
     public double railHalfConeDeg() {
         return switch (kind) {
-            case IR_FOX2 -> com.yourname.radaraddon.guidance.ir.IrSeekerSpec.AIRCRAFT_RACK.searchHalfDeg;
+            case IR_FOX2 -> seekerHalfConeDeg;
             case AA_IR_RADAR -> 45.0;
             case SARH_FOX1, ARH_FOX3_MED -> 62.0;
             case ARH_FOX3_FAR -> 58.0;
             case VLS_SAM -> 36.0;
             default -> seekerHalfConeDeg;
         };
+    }
+
+    public static AamProfile forRack(AamKind kind, int rackKind) {
+        if (kind != AamKind.IR_FOX2) return of(kind);
+        IrSeekerSpec spec = IrSeekerSpec.forRack(rackKind);
+        if (!spec.isAircraftRack()) return of(kind);
+        return new AamProfile(kind, spec.searchHalfDeg, spec.range, 0, 0, false, 0, 12, 1.0f,
+                spec.gimbalDeg, spec.trackRateDegPerTick, spec.memoryTicks, 25,
+                rackKind == 16 ? "近距离格斗导弹二型" : "近距离空空格斗导弹");
     }
 
     public static AamProfile of(AamKind kind) {
@@ -69,7 +79,7 @@ public record AamProfile(
                     0.0, 0.0,
                     false, 0.0, 12.0, 1.0f,
                     45.0, 12.0, 10, 25,
-                    "FOX-2 IR 近距");
+                    "近距离空空格斗导弹");
             case AA_IR_RADAR -> new AamProfile(
                     kind, 25.0, CombatRangeConfig.AA_DUAL_LOCK,
                     0.10, 0.05,

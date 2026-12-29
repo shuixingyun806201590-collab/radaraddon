@@ -3,6 +3,7 @@ package com.yourname.radaraddon;
 import com.yourname.radaraddon.combat.CombatRangeConfig;
 import com.yourname.radaraddon.flight.FlightAeroCoeff;
 import com.yourname.radaraddon.guidance.aam.AamKind;
+import com.yourname.radaraddon.guidance.ir.IrSeekerSpec;
 import net.minecraft.world.entity.Entity;
 
 /**
@@ -20,16 +21,17 @@ public final class MissileFlightProfiles {
         if (missile == null) return fallback();
         var fleet = com.yourname.radaraddon.fleet.FleetRound.of(missile);
         if (fleet != null) return fleet.profile();
-        String className = missile.getClass().getName().toLowerCase();
+        String className = missile.getClass().getName().toLowerCase(java.util.Locale.ROOT);
         AamKind kind = AamKind.fromEntity(missile);
         boolean manpads = missile.getPersistentData().getBoolean("radaraddon_manpads");
         return resolve(className, kind, manpads);
     }
 
     public static MissileFlightProfile forClass(String className) {
-        String n = className == null ? "" : className.toLowerCase();
+        String n = className == null ? "" : className.toLowerCase(java.util.Locale.ROOT);
         AamKind kind;
-        if (AamKind.isVlsSamName(n)) kind = AamKind.VLS_SAM;
+        if (n.contains("portableantiair")) kind = AamKind.IR_FOX2;
+        else if (AamKind.isVlsSamName(n)) kind = AamKind.VLS_SAM;
         else if (AamKind.isFarAamName(n)) kind = AamKind.ARH_FOX3_FAR;
         else if (AamKind.isMediumAamName(n)) kind = AamKind.SARH_FOX1;
         else if (AamKind.isAamClassName(n)) kind = AamKind.IR_FOX2;
@@ -70,10 +72,39 @@ public final class MissileFlightProfiles {
                 && !agm && !cruise && !bomb);
 
         if (bomb) return bomb(false);
-        if (manpads) {
-            return p(8.0, 0.09, 4.0, 1.35, 82.0, false, false,
-                    30, 300, 1.35, 0.9992, 0.990, 0.070, 210, 242, 1.15,
-                    FlightAeroCoeff.balance(0.09, 4.0), 0.0022);
+        // Tagged dual rounds share the ship projectile. Resolve the tag before the airframe.
+        if (kind == AamKind.AA_IR_RADAR || manpads || kind == AamKind.IR_FOX2) {
+            IrSeekerSpec ir = IrSeekerSpec.forMissile(kind, className, manpads, true);
+            if (ir == IrSeekerSpec.DUAL) {
+                return p(7.5, .11, 6.8, 1.45, 85, false, false,
+                        40, 380, 1.35, .9991, .991, .110,
+                        FlightAeroCoeff.DUAL_G_MID, FlightAeroCoeff.DUAL_G_TERM, 1.10,
+                        FlightAeroCoeff.balance(.11, 6.8), FlightAeroCoeff.DUAL_INDUCED);
+            }
+            if (ir == IrSeekerSpec.MANPADS) {
+                return p(5.5, .09, 4.0, 1.35, 82, false, false,
+                        30, 160, 1.35, .9992, .990, .110,
+                        FlightAeroCoeff.MANPADS_G_MID, FlightAeroCoeff.MANPADS_G_TERM, 1.15,
+                        FlightAeroCoeff.balance(.09, 4.0), FlightAeroCoeff.MANPADS_INDUCED);
+            }
+            if (ir == IrSeekerSpec.SHIP_AA) {
+                return p(6.5, .10, 5.8, 1.40, 84, false, false,
+                        32, 220, 1.35, .9991, .990, .120,
+                        FlightAeroCoeff.SHIP_AA_G_MID, FlightAeroCoeff.SHIP_AA_G_TERM, 1.10,
+                        FlightAeroCoeff.balance(.10, 5.8), FlightAeroCoeff.SHIP_AA_INDUCED);
+            }
+            if (ir == IrSeekerSpec.AIRCRAFT_FLIGHT_1) {
+                return p(6.0, .09, CombatRangeConfig.CLOSE_AAM_1_MAX_BPT, 1.40, 84, false, false,
+                        30, 180, 1.35, .9990, .990, .150,
+                        FlightAeroCoeff.IR_1_G_MID, FlightAeroCoeff.IR_1_G_TERM, 1.10,
+                        FlightAeroCoeff.balance(.09, CombatRangeConfig.CLOSE_AAM_1_MAX_BPT), FlightAeroCoeff.IR_1_INDUCED);
+            }
+            if (ir == IrSeekerSpec.AIRCRAFT_FLIGHT_2) {
+                return p(8.5, .11, CombatRangeConfig.IR_AAM_MAX_BPT, 1.45, 85, false, false,
+                        35, 210, 1.40, .9990, .990, .130,
+                        FlightAeroCoeff.IR_2_G_MID, FlightAeroCoeff.IR_2_G_TERM, 1.05,
+                        FlightAeroCoeff.balance(.11, CombatRangeConfig.IR_AAM_MAX_BPT), FlightAeroCoeff.IR_2_INDUCED);
+            }
         }
         if (kind == AamKind.VLS_SAM) {
             return p(8.0, CombatRangeConfig.VLS_SAM_THRUST, CombatRangeConfig.VLS_SAM_MAX_BPT,
@@ -98,13 +129,6 @@ public final class MissileFlightProfiles {
                     FlightAeroCoeff.AAM_MED_G_MID, FlightAeroCoeff.AAM_MED_G_TERM, 1.15,
                     FlightAeroCoeff.balance(CombatRangeConfig.AAM_THRUST, CombatRangeConfig.AAM_MAX_BPT),
                     FlightAeroCoeff.AAM_MED_INDUCED);
-        }
-        if (kind == AamKind.AA_IR_RADAR) {
-            return p(8.0, CombatRangeConfig.AAM_THRUST, CombatRangeConfig.IR_AAM_MAX_BPT,
-                    1.45, 85.0, false, false,
-                    40, 600, 1.35, 0.9991, 0.991, 0.120, 196, 242, 1.10,
-                    FlightAeroCoeff.balance(CombatRangeConfig.AAM_THRUST, CombatRangeConfig.IR_AAM_MAX_BPT),
-                    0.0016);
         }
         if (kind == AamKind.IR_FOX2) {
             return p(8.0, CombatRangeConfig.AAM_THRUST, CombatRangeConfig.IR_AAM_MAX_BPT,

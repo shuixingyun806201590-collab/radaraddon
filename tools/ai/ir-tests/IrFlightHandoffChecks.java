@@ -49,8 +49,8 @@ public final class IrFlightHandoffChecks {
         check(d.captured()&&d.irCue!=null&&d.targetId==42,"real rack capture consumed for launch");
         return d;
     }
-    private static Closemissile2tansheEntity launch(IrLaunchDecision d){
-        var m=new Closemissile2tansheEntity();m.world=LEVEL;m.pos=ORIGIN;m.velocity=FORWARD.scale(12);
+    private static Entity launch(byte rack,IrLaunchDecision d){
+        Entity m=rack==13?new Closemissile1tansheEntity():new Closemissile2tansheEntity();m.world=LEVEL;m.pos=ORIGIN;m.velocity=FORWARD.scale(12);
         m.getPersistentData().putLong("test_launch_ship",7);
         PendingPgBind.begin(null,d.targetId,d.shotId,d.irCue);
         PendingPgBind.onSpawned(m);PendingPgBind.acceptAdded(m);
@@ -68,7 +68,7 @@ public final class IrFlightHandoffChecks {
     private static void staticHandoff(byte rack,double range,double angle,double scale){
         scene(range,angle);MissileTuning.scale=scale;
         check(AirTargetCheck.isAir(LEVEL,42),"fixed player hull is airborne by actual classifier");
-        var m=launch(capture(rack));int steering=FlightPublisher.steerCalls;
+        var m=launch(rack,capture(rack));int steering=FlightPublisher.steerCalls;
         var s=tick(m);
         String name="rack="+rack+" distance="+range+" angle="+angle+" speedScale="+scale;
         check(s.outcome==IrSeekerStep.TRACK&&s.key.equals("ship:42"),"first flight observation TRACK "+name);
@@ -79,15 +79,15 @@ public final class IrFlightHandoffChecks {
         check(!IrSeekerFlight.blindTooLong(m),"confirmed hull does not accumulate blind self-destruct "+name);
     }
     private static void currentPoseAndSpeed(double speed){
-        scene(1000,0);MissileTuning.scale=2.5;
+        scene(950,0);MissileTuning.scale=2.5;
         // A general radar snapshot is intentionally stale, while the rack and flight scene are current.
-        target.position=at(1000,28);VsShipCache.update(LEVEL);
-        target.position=at(1000,0);target.velocity=new Vec3(speed,0,0);
+        target.position=at(950,28);VsShipCache.update(LEVEL);
+        target.position=at(950,0);target.velocity=new Vec3(speed,0,0);
         LEVEL.tick++;
-        var m=launch(capture((byte)13));
+        var m=launch((byte)13,capture((byte)13));
         // Motion during release is not another HUD observation. The first seeker tick must resample the live hull.
         target.position=target.position.add(speed*3/20.0,0,0);
-        // Keep this particular comparison inside the 1200 m sphere and outside the old cache's tracking gate.
+        // Keep this particular comparison inside the 1000 m sphere and outside the old cache's tracking gate.
         var s=tick(m);
         check(s.outcome==IrSeekerStep.TRACK,"current loaded pose beats stale launch/radar pose, speed="+speed);
         check(s.trackPoint!=null&&s.trackPoint.distanceTo(target.position)<1e-8,"flight follows actual target point, speed="+speed);
@@ -100,12 +100,12 @@ public final class IrFlightHandoffChecks {
     }
     private static void lossAndReturn(String reason){
         scene(900,0);MissileTuning.scale=2.5;
-        var m=launch(capture((byte)16));var s=tick(m);
+        var m=launch((byte)16,capture((byte)16));var s=tick(m);
         check(s.outcome==IrSeekerStep.TRACK,"loss scenario starts with real TRACK "+reason);
         if(reason.equals("unloaded"))target.loaded=false;
         if(reason.equals("occluded"))SensorScanOps.clear=false;
         if(reason.equals("surface"))target.position=new Vec3(0,66,900);
-        if(reason.equals("outside-range"))target.position=at(1200.01,0);
+        if(reason.equals("outside-range"))target.position=at(1400.01,0);
         boolean memory=false,lost=false,phantom=false;
         long first=s.lastStep;
         for(int i=0;i<20;i++){
@@ -122,7 +122,7 @@ public final class IrFlightHandoffChecks {
         check(s.outcome==IrSeekerStep.TRACK&&s.key.equals("ship:42"),"same hull reacquired after "+reason);
     }
     private static void shortMemoryReturn(){
-        scene(900,0);MissileTuning.scale=2.5;var m=launch(capture((byte)13));var s=tick(m);
+        scene(900,0);MissileTuning.scale=2.5;var m=launch((byte)13,capture((byte)13));var s=tick(m);
         SensorScanOps.clear=false;
         for(int i=0;i<3;i++)s=tick(m);
         check(s.outcome==IrSeekerStep.MEMORY,"short gap keeps MEMORY");
@@ -131,9 +131,9 @@ public final class IrFlightHandoffChecks {
         check(s.outcome==IrSeekerStep.TRACK&&s.key.equals("ship:42"),"reacquire during memory window");
     }
     private static void rejectedFirstObservation(String reason){
-        scene(1200,0);MissileTuning.scale=2.5;var m=launch(capture((byte)13));
+        scene(1000,0);MissileTuning.scale=2.5;var m=launch((byte)13,capture((byte)13));
         if(reason.equals("unloaded"))target.loaded=false;
-        else target.position=at(1200.01,0);
+        else target.position=at(1000.01,0);
         var s=tick(m);
         check(s.outcome!=IrSeekerStep.TRACK&&s.trackPoint==null,"captured cue alone cannot grant first TRACK "+reason);
     }
@@ -157,7 +157,7 @@ public final class IrFlightHandoffChecks {
     }
     private static boolean dualSeen;
     public static void main(String[] args){
-        for(byte rack:new byte[]{13,16})for(double range:new double[]{475,1200})for(double angle:new double[]{0,35,44})for(double scale:new double[]{1,2.5})
+        for(byte rack:new byte[]{13,16})for(double range:new double[]{475,rack==13?1000:1400})for(double angle:new double[]{0,rack==13?15:35,rack==13?23:41})for(double scale:new double[]{1,2.5})
             staticHandoff(rack,range,angle,scale);
         currentPoseAndSpeed(0);currentPoseAndSpeed(200);currentPoseAndSpeed(500);
         for(String reason:List.of("unloaded","occluded","surface","outside-range"))lossAndReturn(reason);
@@ -169,6 +169,7 @@ public final class IrFlightHandoffChecks {
 }
 
 // Test airframes deliberately use the production class-name classifier, without an AamKind override.
+final class Closemissile1tansheEntity extends Entity {}
 final class Closemissile2tansheEntity extends Entity {}
 final class AntiairmissiletansheEntity extends Entity {}
 final class PortableantiairmissileEntity extends Entity {}

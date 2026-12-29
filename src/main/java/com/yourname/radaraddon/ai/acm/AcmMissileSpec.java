@@ -62,8 +62,8 @@ public final class AcmMissileSpec {
 	/** Copy of the source numbers (integrate@e2e467dc). See class comment. */
 	public static AcmMissileSpec defaults(int kind) {
 		if (kind == AcmKinds.IR) {
-			return new AcmMissileSpec(kind, 0.08, 35, 320, 1.40, 6.60, 1.40, 0.990, balance(0.08, 6.60), 1.05,
-					2500.0, 0.0, false, 600.0, 45.0); // CLOSE_AAM_FLY (IR-1, 10-26)
+			return new AcmMissileSpec(kind, 0.09, 30, 180, 1.35, 6.20, 1.40, 0.990, balance(0.09, 6.20), 1.10,
+					1600.0, 0.0, false, 1000.0, 24.0);
 		}
 		if (kind == AcmKinds.SARH) {
 			return new AcmMissileSpec(kind, 0.08, 45, 650, 1.30, 5.25, 1.50, 0.993, balance(0.08, 5.25), 1.15,

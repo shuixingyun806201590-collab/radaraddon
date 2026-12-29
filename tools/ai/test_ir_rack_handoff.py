@@ -81,9 +81,8 @@ def use_air_classifier():
     extend_stub(P+"vs2.VsPhysics", "public static AABB transformedHullBounds(Object ship){return worldBounds(ship);}")
     stub(MC+"util.Mth", "class $ {public static int floor(double value){return (int)Math.floor(value);}}")
     extend_stub(SERVER+"ServerLevel", """
-        public int ground=63; public boolean terrain=true;
-        public ServerLevel getChunkSource(){return this;}
-        public ServerLevel getChunkNow(int x,int z){return terrain?this:null;}
+        public int ground=63;
+        public boolean hasChunkAt(net.minecraft.core.BlockPos pos){return terrain;}
         public int getHeight(net.minecraft.world.level.levelgen.Heightmap.Types type,int x,int z){return ground-1;}
     """)
     src = LOCAL.parents[1]/"src/main/java/com/yourname/radaraddon"

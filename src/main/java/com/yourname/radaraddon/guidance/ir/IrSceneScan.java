@@ -52,10 +52,10 @@ public final class IrSceneScan {
     public static List<IrHeatSource> scan(ServerLevel l,Vec3 pos,Vec3 axis,double halfDeg,IrSeekerSpec spec,long ownShip,UUID ownEntity,boolean airOnly){
         List<IrHeatSource> out=new ArrayList<>();
         double cosHalf=Math.cos(Math.toRadians(Math.min(89,halfDeg+1.5))),rangeSq=spec.range*spec.range;
-        // Rounding a point on the range sphere can put its squared length one ULP above the boundary.
-        boolean aircraftRack = airOnly && spec == IrSeekerSpec.AIRCRAFT_RACK;
+        // Rounding both axes of a diagonal (e.g. 1400 m at 41 degrees) can add two ULPs to d².
+        boolean aircraftRack = airOnly && spec.isAircraftRack();
         boolean aircraftHull = airOnly && spec.aircraftHullHeat;
-        if (aircraftHull) rangeSq = Math.nextUp(rangeSq);
+        if (aircraftHull) rangeSq += 2 * Math.ulp(rangeSq);
         long[] ownParts = aircraftHull ? OwnAirframe.members(l, ownShip) : AirframeGraph.NONE;
         // VS ships and aircraft: one shared per-tick snapshot, no per-scan query/sort
         IrSceneShipsSnap snap=IrSceneShips.get(l);

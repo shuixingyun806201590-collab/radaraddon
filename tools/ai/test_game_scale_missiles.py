@@ -40,6 +40,9 @@ public class Entity {private final net.minecraft.nbt.CompoundTag tag=new net.min
 '''
 HARNESS = r'''package com.yourname.radaraddon.flight;
 import com.yourname.radaraddon.MissileFlightProfile;
+import com.yourname.radaraddon.guidance.aam.AamKind;
+import com.yourname.radaraddon.guidance.aam.AamProfile;
+import com.yourname.radaraddon.guidance.ir.IrSeekerSpec;
 import com.yourname.radaraddon.MissileFlightProfiles;
 import com.yourname.radaraddon.fleet.FleetRound;
 import java.util.*;
@@ -122,10 +125,36 @@ public class GameScaleProbe {
    check(targets.containsKey(r),"new guided round needs a target: "+r);profile(r.name(),r.profile(),targets.get(r));
   }
   var near=MissileFlightProfiles.forClass("Closemissile1tansheEntity");
+  var second=MissileFlightProfiles.forClass("Closemissile2tansheEntity");
+  check(near.equals(MissileFlightProfiles.forClass("closemissile_1")),"first airframe alias");
+  check(second.equals(MissileFlightProfiles.forClass("closemissile_2")),"second airframe alias");
+  check(near.maxTurnDegPerTick()==6 && second.maxTurnDegPerTick()==8.5,"turn tiers");
+  check(near.burnTicks()==180 && second.burnTicks()==210,"burn tiers");
+  check(near.structGMid()==220 && second.structGMid()==320,"midcourse tiers");
+  check(near.structGTerminal()==265 && second.structGTerminal()==380,"terminal tiers");
+  check(near.inducedCoeff()==.0032 && second.inducedCoeff()==.0026,"induced drag tiers");
+  for(int rack:new int[]{13,16}){
+   var spec=IrSeekerSpec.forRack(rack);
+   var flight=IrSeekerSpec.forMissile(AamKind.IR_FOX2,rack==13?"closemissile_1":"closemissile_2",false,true);
+   var hud=AamProfile.forRack(AamKind.IR_FOX2,rack);
+   check(flight==(rack==13?IrSeekerSpec.AIRCRAFT_FLIGHT_1:IrSeekerSpec.AIRCRAFT_FLIGHT_2),"flight tier "+rack);
+   check(spec.isAircraftRack() && !flight.isAircraftRack() && flight.aircraftHullHeat && spec.aircraftHullHeat,"rack and flight roles "+rack);
+   check(spec.range==(rack==13?1000:1400) && spec.range==flight.range && spec.range==hud.seekerRange(),"lock limits "+rack);
+   check(spec.searchHalfDeg==(rack==13?24:42) && spec.searchHalfDeg==hud.railHalfConeDeg(),"rail cone "+rack);
+   var scaled=flight.trackScaled(2.5);
+   check(scaled.aircraftHullHeat && !scaled.isAircraftRack() && scaled.trackRateDegPerTick==spec.trackRateDegPerTick*2.5,"scaled flight role "+rack);
+  }
+  check(IrSeekerSpec.forRack(99)==IrSeekerSpec.AAM && IrSeekerSpec.aircraftKind("closemissile_10")==0,"unassigned tier");
+  check(IrSeekerSpec.forMissile(AamKind.IR_FOX2,"closemissile_2",false,false)==IrSeekerSpec.AAM,"air-only guard");
+  check(IrSeekerSpec.forMissile(AamKind.AA_IR_RADAR,"AntiairmissiletansheEntity",true,true)==IrSeekerSpec.DUAL,"dual tag priority");
   var medium=MissileFlightProfiles.forClass("Missile2tansheEntity");
   var far=MissileFlightProfiles.forClass("Farmissile1tansheEntity");
   var sam=MissileFlightProfiles.forClass("Groundmissile3tansheEntity");
-  profile("GENERIC_IR",near,330);profile("GENERIC_MEDIUM",medium,300);profile("GENERIC_FAR",far,400);profile("GENERIC_SAM",sam,350);
+  profile("GENERIC_IR",near,310);
+  profile("GENERIC_IR_2",MissileFlightProfiles.forClass("Closemissile2tansheEntity"),330);
+  profile("GENERIC_SHIP_AA",MissileFlightProfiles.forClass("AntiairmissiletansheEntity"),290);
+  profile("GENERIC_DUAL",MissileFlightProfiles.forClass("portableantiairmissile_2"),340);
+  profile("GENERIC_MEDIUM",medium,300);profile("GENERIC_FAR",far,400);profile("GENERIC_SAM",sam,350);
   profile("GENERIC_ARM",MissileFlightProfiles.forClass("ArmmissiletansheEntity"),250);
   var lmur=MissileFlightProfiles.forClass("com.yourname.radaraddon.bread.entity.Lmur305TvguidedtansheEntity");
   check(lmur==MissileFlightProfiles.forClass("radaraddon:lmur_305"),"LMUR class and registry use one profile");
@@ -175,8 +204,8 @@ def main():
     args = ap.parse_args()
     source = args.source_root.resolve() / 'src/main/java/com/yourname/radaraddon'
     source_contracts(source)
-    names = list(dict.fromkeys(fleet.names + ['MissileFlightProfiles.java', 'combat/CombatRangeConfig.java',
-        'flight/MissileFlightScale.java', 'guidance/aam/AamKind.java', 'guidance/AgmFamily.java']))
+    names = list(dict.fromkeys(fleet.names + ['MissileFlightProfiles.java', 'guidance/ir/IrSeekerSpec.java', 'combat/CombatRangeConfig.java',
+        'flight/MissileFlightScale.java', 'guidance/aam/AamProfile.java', 'guidance/aam/AamKind.java', 'guidance/AgmFamily.java']))
     java_targets = '\n'.join('targets.put(FleetRound.%s,%.1f);' % (key, value) for key, value in FLEET_CAPS.items())
     with tempfile.TemporaryDirectory(prefix='game-scale-missiles-') as tmp:
         tmp = Path(tmp)
