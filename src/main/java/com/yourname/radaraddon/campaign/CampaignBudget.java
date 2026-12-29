@@ -57,7 +57,7 @@ final class CampaignBudget {
     }
 
     static boolean room() {
-        return !recovering && !spiked && System.nanoTime() - start < BUDGET_NS;
+        return !recovering && !spiked && holdTicks == 0 && System.nanoTime() - start < BUDGET_NS;
     }
 
     /** May a heavy operation run now: inside the budget, or the first one this tick. False counts it as deferred. */
@@ -79,6 +79,8 @@ final class CampaignBudget {
         return holdTicks == 0 && !heavyDone && room();
     }
 
+    static boolean catchingUp() { return recovering || spiked || holdTicks > 0; }
+
     /** Nothing heavy has run yet this tick (the light per-tick work does not count) and no catch-up hold: a big spawn may go (CampaignSpawnPace). */
     static boolean fresh() {
         return !recovering && holdTicks == 0 && !heavyDone && !spiked;
@@ -91,7 +93,7 @@ final class CampaignBudget {
     static void spike(int ticks) {
         heavyDone = true;
         spiked = true;
-        holdTicks = Math.max(holdTicks, ticks);
+        holdTicks = Math.max(holdTicks, ticks + 1); // begin() decrements before checking the next tick.
     }
 
     static void end(long clock) {

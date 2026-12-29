@@ -12,6 +12,8 @@ public final class SoldierSense {
     public boolean locked;
     /** A point to go to (the director's target sector, spread per squad member); and whether we are there. */
     public boolean goal, atGoal;
+    /** Active sector objective, never a manual guard or withdrawal. */
+    public boolean push;
     /** Standing behind something solid toward the threat; a better spot was found nearby. */
     public boolean inCover, coverNear;
     /** Hit within the last 2 s. */

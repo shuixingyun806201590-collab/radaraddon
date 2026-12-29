@@ -59,7 +59,7 @@ public final class CampaignContestGround {
 
     /** A stronghold's counterattack T-72. */
     public static boolean contest(@Nullable CampaignUnit u) {
-        return u != null && u.kind == CampaignKind.T72 && ContestGroundPlan.contestGroup(u.group);
+        return u != null && u.kind == CampaignKind.ARMOR && ContestGroundPlan.contestGroup(u.group);
     }
 
     /** Any counterattack T-72 alive (the ground AI runs for them even under ground_ai 0). */
@@ -166,7 +166,7 @@ public final class CampaignContestGround {
 
     private static void tanks(ServerLevel l, CampaignSavedData d, CampaignSite s, ContestGroundState st) {
         int group = ContestGroundPlan.group(s.id), alive = 0;
-        for (CampaignUnit u : d.units.values()) if (u.kind == CampaignKind.T72 && u.group == group && u.alive()) alive++;
+        for (CampaignUnit u : d.units.values()) if (u.kind == CampaignKind.ARMOR && u.group == group && u.alive()) alive++;
         if (st.lastTanks < 0) st.lastTanks = alive;
         for (int k = alive; k < st.lastTanks; k++) st.tankCooldowns.add(d.clock + ContestGroundPlan.tankCooldown(s.wave, s.fast));
         st.lastTanks = alive;
@@ -197,7 +197,7 @@ public final class CampaignContestGround {
             int j = ContestGroundPlan.at(along, along[i] + 15.0 * k);   // a column down the road, 15 m apart
             Vec3 at = new Vec3(r.x[j] + 0.5, r.y[j], r.z[j] + 0.5);
             if (first == null) first = at;
-            CampaignUnit u = CampaignRuntime.newUnit(d, owner, CampaignKind.T72, at);
+            CampaignUnit u = CampaignRuntime.newUnit(d, owner, CampaignKind.ARMOR, at);
             u.group = group;
             u.home = at;   // where it goes back to once the wave is over
             u.task = "PATROL";
@@ -329,7 +329,7 @@ public final class CampaignContestGround {
             }
             if (st.overSince < 0) {
                 st.overSince = d.clock;
-                RadarAddonMod.LOGGER.info("[Contest] site {} wave over: its counterattack T-72s hold fire, drive back and leave once no player is within {} m",
+                RadarAddonMod.LOGGER.info("[Contest] site {} wave over: its counterattack tanks hold fire, drive back and leave once no player is within {} m",
                         id, Math.round(SiegeTankStay.UNSEEN));
             }
             if (watchers == null) watchers = watchers(l);
@@ -338,7 +338,7 @@ public final class CampaignContestGround {
             for (double[] w : watchers) gap = Math.min(gap, Math.hypot(w[0] - u.pos.x, w[1] - u.pos.z));
             if (!SiegeTankStay.leave(real, gap, d.clock - st.overSince)) continue;
             CampaignGroundTanks.retire(l, d, u);
-            if (u.retired) RadarAddonMod.LOGGER.info("[Contest] site {} counterattack T-72 {} sent home ({}, nearest player {} m)", id, u.contact,
+            if (u.retired) RadarAddonMod.LOGGER.info("[Contest] site {} counterattack tank {} sent home ({}, nearest player {} m)", id, u.contact,
                     real ? "hull deleted" : "virtual", Double.isFinite(gap) ? Math.round(gap) : -1);
         }
         // a site that fights again (the next wave) starts its stand-down clock over

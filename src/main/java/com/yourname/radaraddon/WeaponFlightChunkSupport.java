@@ -223,6 +223,7 @@ public final class WeaponFlightChunkSupport {
 
     public static boolean isChunkloadWeapon(Entity e) {
         if (e == null) return false;
+        if (e instanceof com.yourname.radaraddon.bread.entity.MortartansheEntity m && m.isSiegeRound()) return false;
         if (BreadMissileVsSafety.isFlameProjectile(e) || BreadMissileVsSafety.isDecoyProjectile(e)) return false;
         // Dual 有 RPL，绝不能再进本模组票/getChunk（AI 船开火后会把世界 tick 卡死）。
         if (isCbcmsDualCannon(e)) return false;

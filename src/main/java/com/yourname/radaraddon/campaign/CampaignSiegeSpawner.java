@@ -6,7 +6,7 @@ import com.yourname.radaraddon.campaign.siege.SiegeTankTown;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * PL-016 S5: one town defender into the campaign — a T-72 unit (virtual until a player is near; {@link CampaignGroundTanks} builds it
+ * PL-016 S5: one town defender into the campaign — a blueprint-backed armor unit (virtual until a player is near; {@link CampaignGroundTanks} builds it
  * on its spot) of the town's defenders' group, holding its sector, owned by the nearest standing node (an anchor for the save).
  * Set {@link #d} before {@link SiegeTankPlan#consume}. Top-level (project rule: types used on the tick path).
  */
@@ -20,12 +20,12 @@ final class CampaignSiegeSpawner implements SiegeTankSpawner {
 
 	@Override
 	public boolean spawn(SiegeTankTown town, int hold, int in) {
-		if (in < 0 || in >= town.count() || town.holder[in] != com.yourname.radaraddon.campaign.siege.SiegeCapture.FOE
+		if (d == null || hold < 0 || hold >= town.count() || in < 0 || in >= town.count() || town.holder[in] != com.yourname.radaraddon.campaign.siege.SiegeCapture.FOE
                 || town.sectors.at((int)Math.floor(town.seedX[in]), (int)Math.floor(town.seedZ[in])) != in) return false;
         CampaignNode owner = CampaignSiegeTanks.owner(d, town.cx, town.cz);
 		if (owner == null) return false;
 		Vec3 at = new Vec3(town.seedX[in], town.seedY(in), town.seedZ[in]);   // 11-12 audit: a quarter's seed has no street level (was y 1)
-        String key=null;
+        String key;
         if(town.zone==activeTown && defense!=null){
             boolean spider=defense.has(CityCorps.BIONIC);
             boolean ready=nReady && (spider ? d.heavy.free(level,d,activeTown,"s50")
@@ -46,10 +46,10 @@ final class CampaignSiegeSpawner implements SiegeTankSpawner {
             if(CityDefense.N54.equals(key))tankReady=false;
             if(CityDefense.IFV.equals(key))ifvReady=false;
             live++;
-        }
-        CampaignUnit u = CampaignRuntime.newUnit(d, owner, CampaignKind.T72, at);
+        } else return false;
+        CampaignUnit u = CampaignRuntime.newUnit(d, owner, CampaignKind.ARMOR, at);
         u.group = SiegeTankPlan.group(town.zone);
-        if(key!=null)u.blueprint=key;
+        u.blueprint=key;
         if(CityDefense.IFV.equals(key)||CityDefense.N1000.equals(key)||CityDefense.S50.equals(key))u.awaitingLift=false;
 		u.siegeSector = hold;
 		// home = the sector it holds (11-12 audit: was its way in): with no goal posted (a reload) it patrols round the sector it holds

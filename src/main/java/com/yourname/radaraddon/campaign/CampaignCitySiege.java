@@ -715,13 +715,13 @@ public final class CampaignCitySiege {
         int liveTanks = 0, contact = 0;
         for (CampaignUnit u : d.units.values()) {
             if (!u.alive()) continue;
-            if (u.kind == CampaignKind.T72 && CampaignFront.flat(u.pos, c) <= r + NEAR) {
+            if (u.kind == CampaignKind.ARMOR && CampaignFront.flat(u.pos, c) <= r + NEAR) {
                 liveTanks++;
                 // PL-016 S5 (11-12 audit): only a hull on the ground holds a sector. A virtual T-72 (not built yet: no open street
                 // round it, the real-tank budget full) is nowhere a player can see or shoot, yet it kept its sector from ever being taken
                 if (u.live()) tally.enemy(sec, u.pos.x, u.pos.y, u.pos.z, ground(l, u.pos));
             }
-            if ((u.kind == CampaignKind.T72 && u.live() || u.group == group(slot)) && touches(u.pos, near)) contact++;
+            if ((u.kind == CampaignKind.ARMOR && u.live() || u.group == group(slot)) && touches(u.pos, near)) contact++;
         }
         city.infantryCap = SiegeDirector.scaled((int)d.config.get("siege_infantry_cap"), inTown.size());
         if (infantry != null) { infantry.count(l, slot, sec, tally); contact += infantry.contact(l, slot, CONTACT); }   // S8 soldiers count as enemies in their sectors and as contact

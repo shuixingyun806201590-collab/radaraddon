@@ -62,7 +62,7 @@ public final class RemoteVehicle {
         for(var u:campaignUnits){
             if(!u.alive() || u.awaitingLift || u.shell || !CampaignIntel.inWorld(u.pos))continue;
             int type=switch(u.kind){
-                case T72 -> CampaignGroundTanks.owns(d,u)?RemoteBattle.TANK:-1;
+                case ARMOR -> CampaignGroundTanks.owns(d,u)?RemoteBattle.TANK:-1;
                 case HELI -> RemoteBattle.HELI;
                 case TRUCK -> RemoteBattle.TRUCK;
                 default -> -1;
@@ -71,7 +71,7 @@ public final class RemoteVehicle {
             if(u.live() && !used.add(u.shipId))continue;
             String key="V"+u.id;
             out.put(key,new RemoteVehicle(key,null,u.pos,type,u.shipId,null,u,
-                    u.kind!=CampaignKind.T72 || !(CampaignSiegeTanks.standDown(u) || CampaignContestGround.standDown(d,u))));
+                    u.kind!=CampaignKind.ARMOR || !(CampaignSiegeTanks.standDown(u) || CampaignContestGround.standDown(d,u))));
         }
         return out;
     }

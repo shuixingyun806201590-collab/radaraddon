@@ -50,37 +50,58 @@ public final class GroundScene {
     }
 
     public static void begin(Matrix4f projection, long now, boolean allowed) {
-        if (snapshot != null && now > expiry) { snapshot = null; index.clear(); }
-        pass = allowed && projection.m23() < 0;
-        Arrays.fill(drawn, false);
         var mc = Minecraft.getInstance();
         // The pod's 1x lens is 40 degrees, regardless of the vanilla FOV slider.
         double base = LaserPodClientController.isActive() ? EoCameraMath.POD_FOV[0] : mc.options.fov().get();
-        ratio = GroundLod.ratio(projection.m11(), base);
-        vanillaFar = projection.m32() / (projection.m22() + 1.0);
+        begin(projection, now, allowed, base);
         GroundGeometry.frame();
     }
 
+    static void begin(Matrix4f projection, long now, boolean allowed, double base) {
+        if (snapshot != null && now > expiry) { snapshot = null; index.clear(); }
+        pass = allowed && projection.m23() < 0;
+        Arrays.fill(drawn, false);
+        ratio = GroundLod.ratio(projection.m11(), base);
+        vanillaFar = projection.m32() / (projection.m22() + 1.0);
+    }
+
+    public static boolean inPass() { return pass; }
     public static boolean active() { return !index.isEmpty(); }
 
     /** Returns the native level, or -1 to hand the entire draw to the depth-aware pass. */
     public static int nativeLevel(BlockPos root, int type, double distance, int prior) {
         int slot = pass ? index.getOrDefault(root.asLong(), -1) : -1;
-        if (slot < 0 || (snapshot.appearance()[slot] & 7) != type)
+        if (slot < 0) return GroundLod.choose(distance * ratio, prior);
+        if ((snapshot.appearance()[slot] & 7) != type) {
+            drawn[slot] = true; // the root was replaced between snapshots
             return GroundLod.choose(distance * ratio, prior);
+        }
         int lod = previous[slot] = GroundLod.choose(distance * ratio, previous[slot]);
-        if (lod >= 2 || distance + 12 >= vanillaFar || (lod == 1 && type <= GroundImage.PAC3
+        if (distance + 12 >= vanillaFar) return -1;
+        if (type <= GroundImage.PAC3 && (lod >= 2 || (lod == 1
                 && !com.yourname.radaraddon.fleet.client.SamModels.ready(type == GroundImage.PAC2 ?
-                "patriot_launcher_pac2" : "patriot_launcher_pac3_mse"))) return -1;
+                "patriot_launcher_pac2" : "patriot_launcher_pac3_mse")))) return -1;
         drawn[slot] = true;
         return lod;
+    }
+
+    static int proxyLevel(int slot, double distance) {
+        if (!pass || drawn[slot] || distance > GroundImage.RANGE) return -1;
+        int skin = snapshot.appearance()[slot];
+        if (skin < 0) return 2;
+        int level = previous[slot] = GroundLod.choose(distance * ratio, previous[slot]);
+        return (skin & 7) >= GroundImage.TOR ? vehicleLevel(distance, level) : level;
+    }
+
+    static int vehicleLevel(double distance, int level) {
+        // Keep higher detail under optical zoom; no silhouette downgrade within the vehicle range.
+        return distance <= 1500 ? Math.min(level, 2) : level;
     }
 
     public static void draw(Vec3 eye, double time, ShaderInstance shader, Matrix4f view,
                             Matrix4f projection, FrustumIntersection frustum) {
         if (!pass || snapshot == null) return;
         for (int i = 0; i < snapshot.roots().length; ++i) {
-            if (drawn[i]) continue;
             long key = snapshot.roots()[i];
             int skin = snapshot.appearance()[i];
             float x = (float)(BlockPos.getX(key) + .5 - eye.x);
@@ -88,10 +109,10 @@ public final class GroundScene {
             float z = (float)(BlockPos.getZ(key) + .5 - eye.z);
             if (!frustum.testSphere(x, y + 3, z, 10)) continue;
             double distance = Math.sqrt(x*x + (y+1)*(y+1) + z*z);
-            if (distance > GroundImage.RANGE) continue;
-            int lod = previous[i] = GroundLod.choose(distance * ratio, previous[i]);
+            int lod = proxyLevel(i, distance);
+            if (lod < 0) continue;
             transform.set(view).translate(x,y,z).rotateY(-(skin >> 3 & 3) * (float)Math.PI * .5f);
-            GroundGeometry.draw(skin & 7, skin >> 5, lod, transform, projection, shader, time);
+            GroundGeometry.draw(GroundGeometry.model(skin), skin >> 5 & 3, lod, transform, projection, shader, time);
         }
     }
 
@@ -102,7 +123,7 @@ public final class GroundScene {
                            Matrix4f view, Matrix4f projection) {
         int lod = GroundLod.choose(distance * ratio, old);
         transform.set(view).translate(x, y - halfHeight, z).rotate(rotation);
-        GroundGeometry.draw(GroundImage.T72, faction & 3, lod, transform, projection, shader, time);
+        GroundGeometry.draw(GroundImage.T72, faction & 3, vehicleLevel(distance, lod), transform, projection, shader, time);
         return lod;
     }
 

@@ -107,22 +107,20 @@ public final class CampaignGroundTanks {
 
     // The existing saved campaign key survives unload, rejoin and virtual travel.
     static String hullModel(CampaignUnit u) {
-        // Existing non-airlift saves retain their original hull. New automatic armor
-        // records the selected vehicle independently of the historical tank enum.
+        // The saved blueprint selects the chassis independently of the armor category.
         if(CityDefense.N1000.equals(u.blueprint))return "n1000";
         if(CityDefense.N90.equals(u.blueprint))return "n90m";
         if(CityDefense.Z90.equals(u.blueprint))return "z90m";
         if(CityDefense.N54.equals(u.blueprint))return "n54";
         if(CityDefense.S50.equals(u.blueprint))return "s50";
-        if (CampaignSiegeTanks.siege(u)) {
-            if ("radaraddon:ifv8".equals(u.blueprint)) return "ifv8";
-        }
-        return BLUEPRINT;
+        if(CityDefense.IFV.equals(u.blueprint))return "ifv8";
+        // Preserve existing hulls and wrecks only. A virtual unit must build an active model.
+        return u.shipId>0 || !u.alive() ? BLUEPRINT : "n90m";
     }
 
-	/** Siege variants share the T72 ledger, but the legacy wreck block depicts only the original hull. */
+	/** Siege variants share the armor ledger, but the legacy wreck block depicts only the original hull. */
 	static boolean usesLegacyWreck(CampaignUnit u) {
-		return u.kind != CampaignKind.T72 || BLUEPRINT.equals(hullModel(u));
+		return u.kind != CampaignKind.ARMOR || BLUEPRINT.equals(hullModel(u));
 	}
 
 	public static final String HOLD_TASK = "GV_HOLD";
@@ -204,7 +202,7 @@ public final class CampaignGroundTanks {
 	 * exists only during a siege and is never laid as a static block, whatever ground_ai says).
 	 */
 	public static boolean owns(CampaignSavedData d, CampaignUnit u) {
-		return u != null && u.kind == CampaignKind.T72 && (enabled(d) || CampaignSiegeTanks.siege(u) || CampaignContestGround.contest(u));   // CZ-G: so is a stronghold's counterattack tank
+		return u != null && u.kind == CampaignKind.ARMOR && (enabled(d) || CampaignSiegeTanks.siege(u) || CampaignContestGround.contest(u));   // CZ-G: so is a stronghold's counterattack tank
 	}
 
 	/** The zone whose road net a tank marches on: a town defender's town zone, a counterattack tank's site zone (CZ-G), else its node's. */
@@ -294,7 +292,7 @@ public final class CampaignGroundTanks {
 		Map<Integer, List<CampaignUnit>> groups = new HashMap<>();
 		Set<UUID> alive = new HashSet<>();
 		for (CampaignUnit u : d.units.values()) {
-			if (u.kind != CampaignKind.T72 || !u.alive() || u.awaitingLift) continue;
+			if (u.kind != CampaignKind.ARMOR || !u.alive() || u.awaitingLift) continue;
 			boolean contest = CampaignContestGround.contest(u);
 			if (!all && !CampaignSiegeTanks.siege(u) && !contest) continue;
 			alive.add(u.id);
@@ -639,6 +637,10 @@ public final class CampaignGroundTanks {
 
 	private static boolean startBuild(ServerLevel l, CampaignSavedData d, CampaignUnit u, CampaignGroundTank rt, CampaignGroundPlatoon p) {
 		String model = hullModel(u);
+		if ("n90m".equals(model) && !CityDefense.N90.equals(u.blueprint)) {
+			u.blueprint = CityDefense.N90; // Pin the legacy downgrade across attach and reload.
+			d.setDirty();
+		}
 		GroundBlueprint bp = GroundTankSpawner.blueprint(l, model);
 		if (bp == null) {
 			rt.why = "没有蓝图 " + model;
@@ -1605,7 +1607,7 @@ public final class CampaignGroundTanks {
 	 * Release every hull, including variants. Only the original T-72 gets a salvage block.
 	 */
 	static void died(ServerLevel l, CampaignSavedData d, CampaignUnit u) {
-		if (u.kind != CampaignKind.T72) return;
+		if (u.kind != CampaignKind.ARMOR) return;
 		boolean laid = WRECK_LAID.equals(u.diagnostic);
 		CampaignGroundTank rt = TANKS.remove(u.id);
 		double heading = rt != null && rt.tac != null ? rt.tac.picture.heading : 0.0;
@@ -1748,7 +1750,7 @@ public final class CampaignGroundTanks {
 		long id = VsPhysics.shipId(VsPhysics.shipAt(l, pos));
 		if (id == 0) return null;
 		CampaignUnit u = CampaignRuntime.unit(l, id);
-		return u != null && u.kind == CampaignKind.T72 && u.live() ? u : null;
+		return u != null && u.kind == CampaignKind.ARMOR && u.live() ? u : null;
 	}
 
 	/** CampaignCbcHits.stamp: a cannon round leaving one of our tanks (on its hull, or within 10 m of it) → that unit's contact, else 0. */

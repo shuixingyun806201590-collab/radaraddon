@@ -11,15 +11,15 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ShaderInstance;
 import org.joml.Matrix4f;
 
-/** Cache by six silhouettes, four paint schemes and four detail levels. No per-contact GL
+/** Cache by model (including wrecks), four paint schemes and four detail levels. No per-contact GL
  * objects. Releasing on resource reload also drops the baked palette. */
 final class GroundGeometry {
     private static final String[] IDS = {"patriot_launcher_pac2", "patriot_launcher_pac3_mse",
-            "tor", "gepard", "smerch", "t72"};
+            "tor", "gepard", "smerch", "t72", "tor_wreck", "gepard_wreck", "smerch_wreck", "t72_wreck"};
     private static final String[] SUFFIX = {"", "_lod1", "_lod2"};
     static final int[] PAINT = {0x707948, 0xc29d61, 0x657f84, 0x936b51};
     static final int[] BAND = {0xcd6035, 0x4aa4db, 0xe5c357, 0xc9cbc5};
-    private static final GroundGeometry[] cache = new GroundGeometry[6 * 4 * 4];
+    private static final GroundGeometry[] cache = new GroundGeometry[IDS.length * 4 * 4];
     private static final BufferBuilder body = new BufferBuilder(65536), antenna = new BufferBuilder(4096);
     private static int budget;
     private final VertexBuffer hull, radar;
@@ -44,6 +44,14 @@ final class GroundGeometry {
         return vbo;
     }
 
+    static int model(int skin) {
+        return (skin & 7) + ((skin & 128) == 0 ? 0 : 4);
+    }
+
+    static String vehicleModel(int type, int lod) {
+        return IDS[type] + SUFFIX[lod];
+    }
+
     private GroundGeometry(int type, int faction, int lod) {
         body.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
         antenna.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
@@ -58,7 +66,7 @@ final class GroundGeometry {
                  var skin = NativeImage.read(in)) {
                 paint.skin = skin;
                 if (pac) SamModels.patriotView(name, paint, lod != 0);
-                else VehicleModels.draw(name + SUFFIX[lod], VehiclePose.REST, new PoseStack(), ignored -> paint, 0, 0);
+                else VehicleModels.draw(vehicleModel(type, lod), VehiclePose.REST, new PoseStack(), ignored -> paint, 0, 0);
             } catch (IOException ex) {
                 body.endOrDiscardIfEmpty(); antenna.endOrDiscardIfEmpty();
                 throw new UncheckedIOException("Ground proxy palette " + texture, ex);
@@ -74,6 +82,7 @@ final class GroundGeometry {
                      ShaderInstance shader, double time) {
         int key = (type * 4 + faction) * 4 + lod;
         if (cache[key] == null && lod < 3) {
+            if (budget < 1 && type > GroundImage.T72) return; // never substitute a living hull for a wreck
             if (budget < 1 || type <= GroundImage.PAC3 && lod < 2 && !SamModels.ready(IDS[type]))
                 key = key - lod + 3;
             else --budget;
@@ -85,7 +94,7 @@ final class GroundGeometry {
             mesh.hull.bind();
             mesh.hull.drawWithShader(model, projection, shader);
         }
-        if (mesh.radar != null) {
+        if (mesh.radar != null && type <= GroundImage.T72) {
             model.translate(mesh.pivotX, 0, mesh.pivotZ)
                     .rotateY((float)((time % 40) * Math.PI / 20)).translate(-mesh.pivotX, 0, -mesh.pivotZ);
             mesh.radar.bind();

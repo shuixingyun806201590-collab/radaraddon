@@ -396,9 +396,10 @@ public final class CampaignBodies {
             if(physicsFull&&!(transportOver&&mustBeReal(d,u))&&!(CampaignShell.kind(u.kind)&&CampaignRuntime.near(l,u.pos)>d.config.get("shell_near")))continue;
             // PERF2-S (log 10-30: one 9.1 Mt ship spawn 1384 ms inside TAOV, 41 ticks behind): a big hull only as the first heavy work of a fresh
             // tick, nothing after it this tick, the next spawn after the catch-up. Order and choice of hulls unchanged: a waiting one keeps its turn.
-            int pace=paceGate.admit(d.clock,u.blueprint,u.kind==CampaignKind.SHIP,formation!=0,CampaignBudget.fresh());
+            int pace=paceGate.admit(d.clock,u.blueprint,u.kind==CampaignKind.SHIP,formation!=0,CampaignBudget.fresh(),u.contact);
             if(pace!=CampaignSpawnPace.OK){if(pace==CampaignSpawnPace.COOLDOWN)d.spawnWhy="大船生成后冷却";if(formation!=0)continue;break;}
-            if(tries++>=3)break;
+            // Keep observing the same waiting hull, but never force a spawn during catch-up.
+            if(CampaignBudget.catchingUp()||tries++>=3)break;
             if(formation==0&&!CampaignBudget.take())break; // tick budget spent: next round (a formation's mates still come in together)
             // Spawned (live, or awaiting its ack) uses the slot.
             // A stronghold formation comes in together: the rest of it may spawn this same tick (it used to be one hull per spawn_gap, the lead
@@ -551,7 +552,7 @@ public final class CampaignBodies {
     /** The unit loses a hull that is not its (TAOV's pool, or another unit's): no teardown, back to virtual, rebuilt soon on its own hull. */
     private static void lose(ServerLevel l,CampaignSavedData d,CampaignUnit u,String why,boolean pooled){
         long id=u.shipId;
-        if(u.kind==CampaignKind.T72)CampaignGroundTanks.hullTaken(l,d,u,why); // 11-12 audit: the ground AI lets go of the hull too (else it drove it on while a second was built)
+        if(u.kind==CampaignKind.ARMOR)CampaignGroundTanks.hullTaken(l,d,u,why); // 11-12 audit: the ground AI lets go of the hull too (else it drove it on while a second was built)
         com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("Campaign unit {} ({} {}) no longer holds ship {} ({}); back to virtual",u.contact,u.blueprint,u.task,id,why);
         if(pooled){POOLED.add(id);CampaignAiPilots.release(l,id,null,"TAOV池");release(l,id);}
         if(pooled)queuePurge(d,u,id); // PERF-PHYS: a big parked hull is purged (CampaignPoolPurge)

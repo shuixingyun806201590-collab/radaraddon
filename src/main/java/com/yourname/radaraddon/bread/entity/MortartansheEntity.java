@@ -9,6 +9,7 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.entity.projectile.ItemSupplier;
 import net.minecraft.world.entity.projectile.AbstractArrow;
@@ -65,11 +66,35 @@ public class MortartansheEntity extends AbstractArrow implements ItemSupplier {
 		entity.setArrowCount(entity.getArrowCount() - 1);
 	}
 
+	private static final String SIEGE_POWER = "radaraddon_siege_power";
+
+	public boolean isSiegeRound() {
+		return getPersistentData().contains(SIEGE_POWER);
+	}
+
+	public void setSiegePower(double power) {
+		getPersistentData().putDouble(SIEGE_POWER, power);
+	}
+
+	// Handle tagged support rounds before arrow damage, fragmentation or terrain destruction.
+	private boolean siegeImpact(Vec3 at) {
+		if (!isSiegeRound()) return false;
+		if (!isRemoved() && level() instanceof net.minecraft.server.level.ServerLevel sl) {
+			float power = (float) getPersistentData().getDouble(SIEGE_POWER);
+			com.yourname.radaraddon.munitions.WeaponSpectacle.from(sl, at.x, at.y, at.z, this);
+			if (power > 0 && power <= 1)
+				sl.explode(this, at.x, at.y, at.z, power, Level.ExplosionInteraction.NONE);
+			discard();
+		}
+		return true;
+	}
+
 	@Override
 	public void onHitEntity(EntityHitResult entityHitResult) {
 		if (com.yourname.radaraddon.BreadMissileVsSafety.skipLaunchHit(this, entityHitResult)) {
 			return;
 		}
+		if (siegeImpact(entityHitResult.getLocation())) return;
 		super.onHitEntity(entityHitResult);
 		MortarammoexplodeProcedure.execute(this.level(), this.getX(), this.getY(), this.getZ(), this);
 	}
@@ -79,12 +104,17 @@ public class MortartansheEntity extends AbstractArrow implements ItemSupplier {
 		if (com.yourname.radaraddon.BreadMissileVsSafety.skipLaunchHit(this, blockHitResult)) {
 			return;
 		}
+		if (siegeImpact(blockHitResult.getLocation())) return;
 		super.onHitBlock(blockHitResult);
 		MortarammoexplodeProcedure.execute(this.level(), blockHitResult.getBlockPos().getX(), blockHitResult.getBlockPos().getY(), blockHitResult.getBlockPos().getZ(), this);
 	}
 
 	@Override
 	public void tick() {
+		if (tickCount >= 180 && isSiegeRound()) {
+			discard();
+			return;
+		}
 		super.tick();
 		Mortar_tanshe_trailProcedure.execute(this.level(), this.getX(), this.getY(), this.getZ(), this);
 		if (this.inGround) {

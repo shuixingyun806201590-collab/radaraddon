@@ -28,7 +28,7 @@ import java.util.List;
  * <li>sends home (retires, hull deleted) the defenders of a town whose siege is over by the save ({@link CampaignCitySiege#running}):
  * a virtual one at once, a real hull after standing down (no targets) until no player is within {@link SiegeTankStay#UNSEEN};</li>
  * <li>posts how many are alive per town ({@link SiegeTankBoard#live}: the director's {@code liveTanks});</li>
- * <li>fills the orders it can under {@link SiegeTankPlan#CAP} (5 over every town): each new tank is a campaign T-72 of group
+ * <li>fills the orders it can under {@link SiegeTankPlan#CAP} (5 over every town): each new tank is an armored unit of group
  * {@link SiegeTankPlan#group}(zone) holding the sector {@link SiegeTankPlan#assign} gives it, coming in at the seed of the sector
  * {@link SiegeTankPlan#spawnSector} picks (enemy-held, no player within 60 m). An order that cannot be filled now (cap full) stays
  * for S3 to drop after 30 s.</li>
@@ -93,9 +93,9 @@ public final class CampaignSiegeTanks {
 	private CampaignSiegeTanks() {
 	}
 
-	/** A town's defending tank (a campaign T-72 of a defenders' group). */
+	/** A town's defending tank (an armored unit of a defenders' group). */
 	public static boolean siege(@Nullable CampaignUnit u) {
-		return u != null && u.kind == CampaignKind.T72 && SiegeTankPlan.siegeGroup(u.group);
+		return u != null && u.kind == CampaignKind.ARMOR && SiegeTankPlan.siegeGroup(u.group);
 	}
 
 	/** Any defending tank alive (ground AI runs for them even under ground_ai 0). */
@@ -151,7 +151,7 @@ public final class CampaignSiegeTanks {
 			if (what == SiegeTankStay.BACK) {
 				long wasX = Math.round(u.pos.x), wasZ = Math.round(u.pos.z);
 				if (CampaignGroundTanks.reanchor(l, d, u, seed))
-					RadarAddonMod.LOGGER.info("[Siege] S5 town {} defender T-72 {} was out of town at {},{} ({} m from the centre, {}): back on sector {} seed {},{}",
+					RadarAddonMod.LOGGER.info("[Siege] S5 town {} defender {} was out of town at {},{} ({} m from the centre, {}): back on sector {} seed {},{}",
 							t.zone, u.contact, wasX, wasZ, Math.round(off), real ? "real hull deleted" : "virtual", s,
 							Math.round(seed.x), Math.round(seed.z));
 				continue;
@@ -270,14 +270,14 @@ public final class CampaignSiegeTanks {
 			if (!running[zone]) {
 				if (OVER_SINCE[zone] < 0) {
 					OVER_SINCE[zone] = d.clock;
-					RadarAddonMod.LOGGER.info("[Siege] S5 town {} siege over: its defender T-72s hold fire and leave once no player is within {} m (at most {} s)",
+					RadarAddonMod.LOGGER.info("[Siege] S5 town {} siege over: its defenders hold fire and leave once no player is within {} m (at most {} s)",
 							zone, Math.round(SiegeTankStay.UNSEEN), SiegeTankStay.STAND_DOWN_MAX / 20);
 				}
 				boolean real = u.shipId != 0 || CampaignGroundTanks.building(u);
 				double gap = nearest(watchers, u.pos.x, u.pos.z);
 				if (SiegeTankStay.leave(real, gap, d.clock - OVER_SINCE[zone])) {
 					CampaignGroundTanks.retire(l, d, u);   // a hull with a player aboard waits for the player to get off
-					if (u.retired) RadarAddonMod.LOGGER.info("[Siege] S5 town {} defender T-72 {} sent home: the siege is over ({}, nearest player {} m)", zone,
+					if (u.retired) RadarAddonMod.LOGGER.info("[Siege] S5 town {} defender {} sent home: the siege is over ({}, nearest player {} m)", zone,
 							u.contact, real ? "hull deleted" : "virtual", Double.isFinite(gap) ? Math.round(gap) : -1);
 					else STAND_DOWN[zone] = true;
 				} else STAND_DOWN[zone] = true;

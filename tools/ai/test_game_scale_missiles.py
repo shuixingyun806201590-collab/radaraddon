@@ -39,6 +39,7 @@ public class Entity {private final net.minecraft.nbt.CompoundTag tag=new net.min
  public net.minecraft.nbt.CompoundTag getPersistentData(){return tag;}}
 '''
 HARNESS = r'''package com.yourname.radaraddon.flight;
+import com.yourname.radaraddon.ColdEject;
 import com.yourname.radaraddon.MissileFlightProfile;
 import com.yourname.radaraddon.guidance.aam.AamKind;
 import com.yourname.radaraddon.guidance.aam.AamProfile;
@@ -62,6 +63,21 @@ public class GameScaleProbe {
   s.maxDiveAngleDeg=p.maxDiveAngleDeg();s.dragCoeff=p.dragCoeff();s.inducedCoeff=p.inducedCoeff();
   // Fresh authored sample every tick: tuning happens once, never compounded onto a prior sample.
   return MissileFlightScale.WORLD_DEFAULT.apply(s);
+ }
+ static void hoverLaunch(MissileFlightProfile p){
+  for(double mps:new double[]{0,2,40}){
+   var v=ColdEject.releaseVelocity(mps/20,0,0,0,-1,0,1,0,0,ColdEject.slideBpt(mps/20));
+   for(int i=0;i<10;i++){v[0]*=ColdEject.FREEFALL_DRAG;v[1]=(v[1]*.99-10./400)*ColdEject.freefallDragFix();}
+   v=ColdEject.igniteVelocity(v[0],v[1],0,1,0,0);
+   double initial=v[0];
+   for(int i=0;i<10;i++){
+    var s=sample(p,i,v[0],true,mps/20);s.gravity=false;s.vy=v[1];
+    var w=FlightKernelWork.integrate(s,1);
+    check(!w.gravity && w.vx>v[0],"powered forward acceleration without entity gravity "+mps);
+    v[0]=w.vx*.99;v[1]=w.vy*.99;
+   }
+   System.out.printf(Locale.ROOT,"IGNITION %.0f m/s: forward %.2f -> %.2f m/s%n",mps,initial*20,v[0]*20);
+  }
  }
  static void profile(String id,MissileFlightProfile p,double expected){
   var s=sample(p,0,1,false,0);near(s.maxSpeed*20,expected,1e-8,id+" default game cap");
@@ -217,6 +233,7 @@ public class GameScaleProbe {
   var medium=MissileFlightProfiles.forClass("Missile2tansheEntity");
   var far=MissileFlightProfiles.forClass("Farmissile1tansheEntity");
   var sam=MissileFlightProfiles.forClass("Groundmissile3tansheEntity");
+  hoverLaunch(near);
   profile("GENERIC_IR",near,310);
   profile("GENERIC_IR_3",third,350);
   profile("GENERIC_IR_2",MissileFlightProfiles.forClass("Closemissile2tansheEntity"),330);
@@ -257,6 +274,17 @@ public class GameScaleProbe {
 
 def source_contracts(source):
     """Glue is not executed by the harness; protect its one-scaling ownership explicitly."""
+    for n in (1, 2):
+        entity = (source / f'bread/entity/Closemissile{n}tansheEntity.java').read_text(encoding='utf8')
+        tick = entity.split('public void tick()', 1)[1].split('if (this.inGround)', 1)[0]
+        assert 'MunitionRuntime.entityTick(this)' not in tick
+        assert tick.index('super.tick();') < tick.index('CloseMissile1trailProcedure.execute(')
+    admission = (source / 'munition/runtime/MunitionSpawnAdmission.java').read_text(encoding='utf8')
+    assert admission.index('instanceof Closemissile1tansheEntity) return;') < admission.index('PENDING.computeIfAbsent')
+    trail = (source / 'bread/procedures/CloseMissile1trailProcedure.java').read_text(encoding='utf8')
+    assert trail.index('AamDropSafe.tickSuppressFlight(') < trail.index('IrSeekerFlight.tick(')
+    drop = (source / 'AamDropSafe.java').read_text(encoding='utf8').split('boolean tickSuppressFlight(', 1)[1]
+    assert drop.index('ff + 1') < drop.index('igniteColdEject(missile)') < drop.index('kickstartAfterFreefall(missile)') < drop.index('missile.setNoGravity(true)')
     publisher = (source / 'flight/FlightPublisher.java').read_text(encoding='utf8')
     tuning = (source / 'flight/MissileTuning.java').read_text(encoding='utf8')
     assert publisher.count('MissileTuning.sample(') == 3, 'hold/stepUnlocked/steerNow each own one scaling call; review any pipeline change'
@@ -272,7 +300,7 @@ def main():
     args = ap.parse_args()
     source = args.source_root.resolve() / 'src/main/java/com/yourname/radaraddon'
     source_contracts(source)
-    names = list(dict.fromkeys(fleet.names + ['MissileFlightProfiles.java', 'guidance/ir/IrSeekerSpec.java', 'combat/CombatRangeConfig.java',
+    names = list(dict.fromkeys(fleet.names + ['ColdEject.java', 'MissileFlightProfiles.java', 'guidance/ir/IrSeekerSpec.java', 'combat/CombatRangeConfig.java',
         'flight/MissileFlightScale.java', 'guidance/aam/AamProfile.java', 'guidance/aam/AamKind.java', 'guidance/aam/MediumAamSource.java', 'guidance/AgmFamily.java']))
     java_targets = '\n'.join('targets.put(FleetRound.%s,%.1f);' % (key, value) for key, value in FLEET_CAPS.items())
     with tempfile.TemporaryDirectory(prefix='game-scale-missiles-') as tmp:

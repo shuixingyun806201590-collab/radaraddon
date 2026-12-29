@@ -77,6 +77,8 @@ public final class CampaignUnit {
     public CompoundTag pending=new CompoundTag();
     public final Map<UUID,Double> damage=new LinkedHashMap<>();
     public CampaignUnit(UUID id,long contact,int node,int faction,CampaignKind kind,Vec3 pos){
+        // Historical named saves share the old block tag. Never put it into the live unit ledger.
+        if(kind==CampaignKind.T72)kind=CampaignKind.ARMOR;
         this.id=id;this.contact=contact;this.node=node;this.faction=faction;this.kind=kind;this.pos=pos;this.home=pos;this.battleNode=node;hp=kind.hp;
         ammo=kind==CampaignKind.PAC3?16:kind==CampaignKind.ASM?ASM_ROUNDS:kind==CampaignKind.TOR?CampaignVehicles.TOR_CELLS:4;
     }
@@ -130,7 +132,7 @@ public final class CampaignUnit {
         u.heavyLoss=t.getBoolean("heavyLoss");
         u.hp=t.getDouble("hp");u.fuel=t.getDouble("fuel");u.skill=t.getDouble("skill");u.ammo=t.getInt("ammo");if(CampaignPacCycle.launcher(u.kind))u.ammo=Math.min(CampaignPacCycle.capacity(u.kind),u.ammo);u.decoys=t.getInt("decoys");u.group=t.getInt("group");u.route=t.getInt("route");u.leg=t.getInt("leg");if(u.route<0||u.route>2)u.route=0;
         if(t.contains("airportOrder",10))u.air=AirMission.read(t.getCompound("airportOrder"));
-        u.awaitingLift=u.kind==CampaignKind.T72 && t.getBoolean("awaitingLift") && u.shipId==0 && !CityDefense.S50.equals(u.blueprint) && !CityDefense.N1000.equals(u.blueprint);
+        u.awaitingLift=u.kind==CampaignKind.ARMOR && t.getBoolean("awaitingLift") && u.shipId==0 && !CityDefense.IFV.equals(u.blueprint) && !CityDefense.S50.equals(u.blueprint) && !CityDefense.N1000.equals(u.blueprint);
         // Migrate only the pending orders from before armor manifests carried a model.
         if(u.awaitingLift && !CityDefense.N54.equals(u.blueprint) && !CityDefense.Z90.equals(u.blueprint))
             u.blueprint=CityDefense.N90;

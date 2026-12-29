@@ -352,7 +352,7 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
         }
         if(allied)for(var u:CampaignSavedData.get(l).units.values()){
             if(!u.alive() || !u.live() || u.shipId<=0 || u.shell || ACTIVE.containsKey(u.shipId))continue;
-            if(air?u.kind!=CampaignKind.HELI && u.kind!=CampaignKind.FIGHTER && u.kind!=CampaignKind.BOMBER:u.kind!=CampaignKind.T72)continue;
+            if(air?u.kind!=CampaignKind.HELI && u.kind!=CampaignKind.FIGHTER && u.kind!=CampaignKind.BOMBER:u.kind!=CampaignKind.ARMOR)continue;
             double gap=origin.distanceTo(u.pos);
             if(gap>=10 && gap<reach){reach=gap;chosen=u.shipId;}
         }
@@ -368,7 +368,7 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
         for(var tank:FRONT.values())if(!tank.home && tank.present(l))ids.add(tank.id);
         for(var test:TESTS.entrySet())if(armorSide(l,test.getKey())<0)ids.add(test.getKey());
         for(var unit:CampaignSavedData.get(l).units.values())
-            if(unit.kind==CampaignKind.T72 && unit.alive() && unit.live() && !unit.shell && unit.shipId>0 && !ACTIVE.containsKey(unit.shipId))
+            if(unit.kind==CampaignKind.ARMOR && unit.alive() && unit.live() && !unit.shell && unit.shipId>0 && !ACTIVE.containsKey(unit.shipId))
                 ids.add(unit.shipId);
         for(long id:ids){
             var hit=com.yourname.radaraddon.vs2.VsShipCache.get(l,id).orElse(null);

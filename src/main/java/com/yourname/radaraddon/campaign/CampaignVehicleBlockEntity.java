@@ -60,7 +60,7 @@ public class CampaignVehicleBlockEntity extends BlockEntity implements ThermalEm
     }
 
     public CampaignKind kind() {
-        return getBlockState().getBlock() instanceof CampaignVehicleBlock b ? b.kind : CampaignKind.T72;
+        return getBlockState().getBlock() instanceof CampaignVehicleBlock b ? b.kind : null;
     }
 
     public boolean wreck() {
@@ -108,7 +108,7 @@ public class CampaignVehicleBlockEntity extends BlockEntity implements ThermalEm
             if (k == CampaignKind.TOR) torTick(l);
             else if (k == CampaignKind.GEPARD) gepardTick(l);
             else if (k == CampaignKind.SMERCH) smerchTick(l);
-            else t72Tick(l);
+            else if (k == CampaignKind.T72) t72Tick(l);
         }
         if (syncCool == 0 && (Math.abs(Mth.wrapDegrees(yaw - sentYaw)) > .8f || Math.abs(pitch - sentPitch) > .8f
                 || mask != sentMask || firedAt != sentFired || Float.isNaN(sentYaw))) {
@@ -241,6 +241,7 @@ public class CampaignVehicleBlockEntity extends BlockEntity implements ThermalEm
     /** CampaignBases.destroy: the vehicle becomes its burning wreck. */
     void markWreck(ServerLevel l) {
         wreckAt = l.getGameTime();
+        CampaignGroundView.remember(l, this);
         setChanged();
         l.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 2);
     }
@@ -259,6 +260,7 @@ public class CampaignVehicleBlockEntity extends BlockEntity implements ThermalEm
     public void onLoad() {
         super.onLoad();
         ThermalEmitters.loaded(this);
+        if (level instanceof ServerLevel l) CampaignGroundView.remember(l, this);
     }
 
     @Override

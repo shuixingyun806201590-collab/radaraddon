@@ -36,7 +36,7 @@ public static Block of(String n){if(n.equals("t72"))return com.yourname.radaradd
 public static final java.util.function.Supplier<net.minecraft.world.level.block.Block> CAMPAIGN_T72=com.yourname.radaraddon.campaign.CampaignVehicleBlock::new;public static final Log LOGGER=new Log();public static class Log{public void warn(String s,Object...o){throw new AssertionError(s);}}}''',
 'com.yourname.radaraddon.campaign.CampaignProtection':'''public class CampaignProtection {public static boolean active(net.minecraft.server.level.ServerLevel l){return true;}}''',
 'com.yourname.radaraddon.campaign.CampaignVillages':'''public class CampaignVillages {public static boolean owns(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){return l.owned.contains(p.asLong());}}''',
-'com.yourname.radaraddon.campaign.CampaignKind':'''public enum CampaignKind {RADAR,COMMAND,T72,TOR,GEPARD;public boolean mobile(){return false;}}''',
+'com.yourname.radaraddon.campaign.CampaignKind':'''public enum CampaignKind {RADAR,COMMAND,ARMOR,T72,TOR,GEPARD;public boolean mobile(){return false;}}''',
 'com.yourname.radaraddon.campaign.CampaignNode':'''public class CampaignNode {public String type="PAC";public boolean strike(){return type.equals("STRIKE");}public boolean depot(){return type.equals("DEPOT");}public final java.util.Map<net.minecraft.core.BlockPos,Integer> blocks=new java.util.HashMap<>();public int id;public boolean placed=true;}''',
 'com.yourname.radaraddon.campaign.CampaignUnit':'''public class CampaignUnit {public int group;public int node=1;public CampaignKind kind=CampaignKind.COMMAND;public boolean retired;public net.minecraft.world.phys.Vec3 pos=new net.minecraft.world.phys.Vec3(0,64,0);public boolean alive(){return true;}}''',
 'com.yourname.radaraddon.campaign.CampaignSavedData':'''public class CampaignSavedData {public void setDirty(){}public final java.util.Map<Integer,CampaignNode> nodes=new java.util.HashMap<>();public final java.util.Map<Integer,CampaignUnit> units=new java.util.HashMap<>();public static CampaignSavedData get(net.minecraft.server.level.ServerLevel l){return l.data;}}''',
@@ -60,7 +60,7 @@ public class ScarHarness {
   l=level();CampaignScars.noteBreak(l,p,dirt);BlockState player=new BlockState("player_build");l.setBlock(p,player,2);CampaignScars.retire(l,1);tick(l);check(l.getBlockState(p).equals(player),"player block retained");
   l=level();
   var tank=new BlockState("t72");var bricks=new BlockState("bricks");var water=new BlockState("water");
-  var node=l.data.nodes.get(1);var u=l.data.units.get(1);u.kind=CampaignKind.T72;
+  var node=l.data.nodes.get(1);var u=l.data.units.get(1);u.kind=CampaignKind.ARMOR;
   node.blocks.put(p,1);l.setBlock(p,tank,2);
   CampaignScars.notePrior(l,1,p,air);CampaignScars.notePlaced(l,1,p,tank);
   for(int dx=-4;dx<=4;dx++)for(int dz=-3;dz<=3;dz++)for(int dy=-9;dy<0;dy++){
@@ -84,7 +84,7 @@ public class ScarHarness {
   check(l.getBlockState(p.offset(-4,-1,2)).equals(bricks) && l.getBlockState(p.offset(-2,-9,2)).equals(bricks),"pad bounds");
   check(l.getBlockState(p.offset(-2,-1,2)).equals(player) && l.getBlockState(p.offset(-2,-2,2)).equals(bricks),"newer build retained");
   CampaignScars.save(new net.minecraftforge.event.level.LevelEvent.Save(l));
-  l=level();l.data.units.get(1).kind=CampaignKind.T72;l.data.nodes.get(1).blocks.put(p,1);
+  l=level();l.data.units.get(1).kind=CampaignKind.ARMOR;l.data.nodes.get(1).blocks.put(p,1);
   l.setBlock(p,tank,2);l.setBlock(p.offset(0,-1,0),bricks,2);
   CampaignScars.removeStaticTanks(l,l.data);tick(l);
   check(l.getBlockState(p).isAir() && l.getBlockState(p.offset(0,-1,0)).equals(bricks),"no journal fallback");
@@ -92,7 +92,7 @@ public class ScarHarness {
   CampaignScars.notePrior(l,1,p,air);CampaignScars.notePlaced(l,1,p,tank);
   CampaignScars.removeStaticTanks(l,l.data);tick(l);
   check(l.getBlockState(p).isAir(),"journal-only orphan removed");
-  node=l.data.nodes.get(1);l.data.units.get(1).kind=CampaignKind.T72;
+  node=l.data.nodes.get(1);l.data.units.get(1).kind=CampaignKind.ARMOR;
   check(CampaignVehicles.missing(l.data,node)==1,"fresh node needs only anti-air");
   var aa=new CampaignUnit();aa.kind=CampaignKind.TOR;l.data.units.put(2,aa);
   check(CampaignVehicles.missing(l.data,node)==0,"no static tank backfill");

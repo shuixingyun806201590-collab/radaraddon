@@ -69,6 +69,7 @@ public final class SoldierMusket {
             Entity b = (Entity) ctor.newInstance(l);
             if (b instanceof Projectile p) p.setOwner(s);
             b.setPos(from.x, from.y, from.z);
+            b.setOldPosAndRot();
             setVelocity.invoke(b, speedCfg.getFloat(null), dir);
             float mul = mobMulCfg.getFloat(null);
             damage.setFloat(b, mul > 0.05f ? dmg / mul : dmg);

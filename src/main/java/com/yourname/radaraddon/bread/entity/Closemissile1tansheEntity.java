@@ -108,7 +108,10 @@ public class Closemissile1tansheEntity extends AbstractArrow implements ItemSupp
 	@Override
 	public void tick() {
 		com.yourname.radaraddon.AamDropSafe.ensureLaunchAttitudeBeforePhysics(this);
-		if (com.yourname.radaraddon.munition.runtime.MunitionRuntime.entityTick(this)) return;
+		// Only pre-existing logical rounds use the old pose writer. New launches follow the IR rail path.
+		if (this.level().isClientSide()
+				? com.yourname.radaraddon.munition.runtime.net.MunitionClientBridge.apply(this)
+				: com.yourname.radaraddon.munition.runtime.MunitionRuntime.managed(this)) return;
 		super.tick();
 		CloseMissile1trailProcedure.execute(this.level(), this.getX(), this.getY(), this.getZ(), this);
 		if (this.inGround) {

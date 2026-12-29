@@ -536,6 +536,7 @@ public final class SiegeInfantry {
             cz /= m.size();
             for (int i = 0; i < n; i++) {
                 holder[i] = CampaignCitySiege.holder(q.town, i);
+                if (!CampaignCitySiege.quietSector(q.town,i)) inside[i]=1;
                 dist[i] = Math.hypot(sec.zones.get(i).x - cx, sec.zones.get(i).z - cz);
             }
             for (ServerPlayer p : players) {
@@ -546,7 +547,7 @@ public final class SiegeInfantry {
                 int at = com.yourname.radaraddon.campaign.siege.SiegeTally.sectorOf(sec, w.x, w.y, w.z, ground(l, w.x, w.y, w.z), CampaignIntel.airborne(l, p));
                 if (at >= 0) inside[at]++;
             }
-            int pick = SoldierObjective.pick(holder, inside, dist, q.ordered);
+            int pick = SoldierObjective.counter(holder, inside, dist, q.ordered, q.id, sec.touch);
             if (pick < 0 || pick >= n || q.samePick(pick, m.get(0).hasGoal)) continue;
             q.forcePick = false;   // SOLDIER-4B1: back from the fall-back point - the goals are written again
             q.objective = pick;
@@ -916,7 +917,7 @@ public final class SiegeInfantry {
         List<double[]> out = new ArrayList<>();
         if (BY_TOWN.isEmpty()) return out;
         for (CampaignUnit u : d.units.values()) {
-            if (!u.alive() || u.kind != CampaignKind.T72) continue;
+            if (!u.alive() || u.kind != CampaignKind.ARMOR) continue;
             var ship = u.shipId > 0 ? VsShipCache.get(l, u.shipId) : java.util.Optional.<VsShipCache.CachedShip>empty();
             if (ship.isPresent() && ship.get().pos() != null) {
                 var p = ship.get().pos();

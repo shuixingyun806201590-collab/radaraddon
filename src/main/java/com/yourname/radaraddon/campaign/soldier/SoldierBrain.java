@@ -37,6 +37,7 @@ public final class SoldierBrain {
     public static final int[] REPOSITION = {100, 160};
     /** Hunt the last seen spot at most this long. */
     public static final int HUNT_MAX = 300;
+    static final int PUSH_PAUSE = 10, PUSH_RETURN = 12;
     /** Hold at a point this long before moving on (patrol pause): [min, max]; one patrol move at most PATROL_RUN. */
     public static final int[] PATROL_AFTER = {60, 120};
     public static final int PATROL_RUN = 300;
@@ -173,7 +174,7 @@ public final class SoldierBrain {
                 }
                 break;
             }
-            case MOVE: pose = s.retreating ? SoldierPose.RUSH : SoldierPose.WALK; go = GO_GOAL; break;
+            case MOVE: pose = s.retreating || s.push && s.assault ? SoldierPose.RUSH : SoldierPose.WALK; go = GO_GOAL; break;
             default: pose = s.crouchWait ? SoldierPose.CROUCH : SoldierPose.HOLD; go = GO_NONE; holdT++;   // SOLDIER-4B3: crouched behind cover
         }
         if (state != COVER && coverT > 0) { coverT = 0; coverRest = COVER_REST; }
@@ -234,6 +235,8 @@ public final class SoldierBrain {
 
     private int choose(SoldierSense s) {
         if (s.yieldTank) return YIELD;
+        boolean push = s.push && s.goal && !s.atGoal && !s.fallback && !s.retreating;
+        int back = push ? PUSH_RETURN : COVER_RUN;
         // SOLDIER-4A: a squad duck (aircraft / blast) - only while nothing is in sight: a soldier who sees a target fights on
         if (s.duck != SoldierThreats.NONE && !s.seen) return DUCK;
         // SOLDIER-ANIM-P (review M2): the squad falls back - a peek comes home first, then the cycle ends (the old rules run on)
@@ -242,21 +245,32 @@ public final class SoldierBrain {
             cycle = false;
         }
         // SOLDIER-ANIM-P: a magazine run dry while peeking - back home first, the reload there
-        if (cycle && gun.reloading() && (state == PEEK || state == RETURN && !s.atOrigin)) return RETURN;
+        if (cycle && gun.reloading() && (state == PEEK || state == RETURN && !s.atOrigin && returnT < back)) return RETURN;
         if (gun.reloading()) return RELOAD;
         boolean anti = SoldierKind.antiAir(kind), launcher = SoldierKind.launcher(kind);
+        // Do not restart a peek loop when the objective is still ahead. Keep a committed bound
+        // and let the covering team finish its burst before rejoining the push.
+        if (push && !s.supporting && !s.throwing && !s.target && state != ADVANCE
+                && (state != COVER || !s.committedCover || coverT >= 24)
+                && (state != RETURN || s.atOrigin || returnT >= back)
+                && (state != WAIT || waitT >= PUSH_PAUSE)
+                && (lost >= PUSH_PAUSE || state == MOVE) && !suppressing()) {
+            cycle = watchCycle = false;
+            if (gun.low()) { gun.reload(); return RELOAD; }
+            return MOVE;
+        }
         if (s.throwing && state==ADVANCE && s.tacticPoint && !s.retreating) return ADVANCE;
         // Losing sight behind the destination wall does not cancel a committed path.
         if (!s.throwing && !cycle) {
             if (state == ADVANCE && s.relayMove && !s.arrived && advanceT < ADVANCE_RUN && s.tacticPoint) return ADVANCE;
             if (state == COVER && s.committedCover && coverT < (s.floorMove ? 180 : COVER_RUN) && !s.arrived && !s.retreating) return COVER;
-            if (s.proactive && !(s.assault && s.mayMove && s.tacticPoint && !s.weak && advanceRest == 0) && s.coverNear && !s.retreating && !s.supporting && !s.arrived) return COVER;
+            if (s.proactive && (!push || coverRest == 0 && state != COVER && s.target && !s.assault) && !(s.assault && s.mayMove && s.tacticPoint && !s.weak && advanceRest == 0) && s.coverNear && !s.retreating && !s.supporting && !s.arrived) return COVER;
             if (s.relayMove && s.mayMove && !s.arrived && s.tacticPoint && state != ADVANCE && advanceRest == 0
                     && (s.retreating || !s.weak && !launcher && state == ENGAGE && engageT >= ENGAGE_MIN)) return ADVANCE;
         }
         // No covering partner remains, or the retreat deadline is approaching.
         if (s.breakContact && s.retreating && !s.supporting && !s.throwing && s.goal && !s.atGoal) return MOVE;
-        if (s.posted && !s.target && !s.fallback && !cycle) {
+        if (!push && s.posted && !s.target && !s.fallback && !cycle) {
             if (gun.low()) { gun.reload(); return RELOAD; }
             return ANGLE;
         }
@@ -267,7 +281,7 @@ public final class SoldierBrain {
             if (state == PEEK && cycleHit) return RETURN;
             if (state == PEEK && peekShots < peekBurst && peekT < max && !s.friendlyInLine) return PEEK;
             if (state == PEEK) return RETURN;
-            if (state == RETURN) return s.atOrigin || returnT >= COVER_RUN ? WAIT : RETURN;
+            if (state == RETURN) return s.atOrigin || returnT >= back ? WAIT : RETURN;
             if (state == WAIT) { cycle = false; gun.raised = Math.max(gun.raised, SoldierKind.RAISE - SoldierDuel.MOUNT); }
         }
         if (s.target && tempo && watchCycle && state == PEEK) { watchCycle = false; cycle = true; return PEEK; }   // a watch look met a target
@@ -276,7 +290,7 @@ public final class SoldierBrain {
             if (state == COVER && coverT < COVER_RUN && !s.inCover && s.coverNear && !s.arrived && !s.retreating) return COVER;
             if (s.hurt && !s.inCover && s.coverNear && coverRest == 0 && !anti && state != COVER) return COVER;
             // SOLDIER-4B3: fighting in the open a while with a firing position near: go there (cover with a lean-out)
-            if (!s.supporting && s.firePosNear && !s.inCover && !anti && state == ENGAGE && engageT >= EXPOSED_MIN && coverRest == 0) return COVER;
+            if (!(push && s.assault) && !s.supporting && s.firePosNear && !s.inCover && !anti && state == ENGAGE && engageT >= EXPOSED_MIN && coverRest == 0) return COVER;
             // the squad's turn to move up: to a cover spot ahead or round the target's flank (never the MG, never the SAM)
             if (!s.relayMove && state == ADVANCE && advanceT < ADVANCE_RUN && s.tacticPoint && s.mayMove) return ADVANCE;
             // SOLDIER-4B1: falling back, every kind bounds (away from the threat) on its team's turn
@@ -293,7 +307,7 @@ public final class SoldierBrain {
                 boolean lookedOut = atPeekT >= SoldierDuel.SHOULDER_LOOK;
                 return cycleHit || peekSeen && peekLostT >= SoldierDuel.PEEK_LOST || !peekSeen && lookedOut || peekT >= max ? RETURN : PEEK;
             }
-            if (state == RETURN) return s.atOrigin || returnT >= COVER_RUN ? WAIT : RETURN;
+            if (state == RETURN) return s.atOrigin || returnT >= back ? WAIT : RETURN;
             if (state == RELOAD) return WAIT;   // the reload done: back to waiting
             if (state == WAIT) {
                 if (s.newHit || waitT >= SoldierDuel.WAIT_MAX) cycle = false;   // a new hit unseen, or too long: the old rules
@@ -314,7 +328,7 @@ public final class SoldierBrain {
         // SOLDIER-3 (CS2): hold the angle from cover for a moment; then peek - a shoulder look or a wide swing - and come back
         if (state == PEEK && peekT < SoldierDuel.PEEK_RUN && !(s.atPeek && peekType == SoldierDuel.SHOULDER && peekT >= Math.max(SoldierDuel.SHOULDER_LOOK, s.peekLook))) return PEEK;
         if (state == PEEK && peekType == SoldierDuel.SHOULDER) return RETURN;
-        if (state == RETURN && returnT < COVER_RUN && !s.atOrigin) return RETURN;
+        if (state == RETURN && returnT < back && !s.atOrigin) return RETURN;
         boolean angleOk = !anti && (s.searchPoint || s.lastKnown) && s.inCover && lost < SoldierDuel.ANGLE_MAX + AIM_HOLD;
         if (angleOk && (state == ENGAGE || state == ANGLE && angleT < SoldierDuel.ANGLE_MAX || state == RETURN)) return ANGLE;
         if (rifleSup && state == ANGLE) return ANGLE;

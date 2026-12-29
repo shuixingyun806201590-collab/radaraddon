@@ -25,7 +25,7 @@ import net.minecraft.world.phys.Vec3;
  *       It radiates, so anti-radiation missiles can hunt it.</li>
  *   <li>Gepard: twin 35 mm firing real CBC autocannon rounds (CampaignGepardGun, gepard_rpm), block-entity driven,
  *       reaches farther (gepard_range).</li>
- *   <li>T-72: optional ground AI only. Legacy block registration is kept for old worlds and wrecks.</li>
+ *   <li>Armor: optional ground AI only. Legacy block registration is kept for old worlds and wrecks.</li>
  * </ul>
  */
 public final class CampaignVehicles {
@@ -38,7 +38,7 @@ public final class CampaignVehicles {
     static final double TOR_LAUNCH_Y = 5.8, TOR_LAUNCH_SPEED = .9;
 
     public static boolean vehicle(CampaignKind k) {
-        return k == CampaignKind.TOR || k == CampaignKind.GEPARD || k == CampaignKind.T72 || k == CampaignKind.SMERCH;
+        return k == CampaignKind.TOR || k == CampaignKind.GEPARD || k == CampaignKind.ARMOR || k == CampaignKind.SMERCH;
     }
 
     /** Parked heading, fixed per unit (CampaignBases.state must return the same state every time). */
@@ -48,12 +48,12 @@ public final class CampaignVehicles {
 
     /** Vehicles stand this far from the node centre (user 10-21: spread 200-800 blocks). */
     static final double SPREAD_MIN = 200, SPREAD_MAX = 800;
-    /** With ground AI enabled a node has one T-72 group: about five tanks inside a 600-block area (radius 300) around a point in the spread band. */
+    /** With ground AI enabled a node has one armor group: about five tanks inside a 600-block area (radius 300) around a point in the spread band. */
     static final double TANK_AREA = 300, TANK_GAP = 40, VEHICLE_GAP = 30;
     static final int TANKS = 5, TRIES = 48;
 
     static boolean nodeTank(CampaignUnit u) {
-        return u != null && u.kind == CampaignKind.T72 && u.group == 0;
+        return u != null && u.kind == CampaignKind.ARMOR && u.group == 0;
     }
 
     /** Reconcile the two roles independently so enabling ground AI cannot duplicate existing air defence. */
@@ -78,7 +78,7 @@ public final class CampaignVehicles {
         if (group == null) return;
         for (int i = 0; i < TANKS; i++) {
             Vec3 p = spot(l, r, group, 0, TANK_AREA, taken, TANK_GAP);
-            if (p != null) CampaignRuntime.newUnit(d, n, CampaignKind.T72, p);
+            if (p != null) CampaignRuntime.newUnit(d, n, CampaignKind.ARMOR, p);
         }
     }
 
@@ -107,7 +107,7 @@ public final class CampaignVehicles {
         java.util.List<Vec3> taken = new java.util.ArrayList<>();
         for (CampaignUnit o : d.units.values()) if (o != u && o.node == n.id && vehicle(o.kind) && !o.retired && !CampaignSiegeTanks.siege(o)) taken.add(o.pos);
         double off = Math.hypot(u.pos.x - n.pos.x, u.pos.z - n.pos.z);
-        Vec3 p = u.kind == CampaignKind.T72 ? spot(l, r, u.pos, 8, 80, taken, TANK_GAP)
+        Vec3 p = u.kind == CampaignKind.ARMOR ? spot(l, r, u.pos, 8, 80, taken, TANK_GAP)
                 : spot(l, r, n.pos, Math.max(SPREAD_MIN, off - 120), Math.min(SPREAD_MAX, off + 120), taken, VEHICLE_GAP);
         if (p != null) { u.pos = p; u.home = p; d.setDirty(); }
     }

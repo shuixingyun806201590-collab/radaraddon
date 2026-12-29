@@ -70,6 +70,27 @@ final class CampaignBridgehead {
     private void advance(ServerLevel l, CampaignSavedData data, SiegeCity city, SiegeSectors sec, int count) {
         SoldierWorld world = new SoldierWorld(l);
         int n = city.sectors, tests = 0;
+        // Redirect the nearest section already in or next to a threatened sector. Other waves still push.
+        int respond = -1;
+        SiegeZone relief = null;
+        double nearest = Double.POSITIVE_INFINITY;
+        for (int j=0; j<n; j++) {
+            SiegeCapture cap=city.cap[j];
+            if (cap.holder!=SiegeCapture.OURS || cap.status!=SiegeCapture.LOSING
+                    && cap.status!=SiegeCapture.CONTESTED && cap.status!=SiegeCapture.BLOCKED) continue;
+            SiegeZone point=sec.zones.get(j);
+            for (int i=0; i<BridgeheadWaves.LIMIT; i++) {
+                var member=troops.at(i);
+                if (member==null || !member.isAlive()) continue;
+                int at=sec.at(member.getBlockX(),member.getBlockZ());
+                if (at!=j && (at<0 || !sec.touch[at][j])) continue;
+                double distance=member.distanceToSqr(point.x,point.level,point.z);
+                if (distance >= nearest) continue;
+                nearest=distance;
+                respond=i/5;
+                relief=point;
+            }
+        }
         // Do not let an unsafe or unloaded sector starve the other platoon sections.
         int first = rotation;
         for (int q=0; q<5; ++q) {
@@ -86,7 +107,8 @@ final class CampaignBridgehead {
                         enemy.z+(int)Math.round(dx*side));
                 var soldier = troops.at(i);
                 if (soldier != null) {
-                    troops.movePost(soldier, goal);
+                    troops.movePost(soldier, base/5!=respond ? goal :
+                            new BlockPos(relief.x-(int)Math.round(dz*side),relief.level,relief.z+(int)Math.round(dx*side)));
                     continue;
                 }
                 if (count <= 0 || tests >= 16) continue;
@@ -133,7 +155,7 @@ final class CampaignBridgehead {
                 e.isAlive() && !e.isSpectator() && (e instanceof SiegeSoldier || e instanceof Enemy
                         || e.distanceToSqr(at) < 6.25)).isEmpty()) return false;
         for (var u : data.units.values())
-            if (u.kind == CampaignKind.T72 && u.alive() && CampaignFront.flat(u.pos,at) < 20) return false;
+            if (u.kind == CampaignKind.ARMOR && u.alive() && CampaignFront.flat(u.pos,at) < 20) return false;
         return true;
     }
 }

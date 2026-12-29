@@ -36,15 +36,15 @@ public final class InfantryArmorHit {
         var unit = CampaignRuntime.unit(level, id);
         if (unit != null) {
             if (unit.shipId != id || !unit.live() || !unit.alive() || unit.shell) return;
-            if (unit.kind != CampaignKind.T72 && unit.kind != CampaignKind.TRUCK) return;
-            int type = unit.kind == CampaignKind.T72 ? RemoteBattle.TANK : RemoteBattle.TRUCK;
+            if (unit.kind != CampaignKind.ARMOR && unit.kind != CampaignKind.TRUCK) return;
+            int type = unit.kind == CampaignKind.ARMOR ? RemoteBattle.TANK : RemoteBattle.TRUCK;
             CampaignCombat.damage(level, unit, RemoteBattle.armorDamage(round, type), owner);
             return;
         }
         // The same exclusive ledger choice as RemoteVehicle.apply. TAOV posts its own damage event.
         if (FriendlyArmor.frontAlly(level, id) || FriendlyArmor.frontEnemy(level, id)
                 || FriendlyArmor.campaignToken(level, id) != null) {
-            AiCombatMass.remoteLoss(level, id, RemoteBattle.armorDamage(round, RemoteBattle.TANK) / CampaignKind.T72.hp);
+            AiCombatMass.remoteLoss(level, id, RemoteBattle.armorDamage(round, RemoteBattle.TANK) / CampaignKind.ARMOR.hp);
         }
     }
 }

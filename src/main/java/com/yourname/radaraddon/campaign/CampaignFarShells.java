@@ -34,7 +34,7 @@ public final class CampaignFarShells {
     public static void visit(ServerLevel l){
         if(!CampaignRuntime.enabled(l))return;
         for(var u:CampaignSavedData.get(l).units.values()){
-            if(u.kind!=CampaignKind.SHIP&&u.kind!=CampaignKind.T72)continue;
+            if(u.kind!=CampaignKind.SHIP&&u.kind!=CampaignKind.ARMOR)continue;
             if(!visible(l,u))continue;
             if(u.kind==CampaignKind.SHIP){
                 var shape=ship(l,u);
@@ -74,7 +74,7 @@ public final class CampaignFarShells {
         var q=new Quaternionf().rotationY((float)Math.toRadians(bp.localHeading()-heading));
         Vec3 at=u.pos.add(0,model.sy*.5,0);
         ShellServer.publish(l,u.contact,u.kind.name(),u.faction,model,at,q,u.vel.scale(.05));
-        if(u.kind==CampaignKind.T72 && CampaignGroundTanks.usesLegacyWreck(u))
+        if(u.kind==CampaignKind.ARMOR && CampaignGroundTanks.usesLegacyWreck(u))
             ShellServer.appearance(l,u.contact,GroundImage.TANK,0);
     }
     private static ShellShape ship(ServerLevel l,CampaignUnit u){
@@ -160,7 +160,7 @@ public final class CampaignFarShells {
         int bits=flags(l,u);
         if(bits!=0)world(l).live.put(u.shipId,bits);
         else world(l).live.remove(u.shipId);
-        if((bits&1)!=0&&u.kind==CampaignKind.T72)
+        if((bits&1)!=0&&u.kind==CampaignKind.ARMOR)
             com.yourname.radaraddon.ai.ground.guards.GroundGuardCombat.setAttackEnabled(l,u.shipId,false);
         return true;
     }

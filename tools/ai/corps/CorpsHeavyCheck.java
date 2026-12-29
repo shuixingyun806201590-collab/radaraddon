@@ -48,7 +48,7 @@ public final class CorpsHeavyCheck {
         var restore=CityRoadPatrol.load(p.save(d.clock),d.clock);
         check(restore.due[1]==14500 && restore.parked[1]==null && restore.tanks[1]==null,"death before next patrol update");
         p.tanks[1]=null;d=new CampaignSavedData();
-        var u=unit(d,CityDefense.N1000,CampaignKind.T72);
+        var u=unit(d,CityDefense.N1000,CampaignKind.ARMOR);
         u.group=SiegeTankPlan.group(0);
         check(!d.heavy.free(d,1,"n1000"),"virtual defender");
         u.destroyed=true;d.clock=23;d.heavy.casualty(d,u);

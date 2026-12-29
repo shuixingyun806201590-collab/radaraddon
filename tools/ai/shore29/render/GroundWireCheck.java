@@ -14,7 +14,7 @@ public final class GroundWireCheck {
             var img=new GroundImage(world,new long[size],new byte[size]);
             for (int i=0;i<size;++i) {
                 img.roots()[i]=BlockPos.asLong(129-i,64+i,-37);
-                img.appearance()[i]=GroundImage.skin(i%5,i%4,i/4%4);
+                img.appearance()[i]=GroundImage.vehicleSkin(i%6,i%4,i/4%4,i%6>=2 && i%12>=6);
             }
             GroundImage.encode(img,bytes);
             int len=bytes.readableBytes();
@@ -22,6 +22,10 @@ public final class GroundWireCheck {
             if (!Arrays.equals(img.roots(),copy.roots())||!Arrays.equals(img.appearance(),copy.appearance())||
                     !copy.dimension().equals(world)||bytes.readableBytes()!=0)throw new AssertionError("ground");
             System.out.println(size+" roots "+len+" bytes");
+        }
+        for(int value:new int[]{6,7,128,129,255}){
+            bytes.writeResourceLocation(world);bytes.writeByte(1);bytes.writeLong(0);bytes.writeByte(value);
+            try {GroundImage.decode(bytes);throw new AssertionError("bad skin "+value);}catch(IllegalArgumentException expected) {}
         }
         bytes.writeResourceLocation(world);bytes.writeByte(65);
         try {GroundImage.decode(bytes);throw new AssertionError("overflow");}catch(IllegalArgumentException expected) {}

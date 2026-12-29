@@ -62,10 +62,12 @@ public final class GroundIfvCombat {
             return;
         }
         long now = level.getGameTime();
+        GroundIfvLoss.resume(level, id);
         Map<Long, GroundIfvCombatState> units = WORLDS.computeIfAbsent(level, unused -> new HashMap<>());
         GroundIfvCombatState state = units.get(id);
-        if (state == null || now < state.lastTick) {
-            if (state != null) {
+        if (state != null && state.lastTick == now) return; // multiple cores must not aim/fire twice
+        if (state == null || now < state.lastTick || !state.core.equals(core)) {
+            if (state != null && now < state.lastTick) {
                 state.clearTarget("世界时钟回退，重新初始化");
                 // Warmup can advance past the old sound clock before listen runs again; discard that evidence now.
                 GroundIfvHearing.clear(level);
@@ -73,7 +75,6 @@ public final class GroundIfvCombat {
             state = new GroundIfvCombatState(level, id, core, now);
             units.put(id, state);
         }
-        if (state.lastTick == now) return; // multiple cores must not aim/fire twice
         state.lastTick = now;
         state.center = VsPhysics.worldPos(ship);
         if (!state.enabled) {
@@ -98,7 +99,7 @@ public final class GroundIfvCombat {
             }
         }
         if (state.gun == null || !state.gun.available()) {
-            state.clearTarget("原重型机炮武器站不在或未加载");
+            state.clearTarget("武器站损坏或未加载，保留驾驶");
             return;
         }
         // GroundState heading is atan2(x,-z); RCWS/nav heading is atan2(x,+z).
@@ -277,16 +278,16 @@ public final class GroundIfvCombat {
     public static void coreRemoved(Level level, BlockPos core) {
         Map<Long, GroundIfvCombatState> units = WORLDS.get(level);
         if (units == null) return;
-        for (Iterator<GroundIfvCombatState> it = units.values().iterator(); it.hasNext();) {
-            GroundIfvCombatState state = it.next();
-            if (state.core.equals(core)) { state.clearTarget("核心卸载/移除"); it.remove(); }
+        // Chunk unload and actual removal both pass here. Cease fire immediately, keep the lease.
+        for (GroundIfvCombatState state : units.values()) {
+            if (state.core.equals(core)) state.clearTarget("核心离线，等待心跳恢复");
         }
-        if (units.isEmpty()) WORLDS.remove(level);
     }
 
     /** A result belongs to this actual TAOV build, not merely a ship id left over from a previous pool occupant. */
     public static void buildFinished(ServerLevel level, long shipId, BlockPos core, boolean success) {
         if (!VsPhysics.isLiveLevel(level) || shipId <= 0L) return;
+        GroundIfvLoss.resume(level, shipId);
         if (success) {
             Set<Long> rejected = REJECTED_BUILDS.get(level);
             if (rejected != null) {
@@ -312,11 +313,21 @@ public final class GroundIfvCombat {
 
     /** Called by the existing TAOV pool-return hook, before the same ship id can be used again. */
     public static void forget(long shipId) {
+        GroundIfvLoss.forget(shipId);
         for (Map<Long, GroundIfvCombatState> units : WORLDS.values()) {
             GroundIfvCombatState state = units.remove(shipId);
             if (state != null) state.clearTarget("船体回池");
         }
         for (Set<Long> rejected : REJECTED_BUILDS.values()) rejected.remove(shipId);
+    }
+
+    static void expire(Map<Long, GroundIfvCombatState> units, long now, java.util.function.Consumer<GroundIfvCombatState> removed) {
+        units.values().removeIf(state -> {
+            if (now >= state.lastTick && now - state.lastTick <= 60) return false;
+            state.clearTarget(now < state.lastTick ? "世界时钟回退" : "核心心跳丢失");
+            removed.accept(state);
+            return true;
+        });
     }
 
     @SubscribeEvent
@@ -325,14 +336,10 @@ public final class GroundIfvCombat {
         for (Iterator<Map.Entry<ServerLevel, Map<Long, GroundIfvCombatState>>> worlds = WORLDS.entrySet().iterator(); worlds.hasNext();) {
             Map.Entry<ServerLevel, Map<Long, GroundIfvCombatState>> world = worlds.next();
             long now = world.getKey().getGameTime();
-            world.getValue().values().removeIf(state -> {
-                if (now >= state.lastTick && now - state.lastTick <= 2) return false;
-                if (now < state.lastTick) GroundIfvHearing.clear(world.getKey());
-                state.clearTarget("核心心跳丢失");
-                return true;
-            });
+            expire(world.getValue(), now, GroundIfvLoss::record);
             if (world.getValue().isEmpty()) worlds.remove();
         }
+        GroundIfvLoss.review(); // damage callbacks may release a ship, outside the WORLDS traversal
     }
 
     @SubscribeEvent
@@ -340,6 +347,7 @@ public final class GroundIfvCombat {
         if (event.getLevel() instanceof ServerLevel level) {
             Map<Long, GroundIfvCombatState> units = WORLDS.remove(level);
             if (units != null) for (GroundIfvCombatState state : units.values()) state.clearTarget("世界卸载");
+            GroundIfvLoss.unload(level);
             REJECTED_BUILDS.remove(level);
             GroundIfvTargets.clear(level);
             GroundIfvHearing.clear(level);
@@ -352,6 +360,7 @@ public final class GroundIfvCombat {
             for (GroundIfvCombatState state : units.values()) state.clearTarget("服务器停止");
         }
         WORLDS.clear();
+        GroundIfvLoss.clear();
         REJECTED_BUILDS.clear();
         GroundIfvTargets.clearAll();
         GroundIfvHearing.clearAll();

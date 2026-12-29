@@ -13,6 +13,15 @@ public final class SoldierStuck {
     private long since = Long.MIN_VALUE, firstRepath = Long.MIN_VALUE;
     private int repaths;
 
+    void clear() {
+        repaths = 0;
+        firstRepath = since = Long.MIN_VALUE;
+    }
+
+    boolean stalled(long now, int ticks) {
+        return since != Long.MIN_VALUE && now - since >= ticks;
+    }
+
     /** One look (any cadence): position, game tick, whether the brain wants the soldier to move now. */
     public int update(double x, double z, long now, boolean wantsMove) {
         if (!wantsMove || since == Long.MIN_VALUE || Math.hypot(x - ax, z - az) >= MIN_MOVE) {

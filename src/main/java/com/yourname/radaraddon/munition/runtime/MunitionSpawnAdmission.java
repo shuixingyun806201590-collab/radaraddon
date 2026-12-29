@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.munition.runtime;
 
+import com.yourname.radaraddon.bread.entity.Closemissile1tansheEntity;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
@@ -19,6 +20,8 @@ public final class MunitionSpawnAdmission {
     public static void join(EntityJoinLevelEvent event) {
         if (!(event.getLevel() instanceof ServerLevel level) || !VS2ReflectionHelper.isLiveMinecraftLevel(level)) return;
         Entity e=event.getEntity();
+        // Kind 3 stays registered for old records and packets, never adopt a new IR round off-tick.
+        if (e instanceof Closemissile1tansheEntity) return;
         if (event.loadedFromDisk() || e.tickCount!=0 || MunitionRuntime.managed(e) || MunitionTypes.CATALOG.byEntity(e)==null) return;
         MunitionRuntime runtime=MunitionRuntime.get(level);
         if (!runtime.enabled()) return;

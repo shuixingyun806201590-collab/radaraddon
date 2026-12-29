@@ -1,6 +1,8 @@
 package com.yourname.radaraddon.campaign.soldier;
 
+import com.yourname.radaraddon.campaign.CampaignSavedData;
 import com.yourname.radaraddon.campaign.siege.*;
+import com.yourname.radaraddon.radionet.MiluStrikeOps;
 import com.yourname.radaraddon.network.ExtNetwork;
 import com.yourname.radaraddon.network.SiegeFxPacket;
 import com.yourname.radaraddon.vs2.FarCoordEntityGuard;
@@ -16,7 +18,7 @@ import net.minecraftforge.fml.common.Mod;
 import java.util.*;
 import static com.yourname.radaraddon.network.SiegeFxPacket.*;
 
-/** Census and clipped combat rays in, nearby S2C cues out. No simulation, combat, block writes or chunk loads. */
+/** Nearby combat cues and per-front scheduling. The radio pipeline owns mortar flight and impact. */
 @Mod.EventBusSubscriber(modid = "radaraddon")
 public final class SiegeAtmosphere {
     private static final Map<ServerLevel, SiegeAtmosphere> LEVELS = new IdentityHashMap<>();
@@ -70,7 +72,11 @@ public final class SiegeAtmosphere {
         if (center == null || (phase != SiegeDirector.BUILD && phase != SiegeDirector.PEAK)
                 || !SoldierPlayers.nearXZ(l, center, 150)) {
             SiegeAtmosphere s = LEVELS.get(l);
-            if (s != null) s.fronts.remove(slot);
+            if (s != null) {
+                var front = s.fronts.get(slot);
+                if (front != null && front.cooling(l.getGameTime())) front.step(l.getGameTime(), -1, 0);
+                else s.fronts.remove(slot);
+            }
             return;
         }
         SiegeAtmosphere s = state(l);
@@ -78,14 +84,16 @@ public final class SiegeAtmosphere {
         BattleRhythm r = s.fronts.computeIfAbsent(slot, n -> new BattleRhythm(((long)n << 32) ^ now));
         r.x = center.x;
         r.z = center.z;
-        int mask = r.step(now, phase);
+        var cfg = CampaignSavedData.get(l).config;
+        int mask = r.step(now, phase, cfg.ticks("siege_mortar_cooldown"));
         if ((mask & BattleRhythm.SIGNAL) != 0) s.send(l, WHISTLE, 0, center, center, 120);
         if ((mask & BattleRhythm.BED) != 0) {
             double angle = r.random.nextDouble(2 * Math.PI);
             Vec3 ray = new Vec3(Math.cos(angle), 0, Math.sin(angle));
             s.send(l, BED, phase, center.add(ray.scale(12)), center.subtract(ray.scale(49)), 125);
         }
-        if ((mask & (BattleRhythm.NEAR | BattleRhythm.FAR)) == 0) return;
+        int rounds = (int)cfg.get("siege_mortar_rounds");
+        if (rounds == 0 || (mask & (BattleRhythm.NEAR | BattleRhythm.FAR)) == 0) return;
         boolean far = (mask & BattleRhythm.FAR) != 0;
         for (int k = 0; k < 5; k++) {
             double a = r.random.nextDouble(2 * Math.PI), distance = far ? r.random.nextDouble(43, 79) : r.random.nextDouble(9, 28);
@@ -97,7 +105,8 @@ public final class SiegeAtmosphere {
             if (y <= l.getMinBuildHeight() || y >= l.getMaxBuildHeight()) continue;
             Vec3 end = new Vec3(x + .5, y + .1, z + .5);
             double reach = far ? 116 : 69;
-            s.send(l, far ? DISTANT : MORTAR, phase, end.add(-dz * reach, 4, dx * reach), end, 160);
+            s.sent[far ? DISTANT : MORTAR] += MiluStrikeOps.siegeVolley(l, end.add(-dz * reach, 4, dx * reach),
+                    end, rounds, cfg.get("siege_mortar_power"));
             break;
         }
     }
@@ -142,7 +151,7 @@ public final class SiegeAtmosphere {
             if (FarCoordEntityGuard.isForgeFakePlayer(p)) continue;
             Vec3 at = SoldierPlayers.at(l, p);
             if (at == null) continue;
-            double dist = (type == MORTAR || type == DISTANT ? b : a).distanceToSqr(at);
+            double dist = a.distanceToSqr(at);
             if (type == SHOT && len > 0 && dist > range * range) {
                 Vec3 ab = b.subtract(a);
                 double fraction = Math.min(1, Math.max(0, at.subtract(a).dot(ab) / len));

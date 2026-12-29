@@ -467,7 +467,7 @@ public final class CampaignCombat {
                 NodeSites.radarDown(d,home);
             }
             d.air.losses.observe(d,home,owner);
-            CampaignCookoff.start(l,u);if(u.kind==CampaignKind.T72&&u.shipId>0)CampaignGroundTanks.died(l,d,u); // Ground hull cleanup and model-specific wreck handling.
+            CampaignCookoff.start(l,u);if(u.kind==CampaignKind.ARMOR&&u.shipId>0)CampaignGroundTanks.died(l,d,u); // Ground hull cleanup and model-specific wreck handling.
             if(u.shipId>0&&!CampaignBodies.discarding(u.shipId)&&!CampaignWreck.start(l,d,u)){com.yourname.radaraddon.munitions.AiCombatMass.discardAi(l,u.shipId);com.yourname.radaraddon.vs2.VS2ShipOps.deleteShipById(l,u.shipId);if(VsPhysics.shipById(l,u.shipId)==null){u.shipId=0;d.shipsChanged();}}CampaignBases.destroy(l,d,u);}d.setDirty();
     }
     /** Hull damage with no player owner (rack-launched rounds carry none): the player aboard the launching ship, as {@link #owner} falls back to. */

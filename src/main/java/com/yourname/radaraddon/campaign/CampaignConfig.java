@@ -69,6 +69,9 @@ public final class CampaignConfig {
         // PL-016 S3（用户 11-06 攻城战）：city_siege=1 每区主城可按区块占点攻占（CampaignCitySiege）；默认关，验证后再开。只许 0/1。
         Map.entry("city_siege",0d),
         Map.entry("siege_infantry_cap",40d),
+        // Atmosphere only. Zero rounds disables volleys; zero power keeps impact FX only.
+        Map.entry("siege_mortar_rounds",1d), Map.entry("siege_mortar_power",0d),
+        Map.entry("siege_mortar_cooldown",6d), // seconds at peak; twice as long during build-up
         // 地面 AI 坦克（GV-5，PL-007）：1 = 节点 T-72 换成真会开的 VS 坦克（CampaignGroundTanks），0 = 回退旧的静态方块 T-72（同一批战役单位，平滑切换）。
         // 10-31 用户：默认关（避免卡服），/campaign config ground_ai 1 打开。
         Map.entry("ground_ai",0d),
@@ -111,6 +114,9 @@ public final class CampaignConfig {
         if(key.equals("sam_combo_mult"))return value>=1&&value<=100;
         if(key.equals("sam_coast_seconds"))return value>=2&&value<=4;
         if(SECONDS.contains(key)&&value<(key.equals("lost_contact")?5:1))return false;
+        if(key.equals("siege_mortar_rounds"))return value<=4 && value==Math.rint(value);
+        if(key.equals("siege_mortar_power"))return value<=1;
+        if(key.equals("siege_mortar_cooldown"))return value>=2 && value<=600 && value==Math.rint(value);
         if(key.equals("siege_infantry_cap"))return value>=24 && value<=64 && value==Math.rint(value);
         if(key.equals("city_siege"))return value==0||value==1; // PL-016 S3: a 0/1 switch (0 must be settable)
         if(key.equals("pm_decoy")||key.equals("pm_flare")||key.equals("pm_chaff"))return value<=1;
@@ -127,6 +133,8 @@ public final class CampaignConfig {
         return !(key.equals("live_limit")&&value>24||key.equals("reserve")&&value>128||key.equals("patrol_groups")&&value>8||key.endsWith("_cap")&&value>8);
     }
     public int patrolSize(java.util.Random random){return weighted(random,"patrol_one","patrol_two","patrol_three")+1;}
+    // The three configurable weights select 0, 1 or 2 waves. The save format has the same upper bound.
+    static final int MAX_REINFORCEMENTS = 2;
     public int reinforcementBudget(java.util.Random random){return weighted(random,"reinforcement_zero","reinforcement_one","reinforcement_two");}
     /** 加权抽节点类型；权重全为 0 时回退 PAC。 */
     public String nodeType(java.util.Random random){double a=get("node_pac"),b=get("node_radar"),c=get("node_strike"),e=get("node_coastal"),total=a+b+c+e;if(total<=0)return "PAC";double pick=random.nextDouble()*total;return pick<a?"PAC":pick<a+b?"RADAR":pick<a+b+c?"STRIKE":"COASTAL";}
