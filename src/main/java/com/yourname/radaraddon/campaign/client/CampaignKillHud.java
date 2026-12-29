@@ -38,7 +38,8 @@ public final class CampaignKillHud {
         long now = Util.getMillis();
         CampaignKind[] kinds = CampaignKind.values();
         int v = visual >= 0 && visual < KillFx.COUNT ? visual : KillFx.GROUND;
-        String name = kindOrdinal >= 0 && kindOrdinal < kinds.length ? label(kinds[kindOrdinal], v) : label(v);   // -1: a TAOV AI outside the campaign
+        String name = com.yourname.radaraddon.campaign.CampaignTargetNotice.label(kindOrdinal);
+        if (name == null) name = kindOrdinal >= 0 && kindOrdinal < kinds.length ? label(kinds[kindOrdinal], v) : label(v);
         if (!assist) { streak = now - lastKill <= STREAK_MS ? streak + 1 : 1; lastKill = now; }
         ENTRIES.add(0, new CampaignKillEntry(v, assist, name, money, rp, assist ? 0 : streak, now, RNG.nextBoolean() ? 1 : -1, RNG.nextDouble() * 6.28));
         for (int i = MAX; i < ENTRIES.size(); i++) ENTRIES.get(i).end = Math.min(ENTRIES.get(i).end, now + FADE_MS);
