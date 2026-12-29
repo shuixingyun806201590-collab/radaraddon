@@ -18,6 +18,8 @@ import static org.lwjgl.opengl.GL33C.*;
 public final class RegionalPrecipitationRenderer {
  private static final RainColumnStream COLUMNS=new RainColumnStream();
  private static final PrecipitationCache CACHE=new PrecipitationCache();
+ private static final ShipRainRoof ROOFS=ShipRainRoof.INSTANCE;
+ private static final java.util.function.DoubleBinaryOperator SHIP_TOP=(x,z)->ROOFS.height((int)Math.floor(x),(int)Math.floor(z));
  private static final CloudGlState STATE=new CloudGlState();
  private static CloudProgram program;
  private static final Matrix4f PACK_INVERSE=new Matrix4f();
@@ -39,7 +41,10 @@ public final class RegionalPrecipitationRenderer {
   }
  }
  public static int wetColumns(ClientLevel level,int max){return CACHE.takeWetColumns(level,max);}
- public static void suspend(){frame=false;gain=0;submerged=false;if(preparedWorld!=null){CACHE.clear();preparedWorld=null;}}
+ public static void suspend(){frame=false;gain=0;submerged=false;if(preparedWorld!=null){CACHE.clear();ROOFS.clear();preparedWorld=null;}}
+ public static boolean underShip(ClientLevel level,Vec3 eye){
+  return ROOFS.update(level,eye)&&SHIP_TOP.applyAsDouble(eye.x,eye.z)>eye.y;
+ }
  public static boolean active(){return frame&&!failed&&CumulusRenderer.active()&&WeatherConfig.precipitation();}
  public static boolean needsDraw(){return active()&&!submerged&&(CACHE.wet()||CACHE.impacts());}
  public static boolean submerged(){return submerged;}
@@ -72,7 +77,9 @@ public final class RegionalPrecipitationRenderer {
   var quality=mc.options.particles().get();
   CACHE.impactBudget(underwater||quality==net.minecraft.client.ParticleStatus.MINIMAL?0:quality==net.minecraft.client.ParticleStatus.DECREASED?6:PrecipitationLayout.IMPACT_BUDGET);
   CACHE.impactView(camera.getYRot(),camera.getXRot());
+  CACHE.shipRoof(!underwater && CACHE.wet() && ROOFS.update(mc.level,eye)?SHIP_TOP:null);
   CACHE.update(mc.level,eye.x,eye.y,eye.z);
+  if(!underwater && (CACHE.wet()||CACHE.impacts()))ROOFS.update(mc.level,eye);
   // True camera translation in metres per tick, including vehicle motion.
   // A camera cut or a hitch must not create a frame of horizontal lasers.
   double now=mc.level.getGameTime()+(double)mc.getFrameTime(),dt=now-lastTime;
@@ -122,7 +129,10 @@ public final class RegionalPrecipitationRenderer {
   glActiveTexture(GL_TEXTURE0+surfaceUnit);
   if(uploaded!=CACHE.revision()){COLUMNS.upload(CACHE.upload());uploaded=CACHE.revision();}
   int previousSurface=COLUMNS.bind();
+  int sampler=pack&&ROOFS.active()?glGetIntegeri(GL_SAMPLER_BINDING,7):0;
   try{
+  if(sampler!=0)glBindSampler(7,0);
+  ROOFS.bind(program,camera);
   program.integer("Surface",surfaceUnit);program.intPair("GridOrigin",CACHE.originX(),CACHE.originZ());
   program.integer("PackRain",pack?1:0);
   program.integer("Sheltered",CACHE.sheltered()?1:0);
@@ -149,7 +159,7 @@ public final class RegionalPrecipitationRenderer {
   }
   DhGroundComposite.gpuBegin(DhGroundComposite.PRECIPITATION);
   try{glDrawArraysInstanced(GL_TRIANGLES,0,6,CACHE.instances());draws++;}finally{DhGroundComposite.gpuEnd(DhGroundComposite.PRECIPITATION);}
-  }finally{glActiveTexture(GL_TEXTURE0+surfaceUnit);RainColumnStream.restore(previousSurface);}
+  }finally{if(sampler!=0)glBindSampler(7,sampler);glActiveTexture(GL_TEXTURE0+surfaceUnit);RainColumnStream.restore(previousSurface);}
  }
- static void release(){if(program!=null)program.close();COLUMNS.close();program=null;uploaded=-1;frame=false;failed=packFailed=false;submerged=false;preparedWorld=null;gain=0;lastTime=Double.NaN;CACHE.clear();}
+ static void release(){if(program!=null)program.close();COLUMNS.close();ROOFS.release();program=null;uploaded=-1;frame=false;failed=packFailed=false;submerged=false;preparedWorld=null;gain=0;lastTime=Double.NaN;CACHE.clear();}
 }

@@ -41,7 +41,7 @@ float rainSheet(vec3 ray, vec2 origin, vec2 direction, float limit, float d, flo
     vec4 lo=mix(rainColumn(i,outer),rainColumn(i+ivec2(1,0),outer),f.x);
     vec4 hi=mix(rainColumn(i+ivec2(0,1),outer),rainColumn(i+ivec2(1,1),outer),f.x);
     vec4 site=mix(lo,hi,f.y);
-    float above=CameraHeight+ray.y*travel-site.r;
+    float above=CameraHeight+ray.y*travel-max(site.r,shipRoof(ray.xz*travel));
     float wet=smoothstep(.32,.94,site.g)*smoothstep(.01,.38,above)*
               smoothstep(0.,4.,site.b-CameraHeight-ray.y*travel);
     if(PackRain!=0)wet*=.77*smoothstep(.35,.72,site.g);
@@ -70,7 +70,7 @@ float rainContact(vec3 hit,vec3 normal,bool nativeHit,float limit) {
     if(!nativeHit||limit>18.||limit<1.||normal.y<=.68*length(normal))return 0.;
     vec4 site=rainColumn(ivec2(floor((hit.xz-GridRelative)*.25)),false);
     float y=CameraHeight+hit.y;
-    if(site.g<=.56||y<site.r-.04||y>site.b)return 0.;
+    if(site.g<=.56||y<max(site.r,shipRoof(hit.xz))-.04||y>site.b)return 0.;
     // Rotated 5/m grid. Whole-cell offsets wrap exactly at the grid rebase.
     vec2 tile=mat2(4.,3.,-3.,4.)*(hit.xz-GridRelative+vec2(GridOrigin & ivec2(255))*4.);
     uvec2 cell=uvec2(mod(floor(tile),1024.));

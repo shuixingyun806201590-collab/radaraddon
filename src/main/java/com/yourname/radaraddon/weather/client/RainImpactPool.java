@@ -6,7 +6,7 @@ import java.util.Arrays;
 
 /** Fixed-capacity visual events, no entities, per-drop objects or unbounded pending work. */
 public final class RainImpactPool {
- public static final int WATER=1,GROUND=2;
+ public static final int WATER=1,GROUND=2,DECK=3;
  private final double[] x=new double[PrecipitationLayout.IMPACTS],z=new double[PrecipitationLayout.IMPACTS];
  private final float[] y=new float[PrecipitationLayout.IMPACTS],amount=new float[PrecipitationLayout.IMPACTS],seed=new float[PrecipitationLayout.IMPACTS];
  private final int[] kind=new int[PrecipitationLayout.IMPACTS],life=new int[PrecipitationLayout.IMPACTS];
@@ -16,10 +16,10 @@ public final class RainImpactPool {
  public int count(){return count;}
  public void clear(){Arrays.fill(kind,0);count=cursor=0;splashes=0;}
  public void add(double px,double py,double pz,int type,float strength,int random,long tick){
-  if(type!=WATER&&type!=GROUND||!(strength>0))return;
+  if(type!=WATER&&type!=GROUND&&type!=DECK||!(strength>0))return;
   int i=cursor;cursor=(cursor+1)%kind.length;if(kind[i]==0)count++;
   x[i]=px;y[i]=(float)py;z[i]=pz;kind[i]=type;amount[i]=Math.min(1,strength);
-  boolean spray=type==GROUND&&amount[i]>.53f;
+  boolean spray=type!=WATER&&amount[i]>.53f;
   if(spray)splashes++;
   // Reuse the paired foam slot for drifting spray after the first beads
   // land. No additional records or quads, even when all 256 events are live.

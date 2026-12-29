@@ -1,4 +1,5 @@
 #version 330 core
+#include "ship_roof.glsl"
 uniform samplerBuffer Surface;
 uniform ivec2 GridOrigin,FarOrigin,RainBands,FallCycle;
 uniform vec2 GridRelative,FarRelative,FallPhase,RainSlant,Viewport;
@@ -33,7 +34,7 @@ void overheadDrop(int index,float lift){
  ivec2 cell=GridOrigin+ivec2(floor((xz-GridRelative)*.25));
  vec4 site=texelFetch(Surface,(cell.x&15)+((cell.y&15)<<4));
  float wet=smoothstep(.06,.9,site.g);
- if(site.g<=.01 || CameraHeight+y<=site.r+.36 || CameraHeight+y>=site.b-.36)return;
+ if(site.g<=.01 || CameraHeight+y<=max(site.r,shipRoof(xz))+.36 || CameraHeight+y>=site.b-.36)return;
  vec3 p=vec3(xz.x,y,xz.y);
  vec3 side=InverseView[0].xyz,top=InverseView[1].xyz;
  float d=-dot(InverseView[2].xyz,p);
@@ -68,6 +69,14 @@ void main(){
   int id=gl_InstanceID-dropCount,event=id&255;
   vec4 point=texelFetch(Surface,512+event*2),life=texelFetch(Surface,513+event*2);
   bool foam=id>=256;
+  if(point.w>0.){
+   float deck=shipRoof(GridRelative+point.xz);
+   if(point.w>2.5){
+    // A moving deck must not leave suspended spray over the water.
+    if(abs(deck-point.y)>.5)point.w=0.;
+    else {point.w=2.;point.y=deck+.012;}
+   }else if(point.y<deck)point.w=0.;
+  }
   float age=mod(ImpactTime-life.x+4096.0,4096.0);
   // Reuse the second quad of a ground event for a delayed spray puff.
   // Water keeps its thin ring and the original short asymmetrical fan.
@@ -201,7 +210,7 @@ void main(){
  if(snow>.5)right=normalize(InverseView[0].xyz);
  vec3 along=mix(fall*halfLength,up*(.065+length(centre)*.0004),snow);
  float clearance=abs(along.y)+abs(right.y*width);
- if(worldY-max(mix(.04,1.5,snow),clearance)<surface.r||worldY>surface.b)strength=0.0;
+ if(worldY-max(mix(.04,1.5,snow),clearance)<max(surface.r,shipRoof(horizontal))||worldY>surface.b)strength=0.0;
  relativePoint=centre+right*tex.x*width+along*tex.y;
  strength*=1.0-smoothstep(.375*span,.49*span,abs(worldY-CameraHeight));
  vec4 clip=ViewProjection*vec4(relativePoint,1.0);axial=clip.w;
