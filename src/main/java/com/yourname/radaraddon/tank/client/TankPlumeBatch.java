@@ -124,9 +124,17 @@ final class TankPlumeBatch {
             for(int sign=-1;sign<=1;sign+=2) {
                 // A narrow white ridge and two feathered edges; the tip has zero width.
                 Vec3 rimA=a.add(offset.scale(sign)),rimB=b.add(next.scale(sign));
-                Vec3 midA=a.lerp(rimA,tracer?.38:.53),midB=b.lerp(rimB,tracer?.38:.53);
-                double edge=opacity*(tracer?.55:.92);
-                solid(a,hot,opacity); solid(b,hot,opacity);
+                Vec3 midA=a.lerp(rimA,tracer?.68:.53),midB=b.lerp(rimB,tracer?.68:.53);
+                double edge=opacity*(tracer?.34:.92);
+                Vec3 coreA=a,coreB=b;
+                if(tracer) {
+                    // A zero-width ridge loses the white core between pixel centres.
+                    coreA=a.lerp(rimA,.34);
+                    coreB=b.lerp(rimB,.34);
+                    solid(a,hot,opacity); solid(b,hot,opacity);
+                    solid(coreB,hot,opacity); solid(coreA,hot,opacity);
+                }
+                solid(coreA,hot,opacity); solid(coreB,hot,opacity);
                 solid(midB,fringe,edge); solid(midA,fringe,edge);
                 solid(midA,fringe,edge); solid(midB,fringe,edge);
                 solid(rimB,fringe,0); solid(rimA,fringe,0);

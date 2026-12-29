@@ -297,7 +297,7 @@ public final class TankVisuals {
     private static void penetration(Pulse p,Vec3 base,Vec3 normal,Vec3 u,Vec3 v,double age) {
         if(p.mark) BATCH.contact(base,normal,SCAR_DIAMETER*.5,1-smooth((age-16)/14),false);
         if(age>=19) return;
-        double spray=1-Math.exp(-.5*(age+.4));
+        double spray=1-Math.exp(-.72*(age+1.1));
         for(int i=0;i<6;i++) {
             double f=noise(p.seed+i), a=i*2.4;
             Vec3 c=base.add(normal.scale((.62+.48*f)*spray)).add(0,.036*age,0)
