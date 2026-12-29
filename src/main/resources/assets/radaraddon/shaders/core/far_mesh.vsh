@@ -160,7 +160,13 @@ void main() {
     curveSagV = (FarCurveFrom > 0.0 ? past * past : rel.x * rel.x + rel.z * rel.z) * FarCurve;
     p.y -= curveSagV;
     vec4 view = ModelViewMat * vec4(p, 1.0);
-    gl_Position = ProjMat * view;
+    // Keep the terrain a few centimetres behind coplanar geometry. Bias in
+    // view units, not constant NDC units (which explode near the far plane).
+    vec4 projected = view;
+    if (FarObject < 0.5 && Color.a >= 0.5 && view.z < -1.0) {
+        projected.xyz *= 1.0 + clamp(-view.z * 0.00008, 0.025, 0.18) / -view.z;
+    }
+    gl_Position = ProjMat * projected;
     if (lamp) {
         float radius = mix(1.6, 1.02, smoothstep(1200.0, 9500.0, length(rel.xz))) + 0.28 * FarPlan.w;
         gl_Position.xy += localUV * FarPlan.yz * gl_Position.w * radius;

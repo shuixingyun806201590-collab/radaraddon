@@ -58,6 +58,7 @@ uniform ivec4 FarNear0, FarNear1, FarNear2, FarNear3, FarNear4, FarNear5, FarNea
 uniform isampler2D FarDhCoverage;
 uniform int FarDhCoverageLevels;
 uniform float FarDhOwnershipRadius;
+uniform vec2 FarDhLag;
 uniform ivec2 FarDhCoverageCameraCell;
 uniform vec2 FarDhCoverageCameraFraction;
 uniform vec2 FarVanillaPlanes;
@@ -656,14 +657,12 @@ void main() {
             // geometry. Allow only bare terrain to close the remaining gaps.
             bool packSurface = FarMode > 1.5 && FarObject < 0.5;
             if (!packSurface && owners.x != 0 && FarDhOwnershipRadius > 0.0
-                    && dot(relXZ, relXZ) < FarDhOwnershipRadius * FarDhOwnershipRadius) {
-                // A submitted DH chunk can lose pixels to the near clip or the dither test.
-                // Only test depth in the overlap; keep world ownership elsewhere (runways).
-                if (proxy) discard; // never claim a matching DH column, even at an empty sky pixel
-                float overlap = 1.6 * FarVanillaSquare.x + 48.0;
-                if (FarPass < 0.5 || FarDh.y < 0.5 || dot(relXZ, relXZ) > overlap * overlap) discard;
+                    && dot(relXZ + FarDhLag, relXZ + FarDhLag) < (FarDhOwnershipRadius + 40.0) * (FarDhOwnershipRadius + 40.0)) {
+                // The atlas records submitted rectangles, not covered pixels.
+                // Test the matching depth texel even beyond the vanilla overlap.
+                if (proxy || FarPass < 0.5 || FarDh.y < 0.5) discard;
                 ivec2 depthSize = textureSize(DhDepth, 0);
-                ivec2 pixel = min(ivec2(gl_FragCoord.xy * FarDh.zw * vec2(depthSize)), depthSize - 1);
+                ivec2 pixel = clamp(ivec2(gl_FragCoord.xy * FarDh.zw * vec2(depthSize)), ivec2(0), depthSize - 1);
                 if (texelFetch(DhDepth, pixel, 0).r < 1.0) discard;
             }
             coarseSource = coarseSource || owners.w == 1;
@@ -944,6 +943,14 @@ void main() {
     }
     if (observed) { light = 1.0; wl = objectWorldLight(objectShadow, water); }
     if (emissive) { light = 1.0; wl = vec3(1.0); }
+    // Feather albedo only. Never dither holes into the sole covering surface.
+    if (!water && !observed && !emissive && FarMode < 0.5) {
+        float edge = max(FarVanillaSquare.x, FarDhOwnershipRadius);
+        float fade = 1.0 - smoothstep(edge, edge + 40.0, length(relXZ + FarDhLag));
+        float grass = smoothstep(0.045, 0.17, min(colour.r, colour.g) - colour.b)
+                    * smoothstep(-0.02, 0.045, colour.g - colour.r);
+        colour *= mix(vec3(1.0), vec3(0.73, 0.82, 0.87), grass * mix(0.55, 1.0, fade));
+    }
     vec3 ground = colour * light * ao * wl;
     if (FarArt > 0.5 && FarMode < 0.5) {
         float hc = FarHazeH.x, H = FarHazeH.y, dy = dot(viewPos, normalize(upV));

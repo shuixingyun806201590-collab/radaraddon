@@ -239,7 +239,7 @@ public final class DhGroundMesh {
 	}
 
 	/** Client tick: switched on but a shader pack came on: what the mesh had is let go (once), said in the log. */
-	private static boolean migratedHere, packActive, compositeActive;
+	private static boolean migratedHere;
 
 	static void fallBack() {
 		if (!DhGroundConfig.legacyTerrain()) return;
@@ -254,8 +254,14 @@ public final class DhGroundMesh {
 		ClientLevel cl = Minecraft.getInstance().level;
 		boolean mesh = DhGroundConfig.mesh(), pack = mesh && shaderPack();
 		boolean now = pack && !DhGroundConfig.meshWithShaders();
-		boolean after = pack && !now && cl != null;
-		boolean composite = mesh && !pack && DhGroundComposite.requested() && cl != null && groundWorld(cl);
+		// The pack and built-in clouds share WetGroundMap. Releasing an inactive
+		// pack each tick tears down the built-in renderer's live texture.
+		boolean afterPack = pack && !now && cl != null;
+		boolean composite = mesh && !pack && cl != null && groundWorld(cl) && DhGroundComposite.requested();
+		if (usingAfterPack && !afterPack) DhGroundMeshAfterPack.release();
+		if (usingComposite && !composite) DhGroundComposite.release();
+		usingAfterPack = afterPack;
+		usingComposite = composite;
 		if (now && !fellBack) {
 			fellBack = true;
 			forget();
@@ -263,18 +269,11 @@ public final class DhGroundMesh {
 			// (user 11-24: "with BSL on, mesh on and off are the same": said in the chat too, once)
 			Minecraft mc = Minecraft.getInstance();
 			if (mc.player != null) mc.player.displayClientMessage(Component.literal(PACK_NOTE), false);
-		} else {
-			// Both weather paths use WetGroundMap. Releasing the inactive path
-			// every tick continually resets the other path's progressive survey.
-			if (packActive && !after) DhGroundMeshAfterPack.release();
-			if (compositeActive && !composite) DhGroundComposite.release();
 		}
-		packActive = after;
-		compositeActive = composite;
 		if (!now) fellBack = false;
 	}
 
-	private static boolean fellBack;
+	private static boolean fellBack, usingAfterPack, usingComposite;
 	/** Said when a shader pack keeps the mesh from being drawn (user 11-24). */
 	static final String PACK_NOTE = "[DhGround] FAR-MESH: a shader pack is on and the mesh is NOT drawn (meshWithShaders = off); Distant Horizons' boxes stand in. To draw it with the pack: set meshWithShaders = after in config/radaraddon-dhground.toml (光影开启，网格未画：meshWithShaders=off)";
 
@@ -2518,6 +2517,7 @@ public final class DhGroundMesh {
 	}
 
 	static void forget() {
+		usingAfterPack = usingComposite = false;
 		DhGroundProxies.reset();
 		DhGroundObjectClient.forget();
 		compFrame = dhFrame = dhReady = false;

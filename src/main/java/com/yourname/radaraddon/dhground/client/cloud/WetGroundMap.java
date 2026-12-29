@@ -178,7 +178,7 @@ final class WetGroundMap {
     }
 
     static void release() {
-        if (texture <= 0) return;
+        if (texture <= 0) { world = null; return; }
         glDeleteTextures(texture);
         texture = 0;
         world = null;
