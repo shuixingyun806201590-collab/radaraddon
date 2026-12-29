@@ -12,6 +12,7 @@ import java.util.concurrent.CompletableFuture;
 
 /** One owner per campaign save. Orders and stock run on the server thread, once a second. */
 final class AirCommand {
+    final NodeResponse losses=new NodeResponse();
     final Map<Integer,AirBase> bases=new TreeMap<>();
     private final Map<UUID,Long> grace=new HashMap<>();
     private final Map<Integer,CompoundTag> waves=new TreeMap<>();
@@ -31,9 +32,11 @@ final class AirCommand {
         var a=new ListTag(); for(var base:bases.values())a.add(base.save()); t.put("bases",a);
         var w=new ListTag(); for(var wave:waves.values())w.add(wave.copy());t.put("waves",w);
         var g=new ListTag();grace.forEach((id,end)->{var row=new CompoundTag();row.putUUID("p",id);row.putLong("end",end);g.add(row);});
+        losses.save(t);
         t.put("grace",g);t.putLongArray("pac",cooldown.clone());t.putLong("next",nextWave);return t;
     }
     void load(CompoundTag t){
+        losses.load(t);
         for(var v:t.getList("bases",10)){var b=AirBase.load((CompoundTag)v);if(b!=null)bases.put(b.slot,b);}
         for(var v:t.getList("waves",10)){var w=(CompoundTag)v;int s=w.getInt("town");if(s>=0&&s<64)waves.put(s,w.copy());}
         for(var v:t.getList("grace",10)){var row=(CompoundTag)v;if(row.hasUUID("p"))grace.put(row.getUUID("p"),row.getLong("end"));}
@@ -117,7 +120,7 @@ final class AirCommand {
     }
     private static int pairs(CampaignSavedData d,int zone){
         long first=0;
-        for(CampaignUnit u:d.units.values())if(u.alive()&&u.air!=null&&u.air.fighter()&&u.air.zone==zone){
+        for(CampaignUnit u:d.units.values())if(u.alive()&&u.air!=null&&u.air.fighter()&&u.air.zone==zone&&!u.task.equals("RETURN")&&!u.task.equals("EGRESS")){
             if(first!=0&&first!=u.air.flight)return 2;
             first=u.air.flight;
         }
@@ -141,22 +144,26 @@ final class AirCommand {
         }
         d.setDirty();
     }
-    private void intercept(ServerLevel l,CampaignSavedData d,CampaignCityData cd){
-        for(ServerPlayer p:l.players()){
-            if(protectedPlayer(d,p)||CampaignIntel.playerShip(p)==0||!CampaignIntel.airborne(l,p))continue;
-            Vec3 pos=CampaignIntel.playerPos(p);
-            var n=local(d,pos);
-            if(n==null){why="红区外或区内无 PAC";continue;}
-            if(n.id<0||n.id>=cooldown.length)continue;
-            boolean failed=n.disabled||CampaignPacCycle.state(n)!=CampaignPacCycle.READY;
-            if(!failed){why="当地 PAC 正常";continue;}
-            if(!AirRules.dispatch(failed,pairs(d,n.zone),d.clock,cooldown[n.id],busy(d,p.getUUID(),pos,null))){
-                why="已有任务、编队上限或节点冷却";continue;
-            }
-            var b=origin(l,d,cd,n.zone);if(b==null)continue;
-            if(!pair(l.random.nextInt(100),d,n,b,-1,coarse(pos),p.getUUID())){why="战斗机库存不足";continue;}
-            cooldown[n.id]=d.clock+AirRules.COOLDOWN;why="双机已出动";d.setDirty();
+    boolean scramble(ServerLevel l,CampaignSavedData d,CampaignCityData cd,CampaignNode n,ServerPlayer p,int wave){
+        var pos=CampaignIntel.playerPos(p);
+        if(!AirRules.dispatch(true,pairs(d,n.zone),d.clock,wave==1?cooldown[n.id]:0,busy(d,p.getUUID(),pos,null))){
+            why="已有任务、编队上限或节点冷却";return false;
         }
+        var b=origin(l,d,cd,n.zone);
+        if(b==null)return false;
+        boolean ace=wave==2&&b.stock[1]>0;
+        if(b.stock[0]<NodeSortie.fighters(wave)-(ace?1:0)||wave==3&&b.stock[2]<1){
+            why="等待整队补库";return false;
+        }
+        long flight=d.allocate();
+        var area=coarse(pos);
+        int index=0;
+        if(wave==3)launch(d,n,b,flight,index++,AirMission.SUPPORT,-1,area,p.getUUID(),CampaignSiege.TRANSPORT,2);
+        if(wave==2)launch(d,n,b,flight,index++,AirMission.HIGH,-1,area,p.getUUID(),ace?CampaignAce.BLUEPRINT:"default:noxes-FOX3",ace?1:0);
+        launch(d,n,b,flight,index++,AirMission.INTERCEPT,-1,area,p.getUUID(),"default:noxes-FOX3",0);
+        launch(d,n,b,flight,index,AirMission.INTERCEPT,-1,area,p.getUUID(),"default:noxes-FOX2",0);
+        cooldown[n.id]=d.clock+AirRules.COOLDOWN;
+        why="节点响应 第"+wave+"波";d.setDirty();return true;
     }
     boolean pair(int roll,CampaignSavedData d,CampaignNode n,AirBase b,int town,Vec3 goal,UUID player){
         boolean ace=AirRules.ace(b.stock[1],roll);
@@ -173,11 +180,12 @@ final class AirCommand {
         m.departure=Math.max(b.nextLaunch,d.clock);
         b.nextLaunch=m.departure+(b.state==AirRules.DAMAGED?130:65);
         b.spend(stock,d.clock);
-        var u=CampaignRuntime.newUnit(d,node,m.fighter()?CampaignKind.FIGHTER:CampaignKind.BOMBER,b.start());
+        var u=CampaignRuntime.newUnit(d,node,m.fighter()?CampaignKind.FIGHTER:role==AirMission.SUPPORT?CampaignKind.HELI:CampaignKind.BOMBER,b.start());
         u.air=m;u.home=b.start();u.blueprint=blueprint;u.reinforcement=true;
         u.task=role==AirMission.BOMBS?"RAID":"INVESTIGATE";
         u.rotation=CampaignShell.heading(m.runway);
         u.lastKnown=goal;u.lastSeen=d.clock;
+        if(role==AirMission.SUPPORT){u.ammo=0;u.loadoutKnown=true;}
         if(role==AirMission.BOMBS){u.ammo=CampaignRaids.BOMBS;u.loadoutKnown=true;}
         if(stock==1){u.ace=true;u.skill=1;}
         d.setDirty();
@@ -258,9 +266,13 @@ final class AirCommand {
         var cd=CampaignCityData.get(l);
         airports(l,d,cd);
         why=bases.isEmpty()?(recovering!=null?"正在恢复机场位置":"未找到首都机场"):"等红区内飞行载具";
+        // Reconcile missing VS handles through the existing grace/ownership rules BEFORE counting flights.
+        for(var u:d.units.values())if(u.alive()&&u.air!=null){
+            CampaignBodies.reconcileFlight(l,d,u);
+            if(u.alive())AirRoute.second(l,d,u);
+        }
         if(!testing)dispatchWave(l,d,cd);
-        if(!bases.isEmpty())intercept(l,d,cd);
-        for(var u:d.units.values())if(u.alive()&&u.air!=null)AirRoute.second(l,d,u);
+        losses.dispatch(l,d,cd);
         AirDisplay.alert(l,d);
     }
     String cooldowns(long now){

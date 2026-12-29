@@ -444,6 +444,13 @@ public final class CampaignBodies {
         return ours&&(info==null||info.team==null||info.team.isEmpty()||info.team.startsWith("campaign_"));
     }
     /** True when the unit was returned to the virtual layer. A vanished ship needs a confirmed ABSENT from the VS ship table. */
+    static void reconcileFlight(ServerLevel l,CampaignSavedData d,CampaignUnit u){
+        if(u.shipId<=0 || u.missingSince<0 || d.clock-u.missingSince<MISSING_TICKS)return;
+        if(VsPhysics.shipById(l,u.shipId)!=null){u.missingSince=-1;return;}
+        if(CampaignRuntime.near(l,u.pos)>d.config.get("virtualize") && !u.task.equals("RETURN")
+                && !u.air.taxi())AirRoute.recall(l,d,u);
+        missing(l,d,u);
+    }
     private static boolean missing(ServerLevel l,CampaignSavedData d,CampaignUnit u){
         if(u.missingSince<0||u.missingSince>d.clock){u.missingSince=d.clock;u.diagnostic=u.shipId>0?"ship_missing":"spawn_unconfirmed";return false;}
         if(d.clock-u.missingSince<MISSING_TICKS)return false;

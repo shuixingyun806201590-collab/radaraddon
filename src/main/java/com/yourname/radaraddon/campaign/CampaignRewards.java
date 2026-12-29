@@ -31,7 +31,8 @@ public final class CampaignRewards {
         }
         for(int i=0;i<shares.size();i++){var s=shares.get(i);boolean last=i==shares.size()-1;int m=last?remainingMoney:(int)Math.floor(money*s.getValue()/total),r=last?remainingRp:(int)Math.floor(rp*s.getValue()/total);remainingMoney-=m;remainingRp-=r;
             UUID id=UUID.nameUUIDFromBytes((u.id+":"+s.getKey()).getBytes(java.nio.charset.StandardCharsets.UTF_8));CompoundTag w=new CompoundTag();w.putUUID("player",s.getKey());w.putInt("money",m);w.putInt("rp",r);w.putBoolean("paid",false);if(m>0||r>0)d.rewards.putIfAbsent(id,w);
-            ServerPlayer killer=!notify?null:l.getServer().getPlayerList().getPlayer(s.getKey());if(killer!=null)CampaignNetwork.sendKill(killer,new CampaignKillPacket((byte)u.kind.ordinal(),CampaignKillPacket.visual(u),i!=top,m,r));
+            ServerPlayer killer=!notify?null:l.getServer().getPlayerList().getPlayer(s.getKey());if(killer!=null)CampaignNetwork.sendKill(killer,new CampaignKillPacket(
+                    u.air!=null&&u.air.role==AirMission.SUPPORT?CampaignTargetNotice.kind(CampaignTargetNotice.SUPPORT):(byte)u.kind.ordinal(),CampaignKillPacket.visual(u),i!=top,m,r));
         }d.setDirty();
     }
     public record Balance(long money, long research) {}

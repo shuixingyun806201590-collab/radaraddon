@@ -6,7 +6,7 @@ import java.util.UUID;
 
 /** Extra state only for airport sorties. The campaign still owns the hull and its identity. */
 final class AirMission {
-    static final int INTERCEPT=1, BOMBS=2, ARM=3, ESCORT=4;
+    static final int INTERCEPT=1, BOMBS=2, ARM=3, ESCORT=4, SUPPORT=5, HIGH=6;
     int role, zone, base, town=-1, index;
     long flight, departure, airborneAt, nextRedirect, endAt;
     UUID assigned;
@@ -18,7 +18,7 @@ final class AirMission {
     Vec3 entry=Vec3.ZERO, tangent=Vec3.ZERO;
     double touchdown;
 
-    boolean fighter(){return role==INTERCEPT || role==ESCORT;}
+    boolean fighter(){return role==INTERCEPT || role==ESCORT || role==HIGH;}
     boolean taxi(){return airborneAt==0;}
     CompoundTag save(){
         CompoundTag t=new CompoundTag();
@@ -43,7 +43,7 @@ final class AirMission {
         m.airborneAt=t.getLong("airborne"); m.nextRedirect=t.getLong("next"); m.endAt=t.getLong("end");
         if(t.hasUUID("assigned"))m.assigned=t.getUUID("assigned");
         m.runway=CampaignUnit.vector(t,"axis"); m.area=CampaignUnit.vector(t,"area"); m.approached=t.getBoolean("approached");
-        if(m.role<1||m.role>4||m.zone<0||m.zone>=4||m.base<0||m.base>=64||m.town< -1||m.town>=64||
+        if(m.role<1||m.role>HIGH||m.zone<0||m.zone>=4||m.base<0||m.base>=64||m.town< -1||m.town>=64||
                 !Double.isFinite(m.area.lengthSqr())||Math.abs(m.runway.lengthSqr()-1)>.001||!Double.isFinite(m.runway.lengthSqr()))
             throw new IllegalArgumentException("Invalid airport mission");
         m.searchUntil=t.getLong("searchUntil");

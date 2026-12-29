@@ -66,6 +66,7 @@ public final class CampaignRuntime {
         d.airframes.staging.tick(l,d);
         d.hullSupply.tick(l,d);
         t=CampaignBudget.mark(CampaignBudget.POOL,t);
+        if(d.clock%20==1)d.air.losses.sample(l,d);
         CampaignCombat.tick(l,d);t=CampaignBudget.mark(CampaignBudget.COMBAT,t);CampaignThreats.tick(l,d);t=CampaignBudget.mark(CampaignBudget.THREATS,t);boolean moved=false;
         for(CampaignUnit u:new ArrayList<>(d.units.values())){
             if(!u.alive()){d.heavy.casualty(d,u);continue;}
@@ -102,6 +103,7 @@ public final class CampaignRuntime {
             CampaignBases.tick(l,d,n);
             t=CampaignBudget.mark(CampaignBudget.BASES,t);
             updateNode(l,d,n);
+            d.air.losses.observe(d,n,null);
             t=CampaignBudget.mark(CampaignBudget.NODES,t);
         }
         if(!CampaignPacTest.active(d))CampaignFront.tick(l,d);t=CampaignBudget.mark(CampaignBudget.FRONT,t);
@@ -170,23 +172,20 @@ public final class CampaignRuntime {
         // Seeds one apart gave java.util.Random nearly the same first draws, so zone and type came out correlated (whole zones of one type, 10-19): mix first.
         Random r=new Random(mix(l.getSeed()^id*0x9E3779B97F4A7C15L^d.clock*0xC2B2AE3D27D4EB4FL));
         // 每个控制区节点数不固定（用户 10-19）：随机控制区（单区上限 MAX_PER_ZONE）、随机选址；类型先补齐每区一个 PAC、一个岸舰，其余随机。
-        int f=pickZone(d,r,-1);if(f<0)return;String need=d.layout==CampaignSingleZone.LAYOUT_SINGLE?singleNeeded(d,-1):needed(d,f,-1);if(need==null&&d.layout==CampaignSingleZone.LAYOUT_SINGLE)return;String type=need!=null?need:d.config.nodeType(r);Vec3 site=pickSite(l,d,f,r,-1,type.equals("COASTAL"));
+        int f=pickZone(d,r,-1);if(f<0)return;String need=d.layout==CampaignSingleZone.LAYOUT_SINGLE?singleNeeded(d,-1):needed(d,f,-1);if(need==null&&d.layout==CampaignSingleZone.LAYOUT_SINGLE)return;String type=need!=null?need:d.config.nodeType(r);Vec3 site=pickSite(l,d,f,r,-1,type);
         // Use an inland fallback only if there really is no coast; otherwise try again next round (players nearby, spacing).
-        if(site==null&&type.equals("COASTAL")){if(hasCoast(l,d,f)){SITE_MISSES[f]++;return;}if(d.layout!=CampaignSingleZone.LAYOUT_SINGLE)type="PAC";site=pickSite(l,d,f,r,-1,false);}
+        if(site==null&&type.equals("COASTAL")){if(hasCoast(l,d,f)){SITE_MISSES[f]++;return;}if(d.layout!=CampaignSingleZone.LAYOUT_SINGLE)type="PAC";site=pickSite(l,d,f,r,-1,type);}
         if(site==null){SITE_MISSES[f]++;return;}SITE_MISSES[f]=0;
-        if(type.equals("PAC") && d.layout==CampaignSingleZone.LAYOUT_SINGLE){
-            double best=spacing(d,site);
-            for(int attempt=0;attempt<2 && best<6500 && CampaignBudget.room();attempt++){
-                Vec3 next=pickSite(l,d,f,r,-1,false);
-                if(next!=null && spacing(d,next)>best){site=next;best=spacing(d,next);}
-            }
-        }
         CampaignNode n=new CampaignNode();n.id=id;n.faction=0;n.zone=f;n.type=type;n.pos=site;n.reserve=(int)d.config.get("reserve");n.nextPatrol=d.clock+d.config.ticks("patrol_min")+r.nextLong(Math.max(1,d.config.ticks("patrol_max")-d.config.ticks("patrol_min")+1));d.nodes.put(id,n);createComponents(l,d,n);
     }
-    private static double spacing(CampaignSavedData d,Vec3 site){
-        double best=Double.MAX_VALUE;
-        for(var n:d.nodes.values())if(!n.temporary && "PAC".equals(n.type))best=Math.min(best,CampaignFront.flat(n.pos,site));
-        return best;
+    private static double spacing(CampaignSavedData d,int self,double x,double z,double minimum){
+        double nearest=Double.MAX_VALUE,pac=Double.MAX_VALUE;
+        for(var n:d.nodes.values())if(n.id!=self){
+            double distance=Math.hypot(n.pos.x-x,n.pos.z-z);
+            nearest=Math.min(nearest,distance);
+            if(minimum>0&&!n.temporary&&CampaignPacCycle.manages(n))pac=Math.min(pac,distance);
+        }
+        return NodeSpacing.score(nearest,pac,minimum);
     }
     static final int MAX_PER_ZONE=5;
     /** 随机挑一个未满的控制区；self 为正在重建的节点（不计入自身）。 */
@@ -232,7 +231,7 @@ public final class CampaignRuntime {
         Vec3 site=null;
         for(int ring=1;ring<=3&&site==null;ring++)for(int i=0;i<12&&site==null;i++){double a=i*Math.PI/6+ring*.4,x=n.pos.x+Math.cos(a)*ring*120,z=n.pos.z+Math.sin(a)*ring*120;
             if(usable(l,d,n,x,z))site=new Vec3(Math.floor(x),surfaceY(l,x,z),Math.floor(z));}
-        for(int k=0;k<4&&(site==null||nearFailed(n,site.x,site.z));k++)site=pickSite(l,d,n.zone,new Random(mix(l.getSeed()^d.clock^n.id*31L^k*0x9E3779B97F4A7C15L)),n.id,n.coastal());
+        for(int k=0;k<4&&(site==null||nearFailed(n,site.x,site.z));k++)site=pickSite(l,d,n.zone,new Random(mix(l.getSeed()^d.clock^n.id*31L^k*0x9E3779B97F4A7C15L)),n.id,n.type);
         if(site!=null&&nearFailed(n,site.x,site.z))site=null;
         if(site==null){n.seatRetryAt=d.clock+1200;n.seatFails=0;n.diagnostic="换址失败("+why+")，1 分钟后再试";d.setDirty();return;}
         Vec3 delta=new Vec3(site.x-n.pos.x,0,site.z-n.pos.z);
@@ -269,8 +268,8 @@ public final class CampaignRuntime {
                 .min(Comparator.comparingInt(n->n.id)).orElse(null);
             if(donor==null)continue;
             Vec3 site=donor.pos;
-            if(donor.zone!=zone||need.equals("COASTAL")&&!CampaignTerrain.nearSea(l,donor.pos.x,donor.pos.z)){
-                site=pickSite(l,d,zone,new Random(mix(l.getSeed()^d.clock^donor.id)),donor.id,need.equals("COASTAL"));
+            if(donor.zone!=zone||need.equals("PAC")||need.equals("COASTAL")&&!CampaignTerrain.nearSea(l,donor.pos.x,donor.pos.z)){
+                site=pickSite(l,d,zone,new Random(mix(l.getSeed()^d.clock^donor.id)),donor.id,need);
                 if(site==null){if(need.equals("COASTAL"))hasCoast(l,d,zone);SITE_MISSES[zone]++;continue;}
             }
             donor.zone=zone;convert(l,d,donor,need,site);
@@ -290,19 +289,27 @@ public final class CampaignRuntime {
     }
     /** 控制区内的陆地点：避开保护区/禁区/玩家 2500 格/其他节点 2200 格；找不到返回 null。 */
     static Vec3 pickSite(ServerLevel l,CampaignSavedData d,int f,Random r,int self,boolean coast){
+        return pickSite(l,d,f,r,self,coast?"COASTAL":"DEPOT");
+    }
+    private static Vec3 pickSite(ServerLevel l,CampaignSavedData d,int f,Random r,int self,String type){
+        boolean coast=type.equals("COASTAL"),pac=type.equals("PAC");
+        var region=d.regions.get(f);
+        double minimum=pac?NodeSpacing.minimum(d.layout==CampaignSingleZone.LAYOUT_SINGLE,region.x,region.z):0;
+        double best=-1,bx=0,bz=0;
         double cx=(f%2==0?-1:1)*10000,cz=(f<2?-1:1)*10000;
         for(int attempt=0;attempt<8;attempt++){
             double x,z;if(d.layout==CampaignSingleZone.LAYOUT_SINGLE){CampaignRegion zone=d.regions.get(f);double[] p=CampaignSingleZone.sample(zone.x,zone.z,r,CampaignSingleZone.SAMPLE_TRIES);if(p==null)continue;x=p[0];z=p[1];} // card v3: inside, 384 from the border (sea band) // ZONE-1: anywhere in the zone polygon
             else{double a=r.nextDouble()*Math.PI*2,rad=1800+r.nextDouble()*2200;x=cx+Math.cos(a)*rad;z=cz+Math.sin(a)*rad;}
+            double sx=Math.floor(x),sz=Math.floor(z),score=spacing(d,self,sx,sz,minimum);
+            if(score<=best||RoadTargets.excludes(l,(int)sx,(int)sz,pac?(int)Math.ceil(d.config.get("threat_pac"))+128:250))continue;
             if(CampaignTerrain.protectedArea(l,x,z)||!d.regions.get(f).contains(x,z)||StrikeZoneOps.blocked(l,x,z)||!StrikeZoneOps.isLand(l,x,z)||CampaignNuke.ruined(d,x,z))continue;
             if(l.players().stream().anyMatch(p->{Vec3 pp=CampaignIntel.playerPos(p);return Math.hypot(pp.x-x,pp.z-z)<2500;}))continue;
-            if(d.nodes.values().stream().anyMatch(n->n.id!=self&&Math.hypot(n.pos.x-x,n.pos.z-z)<2200))continue;
             if(!CampaignTerrain.dry(l,x,z))continue; // marsh/shallows counted as land and left nodes stuck on site_water
             if(coast&&!CampaignTerrain.nearSea(l,x,z))continue;
-            int y=l.getChunkSource().getGenerator().getBaseHeight((int)x,(int)z,Heightmap.Types.WORLD_SURFACE_WG,l,l.getChunkSource().randomState());
-            return new Vec3(Math.floor(x),y,Math.floor(z));
+            best=score;bx=sx;bz=sz;
+            if(!pac||best>=14500||!CampaignBudget.room())break;
         }
-        return null;
+        return best<0?null:new Vec3(bx,surfaceY(l,bx,bz),bz);
     }
     static void createComponents(ServerLevel l,CampaignSavedData d,CampaignNode n){
         // 打击节点没有实体组件：就是绑定该节点的空袭战区（StrikeZoneOps），炸毁走战区结算。
@@ -500,8 +507,8 @@ public final class CampaignRuntime {
     private static void rebuild(ServerLevel l,CampaignSavedData d,CampaignNode n){
         Random r=new Random(mix(l.getSeed()^d.clock^((long)n.id<<40)));
         int f=pickZone(d,r,n.id);String need=f<0?null:d.layout==CampaignSingleZone.LAYOUT_SINGLE?singleNeeded(d,n.id):needed(d,f,n.id),type=need!=null?need:d.layout==CampaignSingleZone.LAYOUT_SINGLE?n.type:d.config.nodeType(r); // ZONE-1: a rebuilt node takes the slot it left (fixed mix), never a random type
-        Vec3 site=f<0?null:pickSite(l,d,f,r,n.id,type.equals("COASTAL"));
-        if(site==null&&f>=0&&type.equals("COASTAL")&&!hasCoast(l,d,f)){if(d.layout!=CampaignSingleZone.LAYOUT_SINGLE)type="PAC";site=pickSite(l,d,f,r,n.id,false);}
+        Vec3 site=f<0?null:pickSite(l,d,f,r,n.id,type);
+        if(site==null&&f>=0&&type.equals("COASTAL")&&!hasCoast(l,d,f)){if(d.layout!=CampaignSingleZone.LAYOUT_SINGLE)type="PAC";site=pickSite(l,d,f,r,n.id,type);}
         if(site==null){if(f>=0)SITE_MISSES[f]++;n.recoverAt=d.clock+1200;n.diagnostic="rebuild_no_site";d.setDirty();return;}if(f>=0)SITE_MISSES[f]=0;
         reset(l,d,n,f,site,type);
     }

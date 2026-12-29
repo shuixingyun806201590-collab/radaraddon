@@ -38,7 +38,7 @@ public final class CampaignConfig {
         // PA-4: enemy paratroop drop during a contested wave (1 = on), and how many jump.
         Map.entry("airdrop_enabled",1d), Map.entry("airdrop_size",6d),
         // HUD warning zones (blocks): node search radar query range (FleetRound.PAC2) and PAC-3 MSE envelope.
-        Map.entry("threat_radar",7200d),Map.entry("threat_pac",6500d),
+        Map.entry("threat_radar",7200d),Map.entry("threat_pac",3000d),
         // Campaign SAM only. Burn-through as a fraction of threat_pac / tor_range.
         Map.entry("pac_burn_ratio",.36d),Map.entry("tor_burn_ratio",.18d),
         Map.entry("sam_chaff_base",.012d),Map.entry("sam_combo_mult",32d),Map.entry("sam_coast_seconds",3d),
@@ -99,7 +99,7 @@ public final class CampaignConfig {
     }
     public CompoundTag save(){CompoundTag t=new CompoundTag();values.forEach(t::putDouble);t.putInt("cfg_ver",CFG_VER);return t;}
     /** 1 = 10-19 迁移（1800/2400）已做过；之后管理员显式设的 3000/3600 不再被改回。2 = 10-31 坦克 AI/路网关一次。3 = 11-06 城镇/城际铁路开一次。4 = 11-06 路网开一次。 */
-    static final int CFG_VER=6;
+    static final int CFG_VER=7;
     /** 以秒计的间隔：0 或小于 1 秒会让 ticks() 变 0（每 tick 丢目标/立刻清理）。 */
     static final java.util.Set<String> SECONDS=java.util.Set.of("patrol_min","patrol_max","reinforcement_delay","reinforcement_gap","reinforcement_cooldown","recovery","component_recovery","vehicle_recovery","capture_hold","capture_wave","intruder_cooldown","capture_abandon","depot_delay","retake_gap","lost_contact","virtualize_delay","spawn_gap","prune_delay","battle_reload");
     /** 开关（0 关 1 开）：0 是合法值（RAIL-2 发现 cities / ground_ai 设不回 0）。 */
@@ -138,6 +138,7 @@ public final class CampaignConfig {
     public void load(CompoundTag t){
         for(String k:DEFAULTS.keySet())if(t.contains(k)&&validValue(k,t.getDouble(k)))values.put(k,t.getDouble(k));
         // 10-19: real TAOV aircraft appear within 1800 blocks (user); saves still on the old 3000/3600 defaults move over.
+        if(t.getInt("cfg_ver")<7 && get("threat_pac")==6500d)values.put("threat_pac",3000d);
         if(t.getInt("cfg_ver")<6 && get("vehicle_recovery")==600d)values.put("vehicle_recovery",180d);
         if(t.getInt("cfg_ver")<1&&get("materialize")==3000d&&get("virtualize")==3600d){values.put("materialize",1800d);values.put("virtualize",2400d);}
         // cfg 2 (user 10-31, spark 0.1.5.3): control-zone ground AI tanks and road generation off once for existing saves; the
