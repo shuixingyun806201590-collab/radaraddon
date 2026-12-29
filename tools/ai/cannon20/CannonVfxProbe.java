@@ -66,6 +66,7 @@ public final class CannonVfxProbe {
                 case HMG_127 -> com.yourname.radaraddon.cannon.AircraftCannonRegistry.HMG_127.get();
                 case SINGLE_20 -> GUN.get();
                 case SINGLE_30 -> GUN30.get();
+                case BELLY_30 -> com.yourname.radaraddon.cannon.AircraftCannonRegistry.BELLY_30.get();
                 case ROTARY_20 -> GUN_ROTARY.get();
                 case HEAVY -> GUN_HEAVY.get();
                 case TWIN -> GUN_TWIN.get();
@@ -79,6 +80,7 @@ public final class CannonVfxProbe {
                 case HMG_127 -> 1.20;
                 case SINGLE_20 -> 1.50;
                 case SINGLE_30 -> 1.70;
+                case BELLY_30 -> .32;
                 case ROTARY_20 -> 1.68;
                 case HEAVY -> 2.73;
                 case TWIN -> 2.16;
@@ -321,6 +323,7 @@ public final class CannonVfxProbe {
             case HMG_127 -> 1.71875;
             case SINGLE_20, ROTARY_20 -> 2.25;
             case SINGLE_30 -> 2.625;
+            case BELLY_30 -> .92;
             case SINGLE_40, TWIN -> 3.4375;
             case HEAVY -> 4.625;
             case SINGLE_57 -> 3.875;
