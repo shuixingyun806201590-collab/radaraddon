@@ -91,6 +91,7 @@ public final class CampaignRuntime {
         if (CampaignCitySiege.enabled(d) && (!CampaignPacTest.active(d) || OperationBoard.get(l).active()>=0))
             CampaignFronts.advance(l,d);
         else CampaignFronts.inactive(l);
+        NodeSites.tick(l,d);
         CampaignVillages.tick(l,d); // village scenery is incremental; also covers formerly empty DEPOT/STRIKE nodes
         t=CampaignBudget.mark(CampaignBudget.BASES,t);
         if(d.clock%20!=0)return;
@@ -100,6 +101,7 @@ public final class CampaignRuntime {
         t=CampaignBudget.mark(CampaignBudget.NODES,t);
         for(CampaignNode n:d.nodes.values()){
             CampaignPacCycle.tick(d,n);
+            if(n.pacRepairAt<0)n.legacyRepair=false;
             CampaignBases.tick(l,d,n);
             t=CampaignBudget.mark(CampaignBudget.BASES,t);
             updateNode(l,d,n);
@@ -239,6 +241,7 @@ public final class CampaignRuntime {
             if(u.kind==CampaignKind.RADAR)com.yourname.radaraddon.guidance.RadiatingEmitterIndex.remove(l,net.minecraft.core.BlockPos.containing(u.pos));
             Vec3 p=u.pos.add(delta);u.pos=new Vec3(p.x,surfaceY(l,p.x,p.z),p.z);u.pending=new net.minecraft.nbt.CompoundTag();}
         RadarAddonMod.LOGGER.info("Campaign node {} relocated ({}: {}) from {} to {}",n.id,why,cause,n.pos,site);
+        n.targets=null;
         n.pos=site;n.seatFails=0;n.seatRetryAt=0;n.diagnostic="已换址（"+why+"）";n.lockShip=0;n.lockSince=-1;d.setDirty();
     }
     /** N-1: failed sites a node remembers, and how far a new site keeps from each (the ring search steps 120 blocks). */
@@ -288,6 +291,7 @@ public final class CampaignRuntime {
     }
     private static void convert(ServerLevel l,CampaignSavedData d,CampaignNode n,String type,Vec3 site){
         for(CampaignUnit u:d.units.values())if(u.node==n.id&&!u.kind.mobile()&&!u.retired&&!CampaignSiegeTanks.siege(u)){u.retired=true;u.pending=new net.minecraft.nbt.CompoundTag();if(u.kind==CampaignKind.RADAR)com.yourname.radaraddon.guidance.RadiatingEmitterIndex.remove(l,net.minecraft.core.BlockPos.containing(u.pos));}
+        n.targets=null;n.legacyRepair=false;n.radarOffline=false;n.lossSent=false;n.radarKiller=null;
         n.type=type;n.pos=site;n.pacEmptyAt=-1;n.pacRepairAt=-1;n.diagnostic="";n.lockShip=0;n.lockSince=-1;n.fireWhy="";createComponents(l,d,n);d.setDirty();
         RadarAddonMod.LOGGER.info("Campaign node {} in zone {} converted to {} (zone composition)",n.id,n.zone,type);
     }
@@ -372,6 +376,28 @@ public final class CampaignRuntime {
     private static void updateNode(ServerLevel l,CampaignSavedData d,CampaignNode n){
         if(n.occupied>=0 || n.temporary && n.disabled)return;
         if((n.coastal() || CampaignPacCycle.manages(n)) && !n.temporary)ReliefColumn.request(l,d,n);
+        if(!n.disabled && NodeSites.eligible(n) && !CampaignPacTest.active(d) && !CampaignNuke.holds(d,n)){
+            CampaignUnit radar=component(d,n,CampaignKind.RADAR);
+            if(radar!=null&&!radar.alive())NodeSites.radarDown(d,n);
+            if(n.radarOffline || n.pacRepairAt>=0){
+                if(n.inTransit!=null){
+                    CampaignUnit inbound=d.units.get(n.inTransit);
+                    if(inbound!=null && inbound.alive() && "REINFORCE".equals(inbound.task))inbound.task="RETURN";
+                    CampaignReinforcements.arrived(n,d.clock,d.config);
+                    d.setDirty();
+                }
+                if(n.battleStart>=0)CampaignReinforcements.end(n,d.clock,d.config);
+                // The airport reacts on loss of air defence. Only physical targets finish the node.
+                if(n.targets!=null && n.targets.resolved()){
+                    scuttle(l,d,n);
+                    CampaignVehicles.abandon(l,d,n);
+                    n.disabled=true;
+                    n.recoverAt=Math.max(n.pacRepairAt,d.clock+d.config.ticks("recovery"));
+                    d.setDirty();
+                }
+                return;
+            }
+        }
         if(n.disabled){if(n.battleStart>=0&&d.clock-n.lastCombat>d.config.ticks("lost_contact"))CampaignReinforcements.end(n,d.clock,d.config);
             // A destroyed depot is rebuilt only by CampaignFront (when a captured site needs one); a contested/captured node waits for its site.
             if(n.depot()||CampaignFront.holdsNode(d,n.id))return;
@@ -521,6 +547,7 @@ public final class CampaignRuntime {
         CampaignScars.retire(l,n.id); // the old site's craters, pads and wrecks go back to the terrain it had (user 10-22)
         for(CampaignUnit u:d.units.values())if(u.node==n.id&&!u.kind.mobile()&&!CampaignSiegeTanks.siege(u)){u.retired=true;u.pending=new net.minecraft.nbt.CompoundTag();} // PL-016 S5 (11-12 audit): a town defender only anchors on the node; retiring it here left its hull in the street
         StrikeZoneOps.endCampaignZone(l,n.id);
+        n.targets=null;n.legacyRepair=false;n.radarOffline=false;n.lossSent=false;n.radarKiller=null;
         n.zone=zone;n.pos=site;n.type=type;n.pacEmptyAt=-1;n.pacRepairAt=-1;n.nuked=false;n.strikeHostile=null;n.strikeSeen=-1;n.diagnostic="";n.lockShip=0;n.lockSince=-1;n.seatFails=0;n.seatRetryAt=0;
         n.disabled=false;d.setDirty();n.reserve=(int)d.config.get("reserve");n.placed=false;n.placing=false;n.nextRestock=0;createComponents(l,d,n);n.nextPatrol=d.clock+d.config.ticks("patrol_min");
     }

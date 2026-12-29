@@ -184,7 +184,7 @@ public final class CampaignScars {
             Long2IntMap.Entry e = it.next();
             long key = e.getLongKey();
             int x = BlockPos.getX(key), z = BlockPos.getZ(key);
-            if (Math.abs(x - cx) > HEAL_RADIUS || Math.abs(z - cz) > HEAL_RADIUS) continue;
+            if (Math.abs(x - cx) > HEAL_RADIUS || Math.abs(z - cz) > HEAL_RADIUS || NodeSites.reserved(n,x,z)) continue;
             boolean pad = false;
             for (int i = 0; i < keep.size() && !pad; i += 3) pad = Math.abs(x - keep.getInt(i)) <= keep.getInt(i + 2) && Math.abs(z - keep.getInt(i + 1)) <= keep.getInt(i + 2);
             if (pad) continue;

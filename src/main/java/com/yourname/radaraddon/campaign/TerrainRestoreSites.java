@@ -10,6 +10,10 @@ public final class TerrainRestoreSites {
     private TerrainRestoreSites() {}
 
     public static boolean reservedColumn(ServerLevel level, int x, int z) {
+        return protectedColumn(level, x, z) || NodeSites.reserved(CampaignSavedData.get(level), x, z);
+    }
+
+    static boolean protectedColumn(ServerLevel level, int x, int z) {
         if (CampaignTerrain.protectedArea(level, x, z) || RoadTargets.excludes(level, x, z, 0)) return true;
         for (var region : CampaignSavedData.get(level).regions) {
             for (var hole : region.exclusions) {

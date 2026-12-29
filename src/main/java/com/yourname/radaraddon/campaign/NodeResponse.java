@@ -50,7 +50,7 @@ public final class NodeResponse {
 
     void observe(CampaignSavedData d, CampaignNode n, UUID owner) {
         if (n == null || n.temporary || !CampaignPacCycle.manages(n) && !"RADAR".equals(n.type)) return;
-        boolean lost = n.disabled || CampaignPacCycle.state(n) == CampaignPacCycle.DESTROYED;
+        boolean lost = n.disabled || n.radarOffline || CampaignPacCycle.state(n) == CampaignPacCycle.DESTROYED;
         if (lost == n.lossSent) return;
         n.lossSent = lost;
         d.setDirty();

@@ -400,7 +400,7 @@ public final class CampaignBases {
                 if(Math.max(Math.abs(dx),Math.abs(dz))!=ring)continue;BlockPos c=col.offset(dx*SEAT_STEP,0,dz*SEAT_STEP);
                 if(!CampaignChunks.loaded(l,c.offset(-radius,0,-radius))||!CampaignChunks.loaded(l,c.offset(radius,0,radius))||!CampaignChunks.loaded(l,c.offset(-radius,0,radius))||!CampaignChunks.loaded(l,c.offset(radius,0,-radius))){unloaded++;continue;}
                 BlockPos r=new BlockPos(c.getX(),ground(l,c.getX(),c.getZ()),c.getZ());
-                if(overlaps(r,u.kind,taken)){crowded++;continue;}
+                if(overlaps(r,u.kind,taken)||NodeSites.nearPad(n,r.getX(),r.getZ(),radius+3)){crowded++;continue;}
                 String bad=siteProblem(l,r,radius);if(bad==null)root=r;else{if(bad.equals("site_water"))water++;else{blocked++;if(first==null)first=bad;}}
             }
             if(root==null){
