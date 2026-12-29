@@ -13,3 +13,5 @@
 - 目视检验静态主炮、白天黄昏同角度开火、烟尘、脱壳、四弹与座舱、运动、热像和周视转交。台架在 build/tank30/probe。拍摄仅用私有副本，禁止部署带探针的副本。
 - 逻辑验证 TankCannonPhase1Test、TankSeatPhase2Test 和 TankAimTest。前两期定向编译通过。默认 768 MiB Gradle 堆在全量联编 GC 耗尽，改为命令行单 worker 3072 MiB，不改用户全局设置。
 - 证据根目录 D:/CodexBuilds/flow1228/build/tank30。首次联编 19/19，复核后切换 VS2 惯性质量并补炮口照明，最终合包重新验证。
+
+- 首轮 2b1ca94a6ba3 通过 Gradle 19 项和封存。TK-017 tank30-1798582271296503153 获取 14 张原图，首幅区块未齐，炮口光照着色器默认混合使地面变橙。改为显式预乘加色并收束火矛，补余烟与弹托可读性。实船阶段探针调用继承 defaultBlockState 漏映射，测试件改为显式 Block 调用，未据此判实船通过。

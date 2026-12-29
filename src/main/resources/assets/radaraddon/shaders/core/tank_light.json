@@ -1,6 +1,7 @@
 {
   "vertex": "radaraddon:tank_light",
   "fragment": "radaraddon:tank_light",
+  "blend": {"func":"add","srcrgb":"1","dstrgb":"1","srcalpha":"0","dstalpha":"1"},
   "attributes": ["Position"],
   "samplers": [{"name":"Sampler0"}],
   "uniforms": [
