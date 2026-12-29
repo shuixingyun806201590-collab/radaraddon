@@ -238,7 +238,12 @@ public final class CannonSeatProbe {
         mc.setScreen(null);
         mc.options.hideGui = false;
         mc.options.pauseOnLostFocus = false;
+        // Preserve all full-size model captures. Reduce llvmpipe latency only for input checks.
         mc.options.cloudStatus().set(net.minecraft.client.CloudStatus.OFF);
+        mc.options.graphicsMode().set(net.minecraft.client.GraphicsStatus.FAST);
+        mc.options.guiScale().set(1);
+        GLFW.glfwSetWindowSize(mc.getWindow().getWindow(), 480, 270);
+        mc.resizeDisplay();
         GLFW.glfwFocusWindow(mc.getWindow().getWindow());
         start = System.nanoTime();
         pilot = mc.player.getUUID();
@@ -285,6 +290,8 @@ public final class CannonSeatProbe {
             System.out.println("CSEAT_WAIT phase=" + phase + " mode=" + mode + " vehicle=" + mc.player.getVehicle()
                     + " focused=" + mc.isWindowActive() + " screen=" + mc.screen + " pilot=" + CraftClient.ownsView()
                     + " photo=" + FlightPhotoView.selected() + " pod=" + LaserPodClientController.getActivePos()
+                    + " width=" + mc.getWindow().getWidth() + " fps=" + mc.getFps() + " warm=" + warmFrames
+                    + " ship=" + VsPhysics.shipId(VsPhysics.seatedShip(mc.player))
                     + " session=" + EoClientSession.ready() + " t=" + serverTick + " shots=" + shots);
         require(age < 420 && now - start < 180_000_000_000L, "seat timeout");
         switch (phase) {

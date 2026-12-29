@@ -155,9 +155,14 @@ class Mesh:
         tex, tiles = heavy_atlas() if texture == SINGLE else atlas()
         verts, uvs, faces = {}, {}, []
         for points, material in self.faces:
-            x,y,X,Y = tiles[material]
+            # Only the rotary magazine window uses this quarter-turn UV mapping.
+            window = material == "belt_window"
+            x,y,X,Y = tiles["belt" if window else material]
             refs = []
-            for p,(u,v) in zip(points,((x,y),(x,Y),(X,Y),(X,y))):
+            uv = ((x,y),(x,Y),(X,Y),(X,y))
+            if window:
+                uv = (uv[3],uv[0],uv[1],uv[2])
+            for p,(u,v) in zip(points,uv):
                 xyz = tuple(round(q/16,7) for q in p)
                 vi = verts.setdefault(xyz, len(verts)+1)
                 ti = uvs.setdefault((u/128,v/128),len(uvs)+1)
@@ -434,47 +439,75 @@ def rotary_bay(m, start, end, radius, cx=8):
             x=cx+sign*.942*r
             m.box((x-.039*r,8-.485*r,z),(x+.039*r,8+.485*r,z+.10*r),3,up=4)
     if large:
-        m.box((cx+.931*r,8-.31*r,b-1.015*r),(cx+.982*r,8+.31*r,b-.57*r),1,east="belt")
+        m.box((cx+.931*r,8-.31*r,b-1.015*r),(cx+.982*r,8+.31*r,b-.57*r),1,east="belt_window")
         for x in (cx-.324*r,cx+.324*r):
             for y in (8-.325*r,8+.325*r):
                 m.box((x-.054*r,y-.05*r,b-.11*r),(x+.054*r,y+.05*r,b-.014*r),2,south="latch")
 
 
-def rotary_link(m, path, w, h, loaded=True):
-    # Continuous bent feed guide with two proud steel lips, a recessed belt and
-    # individually visible tips. All sections share edges across each elbow.
-    def guide(lo,hi,low,high,materials):
-        def loop(pos):
-            x,y,z=pos
-            return [(x+u*w,y+v*h,z) for u,v in ((lo,low),(hi,low),(hi,high),(lo,high))]
-        prev=loop(path[0])
-        m.face(prev[::-1],2)
-        for point in path[1:]:
-            curr=loop(point)
-            m.span(prev,curr,materials)
-            prev=curr
-        m.face(prev,2)
-    guide(-.50,.32,-.45,.45,[1,0,2,2])
-    guide(-.56,.50,.30,.50,[1,3,3,2])
-    guide(-.56,.50,-.50,-.30,[1,2,3,2])
-    if loaded:
-        for i,(p,q) in enumerate(zip(path,path[1:])):
-            n=round((q[2]-p[2])/(h*.34))
-            if n<2:
-                continue
-            for j in range(n):
-                # Apertures are oriented along the local chute, not the block.
-                def strip(v,r):
-                    return [(p[0]+(q[0]-p[0])*(j+.5+f*r)/n+dx*w,
-                             p[1]+(q[1]-p[1])*(j+.5)/n+v*h,
-                             p[2]+(q[2]-p[2])*(j+.5+f*r)/n)
-                            for f,dx in ((-1,.31),(0,.435),(1,.31))]
-                for a,b,colours in ((strip(-.38,.39),strip(.12,.39),(6,7)),
-                                    (strip(.12,.39),strip(.20,.25),(7,6)),
-                                    (strip(.20,.25),strip(.36,.075),(8,8) if j%2 else (4,3))):
-                    for k,c in enumerate(colours):
-                        m.face([a[k],b[k],b[k+1]],c)
-                        m.face([a[k],b[k+1],a[k+1]],c)
+def belt_cartridge(m,x,y,front,back,r,tip_band):
+    # Complete rounds are parallel to the bore. -Z carries the point, +Z the base.
+    length=back-front
+    def z(f):
+        return front+length*f
+    m.turn([(front,.065*r,None),(z(.055),.43*r,3),(z(.149),.69*r,4),
+            (z(.164),.70*r,tip_band),(z(.243),.715*r,3),(z(.25),.765*r,6),
+            (z(.29),.765*r,7),(z(.342),.974*r,6),(z(.922),r,"rim"),
+            (z(.942),.85*r,6),(z(.96),.85*r,6),(z(.965),r,7),
+            (back,r,6)],x=x,y=y,n=8,cap=6)
+    m.disc(ring(front,.065*r,8,x,y),3,False)
+
+
+def flush_feed(m,start,end,seat,edge,center,r,count,length):
+    # Continuous backing fills the shoulder between the receiver and magazine.
+    # The exposed part is a shallow horizontal guide, closed at both ends.
+    middle=(start+end)/2
+    pitch=2.24*r
+    row=(count-1)*pitch/2
+    top=center+row+1.16*r
+    bottom=center-row-1.16*r
+    left=middle-length/2-.33*r
+    right=middle+length/2+.33*r
+    axis=edge-1.79*r
+    backing=axis-1.05*r
+    m.box((seat,bottom-.65*r,start+.48*r),(backing,top+.65*r,end-.48*r),
+          2,east=0,down=1)
+    # Broad guide lips are seated directly on the backing. Their outside face
+    # stands slightly proud of the rounds without obscuring the nose or rim.
+    for sign in (-1,1):
+        anchor=top if sign>0 else bottom
+        y0,y1=sorted((anchor,anchor+sign*.74*r))
+        m.box((seat+.08*r,y0,start+.66*r),(edge-.32*r,y1,end-.66*r),
+              2,east=3,up="lid" if sign>0 else 3,down=1)
+    # End flanges wrap over both lips. No cartridge is exposed from the muzzle.
+    for a,b in ((start,left),(right,end)):
+        # Cut only the outer flange corners, leaving a full bearing face inside.
+        outer=edge-.095*r
+        bevel=.34*r
+        def section(y):
+            return [(seat-.04*r,y,b),(outer-bevel,y,b),(outer,y,b-bevel),
+                    (outer,y,a+bevel),(outer-bevel,y,a),(seat-.04*r,y,a)]
+        low,high=section(bottom-.99*r),section(top+.99*r)
+        m.span(low,high,[2,3,2,3,2,1])
+        m.disc(low,1,False)
+        m.disc(high,3,True)
+        d=(a+b)/2
+        # Short raised straps and four recessed pins on the closed forward cap.
+        m.box((backing-1.24*r,top+.97*r,d-.23*r),(edge-.28*r,top+1.09*r,d+.23*r),3,up=4)
+        if a==start:
+            m.box((backing-1.01*r,bottom-.48*r,a-.06*r),
+                  (edge-.46*r,top+.48*r,a+.15*r),1,north=3)
+            for x in (backing-.49*r,edge-1.00*r):
+                for y in (bottom+.04*r,top-.04*r):
+                    m.box((x-.21*r,y-.21*r,a-.12*r),(x+.21*r,y+.21*r,a-.03*r),1,up=4)
+        m.box((edge-.21*r,bottom-.51*r,d-.27*r),
+              (edge,top+.51*r,d+.27*r),1,east=3)
+    # Recessed links touch the brass and the mounting bed behind each round.
+    for offset in (-.025,.256):
+        z=middle+offset*length
+        m.box((backing-.07*r,bottom-.13*r,z),(axis-.71*r,top+.13*r,z+.42*r),1,east=3)
+    for i in range(count):
+        belt_cartridge(m,axis,center+row-i*pitch,middle-length/2,middle+length/2,r,8 if i%2==0 else 7)
 
 
 def rotary_20_housing(m):
@@ -491,8 +524,7 @@ def rotary_20_housing(m):
             (33.01,.98,"buffer"),(33.21,1.10,3),(33.82,1.10,2),
             (34.11,.74,1)],x=8.82,y=5.10,n=8,cap=2)
     m.box((7.36,10.31,27.77),(8.64,10.83,32.78),2,up="lid")
-    rotary_link(m,[(10.06,8.13,28.48),(12.50,9.60,30.73),(12.39,9.60,33.28),
-                   (11.12,8.04,35.51),(10.31,8.04,37.38)],2.0,2.12)
+    flush_feed(m,28.78,37.63,8.30,13.5,8.12,.395,3,6.20)
     rotary_bay(m,35.94,44,3.25,8.50)
 
 
@@ -533,10 +565,7 @@ def seven_30():
     h.box((2.15,6.5,34.92),(3.53,9.5,47.33),2,west="slot")
     h.box((1.92,7.47,35.87),(2.74,8.13,46.49),3)
     h.box((6.12,12.74,36.09),(9.88,13.91,46.92),2,up="lid")
-    rotary_link(h,[(11.36,8.40,36.42),(14.71,11.82,40.97),(16.0,12.21,44.42),
-                   (15.60,11.82,47.03),(13.92,9.49,51.24),(12.10,8.96,56.81)],3,3.33)
-    rotary_link(h,[(11.49,6.76,38.30),(14.57,5.12,42.17),(15.37,4.96,47.09),
-                   (13.17,6.35,51.83),(12.36,6.49,56.64)],2.57,2.29,False)
+    flush_feed(h,38.72,56.48,9.48,17.50,8.10,.657,3,11.95)
     rotary_bay(h,54,82,8)
     return housing,drum
 
@@ -665,16 +694,14 @@ def aircraft_40():
     fixed.turn([(58.89,2.26,None),(59.25,2.40,3),(59.66,2.4,2),(59.81,1.95,1),
                 (62.14,1.95,"spring"),(62.33,2.11,3),(62.68,2.11,2),
                 (63,1.72,4),(63,1.21,2),(62.92,1.08,1)],cap=2)
-    # Shoulder-mounted chamfered magazine and a short, open guide to the feed port.
+    # Shoulder-mounted chamfered magazine and a short, enclosed guide to the feed port.
     fixed.box((7.64,11.49,45.41),(11.27,12.77,55.37),1)
     fixed.box((10.39,8.92,45.07),(12.42,11.97,54.79),2,east="lid")
     upper=Mesh()
     rotary_bay(upper,44.64,56.17,3,10.23)
     for face,mat in upper.faces:
         fixed.face([(x,y+5,z) for x,y,z in face],mat)
-    rotary_link(fixed,[(10.50,8.76,35.65),(12.54,9.34,38.14),
-                       (13.46,11.65,40.69),(13.24,13.07,43.61),
-                       (11.64,13.04,46.88)],2.08,2.64)
+    flush_feed(fixed,35.35,47.84,9.57,14.50,9.53,.75,2,9.40)
     return fixed,slide
 
 
