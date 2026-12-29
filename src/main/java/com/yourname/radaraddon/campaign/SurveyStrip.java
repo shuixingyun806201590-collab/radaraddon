@@ -4,11 +4,12 @@ import java.util.LinkedHashSet;
 
 public final class SurveyStrip {
     public static final int WIDTH=9, RANGE=65536;
+    private static final int TAKEOFF_COST=96, COST_PER_100M=56;
     private SurveyStrip(){}
 
     public static int price(double meters){
         if(!Double.isFinite(meters) || meters<0 || meters>2.0*RANGE)throw new IllegalArgumentException();
-        return (int)Math.round(12+Math.ceil(meters/100.0)*2.5*2.8);
+        return TAKEOFF_COST+COST_PER_100M*(int)Math.ceil(meters/100.0);
     }
     public static boolean inRange(double px,double pz,int x,int z){
         return Math.hypot(px-x,pz-z)<=RANGE;
