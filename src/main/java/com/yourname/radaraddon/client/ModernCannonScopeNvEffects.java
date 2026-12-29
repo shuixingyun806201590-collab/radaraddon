@@ -17,6 +17,12 @@ public final class ModernCannonScopeNvEffects {
 
     private ModernCannonScopeNvEffects() {}
 
+    /** Thermal channels use the existing modern-sight surface mask, never the low-light green pass. */
+    static int tankThermalChannel() {
+        if (!com.yourname.radaraddon.tank.client.TankSeatClient.scoped() || CameraOwnership.feedCapturing()) return 0;
+        return com.yourname.radaraddon.tank.client.TankSeatClient.channel();
+    }
+
     public static boolean isNvActive() {
         return CannonScopeClientController.isActive
                 && CannonScopeClientController.isModern()

@@ -185,6 +185,25 @@ public final class TurretHits {
 		return KIND_NONE;
 	}
 
+	/** Memory-only rounds use the same rotating collision shapes as entity projectiles. */
+	public static TurretHit first(ServerLevel level, Vec3 start, Vec3 end) {
+		return first(level, start, end, 0);
+	}
+
+	public static TurretHit first(ServerLevel level, Vec3 start, Vec3 end, long skipShip) {
+		if (ACTIVE.isEmpty()) return null;
+		List<TurretHit> hits = new ArrayList<>();
+		for (TurretRingBlockEntity ring : activeRings()) {
+			if (ring != null && !ring.isRemoved() && ring.active() && ring.getLevel() == level) {
+				if (skipShip > 0 && VsPhysics.shipId(VsPhysics.shipAt(level, ring.getBlockPos())) == skipShip) continue;
+				collect(level, ring, start, end, hits);
+			}
+		}
+		TurretHit best = null;
+		for (TurretHit hit : hits) if (best == null || hit.t < best.t) best = hit;
+		return best;
+	}
+
 	/** Every solid block of {@code ring}'s turret the segment meets, with where and on which face. */
 	private static void collect(ServerLevel level, TurretRingBlockEntity ring, Vec3 start, Vec3 end, List<TurretHit> out) {
 		CranePartEntity part = ring.part();

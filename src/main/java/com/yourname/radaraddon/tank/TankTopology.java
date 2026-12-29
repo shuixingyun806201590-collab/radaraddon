@@ -1,0 +1,144 @@
+package com.yourname.radaraddon.tank;
+
+import com.simibubi.create.content.contraptions.AssemblyException;
+import com.yourname.radaraddon.bread.block.BreadHmgGun;
+import com.yourname.radaraddon.bread.block.entity.SmokeLauncherBlockEntity;
+import com.yourname.radaraddon.crew.CrewShipScan;
+import com.yourname.radaraddon.rcws.RcwsStationBlockEntity;
+import com.yourname.radaraddon.turret.TurretFrames;
+import com.yourname.radaraddon.turret.TurretRingBlockEntity;
+import com.yourname.radaraddon.turret.TurretSearchContraption;
+import com.yourname.radaraddon.turret.TurretWrecks;
+import com.yourname.radaraddon.vehicle.wheel.WheelBlockEntityBase;
+import com.yourname.radaraddon.vehicle.wheel.WheelVec;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import com.yourname.radaraddon.world.ExistingBlockEntities;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.phys.Vec3;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+
+/** A loaded component snapshot. Turret live cells may be outside the hull bounding box. */
+final class TankTopology {
+    final List<SmokeLauncherBlockEntity> smoke=new ArrayList<>();
+    final List<BlockEntity> secondaries=new ArrayList<>();
+    final List<TankPanoramicSightBlockEntity> sights=new ArrayList<>();
+    final List<TurretRingBlockEntity> rings=new ArrayList<>();
+    final List<BlockEntity> guns=new ArrayList<>();
+    final List<WheelBlockEntityBase> wheels=new ArrayList<>();
+    final ServerLevel level;
+    final BlockPos anchor;
+    final WheelVec heading;
+    final long id;
+    TankPanoramicSightBlockEntity panorama;
+    TurretRingBlockEntity ring;
+    BlockEntity mount;
+    ITankMainGun gun;
+    int readyRacks;
+    boolean tracks,tires;
+    int left,right,working;
+    double width=2;
+
+    TankTopology(ServerLevel level,TankSeatBlockEntity seat,Object ship,boolean assemble) {
+        this.level=level;
+        anchor=seat.getBlockPos();
+        id=VsPhysics.shipId(ship);
+        Direction dir=seat.getBlockState().getValue(TankStationBlock.FACING);
+        heading=new WheelVec(dir.getStepX(),0,dir.getStepZ());
+        if(ship!=null) {
+            CrewShipScan.forEach(level,ship,this::add);
+        } else {
+            // A fixed emplacement only controls equipment on the exact same moving structure.
+            var parent=TurretFrames.ringAt(level,anchor);
+            if(parent!=null) {
+                add(parent);
+                for(BlockPos cell:parent.liveCells()) add(ExistingBlockEntities.get(level,cell));
+            }
+        }
+        chooseGun(assemble);
+        if(mount!=null) readyRacks=TankFeed.racks(level,mount.getBlockPos()).size();
+        panorama=sights.stream().min(Comparator.comparingDouble(this::distance)).orElse(null);
+        secondaries.sort(Comparator.comparingInt((BlockEntity be)->
+                TurretFrames.ringAt(level,be.getBlockPos())==ring?0:1).thenComparingDouble(this::distance));
+        if(ship!=null) runningGear(ship);
+    }
+    static Vec3 center(ServerLevel level,BlockPos pos,Object ship) {
+        Vec3 local=TurretFrames.point(level,pos,Vec3.atCenterOf(pos),1);
+        if(ship!=null) return VsPhysics.pointToWorld(ship,local,false);
+        return VsPhysics.isShipyardBlock(level,pos)?null:local;
+    }
+    boolean valid(BlockEntity be) {
+        return be!=null && !be.isRemoved() && be.getLevel()==level
+                && ExistingBlockEntities.get(level,be.getBlockPos())==be
+                && VsPhysics.shipId(TankFeed.carrier(level,be.getBlockPos()))==id;
+    }
+    private void add(BlockEntity be) {
+        if(be==null || be.isRemoved()) return;
+        if(be instanceof TurretRingBlockEntity r) rings.add(r);
+        else if(be instanceof ITankMainGun) guns.add(be);
+        else if(be instanceof TankPanoramicSightBlockEntity sight) sights.add(sight);
+        else if(be instanceof WheelBlockEntityBase wheel && !wheel.kind().retractable) wheels.add(wheel);
+        else if(be instanceof BreadHmgGun || be instanceof RcwsStationBlockEntity) secondaries.add(be);
+        else if(be instanceof SmokeLauncherBlockEntity launcher) smoke.add(launcher);
+    }
+    private double distance(BlockEntity be) { return be.getBlockPos().distSqr(anchor); }
+
+    private void chooseGun(boolean assemble) {
+        if(guns.isEmpty()) return;
+        guns.sort(Comparator.comparingDouble(this::distance).thenComparing(BlockEntity::getBlockPos));
+        rings.sort(Comparator.comparingInt((TurretRingBlockEntity r)->r.isLive(anchor)?0:1)
+                .thenComparingDouble(this::distance).thenComparing(BlockEntity::getBlockPos));
+        for(var candidate:rings) {
+            if(!valid(candidate) || candidate.stowing() || TurretWrecks.marker(candidate.part())!=null) continue;
+            List<BlockPos> cells=candidate.liveCells();
+            if(!candidate.active()) {
+                if(!assemble || candidate.crewAutomatic()) continue;
+                var search=new TurretSearchContraption(candidate.getBlockPos());
+                try {
+                    if(!search.search(level)) continue;
+                    cells=search.worldPositions();
+                } catch(AssemblyException | IllegalArgumentException rejected) {
+                    // The normal ring assembler rejects incomplete or unloaded structures too.
+                    continue;
+                }
+            }
+            for(var be:guns) {
+                if(!cells.contains(be.getBlockPos()) || !valid(be)) continue;
+                ring=candidate;
+                if(!candidate.active()) { candidate.assemble();return; }
+                mount=be;
+                gun=(ITankMainGun)be;
+                return;
+            }
+        }
+    }
+    boolean operational() {
+        return valid(mount) && valid(ring) && ring.active() && !ring.stowing()
+                && ring.isLive(mount.getBlockPos()) && ring.part()!=null && TurretWrecks.marker(ring.part())==null;
+    }
+    void runningGear(Object ship) {
+        var ind=VsPhysics.wheelControllerIfPresent(ship);
+        var state=ind==null?null:ind.lastState();
+        Vec3 center=state==null?VsPhysics.centerOfMassInShip(ship):new Vec3(state.comShip().x,state.comShip().y,state.comShip().z);
+        if(center==null) center=Vec3.atCenterOf(anchor);
+        int nl=0,nr=0,wl=0,wr=0;
+        double ls=0,rs=0;
+        for(var wheel:wheels) {
+            tracks|=wheel.kind().isTrack();
+            tires|=!wheel.kind().isTrack();
+            Vec3 rel=Vec3.atCenterOf(wheel.getBlockPos()).subtract(center);
+            double lateral=-rel.x*heading.z+rel.z*heading.x;
+            boolean ok=!wheel.isRemoved() && !wheel.damaged();
+            if(lateral<0) {nl++;ls-=lateral;if(ok) wl++;}
+            else {nr++;rs+=lateral;if(ok) wr++;}
+        }
+        if(nl>0 && nr>0) width=Math.max(1,ls/nl+rs/nr);
+        left=nl==0?0:Math.round(wl*100f/nl);
+        right=nr==0?0:Math.round(wr*100f/nr);
+        working=wl+wr;
+    }
+}

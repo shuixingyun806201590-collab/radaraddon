@@ -8,6 +8,7 @@ import com.yourname.radaraddon.client.display.RcwsFeedCapture;
 import com.yourname.radaraddon.client.display.WingmanEoFeedCapture;
 import com.yourname.radaraddon.client.observer.ObserverController;
 import com.yourname.radaraddon.client.director.DirectorClient;
+import com.yourname.radaraddon.tank.client.TankSeatClient;
 import net.minecraft.client.Minecraft;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
@@ -28,6 +29,7 @@ public final class CameraOwnership {
 
     /** CCIP can steer the airframe while T alone owns the camera. Other camera owners still win. */
     public static boolean observerBlockedExceptPod() {
+        if (TankSeatClient.scoped()) return true;
         if (DirectorClient.ownsCamera()) return true;
         return MissileChaseCamController.isActive()
                 || PeriscopeClientController.isActive || CarrierTacticalController.active
@@ -46,6 +48,7 @@ public final class CameraOwnership {
 
     /** No other camera view is in charge of B (the head-track HUD and sonar are not cameras: flying needs them). */
     public static boolean weaponCamFree(Minecraft mc) {
+        if (TankSeatClient.active()) return false;
         if (DirectorClient.ownsCamera()) return false;
         return mc.screen == null
                 && !ObserverController.active()
@@ -59,6 +62,7 @@ public final class CameraOwnership {
 
     /** A detached world camera is live: VS must not pin the camera back to the player's seat. */
     public static boolean detachedWorldCamera() {
+        if (TankSeatClient.scoped()) return true;
         if (DirectorClient.ownsCamera()) return true;
         if (com.yourname.radaraddon.testflight.craft.client.CraftClient.ownsView()) return true;
         if (ObserverController.active()) return true;

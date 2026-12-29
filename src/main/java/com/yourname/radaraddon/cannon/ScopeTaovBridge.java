@@ -192,6 +192,8 @@ public final class ScopeTaovBridge {
 
     public static boolean applySteer(ServerPlayer player, ServerLevel level, BlockPos mount,
                                      double targetYaw, double targetPitch) {
+        var nativeGun = TankCannonScope.gun(level, mount);
+        if (nativeGun != null) return TankCannonScope.steer(player, level, nativeGun, targetYaw, targetPitch);
         if (!isPresent()) return false;
         if (loadHeld(level, mount)) return false;                 // LOADER-OPEN-1: the player's laying does nothing in the window
         return ScopeTaovBridgeInner.applySteer(player, level, mount, targetYaw, targetPitch);
@@ -202,6 +204,9 @@ public final class ScopeTaovBridge {
      * @return true 已发出开火脉冲
      */
     public static boolean tryFire(ServerPlayer player, ServerLevel level, BlockPos mount) {
+        var nativeGun = TankCannonScope.gun(level, mount);
+        if (nativeGun != null) return player != null && CannonScopeOccupancy.isOccupiedBy(level, mount, player.getUUID())
+                && nativeGun.requestFire(player.getUUID());
         if (!isPresent() || player == null || level == null || mount == null) return false;
         return ScopeTaovBridgeInner.tryFire(player, level, mount);
     }
@@ -210,6 +215,8 @@ public final class ScopeTaovBridge {
     @Nullable
     public static float[] readMountAngles(Level level, BlockPos mount, float partialTick) {
         if (level == null || mount == null) return null;
+        var nativeGun = TankCannonScope.gun(level, mount);
+        if (nativeGun != null) return TankCannonScope.angles(nativeGun, partialTick);
         if (isPresent()) {
             float[] a = ScopeTaovBridgeInner.readMountAngles(level, mount);
             if (a != null) return a;

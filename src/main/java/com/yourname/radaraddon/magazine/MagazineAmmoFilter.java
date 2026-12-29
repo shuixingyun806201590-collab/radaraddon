@@ -14,6 +14,7 @@ public final class MagazineAmmoFilter {
 
     public static boolean isAllowed(ItemStack stack) {
         if (stack == null || stack.isEmpty()) return false;
+        if (com.yourname.radaraddon.tank.TankAmmoKind.of(stack) != null) return true;
         if (stack.getItem() instanceof net.minecraft.world.item.BlockItem blockItem
                 && blockItem.getBlock() instanceof rbasamoyai.createbigcannons.munitions.big_cannon.BigCannonMunitionBlock) {
             return true;

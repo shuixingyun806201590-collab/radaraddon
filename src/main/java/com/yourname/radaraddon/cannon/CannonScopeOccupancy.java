@@ -96,6 +96,15 @@ public final class CannonScopeOccupancy {
 
     public static void sendLoadout(ServerPlayer player, ServerLevel level, BlockPos mount) {
         if (player == null || level == null || mount == null) return;
+        var nativeGun = TankCannonScope.gun(level, mount);
+        if (nativeGun != null) {
+            var kind = nativeGun.round();
+            if (kind == null) kind = nativeGun.getReloadSnapshot().selected();
+            boolean guided = kind == com.yourname.radaraddon.tank.TankAmmoKind.ATGM;
+            RadarAddonNetwork.sendToClient(player, new CannonScopeLoadoutPacket(mount.immutable(), kind.speed(),
+                    guided ? 0 : .025, guided ? 0 : .0005, false, kind.name()));
+            return;
+        }
         try {
             MunitionLoadout load = MunitionProbe.probeMount(level, mount);
             if (load == null) return;

@@ -94,6 +94,7 @@ public final class MagazineCookoff {
 
     public static void detonateZone(ServerLevel level, MagazineZone zone, BlockPos any) {
         if (zone.detonated || !zone.hasExplosiveStock()) return;
+        if (com.yourname.radaraddon.tank.TankFeed.vent(level, any, zone)) return;
         zone.detonated = true;
         int volume = zone.volume();
         int energy = zone.energy();

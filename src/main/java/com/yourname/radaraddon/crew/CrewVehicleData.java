@@ -18,6 +18,11 @@ public final class CrewVehicleData extends SavedData {
         CrewVehicle v = get(server).live.get(ship);
         return v == null ? null : v.owner;
     }
+    /** Match CrewDrive's commissioning and membership gate when a vehicle also has a unified seat. */
+    public static boolean permitsDrive(MinecraftServer server, long ship, UUID who) {
+        CrewVehicle v = get(server).live.get(ship);
+        return v == null || (v.commissioned && v.member(who));
+    }
     CrewVehicle claim(MinecraftServer server, long ship, UUID who) {
         UUID bound = ShipYardSavedData.get(server).worldClaims.get(ship);
         if (ship <= 0 || live.containsKey(ship) || bound != null && !bound.equals(who)) return null;

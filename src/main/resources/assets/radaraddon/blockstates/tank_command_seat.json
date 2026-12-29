@@ -1,0 +1,60 @@
+{
+  "variants": {
+    "carried=false,facing=north,powered=true": {
+      "model": "radaraddon:block/tank_command_seat_on",
+      "y": 0
+    },
+    "carried=true,facing=north,powered=true": {
+      "model": "radaraddon:block/crew_seat_carried"
+    },
+    "carried=false,facing=north,powered=false": {
+      "model": "radaraddon:block/tank_command_seat",
+      "y": 0
+    },
+    "carried=true,facing=north,powered=false": {
+      "model": "radaraddon:block/crew_seat_carried"
+    },
+    "carried=false,facing=east,powered=true": {
+      "model": "radaraddon:block/tank_command_seat_on",
+      "y": 90
+    },
+    "carried=true,facing=east,powered=true": {
+      "model": "radaraddon:block/crew_seat_carried"
+    },
+    "carried=false,facing=east,powered=false": {
+      "model": "radaraddon:block/tank_command_seat",
+      "y": 90
+    },
+    "carried=true,facing=east,powered=false": {
+      "model": "radaraddon:block/crew_seat_carried"
+    },
+    "carried=false,facing=south,powered=true": {
+      "model": "radaraddon:block/tank_command_seat_on",
+      "y": 180
+    },
+    "carried=true,facing=south,powered=true": {
+      "model": "radaraddon:block/crew_seat_carried"
+    },
+    "carried=false,facing=south,powered=false": {
+      "model": "radaraddon:block/tank_command_seat",
+      "y": 180
+    },
+    "carried=true,facing=south,powered=false": {
+      "model": "radaraddon:block/crew_seat_carried"
+    },
+    "carried=false,facing=west,powered=true": {
+      "model": "radaraddon:block/tank_command_seat_on",
+      "y": 270
+    },
+    "carried=true,facing=west,powered=true": {
+      "model": "radaraddon:block/crew_seat_carried"
+    },
+    "carried=false,facing=west,powered=false": {
+      "model": "radaraddon:block/tank_command_seat",
+      "y": 270
+    },
+    "carried=true,facing=west,powered=false": {
+      "model": "radaraddon:block/crew_seat_carried"
+    }
+  }
+}

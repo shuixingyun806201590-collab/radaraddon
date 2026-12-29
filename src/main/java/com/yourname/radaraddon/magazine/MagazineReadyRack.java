@@ -68,6 +68,26 @@ public final class MagazineReadyRack {
         return locked && shells.getStackInSlot(index).isEmpty() && !patternAt(index).isEmpty();
     }
 
+    /** Native guns select a pocket by item, without consuming a ghost or reordering the locked feed program. */
+    public ItemStack takeMatching(net.minecraft.world.item.Item item, ItemStackHandler magazine) {
+        return takeSelected(i -> {
+            ItemStack stack = shells.getStackInSlot(i);
+            return !stack.isEmpty() && stack.getItem() == item;
+        }, () -> takeFront(magazine), i -> {
+            ItemStack taken = shells.extractItem(i, 1, false);
+            if (locked) replenish(magazine);
+            return taken;
+        }, ItemStack.EMPTY);
+    }
+
+    /** The first round advances the cyclic program. Picking a specific later round only opens that pocket. */
+    public static <T> T takeSelected(java.util.function.IntPredicate matches, java.util.function.Supplier<T> advance,
+                                    java.util.function.IntFunction<T> takePocket, T empty) {
+        if (matches.test(0)) return advance.get();
+        for (int i = 1; i < COUNT; i++) if (matches.test(i)) return takePocket.apply(i);
+        return empty;
+    }
+
     public ItemStack takeFront(ItemStackHandler magazine) {
         ItemStack front = shells.getStackInSlot(0);
         if (!isShell(front)) return ItemStack.EMPTY;

@@ -23,6 +23,14 @@
     "radaraddon:aps_type_3_green",
     "radaraddon:aps_type_3_sand",
     "radaraddon:turret_elevation",
-    "radaraddon:radar_antenna"
+    "radaraddon:radar_antenna",
+    "radaraddon:tank_cannon_105mm",
+    "radaraddon:tank_cannon_120mm",
+    "radaraddon:tank_cannon_125mm",
+    "radaraddon:tank_command_seat",
+    "radaraddon:tank_panoramic_sight",
+    "radaraddon:smokelaunchersanxing",
+    "radaraddon:multiplesmokelauncherfuhe",
+    "radaraddon:multiplesmokelauncherfuheshase"
   ]
 }

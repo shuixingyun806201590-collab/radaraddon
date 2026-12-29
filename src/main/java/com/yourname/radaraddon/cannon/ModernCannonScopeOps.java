@@ -141,11 +141,17 @@ public final class ModernCannonScopeOps {
             player.displayClientMessage(net.minecraft.network.chat.Component.translatable("radaraddon.scope_m1.turret_crew_only"), true);
             return;
         }
-        if (!CannonScopeAim.isMount(be)) {
+        boolean tank = be instanceof com.yourname.radaraddon.tank.ITankMainGun;
+        if (tank && (com.yourname.radaraddon.tank.TankSeatSessions.controls(level, mount)
+                || be instanceof com.yourname.radaraddon.tank.TankCannonBlockEntity gun && !gun.mayOperate(player))) {
+            player.displayClientMessage(Component.translatable("radaraddon.scope_m1.crew_busy"), true);
+            return;
+        }
+        if (!tank && !CannonScopeAim.isMount(be)) {
             player.displayClientMessage(Component.literal("§c绑定的炮座已失效"), true);
             return;
         }
-        if (!CannonScopeAim.isAssembled(be)) {
+        if (!tank && !CannonScopeAim.isAssembled(be)) {
             player.displayClientMessage(Component.literal("§e炮架未组装，请先组装再进镜"), true);
             return;
         }
@@ -166,7 +172,8 @@ public final class ModernCannonScopeOps {
         ScopeAloneGuard.anchor(player.getUUID(), mount, anchor);
         CannonScopeSettings.Data mag = ModernCannonScopeBind.magOrDefault(stack);
         int rangeZero = CannonScopeSettings.readRangeZero(stack);
-        boolean taovSteer = ScopeTaovBridge.tryClaim(player, level, mount);
+        if (tank) CannonScopeGps.clear(player.getUUID());
+        boolean taovSteer = tank || ScopeTaovBridge.tryClaim(player, level, mount);
         RadarAddonNetwork.sendToClient(player, new EnterModernCannonScopePacket(
                 mount, mag.defaultMag(), mag.maxMag(), rangeZero, taovSteer,
                 (byte) camFwd, (byte) camSide));
@@ -187,9 +194,20 @@ public final class ModernCannonScopeOps {
         CannonScopeGpsHold gps = CannonScopeGps.get(player.getUUID());
         // SCOPE-M1 (card 3.1.5, review M1): the M1 rangefinder (CrewLaser: the spot's rays, multi-return, MC-scale gates);
         // laseMount / laseSight stay as they were (CC turrets use laseMount)
-        ModernCannonScopeLase hit = laseM1(level, mount, camSide, camFwd, gps);
+        var nativeGun = TankCannonScope.gun(level, mount);
+        ModernCannonScopeLase hit = nativeGun == null ? laseM1(level, mount, camSide, camFwd, gps)
+                : gps != null && gps.hasSight ? laseSight(level, mount, camSide, camFwd, gps.sightYaw, gps.sightPitch)
+                : laseMount(level, mount, camSide, camFwd);
         // SCOPE-M1 (review 8.1.1 / R1): only an OK lase lays the gun (the single gun-write path: the GPS hold's superelevation)
-        if (hit.ok) {
+        if (nativeGun != null) {
+            if (gps == null) {
+                float[] angles = TankCannonScope.angles(nativeGun, 1);
+                CannonScopeGps.noteSight(player.getUUID(), mount, angles[0], angles[1]);
+                gps = CannonScopeGps.get(player.getUUID());
+            }
+            gps.tankRange = hit.ok ? hit.range : 0;
+            TankCannonScope.steer(player, level, nativeGun, gps.sightYaw, gps.sightPitch);
+        } else if (hit.ok) {
             CannonScopeAimSample samp = gps != null && gps.hasSight
                     ? CannonScopeAim.sampleModernSight(level, mount, 1f, camSide, camFwd, gps.sightYaw, gps.sightPitch)
                     : CannonScopeAim.sampleModern(level, mount, 1f, camSide, camFwd);

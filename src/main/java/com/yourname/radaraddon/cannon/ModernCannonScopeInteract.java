@@ -35,7 +35,8 @@ public final class ModernCannonScopeInteract {
         Player player = event.getEntity();
         Level level = event.getLevel();
         BlockPos pos = event.getPos();
-        BlockPos station = com.yourname.radaraddon.rcws.RcwsStationOpener.findNear(level, pos);
+        BlockPos station = TankCannonScope.gun(level, pos) == null
+                ? com.yourname.radaraddon.rcws.RcwsStationOpener.findNear(level, pos) : null;
         if (station != null) {
             event.setCanceled(true);
             event.setCancellationResult(InteractionResult.sidedSuccess(level.isClientSide));

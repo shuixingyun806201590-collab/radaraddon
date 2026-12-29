@@ -12,6 +12,10 @@ import com.yourname.radaraddon.bread.item.DianzuanItem;
 import com.yourname.radaraddon.bread.item.SmokelauncherammoItem;
 import com.yourname.radaraddon.bread.procedures.RackLaunchSpawn;
 import com.yourname.radaraddon.bread.procedures.RackVsLaunch;
+import com.yourname.radaraddon.turret.TurretFrames;
+import com.yourname.radaraddon.turret.TurretRegistry;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.Component;
@@ -97,8 +101,8 @@ public final class SmokeLauncherOps {
 		SmokeLauncherKind kind = launcher.kind();
 		int pitch = state.hasProperty(SmokeLauncherBlock.PITCH) ? state.getValue(SmokeLauncherBlock.PITCH) : 0;
 		double bias = PITCH_BIAS[Math.max(0, Math.min(PITCH_BIAS.length - 1, pitch))];
-		RackLaunchSpawn launch = RackVsLaunch.resolve(sl, pos.getX(), pos.getY(), pos.getZ(),
-				kind.along(), 1.0, bias);
+		RackLaunchSpawn launch = launchPose(sl,pos,state,kind.along(),bias);
+		if (launch == null) return false;
 		sl.playSound(null, launch.x(), launch.y(), launch.z(),
 				MianbaosModernwarfareModSounds.SMOKELAUNCHER.get(),
 				SoundSource.BLOCKS, 4.0F, 1.0F);
@@ -122,6 +126,23 @@ public final class SmokeLauncherOps {
 		return true;
 	}
 
+	private static RackLaunchSpawn launchPose(ServerLevel level, BlockPos pos, BlockState state, double along, double bias) {
+		if (!state.getValue(TurretRegistry.CARRIED)) {
+			return RackVsLaunch.resolve(level,pos.getX(),pos.getY(),pos.getZ(),along,1,bias);
+		}
+		var ring = TurretFrames.ringAt(level,pos);
+		if (ring == null || ring.part() == null) return null;
+		Vec3 facing = Vec3.atLowerCornerOf(state.getValue(SmokeLauncherBlock.FACING).getNormal());
+		Vec3 local = TurretFrames.point(level,pos,Vec3.atCenterOf(pos).add(0,.5,0).add(facing.scale(along)),1);
+		Vec3 line = TurretFrames.direction(level,pos,facing.add(0,bias,0),1);
+		Object ship = VsPhysics.shipAt(level,ring.getBlockPos());
+		Vec3 origin = ship == null ? local : VsPhysics.pointToWorld(ship,local,false);
+		Vec3 direction = ship == null ? line : VsPhysics.directionToWorld(ship,line,false);
+		if (origin == null || direction == null || VsPhysics.inShipyard(level,origin)) return null;
+		direction = direction.normalize();
+		return new RackLaunchSpawn(origin.x,origin.y,origin.z,direction.x,direction.y,direction.z,ship == null ? null : local);
+	}
+
 	public static void cyclePitch(Level level, BlockPos pos, Player player) {
 		if (level.isClientSide()) {
 			return;
@@ -132,6 +153,8 @@ public final class SmokeLauncherOps {
 		}
 		int next = (state.getValue(SmokeLauncherBlock.PITCH) + 1) % 3;
 		level.setBlock(pos, state.setValue(SmokeLauncherBlock.PITCH, next), 3);
+		var ring = TurretFrames.ringAt(level,pos);
+		if (ring != null) ring.refreshStandIn(pos,state.setValue(SmokeLauncherBlock.PITCH,next).setValue(TurretRegistry.CARRIED,false));
 		level.playSound(null, pos, SoundEvents.METAL_PRESSURE_PLATE_CLICK_ON, SoundSource.BLOCKS, 1.0F, 1.0F);
 		if (player != null) {
 			player.displayClientMessage(Component.literal("高度 " + (next + 1) + "/3"), true);

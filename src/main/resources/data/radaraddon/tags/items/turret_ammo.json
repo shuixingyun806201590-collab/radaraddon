@@ -1,6 +1,10 @@
 {
   "replace": false,
   "values": [
-    "createbigcannons:big_cartridge"
+    "createbigcannons:big_cartridge",
+    "radaraddon:tank_ammo_apfsds",
+    "radaraddon:tank_ammo_heatfs",
+    "radaraddon:tank_ammo_hefrag",
+    "radaraddon:tank_ammo_atgm"
   ]
 }

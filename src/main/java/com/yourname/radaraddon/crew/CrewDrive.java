@@ -87,6 +87,7 @@ public final class CrewDrive {
         // vehicles nobody drives any more (the player got off, logged out, died): park once and forget
         SESSIONS.entrySet().removeIf(en -> {
             if (byShip.containsKey(en.getKey())) return false;
+            if (com.yourname.radaraddon.tank.TankSeatSessions.driving(en.getKey())) return true;
             stop(en.getKey(), en.getValue(), now, "no player in a crew seat");
             return true;
         });
@@ -111,6 +112,10 @@ public final class CrewDrive {
     }
 
     private static void step(long shipId, List<Cand> cands, long now) {
+        if (com.yourname.radaraddon.tank.TankSeatSessions.driving(shipId)) {
+            SESSIONS.remove(shipId);
+            return;
+        }
         int[] ranks = new int[cands.size()];
         long[] since = new long[cands.size()];
         for (int i = 0; i < ranks.length; i++) {

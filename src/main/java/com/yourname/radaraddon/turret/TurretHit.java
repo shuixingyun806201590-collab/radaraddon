@@ -11,7 +11,12 @@ import net.minecraft.world.phys.Vec3;
  * ship it stands on (null: in the world), the part-local cell and its state when found, how far along the segment
  * (0..1), the hit point and the face normal in the world. Top-level data class.
  */
-final class TurretHit {
+public final class TurretHit {
+	public Vec3 point() { return world; }
+	public Vec3 normal() { return normal; }
+	public BlockState state() { return state; }
+	public BlockPos builtPos() { return TurretAssembler.pivot(ring.getBlockPos()).offset(cell); }
+	public boolean breakBlock() { return ring.breakBlock(cell, world, true, 0.0); }
 	final TurretRingBlockEntity ring;
 	final CranePartEntity part;
 	@Nullable

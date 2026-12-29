@@ -1,0 +1,15 @@
+{
+  "vertex": "radaraddon:tank_light",
+  "fragment": "radaraddon:tank_light",
+  "blend": {"func":"add","srcrgb":"srcalpha","dstrgb":"1-srcalpha","srcalpha":"0","dstalpha":"1"},
+  "attributes": ["Position"],
+  "samplers": [{"name":"Sampler0"},{"name":"Sampler1"}],
+  "uniforms": [
+    {"name":"Project","type":"matrix4x4","count":16,"values":[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]},
+    {"name":"Unproject","type":"matrix4x4","count":16,"values":[1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]},
+    {"name":"LightsA","type":"matrix4x4","count":16,"values":[0]},
+    {"name":"LightsB","type":"matrix4x4","count":16,"values":[0]},
+    {"name":"Count","type":"int","count":1,"values":[0]},
+    {"name":"Bounds","type":"float","count":2,"values":[2.5,5]}
+  ]
+}

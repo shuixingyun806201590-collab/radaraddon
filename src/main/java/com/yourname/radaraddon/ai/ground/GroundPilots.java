@@ -123,6 +123,15 @@ public final class GroundPilots {
 		}
 		WheelVec fwd = new WheelVec(facing.getStepX(), 0, facing.getStepZ());
 		GroundState s = GroundState.of(b, fwd);
+		// The unified seat also controls vehicles whose pilot has no ground-guard combat adapter.
+		if (com.yourname.radaraddon.tank.TankSeatSessions.driving(sid)) {
+			p.lastState = s;
+			p.driver.reset();
+			p.tactical = false;
+			if (level instanceof ServerLevel server && GroundGuardCombat.supports(driveModel))
+				GroundGuardCombat.yieldDrive(server, sid, corePos, true);
+			return;
+		}
 		if (p.debug) p.intentTick = now;
 		double age = p.intent == null ? Double.POSITIVE_INFINITY : (now - p.intentTick) * 0.05;
 		GroundDriveIntent maneuver = null;
