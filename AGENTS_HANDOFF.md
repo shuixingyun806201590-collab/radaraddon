@@ -4,7 +4,7 @@
 
 ## 活跃任务
 
-- **[FOB COP](docs/ai/tasks/2026-12-29-fob-cop.md)** Codex，D:/CodexBuilds/fob1229 integrate-fob-cop-1229 基于 362020013，后勤状态、factory07 通道、终端与扳手，开发中。
+- **[FOB COP](docs/ai/tasks/2026-12-29-fob-cop.md)** Codex，D:/CodexBuilds/fob1229 integrate-fob-cop-1229 基于 362020013，海猴 f645f904481c，军营独立上线与 COP、背包入库，factory07=3 双端同包。10 项 JUnit、账本 359、冷却、注册及封存通过。待统包，玩家在线未覆盖，离线后补单世界五图验收。
 
 - **survey-price1229**　Codex，D:/CodexBuilds/taxi1229，integrate-survey-price-1229，SurveyStrip 航测整单八倍、radionet 26 与边界验证。
 
