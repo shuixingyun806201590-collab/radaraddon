@@ -1,11 +1,13 @@
 """Run after compileJava -I tools/director/test_export/classpath.gradle directorClasspath."""
 from pathlib import Path
 import subprocess
+import sys
 base = Path(__file__).resolve().parent
 root = base.parents[3]
 output = root / 'build/cannon-tests'
 output.mkdir(exist_ok=True)
 cp = ';'.join((str(output),str(root/'build/classes/java/main'),(root/'build/director.cp').read_text().strip()))
 subprocess.run(['javac','-proc:none','-encoding','UTF-8','-classpath',cp,'-d',output,*base.glob('*.java')],check=True)
-for test in ('cannon.CannonAmmoTest', 'client.MountShiftTest'):
+subprocess.run([sys.executable, '-B', base/'resources.py'], check=True)
+for test in ('cannon.CannonAmmoTest', 'client.MountShiftTest', 'cannon.seat.SeatCannonTest', 'cannon.CannonRadarTest'):
     subprocess.run(['java','-cp',cp,'com.yourname.radaraddon.' + test],cwd=output,check=True)

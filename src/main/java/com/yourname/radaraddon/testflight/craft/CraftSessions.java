@@ -47,6 +47,22 @@ public final class CraftSessions {
                 && s.origin==pilot.serverLevel() && riding(pilot,s);
     }
 
+    /** The exact local nose sent to CraftFlightHud. An unpowered VS test rig has no flight lease. */
+    public static net.minecraft.core.Direction cannonHeading(ServerPlayer pilot, Object hull) {
+        long id = VsPhysics.shipId(hull);
+        if (id <= 0 || !(pilot.getVehicle() instanceof com.yourname.radaraddon.bread.entity.Seat2Entity seat)) return null;
+        var flight = ACTIVE.get(pilot.getUUID());
+        if (flight != null) return activeFlightSeat(pilot, id, hull) ? flight.plane.heading : null;
+        for (var other : ACTIVE.values()) if (other.shipId == id) return null;
+        var level = pilot.serverLevel();
+        var pos = seat.blockPosition();
+        if (!Airframe.isSeat(level, pos, id) || VsPhysics.seatedShip(pilot) != hull) return null;
+        var cfg = CraftProfiles.get(level).read(id);
+        if (cfg.contains("main") && cfg.getLong("main") != pos.asLong()) return null;
+        return cfg.contains("nose") ? net.minecraft.core.Direction.from2DDataValue(cfg.getInt("nose"))
+                : level.getBlockState(pos).getValue(com.yourname.radaraddon.bread.block.SeatblockBlock.FACING);
+    }
+
     public static void lostHull(ServerLevel level,long id,Object hull){
         if(!VsPhysics.isLiveLevel(level) || VsPhysics.loadedShipById(level,id)!=hull || !VsPhysics.isShipInDimension(level,hull))return;
         var u=com.yourname.radaraddon.campaign.CampaignRuntime.unit(level,id);

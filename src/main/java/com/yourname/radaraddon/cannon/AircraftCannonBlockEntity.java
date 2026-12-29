@@ -2,6 +2,8 @@ package com.yourname.radaraddon.cannon;
 
 import com.yourname.radaraddon.aam.IWrenchTunableMount;
 import com.yourname.radaraddon.aam.RackVisualShift;
+import com.yourname.radaraddon.network.SafeClientDispatch;
+import com.yourname.radaraddon.cannon.seat.SeatCannonControl;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -19,34 +21,79 @@ import net.minecraft.world.phys.Vec3;
 import static com.yourname.radaraddon.bread.init.MianbaosModernwarfareModParticleTypes.*;
 
 public final class AircraftCannonBlockEntity extends BlockEntity {
-    private final CannonMagazine belt = new CannonMagazine();
-    private long ready;
-    private int burst;
-    private long lastRecoil = -100;
-    private float rotation;
+    public final AircraftCannonProfile profile;
+    private final CannonMagazine belt;
+    private final CannonCycle cycle;
     private final AABB bounds;
+    private final BlockPos checkMin, checkMax;
+    private int convergence = CannonConvergence.DEFAULT, sequence;
+    private long lastRecoil = -100, lastMotor = -100;
+    private float rotation;
 
     public AircraftCannonBlockEntity(BlockPos pos, BlockState state) {
         super(AircraftCannonRegistry.GUN_BE.get(), pos, state);
-        bounds = new AABB(pos).inflate(4);
+        profile = ((AircraftCannonBlock)state.getBlock()).profile;
+        belt = new CannonMagazine(profile);
+        cycle = new CannonCycle(profile);
+        bounds = new AABB(pos).inflate(profile == AircraftCannonProfile.HEAVY ? 7 : 5);
+        checkMin = pos.offset(-2, 0, -2);
+        checkMax = pos.offset(2, 0, 2);
     }
 
     public int rounds() { return belt.rounds(); }
     public CannonAmmo nextAmmo() { return belt.next(); }
-    public boolean nextAP() { return nextAmmo() == CannonAmmo.API; }
+    public int heat() { return cycle.heat(); }
+    public int cooling() { return cycle.cooling(); }
+    public int convergenceMeters() { return convergence; }
+    public void setConvergenceMeters(int meters) {
+        convergence = CannonConvergence.meters(meters);
+        setChanged();
+    }
+
+    private Object carrier() {
+        return VsPhysics.isLiveLevel(level) && VsPhysics.isShipyardBlock(level, worldPosition)
+                ? VsPhysics.shipAt(level, worldPosition) : null;
+    }
+
+    private static Vec3 center(Object ship) {
+        if (ship == null) return null;
+        Vec3 p = VsPhysics.centerOfMassInShip(ship);
+        if (finite(p)) return p;
+        AABB box = VsPhysics.localBounds(ship);
+        return box == null ? null : box.getCenter();
+    }
+
+    public boolean mounted() { return center(carrier()) != null; }
+    private double offset(boolean vertical) {
+        Vec3 origin = center(carrier());
+        if (origin == null) return 0;
+        Direction dir = getBlockState().getValue(AircraftCannonBlock.FACING);
+        Vec3 right = Vec3.atLowerCornerOf(IWrenchTunableMount.right(dir).getNormal());
+        return localMuzzle().subtract(origin).dot(vertical ? right.cross(Vec3.atLowerCornerOf(dir.getNormal())) : right);
+    }
+    public double forwardOffset() {
+        Vec3 origin = center(carrier());
+        if (origin == null) return 0;
+        Vec3 axis = Vec3.atLowerCornerOf(getBlockState().getValue(AircraftCannonBlock.FACING).getNormal());
+        return localMuzzle().subtract(origin).dot(axis);
+    }
+    public double lateral() { return offset(false); }
+    public double vertical() { return offset(true); }
 
     @Override protected void saveAdditional(CompoundTag tag) {
         super.saveAdditional(tag);
         tag.putInt("ammo", rounds());
         tag.putByteArray("belt", belt.snapshot());
+        tag.putInt("convergenceMeters", convergence);
+        tag.putInt("cannonHeat", heat());
+        tag.putInt("cannonCooling", cooling());
     }
 
     @Override public void load(CompoundTag tag) {
         super.load(tag);
-        if (tag.contains("ammo")) {
-            int left = AircraftCannonRules.remaining(tag.getInt("ammo"));
-            belt.restore(left, tag.getByteArray("belt"));
-        }
+        if (tag.contains("ammo")) belt.restore(tag.getInt("ammo"), tag.getByteArray("belt"));
+        if (tag.contains("convergenceMeters")) convergence = CannonConvergence.meters(tag.getInt("convergenceMeters"));
+        cycle.restore(tag.getInt("cannonHeat"), tag.getInt("cannonCooling"));
     }
 
     @Override public CompoundTag getUpdateTag() { return saveWithoutMetadata(); }
@@ -55,15 +102,17 @@ public final class AircraftCannonBlockEntity extends BlockEntity {
 
     void unload(Player player) {
         if (!(level instanceof ServerLevel) || rounds() == 0) return;
-        int[] split = new int[3];
+        int[] split = new int[CannonAmmo.values().length];
         while (rounds() > 0) split[belt.consume().ordinal()]++;
         for (CannonAmmo ammo : CannonAmmo.values()) {
             int n = split[ammo.ordinal()];
-            if (n == 0) continue;
-            ItemStack returned = CannonSupplyItem.partial(ammo, n);
-            if (!player.getInventory().add(returned)) player.drop(returned, false);
+            while (n > 0) {
+                int count = Math.min(n, AircraftCannonRules.CAPACITY);
+                ItemStack returned = CannonSupplyItem.partial(ammo, count);
+                if (!player.getInventory().add(returned)) player.drop(returned, false);
+                n -= count;
+            }
         }
-        burst = 0;
         setChanged();
     }
 
@@ -77,44 +126,53 @@ public final class AircraftCannonBlockEntity extends BlockEntity {
             else stack.getOrCreateTag().putInt("ammo", offered - taken);
         }
         setChanged();
-        Vec3 center = Vec3.atCenterOf(worldPosition).add(RackVisualShift.offset(this));
-        Object ship = VsPhysics.shipAt(server, worldPosition);
-        if (ship != null) center = VsPhysics.pointToWorld(ship, center, false);
-        if (center != null) bolt(server, center);
+        bolt(server, VsPhysics.viewerPosition(player));
     }
 
-    private static void bolt(ServerLevel level, Vec3 point) {
-        level.playSound(null, point.x, point.y, point.z, AircraftCannonRegistry.BOLT.get(), SoundSource.BLOCKS, .8f, 1);
+    private void bolt(ServerLevel level, Vec3 point) {
+        var sound = profile.large() ? AircraftCannonRegistry.BOLT30 : AircraftCannonRegistry.BOLT;
+        level.playSound(null, point.x, point.y, point.z, sound.get(), SoundSource.BLOCKS, .8f, 1);
     }
+
+    public boolean loopActive() { return level != null && level.getGameTime() - lastRecoil < 3; }
 
     @Override public boolean triggerEvent(int id, int data) {
-        if (id != 1 || level == null) return super.triggerEvent(id, data);
+        if ((id != 1 && id != 2) || level == null) return super.triggerEvent(id, data);
+        if (!level.isClientSide) return true;
         rotation = drumAngle(0) % 360f;
-        lastRecoil = level.getGameTime();
+        lastMotor = level.getGameTime();
+        if (id == 1) {
+            boolean start = profile.rapid() && !loopActive();
+            lastRecoil = lastMotor;
+            if (start) SafeClientDispatch.run("com.yourname.radaraddon.cannon.client.CannonFiringLoop",
+                    "play", AircraftCannonBlockEntity.class, this);
+        }
         return true;
     }
 
     public float drumAngle(float partial) {
-        if (level == null) return 0;
-        float t = Math.max(0, Math.min(5, level.getGameTime() - lastRecoil + partial));
-        return rotation + 60 * (t - .1f * t * t);
+        if (level == null || lastMotor < 0) return 0;
+        return rotation + CannonCycle.coastDegrees(profile, level.getGameTime() - lastMotor + partial);
     }
 
     public double recoil(float partial) {
         if (level == null) return 0;
         double t = (level.getGameTime() - lastRecoil + partial) * .5;
-        return t < 0 || t >= 1 ? 0 : (1 - t) * (1 - t);
+        return t < 0 || t >= 1 ? 0 : (1 - t) * (1 - t) * (profile.large() ? 1.4 : 1);
     }
 
     public static void tick(Level level, BlockPos pos, BlockState state, AircraftCannonBlockEntity gun) {
-        if (!(level instanceof ServerLevel server) || !VsPhysics.isLiveLevel(level) || gun.rounds() == 0) return;
-        long now = server.getGameTime();
-        if (!AircraftCannonRules.canFire(gun.rounds(), now, gun.ready)) return;
-        if (!level.hasNeighborSignal(pos)) {
-            gun.burst = 0;
-            return;
-        }
-        gun.fire(server, state, now);
+        if (!(level instanceof ServerLevel server) || !VsPhysics.isLiveLevel(level)) return;
+        boolean mounted = VsPhysics.isShipyardBlock(server, pos);
+        Direction nose = mounted ? SeatCannonControl.trigger(server, pos) : null;
+        // Only static test stands use redstone. No carried signal can bypass a pilot release.
+        boolean powered = gun.rounds() > 0 && gun.cooling() == 0 &&
+                (mounted ? nose != null : level.hasChunksAt(gun.checkMin, gun.checkMax) && level.hasNeighborSignal(pos));
+        int heat = gun.heat();
+        int planned = gun.cycle.advance(powered, gun.rounds());
+        if (heat != gun.heat()) gun.setChanged();
+        if (planned > 0) gun.fire(server, state, planned, nose);
+        else if (powered && gun.cycle.spin() > 0) server.blockEvent(pos, state.getBlock(), 2, 0);
     }
 
     public Vec3 localMuzzle() {
@@ -123,51 +181,80 @@ public final class AircraftCannonBlockEntity extends BlockEntity {
                 .add(((AircraftCannonBlock)state.getBlock()).muzzleOffset(state));
     }
 
-    private void fire(ServerLevel server, BlockState state, long now) {
+    private Vec3 bore(Vec3 muzzle, Vec3 right, Vec3 up) {
+        if (profile == AircraftCannonProfile.TWIN) return muzzle.add(right.scale((sequence % 2 == 0 ? -1.7 : 1.7)/16));
+        if (profile != AircraftCannonProfile.HEAVY) return muzzle;
+        double angle = (sequence % 7) * (2 * Math.PI / 7);
+        return muzzle.add(right.scale(2.5/16 * Math.cos(angle))).add(up.scale(2.5/16 * Math.sin(angle)));
+    }
+
+    private void fire(ServerLevel server, BlockState state, int planned, Direction nose) {
         Direction facing = state.getValue(AircraftCannonBlock.FACING);
         Vec3 axis = Vec3.atLowerCornerOf(facing.getNormal());
-        Vec3 muzzle = localMuzzle();
         Vec3 right = Vec3.atLowerCornerOf(IWrenchTunableMount.right(facing).getNormal());
-        AircraftCannonProfile profile = ((AircraftCannonBlock)state.getBlock()).profile;
-        double k = profile.scale / 16;
-        Vec3 port = muzzle.subtract(axis.scale(42.5*k)).subtract(right.scale(.9*k)).subtract(right.cross(axis).scale(3.25*k));
-        Object ship = VsPhysics.shipAt(server, worldPosition);
+        Vec3 up = right.cross(axis);
+        Vec3 forward = nose == null ? axis : Vec3.atLowerCornerOf(nose.getNormal());
+        Vec3 lateral = nose == null ? right : Vec3.atLowerCornerOf(IWrenchTunableMount.right(nose).getNormal());
+        Vec3 local = localMuzzle();
+        Object ship = carrier();
         if (ship == null && VsPhysics.isShipyardBlock(server, worldPosition)) return;
-        if (ship != null) {
-            muzzle = VsPhysics.pointToWorld(ship, muzzle, false);
-            axis = VsPhysics.directionToWorld(ship, axis, false);
-            port = VsPhysics.pointToWorld(ship, port, false);
-            if (!finite(muzzle) || !finite(axis) || axis.lengthSqr() < 1e-10) return;
-            axis = axis.normalize();
+        Vec3 origin = center(ship), point = null;
+        int fired = 0;
+        for (int i = 0; i < planned; i++) {
+            Vec3 muzzle = bore(local, right, up);
+            Vec3 aim = CannonConvergence.direction(origin, muzzle, forward, lateral, convergence);
+            if (ship != null) {
+                muzzle = VsPhysics.pointToWorld(ship, muzzle, false);
+                aim = VsPhysics.directionToWorld(ship, aim, false);
+                if (!finite(muzzle) || !finite(aim) || aim.lengthSqr() < 1e-10) break;
+                aim = aim.normalize();
+            }
+            if (!server.hasChunkAt(BlockPos.containing(muzzle))) break;
+            CannonAmmo type = nextAmmo();
+            Vec3 velocity = spread(aim, server, profile.spread(cycle.burst()+i)).scale(profile.speed(type))
+                    .add(VsPhysics.pointVelocity(ship, muzzle).scale(.05));
+            if (!finite(velocity)) break;
+            var entityType = profile.large() ? AircraftCannonRegistry.SHELL30 : AircraftCannonRegistry.SHELL;
+            AircraftCannonShell shell = new AircraftCannonShell(entityType.get(), server);
+            boolean trace = profile == AircraftCannonProfile.SINGLE_30 ? (sequence & 1) == 0
+                    : !profile.rapid() || (sequence & 3) == 0;
+            shell.launch(muzzle, velocity, VsPhysics.shipId(ship), profile, type, trace);
+            if (!server.addFreshEntity(shell)) break;
+            if (point == null) point = muzzle;
+            belt.consume();
+            sequence = (sequence + 1) % 84;
+            fired++;
         }
-        if (!server.hasChunkAt(BlockPos.containing(muzzle))) return;
-        Vec3 velocity = spread(axis, server, burst).scale(AircraftCannonRules.SPEED)
-                .add(VsPhysics.pointVelocity(ship, muzzle).scale(.05));
-        if (!finite(velocity)) return;
-        AircraftCannonShell shell = new AircraftCannonShell(AircraftCannonRegistry.SHELL.get(), server);
-        shell.launch(muzzle, velocity, VsPhysics.shipId(ship), profile, nextAmmo());
-        if (!server.addFreshEntity(shell)) return;
-        belt.consume();
+        if (fired == 0) return;
+        cycle.fired(fired);
         setChanged();
-        ready = now + profile.interval;
-        burst = rounds() == 0 ? 0 : Math.min(20, burst + 1);
         server.blockEvent(worldPosition, state.getBlock(), 1, 0);
-        server.playSound(null, muzzle.x, muzzle.y, muzzle.z, AircraftCannonRegistry.FIRE.get(), SoundSource.BLOCKS,
-                1, .94f + server.random.nextFloat() * .12f);
-        server.sendParticles(SPARK.get(), muzzle.x, muzzle.y, muzzle.z, 3, .045, .045, .045, .07);
-        server.sendParticles(NEWSMOKE_2.get(), muzzle.x, muzzle.y, muzzle.z, 1, .035, .035, .035, .018);
-        if (finite(port)) server.sendParticles(SPARK.get(), port.x, port.y, port.z, 1, .02, .02, .02, .035);
-        if (rounds() == 0) bolt(server, muzzle);
+        if (!profile.rapid()) {
+            var sound = profile.large() ? AircraftCannonRegistry.FIRE30 : AircraftCannonRegistry.FIRE;
+            float pitch = profile.large() ? .88f + server.random.nextFloat()*.1f : .94f + server.random.nextFloat()*.12f;
+            server.playSound(null, point.x, point.y, point.z, sound.get(), SoundSource.BLOCKS, 1, pitch);
+        }
+        server.sendParticles(SPARK.get(), point.x, point.y, point.z, profile.large() ? 6 : 3, .045, .045, .045, .07);
+        if (!profile.rapid() || (server.getGameTime() & 1) == 0)
+            server.sendParticles(NEWSMOKE_2.get(), point.x, point.y, point.z,
+                    profile == AircraftCannonProfile.SINGLE_30 ? 2 : 1, .035, .035, .035, .018);
+        if (!profile.rapid()) {
+            Vec3 port = local.subtract(axis.scale((profile.halfLength*2 + 6.5)/16))
+                    .subtract(right.scale(.9/16)).subtract(up.scale((profile.large() ? 4.25 : 3.25)/16));
+            if (ship != null) port = VsPhysics.pointToWorld(ship, port, false);
+            if (finite(port)) server.sendParticles(SPARK.get(), port.x, port.y, port.z, 1, .02, .02, .02, .035);
+        }
+        if (rounds() == 0) bolt(server, point);
     }
 
     private static boolean finite(Vec3 p) {
         return p != null && Double.isFinite(p.x) && Double.isFinite(p.y) && Double.isFinite(p.z);
     }
 
-    private static Vec3 spread(Vec3 axis, ServerLevel level, int burst) {
+    private static Vec3 spread(Vec3 axis, ServerLevel level, double degrees) {
         Vec3 side = axis.cross(Math.abs(axis.y) > .98 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0)).normalize();
         double angle = level.random.nextDouble() * Math.PI * 2;
-        double radius = Math.tan(Math.toRadians(AircraftCannonRules.spread(burst))) * Math.sqrt(level.random.nextDouble());
+        double radius = Math.tan(Math.toRadians(degrees)) * Math.sqrt(level.random.nextDouble());
         return axis.add(side.scale(radius * Math.cos(angle))).add(side.cross(axis).scale(radius * Math.sin(angle))).normalize();
     }
 }

@@ -1,0 +1,132 @@
+{
+  "loader": "forge:obj",
+  "automatic_culling": false,
+  "flip_v": false,
+  "shade_quads": true,
+  "ambientocclusion": false,
+  "textures": {
+    "particle": "radaraddon:block/aircraft_cannon_30mm"
+  },
+  "model": "radaraddon:models/block/twin_autocannon_30mm.obj",
+  "display": {
+    "gui": {
+      "rotation": [
+        23,
+        -116,
+        0
+      ],
+      "scale": [
+        0.2,
+        0.2,
+        0.2
+      ],
+      "translation": [
+        3.0600000000000005,
+        -0.5780000000000001,
+        0
+      ]
+    },
+    "ground": {
+      "rotation": [
+        0,
+        90,
+        0
+      ],
+      "scale": [
+        0.148,
+        0.148,
+        0.148
+      ],
+      "translation": [
+        -2.516,
+        3,
+        0
+      ]
+    },
+    "fixed": {
+      "rotation": [
+        0,
+        90,
+        0
+      ],
+      "scale": [
+        0.2,
+        0.2,
+        0.2
+      ],
+      "translation": [
+        -3.4000000000000004,
+        0,
+        0
+      ]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [
+        75,
+        0,
+        0
+      ],
+      "scale": [
+        0.29,
+        0.29,
+        0.29
+      ],
+      "translation": [
+        0,
+        5.93,
+        0
+      ]
+    },
+    "firstperson_lefthand": {
+      "rotation": [
+        0,
+        155,
+        -6
+      ],
+      "scale": [
+        0.24359999999999998,
+        0.24359999999999998,
+        0.24359999999999998
+      ],
+      "translation": [
+        -1.7748,
+        2,
+        0
+      ]
+    },
+    "thirdperson_righthand": {
+      "rotation": [
+        75,
+        0,
+        0
+      ],
+      "scale": [
+        0.29,
+        0.29,
+        0.29
+      ],
+      "translation": [
+        0,
+        5.93,
+        0
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        0,
+        155,
+        -6
+      ],
+      "scale": [
+        0.24359999999999998,
+        0.24359999999999998,
+        0.24359999999999998
+      ],
+      "translation": [
+        -1.7748,
+        2,
+        0
+      ]
+    }
+  }
+}

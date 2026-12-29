@@ -1,29 +1,49 @@
 package com.yourname.radaraddon.cannon;
 
-/** Per-weapon game balance. Ammunition has no calibre or damage base of its own. */
+/** Weapon base values. All models accept the same four inventories. */
 public enum AircraftCannonProfile {
-    SINGLE_20("aircraft_cannon_20mm", 20, 2, 1.0),
-    SINGLE_30("aircraft_cannon_30mm", 30, 2, 1.2),
-    ROTARY_20("aircraft_cannon_rotary_20mm", 20, 1, 1.0);
+    // id, capacity, interval, volley, speed, damage, cold/hot spread, barrel half-length, shift range, spin-up, warning/limit, cooldown
+    SINGLE_20("aircraft_cannon_20mm", 250, 2, 1, 8.5, 14, .35, .75, 18, 24, 0, 0, 0, 0),
+    SINGLE_30("aircraft_cannon_30mm", 150, 3, 1, 7.6, 28, .45, .95, 20, 28, 0, 0, 0, 0),
+    ROTARY_20("aircraft_cannon_rotary_20mm", 250, 1, 1, 8.5, 14, .35, .75, 18, 24, 5, 0, 0, 0),
+    HEAVY("heavy_rotary_cannon_30mm", 800, 1, 3, 8.2, 24, .95, 1.75, 22, 36, 6, 120, 180, 80),
+    TWIN("twin_autocannon_30mm", 250, 1, 2, 8.0, 26, .65, 1.25, 20, 28, 0, 60, 90, 60);
 
     public final String id;
-    public final int interval;
-    public final double scale;
-    private final double power;
-    AircraftCannonProfile(String id, int calibre, int interval, double scale) {
+    public final int capacity, interval, volley, halfLength, range, spinUp, warning, threshold, cooldown;
+    private final double baseSpeed, power, cold, hot;
+
+    AircraftCannonProfile(String id, int capacity, int interval, int volley, double speed, double damage,
+                          double cold, double hot, int halfLength, int range, int spinUp, int warning, int threshold, int cooldown) {
         this.id = id;
+        this.capacity = capacity;
         this.interval = interval;
-        this.scale = scale;
-        power = calibre / 20d;
+        this.volley = volley;
+        this.halfLength = halfLength;
+        this.range = range;
+        this.spinUp = spinUp;
+        this.warning = warning;
+        this.threshold = threshold;
+        this.cooldown = cooldown;
+        baseSpeed = speed;
+        power = damage;
+        this.cold = cold;
+        this.hot = hot;
     }
 
-    public double penetration(CannonAmmo ammo) { return Math.sqrt(power) * ammo.penetration; }
+    public boolean large() { return this != SINGLE_20 && this != ROTARY_20; }
+    public boolean rapid() { return volley > 1; }
+    public int rpm() { return 1200 * volley / interval; }
+    public int lifetime() { return rapid() ? 110 : 120; }
+    public double speed(CannonAmmo ammo) { return baseSpeed * ammo.speed; }
+    public double spread(int burst) { return cold + (hot - cold) * Math.min(20, Math.max(0, burst)) / 20; }
+    public double penetration(CannonAmmo ammo) { return ammo.penetration; }
     public float direct(CannonAmmo ammo, boolean armored) {
-        return (float)(14 * power * ammo.damage * (armored ? penetration(ammo) : 1));
+        return (float)(power * ammo.damage * (armored ? penetration(ammo) : 1));
     }
-    public double radius(CannonAmmo ammo) { return 2.2 * Math.sqrt(power) * ammo.radius; }
+    public double radius(CannonAmmo ammo) { return ammo == CannonAmmo.APHE ? (large() ? 1.8 : 1.2) : (large() ? 3.2 : 2.2) * ammo.radius; }
     public float splash(CannonAmmo ammo, double distance) {
         double radius = radius(ammo);
-        return distance > radius ? 0 : (float)(power * ammo.splash * (10 - 2 * distance / radius));
+        return radius <= 0 || distance > radius ? 0 : (float)(power / 14 * ammo.splash * (10 - 2 * distance / radius));
     }
 }

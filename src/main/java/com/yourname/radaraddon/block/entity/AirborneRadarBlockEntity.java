@@ -1863,6 +1863,8 @@ public class AirborneRadarBlockEntity extends BlockEntity implements MenuProvide
         }
         try {
             RadarAddonNetwork.sendToClient(player, wire);
+            if (level instanceof ServerLevel server)
+                com.yourname.radaraddon.cannon.CannonRadarNetwork.send(player, server, worldPosition, wire.pos);
             if (level instanceof ServerLevel sl) AirborneRadarDiagnostics.afterPacket(this, sl, wire);
             com.yourname.radaraddon.AirborneRadarTrace.line("send:" + player.getUUID(),
                     "send " + side

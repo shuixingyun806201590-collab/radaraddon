@@ -29,8 +29,12 @@ import static com.yourname.radaraddon.bread.init.MianbaosModernwarfareModParticl
 public final class AircraftCannonShell extends Entity implements IEntityAdditionalSpawnData {
     private CannonAmmo ammo = CannonAmmo.HEI;
     private AircraftCannonProfile profile = AircraftCannonProfile.SINGLE_20;
-    private boolean passed;
-    private long sourceShip;
+    private boolean passed, tracer;
+    private long sourceShip, targetShip;
+    private Vec3 fusePoint;
+    private Entity victim;
+    private boolean penetration;
+    public boolean fuseArmed() { return fusePoint != null; }
     // The standard entity velocity packet saturates each component at 3.9 blocks/tick.
     private Vec3 flight = Vec3.ZERO;
 
@@ -39,7 +43,7 @@ public final class AircraftCannonShell extends Entity implements IEntityAddition
         noPhysics = true;
     }
 
-    void launch(Vec3 muzzle, Vec3 velocity, long ship, AircraftCannonProfile weapon, CannonAmmo type) {
+    void launch(Vec3 muzzle, Vec3 velocity, long ship, AircraftCannonProfile weapon, CannonAmmo type, boolean showTrail) {
         setPos(muzzle);
         xo = xOld = muzzle.x;
         yo = yOld = muzzle.y;
@@ -49,8 +53,11 @@ public final class AircraftCannonShell extends Entity implements IEntityAddition
         sourceShip = ship;
         profile = weapon;
         ammo = type;
+        tracer = showTrail;
     }
 
+    public boolean tracer() { return tracer; }
+    public boolean large() { return profile.large(); }
     public boolean isAP() { return ammo != CannonAmmo.HEI; }
     public CannonAmmo ammoType() { return ammo; }
     @Override protected void defineSynchedData() {}
@@ -61,16 +68,22 @@ public final class AircraftCannonShell extends Entity implements IEntityAddition
         out.writeDouble(flight.x).writeDouble(flight.y).writeDouble(flight.z).writeLong(sourceShip);
         out.writeEnum(profile);
         out.writeByte(ammo.code);
+        out.writeBoolean(tracer);
     }
     @Override public void readSpawnData(FriendlyByteBuf in) {
-        launch(position(), new Vec3(in.readDouble(), in.readDouble(), in.readDouble()), in.readLong(), in.readEnum(AircraftCannonProfile.class), CannonAmmo.decode(in.readUnsignedByte()));
+        launch(position(), new Vec3(in.readDouble(), in.readDouble(), in.readDouble()), in.readLong(), in.readEnum(AircraftCannonProfile.class), CannonAmmo.decode(in.readUnsignedByte()), in.readBoolean());
     }
     @Override public boolean shouldRenderAtSqrDistance(double d) { return d < 160 * 160; }
 
     @Override public void tick() {
         super.tick();
+        if (fuseArmed() && level() instanceof ServerLevel server) {
+            detonate(server);
+            discard();
+            return;
+        }
         Vec3 start = position(), end = start.add(flight);
-        if (tickCount > AircraftCannonRules.LIFETIME || !VsPhysics.isLiveLevel(level())
+        if (tickCount > profile.lifetime() || !VsPhysics.isLiveLevel(level())
                 || !WorldShipRayClip.loadedColumns(level(), start, end)) {
             discard();
             return;
@@ -86,19 +99,30 @@ public final class AircraftCannonShell extends Entity implements IEntityAddition
                 AABB box = contact.getEntity().getBoundingBox().inflate((double).06f);
                 stop = box.contains(start) ? start : box.clip(start, stop).orElse(stop);
             }
-            flyBy(server, start, stop);
+            if (!profile.rapid() || tracer) flyBy(server, start, stop);
+            if (profile == AircraftCannonProfile.SINGLE_30 && tracer && (tickCount & 3) == 0)
+                server.sendParticles(ROCKETMISSILETRAIL_3.get(), stop.x, stop.y, stop.z, 1, 0, 0, 0, .005);
             setPos(stop);
             if (contact != null || !hit.miss()) {
-                impact(server, contact == null ? hit.blockPos() : null, contact == null ? null : contact.getEntity());
-                discard();
+                impact(server, hit, contact == null ? null : contact.getEntity());
+                if (!fuseArmed()) discard();
                 return;
             }
         } else {
+            if (tracer) {
+                var clip = level().clip(new net.minecraft.world.level.ClipContext(start, end,
+                        net.minecraft.world.level.ClipContext.Block.COLLIDER, net.minecraft.world.level.ClipContext.Fluid.NONE, this));
+                if (clip.getType() == net.minecraft.world.phys.HitResult.Type.BLOCK) {
+                    setPos(clip.getLocation());
+                    flight = Vec3.ZERO;
+                    return;
+                }
+            }
             setPos(end);
         }
-        flight = flight.scale(.998).add(0, -.003, 0);
+        flight = flight.scale(profile == AircraftCannonProfile.SINGLE_30 ? .9988 : .998).add(0, -.003, 0);
         setDeltaMovement(flight);
-        if (tickCount >= AircraftCannonRules.LIFETIME) discard();
+        if (tickCount >= profile.lifetime()) discard();
     }
 
     private boolean target(Entity e) {
@@ -128,23 +152,80 @@ public final class AircraftCannonShell extends Entity implements IEntityAddition
         if (s != null) level.playSound(null, p.x, p.y, p.z, s, SoundSource.BLOCKS, .85f, 1);
     }
 
-    private void impact(ServerLevel level, BlockPos pos, Entity direct) {
+    private void impact(ServerLevel level, WorldShipRayHit hit, Entity direct) {
+        BlockPos pos = direct == null ? hit.blockPos() : null;
+        targetShip = pos == null ? 0 : hit.shipId();
+        Object ship = targetShip == 0 ? null : VsPhysics.loadedShipById(level, targetShip);
+        if (targetShip != 0 && ship == null) return;
         Vec3 at = position();
         HitSfxMaterial material = direct instanceof LivingEntity victim && victim.getArmorValue() > 0
                 ? HitSfxMaterial.STEEL : HitSfxMaterial.EARTH;
         boolean debris = false;
-        if (pos != null && level.hasChunkAt(pos)) {
-            var state = level.getBlockState(pos);
+        if (pos != null) {
+            if (!(VsPhysics.shipLevel(level, ship) instanceof ServerLevel storage)
+                    || !VsPhysics.isLiveLevel(storage) || !storage.hasChunkAt(pos)
+                    || VsPhysics.shipId(VsPhysics.shipAt(storage, pos)) != targetShip) return;
+            var state = storage.getBlockState(pos);
             material = HitSfxProbe.material(state);
             var key = ForgeRegistries.BLOCKS.getKey(state.getBlock());
-            boolean armored = material == HitSfxMaterial.STEEL || (key != null && key.getPath().endsWith("_core"));
-            debris = WeaponDestructionService.damageCell(level, pos, profile.direct(ammo, armored), true);
+            boolean armored = material == HitSfxMaterial.STEEL || (key != null &&
+                    AircraftCannonRules.armoredCore(key.getNamespace(), key.getPath()));
+            debris = WeaponDestructionService.damageCell(storage, pos, profile.direct(ammo, armored), true);
         }
-        sound(level, at, material == HitSfxMaterial.STEEL ? HitSfxKind.PENETRATE : HitSfxKind.SURFACE, material);
+        if (!profile.rapid() || tracer) sound(level, at, material == HitSfxMaterial.STEEL ? HitSfxKind.PENETRATE : HitSfxKind.SURFACE, material);
+        if (ammo == CannonAmmo.APHE) {
+            // An intact or protected plate stops the shell. Only a confirmed opening admits it.
+            penetration = debris || direct != null;
+            victim = direct;
+            if (direct != null) hurtTarget(direct, profile.direct(ammo, material == HitSfxMaterial.STEEL));
+            Vec3 inside = at.add(flight.normalize().scale(penetration ? 1.08 : -.04));
+            if (direct != null) {
+                Vec3 c = direct.getBoundingBox().getCenter();
+                inside = at.lerp(c, Math.min(1, 1.08 / Math.max(.01, c.distanceTo(at))));
+                fusePoint = inside.subtract(direct.position());
+            } else {
+                fusePoint = ship == null ? inside : VsPhysics.pointToLocal(ship, inside, false);
+            }
+            setDeltaMovement(Vec3.ZERO);
+            if (!profile.rapid() || tracer) level.sendParticles(SPARK.get(), at.x, at.y, at.z, 3, .03, .03, .03, .04);
+            return;
+        }
         if (direct != null) hurtTarget(direct, profile.direct(ammo, material == HitSfxMaterial.STEEL)
                 + profile.splash(ammo, 0));
+        splash(level, at, direct, debris);
+    }
+
+    /** Executed on the *next* server tick, in the original target's moving frame. */
+    private void detonate(ServerLevel level) {
+        if (!VsPhysics.isLiveLevel(level)) return;
+        Vec3 at = fusePoint;
+        Object ship = null;
+        if (victim != null) {
+            if (victim.level() != level) return;
+            at = victim.position().add(fusePoint);
+        } else if (targetShip != 0) {
+            ship = VsPhysics.loadedShipById(level, targetShip);
+            if (ship == null) return;
+            at = VsPhysics.pointToWorld(ship, fusePoint, false);
+        }
+        if (at == null || !level.hasChunkAt(BlockPos.containing(at))) return;
+        setPos(at);
+        boolean debris = false;
+        if (penetration && victim == null) {
+            // The far side of the perforated plate is a storage cell, not a world-coordinate guess.
+            BlockPos cell = BlockPos.containing(fusePoint);
+            if (VsPhysics.shipLevel(level, ship) instanceof ServerLevel storage
+                    && VsPhysics.isLiveLevel(storage) && storage.hasChunkAt(cell)
+                    && !storage.getBlockState(cell).isAir()
+                    && VsPhysics.shipId(VsPhysics.shipAt(storage, cell)) == targetShip)
+                debris = WeaponDestructionService.damageCell(storage, cell, profile.direct(ammo, true), true);
+        }
+        splash(level, at, null, debris);
+    }
+
+    private void splash(ServerLevel level, Vec3 at, Entity direct, boolean debris) {
         double radius = profile.radius(ammo);
-        for (LivingEntity victim : level.getEntitiesOfClass(LivingEntity.class, new AABB(at, at).inflate(radius))) {
+        if (radius > 0) for (LivingEntity victim : level.getEntitiesOfClass(LivingEntity.class, new AABB(at, at).inflate(radius))) {
             if (victim == direct || !target(victim)) continue;
             var bounds = victim.getBoundingBox();
             float amount = profile.splash(ammo, Math.sqrt(bounds.distanceToSqr(at)));
@@ -152,7 +233,8 @@ public final class AircraftCannonShell extends Entity implements IEntityAddition
             Vec3 from = at.subtract(flight.normalize().scale(.015));
             if (WorldShipRayClip.clip(level, from, bounds.getCenter(), sourceShip).miss()) hurtTarget(victim, amount);
         }
-        boolean ap = isAP();
+        if (profile.rapid() && !tracer && !debris) return;
+        boolean ap = isAP() && ammo != CannonAmmo.APHE;
         level.sendParticles(ap ? SPARK.get() : EXPLOSIONBLAST.get(), at.x, at.y, at.z, ap ? 6 : 1, .08, .08, .08, .08);
         level.sendParticles(ap ? SHELLRACKEXPLODEPRACTICLEBLACKSMALL.get() : SHELLRACKEXPLODEPRACTICLEORANGESMALL.get(),
                 at.x, at.y, at.z, 2, .10, .10, .10, .04);
@@ -160,7 +242,7 @@ public final class AircraftCannonShell extends Entity implements IEntityAddition
     }
 
     private void hurtTarget(Entity target, float amount) {
-        if (target.hurt(damageSources().thrown(this, null), amount) && ammo != CannonAmmo.APDS)
+        if (target.hurt(damageSources().thrown(this, null), amount) && (ammo == CannonAmmo.HEI || ammo == CannonAmmo.API))
             target.setSecondsOnFire(ammo == CannonAmmo.API ? 1 : 2);
     }
 }

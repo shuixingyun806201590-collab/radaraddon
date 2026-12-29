@@ -42,15 +42,24 @@ public final class AircraftCannonBlock extends BaseEntityBlock implements IWrenc
         registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH));
         for (Direction d : Direction.values()) {
             BlockState state = defaultBlockState().setValue(FACING, d);
-            barrels[d.ordinal()] = profile == AircraftCannonProfile.ROTARY_20 ? segment(state, -18, 18, 2.25)
-                    : Shapes.or(segment(state, -18, -12, 1.5), segment(state, -12, 0, 1.2),
-                            segment(state, 0, 13, 1.05), segment(state, 13, 18, 1.15));
+            barrels[d.ordinal()] = switch (profile) {
+                case ROTARY_20 -> segment(state, -18, 18, 2.25);
+                case HEAVY -> segment(state, -22, 22, 3.75);
+                case TWIN -> {
+                    var shift = Vec3.atLowerCornerOf(IWrenchTunableMount.right(d).getNormal()).scale(1.7/16);
+                    var tube = segment(state, -20, 20, 1.2);
+                    yield Shapes.or(tube.move(shift.x, shift.y, shift.z), tube.move(-shift.x, -shift.y, -shift.z));
+                }
+                case SINGLE_30 -> Shapes.or(segment(state, -20, -13, 2), segment(state, -13, 0, 1.7),
+                        segment(state, 0, 14, 1.5), segment(state, 14, 20, 1.65));
+                case SINGLE_20 -> Shapes.or(segment(state, -18, -12, 1.5), segment(state, -12, 0, 1.2),
+                        segment(state, 0, 13, 1.05), segment(state, 13, 18, 1.15));
+            };
         }
     }
 
     private VoxelShape segment(BlockState state, double back, double front, double radius) {
-        double k = profile.scale;
-        return Shapes.create(IWrenchTunableMount.axial(state, back*k, front*k, radius*k, radius*k).move(.5, .5, .5));
+        return Shapes.create(IWrenchTunableMount.axial(state, back, front, radius, radius).move(.5, .5, .5));
     }
 
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) { builder.add(FACING); }
@@ -71,18 +80,23 @@ public final class AircraftCannonBlock extends BaseEntityBlock implements IWrenc
 
     @Override public boolean syncCollision() { return true; }
     @Override public boolean syncMuzzle() { return true; }
+    @Override public int range(BlockState state, Direction.Axis axis) {
+        return state.getValue(FACING).getAxis() == axis ? profile.range : 12;
+    }
     @Override public AABB mountBounds(BlockState state) {
-        double k = profile.scale;
-        double r = profile == AircraftCannonProfile.ROTARY_20 ? 2.25 : 1.5*k;
-        return IWrenchTunableMount.axial(state, -18*k, 18*k, r, r);
+        return barrels[state.getValue(FACING).ordinal()].bounds().move(-.5, -.5, -.5);
     }
     @Override public AABB embeddedBounds(BlockState state) {
-        double k = profile.scale;
         Vec3 right = Vec3.atLowerCornerOf(IWrenchTunableMount.right(state.getValue(FACING)).getNormal());
-        return IWrenchTunableMount.axial(state, -36*k, -18*k, 4.125*k, 3.25*k).move(right.scale(1.375*k/16));
+        return switch (profile) {
+            case SINGLE_30 -> IWrenchTunableMount.axial(state, -42, -20, 6.375, 4.25).move(right.scale(2.625/16));
+            case HEAVY -> IWrenchTunableMount.axial(state, -74, -22, 8.75, 8).move(right.scale(.75/16));
+            case TWIN -> IWrenchTunableMount.axial(state, -54, -20, 6, 4).move(right.scale(1.0/16));
+            default -> IWrenchTunableMount.axial(state, -36, -18, 4.125, 3.25).move(right.scale(1.375/16));
+        };
     }
     @Override public Vec3 muzzleOffset(BlockState state) {
-        return Vec3.atLowerCornerOf(state.getValue(FACING).getNormal()).scale(AircraftCannonRules.HALF_BARREL * profile.scale);
+        return Vec3.atLowerCornerOf(state.getValue(FACING).getNormal()).scale(profile.halfLength/16d);
     }
 
     @Override public VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
@@ -103,28 +117,46 @@ public final class AircraftCannonBlock extends BaseEntityBlock implements IWrenc
         if (!stack.isEmpty() && !(stack.getItem() instanceof CannonSupplyItem)) return InteractionResult.PASS;
         if (!level.isClientSide && VsPhysics.isLiveLevel(level)
                 && ExistingBlockEntities.get(level, pos) instanceof AircraftCannonBlockEntity gun) {
+            if (stack.isEmpty() && hand == InteractionHand.MAIN_HAND && !player.isShiftKeyDown()
+                    && player instanceof net.minecraft.server.level.ServerPlayer sp) {
+                CannonSettingsNetwork.open(sp, gun);
+                return InteractionResult.CONSUME;
+            }
+            if (!stack.isEmpty() && gun.rounds() >= profile.capacity) {
+                player.displayClientMessage(Component.translatable("tooltip.radaraddon.cannon_full"), true);
+                return InteractionResult.CONSUME;
+            }
             if (player.mayBuild()) {
                 if (!stack.isEmpty()) gun.refill(player, stack);
                 else if (player.isShiftKeyDown() && hand == InteractionHand.MAIN_HAND) gun.unload(player);
             }
-            player.displayClientMessage(status(gun.rounds(), gun.nextAmmo()), true);
+            var message = status(gun.rounds(), gun.nextAmmo());
+            if (profile.rapid()) {
+                var temp = Component.translatable("tooltip.radaraddon.cannon_heat", gun.heat(), profile.threshold);
+                temp.withStyle(gun.heat() >= profile.warning ? net.minecraft.ChatFormatting.YELLOW : net.minecraft.ChatFormatting.GRAY);
+                if (gun.cooling() > 0)
+                    temp = Component.translatable("tooltip.radaraddon.cannon_cooling", (gun.cooling()+19)/20)
+                            .withStyle(net.minecraft.ChatFormatting.RED);
+                message.append(temp);
+            }
+            player.displayClientMessage(message, true);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
-    private static Component status(int left, CannonAmmo type) {
-        return Component.translatable("tooltip.radaraddon.cannon_ammo", left, AircraftCannonRules.CAPACITY,
+    private net.minecraft.network.chat.MutableComponent status(int left, CannonAmmo type) {
+        return Component.translatable("tooltip.radaraddon.cannon_ammo", left, profile.capacity,
                 type == null ? "—" : type.label);
     }
 
     @Override public void appendHoverText(ItemStack stack, BlockGetter world, List<Component> lines, TooltipFlag flag) {
         var data = BlockItem.getBlockEntityData(stack);
-        int left = data == null || !data.contains("ammo") ? AircraftCannonRules.CAPACITY :
-                AircraftCannonRules.remaining(data.getInt("ammo"));
+        int left = data == null || !data.contains("ammo") ? profile.capacity :
+                Math.max(0, Math.min(profile.capacity, data.getInt("ammo")));
         byte[] belt = data == null ? null : data.getByteArray("belt");
         lines.add(status(left, left == 0 ? null : belt != null && belt.length >= left
                 ? CannonAmmo.decode(belt[0]) : left % 2 == 0 ? CannonAmmo.HEI : CannonAmmo.API));
-        lines.add(Component.translatable("tooltip.radaraddon.cannon_fire", 1200 / profile.interval));
+        lines.add(Component.translatable("tooltip.radaraddon.cannon_fire", profile.rpm()));
         lines.add(Component.translatable("tooltip.radaraddon.cannon_belt"));
     }
 }

@@ -2,6 +2,7 @@ package com.yourname.radaraddon.client;
 
 import com.simibubi.create.content.contraptions.AbstractContraptionEntity;
 import com.yourname.radaraddon.EoOptics;
+import com.yourname.radaraddon.cannon.seat.SeatCannonClient;
 import com.yourname.radaraddon.client.eo.EoCameraMath;
 import com.yourname.radaraddon.client.eo.EoMouseInput;
 import com.yourname.radaraddon.client.eo.EoSlewLimiter;
@@ -522,6 +523,7 @@ public final class LaserPodClientController {
         if (PeriscopeClientController.isActive) PeriscopeClientController.exitPeriscopeMode();
         if (MissileChaseCamController.isActive()) MissileChaseCamController.exit();
 
+        SeatCannonClient.cancel();
         isActive = true;
         solvedPoseFrame = -1L;
         activePodPos = pos.immutable();
@@ -636,6 +638,7 @@ public final class LaserPodClientController {
     }
 
     private static void finishExit() {
+        SeatCannonClient.cancel();
         boolean seekerOwnsView=MissileChaseCamController.isActive();
         EoClientSession.end();
         LASER_COMMAND.reset();
@@ -1711,7 +1714,7 @@ public final class LaserPodClientController {
             wasSpaceDown = space;
 
             boolean lmb = GLFW.glfwGetMouseButton(win, GLFW.GLFW_MOUSE_BUTTON_LEFT) == GLFW.GLFW_PRESS;
-            if (lmb && !wasLmbDown && activePodPos != null) {
+            if (lmb && !wasLmbDown && activePodPos != null && !SeatCannonClient.claimsMouse(GLFW.GLFW_MOUSE_BUTTON_LEFT)) {
                 requestFire();
             }
             wasLmbDown = lmb;
@@ -1874,6 +1877,7 @@ public final class LaserPodClientController {
         if (!isActive) return;
         if (MissileChaseCamController.isActive()) return;
         if (mc.screen instanceof com.yourname.radaraddon.client.eo.EoPanelScreen) return;
+        if (SeatCannonClient.claimsMouse(event.getButton())) return;
         if (event.getButton() == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
             if (event.getAction() == GLFW.GLFW_RELEASE) {
                 // 松手后才允许后续开火
