@@ -50,7 +50,11 @@ vec3 filteredCloud(vec2 at, float reach) {
 void main() {
     vec3 ray;
     float reach;
-    if (!packRay(uv,ray,reach)) discard;
+    bool validRay = packRay(uv,ray,reach);
+    float topWeight = 0.0;
+    if (WetEye.w > .001)
+        topWeight = wetTopWeight(validRay ? ray*reach : vec3(0.0));
+    if (!validRay) discard;
     float day = smoothstep(-.19,.25,Climate.y);
     float rain = clamp(Climate.z,0.0,1.0);
     // A binary depth-clear flag would trace the rectangular limit of a far
@@ -73,7 +77,7 @@ void main() {
     if (WetEye.w > .001 && reach < 32.0) {
         float nativeRange = packLimit(Scene, uv, Planes.xy, false)
                 * length(vec3((uv*2.0-1.0)*InvScale, 1.0));
-        vec4 wet = wetGroundLayer(ray,reach,nativeRange <= reach+.01,day,rain);
+        vec4 wet = wetGroundLayer(ray,reach,nativeRange <= reach+.01,topWeight,day,rain);
         result += (1.0-opacity)*wet.rgb;
         opacity += (1.0-opacity)*wet.a;
     }
