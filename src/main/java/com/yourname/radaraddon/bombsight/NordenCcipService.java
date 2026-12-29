@@ -76,6 +76,11 @@ public final class NordenCcipService {
         w.until = now + WATCH_TICKS;
     }
 
+    public static boolean watching(ServerPlayer p) {
+        var w=WATCH.get(p.getUUID());
+        return w!=null && w.dim==p.serverLevel().dimension() && w.until>=p.serverLevel().getGameTime();
+    }
+
     private static boolean isCockpit(BlockEntity be) {
         return be instanceof AirborneRadarBlockEntity r ? r.isPowered() : be instanceof AirborneFcrBlockEntity f && f.isPowered();
     }

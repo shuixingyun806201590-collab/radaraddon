@@ -50,6 +50,7 @@ final class AirDisplay {
         if(admin){
             data.putBoolean("openAir",open&&p.getUUID().equals(d.air.opening));
             if(CampaignPacTest.active(d))row(rows,d.pacTestAir?"单节点 + 机场拦截":"单节点未启用机场  /campaign test air");
+            row(rows,d.air.cycle.status(d.clock,d.config));
             row(rows,"调度  "+d.air.why+"   "+d.spawnWhy+d.air.cooldowns(d.clock));
             row(rows,"实体  "+CampaignShell.physics(d)+" / "+(int)d.config.get("live_limit")+"   远程外壳  "+CampaignShell.shells(d));
             for(var b:d.air.bases.values()){
@@ -64,7 +65,9 @@ final class AirDisplay {
             if(admin){
                 String phase=m.taxi()?(d.clock<m.departure?"待飞":"起飞"):switch(u.task){
                     case "RETURN"->m.landingTick==0?"返航":m.landingTick<=AirRoute.FINAL?"降落":m.landingTick<=AirRoute.FINAL+AirRoute.ROLL?"滑行":"停稳";case "EGRESS"->"脱离";case "ENGAGE"->"接敌";case "RAID"->"进场";default->"搜索";};
-                row(rows,ROLE[m.role]+" #"+(m.flight&65535)+"   "+u.blueprint.replace("default:","")+"   "+phase+"   "+
+                if(m.holding)phase="外围待命";
+                String call=u.ace?"王牌":m.fighter()?u.blueprint.endsWith("FOX3")?"中距":"格斗":"支援";
+                row(rows,ROLE[m.role]+" #"+(m.flight&65535)+"   "+call+"   "+phase+"   "+
                         (u.shell?"外壳":u.live()?"实体":"虚拟")+"   "+Math.round(u.vel.length())+" m/s   生成 "+Math.round(m.spawnMs*10)/10.0+" ms");
                 if(!u.diagnostic.isBlank())row(rows,"  "+u.diagnostic);
             }

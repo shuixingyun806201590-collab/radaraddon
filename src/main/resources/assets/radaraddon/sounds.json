@@ -1,4 +1,10 @@
 {
+  "front.distant": {"sounds": [{"name": "radaraddon:front/distant", "stream": false, "attenuation_distance": 1400}]},
+  "front.incoming": {"sounds": [{"name": "radaraddon:front/incoming", "stream": false, "attenuation_distance": 320}]},
+  "front.flyby": {"sounds": [{"name": "radaraddon:front/flyby", "stream": false, "attenuation_distance": 800}]},
+  "front.debris": {"sounds": [{"name": "radaraddon:front/debris", "stream": false, "attenuation_distance": 110}]},
+  "front.flak": {"sounds": [{"name": "radaraddon:front/flak", "stream": false, "attenuation_distance": 520}]},
+  "front.impact": {"sounds": [{"name": "radaraddon:front/impact", "stream": false, "attenuation_distance": 800}]},
   "assault_whistle": {"sounds": [{"name": "radaraddon:assault_whistle", "stream": false, "attenuation_distance": 132}]},
   "bionic.s50.signal_horn": {"sounds": [{"name": "radaraddon:bionic/signal_horn", "stream": false, "attenuation_distance": 152}]},
   "bionic.s50.hydraulic_charge": {"sounds": [{"name": "radaraddon:bionic/hydraulic_charge", "stream": false, "attenuation_distance": 80}]},

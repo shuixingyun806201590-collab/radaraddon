@@ -78,14 +78,15 @@ final class FrontSites {
                 int age = fronts.stage(edge.held());
                 if (age < 3) continue;
                 int k = edge.major(x, z);
-                if (k < edge.lo() - 320 || k > edge.hi() + 320) continue;
+                if (k < edge.lo() - FrontLayer.FLAK || k > edge.hi() + FrontLayer.FLAK) continue;
                 int mid = Math.floorDiv(k, 32);
-                for (int i = mid - 10; i <= mid + 10; i++) {
+                int strips=(FrontLayer.FLAK+31)/32;
+                for (int i = mid - strips; i <= mid + strips; i++) {
                     for(int sign=-1;sign<=1;sign+=2){
                     FrontSite site = all.get(edge.key(i, sign, 0));
                     if (site == null || !site.active(edge, age) || seen.contains(site)) continue;
                     BlockPos p = site.top();
-                    if (Math.abs(p.getX() - x) > 320 || Math.abs(p.getZ() - z) > 320) continue;
+                    if (Math.abs(p.getX() - x) > FrontLayer.FLAK || Math.abs(p.getZ() - z) > FrontLayer.FLAK) continue;
                     seen.add(site);
                     nearby.add(site);
                     borders.add(edge);

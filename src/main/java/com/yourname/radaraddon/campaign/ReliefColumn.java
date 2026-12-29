@@ -38,7 +38,8 @@ final class ReliefColumn {
         return dest;
     }
     static void request(ServerLevel l,CampaignSavedData d,CampaignNode n){
-        boolean damaged=n.disabled || n.pacRepairAt>=0 || n.pacEmptyAt>=0;
+        // Relief can resupply empty launchers but cannot shorten a destroyed node's recovery.
+        boolean damaged=!n.disabled && n.pacRepairAt<0 && n.pacEmptyAt>=0;
         if(!damaged){n.relief=-1;return;}
         if(n.relief==-1){n.relief=d.clock+6000;d.setDirty();}
         if(n.relief<0 || d.clock<n.relief || !CampaignBudget.room())return;
@@ -93,9 +94,7 @@ final class ReliefColumn {
         if(n==null || n.occupied>=0 || n.relief!=-2){retire(c);return;}
         if(!reached(c,n.pos,400))return;
         long now=d.clock;
-        if(n.pacRepairAt>now)n.pacRepairAt=now+(n.pacRepairAt-now)/2;
-        if(n.recoverAt>now)n.recoverAt=now+(n.recoverAt-now)/2;
-        if(n.pacEmptyAt>=0)n.pacEmptyAt=Math.max(0,n.pacEmptyAt-Math.max(0,n.pacEmptyAt+CampaignPacCycle.RELOAD-now)/2);
+        if(!n.disabled && n.pacRepairAt<0 && n.pacEmptyAt>=0)n.pacEmptyAt=Math.max(0,n.pacEmptyAt-Math.max(0,n.pacEmptyAt+CampaignPacCycle.RELOAD-now)/2);
         n.relief=-3;retire(c);d.setDirty();
     }
 }

@@ -100,17 +100,17 @@ public final class CampaignFlightRuntime {
             AiFarKeep.pulse(l,id,u.pos.x,u.pos.y,u.pos.z);
         }
         if (u.kind != CampaignKind.FIGHTER || CampaignAiPilots.flies(id) || CampaignWreck.falling(u)) return;
-        if (brain!=null && (brain.isRemoved() || brain.getLevel()!=l || !l.hasChunkAt(brain.getBlockPos()))) {
+        if (brain!=null && (brain.isRemoved() || brain.getLevel()!=l || !CampaignChunks.loaded(l,brain.getBlockPos()))) {
             brain=null;
             nextReference=now;
         }
-        if (now >= nextReference || reference != null && !l.hasChunkAt(reference)) {
+        if (now >= nextReference || reference != null && !CampaignChunks.loaded(l,reference)) {
             reference = TaovAirFlightBridge.flightBlock(l, ship);
             if (reference==null) {
                 var box = VsPhysics.localBounds(ship);
                 if (box!=null) reference=BlockPos.containing(box.getCenter());
             }
-            if (reference != null && !l.hasChunkAt(reference)) reference=null;
+            if (reference != null && !CampaignChunks.loaded(l,reference)) reference=null;
             nextReference = now + (reference == null ? 5 : 40);
             if (reference!=null && brain==null) {
                 ExistingBlockEntities.forEach(l,reference,32,24,32,be -> {

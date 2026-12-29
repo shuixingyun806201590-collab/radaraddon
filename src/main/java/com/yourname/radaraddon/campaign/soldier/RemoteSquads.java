@@ -579,7 +579,7 @@ public final class RemoteSquads {
             if(air && op.equals("unload")){r.putDouble("dropX76",x);r.putDouble("dropZ76",z);}
             if(!air){r.putBoolean("aboard76",true);at(r,v.pos);}
         }
-        return air?"§aCH-53 已前往接人":"§a远距班组已乘车";
+        return air?"§a运输直升机已前往接人":"§a远距班组已乘车";
     }
     private void localPickup(ServerLevel l,RemoteVehicle v,CompoundTag first){
         Set<UUID> people=new LinkedHashSet<>();

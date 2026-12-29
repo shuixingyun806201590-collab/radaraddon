@@ -47,6 +47,11 @@ public final class CraftSessions {
                 && s.origin==pilot.serverLevel() && riding(pilot,s);
     }
 
+    public static boolean noseDown(ServerPlayer pilot,long id,Object hull){
+        if(!activeFlightSeat(pilot,id,hull))return false;
+        Vec3 nose=ACTIVE.get(pilot.getUUID()).plane.forward;
+        return nose!=null && com.yourname.radaraddon.vs2.VsPhysics.directionToWorld(hull,nose,false).y<-.1;
+    }
     public static void lostHull(ServerLevel level,long id,Object hull){
         if(!VsPhysics.isLiveLevel(level) || VsPhysics.loadedShipById(level,id)!=hull || !VsPhysics.isShipInDimension(level,hull))return;
         var u=com.yourname.radaraddon.campaign.CampaignRuntime.unit(level,id);

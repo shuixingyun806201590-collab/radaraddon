@@ -22,6 +22,13 @@ import com.yourname.radaraddon.vs2.VsPhysics;
 public final class EoStations {
     private static final Map<ServerLevel,Map<BlockPos,LaserTargetingPodBlockEntity>> WORLDS=new WeakHashMap<>();
     private EoStations(){}
+    public static boolean viewing(ServerPlayer p,long ship){
+        if(EoRackStations.viewing(p,ship))return true;
+        var devices=WORLDS.get(p.serverLevel());
+        if(devices!=null)for(var pod:devices.values())
+            if(!pod.isRemoved()&&p.getUUID().equals(pod.getUser())&&pod.eo().hasSession()&&pod.eoOwnShipId()==ship)return true;
+        return false;
+    }
     public static void touch(ServerLevel level,LaserTargetingPodBlockEntity pod){
         WORLDS.computeIfAbsent(level,l->new HashMap<>()).put(pod.getBlockPos(),pod);
     }

@@ -10,6 +10,8 @@ import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
+import com.yourname.radaraddon.init.ModSounds;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.entity.projectile.ItemSupplier;
 import net.minecraft.world.entity.projectile.AbstractArrow;
@@ -81,6 +83,8 @@ public class MortartansheEntity extends AbstractArrow implements ItemSupplier {
 		if (!isSiegeRound()) return false;
 		if (!isRemoved() && level() instanceof net.minecraft.server.level.ServerLevel sl) {
 			float power = (float) getPersistentData().getDouble(SIEGE_POWER);
+			sl.playSound(null,at.x,at.y,at.z,ModSounds.FRONT_IMPACT.get(),SoundSource.HOSTILE,.65f,1f);
+			sl.playSound(null,at.x,at.y,at.z,ModSounds.FRONT_DEBRIS.get(),SoundSource.HOSTILE,.6f,1f);
 			com.yourname.radaraddon.munitions.WeaponSpectacle.from(sl, at.x, at.y, at.z, this);
 			if (power > 0 && power <= 1)
 				sl.explode(this, at.x, at.y, at.z, power, Level.ExplosionInteraction.NONE);
@@ -114,6 +118,11 @@ public class MortartansheEntity extends AbstractArrow implements ItemSupplier {
 		if (tickCount >= 180 && isSiegeRound()) {
 			discard();
 			return;
+		}
+		if (isSiegeRound() && !level().isClientSide && getDeltaMovement().y < 0
+				&& !getPersistentData().getBoolean("front_warned")) {
+			getPersistentData().putBoolean("front_warned",true);
+			level().playSound(null,getX(),getY(),getZ(),ModSounds.FRONT_INCOMING.get(),SoundSource.HOSTILE,.55f,1f);
 		}
 		super.tick();
 		Mortar_tanshe_trailProcedure.execute(this.level(), this.getX(), this.getY(), this.getZ(), this);

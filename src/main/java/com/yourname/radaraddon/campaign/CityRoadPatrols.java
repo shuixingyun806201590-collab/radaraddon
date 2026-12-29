@@ -251,6 +251,8 @@ final class CityRoadPatrols {
     private static boolean deploy(ServerLevel l,CampaignSavedData d,CityRoadPatrol p,ServerPlayer player,String team,long now) {
         for (int i=0;i<2;i++) {
             if(p.tanks[i]!=null || p.model(i).isEmpty() || d.clock<p.due[i])continue;
+            d.encounters.ensureBound(l);
+            if(!d.encounters.admitArmor())return false;
             if(!d.heavy.free(l,d,p.town,p.model(i))){p.standby[i]=true;continue;}
             if(p.parked[i]==null) {
                 if(p.due[i]==0)continue;

@@ -45,7 +45,7 @@ public final class CampaignIntel {
     public static long playerShip(ServerPlayer p){return CampaignPlayerShip.of(p);}
     /**
      * 直升机可以猎杀的"人"（用户 10-20）：不在 VS 载具里（步行，或坐原版木船/矿车/马等普通载具）、贴近地面或水面、未豁免。
-     * 战斗机/轰炸机仍只打 VS 载具；直升机仍不打空中目标。
+     * 战斗机/轰炸机仍只打 VS 载具；低空反击另查航迹高度。
      */
     public static boolean person(ServerLevel l,CampaignSavedData d,ServerPlayer p){return p!=null&&!exempt(d,p)&&playerShip(p)==0&&!airborne(l,p);}
     /** 玩家是不是在飞：所乘载具船体底部离海面/地表超过 AIR_CLEARANCE 格算飞机，否则算水面/地面目标（船）；未乘载具按人离地高度。 */

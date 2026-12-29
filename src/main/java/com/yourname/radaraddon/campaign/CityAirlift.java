@@ -38,7 +38,7 @@ final class CityAirlift {
         lastLaunch=d.clock;
         String err=AirdropOps.launchCampaign(l,site,"campaign-city-"+town,point,size,l.random.nextDouble()*360);
         if(err!=null){
-            RadarAddonMod.LOGGER.warn("[Siege] IL-76 town {} launch refused: {}",town,err);
+            RadarAddonMod.LOGGER.warn("[Siege] airlift town {} launch refused: {}",town,err);
             return;
         }
         for(var flight:AirdropOps.sorties()){
@@ -47,7 +47,7 @@ final class CityAirlift {
                     size,sector,point.x,point.z,d.clock));
             if(flight.troops.size()!=size){end(l,town);return;}
             for(var t:AirdropOps.living(l,flight))t.cityDrop();
-            RadarAddonMod.LOGGER.info("[Siege] IL-76 town {} sortie {} seats {}",town,flight.id,size);
+            RadarAddonMod.LOGGER.info("[Siege] airlift town {} sortie {} seats {}",town,flight.id,size);
             return;
         }
     }
@@ -76,8 +76,8 @@ final class CityAirlift {
         if(f.pending.isEmpty() && f.sortie.phase==AirdropSortie.DONE)current=null;
     }
     static String status(int town){
-        if(current==null || current.order.town!=town)return "IL-76 待命";
-        return current.pending.isEmpty()?"IL-76 返航":"IL-76 空投中 · 待落地 "+current.pending.size();
+        if(current==null || current.order.town!=town)return "运输机待命";
+        return current.pending.isEmpty()?"运输机返航":"运输机空投中 · 待落地 "+current.pending.size();
     }
     static void end(ServerLevel l,int town){
         if(current==null || current.order.town!=town)return;

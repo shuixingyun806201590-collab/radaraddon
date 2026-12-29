@@ -9,6 +9,9 @@ final class AirRules {
         return taken?TAKEN:holes>=12?CLOSED:holes>=3?DAMAGED:READY;
     }
     static boolean ace(int available,int roll){return available>0 && roll<15;}
+    static boolean cap(boolean active,double agl,boolean protectedPlayer,boolean covered,int free){
+        return active&&Double.isFinite(agl)&&agl>=200&&!protectedPlayer&&!covered&&free>=2;
+    }
     static boolean dispatch(boolean failed,int count,long now,long next,boolean assigned){
         return failed && !assigned && count<MAX_PAIRS && now>=next;
     }

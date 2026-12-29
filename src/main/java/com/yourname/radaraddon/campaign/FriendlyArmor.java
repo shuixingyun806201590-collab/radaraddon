@@ -176,7 +176,7 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
         t.build=GroundTankSpawner.ally(l,where,team);
         if (t.build==null) { reason.accept("载具构建队列忙"); return false; }
         ORDERS.put(t.owner,t);
-        p.sendSystemMessage(Component.literal("IL-76 正在投放 N90M，落区 "+(int)where.x+", "+(int)where.z));
+        p.sendSystemMessage(Component.literal("运输机正在投放 N90M，落区 "+(int)where.x+", "+(int)where.z));
         return true;
     }
 

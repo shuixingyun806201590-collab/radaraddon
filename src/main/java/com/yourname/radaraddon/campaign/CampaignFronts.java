@@ -4,6 +4,7 @@ import com.yourname.radaraddon.campaign.front.*;
 import java.util.*;
 import net.minecraft.nbt.*;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.common.util.FakePlayer;
 
 /**
@@ -40,6 +41,40 @@ final class CampaignFronts {
         return result;
     }
     long clock(){return time;}
+    int physicalArmor(){return battle.physicalArmor();}
+    int physicalArmor(ServerLevel l){return battle.physicalArmor()+CampaignLift.frontBodies(l);}
+    int physicalInfantry(){return battle.physicalInfantry();}
+    /** Never generate a chunk to answer a director query. NaN means the height is unknown. */
+    Vec3 nearestFront(ServerLevel l,Vec3 pos,double radius){
+        var near=FrontBattle.nearest(pos,this,edges,radius);
+        if(near==null)return null;
+        int y=CampaignVillages.surface(l,near.x,near.z);
+        double elevation=y>l.getMinBuildHeight()?y:battle.elevation(near.area,near.x,near.z);
+        return new Vec3(near.x+.5,elevation,near.z+.5);
+    }
+    int nearestFrontZone(Vec3 pos,double radius){
+        var near=FrontBattle.nearest(pos,this,edges,radius);
+        return near==null?-1:CampaignCityData.zoneOf(near.area.edge().held());
+    }
+    Vec3 nearestTrench(ServerLevel l,Vec3 pos,double radius){
+        if(!CampaignIntel.inWorld(pos))return null;
+        Vec3 best=null;
+        double limit=radius*radius;
+        for(var e:edges){
+            var hit=FrontLayer.project(e,pos.x,pos.z,this,radius);
+            if(hit==null)continue;
+            int k=e.major(hit.x,hit.z),m=hit.area.line(k,e.home());
+            int x=e.x(k,m),z=e.z(k,m);
+            double dx=x+.5-pos.x,dz=z+.5-pos.z,dist=dx*dx+dz*dz;
+            if(dist>limit || !battle.hasPost(hit.area,e.home(),done,k))continue;
+            int y=CampaignVillages.surface(l,x,z);
+            double elevation=y>l.getMinBuildHeight()?y:battle.elevation(hit.area,x,z);
+            if(!Double.isFinite(elevation))continue;
+            best=new Vec3(x+.5,elevation,z+.5);
+            limit=dist;
+        }
+        return best;
+    }
     static void inactive(ServerLevel l){
         if(l.getGameTime()%20!=0)return;
         var sd=CampaignSiegeData.get(l);

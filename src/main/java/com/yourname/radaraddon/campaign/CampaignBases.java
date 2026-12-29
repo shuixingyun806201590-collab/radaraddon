@@ -89,7 +89,7 @@ public final class CampaignBases {
             // PAC-2 and PAC-3 share one slot per NODE, not one slot per launcher or target type.
             // Include opening lids as well as in-flight rounds, otherwise both launchers can queue on this tick.
             if(CampaignPacCycle.holdsFire(d,n,CampaignCombat.shots(l),null)){
-                n.fireWhy=d.clock<n.pacNextLaunch?"PAC发射冷却："+((n.pacNextLaunch-d.clock+19)/20)+"秒":"PAC单发限制：上一枚仍在制导或等待发射";
+                n.fireWhy=d.clock<n.pacNextLaunch?"防空弹发射冷却："+((n.pacNextLaunch-d.clock+19)/20)+"秒":"防空弹单发限制：上一枚仍在制导或等待发射";
                 continue;
             }
             if(launcher.ammo<=0||d.clock<launcher.restartAfter||!radar.radiating)continue;
@@ -221,7 +221,7 @@ public final class CampaignBases {
             if(target==0)reason="目标不在 VS 载具里（导弹只锁载具）";
             else if((seen=track(l,d,n,target))==null)reason="雷达没有你的航迹";
             else if(n.coastal()&&!NavalTargets.surface(l,target))reason="未确认水面舰船（岸舰导弹仅攻击水面目标）";
-            else if(!n.coastal()&&!CampaignIntel.airborne(l,p))reason="目标不在空中（PAC 只打飞机）";
+            else if(!n.coastal()&&!CampaignIntel.airborne(l,p))reason="目标不在空中（区域防空只打飞机）";
             else if(!inEnvelope(l,d,n,p,pp))reason="目标在射程外";
             else reason=null;
             // Keep the current lock while it stays valid (two players crossing distances used to reset it forever); otherwise the nearest.

@@ -204,7 +204,7 @@ final class MlrsCut {
             int left = (int) Math.max(0, Math.floor(limitSec - (t - .7)));
             ContestHud.text(g, font, ContestHud.decode(String.format(Locale.ROOT, "TIME LIMIT %d:%02d", left / 60, left % 60), t - .7, .3), cx - 188 + rx, y + 28 + ry, 6, ContestHud.W2, al, 0, 1.2);
         }
-        if (t > 1.0) ContestHud.text(g, font, ContestHud.decode("BM-30 SMERCH  ×" + count, t - 1.0, .3), cx + 104 + rx, y + 70 + ry, 6, ContestHud.W2, al, 0, 1.2);
+        if (t > 1.0) ContestHud.text(g, font, ContestHud.decode("ROCKET ARTY  ×" + count, t - 1.0, .3), cx + 104 + rx, y + 70 + ry, 6, ContestHud.W2, al, 0, 1.2);
         if (t > 2.4) ContestHud.text(g, font, ContestHud.decode("9M55K  300 MM ×12", t - 2.4, .3), cx + 104 + rx, y + 78 + ry, 6, ContestHud.W2, al, 0, 1.2);
         if (t > 4.6) ContestHud.text(g, font, ContestHud.decode(therm && u > 1.8 ? "TARGETS MARKED" : "DESTROY", t - 4.6, .3), cx + 104 + rx, y + 86 + ry, 6, ContestHud.AMB, al, 0, 1.2);
         ContestHud.cutTitle(g, font, c, t, cx, bw, y, bh, top, h, al, open * (1 - close), "SIDE MISSION · DESTROY THE ENEMY MLRS", "支线任务 · 摧毁敌方火箭炮", ContestHud.AMB);

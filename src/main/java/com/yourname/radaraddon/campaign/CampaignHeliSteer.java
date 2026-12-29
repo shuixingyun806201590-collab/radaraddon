@@ -41,21 +41,28 @@ public final class CampaignHeliSteer {
      * round onto the lead point), break past them at RUN_BREAK and come round again once RUN_RESET out.
      */
     static void strafe(ServerLevel l,Object ship,CampaignUnit u,Vec3 foe,Vec3 foeVel){
-        long sid=VS2ReflectionHelper.getShipId(ship),now=l.getGameTime();
+        long sid=VS2ReflectionHelper.getShipId(ship);
         double hd=Math.hypot(foe.x-u.pos.x,foe.z-u.pos.z);
         boolean passing=PASSING.contains(sid);
         if(!passing&&hd<RUN_BREAK){PASSING.add(sid);passing=true;}else if(passing&&hd>RUN_RESET){PASSING.remove(sid);passing=false;}
         Vec3 goal=passing?u.pos.add(nose(l,ship,sid).scale(300)):new Vec3(foe.x,foe.y+RUN_ALT,foe.z);
         fly(l,ship,u,goal,false);
         if(passing||hd>FIRE_RANGE){why(l,ship,u,sid,passing?"breaking away past the target":"closing in",hd);return;}
+        if(l.getGameTime()%FIRE_EVERY==0 && FrontHelicopters.visible(l,u,foe.add(0,1,0),0))
+            gun(l,ship,u,foe.add(0,1,0),foeVel,true);
+    }
+    /** Same native gun, cone and stock check on trench and aircraft passes. Velocity is blocks/tick. */
+    static void gun(ServerLevel l,Object ship,CampaignUnit u,Vec3 foe,Vec3 foeVel,boolean diagnostic){
+        long now=l.getGameTime(),sid=u.shipId;
         if(now%FIRE_EVERY!=0)return;
         // The bundled gunship blueprints carry empty gun_ammo boxes: the campaign keeps its gunships' guns fed (user 10-24, no gun run ever fired).
         if(now>=STOCKED.getOrDefault(sid,0L)){if(STOCKED.size()>256)STOCKED.clear();STOCKED.put(sid,now+STOCK_EVERY);
             int put=com.yourname.radaraddon.deadlystrike.DsMountedGuns.stock(l,ship,STOCK_MIN);
             if(put>0&&STOCK_LOGGED.add(sid))com.yourname.radaraddon.RadarAddonMod.LOGGER.info("Campaign gunship {} ship {}: gun magazines stocked (+{} rounds)",u.blueprint,sid,put);}
-        double d=foe.distanceTo(u.pos);Vec3 aim=foe.add(0,1,0).add(foeVel.scale(d/ROUND_SPEED)); // lead for a round at about ROUND_SPEED blocks/tick
+        double d=foe.distanceTo(u.pos);Vec3 aim=foe.add(foeVel.scale(d/ROUND_SPEED));
+        if(!diagnostic&&CampaignGepardGun.friendlyInLine(l,u.pos,aim,0))return;
         int fired=com.yourname.radaraddon.deadlystrike.DsMountedGuns.fire(l,ship,sid,aim,FIRE_CONE);
-        why(l,ship,u,sid,fired>0?"firing":"in range, guns not firing: "+com.yourname.radaraddon.deadlystrike.DsMountedGuns.lastMiss.replaceAll("[0-9.]+","#"),hd); // one state per kind of miss
+        if(diagnostic)why(l,ship,u,sid,fired>0?"firing":"in range, guns not firing: "+com.yourname.radaraddon.deadlystrike.DsMountedGuns.lastMiss.replaceAll("[0-9.]+","#"),d); // one state per kind of miss
     }
     static final int STOCK_MIN=16;static final long STOCK_EVERY=100;
     private static final java.util.Map<Long,Long> STOCKED=new java.util.HashMap<>();

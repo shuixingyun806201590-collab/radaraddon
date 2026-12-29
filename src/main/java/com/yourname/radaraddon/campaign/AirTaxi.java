@@ -76,7 +76,7 @@ public final class AirTaxi {
     }
     static String dispatch(ServerPlayer player,AirSupportSortie s,String op,double x,double z,Set<String> groups,boolean append){
         if(s==null || !player.getUUID().equals(s.owner) || !s.dim.equals(player.serverLevel().dimension()))
-            return "§e请先召唤 CH-53";
+            return "§e请先召唤运输直升机";
         var service=RegionOrders.get(player.serverLevel());
         String key="R"+s.id;
         if(service.outside.hasCargo(key,s.owner)){
@@ -97,7 +97,7 @@ public final class AirTaxi {
         if(!player.isAlive() || player.isSpectator())return "§e当前无法指挥";
         ServerLevel l=player.serverLevel();
         if(s==null || !player.getUUID().equals(s.owner) || !"ch53-lift".equals(s.blueprint) ||
-           !s.dim.equals(l.dimension()))return "§e请先召唤 CH-53";
+           !s.dim.equals(l.dimension()))return "§e请先召唤运输直升机";
         HeliPilot pilot=HeliDriver.pilot(s.shipId);
         if(pilot==null || !pilot.transport() || s.state!=AirSupportSortie.LOITER)return "§e运输机暂不可用";
         AirTaxi t=pilot.taxi;
@@ -143,11 +143,11 @@ public final class AirTaxi {
         if(append && !t.finished && !t.hover && t.goal!=null){
             if(t.orders.size()>=12)return "§e队列已满";
             t.orders.addLast(order);
-            return "§a已追加 CH-53 指令";
+            return "§a已追加运输直升机指令";
         }
         if(!append)t.orders.clear();
         t.start(l,order,now);
-        return board?"§aCH-53 正在接人":delivery?"§aCH-53 已接收降落指令":"§aCH-53 前往指定位置悬停";
+        return board?"§a运输直升机正在接人":delivery?"§a运输直升机已接收降落指令":"§a运输直升机前往指定位置悬停";
     }
     /** Remote passengers that materialized before pickup already have a server-validated order.
      * Use the exact surviving UUIDs, even before FriendGroup has refreshed its roster. */
@@ -290,11 +290,11 @@ public final class AirTaxi {
     private void onGround(ServerLevel l,Object body,boolean inside,boolean occupied,ServerPlayer owner,long now){
         if(!notified){
             notified=true;
-            if(!departed)message(l,collecting?"CH-53 正在接人":"CH-53 已落稳，从侧门走入机舱即可");
+            if(!departed)message(l,collecting?"运输直升机正在接人":"运输直升机已落稳，从侧门走入机舱即可");
             if(departed){
                 unloading=true;released=now;
                 if(!cabin.ropeStop && !announced){
-                    message(l,"CH-53 已落稳，可自由下机");announced=true;
+                    message(l,"运输直升机已落稳，可自由下机");announced=true;
                 }
             }
         }
@@ -348,7 +348,7 @@ public final class AirTaxi {
         }
         if(collecting && singleLift){
             int split=FriendGroup.splitPassengers(l,sortie.owner,riders.keySet());
-            if(!remaining.isEmpty())message(l,"CH-53 留下 "+remaining.size()+" 人"+(split>0?" · 已另编小队":""));
+            if(!remaining.isEmpty())message(l,"运输直升机留下 "+remaining.size()+" 人"+(split>0?" · 已另编小队":""));
             remaining.clear();singleLift=false;
             RegionOrders.get(l).urgent=true;
         }
@@ -356,7 +356,7 @@ public final class AirTaxi {
         if(drop!=null){destination(drop.x,drop.z,now);return;}
         if(next(l,now))return;
         hover=true;pad=pad.add(new TacV(0,18,0));id++;
-        message(l,"CH-53 起飞悬停 · 按 U 指定卸载点");
+        message(l,"运输直升机起飞悬停 · 按 U 指定卸载点");
     }
     private boolean exiting(){
         return riders.values().stream().anyMatch(s->s.onLine() || s.descending());
@@ -380,7 +380,7 @@ public final class AirTaxi {
             return false;
         }
         ropeReady=true;
-        if(!announced){message(l,"CH-53 绳降通道就绪，可自行下机");announced=true;}
+        if(!announced){message(l,"运输直升机绳降通道就绪，可自行下机");announced=true;}
         for(DeckSeat seat:riders.values()){
             if(seat.onLine() || seat.descending() || !(seat.getFirstPassenger() instanceof LivingEntity s))continue;
             int lane=seat.lane(cabin.origin);
@@ -398,7 +398,7 @@ public final class AirTaxi {
     private void failedStop(ServerLevel l,Object body,long now){
         if(cabin.ropeStop){
             ropeFailed=true;
-            message(l,"CH-53 绳降不通，改找可降落的空地");
+            message(l,"运输直升机绳降不通，改找可降落的空地");
         }
         retry(l,body,now);
     }

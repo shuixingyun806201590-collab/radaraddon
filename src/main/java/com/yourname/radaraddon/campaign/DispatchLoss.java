@@ -29,7 +29,7 @@ public final class DispatchLoss {
             case "n54" -> "N54 坦克";
             case "n90m" -> "N90M 坦克";
             case "z90m" -> "Z90M 装甲车";
-            case "t72", "t-72" -> "T-72 坦克";
+            case "t72", "t-72" -> "旧式装甲车";
             case "ifv", "ifvw", "ifv8" -> "步兵战车";
             default -> "";
         };

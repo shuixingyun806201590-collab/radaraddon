@@ -58,7 +58,7 @@ final class LiftFlight {
         gone=true;unload(l);
         if(cargoLost) {
             if(friendly()) FieldDispatchData.hit(l,"starved");
-            else FieldDispatchData.urgent(l,"special","敌方伊尔-76 在空投前被截击，前线增援未能送达");
+            else FieldDispatchData.urgent(l,"special","敌方运输机在空投前被截击，前线增援未能送达");
         }
     }
     void unload(ServerLevel l){
@@ -100,7 +100,11 @@ final class LiftFlight {
         if(plane!=null && range>2600 && !combat && (!loaded || CampaignLift.observer(l,zone)==null))unload(l);
         boolean attempted=false;
         Vec3 last=position;
-        if(plane==null && !failedStage && nearest!=null && (range<1750 || combat)){
+        if(plane==null && !failedStage && nearest!=null && (range<1750 || combat)
+                && cargo.stream().anyMatch(c->c.state==ABOARD && (c.unit!=null || c.people>0
+                || CampaignSiegeData.get(l).fronts.battle.admitsCargo(c.key)))
+                && CampaignShell.physics(d)<d.config.get("live_limit")){
+            if(CampaignBudget.catchingUp() || d.clock<d.spawnPace.coolUntil())return false;
             if(!canStage || d.clock<nextAttempt){velocity=Vec3.ZERO;return false;}
             stage(l,nearest,d.clock);attempted=true;
             if(plane==null && !failedStage){velocity=Vec3.ZERO;return true;}
@@ -134,6 +138,7 @@ final class LiftFlight {
             if(c.people==0){
                 c.home=friendly();
                 var watcher=CampaignLift.observer(l,c.pad);
+                if(watcher!=null && !CampaignLift.fieldable(l,d,c))watcher=null;
                 if(watcher!=null && flat(ramp,c.pad)<600 && d.clock%10==0){
                     d.hullSupply.demand(d.clock);
                     AmmoChunkLeases.request(l,key,new net.minecraft.world.level.ChunkPos(net.minecraft.core.BlockPos.containing(c.pad)),

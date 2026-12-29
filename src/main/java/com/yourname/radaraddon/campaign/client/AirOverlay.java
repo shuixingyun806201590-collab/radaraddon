@@ -9,7 +9,7 @@ final class AirOverlay {
     static int hud(GuiGraphics g,int width){
         String town=CampaignClient.state.getString("airAlarm");
         if(town.isEmpty())return 6;
-        String text="空袭警报   /   "+town+"   ·   IL-28 × "+CampaignClient.state.getInt("airCount");
+        String text="空袭警报   /   "+town+"   ·   轰炸机 × "+CampaignClient.state.getInt("airCount");
         var font=Minecraft.getInstance().font;
         int x=width/2,r=font.width(text)/2+12;
         g.fill(x-r,5,x+r,23,0xe72e1419);g.fill(x-r,5,x-r+3,23,0xffff624c);
@@ -36,7 +36,7 @@ final class AirOverlay {
                 }
             }
             if(i!=0)continue;
-            String label="IL-28 × "+planes.size()+"  ›  "+t.getString("town");
+            String label="轰炸机 × "+planes.size()+"  ›  "+t.getString("town");
             g.fill(x-4,y+10,x+font.width(label)+4,y+24,0xdc251217);
             g.drawString(font,label,x,y+13,0xffffc7a9,false);
         }

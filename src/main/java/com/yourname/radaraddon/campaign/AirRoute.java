@@ -101,7 +101,7 @@ final class AirRoute {
     private static void recall(ServerLevel l,CampaignSavedData d,CampaignUnit u,String reason){
         LOG.info("[airport] return ship={} flight={} reason={} fuel={} hp={}",u.shipId,u.air.flight,reason,(int)u.fuel,(int)u.hp);
         if(taxi(u)){retire(l,d,u);return;}
-        u.air.searchUntil=0;
+        u.air.searchUntil=0;u.air.holding=false;
         u.task="RETURN";u.hostile=null;u.air.assigned=null;u.air.endAt=d.clock+10*AirRules.MINUTE;
         d.setDirty();
     }
@@ -124,21 +124,49 @@ final class AirRoute {
         return AirRules.speed(u.air.fighter(),u.hostile!=null,pace);
     }
     private static boolean valid(ServerLevel l,CampaignSavedData d,CampaignUnit u,ServerPlayer p){
-        if(p==null||p.serverLevel()!=l||d.air.protectedPlayer(d,p))return false;
+        if(!d.air.fighterPermitted(l,d,u,p))return false;
         long ship=CampaignIntel.playerShip(p);
         return ship>0&&ship!=u.shipId&&!allied(u,d.byShip(ship))
-                &&AirCommand.inside(d,u.air.zone,CampaignIntel.playerPos(p))&&CampaignIntel.airborne(l,p);
+                &&!CampaignGepardGun.campaignSide(l,ship)&&CampaignIntel.airborne(l,p);
+    }
+    // A sortie keeps one player assignment across both aircraft. Re-check en route, even before acquisition.
+    static boolean divert(ServerLevel l,CampaignSavedData d,CampaignUnit u){
+        var m=u.air;
+        if(!m.defense&&!d.air.cycle.active()){recall(l,d,u,"stand-down");return true;}
+        if(!m.intercept()||m.assigned==null)return false;
+        var p=l.getServer().getPlayerList().getPlayer(m.assigned);
+        if(p==null||p.serverLevel()!=l||d.air.protectedPlayer(d,p)||!AirCommand.airspace(d,m.zone,p)
+                ||CampaignIntel.playerShip(p)<=0||!CampaignIntel.airborne(l,p)
+                ||m.defense&&!AirCommand.localDefense(d.air.bases.get(m.base),CampaignIntel.playerPos(p))){
+            recall(l,d,u,"withdrawal");return true;
+        }
+        var sector=d.air.space(l,d,p);
+        if(sector.safe()){recall(l,d,u,"safe-zone");return true;}
+        if(sector.covered()){
+            if(m.defense){
+                recall(l,d,u,"covered");return true;
+            }
+            m.holding=true;m.area=sector.orbit(d,u);m.searchUntil=0;
+            u.hostile=null;u.trackSeen=-1000;u.task="INVESTIGATE";d.setDirty();
+            return true;
+        }
+        if(m.holding||u.hostile==null&&d.encounters.cap(m.assigned)&&d.clock>=m.nextRedirect){
+            m.holding=false;m.area=AirCommand.coarse(CampaignIntel.playerPos(p));
+            m.nextRedirect=d.clock+200;d.setDirty();
+        }
+        return false;
     }
     // Only re-evaluate on loss. Ordinary radar scans remain staggered once per second.
     static void boundary(ServerLevel l,CampaignSavedData d,CampaignUnit u){
         var p=l.getServer().getPlayerList().getPlayer(u.hostile);
-        if(p==null||!p.isAlive()||p.serverLevel()!=l||!AirCommand.inside(d,u.air.zone,u.pos)
-                ||!AirCommand.inside(d,u.air.zone,CampaignIntel.playerPos(p)))scan(l,d,u);
+        if(p==null||!p.isAlive()||p.serverLevel()!=l||!AirCommand.airspace(d,u.air.zone,p)
+                ||d.clock%20==0&&!d.air.fighterPermitted(l,d,u,p))scan(l,d,u);
     }
     static void scan(ServerLevel l,CampaignSavedData d,CampaignUnit u){
         AirMission m=u.air;
         if(m.taxi()||!m.fighter()||u.task.equals("RETURN"))return;
-        if(!AirCommand.inside(d,m.zone,u.pos)){
+        if(divert(l,d,u))return;
+        if(!m.intercept()&&!AirCommand.inside(d,m.zone,u.pos)){
             if(u.hostile!=null||m.approached)recall(l,d,u,"zone-exit");
             return;
         }
@@ -177,6 +205,12 @@ final class AirRoute {
     }
     static void second(ServerLevel l,CampaignSavedData d,CampaignUnit u){
         var m=u.air;
+        if(m.fighter()&&!"RETURN".equals(u.task)&&!"EGRESS".equals(u.task)){
+            if(!m.taxi()&&(u.fuel<=60||u.hp<u.kind.hp*.25||d.clock-m.airborneAt>=20*AirRules.MINUTE)){
+                recall(l,d,u,"fuel-damage-or-duration");return;
+            }
+            if(divert(l,d,u)&&(!m.taxi()||!u.alive()))return;
+        }
         if(m.taxi()){
             if(d.clock-m.departure>3*AirRules.MINUTE && CampaignRuntime.near(l,u.pos)>1800)retire(l,d,u);
             return;

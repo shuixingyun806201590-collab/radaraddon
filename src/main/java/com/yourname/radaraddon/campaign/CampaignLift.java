@@ -26,10 +26,31 @@ public final class CampaignLift extends SavedData {
     private final Map<UUID,Long> locks=new HashMap<>(),since=new HashMap<>();
     private long clock=-1;
     private transient boolean held;
-    private static CampaignLift get(ServerLevel l){
+    static CampaignLift get(ServerLevel l){
         return l.getDataStorage().computeIfAbsent(CampaignLift::load,CampaignLift::new,"radaraddon_campaign_airlift");
     }
-    private static String key(long section,int slot){return "F"+section+"/"+slot;}
+    static String key(long section,int slot){return "F"+section+"/"+slot;}
+    static int frontBodies(ServerLevel l){return get(l).frontBodies();}
+    int frontBodies(){
+        int count=0;
+        for(var cargo:booked.values())if(cargo.armor!=null && cargo.armor.front)count++;
+        return count;
+    }
+    int carriedBodies(){
+        int count=0;
+        for(var cargo:booked.values())if(cargo.armor!=null && !cargo.armor.front)count++;
+        return count;
+    }
+    int carriers(){
+        int count=0;
+        for(var flight:flights.values())if(flight.plane!=null)count++;
+        return count;
+    }
+    static boolean fieldable(ServerLevel l,CampaignSavedData d,LiftCargo cargo){
+        if(cargo.people>0)return true;
+        if(cargo.unit==null && !CampaignSiegeData.get(l).fronts.battle.admitsCargo(cargo.key))return false;
+        return d.encounters.admitArmor();
+    }
     public static long failedAt(ServerLevel l,long section,int slot){
         var c=get(l).booked.get(key(section,slot));
         return c!=null && c.state==LOST?c.landing:-1;
@@ -210,7 +231,7 @@ public final class CampaignLift extends SavedData {
         net.minecraft.server.level.ServerPlayer best=null;
         double limit=640;
         for(var p:l.players()){
-            if(!p.isAlive() || p instanceof net.minecraftforge.common.util.FakePlayer)continue;
+            if(!p.isAlive() || p.isSpectator() || p instanceof net.minecraftforge.common.util.FakePlayer)continue;
             Vec3 pos=CampaignIntel.playerPos(p);
             double distance=Math.hypot(pos.x-pad.x,pos.z-pad.z);
             if(distance<limit){limit=distance;best=p;}
@@ -219,6 +240,8 @@ public final class CampaignLift extends SavedData {
     }
     static boolean materialize(ServerLevel l,CampaignSavedData d,LiftCargo c,net.minecraft.server.level.ServerPlayer viewer,
                                Vec3 ramp,double yaw){
+        // Check both first release and a late observer joining a previously virtual parachute.
+        if(!fieldable(l,d,c) || CampaignBudget.catchingUp() || d.clock<d.spawnPace.coolUntil())return false;
         var u=c.unit==null?null:d.units.get(c.unit);
         if(c.unit!=null && (u==null || !u.alive() || !u.awaitingLift))return false;
         if(u!=null && !armorModel(CampaignGroundTanks.hullModel(u))){u.blueprint=CityDefense.N90;d.setDirty();}

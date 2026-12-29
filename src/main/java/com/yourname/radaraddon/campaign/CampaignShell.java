@@ -85,11 +85,19 @@ public final class CampaignShell {
         return n;
     }
 
-    /** Units that cost physics: real, not virtual, not a shell. */
-    static int physics(CampaignSavedData d) {
-        int n = 0;
-        for (CampaignUnit u : d.units.values()) if (u.alive() && u.kind.mobile() && !u.representation.equals("VIRTUAL") && !u.shell) n++;
+    /** Include in-flight assembly and falling hulls until their physics ownership ends. */
+    static int mobile(CampaignSavedData d, CampaignKind kind) {
+        int n=0;
+        for (CampaignUnit u:d.units.values()) if (u.kind.mobile() && (kind==null || u.kind==kind)
+                && !u.shell && !u.representation.equals("VIRTUAL") && (u.alive() || u.shipId>0)) n++;
         return n;
+    }
+    static int physics(CampaignSavedData d) {
+        return mobile(d,null)+d.encounters.auxiliary()+d.encounters.otherArmor()+d.encounters.frontArmor();
+    }
+    static boolean hasSlot(CampaignSavedData d,CampaignKind k){
+        return physics(d)<d.config.get("live_limit")
+                && (!CampaignRuntime.capped(k)||mobile(d,k)<CampaignRuntime.cap(d,k));
     }
 
     static boolean room(CampaignSavedData d) { return on(d) && shells(d) < (int) d.config.get("shell_limit"); }
@@ -136,8 +144,8 @@ public final class CampaignShell {
         if (ship == null) { KinematicShipVelocity.remove(u.shipId); return; } // schedule() reconciles a vanished hull
         if (VsPhysics.knownElsewhere(l, ship)) return; // DIM-1: a hull in another dimension is not flown; schedule() lets it go (CampaignBodies.exiles)
         double near = d.config.get("shell_near");
-        boolean slot = CampaignShell.physics(d) < d.config.get("live_limit");
-        if (!AirRoute.runwayMotion(u) && (!on(d) || CampaignRuntime.near(l, u.pos) <= near && slot)) { release(l, d, u, ship); return; }
+        boolean slot = hasSlot(d,u.kind);
+        if (slot && !AirRoute.runwayMotion(u) && (!on(d) || CampaignRuntime.near(l, u.pos) <= near)) { release(l, d, u, ship); return; }
         if (!VsPhysics.isStaticHeld(u.shipId)) VsPhysics.setStatic(ship, true); // after a restart the hold set is empty
         long id = u.shipId;
         CampaignRuntime.move(l, d, u);

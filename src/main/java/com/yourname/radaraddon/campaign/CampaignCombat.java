@@ -459,7 +459,11 @@ public final class CampaignCombat {
         CampaignSavedData d=CampaignSavedData.get(l);
         if(!u.kind.mobile()&&!CampaignFront.sideVehicle(u)){CampaignNode home=d.nodes.get(u.node);if(home!=null&&d.clock<home.invulnUntil)return;} // repaired after a lost stronghold: 10 minutes untouchable (not the side-mission vehicles hung on it)
         double dealt=Math.min(u.hp,amount);u.hp-=dealt;u.lastHit=d.clock;
-        if(owner!=null){u.damage.merge(owner,dealt,Double::sum);ServerPlayer p=l.getServer().getPlayerList().getPlayer(owner);if(p!=null)CampaignRuntime.engage(l,d,u,p,false);}
+        if(owner!=null){
+            u.damage.merge(owner,dealt,Double::sum);
+            if(u.kind==CampaignKind.HELI)FrontHelicopters.attacked(u,d.clock,owner);
+            ServerPlayer p=l.getServer().getPlayerList().getPlayer(owner);if(p!=null)CampaignRuntime.engage(l,d,u,p,false);
+        }
         if(u.hp<=0){CampaignRewards.destroyed(l,d,u);CampaignPacCycle.tick(d,d.nodes.get(u.node));
             var home=d.nodes.get(u.node);
             if(home!=null&&u.kind==CampaignKind.RADAR&&"RADAR".equals(home.type)){

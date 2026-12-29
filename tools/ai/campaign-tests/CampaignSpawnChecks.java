@@ -83,9 +83,14 @@ public final class CampaignSpawnChecks {
         carried.inTransit=UUID.randomUUID();
         CampaignReinforcements.engage(carried,10000,4,c);
         check(carried.reinforcementBudget==1&&!CampaignReinforcements.ready(carried,11000,c),"new battle preserves transit");
-        n.dispatched=2;
-        n.reinforcementBudget=3;
-        check(!CampaignReinforcements.ready(n,99999,c),"two-wave cap");
+        n.dispatched=2;n.inTransit=UUID.randomUUID();
+        check(c.set("reinforcement_budget",4),"raise budget");
+        n.reinforcementBudget=c.reinforcementBudget(new java.util.Random(1));
+        check(!CampaignReinforcements.ready(n,99999,c),"transit still blocks third wave");
+        CampaignReinforcements.arrived(n,100000,c);
+        check(n.reinforcementBudget==4&&CampaignReinforcements.ready(n,120000,c),"third wave permitted");
+        n.dispatched=4;
+        check(!CampaignReinforcements.ready(n,120000,c),"configured budget exhausted");
     }
 
     private static void pacing(){

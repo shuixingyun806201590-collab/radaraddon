@@ -187,7 +187,7 @@ public final class CampaignGroundTanks {
 		turretFailsInRow = 0;
 		pauseUntil = d.clock + pause;
 		pauseWhy = why;
-		RadarAddonMod.LOGGER.warn("[GV-8] {} T-72 turrets in a row did not assemble (last: T-72 {} {}): ground AI paused {} s, node tanks stood down",
+		RadarAddonMod.LOGGER.warn("[GV-8] {} armor turrets in a row did not assemble (last: armor {} {}): ground AI paused {} s, node tanks stood down",
 				RULES.turretTripFails, rt.contact, why, pause / 20);
 	}
 
@@ -459,7 +459,7 @@ public final class CampaignGroundTanks {
 			if (GroundCampLedger.removeStaticBlock(true, t72, t72 && s.getValue(CampaignVehicleBlock.WRECK))) l.setBlock(p, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL);
 			it.remove();
 			d.setDirty();
-			RadarAddonMod.LOGGER.info("[GV-5] T-72 {} migrated from its static block at {} to a ground AI tank", u.contact, p.toShortString());
+			RadarAddonMod.LOGGER.info("[GV-5] armor {} migrated from its static block at {} to a ground AI tank", u.contact, p.toShortString());
 		}
 	}
 
@@ -478,7 +478,7 @@ public final class CampaignGroundTanks {
 		if (id == 0) return;
 		Object ship = VsPhysics.shipById(l, id);
 		if (ship != null && !VsPhysics.knownElsewhere(l, ship)) {
-			RadarAddonMod.LOGGER.warn("[GV-5] T-72 {}: deleting hull {} of a build cut off by a restart", u.contact, id);
+			RadarAddonMod.LOGGER.warn("[GV-5] armor {}: deleting hull {} of a build cut off by a restart", u.contact, id);
 			deleteUnitHull(l, u, id, 0L);
 		}
 	}
@@ -559,7 +559,7 @@ public final class CampaignGroundTanks {
 				d.setDirty();
 			}
 			if (!GroundTankSpawner.done(b)) {
-				if (d.clock - rt.buildAt > 400) RadarAddonMod.LOGGER.warn("[GV-5] T-72 {} build still running after 20 s", rt.contact);
+				if (d.clock - rt.buildAt > 400) RadarAddonMod.LOGGER.warn("[GV-5] armor {} build still running after 20 s", rt.contact);
 				continue;
 			}
 			rt.build = null;
@@ -581,12 +581,12 @@ public final class CampaignGroundTanks {
 					p.fails++;
 					p.retryAt = d.clock + GroundCampLedger.retryDelay(RULES, p.fails);
 					rt.why = "建造失败：" + (GroundTankSpawner.turretFailed(b) ? "炮塔没装上 " + GroundTankSpawner.turretWhy(b) + "（" + GroundTurretWhy.text(GroundTankSpawner.turretWhy(b)) + "）" : GroundTankSpawner.result(b));
-					RadarAddonMod.LOGGER.warn("[GV-5] T-72 {} build failed: {}", rt.contact, GroundTankSpawner.result(b));
+					RadarAddonMod.LOGGER.warn("[GV-5] armor {} build failed: {}", rt.contact, GroundTankSpawner.result(b));
 				} else if (p != null && p.real && u != null && u.alive()) {
 					// deleted as unwanted while its platoon would start it again at once: never a tight build-delete loop, whatever the reason
 					p.fails++;
 					p.retryAt = d.clock + GroundCampLedger.retryDelay(RULES, p.fails);
-					RadarAddonMod.LOGGER.warn("[GV-5] T-72 {} built but not wanted (ground_ai {}, town defender {}): hull {} deleted, next try in {} s",
+					RadarAddonMod.LOGGER.warn("[GV-5] armor {} built but not wanted (ground_ai {}, town defender {}): hull {} deleted, next try in {} s",
 							rt.contact, d.config.get("ground_ai"), CampaignSiegeTanks.siege(u), sid, (p.retryAt - d.clock) / 20);
 				}
 				continue;
@@ -620,6 +620,7 @@ public final class CampaignGroundTanks {
 				CampaignUnit u = d.units.get(rt.unit);
 				if (u == null || !GroundCampLedger.mayBuild(u.alive(), u.live(), u.shipId, rt.build != null, pendingMigration(d, u))) continue;
                 if(p.holdUntil<=d.clock&&CampaignConvoys.distance(l,u.pos)>(CityDefense.N1000.equals(u.blueprint)?560:220))continue;
+                if(!d.encounters.admitArmor())return;
                 // At most one expensive street search per tick, including
                 // misses. A cold road index must not stall other platoons.
                 if (CampaignSiegeTanks.siege(u)) {
@@ -931,7 +932,7 @@ public final class CampaignGroundTanks {
 		StringBuilder sb = new StringBuilder();
 		for (int k = 1; k < count.length; k++) if (count[k] > 0) sb.append(sb.length() == 0 ? "" : ", ").append(SiegeSpotCheck.WHY[k]).append(' ').append(count[k]);
 		rt.why = "守城坦克：" + tried + " 处起点 " + SiegeSpotSearch.REACH + " m 内没有能放车体的开阔街面（平整方格 " + squares + "，" + sb + "），等待重试";
-		RadarAddonMod.LOGGER.info("[Siege] S5 T-72 {}: no open street cell in town {} round {} of its {} origins (from {}; level squares {}{}{}) - waits", u.contact,
+		RadarAddonMod.LOGGER.info("[Siege] S5 armor {}: no open street cell in town {} round {} of its {} origins (from {}; level squares {}{}{}) - waits", u.contact,
 				town.zone, tried, origins, start, squares, sb.length() == 0 ? "" : ", refused: ", sb);
 		return null;
 	}
@@ -1045,7 +1046,7 @@ public final class CampaignGroundTanks {
 		if (verdict != GroundCampLedger.ATTACH) {
 			if (rt.attachSince < 0) rt.attachSince = d.clock;
 			if (verdict == GroundCampLedger.TO_VIRTUAL) {
-				RadarAddonMod.LOGGER.warn("[GV-5] T-72 {}: hull {} {} after the reload; back to virtual", u.contact, u.shipId, ship == null ? "missing" : "in another dimension");
+				RadarAddonMod.LOGGER.warn("[GV-5] armor {}: hull {} {} after the reload; back to virtual", u.contact, u.shipId, ship == null ? "missing" : "in another dimension");
 				if (elsewhere) lost(l, d, u, rt, "hull in another dimension");
 				else toVirtual(l, d, u, rt);
 			}
@@ -1248,13 +1249,13 @@ public final class CampaignGroundTanks {
 			if (broken && !HOLD_TASK.equals(u.task)) {
 				u.task = HOLD_TASK;
 				d.setDirty();
-				RadarAddonMod.LOGGER.info("[GV-5] T-72 {} lost a track: fights where it stands", u.contact);
+				RadarAddonMod.LOGGER.info("[GV-5] armor {} lost a track: fights where it stands", u.contact);
 			} else if (!broken && HOLD_TASK.equals(u.task) && rt.tac.crew.repairedAt >= 0 && gameTime - rt.tac.crew.repairedAt < 400) {
 				// GV-11: the crew fixed the track (GroundTacCrew.repaired) and the rows drive again: back in the fight. Only on the crew's
 				// repair — after a reload TrackRowWatch is empty until the rows step, so a saved hold must not lift by itself.
 				u.task = "PATROL";
 				d.setDirty();
-				RadarAddonMod.LOGGER.info("[GV-11] T-72 {} track repaired by the crew: mobile again", u.contact);
+				RadarAddonMod.LOGGER.info("[GV-11] armor {} track repaired by the crew: mobile again", u.contact);
 			}
 			int disabled=CampaignFarShells.flags(l,u);
             rt.immobile = (CityDefense.N1000.equals(u.blueprint) && CampaignSiegeTanks.siege(u)) || broken || (disabled&2)!=0 || HOLD_TASK.equals(u.task);
@@ -1451,7 +1452,7 @@ public final class CampaignGroundTanks {
 
 	/** The hull vanished under a real unit (deleted by an admin, other dimension): the unit goes virtual, nothing is deleted. */
 	private static void lost(ServerLevel l, CampaignSavedData d, CampaignUnit u, CampaignGroundTank rt, String why) {
-		RadarAddonMod.LOGGER.warn("[GV-5] T-72 {} lost ship {} ({}); back to virtual", u.contact, rt.shipId, why);
+		RadarAddonMod.LOGGER.warn("[GV-5] armor {} lost ship {} ({}); back to virtual", u.contact, rt.shipId, why);
 		CampaignGuardAps.capture(l, d, u, rt.shipId);
 		release(l, rt);
 		u.shipId = 0;
@@ -1525,7 +1526,7 @@ public final class CampaignGroundTanks {
 		if (!keepHull && sid != 0 && !taovs) {
 			Object ship = VsPhysics.shipById(l, sid);
 			if (ship != null && !VsPhysics.knownElsewhere(l, ship) && !com.yourname.radaraddon.blueprint.BlueprintIO.hasPlayerOnShip(l, ship)) {
-				RadarAddonMod.LOGGER.info("[GV-5] T-72 {} {}: hull {} deleted", rt.contact, u == null ? "gone from the campaign" : "retired", sid);
+				RadarAddonMod.LOGGER.info("[GV-5] armor {} {}: hull {} deleted", rt.contact, u == null ? "gone from the campaign" : "retired", sid);
 				deleteUnitHull(l, u, sid, u != null ? u.gvTel : 0L);
 				if (u != null) {
 					u.shipId = 0;
@@ -1682,7 +1683,7 @@ public final class CampaignGroundTanks {
 		}
 		ORDER.clear();
 		ORDER.addAll(PLATOONS.values());
-		RadarAddonMod.LOGGER.info("[GV-5] ground_ai off: node T-72s stood down{}", keepSiege ? " (town defenders stay)" : "");
+		RadarAddonMod.LOGGER.info("[GV-5] ground_ai off: node armors stood down{}", keepSiege ? " (town defenders stay)" : "");
 	}
 
 	/**
@@ -1804,7 +1805,7 @@ public final class CampaignGroundTanks {
 
 	public static String tankStatus(CampaignGroundTank rt) {
 		String tac = rt.tac == null ? "无战术单位" : rt.tac.status();
-		return String.format(Locale.ROOT, "T-72 #%d 排 %d/%d 位 %d %s%s %.3f ms/拍（最差 %.2f）%s", rt.contact, rt.platoon / 16, rt.platoon % 16, rt.rank,
+		return String.format(Locale.ROOT, "装甲车 #%d 排 %d/%d 位 %d %s%s %.3f ms/拍（最差 %.2f）%s", rt.contact, rt.platoon / 16, rt.platoon % 16, rt.rank,
 				rt.immobile ? "【断履带死战】" : "", tac, rt.msPerTick(), rt.worst / 1.0e6, rt.why.isEmpty() ? "" : " · " + rt.why);
 	}
 

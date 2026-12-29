@@ -8,13 +8,13 @@ public final class CampaignSiege {
     private CampaignSiege(){}
     public static final int WAVES=5;
     /**
-     * 机种：0 FOX2、1 FOX3、2 机炮直升机、3 AGM 直升机（空中栏位）；4 炸弹、5 AGM、6 反辐射、7 精确制导（轰炸机栏位）；
-     * CZ-1（用户 10-25 "把这些都接进战区争夺"）追加：8 对地攻击机 jh17、9 S-25O 攻击机、10 火箭直升机、11 防空直升机（空中栏位）；
+     * 机种：0 FOX2、1 FOX3、2 机炮直升机、3 对地导弹直升机（空中栏位）；4 炸弹、5 AGM、6 反辐射、7 精确制导（轰炸机栏位）；
+     * CZ-1（用户 10-25 "把这些都接进战区争夺"）追加：8 对地攻击机 jh17、9 重型火箭攻击机、10 火箭直升机、11 防空直升机（空中栏位）；
      * 12 低空高阻弹、13 JDAM 抛投（轰炸机栏位，jh17 / noxes 按单位交替）。8 起与 2、3 号由新 AI（对地攻击 / 攻击直升机）驾驶（NEW_AI）。
      */
     public static final int TYPES=14;
-    static final String[] NAME={"FOX2 战斗机","FOX3 战斗机","机炮直升机","AGM 直升机","炸弹轰炸机","AGM 轰炸机","反辐射轰炸机","精确制导轰炸机",
-            "对地攻击机","S-25O 攻击机","火箭直升机","防空直升机","低空高阻弹攻击机","JDAM 抛投攻击机"};
+    static final String[] NAME={"近距战斗机","中距战斗机","机炮直升机","对地导弹直升机","炸弹轰炸机","对地导弹轰炸机","反辐射轰炸机","精确制导轰炸机",
+            "对地攻击机","重型火箭攻击机","火箭直升机","防空直升机","低空高阻弹攻击机","制导炸弹抛投攻击机"};
     static final String[] BLUEPRINT={"default:noxes-FOX2","default:noxes-FOX3","default:rseji","default:rseji-AGM","default:il-28bomb","default:il-28AGM","default:il-28ARM","default:il-28jdam",
             "default:jh17","default:jh17-s25","default:rseji-rk","default:rseji-aa","default:jh17-bomb","default:jh17-jdam"};
     /** The other airframe of a type that alternates by unit (jh17 / noxes), or null. */
@@ -51,7 +51,7 @@ public final class CampaignSiege {
     static final int FORMATION=2,FORMATION_PUNISHED=3;
 
     // ---- 时长（tick），快速测试另一套 ----
-    static long waveTicks(CampaignSite s){return s.fast?3*60*20:12*60*20;} // 12 min (user 10-25, was 20); a running wave is clamped on load
+    static long waveTicks(CampaignSite s,long holdTicks){return s.fast?3*60*20:holdTicks;}
     static long hoverTicks(CampaignSite s){return s.fast?10*20:30*20;}
     /** A transport that has not started its drop this long after taking off is replaced (it can never get there: no live slot, stuck on terrain). */
     static long transportTimeout(CampaignSite s){return s.fast?4*60*20:12*60*20;}

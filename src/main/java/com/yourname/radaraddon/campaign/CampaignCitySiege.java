@@ -1090,7 +1090,7 @@ public final class CampaignCitySiege {
             for(CityCorps corps:List.of(pair.first,pair.second)){
                 b.append(corps.title).append(" · ").append(corps==CityCorps.BIONIC?"牧蜘者 5 + 灰雾行者 6":corps.template().size()+" 人班").append(" · 在场 ")
                     .append(SiegeInfantry.alive(slot,corps)).append("/").append(pair.quota(infantryLimit(slot),corps));
-                if(corps==CityCorps.AIR_ASSAULT)b.append(" · JH17 / rseji · ").append(CityAirlift.status(slot));
+                if(corps==CityCorps.AIR_ASSAULT)b.append(" · 攻击机 / 武直 · ").append(CityAirlift.status(slot));
                 b.append("\n");
             }
             b.append("联合装甲 ").append(CampaignSiegeTanks.BOARD.liveTanks(slot)).append("/").append(pair.vehicleCap()).append("\n");

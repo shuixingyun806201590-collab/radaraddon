@@ -8,7 +8,7 @@ import java.util.UUID;
 
 /** PAC readiness is independent of the node's local Tor/Gepard defences. Campaign-clock deadlines survive reload. */
 public final class CampaignPacCycle {
-    public static final long RADAR_DELAY = 30 * 20L, RELOAD = 30 * 60 * 20L, REPAIR = 3 * 60 * 60 * 20L;
+    public static final long RADAR_DELAY = 30 * 20L, RELOAD = 30 * 60 * 20L, REPAIR = 30 * 60 * 20L;
     public static final int READY = 0, RELOADING = 1, DESTROYED = 2;
     public static final long LAUNCH_COOLDOWN = 4 * 20L;
     /** Start only after a missile really leaves; pending/cancelled requests do not consume cooldown. */
@@ -34,11 +34,15 @@ public final class CampaignPacCycle {
     /** Shared by the real repair path and boundary tests. Wreck ownership/nuclear locks always take precedence. */
     public static boolean repairReady(CampaignNode n, CampaignUnit u, long now, long normalWait,
                                       boolean playerNear, boolean wreckPresent, boolean nuclearLock) {
+        return repairReady(n,u,now,normalWait,REPAIR,playerNear,wreckPresent,nuclearLock);
+    }
+    static boolean repairReady(CampaignNode n, CampaignUnit u, long now, long normalWait, long recovery,
+                               boolean playerNear, boolean wreckPresent, boolean nuclearLock) {
         if (u.alive() || u.retired || wreckPresent || nuclearLock) return false;
         boolean heavy = launcher(u.kind) || u.kind == CampaignKind.RADAR;
         if (heavy && n.pacRepairAt >= 0) return now >= n.pacRepairAt;
         if (playerNear || n.battleStart >= 0 && !CampaignVehicles.vehicle(u.kind)) return false;
-        return now - u.lastHit >= (launcher(u.kind) ? REPAIR : normalWait);
+        return now - u.lastHit >= (launcher(u.kind) ? recovery : normalWait);
     }
     /** Resolves an older in-flight round without the new pacNode field via its original launcher. */
     private static boolean belongsTo(CampaignSavedData d, CampaignNode n, int pacNode, long source) {
@@ -81,7 +85,7 @@ public final class CampaignPacCycle {
         if (p2 == null && p3 == null) return;
         boolean alive2 = p2 != null && p2.alive(), alive3 = p3 != null && p3.alive();
         if (!alive2 && !alive3) {
-            if (n.pacRepairAt < 0) { n.pacRepairAt = d.clock + REPAIR; n.pacEmptyAt = -1; d.setDirty(); }
+            if (n.pacRepairAt < 0) { n.pacRepairAt = d.clock + d.config.ticks("recovery"); n.pacEmptyAt = -1; d.setDirty(); }
             return;
         }
         if (n.pacRepairAt >= 0) {

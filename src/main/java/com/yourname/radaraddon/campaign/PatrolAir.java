@@ -22,7 +22,7 @@ final class PatrolAir {
     }
     static boolean blocked(CampaignSavedData d,String key){
         if(!jet(key)||count(d)<LIMIT)return false;
-        if(d.clock%200==0)RadarAddonMod.LOGGER.info("[PatrolAir] waiting {} global JH-17 limit {}",key,LIMIT);
+        if(d.clock%200==0)RadarAddonMod.LOGGER.info("[PatrolAir] support aircraft at global limit {}",LIMIT);
         return true;
     }
     private static AirBase capital(ServerLevel level,CampaignSavedData d,int slot){
@@ -37,10 +37,11 @@ final class PatrolAir {
         return null;
     }
     static void request(ServerLevel level,CampaignSavedData d,CityRoadPatrol p,ServerPlayer viewer){
-        if(d.clock<p.nextAir || d.air.protectedPlayer(d,viewer))return;
+        if(d.clock<p.nextAir||AirCommand.free(d)<1||!d.air.fighterPermitted(level,d,null,viewer)
+                ||AirCommand.busy(d,viewer.getUUID(),CampaignIntel.playerPos(viewer),null))return;
         p.nextAir=d.clock+200;
         if(!room(d,p.town)){
-            if(count(d)>=LIMIT)RadarAddonMod.LOGGER.info("[PatrolAir] town={} waiting JH-17 global 3/3",p.town);
+            if(count(d)>=LIMIT)RadarAddonMod.LOGGER.info("[PatrolAir] town={} waiting for aircraft global 3/3",p.town);
             return;
         }
         var b=capital(level,d,-1);
@@ -52,7 +53,7 @@ final class PatrolAir {
         if(node==null)return;
         String key=null;
         for(String candidate:AirCorps.JETS)if(CampaignBodies.spawnable(candidate)!=null){key=candidate;break;}
-        if(key==null){RadarAddonMod.LOGGER.warn("[PatrolAir] no JH-17 schematic town={}",p.town);return;}
+        if(key==null){RadarAddonMod.LOGGER.warn("[PatrolAir] no support aircraft schematic town={}",p.town);return;}
         var u=launch(d,p,b,node,key,viewer.getUUID(),CampaignCityData.get(level).ey[p.town]);
         if(u!=null)RadarAddonMod.LOGGER.info("[PatrolAir] town={} unit={} runway={} fuelUntil={} active={}",p.town,u.contact,b.slot,u.supportUntil,count(d));
     }
@@ -92,6 +93,10 @@ final class PatrolAir {
     }
     static void tick(ServerLevel level,CampaignSavedData d,CampaignUnit u){
         var p=d.patrols.rows[u.supportTown];
+        if(!"RETURN".equals(u.task)&&d.clock%20==0){
+            var viewer=u.hostile==null?null:level.getServer().getPlayerList().getPlayer(u.hostile);
+            if(!d.air.fighterPermitted(level,d,u,viewer))u.task="RETURN";
+        }
         if(recall(u,p,d.clock)){
             var base=capital(level,d,u.supportBase);
             if(base==null || base.slot!=u.supportBase){

@@ -24,9 +24,6 @@ public final class CampaignBodies {
     static final long STRAFE_TRACK=120;
     /** A live hull this long out past twice dropRange is virtualized whatever pins it (ticks). */
     static final long FAR_FORCE=2*60*20;
-    /** How far over live_limit the stronghold's own must-be-real aircraft may go when nothing can be freed (the transport and a formation of 3). */
-    static final int OVER_LIMIT=4;
-    /** Stronghold aircraft that must be real hulls to be shot down: the transport and the bomber formation (10-24: both shown inbound and never there). */
     /** PERF2-S: spawn pacing, and the TAOV time of the spawn materialize() just made (0 = TAOV was not called). */
     private static long spawnNs;
     static boolean formationMate(CampaignSavedData d,CampaignUnit u){return u.task.equals("RAID")&&CampaignFront.formationSite(d,u)!=null;}
@@ -194,6 +191,8 @@ public final class CampaignBodies {
         CampaignUnit u=CampaignRuntime.unit(l,ship);if(u==null)return true;
         CampaignSavedData d=CampaignSavedData.get(l);
         if(!(u.alive()&&u.live()&&!d.paused&&u.fuel>0))return false;
+        if(u.kind==CampaignKind.FIGHTER&&!d.air.fighterPermitted(l,d,u,u.hostile==null?null:l.getServer().getPlayerList().getPlayer(u.hostile)))return false;
+        if(FrontHelicopters.controls(l,u))return FrontHelicopters.permits(u,target);
         long focus=focus(l,ship);
         if(u.air!=null&&focus>0&&(ship==focus||AirRoute.allied(u,d.byShip(focus))))return false;
         // A helicopter may hunt a person on foot / in a plain boat (user 10-20): it fires on them while it holds a fresh track,
@@ -201,8 +200,11 @@ public final class CampaignBodies {
         if(personFocus(l,u)!=null)return target<=0&&u.task.equals("ENGAGE")&&d.clock-u.trackSeen<=80;
         // VS vehicles only, never a person on foot (user 10-19; helicopters excepted above, 10-20). Rounds without a target tag (IR AAM capture, native rockets) ride the current vehicle engagement.
         if(focus<=0||target>0&&target!=focus)return false;
-        // Helicopters only attack ships (user 10-19): the moment their hostile is airborne they hold fire.
-        if(u.kind==CampaignKind.HELI){ServerPlayer foe=u.hostile==null?null:l.getServer().getPlayerList().getPlayer(u.hostile);if(foe==null||CampaignIntel.airborne(l,foe))return false;}
+        // Ordinary surface runs keep TAOV's gun/rack path. The low-air pilot owns aerial releases.
+        if(u.kind==CampaignKind.HELI){
+            ServerPlayer foe=u.hostile==null?null:l.getServer().getPlayerList().getPlayer(u.hostile);
+            if(!FrontHelicopters.canEngage(l,d,foe)||!FrontHelicopters.hostile(l,d,u,foe))return false;
+        }
         if(u.task.equals("ENGAGE")&&u.armed()&&d.clock-u.trackSeen<=80)return true;
         // Bomber defensive guns (user 10-19): the il-28's twin autocannon fires at its hostile's vehicle inside BOMBER_GUN_RANGE whatever the
         // bomber is doing (bombing run, raid, heading home after spotting an aircraft); the campaign keeps flying it, TAOV only aims the gun.
@@ -227,13 +229,16 @@ public final class CampaignBodies {
     }
     /** /campaign debug: would holdsPilot keep the stick right now (no side effects). */
     public static boolean holdsPilotNow(ServerLevel l,CampaignUnit u){var d=CampaignSavedData.get(l);
+        if(FrontHelicopters.controls(l,u))return true;
         return !(!d.paused&&u.alive()&&u.task.equals("ENGAGE")&&attacker(u.kind)&&attacking(l,u)&&d.clock-u.trackSeen<=80);}
     /** Aircraft TAOV flies on its own attack run while engaging (the campaign steers everything else). */
     static boolean attacker(CampaignKind k){return k==CampaignKind.FIGHTER||k==CampaignKind.BOMBER||k==CampaignKind.HELI;}
     /** 直升机正在猎杀的"人"（不在 VS 载具里），否则 null。 */
     static ServerPlayer personFocus(ServerLevel l,CampaignUnit u){
         if(u==null||u.kind!=CampaignKind.HELI||u.hostile==null)return null;ServerPlayer p=l.getServer().getPlayerList().getPlayer(u.hostile);
-        return p!=null&&p.serverLevel()==l&&CampaignIntel.person(l,CampaignSavedData.get(l),p)?p:null;
+        if(p==null||p.serverLevel()!=l)return null;
+        var d=CampaignSavedData.get(l);
+        return CampaignIntel.person(l,d,p)&&FrontHelicopters.hostile(l,d,u,p)?p:null;
     }
     /**
      * TAOV flies the attack run itself on a ship focus. A helicopter on a person on foot is not handed over: TAOV's AI hung about 2-3 km
@@ -254,7 +259,9 @@ public final class CampaignBodies {
         CampaignUnit u=CampaignRuntime.unit(l,id);if(u==null)return false;
         if(CampaignWreck.falling(u))return true; // shot down: CampaignWreck flies the spiral; steering it here too fought it every tick
         if(CampaignAiPilots.flies(id))return true; // CZ-1: the new AI flies it (CampaignAiPilots): the old brains stand down and the campaign does not steer
-        var d=CampaignSavedData.get(l);if(!d.paused&&u.alive()&&u.task.equals("ENGAGE")&&attacker(u.kind)&&attacking(l,u)&&d.clock-u.trackSeen<=80)return false; // bombers attacking a ship fly TAOV's own attack run
+        var d=CampaignSavedData.get(l);
+        if(u.kind==CampaignKind.HELI&&FrontHelicopters.fly(l,d,u,ship))return true;
+        if(!d.paused&&u.alive()&&u.task.equals("ENGAGE")&&attacker(u.kind)&&attacking(l,u)&&d.clock-u.trackSeen<=80)return false; // bombers attacking a ship fly TAOV's own attack run
         // Helicopters fly as helicopters (CampaignHeliSteer: nose round first, then forward). The transport comes in at cruise height, slows over
         // the stronghold, holds over its centre and settles to the drop height while the pallet goes down (user 10-24).
         if(u.kind==CampaignKind.HELI){
@@ -263,8 +270,7 @@ public final class CampaignBodies {
                 CampaignHeliSteer.strafe(l,ship,u,CampaignIntel.playerPos(prey),prey.getDeltaMovement());}
             else if(u.hostile!=null&&!u.task.equals("SUPPLY")&&!u.task.equals("RETURN")){
                 CampaignHeliSteer.why(l,null,u,com.yourname.radaraddon.vs2.VS2ReflectionHelper.getShipId(ship),"holding off: "+noRun(l,d,u),-1);
-                // A helicopter held by the campaign has nobody it may attack (a player in the air: helicopters only take on ships and people,
-                // user 10-19): it stands off HELI_STANDOFF on its own bearing instead of hovering on top of the player (10-24: "flies strangely").
+                // No current release solution: keep separation on the last measured bearing.
                 Vec3 g=liveGoal(d,u),off=new Vec3(u.pos.x-g.x,0,u.pos.z-g.z);double r=off.length();
                 CampaignHeliSteer.fly(l,ship,u,r<1?g:new Vec3(g.x+off.x/r*HELI_STANDOFF,g.y,g.z+off.z/r*HELI_STANDOFF),false);
             }
@@ -281,6 +287,7 @@ public final class CampaignBodies {
         if(u.supportTown>=0)return PatrolAir.goal(u);
         if(u.air!=null)return AirRoute.goal(u);
         if(u.task.equals("RETURN"))return u.home;
+        if(FrontHelicopters.managed(u))return u.lastKnown;
         if(u.task.equals("RAID"))return u.lastKnown.add(0,u.kind==CampaignKind.BOMBER?160:220,0);
         if(u.task.equals("RETAKE")||u.task.equals("SUPPLY"))return u.lastKnown.add(0,40,0);
         if(u.task.equals("EGRESS"))return new Vec3(u.lastKnown.x,u.pos.y,u.lastKnown.z);
@@ -349,27 +356,33 @@ public final class CampaignBodies {
             double gap=CampaignRuntime.near(l,u.pos);
             if((!AirRoute.taxi(u)||d.clock>=u.air.departure&&AirRoute.runwayFree(d,u))&&d.clock>=u.spawnRetryAt&&gap<=(u.kind==CampaignKind.SHIP?220:CampaignShell.spawnRange(d,u.kind))&&(u.kind==CampaignKind.SHIP||gap>=CampaignRuntime.SPAWN_MIN_AIR||AirRoute.nearRunway(d,u,gap)||repooled(d,u))&&(!CampaignRuntime.capped(u.kind)||CampaignRuntime.committed(u)||u.task.equals("SUPPLY")))candidates.add(u); // the stronghold transport is not "committed" but must become real (10-23: it waited on the 0.9 km ring for good)
         }
-        // At most fighter_cap real fighters+helicopters / bomber_cap real bombers at once: a committed one replaces a live one that has left the fight
-        // (patrol/return), else waits virtual on the standoff ring.
+        // Each class owns its combat seats. A returning hull can yield, a runway or active transport cannot.
         String capWhy="";
-        for(CampaignKind k:new CampaignKind[]{CampaignKind.FIGHTER,CampaignKind.BOMBER}){
-            // Stronghold aircraft (CampaignFront: slot units, transport, formation) fly under the stronghold's own slots, outside these caps:
-            // counted here, the ch53 transport (task SUPPLY, not "committed") was the idle unit torn down for every incoming fighter (log 10-23).
-            int cap=CampaignRuntime.cap(d,k),real=(int)d.units.values().stream().filter(u->u.alive()&&CampaignRuntime.slot(u.kind)==k&&!u.representation.equals("VIRTUAL")&&!CampaignFront.capExempt(d,u)).count();
-            if(real<cap||candidates.stream().noneMatch(u->CampaignRuntime.slot(u.kind)==k&&!CampaignFront.capExempt(d,u)))continue;
-            CampaignUnit idle=d.units.values().stream().filter(x->x.alive()&&CampaignRuntime.slot(x.kind)==k&&x.live()&&!CampaignRuntime.committed(x)&&!CampaignFront.capExempt(d,x)&&d.clock-x.lastHit>=QUIET_TICKS)
+        for(CampaignKind k:new CampaignKind[]{CampaignKind.FIGHTER,CampaignKind.HELI,CampaignKind.BOMBER}){
+            int cap=CampaignRuntime.cap(d,k),real=CampaignShell.mobile(d,k);
+            if(real<cap||candidates.stream().noneMatch(u->u.kind==k))continue;
+            boolean needsLift=k==CampaignKind.HELI&&candidates.stream().anyMatch(u->u.task.equals("SUPPLY"));
+            CampaignUnit idle=d.units.values().stream().filter(x->x.alive()&&x.kind==k&&x.live()&&!x.shell
+                    &&!AirRoute.runwayMotion(x)&&!mustBeReal(d,x)
+                    &&(!CampaignRuntime.committed(x)||needsLift&&x.hostile==null&&!x.task.equals("RAID"))
+                    &&d.clock-x.lastHit>=QUIET_TICKS&&CampaignRuntime.near(l,x.pos)>CampaignRuntime.SPAWN_MIN_AIR
+                    &&!CampaignCombat.engagedNear(l,x.pos,256))
                 .max(Comparator.comparingDouble(x->CampaignRuntime.near(l,x.pos))).orElse(null);
-            if(idle!=null&&virtualize(l,d,idle)){real--;live--;}
-            if(real>=cap){candidates.removeIf(u->CampaignRuntime.slot(u.kind)==k&&!CampaignFront.capExempt(d,u));capWhy=(k==CampaignKind.FIGHTER?"战斗机/直升机":"轰炸机")+"同场上限 "+real+"/"+cap;}
+            if(idle!=null&&virtualize(l,d,idle))real--;
+            if(real>=cap){
+                candidates.removeIf(u->u.kind==k);
+                capWhy=(k==CampaignKind.FIGHTER?"战斗机":k==CampaignKind.HELI?"直升机":"轰炸机")+"同场上限 "+real+"/"+cap;
+            }
         }
-        // Spawn order: priority (attacking bombers, raids), then the unit nearest to a player. A unit that fails backs off on its own,
-        // so one hull that can never spawn (blocked volume, missing blueprint) no longer takes the single spawn slot forever.
-        candidates.sort(Comparator.comparingInt(CampaignBodies::slotPriority).thenComparingDouble(u->CampaignRuntime.near(l,u.pos)));
+        candidates.sort(Comparator.comparingInt(d.encounters::priority).thenComparingInt(CampaignBodies::slotPriority)
+                .thenComparingDouble(u->CampaignRuntime.near(l,u.pos)));
+        live=CampaignShell.physics(d);
         d.spawnWhy=candidates.isEmpty()?capWhy:d.clock<d.nextSpawn?"间隔中":live>=d.config.get("live_limit")?"实体上限 "+live+"/"+(int)d.config.get("live_limit"):"";
         // Slots full but a unit waits near a player: free the slot of the live unit farthest from every player (beyond `materialize`),
         // instead of waiting out its virtualize delay (units flying home or left behind used to hold all slots).
-        boolean transportOver=false;
-        if(!candidates.isEmpty()&&live>=d.config.get("live_limit")){
+        boolean reserveGround=d.encounters.wantsArmor();
+        if((reserveGround||!candidates.isEmpty())&&live>=d.config.get("live_limit")){
+            boolean swap=reserveGround||d.encounters.priority(candidates.get(0))==0;
             // A waiting stronghold transport may take the slot of any quiet live unit (it must be real to be shot down); never evict the transport itself,
             // a formation on its bomb run, or one within SPAWN_MIN_AIR of a player (it vanished in front of them).
             boolean transportWaits=candidates.stream().anyMatch(u->mustBeReal(d,u));
@@ -379,21 +392,20 @@ public final class CampaignBodies {
             boolean siegeWaits=!transportWaits&&candidates.stream().anyMatch(u->CampaignFront.capExempt(d,u));
             // Farthest first; one that cannot be torn down right now (a ship or entity touching it) no longer blocks the next.
             List<CampaignUnit> far=d.units.values().stream().filter(x->x.alive()&&x.kind.mobile()&&x.live()&&!x.shell&&!x.task.equals("SUPPLY")&&d.clock-x.lastHit>=QUIET_TICKS
-                    &&(transportWaits?!x.task.equals("RAID")&&!x.task.equals("EGRESS")&&CampaignRuntime.near(l,x.pos)>CampaignRuntime.SPAWN_MIN_AIR
-                      :CampaignRuntime.near(l,x.pos)>d.config.get("materialize")||siegeWaits&&x.kind!=CampaignKind.SHIP&&!CampaignFront.capExempt(d,x)&&!CampaignRuntime.committed(x)&&CampaignRuntime.near(l,x.pos)>CampaignRuntime.SPAWN_MIN_AIR))
+                    &&!AirRoute.runwayMotion(x)&&!CampaignCombat.engagedNear(l,x.pos,256)
+                    &&(swap&&d.encounters.yieldSlot(x)&&CampaignRuntime.near(l,x.pos)>CampaignRuntime.SPAWN_MIN_AIR
+                      ||(transportWaits?!x.task.equals("RAID")&&!x.task.equals("EGRESS")&&CampaignRuntime.near(l,x.pos)>CampaignRuntime.SPAWN_MIN_AIR
+                      :CampaignRuntime.near(l,x.pos)>d.config.get("materialize")||siegeWaits&&x.kind!=CampaignKind.SHIP&&!CampaignFront.capExempt(d,x)&&!CampaignRuntime.committed(x)&&CampaignRuntime.near(l,x.pos)>CampaignRuntime.SPAWN_MIN_AIR)))
                 .sorted(Comparator.comparingDouble((CampaignUnit x)->CampaignRuntime.near(l,x.pos)).reversed()).limit(3).toList();
-            boolean freed=false;for(CampaignUnit x:far)if(virtualize(l,d,x)){live--;freed=true;break;}
-            // Nothing could be freed: the transport comes in one over the physics budget rather than waiting virtual on the ring for good
-            // (10-24: "实体上限 6/6" held by five hulls 16 km out, the ch53 shown at 0.9 km and never there; a wave that cannot end).
-            if(!freed&&transportWaits&&live<d.config.get("live_limit")+OVER_LIMIT){transportOver=true;for(CampaignUnit u:candidates)if(mustBeReal(d,u))u.diagnostic="over_live_limit";}
+            for(CampaignUnit x:far)if(virtualize(l,d,x))break;
         }
-        boolean physicsFull=live>=d.config.get("live_limit");
-        if((d.clock<d.nextSpawn&&!mate)||physicsFull&&!CampaignShell.room(d)&&!transportOver)return;
+        if(d.clock<d.nextSpawn&&!mate)return;
         int tries=0,formation=0;
         for(CampaignUnit u:candidates){
             if(formation!=0&&u.group!=formation)continue; // after a formation hull: only its mates this tick
-            // Physics full: only a unit that will be a shell (outside shell_near) may come in.
-            if(physicsFull&&!(transportOver&&mustBeReal(d,u))&&!(CampaignShell.kind(u.kind)&&CampaignRuntime.near(l,u.pos)>d.config.get("shell_near")))continue;
+            // Recount after every sibling: even a shell can require physical assembly before static binding.
+            if(!CampaignShell.hasSlot(d,u.kind))continue;
+            if(reserveGround&&d.encounters.priority(u)>0&&CampaignShell.physics(d)+1>=d.config.get("live_limit"))continue;
             // PERF2-S (log 10-30: one 9.1 Mt ship spawn 1384 ms inside TAOV, 41 ticks behind): a big hull only as the first heavy work of a fresh
             // tick, nothing after it this tick, the next spawn after the catch-up. Order and choice of hulls unchanged: a waiting one keeps its turn.
             int pace=paceGate.admit(d.clock,u.blueprint,u.kind==CampaignKind.SHIP,formation!=0,CampaignBudget.fresh(),u.contact);

@@ -60,6 +60,7 @@ public final class CampaignRuntime {
         com.yourname.radaraddon.munition.terrain.AmmoBaseHeightService.drain(l);
         if(!d.initialized)initialize(l,d);
         if(CampaignPacTest.prepare(l,d))return;
+        if(d.clock%20==0)d.encounters.tick(l);else d.encounters.ensureBound(l);
         CampaignScars.removeStaticTanks(l,d);
         long t=System.nanoTime();
         // Short service window between the one-second scheduling passes.
@@ -85,7 +86,7 @@ public final class CampaignRuntime {
         t=CampaignBudget.mark(CampaignBudget.WRECK,t);
         if(!CampaignPacTest.active(d))CampaignMlrs.tick(l,d); // the MLRS side mission's batteries ripple their salvos round by round
         CampaignConvoys.tick(l,d);
-        CampaignGroundTanks.tick(l,d); // GV-5: node T-72s as ground AI tanks (real near players, virtual elsewhere)
+        CampaignGroundTanks.tick(l,d);
         if(!CampaignPacTest.active(d))CampaignCityFlak.tick(l,d); // PL-016 S4b: town air-defence guns (city_siege; works four times a second)
         t=CampaignBudget.mark(CampaignBudget.UNITS,t);
         if (CampaignCitySiege.enabled(d) && (!CampaignPacTest.active(d) || OperationBoard.get(l).active()>=0))
@@ -111,6 +112,7 @@ public final class CampaignRuntime {
         if(!CampaignPacTest.active(d))CampaignFront.tick(l,d);t=CampaignBudget.mark(CampaignBudget.FRONT,t);
         if(!CampaignPacTest.active(d)||OperationBoard.get(l).active()>=0)CampaignCitySiege.tick(l,d);t=CampaignBudget.mark(CampaignBudget.FRONT,t); // PL-016 S3: town sieges (city_siege, default off)
         if(!CampaignPacTest.active(d))CampaignIntruders.tick(l,d);t=CampaignBudget.mark(CampaignBudget.INTRUDERS,t);
+        if(!CampaignPacTest.active(d))FrontHelicopters.tick(l,d);
         d.air.tick(l,d);
         CampaignBodies.schedule(l,d);t=CampaignBudget.mark(CampaignBudget.SCHEDULE,t);
         CampaignIntel.tick(l,d);t=CampaignBudget.mark(CampaignBudget.INTEL,t);
@@ -431,17 +433,17 @@ public final class CampaignRuntime {
             if(n.inTransit!=null){CampaignUnit u=d.units.get(n.inTransit);if(u!=null)u.task="RETURN";CampaignReinforcements.arrived(n,d.clock,d.config);}CampaignReinforcements.end(n,d.clock,d.config);
         }
         if(n.inTransit!=null){CampaignUnit u=d.units.get(n.inTransit);if(u==null||!u.alive()||!u.task.equals("REINFORCE"))CampaignReinforcements.arrived(n,d.clock,d.config);}
-        // 打击节点没有指挥所：增援由战役统一从最近的有补给+指挥的节点调拦截机。
+        // 打击节点没有指挥所，低空增援从最近的同阵营补给节点出发。
         if(!CampaignReinforcements.ready(n,d.clock,d.config)||!(n.strike()||componentAlive(d,n,CampaignKind.COMMAND)))return;
         UUID hostile;Vec3 lastKnown;long lastSeen;
         if(n.strike()){if(n.strikeHostile==null||n.strikeSeen<0)return;hostile=n.strikeHostile;lastKnown=n.strikePos;lastSeen=n.strikeSeen;}
         // The freshest real sighting by this node's units (findFirst used to pick a stale track, even one chasing another player far away).
         else{long fresh=d.config.ticks("lost_contact");CampaignUnit focus=d.units.values().stream().filter(u->u.node==n.id&&u.alive()&&u.hostile!=null&&d.clock-u.trackSeen<=fresh).max(Comparator.comparingLong(u->u.trackSeen)).orElse(null);if(focus==null)return;hostile=focus.hostile;lastKnown=focus.lastKnown;lastSeen=focus.lastSeen;}
-        // 增援看玩家载具（用户 10-19）：飞机 → 战斗机双机；船/地面 → 轰炸机 + 1 架护航。先就近抽调同区空闲巡逻组，再动预备队。
         ServerPlayer enemy=l.getServer().getPlayerList().getPlayer(hostile);
         // Only ground helicopter support remains on the node budget. Airport orders own fixed-wing slots.
-        if(enemy==null||enemy.serverLevel()!=l||CampaignIntel.airborne(l,enemy)||room(d,CampaignKind.HELI)<=0)return;
-        CampaignNode source=d.nodes.values().stream().filter(s->s.faction==n.faction&&!s.disabled&&s.reserve>0&&componentAlive(d,s,CampaignKind.SUPPLY)&&componentAlive(d,s,CampaignKind.COMMAND))
+        if(enemy==null||enemy.serverLevel()!=l||!FrontHelicopters.canEngage(l,d,enemy)||room(d,CampaignKind.HELI)<=0)return;
+        CampaignNode source=d.nodes.values().stream().filter(s->s.faction==n.faction&&CampaignIff.armed(s)&&s.reserve>0&&componentAlive(d,s,CampaignKind.SUPPLY)&&componentAlive(d,s,CampaignKind.COMMAND)
+                    &&CampaignIff.hostile(l,d,s,com.yourname.radaraddon.combat.TargetIff.at(l,s.pos),enemy))
             .min(Comparator.comparingDouble(s->s.pos.distanceToSqr(n.pos))).orElse(null);
         if(source==null)return;
         CampaignUnit u=newUnit(d,source,CampaignKind.HELI,source.pos.add(0,HELI_ALT,0));
@@ -463,27 +465,33 @@ public final class CampaignRuntime {
     static boolean takeSlot(CampaignSavedData d,CampaignUnit u,ServerPlayer p){
         Vec3 pp=CampaignIntel.playerPos(p);double mine=u.pos.distanceTo(pp),worst=-1;CampaignUnit far=null;
         for(CampaignUnit o:d.units.values()){
-            if(o==u||o.air!=null||o.supportTown>=0||!o.alive()||slot(o.kind)!=slot(u.kind)||!committed(o)||o.live()||o.task.equals("RAID"))continue;
+            if(o==u||o.air!=null||o.supportTown>=0||!o.alive()||o.kind!=u.kind||!committed(o)||o.live()||o.task.equals("RAID"))continue;
             double dist=o.pos.distanceTo(pp);if((u.live()||dist>mine+200)&&dist>worst){worst=dist;far=o;}
         }
         if(far==null)return false;
         lostContact(far);d.setDirty();return true;
     }
-    /** 同场上限：战斗机 fighter_cap、轰炸机 bomber_cap；其他类型不限。 */
-    static int cap(CampaignSavedData d,CampaignKind k){k=slot(k);return k==CampaignKind.FIGHTER?(int)d.config.get("fighter_cap"):k==CampaignKind.BOMBER?(int)d.config.get("bomber_cap"):Integer.MAX_VALUE;}
-    static boolean capped(CampaignKind k){k=slot(k);return k==CampaignKind.FIGHTER||k==CampaignKind.BOMBER;}
-    /** 名额归属：直升机占战斗机名额（用户 10-19）。 */
-    static CampaignKind slot(CampaignKind k){return k==CampaignKind.HELI?CampaignKind.FIGHTER:k;}
+    static int cap(CampaignSavedData d,CampaignKind k){
+        return switch(k){
+            case FIGHTER -> (int)d.config.get("fighter_cap");
+            case HELI -> (int)d.config.get("heli_cap");
+            case BOMBER -> (int)d.config.get("bomber_cap");
+            default -> Integer.MAX_VALUE;
+        };
+    }
+    static boolean capped(CampaignKind k){return k==CampaignKind.FIGHTER||k==CampaignKind.HELI||k==CampaignKind.BOMBER;}
     /** 直升机巡航/出发高度（离节点）。 */
     static final double HELI_ALT=90;
     /** 这一类还能投入几架（上限减去已投入的）。 */
     static int room(CampaignSavedData d,CampaignKind k){
         if(!capped(k))return Integer.MAX_VALUE;int busy=0;
-        for(CampaignUnit u:d.units.values())if(u.air==null&&u.alive()&&slot(u.kind)==slot(k)&&committed(u))busy++;
+        for(CampaignUnit u:d.units.values())if(u.alive()&&u.kind==k&&(committed(u)||u.air!=null&&!u.task.equals("RETURN")&&!u.task.equals("EGRESS")))busy++;
         return Math.max(0,cap(d,k)-busy);
     }
+    // Keep extended node identifiers out of the reserved front and stronghold group ranges.
+    static int reinforcementGroup(int node){return node<-FrontHelicopters.GROUP-1?-(node+1):0;}
     private static void reinforce(CampaignUnit u,CampaignNode n,UUID hostile,Vec3 lastKnown,long lastSeen){
-        u.group=-(n.id+1);u.battleNode=n.id;u.reinforcement=true;u.task="REINFORCE";u.hostile=hostile;u.lastKnown=lastKnown;u.lastSeen=lastSeen;
+        u.group=reinforcementGroup(n.id);u.battleNode=n.id;u.reinforcement=true;u.task="REINFORCE";u.hostile=hostile;u.lastKnown=lastKnown;u.lastSeen=lastSeen;
         if(u.vel.lengthSqr()<1e-6){Vec3 dir=lastKnown.subtract(u.pos);u.vel=new Vec3(dir.x,0,dir.z).normalize().scale(u.kind.speed);}
     }
     /** 补建要求玩家都在这个水平距离外（比布置距离远一点）：新部件不会在玩家眼前凭空出现，方块等玩家下次靠近时再放。 */
@@ -511,7 +519,7 @@ public final class CampaignRuntime {
             long wait=CampaignVehicles.vehicle(u.kind)?vehicleWait:componentWait;
             boolean nuclear=CampaignNuke.heavy(u.kind)&&(CampaignNuke.holds(d,n)||CampaignNuke.ruined(d,u.pos.x,u.pos.z));
             if(pac){
-                if(!CampaignPacCycle.repairReady(n,u,d.clock,wait,CampaignBases.nearFlat(l,n.pos)<=REPAIR_CLEAR,n.blocks.containsValue(u.id),nuclear))continue;
+                if(!CampaignPacCycle.repairReady(n,u,d.clock,wait,d.config.ticks("recovery"),CampaignBases.nearFlat(l,n.pos)<=REPAIR_CLEAR,n.blocks.containsValue(u.id),nuclear))continue;
             }else if(nuclear||d.clock-u.lastHit<wait||n.blocks.containsValue(u.id))continue;
             u.retired=true;u.pending=new net.minecraft.nbt.CompoundTag();
             CampaignUnit fresh=newUnit(d,n,u.kind,u.pos);fresh.skill=u.skill;inheritBatteryHeading(l,u,fresh);CampaignScars.healAround(l,d,n,fresh); // fill its craters before the new pad is laid
@@ -558,7 +566,8 @@ public final class CampaignRuntime {
     }
     public static long restockPeriod(long strikes,double bonus){return Math.max(3000,Math.round(12000/(1+bonus*strikes)));}
     public static void engage(ServerLevel l,CampaignSavedData d,CampaignUnit u,ServerPlayer p,boolean observed){
-        if(u.air!=null||u.supportTown>=0)return; // a node broadcast must not count as onboard detection
+        if(u.air!=null||u.supportTown>=0||FrontHelicopters.managed(u))return;
+        if(u.kind==CampaignKind.FIGHTER&&!d.air.fighterPermitted(l,d,u,p))return;
         // Only players aboard a VS vehicle are engaged; exempt players (creative/spectator) and persons on foot get detection/HUD only (user 10-19).
         if(CampaignIntel.exempt(d,p))return;
         // PL-016 S5 (11-12 audit): a town defender picks its own targets (ground AI); engaging it opened a battle at the node it only
@@ -568,7 +577,7 @@ public final class CampaignRuntime {
         boolean person=CampaignIntel.playerShip(p)==0;if(person&&(u.kind!=CampaignKind.HELI||!CampaignIntel.person(l,d,p)))return;
         if(u.kind==CampaignKind.BOMBER&&u.task.equals("RAID"))return; // 空袭轰炸机不改航向，护航战斗机照常迎战
         if(u.task.equals("RETAKE")||u.task.equals("SUPPLY")||u.task.equals("EGRESS"))return; // 运输直升机只管去据点；投完弹的编队轰炸机直飞离开
-        if(u.kind==CampaignKind.HELI&&CampaignIntel.airborne(l,p))return; // 直升机只打船（用户 10-19）：飞机不理，被飞机打也不追
+        if(u.kind==CampaignKind.HELI&&!FrontHelicopters.canEngage(l,d,p))return;
         // 同场上限（用户 10-19）：这一类已满额投入战斗时，其余的（巡逻中、被雷达站连带唤起的）不再投入。
         if(capped(u.kind)&&!committed(u)&&room(d,u.kind)<=0&&!takeSlot(d,u,p))return;
         // Keep the current focus while its track is fresh: another player only takes over a stale one (no per-sighting flip-flop between players).
@@ -598,6 +607,7 @@ public final class CampaignRuntime {
         Vec3 waypoint=null;
         if(u.air!=null)target=AirRoute.goal(u);
         else if(u.task.equals("RETURN"))target=u.home;
+        else if(FrontHelicopters.managed(u))target=u.lastKnown;
         else if(u.task.equals("RAID"))target=u.lastKnown.add(0,u.kind==CampaignKind.BOMBER?160:220,0);
         else if(u.task.equals("RETAKE"))target=u.lastKnown.add(0,40,0);
         else if(u.task.equals("SUPPLY")){if(CampaignFront.flat(u.pos,u.lastKnown)<40&&near(l,u.pos)>d.config.get("materialize")){u.vel=u.vel.scale(.85);return;}target=u.lastKnown.add(0,40,0);} // hover over the stronghold (nobody near: stays virtual)
@@ -627,7 +637,7 @@ public final class CampaignRuntime {
         // never spawn and so never hover, and the wave stalled until its fuel ran out (then counted as held).
         // Same for the formation (10-24: shown 0.2 km out after its spawns failed, flying on virtually where it can never become real).
         boolean holding=false;
-        if(!u.live()&&(u.air!=null&&!u.task.equals("RETURN")&&!u.task.equals("EGRESS")||u.task.equals("SUPPLY")||u.task.equals("RAID")&&CampaignFront.formationSite(d,u)!=null)){
+        if(!u.live()&&(FrontHelicopters.managed(u)&&!u.task.equals("RETURN")||u.air!=null&&!u.task.equals("RETURN")&&!u.task.equals("EGRESS")||u.task.equals("SUPPLY")||u.task.equals("RAID")&&CampaignFront.formationSite(d,u)!=null)){
             ServerPlayer close=null;double best=Double.MAX_VALUE;for(ServerPlayer p:l.players()){if(!observer(l,p))continue;double hd=CampaignFront.flat(u.pos,CampaignIntel.playerPos(p));if(hd<best){best=hd;close=p;}}
             double ring=SPAWN_MIN_AIR+300;
             if(close!=null&&best<ring+100){Vec3 pp=CampaignIntel.playerPos(close);Vec3 out=best<1?new Vec3(1,0,0):new Vec3(u.pos.x-pp.x,0,u.pos.z-pp.z).normalize();target=new Vec3(pp.x+out.x*(ring+150),target.y,pp.z+out.z*(ring+150));holding=true;}
@@ -657,11 +667,13 @@ public final class CampaignRuntime {
      * 只找在 VS 载具里的玩家：在本区内，或在 materialize（1800）内 —— 原来区外只认 64 格内且"带武器"的，区与区之间的海面没人打（10-19）。
      */
     static void acquire(ServerLevel l,CampaignSavedData d,CampaignUnit u){
-        if(u.supportTown>=0)return;
+        if(u.supportTown>=0||FrontHelicopters.managed(u)||CampaignFront.nukeBomber(d,u))return;
         if(u.air!=null){AirRoute.scan(l,d,u);return;}
         if(u.task.equals("RETURN")||u.task.equals("RETAKE")||u.task.equals("SUPPLY")||u.task.equals("EGRESS")||u.kind==CampaignKind.BOMBER&&u.task.equals("RAID"))return;
         if(u.hostile!=null){ServerPlayer current=l.getServer().getPlayerList().getPlayer(u.hostile);
             boolean target=current!=null&&current.serverLevel()==l&&!CampaignIntel.exempt(d,current)&&(CampaignIntel.playerShip(current)!=0||u.kind==CampaignKind.HELI&&CampaignIntel.person(l,d,current));
+            if(target&&(u.kind==CampaignKind.HELI&&!FrontHelicopters.canEngage(l,d,current)
+                    ||u.kind==CampaignKind.FIGHTER&&!d.air.fighterPermitted(l,d,u,current))){lostContact(u);return;}
             if(target&&CampaignIntel.enemySees(l,u,current,5000)){engage(l,d,u,current,true);return;}
             if(d.clock-u.trackSeen<=CampaignIntel.TRACK_HOLD)return;
             // left the vehicle / went creative: stop circling over them. A stronghold aircraft stays on station: CampaignFront sends it home after 3 minutes without a target.
