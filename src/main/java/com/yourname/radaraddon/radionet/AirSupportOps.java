@@ -358,6 +358,10 @@ public final class AirSupportOps {
 
     /** RW-3：{@code hour} = 进入方向钟点（1..12，12 = 北；其它 = 不指定）。 */
     public static String strike(ServerPlayer player, BlockPos radio, int markCode, int hour) {
+        return strike(player, radio, markCode, hour, "");
+    }
+
+    public static String strike(ServerPlayer player, BlockPos radio, int markCode, int hour, String loadout) {
         if (player == null) return "§c呼叫失败";
         if (radio == null || BlockPos.ZERO.equals(radio)) {
             RadioStationSnap near = RadioNetOps.findNear(player);
@@ -375,7 +379,7 @@ public final class AirSupportOps {
             }
         }
         if (mark == null) return "§c没有这个标记";
-        return strikeAt(player, self.iff, new Vec3(mark.x, mark.y, mark.z), hour);
+        return strikeAt(player, self.iff, new Vec3(mark.x, mark.y, mark.z), hour, loadout);
     }
 
     /** 核心：挑本网一架能接的队友机（优先呼叫者自己的，否则离打击点最近的）去打 {@code point}。 */
@@ -384,9 +388,13 @@ public final class AirSupportOps {
     }
 
     public static String strikeAt(ServerPlayer player, int iff, Vec3 point, int hour) {
+        return strikeAt(player, iff, point, hour, "");
+    }
+
+    public static String strikeAt(ServerPlayer player, int iff, Vec3 point, int hour, String loadout) {
         if (player == null || !(player.level() instanceof ServerLevel l)) return "§c呼叫失败";
         if (point == null || !NetworkGuards.isFiniteVec(point)) return "§c打击点无效";
-        AirSupportSortie pick = pickFor(l, iff, player.getUUID(), point);
+        AirSupportSortie pick = pickFor(l, iff, player.getUUID(), point, loadout);
         if (pick == null) return lastPickWhy;
         String no = SupportDrivers.strike(l, pick.driver, pick.shipId, point, hour);
         if (no != null) return "§c" + no;
@@ -396,11 +404,12 @@ public final class AirSupportOps {
     }
 
     @Nullable
-    private static AirSupportSortie pickFor(ServerLevel l, int iff, UUID caller, Vec3 point) {
+    private static AirSupportSortie pickFor(ServerLevel l, int iff, UUID caller, Vec3 point, String loadout) {
         AirSupportSortie pick = null;
         double best = Double.MAX_VALUE;
-        lastPickWhy = "§e本网没有盘旋中的队友机";
+        lastPickWhy = "".equals(loadout) ? "§e本网没有盘旋中的队友机" : "§e本网没有携带所选弹种的待命飞机";
         for (AirSupportSortie s : SORTIES.values()) {
+            if (!AirSupportClock.accepts(loadout, s.blueprint)) continue;
             if (!s.onRadio() || "ch53-lift".equals(s.blueprint) || s.iff != iff || s.state != AirSupportSortie.LOITER || !s.dim.equals(l.dimension())) continue;
             GaSupport g = SupportDrivers.supportOf(s.driver, s.shipId);
             if (g == null) continue;

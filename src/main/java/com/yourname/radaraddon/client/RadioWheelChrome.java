@@ -91,6 +91,32 @@ public final class RadioWheelChrome {
 		GuiShaderSafeMesh.restoreAfterGuiMesh();
 	}
 
+    /** Top view, nose up. Uses the same GUI mesh as the radio wheel. */
+    public static void aircraft(GuiGraphics g, int cx, int cy, int model, int color) {
+        float r = red(color), v = green(color), b = blue(color), a = alpha(color);
+        VertexConsumer vc = GuiShaderSafeMesh.quads(g);
+        Matrix4f mat = g.pose().last().pose();
+        if (model == 3 || model == 5) {
+            int w = model == 5 ? 4 : 2;
+            bar(vc, mat, cx - w, cy - 8, cx + w, cy + 4, r, v, b, a);
+            bar(vc, mat, cx - 1, cy + 4, cx + 1, cy + 12, r, v, b, a);
+            bar(vc, mat, cx - 4, cy + 10, cx + 4, cy + 11, r, v, b, a);
+            for (int sign = -1; sign <= 1; sign += 2) {
+                GuiShaderSafeMesh.quad(vc, mat, cx - 10, cy - 4 - 8 * sign, cx + 10, cy - 4 + 8 * sign,
+                        cx + 10, cy - 2 + 8 * sign, cx - 10, cy - 2 - 8 * sign, r, v, b, a);
+            }
+        } else {
+            int wing = model == 1 || model == 2 ? 10 : 13;
+            tri(vc, mat, cx, cy - 13, cx + 2, cy - 4, cx - 2, cy - 4, r, v, b, a);
+            bar(vc, mat, cx - 2, cy - 4, cx + 2, cy + 11, r, v, b, a);
+            for (int side = -1; side <= 1; side += 2) {
+                tri(vc, mat, cx, cy - 5, cx + wing * side, cy + 5, cx, cy + 3, r, v, b, a);
+                tri(vc, mat, cx, cy + 5, cx + 6 * side, cy + 11, cx, cy + 10, r, v, b, a);
+            }
+        }
+        GuiShaderSafeMesh.restoreAfterGuiMesh();
+    }
+
 	public static void item(GuiGraphics g, ItemStack stack, int cx, int cy) {
 		if (g == null || stack == null || stack.isEmpty()) return;
 		g.renderItem(stack, cx - 8, cy - 8);
