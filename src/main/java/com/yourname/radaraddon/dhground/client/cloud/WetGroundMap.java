@@ -28,7 +28,7 @@ final class WetGroundMap {
     private static final CloudPixelUnpack UNPACK = new CloudPixelUnpack();
     private static ClientLevel world;
     private static long tick;
-    private static int texture, centerX, centerZ, fill, refresh, surveyed;
+    private static int texture, centerX, centerZ, fill, refresh;
     private static boolean dirty;
 
     static {
@@ -70,6 +70,8 @@ final class WetGroundMap {
     private static void measure(ClientLevel level, int index, int x, int z) {
         var chunk = RegionalWeatherAccess.loaded(level, x, z);
         if (chunk == null) {
+            // Unknown columns must be retried, unlike a surveyed non-receiver.
+            X[index / 2] = Integer.MIN_VALUE;
             DATA.put(index, 65504f);
             return;
         }
@@ -103,12 +105,13 @@ final class WetGroundMap {
                 || Math.abs(cx-centerX) >= SIDE || Math.abs(cz-centerZ) >= SIDE) {
             world = level;
             tick = now - 1;
-            fill = refresh = surveyed = 0;
+            fill = refresh = 0;
             Arrays.fill(X, Integer.MIN_VALUE);
             for (int i = 1; i < COUNT * 2; i += 2) DATA.put(i, 0f);
             dirty = true;
         }
-        if (cx != centerX || cz != centerZ) {
+        boolean moved = cx != centerX || cz != centerZ;
+        if (moved) {
             centerX = cx;
             centerZ = cz;
             fill = 0;
@@ -124,24 +127,34 @@ final class WetGroundMap {
                 }
             }
         }
-        if (now == tick) return;
+        if (now == tick && !moved) return;
+        int budget = now == tick ? 0 : RegionalPrecipitationRenderer.wetColumns(level, 16);
         tick = now;
-        int budget = RegionalPrecipitationRenderer.wetColumns(level, 16);
         // Newly visible columns first, leaving a share for changes underfoot.
-        while (budget > 2 && fill < COUNT) {
-            int key = ORDER[fill++];
+        // Advance even with zero budget over already known cells after a camera step.
+        while (fill < COUNT) {
+            int key = ORDER[fill];
             int x = cx + (key & MASK) - HALF, z = cz + key / SIDE - HALF;
             int i = (z & MASK) * SIDE + (x & MASK);
-            if (X[i] == x && Z[i] == z) continue;
-            sample(level, i, x, z);
-            if (surveyed < COUNT) surveyed++;
-            budget--;
+            if (X[i] != x || Z[i] != z) {
+                if (budget <= 2) break;
+                sample(level, i, x, z);
+                budget--;
+                if (X[i] != x) break;
+            }
+            fill++;
         }
         while (budget-- > 0) {
             int i = refresh++ & (COUNT - 1);
-            int x = cx - HALF + ((i - cx + HALF) & MASK);
-            int z = cz - HALF + ((i / SIDE - cz + HALF) & MASK);
+            // Refresh must not paint stripes beyond the contiguous survey.
+            if (X[i] == Integer.MIN_VALUE) continue;
+            int x = X[i], z = Z[i];
             sample(level, i, x, z);
+            if (X[i] == Integer.MIN_VALUE) {
+                // A chunk unloaded. Keep the complete inner rings lit.
+                int side = Math.max(0, 2 * Math.max(Math.abs(x-cx), Math.abs(z-cz)) - 1);
+                fill = Math.min(fill, side * side);
+            }
         }
     }
 
@@ -201,10 +214,17 @@ final class WetGroundMap {
         }
         if (!active) program.quartet("WetEye", 0, 0, 0, 0);
         else {
-            // Hide the first incomplete rings after a cut, without resetting on ordinary motion.
-            float ready = Math.min(1f, Math.max(0f, (surveyed - 25) / 200f));
+            // The next hole may be a whole block closer than its ring index
+            // when the eye is near the positive edge of its cell.
+            int radius = HALF - 1;
+            if (fill < COUNT) {
+                int next = ORDER[fill];
+                int ring = Math.max(Math.abs((next & MASK) - HALF), Math.abs(next / SIDE - HALF));
+                radius = Math.max(0, ring - 1);
+            }
+            program.scalar("WetRadius", radius);
             program.quartet("WetEye", (float)(eye.x - 4096 * Math.floor(eye.x / 4096)), (float)eye.y,
-                    (float)(eye.z - 4096 * Math.floor(eye.z / 4096)), Math.min(1f, wetness)*ready);
+                    (float)(eye.z - 4096 * Math.floor(eye.z / 4096)), radius > 2 ? Math.min(1f, wetness) : 0f);
         }
     }
 
