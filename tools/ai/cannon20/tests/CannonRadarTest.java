@@ -29,7 +29,7 @@ public final class CannonRadarTest {
         BlockPos pos = RADAR.east(n + 1);
         Vec3 muzzle = Vec3.atCenterOf(pos).add(1.0 / 32, -3.0 / 32, -profile.halfLength / 16.0);
         return new CannonRadarEntry(pos, profile, Direction.NORTH, muzzle, 400, n == 0 ? 0 : profile.capacity,
-                n == 0 ? null : CannonAmmo.APDS, 4, 0);
+                n == 0 ? null : profile.caliberMm >= 40 ? CannonAmmo.VT : CannonAmmo.APDS, 4, 0);
     }
 
     private static CannonRadarPage wire(CannonRadarPage page) {
@@ -83,6 +83,7 @@ public final class CannonRadarTest {
         for (int i = 0; i < profiles.length; i++) {
             var expected = gun(i, profiles[i]);
             check(picture.cannons().contains(expected) && expected.forward().equals(new Vec3(0, 0, -1)), "local gun");
+            if (i >= 5) check(expected.nextAmmo() == CannonAmmo.VT, "VT retained on radar wire");
             if (i >= 6) {
                 check(expected.rounds() == (i == 6 ? 60 : 36) && expected.meters() == 400
                         && Math.abs(expected.muzzle().z - RADAR.getZ() - .5 + (i == 6 ? 40 : 37) / 16d) < 1e-5,

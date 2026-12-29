@@ -29,10 +29,14 @@ echo "$task" > build/cannon20/latest
 bash tools/ai/tk017_pool/tk017_submit.sh --task-id "$task" --jar "$PWD/build/cannon20/check-cannon20.jar" \
   --vs2 --mode java_restart --resolution 1280x720x24 --out "$out" \
   --scene '{"await_marker":"cannon20.done","timeout_seconds":660,"settle_ticks":5,"set_time":6000,"set_weather":"clear","grab_screenshot":false}'
-python3 -B - "$out/$task-screenshots" <<'PY'
+python3 -B - "$out/$task-screenshots" "$out/$task.log" <<'PY'
 from pathlib import Path
 import sys
 files = sorted(Path(sys.argv[1]).glob('*.png'))
+trace = Path(sys.argv[2]).read_text(encoding='utf-8', errors='replace')
+for token, count in [('C20_DONE PASS', 1), ('C20_VT_REJECT PASS', 5), ('C20_VT_LOAD PASS', 3), ('C20_VT_BURST PASS', 3), ('C20_VT_CONTACT PASS', 1)]:
+    if trace.count(token) != count:
+        raise SystemExit(f"Expected {count} occurrences of {token}, got {trace.count(token)}")
 if [f.name[:2] for f in files] != [f'{n:02}' for n in range(1, 13)] or len({f.read_bytes() for f in files}) != 12:
     raise SystemExit("Expected twelve distinct, settled screenshots")
 PY

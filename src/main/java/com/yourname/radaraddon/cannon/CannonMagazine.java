@@ -5,10 +5,12 @@ import static com.yourname.radaraddon.cannon.AircraftCannonRules.*;
 
 /** A fixed ring preserves the order of mixed and partially replenished belts. */
 public final class CannonMagazine {
+    private final AircraftCannonProfile profile;
     private final byte[] belt;
     private int head, count;
 
     public CannonMagazine(AircraftCannonProfile profile) {
+        this.profile = profile;
         belt = new byte[profile.capacity];
         restore(belt.length, null);
     }
@@ -17,10 +19,12 @@ public final class CannonMagazine {
 
     public void restore(int stored, byte[] sequence) {
         head = 0;
-        count = Math.max(0, Math.min(stored, belt.length));
-        for (int i = 0; i < count; ++i) {
-            belt[i] = sequence != null && sequence.length >= count ? CannonAmmo.decode(sequence[i]).code
-                    : ((count - i) % 2 == 0 ? CannonAmmo.HEI.code : CannonAmmo.API.code);
+        int size = Math.max(0, Math.min(stored, belt.length));
+        count = 0;
+        for (int i = 0; i < size; ++i) {
+            CannonAmmo type = sequence != null && sequence.length >= size ? CannonAmmo.decode(sequence[i])
+                    : ((size - i) % 2 == 0 ? CannonAmmo.HEI : CannonAmmo.API);
+            if (profile.accepts(type)) belt[count++] = type.code;
         }
     }
 
@@ -33,6 +37,7 @@ public final class CannonMagazine {
     }
 
     public int refill(CannonAmmo type, int offered) {
+        if (!profile.accepts(type)) return 0;
         int transferred = Math.min(remaining(offered), belt.length - count);
         int start = (head + count) % belt.length;
         int first = Math.min(transferred, belt.length - start);

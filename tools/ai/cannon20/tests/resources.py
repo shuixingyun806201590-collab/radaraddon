@@ -24,7 +24,7 @@ JOINTS = {'aircraft_cannon_57mm': (22.88, 30), 'aircraft_cannon_75mm': (5.69, 37
 # Top edge of the curved feed and its drum socket in both item and mounted meshes.
 INLETS = {'aircraft_cannon_rotary_20mm': 5.55109, 'heavy_rotary_cannon_30mm': 12.22322,
           'aircraft_cannon_40mm': 11.28601}
-AMMO = ('ammo_hei', 'ammo_api', 'ammo_apds', 'ammo_aphe')
+AMMO = ('ammo_hei', 'ammo_api', 'ammo_apds', 'ammo_aphe', 'ammo_vt')
 CALIBRES = (20, 30, 40, 57, 75)
 SHELLS = tuple(f'shell_{mm}mm_autocannon' for mm in CALIBRES)
 EVENTS = {f'aircraft_cannon_{mm}mm_{kind}': count for mm in CALIBRES
@@ -83,11 +83,11 @@ def language():
     keys = {f'{kind}.radaraddon.{name}' for kind, ids in (
         ('block', GUNS), ('item', AMMO), ('entity', SHELLS), ('subtitles', EVENTS)) for name in ids}
     keys.update(['hud.radaraddon.mount_shift', 'hud.radaraddon.mount_edit', 'block.radaraddon.rack_visual_shift.wrench'])
-    keys.update('tooltip.radaraddon.cannon_' + k for k in 'full heat cooling ammo supply fire belt'.split())
+    keys.update('tooltip.radaraddon.cannon_' + k for k in 'full heat cooling ammo supply fire belt vt_unsupported vt_supply'.split())
     keys.update('ui.radaraddon.cannon.' + k for k in
                 'title distance ammo next empty heat cooling left right above below center static angle save cancel saved denied'.split())
     args = {'mount_shift': 3, 'cannon_ammo': 3, 'cannon_supply': 2, 'cannon_heat': 2,
-            'cannon_cooling': 1, 'cannon_fire': 1, 'cooling': 1, 'saved': 1}
+            'cannon_cooling': 1, 'cannon_fire': 1, 'cooling': 1, 'saved': 1, 'cannon_vt_supply': 2}
     for locale in ('zh_cn', 'en_us'):
         lang = load(ASSETS / f'lang/{locale}.json', keys)
         for k in sorted(keys):
@@ -205,7 +205,7 @@ def models():
             require(data['textures']['skin'] == NS+'block/'+item and data['textures']['particle'] == '#skin'
                     and data['elements'] and all(e['faces'] and all(f['texture'] == '#skin' for f in e['faces'].values())
                                                 for e in data['elements']), f'{item}: box textures')
-    require(len({png(name) for name in (*AMMO, 'aircraft_cannon_20mm', 'aircraft_cannon_30mm')}) == 6,
+    require(len({png(name) for name in (*AMMO, 'aircraft_cannon_20mm', 'aircraft_cannon_30mm')}) == len(AMMO)+2,
             'duplicate skin')
 
 
@@ -237,7 +237,7 @@ def main():
     keys, clips = language(), audio()
     print(f'CANNON_RESOURCES PASS guns={len(GUNS)} supplies={len(AMMO)} recipes={len(GUNS)+len(AMMO)} '
           f'loot={len(GUNS)} orientations={len(GUNS)*6} obj={len(GUNS)+2*len(MOVING)} '
-          f'inlets={len(INLETS)} skins=6 locales=2 keys={keys} events={len(EVENTS)} clips={clips}')
+          f'inlets={len(INLETS)} skins={len(AMMO)+2} locales=2 keys={keys} events={len(EVENTS)} clips={clips}')
 
 
 if __name__ == '__main__':

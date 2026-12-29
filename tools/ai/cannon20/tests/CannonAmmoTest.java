@@ -21,7 +21,18 @@ public final class CannonAmmoTest {
         ok(b.rounds() == p.capacity && b.refill(APHE,250) == 0);
         for (int i=0; i<p.capacity; ++i) ok(b.consume() == (i%2==0 ? HEI : API));
         ok(b.consume() == null && b.next()==null && b.rounds()==0);
+        boolean acceptsVt = p == SINGLE_40 || p == SINGLE_57 || p == SINGLE_75;
+        ok(p.accepts(VT) == acceptsVt);
         for (CannonAmmo a : CannonAmmo.values()) {
+            if (a == VT && !acceptsVt) {
+                ok(b.refill(VT,250)==0 && b.rounds()==0 && b.next()==null);
+                ok(b.refill(API,3)==3);
+                byte[] saved=b.snapshot();
+                ok(b.refill(VT,250)==0 && b.rounds()==3 && Arrays.equals(saved,b.snapshot()));
+                b.restore(0,null);
+                continue;
+            }
+            ok(p.accepts(a));
             int count = Math.min(250,p.capacity);
             ok(b.refill(a,255)==count && b.next()==a);
             CannonCycle c = new CannonCycle(p);
@@ -96,7 +107,7 @@ public final class CannonAmmoTest {
         eq(p.spread(0),cold); eq(p.spread(20),hot);
         double[] damage={1,1.25,1.55,1.35}, penetration={.8,1.8,2.6,2};
         double[] radii={3.2,.8,0,1.8}, splash={1,.4,0,1.25};
-        for(CannonAmmo a : CannonAmmo.values()) {
+        for(CannonAmmo a : new CannonAmmo[]{HEI,API,APDS,APHE}) {
             int i=a.code-1;
             eq(p.speed(a),speed*(a==APDS ? 1.25 : 1));
             eq(p.penetration(a),penetration[i]);
@@ -157,7 +168,8 @@ public final class CannonAmmoTest {
     }
 
     public static void main(String[] args) {
-        ok(AircraftCannonProfile.values().length==8 && CannonAmmo.values().length==4);
+        ok(AircraftCannonProfile.values().length==8 && CannonAmmo.values().length==5);
+        ok(VT.code==5 && CannonAmmo.decode(5)==VT);
         for (AircraftCannonProfile p : AircraftCannonProfile.values()) {
             supply(p);
             cycle(p);
@@ -167,7 +179,7 @@ public final class CannonAmmoTest {
             ok(p.splash(APHE,0)>p.splash(HEI,0));
             ok(p.direct(APDS,true)>p.direct(APHE,true) && p.direct(APDS,true)>p.direct(API,true));
         }
-        for (CannonAmmo a : CannonAmmo.values()) {
+        for (CannonAmmo a : new CannonAmmo[]{HEI,API,APDS,APHE}) {
             CannonMagazine large = new CannonMagazine(SINGLE_30), small = new CannonMagazine(SINGLE_20);
             large.restore(0,null); small.restore(0,null);
             int left=250-large.refill(a,250);
@@ -182,6 +194,6 @@ public final class CannonAmmoTest {
         ok(!AircraftCannonRules.armoredCore("example","ai_manager"));
         rates();
         convergence();
-        System.out.println("CannonAmmoTest PASS  "+checks+" checks, eight profiles, four shared payloads");
+        System.out.println("CannonAmmoTest PASS  "+checks+" checks, eight profiles, four shared payloads plus VT at 40mm and above");
     }
 }

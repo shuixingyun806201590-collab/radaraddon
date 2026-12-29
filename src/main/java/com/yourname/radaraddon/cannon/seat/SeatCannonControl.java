@@ -87,6 +87,14 @@ public final class SeatCannonControl {
 
     private int tick() { return level.getServer().getTickCount(); }
 
+    /** Capture the operator at launch even if the pilot dismounts while a round is in flight. */
+    @Nullable
+    public static java.util.UUID firingPilot(ServerLevel level, long shipId) {
+        var control = ACTIVE.get(shipId);
+        return control != null && control.level == level && control.authorized(control.tick())
+                && control.trigger.active(control.tick()) ? control.pilot.getUUID() : null;
+    }
+
     /** Called by each loaded cannon BE. A non-null value is the local axis of the live nose reticle. */
     @Nullable
     public static Direction trigger(ServerLevel level, BlockPos pos) {

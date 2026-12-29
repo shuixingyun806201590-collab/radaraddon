@@ -22,6 +22,7 @@ public final class CannonSupplyItem extends Item {
             case API -> AircraftCannonRegistry.API;
             case APDS -> AircraftCannonRegistry.APDS;
             case APHE -> AircraftCannonRegistry.APHE;
+            case VT -> AircraftCannonRegistry.VT;
         };
         ItemStack stack = new ItemStack(item.get());
         if (rounds < AircraftCannonRules.CAPACITY) stack.getOrCreateTag().putInt("ammo", rounds);
@@ -35,7 +36,8 @@ public final class CannonSupplyItem extends Item {
     }
 
     @Override public void appendHoverText(ItemStack stack, Level level, List<Component> lines, TooltipFlag flag) {
-        lines.add(Component.translatable("tooltip.radaraddon.cannon_supply", rounds(stack), AircraftCannonRules.CAPACITY));
+        String key = type == CannonAmmo.VT ? "tooltip.radaraddon.cannon_vt_supply" : "tooltip.radaraddon.cannon_supply";
+        lines.add(Component.translatable(key, rounds(stack), AircraftCannonRules.CAPACITY));
         lines.add(Component.translatable("tooltip.radaraddon.cannon_belt"));
     }
 

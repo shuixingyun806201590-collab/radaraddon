@@ -684,7 +684,7 @@ def export_30(key,housing,hand_scale,half_length,centre,drum=None,suffix="_drum"
 
 
 def supply(item,tip):
-    # The four supply cases share the same unpainted body. Only the rounds differ.
+    # Supply cases share the same bare steel body. Only the rounds differ.
     img = Image.new("RGB",(64,64),COLORS[2])
     d = ImageDraw.Draw(img)
     for i,c in enumerate(COLORS[:6]):
@@ -706,6 +706,11 @@ def supply(item,tip):
         if item=="ammo_aphe":
             d.line((9,y,10,y),"#57788F")
             d.line((11,y,11,y+2),tip)
+        elif item=="ammo_vt":
+            # One-pixel seafoam band behind a steel nose.
+            d.point((9,y),"#B5D6CC")
+            d.line((10,y,10,y+2),COLORS[3])
+            d.point((10,y),COLORS[4])
     d.rectangle((16,36,24,52),COLORS[1])
     d.rectangle((17,37,23,51),COLORS[3])
     d.rectangle((18,38,22,42),COLORS[0])
@@ -771,7 +776,8 @@ def generate():
     export_large(57,aircraft_cannon_57mm.build(),{"muzzle_sleeve","barrel_main"},32)
     export_large(75,aircraft_cannon_75mm.build(),{"muzzle_tip","barrel_exposed"},29)
     for name,colour in (("ammo_hei",COLORS[8]),("ammo_api",COLORS[7]),
-                        ("ammo_apds",COLORS[5]),("ammo_aphe","#3C6179")):
+                        ("ammo_apds",COLORS[5]),("ammo_aphe","#3C6179"),
+                        ("ammo_vt","#8DB6AC")):
         supply(name,colour)
 
 

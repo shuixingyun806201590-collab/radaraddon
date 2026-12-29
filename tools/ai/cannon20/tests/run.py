@@ -9,5 +9,6 @@ output.mkdir(exist_ok=True)
 cp = ';'.join((str(output),str(root/'build/classes/java/main'),(root/'build/director.cp').read_text().strip()))
 subprocess.run(['javac','-proc:none','-encoding','UTF-8','-classpath',cp,'-d',output,*base.glob('*.java')],check=True)
 subprocess.run([sys.executable, '-B', base/'resources.py'], check=True)
-for test in ('cannon.CannonAmmoTest', 'client.MountShiftTest', 'cannon.seat.SeatCannonTest', 'cannon.CannonRadarTest'):
+for test in ('cannon.CannonAmmoTest', 'cannon.CannonVtTest', 'client.MountShiftTest',
+             'cannon.seat.SeatCannonTest', 'cannon.CannonRadarTest'):
     subprocess.run(['java','-cp',cp,'com.yourname.radaraddon.' + test],cwd=output,check=True)

@@ -8,6 +8,8 @@ import com.yourname.radaraddon.cannon.AircraftCannonShell;
 import com.yourname.radaraddon.cannon.client.CannonSettingsScreen;
 import static com.yourname.radaraddon.cannon.AircraftCannonRegistry.*;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
@@ -56,7 +58,9 @@ public final class Cannon20Probe {
             "06-40mm", "07-57mm", "08-75mm", "09-embedded", "10-supply", "11-icons", "12-settings"};
     private static final int[] FUSE_MODELS = {1, 5, 6, 7};
     private static final int STANDARD = 4;
-    private static final String[] AMMO = {"MIXED", "HEI", "API", "APDS", "APHE"};
+    private static final String[] AMMO = {"MIXED", "HEI", "API", "APDS", "APHE", "VT"};
+    private static final int SUPPLIES = AMMO.length - 1;
+    private static final int VT_START = WEAPONS * STANDARD + 2 * FUSE_MODELS.length;
     private static CompletableFuture<Void> pending;
     private static boolean done = System.getProperty("tk017.slot") == null;
     private static int view = -1, ticks = -65, frames;
@@ -70,6 +74,8 @@ public final class Cannon20Probe {
     private static int test, fired, impacts;
     private static long startTick, lastShot;
     private static boolean fuseTrial;
+    private static boolean vtTrial, restorePeaceful;
+    private static Mob safeTarget, airTarget;
     private static AircraftCannonShell fuseRound;
     private static long armedAt = -1;
     private static int pickPhase, pickTick, useEvents;
@@ -130,6 +136,7 @@ public final class Cannon20Probe {
             case 2 -> API.get();
             case 3 -> APDS.get();
             case 4 -> APHE.get();
+            case 5 -> VT.get();
             default -> throw new IllegalArgumentException("supply " + n);
         };
     }
@@ -144,10 +151,11 @@ public final class Cannon20Probe {
 
     // Independent expectations: never derive pass criteria from the production profiles.
     private static int model() {
+        if (vtTrial) return Math.min(7, 5 + test - VT_START);
         if (fuseTrial) return FUSE_MODELS[(test - WEAPONS * STANDARD) / 2];
         return test / STANDARD;
     }
-    private static int loadout() { return fuseTrial ? 4 : test % STANDARD; }
+    private static int loadout() { return vtTrial ? 5 : fuseTrial ? 4 : test % STANDARD; }
     private static boolean rotary() { return model() == 2; }
     private static boolean heavy() { return model() == 3; }
     private static boolean twin() { return model() == 4; }
@@ -310,7 +318,70 @@ public final class Cannon20Probe {
                 "next ammo " + feed().nextAmmo());
         verifyBelt(code);
         if (code == 4 && !fuseTrial) System.out.println("C20_APHE PASS " + weapon(model()) + " reload=" + taken + " boxLeft=" + (250-taken));
+        if (code == 5 && test < VT_START + 3) System.out.println("C20_VT_LOAD PASS " + weapon(model()) + " reload=" + taken + " boxLeft=" + (250-taken));
         check(tester.setGameMode(GameType.SPECTATOR), "spectator restore");
+    }
+
+    private static void rejectVt() {
+        // A non-full mixed belt rules out the ordinary full-magazine rejection.
+        var level = tester.serverLevel();
+        setAmmo(2);
+        var original = vanillaGun().saveWithoutMetadata().getByteArray("belt");
+        check(tester.setGameMode(GameType.SURVIVAL), "VT survival");
+        var box = new ItemStack(VT.get());
+        tester.setItemInHand(InteractionHand.MAIN_HAND, box.copy());
+        var hit = new BlockHitResult(Vec3.atCenterOf(gun), Direction.EAST, gun, false);
+        var result = level.getBlockState(gun).use(level, tester, InteractionHand.MAIN_HAND, hit);
+        check(result == net.minecraft.world.InteractionResult.FAIL && ItemStack.matches(box, tester.getMainHandItem())
+                && feed().rounds() == 2
+                && java.util.Arrays.equals(original, vanillaGun().saveWithoutMetadata().getByteArray("belt")),
+                "VT changed incompatible gun or box " + weapon(model()));
+        check(tester.setGameMode(GameType.SPECTATOR), "VT spectator restore");
+        System.out.println("C20_VT_REJECT PASS " + weapon(model()) + " belt=2 boxLeft=250");
+    }
+
+    private static Mob hostile(int distance) {
+        var level = tester.serverLevel();
+        var point = center().add(2, -1, -distance);
+        check(level.hasChunkAt(BlockPos.containing(point)), "VT target chunk");
+        Mob mob = net.minecraft.world.entity.EntityType.HUSK.create(level);
+        check(mob != null, "VT target");
+        mob.setNoAi(true);
+        mob.setNoGravity(true);
+        mob.setPersistenceRequired();
+        mob.setPos(point);
+        check(level.addFreshEntity(mob), "VT target spawn");
+        return mob;
+    }
+
+    private static void vtTargets() {
+        var level = tester.serverLevel();
+        // This runs only in the disposable TK-017 world after the steel plate has been removed.
+        if (test == VT_START && level.getServer().getWorldData().getDifficulty() == Difficulty.PEACEFUL) {
+            restorePeaceful = true;
+            level.getServer().setDifficulty(Difficulty.EASY, true);
+        }
+        if (test == VT_START + 3)
+            check(level.setBlock(gun.north(6), Blocks.BEDROCK.defaultBlockState(), 3), "VT contact plate");
+        safeTarget = hostile(4);
+        airTarget = hostile(18);
+    }
+
+    private static void checkBurst(AircraftCannonShell shell, Vec3 point, double traveled) {
+        if (test == VT_START + 3) {
+            check(!shell.detonatedByProximity() && !shell.fuseArmed() && traveled < 12 && contactAtTarget(point),
+                    "VT immediate HE contact");
+            System.out.println("C20_VT_CONTACT PASS 75mm travel=" + traveled + " proximity=false");
+            return;
+        }
+        double radius = forty() ? 3.5 : model() == 6 ? 4.5 : 5.5;
+        double gap = Math.sqrt(airTarget.getBoundingBox().distanceToSqr(point));
+        check(shell.detonatedByProximity() && traveled >= 12 - 1e-5 && traveled < 19
+                        && gap > .1 && gap <= radius + .01 && safeTarget.isAlive()
+                        && !airTarget.isRemoved() && airTarget.getHealth() < airTarget.getMaxHealth(),
+                "VT expected off-axis airburst " + weapon(model()) + " travel=" + traveled + " gap=" + gap);
+        System.out.println("C20_VT_BURST PASS " + weapon(model()) + " travel=" + traveled
+                + " gap=" + gap + " radius=" + radius + " safety=12");
     }
 
     private static void begin() {
@@ -320,11 +391,13 @@ public final class Cannon20Probe {
         install(model()); // reset heat, spin and tube number for each cold start
         if (loadout() == 0) {
             geometry();
+            if (model() < 5) rejectVt();
             refill(4);
             install(model());
             setAmmo(loaded());
             verifyBelt(0);
         } else refill(loadout());
+        if (vtTrial) vtTargets();
         startTick = level.getGameTime();
         readyToShoot = true;
         check(level.setBlock(gun.below(), Blocks.REDSTONE_BLOCK.defaultBlockState(), 3), "redstone");
@@ -356,6 +429,8 @@ public final class Cannon20Probe {
             check(!shell.fuseArmed(), "APHE armed before contact");
             fuseRound = shell;
         }
+        if (vtTrial) check(!shell.detonatedByProximity() && safeTarget.isAlive() && airTarget.isAlive(),
+                "VT targets must be present at launch");
         lastShot = now;
         fired++;
         System.out.println("C20_SHOT test=" + test + " #" + fired + " t=" + now + " elapsed=" + (now-startTick)
@@ -371,7 +446,8 @@ public final class Cannon20Probe {
         var origin = launches.remove(((net.minecraft.world.entity.Entity)shell).getUUID());
         check(origin != null, "unmatched impact");
         double distance = at.distanceTo(origin);
-        check(contactAtTarget(at) && distance <= 5, "wall " + at);
+        if (vtTrial) checkBurst(shell, at, distance);
+        else check(contactAtTarget(at) && distance <= 5, "wall " + at);
         if (fuseTrial) {
             long now = tester.serverLevel().getGameTime();
             check(shell == fuseRound && armedAt >= 0 && now == armedAt + 1, "APHE removal " + now + " armed " + armedAt);
@@ -413,6 +489,20 @@ public final class Cannon20Probe {
             level.removeBlock(gun.below(), false);
         }
         readyToShoot = false;
+        if (vtTrial) {
+            safeTarget.discard();
+            airTarget.discard();
+            if (test < VT_START + 3) {
+                ++test;
+                begin();
+                return;
+            }
+            if (restorePeaceful) level.getServer().setDifficulty(Difficulty.PEACEFUL, true);
+            vtTrial = false;
+            install(0);
+            completed = true;
+            return;
+        }
         if (!fuseTrial) {
             System.out.println("C20_FIRE PASS " + weapon(model()) + " " + AMMO[loadout()] + " rounds=" + fired
                     + " hit=" + impacts + " left=" + feed().rounds() + " spin=" + spin() + " group=" + group()
@@ -446,7 +536,7 @@ public final class Cannon20Probe {
         entityPlate.discard();
         entityPlate = null;
         fuseRound = null;
-        if (test + 1 < WEAPONS * STANDARD + 2 * FUSE_MODELS.length) {
+        if (test + 1 < VT_START) {
             test++;
             armedAt = -1;
             fuseContact = null;
@@ -454,8 +544,10 @@ public final class Cannon20Probe {
             begin();
             return;
         }
-        install(0);
-        completed = true;
+        fuseTrial = false;
+        vtTrial = true;
+        ++test;
+        begin();
     }
 
     private static void installPlate(boolean first) {
@@ -598,7 +690,7 @@ public final class Cannon20Probe {
                 check(tester.setGameMode(GameType.SURVIVAL), "held supply");
                 tester.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(HEI.get()));
                 for (int i = 0; i < WEAPONS; i++) tester.getInventory().setItem(18 + i, new ItemStack(weapon(i)));
-                for (int i = 0; i < 4; i++) tester.getInventory().setItem(18 + WEAPONS + i, new ItemStack(supply(i + 1)));
+                for (int i = 0; i < SUPPLIES; i++) tester.getInventory().setItem(18 + WEAPONS + i, new ItemStack(supply(i + 1)));
                 tester.inventoryMenu.broadcastChanges();
             }
             tester.setDeltaMovement(Vec3.ZERO);
@@ -659,13 +751,14 @@ public final class Cannon20Probe {
         GuiGraphics g = e.getGuiGraphics();
         int margin = (g.guiWidth() - 176) / 2;
         for (int i = 0; i < WEAPONS; i++) if (!inv.getItem(18 + i).is(weapon(i).asItem())) return;
-        for (int i = 0; i < 4; i++) if (!inv.getItem(18 + WEAPONS + i).is(supply(i + 1))) return;
+        for (int i = 0; i < SUPPLIES; i++) if (!inv.getItem(18 + WEAPONS + i).is(supply(i + 1))) return;
         for (int side = 0; side < 2; side++) {
             int columns = side == 0 ? 2 : 1;
-            int scale = Math.max(1, Math.min((g.guiHeight() / 4 - 16) / 16, (margin / columns - 20) / 16));
-            for (int i = 0; i < 4 * columns; i++) {
+            int rows = side == 0 ? WEAPONS / columns : SUPPLIES;
+            int scale = Math.max(1, Math.min((g.guiHeight() / rows - 16) / 16, (margin / columns - 20) / 16));
+            for (int i = 0; i < rows * columns; i++) {
                 int x = side == 0 ? margin * (2 * (i % 2) + 1) / 4 : g.guiWidth() - margin / 2;
-                int y = g.guiHeight() * (2 * (i / columns) + 1) / 8;
+                int y = g.guiHeight() * (2 * (i / columns) + 1) / (rows * 2);
                 icon(g, inv.getItem(18 + (side == 0 ? 0 : WEAPONS) + i), x, y, scale);
             }
         }

@@ -1,24 +1,25 @@
 package com.yourname.radaraddon.cannon;
 
-/** Weapon base values. All models accept the same four inventories. */
+/** Weapon base values. Four shared payloads and a calibre-gated proximity round. */
 public enum AircraftCannonProfile {
-    // id, capacity, interval, volley, speed, damage, cold/hot spread, barrel half-length, shift range, spin-up, warning/limit, cooldown
-    SINGLE_20("aircraft_cannon_20mm", 250, 2, 1, 8.5, 14, .35, .75, 18, 24, 0, 0, 0, 0),
-    SINGLE_30("aircraft_cannon_30mm", 150, 3, 1, 7.6, 28, .45, .95, 20, 28, 0, 0, 0, 0),
-    ROTARY_20("aircraft_cannon_rotary_20mm", 500, 1, 2, 8.8, 14, .85, 1.65, 18, 24, 5, 0, 0, 0),
-    HEAVY("heavy_rotary_cannon_30mm", 800, 1, 3, 8.2, 24, .95, 1.75, 22, 36, 6, 120, 180, 80),
-    TWIN("twin_autocannon_30mm", 250, 1, 2, 8.0, 26, .65, 1.25, 20, 28, 0, 60, 90, 60),
-    SINGLE_40("aircraft_cannon_40mm", 80, 7, 1, 7.2, 46, .35, .85, 23, 36, 0, 0, 0, 0),
-    SINGLE_57("aircraft_cannon_57mm", 60, 10, 1, 7.8, 68, .20, .50, 40, 44, 0, 0, 0, 0),
-    SINGLE_75("aircraft_cannon_75mm", 36, 27, 1, 8.2, 96, .18, .45, 37, 44, 0, 0, 0, 0);
+    // id, calibre, capacity, interval, volley, speed, damage, cold/hot spread, barrel half-length, shift range, spin-up, warning/limit, cooldown
+    SINGLE_20("aircraft_cannon_20mm", 20, 250, 2, 1, 8.5, 14, .35, .75, 18, 24, 0, 0, 0, 0),
+    SINGLE_30("aircraft_cannon_30mm", 30, 150, 3, 1, 7.6, 28, .45, .95, 20, 28, 0, 0, 0, 0),
+    ROTARY_20("aircraft_cannon_rotary_20mm", 20, 500, 1, 2, 8.8, 14, .85, 1.65, 18, 24, 5, 0, 0, 0),
+    HEAVY("heavy_rotary_cannon_30mm", 30, 800, 1, 3, 8.2, 24, .95, 1.75, 22, 36, 6, 120, 180, 80),
+    TWIN("twin_autocannon_30mm", 30, 250, 1, 2, 8.0, 26, .65, 1.25, 20, 28, 0, 60, 90, 60),
+    SINGLE_40("aircraft_cannon_40mm", 40, 80, 7, 1, 7.2, 46, .35, .85, 23, 36, 0, 0, 0, 0),
+    SINGLE_57("aircraft_cannon_57mm", 57, 60, 10, 1, 7.8, 68, .20, .50, 40, 44, 0, 0, 0, 0),
+    SINGLE_75("aircraft_cannon_75mm", 75, 36, 27, 1, 8.2, 96, .18, .45, 37, 44, 0, 0, 0, 0);
 
     public final String id;
-    public final int capacity, interval, volley, halfLength, range, spinUp, warning, threshold, cooldown;
+    public final int caliberMm, capacity, interval, volley, halfLength, range, spinUp, warning, threshold, cooldown;
     private final double baseSpeed, power, cold, hot;
 
-    AircraftCannonProfile(String id, int capacity, int interval, int volley, double speed, double damage,
+    AircraftCannonProfile(String id, int caliberMm, int capacity, int interval, int volley, double speed, double damage,
                           double cold, double hot, int halfLength, int range, int spinUp, int warning, int threshold, int cooldown) {
         this.id = id;
+        this.caliberMm = caliberMm;
         this.capacity = capacity;
         this.interval = interval;
         this.volley = volley;
@@ -34,7 +35,16 @@ public enum AircraftCannonProfile {
         this.hot = hot;
     }
 
-    public boolean large() { return this != SINGLE_20 && this != ROTARY_20; }
+    public boolean accepts(CannonAmmo ammo) { return ammo != null && (ammo != CannonAmmo.VT || caliberMm >= 40); }
+    public double proximityRadius() {
+        return switch (caliberMm) {
+            case 40 -> 3.5;
+            case 57 -> 4.5;
+            case 75 -> 5.5;
+            default -> 0;
+        };
+    }
+    public boolean large() { return caliberMm >= 30; }
     public boolean rapid() { return volley > 1; }
     public boolean thermal() { return threshold > 0; }
     // Barrel travel in pixels, return time in ticks, capped ship recoil and additional muzzle effects.
@@ -60,12 +70,15 @@ public enum AircraftCannonProfile {
     public float direct(CannonAmmo ammo, boolean armored) {
         return (float)(power * ammo.damage * (armored ? penetration(ammo) : 1));
     }
-    public double radius(CannonAmmo ammo) { return ammo == CannonAmmo.APHE ? (large() ? 1.8 : 1.2) : (large() ? 3.2 : 2.2) * ammo.radius; }
+    public double radius(CannonAmmo ammo) {
+        if (ammo == CannonAmmo.VT) return proximityRadius();
+        return ammo == CannonAmmo.APHE ? (large() ? 1.8 : 1.2) : (large() ? 3.2 : 2.2) * ammo.radius;
+    }
     public float splash(CannonAmmo ammo, double distance) {
         double radius = radius(ammo);
         if (radius <= 0 || distance > radius) return 0;
         double core = sliding() ? switch (ammo) {
-            case HEI -> 2.2;
+            case HEI, VT -> 2.2;
             case APHE -> 1.2;
             default -> 0;
         } : 0;
