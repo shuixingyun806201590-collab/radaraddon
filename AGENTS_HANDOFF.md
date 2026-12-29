@@ -4,6 +4,8 @@
 
 ## 活跃任务
 
+- **lmur1229 · [产品 305](docs/ai/tasks/2026-12-29-lmur.md)**　Codex 在 D:/CodexBuilds/lmur1229，integrate-optics-20261228。单挂/四联、红外/电视与头瞄已接入，按用户意见移除尾翼双突出件。TK-017 单世界 13 图通过，交统包，未部署。
+
 - **optics28 · [观瞄与跟飞](docs/ai/tasks/2026-12-28-optics.md)**　Codex，D:/CodexBuilds/radar-optics-1226，海猴 integrate-optics-20261228 基于 987fb6c5ef49，B/T、激光与弹效 be4a1e53a0a1 含 4b2cf889cf3e。两轮 TK-017 已验，底栏 TOF 去重已编译和回归。交 guard-50 合包，未部署。
 
 - 海猴武直与 RTS · Codex 70a83 · integrate-heli-rts-1228 · D:/CodexBuilds/heli-rts1228 · [任务卡](docs/ai/tasks/2026-12-28-heli-rts.md) · 基线 987fb6c5ef49，接口先行，本轮不覆盖。

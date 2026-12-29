@@ -136,6 +136,12 @@ public class RackBlock extends Block implements EntityBlock, CannonContraptionPr
 		double hitY = hit.getLocation().y;
 		double hitZ = hit.getLocation().z;
 		Direction direction = hit.getDirection();
+		if (entity.getMainHandItem().isEmpty() && entity.getOffhandItem().is(
+				com.yourname.radaraddon.bread.init.MianbaosModernwarfareModItems.LMUR_305.get())) {
+			if (hand == InteractionHand.MAIN_HAND) return InteractionResult.PASS;
+			return com.yourname.radaraddon.bread.cannon.RackLoadMap.tryPlayerReload(world, pos, entity, hand)
+					? InteractionResult.sidedSuccess(world.isClientSide) : InteractionResult.PASS;
+		}
 		// FAB-3000 / FAB-9000 / GBU-57 load onto this same rack (heavy-bomb loaded-rack blocks).
 		if (com.yourname.radaraddon.munitions.heavy.HeavyBombLoading.tryLoad(world, pos, blockstate, entity)) return InteractionResult.SUCCESS;
 		RackreloadProcedure.execute(world, x, y, z, entity);

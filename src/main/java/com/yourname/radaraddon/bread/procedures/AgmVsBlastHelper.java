@@ -31,7 +31,9 @@ public final class AgmVsBlastHelper {
 		}
 		TaovHeBlast.detonate(level, source, center, power);
 		TaovHeBlast.splashNearbyShips(level, source, center, power, impulse, debitAi);
-		TaovHeBlast.punchShip(level, shipId, impulse, impulseFor(power));
+		TaovHeBlast.punchShip(level, shipId, impulse,
+				source instanceof com.yourname.radaraddon.bread.entity.Lmur305TvguidedtansheEntity
+						? TaovHeBlast.LMUR_IMPULSE : impulseFor(power));
 	}
 
 	public static void coneBlast(ServerLevel level, Entity source, Vec3 origin, Vec3 jetDir, double length,

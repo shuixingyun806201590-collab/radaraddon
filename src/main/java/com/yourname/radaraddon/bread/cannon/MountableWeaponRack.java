@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.bread.cannon;
 
 import com.yourname.radaraddon.LaserPodRackScan;
+import com.yourname.radaraddon.bread.block.Lmur305RackBlock;
 import com.yourname.radaraddon.bread.block.Mixedjdamrack1Block;
 import com.yourname.radaraddon.bread.block.Mixedjdamrack2Block;
 import com.yourname.radaraddon.bread.block.Mixedjdamrack3Block;
@@ -79,6 +80,11 @@ public final class MountableWeaponRack {
 		BlockState kg = com.yourname.radaraddon.munitions.kg.KgDrop.nextAfterFire(current);
 		if (kg != null) return kg;
 		Block b = current.getBlock();
+        if (b instanceof Lmur305RackBlock && current.hasProperty(Lmur305RackBlock.COUNT)) {
+            int count = Lmur305RackBlock.rounds(current);
+            return count > 1 ? current.setValue(Lmur305RackBlock.COUNT, count - 1)
+                    : copyFacing(current, MianbaosModernwarfareModBlocks.MIXEDRACK.get().defaultBlockState());
+        }
 		if (RocketpodOps.isLight(b)) {
 			return RocketpodOps.nextLight(current);
 		}

@@ -206,6 +206,8 @@ public final class AirbornePylonSnap {
             case 24 -> "CLB";
             case 25 -> "INC";
             case 45 -> "GAS";
+            case LaserPodRackScan.KIND_LMUR -> "305";
+            case LaserPodRackScan.KIND_LMUR_QUAD -> "305-Q";
             case 46 -> "KH38";
             case 47 -> "VKHR";
             case 48 -> "S25O";

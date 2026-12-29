@@ -3,6 +3,12 @@ package com.yourname.radaraddon.bread.cannon;
 import com.yourname.radaraddon.AamDropSafe;
 import com.yourname.radaraddon.LaserPodRackScan;
 import com.yourname.radaraddon.airborne.PendingPgBind;
+import com.yourname.radaraddon.aam.RackVisualShift;
+import com.yourname.radaraddon.bread.block.Lmur305RackBlock;
+import com.yourname.radaraddon.eo.OpticalWeaponService;
+import com.yourname.radaraddon.munition.MunitionLoad;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import com.yourname.radaraddon.world.ExistingBlockEntities;
 import com.yourname.radaraddon.bread.entity.Agm1tansheEntity;
 import com.yourname.radaraddon.bread.entity.Agm2tansheEntity;
 import com.yourname.radaraddon.bread.entity.Agm3tansheEntity;
@@ -50,6 +56,8 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.registries.ForgeRegistries;
 import org.jetbrains.annotations.Nullable;
 
+import java.util.function.BooleanSupplier;
+
 /**
  * Spawn munitions from a pylon {@link BlockState} that may live in a Create contraption
  * (world {@code getBlockState} is air after assembly).
@@ -58,7 +66,36 @@ public final class RackMunitionLaunch {
 
 	private RackMunitionLaunch() {}
 
+    /** Check the arming interval and match the exact loaded rail. */
+    public static boolean fireLmur(ServerLevel level, BlockPos pos, BlockState state) {
+        if (!VsPhysics.isLiveLevel(level) || !(state.getBlock() instanceof Lmur305RackBlock)
+                || ExistingBlockEntities.blockState(level, pos) != state || RackNativeFire.blocked(level, pos)
+                || !MunitionLoad.canFire(level, pos)) return false;
+        var be = ExistingBlockEntities.get(level, pos);
+        if (be == null || be.isRemoved()) return false;
+        Vec3 local = Lmur305RackBlock.railCenter(state, pos, RackVisualShift.readForge(be));
+        Object ship = VsPhysics.shipAt(level, pos);
+        Vec3 center = ship == null ? local : VsPhysics.pointToWorld(ship, local, false);
+        if (center == null) return false;
+        Vec3 axis = RackVsLaunch.resolveSeat(level, pos.getX(), pos.getY(), pos.getZ(),
+                RackVsLaunch.pitchBiasAt(level, pos.getX(), pos.getY(), pos.getZ())).dir();
+        var launch = new RackLaunchSpawn(center.x, center.y, center.z, axis.x, axis.y, axis.z);
+        return spawn(level, state, launch, pos, () -> {
+            if (level.getBlockState(pos) != state || be.isRemoved()) return false;
+            BlockState next = MountableWeaponRack.nextAfterFire(state);
+            // The empty mixed rack has no inventory. Let onRemove return any unrelated stored items.
+            if (next.hasBlockEntity()) RackStateSwap.setKeepingData(level, pos, next);
+            else level.setBlock(pos, next, 3);
+            return level.getBlockState(pos) == next;
+        });
+    }
+
 	public static boolean spawn(ServerLevel sl, BlockState state, RackLaunchSpawn launch, BlockPos tagPos) {
+        return spawn(sl, state, launch, tagPos, null);
+    }
+
+    static boolean spawn(ServerLevel sl, BlockState state, RackLaunchSpawn launch, BlockPos tagPos,
+                         @Nullable BooleanSupplier consumeLmur) {
 		if (sl == null || state == null || launch == null) {
 			return false;
 		}
@@ -70,6 +107,8 @@ public final class RackMunitionLaunch {
 		if (slot == null || !slot.loaded()) {
 			return false;
 		}
+        boolean lmur = LaserPodRackScan.isLmurKind(slot.kind());
+        if (lmur && (consumeLmur == null || !OpticalWeaponService.canLaunchLmur(sl, tagPos))) return false;
 		if (state.getBlock() instanceof com.yourname.radaraddon.munitions.heavy.HeavyBombRackBlock heavy) {
 			BlockEntity source = ContraptionRackAccess.blockEntityAt(sl, tagPos);
 			if (source == null || source.isRemoved()) return false;
@@ -123,11 +162,22 @@ public final class RackMunitionLaunch {
 			}
 		}
 		if (!com.yourname.radaraddon.eo.OpticalWeaponService.defaultAgmBeforeSpawn(arrow, tagPos)) return false;
+        if (lmur && !OpticalWeaponService.owns(arrow)) return false;
 		if (arrow instanceof com.yourname.radaraddon.pbk.PbkBombEntity pbk)
 			com.yourname.radaraddon.pbk.PbkRackLaunch.configure(pbk, sl, tagPos);
 		if (!RackNativeFire.add(sl,tagPos,arrow)) {
 			return false;
 		}
+        if (lmur) {
+            // Join listeners can deny admission or replace the rack. Never consume a replacement or duplicate a shot.
+            if (arrow.isRemoved() || sl.getEntity(arrow.getUUID()) != arrow || !consumeLmur.getAsBoolean()) {
+                if (!arrow.isRemoved()) arrow.discard();
+                PendingPgBind.reject();
+                return false;
+            }
+            MunitionLoad.onFired(sl, tagPos);
+            LaserPodRackScan.invalidateCacheNear(tagPos);
+        }
 		play(sl, arrow, slot.kind());
 		if (LaserPodRackScan.isAgmKind(kind) || LaserPodRackScan.isOpticalMitlKind(kind)
 				|| LaserPodRackScan.isAtgmDualKind(kind)) {
@@ -171,6 +221,7 @@ public final class RackMunitionLaunch {
 
 	@Nullable
 	private static AbstractArrow createArrow(ServerLevel sl, BlockState state, byte kind) {
+        if (LaserPodRackScan.isLmurKind(kind)) return MianbaosModernwarfareModEntities.LMUR_305.get().create(sl);
 		if(kind==80)return MianbaosModernwarfareModEntities.LIGHT_IR_A.get().create(sl);
         if(kind==81)return MianbaosModernwarfareModEntities.LIGHT_IR_B.get().create(sl);
         if(kind==82)return MianbaosModernwarfareModEntities.LIGHT_IR_C.get().create(sl);

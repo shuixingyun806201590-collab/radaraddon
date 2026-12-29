@@ -1,5 +1,7 @@
 package com.yourname.radaraddon.bread.init;
 
+import com.yourname.radaraddon.bread.client.model.ModelLmur305;
+import net.minecraftforge.client.event.ModelEvent;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.client.event.EntityRenderersEvent;
@@ -59,6 +61,11 @@ import com.yourname.radaraddon.bread.client.model.Model迫击炮弹烟雾实体;
 import com.yourname.radaraddon.bread.client.model.Model迫击炮弹制导实体;
 @Mod.EventBusSubscriber(bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public class MianbaosModernwarfareModModels {
+    @SubscribeEvent
+    public static void registerLmurModels(ModelEvent.RegisterAdditional event) {
+        ModelLmur305.register(event);
+    }
+
 	@SubscribeEvent
 	public static void registerLayerDefinitions(EntityRenderersEvent.RegisterLayerDefinitions event) {
 		event.registerLayerDefinition(Model凝固汽油弹实体.LAYER_LOCATION, Model凝固汽油弹实体::createBodyLayer);

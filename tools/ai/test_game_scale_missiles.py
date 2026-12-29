@@ -21,6 +21,7 @@ FLEET_CAPS = {
     'KH38MT': 220, 'LD10': 230, 'KH58': 300, 'KH31P': 320, 'AIM54': 400, 'AIM260': 450,
     'R37M': 500, 'S400_40N6': 450, 'S400_48N6': 400, 'S400_9M96E2': 350, 'PAC2': 350,
     'PAC3_MSE': 400, 'KH35U': 85, 'KH32': 450, 'VIKHR': 180,
+    'SEA_SPARROW': 157.5, 'AIR_MEDIUM_ANTISHIP': 80,
 }
 STUBS = dict(fleet.STUBS)
 # AamKind and AgmFamily themselves are compiled; these are only MC storage/API doubles.
@@ -74,6 +75,13 @@ public class GameScaleProbe {
   }
   // Compare at the same speed: passive coefficients must actually decelerate, not merely avoid NaN.
   var coast=sample(p,p.burnTicks(),expected/20*.7,false,0);double initial=coast.vx;
+  // The unpowered SEA_SPARROW has zero balanced quadratic drag. Check the
+  // same native pre-step as the loop above, plus the kernel's no-thrust invariant.
+  if(id.equals("SEA_SPARROW")){
+   check(p.thrustPerTick()==0 && coast.dragCoeff==0,"unpowered Sea Sparrow profile");
+   coast.vx*=.99;
+   check(speed(FlightKernelWork.integrate(coast,1))<=coast.vx+1e-10,"passive round cannot accelerate");
+  }
   check(speed(FlightKernelWork.integrate(coast,1))<initial,id+" drag removes energy");
   System.out.printf(Locale.ROOT,"FLIGHT %s %.6f %.6f %.6f %.6f%n",id,expected,peak,peakTime,p.burnTicks()/20.0);
  }
@@ -109,7 +117,7 @@ public class GameScaleProbe {
   near(MissileFlightScale.WORLD_DEFAULT.acceleration(),2,0,"world preset acceleration unchanged");
   Map<FleetRound,Double> targets=new EnumMap<>(FleetRound.class);
   __FLEET_TARGETS__
-  check(targets.size()==21,"21 guided Fleet rounds covered");
+  check(targets.size()==23,"23 guided Fleet rounds covered");
   for(var r:FleetRound.values())if(r!=FleetRound.MK62&&!r.unguided()){
    check(targets.containsKey(r),"new guided round needs a target: "+r);profile(r.name(),r.profile(),targets.get(r));
   }
@@ -119,6 +127,14 @@ public class GameScaleProbe {
   var sam=MissileFlightProfiles.forClass("Groundmissile3tansheEntity");
   profile("GENERIC_IR",near,330);profile("GENERIC_MEDIUM",medium,300);profile("GENERIC_FAR",far,400);profile("GENERIC_SAM",sam,350);
   profile("GENERIC_ARM",MissileFlightProfiles.forClass("ArmmissiletansheEntity"),250);
+  var lmur=MissileFlightProfiles.forClass("com.yourname.radaraddon.bread.entity.Lmur305TvguidedtansheEntity");
+  check(lmur==MissileFlightProfiles.forClass("radaraddon:lmur_305"),"LMUR class and registry use one profile");
+  check(lmur.maxSpeed()==2.3 && lmur.minSpeed()==1.05 && lmur.minControlSpeed()==1.6
+        && lmur.maxDiveAngleDeg()==80 && lmur.thrustPerTick()==.036 && lmur.boostTicks()==40
+        && lmur.boostThrustMultiplier()==1.30 && lmur.burnTicks()==360 && lmur.maxTurnDegPerTick()==7.5
+        && lmur.structGMid()==135 && lmur.structGTerminal()==175 && lmur.inducedCoeff()==.0065
+        && lmur.poweredDrag()==.9992 && lmur.coastDrag()==.9945, "LMUR base values");
+  profile("LMUR_305",lmur,115);
   profile("GENERIC_AGM",MissileFlightProfiles.forClass("Agm1tansheEntity"),120);
   profile("GENERIC_TOP_ATTACK",MissileFlightProfiles.forClass("Agm2tansheEntity"),120);
   check(MissileFlightProfiles.forClass("Agm2tansheEntity").topAttack(),"AGM top attack classification preserved");
@@ -188,7 +204,7 @@ def main():
             args.report.parent.mkdir(parents=True, exist_ok=True)
             args.report.write_text(json.dumps(dict(passed=result.returncode == 0, source_root=str(args.source_root.resolve()),
                 method='production aero kernel; straight sea-level flight; 0.99 pre-step drag; no gravity/turning/seeker/fuze',
-                fleet_guided_count=21, flights=flights, chases=chases, minecraft_runtime='NOT_RUN',
+                fleet_guided_count=len(FLEET_CAPS), flights=flights, chases=chases, minecraft_runtime='NOT_RUN',
                 limitations=['Separate rigid IR runtime not simulated', 'Entity/NBT/log boundaries stubbed; live registration not exercised',
                     'Tail closure is not a guided intercept or a combat hit-rate result']), ensure_ascii=False, indent=2))
         raise SystemExit(result.returncode)

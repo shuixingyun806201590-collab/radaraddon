@@ -1,0 +1,200 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "facing": "north"
+      },
+      "apply": {
+        "model": "radaraddon:block/lmur_305_rail",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "count": "1|2|3|4"
+      },
+      "apply": {
+        "model": "radaraddon:block/lmur_305_slot_1",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "count": "2|3|4"
+      },
+      "apply": {
+        "model": "radaraddon:block/lmur_305_slot_2",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "count": "3|4"
+      },
+      "apply": {
+        "model": "radaraddon:block/lmur_305_slot_3",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "count": "4"
+      },
+      "apply": {
+        "model": "radaraddon:block/lmur_305_slot_4",
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "facing": "east"
+      },
+      "apply": {
+        "model": "radaraddon:block/lmur_305_rail",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "count": "1|2|3|4"
+      },
+      "apply": {
+        "model": "radaraddon:block/lmur_305_slot_1",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "count": "2|3|4"
+      },
+      "apply": {
+        "model": "radaraddon:block/lmur_305_slot_2",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "count": "3|4"
+      },
+      "apply": {
+        "model": "radaraddon:block/lmur_305_slot_3",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "count": "4"
+      },
+      "apply": {
+        "model": "radaraddon:block/lmur_305_slot_4",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south"
+      },
+      "apply": {
+        "model": "radaraddon:block/lmur_305_rail",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "count": "1|2|3|4"
+      },
+      "apply": {
+        "model": "radaraddon:block/lmur_305_slot_1",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "count": "2|3|4"
+      },
+      "apply": {
+        "model": "radaraddon:block/lmur_305_slot_2",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "count": "3|4"
+      },
+      "apply": {
+        "model": "radaraddon:block/lmur_305_slot_3",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "count": "4"
+      },
+      "apply": {
+        "model": "radaraddon:block/lmur_305_slot_4",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west"
+      },
+      "apply": {
+        "model": "radaraddon:block/lmur_305_rail",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "count": "1|2|3|4"
+      },
+      "apply": {
+        "model": "radaraddon:block/lmur_305_slot_1",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "count": "2|3|4"
+      },
+      "apply": {
+        "model": "radaraddon:block/lmur_305_slot_2",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "count": "3|4"
+      },
+      "apply": {
+        "model": "radaraddon:block/lmur_305_slot_3",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "count": "4"
+      },
+      "apply": {
+        "model": "radaraddon:block/lmur_305_slot_4",
+        "y": 270
+      }
+    }
+  ]
+}

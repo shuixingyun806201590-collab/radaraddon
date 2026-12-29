@@ -12,6 +12,10 @@ public final class MissileFlightProfiles {
 
     private MissileFlightProfiles() {}
 
+    public static final MissileFlightProfile LMUR_305 = p(7.5, .036, 2.3, 1.05, 80.0, false, false,
+            40, 360, 1.30, .9992, .9945, .014,
+            135.0, 175.0, 1.6, FlightAeroCoeff.balance(.036, 2.3), .0065);
+
     public static MissileFlightProfile forEntity(Entity missile) {
         if (missile == null) return fallback();
         var fleet = com.yourname.radaraddon.fleet.FleetRound.of(missile);
@@ -52,6 +56,7 @@ public final class MissileFlightProfiles {
     }
 
     private static MissileFlightProfile resolve(String className, AamKind kind, boolean manpads) {
+        if (className.endsWith("lmur305tvguidedtansheentity") || className.endsWith("lmur_305")) return LMUR_305;
         boolean bomb = className.contains("bomb") || className.contains("jdam")
                 || className.contains("earthpenetrator") || className.contains("highresistance")
                 || className.contains("mediumbomb") || className.contains("dynamite");

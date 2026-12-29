@@ -215,6 +215,7 @@ public final class MissileBurnout {
         if (drowned(e)) return true;
         if (submerged(e) && !inWetAscent(e)) return true;
         if (!applies(e) || engineOn(e)) return false;
+        if (e instanceof com.yourname.radaraddon.bread.entity.Lmur305TvguidedtansheEntity lmur) return lmur.stalled();
         if (AamKind.fromEntity(e).isAam()) return true;
         if (!hasAim(e)) return true;
         return e.getDeltaMovement().length() < ZOMBIE_SPEED;
@@ -251,6 +252,8 @@ public final class MissileBurnout {
         if (e == null) return 0.97;
         if (drowned(e) || (submerged(e) && !inWetAscent(e))) return WATER_DRAG;
         MissileFlightProfile profile = MissileFlightProfiles.forEntity(e);
+        if (e instanceof com.yourname.radaraddon.bread.entity.Lmur305TvguidedtansheEntity)
+            return MissileDynamics.effectiveDrag(e, profile.coastDrag());
         double base = hasAim(e) ? profile.coastDrag() : Math.min(profile.coastDrag(), 0.985);
         return MissileDynamics.effectiveDrag(e, base);
     }
@@ -328,6 +331,7 @@ public final class MissileBurnout {
 
     public static double envelope(Entity e) {
         if (e == null) return 4000;
+        if (e instanceof com.yourname.radaraddon.bread.entity.Lmur305TvguidedtansheEntity) return CombatRangeConfig.LMUR_FLY;
         var fleet = com.yourname.radaraddon.fleet.FleetRound.of(e);
         if (fleet != null) return fleet.range;
         AamKind kind = AamKind.fromEntity(e);
@@ -352,6 +356,8 @@ public final class MissileBurnout {
     }
 
     public static boolean hasAim(Entity e) {
+        if (e instanceof com.yourname.radaraddon.bread.entity.Lmur305TvguidedtansheEntity)
+            return com.yourname.radaraddon.eo.OpticalWeaponService.hasLmurAim(e);
         if (e == null) return false;
         CompoundTag t = e.getPersistentData();
         if (t.getLong("target_ship") != 0L || t.getLong("ai_target_ship") != 0L) return true;

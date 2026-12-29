@@ -32,6 +32,7 @@ import com.yourname.radaraddon.bread.block.RewardCrateBlock;
 import com.yourname.radaraddon.bread.block.RackcontrolterminalBlock;
 import net.minecraft.world.level.block.SoundType;
 import com.yourname.radaraddon.bread.block.RackBlock;
+import com.yourname.radaraddon.bread.block.Lmur305RackBlock;
 import com.yourname.radaraddon.bread.block.NuclearcruisemissilerackBlock;
 import com.yourname.radaraddon.bread.block.NuclearbombrackBlock;
 import com.yourname.radaraddon.bread.block.MovementtrackerBlock;
@@ -123,6 +124,8 @@ public class MianbaosModernwarfareModBlocks {
 	public static final RegistryObject<Block> COMBINED_RACK_4 = REGISTRY.register("combined_rack_4", com.yourname.radaraddon.bread.block.CombinedRackBlock::quad);
 	public static final RegistryObject<Block> BOMBRACK = REGISTRY.register("bombrack", () -> new BombrackBlock());
 	public static final RegistryObject<Block> LASER_GUIDED_MISSILE_RACK = REGISTRY.register("laser_guided_missile_rack", () -> new MissilerackBlock());
+	public static final RegistryObject<Block> LMUR_305_RACK = REGISTRY.register("lmur_305_rack", Lmur305RackBlock::new);
+	public static final RegistryObject<Block> LMUR_305_QUAD_RACK = REGISTRY.register("lmur_305_quad_rack", Lmur305RackBlock::quad);
 	public static final RegistryObject<Block> MEDIUM_MISSILE_RACK = REGISTRY.register("medium_missile_rack", () -> new Missile2rackBlock());
 	public static final RegistryObject<Block> JDAM_1RACK = REGISTRY.register("jdam_1rack", () -> new Jdam1rackBlock());
 	public static final RegistryObject<Block> CLUSTER_BOMBRACK = REGISTRY.register("cluster_bombrack", () -> new ClusterBombrackBlock());

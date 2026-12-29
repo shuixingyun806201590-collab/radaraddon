@@ -219,7 +219,7 @@ def main():
            'eo/EoControlSession','eo/OpticalWeaponService','eo/OpticalFlightNotifications','eo/OpticalLaunchScope','eo/OpticalFlightState',
            'eo/WeaponLaunchContext','eo/WeaponSeekerMode','eo/OpticalTargetRef','eo/OpticalTargetKind','eo/OpticalChannel','eo/OpticalObservation',
            'eo/OpticalVisibility','eo/OpticalVisibilityResult','eo/OpticalLaserSpot','eo/OpticalLaserSources','eo/LaserLockLedger','eo/OpticalTuning','eo/OpticalSensorSpec','eo/net/EoAction',
-           'flight/FlightGuidance','eo/OpticalEnvironment']
+           'flight/FlightGuidance','eo/OpticalEnvironment','bread/entity/Lmur305TvguidedtansheEntity']
     files={name:(JAVA/(P+name+'.java')).read_text(encoding='utf-8') for name in names}
     files['crew/CrewOpticalTest']=TEST
     javac=shutil.which('javac');java=str(Path(javac).with_name('java.exe'))

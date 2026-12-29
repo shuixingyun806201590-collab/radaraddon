@@ -63,7 +63,9 @@ public class MianbaosModernwarfareModBlockEntities {
 	public static final RegistryObject<BlockEntityType<?>> GROUNDNUCLEARCRUISEMISSILE = register("groundnuclearcruisemissile", MianbaosModernwarfareModBlocks.GROUNDNUCLEARCRUISEMISSILE, GroundnuclearcruisemissileBlockEntity::new);
 	public static final RegistryObject<BlockEntityType<?>> NUCLEARCRUISEMISSILE = register("nuclearcruisemissile", MianbaosModernwarfareModBlocks.NUCLEARCRUISEMISSILE, NuclearcruisemissileBlockEntity::new);
 	public static final RegistryObject<BlockEntityType<?>> HIGHEXPLOSIVEGUIDEDTORPEDOBLOCK = register("highexplosiveguidedtorpedoblock", MianbaosModernwarfareModBlocks.HIGHEXPLOSIVEGUIDEDTORPEDOBLOCK, HighexplosiveguidedtorpedoblockBlockEntity::new);
-	public static final RegistryObject<BlockEntityType<?>> RACK = register("rack", MianbaosModernwarfareModBlocks.RACK, RackBlockEntity::new);
+	public static final RegistryObject<BlockEntityType<?>> RACK = REGISTRY.register("rack", () ->
+			BlockEntityType.Builder.of(RackBlockEntity::new, MianbaosModernwarfareModBlocks.RACK.get(),
+					MianbaosModernwarfareModBlocks.LMUR_305_RACK.get(), MianbaosModernwarfareModBlocks.LMUR_305_QUAD_RACK.get()).build(null));
     public static final RegistryObject<BlockEntityType<CombinedRackBlockEntity>> COMBINED_RACK = REGISTRY.register("combined_rack", () ->
             BlockEntityType.Builder.of(CombinedRackBlockEntity::new, MianbaosModernwarfareModBlocks.COMBINED_RACK_2.get(),
                     MianbaosModernwarfareModBlocks.COMBINED_RACK_3.get(), MianbaosModernwarfareModBlocks.COMBINED_RACK_4.get()).build(null));

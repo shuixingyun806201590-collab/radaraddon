@@ -1,0 +1,12 @@
+// Emit the matching Mojmap compile path for the isolated TK-017 driver.
+allprojects {
+    afterEvaluate {
+        tasks.register('directorClasspath') {
+            doLast {
+                def target = project.file('build/director.cp')
+                target.parentFile.mkdirs()
+                target.setText(sourceSets.main.compileClasspath.asPath, 'UTF-8')
+            }
+        }
+    }
+}

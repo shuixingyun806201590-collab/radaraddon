@@ -143,11 +143,10 @@ public final class EoWingmanStations {
     }
     public static Vec3 rackOrigin(ServerLevel level,BlockPos pos){
         var r=rack(level,pos);if(r==null)return null;
-        Direction face=RackVsLaunch.facing(rackState(level,pos));
-        Vec3 local=new Vec3(r.local().getX()+.5+face.getStepX()*2.6,r.local().getY()-1+face.getStepY()*2.6,r.local().getZ()+.5+face.getStepZ()*2.6);
-        if(rackState(level,pos).getBlock() instanceof com.yourname.radaraddon.fleet.FleetLauncherBlock f
-            && f.kind==com.yourname.radaraddon.fleet.FleetLauncherKind.KH38MT_RACK)
-            local=com.yourname.radaraddon.fleet.Kh38Mount.seekerOrigin(r.local(),face);
+        BlockState state=rackState(level,pos);if(state==null)return null;
+        int shift=state.getBlock() instanceof com.yourname.radaraddon.bread.block.Lmur305RackBlock
+                ?com.yourname.radaraddon.aam.RackVisualShift.readForge(rackEntity(level,pos)):0;
+        Vec3 local=RackVsLaunch.localOpticalOrigin(r.local(),state,RackVsLaunch.facing(state),shift);
         return r.wingman().toCameraGlobal(local,1);
     }
     public static Vec3 rackDirection(ServerLevel level,BlockPos pos){

@@ -7,6 +7,7 @@ import net.minecraft.world.item.Item;
 import com.yourname.radaraddon.bread.MianbaosModernwarfareMod;
 import com.yourname.radaraddon.bread.item.Agmmissile1Item;
 import com.yourname.radaraddon.bread.item.TvguidedmissileItem;
+import com.yourname.radaraddon.bread.item.Lmur305Item;
 import com.yourname.radaraddon.bread.item.Agmmissile2Item;
 import com.yourname.radaraddon.bread.item.BombitemItem;
 import com.yourname.radaraddon.bread.item.ChennelchangerItem;
@@ -79,6 +80,7 @@ public class MianbaosModernwarfareModItems {
 	public static final RegistryObject<Item> AGMMISSILE_3 = REGISTRY.register("agmmissile_3", () -> new Agmmissile3Item());
 	public static final RegistryObject<Item> AGMMISSILE_4 = REGISTRY.register("agmmissile_4", () -> new Agmmissile4Item());
 	public static final RegistryObject<Item> TVGUIDEDMISSILE = REGISTRY.register("tvguidedmissile", () -> new TvguidedmissileItem());
+	public static final RegistryObject<Item> LMUR_305 = REGISTRY.register("lmur_305", Lmur305Item::new);
 	public static final RegistryObject<Item> BOMBITEM = REGISTRY.register("bombitem", () -> new BombitemItem());
 	public static final RegistryObject<Item> CHENNELCHANGER = REGISTRY.register("chennelchanger", () -> new ChennelchangerItem());
 	public static final RegistryObject<Item> COORDINATECHANGER = REGISTRY.register("coordinatechanger", () -> new CordinatechangerItem());
@@ -158,6 +160,8 @@ public class MianbaosModernwarfareModItems {
 	public static final RegistryObject<Item> COMBINED_RACK_4 = aamRack(MianbaosModernwarfareModBlocks.COMBINED_RACK_4);
 	public static final RegistryObject<Item> BOMBRACK = bombRack(MianbaosModernwarfareModBlocks.BOMBRACK);
 	public static final RegistryObject<Item> LASER_GUIDED_MISSILE_RACK = block(MianbaosModernwarfareModBlocks.LASER_GUIDED_MISSILE_RACK);
+	public static final RegistryObject<Item> LMUR_305_RACK = block(MianbaosModernwarfareModBlocks.LMUR_305_RACK);
+	public static final RegistryObject<Item> LMUR_305_QUAD_RACK = block(MianbaosModernwarfareModBlocks.LMUR_305_QUAD_RACK);
 	public static final RegistryObject<Item> MEDIUM_MISSILE_RACK = aamRack(MianbaosModernwarfareModBlocks.MEDIUM_MISSILE_RACK);
 	public static final RegistryObject<Item> JDAM_1RACK = bombRack(MianbaosModernwarfareModBlocks.JDAM_1RACK);
 	public static final RegistryObject<Item> CLUSTER_BOMBRACK = bombRack(MianbaosModernwarfareModBlocks.CLUSTER_BOMBRACK);

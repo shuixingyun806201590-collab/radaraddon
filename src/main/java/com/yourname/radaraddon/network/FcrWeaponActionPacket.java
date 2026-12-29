@@ -159,6 +159,11 @@ public class FcrWeaponActionPacket {
             player.displayClientMessage(Component.literal("§c不在火控席"), true);
             return false;
         }
+        if (LaserPodRackScan.isLmurKind(hit.kind())) {
+            boolean fired = rail == 0 && com.yourname.radaraddon.eo.LmurLaunches.ground(player, rackPos, fcr);
+            syncList(sl, player, fcrPos);
+            return fired;
+        }
         // 反辐射 / 舰载防空 / 火箭巢 / 热诱弹 / 非制导航弹 / 模块化弹 / 排雷索：允许无锁定发射
         if (targetId == 0L && !irAam && !isArm && !isAaLauncher && !isRocket && !isDecoy && !isDumb && !isOrdinance && !isLineCharge) {
             player.displayClientMessage(Component.literal("§c请先锁定目标"), true);

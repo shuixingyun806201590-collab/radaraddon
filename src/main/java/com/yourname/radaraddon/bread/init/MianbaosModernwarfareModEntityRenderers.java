@@ -6,6 +6,7 @@ import net.minecraftforge.client.event.EntityRenderersEvent;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraft.client.renderer.entity.ThrownItemRenderer;
 import com.yourname.radaraddon.bread.client.renderer.Agm1tansheRenderer;
+import com.yourname.radaraddon.bread.client.renderer.Lmur305Renderer;
 import com.yourname.radaraddon.bread.client.renderer.TvguidedtansheRenderer;
 import com.yourname.radaraddon.bread.client.renderer.Agm2tansheRenderer;
 import com.yourname.radaraddon.bread.client.renderer.BombtansheRenderer;
@@ -68,6 +69,7 @@ public class MianbaosModernwarfareModEntityRenderers {
 		event.registerEntityRenderer(MianbaosModernwarfareModEntities.AGM_3TANSHE.get(), Agm3tansheRenderer::new);
 		event.registerEntityRenderer(MianbaosModernwarfareModEntities.AGM_4TANSHE.get(), Agm4tansheRenderer::new);
 		event.registerEntityRenderer(MianbaosModernwarfareModEntities.TV_GUIDED_TANSHE.get(), TvguidedtansheRenderer::new);
+		event.registerEntityRenderer(MianbaosModernwarfareModEntities.LMUR_305.get(), Lmur305Renderer::new);
 		event.registerEntityRenderer(MianbaosModernwarfareModEntities.BOMBTANSHE.get(), BombtansheRenderer::new);
 		event.registerEntityRenderer(MianbaosModernwarfareModEntities.CLOSEMISSILE_1TANSHE.get(), Closemissile1tansheRenderer::new);
 		event.registerEntityRenderer(MianbaosModernwarfareModEntities.CLOSEMISSILE_2TANSHE.get(), Closemissile2tansheRenderer::new);

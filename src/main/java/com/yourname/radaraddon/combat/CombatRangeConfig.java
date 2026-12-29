@@ -68,6 +68,7 @@ public final class CombatRangeConfig {
     public static final float ARM_LOCK = 4000f;
 
     public static final float AGM_FLY = 2000f;
+    public static final float LMUR_FLY = 2800f;
     public static final float AGM_LOCK = 2000f;
 
     public static final float CRUISE_FLY = 8000f;
