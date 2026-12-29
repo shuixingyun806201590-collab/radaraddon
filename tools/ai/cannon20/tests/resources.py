@@ -251,6 +251,8 @@ def audio():
 
 def main():
     registry()
+    emitter = read(JAVA / 'AircraftCannonBlockEntity.java')
+    assert 'new CannonFxPacket(' in emitter and '.sendParticles(' not in emitter, 'duplicate muzzle particles'
     crafting()
     models()
     keys, clips = language(), audio()
