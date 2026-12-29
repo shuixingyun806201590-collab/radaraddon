@@ -19,7 +19,8 @@ final class SupplyPost {
     final Map<UUID,SupplyUnit> pool=new LinkedHashMap<>();
     int hp=100,threshold=40;
     boolean auto,commissioned,road;
-    long nextOffer;
+    long nextOffer, nextInfantry;
+    int infantryCycle, automatic;
     long nextLanding;
     int landingAttempt;
     int cycle;
@@ -39,12 +40,15 @@ final class SupplyPost {
         for(int i=0;i<4;i++)if(zone[i]==null)return false;
         return true;
     }
-    boolean online(){return hp>0 && (field?commissioned&&built():rearReady());}
-    boolean airfield(){return online() && (field||zone[4]!=null);}
+    boolean online(){return hp>0 && (field?core!=null:rearReady());}
+    boolean airfield(){return online() && (field?zone[0]!=null:airport!=null&&zone[4]!=null);}
+    boolean lift(){return online() && (airfield()||zone[0]!=null);}
+    Vec3 liftPad(){return airfield()?pad():zone[0].landing();}
     Vec3 pad(){return zone[field?0:4].landing();}
     Vec3 point(int kind){
-        if(kind==2 && (field||zone[4]!=null))return pad();
-        if(field)return zone[kind==0?3:2].landing();
+        if(kind==2&&airfield())return pad();
+        if(kind<2&&zone[kind==0?3:2]!=null)return zone[kind==0?3:2].landing();
+        if(field)return Vec3.atBottomCenterOf(core.above(2));
         return Vec3.atBottomCenterOf((barracks!=null?barracks:airport).above());
     }
     Vec3 world(ServerLevel l,Vec3 p){
@@ -53,12 +57,12 @@ final class SupplyPost {
         return s==null?null:VsPhysics.pointToWorld(s,p,false);
     }
     Vec3 world(ServerLevel l){return world(l,Vec3.atCenterOf(anchor()));}
-    String name(){return (field?"前线 FOB ":sea()?"航母机场 ":"陆地基地 ")+id.toString().substring(0,6);}
+    String name(){return (field?"前线 FOB ":sea()?(barracks!=null?"航母军营 ":"航母机场 "):(barracks!=null?"陆基军营 ":"陆基机场 "))+id.toString().substring(0,6);}
     String offer(){
-        return OFFERS[lot(OFFERS.length,id.getMostSignificantBits())];
+        return OFFERS[lot(airfield()?OFFERS.length:OFFERS.length-1,id.getMostSignificantBits(),cycle)];
     }
-    int squadLot(){return lot(8,id.getLeastSignificantBits());}
-    private int lot(int count,long seed){
+    int squadLot(){return lot(8,id.getLeastSignificantBits(),infantryCycle);}
+    private int lot(int count,long seed,int cycle){
         // Deterministic shuffled lots survive reconnects, restarts and multiple viewers.
         var random=new Random(seed ^ Math.floorDiv(cycle,count)*0x9E3779B97F4A7C15L);
         int[] draw=new int[count];
@@ -94,7 +98,7 @@ final class SupplyPost {
     }
     ListTag areas(){
         ListTag list=new ListTag();
-        for(int i=0;i<5;i++)if(zone[i]!=null)list.add(zone[i].tag(i));
+        for(int i=0;i<5;i++)if(zone[i]!=null){ var area=zone[i].tag(i);area.putBoolean("automatic",(automatic&(1<<i))!=0);list.add(area); }
         return list;
     }
     CompoundTag save(){
@@ -106,7 +110,8 @@ final class SupplyPost {
         t.putLong("ship",ship);t.put("areas",areas());t.putInt("hp",hp);t.putInt("threshold",threshold);
         t.putBoolean("auto",auto);t.putBoolean("commissioned",commissioned);
         if(rear!=null)t.putUUID("rear",rear);
-        t.putLong("offer",nextOffer);t.putInt("cycle",cycle);
+        t.putLong("offer",nextOffer);t.putLong("infantryOffer",nextInfantry);
+        t.putInt("infantryCycle",infantryCycle);t.putInt("automatic",automatic);t.putInt("cycle",cycle);
         if(nextLanding>0)t.putLong("nextLanding",nextLanding);
         var cargo=new CompoundTag();stock.forEach(cargo::putInt);t.put("cargo",cargo);
         var need=new CompoundTag();deficits.forEach(need::putInt);t.put("deficits",need);
@@ -122,6 +127,14 @@ final class SupplyPost {
         p.ship=t.getLong("ship");p.hp=Math.max(0,Math.min(100,t.getInt("hp")));
         p.threshold=Math.max(0,Math.min(100,t.getInt("threshold")));
         p.auto=t.getBoolean("auto");p.commissioned=t.getBoolean("commissioned");p.nextOffer=t.getLong("offer");
+        p.nextInfantry=t.getLong("infantryOffer");p.automatic=t.getInt("automatic")&31;
+        if(!t.contains("infantryOffer")){
+            // A legacy shared deadline may be eight hours away. Never lengthen the old wait.
+            long now=System.currentTimeMillis();
+            p.nextInfantry=Math.min(p.nextOffer,now+INFANTRY_SECONDS*1000L);
+            p.nextOffer=Math.min(p.nextOffer,now+VEHICLE_SECONDS*1000L);
+        }
+        p.infantryCycle=t.getInt(t.contains("infantryCycle")?"infantryCycle":"cycle");
         if(t.contains("nextLanding"))p.nextLanding=Math.max(0L,t.getLong("nextLanding"));
         if(t.hasUUID("rear"))p.rear=t.getUUID("rear");p.cycle=t.getInt("cycle");
         for(Tag e:t.getList("areas",Tag.TAG_COMPOUND)){

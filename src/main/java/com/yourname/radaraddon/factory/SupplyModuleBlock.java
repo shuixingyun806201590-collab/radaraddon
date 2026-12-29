@@ -73,7 +73,7 @@ final class SupplyModuleBlock extends Block {
     }
 
     static final class ModuleItem extends BlockItem {
-        ModuleItem(Block block) { super(block, new Properties()); }
+        ModuleItem(Block block) { super(block, new Properties().stacksTo(1)); }
 
         @Override protected boolean placeBlock(BlockPlaceContext context, BlockState anchor) {
             Level level = context.getLevel();

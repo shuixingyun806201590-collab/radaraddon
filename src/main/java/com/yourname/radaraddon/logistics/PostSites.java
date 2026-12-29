@@ -40,7 +40,33 @@ final class PostSites {
         if(kind==2)post.core=pos;
         else if(kind==0)post.barracks=pos;
         else post.airport=pos;
-        anchor.bind(post);book.setDirty();
+        anchor.bind(post);
+        // A second core may have been placed in a previous functional area.
+        for(var other:book.posts.values())if(other.ship==ship)for(int i=0;i<5;i++){
+            var area=other.zone[i];
+            if(area!=null&&(kind==2?area.overlaps(SupplyZone.of(pos,pos.offset(1,1,1))):area.has(pos))){
+                other.zone[i]=null;other.automatic&=~(1<<i);
+                if(i==1&&other.field)other.containers.clear();
+            }
+        }
+        ZonePlanner.fit(l,book,post);
+    }
+    static String autoZone(ServerLevel level,SupplyBook book,SupplyPost p){
+        int missing=ZonePlanner.fit(level,book,p);
+        return missing==0?"§a已自动贴合，保留手动区域":"有 "+missing+" 区未找到可用平地，保留原设置";
+    }
+    static boolean groundReady(ServerLevel l,SupplyPost p){
+        return p.online()&&(p.field||hasBarracks(l,p))&&(!p.sea()||VsPhysics.loadedShipById(l,p.ship)!=null);
+    }
+    static boolean ready(ServerLevel l,SupplyPost p){
+        return p.online()&&(!p.sea()||groundReady(l,p)||carrierReady(l,p,false));
+    }
+    static boolean liftReady(ServerLevel l,SupplyPost p){
+        return p.lift()&&(!p.sea()||(p.airfield()?carrierReady(l,p,false)
+            :groundReady(l,p)&&ZonePlanner.sameSpace(l,p,p.zone[0])));
+    }
+    static Vec3 liftPoint(ServerLevel l,SupplyPost p){
+        return liftReady(l,p)?p.world(l,p.liftPad()):null;
     }
     /** Read only the existing block entity. A claim alone is not proof of a live owned core. */
     private static SupplyAnchor bound(ServerLevel l,SupplyPost p,BlockPos pos){
@@ -80,7 +106,7 @@ final class PostSites {
         // On a VS split, neither half may move the other half's stock to a different hull.
         BlockPos peer=at.equals(p.airport)?p.barracks:p.airport;
         if(peer!=null&&(bound(l,p,peer)==null||VsPhysics.shipId(VsPhysics.shipAt(l,peer))!=id))return;
-        if(p.ship!=id){p.ship=id;p.zone[4]=null;book.setDirty();}
+        if(p.ship!=id){p.ship=id;Arrays.fill(p.zone,null);p.automatic=0;ZonePlanner.fit(l,book,p);}
         if(peer==null)joinDeck(l,book,p);
     }
     /** Separate loads can leave two half-posts. Keep the airport UUID, runway and all its orders.
@@ -103,6 +129,10 @@ final class PostSites {
         SupplyAnchor barracks=bound(l,camp,camp.barracks);
         if(barracks==null)return;
         deck.barracks=camp.barracks;
+        deck.nextOffer=Math.max(deck.nextOffer,camp.nextOffer);
+        deck.nextInfantry=Math.max(deck.nextInfantry,camp.nextInfantry);
+        for(int i=0;i<4;i++)deck.zone[i]=camp.zone[i];
+        deck.automatic=(deck.automatic&16)|(camp.automatic&15);
         barracks.bind(deck);
         book.posts.remove(camp.id);
         book.setDirty();
@@ -111,7 +141,7 @@ final class PostSites {
         var b=SupplyBook.get(l);var p=b.posts.get(base);
         if(p==null||!p.contains(pos))return;
         if(pos.equals(p.airport)){p.airport=null;p.zone[4]=null;}
-        if(pos.equals(p.barracks))p.barracks=null;
+        if(pos.equals(p.barracks)){p.barracks=null;Arrays.fill(p.zone,0,4,null);p.automatic&=16;}
         if(p.field||p.anchor()==null){
             Supplies.orphan(l,b,p);
             b.posts.remove(p.id);
@@ -158,51 +188,44 @@ final class PostSites {
         var l=player.serverLevel();if(!live(l)||player.isSpectator())return null;
         SupplyPost chosen=null;double best=Double.MAX_VALUE;
         for(var p:SupplyBook.get(l).posts.values()){
-            if(!p.owner.equals(player.getUUID())||!p.field&&p.airport==null)continue;
-            if(p.sea()&&(!aboard(l,p,p.airport)||VsPhysics.loadedShipById(l,p.ship)==null))continue;
-            var point=p.world(l);if(point==null)continue;
-            int radius=p.field?RADIUS:AIRFIELD;
-            double dx=player.getX()-point.x,dz=player.getZ()-point.z,d=dx*dx+dz*dz;
-            if(d<=radius*radius&&d<best){chosen=p;best=d;}
+            if(!p.owner.equals(player.getUUID()))continue;
+            for(int slot=0;slot<=4;slot+=4){
+                var core=ZonePlanner.center(p,slot);
+                if(core==null||p.sea()&&!aboard(l,p,core))continue;
+                var point=p.world(l,Vec3.atCenterOf(core));if(point==null)continue;
+                int radius=p.field?RADIUS:AIRFIELD;
+                double dx=player.getX()-point.x,dz=player.getZ()-point.z,d=dx*dx+dz*dz;
+                if(d<=radius*radius&&d<best){chosen=p;best=d;}
+                if(p.field)break;
+            }
         }
         return chosen;
     }
     static String select(ServerPlayer player,BlockPos pos,int kind,BlockPos a,BlockPos b){
         var l=player.serverLevel();var p=scope(player);
-        if(p==null||!p.anchor().equals(pos)||kind<0||kind>4||p.field==(kind==4)||a==null||b==null)return "选区与核心不匹配";
+        if(p==null||!p.anchor().equals(pos)||kind<0||kind>4||(ZonePlanner.mask(p)&1<<kind)==0||a==null||b==null)return "选区与核心不匹配";
         if(!"create:wrench".equals(Warehouse.key(player.getMainHandItem())))return "请手持机械动力扳手";
         if(l.isOutsideBuildHeight(a)||l.isOutsideBuildHeight(b)||!l.hasChunkAt(a)||!l.hasChunkAt(b))return "角点超出可用范围";
         var selected=SupplyZone.of(a,b);
-        if(!selected.inside(pos,p.field?RADIUS:AIRFIELD)||!selected.fits(kind))return "区域尺寸不足或超出作用域";
-        if(selected.has(pos)||p.field&&selected.overlaps(SupplyZone.of(pos,pos.offset(1,1,1))))return "区域不可占用核心";
-        if(p.sea()){
-            if(VsPhysics.shipId(VsPhysics.shipAt(l,a))!=p.ship||VsPhysics.shipId(VsPhysics.shipAt(l,b))!=p.ship
-                    ||VsPhysics.shipId(VsPhysics.shipAt(l,selected.min()))!=p.ship
-                    ||VsPhysics.shipId(VsPhysics.shipAt(l,selected.max()))!=p.ship)return "请选择同一航母的甲板";
-        }else if(VsPhysics.isShipyardBlock(l,a)||VsPhysics.isShipyardBlock(l,b))return "陆地选区不可跨船";
+        if(!selected.inside(ZonePlanner.center(p,kind),p.field?RADIUS:AIRFIELD)||!selected.fits(kind))return "区域尺寸不足或超出作用域";
+        if(!ZonePlanner.sameSpace(l,p,selected))return "区域须在已加载的同一陆地或甲板上";
         var book=SupplyBook.get(l);
-        for(var other:book.posts.values()){
-            if(other.ship!=p.ship)continue;
-            // A runway can replace its own box, but never cover a facility in the same coordinate space.
-            if(kind==4&&(other.airport!=null&&selected.has(other.airport)
-                    ||other.barracks!=null&&selected.has(other.barracks)
-                    ||other.core!=null&&selected.overlaps(SupplyZone.of(other.core,other.core.offset(1,1,1)))))return "区域不可占用核心";
-            for(int i=0;i<5;i++)if((p!=other||i!=kind)&&other.zone[i]!=null&&other.zone[i].overlaps(selected))return "功能区不可重叠";
-        }
-        if(kind==1)p.containers.clear();
-        p.zone[kind]=selected;p.nextScan=0;book.setDirty();
-        if(p.field&&p.built())refresh(l,book,p);
+        if(book.locked())return "后勤账本已锁定";
+        if(!ZonePlanner.clear(book,p,kind,selected))return "区域不可占用核心或其他功能区";
+        if(kind==1&&p.field)p.containers.clear();
+        p.zone[kind]=selected;p.automatic&=~(1<<kind);p.nextScan=0;book.setDirty();
         return "";
     }
     static void refresh(ServerLevel l,SupplyBook book,SupplyPost p){
         p.nextScan=l.getGameTime()+200+Math.floorMod(p.id.hashCode(),61);
-        if(!p.field||!p.built())return;
+        if(!p.field)return;
         boolean was=p.road;UUID previous=p.rear;
-        p.road=false;
+        p.road=false;p.rear=null;p.commissioned=true;
         var sources=new ArrayList<SupplyPost>();
-        for(var other:book.posts.values())if(other.rearReady()&&!other.sea()&&other.owner.equals(p.owner))sources.add(other);
+        for(var other:book.posts.values())if(other.rearReady()&&other.online()&&!other.sea()&&other.barracks!=null&&other.owner.equals(p.owner))sources.add(other);
         sources.sort(Comparator.comparingDouble(q->q.barracks.distSqr(p.core)));
         for(var source:sources){
+            if(p.rear==null)p.rear=source.id;
             if(LogisticRoads.route(l,source.barracks,p.core,true).length==0)continue;
             p.rear=source.id;p.road=true;p.commissioned=true;break;
         }

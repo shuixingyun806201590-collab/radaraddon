@@ -15,8 +15,8 @@ public final class RadioStock {
         int kind = SupplyRules.group(model);
         if (kind < 0 || kind == 2 && !p.airfield()) return false;
         if (p.sea()) return SupplyRules.carrierAllows(model, p.barracks != null)
-                && PostSites.carrierReady(level, p, kind != 2);
-        return p.field || p.rearReady();
+                && (kind==2?PostSites.carrierReady(level,p,false):PostSites.groundReady(level,p));
+        return kind==2||PostSites.groundReady(level,p);
     }
 
     static boolean available(SupplyUnit unit, String model) {

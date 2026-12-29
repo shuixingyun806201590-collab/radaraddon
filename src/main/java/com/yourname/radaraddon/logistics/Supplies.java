@@ -18,13 +18,19 @@ final class Supplies {
         if(!ChequeCurrency.pay(yard.profile(p.getUUID()),p,cost))return false;
         yard.setDirty();return true;
     }
-    static int remaining(ServerLevel level,SupplyPost post){
-        long left=FastCd.get(level).millisDeadline(post.nextOffer,MERC_SECONDS*1000L)-System.currentTimeMillis();
-        return (int)Math.min(MERC_SECONDS,Math.max(0,(left+999)/1000));
+    static int remaining(ServerLevel level,SupplyPost post,boolean vehicle){
+        int seconds=vehicle?VEHICLE_SECONDS:INFANTRY_SECONDS;
+        long due=vehicle?post.nextOffer:post.nextInfantry;
+        long left=FastCd.get(level).millisDeadline(due,seconds*1000L)-System.currentTimeMillis();
+        return (int)Math.min(seconds,Math.max(0,(left+999)/1000));
+    }
+    static void hired(SupplyPost p,boolean vehicle,long now){
+        if(vehicle){p.nextOffer=now+VEHICLE_SECONDS*1000L;p.cycle++;}
+        else {p.nextInfantry=now+INFANTRY_SECONDS*1000L;p.infantryCycle++;}
     }
     static String hire(ServerPlayer player,SupplyBook book,SupplyPost p,boolean vehicle){
-        if(!p.field||!p.online())return "请先完成前线基地建设";
-        if(remaining(player.serverLevel(),p)>0)return "本基地正在等待下一批雇佣兵";
+        if(!PostSites.groundReady(player.serverLevel(),p))return "请确认军营或前线基地在线";
+        if(remaining(player.serverLevel(),p,vehicle)>0)return "该类编制仍在招募冷却中";
         String model=vehicle?p.offer():"infantry";
         if(!book.room(p,model,1))return "没有空闲指挥位";
         int cost=price(model);
@@ -32,11 +38,11 @@ final class Supplies {
         SupplyUnit u=new SupplyUnit(model,true);
         if(!vehicle)u.roster.putInt("squadLot",p.squadLot());
         p.pool.put(u.id,u);
-        p.nextOffer=System.currentTimeMillis()+MERC_SECONDS*1000L;p.cycle++;
+        hired(p,vehicle,System.currentTimeMillis());
         book.setDirty();return "";
     }
     static String buy(ServerPlayer player,SupplyBook book,SupplyPost p,String model){
-        if(p.sea()&&(!carrierAllows(model)||!PostSites.carrierReady(player.serverLevel(),p,false)))return "航母只可补购运输直升机，请确认甲板在线";
+        if(p.sea()&&(!carrierAllows(model)||!PostSites.liftReady(player.serverLevel(),p)))return "航母只可补购运输直升机，请确认甲板在线";
         if(!p.rearReady()||!book.room(p,model,1))return "请在合法后方基地补购可用运力";
         if(!charge(player,price(model)))return "绿宝石券不足，需要 "+price(model);
         var u=new SupplyUnit(model,false);p.pool.put(u.id,u);
@@ -61,7 +67,7 @@ final class Supplies {
             p.pool.remove(u.id);
         }else if(action.equals("deploy")){
             if(!u.parked()||u.model.equals("il76"))return "该编制正在执行任务或专用于物流";
-            if(!p.field&&u.type()!=2)return "请先调拨到前线基地再出营";
+            if(p.sea()&&u.type()!=2)return SeaLanding.manual(player,b,p,key);
             Vec3 target=u.target.equals(Vec3.ZERO)?from.add(player.getLookAngle().multiply(1,0,1).normalize().scale(36)):u.target;
             if(!launch(l,p,u,from,target))return "未找到安全出营点，或缺少同网电台";
         }else if(action.equals("recall")||action.equals("service")){
@@ -74,7 +80,7 @@ final class Supplies {
             if(u.type()==0)return FootRecovery.begin(player,b,p,u,action.equals("service"));
             if(p.sea() && u.type()!=2 && SeaLanding.deployed(u.roster)){
                 Vec3 beach=SeaLanding.pickup(p,u);
-                if(!player.getUUID().equals(p.owner)||beach==null||!PostSites.carrierReady(l,p,true)
+                if(!player.getUUID().equals(p.owner)||beach==null||!PostSites.groundReady(l,p)
                         ||!LogisticsRoster.recall(l,u.roster,beach))return "请确认原航母军营和滩头集合点可用";
                 // Never relaunch a ground unit onto a moving runway. Only the next legal wave may reissue it.
                 u.stay=true;u.state="RECALL";b.setDirty();return "";
@@ -90,7 +96,8 @@ final class Supplies {
                 if(last==null||!player.getUUID().equals(p.owner)||!u.roster.hasUUID("owner")
                         ||!p.owner.equals(u.roster.getUUID("owner")))return "无法确认单位归属与位置";
                 var destination=b.nearestGround(p.owner,u,last,p,null,true);
-                if(destination==null||!LogisticsRoster.recall(l,u.roster,destination.point(u.type())))return "附近没有可接收该编制的前线基地";
+                if(!p.sea()&&p.barracks!=null&&(destination==null||last.distanceToSqr(from)<=last.distanceToSqr(destination.point(1))))destination=p;
+                if(destination==null||!LogisticsRoster.recall(l,u.roster,destination.point(u.type())))return "附近没有可接收该编制的基地";
                 u.target=last;
                 if(destination!=p){
                     p.pool.remove(u.id);
@@ -101,6 +108,29 @@ final class Supplies {
         }else return "未知指令";
         b.setDirty();return "";
     }
+    static String move(ServerPlayer player,SupplyBook book,SupplyPost p,String key){
+        String[] parts=key.split("\\|",-1);
+        if(parts.length!=3)return "请选择目标坐标";
+        var u=find(p,parts[0]);var l=player.serverLevel();
+        if(u==null||!p.online()||"il76".equals(u.model))return "当前编制不可调动";
+        if(p.sea()&&u.parked()&&u.type()!=2)return SeaLanding.manual(player,book,p,key);
+        int x,z;
+        try{x=Integer.parseInt(parts[1]);z=Integer.parseInt(parts[2]);}
+        catch(NumberFormatException ex){return "目标坐标无效";}
+        var at=new net.minecraft.core.BlockPos(x,0,z);
+        if(!l.getWorldBorder().isWithinBounds(at)||!l.hasChunkAt(at)||VsPhysics.isShipyardBlock(l,at))return "目标区域未加载或越界";
+        var goal=new Vec3(x+.5,l.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x,z),z+.5);
+        if(u.parked()){
+            var from=p.world(l,p.point(u.type()));
+            if(from==null||!launch(l,p,u,from,goal))return "出营点或目标不可用";
+        }else{
+            if(!"ACTIVE".equals(u.state)||u.type()==2)return "仅可移动已出战的地面单位";
+            if(!u.roster.hasUUID("owner")||!p.owner.equals(u.roster.getUUID("owner"))
+                    ||!LogisticsRoster.recall(l,u.roster,goal))return "编制无法接收命令";
+            u.target=goal;
+        }
+        book.setDirty();return "";
+    }
     static boolean launch(ServerLevel l,SupplyPost p,SupplyUnit u,Vec3 from,Vec3 target){
         if(u.type()==2){
             var player=l.getServer().getPlayerList().getPlayer(p.owner);
@@ -110,7 +140,7 @@ final class Supplies {
             long sortie=AirSupportOps.launch(l,p.owner,u.id,u.model,from,target,radio.iff);
             if(sortie<=0)return false;
             bindFlight(l,p,u,sortie);
-        }else if(!LogisticsRoster.start(l,u.roster,u.id,p.owner,u.model,from,target))return false;
+        }else if(!PostSites.groundReady(l,p)||!LogisticsRoster.start(l,u.roster,u.id,p.owner,u.model,from,target))return false;
         RadioInfantry.launched(u);
         u.target=target;u.state="ACTIVE";return true;
     }
@@ -280,8 +310,15 @@ final class Supplies {
                     else u.state="PARK";
                     continue;
                 }
-                if(!recall||!"ARRIVED".equals(result))continue;
-                if(pickup!=null&&!PostSites.carrierReady(level,p,true))continue;
+                if(!recall){
+                    // Release the ordered waypoint once reached. An ACTIVE move never parks the unit.
+                    if("ARRIVED".equals(result)&&u.roster.getBoolean("recall")){
+                        u.roster.remove("recall");u.roster.remove("destination");
+                    }
+                    continue;
+                }
+                if(!"ARRIVED".equals(result))continue;
+                if(pickup!=null&&!PostSites.groundReady(level,p))continue;
                 var cost=kit(LogisticsRoster.ammo(level,u.roster),u.type()==1?1:0,
                     u.type()==1||LogisticsRoster.damaged(level,u.roster));
                 if(!has(p,cost)||!LogisticsRoster.park(level,u.roster,point,true))continue;

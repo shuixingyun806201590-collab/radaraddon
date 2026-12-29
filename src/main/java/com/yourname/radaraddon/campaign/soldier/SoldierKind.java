@@ -49,6 +49,15 @@ public final class SoldierKind {
 
     private SoldierKind() {}
 
+    /** Shared by combat and the logistics loadout readout. */
+    public static double kitRange(int kind,int kit){
+        return switch(kit){case 1,2->75;case 3->250;case 4->180;case 5->170;default->RANGE[kind];};
+    }
+    public static float kitPower(int kit){return kit==5?1.7f:kit==3?1.35f:1f;}
+    public static int kitReload(int kind,int kit){
+        return kit==5?80:kit==4?SoldierRocket.reload(kit):RELOAD[kind];
+    }
+
     public static boolean valid(int kind) {
         return kind >= 0 && kind < COUNT;
     }

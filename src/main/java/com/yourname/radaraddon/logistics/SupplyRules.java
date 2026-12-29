@@ -7,7 +7,7 @@ import java.util.Set;
 public final class SupplyRules {
     private SupplyRules() {}
     public static final String MATERIALS="radaraddon:industrial_materials", FUEL="radaraddon:fuel_supply";
-    public static final int RADIUS=96, AIRFIELD=128, BUNKER=128, REARM=3600, STOCK=65536, MERC_SECONDS=28800;
+    public static final int RADIUS=96, AIRFIELD=128, BUNKER=128, REARM=3600, STOCK=65536, INFANTRY_SECONDS=120, VEHICLE_SECONDS=300;
     static final int MAX_SITES=512, MAX_UNITS=128, MAX_JOBS=128, MAX_CARGO=192;
     static final int[] X={15,9,12,11,15}, Z={15,9,12,11,15}, Y={8,5,6,5,8};
     private static final Set<String> AMMO=Set.of(
@@ -36,8 +36,8 @@ public final class SupplyRules {
         return model!=null&&(VTOL.contains(model)||barracks&&LANDING.contains(model)
                 ||ammunition(model)||MATERIALS.equals(cargo(model))||FUEL.equals(cargo(model)));
     }
-    static boolean accept(boolean fob,boolean sea,boolean barracks,boolean field,boolean runway){
-        return !fob && field && (sea?runway:barracks);
+    static boolean accept(boolean fob,boolean sea,boolean barracks,boolean airport,boolean runway){
+        return !fob && (barracks || airport && runway);
     }
     static boolean direct(boolean fromSea,boolean toSea,double distanceSquared){
         return fromSea!=toSea && distanceSquared>=0 && distanceSquared<=300*300;
@@ -49,18 +49,17 @@ public final class SupplyRules {
     static boolean low(int have,int max,int trigger){return have*100L < (long)max*trigger;}
     static int shipment(String item,int have,int source,int threshold,int outstanding){
         if(threshold<=0||source<=0||have<0||have>=STOCK)return 0;
-        int nominal=switch(item){
-            case FUEL -> 64;
-            case MATERIALS -> 16;
-            case "createbigcannons:autocannon_cartridge" -> 600;
-            default -> 32;
-        };
+        int nominal=nominal(item);
         int target=Math.min(STOCK,Math.max(nominal,outstanding));
         if(!low(have,nominal,threshold)&&have>=outstanding)return 0;
         return Math.min(source,Math.min(256,target-have));
     }
+    public static int nominal(String item){
+        return FUEL.equals(item)?64:MATERIALS.equals(item)?16:256;
+    }
     static int available(int stock,int count){return count>0 && count<=STOCK-stock ? stock+count:-1;}
     static String cargo(String id){
+        if(id==null)return "";
         return switch(id){case "industrial_materials" -> MATERIALS;case "fuel_supply" -> FUEL;default -> id;};
     }
     static int strength(int type){return type==0?5:type==1?8:12;}

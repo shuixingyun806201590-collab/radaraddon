@@ -13,7 +13,7 @@ public final class FastCdClockCheck {
         return FastCd.load(c.save(new CompoundTag()));
     }
     public static void main(String[] args) {
-        int merc = SupplyRules.MERC_SECONDS * 1000;
+        int merc = SupplyRules.VEHICLE_SECONDS * 1000;
         for (int duration : new int[]{700,3600,4800,6000,7200,7200*16}) {
             FastCd c = FastCd.load(new CompoundTag());
             long due = 200 + duration;

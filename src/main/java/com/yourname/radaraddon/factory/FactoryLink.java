@@ -27,13 +27,14 @@ public final class FactoryLink {
         /** 0 pad, 1 depot, 2 repair, 3 camp, 4 runway. Check current mainhand, access, overlap and size. */
         String select(ServerPlayer p,BlockPos core,int type,BlockPos a,BlockPos b);
         /** Empty if denied. {id,name,core,areas as scope,road:bool,hp:int (percent),ammo,fuel,ammoMax,fuelMax,
-         * threshold:int %,vehicle:string,infantry:string,vehiclePrice,infantryPrice,cd:seconds,auto:bool,
+         * threshold:int %,vehicle:string,infantry:string,vehiclePrice,infantryPrice,vehicleCd:seconds,infantryCd:seconds,auto:bool,
          * pool:list of {id:string,name:string,model:string,count:int,home,deployed,mercenary,remaining},
-         * targets:list of {id,name,ready,sea},cargo:list of {id,name,count},trucks,helis,needTruck,needHeli,
+         * targets:list of {id,name,ready,sea},cargo:list of {id,name,count,nominal,storageCap,free},trucks,helis,needTruck,needHeli,
          * field:bool,active:bool,sea:bool,airport:bool}. */
         CompoundTag terminal(ServerPlayer p,BlockPos core);
         /** Revalidate every action. threshold(value), hire_vehicle, hire_infantry, auto(0/1), buy_truck, buy_heli,
-         * deploy(unit ID, count), recall(unit ID, count), service(unit ID, count), fill(unit ID, count), transfer("target UUID|cargo ID or unit UUID|mode", count). */
+         * deploy(unit ID, count), recall(unit ID, count), service(unit ID, count), fill(unit ID, count), transfer("target UUID|cargo ID or unit UUID|mode[|deploy]", count),
+         * auto_zone, resupply, resupply_units, move("unit UUID|x|z"), deposit(cargo ID, amount or zero for all). */
         String action(ServerPlayer p,BlockPos core,String op,String key,int value);
         /** {zones:[{x,z,radius,supply:0..100}],routes:[{points:int[] x,z pairs,air:bool,broken:bool}],
          * fobs:[{x,z,radius,supply,sea:bool,name}],losses:[{x,z}]}. */
