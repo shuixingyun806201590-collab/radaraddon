@@ -1,6 +1,8 @@
 package com.yourname.radaraddon.client;
 
 import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.cannon.CannonShake;
+import com.yourname.radaraddon.testflight.craft.client.CraftClient;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
@@ -25,6 +27,32 @@ public class ClientRecoilHandler {
     private static long quakeStart;
     private static int quakeTicks;
     private static float quake;
+    private static final CannonShake CANNON = new CannonShake();
+    private static ClientLevel cannonLevel;
+
+    // The existing cannon FX packet supplies a world location and arrival time. Unlike
+    // traditional recoil this must never steer the player, an optic or a flight control.
+    public static void cannonPulse(ClientLevel level, int delay, int ticks, double intensity) {
+        if (level == null || !(intensity > 0) || !Double.isFinite(intensity)) return;
+        if (cannonLevel != level) {
+            CANNON.clear();
+            cannonLevel = level;
+        }
+        CANNON.push(level.getGameTime() + delay, ticks, intensity);
+    }
+
+    /** Also called immediately after the pilot camera writes its final view angles. */
+    public static void applyCannonShake(ViewportEvent.ComputeCameraAngles event) {
+        if (cannonLevel == null) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level != cannonLevel || event.getCamera() != mc.gameRenderer.getMainCamera()
+                || ParticleWaterDepth.skipFrame() || ShaderPipelineCompat.shadowPass()) return;
+        double now = cannonLevel.getGameTime() + event.getPartialTick();
+        double amplitude = CANNON.sample(now) * mc.options.damageTiltStrength().get();
+        if (amplitude <= 0) return;
+        event.setPitch(event.getPitch() - (float)amplitude);
+        event.setRoll(event.getRoll() + (float)CannonShake.roll(now, amplitude));
+    }
 
     public static void triggerScreenShake(float intensity, int duration) {
         if (duration < 0) {
@@ -53,6 +81,7 @@ public class ClientRecoilHandler {
 
     @SubscribeEvent
     public static void groundPulse(ViewportEvent.ComputeCameraAngles event) {
+        if (cannonLevel != null && !CraftClient.ownsView()) applyCannonShake(event);
         if (quakeLevel==null) return;
         Minecraft mc=Minecraft.getInstance();
         if (mc.level!=quakeLevel || ParticleWaterDepth.skipFrame() || ShaderPipelineCompat.shadowPass()) return;
@@ -70,6 +99,11 @@ public class ClientRecoilHandler {
     @SubscribeEvent
     public static void onClientTick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
+        if (cannonLevel != null && (Minecraft.getInstance().level != cannonLevel
+                || CANNON.expired(cannonLevel.getGameTime()))) {
+            cannonLevel = null;
+            CANNON.clear();
+        }
         if (quakeLevel!=null && (Minecraft.getInstance().level!=quakeLevel
                 || remaining(quakeLevel.getGameTime()-quakeStart)<=0)) quakeLevel=null;
 

@@ -6,7 +6,8 @@ import net.minecraft.world.phys.Vec3;
 
 /** Distances are in world blocks. The caller clips the tick segment to its first solid contact. */
 final class CannonVtFuse {
-    private static final double SAFE_SQR = 12 * 12;
+    static final double MIN_DISTANCE = 12;
+    static final int MIN_TICKS = 2;
     static final double MISS = Double.POSITIVE_INFINITY;
 
     private CannonVtFuse() {}
@@ -16,17 +17,18 @@ final class CannonVtFuse {
     }
 
     static boolean armed(Vec3 muzzle, Vec3 point) {
-        return muzzle.distanceToSqr(point) >= SAFE_SQR;
+        return muzzle.distanceToSqr(point) >= MIN_DISTANCE * MIN_DISTANCE;
     }
 
     /** Interpolate the exit from the safety sphere, even if a single tick spans the boundary. */
-    static double armedFrom(Vec3 muzzle, Vec3 start, Vec3 end) {
-        if (!armed(muzzle, end)) return MISS;
-        if (armed(muzzle, start)) return 0;
+    static double armedFrom(Vec3 muzzle, Vec3 start, Vec3 end, int ticks, double armingDistance) {
+        double safe = Math.max(MIN_DISTANCE, armingDistance);
+        if (ticks < MIN_TICKS || muzzle.distanceToSqr(end) < safe * safe) return MISS;
+        if (muzzle.distanceToSqr(start) >= safe * safe) return 0;
         Vec3 offset = start.subtract(muzzle), step = end.subtract(start);
         double a = step.lengthSqr(), b = offset.dot(step);
         if (a == 0) return MISS;
-        return Math.min(1, (Math.sqrt(b*b + a * (SAFE_SQR - offset.lengthSqr())) - b) / a);
+        return Math.min(1, (Math.sqrt(b*b + a * (safe * safe - offset.lengthSqr())) - b) / a);
     }
 
     /** First time a sphere swept along the armed portion touches the target's actual hitbox.

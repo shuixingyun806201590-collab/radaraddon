@@ -29,7 +29,7 @@ with ZipFile(candidate) as jar:
                  "sounds/aircraft_cannon_rotary_20mm/fire_loop.ogg", "sounds/aircraft_cannon_30mm/heavy_rotary_loop.ogg",
                  "sounds/aircraft_cannon_30mm/twin_loop.ogg"):
         jar.getinfo("assets/radaraddon/" + path)
-    for name in ("AircraftCannonBlockEntity", "AircraftCannonShell", "CannonAmmo", "CannonSupplyItem", "client/CannonSettingsScreen"):
+    for name in ("AircraftCannonBlockEntity", "AutocannonShellEntity", "CannonAmmo", "CannonSupplyItem", "client/CannonSettingsScreen"):
         jar.getinfo(f"com/yourname/radaraddon/cannon/{name}.class")
 
 os.environ["JAVA_TOOL_OPTIONS"] = "-XX:ActiveProcessorCount=1 -Dfile.encoding=UTF-8"

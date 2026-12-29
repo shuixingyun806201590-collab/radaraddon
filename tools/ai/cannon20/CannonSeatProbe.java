@@ -7,7 +7,7 @@ import com.yourname.radaraddon.cannon.AircraftCannonBlockEntity;
 import com.yourname.radaraddon.cannon.AircraftCannonRegistry;
 import com.yourname.radaraddon.cannon.AircraftCannonProfile;
 import com.yourname.radaraddon.cannon.client.CannonRadarClient;
-import com.yourname.radaraddon.cannon.AircraftCannonShell;
+import com.yourname.radaraddon.cannon.AutocannonShellEntity;
 import com.yourname.radaraddon.client.KeyBindings;
 import com.yourname.radaraddon.client.LaserPodClientController;
 import com.yourname.radaraddon.client.eo.EoClientSession;
@@ -196,7 +196,7 @@ public final class CannonSeatProbe {
 
     @SubscribeEvent
     public static void shot(EntityJoinLevelEvent e) {
-        if (!mounted || finished || e.getLevel() != level || !(e.getEntity() instanceof AircraftCannonShell shell)) return;
+        if (!mounted || finished || e.getLevel() != level || !(e.getEntity() instanceof AutocannonShellEntity shell)) return;
         net.minecraft.world.entity.Entity entity = shell;
         boolean heavy = entity.getType() == AircraftCannonRegistry.SHELL40.get();
         boolean is57 = entity.getType() == AircraftCannonRegistry.SHELL57.get();

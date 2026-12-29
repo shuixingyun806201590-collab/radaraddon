@@ -3,6 +3,10 @@ from math import pi, sin, cos
 from pathlib import Path
 import json
 from PIL import Image, ImageDraw
+if __package__:
+    from . import cannon_pixels
+else:
+    import cannon_pixels
 
 ROOT = Path(__file__).resolve().parents[2] / "src/main/resources/assets/radaraddon"
 GUN = "aircraft_cannon_20mm"
@@ -162,14 +166,20 @@ class Mesh:
 
     def save(self, key, texture=GUN):
         tex, tiles = heavy_atlas() if texture == SINGLE else atlas()
+        if key == texture:
+            tex = cannon_pixels.steel(texture == SINGLE, tex)
+        front = 8 - ({"aircraft_cannon_20mm":18, "aircraft_cannon_rotary_20mm":18,
+                     "aircraft_cannon_30mm":20, "heavy_rotary_cannon_30mm":22, "twin_autocannon_30mm":20,
+                     "aircraft_cannon_40mm":23,"aircraft_cannon_57mm":40,"aircraft_cannon_75mm":37}
+                    [key.removesuffix("_whole").removesuffix("_barrel").removesuffix("_drum")])
         verts, uvs, faces = {}, {}, []
         for points, material in self.faces:
             refs = []
-            uv = texcoords(material, tiles)
+            uv = cannon_pixels.uv(points, material, texcoords(material, tiles), front)
             for p,(u,v) in zip(points,uv):
                 xyz = tuple(round(float(q)/16,7) for q in p)
                 vi = verts.setdefault(xyz, len(verts)+1)
-                ti = uvs.setdefault((float(u)/128,float(v)/128),len(uvs)+1)
+                ti = uvs.setdefault((float(u)/256,float(v)/256),len(uvs)+1)
                 refs.append(f"{vi}/{ti}")
             assert len(set(refs)) == len(points)
             faces.append("f " + " ".join(refs))
@@ -185,6 +195,7 @@ class Mesh:
             f"newmtl steel\nKd 1 1 1\nd 1\nmap_Kd radaraddon:block/{texture}\n",encoding="ascii")
         if key == texture:
             tex.save(ROOT/"textures/block"/(texture+".png"))
+            (ROOT/"textures/block"/(texture+".png.mcmeta")).write_text('{"texture":{"blur":false,"clamp":false}}\n',encoding="ascii")
         print(key, len(verts), "vertices,", len(faces), "faces")
 
 
@@ -266,19 +277,7 @@ def receiver(m):
         m.box((x,4.75,30.04),(x+.40,5.85,35.01),2)
     for z in (30.12,34.55):
         m.box((6.57,4.86,z),(8.56,5.81,z+.36),2)
-    # Integrated feed lips, three linked rounds and two thin retaining guides.
-    m.box((10.19,7.31,28.43),(13.5,7.78,34.51),2,up=1)
-    for z in (28.43,34.1):
-        m.box((10.24,7.75,z),(13.49,8.94,z+.41),3)
-    for i,x in enumerate((10.91,11.95,12.99)):
-        tip = 8 if i%2==0 else 4
-        m.disc(ring(33.88,.40,8,x,8.25),6,True)
-        m.turn([(33.88,.40,None),(33.59,.40,6),(33.48,.36,6),
-                (33.39,.44,7),(30.66,.44,"rim"),(30.34,.315,6),
-                (29.64,.315,tip),(28.94,.07,tip)],n=8,x=x,y=8.25,cap=tip)
-    m.box((10.21,8.59,31.48),(13.45,8.88,32.13),2,up=3)
-    m.box((13.27,7.72,31.54),(13.47,8.72,32.06),2)
-    m.box((10.13,8.76,28.5),(10.60,9.55,34.42),2)
+    install_feed(m,'s20')
 
 
 def cannon():
@@ -341,26 +340,6 @@ def angled_beam(m,a,b):
     m.face(section(b),2)
 
 
-def tray(m,x,y,z,w,length):
-    # Open belt tray with case rims, nested links and a retaining pawl.
-    gap=w/3
-    r=.405*gap
-    m.box((x,y-.44,z),(x+w,y,z+length),2,up=1)
-    for s in (z,z+length-.39):
-        m.box((x+.04,y-.07,s),(x+w-.03,y+r*2.6,s+.39),2,up=3)
-    for i in range(3):
-        cx=x+gap*(i+.5)
-        tip=8 if i%2==0 else 4
-        m.disc(ring(z+length-.51,r,8,cx,y+r),6,True)
-        m.turn([(z+length-.51,r,None),(z+length-.98,r,7),
-                (z+length-1.14,r*.89,6),(z+length-1.30,r,7),
-                (z+length*.36,r,"rim"),(z+length*.31,r*.72,6),
-                (z+length*.20,r*.72,tip),(z+.49,.08,tip)],x=cx,y=y+r,n=8,cap=tip)
-    lock=z+length*.59
-    m.box((x-.06,y+r*1.85,lock),(x+w-.10,y+r*2.42,lock+.71),2,up=4)
-    m.box((x+w-.31,y-.12,lock+.04),(x+w-.07,y+r*2.35,lock+.68),3)
-
-
 def single_30():
     m=Mesh()
     brake(m, radius=1.72, bore=.94, start=-12, end=-5, port_count=4, neck=1.30)
@@ -392,7 +371,7 @@ def single_30():
     angled_beam(m,(7.74,11.39,9.25,12.02,31.37),(8.80,11.55,10.31,12.25,36.37))
     m.box((8.72,11.47,36.12),(11.96,12.14,37.11),3,up=4)
     m.box((10.81,6.18,30.87),(12.05,11.67,41.10),2,east="slot")
-    tray(m,11.66,8.17,30.49,5.34,10.81)
+    install_feed(m,'s30')
     # A recessed opening below, framed by the two guide lips.
     m.box((6.23,4.91,32.09),(9.48,5.42,39.30),1,down=0)
     for x in (6.04,9.17):
@@ -599,7 +578,7 @@ def twin_30():
         m.box((x,9.92,30.08),(x+.73,10.47,45.09),2,up=3,north=3)
         m.box((x,5.61,30.06),(x+.73,6.03,44.71),2,down=3)
     m.box((4.5,7.35,30.30),(4.99,8.04,43.98),3)
-    tray(m,11.04,7.12,33.66,3.96,8.05)
+    install_feed(m,'t30')
     angled_beam(m,(10.89,6.75,14.22,8.51,41.40),(10.63,6.83,12.88,8.74,44.11))
     angled_beam(m,(10.63,6.83,12.88,8.74,44.11),(10.42,7.20,11.29,8.80,47.68))
     twin_bay(m)
@@ -742,7 +721,9 @@ def supply(item,tip):
     for hand in ("lefthand","righthand"):
         display["thirdperson_"+hand]=pose([75,40,0],.43,[0,2.5,0])
         display["firstperson_"+hand]=pose([0,45,0],.44)
+    cannon_pixels.stamp(img, 113)
     img.save(ROOT/"textures/block"/(item+".png"))
+    (ROOT/"textures/block"/(item+".png.mcmeta")).write_text('{"texture":{"blur":false,"clamp":false}}\n',encoding="ascii")
     write("models/item/"+item,{"textures":{"particle":"#skin","skin":"radaraddon:block/"+item},
                               "display":display,"elements":elements})
 

@@ -760,6 +760,11 @@ public final class ClientPacketHooks {
       ClientRecoilHandler.triggerScreenShake(msg.intensity, msg.duration);
    }
 
+   // The volley already carries its origin. Apply the local camera's falloff without a second network send.
+   public static void screenShake(ScreenShakePacket msg, int waveDelay) {
+      ClientRecoilHandler.cannonPulse(Minecraft.getInstance().level, waveDelay, msg.duration, msg.intensity);
+   }
+
    public static void tinnitus(TinnitusPacket msg) {
       ClientRecoilHandler.triggerTinnitus(msg.duration);
    }

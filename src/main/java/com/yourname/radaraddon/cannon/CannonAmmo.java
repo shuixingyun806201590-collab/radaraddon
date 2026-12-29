@@ -2,11 +2,11 @@ package com.yourname.radaraddon.cannon;
 
 /** Calibre-independent payloads. Explicit codes are also used in the saved belt. */
 public enum CannonAmmo {
-    HEI(1, "HE-I", 1, 1, 1, 1, 1),
+    HEI(1, "HE-I", 1, 1, .8, 1, 1),
     API(2, "AP-I", 1.25, .25, 1.8, .4, 1),
     APDS(3, "APDS", 1.55, 0, 2.6, 0, 1.25),
     APHE(4, "APHE", 1.35, 1.8/3.2, 2, 1.25, 1),
-    VT(5, "VT", 1, 1, .8, 1, 1);
+    VT(5, "VT", .95, 1, .8, .95, 1);
 
     public final byte code;
     public final String label;

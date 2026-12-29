@@ -1,4 +1,4 @@
-"""Articulated feed, inlet and clipped magazine opening for the three external belts."""
+"""Articulated cannon feeds. External magazines have recessed mouths, compact feeds return to the receiver."""
 from math import cos, sin, pi, hypot
 import numpy as np
 
@@ -16,7 +16,11 @@ else:
 SEATS={
     20:(7.54,39.97,10.925,11.64,11.87,1.02,1.24),
     30:(5.63,63.25,15.20,16.66,17.08,1.87,2.10),
-    40:(9.49,50.40,15.70,16.53,16.87,1.40,1.53)}
+    40:(9.49,50.40,15.70,16.53,16.87,1.40,1.53),
+    # The two larger guns are modelled in muzzle-local coordinates. The magazine
+    # under the 75 mm receiver uses a reflected roof at y = 16 - 0.74.
+    57:(9.27,90.38,15.19,16.14,16.51,1.83,1.50),
+    75:(8.00,89.24,15.26,16.36,16.81,2.18,1.73)}
 SPEC={
  20:(6.20,14,9,[
     (8.56,12.89,39.97),(10.03,12.68,38.73),(11.56,11.81,36.55),(12.38,10.45,34.58),
@@ -26,7 +30,24 @@ SPEC={
     (16.59,12.54,49.87),(15.88,9.48,46.89),(14.85,6.84,44.52),(13.71,4.41,43.58),(11.92,3.02,42.96)]),
  40:(9.40,13,8,[
     (10.89,18.27,50.40),(12.36,17.98,49.10),(13.87,16.70,46.74),(14.53,14.81,44.32),
-    (14.47,12.73,42.39),(13.86,10.66,40.89),(13.12,8.61,39.97),(12.70,6.73,39.41),(11.81,4.57,39.23)])}
+    (14.47,12.73,42.39),(13.86,10.66,40.89),(13.12,8.61,39.97),(12.70,6.73,39.41),(11.81,4.57,39.23)]),
+ 57:(12.15,10,7,[
+    (11.10,18.34,90.38),(12.85,17.94,90.27),(14.22,16.60,89.85),(14.87,14.46,89.10),
+    (14.91,12.23,88.38),(14.54,10.14,87.86),(13.88,8.14,87.44),(12.88,6.69,87.24),(11.66,6.0,87.19)]),
+ 75:(9.01,9,6,[
+    (10.18,18.99,89.24),(12.13,18.57,89.54),(13.64,17.22,89.94),(14.42,15.11,90.40),
+    (14.46,12.62,90.58),(14.05,10.18,90.15),(13.47,7.84,89.59),(12.48,6.12,89.16),(11.03,5.38,89.02)]),
+ # The short side windows meet the receiver at both ends. Keep their old
+ # cartridge lengths, the twin's rear bridge and the underside ejection ports.
+ 's20':(4.94,9,7,[
+    (10.22,9.46,32.87),(11.28,9.58,32.64),(12.14,9.31,32.26),(12.67,8.60,31.83),
+    (12.71,7.80,31.39),(12.25,7.10,30.99),(11.32,6.74,30.72),(10.23,6.78,30.64)]),
+ 's30':(9.81,9,7,[
+    (11.90,10.70,36.78),(13.43,10.89,36.62),(14.84,10.54,36.29),(15.66,9.42,35.90),
+    (15.79,8.25,35.48),(15.15,7.03,35.13),(13.77,6.48,34.95),(11.90,6.52,34.89)]),
+ 't30':(7.05,10,8,[
+    (11.10,9.38,38.78),(12.50,9.56,38.43),(13.53,9.28,37.97),(14.11,8.61,37.51),
+    (14.15,7.72,37.09),(13.56,6.94,36.76),(12.43,6.57,36.56),(11.10,6.60,36.48)])}
 
 
 def spans(m,a,b,mat):
@@ -101,11 +122,19 @@ class Route:
         x,y,z,_,_=self.base(i+.5);r=self.r;a=z-self.half
         # A short retaining band leaves a continuous strip of brass visible at either side.
         band=8 if i%3!=1 else 7
-        prof=[(0,.055,None),(.066,.51,3),(.158,.708,4),(.177,.71,band),
+        prof=[(0,.055,None),(.066,.51,3),(.158,.708,4),(.177 if self.k in (20,30,40) else .194,.71,band),
               (.246,.755,3),(.262,.777,6),(.30,.789,7),(.347,.966,6),
               (.878,1,7),(.898,.90,6),(.934,.90,6),(.945,1,7),(1,1,6)]
         m.turn([(a+f*self.L,r*g,c) for f,g,c in prof],x=x,y=y,n=8,cap=6)
         m.disc(ring(a,.055*r,8,x,y),3,False)
+    def catches(self,m,i):
+        # Folded steel closures on the two original retaining rails.
+        p=self.pitch
+        for frac in (.437,.785):
+            z=(frac-.5)*self.L
+            self.strip(m,i+.28,i+.72,.472*p,.604*p,z-.176*p,z+.176*p,
+                       [1,3,2,3,1,0],1,.044*p)
+            self.strip(m,i+.405,i+.595,.575*p,.65*p,z-.102*p,z+.102*p,3,2,.024*p)
     def rib(self,m,t,thick=.226,h=.808):
         p=self.pitch;b=self.b
         # Rolled blade with two edge bevels and a dark reveal.
@@ -172,8 +201,10 @@ class Route:
             t=j*.5
             x,y,z,nx,ny=self.base(t)
             ox,oy=x-.914*self.pitch*nx,y-.914*self.pitch*ny
-            if self.k==40:
-                ix=9.65+.18*(ox-9.65)
+            if self.k in (40,57):
+                # Stay outside the throat of the offset saddle magazine.
+                cx=10.54 if self.k==57 else 9.65
+                ix=cx+.18*(ox-cx)
                 iy=8+.342*(oy-8)
             else:
                 f=(1.42 if self.k==20 else 3.43)/hypot(x-8,y-8)
@@ -189,7 +220,9 @@ class Route:
         def add(name):d[name]=Mesh();return d[name]
         under=add('chute_liner');tracks=add('articulated_shoes');ribs=add('transverse_ribs')
         flanges=add('flanges');links=add('chain_guides')
-        self.mount(add('mounting_saddle'))
+        compact=self.k not in SEATS
+        clips=add('feed_clips') if compact or self.k in (57,75) else None
+        if not compact:self.mount(add('mounting_saddle'))
         self.strip(under,0,n,-1.12*p,-.46*p,-b-.13*p,b+.13*p,[1,0,1,1],1,steps=2*n)
         for side in [-1,1]:
             o=side*(b+.106*p)
@@ -199,10 +232,12 @@ class Route:
             self.strip(links,0,self.open,.311*p,.535*p,z-.123*p,z+.123*p,[1,2,1,2,1,0],0,.04*p,steps=2*self.open)
         for i in range(n):
             m=add('cartridge_'+str(i+1));self.shell(m,i)
+            if clips and i<self.open:self.catches(clips,i)
             self.shoe(tracks,i)
             if 0<i<n and i!=self.open:self.rib(ribs,i)
         self.flange(flanges,self.open,False);self.flange(flanges,n,True)
-        attach(self,add('drum_socket'),add('inlet_elbow'),SEATS[self.k])
+        if compact:self.flange(flanges,0,True)
+        else:attach(self,add('drum_socket'),add('inlet_elbow'),SEATS[self.k])
 
 
 def attach(r,socket,elbow,seat):
@@ -220,7 +255,7 @@ def attach(r,socket,elbow,seat):
         if closure:spans(m,loops[-1][1],loops[0][1],1)
     # Continuous female opening. The seat passes through the roof and the two raised shoulders.
     # Stepped outer rim, bright machined arris, a thin compression seam and recessed lining.
-    l={20:.81,30:.94,40:.665}[r.k]
+    l={20:.81,30:.94,40:.665,57:.69,75:.80}[r.k]
     rows=[(cut,1.23,l-.12,.27 if r.k==40 else .21,0),(rim-.32*p,1.23,l-.12,.21,1),
           (rim-.295*p,1.35,l,.24,3),(rim-.14*p,1.35,l,.24,2),
           (rim-.065*p,1.29,l-.06,.20,3),(rim-.064*p,1.24,l-.115,.19,1),
@@ -348,9 +383,30 @@ def open_roof(k,source):
 
 
 def install(fixed, calibre):
-    """Open only the throat inside the gasket, then attach all stationary feed parts."""
-    fixed.faces = open_roof(calibre, fixed).faces
+    """Open only external magazines. A compact feed reuses both side lips."""
+    if calibre in SEATS:
+        fixed.faces = open_roof(calibre, fixed).faces
     groups = {}
     Route(calibre).fill(groups)
     for group in groups.values():
         fixed.faces.extend(group.faces)
+
+
+def install_large(parts, calibre):
+    """Fit a feed only to the magazine. Retain the bore, receiver and barrel as supplied."""
+    def reflect(mesh):
+        # Reverse the winding and UV order along with the under-slung magazine.
+        tiles = heavy_atlas()[1]
+        out = Mesh()
+        for face, mat in mesh.faces:
+            uv = texcoords(mat, tiles)[:len(face)]
+            out.face([(x,16-y,z) for x,y,z in reversed(face)], tuple(reversed(uv)))
+        return out
+
+    magazine = parts['ammo_bay_box']
+    if calibre == 75:
+        magazine = reflect(magazine)
+    feed = {'ammo_bay_box': open_roof(calibre, magazine)}
+    Route(calibre).fill(feed)
+    for name, mesh in feed.items():
+        parts[name] = reflect(mesh) if calibre == 75 else mesh

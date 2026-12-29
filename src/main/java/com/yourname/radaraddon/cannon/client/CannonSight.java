@@ -4,6 +4,7 @@ import com.yourname.radaraddon.bread.entity.Seat2Entity;
 import com.yourname.radaraddon.cannon.CannonRadarSnapshot;
 import com.yourname.radaraddon.client.LaserPodClientController;
 import com.yourname.radaraddon.client.MissileChaseCamController;
+import com.yourname.radaraddon.client.eo.FlightPhotoWeapons;
 import com.yourname.radaraddon.client.hmd.HmdSymbology;
 import com.yourname.radaraddon.client.hmd.HudWorldProjector;
 import com.yourname.radaraddon.testflight.craft.client.CraftClient;
@@ -26,7 +27,7 @@ public final class CannonSight {
     private static final int[] ranges = new int[15];
     private static CannonRadarSnapshot previous;
     private static int count, rounds;
-    private static String caption;
+    private static String caption, ammunition;
 
     private CannonSight() {}
 
@@ -48,6 +49,7 @@ public final class CannonSight {
             count++;
         }
         if (count > 3) label.append("…");
+        ammunition = "GUN  " + rounds;
         caption = label.append("M  ·  ").append(rounds).toString();
     }
 
@@ -65,14 +67,19 @@ public final class CannonSight {
         var snapshot = CannonRadarClient.forShip(ship.getId());
         if (snapshot == null || snapshot.cannons().isEmpty()) return;
         if (snapshot != previous) update(snapshot);
+        var g = e.getGuiGraphics();
+        int w = g.guiWidth(), h = g.guiHeight(), cx = w/2, cy = h/2;
+        int ink = rounds == 0 ? EMPTY : WHITE;
+        if (LaserPodClientController.isActive() || !FlightPhotoWeapons.cannonDirect()) {
+            HmdSymbology.textCentered(g, mc.font, ammunition, cx, h - 36, ink);
+            return;
+        }
         Vec3 center = VsPhysics.pointToWorld(ship, snapshot.center(), true);
         Vec3 nose = CraftClient.podForward(ship);
         if (nose == null) nose = VsPhysics.directionToWorld(ship, snapshot.cannons().get(0).forward(), true);
         if (center == null || nose == null || nose.lengthSqr() < 1e-8) return;
         nose = nose.normalize();
-        var g = e.getGuiGraphics();
-        int w = g.guiWidth(), h = g.guiHeight(), cx = w/2, cy = h/2;
-        int ink = rounds == 0 ? EMPTY : WHITE;
+        boolean labelled = false;
         int lastX = -100, lastY = -100;
         for (int i = 0; i < count; i++) {
             int[] p = HudWorldProjector.project(mc, center.add(nose.scale(ranges[i])), cx, cy, w, h);
@@ -84,9 +91,12 @@ public final class CannonSight {
             if (Math.abs(lastX-p[0]) < 5 && Math.abs(lastY-p[1]) < 5) continue;
             lastX = p[0];
             lastY = p[1];
+            if (!labelled) {
+                HmdSymbology.textCentered(g,mc.font,caption,lastX,lastY-23,ink);
+                labelled = true;
+            }
             HmdSymbology.drawCircle(g,lastX,lastY,6,ink,18);
             g.fill(lastX-1,lastY-1,lastX+1,lastY+1,ink);
         }
-        HmdSymbology.textCentered(g,mc.font,caption,cx,cy-32,ink);
     }
 }

@@ -41,13 +41,13 @@ public final class AircraftCannonRegistry {
     public static final RegistryObject<Item> VT = ITEMS.register("ammo_vt", () -> new CannonSupplyItem(CannonAmmo.VT));
     public static final RegistryObject<BlockEntityType<AircraftCannonBlockEntity>> GUN_BE = BES.register(GUN_ID,
             () -> BlockEntityType.Builder.of(AircraftCannonBlockEntity::new, GUN.get(), GUN30.get(), GUN_ROTARY.get(), GUN_HEAVY.get(), GUN_TWIN.get(), GUN40.get(), GUN57.get(), GUN75.get()).build(null));
-    public static final RegistryObject<EntityType<AircraftCannonShell>> SHELL = shell(ROUND_ID);
-    public static final RegistryObject<EntityType<AircraftCannonShell>> SHELL30 = shell("shell_30mm_autocannon");
-    public static final RegistryObject<EntityType<AircraftCannonShell>> SHELL40 = shell("shell_40mm_autocannon");
-    public static final RegistryObject<EntityType<AircraftCannonShell>> SHELL57 = shell("shell_57mm_autocannon");
-    public static final RegistryObject<EntityType<AircraftCannonShell>> SHELL75 = shell("shell_75mm_autocannon");
-    private static RegistryObject<EntityType<AircraftCannonShell>> shell(String id) {
-        return ENTITIES.register(id, () -> EntityType.Builder.<AircraftCannonShell>of(AircraftCannonShell::new, MobCategory.MISC)
+    public static final RegistryObject<EntityType<AutocannonShellEntity>> SHELL = shell(ROUND_ID);
+    public static final RegistryObject<EntityType<AutocannonShellEntity>> SHELL30 = shell("shell_30mm_autocannon");
+    public static final RegistryObject<EntityType<AutocannonShellEntity>> SHELL40 = shell("shell_40mm_autocannon");
+    public static final RegistryObject<EntityType<AutocannonShellEntity>> SHELL57 = shell("shell_57mm_autocannon");
+    public static final RegistryObject<EntityType<AutocannonShellEntity>> SHELL75 = shell("shell_75mm_autocannon");
+    private static RegistryObject<EntityType<AutocannonShellEntity>> shell(String id) {
+        return ENTITIES.register(id, () -> EntityType.Builder.<AutocannonShellEntity>of(AutocannonShellEntity::new, MobCategory.MISC)
                 .sized(.12f, .12f).clientTrackingRange(8).updateInterval(4).noSave().noSummon()
                 .build(NS + ":" + id));
     }
@@ -70,6 +70,27 @@ public final class AircraftCannonRegistry {
         return SOUNDS.register(id, () -> SoundEvent.createFixedRangeEvent(new ResourceLocation(NS, id), range));
     }
 
+    private static void registerMixes() {
+        for (String size : new String[]{"light", "medium", "heavy"})
+            for (String zone : new String[]{"near", "mid", "far"})
+                sound("cannon_mix.blast." + size + "." + zone, 640);
+        for (var model : AircraftCannonProfile.values()) {
+            int range = CannonSoundRules.range(model);
+            for (int zone = 0; zone < 4; zone++) {
+                if (model.rapid()) {
+                    for (String phase : new String[]{"_start", "_loop", "_end"})
+                        sound(CannonSoundRules.event(model, zone, phase), range);
+                } else sound(CannonSoundRules.event(model, zone, ""), range);
+            }
+            if (model.spinUp > 0) {
+                String root = "cannon_mix." + CannonSoundRules.bank(model);
+                sound(root + ".spin", CannonSoundRules.MECHANICAL_RANGE);
+                sound(root + ".coast", CannonSoundRules.MECHANICAL_RANGE);
+            }
+            if (!model.rapid()) sound("cannon_mix.load." + model.caliberMm, CannonSoundRules.MECHANICAL_RANGE);
+        }
+    }
+
     private static BlockBehaviour.Properties metal() {
         return BlockBehaviour.Properties.of().mapColor(MapColor.METAL).strength(4, 7).sound(SoundType.METAL).noOcclusion();
     }
@@ -85,6 +106,7 @@ public final class AircraftCannonRegistry {
         ITEMS.register(bus);
         BES.register(bus);
         ENTITIES.register(bus);
+        registerMixes();
         SOUNDS.register(bus);
     }
 

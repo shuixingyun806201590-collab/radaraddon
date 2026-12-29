@@ -97,8 +97,13 @@ public final class RackSeekerTile {
         return LaserPodRackScan.isRocketKind(kind) || LaserPodRackScan.isDumbBombKind(kind);
     }
     public static boolean followNose() {
-        var p = shortControl() ? FlightPhotoWeapons.selected() : null;
-        return p != null && ballistic(p.kind());
+        if (!shortControl()) return false;
+        var station = FlightPhotoWeapons.selected();
+        return followsInput(station, station == null && FlightPhotoWeapons.hasActiveAutocannon());
+    }
+
+    static boolean followsInput(LaserPodRackEntry station, boolean guns) {
+        return station == null ? guns : ballistic(station.kind());
     }
 
     public static void resetShortView() {

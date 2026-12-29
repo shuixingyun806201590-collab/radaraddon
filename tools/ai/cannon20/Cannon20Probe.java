@@ -4,7 +4,7 @@ import com.yourname.radaraddon.aam.IWrenchTunableMount;
 import com.yourname.radaraddon.aam.MountShiftMath;
 import com.yourname.radaraddon.aam.RackVisualShift;
 import com.yourname.radaraddon.cannon.AircraftCannonBlockEntity;
-import com.yourname.radaraddon.cannon.AircraftCannonShell;
+import com.yourname.radaraddon.cannon.AutocannonShellEntity;
 import com.yourname.radaraddon.cannon.client.CannonSettingsScreen;
 import static com.yourname.radaraddon.cannon.AircraftCannonRegistry.*;
 import net.minecraft.world.InteractionHand;
@@ -62,7 +62,8 @@ public final class Cannon20Probe {
     private static final int SUPPLIES = AMMO.length - 1;
     private static final int VT_START = WEAPONS * STANDARD + 2 * FUSE_MODELS.length;
     private static CompletableFuture<Void> pending;
-    private static boolean done = System.getProperty("tk017.slot") == null;
+    private static boolean done = System.getProperty("tk017.slot") == null
+            || Boolean.getBoolean("cannon20.vfx") && !Boolean.getBoolean("cannon20.seat");
     private static int view = -1, ticks = -65, frames;
     private static boolean active, rendered, failed;
     private static Vec3 eye;
@@ -76,7 +77,7 @@ public final class Cannon20Probe {
     private static boolean fuseTrial;
     private static boolean vtTrial, restorePeaceful;
     private static Mob safeTarget, airTarget;
-    private static AircraftCannonShell fuseRound;
+    private static AutocannonShellEntity fuseRound;
     private static long armedAt = -1;
     private static int pickPhase, pickTick, useEvents;
     private static Vec3 fuseContact;
@@ -367,7 +368,7 @@ public final class Cannon20Probe {
         airTarget = hostile(18);
     }
 
-    private static void checkBurst(AircraftCannonShell shell, Vec3 point, double traveled) {
+    private static void checkBurst(AutocannonShellEntity shell, Vec3 point, double traveled) {
         if (test == VT_START + 3) {
             check(!shell.detonatedByProximity() && !shell.fuseArmed() && traveled < 12 && contactAtTarget(point),
                     "VT immediate HE contact");
@@ -405,7 +406,7 @@ public final class Cannon20Probe {
 
     @SubscribeEvent
     public static void shot(EntityJoinLevelEvent e) {
-        if (!readyToShoot || e.getLevel() != tester.serverLevel() || !(e.getEntity() instanceof AircraftCannonShell shell)) return;
+        if (!readyToShoot || e.getLevel() != tester.serverLevel() || !(e.getEntity() instanceof AutocannonShellEntity shell)) return;
         long now = tester.serverLevel().getGameTime();
         Vec3 expectedMuzzle = muzzle(fired);
         check(((net.minecraft.world.entity.Entity)shell).position().distanceTo(expectedMuzzle) < .001, "spawn " + ((net.minecraft.world.entity.Entity)shell).position() + " vs " + expectedMuzzle);
@@ -439,7 +440,7 @@ public final class Cannon20Probe {
 
     @SubscribeEvent
     public static void impact(EntityLeaveLevelEvent e) {
-        if (!readyToShoot || e.getLevel() != tester.serverLevel() || !(e.getEntity() instanceof AircraftCannonShell shell)) return;
+        if (!readyToShoot || e.getLevel() != tester.serverLevel() || !(e.getEntity() instanceof AutocannonShellEntity shell)) return;
         // Detonation may move the APHE entity inside the plate. The preceding armed tick records contact.
         Vec3 at = fuseTrial ? fuseContact : ((net.minecraft.world.entity.Entity)shell).position();
         check(at != null, "APHE left before contact");
