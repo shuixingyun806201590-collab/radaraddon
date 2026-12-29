@@ -1,0 +1,11 @@
+{
+  "loader": "forge:obj",
+  "automatic_culling": false,
+  "flip_v": false,
+  "shade_quads": true,
+  "ambientocclusion": false,
+  "model": "radaraddon:models/block/belly_turret_cannon_30mm_yaw.obj",
+  "textures": {
+    "particle": "radaraddon:block/belly_turret_cannon_30mm"
+  }
+}

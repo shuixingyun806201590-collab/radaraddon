@@ -99,7 +99,8 @@ public final class RackSeekerTile {
     public static boolean followNose() {
         if (!shortControl()) return false;
         var station = FlightPhotoWeapons.selected();
-        return followsInput(station, station == null && FlightPhotoWeapons.hasActiveAutocannon());
+        if (FlightPhotoOptics.turretTracking()) return false;
+        return followsInput(station, station == null && FlightPhotoWeapons.cannonDirect());
     }
 
     static boolean followsInput(LaserPodRackEntry station, boolean guns) {

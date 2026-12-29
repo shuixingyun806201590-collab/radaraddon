@@ -33,12 +33,14 @@ public final class AircraftCannonRenderer implements BlockEntityRenderer<Aircraf
         event.register(BARREL57);
         event.register(BARREL75);
         event.register(HEAVY_DRUM);
+        BellyTurretRenderer.register(event);
     }
 
     @SubscribeEvent public static void register(EntityRenderersEvent.RegisterRenderers event) {
         event.registerBlockEntityRenderer(AircraftCannonRegistry.GUN_BE.get(), AircraftCannonRenderer::new);
     }
 
+    private final BellyTurretRenderer turret = new BellyTurretRenderer();
     private final CannonBeltModel[] belts = new CannonBeltModel[AircraftCannonProfile.values().length];
 
     public AircraftCannonRenderer(BlockEntityRendererProvider.Context context) {}
@@ -57,10 +59,6 @@ public final class AircraftCannonRenderer implements BlockEntityRenderer<Aircraf
         stack.translate(translation.x, translation.y, translation.z);
         var north = state.setValue(AircraftCannonBlock.FACING, net.minecraft.core.Direction.NORTH);
         var model = blocks.getBlockModel(north);
-        int index = block.profile.ordinal();
-        var belt = belts[index];
-        if (belt == null || !belt.matches(model))
-            belts[index] = belt = new CannonBeltModel(model, north, block.profile);
         ResourceLocation moving = switch (block.profile) {
             case ROTARY_20 -> DRUM;
             case HEAVY -> HEAVY_DRUM;
@@ -79,6 +77,15 @@ public final class AircraftCannonRenderer implements BlockEntityRenderer<Aircraf
         }
         stack.translate(-.5, -.5, -.5);
         var out = buffers.getBuffer(RenderType.cutout());
+        if (gun instanceof BellyTurretCannonBlockEntity station) {
+            turret.draw(station, north, model, partial, stack, out, light, overlay);
+            stack.popPose();
+            return;
+        }
+        int index = block.profile.ordinal();
+        var belt = belts[index];
+        if (belt == null || !belt.matches(model))
+            belts[index] = belt = new CannonBeltModel(model, north, block.profile);
         blocks.getModelRenderer().renderModel(stack.last(), out, north, belt, 1, 1, 1, light, overlay, ModelData.EMPTY, null);
         belt.draw(gun, partial, stack, out, light, overlay);
         if (moving != null) {

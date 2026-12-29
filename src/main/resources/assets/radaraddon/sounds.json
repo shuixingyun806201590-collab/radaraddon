@@ -1,4 +1,32 @@
 {
+  "cannon_mix.turret_servo": {
+    "sounds": [
+      {
+        "name": "radaraddon:cannon_mix/turret_servo_0",
+        "stream": false,
+        "attenuation_distance": 24
+      }
+    ]
+  },
+  "cannon_mix.turret_case": {
+    "sounds": [
+      {
+        "name": "radaraddon:cannon_mix/turret_case_1",
+        "stream": false,
+        "attenuation_distance": 40
+      },
+      {
+        "name": "radaraddon:cannon_mix/turret_case_2",
+        "stream": false,
+        "attenuation_distance": 40
+      },
+      {
+        "name": "radaraddon:cannon_mix/turret_case_3",
+        "stream": false,
+        "attenuation_distance": 40
+      }
+    ]
+  },
   "aircraft_cannon_20mm_fire": {
     "subtitle": "subtitles.radaraddon.aircraft_cannon_20mm_fire",
     "sounds": [

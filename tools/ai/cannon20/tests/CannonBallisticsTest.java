@@ -131,8 +131,8 @@ public final class CannonBallisticsTest implements CannonFlight.Space {
             require(map.armorDamage==gun.direct(type,true),"re-entry armor damage");
             payloads++;
         }
-        require(payloads==39,"payload coverage");
-        System.out.println("CannonBallisticsTest PASS 39 re-entry payloads, x=32.02, 1/64-block plate, damage by ammo");
+        require(payloads==43,"payload coverage");
+        System.out.println("CannonBallisticsTest PASS 43 re-entry payloads, x=32.02, 1/64-block plate, damage by ammo");
         // The first loaded hit prevents all later sweeps, including a second loaded island.
         map=new CannonBallisticsTest();
         map.gap=1;

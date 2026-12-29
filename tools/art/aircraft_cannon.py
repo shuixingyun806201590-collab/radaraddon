@@ -164,11 +164,11 @@ class Mesh:
         self.face(front[::-1],paint.get("north",mat))
         self.face(rear,paint.get("south",mat))
 
-    def save(self, key, texture=GUN):
-        tex, tiles = heavy_atlas() if texture == SINGLE else atlas()
-        if key == texture:
+    def save(self, key, texture=GUN, *, front=None, sheet=None):
+        tex, tiles = sheet or (heavy_atlas() if texture == SINGLE else atlas())
+        if key == texture and sheet is None:
             tex = cannon_pixels.steel(texture == SINGLE, tex)
-        front = 8 - ({"aircraft_cannon_20mm":18, "aircraft_cannon_rotary_20mm":18,
+        front = front if front is not None else 8 - ({"aircraft_cannon_20mm":18, "aircraft_cannon_rotary_20mm":18,
                      "aircraft_cannon_30mm":20, "heavy_rotary_cannon_30mm":22, "twin_autocannon_30mm":20,
                      "aircraft_cannon_40mm":23,"aircraft_cannon_57mm":40,"aircraft_cannon_75mm":37,
                      "aircraft_hmg_127mm":12.5}

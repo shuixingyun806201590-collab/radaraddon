@@ -59,7 +59,7 @@ public final class FlightPhotoView {
     public static boolean routeKey() {
         boolean click = false;
         while (KeyBindings.HUD_EO.consumeClick()) click = true;
-        if (!CraftClient.ownsView()) {
+        if (!CraftClient.canPhoto()) {
             reset();
             RackSeekerTile.stopFlightFollow();
             if (click) {
@@ -76,7 +76,11 @@ public final class FlightPhotoView {
                 CINEMATIC && FlightPhotoOptics.resumeLens());
         if (enterPod || selectedBefore != motion.selected) SeatCannonClient.cancel();
         if (enterPod || selectedBefore && !motion.selected) RackSeekerTile.resetShortView();
-        else if (!selectedBefore && motion.selected) RackSeekerTile.enterShortView();
+        else if (!selectedBefore && motion.selected) {
+            CraftClient.beginManualLens();
+            RackSeekerTile.enterShortView();
+        }
+        if (selectedBefore && !motion.selected && CraftClient.turretMode()==2) CraftClient.resetPhoto();
         if (CINEMATIC) {
             if (enterPod) {
                 mount.reset();
@@ -126,7 +130,7 @@ public final class FlightPhotoView {
     public static void frame(RenderGuiEvent.Post event) {
         if (!CINEMATIC) return;
         Minecraft mc = Minecraft.getInstance();
-        if (mc.options.hideGui || mc.screen != null || !CraftClient.ownsView()) return;
+        if (mc.options.hideGui || mc.screen != null || !CraftClient.canPhoto()) return;
         long now = System.nanoTime();
         double blend = motion.blend(now), hold = motion.hold(now);
         GuiGraphics g = event.getGuiGraphics();
@@ -141,7 +145,7 @@ public final class FlightPhotoView {
     public static void framing(RenderGuiEvent.Pre event) {
         if (CINEMATIC) return;
         Minecraft mc = Minecraft.getInstance();
-        if (mc.options.hideGui || mc.screen != null || !CraftClient.ownsView()) return;
+        if (mc.options.hideGui || mc.screen != null || !CraftClient.canPhoto()) return;
         long now = System.nanoTime();
         double blend = motion.blend(now), hold = motion.hold(now);
         if (RackSeekerTile.flightFollowing()) seekerFraming = true;

@@ -46,8 +46,9 @@ public final class FlightPhotoFrame {
             if (blend > .2) {
                 int ink = fade(EoTgpHud.SYM, blend), warm = fade(EoTgpHud.CAUTION, blend);
                 LaserPodRackEntry station = FlightPhotoWeapons.selected();
-                boolean cannon = station == null && FlightPhotoWeapons.hasActiveAutocannon();
-                boolean ballistic = cannon || station != null && (com.yourname.radaraddon.bombsight.NordenRackGeometry.freeFall(station.kind())
+                boolean cannon = station == null && FlightPhotoWeapons.hasActiveAutocannon()
+                        && FlightPhotoSource.turret(mc) == null;
+                boolean ballistic = cannon || station != null && !FlightPhotoOptics.turretTracking() && (com.yourname.radaraddon.bombsight.NordenRackGeometry.freeFall(station.kind())
                         || com.yourname.radaraddon.LaserPodRackScan.isRocketKind(station.kind()));
                 if (!cannon) FlightPhotoRecognition.draw(g, mc, w, h, blend);
                 if (!ballistic && code != null && point != null) gate(g, w, h, point, code, snap, ink, warm);
@@ -60,7 +61,7 @@ public final class FlightPhotoFrame {
                 if (!ballistic) sight(g, w, h, half, aim, warm);
                 if (!cannon && blend > .7 && FlightPhotoView.selected()) {
                     com.yourname.radaraddon.client.hmd.CcipHud.optical(g, mc, station, confirmed(code) ? point : null);
-                    OpticalSightHud.laser(g,mc,w/2,h/2+half+14);
+                    if (!FlightPhotoOptics.integral()) OpticalSightHud.laser(g,mc,w/2,h/2+half+14);
                 }
             }
             if (hold >= .05) {
@@ -92,7 +93,7 @@ public final class FlightPhotoFrame {
         int mx = r - 5 - font.width(mode), row = t + 5;
         EoTgpHud.text(g, font, mode, mx, row, "MEM".equals(mode) || "ACQ".equals(mode) ? warm : ink);
         LaserPodRackEntry rack = FlightPhotoWeapons.display();
-        String store = "NO WPN";
+        String store = FlightPhotoSource.turret(mc) != null ? "30MM TURRET" : "NO WPN";
         if (rack != null) {
             String ammo = " " + FlightPhotoWeapons.ammoText(rack);
             int space = Math.max(0, mx - l - 10 - font.width(ammo));
@@ -107,7 +108,7 @@ public final class FlightPhotoFrame {
         }
         EoTgpHud.text(g, font, store, l + 5, row, ink);
         row += font.lineHeight + 2;
-        String laser = OpticalSightHud.clock(laserStatus());
+        String laser = FlightPhotoOptics.integral() ? "EO" : OpticalSightHud.clock(laserStatus());
         EoTgpHud.text(g, font, laser, l + 5, row, warm);
         String lens = magnification(zoom);
         EoTgpHud.text(g, font, lens, r - 5 - font.width(lens), row, ink);
@@ -213,7 +214,7 @@ public final class FlightPhotoFrame {
         if (code == null) return;
         int w = g.guiWidth(), h = g.guiHeight();
         int x = FlightPhotoTvLayout.labelX(w), y = FlightPhotoTvLayout.labelY(h);
-        String status = "TGP " + ("PT".equals(code) ? "TRK" : code)
+        String status = (FlightPhotoOptics.integral() ? "EO " : "TGP ") + ("PT".equals(code) ? "TRK" : code)
                 + (point == null ? "" : " · R " + range(mc, point));
         String keys = EoTgpHud.key(KeyBindings.HUD_EO)
                 + ("SRCH".equals(code) ? " 重新搜索" : " 回看 · " + EoTgpHud.key(EoKeys.UNTRACK) + " 解除");
@@ -225,6 +226,10 @@ public final class FlightPhotoFrame {
             if (!CraftFlightHud.projectPoint(point, marker)) return;
             int u = (int) Math.round(marker.screenX(w)), v = (int) Math.round(marker.screenY(h));
             if (!FlightPhotoTvLayout.clear(w, h, u - 8, v - 8, u + 8, v + 8)) return;
+            if (FlightPhotoOptics.turretLocked()) {
+                EoTgpHud.brackets(g, u, v, 8, 4, color);
+                return;
+            }
             g.pose().pushPose();
             g.pose().translate(u, v, 0);
             g.pose().mulPose(Axis.ZP.rotationDegrees(45));

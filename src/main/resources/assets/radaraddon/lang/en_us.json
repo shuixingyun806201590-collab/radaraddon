@@ -136,6 +136,7 @@
   "hud.radaraddon.mount_edit": "Drag an axis or select a face and use arrows · Shift for fine · RMB or Esc to save",
   "block.radaraddon.aircraft_hmg_127mm": "12.7mm Aircraft Heavy Machine Gun",
   "block.radaraddon.aircraft_cannon_20mm": "20mm Single-Barrel Aircraft Cannon",
+  "block.radaraddon.belly_turret_cannon_30mm": "30mm Ventral Chain Turret",
   "block.radaraddon.aircraft_cannon_30mm": "30mm Single-Barrel Aircraft Cannon",
   "block.radaraddon.aircraft_cannon_40mm": "40mm Heavy Aircraft Cannon",
   "entity.radaraddon.shell_40mm_autocannon": "Heavy Aircraft Cannon Projectile",

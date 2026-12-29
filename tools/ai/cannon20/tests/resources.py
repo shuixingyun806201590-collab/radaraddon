@@ -13,7 +13,7 @@ ASSETS = MAIN / 'resources/assets/radaraddon'
 DATA = MAIN / 'resources/data/radaraddon'
 NS = 'radaraddon:'
 # Extents relative to the centre of the mounting block in authored model pixels.
-GUNS = {'aircraft_hmg_127mm': (-12.5, 27.5), 'aircraft_cannon_20mm': (-18, 36), 'aircraft_cannon_30mm': (-20, 42),
+GUNS = {'belly_turret_cannon_30mm': (-33.8, 8.69611), 'aircraft_hmg_127mm': (-12.5, 27.5), 'aircraft_cannon_20mm': (-18, 36), 'aircraft_cannon_30mm': (-20, 42),
         'aircraft_cannon_rotary_20mm': (-18, 36), 'heavy_rotary_cannon_30mm': (-22, 74),
         'twin_autocannon_30mm': (-20, 54), 'aircraft_cannon_40mm': (-23, 55),
         'aircraft_cannon_57mm': (-40, 62), 'aircraft_cannon_75mm': (-37, 65)}
@@ -200,6 +200,10 @@ def mesh(model, name, skin, span):
 
 def models():
     for gun, (front, rear) in GUNS.items():
+        if gun == 'belly_turret_cannon_30mm':
+            import turret_assets, sys
+            turret_assets.check(sys.modules[__name__])
+            continue
         v = load(ASSETS / f'blockstates/{gun}.json')['variants']
         require(len(v) == 6, f'{gun}: missing orientations')
         for direction, xy in FACING.items():
@@ -257,8 +261,8 @@ def main():
     models()
     keys, clips = language(), audio()
     print(f'CANNON_RESOURCES PASS guns={len(GUNS)} supplies={len(AMMO)} recipes={len(GUNS)+len(AMMO)} '
-          f'loot={len(GUNS)} orientations={len(GUNS)*6} obj={len(GUNS)+2*len(MOVING)} '
-          f'inlets={len(INLETS)} skins={len(AMMO)+2} locales=2 keys={keys} events={len(EVENTS)} clips={clips}')
+          f'loot={len(GUNS)} orientations={len(GUNS)*6} obj={len(GUNS)+2*len(MOVING)+4} '
+          f'inlets={len(INLETS)+1} skins={len(AMMO)+3} locales=2 keys={keys} events={len(EVENTS)} clips={clips}')
 
 
 if __name__ == '__main__':

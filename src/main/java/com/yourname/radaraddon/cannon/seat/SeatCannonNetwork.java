@@ -11,7 +11,7 @@ import net.minecraftforge.network.NetworkRegistry;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 public final class SeatCannonNetwork {
-    private static final String VERSION = "4";
+    private static final String VERSION = "5";
     static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation("radaraddon", "seat_cannon"), () -> VERSION,
             VERSION::equals, VERSION::equals);
@@ -31,6 +31,10 @@ public final class SeatCannonNetwork {
     }
 
     public static void register() {
+        CHANNEL.registerMessage(5, TurretInputPacket.class, TurretInputPacket::encode, TurretInputPacket::decode,
+                TurretInputPacket::handle, Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        CHANNEL.registerMessage(6, TurretPosePacket.class, TurretPosePacket::encode, TurretPosePacket::decode,
+                TurretPosePacket::handle, Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         CHANNEL.registerMessage(0, SeatTriggerPacket.class, SeatTriggerPacket::encode, SeatTriggerPacket::decode,
                 SeatTriggerPacket::handle, Optional.of(NetworkDirection.PLAY_TO_SERVER));
         CHANNEL.registerMessage(1, CannonAudioPacket.class, CannonAudioPacket::encode, CannonAudioPacket::decode,

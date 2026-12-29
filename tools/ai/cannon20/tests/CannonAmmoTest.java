@@ -48,7 +48,7 @@ public final class CannonAmmoTest {
             for (int i=0;i<count;i++) ok(copy.consume()==(i<count-n ? a : APHE));
             b.restore(0,null);
         }
-        for(int i=0;i<4;i++) b.refill(APDS,250);
+        for(int i=0;i<5;i++) b.refill(APDS,250);
         ok(b.rounds()==p.capacity);
         int spent=Math.min(37,p.capacity-1);
         for(int i=0;i<spent;i++) ok(b.consume()==APDS);
@@ -58,7 +58,7 @@ public final class CannonAmmoTest {
         for(int i=0;i<p.capacity;i++) ok(b.consume()==(i<p.capacity-spent ? APDS : APHE));
         b.restore(-2,null);
         ok(b.rounds()==0);
-        b.restore(999,null);
+        b.restore(1999,null);
         ok(b.rounds()==p.capacity);
     }
 
@@ -168,7 +168,7 @@ public final class CannonAmmoTest {
     }
 
     public static void main(String[] args) {
-        ok(AircraftCannonProfile.values().length==9 && CannonAmmo.values().length==5);
+        ok(AircraftCannonProfile.values().length==10 && CannonAmmo.values().length==5);
         ok(HMG_127.capacity==400 && HMG_127.rpm()==1200 && HMG_127.range==20 && !HMG_127.accepts(VT));
         eq(HMG_127.direct(HEI,false),9); eq(HMG_127.speed(HEI),9.2);
         var stream = new CannonCycle(HMG_127);
@@ -183,7 +183,7 @@ public final class CannonAmmoTest {
             cycle(p);
             ok(p.penetration(APDS)>p.penetration(APHE) && p.penetration(APHE)>p.penetration(API) && p.penetration(API)>p.penetration(HEI));
             eq(p.radius(APDS),0); eq(p.splash(APDS,0),0); eq(p.speed(APDS),p.speed(HEI)*1.25);
-            eq(p.radius(HEI),p.large()?3.2:2.2); eq(p.radius(APHE),p.large()?1.8:1.2);
+            eq(p.radius(HEI),p==BELLY_30?2.8:p.large()?3.2:2.2); eq(p.radius(APHE),p.large()?1.8:1.2);
             ok(p.splash(APHE,0)>p.splash(HEI,0));
             ok(p.direct(APDS,true)>p.direct(APHE,true) && p.direct(APDS,true)>p.direct(API,true));
         }
@@ -202,6 +202,6 @@ public final class CannonAmmoTest {
         ok(!AircraftCannonRules.armoredCore("example","ai_manager"));
         rates();
         convergence();
-        System.out.println("CannonAmmoTest PASS  "+checks+" checks, nine profiles, four shared payloads plus VT at 40mm and above");
+        System.out.println("CannonAmmoTest PASS  "+checks+" checks, ten profiles, four shared payloads plus VT at 40mm and above");
     }
 }

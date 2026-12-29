@@ -117,7 +117,7 @@ public final class AutocannonVfxProfileTest implements VertexConsumer {
                 mesh(gun,ammo,149);
             }
         }
-        System.out.printf(Locale.ROOT,"9 models, vertex checks at 24/149m PASS, ratios W=%.2f L=%.2f F=%.2f VT=%.2f%n",
+        System.out.printf(Locale.ROOT,"10 models, vertex checks at 24/149m PASS, ratios W=%.2f L=%.2f F=%.2f VT=%.2f%n",
                 width,length,flash,c/a);
     }
 

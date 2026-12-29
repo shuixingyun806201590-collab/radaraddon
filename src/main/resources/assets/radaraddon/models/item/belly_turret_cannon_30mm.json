@@ -1,0 +1,132 @@
+{
+  "loader": "forge:obj",
+  "automatic_culling": false,
+  "flip_v": false,
+  "shade_quads": true,
+  "ambientocclusion": false,
+  "model": "radaraddon:models/block/belly_turret_cannon_30mm_whole.obj",
+  "textures": {
+    "particle": "radaraddon:block/belly_turret_cannon_30mm"
+  },
+  "display": {
+    "gui": {
+      "rotation": [
+        22,
+        -119,
+        0
+      ],
+      "scale": [
+        0.366,
+        0.366,
+        0.366
+      ],
+      "translation": [
+        -4.44,
+        -0.55,
+        0
+      ]
+    },
+    "ground": {
+      "rotation": [
+        0,
+        90,
+        0
+      ],
+      "scale": [
+        0.28,
+        0.28,
+        0.28
+      ],
+      "translation": [
+        3.5,
+        0,
+        0
+      ]
+    },
+    "fixed": {
+      "rotation": [
+        0,
+        90,
+        0
+      ],
+      "scale": [
+        0.34,
+        0.34,
+        0.34
+      ],
+      "translation": [
+        4.25,
+        0,
+        0
+      ]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [
+        72,
+        0,
+        0
+      ],
+      "scale": [
+        0.39,
+        0.39,
+        0.39
+      ],
+      "translation": [
+        0,
+        4.4,
+        0
+      ]
+    },
+    "firstperson_lefthand": {
+      "rotation": [
+        0,
+        154,
+        -5
+      ],
+      "scale": [
+        0.35,
+        0.35,
+        0.35
+      ],
+      "translation": [
+        -1.4,
+        2.6,
+        0
+      ]
+    },
+    "thirdperson_righthand": {
+      "rotation": [
+        72,
+        0,
+        0
+      ],
+      "scale": [
+        0.39,
+        0.39,
+        0.39
+      ],
+      "translation": [
+        0,
+        4.4,
+        0
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        0,
+        154,
+        -5
+      ],
+      "scale": [
+        0.35,
+        0.35,
+        0.35
+      ],
+      "translation": [
+        -1.4,
+        2.6,
+        0
+      ]
+    }
+  }
+}

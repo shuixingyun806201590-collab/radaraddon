@@ -40,6 +40,8 @@ final class FlightPhotoMount {
 
     private static int selected(Vec3 center, Vec3 right, double halfSpan) {
         var rack = FlightPhotoWeapons.selected(); // Current aircraft and loaded slot checked by the shared selector.
+        if (rack == null && com.yourname.radaraddon.client.eo.FlightPhotoSource.turret(Minecraft.getInstance()) != null)
+            return BELLY;
         if (rack == null || !rack.loaded() || rack.rackPos() == null) return LEFT;
         Vec3 offset = Vec3.atCenterOf(rack.rackPos()).subtract(center);
         return classify(offset.dot(right), halfSpan);

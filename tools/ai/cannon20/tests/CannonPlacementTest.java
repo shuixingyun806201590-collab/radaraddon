@@ -62,11 +62,18 @@ public final class CannonPlacementTest {
         check(gun.syncCollision() && gun.syncMuzzle(), "wrench flags " + at);
         double half = gun.profile.halfLength / 16.0;
         Vec3 muzzle = gun.muzzleOffset(state);
-        check(muzzle.distanceToSqr(forward.scale(half)) < 1.e-12, "muzzle " + at);
+        boolean turret=gun.profile==AircraftCannonProfile.BELLY_30;
+        check(muzzle.distanceToSqr(forward.scale(half).add(0,turret?-2.8/16:0,0)) < 1.e-12, "muzzle " + at);
         var axis = front.getAxis();
         AABB barrel = gun.mountBounds(state);
+        if (turret) {
+            check(near(front.getAxisDirection()==Direction.AxisDirection.POSITIVE ? barrel.max(axis) : -barrel.min(axis),half),
+                    "turret muzzle bounds "+at);
+            check(near(barrel.maxY,.5),"upper flange "+at);
+        } else {
         check(near(barrel.min(axis), -half) && near(barrel.max(axis), half), "axial bounds " + at);
         check(gun.embeddedBounds(state).getCenter().dot(forward) < -half, "rear housing " + at);
+        }
         int diagonal = RackVisualShift.clamp(state, gun, RackVisualShift.pack(64, -64, 64));
         for (var d : Direction.Axis.values()) {
             int range = d == axis ? gun.profile.range : 12;
@@ -109,7 +116,8 @@ public final class CannonPlacementTest {
         Cell level = Cell.empty();
         int cases = 0;
         for (var profile : AircraftCannonProfile.values()) {
-            var gun = new AircraftCannonBlock(BlockBehaviour.Properties.of().dynamicShape().noOcclusion(), profile);
+            var props=BlockBehaviour.Properties.of().dynamicShape().noOcclusion();
+            var gun=profile==AircraftCannonProfile.BELLY_30 ? new BellyTurretCannonBlock(props) : new AircraftCannonBlock(props,profile);
             for (Direction player : Direction.Plane.HORIZONTAL) {
                 for (Direction clicked : Direction.values()) {
                     placement(gun, level, player, clicked);
@@ -117,8 +125,8 @@ public final class CannonPlacementTest {
                 }
             }
         }
-        check(cases == 9 * 4 * 6, "missing profiles or directions");
-        System.out.printf("CannonPlacementTest PASS guns=9 headings=4 clicked_faces=6 placements=%d checks=%d%n",
+        check(cases == 10 * 4 * 6, "missing profiles or directions");
+        System.out.printf("CannonPlacementTest PASS guns=10 headings=4 clicked_faces=6 placements=%d checks=%d%n",
                 cases, checks);
     }
 }

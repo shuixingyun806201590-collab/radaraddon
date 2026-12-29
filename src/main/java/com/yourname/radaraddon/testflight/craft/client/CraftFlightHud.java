@@ -37,7 +37,9 @@ public final class CraftFlightHud {
             ||com.yourname.radaraddon.client.ShaderPipelineCompat.shadowPass())return;
         var mc=Minecraft.getInstance();
         if(e.getCamera()!=mc.gameRenderer.getMainCamera())return;
-        valid=false;eye=null;if(!active())return;
+        // Manual seats still need the confirmed background target after closing the short-T lens.
+        valid=false;eye=null;
+        if(mc.screen!=null || mc.options.hideGui || !CraftClient.canPhoto())return;
         // Forge AFTER_LEVEL has a projection-building PoseStack. Use the actual world view at particles instead.
         view.set(com.mojang.blaze3d.systems.RenderSystem.getModelViewMatrix()).mul(e.getPoseStack().last().pose());
         projection.set(e.getProjectionMatrix());
