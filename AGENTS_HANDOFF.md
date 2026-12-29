@@ -3,6 +3,7 @@
 [合线清单](docs/ai/MERGE-QUEUE.md) · [部署记录](docs/ai/deploy-log.md) · [历史交接与未结验收项](docs/ai/archive/2026-12-27-handoff.md)
 
 ## 活跃任务
+- 12-29 海猴 · guard-50 · integrate-flow-1228@e807c146aae7 光电重捕、离架轴向与短按 T 圆弧运镜。已装 integrate-haihou-orbit-1229@b3b656a677fb / C9CDA65A，254/254，未跑 TK-017。合包单独保留 a45cec35dffb 雨天试验，雨效待确认再回主线。
 - guard-50 · [交接与待验](docs/ai/archive/2026-12-29-flow.md) 原机高帧、火箭双视角仍待实机。服务端由玩家同步。
 - [12-29 海猴联机交界](docs/ai/tasks/2026-12-29-dh-seam.md) · integrate-flow-1228 已装 0199b1e5ce25 / A1B7F819，244/244。服端由玩家同步。
 
