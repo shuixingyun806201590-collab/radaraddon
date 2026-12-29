@@ -178,7 +178,9 @@ public final class RadioCommandMap {
     }
     private boolean network, plotting;
     private BlockPos startSurvey, endSurvey;
-    private int predicted;
+    private final RadioReconOverlay recon=new RadioReconOverlay();
+    private String quote="",lastFlight="";
+    private int flightUntil;
     public boolean network(){return network;}
     public boolean radioPoint(double a,double b){
         return !handheld && !depots.owns(a,b) && !plotting && !landing && !signalPoint && placeArgs.isEmpty() && inside(a,b) && control(a,b)==0
@@ -189,46 +191,32 @@ public final class RadioCommandMap {
         if(plotting){plotting=false;startSurvey=null;}
         depots.clear();flushTap();heli.reset();network=open;drawer(open);pan=box=right=false;movement.cancel();clearTools();
     }
+    public boolean surveyActive(){return link!=null && link.surveyActive;}
     public void surveyButton(){
         if(handheld || !link.ready())return;
-        if(link.surveyStatus.startsWith("航测中") || link.surveyStatus.startsWith("等待航测")){
-            link.survey(BlockPos.ZERO,null);link.surveyStatus="已请求停止";startSurvey=endSurvey=null;return;
-        }
-        showNetwork(false);movement.follow=false;plotting=true;startSurvey=endSurvey=null;link.surveyStatus="";
+        if(surveyActive()){closeSurvey();return;}
+        showNetwork(false);movement.follow=false;plotting=true;startSurvey=endSurvey=null;
+        recon.reset();quote="";link.surveyStatus="";
     }
     public String flight(){return link.surveyStatus;}
     public void closeSurvey(){
-        if(!handheld && link!=null && endSurvey!=null)link.survey(BlockPos.ZERO,null);
+        if(!handheld && surveyActive())link.survey(BlockPos.ZERO,null);
+        startSurvey=endSurvey=null;plotting=false;recon.reset();
     }
-    private void previewFlight(){
-        if(startSurvey==null || endSurvey==null || !flight().startsWith("航测中"))return;
-        int dx=endSurvey.getX()-startSurvey.getX(),dz=endSurvey.getZ()-startSurvey.getZ();
-        int n=Math.max(1,(int)Math.ceil(Math.hypot(dx,dz)/48));
-        var mc=net.minecraft.client.Minecraft.getInstance();
-        if(predicted<=n && age%4==0 && !WorldMapPreview.unavailable()
-            && WorldMapPreview.request(mc,mc.level,startSurvey.getX()+dx*predicted/n,startSurvey.getZ()+dz*predicted/n,8))predicted++;
-    }
-    private void drawFlight(GuiGraphics g,int a,int b){
+    private void drawFlight(GuiGraphics g,Font font,int a,int b){
         if(startSurvey==null || !view.valid())return;
-        var target=endSurvey==null?BlockPos.containing(view.screenToWorld(a,b,x,y,w,h)):endSurvey;
-        int dx=target.getX()-startSurvey.getX(),dz=target.getZ()-startSurvey.getZ();
-        double length=Math.hypot(dx,dz);
-        int color=length>1536?0xffff725c:GOLD;
-        for(int side=-1;side<=1;side++){
-            int sx=Math.abs(dx)<Math.abs(dz)?side*24:0,sz=sx==0?side*24:0;
-            var p=view.worldToScreen(startSurvey.getX()+sx,startSurvey.getZ()+sz,x,y,w,h);
-            var q=view.worldToScreen(target.getX()+sx,target.getZ()+sz,x,y,w,h);
-            if(p==null || q==null)continue;
-            int steps=Math.max(1,Math.min(600,(int)(Math.hypot(q[0]-p[0],q[1]-p[1])/(side==0?6:2))));
-            for(int i=0;i<=steps;i++){
-                int xx=p[0]+(int)(((double)q[0]-p[0])*i/steps),yy=p[1]+(int)(((double)q[1]-p[1])*i/steps);
-                if(inside(xx,yy))g.fill(xx,yy,xx+2,yy+2,side==0?color:0x998aded0);
-            }
+        if(endSurvey!=null && !surveyActive() && !link.surveyComplete){
+            startSurvey=endSurvey=null;recon.reset();return;
         }
+        var cursor=endSurvey==null?view.screenToWorld(a,b,x,y,w,h):null;
+        var target=cursor==null?endSurvey:BlockPos.containing(cursor);
+        if(target==null){quote="航测";return;}
+        // Batch the dashed lines and film perforations instead of flushing every rectangle.
+        g.drawManaged(()->quote=recon.draw(g,font,view,x,y,w,h,startSurvey,target,plotting,link.surveyProgress));
     }
     public boolean enabled(){return link!=null;}
     public void toggle() {
-        flushTap();heli.reset();RadioCopHandoff.close();clearTools();contacts.clear();
+        closeSurvey();flushTap();heli.reset();RadioCopHandoff.close();clearTools();contacts.clear();
         depots.clear();link=enabled()?null:new RegionLink(handheld?RegionRequest.CABIN:RegionRequest.RADIO,station);
         reopenKeys=List.of();selection.clear();drawer(false);rows=List.of();lastPick="";lastGroup=0;badges.clear();waypoints.clear();inFlight=null;echo=null;initialized=box=pan=false;landing=false;
         mode=tab=scroll=noticeUntil=confirm=revision=0;planId=null;
@@ -240,7 +228,8 @@ public final class RadioCommandMap {
     }
     public void tick() {
         if(!enabled())return;
-        age++;previewFlight();if(tap!=null && late())flushTap();link.tick();
+        age++;if(tap!=null && late())flushTap();link.tick();
+        if(!lastFlight.equals(flight())){lastFlight=flight();flightUntil=age+100;}
         if(!link.ready()){depots.clear();heli.reset();tap=null;waypoints.clear();inFlight=null;rows=List.of();clearTools();return;}
         if(inFlight!=null && !link.busy() && !inFlight.action().equals(link.data.getString("op"))){
             String keys=inFlight.keys();
@@ -506,7 +495,7 @@ public final class RadioCommandMap {
         return tip;
     }
     public void overlay(GuiGraphics g,Font f,int a,int b) {
-        mx=a;my=b;badges.clear();drawFlight(g,a,b);
+        mx=a;my=b;badges.clear();
         if(lines && view.valid())marginalia(g,f,x,y,w,h,visibleW(),view);
         if(link.ready()){
             if(selection.automatic())route(g,f,route());
@@ -608,7 +597,7 @@ public final class RadioCommandMap {
                     (u.getBoolean("lift")?"右键降落接人 · ":"右键登车 · "):"")+roster.number(u)+"  "+description(u)+(u.getInt("eta")>0?" · 约 "+u.getInt("eta")+" 秒":"");
         }
         var active=targets();
-        if(!heli.active() && link.ready() && !landing && !box && !pan && (right || inside(a,b) && control(a,b)==0)){
+        if(!plotting && !heli.active() && link.ready() && !landing && !box && !pan && (right || inside(a,b) && control(a,b)==0)){
             boolean building=sight<0 && !handheld && !right && mode==0 && placeArgs.isEmpty() && !switchHit(a,b)
                 && (hover.isEmpty() || ground() && (types(true)&1)!=0)
                 && (active.isEmpty() || (types(true)&1)!=0) && lots.draw(g,f,a,b,ground());
@@ -642,6 +631,7 @@ public final class RadioCommandMap {
             g.fill(tx-3,ty-2,tx+f.width(text)+4,ty+11,0xf2101418);
             g.drawString(f,text,tx,ty,MIL_TEXT,false);
         }
+        drawFlight(g,f,a,b);
     }
 
     private int bottom(){return y+h-74;}
@@ -770,15 +760,15 @@ public final class RadioCommandMap {
             !drawer && age<noticeUntil?notice:!link.mayOrder()?link.status():
             mode!=0?"右键"+RegionLink.PRESETS[mode]+"  ·  Esc 取消":"";
         if(!handheld && hint.isEmpty() && selection.automatic() && !link.active())hint="右击放置兵牌  ·  选组后右击敌标攻击";
-        if(plotting)hint=startSurvey==null?"航测  ·  左击起点   Esc 取消":"左击终点  ·  最长 1536 米   右击取消";
-        else if(!network && !flight().isEmpty() && hint.isEmpty())hint=flight();
+        if(plotting)hint=startSurvey==null?"航测  ·  左击起点   Esc 取消":quote+"  ·  左击终点   右击取消";
+        else if(!network && !flight().isEmpty() && (surveyActive() || age<flightUntil && age>=noticeUntil))hint=flight();
         boolean cursor=inside(a,b) && control(a,b)==0;
         if(hint.isEmpty() && link.ready() && contacts.size>0){
             hint="红色目击  ·  灰色旧位置";
         }
         if(heliLayer() && heli.visible()){
             if(heli.active())hint="";
-            else if(selection.automatic() && age>=noticeUntil && !drawer && !link.active())hint=heli.hint();
+            else if(!surveyActive() && age>=flightUntil && selection.automatic() && age>=noticeUntil && !drawer && !link.active())hint=heli.hint();
             g.enableScissor(x,y,x+visibleW(),y+h-21);
             g.pose().pushPose();
             try{
@@ -1282,8 +1272,11 @@ public final class RadioCommandMap {
             if(button!=0){plotting=false;startSurvey=null;return true;}
             var point=BlockPos.containing(view.screenToWorld(a,b,x,y,w,h));
             if(startSurvey==null)startSurvey=point;
-            else if(Math.hypot(point.getX()-startSurvey.getX(),point.getZ()-startSurvey.getZ())<=1536){
-                endSurvey=point;plotting=false;predicted=0;link.surveyStatus="等待航测";link.survey(startSurvey,point);
+            else{
+                double len=Math.hypot((double)point.getX()-startSurvey.getX(),(double)point.getZ()-startSurvey.getZ());
+                if(len>0 && len<=2.0*com.yourname.radaraddon.campaign.SurveyStrip.RANGE){
+                    endSurvey=point;plotting=false;recon.begin(len);link.survey(startSurvey,point);
+                }
             }
             return true;
         }

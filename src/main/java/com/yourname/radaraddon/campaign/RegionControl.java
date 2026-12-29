@@ -60,6 +60,7 @@ public final class RegionControl {
         RegionOrders service=RegionOrders.get(l);
         if(r.source()==RADIO && (r.action().equals("read") || r.action().equals("survey") || r.action().equals("surveyStop"))){
             if(service.enabled && access(p,r))RadioSurvey.handle(p,r);
+            else if(!r.action().equals("read"))RadioSurvey.reject(p,r,service.enabled?"请靠近电台":"区域协同已关闭");
             if(!r.action().equals("read"))return;
         }
         if(r.action().equals("lots")){

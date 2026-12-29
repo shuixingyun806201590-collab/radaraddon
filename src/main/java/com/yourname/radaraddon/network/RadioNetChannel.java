@@ -13,6 +13,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 public final class RadioNetChannel {
 
     /**
+     * 24: priced survey requests and batched RegionSnapshot terrain with continuous progress.
      * 23: owner-only support counts and active artillery quote (IDs 4 and 5).
      * 22: support vehicle repair request, service and front formation reports.
      * 16: friendly squad profiles, three shared moods and movement status.
@@ -29,7 +30,7 @@ public final class RadioNetChannel {
      * 2: RadioNetOpPacket (C2S, D7: call with chosen marks / addressee marks done / caller cancels).
      * 1: RadioNetDeltaPacket (S2C, per-net incremental marks/stations for subscribed players).
      */
-    private static final String PROTOCOL = "23";
+    private static final String PROTOCOL = "24";
     public static String protocol() { return PROTOCOL; }
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation("radaraddon", "radionet"),

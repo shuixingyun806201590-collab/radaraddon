@@ -7,13 +7,13 @@ public class Radio96Checks {
     static int passed;
     static void check(boolean ok){if(!ok)throw new AssertionError("case "+passed);passed++;}
     public static void main(String[] args){
-        check(SurveyStrip.cells(0,0,1536,0).size()==291);
+        check(SurveyStrip.cells(0,0,1536,0).size()==873);
         check(SurveyStrip.cells(-1,-1,-1,-1).contains(-1L));
         for(int a=0;a<360;a+=5){
             int x=(int)(1499*Math.cos(Math.toRadians(a))),z=(int)(1499*Math.sin(Math.toRadians(a)));
             var out=SurveyStrip.cells(-17,16,x,z);
             check(out.equals(SurveyStrip.cells(x,z,-17,16)));
-            check(out.size()<=410);
+            check(out.size()<=970);
             for(int i=0;i<=100;i++){
                 int cx=(int)Math.floor((-17+(x+17)*i/100.)/16),cz=(int)Math.floor((16+(z-16)*i/100.)/16);
                 check(out.contains((cx&0xffffffffL)|((long)cz<<32)));

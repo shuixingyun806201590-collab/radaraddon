@@ -434,7 +434,7 @@ public final class WorldMapEngine {
         if(activeLevel!=null && activeLevel==Minecraft.getInstance().level && surveyInbox.size()<512)surveyInbox.addLast(tag);
     }
     private void mergeSurvey(){
-        for(int n=0;n<4 && !surveyInbox.isEmpty();n++){
+        for(int n=0;n<12 && !surveyInbox.isEmpty();n++){
             var tag=surveyInbox.peekFirst();
             int cx=tag.getInt("cx"),cz=tag.getInt("cz");
             var tile=getOrCreate(0,cx>>4,cz>>4);

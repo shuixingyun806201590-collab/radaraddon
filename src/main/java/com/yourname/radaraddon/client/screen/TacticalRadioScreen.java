@@ -241,9 +241,9 @@ public class TacticalRadioScreen extends Screen {
         int top=mapY+58;
         g.fill(netX+5,top,netX+netW-5,top+21,0xff193c2b);
         String flight=command.flight();
-        boolean active=flight.startsWith("航测中") || flight.startsWith("等待航测");
+        boolean active=command.surveyActive();
         g.drawString(font,active?"停止侦察":"航线侦察",netX+10,top+6,0xff79f49f,false);
-        g.drawString(font,font.plainSubstrByWidth(flight.isEmpty()?"起点 → 终点  ·  3 区块宽":flight,netW-66),netX+58,top+6,0xffdfebe4,false);
+        g.drawString(font,font.plainSubstrByWidth(flight.isEmpty()?"起点 → 终点  ·  9 区块宽":flight,netW-66),netX+58,top+6,0xffdfebe4,false);
 
 
     }

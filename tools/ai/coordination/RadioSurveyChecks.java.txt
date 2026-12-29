@@ -1,0 +1,182 @@
+import java.util.*;
+import com.yourname.radaraddon.campaign.SurveyStrip;
+
+public class RadioSurveyChecks {
+    static int passed;
+    static ServerLevel level;
+    static ServerPlayer player;
+    static RegionRequest request;
+    static void check(boolean ok){if(!ok)throw new AssertionError("case "+passed);passed++;}
+    static void reset(){
+        RadioSurvey.stop(null);
+        level=new ServerLevel();
+        player=new ServerPlayer(level);
+        request=new RegionRequest(UUID.randomUUID(),"survey",0,0,"160,0");
+    }
+    static void start(){RadioSurvey.handle(player,request);}
+    static void tick(){
+        level.time++;
+        RadioSurvey.tick(new ServerTickEvent(level));
+        check(level.held.size()<=27);
+    }
+    static void action(String op){RadioSurvey.handle(player,new RegionRequest(request.screen(),op,0,0,""));}
+    static void geometry(){
+        check(SurveyStrip.cells(-1,-1,-1,-1).size()==9);
+        check(SurveyStrip.cells(0,0,4000,0).size()==251*9);
+        var diagonal=SurveyStrip.cells(-3072,-3072,3072,3072);
+        check(diagonal.size()==385*9);
+        check(diagonal.equals(SurveyStrip.cells(3072,3072,-3072,-3072)));
+        check(SurveyStrip.price(0)==12 && SurveyStrip.price(.01)==19 && SurveyStrip.price(100)==19);
+        check(SurveyStrip.price(100.001)==26 && SurveyStrip.price(4000)==292);
+        check(SurveyStrip.price(Math.hypot(300,400))==47);
+        check(SurveyStrip.price(131072)==9189);
+        check(SurveyStrip.inRange(0,0,65536,0) && !SurveyStrip.inRange(0,0,65536,1));
+        for(int[] v:new int[][]{{0,0,131073,0},{0,29999999,100,29999999},{0,0,Integer.MIN_VALUE,0}}){
+            try{SurveyStrip.cells(v[0],v[1],v[2],v[3]);throw new AssertionError();}
+            catch(IllegalArgumentException good){passed++;}
+        }
+    }
+    static void film(){
+        for(double length:new double[]{1,48,144,550,1537,65536,131072}){
+            var f=new RadioReconFilm(length);
+            check(f.frames==Math.max(2,Math.round(length/132.48)));
+            for(double zoom=.008;zoom<8.01;zoom*=1.1){
+                double step=f.spacing*zoom;
+                int width=RadioReconFilm.width(step);
+                if(width>0)check(step-width>=1.5 && step-width<=3);
+            }
+        }
+        var f=new RadioReconFilm(700);
+        f.advance(0,0);f.advance(1,.5);
+        check(f.progress()>0 && f.progress()<=.5);
+        double at=f.progress();f.advance(2,.3);check(f.progress()==at);
+        for(int i=21;i<=60;i++)f.advance(i*.1,1);
+        check(f.count()==f.frames && f.progress()==1 && f.done(10));
+        check(RadioReconFilm.fade(1.7)==1 && RadioReconFilm.fade(3.6)==0);
+        check(Math.abs(RadioReconFilm.fade(2.65)-.5)<1e-9);
+    }
+    static void costs(){
+        reset();player.cash=25;start();tick();check(player.cash==25 && level.max==0 && player.status.contains("不足"));
+        reset();level.border=110;start();tick();check(level.max==0 && player.cash==100 && player.status.contains("越界"));
+        reset();level.shipyard=true;start();tick();check(level.max==0 && player.cash==100 && player.status.contains("船厂"));
+        reset();start();action("surveyStop");tick();check(level.max==0 && player.cash==100);
+        reset();start();tick();player.cash=0;level.ready=true;tick();check(level.held.isEmpty() && player.tiles==0);
+        reset();start();tick();level.fail=true;level.ready=true;tick();check(level.held.isEmpty() && player.cash==100);
+        reset();start();level.ready=true;tick();check(player.cash==74 && player.tiles==6 && level.max==9);
+        action("surveyStop");check(player.cash==74 && level.held.isEmpty());
+        reset();start();for(int i=0;i<46;i++)tick();
+        check(level.held.isEmpty() && player.cash==100 && player.status.contains("中断"));
+    }
+    static void tickets(){
+        reset();start();level.ready=true;level.slow=true;tick();
+        check(level.held.size()==9 && player.tiles==6 && player.packets==1);
+        for(int i=2;i<=60;i++){if(i%10==0)action("read");tick();}
+        check(level.held.size()==1 && player.tiles==98 && player.cash==74);
+        tick();check(level.held.isEmpty() && player.status.equals("航测结束") && player.skip==1);
+        reset();start();level.pressure=49;level.ready=true;
+        for(int i=0;i<4;i++)tick();
+        check(level.max==0);tick();check(player.tiles==6);
+        reset();start();player=new ServerPlayer(level);start();player=new ServerPlayer(level);start();
+        player=new ServerPlayer(level);start();tick();
+        check(player.status.contains("繁忙") && level.max==27 && player.cash==100);
+        for(int i=0;i<46;i++)tick();check(level.held.isEmpty());
+        reset();request=new RegionRequest(UUID.randomUUID(),"survey",0,0,"2000,0");player.cash=152;start();
+        level.ready=true;
+        for(int i=0;i<230;i++){if(i%10==0)action("read");tick();}
+        check(player.cash==0 && player.tiles==126*9 && level.held.isEmpty());
+    }
+    public static void main(String[] args){
+        geometry();film();costs();tickets();
+        System.out.println("Radio survey checks passed: "+passed);
+    }
+}
+
+record RegionRequest(UUID screen,String action,int x,int z,String arg){BlockPos station(){return new BlockPos(0,0,0);}}
+record RegionSnapshot(UUID screen,CompoundTag data){}
+class CompoundTag extends HashMap<String,Object>{
+    void putString(String k,String v){put(k,v);}
+    void putInt(String k,int v){put(k,v);}
+    void putIntArray(String k,int[] v){put(k,v);}
+}
+class ListTag extends ArrayList<CompoundTag>{}
+class RadioNetChannel {
+    static void sendTo(ServerPlayer p,RegionSnapshot r){
+        var data=r.data();
+        p.status=(String)data.get("survey");p.skip=(int)data.getOrDefault("skip",0);
+        if(data.get("tiles") instanceof ListTag tiles){
+            if(p.level.fail)throw new IllegalStateException("send failed");
+            RadioSurveyChecks.check(tiles.size()<=6);
+            for(var tile:tiles){
+                int[] arr=(int[])tile.get("surface");
+                RadioSurveyChecks.check(arr[0]==0 && arr[1]!=0 && arr[257]==64);
+            }
+            p.packets++;p.tiles+=tiles.size();
+        }
+    }
+}
+class ChequeCurrency {
+    static boolean itemsPresent(){return true;}
+    static int balanceInInventory(ServerPlayer p){return p.cash;}
+    static boolean tryTake(ServerPlayer p,int cost){if(p.cash<cost)return false;p.cash-=cost;return true;}
+    static void giveChequePoints(ServerPlayer p,int cost){p.cash+=cost;}
+}
+class TicketType<T>{
+    static <T> TicketType<T> create(String name,Comparator<T> c,int ttl){return new TicketType<>();}
+}
+record BlockPos(int x,int y,int z){}
+class MutableBlockPos {int y;void set(int x,int y,int z){this.y=y;}}
+class ChunkPos {
+    int x,z;
+    ChunkPos(long key){x=(int)key;z=(int)(key>>>32);}
+    BlockPos getBlockAt(int a,int b,int c){return new BlockPos(x*16+a,b,z*16+c);}
+    int getMiddleBlockX(){return x*16+8;}int getMiddleBlockZ(){return z*16+8;}
+    int getMinBlockX(){return x*16;}int getMinBlockZ(){return z*16;}
+}
+enum Types { WORLD_SURFACE }
+class Heightmap {
+    int getFirstAvailable(int x,int z){return x==0?-64:65;}
+}
+class LevelChunk {
+    int col=123;
+    boolean hasPrimedHeightmap(Types t){return true;}
+    int getHeight(Types t,int x,int z){return 64;}
+    Heightmap getOrCreateHeightmapUnprimed(Types t){return new Heightmap();}
+    LevelChunk getBlockState(MutableBlockPos p){if(p.y!=64)throw new AssertionError();return this;}
+    LevelChunk getMapColor(LevelChunk c,MutableBlockPos p){return this;}
+}
+class ServerLevel {
+    final Map<UUID,ServerPlayer> players=new HashMap<>();
+    final Set<ChunkPos> held=new HashSet<>();
+    int time,max,pressure,border=30000000;
+    boolean ready,slow,fail,shipyard,enabled=true;
+    long getGameTime(){return time;}
+    ServerLevel getServer(){return this;}ServerLevel overworld(){return this;}
+    ServerLevel getPlayerList(){return this;}ServerPlayer getPlayer(UUID id){return players.get(id);}
+    ServerLevel getChunkSource(){return this;}ServerLevel getWorldBorder(){return this;}
+    boolean isWithinBounds(BlockPos p){return Math.abs(p.x())<border && Math.abs(p.z())<border;}
+    int getMinBuildHeight(){return -64;}int getMaxBuildHeight(){return 320;}int getAverageTickTime(){return pressure;}
+    void addRegionTicket(TicketType<UUID> t,ChunkPos c,int r,UUID id){
+        if(r!=0 || !held.add(c))throw new AssertionError();max=Math.max(max,held.size());
+    }
+    void removeRegionTicket(TicketType<UUID> t,ChunkPos c,int r,UUID id){if(!held.remove(c))throw new AssertionError();}
+    LevelChunk getChunkNow(int x,int z){return !ready || slow && x==0 && z==-4?null:new LevelChunk();}
+}
+class ServerPlayer {
+    ServerLevel level;UUID id=UUID.randomUUID();int cash=100,tiles,packets,skip;String status="";
+    ServerPlayer(ServerLevel l){level=l;l.players.put(id,this);}
+    ServerLevel serverLevel(){return level;}UUID getUUID(){return id;}ServerPlayer getInventory(){return this;}
+    boolean isAlive(){return true;}boolean isSpectator(){return false;}
+}
+class CampaignIntel {int x,z;static CampaignIntel playerPos(ServerPlayer p){return new CampaignIntel();}}
+class VS2ReflectionHelper {static boolean chunkRegionTouchesShipyard(ServerLevel l,int x,int z,int r){return l.shipyard;}}
+class RadioNetOps {static boolean nearRadio(ServerPlayer p,BlockPos c){return true;}}
+class RegionOrders {static ServerLevel get(ServerLevel l){return l;}}
+class RadarAddonMod {static RadarAddonMod LOGGER=new RadarAddonMod();void warn(String msg,UUID id,Throwable t){}}
+class ServerStoppedEvent {}
+enum Phase {END}
+class ServerTickEvent {
+    Phase phase=Phase.END;
+    ServerLevel server;
+    ServerTickEvent(ServerLevel l){server=l;}
+    ServerLevel getServer(){return server;}
+}

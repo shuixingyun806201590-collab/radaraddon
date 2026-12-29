@@ -47,8 +47,15 @@ public final class RegionLink {
     }
     public CompoundTag preview=new CompoundTag(),lots=new CompoundTag();
     public String surveyStatus="";
+    public double surveyProgress;
+    public boolean surveyActive,surveyComplete;
+
     public void survey(BlockPos from,BlockPos to){
         if(current!=this || source!=RegionRequest.RADIO)return;
+        surveyProgress=0;
+        surveyComplete=false;
+        surveyActive=to!=null;
+        surveyStatus=surveyActive?"等待航测":"已请求停止";
         RadioNetChannel.sendToServer(new RegionRequest(source,radio,id,to==null?"surveyStop":"survey",
             from.getX(),from.getZ(),RegionRequest.NEW,0,to==null?"":to.getX()+","+to.getZ()));
     }
@@ -86,9 +93,16 @@ public final class RegionLink {
         if(link==null || !link.id.equals(response.screen()) || p==null || !p.getUUID().equals(link.player))return;
         CompoundTag data=response.data();
         if(data.contains("survey")){
-            link.surveyStatus=data.getString("survey")+(data.getInt("total")==0?"":"  "+data.getInt("count")+"/"+data.getInt("total"))
-                +(data.getInt("skip")==0?"":"  跳过 "+data.getInt("skip"));
-            if(data.contains("surface"))com.yourname.radaraddon.client.worldmap.WorldMapEngine.INSTANCE.surveyTile(data);
+            String status=data.getString("survey");
+            int total=data.getInt("total"),count=data.getInt("count"),skip=data.getInt("skip"),paid=data.getInt("paid");
+            var tiles=data.getList("tiles",10);
+            for(int i=0;i<tiles.size();i++)
+                com.yourname.radaraddon.client.worldmap.WorldMapEngine.INSTANCE.surveyTile(tiles.getCompound(i));
+            link.surveyActive=status.equals("等待航测") || status.equals("航测中");
+            link.surveyComplete=status.equals("航测结束");
+            link.surveyProgress=paid>0 && total>0?(double)count/total:0;
+            link.surveyStatus=status+(total==0 || paid==0?"":"  "+count+"/"+total+" · "+paid+" 券")
+                +(skip==0?"":"  跳过 "+skip);
             return;
         }
         if(data.contains("lots")){link.lots=data;return;}
