@@ -1,0 +1,224 @@
+TK-017 ew-belt-1798575238225952727
+L4436 CBELT_BEGIN world=tk017 real-redstone=true camera-shake=off client=9c1bb99b798543b6aceb3c567c2fc90a
+L4437 CBELT_SCENE s40-00-default expected=80
+L4465 CBELT_WRITE s40-00-default source=live count=80 slots=1212121212 settled=55 clientTick=209329
+L4466 CBELT_SCENE s40-01-empty expected=0
+L4471 CBELT_WRITE s40-01-empty source=live count=0 slots=---------- settled=13 clientTick=209344
+L4473 CBELT_SCENE s40-02-mixed expected=10
+L4512 CBELT_WRITE s40-02-mixed source=live count=10 slots=1243512435 settled=33 clientTick=209383
+L4513 CBELT_COMPARE s40-01-empty vs s40-02-mixed changed=16685/102240 expectSame=false
+L4514 CBELT_SCENE s40-04-after-one expected=9
+L4515 CBELT_CLOCK s40 t=209384 rounds=10 advance=0.0 age=0
+L4516 CBELT_CLOCK s40 t=209385 rounds=10 advance=0.0 age=0
+L4517 CBELT_CLOCK s40 t=209385 rounds=10 advance=0.0 age=1
+L4518 CBELT_CLOCK s40 t=209386 rounds=10 advance=0.0 age=1
+L4519 CBELT_CLOCK s40 t=209386 rounds=10 advance=0.0 age=2
+L4520 CBELT_CLOCK s40 t=209387 rounds=10 advance=0.0 age=2
+L4521 CBELT_CLOCK s40 t=209387 rounds=10 advance=0.0 age=3
+L4522 CBELT_SHOT s40 shot=1 type=HEI serverTick=209386
+L4523 CBELT_CLOCK s40 t=209387 rounds=9 advance=0.125 age=3
+L4524 CBELT_WRITE s40-03-motion-01 source=partial-resample t=209387 fraction=0.12 advance=0.0072 count=9 slots=1243512435
+L4525 CBELT_WRITE s40-03-motion-02 source=partial-resample t=209387 fraction=0.38 advance=0.0722 count=9 slots=1243512435
+L4526 CBELT_WRITE s40-03-motion-03 source=partial-resample t=209387 fraction=0.62 advance=0.1922 count=9 slots=1243512435
+L4527 CBELT_WRITE s40-03-motion-04 source=partial-resample t=209387 fraction=0.88 advance=0.3872 count=9 slots=1243512435
+L4529 CBELT_WRITE s40-03-motion-05 source=partial-resample t=209388 fraction=0.12 advance=0.6128 count=9 slots=1243512435
+L4530 CBELT_WRITE s40-03-motion-06 source=partial-resample t=209388 fraction=0.38 advance=0.8078 count=9 slots=1243512435
+L4531 CBELT_WRITE s40-03-motion-07 source=partial-resample t=209388 fraction=0.62 advance=0.9278 count=9 slots=1243512435
+L4532 CBELT_WRITE s40-03-motion-08 source=partial-resample t=209388 fraction=0.88 advance=0.9928 count=9 slots=1243512435
+L4537 CBELT_MOTION PASS s40 samples=8 changed_pairs=7 client_ticks=2
+L4538 CBELT_WRITE s40-04-after-one source=live count=9 slots=243512435- settled=32 clientTick=209489
+L4539 CBELT_COMPARE s40-02-mixed vs s40-04-after-one changed=299/102240 expectSame=false
+L4540 CBELT_SCENE s40-05-left-four expected=4
+L4541 CBELT_SHOT s40 shot=2 type=API serverTick=209494
+L4542 CBELT_SHOT s40 shot=3 type=APHE serverTick=209501
+L4546 CBELT_SHOT s40 shot=4 type=APDS serverTick=209507
+L4551 CBELT_SHOT s40 shot=5 type=VT serverTick=209514
+L4555 CBELT_SHOT s40 shot=6 type=HEI serverTick=209521
+L4564 CBELT_WRITE s40-05-left-four source=live count=4 slots=2435------ settled=30 clientTick=209550
+L4565 CBELT_SCENE s40-06-hold-four expected=4
+L4566 CBELT_WRITE s40-06-hold-four source=live count=4 slots=2435------ settled=15 clientTick=209572
+L4567 CBELT_COMPARE s40-05-left-four vs s40-06-hold-four changed=0/102240 expectSame=true
+L4568 CBELT_SCENE s40-07-left-two expected=2
+L4569 CBELT_SHOT s40 shot=7 type=API serverTick=209576
+L4572 CBELT_SHOT s40 shot=8 type=APHE serverTick=209583
+L4577 CBELT_WRITE s40-07-left-two source=live count=2 slots=35-------- settled=29 clientTick=209615
+L4578 CBELT_SCENE s40-08-dry expected=0
+L4579 CBELT_SHOT s40 shot=9 type=APDS serverTick=209619
+L4583 CBELT_SHOT s40 shot=10 type=VT serverTick=209625
+L4588 CBELT_WRITE s40-08-dry source=live count=0 slots=---------- settled=32 clientTick=209660
+L4589 CBELT_COMPARE s40-01-empty vs s40-08-dry changed=0/102240 expectSame=true
+L4590 CBELT_SCENE s40-09-restocked expected=10
+L4604 CBELT_WRITE s40-09-restocked source=live count=10 slots=1243512435 settled=33 clientTick=209700
+L4605 CBELT_COMPARE s40-02-mixed vs s40-09-restocked changed=0/102240 expectSame=true
+L4606 CBELT_SCENE s20-00-before expected=250
+L4611 CBELT_WRITE s20-00-before source=live count=250 slots=1212121212 settled=31 clientTick=209740
+L4612 CBELT_SCENE s20-02-after expected=249
+L4613 CBELT_CLOCK s20 t=209741 rounds=250 advance=0.0 age=0
+L4614 CBELT_CLOCK s20 t=209742 rounds=250 advance=0.0 age=0
+L4615 CBELT_CLOCK s20 t=209742 rounds=250 advance=0.0 age=1
+L4616 CBELT_CLOCK s20 t=209743 rounds=250 advance=0.0 age=1
+L4617 CBELT_CLOCK s20 t=209743 rounds=250 advance=0.0 age=2
+L4618 CBELT_CLOCK s20 t=209744 rounds=250 advance=0.0 age=2
+L4619 CBELT_CLOCK s20 t=209744 rounds=250 advance=0.0 age=3
+L4620 CBELT_CLOCK s20 t=209745 rounds=250 advance=0.0 age=3
+L4621 CBELT_CLOCK s20 t=209745 rounds=250 advance=0.0 age=4
+L4622 CBELT_SHOT s20 shot=1 type=HEI serverTick=209744
+L4623 CBELT_CLOCK s20 t=209745 rounds=249 advance=0.125 age=4
+L4624 CBELT_WRITE s20-01-motion-01 source=partial-resample t=209745 fraction=0.61 advance=0.18605001 count=249 slots=1212121212
+L4628 CBELT_MOTION PASS s20 samples=1 changed_pairs=0 client_ticks=2
+L4629 CBELT_WRITE s20-02-after source=live count=249 slots=2121212121 settled=31 clientTick=209775
+L4631 CBELT_SCENE s30-00-before expected=150
+L4632 CBELT_WRITE s30-00-before source=live count=150 slots=1212121212 settled=34 clientTick=209821
+L4633 CBELT_SCENE s30-02-after expected=149
+L4634 CBELT_CLOCK s30 t=209822 rounds=150 advance=0.0 age=0
+L4635 CBELT_CLOCK s30 t=209823 rounds=150 advance=0.0 age=0
+L4636 CBELT_CLOCK s30 t=209823 rounds=150 advance=0.0 age=1
+L4637 CBELT_CLOCK s30 t=209824 rounds=150 advance=0.0 age=1
+L4638 CBELT_CLOCK s30 t=209824 rounds=150 advance=0.0 age=2
+L4639 CBELT_CLOCK s30 t=209825 rounds=150 advance=0.0 age=2
+L4640 CBELT_CLOCK s30 t=209825 rounds=150 advance=0.0 age=3
+L4641 CBELT_CLOCK s30 t=209826 rounds=150 advance=0.0 age=3
+L4642 CBELT_CLOCK s30 t=209826 rounds=150 advance=0.0 age=4
+L4643 CBELT_SHOT s30 shot=1 type=HEI serverTick=209827
+L4644 CBELT_CLOCK s30 t=209826 rounds=149 advance=0.125 age=4
+L4645 CBELT_WRITE s30-01-motion-01 source=partial-resample t=209826 fraction=0.61 advance=0.18605001 count=149 slots=1212121212
+L4652 CBELT_MOTION PASS s30 samples=1 changed_pairs=0 client_ticks=2
+L4653 CBELT_WRITE s30-02-after source=live count=149 slots=2121212121 settled=31 clientTick=209859
+L4654 CBELT_SCENE r20-00-before expected=500
+L4664 CBELT_WRITE r20-00-before source=live count=500 slots=1212121212 settled=33 clientTick=209903
+L4665 CBELT_SCENE r20-02-after expected=498
+L4666 CBELT_CLOCK r20 t=209904 rounds=500 advance=0.0 age=0
+L4667 CBELT_CLOCK r20 t=209905 rounds=500 advance=0.0 age=0
+L4668 CBELT_CLOCK r20 t=209905 rounds=500 advance=0.0 age=0
+L4669 CBELT_CLOCK r20 t=209906 rounds=500 advance=0.0 age=0
+L4670 CBELT_CLOCK r20 t=209906 rounds=500 advance=0.0 age=0
+L4671 CBELT_CLOCK r20 t=209907 rounds=500 advance=0.0 age=0
+L4672 CBELT_CLOCK r20 t=209907 rounds=500 advance=0.0 age=0
+L4673 CBELT_CLOCK r20 t=209908 rounds=500 advance=0.0 age=0
+L4674 CBELT_CLOCK r20 t=209908 rounds=500 advance=0.0 age=0
+L4675 CBELT_CLOCK r20 t=209909 rounds=500 advance=0.0 age=0
+L4679 CBELT_CLOCK r20 t=209909 rounds=500 advance=0.0 age=0
+L4680 CBELT_CLOCK r20 t=209909 rounds=500 advance=0.0 age=0
+L4682 CBELT_CLOCK r20 t=209910 rounds=500 advance=0.0 age=0
+L4683 CBELT_CLOCK r20 t=209910 rounds=500 advance=0.0 age=1
+L4684 CBELT_CLOCK r20 t=209911 rounds=500 advance=0.0 age=1
+L4685 CBELT_CLOCK r20 t=209911 rounds=500 advance=0.0 age=2
+L4686 CBELT_CLOCK r20 t=209912 rounds=500 advance=0.0 age=2
+L4687 CBELT_CLOCK r20 t=209912 rounds=500 advance=0.0 age=3
+L4688 CBELT_CLOCK r20 t=209913 rounds=500 advance=0.0 age=3
+L4689 CBELT_CLOCK r20 t=209913 rounds=500 advance=0.0 age=4
+L4690 CBELT_SHOT r20 shot=1 type=HEI serverTick=209912
+L4691 CBELT_SHOT r20 shot=2 type=API serverTick=209912
+L4693 CBELT_CLOCK r20 t=209911 rounds=498 advance=0.25 age=4
+L4694 CBELT_WRITE r20-01-motion-01 source=partial-resample t=209911 fraction=0.61 advance=0.37210003 count=498 slots=1212121212
+L4705 CBELT_MOTION PASS r20 samples=1 changed_pairs=0 client_ticks=2
+L4706 CBELT_WRITE r20-02-after source=live count=498 slots=1212121212 settled=32 clientTick=209945
+L4707 CBELT_SCENE r30-00-before expected=800
+L4708 CBELT_WRITE r30-00-before source=live count=800 slots=1212121212 settled=31 clientTick=209988
+L4709 CBELT_SCENE r30-02-after expected=797
+L4710 CBELT_CLOCK r30 t=209989 rounds=800 advance=0.0 age=0
+L4711 CBELT_CLOCK r30 t=209990 rounds=800 advance=0.0 age=0
+L4712 CBELT_CLOCK r30 t=209990 rounds=800 advance=0.0 age=1
+L4713 CBELT_CLOCK r30 t=209991 rounds=800 advance=0.0 age=1
+L4714 CBELT_CLOCK r30 t=209991 rounds=800 advance=0.0 age=2
+L4715 CBELT_CLOCK r30 t=209992 rounds=800 advance=0.0 age=2
+L4716 CBELT_CLOCK r30 t=209992 rounds=800 advance=0.0 age=3
+L4717 CBELT_CLOCK r30 t=209993 rounds=800 advance=0.0 age=3
+L4718 CBELT_CLOCK r30 t=209993 rounds=800 advance=0.0 age=4
+L4719 CBELT_CLOCK r30 t=209994 rounds=800 advance=0.0 age=4
+L4720 CBELT_CLOCK r30 t=209994 rounds=800 advance=0.0 age=5
+L4721 CBELT_CLOCK r30 t=209995 rounds=800 advance=0.0 age=5
+L4722 CBELT_CLOCK r30 t=209995 rounds=800 advance=0.0 age=6
+L4723 CBELT_CLOCK r30 t=209991 rounds=800 advance=0.0 age=6
+L4725 CBELT_CLOCK r30 t=209992 rounds=800 advance=0.0 age=6
+L4726 CBELT_CLOCK r30 t=209992 rounds=800 advance=0.0 age=7
+L4727 CBELT_CLOCK r30 t=209993 rounds=800 advance=0.0 age=7
+L4728 CBELT_CLOCK r30 t=209993 rounds=800 advance=0.0 age=8
+L4729 CBELT_CLOCK r30 t=209994 rounds=800 advance=0.0 age=8
+L4730 CBELT_SHOT r30 shot=1 type=HEI serverTick=209998
+L4731 CBELT_SHOT r30 shot=2 type=API serverTick=209998
+L4732 CBELT_SHOT r30 shot=3 type=HEI serverTick=209998
+L4733 CBELT_WRITE r30-01-motion-01 source=partial-resample t=209998 fraction=0.61 advance=0.55815005 count=797 slots=1212121212
+L4739 CBELT_MOTION PASS r30 samples=1 changed_pairs=0 client_ticks=2
+L4740 CBELT_WRITE r30-02-after source=live count=797 slots=2121212121 settled=29 clientTick=210036
+L4741 CBELT_SCENE t30-00-before expected=250
+L4744 CBELT_WRITE t30-00-before source=live count=250 slots=1212121212 settled=32 clientTick=210075
+L4745 CBELT_SCENE t30-02-after expected=248
+L4746 CBELT_CLOCK t30 t=210076 rounds=250 advance=0.0 age=0
+L4747 CBELT_CLOCK t30 t=210077 rounds=250 advance=0.0 age=0
+L4748 CBELT_CLOCK t30 t=210077 rounds=250 advance=0.0 age=1
+L4749 CBELT_CLOCK t30 t=210078 rounds=250 advance=0.0 age=1
+L4750 CBELT_CLOCK t30 t=210078 rounds=250 advance=0.0 age=2
+L4751 CBELT_CLOCK t30 t=210079 rounds=250 advance=0.0 age=2
+L4752 CBELT_CLOCK t30 t=210079 rounds=250 advance=0.0 age=3
+L4753 CBELT_CLOCK t30 t=210080 rounds=250 advance=0.0 age=3
+L4754 CBELT_CLOCK t30 t=210080 rounds=250 advance=0.0 age=4
+L4755 CBELT_SHOT t30 shot=1 type=HEI serverTick=210081
+L4756 CBELT_SHOT t30 shot=2 type=API serverTick=210081
+L4757 CBELT_CLOCK t30 t=210080 rounds=248 advance=0.25 age=4
+L4758 CBELT_WRITE t30-01-motion-01 source=partial-resample t=210080 fraction=0.61 advance=0.37210003 count=248 slots=1212121212
+L4764 CBELT_MOTION PASS t30 samples=1 changed_pairs=0 client_ticks=2
+L4765 CBELT_WRITE t30-02-after source=live count=248 slots=1212121212 settled=32 clientTick=210116
+L4766 CBELT_SCENE s57-00-before expected=60
+L4772 CBELT_WRITE s57-00-before source=live count=60 slots=1212121212 settled=33 clientTick=210155
+L4773 CBELT_SCENE s57-02-after expected=59
+L4774 CBELT_CLOCK s57 t=210156 rounds=60 advance=0.0 age=0
+L4775 CBELT_CLOCK s57 t=210157 rounds=60 advance=0.0 age=0
+L4776 CBELT_CLOCK s57 t=210157 rounds=60 advance=0.0 age=0
+L4777 CBELT_CLOCK s57 t=210158 rounds=60 advance=0.0 age=0
+L4778 CBELT_CLOCK s57 t=210158 rounds=60 advance=0.0 age=0
+L4779 CBELT_CLOCK s57 t=210159 rounds=60 advance=0.0 age=0
+L4780 CBELT_CLOCK s57 t=210159 rounds=60 advance=0.0 age=0
+L4781 CBELT_CLOCK s57 t=210160 rounds=60 advance=0.0 age=0
+L4782 CBELT_CLOCK s57 t=210160 rounds=60 advance=0.0 age=0
+L4783 CBELT_CLOCK s57 t=210161 rounds=60 advance=0.0 age=0
+L4784 CBELT_CLOCK s57 t=210161 rounds=60 advance=0.0 age=1
+L4785 CBELT_SHOT s57 shot=1 type=HEI serverTick=210162
+L4786 CBELT_CLOCK s57 t=210161 rounds=59 advance=0.125 age=1
+L4787 CBELT_WRITE s57-01-motion-01 source=partial-resample t=210161 fraction=0.61 advance=0.18605001 count=59 slots=1212121212
+L4791 CBELT_MOTION PASS s57 samples=1 changed_pairs=0 client_ticks=2
+L4792 CBELT_WRITE s57-02-after source=live count=59 slots=2121212121 settled=31 clientTick=210195
+L4793 CBELT_SCENE s75-00-before expected=36
+L4794 CBELT_WRITE s75-00-before source=live count=36 slots=1212121212 settled=32 clientTick=210235
+L4795 CBELT_SCENE s75-02-after expected=35
+L4796 CBELT_CLOCK s75 t=210236 rounds=36 advance=0.0 age=0
+L4797 CBELT_CLOCK s75 t=210237 rounds=36 advance=0.0 age=0
+L4798 CBELT_CLOCK s75 t=210237 rounds=36 advance=0.0 age=0
+L4799 CBELT_CLOCK s75 t=210238 rounds=36 advance=0.0 age=0
+L4800 CBELT_CLOCK s75 t=210238 rounds=36 advance=0.0 age=0
+L4801 CBELT_CLOCK s75 t=210239 rounds=36 advance=0.0 age=0
+L4802 CBELT_CLOCK s75 t=210239 rounds=36 advance=0.0 age=0
+L4803 CBELT_SHOT s75 shot=1 type=HEI serverTick=210240
+L4804 CBELT_CLOCK s75 t=210239 rounds=35 advance=0.125 age=0
+L4805 CBELT_WRITE s75-01-motion-01 source=partial-resample t=210239 fraction=0.61 advance=0.18605001 count=35 slots=1212121212
+L4810 CBELT_MOTION PASS s75 samples=1 changed_pairs=0 client_ticks=2
+L4811 CBELT_WRITE s75-02-after source=live count=35 slots=2121212121 settled=29 clientTick=210270
+L4812 CBELT_SCENE h127-00-before expected=400
+L4819 CBELT_WRITE h127-00-before source=live count=400 slots=1212121212 settled=33 clientTick=210311
+L4821 CBELT_SCENE h127-02-after expected=399
+L4822 CBELT_CLOCK h127 t=210312 rounds=400 advance=0.0 age=0
+L4823 CBELT_CLOCK h127 t=210313 rounds=400 advance=0.0 age=0
+L4824 CBELT_CLOCK h127 t=210313 rounds=400 advance=0.0 age=0
+L4825 CBELT_CLOCK h127 t=210314 rounds=400 advance=0.0 age=0
+L4826 CBELT_CLOCK h127 t=210314 rounds=400 advance=0.0 age=0
+L4827 CBELT_CLOCK h127 t=210315 rounds=400 advance=0.0 age=0
+L4828 CBELT_CLOCK h127 t=210315 rounds=400 advance=0.0 age=1
+L4829 CBELT_SHOT h127 shot=1 type=HEI serverTick=210314
+L4830 CBELT_CLOCK h127 t=210315 rounds=399 advance=0.125 age=1
+L4831 CBELT_WRITE h127-01-motion-01 source=partial-resample t=210315 fraction=0.12 advance=0.0072 count=399 slots=1212121212
+L4832 CBELT_WRITE h127-01-motion-02 source=partial-resample t=210315 fraction=0.38 advance=0.0722 count=399 slots=1212121212
+L4833 CBELT_WRITE h127-01-motion-03 source=partial-resample t=210315 fraction=0.62 advance=0.1922 count=399 slots=1212121212
+L4834 CBELT_WRITE h127-01-motion-04 source=partial-resample t=210315 fraction=0.88 advance=0.3872 count=399 slots=1212121212
+L4837 CBELT_WRITE h127-01-motion-05 source=partial-resample t=210316 fraction=0.12 advance=0.6128 count=399 slots=1212121212
+L4838 CBELT_WRITE h127-01-motion-06 source=partial-resample t=210316 fraction=0.38 advance=0.8078 count=399 slots=1212121212
+L4839 CBELT_WRITE h127-01-motion-07 source=partial-resample t=210316 fraction=0.62 advance=0.9278 count=399 slots=1212121212
+L4840 CBELT_WRITE h127-01-motion-08 source=partial-resample t=210316 fraction=0.88 advance=0.9928 count=399 slots=1212121212
+L4847 CBELT_MOTION PASS h127 samples=8 changed_pairs=7 client_ticks=2
+L4848 CBELT_WRITE h127-02-after source=live count=399 slots=2121212121 settled=31 clientTick=210380
+L4849 CBELT_SCENE metal-h127-front expected=399
+L4850 CBELT_WRITE metal-h127-front source=live count=399 slots=2121212121 settled=20 clientTick=210421
+L4851 CBELT_SCENE metal-h127-side expected=399
+L4854 CBELT_WRITE metal-h127-side source=live count=399 slots=2121212121 settled=16 clientTick=210496
+L4855 CBELT_SCENE metal-h127-feed expected=399
+L4856 CBELT_WRITE metal-h127-feed source=live count=399 slots=2121212121 settled=14 clientTick=210520
+L4857 CBELT_DONE PASS guns=9 shots=22 reload=20 pictures=51

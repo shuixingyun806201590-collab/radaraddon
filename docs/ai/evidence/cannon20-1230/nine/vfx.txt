@@ -1,0 +1,146 @@
+TK-017 ew-vfx-1798575823052247124
+ewextra=93914f95ec7c405f7e1319552904f862d02d1fb7816732c7c8b729982b85bc66
+RackVisualShift SHA256=eaa932fb7497952f8a53b2580d2e9c5c980f9abe4bf5a2b51781de533684c082
+handlers=decoshift$opposite,decoshift$isTunable
+L21 EW_PRIVATE PASS id=ewextra version=2.14.0 sha256=93914f95ec7c405f7e1319552904f862d02d1fb7816732c7c8b729982b85bc66
+L2081 [04:24:06] [Worker-ResourceReload-29/INFO] [mixin/]: Mixing RackVisualShiftAngleMixin from decoshift.mixins.json into com.yourname.radaraddon.client.RackVisualShiftModel
+L2082 [04:24:06] [Worker-ResourceReload-29/INFO] [mixin/]: Mixing RackVisualShiftMixin from decoshift.mixins.json into com.yourname.radaraddon.aam.RackVisualShift
+L4234 [04:24:32] [Server thread/INFO] [minecraft/MinecraftServer]: Tester joined the game
+L4239 [04:24:32] [Server thread/INFO] [mixin/]: Mixing RackVisualShiftStorageAccessor from decoshift.mixins.json into com.yourname.radaraddon.aam.RackVisualShiftStorage
+L4430 CVFX_BEGIN shots=27 smoke=6 grass=24 client=56c38a68499f4d028417f108a1fb7526
+L4450 CVFX_FIRE vfx-20-front at=(5888.5, 228.5, 5749.375) v=(-9.678537155630194E-4, -0.019903514378915774, -8.499976641931115)
+L4462 CVFX_SAMPLE vfx-20-front t=1 plume=false score=233918
+L4474 CVFX_WRITE vfx-20-front source=live@1 score=233918
+L4489 CVFX_FIRE vfx-20-side at=(5888.5, 228.5, 5749.375) v=(-0.030441652094901298, -0.030184679756113993, -8.499891892896388)
+L4492 CVFX_SAMPLE vfx-20-side t=1 plume=false score=280301
+L4493 CVFX_SAMPLE vfx-20-side t=4 plume=true score=42818
+L4496 CVFX_WRITE vfx-20-side source=live@1 score=280301
+L4497 CVFX_WRITE vfx-20-smoke source=live@4 score=46009
+L4502 CVFX_FIRE vfx-20-nose at=(5888.5, 228.5, 5749.375) v=(8.634138541240402E-4, -0.006753558225557419, -8.49999727317414)
+L4505 CVFX_SAMPLE vfx-20-nose t=1 plume=false score=1484398
+L4512 CVFX_WRITE vfx-20-nose source=live@1 score=1484398
+L4513 CVFX_FIRE vfx-20-trace at=(5888.5, 228.5, 5749.375) v=(-4.657519429570575E-4, 0.024315544505226334, -8.499965208009415)
+L4514 CVFX_TRACE PASS vfx-20-trace from=(5888.499534248057, 228.5243155445052, 5740.87503479199) to=(5888.4990694276175, 228.54558245792143, 5732.392069514397) impact=(5888.498554793202, 228.56547152889814, 5723.0)
+L4515 CVFX_SAMPLE vfx-20-trace t=1 plume=false score=39454
+L4520 CVFX_WRITE vfx-20-trace source=live@1 score=39454
+L4522 CVFX_FIRE vfx-30-front at=(5888.5, 228.5, 5749.25) v=(0.03435210673728416, -0.044974192553559354, -7.599789290155805)
+L4525 CVFX_SAMPLE vfx-30-front t=1 plume=false score=459097
+L4529 CVFX_WRITE vfx-30-front source=live@1 score=459097
+L4532 CVFX_FIRE vfx-30-side at=(5888.5, 228.5, 5749.25) v=(0.007441212569919668, -0.05111230127388464, -7.599824482250493)
+L4535 CVFX_SAMPLE vfx-30-side t=1 plume=false score=187869
+L4538 CVFX_WRITE vfx-30-side source=live@1 score=187869
+L4539 CVFX_WRITE vfx-30-smoke source=live@3 score=43511
+L4544 CVFX_FIRE vfx-30-nose at=(5888.5, 228.5, 5749.25) v=(0.037994186706839655, 0.0021850135371390546, -7.5999047143692735)
+L4547 CVFX_SAMPLE vfx-30-nose t=1 plume=false score=373085
+L4550 CVFX_WRITE vfx-30-nose source=live@1 score=373085
+L4552 CVFX_FIRE vfx-30-trace at=(5888.5, 228.5, 5749.25) v=(0.027182938019203243, 0.031102535898921212, -7.599887743917097)
+L4553 CVFX_TRACE PASS vfx-30-trace from=(5888.527182938019, 228.53110253589892, 5741.650112256083) to=(5888.554333256513, 228.55916774875476, 5734.059344377459) impact=(5888.59388982404, 228.5943034323798, 5723.0)
+L4554 CVFX_SAMPLE vfx-30-trace t=1 plume=false score=44047
+L4559 CVFX_WRITE vfx-30-trace source=live@1 score=44047
+L4565 CVFX_FIRE vfx-40-front at=(5888.5, 228.5, 5749.0625) v=(0.016436409315805155, 0.03839539748865829, -7.199878862724046)
+L4569 CVFX_SAMPLE vfx-40-front t=1 plume=false score=736318
+L4578 CVFX_WRITE vfx-40-front source=live@1 score=736318
+L4585 CVFX_FIRE vfx-40-side at=(5888.5, 228.5, 5749.0625) v=(0.015481055962042202, 0.0350944302173672, -7.199897826905186)
+L4588 CVFX_SAMPLE vfx-40-side t=1 plume=false score=742992
+L4591 CVFX_SAMPLE vfx-40-side t=4 plume=true score=225885
+L4592 CVFX_WRITE vfx-40-side source=live@1 score=742992
+L4593 CVFX_WRITE vfx-40-smoke source=live@4 score=225885
+L4597 CVFX_FIRE vfx-40-nose at=(5888.5, 228.5, 5749.0625) v=(-0.019115695274224805, 0.023492251551142772, -7.199936298628707)
+L4600 CVFX_SAMPLE vfx-40-nose t=1 plume=false score=2727678
+L4603 CVFX_WRITE vfx-40-nose source=live@1 score=2727678
+L4606 CVFX_FIRE vfx-40-trace at=(5888.5, 228.5, 5749.0625) v=(0.001486269855146982, 0.013754680953886142, -7.199986708303965)
+L4607 CVFX_TRACE PASS vfx-40-trace from=(5888.501486269855, 228.5137546809539, 5741.862513291696) to=(5888.502971350695, 228.52449835816302, 5734.668286572759) impact=(5888.505379997168, 228.53518282041964, 5723.0)
+L4608 CVFX_SAMPLE vfx-40-trace t=1 plume=false score=39896
+L4613 CVFX_WRITE vfx-40-trace source=live@1 score=39896
+L4619 CVFX_FIRE vfx-40-vt at=(5888.5, 228.5, 5749.0625) v=(0.03109197425886333, -0.00887450561202176, -7.199927397709426)
+L4620 CVFX_VT PASS vfx-40-vt at=(5888.563075805224, 228.47881930899712, 5734.456119125395)
+L4621 CVFX_SAMPLE vfx-40-vt t=1 plume=false score=2062107
+L4625 CVFX_WRITE vfx-40-vt source=live@1 score=2062107
+L4627 CVFX_FIRE vfx-57-front at=(5888.5, 228.5, 5748.0) v=(0.01348941825939074, 0.014913570576449667, -7.79997407822665)
+L4628 CVFX_SAMPLE vfx-57-front t=0 plume=false score=0
+L4629 CVFX_SAMPLE vfx-57-front t=1 plume=false score=0
+L4630 CVFX_SAMPLE vfx-57-front t=2 plume=false score=0
+L4631 CVFX_SAMPLE vfx-57-front t=3 plume=false score=0
+L4637 CVFX_REPLAY vfx-57-front reason=missed-frame
+L4638 CVFX_WRITE vfx-57-front source=client-replay@0 score=567870
+L4646 CVFX_FIRE vfx-57-side at=(5888.5, 228.5, 5748.0) v=(0.016715753246851216, -0.012194522188422426, -7.799972556183899)
+L4649 CVFX_SAMPLE vfx-57-side t=1 plume=false score=1288683
+L4652 CVFX_WRITE vfx-57-side source=live@1 score=1288683
+L4653 CVFX_WRITE vfx-57-smoke source=live@3 score=259672
+L4658 CVFX_FIRE vfx-57-nose at=(5888.5, 228.5, 5748.0) v=(0.005317441775654751, 0.01644850206839528, -7.799980844309342)
+L4659 CVFX_SAMPLE vfx-57-nose t=0 plume=false score=0
+L4660 CVFX_SAMPLE vfx-57-nose t=1 plume=false score=0
+L4661 CVFX_SAMPLE vfx-57-nose t=2 plume=false score=0
+L4665 CVFX_SAMPLE vfx-57-nose t=3 plume=false score=3559701
+L4669 CVFX_WRITE vfx-57-nose source=live@3 score=3559701
+L4671 CVFX_FIRE vfx-57-trace at=(5888.5, 228.5, 5748.0) v=(0.021670808927845217, 0.003995750452861677, -7.799968872374986)
+L4672 CVFX_TRACE PASS vfx-57-trace from=(5888.521670808927, 228.50399575045287, 5740.200031127625) to=(5888.543324281208, 228.50498830430539, 5732.406302230348) impact=(5888.569457998109, 228.50193848781183, 5723.0)
+L4673 CVFX_SAMPLE vfx-57-trace t=1 plume=false score=61193
+L4682 CVFX_WRITE vfx-57-trace source=live@1 score=61193
+L4683 CVFX_FIRE vfx-57-vt at=(5888.5, 228.5, 5748.0) v=(0.026399242579844513, 6.680327661986933E-4, -7.799955296905454)
+L4684 CVFX_VT PASS vfx-57-vt at=(5888.545742347466, 228.4989576068978, 5734.484905226747)
+L4685 CVFX_SAMPLE vfx-57-vt t=1 plume=false score=2225412
+L4689 CVFX_WRITE vfx-57-vt source=live@1 score=2225412
+L4690 CVFX_FIRE vfx-75-front at=(5888.5, 228.5, 5748.1875) v=(-0.005550332752013024, 0.023629329904843704, -8.199964076053906)
+L4693 CVFX_SAMPLE vfx-75-front t=0 plume=false score=1076015
+L4697 CVFX_WRITE vfx-75-front source=live@0 score=1076015
+L4700 CVFX_FIRE vfx-75-side at=(5888.5, 228.5, 5748.1875) v=(-0.009164232240110549, 0.002586145830266295, -8.19999447126016)
+L4701 CVFX_SAMPLE vfx-75-side t=1 plume=false score=879486
+L4706 CVFX_SAMPLE vfx-75-side t=4 plume=true score=423356
+L4707 CVFX_WRITE vfx-75-side source=live@1 score=879486
+L4708 CVFX_WRITE vfx-75-smoke source=live@4 score=423356
+L4714 CVFX_FIRE vfx-75-nose at=(5888.5, 228.5, 5748.1875) v=(0.0010423914978465862, 0.011912669028011406, -8.199991280589057)
+L4718 CVFX_SAMPLE vfx-75-nose t=1 plume=false score=4202759
+L4721 CVFX_WRITE vfx-75-nose source=live@1 score=4202759
+L4726 CVFX_FIRE vfx-75-trace at=(5888.5, 228.5, 5748.1875) v=(0.020227243812947777, 3.0519810493408466E-4, -8.199975046636535)
+L4727 CVFX_TRACE PASS vfx-75-trace from=(5888.520227243813, 228.50030519810494, 5739.987524953363) to=(5888.54043830583, 228.49761015205138, 5731.794109886764) impact=(5888.562131128526, 228.49127230023976, 5723.0)
+L4728 CVFX_SAMPLE vfx-75-trace t=1 plume=false score=48414
+L4735 CVFX_WRITE vfx-75-trace source=live@1 score=48414
+L4738 CVFX_FIRE vfx-75-vt at=(5888.5, 228.5, 5748.1875) v=(-0.0216415737263824, -0.005803308024974956, -8.199969387985702)
+L4739 CVFX_VT PASS vfx-75-vt at=(5888.467062084969, 228.48960033931422, 5735.707358843481)
+L4740 CVFX_SAMPLE vfx-75-vt t=1 plume=false score=2560463
+L4744 CVFX_WRITE vfx-75-vt source=live@1 score=2560463
+L4745 CVFX_FIRE vfx-12-front at=(5888.5, 228.5, 5749.71875) v=(0.03853296875325548, 0.05191444787950108, -9.19977282873987)
+L4749 CVFX_SAMPLE vfx-12-front t=1 plume=false score=126136
+L4756 CVFX_WRITE vfx-12-front source=live@1 score=126136
+L4757 CVFX_FIRE vfx-12-side at=(5888.5, 228.5, 5749.71875) v=(-0.07785112932864176, 0.0038482673222623408, -9.19966979801454)
+L4761 CVFX_SAMPLE vfx-12-side t=1 plume=false score=266600
+L4764 CVFX_SAMPLE vfx-12-side t=4 plume=true score=4139
+L4765 CVFX_WRITE vfx-12-side source=live@1 score=266600
+L4766 CVFX_WRITE vfx-12-smoke source=live@4 score=4139
+L4769 CVFX_FIRE vfx-12-nose at=(5888.5, 228.5, 5749.71875) v=(0.07624500717839938, 0.004548474991993866, -9.199682929876204)
+L4770 CVFX_SAMPLE vfx-12-nose t=0 plume=false score=0
+L4771 CVFX_SAMPLE vfx-12-nose t=1 plume=false score=0
+L4772 CVFX_SAMPLE vfx-12-nose t=2 plume=false score=0
+L4773 CVFX_SAMPLE vfx-12-nose t=3 plume=false score=0
+L4787 CVFX_REPLAY vfx-12-nose reason=missed-frame
+L4788 CVFX_WRITE vfx-12-nose source=client-replay@0 score=23363
+L4794 CVFX_FIRE vfx-12-trace at=(5888.5, 228.5, 5749.71875) v=(-0.013371228043238386, 0.06515169598307094, -9.19975958744418)
+L4795 CVFX_TRACE PASS vfx-12-trace from=(5888.486628771957, 228.56515169598308, 5740.5189904125555) to=(5888.47328428637, 228.62717308857418, 5731.3376303442865) impact=(5888.461166104844, 228.6807651952051, 5723.0)
+L4796 CVFX_SAMPLE vfx-12-trace t=1 plume=false score=42042
+L4802 CVFX_WRITE vfx-12-trace source=live@1 score=42042
+L4805 CVFX_WRITE metal-s20-front source=blocks score=0
+L4812 CVFX_WRITE metal-s20-side source=blocks score=0
+L4813 CVFX_WRITE metal-s20-feed source=blocks score=0
+L4815 CVFX_WRITE metal-s30-front source=blocks score=0
+L4821 CVFX_WRITE metal-s30-side source=blocks score=0
+L4822 CVFX_WRITE metal-s30-feed source=blocks score=0
+L4823 CVFX_WRITE metal-r20-front source=blocks score=0
+L4830 CVFX_WRITE metal-r20-side source=blocks score=0
+L4831 CVFX_WRITE metal-r20-feed source=blocks score=0
+L4833 CVFX_WRITE metal-r30-front source=blocks score=0
+L4839 CVFX_WRITE metal-r30-side source=blocks score=0
+L4841 CVFX_WRITE metal-r30-feed source=blocks score=0
+L4843 CVFX_WRITE metal-t30-front source=blocks score=0
+L4845 CVFX_WRITE metal-t30-side source=blocks score=0
+L4850 CVFX_WRITE metal-t30-feed source=blocks score=0
+L4855 CVFX_WRITE metal-s40-front source=blocks score=0
+L4856 CVFX_WRITE metal-s40-side source=blocks score=0
+L4857 CVFX_WRITE metal-s40-feed source=blocks score=0
+L4864 CVFX_WRITE metal-s57-front source=blocks score=0
+L4865 CVFX_WRITE metal-s57-side source=blocks score=0
+L4866 CVFX_WRITE metal-s57-feed source=blocks score=0
+L4868 CVFX_WRITE metal-s75-front source=blocks score=0
+L4870 CVFX_WRITE metal-s75-side source=blocks score=0
+L4875 CVFX_WRITE metal-s75-feed source=blocks score=0
+L4877 CVFX_DONE PASS pictures=57 replays=2

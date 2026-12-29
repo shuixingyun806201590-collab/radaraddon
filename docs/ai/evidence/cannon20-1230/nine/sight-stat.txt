@@ -1,0 +1,7 @@
+.../radaraddon/cannon/client/CannonSight.java      | 20 ++++++--
+ .../radaraddon/client/eo/FlightPhotoFrame.java     | 13 ++---
+ .../radaraddon/client/eo/FlightPhotoOptics.java    |  8 ++-
+ .../radaraddon/client/eo/FlightPhotoWeapons.java   | 14 ++++++
+ .../radaraddon/client/eo/RackSeekerTile.java       |  9 +++-
+ tools/ai/cannon20/tests/CannonSightTest.java       | 57 ++++++++++++++++++++++
+ 6 files changed, 107 insertions(+), 14 deletions(-)

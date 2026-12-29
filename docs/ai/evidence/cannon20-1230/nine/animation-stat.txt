@@ -1,0 +1,12 @@
+.../cannon/AircraftCannonBlockEntity.java          |  75 +++-
+ .../com/yourname/radaraddon/cannon/BeltMotion.java | 110 +++++
+ .../yourname/radaraddon/cannon/CannonMagazine.java |  13 +-
+ .../cannon/client/AircraftCannonRenderer.java      |  29 +-
+ .../radaraddon/cannon/client/BeltPath.java         | 301 +++++++++++++
+ .../radaraddon/cannon/client/CannonBeltModel.java  | 140 ++++++
+ tools/ai/cannon20/Cannon20Probe.java               |   2 +-
+ tools/ai/cannon20/CannonBeltProbe.java             | 496 +++++++++++++++++++++
+ tools/ai/cannon20/tests/BeltMotionTest.java        | 103 +++++
+ tools/ai/cannon20/tests/run.py                     |   2 +-
+ tools/art/cannon_belt_paths.py                     | 208 +++++++++
+ 11 files changed, 1460 insertions(+), 19 deletions(-)

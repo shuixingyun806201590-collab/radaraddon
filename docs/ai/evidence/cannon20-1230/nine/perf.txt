@@ -1,0 +1,4 @@
+L4394 CFLIGHT_EDGE PASS edge=5968 outward=6280.0262 age=40 inbound=5961.0000 age=4 type=APDS loadEvents=0
+L4467 CFLIGHT_MANAGER n=320 mean=0.3201ms p95=0.5139ms p99=0.9873ms max=1.1891ms >50ms=0
+L4468 CFLIGHT_SERVER n=320 mean=15.3583ms p95=54.0225ms p99=65.3409ms max=85.5746ms >50ms=27
+L4469 CFLIGHT_DONE PASS guns=12 rate=3600 steps=1440 warm=100 drain=39 active=0 loadEvents=0

@@ -1,0 +1,9 @@
+TK-017 ew-sealed-1798576108661837118
+ewextra=93914f95ec7c405f7e1319552904f862d02d1fb7816732c7c8b729982b85bc66
+RackVisualShift SHA256=fce7acf19a2550cd42466142437ec8a2b38d38b245934c79a178751cb62b8d02
+handlers=decoshift$opposite,decoshift$isTunable
+L21 EW_PRIVATE PASS id=ewextra version=2.14.0 sha256=93914f95ec7c405f7e1319552904f862d02d1fb7816732c7c8b729982b85bc66
+L2080 [04:28:52] [Worker-ResourceReload-20/INFO] [mixin/]: Mixing RackVisualShiftAngleMixin from decoshift.mixins.json into com.yourname.radaraddon.client.RackVisualShiftModel
+L2081 [04:28:52] [Worker-ResourceReload-20/INFO] [mixin/]: Mixing RackVisualShiftMixin from decoshift.mixins.json into com.yourname.radaraddon.aam.RackVisualShift
+L4209 [04:29:18] [Server thread/INFO] [minecraft/MinecraftServer]: Tester joined the game
+L4214 [04:29:18] [Server thread/INFO] [mixin/]: Mixing RackVisualShiftStorageAccessor from decoshift.mixins.json into com.yourname.radaraddon.aam.RackVisualShiftStorage
