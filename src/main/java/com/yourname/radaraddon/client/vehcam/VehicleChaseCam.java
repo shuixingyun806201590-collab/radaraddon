@@ -5,6 +5,7 @@ import com.yourname.radaraddon.client.CameraOwnership;
 import com.yourname.radaraddon.client.CameraPositions;
 import com.yourname.radaraddon.client.observer.ObserverController;
 import com.yourname.radaraddon.vs2.VsPhysics;
+import com.yourname.radaraddon.tank.client.TankSeatClient;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.entity.Entity;
@@ -55,7 +56,7 @@ public final class VehicleChaseCam {
 
     /** This frame the ground-vehicle chase camera owns the view. */
     public static boolean active() {
-        return active && !broken;
+        return active && !broken && !TankSeatClient.scoped();
     }
 
     @SubscribeEvent
@@ -91,6 +92,8 @@ public final class VehicleChaseCam {
         if (com.yourname.radaraddon.crew.client.CrewGunnerCam.wants(mc)) return null;       // CREW 11-19: the gunner's own third person
         Entity v = mc.player.getVehicle();
         if (v == null) return null;
+        // The command seat has already identified its hull, including turret-mounted seats.
+        if (TankSeatClient.active()) return VsPhysics.clientShip(mc.level, TankSeatClient.shipId());
         Object s = VsPhysics.shipAt(mc.level, v.blockPosition());
         if (s == null) s = VsPhysics.entityShip(v);
         if (s == null || !GroundVehicles.isGround(mc.level, s)) return null;
@@ -124,8 +127,9 @@ public final class VehicleChaseCam {
         pivotY = VehicleCamRules.follow(pivotY, c.y + VehicleCamRules.pivotLift(lb.getYsize()), dt, VehicleCamRules.TAU_VERTICAL);
         Vec3 pivot = new Vec3(px, pivotY, pz);
         float pt = (float) e.getPartialTick();
-        float yaw = mc.player.getViewYRot(pt);
-        float pitch = (float) VehicleCamRules.pitch(mc.player.getViewXRot(pt));
+        boolean tank = TankSeatClient.active();
+        float yaw = tank ? TankSeatClient.viewYaw() : mc.player.getViewYRot(pt);
+        float pitch = (float) VehicleCamRules.pitch(tank ? TankSeatClient.viewPitch() : mc.player.getViewXRot(pt));
         Vec3 look = Vec3.directionFromRotation(pitch, yaw);
         try {
             double allowed = Math.max(VehicleCamRules.CLIP_MIN, Math.min(ruleDist, nearestHit(mc, pivot, look, ruleDist)));

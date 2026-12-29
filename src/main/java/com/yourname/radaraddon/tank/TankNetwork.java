@@ -1,0 +1,27 @@
+package com.yourname.radaraddon.tank;
+
+import java.util.Optional;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraftforge.network.NetworkDirection;
+import net.minecraftforge.network.NetworkRegistry;
+import net.minecraftforge.network.simple.SimpleChannel;
+
+public final class TankNetwork {
+    private static final String VERSION = "1";
+    private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
+            new ResourceLocation("radaraddon","tank"), () -> VERSION, VERSION::equals, VERSION::equals);
+    static void register() {
+        CHANNEL.registerMessage(0,TankInputPacket.class,TankInputPacket::encode,TankInputPacket::decode,
+                TankInputPacket::handle,Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        CHANNEL.registerMessage(1,TankStatePacket.class,TankStatePacket::encode,TankStatePacket::decode,
+                TankStatePacket::handle,Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        CHANNEL.registerMessage(2,TankEffects.class,TankEffects::encode,TankEffects::decode,
+                TankEffects::handle,Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+    }
+    public static void send(ServerPlayer player, Object packet) {
+        CHANNEL.sendTo(packet,player.connection.connection,NetworkDirection.PLAY_TO_CLIENT);
+    }
+    public static void sendToServer(Object packet) { CHANNEL.sendToServer(packet); }
+    private TankNetwork() {}
+}

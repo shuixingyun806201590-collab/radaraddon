@@ -2,6 +2,9 @@ package com.yourname.radaraddon.bread.block;
 
 import com.yourname.radaraddon.bread.block.entity.SmokeLauncherBlockEntity;
 import com.yourname.radaraddon.bread.cannon.SmokeLauncherOps;
+import com.yourname.radaraddon.turret.TurretFrames;
+import com.yourname.radaraddon.turret.TurretRegistry;
+import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -43,9 +46,10 @@ public class SmokeLauncherBlock extends Block implements EntityBlock {
 
 	public SmokeLauncherBlock(SmokeLauncherKind kind) {
 		super(BlockBehaviour.Properties.of().sound(SoundType.METAL).strength(1f, 10f)
-				.noOcclusion().isRedstoneConductor((bs, br, bp) -> false));
+				.noOcclusion().dynamicShape().isRedstoneConductor((bs, br, bp) -> false));
 		this.kind = kind;
-		this.registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(PITCH, 0));
+		this.registerDefaultState(this.stateDefinition.any().setValue(FACING, Direction.NORTH).setValue(PITCH, 0)
+				.setValue(TurretRegistry.CARRIED, false));
 	}
 
 	public SmokeLauncherKind kind() {
@@ -77,6 +81,7 @@ public class SmokeLauncherBlock extends Block implements EntityBlock {
 
 	@Override
 	public VoxelShape getShape(BlockState state, BlockGetter world, BlockPos pos, CollisionContext context) {
+		if (TurretFrames.live(world,pos)) return Shapes.empty();
 		if (kind == SmokeLauncherKind.SANXING) {
 			return switch (state.getValue(FACING)) {
 				default -> box(4.5, 0, 0, 11.5, 9.7, 11.7);
@@ -96,7 +101,12 @@ public class SmokeLauncherBlock extends Block implements EntityBlock {
 	@Override
 	protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
 		super.createBlockStateDefinition(builder);
-		builder.add(FACING, PITCH);
+		builder.add(FACING, PITCH, TurretRegistry.CARRIED);
+	}
+
+	@Override
+	public RenderShape getRenderShape(BlockState state) {
+		return state.getValue(TurretRegistry.CARRIED) ? RenderShape.INVISIBLE : RenderShape.MODEL;
 	}
 
 	@Override

@@ -11,6 +11,7 @@ public final class CannonScopeGpsHold {
     public float sightYaw;
     public float sightPitch;
     public float superElev;
+    public double tankRange;
     public boolean hasSight;
 
     public CannonScopeGpsHold() {}

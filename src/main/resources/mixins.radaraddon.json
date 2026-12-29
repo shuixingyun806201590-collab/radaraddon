@@ -303,6 +303,7 @@
         "cbc.MixinFlakImpactVisual",
         "cbc.MixinPitchOrientedRecoilAnim",
         "client.MixinMouseHandlerEo",
+        "client.MixinTankKeyboard",
         "client.MixinLocalPlayerContraptionLadder",
         "client.MixinGameRendererThermal",
         "MixinFalloutBiomeTint",

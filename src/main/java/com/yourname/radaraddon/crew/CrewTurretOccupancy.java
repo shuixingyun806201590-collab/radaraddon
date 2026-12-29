@@ -30,6 +30,8 @@ public final class CrewTurretOccupancy {
             shipId = id;
             discover(level, ring, ship);
         }
+        // A unified station keeps an existing crew-managed ring awake without changing a manual ring's policy.
+        if ((ring.crewAutomatic() || hasSeats()) && com.yourname.radaraddon.tank.TankSeatSessions.driving(id)) return true;
         // The registry remains reliable when VS leaves the seat entity's spatial section behind.
         for (CrewSeatEntity seat : CrewSeatTicker.snapshot()) {
             if (seat.isRemoved() || seat.level() != level || seat.seatPos() == null) continue;

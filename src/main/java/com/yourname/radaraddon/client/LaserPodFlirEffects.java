@@ -75,10 +75,12 @@ public final class LaserPodFlirEffects {
      */
     public static boolean m1Active(){
         return com.yourname.radaraddon.crew.client.CrewGunView.m1Thermal()&&com.yourname.radaraddon.crew.client.CrewGunView.m1ThermalAge()>=com.yourname.radaraddon.crew.client.CrewM1Hud.COOL_TICKS
-                ||CannonScopeClientController.isModernThermal();
+                ||CannonScopeClientController.isModernThermal() || ModernCannonScopeNvEffects.tankThermalChannel()!=0;
     }
     /** SCOPE-M1: black hot for the M1 look comes from the sight itself; the pod's own choice stays its own. */
     private static int wantKey(){
+        int tank = ModernCannonScopeNvEffects.tankThermalChannel();
+        if(tank != 0) return tank == com.yourname.radaraddon.tank.client.TankAim.BHOT ? 3 : 2;
         if(m1Active()){
             boolean bh=com.yourname.radaraddon.crew.client.CrewGunView.m1Thermal()?com.yourname.radaraddon.crew.client.CrewGunView.m1BlackHot():CannonScopeClientController.loneBlackHot();
             return bh?3:2;
