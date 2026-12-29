@@ -48,6 +48,7 @@ public final class CraftClient {
     static int ejectTicks;
     static final int EJECT_HOLD=8;
     private static final CraftAim aim=new CraftAim();
+    private static CraftAim podGoal;
     private static final CraftAim view=new CraftAim();
     private static final FlightPhotoGimbal gimbal=new FlightPhotoGimbal();
     private static Vec3 photoPosition;
@@ -128,6 +129,16 @@ public final class CraftClient {
             &&!com.yourname.radaraddon.client.CameraOwnership.feedCapturing()
             &&!com.yourname.radaraddon.client.observer.ObserverController.active();
     }
+    public static boolean steeringPod(){
+        return com.yourname.radaraddon.client.LaserPodClientController.controlsNose() && pilotInput();
+    }
+    public static void releasePodAim(){podGoal=null;}
+    public static Vec3 podSight(){
+        if(!steeringPod())return null;
+        initAim();
+        CraftAim sight=podGoal==null?aim:podGoal;
+        return Vec3.directionFromRotation((float)sight.pitch(),(float)sight.yaw());
+    }
     /** Render the actual nose, including bank and pitch, rather than the commanded aim. */
     public static Vec3 podForward(Object ship) {
         if (ship == null || !pilotInput()) return null;
@@ -152,7 +163,10 @@ public final class CraftClient {
         if(!(noseControl ? pilotInput() : ownsView()) || mc.screen!=null || !mc.isWindowActive())return false;
         if(!noseControl && com.yourname.radaraddon.client.HeadTrackRenderer.captureCraftHudMouse(yaw*.15,pitch*.15))return true;
         initAim();double factor=.075*Math.max(1,layout.getInt("sense"));
-        if(!noseControl && FlightPhotoView.selected()){
+        if(noseControl){
+            if(podGoal==null){podGoal=new CraftAim();podGoal.set(aim.yaw(),aim.pitch());}
+            podGoal.move(yaw*factor,pitch*factor);
+        }else if(FlightPhotoView.selected()){
             detach();
             if(!FlightPhotoView.cinematic())view.move(yaw*factor,pitch*factor);
             else if(gimbal.mouse(yaw*factor,pitch*factor,FlightPhotoView.zoom(),photoRoll,System.nanoTime()))
@@ -238,7 +252,7 @@ public final class CraftClient {
         boolean changed=state==null || state.token()!=p.token();
         if(changed || state.mode()!=p.mode() || state.nose()!=p.nose()){
             com.yourname.radaraddon.client.eo.RackSeekerTile.stopFlightFollow();
-            wheel=0;cameraBroken=false;FlightPhotoView.reset();
+            releasePodAim();wheel=0;cameraBroken=false;FlightPhotoView.reset();
             aim.set(p.yaw(),p.pitch());aimReady=true;detached=false;view.set(p.yaw(),p.pitch());
         }
         if(changed){enginePressed=false;ejectTicks=0;layout=new net.minecraft.nbt.CompoundTag(); FlightPanel.clearNavigation();}
@@ -256,7 +270,7 @@ public final class CraftClient {
         var mc=Minecraft.getInstance();
         if(state==null)return;
         if(mc.level!=level || mc.player==null || mc.player.getVehicle()==null || mc.getConnection()==null){
-            state=null;wheel=0;aimReady=false;FlightPhotoView.reset();RackSeekerTile.stopFlightFollow();return;
+            releasePodAim();state=null;wheel=0;aimReady=false;FlightPhotoView.reset();RackSeekerTile.stopFlightFollow();return;
         }
         if(e.phase==TickEvent.Phase.START){
             if(mc.screen==null && mc.isWindowActive()){
@@ -299,6 +313,17 @@ public final class CraftClient {
             var ship=com.yourname.radaraddon.vs2.VsPhysics.seatedShip(mc.player);
             var forward=com.yourname.radaraddon.vs2.VsPhysics.directionToWorld(ship,nose(),true);
             if(forward!=null&&Math.hypot(forward.x,forward.z)>.05)aim.set(Math.toDegrees(Math.atan2(-forward.x,forward.z)),0);
+        }
+        int hold=RotorLaw.sightKey(layout.getBoolean("rotary"),
+                com.yourname.radaraddon.client.LaserPodClientController.airborneView());
+        if(hold!=0){keys|=hold;steps=0;}
+        if(podGoal!=null){
+            if(!steeringPod() || mc.screen!=null || !mc.isWindowActive() || (keys&128)!=0) releasePodAim();
+            else if(hold!=0){
+                // Keep pitch in the sight. On exit the pilot gets the original flight pitch back.
+                double dy=Math.IEEEremainder(podGoal.yaw()-aim.yaw(),360);
+                aim.move(CraftMix.clamp(dy*.45,-4.5,4.5),0);
+            }else if(aim.follow(podGoal))releasePodAim();
         }
         CraftNetwork.CHANNEL.sendToServer(new CraftInputPacket(state.token(),keys,steps,(float)aim.yaw(),(float)aim.pitch()));
     }

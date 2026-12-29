@@ -18,7 +18,6 @@ def main():
         src[name + ".java"] = "package " + name.rsplit("/", 1)[0].replace("/", ".") + ";\n" + body
 
     src[PHYS + "Vec3.java"] = src[PHYS + "Vec3.java"].rstrip()[:-1] + """
-        public Vec3 add(double a,double b,double c){return new Vec3(x+a,y+b,z+c);}
         public Vec3 lerp(Vec3 v,double t){return add(v.subtract(this).scale(t));}
         public static Vec3 atCenterOf(net.minecraft.core.BlockPos p){return new Vec3(p.getX()+.5,p.getY()+.5,p.getZ()+.5);}
     }"""

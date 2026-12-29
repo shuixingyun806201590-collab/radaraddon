@@ -42,6 +42,9 @@ public class ThermalGpuProbe {
    int vao=glGenVertexArrays();glBindVertexArray(vao);int vbo=glGenBuffers();glBindBuffer(GL_ARRAY_BUFFER,vbo);
    glBufferData(GL_ARRAY_BUFFER,new float[]{0,0,1,0,1,1,0,0,1,1,0,1},GL_STATIC_DRAW);glVertexAttribPointer(0,2,GL_FLOAT,false,8,0);glEnableVertexAttribArray(0);
    int thermal=program(Path.of(args[0]),"flir"),preview=program(Path.of(args[0]),"seeker_preview");
+   // The game loads these defaults from flir.json. A raw GLSL link otherwise leaves Tint at zero.
+   glUseProgram(thermal);int tint=glGetUniformLocation(thermal,"Tint"),polarity=glGetUniformLocation(thermal,"Polarity");
+   glUniform3f(tint,1,1,1);
    var hot=pixel(thermal,new float[]{0,0,0},.875f,1,.5f,.5f);
    // Current FLIR applies a 0.78 shadow factor, S curve, grain (+/-0.017) and optical fall-off.
    // At sample (1.5,1.5) in a 4x4 viewport texCoord is (0.375,0.375).
@@ -49,6 +52,14 @@ public class ThermalGpuProbe {
    double vignette=1-.44*2*.125*.125;
    ok(Math.abs(hot[0]-255*signal*vignette)<=5,"actual heat remains visible in darkness");
    ok(hot[0]==hot[1]&&hot[1]==hot[2],"white-hot grayscale");
+   glUniform1f(polarity,1);
+   var cold=pixel(thermal,new float[]{0,0,0},.875f,1,.5f,.5f);
+   ok(cold[0]<hot[0] && cold[0]>50 && cold[0]==cold[2],"black-hot");
+   glUniform1f(polarity,0);glUniform3f(tint,.42f,1,.36f);
+   glUniform1f(glGetUniformLocation(thermal,"Cell"),2);glUniform1f(glGetUniformLocation(thermal,"Scan"),.06f);
+   var m1=pixel(thermal,new float[]{0,0,0},.875f,1,.5f,.5f);
+   ok(m1[1]>120 && m1[1]>2*m1[0] && m1[1]>2*m1[2],"M1 full-screen tint");
+   glUniform3f(tint,1,1,1);glUniform1f(glGetUniformLocation(thermal,"Cell"),0);glUniform1f(glGetUniformLocation(thermal,"Scan"),0);
    var paint=pixel(thermal,new float[]{1,0,1},0,0,.5f,.5f);ok(paint[0]<100,"magenta paint is not a hot object");
    var hidden=pixel(thermal,new float[]{0,0,0},1,1,.8f,.5f);ok(hidden[0]<30,"occluded geometry cannot shine through wall");
    var removed=pixel(thermal,new float[]{0,0,0},1,1,.2f,.5f);ok(removed[0]<30,"stale near geometry rejected");
@@ -64,6 +75,22 @@ public class ThermalGpuProbe {
    ok(Math.abs((materialPixel.get(0)&255)-223)<=2,"actual model mask uses temperature instead of painted color");
    texture(0,1,1,1,0);glClear(GL_COLOR_BUFFER_BIT);glDrawArrays(GL_TRIANGLES,0,6);glReadPixels(1,1,1,1,GL_RGBA,GL_UNSIGNED_BYTE,materialPixel);
    ok((materialPixel.get(0)&255)==0,"actual model shader respects alpha cutout");glDeleteProgram(material);
+   // Final swap -> main blit. The border + outside remain in the original colour.
+   int swap=glGenFramebuffers(),tex=glGenTextures();
+   glBindTexture(GL_TEXTURE_2D,tex);glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA8,4,4,0,GL_RGBA,GL_UNSIGNED_BYTE,0L);
+   glBindFramebuffer(GL_FRAMEBUFFER,swap);glFramebufferTexture2D(GL_FRAMEBUFFER,GL_COLOR_ATTACHMENT0,GL_TEXTURE_2D,tex,0);
+   ok(glCheckFramebufferStatus(GL_FRAMEBUFFER)==GL_FRAMEBUFFER_COMPLETE,"swap");
+   pixel(thermal,new float[]{0,0,0},.875f,1,.5f,.5f);
+   glBindFramebuffer(GL_DRAW_FRAMEBUFFER,0);glClearColor(1,0,0,1);glClear(GL_COLOR_BUFFER_BIT);
+   glEnable(GL_SCISSOR_TEST);glScissor(1,1,2,2);
+   glBlitFramebuffer(0,0,4,4,0,0,4,4,GL_COLOR_BUFFER_BIT,GL_NEAREST);
+   glDisable(GL_SCISSOR_TEST);glBindFramebuffer(GL_READ_FRAMEBUFFER,0);
+   ByteBuffer rgb=BufferUtils.createByteBuffer(64);glReadPixels(0,0,4,4,GL_RGBA,GL_UNSIGNED_BYTE,rgb);
+   for(int y=0;y<4;y++)for(int x=0;x<4;x++){
+    int i=(4*y+x)*4,r=rgb.get(i)&255,g=rgb.get(i+1)&255,b=rgb.get(i+2)&255;
+    ok(x==0||y==0||x==3||y==3 ? r==255&&g==0&&b==0 : r==g&&g==b&&g>120,"thermal box "+x+","+y);
+   }
+   glDeleteFramebuffers(swap);glDeleteTextures(tex);
    System.out.println("Thermal GPU: "+checks+" checks passed; renderer="+glGetString(GL_RENDERER));
    glDeleteProgram(thermal);glDeleteProgram(preview);glDeleteBuffers(vbo);glDeleteVertexArrays(vao);
   }finally{glfwDestroyWindow(w);glfwTerminate();}

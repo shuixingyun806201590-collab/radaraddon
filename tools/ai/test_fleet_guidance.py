@@ -18,12 +18,18 @@ FILES.update({
  public int getHeight(net.minecraft.world.level.levelgen.Heightmap.Types t,int x,int z){return height;}}
  ''',
  'net/minecraft/world/entity/Entity.java':'''package net.minecraft.world.entity; import net.minecraft.world.phys.Vec3; public class Entity {
- public int tickCount; public net.minecraft.server.level.ServerLevel world=new net.minecraft.server.level.ServerLevel();
+ public java.util.UUID getUUID(){return new java.util.UUID(0,1);} public int tickCount; public net.minecraft.server.level.ServerLevel world=new net.minecraft.server.level.ServerLevel();
  public Vec3 pos=new Vec3(0,82,0),vel=new Vec3(0,0,2);public net.minecraft.nbt.CompoundTag n=new net.minecraft.nbt.CompoundTag();
  public net.minecraft.nbt.CompoundTag getPersistentData(){return n;}public net.minecraft.world.level.Level level(){return world;}
  public double getY(){return pos.y;}}
  ''',
  'com/yourname/radaraddon/fleet/FleetCruisemissileEntity.java':'package com.yourname.radaraddon.fleet;public class FleetCruisemissileEntity extends net.minecraft.world.entity.Entity{public int flightAge(){return tickCount;}public FleetRound kind=FleetRound.HARPOON;public FleetRound round(){return kind;}}',
+ 'com/yourname/radaraddon/bread/entity/Lmur305TvguidedtansheEntity.java':'package com.yourname.radaraddon.bread.entity; public class Lmur305TvguidedtansheEntity extends net.minecraft.world.entity.Entity {}',
+ 'com/yourname/radaraddon/MissileFlightProfiles.java':'package com.yourname.radaraddon;public class MissileFlightProfiles {public static final MissileFlightProfile LMUR_305=new MissileFlightProfile(11,.085,2.8,1.05,80,false,false,45,360,2.2,.9992,.9945,.014,220,300,.50,.01,.0032);}',
+ 'com/yourname/radaraddon/guidance/aam/AamKind.java':'package com.yourname.radaraddon.guidance.aam;public class AamKind{public static AamKind fromEntity(Object e){return new AamKind();}public boolean isAam(){return false;}}',
+ 'com/yourname/radaraddon/AntiRadiationHelper.java':'package com.yourname.radaraddon;public class AntiRadiationHelper{public static boolean isArm(Object e){return false;}}',
+ 'com/yourname/radaraddon/guidance/ArmLoft.java':'package com.yourname.radaraddon.guidance;import net.minecraft.world.phys.Vec3;public class ArmLoft{public static Vec3 aim(Object e,Vec3 p,Vec3 a,Vec3 t,double v){return a;}}',
+ 'com/yourname/radaraddon/flight/MissileTuning.java':'package com.yourname.radaraddon.flight;public class MissileTuning{public static double irGScale(Object e){return 1;}}',
  'com/yourname/radaraddon/fleet/SpikeTvguidedEntity.java':'package com.yourname.radaraddon.fleet;public class SpikeTvguidedEntity extends net.minecraft.world.entity.Entity{public int flightAge(){return tickCount;}}',
  'com/yourname/radaraddon/vs2/VS2ReflectionHelper.java':'package com.yourname.radaraddon.vs2;public class VS2ReflectionHelper{public static boolean isLiveMinecraftLevel(net.minecraft.server.level.ServerLevel l){return l.live;}}',
  'com/yourname/radaraddon/flight/MunitionKinematics.java':'package com.yourname.radaraddon.flight;import net.minecraft.world.entity.Entity;import net.minecraft.world.phys.Vec3;public class MunitionKinematics{public static Vec3 worldPos(Entity e){return e.pos;}public static Vec3 worldDelta(Entity e){return e.vel;}}',
@@ -31,7 +37,7 @@ FILES.update({
  public static int held,steered;public static Vec3 last;public static void hold(Entity e){held++;}
  public static void steer(Entity e,Vec3 d,MissileFlightProfile p,boolean t,double distance){last=d;steered++;}}
  ''',
- 'com/yourname/radaraddon/guidance/SeekerGLimit.java':'''package com.yourname.radaraddon.guidance;import net.minecraft.world.entity.Entity;public class SeekerGLimit{
+ 'com/yourname/radaraddon/guidance/SeekerGLimit.java':'''package com.yourname.radaraddon.guidance;import net.minecraft.world.entity.Entity;public class SeekerGLimit{public static final double AI_G_MUL=.92;
  public static boolean overshot(Entity e){return e.n.getBoolean("overshot");}public static boolean isAi(Entity e){return false;}
  public static void markOvershoot(Entity e){e.n.putBoolean("overshot",true);}}
  ''',
@@ -47,6 +53,15 @@ import net.minecraft.world.phys.Vec3;import com.yourname.radaraddon.flight.Fligh
 public class GuidanceProbe {
  static int checks;static void check(boolean b,String s){checks++;if(!b)throw new AssertionError(s);}
  public static void main(String[] args){
+  var kh=new FleetCruisemissileEntity();kh.kind=FleetRound.KH38MT;
+  check(FleetRadarGuidance.direction(kh,new Vec3(0,57,600),Vec3.ZERO).y<0,"existing EO flight path unchanged");
+  for (var missile : new net.minecraft.world.entity.Entity[]{new SpikeTvguidedEntity(),new com.yourname.radaraddon.bread.entity.Lmur305TvguidedtansheEntity()}) {
+   for (int d : new int[]{600,280,150,80}) {
+    var aim=FleetRadarGuidance.direction(missile,new Vec3(0,57,d),Vec3.ZERO);
+    check(aim!=null && aim.z>0 && (d>=280 ? aim.y>0 : aim.y<0),"pitch transition "+d);
+    System.out.printf(java.util.Locale.ROOT,"%s %d pitch %.2f%n",missile.getClass().getSimpleName(),d,Math.toDegrees(Math.atan2(aim.y,aim.z)));
+   }
+  }
   for(var kind:new FleetRound[]{FleetRound.ESSM,FleetRound.SM6,FleetRound.AIM54,FleetRound.AIM260,FleetRound.R37M}){
    var aa=new FleetCruisemissileEntity();aa.kind=kind;aa.world.height=1000;
    var up=FleetRadarGuidance.direction(aa,new Vec3(100,500,0),Vec3.ZERO);
@@ -78,7 +93,7 @@ public class GuidanceProbe {
 }
 '''
 def main():
- names=['MissileFlightProfile.java','flight/FlightAeroCoeff.java','fleet/FleetRound.java','fleet/FleetAimCommand.java','fleet/SpikeAttack.java','fleet/SpikeAttackPath.java','fleet/FleetRadarGuidance.java','fleet/FleetTerrainAvoidance.java','fleet/FleetTerrainCourse.java','fleet/FleetTerrainResult.java','fleet/FleetTerrainSampler.java']
+ names=['fleet/FleetRackKinds.java','fleet/S25OPhysics.java','MissileFlightProfile.java','flight/FlightAeroCoeff.java','fleet/FleetRound.java','fleet/FleetAimCommand.java','fleet/SpikeAttack.java','fleet/SpikeAttackPath.java','fleet/FleetRadarGuidance.java','fleet/FleetTerrainAvoidance.java','fleet/FleetTerrainCourse.java','fleet/FleetTerrainResult.java','fleet/FleetTerrainSampler.java']
  with tempfile.TemporaryDirectory(prefix='fleet-guidance-') as tmp:
   files=[SRC/n for n in names];dest=Path(tmp)
   for name,text in FILES.items():
@@ -89,6 +104,6 @@ def main():
  # Guard integration order: contacts/pass checks precede fleet steering; cadence gaps replay command.
  guide=mgs[mgs.index('    private static String guideMissile'):mgs.index('    public static Vec3 computeInterceptPoint')]
  assert guide.index('SurfacePassGate.suppress')<guide.index('FleetRadarGuidance.steer')
- assert mgs.count('FleetRadarGuidance.continueCommand(missile)')==2
- print('PASS fleet dispatch after pass gate + both scheduler continuation paths')
+ assert mgs.count('FleetRadarGuidance.continueCommand(missile)')==3
+ print('PASS fleet dispatch after pass gate + three scheduler continuation paths')
 if __name__=='__main__':main()

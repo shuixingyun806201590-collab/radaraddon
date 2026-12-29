@@ -16,7 +16,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.AABB;
 
 /** One client-owned EO session. A full-screen view or a new nonce at the same position always wins. */
-final class FlightPhotoSource {
+public final class FlightPhotoSource {
     static final long TIMEOUT = 5_000_000_000L;
     private Object world, seat;
     private UUID nonce;
@@ -69,7 +69,7 @@ final class FlightPhotoSource {
     }
 
     /** Once per entry, at most 25 loaded shipyard chunks and 512 existing BEs. No block search or chunk loads. */
-    private static boolean hasPod(Minecraft mc, Object carrier, long id) {
+    public static boolean hasPod(Minecraft mc, Object carrier, long id) {
         AABB box = VsPhysics.localBounds(carrier);
         if (box == null) return false;
         int x = (int)Math.floor(box.getCenter().x) >> 4, z = (int)Math.floor(box.getCenter().z) >> 4;

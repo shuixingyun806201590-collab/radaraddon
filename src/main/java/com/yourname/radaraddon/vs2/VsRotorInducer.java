@@ -32,10 +32,10 @@ public final class VsRotorInducer implements ShipForcesInducer {
 
     public synchronized void drive(double capacity, double tail, double heading, double yaw,
                                    double pitch,double roll,double forward,double right,double climb,boolean automatic,
-                                   double collective,double aid,double leveling) {
+                                   double collective,double aid,double leveling,double sightY) {
         if(failed)throw new IllegalStateException("VS rotor controller failed");
         command=new VsRotorDemand(System.nanoTime()+750_000_000L,capacity,tail,heading,yaw,
-            pitch,roll,forward,right,climb,automatic,collective,aid,leveling);
+            pitch,roll,forward,right,climb,automatic,collective,aid,leveling,sightY);
     }
 
     public synchronized void stop(){command=null;fraction=0;}
@@ -62,8 +62,10 @@ public final class VsRotorInducer implements ShipForcesInducer {
             if(d.automatic()){
                 var nose=new Quaterniond(q).rotateY(d.heading()).transform(new Vector3d(0,0,1));
                 double yaw=Math.atan2(-nose.x,nose.z);
+                double climb=Double.isFinite(d.sightY())
+                    ? RotorLaw.sightClimb(d.sightY(),ship.getTransform().getPositionInWorld().y()) : d.climb();
                 var a=RotorLaw.hover(d.capacity(),body.mass(),yaw,d.forward(),d.right(),v.x(),v.y(),v.z(),
-                    d.climb(),d.aid());
+                    climb,d.aid());
                 acceleration=new Vector3d(a[0],a[1],a[2]);
                 var disk=new Vector3d(acceleration).normalize();
                 target=new Quaterniond().rotationTo(new Vector3d(0,1,0),disk).rotateY(-d.yaw()-d.heading());

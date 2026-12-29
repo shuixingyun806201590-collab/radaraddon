@@ -415,11 +415,9 @@ public final class EoStationRuntime {
         OpticalObservation obs=laserHold!=null?(OpticalTrack.usable(laserObservation,now)?laserObservation:null):(track.valid(now)?track.observation():null);
         boolean lmur = OpticalWeaponService.lmurRack(level, rack);
         if (lmur && mode == WeaponSeekerMode.TV) {
-            // TV mode may carry one frozen pod point. It never silently inherits a tracked target.
-            Vec3 cue = obs == null || acquiring ? null : obs.position();
-            launch = new WeaponLaunchContext(taskOwner, pod.getBlockPos(), mode, null, cue, Vec3.ZERO,
-                    now, null, code, 1).withPodCue();
-            weaponState = "LOAL DL · 电视接管可发射";
+            // Only an explicitly tracked, fresh pod observation carries an anchor. Free TV remains manual.
+            launch = context(mode, acquiring ? null : obs, now).withPodCue();
+            weaponState = launch.target() == null ? "LOAL DL · 电视接管可发射" : "电视锁定可发射";
             return;
         }
         if(mode==WeaponSeekerMode.TV){
@@ -456,6 +454,8 @@ public final class EoStationRuntime {
             else {weaponState="需要 GPS 地点，双模弹也可用有效激光照射";return;}
             weaponState="GPS任务可发射";return;
         }
+        if (lmur && seeking && !acquiring && obs == null && OpticalTrack.usable(track.observation(), now))
+            obs = track.observation();
         if(!seeking||obs==null){weaponState="需要吊舱跟踪及武器截获";return;}
         Vec3 origin=pod.eoRackOrigin(rack);
         Vec3 boresight=pod.eoRackDirection(rack);
@@ -468,7 +468,8 @@ public final class EoStationRuntime {
         OpticalChannel seekerChannel=mode==WeaponSeekerMode.INFRARED?OpticalChannel.THERMAL:OpticalChannel.TV;
         OpticalObservation measured=OpticalVisibilityService.observe(level,origin,obs.target(),seekerChannel,own);metrics.measurements++;
         if(seeker.target()==null || !seeker.target().equals(obs.target()))seeker.acquire(measured,now);else seeker.update(measured,now);
-        if(seeker.valid(now)){launch=context(mode,seeker.observation(),now);weaponState=lmur?"LOBL READY · 红外可发射":"成像截获／可发射";}
+        if(seeker.valid(now) || (lmur && obs.target().equals(seeker.target()) && OpticalTrack.usable(seeker.observation(),now))){
+            launch=context(mode,seeker.observation(),now);weaponState=lmur?"LOBL READY · 红外可发射":"成像截获／可发射";}
         else if(lmur){weaponState="LOBL · 等待红外截获";}
         else {launch=context(mode,obs,now).withPodCue();weaponState="吊舱指引／可发射，弹上待捕获";}
     }

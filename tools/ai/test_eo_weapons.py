@@ -121,7 +121,7 @@ public class LaserSpotGuidance {public static final String NBT_FROM_POD="fromPod
 stub(P+'munition/runtime/MunitionRuntime', '''public class MunitionRuntime {public static Object live(net.minecraft.world.entity.Entity e){return e.managed?e:null;}}''')
 stub(P+'ActiveMissileIndex', '''public class ActiveMissileIndex {public static net.minecraft.world.entity.Entity resolve(net.minecraft.server.level.ServerLevel l,java.util.UUID id){return l.getEntity(id);}}''')
 stub(P+'BreadMissileVsSafety', '''public class BreadMissileVsSafety {public static final String NBT_LAUNCH_SHIP="launchShip";}''')
-stub(P+'MissileFlightProfile', '''public record MissileFlightProfile(boolean topAttack){public double minControlSpeed(){return 1.6;}public boolean useGravity(){return false;}}''')
+stub(P+'MissileFlightProfile', '''public record MissileFlightProfile(boolean topAttack){public double minControlSpeed(){return .5;}public boolean useGravity(){return false;}}''')
 stub(P+'MissileFlightProfiles', '''public class MissileFlightProfiles {public static final MissileFlightProfile LMUR_305=new MissileFlightProfile(false);public static MissileFlightProfile bomb(boolean laser){return new MissileFlightProfile(false);} public static MissileFlightProfile forEntity(net.minecraft.world.entity.Entity e){return new MissileFlightProfile(e.n.getBoolean("top"));}}''')
 stub(P+'flight/FlightPublisher', '''public class FlightPublisher {public static int steers,holds;public static net.minecraft.world.phys.Vec3 last; public static void hold(net.minecraft.world.entity.Entity e){holds++;} public static boolean steer(net.minecraft.world.entity.Entity e,net.minecraft.world.phys.Vec3 dir,com.yourname.radaraddon.MissileFlightProfile p,boolean t,double d,double c){steers++;last=dir;return true;}}''')
 stub(P+'flight/MunitionState', '''public class MunitionState {public double elapsedSeconds;}''')
@@ -140,6 +140,10 @@ stub(P+'fleet/SpikeTvguidedEntity', '''public class SpikeTvguidedEntity extends 
 stub(P+'fleet/FleetRadarGuidance', '''import net.minecraft.world.entity.Entity; import net.minecraft.world.phys.Vec3; public class FleetRadarGuidance { public static Vec3 direction(Entity e,Vec3 target,Vec3 targetVelocity){return target.subtract(e.position());} }''')
 stub(P+'eo/EoDiagnostics', '''public class EoDiagnostics {public static int samples;public static void addSeeker(net.minecraft.server.level.ServerLevel l,long nanos){if(nanos<0)throw new AssertionError();samples++;}}''')
 stub(P+'eo/OpticalFlightNotifications', '''public class OpticalFlightNotifications {public static int sent;public static void launched(net.minecraft.server.level.ServerLevel l,net.minecraft.world.entity.Entity e,WeaponLaunchContext c){sent++;}}''')
+stub(P+'eo/EoStations', """public class EoStations {
+ static WeaponLaunchContext verified;
+ static boolean confirmedRail(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos rack,WeaponLaunchContext c){return c==verified;}
+}""")
 stub(P+'eo/OpticalVisibilityService', '''import net.minecraft.server.level.ServerLevel;import net.minecraft.world.phys.Vec3; public class OpticalVisibilityService {
  public static OpticalChannel lastBand;public static OpticalTargetRef acquired;public static boolean clear=true; public static int calls;public static Vec3 measured=new Vec3(0,0,100),velocity=new Vec3(2,0,0);
  public static OpticalObservation acquire(ServerLevel l,Vec3 o,Vec3 d,double range,OpticalChannel c,long skip){return observe(l,o,acquired,c,skip);}
@@ -393,6 +397,9 @@ public class EoWeaponChecks {
   OpticalVisibilityService.clear=false;
   check(lmur(l,rack,ir)==null,"blocked IR prelock refused");
   check(lmur(l,rack,ir.withPodCue())==null,"IR launch cue cannot bypass prelock");
+  EoStations.verified=ir;
+  check(OpticalWeaponService.canAcquire(l,rack,ir),"server-confirmed T observation survives blocked rail");
+  EoStations.verified=null;
   OpticalVisibilityService.clear=true;
   l.time+=6;
   check(lmur(l,rack,ir)==null&&l.entities.isEmpty(),"no projectile from stale or invalid contexts");
@@ -415,19 +422,24 @@ public class EoWeaponChecks {
   l.time+=20;
   check(OpticalSeekerAdapter.observedAim(shot)!=null,"IR memory includes tick 20");
   check(OpticalSeekerAdapter.observedAim(reloadLmur(l,shot))!=null,"IR reload retains tick 20 since last observation");
-  OpticalVisibilityService.clear=true;
-  queries=OpticalVisibilityService.calls;
   l.time++;
-  check(OpticalSeekerAdapter.observedAim(reloadLmur(l,shot))==null&&OpticalVisibilityService.calls==queries,
-        "IR reload on tick 21 checks age before another clear observation");
   check(OpticalSeekerAdapter.observedAim(shot)==null&&!OpticalWeaponService.hasLmurAim(shot)
-        &&!OpticalWeaponService.state(shot).captured,"IR lock cleared on tick 21");
+        &&!OpticalWeaponService.state(shot).captured,"expired IR coasts with no aim");
+  check(OpticalSeekerAdapter.observedAim(reloadLmur(l,shot))==null,"still blocked after reload");
+  OpticalVisibilityService.clear=true;
   l.time++;
+  shot.vel=new Vec3(0,0,-2);
+  check(OpticalSeekerAdapter.observedAim(shot)==null,"cannot reacquire outside cone");
+  l.time+=2;
+  shot.vel=new Vec3(0,0,2);
+  check(point.equals(OpticalSeekerAdapter.observedAim(shot))&&OpticalWeaponService.hasLmurAim(shot),"clear ray reacquires");
+  check(point.equals(OpticalSeekerAdapter.observedAim(reloadLmur(l,shot))),"reload accepts renewed IR");
   int steers=FlightPublisher.steers,holds=FlightPublisher.holds;
-  OpticalWeaponService.guide(shot);
-  check(OpticalVisibilityService.calls==queries&&FlightPublisher.holds==holds+1&&FlightPublisher.steers==steers,
-        "clear ray after timeout cannot revive IR steering");
-  check(OpticalSeekerAdapter.observedAim(reloadLmur(l,shot))==null,"saved loss cannot resume IR observations");
+  var tracked=lmur(l,rack,context(l,WeaponSeekerMode.TV,op,null).withPodCue());
+  check(tracked!=null&&point.equals(OpticalSeekerAdapter.observedAim(tracked)),"T view TV anchor");
+  check(OpticalWeaponService.steerTelevision(tracked,op,new Vec3(1,0,1)),"manual takeover");
+  l.time+=6;
+  check(OpticalSeekerAdapter.observedAim(reloadLmur(l,tracked))==null,"manual takeover survives reload");
 
   var cue=new WeaponLaunchContext(op,rack,WeaponSeekerMode.TV,null,point,Vec3.ZERO,l.time,null,1688,1).withPodCue();
   var tv=lmur(l,rack,cue);
@@ -463,13 +475,13 @@ public class EoWeaponChecks {
   check(FlightPublisher.holds==holds+1&&!OpticalWeaponService.hasLmurAim(manual)&&OpticalSeekerAdapter.observedAim(manual)==null,
         "TV silence does not restore the old cue");
   check(OpticalWeaponService.steerTelevision(manual,op,dir),"operator may resume explicit TV control");
-  manual.vel=new Vec3(0,0,1);
+  manual.vel=new Vec3(0,0,.1);
   manual.n.putBoolean("motor",true);
   check(!manual.stalled(),"powered low-speed release is not stalled");
   manual.n.putBoolean("motor",false);
-  manual.vel=new Vec3(0,0,1.6);
+  manual.vel=new Vec3(0,0,.5);
   check(!manual.stalled(),"control threshold is inclusive");
-  manual.vel=new Vec3(0,0,1.59);
+  manual.vel=new Vec3(0,0,.49);
   l.time++;
   steers=FlightPublisher.steers;holds=FlightPublisher.holds;
   OpticalWeaponService.guide(manual);
@@ -669,7 +681,7 @@ def main():
         for name, text in S.items():
             path=out/name;path.parent.mkdir(parents=True,exist_ok=True);path.write_text(text,encoding='utf-8')
         harness=out/(P+'eo/EoWeaponChecks.java');harness.write_text(HARNESS,encoding='utf-8')
-        files=[JAVA/(P+'eo/'+n+'.java') for n in production]+[JAVA/(P+'bread/entity/Lmur305TvguidedtansheEntity.java'),JAVA/(P+'flight/FlightGuidance.java'),JAVA/(P+'ai/tac/HeliAgmGuidance.java'),JAVA/(P+'ai/tac/HeliRules.java'),JAVA/(P+'ai/tac/TacV.java')]
+        files=[JAVA/(P+'eo/'+n+'.java') for n in production]+[JAVA/(P+'guidance/optical/SeekerOpticalProfile.java'),JAVA/(P+'bread/entity/Lmur305TvguidedtansheEntity.java'),JAVA/(P+'flight/FlightGuidance.java'),JAVA/(P+'ai/tac/HeliAgmGuidance.java'),JAVA/(P+'ai/tac/HeliRules.java'),JAVA/(P+'ai/tac/TacV.java')]
         subprocess.run([javac,'-encoding','UTF-8','-d',str(out/'classes'),*map(str,files),*map(str,out.rglob('*.java'))],check=True)
         subprocess.run([java,'-cp',str(out/'classes'),'com.yourname.radaraddon.eo.EoWeaponChecks'],check=True)
     # Wiring assertions supplement, and do not replace, executable behavior above.

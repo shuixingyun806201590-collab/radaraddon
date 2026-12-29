@@ -109,6 +109,7 @@ def main() -> int:
         set_uniform(flir, "ProjMat", tuple(ortho(N, N)))
         set_uniform(flir, "OutSize", (float(N), float(N)))
         set_uniform(flir, "InSize", (float(N), float(N)))
+        set_uniform(flir, "Tint", (1.0, 1.0, 1.0))  # program/flir.json default
         set_uniform(flir, "Polarity", 0.0)
         set_uniform(flir, "Time", 0.0)
         fs = ctx.buffer(struct.pack("8f", 0, 0, N, 0, N, N, 0, N))

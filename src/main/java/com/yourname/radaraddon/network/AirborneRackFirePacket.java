@@ -130,7 +130,7 @@ public class AirborneRackFirePacket {
             if (LaserPodRackScan.isLmurKind(hit.kind())) {
                 if (pkt.rail != 0) return;
                 var source = radar != null ? radar : fcr != null ? fcr.pairedRadar(sl) : null;
-                if (com.yourname.radaraddon.eo.LmurLaunches.airborne(player, pkt.rackPos, pkt.radarPos, source)) {
+                if (com.yourname.radaraddon.eo.LmurLaunches.airborne(player, pkt.rackPos, pkt.radarPos, source, fcr)) {
                     if (source != null) source.forceSync();
                     if (fcr != null) fcr.forceSync();
                 }

@@ -136,7 +136,7 @@ public final class OpticalWeaponService {
         WeaponLaunchContext c = scope.context;
         if (c.operator() == null || !validContext(level, c)) return false;
         return c.mode() == WeaponSeekerMode.INFRARED && c.target() != null && !c.podCue()
-                || c.mode() == WeaponSeekerMode.TV && c.target() == null;
+                || c.mode() == WeaponSeekerMode.TV && (c.target() == null || c.podCue());
     }
 
     /** Fixed imaging-IR ammunition cannot fall back to stored coordinates, TV or radar. */
@@ -255,6 +255,14 @@ public final class OpticalWeaponService {
         if(origin==null || axis==null) return false;
         long skip = EoWingmanStations.rackState(level,rack)!=null?0L
                 :com.yourname.radaraddon.vs2.VsPhysics.shipId(com.yourname.radaraddon.vs2.VsPhysics.shipAt(level, rack));
+        // A confirmed rail observation already paid for a sight test. Recheck boresight, not a second ray
+        // from the same aircraft on the release tick. Unconfirmed requests still need a fresh clear ray.
+        if (c.mode() == WeaponSeekerMode.INFRARED && validContext(level, c) && lmurRack(level, rack)
+                && EoStations.confirmedRail(level, rack, c)) {
+            Vec3 line = c.aim().subtract(origin);
+            return line.lengthSqr() > 1.0e-8 && axis.normalize().dot(line.normalize())
+                    >= Math.cos(Math.toRadians(OpticalTuning.RACK_FIELD_DEGREES));
+        }
         var observation = OpticalVisibilityService.observe(level, origin, c.target(), c.mode().channel(), skip);
         if (observation == null || observation.position() == null || !observation.visibility().clear() || observation.quality() <= 0) return false;
         Vec3 line = observation.position().subtract(origin);
@@ -350,6 +358,7 @@ public final class OpticalWeaponService {
     /** Preserve only the last measured sample. Reloading never resets its age or refreshes a cue. */
     static void rememberLmurSample(Entity e, OpticalFlightState s) {
         CompoundTag data = e.getPersistentData();
+        data.remove("lmur_lock_released");
         CompoundTag m = data.getCompound("lmur_sample");
         if (!data.contains("lmur_sample")) data.put("lmur_sample", m);
         m.putLong("tick", s.observedTick);
@@ -359,7 +368,11 @@ public final class OpticalWeaponService {
 
     private static void restoreLmurMemory(Entity e, OpticalFlightState s) {
         CompoundTag data = e.getPersistentData();
-        if (data.contains("lmur_sample") && s.context.mode() == WeaponSeekerMode.INFRARED) {
+        if (data.getBoolean("lmur_lock_released") && s.context.mode() == WeaponSeekerMode.TV) {
+            releaseLmurLock(e, s);
+            return;
+        }
+        if (data.contains("lmur_sample") && s.anchor != null) {
             CompoundTag m = data.getCompound("lmur_sample");
             s.point = new Vec3(m.getDouble("x"), m.getDouble("y"), m.getDouble("z"));
             s.velocity = new Vec3(m.getDouble("vx"), m.getDouble("vy"), m.getDouble("vz"));
@@ -370,7 +383,10 @@ public final class OpticalWeaponService {
                 || !OpticalTargetRef.finite(s.velocity) || s.observedTick < s.context.observedTick()
                 || OpticalTuning.extrapolationTicks(e.level().getGameTime() - s.observedTick,
                     OpticalTuning.memoryTicks(s.context.podCue(), s.captured)) < 0) {
-            releaseLmurLock(e, s);
+            s.point = null;
+            s.velocity = Vec3.ZERO;
+            s.captured = false;
+            s.lost = true;
         }
     }
 
@@ -400,7 +416,7 @@ public final class OpticalWeaponService {
         if (e instanceof com.yourname.radaraddon.bread.entity.Lmur305TvguidedtansheEntity lmur) {
             if (lmur.stalled()) return false;
             // Give up the frozen launch cue permanently on the first accepted TV input.
-            if (!state.lost) releaseLmurLock(e, state);
+            if (!state.lost || state.anchor != null) releaseLmurLock(e, state);
         }
         state.manualDirection = direction.normalize(); state.manualExpires = level.getGameTime() + 5;
         return true;

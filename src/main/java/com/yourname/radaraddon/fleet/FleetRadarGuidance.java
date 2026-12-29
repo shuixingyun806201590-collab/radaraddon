@@ -55,11 +55,14 @@ public final class FleetRadarGuidance {
  public static Vec3 direction(Entity e,Vec3 target,Vec3 targetVelocity){
   Vec3 pos=MunitionKinematics.worldPos(e),velocity=MunitionKinematics.worldDelta(e);
   Vec3 aim=MissileGuidanceSystem.computeInterceptPoint(pos,Math.max(15,velocity.length()*20),target,targetVelocity);
-  if (FleetRound.of(e).antiRadiation() && AntiRadiationHelper.isArm(e))
+  FleetRound round=FleetRound.of(e);
+  if (round!=null && round.antiRadiation() && AntiRadiationHelper.isArm(e))
    aim=com.yourname.radaraddon.guidance.ArmLoft.aim(e,pos,aim,target,velocity.length());
   else aim=SpikeAttack.aim(e,pos,aim);
-  Vec3 course=FleetRound.of(e).airDefense()?aim.subtract(pos):FleetTerrainAvoidance.course(e,pos,aim,target,velocity.length());
-  double g=MissileDynamics.availableG(e,FleetRound.of(e).profile(),velocity.length(),pos.distanceTo(target)<120,SeekerGLimit.isAi(e));
+  Vec3 course=round!=null && round.airDefense()?aim.subtract(pos):FleetTerrainAvoidance.course(e,pos,aim,target,velocity.length());
+  if(round==null && !(e instanceof com.yourname.radaraddon.bread.entity.Lmur305TvguidedtansheEntity))return null;
+  var profile=round==null?MissileFlightProfiles.LMUR_305:round.profile();
+  double g=MissileDynamics.availableG(e,profile,velocity.length(),pos.distanceTo(target)<120,SeekerGLimit.isAi(e));
   double[] command=FleetAimCommand.direction(course.x,course.y,course.z,g);
   return command==null?null:new Vec3(command[0],command[1],command[2]);
  }

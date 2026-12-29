@@ -212,11 +212,11 @@ public class KeyBindings {
             "key.categories.radaraddon"
     );
 
-    /** 机载雷达 / 机载火控 HUD：下一组挂架（默认 N，控制里可改；滚轮仍可用） */
+    /** 机载雷达 / 机载火控 HUD：下一组挂架（默认 .，控制里可改；滚轮仍可用） */
     public static final KeyMapping HUD_STORE_NEXT = new KeyMapping(
             "key.radaraddon.hud_next_pylon",
             InputConstants.Type.KEYSYM,
-            GLFW.GLFW_KEY_N,
+            GLFW.GLFW_KEY_PERIOD,
             "key.categories.radaraddon"
     );
 
