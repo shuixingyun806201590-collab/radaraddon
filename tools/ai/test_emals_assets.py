@@ -106,8 +106,10 @@ def main():
     check("boundRel" in con and "startIfLoaded(worldPosition.offset(boundRel))" in con and "level.isLoaded(p)" in con
           and "MAX_BIND_DISTANCE" in con, "控制台：绝对坐标 + 相对偏移双重绑定、只读已加载格子、距离上限")
     net = src("network/CatapultNetwork.java")
-    check('new ResourceLocation("radaraddon", "catapult")' in net and 'PROTOCOL = "2"' in net and "PLAY_TO_SERVER" in net
-          and "CatapultNetwork.register();" in mod, "独立弹射器通道 radaraddon:catapult 协议 2（AG-1 加 HUD 尾钩动作；不占主通道）")
+    check('new ResourceLocation("radaraddon", "catapult")' in net and 'PROTOCOL = "3"' in net
+          and "registerMessage(0, CatapultActionPacket.class" in net and "registerMessage(1, TaxiInputPacket.class" in net
+          and net.count("NetworkDirection.PLAY_TO_SERVER") == 2
+          and "CatapultNetwork.register();" in mod, "独立弹射器通道 radaraddon:catapult 协议 3 保留弹射器包并新增滑行包")
     ap = src("network/CatapultActionPacket.java")
     check("requireNearBlock(sender, pkt.pos, CONSOLE_RANGE)" in ap and "radarActionNear(sender, pkt.pos, be)" in ap,
           "操作包：控制台须在 8 m 内；HUD 走机载雷达同一套查找 / 就近判定")
@@ -160,7 +162,8 @@ def main():
 
     pkt = src("network/SetAirborneModePacket.java")
     check('case "CAT" -> 12;' in pkt and 'case 12 -> "CAT";' in pkt and "CatapultHud.fire(sender, radar)" in pkt, "HUD 弹射键：码 12 双向 + 服务端处理")
-    check('PROTOCOL_VERSION = "377"' in src("network/RadarAddonNetwork.java"), "主通道协议 377（STRIKE-1；ART-INT-1 种类 79；AIR-GND-1 码 13 WPN；码 12 仍在）")
+    main_net = src("network/RadarAddonNetwork.java")
+    check('PROTOCOL_VERSION = "388"' in main_net and "TaxiInputPacket" not in main_net, "主通道维持 388，滑行不占主通道")
     check("HUD_CATAPULT" in src("client/KeyBindings.java") and "event.register(HUD_CATAPULT);" in src("client/KeyBindings.java"),
           "按键 HUD_CATAPULT 注册")
 

@@ -10,7 +10,7 @@
 - 注册：三个新 ID（arrest_sheave / tailhook / landing_lens）方块 + 物品 + 方块实体，渲染器与 partial 登记；
 - VS 补丁：尾钩在飞机车轮 inducer 的物理线程里跑（没有车轮也跑），反力两点给甲板船，钩着算接触（QoS）；
 - R1：尾钩方块只剩铰座（无碰撞、不遮挡、选择框只罩铰座），钩臂根部 / 臂段 / 钩头是 partial；自动脱钩按检测、脱钩后自动收钩；
-- 弹射器通道协议 2（HUD_HOOK = 4）、HUD 尾钩键 / 钮；Java 里用到的 radaraddon.arrest.* 语言键 en_us / zh_cn 都有；
+- 弹射器通道协议 3（保留 HUD_HOOK = 4）、HUD 尾钩键 / 钮；Java 里用到的 radaraddon.arrest.* 语言键 en_us / zh_cn 都有；
 - 新类都是单一顶层类型、无匿名类、无 switch。
 用法：python tools/ai/test_arrest_assets.py [--verbose]
 """
@@ -206,7 +206,8 @@ def main():
         check("HorizontalDirectionalBlock.FACING" in src(f"vehicle/arrest/{f}.java"), f"{f}：FACING 水平朝向（与方块状态一致）")
 
     net = src("network/CatapultNetwork.java")
-    check('PROTOCOL = "2"' in net, "弹射器通道协议 2（HUD 尾钩动作）")
+    check('PROTOCOL = "3"' in net and "registerMessage(0, CatapultActionPacket.class" in net,
+          "弹射器通道协议 3 保留 0 号 HUD 尾钩动作包")
     hud = src("vehicle/catapult/CatapultHud.java")
     check("HUD_HOOK = 4" in hud and "toggleHudHookDown()" in hud, "HUD 动作 4 = 放下 / 收起本机尾钩")
     kb = src("client/KeyBindings.java")

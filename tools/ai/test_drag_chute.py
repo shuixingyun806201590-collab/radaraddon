@@ -462,8 +462,8 @@ check("DragChuteNetwork.sendToServer(new com.yourname.radaraddon.parachute.DragC
 check('new ResourceLocation("radaraddon", "drag_chute")' in NET and 'PROTOCOL = "1";' in NET and "NetworkDirection.PLAY_TO_SERVER" in NET
       and "DragChuteNetwork.register();" in MOD, "K3 its own channel radaraddon:drag_chute, protocol 1, C2S, registered at setup")
 cat_net = (J / "network/CatapultNetwork.java").read_text(encoding="utf-8")
-check('PROTOCOL = "2";' in cat_net and "HUD_CHUTE" not in (J / "vehicle/catapult/CatapultHud.java").read_text(encoding="utf-8")
-      and "drag" not in (J / "network/RadarAddonNetwork.java").read_text(encoding="utf-8").lower(), "K3 the main and the catapult channels untouched")
+check('PROTOCOL = "3";' in cat_net and "DragChute" not in cat_net and "HUD_CHUTE" not in (J / "vehicle/catapult/CatapultHud.java").read_text(encoding="utf-8")
+      and "drag" not in (J / "network/RadarAddonNetwork.java").read_text(encoding="utf-8").lower(), "K3 the drag chute stays off the main and catapult channels")
 check("ExistingBlockEntities.radarAction(sender, pkt.pos)" in PKT and "AirborneRadarBlockEntity.heldFor(sender.getUUID())" in PKT
       and "ExistingBlockEntities.radarActionNear(sender, pkt.pos, be)" in PKT and "DragChuteHud.pull(sender, be);" in PKT,
       "K4 the server finds the radar and checks the player is at it, as the catapult HUD actions do")
