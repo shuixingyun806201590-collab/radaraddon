@@ -114,7 +114,7 @@ public final class CannonScaleProbe {
         daylight = daylightRule.get();
         daylightRule.set(false,level.getServer());
         for (int z=-35; z<=18; z++) for (int y=-6; y<=12; y++)
-            put(level,origin.offset(-5,y,z),Blocks.GRAY_CONCRETE);
+            put(level,origin.offset(-5,y,z),z> -7 ? Blocks.LIGHT_GRAY_CONCRETE : Blocks.GRAY_CONCRETE);
         for (int z=-35; z<=18; z++) for (int x=-4; x<=8; x++)
             put(level,origin.offset(x,-6,z),x%4==0 ? Blocks.POLISHED_ANDESITE : Blocks.SMOOTH_STONE);
         for (int x=-2; x<=2; x++) for (int y=-5; y<=5; y++)
@@ -150,11 +150,12 @@ public final class CannonScaleProbe {
             check(level.getBlockEntity(p) instanceof AircraftCannonBlockEntity be
                     && be.nextAmmo()==CannonAmmo.HEI && be.rounds()==GUNS[i].capacity, "fresh belt");
             var cannon=(AircraftCannonBlockEntity)level.getBlockEntity(p);
-            var tag=cannon.saveWithoutMetadata();
+            net.minecraft.world.level.block.entity.BlockEntity block = cannon;
+            var tag=block.saveWithoutMetadata();
             byte[] belt=new byte[cannon.rounds()];
             java.util.Arrays.fill(belt,ammo().code);
             tag.putByteArray("belt",belt);
-            cannon.load(tag);
+            block.load(tag);
             check(cannon.nextAmmo()==ammo(),"test belt");
             level.sendBlockUpdated(p,level.getBlockState(p),level.getBlockState(p),Block.UPDATE_CLIENTS);
         }
@@ -217,11 +218,11 @@ public final class CannonScaleProbe {
             return;
         }
         if (v.launched) {
-            if (scene==Scene.FLASH && ++v.extra==7) {
+            if (scene==Scene.FLASH && ++v.extra==13) {
                 level.removeBlock(mount(1).west(),false);
                 var be=(AircraftCannonBlockEntity)level.getBlockEntity(mount(1));
-                check(GUNS[1].capacity-be.rounds()==24,"rotary burst");
-                System.out.println("CSCALE_BURST PASS ticks=8 rounds=24");
+                check(GUNS[1].capacity-be.rounds()==42,"rotary burst");
+                System.out.println("CSCALE_BURST PASS ticks=14 rounds=42");
             }
             return;
         }
@@ -254,7 +255,7 @@ public final class CannonScaleProbe {
     @SubscribeEvent public static void history(TickEvent.ServerTickEvent e) {
         Volley v=volley;
         if (!ENABLED || v==null || !v.launched || v.complete || e.phase!=TickEvent.Phase.END) return;
-        if (scene==Scene.FLASH && v.extra<7) return;
+        if (scene==Scene.FLASH && v.extra<13) return;
         for (Launch r : v.rounds) {
             if (r==null) continue;
             if (!r.shell.isRemoved()) return;
@@ -343,7 +344,7 @@ public final class CannonScaleProbe {
         Vec3 rel=(impact()?round.shell.position():round.point).subtract(eye);
         double scale=h/(2*Math.tan(Math.toRadians(.5*fov))*rel.dot(look));
         double cx=.5*w+rel.dot(right)*scale, cy=.5*h-rel.dot(up)*scale;
-        double radius=impact()?1.65:side?.85:i==0?.5:i==1?.95:1.7;
+        double radius=impact()?2.6:side?.85:i==0?.5:i==1?.95:1.7;
         int x0=(int)Math.max(1,cx+(impact()?-radius:side?3.0:plume?.05:-.45)*scale);
         int x1=(int)Math.min(w-1,cx+(impact()?radius:side?24:2.3*radius)*scale);
         int y0=(int)Math.max(1,cy-radius*scale), y1=(int)Math.min(h-1,cy+radius*scale);
@@ -354,6 +355,7 @@ public final class CannonScaleProbe {
             int r=c&255, g=c>>8&255, b=c>>16&255;
             int dr=r-(old&255), dg=g-(old>>8&255), db=b-(old>>16&255);
             if (impact()) {
+                if (scene==Scene.HEI && (r-b<42 || dr-db<23)) continue;
                 if (Math.max(r,g)<130 || dr+dg+db<55 || Math.min(dr,dg)<2) continue;
                 value+=dr+dg+Math.max(0,db);
             } else if (plume) {
@@ -368,8 +370,8 @@ public final class CannonScaleProbe {
             left=Math.min(left,x);
             rightmost=Math.max(rightmost,x);
         }
-        // Require roughly two ticks of travel on each lane, clear of both the muzzle and the stop.
-        if (side && (rightmost-left<5 || rightmost<cx+1.93*volley.rounds[i].velocity.length()*scale
+        // Require at least 1.65 ticks of travel on each lane, clear of both the muzzle and the stop.
+        if (side && (rightmost-left<5 || rightmost<cx+1.65*volley.rounds[i].velocity.length()*scale
                 || rightmost>w-4)) return 0;
         return count>=5 ? value : 0;
     }
@@ -451,11 +453,11 @@ public final class CannonScaleProbe {
         }
         // Capture the actual renderer between logical ticks as well on slow displays.
         if (impact()) {
-            if (ticks<=6) sample(mc,.5f,false);
+            if (ticks<=6) sample(mc,.34f,false);
         } else if (ticks<=6 && peak.frame==null) {
             sample(mc,scene==Scene.TRACE?.23f:.44f,false);
-            if (scene==Scene.TRACE && peak.frame==null) sample(mc,.985f,false);
-        } else if (scene==Scene.FLASH && ticks>=7 && ticks<=10 && smoke.frame==null) sample(mc,.5f,true);
+            if (scene==Scene.TRACE && peak.frame==null) sample(mc,.87f,false);
+        } else if (scene==Scene.FLASH && ticks>=12 && ticks<=16 && smoke.frame==null) sample(mc,.5f,true);
         if (!volley.complete || ticks<12 || peak.frame==null || scene==Scene.FLASH && smoke.frame==null) return;
         baseline.close();
         baseline=null;

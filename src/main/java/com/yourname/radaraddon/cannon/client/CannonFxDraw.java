@@ -129,9 +129,16 @@ final class CannonFxDraw {
             switch (p.kind) {
                 case FLAME -> flame();
                 case SMOKE, SOOT, WISP -> cloud();
-                case FLASH -> flash();
+                case FLASH -> { } // Render hot cores through their own soot below.
                 case SHOCK -> shock();
                 case SPARK -> spark();
+            }
+        }
+        // The warm centre shines through the fresh plume, with terrain depth still enabled.
+        for (int i = 0; i < size; ++i) {
+            if (order[i].kind == FLASH) {
+                prepare(order[i], partial);
+                flash();
             }
         }
         MESH.drawIfBuilding();
@@ -234,11 +241,11 @@ final class CannonFxDraw {
     }
 
     private void flash() {
-        double width = p.size*(.72+.28*Math.sqrt(t)), a = (1-t*t)*p.alpha;
+        double width = p.size*(1.03+.46*Math.sqrt(t)), a = (1-t*t)*p.alpha;
         card(dust, 0, 0, 0, width, width*.89, p.angle, mix(0xf3843b, 0x7d351e, t), a);
-        card(glow, width*.19*p.vx, width*.19*p.vy, width*.19*p.vz, width*.95, width*.63,
+        card(glow, width*.19*p.vx, width*.19*p.vy, width*.19*p.vz, width*1.07, width*.82,
                 p.angle+.37, mix(0xffce79, 0xac4021, t), a);
-        card(glow, 0, 0, 0, width*.63, width*.45, p.angle,
+        card(glow, 0, 0, 0, width*.69, width*.5, p.angle,
                 mix(0xfffce6, 0xff9342, t), a*(1-t*t));
     }
 
@@ -254,7 +261,7 @@ final class CannonFxDraw {
                     -.52, .78, p.size*(.43+f), 0x898582, alpha);
             return;
         }
-        double radius = p.size * (black ? 1 - .58*Math.pow(1-t, 7) : .24 + .76*f);
+        double radius = p.size * (black ? 1 - .58*Math.pow(1-t, 7) : .47 + 1.12*f);
         double roll = p.angle+p.roll*age;
         if (!black) {
             int gas = mix(0x1e2024, 0x3c4048, Math.min(1, t*.93+.04*p.tint));
@@ -265,6 +272,10 @@ final class CannonFxDraw {
                         .38, .72, radius*.69, gas, alpha*.81);
             }
             card(dust, 0, 0, 0, radius, radius*.84, roll, gas, alpha);
+            // Curl a second edge off the dark core as the exhaust turns over.
+            double curl = radius*.39;
+            card(dust, curl*Math.cos(roll), radius*.26, curl*Math.sin(roll),
+                    radius*.81,radius*.74,-roll*.74,mix(gas,0x3c4048,.56),alpha*.65);
             return;
         }
         int color = mix(0x211e1a, 0x585653, t);
@@ -275,7 +286,7 @@ final class CannonFxDraw {
 
     private void spark() {
         double width = Math.max(p.size*(1-.61*t), Math.sqrt(p.distance)*.00038);
-        streak(streak, p.vx, p.vy, p.vz, -.23, .27, width, mix(0xffedb8, 0x9d4423, t),
+        streak(streak, p.vx, p.vy, p.vz, -.27, .38, width*1.36, mix(0xfff5d1, 0xbf5723, t),
                 p.alpha*(1-t*t));
     }
 
