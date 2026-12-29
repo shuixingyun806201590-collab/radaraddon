@@ -71,7 +71,7 @@ public final class CannonAmmoTest {
             }
             eq(CannonCycle.coastDegrees(p,duration),CannonCycle.coastDegrees(p,duration+1));
         }
-        if(!p.rapid()) return;
+        if(!p.thermal()) return;
         c.restore(0,0);
         int shots=0;
         for(int t=0;t<p.spinUp+p.threshold/p.volley;t++) {
@@ -86,6 +86,38 @@ public final class CannonAmmoTest {
         ok(restored.heat()==0 && restored.cooling()==0);
         for(int t=0;t<p.spinUp;t++) ok(restored.advance(true,1000)==0);
         ok(restored.advance(true,1)==1);
+    }
+
+    static void forty() {
+        var p = SINGLE_40;
+        ok(p.capacity == 80 && p.halfLength == 23 && p.range == 36 && p.rpm() == 180);
+        eq(p.speed(HEI),7.2); eq(p.spread(0),.35); eq(p.spread(20),.85);
+        double[] damage={1,1.25,1.55,1.35}, penetration={.8,1.8,2.6,2};
+        for(CannonAmmo a : CannonAmmo.values()) {
+            int i=a.code-1;
+            eq(p.penetration(a),penetration[i]);
+            eq(p.direct(a,false),46*damage[i]);
+            eq(p.direct(a,true),46*damage[i]*penetration[i]);
+            ok(p.direct(a,false)>SINGLE_30.direct(a,false));
+            System.out.printf(java.util.Locale.ROOT, "40mm %s PASS direct=%.2f penetration=%.2f armored=%.2f%n",
+                    a.label,p.direct(a,false),p.penetration(a),p.direct(a,true));
+        }
+        eq(p.splash(HEI,0),p.splash(HEI,2.2));
+        eq(p.splash(APHE,0),p.splash(APHE,1.2));
+        ok(p.splash(HEI,3.2)>0 && p.splash(HEI,3.21)==0);
+        ok(p.splash(APHE,1.8)>0 && p.splash(APHE,1.81)==0);
+        CannonCycle c=new CannonCycle(p);
+        int fired=0;
+        for(int i=0;i<1200;i++) {
+            int k=c.advance(true,80);
+            ok(k==((i%20==0 || i%20==7 || i%20==14) ? 1 : 0));
+            c.fired(k);
+            fired+=k;
+        }
+        ok(fired==180);
+        ok(ROTARY_20.capacity==500 && ROTARY_20.rpm()==2400);
+        eq(ROTARY_20.speed(API),8.8); eq(ROTARY_20.spread(0),.85); eq(ROTARY_20.spread(20),1.65);
+        System.out.println("40mm cadence PASS 180 rounds / 1200 ticks; 7/7/6. Rotary 20mm PASS 500 rounds, 2400 RPM");
     }
 
     static void convergence() {
@@ -132,7 +164,8 @@ public final class CannonAmmoTest {
         ok(AircraftCannonRules.armoredCore("taov_core","ai_manager"));
         ok(AircraftCannonRules.armoredCore("vscontrolcraft","ai_schematic"));
         ok(!AircraftCannonRules.armoredCore("example","ai_manager"));
+        forty();
         convergence();
-        System.out.println("CannonAmmoTest PASS  "+checks+" checks, five profiles, four shared payloads");
+        System.out.println("CannonAmmoTest PASS  "+checks+" checks, six profiles, four shared payloads");
     }
 }

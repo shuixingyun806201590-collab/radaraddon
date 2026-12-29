@@ -12,7 +12,8 @@ public final class CannonFiringLoop extends AbstractTickableSoundInstance implem
     private final AircraftCannonBlockEntity gun;
 
     private CannonFiringLoop(AircraftCannonBlockEntity gun) {
-        super((gun.profile == AircraftCannonProfile.HEAVY ? AircraftCannonRegistry.HEAVY_LOOP :
+        super((gun.profile == AircraftCannonProfile.ROTARY_20 ? AircraftCannonRegistry.ROTARY_LOOP :
+                gun.profile == AircraftCannonProfile.HEAVY ? AircraftCannonRegistry.HEAVY_LOOP :
                 AircraftCannonRegistry.TWIN_LOOP).get(), SoundSource.BLOCKS, RandomSource.create());
         this.gun = gun;
         looping = true;

@@ -10,6 +10,7 @@ ROTARY = "aircraft_cannon_rotary_20mm"
 SINGLE = "aircraft_cannon_30mm"
 HEAVY = "heavy_rotary_cannon_30mm"
 TWIN = "twin_autocannon_30mm"
+FORTY = "aircraft_cannon_40mm"
 # Black oxide, blued steel, satin flats, very small wear marks, exposed belt.
 COLORS = ("#181A1E", "#2A2E33", "#353A40", "#444A52", "#555C66", "#6E7681",
           "#8C6D3F", "#B08D57", "#9E4735")
@@ -170,7 +171,8 @@ class Mesh:
         file.with_suffix(".obj").write_text("\n".join(out+faces)+"\n",encoding="ascii")
         file.with_suffix(".mtl").write_text(
             f"newmtl steel\nKd 1 1 1\nd 1\nmap_Kd radaraddon:block/{texture}\n",encoding="ascii")
-        tex.save(ROOT/"textures/block"/(texture+".png"))
+        if key == texture:
+            tex.save(ROOT/"textures/block"/(texture+".png"))
         print(key, len(verts), "vertices,", len(faces), "faces")
 
 
@@ -625,13 +627,64 @@ def twin_30():
     return m
 
 
-def export_30(key,housing,hand_scale,half_length,centre,drum=None):
+def aircraft_40():
+    fixed,slide=Mesh(),Mesh()
+    # The compensator and the underbarrel piston move as a single unit.
+    brake(slide,radius=1.53,bore=.94,start=-15,end=-8.14,port_count=5,neck=1.20)
+    slide.turn([(-8.14,1.2,None),(-7.77,1.2,1),(-7.57,1.35,3),(-6.96,1.35,2),
+                (-6.73,1.2,1),(24.68,1.54,"tube"),(24.97,1.6,3),
+                (29.14,1.6,"spring"),(30.06,1.54,1),(30.23,1.6,3),(31,1.6,2)])
+    for z in (-.14,13.71):
+        slide.turn([(z,1.25,None),(z+.13,1.59,3),(z+1.02,1.59,2),(z+1.17,1.27,1)])
+    slide.disc(ring(13,.65,N,8,5.2),0,False)
+    slide.turn([(13,.65,None),(13,.91,4),(13.36,1.2,3),(14.63,1.2,2),(14.90,.84,1),
+                (17.36,.84,4),(17.57,1.16,2),(18.16,1.16,3),(18.31,1.06,1),
+                (28.86,1.06,"buffer"),(29.05,1.20,3),(31,1.20,2)],y=5.2)
+    for z in (13.89,23.72,29.67):
+        slide.box((7.43,5.88,z),(8.57,6.86,z+.76),2,east=3,west=3)
+
+    # The front socket, octagonal breech, long slide rails and rear buffer stay fixed.
+    flats=["slot",3,"lid",3,"slot",2,1,2]
+    body(fixed,[(31,2.93,3.68,1.09,None),(31.57,3.5,4,1.34,3),
+                (32.85,3.5,4,1.34,2),(33.17,3.08,3.58,1.1,1),
+                (42.92,3.08,3.58,1.1,flats),(43.17,3.42,3.87,1.26,3),
+                (44.16,3.42,3.87,1.26,2),(44.38,3.20,3.70,1.28,1),
+                (55.31,3.2,3.70,1.28,flats),(55.62,3.5,4,1.3,3),
+                (56.78,3.5,4,1.3,2),(57,3.16,3.54,1.17,1),
+                (58.57,3.16,3.54,1.17,2),(59,2.59,2.89,.98,3)])
+    for s in (-1,1):
+        x=8+s*3.12
+        for y in (5.81,9.65):
+            fixed.box((x-.31,y,32.63),(x+.31,y+.54,55.80),2,up=4)
+        fixed.box((x-.24,7.57,33.61),(x+.24,8.04,42.33),3)
+    fixed.box((4.51,7.24,40.92),(5.26,8.54,42.35),2,up=4)
+    fixed.box((6.73,11.35,33.68),(9.28,11.91,42.66),2,up="lid")
+    fixed.box((6.38,4.14,46.81),(9.62,4.61,53.46),1,down=0)
+    for x in (5.93,9.48):
+        fixed.box((x,4.06,46.61),(x+.59,5.26,53.71),2)
+    fixed.turn([(58.89,2.26,None),(59.25,2.40,3),(59.66,2.4,2),(59.81,1.95,1),
+                (62.14,1.95,"spring"),(62.33,2.11,3),(62.68,2.11,2),
+                (63,1.72,4),(63,1.21,2),(62.92,1.08,1)],cap=2)
+    # Shoulder-mounted chamfered magazine and a short, open guide to the feed port.
+    fixed.box((7.64,11.49,45.41),(11.27,12.77,55.37),1)
+    fixed.box((10.39,8.92,45.07),(12.42,11.97,54.79),2,east="lid")
+    upper=Mesh()
+    rotary_bay(upper,44.64,56.17,3,10.23)
+    for face,mat in upper.faces:
+        fixed.face([(x,y+5,z) for x,y,z in face],mat)
+    rotary_link(fixed,[(10.50,8.76,35.65),(12.54,9.34,38.14),
+                       (13.46,11.65,40.69),(13.24,13.07,43.61),
+                       (11.64,13.04,46.88)],2.08,2.64)
+    return fixed,slide
+
+
+def export_30(key,housing,hand_scale,half_length,centre,drum=None,suffix="_drum"):
     obj=key
     base={"loader":"forge:obj","automatic_culling":False,"flip_v":False,
           "shade_quads":True,"ambientocclusion":False,"textures":{"particle":"radaraddon:block/"+SINGLE}}
     parts={key:housing}
     if drum:
-        parts[key+"_drum"]=drum
+        parts[key+suffix]=drum
         whole=Mesh()
         whole.faces=drum.faces+housing.faces
         obj=key+"_whole"
@@ -718,6 +771,8 @@ if __name__ == "__main__":
     export_30(TWIN,twin_30(),.29,37,25)
     housing,drum=seven_30()
     export_30(HEAVY,housing,.24,48,34,drum)
+    housing,barrel=aircraft_40()
+    export_30(FORTY,housing,.28,39,24,barrel,"_barrel")
     for name,colour in (("ammo_hei",COLORS[8]),("ammo_api",COLORS[7]),
                         ("ammo_apds",COLORS[5]),("ammo_aphe","#3C6179")):
         supply(name,colour)

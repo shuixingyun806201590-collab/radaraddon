@@ -29,6 +29,27 @@
       {"name": "radaraddon:aircraft_cannon_30mm/bolt_2", "attenuation_distance": 20}
     ]
   },
+  "aircraft_cannon_40mm_fire": {
+    "subtitle": "subtitles.radaraddon.aircraft_cannon_40mm_fire",
+    "sounds": [
+      {"name": "radaraddon:aircraft_cannon_40mm/fire_1", "attenuation_distance": 128},
+      {"name": "radaraddon:aircraft_cannon_40mm/fire_2", "attenuation_distance": 128},
+      {"name": "radaraddon:aircraft_cannon_40mm/fire_3", "attenuation_distance": 128}
+    ]
+  },
+  "aircraft_cannon_40mm_bolt": {
+    "subtitle": "subtitles.radaraddon.aircraft_cannon_40mm_bolt",
+    "sounds": [
+      {"name": "radaraddon:aircraft_cannon_40mm/bolt_1", "attenuation_distance": 20},
+      {"name": "radaraddon:aircraft_cannon_40mm/bolt_2", "attenuation_distance": 20}
+    ]
+  },
+  "aircraft_cannon_rotary_20mm_fire_loop": {
+    "subtitle": "subtitles.radaraddon.aircraft_cannon_rotary_20mm_fire_loop",
+    "sounds": [
+      {"name": "radaraddon:aircraft_cannon_rotary_20mm/fire_loop", "stream": false, "attenuation_distance": 128}
+    ]
+  },
   "heavy_rotary_cannon_30mm_fire_loop": {
     "subtitle": "subtitles.radaraddon.heavy_rotary_cannon_30mm_fire_loop",
     "sounds": [

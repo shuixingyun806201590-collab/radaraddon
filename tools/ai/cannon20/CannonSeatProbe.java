@@ -5,6 +5,8 @@ import com.yourname.radaraddon.bread.entity.Seat2Entity;
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModBlocks;
 import com.yourname.radaraddon.cannon.AircraftCannonBlockEntity;
 import com.yourname.radaraddon.cannon.AircraftCannonRegistry;
+import com.yourname.radaraddon.cannon.AircraftCannonProfile;
+import com.yourname.radaraddon.cannon.client.CannonRadarClient;
 import com.yourname.radaraddon.cannon.AircraftCannonShell;
 import com.yourname.radaraddon.client.KeyBindings;
 import com.yourname.radaraddon.client.LaserPodClientController;
@@ -48,17 +50,21 @@ import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
-/** Optional continuation after the nine C20 captures, using only TK-017's private Xvfb. */
+/** Optional continuation after the ten C20 captures, using only TK-017's private Xvfb. */
 @Mod.EventBusSubscriber(modid = "radaraddon", value = Dist.CLIENT)
 public final class CannonSeatProbe {
     private static final boolean ENABLED = Boolean.getBoolean("cannon20.seat") && "0".equals(System.getProperty("tk017.slot"));
-    private static volatile boolean finished, mounted, allowed;
+    private static volatile boolean finished, mounted, allowed, warmed, started;
+    private static volatile int heavyShots;
+    private static int beforeHeavy, stoppedHeavy, warmFrames, attempts;
+    private static long lastFrame;
     private static volatile UUID pilot;
     private static volatile String error;
     private static volatile int shots, serverTick, lastShot;
     private static volatile BlockPos pod;
-    private static BlockPos gun, seat;
-    private static long id;
+    private static volatile BlockPos gun, gun40;
+    private static BlockPos seat;
+    private static volatile long id;
     private static int serverAge;
     private static ServerLevel level;
     private static Object hull;
@@ -66,7 +72,7 @@ public final class CannonSeatProbe {
     private static int phase, age, mode, before, released, stable, stopped;
     private static long start, press;
     private static volatile boolean written;
-    private static boolean isolated;
+    private static boolean isolated, radarReady;
 
     private static void require(boolean condition, String why) {
         if (!condition) throw new IllegalStateException(why);
@@ -112,26 +118,36 @@ public final class CannonSeatProbe {
             }
             if (seat == null) return;
             gun = seat.offset(2,0,-3);
-            pod = seat.offset(-2,0,-3);
-            level.setBlock(gun, AircraftCannonRegistry.GUN.get().defaultBlockState()
+            gun40 = seat.offset(-2,0,-3);
+            pod = seat.offset(0,0,-3);
+            level.setBlock(gun40, ((net.minecraft.world.level.block.Block)AircraftCannonRegistry.GUN40.get()).defaultBlockState()
+                    .setValue(BlockStateProperties.FACING, Direction.NORTH), 3);
+            level.setBlock(gun, ((net.minecraft.world.level.block.Block)AircraftCannonRegistry.GUN.get()).defaultBlockState()
                     .setValue(BlockStateProperties.FACING, Direction.NORTH), 3);
             level.setBlock(pod, ((net.minecraft.world.level.block.Block)RadarAddonMod.LASER_TARGETING_POD_BLOCK.get()).defaultBlockState(), 3);
-            level.setBlock(seat.south(3), ((net.minecraft.world.level.block.Block)RotorRegistry.BLOCKS.get(RotorKind.HELI_2).get()).defaultBlockState(), 3);
             require(VsPhysics.setStatic(hull, false), "release hull");
-            System.out.println("CSEAT_RIG seat=" + seat + " gun=" + gun + " pod=" + pod);
+            System.out.println("CSEAT_RIG seat=" + seat + " gun=" + gun + " gun40=" + gun40 + " pod=" + pod);
             return;
         }
         if (p.getVehicle() == null) {
             level.getBlockState(seat).use(level, p, InteractionHand.MAIN_HAND,
                     new BlockHitResult(Vec3.atCenterOf(seat), Direction.UP, seat, false));
         }
+        // First let the seat mount, VS chunks and the new camera render without a flight lease.
+        // llvmpipe can spend multiple seconds compiling its first frame. Never synthesize a heartbeat.
+        if (!warmed || !(p.getVehicle() instanceof Seat2Entity)) return;
         if (!CraftSessions.active(p)) {
-            if (p.getVehicle() instanceof Seat2Entity && serverAge % 20 == 0) CraftSessions.board(p, seat);
+            if (serverAge % 20 == 0) {
+                if (!level.getBlockState(seat.south(3)).is(RotorRegistry.BLOCKS.get(RotorKind.HELI_2).get()))
+                    level.setBlock(seat.south(3), ((net.minecraft.world.level.block.Block)RotorRegistry.BLOCKS.get(RotorKind.HELI_2).get()).defaultBlockState(), 3);
+                CraftSessions.board(p, seat);
+            }
             return;
         }
         require(p.getVehicle() instanceof Seat2Entity && VsPhysics.shipId(VsPhysics.seatedShip(p)) == id,
                 "wrong seat or hull");
-        require(VsPhysics.shipId(VsPhysics.shipAt(level, gun)) == id && VsPhysics.shipId(VsPhysics.shipAt(level, pod)) == id,
+        require(VsPhysics.shipId(VsPhysics.shipAt(level, gun)) == id && VsPhysics.shipId(VsPhysics.shipAt(level, gun40)) == id
+                && VsPhysics.shipId(VsPhysics.shipAt(level, pod)) == id,
                 "devices on wrong hull");
         System.out.println("CSEAT_BOARD PASS " + CraftSessions.status(p));
         mounted = true;
@@ -146,12 +162,19 @@ public final class CannonSeatProbe {
             if (++serverAge == 1) build(p);
             else if (!mounted) {
                 if (serverAge >= 24 && serverAge % 4 == 0) board(p);
-                require(serverAge < 240, "flight lease timeout " + p.getVehicle());
+                require(serverAge < 1500, "flight lease timeout " + p.getVehicle());
             } else {
-                require(CraftSessions.active(p) && p.getVehicle() instanceof Seat2Entity, "pilot lease lost");
-                require(!level.hasNeighborSignal(gun), "redstone interference");
+                if (!CraftSessions.active(p) && !started && attempts++ < 3) {
+                    System.out.println("CSEAT_WARMUP reconnect before input " + attempts);
+                    warmed = mounted = false;
+                    return;
+                }
+                require(CraftSessions.active(p) && p.getVehicle() instanceof Seat2Entity, "pilot lease lost at tick " + serverAge);
+                require(!level.hasNeighborSignal(gun) && !level.hasNeighborSignal(gun40), "redstone interference");
                 var be = (AircraftCannonBlockEntity)level.getBlockEntity(gun);
-                require(be != null && be.rounds() == 250 - shots, "shot/ammo mismatch");
+                var be40 = (AircraftCannonBlockEntity)level.getBlockEntity(gun40);
+                require(be != null && be.rounds() == 250 - shots, "20mm shot/ammo mismatch");
+                require(be40 != null && be40.rounds() == 80 - heavyShots, "40mm shot/ammo mismatch");
             }
             serverTick = serverAge;
         } catch (Throwable t) { error = t.toString(); t.printStackTrace(); }
@@ -160,12 +183,31 @@ public final class CannonSeatProbe {
     @SubscribeEvent
     public static void shot(EntityJoinLevelEvent e) {
         if (!mounted || finished || e.getLevel() != level || !(e.getEntity() instanceof AircraftCannonShell shell)) return;
-        var be = (AircraftCannonBlockEntity)level.getBlockEntity(gun);
-        if (!allowed || be == null || ((net.minecraft.world.entity.Entity)shell).getType() != AircraftCannonRegistry.SHELL.get()
-                || ((net.minecraft.world.entity.Entity)shell).position().distanceTo(VsPhysics.pointToWorld(hull, be.localMuzzle(), false)) > .05)
-            error = "unexpected shell " + ((net.minecraft.world.entity.Entity)shell).position();
+        net.minecraft.world.entity.Entity entity = shell;
+        boolean heavy = entity.getType() == AircraftCannonRegistry.SHELL40.get();
+        var be = (AircraftCannonBlockEntity)level.getBlockEntity(heavy ? gun40 : gun);
+        if (!allowed || be == null || (!heavy && entity.getType() != AircraftCannonRegistry.SHELL.get())
+                || entity.position().distanceTo(VsPhysics.pointToWorld(hull, be.localMuzzle(), false)) > .05)
+            error = "unexpected shell " + entity.position();
         lastShot = serverAge;
-        ++shots;
+        if (heavy) ++heavyShots;
+        else ++shots;
+    }
+
+    @SubscribeEvent
+    public static void warmup(TickEvent.RenderTickEvent event) {
+        if (event.phase != TickEvent.Phase.END || pilot == null || finished || warmed) return;
+        var mc = Minecraft.getInstance();
+        long now = System.nanoTime();
+        if (mc.player == null || !(mc.player.getVehicle() instanceof Seat2Entity)
+                || VsPhysics.shipId(VsPhysics.seatedShip(mc.player)) != id || !mc.isWindowActive()
+                || mc.screen != null || now - lastFrame > 800_000_000L) warmFrames = 0;
+        else if (++warmFrames >= 8) {
+            System.out.println("CSEAT_WARMUP client has seat and hull, ready for flight");
+            warmed = true;
+            warmFrames = 0;
+        }
+        lastFrame = now;
     }
 
     // No input is issued unless the integrated server, slot, world and X display are the pool's.
@@ -196,6 +238,7 @@ public final class CannonSeatProbe {
         mc.setScreen(null);
         mc.options.hideGui = false;
         mc.options.pauseOnLostFocus = false;
+        mc.options.cloudStatus().set(net.minecraft.client.CloudStatus.OFF);
         GLFW.glfwFocusWindow(mc.getWindow().getWindow());
         start = System.nanoTime();
         pilot = mc.player.getUUID();
@@ -217,9 +260,27 @@ public final class CannonSeatProbe {
                 && (mode == 0 || FlightPhotoView.blend() > .98);
     }
 
+    private static void sampleRadar() {
+        if (radarReady || id <= 0 || gun == null || gun40 == null) return;
+        var data = CannonRadarClient.forShip(id);
+        if (data == null || data.shipId() != id || data.cannons().size() < 2) return;
+        boolean has20 = false, has40 = false;
+        for (var entry : data.cannons()) {
+            if (entry.pos().equals(gun) && entry.profile() == AircraftCannonProfile.SINGLE_20
+                    && entry.rounds() == 250) has20 = true;
+            if (entry.pos().equals(gun40) && entry.profile() == AircraftCannonProfile.SINGLE_40
+                    && entry.rounds() == 80 && entry.meters() == 400) has40 = true;
+        }
+        if (has20 && has40) {
+            radarReady = true;
+            System.out.println("CSEAT_RADAR PASS ship=" + id + " guns=" + data.cannons().size() + " 20mm=250 40mm=80");
+        }
+    }
+
     private static void advance(Minecraft mc) throws Exception {
         long now = System.nanoTime();
         require(error == null, error);
+        sampleRadar();
         if (++age % 80 == 0)
             System.out.println("CSEAT_WAIT phase=" + phase + " mode=" + mode + " vehicle=" + mc.player.getVehicle()
                     + " focused=" + mc.isWindowActive() + " screen=" + mc.screen + " pilot=" + CraftClient.ownsView()
@@ -228,11 +289,12 @@ public final class CannonSeatProbe {
         require(age < 420 && now - start < 180_000_000_000L, "seat timeout");
         switch (phase) {
             case 1 -> {
-                if (!mounted || !correct(mc)) return;
+                if (!mounted || !correct(mc)) { stable = 0; return; }
                 if (!mc.mouseHandler.isMouseGrabbed()) mc.mouseHandler.grabMouse();
-                if (++stable >= 12) next();
+                if (++stable >= 32 && radarReady) next();
             }
             case 2 -> {
+                if (!started && (!mounted || !correct(mc))) { phase = 1; stable = 0; return; }
                 if (mode == 1) input("key", "t");
                 if (mode == 2) { input("keydown", "t"); press = now; }
                 next();
@@ -252,7 +314,7 @@ public final class CannonSeatProbe {
                 require(!EoKeys.down(KeyBindings.HUD_EO), "T still depressed");
                 written = mode == 0;
                 if (!written) {
-                    String name = mode == 1 ? "10-short-T.png" : "11-long-T.png";
+                    String name = mode == 1 ? "11-short-T.png" : "12-long-T.png";
                     Screenshot.grab(mc.gameDirectory, name, mc.getMainRenderTarget(), message -> written = true);
                 }
                 next();
@@ -261,30 +323,35 @@ public final class CannonSeatProbe {
                 if (!written) return;
                 require(correct(mc), "view lost before fire");
                 before = shots;
-                allowed = true;
+                beforeHeavy = heavyShots;
+                started = allowed = true;
                 input("mousedown", "1");
                 next();
             }
             case 6 -> {
                 require(correct(mc), "view lost while firing");
-                if (shots < before + 2) return;
+                if (shots < before + 2 || heavyShots < beforeHeavy + 2) return;
                 input("mouseup", "1");
-                released = serverTick;
+                released = -1;
                 next();
             }
             case 7 -> {
                 require(correct(mc), "view lost on release");
+                // Several logical ticks can occur before the next GLFW poll under software rendering.
+                if (EoKeys.down(mc.options.keyAttack)) return;
+                if (released < 0) released = serverTick;
                 if (serverTick - released < 5) return;
-                require(!EoKeys.down(mc.options.keyAttack), "left button still down");
                 allowed = false;
                 stopped = shots;
+                stoppedHeavy = heavyShots;
                 next();
             }
             case 8 -> {
-                require(correct(mc) && shots == stopped && lastShot <= released + 5, "fire persisted after release");
+                require(correct(mc) && shots == stopped && heavyShots == stoppedHeavy && lastShot <= released + 5, "fire persisted after release");
                 if (serverTick - released < 23) return;
                 System.out.println("CSEAT_VIEW PASS " + VIEWS[mode] + " fired=" + (shots-before)
-                        + " remaining=" + (250-shots) + " release=quiet");
+                        + " remaining=" + (250-shots) + " fired40=" + (heavyShots-beforeHeavy)
+                        + " remaining40=" + (80-heavyShots) + " release=quiet");
                 if (++mode == 3) finish(mc, "PASS");
                 else { phase = 1; next(); }
             }
@@ -297,7 +364,7 @@ public final class CannonSeatProbe {
             try { input("keyup", "t", "mouseup", "1"); }
             catch (Exception e) { status = "FAIL cleanup " + e; }
         }
-        System.out.println("CSEAT_DONE " + status + " phase=" + phase + " shots=" + shots);
+        System.out.println("CSEAT_DONE " + status + " phase=" + phase + " shots=" + shots + " shots40=" + heavyShots);
         var dir = mc.gameDirectory.toPath();
         Files.move(Files.writeString(dir.resolve("cannonseat.tmp"), status),
                 dir.resolve("cannonseat.done"), StandardCopyOption.ATOMIC_MOVE);

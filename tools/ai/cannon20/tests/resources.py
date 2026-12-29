@@ -15,13 +15,14 @@ NS = 'radaraddon:'
 # Extents relative to the centre of the mounting block in authored model pixels.
 GUNS = {'aircraft_cannon_20mm': (-18, 36), 'aircraft_cannon_30mm': (-20, 42),
         'aircraft_cannon_rotary_20mm': (-18, 36), 'heavy_rotary_cannon_30mm': (-22, 74),
-        'twin_autocannon_30mm': (-20, 54)}
-ROTOR = {'aircraft_cannon_rotary_20mm', 'heavy_rotary_cannon_30mm'}
+        'twin_autocannon_30mm': (-20, 54), 'aircraft_cannon_40mm': (-23, 55)}
+MOVING = {'aircraft_cannon_rotary_20mm': '_drum', 'heavy_rotary_cannon_30mm': '_drum',
+          'aircraft_cannon_40mm': '_barrel'}
 AMMO = ('ammo_hei', 'ammo_api', 'ammo_apds', 'ammo_aphe')
-SHELLS = ('shell_20mm_autocannon', 'shell_30mm_autocannon')
-EVENTS = {f'aircraft_cannon_{mm}mm_{kind}': count for mm in (20, 30)
+SHELLS = ('shell_20mm_autocannon', 'shell_30mm_autocannon', 'shell_40mm_autocannon')
+EVENTS = {f'aircraft_cannon_{mm}mm_{kind}': count for mm in (20, 30, 40)
           for kind, count in [('fire', 3), ('bolt', 2)]}
-EVENTS.update(heavy_rotary_cannon_30mm_fire_loop=1, twin_autocannon_30mm_fire_loop=1)
+EVENTS.update(aircraft_cannon_rotary_20mm_fire_loop=1, heavy_rotary_cannon_30mm_fire_loop=1, twin_autocannon_30mm_fire_loop=1)
 FACING = dict(north=(0, 0), east=(0, 90), south=(0, 180), west=(0, 270), up=(270, 0), down=(90, 0))
 # Terminology regression list. These tokens are confined to this developer-side test.
 EXCLUDED = re.compile(
@@ -171,13 +172,14 @@ def models():
             state = v['facing=' + direction]
             require(state['model'] == NS+'block/'+gun and (state.get('x', 0), state.get('y', 0)) == xy,
                     f'{gun}: orientation {direction}')
-        skin = NS + 'block/aircraft_cannon_' + gun.rsplit('_', 1)[1]
-        mesh(load(ASSETS / f'models/block/{gun}.json'), gun, skin, (-front if gun in ROTOR else front, rear))
-        if gun in ROTOR:
-            drum = gun + '_drum'
-            mesh(load(ASSETS / f'models/block/{drum}.json'), drum, skin, (front, -front))
+        # The 40 mm steel and brass material shares the 30 mm atlas.
+        skin = NS + 'block/aircraft_cannon_' + ('20mm' if gun.endswith('20mm') else '30mm')
+        mesh(load(ASSETS / f'models/block/{gun}.json'), gun, skin, (-front if gun in MOVING else front, rear))
+        if gun in MOVING:
+            part = gun + MOVING[gun]
+            mesh(load(ASSETS / f'models/block/{part}.json'), part, skin, (front, -front))
         item = load(ASSETS / f'models/item/{gun}.json')
-        mesh(item, gun + ('_whole' if gun in ROTOR else ''), skin, (front, rear))
+        mesh(item, gun + ('_whole' if gun in MOVING else ''), skin, (front, rear))
     for item in (*GUNS, *AMMO):
         data = load(ASSETS / f'models/item/{item}.json')
         for view in ('gui', 'firstperson_righthand', 'firstperson_lefthand'):
@@ -200,7 +202,7 @@ def audio():
         for variant in event['sounds']:
             name = variant['name']
             fictional(name, key)
-            require(re.fullmatch(r'radaraddon:aircraft_cannon_[23]0mm/[a-z0-9_]+', name)
+            require(re.fullmatch(r'radaraddon:aircraft_cannon_(?:[234]0mm/[a-z0-9_]+|rotary_20mm/fire_loop)', name)
                     and name not in resources and not variant.get('stream'), f'{key}: {name}')
             resources.add(name)
             buf = (ASSETS / ('sounds/' + name.split(':')[1] + '.ogg')).read_bytes()
@@ -216,8 +218,8 @@ def main():
     crafting()
     models()
     keys, clips = language(), audio()
-    print(f'CANNON_RESOURCES PASS guns=5 supplies=4 recipes=9 loot=5 orientations=30 '
-          f'obj=9 skins=6 locales=2 keys={keys} events={len(EVENTS)} clips={clips}')
+    print(f'CANNON_RESOURCES PASS guns=6 supplies=4 recipes=10 loot=6 orientations=36 '
+          f'obj=12 skins=6 locales=2 keys={keys} events={len(EVENTS)} clips={clips}')
 
 
 if __name__ == '__main__':

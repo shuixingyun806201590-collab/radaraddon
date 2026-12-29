@@ -22,10 +22,12 @@ import net.minecraftforge.fml.common.Mod;
 public final class AircraftCannonRenderer implements BlockEntityRenderer<AircraftCannonBlockEntity> {
     private static final ResourceLocation DRUM = new ResourceLocation("radaraddon", "block/aircraft_cannon_rotary_20mm_drum");
 
+    private static final ResourceLocation BARREL40 = new ResourceLocation("radaraddon", "block/aircraft_cannon_40mm_barrel");
     private static final ResourceLocation HEAVY_DRUM = new ResourceLocation("radaraddon", "block/heavy_rotary_cannon_30mm_drum");
 
     @SubscribeEvent public static void registerDrum(ModelEvent.RegisterAdditional event) {
         event.register(DRUM);
+        event.register(BARREL40);
         event.register(HEAVY_DRUM);
     }
 
@@ -33,6 +35,7 @@ public final class AircraftCannonRenderer implements BlockEntityRenderer<Aircraf
         event.registerBlockEntityRenderer(AircraftCannonRegistry.GUN_BE.get(), AircraftCannonRenderer::new);
         event.registerEntityRenderer(AircraftCannonRegistry.SHELL.get(), CannonTracerRenderer::new);
         event.registerEntityRenderer(AircraftCannonRegistry.SHELL30.get(), CannonTracerRenderer::new);
+        event.registerEntityRenderer(AircraftCannonRegistry.SHELL40.get(), CannonTracerRenderer::new);
     }
 
     public AircraftCannonRenderer(BlockEntityRendererProvider.Context context) {}
@@ -42,13 +45,16 @@ public final class AircraftCannonRenderer implements BlockEntityRenderer<Aircraf
         var state = gun.getBlockState();
         if (!(state.getBlock() instanceof AircraftCannonBlock block)) return;
         Vec3 forward = Vec3.atLowerCornerOf(state.getValue(AircraftCannonBlock.FACING).getNormal());
-        Vec3 translation = RackVisualShift.offset(gun).subtract(forward.scale(gun.recoil(partial) / 16));
+        boolean sliding = block.profile == AircraftCannonProfile.SINGLE_40;
+        Vec3 shift = RackVisualShift.offset(gun);
+        double stroke = gun.recoil(partial) / 16;
+        Vec3 translation = sliding ? shift : shift.subtract(forward.scale(stroke));
         var blocks = Minecraft.getInstance().getBlockRenderer();
         stack.pushPose();
         stack.translate(translation.x, translation.y, translation.z);
         blocks.getModelRenderer().renderModel(stack.last(), buffers.getBuffer(RenderType.cutout()), state,
                 blocks.getBlockModel(state), 1, 1, 1, light, overlay, ModelData.EMPTY, null);
-        if (block.profile == AircraftCannonProfile.ROTARY_20 || block.profile == AircraftCannonProfile.HEAVY) {
+        if (sliding || block.profile == AircraftCannonProfile.ROTARY_20 || block.profile == AircraftCannonProfile.HEAVY) {
             stack.translate(.5, .5, .5);
             switch (state.getValue(AircraftCannonBlock.FACING)) {
                 case SOUTH -> stack.mulPose(Axis.YP.rotationDegrees(180));
@@ -57,10 +63,11 @@ public final class AircraftCannonRenderer implements BlockEntityRenderer<Aircraf
                 case UP -> stack.mulPose(Axis.XP.rotationDegrees(90));
                 case DOWN -> stack.mulPose(Axis.XP.rotationDegrees(-90));
             }
-            stack.mulPose(Axis.ZP.rotationDegrees(gun.drumAngle(partial)));
+            if (sliding) stack.translate(0, 0, stroke);
+            else stack.mulPose(Axis.ZP.rotationDegrees(gun.drumAngle(partial)));
             stack.translate(-.5, -.5, -.5);
             blocks.getModelRenderer().renderModel(stack.last(), buffers.getBuffer(RenderType.cutout()), state,
-                    Minecraft.getInstance().getModelManager().getModel(block.profile == AircraftCannonProfile.HEAVY ? HEAVY_DRUM : DRUM), 1, 1, 1, light, overlay, ModelData.EMPTY, null);
+                    Minecraft.getInstance().getModelManager().getModel(sliding ? BARREL40 : block.profile == AircraftCannonProfile.HEAVY ? HEAVY_DRUM : DRUM), 1, 1, 1, light, overlay, ModelData.EMPTY, null);
         }
         stack.popPose();
     }

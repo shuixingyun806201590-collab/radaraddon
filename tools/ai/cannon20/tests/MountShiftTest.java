@@ -26,7 +26,7 @@ public final class MountShiftTest {
             check(MountShiftMath.pack(2*x,2*y,2*z) == old, "legacy");
         }
         CompoundTag tag = new CompoundTag();
-        for (int i = -48; i <= 48; i++) {
+        for (int i = -72; i <= 72; i++) {
             int value = MountShiftMath.pack(i, i/2, -i);
             RackVisualShift.writeTag(tag, value);
             int packed = RackVisualShift.pack(tag.getByte("rvsx"),tag.getByte("rvsy"),tag.getByte("rvsz"))
@@ -37,7 +37,7 @@ public final class MountShiftTest {
         RackVisualShift.writeTag(tag, 0);
         check(tag.isEmpty(), "reset removes fractional flags");
         for (int axis = 0; axis < 3; axis++) for (int sign : new int[]{1,-1}) {
-            int limit = axis == 2 ? 24 : 12;
+            int limit = axis == 2 ? 36 : 12;
             int atLimit = MountShiftMath.set(0,axis,sign*100,limit);
             check(MountShiftMath.half(atLimit,axis) == sign*limit*2, "clamp");
             check(MountShiftMath.drag(sign*.60/16, false) == sign*2, "pixel snap");
@@ -77,6 +77,6 @@ public final class MountShiftTest {
         check(visits[0] == 1, "watch count");
         restored.put(pos,0);
         check(restored.get(pos) == 0 && restored.get(pos.east(32)) == 1, "chunk removal");
-        System.out.println("MOUNT_SHIFT PASS checks=" + checks + " legacy=4913 sides=2 NBT=97");
+        System.out.println("MOUNT_SHIFT PASS checks=" + checks + " legacy=4913 sides=2 NBT=145 range=+/-36px");
     }
 }
