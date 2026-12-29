@@ -3,13 +3,12 @@ package com.yourname.radaraddon.vehicle.wheel;
 /**
  * 一只轮子本 tick 的控制量（主线程算好，物理线程只读）。顶层类，不可变。
  * <p>
- * 我们不做驾驶：没有油门/档位。动力只来自 Create 转速（{@code driveSpeed}），
- * 刹车/转向/收放来自红石（全船汇总，见 {@link WheelControlBus}）。
+ * 红石与 HUD 按船汇总，起落架可由 TaxiControl 接管 Create 目标地速。
  *
  * @param brake      0..1 刹车（只对可刹的轮子生效）
  * @param steer      −1..1 转向指令（右正；只对可转向的轮子生效）
  * @param deployed   0..1 起落架放下程度（1 = 放下锁定；&lt;0.02 视为收起，无地面力）
- * @param driveSpeed Create 给的目标地速 m/s（沿车头，正 = 前进）；NaN = 没接动力 / 停转 / 过载 → 自由滚动
+ * @param driveSpeed 目标地速 m/s（沿车头，正 = 前进）；NaN = 没接动力 / 停转 / 过载 → 自由滚动
  * @param driveAccel 玩家设定的加速度 m/s²（只在有 driveSpeed 时用）
  * @param extension  支柱加长 m（0..{@link WheelTuning#EXTENSION_MAX}；起落架加长 0..{@link WheelTuning#STRUT_EXT_MAX}、液压限速伸缩；TU-1 汽车胎 / 履带下移）：轮子整体再往下伸这么多
  * @param caster     EM-1 R4：前轮挂在弹射器上时自由随动（真机放下弹射杆即断开前轮转向）：轮子没有侧向力、转角 = 这个值 rad
@@ -42,6 +41,9 @@ public record WheelCommand(double brake, double steer, double deployed, double d
 	public static final int AI_DRIVE = 64;
 	// Local physics snapshot only. No network bitfield or change to saved flags.
 	public static final int GIANT_WORN = 128, GIANT_COLLAPSED = 256;
+	/** 起落架方向键已在主线程按速率平滑，求解器只做随速收舵和转向几何。仅物理快照。 */
+	public static final int TAXI_STEER = 512;
+
 	public double giantGrip() {
 		if (noDrive() || bare()) return 1.0;
 		return (track & GIANT_WORN) != 0 ? 2.5 : 5.0;

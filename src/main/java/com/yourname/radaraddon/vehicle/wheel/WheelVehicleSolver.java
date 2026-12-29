@@ -7,7 +7,7 @@ package com.yourname.radaraddon.vehicle.wheel;
  * 离线仿真 {@code tools/ai/test_vs_wheel_sim.py}、{@code tools/ai/test_landing_gear_sim.py} 调用同一份代码。
  * <p>
  * 我们不做驾驶：没有油门/档位/座椅输入。力只来自三处——悬挂（接地）、轮胎（滚阻/侧向/刹车）、
- * Create 转速驱动（目标地速 + 玩家设定的加速度）；收放/刹车/转向由红石给出（{@link WheelCommand}）。
+ * 控制量来自主线程的 {@link WheelCommand} 快照。
  * <p>
  * 稳定性要点：
  * <ul>
@@ -25,6 +25,11 @@ public final class WheelVehicleSolver {
 	private double[] lats = new double[0];
 	/** 驻车锚点（质心坐标：世界地面 = 世界系；站在甲板船上 = 该船船坞坐标，随甲板一起动）；不驻车时为 null。 */
 	private WheelVec holdAnchor;
+	private boolean hadTaxiSteer;
+	private double taxiForwardSpeed = Double.NaN;
+
+	/** 物理线程读，沿车头的质心地速（相对甲板）。NaN 表示没有放下且承重的起落架。 */
+	public double taxiForwardSpeed() { return taxiForwardSpeed; }
 	/** 锚点所在的甲板船 id（0 = 世界）。 */
 	private long holdDeck;
 	/** 平滑后的转向（红石开关量 → 连续）。 */
@@ -45,6 +50,7 @@ public final class WheelVehicleSolver {
 	 * 甲板船受的反作用力 = −{@link WheelStepResult#wheelForce()}（作用在 {@link WheelStepResult#wheelPoint()}），由调用方施加。
 	 */
 	public WheelStepResult step(WheelBodyState b, WheelSpec[] specs, WheelBodyState[] decks, double dt, long nowNanos) {
+		taxiForwardSpeed = Double.NaN;
 		int n = specs == null ? 0 : specs.length;
 		if (n == 0 || b == null || !(b.mass() > 0) || !b.vel().finite() || !b.omega().finite()) {
 			return WheelStepResult.empty(n);
@@ -101,12 +107,20 @@ public final class WheelVehicleSolver {
 		ref = refN > 0 ? ref / refN : minLong;
 		double arm = 0, steerCmd = 0;
 		WheelKind lead = null;
+		boolean taxiSteer = false;
 		for (int i = 0; i < n; i++) {
 			if (!steers[i]) continue;
 			double d = Math.abs(longs[i] - ref);
-			if (d > arm) { arm = d; lead = specs[i].kind(); steerCmd = specs[i].cmd().steer(); }
+			if (d > arm) {
+				arm = d;
+				lead = specs[i].kind();
+				steerCmd = specs[i].cmd().steer();
+				taxiSteer = (specs[i].cmd().track() & WheelCommand.TAXI_STEER) != 0;
+			}
 		}
-		steerState = slew(steerState, lead == null ? 0.0 : steerCmd, WheelTuning.STEER_RATE * dt);
+		if (hadTaxiSteer && !taxiSteer) steerState = 0; // 超时或离座也不能把旧舵量留给红石
+		steerState = taxiSteer ? steerCmd : slew(steerState, lead == null ? 0.0 : steerCmd, WheelTuning.STEER_RATE * dt);
+		hadTaxiSteer = taxiSteer;
 		double delta = lead != null && arm >= 0.75 ? steerState * lead.steerLimit(arm, Math.abs(vF)) : 0.0;
 		double[] steer = new double[n];
 		if (Math.abs(delta) > 1e-4) {
@@ -324,6 +338,7 @@ public final class WheelVehicleSolver {
 		for (int i = 0; i < n; i++) {
 			if (!on[i]) continue;
 			WheelCommand cmd = specs[i].cmd();
+			if (specs[i].kind().isGear() && cmd.deployed() >= 1 && spring[i] > 0) taxiForwardSpeed = vF;
 			if (specs[i].kind().brakeable && cmd.brake() * specs[i].tune().brake() >= WheelTuning.HOLD_BRAKE) anyBrake = true;
 			if (driveActive(specs[i]) && !revBrake[i]) {
 				anyDrive = true;

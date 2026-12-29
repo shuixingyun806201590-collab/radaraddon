@@ -8,6 +8,9 @@ import com.yourname.radaraddon.vehicle.catapult.CatapultLink;
 import com.yourname.radaraddon.vehicle.catapult.CatapultOutput;
 import com.yourname.radaraddon.vehicle.catapult.CatapultTuning;
 import com.yourname.radaraddon.vehicle.wheel.GroundDriveOverride;
+import com.yourname.radaraddon.vehicle.wheel.TaxiControl;
+import com.yourname.radaraddon.vehicle.wheel.TaxiSeat;
+import com.yourname.radaraddon.vehicle.wheel.WheelCommand;
 import com.yourname.radaraddon.vehicle.wheel.TrackCrushScan;
 import com.yourname.radaraddon.vehicle.wheel.GiantGrade;
 import com.yourname.radaraddon.vehicle.wheel.TrackHullFace;
@@ -30,6 +33,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import javax.annotation.Nullable;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
 import org.joml.Matrix3d;
 import org.joml.Matrix3dc;
@@ -50,7 +54,7 @@ import org.valkyrienskies.core.api.ships.properties.ShipTransform;
  * <p>
  * 线程：主线程写 {@link #putWheel}（不可变快照，含刹车/转向/收放/Create 驱动）；物理线程只读快照，
  * 只写 {@link #lastState}/{@link #lastResult}/{@link #lastKeys}（volatile，供主线程采样地形、动画与诊断）。
- * 红石汇总 {@link #bus()} 只在主线程用。我们不做驾驶：没有座椅/油门输入。
+ * 红石汇总与座椅输入只在主线程用。物理线程通过 taxiForwardSpeed 发布相对地速。
  * 船被 QoS / 手动冻结（static）时不施力（VS 也会丢弃 static 船上的力）。
  * <p>
  * AG-1：同一个附件也跑尾钩（主线程 {@link #putHook}）：钩臂动力学、对全部阻拦索的连续扫掠判钩、钩住后的拦阻力
@@ -79,6 +83,9 @@ public final class VsWheelInducer implements ShipForcesInducer {
 	/** GV-1 地面 AI 驱动覆盖（主线程写、主线程读：车轮方块实体构造 WheelCommand 时用；物理线程不读）。 */
 	private transient volatile GroundDriveOverride groundDrive;
 	private transient volatile boolean hudPark;
+	private final transient TaxiControl taxi = new TaxiControl();
+	private transient volatile double taxiForwardSpeed = Double.NaN;
+	private transient TaxiSeat taxiSeat;
 	private transient volatile WheelBodyState lastState;
 	private transient volatile boolean giantTrack;
 	private transient volatile GiantGrade grade;
@@ -157,6 +164,10 @@ public final class VsWheelInducer implements ShipForcesInducer {
     public void removeWheel(long key) {
         closedGear.remove(key);
 		wheels.remove(key);
+		if (wheels.isEmpty()) {
+			taxiForwardSpeed = Double.NaN;
+			stopTaxi();
+		}
 		bus.remove(key);
 	}
 
@@ -180,6 +191,28 @@ public final class VsWheelInducer implements ShipForcesInducer {
 
 	public WheelControlBus bus() { return bus; }
 
+	/** 包处理已按真实乘坐关系查船。一个附件只接受一个驾驶者，其他乘员不能用零包松开他的输入。 */
+	public void hudTaxi(ServerPlayer player, int flags, long now) {
+		if (taxiSeat != null && (!taxi.fresh(now) || !taxiSeat.occupied())) stopTaxi();
+		if (taxiSeat != null && !taxiSeat.owns(player)) return;
+		if (flags == 0 && taxiSeat == null) return;
+		if (hudGearUp || !Double.isFinite(taxiForwardSpeed) || wheels.isEmpty()) {
+			stopTaxi();
+			return;
+		}
+		if (taxiSeat == null) taxiSeat = new TaxiSeat(player);
+		taxi.input(flags, now);
+	}
+
+	private void stopTaxi() {
+		taxi.clear();
+		taxiSeat = null;
+	}
+
+	public WheelCommand gearCommand(WheelCommand base) {
+		return taxi.merge(base);
+	}
+
 	/** 本 tick 全船红石汇总（每 tick 只算一次，所有轮子读同一份）。 */
 	public WheelControls controls(long gameTime) {
 		if (controlTick != gameTime) {
@@ -188,6 +221,13 @@ public final class VsWheelInducer implements ShipForcesInducer {
 			boolean hudBrake = hudPark || gameTime <= hudBrakeUntil;
 			controls = (hudGearUp && !c.retract()) || (hudBrake && c.brake() < 1.0)
 					? new WheelControls(c.retract() || hudGearUp, hudBrake ? 1.0 : c.brake(), c.steer()) : c;
+			if (taxiSeat != null) {
+				if (!taxiSeat.occupied()) stopTaxi();
+				else {
+					taxi.tick(gameTime, taxiForwardSpeed, controls.retract());
+					if (!taxi.fresh(gameTime)) taxiSeat = null;
+				}
+			}
 		}
 		return controls;
 	}
@@ -386,6 +426,7 @@ public final class VsWheelInducer implements ShipForcesInducer {
 		for (int i = 0; i < specs.length; i++) keys[i] = specs[i].key();
 		lastKeys = keys;
 		lastResult = r;
+		taxiForwardSpeed = solver.taxiForwardSpeed();
 		giantTrack = hasGiantTrack(specs);   // GT-1 R3 主线程推平软方块看它（TrackFoliage）
 		// TR-6 G：履带格顶到世界地形墙面且够快 → 记碾压候选进本船队列（物理线程只入队，判定 / 拆方块 / 补速度在主线程 TrackCrushService）；
 		// G R2 车体正面（主线程采好的快照）同样只入队

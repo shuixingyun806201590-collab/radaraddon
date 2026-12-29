@@ -94,6 +94,7 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 	// ---- 客户端动画状态（服务端每 0.1 s 左右下发，客户端插值） ----
 	protected double visComp, visSteer, visRoll;
 	protected boolean visContact;
+	private boolean sentContact;
 	protected double dispComp, prevComp, dispSteer, prevSteer, spin, prevSpin, spinRate;
 	/** TR-4 服务端：本格沿车头的地速 m/s（上一 tick；履带断带后按它累计行驶距离）。 */
 	protected double lastSpeedAlong;
@@ -197,6 +198,8 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 				&& !com.yourname.radaraddon.crew.CrewModules.crewInput((ServerLevel) level, ship, id, this)) manualDrive = null;
 		WheelCommand cmd = GroundDriveOverride.command(manualDrive, gameTime, kind, anchorShip, forward, controls.brake(), steerCmd,
 				sequencer.gear(), rpm, accel, extensionNow(), caster, trackFlags());
+		// 只改起落架，轮胎和履带继续使用原始 GroundDriveOverride 指令。
+		if (kind.isGear()) cmd = ind.gearCommand(cmd);
 		boolean gearMoving = kind.retractable && sequencer.moving(wantDown);
 		if (kind.retractable) ind.gearClosed(key, !wantDown && !gearMoving);
 		if (cmd.driving() || gearMoving || extMoving || Math.abs(speedAlong) > 0.1) VsPhysics.wake(ship);
@@ -495,10 +498,12 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 		if (--syncCooldown > 0) return;
 		boolean changed = Math.abs(comp - sentComp) > 0.01 || Math.abs(steer - sentSteer) > 0.01
 				|| Math.abs(roll - sentRoll) > 0.3 || Math.abs(sequencer.gear() - sentGear) > 0.15 || sentWant != wantDown
+				|| (kind().isGear() && contact != sentContact)
 				|| Math.abs(ext.now() - sentExt) > 0.2;
 		if (!changed && ++heartbeat < SYNC_HEARTBEAT_TICKS) return;
 		heartbeat = 0;
 		syncCooldown = SYNC_MIN_TICKS;
+		sentContact = contact;
 		sentComp = comp;
 		sentSteer = steer;
 		sentRoll = roll;
@@ -551,7 +556,7 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 
 	private void clientTick() {
 		WheelKind kind = kind();
-		if (kind.retractable) LandingGearClientIndex.add(this);  // 机载 HUD 起落架钮用
+		if (kind.isGear()) LandingGearClientIndex.add(this);  // HUD 与滑行（含固定尾轮）
 		sequencer.step(TICK, dispExtender.holdDown(wantDown), kind.retractable ? kind.gearSeconds : 0.0);
 		prevComp = dispComp;
 		prevSteer = dispSteer;
