@@ -1,7 +1,8 @@
 """PL-008 A1+A2: compile the REAL pure ACM classes with javac + tiny stubs and check perception, threat
 inference, defense, WEZ, fire control, support, brain, toggle; plus source guards and mutation demos.
 
-Usage: python3 tools/ai/test_acm_a1a2.py [--jdk <JDK 17+>] [--no-demo]
+Usage: python3 tools/ai/test_acm_a1a2.py [--jdk <JDK 17+>] [--no-demo] [--radar-only]
+--radar-only restricts only the WEZ source comparison. All harness checks still run.
 """
 import os
 import re
@@ -36,6 +37,9 @@ ACM = ROOT / 'src/main/java/com/yourname/radaraddon/ai/acm'
 FIGHTER = ROOT / 'src/main/java/com/yourname/radaraddon/ai/FighterAirPilot.java'
 WEZ = ROOT / 'src/main/resources/data/radaraddon/acm/wez.json'
 HARNESS = ROOT / 'tools/ai/acm/AcmHarness.java'
+# AcmObservation / AcmTrack use the real, Minecraft-independent radar estimate.
+PURE_RADAR = [ACM.parents[1] / 'radar' / (name + '.java') for name in (
+    'RadarObservation', 'AirborneTrackSlot', 'AirborneTrackFile', 'AirborneTrackQuality', 'AirborneCaptureState')]
 PURE = [
     'AcmSelf', 'AcmContact', 'AcmThreatView', 'AcmCommand', 'AcmManeuverHook', 'AcmManeuvers', 'AcmKinds',
     'AcmMissileSpec', 'AcmMissileModel', 'AcmObservation', 'AcmTrack', 'AcmRwr', 'AcmPerception',
@@ -144,6 +148,7 @@ def build(tmp: Path, sources: dict) -> bool:
         (pkg / (name + '.java')).write_text(text, encoding='utf-8')
     (pkg / 'AcmHarness.java').write_text(HARNESS.read_text(encoding='utf-8'), encoding='utf-8')
     files = [str(p) for p in (tmp / 'src').rglob('*.java')]
+    files.extend(str(p) for p in PURE_RADAR)
     out = tmp / 'out'
     out.mkdir(exist_ok=True)
     r = subprocess.run([tool('javac'), '-encoding', 'UTF-8', '--release', '17', '-nowarn', '-d', str(out)] + files,
@@ -180,11 +185,19 @@ def harness_checks():
 
 def source_guards():
     # Purity: the brain classes never touch Minecraft.
+    before = len(failures)
+    for path in PURE_RADAR:
+        text = strip_comments(path.read_text(encoding='utf-8')).replace('package com.yourname.radaraddon.radar;', '')
+        if re.search(r'\bnet\.minecraft|com\.yourname\.radaraddon\.', text):
+            fail(f'{path.stem} is not pure')
     for n in PURE:
         text = strip_comments((ACM / (n + '.java')).read_text(encoding='utf-8'))
+        if n in ('AcmObservation', 'AcmTrack'):
+            text = text.replace('import com.yourname.radaraddon.radar.RadarObservation;', '')
         if re.search(r'\bnet\.minecraft|\bnet\.minecraftforge|com\.yourname\.radaraddon\.(?!ai\.acm)', text):
             fail(f'{n} is not pure')
-    ok('pure classes import no Minecraft / mod types')
+    if len(failures) == before:
+        ok('pure ACM and radar observation classes import no Minecraft or unrelated mod types')
     # Top-level only: no nested types, records, enums or switch in the ACM package (tick-path rule).
     for path in sorted(ACM.glob('*.java')):
         text = strip_comments(path.read_text(encoding='utf-8'))
@@ -233,7 +246,11 @@ def source_guards():
     ok('/radar_acm on|off|status (op 2) on SavedData radaraddon_acm_v1')
     fighter_guard()
     spec_guard()
-    r = subprocess.run([sys.executable, str(ROOT / 'tools/ai/acm_wez_gen.py'), '--check'], capture_output=True, text=True)
+    wez_check = [sys.executable, str(ROOT / 'tools/ai/acm_wez_gen.py'), '--check']
+    if '--radar-only' in sys.argv:
+        print('WEZ source comparison restricted to radar rows (--radar-only)')
+        wez_check.append('--radar-only')
+    r = subprocess.run(wez_check, capture_output=True, text=True)
     if r.returncode != 0:
         fail('wez.json vs source: ' + r.stdout.strip())
     else:
@@ -299,13 +316,28 @@ def fighter_guard():
 
 def spec_guard():
     import acm_wez_gen
+    before = len(failures)
     specs = acm_wez_gen.load_specs()
+    # AcmSpecs builds IR from rack 13. The generic IR_FOX2 branch is a different fallback.
+    src = acm_wez_gen.SRC
+    consts = acm_wez_gen.java_constants(src / 'combat/CombatRangeConfig.java')
+    profiles = strip_comments((src / 'MissileFlightProfiles.java').read_text(encoding='utf-8'))
+    ir = re.search(r'if \(ir == IrSeekerSpec\.AIRCRAFT_FLIGHT_1\)\s*\{\s*return p\(([^;]+)\);', profiles)
+    if not ir or len(acm_wez_gen.split_args(ir[1])) != len(acm_wez_gen.P_FIELDS):
+        fail('missing or malformed AIRCRAFT_FLIGHT_1 profile')
+        return
+    fields = dict(zip(acm_wez_gen.P_FIELDS, acm_wez_gen.split_args(ir[1])))
+    specs['IR_FOX2'] = {name: acm_wez_gen.evaluate(fields[name], consts) for name in
+                        ('thrust', 'boostTicks', 'burnTicks', 'boostMul', 'maxSpeed', 'minSpeed',
+                         'coastDrag', 'minControlSpeed')}
+    specs['IR_FOX2']['maxFly'] = acm_wez_gen.evaluate('CLOSE_AAM_1_FLY', consts)
     text = (ACM / 'AcmMissileSpec.java').read_text(encoding='utf-8')
     blocks = re.findall(r'new AcmMissileSpec\(kind, ([^;]+)\);', text)
     names = ['IR_FOX2', 'SARH_FOX1', 'ARH_FOX3_MED', 'ARH_FOX3_FAR', 'ARH_FOX3_MED_2']
+    if len(blocks) != len(names):
+        fail(f'expected {len(names)} ACM fallback profiles, found {len(blocks)}')
+        return
     for key, blk in zip(names, blocks):
-        if key is None:
-            continue
         args = [a.strip() for a in acm_wez_gen.split_args(blk)]
         s = specs[key]
         want = [s['thrust'], s['boostTicks'], s['burnTicks'], s['boostMul'], s['maxSpeed'], s['minSpeed'],
@@ -314,7 +346,8 @@ def spec_guard():
         if any(abs(a - b) > 1e-9 for a, b in zip(got, want)) or abs(float(args[8]) - s['minControlSpeed']) > 1e-9 \
                 or abs(float(args[9]) - s['maxFly']) > 1e-9:
             fail(f'AcmMissileSpec.defaults({key}) drifted from MissileFlightProfiles: {got} vs {want}')
-    ok('AcmMissileSpec.defaults match MissileFlightProfiles / CombatRangeConfig')
+    if len(failures) == before:
+        ok('AcmMissileSpec.defaults match MissileFlightProfiles / CombatRangeConfig')
 
 
 DEMOS = [

@@ -376,7 +376,11 @@ public final class AcmHarness {
 		check(!AcmFireControl.decide(fin(1000, 400, false, true, 1.0, ir), w, new AcmShotBook(), specs).fire, "IR needs visual");
 		d = AcmFireControl.decide(fin(1000, 400, true, false, 0.0, ir), w, new AcmShotBook(), specs);
 		check(d.fire && d.kind == AcmKinds.IR, "IR in sight inside seeker range fires");
-		check(!AcmFireControl.decide(fin(1000, 700, true, false, 1.0, ir), w, new AcmShotBook(), specs).fire, "IR beyond seeker range holds");
+		double irLimit = specs[AcmKinds.IR].seekerRange;
+		check(AcmFireControl.decide(fin(1000, irLimit, true, false, 1.0, ir), w, new AcmShotBook(), specs).fire,
+				"IR at seeker limit fires");
+		d = AcmFireControl.decide(fin(1000, irLimit + 1, true, false, 1.0, ir), w, new AcmShotBook(), specs);
+		check(!d.fire && d.reason.equals("seeker range"), "IR beyond seeker range holds");
 		AcmShotBook two = new AcmShotBook();
 		two.record(new AcmShot(42L, AcmKinds.SARH, 900, 0, 200, 0, 1500, 2.5, 400));
 		two.record(new AcmShot(42L, AcmKinds.SARH, 950, 0, 200, 0, 1500, 2.5, 400));
@@ -399,6 +403,17 @@ public final class AcmHarness {
 		b.record(new AcmShot(42L, AcmKinds.SARH, 0, 0, 200, 0, 2000, 2.5, 300));
 		check(b.needsSupport(42L, 100, 2000, 200, 0, specs) != null, "SARH needs illumination in flight");
 		check(b.needsSupport(42L, 400, 2000, 200, 0, specs) == null, "SARH support ends after impact estimate");
+		check(AcmKinds.ofRack(20) == AcmKinds.SARH && AcmKinds.ofRack(83) == AcmKinds.ARH_MED
+				&& AcmKinds.ofRack(87) == AcmKinds.ARH_MED_2, "medium rack identities");
+		for (int kind : new int[] {AcmKinds.ARH_MED, AcmKinds.ARH_MED_2}) {
+			AcmShotBook mid = new AcmShotBook();
+			mid.record(new AcmShot(45L, kind, 0, 0, 200, 0, 3000, 2.5, 500));
+			check((mid.needsSupport(45L, 10, 3000, 200, 0, specs) != null) == (kind == AcmKinds.ARH_MED),
+					"only first medium type still needs support at 3000: " + AcmKinds.name(kind));
+			check(mid.needsSupport(45L, 11, 4200, 200, 0, specs) != null
+					&& mid.needsSupport(45L, 12, 2300, 200, 0, specs) == null,
+					"medium support before activation only: " + AcmKinds.name(kind));
+		}
 		AcmShotBook c = new AcmShotBook();
 		c.record(new AcmShot(43L, AcmKinds.ARH_FAR, 0, 0, 200, 0, 3000, 2.5, 500));
 		check(c.needsSupport(43L, 10, 3000, 200, 0, specs) == null, "ARH launched inside pitbull range: fire and forget");
