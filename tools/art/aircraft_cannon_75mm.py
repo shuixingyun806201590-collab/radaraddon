@@ -1,8 +1,10 @@
 """75 mm aircraft cannon. Lengths in sixteenths. Local forward is -Z."""
 from math import cos,sin,pi
 if __package__:
+    from .aircraft_cannon_feed import install_large
     from .aircraft_cannon import Mesh, ring, shoulder
 else:
+    from aircraft_cannon_feed import install_large
     from aircraft_cannon import Mesh, ring, shoulder
 
 def dot(a,b): return sum(x*y for x,y in zip(a,b))
@@ -232,82 +234,12 @@ def magazine(m):
     for x in (5.24,10.76):
         m.box((x-.14,.49,83.04),(x+.14,.85,95.33),2,down=3)
 
-def feed(m):
-    # Tight, blackened well on the cut-away side of the receiver. The short
-    # flanges turn into the upper and lower guide lips at 45 degrees.
-    m.box((10.26,4.0,84.33),(10.68,9.92,94.82),1,east=0)
-    for z in (87.63,91.73):
-        m.box((10.63,4.07,z-.23),(10.87,9.84,z+.23),1,east=2)
-    for a,b in ((83.38,84.91),(94.44,96.02)):
-        hull(m,[(a,1.52,3.37,.54,6.98,0),
-                (a+.22,1.74,3.59,.62,6.98,3),
-                (b-.21,1.74,3.59,.62,6.98,[2,3,2,3,1,1,1,2]),
-                (b,1.53,3.38,.54,6.98,1)],1,1,x=11.95)
-        center=(a+b)/2
-        m.box((13.62,4.22,center-.25),(13.81,9.74,center+.25),1,east=3)
-        for y in (4.54,9.42):
-            pin(m,1,5.8,y,center,.188)
-    hull(m,[(84.52,1.85,.49,.33,10.35,0),
-            (94.92,1.85,.49,.33,10.35,[3,4,2,3,1,0,0,1])],1,1,x=11.55)
-    hull(m,[(84.51,1.01,.64,.42,11.4,0),(94.95,1.01,.64,.42,11.4,2)],1,1,x=10.28)
-    hull(m,[(84.64,1.7,.43,.33,3.63,0),
-            (94.79,1.7,.43,.33,3.63,[3,3,1,1,1,2,2,3])],1,1,x=11.82)
-    # Strengthening web beneath the window, meeting the under-slung casting.
-    hull(m,[(83.44,.64,.58,.25,3.29,0),(84.61,1.02,.86,.54,2.94,3),
-            (94.63,1.02,.86,.54,2.94,2),(95.74,.64,.58,.25,3.29,3)],1,1,x=11.91)
-    m.box((12.91,2.71,84.84),(13.03,3.10,94.4),1,east=3,up=4)
-    for z in (85.27,89.68,94.0):
-        pin(m,1,5.02,2.91,z,.155)
-
-CASE_X=12.05
-LINKS=(87.63,91.73)
-
-def cartridge(m,y,color):
-    # Short, flat-fronted telescoped brass case. The ID band lies immediately
-    # behind its forward edge, with the extractor groove at the opposite end.
-    m.turn([(85.12,.82,None),(85.12,1.065,6),(85.25,1.22,7),
-            (85.55,1.22,7),(85.59,1.235,6),(85.86,1.235,color),
-            (85.9,1.22,6),(93.31,1.22,7),(93.4,1.13,6),
-            (93.62,1.13,6),(93.7,1.235,7),(94.02,1.235,6),
-            (94.13,1.125,7),(94.13,.48,6),(94.07,.405,1)],n=12,x=CASE_X,y=y,cap=7)
-    m.disc(ring(85.12,.82,12,CASE_X,y),7,False)
-
-def link(m,y):
-    for z in LINKS:
-        # Pair of full folded black-iron collars, with short embossed creases.
-        m.turn([(z-.48,1.19,None),(z-.48,1.32,1),(z-.37,1.386,3),
-                (z+.37,1.386,1),(z+.48,1.32,2),(z+.48,1.19,0)],n=12,x=CASE_X,y=y)
-        m.box((13.37,y-.31,z-.33),(13.51,y+.31,z+.33),1,east=2)
-        m.box((13.47,y-.084,z-.25),(13.55,y+.084,z+.25),1,east=3)
-
-def clips(m):
-    # Hinged link bridges and hooked lock tabs on the two guide lips.
-    for z in LINKS:
-        m.box((11.88,6.61,z-.295),(12.95,7.31,z+.295),1,east=2)
-        m.box((12.88,6.69,z-.23),(13.18,7.23,z+.23),1,east=3)
-        pin(m,1,5.17,6.96,z,.15)
-        for y in (4.14,9.78):
-            m.box((12.17,y-.235,z-.31),(12.96,y+.235,z+.31),1,east=2)
-            m.box((12.82,y-.19,z-.22),(13.25,y+.19,z+.22),1,east=3)
-    for z in (86.5,92.93):
-        for y,sg in ((4.02,1),(9.9,-1)):
-            a,b=sorted((y-.19*sg,y+.55*sg))
-            mid=(a+b)/2
-            hull(m,[(z-.32,.42,.26,.1,mid,0),(z-.2,.54,.37,.16,mid,3),
-                    (z+.2,.54,.37,.16,mid,2),(z+.32,.42,.26,.1,mid,3)],1,1,x=13.08)
-            pin(m,1,5.61,mid,z,.155)
-
 def build() -> dict[str, Mesh]:
     parts={}
     for key,fn in (("muzzle_tip",muzzle),("barrel_exposed",barrel),
                    ("vented_shroud",heatshield),("receiver_housing",receiver),
-                   ("rotating_chamber",chamber),("ammo_bay_box",magazine),
-                   ("feed_chute",feed),("feed_clips",clips)):
+                   ("rotating_chamber",chamber),("ammo_bay_box",magazine)):
         m=parts[key]=Mesh()
         fn(m)
-    for i,(y,color) in enumerate(((8.39,8),(5.53,5)),1):
-        m=parts["cartridge_"+str(i)]=Mesh()
-        cartridge(m,y,color)
-        m=parts["belt_link_"+str(i)]=Mesh()
-        link(m,y)
+    install_large(parts,75)
     return parts

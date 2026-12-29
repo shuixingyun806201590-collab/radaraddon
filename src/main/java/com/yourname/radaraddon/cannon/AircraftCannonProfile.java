@@ -63,25 +63,34 @@ public enum AircraftCannonProfile {
     }
     public boolean sliding() { return recoil() != FIXED; }
     public int rpm() { return this == SINGLE_40 ? 180 : this == SINGLE_75 ? 45 : 1200 * volley / interval; }
-    public int lifetime() { return sliding() ? 128 : rapid() ? 110 : 120; }
+    public int lifetime() { return rapid() ? 40 : 60; }
     public double speed(CannonAmmo ammo) { return baseSpeed * ammo.speed; }
     public double spread(int burst) { return cold + (hot - cold) * Math.min(20, Math.max(0, burst)) / 20; }
-    public double penetration(CannonAmmo ammo) { return sliding() && ammo == CannonAmmo.HEI ? .8 : ammo.penetration; }
+    public double penetration(CannonAmmo ammo) { return ammo.penetration; }
     public float direct(CannonAmmo ammo, boolean armored) {
         return (float)(power * ammo.damage * (armored ? penetration(ammo) : 1));
     }
     public double radius(CannonAmmo ammo) {
-        if (ammo == CannonAmmo.VT) return proximityRadius();
+        if (ammo == CannonAmmo.VT) return switch (caliberMm) {
+            case 40 -> 4.8; case 57 -> 6; case 75 -> 7; default -> 0;
+        };
         return ammo == CannonAmmo.APHE ? (large() ? 1.8 : 1.2) : (large() ? 3.2 : 2.2) * ammo.radius;
     }
-    public float splash(CannonAmmo ammo, double distance) {
-        double radius = radius(ammo);
-        if (radius <= 0 || distance > radius) return 0;
-        double core = sliding() ? switch (ammo) {
-            case HEI, VT -> 2.2;
+    public double fullRadius(CannonAmmo ammo) {
+        if (ammo == CannonAmmo.VT) return switch (caliberMm) {
+            case 40 -> 3.2; case 57 -> 4; case 75 -> 4.6; default -> 0;
+        };
+        return sliding() ? switch (ammo) {
+            case HEI -> 2.2;
             case APHE -> 1.2;
             default -> 0;
         } : 0;
+    }
+
+    public float splash(CannonAmmo ammo, double distance) {
+        double radius = radius(ammo);
+        if (radius <= 0 || distance > radius) return 0;
+        double core = fullRadius(ammo);
         double edge = Math.max(0, (distance - core) / (radius - core));
         return (float)(power / 14 * ammo.splash * (10 - 2 * edge));
     }

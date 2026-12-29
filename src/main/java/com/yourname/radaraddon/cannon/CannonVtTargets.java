@@ -61,8 +61,8 @@ final class CannonVtTargets {
     }
 
     /** Return the earliest visible trigger along this tick, never beyond a direct hit. */
-    Vec3 first(ServerLevel level, AircraftCannonShell round, Vec3 start, Vec3 stop) {
-        double armed = CannonVtFuse.armedFrom(muzzle, start, stop);
+    Vec3 first(ServerLevel level, AutocannonShellEntity round, Vec3 start, Vec3 stop) {
+        double armed = CannonVtFuse.armedFrom(muzzle, start, stop, round.tickCount, round.armingDistance());
         if (armed == CannonVtFuse.MISS || radius <= 0) return null;
         double nearest = CannonVtFuse.MISS;
         Vec3 point = null;

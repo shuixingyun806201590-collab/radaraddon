@@ -204,6 +204,7 @@ public final class CraftClient {
                 net.minecraft.client.Camera.class,"m_90572_",float.class,float.class);
             cameraRotation.invoke(e.getCamera(),(float)view.yaw(),(float)view.pitch());
             e.setYaw((float)view.yaw());e.setPitch((float)view.pitch());e.setRoll(photoRoll);
+            com.yourname.radaraddon.client.ClientRecoilHandler.applyCannonShake(e);
             HudWorldProjector.setViewRoll(photoRoll);
             photoPosition=at;
         }catch(ReflectiveOperationException|RuntimeException ex){

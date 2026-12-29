@@ -1,0 +1,285 @@
+package com.yourname.radaraddon.cannon.client;
+
+import com.yourname.radaraddon.audio.RadarAudioClient;
+import com.yourname.radaraddon.cannon.seat.CannonAudioPacket;
+import com.yourname.radaraddon.client.LaserPodClientController;
+import com.yourname.radaraddon.client.MissileChaseCamController;
+import com.yourname.radaraddon.client.HitSfxClientConfig;
+import com.yourname.radaraddon.sfx.hit.*;
+import com.yourname.radaraddon.testflight.craft.client.FlightPhotoView;
+import com.yourname.radaraddon.vs2.ShipAnchor;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.client.resources.sounds.SoundInstance;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+import java.util.ArrayList;
+import static com.yourname.radaraddon.cannon.CannonSoundRules.*;
+import static com.yourname.radaraddon.cannon.seat.CannonAudioPacket.*;
+
+/** Camera-local selection. No client chunk or block entity is required to hear a distant battery. */
+@Mod.EventBusSubscriber(modid = "radaraddon", value = Dist.CLIENT)
+public final class CannonAudioClient {
+    private static final int MAX_PENDING = 512, MAX_SOURCES = 24;
+    private static final ArrayList<CannonAudioClient> queue = new ArrayList<>();
+    private static final Long2ObjectOpenHashMap<CannonAudioClient> active = new Long2ObjectOpenHashMap<>();
+    private static final RandomSource RANDOM = RandomSource.create();
+    private static final boolean LOG = Boolean.getBoolean("radaraddon.cannon.audio.log");
+    private static final org.slf4j.Logger LOGGER = org.slf4j.LoggerFactory.getLogger("radaraddon");
+    private static final HitSfxClientGate CONTACTS = new HitSfxClientGate(), BLASTS = new HitSfxClientGate();
+    private static ClientLevel world;
+    private static long clock, rider;
+    private static int budget;
+    private CannonAudioPacket packet;
+    private long due;
+    private CannonFiringLoop[] loops;
+
+    private CannonAudioClient(CannonAudioPacket packet, long due) {
+        this.packet = packet;
+        this.due = due;
+    }
+
+    private static void reset(ClientLevel next) {
+        for (var source : active.values()) if (source.loops != null)
+            for (var loop : source.loops) if (loop != null) loop.discard();
+        queue.clear();
+        CONTACTS.clear();
+        BLASTS.clear();
+        active.clear();
+        world = next;
+        clock = rider = 0;
+    }
+
+    @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut e) { reset(null); }
+
+    private static long cockpit(Minecraft mc) {
+        if (mc.player == null || !mc.player.isPassenger() || MissileChaseCamController.isActive()) return 0;
+        boolean optics = FlightPhotoView.selected() || LaserPodClientController.isActive();
+        if (!optics && (!mc.options.getCameraType().isFirstPerson() || mc.getCameraEntity() != mc.player)) return 0;
+        return VsPhysics.shipId(VsPhysics.seatedShip(mc.player));
+    }
+
+    public static void receive(CannonAudioPacket packet) {
+        var mc = Minecraft.getInstance();
+        if (mc.level == null || !packet.dimension().equals(mc.level.dimension().location())) return;
+        if (world != mc.level) reset(mc.level);
+        if (queue.size() >= MAX_PENDING && (packet.action() != STOP || !reserveStop())) return;
+        var p = packet.point();
+        var eye = mc.gameRenderer.getMainCamera().getPosition();
+        double d = eye.distanceTo(new Vec3(p.wx, p.wy, p.wz));
+        boolean pass = packet.action() == PASS_SUB || packet.action() == PASS_SUPER;
+        long arrival = clock + (pass || p.onShip() && p.shipId == cockpit(mc) ? 0 :
+                Math.min(38, HitSfxRules.delayTicks(d)));
+        // A rapidly approaching aircraft's STOP must never precede its last pulse.
+        if (packet.gun().rapid() && packet.action() <= STOP) for (int i = queue.size()-1; i >= 0; --i) {
+            var pending = queue.get(i);
+            if (pending.packet.source() == packet.source()) {
+                arrival = Math.max(arrival, pending.due);
+                break;
+            }
+        }
+        queue.add(new CannonAudioClient(packet, arrival));
+    }
+
+    /** Keep STOP in source order. A burst of distant impacts must not strand a running bed. */
+    private static boolean reserveStop() {
+        int victim = -1;
+        long latest = Long.MIN_VALUE;
+        for (int i = queue.size()-1; i >= 0; --i) {
+            var pending = queue.get(i);
+            int action = pending.packet.action();
+            if (action >= BLAST) {
+                victim = i;
+                break;
+            }
+            if (action != STOP && pending.due > latest) {
+                victim = i;
+                latest = pending.due;
+            }
+        }
+        if (victim < 0) return false;
+        queue.remove(victim);
+        return true;
+    }
+
+    @SubscribeEvent public static void tick(TickEvent.ClientTickEvent e) {
+        if (e.phase != TickEvent.Phase.END) return;
+        var mc = Minecraft.getInstance();
+        if (world != mc.level) reset(mc.level);
+        if (mc.level == null || mc.isPaused()) return;
+        if (queue.isEmpty() && active.isEmpty()) { clock++; return; }
+        rider = cockpit(mc);
+        int shots = 0;
+        for (var cue : queue)
+            if (cue.due <= clock && cue.packet.action() == FIRE && !cue.packet.gun().rapid()) shots++;
+        budget = 32;
+        int keep = 0;
+        for (int i = 0; i < queue.size(); i++) {
+            var cue = queue.get(i);
+            if (cue.due <= clock) cue.accept(mc, groupGain(shots + active.size()));
+            else queue.set(keep++, cue);
+        }
+        if (keep < queue.size()) queue.subList(keep, queue.size()).clear();
+        float trim = groupGain(active.size() + shots);
+        for (var it = active.values().iterator(); it.hasNext();) {
+            var source = it.next();
+            if (source.due <= clock) {
+                source.finish(mc, trim);
+                it.remove();
+            } else if (source.loops != null) source.mix(mc, "_loop", trim);
+        }
+        clock++;
+    }
+
+    private void accept(Minecraft mc, float trim) {
+        int cue = packet.action();
+        long key = packet.source();
+        if (cue >= BLAST) {
+            impact(mc, cue);
+            return;
+        }
+        if (cue == LOAD || cue == EMPTY) {
+            int mm = packet.gun().caliberMm;
+            mechanical(mc, cue == LOAD ? "cannon_mix.load." + mm : "aircraft_cannon_" + mm + "mm_bolt", .80f);
+            return;
+        }
+        if (!packet.gun().rapid()) {
+            if (cue == FIRE) mix(mc, "", trim);
+            return;
+        }
+        var previous = active.get(key);
+        if (cue == STOP) {
+            if (previous != null) {
+                active.remove(key);
+                previous.finish(mc, trim);
+            }
+            return;
+        }
+        if (previous != null && (previous.packet.gun() != packet.gun()
+                || previous.packet.point().shipId != packet.point().shipId || cue == SPIN)) {
+            previous.finish(mc, trim);
+            active.remove(key);
+            previous = null;
+        }
+        if (previous == null) {
+            if (active.size() >= MAX_SOURCES) return;
+            active.put(key, this);
+            previous = this;
+        }
+        previous.packet = packet;
+        previous.due = clock + TIMEOUT;
+        if (cue == SPIN) {
+            mechanical(mc, "cannon_mix." + bank(packet.gun()) + ".spin", .68f * trim);
+        } else if (previous.loops == null) {
+            previous.loops = new CannonFiringLoop[4];
+            mix(mc, "_start", .9f * trim);
+        }
+    }
+
+    private void finish(Minecraft mc, float trim) {
+        if (loops != null) {
+            for (var loop : loops) if (loop != null) loop.release();
+            mix(mc, "_end", .82f * trim);
+        }
+        if (packet.gun().spinUp > 0)
+            mechanical(mc, "cannon_mix." + bank(packet.gun()) + ".coast", .52f * trim);
+    }
+
+    private void impact(Minecraft mc, int cue) {
+        if (!HitSfxClientConfig.enabled() || budget <= 8) return;
+        var p = packet.point();
+        boolean pass = cue == PASS_SUB || cue == PASS_SUPER;
+        if (pass && !HitSfxClientConfig.flyby()) return;
+        HitSfxMaterial material = cue >= IMPACT ? HitSfxMaterial.byId(cue - IMPACT) : HitSfxMaterial.CONCRETE;
+        var kind = switch (cue) {
+            case PASS_SUB -> HitSfxKind.FLYBY_SUB;
+            case PASS_SUPER -> HitSfxKind.FLYBY_SUPER;
+            default -> material == HitSfxMaterial.STEEL ? HitSfxKind.PENETRATE : HitSfxKind.SURFACE;
+        };
+        Vec3 point = new Vec3(p.wx, p.wy, p.wz);
+        double d = mc.gameRenderer.getMainCamera().getPosition().distanceTo(point);
+        // Use the source-verified material and pass banks. The larger shell extends their distance scale.
+        int mm = packet.gun().caliberMm;
+        double scaled = pass ? d : d * 320 / range(packet.gun());
+        var layer = HitSfxRules.layer(kind, HitSfxCaliber.MEDIUM, scaled);
+        if (layer == HitSfxLayer.NONE || (pass && !CONTACTS.firstFlyby((int)packet.source()))) return;
+        if (!(cue == BLAST ? BLASTS : CONTACTS).allowPlay(kind, p.wx, p.wy, p.wz, clock)) return;
+        String name;
+        if (cue == BLAST) {
+            String size = mm < 40 ? "light" : mm == 40 ? "medium" : "heavy";
+            name = "cannon_mix.blast." + size + "." + layer.id();
+        } else {
+            var sound = HitSfxSounds.get(HitSfxRules.eventName(kind, HitSfxCaliber.MEDIUM, material, layer));
+            if (sound == null) return;
+            name = sound.getLocation().getPath();
+        }
+        float strength = pass ? .72f : cue == BLAST ? (mm >= 57 ? .80f : .61f) : .50f;
+        float volume = strength * HitSfxClientConfig.volume() * HitSfxRules.gain(kind, HitSfxCaliber.MEDIUM, scaled, 1);
+        float pitch = (mm >= 57 ? .88f : 1f) * (.965f + RANDOM.nextFloat() * .07f);
+        play(mc, name, false, point, volume, pitch);
+    }
+
+    private void mechanical(Minecraft mc, String name, float gain) {
+        Vec3 point = ShipAnchor.resolve(mc.level, packet.point());
+        boolean cab = cabin(packet.point().shipId, rider, true);
+        double distance = mc.gameRenderer.getMainCamera().getPosition().distanceTo(point);
+        float falloff = cab ? 1 : (float)Math.max(0, 1 - distance / MECHANICAL_RANGE);
+        play(mc, name, cab, point, gain * falloff, .98f + RANDOM.nextFloat() * .04f);
+    }
+
+    private void mix(Minecraft mc, String part, float trim) {
+        boolean bed = part.equals("_loop");
+        var p = packet.point();
+        boolean cab = cabin(p.shipId, rider, true);
+        // The delayed one-shot travelled from the muzzle at emission, even if the plane has moved.
+        Vec3 point = bed || cab ? ShipAnchor.resolve(mc.level, p) : new Vec3(p.wx, p.wy, p.wz);
+        double distance = mc.gameRenderer.getMainCamera().getPosition().distanceTo(point);
+        float level = gain(packet.gun(), cab, distance) * trim;
+        float pitch = bed ? 1 : .98f + RANDOM.nextFloat() * .04f;
+        for (int zone = CAB; zone <= FAR; zone++) {
+            float volume = level * weight(zone, cab, distance);
+            if (!bed) {
+                if (volume > .005f) play(mc, event(packet.gun(), zone, part), cab, point, volume, pitch);
+                continue;
+            }
+            var loop = loops[zone];
+            if (volume <= .005f) {
+                if (loop != null) loop.release();
+                loops[zone] = null;
+            } else if (loop == null || loop.isStopped()) {
+                if (budget <= 0) continue;
+                var id = new ResourceLocation("radaraddon", event(packet.gun(), zone, part));
+                var sound = BuiltInRegistries.SOUND_EVENT.get(id);
+                if (sound == null) continue;
+                loops[zone] = new CannonFiringLoop(sound, p, cab, volume);
+                submit(mc, loops[zone]);
+            } else loop.update(p, volume);
+        }
+    }
+
+    private static void play(Minecraft mc, String name, boolean cab, Vec3 point, float gain, float pitch) {
+        if (gain <= .005f || budget <= 0) return;
+        submit(mc, new SimpleSoundInstance(new ResourceLocation("radaraddon", name), SoundSource.BLOCKS,
+                gain, pitch, RANDOM, false, 0, SoundInstance.Attenuation.NONE,
+                cab ? 0 : point.x, cab ? 0 : point.y, cab ? 0 : point.z, cab));
+    }
+
+    private static void submit(Minecraft mc, SoundInstance sound) {
+        budget--;
+        boolean independent = RadarAudioClient.play(sound, 0, false);
+        if (!independent) mc.getSoundManager().play(sound);
+        if (LOG) LOGGER.info("[CANNON_AUDIO] {} independent={}", sound.getLocation(), independent);
+    }
+}

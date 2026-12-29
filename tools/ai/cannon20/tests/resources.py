@@ -21,9 +21,15 @@ MOVING = {'aircraft_cannon_rotary_20mm': '_drum', 'heavy_rotary_cannon_30mm': '_
           'aircraft_cannon_40mm': '_barrel', 'aircraft_cannon_57mm': '_barrel', 'aircraft_cannon_75mm': '_barrel'}
 # The two long sleeves partially overlap their fixed shrouds at rest.
 JOINTS = {'aircraft_cannon_57mm': (22.88, 30), 'aircraft_cannon_75mm': (5.69, 37.4)}
-# Top edge of the curved feed and its drum socket in both item and mounted meshes.
-INLETS = {'aircraft_cannon_rotary_20mm': 5.55109, 'heavy_rotary_cannon_30mm': 12.22322,
-          'aircraft_cannon_40mm': 11.28601}
+# Outside Y of exposed magazine (if any), cartridge count, length and base radius.
+INLETS = {'aircraft_cannon_20mm': (None, 9, 4.94, .33809),
+          'aircraft_cannon_30mm': (None, 9, 9.81, .52890),
+          'twin_autocannon_30mm': (None, 10, 7.05, .35846),
+          'aircraft_cannon_rotary_20mm': (5.55109, 14, 6.20, .35134),
+          'heavy_rotary_cannon_30mm': (12.22322, 16, 11.95, .66780),
+          'aircraft_cannon_40mm': (11.28601, 13, 9.40, .57158),
+          'aircraft_cannon_57mm': (11.61097, 10, 12.15, .71673),
+          'aircraft_cannon_75mm': (-12.55850, 9, 9.01, .88280)}
 AMMO = ('ammo_hei', 'ammo_api', 'ammo_apds', 'ammo_aphe', 'ammo_vt')
 CALIBRES = (20, 30, 40, 57, 75)
 SHELLS = tuple(f'shell_{mm}mm_autocannon' for mm in CALIBRES)
@@ -166,8 +172,19 @@ def mesh(model, name, skin, span):
             f'{name}: muzzle or rear extent')
     key = name.removesuffix('_whole')
     if key in INLETS:
-        require(math.isclose(max(p[1] for p in points), INLETS[key], abs_tol=.001),
-                f'{name}: drum socket missing or moved')
+        height, count, length, radius = INLETS[key]
+        if height is not None:
+            outside = min if height < 0 else max
+            require(math.isclose(outside(p[1] for p in points), height, abs_tol=.001),
+                    f'{name}: drum socket missing or moved')
+        # Front and back cap centres must be coaxial, with the narrow cap facing -Z.
+        verts = {tuple(round(v * 10000) for v in point) for point in points}
+        dz = round(length * 10000)
+        def rim(x, y, z, r):
+            return any((x + round(r * 10000) + dx, y, z) in verts for dx in (-1, 0, 1))
+        aligned = sum((x, y, z + dz) in verts and rim(x, y, z, radius * .055)
+                      and rim(x, y, z + dz, radius) for x, y, z in verts)
+        require(aligned == count, f'{name}: {aligned}/{count} cartridges face the muzzle')
     uv = len(re.findall('^vt ', obj, re.M))
     faces = re.findall(r'^f (.+)', obj, re.M)
     require(faces and all(3 <= len(face.split()) <= 4 for face in faces), f'{name}: faces')

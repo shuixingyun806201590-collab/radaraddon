@@ -62,7 +62,7 @@ public final class FlightPhotoOptics {
         searching = 0;
         if (source.active()) return;
         RackSeekerTile.preparePhoto();
-        source.open(Minecraft.getInstance());
+        if (!FlightPhotoWeapons.cannonDirect()) source.open(Minecraft.getInstance());
         watchForRack = !source.active() && FlightPhotoSource.selectedRack() == null;
         syncKeys();
     }
@@ -273,6 +273,12 @@ public final class FlightPhotoOptics {
     }
 
     static void tick(Minecraft mc) {
+        // Avoid recapturing a ground aim while the flight cursor is steering the aircraft.
+        if (FlightPhotoWeapons.cannonDirect()) {
+            if (source.active() || ground != null) stop();
+            watchForRack = true;
+            return;
+        }
         stabilize(mc);
         if (searching > 0) searching--;
         if (!source.active() && !watchForRack) return;

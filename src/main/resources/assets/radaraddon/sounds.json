@@ -1454,5 +1454,512 @@
         "stream": false
       }
     ]
+  },
+  "cannon_mix.s20.cab": {
+    "subtitle": "subtitles.radaraddon.aircraft_cannon_20mm_fire",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/s20/cab_1", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400},
+      {"name": "radaraddon:cannon_mix/s20/cab_2", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400},
+      {"name": "radaraddon:cannon_mix/s20/cab_3", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400}
+    ]
+  },
+  "cannon_mix.s20.near": {
+    "subtitle": "subtitles.radaraddon.aircraft_cannon_20mm_fire",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/s20/near_1", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400},
+      {"name": "radaraddon:cannon_mix/s20/near_2", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400},
+      {"name": "radaraddon:cannon_mix/s20/near_3", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400}
+    ]
+  },
+  "cannon_mix.s20.mid": {
+    "subtitle": "subtitles.radaraddon.aircraft_cannon_20mm_fire",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/s20/mid_1", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400},
+      {"name": "radaraddon:cannon_mix/s20/mid_2", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400},
+      {"name": "radaraddon:cannon_mix/s20/mid_3", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400}
+    ]
+  },
+  "cannon_mix.s20.far": {
+    "subtitle": "subtitles.radaraddon.aircraft_cannon_20mm_fire",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/s20/far_1", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400},
+      {"name": "radaraddon:cannon_mix/s20/far_2", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400},
+      {"name": "radaraddon:cannon_mix/s20/far_3", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400}
+    ]
+  },
+  "cannon_mix.s30.cab": {
+    "subtitle": "subtitles.radaraddon.aircraft_cannon_30mm_fire",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/s30/cab_1", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400},
+      {"name": "radaraddon:cannon_mix/s30/cab_2", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400},
+      {"name": "radaraddon:cannon_mix/s30/cab_3", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400}
+    ]
+  },
+  "cannon_mix.s30.near": {
+    "subtitle": "subtitles.radaraddon.aircraft_cannon_30mm_fire",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/s30/near_1", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400},
+      {"name": "radaraddon:cannon_mix/s30/near_2", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400},
+      {"name": "radaraddon:cannon_mix/s30/near_3", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400}
+    ]
+  },
+  "cannon_mix.s30.mid": {
+    "subtitle": "subtitles.radaraddon.aircraft_cannon_30mm_fire",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/s30/mid_1", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400},
+      {"name": "radaraddon:cannon_mix/s30/mid_2", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400},
+      {"name": "radaraddon:cannon_mix/s30/mid_3", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400}
+    ]
+  },
+  "cannon_mix.s30.far": {
+    "subtitle": "subtitles.radaraddon.aircraft_cannon_30mm_fire",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/s30/far_1", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400},
+      {"name": "radaraddon:cannon_mix/s30/far_2", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400},
+      {"name": "radaraddon:cannon_mix/s30/far_3", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400}
+    ]
+  },
+  "cannon_mix.s40.cab": {
+    "subtitle": "subtitles.radaraddon.aircraft_cannon_40mm_fire",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/s40/cab_1", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400},
+      {"name": "radaraddon:cannon_mix/s40/cab_2", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400},
+      {"name": "radaraddon:cannon_mix/s40/cab_3", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400}
+    ]
+  },
+  "cannon_mix.s40.near": {
+    "subtitle": "subtitles.radaraddon.aircraft_cannon_40mm_fire",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/s40/near_1", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400},
+      {"name": "radaraddon:cannon_mix/s40/near_2", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400},
+      {"name": "radaraddon:cannon_mix/s40/near_3", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400}
+    ]
+  },
+  "cannon_mix.s40.mid": {
+    "subtitle": "subtitles.radaraddon.aircraft_cannon_40mm_fire",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/s40/mid_1", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400},
+      {"name": "radaraddon:cannon_mix/s40/mid_2", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400},
+      {"name": "radaraddon:cannon_mix/s40/mid_3", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400}
+    ]
+  },
+  "cannon_mix.s40.far": {
+    "subtitle": "subtitles.radaraddon.aircraft_cannon_40mm_fire",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/s40/far_1", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400},
+      {"name": "radaraddon:cannon_mix/s40/far_2", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400},
+      {"name": "radaraddon:cannon_mix/s40/far_3", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400}
+    ]
+  },
+  "cannon_mix.s57.cab": {
+    "subtitle": "subtitles.radaraddon.aircraft_cannon_57mm_fire",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/s57/cab_1", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 640},
+      {"name": "radaraddon:cannon_mix/s57/cab_2", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 640},
+      {"name": "radaraddon:cannon_mix/s57/cab_3", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 640}
+    ]
+  },
+  "cannon_mix.s57.near": {
+    "subtitle": "subtitles.radaraddon.aircraft_cannon_57mm_fire",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/s57/near_1", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 640},
+      {"name": "radaraddon:cannon_mix/s57/near_2", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 640},
+      {"name": "radaraddon:cannon_mix/s57/near_3", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 640}
+    ]
+  },
+  "cannon_mix.s57.mid": {
+    "subtitle": "subtitles.radaraddon.aircraft_cannon_57mm_fire",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/s57/mid_1", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 640},
+      {"name": "radaraddon:cannon_mix/s57/mid_2", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 640},
+      {"name": "radaraddon:cannon_mix/s57/mid_3", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 640}
+    ]
+  },
+  "cannon_mix.s57.far": {
+    "subtitle": "subtitles.radaraddon.aircraft_cannon_57mm_fire",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/s57/far_1", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 640},
+      {"name": "radaraddon:cannon_mix/s57/far_2", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 640},
+      {"name": "radaraddon:cannon_mix/s57/far_3", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 640}
+    ]
+  },
+  "cannon_mix.s75.cab": {
+    "subtitle": "subtitles.radaraddon.aircraft_cannon_75mm_fire",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/s75/cab_1", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 640},
+      {"name": "radaraddon:cannon_mix/s75/cab_2", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 640},
+      {"name": "radaraddon:cannon_mix/s75/cab_3", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 640}
+    ]
+  },
+  "cannon_mix.s75.near": {
+    "subtitle": "subtitles.radaraddon.aircraft_cannon_75mm_fire",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/s75/near_1", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 640},
+      {"name": "radaraddon:cannon_mix/s75/near_2", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 640},
+      {"name": "radaraddon:cannon_mix/s75/near_3", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 640}
+    ]
+  },
+  "cannon_mix.s75.mid": {
+    "subtitle": "subtitles.radaraddon.aircraft_cannon_75mm_fire",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/s75/mid_1", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 640},
+      {"name": "radaraddon:cannon_mix/s75/mid_2", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 640},
+      {"name": "radaraddon:cannon_mix/s75/mid_3", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 640}
+    ]
+  },
+  "cannon_mix.s75.far": {
+    "subtitle": "subtitles.radaraddon.aircraft_cannon_75mm_fire",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/s75/far_1", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 640},
+      {"name": "radaraddon:cannon_mix/s75/far_2", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 640},
+      {"name": "radaraddon:cannon_mix/s75/far_3", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 640}
+    ]
+  },
+  "cannon_mix.r20.cab_start": {
+    "subtitle": "subtitles.radaraddon.aircraft_cannon_rotary_20mm_fire_loop",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/r20/cab_start", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400}
+    ]
+  },
+  "cannon_mix.r20.cab_loop": {
+    "subtitle": "subtitles.radaraddon.aircraft_cannon_rotary_20mm_fire_loop",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/r20/cab_loop", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400}
+    ]
+  },
+  "cannon_mix.r20.cab_end": {
+    "subtitle": "subtitles.radaraddon.aircraft_cannon_rotary_20mm_fire_loop",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/r20/cab_end", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400}
+    ]
+  },
+  "cannon_mix.r20.near_start": {
+    "subtitle": "subtitles.radaraddon.aircraft_cannon_rotary_20mm_fire_loop",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/r20/near_start", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400}
+    ]
+  },
+  "cannon_mix.r20.near_loop": {
+    "subtitle": "subtitles.radaraddon.aircraft_cannon_rotary_20mm_fire_loop",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/r20/near_loop", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400}
+    ]
+  },
+  "cannon_mix.r20.near_end": {
+    "subtitle": "subtitles.radaraddon.aircraft_cannon_rotary_20mm_fire_loop",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/r20/near_end", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400}
+    ]
+  },
+  "cannon_mix.r20.mid_start": {
+    "subtitle": "subtitles.radaraddon.aircraft_cannon_rotary_20mm_fire_loop",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/r20/mid_start", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400}
+    ]
+  },
+  "cannon_mix.r20.mid_loop": {
+    "subtitle": "subtitles.radaraddon.aircraft_cannon_rotary_20mm_fire_loop",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/r20/mid_loop", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400}
+    ]
+  },
+  "cannon_mix.r20.mid_end": {
+    "subtitle": "subtitles.radaraddon.aircraft_cannon_rotary_20mm_fire_loop",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/r20/mid_end", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400}
+    ]
+  },
+  "cannon_mix.r20.far_start": {
+    "subtitle": "subtitles.radaraddon.aircraft_cannon_rotary_20mm_fire_loop",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/r20/far_start", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400}
+    ]
+  },
+  "cannon_mix.r20.far_loop": {
+    "subtitle": "subtitles.radaraddon.aircraft_cannon_rotary_20mm_fire_loop",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/r20/far_loop", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400}
+    ]
+  },
+  "cannon_mix.r20.far_end": {
+    "subtitle": "subtitles.radaraddon.aircraft_cannon_rotary_20mm_fire_loop",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/r20/far_end", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400}
+    ]
+  },
+  "cannon_mix.r20.spin": {
+    "subtitle": "subtitles.radaraddon.aircraft_cannon_20mm_bolt",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/r20/spin", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 40}
+    ]
+  },
+  "cannon_mix.r20.coast": {
+    "subtitle": "subtitles.radaraddon.aircraft_cannon_20mm_bolt",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/r20/coast", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 40}
+    ]
+  },
+  "cannon_mix.r30.cab_start": {
+    "subtitle": "subtitles.radaraddon.heavy_rotary_cannon_30mm_fire_loop",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/r30/cab_start", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400}
+    ]
+  },
+  "cannon_mix.r30.cab_loop": {
+    "subtitle": "subtitles.radaraddon.heavy_rotary_cannon_30mm_fire_loop",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/r30/cab_loop", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400}
+    ]
+  },
+  "cannon_mix.r30.cab_end": {
+    "subtitle": "subtitles.radaraddon.heavy_rotary_cannon_30mm_fire_loop",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/r30/cab_end", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400}
+    ]
+  },
+  "cannon_mix.r30.near_start": {
+    "subtitle": "subtitles.radaraddon.heavy_rotary_cannon_30mm_fire_loop",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/r30/near_start", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400}
+    ]
+  },
+  "cannon_mix.r30.near_loop": {
+    "subtitle": "subtitles.radaraddon.heavy_rotary_cannon_30mm_fire_loop",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/r30/near_loop", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400}
+    ]
+  },
+  "cannon_mix.r30.near_end": {
+    "subtitle": "subtitles.radaraddon.heavy_rotary_cannon_30mm_fire_loop",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/r30/near_end", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400}
+    ]
+  },
+  "cannon_mix.r30.mid_start": {
+    "subtitle": "subtitles.radaraddon.heavy_rotary_cannon_30mm_fire_loop",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/r30/mid_start", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400}
+    ]
+  },
+  "cannon_mix.r30.mid_loop": {
+    "subtitle": "subtitles.radaraddon.heavy_rotary_cannon_30mm_fire_loop",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/r30/mid_loop", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400}
+    ]
+  },
+  "cannon_mix.r30.mid_end": {
+    "subtitle": "subtitles.radaraddon.heavy_rotary_cannon_30mm_fire_loop",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/r30/mid_end", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400}
+    ]
+  },
+  "cannon_mix.r30.far_start": {
+    "subtitle": "subtitles.radaraddon.heavy_rotary_cannon_30mm_fire_loop",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/r30/far_start", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400}
+    ]
+  },
+  "cannon_mix.r30.far_loop": {
+    "subtitle": "subtitles.radaraddon.heavy_rotary_cannon_30mm_fire_loop",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/r30/far_loop", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400}
+    ]
+  },
+  "cannon_mix.r30.far_end": {
+    "subtitle": "subtitles.radaraddon.heavy_rotary_cannon_30mm_fire_loop",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/r30/far_end", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400}
+    ]
+  },
+  "cannon_mix.r30.spin": {
+    "subtitle": "subtitles.radaraddon.aircraft_cannon_30mm_bolt",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/r30/spin", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 40}
+    ]
+  },
+  "cannon_mix.r30.coast": {
+    "subtitle": "subtitles.radaraddon.aircraft_cannon_30mm_bolt",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/r30/coast", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 40}
+    ]
+  },
+  "cannon_mix.t30.cab_start": {
+    "subtitle": "subtitles.radaraddon.twin_autocannon_30mm_fire_loop",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/t30/cab_start", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400}
+    ]
+  },
+  "cannon_mix.t30.cab_loop": {
+    "subtitle": "subtitles.radaraddon.twin_autocannon_30mm_fire_loop",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/t30/cab_loop", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400}
+    ]
+  },
+  "cannon_mix.t30.cab_end": {
+    "subtitle": "subtitles.radaraddon.twin_autocannon_30mm_fire_loop",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/t30/cab_end", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400}
+    ]
+  },
+  "cannon_mix.t30.near_start": {
+    "subtitle": "subtitles.radaraddon.twin_autocannon_30mm_fire_loop",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/t30/near_start", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400}
+    ]
+  },
+  "cannon_mix.t30.near_loop": {
+    "subtitle": "subtitles.radaraddon.twin_autocannon_30mm_fire_loop",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/t30/near_loop", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400}
+    ]
+  },
+  "cannon_mix.t30.near_end": {
+    "subtitle": "subtitles.radaraddon.twin_autocannon_30mm_fire_loop",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/t30/near_end", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400}
+    ]
+  },
+  "cannon_mix.t30.mid_start": {
+    "subtitle": "subtitles.radaraddon.twin_autocannon_30mm_fire_loop",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/t30/mid_start", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400}
+    ]
+  },
+  "cannon_mix.t30.mid_loop": {
+    "subtitle": "subtitles.radaraddon.twin_autocannon_30mm_fire_loop",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/t30/mid_loop", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400}
+    ]
+  },
+  "cannon_mix.t30.mid_end": {
+    "subtitle": "subtitles.radaraddon.twin_autocannon_30mm_fire_loop",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/t30/mid_end", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400}
+    ]
+  },
+  "cannon_mix.t30.far_start": {
+    "subtitle": "subtitles.radaraddon.twin_autocannon_30mm_fire_loop",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/t30/far_start", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400}
+    ]
+  },
+  "cannon_mix.t30.far_loop": {
+    "subtitle": "subtitles.radaraddon.twin_autocannon_30mm_fire_loop",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/t30/far_loop", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400}
+    ]
+  },
+  "cannon_mix.t30.far_end": {
+    "subtitle": "subtitles.radaraddon.twin_autocannon_30mm_fire_loop",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/t30/far_end", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400}
+    ]
+  },
+  "cannon_mix.load.20": {
+    "subtitle": "subtitles.radaraddon.aircraft_cannon_20mm_bolt",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/load/20_1", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 40},
+      {"name": "radaraddon:cannon_mix/load/20_2", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 40}
+    ]
+  },
+  "cannon_mix.load.30": {
+    "subtitle": "subtitles.radaraddon.aircraft_cannon_30mm_bolt",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/load/30_1", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 40},
+      {"name": "radaraddon:cannon_mix/load/30_2", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 40}
+    ]
+  },
+  "cannon_mix.load.40": {
+    "subtitle": "subtitles.radaraddon.aircraft_cannon_40mm_bolt",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/load/40_1", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 40},
+      {"name": "radaraddon:cannon_mix/load/40_2", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 40}
+    ]
+  },
+  "cannon_mix.load.57": {
+    "subtitle": "subtitles.radaraddon.aircraft_cannon_57mm_bolt",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/load/57_1", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 40},
+      {"name": "radaraddon:cannon_mix/load/57_2", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 40}
+    ]
+  },
+  "cannon_mix.load.75": {
+    "subtitle": "subtitles.radaraddon.aircraft_cannon_75mm_bolt",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/load/75_1", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 40},
+      {"name": "radaraddon:cannon_mix/load/75_2", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 40}
+    ]
+  },
+  "cannon_mix.blast.light.near": {
+    "subtitle": "subtitles.radaraddon.hit_surface",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/blast/light_near_1", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 640},
+      {"name": "radaraddon:cannon_mix/blast/light_near_2", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 640},
+      {"name": "radaraddon:cannon_mix/blast/light_near_3", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 640}
+    ]
+  },
+  "cannon_mix.blast.light.mid": {
+    "subtitle": "subtitles.radaraddon.hit_surface",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/blast/light_mid_1", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 640},
+      {"name": "radaraddon:cannon_mix/blast/light_mid_2", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 640},
+      {"name": "radaraddon:cannon_mix/blast/light_mid_3", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 640}
+    ]
+  },
+  "cannon_mix.blast.light.far": {
+    "subtitle": "subtitles.radaraddon.hit_surface",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/blast/light_far_1", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 640},
+      {"name": "radaraddon:cannon_mix/blast/light_far_2", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 640},
+      {"name": "radaraddon:cannon_mix/blast/light_far_3", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 640}
+    ]
+  },
+  "cannon_mix.blast.medium.near": {
+    "subtitle": "subtitles.radaraddon.hit_surface",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/blast/medium_near_1", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 640},
+      {"name": "radaraddon:cannon_mix/blast/medium_near_2", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 640},
+      {"name": "radaraddon:cannon_mix/blast/medium_near_3", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 640}
+    ]
+  },
+  "cannon_mix.blast.medium.mid": {
+    "subtitle": "subtitles.radaraddon.hit_surface",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/blast/medium_mid_1", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 640},
+      {"name": "radaraddon:cannon_mix/blast/medium_mid_2", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 640},
+      {"name": "radaraddon:cannon_mix/blast/medium_mid_3", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 640}
+    ]
+  },
+  "cannon_mix.blast.medium.far": {
+    "subtitle": "subtitles.radaraddon.hit_surface",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/blast/medium_far_1", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 640},
+      {"name": "radaraddon:cannon_mix/blast/medium_far_2", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 640},
+      {"name": "radaraddon:cannon_mix/blast/medium_far_3", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 640}
+    ]
+  },
+  "cannon_mix.blast.heavy.near": {
+    "subtitle": "subtitles.radaraddon.hit_surface",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/blast/heavy_near_1", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 640},
+      {"name": "radaraddon:cannon_mix/blast/heavy_near_2", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 640},
+      {"name": "radaraddon:cannon_mix/blast/heavy_near_3", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 640}
+    ]
+  },
+  "cannon_mix.blast.heavy.mid": {
+    "subtitle": "subtitles.radaraddon.hit_surface",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/blast/heavy_mid_1", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 640},
+      {"name": "radaraddon:cannon_mix/blast/heavy_mid_2", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 640},
+      {"name": "radaraddon:cannon_mix/blast/heavy_mid_3", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 640}
+    ]
+  },
+  "cannon_mix.blast.heavy.far": {
+    "subtitle": "subtitles.radaraddon.hit_surface",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/blast/heavy_far_1", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 640},
+      {"name": "radaraddon:cannon_mix/blast/heavy_far_2", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 640},
+      {"name": "radaraddon:cannon_mix/blast/heavy_far_3", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 640}
+    ]
   }
 }

@@ -1,7 +1,9 @@
 """57 mm geometry in sixteenths. Bore at (8,8), muzzle toward -Z."""
 if __package__:
+    from .aircraft_cannon_feed import install_large
     from .aircraft_cannon import Mesh, ring, shoulder
 else:
+    from aircraft_cannon_feed import install_large
     from aircraft_cannon import Mesh, ring, shoulder
 
 
@@ -190,97 +192,12 @@ def magazine(m):
         m.box((u-.16,11.29,81.8),(u+.16,12.24,98.58),1,west=3,east=3)
 
 
-def feed(m):
-    # Short return chute wrapping from the sloped upper magazine shoulder
-    # down the side to the receiver. Both ends are sealed by folded flanges.
-    def section(z,extra):
-        return [(11.15,7.14-extra,z),(13.55,7.14-extra,z),
-                (14.23+extra,7.82-extra,z),(14.23+extra,11.70,z),
-                (13.26+extra,12.67,z),(11.8,12.67,z),
-                (11.8,11.36,z),(11.15,11.36,z)]
-    def strip(poly,a,b,mats):
-        lo,hi=[(x,y,a) for x,y in poly],[(x,y,b) for x,y in poly]
-        m.span(lo,hi,mats)
-        m.disc(lo,1,False)
-        m.disc(hi,1,True)
-    m.box((11.25,7.29,83),(12.31,11.91,97.48),1,east=0)
-    strip([(11.13,7.13),(13.58,7.13),(14.18,7.73),(14.18,7.81),
-           (11.13,7.81)],82.96,97.51,[1,2,3,1,1])
-    strip([(11.36,11.44),(14.18,11.44),(14.18,11.64),(13.26,12.56),
-           (12.11,12.56),(11.36,11.81)],82.96,97.51,[1,3,3,2,2,1])
-    for z1,z2 in ((82.34,83.57),(96.86,98.13)):
-        front,back=section(z1,.18),section(z2,.18)
-        m.span(front,back,[1,3,2,3,2,1,1,1])
-        m.disc(front,2,False)
-        m.disc(back,2,True)
-        d=(z1+z2)/2
-        m.box((14.37,8.08,d-.29),(14.56,10.98,d+.29),1,east=3)
-        for y in (7.92,11.13):
-            m.box((12.17,y-.17,z1-.075),(12.51,y+.17,z2+.075),1,up=4)
-            m.box((13.43,y-.17,z1-.075),(13.77,y+.17,z2+.075),1,up=4)
-    for z in (88.8,93.62):
-        m.box((12.22,7.7,z),(12.61,11.59,z+.45),1,east=3)
-    for z in (85.1,94.83):
-        strip([(13.09,12.43),(14.06,11.46),(14.23,11.73),
-               (13.28,12.68)],z,z+.48,[1,2,3,1])
-
-
-def cartridge(m,y,band):
-    # Each necked case, narrow ID ring and pointed nose forms a separate solid.
-    x=13.17
-    front,back=84.13,96.28
-    r=.83
-    def p(t,v,mat):
-        return front+(back-front)*t,v*r,mat
-    m.turn([p(0,.066,None),p(.067,.43,3),p(.152,.65,4),p(.173,.68,band),
-            p(.254,.71,3),p(.262,.77,6),p(.315,.77,7),p(.36,.956,6),
-            p(.92,1.0,'rim'),p(.934,.88,6),p(.956,.88,6),p(.965,1,7),
-            p(1,1,6)],n=10,x=x,y=y,cap=6)
-    m.disc(ring(front,.066*r,10,x,y),3,False)
-
-
-CLAMPS=(89.27,93.69)
-
-
-def link(m,y):
-    # Chamfered paired link straps with a shallow fold on the exposed side.
-    for z in CLAMPS:
-        m.turn([(z-.40,.768,None),(z-.40,.876,1),(z-.30,.923,3),
-                (z+.28,.923,1),(z+.40,.878,2),(z+.40,.768,1),
-                (z-.40,.768,1)],n=10,x=13.17,y=y)
-        m.box((14.00,y-.228,z-.29),(14.14,y+.228,z+.26),1,east=2)
-        m.box((14.10,y-.06,z-.24),(14.17,y+.06,z+.21),1,east=3)
-
-
-def joiners(m):
-    # Cross tabs lock the two pairs of rings to one another and the guide lips.
-    for z in CLAMPS:
-        m.box((12.56,9.39,z-.23),(13.74,9.86,z+.23),1,east=2)
-        m.box((13.72,9.5,z-.125),(13.83,9.75,z+.125),1,east=4)
-        for y in (7.89,11.36):
-            m.box((13.34,y-.21,z-.255),(13.77,y+.21,z+.255),1,east=3)
-            m.box((13.67,y-.14,z-.215),(13.98,y+.14,z+.215),1,east=2)
-    # Two small folded catches at each guide rail hold the window sides.
-    for z in (87.3,95.41):
-        for y,s in ((7.72,1),(11.52,-1)):
-            poly=[(13.76,y-s*.085,z-.32),(13.76,y-s*.085,z+.32),
-                  (13.76,y+s*.23,z+.32),(13.76,y+s*.41,z+.14),
-                  (13.76,y+s*.41,z-.14),(13.76,y+s*.23,z-.32)]
-            plate(m,poly,(.48,0,0),1,3)
-
-
 def build():
     parts={}
     for key,fn in (('muzzle_sleeve',sleeve),('barrel_main',tube),
                    ('mantlet_collar',bearing),('mantlet_shroud',mantlet),('receiver_housing',receiver),
-                   ('ammo_bay_box',magazine),('feed_chute',feed)):
+                   ('ammo_bay_box',magazine)):
         m=parts[key]=Mesh()
         fn(m)
-    for i,(y,band) in enumerate(((10.53,8),(8.72,7)),1):
-        m=parts['cartridge_'+str(i)]=Mesh()
-        cartridge(m,y,band)
-        m=parts['belt_link_'+str(i)]=Mesh()
-        link(m,y)
-    m=parts['feed_clips']=Mesh()
-    joiners(m)
+    install_large(parts,57)
     return parts

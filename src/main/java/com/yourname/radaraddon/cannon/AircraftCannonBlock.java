@@ -85,7 +85,7 @@ public final class AircraftCannonBlock extends BaseEntityBlock implements IWrenc
 
     @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) { builder.add(FACING); }
     @Override public BlockState getStateForPlacement(BlockPlaceContext ctx) {
-        return defaultBlockState().setValue(FACING, ctx.getNearestLookingDirection());
+        return defaultBlockState().setValue(FACING, ctx.getHorizontalDirection().getOpposite());
     }
     @Override public BlockState rotate(BlockState state, Rotation rotation) {
         return state.setValue(FACING, rotation.rotate(state.getValue(FACING)));
@@ -112,10 +112,10 @@ public final class AircraftCannonBlock extends BaseEntityBlock implements IWrenc
         Vec3 up = right.cross(Vec3.atLowerCornerOf(state.getValue(FACING).getNormal()));
         // Visual extents only. Include the feed elbow in the guide without adding rear collision.
         return switch (profile) {
-            case SINGLE_75 -> IWrenchTunableMount.axial(state, -65, -37, 5.425, 6.395)
-                    .move(right.scale(.445/16)).move(up.scale(-1.115/16));
-            case SINGLE_57 -> IWrenchTunableMount.axial(state, -62, -40, 5.175, 5.81)
-                    .move(right.scale(1.39/16)).move(up.scale(1.7/16));
+            case SINGLE_75 -> IWrenchTunableMount.axial(state, -65, -37, 6.62, 8.92)
+                    .move(right.scale(1.64/16)).move(up.scale(-3.64/16));
+            case SINGLE_57 -> IWrenchTunableMount.axial(state, -62, -40, 6.075, 7.86)
+                    .move(right.scale(2.285/16)).move(up.scale(3.755/16));
             case SINGLE_40 -> IWrenchTunableMount.axial(state, -55, -23, 5.605, 7.645)
                     .move(right.scale(2.105/16)).move(up.scale(3.645/16));
             case SINGLE_30 -> IWrenchTunableMount.axial(state, -42, -20, 6.375, 4.25).move(right.scale(2.625/16));

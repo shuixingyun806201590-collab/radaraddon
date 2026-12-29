@@ -2,7 +2,8 @@ package com.yourname.radaraddon.cannon;
 
 import com.yourname.radaraddon.aam.IWrenchTunableMount;
 import com.yourname.radaraddon.aam.RackVisualShift;
-import com.yourname.radaraddon.network.SafeClientDispatch;
+import com.yourname.radaraddon.cannon.seat.CannonAudioPacket;
+import com.yourname.radaraddon.vs2.ShipAnchorPoint;
 import com.yourname.radaraddon.cannon.seat.SeatCannonControl;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.core.BlockPos;
@@ -10,7 +11,6 @@ import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -29,6 +29,8 @@ public final class AircraftCannonBlockEntity extends BlockEntity {
     private int convergence = CannonConvergence.DEFAULT, sequence;
     private long lastRecoil = -100, lastMotor = -100;
     private float rotation;
+    private long lastPulse = -100;
+    private ShipAnchorPoint audioSource;
 
     public AircraftCannonBlockEntity(BlockPos pos, BlockState state) {
         super(AircraftCannonRegistry.GUN_BE.get(), pos, state);
@@ -126,32 +128,39 @@ public final class AircraftCannonBlockEntity extends BlockEntity {
             else stack.getOrCreateTag().putInt("ammo", offered - taken);
         }
         setChanged();
-        bolt(server, VsPhysics.viewerPosition(player));
+        action(server, CannonAudioPacket.LOAD);
     }
 
-    private void bolt(ServerLevel level, Vec3 point) {
-        var sound = switch (profile) {
-            case SINGLE_75 -> AircraftCannonRegistry.BOLT75;
-            case SINGLE_57 -> AircraftCannonRegistry.BOLT57;
-            case SINGLE_40 -> AircraftCannonRegistry.BOLT40;
-            default -> profile.large() ? AircraftCannonRegistry.BOLT30 : AircraftCannonRegistry.BOLT;
-        };
-        level.playSound(null, point.x, point.y, point.z, sound.get(), SoundSource.BLOCKS, .8f, 1);
+    private void action(ServerLevel level, int cue) {
+        Object ship = carrier();
+        Vec3 local = Vec3.atCenterOf(worldPosition).add(RackVisualShift.offset(this));
+        Vec3 world = ship == null ? local : VsPhysics.pointToWorld(ship, local, false);
+        if (finite(world)) emit(level, cue, anchor(ship, local, world));
     }
 
-    public boolean loopActive() { return level != null && level.getGameTime() - lastRecoil < 3; }
+    private static ShipAnchorPoint anchor(Object ship, Vec3 local, Vec3 world) {
+        return new ShipAnchorPoint(VsPhysics.shipId(ship), local.x, local.y, local.z, world.x, world.y, world.z);
+    }
+
+    private void emit(ServerLevel server, int cue, ShipAnchorPoint source) {
+        new CannonAudioPacket(server.dimension().location(), worldPosition.asLong(), profile, cue, source).broadcast(server);
+        if (profile.rapid() && (cue == CannonAudioPacket.FIRE || cue == CannonAudioPacket.SPIN))
+            audioSource = source;
+    }
+
+    private void quiet(ServerLevel server) {
+        if (audioSource == null) return;
+        emit(server, CannonAudioPacket.STOP, audioSource);
+        audioSource = null;
+        lastPulse = -100;
+    }
 
     @Override public boolean triggerEvent(int id, int data) {
         if ((id != 1 && id != 2) || level == null) return super.triggerEvent(id, data);
         if (!level.isClientSide) return true;
         rotation = drumAngle(0) % 360f;
         lastMotor = level.getGameTime();
-        if (id == 1) {
-            boolean start = profile.rapid() && !loopActive();
-            lastRecoil = lastMotor;
-            if (start) SafeClientDispatch.run("com.yourname.radaraddon.cannon.client.CannonFiringLoop",
-                    "play", AircraftCannonBlockEntity.class, this);
-        }
+        if (id == 1) lastRecoil = lastMotor;
         return true;
     }
 
@@ -165,8 +174,10 @@ public final class AircraftCannonBlockEntity extends BlockEntity {
         double elapsed = level.getGameTime() - lastRecoil + partial;
         if (profile.sliding()) {
             var recoil = profile.recoil();
-            double remaining = Math.max(0, 1 - Math.max(0, elapsed) / recoil.ticks());
-            return recoil.travel() * remaining * remaining;
+            double u = Math.max(0, elapsed);
+            if (u < .35) return recoil.travel() * Math.sin(u * Math.PI / .7);
+            double t = Math.min(1, (u - .35) / (recoil.ticks() - .35));
+            return recoil.travel() * (1 - t) * (1 - t) * (1 + 2*t);
         }
         double t = elapsed * .5;
         return t < 0 || t >= 1 ? 0 : (1 - t) * (1 - t) * (profile.large() ? 1.4 : 1);
@@ -182,8 +193,15 @@ public final class AircraftCannonBlockEntity extends BlockEntity {
         int heat = gun.heat();
         int planned = gun.cycle.advance(powered, gun.rounds());
         if (heat != gun.heat()) gun.setChanged();
-        if (planned > 0) gun.fire(server, state, planned, nose);
-        else if (powered && gun.cycle.spin() > 0) server.blockEvent(pos, state.getBlock(), 2, 0);
+        if (planned > 0) {
+            int before = gun.rounds();
+            gun.fire(server, state, planned, nose);
+            if (gun.rounds() == before) gun.quiet(server);
+        }
+        else if (powered && gun.cycle.spin() > 0) {
+            server.blockEvent(pos, state.getBlock(), 2, 0);
+            if (gun.cycle.spin() == 1) gun.action(server, CannonAudioPacket.SPIN);
+        } else gun.quiet(server);
     }
 
     public Vec3 localMuzzle() {
@@ -213,10 +231,11 @@ public final class AircraftCannonBlockEntity extends BlockEntity {
         Vec3 local = localMuzzle();
         Object ship = carrier();
         if (ship == null && VsPhysics.isShipyardBlock(server, worldPosition)) return;
-        Vec3 origin = center(ship), point = null;
+        Vec3 origin = center(ship), point = null, source = local;
         int fired = 0;
         for (int i = 0; i < planned; i++) {
             Vec3 muzzle = bore(local, right, up);
+            if (point == null) source = muzzle;
             Vec3 aim = CannonConvergence.direction(origin, muzzle, forward, lateral, convergence);
             if (ship != null) {
                 muzzle = VsPhysics.pointToWorld(ship, muzzle, false);
@@ -235,7 +254,7 @@ public final class AircraftCannonBlockEntity extends BlockEntity {
                 case SINGLE_40 -> AircraftCannonRegistry.SHELL40;
                 default -> profile.large() ? AircraftCannonRegistry.SHELL30 : AircraftCannonRegistry.SHELL;
             };
-            AircraftCannonShell shell = new AircraftCannonShell(entityType.get(), server);
+            AutocannonShellEntity shell = new AutocannonShellEntity(entityType.get(), server);
             boolean trace = profile == AircraftCannonProfile.SINGLE_30 ? (sequence & 1) == 0
                     : !profile.rapid() || (sequence & 3) == 0;
             shell.launch(muzzle, velocity, VsPhysics.shipId(ship), profile, type, trace);
@@ -249,35 +268,27 @@ public final class AircraftCannonBlockEntity extends BlockEntity {
         cycle.fired(fired);
         setChanged();
         server.blockEvent(worldPosition, state.getBlock(), 1, 0);
-        if (!profile.rapid()) {
-            if (profile.sliding() && ship != null) {
-                Vec3 noseWorld = VsPhysics.directionToWorld(ship, forward, false);
-                double mass = VsPhysics.mass(ship);
-                if (finite(noseWorld) && Double.isFinite(mass) && mass > 0)
-                    VsPhysics.applyDeltaV(ship, noseWorld.normalize().scale(-Math.min(.028, profile.recoil().impulse() / mass)));
-            }
-            var sound = switch (profile) {
-                case SINGLE_75 -> AircraftCannonRegistry.FIRE75;
-                case SINGLE_57 -> AircraftCannonRegistry.FIRE57;
-                case SINGLE_40 -> AircraftCannonRegistry.FIRE40;
-                default -> profile.large() ? AircraftCannonRegistry.FIRE30 : AircraftCannonRegistry.FIRE;
-            };
-            float pitch = profile.large() ? .88f + server.random.nextFloat()*.1f : .94f + server.random.nextFloat()*.12f;
-            server.playSound(null, point.x, point.y, point.z, sound.get(), SoundSource.BLOCKS, 1, pitch);
+        if (profile.sliding() && ship != null) {
+            Vec3 noseWorld = VsPhysics.directionToWorld(ship, forward, false);
+            double mass = VsPhysics.mass(ship);
+            if (finite(noseWorld) && Double.isFinite(mass) && mass > 0)
+                VsPhysics.applyDeltaV(ship, noseWorld.normalize().scale(-Math.min(.028, profile.recoil().impulse() / mass)));
         }
-        int blast = profile.recoil().blast();
-        server.sendParticles(SPARK.get(), point.x, point.y, point.z, profile.large() ? 6 + 3 * blast : 3,
-                .045, .045, .045, .07 + .025 * blast);
-        if (!profile.rapid() || (server.getGameTime() & 1) == 0)
-            server.sendParticles(NEWSMOKE_2.get(), point.x, point.y, point.z,
-                    profile.sliding() ? 4 + blast : profile.large() ? 2 : 1, .035, .035, .035, .018 + .006 * blast);
-        if (!profile.rapid()) {
-            Vec3 port = local.subtract(axis.scale((profile.halfLength*2 + 6.5)/16))
-                    .subtract(right.scale(.9/16)).subtract(up.scale((profile.large() ? 4.25 : 3.25)/16));
-            if (ship != null) port = VsPhysics.pointToWorld(ship, port, false);
-            if (finite(port)) server.sendParticles(SPARK.get(), port.x, port.y, port.z, 1, .02, .02, .02, .035);
+        if (!profile.rapid() || server.getGameTime() - lastPulse >= CannonSoundRules.PULSE_TICKS) {
+            emit(server, CannonAudioPacket.FIRE, anchor(ship, source, point));
+            lastPulse = server.getGameTime();
         }
-        if (rounds() == 0) bolt(server, point);
+        Vec3 worldAxis = ship == null ? axis : VsPhysics.directionToWorld(ship, axis, false);
+        Vec3 worldRight = ship == null ? right : VsPhysics.directionToWorld(ship, right, false);
+        Vec3 drift = ship == null ? Vec3.ZERO : VsPhysics.pointVelocity(ship, point).scale(.05);
+        if (finite(worldAxis) && finite(worldRight) && finite(drift))
+            new CannonFxPacket(profile, false, anchor(ship, source, point), worldAxis.normalize(), worldRight.normalize(), drift)
+                    .broadcast(server);
+        if (!profile.rapid() || (server.getGameTime() & 1) == 0) {
+            server.sendParticles(SPARK.get(), point.x, point.y, point.z, profile.sliding() ? 2 : 1, .03, .035, .025, .065);
+            if (profile.sliding()) server.sendParticles(NEWSMOKE_2.get(), point.x, point.y, point.z, 1, .045, .04, .045, .025);
+        }
+        if (rounds() == 0) action(server, CannonAudioPacket.EMPTY);
     }
 
     private static boolean finite(Vec3 p) {
