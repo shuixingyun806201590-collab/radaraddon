@@ -154,8 +154,8 @@ public final class CannonEffects {
             // Fast, narrow leading jet over a wider rolling base.
             double layer = (i + RNG.nextDouble()) / count;
             Vec3 dir = scatter(axis, x, y, fan*(.65 + layer));
-            double speed = extent*(.65 - .52*layer);
-            Vec3 at = origin.add(dir.scale((.07+.21*layer)*extent));
+            double speed = extent*(.69 - .57*layer);
+            Vec3 at = origin.add(dir.scale((.07+.16*layer)*extent));
             CannonPuff puff = spawn(SMOKE, at, dir.scale(vary(speed)), drift, fx.smokeTicks(),
                     fx.smokeRadius()*(.74 + .26*layer), .65+RNG.nextDouble()*.23, .48+.12*layer);
             if (puff == null) return;
@@ -191,19 +191,41 @@ public final class CannonEffects {
             spawn(SPARK, at, velocity, Vec3.ZERO, 3.5, width, .99, .8);
     }
 
-    public static void burst(Vec3 at, AircraftCannonProfile gun, CannonAmmo ammo, boolean internal) {
+    public static void burst(Vec3 at, AircraftCannonProfile gun, CannonAmmo ammo, boolean internal, Vec3 normal) {
         if (ammo != CannonAmmo.HEI && ammo != CannonAmmo.APHE && ammo != CannonAmmo.VT) return;
         Minecraft mc = Minecraft.getInstance();
         if (!gun.accepts(ammo) || !ready(mc.level) || POOL.full()) return;
         double distance = at.distanceToSqr(mc.gameRenderer.getMainCamera().getPosition());
-        if (Double.isFinite(distance) && distance <= 400*400)
-            blast(at, CannonVisuals.of(gun), ammo, internal, detail(mc, distance));
+        if (!Double.isFinite(distance) || distance > 400*400) return;
+        CannonVisuals fx = CannonVisuals.of(gun);
+        int quality = detail(mc,distance);
+        if (internal || quality==0) {
+            blast(at,fx,ammo,internal,quality);
+            return;
+        }
+        // Keep the dense column anchored at the plate. The incandescent lobes expand
+        // out of that face, so a grazing view never cuts one large sheet in half.
+        double extent=fx.burstFlash(ammo);
+        Vec3 cross=normal.cross(Math.abs(normal.y)<.92 ? new Vec3(0,1,0) : new Vec3(1,0,0)).normalize();
+        Vec3 tangent=normal.cross(cross);
+        double phase=noise()*Math.PI;
+        for (int i=0; i<quality+2; i++) {
+            double turn=phase + 2.4*i;
+            Vec3 lobe=cross.scale(Math.cos(turn)).add(tangent.scale(Math.sin(turn)));
+            Vec3 center=at.add(lobe.scale(vary(.32*extent))).add(normal.scale(vary(.29*extent)));
+            spawn(FLASH,center,lobe,Vec3.ZERO,vary(2.1),vary(.43*extent),.8,1);
+        }
+        blast(at,fx,ammo,false,quality,normal);
     }
 
     private static void blast(Vec3 origin, CannonVisuals fx, CannonAmmo ammo, boolean internal, int detail) {
+        blast(origin,fx,ammo,internal,detail,Vec3.ZERO);
+    }
+
+    private static void blast(Vec3 origin, CannonVisuals fx, CannonAmmo ammo, boolean internal, int detail, Vec3 normal) {
         boolean vt = ammo == CannonAmmo.VT;
         double flash = fx.burstFlash(ammo), radius = fx.burstSmoke(ammo), speed = fx.fragmentSpeed(ammo);
-        Vec3 light = origin.add(radial().scale(flash*(vt ? .65 : .048)));
+        Vec3 light = origin.add(radial().scale(flash*(vt ? .65 : .048))).add(normal.scale(flash*.37));
         spawn(FLASH, light, radial(), Vec3.ZERO, internal ? 1.75 : vt ? 2.2 : 3.1, flash, 1, 1);
         if (detail == 0 && !vt) return;
         // Keep a dense centre. The lobes expand rapidly to the edge, then hang and disperse.

@@ -62,8 +62,8 @@ public final class CannonImpactFx {
             boolean delayed = burst==CannonImpact.Burst.INTERNAL;
             Vec3 face = unit(hit.normal(),unit(hit.flight().scale(-1),UP));
             Vec3 focus = delayed ? at : at.add(face.scale(.08+.24*fx.burstFlash(ammo)));
-            CannonEffects.burst(focus,hit.gun(),ammo,delayed);
-            debris(level,focus,face,material,fx,ammo,delayed);
+            CannonEffects.burst(focus,hit.gun(),ammo,delayed,face);
+            debris(level,delayed ? focus : at.add(face.scale(.04)),face,material,fx,ammo,delayed);
         }
     }
 

@@ -243,7 +243,7 @@ final class CannonFxDraw {
     private void flash() {
         double width = p.size*(1.03+.46*Math.sqrt(t)), a = (1-t*t)*p.alpha;
         card(dust, 0, 0, 0, width, width*.89, p.angle, mix(0xf3843b, 0x7d351e, t), a);
-        card(glow, width*.19*p.vx, width*.19*p.vy, width*.19*p.vz, width*1.07, width*.82,
+        card(glow, width*.19*p.vx, width*.19*p.vy, width*.19*p.vz, width*.88, width*.72,
                 p.angle+.37, mix(0xffce79, 0xac4021, t), a);
         card(glow, 0, 0, 0, width*.69, width*.5, p.angle,
                 mix(0xfffce6, 0xff9342, t), a*(1-t*t));
@@ -252,7 +252,8 @@ final class CannonFxDraw {
     private void cloud() {
         boolean black = p.kind == SOOT;
         double f = Math.sqrt(t);
-        double alpha = p.alpha*(1-t)*(1-t*t)*Math.min(1, .21 + age*.47);
+        double formation = p.kind == SMOKE ? .05 + age*.24 : .21 + age*.47;
+        double alpha = p.alpha*(1-t)*(1-t*t)*Math.min(1, formation);
         if (p.kind == WISP) {
             // Trail along the blast direction, then break up as momentum decays.
             double speed = Math.max(.00001, Math.sqrt(p.vx*p.vx+p.vy*p.vy+p.vz*p.vz));
@@ -271,7 +272,9 @@ final class CannonFxDraw {
                 streak(dust, p.windX*stretch, p.windY*stretch, p.windZ*stretch,
                         .38, .72, radius*.69, gas, alpha*.81);
             }
-            card(dust, 0, 0, 0, radius, radius*.84, roll, gas, alpha);
+            double thrust=Math.min(1,Math.sqrt(p.vx*p.vx+p.vy*p.vy+p.vz*p.vz)/(radius+.01));
+            streak(dust,p.vx,p.vy,p.vz,0,.48,radius*(.88-.26*thrust),gas,alpha);
+            card(dust, 0, 0, 0, radius, radius*.84, roll, gas, alpha*.48);
             // Curl a second edge off the dark core as the exhaust turns over.
             double curl = radius*.39;
             card(dust, curl*Math.cos(roll), radius*.26, curl*Math.sin(roll),
