@@ -168,7 +168,6 @@ public final class RoadTargets {
         if (!(event.getLevel() instanceof ServerLevel l) || !CampaignProtection.active(l)
                 || !(event.getExplosion() instanceof DestructionExplosion ex)) return;
         var data = RoadTargetData.get(l);
-        if (data.sites.isEmpty()) return;
         if (data.launches.size() >= 64) data.launches.remove(data.launches.keySet().iterator().next());
         data.launches.put(ex.getPosition(), new RoadTargetShot(owner(ex), l.getGameTime() + 100));
     }
@@ -183,21 +182,23 @@ public final class RoadTargets {
         if (!(event.getLevel() instanceof ServerLevel l) || !CampaignProtection.active(l)
                 || event.getAffectedBlocks().isEmpty()) return;
         var data = RoadTargetData.get(l);
-        if (data.sites.isEmpty()) return;
         Explosion ex = event.getExplosion();
         UUID player = owner(ex);
         if (ex instanceof DestructionExplosion) {
             var shot = data.launches.remove(ex.getPosition());
             if (player == null && shot != null && shot.expiry() >= l.getGameTime()) player = shot.player();
         }
-        for (var p : event.getAffectedBlocks()) hit(l, data, p, player);
+        NodeSites.hits(CampaignSavedData.get(l),event.getAffectedBlocks(),player);
+        if (!data.sites.isEmpty()) for (var p : event.getAffectedBlocks()) hit(l, data, p, player);
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void breakBlock(BlockEvent.BreakEvent event) {
         if (event.getLevel() instanceof ServerLevel l && CampaignProtection.active(l)
-                && event.getPlayer() instanceof ServerPlayer p)
+                && event.getPlayer() instanceof ServerPlayer p) {
+            NodeSites.hits(CampaignSavedData.get(l),java.util.List.of(event.getPos()),p.getUUID());
             hit(l, RoadTargetData.get(l), event.getPos(), p.getUUID());
+        }
     }
 
     private static void hit(ServerLevel level, RoadTargetData data, BlockPos p, UUID player) {

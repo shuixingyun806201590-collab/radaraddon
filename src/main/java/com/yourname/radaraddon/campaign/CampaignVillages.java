@@ -364,7 +364,7 @@ public final class CampaignVillages {
     static BlockState state(ServerLevel l,BlockPos p){LevelChunk c=chunk(l,p.getX(),p.getZ());return c==null?null:c.getBlockState(p);}
     static int surface(ServerLevel l,int x,int z){LevelChunk c=chunk(l,x,z);return c==null?Integer.MIN_VALUE:c.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x&15,z&15)+1;}
     static boolean forbidden(ServerLevel l,CampaignSavedData d,int x,int z){
-        if(CampaignRoadQuery.isPlanned(l,x,z)||CampaignRoadQuery.isRoad(l,x,z))return true;
+        if(NodeSites.reserved(d,x,z)||CampaignRoadQuery.isPlanned(l,x,z)||CampaignRoadQuery.isRoad(l,x,z))return true;
         for(CampaignUnit u:d.units.values())if(!u.retired&&u.alive()&&!u.kind.mobile()&&!CampaignVehicles.vehicle(u.kind)){
             int radius=CampaignBases.extent(u.kind)+3;if(Math.abs(u.pos.x-x)<=radius&&Math.abs(u.pos.z-z)<=radius)return true;
         }
