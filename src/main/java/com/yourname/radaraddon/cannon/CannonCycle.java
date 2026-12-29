@@ -47,9 +47,9 @@ public final class CannonCycle {
 
     public void fired(int n) {
         if (n <= 0) return;
-        // Three shots per second on a 20 Hz server, without truncating fractional intervals.
+        // At 20 Hz the 180 and 45 RPM intervals repeat as 7/7/6 and 27/27/26 ticks.
         delay = gun.interval;
-        if (gun == AircraftCannonProfile.SINGLE_40 && ++phase == 3) {
+        if ((gun == AircraftCannonProfile.SINGLE_40 || gun == AircraftCannonProfile.SINGLE_75) && ++phase == 3) {
             phase = 0;
             delay--;
         }

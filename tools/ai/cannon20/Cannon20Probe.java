@@ -1,5 +1,8 @@
 package com.yourname.radaraddon.cannon20probe;
 
+import com.yourname.radaraddon.aam.IWrenchTunableMount;
+import com.yourname.radaraddon.aam.MountShiftMath;
+import com.yourname.radaraddon.aam.RackVisualShift;
 import com.yourname.radaraddon.cannon.AircraftCannonBlockEntity;
 import com.yourname.radaraddon.cannon.AircraftCannonShell;
 import com.yourname.radaraddon.cannon.client.CannonSettingsScreen;
@@ -46,9 +49,10 @@ import java.util.concurrent.CompletableFuture;
 /** Integrated server, live redstone and a short belt. Never install in a player profile. */
 @Mod.EventBusSubscriber(modid = "radaraddon", value = Dist.CLIENT)
 public final class Cannon20Probe {
-    private static final int WEAPONS = 6, EMBEDDED = WEAPONS, SUPPLY = EMBEDDED + 1, ICONS = SUPPLY + 1, SETTINGS = ICONS + 1;
+    private static final int WEAPONS = 8, EMBEDDED = WEAPONS, SUPPLY = EMBEDDED + 1, ICONS = SUPPLY + 1, SETTINGS = ICONS + 1;
     private static final String[] VIEWS = {"01-receiver", "02-30mm", "03-rotary", "04-heavy", "05-twin",
-            "06-40mm", "07-embedded", "08-supply", "09-icons", "10-settings"};
+            "06-40mm", "07-57mm", "08-75mm", "09-embedded", "10-supply", "11-icons", "12-settings"};
+    private static final int[] FUSE_MODELS = {1, 5, 6, 7};
     private static final int STANDARD = 4;
     private static final String[] AMMO = {"MIXED", "HEI", "API", "APDS", "APHE"};
     private static CompletableFuture<Void> pending;
@@ -95,7 +99,9 @@ public final class Cannon20Probe {
         }
         for (int y = -1; y <= 4; y++) for (int z = -6; z <= 12; z++)
             level.setBlock(gun.offset(-5, y, z), Blocks.SMOOTH_QUARTZ.defaultBlockState(), 2);
-        check(level.isEmptyBlock(gun) && SHELL.isPresent() && SHELL30.isPresent() && SHELL40.isPresent(), "registry / gun position");
+        check(level.isEmptyBlock(gun) && SHELL.isPresent() && SHELL30.isPresent() && SHELL40.isPresent()
+                && SHELL57.isPresent() && SHELL75.isPresent() && FIRE57.isPresent() && FIRE75.isPresent()
+                && BOLT57.isPresent() && BOLT75.isPresent(), "registry / gun position");
         check(level.setBlock(gun.north(6), Blocks.BEDROCK.defaultBlockState(), 3), "stop plate");
         // The setup callback can run between tick phases. Arm only at a known server tick boundary.
         staged = true;
@@ -109,6 +115,8 @@ public final class Cannon20Probe {
             case 3 -> GUN_HEAVY.get();
             case 4 -> GUN_TWIN.get();
             case 5 -> GUN40.get();
+            case 6 -> GUN57.get();
+            case 7 -> GUN75.get();
             default -> throw new IllegalArgumentException("weapon " + n);
         };
     }
@@ -133,7 +141,7 @@ public final class Cannon20Probe {
 
     // Independent expectations: never derive pass criteria from the production profiles.
     private static int model() {
-        if (fuseTrial) return test < WEAPONS * STANDARD + 2 ? 1 : 5;
+        if (fuseTrial) return FUSE_MODELS[(test - WEAPONS * STANDARD) / 2];
         return test / STANDARD;
     }
     private static int loadout() { return fuseTrial ? 4 : test % STANDARD; }
@@ -141,24 +149,30 @@ public final class Cannon20Probe {
     private static boolean heavy() { return model() == 3; }
     private static boolean twin() { return model() == 4; }
     private static boolean forty() { return model() == 5; }
+    private static boolean longBarrel() { return model() == 6 || model() == 7; }
     private static boolean thirty() { return model() == 1 || heavy() || twin(); }
     private static int capacity(int n) { return switch(n) {
         case 1 -> 150;
         case 2 -> 500;
         case 3 -> 800;
         case 5 -> 80;
+        case 6 -> 60;
+        case 7 -> 36;
         default -> 250;
     }; }
     private static int group() { return heavy() ? 3 : twin() || rotary() ? 2 : 1; }
     private static int spin() { return heavy() ? 6 : rotary() ? 5 : 0; }
-    private static int interval() { return model() == 0 ? 2 : model() == 1 ? 3 : 1; }
+    private static int interval() { return model() == 0 ? 2 : model() == 1 ? 3 : model() == 6 ? 10 : 1; }
     // 180 rpm = 20 ticks per three rounds. Check two complete cycles independently.
     private static final int[] SCHEDULE_40 = {1, 8, 15, 21, 28, 35, 41};
+    private static final int[] SCHEDULE_75 = {1, 28, 55, 81};
     private static int shotTick(int index) {
+        if (model() == 7) return SCHEDULE_75[index];
         return forty() ? SCHEDULE_40[index] : 1 + spin() + interval() * (index / group());
     }
     private static int loaded() {
         if (loadout() != 0) return Math.min(capacity(model()), 250);
+        if (model() == 7) return SCHEDULE_75.length;
         return forty() ? SCHEDULE_40.length : heavy() || rotary() ? 8 : 4;
     }
     private static int target() { return loadout() == 0 ? loaded() : group(); }
@@ -168,9 +182,13 @@ public final class Cannon20Probe {
         case 3 -> 8.2;
         case 4 -> 8.0;
         case 5 -> 7.2;
+        case 6 -> 7.8;
+        case 7 -> 8.2;
         default -> 8.5;
     }; }
-    private static double length() { return (forty() ? 23 : heavy() ? 22 : thirty() ? 20 : 18) / 16d; }
+    private static double length() {
+        return (model() == 6 ? 40 : model() == 7 ? 37 : forty() ? 23 : heavy() ? 22 : thirty() ? 20 : 18) / 16d;
+    }
     private static Vec3 center() { return Vec3.atCenterOf(gun).add(0, 0, -length()); }
     private static Vec3 muzzle(int shot) {
         if (heavy() || rotary()) {
@@ -185,14 +203,25 @@ public final class Cannon20Probe {
     private static void geometry() {
         var level = tester.serverLevel();
         double length = length();
-        double diameter = (forty() ? 3.2 : heavy() ? 7.5 : twin() ? 2.4 : model() == 1 ? 4 : model() == 2 ? 4.5 : 3) / 16;
+        var mount = (IWrenchTunableMount) weapon(model());
+        int limit = longBarrel() ? 44 : heavy() || forty() ? 36 : thirty() ? 28 : 24;
+        double diameter = (longBarrel() ? 8.4 : forty() ? 3.2 : heavy() ? 7.5 : twin() ? 2.4 : model() == 1 ? 4 : model() == 2 ? 4.5 : 3) / 16;
         for (Direction d : Direction.values()) {
             var state = level.getBlockState(gun).setValue(BlockStateProperties.FACING, d);
             var shape = state.getCollisionShape(level, gun);
             var axis = d.getAxis();
+            Vec3 tip = Vec3.atLowerCornerOf(d.getNormal()).scale(length);
+            check(mount.syncCollision() && mount.syncMuzzle() && mount.range(state, axis) == limit
+                    && mount.muzzleOffset(state).distanceTo(tip) < 1e-6, "wrench limit / muzzle " + d);
+            if (longBarrel()) {
+                var body = mount.embeddedBounds(state);
+                double rear = (model() == 6 ? 62 : 65) / 16d;
+                check(body != null && Math.abs(body.max(axis) - body.min(axis) - (rear - length)) < 1e-5,
+                        "embedded receiver span " + d);
+            }
             check(!shape.isEmpty() && Math.abs(shape.max(axis) - (0.5 + length)) < 1e-5
                     && Math.abs(shape.min(axis) - (0.5 - length)) < 1e-5, "barrel " + d + " " + shape);
-            if (model() <= 1 || forty()) check(shape.toAabbs().size() >= 3, "missing barrel sections " + d + " " + shape);
+            if (model() <= 1 || forty() || longBarrel()) check(shape.toAabbs().size() >= 3, "missing barrel sections " + d + " " + shape);
             var right = axis == Direction.Axis.X ? Direction.Axis.Z : Direction.Axis.X;
             for (Direction.Axis other : Direction.Axis.values()) if (other != axis) {
                 double thickness = shape.max(other) - shape.min(other);
@@ -226,17 +255,16 @@ public final class Cannon20Probe {
         }
         check(feed().localMuzzle().distanceTo(center()) < 1e-6, "unshifted muzzle");
         var collision = level.getBlockState(gun).getCollisionShape(level, gun);
-        int limit = heavy() || forty() ? 36 : thirty() ? 28 : 24;
-        for (int pixels : new int[]{-16, 16, -limit, limit}) {
-            double step = pixels / 16d;
-            feed().getPersistentData().putByte("rvsz", (byte)pixels);
+        for (int half : new int[]{-32, 32, -2*limit, 2*limit, 1-2*limit, 2*limit-1}) {
+            double pixels = half / 2d, step = pixels / 16d;
+            RackVisualShift.writeTag(feed().getPersistentData(), MountShiftMath.pack(0,0,half));
             check(feed().localMuzzle().distanceTo(center().add(0, 0, step)) < 1e-6, "shifted muzzle " + pixels);
             var moved = level.getBlockState(gun).getCollisionShape(level, gun);
             check(Math.abs(moved.min(Direction.Axis.Z) - step - collision.min(Direction.Axis.Z)) < 1e-6
                     && Math.abs(moved.max(Direction.Axis.Z) - step - collision.max(Direction.Axis.Z)) < 1e-6,
                     "shifted barrel " + pixels);
         }
-        feed().getPersistentData().remove("rvsz");
+        RackVisualShift.writeTag(feed().getPersistentData(), 0);
         System.out.println("C20_GEOMETRY PASS " + weapon(model()) + " faces=6 feed=" + capacity(model()) + " shift=+/-" + limit + "px");
     }
 
@@ -310,7 +338,14 @@ public final class Cannon20Probe {
         check(fired < target() && now - startTick == shotTick(fired),
                 "cadence/spin/dry test=" + test + " shot=" + fired + " elapsed=" + (now - startTick));
         String expected = AMMO[loadout() == 0 ? mixedCode(fired) : loadout()];
-        check(((net.minecraft.world.entity.Entity)shell).getType() == (forty() ? SHELL40.get() : thirty() ? SHELL30.get() : SHELL.get()) && expected.equals(shell.ammoType().name()),
+        var type = switch (model()) {
+            case 7 -> SHELL75.get();
+            case 6 -> SHELL57.get();
+            case 5 -> SHELL40.get();
+            case 1, 3, 4 -> SHELL30.get();
+            default -> SHELL.get();
+        };
+        check(((net.minecraft.world.entity.Entity)shell).getType() == type && expected.equals(shell.ammoType().name()),
                 "expected " + expected + ", got " + shell.ammoType());
         check(new Vec3(((net.minecraft.world.entity.Entity)shell).xo, ((net.minecraft.world.entity.Entity)shell).yo, ((net.minecraft.world.entity.Entity)shell).zo).distanceTo(expectedMuzzle) < .001, "tracer origin");
         check(launches.put(((net.minecraft.world.entity.Entity)shell).getUUID(), ((net.minecraft.world.entity.Entity)shell).position()) == null, "duplicate projectile");
@@ -350,7 +385,7 @@ public final class Cannon20Probe {
         if (!readyToShoot) return;
         var level = tester.serverLevel();
         long elapsed = level.getGameTime() - startTick;
-        check(elapsed < 100, "timeout test=" + test + " shots=" + fired + " impacts=" + impacts);
+        check(elapsed < shotTick(target() - 1) + 45, "timeout test=" + test + " shots=" + fired + " impacts=" + impacts);
         boolean mixed = loadout() == 0;
         int expected = 0;
         while (expected < target() && shotTick(expected) <= elapsed) ++expected;
@@ -368,7 +403,8 @@ public final class Cannon20Probe {
                 System.out.println("C20_ARMED t=" + armedAt + " hit=" + at);
             }
         }
-        if (impacts != fired || level.getGameTime() - lastShot < (mixed ? 8 : 2)) return;
+        int dryTicks = model() == 7 ? 28 : model() == 6 ? 11 : 8;
+        if (impacts != fired || level.getGameTime() - lastShot < (mixed ? dryTicks : 2)) return;
         if (mixed) {
             check(level.hasNeighborSignal(gun) && feed().rounds() == 0, "empty under power");
             level.removeBlock(gun.below(), false);
@@ -377,7 +413,8 @@ public final class Cannon20Probe {
         if (!fuseTrial) {
             System.out.println("C20_FIRE PASS " + weapon(model()) + " " + AMMO[loadout()] + " rounds=" + fired
                     + " hit=" + impacts + " left=" + feed().rounds() + " spin=" + spin() + " group=" + group()
-                    + (mixed ? " interval=" + (forty() ? "7,7,6" : interval()) + " dryTicks=8" : " reload=" + loaded() + " boxLeft=" + (250-loaded())));
+                    + (mixed ? " interval=" + (forty() ? "7,7,6" : model() == 7 ? "27,27,26" : interval())
+                            + " dryTicks=" + dryTicks : " reload=" + loaded() + " boxLeft=" + (250-loaded())));
             if (++test == WEAPONS * STANDARD) {
                 fuseTrial = true;
                 installPlate(true);
@@ -406,7 +443,7 @@ public final class Cannon20Probe {
         entityPlate.discard();
         entityPlate = null;
         fuseRound = null;
-        if (!forty()) {
+        if (test + 1 < WEAPONS * STANDARD + 2 * FUSE_MODELS.length) {
             test++;
             armedAt = -1;
             fuseContact = null;
@@ -481,6 +518,9 @@ public final class Cannon20Probe {
             case 3 -> frame(base.add(0, 0, 26 / 16d), 9.1, 1.58, -2.25, 25);
             case 4 -> frame(base.add(0, 0, 17 / 16d), 5, 3.2, -4.35, 25);
             case 5 -> frame(base.add(0, .06, 1), 7.3, 1.25, -1.3, 25);
+            // Both 102 px assemblies are centred on the midpoint between the model tip and tail.
+            case 6 -> frame(base.add(0, .03, 11 / 16d), 9.45, 1.8, -2.5, 25);
+            case 7 -> frame(base.add(0, .02, 14 / 16d), 9.6, 1.36, -1.85, 25);
             case EMBEDDED -> frame(base.add(0, .03, -.1), 2.55, 1.03, -3.2, 28);
             case SUPPLY -> frame(base.add(0, 0, -.12), 2, .12, -2.38, 53);
         }
@@ -560,11 +600,12 @@ public final class Cannon20Probe {
         for (int i = 0; i < WEAPONS; i++) if (!inv.getItem(18 + i).is(weapon(i).asItem())) return;
         for (int i = 0; i < 4; i++) if (!inv.getItem(18 + WEAPONS + i).is(supply(i + 1))) return;
         for (int side = 0; side < 2; side++) {
-            int rows = side == 0 ? WEAPONS : 4;
-            int scale = Math.min((g.guiHeight() / rows - 16) / 16, (margin - 20) / 16);
-            for (int i = 0; i < rows; i++) {
-                int y = g.guiHeight() * (2 * i + 1) / (2 * rows);
-                icon(g, inv.getItem(18 + (side == 0 ? 0 : WEAPONS) + i), side == 0 ? margin / 2 : g.guiWidth() - margin / 2, y, scale);
+            int columns = side == 0 ? 2 : 1;
+            int scale = Math.max(1, Math.min((g.guiHeight() / 4 - 16) / 16, (margin / columns - 20) / 16));
+            for (int i = 0; i < 4 * columns; i++) {
+                int x = side == 0 ? margin * (2 * (i % 2) + 1) / 4 : g.guiWidth() - margin / 2;
+                int y = g.guiHeight() * (2 * (i / columns) + 1) / 8;
+                icon(g, inv.getItem(18 + (side == 0 ? 0 : WEAPONS) + i), x, y, scale);
             }
         }
         rendered = true;

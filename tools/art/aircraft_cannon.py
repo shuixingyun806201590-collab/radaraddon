@@ -1,4 +1,4 @@
-"""Original aircraft cannon mesh and supply item models. Run with Python + Pillow."""
+"""Original aircraft cannon mesh and supply item models. Run with Python, Pillow and NumPy."""
 from math import pi, sin, cos
 from pathlib import Path
 import json
@@ -110,6 +110,15 @@ def heavy_atlas():
     return img,tiles
 
 
+def texcoords(material, tiles):
+    """Named atlas tiles and UVs interpolated while cutting the magazine roof."""
+    if isinstance(material, tuple):
+        return material
+    window = material == "belt_window"
+    x,y,X,Y = tiles["belt" if window else material]
+    return ((X,y),(x,y),(x,Y),(X,Y)) if window else ((x,y),(x,Y),(X,Y),(X,y))
+
+
 class Mesh:
     """Coordinates in sixteenths. Forward is -Z, bore centre (8,8)."""
     def __init__(self):
@@ -155,24 +164,22 @@ class Mesh:
         tex, tiles = heavy_atlas() if texture == SINGLE else atlas()
         verts, uvs, faces = {}, {}, []
         for points, material in self.faces:
-            # Only the rotary magazine window uses this quarter-turn UV mapping.
-            window = material == "belt_window"
-            x,y,X,Y = tiles["belt" if window else material]
             refs = []
-            uv = ((x,y),(x,Y),(X,Y),(X,y))
-            if window:
-                uv = (uv[3],uv[0],uv[1],uv[2])
+            uv = texcoords(material, tiles)
             for p,(u,v) in zip(points,uv):
-                xyz = tuple(round(q/16,7) for q in p)
+                xyz = tuple(round(float(q)/16,7) for q in p)
                 vi = verts.setdefault(xyz, len(verts)+1)
-                ti = uvs.setdefault((u/128,v/128),len(uvs)+1)
+                ti = uvs.setdefault((float(u)/128,float(v)/128),len(uvs)+1)
                 refs.append(f"{vi}/{ti}")
             assert len(set(refs)) == len(points)
             faces.append("f " + " ".join(refs))
         file = ROOT / "models/block" / key
         out = [f"mtllib radaraddon:models/block/{key}.mtl", "o cannon", "usemtl steel"]
         out.extend("v %.7f %.7f %.7f" % v for v in verts)
-        out.extend("vt %.7f %.7f" % uv for uv in uvs)
+        # Preserve the original tile encoding on uncut meshes.
+        clipped = any(isinstance(material,tuple) for _,material in self.faces)
+        uv_format = "vt %.12g %.12g" if clipped else "vt %.7f %.7f"
+        out.extend(uv_format % uv for uv in uvs)
         file.with_suffix(".obj").write_text("\n".join(out+faces)+"\n",encoding="ascii")
         file.with_suffix(".mtl").write_text(
             f"newmtl steel\nKd 1 1 1\nd 1\nmap_Kd radaraddon:block/{texture}\n",encoding="ascii")
@@ -445,69 +452,12 @@ def rotary_bay(m, start, end, radius, cx=8):
                 m.box((x-.054*r,y-.05*r,b-.11*r),(x+.054*r,y+.05*r,b-.014*r),2,south="latch")
 
 
-def belt_cartridge(m,x,y,front,back,r,tip_band):
-    # Complete rounds are parallel to the bore. -Z carries the point, +Z the base.
-    length=back-front
-    def z(f):
-        return front+length*f
-    m.turn([(front,.065*r,None),(z(.055),.43*r,3),(z(.149),.69*r,4),
-            (z(.164),.70*r,tip_band),(z(.243),.715*r,3),(z(.25),.765*r,6),
-            (z(.29),.765*r,7),(z(.342),.974*r,6),(z(.922),r,"rim"),
-            (z(.942),.85*r,6),(z(.96),.85*r,6),(z(.965),r,7),
-            (back,r,6)],x=x,y=y,n=8,cap=6)
-    m.disc(ring(front,.065*r,8,x,y),3,False)
-
-
-def flush_feed(m,start,end,seat,edge,center,r,count,length):
-    # Continuous backing fills the shoulder between the receiver and magazine.
-    # The exposed part is a shallow horizontal guide, closed at both ends.
-    middle=(start+end)/2
-    pitch=2.24*r
-    row=(count-1)*pitch/2
-    top=center+row+1.16*r
-    bottom=center-row-1.16*r
-    left=middle-length/2-.33*r
-    right=middle+length/2+.33*r
-    axis=edge-1.79*r
-    backing=axis-1.05*r
-    m.box((seat,bottom-.65*r,start+.48*r),(backing,top+.65*r,end-.48*r),
-          2,east=0,down=1)
-    # Broad guide lips are seated directly on the backing. Their outside face
-    # stands slightly proud of the rounds without obscuring the nose or rim.
-    for sign in (-1,1):
-        anchor=top if sign>0 else bottom
-        y0,y1=sorted((anchor,anchor+sign*.74*r))
-        m.box((seat+.08*r,y0,start+.66*r),(edge-.32*r,y1,end-.66*r),
-              2,east=3,up="lid" if sign>0 else 3,down=1)
-    # End flanges wrap over both lips. No cartridge is exposed from the muzzle.
-    for a,b in ((start,left),(right,end)):
-        # Cut only the outer flange corners, leaving a full bearing face inside.
-        outer=edge-.095*r
-        bevel=.34*r
-        def section(y):
-            return [(seat-.04*r,y,b),(outer-bevel,y,b),(outer,y,b-bevel),
-                    (outer,y,a+bevel),(outer-bevel,y,a),(seat-.04*r,y,a)]
-        low,high=section(bottom-.99*r),section(top+.99*r)
-        m.span(low,high,[2,3,2,3,2,1])
-        m.disc(low,1,False)
-        m.disc(high,3,True)
-        d=(a+b)/2
-        # Short raised straps and four recessed pins on the closed forward cap.
-        m.box((backing-1.24*r,top+.97*r,d-.23*r),(edge-.28*r,top+1.09*r,d+.23*r),3,up=4)
-        if a==start:
-            m.box((backing-1.01*r,bottom-.48*r,a-.06*r),
-                  (edge-.46*r,top+.48*r,a+.15*r),1,north=3)
-            for x in (backing-.49*r,edge-1.00*r):
-                for y in (bottom+.04*r,top-.04*r):
-                    m.box((x-.21*r,y-.21*r,a-.12*r),(x+.21*r,y+.21*r,a-.03*r),1,up=4)
-        m.box((edge-.21*r,bottom-.51*r,d-.27*r),
-              (edge,top+.51*r,d+.27*r),1,east=3)
-    # Recessed links touch the brass and the mounting bed behind each round.
-    for offset in (-.025,.256):
-        z=middle+offset*length
-        m.box((backing-.07*r,bottom-.13*r,z),(axis-.71*r,top+.13*r,z+.42*r),1,east=3)
-    for i in range(count):
-        belt_cartridge(m,axis,center+row-i*pitch,middle-length/2,middle+length/2,r,8 if i%2==0 else 7)
+def install_feed(mesh, calibre):
+    if __package__:
+        from .aircraft_cannon_feed import install
+    else:
+        from aircraft_cannon_feed import install
+    install(mesh, calibre)
 
 
 def rotary_20_housing(m):
@@ -524,8 +474,8 @@ def rotary_20_housing(m):
             (33.01,.98,"buffer"),(33.21,1.10,3),(33.82,1.10,2),
             (34.11,.74,1)],x=8.82,y=5.10,n=8,cap=2)
     m.box((7.36,10.31,27.77),(8.64,10.83,32.78),2,up="lid")
-    flush_feed(m,28.78,37.63,8.30,13.5,8.12,.395,3,6.20)
     rotary_bay(m,35.94,44,3.25,8.50)
+    install_feed(m,20)
 
 
 def seven_30():
@@ -565,8 +515,8 @@ def seven_30():
     h.box((2.15,6.5,34.92),(3.53,9.5,47.33),2,west="slot")
     h.box((1.92,7.47,35.87),(2.74,8.13,46.49),3)
     h.box((6.12,12.74,36.09),(9.88,13.91,46.92),2,up="lid")
-    flush_feed(h,38.72,56.48,9.48,17.50,8.10,.657,3,11.95)
     rotary_bay(h,54,82,8)
+    install_feed(h,30)
     return housing,drum
 
 
@@ -701,7 +651,7 @@ def aircraft_40():
     rotary_bay(upper,44.64,56.17,3,10.23)
     for face,mat in upper.faces:
         fixed.face([(x,y+5,z) for x,y,z in face],mat)
-    flush_feed(fixed,35.35,47.84,9.57,14.50,9.53,.75,2,9.40)
+    install_feed(fixed,40)
     return fixed,slide
 
 
@@ -792,7 +742,25 @@ def supply(item,tip):
                               "display":display,"elements":elements})
 
 
-if __name__ == "__main__":
+def export_large(calibre, groups, moving, origin):
+    """Shift the approved muzzle-local geometry into the common block frame."""
+    fixed, barrel = Mesh(), Mesh()
+    for name, mesh in groups.items():
+        target = barrel if name in moving else fixed
+        for points, material in mesh.faces:
+            target.face([(x,y,z-origin) for x,y,z in points],material)
+    key = f"aircraft_cannon_{calibre}mm"
+    # Both meshes span 102 pixels. Centre item views on the complete assembly.
+    export_30(key,fixed,.215,51,51-origin,barrel,"_barrel")
+
+
+def generate():
+    if __package__:
+        from . import aircraft_cannon_57mm, aircraft_cannon_75mm
+    else:
+        import aircraft_cannon_57mm, aircraft_cannon_75mm
+    for folder in ("models/block","models/item","textures/block","blockstates"):
+        (ROOT / folder).mkdir(parents=True,exist_ok=True)
     cannon()
     export_30(SINGLE,single_30(),.34,31,19)
     export_30(TWIN,twin_30(),.29,37,25)
@@ -800,6 +768,12 @@ if __name__ == "__main__":
     export_30(HEAVY,housing,.24,48,34,drum)
     housing,barrel=aircraft_40()
     export_30(FORTY,housing,.28,39,24,barrel,"_barrel")
+    export_large(57,aircraft_cannon_57mm.build(),{"muzzle_sleeve","barrel_main"},32)
+    export_large(75,aircraft_cannon_75mm.build(),{"muzzle_tip","barrel_exposed"},29)
     for name,colour in (("ammo_hei",COLORS[8]),("ammo_api",COLORS[7]),
                         ("ammo_apds",COLORS[5]),("ammo_aphe","#3C6179")):
         supply(name,colour)
+
+
+if __name__ == "__main__":
+    generate()

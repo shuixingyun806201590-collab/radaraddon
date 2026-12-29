@@ -23,7 +23,7 @@ public final class SeatCannonTest {
         var tap = new SeatTrigger();
         tap.input(input.press(7), 0);
         tap.input(input.release(), 0);
-        for (AircraftCannonProfile profile : new AircraftCannonProfile[]{SINGLE_20, SINGLE_30, SINGLE_40, TWIN}) {
+        for (AircraftCannonProfile profile : new AircraftCannonProfile[]{SINGLE_20, SINGLE_30, SINGLE_40, SINGLE_57, SINGLE_75, TWIN}) {
             check(volley(new CannonCycle(profile), tap, 1, 20) == profile.volley, "same-tick press/release " + profile);
         }
         tap.afterGuns();
@@ -48,6 +48,26 @@ public final class SeatCannonTest {
         trigger.input(input.release(), 8);
         check(!trigger.active(8) && volley(left, trigger, 11, 10) == 0
                 && volley(right, trigger, 11, 5) == 0 && volley(belly, trigger, 11, 5) == 0, "release all");
+    }
+
+    private static void heavyPair() {
+        var input = new SeatInput();
+        var trigger = new SeatTrigger();
+        var a = new CannonCycle(SINGLE_57);
+        var b = new CannonCycle(SINGLE_75);
+        trigger.input(input.press(7), 0);
+        for (int i = 0; i <= 80; i++) {
+            if (i > 0) {
+                var heartbeat = input.tick(7, true);
+                if (heartbeat != null) trigger.input(heartbeat, i);
+            }
+            check(volley(a, trigger, i, 60) == (i % 10 == 0 ? 1 : 0), "57mm on common trigger");
+            check(volley(b, trigger, i, 36) == (i==0 || i==27 || i==54 || i==80 ? 1 : 0), "75mm on common trigger");
+            trigger.afterGuns();
+        }
+        trigger.input(input.release(), 81);
+        for (int i = 81; i <= 110; i++)
+            check(volley(a, trigger, i, 51) == 0 && volley(b, trigger, i, 32) == 0, "quiet through full cooldown");
     }
 
     private static void rotary() {
@@ -95,10 +115,11 @@ public final class SeatCannonTest {
 
     public static void main(String[] args) {
         formation();
+        heavyPair();
         rotary();
         changes();
         SeatPhotoTest.run();
-        System.out.println("Trigger PASS 3/3 simultaneous; empty wing 0, remaining guns 3+2; release 0, rotary 5/6");
+        System.out.println("Trigger PASS 3/3 simultaneous, empty wing 0, heavy pair 9+4, release 0, rotary 5/6");
         System.out.println("Safety PASS short T, long T, pod exit, GUI, dismount, disconnect, heartbeat timeout");
         System.out.println("SeatCannonTest " + checks + " checks + FlightPhotoMotion PASS");
     }
