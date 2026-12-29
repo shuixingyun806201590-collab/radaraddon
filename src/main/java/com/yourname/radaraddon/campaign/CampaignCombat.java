@@ -461,7 +461,9 @@ public final class CampaignCombat {
         double dealt=Math.min(u.hp,amount);u.hp-=dealt;u.lastHit=d.clock;
         if(owner!=null){u.damage.merge(owner,dealt,Double::sum);ServerPlayer p=l.getServer().getPlayerList().getPlayer(owner);if(p!=null)CampaignRuntime.engage(l,d,u,p,false);}
         if(u.hp<=0){CampaignRewards.destroyed(l,d,u);CampaignPacCycle.tick(d,d.nodes.get(u.node));
-            d.air.losses.observe(d,d.nodes.get(u.node),owner);
+            var home=d.nodes.get(u.node);
+            if(home!=null&&u.kind==CampaignKind.RADAR&&"RADAR".equals(home.type))home.radarKiller=owner;
+            d.air.losses.observe(d,home,owner);
             CampaignCookoff.start(l,u);if(u.kind==CampaignKind.T72&&u.shipId>0)CampaignGroundTanks.died(l,d,u); // Ground hull cleanup and model-specific wreck handling.
             if(u.shipId>0&&!CampaignBodies.discarding(u.shipId)&&!CampaignWreck.start(l,d,u)){com.yourname.radaraddon.munitions.AiCombatMass.discardAi(l,u.shipId);com.yourname.radaraddon.vs2.VS2ShipOps.deleteShipById(l,u.shipId);if(VsPhysics.shipById(l,u.shipId)==null){u.shipId=0;d.shipsChanged();}}CampaignBases.destroy(l,d,u);}d.setDirty();
     }

@@ -174,7 +174,7 @@ public final class CampaignRuntime {
         // 每个控制区节点数不固定（用户 10-19）：随机控制区（单区上限 MAX_PER_ZONE）、随机选址；类型先补齐每区一个 PAC、一个岸舰，其余随机。
         int f=pickZone(d,r,-1);if(f<0)return;String need=d.layout==CampaignSingleZone.LAYOUT_SINGLE?singleNeeded(d,-1):needed(d,f,-1);if(need==null&&d.layout==CampaignSingleZone.LAYOUT_SINGLE)return;String type=need!=null?need:d.config.nodeType(r);Vec3 site=pickSite(l,d,f,r,-1,type);
         // Use an inland fallback only if there really is no coast; otherwise try again next round (players nearby, spacing).
-        if(site==null&&type.equals("COASTAL")){if(hasCoast(l,d,f)){SITE_MISSES[f]++;return;}if(d.layout!=CampaignSingleZone.LAYOUT_SINGLE)type="PAC";site=pickSite(l,d,f,r,-1,type);}
+        if(site==null&&type.equals("COASTAL")){if(hasCoast(l,d,f)){SITE_MISSES[f]++;return;}if(d.layout!=CampaignSingleZone.LAYOUT_SINGLE)type="PAC";site=pickSite(l,d,f,r,-1,type.equals("PAC")?"PAC":"INLAND");}
         if(site==null){SITE_MISSES[f]++;return;}SITE_MISSES[f]=0;
         CampaignNode n=new CampaignNode();n.id=id;n.faction=0;n.zone=f;n.type=type;n.pos=site;n.reserve=(int)d.config.get("reserve");n.nextPatrol=d.clock+d.config.ticks("patrol_min")+r.nextLong(Math.max(1,d.config.ticks("patrol_max")-d.config.ticks("patrol_min")+1));d.nodes.put(id,n);createComponents(l,d,n);
     }
@@ -247,8 +247,12 @@ public final class CampaignRuntime {
     static boolean usable(ServerLevel l,CampaignSavedData d,CampaignNode n,double x,double z){
         if(nearFailed(n,x,z))return false; // N-1: not back to a site whose pads already failed (two failing sites, 14 s apart, for ever)
         if(n.zone<0||n.zone>=d.regions.size()||!d.regions.get(n.zone).contains(x,z)||d.layout==CampaignSingleZone.LAYOUT_SINGLE&&CampaignSingleZone.signedDistance(d.regions.get(n.zone).x,d.regions.get(n.zone).z,x,z)>-CampaignSingleZone.NODE_INSET||CampaignNuke.ruined(d,x,z)||CampaignTerrain.protectedArea(l,x,z)||StrikeZoneOps.blocked(l,x,z)||!StrikeZoneOps.isLand(l,x,z)||!CampaignTerrain.dry(l,x,z))return false;
-        if(d.nodes.values().stream().anyMatch(o->o.id!=n.id&&Math.hypot(o.pos.x-x,o.pos.z-z)<600))return false;
-        return !n.coastal()||CampaignTerrain.nearSea(l,x,z);
+        var region=d.regions.get(n.zone);
+        boolean pac=CampaignPacCycle.manages(n);
+        double min=pac?NodeSpacing.minimum(d.layout==CampaignSingleZone.LAYOUT_SINGLE,region.x,region.z):0;
+        if(spacing(d,n.id,Math.floor(x),Math.floor(z),min)<0 ||
+                RoadTargets.excludes(l,(int)Math.floor(x),(int)Math.floor(z),pac?(int)Math.ceil(d.config.get("threat_pac"))+128:250))return false;
+        return !n.coastal()||Boolean.FALSE.equals(COAST[n.zone])||CampaignTerrain.nearSea(l,x,z);
     }
     static int surfaceY(ServerLevel l,double x,double z){return CampaignTerrain.genHeight(l,(int)Math.floor(x),(int)Math.floor(z),Heightmap.Types.WORLD_SURFACE_WG);}
     /** SplitMix64 finalizer: decorrelates nearby seeds before java.util.Random. */
@@ -508,7 +512,7 @@ public final class CampaignRuntime {
         Random r=new Random(mix(l.getSeed()^d.clock^((long)n.id<<40)));
         int f=pickZone(d,r,n.id);String need=f<0?null:d.layout==CampaignSingleZone.LAYOUT_SINGLE?singleNeeded(d,n.id):needed(d,f,n.id),type=need!=null?need:d.layout==CampaignSingleZone.LAYOUT_SINGLE?n.type:d.config.nodeType(r); // ZONE-1: a rebuilt node takes the slot it left (fixed mix), never a random type
         Vec3 site=f<0?null:pickSite(l,d,f,r,n.id,type);
-        if(site==null&&f>=0&&type.equals("COASTAL")&&!hasCoast(l,d,f)){if(d.layout!=CampaignSingleZone.LAYOUT_SINGLE)type="PAC";site=pickSite(l,d,f,r,n.id,type);}
+        if(site==null&&f>=0&&type.equals("COASTAL")&&!hasCoast(l,d,f)){if(d.layout!=CampaignSingleZone.LAYOUT_SINGLE)type="PAC";site=pickSite(l,d,f,r,n.id,type.equals("PAC")?"PAC":"INLAND");}
         if(site==null){if(f>=0)SITE_MISSES[f]++;n.recoverAt=d.clock+1200;n.diagnostic="rebuild_no_site";d.setDirty();return;}if(f>=0)SITE_MISSES[f]=0;
         reset(l,d,n,f,site,type);
     }

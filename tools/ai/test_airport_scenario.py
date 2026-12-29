@@ -150,7 +150,11 @@ public class RunAirport {
         tick();
         pac.disabled=true;pac.temporary=true;tick();assert !pac.lossSent&&orders()==0;
         pac.temporary=false;pac.type="STRIKE";tick();assert !pac.lossSent&&orders()==0;
-        pac.type="RADAR";d.air.losses.observe(d,pac,pilot.id);
+        pac.type="RADAR";pac.disabled=false;pac.radarKiller=pilot.id;
+        d.air.losses.observe(d,pac,pilot.id);
+        assert orders()==0 && pilot.id.equals(CampaignNode.load(pac.save()).radarKiller);
+        pac.disabled=true;d.air.losses.observe(d,pac,null);
+        assert pac.radarKiller==null;
         d.air.losses.observe(d,pac,bystander.id);tick();
         assert pac.lossSent&&alive()==0&&order().getUUID("pilot").equals(pilot.id);
         assert !order().getBoolean("air"); // Equal racks remain one wave.
