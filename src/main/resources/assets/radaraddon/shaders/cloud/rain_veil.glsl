@@ -28,7 +28,8 @@ float veilNoise(vec2 p) {
 // Integrate finite bands rather than drawing long opaque billboards. Height
 // is surveyed per band, including the water surface and the sheltering roof.
 float rainSheet(vec3 ray, vec2 origin, vec2 direction, float limit, float d, float wave) {
-    float weight=smoothstep(d-5.,d+5.,limit);
+    float band=max(5.,.43*d);
+    float weight=smoothstep(d-band,d+band,limit);
     if(weight<.001)return 0.;
     bool outer=d>27.;
     // Stop within the visible fraction of the band on a foreground surface.
@@ -53,13 +54,13 @@ float rainSheet(vec3 ray, vec2 origin, vec2 direction, float limit, float d, flo
     float storm=smoothstep(.56,.91,site.g);
     float gustPhase=dot(q,vec2(.0625,.0234375))+ImpactTime/128.;
     float front=smoothstep(.32,.97,.5+.5*sin(6.283185*gustPhase+2.9*gust));
-    float spray=(1.-smoothstep(.52,1.60,above))*(.032+.079*gust+storm*(.044+.11*front));
+    // A sharp spray cutoff at each sample radius projects as a horizontal bar.
+    float spray=(1.-smoothstep(.08,2.6+gust,above))*(.016+.032*gust+storm*(.014+.05*front));
     if(d<14.)return weight*wet*spray;
     float wisps=veilNoise(q*vec2(5.,3.)+4.*flow+gust);
-    float strands=veilNoise(q*vec2(23.,13.)+17.*flow+wisps*1.55);
-    float bands=.38*gust+.35*wisps+.27*strands;
-    float depth=wave*(.012+.073*smoothstep(.22,.82,bands));
-    float sweep=storm*front*(.033+.112*wisps)*wave*(1.-smoothstep(1.,8.,above));
+    float bands=.61*gust+.39*wisps;
+    float depth=wave*(.012+.051*smoothstep(.15,.86,bands));
+    float sweep=storm*front*(.015+.067*wisps)*wave*(1.-smoothstep(.1,9.,above));
     return weight*wet*(spray+sweep+depth*(1.-smoothstep(4.,22.,above)));
 }
 
@@ -70,13 +71,18 @@ float rainContact(vec3 hit,vec3 normal,bool nativeHit,float limit) {
     vec4 site=rainColumn(ivec2(floor((hit.xz-GridRelative)*.25)),false);
     float y=CameraHeight+hit.y;
     if(site.g<=.56||y<site.r-.04||y>site.b)return 0.;
-    vec2 tile=(hit.xz-GridRelative+vec2(GridOrigin & ivec2(31))*4.)*5.;
-    vec2 cell=mod(floor(tile),640.);
-    float seed=fract(dot(cell,vec2(.7548777,.5698403)));
+    // Rotated 5/m grid. Whole-cell offsets wrap exactly at the grid rebase.
+    vec2 tile=mat2(4.,3.,-3.,4.)*(hit.xz-GridRelative+vec2(GridOrigin & ivec2(255))*4.);
+    uvec2 cell=uvec2(mod(floor(tile),1024.));
+    uint key=(cell.x+1024u*cell.y)*2654435769u;
+    key=(key^(key>>16u))*2246822507u;
+    float seed=float(key>>8u)*(1./16777216.);
     float life=ImpactTime*.125+seed;
-    vec3 jitter=fract((seed+mod(floor(life),512.))*vec3(17.31,61.07,53.27));
-    if(jitter.z>.19)return 0.;
-    vec2 delta=fract(tile)-(.22+.56*jitter.xy);
+    key^=uint(mod(floor(life),512.))*3266489909u;
+    key=(key^(key>>15u))*2246822507u;
+    key^=key>>13u;
+    if((key>>20u)>778u)return 0.;
+    vec2 delta=fract(tile)-(.18+.64*vec2(key&1023u,(key>>10u)&1023u)/1024.);
     float age=fract(life);
     float w=.09+.15*age;
     float a=exp(-dot(delta,delta)/(w*w))*(1.-smoothstep(.04,.62,age));
@@ -99,7 +105,7 @@ vec4 rainLayers(vec3 ray,float limit,float cosine,bool nativeHit) {
              +rainSheet(ray,origin,direction,limit,18.,.90)
              +rainSheet(ray,origin,direction,limit,32.,.96)
              +rainSheet(ray,origin,direction,limit,58.,.82);
-    fog=min(.32,fog)*(1.-smoothstep(.44,.94,abs(ray.y)));
+    fog=fog/(1.+1.8*fog)*(1.-smoothstep(.44,.94,abs(ray.y)));
     float alpha=fog+(1.-fog)*threads;
     if(alpha<.001)return vec4(0.);
     float day=smoothstep(.23,.84,Daylight);
