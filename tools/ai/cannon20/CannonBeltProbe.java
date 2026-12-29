@@ -72,6 +72,7 @@ public final class CannonBeltProbe {
                 case HEAVY -> GUN_HEAVY.get();
                 case TWIN -> GUN_TWIN.get();
                 case HMG_127 -> AircraftCannonRegistry.HMG_127.get();
+                case BELLY_30 -> AircraftCannonRegistry.BELLY_30.get();
             };
         }
         String bank(){return CannonSoundRules.bank(gun);}
