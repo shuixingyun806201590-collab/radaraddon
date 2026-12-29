@@ -11,6 +11,7 @@ import com.yourname.radaraddon.cannon.seat.CannonAudioPacket;
 import com.yourname.radaraddon.vs2.ShipAnchorPoint;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.registries.ForgeRegistries;
@@ -61,17 +62,20 @@ public final class AutocannonShot {
     public double armingDistance() { return ammo == CannonAmmo.VT ? CannonVtFuse.MIN_DISTANCE : 0; }
     public int maxAge() { return profile.lifetime(); }
 
+    void armAt(Vec3 relativePoint) { fusePoint=relativePoint; }
+
     void advance(CannonFlight.Space space,ServerLevel server,int bottom) {
-        previous=pos;
-        ++tickCount;
+        // maxAge bounds flight. A last-step hit still owes one delayed effect, never another sweep.
         if (fuseArmed()) {
             detonate(server);
             removed=true;
             return;
         }
+        previous=pos;
+        ++tickCount;
         Vec3 next=pos.add(flight);
         if (CannonFlight.walk(space,this,pos,next)) {
-            removed=!fuseArmed() || tickCount>=maxAge();
+            removed=!fuseArmed();
             return;
         }
         pos=next;
@@ -144,10 +148,16 @@ public final class AutocannonShot {
                 flight.normalize(),normal,burst,tracer,debris).broadcast(level);
     }
 
+    private static LevelChunk loaded(ServerLevel level, BlockPos cell) {
+        return level.getChunkSource().getChunkNow(cell.getX() >> 4, cell.getZ() >> 4);
+    }
+
     private void water(ServerLevel level, Vec3 start, Vec3 end) {
         if (wet || ammo != CannonAmmo.APDS && ammo != CannonAmmo.API) return;
         var hit = WorldShipRayClip.clipFluid(level,start,end);
-        if (hit == null || !level.getFluidState(hit.getBlockPos()).is(net.minecraft.tags.FluidTags.WATER)) return;
+        if (hit == null) return;
+        LevelChunk chunk = loaded(level, hit.getBlockPos());
+        if (chunk == null || !chunk.getFluidState(hit.getBlockPos()).is(net.minecraft.tags.FluidTags.WATER)) return;
         wet = true;
         Vec3 at = hit.getLocation();
         feedback(level,at,HitSfxKind.SURFACE,HitSfxMaterial.WATER,new Vec3(0,1,0),CannonImpact.Burst.NONE,false);
@@ -165,9 +175,10 @@ public final class AutocannonShot {
         Vec3 normal = flight.normalize().scale(-1);
         if (pos != null) {
             if (!(VsPhysics.shipLevel(level, ship) instanceof ServerLevel storage)
-                    || !VsPhysics.isLiveLevel(storage) || !storage.hasChunkAt(pos)
-                    || VsPhysics.shipId(VsPhysics.shipAt(storage, pos)) != targetShip) return;
-            var state = storage.getBlockState(pos);
+                    || !VsPhysics.isLiveLevel(storage)) return;
+            LevelChunk chunk = loaded(storage, pos);
+            if (chunk == null || VsPhysics.shipId(VsPhysics.shipAt(storage, pos)) != targetShip) return;
+            var state = chunk.getBlockState(pos);
             material = HitSfxProbe.material(state);
             var key = ForgeRegistries.BLOCKS.getKey(state.getBlock());
             boolean armored = material == HitSfxMaterial.STEEL || (key != null &&
@@ -191,9 +202,9 @@ public final class AutocannonShot {
             if (direct != null) {
                 Vec3 c = direct.getBoundingBox().getCenter();
                 inside = at.lerp(c, Math.min(1, 1.08 / Math.max(.01, c.distanceTo(at))));
-                fusePoint = inside.subtract(direct.position());
+                armAt(inside.subtract(direct.position()));
             } else {
-                fusePoint = ship == null ? inside : VsPhysics.pointToLocal(ship, inside, false);
+                armAt(ship == null ? inside : VsPhysics.pointToLocal(ship, inside, false));
             }
             return;
         }
@@ -216,17 +227,18 @@ public final class AutocannonShot {
             if (ship == null) return;
             at = VsPhysics.pointToWorld(ship, fusePoint, false);
         }
-        if (at == null || !level.hasChunkAt(BlockPos.containing(at))) return;
+        if (at == null || loaded(level, BlockPos.containing(at)) == null) return;
         pos=at;
         boolean debris = false;
         if (penetration && victimId == null) {
             // The far side of the perforated plate is a storage cell, not a world-coordinate guess.
             BlockPos cell = BlockPos.containing(fusePoint);
-            if (VsPhysics.shipLevel(level, ship) instanceof ServerLevel storage
-                    && VsPhysics.isLiveLevel(storage) && storage.hasChunkAt(cell)
-                    && !storage.getBlockState(cell).isAir()
-                    && VsPhysics.shipId(VsPhysics.shipAt(storage, cell)) == targetShip)
-                debris = WeaponDestructionService.damageCell(storage, cell, profile.direct(ammo, true), true);
+            if (VsPhysics.shipLevel(level, ship) instanceof ServerLevel storage && VsPhysics.isLiveLevel(storage)) {
+                LevelChunk chunk = loaded(storage, cell);
+                if (chunk != null && !chunk.getBlockState(cell).isAir()
+                        && VsPhysics.shipId(VsPhysics.shipAt(storage, cell)) == targetShip)
+                    debris = WeaponDestructionService.damageCell(storage, cell, profile.direct(ammo, true), true);
+            }
         }
         splash(level, at, null, debris);
     }
@@ -245,7 +257,9 @@ public final class AutocannonShot {
             if (ammo == CannonAmmo.VT && payload != ammo) amount *= (float)CannonAmmo.VT.damage;
             if (amount <= 0) continue;
             Vec3 from = at.subtract(flight.normalize().scale(.015));
-            if (WorldShipRayClip.clip(level, from, bounds.getCenter(), sourceShip).miss()) hurtTarget(victim, amount);
+            Vec3 center = bounds.getCenter();
+            if (WorldShipRayClip.loadedColumns(level, from, center)
+                    && WorldShipRayClip.clip(level, from, center, sourceShip).miss()) hurtTarget(victim, amount);
         }
         if (detonatedByProximity || fuseArmed())
             feedback(level,at,HitSfxKind.SURFACE,HitSfxMaterial.STEEL,Vec3.ZERO,
