@@ -10,7 +10,7 @@ import java.util.*;
 
 final class AirDisplay {
     private static final String[] STATE={"正常","受损","瘫痪","已占领"};
-    private static final String[] ROLE={"","拦截","空袭","SEAD","护航"};
+    private static final String[] ROLE={"","拦截","空袭","SEAD","护航","支援运输","高空压制"};
     static int open(CommandSourceStack source)throws com.mojang.brigadier.exceptions.CommandSyntaxException{
         var p=source.getPlayerOrException();var l=source.getServer().overworld();var d=CampaignSavedData.get(l);
         if(!d.enabled||p.serverLevel()!=l){source.sendFailure(Component.literal("请在已启用战役的主世界查看。"));return 0;}

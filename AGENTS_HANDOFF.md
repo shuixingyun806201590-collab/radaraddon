@@ -4,6 +4,9 @@
 
 ## 活跃任务
 
+- 12-29 [VS2 机库遮雨](docs/ai/tasks/2026-12-29-shiprain.md) · integrate-shiprain-1229@1c708337f7c6 含 705e5f84dd8b，已推登记。客户端专项编译、姿态与离屏已过，实机舱室待验，交 guard-50 统包。
+
+- 12-29 [电台航空支援与兵牌](docs/ai/tasks/2026-12-29-radio-ui.md) · integrate-radio-ui-1229，菜单、兵牌和航向盘交互。
 - **[FOB COP](docs/ai/tasks/2026-12-29-fob-cop.md)** Codex，D:/CodexBuilds/fob1229 integrate-fob-cop-1229 基于 362020013，后勤状态、factory07 通道、终端与扳手，开发中。
 
 - **survey-price1229**　Codex，D:/CodexBuilds/taxi1229，integrate-survey-price-1229，SurveyStrip 航测整单八倍、radionet 26 与边界验证。

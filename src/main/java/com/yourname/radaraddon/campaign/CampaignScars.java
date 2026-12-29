@@ -77,6 +77,21 @@ public final class CampaignScars {
         s.dirty = true;
     }
 
+    /** Wilderness repairs must not compete with a standing, relocating or already retired node.
+     * QUEUE is keyed by chunk. Leave that whole chunk to its pending site repair until it drains. */
+    public static boolean reserved(ServerLevel l, BlockPos p) {
+        if (l.dimension() != Level.OVERWORLD) return false;
+        if (!loaded && live(l)) refreshAreas(l);
+        int x = p.getX(), z = p.getZ();
+        if (QUEUE.containsKey(ChunkPos.asLong(x >> 4, z >> 4))) return true;
+        for (int i = 0; i < areas.length; i += 3)
+            if (Math.abs(areas[i + 1] - x) <= AREA && Math.abs(areas[i + 2] - z) <= AREA) return true;
+        long key = p.asLong();
+        for (CampaignScar scar : SCARS.values())
+            if (scar.prior.containsKey(key) || scar.placed.containsKey(key)) return true;
+        return false;
+    }
+
     /** A weapon is about to break this world block: remembered when it lies at a campaign node. */
     public static void noteBreak(ServerLevel l, BlockPos p, BlockState state) {
         if (areas.length == 0 || state == null || state.isAir() || l == null || l.dimension() != Level.OVERWORLD) return;

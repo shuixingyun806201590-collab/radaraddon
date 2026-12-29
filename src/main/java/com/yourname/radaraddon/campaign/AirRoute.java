@@ -115,9 +115,9 @@ final class AirRoute {
         AirMission m=u.air;
         if(u.task.equals("RETURN"))return finalPoint(u);
         if(u.task.equals("EGRESS"))return new Vec3(u.lastKnown.x,u.pos.y,u.lastKnown.z);
-        if(u.hostile!=null)return u.lastKnown.add(0,45,0);
+        if(u.hostile!=null)return u.lastKnown.add(0,m.role==AirMission.HIGH?165:45,0);
         if(m.role==AirMission.BOMBS)return u.lastKnown.add(0,160,0);
-        return m.area.add(0,m.role==AirMission.INTERCEPT?60:210,0);
+        return m.area.add(0,m.role==AirMission.INTERCEPT?60:m.role==AirMission.SUPPORT?85:210,0);
     }
     static double speed(CampaignUnit u,double pace){
         if(u.air==null)return u.kind.speed*pace;
@@ -177,7 +177,10 @@ final class AirRoute {
     }
     static void second(ServerLevel l,CampaignSavedData d,CampaignUnit u){
         var m=u.air;
-        if(m.taxi())return;
+        if(m.taxi()){
+            if(d.clock-m.departure>3*AirRules.MINUTE && CampaignRuntime.near(l,u.pos)>1800)retire(l,d,u);
+            return;
+        }
         if(u.task.equals("RETURN")){
             if(m.endAt==0)recall(l,d,u,"external-return");
             if(landing(u)||joinFinal(d,u))return;
@@ -193,6 +196,11 @@ final class AirRoute {
         }
         if(u.fuel<=60||u.hp<u.kind.hp*.25||d.clock-m.airborneAt>=20*AirRules.MINUTE){
             recall(l,d,u,"fuel-damage-or-duration");return;
+        }
+        if(m.role==AirMission.SUPPORT){
+            if(m.endAt==0&&CampaignFront.flat(u.pos,m.area)<800)m.endAt=d.clock+2*AirRules.MINUTE;
+            if(m.endAt>0&&d.clock>=m.endAt)recall(l,d,u);
+            return;
         }
         if(m.town<0){
             if(m.role!=AirMission.BOMBS)return;
@@ -255,7 +263,8 @@ final class AirRoute {
         if(lead==u||lead.hostile!=null||lead.vel.horizontalDistanceSqr()<1)return null;
         Vec3 axis=new Vec3(lead.vel.x,0,lead.vel.z).normalize();
         double side=m.index%2==1?60:-60;
-        return new Vec3[]{lead.pos.add(-axis.z*side,6*m.index,axis.x*side).subtract(axis.scale(42)),axis};
+        double height=lead.air.role==AirMission.HIGH?-120+12*m.index:6*m.index;
+        return new Vec3[]{lead.pos.add(-axis.z*side,height,axis.x*side).subtract(axis.scale(42)),axis};
     }
     private AirRoute(){}
 }

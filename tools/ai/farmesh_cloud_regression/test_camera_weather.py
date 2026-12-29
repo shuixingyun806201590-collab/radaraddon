@@ -37,7 +37,7 @@ def raincheck(ctx):
     out=ctx.buffer(reserve=inst*6*5*4)
     view=np.eye(4)
     h=116.
-    def draw(t,x,z,amount,motion,render=False):
+    def draw(t,x,z,amount,motion,render=False,covered=False):
         pr=linked if render else drops
         survey.write(np.tile(np.array([62,amount,500,0],'f4'),(1024,1)))
         tick=t*3/128
@@ -56,7 +56,11 @@ def raincheck(ctx):
             vao.render(vertices=6,instances=inst*2)
             ctx.disable(gl.BLEND)
             raw=np.frombuffer(fb.read(components=4,dtype='f4'),dtype='f4').reshape(size[1],size[0],4)
-            assert np.isfinite(raw).all() and raw[:,:,3].max()<=1.001 and raw[:,:,3].max()>.08
+            assert np.isfinite(raw).all() and raw[:,:,3].max()<=1.001
+            if covered:
+                assert not raw[:,:,3].any(), (np.count_nonzero(raw[:,:,3]), raw[:,:,3].max())
+            else:
+                assert raw[:,:,3].max()>.08
             return raw
         feedback.transform(out,vertices=6,instances=inst)
         return np.frombuffer(out.read(),'f4').reshape((16,16,16,6,5)).mean(axis=-2)
@@ -90,6 +94,34 @@ def raincheck(ctx):
             image=Image.frombytes('RGB',size,fb.read(components=3,alignment=1),'raw','RGB',0,-1)
             image.save(Path(sys.argv[1])/(k+'.png'))
         plane.release()
+    # Closed cabin, open port and deck. Clip against real projected depths
+    # of a flat floor, ceiling and end wall, with an unrelated y=62 heightmap.
+    roof=ctx.texture((64,64),1,dtype='f4')
+    roof.use(7)
+    linked['ShipRoof'].value=7
+    linked['RoofEye'].value=(0.,0.)
+    view=np.eye(4)
+    dy=(2*(np.arange(size[1])+.5)/size[1]-1)/1.42
+    for k,h in [('below',68.),('cabin',68.),('window',68.),('deck',74.),('departed',68.)]:
+        planar=np.full((64,64),72.,'f4')
+        if k=='window':planar[:,32:]=-1e6
+        roof.write(planar)
+        linked['HasShipRoof'].value=int(k not in ('below','departed'))
+        axial=np.where(dy<0.,-2./dy, (64000. if k=='deck' else 4./dy))
+        depth=.5*(1.0001-.1/np.minimum(axial,16.)+1.)
+        plane=ctx.texture(size,1,np.repeat(depth.astype('f4'),size[0]),dtype='f4')
+        plane.use(0)
+        raw=draw(195.4,-64.,128.,1.,(0.,0.,0.),True,k=='cabin')
+        if k=='window':
+            assert not raw[:,481:,3].any() and raw[:,:479,3].any()
+        if k=='below':before=raw
+        if k=='departed':assert np.array_equal(raw,before)
+        print(k,np.count_nonzero(raw[:,:,3]),raw[:,:,3].max())
+        if len(sys.argv)>1:
+            image=Image.frombytes('RGB',size,fb.read(components=3,alignment=1),'raw','RGB',0,-1)
+            image.save(Path(sys.argv[1])/(k+'.png'))
+        plane.release()
+    roof.release()
     assert ctx.error=='GL_NO_ERROR'
 
 
