@@ -6,7 +6,7 @@
 
 - **lmur1229 · [产品 305](docs/ai/tasks/2026-12-29-lmur.md)**　Codex 在 D:/CodexBuilds/lmur1229，integrate-optics-20261228。单挂/四联、红外/电视与头瞄已接入，按用户意见移除尾翼双突出件。TK-017 单世界 13 图通过，交统包，未部署。
 
-- **aammed1229 · [中距主动双型](docs/ai/tasks/2026-12-29-aam-med.md)**　Codex 在 D:/CodexBuilds/aammed1229，integrate-optics-20261228@ef3ad1616 隔离施工。占用中距弹模型、挂架 83/87、制导与火控映射、测试。避开 85/86，待单实例 TK-017。
+- **aammed1229 · [中距主动双型](docs/ai/tasks/2026-12-29-aam-med.md)**　Codex 在 D:/CodexBuilds/aammed1229，海猴 integrate-optics-20261228@baa7a0dd316a。83/87，主通道 389，251 包。四档、单世界 10 图通过，交 guard-50 合线，未部署。
 
 - **optics28 · [观瞄与跟飞](docs/ai/tasks/2026-12-28-optics.md)**　Codex，D:/CodexBuilds/radar-optics-1226，海猴 integrate-optics-20261228 基于 987fb6c5ef49，B/T、激光与弹效 be4a1e53a0a1 含 4b2cf889cf3e。两轮 TK-017 已验，底栏 TOF 去重已编译和回归。交 guard-50 合包，未部署。
 

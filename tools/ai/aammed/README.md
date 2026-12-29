@@ -4,6 +4,9 @@
 
 ```powershell
 .\gradlew.bat --offline -I tools/director/test_export/classpath.gradle directorClasspath reobfJar
+python -B tools/ai/test_medium_radar.py
+python -B tools/ai/aammed/check_assets.py
+$candidate = "build/libs/early-warning-0.1.7.0.jar"
 python -B tools/ai/aammed/pack.py $candidate
 wsl.exe -d HseBench --cd /mnt/d/CodexBuilds/aammed1229 --exec bash tools/ai/aammed/run.sh
 ```
