@@ -14,13 +14,14 @@ candidate = Path(sys.argv[1]).resolve(strict=True)
 with ZipFile(candidate) as jar:
     if "native-check-mode.txt" in jar.namelist():
         raise ValueError("Use an uninstrumented production candidate")
-    guns = ("aircraft_cannon_20mm", "aircraft_cannon_30mm", "aircraft_cannon_rotary_20mm")
+    guns = ("aircraft_cannon_20mm", "aircraft_cannon_30mm", "aircraft_cannon_rotary_20mm",
+            "heavy_rotary_cannon_30mm", "twin_autocannon_30mm")
     for path in ("seal/f.dat", "seal/r.dat", "seal/p.dat",
                  *(f"blockstates/{gun}.json" for gun in guns),
-                 *(f"models/item/{item}.json" for item in (*guns, "ammo_hei", "ammo_api", "ammo_apds")),
+                 *(f"models/item/{item}.json" for item in (*guns, "ammo_hei", "ammo_api", "ammo_apds", "ammo_aphe")),
                  "sounds/aircraft_cannon_20mm/fire_1.ogg", "sounds/aircraft_cannon_20mm/bolt_1.ogg"):
         jar.getinfo("assets/radaraddon/" + path)
-    for name in ("AircraftCannonBlockEntity", "AircraftCannonShell", "CannonAmmo", "CannonSupplyItem"):
+    for name in ("AircraftCannonBlockEntity", "AircraftCannonShell", "CannonAmmo", "CannonSupplyItem", "client/CannonSettingsScreen"):
         jar.getinfo(f"com/yourname/radaraddon/cannon/{name}.class")
 
 os.environ["JAVA_TOOL_OPTIONS"] = "-XX:ActiveProcessorCount=1 -Dfile.encoding=UTF-8"

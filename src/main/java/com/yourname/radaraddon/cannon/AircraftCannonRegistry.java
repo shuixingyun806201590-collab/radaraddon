@@ -29,15 +29,26 @@ public final class AircraftCannonRegistry {
     public static final RegistryObject<Block> GUN = gun(AircraftCannonProfile.SINGLE_20);
     public static final RegistryObject<Block> GUN30 = gun(AircraftCannonProfile.SINGLE_30);
     public static final RegistryObject<Block> GUN_ROTARY = gun(AircraftCannonProfile.ROTARY_20);
+    public static final RegistryObject<Block> GUN_HEAVY = gun(AircraftCannonProfile.HEAVY);
+    public static final RegistryObject<Block> GUN_TWIN = gun(AircraftCannonProfile.TWIN);
     public static final RegistryObject<Item> HEI = ITEMS.register("ammo_hei", () -> new CannonSupplyItem(CannonAmmo.HEI));
     public static final RegistryObject<Item> API = ITEMS.register("ammo_api", () -> new CannonSupplyItem(CannonAmmo.API));
+    public static final RegistryObject<Item> APHE = ITEMS.register("ammo_aphe", () -> new CannonSupplyItem(CannonAmmo.APHE));
     public static final RegistryObject<Item> APDS = ITEMS.register("ammo_apds", () -> new CannonSupplyItem(CannonAmmo.APDS));
     public static final RegistryObject<BlockEntityType<AircraftCannonBlockEntity>> GUN_BE = BES.register(GUN_ID,
-            () -> BlockEntityType.Builder.of(AircraftCannonBlockEntity::new, GUN.get(), GUN30.get(), GUN_ROTARY.get()).build(null));
-    public static final RegistryObject<EntityType<AircraftCannonShell>> SHELL = ENTITIES.register(ROUND_ID, () ->
-            EntityType.Builder.<AircraftCannonShell>of(AircraftCannonShell::new, MobCategory.MISC)
-                    .sized(.12f, .12f).clientTrackingRange(8).updateInterval(2).noSave().noSummon()
-                    .build(NS + ":" + ROUND_ID));
+            () -> BlockEntityType.Builder.of(AircraftCannonBlockEntity::new, GUN.get(), GUN30.get(), GUN_ROTARY.get(), GUN_HEAVY.get(), GUN_TWIN.get()).build(null));
+    public static final RegistryObject<EntityType<AircraftCannonShell>> SHELL = shell(ROUND_ID);
+    public static final RegistryObject<EntityType<AircraftCannonShell>> SHELL30 = shell("shell_30mm_autocannon");
+    private static RegistryObject<EntityType<AircraftCannonShell>> shell(String id) {
+        return ENTITIES.register(id, () -> EntityType.Builder.<AircraftCannonShell>of(AircraftCannonShell::new, MobCategory.MISC)
+                .sized(.12f, .12f).clientTrackingRange(8).updateInterval(4).noSave().noSummon()
+                .build(NS + ":" + id));
+    }
+
+    public static final RegistryObject<SoundEvent> FIRE30 = sound("aircraft_cannon_30mm_fire", 128);
+    public static final RegistryObject<SoundEvent> BOLT30 = sound("aircraft_cannon_30mm_bolt", 20);
+    public static final RegistryObject<SoundEvent> HEAVY_LOOP = sound("heavy_rotary_cannon_30mm_fire_loop", 128);
+    public static final RegistryObject<SoundEvent> TWIN_LOOP = sound("twin_autocannon_30mm_fire_loop", 128);
     public static final RegistryObject<SoundEvent> FIRE = sound(GUN_ID + "_fire", 100);
     public static final RegistryObject<SoundEvent> BOLT = sound(GUN_ID + "_bolt", 16);
 

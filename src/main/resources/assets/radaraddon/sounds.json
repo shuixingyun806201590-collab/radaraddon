@@ -14,6 +14,33 @@
       {"name": "radaraddon:aircraft_cannon_20mm/bolt_2"}
     ]
   },
+  "aircraft_cannon_30mm_fire": {
+    "subtitle": "subtitles.radaraddon.aircraft_cannon_30mm_fire",
+    "sounds": [
+      {"name": "radaraddon:aircraft_cannon_30mm/fire_1", "attenuation_distance": 128},
+      {"name": "radaraddon:aircraft_cannon_30mm/fire_2", "attenuation_distance": 128},
+      {"name": "radaraddon:aircraft_cannon_30mm/fire_3", "attenuation_distance": 128}
+    ]
+  },
+  "aircraft_cannon_30mm_bolt": {
+    "subtitle": "subtitles.radaraddon.aircraft_cannon_30mm_bolt",
+    "sounds": [
+      {"name": "radaraddon:aircraft_cannon_30mm/bolt_1", "attenuation_distance": 20},
+      {"name": "radaraddon:aircraft_cannon_30mm/bolt_2", "attenuation_distance": 20}
+    ]
+  },
+  "heavy_rotary_cannon_30mm_fire_loop": {
+    "subtitle": "subtitles.radaraddon.heavy_rotary_cannon_30mm_fire_loop",
+    "sounds": [
+      {"name": "radaraddon:aircraft_cannon_30mm/heavy_rotary_loop", "stream": false, "attenuation_distance": 128}
+    ]
+  },
+  "twin_autocannon_30mm_fire_loop": {
+    "subtitle": "subtitles.radaraddon.twin_autocannon_30mm_fire_loop",
+    "sounds": [
+      {"name": "radaraddon:aircraft_cannon_30mm/twin_loop", "stream": false, "attenuation_distance": 128}
+    ]
+  },
   "assault_whistle": {"sounds": [{"name": "radaraddon:assault_whistle", "stream": false, "attenuation_distance": 132}]},
   "bionic.s50.signal_horn": {"sounds": [{"name": "radaraddon:bionic/signal_horn", "stream": false, "attenuation_distance": 152}]},
   "bionic.s50.hydraulic_charge": {"sounds": [{"name": "radaraddon:bionic/hydraulic_charge", "stream": false, "attenuation_distance": 80}]},

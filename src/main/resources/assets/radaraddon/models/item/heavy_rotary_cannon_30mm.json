@@ -1,0 +1,132 @@
+{
+  "loader": "forge:obj",
+  "automatic_culling": false,
+  "flip_v": false,
+  "shade_quads": true,
+  "ambientocclusion": false,
+  "textures": {
+    "particle": "radaraddon:block/aircraft_cannon_30mm"
+  },
+  "model": "radaraddon:models/block/heavy_rotary_cannon_30mm_whole.obj",
+  "display": {
+    "gui": {
+      "rotation": [
+        23,
+        -116,
+        0
+      ],
+      "scale": [
+        0.15416666666666667,
+        0.15416666666666667,
+        0.15416666666666667
+      ],
+      "translation": [
+        3.6075000000000004,
+        -0.6814166666666668,
+        0
+      ]
+    },
+    "ground": {
+      "rotation": [
+        0,
+        90,
+        0
+      ],
+      "scale": [
+        0.11408333333333334,
+        0.11408333333333334,
+        0.11408333333333334
+      ],
+      "translation": [
+        -2.966166666666667,
+        3,
+        0
+      ]
+    },
+    "fixed": {
+      "rotation": [
+        0,
+        90,
+        0
+      ],
+      "scale": [
+        0.15416666666666667,
+        0.15416666666666667,
+        0.15416666666666667
+      ],
+      "translation": [
+        -4.008333333333334,
+        0,
+        0
+      ]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [
+        75,
+        0,
+        0
+      ],
+      "scale": [
+        0.24,
+        0.24,
+        0.24
+      ],
+      "translation": [
+        0,
+        7.24,
+        0
+      ]
+    },
+    "firstperson_lefthand": {
+      "rotation": [
+        0,
+        155,
+        -6
+      ],
+      "scale": [
+        0.20159999999999997,
+        0.20159999999999997,
+        0.20159999999999997
+      ],
+      "translation": [
+        -2.2464,
+        2,
+        0
+      ]
+    },
+    "thirdperson_righthand": {
+      "rotation": [
+        75,
+        0,
+        0
+      ],
+      "scale": [
+        0.24,
+        0.24,
+        0.24
+      ],
+      "translation": [
+        0,
+        7.24,
+        0
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        0,
+        155,
+        -6
+      ],
+      "scale": [
+        0.20159999999999997,
+        0.20159999999999997,
+        0.20159999999999997
+      ],
+      "translation": [
+        -2.2464,
+        2,
+        0
+      ]
+    }
+  }
+}

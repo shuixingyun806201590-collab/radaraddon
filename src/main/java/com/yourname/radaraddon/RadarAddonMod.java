@@ -2523,6 +2523,8 @@ public class RadarAddonMod {
       IEventBus bus = FMLJavaModLoadingContext.get().getModEventBus();
       com.yourname.radaraddon.factory.FactoryBlocks.register(bus);
       com.yourname.radaraddon.cannon.AircraftCannonRegistry.register(bus);
+      com.yourname.radaraddon.cannon.CannonSettingsNetwork.register();
+      com.yourname.radaraddon.cannon.seat.SeatCannonNetwork.register();
       com.yourname.radaraddon.factory.FactoryNetwork.init();
       com.yourname.radaraddon.fleet.FleetRegistry.register(bus);
       com.yourname.radaraddon.linecharge.LineChargeRegistry.register(bus);

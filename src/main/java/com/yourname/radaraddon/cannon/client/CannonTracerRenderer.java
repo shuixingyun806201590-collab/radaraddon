@@ -22,6 +22,7 @@ public final class CannonTracerRenderer extends EntityRenderer<AircraftCannonShe
 
     @Override public void render(AircraftCannonShell shell, float yaw, float partial, PoseStack stack,
                                  MultiBufferSource buffers, int light) {
+        if (!shell.tracer()) return;
         Vec3 from = new Vec3(shell.xo, shell.yo, shell.zo), to = shell.position();
         if (to.distanceToSqr(from) < 1e-8) return;
         Vec3 origin = from.lerp(to, partial);
@@ -37,8 +38,9 @@ public final class CannonTracerRenderer extends EntityRenderer<AircraftCannonShe
         RenderSystem.enableDepthTest();
         VertexConsumer vc = LightOnlyLayer.buffer(buffers, RenderType.lightning());
         Matrix4f pose = stack.last().pose();
-        ribbon(vc, pose, tail, tip, side.scale(.046), shell.isAP() ? 128 : 69, 100);
-        ribbon(vc, pose, tail, tip, side.scale(.018), 219, 255);
+        double width = shell.large() ? 1.25 : 1;
+        ribbon(vc, pose, tail, tip, side.scale(.046 * width), shell.isAP() ? 128 : 69, 100);
+        ribbon(vc, pose, tail, tip, side.scale(.018 * width), 219, 255);
     }
 
     private static void ribbon(VertexConsumer vc, Matrix4f m, Vec3 start, Vec3 end, Vec3 w, int green, int alpha) {

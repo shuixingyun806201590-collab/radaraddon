@@ -1,0 +1,27 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "radaraddon:block/twin_autocannon_30mm"
+    },
+    "facing=east": {
+      "model": "radaraddon:block/twin_autocannon_30mm",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "radaraddon:block/twin_autocannon_30mm",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "radaraddon:block/twin_autocannon_30mm",
+      "y": 270
+    },
+    "facing=up": {
+      "model": "radaraddon:block/twin_autocannon_30mm",
+      "x": 270
+    },
+    "facing=down": {
+      "model": "radaraddon:block/twin_autocannon_30mm",
+      "x": 90
+    }
+  }
+}

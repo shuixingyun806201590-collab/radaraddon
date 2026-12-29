@@ -21,6 +21,7 @@ public final class CannonSupplyItem extends Item {
             case HEI -> AircraftCannonRegistry.HEI;
             case API -> AircraftCannonRegistry.API;
             case APDS -> AircraftCannonRegistry.APDS;
+            case APHE -> AircraftCannonRegistry.APHE;
         };
         ItemStack stack = new ItemStack(item.get());
         if (rounds < AircraftCannonRules.CAPACITY) stack.getOrCreateTag().putInt("ammo", rounds);
