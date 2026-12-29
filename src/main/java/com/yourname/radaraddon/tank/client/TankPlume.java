@@ -82,7 +82,18 @@ final class TankPlume {
         double projection=Math.sqrt(Math.max(0,1-alignment*alignment));
         return Math.min(radius*(.78+.32*alignment*alignment),bellCenter(radius)/Math.max(.001,projection));
     }
-    static double glintLength(int caliber) { return caliber==105?1.9:caliber==120?2.45:2.85; }
+    static double glintLength(int caliber) { return caliber==105?2.1:caliber==120?2.45:2.85; }
+
+    static final int DART_STREAKS=46;
+    static final double NEEDLE_WIDTH=.048, WAKE_OPACITY=.15, CONTACT_DIAMETER=.82, SCAR_DIAMETER=.25;
+    static double contactOpacity(double age) { return 1-smooth(age/1.65); }
+    static double streakWidth(int seed) { return .018+.007*noise(seed); }
+    static double streakLength(double speed,double width) { return Math.max(11*width,.46*speed); }
+    static int streakColor(double phase) {
+        return phase<.38?tint(0xffffff,0xffcf45,smooth(phase/.38)):tint(0xffcf45,0xc44a0c,smooth((phase-.38)/.62));
+    }
+    // Two pointed ends. The hot cross-section sits behind the forward point.
+    static double needleProfile(double f) { return f<.36?smooth(f/.36):smooth((1-f)/.64); }
 
     static double sparkHeight(double t,double vy,double floor) {
         double g=.083, y=vy*t-.5*g*t*t;

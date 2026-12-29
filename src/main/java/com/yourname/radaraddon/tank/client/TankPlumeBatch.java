@@ -105,6 +105,54 @@ final class TankPlumeBatch {
         }
     }
 
+    // Geometry carries the falloff. Only the white atlas texel is sampled; no head sprite.
+    private void solid(Vec3 pos,int color,double opacity) {
+        material(METAL,color,opacity);
+        vertex(pos,.5,.5);
+    }
+
+    void needle(Vec3 back,Vec3 tip,double width,int hot,int fringe,double opacity) {
+        if(opacity<.004) return;
+        Vec3 normal=back.cross(tip).normalize();
+        if(normal.lengthSqr()<.5) return;
+        Vec3 a=back, offset=Vec3.ZERO;
+        boolean tracer=width==NEEDLE_WIDTH;
+        int n=tracer?8:3;
+        for(int i=1;i<=n;i++) {
+            double f=i/(double)n;
+            Vec3 b=back.lerp(tip,f), next=normal.scale(.5*width*needleProfile(f));
+            for(int sign=-1;sign<=1;sign+=2) {
+                // A narrow white ridge and two feathered edges; the tip has zero width.
+                Vec3 rimA=a.add(offset.scale(sign)),rimB=b.add(next.scale(sign));
+                Vec3 midA=a.lerp(rimA,tracer?.38:.53),midB=b.lerp(rimB,tracer?.38:.53);
+                double edge=opacity*(tracer?.55:.92);
+                solid(a,hot,opacity); solid(b,hot,opacity);
+                solid(midB,fringe,edge); solid(midA,fringe,edge);
+                solid(midA,fringe,edge); solid(midB,fringe,edge);
+                solid(rimB,fringe,0); solid(rimA,fringe,0);
+            }
+            a=b; offset=next;
+        }
+    }
+
+    // Oriented scorch mark or the short white contact flash. No explosive sprite.
+    void contact(Vec3 at,Vec3 normal,double radius,double opacity,boolean flash) {
+        if(opacity<.004) return;
+        Vec3 u=across(normal).scale(radius),v=normal.cross(u);
+        int core=flash?0xffffff:0x100e0d, rim=flash?0xffefb3:0x2b2522;
+        Vec3 a=at.add(u);
+        for(int i=1;i<=20;i++) {
+            double angle=i*(2*Math.PI/20);
+            Vec3 b=at.add(u.scale(Math.cos(angle))).add(v.scale(Math.sin(angle)));
+            Vec3 innerA=at.lerp(a,flash?.34:.76),innerB=at.lerp(b,flash?.34:.76);
+            solid(at,core,opacity); solid(innerA,core,opacity);
+            solid(innerB,core,opacity); solid(at,core,opacity);
+            solid(innerA,core,opacity); solid(a,rim,0);
+            solid(b,rim,0); solid(innerB,core,opacity);
+            a=b;
+        }
+    }
+
     void petal(Vec3 center,Vec3 axis,Vec3 radial,double time,int seed,double opacity) {
         // Built from three orthogonal half-axes. Each face has its own metal highlight.
         Vec3 tangential=axis.cross(radial);

@@ -285,16 +285,48 @@ public final class TankVisuals {
         Vec3 tip=at.add(axis.scale(traveled));
         // The profile dimensions describe the turbulent wake. Only the moving tip is luminous.
         double length=Math.min(traveled*.85,glintLength(spec.caliber()));
-        BATCH.taper(STREAK,tip.subtract(axis.scale(length)),tip,0,.102,0xffd786,fade);
-        BATCH.puff(FLAME,tip,.081,0,0xfff6c8,fade*.92);
+        BATCH.needle(tip.subtract(axis.scale(length)),tip,NEEDLE_WIDTH,0xfffbe0,0xff8544,fade);
         double wake=Math.min(traveled*.92,spec.tracerLength())-length;
-        for(int i=0;i<8 && wake>.35;i++) {
-            double f=noise(seed+i);
-            if(f<.2) continue;
-            Vec3 center=tip.subtract(axis.scale(length+(i+.5)*wake/8))
-                    .add(side.scale((f-.5)*spec.tracerWidth())).add(up.scale((noise(seed+9+i)-.5)*.12));
-            Vec3 half=axis.scale(wake*.059).add(up.scale(.026*(f-.5)));
-            BATCH.taper(AIR,center.subtract(half),center.add(half),.026,.052,0xdbdcdc,.21*f*fade);
+        if(wake>.35) {
+            Vec3 start=tip.subtract(axis.scale(length));
+            Vec3 drift=side.scale((noise(seed)-.5)*.045).add(up.scale(.018));
+            BATCH.taper(AIR,start.subtract(axis.scale(wake)).add(drift),start,.006,.021,0xe1e4e5,WAKE_OPACITY*fade);
+        }
+    }
+
+    private static void penetration(Pulse p,Vec3 base,Vec3 normal,Vec3 u,Vec3 v,double age) {
+        if(p.mark) BATCH.contact(base,normal,SCAR_DIAMETER*.5,1-smooth((age-16)/14),false);
+        if(age>=19) return;
+        double spray=1-Math.exp(-.5*(age+.4));
+        for(int i=0;i<6;i++) {
+            double f=noise(p.seed+i), a=i*2.4;
+            Vec3 c=base.add(normal.scale((.62+.48*f)*spray)).add(0,.036*age,0)
+                    .add(u.scale(Math.cos(a)*.31*spray)).add(v.scale(Math.sin(a)*.31*spray));
+            BATCH.puff(SMOKE,c,.24+.19*f+.031*age,a+age*.14,0xf1f0ed,.68*(1-smooth(age/12)));
+        }
+        BATCH.contact(base.add(normal.scale(.04)),normal,CONTACT_DIAMETER*.5,contactOpacity(age),true);
+        for(int i=0;i<DART_STREAKS;i++) {
+            int k=p.seed+31*i;
+            double rnd=noise(k), t=age+.72+.82*noise(k+1);
+            double phase=age/(9+8*rnd), fade=1-smooth(phase);
+            if(fade<.01) continue;
+            double angle=(i+.65*noise(k+2))*2*Math.PI/DART_STREAKS;
+            double spread=.52+.93*noise(k+3);
+            Vec3 velocity=u.scale(Math.cos(angle)*spread).add(v.scale(Math.sin(angle)*spread))
+                    .add(normal.scale(.61+.63*rnd));
+            // Differentiate the same damped trajectory after any floor rebound.
+            Vec3 tip=spark(base,velocity,t,p.floor);
+            Vec3 instantaneous=spark(base,velocity,t+.001,p.floor).subtract(tip).scale(1000);
+            double speed=instantaneous.length();
+            if(speed<.075) continue;
+            double width=streakWidth(k+4);
+            Vec3 tail=tip.subtract(instantaneous.scale(streakLength(speed,width)/speed));
+            if(instantaneous.y>0 && tail.y<base.y+p.floor) {
+                Vec3 lift=instantaneous.scale((base.y+p.floor-tail.y)/instantaneous.y);
+                tail=tail.add(lift);
+                tip=tip.add(lift);
+            }
+            BATCH.needle(tail,tip,width,streakColor(phase),streakColor(phase+.115),fade);
         }
     }
 
@@ -308,6 +340,10 @@ public final class TankVisuals {
                 BATCH.taper(JET,at,at.add(e.dir().scale(5)),.32,0,0xffda91,.93-age*.23);
         }
         Vec3 u=TankPlumeBatch.across(normal),v=normal.cross(u);
+        if(e.kind()==TankAmmoKind.APFSDS && e.event().equals("impact")) {
+            penetration(p,base,normal,u,v,age);
+            return;
+        }
         if(!blast && p.mark && age<30)
             BATCH.panel(SOOT,base,u.scale(.17),v.scale(.15),0x1c1917,1-smooth((age-16)/14));
         if(age>=19) return;

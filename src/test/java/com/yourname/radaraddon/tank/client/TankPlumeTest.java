@@ -59,4 +59,32 @@ public class TankPlumeTest {
         assertTrue(sparkHeight(touch+.7,0,-1)>-1);
         for(int i=0;i<100;i++) assertTrue(sparkHeight(i*.2,-.13,-1)>=-1);
     }
+
+    @Test public void needleHasTwoSharpTipsAndFaintWake() {
+        assertEquals(0,needleProfile(0),0);
+        assertEquals(0,needleProfile(1),1e-9);
+        assertEquals(1,needleProfile(.36),1e-9);
+        assertTrue(NEEDLE_WIDTH>0 && NEEDLE_WIDTH<=.05 && WAKE_OPACITY<=.16);
+        for(int bore:new int[]{105,120,125})
+            assertTrue(glintLength(bore)>=2 && glintLength(bore)<=3);
+        for(int i=0;i<=100;i++) assertTrue(needleProfile(i/100.)*NEEDLE_WIDTH<=.05);
+    }
+
+    @Test public void dartContactIsBriefAndStreaksAreVelocityStretched() {
+        assertTrue(DART_STREAKS>=36 && DART_STREAKS<=52);
+        assertTrue(CONTACT_DIAMETER>=.6 && CONTACT_DIAMETER<=.9);
+        assertEquals(.25,SCAR_DIAMETER,0);
+        assertEquals(1,contactOpacity(0),0);
+        assertTrue(contactOpacity(1)>0 && contactOpacity(1)<1);
+        assertEquals(0,contactOpacity(2),0);
+        assertEquals(0xffffff,streakColor(0));
+        assertEquals(0xffcf45,streakColor(.38));
+        assertEquals(0xc44a0c,streakColor(1));
+        for(int i=0;i<1000;i++) {
+            double w=streakWidth(i);
+            assertTrue(w>=.015 && w<=.025);
+            for(double speed:new double[]{.08,.5,1.,1.8}) assertTrue(streakLength(speed,w)>=10*w);
+            assertTrue(streakLength(1.5,w)>streakLength(.75,w));
+        }
+    }
 }
