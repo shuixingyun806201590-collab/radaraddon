@@ -205,7 +205,7 @@ def main():
     source = args.source_root.resolve() / 'src/main/java/com/yourname/radaraddon'
     source_contracts(source)
     names = list(dict.fromkeys(fleet.names + ['MissileFlightProfiles.java', 'guidance/ir/IrSeekerSpec.java', 'combat/CombatRangeConfig.java',
-        'flight/MissileFlightScale.java', 'guidance/aam/AamProfile.java', 'guidance/aam/AamKind.java', 'guidance/AgmFamily.java']))
+        'flight/MissileFlightScale.java', 'guidance/aam/AamProfile.java', 'guidance/aam/AamKind.java', 'guidance/aam/MediumAamSource.java', 'guidance/AgmFamily.java']))
     java_targets = '\n'.join('targets.put(FleetRound.%s,%.1f);' % (key, value) for key, value in FLEET_CAPS.items())
     with tempfile.TemporaryDirectory(prefix='game-scale-missiles-') as tmp:
         tmp = Path(tmp)

@@ -118,13 +118,14 @@ put(PKG + ".guidance.aam", "CountermeasureCloud", """public class Countermeasure
  public static boolean isCommitted(net.minecraft.world.entity.Entity e){return e.committed;}
 }
 """)
-put(PKG + ".guidance.aam", "AamKind", """public enum AamKind { NONE,SARH_FOX1,ARH_FOX3_MED,ARH_FOX3_FAR,IR_FOX2,VLS_SAM,AA_IR_RADAR;
+put(PKG + ".guidance.aam", "AamKind", """public enum AamKind { NONE,SARH_FOX1,ARH_FOX3_MED,ARH_FOX3_FAR,IR_FOX2,VLS_SAM,AA_IR_RADAR,ARH_FOX3_MED_2;
  public static int fromCalls;
  public static AamKind fromEntity(net.minecraft.world.entity.Entity e){
   fromCalls++;if(isVlsMunitionName(e.getClass().getName())){e.tag.remove("radaraddon_aam_kind");return NONE;}
   return values()[e.kind];
  }
- public boolean isRadar(){return this==SARH_FOX1||this==ARH_FOX3_MED||this==ARH_FOX3_FAR;}
+ public boolean isArh(){return this==ARH_FOX3_MED||this==ARH_FOX3_MED_2||this==ARH_FOX3_FAR;}
+ public boolean isRadar(){return this==SARH_FOX1||isArh();}
 """ + method((JAVA / "com/yourname/radaraddon/guidance/aam/AamKind.java").read_text(),
              "public static boolean isVlsMunitionName(") + "\n}")
 put(PKG + ".guidance.aam", "AamProfile", """public record AamProfile(AamKind kind) {

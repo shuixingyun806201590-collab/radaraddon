@@ -108,7 +108,7 @@ def main():
     return run_fixture(root, "IrFlightHandoffChecks", [
         "guidance/ir/IrSeekerFlight.java", "guidance/ir/IrSeekerStore.java",
         "airborne/PendingPgBind.java", "guidance/aam/IrLaunchReceipt.java",
-        "guidance/aam/AamKind.java", *classifier])
+        "guidance/aam/AamKind.java", "guidance/aam/MediumAamSource.java", *classifier])
 
 
 if __name__ == "__main__":
