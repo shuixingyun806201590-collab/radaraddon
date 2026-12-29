@@ -3,9 +3,9 @@
 [合线清单](docs/ai/MERGE-QUEUE.md) · [部署记录](docs/ai/deploy-log.md) · [历史交接与未结验收项](docs/ai/archive/2026-12-27-handoff.md)
 
 ## 活跃任务
-- 12-30 海猴 · guard-50 · integrate-flow-1228 在 flow1228 负责[原生主炮与座椅两期](docs/ai/tasks/2026-12-30-tank-system.md)、火控、视觉与音效。单实例验收后统一备份覆盖。
-- [12-30 机载航炮](docs/ai/tasks/2026-12-30-cannon.md) · Codex · D:/CodexBuilds/cannon1230，feature/cannon-20mm-1230@d38eb74d8f3d 六档特效、三包 PCM。海猴 integrate-cannon-1230@903761f32e13 保留雨面，已装 50638AB9，269/269，已通知 guard-50。TK-017 通过，seat_cannon v4 双端同步。飞行与多人待验。
-- 12-30 海猴 · guard-50 · integrate-flow-1228 · [战线四层遭遇](docs/ai/tasks/2026-12-30-encounters.md) 涉战役、瞄具只读接入与独立音效。功能 fa4c9a88b、1619b0c29 已离线验证，合入同轮航炮后推送，随坦克统包。
+- 12-30 海猴 · guard-50 · [原生主炮与座椅两期](docs/ai/tasks/2026-12-30-tank-system.md) 已装 integrate-haihou-tank-1230@5b3c8d9dc0f2 / 6867795D，含 6b578e7fa073。33 项和单实例 33 图、两处补拍通过。联机需同步 tank 1，未动服务端。
+- [12-30 机载航炮](docs/ai/tasks/2026-12-30-cannon.md) · cannon1230 · 4df0e14324da 武器站、6b578e7fa073 已随主炮保留。seat_cannon v5 双端同步，含海猴雨面试验。
+- 12-30 海猴 · guard-50 · integrate-flow-1228 · [战线四层遭遇](docs/ai/tasks/2026-12-30-encounters.md) 涉战役、瞄具只读接入与独立音效。功能 fa4c9a88b、1619b0c29 已离线验证，合入同轮航炮后推送，已随 6b578e7fa073 与本轮主炮包实装。
 - 12-29 海猴 · guard-50 · integrate-flow-1228@e807c146aae7 光电重捕、离架轴向与短按 T 圆弧运镜。已装 integrate-haihou-orbit-1229@b3b656a677fb / C9CDA65A，254/254，未跑 TK-017。合包单独保留 a45cec35dffb 雨天试验，雨效待确认再回主线。
 - 12-29 海猴 · rivers · investigate-wet-footprint-1229 · 湿面连续覆盖、顶面法线与草地亮度。用户指定跳过 TK-017，退出后备份并安装独立测试包，待原景确认再合线。
 - guard-50 · [交接与待验](docs/ai/archive/2026-12-29-flow.md) 原机高帧、火箭双视角仍待实机。服务端由玩家同步。
