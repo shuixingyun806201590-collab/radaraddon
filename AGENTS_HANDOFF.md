@@ -4,7 +4,7 @@
 
 ## 活跃任务
 
-- **survey-price1229**　Codex，D:/CodexBuilds/taxi1229，integrate-survey-price-1229，SurveyStrip 航测整单八倍、radionet 26 与边界验证。
+- **survey-price1229**　Codex，D:/CodexBuilds/taxi1229，integrate-survey-price-1229，海猴 362020013114 含 12eb32d03ae6、1c708337f。航测整单八倍，1 万格 5696 券，radionet 26。已推送登记并通知，封存 9096668a9422，239/239。玩家在线未覆盖，待统包双端重启。
 
 - **vslod1229 · [VS 远景](docs/ai/tasks/2026-12-29-vslod.md)**　Codex，D:/CodexBuilds/vslod1229，integrate-vslod-1229 接 fb55a6241。仅船快照、独立通道、显示设置、代理绘制与近景交接。开发中。
 
