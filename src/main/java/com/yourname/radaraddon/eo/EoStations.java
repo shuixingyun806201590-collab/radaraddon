@@ -145,11 +145,12 @@ public final class EoStations {
         if(com.yourname.radaraddon.crew.CrewOpticalStations.handle(player,p))return;
         if(p.action()==EoAction.ENTER){
             Map<BlockPos,LaserTargetingPodBlockEntity> devices=WORLDS.getOrDefault(level,Map.of());
-            long own = VsPhysics.shipId(VsPhysics.seatedShip(player));
+            boolean flight = p.mode()==EoIntentPacket.ENTER_FLIGHT_SUBVIEW;
+            long own = flight ? VsPhysics.shipId(VsPhysics.seatedShip(player)) : 0;
             LaserTargetingPodBlockEntity selected=devices.values().stream().filter(d->!d.isRemoved()&&d.eoCanUse(player)
+                    &&(!flight||own>0&&d.eoOwnShipId()==own)
                     &&(d.getUser()==null||player.getUUID().equals(d.getUser())))
-                    .min(Comparator.<LaserTargetingPodBlockEntity>comparingInt(d->own>0 && d.eoOwnShipId()==own ? 0 : 1)
-                            .thenComparingDouble(d->player.position().distanceToSqr(d.eoOrigin()))).orElse(null);
+                    .min(Comparator.comparingDouble(d->player.position().distanceToSqr(d.eoOrigin()))).orElse(null);
             if(selected==null){player.displayClientMessage(net.minecraft.network.chat.Component.literal("附近或本载具没有可用光电设备"),true);return;}
             if(!selected.setUser(player.getUUID()))return;
             Direction face=selected.getBlockState().getValue(LaserTargetingPodBlock.FACING);

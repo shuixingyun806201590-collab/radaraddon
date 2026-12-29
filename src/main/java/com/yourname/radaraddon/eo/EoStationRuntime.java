@@ -199,7 +199,10 @@ public final class EoStationRuntime {
                     Vec3 point=captureLaserPoint(level);
                     if(point==null){reason="准星当前无有效激光定点";launch=null;}
                     else holdLaserPoint(player,point);
-                }else if(level.getGameTime()-lastAcquireRequest>=2){turretRequest=session.id();launch=null;weaponState="等待新目标捕获确认";acquiring=true;acquisitionUntil=level.getGameTime()+80;lastAcquireRequest=level.getGameTime();acquirePin=null;reason="捕获中";}
+                }else if(level.getGameTime()-lastAcquireRequest>=2){
+                    turretRequest=p.mode()==EoIntentPacket.TRACK_TURRET?session.id():null;
+                    launch=null;weaponState="等待新目标捕获确认";acquiring=true;acquisitionUntil=level.getGameTime()+80;lastAcquireRequest=level.getGameTime();acquirePin=null;reason="捕获中";
+                }
             }
             case UNTRACK -> {clearLaserPoint(player);reason="";}
             case LASER -> {if(pod.eoCanIlluminate())setLaserEnabled(player,!laseRequested);else reason="此导引头没有激光照射器";}
@@ -299,6 +302,7 @@ public final class EoStationRuntime {
                 if(track.acquire(sight,now)){
                     // A pending request may outlive the operator's view on a physical pod.
                     if(session.id().equals(turretRequest)) EoStations.acquired(level,pod);
+                    else EoStations.released(pod);
                     turretRequest=null;acquiring=false;acquirePin=null;seeking=true;seeker.clear();reason="目标跟踪已建立";pod.setChanged();
                 }
                 else if(now>acquisitionUntil){

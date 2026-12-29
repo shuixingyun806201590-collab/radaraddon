@@ -78,7 +78,7 @@ public final class FlightPhotoSource {
             waiting = true;
             forgetGrant();
             if (linked) RadarAddonNetwork.INSTANCE.sendToServer(new RequestEnterLaserPodPacket(radar));
-            else EoClientSession.requestEnter();
+            else EoClientSession.requestFlightEnter();
         }
     }
 
