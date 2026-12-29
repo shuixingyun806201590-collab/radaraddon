@@ -129,6 +129,30 @@ public final class RadioCopChrome {
         g.drawString(font, "右键兵牌", mapX + mapW - 58, by, RadarWorkstationUi.MIL_MUTED, false);
     }
 
+    /** Narrow embedded maps need the same instrument strip without overlapping the legend. */
+    public static void drawBottomBar(GuiGraphics g,Font font,int x,int y,int w,int h,
+                                      WorldMapView view,int mx,int my,String hint){
+        int by=y+h-20;
+        g.fill(x,by,x+w,by+20,0xEB020810);
+        int meters=1;
+        while(meters*view.pxPerBlock<22)meters*=2;
+        int length=(int)Math.round(meters*view.pxPerBlock);
+        int left=x+7;
+        g.fill(left,by+14,left+length,by+16,RadarWorkstationUi.MIL_PHOS);
+        g.drawString(font,meters+" m",left,by+3,RadarWorkstationUi.MIL_PHOS,false);
+        var cur=view.screenToWorld(mx,my,x,y,w,h);
+        String grid=cur==null?"GRID --":"GRID "+(int)Math.floor(cur.x)+" "+(int)Math.floor(cur.z);
+        left+=52;
+        g.drawString(font,font.plainSubstrByWidth(grid,Math.max(0,w-63)),left,by+5,RadarWorkstationUi.MIL_TEXT,false);
+        left+=font.width(grid)+12;
+        int right=x+w-8;
+        if(left+font.width(hint)<right){
+            right-=font.width(hint);
+            g.drawString(font,hint,right,by+5,RadarWorkstationUi.MIL_MUTED,false);
+        }
+        if(right-left>=136)RadioNatoSymbology.drawLegend(g,font,left,by+3);
+    }
+
     public static int distM(Vec3 origin, double x, double z) {
         if (origin == null) return 0;
         double dx = x - origin.x;

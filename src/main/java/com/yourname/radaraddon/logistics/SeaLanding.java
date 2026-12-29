@@ -49,8 +49,8 @@ public final class SeaLanding {
     }
 
     static String readiness(ServerLevel l, SupplyPost post) {
-        if(!post.sea() || !post.online() || !PostSites.carrierReady(l,post,false))return "航母或跑道未就绪";
-        if(!PostSites.carrierReady(l,post,true))return "缺同舰军营核心";
+        if(!post.sea() || !post.online())return "航母未就绪";
+        if(!PostSites.groundReady(l,post))return "缺同舰军营核心";
         long remain=FastCd.deadline(l,post.nextLanding,WAVE_TICKS)-l.getGameTime();
         if(remain>0)return "波次冷却 "+((remain+19)/20)+" 秒";
         for(var u:post.pool.values())if(available(post,u))return "";
@@ -128,7 +128,7 @@ public final class SeaLanding {
         if (book.locked()) return false;
         long now = level.getGameTime();
         for (var post : book.posts.values()) {
-            if (!post.sea() || post.pool.isEmpty() || !PostSites.carrierReady(level, post, true)) continue;
+            if (!post.sea() || post.pool.isEmpty() || !PostSites.groundReady(level,post)) continue;
             Vec3 at = post.world(level);
             if (at == null || !LandingRules.inRange(at.x, at.z, x, z, radius, sx, sz) || !friendly(level, post, sponsor)) continue;
             if (launch && now < FastCd.deadline(level, post.nextLanding, WAVE_TICKS)) continue;

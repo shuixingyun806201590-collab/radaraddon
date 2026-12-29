@@ -25,14 +25,14 @@ import java.util.function.Supplier;
 /** A bounded C2S command, no client-provided NBT or inventory contents. */
 public final class FactoryNetwork {
     private FactoryNetwork() {}
-    private static final String VERSION="2";
+    private static final String VERSION="3";
     private static final SimpleChannel CHANNEL=NetworkRegistry.newSimpleChannel(
             new ResourceLocation("radaraddon","factory07"),()->VERSION,VERSION::equals,VERSION::equals);
     public enum Kind { STOCK, START, TAKE, MAP, FOB, PORT, SCOPE, SELECT, RADIO }
     private static final BlockPos ZERO=BlockPos.ZERO;
     private static final ResourceLocation WRENCH=new ResourceLocation("create","wrench");
     private static final Set<String> ACTIONS=Set.of("threshold","hire_vehicle","hire_infantry","auto","buy_truck",
-            "buy_heli","deploy","recall","service","fill","transfer","land","force_recall");
+            "buy_heli","deploy","recall","service","fill","transfer","land","force_recall","deposit","auto_zone","resupply","resupply_units","move");
     private static final int CHANNELS=Kind.values().length;
     private static final Map<ServerPlayer,long[]> LIMITS=new WeakHashMap<>();
     private record Command(Kind kind,BlockPos pos,String op,String key,int value,boolean flag,BlockPos a,BlockPos b) {
@@ -84,7 +84,7 @@ public final class FactoryNetwork {
         return WRENCH.equals(ForgeRegistries.ITEMS.getKey(p.getMainHandItem().getItem()));
     }
     private static void rightClick(PlayerInteractEvent.RightClickBlock event) {
-        if(!(event.getEntity() instanceof ServerPlayer p) || p.isSpectator() || !holding(p)
+        if(!(event.getEntity() instanceof ServerPlayer p) || p.isSpectator() || !holding(p) || !p.isShiftKeyDown()
                 || event.getHand()!=InteractionHand.MAIN_HAND) return;
         var b=FactoryLink.backend();
         if(b==null || b.scope(p).isEmpty()) return;
@@ -107,7 +107,7 @@ public final class FactoryNetwork {
         var times=LIMITS.computeIfAbsent(p,x->new long[CHANNELS*2]);
         if(now<times[idx]) return;
         int delay=switch(q.kind) {case STOCK,MAP,SCOPE->5; case RADIO->poll?5:4; default->poll?5:2;};
-        times[idx]=now+delay;
+        times[idx]=now+(q.op.equals("auto_zone")?20:delay);
         var backend=FactoryLink.backend();
         switch(q.kind) {
             case RADIO -> {
@@ -120,7 +120,7 @@ public final class FactoryNetwork {
                 }
                 var scope=backend.scope(p);
                 if(q.kind==Kind.SELECT && scope.contains("core") && scope.getLong("core")==q.pos.asLong()
-                        && q.value>=0 && q.value<=4 && scope.getBoolean("airport")== (q.value==4)
+                        && q.value>=0 && q.value<=4 && (scope.getInt("zoneMask") & 1<<q.value)!=0
                         && p.level().hasChunkAt(q.a) && near(p,q.b)) {
                     String why=backend.select(p,q.pos,q.value,q.a,q.b);
                     p.displayClientMessage(Component.literal(why.isEmpty()?"§a功能区已登记":why),true);
@@ -131,7 +131,7 @@ public final class FactoryNetwork {
             case FOB,PORT -> {
                 if(!near(p,q.pos)) { reply(p,q.kind,q.pos,new CompoundTag(),"已离开终端",false); return; }
                 String message="";
-                if(q.kind==Kind.FOB && backend!=null && ACTIONS.contains(q.op) && q.value>=0 && q.value<=65536) {
+                if(q.kind==Kind.FOB && backend!=null && ACTIONS.contains(q.op) && ("deposit".equals(q.op) || q.value>=0 && q.value<=65536)) {
                     message=backend.action(p,q.pos,q.op,q.key,q.value);
                     if(message.isEmpty()) message="§a指令已执行";
                 }

@@ -23,17 +23,17 @@ final class RecoveryFlight {
         if(heli==null){
             double nearest=Double.POSITIVE_INFINITY;
             for(var post:b.posts.values()){
-                if(post==dest||!post.owner.equals(dest.owner)||!post.airfield())continue;
+                if(post==dest||!post.owner.equals(dest.owner)||!post.lift())continue;
                 var free=DispatchRoutes.idle(post,"ch53",null);
                 if(free==null)continue;
-                var pad=PostSites.servicePad(l,post);
+                var pad=PostSites.liftPoint(l,post);
                 if(pad==null)continue;
                 double d=pad.distanceToSqr(pickup);
                 if(d<nearest){src=post;heli=free;nearest=d;}
             }
         }
         if(heli==null||!RadioStock.available(heli,"ch53"))return false;
-        Vec3 start=PostSites.servicePad(l,src);
+        Vec3 start=PostSites.liftPoint(l,src);
         if(start==null||src.pool.get(heli.id)!=heli)return false;
         var o=new FreightOrder(UUID.randomUUID(),dest.owner,src.id,dest.id,"ch53",start);
         o.rescue=new CompoundTag();
@@ -109,19 +109,19 @@ final class RecoveryFlight {
             DispatchRoutes.recall(o,false);
         }
         if(o.arrived)return DispatchRoutes.dock(src,o);
-        boolean offline=!src.airfield()||phase!=HOME && (!dest.sea()||!dest.airfield()||dest.barracks==null);
+        boolean offline=!src.lift()||phase!=HOME && (!dest.sea()||!dest.lift()||dest.barracks==null);
         if(phase==DELIVERY && o.rescue.getBoolean("docked")){
             if(now%20!=0)return false;
-            if(!PostSites.carrierReady(l,dest,true)){
+            if(!PostSites.groundReady(l,dest)){
                 squad.roster.getCompound(FootRecovery.KEY).putBoolean("stalledFlight",canRelease(o,now));
                 return false;
             }
             return deliver(l,src,dest,squad,o);
         }
         Vec3 pickup=LogisticsRoster.position(o.rescue);
-        Vec3 start=offline?o.position:phase==PICKUP?src.pad():phase==DELIVERY?pickup:
-                dest!=null&&dest.airfield()?dest.pad():o.position;
-        Vec3 goal=offline?o.position:phase==PICKUP?pickup:phase==DELIVERY?dest.pad():src.pad();
+        Vec3 start=offline?o.position:phase==PICKUP?src.liftPad():phase==DELIVERY?pickup:
+                dest!=null&&dest.lift()?dest.liftPad():o.position;
+        Vec3 goal=offline?o.position:phase==PICKUP?pickup:phase==DELIVERY?dest.liftPad():src.liftPad();
         FreightStep step=FreightLift.tick(l,o.leg,o.owner,FreightKind.HELICOPTER,o.motion,start,goal,true,offline?0:1.35);
         if(o.motion.contains("deckY"))o.position=step.position();
         o.broken=offline||o.motion.getBoolean("waitingForDock");
@@ -151,7 +151,7 @@ final class RecoveryFlight {
             return false;
         }
         if(phase==DELIVERY){
-            if(!PostSites.carrierReady(l,dest,true)){
+            if(!PostSites.groundReady(l,dest)){
                 o.broken=true;
                 o.rescue.putBoolean("docked",true);
                 o.rescue.putLong("paused",now);

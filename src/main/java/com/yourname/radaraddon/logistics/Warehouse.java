@@ -63,15 +63,17 @@ final class Warehouse {
         return false;
     }
     private static boolean near(BlockPos core,BlockPos at){return core!=null&&core.distSqr(at)<=64;}
-    private static boolean nearRear(SupplyPost p,BlockPos at){return near(p.airport,at)||near(p.barracks,at);}
+    private static boolean nearRear(SupplyPost p,BlockPos at){
+        return near(p.airport,at)||near(p.barracks,at)||p.zone[1]!=null&&p.zone[1].has(at);
+    }
     private static boolean boxSpace(ServerLevel l,SupplyPost p,BlockPos at){
-        return sameSpace(l,p,at)&&(!p.sea()||p.airport!=null&&l.hasChunkAt(p.airport)&&sameSpace(l,p,p.airport));
+        return sameSpace(l,p,at)&&(!p.sea()||l.hasChunkAt(p.anchor())&&sameSpace(l,p,p.anchor()));
     }
     private static boolean sameSpace(ServerLevel level,SupplyPost p,BlockPos at){
         return p.sea()?VsPhysics.shipId(VsPhysics.shipAt(level,at))==p.ship:!VsPhysics.isShipyardBlock(level,at);
     }
     private static boolean linked(ServerLevel level,SupplyPost p,ServerPlayer owner,BlockPos core,BlockPos at){
-        return near(core,at)&&existing(level,core) instanceof SupplyAnchor a&&!a.isRemoved()
+        return core!=null&&(near(core,at)||core.equals(p.barracks)&&p.zone[1]!=null&&p.zone[1].has(at))&&existing(level,core) instanceof SupplyAnchor a&&!a.isRemoved()
             &&p.id.equals(a.base)&&p.owner.equals(a.owner)&&sameSpace(level,p,core)&&level.mayInteract(owner,core);
     }
 
@@ -112,7 +114,7 @@ final class Warehouse {
         var it=p.containers.iterator();
         while(it.hasNext()){
             BlockPos at=BlockPos.of(it.next());
-            if(!p.field&&!nearRear(p,at)){it.remove();changed=true;continue;}
+            if(p.field?(p.zone[1]==null||!p.zone[1].has(at)):!nearRear(p,at)){it.remove();changed=true;continue;}
             if(!level.hasChunkAt(at))continue;
             // VS ownership may be unresolved during reload. Neither drain nor deregister the box.
             if(!p.field&&!boxSpace(level,p,at))continue;

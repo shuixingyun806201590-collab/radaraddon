@@ -53,8 +53,15 @@ final class SupplyBlock extends HorizontalDirectionalBlock implements EntityBloc
         PostSites.place(l,be,p.getUUID(),type);
     }
     @Override public InteractionResult use(BlockState s,Level l,BlockPos pos,Player p,InteractionHand hand,BlockHitResult hit){
-        if(hand!=InteractionHand.MAIN_HAND||!p.getItemInHand(hand).isEmpty())return InteractionResult.PASS;
-        if(p instanceof ServerPlayer sp&&PostSites.live(l))FactoryLink.open(sp,pos);
+        if(hand!=InteractionHand.MAIN_HAND||p.isShiftKeyDown()&&"create:wrench".equals(Warehouse.key(p.getMainHandItem())))return InteractionResult.PASS;
+        if(p instanceof ServerPlayer sp&&PostSites.live(l)){
+            var held=sp.getMainHandItem();
+            String cargo=Warehouse.key(held);
+            if(SupplyRules.MATERIALS.equals(cargo)||SupplyRules.FUEL.equals(cargo)){
+                String receipt=SupplyServer.submit(sp,pos,cargo,p.isShiftKeyDown()?0:held.getCount());
+                sp.displayClientMessage(net.minecraft.network.chat.Component.literal(receipt),true);
+            }else FactoryLink.open(sp,pos);
+        }
         return InteractionResult.sidedSuccess(l.isClientSide);
     }
     @Override public void playerWillDestroy(Level level,BlockPos pos,BlockState s,Player player){

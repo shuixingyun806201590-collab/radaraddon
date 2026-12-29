@@ -138,7 +138,7 @@ public final class SoldierFire {
         int kit=s instanceof SoldierMob member?member.kit():0;
         boolean shells=kit==1 || kit==2;
         double range = shells?75:kit==3?250:kit==5?170:SoldierKind.RANGE[kind];
-        float power=kit==5?1.7f:kit==3?1.35f:1f;
+        float power=SoldierKind.kitPower(kit);
         double[] d = SoldierShot.scatter(new double[]{from.x, from.y, from.z}, new double[]{aim.x, aim.y, aim.z}, SoldierShot.sigma(kind, walking, from.distanceTo(aim), onTarget)*(kit==3?.24:shells?.72:1), rng);
         Vec3 dir = new Vec3(d[0], d[1], d[2]);
         Vec3 end = from.add(dir.scale(range));
