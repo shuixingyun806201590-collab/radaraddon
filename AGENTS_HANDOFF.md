@@ -3,7 +3,7 @@
 [合线清单](docs/ai/MERGE-QUEUE.md) · [部署记录](docs/ai/deploy-log.md) · [历史交接与未结验收项](docs/ai/archive/2026-12-27-handoff.md)
 
 ## 活跃任务
-- 12-29 海猴 · guard-50 · integrate-flow-1228 · 工厂空战与光电配方、合入观瞄 ad132ede875f，保留雷达烧穿与导引头修正。协议 390，双端同包，部署见部署记录。
+- 12-29 海猴 · guard-50 · integrate-flow-1228 · 工厂空战与光电配方、合入观瞄 ad132ede875f，保留雷达烧穿与导引头修正。17e05e2c090c 已装海猴 C27A4CEC，协议 390，双端同包；三组纯逻辑通过，联机待验。
 - [12-29 海猴联机交界](docs/ai/tasks/2026-12-29-dh-seam.md) · integrate-flow-1228 已装 0199b1e5ce25 / A1B7F819，244/244。服端由玩家同步。
 
 
