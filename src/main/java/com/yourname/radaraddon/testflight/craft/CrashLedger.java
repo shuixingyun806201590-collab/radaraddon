@@ -17,7 +17,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.phys.Vec3;
 
-/** Only confirmed missile losses. Per dimension, with no live VS references in saved state. */
+/** Only confirmed airframe losses. Per dimension, with no live VS references in saved state. */
 final class CrashLedger extends SavedData {
     private final Map<Long,Wreck> wrecks=new LinkedHashMap<>();
     private static final Set<Long> POOLED=ConcurrentHashMap.newKeySet();
@@ -78,8 +78,15 @@ final class CrashLedger extends SavedData {
         loss.impact=CrashFlight.impactTime(id);
         data.wrecks.put(id,loss);
         data.setDirty();
-        RadarAddonMod.LOGGER.info("[CrashRide] ship={} queued after missile damage and pilot exit",id);
+        RadarAddonMod.LOGGER.info("[CrashRide] ship={} queued after airframe loss and pilot exit",id);
         return true;
+    }
+
+    static void confirmContact(ServerLevel level,long id,Vec3 at){
+        var data=OPEN.get(level);
+        var w=data==null?null:data.wrecks.get(id);
+        if(w!=null && w.start==level.getGameTime() && w.impact<0 && w.contact==null && at!=null
+                && Double.isFinite(at.lengthSqr()) && w.pos.distanceToSqr(at)<128*128)w.contact=at;
     }
 
     static void tick(MinecraftServer server){
@@ -115,6 +122,7 @@ final class Wreck {
     final UUID pilot;
     final BlockPos seat;
     Vec3 pos;
+    Vec3 contact; // optional, transient. Reload falls back to the original terrain test.
     long impact=-1,retryAt;
     int absent;
     Wreck(long id,UUID pilot,BlockPos seat,long start,Vec3 pos){
@@ -167,14 +175,18 @@ final class Wreck {
         var prev=pos;
         pos=next;
         FlightEffect.send(level,FlightEffect.FALL,prev.distanceToSqr(pos)<128*128?prev:pos,pos);
-        double floor=CrashFlight.surface(level,pos);
-        if(!Double.isFinite(floor))floor=VsPhysics.groundAhead(level,pos.x,pos.z);
-        boolean contact=bounds!=null && CrashRules.contact(bounds.minY,floor,pos.y<=prev.y+.15);
-        if(contact || now-start>=400){
-            var at=contact?new Vec3(pos.x,floor+.6,pos.z):pos;
+        Vec3 at=now-start<=2 ? contact : null;
+        if(at==null){
+            double floor=CrashFlight.surface(level,pos);
+            if(!Double.isFinite(floor))floor=VsPhysics.groundAhead(level,pos.x,pos.z);
+            if(bounds!=null && CrashRules.contact(bounds.minY,floor,pos.y<=prev.y+.15))at=new Vec3(pos.x,floor+.6,pos.z);
+        }
+        if(at!=null || now-start>=400){
+            String reason=at==null?"timeout":at==contact?"contact":"terrain";
+            if(at==null)at=pos;
             FlightEffect.send(level,FlightEffect.IMPACT,at,at);
             impact=now;
-            RadarAddonMod.LOGGER.info("[CrashRide] ship={} impact={} age={}",id,contact?"terrain":"timeout",now-start);
+            RadarAddonMod.LOGGER.info("[CrashRide] ship={} impact={} age={}",id,reason,now-start);
         }else if(loaded!=null && !VsPhysics.isStaticNow(loaded)){
             var v=VsPhysics.linearVelocity(loaded);
             double kg=VsPhysics.inertiaMassOrNaN(loaded);

@@ -7,6 +7,8 @@ import com.yourname.radaraddon.vehicle.arrest.TailhookSpec;
 import com.yourname.radaraddon.vehicle.catapult.CatapultLink;
 import com.yourname.radaraddon.vehicle.catapult.CatapultOutput;
 import com.yourname.radaraddon.vehicle.catapult.CatapultTuning;
+import com.yourname.radaraddon.vehicle.wheel.AircraftLanding;
+import com.yourname.radaraddon.vehicle.wheel.LandingFrame;
 import com.yourname.radaraddon.vehicle.wheel.GroundDriveOverride;
 import com.yourname.radaraddon.vehicle.wheel.TaxiControl;
 import com.yourname.radaraddon.vehicle.wheel.TaxiSeat;
@@ -83,6 +85,7 @@ public final class VsWheelInducer implements ShipForcesInducer {
 	/** GV-1 地面 AI 驱动覆盖（主线程写、主线程读：车轮方块实体构造 WheelCommand 时用；物理线程不读）。 */
 	private transient volatile GroundDriveOverride groundDrive;
 	private transient volatile boolean hudPark;
+	private transient volatile AircraftLanding landing;
 	private final transient TaxiControl taxi = new TaxiControl();
 	private transient volatile double taxiForwardSpeed = Double.NaN;
 	private transient TaxiSeat taxiSeat;
@@ -163,7 +166,8 @@ public final class VsWheelInducer implements ShipForcesInducer {
 
     public void removeWheel(long key) {
         closedGear.remove(key);
-		wheels.remove(key);
+		WheelSpec removed = wheels.remove(key);
+		if (removed != null && removed.kind().isGear()) landing = null; // unload/reassembly restarts immunity
 		if (wheels.isEmpty()) {
 			taxiForwardSpeed = Double.NaN;
 			stopTaxi();
@@ -172,6 +176,12 @@ public final class VsWheelInducer implements ShipForcesInducer {
 	}
 
 	public int wheelCount() { return wheels.size(); }
+
+	/** Server thread only. Called by gear blocks, once per ship per game tick. */
+	public void landingTick(net.minecraft.server.level.ServerLevel level, Object ship, long tick) {
+		if (landing == null) landing = new AircraftLanding();
+		landing.tick(level, ship, shipId, tick);
+	}
 
 	/** CREW-P2：本船挂着的车轮里有没有这一种（主线程读，遍历几格车轮）。 */
 	public boolean any(java.util.function.Predicate<com.yourname.radaraddon.vehicle.wheel.WheelKind> p) {
@@ -427,6 +437,8 @@ public final class VsWheelInducer implements ShipForcesInducer {
 		lastKeys = keys;
 		lastResult = r;
 		taxiForwardSpeed = solver.taxiForwardSpeed();
+		AircraftLanding observer = landing;
+		if (observer != null) observer.publish(new LandingFrame(state, specs, r, solver.lastContacts(), decks, now));
 		giantTrack = hasGiantTrack(specs);   // GT-1 R3 主线程推平软方块看它（TrackFoliage）
 		// TR-6 G：履带格顶到世界地形墙面且够快 → 记碾压候选进本船队列（物理线程只入队，判定 / 拆方块 / 补速度在主线程 TrackCrushService）；
 		// G R2 车体正面（主线程采好的快照）同样只入队

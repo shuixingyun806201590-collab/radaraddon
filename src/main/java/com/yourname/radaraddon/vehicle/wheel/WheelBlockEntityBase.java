@@ -238,6 +238,7 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 		if (kind.hasLaunchBar()) offerCatapult(ind, id, key, anchorShip, forward, cmd, gameTime);
 		refreshStress(ind);
 		syncVisuals(ind, key);
+		if (kind.isGear()) ind.landingTick((ServerLevel) level, ship, gameTime);
 	}
 
 	/**
@@ -744,7 +745,7 @@ public abstract class WheelBlockEntityBase extends KineticBlockEntity {
 		return true;
 	}
 
-	/** 测试指令（{@code /wheelbreak tire|hub}，服务端）：立即爆胎 / 打飞。已经打飞的不再动，返回 false。 */
+	/** 硬着陆及测试指令（{@code /wheelbreak tire|hub}，服务端）：立即爆胎 / 打飞。已经打飞的不再动，返回 false。 */
 	public boolean breakWheelNow(boolean hub) {
 		if (kind().isTrack() || wheelGone || !(level instanceof ServerLevel sl)) return false;
 		int before = wheelState();

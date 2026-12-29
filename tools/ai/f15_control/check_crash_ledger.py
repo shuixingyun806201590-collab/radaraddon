@@ -13,6 +13,24 @@ with tempfile.TemporaryDirectory(prefix='crash-check-',dir=None) as work:
  rules=(c/'CrashRules.java').read_text(encoding='utf8')
  (t/'CrashFlight.java').write_text('import java.util.*; import java.util.concurrent.ConcurrentHashMap;\n'+s[s.index("final class CrashFlight"):].replace('net.minecraft.server.MinecraftServer','MinecraftServer'),encoding='utf8')
  (t/'CrashRules.java').write_text(rules[rules.index('import java.util.UUID'):],encoding='utf8')
+ sessions=(c/'CraftSessions.java').read_text(encoding='utf8')
+ loss=sessions[sessions.index('    public static void lostHull('):sessions.index('    public static void missileDamage(')]
+ release=sessions[sessions.index('    private static void damagedRelease('):sessions.index('    public static boolean stop(')]
+ (t/'CraftSessions.java').write_text("""import java.util.*;
+enum CampaignKind {FIGHTER,BOMBER,HELI,SHIP}
+class CampaignRuntime {
+ long shipId=254;double hp=100;CampaignKind kind=CampaignKind.FIGHTER;
+ boolean alive(){return hp>0;}
+ static CampaignRuntime unit(ServerLevel l,long id){return null;}
+}
+class CampaignCombat {static void damage(ServerLevel l,CampaignRuntime u,double hp,Object p){u.hp-=hp;}}
+class DistressWindow {static int TICKS=20;}
+class CraftSessions {
+ static Map<UUID,CraftLease> ACTIVE=new HashMap<>(),GRACE=new HashMap<>();
+ static Map<Long,CraftLease> DEPARTING=new HashMap<>();
+ static int stops;
+ static void stop(ServerPlayer pilot){stops++;ACTIVE.remove(Sim.s.player);}
+""" + loss.replace("com.yourname.radaraddon.campaign.","") + release + "}",encoding='utf8')
  (t/'Sim.java').write_text("""
 import java.util.*;
 class Vec3 {double x,y,z;Vec3(double x,double y,double z){this.x=x;this.y=y;this.z=z;}
@@ -33,8 +51,11 @@ class ServerLevel extends MinecraftServer {
 }
 class Vehicle {BlockPos blockPosition(){return new BlockPos();}}
 class EscapeSeat extends Vehicle{}
-class ServerPlayer {ServerLevel serverLevel(){return Sim.l;}Vehicle getVehicle(){return new Vehicle();}Object getGameProfile(){return this;}}
-class CraftLease {ServerLevel origin=Sim.l; boolean missileHit=true;Vec3 lastSeatPoint=new Vec3(2,100,2);BlockPos seat=new BlockPos();boolean flightSeat=true,automaticSeat=true,legacy=false;CraftLease plane=this;
+class ServerPlayer {
+ boolean isAlive(){return true;}
+ void stopRiding(){Sim.l.occupied=false;CraftSessions.DEPARTING.put(Sim.s.shipId,Sim.s);}
+ ServerLevel serverLevel(){return Sim.l;}Vehicle getVehicle(){return new Vehicle();}Object getGameProfile(){return this;}}
+class CraftLease {long graceUntil;ServerLevel origin=Sim.l; boolean missileHit=true;Vec3 lastSeatPoint=new Vec3(2,100,2);BlockPos seat=new BlockPos();boolean flightSeat=true,automaticSeat=true,legacy=false;CraftLease plane=this;
  Object ship=new Object();long shipId=254;UUID player=UUID.randomUUID();}
 class VsPhysics{
  static boolean isShipInDimension(ServerLevel level,Object ship){return true;}
@@ -83,12 +104,21 @@ class CompoundTag extends HashMap<String,Object>{
 class Sim{
  static CraftLease s; static ServerLevel l;static AABB box;
  public static void main(String[] a){
- for(String n:List.of("normal","missing","unloaded","passenger","resume","pooled","wrongClaim","retry","restartAir","restartBlast","twice","noHit","noPilotExit","terrainReturns","lateHit")){
+ for(String n:List.of("normal","missing","unloaded","passenger","resume","pooled","wrongClaim","retry","restartAir","restartBlast","twice","noHit","noPilotExit","terrainReturns","lateHit","groundImpact","deckImpact","wrongSeat")){
     CrashFlight.clear();l=new ServerLevel();box=new AABB();s=new CraftLease();
     l.ready=!Set.of("missing","terrainReturns","unloaded").contains(n);
     l.occupied=n.equals("passenger")||n.equals("resume");
     l.claim=!n.equals("wrongClaim");s.missileHit=!n.equals("noHit");
-    if(n.equals("lateHit")){s.missileHit=false;CrashFlight.abandon(new ServerPlayer(),s,box);}
+    if(n.equals("groundImpact") || n.equals("deckImpact") || n.equals("wrongSeat")){
+        s.missileHit=false;s.flightSeat=!n.equals("wrongSeat");l.occupied=true;
+        CraftSessions.ACTIVE.put(s.player,s);CraftSessions.stops=0;
+        for(int k=0;k<2;k++){
+            if(n.equals("groundImpact"))CraftSessions.lostHull(l,s.shipId,s.ship);
+            else CraftSessions.lostHull(l,s.shipId,s.ship,new Vec3(4,110,4));
+        }
+        if(s.missileHit!=s.flightSeat || CraftSessions.stops!=(s.flightSeat?1:0)
+            || !CraftSessions.DEPARTING.isEmpty() || l.occupied==s.flightSeat)throw new AssertionError(n);
+    }else if(n.equals("lateHit")){s.missileHit=false;CrashFlight.abandon(new ServerPlayer(),s,box);}
     else if(!n.equals("noPilotExit"))CrashFlight.record(new ServerPlayer(),s);
     if(n.equals("twice"))CrashFlight.record(new ServerPlayer(),s);
     int first=-1,attempt=-1;
@@ -105,13 +135,14 @@ class Sim{
         if(l.impact>0&&first<0)first=i;
         if(l.deletes>0&&attempt<0)attempt=i;
     }
-    int good=Set.of("pooled","passenger","wrongClaim","noHit","noPilotExit").contains(n)?0:1;
+    int good=Set.of("pooled","passenger","wrongClaim","noHit","noPilotExit","wrongSeat").contains(n)?0:1;
     if(l.deletes!=good+(n.equals("retry")?1:0)||l.impact!=good||good==1&&attempt-first!=54
-      ||(n.equals("missing")||n.equals("unloaded"))&&first!=400||n.equals("terrainReturns")&&first!=100)
+      ||(n.equals("missing")||n.equals("unloaded"))&&first!=400||n.equals("terrainReturns")&&first!=100
+      ||n.equals("deckImpact")&&first!=1)
         throw new AssertionError(n+" first="+first+" delete="+attempt+" calls="+l.deletes);
     System.out.println("PASS "+n+" impact="+first+" delete="+attempt+" calls="+l.deletes);
  }
  }}
 """,encoding='utf8')
- subprocess.run(['javac','-encoding','UTF-8','Sim.java','CrashRules.java','CrashFlight.java','CrashLedger.java'],cwd=t,check=True)
+ subprocess.run(['javac','-encoding','UTF-8','Sim.java','CraftSessions.java','CrashRules.java','CrashFlight.java','CrashLedger.java'],cwd=t,check=True)
  subprocess.run(['java','-cp','.','Sim'],cwd=t,check=True)

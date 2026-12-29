@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.testflight.craft;
 
 import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.campaign.CampaignKind;
 import com.yourname.radaraddon.testflight.TestFlightSessions;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import java.util.*;
@@ -39,11 +40,18 @@ public final class CraftSessions {
         String path=type.toLowerCase(Locale.ROOT);
         return path.contains("missile") || path.contains("portableantiair");
     }
+    /** Landing damage requires a live flight lease and its actual pilot, not another seat on the same hull. */
+    public static boolean activeFlightSeat(ServerPlayer pilot,long id,Object hull){
+        var s=ACTIVE.get(pilot.getUUID());
+        return s!=null && s.flightSeat && s.plane!=null && s.ship==hull && s.shipId==id
+                && s.origin==pilot.serverLevel() && riding(pilot,s);
+    }
+
     public static void lostHull(ServerLevel level,long id,Object hull){
         if(!VsPhysics.isLiveLevel(level) || VsPhysics.loadedShipById(level,id)!=hull || !VsPhysics.isShipInDimension(level,hull))return;
         var u=com.yourname.radaraddon.campaign.CampaignRuntime.unit(level,id);
         if(u!=null){
-            if(u.shipId==id && u.alive() && switch(u.kind){case FIGHTER,BOMBER,HELI->true;default->false;})
+            if(u.shipId==id && u.alive() && (u.kind==CampaignKind.FIGHTER || u.kind==CampaignKind.BOMBER || u.kind==CampaignKind.HELI))
                 com.yourname.radaraddon.campaign.CampaignCombat.damage(level,u,u.hp,null);
             return;
         }
@@ -51,12 +59,19 @@ public final class CraftSessions {
             if(!session.flightSeat || session.ship!=hull || session.shipId!=id || session.plane==null || session.origin!=level)continue;
             var pilot=level.getServer().getPlayerList().getPlayer(session.player);
             if(pilot==null || pilot.serverLevel()!=level || !pilot.isAlive())continue;
+            // A confirmed loss (including ground impact) satisfies CrashFlight.record's damage gate.
             session.missileHit=true;
             for(var rider:level.players())if(rider.getVehicle()!=null && VsPhysics.shipId(VsPhysics.seatedShip(rider))==id)rider.stopRiding();
             damagedRelease(pilot,session);
-            CrashFlight.record(pilot,session);
+            // stopRiding can synchronously register the same lease in DEPARTING. Keep only failed retries.
+            if(CrashFlight.record(pilot,session))DEPARTING.remove(id,session);
             return;
         }
+    }
+    /** Same loss path. Only an accepted ledger entry may use a verified wheel, deck or hull contact. */
+    public static void lostHull(ServerLevel level,long id,Object hull,Vec3 contact){
+        lostHull(level,id,hull);
+        if(VsPhysics.loadedShipById(level,id)==hull)CrashLedger.confirmContact(level,id,contact);
     }
     public static void missileDamage(ServerLevel level,long id){
         for(var s:ACTIVE.values())if(s.shipId==id && s.origin==level && s.flightSeat)s.missileHit=true;

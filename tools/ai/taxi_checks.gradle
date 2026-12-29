@@ -3,12 +3,18 @@ allprojects {
     afterEvaluate {
         tasks.register('compileTaxiChecks', JavaCompile) {
             dependsOn tasks.named('compileJava')
-            source project.file('tools/ai/TaxiChecks.java')
+            source project.file('tools/ai/TaxiChecks.java'), project.file('tools/ai/AircraftImpactChecks.java')
             classpath = sourceSets.main.output.classesDirs + sourceSets.main.compileClasspath
             destinationDirectory = layout.buildDirectory.dir('taxi-checks')
             options.encoding = 'UTF-8'
             sourceCompatibility = '17'
             targetCompatibility = '17'
+        }
+        tasks.register('aircraftImpactChecks', JavaExec) {
+            dependsOn tasks.named('compileTaxiChecks')
+            classpath = files(layout.buildDirectory.dir('taxi-checks')) + sourceSets.main.output.classesDirs + sourceSets.main.compileClasspath
+            mainClass = 'com.yourname.radaraddon.vehicle.wheel.AircraftImpactChecks'
+            maxHeapSize = '256m'
         }
         tasks.register('taxiChecks', JavaExec) {
             dependsOn tasks.named('compileTaxiChecks')

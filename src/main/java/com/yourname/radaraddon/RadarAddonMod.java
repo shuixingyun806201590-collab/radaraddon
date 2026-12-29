@@ -2575,6 +2575,10 @@ public class RadarAddonMod {
          net.minecraftforge.fml.config.ModConfig.Type.COMMON,
          com.yourname.radaraddon.airc.game.AircConfig.SPEC,
          com.yourname.radaraddon.airc.game.AircConfig.FILE);
+      net.minecraftforge.fml.ModLoadingContext.get().registerConfig(
+         net.minecraftforge.fml.config.ModConfig.Type.COMMON,
+         com.yourname.radaraddon.vehicle.wheel.AircraftImpactConfig.SPEC,
+         com.yourname.radaraddon.vehicle.wheel.AircraftImpactConfig.FILE);
       // VSPEED-2: terrain ahead of fast ships, riders do not wait for chunks (config/radaraddon-vsahead.toml).
       net.minecraftforge.fml.ModLoadingContext.get().registerConfig(
          net.minecraftforge.fml.config.ModConfig.Type.COMMON,

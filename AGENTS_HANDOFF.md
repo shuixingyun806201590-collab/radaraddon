@@ -4,7 +4,9 @@
 
 ## 活跃任务
 
-- **taxi1229 · [起落架滑行](docs/ai/tasks/2026-12-29-taxi.md)**　Codex，D:/CodexBuilds/taxi1229，integrate-taxi-1229 基于 b80472325。限座椅输入、catapult 通道、车轮指令与求解器转向、专项测试，海猴待合。
+- **taxi1229 · [分级着陆](docs/ai/tasks/2026-12-29-impact.md)**　Codex，integrate-taxi-1229，D:/CodexBuilds/taxi1229，基线 745898e7f 含 dc529308b。限机轮附件、接地判定、配置、既有损毁特效接入和测试。
+
+- **taxi1229 · [起落架滑行](docs/ai/tasks/2026-12-29-taxi.md)**　Codex，D:/CodexBuilds/taxi1229，integrate-taxi-1229 基于 b80472325。65c7037b6453 已推登记，guard-50 已合。catapult 3，专项 88 项及 521 项回归通过，玩家在线未覆盖。
 
 - **rivers · [湿地、远景交界与 3D 云雨](docs/ai/tasks/2026-12-29-wet-mesh.md)**　integrate-wet-mesh-1229@cf3d25992d90 已登记，含 guard-50 的 de57f0134。9 源联编、离屏与纹理生命周期检查通过。玩家在线，实机对照及安装交 guard-50。
 
