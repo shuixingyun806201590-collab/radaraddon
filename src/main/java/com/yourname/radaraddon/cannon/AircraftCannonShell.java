@@ -120,7 +120,7 @@ public final class AircraftCannonShell extends Entity implements IEntityAddition
             }
             setPos(end);
         }
-        flight = flight.scale(profile == AircraftCannonProfile.SINGLE_40 ? .9992 : profile == AircraftCannonProfile.SINGLE_30 ? .9988 : .998).add(0, -.003, 0);
+        flight = flight.scale(profile.sliding() ? .9992 : profile == AircraftCannonProfile.SINGLE_30 ? .9988 : .998).add(0, -.003, 0);
         setDeltaMovement(flight);
         if (tickCount >= profile.lifetime()) discard();
     }

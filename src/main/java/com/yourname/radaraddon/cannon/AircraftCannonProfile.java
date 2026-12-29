@@ -8,7 +8,9 @@ public enum AircraftCannonProfile {
     ROTARY_20("aircraft_cannon_rotary_20mm", 500, 1, 2, 8.8, 14, .85, 1.65, 18, 24, 5, 0, 0, 0),
     HEAVY("heavy_rotary_cannon_30mm", 800, 1, 3, 8.2, 24, .95, 1.75, 22, 36, 6, 120, 180, 80),
     TWIN("twin_autocannon_30mm", 250, 1, 2, 8.0, 26, .65, 1.25, 20, 28, 0, 60, 90, 60),
-    SINGLE_40("aircraft_cannon_40mm", 80, 7, 1, 7.2, 46, .35, .85, 23, 36, 0, 0, 0, 0);
+    SINGLE_40("aircraft_cannon_40mm", 80, 7, 1, 7.2, 46, .35, .85, 23, 36, 0, 0, 0, 0),
+    SINGLE_57("aircraft_cannon_57mm", 60, 10, 1, 7.8, 68, .20, .50, 40, 44, 0, 0, 0, 0),
+    SINGLE_75("aircraft_cannon_75mm", 36, 27, 1, 8.2, 96, .18, .45, 37, 44, 0, 0, 0, 0);
 
     public final String id;
     public final int capacity, interval, volley, halfLength, range, spinUp, warning, threshold, cooldown;
@@ -35,11 +37,26 @@ public enum AircraftCannonProfile {
     public boolean large() { return this != SINGLE_20 && this != ROTARY_20; }
     public boolean rapid() { return volley > 1; }
     public boolean thermal() { return threshold > 0; }
-    public int rpm() { return this == SINGLE_40 ? 180 : 1200 * volley / interval; }
-    public int lifetime() { return this == SINGLE_40 ? 128 : rapid() ? 110 : 120; }
+    // Barrel travel in pixels, return time in ticks, capped ship recoil and additional muzzle effects.
+    record Recoil(double travel, int ticks, double impulse, int blast) {}
+    private static final Recoil FIXED = new Recoil(0, 0, 0, 0);
+    private static final Recoil SLIDE40 = new Recoil(2.25, 4, 32, 0);
+    private static final Recoil SLIDE57 = new Recoil(2.65, 5, 42, 1);
+    private static final Recoil SLIDE75 = new Recoil(3, 6, 52, 2);
+    Recoil recoil() {
+        return switch (this) {
+            case SINGLE_40 -> SLIDE40;
+            case SINGLE_57 -> SLIDE57;
+            case SINGLE_75 -> SLIDE75;
+            default -> FIXED;
+        };
+    }
+    public boolean sliding() { return recoil() != FIXED; }
+    public int rpm() { return this == SINGLE_40 ? 180 : this == SINGLE_75 ? 45 : 1200 * volley / interval; }
+    public int lifetime() { return sliding() ? 128 : rapid() ? 110 : 120; }
     public double speed(CannonAmmo ammo) { return baseSpeed * ammo.speed; }
     public double spread(int burst) { return cold + (hot - cold) * Math.min(20, Math.max(0, burst)) / 20; }
-    public double penetration(CannonAmmo ammo) { return this == SINGLE_40 && ammo == CannonAmmo.HEI ? .8 : ammo.penetration; }
+    public double penetration(CannonAmmo ammo) { return sliding() && ammo == CannonAmmo.HEI ? .8 : ammo.penetration; }
     public float direct(CannonAmmo ammo, boolean armored) {
         return (float)(power * ammo.damage * (armored ? penetration(ammo) : 1));
     }
@@ -47,7 +64,7 @@ public enum AircraftCannonProfile {
     public float splash(CannonAmmo ammo, double distance) {
         double radius = radius(ammo);
         if (radius <= 0 || distance > radius) return 0;
-        double core = this == SINGLE_40 ? switch (ammo) {
+        double core = sliding() ? switch (ammo) {
             case HEI -> 2.2;
             case APHE -> 1.2;
             default -> 0;

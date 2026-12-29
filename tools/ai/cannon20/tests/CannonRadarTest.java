@@ -28,7 +28,7 @@ public final class CannonRadarTest {
     private static CannonRadarEntry gun(int n, AircraftCannonProfile profile) {
         BlockPos pos = RADAR.east(n + 1);
         Vec3 muzzle = Vec3.atCenterOf(pos).add(1.0 / 32, -3.0 / 32, -profile.halfLength / 16.0);
-        return new CannonRadarEntry(pos, profile, Direction.NORTH, muzzle, 400, n == 0 ? 0 : 50,
+        return new CannonRadarEntry(pos, profile, Direction.NORTH, muzzle, 400, n == 0 ? 0 : profile.capacity,
                 n == 0 ? null : CannonAmmo.APDS, 4, 0);
     }
 
@@ -67,6 +67,8 @@ public final class CannonRadarTest {
         var scan = new CannonRadarScan(SHIP);
         check(scan.finish(CENTER).cannons().isEmpty(), "racks alone are not internal guns");
         var profiles = AircraftCannonProfile.values();
+        check(profiles.length == 8 && profiles[6] == AircraftCannonProfile.SINGLE_57
+                && profiles[7] == AircraftCannonProfile.SINGLE_75, "preserve existing wire ids, append both heavy models");
         for (int i = 0; i < profiles.length; i++) {
             installed.add(AircraftCannonBlock.class);
             scan.include(SHIP, gun(i, profiles[i]));
@@ -81,6 +83,11 @@ public final class CannonRadarTest {
         for (int i = 0; i < profiles.length; i++) {
             var expected = gun(i, profiles[i]);
             check(picture.cannons().contains(expected) && expected.forward().equals(new Vec3(0, 0, -1)), "local gun");
+            if (i >= 6) {
+                check(expected.rounds() == (i == 6 ? 60 : 36) && expected.meters() == 400
+                        && Math.abs(expected.muzzle().z - RADAR.getZ() - .5 + (i == 6 ? 40 : 37) / 16d) < 1e-5,
+                        "heavy cannon rounds and shifted muzzle");
+            }
         }
         var after = groups(installed);
         check(after.size() == before.size(), "internal guns do not add a stores group");

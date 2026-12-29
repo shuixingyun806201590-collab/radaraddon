@@ -46,6 +46,6 @@ for token in ('C20_DONE PASS', 'CSEAT_BOARD PASS', 'CSEAT_RADAR PASS', 'CSEAT_VI
               'CSEAT_VIEW PASS long ', 'CSEAT_DONE PASS'):
     if token not in trace:
         raise SystemExit("Missing " + token)
-if [f.name[:2] for f in files] != [f'{n:02}' for n in range(1, 13)] or len({f.read_bytes() for f in files}) != 12:
-    raise SystemExit("Expected ten C20 images plus two distinct T views")
+if [f.name[:2] for f in files] != [f'{n:02}' for n in range(1, 15)] or len({f.read_bytes() for f in files}) != 14:
+    raise SystemExit("Expected twelve C20 images plus two distinct T views")
 PY

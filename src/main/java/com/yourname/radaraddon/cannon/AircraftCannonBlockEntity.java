@@ -35,7 +35,7 @@ public final class AircraftCannonBlockEntity extends BlockEntity {
         profile = ((AircraftCannonBlock)state.getBlock()).profile;
         belt = new CannonMagazine(profile);
         cycle = new CannonCycle(profile);
-        bounds = new AABB(pos).inflate(profile.range == 36 ? 7 : 5);
+        bounds = new AABB(pos).inflate(profile.range >= 36 ? 7 : 5);
         checkMin = pos.offset(-2, 0, -2);
         checkMax = pos.offset(2, 0, 2);
     }
@@ -130,8 +130,12 @@ public final class AircraftCannonBlockEntity extends BlockEntity {
     }
 
     private void bolt(ServerLevel level, Vec3 point) {
-        var sound = profile == AircraftCannonProfile.SINGLE_40 ? AircraftCannonRegistry.BOLT40
-                : profile.large() ? AircraftCannonRegistry.BOLT30 : AircraftCannonRegistry.BOLT;
+        var sound = switch (profile) {
+            case SINGLE_75 -> AircraftCannonRegistry.BOLT75;
+            case SINGLE_57 -> AircraftCannonRegistry.BOLT57;
+            case SINGLE_40 -> AircraftCannonRegistry.BOLT40;
+            default -> profile.large() ? AircraftCannonRegistry.BOLT30 : AircraftCannonRegistry.BOLT;
+        };
         level.playSound(null, point.x, point.y, point.z, sound.get(), SoundSource.BLOCKS, .8f, 1);
     }
 
@@ -159,9 +163,10 @@ public final class AircraftCannonBlockEntity extends BlockEntity {
     public double recoil(float partial) {
         if (level == null) return 0;
         double elapsed = level.getGameTime() - lastRecoil + partial;
-        if (profile == AircraftCannonProfile.SINGLE_40) {
-            double remaining = Math.max(0, 1 - elapsed / 4.0);
-            return 2.25 * remaining * remaining;
+        if (profile.sliding()) {
+            var recoil = profile.recoil();
+            double remaining = Math.max(0, 1 - Math.max(0, elapsed) / recoil.ticks());
+            return recoil.travel() * remaining * remaining;
         }
         double t = elapsed * .5;
         return t < 0 || t >= 1 ? 0 : (1 - t) * (1 - t) * (profile.large() ? 1.4 : 1);
@@ -224,8 +229,12 @@ public final class AircraftCannonBlockEntity extends BlockEntity {
             Vec3 velocity = spread(aim, server, profile.spread(cycle.burst()+i)).scale(profile.speed(type))
                     .add(VsPhysics.pointVelocity(ship, muzzle).scale(.05));
             if (!finite(velocity)) break;
-            var entityType = profile == AircraftCannonProfile.SINGLE_40 ? AircraftCannonRegistry.SHELL40
-                    : profile.large() ? AircraftCannonRegistry.SHELL30 : AircraftCannonRegistry.SHELL;
+            var entityType = switch (profile) {
+                case SINGLE_75 -> AircraftCannonRegistry.SHELL75;
+                case SINGLE_57 -> AircraftCannonRegistry.SHELL57;
+                case SINGLE_40 -> AircraftCannonRegistry.SHELL40;
+                default -> profile.large() ? AircraftCannonRegistry.SHELL30 : AircraftCannonRegistry.SHELL;
+            };
             AircraftCannonShell shell = new AircraftCannonShell(entityType.get(), server);
             boolean trace = profile == AircraftCannonProfile.SINGLE_30 ? (sequence & 1) == 0
                     : !profile.rapid() || (sequence & 3) == 0;
@@ -241,21 +250,27 @@ public final class AircraftCannonBlockEntity extends BlockEntity {
         setChanged();
         server.blockEvent(worldPosition, state.getBlock(), 1, 0);
         if (!profile.rapid()) {
-            if (profile == AircraftCannonProfile.SINGLE_40 && ship != null) {
+            if (profile.sliding() && ship != null) {
                 Vec3 noseWorld = VsPhysics.directionToWorld(ship, forward, false);
                 double mass = VsPhysics.mass(ship);
                 if (finite(noseWorld) && Double.isFinite(mass) && mass > 0)
-                    VsPhysics.applyDeltaV(ship, noseWorld.normalize().scale(-Math.min(.028, 32.0 / mass)));
+                    VsPhysics.applyDeltaV(ship, noseWorld.normalize().scale(-Math.min(.028, profile.recoil().impulse() / mass)));
             }
-            var sound = profile == AircraftCannonProfile.SINGLE_40 ? AircraftCannonRegistry.FIRE40
-                    : profile.large() ? AircraftCannonRegistry.FIRE30 : AircraftCannonRegistry.FIRE;
+            var sound = switch (profile) {
+                case SINGLE_75 -> AircraftCannonRegistry.FIRE75;
+                case SINGLE_57 -> AircraftCannonRegistry.FIRE57;
+                case SINGLE_40 -> AircraftCannonRegistry.FIRE40;
+                default -> profile.large() ? AircraftCannonRegistry.FIRE30 : AircraftCannonRegistry.FIRE;
+            };
             float pitch = profile.large() ? .88f + server.random.nextFloat()*.1f : .94f + server.random.nextFloat()*.12f;
             server.playSound(null, point.x, point.y, point.z, sound.get(), SoundSource.BLOCKS, 1, pitch);
         }
-        server.sendParticles(SPARK.get(), point.x, point.y, point.z, profile.large() ? 6 : 3, .045, .045, .045, .07);
+        int blast = profile.recoil().blast();
+        server.sendParticles(SPARK.get(), point.x, point.y, point.z, profile.large() ? 6 + 3 * blast : 3,
+                .045, .045, .045, .07 + .025 * blast);
         if (!profile.rapid() || (server.getGameTime() & 1) == 0)
             server.sendParticles(NEWSMOKE_2.get(), point.x, point.y, point.z,
-                    profile == AircraftCannonProfile.SINGLE_40 ? 4 : profile.large() ? 2 : 1, .035, .035, .035, .018);
+                    profile.sliding() ? 4 + blast : profile.large() ? 2 : 1, .035, .035, .035, .018 + .006 * blast);
         if (!profile.rapid()) {
             Vec3 port = local.subtract(axis.scale((profile.halfLength*2 + 6.5)/16))
                     .subtract(right.scale(.9/16)).subtract(up.scale((profile.large() ? 4.25 : 3.25)/16));

@@ -23,11 +23,15 @@ public final class AircraftCannonRenderer implements BlockEntityRenderer<Aircraf
     private static final ResourceLocation DRUM = new ResourceLocation("radaraddon", "block/aircraft_cannon_rotary_20mm_drum");
 
     private static final ResourceLocation BARREL40 = new ResourceLocation("radaraddon", "block/aircraft_cannon_40mm_barrel");
+    private static final ResourceLocation BARREL57 = new ResourceLocation("radaraddon", "block/aircraft_cannon_57mm_barrel");
+    private static final ResourceLocation BARREL75 = new ResourceLocation("radaraddon", "block/aircraft_cannon_75mm_barrel");
     private static final ResourceLocation HEAVY_DRUM = new ResourceLocation("radaraddon", "block/heavy_rotary_cannon_30mm_drum");
 
     @SubscribeEvent public static void registerDrum(ModelEvent.RegisterAdditional event) {
         event.register(DRUM);
         event.register(BARREL40);
+        event.register(BARREL57);
+        event.register(BARREL75);
         event.register(HEAVY_DRUM);
     }
 
@@ -36,6 +40,8 @@ public final class AircraftCannonRenderer implements BlockEntityRenderer<Aircraf
         event.registerEntityRenderer(AircraftCannonRegistry.SHELL.get(), CannonTracerRenderer::new);
         event.registerEntityRenderer(AircraftCannonRegistry.SHELL30.get(), CannonTracerRenderer::new);
         event.registerEntityRenderer(AircraftCannonRegistry.SHELL40.get(), CannonTracerRenderer::new);
+        event.registerEntityRenderer(AircraftCannonRegistry.SHELL57.get(), CannonTracerRenderer::new);
+        event.registerEntityRenderer(AircraftCannonRegistry.SHELL75.get(), CannonTracerRenderer::new);
     }
 
     public AircraftCannonRenderer(BlockEntityRendererProvider.Context context) {}
@@ -45,7 +51,7 @@ public final class AircraftCannonRenderer implements BlockEntityRenderer<Aircraf
         var state = gun.getBlockState();
         if (!(state.getBlock() instanceof AircraftCannonBlock block)) return;
         Vec3 forward = Vec3.atLowerCornerOf(state.getValue(AircraftCannonBlock.FACING).getNormal());
-        boolean sliding = block.profile == AircraftCannonProfile.SINGLE_40;
+        boolean sliding = block.profile.sliding();
         Vec3 shift = RackVisualShift.offset(gun);
         double stroke = gun.recoil(partial) / 16;
         Vec3 translation = sliding ? shift : shift.subtract(forward.scale(stroke));
@@ -54,7 +60,15 @@ public final class AircraftCannonRenderer implements BlockEntityRenderer<Aircraf
         stack.translate(translation.x, translation.y, translation.z);
         blocks.getModelRenderer().renderModel(stack.last(), buffers.getBuffer(RenderType.cutout()), state,
                 blocks.getBlockModel(state), 1, 1, 1, light, overlay, ModelData.EMPTY, null);
-        if (sliding || block.profile == AircraftCannonProfile.ROTARY_20 || block.profile == AircraftCannonProfile.HEAVY) {
+        ResourceLocation moving = switch (block.profile) {
+            case ROTARY_20 -> DRUM;
+            case HEAVY -> HEAVY_DRUM;
+            case SINGLE_40 -> BARREL40;
+            case SINGLE_57 -> BARREL57;
+            case SINGLE_75 -> BARREL75;
+            default -> null;
+        };
+        if (moving != null) {
             stack.translate(.5, .5, .5);
             switch (state.getValue(AircraftCannonBlock.FACING)) {
                 case SOUTH -> stack.mulPose(Axis.YP.rotationDegrees(180));
@@ -67,7 +81,7 @@ public final class AircraftCannonRenderer implements BlockEntityRenderer<Aircraf
             else stack.mulPose(Axis.ZP.rotationDegrees(gun.drumAngle(partial)));
             stack.translate(-.5, -.5, -.5);
             blocks.getModelRenderer().renderModel(stack.last(), buffers.getBuffer(RenderType.cutout()), state,
-                    Minecraft.getInstance().getModelManager().getModel(sliding ? BARREL40 : block.profile == AircraftCannonProfile.HEAVY ? HEAVY_DRUM : DRUM), 1, 1, 1, light, overlay, ModelData.EMPTY, null);
+                    Minecraft.getInstance().getModelManager().getModel(moving), 1, 1, 1, light, overlay, ModelData.EMPTY, null);
         }
         stack.popPose();
     }

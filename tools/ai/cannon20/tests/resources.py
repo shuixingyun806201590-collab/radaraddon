@@ -15,12 +15,19 @@ NS = 'radaraddon:'
 # Extents relative to the centre of the mounting block in authored model pixels.
 GUNS = {'aircraft_cannon_20mm': (-18, 36), 'aircraft_cannon_30mm': (-20, 42),
         'aircraft_cannon_rotary_20mm': (-18, 36), 'heavy_rotary_cannon_30mm': (-22, 74),
-        'twin_autocannon_30mm': (-20, 54), 'aircraft_cannon_40mm': (-23, 55)}
+        'twin_autocannon_30mm': (-20, 54), 'aircraft_cannon_40mm': (-23, 55),
+        'aircraft_cannon_57mm': (-40, 62), 'aircraft_cannon_75mm': (-37, 65)}
 MOVING = {'aircraft_cannon_rotary_20mm': '_drum', 'heavy_rotary_cannon_30mm': '_drum',
-          'aircraft_cannon_40mm': '_barrel'}
+          'aircraft_cannon_40mm': '_barrel', 'aircraft_cannon_57mm': '_barrel', 'aircraft_cannon_75mm': '_barrel'}
+# The two long sleeves partially overlap their fixed shrouds at rest.
+JOINTS = {'aircraft_cannon_57mm': (22.88, 30), 'aircraft_cannon_75mm': (5.69, 37.4)}
+# Top edge of the curved feed and its drum socket in both item and mounted meshes.
+INLETS = {'aircraft_cannon_rotary_20mm': 5.55109, 'heavy_rotary_cannon_30mm': 12.22322,
+          'aircraft_cannon_40mm': 11.28601}
 AMMO = ('ammo_hei', 'ammo_api', 'ammo_apds', 'ammo_aphe')
-SHELLS = ('shell_20mm_autocannon', 'shell_30mm_autocannon', 'shell_40mm_autocannon')
-EVENTS = {f'aircraft_cannon_{mm}mm_{kind}': count for mm in (20, 30, 40)
+CALIBRES = (20, 30, 40, 57, 75)
+SHELLS = tuple(f'shell_{mm}mm_autocannon' for mm in CALIBRES)
+EVENTS = {f'aircraft_cannon_{mm}mm_{kind}': count for mm in CALIBRES
           for kind, count in [('fire', 3), ('bolt', 2)]}
 EVENTS.update(aircraft_cannon_rotary_20mm_fire_loop=1, heavy_rotary_cannon_30mm_fire_loop=1, twin_autocannon_30mm_fire_loop=1)
 FACING = dict(north=(0, 0), east=(0, 90), south=(0, 180), west=(0, 270), up=(270, 0), down=(90, 0))
@@ -151,9 +158,16 @@ def mesh(model, name, skin, span):
     mats = set(re.findall(r'^newmtl (\S+)', mtl, re.M))
     used = set(re.findall(r'^usemtl (\S+)', obj, re.M))
     require(used and used <= mats, f'{name}: unresolved materials')
-    z = [(float(line.split()[3]) - .5) * 16 for line in obj.splitlines() if line.startswith('v ')]
-    require(z and math.isclose(min(z), span[0], abs_tol=.01) and math.isclose(max(z), span[1], abs_tol=.01),
+    points = [tuple((float(v) - .5) * 16 for v in line.split()[1:4])
+              for line in obj.splitlines() if line.startswith('v ')]
+    require(points and all(len(p)==3 and all(map(math.isfinite, p)) for p in points), f'{name}: vertices')
+    z = [p[2] for p in points]
+    require(math.isclose(min(z), span[0], abs_tol=.0001) and math.isclose(max(z), span[1], abs_tol=.0001),
             f'{name}: muzzle or rear extent')
+    key = name.removesuffix('_whole')
+    if key in INLETS:
+        require(math.isclose(max(p[1] for p in points), INLETS[key], abs_tol=.001),
+                f'{name}: drum socket missing or moved')
     uv = len(re.findall('^vt ', obj, re.M))
     faces = re.findall(r'^f (.+)', obj, re.M)
     require(faces and all(3 <= len(face.split()) <= 4 for face in faces), f'{name}: faces')
@@ -162,6 +176,7 @@ def mesh(model, name, skin, span):
             v, t, *_ = ref.split('/')
             if not (1 <= int(v) <= len(z) and 1 <= int(t) <= uv):
                 raise AssertionError(f'{name}: invalid OBJ reference {ref}')
+    return len(faces)
 
 
 def models():
@@ -172,14 +187,16 @@ def models():
             state = v['facing=' + direction]
             require(state['model'] == NS+'block/'+gun and (state.get('x', 0), state.get('y', 0)) == xy,
                     f'{gun}: orientation {direction}')
-        # The 40 mm steel and brass material shares the 30 mm atlas.
+        # All three heavy single barrels share the 30 mm atlas.
         skin = NS + 'block/aircraft_cannon_' + ('20mm' if gun.endswith('20mm') else '30mm')
-        mesh(load(ASSETS / f'models/block/{gun}.json'), gun, skin, (-front if gun in MOVING else front, rear))
+        fixed, moving = JOINTS.get(gun, (-front, -front))
+        faces = mesh(load(ASSETS / f'models/block/{gun}.json'), gun, skin, (fixed if gun in MOVING else front, rear))
         if gun in MOVING:
             part = gun + MOVING[gun]
-            mesh(load(ASSETS / f'models/block/{part}.json'), part, skin, (front, -front))
+            faces += mesh(load(ASSETS / f'models/block/{part}.json'), part, skin, (front, moving))
         item = load(ASSETS / f'models/item/{gun}.json')
-        mesh(item, gun + ('_whole' if gun in MOVING else ''), skin, (front, rear))
+        item_faces = mesh(item, gun + ('_whole' if gun in MOVING else ''), skin, (front, rear))
+        require(item_faces == faces, f'{gun}: mounted and held assemblies have different face counts')
     for item in (*GUNS, *AMMO):
         data = load(ASSETS / f'models/item/{item}.json')
         for view in ('gui', 'firstperson_righthand', 'firstperson_lefthand'):
@@ -202,7 +219,7 @@ def audio():
         for variant in event['sounds']:
             name = variant['name']
             fictional(name, key)
-            require(re.fullmatch(r'radaraddon:aircraft_cannon_(?:[234]0mm/[a-z0-9_]+|rotary_20mm/fire_loop)', name)
+            require(re.fullmatch(r'radaraddon:aircraft_cannon_(?:(?:20|30|40|57|75)mm/[a-z0-9_]+|rotary_20mm/fire_loop)', name)
                     and name not in resources and not variant.get('stream'), f'{key}: {name}')
             resources.add(name)
             buf = (ASSETS / ('sounds/' + name.split(':')[1] + '.ogg')).read_bytes()
@@ -218,8 +235,9 @@ def main():
     crafting()
     models()
     keys, clips = language(), audio()
-    print(f'CANNON_RESOURCES PASS guns=6 supplies=4 recipes=10 loot=6 orientations=36 '
-          f'obj=12 skins=6 locales=2 keys={keys} events={len(EVENTS)} clips={clips}')
+    print(f'CANNON_RESOURCES PASS guns={len(GUNS)} supplies={len(AMMO)} recipes={len(GUNS)+len(AMMO)} '
+          f'loot={len(GUNS)} orientations={len(GUNS)*6} obj={len(GUNS)+2*len(MOVING)} '
+          f'inlets={len(INLETS)} skins=6 locales=2 keys={keys} events={len(EVENTS)} clips={clips}')
 
 
 if __name__ == '__main__':
