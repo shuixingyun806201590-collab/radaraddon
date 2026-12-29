@@ -3,7 +3,7 @@
 [合线清单](docs/ai/MERGE-QUEUE.md) · [部署记录](docs/ai/deploy-log.md) · [历史交接与未结验收项](docs/ai/archive/2026-12-27-handoff.md)
 
 ## 活跃任务
-- 12-29 海猴 · guard-50 · integrate-flow-1228 · 光电挂架与离架、T 视角避障及局部热像、键位和旋翼悬停。范围为 EO、flight/fleet、craft、VsRotor、键位中文与离线校验，待统一封装。
+- 12-29 海猴 · guard-50 · integrate-flow-1228 · 光电挂架与离架、T 视角避障及局部热像、键位和旋翼悬停。f5d69c1aa87d 合入 f33a26cd92b9 已推登记，249/249，海猴安装 30061873，备份见部署记录。下一挂架改句号，预指改小键盘小数点。悬停仿真 27 组通过，双端同包实机待验。未见其他活跃合线会话。
 - 12-29 海猴 · guard-50 · integrate-flow-1228 · 工厂空战与光电配方、合入观瞄 ad132ede875f，保留雷达烧穿与导引头修正。17e05e2c090c 已装海猴 C27A4CEC，协议 390，双端同包；三组纯逻辑通过，联机待验。
 - [12-29 海猴联机交界](docs/ai/tasks/2026-12-29-dh-seam.md) · integrate-flow-1228 已装 0199b1e5ce25 / A1B7F819，244/244。服端由玩家同步。
 
