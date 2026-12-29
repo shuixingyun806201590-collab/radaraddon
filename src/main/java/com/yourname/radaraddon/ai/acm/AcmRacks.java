@@ -19,13 +19,18 @@ public final class AcmRacks {
 	private AcmRacks() {
 	}
 
+	private static int kindOf(int rack) {
+		int specific = AcmKinds.ofRack(rack);
+		return specific != AcmKinds.NONE ? specific : AcmKinds.ofRack(com.yourname.radaraddon.fleet.FleetRackKinds.base(rack));
+	}
+
 	public static AcmLoadout loadout(ServerLevel sl, long myId, boolean gun) {
 		int[] counts = new int[AcmKinds.COUNT];
 		if (sl != null && myId > 0L) {
 			DsLoadout load = DsLoadoutScan.of(sl, myId);
 			for (DsWeaponSlot slot : load.slots) {
 				if (slot == null || slot.channel != DsWeaponChannel.RACK || !slot.loaded || !slot.airToAir()) continue;
-				int k = AcmKinds.ofRack(com.yourname.radaraddon.fleet.FleetRackKinds.base(slot.rackKind));
+				int k = kindOf(slot.rackKind);
 				if (k != AcmKinds.NONE) counts[k]++;
 			}
 		}
@@ -40,7 +45,7 @@ public final class AcmRacks {
 		DsEngagePolicy policy = DsPolicyStore.policy(myId);
 		for (DsWeaponSlot slot : load.slots) {
 			if (slot == null || slot.channel != DsWeaponChannel.RACK || !slot.loaded || !slot.airToAir()) continue;
-			if (AcmKinds.ofRack(com.yourname.radaraddon.fleet.FleetRackKinds.base(slot.rackKind)) != kind) continue;
+			if (kindOf(slot.rackKind) != kind) continue;
 			// hostShipId = myId: the missile carries radaraddon_host_ship (kill attribution, own-missile filters).
 			if (DsFireGate.fireSlot(sl, slot, targetShipId, policy, true, myId)) {
 				DsLoadoutScan.invalidate(myId);

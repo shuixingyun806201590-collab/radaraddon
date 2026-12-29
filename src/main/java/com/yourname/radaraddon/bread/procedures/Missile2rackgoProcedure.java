@@ -59,7 +59,7 @@ public class Missile2rackgoProcedure {
 			com.yourname.radaraddon.AamDropSafe.setLaunchDir(_entityToSpawn, seeker);
 			com.yourname.radaraddon.AamDropSafe.markFromRackSeat(_entityToSpawn, (Level) world, BlockPos.containing(x, y, z), seeker);
 			// Initialize only this projectile, before Join listeners observe it.
-			com.yourname.radaraddon.guidance.aam.AamKind.SARH_FOX1.tag(_entityToSpawn);
+			com.yourname.radaraddon.guidance.aam.AamKind.fromEntity(_entityToSpawn).tag(_entityToSpawn);
 			_entityToSpawn.getPersistentData().putBoolean("\u9501\u5B9A\u6A21\u5F0F", (BlockPersistentNbt.getBoolean(world, BlockPos.containing(x, y, z), "\u9501\u5B9A\u6A21\u5F0F")));
 			_entityToSpawn.getPersistentData().putString("\u9891\u9053", (BlockPersistentNbt.getString(world, BlockPos.containing(x, y, z), "\u9891\u9053")));
 			if (!com.yourname.radaraddon.bread.cannon.RackNativeFire.add(projectileLevel, BlockPos.containing(x, y, z), _entityToSpawn)) return;

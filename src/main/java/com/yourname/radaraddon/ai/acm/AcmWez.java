@@ -32,19 +32,16 @@ public final class AcmWez {
 		return fallback;
 	}
 
-	public boolean has(int kind) {
-		int k = AcmKinds.wezKey(kind);
+	public boolean has(int k) {
 		return k > 0 && k < AcmKinds.COUNT && rmax[k] != null && rne[k] != null;
 	}
 
-	public double rmax(int kind, double ownSpeed, double altDiff, double aspectDeg, double tgtSpeed) {
-		int k = AcmKinds.wezKey(kind);
+	public double rmax(int k, double ownSpeed, double altDiff, double aspectDeg, double tgtSpeed) {
 		if (!has(k)) return 0.0;
 		return interp(rmax[k], ownSpeed, altDiff, aspectDeg, tgtSpeed);
 	}
 
-	public double rne(int kind, double ownSpeed, double altDiff, double aspectDeg, double tgtSpeed) {
-		int k = AcmKinds.wezKey(kind);
+	public double rne(int k, double ownSpeed, double altDiff, double aspectDeg, double tgtSpeed) {
 		if (!has(k)) return 0.0;
 		return interp(rne[k], ownSpeed, altDiff, aspectDeg, tgtSpeed);
 	}
@@ -152,6 +149,9 @@ public final class AcmWez {
 		w.rne[AcmKinds.IR] = new double[] {600.0, 250.0};
 		w.rmax[AcmKinds.SARH] = new double[] {4000.0, 1600.0};
 		w.rne[AcmKinds.SARH] = new double[] {1800.0, 700.0};
+		// Missing/damaged data pack: conservative lower bounds from the legacy radar table.
+		w.rmax[AcmKinds.ARH_MED] = w.rmax[AcmKinds.ARH_MED_2] = w.rmax[AcmKinds.SARH];
+		w.rne[AcmKinds.ARH_MED] = w.rne[AcmKinds.ARH_MED_2] = w.rne[AcmKinds.SARH];
 		w.rmax[AcmKinds.ARH_FAR] = new double[] {6000.0, 2500.0};
 		w.rne[AcmKinds.ARH_FAR] = new double[] {2600.0, 1000.0};
 		return w;

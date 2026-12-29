@@ -1,5 +1,7 @@
 package com.yourname.radaraddon.network;
 
+import com.yourname.radaraddon.guidance.aam.AamKind;
+import com.yourname.radaraddon.fleet.FleetRackKinds;
 import com.yourname.radaraddon.LaserPodRackScan;
 import com.yourname.radaraddon.munition.MunitionLoad;
 import com.yourname.radaraddon.munition.MunitionLoadHud;
@@ -253,12 +255,15 @@ public final class AirbornePylonSnap {
         return kind == 14 || kind == 17 || kind == 20;
     }
 
-    public com.yourname.radaraddon.guidance.aam.AamKind aamKind() {
-        if (irAam()) return com.yourname.radaraddon.guidance.aam.AamKind.IR_FOX2;
-        byte kind = com.yourname.radaraddon.fleet.FleetRackKinds.base(this.kind);
-        if (kind == 20) return com.yourname.radaraddon.guidance.aam.AamKind.SARH_FOX1;
-        if (kind == 14 || kind == 17) return com.yourname.radaraddon.guidance.aam.AamKind.ARH_FOX3_FAR;
-        return com.yourname.radaraddon.guidance.aam.AamKind.NONE;
+    public AamKind aamKind() {
+        if (kind == FleetRackKinds.MEDIUM_RADAR_A) return AamKind.ARH_FOX3_MED;
+        if (kind == FleetRackKinds.MEDIUM_RADAR_D) return AamKind.ARH_FOX3_MED_2;
+        return switch (FleetRackKinds.base(this.kind)) {
+            case 13, 16 -> AamKind.IR_FOX2;
+            case 20 -> AamKind.SARH_FOX1;
+            case 14, 17 -> AamKind.ARH_FOX3_FAR;
+            default -> AamKind.NONE;
+        };
     }
 
     public boolean jdam() {

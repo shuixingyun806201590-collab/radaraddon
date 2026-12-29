@@ -159,6 +159,8 @@ public final class StoresVisuals {
 
     @Nullable
     private static Item itemOf(byte kind) {
+        if (kind == com.yourname.radaraddon.fleet.FleetRackKinds.MEDIUM_RADAR_D)
+            return MianbaosModernwarfareModItems.MEDIUM_RADAR_D.get();
         if(com.yourname.radaraddon.fleet.FleetRackKinds.imported(kind))return com.yourname.radaraddon.bread.block.RackRound.byKind(kind).item();
         try {
             com.yourname.radaraddon.fleet.FleetRound fleet =

@@ -247,12 +247,12 @@ public final class RadarKernelWork {
             if (lookDownCell) thresh *= 1.0 + cellClut * 3.2;
             if (inShadow) thresh *= 1.8;
             if (!q.multiPrf || lookDownCell) {
-                snrLin *= PropagationChannel.mtiMul(snap, mtiQ,
+                snrLin *= q.seekerMti(PropagationChannel.mtiMul(snap, mtiQ,
                         b.vx - (unified ? q.observerVx : 0.0),
                         b.vy - (unified ? q.observerVy : 0.0),
-                        b.vz - (unified ? q.observerVz : 0.0), dx, dy, dz, lookDownCell);
+                        b.vz - (unified ? q.observerVz : 0.0), dx, dy, dz, lookDownCell));
             }
-            double noise = unified ? receiverNoise : jamAt(snap, q, x, y, z);
+            double noise = q.seekerNoise(unified ? receiverNoise : jamAt(snap, q, x, y, z));
             snrLin /= 1.0 + noise;
             float cfar = cfarMean(clut, ab, rb, azBins, rngBins, q.cfarWindow);
             thresh *= 1.0 + q.cfarK * cfar;

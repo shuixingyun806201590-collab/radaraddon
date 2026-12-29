@@ -338,7 +338,9 @@ public final class MissileBurnout {
         if (kind.isAam()) {
             return switch (kind) {
                 case ARH_FOX3_FAR -> CombatRangeConfig.FAR_AAM_FLY;
-                case SARH_FOX1, ARH_FOX3_MED -> CombatRangeConfig.MEDIUM_AAM_FLY;
+                case SARH_FOX1 -> CombatRangeConfig.MEDIUM_AAM_FLY;
+                case ARH_FOX3_MED -> CombatRangeConfig.MEDIUM_RADAR_A_FLY;
+                case ARH_FOX3_MED_2 -> CombatRangeConfig.MEDIUM_RADAR_D_FLY;
                 case AA_IR_RADAR -> CombatRangeConfig.AA_DUAL_FLY;
                 case VLS_SAM -> CombatRangeConfig.VLS_SAM_FLY;
                 default -> CombatRangeConfig.closeAamFly(

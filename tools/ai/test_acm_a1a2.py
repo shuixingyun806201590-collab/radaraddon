@@ -302,7 +302,7 @@ def spec_guard():
     specs = acm_wez_gen.load_specs()
     text = (ACM / 'AcmMissileSpec.java').read_text(encoding='utf-8')
     blocks = re.findall(r'new AcmMissileSpec\(kind, ([^;]+)\);', text)
-    names = ['IR_FOX2', 'SARH_FOX1', None, 'ARH_FOX3_FAR']
+    names = ['IR_FOX2', 'SARH_FOX1', 'ARH_FOX3_MED', 'ARH_FOX3_FAR', 'ARH_FOX3_MED_2']
     for key, blk in zip(names, blocks):
         if key is None:
             continue

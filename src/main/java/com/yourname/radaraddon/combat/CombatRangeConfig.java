@@ -69,6 +69,11 @@ public final class CombatRangeConfig {
 
     public static final float MEDIUM_AAM_FLY = 5000f;
     public static final float MEDIUM_AAM_LOCK = 5000f;
+    public static final float MEDIUM_RADAR_A_FLY = 5200f;
+    public static final float MEDIUM_RADAR_D_FLY = 7200f;
+    public static final float MEDIUM_RADAR_D_LOCK = 7000f;
+    public static final float MEDIUM_RADAR_A_PITBULL = 2600f;
+    public static final float MEDIUM_RADAR_D_PITBULL = 3600f;
 
     public static final float FAR_AAM_FLY = 8000f;
     /** 火控支持的锁定/中制导距离；超过后主动+惯导 */
@@ -139,6 +144,10 @@ public final class CombatRangeConfig {
     /** 近距/中距空空：加速度慢于远距空空。 */
     public static final double AAM_MAX_BPT = 6.00;
     public static final double AAM_THRUST = 0.10;
+    public static final double MEDIUM_RADAR_A_MAX_BPT = 7.20;
+    public static final double MEDIUM_RADAR_A_THRUST = 0.12;
+    public static final double MEDIUM_RADAR_D_MAX_BPT = 8.20;
+    public static final double MEDIUM_RADAR_D_THRUST = 0.15;
     /** 红外格斗弹与舰空双模（红外+雷达）自身极速。 */
     public static final double IR_AAM_MAX_BPT = 6.60;
     public static final float VLS_FULL_FLY = VLS_HE_FLY;

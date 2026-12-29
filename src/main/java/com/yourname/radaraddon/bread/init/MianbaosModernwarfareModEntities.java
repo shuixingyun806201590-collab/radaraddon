@@ -101,6 +101,9 @@ public static final RegistryObject<EntityType<BombtansheEntity>> BOMBTANSHE = re
 public static final RegistryObject<EntityType<Missile2tansheEntity>> MEDIUM_RADAR_A = register("medium_radar_a",
             EntityType.Builder.<Missile2tansheEntity>of(Missile2tansheEntity::new, MobCategory.MISC).setShouldReceiveVelocityUpdates(true)
                     .setTrackingRange(128).setUpdateInterval(1).sized(0.5f, 0.5f));
+public static final RegistryObject<EntityType<Missile2tansheEntity>> MEDIUM_RADAR_D = register("medium_radar_d_missile",
+            EntityType.Builder.<Missile2tansheEntity>of(Missile2tansheEntity::new, MobCategory.MISC).setShouldReceiveVelocityUpdates(true)
+                    .setTrackingRange(128).setUpdateInterval(1).sized(0.5f, 0.5f));
 public static final RegistryObject<EntityType<Missile2tansheEntity>> MISSILE_2TANSHE = register("missile_2tanshe",
 			EntityType.Builder.<Missile2tansheEntity>of(Missile2tansheEntity::new, MobCategory.MISC).setCustomClientFactory(Missile2tansheEntity::new).setShouldReceiveVelocityUpdates(true).setTrackingRange(128).setUpdateInterval(1).sized(0.5f, 0.5f));
 public static final RegistryObject<EntityType<Jdam1tansheEntity>> JDAM_1TANSHE = register("jdam_1tanshe",

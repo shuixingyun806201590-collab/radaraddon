@@ -23,6 +23,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.BlockPos;
 
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModBlockEntities;
+import com.yourname.radaraddon.bread.cannon.AirRoundMount;
 
 import javax.annotation.Nullable;
 
@@ -77,7 +78,10 @@ public class Missile2rackBlockEntity extends RandomizableContainerBlockEntity im
 
 	@Override
 	public Component getDefaultName() {
-		return Component.literal("medium_missile_rack");
+		BlockState state = getBlockState();
+		if (state.hasProperty(AirRoundMount.ALTERNATE) && state.getValue(AirRoundMount.ALTERNATE))
+			return Component.translatable("item.radaraddon.medium_radar_a");
+		return state.getBlock().getName();
 	}
 
 	@Override
@@ -88,11 +92,6 @@ public class Missile2rackBlockEntity extends RandomizableContainerBlockEntity im
 	@Override
 	public AbstractContainerMenu createMenu(int id, Inventory inventory) {
 		return ChestMenu.threeRows(id, inventory);
-	}
-
-	@Override
-	public Component getDisplayName() {
-		return Component.literal("Medium-range Air-to-Air missile");
 	}
 
 	@Override

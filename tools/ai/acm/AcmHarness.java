@@ -295,7 +295,7 @@ public final class AcmHarness {
 	static void wez() throws Exception {
 		AcmWez w = realWez();
 		check(!w.isFallback(), "shipped wez.json loads");
-		int[] kinds = {AcmKinds.IR, AcmKinds.SARH, AcmKinds.ARH_MED, AcmKinds.ARH_FAR};
+		int[] kinds = {AcmKinds.IR, AcmKinds.SARH, AcmKinds.ARH_MED, AcmKinds.ARH_FAR, AcmKinds.ARH_MED_2};
 		boolean mono = true;
 		boolean order = true;
 		boolean between = true;

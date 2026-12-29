@@ -254,7 +254,7 @@ public final class RadarGuidanceLink {
         // fromEntity cleans legacy VLS kind tags; an unrelated loss check must not mutate those rounds.
         if (AamKind.isVlsMunitionName(missile.getClass().getName())) return false;
         AamKind kind = AamKind.fromEntity(missile);
-        return (kind == AamKind.ARH_FOX3_MED || kind == AamKind.ARH_FOX3_FAR)
+        return kind.isArh()
                 && MissileSeekerRuntime.get(missile.getUUID()).seekerActive;
     }
 

@@ -3,6 +3,8 @@ package com.yourname.radaraddon.bread.cannon;
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModBlocks;
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModEntities;
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModItems;
+import com.yourname.radaraddon.guidance.aam.AamProfile;
+import com.yourname.radaraddon.guidance.aam.MediumAamSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.item.ItemStack;
@@ -21,6 +23,8 @@ public final class AirRoundMount {
 
     @Nullable
     public static BlockState loaded(BlockState empty, ItemStack stack) {
+        if (stack.is(MianbaosModernwarfareModItems.MEDIUM_RADAR_D.get()))
+            return MountableWeaponRack.copyFacing(empty, MianbaosModernwarfareModBlocks.MEDIUM_RADAR_D_RACK.get().defaultBlockState());
         if(stack.is(MianbaosModernwarfareModItems.LIGHT_IR_C.get()))
             return MountableWeaponRack.copyFacing(empty, MianbaosModernwarfareModBlocks.CLOSE_MISSILE_2RACK.get().defaultBlockState())
                     .setValue(ALTERNATE,true).setValue(THIRD_IR,true);
@@ -38,10 +42,13 @@ public final class AirRoundMount {
     }
 
     public static boolean fitted(BlockState state) {
-        return state.hasProperty(ALTERNATE) && state.getValue(ALTERNATE);
+        return state.is(MianbaosModernwarfareModBlocks.MEDIUM_RADAR_D_RACK.get())
+                || state.hasProperty(ALTERNATE) && state.getValue(ALTERNATE);
     }
 
     public static AbstractArrow create(BlockState rack, Level level) {
+        if (rack.is(MianbaosModernwarfareModBlocks.MEDIUM_RADAR_D_RACK.get()))
+            return MianbaosModernwarfareModEntities.MEDIUM_RADAR_D.get().create(level);
         if(rack.hasProperty(THIRD_IR)&&rack.getValue(THIRD_IR))
             return MianbaosModernwarfareModEntities.LIGHT_IR_C.get().create(level);
         if (rack.is(MianbaosModernwarfareModBlocks.CLOSE_MISSILE_1RACK.get()))
@@ -59,7 +66,8 @@ public final class AirRoundMount {
         if (type == MianbaosModernwarfareModEntities.LIGHT_IR_C.get()) return 14.0F;
         if (type == MianbaosModernwarfareModEntities.LIGHT_IR_A.get()) return 14.0F;
         if (type == MianbaosModernwarfareModEntities.LIGHT_IR_B.get()) return 16.0F;
-        if (type == MianbaosModernwarfareModEntities.MEDIUM_RADAR_A.get()) return 7.0F;
+        if (round instanceof MediumAamSource medium)
+            return standard * AamProfile.of(medium.mediumKind()).warheadScale();
         return standard;
     }
 }

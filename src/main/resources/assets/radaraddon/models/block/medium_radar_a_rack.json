@@ -8,7 +8,14 @@
       "parent": "radaraddon:block/rack"
     },
     "round": {
-      "parent": "radaraddon:custom/air_rounds/medium_radar_a"
+      "parent": "radaraddon:custom/air_rounds/medium_radar_a",
+      "transform": {
+        "translation": [
+          0,
+          -0.071,
+          0
+        ]
+      }
     }
   }
 }

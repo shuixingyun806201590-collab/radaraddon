@@ -11,7 +11,7 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.util.Mth;
 import net.minecraft.core.particles.SimpleParticleType;
 
-import com.yourname.radaraddon.combat.CombatRangeConfig;
+import com.yourname.radaraddon.munition.MissileBurnout;
 import com.yourname.radaraddon.combat.MunitionFlightBudget;
 import com.yourname.radaraddon.MissileGuidanceSystem;
 import com.yourname.radaraddon.guidance.LivingAamGuidance;
@@ -60,7 +60,7 @@ public class Missile2trailProcedure {
 					com.yourname.radaraddon.flight.MissileTuning.boost(immediatesourceentity, Math.pow(5.5, 0.1)),
 					Double.POSITIVE_INFINITY));
 		}
-		// 中距 SARH：锁舰后 MGS 独占舵面；频道生物也走同一 PN/FOV/G 模型。
+		// 中距雷达弹：锁舰后 MGS 独占舵面；频道生物也走同一 PN/FOV/G 模型。
 		boolean radarGuided = MissileGuidanceSystem.isRadarGuided(immediatesourceentity);
 		if (!radarGuided
 				&& !immediatesourceentity.getPersistentData().getBoolean(LivingAamGuidance.NBT_LOST)
@@ -90,7 +90,7 @@ public class Missile2trailProcedure {
 			}
 		}
 		MunitionFlightBudget.rememberLaunch(immediatesourceentity);
-		if (com.yourname.radaraddon.munition.MissileBurnout.shouldExpire(immediatesourceentity, CombatRangeConfig.MEDIUM_AAM_FLY)) {
+		if (MissileBurnout.shouldExpire(immediatesourceentity, 0.0)) {
 			Missile2explodeProcedure.execute(world, x, y, z, immediatesourceentity);
 		}
 	}

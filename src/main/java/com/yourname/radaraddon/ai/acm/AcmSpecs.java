@@ -24,8 +24,10 @@ public final class AcmSpecs {
 		try {
 			out[AcmKinds.IR] = build(AcmKinds.IR, "closemissile1tanshe", AamKind.IR_FOX2, CombatRangeConfig.CLOSE_AAM_1_FLY);
 			out[AcmKinds.SARH] = build(AcmKinds.SARH, "missile2tanshe", AamKind.SARH_FOX1, CombatRangeConfig.MEDIUM_AAM_FLY);
-			out[AcmKinds.ARH_MED] = build(AcmKinds.ARH_MED, "missile2tanshe", AamKind.ARH_FOX3_MED,
-					CombatRangeConfig.MEDIUM_AAM_FLY);
+			out[AcmKinds.ARH_MED] = build(AcmKinds.ARH_MED, "medium_radar_a", AamKind.ARH_FOX3_MED,
+					CombatRangeConfig.MEDIUM_RADAR_A_FLY);
+			out[AcmKinds.ARH_MED_2] = build(AcmKinds.ARH_MED_2, "medium_radar_d_missile", AamKind.ARH_FOX3_MED_2,
+					CombatRangeConfig.MEDIUM_RADAR_D_FLY);
 			out[AcmKinds.ARH_FAR] = build(AcmKinds.ARH_FAR, "farmissile1tanshe", AamKind.ARH_FOX3_FAR,
 					CombatRangeConfig.FAR_AAM_FLY);
 		} catch (Throwable t) {
@@ -48,6 +50,7 @@ public final class AcmSpecs {
 		if (k == AamKind.IR_FOX2 || k == AamKind.AA_IR_RADAR) return AcmKinds.IR;
 		if (k == AamKind.SARH_FOX1) return AcmKinds.SARH;
 		if (k == AamKind.ARH_FOX3_MED) return AcmKinds.ARH_MED;
+		if (k == AamKind.ARH_FOX3_MED_2) return AcmKinds.ARH_MED_2;
 		if (k == AamKind.ARH_FOX3_FAR || k == AamKind.VLS_SAM) return AcmKinds.ARH_FAR;
 		return AcmKinds.NONE;
 	}

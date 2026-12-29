@@ -13,9 +13,9 @@ public record AamProfile(
         double seekerHalfConeDeg,
         /** 最大导引头作用距离（格） */
         double seekerRange,
-        /** 雷达：陷波（目标相对速度近似 0）时每 tick 丢锁概率 */
+        /** 陷波丢锁概率，用于同一次雷达查询的相对陷波损失 */
         double notchLoseChance,
-        /** 目标舰受电子干扰时每 tick 丢锁概率 */
+        /** 电子干扰丢锁概率，用于同一次雷达查询的相对噪声惩罚 */
         double ecmLoseChance,
         /** 半主动：全程需要发射平台照射 */
         boolean requiresIllumination,
@@ -57,6 +57,7 @@ public record AamProfile(
             case IR_FOX2 -> seekerHalfConeDeg;
             case AA_IR_RADAR -> 45.0;
             case SARH_FOX1, ARH_FOX3_MED -> 62.0;
+            case ARH_FOX3_MED_2 -> 68.0;
             case ARH_FOX3_FAR -> 58.0;
             case VLS_SAM -> 36.0;
             default -> seekerHalfConeDeg;
@@ -72,7 +73,21 @@ public record AamProfile(
                 rackKind == 16 ? "近距离格斗导弹二型" : "近距离空空格斗导弹");
     }
 
+    // Immutable, fixed-size table. Guidance and the terminal receiver query reuse the same row.
+    private static final AamProfile[] PROFILES = buildProfiles();
+
+    private static AamProfile[] buildProfiles() {
+        AamKind[] kinds = AamKind.values();
+        AamProfile[] rows = new AamProfile[kinds.length];
+        for (AamKind k : kinds) rows[k.ordinal()] = build(k);
+        return rows;
+    }
+
     public static AamProfile of(AamKind kind) {
+        return PROFILES[kind.ordinal()];
+    }
+
+    private static AamProfile build(AamKind kind) {
         return switch (kind) {
             case IR_FOX2 -> new AamProfile(
                     kind, 25.0, CombatRangeConfig.CLOSE_AAM_LOCK,
@@ -101,9 +116,15 @@ public record AamProfile(
             case ARH_FOX3_MED -> new AamProfile(
                     kind, 18.0, CombatRangeConfig.MEDIUM_AAM_LOCK,
                     0.11, 0.06,
-                    false, CombatRangeConfig.MEDIUM_AAM_LOCK * 0.55, 18.0, 1.2f,
+                    false, CombatRangeConfig.MEDIUM_RADAR_A_PITBULL, 18.0, 1.15f,
                     35.0, 6.0, 12, 24,
-                    "FOX-3 ARH 中距");
+                    "早期主动中距");
+            case ARH_FOX3_MED_2 -> new AamProfile(
+                    kind, 22.0, CombatRangeConfig.MEDIUM_RADAR_D_LOCK,
+                    0.07, 0.035,
+                    false, CombatRangeConfig.MEDIUM_RADAR_D_PITBULL, 18.0, 1.25f,
+                    42.0, 7.5, 16, 32,
+                    "先进双链抗扰主动中距");
             case ARH_FOX3_FAR -> new AamProfile(
                     kind, 16.0, CombatRangeConfig.FAR_AAM_FLY,
                     0.10, 0.05,

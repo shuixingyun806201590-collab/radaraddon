@@ -71,7 +71,9 @@ public class MianbaosModernwarfareModBlockEntities {
                     MianbaosModernwarfareModBlocks.COMBINED_RACK_3.get(), MianbaosModernwarfareModBlocks.COMBINED_RACK_4.get()).build(null));
 	public static final RegistryObject<BlockEntityType<?>> BOMBRACK = register("bombrack", MianbaosModernwarfareModBlocks.BOMBRACK, BombrackBlockEntity::new);
 	public static final RegistryObject<BlockEntityType<?>> LASER_GUIDED_MISSILE_RACK = register("laser_guided_missile_rack", MianbaosModernwarfareModBlocks.LASER_GUIDED_MISSILE_RACK, MissilerackBlockEntity::new);
-	public static final RegistryObject<BlockEntityType<?>> MEDIUM_MISSILE_RACK = register("medium_missile_rack", MianbaosModernwarfareModBlocks.MEDIUM_MISSILE_RACK, Missile2rackBlockEntity::new);
+	public static final RegistryObject<BlockEntityType<?>> MEDIUM_MISSILE_RACK = REGISTRY.register("medium_missile_rack", () ->
+			BlockEntityType.Builder.of(Missile2rackBlockEntity::new, MianbaosModernwarfareModBlocks.MEDIUM_MISSILE_RACK.get(),
+					MianbaosModernwarfareModBlocks.MEDIUM_RADAR_D_RACK.get()).build(null));
 	public static final RegistryObject<BlockEntityType<?>> JDAM_1RACK = register("jdam_1rack", MianbaosModernwarfareModBlocks.JDAM_1RACK, Jdam1rackBlockEntity::new);
 	public static final RegistryObject<BlockEntityType<?>> CLOSE_MISSILE_1RACK = register("close_missile_1rack", MianbaosModernwarfareModBlocks.CLOSE_MISSILE_1RACK, CloseMissile1rackBlockEntity::new);
 	public static final RegistryObject<BlockEntityType<?>> CLOSE_MISSILE_2RACK = register("close_missile_2rack", MianbaosModernwarfareModBlocks.CLOSE_MISSILE_2RACK, CloseMissile2rackBlockEntity::new);

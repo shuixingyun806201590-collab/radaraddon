@@ -29,7 +29,8 @@ public final class MissileFlightProfiles {
 
     public static MissileFlightProfile forClass(String className) {
         String n = className == null ? "" : className.toLowerCase(java.util.Locale.ROOT);
-        AamKind kind;
+        AamKind kind = AamKind.mediumRadarName(n);
+        if (kind != AamKind.NONE) return resolve(n, kind, false);
         if (n.contains("portableantiair")) kind = AamKind.IR_FOX2;
         else if (AamKind.isVlsSamName(n)) kind = AamKind.VLS_SAM;
         else if (AamKind.isFarAamName(n)) kind = AamKind.ARH_FOX3_FAR;
@@ -115,17 +116,33 @@ public final class MissileFlightProfiles {
                     FlightAeroCoeff.SAM_INDUCED);
         }
         if (kind == AamKind.ARH_FOX3_FAR) {
-            return p(8.0, CombatRangeConfig.FAR_AAM_THRUST, CombatRangeConfig.FAR_AAM_MAX_BPT,
+            return p(6.5, CombatRangeConfig.FAR_AAM_THRUST, CombatRangeConfig.FAR_AAM_MAX_BPT,
                     1.55, 88.0, false, false,
                     50, 900, 1.20, 0.9994, 0.994, 0.100,
                     FlightAeroCoeff.AAM_FAR_G_MID, FlightAeroCoeff.AAM_FAR_G_TERM, 1.20,
                     FlightAeroCoeff.balance(CombatRangeConfig.FAR_AAM_THRUST, CombatRangeConfig.FAR_AAM_MAX_BPT),
                     FlightAeroCoeff.AAM_FAR_INDUCED);
         }
-        if (kind == AamKind.SARH_FOX1 || kind == AamKind.ARH_FOX3_MED) {
-            return p(8.0, CombatRangeConfig.AAM_THRUST, CombatRangeConfig.AAM_MAX_BPT,
+        if (kind == AamKind.ARH_FOX3_MED) {
+            return p(7.5, CombatRangeConfig.MEDIUM_RADAR_A_THRUST, CombatRangeConfig.MEDIUM_RADAR_A_MAX_BPT,
                     1.50, 86.0, false, false,
-                    45, 650, 1.30, 0.9992, 0.993, 0.110,
+                    45, 460, 1.30, 0.9992, 0.993, 0.115,
+                    FlightAeroCoeff.AAM_RADAR_A_G_MID, FlightAeroCoeff.AAM_RADAR_A_G_TERM, 1.15,
+                    FlightAeroCoeff.balance(CombatRangeConfig.MEDIUM_RADAR_A_THRUST, CombatRangeConfig.MEDIUM_RADAR_A_MAX_BPT),
+                    FlightAeroCoeff.AAM_RADAR_A_INDUCED);
+        }
+        if (kind == AamKind.ARH_FOX3_MED_2) {
+            return p(9.0, CombatRangeConfig.MEDIUM_RADAR_D_THRUST, CombatRangeConfig.MEDIUM_RADAR_D_MAX_BPT,
+                    1.50, 86.0, false, false,
+                    55, 620, 1.30, 0.9992, 0.993, 0.100,
+                    FlightAeroCoeff.AAM_RADAR_D_G_MID, FlightAeroCoeff.AAM_RADAR_D_G_TERM, 1.15,
+                    FlightAeroCoeff.balance(CombatRangeConfig.MEDIUM_RADAR_D_THRUST, CombatRangeConfig.MEDIUM_RADAR_D_MAX_BPT),
+                    FlightAeroCoeff.AAM_RADAR_D_INDUCED);
+        }
+        if (kind == AamKind.SARH_FOX1) {
+            return p(6.8, CombatRangeConfig.AAM_THRUST, CombatRangeConfig.AAM_MAX_BPT,
+                    1.50, 86.0, false, false,
+                    45, 420, 1.30, 0.9992, 0.993, 0.120,
                     FlightAeroCoeff.AAM_MED_G_MID, FlightAeroCoeff.AAM_MED_G_TERM, 1.15,
                     FlightAeroCoeff.balance(CombatRangeConfig.AAM_THRUST, CombatRangeConfig.AAM_MAX_BPT),
                     FlightAeroCoeff.AAM_MED_INDUCED);

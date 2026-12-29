@@ -33,6 +33,8 @@ public final class FleetRackKinds {
      * UR-77's 78, outside FIRST..LAST): it has no fleet table row; LaserPodRackScan.KIND_ANTI_MISSILE names it.
      */
     public static final byte ANTI_MISSILE = 79;
+    public static final byte MEDIUM_RADAR_A = 83;
+    public static final byte MEDIUM_RADAR_D = 87;
     public static final byte FIRST = HARPOON;
     public static final byte LAST = KH31P;
 
@@ -75,10 +77,12 @@ public final class FleetRackKinds {
             "主动雷达", "主动雷达", "主动雷达", "被动反辐射", "被动反辐射", "被动反辐射"};
 
     private FleetRackKinds() {}
-    public static boolean imported(int kind) { return kind>=80 && kind<=84; }
-    private static final String[] IMPORTED={"light_ir_a","light_ir_b","light_ir_c","medium_radar_a","air_medium_antiship"};
-    private static final String[] IMPORTED_TAG={"IR-A","IR-B","IR-C","RAD-M","ASM-A"};
-    private static final String[] IMPORTED_ZH={"轻型近距红外空空导弹一型","轻型近距红外空空导弹二型","轻型近距红外空空导弹三型","中型中距雷达空空导弹","空射中型反舰导弹"};
+    public static boolean imported(int kind) { return (kind >= 80 && kind <= 84) || kind == MEDIUM_RADAR_D; }
+    // The second active medium round is single-rail only. Never fold the intervening codes into this table.
+    private static int importedIndex(int kind) { return kind == MEDIUM_RADAR_D ? 5 : kind - 80; }
+    private static final String[] IMPORTED={"light_ir_a","light_ir_b","light_ir_c","medium_radar_a","air_medium_antiship","medium_radar_d"};
+    private static final String[] IMPORTED_TAG={"IR-A","IR-B","IR-C","RAD-A","ASM-A","RAD-D"};
+    private static final String[] IMPORTED_ZH={"轻型近距红外空空导弹一型","轻型近距红外空空导弹二型","轻型近距红外空空导弹三型","中型中距雷达空空导弹","空射中型反舰导弹","中型先进中距雷达空空导弹"};
 
     public static boolean isFleet(int kind) {
         int k = kind & 0xFF;
@@ -91,11 +95,17 @@ public final class FleetRackKinds {
 
     /** Old bread kind for a fleet code; any other kind unchanged. Every behaviour branch on a rack kind uses this. */
     public static byte base(byte kind) {
-        return imported(kind) ? (byte)(kind==80?13:kind==83?20:kind==84?5:16) : isFleet(kind) ? BASE[idx(kind)] : kind;
+        return (byte) base((int) kind);
     }
 
     public static int base(int kind) {
-        return imported(kind) ? (byte)(kind==80?13:kind==83?20:kind==84?5:16) : isFleet(kind) ? BASE[idx(kind)] : kind;
+        return switch (kind) {
+            case 80 -> 13;
+            case 81, 82 -> 16;
+            case MEDIUM_RADAR_A, MEDIUM_RADAR_D -> 20;
+            case 84 -> 5;
+            default -> isFleet(kind) ? BASE[idx(kind)] : kind;
+        };
     }
 
     /** Rack kind for a FleetRound id; 0 when the round keeps its legacy kind (Spike 33, Mk 62 1, Kh-38MT 46, Vikhr 47, S-25-O 48). */
@@ -110,16 +120,16 @@ public final class FleetRackKinds {
     }
 
     public static String zhName(int kind) {
-        return imported(kind) ? IMPORTED_ZH[kind-80] : isFleet(kind) ? ZH[idx(kind)] : null;
+        return imported(kind) ? IMPORTED_ZH[importedIndex(kind)] : isFleet(kind) ? ZH[idx(kind)] : null;
     }
 
     public static String tag(int kind) {
-        return imported(kind) ? IMPORTED_TAG[kind-80] : isFleet(kind) ? TAG[idx(kind)] : null;
+        return imported(kind) ? IMPORTED_TAG[importedIndex(kind)] : isFleet(kind) ? TAG[idx(kind)] : null;
     }
 
     /** Translation key of the round item (lang zh_cn / en_us already carry it). */
     public static String nameKey(int kind) {
-        return imported(kind) ? "item.radaraddon."+IMPORTED[kind-80] : isFleet(kind) ? "item.radaraddon." + ROUND[idx(kind)] : null;
+        return imported(kind) ? "item.radaraddon."+IMPORTED[importedIndex(kind)] : isFleet(kind) ? "item.radaraddon." + ROUND[idx(kind)] : null;
     }
 
     public static float maxRange(int kind) {

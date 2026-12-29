@@ -127,6 +127,7 @@ public class MianbaosModernwarfareModItems {
 	public static final RegistryObject<Item> LITTLEBOMBITEM = REGISTRY.register("littlebombitem", () -> new LittlebombitemItem());
 	public static final RegistryObject<Item> MEDIUM_BOMBITEM = REGISTRY.register("medium_bombitem", () -> new MediumBombitemItem());
 	public static final RegistryObject<Item> MEDIUM_RADAR_A = REGISTRY.register("medium_radar_a", Missile2Item::new);
+	public static final RegistryObject<Item> MEDIUM_RADAR_D = REGISTRY.register("medium_radar_d", Missile2Item::new);
 	public static final RegistryObject<Item> MEDIUM_MISSILE = REGISTRY.register("medium_missile", () -> new Missile2Item());
 	public static final RegistryObject<Item> LASER_GUIDED_MISSILE = REGISTRY.register("laser_guided_missile", () -> new MissileItem());
 	public static final RegistryObject<Item> NUCLEARBOMBITEM = REGISTRY.register("nuclearbombitem", () -> new NuclearbombitemItem());
@@ -163,6 +164,7 @@ public class MianbaosModernwarfareModItems {
 	public static final RegistryObject<Item> LMUR_305_RACK = block(MianbaosModernwarfareModBlocks.LMUR_305_RACK);
 	public static final RegistryObject<Item> LMUR_305_QUAD_RACK = block(MianbaosModernwarfareModBlocks.LMUR_305_QUAD_RACK);
 	public static final RegistryObject<Item> MEDIUM_MISSILE_RACK = aamRack(MianbaosModernwarfareModBlocks.MEDIUM_MISSILE_RACK);
+	public static final RegistryObject<Item> MEDIUM_RADAR_D_RACK = aamRack(MianbaosModernwarfareModBlocks.MEDIUM_RADAR_D_RACK);
 	public static final RegistryObject<Item> JDAM_1RACK = bombRack(MianbaosModernwarfareModBlocks.JDAM_1RACK);
 	public static final RegistryObject<Item> CLUSTER_BOMBRACK = bombRack(MianbaosModernwarfareModBlocks.CLUSTER_BOMBRACK);
 	public static final RegistryObject<Item> CLOSE_MISSILE_1RACK = aamRack(MianbaosModernwarfareModBlocks.CLOSE_MISSILE_1RACK);

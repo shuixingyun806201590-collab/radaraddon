@@ -36,9 +36,9 @@ public class Missile2explodeProcedure {
 		if (com.yourname.radaraddon.AamDropSafe.isDud(immediatesourceentity)
 				|| com.yourname.radaraddon.AamDropSafe.inFreefall(immediatesourceentity))
 			{com.yourname.radaraddon.destruction.TerminalDiag.declined(immediatesourceentity,com.yourname.radaraddon.AamDropSafe.isDud(immediatesourceentity)?"dud":"freefall",x,y,z);return;}
-		if (!com.yourname.radaraddon.destruction.WeaponDestruction.beginTerminal(immediatesourceentity, new Vec3(x,y,z), 6)) return;
-		com.yourname.radaraddon.munitions.WeaponSpectacle.from(world, x, y, z, immediatesourceentity);
 		float blockPower = com.yourname.radaraddon.bread.cannon.AirRoundMount.blockPower(immediatesourceentity, 6.0F);
+		if (!com.yourname.radaraddon.destruction.WeaponDestruction.beginTerminal(immediatesourceentity, new Vec3(x,y,z), blockPower)) return;
+		com.yourname.radaraddon.munitions.WeaponSpectacle.from(world, x, y, z, immediatesourceentity);
 		com.yourname.radaraddon.munitions.TaovHeBlast.strike(world, immediatesourceentity, x, y, z, blockPower, true);
 		// 临时飞行票随实体移除自动释放；禁止 /forceload remove all。
 		if (world instanceof Level _level) {

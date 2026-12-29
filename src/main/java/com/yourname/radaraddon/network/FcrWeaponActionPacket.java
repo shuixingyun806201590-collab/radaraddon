@@ -1,5 +1,8 @@
 package com.yourname.radaraddon.network;
 
+import com.yourname.radaraddon.fleet.FleetRackKinds;
+import com.yourname.radaraddon.combat.CombatRangeConfig;
+
 import com.yourname.radaraddon.FcrStrikeTracker;
 import com.yourname.radaraddon.LaserPodRackFire;
 import com.yourname.radaraddon.LaserPodRackScan;
@@ -342,6 +345,8 @@ public class FcrWeaponActionPacket {
 
     /** 有效巡航地速 m/s，对齐制导 maxSpeed≈blocks/tick */
     private static float missileCruiseSpeedMps(byte kind) {
+        if (kind == FleetRackKinds.MEDIUM_RADAR_A) return (float) (CombatRangeConfig.MEDIUM_RADAR_A_MAX_BPT * 20);
+        if (kind == FleetRackKinds.MEDIUM_RADAR_D) return (float) (CombatRangeConfig.MEDIUM_RADAR_D_MAX_BPT * 20);
         if(kind==84)return 32f;
         if(com.yourname.radaraddon.fleet.FleetRackKinds.imported(kind))kind=com.yourname.radaraddon.fleet.FleetRackKinds.base(kind);
         if (com.yourname.radaraddon.fleet.FleetRackKinds.isFleet(kind)) {
@@ -379,6 +384,8 @@ public class FcrWeaponActionPacket {
     }
 
     private static float weaponMaxRange(byte kind) {
+        if (kind == FleetRackKinds.MEDIUM_RADAR_A) return CombatRangeConfig.MEDIUM_RADAR_A_FLY;
+        if (kind == FleetRackKinds.MEDIUM_RADAR_D) return CombatRangeConfig.MEDIUM_RADAR_D_FLY;
         if(kind==84)return 8000f;
         if(com.yourname.radaraddon.fleet.FleetRackKinds.imported(kind))kind=com.yourname.radaraddon.fleet.FleetRackKinds.base(kind);
         if (com.yourname.radaraddon.fleet.FleetRackKinds.isFleet(kind)) {

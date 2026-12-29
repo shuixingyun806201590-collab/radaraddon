@@ -50,6 +50,7 @@ import com.yourname.radaraddon.bread.block.Mixedmediumbombrack3Block;
 import com.yourname.radaraddon.bread.block.MixedrackBlock;
 import com.yourname.radaraddon.bread.block.MissilerackBlock;
 import com.yourname.radaraddon.bread.block.Missile2rackBlock;
+import com.yourname.radaraddon.bread.block.MediumRadarDRackBlock;
 import com.yourname.radaraddon.bread.block.MediumBombrackBlock;
 import com.yourname.radaraddon.bread.block.Jdam2rackBlock;
 import com.yourname.radaraddon.bread.block.Jdam1rackBlock;
@@ -127,6 +128,7 @@ public class MianbaosModernwarfareModBlocks {
 	public static final RegistryObject<Block> LMUR_305_RACK = REGISTRY.register("lmur_305_rack", Lmur305RackBlock::new);
 	public static final RegistryObject<Block> LMUR_305_QUAD_RACK = REGISTRY.register("lmur_305_quad_rack", Lmur305RackBlock::quad);
 	public static final RegistryObject<Block> MEDIUM_MISSILE_RACK = REGISTRY.register("medium_missile_rack", () -> new Missile2rackBlock());
+	public static final RegistryObject<Block> MEDIUM_RADAR_D_RACK = REGISTRY.register("medium_radar_d_rack", MediumRadarDRackBlock::new);
 	public static final RegistryObject<Block> JDAM_1RACK = REGISTRY.register("jdam_1rack", () -> new Jdam1rackBlock());
 	public static final RegistryObject<Block> CLUSTER_BOMBRACK = REGISTRY.register("cluster_bombrack", () -> new ClusterBombrackBlock());
 	public static final RegistryObject<Block> CLOSE_MISSILE_1RACK = REGISTRY.register("close_missile_1rack", () -> new CloseMissile1rackBlock());

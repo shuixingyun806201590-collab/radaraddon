@@ -1,5 +1,6 @@
 package com.yourname.radaraddon;
 
+import com.yourname.radaraddon.fleet.FleetRackKinds;
 import com.yourname.radaraddon.ordnance.OrdinanceKind;
 import com.yourname.radaraddon.ordnance.OrdinanceLaunch;
 import com.yourname.radaraddon.bread.block.AntiairmissilelauncherblockBlock;
@@ -909,8 +910,12 @@ public final class LaserPodRackScan {
             return new Slot(p, true, 1, (byte) 17);
         }
         if (b == MianbaosModernwarfareModBlocks.MEDIUM_MISSILE_RACK.get()
+                || b == MianbaosModernwarfareModBlocks.MEDIUM_RADAR_D_RACK.get()
                 || b instanceof Missile2rackBlock) {
-            return new Slot(p, true, 1, (byte) 20);
+            if (b == MianbaosModernwarfareModBlocks.MEDIUM_RADAR_D_RACK.get())
+                return new Slot(p, true, 1, FleetRackKinds.MEDIUM_RADAR_D);
+            return new Slot(p, true, 1, com.yourname.radaraddon.bread.cannon.AirRoundMount.fitted(state)
+                    ? FleetRackKinds.MEDIUM_RADAR_A : (byte) 20);
         }
         if (b == MianbaosModernwarfareModBlocks.ARM_MISSILE_RACK.get()
                 || b instanceof ArmMissilerackBlock) {
@@ -1137,6 +1142,7 @@ public final class LaserPodRackScan {
             return true;
         }
         if (b == MianbaosModernwarfareModBlocks.MEDIUM_MISSILE_RACK.get()
+                || b == MianbaosModernwarfareModBlocks.MEDIUM_RADAR_D_RACK.get()
                 || b instanceof Missile2rackBlock) {
             Missile2rackgoProcedure.execute(sl, rackPos.getX(), rackPos.getY(), rackPos.getZ());
             return true;

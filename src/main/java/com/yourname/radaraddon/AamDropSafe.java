@@ -633,9 +633,8 @@ public final class AamDropSafe {
         if (missile instanceof Farmissile1tansheEntity) {
             return new ItemStack(MianbaosModernwarfareModItems.FAR_MISSILE_1.get());
         }
-        if (missile instanceof Missile2tansheEntity) {
-            return new ItemStack(missile.getType() == com.yourname.radaraddon.bread.init.MianbaosModernwarfareModEntities.MEDIUM_RADAR_A.get()
-                    ? MianbaosModernwarfareModItems.MEDIUM_RADAR_A.get() : MianbaosModernwarfareModItems.MEDIUM_MISSILE.get());
+        if (missile instanceof Missile2tansheEntity medium) {
+            return medium.getPickupItem();
         }
         return ItemStack.EMPTY;
     }

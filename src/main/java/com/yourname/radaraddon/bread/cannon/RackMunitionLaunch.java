@@ -36,6 +36,8 @@ import com.yourname.radaraddon.bread.entity.Jdam2TansheEntity;
 import com.yourname.radaraddon.bread.entity.GlidebombtansheEntity;
 import com.yourname.radaraddon.bread.entity.MediumBombtansheEntity;
 import com.yourname.radaraddon.bread.entity.Missile2tansheEntity;
+import com.yourname.radaraddon.fleet.FleetRackKinds;
+import com.yourname.radaraddon.guidance.aam.AamKind;
 import com.yourname.radaraddon.bread.entity.MissiletansheEntity;
 import com.yourname.radaraddon.bread.entity.NuclearbombtansheEntity;
 import com.yourname.radaraddon.bread.entity.NuclearcruisemissiletansheEntity;
@@ -132,6 +134,8 @@ public final class RackMunitionLaunch {
 		}
 		arrow.setPos(launch.x(), launch.y(), launch.z());
 		byte kind = slot.kind();
+		boolean mediumAam = FleetRackKinds.base(kind) == 20;
+		if (mediumAam) AamKind.fromEntity(arrow).tag(arrow);
 		if (arrow instanceof com.yourname.radaraddon.minefield.MineDispenserTansheEntity mine) {
 			mine.setMineKind(com.yourname.radaraddon.minefield.GhostMineKind.byRackKind(kind));
 			mine.setScatterAgl(com.yourname.radaraddon.minefield.GhostMineServer.scatterAglOf(sl, tagPos, state));
@@ -145,7 +149,7 @@ public final class RackMunitionLaunch {
 			float speed = LaserPodRackScan.isRocketKind(kind)
 					? RocketpodOps.muzzleSpeed(kind)
 					: (LaserPodRackScan.isAgmKind(kind) || LaserPodRackScan.isOpticalMitlKind(kind) || kind == 13 || kind == 14
-					|| kind == 16 || kind == 17 || kind == 20 || kind == 15 || kind == 0 || kind == 1 ? 2.0F : 1.0F);
+					|| kind == 16 || kind == 17 || mediumAam || kind == 15 || kind == 0 || kind == 1 ? 2.0F : 1.0F);
 			arrow.shoot(launch.dx(), launch.dy(), launch.dz(), speed, 0.0F);
 			if (LaserPodRackScan.isRocketKind(kind)) {
 				arrow.setNoGravity(true);
@@ -183,7 +187,7 @@ public final class RackMunitionLaunch {
 				|| LaserPodRackScan.isAtgmDualKind(kind)) {
 			PendingPgBind.onSpawned(arrow);
 		}
-		if (kind == 13 || kind == 14 || kind == 16 || kind == 17 || kind == 20
+		if (kind == 13 || kind == 14 || kind == 16 || kind == 17 || mediumAam
 				|| kind == 0 || kind == 1 || LaserPodRackScan.isAgmKind(kind) || LaserPodRackScan.isOpticalMitlKind(kind) || kind == 15
 				|| LaserPodRackScan.isRocketKind(kind) || LaserPodRackScan.isAtgmDualKind(kind)) {
 			AamDropSafe.flushLaunchDirSync(arrow);
@@ -225,7 +229,8 @@ public final class RackMunitionLaunch {
 		if(kind==80)return MianbaosModernwarfareModEntities.LIGHT_IR_A.get().create(sl);
         if(kind==81)return MianbaosModernwarfareModEntities.LIGHT_IR_B.get().create(sl);
         if(kind==82)return MianbaosModernwarfareModEntities.LIGHT_IR_C.get().create(sl);
-        if(kind==83)return MianbaosModernwarfareModEntities.MEDIUM_RADAR_A.get().create(sl);
+        if (kind == FleetRackKinds.MEDIUM_RADAR_A) return MianbaosModernwarfareModEntities.MEDIUM_RADAR_A.get().create(sl);
+        if (kind == FleetRackKinds.MEDIUM_RADAR_D) return MianbaosModernwarfareModEntities.MEDIUM_RADAR_D.get().create(sl);
         if (AirRoundMount.fitted(state)) return AirRoundMount.create(state, sl);
 		AbstractArrow kg = com.yourname.radaraddon.munitions.kg.KgDrop.arrowFor(sl, state);
 		if (kg != null) return kg;
@@ -328,7 +333,7 @@ public final class RackMunitionLaunch {
         }
         var arrow = createArrow(level, state, kind);
         if (arrow == null) return null;
-        byte baseKind=com.yourname.radaraddon.fleet.FleetRackKinds.base(kind);
+        byte baseKind = FleetRackKinds.base(kind);
         boolean ir = baseKind == 13 || baseKind == 16;
         boolean ownTransaction = false;
         if (ir && !PendingPgBind.active()) {
@@ -342,7 +347,7 @@ public final class RackMunitionLaunch {
             arrow.setBaseDamage(20);
             arrow.setKnockback(5);
             arrow.setSilent(true);
-            if (baseKind == 20) com.yourname.radaraddon.guidance.aam.AamKind.SARH_FOX1.tag(arrow);
+            if (baseKind == 20) AamKind.fromEntity(arrow).tag(arrow);
             var be = level.getBlockEntity(pos);
             if (be == null) be = ContraptionRackAccess.blockEntityAt(level, pos);
             if (be != null) {
