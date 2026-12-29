@@ -127,9 +127,41 @@ public final class AircraftImpactChecks {
 		check(t.tick(false) == NONE && t.evaluator.immunity() == 50, "lateral jump");
 	}
 
+	private static void movingDeck() {
+		for (double vertical : new double[]{-3, 0, 3}) {
+			for (double sink : new double[]{3, 6, 8.5, 11, 12, 16}) {
+				long now = 10_000_000;
+				var velocity = new WheelVec(0, vertical - sink, -45);
+				var plane = new WheelBodyState(new WheelVec(0, 1.3, 0), ZERO, WheelFrame.IDENTITY, velocity, ZERO, 5000);
+				var deck = new WheelBodyState(ZERO, ZERO, WheelFrame.IDENTITY, new WheelVec(0, vertical, -10), ZERO, 80000);
+				var ground = new WheelGround(0, 0, 0, -1, -1, new double[10], now);
+				var gear = new WheelSpec[3];
+				for (int i = 0; i < gear.length; i++) {
+					WheelVec anchor = i == 0 ? new WheelVec(0, 0, -5) : new WheelVec(i == 1 ? 2 : -2, 0, 1);
+					gear[i] = new WheelSpec(i, anchor, new WheelVec(0, 0, -1), i == 0 ? WheelKind.NOSE_GEAR : WheelKind.MAIN_GEAR,
+							ground, WheelCommand.FREE, now, 1);
+				}
+				var decks = new WheelBodyState[]{deck, deck, deck};
+				var solver = new WheelVehicleSolver();
+				var result = solver.step(plane, gear, decks, 0.01, now);
+				var frame = new LandingFrame(plane, gear, result, solver.lastContacts(), decks, now);
+				int index = frame.loadedGear();
+				if (index < 0 || !frame.deployed()) throw new AssertionError("missing gear load");
+				var t = new AircraftImpactChecks(45, 0);
+				t.prev = t.velocity = velocity;
+				t.normal = frame.contacts()[index].normal();
+				t.ground = frame.surfaceVelocity(index);
+				AircraftImpact expected = sink <= 6 ? NORMAL_LANDING : sink <= 12 ? HARD_LANDING_DAMAGE : CRASH;
+				check(t.ready().tick(true) == expected && Math.abs(t.evaluator.sink() - sink) < 1e-8,
+						"solver contact, deck vertical speed " + vertical + ", relative sink " + sink);
+			}
+		}
+	}
+
 	public static void main(String[] args) {
 		classification();
 		guards();
+		movingDeck();
 		check(LandingFrame.damage(0, 200, 12, LIMITS) == WheelDamage.OK, "unloaded wheel");
 		check(LandingFrame.damage(50, 200, 12, LIMITS) == WheelDamage.OK, "grazing");
 		check(LandingFrame.damage(200, 200, 8.5, LIMITS) == WheelDamage.FLAT, "loaded tyre");

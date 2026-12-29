@@ -4,7 +4,7 @@
 
 ## 活跃任务
 
-- **taxi1229 · [分级着陆](docs/ai/tasks/2026-12-29-impact.md)**　Codex，integrate-taxi-1229，D:/CodexBuilds/taxi1229，基线 745898e7f 含 dc529308b。限机轮附件、接地判定、配置、既有损毁特效接入和测试。
+- **taxi1229 · [分级着陆](docs/ai/tasks/2026-12-29-impact.md)**　Codex，integrate-taxi-1229，D:/CodexBuilds/taxi1229，海猴 f7e4c457fa50 含 dc529308b。已推登记并通知，integrate-flow-1228 已合入。接地 60、坠机 18 项通过，封存 d39c17d5baf9。玩家在线未覆盖，待统包与实机验证。
 
 - **taxi1229 · [起落架滑行](docs/ai/tasks/2026-12-29-taxi.md)**　Codex，D:/CodexBuilds/taxi1229，integrate-taxi-1229 基于 b80472325。65c7037b6453 已推登记，guard-50 已合。catapult 3，专项 88 项及 521 项回归通过，玩家在线未覆盖。
 
