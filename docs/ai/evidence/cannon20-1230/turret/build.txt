@@ -1,0 +1,50 @@
+feature/cannon-20mm-1230  4df0e14324da
+integrate-cannon-1230  6b578e7fa073
+TK-017 test base SHA-256  F2DC7DFC5E456B56FFD36126F89D18F6BC504948A0E8D9C6886C6D5EB8AF0661
+
+IDENTITY CHECK 6b578e7fa073
+> Task :sealCores
+BUILD SUCCESSFUL in 2m 19s
+Three sealed entries and 27 resources verified. No test fixture in the base jar.
+
+TK-017  ew-turret-1798581892064785853
+EW_CHECK PASS turret
+CTURRET_HIT PASS HEI at=(5896.413316799369, 228.2381912374355, 5725.0)
+CTURRET_HIT PASS APDS at=(5896.511840142854, 228.46491535599097, 5725.0)
+CTURRET_SEAT PASS mode=ASSIST id=6 station=BlockPos{x=-28669952, y=227, z=12290050}
+CTURRET_LIMIT PASS yaw=110.0 pitch=-11.0 rounds=0
+CTURRET_MANUAL PASS dir=(0.37340620160102844, -0.4885466694831848, -0.7886001467704773)
+CTURRET_EO PASS source=BlockPos{x=-28669952, y=227, z=12290050} external=no projection=BELLY / C
+CTURRET_KEEP PASS area point=(5888.50216696038, 210.99855710160287, 5730.080973694742) mouse=(-0.2345883697271347, -0.4226086139678955, -0.8753837943077087)
+CTURRET_TRACK PASS area shots=21 firstYaw=-0.007171631 lastYaw=9.248535 hull=(5885.632047124207, 227.78940725221764, 5750.41802178137) target=null
+CTURRET_G PASS area back to mouse
+CTURRET_EO PASS source=BlockPos{x=-28669952, y=227, z=12290050} external=no projection=BELLY / C
+CTURRET_KEEP PASS pt point=(5888.5, 213.5, 5734.5) mouse=(-0.2345883697271347, -0.4226086139678955, -0.8753837943077087)
+CTURRET_TRACK PASS pt shots=24 firstYaw=0.068115234 lastYaw=0.066101074 hull=(5888.499961208552, 227.6720115596254, 5750.577490493655) target=(5888.500000014901, 213.50000000000023, 5734.499999981374)
+CTURRET_G PASS pt back to mouse
+CTURRET_BURST PASS day rounds=44
+CTURRET_BURST PASS dusk rounds=48
+CTURRET_DONE PASS pictures=25 rounds=144
+
+TK-017  ew-turret-1798582114414267996
+EW_CHECK PASS turret
+CTURRET_SEAT PASS mode=ASSIST id=6 station=BlockPos{x=-28669952, y=227, z=12290050}
+CTURRET_LIMIT PASS yaw=110.0 pitch=-11.0 rounds=0
+CTURRET_MANUAL PASS dir=(0.37389346957206726, -0.4872035086154938, -0.7891998291015625)
+CTURRET_DONE PASS pictures=6 rounds=0
+
+Audio routing, selected events only (no output device)
+radaraddon:aircraft_cannon_30mm_bolt independent=true
+radaraddon:cannon_mix.blast.light.near independent=true
+radaraddon:cannon_mix.s30.cab independent=true
+radaraddon:cannon_mix.s30.near independent=true
+radaraddon:cannon_mix.turret_case independent=true
+radaraddon:hit_nonpen_medium_near independent=true
+radaraddon:hit_surface_medium_concrete_near independent=true
+cannon_mix/turret_servo_0.ogg 7087 0.222 s 44100Hz mono SHA256 PASS
+cannon_mix/turret_case_1.ogg 7119 0.285 s 44100Hz mono SHA256 PASS
+cannon_mix/turret_case_2.ogg 7347 0.285 s 44100Hz mono SHA256 PASS
+cannon_mix/turret_case_3.ogg 7106 0.285 s 44100Hz mono SHA256 PASS
+
+The pilot camera and fixture are packaged only for the private run.
+Offline fixture build f746324b64ad adds failure handling after the captures.
