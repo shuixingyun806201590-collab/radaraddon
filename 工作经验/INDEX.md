@@ -13,6 +13,8 @@
 
 ## 飞行与交战性能
 
+- [独立 PCM、Vorbis 解码进程退出、空音效与重载](lessons/radar-pcm-vorbis.md)
+
 - [小车体多层贴图触发 turret snapshot size 与车体消失](lessons/2026-12-27-wreck106.md)
 
 - [Frame93 低帧下 NGX 采集切换、历史重置与退役门控](lessons/2026-12-27-frame105.md)

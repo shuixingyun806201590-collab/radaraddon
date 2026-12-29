@@ -4,6 +4,8 @@
 
 ## 活跃任务
 
+- [独立音频](docs/ai/tasks/2026-12-29-radar-audio.md) Codex，D:/CodexBuilds/radar-audio-1229 feature/radar-audio-1229 基于 ef3ad1616，海猴音频包、客户端声源、Mixin 与配置 7f27b93468ee 已推登并通知组包。编译、无头 9 项通过，旧命中脚本协议断言过期。待统一合线与实测，未部署。
+
 - **optics28 · [观瞄与跟飞](docs/ai/tasks/2026-12-28-optics.md)**　Codex，D:/CodexBuilds/radar-optics-1226，海猴 integrate-optics-20261228 基于 987fb6c5ef49，B/T、激光与弹效 be4a1e53a0a1 含 4b2cf889cf3e。两轮 TK-017 已验，底栏 TOF 去重已编译和回归。交 guard-50 合包，未部署。
 
 - 海猴武直与 RTS · Codex 70a83 · integrate-heli-rts-1228 · D:/CodexBuilds/heli-rts1228 · [任务卡](docs/ai/tasks/2026-12-28-heli-rts.md) · 基线 987fb6c5ef49，接口先行，本轮不覆盖。
