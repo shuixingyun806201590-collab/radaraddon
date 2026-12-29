@@ -8,7 +8,7 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.valkyrienskies.mod.common.world.RaycastUtilsKt;
 
-/** Local boom positions use the aircraft's render transform, never the free camera yaw. */
+/** The wing boom orbits the rendered hull without constraining the pilot's sight. */
 final class FlightPhotoMount {
     private static final int LEFT = -1, BELLY = 0, RIGHT = 1;
     private static final double CENTER_BAND = .22;
@@ -16,6 +16,7 @@ final class FlightPhotoMount {
     private int station = LEFT, sampleTick;
     private long carrier;
     private double shoulder, belly, fromShoulder, fromBelly, elapsed;
+    private double elevation, swing;
     private boolean initialized, compose;
     private Vec3 forward;
     private double neutralYaw, neutralPitch;
@@ -69,9 +70,13 @@ final class FlightPhotoMount {
         forward = heading.normalize();
         double halfLength = .5 * (nose.x == 0 ? box.getZsize() : box.getXsize());
         double halfSpan = .5 * (nose.x == 0 ? box.getXsize() : box.getZsize());
-        double tail = 1.42 * halfLength + 1.3, lateral = .30 * halfSpan + .65;
+        double tail = 1.8 * halfLength + 2, lateral = halfSpan + 2;
+        double up = .5 * box.getYsize() + 1.6 + .14 * halfSpan;
+        double base = Math.atan2(up, tail);
+        double inset = lateral - .72 * halfSpan;
         long id = VsPhysics.shipId(ship);
         boolean fresh = !initialized || carrier != id;
+        if (fresh) { elevation = base; swing = 0; }
         if (fresh || selected && sampleTick != mc.player.tickCount) {
             sampleTick = mc.player.tickCount;
             int next = selected(center, wing, halfSpan);
@@ -83,13 +88,13 @@ final class FlightPhotoMount {
                 fromShoulder = fresh ? next : shoulder;
                 fromBelly = fresh ? (next == BELLY ? 1 : 0) : belly;
                 elapsed = 0;
-                // Look from the same-side boom towards the wing, including aircraft bank.
+                // Keep the original wing framing so the sight need not point through the fuselage.
                 Vec3 aim = VsPhysics.directionToWorld(ship,
-                        nose.scale(tail).add(wing.scale(next * (.72 * halfSpan - lateral))), true);
+                        nose.scale(tail).add(wing.scale(-next * inset)).add(0, next == BELLY ? 0 : -up, 0), true);
                 if (aim == null || !Double.isFinite(aim.lengthSqr()) || aim.lengthSqr() < 1e-10) aim = forward;
                 neutralYaw = Math.toDegrees(Math.atan2(-aim.x, aim.z));
                 double inclination = Math.toDegrees(Math.atan2(-aim.y, Math.hypot(aim.x, aim.z)));
-                neutralPitch = next == BELLY ? 34 : inclination + 5;
+                neutralPitch = next == BELLY ? 34 : inclination;
                 compose = selected;
             }
         }
@@ -97,20 +102,42 @@ final class FlightPhotoMount {
         double u = FlightPhotoMotion.armBlend(elapsed);
         shoulder = fromShoulder + (station - fromShoulder) * u;
         belly = fromBelly + ((station == BELLY ? 1 : 0) - fromBelly) * u;
-        // First descend behind the tail, then move forward under the belly. The reverse path
-        // clears the landing gear before the boom rises, including during rapid reversals.
-        double down = .5 * box.getYsize() + 1 + FlightPhotoGimbal.clearance(pitch);
-        double up = .5 * box.getYsize() + .8 + .09 * halfSpan;
-        double height = up - (up + down) * smooth(belly / .60);
-        double aft = tail * (1 - smooth((belly - .60) / .40));
-        Vec3 local = center.add(nose.scale(-aft)).add(wing.scale(lateral * shoulder)).add(0, height, 0);
+        // Polar axis along the wing. Constrain only the boom, never the sight.
+        double radius = Math.hypot(lateral, Math.hypot(tail, up));
+        double minimum = Math.asin(lateral / radius);
+        if (!fresh && station != BELLY && selected && dt > 0) {
+            Vec3 look = VsPhysics.directionToLocal(ship, Vec3.directionFromRotation(pitch, CraftClient.photoYaw()), true);
+            if (look != null && Double.isFinite(look.lengthSqr()) && look.lengthSqr() > 1e-8) {
+                look = look.normalize();
+                double a = -Math.expm1(-dt / .12);
+                double side = Math.asin(Math.min(1, Math.max(0, -station * look.dot(wing))));
+                double neutral = Math.atan2(inset, Math.hypot(tail, up));
+                double extra = Math.min(Math.PI / 2 - minimum, Math.max(0, side - neutral));
+                swing += (extra - swing) * a;
+                double along = look.dot(nose);
+                if (Math.hypot(along, look.y) > 1e-4) {
+                    double target = Math.atan2(-look.y, along);
+                    elevation += Math.IEEEremainder(target - elevation, 2 * Math.PI) * a;
+                }
+            }
+        }
+        // Return behind the tail before descending under the belly.
+        double arc = 1 - smooth(belly / .30);
+        double tilt = base + Math.IEEEremainder(elevation - base, 2 * Math.PI) * arc;
+        double angle = shoulder * (minimum + swing * arc);
+        double reach = radius * Math.cos(angle);
+        double down = .5 * box.getYsize() + 2.2;
+        double height = reach * Math.sin(tilt);
+        height -= (height + down) * smooth((belly - .30) / .35);
+        double aft = reach * Math.cos(tilt) * (1 - smooth((belly - .65) / .35));
+        Vec3 local = center.add(nose.scale(-aft)).add(wing.scale(radius * Math.sin(angle))).add(0, height, 0);
         Vec3 lens = VsPhysics.pointToWorld(ship, local, true);
         if (lens == null || !Double.isFinite(lens.lengthSqr())) { reset(); return origin; }
         Vec3 at = origin.lerp(lens, mix);
         if (mix < 1 && belly > 0 && !mc.options.getCameraType().isFirstPerson()) {
             // Clear the tail on entry without bending a centreline view toward the right wing.
-            double arc = Math.min(42, halfLength * 1.3 + 1) * Math.sin(Math.PI * mix) * belly;
-            at = at.subtract(forward.scale(arc));
+            double entryArc = Math.min(42, halfLength * 1.3 + 1) * Math.sin(Math.PI * mix) * belly;
+            at = at.subtract(forward.scale(entryArc));
         }
         Vec3 limited = clip(mc, ship, pivot, at);
         if (limited != at && mix > .5 && height < 0) {

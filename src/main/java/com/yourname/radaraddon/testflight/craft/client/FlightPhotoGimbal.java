@@ -5,7 +5,7 @@ import com.yourname.radaraddon.testflight.craft.CraftAim;
 
 /** Detached mouse intent lives in world angles; it must never be written to the flight input. */
 final class FlightPhotoGimbal {
-    private static final double MOUSE_SECONDS = .045, FOLLOW_SECONDS = .060, ROLL_SECONDS = .16;
+    private static final double MOUSE_SECONDS = .09, FOLLOW_SECONDS = .060, ROLL_SECONDS = .16;
     private static final double REFRAME_SECONDS = .15;
     private static final double BREAK_DEGREES = 2.5;
     private static final long STROKE_NANOS = 150_000_000L;
@@ -43,12 +43,6 @@ final class FlightPhotoGimbal {
         reframing = true;
     }
 
-    /** Clearance below the belly, in local blocks. Minecraft pitch is positive downwards. */
-    static double clearance(double pitch) {
-        double t = Math.max(0, Math.min(1, pitch / 30.0));
-        return .25 + .95 * t * t * (3 - 2*t);
-    }
-
     /** Only a deliberate stroke breaks a confirmed track. Keep every subpixel of free movement. */
     boolean mouse(double dx, double dy, double zoom, double rollDegrees, long now) {
         if (!Double.isFinite(dx) || !Double.isFinite(dy) || (dx == 0 && dy == 0)) return false;
@@ -57,7 +51,7 @@ final class FlightPhotoGimbal {
             cursor.set(goal.yaw(), goal.pitch());
         }
         reframing = false;
-        manualRate = zoom >= 3.95 ? EoCameraMath.opticalRate(90, zoom) : 0;
+        manualRate = EoCameraMath.opticalRate(90, zoom);
         lastStroke = now;
         // Input y points down. Undo the picture's bank, then divide by optical magnification.
         double r = Math.toRadians(rollDegrees);

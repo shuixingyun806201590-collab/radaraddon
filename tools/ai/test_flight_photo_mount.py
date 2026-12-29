@@ -18,6 +18,10 @@ def main():
         src[name + ".java"] = "package " + name.rsplit("/", 1)[0].replace("/", ".") + ";\n" + body
 
     src[PHYS + "Vec3.java"] = src[PHYS + "Vec3.java"].rstrip()[:-1] + """
+        public static Vec3 directionFromRotation(float pitch,float yaw){
+            double p=Math.toRadians(pitch),y=Math.toRadians(yaw);
+            return new Vec3(-Math.sin(y)*Math.cos(p),-Math.sin(p),Math.cos(y)*Math.cos(p));
+        }
         public Vec3 lerp(Vec3 v,double t){return add(v.subtract(this).scale(t));}
         public static Vec3 atCenterOf(net.minecraft.core.BlockPos p){return new Vec3(p.getX()+.5,p.getY()+.5,p.getZ()+.5);}
     }"""
@@ -40,9 +44,11 @@ def main():
         import net.minecraft.world.level.ClipContext; import net.minecraft.world.phys.*;
         public class RaycastUtilsKt {
             public static double ground=-1000;
+            public static boolean otherShip;
             public static HitResult clipIncludeShips(Object level,ClipContext ray,boolean active,long skip) {
                 if(skip!=1)throw new AssertionError("self must be excluded");
                 var a=ray.start();var b=ray.end();
+                if(otherShip)return new HitResult(a.lerp(b,.5));
                 return b.y>=ground? null : new HitResult(a.lerp(b,(ground-a.y)/(b.y-a.y)));
             }
         }""")
@@ -55,6 +61,10 @@ def main():
                 Vec3 v=directionToWorld(s,p.subtract(new AABB().getCenter()),render);
                 return turned?v.add(37,51,109):v;
             }
+            public static Vec3 directionToLocal(Object s,Vec3 p,boolean render){
+                assert render;
+                return turned?new Vec3(.6*p.y-.8*p.z,.8*p.y+.6*p.z,p.x):p;
+            }
             public static Vec3 directionToWorld(Object s,Vec3 p,boolean render){
                 assert render;
                 return turned?new Vec3(p.z,.6*p.x+.8*p.y,-.8*p.x+.6*p.y):p;
@@ -66,7 +76,7 @@ def main():
             public static LaserPodRackEntry selected(){reads++; return rack;}
         }""")
     stub(CLIENT + "CraftClient", """import net.minecraft.world.phys.Vec3;
-        class CraftClient {static Vec3 nose=new Vec3(0,0,1); static Vec3 nose(){return nose;}}""")
+        class CraftClient {static float yaw; static float photoYaw(){return yaw;} static Vec3 nose=new Vec3(0,0,1); static Vec3 nose(){return nose;}}""")
     stub(CLIENT + "MountProbe", PROBE)
     files = [JAVA / CLIENT / (n + ".java") for n in ("FlightPhotoMount", "FlightPhotoGimbal", "FlightPhotoMotion")]
     files += [JAVA / CRAFT / (n + ".java") for n in ("CraftFrame", "CraftMix", "CraftAim")]
@@ -102,7 +112,7 @@ public class MountProbe {
         mc.tickCount++;
     }
     static Vec3 frame(double dt) {
-        Vec3 eye = mount.position(mc,mc,Vec3.ZERO,38,1,dt,true);
+        Vec3 eye = mount.position(mc,mc,Vec3.ZERO,(float)Math.toDegrees(Math.atan2(5.72,20)),1,dt,true);
         mount.compose(gimbal,false);
         return eye;
     }
@@ -129,7 +139,15 @@ public class MountProbe {
                 double camera = eye.dot(side);
                 double lat = Vec3.atCenterOf(FlightPhotoWeapons.rack.rackPos()).subtract(new Vec3(.5,.5,.5)).dot(right);
                 assert lat == 4*sign;
-                assert Math.abs(camera-sign*(fx==0?3.05:3.65))<1e-7 : nose+" camera "+camera+" rack "+lat;
+                double span=fx==0?8:10, length=fx==0?10:8;
+                assert Math.abs(camera-sign*(span+2))<1e-7 : nose+" camera "+camera+" rack "+lat;
+                if(sign!=0){
+                    double old=.30*span+.65;
+                    double distance=Math.hypot(old,Math.hypot(1.42*length+1.3,3+.8+.09*span));
+                    assert Math.abs(camera)>2*old && eye.lengthSqr()>1.5*distance*distance;
+                    assert Vec3.directionFromRotation((float)gimbal.inputPitch(),(float)gimbal.inputYaw())
+                        .dot(eye.subtract(side.scale(sign*.72*span)).normalize()) < -.99999 : "wing framing";
+                }
                 assert mount.label().equals(sign<0?"WING / L":sign>0?"WING / R":"BELLY / C");
                 if (sign!=0) assert eye.dot(fwd) < -(fx==0?10:8);
                 else {
@@ -156,6 +174,9 @@ public class MountProbe {
         for(int fps:new int[]{30,60,144}){
             mount.reset();select(4,-1,0,46);
             Vec3 l=frame(0);
+            RaycastUtilsKt.otherShip=true;
+            assert Math.abs(frame(0).distanceTo(Vec3.ZERO)-(.5*l.distanceTo(Vec3.ZERO)-.3))<1e-7;
+            RaycastUtilsKt.otherShip=false;
             assert mount.label().equals("WING / L") && l.x>0 && l.z < -10 && l.y > 3;
             assert Math.abs(Math.tan(Math.toRadians(-gimbal.inputYaw()))*(-l.z)+l.x-.72*8)<1e-7 : "look toward the left wing";
             double leftYaw=gimbal.inputYaw();
@@ -165,7 +186,7 @@ public class MountProbe {
             Vec3 middle=frame(.31);
             assert Math.abs(middle.x)<1e-8;
             Vec3 r=sweep(fps);
-            assert mount.label().equals("WING / R") && Math.abs(r.x+l.x)<1e-8 && r.z==l.z && r.y==l.y;
+            assert mount.label().equals("WING / R") && Math.abs(r.x+l.x)<1e-8 && Math.abs(r.z-l.z)<1e-6 && Math.abs(r.y-l.y)<1e-6;
             assert gimbal.inputYaw()==-leftYaw;
             assert FlightPhotoWeapons.reads==before+1;
             select(0,1,0,3);
@@ -177,10 +198,36 @@ public class MountProbe {
             assert low.y > -4 && low.y < -3 && Math.abs(low.z-b.z)<1e-8;
             RaycastUtilsKt.ground=-1000;
             mc.tickCount++; FlightPhotoWeapons.rack=null;
-            assert sweep(fps).distanceTo(l)<1e-8 && mount.label().equals("WING / L");
+            assert sweep(fps).distanceTo(l)<1e-6 && mount.label().equals("WING / L");
             assert mount.position(mc,null,Vec3.ZERO,0,1,.01,true)==Vec3.ZERO && mount.forward()==null;
         }
-        System.out.println("PASS production mount: same side, 22% boundary, N/S/E/W, rotated hull, clearance, fallback, 30/60/144 Hz");
+        for(int sign:new int[]{-1,1}){
+            Vec3 reference=null;
+            for(int fps:new int[]{30,60,144}){
+                mount.reset(); select(-sign*4,0,0,46);
+                Vec3 initial=frame(0),p=initial;
+                CraftClient.yaw=-sign*65;
+                for(int i=0;i<fps;i++){
+                    Vec3 last=p;
+                    p=mount.position(mc,mc,Vec3.ZERO,i<fps/2?15:80,1,1.0/fps,true);
+                    assert -sign*p.x>=10-1e-8 && Math.abs(p.lengthSqr()-initial.lengthSqr())<1e-7;
+                    assert p.distanceTo(last)<8 : "boom jumped";
+                    if(i==fps/2-1)assert -sign*p.x>18 : "horizontal orbit";
+                }
+                assert p.y>18 : "downward sight lifts camera";
+                if(reference!=null)assert reference.distanceTo(p)<1e-7 : "frame dependent";
+                reference=p;
+                CraftClient.yaw=-sign*65.1f;
+                Vec3 next=mount.position(mc,mc,Vec3.ZERO,80.1f,1,1.0/fps,true);
+                assert next.distanceTo(p)>0 && next.distanceTo(p)<.15 : "small input jumped";
+                CraftClient.yaw=sign*55;
+                for(int i=0;i<fps;i++){
+                    p=mount.position(mc,mc,Vec3.ZERO,35,1,1.0/fps,true);
+                    assert -sign*p.x>=10-1e-8 : "crossed wingtip on reversed aim";
+                }
+            }
+        }
+        System.out.println("PASS production mount: wingtip margin, constant radius, pitch/yaw orbit, 22% boundary, N/S/E/W, rotated hull, clearance, fallback, 30/60/144 Hz");
     }
 }
 """

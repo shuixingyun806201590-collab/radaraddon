@@ -145,19 +145,19 @@ stub(P+'eo/EoStations', """public class EoStations {
  static boolean confirmedRail(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos rack,WeaponLaunchContext c){return c==verified;}
 }""")
 stub(P+'eo/OpticalVisibilityService', '''import net.minecraft.server.level.ServerLevel;import net.minecraft.world.phys.Vec3; public class OpticalVisibilityService {
- public static OpticalChannel lastBand;public static OpticalTargetRef acquired;public static boolean clear=true; public static int calls;public static Vec3 measured=new Vec3(0,0,100),velocity=new Vec3(2,0,0);
+ public static String reason="fixture"; public static OpticalChannel lastBand;public static OpticalTargetRef acquired;public static boolean clear=true; public static int calls;public static Vec3 measured=new Vec3(0,0,100),velocity=new Vec3(2,0,0);
  public static OpticalObservation acquire(ServerLevel l,Vec3 o,Vec3 d,double range,OpticalChannel c,long skip){return observe(l,o,acquired,c,skip);}
  public static final double MAX_RANGE=5000;
  public static OpticalObservation acquire(ServerLevel l,Vec3 o,Vec3 d,double range,OpticalChannel c,long skip,OpticalSensorSpec spec){return observe(l,o,acquired,c,skip);}
  public static OpticalObservation observe(ServerLevel l,Vec3 o,OpticalTargetRef r,OpticalChannel c,long skip,OpticalSensorSpec spec){return observe(l,o,r,c,skip);}
- public static OpticalObservation observe(ServerLevel l,Vec3 o,OpticalTargetRef r,OpticalChannel c,long skip){lastBand=c;calls++;return new OpticalObservation(r,measured,velocity,l.getGameTime(),c,clear?1:0,new OpticalVisibilityResult(clear?OpticalVisibility.CLEAR:OpticalVisibility.BLOCKED,measured,clear?1:0,"fixture"));}
+ public static OpticalObservation observe(ServerLevel l,Vec3 o,OpticalTargetRef r,OpticalChannel c,long skip){lastBand=c;calls++;return new OpticalObservation(r,measured,velocity,l.getGameTime(),c,clear?1:0,new OpticalVisibilityResult(clear?OpticalVisibility.CLEAR:OpticalVisibility.BLOCKED,measured,clear?1:0,reason));}
 }''')
 
 stub(P+'eo/OpticalTargets', '''public class OpticalTargets {public static net.minecraft.world.phys.Vec3 center;public static net.minecraft.world.phys.Vec3 bodyCenter(net.minecraft.server.level.ServerLevel l,OpticalTargetRef r){return center;}}''')
 stub(P+'IffRegistry', '''public class IffRegistry {public static java.util.Map<Long,Integer> codes=new java.util.HashMap<>();public static int get(net.minecraft.server.level.ServerLevel l,long ship){return codes.getOrDefault(ship,0);}}''')
 
 stub(P+'fleet/FleetRound', '''public enum FleetRound {KH38MT,VIKHR;public static FleetRound of(net.minecraft.world.entity.Entity e){return e.n.getBoolean("kh38")?KH38MT:e.n.getBoolean("vikhr")?VIKHR:null;}}''')
-stub(P+'AamDropSafe', '''public class AamDropSafe {public static net.minecraft.world.phys.Vec3 getLaunchDir(net.minecraft.world.entity.Entity e){return e.vel;}}''')
+stub(P+'AamDropSafe', '''public class AamDropSafe {public static net.minecraft.world.phys.Vec3 getLaunchDir(net.minecraft.world.entity.Entity e){return e.n.getBoolean("reverseRail")?e.vel.scale(-1):e.vel;}}''')
 
 stub(P+'fleet/SpikeTvguidedEntity', '''public class SpikeTvguidedEntity extends net.minecraft.world.entity.Entity {public SpikeTvguidedEntity(net.minecraft.server.level.ServerLevel l){super(l);}}''')
 stub(P+'fleet/FleetRadarGuidance', '''public class FleetRadarGuidance {public static net.minecraft.world.phys.Vec3 direction(net.minecraft.world.entity.Entity e,net.minecraft.world.phys.Vec3 p,net.minecraft.world.phys.Vec3 v){return p.subtract(e.position()).normalize();}}''')
@@ -442,9 +442,24 @@ public class EoWeaponChecks {
   l.time+=120;
   check(OpticalSeekerAdapter.observedAim(shot)==null&&!shot.n.getBoolean("lmur_lock_released"),"IR retry window");
   l.time++;
-  check(OpticalSeekerAdapter.observedAim(shot)==null&&shot.n.getBoolean("lmur_lock_released"),"sustained loss releases");
+  check(OpticalSeekerAdapter.observedAim(shot)==null&&!shot.n.getBoolean("lmur_lock_released"),"obstruction past tick 120 only coasts");
   OpticalVisibilityService.clear=true;
-  check(OpticalSeekerAdapter.observedAim(reloadLmur(l,shot))==null,"released IR stays released");
+  l.time++;
+  check(point.equals(OpticalSeekerAdapter.observedAim(shot))&&!shot.n.getBoolean("lmur_lock_released"),"late clear ray reacquires");
+  OpticalVisibilityService.clear=false;
+  OpticalVisibilityService.reason="anchor_destroyed";
+  l.time+=2;
+  check(OpticalSeekerAdapter.observedAim(shot)==null&&shot.n.getBoolean("lmur_lock_released"),"destroyed anchor releases");
+  OpticalVisibilityService.clear=true;
+  OpticalVisibilityService.reason="fixture";
+  check(OpticalSeekerAdapter.observedAim(reloadLmur(l,shot))==null,"destroyed anchor stays released");
+
+  var spike=new com.yourname.radaraddon.fleet.SpikeTvguidedEntity(l);
+  spike.n.putBoolean("reverseRail",true);
+  spike.tickCount=11;
+  check(!OpticalSeekerAdapter.withinCone(spike,point,WeaponSeekerMode.TV),"tick 11 uses stamped rail");
+  spike.tickCount=12;
+  check(OpticalSeekerAdapter.withinCone(spike,point,WeaponSeekerMode.TV),"tick 12 follows velocity");
   int steers=FlightPublisher.steers,holds=FlightPublisher.holds;
   var tracked=lmur(l,rack,context(l,WeaponSeekerMode.TV,op,null).withPodCue());
   check(tracked!=null&&point.equals(OpticalSeekerAdapter.observedAim(tracked)),"T view TV anchor");
@@ -462,7 +477,7 @@ public class EoWeaponChecks {
   tv.vel=new Vec3(0,0,1);
   for(var mode:new WeaponSeekerMode[]{WeaponSeekerMode.TV,WeaponSeekerMode.LASER,WeaponSeekerMode.INFRARED}) {
    int limit=mode==WeaponSeekerMode.INFRARED?60:135;
-   for(int degrees:new int[]{59,60,61,120,134,135,136,150}) {
+   for(int degrees:new int[]{50,59,60,61,70,120,134,135,136,150}) {
     double rad=Math.toRadians(degrees);
     var target=tv.position().add(new Vec3(Math.sin(rad),0,Math.cos(rad)));
     check(OpticalSeekerAdapter.withinCone(tv,target,mode)==(degrees<=limit),mode+" cone "+degrees);

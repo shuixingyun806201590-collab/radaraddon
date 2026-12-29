@@ -34,11 +34,6 @@ public final class OpticalSeekerAdapter {
             if (OpticalWeaponService.frozenLmurCue(s))
                 return OpticalWeaponService.liveLmurCue(e, s) ? s.point : null;
             if (s.lost && s.anchor == null) return null;
-            // One memory window for extrapolation, one more for reacquisition of the same anchor.
-            if (s.anchor != null && now - s.observedTick > 2L * OpticalTuning.CUE_MEMORY_TICKS) {
-                OpticalWeaponService.releaseLmurLock(e, s);
-                return null;
-            }
         }
         boolean gps = c.mode() == WeaponSeekerMode.GPS;
         var n = e.getPersistentData();
@@ -143,7 +138,7 @@ public final class OpticalSeekerAdapter {
         long age = now - s.observedTick;
         int memory = lmur ? OpticalTuning.CUE_MEMORY_TICKS : OpticalTuning.memoryTicks(c.podCue(), s.captured);
         long ahead = OpticalTuning.extrapolationTicks(age, memory);
-        // Final loss is honest: no point is returned and the caller coasts (FlightPublisher.hold) to burnout/fuze.
+        // Expiry stops extrapolation, but the anchor remains eligible for a fresh observation.
         if (s.point == null || ahead < 0) {
             s.lost = true;
             if (lmur) {
@@ -196,6 +191,7 @@ public final class OpticalSeekerAdapter {
         Vec3 axis = e.getDeltaMovement();
         // Arrow yaw/pitch differ from camera angles. Use the stamped rail axis on release.
         if (e.tickCount < 12 && (FleetRound.of(e) == FleetRound.VIKHR
+                || e instanceof com.yourname.radaraddon.fleet.SpikeTvguidedEntity
                 || e instanceof com.yourname.radaraddon.bread.entity.Lmur305TvguidedtansheEntity)) {
             Vec3 launch = com.yourname.radaraddon.AamDropSafe.getLaunchDir(e);
             if (launch != null) axis = launch;

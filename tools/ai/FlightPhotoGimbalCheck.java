@@ -29,9 +29,6 @@ public final class FlightPhotoGimbalCheck {
         assert !lens.input(true, true, start + 2_000_000_000L);
         assert !lens.input(false, false, start + 2_100_000_000L) && lens.selected;
         assert !lens.input(true, false, start + 2_200_000_000L) && !lens.selected;
-        near(FlightPhotoGimbal.clearance(-45), .25, 1e-12);
-        assert FlightPhotoGimbal.clearance(25) > 1;
-        near(FlightPhotoGimbal.clearance(45), 1.2, 1e-12);
         double lastArm = 0;
         for (int ms = 0; ms <= 620; ms++) {
             double arm = FlightPhotoMotion.armBlend(ms * .001);
@@ -42,6 +39,20 @@ public final class FlightPhotoGimbalCheck {
         near(lastArm, 1, 1e-12);
         for (int fps : new int[]{30, 60, 144}) {
             double dt = 1.0 / fps;
+            double previous = Double.POSITIVE_INFINITY;
+            for (double zoom : new double[]{3.90, 3.95, 4.00}) {
+                var probe = new FlightPhotoGimbal();
+                var eye = new CraftAim();
+                probe.begin(eye);
+                probe.mouse(.01, 0, zoom, 0, start);
+                near(probe.inputYaw() * zoom, .01, 1e-10);
+                probe.mouse(30, 0, zoom, 0, start + 1);
+                probe.update(eye, dt, false, 0, 0);
+                double rate = eye.yaw() / dt;
+                assert rate > 0 && rate <= 180 / zoom + 1e-8;
+                assert !Double.isFinite(previous) || (rate < previous && rate > .98 * previous);
+                previous = rate;
+            }
             var view = new CraftAim();
             var gimbal = new FlightPhotoGimbal();
             gimbal.begin(view);
@@ -52,7 +63,7 @@ public final class FlightPhotoGimbalCheck {
             near(gimbal.inputYaw(), .00025, 1e-12);
             assert gimbal.slewing(start + 1) && !gimbal.slewing(start + 150_000_000L);
             for (int i = 0; i < fps; i++) gimbal.update(view, dt, false, 0, 0);
-            near(view.yaw(), .00025, 1e-10);
+            near(view.yaw(), .00025 * (1 - Math.exp(-1 / .09)), 1e-10);
             gimbal.reframe(-27, 5, start + 1_000_000_000L);
             gimbal.update(view, dt, false, 0, 0);
             near(gimbal.inputYaw(), -27, 1e-12);
@@ -85,6 +96,6 @@ public final class FlightPhotoGimbalCheck {
             gimbal.reset(view);
             assert !gimbal.slewing(start + 202_000_001L);
         }
-        System.out.println("PASS 30/60/144 Hz camera, boom easing, immediate cursor, clearance, roll, micro-slew, wrap, release, loss and menu hold");
+        System.out.println("PASS 30/60/144 Hz camera, boom easing, immediate cursor, continuous zoom slew, roll, micro-slew, wrap, release, loss and menu hold");
     }
 }
