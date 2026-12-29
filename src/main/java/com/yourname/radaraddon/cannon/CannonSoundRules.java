@@ -24,7 +24,7 @@ public final class CannonSoundRules {
         return "cannon_mix." + bank(profile) + "." + ZONES[zone] + part;
     }
 
-    public static int range(AircraftCannonProfile gun) { return gun.caliberMm >= 57 ? 640 : 400; }
+    public static int range(AircraftCannonProfile gun) { return gun.caliberMm >= 57 ? 640 : 540; }
 
     public static boolean cabin(long gunShip, long riderShip, boolean inside) {
         return inside && gunShip != 0 && gunShip == riderShip;
@@ -48,7 +48,7 @@ public final class CannonSoundRules {
     public static float weight(int layer, boolean cabin, double d) {
         if (!Double.isFinite(d) || d < 0) return 0;
         if (cabin) return layer == CAB ? 1 : 0;
-        double a = clamp((d - 36)/24), b = clamp((d - 126)/64);
+        double a = clamp((d - 30)/20), b = clamp((d - 130)/60);
         return (float)Math.sqrt(switch (layer) {
             case NEAR -> 1 - a;
             case MID -> a - b;
@@ -56,6 +56,9 @@ public final class CannonSoundRules {
             default -> 0;
         });
     }
+
+    /** Equal power split of the far bed into direct and diffuse recordings near 450 blocks. */
+    public static double distant(double distance) { return clamp((distance-400)/100); }
 
     public static float groupGain(int voices) {
         return 1f / (float)Math.sqrt(Math.max(1, voices));

@@ -29,6 +29,8 @@ final class FlightSoundPlayback {
             return;
         }
         BombWhistleOutput.publish(id, incoming, gain, pan(mc, position));
+        if (first && incoming && gain>0)
+            com.yourname.radaraddon.audio.BattleAcoustics.incoming(position,volume);
         if (first && gain > 0 && mc.options.showSubtitles().get()) {
             caption(mc, incoming ? ModSounds.JDAM_INCOMING.get() : ModSounds.JDAM_FALL.get(),
                     SoundSource.WEATHER, position);

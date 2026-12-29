@@ -59,12 +59,16 @@ public final class RadarAudioClient {
 
     /** True means consumed, including muted, invalid and budget-rejected radaraddon sounds. */
     public static boolean play(SoundInstance s, int delayTicks, boolean flyby) {
+        return playFrames(s, delayTicks*(RATE/20L), flyby);
+    }
+
+    public static boolean playFrames(SoundInstance s, long frames, boolean flyby) {
         if (!owns(s)) return false;
         Minecraft mc = Minecraft.getInstance();
         if (!mc.isSameThread()) {
             long generation = IndependentAudioOutput.get().generation();
             mc.execute(() -> {
-                if (IndependentAudioOutput.get().generation() == generation) play(s, delayTicks, flyby);
+                if (IndependentAudioOutput.get().generation() == generation) playFrames(s, frames, flyby);
             });
             return true;
         }
@@ -78,10 +82,12 @@ public final class RadarAudioClient {
         if (initial == null || !initial.valid()) { retire(s,null); return true; }
         if (initial.gain() == 0 && !s.isLooping() && !s.canStartSilent()) return true;
         double scale = s.getAttenuation() == SoundInstance.Attenuation.NONE ? 0 : Math.max(1, rawGain(s));
-        Handle h = new Handle(group, s.isLooping(), flyby && !s.isLooping(), s.getDelay(), initial);
+        Handle h = new Handle(group, s.isLooping(), flyby && group != Group.LOOP && !s.isLooping(), s.getDelay(), initial);
+        BattleAcoustics.route(h,name,group,initial.distance(),s.isRelative(),flyby);
+        space(mc.gameRenderer.getMainCamera(),s,h);
         Handle old = playing.put(s, h);
         if (old != null) old.stop();
-        IndependentAudioOutput.get().play(h, name, false, scale, delayTicks * 50L);
+        IndependentAudioOutput.get().playFrames(h, name, false, scale, frames);
         return true;
     }
 
@@ -111,6 +117,7 @@ public final class RadarAudioClient {
         playing.forEach(RadarAudioClient::retire);
         playing.clear();
         BombWhistleOutput.clear();
+        BattleAcoustics.clear();
     }
 
     public static void clear() {
@@ -142,6 +149,7 @@ public final class RadarAudioClient {
         Minecraft mc = Minecraft.getInstance();
         sync(mc);
         if (mc.isPaused()) return;
+        if (enabled && mc.level != null) BattleAcoustics.update(mc);
         for (var it = playing.keySet().iterator(); it.hasNext();) {
             SoundInstance s = it.next();
             Handle h = playing.get(s);
@@ -151,6 +159,18 @@ public final class RadarAudioClient {
                 it.remove();
             } else if (mc.level == null) pose(mc, mc.gameRenderer.getMainCamera(), s, h);
         }
+    }
+
+    private static void space(Camera camera, SoundInstance s, Handle h) {
+        double rear=0;
+        if (!s.isRelative()) {
+            var eye=camera.getPosition();
+            var front=camera.getLookVector();
+            double dx=s.getX()-eye.x,dy=s.getY()-eye.y,dz=s.getZ()-eye.z;
+            double dot=dx*front.x()+dy*front.y()+dz*front.z();
+            if (dot<0) rear=Math.min(1,-dot/Math.sqrt(Math.max(1,dx*dx+dy*dy+dz*dz)));
+        }
+        h.acoustics(BattleAcoustics.cutoff(h.group,s.isRelative(),s.getLocation().getPath()),rear);
     }
 
     // RackFlightSound updates its camera-local vector at NORMAL on this same stage.
@@ -164,7 +184,10 @@ public final class RadarAudioClient {
             if (!h.active()) continue;
             if (s instanceof FrameSound moving) moving.sampleFrame(e.getPartialTick());
             if (s instanceof TickableSoundInstance t && t.isStopped()) h.stop();
-            else pose(mc, e.getCamera(), s, h);
+            else {
+                pose(mc, e.getCamera(), s, h);
+                space(e.getCamera(),s,h);
+            }
         }
     }
 }
