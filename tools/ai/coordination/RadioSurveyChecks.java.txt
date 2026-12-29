@@ -26,10 +26,11 @@ public class RadioSurveyChecks {
         var diagonal=SurveyStrip.cells(-3072,-3072,3072,3072);
         check(diagonal.size()==385*9);
         check(diagonal.equals(SurveyStrip.cells(3072,3072,-3072,-3072)));
-        check(SurveyStrip.price(0)==12 && SurveyStrip.price(.01)==19 && SurveyStrip.price(100)==19);
-        check(SurveyStrip.price(100.001)==26 && SurveyStrip.price(4000)==292);
-        check(SurveyStrip.price(Math.hypot(300,400))==47);
-        check(SurveyStrip.price(131072)==9189);
+        check(SurveyStrip.price(0)==96 && SurveyStrip.price(.01)==152 && SurveyStrip.price(100)==152);
+        check(SurveyStrip.price(100.001)==208 && SurveyStrip.price(4000)==2336);
+        check(SurveyStrip.price(Math.hypot(300,400))==376);
+        check(SurveyStrip.price(10000)==5696 && SurveyStrip.price(10000.01)==5752);
+        check(SurveyStrip.price(131072)==73512);
         check(SurveyStrip.inRange(0,0,65536,0) && !SurveyStrip.inRange(0,0,65536,1));
         for(int[] v:new int[][]{{0,0,131073,0},{0,29999999,100,29999999},{0,0,Integer.MIN_VALUE,0}}){
             try{SurveyStrip.cells(v[0],v[1],v[2],v[3]);throw new AssertionError();}
@@ -56,31 +57,39 @@ public class RadioSurveyChecks {
         check(Math.abs(RadioReconFilm.fade(2.65)-.5)<1e-9);
     }
     static void costs(){
-        reset();player.cash=25;start();tick();check(player.cash==25 && level.max==0 && player.status.contains("不足"));
-        reset();level.border=110;start();tick();check(level.max==0 && player.cash==100 && player.status.contains("越界"));
-        reset();level.shipyard=true;start();tick();check(level.max==0 && player.cash==100 && player.status.contains("船厂"));
-        reset();start();action("surveyStop");tick();check(level.max==0 && player.cash==100);
+        reset();request=new RegionRequest(UUID.randomUUID(),"survey",0,0,"10000,0");
+        player.cash=5695;start();tick();
+        check(player.cash==5695 && player.status.contains("5696") && level.max==0);
+        player.cash=5696;start();level.ready=true;
+        for(int i=0;i<120 && player.tiles==0;i++){if(i%10==0)action("read");tick();}
+        check(player.cash==0 && player.tiles==6);
+        tick();check(player.cash==0 && player.tiles==12);
+        action("surveyStop");check(player.cash==0 && level.held.isEmpty());
+        reset();player.cash=207;start();tick();check(player.cash==207 && level.max==0 && player.status.contains("不足"));
+        reset();level.border=110;start();tick();check(level.max==0 && player.cash==800 && player.status.contains("越界"));
+        reset();level.shipyard=true;start();tick();check(level.max==0 && player.cash==800 && player.status.contains("船厂"));
+        reset();start();action("surveyStop");tick();check(level.max==0 && player.cash==800);
         reset();start();tick();player.cash=0;level.ready=true;tick();check(level.held.isEmpty() && player.tiles==0);
-        reset();start();tick();level.fail=true;level.ready=true;tick();check(level.held.isEmpty() && player.cash==100);
-        reset();start();level.ready=true;tick();check(player.cash==74 && player.tiles==6 && level.max==9);
-        action("surveyStop");check(player.cash==74 && level.held.isEmpty());
+        reset();start();tick();level.fail=true;level.ready=true;tick();check(level.held.isEmpty() && player.cash==800);
+        reset();start();level.ready=true;tick();check(player.cash==592 && player.tiles==6 && level.max==9);
+        action("surveyStop");check(player.cash==592 && level.held.isEmpty());
         reset();start();for(int i=0;i<46;i++)tick();
-        check(level.held.isEmpty() && player.cash==100 && player.status.contains("中断"));
+        check(level.held.isEmpty() && player.cash==800 && player.status.contains("中断"));
     }
     static void tickets(){
         reset();start();level.ready=true;level.slow=true;tick();
         check(level.held.size()==9 && player.tiles==6 && player.packets==1);
         for(int i=2;i<=60;i++){if(i%10==0)action("read");tick();}
-        check(level.held.size()==1 && player.tiles==98 && player.cash==74);
+        check(level.held.size()==1 && player.tiles==98 && player.cash==592);
         tick();check(level.held.isEmpty() && player.status.equals("航测结束") && player.skip==1);
         reset();start();level.pressure=49;level.ready=true;
         for(int i=0;i<4;i++)tick();
         check(level.max==0);tick();check(player.tiles==6);
         reset();start();player=new ServerPlayer(level);start();player=new ServerPlayer(level);start();
         player=new ServerPlayer(level);start();tick();
-        check(player.status.contains("繁忙") && level.max==27 && player.cash==100);
+        check(player.status.contains("繁忙") && level.max==27 && player.cash==800);
         for(int i=0;i<46;i++)tick();check(level.held.isEmpty());
-        reset();request=new RegionRequest(UUID.randomUUID(),"survey",0,0,"2000,0");player.cash=152;start();
+        reset();request=new RegionRequest(UUID.randomUUID(),"survey",0,0,"2000,0");player.cash=1216;start();
         level.ready=true;
         for(int i=0;i<230;i++){if(i%10==0)action("read");tick();}
         check(player.cash==0 && player.tiles==126*9 && level.held.isEmpty());
@@ -162,7 +171,7 @@ class ServerLevel {
     LevelChunk getChunkNow(int x,int z){return !ready || slow && x==0 && z==-4?null:new LevelChunk();}
 }
 class ServerPlayer {
-    ServerLevel level;UUID id=UUID.randomUUID();int cash=100,tiles,packets,skip;String status="";
+    ServerLevel level;UUID id=UUID.randomUUID();int cash=800,tiles,packets,skip;String status="";
     ServerPlayer(ServerLevel l){level=l;l.players.put(id,this);}
     ServerLevel serverLevel(){return level;}UUID getUUID(){return id;}ServerPlayer getInventory(){return this;}
     boolean isAlive(){return true;}boolean isSpectator(){return false;}
