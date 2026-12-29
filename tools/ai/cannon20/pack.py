@@ -19,7 +19,8 @@ with ZipFile(candidate) as jar:
             "aircraft_cannon_57mm", "aircraft_cannon_75mm")
     for path in ("seal/f.dat", "seal/r.dat", "seal/p.dat",
                  *(f"blockstates/{gun}.json" for gun in guns),
-                 *(f"models/item/{item}.json" for item in (*guns, "ammo_hei", "ammo_api", "ammo_apds", "ammo_aphe")),
+                 *(f"models/item/{item}.json" for item in (*guns, "ammo_hei", "ammo_api", "ammo_apds", "ammo_aphe", "ammo_vt")),
+                 "textures/block/ammo_vt.png",
                  *(f"models/block/{gun}.obj" for gun in guns),
                  *(f"models/block/{gun}_{part}.obj" for gun in (guns[2], guns[3]) for part in ("whole", "drum")),
                  *(f"models/block/aircraft_cannon_{mm}mm_{part}.obj" for mm in (40, 57, 75) for part in ("whole", "barrel")),

@@ -46,6 +46,9 @@ for token in ('C20_DONE PASS', 'CSEAT_BOARD PASS', 'CSEAT_RADAR PASS', 'CSEAT_VI
               'CSEAT_VIEW PASS long ', 'CSEAT_DONE PASS'):
     if token not in trace:
         raise SystemExit("Missing " + token)
+for token, count in [('C20_VT_REJECT PASS', 5), ('C20_VT_LOAD PASS', 3), ('C20_VT_BURST PASS', 3), ('C20_VT_CONTACT PASS', 1)]:
+    if trace.count(token) != count:
+        raise SystemExit(f"Expected {count} occurrences of {token}, got {trace.count(token)}")
 if [f.name[:2] for f in files] != [f'{n:02}' for n in range(1, 15)] or len({f.read_bytes() for f in files}) != 14:
     raise SystemExit("Expected twelve C20 images plus two distinct T views")
 PY

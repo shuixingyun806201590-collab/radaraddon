@@ -38,6 +38,7 @@ public final class AircraftCannonRegistry {
     public static final RegistryObject<Item> API = ITEMS.register("ammo_api", () -> new CannonSupplyItem(CannonAmmo.API));
     public static final RegistryObject<Item> APHE = ITEMS.register("ammo_aphe", () -> new CannonSupplyItem(CannonAmmo.APHE));
     public static final RegistryObject<Item> APDS = ITEMS.register("ammo_apds", () -> new CannonSupplyItem(CannonAmmo.APDS));
+    public static final RegistryObject<Item> VT = ITEMS.register("ammo_vt", () -> new CannonSupplyItem(CannonAmmo.VT));
     public static final RegistryObject<BlockEntityType<AircraftCannonBlockEntity>> GUN_BE = BES.register(GUN_ID,
             () -> BlockEntityType.Builder.of(AircraftCannonBlockEntity::new, GUN.get(), GUN30.get(), GUN_ROTARY.get(), GUN_HEAVY.get(), GUN_TWIN.get(), GUN40.get(), GUN57.get(), GUN75.get()).build(null));
     public static final RegistryObject<EntityType<AircraftCannonShell>> SHELL = shell(ROUND_ID);

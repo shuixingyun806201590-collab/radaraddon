@@ -147,6 +147,11 @@ public final class AircraftCannonBlock extends BaseEntityBlock implements IWrenc
                                           InteractionHand hand, BlockHitResult hit) {
         ItemStack stack = player.getItemInHand(hand);
         if (!stack.isEmpty() && !(stack.getItem() instanceof CannonSupplyItem)) return InteractionResult.PASS;
+        if (stack.getItem() instanceof CannonSupplyItem supply && !profile.accepts(supply.type)) {
+            if (!level.isClientSide)
+                player.displayClientMessage(Component.translatable("tooltip.radaraddon.cannon_vt_unsupported"), true);
+            return InteractionResult.FAIL;
+        }
         if (!level.isClientSide && VsPhysics.isLiveLevel(level)
                 && ExistingBlockEntities.get(level, pos) instanceof AircraftCannonBlockEntity gun) {
             if (stack.isEmpty() && hand == InteractionHand.MAIN_HAND && !player.isShiftKeyDown()

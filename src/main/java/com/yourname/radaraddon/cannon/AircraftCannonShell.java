@@ -34,6 +34,9 @@ public final class AircraftCannonShell extends Entity implements IEntityAddition
     private Vec3 fusePoint;
     private Entity victim;
     private boolean penetration;
+    private CannonVtTargets vt;
+    private boolean detonatedByProximity;
+    public boolean detonatedByProximity() { return detonatedByProximity; }
     public boolean fuseArmed() { return fusePoint != null; }
     // The standard entity velocity packet saturates each component at 3.9 blocks/tick.
     private Vec3 flight = Vec3.ZERO;
@@ -54,11 +57,13 @@ public final class AircraftCannonShell extends Entity implements IEntityAddition
         profile = weapon;
         ammo = type;
         tracer = showTrail;
+        if (type == CannonAmmo.VT && level() instanceof ServerLevel server)
+            vt = new CannonVtTargets(server, ship, muzzle, weapon.proximityRadius());
     }
 
     public boolean tracer() { return tracer; }
     public boolean large() { return profile.large(); }
-    public boolean isAP() { return ammo != CannonAmmo.HEI; }
+    public boolean isAP() { return ammo != CannonAmmo.HEI && ammo != CannonAmmo.VT; }
     public CannonAmmo ammoType() { return ammo; }
     @Override protected void defineSynchedData() {}
     @Override protected void addAdditionalSaveData(CompoundTag tag) {}
@@ -99,6 +104,16 @@ public final class AircraftCannonShell extends Entity implements IEntityAddition
                 AABB box = contact.getEntity().getBoundingBox().inflate((double).06f);
                 stop = box.contains(start) ? start : box.clip(start, stop).orElse(stop);
             }
+            Vec3 burst = vt == null ? null : vt.first(server, this, start, stop);
+            if (burst != null) {
+                detonatedByProximity = true;
+                setPos(burst);
+                flyBy(server, start, burst);
+                sound(server, burst, HitSfxKind.SURFACE, HitSfxMaterial.STEEL);
+                splash(server, burst, null, false);
+                discard();
+                return;
+            }
             if (!profile.rapid() || tracer) flyBy(server, start, stop);
             if (profile.large() && !profile.rapid() && tracer && (tickCount & 3) == 0)
                 server.sendParticles(ROCKETMISSILETRAIL_3.get(), stop.x, stop.y, stop.z, 1, 0, 0, 0, .005);
@@ -127,6 +142,7 @@ public final class AircraftCannonShell extends Entity implements IEntityAddition
 
     private boolean target(Entity e) {
         if (!e.isPickable() || !e.isAlive() || e.isSpectator()) return false;
+        if (vt != null) return !vt.protectedTarget(e);
         return sourceShip == 0 || !e.isPassenger() || VsPhysics.shipId(VsPhysics.seatedShip(e)) != sourceShip;
     }
 
@@ -224,20 +240,27 @@ public final class AircraftCannonShell extends Entity implements IEntityAddition
     }
 
     private void splash(ServerLevel level, Vec3 at, Entity direct, boolean debris) {
-        double radius = profile.radius(ammo);
-        if (radius > 0) for (LivingEntity victim : level.getEntitiesOfClass(LivingEntity.class, new AABB(at, at).inflate(radius))) {
+        // Contact uses the existing HE envelope. Airbursts cover the full detection radius.
+        CannonAmmo payload = ammo == CannonAmmo.VT && !detonatedByProximity ? CannonAmmo.HEI : ammo;
+        double radius = profile.radius(payload);
+        if (radius > 0) for (LivingEntity victim : level.getEntitiesOfClass(LivingEntity.class, new AABB(at, at).inflate(detonatedByProximity ? radius + 1e-6 : radius))) {
             if (victim == direct || !target(victim)) continue;
             var bounds = victim.getBoundingBox();
-            float amount = profile.splash(ammo, Math.sqrt(bounds.distanceToSqr(at)));
+            double distance = Math.sqrt(bounds.distanceToSqr(at));
+            // World-coordinate rounding at a tangential hit must not drop the triggering target.
+            if (detonatedByProximity && distance <= radius + 1e-6) distance = Math.min(distance, radius);
+            float amount = profile.splash(payload, distance);
             if (amount <= 0) continue;
             Vec3 from = at.subtract(flight.normalize().scale(.015));
             if (WorldShipRayClip.clip(level, from, bounds.getCenter(), sourceShip).miss()) hurtTarget(victim, amount);
         }
         if (profile.rapid() && !tracer && !debris) return;
+        if (detonatedByProximity)
+            level.sendParticles(NEWSMOKE_2.get(), at.x, at.y, at.z, 10, .32, .32, .32, .08);
         boolean ap = isAP() && ammo != CannonAmmo.APHE;
         level.sendParticles(ap ? SPARK.get() : EXPLOSIONBLAST.get(), at.x, at.y, at.z, ap ? 6 : 1, .08, .08, .08, .08);
         level.sendParticles(ap ? SHELLRACKEXPLODEPRACTICLEBLACKSMALL.get() : SHELLRACKEXPLODEPRACTICLEORANGESMALL.get(),
-                at.x, at.y, at.z, 2, .10, .10, .10, .04);
+                at.x, at.y, at.z, detonatedByProximity ? 7 : 2, .10, .10, .10, .04);
         if (debris) level.sendParticles(SHELLRACKEXPLODEPRACTICLEGRAY.get(), at.x, at.y, at.z, 3, .12, .12, .12, .06);
     }
 
