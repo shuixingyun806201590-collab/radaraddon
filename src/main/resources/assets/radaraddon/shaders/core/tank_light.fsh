@@ -9,5 +9,6 @@ void main() {
     if (z >= 1.0) discard;
     vec4 p = Unproject * vec4(vec3(uv, z) * 2.0 - 1.0, 1.0);
     float f = max(0.0, 1.0 - length(p.xyz / p.w - Pulse.xyz) / 15.0);
-    fragColor = vec4(1.0, 0.64, 0.28, f * f * Pulse.w);
+    if (f <= 0.0) discard;
+    fragColor = vec4(vec3(0.48, 0.29, 0.115) * (f * f * Pulse.w), 0.0);
 }

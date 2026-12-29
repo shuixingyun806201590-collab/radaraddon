@@ -165,7 +165,7 @@ public final class TankVisuals {
                     attempted=true;
                 }
                 if(!DRAW.lit) break;
-                RenderSystem.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA,GlStateManager.DestFactor.ONE);
+                RenderSystem.blendFunc(GlStateManager.SourceFactor.ONE,GlStateManager.DestFactor.ONE);
                 TankFlashLight.illuminate(fx.position().subtract(DRAW.eye),(float)(1-age/3));
             }
             RenderSystem.setShader(GameRenderer::getPositionColorShader);
@@ -190,7 +190,7 @@ public final class TankVisuals {
             if(!glow || age>2) return;
             Vec3 end=at.add(axis.scale(Math.min(1,.4+age*.6)));
             Vec3 begin=end.subtract(axis.normalize().scale(Math.min(at.distanceTo(end),spec.tracerLength())));
-            beam(begin,end,spec.tracerWidth(),0xff9c44,1-age*.48);
+            beam(begin,end,spec.tracerWidth(),0xff9c44,.52*(1-age*.48));
             beam(begin,end,spec.tracerWidth()*.38,0xfff3dc,1-age*.48);
             return;
         }
@@ -218,6 +218,16 @@ public final class TankVisuals {
             return;
         }
         if(!glow) {
+            if(age>=16 && age<70) {
+                // Retain a short streamer even when vanilla particle budgets cull individual puffs.
+                for(int i=0;i<10;i++) {
+                    double t=(age+i*1.6)%16;
+                    if(t>age-16) continue;
+                    double wind=t*(.022+.012*Math.sin(e.position().z+age*.23));
+                    Vec3 puf=at.add(axis.scale(.1+t*.053)).add(wind,t*(.07+.004*t),.018*t);
+                    disc(puf,.21+.046*t,0x363638,.42*(1-t/17)*Math.min(1,(70-age)/12));
+                }
+            }
             if(p.soil!=null && age<18) {
                 Vec3 ground=p.soil.subtract(eye);
                 double radius=spec.dustWaveRadius()*(1-Math.exp(-(.75+age)*.24));
@@ -232,9 +242,10 @@ public final class TankVisuals {
                 for(int i=0;i<3;i++) {
                     double a=i*Math.PI*2/3;
                     Vec3 radial=u.scale(Math.cos(a)).add(v.scale(Math.sin(a)));
-                    Vec3 center=at.add(axis.scale(4+age*1.65)).add(radial.scale(.38+age*.86)).add(0,-age*age*.055,0);
+                    Vec3 center=at.add(axis.scale(5+age*1.17)).add(radial.scale(.91+age*.50)).add(0,-age*age*.033,0);
                     Vec3 tilt=axis.scale(Math.cos(age)).add(radial.scale(Math.sin(age)));
-                    beam(center.subtract(tilt.scale(.52)),center.add(tilt.scale(.52)),.32,0x8a8570,1-age*.08);
+                    beam(center.subtract(tilt.scale(.52)),center.add(tilt.scale(.52)),.36,0x393d39,1-age*.07);
+                    beam(center,center.add(tilt.scale(.46)),.12,0xc4c499,1-age*.07);
                 }
             }
             return;
@@ -250,8 +261,12 @@ public final class TankVisuals {
         }
         disc(core,r,0xfffff2,fade);
         disc(core,r*.76,0xfffff2,fade);
-        beam(at,at.add(axis.scale(spec.spearLength())),r*.57,0xffaa26,fade);
-        beam(at,at.add(axis.scale(spec.spearLength())),r*.21,0xfffff2,fade);
+        for(int i=0;i<24;i++) {
+            double f=i/24.;
+            Vec3 axial=at.add(axis.scale(spec.spearLength()*f));
+            disc(axial,r*(.60-.45*f),0xff7614,fade*(.70-.33*f));
+            disc(axial,r*(.28-.20*f),0xfff5bb,fade*(1-f*.61));
+        }
         if(!lit && p.soil!=null) {
             Vec3 center=p.soil.subtract(eye);
             for(int i=0;i<32;i++) {
