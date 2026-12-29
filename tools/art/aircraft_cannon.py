@@ -278,7 +278,7 @@ def cannon():
     # Rotary version. The world renderer spins only the drum, while hands and
     # inventory use the same two meshes combined, without a custom item renderer.
     drum, housing = Mesh(), Mesh()
-    receiver(housing)
+    rotary_20_housing(housing)
     for i in range(6):
         x, y = 8+1.36*cos(i*pi/3), 8+1.36*sin(i*pi/3)
         drum.turn([(-10,.32,None),(-10,.54,4),(-9.1,.54,3),
@@ -347,23 +347,6 @@ def tray(m,x,y,z,w,length):
     m.box((x+w-.31,y-.12,lock+.04),(x+w-.07,y+r*2.35,lock+.68),3)
 
 
-def bay(m,start,end,w,h):
-    # Rectangular magazine with recessed sides, two shallow end frames and a latch.
-    left,bottom,right,top=8-w/2,8-h/2,8+w/2,8+h/2
-    m.box((left+.33,bottom+.33,start+.22),(right-.33,top-.33,end-.25),
-          2,east="stamp",west="stamp",up="stamp",south="end")
-    for z in (start,end-.81):
-        m.box((left,bottom,z),(right,top,z+.81),2,up=3,west=3,south="end")
-    for x in (left+.08,right-.92):
-        for y in (bottom+.08,top-.92):
-            m.box((x,y,start+.68),(x+.84,y+.84,end-.68),2,up=3)
-    for z in (start+1.27,end-2.61):
-        m.box((left+.12,bottom+.24,z),(right-.12,top-.20,z+.92),2,up=3,west=1)
-    m.box((right-.48,8-h*.23,end-w*.67),(right-.07,8+h*.23,end-w*.23),1,east="belt")
-    for x in (left+.99,right-2.77):
-        m.box((x,top-.52,end-3.0),(x+1.78,top-.02,end-1.43),1,up="latch")
-
-
 def single_30():
     m=Mesh()
     brake(m, radius=1.72, bore=.94, start=-12, end=-5, port_count=4, neck=1.30)
@@ -405,6 +388,112 @@ def single_30():
     return m
 
 
+def rotary_bay(m, start, end, radius, cx=8):
+    # Chamfered shell, flanged frames, front drive socket and recessed rear cover.
+    large = radius > 4
+    a, b = start, end
+    r = radius
+    def frame(z, scale):
+        return [(x+cx-8, y, z) for x,y,_ in shoulder(scale*r, scale*r, scale*r*.39, z)]
+    steps = [(a,.71,None),(a+.11*r,.87,3),(a+.24*r,1,2),(a+.33*r,1,3),
+             (a+.39*r,.90,1),(b-.39*r,.90,[2,3,2,3,2,1,2,1]),
+             (b-.34*r,1,3),(b-.24*r,1,2),(b-.16*r,.88,3),
+             (b-.13*r,.73,1),(b-.10*r,.69,3),(b,.69,2),(b,.54,3),
+             (b-.052*r,.50,1)]
+    p = frame(a,steps[0][1])
+    m.disc(p,1,False)
+    for z,s,c in steps[1:]:
+        q=frame(z,s)
+        m.span(p,q,c)
+        p=q
+    m.disc(p,2,True)
+    # Long rails sit on the flats. The corner flange continues under the clips.
+    for sign in (-1,1):
+        y=8+sign*.47*r
+        x=cx+sign*.47*r
+        for side in (-1,1):
+            xs=cx+side*.92*r
+            ys=8+side*.92*r
+            m.box((xs-.041*r,y-.049*r,a+.36*r),(xs+.041*r,y+.049*r,b-.365*r),2,up=4)
+            m.box((x-.047*r,ys-.041*r,a+.37*r),(x+.047*r,ys+.041*r,b-.365*r),2,up=3)
+    # Two-service-panel top with a hinge and a dark keyhole at the end.
+    m.box((cx-.38*r,8+.87*r,a+.59*r),(cx+.38*r,8+.942*r,b-.62*r),2,
+          up="stamp" if large else "lid")
+    for z in (a+.60*r,b-.81*r):
+        m.box((cx-.27*r,8+.935*r,z),(cx+.27*r,8+.977*r,z+.18*r),3)
+    for sign in (-1,1):
+        y=8+sign*.235*r
+        m.box((cx-.305*r,y-.057*r,b-.071*r),(cx+.305*r,y+.057*r,b-.017*r),1,up=4)
+        x=cx+sign*.915*r
+        m.box((x-.029*r,8-.382*r,a+.62*r),(x+.029*r,8+.382*r,b-.58*r),1,
+              east="stamp" if large else "slot",west="stamp" if large else "slot")
+    for z in (a+(b-a)*.41,a+(b-a)*.66):
+        for sign in (-1,1):
+            x=cx+sign*.942*r
+            m.box((x-.039*r,8-.485*r,z),(x+.039*r,8+.485*r,z+.10*r),3,up=4)
+    if large:
+        m.box((cx+.931*r,8-.31*r,b-1.015*r),(cx+.982*r,8+.31*r,b-.57*r),1,east="belt")
+        for x in (cx-.324*r,cx+.324*r):
+            for y in (8-.325*r,8+.325*r):
+                m.box((x-.054*r,y-.05*r,b-.11*r),(x+.054*r,y+.05*r,b-.014*r),2,south="latch")
+
+
+def rotary_link(m, path, w, h, loaded=True):
+    # Continuous bent feed guide with two proud steel lips, a recessed belt and
+    # individually visible tips. All sections share edges across each elbow.
+    def guide(lo,hi,low,high,materials):
+        def loop(pos):
+            x,y,z=pos
+            return [(x+u*w,y+v*h,z) for u,v in ((lo,low),(hi,low),(hi,high),(lo,high))]
+        prev=loop(path[0])
+        m.face(prev[::-1],2)
+        for point in path[1:]:
+            curr=loop(point)
+            m.span(prev,curr,materials)
+            prev=curr
+        m.face(prev,2)
+    guide(-.50,.32,-.45,.45,[1,0,2,2])
+    guide(-.56,.50,.30,.50,[1,3,3,2])
+    guide(-.56,.50,-.50,-.30,[1,2,3,2])
+    if loaded:
+        for i,(p,q) in enumerate(zip(path,path[1:])):
+            n=round((q[2]-p[2])/(h*.34))
+            if n<2:
+                continue
+            for j in range(n):
+                # Apertures are oriented along the local chute, not the block.
+                def strip(v,r):
+                    return [(p[0]+(q[0]-p[0])*(j+.5+f*r)/n+dx*w,
+                             p[1]+(q[1]-p[1])*(j+.5)/n+v*h,
+                             p[2]+(q[2]-p[2])*(j+.5+f*r)/n)
+                            for f,dx in ((-1,.31),(0,.435),(1,.31))]
+                for a,b,colours in ((strip(-.38,.39),strip(.12,.39),(6,7)),
+                                    (strip(.12,.39),strip(.20,.25),(7,6)),
+                                    (strip(.20,.25),strip(.36,.075),(8,8) if j%2 else (4,3))):
+                    for k,c in enumerate(colours):
+                        m.face([a[k],b[k],b[k+1]],c)
+                        m.face([a[k],b[k+1],a[k+1]],c)
+
+
+def rotary_20_housing(m):
+    m.turn([(26,2.15,None),(26,2.47,3),(26.27,2.69,2),(27.51,2.69,"collar"),
+            (27.65,2.48,1),(31.96,2.48,2),(32.20,2.70,3),(32.78,2.70,2),
+            (33.04,1.67,1),(35.81,1.67,"buffer"),(36.17,2.06,3)])
+    m.disc(ring(26,2.15),1,False)
+    for z in (29.10,31.03):
+        m.turn([(z,2.43,None),(z,2.64,3),(z+.28,2.64,2),(z+.28,2.43,1)])
+    # Low drive pod and its support saddle.
+    m.box((7.90,5.15,27.36),(9.74,6.37,32.44),1)
+    m.disc(ring(26.84,.63,8,8.82,5.10),2,False)
+    m.turn([(26.84,.63,None),(26.84,.79,4),(27.19,1.10,3),(28.06,1.10,2),(28.19,.98,1),
+            (33.01,.98,"buffer"),(33.21,1.10,3),(33.82,1.10,2),
+            (34.11,.74,1)],x=8.82,y=5.10,n=8,cap=2)
+    m.box((7.36,10.31,27.77),(8.64,10.83,32.78),2,up="lid")
+    rotary_link(m,[(10.06,8.13,28.48),(12.50,9.60,30.73),(12.39,9.60,33.28),
+                   (11.12,8.04,35.51),(10.31,8.04,37.38)],2.0,2.12)
+    rotary_bay(m,35.94,44,3.25,8.50)
+
+
 def seven_30():
     drum,housing=Mesh(),Mesh()
     for i in range(7):
@@ -414,63 +503,125 @@ def seven_30():
                    (-12.09,.91,1),(28.43,.91,"tube")],n=8,x=x,y=y)
         drum.span(ring(-12.34,.58,8,x,y),ring(-14,.58,8,x,y),0)
         drum.disc(ring(-12.34,.58,8,x,y),0,False)
-    for z,length in ((-12.10,2.56),(7.80,1.79),(25.62,4.38)):
-        drum.turn([(z,1.27,None),(z,3.52,2),(z+.23,3.75,4),
-                   (z+length-.32,3.75,"collar"),(z+length,3.48,2),
-                   (z+length,1.27,1)],n=16)
+    # A stepped muzzle clamp, relieved waist and separate cooling rings.
+    drum.turn([(-12.10,1.27,None),(-12.10,3.52,3),(-11.89,3.75,4),
+               (-10.91,3.75,2),(-10.75,3.51,1),(-8.96,3.51,"collar"),
+               (-8.71,3.75,3),(-8.06,3.75,2),(-7.89,3.48,2),(-7.89,1.27,1)],n=16)
+    for z,length in ((-7.31,.45),(-6.24,.45),(7.80,1.79),(25.62,4.38)):
+        drum.turn([(z,1.27,None),(z,3.52,2),(z+.14,3.75,3),
+                   (z+length-.14,3.75,"collar" if length>1 else 2),
+                   (z+length,3.48,2),(z+length,1.27,1)],n=16)
     drum.turn([(-12.38,.68,None),(-12.38,1.02,2),(-12.07,1.27,3),(30,1.27,1)])
     drum.disc(ring(-12.38,.68),3,False)
     h=housing
     h.turn([(30,3.65,None),(30,4.56,2),(30.65,5.22,3),(31.85,5.22,2),
             (32.07,4.92,1),(34.81,4.92,"collar"),(35.20,5.50,3),
-            (36.18,5.50,2),(36.46,5.16,1),(47.53,5.16,"motor"),
-            (47.76,5.48,3),(49.48,5.48,2),(50.25,5.0,1)],n=16)
+            (36.18,5.50,2),(36.46,5.16,1),(46.23,5.16,"motor"),
+            (46.43,5.48,3),(47.68,5.48,2),(48.02,3.68,1),(52.48,3.68,"buffer"),
+            (53.04,4.98,3),(54.26,4.98,2)],n=16)
     h.disc(ring(30,3.65,16),1,False)
-    # A separate motor sits above the fixed housing on two cradles.
-    for z in (36.00,45.29):
-        h.box((6.5,12.42,z),(9.5,14.82,z+1.32),2)
-    h.disc(ring(34.87,1.13,8,8,14.26),2,False)
-    h.turn([(34.87,1.13,None),(35.44,1.62,3),(36.21,1.62,2),
-            (36.44,1.48,1),(47.88,1.48,"motor"),(48.14,1.62,3),
-            (50.12,1.62,2)],n=8,y=14.26)
-    h.box((2.15,6.5,34.92),(3.53,9.5,49.73),2,west="slot")
-    h.box((1.92,7.47,35.87),(2.74,8.13,48.39),3)
-    h.box((6.81,1.82,34.92),(9.19,3.34,49.65),1)
-    # Paired offset feed and return chutes, keyed directly into the rectangular bay.
-    for y in (4.26,8.03):
-        angled_beam(h,(11.88,y,13.26,y+3.5,36.52),(14.68,y,17.50,y+3.5,40.11))
-        angled_beam(h,(14.69,y+.01,17.49,y+3.49,40.08),(12.48,y+.22,15.61,y+3.22,51.56))
-        for delta in (.36,2.42):
-            angled_beam(h,(16.54,y+delta,17.42,y+delta+.58,40.45),
-                        (14.48,y+delta,15.66,y+delta+.58,50.33))
-    h.box((11.96,5.15,38.93),(15.14,10.62,46.8),1,east="belt")
-    bay(h,50,82,16,16)
+    # A low drive motor with visible end bell, mount shoes and cooling fins.
+    for z in (34.6,44.9):
+        h.box((6.32,2.21,z),(9.68,4.42,z+1.34),2,west=3)
+    h.disc(ring(33.38,.86,12,8,2.04),2,False)
+    h.turn([(33.38,.86,None),(33.38,1.20,4),(33.90,1.20,2),
+            (34.29,2.02,3),(35.20,2.02,2),(35.38,1.83,1),
+            (46.82,1.83,"motor"),(47.07,2.02,3),(48.11,2.02,2),
+            (48.46,1.40,3)],y=2.04,cap=1)
+    h.box((2.15,6.5,34.92),(3.53,9.5,47.33),2,west="slot")
+    h.box((1.92,7.47,35.87),(2.74,8.13,46.49),3)
+    h.box((6.12,12.74,36.09),(9.88,13.91,46.92),2,up="lid")
+    rotary_link(h,[(11.36,8.40,36.42),(14.71,11.82,40.97),(16.0,12.21,44.42),
+                   (15.60,11.82,47.03),(13.92,9.49,51.24),(12.10,8.96,56.81)],3,3.33)
+    rotary_link(h,[(11.49,6.76,38.30),(14.57,5.12,42.17),(15.37,4.96,47.09),
+                   (13.17,6.35,51.83),(12.36,6.49,56.64)],2.57,2.29,False)
+    rotary_bay(h,54,82,8)
     return housing,drum
+
+
+def twin_bay(m):
+    # The magazine lives inside the receiver's 7 px envelope. Long bevels carry the
+    # breech profile through an inset joint and taper down to the service hatch.
+    def octagon(z,rx,ry,cut):
+        return shoulder(rx, ry, cut, z)
+    flats = [2,3,2,3,2,1,2,1]
+    body(m,[(45.52,3.22,2.08,.95,None),
+            (46.35,3.19,2.11,1.05,1),
+            (47.38,3.43,2.39,1.19,3),
+            (48.05,3.43,2.39,1.19,2),
+            (48.32,3.29,2.24,1.11,1),
+            (57.48,3.29,2.24,1.11,flats),
+            (58.66,3.22,2.17,1.07,flats),
+            (60.77,2.84,1.88,.91,flats),
+            (61.01,2.73,1.75,.82,3),
+            (61.45,2.73,1.75,.82,1),
+            (61.76,2.60,1.64,.79,3)])
+    for z in (48.65,56.73):
+        a = octagon(z,3.27,2.23,1.10)
+        b = octagon(z+.13,3.47,2.42,1.21)
+        c = octagon(z+.55,3.47,2.42,1.21)
+        d = octagon(z+.68,3.27,2.23,1.10)
+        m.span(a,b,3); m.span(b,c,2); m.span(c,d,1)
+    # Flush upper/lower guide shoes with tapered ends. Keep unpainted steel between rails.
+    for x in (6.19,9.35):
+        for y in (5.43,10.16):
+            angled_beam(m,(x,y+.11,x+.46,y+.28,46.79),(x,y,x+.46,y+.41,48.42))
+            m.box((x,y,48.42),(x+.46,y+.41,57.39),2,up=3,down=3)
+            lift = .29 if y<8 else -.29
+            angled_beam(m,(x,y,x+.46,y+.41,57.39),(x,y+.12+lift,x+.46,y+.29+lift,59.43))
+    m.box((6.94,10.22,49.84),(9.06,10.32,56.16),2,up="lid")
+    for x in (4.53,11.26):
+        # Horizontal flutes, recessed inspection slot and twin latches.
+        for y in (7.04,8.69):
+            m.box((x,y,49.33),(x+.21,y+.24,56.72),2,up=3)
+        m.box((x+.04,7.48,49.65),(x+.17,8.50,52.32),1,east="belt",west="belt")
+        for z in (53.15,55.18):
+            m.box((x,7.54,z),(x+.21,8.46,z+.64),2,east="latch",west="latch")
+    m.span(octagon(61.75,2.39,1.42,.67),octagon(61.93,2.22,1.26,.63),3)
+    m.disc(octagon(61.93,2.22,1.26,.63),2,True)
+    for x in (6.51,9.49):
+        m.turn([(61.92,.39,None),(62,.31,3)],n=8,x=x,cap=1)
 
 
 def twin_30():
     m=Mesh()
     for x in (6.3,9.7):
-        m.turn([(-12,.69,None),(-12,1.04,3),(-11.81,1.20,4),
-                (-9.45,1.20,"collar"),(-9.21,1.08,1),(19.46,1.16,"tube"),
-                (19.62,1.2,3),(26.85,1.2,"spring"),(28,1.2,2)],x=x)
-        m.span(ring(-10.66,.69,N,x),ring(-12,.69,N,x),0)
-        m.disc(ring(-10.66,.69,N,x),0,False)
-        for z in (3.87,18.19):
-            m.turn([(z,1.09,None),(z,1.2,3),(z+.96,1.2,2),(z+.96,1.08,1)],x=x)
-    for z in (3.96,18.28,26.85):
-        m.box((7.24,7.56,z),(8.76,8.44,z+.74),2,up=3)
-    body(m,[(28,3.15,1.87,.54,None),(28.53,3.49,2.35,.66,3),
-            (29.46,3.49,2.35,.66,2),(29.64,3.19,2.07,.54,1),
-            (44.61,3.19,2.07,.54,["slot",3,"lid",3,"slot",3,1,2]),
-            (44.92,3.5,2.5,.64,3),(46.2,3.5,2.5,.64,2)])
-    for x in (5.88,9.39):
-        m.box((x,9.92,30.08),(x+.73,10.47,45.09),2,up=3)
+        # Per-bore four-port flash hiders with a dark inner sleeve and open side windows.
+        port = Mesh()
+        brake(port,1.2,.67,-12,-7.18,4,.91)
+        for face, surface in port.faces:
+            m.face([(a+x-8,b,c) for a,b,c in face],surface)
+        m.turn([(-7.18,.91,None),(-6.83,.91,1),(-6.67,1.01,3),
+                (-6.20,1.01,2),(-6.04,.94,1),(19.46,1.07,"tube"),
+                (19.62,1.19,3),(26.85,1.19,"spring"),(28,1.2,2)],x=x)
+    # Central return group, visible above and below the gaps between the three bridges.
+    for y in (7.41,8.59):
+        m.turn([(-2.3,.19,None),(-2.00,.30,3),(-1.38,.30,2),(-1.18,.22,1),
+                (10.84,.22,3),(11.1,.33,2),(20.6,.33,"spring"),
+                (21.08,.39,3),(28,.39,2)],n=8,y=y,cap=2)
+        m.disc(ring(-2.3,.19,8,8,y),1,False)
+    for z in (-2.48,10.29,24.49):
+        # Contoured cross-clamps, with paired sleeves and a relieved centre web.
+        for x in (6.3,9.7):
+            m.turn([(z,1.00,None),(z+.10,1.20,3),(z+1.29,1.20,2),
+                    (z+1.43,1.02,1)],x=x)
+        body(m,[(z+.09,1.72,.91,.40,None),(z+.24,1.90,1.10,.42,3),
+                (z+1.18,1.90,1.10,.42,2),(z+1.33,1.72,.91,.40,1)])
+        for x in (6.48,8.57):
+            m.box((x,9.02,z+.31),(x+.95,9.20,z+1.10),2,up="latch")
+    body(m,[(28,3.12,1.86,.88,None),(28.55,3.49,2.35,1.07,3),
+            (29.46,3.49,2.35,1.07,2),(29.68,3.19,2.07,.96,1),
+            (43.82,3.19,2.07,.96,["slot",3,"lid",3,"slot",3,1,2]),
+            (44.32,3.44,2.32,1.14,3),(45.29,3.44,2.32,1.14,2),
+            (45.61,3.21,2.08,.95,1)])
+    for x in (6.02,9.24):
+        m.box((x,9.92,30.08),(x+.73,10.47,45.09),2,up=3,north=3)
+        m.box((x,5.61,30.06),(x+.73,6.03,44.71),2,down=3)
     m.box((4.5,7.35,30.30),(4.99,8.04,43.98),3)
-    m.box((5.17,5.57,30.08),(10.88,6.05,43.88),1,down="lid")
     tray(m,11.04,7.12,33.66,3.96,8.05)
-    m.box((10.89,6.27,41.02),(13.56,8.61,46.58),2,east="lid")
-    bay(m,46,62,10,8)
+    angled_beam(m,(10.89,6.75,14.22,8.51,41.40),(10.63,6.83,12.88,8.74,44.11))
+    angled_beam(m,(10.63,6.83,12.88,8.74,44.11),(10.42,7.20,11.29,8.80,47.68))
+    twin_bay(m)
     return m
 
 
@@ -503,7 +654,7 @@ def export_30(key,housing,hand_scale,half_length,centre,drum=None):
 
 
 def supply(item,tip):
-    # All three have the same unpainted, text-free case. Only the rounds differ.
+    # The four supply cases share the same unpainted body. Only the rounds differ.
     img = Image.new("RGB",(64,64),COLORS[2])
     d = ImageDraw.Draw(img)
     for i,c in enumerate(COLORS[:6]):

@@ -89,7 +89,7 @@ public final class CannonSeatProbe {
             blocks.add(pos);
         }
         var anchor = origin.above();
-        level.setBlock(anchor, MianbaosModernwarfareModBlocks.SEATBLOCK.get().defaultBlockState(), 3);
+        level.setBlock(anchor, ((net.minecraft.world.level.block.Block)MianbaosModernwarfareModBlocks.SEATBLOCK.get()).defaultBlockState(), 3);
         blocks.add(anchor);
         var ship = VS2ShipOps.createShipWithBlocks(level, origin, blocks);
         id = VsPhysics.shipId(ship);
@@ -115,8 +115,8 @@ public final class CannonSeatProbe {
             pod = seat.offset(-2,0,-3);
             level.setBlock(gun, AircraftCannonRegistry.GUN.get().defaultBlockState()
                     .setValue(BlockStateProperties.FACING, Direction.NORTH), 3);
-            level.setBlock(pod, RadarAddonMod.LASER_TARGETING_POD_BLOCK.get().defaultBlockState(), 3);
-            level.setBlock(seat.south(3), RotorRegistry.BLOCKS.get(RotorKind.HELI_2).get().defaultBlockState(), 3);
+            level.setBlock(pod, ((net.minecraft.world.level.block.Block)RadarAddonMod.LASER_TARGETING_POD_BLOCK.get()).defaultBlockState(), 3);
+            level.setBlock(seat.south(3), ((net.minecraft.world.level.block.Block)RotorRegistry.BLOCKS.get(RotorKind.HELI_2).get()).defaultBlockState(), 3);
             require(VsPhysics.setStatic(hull, false), "release hull");
             System.out.println("CSEAT_RIG seat=" + seat + " gun=" + gun + " pod=" + pod);
             return;
@@ -161,9 +161,9 @@ public final class CannonSeatProbe {
     public static void shot(EntityJoinLevelEvent e) {
         if (!mounted || finished || e.getLevel() != level || !(e.getEntity() instanceof AircraftCannonShell shell)) return;
         var be = (AircraftCannonBlockEntity)level.getBlockEntity(gun);
-        if (!allowed || be == null || shell.getType() != AircraftCannonRegistry.SHELL.get()
-                || shell.position().distanceTo(VsPhysics.pointToWorld(hull, be.localMuzzle(), false)) > .05)
-            error = "unexpected shell " + shell.position();
+        if (!allowed || be == null || ((net.minecraft.world.entity.Entity)shell).getType() != AircraftCannonRegistry.SHELL.get()
+                || ((net.minecraft.world.entity.Entity)shell).position().distanceTo(VsPhysics.pointToWorld(hull, be.localMuzzle(), false)) > .05)
+            error = "unexpected shell " + ((net.minecraft.world.entity.Entity)shell).position();
         lastShot = serverAge;
         ++shots;
     }
