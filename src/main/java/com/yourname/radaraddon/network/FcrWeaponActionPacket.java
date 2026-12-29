@@ -351,7 +351,8 @@ public class FcrWeaponActionPacket {
             case 8 -> 68f;       // AGM2
             case 33 -> 70f;      // 光学制导 MITL
             case 10, 11 -> 60f;
-            case 13, 16 -> (float) (com.yourname.radaraddon.combat.CombatRangeConfig.IR_AAM_MAX_BPT * 20.0);
+            case 13 -> (float) (com.yourname.radaraddon.combat.CombatRangeConfig.CLOSE_AAM_1_MAX_BPT * 20.0);
+            case 16 -> (float) (com.yourname.radaraddon.combat.CombatRangeConfig.IR_AAM_MAX_BPT * 20.0);
             case 14, 17 -> (float) (com.yourname.radaraddon.combat.CombatRangeConfig.FAR_AAM_MAX_BPT * 20.0);
             case 15 -> 85f;  // 反辐射
             case 18, 19 -> 70f; // AGM 二型
@@ -382,7 +383,8 @@ public class FcrWeaponActionPacket {
             case 10 -> com.yourname.radaraddon.combat.CombatRangeConfig.VLS_HE_FLY;
             case 11 -> com.yourname.radaraddon.combat.CombatRangeConfig.VLS_CLUSTER_FLY;
             case 12 -> com.yourname.radaraddon.combat.CombatRangeConfig.VLS_SAM_FLY;
-            case 13, 16 -> 1500f;     // 近距格斗 / 二型
+            case 13 -> com.yourname.radaraddon.combat.CombatRangeConfig.CLOSE_AAM_1_FLY;
+            case 16 -> com.yourname.radaraddon.combat.CombatRangeConfig.CLOSE_AAM_2_FLY;
             case 14, 17 -> 8000f;     // 远距空空 / 二型（超5000主动+惯导）
             case 15 -> 6000f;        // 反辐射（无锁4000，有辐射锁可飞6000；发射门限取上限）
             case 18, 19 -> 2000f;     // AGM 二型

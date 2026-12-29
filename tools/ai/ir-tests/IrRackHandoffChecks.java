@@ -55,22 +55,22 @@ public final class IrRackHandoffChecks {
         var friend = new VsPhysics.Hull(100, world.dimension());
         wing.position = new Vec3(0,250,10);
         friend.position = new Vec3(0,250,60);
-        target.position = new Vec3(0,250,1200);
+        target.position = new Vec3(0,250,1000);
         VsPhysics.members = List.of(own, wing, friend, target);
         var ack = capture(1000);
-        check(ack.captured() && ack.ship() == 42, "1200m target wins over own parts and friendly hull");
+        check(ack.captured() && ack.ship() == 42, "1000m target wins over own parts and friendly hull");
         var decision = IrLaunchCueService.evaluate(world, pilot, BlockPos.ZERO, BlockPos.ZERO,
                 0, 0, true, true, (byte)13);
         check(decision.captured() && decision.targetId == 42 && decision.irCue != null,
                 "capture still hands a real heat cue to launch");
 
         VsPhysics.members = List.of(own, wing, target);
-        target.position = new Vec3(0,250,1201);
-        check(!capture(1040).captured(), "1201m target is outside rack range");
-        double radians = Math.toRadians(35);
+        target.position = new Vec3(0,250,1001);
+        check(!capture(1040).captured(), "1001m target is outside rack range");
+        double radians = Math.toRadians(23);
         target.position = new Vec3(800*Math.sin(radians),250,800*Math.cos(radians));
-        check(capture(1080).captured(), "35 degree target remains inside capture circle");
-        radians = Math.toRadians(45.1);
+        check(capture(1080).captured(), "23 degree target remains inside capture circle");
+        radians = Math.toRadians(24.1);
         target.position = new Vec3(800*Math.sin(radians),250,800*Math.cos(radians));
         check(!capture(1120).captured(), "centre outside capture circle remains rejected");
 
@@ -104,7 +104,9 @@ public final class IrRackHandoffChecks {
             target.position = new Vec3(observation[0]*Math.sin(radians), 250,
                     observation[0]*Math.cos(radians));
             var ack = capture(tick);
-            check(ack.captured() && ack.ship() == 42, "aircraft identity captures at " + observation[0]);
+            boolean inCone = observation[1] <= 24;
+            check(inCone ? ack.captured() && ack.ship() == 42 : !ack.captured(),
+                    "aircraft classification respects the first-tier cone at " + observation[1]);
             tick += 40;
         }
         TaovAllyIff.flightControllers.clear();

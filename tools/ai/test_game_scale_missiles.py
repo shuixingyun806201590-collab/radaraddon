@@ -20,7 +20,7 @@ FLEET_CAPS = {
     'HARPOON': 80, 'SPIKE': 70, 'ONIKS': 280, 'TERMIT': 90, 'ESSM': 350, 'SM6': 400,
     'KH38MT': 220, 'LD10': 230, 'KH58': 300, 'KH31P': 320, 'AIM54': 400, 'AIM260': 450,
     'R37M': 500, 'S400_40N6': 450, 'S400_48N6': 400, 'S400_9M96E2': 350, 'PAC2': 350,
-    'PAC3_MSE': 400, 'KH35U': 85, 'KH32': 450, 'VIKHR': 180,
+    'PAC3_MSE': 400, 'KH35U': 85, 'KH32': 450, 'VIKHR': 180, 'AIR_MEDIUM_ANTISHIP': 80,
 }
 STUBS = dict(fleet.STUBS)
 # AamKind and AgmFamily themselves are compiled; these are only MC storage/API doubles.
@@ -39,6 +39,9 @@ public class Entity {private final net.minecraft.nbt.CompoundTag tag=new net.min
 '''
 HARNESS = r'''package com.yourname.radaraddon.flight;
 import com.yourname.radaraddon.MissileFlightProfile;
+import com.yourname.radaraddon.guidance.aam.AamKind;
+import com.yourname.radaraddon.guidance.aam.AamProfile;
+import com.yourname.radaraddon.guidance.ir.IrSeekerSpec;
 import com.yourname.radaraddon.MissileFlightProfiles;
 import com.yourname.radaraddon.fleet.FleetRound;
 import java.util.*;
@@ -109,15 +112,42 @@ public class GameScaleProbe {
   near(MissileFlightScale.WORLD_DEFAULT.acceleration(),2,0,"world preset acceleration unchanged");
   Map<FleetRound,Double> targets=new EnumMap<>(FleetRound.class);
   __FLEET_TARGETS__
-  check(targets.size()==21,"21 guided Fleet rounds covered");
-  for(var r:FleetRound.values())if(r!=FleetRound.MK62&&!r.unguided()){
+  check(targets.size()==22,"22 guided Fleet rounds covered");
+  check(FleetRound.SEA_SPARROW.antiMissile() && FleetRound.SEA_SPARROW.thrust==0,"unpowered interceptor outside propulsion table");
+  for(var r:FleetRound.values())if(r!=FleetRound.MK62&&!r.unguided()&&r!=FleetRound.SEA_SPARROW){
    check(targets.containsKey(r),"new guided round needs a target: "+r);profile(r.name(),r.profile(),targets.get(r));
   }
   var near=MissileFlightProfiles.forClass("Closemissile1tansheEntity");
+  var second=MissileFlightProfiles.forClass("Closemissile2tansheEntity");
+  check(near.equals(MissileFlightProfiles.forClass("closemissile_1")),"first airframe alias");
+  check(second.equals(MissileFlightProfiles.forClass("closemissile_2")),"second airframe alias");
+  check(near.maxTurnDegPerTick()==6 && second.maxTurnDegPerTick()==8.5,"turn tiers");
+  check(near.burnTicks()==180 && second.burnTicks()==210,"burn tiers");
+  check(near.structGMid()==220 && second.structGMid()==320,"midcourse tiers");
+  check(near.structGTerminal()==265 && second.structGTerminal()==380,"terminal tiers");
+  check(near.inducedCoeff()==.0032 && second.inducedCoeff()==.0026,"induced drag tiers");
+  for(int rack:new int[]{13,16}){
+   var spec=IrSeekerSpec.forRack(rack);
+   var flight=IrSeekerSpec.forMissile(AamKind.IR_FOX2,rack==13?"closemissile_1":"closemissile_2",false,true);
+   var hud=AamProfile.forRack(AamKind.IR_FOX2,rack);
+   check(flight==(rack==13?IrSeekerSpec.AIRCRAFT_FLIGHT_1:IrSeekerSpec.AIRCRAFT_FLIGHT_2),"flight tier "+rack);
+   check(spec.isAircraftRack() && !flight.isAircraftRack() && flight.aircraftHullHeat && spec.aircraftHullHeat,"rack and flight roles "+rack);
+   check(spec.range==(rack==13?1000:1400) && spec.range==flight.range && spec.range==hud.seekerRange(),"lock limits "+rack);
+   check(spec.searchHalfDeg==(rack==13?24:42) && spec.searchHalfDeg==hud.railHalfConeDeg(),"rail cone "+rack);
+   var scaled=flight.trackScaled(2.5);
+   check(scaled.aircraftHullHeat && !scaled.isAircraftRack() && scaled.trackRateDegPerTick==spec.trackRateDegPerTick*2.5,"scaled flight role "+rack);
+  }
+  check(IrSeekerSpec.forRack(99)==IrSeekerSpec.AAM && IrSeekerSpec.aircraftKind("closemissile_10")==0,"unassigned tier");
+  check(IrSeekerSpec.forMissile(AamKind.IR_FOX2,"closemissile_2",false,false)==IrSeekerSpec.AAM,"air-only guard");
+  check(IrSeekerSpec.forMissile(AamKind.AA_IR_RADAR,"AntiairmissiletansheEntity",true,true)==IrSeekerSpec.DUAL,"dual tag priority");
   var medium=MissileFlightProfiles.forClass("Missile2tansheEntity");
   var far=MissileFlightProfiles.forClass("Farmissile1tansheEntity");
   var sam=MissileFlightProfiles.forClass("Groundmissile3tansheEntity");
-  profile("GENERIC_IR",near,330);profile("GENERIC_MEDIUM",medium,300);profile("GENERIC_FAR",far,400);profile("GENERIC_SAM",sam,350);
+  profile("GENERIC_IR",near,310);
+  profile("GENERIC_IR_2",MissileFlightProfiles.forClass("Closemissile2tansheEntity"),330);
+  profile("GENERIC_SHIP_AA",MissileFlightProfiles.forClass("AntiairmissiletansheEntity"),290);
+  profile("GENERIC_DUAL",MissileFlightProfiles.forClass("portableantiairmissile_2"),340);
+  profile("GENERIC_MEDIUM",medium,300);profile("GENERIC_FAR",far,400);profile("GENERIC_SAM",sam,350);
   profile("GENERIC_ARM",MissileFlightProfiles.forClass("ArmmissiletansheEntity"),250);
   profile("GENERIC_AGM",MissileFlightProfiles.forClass("Agm1tansheEntity"),120);
   profile("GENERIC_TOP_ATTACK",MissileFlightProfiles.forClass("Agm2tansheEntity"),120);
@@ -159,8 +189,8 @@ def main():
     args = ap.parse_args()
     source = args.source_root.resolve() / 'src/main/java/com/yourname/radaraddon'
     source_contracts(source)
-    names = list(dict.fromkeys(fleet.names + ['MissileFlightProfiles.java', 'combat/CombatRangeConfig.java',
-        'flight/MissileFlightScale.java', 'guidance/aam/AamKind.java', 'guidance/AgmFamily.java']))
+    names = list(dict.fromkeys(fleet.names + ['MissileFlightProfiles.java', 'guidance/ir/IrSeekerSpec.java', 'combat/CombatRangeConfig.java',
+        'flight/MissileFlightScale.java', 'guidance/aam/AamProfile.java', 'guidance/aam/AamKind.java', 'guidance/AgmFamily.java']))
     java_targets = '\n'.join('targets.put(FleetRound.%s,%.1f);' % (key, value) for key, value in FLEET_CAPS.items())
     with tempfile.TemporaryDirectory(prefix='game-scale-missiles-') as tmp:
         tmp = Path(tmp)
@@ -188,7 +218,7 @@ def main():
             args.report.parent.mkdir(parents=True, exist_ok=True)
             args.report.write_text(json.dumps(dict(passed=result.returncode == 0, source_root=str(args.source_root.resolve()),
                 method='production aero kernel; straight sea-level flight; 0.99 pre-step drag; no gravity/turning/seeker/fuze',
-                fleet_guided_count=21, flights=flights, chases=chases, minecraft_runtime='NOT_RUN',
+                fleet_guided_count=len(FLEET_CAPS), flights=flights, chases=chases, minecraft_runtime='NOT_RUN',
                 limitations=['Separate rigid IR runtime not simulated', 'Entity/NBT/log boundaries stubbed; live registration not exercised',
                     'Tail closure is not a guided intercept or a combat hit-rate result']), ensure_ascii=False, indent=2))
         raise SystemExit(result.returncode)

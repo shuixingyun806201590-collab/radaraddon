@@ -22,7 +22,7 @@ public final class AcmSpecs {
 		AcmMissileSpec[] out = new AcmMissileSpec[AcmKinds.COUNT];
 		for (int k = 0; k < AcmKinds.COUNT; k++) out[k] = AcmMissileSpec.defaults(k);
 		try {
-			out[AcmKinds.IR] = build(AcmKinds.IR, "closemissile1tanshe", AamKind.IR_FOX2, CombatRangeConfig.CLOSE_AAM_FLY);
+			out[AcmKinds.IR] = build(AcmKinds.IR, "closemissile1tanshe", AamKind.IR_FOX2, CombatRangeConfig.CLOSE_AAM_1_FLY);
 			out[AcmKinds.SARH] = build(AcmKinds.SARH, "missile2tanshe", AamKind.SARH_FOX1, CombatRangeConfig.MEDIUM_AAM_FLY);
 			out[AcmKinds.ARH_MED] = build(AcmKinds.ARH_MED, "missile2tanshe", AamKind.ARH_FOX3_MED,
 					CombatRangeConfig.MEDIUM_AAM_FLY);
@@ -37,7 +37,7 @@ public final class AcmSpecs {
 
 	private static AcmMissileSpec build(int kind, String className, AamKind aam, double maxFly) {
 		MissileFlightProfile p = MissileFlightProfiles.forClass(className);
-		AamProfile a = AamProfile.of(aam);
+		AamProfile a = kind == AcmKinds.IR ? AamProfile.forRack(aam, 13) : AamProfile.of(aam);
 		return new AcmMissileSpec(kind, p.thrustPerTick(), p.boostTicks(), p.burnTicks(), p.boostThrustMultiplier(),
 				p.maxSpeed(), p.minSpeed(), p.coastDrag(), p.dragCoeff(), p.minControlSpeed(), maxFly,
 				a.pitbullRange(), a.requiresIllumination(), a.seekerRange(), a.railHalfConeDeg());

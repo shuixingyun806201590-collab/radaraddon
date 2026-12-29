@@ -1,5 +1,5 @@
 import com.yourname.radaraddon.MissileGuidanceSystem;
-import com.yourname.radaraddon.bread.entity.ClosemissileProbeEntity;
+import com.yourname.radaraddon.bread.entity.Closemissile2ProbeEntity;
 import com.yourname.radaraddon.flight.*;
 import com.yourname.radaraddon.guidance.aam.*;
 import com.yourname.radaraddon.guidance.ir.*;
@@ -17,7 +17,7 @@ public final class IrTerminalObservationChecks {
     private static int checks,failures;
     private static void check(boolean ok,String label){checks++;if(!ok){failures++;System.out.println("FAIL "+label);}}
     private static boolean near(Vec3 a,Vec3 b){return a!=null&&b!=null&&a.distanceTo(b)<1e-7;}
-    private static ClosemissileProbeEntity scene(double range,double angle,double speed,Vec3 targetVelocity){
+    private static Closemissile2ProbeEntity scene(double range,double angle,double speed,Vec3 targetVelocity){
         // Each scenario starts at the same budget phase, including in the old-code negative control.
         IrSceneShips.clear();IrScanBudget.clear();LEVEL.tick=1000;
         SensorScanOps.clear=true;IrHeatIndex.heat=0;DecoyCloudIndex.flares=List.of();
@@ -27,12 +27,12 @@ public final class IrTerminalObservationChecks {
         target.position=ORIGIN.add(Math.sin(rad)*range,0,Math.cos(rad)*range);target.velocity=targetVelocity;
         var carrier=new VsPhysics.Hull(7,LEVEL.dimension());carrier.position=ORIGIN;
         VsPhysics.members=List.of(target,carrier);VsShipCache.update(LEVEL);
-        var m=new ClosemissileProbeEntity();m.world=LEVEL;m.pos=ORIGIN;m.velocity=FORWARD.scale(speed);
+        var m=new Closemissile2ProbeEntity();m.world=LEVEL;m.pos=ORIGIN;m.velocity=FORWARD.scale(speed);
         m.getPersistentData().putLong("test_launch_ship",7);
         IrSeekerFlight.cue(m,IrCue.ship(42,target.position));
         return m;
     }
-    private static IrSeekerState tick(ClosemissileProbeEntity m){
+    private static IrSeekerState tick(Closemissile2ProbeEntity m){
         LEVEL.tick++;m.tickCount++;MissileGuidanceSystem.lastTarget=null;
         IrSeekerFlight.tick(LEVEL,m);return IrSeekerStore.load(m.getPersistentData());
     }

@@ -46,14 +46,14 @@ stub(MC+"core.BlockPos", """class $ { public static BlockPos containing(Vec3 p){
 stub(PHY+"AABB", """class $ { public AABB(Vec3 a, Vec3 b){} public AABB inflate(double pad){return this;}
     public double getXsize(){return 12;} public double getYsize(){return 8;} public double getZsize(){return 16;} }""")
 stub(MC+"world.level.levelgen.Heightmap", "class $ { public enum Types { MOTION_BLOCKING_NO_LEAVES } }")
-stub(SERVER+"ServerLevel", """class $ extends Level { public long tick; public long getGameTime(){return tick;}
+stub(SERVER+"ServerLevel", """class $ extends Level { public boolean terrain=true; public long tick; public long getGameTime(){return tick;}
     public boolean isRaining(){return true;} public int getSeaLevel(){return 63;}
     public List<Object> getLoadedShips(){
         com.yourname.radaraddon.vs2.VsPhysics.loadedReads++;
         return com.yourname.radaraddon.vs2.VsPhysics.members.stream().filter(h -> h.loaded).map(h -> (Object)h).toList();
     }
     public ServerLevel getChunkSource(){return this;}
-    public ServerLevel getChunkNow(int x,int z){return this;}
+    public ServerLevel getChunkNow(int x,int z){return terrain?this:null;}
     public int getHeight(Object type,int x,int z){if((x|z)>>>4!=0)throw new AssertionError();return 62;}
     public <T> List<T> getEntitiesOfClass(Class<T> c,AABB box,java.util.function.Predicate<T> predicate){return List.of();}
 }""")

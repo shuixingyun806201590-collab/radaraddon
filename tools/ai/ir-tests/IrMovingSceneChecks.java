@@ -167,9 +167,10 @@ public final class IrMovingSceneChecks {
             IrLaunchCueService.observeView(LEVEL, null, rack, rack, 22, true, kind);
         }
         var target = new VsPhysics.Hull(42, LEVEL.dimension());
-        double a = Math.toRadians(44);
+        double a = Math.toRadians(kind == 13 ? 23 : 41);
+        double edge = kind == 13 ? 990 : 1390;
         RackVsLaunch.bore = new Vec3(1,0,0);
-        target.position = RackVsLaunch.origin.add(1190 * Math.cos(a),0,1190 * Math.sin(a));
+        target.position = RackVsLaunch.origin.add(edge * Math.cos(a),0,edge * Math.sin(a));
         VsPhysics.members = List.of(carrier, marker, target);
         IrRackView seen = null;
         for (int i = 0; i < 2; i++) {
@@ -205,7 +206,7 @@ public final class IrMovingSceneChecks {
         }
         check(view.code == IrCaptureRules.FRIEND && !view.captured(), "friendly-only report excludes own flap " + kind);
         var enemy = new VsPhysics.Hull(42, LEVEL.dimension());
-        enemy.position = carrier.position.add(550, 0, 900);
+        enemy.position = carrier.position.add(350, 0, 900);
         hulls.add(enemy);
         for (int i = 0; i < 2; i++) {
             LEVEL.tick += 2;
@@ -217,13 +218,17 @@ public final class IrMovingSceneChecks {
     private static void rackCases() {
         for (byte kind : new byte[]{13, 16}) {
             for (double heat : new double[]{0, IrSignature.JET}) {
-                rackRange(kind, 600, 32, heat, Target.AIR, true);
-                rackRange(kind, 1199, -44.9, heat, Target.AIR, true);
-                rackRange(kind, 1200, 0, heat, Target.AIR, true);
-                rackRange(kind, 1200, 45, heat, Target.AIR, true);
-                rackRange(kind, 1201, 0, heat, Target.AIR, false);
-                rackRange(kind, 900, 46, heat, Target.AIR, false);
-                rackRange(kind, 1200, 0, heat, Target.LOW_FLYING, true);
+                int range = kind == 13 ? 1000 : 1400;
+                int half = kind == 13 ? 24 : 42;
+                rackRange(kind, 600, 32, heat, Target.AIR, kind == 16);
+                rackRange(kind, range - 1, .1 - half, heat, Target.AIR, true);
+                rackRange(kind, range, 0, heat, Target.AIR, true);
+                rackRange(kind, range, half, heat, Target.AIR, true);
+                rackRange(kind, range + 1, 0, heat, Target.AIR, false);
+                rackRange(kind, 900, half + .1, heat, Target.AIR, false);
+                // At 1400 m the single-engine floor after ground clutter falls below the tier 2 threshold.
+                rackRange(kind, range, 0, heat, Target.LOW_FLYING, kind == 13);
+                rackRange(kind, range - 100, 0, heat, Target.LOW_FLYING, true);
             }
             for (Target target : new Target[]{Target.SELF, Target.FRIEND, Target.GROUND, Target.OCCLUDED}) {
                 rackRange(kind, 700, 0, IrSignature.JET, target, false);

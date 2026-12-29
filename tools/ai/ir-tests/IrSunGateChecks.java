@@ -8,7 +8,7 @@ import java.util.List;
 /** Production decisions and storage. No target truth, Forge flight, or collision is simulated here. */
 public final class IrSunGateChecks {
     static final Vec3 ORIGIN=Vec3.ZERO,NOSE=new Vec3(0,0,1);
-    static final IrSeekerSpec SPEC=IrSeekerSpec.AIRCRAFT_FLIGHT;
+    static final IrSeekerSpec SPEC=IrSeekerSpec.AIRCRAFT_FLIGHT_2;
     static final String P="radaraddon_irs_";
     static int checks,failures;
     static Method clocked;
@@ -39,7 +39,7 @@ public final class IrSunGateChecks {
         return s;
     }
     static void rack(){
-        for(IrSeekerSpec spec:new IrSeekerSpec[]{IrSeekerSpec.AIRCRAFT_RACK,IrSeekerSpec.AAM,IrSeekerSpec.MANPADS,IrSeekerSpec.DUAL}){
+        for(IrSeekerSpec spec:new IrSeekerSpec[]{IrSeekerSpec.AIRCRAFT_RACK_1,IrSeekerSpec.AIRCRAFT_RACK_2,IrSeekerSpec.AAM,IrSeekerSpec.MANPADS,IrSeekerSpec.DUAL}){
             IrRackSeekerState empty=new IrRackSeekerState(),plain=new IrRackSeekerState(),lit=new IrRackSeekerState();
             for(int tick=0;tick<=100;tick+=2){
                 IrRackView none=IrRackJudge.observe(empty,spec,ORIGIN,NOSE,null,List.of(sun(0)),2,false,tick);

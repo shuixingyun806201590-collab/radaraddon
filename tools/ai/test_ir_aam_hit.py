@@ -61,7 +61,7 @@ check("s.trackPoint=pos.add(step.aimDir.scale(step.range));s.trackAt=now;" in fl
 fz = fl[fl.find("private static boolean fuzeShip("):fl.find("static Vec3 sweptClosest(")]
 check("Vec3 at=sweptClosest(prev.subtract(prevShip),pos.subtract(shipNow));" in fz and "s.fuzePrev=pos;s.fuzeShipAt=shipNow;" in fz,
       "fuze sweeps the closest approach between seeker steps in the ship's frame")
-check("if(d<=spec.fuseRadius){m.setPos(p.x,p.y,p.z);MissileGuidanceSystem.explodeNow(m,l);return true;}" in fz
+check("if(d<=spec.fuseRadius){m.setPos(p.x,p.y,p.z);MissileGuidanceSystem.explodeNow(m,l);returntrue;}" in "".join(fz.split())
       and "if(d<s.minDist){s.minDist=d;s.minAt=p;}" in fz, "a swept pass inside the fuse radius bursts there; a near pass feeds the pass rule")
 check("s.minDist<=spec.fuseRadius*1.6" in fz and "ShipHullRange.toHull(l,shipId,p,spec.fuseRadius*4)" in fz,
       "MF-1 kept: measured to the real hull, pass only within 1.6 fuse radii")
@@ -72,7 +72,9 @@ check("public static boolean locked(CompoundTag t)" in store
       and "com.yourname.radaraddon.guidance.ir.IrSeekerStore.locked(t)) return true;" in rd("munition/MissileBurnout.java"),
       "a locked IR round counts as aimed: no 8 s aimless coast self-destruct")
 check("public static final float CLOSE_AAM_FLY = 2500f;" in rd("combat/CombatRangeConfig.java")
-      and "2500.0, 0.0, false, 600.0, 45.0)" in rd("ai/acm/AcmMissileSpec.java"), "IR flight envelope 2500 (ACM copy in sync)")
+      and "CLOSE_AAM_1_FLY = 1600f;" in rd("combat/CombatRangeConfig.java")
+      and "CLOSE_AAM_2_FLY = 2200f;" in rd("combat/CombatRangeConfig.java")
+      and "1600.0, 0.0, false, 1000.0, 24.0)" in rd("ai/acm/AcmMissileSpec.java"), "IR fallback and both rack envelopes (ACM copy in sync)")
 
 # The real sweptClosest against a Vec3 stub: a 30-block step passing 5 blocks off the centre is caught between samples.
 m = re.search(r"    static Vec3 sweptClosest\(Vec3 a,Vec3 b\)\{.*?\n    \}\n", fl, re.S)
