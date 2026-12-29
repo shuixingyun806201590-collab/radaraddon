@@ -74,6 +74,34 @@ public final class RadarSoundCatalog {
         }
     }
 
+    // A finite shuffle bag per indexed combat event. Preserve relative weights for
+    // ordinary resource-pack aliases and never walk another namespace looking for variants.
+    private final Map<String,ArrayList<Variant>> bags = new HashMap<>();
+    private final Map<String,String> previous = new HashMap<>();
+
+    private Variant next(String event, List<Variant> list) {
+        boolean rotate = list.size()>1 && (event.startsWith("radaraddon:chain.")
+                || event.startsWith("radaraddon:flyby_") || event.startsWith("radaraddon:hit") || event.startsWith("radaraddon:cannon_mix."));
+        ArrayList<Variant> bag = null;
+        if (rotate) {
+            bag = bags.computeIfAbsent(event,k->new ArrayList<>());
+            if (bag.isEmpty()) bag.addAll(list);
+            list = bag;
+        }
+        String avoid = rotate && list.size()>1 ? previous.get(event) : null;
+        long total = 0;
+        for (Variant v : list) if (!v.name.equals(avoid)) total += v.weight;
+        if (total==0) return bag.remove(0);
+        long index = random.nextLong(total);
+        for (int i=0; i<list.size(); i++) {
+            Variant v = list.get(i);
+            if (v.name.equals(avoid) || (index-=v.weight)>=0) continue;
+            if (rotate) { previous.put(event,v.name); bag.remove(i); }
+            return v;
+        }
+        throw new IllegalStateException("Empty sound distribution");
+    }
+
     Variant choose(String event) throws IOException {
         double gain = 1, pitch = 1;
         boolean stream = false;
@@ -81,18 +109,12 @@ public final class RadarSoundCatalog {
             index(event.substring(0, event.indexOf(':')));
             var list = events.get(event);
             if (list == null || list.isEmpty()) throw new IOException("Missing event " + event);
-            long total = 0;
-            for (Variant v : list) total += v.weight;
-            long choice = random.nextLong(total);
-            for (Variant v : list) {
-                if ((choice -= v.weight) >= 0) continue;
-                gain *= v.volume;
-                pitch *= v.pitch;
-                stream |= v.stream;
-                if (!v.event) return new Variant(v.name, false, 1, gain, pitch, stream, v.range);
-                event = v.name;
-                break;
-            }
+            Variant v = next(event,list);
+            gain *= v.volume;
+            pitch *= v.pitch;
+            stream |= v.stream;
+            if (!v.event) return new Variant(v.name,false,1,gain,pitch,stream,v.range);
+            event = v.name;
         }
         throw new IOException("Cyclic sound alias " + event);
     }

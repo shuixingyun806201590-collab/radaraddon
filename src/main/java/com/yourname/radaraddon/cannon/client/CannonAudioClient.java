@@ -1,6 +1,8 @@
 package com.yourname.radaraddon.cannon.client;
 
 import com.yourname.radaraddon.audio.RadarAudioClient;
+import com.yourname.radaraddon.audio.RadarPcmMixer;
+import com.yourname.radaraddon.audio.BattleAcoustics;
 import com.yourname.radaraddon.cannon.CannonImpact;
 import com.yourname.radaraddon.cannon.CannonShake;
 import com.yourname.radaraddon.client.ClientPacketHooks;
@@ -47,7 +49,7 @@ public final class CannonAudioClient {
     private static long clock, rider;
     private static int budget;
     private CannonAudioPacket packet;
-    private long due;
+    private long due, propagation;
     private CannonFiringLoop[] loops;
 
     private CannonAudioClient(CannonAudioPacket packet, long due) {
@@ -85,8 +87,16 @@ public final class CannonAudioClient {
         var eye = mc.gameRenderer.getMainCamera().getPosition();
         double d = eye.distanceTo(new Vec3(p.wx, p.wy, p.wz));
         boolean pass = packet.action() == PASS_SUB || packet.action() == PASS_SUPER;
-        long arrival = clock + (pass || p.onShip() && p.shipId == cockpit(mc) ? 0 :
-                Math.min(38, HitSfxRules.delayTicks(d)));
+        if (!Double.isFinite(d)) return;
+        boolean direct = pass || p.onShip() && p.shipId == cockpit(mc);
+        boolean pcm = HitSfxClientConfig.independentAudio();
+        long frames = direct ? 0 : RadarPcmMixer.delayFrames(d);
+        // Keep the continuous bed's start/stop envelope in source order. Its final partial tick,
+        // and the entire one-shot propagation time, are scheduled on the sample clock.
+        boolean movingBed = packet.gun().rapid() && packet.action() <= STOP;
+        long ticks = pcm ? (movingBed ? frames/(RadarPcmMixer.RATE/20) : 0)
+                : direct ? 0 : Math.min(38,HitSfxRules.delayTicks(d));
+        long arrival = clock + ticks;
         // A rapidly approaching aircraft's STOP must never precede its last pulse.
         if (packet.gun().rapid() && packet.action() <= STOP) for (int i = queue.size()-1; i >= 0; --i) {
             var pending = queue.get(i);
@@ -95,7 +105,9 @@ public final class CannonAudioClient {
                 break;
             }
         }
-        queue.add(new CannonAudioClient(packet, arrival));
+        var event = new CannonAudioClient(packet,arrival);
+        event.propagation = pcm ? frames-ticks*(RadarPcmMixer.RATE/20) : 0;
+        queue.add(event);
     }
 
     /** Keep STOP in source order. A burst of distant impacts must not strand a running bed. */
@@ -160,6 +172,15 @@ public final class CannonAudioClient {
             mechanical(mc, cue == LOAD ? "cannon_mix.load." + mm : "aircraft_cannon_" + mm + "mm_bolt", .80f);
             return;
         }
+        if (cue==FIRE && HitSfxClientConfig.independentAudio()) {
+            var p=packet.point();
+            boolean cab=cabin(p.shipId,rider,true);
+            Vec3 source=cab ? ShipAnchor.resolve(mc.level,p) : new Vec3(p.wx,p.wy,p.wz);
+            double d=mc.gameRenderer.getMainCamera().getPosition().distanceTo(source);
+            var old=active.get(key);
+            BattleAcoustics.fire(source,d,cab,gain(packet.gun(),cab,d)*trim,propagation,
+                    old!=null && old.loops!=null);
+        }
         if (!packet.gun().rapid()) {
             if (cue == FIRE) mix(mc, "", trim);
             return;
@@ -184,6 +205,7 @@ public final class CannonAudioClient {
             previous = this;
         }
         previous.packet = packet;
+        previous.propagation = propagation;
         previous.due = clock + TIMEOUT;
         if (cue == SPIN) {
             mechanical(mc, "cannon_mix." + bank(packet.gun()) + ".spin", .68f * trim);
@@ -214,7 +236,7 @@ public final class CannonAudioClient {
             double gain = CannonShake.strength(mm, packet.gun().volley, false, d*1.6, .5);
             if (p.onShip() && p.shipId == rider) gain *= .10;
             if (gain>0) ClientPacketHooks.screenShake(new ScreenShakePacket(
-                    (float)(gain*(cue==BLAST ? .48 : .28)), CannonShake.duration(mm,true)), 0);
+                    (float)(gain*(cue==BLAST ? .48 : .28)), CannonShake.duration(mm,true)), (int)Math.min(3,propagation/(RadarPcmMixer.RATE/20)));
         } else if (p.onShip() && cue>=IMPACT && cue<=SKIP && d<4) {
             ClientPacketHooks.screenShake(new ScreenShakePacket((float)(.12*(1-d/4)),1),0);
         }
@@ -236,7 +258,9 @@ public final class CannonAudioClient {
         float strength = pass ? .72f : cue == IGNITE ? .12f : explosion ? (mm >= 57 ? .80f : .61f) : .50f;
         float volume = strength * HitSfxClientConfig.volume() * HitSfxRules.gain(kind, caliber, d, 1);
         if (cue==IGNITE) volume *= Math.max(0,1-d/40);
-        float pitch = (cue==INTERNAL ? .90f : 1f) * (.965f + RANDOM.nextFloat() * .07f);
+        float pitch = (cue==INTERNAL ? .90f : 1f) * (.97f + RANDOM.nextFloat() * .06f);
+        if (pass) BattleAcoustics.pass(point,volume,cue==PASS_SUPER,mm>=40);
+        if (explosion) BattleAcoustics.explosion(point,d,volume,propagation,cue==AIRBURST,cue==INTERNAL);
         play(mc, name, false, point, volume, pitch);
     }
 
@@ -259,6 +283,8 @@ public final class CannonAudioClient {
         float pitch = bed ? 1 : .98f + RANDOM.nextFloat() * .04f;
         for (int zone = CAB; zone <= FAR; zone++) {
             float volume = level * weight(zone, cab, distance);
+            if (zone==FAR && !cab && HitSfxClientConfig.independentAudio())
+                volume *= (float)Math.sqrt(1-.91*distant(distance));
             if (!bed) {
                 if (volume > .005f) play(mc, event(packet.gun(), zone, part), cab, point, volume, pitch);
                 continue;
@@ -278,16 +304,16 @@ public final class CannonAudioClient {
         }
     }
 
-    private static void play(Minecraft mc, String name, boolean cab, Vec3 point, float gain, float pitch) {
+    private void play(Minecraft mc, String name, boolean cab, Vec3 point, float gain, float pitch) {
         if (gain <= .005f || budget <= 0) return;
         submit(mc, new SimpleSoundInstance(new ResourceLocation("radaraddon", name), SoundSource.BLOCKS,
                 gain, pitch, RANDOM, false, 0, SoundInstance.Attenuation.NONE,
                 cab ? 0 : point.x, cab ? 0 : point.y, cab ? 0 : point.z, cab));
     }
 
-    private static void submit(Minecraft mc, SoundInstance sound) {
+    private void submit(Minecraft mc, SoundInstance sound) {
         budget--;
-        boolean independent = RadarAudioClient.play(sound, 0, false);
+        boolean independent = RadarAudioClient.playFrames(sound, propagation, false);
         if (!independent) mc.getSoundManager().play(sound);
         if (LOG) LOGGER.info("[CANNON_AUDIO] {} independent={}", sound.getLocation(), independent);
     }

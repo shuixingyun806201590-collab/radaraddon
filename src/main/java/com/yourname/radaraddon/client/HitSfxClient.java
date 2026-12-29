@@ -65,10 +65,13 @@ public final class HitSfxClient {
         if (ev == null) return;
         float gain = HitSfxRules.gain(kind, caliber, distance, count) * HitSfxClientConfig.volume();
         if (gain <= 0.01f) return;
-        float pitch = 0.94f + RANDOM.nextFloat() * 0.12f;
+        float pitch = 0.97f + RANDOM.nextFloat() * 0.06f;
         SoundSource src = kind.flyby() ? SoundSource.NEUTRAL : SoundSource.BLOCKS;
         SimpleSoundInstance s = new SimpleSoundInstance(ev.getLocation(), src, gain, pitch, RANDOM, false, 0, SoundInstance.Attenuation.NONE, x, y, z, false);
-        if (!com.yourname.radaraddon.audio.RadarAudioClient.play(s, delay, kind.flyby())) {
+        if (kind.flyby()) com.yourname.radaraddon.audio.BattleAcoustics.pass(new net.minecraft.world.phys.Vec3(x,y,z),
+                gain,kind==HitSfxKind.FLYBY_SUPER,caliber==HitSfxCaliber.LARGE);
+        long frames = kind.flyby() ? 0 : com.yourname.radaraddon.audio.RadarPcmMixer.delayFrames(distance);
+        if (!com.yourname.radaraddon.audio.RadarAudioClient.playFrames(s, frames, kind.flyby())) {
             if (delay > 0) mc.getSoundManager().playDelayed(s, delay);
             else mc.getSoundManager().play(s);
         }
