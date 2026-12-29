@@ -176,7 +176,7 @@ public class FcrSplitProbe {
   check("IR imports retain their legacy host", FleetRackKinds.base(80)==13
         && FleetRackKinds.base(81)==16 && FleetRackKinds.base(82)==16 && !FleetRackKinds.isCloseIr(83));
   check("non-IR racks", !FleetRackKinds.isCloseIr(21) && !FleetRackKinds.isCloseIr(85)
-        && !FleetRackKinds.isCloseIr(86) && !FleetRackKinds.isCloseIr(88));
+        && !FleetRackKinds.isCloseIr(86) && !FleetRackKinds.isCloseIr(87) && !FleetRackKinds.isCloseIr(89));
   Map<String,P> preds = new LinkedHashMap<>();
   preds.put("isAirMineKind", LaserPodRackScan::isAirMineKind); preds.put("isJdamKind", LaserPodRackScan::isJdamKind);
   preds.put("isGlideKind", LaserPodRackScan::isGlideKind); preds.put("isBombKind", LaserPodRackScan::isBombKind);
