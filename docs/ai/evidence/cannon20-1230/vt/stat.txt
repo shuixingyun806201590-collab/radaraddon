@@ -1,0 +1,30 @@
+ .../radaraddon/cannon/AircraftCannonBlock.java     |    5 +
+ .../radaraddon/cannon/AircraftCannonProfile.java   |   43 +-
+ .../radaraddon/cannon/AircraftCannonRegistry.java  |    1 +
+ .../radaraddon/cannon/AircraftCannonShell.java     |   33 +-
+ .../com/yourname/radaraddon/cannon/CannonAmmo.java |    4 +-
+ .../yourname/radaraddon/cannon/CannonMagazine.java |   13 +-
+ .../radaraddon/cannon/CannonRadarNetwork.java      |    2 +-
+ .../radaraddon/cannon/CannonSettingsNetwork.java   |    2 +-
+ .../radaraddon/cannon/CannonSupplyItem.java        |    4 +-
+ .../yourname/radaraddon/cannon/CannonVtFuse.java   |   68 ++
+ .../radaraddon/cannon/CannonVtTargets.java         |   85 ++
+ .../radaraddon/cannon/seat/SeatCannonControl.java  |    8 +
+ .../radaraddon/ctab/CreativeSubTabRules.java       |    4 +-
+ .../resources/assets/radaraddon/lang/en_us.json    |    3 +
+ .../resources/assets/radaraddon/lang/zh_cn.json    |    3 +
+ .../assets/radaraddon/models/item/ammo_vt.json     | 1081 ++++++++++++++++++++
+ .../assets/radaraddon/textures/block/ammo_vt.png   |  Bin 0 -> 454 bytes
+ .../resources/data/radaraddon/recipes/ammo_vt.json |   25 +
+ tools/ai/cannon20/Cannon20Probe.java               |  115 ++-
+ tools/ai/cannon20/README.md                        |   16 +-
+ tools/ai/cannon20/pack.py                          |    3 +-
+ tools/ai/cannon20/run-seat.sh                      |    3 +
+ tools/ai/cannon20/run.sh                           |    6 +-
+ tools/ai/cannon20/tests/CannonAmmoTest.java        |   20 +-
+ tools/ai/cannon20/tests/CannonRadarTest.java       |    3 +-
+ tools/ai/cannon20/tests/CannonVtTest.java          |   76 ++
+ tools/ai/cannon20/tests/resources.py               |   10 +-
+ tools/ai/cannon20/tests/run.py                     |    3 +-
+ tools/art/aircraft_cannon.py                       |   10 +-
+ 29 files changed, 1589 insertions(+), 60 deletions(-)
