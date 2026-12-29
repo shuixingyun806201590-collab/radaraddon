@@ -117,8 +117,8 @@ public final class CannonPlacementTest {
                 }
             }
         }
-        check(cases == 8 * 4 * 6, "missing profiles or directions");
-        System.out.printf("CannonPlacementTest PASS guns=8 headings=4 clicked_faces=6 placements=%d checks=%d%n",
+        check(cases == 9 * 4 * 6, "missing profiles or directions");
+        System.out.printf("CannonPlacementTest PASS guns=9 headings=4 clicked_faces=6 placements=%d checks=%d%n",
                 cases, checks);
     }
 }

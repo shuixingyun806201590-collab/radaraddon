@@ -1961,5 +1961,77 @@
       {"name": "radaraddon:cannon_mix/blast/heavy_far_2", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 640},
       {"name": "radaraddon:cannon_mix/blast/heavy_far_3", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 640}
     ]
+  },
+  "cannon_mix.h127.cab_start": {
+    "subtitle": "subtitles.radaraddon.aircraft_hmg_127_fire_loop",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/h127/cab_start", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400}
+    ]
+  },
+  "cannon_mix.h127.cab_loop": {
+    "subtitle": "subtitles.radaraddon.aircraft_hmg_127_fire_loop",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/h127/cab_loop", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400}
+    ]
+  },
+  "cannon_mix.h127.cab_end": {
+    "subtitle": "subtitles.radaraddon.aircraft_hmg_127_fire_loop",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/h127/cab_end", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400}
+    ]
+  },
+  "cannon_mix.h127.near_start": {
+    "subtitle": "subtitles.radaraddon.aircraft_hmg_127_fire_loop",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/h127/near_start", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400}
+    ]
+  },
+  "cannon_mix.h127.near_loop": {
+    "subtitle": "subtitles.radaraddon.aircraft_hmg_127_fire_loop",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/h127/near_loop", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400}
+    ]
+  },
+  "cannon_mix.h127.near_end": {
+    "subtitle": "subtitles.radaraddon.aircraft_hmg_127_fire_loop",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/h127/near_end", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400}
+    ]
+  },
+  "cannon_mix.h127.mid_start": {
+    "subtitle": "subtitles.radaraddon.aircraft_hmg_127_fire_loop",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/h127/mid_start", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400}
+    ]
+  },
+  "cannon_mix.h127.mid_loop": {
+    "subtitle": "subtitles.radaraddon.aircraft_hmg_127_fire_loop",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/h127/mid_loop", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400}
+    ]
+  },
+  "cannon_mix.h127.mid_end": {
+    "subtitle": "subtitles.radaraddon.aircraft_hmg_127_fire_loop",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/h127/mid_end", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400}
+    ]
+  },
+  "cannon_mix.h127.far_start": {
+    "subtitle": "subtitles.radaraddon.aircraft_hmg_127_fire_loop",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/h127/far_start", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400}
+    ]
+  },
+  "cannon_mix.h127.far_loop": {
+    "subtitle": "subtitles.radaraddon.aircraft_hmg_127_fire_loop",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/h127/far_loop", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400}
+    ]
+  },
+  "cannon_mix.h127.far_end": {
+    "subtitle": "subtitles.radaraddon.aircraft_hmg_127_fire_loop",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/h127/far_end", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 400}
+    ]
   }
 }

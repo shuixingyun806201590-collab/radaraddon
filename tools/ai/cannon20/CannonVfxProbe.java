@@ -67,6 +67,7 @@ public final class CannonVfxProbe {
         }
         Block gun() {
             return switch (model) {
+                case HMG_127 -> com.yourname.radaraddon.cannon.AircraftCannonRegistry.HMG_127.get();
                 case SINGLE_20 -> GUN.get();
                 case SINGLE_30 -> GUN30.get();
                 case ROTARY_20 -> GUN_ROTARY.get();
@@ -79,6 +80,7 @@ public final class CannonVfxProbe {
         }
         double feedZ() {
             return switch (model) {
+                case HMG_127 -> 1.20;
                 case SINGLE_20 -> 1.50;
                 case SINGLE_30 -> 1.70;
                 case ROTARY_20 -> 1.68;
@@ -320,6 +322,7 @@ public final class CannonVfxProbe {
         Vec3 tip = muzzle();
         double size = (scene.model.caliberMm-20)/55d;
         double rear = switch (scene.model) {
+            case HMG_127 -> 1.71875;
             case SINGLE_20, ROTARY_20 -> 2.25;
             case SINGLE_30 -> 2.625;
             case SINGLE_40, TWIN -> 3.4375;

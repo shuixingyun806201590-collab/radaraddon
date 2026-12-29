@@ -13,12 +13,12 @@ public final class CannonShakeTest {
     }
 
     public static void main(String[] args) {
-        int[] mm = {20, 20, 30, 30, 30, 40, 57, 75};
-        int[] shots = {1, 2, 1, 2, 3, 1, 1, 1};
-        int[] close = {6,6,8,8,8,12,16,20}, cutoff = {24,24,36,36,36,52,68,88};
-        int[] ticks = {2,2,3,3,3,5,7,10};
-        double[] frontal = {.45,.65,.9,1.15,1.4,2,3,4.2};
-        double[] side = {.45,.65,.9,1.15,1.4,2.4,3.5,5};
+        int[] mm = {12, 20, 20, 30, 30, 30, 40, 57, 75};
+        int[] shots = {1, 1, 2, 1, 2, 3, 1, 1, 1};
+        int[] close = {4,6,6,8,8,8,12,16,20}, cutoff = {16,24,24,36,36,36,52,68,88};
+        int[] ticks = {1,2,2,3,3,3,5,7,10};
+        double[] frontal = {.22,.45,.65,.9,1.15,1.4,2,3,4.2};
+        double[] side = {.30,.45,.65,.9,1.15,1.4,2.4,3.5,5};
         for (int i=0; i<mm.length; i++) {
             int c = mm[i], n = shots[i];
             if (i>0) check(strength(c,n,false,0,0) > strength(mm[i-1],shots[i-1],false,0,0));
@@ -87,6 +87,6 @@ public final class CannonShakeTest {
         check(roll(1,1)>0 && roll(2,1)<0);
         for (int k=0; k<512; k++) check(Math.abs(roll(k*.125,6))<=.96);
         equal(wave.sample(323),0);
-        System.out.println("CannonShakeTest PASS 8 profiles, VT, range, delay, cabin, roll and 15360 rapid pulses.");
+        System.out.println("CannonShakeTest PASS 9 profiles, VT, range, delay, cabin, roll and 15360 rapid pulses.");
     }
 }

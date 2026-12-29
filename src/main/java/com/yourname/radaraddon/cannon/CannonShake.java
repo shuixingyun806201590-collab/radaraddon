@@ -13,6 +13,7 @@ public final class CannonShake {
 
     public static int near(int mm) {
         return switch (mm) {
+            case 12 -> 4;
             case 20 -> 6;
             case 30 -> 8;
             case 40 -> 12;
@@ -24,6 +25,7 @@ public final class CannonShake {
 
     public static int far(int mm) {
         return switch (mm) {
+            case 12 -> 16;
             case 20 -> 24;
             case 30 -> 36;
             case 40 -> 52;
@@ -35,6 +37,7 @@ public final class CannonShake {
 
     public static int duration(int mm, boolean burst) {
         int ticks = switch (mm) {
+            case 12 -> 1;
             case 20 -> 2;
             case 30 -> 3;
             case 40 -> 5;
@@ -58,6 +61,7 @@ public final class CannonShake {
         if (!(distance >= 0 && distance < far(mm)) || !Double.isFinite(broadside)) return 0;
         double side = Math.max(0, Math.min(1, broadside));
         double peak = switch (mm) {
+            case 12 -> .22 + .08 * side;
             case 20 -> volley > 1 ? .65 : .45;
             case 30 -> volley > 2 ? 1.40 : volley > 1 ? 1.15 : .90;
             case 40 -> 2.0 + .4 * side;

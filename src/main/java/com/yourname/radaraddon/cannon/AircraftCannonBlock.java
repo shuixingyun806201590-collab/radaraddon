@@ -73,6 +73,7 @@ public final class AircraftCannonBlock extends BaseEntityBlock implements IWrenc
                 }
                 case SINGLE_30 -> Shapes.or(segment(state, -20, -13, 2), segment(state, -13, 0, 1.7),
                         segment(state, 0, 14, 1.5), segment(state, 14, 20, 1.65));
+                case HMG_127 -> Shapes.or(segment(state, -12.5, 10.75, 1.15), segment(state, 10.75, 12.5, .68));
                 case SINGLE_20 -> Shapes.or(segment(state, -18, -12, 1.5), segment(state, -12, 0, 1.2),
                         segment(state, 0, 13, 1.05), segment(state, 13, 18, 1.15));
             };
@@ -118,6 +119,8 @@ public final class AircraftCannonBlock extends BaseEntityBlock implements IWrenc
                     .move(right.scale(2.285/16)).move(up.scale(3.755/16));
             case SINGLE_40 -> IWrenchTunableMount.axial(state, -55, -23, 5.605, 7.645)
                     .move(right.scale(2.105/16)).move(up.scale(3.645/16));
+            case HMG_127 -> IWrenchTunableMount.axial(state, -27.5, -12.5, 2.58, 3.535)
+                    .move(right.scale(.71/16)).move(up.scale(1.715/16));
             case SINGLE_30 -> IWrenchTunableMount.axial(state, -42, -20, 6.375, 4.25).move(right.scale(2.625/16));
             case HEAVY -> IWrenchTunableMount.axial(state, -74, -22, 8.94, 10.115)
                     .move(right.scale(.94/16)).move(up.scale(2.115/16));

@@ -26,6 +26,7 @@ public final class AircraftCannonRegistry {
     private static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(ForgeRegistries.ENTITY_TYPES, NS);
     private static final DeferredRegister<SoundEvent> SOUNDS = DeferredRegister.create(ForgeRegistries.SOUND_EVENTS, NS);
 
+    public static final RegistryObject<Block> HMG_127 = gun(AircraftCannonProfile.HMG_127);
     public static final RegistryObject<Block> GUN = gun(AircraftCannonProfile.SINGLE_20);
     public static final RegistryObject<Block> GUN30 = gun(AircraftCannonProfile.SINGLE_30);
     public static final RegistryObject<Block> GUN40 = gun(AircraftCannonProfile.SINGLE_40);
@@ -40,7 +41,7 @@ public final class AircraftCannonRegistry {
     public static final RegistryObject<Item> APDS = ITEMS.register("ammo_apds", () -> new CannonSupplyItem(CannonAmmo.APDS));
     public static final RegistryObject<Item> VT = ITEMS.register("ammo_vt", () -> new CannonSupplyItem(CannonAmmo.VT));
     public static final RegistryObject<BlockEntityType<AircraftCannonBlockEntity>> GUN_BE = BES.register(GUN_ID,
-            () -> BlockEntityType.Builder.of(AircraftCannonBlockEntity::new, GUN.get(), GUN30.get(), GUN_ROTARY.get(), GUN_HEAVY.get(), GUN_TWIN.get(), GUN40.get(), GUN57.get(), GUN75.get()).build(null));
+            () -> BlockEntityType.Builder.of(AircraftCannonBlockEntity::new, GUN.get(), GUN30.get(), GUN_ROTARY.get(), GUN_HEAVY.get(), GUN_TWIN.get(), GUN40.get(), GUN57.get(), GUN75.get(), HMG_127.get()).build(null));
     public static final RegistryObject<EntityType<AutocannonShellEntity>> SHELL = shell(ROUND_ID);
     public static final RegistryObject<EntityType<AutocannonShellEntity>> SHELL30 = shell("shell_30mm_autocannon");
     public static final RegistryObject<EntityType<AutocannonShellEntity>> SHELL40 = shell("shell_40mm_autocannon");

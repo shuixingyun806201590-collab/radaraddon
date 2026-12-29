@@ -12,6 +12,7 @@ public final class CannonSoundRules {
 
     public static String bank(AircraftCannonProfile profile) {
         return switch (profile) {
+            case HMG_127 -> "h127";
             case ROTARY_20 -> "r20";
             case HEAVY -> "r30";
             case TWIN -> "t30";
@@ -32,6 +33,7 @@ public final class CannonSoundRules {
     public static float gain(AircraftCannonProfile gun, boolean cabin, double distance) {
         if (!Double.isFinite(distance) || distance < 0) return 0;
         double base = switch (gun) {
+            case HMG_127 -> .73;
             case SINGLE_20 -> .86;
             case SINGLE_40 -> .98;
             case SINGLE_57, SINGLE_75 -> 1;

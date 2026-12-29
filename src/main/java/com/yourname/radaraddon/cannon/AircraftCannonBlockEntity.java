@@ -180,7 +180,7 @@ public final class AircraftCannonBlockEntity extends BlockEntity {
             return recoil.travel() * (1 - t) * (1 - t) * (1 + 2*t);
         }
         double t = elapsed * .5;
-        return t < 0 || t >= 1 ? 0 : (1 - t) * (1 - t) * (profile.large() ? 1.4 : 1);
+        return t < 0 || t >= 1 ? 0 : (1 - t) * (1 - t) * (profile.large() ? 1.4 : profile == AircraftCannonProfile.HMG_127 ? .48 : 1);
     }
 
     public static void tick(Level level, BlockPos pos, BlockState state, AircraftCannonBlockEntity gun) {

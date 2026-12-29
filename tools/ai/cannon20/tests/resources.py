@@ -13,7 +13,7 @@ ASSETS = MAIN / 'resources/assets/radaraddon'
 DATA = MAIN / 'resources/data/radaraddon'
 NS = 'radaraddon:'
 # Extents relative to the centre of the mounting block in authored model pixels.
-GUNS = {'aircraft_cannon_20mm': (-18, 36), 'aircraft_cannon_30mm': (-20, 42),
+GUNS = {'aircraft_hmg_127mm': (-12.5, 27.5), 'aircraft_cannon_20mm': (-18, 36), 'aircraft_cannon_30mm': (-20, 42),
         'aircraft_cannon_rotary_20mm': (-18, 36), 'heavy_rotary_cannon_30mm': (-22, 74),
         'twin_autocannon_30mm': (-20, 54), 'aircraft_cannon_40mm': (-23, 55),
         'aircraft_cannon_57mm': (-40, 62), 'aircraft_cannon_75mm': (-37, 65)}
@@ -22,7 +22,8 @@ MOVING = {'aircraft_cannon_rotary_20mm': '_drum', 'heavy_rotary_cannon_30mm': '_
 # The two long sleeves partially overlap their fixed shrouds at rest.
 JOINTS = {'aircraft_cannon_57mm': (22.88, 30), 'aircraft_cannon_75mm': (5.69, 37.4)}
 # Outside Y of exposed magazine (if any), cartridge count, length and base radius.
-INLETS = {'aircraft_cannon_20mm': (None, 9, 4.94, .33809),
+INLETS = {'aircraft_hmg_127mm': (5.24443, 11, 3.54, .29183),
+          'aircraft_cannon_20mm': (None, 9, 4.94, .33809),
           'aircraft_cannon_30mm': (None, 9, 9.81, .52890),
           'twin_autocannon_30mm': (None, 10, 7.05, .35846),
           'aircraft_cannon_rotary_20mm': (5.55109, 14, 6.20, .35134),
@@ -88,6 +89,7 @@ def registry():
 def language():
     keys = {f'{kind}.radaraddon.{name}' for kind, ids in (
         ('block', GUNS), ('item', AMMO), ('entity', SHELLS), ('subtitles', EVENTS)) for name in ids}
+    keys.add("subtitles.radaraddon.aircraft_hmg_127_fire_loop")
     keys.update(['hud.radaraddon.mount_shift', 'hud.radaraddon.mount_edit', 'block.radaraddon.rack_visual_shift.wrench'])
     keys.update('tooltip.radaraddon.cannon_' + k for k in 'full heat cooling ammo supply fire belt vt_unsupported vt_supply'.split())
     keys.update('ui.radaraddon.cannon.' + k for k in
@@ -205,7 +207,7 @@ def models():
             require(state['model'] == NS+'block/'+gun and (state.get('x', 0), state.get('y', 0)) == xy,
                     f'{gun}: orientation {direction}')
         # All three heavy single barrels share the 30 mm atlas.
-        skin = NS + 'block/aircraft_cannon_' + ('20mm' if gun.endswith('20mm') else '30mm')
+        skin = NS + 'block/aircraft_cannon_' + ('20mm' if gun.endswith(('20mm','127mm')) else '30mm')
         fixed, moving = JOINTS.get(gun, (-front, -front))
         faces = mesh(load(ASSETS / f'models/block/{gun}.json'), gun, skin, (fixed if gun in MOVING else front, rear))
         if gun in MOVING:

@@ -14,6 +14,7 @@ else:
 # beneath a set of rolled shields, then continues onto the exposed articulated run.
 # X, Z, roof ordinate, compression rim, bend tangent, bend radius, hidden tongue length.
 SEATS={
+    127:(7.88,30.24,11.28,11.71,11.91,.82,.98),
     20:(7.54,39.97,10.925,11.64,11.87,1.02,1.24),
     30:(5.63,63.25,15.20,16.66,17.08,1.87,2.10),
     40:(9.49,50.40,15.70,16.53,16.87,1.40,1.53),
@@ -22,6 +23,9 @@ SEATS={
     57:(9.27,90.38,15.19,16.14,16.51,1.83,1.50),
     75:(8.00,89.24,15.26,16.36,16.81,2.18,1.73)}
 SPEC={
+ 127:(3.54,11,8,[
+    (8.70,12.73,30.24),(9.52,12.57,29.81),(10.24,12.04,28.97),(10.64,11.18,27.92),
+    (10.69,10.21,26.86),(10.47,9.15,25.93),(10.21,8.13,25.31),(9.86,7.58,25.07),(9.39,7.32,24.99)]),
  20:(6.20,14,9,[
     (8.56,12.89,39.97),(10.03,12.68,38.73),(11.56,11.81,36.55),(12.38,10.45,34.58),
     (12.49,8.87,32.70),(12.00,7.46,31.12),(11.45,6.17,30.45),(10.34,5.38,30.04)]),
@@ -201,9 +205,9 @@ class Route:
             t=j*.5
             x,y,z,nx,ny=self.base(t)
             ox,oy=x-.914*self.pitch*nx,y-.914*self.pitch*ny
-            if self.k in (40,57):
+            if self.k in (40,57,127):
                 # Stay outside the throat of the offset saddle magazine.
-                cx=10.54 if self.k==57 else 9.65
+                cx={40:9.65,57:10.54,127:8.60}[self.k]
                 ix=cx+.18*(ox-cx)
                 iy=8+.342*(oy-8)
             else:
@@ -221,7 +225,7 @@ class Route:
         under=add('chute_liner');tracks=add('articulated_shoes');ribs=add('transverse_ribs')
         flanges=add('flanges');links=add('chain_guides')
         compact=self.k not in SEATS
-        clips=add('feed_clips') if compact or self.k in (57,75) else None
+        clips=add('feed_clips') if compact or self.k in (57,75,127) else None
         if not compact:self.mount(add('mounting_saddle'))
         self.strip(under,0,n,-1.12*p,-.46*p,-b-.13*p,b+.13*p,[1,0,1,1],1,steps=2*n)
         for side in [-1,1]:
@@ -255,7 +259,7 @@ def attach(r,socket,elbow,seat):
         if closure:spans(m,loops[-1][1],loops[0][1],1)
     # Continuous female opening. The seat passes through the roof and the two raised shoulders.
     # Stepped outer rim, bright machined arris, a thin compression seam and recessed lining.
-    l={20:.81,30:.94,40:.665,57:.69,75:.80}[r.k]
+    l={20:.81,30:.94,40:.665,57:.69,75:.80,127:.76}[r.k]
     rows=[(cut,1.23,l-.12,.27 if r.k==40 else .21,0),(rim-.32*p,1.23,l-.12,.21,1),
           (rim-.295*p,1.35,l,.24,3),(rim-.14*p,1.35,l,.24,2),
           (rim-.065*p,1.29,l-.06,.20,3),(rim-.064*p,1.24,l-.115,.19,1),
@@ -353,7 +357,7 @@ def aperture(k,r=None):
            ([0,0,1],l),([0,0,-1],l)]+[([a,0,b],w+l-cut) for a in (-1,1) for b in (-1,1)]
     return [(np.array(n),d+org@np.array(n)) for n,d in sides]
 def open_roof(k,source):
-    tiles=(atlas() if k==20 else heavy_atlas())[1]
+    tiles=(atlas() if k in (20,127) else heavy_atlas())[1]
     new=Mesh()
     planes=aperture(k)
     for face,mat in source.faces:

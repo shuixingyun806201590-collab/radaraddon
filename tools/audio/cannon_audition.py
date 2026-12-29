@@ -13,6 +13,7 @@ PAGE = ROOT / 'build/cannon-listen/航炮试听.html'
 VIEWS = ('cab', 'near', 'mid', 'far')
 CALIBERS = (20, 30, 40, 57, 75)
 LOOPS = {
+    'h127': None,
     'r20': 'aircraft_cannon_rotary_20mm_fire_loop',
     'r30': 'heavy_rotary_cannon_30mm_fire_loop',
     't30': 'twin_autocannon_30mm_fire_loop',
@@ -46,7 +47,8 @@ def clips():
                 key = f's{mm}/{view}_{i}'
                 yield key, 'cannon_mix/' + key
     for gun, event in LOOPS.items():
-        yield 'old/' + gun, next(original(event, 1))
+        if event:
+            yield 'old/' + gun, next(original(event, 1))
         for view in VIEWS:
             for part in ('start', 'loop', 'end'):
                 key = f'{gun}/{view}_{part}'
@@ -65,8 +67,8 @@ def generate():
         if not data.startswith(b'OggS') or b'\x01vorbis' not in data[:128]:
             raise ValueError(f'Expected Ogg Vorbis at {path}')
         encoded[key] = base64.b64encode(data).decode('ascii')
-    if len(encoded) != 138:
-        raise ValueError('Expected 110 new and 28 original clips')
+    if len(encoded) != 150:
+        raise ValueError('Expected 122 new and 28 original clips')
     return HTML.replace('__AUDIO__', json.dumps(encoded, separators=(',', ':')))
 
 
@@ -154,7 +156,7 @@ header{padding-bottom:16px}
 .console{grid-template-columns:auto}
 aside{padding:10px;border-right:0;border-bottom:1px solid var(--line)}
 aside .hint, #rack .bore{display:none}
-#rack{grid-template-columns:repeat(4,1fr);gap:4px}
+#rack{grid-template-columns:repeat(3,1fr);gap:4px}
 #rack button{display:grid;text-align:center;gap:0;padding:6px 0;background:#1b252d}
 #rack span{font-size:12px}
 #rack b{font-size:14px}
@@ -238,6 +240,7 @@ const files=__AUDIO__;
 const $=id=>document.getElementById(id), RATE=44100;
 const guns={
  // Tick intervals from CannonCycle; rapid bursts count powered ticks after spin-up.
+ h127:{name:'重机枪',gain:.73,volley:1,ticks:[1],shots:[6,64],supply:20,newOnly:true},
  s20:{name:'单管',gain:.86,ticks:[2],shots:[4,24]},
  r20:{name:'六管',gain:.94,barrels:6,volley:2,spin:.25,ticks:[1],shots:[8,48]},
  s30:{name:'单管',gain:.94,ticks:[3],shots:[3,16]},
@@ -261,7 +264,7 @@ function bore(n){
  return '<svg class="bore" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="none" stroke="currentColor" stroke-width="1.5"/>'+dots+'</svg>';
 }
 for(const [id,g] of Object.entries(guns)){
- g.mm=Number(id.slice(1));
+ g.mm=id==='h127'?12.7:Number(id.slice(1));
  g.rpm=Math.round(1200*(g.volley||1)*g.ticks.length/g.ticks.reduce((a,b)=>a+b));
  $('rack').insertAdjacentHTML('beforeend','<button data-id="'+id+'">'+bore(g.barrels||1)+'<b>'+g.mm+' <small>mm</small></b><span>'+g.name+'</span></button>');
 }
@@ -278,11 +281,12 @@ function sequence(s,old){
  const {rack:id,view,mode}=s;
  const g=guns[id], d=meters[view], n=g.shots[mode==='long'?1:0];
  const parts=[];
+ if(g.newOnly && old)return parts;
  function add(key,at,volume=1,rate=1,loop=0,attack=.001,release=.01,initial=0){
    parts.push({key,at,volume,rate,loop,attack,release,initial});
  }
  if(mode==='load'){
-   for(let i=1;i<=2;i++)add((old?'old/':'')+'load/'+g.mm+'_'+i,0);
+   for(let i=1;i<=2;i++)add((old?'old/':'')+'load/'+(g.supply||g.mm)+'_'+i,0);
  }else if(g.volley){
    const dry=mode==='spin';
    const start=dry ? .15 : g.spin||0, duration=n*.05, stop=dry?start:start+duration;
@@ -379,12 +383,14 @@ async function pair(s){
 }
 function paint(){
  const g=guns[state.rack];
+ if(g.newOnly)state.version='new';
+ $('version').querySelector('[data-id=old]').disabled=!!g.newOnly;
  if(!g.spin&&state.mode==='spin')state.mode='short';
  $('spin').hidden=!g.spin;
  for(const key of groupIDs){
    for(const b of $(key).querySelectorAll('button'))b.setAttribute('aria-pressed',b.dataset.id===state[key]);
  }
- $('name').textContent=g.mm+' mm '+g.name+(state.rack==='s75'?'':'航炮');
+ $('name').textContent=g.mm+' mm '+(state.rack==='h127'?'航空重机枪':g.name+(state.rack==='s75'?'':'航炮'));
  const count=g.shots[state.mode==='long'?1:0]*(g.volley||1);
  const action=state.mode==='spin'?'短按 150 ms，未出膛':state.mode==='load'?'两种装填声依次播放':count+' 发';
  $('meta').textContent=g.rpm+' 发 / 分'+(g.spin?'　·　预转 '+g.spin*1000+' ms':'')+'　·　'+action;
@@ -420,6 +426,7 @@ async function update(){
    $('wav').disabled=false;
    $('info').textContent=match?'按有效段平均响度匹配 A / B，保留各自的起音和尾声。':'按单炮距离估算衰减，保留新旧音效的音量差异。';
    if(state.mode==='load')$('info').textContent+=' 同口径共用装填声。';
+   if(guns[state.rack].newOnly)$('info').textContent=state.mode==='load'?'12.7 mm 与 20 mm 共用装填声。':'新增机型，仅有新版音效。';
    draw(0);
    if(playWanted)start(0);
    else setStatus();
@@ -570,4 +577,4 @@ if __name__ == '__main__':
     page = generate()
     PAGE.parent.mkdir(parents=True, exist_ok=True)
     PAGE.write_text(page, encoding='utf-8', newline='\n')
-    print(f'{PAGE} ({PAGE.stat().st_size / 1048576:.2f} MiB, 138 Ogg clips)')
+    print(f'{PAGE} ({PAGE.stat().st_size / 1048576:.2f} MiB, 150 Ogg clips)')

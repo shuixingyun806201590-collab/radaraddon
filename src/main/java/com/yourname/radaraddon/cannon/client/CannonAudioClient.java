@@ -151,7 +151,7 @@ public final class CannonAudioClient {
             return;
         }
         if (cue == LOAD || cue == EMPTY) {
-            int mm = packet.gun().caliberMm;
+            int mm = Math.max(20, packet.gun().caliberMm);
             mechanical(mc, cue == LOAD ? "cannon_mix.load." + mm : "aircraft_cannon_" + mm + "mm_bolt", .80f);
             return;
         }

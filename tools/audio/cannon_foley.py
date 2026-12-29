@@ -28,8 +28,9 @@ BLASTS = ("light", "medium", "heavy")
 
 
 def mix_events():
-    """The 74 event keys, subtitle keys, ranges and paths used by the client."""
-    loops = {"r20": "aircraft_cannon_rotary_20mm_fire_loop",
+    """The 86 event keys, subtitle keys, ranges and paths used by the client."""
+    loops = {"h127": "aircraft_hmg_127_fire_loop",
+             "r20": "aircraft_cannon_rotary_20mm_fire_loop",
              "r30": "heavy_rotary_cannon_30mm_fire_loop",
              "t30": "twin_autocannon_30mm_fire_loop"}
     for mm in CALIBERS:
@@ -41,7 +42,7 @@ def mix_events():
         for view in VIEWS:
             for part in ("start", "loop", "end"):
                 yield f"{gun}.{view}_{part}", subtitle, 400, [f"{gun}/{view}_{part}"]
-        if gun != "t30":
+        if gun.startswith("r"):
             for part in ("spin", "coast"):
                 yield f"{gun}.{part}", f"aircraft_cannon_{gun[1:]}mm_bolt", 40, [f"{gun}/{part}"]
     for mm in CALIBERS:
@@ -139,7 +140,7 @@ def validate():
                 assert .6 <= peak <= .87 and np.max(abs(pcm[-60:])) < .01
                 print(f"{path:24s} {len(pcm)/RATE:.3f}s peak={peak:.3f} rms={rms(pcm):.3f}")
     assert {n for n in events if n.startswith("cannon_mix.")} == expected
-    assert len(files) == 137 and len(expected) == 74
+    assert len(files) == 149 and len(expected) == 86
     print(f"Verified {len(expected)} events and {len(files)} decoded mono effects.")
 
 
