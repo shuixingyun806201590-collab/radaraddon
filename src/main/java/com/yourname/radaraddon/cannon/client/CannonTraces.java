@@ -6,7 +6,9 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.yourname.radaraddon.cannon.AircraftCannonProfile;
+import com.yourname.radaraddon.cannon.CannonAmmo;
 import com.yourname.radaraddon.cannon.CannonFlight;
+import com.yourname.radaraddon.cannon.CannonVisuals;
 import com.yourname.radaraddon.cannon.CannonTracePacket;
 import com.yourname.radaraddon.client.ImmediateMeshGuard;
 import com.yourname.radaraddon.client.ParticleWaterDepth;
@@ -18,6 +20,7 @@ import java.util.LinkedHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
@@ -35,6 +38,9 @@ public final class CannonTraces {
     private static final int CAPACITY = 512;
     private static final LinkedHashMap<Integer, CannonStreak> ACTIVE = new LinkedHashMap<>();
     private static final ImmediateMeshGuard MESH = ImmediateMeshGuard.worldGlow("cannon-traces", 65536);
+    private static final ImmediateMeshGuard SMOKE = ImmediateMeshGuard.worldColor("cannon-ribbons", 65536);
+    private static final CannonTrailMesh TRAIL = new CannonTrailMesh();
+    private static final CannonSmokeTrails TRAILS = new CannonSmokeTrails();
     private static ClientLevel world;
 
     private CannonTraces() {}
@@ -43,16 +49,16 @@ public final class CannonTraces {
         ClientLevel level = Minecraft.getInstance().level;
         if (level == null || !packet.dimension().equals(level.dimension().location()) || !VsPhysics.isLiveLevel(level)) return;
         if (level != world) {
-            ACTIVE.clear();
+            reset();
             world = level;
         }
         for (var trace : packet.traces()) {
-            if (!trace.tracer() || !packet.gun().accepts(trace.ammo())) continue;
+            if (!packet.gun().accepts(trace.ammo())) continue;
             double speedSq = trace.velocity().lengthSqr();
             if (!(speedSq > 1e-10 && speedSq <= 128 * 128) || !Double.isFinite(trace.muzzle().lengthSqr())) continue;
             ACTIVE.remove(trace.id());
             if (ACTIVE.size() >= CAPACITY) ACTIVE.remove(ACTIVE.keySet().iterator().next());
-            CannonStreak streak = new CannonStreak(packet.gun(), trace.muzzle(), trace.velocity());
+            CannonStreak streak = new CannonStreak(packet.gun(), trace);
             streak.prepare(level);
             ACTIVE.put(trace.id(), streak);
         }
@@ -65,20 +71,26 @@ public final class CannonTraces {
         if (streak == null || streak.hit != null) return;
         streak.hit = point;
         streak.limit();
+        if (streak.rewound) TRAILS.trim(id, point);
     }
 
     @SubscribeEvent public static void tick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END || world == null) return;
         Minecraft mc = Minecraft.getInstance();
         if (world != mc.level) { reset(); return; }
-        if (mc.isPaused() || ACTIVE.isEmpty()) return;
+        if (mc.isPaused()) return;
+        TRAILS.advance();
+        if (ACTIVE.isEmpty()) return;
         try (ShipRayQuery ignored = ShipRayQuery.open()) {
             var it = ACTIVE.values().iterator();
             while (it.hasNext()) {
                 CannonStreak streak = it.next();
+                if (streak.tick == world.getGameTime()) continue;
+                if (streak.loaded && !streak.rewound)
+                    TRAILS.offer(streak.id, streak.fx, streak.from, streak.to, streak.smokeColor);
                 if (streak.terminal || streak.age >= streak.gun.lifetime()) {
                     it.remove();
-                } else if (streak.tick != world.getGameTime()) {
+                } else {
                     streak.from = streak.to;
                     streak.velocity = CannonFlight.velocity(streak.gun, streak.velocity);
                     streak.prepare(world);
@@ -88,72 +100,59 @@ public final class CannonTraces {
     }
 
     @SubscribeEvent public static void render(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || ACTIVE.isEmpty()
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || (ACTIVE.isEmpty() && TRAILS.size() == 0)
                 || world != Minecraft.getInstance().level || ParticleWaterDepth.skipFrame()) return;
         Vec3 eye = event.getCamera().getPosition();
         double far = RenderSystem.getShaderFogEnd();
         if (!(far > 0)) far = 160;
-        far = Math.min(160, far);
+        far = Math.min(320, far);
         double near = Math.min(far - .001, RenderSystem.getShaderFogStart());
         if (!MESH.tryEnter()) return;
         WorldRenderState state = null;
         try {
-            VertexConsumer out = null;
-            for (CannonStreak streak : ACTIVE.values()) {
-                if (!streak.loaded) continue;
-                Vec3 head = streak.terminal ? streak.to : streak.from.lerp(streak.to, event.getPartialTick());
-                double distance = head.distanceTo(eye);
-                if (distance >= far || distance < .01) continue;
-                double length = Math.min(2.7, Math.max(1.8, streak.velocity.length() * .26));
-                if (streak.age == 1 || streak.terminal) length = Math.min(length, head.distanceTo(streak.from));
-                if (length < .0001) continue;
-                if (out == null) {
-                    state = new WorldRenderState(false);
-                    RenderSystem.setShader(GameRenderer::getPositionColorShader);
-                    RenderSystem.setShaderColor(1, 1, 1, 1);
-                    RenderSystem.enableDepthTest();
-                    RenderSystem.depthFunc(GL11.GL_LEQUAL);
-                    RenderSystem.depthMask(false);
-                    RenderSystem.disableCull();
-                    RenderSystem.enableBlend();
-                    RenderSystem.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE);
-                    out = MESH.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+            state = new WorldRenderState(false);
+            RenderSystem.setShader(GameRenderer::getPositionColorShader);
+            RenderSystem.setShaderColor(1, 1, 1, 1);
+            RenderSystem.enableDepthTest();
+            RenderSystem.depthFunc(GL11.GL_LEQUAL);
+            RenderSystem.depthMask(false);
+            RenderSystem.disableCull();
+            RenderSystem.enableBlend();
+            Matrix4f pose = event.getPoseStack().last().pose();
+            TRAIL.frame(near, far, Minecraft.getInstance().getWindow().getHeight(), event.getProjectionMatrix().m11());
+            double partial = event.getPartialTick();
+            VertexConsumer smoke = SMOKE.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+            if (!ACTIVE.isEmpty()) {
+                VertexConsumer glow = MESH.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+                for (CannonStreak streak : ACTIVE.values()) {
+                    if (!streak.loaded) continue;
+                    double fraction = streak.terminal ? 1 : partial;
+                    if (!streak.rewound)
+                        TRAIL.smoke(pose, smoke, eye, streak.id, streak.fx, streak.from, streak.to, fraction, 0, streak.smokeColor);
+                    if (streak.tracer) TRAIL.light(pose, glow, eye, streak, fraction);
                 }
-                double opacity = Math.min(1, (far - distance) / (far - near));
-                Vec3 tip = head.subtract(eye);
-                Vec3 direction = streak.velocity.normalize();
-                Vec3 side = tip.cross(direction).normalize();
-                if (side.lengthSqr() < .1)
-                    side = direction.cross(Math.abs(direction.y) < .99 ? new Vec3(0, 1, 0) : new Vec3(1, 0, 0)).normalize();
-                Vec3 tail = tip.subtract(direction.scale(length));
-                Matrix4f pose = event.getPoseStack().last().pose();
-                double width = streak.gun.large() ? 1.17 : 1;
-                ribbon(out, pose, tail, tip, side.scale(.021 * width), 196, (int)(80 * opacity));
-                ribbon(out, pose, tail.lerp(tip, .32), tip, side.scale(.009 * width), 230, (int)(225 * opacity));
             }
-            if (out != null) MESH.drawIfBuilding();
+            for (int i = TRAILS.size() - 1; i >= 0 && TRAIL.hasBudget(); i--) {
+                CannonSmokeSpan span = TRAILS.get(i);
+                TRAIL.smoke(pose, smoke, eye, span.id, span.fx, span.from, span.to, 1, span.age + partial, span.rgb);
+            }
+            RenderSystem.defaultBlendFunc();
+            SMOKE.drawIfBuilding();
+            if (!ACTIVE.isEmpty()) {
+                RenderSystem.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE);
+                MESH.drawIfBuilding();
+            }
         } finally {
+            SMOKE.discardQuiet();
             MESH.discardQuiet();
             MESH.exit();
             if (state != null) state.close();
         }
     }
 
-    private static void ribbon(VertexConsumer vc, Matrix4f m, Vec3 start, Vec3 end, Vec3 w, int green, int alpha) {
-        Vec3 thin = w.scale(.21);
-        vertex(vc, m, start, thin, 1, 112, 0);
-        vertex(vc, m, start, thin, -1, 112, 0);
-        vertex(vc, m, end, w, -1, green, alpha);
-        vertex(vc, m, end, w, 1, green, alpha);
-    }
-
-    private static void vertex(VertexConsumer vc, Matrix4f m, Vec3 v, Vec3 w, float scale, int green, int alpha) {
-        vc.vertex(m, (float)(v.x + w.x * scale), (float)(v.y + w.y * scale), (float)(v.z + w.z * scale))
-                .color(alpha == 0 ? 168 : 255, green, green == 230 ? 152 : 54, alpha).endVertex();
-    }
-
     private static void reset() {
         ACTIVE.clear();
+        TRAILS.clear();
         world = null;
     }
 
@@ -164,25 +163,35 @@ public final class CannonTraces {
     @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut event) { reset(); }
 }
 
-/** Only the current swept segment is retained. No level, chunk, entity or ship references. */
+/** Recent continuous flight for the emissive head only. Smoke has its own lifetime.
+ *  Each entry borrows the immutable segment start. No level/chunk references or replay of flight. */
 final class CannonStreak {
     final AircraftCannonProfile gun;
+    final CannonVisuals fx;
+    final CannonAmmo ammo;
+    final int id;
+    final boolean tracer;
+    final Vec3[] path = new Vec3[4]; // newest first, path[0] == from
+    private static final BlockPos.MutableBlockPos LIGHT = new BlockPos.MutableBlockPos();
     Vec3 from, to, velocity, hit;
-    int age;
+    int age, count, smokeColor;
     long tick;
-    boolean terminal, loaded;
+    boolean terminal, loaded, rewound;
 
-    CannonStreak(AircraftCannonProfile gun, Vec3 from, Vec3 velocity) {
+    CannonStreak(AircraftCannonProfile gun, CannonTracePacket.Trace trace) {
         this.gun = gun;
-        this.from = from;
-        this.velocity = velocity;
+        fx = CannonVisuals.of(gun);
+        ammo = trace.ammo();
+        id = trace.id();
+        tracer = trace.tracer();
+        from = trace.muzzle();
+        velocity = trace.velocity();
     }
 
     void prepare(ClientLevel level) {
         age++;
         tick = level.getGameTime();
         to = from.add(velocity);
-        if (hit != null) limit();
         // clipWorldBlock skips missing columns itself. Still test the loaded half of a boundary
         // crossing, otherwise a wall just inside the client's terrain would be skipped too.
         var block = WorldShipRayClip.clipWorldBlock(level, from, to);
@@ -191,15 +200,196 @@ final class CannonStreak {
             terminal = true;
         }
         loaded = WorldShipRayClip.loadedColumns(level, from, to);
+        if (loaded) {
+            count = Math.min(count + 1, path.length);
+            System.arraycopy(path, 0, path, 1, count - 1);
+            path[0] = from;
+            if (fx.smokeLife() > 0) {
+                int light = level.getMaxLocalRawBrightness(LIGHT.set(from.x, from.y, from.z));
+                int gray = 46 + light * 10;
+                smokeColor = ((gray - 6) << 16) | (gray << 8) | (gray + 5);
+            }
+        } else count = 0; // never bridge a gap in the client's terrain
+        if (hit != null) limit();
     }
 
     void limit() {
-        // A contact may arrive ahead of or behind client prediction. Never draw a backwards segment.
-        double lengthSq = velocity.lengthSqr();
-        double fraction = hit.subtract(from).dot(velocity) / Math.max(1e-12, lengthSq);
+        // A late server contact can be behind this tick. Trim history back to that face as well.
+        double fraction = hit.subtract(from).dot(velocity) / Math.max(1e-12, velocity.lengthSqr());
         if (fraction > 1 + 1e-7) return;
-        if (fraction <= 0) to = from;
-        else if (fraction * fraction * lengthSq < from.distanceToSqr(to)) to = from.add(velocity.scale(fraction));
         terminal = true;
+        rewound = fraction < 0;
+        while (fraction < 0 && count > 1) {
+            to = from;
+            System.arraycopy(path, 1, path, 0, --count);
+            from = path[0];
+            velocity = to.subtract(from);
+            age--;
+            fraction = hit.subtract(from).dot(velocity) / Math.max(1e-12, velocity.lengthSqr());
+        }
+        if (fraction <= 0) to = from;
+        else if (fraction * fraction * velocity.lengthSqr() < from.distanceToSqr(to))
+            to = from.add(velocity.scale(fraction));
+    }
+}
+
+/** Scratch for two bounded batches. Used only between the mesh guard's enter and exit.
+ *  Positions are camera relative. All dimensions in the profile are full world-space widths. */
+final class CannonTrailMesh {
+    private double near, far, pixel, sx, sy, sz;
+    private static final int MAX_PIECES = 6144;
+    private int pieces;
+
+    boolean hasBudget() { return pieces < MAX_PIECES; }
+
+    void frame(double near, double far, int height, float projectionY) {
+        this.near = near;
+        this.far = far;
+        pixel = 2 / Math.max(1., height * Math.abs(projectionY));
+        pieces = 0;
+    }
+
+    private double fog(double distance) {
+        return Math.max(0, Math.min(1, (far - distance) / (far - near)));
+    }
+
+    // Cross with the sight line for a camera-facing strip, including a stable end-on fallback.
+    private void side(double x, double y, double z, double dx, double dy, double dz) {
+        sx = y*dz - z*dy;
+        sy = z*dx - x*dz;
+        sz = x*dy - y*dx;
+        double norm = sx*sx + sy*sy + sz*sz;
+        if (norm < 1e-12) {
+            sx = dz;
+            sy = 0;
+            sz = -dx;
+            norm = sx*sx + sz*sz;
+            if (norm < 1e-12) { sx = 1; sz = 0; return; }
+        }
+        double scale = 1 / Math.sqrt(norm);
+        sx *= scale;
+        sy *= scale;
+        sz *= scale;
+    }
+
+    void light(Matrix4f m, VertexConsumer out, Vec3 eye, CannonStreak s, double fraction) {
+        double x = s.from.x - eye.x + (s.to.x - s.from.x) * fraction;
+        double y = s.from.y - eye.y + (s.to.y - s.from.y) * fraction;
+        double z = s.from.z - eye.z + (s.to.z - s.from.z) * fraction;
+        double d = Math.sqrt(x*x + y*y + z*z);
+        if (d >= far || d < .01) return;
+        CannonVisuals fx = s.fx;
+        double speed = s.velocity.length();
+        double length = fx.length(speed);
+        // Smoothly reveal the ribbon at launch, never extend it backwards through the gun.
+        Vec3 back = s.path[s.count - 1];
+        length = Math.min(length, Math.sqrt(back.distanceToSqr(x + eye.x, y + eye.y, z + eye.z)));
+        if (length < 1e-6) return;
+        // Subpixel protection starts strictly past 150 m. Never widen a close trace.
+        double width = fx.haloWidth();
+        if (d > 150) width = Math.max(width, .65 * d * pixel * Math.min(1, (d - 150) / 25));
+        double core = width * fx.coreWidth() / fx.haloWidth();
+        int coreRgb = fx.coreColor(s.ammo), haloRgb = fx.haloColor(s.ammo);
+        double a = 255 * fog(d), glow = a * (s.ammo == CannonAmmo.APDS ? .33 : .68);
+        side(x, y, z, s.velocity.x, s.velocity.y, s.velocity.z);
+        // Seen straight down the barrel the longitudinal ribbon projects to zero area.
+        // Close its head with a soft cross-section, fading it away at oblique angles.
+        double facing = Math.abs(x*s.velocity.x + y*s.velocity.y + z*s.velocity.z) / (d * speed);
+        if (facing > .994) {
+            double alpha = Math.min(1, (facing - .994) / .006);
+            double ux = (sy*s.velocity.z - sz*s.velocity.y) / speed;
+            double uy = (sz*s.velocity.x - sx*s.velocity.z) / speed;
+            double uz = (sx*s.velocity.y - sy*s.velocity.x) / speed;
+            cap(out,m,x,y,z,ux,uy,uz,haloRgb,width*.5,glow*alpha);
+            cap(out,m,x,y,z,ux,uy,uz,coreRgb,core*.5,a*alpha);
+        }
+        // Follow the actual swept polyline back from the head. Do not draw behind the muzzle,
+        // extrapolate through unloaded columns or lose a long tail when crossing a tick boundary.
+        double walked = 0;
+        for (int i = 0; i < s.count && walked < length; i++) {
+            Vec3 previous = s.path[i];
+            double dx = previous.x - eye.x - x, dy = previous.y - eye.y - y, dz = previous.z - eye.z - z;
+            double span = Math.sqrt(dx*dx + dy*dy + dz*dz);
+            if (span < 1e-6) continue;
+            double step = Math.min(span, length - walked);
+            double u = 1 - walked / length, v = 1 - (walked + step) / length;
+            double bx = x + dx * (step / span), by = y + dy * (step / span), bz = z + dz * (step / span);
+            double r0 = .16 + .34 * u, r1 = .16 + .34 * v;
+            band(out,m,haloRgb,0, x,y,z,width*r0,glow*u, bx,by,bz,width*r1,glow*v);
+            band(out,m,coreRgb,1, x,y,z,core*r0,a*u, bx,by,bz,core*r1,a*v);
+            if (fx.mm() >= 57 && u > .18 && v <= .18) {
+                double f = (u - .18) / (u - v);
+                double off = width * Math.sin(s.id + 1.7 * (s.age + fraction));
+                double t = width * .085;
+                double ex = x + (bx-x)*f + sx*off, ey = y + (by-y)*f + sy*off, ez = z + (bz-z)*f + sz*off;
+                double h = .035 * length / span;
+                band(out,m,fx.mm() == 75 ? 0xed5729 : 0xffb367,0, ex,ey,ez,t,a*.72,
+                        ex + dx*h,ey + dy*h,ez + dz*h,0,0);
+            }
+            walked += step;
+            x = bx; y = by; z = bz;
+        }
+    }
+
+    private void cap(VertexConsumer out, Matrix4f m, double x, double y, double z,
+                     double ux, double uy, double uz, int color, double radius, double alpha) {
+        for (int sign = -1; sign <= 1; sign += 2) {
+            double w = sign * radius;
+            band(out,m,color,0, x,y,z,radius,alpha, x+ux*w,y+uy*w,z+uz*w,.45*radius,0);
+        }
+    }
+
+    void smoke(Matrix4f m, VertexConsumer out, Vec3 eye, int id, CannonVisuals fx, Vec3 from, Vec3 to,
+               double fraction, double age, int rgb) {
+        if (age >= fx.smokeLife() || fraction < 1e-5 || !hasBudget()) return;
+        double d = from.distanceTo(eye);
+        if (d >= far) return;
+        double dx = to.x - from.x, dy = to.y - from.y, dz = to.z - from.z;
+        double x = from.x - eye.x, y = from.y - eye.y, z = from.z - eye.z;
+        side(x,y,z,dx,dy,dz);
+        // Phase belongs to a point on the path, not a frame. Adjacent spans agree at shared ends.
+        double phase = (id * 0x9e3779b9) * 0x1.0p-29 + from.x*.48 + from.z*.39 + from.y*.31;
+        double slope = dx*.48 + dz*.39 + dy*.31;
+        int n = d < 88 && fx.mm() >= 30 ? 3 : 1;
+        double alpha = 255 * fx.smokeAlpha() * fog(d);
+        double ax = 0, ay = 0, az = 0, aw = 0, aa = 0;
+        for (int k = 0; k <= n && hasBudget(); k++) {
+            double u = fraction * k / n;
+            double t = Math.min(1, (age + fraction - u) / fx.smokeLife());
+            double curl = Math.sin(phase + u*slope + 3*t);
+            double rise = Math.cos(phase + u*slope - 2*t);
+            double spread = fx.smokeWidth() * t;
+            double bx = x + dx*u + spread*(.44*curl + .52);
+            double by = y + dy*u + spread*(.40*rise + .81);
+            double bz = z + dz*u + spread*(.39*rise - .31);
+            double bw = fx.smokeWidth() * (.155 + .345 * Math.sqrt(t)) * (.89 + .11*rise);
+            double ba = alpha * (1-t) * (1-t*t) * (.89 + .11*curl);
+            if (k > 0 && Math.max(aa,ba) > 1) {
+                band(out,m,rgb,0,ax,ay,az,aw,aa,bx,by,bz,bw,ba);
+                pieces++;
+            }
+            ax = bx; ay = by; az = bz; aw = bw; aa = ba;
+        }
+    }
+
+    // A solid centre, if requested, and two smooth falloffs to transparent outer edges.
+    private void band(VertexConsumer out, Matrix4f m, int rgb, double flat,
+                      double x, double y, double z, double w, double alpha,
+                      double bx, double by, double bz, double bw, double beta) {
+        int a = (int)alpha, b = (int)beta;
+        for (int i = -1; i <= 1; i++) {
+            if (i == 0 ? flat == 0 : flat == 1) continue;
+            double left = i == -1 ? -1 : i == 0 ? -flat : flat;
+            double right = i == 1 ? 1 : i == 0 ? flat : -flat;
+            vertex(out,m,x,y,z,w*left,rgb,i == -1 ? 0 : a);
+            vertex(out,m,bx,by,bz,bw*left,rgb,i == -1 ? 0 : b);
+            vertex(out,m,bx,by,bz,bw*right,rgb,i == 1 ? 0 : b);
+            vertex(out,m,x,y,z,w*right,rgb,i == 1 ? 0 : a);
+        }
+    }
+
+    private void vertex(VertexConsumer out, Matrix4f m, double x, double y, double z, double w, int rgb, int a) {
+        out.vertex(m,(float)(x+sx*w),(float)(y+sy*w),(float)(z+sz*w))
+                .color(rgb >> 16, (rgb >> 8) & 255, rgb & 255, a).endVertex();
     }
 }

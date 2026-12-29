@@ -7,7 +7,12 @@ import static com.yourname.radaraddon.cannon.seat.CannonAudioPacket.*;
 public final class CannonImpact {
     private CannonImpact() {}
 
-    public enum Burst { NONE, CONTACT, INTERNAL, AIR }
+    public enum Burst {
+        NONE, CONTACT, INTERNAL, AIR;
+
+        public boolean explosionFlash() { return this != NONE; }
+        public boolean explosionSfx() { return this != NONE; }
+    }
 
     public static Burst burst(CannonAmmo ammo, boolean delayed, boolean proximity) {
         return switch (ammo) {
