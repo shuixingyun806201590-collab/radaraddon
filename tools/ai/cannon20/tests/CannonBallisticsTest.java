@@ -14,7 +14,7 @@ public final class CannonBallisticsTest implements CannonFlight.Space {
     private static final Vec3 ORIGIN=new Vec3(0,128,.5);
     private static final Vec3 VELOCITY=new Vec3(HEAVY.speed(API),0,0);
     private final Vec3[] starts=new Vec3[4], ends=new Vec3[4];
-    private boolean unloaded, zGap, record;
+    private boolean unloaded, zGap, record, delayed;
     private int gap=Integer.MIN_VALUE;
     private AABB panel;
     private Vec3 entry;
@@ -50,6 +50,7 @@ public final class CannonBallisticsTest implements CannonFlight.Space {
         entry=at;
         ++hits;
         landed=shot.ammoType();
+        if (delayed && landed==APHE) shot.armAt(at);
         armorDamage=shot.profile().direct(landed,true);
         if (relaunch!=null && child==null) child=shoot(relaunch,ORIGIN,VELOCITY);
         return true;
@@ -140,6 +141,23 @@ public final class CannonBallisticsTest implements CannonFlight.Space {
         require(manager.advance(map,BOTTOM)==0 && map.sweeps==1 && map.hits==1,"early stop");
     }
 
+    private static void finalImpact() {
+        for (var gun:new AircraftCannonProfile[]{HEAVY,SINGLE_75}) {
+            var manager=new AutocannonBallisticsManager(null);
+            var map=new CannonBallisticsTest();
+            map.unloaded=true;
+            map.delayed=true;
+            var round=manager.launch(ORIGIN,VELOCITY,0,null,gun,APHE,false);
+            for (int t=1;t<gun.lifetime();t++) require(manager.advance(map,BOTTOM)==1,"early expiry");
+            map.unloaded=false;
+            map.panel=wall(false,round.position().x+1,1);
+            require(manager.advance(map,BOTTOM)==1 && round.fuseArmed() && !round.isRemoved(),"lost last-step fuse");
+            require(manager.advance(map,BOTTOM)==0 && round.isRemoved(),"fuse not retired next tick");
+            require(round.tickCount==gun.lifetime() && map.sweeps==1 && map.hits==1,"extra flight after contact");
+        }
+        System.out.println("CannonBallisticsTest PASS final-tick APHE at age 40/60, fuse retained one tick, no extra sweep");
+    }
+
     private static void limits() {
         var manager=new AutocannonBallisticsManager(null);
         var map=new CannonBallisticsTest();
@@ -209,6 +227,7 @@ public final class CannonBallisticsTest implements CannonFlight.Space {
 
     public static void main(String[] args) {
         transit();
+        finalImpact();
         limits();
         benchmark(false);
         benchmark(true);
