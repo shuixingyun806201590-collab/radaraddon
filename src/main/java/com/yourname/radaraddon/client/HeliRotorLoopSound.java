@@ -18,12 +18,14 @@ import net.minecraftforge.api.distmarker.OnlyIn;
  * Instance volume is loudness only (0..1) — do not stuff range into volume.
  */
 @OnlyIn(Dist.CLIENT)
-public class HeliRotorLoopSound extends AbstractTickableSoundInstance {
+public class HeliRotorLoopSound extends AbstractTickableSoundInstance implements com.yourname.radaraddon.audio.FrameSound {
 
     public enum Layer { ROTOR, NEAR, FAR }
 
     private final HeliRotorBlockEntity be;
     private final Layer layer;
+    private final Vec3 local;
+    private final org.joml.Vector3d world = new org.joml.Vector3d();
 
     public HeliRotorLoopSound(HeliRotorBlockEntity be, Layer layer) {
         // BLOCKS category: players rarely mute it (NEUTRAL maps to "Friendly Creatures")
@@ -35,6 +37,7 @@ public class HeliRotorLoopSound extends AbstractTickableSoundInstance {
         this.attenuation = Attenuation.LINEAR;
         this.relative = false;
         BlockPos p = be.getBlockPos();
+        local = Vec3.atCenterOf(p);
         this.x = p.getX() + 0.5;
         this.y = p.getY() + 0.5;
         this.z = p.getZ() + 0.5;
@@ -62,19 +65,7 @@ public class HeliRotorLoopSound extends AbstractTickableSoundInstance {
             return;
         }
 
-        BlockPos p = be.getBlockPos();
-        Vec3 world = Vec3.atCenterOf(p);
-        try {
-            Object ship = com.yourname.radaraddon.vs2.VS2ReflectionHelper.getShipManagingPos(be.getLevel(), p);
-            if (ship != null) {
-                Vec3 w = com.yourname.radaraddon.vs2.VS2ReflectionHelper.shipyardPosToWorld(
-                        ship, p.getX() + 0.5, p.getY() + 0.5, p.getZ() + 0.5);
-                if (w != null) world = w;
-            }
-        } catch (Throwable ignored) {}
-        this.x = world.x;
-        this.y = world.y;
-        this.z = world.z;
+        if (!HitSfxClientConfig.independentAudio()) sampleFrame(1f);
 
         // Loudness only (0..1). Range is on the SoundEvent.
         float loud = switch (layer) {
@@ -92,6 +83,17 @@ public class HeliRotorLoopSound extends AbstractTickableSoundInstance {
         } else {
             this.pitch = 0.92f + 0.12f * spin;
         }
+    }
+
+    @Override public void sampleFrame(float partial) {
+        if (be.isRemoved() || be.getLevel() == null) { stop(); return; }
+        BlockPos p = be.getBlockPos();
+        var ship = com.yourname.radaraddon.vs2.VsPhysics.clientShipAt(be.getLevel(), p);
+        if (ship == null) world.set(local.x, local.y, local.z);
+        else if (!com.yourname.radaraddon.vs2.VsPhysics.renderPointToWorld(ship, local, world)) return;
+        x = world.x;
+        y = world.y;
+        z = world.z;
     }
 
     public void requestStop() {

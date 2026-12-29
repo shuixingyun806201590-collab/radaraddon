@@ -37,6 +37,7 @@ public final class TrackDriveState {
 	public boolean hasLeft, hasRight;
 	/** 声音位置（世界坐标，渲染变换）。 */
 	public Vec3 anchor = Vec3.ZERO;
+	Vec3 localAnchor;
 	TrackLoopSound engineSound, throttleSound, clatterSound;
 	private long frame = Long.MIN_VALUE;
 

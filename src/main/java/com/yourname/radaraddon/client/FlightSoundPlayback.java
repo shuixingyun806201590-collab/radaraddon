@@ -23,6 +23,11 @@ final class FlightSoundPlayback {
     static void whistle(UUID id, boolean incoming, Vec3 position, float volume, boolean first) {
         Minecraft mc = Minecraft.getInstance();
         double gain = level(mc, SoundSource.WEATHER) * volume;
+        if (!HitSfxClientConfig.independentAudio()) {
+            if (first) vanilla(mc, incoming ? ModSounds.JDAM_INCOMING.get() : ModSounds.JDAM_FALL.get(),
+                    SoundSource.WEATHER, position, volume);
+            return;
+        }
         BombWhistleOutput.publish(id, incoming, gain, pan(mc, position));
         if (first && gain > 0 && mc.options.showSubtitles().get()) {
             caption(mc, incoming ? ModSounds.JDAM_INCOMING.get() : ModSounds.JDAM_FALL.get(),
@@ -34,12 +39,22 @@ final class FlightSoundPlayback {
         Minecraft mc = Minecraft.getInstance();
         double gain = level(mc, category) * volume;
         if (gain <= 0) return;
+        if (!HitSfxClientConfig.independentAudio()) {
+            vanilla(mc, band == 0 ? ModSounds.SONIC_BOOM_NEAR.get()
+                    : band == 1 ? ModSounds.SONIC_BOOM_MID.get() : ModSounds.SONIC_BOOM_FAR.get(), category, position, volume);
+            return;
+        }
         BombWhistleOutput.oneShotBoom(band, gain, pan(mc, position));
         if (mc.options.showSubtitles().get()) {
             SoundEvent event = band == 0 ? ModSounds.SONIC_BOOM_NEAR.get()
                     : band == 1 ? ModSounds.SONIC_BOOM_MID.get() : ModSounds.SONIC_BOOM_FAR.get();
             caption(mc, event, category, position);
         }
+    }
+
+    private static void vanilla(Minecraft mc, SoundEvent event, SoundSource source, Vec3 at, float volume) {
+        mc.getSoundManager().play(new SimpleSoundInstance(event.getLocation(), source, volume, 1,
+                SoundInstance.createUnseededRandom(), false, 0, SoundInstance.Attenuation.NONE, at.x, at.y, at.z, false));
     }
 
     private static double level(Minecraft mc, SoundSource category) {

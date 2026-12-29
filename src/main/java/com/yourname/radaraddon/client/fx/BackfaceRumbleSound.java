@@ -16,7 +16,9 @@ public final class BackfaceRumbleSound extends AbstractTickableSoundInstance {
     private int age;
 
     BackfaceRumbleSound(Vec3 at, float peak) {
-        super(SoundEvents.GENERIC_EXPLODE, SoundSource.BLOCKS, SoundInstance.createUnseededRandom());
+        super(com.yourname.radaraddon.client.HitSfxClientConfig.independentAudio()
+                ? net.minecraft.sounds.SoundEvent.createVariableRangeEvent(new net.minecraft.resources.ResourceLocation("radaraddon", "backface_rumble"))
+                : SoundEvents.GENERIC_EXPLODE, SoundSource.BLOCKS, SoundInstance.createUnseededRandom());
         this.peak = peak;
         this.looping = false;
         this.delay = 0;

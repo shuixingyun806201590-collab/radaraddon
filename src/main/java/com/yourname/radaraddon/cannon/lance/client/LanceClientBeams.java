@@ -186,11 +186,11 @@ public final class LanceClientBeams {
         SoundEvent ev = event(cue);
         switch (cue) {
             case FIRE_START -> {
-                l.fireStart = new LanceLoopSound(ev, 1.5f, 1.0f, () -> alive(l) && l.phase.beam() ? l.from : null, false);
+                l.fireStart = new LanceLoopSound(ev, 1.5f, 1.0f, pt -> alive(l) && l.phase.beam() ? soundPoint(l, (float)pt, false) : null, false);
                 Minecraft.getInstance().getSoundManager().play(l.fireStart);
             }
             case FIRE_LOOP -> {
-                l.fireLoop = new LanceLoopSound(ev, 1.5f, 1.0f, () -> alive(l) && l.phase.beam() ? l.from : null);
+                l.fireLoop = new LanceLoopSound(ev, 1.5f, 1.0f, pt -> alive(l) && l.phase.beam() ? soundPoint(l, (float)pt, false) : null);
                 Minecraft.getInstance().getSoundManager().playDelayed(l.fireLoop, cue.delayTicks);
             }
             default -> {
@@ -258,11 +258,22 @@ public final class LanceClientBeams {
         return p;
     }
 
+    private static Vec3 soundPoint(LanceClientLance l, float partial, boolean impact) {
+        var level = Minecraft.getInstance().level;
+        if (level == null) return null;
+        double[] endpoints = limbEndpoints(level, l, partial);
+        if (endpoints == null) endpoints = shipEndpoints(level, l);
+        int i = impact ? 3 : 0;
+        if (endpoints != null) return new Vec3(endpoints[i], endpoints[i+1], endpoints[i+2]);
+        double t = progress(l, partial);
+        return impact ? l.lerpTo(t) : l.lerpFrom(t);
+    }
+
     private static void syncImpactLoop(LanceClientLance l) {
         boolean want = com.yourname.radaraddon.cannon.lance.LanceSoundPlan.impactLoop(l.phase, l.hit);
         if (want && l.impactLoop == null) {
             l.impactLoop = new LanceLoopSound(LanceRegistry.SND_IMPACT.get(), 1.5f, 1.0f,
-                    () -> alive(l) && l.phase.beam() && l.hit ? l.to : null);
+                    pt -> alive(l) && l.phase.beam() && l.hit ? soundPoint(l, (float)pt, true) : null);
             Minecraft.getInstance().getSoundManager().play(l.impactLoop);
         } else if (!want && l.impactLoop != null) {
             l.impactLoop.finish();

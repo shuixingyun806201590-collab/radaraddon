@@ -11,7 +11,7 @@ import net.minecraft.world.phys.Vec3;
  * UR77-4: the line-charge rocket's motor roar, one play of the launch clip that follows the rocket's tail along its display
  * flight (stays put on the rails and once landed). Top-level class: client sound tick data.
  */
-public final class LineChargeRocketSound extends AbstractTickableSoundInstance {
+public final class LineChargeRocketSound extends AbstractTickableSoundInstance implements com.yourname.radaraddon.audio.FrameSound {
     private final LineChargeClientLine line;
     LineChargeRocketSound(LineChargeClientLine line,SoundEvent sound,Vec3 at){
         super(sound,SoundSource.BLOCKS,SoundInstance.createUnseededRandom());
@@ -22,7 +22,12 @@ public final class LineChargeRocketSound extends AbstractTickableSoundInstance {
     @Override public void tick(){
         var level=Minecraft.getInstance().level;
         if(level==null||!LineChargeClientLines.live(line)){stop();return;}
-        double now=level.getGameTime();
+        sampleFrame(0);
+    }
+    @Override public void sampleFrame(float partial){
+        var level=Minecraft.getInstance().level;
+        if(level==null)return;
+        double now=level.getGameTime()+partial;
         if(!line.flying(now))return;
         double head=line.head(now);
         x=line.x(head);y=line.rocketY(head);z=line.z(head);

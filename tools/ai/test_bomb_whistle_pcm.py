@@ -149,9 +149,15 @@ def main():
     with tempfile.TemporaryDirectory(prefix='radar-pcm-') as tmp:
         directory=Path(tmp); harness=directory/'TestPcm.java'
         harness.write_text(HARNESS,encoding='utf-8')
-        subprocess.run(['javac','-J-Xmx72m','-J-XX:+UseSerialGC','-J-XX:-UsePerfData','-d',tmp,
+        audio=pkg.parent/'audio'
+        cache=Path(os.environ.get('GRADLE_USER_HOME',Path.home()/'.gradle'))/'caches/modules-2/files-2.1'
+        deps=[next((cache/group/lib/version).glob('*/'+lib+'-'+version+'.jar'))
+              for group,lib,version in [('com.google.code.gson','gson','2.10'),('org.lwjgl','lwjgl','3.3.1'),('org.lwjgl','lwjgl-stb','3.3.1')]]
+        classpath=os.pathsep.join(map(str,deps))
+        subprocess.run(['javac','-cp',classpath,*(str(audio/(name+'.java')) for name in
+                        ['OggPcmDecoder','RadarPcmMixer','RadarSoundCatalog','IndependentAudioOutput']),'-J-Xmx72m','-J-XX:+UseSerialGC','-J-XX:-UsePerfData','-d',tmp,
                         str(pkg/'BombWhistleOutput.java'),str(pkg/'BombWhistlePcmMixer.java'),str(harness)],check=True)
-        cp=tmp+os.pathsep+str(repo/'src/main/resources')
+        cp=tmp+os.pathsep+classpath+os.pathsep+str(repo/'src/main/resources')
         subprocess.run(['java','-Xmx32m','-XX:+UseSerialGC','-XX:-UsePerfData','-Dradaraddon.pcmProbe=true','-cp',cp,
                         'com.yourname.radaraddon.client.TestPcm',str(args.wav or '-'),'device' if args.device else 'offline',
                         str(args.capture_device or '-')],check=True)

@@ -98,9 +98,9 @@ public final class BeamPdBeams {
             if (openNow) play(level, at, SoundEvents.IRON_TRAPDOOR_OPEN, 1.0f, 0.8f);
             if (closeNow) play(level, at, SoundEvents.IRON_TRAPDOOR_CLOSE, 1.0f, 0.8f);
             if (now == BeamPdTuning.P_LASING && before != BeamPdTuning.P_LASING) {
-                st.start = new BeamPdSound(LanceRegistry.SND_FIRE_START.get(), VOL, PITCH, () -> live(be) ? emitter(be, 0) : null, false);
+                st.start = new BeamPdSound(LanceRegistry.SND_FIRE_START.get(), VOL, PITCH, pt -> live(be) ? emitter(be, (float)pt) : null, false);
                 Minecraft.getInstance().getSoundManager().play(st.start);
-                st.loop = new BeamPdSound(LanceRegistry.SND_FIRE_LOOP.get(), VOL, PITCH, () -> live(be) ? emitter(be, 0) : null, true);
+                st.loop = new BeamPdSound(LanceRegistry.SND_FIRE_LOOP.get(), VOL, PITCH, pt -> live(be) ? emitter(be, (float)pt) : null, true);
                 Minecraft.getInstance().getSoundManager().playDelayed(st.loop, FIRE_START_TICKS);
             }
             if (before == BeamPdTuning.P_LASING && now != BeamPdTuning.P_LASING) {

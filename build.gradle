@@ -325,7 +325,12 @@ repositories {
     // maven { url = "https://maven.realrobotix.me/master/" }
 }
 
+// Headless tests do not launch Forge's remapper. Its runtime-only SRG tool is absent offline.
+configurations.testRuntimeClasspath.exclude group: 'net.minecraftforge', module: 'srgutils'
+
 dependencies {
+    // Gradle 8.1.1 ships JUnit 4 and Hamcrest. Keep the audio tests usable offline.
+    testImplementation fileTree(dir: new File(gradle.gradleHomeDir, 'lib'), includes: ['junit-4*.jar', 'hamcrest-core-*.jar'])
     minecraft 'net.minecraftforge:forge:1.20.1-47.2.0'
     compileOnly 'org.joml:joml:1.10.4'
     // VS exposes kotlin.Triple in its block-state provider API.

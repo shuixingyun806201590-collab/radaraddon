@@ -17,11 +17,12 @@ import net.minecraftforge.api.distmarker.OnlyIn;
  * 发动机拆成两条录音：{@link #ENGINE} = 怠速、{@link #THROTTLE} = 高转，按 {@link #throttleMix} 等功率交叉混。顶层类，不用枚举。
  */
 @OnlyIn(Dist.CLIENT)
-public class TrackLoopSound extends AbstractTickableSoundInstance {
+public class TrackLoopSound extends AbstractTickableSoundInstance implements com.yourname.radaraddon.audio.FrameSound {
 	public static final int ENGINE = 0, CLATTER = 1, THROTTLE = 2;
 	private final TrackDriveState state;
 	private final int mode;
 	private final boolean interior;
+	private final org.joml.Vector3d world = new org.joml.Vector3d();
 
 	public TrackLoopSound(SoundEvent sound, TrackDriveState state, int mode) {
 		this(sound, state, mode, false);
@@ -83,7 +84,18 @@ public class TrackLoopSound extends AbstractTickableSoundInstance {
 		pitch = Mth.lerp(0.2f, pitch, pit);
 	}
 
-	public void requestStop() {
+    @Override public void sampleFrame(float partial) {
+        if (interior || state.localAnchor == null) return;
+        var level = net.minecraft.client.Minecraft.getInstance().level;
+        var ship = com.yourname.radaraddon.vs2.VsPhysics.clientShip(level, state.id);
+        if (ship == null) return;
+        if (!com.yourname.radaraddon.vs2.VsPhysics.renderPointToWorld(ship, state.localAnchor, world)) return;
+        x = world.x;
+        y = world.y;
+        z = world.z;
+    }
+
+    public void requestStop() {
 		stop();
 	}
 }

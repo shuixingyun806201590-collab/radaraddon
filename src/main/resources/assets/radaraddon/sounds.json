@@ -44,6 +44,7 @@
     ],
     "subtitle": "subtitles.radaraddon.missile_explode"
   },
+  "backface_rumble": {"sounds": [{"type": "event", "name": "minecraft:entity.generic.explode"}]},
   "shell_explode": {
     "sounds": [
       "radaraddon:shell_explode"

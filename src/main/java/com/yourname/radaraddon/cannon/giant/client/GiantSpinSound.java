@@ -16,7 +16,7 @@ import org.jetbrains.annotations.Nullable;
  * contraption entity. Stops when the gun goes (block entity removed / unformed, contraption gone) or after 1 s silent.
  * Top-level class (client).
  */
-public class GiantSpinSound extends AbstractTickableSoundInstance {
+public class GiantSpinSound extends AbstractTickableSoundInstance implements com.yourname.radaraddon.audio.FrameSound {
     private final GiantCasingBlockEntity be;
     @Nullable
     private final AbstractContraptionEntity host;
@@ -44,8 +44,15 @@ public class GiantSpinSound extends AbstractTickableSoundInstance {
         return 0.5f + 0.5f * volumeFor(rpm);
     }
 
-    private void place() {
-        Vec3 w = host == null ? centre : host.toGlobalVector(centre, 1f);
+    private void place() { sampleFrame(1f); }
+
+    @Override public void sampleFrame(float partial) {
+        Vec3 w = host == null ? centre : host.toGlobalVector(centre, partial);
+        if (be.getLevel() != null) {
+            var ship = com.yourname.radaraddon.vs2.VsPhysics.clientShipAt(be.getLevel(), net.minecraft.core.BlockPos.containing(w));
+            if (ship != null) w = com.yourname.radaraddon.vs2.VsPhysics.pointToWorld(ship, w, true);
+        }
+        if (w == null) return;
         x = w.x;
         y = w.y;
         z = w.z;
