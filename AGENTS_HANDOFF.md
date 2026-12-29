@@ -4,7 +4,7 @@
 
 ## 活跃任务
 
-- **survey1229 · [航线侦察](docs/ai/tasks/2026-12-29-survey.md)**　Codex，D:/CodexBuilds/taxi1229，integrate-survey-1229，基线 fb55a6241。仅航测链、radionet 协议、地图与专项测试。
+- **survey1229 · [航线侦察](docs/ai/tasks/2026-12-29-survey.md)**　Codex，D:/CodexBuilds/taxi1229，integrate-survey-1229，海猴 5da427fc8548，含 f7e4c457fa50。radionet 24。已推登记并通知，封存 634590beaafe，合线 235/235。玩家在线，TK-017 未启动，待三图验收、统包与同包重启。
 
 - **taxi1229 · [分级着陆](docs/ai/tasks/2026-12-29-impact.md)**　Codex，integrate-taxi-1229，D:/CodexBuilds/taxi1229，海猴 f7e4c457fa50 含 dc529308b。已推登记并通知，integrate-flow-1228 已合入。接地 60、坠机 18 项通过，封存 d39c17d5baf9。玩家在线未覆盖，待统包与实机验证。
 

@@ -30,6 +30,30 @@ public final class RegionPacketChecks {
             RegionSnapshot snap=new RegionSnapshot(screen,tag);
             RegionSnapshot.encode(snap,buf);
             if(!snap.equals(RegionSnapshot.decode(buf)) || buf.isReadable())throw new AssertionError("response");
+            for(String op:new String[]{"survey","surveyStop"}){
+                var q=new RegionRequest(RegionRequest.RADIO,BlockPos.ZERO,screen,op,-8000,7,RegionRequest.NEW,0,
+                        op.equals("survey")?"4000,-233":"");
+                RegionRequest.encode(q,buf);
+                if(!q.equals(RegionRequest.decode(buf)) || buf.isReadable())throw new AssertionError(op);
+            }
+            var tiles=new net.minecraft.nbt.ListTag();
+            for(int i=0;i<6;i++){
+                var tile=new CompoundTag();
+                tile.putInt("cx",-800+i);tile.putInt("cz",5);
+                int[] surface=new int[512];
+                java.util.Arrays.fill(surface,0,256,0xff447722);
+                java.util.Arrays.fill(surface,256,512,-27);
+                tile.putIntArray("surface",surface);
+                tiles.add(tile);
+            }
+            var terrain=new CompoundTag();
+            terrain.putString("survey","航测中");terrain.putInt("paid",859);
+            terrain.putInt("count",6);terrain.putInt("total",6760);terrain.putInt("skip",0);terrain.put("tiles",tiles);
+            snap=new RegionSnapshot(screen,terrain);
+            RegionSnapshot.encode(snap,buf);
+            int bytes=buf.readableBytes();
+            if(bytes>=32768 || !snap.equals(RegionSnapshot.decode(buf)) || buf.isReadable())throw new AssertionError("survey batch");
+            System.out.println("PASS survey roundtrip 6 chunks, "+bytes+" bytes");
             System.out.println("PASS request codecs including fast, enter and lots, 8-group selection and server status with UTF-8");
         } finally {buf.release();}
     }
