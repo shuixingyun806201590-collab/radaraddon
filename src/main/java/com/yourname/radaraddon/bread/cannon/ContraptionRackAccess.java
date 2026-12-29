@@ -3,6 +3,8 @@ package com.yourname.radaraddon.bread.cannon;
 import com.simibubi.create.content.contraptions.AbstractContraptionEntity;
 import com.simibubi.create.content.contraptions.Contraption;
 import com.yourname.radaraddon.LaserPodRackScan;
+import com.yourname.radaraddon.bread.block.Lmur305RackBlock;
+import com.yourname.radaraddon.aam.RackVisualShift;
 import com.yourname.radaraddon.bread.block.entity.CountermeasurelauncherBlockEntity;
 import com.yourname.radaraddon.bread.block.entity.FarrocketslauncherheadBlockEntity;
 import com.yourname.radaraddon.bread.block.entity.SmokeLauncherBlockEntity;
@@ -220,6 +222,37 @@ public final class ContraptionRackAccess {
 		ContraptionRackHit hit = findAny(level, originalPos);
 		return hit == null ? null : hit.info().state();
 	}
+
+    /** A regular CBC mount vacates the original world block. Do not override a live world rack. */
+    @Nullable
+    private static ContraptionRackHit mountedLmur(ServerLevel level, BlockPos pos) {
+        if (level == null || pos == null || !level.isLoaded(pos) || !level.getBlockState(pos).isAir()) return null;
+        var hit = findAny(level, pos);
+        return hit != null && hit.info().state().getBlock() instanceof Lmur305RackBlock ? hit : null;
+    }
+
+    @Nullable
+    public static BlockState lmurState(ServerLevel level, BlockPos pos) {
+        var hit = mountedLmur(level, pos);
+        return hit == null ? null : hit.info().state();
+    }
+
+    @Nullable
+    public static BlockEntity lmurEntity(ServerLevel level, BlockPos pos) {
+        var hit = mountedLmur(level, pos);
+        return hit == null ? null : hit.contraption().presentBlockEntities.get(hit.local());
+    }
+
+    @Nullable
+    public static Vec3 lmurOptics(ServerLevel level, BlockPos pos, boolean direction) {
+        var hit = mountedLmur(level, pos);
+        if (hit == null) return null;
+        var state = hit.info().state();
+        if (direction) return spawnOf(level, hit, LaserPodRackScan.kindOf(state)).dir();
+        int shift = RackVisualShift.readForge(hit.contraption().presentBlockEntities.get(hit.local()));
+        Vec3 local = RackVsLaunch.localOpticalOrigin(hit.local(), state, MountableWeaponRack.facing(state), shift);
+        return CannonScopeAttachments.ensureWorldCoords(level, hit.original(), hit.ace().toGlobalVector(local, 0));
+    }
 
 	@Nullable
 	public static LaserPodRackScan.Slot classifyAt(Level level, BlockPos originalPos) {
@@ -647,6 +680,29 @@ public final class ContraptionRackAccess {
 		}
 		RackLaunchSpawn launch = spawnOf(sl, hit, slot.kind());
 		setSpawnHint(sl, hit.original(), launch.pos());
+        if (LaserPodRackScan.isLmurKind(slot.kind())) {
+            return RackMunitionLaunch.spawn(sl, state, launch, hit.original(), () -> {
+                var live = hit.contraption().getBlocks().get(hit.local());
+                if (live == null || live.state() != state) return false;
+                BlockState next = MountableWeaponRack.nextAfterFire(state);
+                var be = hit.contraption().presentBlockEntities.get(hit.local());
+                var data = be == null ? live.nbt() : be.saveWithFullMetadata();
+                var nbt = com.yourname.radaraddon.contraption.ContraptionBlockEntitySwap.fit(hit.local(), next, data);
+                hit.ace().setBlock(hit.local(), new StructureBlockInfo(hit.local(), next, nbt));
+                var actual = hit.contraption().getBlocks().get(hit.local());
+                if (actual == null || actual.state() != next) return false;
+                // Empty mixedrack has no BE. Create does not invoke RackBlock.onRemove on a mounted swap.
+                if (!next.hasBlockEntity()) {
+                    var old = be == null && data != null ? BlockEntity.loadStatic(hit.local(), state, data) : be;
+                    if (old instanceof net.minecraft.world.Container inventory && !inventory.isEmpty()) {
+                        net.minecraft.world.Containers.dropContents(sl, BlockPos.containing(launch.pos()), inventory);
+                    }
+                }
+                com.yourname.radaraddon.contraption.ContraptionBlockEntitySwap.sync(
+                        hit.contraption(), sl, hit.local(), next, nbt);
+                return true;
+            });
+        }
 		boolean ok = RackMunitionLaunch.spawn(sl, hit.info().state(), launch, hit.original());
 		if (!ok) {
 			clearSpawnHint();
@@ -748,7 +804,11 @@ public final class ContraptionRackAccess {
 		}
 		Vec3 localSpawn;
 		Vec3 localAlong;
-		if (vls) {
+        if (hit.info().state().getBlock() instanceof Lmur305RackBlock) {
+            int shift = RackVisualShift.readForge(hit.contraption().presentBlockEntities.get(hit.local()));
+            localSpawn = Lmur305RackBlock.railCenter(hit.info().state(), hit.local(), shift);
+            localAlong = Vec3.atLowerCornerOf(face.getNormal());
+        } else if (vls) {
 			localSpawn = new Vec3(hit.local().getX() + 0.5, hit.local().getY() + 1.15, hit.local().getZ() + 0.5);
 			localAlong = new Vec3(0.0, 1.0, 0.0);
 		} else {

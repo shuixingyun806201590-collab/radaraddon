@@ -11,6 +11,7 @@ public final class SurfacePassSnap {
     /** 负值表示还没有最近接近记录。 */
     public double minDist = -1.0;
     public int recede;
+    public double previousDist = -1;
     public long stamp = Long.MIN_VALUE;
     public long targetId;
 }

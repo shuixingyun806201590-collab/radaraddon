@@ -84,15 +84,7 @@ public class EoRackDevice extends LaserTargetingPodBlockEntity {
         return rackShip != 0L && rackShip == VsPhysics.shipId(VsPhysics.shipAt(level, BlockPos.containing(at)));
     }
     @Override public Vec3 eoOrigin() {
-        if(level.getBlockState(worldPosition).getBlock() instanceof com.yourname.radaraddon.fleet.FleetLauncherBlock f
-                && f.kind==com.yourname.radaraddon.fleet.FleetLauncherKind.KH38MT_RACK)
-            return RackVsLaunch.opticalOrigin(level,worldPosition);
-        Direction face=RackVsLaunch.facing(level.getBlockState(worldPosition));
-        Vec3 local=new Vec3(worldPosition.getX()+.5+face.getStepX()*2.6,
-                worldPosition.getY()-1+face.getStepY()*2.6,worldPosition.getZ()+.5+face.getStepZ()*2.6);
-        Object ship=VsPhysics.shipAt(level,worldPosition);
-        Vec3 point=ship==null?local:VsPhysics.pointToWorld(ship,local,false);
-        return point==null?local:point;
+        return RackVsLaunch.opticalOrigin(level,worldPosition);
     }
     @Override public float getYawOffset() { return headYaw; }
     @Override public float getPitchOffset() { return headPitch; }
@@ -145,7 +137,7 @@ public class EoRackDevice extends LaserTargetingPodBlockEntity {
         if(fired==null)return "§c武器未截获或发射失败";
         OpticalWeaponService.rememberBombLaser(fired,slot.kind(),context,eo().laserGroup());
         lastFire=server.getGameTime();
-        if(slot.kind()==LaserPodRackScan.KIND_VIKHR)flightLaser.syncRacks(player);
+        if(slot.kind()==LaserPodRackScan.KIND_VIKHR || LaserPodRackScan.isLmurKind(slot.kind()))flightLaser.syncRacks(player);
         RadarAddonNetwork.sendToClient(player,new LaserPodMunitionSpawnPacket(fired.getId(),fired.getUUID()));
         return "§a"+context.mode().name()+" 已发射";
     }

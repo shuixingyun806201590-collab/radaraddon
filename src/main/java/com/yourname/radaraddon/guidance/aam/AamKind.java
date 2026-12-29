@@ -9,7 +9,7 @@ import net.minecraft.world.entity.Entity;
    *   <li>AA_IR_RADAR：舰载防空红外+雷达双模（portableantiairmissile_2）</li>
    *   <li>VLS_SAM：陆基垂发防空（groundmissile_3）— 包线对齐远距空空；加速对齐远距空空，自身极速高于空空、低于火控 SAM</li>
    *   <li>FOX-1 SARH：中距半主动 — 火控/机载持续锁目标则正常制导；脱锁立即丢目标</li>
- *   <li>FOX-3 ARH：远距主动 — 惯性/数据链中制导，火控脱锁后仍可飞向目标</li>
+ *   <li>FOX-3 ARH：中、远距主动 — 惯性/数据链中制导，火控脱锁后仍可飞向目标</li>
  * </ul>
  */
 public enum AamKind {
@@ -20,9 +20,11 @@ public enum AamKind {
     /** 陆基垂发防空：雷达 FOV+过载；飞距对齐远距空空，加速与远距空空相同，自身极速更高 */
     VLS_SAM,
     SARH_FOX1,
-    /** 中距主动档案。面包中距实体仍由 {@link #fromEntity} 标成 SARH。 */
+    /** 早期主动中距。 */
     ARH_FOX3_MED,
-    ARH_FOX3_FAR;
+    ARH_FOX3_FAR,
+    /** 先进双链抗扰主动中距。追加在旧枚举之后，保留已有序号。 */
+    ARH_FOX3_MED_2;
 
     public static final String NBT_KIND = "radaraddon_aam_kind";
 
@@ -54,12 +56,23 @@ public enum AamKind {
         return cn.toLowerCase(java.util.Locale.ROOT).contains("farmissile");
     }
 
+    /** Registry paths used by class-free flight previews. */
+    public static AamKind mediumRadarName(String n) {
+        if (n == null) return NONE;
+        return switch (n) {
+            case "medium_radar_a", "radaraddon:medium_radar_a" -> ARH_FOX3_MED;
+            case "medium_radar_d", "medium_radar_d_missile",
+                    "radaraddon:medium_radar_d", "radaraddon:medium_radar_d_missile" -> ARH_FOX3_MED_2;
+            default -> NONE;
+        };
+    }
+
     /** 中距空空 {@code Missile2tansheEntity} / {@code missile_2tanshe}，不含垂发。 */
     public static boolean isMediumAamName(String cn) {
         if (isVlsMunitionName(cn) || cn == null) return false;
         String n = cn.toLowerCase(java.util.Locale.ROOT);
         if (n.contains("closemissile") || n.contains("farmissile")) return false;
-        return n.contains("missile2")
+        return mediumRadarName(n) != NONE || n.contains("missile2") || n.contains("missile_2tanshe")
                 || n.contains("mediummissile")
                 || n.contains("medium_missile")
                 || (n.contains("medium") && n.contains("missile"));
@@ -86,6 +99,11 @@ public enum AamKind {
         if (e == null) return NONE;
         if(e instanceof com.yourname.radaraddon.fleet.FleetCruisemissileEntity f&&f.round().airToAir())return ARH_FOX3_FAR;
         if(e instanceof com.yourname.radaraddon.fleet.FleetCruisemissileEntity f&&f.round().sam())return VLS_SAM;
+        // Old launches could save a SARH tag on an active round before the first guidance tick.
+        if (e instanceof MediumAamSource source) {
+            AamKind physical = source.mediumKind();
+            if (physical == ARH_FOX3_MED || physical == ARH_FOX3_MED_2) return physical;
+        }
         String cn0 = e.getClass().getName();
         if (isVlsSamName(cn0)) {
             String taggedSam = e.getPersistentData().getString(NBT_KIND);
@@ -106,10 +124,9 @@ public enum AamKind {
         String tagged = e.getPersistentData().getString(NBT_KIND);
         if (tagged != null && !tagged.isEmpty()) {
             try {
-                AamKind k = valueOf(tagged);
-                if (k == ARH_FOX3_MED) return SARH_FOX1;
-                return k;
-            } catch (Exception ignored) {
+                return valueOf(tagged);
+            } catch (IllegalArgumentException unknownKind) {
+                // An unrecognised save tag falls back to the native projectile class.
             }
         }
         String cn = e.getClass().getName().toLowerCase(java.util.Locale.ROOT);
@@ -132,8 +149,12 @@ public enum AamKind {
         return this != NONE;
     }
 
+    public boolean isArh() {
+        return this == ARH_FOX3_MED || this == ARH_FOX3_MED_2 || this == ARH_FOX3_FAR;
+    }
+
     public boolean isRadar() {
-        return this == SARH_FOX1 || this == ARH_FOX3_MED || this == ARH_FOX3_FAR
+        return this == SARH_FOX1 || isArh()
                 || this == AA_IR_RADAR || this == VLS_SAM;
     }
 

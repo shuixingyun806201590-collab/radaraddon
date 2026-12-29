@@ -842,8 +842,7 @@ public class MissileGuidanceSystem {
             // hold() aims along the current velocity: using it between PN updates cancels the turn while
             // gravity keeps acting. IR already separates observation sampling from continuous steering.
             boolean continuousRadarAam = measuredRf
-                    && (aamKind == AamKind.SARH_FOX1 || aamKind == AamKind.ARH_FOX3_MED
-                    || aamKind == AamKind.ARH_FOX3_FAR)
+                    && (aamKind == AamKind.SARH_FOX1 || aamKind.isArh())
                     && com.yourname.radaraddon.fleet.FleetRound.of(missile) == null
                     && !com.yourname.radaraddon.munition.runtime.MunitionRuntime.managed(missile);
             if (!steerDue && !continuousRadarAam) {
@@ -1012,6 +1011,7 @@ public class MissileGuidanceSystem {
         }
         // 面包 Procedure 已自带粒子/音效；勿再叠 Magazine 演出（空空/AGM 会翻倍夸张）
         boolean aam = cn.contains("closemissile") || cn.contains("farmissile")
+                || missile instanceof com.yourname.radaraddon.guidance.aam.MediumAamSource
                 || cn.contains("antiairmissiletanshe")
                 || AamKind.isVlsSamName(cn);
         if (nuclear) {
@@ -1067,6 +1067,11 @@ public class MissileGuidanceSystem {
     /** 按实体类名映射到面包军火库爆炸过程并反射调用 */
     private static boolean invokeBreadExplodeProcedure(Entity missile, ServerLevel level,
                                                        double x, double y, double z) {
+        // The shared medium projectile must use the same terminal path on proximity and direct contact.
+        if (missile instanceof com.yourname.radaraddon.guidance.aam.MediumAamSource) {
+            com.yourname.radaraddon.bread.procedures.Missile2explodeProcedure.execute(level, x, y, z, missile);
+            return true;
+        }
         String cn = missile.getClass().getSimpleName().toLowerCase();
         String full = missile.getClass().getName().toLowerCase();
         String[] procs = resolveExplodeProcedures(cn, full);
@@ -1363,6 +1368,7 @@ public class MissileGuidanceSystem {
         boolean canDetonate = armed && !ownHull;
         com.yourname.radaraddon.fleet.FleetRound namedRound = com.yourname.radaraddon.fleet.FleetRound.of(missile);
         boolean aam = className.contains("closemissile") || className.contains("farmissile")
+                || missile instanceof com.yourname.radaraddon.guidance.aam.MediumAamSource
                 || className.contains("antiairmissiletanshe")
                 || AamKind.isVlsSamName(className)
                 // Named AAMs (AIM-54C / AIM-260A / R-37M) fly as fleet entities: same AAM fuse and decoy rules.

@@ -168,6 +168,14 @@ public class GameScaleProbe {
   profile("GENERIC_DUAL",MissileFlightProfiles.forClass("portableantiairmissile_2"),340);
   profile("GENERIC_MEDIUM",medium,300);profile("GENERIC_FAR",far,400);profile("GENERIC_SAM",sam,350);
   profile("GENERIC_ARM",MissileFlightProfiles.forClass("ArmmissiletansheEntity"),250);
+  var lmur=MissileFlightProfiles.forClass("com.yourname.radaraddon.bread.entity.Lmur305TvguidedtansheEntity");
+  check(lmur==MissileFlightProfiles.forClass("radaraddon:lmur_305"),"LMUR class and registry use one profile");
+  check(lmur.maxSpeed()==2.3 && lmur.minSpeed()==1.05 && lmur.minControlSpeed()==1.6
+        && lmur.maxDiveAngleDeg()==80 && lmur.thrustPerTick()==.036 && lmur.boostTicks()==40
+        && lmur.boostThrustMultiplier()==1.30 && lmur.burnTicks()==360 && lmur.maxTurnDegPerTick()==7.5
+        && lmur.structGMid()==135 && lmur.structGTerminal()==175 && lmur.inducedCoeff()==.0065
+        && lmur.poweredDrag()==.9992 && lmur.coastDrag()==.9945, "LMUR base values");
+  profile("LMUR_305",lmur,115);
   profile("GENERIC_AGM",MissileFlightProfiles.forClass("Agm1tansheEntity"),120);
   profile("GENERIC_TOP_ATTACK",MissileFlightProfiles.forClass("Agm2tansheEntity"),120);
   check(MissileFlightProfiles.forClass("Agm2tansheEntity").topAttack(),"AGM top attack classification preserved");
@@ -209,7 +217,7 @@ def main():
     source = args.source_root.resolve() / 'src/main/java/com/yourname/radaraddon'
     source_contracts(source)
     names = list(dict.fromkeys(fleet.names + ['MissileFlightProfiles.java', 'guidance/ir/IrSeekerSpec.java', 'combat/CombatRangeConfig.java',
-        'flight/MissileFlightScale.java', 'guidance/aam/AamProfile.java', 'guidance/aam/AamKind.java', 'guidance/AgmFamily.java']))
+        'flight/MissileFlightScale.java', 'guidance/aam/AamProfile.java', 'guidance/aam/AamKind.java', 'guidance/aam/MediumAamSource.java', 'guidance/AgmFamily.java']))
     java_targets = '\n'.join('targets.put(FleetRound.%s,%.1f);' % (key, value) for key, value in FLEET_CAPS.items())
     with tempfile.TemporaryDirectory(prefix='game-scale-missiles-') as tmp:
         tmp = Path(tmp)

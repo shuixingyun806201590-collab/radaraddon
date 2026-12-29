@@ -66,6 +66,10 @@
       "required": false
     },
     {
+      "id": "radaraddon:medium_radar_d_missile",
+      "required": false
+    },
+    {
       "id": "radaraddon:missile_2tanshe",
       "required": false
     },
@@ -111,6 +115,10 @@
     },
     {
       "id": "radaraddon:agm_2tanshe",
+      "required": false
+    },
+    {
+      "id": "radaraddon:lmur_305",
       "required": false
     },
     {

@@ -126,8 +126,8 @@ public final class MunitionLoad {
             int ammo = Math.max(0, count);
             return new MunitionLoadHud((byte) 100, (byte) (ammo > 0 ? 1 : 0), (byte) 1, (byte) -1, (byte) -1);
         }
-        if (kind == LaserPodRackScan.KIND_VIKHR) {
-            int cap = FleetLauncherKind.VIKHR_APU6.cells;
+        if (kind == LaserPodRackScan.KIND_VIKHR || kind == LaserPodRackScan.KIND_LMUR_QUAD) {
+            int cap = kind == LaserPodRackScan.KIND_LMUR_QUAD ? 4 : FleetLauncherKind.VIKHR_APU6.cells;
             int pct = armingPct(data, now);
             int ready = pct >= 100 ? Mth.clamp(count, 0, cap) : 0;
             return new MunitionLoadHud((byte) pct, (byte) ready, (byte) cap, (byte) -1, (byte) -1);
@@ -260,8 +260,14 @@ public final class MunitionLoad {
         if (level == null || pos == null || (level instanceof Level lv && lv.isClientSide)) return;
         BlockEntity be = beOf(level, pos);
         BlockState st = level instanceof Level lv ? lv.getBlockState(pos) : (be != null ? be.getBlockState() : null);
+        // A mounted rack's original position is air. Use its newly fitted entity for the arming clock.
+        if (st != null && st.isAir() && be != null
+                && be.getBlockState().getBlock() instanceof com.yourname.radaraddon.bread.block.Lmur305RackBlock)
+            st = be.getBlockState();
         LaserPodRackScan.Slot slot = LaserPodRackScan.classify(st, pos, be);
         if (slot == null) return;
+        if (LaserPodRackScan.isLmurKind(slot.kind()) && be == null && level instanceof Level lv)
+            be = ExistingBlockEntities.get(lv, pos);
         CompoundTag data = writable(level, pos, be);
         long now = level instanceof Level lv ? lv.getGameTime() : 0L;
         int k = slot.kind() & 0xFF;
@@ -290,6 +296,7 @@ public final class MunitionLoad {
             return;
         }
         if (!slot.loaded()) return;
+        if (LaserPodRackScan.isLmurKind(slot.kind())) LaserPodRackScan.invalidateCacheNear(pos);
         // 火箭巢补弹不重新计时：只有从空巢装进第一发才走准备时间（原来每装一发都重等 10 秒，漏斗补弹时永远打不出去）
         if (RocketpodOps.isRocketKind(slot.kind()) && slot.count() > 1) return;
         beginArm(data, now, RACK_ARM_TICKS);
@@ -477,6 +484,8 @@ public final class MunitionLoad {
             st = be.getBlockState();
         }
         if (st != null) {
+            if (st.getBlock() instanceof com.yourname.radaraddon.bread.block.Lmur305RackBlock)
+                return com.yourname.radaraddon.bread.block.Lmur305RackBlock.rounds(st);
             if (RocketpodOps.isLight(st.getBlock())) return RocketpodOps.lightAmmo(st.getBlock());
             if (RocketpodOps.isMedium(st.getBlock())) {
                 return RocketpodOps.mediumAmmo(be);

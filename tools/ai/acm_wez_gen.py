@@ -53,6 +53,8 @@ KINDS = {
     # json key: (AamKind in MissileFlightProfiles.resolve, flight envelope constant)
     'IR_FOX2': ('IR_FOX2', 'CLOSE_AAM_FLY'),
     'SARH_FOX1': ('SARH_FOX1', 'MEDIUM_AAM_FLY'),
+    'ARH_FOX3_MED': ('ARH_FOX3_MED', 'MEDIUM_RADAR_A_FLY'),
+    'ARH_FOX3_MED_2': ('ARH_FOX3_MED_2', 'MEDIUM_RADAR_D_FLY'),
     'ARH_FOX3_FAR': ('ARH_FOX3_FAR', 'FAR_AAM_FLY'),
 }
 
@@ -109,7 +111,7 @@ P_FIELDS = ['turn', 'thrust', 'maxSpeed', 'minSpeed', 'maxDive', 'gravity', 'top
 
 def profile(kind: str, consts: dict[str, str]) -> dict[str, float]:
     text = (SRC / 'MissileFlightProfiles.java').read_text(encoding='utf-8')
-    key = 'if (kind == AamKind.' + kind
+    key = 'if (kind == AamKind.' + kind + ')'
     at = text.find(key)
     if at < 0:
         raise ValueError('no profile block for ' + kind)
@@ -206,10 +208,12 @@ def max_range(s: dict, own_speed: float, alt_diff: float, aspect: float, tgt_spe
     return lo
 
 
-def build() -> dict:
+def build(radar_only: bool = False) -> dict:
     specs = load_specs()
     kinds = {}
     for key, s in specs.items():
+        if radar_only and key == 'IR_FOX2':
+            continue
         rmax, rne = [], []
         for own in AXES['ownSpeed']:
             for alt in AXES['altDiff']:
@@ -240,6 +244,7 @@ def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--check', action='store_true', help='fast: source numbers in wez.json match the Java')
     ap.add_argument('--full', action='store_true', help='with --check: regenerate every cell and compare')
+    ap.add_argument('--radar-only', action='store_true', help='update or check radar rows without changing the independent IR table')
     args = ap.parse_args()
     if args.check:
         if not OUT.exists():
@@ -248,17 +253,29 @@ def main() -> int:
         shipped = json.loads(OUT.read_text(encoding='utf-8'))
         specs = load_specs()
         for key, s in specs.items():
+            if args.radar_only and key == 'IR_FOX2':
+                continue
             src = shipped['kinds'].get(key, {}).get('source', {})
+            if not src:
+                print(f'FAIL wez.json missing source for {key}')
+                return 1
             for k, v in src.items():
                 if abs(s[k] - v) > 1e-6:
                     print(f'FAIL wez.json stale: {key}.{k} shipped {v} source {s[k]}; rerun acm_wez_gen.py')
                     return 1
-        if args.full and build()['kinds'] != shipped['kinds']:
+        rows = {k: v for k, v in shipped['kinds'].items() if not args.radar_only or k != 'IR_FOX2'}
+        if args.full and build(args.radar_only)['kinds'] != rows:
             print('FAIL wez.json cells differ from a fresh run')
             return 1
         print('OK wez.json matches source numbers')
         return 0
-    data = build()
+    data = build(args.radar_only)
+    if args.radar_only:
+        shipped = json.loads(OUT.read_text(encoding='utf-8'))
+        if shipped['axes'] != data['axes']:
+            raise ValueError('cannot partially update a different WEZ grid')
+        shipped['kinds'].update(data['kinds'])
+        data = shipped
     text = json.dumps(data, ensure_ascii=False, indent=1) + '\n'
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(text, encoding='utf-8')

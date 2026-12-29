@@ -51,7 +51,9 @@ public class AgmexplodeProcedure {
 			immediatesourceentity.discard();
 			return;
 		}
-		if (!com.yourname.radaraddon.destruction.WeaponDestruction.beginTerminal(immediatesourceentity, new Vec3(x,y,z), POWER)) return;
+		float basePower = immediatesourceentity instanceof com.yourname.radaraddon.bread.entity.Lmur305TvguidedtansheEntity
+				? TaovHeBlast.LMUR_POWER : POWER;
+		if (!com.yourname.radaraddon.destruction.WeaponDestruction.beginTerminal(immediatesourceentity, center, basePower)) return;
 		com.yourname.radaraddon.munitions.WeaponSpectacle.from(world, x, y, z, immediatesourceentity);
 
 		long shipId = AgmVsBlastHelper.targetShipId(immediatesourceentity);
@@ -60,7 +62,7 @@ public class AgmexplodeProcedure {
 		Vec3 impulse = immediatesourceentity.getDeltaMovement();
 		if (impulse.lengthSqr() < 1.0e-6) impulse = new Vec3(0, -1, 0);
 
-		float power = TaovHeBlast.aiHePower(immediatesourceentity, POWER);
+		float power = TaovHeBlast.aiHePower(immediatesourceentity, basePower);
 		try {
 			AgmVsBlastHelper.sphereBlast(sl, immediatesourceentity, center, power, shipId, impulse);
 		} catch (Throwable t) {

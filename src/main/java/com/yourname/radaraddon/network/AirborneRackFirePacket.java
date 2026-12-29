@@ -127,6 +127,15 @@ public class AirborneRackFirePacket {
                 player.displayClientMessage(Component.literal(deny), true);
                 return;
             }
+            if (LaserPodRackScan.isLmurKind(hit.kind())) {
+                if (pkt.rail != 0) return;
+                var source = radar != null ? radar : fcr != null ? fcr.pairedRadar(sl) : null;
+                if (com.yourname.radaraddon.eo.LmurLaunches.airborne(player, pkt.rackPos, pkt.radarPos, source)) {
+                    if (source != null) source.forceSync();
+                    if (fcr != null) fcr.forceSync();
+                }
+                return;
+            }
             // Kh-38MT launches only on an infrared lock from the targeting pod (its launcher refuses anything else);
             // say so instead of a bare "发射失败".
             if (hit.kind() == LaserPodRackScan.KIND_KH38MT) {

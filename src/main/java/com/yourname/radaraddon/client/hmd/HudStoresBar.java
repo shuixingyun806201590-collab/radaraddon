@@ -115,7 +115,9 @@ public final class HudStoresBar {
         int tagH = 9;
         int pipH = 7;
         int pad = 3;
-        int tileW = Math.max(single ? 90 : 38, icon + 14);
+        boolean onlyLmur = n == 1 && !visible.isEmpty()
+                && com.yourname.radaraddon.LaserPodRackScan.isLmurKind(visible.get(0).kind());
+        int tileW = Math.max(single ? 90 : onlyLmur ? font.width("LOBL EO") + 4 : 38, icon + 14);
         int tileH = pad + icon + 1 + tagH + pipH + 2;
         int gap = Math.max(3, Math.round(4 * ss));
         int plate = 5;
@@ -216,8 +218,9 @@ public final class HudStoresBar {
                 int y1 = y + tileH;
                 int colc = colorOf(gp, alpha);
                 int iy = y + pad;
-                if (gp.ammo() > 1) {
-                    String cnt = "x" + gp.ammo();
+                boolean lmur = com.yourname.radaraddon.LaserPodRackScan.isLmurKind(gp.kind());
+                if (gp.ammo() > 1 || lmur && gp.loaded()) {
+                    String cnt = (lmur ? "×" : "x") + gp.ammo();
                     int cw = Math.round(font.width(cnt) * 0.7f);
                     int bx = x1 - cw - 3;
                     int by = y + 2;
@@ -237,6 +240,11 @@ public final class HudStoresBar {
         int fy = L.y + L.h - footH - 1;
         g.fill(L.x + 3, fy, L.x + L.w - 3, fy + 1, HmdSymbology.withAlpha(HmdSymbology.PHOS, alpha * 0.22f));
         String cap = StoresVisuals.caption(curG);
+        if (curG.loaded() && curG.armingPct() >= 100
+                && com.yourname.radaraddon.LaserPodRackScan.isLmurKind(curG.kind())) {
+            cap = "305 ×" + curG.ammo() + "  " + EoHeadAimClient.lmurStatus(feed);
+            if (font.width(cap) > L.w - 10) cap = EoHeadAimClient.lmurStatus(feed);
+        }
         int capMax = L.w - 10;
         if (font.width(cap) > capMax) {
             while (cap.length() > 1 && font.width(cap + "…") > capMax) {

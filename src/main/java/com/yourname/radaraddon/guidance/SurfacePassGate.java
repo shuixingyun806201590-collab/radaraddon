@@ -63,10 +63,14 @@ public final class SurfacePassGate {
         double speed = vel.length();
         double lat = MissileDynamics.availableG(missile, MissileFlightProfiles.forEntity(missile),
                 speed, snap.phase == SurfacePassSnap.TERMINAL, SeekerGLimit.isAi(missile));
-        SurfacePass.advance(snap, now, missile.tickCount, shaping, lock, targetId, dist, rear, speed, lat);
-        save(missile, snap);
-        if (!wasMissed && snap.phase == SurfacePassSnap.MISSED) {
+        boolean strict = missile instanceof com.yourname.radaraddon.bread.entity.Lmur305TvguidedtansheEntity;
+        if (strict) {
+            var tag = missile.getPersistentData();
+            if (tag.contains("lmur_previous_dist")) snap.previousDist = tag.getDouble("lmur_previous_dist");
         }
+        SurfacePass.advance(snap, now, missile.tickCount, shaping, lock, targetId, dist, rear, speed, lat, strict);
+        if (strict) missile.getPersistentData().putDouble("lmur_previous_dist", snap.previousDist);
+        save(missile, snap);
         return snap.phase == SurfacePassSnap.MISSED;
     }
 

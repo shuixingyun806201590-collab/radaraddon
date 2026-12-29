@@ -78,6 +78,10 @@ PREDICATES = ["isAirMineKind", "isJdamKind", "isGlideKind", "isBombKind", "isCru
 def build_scan_stub(scan):
     consts = "\n".join("    " + m.group(0) for m in re.finditer(r"public static final byte KIND_\w+ = [^;]+;", scan))
     bodies = []
+    # Optical and PG predicates share this int helper. Historical --old revisions lack it.
+    lmur = method(scan, "public static boolean isLmurKind(int kind)")
+    if lmur is not None:
+        bodies.append("    " + lmur)
     for n in PREDICATES:
         b = method(scan, f"public static boolean {n}(byte kind)")
         if b is None:
@@ -361,12 +365,15 @@ def run_probe(tree, javac, java):
             p.write_text(src, encoding="utf-8")
             srcs.append(str(p))
         out = Path(d) / "out"
-        r = subprocess.run([javac, "-encoding", "UTF-8", "-nowarn", "-d", str(out), *srcs], capture_output=True, text=True)
+        # On Windows a localized JDK can emit non-UTF-8 diagnostics even when Python runs in UTF-8 mode.
+        r = subprocess.run([javac, "-encoding", "UTF-8", "-nowarn", "-d", str(out), *srcs],
+                           capture_output=True, text=True, errors="replace")
         check(r.returncode == 0, "javac stub probe compiles")
         if r.returncode != 0:
             print("\n".join(l for l in (r.stdout + r.stderr).splitlines() if "JAVA_TOOL_OPTIONS" not in l)[:3000])
             return False
-        r = subprocess.run([java, "-cp", str(out), "com.yourname.radaraddon.fleet.FcrSplitProbe"], capture_output=True, text=True)
+        r = subprocess.run([java, "-cp", str(out), "com.yourname.radaraddon.fleet.FcrSplitProbe"],
+                           capture_output=True, text=True, errors="replace")
         lines = [l for l in r.stdout.splitlines()]
         for l in lines:
             if l.startswith("FAIL"):
@@ -438,8 +445,9 @@ def contracts(tree):
     check("if (selectedHeavySam() != null) drawHeavySam(g);" in af and "HeavySamPanel.draw(" in af, "airborne FCR draws the SM-6 panel")
     check("rangeLine(g, gx, gy, gw, gh, com.yourname.radaraddon.fleet.FleetRackKinds.maxRange(fleet.kind())" in af, "airborne B-scope range line")
     acm = rd("ai/acm/AcmRacks.java")
-    check(acm.count("AcmKinds.ofRack(com.yourname.radaraddon.fleet.FleetRackKinds.base(slot.rackKind))") == 2,
-          "ACM rack -> missile kind on base kind (AcmKinds stays pure for the ACM tests)")
+    check(acm.count("kindOf(slot.rackKind)") == 2 and "int specific = AcmKinds.ofRack(rack);" in acm
+          and "specific != AcmKinds.NONE ? specific : AcmKinds.ofRack(com.yourname.radaraddon.fleet.FleetRackKinds.base(rack))" in acm,
+          "ACM loadout and fire preserve active medium identities and fall back to fleet base kinds")
     ds = rd("deadlystrike/DsWeaponSlot.java")
     check(ds.count("int rackKind = base();") == 10, "every DS AI class predicate on base kind")
     sv = rd("client/hmd/StoresVisuals.java")

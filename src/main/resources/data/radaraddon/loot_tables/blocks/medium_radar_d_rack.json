@@ -1,0 +1,34 @@
+{
+  "type": "minecraft:block",
+  "random_sequence": "radaraddon:blocks/medium_radar_d_rack",
+  "pools": [
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "radaraddon:rack"
+        }
+      ]
+    },
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "radaraddon:medium_radar_d"
+        }
+      ]
+    }
+  ]
+}

@@ -6,6 +6,10 @@
 
 - **cm31229 · [近距离格斗导弹三型](docs/ai/tasks/2026-12-29-close3.md)**　Codex，D:/CodexBuilds/cm31229，海猴 integrate-optics-20261228@51f3397688c9，含 38dd797a5414，编号 88。20 组回归、封装及单 JVM 单世界 TK-017 九图已通过。交 guard-50 统包，未覆盖。
 
+- **lmur1229 · [产品 305](docs/ai/tasks/2026-12-29-lmur.md)**　Codex 在 D:/CodexBuilds/lmur1229，integrate-optics-20261228。单挂/四联、红外/电视与头瞄已接入，按用户意见移除尾翼双突出件。TK-017 单世界 13 图通过，交统包，未部署。
+
+- **aammed1229 · [中距主动双型](docs/ai/tasks/2026-12-29-aam-med.md)**　Codex 在 D:/CodexBuilds/aammed1229，海猴 integrate-optics-20261228@baa7a0dd316a。83/87，主通道 389，251 包。四档、单世界 10 图通过，交 guard-50 合线，未部署。
+
 - **optics28 · [观瞄与跟飞](docs/ai/tasks/2026-12-28-optics.md)**　Codex，D:/CodexBuilds/radar-optics-1226，海猴 integrate-optics-20261228 基于 987fb6c5ef49，B/T、激光与弹效 be4a1e53a0a1 含 4b2cf889cf3e。两轮 TK-017 已验，底栏 TOF 去重已编译和回归。交 guard-50 合包，未部署。
 
 - **[红外五档](docs/ai/tasks/2026-12-29-irtiers.md)**　Codex，D:/CodexBuilds/irtiers1229，integrate-optics-20261228。38dd797a5414，14 组回归通过，交统包，未部署。

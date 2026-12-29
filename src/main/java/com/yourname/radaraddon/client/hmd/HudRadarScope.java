@@ -1713,6 +1713,8 @@ public final class HudRadarScope {
 
     private static double selectedFly(@Nullable AirbornePylonSnap p) {
         if (p == null) return 0;
+        if (p.kind() == com.yourname.radaraddon.fleet.FleetRackKinds.MEDIUM_RADAR_A) return CombatRangeConfig.MEDIUM_RADAR_A_FLY;
+        if (p.kind() == com.yourname.radaraddon.fleet.FleetRackKinds.MEDIUM_RADAR_D) return CombatRangeConfig.MEDIUM_RADAR_D_FLY;
         // Fleet AAMs (AIM-54 / AIM-260 / R-37M) have their own range, not the bread far AAM's.
         if (com.yourname.radaraddon.fleet.FleetRackKinds.isFleet(p.kind())) {
             return com.yourname.radaraddon.fleet.FleetRackKinds.maxRange(p.kind());

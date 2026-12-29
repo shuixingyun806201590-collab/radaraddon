@@ -1,5 +1,6 @@
 package com.yourname.radaraddon;
 
+import com.yourname.radaraddon.fleet.FleetRackKinds;
 import com.yourname.radaraddon.ordnance.OrdinanceKind;
 import com.yourname.radaraddon.ordnance.OrdinanceLaunch;
 import com.yourname.radaraddon.bread.block.AntiairmissilelauncherblockBlock;
@@ -44,6 +45,7 @@ import com.yourname.radaraddon.bread.block.Mixedjdamrack1Block;
 import com.yourname.radaraddon.bread.block.Mixedjdamrack2Block;
 import com.yourname.radaraddon.bread.block.Mixedjdamrack3Block;
 import com.yourname.radaraddon.bread.block.MissilerackBlock;
+import com.yourname.radaraddon.bread.block.Lmur305RackBlock;
 import com.yourname.radaraddon.bread.block.Missile2rackBlock;
 import com.yourname.radaraddon.bread.block.MixedrackBlock;
 import com.yourname.radaraddon.bread.block.Mixedracklasermissile1Block;
@@ -164,6 +166,14 @@ public final class LaserPodRackScan {
     public static final byte KIND_CLOSE_3 = com.yourname.radaraddon.fleet.FleetRackKinds.CLOSE_3;
     /** ART-INT-1: medium anti-missile launcher (Sea Sparrow box): fires an APS interceptor at an incoming missile. */
     public static final byte KIND_ANTI_MISSILE = com.yourname.radaraddon.fleet.FleetRackKinds.ANTI_MISSILE;
+    /** Keep a partially depleted quad separate from single pylons on the stores bar. */
+    public static final byte KIND_LMUR = 85;
+    public static final byte KIND_LMUR_QUAD = 86;
+
+    public static boolean isLmurKind(int kind) {
+        return kind == KIND_LMUR || kind == KIND_LMUR_QUAD;
+    }
+
     /** 旧名：反步兵。现为毒气。 */
     public static final byte KIND_AIRMINE_AP = KIND_AIRMINE_GAS;
     /** 旧名：反坦克。现为高爆。 */
@@ -257,6 +267,8 @@ public final class LaserPodRackScan {
                 case KIND_S25O -> "block.radaraddon.o25_launcher";
                 case KIND_LINE_CHARGE -> "block.radaraddon.ur77_launcher";
                 case KIND_ANTI_MISSILE -> "block.radaraddon.sea_sparrow_quad";
+                case KIND_LMUR -> "block.radaraddon.lmur_305_rack";
+                case KIND_LMUR_QUAD -> "block.radaraddon.lmur_305_quad_rack";
                 default -> "block.radaraddon.rack";
             };
         }
@@ -314,6 +326,8 @@ public final class LaserPodRackScan {
             case 44 -> "小型炸弹";
             case 45 -> "毒气炸弹";
             case KIND_KH38MT -> "Kh-38MT 红外 AGM";
+            case KIND_LMUR -> "LMUR 305 单挂";
+            case KIND_LMUR_QUAD -> count > 0 ? "LMUR 305 四联×" + count : "LMUR 305 四联";
             case KIND_VIKHR -> "旋风 激光反坦克导弹";
             case KIND_S25O -> "S-25-O 重型火箭弹";
             case KIND_LINE_CHARGE -> "UR-77 排雷索";
@@ -356,12 +370,12 @@ public final class LaserPodRackScan {
     /** 光学制导导弹：人在回路（MITL），不走雷达寻的。 */
     public static boolean isOpticalMitlKind(byte kind) {
         kind = com.yourname.radaraddon.fleet.FleetRackKinds.base(kind);
-        return kind == 33;
+        return kind == 33 || isLmurKind(kind);
     }
 
     public static boolean isOpticalSeekerKind(byte kind) {
         kind = com.yourname.radaraddon.fleet.FleetRackKinds.base(kind);
-        return kind == KIND_KH38MT || kind == KIND_VIKHR || kind == 7 || kind == 8 || kind == 18 || kind == 19 || kind == 33 || kind == 9
+        return isLmurKind(kind) || kind == KIND_KH38MT || kind == KIND_VIKHR || kind == 7 || kind == 8 || kind == 18 || kind == 19 || kind == 33 || kind == 9
                 || isLaserSeekerKind(kind) || isDualModeBombKind(kind);
     }
 
@@ -369,6 +383,8 @@ public final class LaserPodRackScan {
     public static boolean supportsOpticalMode(byte kind, com.yourname.radaraddon.eo.WeaponSeekerMode mode) {
         kind = com.yourname.radaraddon.fleet.FleetRackKinds.base(kind);
         if (mode == null) return false;
+        if (isLmurKind(kind)) return mode == com.yourname.radaraddon.eo.WeaponSeekerMode.INFRARED
+                || mode == com.yourname.radaraddon.eo.WeaponSeekerMode.TV;
         if (kind == KIND_KH38MT) return mode == com.yourname.radaraddon.eo.WeaponSeekerMode.INFRARED;
         if (kind == 7 || kind == 8 || kind == 18 || kind == 19) return true;
         if (kind == 33) return mode == com.yourname.radaraddon.eo.WeaponSeekerMode.TV;
@@ -434,7 +450,7 @@ public final class LaserPodRackScan {
         kind = com.yourname.radaraddon.fleet.FleetRackKinds.base(kind);
         if (isDumbBombKind(kind)) return false;
         // Kh-38MT needs the pod's own infrared lock at release (FleetLauncherBlockEntity); a GPS leg can never fire it.
-        if (kind == KIND_KH38MT) return false;
+        if (kind == KIND_KH38MT || isLmurKind(kind)) return false;
         return isJdamKind(kind) || isAgmKind(kind) || isArmKind(kind)
                 || isCruiseKind(kind)
                 || isBombKind(kind)
@@ -723,6 +739,10 @@ public final class LaserPodRackScan {
                                 @Nullable net.minecraft.world.level.block.entity.BlockEntity be) {
         Block b = state.getBlock();
         BlockPos p = pos != null ? pos : BlockPos.ZERO;
+        if (b instanceof Lmur305RackBlock) {
+            byte kind = state.hasProperty(Lmur305RackBlock.COUNT) ? KIND_LMUR_QUAD : KIND_LMUR;
+            return new Slot(p, true, Lmur305RackBlock.rounds(state), kind);
+        }
         if (b instanceof com.yourname.radaraddon.bread.block.CombinedRackBlock rack) {
             int rails = 0;
             int count = 0;
@@ -897,8 +917,12 @@ public final class LaserPodRackScan {
             return new Slot(p, true, 1, (byte) 17);
         }
         if (b == MianbaosModernwarfareModBlocks.MEDIUM_MISSILE_RACK.get()
+                || b == MianbaosModernwarfareModBlocks.MEDIUM_RADAR_D_RACK.get()
                 || b instanceof Missile2rackBlock) {
-            return new Slot(p, true, 1, (byte) 20);
+            if (b == MianbaosModernwarfareModBlocks.MEDIUM_RADAR_D_RACK.get())
+                return new Slot(p, true, 1, FleetRackKinds.MEDIUM_RADAR_D);
+            return new Slot(p, true, 1, com.yourname.radaraddon.bread.cannon.AirRoundMount.fitted(state)
+                    ? FleetRackKinds.MEDIUM_RADAR_A : (byte) 20);
         }
         if (b == MianbaosModernwarfareModBlocks.ARM_MISSILE_RACK.get()
                 || b instanceof ArmMissilerackBlock) {
@@ -995,6 +1019,9 @@ public final class LaserPodRackScan {
         if (b instanceof com.yourname.radaraddon.linecharge.LineChargeLauncherBlock) return com.yourname.radaraddon.linecharge.LineChargeLauncherBlock.fire(sl, rackPos, null);
         if (OrdinanceKind.isSeekerBlock(b)) {
             return OrdinanceLaunch.tryFire(sl, rackPos);
+        }
+        if (b instanceof Lmur305RackBlock) {
+            return com.yourname.radaraddon.bread.cannon.RackMunitionLaunch.fireLmur(sl, rackPos, state);
         }
         boolean mountedAa = classifyAaMount(be, rackPos) != null;
         if (!mountedAa && !OrdinanceTelFcr.isAssembledPrimary(be)
@@ -1122,6 +1149,7 @@ public final class LaserPodRackScan {
             return true;
         }
         if (b == MianbaosModernwarfareModBlocks.MEDIUM_MISSILE_RACK.get()
+                || b == MianbaosModernwarfareModBlocks.MEDIUM_RADAR_D_RACK.get()
                 || b instanceof Missile2rackBlock) {
             Missile2rackgoProcedure.execute(sl, rackPos.getX(), rackPos.getY(), rackPos.getZ());
             return true;

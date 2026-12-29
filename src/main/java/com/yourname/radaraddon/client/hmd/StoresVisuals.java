@@ -93,7 +93,8 @@ public final class StoresVisuals {
 
     public static String caption(Group g) {
         String name = groupName(g);
-        if (g.ammo() > 1) name = name + " x" + g.ammo();
+        if (g.loaded() && LaserPodRackScan.isLmurKind(g.kind())) name += " ×" + g.ammo();
+        else if (g.ammo() > 1) name = name + " x" + g.ammo();
         else if (g.racks() > 1 && !g.loaded()) name = name + " x" + g.racks();
         if (!g.loaded()) name = name + "  空";
         else if (com.yourname.radaraddon.munition.MunitionLoad.isVlsKind(g.kind()) && g.fuelPct() < 100 && g.fuelPct() != 255) {
@@ -158,6 +159,8 @@ public final class StoresVisuals {
 
     @Nullable
     private static Item itemOf(byte kind) {
+        if (kind == com.yourname.radaraddon.fleet.FleetRackKinds.MEDIUM_RADAR_D)
+            return MianbaosModernwarfareModItems.MEDIUM_RADAR_D.get();
         if(com.yourname.radaraddon.fleet.FleetRackKinds.imported(kind))return com.yourname.radaraddon.bread.block.RackRound.byKind(kind).item();
         try {
             com.yourname.radaraddon.fleet.FleetRound fleet =
@@ -207,6 +210,8 @@ public final class StoresVisuals {
                 case 28 -> MianbaosModernwarfareModItems.NUCLEARCRUISEMISSILEITEM.get();
                 case 30 -> MianbaosModernwarfareModItems.GLIDEBOMBITEM.get();
                 case 31, 32 -> MianbaosModernwarfareModItems.ROCKETS.get();
+                case LaserPodRackScan.KIND_LMUR -> MianbaosModernwarfareModItems.LMUR_305_RACK.get();
+                case LaserPodRackScan.KIND_LMUR_QUAD -> MianbaosModernwarfareModItems.LMUR_305_QUAD_RACK.get();
                 case 33 -> MianbaosModernwarfareModItems.TVGUIDEDMISSILE.get();
                 case 34 -> MianbaosModernwarfareModItems.COUNTERMEASUREAMMO.get();
                 case 35 -> com.yourname.radaraddon.RadarAddonMod.ORDINANCE_CORE_ITEM.get();

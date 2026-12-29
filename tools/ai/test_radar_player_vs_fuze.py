@@ -262,7 +262,7 @@ public class MgsFuzeBoundary {
         for rel,content in STUBS.items():
             p=base/rel;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(content);sources.append(str(p))
         sources += [str(SRC/'vs2/ShipAimAnchor.java'),str(SRC/'OwnShipGuard.java')]
-        for rel in ('vs2/ShipHullRange.java','campaign/PlayerAirFeel.java','guidance/aam/AamKind.java'):
+        for rel in ('vs2/ShipHullRange.java','campaign/PlayerAirFeel.java','guidance/aam/AamKind.java','guidance/aam/MediumAamSource.java'):
             current=SRC/rel
             sources.append(str(current if current.is_file() else BASE_SRC/rel))
         compiler=['javac'] if shutil.which('javac') else ['java','-m','jdk.compiler/com.sun.tools.javac.Main']

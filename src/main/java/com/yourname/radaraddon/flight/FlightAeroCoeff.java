@@ -22,7 +22,13 @@ public final class FlightAeroCoeff {
     public static final double GROUND_INDUCED = 0.008;
     public static final double AAM_MED_G_MID = 260.0;
     public static final double AAM_MED_G_TERM = 330.0;
-    public static final double AAM_MED_INDUCED = 0.0016;
+    public static final double AAM_MED_INDUCED = 0.0024;
+    public static final double AAM_RADAR_A_G_MID = 250.0;
+    public static final double AAM_RADAR_A_G_TERM = 315.0;
+    public static final double AAM_RADAR_A_INDUCED = 0.0023;
+    public static final double AAM_RADAR_D_G_MID = 300.0;
+    public static final double AAM_RADAR_D_G_TERM = 380.0;
+    public static final double AAM_RADAR_D_INDUCED = 0.0019;
     public static final double AAM_FAR_G_MID = 250.0;
     public static final double AAM_FAR_G_TERM = 320.0;
     public static final double AAM_FAR_INDUCED = 0.0015;

@@ -68,6 +68,7 @@ public final class EoOptics {
 
     /** HUD TOF 用：选中弹种粗估速度（格/秒）。 */
     public static double tofSpeed(byte kind) {
+        if (LaserPodRackScan.isLmurKind(kind)) return MissileFlightProfiles.LMUR_305.maxSpeed() * 20 * com.yourname.radaraddon.flight.MissileFlightScale.WORLD_DEFAULT.speed();
         if (kind == LaserPodRackScan.KIND_S25O) return 110.0; // coarse TOF only, ballistic speed varies
         if (LaserPodRackScan.isRocketKind(kind)) return kind == 32 ? 90.0 : 80.0;
         if (LaserPodRackScan.isCruiseKind(kind)) return 90.0;
@@ -82,6 +83,7 @@ public final class EoOptics {
     }
     public static boolean canFire(boolean loaded, byte kind, boolean lasing, long lockedShipId, boolean hasGps) {
         if (!loaded) return false;
+        if (LaserPodRackScan.isLmurKind(kind)) return true; // Blind TV is available. The station revalidates IR.
         if (LaserPodRackScan.isRocketKind(kind)) return true;
         if (LaserPodRackScan.isDecoyKind(kind)) return true;
         if (LaserPodRackScan.isDumbBombKind(kind)) return true;

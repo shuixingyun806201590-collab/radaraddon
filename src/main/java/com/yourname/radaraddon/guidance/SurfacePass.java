@@ -17,10 +17,20 @@ public final class SurfacePass {
 
     public static void advance(SurfacePassSnap snap, long token, int age, boolean shaping, boolean lock,
                                long targetId, double dist, double rearRad, double speedBpt, double latAccel) {
+        advance(snap, token, age, shaping, lock, targetId, dist, rearRad, speedBpt, latAccel, false);
+    }
+
+    public static void advance(SurfacePassSnap snap, long token, int age, boolean shaping, boolean lock,
+                               long targetId, double dist, double rearRad, double speedBpt, double latAccel,
+                               boolean strictPass) {
         if (snap == null || !Double.isFinite(dist)) return;
         if (snap.stamp == token) return;
+        boolean consecutive = token == snap.stamp + 1;
         snap.stamp = token;
-        if (snap.phase == SurfacePassSnap.MISSED) {
+        double previous = snap.previousDist;
+        snap.previousDist = dist;
+        if (snap.phase == SurfacePassSnap.MISSED
+                || (strictPass && snap.targetId != 0 && targetId != 0 && snap.targetId != targetId)) {
             if (targetId == 0L || targetId == snap.targetId) return;
             snap.phase = SurfacePassSnap.MID;
             snap.minDist = -1.0;
@@ -42,12 +52,15 @@ public final class SurfacePass {
         if (snap.minDist < 0.0 || dist + 0.25 < snap.minDist) {
             snap.minDist = dist;
             snap.recede = 0;
+        } else if (strictPass && (!lock || !consecutive || dist <= previous || dist <= snap.minDist + RECEDE_PAD)) {
+            snap.recede = 0;
         } else if (dist > snap.minDist + RECEDE_PAD) {
             snap.recede++;
         }
         double vBps = Math.max(0.0, speedBpt) * 20.0;
         double radius = latAccel > 1.0 ? (vBps * vBps) / latAccel : 1.0e9;
-        if (snap.recede >= RECEDE_TICKS && rearRad > REAR_RAD && radius > Math.max(dist, 0.0) * RADIUS_RATIO) {
+        double rearGate = strictPass ? Math.toRadians(90.0) : REAR_RAD;
+        if (snap.recede >= RECEDE_TICKS && rearRad > rearGate && radius > Math.max(dist, 0.0) * RADIUS_RATIO) {
             snap.phase = SurfacePassSnap.MISSED;
         }
     }

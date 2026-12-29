@@ -105,8 +105,11 @@ public final class AamSeekerLogic {
         boolean staggerOk = AamSalvoCoordinator.staggerReady(missile, age);
 
         // pitbull：半主动全程；主动需距离+齐射延迟
-        boolean pitbull = profile.requiresIllumination()
-                || (staggerOk && (dist <= profile.pitbullRange() + searchInflate * 0.5 || phase.forceTerminal()));
+        boolean pitbull = profile.mediumActive()
+                ? profile.mediumSeekerReady(dist, staggerOk,
+                        com.yourname.radaraddon.guidance.MissileSeekerRuntime.get(missile.getUUID()).seekerActive)
+                : profile.requiresIllumination()
+                    || (staggerOk && (dist <= profile.pitbullRange() + searchInflate * 0.5 || phase.forceTerminal()));
 
         if (!pitbull && arh) {
             if (linked && platform == null) return AamSeekerResult.lost();

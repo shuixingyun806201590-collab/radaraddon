@@ -683,6 +683,7 @@ def write_tree(tmp: Path, mutate=None, stubs=False, hooks=False, runner=False):
         aam = src / 'com/yourname/radaraddon/guidance/aam'
         aam.mkdir(parents=True, exist_ok=True)
         shutil.copy2(SRC / 'guidance/aam/AamKind.java', aam / 'AamKind.java')
+        shutil.copy2(SRC / 'guidance/aam/MediumAamSource.java', aam / 'MediumAamSource.java')
     if hooks:
         shutil.copy2(BENCH / 'BenchAcmHooks.java', pkg / 'BenchAcmHooks.java')
     if runner:

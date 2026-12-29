@@ -18,11 +18,8 @@ public class Missile2Item extends Item {
 	@Override
 	public void appendHoverText(ItemStack itemstack, Level level, List<Component> list, TooltipFlag flag) {
 		super.appendHoverText(itemstack, level, list, flag);
-		list.add(Component.translatable("item.radaraddon.medium_missile.description_0"));
-		list.add(Component.translatable("item.radaraddon.medium_missile.description_1"));
-		list.add(Component.translatable("item.radaraddon.medium_missile.description_2"));
-		list.add(Component.translatable("item.radaraddon.medium_missile.description_3"));
-		list.add(Component.translatable("item.radaraddon.medium_missile.description_4"));
-		list.add(Component.translatable("item.radaraddon.medium_missile.description_5"));
+		for (int line = 0; line < 6; line++) {
+			list.add(Component.translatable(getDescriptionId() + ".description_" + line));
+		}
 	}
 }

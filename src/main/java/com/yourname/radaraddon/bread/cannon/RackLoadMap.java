@@ -2,6 +2,7 @@ package com.yourname.radaraddon.bread.cannon;
 
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModBlocks;
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModItems;
+import com.yourname.radaraddon.bread.block.Lmur305RackBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.resources.ResourceLocation;
@@ -30,6 +31,16 @@ public final class RackLoadMap {
 			return null;
 		}
 		if (current.getBlock() instanceof com.yourname.radaraddon.bread.block.CombinedRackBlock rack) return rack.insert(current, stack);
+        if (stack.is(MianbaosModernwarfareModItems.LMUR_305.get())) {
+            if (current.is(MianbaosModernwarfareModBlocks.RACK.get()))
+                return MountableWeaponRack.copyFacing(current, MianbaosModernwarfareModBlocks.LMUR_305_RACK.get().defaultBlockState());
+            if (current.is(MianbaosModernwarfareModBlocks.MIXEDRACK.get()))
+                return MountableWeaponRack.copyFacing(current, MianbaosModernwarfareModBlocks.LMUR_305_QUAD_RACK.get()
+                        .defaultBlockState().setValue(Lmur305RackBlock.COUNT, 1));
+            if (current.is(MianbaosModernwarfareModBlocks.LMUR_305_QUAD_RACK.get()) && Lmur305RackBlock.rounds(current) < 4)
+                return current.setValue(Lmur305RackBlock.COUNT, Lmur305RackBlock.rounds(current) + 1);
+            return null;
+        }
 		if (stack.getItem() instanceof com.yourname.radaraddon.fleet.FleetAmmoItem a) {
             var ordinary=com.yourname.radaraddon.fleet.FleetLauncherKind.ordinaryRack(a.round);
             if(current.is(MianbaosModernwarfareModBlocks.RACK.get())&&ordinary!=null)

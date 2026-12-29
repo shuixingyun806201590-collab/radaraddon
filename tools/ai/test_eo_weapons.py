@@ -24,6 +24,7 @@ stub('net/minecraft/core/BlockPos', '''public record BlockPos(int getX,int getY,
 }''')
 stub('net/minecraft/nbt/CompoundTag', '''import java.util.*; public class CompoundTag {
  private final Map<String,Object> m=new HashMap<>(); public boolean contains(String k){return m.containsKey(k);}
+ public void merge(CompoundTag other){m.putAll(other.m);}
  public void remove(String k){m.remove(k);} public void put(String k,CompoundTag v){m.put(k,v);}
  public CompoundTag getCompound(String k){return m.get(k) instanceof CompoundTag t?t:new CompoundTag();}
  public void putInt(String k,int v){m.put(k,v);} public int getInt(String k){return m.get(k) instanceof Number n?n.intValue():0;}
@@ -42,7 +43,7 @@ stub('net/minecraft/world/phys/Vec3', '''public class Vec3 {
  public double distanceTo(Vec3 p){return subtract(p).length();} public double distanceToSqr(Vec3 p){return subtract(p).lengthSqr();}
  public boolean equals(Object o){return o instanceof Vec3 p&&x==p.x&&y==p.y&&z==p.z;} public int hashCode(){return java.util.Objects.hash(x,y,z);}
 }''')
-stub('net/minecraft/world/level/Level', '''public class Level {}''')
+stub('net/minecraft/world/level/Level', '''public abstract class Level {public abstract long getGameTime();}''')
 stub('net/minecraft/world/level/block/entity/BlockEntity', '''public class BlockEntity {
  public final net.minecraft.nbt.CompoundTag n=new net.minecraft.nbt.CompoundTag(); public net.minecraft.nbt.CompoundTag getPersistentData(){return n;} public void setChanged(){} public net.minecraft.world.level.Level getLevel(){return null;}
 }''')
@@ -53,6 +54,7 @@ stub('net/minecraft/server/level/ServerLevel', '''import java.util.*; import net
  public net.minecraft.resources.ResourceKey<net.minecraft.world.level.Level> dimension(){return new net.minecraft.resources.ResourceKey<>(new net.minecraft.resources.ResourceLocation("test:world"));}
 }''')
 stub('net/minecraft/world/entity/Entity', '''import java.util.UUID; import net.minecraft.world.phys.Vec3; public class Entity {
+ public boolean noGravity=true; public void setNoGravity(boolean v){noGravity=v;}
  public boolean agm=true, managed; public int tickCount=20; public final UUID id=UUID.randomUUID(); public final net.minecraft.server.level.ServerLevel world;
  public Vec3 pos=Vec3.ZERO,vel=new Vec3(0,0,1); public final net.minecraft.nbt.CompoundTag n=new net.minecraft.nbt.CompoundTag();
  public Entity(net.minecraft.server.level.ServerLevel l){world=l;} public net.minecraft.world.level.Level level(){return world;}
@@ -61,8 +63,50 @@ stub('net/minecraft/world/entity/Entity', '''import java.util.UUID; import net.m
 }''')
 stub(P+'vs2/VS2ReflectionHelper', '''public class VS2ReflectionHelper {public static boolean isLiveMinecraftLevel(net.minecraft.server.level.ServerLevel l){return l!=null;}}''')
 stub(P+'vs2/VsPhysics', '''public class VsPhysics {public static long missingShip;public static Object shipAt(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){return null;} public static long shipId(Object x){return 0;} public static Object shipById(net.minecraft.server.level.ServerLevel l,long id){return id>0&&id!=missingShip?id:null;} public static net.minecraft.world.phys.Vec3 worldPos(Object s){return s==null?null:new net.minecraft.world.phys.Vec3(0,0,100);} public static net.minecraft.world.phys.Vec3 pointToLocal(Object s,net.minecraft.world.phys.Vec3 p,boolean r){return p;}public static net.minecraft.world.phys.Vec3 directionToLocal(Object s,net.minecraft.world.phys.Vec3 p,boolean r){return p;}public static net.minecraft.world.phys.Vec3 pointToWorld(Object s,net.minecraft.world.phys.Vec3 p,boolean r){return p;}public static net.minecraft.world.phys.Vec3 directionToWorld(Object s,net.minecraft.world.phys.Vec3 p,boolean r){return p;}}''')
-stub(P+'LaserPodRackScan', '''public class LaserPodRackScan {public static final byte KIND_KH38MT=46; public static byte kind=7; public record Slot(byte kind){} public static Slot classify(net.minecraft.server.level.ServerLevel l,Object state,net.minecraft.core.BlockPos p,net.minecraft.world.level.block.entity.BlockEntity be){return new Slot(kind);} public static boolean supportsOpticalMode(byte k,com.yourname.radaraddon.eo.WeaponSeekerMode m){return k==46?m==com.yourname.radaraddon.eo.WeaponSeekerMode.INFRARED:k==7||k==1&&m==com.yourname.radaraddon.eo.WeaponSeekerMode.LASER;} public static boolean isLaserSeekerKind(byte k){return k==1;} public static boolean isDualModeBombKind(byte k){return k==4;} public static boolean isOpticalMitlKind(byte k){return false;} public static boolean fire(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){return false;} public static byte kindOf(Object state){return kind;}}''')
+# Keep the world lookup as a fixture, but compile the actual mode capability gates.
+scan_source = (JAVA / (P+'LaserPodRackScan.java')).read_text(encoding='utf-8')
+def scan_method(name):
+    start = scan_source.index('    public static boolean '+name+'(')
+    return scan_source[start:scan_source.index('\n    }',start)+6]
+
+stub(P+'fleet/FleetRackKinds', '''public class FleetRackKinds {public static byte base(byte kind){return kind;}}''')
+stub(P+'LaserPodRackScan', '''public class LaserPodRackScan {
+ public static final byte KIND_KH38MT=46,KIND_LMUR=85,KIND_LMUR_QUAD=86;
+ public static byte kind=7;
+ public record Slot(byte kind){}
+ public static Slot classify(net.minecraft.server.level.ServerLevel l,Object state,net.minecraft.core.BlockPos p,net.minecraft.world.level.block.entity.BlockEntity be){return new Slot(state instanceof Byte b?b:kind);}
+ public static boolean isLaserSeekerKind(byte k){return k==1;}
+ public static boolean isDualModeBombKind(byte k){return k==4;}
+ public static boolean fire(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){return false;}
+ public static byte kindOf(Object state){return state instanceof Byte b?b:kind;}
+'''+scan_method('isLmurKind')+scan_method('supportsOpticalMode')+scan_method('isOpticalMitlKind')+'}')
+# Compile the real LMUR entity including its latched stall. Only motor and rendering boundaries are doubles.
+stub('net/minecraft/world/entity/EntityType', '''public class EntityType<T> {}''')
+stub('net/minecraft/world/item/ItemStack', '''public record ItemStack(Object item) {}''')
+stub('net/minecraftforge/api/distmarker/Dist', '''public enum Dist { CLIENT }''')
+stub('net/minecraftforge/api/distmarker/OnlyIn', '''public @interface OnlyIn {Dist value();}''')
+stub(P+'bread/init/MianbaosModernwarfareModItems', '''public class MianbaosModernwarfareModItems {
+ public static final java.util.function.Supplier<Object> LMUR_305=Object::new;
+}''')
+stub(P+'bread/entity/TvguidedtansheEntity', '''import net.minecraft.world.item.ItemStack;
+ public abstract class TvguidedtansheEntity extends net.minecraft.world.entity.Entity {
+ public TvguidedtansheEntity(net.minecraft.world.entity.EntityType<?> t,net.minecraft.world.level.Level l){super((net.minecraft.server.level.ServerLevel)l);}
+ public abstract ItemStack getItem();
+ protected abstract ItemStack getPickupItem();
+}''')
+stub(P+'munition/MissileBurnout', '''public class MissileBurnout {
+ public static boolean engineOn(net.minecraft.world.entity.Entity e){return e.n.getBoolean("motor");}
+}''')
 stub(P+'bread/procedures/RackLaunchSpawn', '''public record RackLaunchSpawn(net.minecraft.world.phys.Vec3 pos){}''')
+stub(P+'bread/cannon/ContraptionRackAccess', '''import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.level.block.entity.BlockEntity;
+public class ContraptionRackAccess {
+ public static BlockPos mounted;public static BlockEntity inventory;
+ public static Object lmurState(ServerLevel l,BlockPos p){return p.equals(mounted)?(Object)(byte)86:null;}
+ public static BlockEntity lmurEntity(ServerLevel l,BlockPos p){return p.equals(mounted)?inventory:null;}
+ public static Vec3 lmurOptics(ServerLevel l,BlockPos p,boolean dir){return !p.equals(mounted)?null:dir?new Vec3(1,0,0):new Vec3(4,5,6);}
+}''')
 stub(P+'bread/procedures/RackVsLaunch', '''public class RackVsLaunch {public static net.minecraft.world.phys.Vec3 opticalOrigin(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){return net.minecraft.world.phys.Vec3.ZERO;} public static RackLaunchSpawn resolve(net.minecraft.server.level.ServerLevel l,double x,double y,double z,double a,double b,double c){return new RackLaunchSpawn(net.minecraft.world.phys.Vec3.ZERO);} public static net.minecraft.world.phys.Vec3 seekerBoresight(net.minecraft.server.level.ServerLevel l,double x,double y,double z){return new net.minecraft.world.phys.Vec3(0,0,1);}}''')
 stub(P+'guidance/AgmFamily', '''public class AgmFamily {public static final int NONE=0;public static int role(net.minecraft.world.entity.Entity e){return e.agm?1:0;}}''')
 stub(P+'guidance/GuidanceContract', '''public class GuidanceContract {public static final String NBT_CONTRACT="contract",NBT_OWNS="owns";}''')
@@ -77,8 +121,8 @@ public class LaserSpotGuidance {public static final String NBT_FROM_POD="fromPod
 stub(P+'munition/runtime/MunitionRuntime', '''public class MunitionRuntime {public static Object live(net.minecraft.world.entity.Entity e){return e.managed?e:null;}}''')
 stub(P+'ActiveMissileIndex', '''public class ActiveMissileIndex {public static net.minecraft.world.entity.Entity resolve(net.minecraft.server.level.ServerLevel l,java.util.UUID id){return l.getEntity(id);}}''')
 stub(P+'BreadMissileVsSafety', '''public class BreadMissileVsSafety {public static final String NBT_LAUNCH_SHIP="launchShip";}''')
-stub(P+'MissileFlightProfile', '''public record MissileFlightProfile(boolean topAttack){public boolean useGravity(){return false;}}''')
-stub(P+'MissileFlightProfiles', '''public class MissileFlightProfiles {public static MissileFlightProfile bomb(boolean laser){return new MissileFlightProfile(false);} public static MissileFlightProfile forEntity(net.minecraft.world.entity.Entity e){return new MissileFlightProfile(e.n.getBoolean("top"));}}''')
+stub(P+'MissileFlightProfile', '''public record MissileFlightProfile(boolean topAttack){public double minControlSpeed(){return 1.6;}public boolean useGravity(){return false;}}''')
+stub(P+'MissileFlightProfiles', '''public class MissileFlightProfiles {public static final MissileFlightProfile LMUR_305=new MissileFlightProfile(false);public static MissileFlightProfile bomb(boolean laser){return new MissileFlightProfile(false);} public static MissileFlightProfile forEntity(net.minecraft.world.entity.Entity e){return new MissileFlightProfile(e.n.getBoolean("top"));}}''')
 stub(P+'flight/FlightPublisher', '''public class FlightPublisher {public static int steers,holds;public static net.minecraft.world.phys.Vec3 last; public static void hold(net.minecraft.world.entity.Entity e){holds++;} public static boolean steer(net.minecraft.world.entity.Entity e,net.minecraft.world.phys.Vec3 dir,com.yourname.radaraddon.MissileFlightProfile p,boolean t,double d,double c){steers++;last=dir;return true;}}''')
 stub(P+'flight/MunitionState', '''public class MunitionState {public double elapsedSeconds;}''')
 stub(P+'flight/FlightCommand', '''public class FlightCommand {public final FlightGuidance guidance=new FlightGuidance();}''')
@@ -134,6 +178,9 @@ stub(P+'crew/CrewOpticalDevice', '''public class CrewOpticalDevice {
 }''')
 HARNESS = r'''package com.yourname.radaraddon.eo;
 import java.util.*;import net.minecraft.nbt.*;import net.minecraft.core.*;import net.minecraft.world.phys.*;import net.minecraft.server.level.*;import net.minecraft.world.entity.*;import net.minecraft.world.level.block.entity.*;import com.yourname.radaraddon.flight.*;
+import com.yourname.radaraddon.bread.entity.Lmur305TvguidedtansheEntity;
+import com.yourname.radaraddon.LaserPodRackScan;
+import com.yourname.radaraddon.bread.cannon.ContraptionRackAccess;
 public class EoWeaponChecks {
  static int count;static void check(boolean ok,String message){if(!ok)throw new AssertionError(message);count++;}
  static WeaponLaunchContext context(ServerLevel l,WeaponSeekerMode mode,UUID op,UUID source){return new WeaponLaunchContext(op,new BlockPos(1,2,3),mode,OpticalTargetRef.world(l.dimension().location(),new Vec3(0,0,100)),new Vec3(0,0,100),Vec3.ZERO,l.time,source,1688,1);}
@@ -284,7 +331,158 @@ public class EoWeaponChecks {
   OpticalVisibilityService.clear=false;
   check(launchRejected(l,rack,context(l,WeaponSeekerMode.INFRARED,op,null)),"blocked IR nose observation denied");
   checkVikhr(rack,op);checkBombPickup(rack,op);checkLaserReceipts(rack,op);checkHeliLaser();checkStationRevocation(rack,op);
+  checkLmur(rack,other,op);
   System.out.println("EO weapons: "+count+" checks passed");
+ }
+ static Lmur305TvguidedtansheEntity lmur(ServerLevel l,BlockPos rack,WeaponLaunchContext c){
+  var shot=new Lmur305TvguidedtansheEntity(null,l);
+  shot.vel=new Vec3(0,0,2);
+  shot.n.putLong("target_ship",77);
+  shot.n.putBoolean("radaraddon_guided",true);
+  Entity admitted=OpticalWeaponService.fireUsing(l,rack,c,()->{
+   if(!OpticalWeaponService.canLaunchLmur(l,rack))return false;
+   OpticalWeaponService.bindBeforeSpawn(shot,rack);
+   check(!OpticalWeaponService.canLaunchLmur(l,rack),"LMUR transaction admits only one projectile");
+   return l.addFreshEntity(shot);
+  });
+  return admitted==shot?shot:null;
+ }
+ static Lmur305TvguidedtansheEntity reloadLmur(ServerLevel l,Lmur305TvguidedtansheEntity original){
+  var restored=new Lmur305TvguidedtansheEntity(null,l);
+  restored.n.merge(original.n);
+  restored.vel=original.vel;
+  return restored;
+ }
+ static void checkLmur(BlockPos rack,BlockPos other,UUID op){
+  int start=count;
+  ServerLevel l=new ServerLevel();
+  var point=new Vec3(0,0,100);
+  OpticalVisibilityService.measured=point;OpticalVisibilityService.clear=true;
+  LaserPodRackScan.kind=7;
+  ContraptionRackAccess.mounted=rack;ContraptionRackAccess.inventory=new BlockEntity();
+  check(OpticalWeaponService.lmurRack(l,rack)&&!OpticalWeaponService.lmurRack(l,other),"CBC resolves exact LMUR mount instead of original air");
+  check(OpticalWeaponService.mode(l,rack)==WeaponSeekerMode.INFRARED,"CBC defaults to IR");
+  OpticalWeaponService.configure(l,rack,WeaponSeekerMode.TV);
+  check(OpticalWeaponService.mode(l,rack)==WeaponSeekerMode.TV,"CBC reads TV preset from mounted BE");
+  check(OpticalWeaponService.rackOrigin(l,rack).equals(new Vec3(4,5,6)),"CBC uses transformed optical origin");
+  check(OpticalWeaponService.rackDirection(l,rack).equals(new Vec3(1,0,0)),"CBC uses transformed boresight");
+  ContraptionRackAccess.mounted=null;ContraptionRackAccess.inventory=null;
+  for(byte kind:new byte[]{LaserPodRackScan.KIND_LMUR,LaserPodRackScan.KIND_LMUR_QUAD}){
+   LaserPodRackScan.kind=kind;
+   l.blocks.put(rack,new BlockEntity());
+   check(OpticalWeaponService.mode(l,rack)==WeaponSeekerMode.INFRARED,"LMUR defaults to IR");
+   OpticalWeaponService.configure(l,rack,WeaponSeekerMode.TV);
+   check(OpticalWeaponService.mode(l,rack)==WeaponSeekerMode.TV,"LMUR accepts TV preset");
+   OpticalWeaponService.configure(l,rack,WeaponSeekerMode.GPS);
+   check(OpticalWeaponService.mode(l,rack)==WeaponSeekerMode.INFRARED,"LMUR ignores GPS preset");
+  }
+  var ir=context(l,WeaponSeekerMode.INFRARED,op,null);
+  check(!OpticalWeaponService.canLaunchLmur(l,rack),"LMUR requires a live launch scope");
+  OpticalWeaponService.fireUsing(l,rack,ir,()->{
+   check(!OpticalWeaponService.canLaunchLmur(l,other),"LMUR scope cannot cross racks");
+   check(!OpticalWeaponService.canLaunchLmur(new ServerLevel(),rack),"LMUR scope cannot cross worlds");
+   return false;
+  });
+  check(lmur(l,rack,context(l,WeaponSeekerMode.INFRARED,null,null))==null,"IR without owner refused");
+  check(lmur(l,rack,new WeaponLaunchContext(op,rack,WeaponSeekerMode.INFRARED,null,point,Vec3.ZERO,l.time,null,1688,1))==null,
+        "IR without target refused");
+  check(lmur(l,rack,new WeaponLaunchContext(null,rack,WeaponSeekerMode.TV,null,null,Vec3.ZERO,l.time,null,1688,1))==null,
+        "TV without owner refused");
+  for(var wrong:new WeaponSeekerMode[]{WeaponSeekerMode.GPS,WeaponSeekerMode.VISIBLE,WeaponSeekerMode.TV})
+   check(lmur(l,rack,context(l,wrong,op,null))==null,"LMUR rejects "+wrong+" carrying a tracked target");
+  OpticalVisibilityService.clear=false;
+  check(lmur(l,rack,ir)==null,"blocked IR prelock refused");
+  check(lmur(l,rack,ir.withPodCue())==null,"IR launch cue cannot bypass prelock");
+  OpticalVisibilityService.clear=true;
+  l.time+=6;
+  check(lmur(l,rack,ir)==null&&l.entities.isEmpty(),"no projectile from stale or invalid contexts");
+
+  var shot=lmur(l,rack,context(l,WeaponSeekerMode.INFRARED,op,null));
+  check(shot!=null&&!shot.n.contains("target_ship")&&!shot.n.contains("radaraddon_guided"),"IR owns flight without radar flags");
+  check(!OpticalWeaponService.steerTelevision(shot,op,new Vec3(1,0,1)),"IR refuses TV steering");
+  // Align to the UUID stagger, so both scan and skip ticks are deterministic.
+  l.time+=Math.floorMod(shot.getUUID().hashCode()-l.time,2);
+  int queries=OpticalVisibilityService.calls;
+  check(point.equals(OpticalSeekerAdapter.observedAim(shot))&&OpticalWeaponService.state(shot).captured
+        &&OpticalVisibilityService.lastBand==OpticalChannel.THERMAL,"LMUR captures the thermal observation");
+  l.time++;
+  OpticalSeekerAdapter.observedAim(shot);
+  check(OpticalVisibilityService.calls==queries+1&&OpticalSeekerAdapter.runtimePeriod(shot)==2,"LMUR skips the intervening tick");
+  l.time++;
+  OpticalSeekerAdapter.observedAim(shot);
+  check(OpticalVisibilityService.calls==queries+2,"LMUR rechecks every two ticks");
+  OpticalVisibilityService.clear=false;
+  l.time+=20;
+  check(OpticalSeekerAdapter.observedAim(shot)!=null,"IR memory includes tick 20");
+  check(OpticalSeekerAdapter.observedAim(reloadLmur(l,shot))!=null,"IR reload retains tick 20 since last observation");
+  OpticalVisibilityService.clear=true;
+  queries=OpticalVisibilityService.calls;
+  l.time++;
+  check(OpticalSeekerAdapter.observedAim(reloadLmur(l,shot))==null&&OpticalVisibilityService.calls==queries,
+        "IR reload on tick 21 checks age before another clear observation");
+  check(OpticalSeekerAdapter.observedAim(shot)==null&&!OpticalWeaponService.hasLmurAim(shot)
+        &&!OpticalWeaponService.state(shot).captured,"IR lock cleared on tick 21");
+  l.time++;
+  int steers=FlightPublisher.steers,holds=FlightPublisher.holds;
+  OpticalWeaponService.guide(shot);
+  check(OpticalVisibilityService.calls==queries&&FlightPublisher.holds==holds+1&&FlightPublisher.steers==steers,
+        "clear ray after timeout cannot revive IR steering");
+  check(OpticalSeekerAdapter.observedAim(reloadLmur(l,shot))==null,"saved loss cannot resume IR observations");
+
+  var cue=new WeaponLaunchContext(op,rack,WeaponSeekerMode.TV,null,point,Vec3.ZERO,l.time,null,1688,1).withPodCue();
+  var tv=lmur(l,rack,cue);
+  check(tv!=null&&OpticalWeaponService.flightContext(tv).target()==null,"TV carries only a frozen point");
+  queries=OpticalVisibilityService.calls;
+  l.time+=60;
+  check(point.equals(OpticalSeekerAdapter.observedAim(reloadLmur(l,tv))),"TV reload retains cue through tick 60");
+  check(point.equals(OpticalSeekerAdapter.observedAim(tv))&&!OpticalWeaponService.state(tv).captured,
+        "TV cue remains a coordinate through tick 60");
+  l.time++;
+  check(OpticalSeekerAdapter.observedAim(reloadLmur(l,tv))==null,"TV reload does not extend tick 60");
+  check(OpticalSeekerAdapter.observedAim(tv)==null&&!OpticalWeaponService.hasLmurAim(tv),"TV cue expires on tick 61");
+  l.time+=2;
+  check(OpticalSeekerAdapter.observedAim(tv)==null&&OpticalVisibilityService.calls==queries,
+        "expired TV cue cannot invent a sensor lock");
+
+  var blind=lmur(l,rack,new WeaponLaunchContext(op,rack,WeaponSeekerMode.TV,null,null,Vec3.ZERO,l.time,null,1688,1));
+  check(blind!=null&&!OpticalWeaponService.hasLmurAim(blind),"TV can launch without a target");
+  var dir=new Vec3(1,0,1);
+  check(!OpticalWeaponService.steerTelevision(blind,UUID.randomUUID(),dir)
+        &&!OpticalWeaponService.steerTelevision(blind,op,Vec3.ZERO),"TV refuses foreign or empty intent");
+  check(OpticalWeaponService.steerTelevision(blind,op,dir)&&OpticalWeaponService.hasLmurAim(blind),
+        "TV operator takes over blind shot");
+  steers=FlightPublisher.steers;
+  OpticalWeaponService.guide(blind);OpticalWeaponService.guide(blind);
+  check(FlightPublisher.steers==steers+1&&FlightPublisher.last.equals(dir.normalize()),"one normalized TV command per tick");
+
+  var manual=lmur(l,rack,new WeaponLaunchContext(op,rack,WeaponSeekerMode.TV,null,point,Vec3.ZERO,l.time,null,1688,1).withPodCue());
+  check(OpticalWeaponService.steerTelevision(manual,op,dir),"manual TV overrides an existing cue");
+  l.time+=6;
+  holds=FlightPublisher.holds;
+  OpticalWeaponService.guide(manual);
+  check(FlightPublisher.holds==holds+1&&!OpticalWeaponService.hasLmurAim(manual)&&OpticalSeekerAdapter.observedAim(manual)==null,
+        "TV silence does not restore the old cue");
+  check(OpticalWeaponService.steerTelevision(manual,op,dir),"operator may resume explicit TV control");
+  manual.vel=new Vec3(0,0,1);
+  manual.n.putBoolean("motor",true);
+  check(!manual.stalled(),"powered low-speed release is not stalled");
+  manual.n.putBoolean("motor",false);
+  manual.vel=new Vec3(0,0,1.6);
+  check(!manual.stalled(),"control threshold is inclusive");
+  manual.vel=new Vec3(0,0,1.59);
+  l.time++;
+  steers=FlightPublisher.steers;holds=FlightPublisher.holds;
+  OpticalWeaponService.guide(manual);
+  check(!manual.noGravity&&FlightPublisher.holds==holds+1&&FlightPublisher.steers==steers,
+        "stall suppresses active TV and re-enables gravity");
+  manual.vel=new Vec3(0,-2,0);
+  check(manual.stalled()&&!OpticalWeaponService.steerTelevision(manual,op,dir)
+        &&reloadLmur(l,manual).stalled(),"falling or reloading cannot clear the stall latch");
+  var command=new FlightCommand();
+  command.guidance.set(0,0,1,true,Math.PI,10);
+  OpticalSeekerAdapter.observe(l,manual,new MunitionState(),command);
+  check(!command.guidance.active,"stalled runtime discards stale steering");
+  System.out.println("LMUR EO: "+(count-start)+" checks passed");
  }
  static void checkHeliLaser(){
   ServerLevel l=new ServerLevel();UUID id=UUID.randomUUID();
@@ -471,7 +669,7 @@ def main():
         for name, text in S.items():
             path=out/name;path.parent.mkdir(parents=True,exist_ok=True);path.write_text(text,encoding='utf-8')
         harness=out/(P+'eo/EoWeaponChecks.java');harness.write_text(HARNESS,encoding='utf-8')
-        files=[JAVA/(P+'eo/'+n+'.java') for n in production]+[JAVA/(P+'flight/FlightGuidance.java'),JAVA/(P+'ai/tac/HeliAgmGuidance.java'),JAVA/(P+'ai/tac/HeliRules.java'),JAVA/(P+'ai/tac/TacV.java')]
+        files=[JAVA/(P+'eo/'+n+'.java') for n in production]+[JAVA/(P+'bread/entity/Lmur305TvguidedtansheEntity.java'),JAVA/(P+'flight/FlightGuidance.java'),JAVA/(P+'ai/tac/HeliAgmGuidance.java'),JAVA/(P+'ai/tac/HeliRules.java'),JAVA/(P+'ai/tac/TacV.java')]
         subprocess.run([javac,'-encoding','UTF-8','-d',str(out/'classes'),*map(str,files),*map(str,out.rglob('*.java'))],check=True)
         subprocess.run([java,'-cp',str(out/'classes'),'com.yourname.radaraddon.eo.EoWeaponChecks'],check=True)
     # Wiring assertions supplement, and do not replace, executable behavior above.

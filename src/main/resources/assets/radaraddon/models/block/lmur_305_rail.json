@@ -1,0 +1,4 @@
+{
+  "parent": "radaraddon:block/mixedrack",
+  "ambientocclusion": false
+}

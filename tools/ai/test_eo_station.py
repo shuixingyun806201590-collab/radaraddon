@@ -22,6 +22,9 @@ def main():
       public static boolean configurationAllowed(Object level,Object rack,Object pod,Object player){return true;}}''')
     stub('net/minecraft/util/Mth', 'public class Mth {public static int clamp(int n,int lo,int hi){return Math.max(lo,Math.min(hi,n));}}')
     stub('net/minecraft/server/level/ServerLevel', '''public class ServerLevel {
+      public static ServerLevel latest;public ServerLevel(){latest=this;}
+      public ServerLevel dimension(){return this;}
+      public net.minecraft.resources.ResourceLocation location(){return new net.minecraft.resources.ResourceLocation("test:world");}
       public long time;public long getGameTime(){return time;}public ServerLevel getServer(){return this;}
       public ServerLevel getPlayerList(){return this;}public ServerPlayer getPlayer(java.util.UUID id){return null;}
     }''')
@@ -57,12 +60,13 @@ def main():
         float yaw,float pitch,float zoom,int mode,int code,int group,java.util.UUID source){this(pos,session,sequence,action,yaw,pitch,zoom,mode,code,group,source,null);}}''')
     stub(base+'eo/OpticalTargets', '''public class OpticalTargets {public static net.minecraft.world.phys.Vec3 center;
       public static net.minecraft.world.phys.Vec3 bodyCenter(net.minecraft.server.level.ServerLevel l,OpticalTargetRef t){return center;}}''')
-    stub(base+'eo/net/EoStatePacket', 'public class EoStatePacket {public boolean fireReady;public EoStatePacket(Object...args){}}')
+    stub(base+'eo/net/EoStatePacket', 'public class EoStatePacket {public boolean fireReady,laserEnabled;public net.minecraft.world.phys.Vec3 laserHold;public EoStatePacket(Object...args){}}')
     stub(base+'eo/net/EoNetwork', 'public class EoNetwork {public static void send(net.minecraft.server.level.ServerPlayer p,EoStatePacket state){}}')
     stub(base+'eo/EoDiagnostics', 'public class EoDiagnostics {public static void add(net.minecraft.server.level.ServerLevel l,long t){}}')
     stub(base+'eo/OpticalReasons', 'public class OpticalReasons {public static String explain(String s){return s;}}')
     stub(base+'eo/OpticalWeaponService', '''public class OpticalWeaponService {
       public static WeaponSeekerMode mode=WeaponSeekerMode.VISIBLE;
+      public static boolean lmurRack(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos r){return false;}
       public static WeaponSeekerMode mode(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos r,Boolean liveLaser){return mode;}
       public static void configure(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos r,WeaponSeekerMode m){mode=m;}
       public static net.minecraft.world.phys.Vec3 savedGpsAim(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos r){return null;}
@@ -186,6 +190,19 @@ def main():
              'OpticalEnvironment','WeaponSeekerMode','WeaponLaunchContext','EoMetrics','EoStationRuntime','net/EoAction',
              'OpticalTuning','OpticalRayBudget']
     javac, runner = jdk_tools()
+    # check_runtime.fixtures() reads the definitions above and installs its own
+    # laser-link hooks. Supply the same interfaces on the standalone probe only.
+    pod = base+'block/entity/LaserTargetingPodBlockEntity.java'
+    sources[pod] = sources[pod].replace('public void setUser(UUID p){}', '''
+        public static final double MAX_LASE_RANGE=5000;
+        public ServerLevel level=ServerLevel.latest;public UUID user;
+        public ServerLevel getLevel(){return level;}public boolean isRemoved(){return false;}
+        public boolean eoCanUse(ServerPlayer p){return p.serverLevel()==level;}
+        public boolean eoCanAimAt(Vec3 p){return true;}
+        public UUID getUser(){return user;}public void setUser(UUID p){user=p;}
+        public com.yourname.radaraddon.eo.EoStationRuntime eoLaserDelegate(){return null;}
+        public boolean eoHandleLaserLink(ServerPlayer p,com.yourname.radaraddon.eo.net.EoIntentPacket packet){return false;}
+    ''')
     with tempfile.TemporaryDirectory(prefix='eo-station-') as temp:
         work=Path(temp)
         for name, source in sources.items():

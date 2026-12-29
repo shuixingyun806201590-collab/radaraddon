@@ -37,6 +37,6 @@ public final class AcmLoadout {
 	}
 
 	public boolean anyRadarAam() {
-		return counts[AcmKinds.SARH] > 0 || counts[AcmKinds.ARH_MED] > 0 || counts[AcmKinds.ARH_FAR] > 0;
+		return counts[AcmKinds.SARH] > 0 || counts[AcmKinds.ARH_MED] > 0 || counts[AcmKinds.ARH_MED_2] > 0 || counts[AcmKinds.ARH_FAR] > 0;
 	}
 }

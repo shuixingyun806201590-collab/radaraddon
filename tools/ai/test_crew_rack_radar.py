@@ -68,7 +68,7 @@ public class RackRadarTest {
   ok(e.owner==op&&WeaponAssignment.calls==1&&WeaponAssignment.last==e&&WeaponAssignment.hit.shipId()==202&&WeaponAssignment.hit.sensorPos().equals(CrewRadar.session.antenna.getBlockPos())&&WeaponAssignment.hit.source()==TrackFileSource.TRACKING_RADAR,"accepted exact object and actual antenna");
   var cue=e.getPersistentData().getCompound("CrewRadarLaunch");ok(CrewRadarLaunch.matches(CrewRadar.session,cue,202,l.tick),"real NBT cue");
   lock(202);ok(!CrewRadarLaunch.matches(CrewRadar.session,cue,202,l.tick),"new session invalidates same target");
-  for(int kind:new int[]{12,14,17,20,67,72,73,74,83}){state.kind=(byte)kind;l.powered=false;ok(!rack.radarReady()&&!rack.fire(op,()->{throw new AssertionError("dispatch without radar lock");}),"radar physical role "+kind);l.powered=true;}
+  for(int kind:new int[]{12,14,17,20,67,72,73,74,83,87}){state.kind=(byte)kind;l.powered=false;ok(!rack.radarReady()&&!rack.fire(op,()->{throw new AssertionError("dispatch without radar lock");}),"radar physical role "+kind);l.powered=true;}
   for(int kind:new int[]{0,1,4,5,7,10,11,13,15,16,21,22,23,30,80,81,82,84}){state.kind=(byte)kind;l.powered=false;ok(rack.radarReady(),"independent seeker "+kind);l.powered=true;}state.kind=14;
   l.air=false;ok(!rack.radarReady()&&!fire(shot()),"air-only weapon rejects ground");state.kind=12;ok(rack.radarReady()&&fire(new Groundmissile3tansheEntity(l)),"SAM preserves native surface capability");l.air=true;state.kind=14;
   var bodies=new Projectile[]{new Farmissile1tansheEntity(l),new Farmissile2tansheEntity(l),new Missile2tansheEntity(l),new FleetCruisemissileEntity(l)};
@@ -107,10 +107,11 @@ FILES={name:(ROOT/path).read_text(encoding='utf-8') for name,path in {
  'CrewRackTarget':'crew/backend/CrewRackTarget.java','CrewFixedRackBackend':'crew/backend/CrewFixedRackBackend.java',
  'CrewRackGps':'bread/cannon/CrewRackGps.java','CrewRackGpsScope':'bread/cannon/CrewRackGpsScope.java',
  'ContraptionSnapshots':'contraption/ContraptionSnapshots.java','RackNativeFire':'bread/cannon/RackNativeFire.java',
- 'RackNativeShot':'bread/cannon/RackNativeShot.java','CrewShipBlocks':'crew/CrewShipBlocks.java','AamKind':'guidance/aam/AamKind.java'}.items()}
+ 'RackNativeShot':'bread/cannon/RackNativeShot.java','CrewShipBlocks':'crew/CrewShipBlocks.java','AamKind':'guidance/aam/AamKind.java',
+ 'MediumAamSource':'guidance/aam/MediumAamSource.java','FleetRackKinds':'fleet/FleetRackKinds.java'}.items()}
 
 def run(files,stubs,main,mutants=()):
-    cp=CP_FILE.read_text(encoding='utf-8').strip()
+    cp=Path(os.environ.get('RADAR_RACKS_CP',CP_FILE)).read_text(encoding='utf-8-sig').strip()
     with tempfile.TemporaryDirectory(prefix='crew-rack-radar-') as tmp:
         sources=[]
         for name,body in stubs.items():

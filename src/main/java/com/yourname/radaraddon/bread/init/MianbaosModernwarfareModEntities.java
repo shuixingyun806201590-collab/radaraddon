@@ -11,6 +11,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Entity;
 import com.yourname.radaraddon.bread.MianbaosModernwarfareMod;
 import com.yourname.radaraddon.bread.entity.Agm1tansheEntity;
+import com.yourname.radaraddon.bread.entity.Lmur305TvguidedtansheEntity;
 import com.yourname.radaraddon.bread.entity.TvguidedtansheEntity;
 import com.yourname.radaraddon.bread.entity.Agm2tansheEntity;
 import com.yourname.radaraddon.bread.entity.BombtansheEntity;
@@ -101,6 +102,9 @@ public static final RegistryObject<EntityType<BombtansheEntity>> BOMBTANSHE = re
 public static final RegistryObject<EntityType<Missile2tansheEntity>> MEDIUM_RADAR_A = register("medium_radar_a",
             EntityType.Builder.<Missile2tansheEntity>of(Missile2tansheEntity::new, MobCategory.MISC).setShouldReceiveVelocityUpdates(true)
                     .setTrackingRange(128).setUpdateInterval(1).sized(0.5f, 0.5f));
+public static final RegistryObject<EntityType<Missile2tansheEntity>> MEDIUM_RADAR_D = register("medium_radar_d_missile",
+            EntityType.Builder.<Missile2tansheEntity>of(Missile2tansheEntity::new, MobCategory.MISC).setShouldReceiveVelocityUpdates(true)
+                    .setTrackingRange(128).setUpdateInterval(1).sized(0.5f, 0.5f));
 public static final RegistryObject<EntityType<Missile2tansheEntity>> MISSILE_2TANSHE = register("missile_2tanshe",
 			EntityType.Builder.<Missile2tansheEntity>of(Missile2tansheEntity::new, MobCategory.MISC).setCustomClientFactory(Missile2tansheEntity::new).setShouldReceiveVelocityUpdates(true).setTrackingRange(128).setUpdateInterval(1).sized(0.5f, 0.5f));
 public static final RegistryObject<EntityType<Jdam1tansheEntity>> JDAM_1TANSHE = register("jdam_1tanshe",
@@ -148,6 +152,10 @@ public static final RegistryObject<EntityType<Agm3tansheEntity>> AGM_3TANSHE = r
 			EntityType.Builder.<Agm3tansheEntity>of(Agm3tansheEntity::new, MobCategory.MISC).setCustomClientFactory(Agm3tansheEntity::new).setShouldReceiveVelocityUpdates(true).setTrackingRange(128).setUpdateInterval(1).sized(0.5f, 0.5f));
 public static final RegistryObject<EntityType<Agm4tansheEntity>> AGM_4TANSHE = register("agm_4tanshe",
 			EntityType.Builder.<Agm4tansheEntity>of(Agm4tansheEntity::new, MobCategory.MISC).setCustomClientFactory(Agm4tansheEntity::new).setShouldReceiveVelocityUpdates(true).setTrackingRange(128).setUpdateInterval(1).sized(0.5f, 0.5f));
+public static final RegistryObject<EntityType<Lmur305TvguidedtansheEntity>> LMUR_305 = register("lmur_305",
+            EntityType.Builder.<Lmur305TvguidedtansheEntity>of(Lmur305TvguidedtansheEntity::new, MobCategory.MISC)
+                    .setShouldReceiveVelocityUpdates(true).setTrackingRange(256).setUpdateInterval(1).sized(.2f, .2f));
+
 public static final RegistryObject<EntityType<TvguidedtansheEntity>> TV_GUIDED_TANSHE = register("tv_guided_tanshe",
 			EntityType.Builder.<TvguidedtansheEntity>of(TvguidedtansheEntity::new, MobCategory.MISC).setCustomClientFactory(TvguidedtansheEntity::new).setShouldReceiveVelocityUpdates(true).setTrackingRange(256).setUpdateInterval(1).sized(0.5f, 0.5f));
 public static final RegistryObject<EntityType<Laserpoint3Entity>> LASERPOINT_3 = register("laserpoint_3",

@@ -116,7 +116,7 @@ def main():
     ap.add_argument('--baseline', help='Read original production classes from this git revision, report only.')
     ref = ap.parse_args().baseline
     names = sorted(set(fleet.names + ['MissileFlightProfiles.java', 'combat/CombatRangeConfig.java',
-        'flight/MissileFlightScale.java', 'guidance/aam/AamKind.java', 'guidance/AgmFamily.java',
+        'flight/MissileFlightScale.java', 'guidance/aam/AamKind.java', 'guidance/aam/MediumAamSource.java', 'guidance/ir/IrSeekerSpec.java', 'guidance/AgmFamily.java',
         'guidance/LaserSpotGuidance.java']))
     if ref:
         archive = subprocess.check_output(['git', 'archive', '--format=zip', ref, '--', *names], cwd=fleet.SRC)

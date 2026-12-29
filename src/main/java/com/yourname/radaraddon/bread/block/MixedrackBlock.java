@@ -24,6 +24,8 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.BlockPos;
 
 import com.yourname.radaraddon.bread.procedures.Mixed_rack_reloadProcedure;
+import com.yourname.radaraddon.bread.cannon.RackLoadMap;
+import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModItems;
 
 public class MixedrackBlock extends Block {
 	public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
@@ -70,6 +72,12 @@ public class MixedrackBlock extends Block {
 	@Override
 	public InteractionResult use(BlockState blockstate, Level world, BlockPos pos, Player entity, InteractionHand hand, BlockHitResult hit) {
 		super.use(blockstate, world, pos, entity, hand, hit);
+		if (hand == InteractionHand.MAIN_HAND && entity.getMainHandItem().isEmpty()
+				&& entity.getOffhandItem().is(MianbaosModernwarfareModItems.LMUR_305.get())) return InteractionResult.PASS;
+		if (entity.getItemInHand(hand).is(MianbaosModernwarfareModItems.LMUR_305.get())) {
+			return RackLoadMap.tryPlayerReload(world, pos, entity, hand)
+					? InteractionResult.sidedSuccess(world.isClientSide) : InteractionResult.PASS;
+		}
 		int x = pos.getX();
 		int y = pos.getY();
 		int z = pos.getZ();

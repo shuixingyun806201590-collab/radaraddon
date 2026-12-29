@@ -5,6 +5,7 @@ import java.util.UUID;
 import java.util.WeakHashMap;
 import java.util.function.BooleanSupplier;
 import com.yourname.radaraddon.LaserPodRackScan;
+import com.yourname.radaraddon.bread.cannon.ContraptionRackAccess;
 import com.yourname.radaraddon.guidance.AgmFamily;
 import com.yourname.radaraddon.guidance.GuidanceContract;
 import com.yourname.radaraddon.guidance.LaserSpotGuidance;
@@ -29,7 +30,9 @@ public final class OpticalWeaponService {
         var crew=com.yourname.radaraddon.crew.CrewOpticalStations.get(level,rack);
         if(crew!=null) return crew.mount().block();
         BlockEntity carried=EoWingmanStations.rackEntity(level,rack);
-        return carried!=null?carried:level.isLoaded(rack)?level.getExistingBlockEntity(rack):null;
+        if (carried != null) return carried;
+        BlockEntity world = level.isLoaded(rack) ? level.getExistingBlockEntity(rack) : null;
+        return world != null ? world : ContraptionRackAccess.lmurEntity(level, rack);
     }
     private static CompoundTag rackData(ServerLevel level,BlockPos rack) {
         var crew=com.yourname.radaraddon.crew.CrewOpticalStations.get(level,rack);
@@ -37,24 +40,35 @@ public final class OpticalWeaponService {
         CompoundTag carried=EoWingmanStations.rackData(level,rack);
         if(carried!=null)return carried;
         if(!level.isLoaded(rack))return null;
-        BlockEntity be=level.getExistingBlockEntity(rack);return be==null?null:be.getPersistentData();
+        BlockEntity be=level.getExistingBlockEntity(rack);
+        if (be == null) be = ContraptionRackAccess.lmurEntity(level, rack);
+        return be==null?null:be.getPersistentData();
     }
     public static Vec3 rackOrigin(ServerLevel level,BlockPos rack) {
         var crew=com.yourname.radaraddon.crew.CrewOpticalStations.get(level,rack);
         if(crew!=null) return crew.eoOrigin();
         Vec3 carried=EoWingmanStations.rackOrigin(level,rack);
+        if (carried == null) carried = ContraptionRackAccess.lmurOptics(level, rack, false);
         return carried!=null?carried:com.yourname.radaraddon.bread.procedures.RackVsLaunch.opticalOrigin(level,rack);
     }
     public static Vec3 rackDirection(ServerLevel level,BlockPos rack) {
         var crew=com.yourname.radaraddon.crew.CrewOpticalStations.get(level,rack);
         if(crew!=null) { var frame=crew.mount().opticalFrame();return frame==null?null:frame.forward(); }
         Vec3 carried=EoWingmanStations.rackDirection(level,rack);
+        if (carried == null) carried = ContraptionRackAccess.lmurOptics(level, rack, true);
         return carried!=null?carried:com.yourname.radaraddon.bread.procedures.RackVsLaunch.seekerBoresight(level,rack.getX(),rack.getY(),rack.getZ());
     }
 
     public static WeaponSeekerMode mode(ServerLevel level, BlockPos rack) {
         return mode(level, rack, null);
     }
+    static boolean lmurRack(ServerLevel level, BlockPos rack) {
+        var crew = com.yourname.radaraddon.crew.CrewOpticalStations.get(level, rack);
+        var state = crew == null ? EoWingmanStations.rackState(level, rack) : crew.mount().state();
+        if (state == null) state = ContraptionRackAccess.lmurState(level, rack);
+        return LaserPodRackScan.isLmurKind(LaserPodRackScan.kindOf(state == null ? level.getBlockState(rack) : state));
+    }
+
     /** A station supplies live illumination. Other callers only read the saved preset. */
     static WeaponSeekerMode mode(ServerLevel level, BlockPos rack, Boolean liveLaser) {
         if (level == null || rack == null || !VS2ReflectionHelper.isLiveMinecraftLevel(level))
@@ -63,6 +77,7 @@ public final class OpticalWeaponService {
         CompoundTag data = rackData(level,rack);
         var crew=com.yourname.radaraddon.crew.CrewOpticalStations.get(level,rack);
         var carriedState=crew==null?EoWingmanStations.rackState(level,rack):crew.mount().state();
+        if (carriedState == null) carriedState = ContraptionRackAccess.lmurState(level, rack);
         var slot = LaserPodRackScan.classify(level, carriedState==null?level.getBlockState(rack):carriedState, rack, be);
         if (liveLaser != null && slot != null && LaserPodRackScan.isDualModeBombKind(slot.kind()))
             return liveLaser ? WeaponSeekerMode.LASER : WeaponSeekerMode.GPS;
@@ -74,7 +89,7 @@ public final class OpticalWeaponService {
         if (data != null && (data.getBoolean("坐标模式") || data.getBoolean("radaraddon_gps_only"))
                 && slot != null && LaserPodRackScan.supportsOpticalMode(slot.kind(), WeaponSeekerMode.GPS)) return WeaponSeekerMode.GPS;
         if (slot != null) {
-            if (slot.kind()==LaserPodRackScan.KIND_KH38MT) return WeaponSeekerMode.INFRARED;
+            if (LaserPodRackScan.isLmurKind(slot.kind()) || slot.kind()==LaserPodRackScan.KIND_KH38MT) return WeaponSeekerMode.INFRARED;
             if (LaserPodRackScan.isLaserSeekerKind(slot.kind())) return WeaponSeekerMode.LASER;
             if (LaserPodRackScan.isDualModeBombKind(slot.kind())) return WeaponSeekerMode.GPS;
             if (LaserPodRackScan.isOpticalMitlKind(slot.kind())) return WeaponSeekerMode.TV;
@@ -112,6 +127,16 @@ public final class OpticalWeaponService {
         OpticalLaunchScope scope=LAUNCH.get();
         if(scope!=null&&scope.level==level&&scope.rack.equals(rack)&&validContext(level,scope.context))return true;
         return savedGpsAim(level,rack)!=null;
+    }
+
+    /** No GPS, redstone or implicit nearby lock. The operator and rack must both match this launch. */
+    public static boolean canLaunchLmur(ServerLevel level, BlockPos rack) {
+        OpticalLaunchScope scope = LAUNCH.get();
+        if (scope == null || scope.level != level || !scope.rack.equals(rack) || scope.spawned != null) return false;
+        WeaponLaunchContext c = scope.context;
+        if (c.operator() == null || !validContext(level, c)) return false;
+        return c.mode() == WeaponSeekerMode.INFRARED && c.target() != null && !c.podCue()
+                || c.mode() == WeaponSeekerMode.TV && c.target() == null;
     }
 
     /** Fixed imaging-IR ammunition cannot fall back to stored coordinates, TV or radar. */
@@ -309,13 +334,61 @@ public final class OpticalWeaponService {
                 state = new OpticalFlightState(c);
                 state.laserBomb = e.getPersistentData().contains(LaserSpotGuidance.NBT_LASER_GROUP)
                         && (c.mode() == WeaponSeekerMode.GPS || LaserSpotGuidance.isBomb(e));
-                // A restored intent is not a restored sensor observation. First flight sample must re-observe.
-                if (c.mode() != WeaponSeekerMode.GPS) { state.point = null; state.observedTick = Long.MIN_VALUE; }
+                if (e instanceof com.yourname.radaraddon.bread.entity.Lmur305TvguidedtansheEntity) {
+                    restoreLmurMemory(e, state);
+                } else if (c.mode() != WeaponSeekerMode.GPS) {
+                    // Other seekers require a fresh observation after a reload.
+                    state.point = null;
+                    state.observedTick = Long.MIN_VALUE;
+                }
                 FLIGHTS.put(e, state);
             }
         }
         return state;
     }
+
+    /** Preserve only the last measured sample. Reloading never resets its age or refreshes a cue. */
+    static void rememberLmurSample(Entity e, OpticalFlightState s) {
+        CompoundTag data = e.getPersistentData();
+        CompoundTag m = data.getCompound("lmur_sample");
+        if (!data.contains("lmur_sample")) data.put("lmur_sample", m);
+        m.putLong("tick", s.observedTick);
+        m.putDouble("x", s.point.x); m.putDouble("y", s.point.y); m.putDouble("z", s.point.z);
+        m.putDouble("vx", s.velocity.x); m.putDouble("vy", s.velocity.y); m.putDouble("vz", s.velocity.z);
+    }
+
+    private static void restoreLmurMemory(Entity e, OpticalFlightState s) {
+        CompoundTag data = e.getPersistentData();
+        if (data.contains("lmur_sample") && s.context.mode() == WeaponSeekerMode.INFRARED) {
+            CompoundTag m = data.getCompound("lmur_sample");
+            s.point = new Vec3(m.getDouble("x"), m.getDouble("y"), m.getDouble("z"));
+            s.velocity = new Vec3(m.getDouble("vx"), m.getDouble("vy"), m.getDouble("vz"));
+            s.observedTick = m.getLong("tick");
+            s.captured = true;
+        }
+        if (data.getBoolean("lmur_lock_released") || !OpticalTargetRef.finite(s.point)
+                || !OpticalTargetRef.finite(s.velocity) || s.observedTick < s.context.observedTick()
+                || OpticalTuning.extrapolationTicks(e.level().getGameTime() - s.observedTick,
+                    OpticalTuning.memoryTicks(s.context.podCue(), s.captured)) < 0) {
+            releaseLmurLock(e, s);
+        }
+    }
+
+    static void releaseLmurLock(Entity e, OpticalFlightState state) {
+        e.getPersistentData().remove("lmur_sample");
+        state.anchor = null;
+        state.point = null;
+        state.lost = true;
+        state.captured = false;
+        e.getPersistentData().putBoolean("lmur_lock_released", true);
+    }
+
+    public static boolean hasLmurAim(Entity e) {
+        OpticalFlightState s = state(e);
+        return s != null && (s.manualDirection != null && e.level().getGameTime() <= s.manualExpires
+                || !s.lost && s.point != null);
+    }
+
     public static boolean guide(Entity e) { return OpticalSeekerAdapter.guide(e); }
     /** Network intent only. The next authoritative tick submits this direction to the existing flight owner. */
     public static boolean steerTelevision(Entity e, UUID operator, Vec3 direction) {
@@ -324,6 +397,11 @@ public final class OpticalWeaponService {
                 || direction.lengthSqr() < 1.0e-12 || !Double.isFinite(direction.lengthSqr())) return false;
         OpticalFlightState state = state(e);
         if (state == null || state.context.mode() != WeaponSeekerMode.TV || !operator.equals(state.context.operator())) return false;
+        if (e instanceof com.yourname.radaraddon.bread.entity.Lmur305TvguidedtansheEntity lmur) {
+            if (lmur.stalled()) return false;
+            // Give up the frozen launch cue permanently on the first accepted TV input.
+            if (!state.lost) releaseLmurLock(e, state);
+        }
         state.manualDirection = direction.normalize(); state.manualExpires = level.getGameTime() + 5;
         return true;
     }
