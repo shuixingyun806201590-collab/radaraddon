@@ -19,6 +19,8 @@ public final class PrecipitationCache {
  private final FloatBuffer upload=BufferUtils.createFloatBuffer(PrecipitationLayout.STREAM_FLOATS);
  private final RainImpactPool impacts=new RainImpactPool();
  private final RainSurface surface=new RainSurface();
+ private java.util.function.DoubleBinaryOperator shipRoof;
+ public void shipRoof(java.util.function.DoubleBinaryOperator roof){shipRoof=roof;}
  private static final int[] ORDER=new int[256];
  static{Integer[] values=new Integer[256];for(int i=0;i<256;i++)values[i]=i;
   java.util.Arrays.sort(values,java.util.Comparator.comparingInt(i->{int x=i%16-8,z=i/16-8;return x*x+z*z;}));
@@ -174,9 +176,16 @@ public final class PrecipitationCache {
   int bx=(int)Math.floor(x),bz=(int)Math.floor(z);
   var chunk=RegionalWeatherAccess.loaded(level,bx,bz);if(chunk==null)return false;
   int roof=chunk.getHeight(Heightmap.Types.MOTION_BLOCKING,bx&15,bz&15)+1;
-  if(Math.abs(roof-eyeY)>10||roof>RegionalWeatherField.precipitationTop(sample))return false;
-  pos.set(bx,roof,bz);
-  if(chunk.getNoiseBiome(bx>>2,roof>>2,bz>>2).value().getPrecipitationAt(pos)!=Biome.Precipitation.RAIN)return false;
+  double deck=shipRoof==null?Double.NEGATIVE_INFINITY:shipRoof.applyAsDouble(x,z);
+  double top=Math.max(roof,deck);
+  if(Math.abs(top-eyeY)>10||top>RegionalWeatherField.precipitationTop(sample))return false;
+  int by=(int)Math.floor(top);
+  pos.set(bx,by,bz);
+  if(chunk.getNoiseBiome(bx>>2,by>>2,bz>>2).value().getPrecipitationAt(pos)!=Biome.Precipitation.RAIN)return false;
+  if(deck>roof){
+   impacts.add(x,deck+.012,z,RainImpactPool.DECK,(float)sample.rain,hash,tick);
+   return true;
+  }
   if(!surface.read(level,chunk,bx,bz,x,z,roof))return false;
   int age=0;
   if(near&&elapsed>1){

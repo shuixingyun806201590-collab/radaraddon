@@ -1,5 +1,6 @@
 #version 330 core
 #include "depth.glsl"
+#include "ship_roof.glsl"
 #include "shared/cloud_prefix.glsl"
 in vec2 tex;
 in vec3 relativePoint;
@@ -23,6 +24,9 @@ void main(){
   return;
  }
  if(!(axial>.01 && length(relativePoint)<=limit+.08))discard;
+ // A slanted streak or a drifting splash can cross a doorway after its
+ // centre passed the vertex test. Clip just the covered part.
+ if(HasShipRoof!=0 && CameraHeight+relativePoint.y<shipRoof(relativePoint.xz)-.015)discard;
  if(impactKind>.5){
   float mask;
   if(impactKind<1.5){

@@ -72,6 +72,7 @@ public final class WeatherAtmosphere {
                 }
             }
         }
+        if (!covered && localRain > .01f) covered = RegionalPrecipitationRenderer.underShip(level, eye);
         float rate = jump ? 1 : .16f;
         // Damp optical strength separately: a single heavy tick otherwise
         // exceeds the mixer's full-wet threshold even after smoothing rain.

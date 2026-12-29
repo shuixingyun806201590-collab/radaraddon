@@ -21,6 +21,9 @@ final class WetGroundMap {
     private static final int SIDE = 32, MASK = SIDE - 1, HALF = SIDE / 2, COUNT = SIDE * SIDE;
     private static final int[] ORDER = new int[COUNT], X = new int[COUNT], Z = new int[COUNT];
     private static final FloatBuffer DATA = BufferUtils.createFloatBuffer(2 * COUNT);
+    private static FloatBuffer deck;
+    private static int deckRevision,deckX,deckZ;
+    private static boolean hadDeck;
     private static final BlockPos.MutableBlockPos POS = new BlockPos.MutableBlockPos();
     private static final CloudPixelUnpack UNPACK = new CloudPixelUnpack();
     private static ClientLevel world;
@@ -54,6 +57,7 @@ final class WetGroundMap {
     }
 
     private static void sample(ClientLevel level, int i, int x, int z) {
+        if (hadDeck && (X[i]!=x || Z[i]!=z)) dirty=true;
         X[i] = x;
         Z[i] = z;
         int index = i * 2;
@@ -65,8 +69,13 @@ final class WetGroundMap {
 
     private static void measure(ClientLevel level, int index, int x, int z) {
         var chunk = RegionalWeatherAccess.loaded(level, x, z);
-        if (chunk == null) return;
+        if (chunk == null) {
+            DATA.put(index, 65504f);
+            return;
+        }
         int y = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, x & 15, z & 15);
+        // Even a non-receiving world roof (glass, water, metal) shelters the deck below.
+        DATA.put(index, y + 1 - 128f);
         if (y < level.getMinBuildHeight() || y >= level.getMaxBuildHeight()) return;
         BlockState state = chunk.getBlockState(POS.set(x, y, z));
         if (!state.getFluidState().isEmpty() || state.hasBlockEntity()) return;
@@ -136,6 +145,27 @@ final class WetGroundMap {
         }
     }
 
+    // Never bake a moving roof into the slowly surveyed terrain ring. A vessel
+    // leaving a column must reveal the underlying receiver immediately.
+    private static FloatBuffer receivers(ClientLevel level, Vec3 eye) {
+        ShipRainRoof roofs=ShipRainRoof.INSTANCE;
+        boolean visible=roofs.update(level,eye);
+        dirty |= visible!=hadDeck;
+        hadDeck=visible;
+        if (!visible) return DATA;
+        if (!dirty && deckRevision==roofs.revision() && deckX==centerX && deckZ==centerZ) return deck;
+        if (deck==null) deck=BufferUtils.createFloatBuffer(2*COUNT);
+        deckRevision=roofs.revision(); deckX=centerX; deckZ=centerZ;
+        for (int z=centerZ-HALF;z<centerZ+HALF;z++) for (int x=centerX-HALF;x<centerX+HALF;x++) {
+            int i=2*((x&MASK)+(z&MASK)*SIDE);
+            float roof=roofs.height(x,z)-128f;
+            boolean above=X[i/2]==x && Z[i/2]==z && roof>DATA.get(i);
+            deck.put(i,above?roof:DATA.get(i)).put(i+1,above?.62f:DATA.get(i+1));
+        }
+        dirty=true;
+        return deck;
+    }
+
     // The caller owns the current program and the surrounding texture/sampler scope.
     static void bind(CloudProgram program, int unit, Vec3 eye, float wetness) {
         var level = Minecraft.getInstance().level;
@@ -146,6 +176,7 @@ final class WetGroundMap {
         program.integer("WetGround", unit);
         if (active) update(level, eye);
         else world = null;
+        FloatBuffer current=active?receivers(level,eye):DATA;
         glActiveTexture(GL_TEXTURE0 + unit);
         if (texture == 0) {
             texture = glGenTextures();
@@ -155,7 +186,7 @@ final class WetGroundMap {
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_LEVEL, 0);
             UNPACK.begin();
             try {
-                glTexImage2D(GL_TEXTURE_2D, 0, GL_RG16F, SIDE, SIDE, 0, GL_RG, GL_FLOAT, DATA);
+                glTexImage2D(GL_TEXTURE_2D, 0, GL_RG16F, SIDE, SIDE, 0, GL_RG, GL_FLOAT, current);
                 dirty = false;
             } finally { UNPACK.restore(); }
         } else {
@@ -163,7 +194,7 @@ final class WetGroundMap {
             if (active && dirty) {
                 UNPACK.begin();
                 try {
-                    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, SIDE, SIDE, GL_RG, GL_FLOAT, DATA);
+                    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, SIDE, SIDE, GL_RG, GL_FLOAT, current);
                     dirty = false;
                 } finally { UNPACK.restore(); }
             }
