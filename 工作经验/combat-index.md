@@ -4,6 +4,8 @@
 
 ## 机载雷达、光电与飞行控制
 
+- `换弹沿用捕获 挂架视锥 基础热源 机载红外分档` → [机载红外判定和换弹](lessons/close3-1229.md)
+
 - `B跟飞叠影 T高倍地稳 火箭落点 LOCK计数 断节尾烟`→[观瞄与弹效](lessons/optics-flight-fx-1228.md)
 
 - `机载雷达 近处消失 拉远出现 雷达屏中心点不中 黄框没出现 红外圈一直捕获中 临近雷达串图 高速 NONE S0 红外探针 空中分类未通过 TAOV默认船舶 1200m 雷达贴脸 丢失后 SLV`→[近距离航迹显示](lessons/airborne-close-contact-display.md)
