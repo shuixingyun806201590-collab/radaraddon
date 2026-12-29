@@ -159,6 +159,20 @@ public static void main(String[] args)throws Exception{
   ok(ground>=80,"sustained heavy ground spray");
   System.out.println("Wet map first="+wetFirst+" peak columns="+peak+" spray records="+ground);
  }
+ PrecipitationCache deck=new PrecipitationCache();
+ deck.shipRoof((px,pz)->87.25);
+ int landed=0;
+ for(int i=0;i<60;i++){
+  pad.time=1000+i;
+  deck.update(pad,wetX,84,wetZ);
+  var stream=deck.upload();
+  for(int at=PrecipitationLayout.COLUMNS*4;at<stream.limit();at+=8){
+   if(stream.get(at+3)==0)continue;
+   if(stream.get(at+3)!=3 || Math.abs(stream.get(at+1)-87.262)>.001)throw new AssertionError("splash below deck");
+   landed++;
+  }
+ }
+ ok(landed>0,"ship deck carries impacts above native terrain");
  com.yourname.radaraddon.weather.client.RainSurface.flatPad=false;
  com.yourname.radaraddon.weather.client.WetnessProbe.verify();
  RegionalWeatherAccess.bindClient(null,false);
