@@ -80,7 +80,12 @@ public final class AircraftCannonShell extends Entity implements IEntityAddition
             Vec3 stop = hit.location();
             var contact = ProjectileUtil.getEntityHitResult(server, this, start, stop, new AABB(start, stop).inflate(.5),
                     this::target, .06f);
-            if (contact != null) stop = contact.getLocation();
+            // This ProjectileUtil overload returns the entity origin. Recover the entry point
+            // on the very same inflated bounds without extending the shot beyond the wall.
+            if (contact != null) {
+                AABB box = contact.getEntity().getBoundingBox().inflate((double).06f);
+                stop = box.contains(start) ? start : box.clip(start, stop).orElse(stop);
+            }
             flyBy(server, start, stop);
             setPos(stop);
             if (contact != null || !hit.miss()) {
