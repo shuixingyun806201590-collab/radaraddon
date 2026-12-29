@@ -20,7 +20,8 @@ FLEET_CAPS = {
     'HARPOON': 80, 'SPIKE': 70, 'ONIKS': 280, 'TERMIT': 90, 'ESSM': 350, 'SM6': 400,
     'KH38MT': 220, 'LD10': 230, 'KH58': 300, 'KH31P': 320, 'AIM54': 400, 'AIM260': 450,
     'R37M': 500, 'S400_40N6': 450, 'S400_48N6': 400, 'S400_9M96E2': 350, 'PAC2': 350,
-    'PAC3_MSE': 400, 'KH35U': 85, 'KH32': 450, 'VIKHR': 180, 'AIR_MEDIUM_ANTISHIP': 80,
+    'PAC3_MSE': 400, 'KH35U': 85, 'KH32': 450, 'VIKHR': 180,
+    'SEA_SPARROW': 157.5, 'AIR_MEDIUM_ANTISHIP': 80,
 }
 STUBS = dict(fleet.STUBS)
 # AamKind and AgmFamily themselves are compiled; these are only MC storage/API doubles.
@@ -77,6 +78,13 @@ public class GameScaleProbe {
   }
   // Compare at the same speed: passive coefficients must actually decelerate, not merely avoid NaN.
   var coast=sample(p,p.burnTicks(),expected/20*.7,false,0);double initial=coast.vx;
+  // The unpowered SEA_SPARROW has zero balanced quadratic drag. Check the
+  // same native pre-step as the loop above, plus the kernel's no-thrust invariant.
+  if(id.equals("SEA_SPARROW")){
+   check(p.thrustPerTick()==0 && coast.dragCoeff==0,"unpowered Sea Sparrow profile");
+   coast.vx*=.99;
+   check(speed(FlightKernelWork.integrate(coast,1))<=coast.vx+1e-10,"passive round cannot accelerate");
+  }
   check(speed(FlightKernelWork.integrate(coast,1))<initial,id+" drag removes energy");
   System.out.printf(Locale.ROOT,"FLIGHT %s %.6f %.6f %.6f %.6f%n",id,expected,peak,peakTime,p.burnTicks()/20.0);
  }
@@ -112,9 +120,8 @@ public class GameScaleProbe {
   near(MissileFlightScale.WORLD_DEFAULT.acceleration(),2,0,"world preset acceleration unchanged");
   Map<FleetRound,Double> targets=new EnumMap<>(FleetRound.class);
   __FLEET_TARGETS__
-  check(targets.size()==22,"22 guided Fleet rounds covered");
-  check(FleetRound.SEA_SPARROW.antiMissile() && FleetRound.SEA_SPARROW.thrust==0,"unpowered interceptor outside propulsion table");
-  for(var r:FleetRound.values())if(r!=FleetRound.MK62&&!r.unguided()&&r!=FleetRound.SEA_SPARROW){
+  check(targets.size()==23,"23 guided Fleet rounds covered");
+  for(var r:FleetRound.values())if(r!=FleetRound.MK62&&!r.unguided()){
    check(targets.containsKey(r),"new guided round needs a target: "+r);profile(r.name(),r.profile(),targets.get(r));
   }
   var near=MissileFlightProfiles.forClass("Closemissile1tansheEntity");

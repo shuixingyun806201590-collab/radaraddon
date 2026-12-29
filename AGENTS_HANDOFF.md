@@ -4,9 +4,9 @@
 
 ## 活跃任务
 
-- **[红外五档](docs/ai/tasks/2026-12-29-irtiers.md)**　Codex，D:/CodexBuilds/irtiers1229，integrate-optics-20261228。14 组回归通过，交统包，未部署。
-
 - **optics28 · [观瞄与跟飞](docs/ai/tasks/2026-12-28-optics.md)**　Codex，D:/CodexBuilds/radar-optics-1226，海猴 integrate-optics-20261228 基于 987fb6c5ef49，B/T、激光与弹效 be4a1e53a0a1 含 4b2cf889cf3e。两轮 TK-017 已验，底栏 TOF 去重已编译和回归。交 guard-50 合包，未部署。
+
+- **[红外五档](docs/ai/tasks/2026-12-29-irtiers.md)**　Codex，D:/CodexBuilds/irtiers1229，integrate-optics-20261228。38dd797a5414，14 组回归通过，交统包，未部署。
 
 - 海猴武直与 RTS · Codex 70a83 · integrate-heli-rts-1228 · D:/CodexBuilds/heli-rts1228 · [任务卡](docs/ai/tasks/2026-12-28-heli-rts.md) · 基线 987fb6c5ef49，接口先行，本轮不覆盖。
 - **rivers · [v6 远景壳](docs/ai/tasks/2026-12-28-far-shell.md)**　海猴 feature-v6-shell-1228 基于 987fb6c5ef49。负责 §5.3、§5.4 的作战载具损伤、目标和通用壳，独立 farshell 与 far_shell 通道。后勤另负责 §5.2，不部署。
