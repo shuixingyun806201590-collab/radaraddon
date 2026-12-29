@@ -44,6 +44,8 @@ public final class AircraftCannonRenderer implements BlockEntityRenderer<Aircraf
         event.registerEntityRenderer(AircraftCannonRegistry.SHELL75.get(), CannonTracerRenderer::new);
     }
 
+    private final CannonBeltModel[] belts = new CannonBeltModel[AircraftCannonProfile.values().length];
+
     public AircraftCannonRenderer(BlockEntityRendererProvider.Context context) {}
 
     @Override public void render(AircraftCannonBlockEntity gun, float partial, PoseStack stack,
@@ -58,8 +60,12 @@ public final class AircraftCannonRenderer implements BlockEntityRenderer<Aircraf
         var blocks = Minecraft.getInstance().getBlockRenderer();
         stack.pushPose();
         stack.translate(translation.x, translation.y, translation.z);
-        blocks.getModelRenderer().renderModel(stack.last(), buffers.getBuffer(RenderType.cutout()), state,
-                blocks.getBlockModel(state), 1, 1, 1, light, overlay, ModelData.EMPTY, null);
+        var north = state.setValue(AircraftCannonBlock.FACING, net.minecraft.core.Direction.NORTH);
+        var model = blocks.getBlockModel(north);
+        int index = block.profile.ordinal();
+        var belt = belts[index];
+        if (belt == null || !belt.matches(model))
+            belts[index] = belt = new CannonBeltModel(model, north, block.profile);
         ResourceLocation moving = switch (block.profile) {
             case ROTARY_20 -> DRUM;
             case HEAVY -> HEAVY_DRUM;
@@ -68,15 +74,20 @@ public final class AircraftCannonRenderer implements BlockEntityRenderer<Aircraf
             case SINGLE_75 -> BARREL75;
             default -> null;
         };
+        stack.translate(.5, .5, .5);
+        switch (state.getValue(AircraftCannonBlock.FACING)) {
+            case SOUTH -> stack.mulPose(Axis.YP.rotationDegrees(180));
+            case EAST -> stack.mulPose(Axis.YP.rotationDegrees(-90));
+            case WEST -> stack.mulPose(Axis.YP.rotationDegrees(90));
+            case UP -> stack.mulPose(Axis.XP.rotationDegrees(90));
+            case DOWN -> stack.mulPose(Axis.XP.rotationDegrees(-90));
+        }
+        stack.translate(-.5, -.5, -.5);
+        var out = buffers.getBuffer(RenderType.cutout());
+        blocks.getModelRenderer().renderModel(stack.last(), out, north, belt, 1, 1, 1, light, overlay, ModelData.EMPTY, null);
+        belt.draw(gun, partial, stack, out, light, overlay);
         if (moving != null) {
             stack.translate(.5, .5, .5);
-            switch (state.getValue(AircraftCannonBlock.FACING)) {
-                case SOUTH -> stack.mulPose(Axis.YP.rotationDegrees(180));
-                case EAST -> stack.mulPose(Axis.YP.rotationDegrees(-90));
-                case WEST -> stack.mulPose(Axis.YP.rotationDegrees(90));
-                case UP -> stack.mulPose(Axis.XP.rotationDegrees(90));
-                case DOWN -> stack.mulPose(Axis.XP.rotationDegrees(-90));
-            }
             if (sliding) stack.translate(0, 0, stroke);
             else stack.mulPose(Axis.ZP.rotationDegrees(gun.drumAngle(partial)));
             stack.translate(-.5, -.5, -.5);

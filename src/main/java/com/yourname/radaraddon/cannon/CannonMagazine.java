@@ -15,7 +15,18 @@ public final class CannonMagazine {
         restore(belt.length, null);
     }
     public int rounds() { return count; }
-    public CannonAmmo next() { return count == 0 ? null : CannonAmmo.decode(belt[head]); }
+    public CannonAmmo next() { return at(0); }
+
+    public CannonAmmo at(int offset) {
+        return offset < 0 || offset >= count ? null : CannonAmmo.decode(belt[(head+offset) % belt.length]);
+    }
+
+    boolean matches(int size, byte[] sequence) {
+        if (size != count || sequence == null || sequence.length != size) return false;
+        for (int i = 0; i < count; ++i)
+            if (sequence[i] != belt[(head+i) % belt.length]) return false;
+        return true;
+    }
 
     public void restore(int stored, byte[] sequence) {
         head = 0;

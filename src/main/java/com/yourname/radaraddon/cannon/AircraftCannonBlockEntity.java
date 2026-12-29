@@ -14,6 +14,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -31,6 +32,10 @@ public final class AircraftCannonBlockEntity extends BlockEntity {
     private float rotation;
     private long lastPulse = -100;
     private ShipAnchorPoint audioSource;
+    private BeltMotion feed;
+    private long beltVersion;
+    private int queuedVolley;
+    private boolean beltDirty;
 
     public AircraftCannonBlockEntity(BlockPos pos, BlockState state) {
         super(AircraftCannonRegistry.GUN_BE.get(), pos, state);
@@ -44,6 +49,20 @@ public final class AircraftCannonBlockEntity extends BlockEntity {
 
     public int rounds() { return belt.rounds(); }
     public CannonAmmo nextAmmo() { return belt.next(); }
+    /** Sample once before beltRound. Draw cartridge i at i - advance pitches from the breech. */
+    public float beltAdvance(float partial) {
+        return level == null || feed == null ? 0 : feed.advance(level.getGameTime(), partial);
+    }
+    public CannonAmmo beltRound(int offset) {
+        return level == null || feed == null ? belt.at(offset) : feed.round(level.getGameTime(), offset);
+    }
+    public float beltQuiver(float partial) {
+        return level == null || feed == null ? 0 : feed.quiver(level.getGameTime(), partial);
+    }
+    private BeltMotion feed() {
+        if (feed == null) feed = new BeltMotion(belt, profile.volley);
+        return feed;
+    }
     public int heat() { return cycle.heat(); }
     public int cooling() { return cycle.cooling(); }
     public int convergenceMeters() { return convergence; }
@@ -93,17 +112,42 @@ public final class AircraftCannonBlockEntity extends BlockEntity {
 
     @Override public void load(CompoundTag tag) {
         super.load(tag);
-        if (tag.contains("ammo")) belt.restore(tag.getInt("ammo"), tag.getByteArray("belt"));
+        if (tag.contains("ammo")) {
+            int size = tag.getInt("ammo");
+            byte[] order = tag.getByteArray("belt");
+            if (tag.contains("beltVersion") && !(level instanceof ServerLevel)) {
+                feed().snapshot(level == null ? Long.MIN_VALUE : level.getGameTime(),
+                        tag.getLong("beltVersion"), tag.getInt("queuedVolley"), size, order);
+            } else {
+                feed = null;
+                belt.restore(size, order);
+            }
+        }
         if (tag.contains("convergenceMeters")) convergence = CannonConvergence.meters(tag.getInt("convergenceMeters"));
         cycle.restore(tag.getInt("cannonHeat"), tag.getInt("cannonCooling"));
     }
 
-    @Override public CompoundTag getUpdateTag() { return saveWithoutMetadata(); }
+    @Override public CompoundTag getUpdateTag() {
+        // This ordering information is transient. The saved world keeps the original schema.
+        CompoundTag tag = saveWithoutMetadata();
+        if (level instanceof ServerLevel server) {
+            tag.putLong("beltVersion", Math.max(beltVersion, server.getGameTime() * 256));
+            if (queuedVolley > 0) tag.putInt("queuedVolley", queuedVolley);
+        }
+        return tag;
+    }
     @Override public ClientboundBlockEntityDataPacket getUpdatePacket() { return ClientboundBlockEntityDataPacket.create(this); }
     @Override public AABB getRenderBoundingBox() { return bounds; }
 
+    private void syncBelt(ServerLevel server) {
+        beltVersion = Math.max(beltVersion, server.getGameTime() * 256) + 1;
+        beltDirty = false;
+        BlockState state = getBlockState();
+        server.sendBlockUpdated(worldPosition, state, state, Block.UPDATE_CLIENTS);
+    }
+
     void unload(Player player) {
-        if (!(level instanceof ServerLevel) || rounds() == 0) return;
+        if (!(level instanceof ServerLevel server) || rounds() == 0) return;
         int[] split = new int[CannonAmmo.values().length];
         while (rounds() > 0) split[belt.consume().ordinal()]++;
         for (CannonAmmo ammo : CannonAmmo.values()) {
@@ -116,6 +160,7 @@ public final class AircraftCannonBlockEntity extends BlockEntity {
             }
         }
         setChanged();
+        syncBelt(server);
     }
 
     void refill(Player player, ItemStack stack) {
@@ -128,6 +173,7 @@ public final class AircraftCannonBlockEntity extends BlockEntity {
             else stack.getOrCreateTag().putInt("ammo", offered - taken);
         }
         setChanged();
+        syncBelt(server);
         action(server, CannonAudioPacket.LOAD);
     }
 
@@ -157,10 +203,16 @@ public final class AircraftCannonBlockEntity extends BlockEntity {
 
     @Override public boolean triggerEvent(int id, int data) {
         if ((id != 1 && id != 2) || level == null) return super.triggerEvent(id, data);
-        if (!level.isClientSide) return true;
+        if (!level.isClientSide) {
+            if (id == 1) queuedVolley = 0;
+            return true;
+        }
         rotation = drumAngle(0) % 360f;
         lastMotor = level.getGameTime();
-        if (id == 1) lastRecoil = lastMotor;
+        if (id == 1) {
+            lastRecoil = lastMotor;
+            feed().fire(lastMotor, data);
+        }
         return true;
     }
 
@@ -196,12 +248,18 @@ public final class AircraftCannonBlockEntity extends BlockEntity {
         if (planned > 0) {
             int before = gun.rounds();
             gun.fire(server, state, planned, nose);
-            if (gun.rounds() == before) gun.quiet(server);
+            if (gun.rounds() == before) {
+                gun.quiet(server);
+                if (gun.beltDirty) gun.syncBelt(server);
+            }
         }
         else if (powered && gun.cycle.spin() > 0) {
             server.blockEvent(pos, state.getBlock(), 2, 0);
             if (gun.cycle.spin() == 1) gun.action(server, CannonAudioPacket.SPIN);
         } else gun.quiet(server);
+        // One checkpoint after release, empty or thermal stop. No inventory packet per shot.
+        if (gun.beltDirty && gun.queuedVolley == 0 && (!powered || gun.rounds() == 0 || gun.cooling() > 0))
+            gun.syncBelt(server);
     }
 
     public Vec3 localMuzzle() {
@@ -267,7 +325,10 @@ public final class AircraftCannonBlockEntity extends BlockEntity {
         if (fired == 0) return;
         cycle.fired(fired);
         setChanged();
-        server.blockEvent(worldPosition, state.getBlock(), 1, 0);
+        beltVersion = Math.max(beltVersion, server.getGameTime() * 256) + 1;
+        queuedVolley = fired;
+        beltDirty = true;
+        server.blockEvent(worldPosition, state.getBlock(), 1, fired);
         if (profile.sliding() && ship != null) {
             Vec3 noseWorld = VsPhysics.directionToWorld(ship, forward, false);
             double mass = VsPhysics.mass(ship);
