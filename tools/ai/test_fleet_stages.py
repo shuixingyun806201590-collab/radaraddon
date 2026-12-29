@@ -36,9 +36,10 @@ public class StageProbe {
   FleetStagePlume.emit(level,new net.minecraft.world.phys.Vec3(0,0,0),new net.minecraft.world.phys.Vec3(0,1,0),true);
   for(var v:level.viewers)check(v.smoke==(v.range<384?10:0)&&v.flame==(v.range<384?6:0),"production residue range and budget");
   level.expectedCarrier=new net.minecraft.world.phys.Vec3(0,1,6);FleetStagePlume.emit(level,net.minecraft.world.phys.Vec3.ZERO,new net.minecraft.world.phys.Vec3(1,0,0),level.expectedCarrier,false);
-  check(SpikeAttackPath.height(299)==0&&SpikeAttackPath.height(500)==70,"far-only early top attack");
-  for(int i=0;i<2400;i++)check(SpikeAttackPath.offset(120,i)>=0&&SpikeAttackPath.offset(120,i)<=120,"bounded offset");
-  check(SpikeAttackPath.offset(95,90)==0&&SpikeAttackPath.offset(95,280)==95,"terminal blend endpoints");
+  check(SpikeAttackPath.height(299,true)==0&&SpikeAttackPath.height(500,true)==70,"far-only early top attack");
+  for(int i=0;i<2400;i++)check(SpikeAttackPath.offset(120,i,true)>=0&&SpikeAttackPath.offset(120,i,true)<=120,"bounded offset");
+  check(SpikeAttackPath.offset(95,90,false)==0&&SpikeAttackPath.offset(95,280,false)==95,"original slow round");
+  check(SpikeAttackPath.height(800,true)==80&&SpikeAttackPath.offset(80,110,true)==0&&SpikeAttackPath.offset(80,300,true)==80,"terminal blend endpoints");
   var profile=com.yourname.radaraddon.destruction.WarheadDestructionProfile.he(FleetRound.SPIKE.power);
   check(profile.radius()==4.800000000000001&&FleetRound.SPIKE.power*2==6,"compact blast envelope");
   var root=new PartDefinition();FleetOniksHead.add(root);var head=root.children.get("launch_head");

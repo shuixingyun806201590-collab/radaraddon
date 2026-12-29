@@ -63,7 +63,7 @@ public class FleetFlightProbe {
   s.boostTicks=p.boostTicks();s.burnTicks=p.burnTicks();s.boostThrustMultiplier=p.boostThrustMultiplier();s.poweredDrag=p.poweredDrag();s.coastDrag=p.coastDrag();s.turnEnergyLoss=p.turnEnergyLoss();s.structG=p.structGMid();s.minControlSpeed=p.minControlSpeed();s.dragCoeff=p.dragCoeff();s.inducedCoeff=p.inducedCoeff();
 
   double tx=dx*distance+dz*lateral,ty=height+heightDelta,tz=dz*distance-dx*lateral;
-  double closest=1e9; boolean acquired=false; int hit=-1;double terrainSlope=Double.NEGATIVE_INFINITY;double[] lastCommand=null;double top=round==FleetRound.SPIKE?SpikeAttackPath.height(Math.hypot(distance,lateral)):0,maxY=height;
+  double closest=1e9; boolean acquired=false; int hit=-1;double terrainSlope=Double.NEGATIVE_INFINITY;double[] lastCommand=null;double top=round==FleetRound.SPIKE?SpikeAttackPath.height(Math.hypot(distance,lateral),false):0,maxY=height;
   FleetTerrainSampler ground=(x,z)->(int)(64+(hill?40*Math.max(0,1-Math.abs(x*dx+z*dz-160)/60):0));
   var pass=new com.yourname.radaraddon.guidance.SurfacePassSnap();
   // Slower authored profiles need travel time beyond the former fixed 30 s.
@@ -82,7 +82,7 @@ public class FleetFlightProbe {
    if(!acquired&&tick>=140)break;
    var target=new net.minecraft.world.phys.Vec3(tx,ty,tz);
    var predicted=InterceptProbe.computeInterceptPoint(new net.minecraft.world.phys.Vec3(s.px,s.py,s.pz),Math.max(15,speed*20),target,new net.minecraft.world.phys.Vec3(dz*moving,0,-dx*moving));
-   double cx=predicted.x-s.px,cy=predicted.y-s.py+SpikeAttackPath.offset(top,Math.hypot(predicted.x-s.px,predicted.z-s.pz)),cz=predicted.z-s.pz;
+   double cx=predicted.x-s.px,cy=predicted.y-s.py+SpikeAttackPath.offset(top,Math.hypot(predicted.x-s.px,predicted.z-s.pz),false),cz=predicted.z-s.pz;
    if(tick%4==0)terrainSlope=FleetTerrainCourse.scan(s.px,s.py,s.pz,cx,cz,Math.hypot(lx,lz),speed,ground).slope();
    if(Math.hypot(lx,lz)>24)cy=Math.max(cy,Math.hypot(cx,cz)*terrainSlope);
    double[] want=FleetAimCommand.direction(cx,cy,cz,g);

@@ -221,17 +221,27 @@ public final class OpticalSeekerAdapter {
         var profile = MissileFlightProfiles.forEntity(e);
         if (profile.useGravity() && (s.context.mode() == WeaponSeekerMode.LASER
                 || e.getPersistentData().getBoolean(LaserSpotGuidance.NBT_FROM_POD))) profile = MissileFlightProfiles.bomb(true);
-        FlightPublisher.steer(e, dir, profile, e.position().distanceTo(target) <= 80.0,
-                e.position().distanceTo(target), 0.0);
+        double distance = e.position().distanceTo(target);
+        FlightPublisher.steer(e, dir, profile, distance <= 80.0 || directDive(e, target), distance, 0.0);
         return true;
         } finally { EoDiagnostics.addSeeker(level,System.nanoTime()-start); }
     }
+    private static boolean directDive(Entity e, Vec3 target) {
+        return e instanceof com.yourname.radaraddon.bread.entity.Lmur305TvguidedtansheEntity
+                && com.yourname.radaraddon.fleet.SpikeAttackPath.direct(Math.hypot(target.x-e.getX(),target.z-e.getZ()));
+    }
+
     private static Vec3 command(ServerLevel level, Entity e, Vec3 target, OpticalFlightState s) {
         var profile = MissileFlightProfiles.forEntity(e);
         double horiz = Math.hypot(target.x - e.getX(), target.z - e.getZ());
         boolean skim = AgmSeaSkim.cruise(e, horiz), top = profile.topAttack() && horiz > 100.0;
         long identity = identity(s.context.target());
         if (SurfacePassGate.suppress(e, target, s.velocity, skim || top, identity)) return null;
+        // Actual observed point, without terrain pull-up, loft or a second pitch limiter.
+        if (directDive(e, target)) {
+            Vec3 line = target.subtract(e.position());
+            return line.lengthSqr() > 1e-10 ? line.normalize() : null;
+        }
         if(e instanceof com.yourname.radaraddon.bread.entity.Lmur305TvguidedtansheEntity
                 || e instanceof com.yourname.radaraddon.fleet.SpikeTvguidedEntity
                 || com.yourname.radaraddon.fleet.FleetRound.of(e)==com.yourname.radaraddon.fleet.FleetRound.KH38MT)

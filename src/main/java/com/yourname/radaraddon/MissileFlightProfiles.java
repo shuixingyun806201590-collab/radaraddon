@@ -13,9 +13,9 @@ public final class MissileFlightProfiles {
 
     private MissileFlightProfiles() {}
 
-    public static final MissileFlightProfile LMUR_305 = p(11.0, .085, 2.8, 1.05, 80.0, false, false,
+    public static final MissileFlightProfile LMUR_305 = p(14.0, .085, 3.0, 1.05, 90.0, false, false,
             45, 360, 2.20, .9992, .9945, .014,
-            220.0, 300.0, .50, FlightAeroCoeff.balance(.085, 2.8), .0032);
+            260.0, 380.0, .45, FlightAeroCoeff.balance(.085, 3.0), .0022);
 
     public static MissileFlightProfile forEntity(Entity missile) {
         if (missile == null) return fallback();

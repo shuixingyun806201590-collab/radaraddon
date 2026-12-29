@@ -121,7 +121,7 @@ public class LaserSpotGuidance {public static final String NBT_FROM_POD="fromPod
 stub(P+'munition/runtime/MunitionRuntime', '''public class MunitionRuntime {public static Object live(net.minecraft.world.entity.Entity e){return e.managed?e:null;}}''')
 stub(P+'ActiveMissileIndex', '''public class ActiveMissileIndex {public static net.minecraft.world.entity.Entity resolve(net.minecraft.server.level.ServerLevel l,java.util.UUID id){return l.getEntity(id);}}''')
 stub(P+'BreadMissileVsSafety', '''public class BreadMissileVsSafety {public static final String NBT_LAUNCH_SHIP="launchShip";}''')
-stub(P+'MissileFlightProfile', '''public record MissileFlightProfile(boolean topAttack){public double minControlSpeed(){return .5;}public boolean useGravity(){return false;}}''')
+stub(P+'MissileFlightProfile', '''public record MissileFlightProfile(boolean topAttack){public double minControlSpeed(){return .45;}public boolean useGravity(){return false;}}''')
 stub(P+'MissileFlightProfiles', '''public class MissileFlightProfiles {public static final MissileFlightProfile LMUR_305=new MissileFlightProfile(false);public static MissileFlightProfile bomb(boolean laser){return new MissileFlightProfile(false);} public static MissileFlightProfile forEntity(net.minecraft.world.entity.Entity e){return new MissileFlightProfile(e.n.getBoolean("top"));}}''')
 stub(P+'flight/FlightPublisher', '''public class FlightPublisher {public static int steers,holds;public static net.minecraft.world.phys.Vec3 last; public static void hold(net.minecraft.world.entity.Entity e){holds++;} public static boolean steer(net.minecraft.world.entity.Entity e,net.minecraft.world.phys.Vec3 dir,com.yourname.radaraddon.MissileFlightProfile p,boolean t,double d,double c){steers++;last=dir;return true;}}''')
 stub(P+'flight/MunitionState', '''public class MunitionState {public double elapsedSeconds;}''')
@@ -479,9 +479,11 @@ public class EoWeaponChecks {
   manual.n.putBoolean("motor",true);
   check(!manual.stalled(),"powered low-speed release is not stalled");
   manual.n.putBoolean("motor",false);
-  manual.vel=new Vec3(0,0,.5);
+  manual.vel=new Vec3(4,-5,0);
+  check(!manual.stalled(),"high-speed unpowered dive remains controlled");
+  manual.vel=new Vec3(0,0,.45);
   check(!manual.stalled(),"control threshold is inclusive");
-  manual.vel=new Vec3(0,0,.49);
+  manual.vel=new Vec3(0,0,.44);
   l.time++;
   steers=FlightPublisher.steers;holds=FlightPublisher.holds;
   OpticalWeaponService.guide(manual);
@@ -681,7 +683,7 @@ def main():
         for name, text in S.items():
             path=out/name;path.parent.mkdir(parents=True,exist_ok=True);path.write_text(text,encoding='utf-8')
         harness=out/(P+'eo/EoWeaponChecks.java');harness.write_text(HARNESS,encoding='utf-8')
-        files=[JAVA/(P+'eo/'+n+'.java') for n in production]+[JAVA/(P+'guidance/optical/SeekerOpticalProfile.java'),JAVA/(P+'bread/entity/Lmur305TvguidedtansheEntity.java'),JAVA/(P+'flight/FlightGuidance.java'),JAVA/(P+'ai/tac/HeliAgmGuidance.java'),JAVA/(P+'ai/tac/HeliRules.java'),JAVA/(P+'ai/tac/TacV.java')]
+        files=[JAVA/(P+'eo/'+n+'.java') for n in production]+[JAVA/(P+'fleet/SpikeAttackPath.java'),JAVA/(P+'guidance/optical/SeekerOpticalProfile.java'),JAVA/(P+'bread/entity/Lmur305TvguidedtansheEntity.java'),JAVA/(P+'flight/FlightGuidance.java'),JAVA/(P+'ai/tac/HeliAgmGuidance.java'),JAVA/(P+'ai/tac/HeliRules.java'),JAVA/(P+'ai/tac/TacV.java')]
         subprocess.run([javac,'-encoding','UTF-8','-d',str(out/'classes'),*map(str,files),*map(str,out.rglob('*.java'))],check=True)
         subprocess.run([java,'-cp',str(out/'classes'),'com.yourname.radaraddon.eo.EoWeaponChecks'],check=True)
     # Wiring assertions supplement, and do not replace, executable behavior above.
