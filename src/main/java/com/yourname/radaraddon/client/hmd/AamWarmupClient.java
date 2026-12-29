@@ -6,6 +6,8 @@ import com.yourname.radaraddon.client.ControlCraftCameraCompat;
 import com.yourname.radaraddon.client.HeadTrackRenderer;
 import com.yourname.radaraddon.client.display.SensorFeedCache;
 import com.yourname.radaraddon.guidance.aam.AamProfile;
+import com.yourname.radaraddon.guidance.ir.IrSeekerSpec;
+import com.yourname.radaraddon.fleet.FleetRackKinds;
 import com.yourname.radaraddon.guidance.aam.IrCaptureRules;
 import com.yourname.radaraddon.network.AirbornePylonSnap;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
@@ -193,7 +195,7 @@ public final class AamWarmupClient {
             return;
         }
         warm = true;
-        tickProf = AamProfile.of(pylon.aamKind());
+        tickProf = AamProfile.forRack(pylon.aamKind(), FleetRackKinds.base(pylon.kind()));
         lastSeat = seat == null ? null : seat.immutable();
         lastKind = pylon.kind();
         lastRail = pylon.rail;
@@ -324,7 +326,7 @@ public final class AamWarmupClient {
 
         if (gt != lastLockTick) {
             lastLockTick = gt;
-            tickProf = AamProfile.of(pylon.aamKind());
+            tickProf = AamProfile.forRack(pylon.aamKind(), FleetRackKinds.base(pylon.kind()));
             double railCone = tickProf.railHalfConeDeg();
             long lok = radarLok(feed);
             if (irMode) {
@@ -356,7 +358,8 @@ public final class AamWarmupClient {
         int sw = mc.getWindow().getGuiScaledWidth();
         int sh = mc.getWindow().getGuiScaledHeight();
         int largeR = coneRadiusPx(tickProf.railHalfConeDeg(), sh);
-        int smallR = Mth.clamp(coneRadiusPx(IR_GATE_DEG, sh), 10, Math.max(12, largeR / 3));
+        double gate = irMode ? IrSeekerSpec.forRack(FleetRackKinds.base(lastKind)).gateHalfDeg : IR_GATE_DEG;
+        int smallR = Mth.clamp(coneRadiusPx(gate, sh), 10, Math.max(12, largeR / 3));
 
         AirborneHmdHudPos bore = projectAxis(mc, origin, nose, sw, sh);
         boolean locked = isLocked();

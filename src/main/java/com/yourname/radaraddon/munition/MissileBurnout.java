@@ -337,7 +337,8 @@ public final class MissileBurnout {
                 case SARH_FOX1, ARH_FOX3_MED -> CombatRangeConfig.MEDIUM_AAM_FLY;
                 case AA_IR_RADAR -> CombatRangeConfig.AA_DUAL_FLY;
                 case VLS_SAM -> CombatRangeConfig.VLS_SAM_FLY;
-                default -> CombatRangeConfig.CLOSE_AAM_FLY;
+                default -> CombatRangeConfig.closeAamFly(
+                        com.yourname.radaraddon.guidance.ir.IrSeekerSpec.aircraftKind(e.getClass().getName()));
             };
         }
         String n = typeName(e);

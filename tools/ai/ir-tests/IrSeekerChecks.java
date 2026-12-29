@@ -37,7 +37,7 @@ public class IrSeekerChecks {
         check(last.primary!=null&&last.primary.kind==IrHeatSource.SHIP,"strong flare rejection keeps the jet");
         // 5 sun
         s=new IrSeekerState();IrSeekerStep sun=IrSeekerLogic.step(s,aam,o,nose,List.of(src(IrHeatSource.SHIP,"t",at(3,500),1.0),src(IrHeatSource.SUN,"sun",at(2,1000),IrSignature.SUN_APPARENT)),2);
-        check(s.locked&&"sun".equals(s.key)&&sun.primary.kind==IrHeatSource.SUN,"sun in the search window wins the lock");
+        check(s.locked&&"t".equals(s.key)&&sun.primary.kind==IrHeatSource.SHIP,"sun does not bypass the sustained interference gate during search");
         // 6 cold target / living heat
         s=new IrSeekerState();IrSeekerStep cold=IrSeekerLogic.step(s,aam,o,nose,List.of(src(IrHeatSource.SHIP,"t",at(1,500),aam.lockApparent*.5)),2);
         check(cold.outcome==IrSeekerStep.SEARCH&&!s.locked,"too-cold target is not locked");

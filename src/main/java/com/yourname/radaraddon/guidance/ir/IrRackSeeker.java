@@ -44,7 +44,7 @@ public final class IrRackSeeker {
             int dt=st.lastScanTick==Long.MIN_VALUE?STEP_TICKS:(int)Math.min(20,now-st.lastScanTick);
             Vec3 axis=st.seeker.axis==null?bore.normalize():st.seeker.axis;
             double half=(st.seeker.locked?spec.gateHalfDeg:spec.searchHalfDeg)+spec.trackRateDegPerTick*dt;
-            if (spec == IrSeekerSpec.AIRCRAFT_RACK && !st.seeker.locked) {
+            if (spec.isAircraftRack() && !st.seeker.locked) {
                 axis = bore.normalize();
                 half = spec.searchHalfDeg;
             }

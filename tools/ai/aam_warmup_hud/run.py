@@ -128,9 +128,11 @@ public class SensorFeedCache {
     }
     public record Contact(long shipId,Vec3 pos,Vec3 vel) {}
 }""")
+stub(base+"fleet","FleetRackKinds","public class FleetRackKinds {public static byte base(byte k){return k;}}")
+stub(base+"guidance.ir","IrSeekerSpec","public class IrSeekerSpec {public double gateHalfDeg=5;public static IrSeekerSpec forRack(int k){return new IrSeekerSpec();}}")
 stub(base+"guidance.aam","AamKind","public enum AamKind { IR_FOX2, SARH_FOX1 }")
 stub(base+"guidance.aam","AamProfile","""public class AamProfile {
-    public static AamProfile of(AamKind k){return new AamProfile();}
+    public static AamProfile forRack(AamKind k,int rack){return new AamProfile();}
     public double railHalfConeDeg(){return 30;} public double seekerRange(){return 16000;}
 }""")
 stub(base+"network","AirbornePylonSnap","""import net.minecraft.core.BlockPos;

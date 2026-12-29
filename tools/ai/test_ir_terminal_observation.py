@@ -53,7 +53,7 @@ def run_terminal(root, main_class, extra_sources):
     stub(P+"ordnance.OrdinanceBallisticFlight", "class $ {public static final double HIGH_MAX=18;}")
     stub(P+"ordnance.OrdinanceMissileEntity", "class $ extends net.minecraft.world.entity.Entity {}")
     stub(P+"bread.entity.PortableantimissilemissiletansheEntity", "class $ extends net.minecraft.world.entity.Entity {}")
-    stub(P+"bread.entity.ClosemissileProbeEntity", "class $ extends net.minecraft.world.entity.Entity {}")
+    stub(P+"bread.entity.Closemissile2ProbeEntity", "class $ extends net.minecraft.world.entity.Entity {}")
     stub(P+"munition.MissileBurnout", """class $ {
         public static boolean applies(Object e){return true;} public static boolean inWetAscent(Object e){return false;}
         public static boolean engineOn(net.minecraft.world.entity.Entity e){return !e.getPersistentData().getBoolean("test_cut");}
