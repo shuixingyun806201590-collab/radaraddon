@@ -37,6 +37,7 @@ public final class HudWorldProjector {
     private static final Matrix4f CAP_PROJ = new Matrix4f();
     private static Vec3 capCam = Vec3.ZERO;
     private static boolean capValid;
+    private static SightRay capturedCenter;
     private static int capGameTime = Integer.MIN_VALUE;
     private static double worldFovDeg = 70.0;
     /** Camera roll set through ViewportEvent (the pod near the zenith/nadir); Camera's own axes do not carry it. */
@@ -87,6 +88,7 @@ public final class HudWorldProjector {
             CAP_VIEW.set(pose);
         }
         capCam = cam.getPosition();
+        capturedCenter = null;
         capValid = true;
         if (Minecraft.getInstance().level != null) {
             capGameTime = (int) Minecraft.getInstance().level.getGameTime();
@@ -134,6 +136,31 @@ public final class HudWorldProjector {
         dest.m13(0f);
         dest.m23(0f);
         dest.m33(1f);
+    }
+
+    public record SightRay(Vec3 origin, Vec3 direction) {}
+
+    /** Inverse of projectCaptured, at the intersection of the optical reticle axes. */
+    public static SightRay centerRay(Minecraft mc) {
+        var camera=mc.gameRenderer.getMainCamera();
+        if (captureFresh(mc) && capCam.distanceToSqr(camera.getPosition())<1e-8) {
+            if (capturedCenter==null) capturedCenter=unprojectCenter(CAP_PROJ,CAP_VIEW,capCam);
+            if (capturedCenter!=null) return capturedCenter;
+        }
+        var look=camera.getLookVector();
+        return new SightRay(camera.getPosition(),new Vec3(look.x,look.y,look.z).normalize());
+    }
+
+    static SightRay unprojectCenter(Matrix4f projection,Matrix4f view,Vec3 camera) {
+        var inv=new Matrix4f(projection).mul(view).invert();
+        var a=inv.transformProject(new Vector3f(0,0,-1));
+        var b=inv.transformProject(new Vector3f(0,0,0));
+        var axis=new Vec3(b.x-a.x,b.y-a.y,b.z-a.z);
+        if (!(axis.lengthSqr()>1e-12 && Double.isFinite(axis.lengthSqr()))) return null;
+        // Recede from the near plane to the optical centre, including view translation.
+        var eye=new Matrix4f(view).invert().transformPosition(new Vector3f());
+        var origin=camera.add(eye.x,eye.y,eye.z);
+        return Double.isFinite(origin.lengthSqr()) ? new SightRay(origin,axis.normalize()) : null;
     }
 
     private static boolean captureFresh(Minecraft mc) {

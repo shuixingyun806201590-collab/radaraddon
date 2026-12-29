@@ -53,12 +53,14 @@ public final class FlightPhotoFrame {
                 if (!cannon) FlightPhotoRecognition.draw(g, mc, w, h, blend);
                 if (!ballistic && code != null && point != null) gate(g, w, h, point, code, snap, ink, warm);
                 Vec3 nose = FlightPhotoView.noseDirection();
-                Vec3 aim = cannon ? null : FlightPhotoOptics.aimPoint();
-                if (!cannon && aim == null) aim = FlightPhotoOptics.stabilized();
+                boolean turret = station == null && FlightPhotoSource.turret(mc) != null;
+                Vec3 aim = turret ? com.yourname.radaraddon.cannon.client.TurretSight.aimPoint(mc)
+                        : cannon ? null : FlightPhotoOptics.aimPoint();
+                if (!cannon && !turret && aim == null) aim = FlightPhotoOptics.stabilized();
                 if (!cannon) pane(g, mc, w, h, half, zoom, code, nose, aim, ink, warm);
                 direction(g, w, h, FlightPhotoView.inputDirection(), INPUT, ink);
                 direction(g, w, h, nose, NOSE, ink);
-                if (!ballistic) sight(g, w, h, half, aim, warm);
+                if (!ballistic && !turret) sight(g, w, h, half, aim, warm);
                 if (!cannon && blend > .7 && FlightPhotoView.selected()) {
                     com.yourname.radaraddon.client.hmd.CcipHud.optical(g, mc, station, confirmed(code) ? point : null);
                     if (!FlightPhotoOptics.integral()) OpticalSightHud.laser(g,mc,w/2,h/2+half+14);

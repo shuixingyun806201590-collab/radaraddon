@@ -26,7 +26,7 @@ public final class TurretControl {
     private final ServerPlayer pilot;
     private final Seat2Entity seat;
     private int last, sampled = Integer.MIN_VALUE;
-    private Vec3 view, point;
+    private Vec3 view, point, lens;
 
     private TurretControl(ServerPlayer pilot, Object ship, Seat2Entity seat) {
         this.pilot=pilot;
@@ -49,6 +49,8 @@ public final class TurretControl {
         Object ship=VsPhysics.seatedShip(pilot);
         long id=VsPhysics.shipId(ship);
         if (id<=0) return;
+        var bounds=VsPhysics.localBounds(ship);
+        if (bounds==null || !bounds.inflate(16).contains(packet.lens())) return;
         int now=pilot.serverLevel().getServer().getTickCount();
         var control=HULLS.get(id);
         if (control==null || control.pilot!=pilot || control.seat!=seat || control.ship!=ship) {
@@ -60,6 +62,8 @@ public final class TurretControl {
             HULLS.put(id,control);
         }
         control.last=now;
+        control.lens=packet.lens();
+        control.sampled=Integer.MIN_VALUE;
         control.view=packet.direction().normalize();
     }
 
@@ -81,7 +85,8 @@ public final class TurretControl {
         int now=level.getServer().getTickCount();
         if (now!=sampled) {
             sampled=now;
-            Vec3 eye=VsPhysics.viewerPosition(pilot).add(0,pilot.getEyeHeight(),0);
+            Vec3 eye=VsPhysics.pointToWorld(ship,lens,false);
+            if (eye==null) return point=null;
             var hit=WorldShipRayClip.clip(level,eye,eye.add(view.scale(600)),VsPhysics.shipId(ship));
             point=hit.miss() ? null : hit.location();
         }

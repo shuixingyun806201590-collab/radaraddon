@@ -13,14 +13,14 @@ import net.minecraftforge.network.NetworkEvent;
 import net.minecraftforge.network.NetworkDirection;
 
 /** Compact pose update. Never send the magazine for a change of angle. */
-public record TurretPosePacket(ResourceLocation dimension, BlockPos mount, int pose) {
+public record TurretPosePacket(ResourceLocation dimension, BlockPos mount, int pose, int dispersion) {
     static void encode(TurretPosePacket p, FriendlyByteBuf b) {
         b.writeResourceLocation(p.dimension);
         b.writeBlockPos(p.mount);
-        b.writeInt(p.pose);
+        b.writeInt(p.pose).writeInt(p.dispersion);
     }
     static TurretPosePacket decode(FriendlyByteBuf b) {
-        return new TurretPosePacket(b.readResourceLocation(),b.readBlockPos(),b.readInt());
+        return new TurretPosePacket(b.readResourceLocation(),b.readBlockPos(),b.readInt(),b.readInt());
     }
     static void handle(TurretPosePacket p, Supplier<NetworkEvent.Context> supplier) {
         var ctx = supplier.get();

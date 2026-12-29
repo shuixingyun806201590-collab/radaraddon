@@ -56,6 +56,7 @@ public final class SeatCannonClient {
             if (seat < 0) cancel();
             send(INPUT.release());
         } else if (action == GLFW.GLFW_PRESS && seat >= 0) {
+            com.yourname.radaraddon.cannon.client.TurretSight.syncLens(Minecraft.getInstance());
             send(INPUT.press(seat));
         }
         return seat >= 0;

@@ -12,6 +12,7 @@ import com.yourname.radaraddon.client.hmd.HudWorldProjector;
 import com.yourname.radaraddon.testflight.craft.client.CraftClient;
 import com.yourname.radaraddon.testflight.craft.client.FlightPhotoView;
 import com.yourname.radaraddon.vs2.VsPhysics;
+import com.yourname.radaraddon.vs2.WorldShipRayClip;
 import com.yourname.radaraddon.world.ExistingBlockEntities;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.phys.Vec3;
@@ -26,7 +27,10 @@ import net.minecraftforge.fml.common.Mod;
 public final class TurretSight {
     private static final int WHITE=0xffddf6ef, RED=0xffff6252;
     private static int lastSeat=-1, lastTick=-1;
-    private static Vec3 lastRay;
+    private static Vec3 lastRay, lastLens, impact;
+    private static int lastVehicle=-1;
+    private static com.yourname.radaraddon.cannon.TurretLaunch lastLaunch;
+    private static long lastImpactTick;
     private TurretSight() {}
 
     public static void receive(TurretPosePacket packet) {
@@ -34,7 +38,7 @@ public final class TurretSight {
         if (level==null || !level.dimension().location().equals(packet.dimension())) return;
         if (ExistingBlockEntities.get(level,packet.mount()) instanceof BellyTurretCannonBlockEntity gun) {
             float y=gun.yawDegrees(1), p=gun.pitchDegrees(1);
-            gun.receivePose(packet.pose());
+            gun.receivePose(packet.pose(),packet.dispersion());
             if (Math.abs(y-gun.yawDegrees(1))+Math.abs(p-gun.pitchDegrees(1))>=2.8)
                 CannonAudioClient.servo(gun);
         }
@@ -43,10 +47,9 @@ public final class TurretSight {
     public static Vec3 input(Minecraft mc) {
         int mode=CraftClient.turretMode();
         if (mode==0) return null;
-        var look=mc.gameRenderer.getMainCamera().getLookVector();
-        Vec3 camera=new Vec3(look.x(),look.y(),look.z());
+        Vec3 camera=HudWorldProjector.centerRay(mc).direction();
         var assisted=mode==1 ? CraftClient.aimDirection() : null;
-        if (mode==1 && (FlightPhotoView.selected() || assisted==null && LaserPodClientController.isActive()))
+        if (mode==1 && (FlightPhotoView.selected() || LaserPodClientController.isActive()))
             assisted=camera;
         return BellyTurretAim.input(mode,assisted,camera);
     }
@@ -54,26 +57,49 @@ public final class TurretSight {
     @SubscribeEvent(priority=EventPriority.LOWEST)
     public static void tick(TickEvent.ClientTickEvent event) {
         if (event.phase!=TickEvent.Phase.END) return;
-        var mc=Minecraft.getInstance();
+        syncLens(Minecraft.getInstance());
+    }
+
+    public static void syncLens(Minecraft mc) {
         if (mc.level==null || mc.player==null || !mc.player.isAlive() || mc.player.isSpectator()
                 || !(mc.player.getVehicle() instanceof Seat2Entity seat) || mc.getConnection()==null
                 || mc.isPaused() || mc.screen!=null || mc.getOverlay()!=null || !mc.isWindowActive()
                 || MissileChaseCamController.isActive() || LaserPodClientController.isWsoSession()) {
             lastSeat=-1;
-            lastRay=null;
+            lastRay=lastLens=impact=null;
+            lastVehicle=-1;
+            lastLaunch=null;
             return;
         }
         var ship=VsPhysics.clientCarrier(mc.player);
         if (ship==null || CannonRadarClient.turret(ship.getId())==null) return;
         Vec3 view=input(mc);
         if (!BellyTurretAim.valid(view)) return;
+        Vec3 lens=VsPhysics.pointToLocal(ship,HudWorldProjector.centerRay(mc).origin(),true);
+        if (lens==null || !Double.isFinite(lens.lengthSqr())) return;
         int tick=mc.player.tickCount;
         if (seat.getId()==lastSeat && lastRay!=null && lastRay.distanceToSqr(view)<1.e-8
-                && tick>=lastTick && tick-lastTick<4) return;
+                && lastLens!=null && lastLens.distanceToSqr(lens)<1.e-6 && tick>=lastTick && tick-lastTick<4) return;
         lastSeat=seat.getId();
-        TurretInputPacket.send(lastSeat,view);
+        TurretInputPacket.send(lastSeat,lens,view);
+        lastLens=lens;
         lastRay=view;
         lastTick=tick;
+    }
+
+    public static Vec3 aimPoint(Minecraft mc) {
+        if (mc.player==null || mc.level==null) return null;
+        var ship=VsPhysics.clientCarrier(mc.player);
+        if (ship==null) return null;
+        var ray=HudWorldProjector.centerRay(mc);
+        Vec3 eye=ray.origin();
+        var hit=WorldShipRayClip.clip(mc.level,eye,eye.add(ray.direction().scale(600)),ship.getId());
+        return hit.miss() ? null : hit.location();
+    }
+
+    public static Vec3 predictedImpact(Minecraft mc) {
+        return mc.player!=null && mc.level!=null && mc.player.getVehicle()!=null && lastVehicle==mc.player.getVehicle().getId()
+                && Math.abs(mc.level.getGameTime()-lastImpactTick)<=2 ? impact : null;
     }
 
     @SubscribeEvent(priority=EventPriority.LOWEST)
@@ -92,10 +118,17 @@ public final class TurretSight {
         int ink=gun.canFire() ? WHITE : RED;
         String status=gun.canFire() ? ("MOUSE".equals(mode) ? "" : "  TRK "+mode) : "  GIMBAL LIM";
         HmdSymbology.textCentered(g,mc.font,"30MM TURRET"+status+"  ·  "+gun.rounds(),cx,h-49,ink);
-        Vec3 muzzle=VsPhysics.pointToWorld(ship,gun.localMuzzle(),true);
-        Vec3 axis=VsPhysics.directionToWorld(ship,gun.localBore(mc.getFrameTime()),true);
-        if (muzzle==null || !BellyTurretAim.valid(axis)) return;
-        int[] p=HudWorldProjector.project(mc,muzzle.add(axis.scale(gun.convergenceMeters())),cx,cy,w,h);
+        var launch=gun.launch(ship,mc.getFrameTime());
+        if (lastVehicle!=mc.player.getVehicle().getId() || lastImpactTick!=mc.level.getGameTime()
+                || !java.util.Objects.equals(launch,lastLaunch)) {
+            lastVehicle=mc.player.getVehicle().getId();
+            lastImpactTick=mc.level.getGameTime();
+            lastLaunch=launch;
+            impact=launch==null ? null : launch.impact(mc.level,ship.getId(),mc.player.getUUID());
+        }
+        if (impact==null) return;
+        int[] p=HudWorldProjector.project(mc,impact,cx,cy,w,h);
+        if (gun.canFire()) ink=0xff83ff8e;
         if (p==null || p.length<3) return;
         if (p[2]==0) {
             HmdSymbology.drawCaret(g,p[0],p[1],Integer.compare(p[0],cx),Integer.compare(p[1],cy),ink);

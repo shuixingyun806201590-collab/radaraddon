@@ -22,6 +22,8 @@ public final class BellyTurretCannonBlockEntity extends AircraftCannonBlockEntit
     private long updated=Long.MIN_VALUE;
     private VoxelShape shape;
     private float shapeYaw;
+    private int dispersion;
+    private int sentPose=pose.packed(), sentSpray;
 
     public BellyTurretCannonBlockEntity(BlockPos pos, BlockState state) { super(pos,state); }
 
@@ -41,9 +43,15 @@ public final class BellyTurretCannonBlockEntity extends AircraftCannonBlockEntit
         return BellyTurretAim.direction(rest()+yawDegrees(partial),pitchDegrees(partial));
     }
     public Vec3 localRight(float partial) { return BellyTurretAim.direction(rest()+yawDegrees(partial)+90,0); }
-    @Override public Vec3 localMuzzle() {
+    @Override public Vec3 localMuzzle() { return localMuzzle(1); }
+    private Vec3 localMuzzle(float partial) {
         return Vec3.atCenterOf(worldPosition).add(RackVisualShift.offset(this))
-                .add(BellyTurretAim.pivot(rest()+pose.yaw())).add(localBore(1).scale(BellyTurretAim.MUZZLE));
+                .add(BellyTurretAim.pivot(rest()+yawDegrees(partial))).add(localBore(partial).scale(BellyTurretAim.MUZZLE));
+    }
+    public TurretLaunch launch(Object ship,float partial) {
+        var ammo=nextAmmo();
+        return ammo==null ? null : TurretLaunch.from(ship,localMuzzle(partial),localBore(partial),
+                level.isClientSide,ammo,dispersion);
     }
     VoxelShape collision() {
         float heading=rest()+pose.yaw();
@@ -67,24 +75,40 @@ public final class BellyTurretCannonBlockEntity extends AircraftCannonBlockEntit
         Vec3 inherited=VsPhysics.pointVelocity(ship,muzzle).scale(.05);
         int kind=lock==null ? BellyTurretAim.MOUSE :
                 lock.target().kind()==OpticalTargetKind.WORLD_POINT ? BellyTurretAim.AREA : BellyTurretAim.PT;
-        Vec3 world=BellyTurretAim.sight(input.view(),lock==null ? input.point() : null,
+        Vec3 range=lock==null ? input.point() : null;
+        Vec3 world=BellyTurretAim.sight(input.view(),range,
                 lock==null ? null : lock.position(),lock==null ? Vec3.ZERO : lock.velocity().scale(.05),
                 muzzle,inherited,profile.speed(nextAmmo()==null ? CannonAmmo.HEI : nextAmmo()));
-        return pose.follow(world,new RcwsShipFrame(ship),rest(),kind);
+        var step=pose.follow(world,new RcwsShipFrame(ship),rest(),kind);
+        if (step.ready() && range!=null) {
+            Vec3 bore=VsPhysics.directionToWorld(ship,BellyTurretAim.direction(rest()+step.yaw(),step.pitch()),false);
+            if (bore==null || bore.normalize().dot(world)<Math.cos(Math.toRadians(.05)))
+                return new BellyTurretAim(step.yaw(),step.pitch(),false,kind);
+        }
+        return step;
     }
 
     void updateAim(ServerLevel server, boolean mounted) {
         if (!mounted && pose==BellyTurretAim.PARKED) return;
         var next=mounted ? solve(server) : BellyTurretAim.PARKED;
-        int code=next.packed();
-        if (code!=pose.packed()) {
-            if (pose.yaw()!=next.yaw() || pose.pitch()!=next.pitch()) shape=null;
-            new TurretPosePacket(server.dimension().location(),worldPosition,code).send(server);
-        }
+        if (pose.yaw()!=next.yaw() || pose.pitch()!=next.pitch()) shape=null;
         pose=next;
     }
 
-    public void receivePose(int packed) {
+    // The first settled tap follows the bore. Roll sustained dispersion once, ahead
+    // of the next round, so the sight never invents an independent random offset.
+    void syncShot(ServerLevel server,int burst,boolean fired) {
+        if (burst==0) dispersion=0;
+        else if (fired) dispersion=TurretLaunch.dispersion(server.random,burst);
+        int code=pose.packed();
+        if (code==sentPose && dispersion==sentSpray) return;
+        new TurretPosePacket(server.dimension().location(),worldPosition,code,dispersion).send(server);
+        sentPose=code;
+        sentSpray=dispersion;
+    }
+
+    public void receivePose(int packed,int spray) {
+        dispersion=spray;
         previousYaw=pose.yaw();
         previousPitch=pose.pitch();
         pose=BellyTurretAim.unpack(packed);
@@ -94,12 +118,14 @@ public final class BellyTurretCannonBlockEntity extends AircraftCannonBlockEntit
     @Override public CompoundTag getUpdateTag() {
         var tag=super.getUpdateTag();
         tag.putInt("turretPose",pose.packed());
+        tag.putInt("turretSpray",dispersion);
         return tag;
     }
     @Override public void load(CompoundTag tag) {
         super.load(tag);
         if (tag.contains("turretPose") && !(level instanceof ServerLevel)) {
             pose=BellyTurretAim.unpack(tag.getInt("turretPose"));
+            dispersion=tag.getInt("turretSpray");
             updated=Long.MIN_VALUE;
             shape=null;
         }

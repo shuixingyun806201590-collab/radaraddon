@@ -84,17 +84,10 @@ public final class AutocannonShot {
     }
 
     boolean sweep(ServerLevel server,Vec3 start,Vec3 end) {
-        WorldShipRayHit hit=WorldShipRayClip.clip(server,start,end,sourceShip);
-        Vec3 stop=hit.location();
-        Entity contact=null;
-        for (Entity e:server.getEntities((Entity)null,new AABB(start,stop).inflate(.5),this::target)) {
-            AABB box=e.getBoundingBox().inflate((double).06f);
-            Vec3 entry=box.contains(start) ? start : box.clip(start,stop).orElse(null);
-            if (entry!=null) {
-                stop=entry;
-                contact=e;
-            }
-        }
+        var result=CannonContact.first(server,start,end,sourceShip,this::target);
+        WorldShipRayHit hit=result.block();
+        Vec3 stop=result.point();
+        Entity contact=result.entity();
         Vec3 burst=vt==null ? null : vt.first(server,this,start,stop);
         if (burst!=null) {
             pos=burst;
@@ -112,9 +105,7 @@ public final class AutocannonShot {
     }
 
     private boolean target(Entity e) {
-        if (e.getUUID().equals(owner) || !e.isPickable() || !e.isAlive() || e.isSpectator()) return false;
-        if (vt != null) return !vt.protectedTarget(e);
-        return sourceShip == 0 || !e.isPassenger() || VsPhysics.shipId(VsPhysics.seatedShip(e)) != sourceShip;
+        return CannonContact.target(e,owner,sourceShip,vt);
     }
 
     private void flyBy(ServerLevel level, Vec3 start, Vec3 end) {

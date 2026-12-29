@@ -6,6 +6,7 @@ import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModBlocks;
 import com.yourname.radaraddon.cannon.*;
 import com.yourname.radaraddon.cannon.client.CannonRadarClient;
 import com.yourname.radaraddon.cannon.client.TurretSight;
+import com.yourname.radaraddon.cannon.seat.SeatCannonClient;
 import com.yourname.radaraddon.client.CameraPositions;
 import com.yourname.radaraddon.client.eo.EoClientSession;
 import com.yourname.radaraddon.client.eo.EoKeys;
@@ -20,6 +21,7 @@ import com.yourname.radaraddon.testflight.craft.client.CraftKeys;
 import com.yourname.radaraddon.testflight.craft.client.FlightPhotoView;
 import com.yourname.radaraddon.vs2.VS2ShipOps;
 import com.yourname.radaraddon.vs2.VsPhysics;
+import com.yourname.radaraddon.vs2.WorldShipRayClip;
 
 import net.minecraft.client.CameraType;
 import net.minecraft.client.KeyMapping;
@@ -42,6 +44,7 @@ import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.InputEvent;
 import net.minecraftforge.client.event.ViewportEvent;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.TickEvent;
@@ -67,11 +70,12 @@ import java.util.concurrent.TimeUnit;
 @Mod.EventBusSubscriber(modid="radaraddon",value=Dist.CLIENT)
 public final class CannonTurretProbe {
     private static final boolean POSE_ONLY=Boolean.getBoolean("cannon20.turret.pose");
+    private static final boolean IMPACT=Boolean.getBoolean("cannon20.turret.impact");
     private static final boolean ENABLED = Boolean.getBoolean("cannon20.turret")
             && System.getProperty("tk017.slot")!=null;
     private enum Step { START, MODEL, BELT, EMPTY, HEI, APDS, BUILD, BOARD, WARM, ASSIST, LEFT, RIGHT, LIMIT,
         MANUAL, CAMERA, RETURN, PHOTO, SELECT, LOCK, HIDE, RETAIN, ARC, FIRE, CEASE, UNLOCK, RELEASE,
-        DAY, DUSK, COOL, DONE }
+        DAY, DUSK, COOL, RANGE, ZOOM, SIGHT, SHOT, BURST, DONE }
     private static volatile Step step=Step.START;
     private static volatile Throwable failedCheck;
     private static int ticks, frames, images, calm, shotsBefore, arc, attempts, sampled;
@@ -93,6 +97,14 @@ public final class CannonTurretProbe {
     private static int roundTick;
     private static volatile AutocannonShot testRound;
     private static volatile boolean atPlate;
+    private static final int DECK_DROP=73;
+    private static final double SIDE_SPEED=1.8;
+    private static volatile boolean drift;
+    private static volatile Vec3 hullSpeed, contactPoint;
+    private static Vec3 rigAnchor, measuredCenter, measuredCross, localEye, frameRay, launchCenter;
+    private static long clientClock, exposureClock;
+    private static int shiftTicks, contactAge;
+    private static long idleHeat;
     private static CompletableFuture<Void> pending;
     private static Vec3 eye;
     private static float cameraYaw, cameraPitch;
@@ -138,6 +150,13 @@ public final class CannonTurretProbe {
         GLFW.glfwFocusWindow(mc.getWindow().getWindow());
         UUID idPlayer=mc.player.getUUID();
         first=System.nanoTime();
+        if (IMPACT) {
+            check(!POSE_ONLY,"choose one private probe");
+            if (mc.options.renderDistance().get()<6) {
+                mc.options.renderDistance().set(6);
+                mc.options.broadcastOptions();
+            }
+        }
         // Register the tripod after existing pilot camera listeners. Cockpit and EO shots use no override.
         MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST,CannonTurretProbe::tripod);
         MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST,CannonTurretProbe::field);
@@ -283,10 +302,14 @@ public final class CannonTurretProbe {
         pilot=p;
         world=p.serverLevel();
         check(p.isSpectator() || p.setGameMode(GameType.SPECTATOR),"spectator");
-        stand=p.blockPosition().above(24);
+        stand=p.blockPosition().above(IMPACT?78:24);
         mount=stand.east(8);
         world.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false,world.getServer());
         world.setDayTime(6000);
+        if (IMPACT) {
+            p.teleportTo(world,stand.getX()+.5,stand.getY()+3,stand.getZ()+4,180,0);
+            return;
+        }
         for (int x=-2;x<=2;x++) for (int z=-1;z<=3;z++)
             put(mount.offset(x,1,z),Math.abs(x)==2?Blocks.POLISHED_ANDESITE:Blocks.IRON_BLOCK);
         for (int x=-4;x<=4;x++) for (int y=-4;y<=4;y++) put(mount.offset(x,y,-26),Blocks.NETHERITE_BLOCK);
@@ -327,6 +350,7 @@ public final class CannonTurretProbe {
             } else {
                 check(turret!=null && step!=Step.LIMIT,"unexpected shot "+step);
                 check(!world.hasNeighborSignal(turret),"redstone on rotor rig");
+                if (IMPACT) impactLaunch(shell);
                 if (step==Step.FIRE) {
                     check(mode.equals(body?"PT":"AREA") && point!=null,"fired without lock");
                     double dot=shell.getDeltaMovement().normalize().dot(point.subtract(shell.position()).normalize());
@@ -352,7 +376,15 @@ public final class CannonTurretProbe {
             // Leave the belly camera path empty, including non-rendering colliders.
             if(Math.abs(x)>=2 || z>=2) put(stand.offset(x,-2,z),Blocks.POLISHED_DEEPSLATE);
         }
-        for(int x=-15;x<=24;x++) for(int z=-37;z<=-4;z++) {
+        if (IMPACT) {
+            // A solid level target in a disposable world. Its position is never passed to the weapon.
+            for(int x=-18;x<=30;x++) for(int z=-64;z<=-36;z++) {
+                var tile=stand.offset(x,-DECK_DROP,z);
+                if(!world.hasChunkAt(tile)) continue;
+                put(tile, Math.abs(x)<=17 && z<=-40 && z>=-58 ? Blocks.BEDROCK
+                        : x%5==0 || z%5==0 ? Blocks.POLISHED_ANDESITE : Blocks.SMOOTH_STONE);
+            }
+        } else for(int x=-15;x<=24;x++) for(int z=-37;z<=-4;z++) {
             Block b=x%5==0 || z%5==0 ? Blocks.POLISHED_ANDESITE : Blocks.SMOOTH_STONE;
             put(stand.offset(x,-18,z),Math.abs(x)<=5 && z <= -10 ? Blocks.BEDROCK : b);
             put(stand.offset(x,-19,z),Blocks.BEDROCK);
@@ -394,7 +426,7 @@ public final class CannonTurretProbe {
             if(seat==null) return;
             turret=seat.offset(0,-2,-4);
             station(turret);
-            belt(turret,1200,CannonAmmo.APDS);
+            belt(turret,1200,IMPACT?CannonAmmo.HEI:CannonAmmo.APDS);
             check(VsPhysics.setStatic(hull,false),"dynamic");
             System.out.println("CTURRET_MOUNT ship="+shipId+" seat="+seat+" gun="+turret+" pod=none");
         }
@@ -447,7 +479,8 @@ public final class CannonTurretProbe {
     private static void checkServer(TickEvent.ServerTickEvent e) {
         if(!ENABLED || !isolated || pilot==null || step==Step.DONE || e.phase!=TickEvent.Phase.END) return;
         age++;
-        if(testRound!=null && !atPlate && testRound.isRemoved()) {
+        if(IMPACT) checkContact();
+        else if(testRound!=null && !atPlate && testRound.isRemoved()) {
             Vec3 hit=testRound.position();
             check(Math.abs(hit.z-(mount.getZ()-25))<.01,"missed plate "+hit);
             System.out.println("CTURRET_HIT PASS "+testRound.ammoType()+" at="+hit);
@@ -460,7 +493,8 @@ public final class CannonTurretProbe {
         }
         shipWorld=VsPhysics.worldPos(hull);
         // Restrain the test stand, without sending any angle to the turret or modifying seat controls.
-        if (step==Step.WARM && linked>0 && standPose==null) standPose=homePos=shipWorld;
+        if (IMPACT && step.ordinal()>=Step.PHOTO.ordinal()) driveStand();
+        else if (step==Step.WARM && linked>0 && standPose==null) standPose=homePos=shipWorld;
         if (standPose!=null) {
             Vec3 f=VsPhysics.directionToWorld(hull,new Vec3(0,0,-1),false);
             if (Math.abs(shipWorld.x-standPose.x)>.18 || Math.abs(shipWorld.z-standPose.z)>.20 || Math.abs(shipWorld.y-standPose.y)>.70 || f!=null && f.z>-.9997)
@@ -523,6 +557,189 @@ public final class CannonTurretProbe {
     }
     private static String focus() { return body?"pt":"area"; }
 
+    // The sight test uses two single clicks. Only the aircraft is positioned by the test stand.
+    // Camera input, measurement, trigger, spread, contact and the displayed cross all stay live.
+    private static String pass() { return drift?"drift":"hover"; }
+    private static void driveStand() {
+        if(rigAnchor==null) {
+            rigAnchor=Vec3.atCenterOf(stand).add(0,1,0);
+            standPose=null;
+            // Remove the temporary boarding skids before the moving lens crosses a support.
+            for(int x=-11;x<=11;x++) for(int z=-2;z<=5;z++) {
+                var pad=stand.offset(x,-2,z);
+                if(world.getBlockState(pad).is(Blocks.POLISHED_DEEPSLATE)) world.removeBlock(pad,false);
+            }
+        }
+        hullSpeed=VsPhysics.linearVelocity(hull);
+        if(drift) shiftTicks++;
+        Vec3 velocity=drift?new Vec3(SIDE_SPEED,0,0):Vec3.ZERO;
+        check(VS2ShipOps.teleportKinematic(world,hull,rigAnchor.add(velocity.scale(.05*shiftTicks)),
+                new Quaterniond(),velocity),"range fixture");
+    }
+    private static void impactLaunch(AutocannonShot shot) {
+        check(step==Step.SHOT && testRound==null && shot.ammoType()==CannonAmmo.HEI,"unexpected live shot");
+        Vec3 origin=shot.position(), actualSpeed=VsPhysics.pointVelocity(hull,origin);
+        Vec3 carrier=VsPhysics.linearVelocity(hull);
+        double dx=VsPhysics.worldPos(hull).x-rigAnchor.x;
+        // At low FPS the integrated server may advance while the client draws a single frame.
+        // Preserve that frame's world-space optical axis and move its mount to the launch tick.
+        // The saved HUD values stay in their original world coordinates as an independent check.
+        Vec3 sight=VsPhysics.pointToWorld(hull,localEye,false);
+        check(sight!=null,"launch camera transform");
+        var ray=WorldShipRayClip.clip(world,sight,sight.add(frameRay.scale(180)),shipId);
+        check(!ray.miss() && ray.shipId()==0,"launch sight missed ground");
+        launchCenter=ray.location();
+        System.out.println("CTURRET_IMPACT_LAUNCH "+pass()+" id="+shot.getId()+" age="+age+
+                " muzzle="+origin+" velocity="+shot.getDeltaMovement()+" ship="+carrier+
+                " atMuzzle="+actualSpeed+" displacement="+dx+" ticks="+shiftTicks+
+                " clientFrame="+clientClock+" serverLaunch="+world.getGameTime()+
+                " msSinceHud="+(System.nanoTime()-exposureClock)/1e6+" eye="+sight+" ray="+frameRay+
+                " launchCenter="+launchCenter+" hudShift="+launchCenter.distanceTo(measuredCenter));
+        check(drift ? dx>.4 && carrier.x>1 && actualSpeed.x>1 && carrier.x<6
+                    : Math.abs(carrier.x)<.3 && Math.abs(actualSpeed.x)<.35 && Math.abs(dx)<.2,
+                "wrong measured lateral motion "+carrier+" muzzle "+actualSpeed);
+        testRound=shot;
+    }
+    private static void checkContact() {
+        var shell=testRound;
+        if(shell==null || contactPoint!=null || !shell.isRemoved())return;
+        var hit=shell.position();
+        System.out.println("CTURRET_IMPACT_CONTACT "+pass()+" id="+shell.getId()+" age="+age+
+                " ticks="+shell.tickCount+" previous="+shell.previous()+" hit="+hit+
+                " serverHit="+world.getGameTime()+" frameError="+hit.distanceTo(measuredCenter)+
+                " centerError="+hit.distanceTo(launchCenter)+" predictionError="+hit.distanceTo(measuredCross));
+        check(shell.tickCount>1 && shell.tickCount<shell.maxAge()
+                && Math.abs(hit.y-(stand.getY()-DECK_DROP+1))<.02, "not a contact on the target surface "+hit);
+        contactAge=age;
+        contactPoint=hit;
+    }
+    private static void clickAttack() {
+        var down=new InputEvent.MouseButton.Pre(GLFW.GLFW_MOUSE_BUTTON_LEFT,GLFW.GLFW_PRESS,0);
+        try {
+            SeatCannonClient.mouse(down);
+            check(down.isCanceled(),"pilot did not handle attack");
+        } finally {
+            SeatCannonClient.mouse(new InputEvent.MouseButton.Pre(GLFW.GLFW_MOUSE_BUTTON_LEFT,GLFW.GLFW_RELEASE,0));
+        }
+    }
+    private static long centerHeat(com.mojang.blaze3d.platform.NativeImage image) {
+        int cx=image.getWidth()/2,cy=image.getHeight()/2;
+        long energy=0;
+        for(int x=cx-41;x<=cx+41;x++)for(int y=cy-38;y<=cy+38;y++) {
+            int pixel=image.getPixelRGBA(x,y),r=pixel&255,g=(pixel>>8)&255,b=(pixel>>16)&255;
+            if(r>130 && g>61 && r-b>23) energy+=r+g-b;
+        }
+        return energy;
+    }
+    private static void fireFromHud(Minecraft mc) throws IOException {
+        var camera=mc.gameRenderer.getMainCamera();
+        var vector=camera.getLookVector();
+        Vec3 from=camera.getPosition(),ray=new Vec3(vector.x(),vector.y(),vector.z()).normalize();
+        var hit=WorldShipRayClip.clip(mc.level,from,from.add(ray.scale(180)),shipId);
+        var center=TurretSight.aimPoint(mc);
+        var cross=TurretSight.predictedImpact(mc);
+        if(frames%6==0) System.out.println("CTURRET_IMPACT_VIEW "+pass()+" from="+from+" ray="+ray+
+                " surface="+hit+" center="+center+" predicted="+cross+" speed="+hullSpeed);
+        if(hit.miss() || hit.shipId()!=0 || center==null || cross==null) return;
+        double distance=from.distanceTo(hit.location()), mismatch=center.distanceTo(hit.location());
+        double zoom=FlightPhotoView.zoom();
+        System.out.println("CTURRET_IMPACT_HUD "+pass()+" age="+age+" zoom="+zoom+" R="+distance+
+                " eye="+from+" ray="+ray+" rayHit="+hit.location()+" center="+center+
+                " cross="+cross+" rayError="+mismatch+" separation="+cross.distanceTo(center)+
+                " yaw="+yaw+" pitch="+pitch+" state="+mode);
+        check(distance>=80 && distance<=150 && Math.abs(zoom-2)<.01,"zoom or distance");
+        check(mismatch<.4,"center ray does not match HUD "+mismatch);
+        check(!FlightPhotoOptics.turretLocked() && "MOUSE".equals(mode),"unexpected lock");
+        measuredCenter=hit.location();
+        measuredCross=cross;
+        var carrier=VsPhysics.clientCarrier(mc.player);
+        check(carrier!=null && carrier.getId()==shipId,"missing render transform");
+        localEye=VsPhysics.pointToLocal(carrier,from,true);
+        check(localEye!=null,"camera unprojection");
+        frameRay=ray;
+        clientClock=mc.level.getGameTime();
+        exposureClock=System.nanoTime();
+        shotsBefore=fired;
+        try(var image=Screenshot.takeScreenshot(mc.getMainRenderTarget())) {
+            idleHeat=centerHeat(image);
+            go(Step.SHOT);
+            clickAttack();
+            write(image,"impact-"+pass()+"-hud");
+        }
+    }
+    private static void exposure(Minecraft mc) {
+        renderNow(mc);
+        var image=Screenshot.takeScreenshot(mc.getMainRenderTarget());
+        long energy=centerHeat(image);
+        if(best==null || energy>strongest) {
+            if(best!=null)best.close();
+            best=image;
+            strongest=energy;
+        } else image.close();
+        System.out.println("CTURRET_IMPACT_SAMPLE "+pass()+" after="+(age-contactAge)+" heat="+energy+" idle="+idleHeat);
+    }
+    private static void verifyImpact(Minecraft mc) throws Exception {
+        check(ready(mc) && FlightPhotoView.selected() && FlightPhotoView.blend()>.98,"pilot optics lost");
+        switch(step) {
+            case RANGE -> {
+                if(ticks<18 || frames<5)return;
+                double amount=54-CraftClient.photoPitch();
+                if(Math.abs(amount)>.25) {
+                    check(++attempts<=8,"camera pitch failed to settle at "+CraftClient.photoPitch());
+                    check(CraftClient.mouse(0,amount/.15),"EO input rejected");
+                    ticks=frames=0;
+                    return;
+                }
+                input("click","4");
+                go(Step.ZOOM);
+            }
+            case ZOOM -> {
+                if(frames<5 || Math.abs(FlightPhotoView.zoom()-2)>.005)return;
+                go(Step.SIGHT);
+            }
+            case SIGHT -> {
+                waitFor(clear && synced(mc) && hullSpeed!=null &&
+                        (drift?hullSpeed.x>1:Math.abs(hullSpeed.x)<.3),6);
+            }
+            case SHOT -> {
+                if(contactPoint==null) {
+                    check(ticks<90,"no live hit, rounds="+(fired-shotsBefore));
+                    return;
+                }
+                go(Step.BURST);
+                exposure(mc);
+            }
+            case BURST -> {
+                if(ticks<=4)exposure(mc);
+                if(ticks<10)return;
+                check(fired-shotsBefore==1,"not a single tap");
+                var actual=contactPoint;
+                double centerError=actual.distanceTo(launchCenter), crossError=actual.distanceTo(measuredCross);
+                double frameError=actual.distanceTo(measuredCenter);
+                check(best!=null,"no frame");
+                write(best,"impact-"+pass()+"-burst");
+                best.close();
+                best=null;
+                long delta=strongest-idleHeat;
+                strongest=0;
+                check(centerError<=1.5 && crossError<=1.5 && frameError<=1.5 && measuredCenter.distanceTo(measuredCross)<=1.5,
+                        "impact deviation launch="+centerError+" frame="+frameError+" predicted="+crossError);
+                check(delta>0,"no flash near reticle");
+                System.out.println("CTURRET_IMPACT_PASS "+pass()+" center="+launchCenter+" cross="+measuredCross+
+                        " hit="+actual+" centerError="+centerError+" frameError="+frameError+
+                        " predictionError="+crossError+" heatDelta="+delta);
+                if(drift) {
+                    check(fired==2 && images==4,"missing shots or frames");
+                    finish("PASS");
+                } else {
+                    task(()->{ testRound=null; contactPoint=null; drift=true; });
+                    go(Step.SIGHT);
+                }
+            }
+            default -> throw new IllegalStateException("unexpected test phase");
+        }
+    }
+
     private static void finish(String status) throws IOException {
         go(Step.DONE);
         try { button(false); } catch(Exception e) { status="FAIL release "+e; }
@@ -539,6 +756,11 @@ public final class CannonTurretProbe {
         if (step==Step.WARM && (!ready(mc) || now-lastFrame>650_000_000L)) frames=0;
         else frames++;
         lastFrame=now;
+        if (IMPACT && step==Step.SIGHT && failedCheck==null && frames>=4 && calm>=6
+                && ready(mc) && clear && synced(mc) && FlightPhotoView.selected()) {
+            try { fireFromHud(mc); }
+            catch (IOException | RuntimeException | AssertionError error) { failedCheck=error; }
+        }
     }
 
     @SubscribeEvent(priority=EventPriority.LOWEST)
@@ -580,7 +802,7 @@ public final class CannonTurretProbe {
         switch(step) {
             case START -> { if (ticks>=70) begin(mc); }
             case MODEL -> {
-                if(POSE_ONLY) { jump(mc); return; }
+                if(POSE_ONLY || IMPACT) { jump(mc); return; }
                 if(ticks==1) view(Vec3.atCenterOf(mount).add(0,-.01,-.70),3.4,-1.43,-2.1,32);
                 if(ticks<75 || frames<5 || !(mc.level.getBlockEntity(mount) instanceof BellyTurretCannonBlockEntity b)
                         || b.rounds()!=1200) return;
@@ -652,7 +874,10 @@ public final class CannonTurretProbe {
                 }
                 check(ready(mc),"camera");
                 System.out.println("CTURRET_SEAT PASS mode=ASSIST id="+shipId+" station="+turret);
-                go(Step.ASSIST);
+                if(IMPACT) {
+                    aim(0,6);
+                    go(Step.PHOTO);
+                } else go(Step.ASSIST);
             }
             case ASSIST -> {
                 if(ticks%24==1) aim(-31,12);
@@ -728,7 +953,7 @@ public final class CannonTurretProbe {
                 if(!FlightPhotoView.selected() || FlightPhotoView.blend()<.99 || !EoClientSession.ready())return;
                 check(turret.equals(EoClientSession.position()),"not using integrated sight");
                 System.out.println("CTURRET_EO PASS source="+turret+" external=no projection="+FlightPhotoView.mountLabel());
-                go(Step.SELECT);
+                go(IMPACT?Step.RANGE:Step.SELECT);
             }
             case SELECT -> {
                 if (ticks%32==0) {
@@ -866,6 +1091,7 @@ public final class CannonTurretProbe {
                 check(images==25,"missing captures "+images);
                 finish("PASS");
             }
+            case RANGE, ZOOM, SIGHT, SHOT, BURST -> verifyImpact(mc);
             case DONE -> {}
         }
     }

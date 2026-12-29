@@ -6,9 +6,14 @@ import net.minecraft.world.phys.Vec3;
 public final class CannonFlight {
     private CannonFlight() {}
 
+    static final double GRAVITY = .003;
+
+    static double drag(AircraftCannonProfile gun) {
+        return gun.sliding() ? .9992 : gun == AircraftCannonProfile.SINGLE_30 ? .9988 : .998;
+    }
+
     public static Vec3 velocity(AircraftCannonProfile gun, Vec3 velocity) {
-        return velocity.scale(gun.sliding() ? .9992 : gun == AircraftCannonProfile.SINGLE_30 ? .9988 : .998)
-                .add(0, -.003, 0);
+        return velocity.scale(drag(gun)).add(0, -GRAVITY, 0);
     }
 
     interface Space {

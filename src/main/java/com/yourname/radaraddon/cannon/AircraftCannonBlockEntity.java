@@ -265,6 +265,8 @@ public class AircraftCannonBlockEntity extends BlockEntity {
             server.blockEvent(pos, state.getBlock(), 2, 0);
             if (gun.cycle.spin() == 1) gun.action(server, CannonAudioPacket.SPIN);
         } else gun.quiet(server);
+        if (gun instanceof BellyTurretCannonBlockEntity turret)
+            turret.syncShot(server,gun.cycle.burst(),planned>0 && gun.queuedVolley>0);
         // One checkpoint after release, empty or thermal stop. No inventory packet per shot.
         if (gun.beltDirty && gun.queuedVolley == 0 && (!powered || gun.rounds() == 0 || gun.cooling() > 0))
             gun.syncBelt(server);
@@ -311,16 +313,24 @@ public class AircraftCannonBlockEntity extends BlockEntity {
         for (int i = 0; i < planned; i++) {
             Vec3 muzzle = bore(local, right, up);
             if (point == null) source = muzzle;
-            Vec3 aim = moving ? axis : CannonConvergence.direction(origin, muzzle, forward, lateral, convergence);
-            if (ship != null) {
-                muzzle = VsPhysics.pointToWorld(ship, muzzle, false);
-                aim = VsPhysics.directionToWorld(ship, aim, false);
-                if (!finite(muzzle) || !finite(aim) || aim.lengthSqr() < 1e-10) break;
-                aim = aim.normalize();
-            }
             CannonAmmo type = nextAmmo();
-            Vec3 velocity = spread(aim, server, profile.spread(cycle.burst()+i)).scale(profile.speed(type))
-                    .add(VsPhysics.pointVelocity(ship, muzzle).scale(.05));
+            Vec3 velocity;
+            if (this instanceof BellyTurretCannonBlockEntity turret) {
+                var launch=turret.launch(ship,1);
+                if (launch==null) break;
+                muzzle=launch.muzzle();
+                velocity=launch.velocity();
+            } else {
+                Vec3 aim = CannonConvergence.direction(origin, muzzle, forward, lateral, convergence);
+                if (ship != null) {
+                    muzzle = VsPhysics.pointToWorld(ship, muzzle, false);
+                    aim = VsPhysics.directionToWorld(ship, aim, false);
+                    if (!finite(muzzle) || !finite(aim) || aim.lengthSqr() < 1e-10) break;
+                    aim = aim.normalize();
+                }
+                velocity = spread(aim, server, profile.spread(cycle.burst()+i)).scale(profile.speed(type))
+                        .add(VsPhysics.pointVelocity(ship, muzzle).scale(.05));
+            }
             if (!finite(velocity)) break;
             boolean trace = CannonVisuals.of(profile).tracer(sequence);
             var shot = manager.launch(muzzle, velocity, shipId, pilot, profile, type, trace);

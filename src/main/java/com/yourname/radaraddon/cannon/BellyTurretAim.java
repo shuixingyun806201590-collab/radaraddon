@@ -36,20 +36,35 @@ public record BellyTurretAim(float yaw, float pitch, boolean ready, int mode) {
         Vec3 target = lock != null ? lock : ranged;
         if (target == null) return mouse;
         Vec3 r = target.subtract(muzzle);
-        Vec3 v = (lock == null ? Vec3.ZERO : velocity).subtract(inherited);
         if (!valid(r) || r.lengthSqr()>REACH*REACH || !(speed>0)) return null;
-        double t = r.length()/speed;
-        // Two corrections for relative movement and drop. Flight integrates at 20 Hz.
-        for (int i=0;i<2;i++) {
-            Vec3 lead = r.add(v.scale(t)).add(0,.0015*t*t,0);
-            double len = lead.length();
-            if (!(len>1e-8)) return null;
-            double derivative = lead.dot(v.add(0,.003*t,0))/len - speed;
-            if (Math.abs(derivative)<1e-6) return null;
-            t -= (len-speed*t)/derivative;
-            if (!(t>0 && t<=AircraftCannonProfile.BELLY_30.lifetime())) return null;
+        Vec3 v = lock == null ? Vec3.ZERO : velocity;
+        // Per step the projectile moves first, then loses speed and drops. Inherited
+        // velocity decays with it. Target motion instead follows elapsed time.
+        var gun = AircraftCannonProfile.BELLY_30;
+        double drag=CannonFlight.drag(gun), scale=1, sum=0, drop=0;
+        for (int tick=0; tick<gun.lifetime(); tick++) {
+            double s=sum+scale, h=drop+CannonFlight.GRAVITY*sum;
+            double x=r.x+v.x*(tick+1)-inherited.x*s;
+            double y=r.y+v.y*(tick+1)-inherited.y*s+h;
+            double z=r.z+v.z*(tick+1)-inherited.z*s;
+            if (x*x+y*y+z*z<=speed*speed*s*s) {
+                // Intersect inside this tick, exactly like the swept segment.
+                double lo=0, hi=1;
+                for (int i=0;i<20;i++) {
+                    double f=(lo+hi)*.5, t=tick+f, d=sum+scale*f;
+                    x=r.x+v.x*t-inherited.x*d;
+                    y=r.y+v.y*t-inherited.y*d+drop+(h-drop)*f;
+                    z=r.z+v.z*t-inherited.z*d;
+                    if (x*x+y*y+z*z>speed*speed*d*d) lo=f;
+                    else hi=f;
+                }
+                return new Vec3(x,y,z).normalize();
+            }
+            sum=s;
+            scale*=drag;
+            drop=h;
         }
-        return r.add(v.scale(t)).add(0,.0015*t*t,0).normalize();
+        return null;
     }
 
     public BellyTurretAim follow(Vec3 world, RcwsAimFrame frame, float restYaw, int kind) {
