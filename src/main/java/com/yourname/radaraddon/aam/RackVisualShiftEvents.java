@@ -35,9 +35,15 @@ public final class RackVisualShiftEvents {
 
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void onLeftClick(PlayerInteractEvent.LeftClickBlock event) {
-        if (SensorDisplayWrench.held(event.getEntity()) && VsPhysics.isLiveLevel(event.getLevel())
-                && event.getLevel().hasChunkAt(event.getPos())
-                && RackVisualShift.isTunable(event.getLevel().getBlockState(event.getPos()))) event.setCanceled(true);
+        var level = event.getLevel();
+        var pos = event.getPos();
+        if (!SensorDisplayWrench.held(event.getEntity()) || !VsPhysics.isLiveLevel(level) || !level.hasChunkAt(pos)) return;
+        var state = level.getBlockState(pos);
+        if (!RackVisualShift.isTunable(state)) return;
+        event.setCanceled(true);
+        if (event.getAction() == PlayerInteractEvent.LeftClickBlock.Action.START
+                && RackVisualShift.mount(state) == null && event.getEntity() instanceof ServerPlayer sp && allowed(sp, pos))
+            RackVisualShift.applyNudge(level, pos, event.getFace() == null ? Direction.UP : event.getFace(), sp);
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
@@ -54,6 +60,10 @@ public final class RackVisualShiftEvents {
         event.setCanceled(true);
         event.setCancellationResult(InteractionResult.SUCCESS);
         if (!(player instanceof ServerPlayer sp) || !allowed(sp, pos)) return;
+        if (RackVisualShift.mount(state) == null) {
+            RackVisualShift.applyNudge(level, pos, event.getFace() == null ? Direction.UP : event.getFace(), sp);
+            return;
+        }
         EDITORS.put(sp, new MountEditSession(level.dimension(), pos.immutable(), state.getBlock(),
                 IWrenchTunableMount.facing(state), sp.tickCount, -1));
         MountShiftNetwork.send(sp, new MountShiftOpen(pos, RackVisualShift.packed(level, pos)));
@@ -91,23 +101,30 @@ public final class RackVisualShiftEvents {
             return;
         }
         int next = edit.packed();
-        RackVisualShiftSyncPacket sync = new RackVisualShiftSyncPacket(pos, next);
-        if (next != current) {
+        if (next == current) MountShiftNetwork.send(player, new RackVisualShiftSyncPacket(pos, current));
+        else if (!update(level, pos, state, next, player, true)) return;
+        if (edit.done()) player.displayClientMessage(RackVisualShift.shiftMessage(state, next), true);
+    }
+
+    static boolean update(ServerLevel level, BlockPos pos, BlockState state, int next, ServerPlayer player,
+                          boolean storeOnEntity) {
+        if (storeOnEntity) {
             var be = ExistingBlockEntities.get(level, pos);
-            if (state.hasBlockEntity() && be == null) return;
+            if (state.hasBlockEntity() && be == null) return false;
             if (be != null) {
                 RackVisualShift.writeForge(be, next);
                 be.setChanged();
             }
-            RackVisualShiftStorage.get(level).put(pos, next);
-            level.sendBlockUpdated(pos, state, state, Block.UPDATE_CLIENTS);
-            var chunk = level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
-            if (chunk != null) for (var other : level.getChunkSource().chunkMap.getPlayers(chunk.getPos(), false)) {
-                if (other != player) MountShiftNetwork.send(other, sync);
-            }
         }
-        MountShiftNetwork.send(player, sync);
-        if (edit.done()) player.displayClientMessage(RackVisualShift.shiftHud(state, next), true);
+        RackVisualShiftStorage.get(level).put(pos, next);
+        level.sendBlockUpdated(pos, state, state, Block.UPDATE_CLIENTS);
+        var sync = new RackVisualShiftSyncPacket(pos, next);
+        var chunk = level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
+        if (chunk != null) for (var other : level.getChunkSource().chunkMap.getPlayers(chunk.getPos(), false)) {
+            if (other != player) MountShiftNetwork.send(other, sync);
+        }
+        if (player != null) MountShiftNetwork.send(player, sync);
+        return true;
     }
 
     @SubscribeEvent public static void onWatch(ChunkWatchEvent.Watch event) {

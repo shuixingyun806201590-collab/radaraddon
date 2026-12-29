@@ -44,7 +44,7 @@ public class FleetLauncherRenderer implements BlockEntityRenderer<FleetLauncherB
  private static void shift(FleetLauncherBlockEntity be,PoseStack p){
   if(!RackVisualShift.isTunable(be.getBlockState()))return;
   int packed=RackVisualShift.readForge(be);if(packed==0)packed=RackVisualShift.cachedPacked(be.getBlockPos());if(packed==0)return;
-  p.translate(RackVisualShift.unpackX(packed)/16.0,RackVisualShift.unpackY(packed)/16.0,RackVisualShift.unpackZ(packed)/16.0);
+  p.translate(RackVisualShift.pixelX(packed)/16.0,RackVisualShift.pixelY(packed)/16.0,RackVisualShift.pixelZ(packed)/16.0);
  }
  @Override public int getViewDistance(){return 512;}
 }

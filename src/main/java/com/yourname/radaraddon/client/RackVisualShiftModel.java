@@ -30,7 +30,10 @@ public final class RackVisualShiftModel implements BakedModel {
 
 	private static final ThreadLocal<ArrayDeque<BlockPos>> MESHING = ThreadLocal.withInitial(ArrayDeque::new);
 
+	// Decoration rotation mixins read the upper byte of PACKED. Keep fractional mount data private.
+	private static final ModelProperty<Integer> PRECISE = new ModelProperty<>();
 	private final BakedModel inner;
+	private final boolean precise;
 
 	public static void pushPos(@Nullable BlockPos pos) {
 		if (pos != null) {
@@ -46,7 +49,12 @@ public final class RackVisualShiftModel implements BakedModel {
 	}
 
 	public RackVisualShiftModel(BakedModel inner) {
+		this(inner, false);
+	}
+
+	public RackVisualShiftModel(BakedModel inner, boolean precise) {
 		this.inner = inner;
+		this.precise = precise;
 	}
 
 	@Override
@@ -57,9 +65,9 @@ public final class RackVisualShiftModel implements BakedModel {
 			return innerData;
 		}
 		if (innerData == null || innerData == ModelData.EMPTY) {
-			return ModelData.builder().with(PACKED, packed).build();
+			return ModelData.builder().with(precise ? PRECISE : PACKED, packed).build();
 		}
-		return innerData.derive().with(PACKED, packed).build();
+		return innerData.derive().with(precise ? PRECISE : PACKED, packed).build();
 	}
 
 	@Override
@@ -81,9 +89,10 @@ public final class RackVisualShiftModel implements BakedModel {
 		if (packed == 0 || src == null || src.isEmpty()) {
 			return src;
 		}
-		float dx = RackVisualShift.unpackX(packed) / 16.0f;
-		float dy = RackVisualShift.unpackY(packed) / 16.0f;
-		float dz = RackVisualShift.unpackZ(packed) / 16.0f;
+		if (!precise) packed &= 0x00ffffff;
+		float dx = RackVisualShift.pixelX(packed) / 16.0f;
+		float dy = RackVisualShift.pixelY(packed) / 16.0f;
+		float dz = RackVisualShift.pixelZ(packed) / 16.0f;
 		List<BakedQuad> out = new ArrayList<>(src.size());
 		for (BakedQuad q : src) {
 			out.add(shift(q, dx, dy, dz));
@@ -107,11 +116,11 @@ public final class RackVisualShiftModel implements BakedModel {
 		return all;
 	}
 
-	private static int packedOf(@Nullable ModelData data) {
+	private int packedOf(@Nullable ModelData data) {
 		if (data == null) {
 			return 0;
 		}
-		Integer v = data.get(PACKED);
+		Integer v = data.get(precise ? PRECISE : PACKED);
 		return v == null ? 0 : v;
 	}
 
