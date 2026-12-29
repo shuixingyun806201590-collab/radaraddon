@@ -4,7 +4,7 @@
 
 ## 活跃任务
 
-- **vslod1229 · [VS 远景](docs/ai/tasks/2026-12-29-vslod.md)**　Codex，D:/CodexBuilds/vslod1229，integrate-vslod-1229 接 fb55a6241。仅船快照、独立通道、显示设置、代理绘制与近景交接。开发中。
+- **vslod1229 · [VS 远景](docs/ai/tasks/2026-12-29-vslod.md)**　Codex，integrate-vslod-1229@12eb32d03ae6 已推登记通知，含 705e5f84d。海猴主 388，vessel_lod 1 可选。已入 guard-50 统包 818a12322 含船雨。专项 205 项、取色和缓冲回收通过。玩家在线未验图、未覆盖，候选 936F8A46 缺船雨，勿单独安装。
 
 - 12-29 [电台航空支援与兵牌](docs/ai/tasks/2026-12-29-radio-ui.md) · integrate-radio-ui-1229，菜单、兵牌和航向盘交互。
 

@@ -4,6 +4,8 @@
 
 ## 区块、远景与城市生成
 
+- [远处 VS 飞机灰蓝绿橙方块虚影](lessons/vs-vessel-shell.md)　far_shell 来源、颜色指纹、近远交接及销毁回收。
+
 - [湿地共享纹理、落点和进云权重](lessons/2026-12-29-camera-weather.md)
 
 - [专服方格灰水、深色水柱与退出空拆箱](lessons/2026-12-28-water-colour.md)
