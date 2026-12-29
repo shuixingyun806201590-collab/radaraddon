@@ -91,7 +91,12 @@ public final class AircraftCannonBlock extends BaseEntityBlock implements IWrenc
         return switch (profile) {
             case SINGLE_30 -> IWrenchTunableMount.axial(state, -42, -20, 6.375, 4.25).move(right.scale(2.625/16));
             case HEAVY -> IWrenchTunableMount.axial(state, -74, -22, 8.75, 8).move(right.scale(.75/16));
-            case TWIN -> IWrenchTunableMount.axial(state, -54, -20, 6, 4).move(right.scale(1.0/16));
+            case TWIN -> IWrenchTunableMount.axial(state, -54, -20, 5.25, 2.57).move(right.scale(1.75/16));
+            case ROTARY_20 -> {
+                Vec3 up = right.cross(Vec3.atLowerCornerOf(state.getValue(FACING).getNormal()));
+                yield IWrenchTunableMount.axial(state, -36, -18, 4.125, 3.625)
+                        .move(right.scale(1.375/16)).move(up.scale(-.375/16));
+            }
             default -> IWrenchTunableMount.axial(state, -36, -18, 4.125, 3.25).move(right.scale(1.375/16));
         };
     }

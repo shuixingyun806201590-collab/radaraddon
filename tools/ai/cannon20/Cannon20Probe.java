@@ -67,6 +67,12 @@ public final class Cannon20Probe {
     private static AircraftCannonShell fuseRound;
     private static long armedAt = -1;
     private static Vec3 fuseContact;
+    private static net.minecraft.world.entity.animal.IronGolem entityPlate;
+
+    private static boolean contactAtTarget(Vec3 point) {
+        return entityPlate != null ? entityPlate.getBoundingBox().inflate(.12).contains(point)
+                : Math.abs(point.z - (gun.getZ() - 5)) < .005;
+    }
     private static volatile boolean staged, readyToShoot, completed;
 
     private static void check(boolean ok, String message) {
@@ -197,16 +203,19 @@ public final class Cannon20Probe {
         System.out.println("C20_GEOMETRY PASS " + weapon(model()) + " faces=6 feed=" + capacity(model()) + " shift=+/-" + limit + "px");
     }
 
+    // Use the vanilla declaring types so the stand-alone fixture remapper sees inherited members.
+    private static net.minecraft.world.level.block.entity.BlockEntity vanillaGun() { return feed(); }
+
     private static void setAmmo(int count) {
-        var tag = feed().saveWithoutMetadata();
+        var tag = vanillaGun().saveWithoutMetadata();
         tag.remove("belt");
         tag.putInt("ammo", count);
-        feed().load(tag);
+        vanillaGun().load(tag);
         check(feed().rounds() == count, "load belt length " + count);
     }
 
     private static void verifyBelt(int code) {
-        var sequence = feed().saveWithoutMetadata().getByteArray("belt");
+        var sequence = vanillaGun().saveWithoutMetadata().getByteArray("belt");
         check(sequence.length == feed().rounds(), "saved belt length");
         for (int i = 0; i < sequence.length; i++)
             check(sequence[i] == (code == 0 ? 1 + (i & 1) : code), "saved round #" + i);
@@ -255,16 +264,16 @@ public final class Cannon20Probe {
         if (!readyToShoot || e.getLevel() != tester.serverLevel() || !(e.getEntity() instanceof AircraftCannonShell shell)) return;
         long now = tester.serverLevel().getGameTime();
         Vec3 expectedMuzzle = muzzle(fired);
-        check(shell.position().distanceTo(expectedMuzzle) < .001, "spawn " + shell.position() + " vs " + expectedMuzzle);
+        check(((net.minecraft.world.entity.Entity)shell).position().distanceTo(expectedMuzzle) < .001, "spawn " + ((net.minecraft.world.entity.Entity)shell).position() + " vs " + expectedMuzzle);
         double velocity = speed() * (loadout() == 3 ? 1.25 : 1);
-        check(Math.abs(shell.getDeltaMovement().length() - velocity) < .001, "speed " + shell.getDeltaMovement());
+        check(Math.abs(((net.minecraft.world.entity.Entity)shell).getDeltaMovement().length() - velocity) < .001, "speed " + ((net.minecraft.world.entity.Entity)shell).getDeltaMovement());
         check(fired < target() && now - startTick == 1 + spin() + interval() * (fired / group()),
                 "cadence/spin/dry test=" + test + " shot=" + fired + " elapsed=" + (now - startTick));
         String expected = AMMO[loadout() == 0 ? 1 + (fired & 1) : loadout()];
-        check(shell.getType() == (thirty() ? SHELL30.get() : SHELL.get()) && expected.equals(shell.ammoType().name()),
+        check(((net.minecraft.world.entity.Entity)shell).getType() == (thirty() ? SHELL30.get() : SHELL.get()) && expected.equals(shell.ammoType().name()),
                 "expected " + expected + ", got " + shell.ammoType());
-        check(new Vec3(shell.xo, shell.yo, shell.zo).distanceTo(expectedMuzzle) < .001, "tracer origin");
-        check(launches.put(shell.getUUID(), shell.position()) == null, "duplicate projectile");
+        check(new Vec3(((net.minecraft.world.entity.Entity)shell).xo, ((net.minecraft.world.entity.Entity)shell).yo, ((net.minecraft.world.entity.Entity)shell).zo).distanceTo(expectedMuzzle) < .001, "tracer origin");
+        check(launches.put(((net.minecraft.world.entity.Entity)shell).getUUID(), ((net.minecraft.world.entity.Entity)shell).position()) == null, "duplicate projectile");
         if (fuseTrial) {
             check(!shell.fuseArmed(), "APHE armed before contact");
             fuseRound = shell;
@@ -272,23 +281,23 @@ public final class Cannon20Probe {
         lastShot = now;
         fired++;
         System.out.println("C20_SHOT test=" + test + " #" + fired + " t=" + now + " elapsed=" + (now-startTick)
-                + " " + expected + " speed=" + velocity + " muzzle=" + shell.position());
+                + " " + expected + " speed=" + velocity + " muzzle=" + ((net.minecraft.world.entity.Entity)shell).position());
     }
 
     @SubscribeEvent
     public static void impact(EntityLeaveLevelEvent e) {
         if (!readyToShoot || e.getLevel() != tester.serverLevel() || !(e.getEntity() instanceof AircraftCannonShell shell)) return;
         // Detonation may move the APHE entity inside the plate. The preceding armed tick records contact.
-        Vec3 at = fuseTrial ? fuseContact : shell.position();
+        Vec3 at = fuseTrial ? fuseContact : ((net.minecraft.world.entity.Entity)shell).position();
         check(at != null, "APHE left before contact");
-        var origin = launches.remove(shell.getUUID());
+        var origin = launches.remove(((net.minecraft.world.entity.Entity)shell).getUUID());
         check(origin != null, "unmatched impact");
         double distance = at.distanceTo(origin);
-        check(Math.abs(at.z - (gun.getZ() - 5)) < .005 && distance <= 5, "wall " + at);
+        check(contactAtTarget(at) && distance <= 5, "wall " + at);
         if (fuseTrial) {
             long now = tester.serverLevel().getGameTime();
             check(shell == fuseRound && armedAt >= 0 && now == armedAt + 1, "APHE removal " + now + " armed " + armedAt);
-            System.out.println("C20_DETONATED t=" + now + " position=" + shell.position());
+            System.out.println("C20_DETONATED t=" + now + " position=" + ((net.minecraft.world.entity.Entity)shell).position());
         }
         impacts++;
         System.out.println("C20_STOP test=" + test + " #" + impacts + " hit=" + at + " travel=" + distance);
@@ -309,10 +318,10 @@ public final class Cannon20Probe {
         if (fired != target()) return;
         if (!mixed && level.hasNeighborSignal(gun)) level.removeBlock(gun.below(), false);
         if (fuseTrial && impacts == 0) {
-            check(fuseRound != null && fuseRound.isAlive() && armedAt < 0, "APHE must leave one tick after arming");
+            check(fuseRound != null && ((net.minecraft.world.entity.Entity)fuseRound).isAlive() && armedAt < 0, "APHE must leave one tick after arming");
             if (fuseRound.fuseArmed()) {
-                Vec3 at = fuseRound.position();
-                check(Math.abs(at.z - (gun.getZ() - 5)) < .005 && at.distanceTo(center()) <= 5, "APHE wall " + at);
+                Vec3 at = ((net.minecraft.world.entity.Entity)fuseRound).position();
+                check(contactAtTarget(at) && at.distanceTo(center()) <= 5, "APHE wall " + at);
                 fuseContact = at;
                 armedAt = level.getGameTime();
                 System.out.println("C20_ARMED t=" + armedAt + " hit=" + at);
@@ -340,7 +349,25 @@ public final class Cannon20Probe {
             return;
         }
         System.out.println("C20_FUSE PASS " + weapon(model()) + " APHE armedAt=" + armedAt + " delay=1");
-        for (int z = 6; z <= 8; z++) level.removeBlock(gun.north(z), false);
+        if (entityPlate == null) {
+            for (int z = 6; z <= 8; z++) level.removeBlock(gun.north(z), false);
+            entityPlate = net.minecraft.world.entity.EntityType.IRON_GOLEM.create(level);
+            check(entityPlate != null, "entity plate");
+            entityPlate.setNoAi(true);
+            entityPlate.setNoGravity(true);
+            entityPlate.setPos(Vec3.atCenterOf(gun).add(0,-1,-4));
+            check(level.addFreshEntity(entityPlate), "spawn entity plate");
+            test++;
+            fuseRound = null;
+            fuseContact = null;
+            armedAt = -1;
+            begin();
+            return;
+        }
+        check(entityPlate.getHealth() < entityPlate.getMaxHealth(), "APHE direct damage");
+        System.out.println("C20_ENTITY PASS hurt=true delay=1");
+        entityPlate.discard();
+        entityPlate = null;
         fuseRound = null;
         install(0);
         completed = true;
