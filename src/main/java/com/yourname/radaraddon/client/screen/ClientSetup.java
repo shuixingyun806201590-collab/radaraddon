@@ -150,7 +150,8 @@ public class ClientSetup {
         if (block == null || block.defaultBlockState().isAir()) {
             return;
         }
-        if (!com.yourname.radaraddon.aam.RackVisualShift.isTunable(block.defaultBlockState())) {
+        var mount = com.yourname.radaraddon.aam.RackVisualShift.mount(block.defaultBlockState());
+        if (mount == null || mount.syncMuzzle()) {
             return;
         }
         map.put(loc, new com.yourname.radaraddon.client.RackVisualShiftModel(inner));

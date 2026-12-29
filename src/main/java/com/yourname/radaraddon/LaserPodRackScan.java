@@ -1304,7 +1304,7 @@ public final class LaserPodRackScan {
         return new Slot(p, stacked, stacked ? 1 : 0, KIND_ORDINANCE);
     }
 
-    private static boolean isAaLauncher(Block b) {
+    public static boolean isAaLauncher(Block b) {
         return b instanceof MountableAaLauncher
                 || b instanceof AntiairmissilelauncherblockBlock
                 || b instanceof AntiairmissilelauncherleftBlock

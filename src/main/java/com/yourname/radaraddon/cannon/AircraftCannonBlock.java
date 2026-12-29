@@ -1,0 +1,130 @@
+package com.yourname.radaraddon.cannon;
+
+import com.yourname.radaraddon.aam.IWrenchTunableMount;
+import com.yourname.radaraddon.aam.RackVisualShift;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import com.yourname.radaraddon.world.ExistingBlockEntities;
+import java.util.List;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.*;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.DirectionProperty;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.*;
+
+public final class AircraftCannonBlock extends BaseEntityBlock implements IWrenchTunableMount {
+    public static final DirectionProperty FACING = BlockStateProperties.FACING;
+    private final VoxelShape[] barrels = new VoxelShape[6];
+
+    public final AircraftCannonProfile profile;
+
+    public AircraftCannonBlock(Properties properties, AircraftCannonProfile profile) {
+        super(properties);
+        this.profile = profile;
+        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH));
+        for (Direction d : Direction.values()) {
+            BlockState state = defaultBlockState().setValue(FACING, d);
+            barrels[d.ordinal()] = profile == AircraftCannonProfile.ROTARY_20 ? segment(state, -18, 18, 2.25)
+                    : Shapes.or(segment(state, -18, -12, 1.5), segment(state, -12, 0, 1.2),
+                            segment(state, 0, 13, 1.05), segment(state, 13, 18, 1.15));
+        }
+    }
+
+    private VoxelShape segment(BlockState state, double back, double front, double radius) {
+        double k = profile.scale;
+        return Shapes.create(IWrenchTunableMount.axial(state, back*k, front*k, radius*k, radius*k).move(.5, .5, .5));
+    }
+
+    @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) { builder.add(FACING); }
+    @Override public BlockState getStateForPlacement(BlockPlaceContext ctx) {
+        return defaultBlockState().setValue(FACING, ctx.getNearestLookingDirection());
+    }
+    @Override public BlockState rotate(BlockState state, Rotation rotation) {
+        return state.setValue(FACING, rotation.rotate(state.getValue(FACING)));
+    }
+    @Override public BlockState mirror(BlockState state, Mirror mirror) {
+        return state.rotate(mirror.getRotation(state.getValue(FACING)));
+    }
+    @Override public RenderShape getRenderShape(BlockState state) { return RenderShape.ENTITYBLOCK_ANIMATED; }
+    @Override public BlockEntity newBlockEntity(BlockPos pos, BlockState state) { return new AircraftCannonBlockEntity(pos, state); }
+    @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
+        return level.isClientSide ? null : createTickerHelper(type, AircraftCannonRegistry.GUN_BE.get(), AircraftCannonBlockEntity::tick);
+    }
+
+    @Override public boolean syncCollision() { return true; }
+    @Override public boolean syncMuzzle() { return true; }
+    @Override public AABB mountBounds(BlockState state) {
+        double k = profile.scale;
+        double r = profile == AircraftCannonProfile.ROTARY_20 ? 2.25 : 1.5*k;
+        return IWrenchTunableMount.axial(state, -18*k, 18*k, r, r);
+    }
+    @Override public AABB embeddedBounds(BlockState state) {
+        double k = profile.scale;
+        Vec3 right = Vec3.atLowerCornerOf(IWrenchTunableMount.right(state.getValue(FACING)).getNormal());
+        return IWrenchTunableMount.axial(state, -36*k, -18*k, 4.125*k, 3.25*k).move(right.scale(1.375*k/16));
+    }
+    @Override public Vec3 muzzleOffset(BlockState state) {
+        return Vec3.atLowerCornerOf(state.getValue(FACING).getNormal()).scale(AircraftCannonRules.HALF_BARREL * profile.scale);
+    }
+
+    @Override public VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        Vec3 v = RackVisualShift.offset(level, pos);
+        VoxelShape barrel = barrels[state.getValue(FACING).ordinal()];
+        return v == Vec3.ZERO ? barrel : barrel.move(v.x, v.y, v.z);
+    }
+
+    @Override public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        VoxelShape barrel = getCollisionShape(state, level, pos, context);
+        // Always retain a small selectable mounting point when the entire barrel has been moved out of this cell.
+        return Shapes.or(barrel, box(5, 5, 5, 11, 11, 11));
+    }
+
+    @Override public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player,
+                                          InteractionHand hand, BlockHitResult hit) {
+        ItemStack stack = player.getItemInHand(hand);
+        if (!stack.isEmpty() && !(stack.getItem() instanceof CannonSupplyItem)) return InteractionResult.PASS;
+        if (!level.isClientSide && VsPhysics.isLiveLevel(level)
+                && ExistingBlockEntities.get(level, pos) instanceof AircraftCannonBlockEntity gun) {
+            if (player.mayBuild()) {
+                if (!stack.isEmpty()) gun.refill(player, stack);
+                else if (player.isShiftKeyDown() && hand == InteractionHand.MAIN_HAND) gun.unload(player);
+            }
+            player.displayClientMessage(status(gun.rounds(), gun.nextAmmo()), true);
+        }
+        return InteractionResult.sidedSuccess(level.isClientSide);
+    }
+
+    private static Component status(int left, CannonAmmo type) {
+        return Component.translatable("tooltip.radaraddon.cannon_ammo", left, AircraftCannonRules.CAPACITY,
+                type == null ? "—" : type.label);
+    }
+
+    @Override public void appendHoverText(ItemStack stack, BlockGetter world, List<Component> lines, TooltipFlag flag) {
+        var data = BlockItem.getBlockEntityData(stack);
+        int left = data == null || !data.contains("ammo") ? AircraftCannonRules.CAPACITY :
+                AircraftCannonRules.remaining(data.getInt("ammo"));
+        byte[] belt = data == null ? null : data.getByteArray("belt");
+        lines.add(status(left, left == 0 ? null : belt != null && belt.length >= left
+                ? CannonAmmo.decode(belt[0]) : left % 2 == 0 ? CannonAmmo.HEI : CannonAmmo.API));
+        lines.add(Component.translatable("tooltip.radaraddon.cannon_fire", 1200 / profile.interval));
+        lines.add(Component.translatable("tooltip.radaraddon.cannon_belt"));
+    }
+}

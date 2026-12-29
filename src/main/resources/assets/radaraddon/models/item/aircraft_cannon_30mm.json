@@ -1,0 +1,132 @@
+{
+  "loader": "forge:obj",
+  "model": "radaraddon:models/block/aircraft_cannon_20mm.obj",
+  "automatic_culling": false,
+  "flip_v": false,
+  "shade_quads": true,
+  "ambientocclusion": false,
+  "textures": {
+    "particle": "radaraddon:block/aircraft_cannon_20mm"
+  },
+  "display": {
+    "gui": {
+      "rotation": [
+        26,
+        -121,
+        0
+      ],
+      "scale": [
+        0.294,
+        0.294,
+        0.294
+      ],
+      "translation": [
+        2.25,
+        -0.6,
+        0
+      ]
+    },
+    "ground": {
+      "rotation": [
+        0,
+        90,
+        0
+      ],
+      "scale": [
+        0.258,
+        0.258,
+        0.258
+      ],
+      "translation": [
+        -2.322,
+        3,
+        0
+      ]
+    },
+    "fixed": {
+      "rotation": [
+        0,
+        90,
+        0
+      ],
+      "scale": [
+        0.275,
+        0.275,
+        0.275
+      ],
+      "translation": [
+        -2.475,
+        0,
+        0
+      ]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [
+        75,
+        0,
+        0
+      ],
+      "scale": [
+        0.42,
+        0.42,
+        0.42
+      ],
+      "translation": [
+        0,
+        5.28,
+        0
+      ]
+    },
+    "firstperson_lefthand": {
+      "rotation": [
+        0,
+        155,
+        -6
+      ],
+      "scale": [
+        0.354,
+        0.354,
+        0.354
+      ],
+      "translation": [
+        -1.2,
+        2,
+        0
+      ]
+    },
+    "thirdperson_righthand": {
+      "rotation": [
+        75,
+        0,
+        0
+      ],
+      "scale": [
+        0.42,
+        0.42,
+        0.42
+      ],
+      "translation": [
+        0,
+        5.28,
+        0
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        0,
+        155,
+        -6
+      ],
+      "scale": [
+        0.354,
+        0.354,
+        0.354
+      ],
+      "translation": [
+        -1.2,
+        2,
+        0
+      ]
+    }
+  }
+}

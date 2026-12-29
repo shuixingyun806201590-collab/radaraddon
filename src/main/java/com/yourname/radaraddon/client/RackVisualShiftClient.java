@@ -2,6 +2,9 @@ package com.yourname.radaraddon.client;
 
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.aam.RackVisualShift;
+import com.yourname.radaraddon.aam.MountShiftOpen;
+import com.yourname.radaraddon.block.SensorDisplayWrench;
+import com.yourname.radaraddon.world.ExistingBlockEntities;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
@@ -24,44 +27,49 @@ public final class RackVisualShiftClient {
 
 	private RackVisualShiftClient() {}
 
-	/** 客户端：写入缓存并强制重建该格网格。状态没变时原版 setBlock 不会重画。 */
-	public static void apply(BlockPos pos, int packed) {
-		RackVisualShift.remember(pos, packed);
-		if (!net.minecraftforge.fml.loading.FMLEnvironment.dist.isClient()) {
-			return;
-		}
-		try {
-			Minecraft mc = Minecraft.getInstance();
-			if (mc.level == null || mc.levelRenderer == null || pos == null) {
-				return;
-			}
-			int x = pos.getX(), y = pos.getY(), z = pos.getZ();
-			mc.levelRenderer.setBlocksDirty(x - 1, y - 1, z - 1, x + 1, y + 1, z + 1);
-			BlockEntity be = mc.level.getBlockEntity(pos);
-			if (be != null) {
-				RackVisualShift.writeForge(be, packed);
-				be.requestModelDataUpdate();
-			}
-			try {
-				Class<?> wr = Class.forName("me.jellysquid.mods.sodium.client.render.SodiumWorldRenderer");
-				Object inst = wr.getMethod("instance").invoke(null);
-				if (inst != null) {
-					wr.getMethod("scheduleRebuildForBlockArea",
-							int.class, int.class, int.class, int.class, int.class, int.class, boolean.class)
-							.invoke(inst, x - 1, y - 1, z - 1, x + 1, y + 1, z + 1, true);
-				}
-			} catch (Throwable ignored) {
-			}
-		} catch (Throwable ignored) {
-		}
+	public static void open(MountShiftOpen packet) {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.screen != null || !SensorDisplayWrench.held(mc.player) || mc.level == null
+				|| !mc.level.hasChunkAt(packet.pos())) return;
+		var state = mc.level.getBlockState(packet.pos());
+		var mount = RackVisualShift.mount(state);
+		if (mount == null) return;
+		preview(packet.pos(), packet.packed());
+		mc.setScreen(new MountShiftScreen(mc.level, packet.pos(), state, mount, packet.packed()));
 	}
 
-	@SubscribeEvent
-	public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
-		try {
-			RackVisualShift.clearClientCache();
-		} catch (Throwable ignored) {
+	public static void apply(BlockPos pos, int packed) {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.level == null || pos == null) return;
+		if (mc.screen instanceof MountShiftScreen edit && edit.pos.equals(pos)) edit.acknowledge(packed);
+		else preview(pos, packed);
+	}
+
+	static void preview(BlockPos pos, int packed) {
+		Minecraft mc = Minecraft.getInstance();
+		if (mc.level == null || !mc.level.hasChunkAt(pos)) return;
+		var state = mc.level.getBlockState(pos);
+		var mount = RackVisualShift.mount(state);
+		if (mount == null) return;
+		BlockEntity be = ExistingBlockEntities.get(mc.level, pos);
+		if (RackVisualShift.cachedPacked(pos) == packed && (be == null || RackVisualShift.readForge(be) == packed)) return;
+		RackVisualShift.remember(pos, packed);
+		if (be != null) {
+			RackVisualShift.writeForge(be, packed);
+			if (mount.syncMuzzle()) return; // the cannon renderer reads the BE on every frame
+			be.requestModelDataUpdate();
 		}
+		int x = pos.getX(), y = pos.getY(), z = pos.getZ();
+		mc.levelRenderer.setBlocksDirty(x - 1, y - 1, z - 1, x + 1, y + 1, z + 1);
+	}
+
+	@SubscribeEvent public static void onUnload(net.minecraftforge.event.level.LevelEvent.Unload event) {
+		if (event.getLevel() instanceof net.minecraft.client.multiplayer.ClientLevel)
+			RackVisualShift.clearClientCache();
+	}
+
+	@SubscribeEvent public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+		RackVisualShift.clearClientCache();
 	}
 
 	@SubscribeEvent

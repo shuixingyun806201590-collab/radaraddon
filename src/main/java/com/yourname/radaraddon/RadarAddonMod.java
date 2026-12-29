@@ -2522,6 +2522,7 @@ public class RadarAddonMod {
       com.yourname.radaraddon.ai.tac.HeliNet.init();
       IEventBus bus = FMLJavaModLoadingContext.get().getModEventBus();
       com.yourname.radaraddon.factory.FactoryBlocks.register(bus);
+      com.yourname.radaraddon.cannon.AircraftCannonRegistry.register(bus);
       com.yourname.radaraddon.factory.FactoryNetwork.init();
       com.yourname.radaraddon.fleet.FleetRegistry.register(bus);
       com.yourname.radaraddon.linecharge.LineChargeRegistry.register(bus);

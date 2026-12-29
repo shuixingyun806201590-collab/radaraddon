@@ -1,0 +1,132 @@
+{
+  "loader": "forge:obj",
+  "model": "radaraddon:models/block/aircraft_cannon_rotary_20mm_whole.obj",
+  "automatic_culling": false,
+  "flip_v": false,
+  "shade_quads": true,
+  "ambientocclusion": false,
+  "textures": {
+    "particle": "radaraddon:block/aircraft_cannon_20mm"
+  },
+  "display": {
+    "gui": {
+      "rotation": [
+        26,
+        -121,
+        0
+      ],
+      "scale": [
+        0.294,
+        0.294,
+        0.294
+      ],
+      "translation": [
+        2.25,
+        -0.6,
+        0
+      ]
+    },
+    "ground": {
+      "rotation": [
+        0,
+        90,
+        0
+      ],
+      "scale": [
+        0.215,
+        0.215,
+        0.215
+      ],
+      "translation": [
+        -1.935,
+        3,
+        0
+      ]
+    },
+    "fixed": {
+      "rotation": [
+        0,
+        90,
+        0
+      ],
+      "scale": [
+        0.275,
+        0.275,
+        0.275
+      ],
+      "translation": [
+        -2.475,
+        0,
+        0
+      ]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [
+        75,
+        0,
+        0
+      ],
+      "scale": [
+        0.35,
+        0.35,
+        0.35
+      ],
+      "translation": [
+        0,
+        4.4,
+        0
+      ]
+    },
+    "firstperson_lefthand": {
+      "rotation": [
+        0,
+        155,
+        -6
+      ],
+      "scale": [
+        0.295,
+        0.295,
+        0.295
+      ],
+      "translation": [
+        -1,
+        2,
+        0
+      ]
+    },
+    "thirdperson_righthand": {
+      "rotation": [
+        75,
+        0,
+        0
+      ],
+      "scale": [
+        0.35,
+        0.35,
+        0.35
+      ],
+      "translation": [
+        0,
+        4.4,
+        0
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        0,
+        155,
+        -6
+      ],
+      "scale": [
+        0.295,
+        0.295,
+        0.295
+      ],
+      "translation": [
+        -1,
+        2,
+        0
+      ]
+    }
+  }
+}

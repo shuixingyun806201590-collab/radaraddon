@@ -1,0 +1,67 @@
+package com.yourname.radaraddon.cannon.client;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.math.Axis;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraftforge.client.event.ModelEvent;
+import com.yourname.radaraddon.aam.RackVisualShift;
+import com.yourname.radaraddon.cannon.*;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.EntityRenderersEvent;
+import net.minecraftforge.client.model.data.ModelData;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+@Mod.EventBusSubscriber(modid = "radaraddon", bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
+public final class AircraftCannonRenderer implements BlockEntityRenderer<AircraftCannonBlockEntity> {
+    private static final ResourceLocation DRUM = new ResourceLocation("radaraddon", "block/aircraft_cannon_rotary_20mm_drum");
+
+    @SubscribeEvent public static void registerDrum(ModelEvent.RegisterAdditional event) {
+        event.register(DRUM);
+    }
+
+    @SubscribeEvent public static void register(EntityRenderersEvent.RegisterRenderers event) {
+        event.registerBlockEntityRenderer(AircraftCannonRegistry.GUN_BE.get(), AircraftCannonRenderer::new);
+        event.registerEntityRenderer(AircraftCannonRegistry.SHELL.get(), CannonTracerRenderer::new);
+    }
+
+    public AircraftCannonRenderer(BlockEntityRendererProvider.Context context) {}
+
+    @Override public void render(AircraftCannonBlockEntity gun, float partial, PoseStack stack,
+                                 MultiBufferSource buffers, int light, int overlay) {
+        var state = gun.getBlockState();
+        if (!(state.getBlock() instanceof AircraftCannonBlock block)) return;
+        Vec3 forward = Vec3.atLowerCornerOf(state.getValue(AircraftCannonBlock.FACING).getNormal());
+        Vec3 translation = RackVisualShift.offset(gun).subtract(forward.scale(gun.recoil(partial) / 16));
+        var blocks = Minecraft.getInstance().getBlockRenderer();
+        stack.pushPose();
+        stack.translate(translation.x, translation.y, translation.z);
+        float scale = (float)block.profile.scale;
+        stack.translate(.5, .5, .5);
+        stack.scale(scale, scale, scale);
+        stack.translate(-.5, -.5, -.5);
+        blocks.getModelRenderer().renderModel(stack.last(), buffers.getBuffer(RenderType.cutout()), state,
+                blocks.getBlockModel(state), 1, 1, 1, light, overlay, ModelData.EMPTY, null);
+        if (block.profile == AircraftCannonProfile.ROTARY_20) {
+            stack.translate(.5, .5, .5);
+            switch (state.getValue(AircraftCannonBlock.FACING)) {
+                case SOUTH -> stack.mulPose(Axis.YP.rotationDegrees(180));
+                case EAST -> stack.mulPose(Axis.YP.rotationDegrees(-90));
+                case WEST -> stack.mulPose(Axis.YP.rotationDegrees(90));
+                case UP -> stack.mulPose(Axis.XP.rotationDegrees(90));
+                case DOWN -> stack.mulPose(Axis.XP.rotationDegrees(-90));
+            }
+            stack.mulPose(Axis.ZP.rotationDegrees(gun.drumAngle(partial)));
+            stack.translate(-.5, -.5, -.5);
+            blocks.getModelRenderer().renderModel(stack.last(), buffers.getBuffer(RenderType.cutout()), state,
+                    Minecraft.getInstance().getModelManager().getModel(DRUM), 1, 1, 1, light, overlay, ModelData.EMPTY, null);
+        }
+        stack.popPose();
+    }
+}

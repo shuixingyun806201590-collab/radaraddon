@@ -41,9 +41,7 @@ public abstract class MixinBlockEntityRackVisualShift {
 			return;
 		}
 		CompoundTag forge = tag.contains("ForgeData") ? tag.getCompound("ForgeData") : new CompoundTag();
-		forge.putByte(RackVisualShift.NBT_X, (byte) RackVisualShift.unpackX(packed));
-		forge.putByte(RackVisualShift.NBT_Y, (byte) RackVisualShift.unpackY(packed));
-		forge.putByte(RackVisualShift.NBT_Z, (byte) RackVisualShift.unpackZ(packed));
+		RackVisualShift.writeTag(forge, packed);
 		tag.put("ForgeData", forge);
 	}
 }

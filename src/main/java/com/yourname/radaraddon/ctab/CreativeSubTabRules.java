@@ -50,7 +50,9 @@ public final class CreativeSubTabRules {
 				"crew_roster", "route_board", "adventure_daily", "adventure_floater");
 		explicit(CreativeSubTab.SENSORS, "tracking_radar", "ew_pod", "laser_targeting_pod", "heli_ircm_pod", "sapfir_23", "n001", "zhuk_me", "n011m_bars", "n035_irbis", "n036_byelka");
 		explicit(CreativeSubTab.VEHICLES, "emals_track", "landing_gear_pod", "naval_landing_pod");
-		explicit(CreativeSubTab.GUNS, "mortar", "beam_pd", "naval_built_up_chamber", "naval_screw_lock");
+		explicit(CreativeSubTab.GUNS, "aircraft_cannon_20mm", "aircraft_cannon_30mm", "aircraft_cannon_rotary_20mm",
+				"ammo_hei", "ammo_api", "ammo_apds",
+				"mortar", "beam_pd", "naval_built_up_chamber", "naval_screw_lock");
 		explicit(CreativeSubTab.MISSILES, "aim260a", "aim54c", "gbu57", "mk62_quickstrike", "p15_termit",
 				"p800_oniks", "p800_canister", "r37m", "rgm84_harpoon", "rim162_essm", "rim7_sea_sparrow", "s25o",
 				"sea_sparrow_quad", "searam", "spbe_k", "vikhr", "vikhr_apu6", "pbk500", "light_ir_a", "light_ir_b", "light_ir_c", "air_medium_antiship", "air_medium_antiship_rack", "medium_radar_a", "medium_radar_d", "agm154a", "kh101", "heavy_nuclear_cruise", "ld10", "tnt",
@@ -117,7 +119,7 @@ public final class CreativeSubTabRules {
 		section(CreativeSubTab.LAUNCHERS, "launcher", "launcher");
 		section(CreativeSubTab.GUNS, "sight", "scope", "periscope", "telescope");
 		section(CreativeSubTab.GUNS, "barrel", "barrel", "breech", "chamber", "muzzle", "screw_lock");
-		section(CreativeSubTab.GUNS, "turret", "turret", "rcws", "ciws", "station", "lance", "beam", "cannon", "#gun", "mortar");
+		section(CreativeSubTab.GUNS, "turret", "turret", "rcws", "ciws", "station", "lance", "beam", "cannon", "#gun", "mortar", "ammo_hei", "ammo_api", "ammo_apds");
 		section(CreativeSubTab.VEHICLES, "track", "track", "limb");
 		section(CreativeSubTab.VEHICLES, "crane", "crane", "gantry", "boom");
 		section(CreativeSubTab.VEHICLES, "seat", "#seat", "seatblock", "cockpit");

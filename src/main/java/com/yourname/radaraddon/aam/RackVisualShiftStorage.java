@@ -1,6 +1,8 @@
 package com.yourname.radaraddon.aam;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.ChunkPos;
+import java.util.function.BiConsumer;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
@@ -15,7 +17,7 @@ public final class RackVisualShiftStorage extends SavedData {
 
 	public static final String KEY = "radaraddon_rack_visual_shift";
 
-	private final Map<Long, Integer> map = new ConcurrentHashMap<>();
+	private final Map<Long, Map<Long, Integer>> chunks = new ConcurrentHashMap<>();
 
 	public RackVisualShiftStorage() {}
 
@@ -27,18 +29,26 @@ public final class RackVisualShiftStorage extends SavedData {
 		if (pos == null) {
 			return 0;
 		}
-		Integer v = map.get(pos.asLong());
-		return v == null ? 0 : v;
+		var map = chunks.get(ChunkPos.asLong(pos.getX() >> 4, pos.getZ() >> 4));
+		return map == null ? 0 : map.getOrDefault(pos.asLong(), 0);
+	}
+
+	public void forChunk(ChunkPos chunk, BiConsumer<BlockPos, Integer> consumer) {
+		var map = chunks.get(chunk.toLong());
+		if (map != null) map.forEach((pos, value) -> consumer.accept(BlockPos.of(pos), value));
 	}
 
 	public void put(BlockPos pos, int packed) {
 		if (pos == null) {
 			return;
 		}
+		long key = ChunkPos.asLong(pos.getX() >> 4, pos.getZ() >> 4);
 		if (packed == 0) {
-			map.remove(pos.asLong());
+			var map = chunks.get(key);
+			if (map == null || map.remove(pos.asLong()) == null) return;
+			if (map.isEmpty()) chunks.remove(key);
 		} else {
-			map.put(pos.asLong(), packed);
+			chunks.computeIfAbsent(key, id -> new ConcurrentHashMap<>()).put(pos.asLong(), packed);
 		}
 		setDirty();
 	}
@@ -46,7 +56,7 @@ public final class RackVisualShiftStorage extends SavedData {
 	@Override
 	public CompoundTag save(CompoundTag tag) {
 		ListTag list = new ListTag();
-		for (Map.Entry<Long, Integer> e : map.entrySet()) {
+		for (var map : chunks.values()) for (Map.Entry<Long, Integer> e : map.entrySet()) {
 			if (e.getValue() == null || e.getValue() == 0) {
 				continue;
 			}
@@ -66,9 +76,10 @@ public final class RackVisualShiftStorage extends SavedData {
 			CompoundTag row = list.getCompound(i);
 			int v = row.getInt("V");
 			if (v != 0) {
-				s.map.put(row.getLong("P"), v);
+				s.put(BlockPos.of(row.getLong("P")), v);
 			}
 		}
+		s.setDirty(false);
 		return s;
 	}
 }
