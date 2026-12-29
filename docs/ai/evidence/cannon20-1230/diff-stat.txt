@@ -1,0 +1,177 @@
+ AGENTS_HANDOFF.md                                                                       |    1 +
+ docs/ai/evidence/cannon20-1230/aircraft-cannon-20mm.png                                 |  Bin 0 -> 93560 bytes
+ docs/ai/evidence/cannon20-1230/aircraft-cannon-30mm.png                                 |  Bin 0 -> 97827 bytes
+ docs/ai/evidence/cannon20-1230/aircraft-cannon-40mm.png                                 |  Bin 0 -> 119308 bytes
+ docs/ai/evidence/cannon20-1230/aircraft-cannon-family.png                               |  Bin 0 -> 237284 bytes
+ docs/ai/evidence/cannon20-1230/aircraft-cannon-scale.png                                |  Bin 0 -> 132965 bytes
+ docs/ai/evidence/cannon20-1230/feed-chutes.png                                          |  Bin 0 -> 109226 bytes
+ docs/ai/evidence/cannon20-1230/heavy-rotary-cannon-30mm.png                             |  Bin 0 -> 142930 bytes
+ docs/ai/evidence/cannon20-1230/index.html                                               |  170 ++
+ docs/ai/evidence/cannon20-1230/rotary-cannon-20mm.png                                   |  Bin 0 -> 124835 bytes
+ docs/ai/evidence/cannon20-1230/twin-autocannon-30mm.png                                 |  Bin 0 -> 118782 bytes
+ docs/ai/tasks/2026-12-30-cannon.md                                                      |   34 +
+ src/main/java/com/yourname/radaraddon/LaserPodRackScan.java                             |    8 +-
+ src/main/java/com/yourname/radaraddon/RadarAddonMod.java                                |    3 +
+ src/main/java/com/yourname/radaraddon/aam/IWrenchTunableMount.java                      |   42 +
+ src/main/java/com/yourname/radaraddon/aam/LegacyRackMount.java                          |   36 +
+ src/main/java/com/yourname/radaraddon/aam/MountShiftMath.java                           |   41 +
+ src/main/java/com/yourname/radaraddon/aam/MountShiftNetwork.java                        |   58 +
+ src/main/java/com/yourname/radaraddon/aam/MountShiftOpen.java                           |    5 +
+ src/main/java/com/yourname/radaraddon/aam/RackVisualShift.java                          |  413 ++---
+ src/main/java/com/yourname/radaraddon/aam/RackVisualShiftEvents.java                    |  194 +-
+ src/main/java/com/yourname/radaraddon/aam/RackVisualShiftStorage.java                   |   25 +-
+ src/main/java/com/yourname/radaraddon/block/CannonScope1Block.java                      |   16 +-
+ src/main/java/com/yourname/radaraddon/block/CannonScopeShapes.java                      |   62 +-
+ src/main/java/com/yourname/radaraddon/block/entity/AirborneRadarBlockEntity.java        |    2 +
+ src/main/java/com/yourname/radaraddon/cannon/AircraftCannonBlock.java                   |  180 ++
+ src/main/java/com/yourname/radaraddon/cannon/AircraftCannonBlockEntity.java             |  278 +++
+ src/main/java/com/yourname/radaraddon/cannon/AircraftCannonProfile.java                 |   58 +
+ src/main/java/com/yourname/radaraddon/cannon/AircraftCannonRegistry.java                |   83 +
+ src/main/java/com/yourname/radaraddon/cannon/AircraftCannonRules.java                   |   12 +
+ src/main/java/com/yourname/radaraddon/cannon/AircraftCannonShell.java                   |  248 +++
+ src/main/java/com/yourname/radaraddon/cannon/CannonAmmo.java                            |   31 +
+ src/main/java/com/yourname/radaraddon/cannon/CannonConvergence.java                     |   29 +
+ src/main/java/com/yourname/radaraddon/cannon/CannonCycle.java                           |   65 +
+ src/main/java/com/yourname/radaraddon/cannon/CannonMagazine.java                        |   53 +
+ src/main/java/com/yourname/radaraddon/cannon/CannonRadarAssembly.java                   |   40 +
+ src/main/java/com/yourname/radaraddon/cannon/CannonRadarEntry.java                      |   39 +
+ src/main/java/com/yourname/radaraddon/cannon/CannonRadarNetwork.java                    |   72 +
+ src/main/java/com/yourname/radaraddon/cannon/CannonRadarPage.java                       |   24 +
+ src/main/java/com/yourname/radaraddon/cannon/CannonRadarScan.java                       |   79 +
+ src/main/java/com/yourname/radaraddon/cannon/CannonRadarSnapshot.java                   |   46 +
+ src/main/java/com/yourname/radaraddon/cannon/CannonSettingsData.java                    |   36 +
+ src/main/java/com/yourname/radaraddon/cannon/CannonSettingsNetwork.java                 |  133 ++
+ src/main/java/com/yourname/radaraddon/cannon/CannonSupplyItem.java                      |   45 +
+ src/main/java/com/yourname/radaraddon/cannon/client/AircraftCannonRenderer.java         |   74 +
+ src/main/java/com/yourname/radaraddon/cannon/client/CannonFiringLoop.java               |   43 +
+ src/main/java/com/yourname/radaraddon/cannon/client/CannonRadarClient.java              |   67 +
+ src/main/java/com/yourname/radaraddon/cannon/client/CannonSettingsScreen.java           |  232 +++
+ src/main/java/com/yourname/radaraddon/cannon/client/CannonSight.java                    |   92 +
+ src/main/java/com/yourname/radaraddon/cannon/client/CannonTracerRenderer.java           |   57 +
+ src/main/java/com/yourname/radaraddon/cannon/seat/SeatCannonClient.java                 |  100 +
+ src/main/java/com/yourname/radaraddon/cannon/seat/SeatCannonControl.java                |  132 ++
+ src/main/java/com/yourname/radaraddon/cannon/seat/SeatCannonNetwork.java                |   21 +
+ src/main/java/com/yourname/radaraddon/cannon/seat/SeatInput.java                        |   41 +
+ src/main/java/com/yourname/radaraddon/cannon/seat/SeatTrigger.java                      |   29 +
+ src/main/java/com/yourname/radaraddon/cannon/seat/SeatTriggerPacket.java                |   25 +
+ src/main/java/com/yourname/radaraddon/client/LaserPodClientController.java              |    6 +-
+ src/main/java/com/yourname/radaraddon/client/MountShiftRenderer.java                    |  203 ++
+ src/main/java/com/yourname/radaraddon/client/MountShiftScreen.java                      |  158 ++
+ src/main/java/com/yourname/radaraddon/client/MountShiftView.java                        |   98 +
+ src/main/java/com/yourname/radaraddon/client/RackVisualShiftClient.java                 |   72 +-
+ src/main/java/com/yourname/radaraddon/client/screen/ClientSetup.java                    |    3 +-
+ src/main/java/com/yourname/radaraddon/ctab/CreativeSubTabRules.java                     |    6 +-
+ src/main/java/com/yourname/radaraddon/mixin/MixinBlockEntityRackVisualShift.java        |    4 +-
+ src/main/java/com/yourname/radaraddon/testflight/craft/CraftSessions.java               |   16 +
+ src/main/java/com/yourname/radaraddon/testflight/craft/client/FlightPhotoView.java      |    8 +-
+ src/main/resources/assets/radaraddon/blockstates/aircraft_cannon_20mm.json              |   27 +
+ src/main/resources/assets/radaraddon/blockstates/aircraft_cannon_30mm.json              |   27 +
+ src/main/resources/assets/radaraddon/blockstates/aircraft_cannon_40mm.json              |   27 +
+ src/main/resources/assets/radaraddon/blockstates/aircraft_cannon_rotary_20mm.json       |   27 +
+ src/main/resources/assets/radaraddon/blockstates/heavy_rotary_cannon_30mm.json          |   27 +
+ src/main/resources/assets/radaraddon/blockstates/twin_autocannon_30mm.json              |   27 +
+ src/main/resources/assets/radaraddon/lang/en_us.json                                    |   51 +-
+ src/main/resources/assets/radaraddon/lang/zh_cn.json                                    |   51 +-
+ src/main/resources/assets/radaraddon/models/block/aircraft_cannon_20mm.json             |   11 +
+ src/main/resources/assets/radaraddon/models/block/aircraft_cannon_20mm.mtl              |    4 +
+ src/main/resources/assets/radaraddon/models/block/aircraft_cannon_20mm.obj              | 1763 ++++++++++++++++++
+ src/main/resources/assets/radaraddon/models/block/aircraft_cannon_30mm.json             |   11 +
+ src/main/resources/assets/radaraddon/models/block/aircraft_cannon_30mm.mtl              |    4 +
+ src/main/resources/assets/radaraddon/models/block/aircraft_cannon_30mm.obj              | 2030 ++++++++++++++++++++
+ src/main/resources/assets/radaraddon/models/block/aircraft_cannon_40mm.json             |   11 +
+ src/main/resources/assets/radaraddon/models/block/aircraft_cannon_40mm.mtl              |    4 +
+ src/main/resources/assets/radaraddon/models/block/aircraft_cannon_40mm.obj              | 1904 +++++++++++++++++++
+ src/main/resources/assets/radaraddon/models/block/aircraft_cannon_40mm_barrel.json      |   11 +
+ src/main/resources/assets/radaraddon/models/block/aircraft_cannon_40mm_barrel.mtl       |    4 +
+ src/main/resources/assets/radaraddon/models/block/aircraft_cannon_40mm_barrel.obj       | 1466 +++++++++++++++
+ src/main/resources/assets/radaraddon/models/block/aircraft_cannon_40mm_whole.mtl        |    4 +
+ src/main/resources/assets/radaraddon/models/block/aircraft_cannon_40mm_whole.obj        | 3343 +++++++++++++++++++++++++++++++++
+ src/main/resources/assets/radaraddon/models/block/aircraft_cannon_rotary_20mm.json      |   11 +
+ src/main/resources/assets/radaraddon/models/block/aircraft_cannon_rotary_20mm.mtl       |    4 +
+ src/main/resources/assets/radaraddon/models/block/aircraft_cannon_rotary_20mm.obj       | 2084 +++++++++++++++++++++
+ src/main/resources/assets/radaraddon/models/block/aircraft_cannon_rotary_20mm_drum.json |   11 +
+ src/main/resources/assets/radaraddon/models/block/aircraft_cannon_rotary_20mm_drum.mtl  |    4 +
+ src/main/resources/assets/radaraddon/models/block/aircraft_cannon_rotary_20mm_drum.obj  | 1034 +++++++++++
+ src/main/resources/assets/radaraddon/models/block/aircraft_cannon_rotary_20mm_whole.mtl |    4 +
+ src/main/resources/assets/radaraddon/models/block/aircraft_cannon_rotary_20mm_whole.obj | 3091 +++++++++++++++++++++++++++++++
+ src/main/resources/assets/radaraddon/models/block/heavy_rotary_cannon_30mm.json         |   11 +
+ src/main/resources/assets/radaraddon/models/block/heavy_rotary_cannon_30mm.mtl          |    4 +
+ src/main/resources/assets/radaraddon/models/block/heavy_rotary_cannon_30mm.obj          | 2392 ++++++++++++++++++++++++
+ src/main/resources/assets/radaraddon/models/block/heavy_rotary_cannon_30mm_drum.json    |   11 +
+ src/main/resources/assets/radaraddon/models/block/heavy_rotary_cannon_30mm_drum.mtl     |    4 +
+ src/main/resources/assets/radaraddon/models/block/heavy_rotary_cannon_30mm_drum.obj     | 1923 +++++++++++++++++++
+ src/main/resources/assets/radaraddon/models/block/heavy_rotary_cannon_30mm_whole.mtl    |    4 +
+ src/main/resources/assets/radaraddon/models/block/heavy_rotary_cannon_30mm_whole.obj    | 4288 +++++++++++++++++++++++++++++++++++++++++++
+ src/main/resources/assets/radaraddon/models/block/twin_autocannon_30mm.json             |   11 +
+ src/main/resources/assets/radaraddon/models/block/twin_autocannon_30mm.mtl              |    4 +
+ src/main/resources/assets/radaraddon/models/block/twin_autocannon_30mm.obj              | 4154 +++++++++++++++++++++++++++++++++++++++++
+ src/main/resources/assets/radaraddon/models/item/aircraft_cannon_20mm.json              |  132 ++
+ src/main/resources/assets/radaraddon/models/item/aircraft_cannon_30mm.json              |  132 ++
+ src/main/resources/assets/radaraddon/models/item/aircraft_cannon_40mm.json              |  132 ++
+ src/main/resources/assets/radaraddon/models/item/aircraft_cannon_rotary_20mm.json       |  132 ++
+ src/main/resources/assets/radaraddon/models/item/ammo_apds.json                         | 1081 +++++++++++
+ src/main/resources/assets/radaraddon/models/item/ammo_aphe.json                         | 1081 +++++++++++
+ src/main/resources/assets/radaraddon/models/item/ammo_api.json                          | 1081 +++++++++++
+ src/main/resources/assets/radaraddon/models/item/ammo_hei.json                          | 1081 +++++++++++
+ src/main/resources/assets/radaraddon/models/item/heavy_rotary_cannon_30mm.json          |  132 ++
+ src/main/resources/assets/radaraddon/models/item/twin_autocannon_30mm.json              |  132 ++
+ src/main/resources/assets/radaraddon/sounds.json                                        |   63 +
+ src/main/resources/assets/radaraddon/sounds/aircraft_cannon_20mm/bolt_1.ogg             |  Bin 0 -> 8397 bytes
+ src/main/resources/assets/radaraddon/sounds/aircraft_cannon_20mm/bolt_2.ogg             |  Bin 0 -> 8080 bytes
+ src/main/resources/assets/radaraddon/sounds/aircraft_cannon_20mm/fire_1.ogg             |  Bin 0 -> 6426 bytes
+ src/main/resources/assets/radaraddon/sounds/aircraft_cannon_20mm/fire_2.ogg             |  Bin 0 -> 6666 bytes
+ src/main/resources/assets/radaraddon/sounds/aircraft_cannon_20mm/fire_3.ogg             |  Bin 0 -> 6479 bytes
+ src/main/resources/assets/radaraddon/sounds/aircraft_cannon_30mm/bolt_1.ogg             |  Bin 0 -> 9446 bytes
+ src/main/resources/assets/radaraddon/sounds/aircraft_cannon_30mm/bolt_2.ogg             |  Bin 0 -> 8420 bytes
+ src/main/resources/assets/radaraddon/sounds/aircraft_cannon_30mm/fire_1.ogg             |  Bin 0 -> 7469 bytes
+ src/main/resources/assets/radaraddon/sounds/aircraft_cannon_30mm/fire_2.ogg             |  Bin 0 -> 7660 bytes
+ src/main/resources/assets/radaraddon/sounds/aircraft_cannon_30mm/fire_3.ogg             |  Bin 0 -> 7375 bytes
+ src/main/resources/assets/radaraddon/sounds/aircraft_cannon_30mm/heavy_rotary_loop.ogg  |  Bin 0 -> 47873 bytes
+ src/main/resources/assets/radaraddon/sounds/aircraft_cannon_30mm/twin_loop.ogg          |  Bin 0 -> 91064 bytes
+ src/main/resources/assets/radaraddon/sounds/aircraft_cannon_40mm/bolt_1.ogg             |  Bin 0 -> 10942 bytes
+ src/main/resources/assets/radaraddon/sounds/aircraft_cannon_40mm/bolt_2.ogg             |  Bin 0 -> 10052 bytes
+ src/main/resources/assets/radaraddon/sounds/aircraft_cannon_40mm/fire_1.ogg             |  Bin 0 -> 8605 bytes
+ src/main/resources/assets/radaraddon/sounds/aircraft_cannon_40mm/fire_2.ogg             |  Bin 0 -> 8776 bytes
+ src/main/resources/assets/radaraddon/sounds/aircraft_cannon_40mm/fire_3.ogg             |  Bin 0 -> 8863 bytes
+ src/main/resources/assets/radaraddon/sounds/aircraft_cannon_rotary_20mm/fire_loop.ogg   |  Bin 0 -> 69334 bytes
+ src/main/resources/assets/radaraddon/textures/block/aircraft_cannon_20mm.png            |  Bin 0 -> 754 bytes
+ src/main/resources/assets/radaraddon/textures/block/aircraft_cannon_30mm.png            |  Bin 0 -> 1015 bytes
+ src/main/resources/assets/radaraddon/textures/block/ammo_apds.png                       |  Bin 0 -> 450 bytes
+ src/main/resources/assets/radaraddon/textures/block/ammo_aphe.png                       |  Bin 0 -> 451 bytes
+ src/main/resources/assets/radaraddon/textures/block/ammo_api.png                        |  Bin 0 -> 442 bytes
+ src/main/resources/assets/radaraddon/textures/block/ammo_hei.png                        |  Bin 0 -> 442 bytes
+ src/main/resources/data/radaraddon/loot_tables/blocks/aircraft_cannon_20mm.json         |   52 +
+ src/main/resources/data/radaraddon/loot_tables/blocks/aircraft_cannon_30mm.json         |   52 +
+ src/main/resources/data/radaraddon/loot_tables/blocks/aircraft_cannon_40mm.json         |   52 +
+ src/main/resources/data/radaraddon/loot_tables/blocks/aircraft_cannon_rotary_20mm.json  |   52 +
+ src/main/resources/data/radaraddon/loot_tables/blocks/heavy_rotary_cannon_30mm.json     |   52 +
+ src/main/resources/data/radaraddon/loot_tables/blocks/twin_autocannon_30mm.json         |   52 +
+ src/main/resources/data/radaraddon/recipes/aircraft_cannon_20mm.json                    |   28 +
+ src/main/resources/data/radaraddon/recipes/aircraft_cannon_30mm.json                    |   28 +
+ src/main/resources/data/radaraddon/recipes/aircraft_cannon_40mm.json                    |   28 +
+ src/main/resources/data/radaraddon/recipes/aircraft_cannon_rotary_20mm.json             |   28 +
+ src/main/resources/data/radaraddon/recipes/ammo_apds.json                               |   25 +
+ src/main/resources/data/radaraddon/recipes/ammo_aphe.json                               |   25 +
+ src/main/resources/data/radaraddon/recipes/ammo_api.json                                |   25 +
+ src/main/resources/data/radaraddon/recipes/ammo_hei.json                                |   25 +
+ src/main/resources/data/radaraddon/recipes/heavy_rotary_cannon_30mm.json                |   28 +
+ src/main/resources/data/radaraddon/recipes/twin_autocannon_30mm.json                    |   28 +
+ tools/ai/cannon20/.gitattributes                                                        |    1 +
+ tools/ai/cannon20/Cannon20Probe.java                                                    |  610 ++++++
+ tools/ai/cannon20/CannonSeatProbe.java                                                  |  396 ++++
+ tools/ai/cannon20/README.md                                                             |   44 +
+ tools/ai/cannon20/pack.py                                                               |   34 +
+ tools/ai/cannon20/run-seat.sh                                                           |   51 +
+ tools/ai/cannon20/run.sh                                                                |   38 +
+ tools/ai/cannon20/tests/CannonAmmoTest.java                                             |  171 ++
+ tools/ai/cannon20/tests/CannonRadarTest.java                                            |  107 ++
+ tools/ai/cannon20/tests/MountShiftTest.java                                             |   82 +
+ tools/ai/cannon20/tests/SeatCannonTest.java                                             |  105 ++
+ tools/ai/cannon20/tests/SeatPhotoTest.java                                              |   32 +
+ tools/ai/cannon20/tests/resources.py                                                    |  226 +++
+ tools/ai/cannon20/tests/run.py                                                          |   13 +
+ tools/art/aircraft_cannon.py                                                            |  805 ++++++++
+ tools/audio/cannon20.py                                                                 |  141 ++
+ tools/audio/cannon30.py                                                                 |  148 ++
+ tools/audio/cannon40.py                                                                 |  144 ++
+ 176 files changed, 42452 insertions(+), 486 deletions(-)

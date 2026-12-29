@@ -1,0 +1,16 @@
+ docs/ai/evidence/cannon20-1230/aircraft-cannon-40mm.png                                 |  Bin 123398 -> 119308 bytes
+ docs/ai/evidence/cannon20-1230/aircraft-cannon-family.png                               |  Bin 240895 -> 237284 bytes
+ docs/ai/evidence/cannon20-1230/aircraft-cannon-scale.png                                |  Bin 138603 -> 132965 bytes
+ docs/ai/evidence/cannon20-1230/feed-chutes.png                                          |  Bin 0 -> 109226 bytes
+ docs/ai/evidence/cannon20-1230/heavy-rotary-cannon-30mm.png                             |  Bin 150541 -> 142930 bytes
+ docs/ai/evidence/cannon20-1230/index.html                                               |    6 +-
+ docs/ai/evidence/cannon20-1230/rotary-cannon-20mm.png                                   |  Bin 128340 -> 124835 bytes
+ src/main/resources/assets/radaraddon/models/block/aircraft_cannon_40mm.obj              | 1135 ++++++++++++++---------
+ src/main/resources/assets/radaraddon/models/block/aircraft_cannon_40mm_whole.obj        | 1135 ++++++++++++++---------
+ src/main/resources/assets/radaraddon/models/block/aircraft_cannon_rotary_20mm.obj       | 1815 +++++++++++++++++++++++-------------
+ src/main/resources/assets/radaraddon/models/block/aircraft_cannon_rotary_20mm_whole.obj | 1815 +++++++++++++++++++++++-------------
+ src/main/resources/assets/radaraddon/models/block/heavy_rotary_cannon_30mm.obj          | 2139 ++++++++++++++++++++++++-------------------
+ src/main/resources/assets/radaraddon/models/block/heavy_rotary_cannon_30mm_whole.obj    | 2139 ++++++++++++++++++++++++-------------------
+ tools/ai/cannon20/CannonSeatProbe.java                                                  |    7 +
+ tools/art/aircraft_cannon.py                                                            |  123 ++-
+ 15 files changed, 6183 insertions(+), 4131 deletions(-)
