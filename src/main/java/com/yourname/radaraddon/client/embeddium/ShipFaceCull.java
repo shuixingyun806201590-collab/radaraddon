@@ -28,6 +28,7 @@ import net.minecraftforge.fml.common.Mod;
 public final class ShipFaceCull {
     private static final Long2ObjectOpenHashMap<int[]> COLUMNS = new Long2ObjectOpenHashMap<>();
     /** Sentinel: the column was looked at this frame and has no usable ship. */
+    public static final int[] PROXY = new int[0];
     private static final int[] NONE = new int[0];
     private static boolean warned;
 
@@ -45,7 +46,8 @@ public final class ShipFaceCull {
      * faces). Render thread only (Embeddium's chunk renderer).
      */
     public static int[] cameraInShip(int chunkX, int chunkZ) {
-        if (!ShipRenderHealConfig.shipFaceCullingEnabled()) return null;
+        boolean cull=ShipRenderHealConfig.shipFaceCullingEnabled();
+        if (!cull && !com.yourname.radaraddon.dhground.client.VesselRenderer.replacing()) return null;
         Minecraft mc = Minecraft.getInstance();
         ClientLevel level = mc.level;
         if (level == null || !VsPhysics.isLiveLevel(level) || !ShipChunkProbe.isShipRelatedChunk(level, chunkX, chunkZ)) return null;
@@ -55,7 +57,9 @@ public final class ShipFaceCull {
         int[] cam = NONE;
         try {
             Object ship = VsPhysics.shipAt(level, new BlockPos((chunkX << 4) + 8, 0, (chunkZ << 4) + 8));
-            if (ship != null) {
+            if (ship != null && com.yourname.radaraddon.dhground.client.VesselRenderer.replaces(VsPhysics.shipId(ship))) {
+                cam=PROXY;
+            } else if (ship != null && cull) {
                 Vec3 local = VsPhysics.pointToLocal(ship, mc.gameRenderer.getMainCamera().getPosition(), true);
                 if (local != null && Double.isFinite(local.x) && Double.isFinite(local.y) && Double.isFinite(local.z)) {
                     cam = new int[]{(int) Math.floor(local.x), (int) Math.floor(local.y), (int) Math.floor(local.z)};

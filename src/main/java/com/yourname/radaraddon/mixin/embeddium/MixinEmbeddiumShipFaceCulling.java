@@ -30,6 +30,7 @@ public abstract class MixinEmbeddiumShipFaceCulling {
         if (level == null) return;
         if (ShipChunkProbe.isShipRelatedChunk(level, chunkX, chunkZ)) {
             int[] cam = ShipFaceCull.cameraInShip(chunkX, chunkZ);
+            if (cam == ShipFaceCull.PROXY) { cir.setReturnValue(0); return; }
             cir.setReturnValue(cam == null ? ModelQuadFacing.ALL : ShipFaceCull.visibleFaces(cam, chunkX, chunkY, chunkZ,
                     ModelQuadFacing.UNASSIGNED.ordinal(), ModelQuadFacing.POS_X.ordinal(), ModelQuadFacing.POS_Y.ordinal(),
                     ModelQuadFacing.POS_Z.ordinal(), ModelQuadFacing.NEG_X.ordinal(), ModelQuadFacing.NEG_Y.ordinal(),

@@ -140,6 +140,8 @@ public final class ShellClient {
         GroundScene.draw(eye,time,shader,view,projection,frustum);
         for(var s:active.values()){
             if(s.latest==null)continue;
+            if("vs".equals(s.kind) && com.yourname.radaraddon.dhground.client.VesselRenderer.suppressShell(s.id))continue;
+            if("create".equals(s.kind) && com.yourname.radaraddon.dhground.client.VesselRenderer.replacesPart(s.entity))continue;
             var m=s.model;
             if(s.dirty){
                 if(s.pending!=null&&uploads>0){

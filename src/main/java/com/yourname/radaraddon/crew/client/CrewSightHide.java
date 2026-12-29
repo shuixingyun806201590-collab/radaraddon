@@ -55,6 +55,7 @@ public final class CrewSightHide {
 
     /** A contraption entity this client does not draw now (its own gun / turret part in an open sight). */
     public static boolean hidesEntity(Entity e) {
+        if (e != null && com.yourname.radaraddon.dhground.client.VesselRenderer.replacesPart(e.getId())) return true;
         if (e == null || gunId == NONE || !CrewGunView.active()) return false;
         int id = e.getId();
         return CrewSightRules.hides(true, id == gunId, id == partId, false);
@@ -62,6 +63,7 @@ public final class CrewSightHide {
 
     /** A block entity whose model this client does not draw now (the turret's live blocks, the CBC mount, in an open sight). */
     public static boolean hidesBlockEntity(BlockEntity be) {
+        if (be != null && com.yourname.radaraddon.dhground.client.VesselRenderer.replacesBlock(be)) return true;
         if (be == null || gunId == NONE || !CrewGunView.active()) return false;
         TurretRingBlockEntity r = ring;
         BlockPos p = be.getBlockPos();
