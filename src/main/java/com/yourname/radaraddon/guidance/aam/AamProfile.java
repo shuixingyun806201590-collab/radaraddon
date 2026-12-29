@@ -38,6 +38,15 @@ public record AamProfile(
     public boolean isIr() { return kind.isIr(); }
     public boolean isRadar() { return kind.isRadar(); }
 
+    /** A wider search cone or a terminal steering cue must not switch on a medium seeker early. */
+    public boolean mediumActive() {
+        return kind == AamKind.ARH_FOX3_MED || kind == AamKind.ARH_FOX3_MED_2;
+    }
+
+    public boolean mediumSeekerReady(double distance, boolean staggerReady, boolean alreadyActive) {
+        return mediumActive() && (alreadyActive || staggerReady && distance <= pitbullRange);
+    }
+
     /**
      * 频道锁生物由频道本身提供连续照射；仍保留同弹种 FOV、诱饵、ECM 与过靶规则。
      */

@@ -5,6 +5,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import java.util.List;
 import com.yourname.radaraddon.fleet.FleetRackKinds;
+import com.yourname.radaraddon.guidance.aam.AamKind;
 
 /** Runs only data objects and packet codecs from the compiled mod, without a game instance. */
 public final class CombinedRackWireCheck {
@@ -49,6 +50,17 @@ public final class CombinedRackWireCheck {
                 new Slot(p.above(), true, 1, (byte)20)));
         FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
         try {
+            for (byte code : new byte[]{20, 83, 87}) {
+                var single = AirbornePylonSnap.fromScan(List.of(new Slot(p, true, 1, code))).get(0);
+                AirbornePylonSnap.write(buf, single);
+                var copy = AirbornePylonSnap.read(buf);
+                require(copy.kind == code && copy.rail == 0 && copy.radarAam(), "medium single rack round trip");
+                AamKind expected = code == 20 ? AamKind.SARH_FOX1
+                        : code == 83 ? AamKind.ARH_FOX3_MED : AamKind.ARH_FOX3_MED_2;
+                require(copy.aamKind() == expected, "medium single seeker");
+                require(copy.hudTag().equals(code == 20 ? "AAM-M" : code == 83 ? "RAD-A" : "RAD-D"), "medium HUD");
+            }
+            require(!FleetRackKinds.imported(85) && !FleetRackKinds.imported(86), "other single and quad racks");
             for (byte kind : kinds) {
                 AirborneRackFirePacket.encode(new AirborneRackFirePacket(p.above(), p, 91L, 4, kind), buf);
                 require(AirborneRackFirePacket.decode(buf).expectedKind == kind, "all cockpit kinds wire");

@@ -129,9 +129,7 @@ if __name__=='__main__':
     for key in ('medium_radar_a','medium_radar_d_missile'):
         entry=registry.split('register("'+key+'",',1)[1].split(';',1)[0]
         assert 'of(Missile2tansheEntity::new' in entry and 'setCustomClientFactory' not in entry,key
-    files={**BASE_FILES,'RackRadarTest':SHARED,'RackRadarNativeTest':TEST,
-           'FleetRackKinds':(ROOT/'fleet/FleetRackKinds.java').read_text(encoding='utf-8'),
-           'MediumAamSource':(ROOT/'guidance/aam/MediumAamSource.java').read_text(encoding='utf-8')}
+    files={**BASE_FILES,'RackRadarTest':SHARED,'RackRadarNativeTest':TEST}
     for name in ['FarMissile1rackgoProcedure','Missile2rackgoProcedure','Groundmissile3goProcedure']:
         files[name]=(ROOT/('bread/procedures/'+name+'.java')).read_text(encoding='utf-8')
     run(files,S,B+'crew.RackRadarNativeTest',[

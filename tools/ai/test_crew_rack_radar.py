@@ -111,7 +111,7 @@ FILES={name:(ROOT/path).read_text(encoding='utf-8') for name,path in {
  'MediumAamSource':'guidance/aam/MediumAamSource.java','FleetRackKinds':'fleet/FleetRackKinds.java'}.items()}
 
 def run(files,stubs,main,mutants=()):
-    cp=CP_FILE.read_text(encoding='utf-8').strip()
+    cp=Path(os.environ.get('RADAR_RACKS_CP',CP_FILE)).read_text(encoding='utf-8-sig').strip()
     with tempfile.TemporaryDirectory(prefix='crew-rack-radar-') as tmp:
         sources=[]
         for name,body in stubs.items():

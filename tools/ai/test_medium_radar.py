@@ -30,6 +30,8 @@ def block(file, signature):
 
 
 STUBS = {
+    'bread.entity.Lmur305TvguidedtansheEntity':
+        'public class Lmur305TvguidedtansheEntity extends net.minecraft.world.entity.Entity {}',
     'net.minecraft.world.entity.Entity': '''public class Entity {
         private final java.util.Map<String,String> tags = new java.util.HashMap<>();
         public Entity getPersistentData(){return this;}
@@ -107,6 +109,12 @@ public class MediumRadarProbe {
         equal(a.gimbalLimitDeg(),gimbal,path+" gimbal"); equal(a.gimbalSlewDeg(),slew,path+" slew");
         equal(a.memoryHoldTicks(),hold,path+" hold"); equal(a.memoryLostTicks(),lost,path+" lost");
         equal(a.warheadScale(),warhead,path+" warhead");
+        if (rack==83 || rack==87) {
+            check(!a.mediumSeekerReady(pit+1,true,false), path+" no early switch");
+            check(!a.mediumSeekerReady(pit-1,false,false), path+" delayed salvo");
+            check(a.mediumSeekerReady(pit,true,false), path+" activation boundary");
+            check(a.mediumSeekerReady(pit+1,true,true), path+" retained after activation");
+        } else check(!a.mediumActive(), path+" original activation rule");
         var p = MissileFlightProfiles.forEntity(e);
         check(p.equals(MissileFlightProfiles.forClass(path)),path+" preview");
         equal(p.maxTurnDegPerTick(),turn,path+" turn"); equal(p.maxSpeed(),maxSpeed,path+" speed");
