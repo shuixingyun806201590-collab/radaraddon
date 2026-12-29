@@ -3,6 +3,10 @@ package com.yourname.radaraddon.client;
 import java.util.HashSet;
 import java.util.Set;
 import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.yourname.radaraddon.client.eo.RackSeekerTile;
+import com.yourname.radaraddon.client.eo.RackSightClip;
+import com.yourname.radaraddon.client.eo.FlightPhotoFrame;
+import com.yourname.radaraddon.testflight.craft.client.FlightPhotoView;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -54,14 +58,15 @@ public final class LaserPodFlirEffects {
     private LaserPodFlirEffects(){}
 
     private static boolean localPass(){
-        return LaserPodClientController.localThermal() && !MissileChaseFeedCapture.isCapturing()
-                && !MissileChaseCamController.isActive() && !m1Active() && !RcwsFeedCapture.thermalActive();
+        if (MissileChaseFeedCapture.capturingThermalPose()) return true;
+        return FlightPhotoView.cinematic() && RackSeekerTile.localThermal() && !CameraOwnership.feedCapturing()
+                && !isFlirActive() && !MC.options.hideGui && MC.screen == null && FlightPhotoView.blend() > .2;
     }
 
     public static boolean isFlirActive(){
         if(MissileChaseFeedCapture.isCapturing())return false;
         if(MissileChaseCamController.isActive())return MissileChaseCamController.isThermalSeeker();
-        return LaserPodClientController.isActive()&&!LaserPodClientController.localSight()&&LaserPodClientController.isFlirMode()
+        return LaserPodClientController.isActive()&&LaserPodClientController.isFlirMode()
                 ||m1Active()||RcwsFeedCapture.thermalActive()
                 ||WingmanEoFeedCapture.isCapturing()&&DroneStationTgpKeys.flirWanted();
     }
@@ -195,14 +200,16 @@ public final class LaserPodFlirEffects {
         maskReady=false;
         try(WorldRenderState state=new WorldRenderState()){
             RenderTarget main=MC.getMainRenderTarget();
-            com.yourname.radaraddon.client.eo.EoTgpLayout.Clip clip=null;
-            if(local){
+            RackSightClip clip=null;
+            if (MissileChaseFeedCapture.capturingThermalPose()) {
+                clip=RackSightClip.feed(main.viewWidth,main.viewHeight);
+            } else if(local){
                 var window=MC.getWindow();
                 int w=window.getGuiScaledWidth(), h=window.getGuiScaledHeight();
-                if(window.getWidth()<1||window.getHeight()<1)return;
+                if(w<216||h<184||window.getWidth()<1||window.getHeight()<1)return;
                 double scale=window.getGuiScale();
-                clip=com.yourname.radaraddon.client.eo.EoTgpLayout.interior(w,h,
-                        com.yourname.radaraddon.client.eo.EoTgpHud.sightHalf(w,h),
+                clip=RackSightClip.interior(w,h,
+                        FlightPhotoFrame.sightHalf(w,h,FlightPhotoView.zoom()),
                         scale*main.viewWidth/window.getWidth(),scale*main.viewHeight/window.getHeight(),
                         main.viewWidth,main.viewHeight);
             }

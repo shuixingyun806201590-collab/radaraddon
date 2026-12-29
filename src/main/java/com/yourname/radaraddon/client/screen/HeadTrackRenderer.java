@@ -207,7 +207,7 @@ public class HeadTrackRenderer {
                 && !PeriscopeClientController.isActive && !CannonScopeClientController.isActive
                 && !BatteryTelescopeClientController.isActive) {
             if (com.yourname.radaraddon.testflight.craft.client.FlightPhotoView.routeKey())
-                LaserPodClientController.requestAirborneView();
+                com.yourname.radaraddon.client.eo.EoClientSession.requestEnter();
         }
         if (activeRadarPos == null && activeFcrPos == null) return;
         if (HudScaleScreen.isOpen(mc)) {
@@ -369,7 +369,7 @@ public class HeadTrackRenderer {
             com.yourname.radaraddon.client.hmd.AirborneFcrHud.markArm(activeFcrPos);
         }
         while (KeyBindings.HUD_EO.consumeClick()) {
-            LaserPodClientController.requestAirborneView();
+            com.yourname.radaraddon.client.eo.EoClientSession.requestEnter();
         }
         while (KeyBindings.HUD_GUN.consumeClick()) {
         }
@@ -467,7 +467,7 @@ public class HeadTrackRenderer {
             }
         }
         while (KeyBindings.HUD_EO.consumeClick()) {
-            LaserPodClientController.requestAirborneView();
+            com.yourname.radaraddon.client.eo.EoClientSession.requestEnter();
         }
         while (KeyBindings.HUD_GUN.consumeClick()) {
         }

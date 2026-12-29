@@ -10,6 +10,8 @@ import com.yourname.radaraddon.client.display.MissileChaseFeedCapture;
 import com.yourname.radaraddon.client.hmd.HudRadarScope;
 import com.yourname.radaraddon.client.HeadTrackRenderer;
 import com.yourname.radaraddon.client.KeyBindings;
+import com.yourname.radaraddon.client.RackClearance;
+import com.yourname.radaraddon.vs2.WorldShipRayClip;
 import com.yourname.radaraddon.testflight.craft.client.CraftClient;
 import com.yourname.radaraddon.testflight.craft.client.FlightPhotoView;
 import com.yourname.radaraddon.eo.net.EoAction;
@@ -76,13 +78,100 @@ public final class RackSeekerTile {
     private RackSeekerTile() {}
 
     public static boolean active() { return rack != null; }
-    public static boolean controlling() { return rack != null && controlling && !slaved; }
+    private static final RackClearance clearance = new RackClearance();
+    private static long lastPose;
+    private static boolean thermal, wasN;
+    private static int thermalSeat = -1;
+
+    // Short T owns the main photo frame by default, or the fixed-pose feed on legacy clients.
+    // I can uncage a seeker independently and must never engage the flight assist.
+    public static boolean controlling() {
+        return uncaged() || FlightPhotoView.cinematic() && FlightPhotoView.selected() && CraftClient.ownsView();
+    }
+    private static boolean uncaged() { return rack != null && controlling && !slaved; }
+    public static boolean shortControl() {
+        return FlightPhotoView.selected() && (FlightPhotoView.cinematic() || flightFollowing)
+                && controlling() && CraftClient.ownsView();
+    }
+    private static boolean ballistic(byte kind) {
+        return LaserPodRackScan.isRocketKind(kind) || LaserPodRackScan.isDumbBombKind(kind);
+    }
+    public static boolean followNose() {
+        var p = shortControl() ? FlightPhotoWeapons.selected() : null;
+        return p != null && ballistic(p.kind());
+    }
+
+    public static void resetShortView() {
+        clearance.reset();
+        lastPose = 0;
+        thermal = false;
+        thermalSeat = -1;
+        wasN = false;
+    }
+
+    public static void enterShortView() {
+        resetShortView();
+        // A previous full-screen pod channel press must not toggle the new short-T session.
+        while (EoKeys.CHANNEL.consumeClick()) {}
+        wasN = EoKeys.down(EoKeys.CHANNEL);
+    }
+
+    public static boolean localThermal() {
+        var mc = Minecraft.getInstance();
+        return thermal && mc.player != null && mc.player.getVehicle() != null
+                && mc.player.getVehicle().getId() == thermalSeat && shortControl();
+    }
+
+    private static void tickShortView(Minecraft mc) {
+        if (!shortControl()) { resetShortView(); return; }
+        boolean down = EoKeys.down(EoKeys.CHANNEL);
+        boolean toggle = (EoKeys.CHANNEL.consumeClick() || down && !wasN) && mc.screen == null && mc.isWindowActive();
+        while (EoKeys.CHANNEL.consumeClick()) {}
+        wasN = down;
+        if (thermal && !localThermal()) thermal = false;
+        if (toggle && thermal) { thermal = false; return; }
+        if (!toggle && (!thermal || mc.player.tickCount % 20 != 0)) return;
+        Object ship = VsPhysics.seatedShip(mc.player);
+        long id = VsPhysics.shipId(ship);
+        thermal = ship != null && id != 0 && id != -1 && FlightPhotoSource.hasPod(mc, ship, id);
+        thermalSeat = thermal ? mc.player.getVehicle().getId() : -1;
+        if (toggle && !thermal) say(mc, "§e需要本机光电吊舱");
+    }
+
+    /** Ray and offset stay in the carrier frame. Never change the launch or lock origin. */
+    public static Vec3 clearCamera(Object ship, Vec3 origin, Vec3 direction, double dt) {
+        var mc = Minecraft.getInstance();
+        var selected = shortControl() ? FlightPhotoWeapons.selected() : null;
+        long id = VsPhysics.shipId(ship);
+        if (selected == null || id == 0 || id == -1 || id != VsPhysics.shipId(VsPhysics.seatedShip(mc.player))) {
+            clearance.reset();
+            return origin;
+        }
+        var bounds = VsPhysics.localBounds(ship);
+        Vec3 forward = CraftClient.podForward(ship);
+        Vec3 nose = forward == null ? null : VsPhysics.directionToLocal(ship, forward, true);
+        Vec3 local = VsPhysics.pointToLocal(ship, origin, true);
+        Vec3 ray = VsPhysics.directionToLocal(ship, direction, true);
+        if (bounds == null || nose == null || local == null || ray == null || !(ray.lengthSqr() > 1e-8)) return origin;
+        Vec3 wing = new Vec3(-nose.z, 0, nose.x).normalize();
+        if (!(wing.lengthSqr() > .5)) return origin;
+        Vec3 step = ray.normalize().scale(32);
+        var mount = selected.rackPos();
+        double side = Vec3.atCenterOf(mount).subtract(bounds.getCenter()).dot(wing);
+        clearance.update(id, mount.asLong(), side, dt, (x, down) -> {
+            Vec3 from = local.add(wing.x*x, -down, wing.z*x);
+            return WorldShipRayClip.clipShipyard(mc.level, id, from, from.add(step)) != null;
+        });
+        if (clearance.side() == 0 && clearance.down() == 0) return origin;
+        Vec3 shift = VsPhysics.directionToWorld(ship, wing.scale(clearance.side()).add(0, -clearance.down(), 0), true);
+        return shift == null ? origin : origin.add(shift);
+    }
     /** State only: nested video rendering temporarily releases CraftClient's view, not this session. */
-    public static boolean flightFollowing() { return flightFollowing && controlling(); }
+    public static boolean flightFollowing() { return flightFollowing && uncaged(); }
 
     /** Shared F/G bindings belong to the seeker while it is controlled, including remapped keys. */
     public static boolean ownsBinding(KeyMapping key) {
-        return FlightPhotoOptics.ownsBinding(key) || controlling() && (key.getKey().equals(EoKeys.TRACK.getKey())
+        return FlightPhotoOptics.ownsBinding(key) || uncaged() && (key.getKey().equals(EoKeys.TRACK.getKey())
                 || key.getKey().equals(EoKeys.UNTRACK.getKey())
                 || flightFollowing && key.getKey().equals(EoKeys.LASER.getKey()));
     }
@@ -113,7 +202,7 @@ public final class RackSeekerTile {
         Minecraft mc = Minecraft.getInstance();
         if (!CraftClient.ownsView() || mc.screen != null || !mc.isWindowActive()) return false;
         AirbornePylonSnap p = selectedPylon();
-        if (p == null || !p.loaded() || p.pos() == null || !LaserPodRackScan.isOpticalSeekerKind(p.kind())) return false;
+        if (p == null || !p.loaded() || p.pos() == null || !(LaserPodRackScan.isOpticalSeekerKind(p.kind()) || ballistic(p.kind()))) return false;
         if (level != mc.level || !p.pos().equals(rack)) {
             stop(); rack = p.pos().immutable(); level = mc.level; yaw = pitch = 0;
         }
@@ -127,7 +216,7 @@ public final class RackSeekerTile {
         acquirePending = false;
         lastAimMs = 0;
         wasF = EoKeys.down(EoKeys.TRACK); wasG = EoKeys.down(EoKeys.UNTRACK); wasL = EoKeys.down(EoKeys.LASER);
-        if (!ownsSession() || !ownFlightSession) beginOwnSession();
+        if (!ballistic(p.kind()) && (!ownsSession() || !ownFlightSession)) beginOwnSession();
         say(mc, "§a翼侧导引头：鼠标驾驶  " + EoTgpHud.key(EoKeys.LASER) + " 吊舱激光  " + EoTgpHud.key(EoKeys.TRACK) + " 锁定  "
                 + EoTgpHud.key(KeyBindings.HUD_EO) + " 视角 / " + EoTgpHud.key(EoKeys.RACK_SEEKER) + " 视窗");
         return true;
@@ -179,7 +268,7 @@ public final class RackSeekerTile {
 
     /** Mouse while uncaged: slews the head; finer at the seeker's narrow field of view. */
     public static boolean captureMouse(double dYawDeg, double dPitchDeg) {
-        if (!controlling() || flightFollowing) return false;
+        if (!uncaged() || flightFollowing) return false;
         if (Minecraft.getInstance().screen != null) return true;
         float k = FOV / 70f;
         if (dYawDeg != 0 || dPitchDeg != 0) aimDirty = true;
@@ -189,7 +278,7 @@ public final class RackSeekerTile {
     }
 
     public static boolean ownsFireKey() {
-        return controlling() || FlightPhotoOptics.controlsRack();
+        return uncaged() && ownsSession() || FlightPhotoOptics.controlsRack();
     }
 
     /** Fire key while uncaged. The server answers with the result or the reason on screen. */
@@ -202,6 +291,7 @@ public final class RackSeekerTile {
     public static void onClientTick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
         Minecraft mc = Minecraft.getInstance();
+        tickShortView(mc);
         FlightPhotoOptics.tick(mc);
         // No duplicate seeker camera, nested video capture or key consumption in the cinematic view.
         if (FlightPhotoView.cinematic() && (FlightPhotoOptics.active() || FlightPhotoView.selected())) return;
@@ -234,7 +324,7 @@ public final class RackSeekerTile {
             }
         } else {
             var p = selectedPylon();
-            if (p != null && p.loaded() && p.pos() != null && LaserPodRackScan.isOpticalSeekerKind(p.kind())) {
+            if (p != null && p.loaded() && p.pos() != null && (LaserPodRackScan.isOpticalSeekerKind(p.kind()) || flightFollowing && ballistic(p.kind()))) {
                 want = p.pos();
                 name = p.label();
             }
@@ -371,7 +461,7 @@ public final class RackSeekerTile {
                 Vec3 point = heldPoint(s);
                 direction = point != null && !flightState.awaitingTrackAck(s.ackSeq)
                         ? point.subtract(eye) : flightLook;
-            } else direction = CraftClient.aimDirection();
+            } else direction = followNose() ? Vec3.directionFromRotation(CraftClient.photoPitch(), CraftClient.photoYaw()) : CraftClient.aimDirection();
             if (direction != null && Double.isFinite(direction.lengthSqr()) && direction.lengthSqr() > 1e-10) flightLook = direction.normalize();
             direction = flightLook;
         } else if (s != null && s.aim != null && (slaved || controlling() && !aimDirty
@@ -389,6 +479,12 @@ public final class RackSeekerTile {
             float p = (float) Math.toDegrees(-Math.asin(Math.max(-1, Math.min(1, look.y))));
             frameUp = Vec3.directionFromRotation(p - 90, y);
         } else frameUp = up;
+        if (flightFollowing && shortControl()) {
+            long now = System.nanoTime();
+            eye = clearCamera(VsPhysics.shipAt(mc.level, rack), eye, look,
+                    lastPose == 0 ? 0 : (now - lastPose) * 1e-9);
+            lastPose = now;
+        }
         MissileChaseFeedCapture.requestPose(eye, look, FOV, flightFollowing);
         return true;
     }

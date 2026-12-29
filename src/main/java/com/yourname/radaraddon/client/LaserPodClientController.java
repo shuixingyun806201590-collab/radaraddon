@@ -126,8 +126,7 @@ public final class LaserPodClientController {
     private static Vec3 mountUp = new Vec3(0, 1, 0);
     private static float lookYaw = 0f;
     private static float lookPitch = 0f;
-    private static final RackClearance RACK_CLEARANCE = new RackClearance();
-    private static Vec3 tipPos = Vec3.ZERO, cameraTip = Vec3.ZERO;
+    private static Vec3 tipPos = Vec3.ZERO;
     private static Vec3 tipPosStable = Vec3.ZERO;
     private static Vec3 lookDir = new Vec3(0, 0, 1);
     private static boolean stabInit = false;
@@ -140,7 +139,6 @@ public final class LaserPodClientController {
 
     private static int selectedRack = 0;
     private static boolean noseControl;
-    private static BlockPos noseRack;
     private static java.util.List<LaserPodRackEntry> rackSlots = java.util.List.of();
 
     private static float bodyYaw, bodyPitch;
@@ -191,40 +189,6 @@ public final class LaserPodClientController {
     private static boolean wasBracketR = false;
     /** CCD=false / FLIR=true，仅本机吊舱镜头 */
     private static boolean flirMode = false;
-    private static int requestedSeat = -1, airborneSeat = -1;
-    private static long requestUntil;
-
-    /** Only a T-key grant for the same seat owns the local filter. Direct pod use stays full-screen. */
-    public static void requestAirborneView() {
-        var seat = mc.player == null ? null : mc.player.getVehicle();
-        requestedSeat = seat == null ? -1 : seat.getId();
-        requestUntil = System.nanoTime() + 5_000_000_000L;
-        EoClientSession.requestEnter();
-    }
-
-    public static boolean localSight() { return airborneSeat != -1; }
-
-    public static boolean airborneView() {
-        return isActive && localSight() && sameSeat() && !wsoSession && !MissileChaseCamController.isActive();
-    }
-
-    static boolean localThermal() {
-        return isActive && localSight() && flirMode && sameSeat() && !CameraOwnership.feedCapturing();
-    }
-
-    private static boolean sameSeat() {
-        var seat = mc.player == null ? null : mc.player.getVehicle();
-        return seat != null && !seat.isRemoved() && seat.getId() == airborneSeat;
-    }
-
-    private static boolean equippedPod() {
-        if (!sameSeat() || mc.level == null || activePodPos == null) return false;
-        Object carrier = VsPhysics.seatedShip(mc.player);
-        long id = VsPhysics.shipId(carrier);
-        if (carrier == null || id == 0 || id == -1 || id != VsPhysics.shipId(VsPhysics.shipAt(mc.level, activePodPos))) return false;
-        return mc.level.getBlockState(activePodPos).getBlock() instanceof LaserTargetingPodBlock
-                || com.yourname.radaraddon.client.eo.FlightPhotoSource.hasPod(mc, carrier, id);
-    }
     private static boolean wasLmbDown = false;
     private static boolean wasSpaceDown = false;
     private static final boolean[] wasDigitDown = new boolean[9];
@@ -336,13 +300,8 @@ public final class LaserPodClientController {
                 && !com.yourname.radaraddon.crew.client.CrewOpticalClient.active()
                 && rack != null && rack.loaded() && rack.rackPos() != null
                 && (com.yourname.radaraddon.LaserPodRackScan.isRocketKind(rack.kind())
-                    || com.yourname.radaraddon.LaserPodRackScan.isDumbBombKind(rack.kind())
                     || com.yourname.radaraddon.bombsight.NordenRackGeometry.freeFall(rack.kind()));
-        BlockPos key = next ? rack.rackPos() : null;
-        if (next == noseControl && java.util.Objects.equals(key, noseRack)) return;
-        noseRack = key;
-        RACK_CLEARANCE.reset();
-        com.yourname.radaraddon.testflight.craft.client.CraftClient.releasePodAim();
+        if (next == noseControl) return;
         if (noseControl) rememberPilotLook();
         noseControl = next;
         EoMouseInput.BUFFER.clear();
@@ -565,7 +524,6 @@ public final class LaserPodClientController {
 
         isActive = true;
         solvedPoseFrame = -1L;
-        RACK_CLEARANCE.reset();
         activePodPos = pos.immutable();
         wingmanEntityId = wingmanId;
         wingmanLocalPod = (localPod != null && !localPod.equals(BlockPos.ZERO)) ? localPod.immutable() : null;
@@ -656,10 +614,7 @@ public final class LaserPodClientController {
         fireSuppressTicks = 0;
         fireBlockedUntilMs = 0;
         flirMode = false;
-        airborneSeat = wingmanId == 0 && !com.yourname.radaraddon.crew.client.CrewOpticalClient.active()
-                && System.nanoTime() <= requestUntil ? requestedSeat : -1;
-        requestedSeat = -1;
-        wasNDown = EoKeys.down(EoKeys.CHANNEL);
+        wasNDown = false;
         edgeGraceTicks = 40;
         LaserPodFlirEffects.onFlirChanged(false);
         if (mc.mouseHandler != null) mc.mouseHandler.grabMouse();
@@ -686,12 +641,8 @@ public final class LaserPodClientController {
         LASER_COMMAND.reset();
         if (noseControl && !seekerOwnsView) rememberPilotLook();
         isActive = false;
-        airborneSeat = requestedSeat = -1;
         noseControl = false;
-        noseRack = null;
-        com.yourname.radaraddon.testflight.craft.client.CraftClient.releasePodAim();
         preCueAimPending = false;
-        RACK_CLEARANCE.reset();
         activePodPos = null; EoKeyLatch.clear();
         wingmanEntityId = 0;
         wingmanLocalPod = null;
@@ -831,7 +782,7 @@ public final class LaserPodClientController {
         }
         cameraEntity = new PeriscopeCameraEntity(cl);
         cameraEntity.setId(LOCAL_ENTITY_ID);
-        cameraEntity.snapTo(cameraTip, lookYaw, lookPitch);
+        cameraEntity.snapTo(tipPos, lookYaw, lookPitch);
         mc.setCameraEntity(cameraEntity);
     }
 
@@ -840,7 +791,7 @@ public final class LaserPodClientController {
             spawnCamera();
             return;
         }
-        cameraEntity.snapTo(cameraTip, lookYaw, lookPitch);
+        cameraEntity.snapTo(tipPos, lookYaw, lookPitch);
         if (mc.getCameraEntity() != cameraEntity) {
             mc.setCameraEntity(cameraEntity);
         }
@@ -857,8 +808,8 @@ public final class LaserPodClientController {
         if (MissileChaseCamController.isActive()) return;
         if (nestedFeedCapture() || camera != mc.gameRenderer.getMainCamera()) return;
         solveRenderPose();
-        if (cameraTip == null || cameraTip.lengthSqr() < 1.0) return;
-        trySetPositionVS(camera, cameraTip);
+        if (tipPos == null || tipPos.lengthSqr() < 1.0) return;
+        trySetPositionVS(camera, tipPos);
     }
 
     private static float posePartial() {
@@ -1037,12 +988,12 @@ public final class LaserPodClientController {
         }
 
         if (noseControl) {
-            var sight = com.yourname.radaraddon.testflight.craft.client.CraftClient.podSight();
-            if (sight == null || sight.lengthSqr() < 1e-8) sight = mountForward;
-            // Keep the reticle on the world-space pilot target. Clamp only the gimbal handover.
-            worldLookDir = sight;
+            var forward = com.yourname.radaraddon.testflight.craft.client.CraftClient.podForward(ship);
+            Vec3 nose = forward != null && forward.lengthSqr() > 1e-8 ? forward.normalize() : mountForward;
+            // Save a reachable gimbal angle for handover, but keep the ballistic view on the nose.
+            worldLookDir = nose;
             applyGimbalClamp(baseYaw, basePitch);
-            worldLookDir = sight;
+            worldLookDir = nose;
         } else if (stabEnabled || followedTarget != null) {
             // 每帧先回看落点，鼠标增量叠在稳定视线之上，拨杆时也不松开。
             if (stabPointValid) {
@@ -1126,11 +1077,6 @@ public final class LaserPodClientController {
         } else {
             applyTipStabilizer(rawTip);
         }
-        // Camera only. Leave tracking, laser and launch rays on the physical optic.
-        cameraTip = tipPos;
-        if (ship != null && isRackView() && !com.yourname.radaraddon.crew.client.CrewOpticalClient.active())
-            cameraTip = clearRackCamera(tipPos, ship, state, lookDir);
-        else RACK_CLEARANCE.reset();
     }
 
     /** II 型镜头在光学头；旧吊舱沿瞄准短推出。 */
@@ -1171,35 +1117,6 @@ public final class LaserPodClientController {
             if (worldShift != null) mount = mount.add(worldShift);
         }
         return EoOptics.opticalTip(state, mount, look, ship, mountForward);
-    }
-
-    private static Vec3 clearRackCamera(Vec3 tip, Object ship, BlockState state, Vec3 look) {
-        long id = VsPhysics.shipId(ship);
-        if (id == 0 || id == -1) return tip;
-        Vec3 forward = com.yourname.radaraddon.testflight.craft.client.CraftClient.podForward(ship);
-        if (forward != null) forward = VsPhysics.directionToLocal(ship, forward, true);
-        if (forward == null) forward = Vec3.atLowerCornerOf(RackVsLaunch.facing(state).getNormal());
-        Vec3 right = new Vec3(-forward.z, 0, forward.x).normalize();
-        if (right.lengthSqr() < .5) return tip;
-        if (enforceMechanical) {
-            var bounds = VsPhysics.localBounds(ship);
-            Vec3 ray = VsPhysics.directionToLocal(ship, look, true);
-            if (bounds == null || ray == null || !(ray.lengthSqr() > 1e-8)) {
-                RACK_CLEARANCE.reset();
-                return tip;
-            }
-            Vec3 local = RackVsLaunch.localOpticalOrigin(activePodPos, state, RackVsLaunch.facing(state));
-            Vec3 step = ray.normalize().scale(32);
-            double lateral = Vec3.atCenterOf(activePodPos).subtract(bounds.getCenter()).dot(right);
-            RACK_CLEARANCE.update(id, activePodPos.asLong(), lateral, frameSeconds, (side, down) -> {
-                Vec3 from = local.add(right.x * side, -down, right.z * side);
-                return WorldShipRayClip.clipShipyard(mc.level, id, from, from.add(step)) != null;
-            });
-        }
-        if (RACK_CLEARANCE.side == 0 && RACK_CLEARANCE.down == 0) return tip;
-        Vec3 shift = VsPhysics.directionToWorld(ship, new Vec3(right.x * RACK_CLEARANCE.side,
-                -RACK_CLEARANCE.down, right.z * RACK_CLEARANCE.side), true);
-        return shift == null ? tip : tip.add(shift);
     }
 
     public static boolean isRackView() {
@@ -1486,7 +1403,6 @@ public final class LaserPodClientController {
 
     @SubscribeEvent
     public static void onLogout(net.minecraftforge.client.event.ClientPlayerNetworkEvent.LoggingOut event) {
-        requestedSeat = -1;
         EoClientSession.resetLocal();
         LASER_COMMAND.reset();
         if (isActive) finishExit();
@@ -1538,10 +1454,6 @@ public final class LaserPodClientController {
             com.yourname.radaraddon.client.eo.EoTgpCues.reset();
             return;
         }
-        if (localSight() && flirMode && (!sameSeat() || (mc.player.tickCount % 20 == 0 && !equippedPod()))) {
-            flirMode = false;
-            if (!MissileChaseCamController.isActive()) LaserPodFlirEffects.onFlirChanged(false);
-        }
         com.yourname.radaraddon.client.eo.EoTgpCues.tick();
         if (mc.player != null && (mc.player.tickCount % 10) == 0) {
             MitlFlightRoster.harvestLocal();
@@ -1567,7 +1479,7 @@ public final class LaserPodClientController {
                     followBlockedUntilSeq = -1L;
                 }
                 boolean thermal = optical.channel == 1;
-                if (!localSight() && thermal != flirMode) { flirMode = thermal; LaserPodFlirEffects.onFlirChanged(flirMode); }
+                if (thermal != flirMode) { flirMode = thermal; LaserPodFlirEffects.onFlirChanged(flirMode); }
             }
         }
         // 弹头 MITL 占用镜头时，吊舱会话保留但不抢相机/按键
@@ -1728,17 +1640,7 @@ public final class LaserPodClientController {
 
         // N = CCD / FLIR 热成像
         boolean n = EoKeys.down(EoKeys.CHANNEL);
-        if (localSight()) {
-            drain(EoKeys.CHANNEL);
-            if (n && !wasNDown) {
-                if (flirMode || equippedPod()) {
-                    flirMode = !flirMode;
-                    LaserPodFlirEffects.onFlirChanged(flirMode);
-                    feedbackMsg = flirMode ? "框内热像已开启" : "框内热像已关闭";
-                } else feedbackMsg = "需要本机光电吊舱";
-                feedbackUntilMs = System.currentTimeMillis() + 1200;
-            }
-        } else if (n && !wasNDown) {
+        if (n && !wasNDown) {
             if (flirMode && !LaserPodFlirEffects.isBlackHot()) {
                 // Polarity is display-only: no server round trip, the IR channel stays as it is.
                 LaserPodFlirEffects.setBlackHot(true);

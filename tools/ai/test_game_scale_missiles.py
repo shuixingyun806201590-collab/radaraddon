@@ -117,17 +117,20 @@ public class GameScaleProbe {
  }
  static void hover(String id,MissileFlightProfile p,double muzzle,int height,int range) {
   double x=0,y=height,vx=muzzle,vy=0,bx=1,by=0,min=height,slope=Double.NEGATIVE_INFINITY;
-  double top=com.yourname.radaraddon.fleet.SpikeAttackPath.height(range);
+  double top=com.yourname.radaraddon.fleet.SpikeAttackPath.height(range,p==MissileFlightProfiles.LMUR_305);
   for(int tick=0;tick<500;tick++){
    double d=range-x, speed=Math.hypot(vx,vy);
    FlightSample s=sample(p,tick,speed,false,0);
    s.gravity=false;s.px=x;s.py=64+y;s.vx=vx;s.vy=vy;s.bodyX=bx;s.bodyY=by;
    s.distAim=Math.hypot(d,y);
    if(s.distAim<120)s.structG=p.structGTerminal();
-   double offset=com.yourname.radaraddon.fleet.SpikeAttackPath.offset(top,d);
+   double offset=com.yourname.radaraddon.fleet.SpikeAttackPath.offset(top,d,p==MissileFlightProfiles.LMUR_305);
    if(tick%4==0)slope=com.yourname.radaraddon.fleet.FleetTerrainCourse.scan(x,64+y,0,d,0,d,speed,64,(a,b)->64).slope();
    double[] want=com.yourname.radaraddon.fleet.FleetAimCommand.direction(d,d<=24?offset-y:Math.max(offset-y,d*slope),0,FlightKernelWork.availableG(s,s.py,speed));
-   if(s.distAim>=80)s.structG=p.structGMid();
+   boolean direct=p==MissileFlightProfiles.LMUR_305 && com.yourname.radaraddon.fleet.SpikeAttackPath.direct(d);
+   if(direct)want=new double[]{d/s.distAim,-y/s.distAim,0};
+   s.terminal=direct || s.distAim<=80;
+   s.structG=p.structG(s.terminal);
    s.desiredX=want[0];s.desiredY=want[1];s.protectRackDeparture();
    check(s.rackClearance==(tick<18),"release window");
    var w=FlightKernelWork.integrate(s,1);
@@ -135,18 +138,27 @@ public class GameScaleProbe {
     check(speed(w)>=p.minControlSpeed(),"turn retains control "+id+" "+at);
     System.out.printf(Locale.ROOT,"TURN,%s,%d,%.4f,%.4f%n",id,at,speed,speed(w));
    }
+   check(speed(w)>=p.minControlSpeed() && !w.gravity,"lost control "+id);
    vx=w.vx;vy=w.vy;bx=w.bodyX;by=w.bodyY;
    double u=Math.max(0,Math.min(1,(d*vx-y*vy)/(vx*vx+vy*vy)));
    if(vy<0 && y+vy<0)u=Math.min(u,-y/vy);
    double miss=Math.hypot(d-u*vx,y+u*vy);
-   double step=miss<2?u:1;
+   double step=1;
    x+=step*vx;y+=step*vy;
    if(tick<40) {
     min=Math.min(min,y);
     System.out.printf(Locale.ROOT,"HOVER,%s,%d,%d,%d,%.5f,%.5f%n",id,height,range,tick+1,y,speed(w));
     check(!w.gravity && speed(w)>=p.minControlSpeed() && (y>0 || d<10),"early drop/stall "+id);
    }
-   if(miss<2){
+   if(height==20 && range==600 && id.equals("EO")){
+    for(int at:new int[]{600,300,150,80,0})if(at==0?(y<=0||x>=range):(d>=at&&d-vx<at)){
+     double normal=400*Math.abs(s.vx*vy-s.vy*vx)/speed;
+     System.out.printf(Locale.ROOT,"DIVE,%d,t=%d,y=%.3f,v=%.4f,ay=%.3f,cap=%.0f,angle=%.3f,miss=%.4f%n",
+          at,tick+1,s.py-64,speed(w),normal,s.structG,Math.toDegrees(Math.atan2(vy,vx)),miss);
+    }
+   }
+   if(y<=0 || x>=range){
+    check(miss<2,"segment miss "+id+" "+height+" "+range+" "+miss);
     check(vy<0,"terminal dive");
     System.out.printf(Locale.ROOT,"IMPACT,%s,%d,%d,%d,%.3f,%.3f,%.3f%n",id,height,range,tick+1,min,speed(w),miss);
     return;
@@ -156,7 +168,7 @@ public class GameScaleProbe {
   throw new AssertionError(id+" timeout");
  }
  public static void main(String[] args){
-  for(int height:new int[]{15,20,25})for(int range:new int[]{150,400,800}) {
+  for(int height:new int[]{15,20,25})for(int range:new int[]{150,400,600,800}) {
    hover("SPIKE",FleetRound.SPIKE.profile(),.85,height,range);
    hover("EO",MissileFlightProfiles.LMUR_305,2,height,range);
   }
@@ -214,12 +226,12 @@ public class GameScaleProbe {
   profile("GENERIC_ARM",MissileFlightProfiles.forClass("ArmmissiletansheEntity"),250);
   var lmur=MissileFlightProfiles.forClass("com.yourname.radaraddon.bread.entity.Lmur305TvguidedtansheEntity");
   check(lmur==MissileFlightProfiles.forClass("radaraddon:lmur_305"),"LMUR class and registry use one profile");
-  check(lmur.maxSpeed()==2.8 && lmur.minSpeed()==1.05 && lmur.minControlSpeed()==.50
-        && lmur.maxDiveAngleDeg()==80 && lmur.thrustPerTick()==.085 && lmur.boostTicks()==45
-        && lmur.boostThrustMultiplier()==2.20 && lmur.burnTicks()==360 && lmur.maxTurnDegPerTick()==11
-        && lmur.structGMid()==220 && lmur.structGTerminal()==300 && lmur.inducedCoeff()==.0032
+  check(lmur.maxSpeed()==3.0 && lmur.minSpeed()==1.05 && lmur.minControlSpeed()==.45
+        && lmur.maxDiveAngleDeg()==90 && lmur.thrustPerTick()==.085 && lmur.boostTicks()==45
+        && lmur.boostThrustMultiplier()==2.20 && lmur.burnTicks()==360 && lmur.maxTurnDegPerTick()==14
+        && lmur.structGMid()==260 && lmur.structGTerminal()==380 && lmur.inducedCoeff()==.0022
         && lmur.poweredDrag()==.9992 && lmur.coastDrag()==.9945, "LMUR base values");
-  profile("LMUR_305",lmur,140);
+  profile("LMUR_305",lmur,150);
   profile("GENERIC_AGM",MissileFlightProfiles.forClass("Agm1tansheEntity"),120);
   profile("GENERIC_TOP_ATTACK",MissileFlightProfiles.forClass("Agm2tansheEntity"),120);
   check(MissileFlightProfiles.forClass("Agm2tansheEntity").topAttack(),"AGM top attack classification preserved");

@@ -33,12 +33,16 @@ public final class FlightPhotoFrame {
         return zoomText;
     }
 
+    public static int sightHalf(int w, int h, double zoom) {
+        return OpticalSightHud.half(FlightPhotoTvLayout.half(w,h), zoom, FlightPhotoOptics.controlsRack());
+    }
+
     public static void cinematic(GuiGraphics g, Minecraft mc, double blend, double hold, double zoom,
                                  Vec3 point, String code, double snap) {
         int w = g.guiWidth(), h = g.guiHeight();
         if (w < 216 || h < 184 || blend <= .2 && hold < .05) return;
         g.drawManaged(() -> {
-            int half = OpticalSightHud.half(FlightPhotoTvLayout.half(w,h), zoom, FlightPhotoOptics.controlsRack());
+            int half = sightHalf(w, h, zoom);
             if (blend > .2) {
                 FlightPhotoRecognition.draw(g, mc, w, h, blend);
                 int ink = fade(EoTgpHud.SYM, blend), warm = fade(EoTgpHud.CAUTION, blend);

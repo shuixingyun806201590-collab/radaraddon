@@ -46,12 +46,6 @@ public final class EoTgpHud {
         laserWasOn = false;
     }
 
-    public static int sightHalf(int w, int h) {
-        return OpticalSightHud.half(Math.min(w/2 - 6, Math.max(40,h/2 - 54)),
-                EoCameraMath.screenGain(EoCameraMath.POD_FOV[0],LaserPodClientController.getLastFovDeg()),
-                LaserPodClientController.isRackView());
-    }
-
     public static void draw(GuiGraphics g, int w, int h) {
         draw(g, w, h, false, null, null);
     }
@@ -81,7 +75,9 @@ public final class EoTgpHud {
         boolean ballistic = rack != null && rack.loaded() &&
                 (com.yourname.radaraddon.bombsight.NordenRackGeometry.freeFall(rack.kind())
                         || LaserPodRackScan.isRocketKind(rack.kind()));
-        int half = sightHalf(w, h);
+        int half = OpticalSightHud.half(Math.min(w/2 - 6, Math.max(40,h/2 - 54)),
+                EoCameraMath.screenGain(EoCameraMath.POD_FOV[0],LaserPodClientController.getLastFovDeg()),
+                LaserPodClientController.isRackView());
         box(g,cx-half,cy-half,cx+half,cy+half,SYM);
         crosshair(g, L, tracking ? 26 : 16);
         if (!ballistic) gate(g, font, mc, s, track, code, w, h, now);
@@ -411,9 +407,8 @@ public final class EoTgpHud {
     }
 
     private static void hints(GuiGraphics g, Font font, EoTgpLayout L) {
-        String a = key(EoKeys.TRACK) + " 锁定/解锁   " + key(EoKeys.LASER) + " 激光   " + (LaserPodClientController.localSight()
-                ? key(EoKeys.CHANNEL) + " 框内热像" : key(EoKeys.CHANNEL) + " TV/白热/黑热")
-                + "   滚轮 视场   Shift+滚轮 挂架";
+        String a = key(EoKeys.TRACK) + " 锁定/解锁   " + key(EoKeys.LASER) + " 激光   " + key(EoKeys.CHANNEL)
+                + " TV/白热/黑热   滚轮 视场   Shift+滚轮 挂架";
         String b = key(EoKeys.SEEKER) + " 弹头   " + key(EoKeys.PREVIOUS) + key(EoKeys.NEXT) + " 选弹   "
                 + key(EoKeys.GPS) + " 装定GPS   " + key(EoKeys.PANEL) + " 面板   " + key(EoKeys.DECLUTTER) + " 完整显示   "
                 + key(KeyBindings.HUD_EO) + " 退出";

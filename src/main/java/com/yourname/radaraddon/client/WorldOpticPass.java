@@ -58,7 +58,7 @@ public final class WorldOpticPass {
     }
 
     static void processColor(PostChain chain, RenderTarget main, float partialTick,
-                             com.yourname.radaraddon.client.eo.EoTgpLayout.Clip clip) {
+                             com.yourname.radaraddon.client.eo.RackSightClip clip) {
         RenderSystem.disableScissor();
         if (GL11.glIsEnabled(GL11.GL_SCISSOR_TEST)) GL11.glDisable(GL11.GL_SCISSOR_TEST);
         RenderSystem.colorMask(true, true, true, true);

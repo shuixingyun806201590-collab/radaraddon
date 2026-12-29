@@ -30,7 +30,7 @@ public final class CraftFlightHud {
     @SubscribeEvent public static void beginFrame(RenderGuiEvent.Pre e){railWidth=0;}
     public static void helmet(int y,int width){railY=y;railWidth=width;}
     private static final int[] BIG=ring(10),SMALL=ring(4);
-    private static boolean active(){var mc=Minecraft.getInstance();return (CraftClient.ownsView()||CraftClient.steeringPod())&&mc.screen==null&&!mc.options.hideGui;}
+    private static boolean active(){var mc=Minecraft.getInstance();return CraftClient.ownsView()&&mc.screen==null&&!mc.options.hideGui;}
     @SubscribeEvent public static void sample(RenderLevelStageEvent e){
         if(e.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES
             ||com.yourname.radaraddon.client.CameraOwnership.feedCapturing()
