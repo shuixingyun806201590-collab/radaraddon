@@ -61,7 +61,7 @@ public final class CannonImpactFx {
         } else if (visible) {
             boolean delayed = burst==CannonImpact.Burst.INTERNAL;
             Vec3 face = unit(hit.normal(),unit(hit.flight().scale(-1),UP));
-            Vec3 focus = delayed ? at : at.add(face.scale(.055+.1*fx.burstFlash(ammo)));
+            Vec3 focus = delayed ? at : at.add(face.scale(.08+.24*fx.burstFlash(ammo)));
             CannonEffects.burst(focus,hit.gun(),ammo,delayed);
             debris(level,focus,face,material,fx,ammo,delayed);
         }
@@ -154,7 +154,7 @@ public final class CannonImpactFx {
             if (dir.dot(n)<0) dir=reflected(dir,n);
             Vec3 jet = dir.scale(speed*(.4+.81*r.nextDouble()));
             CannonEffects.splinter(at.add(jet.scale(r.nextDouble()*(skip ? .61 : .18))),jet,
-                    (.012+.014*r.nextDouble())*scale);
+                    (.018+.016*r.nextDouble())*scale);
         }
         if (skip) return;
         if (ammo==CannonAmmo.API) {

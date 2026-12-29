@@ -105,9 +105,9 @@ public final class CannonEffects {
         CannonSurfaceFx.fire(packet, origin, bore, right);
         // Brass has an independent budget. One volley can eject several cases even when smoke is full.
         Vec3 port = origin.subtract(bore.scale((gun.halfLength*2 + 6.5)/16))
-                .subtract(right.scale(.9/16)).subtract(up.scale((gun.large() ? 4.25 : 3.25)/16));
+                .add(right.scale(.9/16)).subtract(up.scale((gun.large() ? 4.25 : 3.25)/16));
         for (int i = 0; i < packet.fired(); ++i) {
-            Vec3 toss = up.scale(-vary(.16)).add(right.scale(-vary(.15))).add(bore.scale(noise()*.046));
+            Vec3 toss = up.scale(-vary(.19)).add(right.scale(vary(.21))).add(bore.scale(noise()*.1));
             CannonPuff shell = spawn(CASE, port, toss, drift, CannonCasings.LIFE, fx.caseLength(), 1, .973);
             shell.diameter = fx.caseDiameter();
         }
@@ -122,7 +122,7 @@ public final class CannonEffects {
                 case 40 -> 4;
                 default -> 3;
             };
-            spawn(SHOCK, origin, bore, Vec3.ZERO, life, fx.shockRadius(), .38, 1);
+            spawn(SHOCK, origin, bore, Vec3.ZERO, life, fx.shockRadius(), .48, 1);
         }
         // The count is per pressure pulse. Keep both brake jets balanced as detail drops.
         int count = detail == 2 ? fx.gunGasCount() : detail == 1 ? (fx.gunGasCount()+1)/2 : 0;
@@ -203,8 +203,8 @@ public final class CannonEffects {
     private static void blast(Vec3 origin, CannonVisuals fx, CannonAmmo ammo, boolean internal, int detail) {
         boolean vt = ammo == CannonAmmo.VT;
         double flash = fx.burstFlash(ammo), radius = fx.burstSmoke(ammo), speed = fx.fragmentSpeed(ammo);
-        Vec3 light = origin.add(radial().scale(flash*(vt ? .65 : .18)));
-        spawn(FLASH, light, radial(), Vec3.ZERO, internal ? 1.75 : vt ? 2.2 : 2.8, flash, 1, 1);
+        Vec3 light = origin.add(radial().scale(flash*(vt ? .65 : .048)));
+        spawn(FLASH, light, radial(), Vec3.ZERO, internal ? 1.75 : vt ? 2.2 : 3.1, flash, 1, 1);
         if (detail == 0 && !vt) return;
         // Keep a dense centre. The lobes expand rapidly to the edge, then hang and disperse.
         double life = fx.smokeTicks()*(vt ? 1.46 : internal ? 1.12 : 1.77);

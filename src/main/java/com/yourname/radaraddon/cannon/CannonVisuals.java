@@ -11,17 +11,17 @@ public record CannonVisuals(AircraftCannonProfile reference, int cadence,
         double flashTicks, double vent, double smokeRadius, double smokeTicks, double impactScale) {
     //                             cadence  width   length flash gas  ring   case   trail (W/A/ticks)   flash vent gas (R/ticks) impact
     private static final CannonVisuals LIGHT = new CannonVisuals(
-            AircraftCannonProfile.HMG_127,  4, .038, 2.0,  .55,  3,    0,  .55,  .011, .055,  3,  2.0,     0, .110,  8,  .36);
+            AircraftCannonProfile.HMG_127,  4, .038, 2.0,  .55,  3,    0,  .55,  .011, .055,  3,  2.0,     0, .163,  8,  .36);
     private static final CannonVisuals C20 = new CannonVisuals(
-            AircraftCannonProfile.SINGLE_20,3, .062, 3.0,  .95,  6,  .35,  .75,  .034, .10,  14,  2.1,     0, .194, 14,  .55);
+            AircraftCannonProfile.SINGLE_20,3, .062, 3.0,  .95,  6,  .35,  .75,  .034, .10,  14,  2.1,     0, .34,  14,  .55);
     private static final CannonVisuals C30 = new CannonVisuals(
-            AircraftCannonProfile.SINGLE_30,2, .105, 4.6, 1.55, 10,  .90, 1.00,  .075, .18,  30,  2.25,    0, .320, 21,  .76);
+            AircraftCannonProfile.SINGLE_30,2, .105, 4.6, 1.55, 10,  .90, 1.00,  .075, .18,  30,  2.25,    0, .645, 21,  .76);
     private static final CannonVisuals C40 = new CannonVisuals(
-            AircraftCannonProfile.SINGLE_40,1, .145, 6.0, 2.10, 14, 1.45, 1.25,  .160, .27,  44,  2.5,   .89, .485, 26, 1.00);
+            AircraftCannonProfile.SINGLE_40,1, .145, 6.0, 2.10, 14, 1.45, 1.25,  .160, .27,  44,  2.5,   .89, .89,  26, 1.00);
     private static final CannonVisuals C57 = new CannonVisuals(
-            AircraftCannonProfile.SINGLE_57,1, .195, 7.6, 2.85, 18, 2.10, 1.55,  .270, .35,  60,  2.75, 1.43, .745, 32, 1.21);
+            AircraftCannonProfile.SINGLE_57,1, .195, 7.6, 2.85, 18, 2.10, 1.55,  .270, .35,  60,  2.75, 1.43, 1.19, 32, 1.21);
     private static final CannonVisuals C75 = new CannonVisuals(
-            AircraftCannonProfile.SINGLE_75,1, .260, 9.5, 3.60, 24, 2.90, 1.90,  .460, .45,  80,  3.0,  2.06,1.040, 39, 1.46);
+            AircraftCannonProfile.SINGLE_75,1, .260, 9.5, 3.60, 24, 2.90, 1.90,  .460, .45,  80,  3.0,  2.06,1.57, 39, 1.46);
 
     public static CannonVisuals of(AircraftCannonProfile gun) {
         return switch (gun) {
