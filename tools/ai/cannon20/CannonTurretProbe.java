@@ -66,12 +66,14 @@ import java.util.concurrent.TimeUnit;
  */
 @Mod.EventBusSubscriber(modid="radaraddon",value=Dist.CLIENT)
 public final class CannonTurretProbe {
+    private static final boolean POSE_ONLY=Boolean.getBoolean("cannon20.turret.pose");
     private static final boolean ENABLED = Boolean.getBoolean("cannon20.turret")
             && System.getProperty("tk017.slot")!=null;
     private enum Step { START, MODEL, BELT, EMPTY, HEI, APDS, BUILD, BOARD, WARM, ASSIST, LEFT, RIGHT, LIMIT,
-        MANUAL, CAMERA, DOWN, RETURN, PHOTO, SELECT, LOCK, HIDE, RETAIN, ARC, FIRE, CEASE, UNLOCK, RELEASE,
+        MANUAL, CAMERA, RETURN, PHOTO, SELECT, LOCK, HIDE, RETAIN, ARC, FIRE, CEASE, UNLOCK, RELEASE,
         DAY, DUSK, COOL, DONE }
     private static volatile Step step=Step.START;
+    private static volatile Throwable failedCheck;
     private static int ticks, frames, images, calm, shotsBefore, arc, attempts, sampled;
     private static long first, lastFrame;
     private static Path home, folder;
@@ -83,11 +85,11 @@ public final class CannonTurretProbe {
     private static volatile long shipId, targetId;
     private static Object hull, target;
     private static volatile Vec3 point, shipWorld, targetWorld;
-    private static Vec3 homePos, originTarget;
+    private static Vec3 homePos, originTarget, standPose;
     private static volatile String mode="NONE";
     private static volatile boolean clear;
     private static volatile float yaw, pitch;
-    private static volatile int fired, age;
+    private static volatile int fired, age, linked;
     private static int roundTick;
     private static volatile AutocannonShot testRound;
     private static volatile boolean atPlate;
@@ -190,6 +192,7 @@ public final class CannonTurretProbe {
         Vec3 pivot=VsPhysics.pointToWorld(clientHull,Vec3.atCenterOf(turret),true);
         check(pivot!=null,"client hull transform");
         if (wide) view(pivot.add(0,-.95,-1.75),6.6,-1.25,-2.15,48);
+        else if (step==Step.ASSIST || step==Step.CAMERA) view(pivot.add(0,-.47,-.40),.93,-1.80,-4.55,37);
         else view(pivot.add(0,-.48,-.56),4.15,-1.48,-2.65,38);
     }
 
@@ -208,18 +211,31 @@ public final class CannonTurretProbe {
                 && b.canFire()==clear && b.trackingMode().equals(mode);
     }
     private static void photo(Minecraft mc,String name) throws IOException {
+        if(eye!=null && turret!=null) {
+            // Release the mounted camera for one external exposure, outside all pilot input ticks.
+            boolean prior=com.yourname.radaraddon.client.PeriscopeClientController.isActive;
+            try {
+                if (step==Step.CAMERA) com.yourname.radaraddon.client.PeriscopeClientController.isActive=true;
+                renderNow(mc);
+            } finally {
+                com.yourname.radaraddon.client.PeriscopeClientController.isActive=prior;
+            }
+        }
         if (turret!=null && mc.level.getBlockEntity(turret) instanceof BellyTurretCannonBlockEntity b)
             System.out.println("CTURRET_CLIENT "+name+" yaw="+b.yawDegrees(1)+" pitch="+b.pitchDegrees(1)
                     +" ready="+b.canFire()+" mode="+b.trackingMode()+" eye="+mc.gameRenderer.getMainCamera().getPosition());
         try (var image=Screenshot.takeScreenshot(mc.getMainRenderTarget())) {write(image,name);}
     }
-    private static void sample(Minecraft mc,boolean impact) {
+    private static void renderNow(Minecraft mc) {
         // Slow software rendering can advance several ticks between display swaps. Score whole frames only.
         mc.getMainRenderTarget().bindWrite(true);
         RenderSystem.clear(16640,Minecraft.ON_OSX);
         net.minecraft.client.renderer.FogRenderer.setupNoFog();
         RenderSystem.enableCull();
-        mc.gameRenderer.render(.38f,net.minecraft.Util.getNanos(),true);
+        mc.gameRenderer.render(.90f,net.minecraft.Util.getNanos(),true);
+    }
+    private static void sample(Minecraft mc,boolean impact) {
+        renderNow(mc);
         var image=Screenshot.takeScreenshot(mc.getMainRenderTarget());
         int w=image.getWidth(),h=image.getHeight();
         long score=0;
@@ -295,6 +311,11 @@ public final class CannonTurretProbe {
     }
     @SubscribeEvent(priority=EventPriority.HIGHEST)
     public static void shot(TickEvent.LevelTickEvent event) {
+        if (!ENABLED || failedCheck!=null) return;
+        try { checkShots(event); }
+        catch (RuntimeException | AssertionError t) { failedCheck=t; }
+    }
+    private static void checkShots(TickEvent.LevelTickEvent event) {
         if (!ENABLED || !isolated || event.level!=world || step==Step.DONE || event.phase!=TickEvent.Phase.END) return;
         for (var shell:AutocannonBallisticsManager.active(world)) {
             if(shell.tickCount!=0 || shell.profile()!=AircraftCannonProfile.BELLY_30) continue;
@@ -333,7 +354,7 @@ public final class CannonTurretProbe {
         }
         for(int x=-15;x<=24;x++) for(int z=-37;z<=-4;z++) {
             Block b=x%5==0 || z%5==0 ? Blocks.POLISHED_ANDESITE : Blocks.SMOOTH_STONE;
-            put(stand.offset(x,-18,z),b);
+            put(stand.offset(x,-18,z),Math.abs(x)<=5 && z <= -10 ? Blocks.BEDROCK : b);
             put(stand.offset(x,-19,z),Blocks.BEDROCK);
         }
         var blocks=new ArrayList<BlockPos>();
@@ -373,6 +394,7 @@ public final class CannonTurretProbe {
             if(seat==null) return;
             turret=seat.offset(0,-2,-4);
             station(turret);
+            belt(turret,1200,CannonAmmo.APDS);
             check(VsPhysics.setStatic(hull,false),"dynamic");
             System.out.println("CTURRET_MOUNT ship="+shipId+" seat="+seat+" gun="+turret+" pod=none");
         }
@@ -409,6 +431,7 @@ public final class CannonTurretProbe {
         if(body && originTarget==null) originTarget=VsPhysics.worldPos(target);
         double dx=body ? .95*index : -.95*index;
         Vec3 position=homePos.add(dx,0,-dx*dx/60);
+        standPose=position;
         check(VsPhysics.teleportPose(world,hull,position,new Quaterniond()),"airframe pose");
         if(body) check(VsPhysics.teleportPose(world,target,originTarget.add(-.60*index,0,0),new Quaterniond()),
                 "target pose");
@@ -417,6 +440,11 @@ public final class CannonTurretProbe {
 
     @SubscribeEvent(priority=EventPriority.LOWEST)
     public static void server(TickEvent.ServerTickEvent e) {
+        if (!ENABLED || failedCheck!=null) return;
+        try { checkServer(e); }
+        catch (RuntimeException | AssertionError t) { failedCheck=t; }
+    }
+    private static void checkServer(TickEvent.ServerTickEvent e) {
         if(!ENABLED || !isolated || pilot==null || step==Step.DONE || e.phase!=TickEvent.Phase.END) return;
         age++;
         if(testRound!=null && !atPlate && testRound.isRemoved()) {
@@ -431,6 +459,13 @@ public final class CannonTurretProbe {
             if(target!=null) targetWorld=VsPhysics.worldPos(target);
         }
         shipWorld=VsPhysics.worldPos(hull);
+        // Restrain the test stand, without sending any angle to the turret or modifying seat controls.
+        if (step==Step.WARM && linked>0 && standPose==null) standPose=homePos=shipWorld;
+        if (standPose!=null) {
+            Vec3 f=VsPhysics.directionToWorld(hull,new Vec3(0,0,-1),false);
+            if (Math.abs(shipWorld.x-standPose.x)>.18 || Math.abs(shipWorld.z-standPose.z)>.20 || Math.abs(shipWorld.y-standPose.y)>.70 || f!=null && f.z>-.9997)
+                check(VsPhysics.teleportPose(world,hull,standPose,new Quaterniond()),"fixture shifted");
+        }
         var block=world.getBlockEntity(turret);
         check(block instanceof BellyTurretCannonBlockEntity,"missing station");
         var b=(BellyTurretCannonBlockEntity)block;
@@ -438,6 +473,9 @@ public final class CannonTurretProbe {
         pitch=b.pitchDegrees(1);
         mode=b.trackingMode();
         clear=b.canFire();
+        if (step==Step.WARM) {
+            linked=com.yourname.radaraddon.cannon.seat.TurretControl.current(world,hull)==null ? 0 : linked+1;
+        }
         if (step.ordinal()>=Step.ASSIST.ordinal()) {
             check(CraftSessions.active(pilot) && CraftSessions.cannonHeading(pilot,hull)==Direction.NORTH,
                     "lease lost "+step+" "+CraftSessions.status(pilot));
@@ -498,7 +536,7 @@ public final class CannonTurretProbe {
         if(!ENABLED || !isolated || step==Step.DONE || e.phase!=TickEvent.Phase.END) return;
         var mc=Minecraft.getInstance();
         long now=System.nanoTime();
-        if (step==Step.WARM && (!ready(mc) || now-lastFrame>800_000_000L)) frames=0;
+        if (step==Step.WARM && (!ready(mc) || now-lastFrame>650_000_000L)) frames=0;
         else frames++;
         lastFrame=now;
     }
@@ -507,6 +545,11 @@ public final class CannonTurretProbe {
     public static void tick(TickEvent.ClientTickEvent e) throws Exception {
         if(!ENABLED || step==Step.DONE || e.phase!=TickEvent.Phase.END) return;
         var mc=Minecraft.getInstance();
+        if (isolated && (failedCheck!=null || first>0 && System.nanoTime()-first>=720_000_000_000L)) {
+            if (failedCheck!=null) failedCheck.printStackTrace();
+            finish("FAIL "+step+" "+(failedCheck==null?"timeout":failedCheck.toString()));
+            return;
+        }
         if(mc.level==null || mc.player==null || mc.getSingleplayerServer()==null
                 || mc.screen!=null || mc.isPaused() || mc.getOverlay()!=null) return;
         try {
@@ -522,9 +565,9 @@ public final class CannonTurretProbe {
                         " T="+FlightPhotoView.selected()+" blend="+FlightPhotoView.blend()+" EO="+FlightPhotoOptics.code()+
                         " source="+EoClientSession.position()+" ready="+EoClientSession.ready()+
                         " client="+(turret!=null && mc.level.getBlockEntity(turret) instanceof BellyTurretCannonBlockEntity b ? b.yawDegrees(1)+","+b.pitchDegrees(1) : "-")
-                        +" aim="+(state==null?null:state.aim)+" point="+point+" ship="+shipWorld+" shots="+fired);
+                        +" aim="+(state==null?null:state.aim)+" point="+point+" ship="+shipWorld+" shots="+fired+" sight="+CraftClient.aimDirection());
             }
-            check(ticks<420 && (first==0 || System.nanoTime()-first<720_000_000_000L),"timeout "+step);
+            check(ticks<420,"timeout "+step);
             advance(mc);
         } catch(Throwable t) {
             t.printStackTrace();
@@ -537,6 +580,7 @@ public final class CannonTurretProbe {
         switch(step) {
             case START -> { if (ticks>=70) begin(mc); }
             case MODEL -> {
+                if(POSE_ONLY) { jump(mc); return; }
                 if(ticks==1) view(Vec3.atCenterOf(mount).add(0,-.01,-.70),3.4,-1.43,-2.1,32);
                 if(ticks<75 || frames<5 || !(mc.level.getBlockEntity(mount) instanceof BellyTurretCannonBlockEntity b)
                         || b.rounds()!=1200) return;
@@ -601,8 +645,8 @@ public final class CannonTurretProbe {
                 go(Step.WARM);
             }
             case WARM -> {
-                if(frames<8) return;
-                if(CraftClient.turretMode()!=1 || !turret.equals(CannonRadarClient.turret(shipId))) {
+                if(frames<8 || ticks<150) return;
+                if(linked<12 || CraftClient.turretMode()!=1 || !turret.equals(CannonRadarClient.turret(shipId))) {
                     if(ticks%12==0) task(CannonTurretProbe::engage);
                     return;
                 }
@@ -611,7 +655,7 @@ public final class CannonTurretProbe {
                 go(Step.ASSIST);
             }
             case ASSIST -> {
-                if(ticks==1) aim(-31,12);
+                if(ticks%24==1) aim(-31,12);
                 if(!waitFor(yaw < -23 && pitch>4 && clear && synced(mc),7)) return;
                 Vec3 v=TurretSight.input(mc);
                 check(v!=null && v.dot(CraftClient.aimDirection())>.999,"ASSIST source");
@@ -620,12 +664,13 @@ public final class CannonTurretProbe {
                 go(Step.LEFT);
             }
             case LEFT -> {
-                if(frames<4) return;
+                if(frames<4 || !synced(mc) || !clear || yaw>-23) return;
                 photo(mc,"b-assist-left");
                 aim(32,16);
                 go(Step.RIGHT);
             }
             case RIGHT -> {
+                if(ticks%24==0) aim(32,16);
                 if(!waitFor(yaw>23 && pitch>7 && clear && synced(mc),8)) return;
                 photo(mc,"b-assist-right");
                 cockpit(mc);
@@ -634,6 +679,7 @@ public final class CannonTurretProbe {
                 go(Step.LIMIT);
             }
             case LIMIT -> {
+                if(!held && ticks%24==0) aim(150,-25);
                 if(!waitFor(yaw>=109.95 && pitch<=-10.95 && !clear && synced(mc),7)) return;
                 if(!held) {
                     photo(mc,"b-limit");
@@ -665,10 +711,6 @@ public final class CannonTurretProbe {
                 System.out.println("CTURRET_MANUAL PASS dir="+v);
                 photo(mc,"b-manual-hud");
                 outside(mc,false);
-                go(Step.DOWN);
-            }
-            case DOWN -> {
-                if(frames<4) return;
                 photo(mc,"b-manual-down");
                 cockpit(mc);
                 KeyMapping.click(CraftKeys.MODE.getKey());
@@ -676,6 +718,7 @@ public final class CannonTurretProbe {
             }
             case RETURN -> {
                 if(!waitFor(CraftClient.turretMode()==1 && CraftClient.ownsView(),8)) return;
+                if (POSE_ONLY) { check(images==6 && fired==0,"pose exposures"); finish("PASS"); return; }
                 aim(0,6);
                 attempts=0;
                 go(Step.PHOTO);
@@ -745,13 +788,17 @@ public final class CannonTurretProbe {
                 go(Step.FIRE);
             }
             case FIRE -> {
+                if (held && (point==null || !mode.equals(body?"PT":"AREA") || fired>sampled+12)) {
+                    button(false);
+                    throw new IllegalStateException("tracking burst interrupted "+focus()+" "+mode+" "+point);
+                }
                 if(!waitFor(onTarget(),5) || frames<3) return;
                 if(!held) {
                     button(true);
                     sampled=fired;
                     return;
                 }
-                if(fired<sampled+2 || frames<5)return;
+                if(fired<sampled+2 || frames<5 || !synced(mc))return;
                 photo(mc,"c-"+focus()+"-arc-"+arc);
                 button(false);
                 go(Step.CEASE);
