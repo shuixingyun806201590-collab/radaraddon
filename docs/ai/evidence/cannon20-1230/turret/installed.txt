@@ -1,0 +1,23 @@
+commit=6b578e7fa073
+dirty=false
+built=2026-12-29T21:54:15.081524300Z
+seal=aes-gcm
+SHA256 F2DC7DFC5E456B56FFD36126F89D18F6BC504948A0E8D9C6886C6D5EB8AF0661
+byte-identical class/resource entries 79
+includes identical sounds.json and zh_cn.json
+test helpers absent, sealed entries present
+
+海猴客户端 2026-12-30 06:31:33
+正式无探针包单独启动　ew-sealed-1798583368160740371
+EW_MIXIN_HANDLERS PASS
+IS_LAST_CLEANUP=true
+EW_CHECK PASS sealed
+正式包与安装包 SHA-256 一致。旧版本备份已复核。
+旧包 SHA-256　50638AB956E9DFE66A0E0D9216C76F234BF792B4CBC69FD1245DEF3998C4B9BD
+
+覆盖前后的清单结果相同。仅暂缓合线的四项坦克改动未包含，未改动清单。
+MISSING 2b1ca94a6ba3 integrate-haihou-tank-1230 海猴坦克双期合包，含战区四层、6b578e7fa 航炮与实装雨面，tank 1
+MISSING 86da30a8c6c4 integrate-haihou-tank-1230 坦克实拍修正炮口照明混合、火矛、弹托和余烟
+MISSING cae64831775e integrate-haihou-tank-1230 海猴合包，含坦克实拍修正炮口照明混合、火矛、弹托和余烟，保留航炮和雨面
+MISSING fc1d3007ddd0 integrate-flow-1228 三款原生主炮与四弹、指挥座椅、周视火控和炮击音画。tank 1，需同包。
+checked 276 missing 4
