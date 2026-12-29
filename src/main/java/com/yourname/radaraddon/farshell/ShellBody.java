@@ -21,7 +21,7 @@ final class ShellBody {
     ShellMesh mesh;
     FarContact target;
     BitSet lost=new BitSet();
-    boolean building,posed;
+    boolean building,posed,shipMounted;
     int revision;
     ShellBody(int token,long id,String kind,int faction){
         this.token=token;this.id=id;this.kind=kind;this.faction=faction;

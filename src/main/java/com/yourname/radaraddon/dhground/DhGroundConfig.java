@@ -11,6 +11,7 @@ public final class DhGroundConfig {
 	public static final ForgeConfigSpec SPEC;
 	private static final ForgeConfigSpec.BooleanValue VOLUME_CLOUDS;
     private static final ForgeConfigSpec.IntValue CLOUD_QUALITY;
+    private static final ForgeConfigSpec.IntValue VS_QUALITY, VS_SWITCH, VS_MAX;
 	private static final ForgeConfigSpec.ConfigValue<String> TERRAIN_MODE;
 	private static final ForgeConfigSpec.IntValue POI_RADIUS;
 	private static final ForgeConfigSpec.BooleanValue MESH_OBJECTS;
@@ -120,6 +121,9 @@ public final class DhGroundConfig {
 				"启用外部光影时建议关闭光影包自身的云层，保留包内雨雪。关闭本项可恢复原合成。").define("meshPackAtmosphere", true);
 		MESH_CLOUDS = b.comment("FAR-MESH ⑩: a far cloud layer of our own past vanilla's clouds out to the mesh's edge (a made-up pattern, drifting, gone into the haze far off). Vanilla's clouds untouched. On by default from 0.1.6.9 (user 11-25), not yet verified in a full game. Only with meshArt, without a shader pack.").define("meshClouds", true);
 		MESH_CLOUD_Y = b.comment("FAR-MESH ⑩: the far cloud layer's height (vanilla's clouds are at 192).").defineInRange("meshCloudY", 192, 0, 2000);
+        VS_QUALITY = b.defineInRange("vsLodQuality", 2, 0, 3);
+        VS_SWITCH = b.comment("Distance in blocks, rounded to 32.").defineInRange("vsLodSwitchDist", 256, 128, 1024);
+        VS_MAX = b.defineInRange("vsLodMaxDist", 4096, 128, 8192);
         CLOUD_QUALITY = b.comment("Client clouds: 0 economy, 1 balanced, 2 fine. Changes trace resolution, not weather or server visibility.")
                 .defineInRange("cloudQuality", 1, 0, 2);
         VOLUME_CLOUDS = b.comment("Client volumetric cumulus and cloud flight, on the standard rendering pipeline.").define("volumetricClouds", true);
@@ -401,6 +405,17 @@ public final class DhGroundConfig {
 		return cloudsEnabled() && on(MESH_CLOUDS, true);
 	}
 
+    public static int vsLodQuality() { return of(VS_QUALITY, 2); }
+    public static int vsLodSwitchDist() { return (of(VS_SWITCH, 256) + 16) / 32 * 32; }
+    public static int vsLodMaxDist() { return of(VS_MAX, 4096); }
+    public static void cycleVsQuality() {
+        VS_QUALITY.set((vsLodQuality() + 1) % 4);
+        VS_QUALITY.save();
+    }
+    public static void setVsSwitch(int blocks) {
+        VS_SWITCH.set(Math.max(128, Math.min(1024, (blocks + 16) / 32 * 32)));
+    }
+    public static void saveVsSwitch() { VS_SWITCH.save(); }
     public static int cloudQuality() { return of(CLOUD_QUALITY, 1); }
     public static void cycleCloudQuality() {
         CLOUD_QUALITY.set((cloudQuality()+1)%3);
