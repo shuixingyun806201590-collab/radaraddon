@@ -4,7 +4,7 @@
 
 ## 机载雷达、光电与飞行控制
 
-- [航炮弹链竖排、滑槽悬空及七管小窗方向](lessons/2026-12-30-cannon-feed.md)
+- [航炮弹链方向、弧形滑槽入仓与跨格右键](lessons/2026-12-30-cannon-feed.md)
 
 - [电台出击、油弹结算和战损](lessons/2026-12-28-radio-air.md)
 - [海上 FOB、登陆、编制与极速测试](lessons/2026-12-28-sea-support.md)

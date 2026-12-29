@@ -1,0 +1,69 @@
+ .../radaraddon/cannon/AircraftCannonBlock.java     |    36 +-
+ .../cannon/AircraftCannonBlockEntity.java          |    43 +-
+ .../radaraddon/cannon/AircraftCannonProfile.java   |    27 +-
+ .../radaraddon/cannon/AircraftCannonRegistry.java  |    10 +-
+ .../radaraddon/cannon/AircraftCannonShell.java     |     2 +-
+ .../yourname/radaraddon/cannon/CannonCycle.java    |     4 +-
+ .../cannon/client/AircraftCannonRenderer.java      |    20 +-
+ .../radaraddon/cannon/client/CannonBarrelUse.java  |    99 +
+ .../radaraddon/ctab/CreativeSubTabRules.java       |     2 +-
+ .../blockstates/aircraft_cannon_57mm.json          |    27 +
+ .../blockstates/aircraft_cannon_75mm.json          |    27 +
+ .../resources/assets/radaraddon/lang/en_us.json    |     8 +
+ .../resources/assets/radaraddon/lang/zh_cn.json    |     8 +
+ .../models/block/aircraft_cannon_40mm.obj          | 14515 +++++++++++++++-
+ .../models/block/aircraft_cannon_40mm_whole.obj    | 14531 +++++++++++++++-
+ .../models/block/aircraft_cannon_57mm.json         |    11 +
+ .../models/block/aircraft_cannon_57mm.mtl          |     4 +
+ .../models/block/aircraft_cannon_57mm.obj          |  4178 +++++
+ .../models/block/aircraft_cannon_57mm_barrel.json  |    11 +
+ .../models/block/aircraft_cannon_57mm_barrel.mtl   |     4 +
+ .../models/block/aircraft_cannon_57mm_barrel.obj   |  1989 +++
+ .../models/block/aircraft_cannon_57mm_whole.mtl    |     4 +
+ .../models/block/aircraft_cannon_57mm_whole.obj    |  6144 +++++++
+ .../models/block/aircraft_cannon_75mm.json         |    11 +
+ .../models/block/aircraft_cannon_75mm.mtl          |     4 +
+ .../models/block/aircraft_cannon_75mm.obj          |  9974 +++++++++++
+ .../models/block/aircraft_cannon_75mm_barrel.json  |    11 +
+ .../models/block/aircraft_cannon_75mm_barrel.mtl   |     4 +
+ .../models/block/aircraft_cannon_75mm_barrel.obj   |  1121 ++
+ .../models/block/aircraft_cannon_75mm_whole.mtl    |     4 +
+ .../models/block/aircraft_cannon_75mm_whole.obj    | 11072 ++++++++++++
+ .../models/block/aircraft_cannon_rotary_20mm.obj   | 15580 +++++++++++++++--
+ .../block/aircraft_cannon_rotary_20mm_whole.obj    | 15588 +++++++++++++++--
+ .../models/block/heavy_rotary_cannon_30mm.obj      | 17277 ++++++++++++++++--
+ .../block/heavy_rotary_cannon_30mm_whole.obj       | 17285 +++++++++++++++++--
+ .../models/item/aircraft_cannon_57mm.json          |   132 +
+ .../models/item/aircraft_cannon_75mm.json          |   132 +
+ src/main/resources/assets/radaraddon/sounds.json   |    30 +
+ .../sounds/aircraft_cannon_57mm/bolt_1.ogg         |   Bin 0 -> 9062 bytes
+ .../sounds/aircraft_cannon_57mm/bolt_2.ogg         |   Bin 0 -> 8918 bytes
+ .../sounds/aircraft_cannon_57mm/fire_1.ogg         |   Bin 0 -> 8227 bytes
+ .../sounds/aircraft_cannon_57mm/fire_2.ogg         |   Bin 0 -> 8358 bytes
+ .../sounds/aircraft_cannon_57mm/fire_3.ogg         |   Bin 0 -> 8291 bytes
+ .../sounds/aircraft_cannon_75mm/bolt_1.ogg         |   Bin 0 -> 12802 bytes
+ .../sounds/aircraft_cannon_75mm/bolt_2.ogg         |   Bin 0 -> 13177 bytes
+ .../sounds/aircraft_cannon_75mm/fire_1.ogg         |   Bin 0 -> 11059 bytes
+ .../sounds/aircraft_cannon_75mm/fire_2.ogg         |   Bin 0 -> 10938 bytes
+ .../sounds/aircraft_cannon_75mm/fire_3.ogg         |   Bin 0 -> 10953 bytes
+ .../loot_tables/blocks/aircraft_cannon_57mm.json   |    52 +
+ .../loot_tables/blocks/aircraft_cannon_75mm.json   |    52 +
+ .../radaraddon/recipes/aircraft_cannon_57mm.json   |    28 +
+ .../radaraddon/recipes/aircraft_cannon_75mm.json   |    28 +
+ tools/ai/cannon20/Cannon20Probe.java               |   166 +-
+ tools/ai/cannon20/CannonSeatProbe.java             |    70 +-
+ tools/ai/cannon20/README.md                        |    26 +-
+ tools/ai/cannon20/pack.py                          |     9 +-
+ tools/ai/cannon20/run-seat.sh                      |     4 +-
+ tools/ai/cannon20/run.sh                           |     4 +-
+ tools/ai/cannon20/tests/CannonAmmoTest.java        |    52 +-
+ tools/ai/cannon20/tests/CannonRadarTest.java       |     9 +-
+ tools/ai/cannon20/tests/MountShiftTest.java        |     6 +-
+ tools/ai/cannon20/tests/SeatCannonTest.java        |    25 +-
+ tools/ai/cannon20/tests/resources.py               |    44 +-
+ tools/art/aircraft_cannon.py                       |   128 +-
+ tools/art/aircraft_cannon_57mm.py                  |   286 +
+ tools/art/aircraft_cannon_75mm.py                  |   313 +
+ tools/art/aircraft_cannon_feed.py                  |   356 +
+ tools/audio/cannon5775.py                          |   126 +
+ 68 files changed, 124772 insertions(+), 6941 deletions(-)
