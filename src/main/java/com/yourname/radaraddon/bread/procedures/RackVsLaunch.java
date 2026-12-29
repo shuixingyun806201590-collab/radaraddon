@@ -1,6 +1,8 @@
 package com.yourname.radaraddon.bread.procedures;
 
 import com.yourname.radaraddon.aam.AamRackSettings;
+import com.yourname.radaraddon.aam.RackVisualShift;
+import com.yourname.radaraddon.bread.block.Lmur305RackBlock;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.VsShipCache;
 import net.minecraft.core.BlockPos;
@@ -104,7 +106,9 @@ public final class RackVsLaunch {
     /** Read-only seeker origin, without launch side effects or per-observation launch logging. */
     public static Vec3 opticalOrigin(Level level,BlockPos rack) {
         BlockState state = level.getBlockState(rack);
-        Vec3 local = localOpticalOrigin(rack, state, facing(state));
+        int shift = state.getBlock() instanceof Lmur305RackBlock
+                ? RackVisualShift.readForge(com.yourname.radaraddon.world.ExistingBlockEntities.get(level, rack)) : 0;
+        Vec3 local = localOpticalOrigin(rack, state, facing(state), shift);
         Object ship=com.yourname.radaraddon.vs2.VsPhysics.shipAt(level,rack);
         Vec3 transformed=ship==null?local:com.yourname.radaraddon.vs2.VsPhysics.pointToWorld(ship,local,false);
         return transformed==null?local:transformed;
@@ -112,6 +116,14 @@ public final class RackVsLaunch {
 
     /** Local optical point shared by the server observation and the interpolated pilot HUD. */
     public static Vec3 localOpticalOrigin(BlockPos rack, BlockState state, Direction face) {
+        return localOpticalOrigin(rack, state, face,
+                state.getBlock() instanceof Lmur305RackBlock ? RackVisualShift.cachedPacked(rack) : 0);
+    }
+
+    public static Vec3 localOpticalOrigin(BlockPos rack, BlockState state, Direction face, int shift) {
+        if (state.getBlock() instanceof Lmur305RackBlock)
+            return Lmur305RackBlock.railCenter(state, rack, shift)
+                    .add(Vec3.atLowerCornerOf(face.getNormal()).scale(1.945 / 2 + .03));
         if (state.getBlock() instanceof com.yourname.radaraddon.fleet.FleetLauncherBlock f
                 && f.kind == com.yourname.radaraddon.fleet.FleetLauncherKind.KH38MT_RACK)
             return com.yourname.radaraddon.fleet.Kh38Mount.seekerOrigin(rack, face);

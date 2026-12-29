@@ -29,6 +29,16 @@ public final class OpticalSeekerAdapter {
     static Vec3 aim(ServerLevel level, Entity e, OpticalFlightState s) {
         long now = level.getGameTime();
         WeaponLaunchContext c = s.context;
+        if (e instanceof com.yourname.radaraddon.bread.entity.Lmur305TvguidedtansheEntity) {
+            // Check before refreshing the observation. A late clear ray cannot resurrect an expired lock.
+            if (s.lost) return null;
+            if (e.getPersistentData().getBoolean("lmur_lock_released")
+                    || s.point != null && OpticalTuning.extrapolationTicks(now - s.observedTick,
+                    OpticalTuning.memoryTicks(c.podCue(), s.captured)) < 0) {
+                OpticalWeaponService.releaseLmurLock(e, s);
+                return null;
+            }
+        }
         boolean gps = c.mode() == WeaponSeekerMode.GPS;
         var n = e.getPersistentData();
         // Only a dual-mode release records both the selected source and its cooperation group.
@@ -113,6 +123,8 @@ public final class OpticalSeekerAdapter {
                             velocity=com.yourname.radaraddon.ai.tac.HeliAgmGuidance.observedVelocity(s.point,s.observedTick,o.position(),now,s.velocity);
                         s.point = o.position(); s.velocity = velocity;
                         s.observedTick = now; s.lost = false; s.captured = true;
+                        if (e instanceof com.yourname.radaraddon.bread.entity.Lmur305TvguidedtansheEntity)
+                            OpticalWeaponService.rememberLmurSample(e, s);
                     }
                 }
             }
@@ -171,7 +183,8 @@ public final class OpticalSeekerAdapter {
     public static boolean withinCone(Entity e, Vec3 target, double maxHalfAngleDeg) {
         Vec3 axis = e.getDeltaMovement();
         // Arrow yaw/pitch differ from camera angles. Use the stamped rail axis on release.
-        if (e.tickCount < 12 && FleetRound.of(e) == FleetRound.VIKHR) {
+        if (e.tickCount < 12 && (FleetRound.of(e) == FleetRound.VIKHR
+                || e instanceof com.yourname.radaraddon.bread.entity.Lmur305TvguidedtansheEntity)) {
             Vec3 launch = com.yourname.radaraddon.AamDropSafe.getLaunchDir(e);
             if (launch != null) axis = launch;
         } else if (axis == null || axis.lengthSqr() < 1.0e-8 || e.tickCount < 12) axis = e.getLookAngle();
@@ -192,6 +205,11 @@ public final class OpticalSeekerAdapter {
         long now = level.getGameTime();
         if (s.guidedTick == now) return true;
         s.guidedTick = now;
+        if (e instanceof com.yourname.radaraddon.bread.entity.Lmur305TvguidedtansheEntity lmur && lmur.stalled()) {
+            FlightPublisher.hold(e);
+            e.setNoGravity(false);
+            return true;
+        }
         if (manual(s, now)) {
             FlightPublisher.steer(e, s.manualDirection, MissileFlightProfiles.forEntity(e), false, 1.0e9, 0.0);
             return true;
@@ -245,6 +263,7 @@ public final class OpticalSeekerAdapter {
         command.guidance.clear();
         OpticalFlightState s = OpticalWeaponService.state(e);
         if (s == null) return;
+        if (e instanceof com.yourname.radaraddon.bread.entity.Lmur305TvguidedtansheEntity lmur && lmur.stalled()) return;
         if (manual(s, level.getGameTime())) {
             Vec3 dir = s.manualDirection;
             command.guidance.set(dir.x, dir.y, dir.z, true, Math.PI,

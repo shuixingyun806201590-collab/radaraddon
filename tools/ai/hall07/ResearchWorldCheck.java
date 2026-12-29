@@ -115,7 +115,7 @@ public final class ResearchWorldCheck {
         }
         for (int i=0;i<TechCatalog.MAX_LINES;i++) snap.lines.add(new TechSnapshot.LineView());
         boolean army=TechCatalog.isBuiltin("army_fob_base");
-        check(snap.nodes.size()==(army?47:44) && snap.recipes.size()==(army?383:361),"runtime catalogue");
+        check(snap.nodes.size()==(army?48:45) && snap.recipes.size()==(army?396:374),"runtime catalogue");
         check(snap.recipes.stream().filter(r->HeavyRecipes.category(r.id)==0 && r.techId.isEmpty() && r.unlocked)
                 .count()==2, "raw material gates");
         check(snap.recipes.stream().filter(r->HeavyRecipes.isUnit(r.id)).count()==(army?17:0), "unit gates");

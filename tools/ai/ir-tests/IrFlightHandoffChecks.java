@@ -50,7 +50,7 @@ public final class IrFlightHandoffChecks {
         return d;
     }
     private static Entity launch(byte rack,IrLaunchDecision d){
-        Entity m=rack==13?new Closemissile1tansheEntity():new Closemissile2tansheEntity();m.world=LEVEL;m.pos=ORIGIN;m.velocity=FORWARD.scale(12);
+        Entity m=rack==13?new Closemissile1tansheEntity():rack==16?new Closemissile2tansheEntity():new Closemissile3tansheEntity();m.world=LEVEL;m.pos=ORIGIN;m.velocity=FORWARD.scale(12);
         m.getPersistentData().putLong("test_launch_ship",7);
         PendingPgBind.begin(null,d.targetId,d.shotId,d.irCue);
         PendingPgBind.onSpawned(m);PendingPgBind.acceptAdded(m);
@@ -157,7 +157,7 @@ public final class IrFlightHandoffChecks {
     }
     private static boolean dualSeen;
     public static void main(String[] args){
-        for(byte rack:new byte[]{13,16})for(double range:new double[]{475,rack==13?1000:1400})for(double angle:new double[]{0,rack==13?15:35,rack==13?23:41})for(double scale:new double[]{1,2.5})
+        for(byte rack:new byte[]{13,16,88})for(double range:new double[]{475,rack==13?1000:rack==16?1400:1600})for(double angle:new double[]{0,rack==13?15:35,rack==13?23:rack==16?41:54})for(double scale:new double[]{1,2.5})
             staticHandoff(rack,range,angle,scale);
         currentPoseAndSpeed(0);currentPoseAndSpeed(200);currentPoseAndSpeed(500);
         for(String reason:List.of("unloaded","occluded","surface","outside-range"))lossAndReturn(reason);
@@ -171,5 +171,6 @@ public final class IrFlightHandoffChecks {
 // Test airframes deliberately use the production class-name classifier, without an AamKind override.
 final class Closemissile1tansheEntity extends Entity {}
 final class Closemissile2tansheEntity extends Entity {}
+final class Closemissile3tansheEntity extends Entity {}
 final class AntiairmissiletansheEntity extends Entity {}
 final class PortableantiairmissileEntity extends Entity {}

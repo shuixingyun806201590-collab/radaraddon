@@ -30,7 +30,7 @@ PRODUCTION = (
  'guidance/GuidanceContract.java','guidance/GuidanceContractSpec.java','guidance/GuidanceMidcourse.java',
  'guidance/GuidanceTerminal.java','guidance/GuidanceLostPolicy.java',
  'guidance/MissileSeekerRuntime.java','guidance/SeekerPhase.java',
- 'guidance/aam/AamSeekerLogic.java','guidance/aam/AamProfile.java','guidance/aam/AamSeekerResult.java',
+ 'guidance/ir/IrSeekerSpec.java','guidance/aam/AamSeekerLogic.java','guidance/aam/AamProfile.java','guidance/aam/AamSeekerResult.java',
  'guidance/aam/AamSeekerOutcome.java','guidance/aam/AamSeekerPhaseContext.java','guidance/aam/SeekerTrackError.java',
  'ai/acm/AcmRadar.java','ai/acm/AcmRadarPicture.java','ai/acm/AcmRadarModel.java',
  'ai/acm/AcmObservation.java','ai/acm/AcmContact.java','ai/acm/AcmTrack.java','ai/acm/AcmPerception.java',
@@ -115,8 +115,15 @@ mod('AntiRadiationHelper',r'''public class AntiRadiationHelper {
  public static net.minecraft.core.BlockPos resolveEmitterPos(net.minecraft.server.level.ServerLevel l,long s,net.minecraft.core.BlockPos p){return null;}
  public static void tagMissile(net.minecraft.world.entity.Entity e,net.minecraft.core.BlockPos p){}
 }''')
-mod('BreadMissileVsSafety','public class BreadMissileVsSafety {public static long launchShipId(net.minecraft.world.entity.Entity e){return e==null?0:e.launchOwner;} }')
+mod('BreadMissileVsSafety',r'''public class BreadMissileVsSafety {
+ public static long launchShipId(net.minecraft.world.entity.Entity e){return e==null?0:e.launchOwner;}
+ public static boolean isSameAsLaunchShip(net.minecraft.world.entity.Entity e,long id){return id!=0&&launchShipId(e)==id;}
+}''')
+mod('guidance/SeekerGLimit',r'''public class SeekerGLimit {
+ public static boolean overshot(net.minecraft.world.entity.Entity e){return e!=null&&e.getPersistentData().getBoolean("radaraddon_overshoot");}
+}''')
 mod('AamDropSafe',r'''public class AamDropSafe {
+ public static boolean isDud(net.minecraft.world.entity.Entity e){return e!=null&&e.getPersistentData().getBoolean("radaraddon_aam_dud");}
  public static boolean inFreefall(net.minecraft.world.entity.Entity e){return false;} public static boolean suppressProximity(net.minecraft.world.entity.Entity e){return false;}
  public static int freefallTicks(net.minecraft.world.entity.Entity e){return 0;} public static net.minecraft.world.phys.Vec3 getLaunchDir(net.minecraft.world.entity.Entity e){return null;}
 }''')
@@ -165,13 +172,21 @@ for name, methods in {
 mod('eo/OpticalWeaponService','public class OpticalWeaponService {public static boolean owns(net.minecraft.world.entity.Entity e){return false;} }')
 mod('guidance/EmitterWatch','public class EmitterWatch {public static boolean isRadiating(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p){return false;} }')
 mod('guidance/EoGuidanceSupport','public class EoGuidanceSupport {public static boolean supports(String d,long t,long o,long n){return false;} }')
-mod('guidance/aam/AamKind',r'''public enum AamKind {NONE,IR_FOX2,AA_IR_RADAR,VLS_SAM,SARH_FOX1,ARH_FOX3_MED,ARH_FOX3_FAR;
+mod('guidance/aam/MediumAamSource','public interface MediumAamSource {AamKind mediumKind();}')
+mod('guidance/ir/IrSeekerSpec','public class IrSeekerSpec { public double searchHalfDeg,range,gimbalDeg,trackRateDegPerTick; public int memoryTicks; public static IrSeekerSpec forRack(int k){return new IrSeekerSpec();} public boolean isAircraftRack(){return false;} }')
+mod('guidance/aam/AamKind',r'''public enum AamKind {NONE,IR_FOX2,AA_IR_RADAR,VLS_SAM,SARH_FOX1,ARH_FOX3_MED,ARH_FOX3_FAR,ARH_FOX3_MED_2;
+ public boolean isArh(){return this==ARH_FOX3_MED||this==ARH_FOX3_MED_2||this==ARH_FOX3_FAR;}
+ public static boolean isFarAamName(String c){return false;}
  public static AamKind fromEntity(net.minecraft.world.entity.Entity e){return e==null?NONE:e.aam;} public boolean isAam(){return this!=NONE;}
  public boolean isIr(){return this==IR_FOX2||this==AA_IR_RADAR;} public boolean isIrOnly(){return isIr();} public boolean isRadar(){return this!=NONE&&!isIr();}
  public void tag(net.minecraft.world.entity.Entity e){} public static boolean isVlsClusterName(String c){return false;}
+ public static boolean isVlsMunitionName(String c){
+  String n=c==null?"":c.toLowerCase(java.util.Locale.ROOT);
+  return n.contains("groundmissile")||n.contains("groundnuclear")||n.contains("ground_nuclear");
+ }
 }''')
 mod('guidance/aam/AamSalvoCoordinator','public class AamSalvoCoordinator {public static void assign(net.minecraft.server.level.ServerLevel l,net.minecraft.world.entity.Entity e,long id){} public static boolean staggerReady(net.minecraft.world.entity.Entity e,int age){return true;} }')
-mod('combat/CombatRangeConfig','public class CombatRangeConfig {public static final double CLOSE_AAM_LOCK=500,AA_DUAL_LOCK=800,VLS_SAM_LOCK=1500,MEDIUM_AAM_LOCK=2700,FAR_AAM_FLY=12000,FAR_AAM_ACTIVE_AFTER=1200;}')
+mod('combat/CombatRangeConfig','public class CombatRangeConfig {public static final double CLOSE_AAM_LOCK=500,AA_DUAL_LOCK=800,VLS_SAM_LOCK=1500,MEDIUM_AAM_LOCK=2700,MEDIUM_RADAR_D_LOCK=7000,MEDIUM_RADAR_A_PITBULL=2600,MEDIUM_RADAR_D_PITBULL=3600,FAR_AAM_FLY=12000,FAR_AAM_ACTIVE_AFTER=1200;}')
 mod('flight/MunitionKinematics','public class MunitionKinematics {public static net.minecraft.world.phys.Vec3 worldPos(net.minecraft.world.entity.Entity e){return e.position();} public static net.minecraft.world.phys.Vec3 worldDelta(net.minecraft.world.entity.Entity e){return e.getDeltaMovement();} }')
 mod('ew/EwPodIndex','public class EwPodIndex {public static net.minecraft.world.phys.Vec3 decoyAim(net.minecraft.server.level.ServerLevel l,long id,net.minecraft.world.phys.Vec3 p,net.minecraft.world.phys.Vec3 t,net.minecraft.world.phys.Vec3 v){return null;} public static float spoofMissileChance(net.minecraft.server.level.ServerLevel l,long id,double c,double d){return 0;} }')
 mod('ew/EwBurnThrough','public class EwBurnThrough {public static double closing(net.minecraft.world.phys.Vec3 a,net.minecraft.world.phys.Vec3 b,net.minecraft.world.phys.Vec3 c,net.minecraft.world.phys.Vec3 d){return 0;} }')
@@ -215,7 +230,10 @@ mod('radar/RadarQueryWindow','public class RadarQueryWindow {public static int c
 mod('radar/ScanContext','public class ScanContext {public static double pitchOf(net.minecraft.world.phys.Vec3 v){return Math.toDegrees(Math.atan2(v.y,Math.hypot(v.x,v.z)));} }')
 mod('radar/RadarAltitude','public class RadarAltitude {public static double shipAltM(net.minecraft.world.level.Level l,net.minecraft.core.BlockPos p,net.minecraft.world.phys.Vec3 v){return v.y-63;} }')
 mod('radar/OwnAirframe','public class OwnAirframe {public static long[] members(net.minecraft.server.level.ServerLevel l,long id){return new long[]{id};} }')
-mod('radar/AirTargetCheck','public class AirTargetCheck {public static com.yourname.radaraddon.sensor.RadarFrame airOnly(net.minecraft.server.level.ServerLevel l,com.yourname.radaraddon.sensor.RadarFrame f){return f;} }')
+mod('radar/AirTargetCheck',r'''public class AirTargetCheck {
+ public static boolean airOnly(net.minecraft.world.entity.Entity e){return e!=null&&e.aam.isAam()&&e.aam!=com.yourname.radaraddon.guidance.aam.AamKind.VLS_SAM;}
+ public static com.yourname.radaraddon.sensor.RadarFrame airOnly(net.minecraft.server.level.ServerLevel l,com.yourname.radaraddon.sensor.RadarFrame f){return f;}
+}''')
 mod('radar/SensorIlluminateIndex',r'''public class SensorIlluminateIndex {
  public static com.yourname.radaraddon.sensor.IlluminatePulse highest(net.minecraft.server.level.ServerLevel l,long id){return null;}
  public static void publish(net.minecraft.server.level.ServerLevel l,com.yourname.radaraddon.sensor.IlluminatePulse p){}

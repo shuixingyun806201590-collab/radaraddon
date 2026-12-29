@@ -284,9 +284,11 @@ final class TechCatalogSeed {
         r("bmb_med_m3", "中航弹混装 III", "bmb_med", 6, "radaraddon:mixedmediumbombrack_3", 1, 50);
 
         n("msl_sarh", "中距空战与空对地打击包", "aviation", List.of("msl_ir"), 1000, 22, 18,
-                "sarh_aam", "radaraddon:medium_missile", "半主动与激光制导空空弹、空对地导弹 I 至 IV 型及挂架。", 7, 6);
+                "sarh_aam", "radaraddon:medium_missile", "近距离格斗导弹二型、半主动与激光制导空空弹、空对地导弹 I 至 IV 型及挂架。", 7, 6);
         r("sarh_aam", "半主动弹", "msl_sarh", 8, "radaraddon:medium_missile", 1, 60);
         r("sarh_rack", "中距挂架", "msl_sarh", 2, "radaraddon:medium_missile_rack", 1, 30);
+        r("ir2_aam", "近距离格斗导弹二型（物品）", "msl_sarh", 4, "radaraddon:closemissile_2", 1, 40);
+        r("ir2_rack", "近距离格斗导弹二型", "msl_sarh", 2, "radaraddon:close_missile_2rack", 1, 30);
         r("laser_aam", "地狱火 · 激光制导弹", "msl_sarh", 6, "radaraddon:laser_guided_missile", 1, 50, "msl_laser");
         r("laser_rack", "激光挂架", "msl_sarh", 2, "radaraddon:laser_guided_missile_rack", 1, 30, "msl_laser");
         r("mix_rack", "混装挂架", "msl_sarh", 6, "radaraddon:mixedrack", 1, 50, "msl_laser");
@@ -426,9 +428,17 @@ final class TechCatalogSeed {
         r("bmb_gas_rk", "毒气挂架", "dev_payload", 2, "radaraddon:gasbombrack", 1, 30, "bmb_gas");
         r("bmb_gas_blk", "毒气弹体", "dev_payload", 6, "radaraddon:gasbomb", 1, 50, "bmb_gas");
 
+        n("msl_arh_med", "中距主动空战包", "aviation", List.of("msl_sarh"), 2000, 45, 30,
+                "arh_med_aam", "radaraddon:medium_radar_a", "中型中距雷达空空导弹与双联复合导弹挂架。", 13, 6);
+        r("arh_med_aam", "中型中距雷达空空导弹", "msl_arh_med", 10, "radaraddon:medium_radar_a", 1, 60);
+        r("arh_med_rack", "双联复合导弹挂架", "msl_arh_med", 2, "radaraddon:combined_rack_2", 1, 30);
+
         n("bmb_jdam", "精确制导炸弹与战术光学打击包", "aviation", List.of("msl_sarh"), 2400, 55, 40,
-                "bmb_jdam2", "radaraddon:jdam_2", "JDAM、钻地弹、高抗弹、电视制导武器、长钉 NLOS、Kh-38MT、旋风及 S-25-O。", 12, 6);
+                "bmb_jdam2", "radaraddon:jdam_2", "精确制导炸弹、钻地弹、高抗弹、战术光学武器及光电数据链多用途空地弹与单挂架、四联挂架。", 12, 6);
         r("bmb_jdam2", "JDAM II", "bmb_jdam", 8, "radaraddon:jdam_2", 1, 60);
+        r("eo_link_agm", "光电数据链多用途空地弹", "bmb_jdam", 10, "radaraddon:lmur_305", 1, 60);
+        r("eo_link_rack", "光电数据链多用途空地弹单挂架", "bmb_jdam", 2, "radaraddon:lmur_305_rack", 1, 30);
+        r("eo_link_quad", "光电数据链多用途空地弹四联挂架", "bmb_jdam", 6, "radaraddon:lmur_305_quad_rack", 1, 50);
         r("dev_tactical_0", "轻型光学飞弹发射箱", "bmb_jdam", 8, "radaraddon:spike_nlos_box", 1, 60, "dev_tactical");
         r("dev_tactical_1", "轻型光学飞弹双联架", "bmb_jdam", 6, "radaraddon:spike_nlos_twin", 1, 50, "dev_tactical");
         r("dev_tactical_2", "通用挂架（KH38MT）", "bmb_jdam", 2, "radaraddon:kh38mt_rack", 1, 30, "dev_tactical");
@@ -539,7 +549,7 @@ final class TechCatalogSeed {
         r("dev_sam_13", "爱国者 PAC-3 MSE 防空导弹", "dev_sam", 24, "radaraddon:patriot_pac3_mse", 1, 90);
 
         n("dev_air", "超视距主动空战大包", "aviation", List.of("dev_recovery"), 3500, 80, 50,
-                "dev_air_3", "radaraddon:aim54c", "主动雷达制导空空弹、AIM-54C、AIM-260A、R-37M 及挂架。", 15, 6);
+                "dev_air_3", "radaraddon:aim54c", "近距离格斗导弹三型、中型先进中距雷达空空导弹、远距离空空导弹一型和二型等弹体及配套挂架。", 15, 6);
         r("dev_air_3", "重型远距离空空导弹", "dev_air", 12, "radaraddon:aim54c", 1, 60);
         r("dev_air_0", "通用挂架（重型远距离空空导弹）", "dev_air", 2, "radaraddon:aim54c_rack", 1, 30);
         r("dev_air_1", "通用挂架（中型远距离空空导弹）", "dev_air", 2, "radaraddon:aim260a_rack", 1, 30);
@@ -548,6 +558,12 @@ final class TechCatalogSeed {
         r("dev_air_5", "重型远距离空空导弹2型", "dev_air", 16, "radaraddon:r37m", 1, 75);
         r("arh_aam", "远程主动弹", "dev_air", 12, "radaraddon:far_missile_1", 1, 60, "msl_arh");
         r("arh_rack", "远距挂架", "dev_air", 2, "radaraddon:far_missile_1rack", 1, 30, "msl_arh");
+        r("arh2_aam", "远距离空空导弹二型（物品）", "dev_air", 12, "radaraddon:far_missile_2", 1, 60);
+        r("arh2_rack", "远距离空空导弹二型", "dev_air", 2, "radaraddon:far_missile_2rack", 1, 30);
+        r("ir3_aam", "近距离格斗导弹三型", "dev_air", 8, "radaraddon:closemissile_3", 1, 55);
+        r("ir3_rack", "近距离格斗导弹三型挂架", "dev_air", 2, "radaraddon:close_missile_3rack", 1, 30);
+        r("arh_adv_aam", "中型先进中距雷达空空导弹", "dev_air", 14, "radaraddon:medium_radar_d", 1, 65);
+        r("arh_adv_rack", "中型先进中距雷达空空导弹挂架", "dev_air", 2, "radaraddon:medium_radar_d_rack", 1, 30);
 
         n("dev_special", "反辐射防空压制大包", "aviation", List.of("bmb_jdam"), 3000, 70, 45,
                 "dev_special_4", "radaraddon:kh58", "反辐射导弹、LD-10、Kh-58、Kh-31P 及挂架。", 16, 6);

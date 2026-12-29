@@ -15,6 +15,7 @@ public final class EoControlScreen extends EoPanelScreen {
     private static final String[] HEADS = {"可见光", "红外", "半主动激光", "电视遥控", "GPS"};
     private EditBox code, group;
     private int head;
+    private boolean lmur;
     private UUID source;
     private String message = "配置只作用于下一发；已飞行弹药不改变导引头。";
 
@@ -24,6 +25,11 @@ public final class EoControlScreen extends EoPanelScreen {
     @Override protected void init() {
         var state = EoClientSession.state();
         head = state == null ? 0 : Math.max(0, Math.min(4, state.seekerMode));
+        var slots = LaserPodClientController.getRackSlots();
+        int selected = LaserPodClientController.getSelectedRack();
+        lmur = slots != null && selected >= 0 && selected < slots.size()
+                && com.yourname.radaraddon.LaserPodRackScan.isLmurKind(slots.get(selected).kind());
+        if (lmur && head != 3) head = 1;
         source = state == null ? null : state.selectedSource;
         int x = left(), y = top();
         // SENSOR
@@ -35,7 +41,7 @@ public final class EoControlScreen extends EoPanelScreen {
         addRenderableWidget(new EoPanelButton(x + 240, y + 54, 70, 18, Component.literal("灵敏度 +"), false, null, b -> sensitivity(0.1f)));
         // NEXT ROUND
         addRenderableWidget(new EoPanelButton(x, y + 94, 310, 18, headLabel(), false, null,
-                b -> { head = (head + 1) % HEADS.length; b.setMessage(headLabel()); }));
+                b -> { head = lmur ? (head == 1 ? 3 : 1) : (head + 1) % HEADS.length; b.setMessage(headLabel()); }));
         code = field(x + 62, y + 118, 78, 4, Integer.toString(state == null ? 1688 : state.laserCode), "激光编码");
         group = field(x + 232, y + 118, 78, 8, Integer.toString(state == null ? 0 : state.group), "协同组");
         addRenderableWidget(new EoPanelButton(x, y + 142, 310, 18, sourceLabel(), false, null, b -> {
@@ -75,7 +81,8 @@ public final class EoControlScreen extends EoPanelScreen {
         message = String.format(java.util.Locale.ROOT, "灵敏度 %.2f", LaserPodClientController.getSlewSensitivity());
     }
     private Component stabLabel() { return Component.literal("区域稳像：" + (LaserPodClientController.isStabEnabled() ? "开" : "关")); }
-    private Component headLabel() { return Component.literal("下一发导引头：" + HEADS[head]); }
+    private Component headLabel() { return Component.literal("下一发导引头：" + HEADS[head]
+            + (lmur ? (head == 1 ? " · LOBL" : " · LOAL DL") : "")); }
     private Component sourceLabel() { return Component.literal("照射源：" + (source == null
             ? (LaserPodClientController.isRackView() ? "请选择外部光源" : "本设备") : source.toString().substring(0, 8))); }
     private void apply() {

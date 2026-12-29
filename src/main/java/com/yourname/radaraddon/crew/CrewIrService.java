@@ -29,7 +29,7 @@ public final class CrewIrService {
     private static final Map<ServerLevel,Map<BlockPos,CrewIrSession>> WORLDS=new IdentityHashMap<>();
     private static final ThreadLocal<CrewIrLaunchScope> ACTIVE=new ThreadLocal<>();
     private CrewIrService() {}
-    public static boolean supports(int kind) { int base=FleetRackKinds.base(kind);return base==13||base==16; }
+    public static boolean supports(int kind) { return FleetRackKinds.isCloseIr(kind); }
     private static boolean live(CrewIrSession s) {
         if(!VsPhysics.isLiveLevel(s.level)||s.level.getGameTime()<s.updated)return false;
         var p=s.level.getServer().getPlayerList().getPlayer(s.operator);

@@ -1,0 +1,22 @@
+{
+  "loader": "forge:composite",
+  "ambientocclusion": false,
+  "textures": {
+    "particle": "radaraddon:block/gua_jia_"
+  },
+  "children": {
+    "pylon": {
+      "parent": "radaraddon:block/rack"
+    },
+    "round": {
+      "parent": "radaraddon:custom/air_rounds/closemissile_3",
+      "transform": {
+        "translation": [
+          0,
+          -0.04749999999999999,
+          0
+        ]
+      }
+    }
+  }
+}

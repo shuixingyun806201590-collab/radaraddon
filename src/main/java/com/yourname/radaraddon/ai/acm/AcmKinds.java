@@ -6,17 +6,18 @@ package com.yourname.radaraddon.ai.acm;
  */
 public final class AcmKinds {
 	public static final int NONE = 0;
-	/** AamKind.IR_FOX2 (racks 13, 16). */
+	/** AamKind.IR_FOX2 (racks 13, 16, 88). */
 	public static final int IR = 1;
 	/** AamKind.SARH_FOX1 (rack 20 medium; bread medium entity is tagged SARH). */
 	public static final int SARH = 2;
-	/** AamKind.ARH_FOX3_MED (same kinematics as SARH, own pitbull). */
+	/** AamKind.ARH_FOX3_MED (rack 83). */
 	public static final int ARH_MED = 3;
 	/** AamKind.ARH_FOX3_FAR (racks 14, 17). */
 	public static final int ARH_FAR = 4;
-	public static final int COUNT = 5;
+	public static final int ARH_MED_2 = 5;
+	public static final int COUNT = 6;
 
-	private static final String[] NAMES = {"NONE", "IR_FOX2", "SARH_FOX1", "ARH_FOX3_MED", "ARH_FOX3_FAR"};
+	private static final String[] NAMES = {"NONE", "IR_FOX2", "SARH_FOX1", "ARH_FOX3_MED", "ARH_FOX3_FAR", "ARH_FOX3_MED_2"};
 
 	private AcmKinds() {
 	}
@@ -34,7 +35,7 @@ public final class AcmKinds {
 	}
 
 	public static boolean radar(int kind) {
-		return kind == SARH || kind == ARH_MED || kind == ARH_FAR;
+		return kind == SARH || kind == ARH_MED || kind == ARH_MED_2 || kind == ARH_FAR;
 	}
 
 	public static boolean ir(int kind) {
@@ -43,14 +44,11 @@ public final class AcmKinds {
 
 	/** Rack kind (DsWeaponSlot.rackKind) to missile kind; NONE for non air-to-air racks. */
 	public static int ofRack(int rackKind) {
-		if (rackKind == 13 || rackKind == 16) return IR;
+		if (rackKind == 13 || rackKind == 16 || rackKind == 88) return IR;
 		if (rackKind == 14 || rackKind == 17) return ARH_FAR;
 		if (rackKind == 20) return SARH;
+		if (rackKind == 83) return ARH_MED;
+		if (rackKind == 87) return ARH_MED_2;
 		return NONE;
-	}
-
-	/** WEZ table key: ARH_MED shares the SARH airframe/motor. */
-	public static int wezKey(int kind) {
-		return kind == ARH_MED ? SARH : kind;
 	}
 }

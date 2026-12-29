@@ -11,6 +11,7 @@ import com.yourname.radaraddon.bread.entity.AntiairmissiletansheEntity;
 import com.yourname.radaraddon.bread.entity.ArmmissiletansheEntity;
 import com.yourname.radaraddon.bread.entity.Closemissile1tansheEntity;
 import com.yourname.radaraddon.bread.entity.Closemissile2tansheEntity;
+import com.yourname.radaraddon.bread.entity.Closemissile3tansheEntity;
 import com.yourname.radaraddon.bread.entity.Farmissile1tansheEntity;
 import com.yourname.radaraddon.bread.entity.Farmissile2tansheEntity;
 import com.yourname.radaraddon.bread.entity.Missile2tansheEntity;
@@ -617,6 +618,9 @@ public final class AamDropSafe {
     }
 
     public static ItemStack pickupStackFor(Entity missile) {
+        if (missile instanceof Closemissile3tansheEntity) {
+            return new ItemStack(MianbaosModernwarfareModItems.CLOSEMISSILE_3.get());
+        }
         if (missile instanceof Closemissile2tansheEntity) {
             if(missile.getType()==com.yourname.radaraddon.bread.init.MianbaosModernwarfareModEntities.LIGHT_IR_C.get())
                 return new ItemStack(MianbaosModernwarfareModItems.LIGHT_IR_C.get());
@@ -633,9 +637,8 @@ public final class AamDropSafe {
         if (missile instanceof Farmissile1tansheEntity) {
             return new ItemStack(MianbaosModernwarfareModItems.FAR_MISSILE_1.get());
         }
-        if (missile instanceof Missile2tansheEntity) {
-            return new ItemStack(missile.getType() == com.yourname.radaraddon.bread.init.MianbaosModernwarfareModEntities.MEDIUM_RADAR_A.get()
-                    ? MianbaosModernwarfareModItems.MEDIUM_RADAR_A.get() : MianbaosModernwarfareModItems.MEDIUM_MISSILE.get());
+        if (missile instanceof Missile2tansheEntity medium) {
+            return medium.getPickupItem();
         }
         return ItemStack.EMPTY;
     }

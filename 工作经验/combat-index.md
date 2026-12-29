@@ -6,6 +6,8 @@
 
 - [电台出击、油弹结算和战损](lessons/2026-12-28-radio-air.md)
 - [海上 FOB、登陆、编制与极速测试](lessons/2026-12-28-sea-support.md)
+- `换弹沿用捕获 挂架视锥 基础热源 机载红外分档 前翼后掠方向` → [机载红外判定和换弹](lessons/close3-1229.md)
+
 - `B跟飞叠影 T高倍地稳 火箭落点 LOCK计数 断节尾烟`→[观瞄与弹效](lessons/optics-flight-fx-1228.md)
 - [rseji 跟随时哑火、禁火预瞄、挂架结算和返航](lessons/2026-12-28-heli-rts.md)
 
@@ -20,6 +22,7 @@
 ## 挂架、导弹与命中判定
 
 - [道路取高与导弹旁观](lessons/2026-12-28-road-flight.md) · CampaignRoadLevelTerrain、RoadColumnGate、MunitionSyncPolicy、lerpTo、跳格
+- `主动中距 83/87 alternate 旧半主动标签 具体架号 开机距离` → [中距弹分流与验图](lessons/2026-12-29-aam-med.md)
 
 - `雷达弹擦过玩家VS 红外命中 无anchor 同目标重捕 snap空停扫 radar-flight 分频hold 连续舵令 control_exit`→[雷达船体近炸与重捕](lessons/radar-player-vs-fuze-reacquire.md)
 - `静态船回调 超时丢命中 靶墙干扰`→[原生接触结果](lessons/native-contact-publication.md)

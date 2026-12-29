@@ -23,7 +23,7 @@ public class ResearchCheck {
             branches.computeIfAbsent(nodes.group(3), k->new LinkedHashMap<>()).put(id, graph.get(id));
             costs.put(id,new int[]{1,Integer.parseInt(nodes.group(5)),Integer.parseInt(nodes.group(6)),Integer.parseInt(nodes.group(7))});
         }
-        check(graph.size()==47,"node count "+graph.size());
+        check(graph.size()==48,"node count "+graph.size());
         check(branches.keySet().equals(Set.of("industry","radar","aviation","naval","ground","army_logistics")),"branches");
         check(graph.get("army_fob_base").equals(List.of("dev_wheel")) &&
                 graph.get("army_armor_heli").equals(List.of("army_fob_base")) &&
@@ -31,6 +31,12 @@ public class ResearchCheck {
                 graph.get("bmb_jdam").contains("msl_sarh") && graph.get("msl_sarh").contains("msl_ir"), "army prerequisites");
         Set<String> done=new HashSet<>();
         var initial=new ResearchStages(graph,done::contains);
+        check(graph.get("msl_arh_med").equals(List.of("msl_sarh")) && initial.isChoice("msl_arh_med")
+                && initial.stage("msl_arh_med")==2, "medium radar stage");
+        Map<String,List<String>> bare=new LinkedHashMap<>();
+        graph.keySet().forEach(id->bare.put(id,List.of()));
+        var declared=new ResearchStages(bare,done::contains);
+        for(String id:graph.keySet()) check(initial.stage(id)==declared.stage(id),"forward dependency "+id);
         int[][] sums=new int[4][4];
         for (var branch:branches.values()) {
             var layout=new ResearchLayout(branch,initial);
@@ -45,7 +51,7 @@ public class ResearchCheck {
                 }
             }
         }
-        check(Arrays.deepEquals(sums,new int[][]{{11,4450,100,45},{13,10900,248,188},{13,23600,543,380},{10,44000,995,670}}),Arrays.deepToString(sums));
+        check(Arrays.deepEquals(sums,new int[][]{{11,4450,100,45},{13,10900,248,188},{14,25600,588,410},{10,44000,995,670}}),Arrays.deepToString(sums));
         for (String id:List.of("bmb_nuke","msl_ncruise")) check(costs.get(id)[3]==120,"nuclear cap");
         check(initial.current==0 && !initial.allows("ind_tools",false) && initial.allows("ind_tools",true),"old investment");
         for(int s=0;s<3;s++) {
@@ -84,8 +90,12 @@ public class ResearchCheck {
         // Four industrial nodes retain research effects. Their vanilla recipes were retired.
         var separate=new HashSet<>(graph.keySet());
         separate.removeAll(outputs.values());
-        check(ids.size()==359 && separate.equals(Set.of("ind_build","ind_tools","ind_control","ind_freight",
+        check(ids.size()==372 && separate.equals(Set.of("ind_build","ind_tools","ind_control","ind_freight",
                 "army_fob_base","army_armor_heli","army_adv_air")),"factory count "+ids.size()+" "+separate);
+        for (String path : List.of("lmur_305","lmur_305_rack","lmur_305_quad_rack"))
+            check("bmb_jdam".equals(outputs.get("radaraddon:"+path)), "optical unlock "+path);
+        for (String path : List.of("closemissile_3","close_missile_3rack","medium_radar_d","medium_radar_d_rack","far_missile_2","far_missile_2rack"))
+            check("dev_air".equals(outputs.get("radaraddon:"+path)), "air unlock "+path);
         var heavy=Files.readString(dir.resolve("HeavyRecipes.java"));
         check(seed.contains("HeavyRecipes.install();"),"heavy production missing");
         var lines=Pattern.compile("^\\s+(unit|recipe)\\(\"([\\w-]+)\",",Pattern.MULTILINE).matcher(heavy);
@@ -96,7 +106,7 @@ public class ResearchCheck {
             if(unit){units++;key="unit_"+key.toLowerCase(Locale.ROOT).replace('-','_');}
             check(ids.add(key),"duplicate industrial recipe "+key);
         }
-        check(units==17 && ids.size()==382 && ids.containsAll(Set.of("industrial_materials","fuel_supply",
+        check(units==17 && ids.size()==396 && ids.containsAll(Set.of("industrial_materials","fuel_supply",
                 "dispatch_terminal","barracks_core","airport_control","fob_core")),"industrial outputs "+ids.size());
         check("dev_sam".equals(outputs.get("radaraddon:patriot_radar")) && "msl_ncruise".equals(outputs.get("radaraddon:naval_nuke_shell")),"endgame");
         check("radar_airborne".equals(outputs.get("radaraddon:seatblock")) && "radar_sonar".equals(outputs.get("radaraddon:torpedo_net")),"entry kit");
@@ -121,6 +131,6 @@ public class ResearchCheck {
         check(new ResearchStages(graph,id->id.equals("ind_build")).current==1,"removed electives");
         graph.keySet().removeIf(initial::isCore);
         check(!new ResearchStages(graph,done::contains).enabled,"pack fallback");
-        System.out.println("PASS 47 nodes, 4 eras, "+ids.size()+" products, 3 gates, backfill, DAG, 82950 / 1886 / 1283, custom packs");
+        System.out.println("PASS 48 nodes, 4 eras, "+ids.size()+" products, 3 gates, backfill, DAG, 84950 / 1931 / 1313, custom packs");
     }
 }

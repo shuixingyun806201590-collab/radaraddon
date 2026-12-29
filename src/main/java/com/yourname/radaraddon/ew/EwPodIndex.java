@@ -315,7 +315,7 @@ public final class EwPodIndex {
         var inbound = RwrScan.nearestInbound(sl, shipId, opt.get().pos(), 8000.0);
         if (inbound == null) return false;
         Entity e = inbound.entity();
-        return e != null && AamKind.fromEntity(e) == AamKind.ARH_FOX3_FAR;
+        return e != null && AamKind.fromEntity(e).isArh();
     }
 
     private static Vec3 nearestThreatPos(ServerLevel sl, long shipId, Vec3 fallback) {

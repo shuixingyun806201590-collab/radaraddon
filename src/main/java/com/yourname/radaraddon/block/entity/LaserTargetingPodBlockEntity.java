@@ -10,6 +10,7 @@ import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.airborne.PendingPgBind;
 import com.yourname.radaraddon.block.ElectroOpticalPod2Block;
 import com.yourname.radaraddon.block.LaserTargetingPodBlock;
+import com.yourname.radaraddon.fleet.FleetRackKinds;
 import com.yourname.radaraddon.guidance.LaserSpotGuidance;
 import com.yourname.radaraddon.network.ExitLaserPodPacket;
 import com.yourname.radaraddon.network.LaserPodMunitionSpawnPacket;
@@ -386,7 +387,8 @@ public class LaserTargetingPodBlockEntity extends BlockEntity {
             return "§aGPS " + ammo + " #" + (selectedRackSlot + 1) + " → 落点";
         }
         if (radarKind) {
-            return "§a雷达制导 " + ammo + " #" + (selectedRackSlot + 1) + " → #" + shipLock;
+            String guidance = FleetRackKinds.isCloseIr(kind) ? "红外导引" : "雷达制导";
+            return "§a" + guidance + " " + ammo + " #" + (selectedRackSlot + 1) + " → #" + shipLock;
         }
         if (bindLaser) {
             return "§a激光 " + ammo + " #" + (selectedRackSlot + 1) + "（编码 " + eo.laserCode() + "）";
@@ -408,7 +410,10 @@ public class LaserTargetingPodBlockEntity extends BlockEntity {
         boolean laserKind = laserKind(kind, podLasing);
         boolean radarKind = radarKind(kind, podLasing);
         boolean gpsKind = EoOptics.isGpsCoordKind(kind) && !laserKind;
-        if (radarKind && shipLock == 0L && !rocketKind) return "§c请先 F 跟踪一艘船再射雷达制导武器";
+        if (radarKind && shipLock == 0L && !rocketKind) {
+            return FleetRackKinds.isCloseIr(kind) ? "§c请先按 F 跟踪目标船，再发射红外格斗弹"
+                    : "§c请先 F 跟踪一艘船再射雷达制导武器";
+        }
         if (laserKind && !podLasing && !rocketKind) return "§c请先 L 开激光照射再射激光弹";
         if (!radarKind && !laserKind && !gpsKind && !podLasing && shipLock == 0L && !rocketKind) return "§c请先 L 开激光或 F 跟踪后再射";
         if (gpsKind && !hasGps) return "§c需要明确 GPS 地点（M 装定，或 F 跟踪）";

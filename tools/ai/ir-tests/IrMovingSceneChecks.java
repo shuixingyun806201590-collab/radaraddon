@@ -143,6 +143,12 @@ public final class IrMovingSceneChecks {
         check(second.captured() == expected && (!expected || second.cue.shipId == 42), "HUD capture " + name);
         check(fireCheck.captured() == expected && (!expected || fireCheck.targetId == 42), "rack handoff " + name);
 
+        if (kind == 88 && expected) {
+            check(!IrLaunchCueService.evaluate(LEVEL, null, rack, rack, 0, 0, true, true, (byte)13).captured(),
+                    "a new tier cannot consume the last capture " + name);
+            check(!IrLaunchCueService.observeView(LEVEL, null, rack, rack, 0, true, (byte)16).captured(),
+                    "reloading cannot skip warm-up " + name);
+        }
         IrHeatIndex.heat = IrSignature.JET;
         IffRegistry.friendId = 0;
         AirTargetCheck.surfaceId = 0;
@@ -167,8 +173,8 @@ public final class IrMovingSceneChecks {
             IrLaunchCueService.observeView(LEVEL, null, rack, rack, 22, true, kind);
         }
         var target = new VsPhysics.Hull(42, LEVEL.dimension());
-        double a = Math.toRadians(kind == 13 ? 23 : 41);
-        double edge = kind == 13 ? 990 : 1390;
+        double a = Math.toRadians(kind == 13 ? 23 : kind == 16 ? 41 : 54);
+        double edge = kind == 13 ? 990 : kind == 16 ? 1390 : 1590;
         RackVsLaunch.bore = new Vec3(1,0,0);
         target.position = RackVsLaunch.origin.add(edge * Math.cos(a),0,edge * Math.sin(a));
         VsPhysics.members = List.of(carrier, marker, target);
@@ -216,17 +222,18 @@ public final class IrMovingSceneChecks {
     }
 
     private static void rackCases() {
-        for (byte kind : new byte[]{13, 16}) {
+        for (byte kind : new byte[]{13, 16, 88}) {
             for (double heat : new double[]{0, IrSignature.JET}) {
-                int range = kind == 13 ? 1000 : 1400;
-                int half = kind == 13 ? 24 : 42;
-                rackRange(kind, 600, 32, heat, Target.AIR, kind == 16);
+                int range = kind == 13 ? 1000 : kind == 16 ? 1400 : 1600;
+                int half = kind == 13 ? 24 : kind == 16 ? 42 : 55;
+                rackRange(kind, 600, 32, heat, Target.AIR, kind != 13);
+                rackRange(kind, 800, 50, heat, Target.AIR, kind == 88);
                 rackRange(kind, range - 1, .1 - half, heat, Target.AIR, true);
                 rackRange(kind, range, 0, heat, Target.AIR, true);
                 rackRange(kind, range, half, heat, Target.AIR, true);
                 rackRange(kind, range + 1, 0, heat, Target.AIR, false);
                 rackRange(kind, 900, half + .1, heat, Target.AIR, false);
-                // At 1400 m the single-engine floor after ground clutter falls below the tier 2 threshold.
+                // At the tier 2 and 3 limits the single-engine floor after clutter falls below threshold.
                 rackRange(kind, range, 0, heat, Target.LOW_FLYING, kind == 13);
                 rackRange(kind, range - 100, 0, heat, Target.LOW_FLYING, true);
             }

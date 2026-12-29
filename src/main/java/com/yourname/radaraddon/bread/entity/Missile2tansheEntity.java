@@ -22,10 +22,13 @@ import com.yourname.radaraddon.bread.procedures.Missile2trailProcedure;
 import com.yourname.radaraddon.bread.procedures.Missile2explodeProcedure;
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModItems;
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModEntities;
+import com.yourname.radaraddon.guidance.aam.AamKind;
+import com.yourname.radaraddon.guidance.aam.MediumAamSource;
 
 @OnlyIn(value = Dist.CLIENT, _interface = ItemSupplier.class)
-public class Missile2tansheEntity extends AbstractArrow implements ItemSupplier {
+public class Missile2tansheEntity extends AbstractArrow implements ItemSupplier, MediumAamSource {
 	public static final ItemStack PROJECTILE_ITEM = new ItemStack(MianbaosModernwarfareModItems.MEDIUM_MISSILE.get());
+	private ItemStack renderItem;
 
 	public Missile2tansheEntity(PlayMessages.SpawnEntity packet, Level world) {
 		super(MianbaosModernwarfareModEntities.MISSILE_2TANSHE.get(), world);
@@ -51,14 +54,23 @@ public class Missile2tansheEntity extends AbstractArrow implements ItemSupplier 
 	@Override
 	@OnlyIn(Dist.CLIENT)
 	public ItemStack getItem() {
-		return getPickupItem();
+		if (renderItem == null) renderItem = getPickupItem();
+		return renderItem;
 	}
 
 	@Override
-	protected ItemStack getPickupItem() {
-		if (getType() == MianbaosModernwarfareModEntities.MEDIUM_RADAR_A.get())
-			return new ItemStack(MianbaosModernwarfareModItems.MEDIUM_RADAR_A.get());
-		return PROJECTILE_ITEM;
+	public AamKind mediumKind() {
+		if (getType() == MianbaosModernwarfareModEntities.MEDIUM_RADAR_A.get()) return AamKind.ARH_FOX3_MED;
+		if (getType() == MianbaosModernwarfareModEntities.MEDIUM_RADAR_D.get()) return AamKind.ARH_FOX3_MED_2;
+		return AamKind.SARH_FOX1;
+	}
+
+	@Override
+	public ItemStack getPickupItem() {
+		AamKind kind = mediumKind();
+		if (kind == AamKind.ARH_FOX3_MED) return new ItemStack(MianbaosModernwarfareModItems.MEDIUM_RADAR_A.get());
+		if (kind == AamKind.ARH_FOX3_MED_2) return new ItemStack(MianbaosModernwarfareModItems.MEDIUM_RADAR_D.get());
+		return PROJECTILE_ITEM.copy();
 	}
 
 	@Override

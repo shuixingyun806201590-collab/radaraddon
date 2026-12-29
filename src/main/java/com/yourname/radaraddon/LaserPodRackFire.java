@@ -58,6 +58,8 @@ public final class LaserPodRackFire {
         if (com.yourname.radaraddon.bread.cannon.RackNativeFire.blocked(sl,rackPos)) return false;
         BlockState state = sl.getBlockState(rackPos);
         Block b = state.getBlock();
+        if (b instanceof com.yourname.radaraddon.bread.block.Lmur305RackBlock)
+            return LaserPodRackScan.fire(sl, rackPos);
 
         // 航弹 / 巡航 / 钻地：完全走面包挂架流程
         if (b == MianbaosModernwarfareModBlocks.JDAM_1RACK.get() || b instanceof Jdam1rackBlock) {

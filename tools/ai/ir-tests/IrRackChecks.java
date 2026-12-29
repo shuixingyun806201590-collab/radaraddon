@@ -71,6 +71,21 @@ public class IrRackChecks {
         check(aam.isAircraftRack() && second.isAircraftRack() && second.trackScaled(2.5).isAircraftRack(),"scaled rack retains nose search");
         check(IrSeekerLogic.weight(flare,aam)>1.5*IrSeekerLogic.weight(flare,second),"same flare affects first tier more");
         check(IrSeekerLogic.weight(jet,aam)==IrSeekerLogic.weight(jet,second),"real targets keep their weight");
+        IrSeekerSpec third=IrSeekerSpec.forRack(88);
+        check(third!=second && third!=aam && third.aircraftHullHeat && third.isAircraftRack(),"third tier is a separate aircraft rack");
+        check(third.trackScaled(2.5).isAircraftRack() && third.trackScaled(2.5).aircraftHullHeat,"scaled T4 rack keeps nose search and hull heat");
+        check(third.searchHalfDeg==55 && third.gateHalfDeg==2.2 && third.gimbalDeg==80 && third.trackRateDegPerTick==7.5
+                && third.range==1600 && third.frontAspect==.42 && third.ccm==.82 && third.fuseRadius==5.5
+                && third.lockApparent==.08 && third.memoryTicks==15,"all T4 parameters");
+        for (var spec : List.of(aam, second, third)) {
+            double fraction = spec==aam ? .80 : spec==second ? .52 : .18;
+            check(Math.abs(IrSeekerLogic.weight(flare,spec)/flare.apparent-fraction)<1e-12,"decoy fraction "+fraction);
+            check(IrSeekerLogic.weight(jet,spec)==jet.apparent,"real signal unchanged with ccm="+spec.ccm);
+        }
+        var tracked = new IrRackSeekerState();
+        obs(tracked, third, null, List.of(jet), 0);
+        check(IrSeekerLogic.step(tracked.seeker,third,Vec3.ZERO,at(0,1),List.of(),15,null).outcome==IrSeekerStep.MEMORY,"T4 memory lasts 15 ticks");
+        check(IrSeekerLogic.step(tracked.seeker,third,Vec3.ZERO,at(0,1),List.of(),1,null).outcome==IrSeekerStep.LOST,"T4 memory expires on tick 16");
         System.out.println(fails==0?"ALL PASS "+passes:"FAILED "+fails);
         if(fails>0)System.exit(1);
     }

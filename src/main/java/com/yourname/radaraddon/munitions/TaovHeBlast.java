@@ -21,6 +21,8 @@ import javax.annotation.Nullable;
 /** Compatibility facade: one world-space block event, separate AI health and ship impulse. */
 public final class TaovHeBlast {
 	/** TAOV Hellfire JSON 下限约 10；AGM 略强于机载反坦克弹。 */
+	public static final float LMUR_POWER = 16.0F;
+	public static final float LMUR_IMPULSE = 1.5e5F;
 	public static final float AGM1_POWER = 12.0F;
 	public static final float AGM2_POWER = 14.0F;
 	/** 垂发战斗部大于 AGM。 */
@@ -145,7 +147,9 @@ public final class TaovHeBlast {
             float p=(float)(power*Mth.clamp(1-distance/radius,.35,1));
             if(debitAi&&id!=primaryAi)AiCombatMass.onBurst(level,pos.x,pos.y,pos.z,p,source,id);
             Vec3 direction=hull.subtract(pos);if(direction.lengthSqr()<1e-8)continue;
-            punchShip(level,id,direction,p>=28?PENETRATOR_IMPULSE:p>=15?VLS_IMPULSE:p>=13?AGM2_IMPULSE:AGM1_IMPULSE);
+            punchShip(level,id,direction,source instanceof com.yourname.radaraddon.bread.entity.Lmur305TvguidedtansheEntity
+                    ? LMUR_IMPULSE * (p / power)
+                    : p>=28?PENETRATOR_IMPULSE:p>=15?VLS_IMPULSE:p>=13?AGM2_IMPULSE:AGM1_IMPULSE);
         }
     }
 

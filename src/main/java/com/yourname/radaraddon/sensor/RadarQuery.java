@@ -31,6 +31,9 @@ public final class RadarQuery {
     public long worldTick;
     public long worldSeed;
     public double minSpeedGate = 1.8;
+    // Relative to the original semi-active receiver. Only native AAM seeker queries opt in.
+    public double seekerNotchScale = 1.0;
+    public double seekerNoiseScale = 1.0;
     public double detectSnr = 0.85;
     public double cfarK = 2.0;
     public int cfarWindow = 3;
@@ -76,6 +79,17 @@ public final class RadarQuery {
     /** Null in normal play. A developer trace follows one target through this actual query only. */
     public RadarDetectionTrace trace;
 
+    /** Scale the existing notch loss once. Preserve an unobservable return and an unaffected return. */
+    public double seekerMti(double retained) {
+        if (mode != RadarQueryMode.PITBULL || seekerNotchScale == 1.0 || retained <= 0.0 || retained >= 1.0)
+            return retained;
+        return retained / (retained + (1.0 - retained) * seekerNotchScale);
+    }
+
+    public double seekerNoise(double noise) {
+        return mode == RadarQueryMode.PITBULL ? noise * seekerNoiseScale : noise;
+    }
+
     public boolean isOwn(long id) {
         return id != 0L && (id == ownId || AirframeGraph.contains(ownIds, id));
     }
@@ -107,6 +121,8 @@ public final class RadarQuery {
         q.worldTick = worldTick;
         q.worldSeed = worldSeed;
         q.minSpeedGate = minSpeedGate;
+        q.seekerNotchScale = seekerNotchScale;
+        q.seekerNoiseScale = seekerNoiseScale;
         q.detectSnr = detectSnr;
         q.cfarK = cfarK;
         q.cfarWindow = cfarWindow;

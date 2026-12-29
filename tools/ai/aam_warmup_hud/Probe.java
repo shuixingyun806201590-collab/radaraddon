@@ -401,6 +401,14 @@ public class Probe {
 
     public static void main(String[] args) {
         boolean baseline=args[0].equals("baseline");
+        if (args[0].equals("candidate")) {
+            init(true);
+            scene(0, 0, 20, false, false);
+            draw(seat, true);
+            // 55 degree acquisition is capped at 66% screen height, 2.2 degrees maps to 20 px at 70 FOV.
+            if (HmdSymbology.rings.size() != 2 || HmdSymbology.rings.get(0)[2] != 475
+                    || HmdSymbology.rings.get(1)[2] != 20) throw new AssertionError("Type 3 search/gate radii");
+        }
         for(int fps:new int[]{30,60,144})
             for(int speed:new int[]{0,200,550,1000})
                 for(int period:new int[]{14,20})

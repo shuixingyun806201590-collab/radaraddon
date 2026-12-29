@@ -127,6 +127,15 @@ public class AirborneRackFirePacket {
                 player.displayClientMessage(Component.literal(deny), true);
                 return;
             }
+            if (LaserPodRackScan.isLmurKind(hit.kind())) {
+                if (pkt.rail != 0) return;
+                var source = radar != null ? radar : fcr != null ? fcr.pairedRadar(sl) : null;
+                if (com.yourname.radaraddon.eo.LmurLaunches.airborne(player, pkt.rackPos, pkt.radarPos, source)) {
+                    if (source != null) source.forceSync();
+                    if (fcr != null) fcr.forceSync();
+                }
+                return;
+            }
             // Kh-38MT launches only on an infrared lock from the targeting pod (its launcher refuses anything else);
             // say so instead of a bare "发射失败".
             if (hit.kind() == LaserPodRackScan.KIND_KH38MT) {
@@ -150,7 +159,7 @@ public class AirborneRackFirePacket {
             boolean isOptical = LaserPodRackScan.isOpticalMitlKind(hit.kind());
             boolean isLaser = LaserPodRackScan.isLaserSeekerKind(hit.kind());
             boolean isCruise = LaserPodRackScan.isCruiseKind(hit.kind());
-            boolean irAam = com.yourname.radaraddon.fleet.FleetRackKinds.base(hit.kind()) == 13 || com.yourname.radaraddon.fleet.FleetRackKinds.base(hit.kind()) == 16;
+            boolean irAam = com.yourname.radaraddon.fleet.FleetRackKinds.isCloseIr(hit.kind());
             boolean gpsCapable = (!isDumb && isBomb) || isAgm || isCruise || isOptical
                     || LaserPodRackScan.isOrdinanceKind(hit.kind());
             long gpsShip = (fcr != null && fcr.hasGps()) ? fcr.gpsShipId() : 0L;

@@ -1,0 +1,12 @@
+{
+  "loader": "forge:obj",
+  "model": "radaraddon:models/custom/lmur_305_fin_3.obj",
+  "automatic_culling": false,
+  "flip_v": false,
+  "shade_quads": true,
+  "ambientocclusion": false,
+  "render_type": "minecraft:cutout",
+  "textures": {
+    "particle": "radaraddon:block/lmur_305"
+  }
+}

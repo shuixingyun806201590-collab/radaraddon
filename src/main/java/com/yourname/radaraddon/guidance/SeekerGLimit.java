@@ -4,6 +4,7 @@ import com.yourname.radaraddon.MissileDynamics;
 import com.yourname.radaraddon.MissileFlightProfile;
 import com.yourname.radaraddon.MissileFlightProfiles;
 import com.yourname.radaraddon.guidance.aam.AamKind;
+import com.yourname.radaraddon.flight.FlightAeroCoeff;
 import com.yourname.radaraddon.ordnance.OrdinanceBallisticFlight;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
@@ -45,9 +46,10 @@ public final class SeekerGLimit {
             g = switch (kind) {
                 case IR_FOX2, AA_IR_RADAR -> 380.0;
                 case VLS_SAM -> 320.0;
-                case SARH_FOX1 -> 300.0;
-                case ARH_FOX3_MED -> terminal ? 330.0 : 260.0;
-                case ARH_FOX3_FAR -> terminal ? 320.0 : 250.0;
+                case SARH_FOX1 -> terminal ? FlightAeroCoeff.AAM_MED_G_TERM : FlightAeroCoeff.AAM_MED_G_MID;
+                case ARH_FOX3_MED -> terminal ? FlightAeroCoeff.AAM_RADAR_A_G_TERM : FlightAeroCoeff.AAM_RADAR_A_G_MID;
+                case ARH_FOX3_MED_2 -> terminal ? FlightAeroCoeff.AAM_RADAR_D_G_TERM : FlightAeroCoeff.AAM_RADAR_D_G_MID;
+                case ARH_FOX3_FAR -> terminal ? FlightAeroCoeff.AAM_FAR_G_TERM : FlightAeroCoeff.AAM_FAR_G_MID;
                 default -> 220.0;
             };
         }
@@ -112,7 +114,7 @@ public final class SeekerGLimit {
             case IR_FOX2, AA_IR_RADAR -> 1.00;
             case VLS_SAM -> 0.92;
             case SARH_FOX1 -> 0.85;
-            case ARH_FOX3_MED -> terminal ? 0.90 : 0.70;
+            case ARH_FOX3_MED, ARH_FOX3_MED_2 -> terminal ? 0.90 : 0.70;
             case ARH_FOX3_FAR -> terminal ? 0.85 : 0.55;
             default -> 0.90;
         };

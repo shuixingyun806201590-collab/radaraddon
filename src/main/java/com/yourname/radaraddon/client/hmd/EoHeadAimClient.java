@@ -35,6 +35,11 @@ public final class EoHeadAimClient {
         return feed != null && feed.scan != null && feed.scan.eoAim;
     }
 
+    /** Only the confirmed head lock qualifies, never a highlighted candidate or a radar track. */
+    static String lmurStatus(SensorFeedCache.AirborneFeed feed) {
+        return active(feed) && feed.scan.eoLockId != 0L ? "LOBL EO" : "LOAL DL";
+    }
+
     public static long candidate() {
         return candidate;
     }

@@ -143,7 +143,6 @@ def main():
         public Slot selectedRail(int i,byte kind){return this;}} }""")
     stub(P+"bread.cannon.ContraptionRackAccess","""class $ {
         public static com.yourname.radaraddon.LaserPodRackScan.Slot classifyAt(Level l,BlockPos p){return null;} }""")
-    stub(P+"fleet.FleetRackKinds","class $ {public static byte base(byte n){return n;}}")
     stub(NET+"HandoffAckPacket","record $(BlockPos pos,long ship,boolean captured,String detail,int code,BlockPos rack,int seq,int session) {}")
     stub(NET+"IrSeekerHudPacket","class $ {public IrSeekerHudPacket(Object... values){}}")
     stub(NET+"RadarAddonNetwork","""class $ {public static HandoffAckPacket last;
@@ -154,7 +153,7 @@ def main():
     stub(P+"radar.SensorScanOps","class $ {public static boolean clear=true;public static boolean irClear(Level l,Vec3 a,Vec3 b){return clear;}}")
     classifier = use_air_classifier()
     return run_fixture(LOCAL.parents[1], "IrRackHandoffChecks",
-                       ["network/SetHudCuesPacket.java", *classifier])
+                       ["network/SetHudCuesPacket.java", "fleet/FleetRackKinds.java", *classifier])
 
 
 if __name__ == "__main__":

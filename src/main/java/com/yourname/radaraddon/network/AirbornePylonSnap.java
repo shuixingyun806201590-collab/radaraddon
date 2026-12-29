@@ -1,5 +1,7 @@
 package com.yourname.radaraddon.network;
 
+import com.yourname.radaraddon.guidance.aam.AamKind;
+import com.yourname.radaraddon.fleet.FleetRackKinds;
 import com.yourname.radaraddon.LaserPodRackScan;
 import com.yourname.radaraddon.munition.MunitionLoad;
 import com.yourname.radaraddon.munition.MunitionLoadHud;
@@ -196,6 +198,7 @@ public final class AirbornePylonSnap {
             case 14 -> "AAM-L";
             case 15 -> "ARM";
             case 16 -> "AAM-C2";
+            case LaserPodRackScan.KIND_CLOSE_3 -> "AAM-C3";
             case 17 -> "AAM-L2";
             case 18 -> "AGM2";
             case 19 -> "AGM2+";
@@ -206,6 +209,8 @@ public final class AirbornePylonSnap {
             case 24 -> "CLB";
             case 25 -> "INC";
             case 45 -> "GAS";
+            case LaserPodRackScan.KIND_LMUR -> "EO";
+            case LaserPodRackScan.KIND_LMUR_QUAD -> "EO-Q";
             case 46 -> "KH38";
             case 47 -> "VKHR";
             case 48 -> "S25O";
@@ -238,12 +243,12 @@ public final class AirbornePylonSnap {
 
     public boolean aamFamily() {
         byte kind = com.yourname.radaraddon.fleet.FleetRackKinds.base(this.kind);
-        return kind == 13 || kind == 14 || kind == 16 || kind == 17 || kind == 20;
+        return com.yourname.radaraddon.fleet.FleetRackKinds.isCloseIr(kind) || kind == 14 || kind == 17 || kind == 20;
     }
 
     public boolean irAam() {
         byte kind = com.yourname.radaraddon.fleet.FleetRackKinds.base(this.kind);
-        return kind == 13 || kind == 16;
+        return com.yourname.radaraddon.fleet.FleetRackKinds.isCloseIr(kind);
     }
 
     public boolean radarAam() {
@@ -251,12 +256,15 @@ public final class AirbornePylonSnap {
         return kind == 14 || kind == 17 || kind == 20;
     }
 
-    public com.yourname.radaraddon.guidance.aam.AamKind aamKind() {
-        if (irAam()) return com.yourname.radaraddon.guidance.aam.AamKind.IR_FOX2;
-        byte kind = com.yourname.radaraddon.fleet.FleetRackKinds.base(this.kind);
-        if (kind == 20) return com.yourname.radaraddon.guidance.aam.AamKind.SARH_FOX1;
-        if (kind == 14 || kind == 17) return com.yourname.radaraddon.guidance.aam.AamKind.ARH_FOX3_FAR;
-        return com.yourname.radaraddon.guidance.aam.AamKind.NONE;
+    public AamKind aamKind() {
+        if (kind == FleetRackKinds.MEDIUM_RADAR_A) return AamKind.ARH_FOX3_MED;
+        if (kind == FleetRackKinds.MEDIUM_RADAR_D) return AamKind.ARH_FOX3_MED_2;
+        if (irAam()) return AamKind.IR_FOX2;
+        return switch (FleetRackKinds.base(this.kind)) {
+            case 20 -> AamKind.SARH_FOX1;
+            case 14, 17 -> AamKind.ARH_FOX3_FAR;
+            default -> AamKind.NONE;
+        };
     }
 
     public boolean jdam() {

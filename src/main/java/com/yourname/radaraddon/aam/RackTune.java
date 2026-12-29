@@ -30,10 +30,9 @@ public final class RackTune {
 		return state != null && isPodRocketKind(LaserPodRackScan.kindOf(state));
 	}
 
-	/** FOX-2 近距红外挂架（kind 13/16）。 */
+	/** FOX-2 近距红外挂架（含换装弹）。 */
 	public static boolean isIrCloseKind(byte kind) {
-		int k = kind & 0xFF;
-		return k == 13 || k == 16;
+		return com.yourname.radaraddon.fleet.FleetRackKinds.isCloseIr(kind);
 	}
 
 	public static boolean isIrCloseBlock(BlockState state) {

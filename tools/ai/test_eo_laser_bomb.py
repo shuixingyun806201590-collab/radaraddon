@@ -100,10 +100,11 @@ def main():
     def method(name):
         start = scan.index('public static boolean '+name+'(')
         return scan[start:scan.index('\n    }',start)+6].replace('com.yourname.radaraddon.fleet.FleetRackKinds.base(kind)', 'kind')
-    prefix = weapons[key].split('public static boolean supportsOpticalMode')[0]
+    prefix = weapons[key].split('public static boolean isLaserSeekerKind')[0]
     files[key] = prefix + '''public static final byte KIND_VIKHR=47,KIND_FAR_ROCKET_GUIDED=32;
+        public static byte kindOf(Object state){return kind;}
         public static boolean fire(Object... args){throw new AssertionError();}''' + ''.join(
-        method(name) for name in ('isDualModeBombKind','isLaserSeekerKind','supportsOpticalMode','isOpticalMitlKind')) + '}'
+        method(name) for name in ('isLmurKind','isDualModeBombKind','isLaserSeekerKind','supportsOpticalMode','isOpticalMitlKind')) + '}'
     checks = ('isRocketKind','isDecoyKind','isDumbBombKind','isOrdinanceKind','isLineChargeKind','isAtgmDualKind','isRadarSeekerKind')
     files[key] = files[key][:-1]+''.join('public static boolean '+name+'(byte k){return false;}' for name in checks)+'}'
     optics = (JAVA/(P+'EoOptics.java')).read_text(encoding='utf8')
@@ -117,6 +118,7 @@ def main():
         for rel,body in files.items():
             p=work/rel;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(body,encoding='utf8')
         production=[JAVA/(P+'eo/'+name+'.java') for name in names]
+        production.append(JAVA/(P+'bread/entity/Lmur305TvguidedtansheEntity.java'))
         subprocess.run([javac,'-encoding','UTF-8','-d',str(work/'out'),*map(str,production),*map(str,work.rglob('*.java'))],check=True)
         subprocess.run([java,'-cp',str(work/'out'),'BombProbe'],check=True)
 

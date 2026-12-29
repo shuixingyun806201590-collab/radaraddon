@@ -6,7 +6,7 @@ import com.yourname.radaraddon.ordnance.OrdinanceKind;
 import org.jetbrains.annotations.Nullable;
 
 /**
- * 36 个挂架 kind 映射到六句人话。不改 LaserPodRackScan kind 表。
+ * 挂架与弹上导引头共用显示分类，须在基础挂架归并前识别主动中距。
  */
 public enum SeekerArchetype {
     IR_DOGFIGHT("格斗红外"),
@@ -15,7 +15,9 @@ public enum SeekerArchetype {
     ANTISHIP_CRUISE("对舰巡航"),
     PG_STRIKE("对地精确"),
     HEAVY_BALLISTIC("重型弹道"),
-    OTHER("");
+    OTHER(""),
+    ARH_MID("早期主动中距"),
+    ARH_MID_2("先进双链抗扰主动中距");
 
     public final String label;
 
@@ -24,11 +26,13 @@ public enum SeekerArchetype {
     }
 
     public static SeekerArchetype ofRack(byte kind) {
+        if (kind == com.yourname.radaraddon.fleet.FleetRackKinds.MEDIUM_RADAR_A) return ARH_MID;
+        if (kind == com.yourname.radaraddon.fleet.FleetRackKinds.MEDIUM_RADAR_D) return ARH_MID_2;
         // Fleet SAMs shared kind 5 (anti-ship) or 12 before FCR-W1; they are active-radar interceptors.
         if (com.yourname.radaraddon.fleet.FleetRackKinds.isSam(kind)) return ARH_FAR;
         kind = com.yourname.radaraddon.fleet.FleetRackKinds.base(kind);
         return switch (kind) {
-            case 13, 16, 21 -> IR_DOGFIGHT;
+            case 13, 16, 21, com.yourname.radaraddon.fleet.FleetRackKinds.CLOSE_3 -> IR_DOGFIGHT;
             case 20 -> SARH_MID;
             case 14, 17 -> ARH_FAR;
             case 5, 28 -> ANTISHIP_CRUISE;
@@ -43,7 +47,9 @@ public enum SeekerArchetype {
         return switch (k) {
             case IR_FOX2, AA_IR_RADAR -> IR_DOGFIGHT;
             case SARH_FOX1, VLS_SAM -> SARH_MID;
-            case ARH_FOX3_MED, ARH_FOX3_FAR -> ARH_FAR;
+            case ARH_FOX3_MED -> ARH_MID;
+            case ARH_FOX3_MED_2 -> ARH_MID_2;
+            case ARH_FOX3_FAR -> ARH_FAR;
             default -> OTHER;
         };
     }
@@ -58,7 +64,8 @@ public enum SeekerArchetype {
 
     public static String labelRack(byte kind, int count) {
         String base = LaserPodRackScan.zhName(kind, count);
-        if (com.yourname.radaraddon.fleet.FleetRackKinds.isFleet(kind)) return base; // own name, not the shared archetype
+        if (com.yourname.radaraddon.fleet.FleetRackKinds.isFleet(kind)
+                || com.yourname.radaraddon.fleet.FleetRackKinds.isCloseIr(kind)) return base; // distinguish seeker tiers in STORES
         SeekerArchetype a = ofRack(kind);
         if (a == OTHER || a.label.isEmpty()) return base;
         if (base != null && base.contains(a.label)) return base;

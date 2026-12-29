@@ -441,7 +441,7 @@ public final class SeekerBrain {
             stt = platform != null && platform.stable();
             pb = rt.seekerActive && seeker != null && seeker.stable();
         }
-        if (profile != null && (profile.isIr() || phase != null && phase.forceTerminal())) {
+        if (profile != null && !profile.mediumActive() && (profile.isIr() || phase != null && phase.forceTerminal())) {
             pb = pb || (raw != null && raw.outcome() == AamSeekerOutcome.OK && raw.datalinkFresh());
         }
         boolean dl = raw != null && raw.datalinkFresh() && !pb;

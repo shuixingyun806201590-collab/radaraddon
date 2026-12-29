@@ -43,7 +43,8 @@ public final class CrewRackRadarLaunch {
             || entity.getPersistentData().getBoolean(LaserSpotGuidance.NBT_MANUAL)) return false;
         var kind=AamKind.fromEntity(entity);
         boolean physical=scope.role==SAM?kind==AamKind.VLS_SAM:
-            kind==AamKind.SARH_FOX1 || kind==AamKind.ARH_FOX3_MED || kind==AamKind.ARH_FOX3_FAR;
+            kind==AamKind.SARH_FOX1 || kind==AamKind.ARH_FOX3_MED
+                || kind==AamKind.ARH_FOX3_MED_2 || kind==AamKind.ARH_FOX3_FAR;
         if(!physical || !CrewRadarLaunch.matches(CrewRadar.locked(scope.level,scope.vehicle),scope.cue,scope.target,scope.level.getGameTime())
             || AirTargetCheck.rejects(scope.level,entity,scope.target)) return false;
         // Remove an old launcher/channel target before Join can enroll the wrong track.

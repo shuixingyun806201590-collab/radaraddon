@@ -14,7 +14,7 @@ public final class ResearchStages {
         Set.of("ecm_esm", "radar_track", "dev_landing", "bmb_med", "msl_sarh",
                 "radar_nfc", "ecm_gun", "msl_vls", "dev_rig", "dev_atgm_2",
                 "msl_rkt_mlrs", "army_armor_heli"),
-        Set.of("radar_cbr", "ecm_ciws", "dev_recovery", "dev_payload", "bmb_jdam",
+        Set.of("radar_cbr", "ecm_ciws", "dev_recovery", "dev_payload", "bmb_jdam", "msl_arh_med",
                 "ecm_spec", "dev_deck", "dev_naval_mk41", "dev_heavy", "dev_limb",
                 "dev_heli", "army_adv_air"),
         Set.of("radar_aesa", "dev_sam", "dev_air", "dev_special", "dev_large",

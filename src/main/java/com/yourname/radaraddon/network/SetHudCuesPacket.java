@@ -135,7 +135,7 @@ public class SetHudCuesPacket {
                 level, level.getBlockState(pkt.rack), pkt.rack, level.getBlockEntity(pkt.rack));
         if (slot == null) slot = com.yourname.radaraddon.bread.cannon.ContraptionRackAccess.classifyAt(level, pkt.rack);
         if (slot != null && pkt.rail != 0) slot = slot.selectedRail(pkt.rail, slot.railKind(pkt.rail));
-        if (slot == null || (com.yourname.radaraddon.fleet.FleetRackKinds.base(slot.kind()) != 13 && com.yourname.radaraddon.fleet.FleetRackKinds.base(slot.kind()) != 16)) {
+        if (slot == null || !com.yourname.radaraddon.fleet.FleetRackKinds.isCloseIr(slot.kind())) {
             deny(sender, pkt, slot == null ? "rack-empty" : "rack-kind-" + slot.kind());
             return;
         }

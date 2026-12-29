@@ -59,23 +59,27 @@ public final class AcmMissileSpec {
 		return maxSpeed <= 1.0e-6 ? 0.0 : Math.max(0.0, thrust) / (maxSpeed * maxSpeed);
 	}
 
-	/** Copy of the source numbers (integrate@e2e467dc). See class comment. */
+	/** Fallback game profiles. See class comment. */
 	public static AcmMissileSpec defaults(int kind) {
 		if (kind == AcmKinds.IR) {
 			return new AcmMissileSpec(kind, 0.09, 30, 180, 1.35, 6.20, 1.40, 0.990, balance(0.09, 6.20), 1.10,
 					1600.0, 0.0, false, 1000.0, 24.0);
 		}
 		if (kind == AcmKinds.SARH) {
-			return new AcmMissileSpec(kind, 0.08, 45, 650, 1.30, 5.25, 1.50, 0.993, balance(0.08, 5.25), 1.15,
+			return new AcmMissileSpec(kind, 0.10, 45, 420, 1.30, 6.0, 1.50, 0.993, balance(0.10, 6.0), 1.15,
 					5000.0, 0.0, true, 5000.0, 62.0);
 		}
 		if (kind == AcmKinds.ARH_MED) {
-			return new AcmMissileSpec(kind, 0.08, 45, 650, 1.30, 5.25, 1.50, 0.993, balance(0.08, 5.25), 1.15,
-					5000.0, 5000.0 * 0.55, false, 5000.0, 62.0);
+			return new AcmMissileSpec(kind, 0.12, 45, 460, 1.30, 7.2, 1.50, 0.993, balance(0.12, 7.2), 1.15,
+					5200.0, 2600.0, false, 5000.0, 62.0);
 		}
 		if (kind == AcmKinds.ARH_FAR) {
-			return new AcmMissileSpec(kind, 0.16, 50, 900, 1.20, 5.70, 1.55, 0.994, balance(0.16, 5.70), 1.20,
+			return new AcmMissileSpec(kind, 0.18, 50, 900, 1.20, 8.0, 1.55, 0.994, balance(0.18, 8.0), 1.20,
 					8000.0, 5000.0, false, 8000.0, 58.0);
+		}
+		if (kind == AcmKinds.ARH_MED_2) {
+			return new AcmMissileSpec(kind, 0.15, 55, 620, 1.30, 8.2, 1.50, 0.993, balance(0.15, 8.2), 1.15,
+					7200.0, 3600.0, false, 7000.0, 68.0);
 		}
 		return new AcmMissileSpec(AcmKinds.NONE, 0.05, 40, 700, 1.20, 4.0, 1.0, 0.9992, balance(0.05, 4.0), 0.9,
 				4000.0, 0.0, false, 500.0, 45.0);

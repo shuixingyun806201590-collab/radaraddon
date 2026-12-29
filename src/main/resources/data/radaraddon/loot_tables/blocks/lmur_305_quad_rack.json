@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:block",
+  "pools": [{
+    "rolls": 1,
+    "conditions": [{"condition": "minecraft:survives_explosion"}],
+    "entries": [{
+      "type": "minecraft:item",
+      "name": "radaraddon:lmur_305_quad_rack",
+      "functions": [{
+        "function": "minecraft:copy_state",
+        "block": "radaraddon:lmur_305_quad_rack",
+        "properties": ["count"]
+      }]
+    }]
+  }]
+}

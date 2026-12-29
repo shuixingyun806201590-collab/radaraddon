@@ -527,6 +527,18 @@ public final class SensorScanOps {
             return RadarFrame.empty();
         long own = com.yourname.radaraddon.BreadMissileVsSafety.launchShipId(missile);
         RadarQuery q = mobileQuery(sl, origin, velocityMps, direction, own, referenceRange, RadarQueryMode.PITBULL);
+        // Same RF query and capture rules. No additional per-tick random loss after the receiver verdict.
+        if (missile instanceof com.yourname.radaraddon.guidance.aam.MediumAamSource
+                || com.yourname.radaraddon.guidance.aam.AamKind.isFarAamName(missile.getClass().getName())) {
+            var kind = com.yourname.radaraddon.guidance.aam.AamKind.fromEntity(missile);
+            if (kind.isArh()) {
+                var profile = com.yourname.radaraddon.guidance.aam.AamProfile.of(kind);
+                var reference = com.yourname.radaraddon.guidance.aam.AamProfile.of(
+                        com.yourname.radaraddon.guidance.aam.AamKind.SARH_FOX1);
+                q.seekerNotchScale = profile.notchLoseChance() / reference.notchLoseChance();
+                q.seekerNoiseScale = profile.ecmLoseChance() / reference.ecmLoseChance();
+            }
+        }
         if (AirTargetCheck.airOnly(missile)) {
             q.minRange = 0.0;
             q.closeAirborneHulls = true;

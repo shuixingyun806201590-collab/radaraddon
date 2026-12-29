@@ -98,7 +98,7 @@ public final class FactoryCatalogCheck {
     public static void main(String[] args) {
         var data = new WorldTechSavedData();
         var all = TechCatalog.builtinRecipes();
-        check(all.size() == 383, "seed count " + all.size());
+        check(all.size() == 396, "seed count " + all.size());
         var unitKeys = new HashSet<String>();
         int[] byCategory = new int[3];
         for (var r : all.values()) {
@@ -118,7 +118,7 @@ public final class FactoryCatalogCheck {
                 check(r.outputId().equals("radaraddon:" + r.id()), "unit label");
             }
         }
-        check(byCategory[0] == 2 && byCategory[1] == 364 && byCategory[2] == 17, "categories");
+        check(byCategory[0] == 2 && byCategory[1] == 377 && byCategory[2] == 17, "categories");
         check(unitKeys.equals(Set.of("infantry", "truck", "ifv8", "n54", "n90m", "z90m", "n1000",
                 "ch53", "rseji", "rseji-aa", "rseji-rk", "rseji-AGM", "rseji-tv", "rseji-kh38", "attack", "fighter", "il76")), "backend roster");
         check(HeavyRecipes.carrierEligible("fuel_supply") && HeavyRecipes.carrierEligible("unit_rseji_tv")
@@ -129,6 +129,14 @@ public final class FactoryCatalogCheck {
                     && HeavyRecipes.carrierEligible("unit_"+model,true),"same-ship core required "+model);
         for(var model:List.of("truck","attack","fighter","il76","fake"))
             check(!HeavyRecipes.carrierEligible("unit_"+model,true),"carrier rejection "+model);
+        price(all, "ir2_aam", 4, 2, 40);
+        price(all, "arh_med_aam", 10, 5, 60);
+        price(all, "arh2_aam", 12, 6, 60);
+        for (String id : List.of("ir2_rack", "arh_med_rack", "arh2_rack", "ir3_rack", "arh_adv_rack", "eo_link_rack")) price(all, id, 2, 1, 30);
+        price(all, "ir3_aam", 8, 4, 55);
+        price(all, "arh_adv_aam", 14, 7, 65);
+        price(all, "eo_link_agm", 10, 5, 60);
+        price(all, "eo_link_quad", 6, 3, 50);
         price(all, "aesa", 16, 8, 75);
         price(all, "dispatch_terminal", 4, 2, 40);
         price(all, "barracks_core", 12, 6, 60);
@@ -159,14 +167,14 @@ public final class FactoryCatalogCheck {
         price(all, "unit_fighter", 56, 36, 360);
         boolean army = TechCatalog.isBuiltin("army_fob_base");
         if (army) armyGates(data);
-        else check(TechCatalog.mergedRecipes(data).size() == 361, "missing army gate");
+        else check(TechCatalog.mergedRecipes(data).size() == 374, "missing army gate");
         // An item registry deliberately containing no virtual units, both with and without Create.
         for (boolean create : List.of(false,true)) {
             TechCatalog.bindItems(id -> !id.startsWith("radaraddon:unit_") && !id.equals("radaraddon:missing")
                     && (create || !id.equals("create:andesite_alloy")));
             materials(all, create);
             opening();
-            check(TechCatalog.mergedRecipes(data).size() == (army ? 383 : 361), "after binding");
+            check(TechCatalog.mergedRecipes(data).size() == (army ? 396 : 374), "after binding");
         }
         var aesa = all.get("aesa");
         data.recipeOverlays.put("aesa", TechCatalog.withRecipeInputs(aesa,List.of(cost("minecraft:diamond",1))));
@@ -180,7 +188,7 @@ public final class FactoryCatalogCheck {
                 List.of(cost("minecraft:iron_ingot",1)), "radaraddon:cheap",1,40));
         for (int i=0; i<2; i++) {
             var merged = TechCatalog.mergedRecipes(data);
-            check(merged.size() == (army ? 384 : 362) && merged.containsKey("new"), "overlay policy");
+            check(merged.size() == (army ? 397 : 375) && merged.containsKey("new"), "overlay policy");
             price(merged, "aesa", 16, 8, 75);
         }
         // A pre-existing unknown output must disappear at load, even with an old override.
@@ -188,6 +196,6 @@ public final class FactoryCatalogCheck {
         TechCatalog.bindItems(id -> !id.equals(CBC) && !id.equals(aesa.outputId()) && !id.equals("radaraddon:missing"));
         check(!all.containsKey(ammo.id()) && TechCatalog.recipe(data, ammo.id()) == null, "no CBC installed");
         check(!all.containsKey("aesa") && TechCatalog.recipe(data, "aesa") == null, "registry removal");
-        System.out.println("PASS production catalogue 2/364/17, T0, independent research, T1, CBC, registry, NBT, JSON, carrier and overlays. Army nodes=" + army);
+        System.out.println("PASS production catalogue 2/377/17, T0, independent research, T1, CBC, registry, NBT, JSON, carrier and overlays. Army nodes=" + army);
     }
 }

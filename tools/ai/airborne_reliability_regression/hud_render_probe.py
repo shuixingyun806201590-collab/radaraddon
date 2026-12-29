@@ -44,6 +44,8 @@ import com.yourname.radaraddon.vs2.*;import com.yourname.radaraddon.GuidanceMode
 import com.yourname.radaraddon.combat.CombatRangeConfig;import com.yourname.radaraddon.guidance.aam.*;
 import com.yourname.radaraddon.sensor.ClutterSample;
 import com.yourname.radaraddon.network.RadarAddonNetwork;
+import com.yourname.radaraddon.client.*;
+import com.yourname.radaraddon.testflight.craft.client.FlightPhotoView;
 '''
 
 STUBS = {
@@ -93,6 +95,7 @@ public record BlockPos(int x,int y,int z){public static final BlockPos ZERO=new 
 public class Font {public int lineHeight=9;public int width(String s){int n=0;for(int c:s.codePoints().toArray())n+=c<128?6:9;return n;}public String plainSubstrByWidth(String s,int w){StringBuilder b=new StringBuilder();int n=0;for(int c:s.codePoints().toArray()){n+=c<128?6:9;if(n>w)break;b.appendCodePoint(c);}return b.toString();}public List<Component> split(Component c,int w){return List.of(c);}}
 ''',
  'net/minecraft/client/gui/GuiGraphics.java': '''package net.minecraft.client.gui;public class GuiGraphics {
+ public void drawManaged(Runnable batch){batch.run();}
  public final Pose pose=new Pose();public Pose pose(){return pose;}public static class Pose {public void pushPose(){}public void popPose(){}public void translate(double x,double y,double z){}public void scale(float x,float y,float z){}}
  public void fill(int x,int y,int a,int b,int c){probe.Record.draw("fill","",x,y,a,b);}public void flush(){probe.Record.count("flush");}
  public void renderTooltip(Font f,java.util.List<?> s,int x,int y){probe.Record.draw("tooltip",s.toString(),x,y,0,0);}
@@ -113,8 +116,17 @@ public class Font {public int lineHeight=9;public int width(String s){int n=0;fo
  PKG+'sensor/ClutterSample.java': '''package com.yourname.radaraddon.sensor;public record ClutterSample(int az,int rng,int pwr){public static final int AZ_BINS=72,RNG_BINS=32;}''',
  PKG+'guidance/aam/AamSeekerLogic.java': '''package com.yourname.radaraddon.guidance.aam;public class AamSeekerLogic {public static final double NOTCH_CLOSING_MAX=1;}''',
  PKG+'guidance/aam/AamProfile.java': '''package com.yourname.radaraddon.guidance.aam;public class AamProfile {public static AamProfile of(int i){probe.Record.count("weapon_profile");return new AamProfile();}public double pitbullRange(){return 1500;}public double seekerRange(){return 7000;}}''',
- PKG+'combat/CombatRangeConfig.java': '''package com.yourname.radaraddon.combat;public class CombatRangeConfig {public static final double SEARCH_MIN_EFFECTIVE=40,CLOSE_AAM_FLY=5000,MEDIUM_AAM_FLY=10000,FAR_AAM_FLY=15000,VLS_SAM_FLY=8000;}''',
- PKG+'fleet/FleetRackKinds.java': '''package com.yourname.radaraddon.fleet;public class FleetRackKinds {public static boolean isFleet(byte b){return b==100;}public static double maxRange(byte b){return 25000;}public static byte base(byte b){return b;}}''',
+ PKG+'debug/CombatPerfProbe.java': '''package com.yourname.radaraddon.debug;public class CombatPerfProbe {
+ public static final int HMD_NS=0;public static long start(){return 0;}public static void end(int key,long start){}
+}''',
+ PKG+'testflight/craft/client/FlightPhotoView.java': '''package com.yourname.radaraddon.testflight.craft.client;
+public class FlightPhotoView {public static float hmdOpacity(){return 1f;}}''',
+ HMD+'HudRadarDashBatch.java': '''package com.yourname.radaraddon.client.hmd;import net.minecraft.client.gui.GuiGraphics;
+public class HudRadarDashBatch {
+ public static void vertical(GuiGraphics g,int x,int y0,int y1,int color){HmdSymbology.dashedLine(g,x,y0,x,y1,color);}
+ public static void horizontal(GuiGraphics g,int x0,int x1,int y,int color){HmdSymbology.dashedLine(g,x0,y,x1,y,color);}
+}''',
+ PKG+'fleet/FleetRackKinds.java': '''package com.yourname.radaraddon.fleet;public class FleetRackKinds {public static final byte MEDIUM_RADAR_A=83,MEDIUM_RADAR_D=87;public static boolean isFleet(byte b){return b==100;}public static double maxRange(byte b){return 25000;}public static byte base(byte b){return b;}}''',
  PKG+'vehicle/wheel/LandingGearClientIndex.java': '''package com.yourname.radaraddon.vehicle.wheel;public class LandingGearClientIndex {public static final int NONE=0,DOWN=1;}''',
  PKG+'vehicle/wheel/WheelBlockEntityBase.java': '''package com.yourname.radaraddon.vehicle.wheel;public class WheelBlockEntityBase {public static final int CAT_NONE=0,CAT_HOOKED=1,CAT_ALIGN=2;}''',
  PKG+'vehicle/arrest/TailhookBlockEntity.java': '''package com.yourname.radaraddon.vehicle.arrest;public class TailhookBlockEntity {public boolean lowered(){return false;}public boolean engaged(){return false;}}''',
@@ -125,6 +137,7 @@ public class HudLayoutPrefs {public enum Piece {CROSS,HMSGATE,LADDER,INFO,RADAR,
 ''',
  HMD+'HudLayoutEditor.java': '''package com.yourname.radaraddon.client.hmd;public class HudLayoutEditor {public static void clearBoxes(){}public static void record(HudLayoutPrefs.Piece p,int x,int y,int w,int h){probe.Record.count("layout_"+p);}public static void recordCenter(HudLayoutPrefs.Piece p,int x,int y,int r){probe.Record.count("layout_"+p);}public static void drawOverlay(net.minecraft.client.gui.GuiGraphics g,net.minecraft.client.gui.Font f,int x,int y){}}''',
  HMD+'HmdSymbology.java': '''package com.yourname.radaraddon.client.hmd;import net.minecraft.client.gui.*;public class HmdSymbology {
+ public static void fillMark(GuiGraphics g,int x,int y,int a,int b,int c){g.fill(x,y,a,b,c);}
  public static int PHOS=0xff44ff66,AMBER=0xffffaa22,DIM=0xff226633,WHITE=-1,MISSILE=0xffff3333,FRIEND=0xff4488ff,CUE=0xffffff33;
  public static void applyHudPalette(){}public static void restoreHudPalette(){}public static int pushPhos(int c){int o=PHOS;PHOS=c;return o;}public static int withAlpha(int c,float a){return (c&0xffffff)|((int)(255*Math.max(0,Math.min(1,a)))<<24);}public static float wrap180(float a){return (a%360+540)%360-180;}public static float wrap360(float a){return (a%360+360)%360;}
  public static void text(GuiGraphics g,Font f,String s,int x,int y,int c){probe.Record.draw("text",s,x,y,c,0);}public static void textCentered(GuiGraphics g,Font f,String s,int x,int y,int c){text(g,f,s,x-f.width(s)/2,y,c);}public static void textScaled(GuiGraphics g,Font f,String s,int x,int y,int c,float z){text(g,f,s,x,y,c);}
@@ -143,9 +156,9 @@ public class HudLayoutPrefs {public enum Piece {CROSS,HMSGATE,LADDER,INFO,RADAR,
  HMD+'CrewLookHud.java': '''package com.yourname.radaraddon.client.hmd;public class CrewLookHud {public static void drawVisor(net.minecraft.client.gui.GuiGraphics g,net.minecraft.client.gui.Font f,net.minecraft.client.Minecraft m,int x,int y,int w,int h,float a,boolean b){}public static void drawOnScope(net.minecraft.client.gui.GuiGraphics g,net.minecraft.client.gui.Font f,HudRadarLayout l,float a,int b,int c,float d,boolean e){}}''',
 }
 
-HMD_METHODS = {'render','hitHudToggle','drawHudToggle','drawTargets','drawTargetLabel','drawTargetInfo','targetInfoLines','drawTargetInfoLines','drawCaptureCue','aseRadius','drawRwrRing','drawFooter','modeOf','acHeading','acHeadingPpi','relSector','ownVelocity','shipForward','closingMs','velHeading','aspectDeg','closestInCone','lookYaw','relBearing','radarPin','hmsGateHalf','heading000'}
+HMD_METHODS = {'render','renderMeasured','hitHudToggle','drawHudToggle','drawTargets','drawTargetLabel','drawTargetInfo','targetInfoLines','drawTargetInfoLines','drawCaptureCue','aseRadius','drawRwrRing','drawFooter','modeOf','acHeading','acHeadingPpi','relSector','ownVelocity','shipForward','closingMs','velHeading','aspectDeg','closestInCone','lookYaw','relBearing','radarPin','hmsGateHalf','heading000'}
 SCOPE_METHODS = {'render','renderScope','hardwareStatus','compactHardwareStatus','isCue','cues','lastLayout','place','isResizing','drawResizeGrips','hitCorner','inCorner','addBtn','rangeToY','vcToY','clutterBars','paintClutter','selectedProfile','selectedFly','dashedV','dashedH','azHalf','sweepAzimuth','azToX','elToY','selectedAam','selectedPylon','pylonFeed','drawRaster'}
-SCOPE_METHODS.update({'inFeed','click','cycleMode','cycleRange','setRange','resetSearch','toggleScanAuto','cycleVolume','slewTo','slewScan','slewScanEl','endDragScan','contains','hudRangeMeters','markArm','autoDatalink'})
+SCOPE_METHODS.update({'drawClutterBatch','inFeed','click','cycleMode','cycleRange','setRange','resetSearch','toggleScanAuto','cycleVolume','slewTo','slewScan','slewScanEl','endDragScan','contains','hudRangeMeters','markArm','autoDatalink'})
 
 HMD_BOUNDARIES = '''
  private static float ambientAlpha(Minecraft mc){return 1;}
@@ -176,6 +189,14 @@ def build_sources(root, work):
         if p.endswith(('AirborneRadarDataPacket.java','AirborneFcrDataPacket.java')):
             del stubs[p]
     stubs.update(STUBS)
+    symbols = (source/HMD/'HmdSymbology.java').read_text(encoding='utf-8')
+    for _, body in method_bodies(symbols, {'corners'}):
+        stubs[HMD+'HmdSymbology.java'] = stubs[HMD+'HmdSymbology.java'][:-1] + body + '}'
+    # Retain the actual travel budgets and selector without importing VLS entity wiring.
+    ranges = (source/PKG/'combat/CombatRangeConfig.java').read_text(encoding='utf-8')
+    constants = re.findall(r'public static final (?:int|float|double) (?:SEARCH_MIN_EFFECTIVE|CLOSE_AAM(?:_\d+)?_FLY|MEDIUM_AAM_FLY|MEDIUM_RADAR_[AD]_FLY|FAR_AAM_FLY|VLS_SAM_FLY)\s*=[^;]+;', ranges)
+    stubs[PKG+'combat/CombatRangeConfig.java'] = ('package com.yourname.radaraddon.combat;public class CombatRangeConfig {'
+        + '\n'.join(constants) + '\n'.join(b for _, b in method_bodies(ranges, {'closeAamFly'})) + '}')
     stubs['net/minecraft/client/Minecraft.java']=stubs['net/minecraft/client/Minecraft.java'].replace('public Window getWindow()', 'public float getFrameTime(){return 0;}public Window getWindow()')
     stubs[PKG+'block/entity/AirborneMissileTrack.java']=stubs[PKG+'block/entity/AirborneMissileTrack.java'].replace('public boolean inertial()', 'public long targetShip(){return targetId;}public boolean inertial()')
     stubs[PKG+'network/AirborneScanWire.java']=stubs[PKG+'network/AirborneScanWire.java'].replace('public int profileId=2;', 'public int stagger,profileId=2;')
@@ -236,6 +257,7 @@ public class AirborneScopeMarks {'''+constants+'\n'+'\n'.join(b for _,b in mark_
         p=work/'stubs'/name;p.parent.mkdir(parents=True,exist_ok=True);p.write_text(text);paths.append(p)
     real=[PKG+'radar/'+x+'.java' for x in ['AirborneTrackSlot','AirborneTrackFile','AirborneTrackQuality','AirborneRadarProfile','AirborneScanRaster','AirborneScanSchedule','AirborneCaptureState','RadarObservation']]
     real += [PKG+'block/entity/AirborneRadarTarget.java']
+    if (source/PKG/'client/AirborneBeam.java').exists():real.append(PKG+'client/AirborneBeam.java')
     real += [PKG+'client/display/'+x+'.java' for x in ['AirborneContactStyle','AirborneContactView','AirborneDisplayRange','AirborneHudControls','AirbornePpiGeom']]
     real += [HMD+x+'.java' for x in ['AirborneHmdTdResult','AirborneHmdHudPos','HudRadarLayout','HudRadarHit','HudStoresLayout','HudStoresHit','HudFcrMapLayout','HudFcrMapHit']]
     if (source/HMD/'AirborneHudText.java').exists():real.append(HMD+'AirborneHudText.java')
@@ -247,7 +269,8 @@ public class AirborneScopeMarks {'''+constants+'\n'+'\n'.join(b for _,b in mark_
         dest=work/'actual'/name;dest.parent.mkdir(parents=True,exist_ok=True)
         # Deterministic time is the only edit to these otherwise complete real classes.
         dest.write_text(data.decode('utf-8').replace('System.currentTimeMillis()', 'probe.Clock.millis()'),encoding='utf-8');paths.append(dest)
-    for name in ['AirborneHmdHud','HudRadarScope','HudLayoutPrefs']:
+    fingerprints[PKG+'combat/CombatRangeConfig.java']=hashlib.sha256((source/PKG/'combat/CombatRangeConfig.java').read_bytes()).hexdigest()
+    for name in ['AirborneHmdHud','HudRadarScope','HudLayoutPrefs','HmdSymbology']:
         fingerprints[HMD+name+'.java']=hashlib.sha256((source/HMD/(name+'.java')).read_bytes()).hexdigest()
     return paths,extracted,fingerprints
 
@@ -309,6 +332,11 @@ public class HudRenderProbe {
    case "receding" -> f.targets.set(0,target(7,t.pos(),new Vec3(100,0,0),t.distance(),2,0,false,false));
    case "notch" -> f.targets.set(0,target(7,t.pos(),new Vec3(3,0,0),t.distance(),2,0,false,false));
    case "near_reference" -> f.targets.set(0,target(7,new Vec3(50,0,0),t.vel(),50,2,0,false,false));
+   case "close3_in","close3_out" -> {
+    int distance = variant.equals("close3_in") ? 2400 : 2401;
+    f.pylons.set(0,new AirbornePylonSnap((byte)88,true,true,1));
+    f.targets.set(0,target(7,new Vec3(distance,0,0),t.vel(),distance,2,0,false,false));
+   }
    case "no_antenna" -> f.scan.rfReady=false;
    case "hms_no_rf" -> {f.mode=AirborneRadarBlockEntity.AirborneMode.HMS;f.scan.rfReady=false;}
    case "wso_feed" -> {f.fromRadar=false;f.scan.profileId=0;}
@@ -388,6 +416,7 @@ public class HudRenderProbe {
    scope("controls_"+lang+"_"+width+"_v"+view,lang,view,0,true,true,false,1,"stable",width,220,true);
   }
   for(String lang:List.of("en_us","zh_cn"))scope("near_reference_"+lang,lang,1,0,true,true,false,1,"near_reference",120,100,false);
+  for(String v:List.of("close3_in","close3_out"))scope(v,"en_us",1,0,true,true,false,1,v,220,200,false);
   for(String id:List.of("RESET_SEARCH","MODE_TWS","MODE_SCR","MODE_STT","MODE_HMS","RNG2","RNG4","RNG8","HDR_MODE","SLEW","HDR_RNG","VIEW","DOP","TGT","ULK","VOL_AZ","VOL_EL","SCN_L","SCN_R","SCN_U","SCN_D"))click(id,400);
   System.out.println(Record.json(Map.of("modern_scope",modernScope!=null,"scenarios",RESULTS,"language",languageTests())));
  }
@@ -436,6 +465,9 @@ def checks_for(recording):
         return [sum(bool(re.match(r'^(?:R\s+|距离\s+)',s)) for s in values)+count(row,'scope_readout'),sum(bool(re.match(r'^VC\s',s)) for s in values)+count(row,'scope_readout')]
     for name,row in rows.items():check('java:'+name,'error' not in row,row.get('error'))
     check('new_scope_entry',recording['modern_scope'])
+    for name, expected in [('close3_in','REF IN'),('close3_out','REF OUT')]:
+        row = rows[name]
+        check(name+':reference',count(row,'method_selectedFly')==1 and expected in strings(row,'scope'),strings(row,'scope'))
     for rej in range(3):
         row=rows[f'hmd_r{rej}_stable']
         check(f'default_single_range_r{rej}',readouts(row)==[1,0],readouts(row))

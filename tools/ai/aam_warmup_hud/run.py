@@ -32,6 +32,7 @@ stub("net.minecraft.world.phys", "Vec3", """public class Vec3 {
     public double length() { return Math.sqrt(lengthSqr()); }
     public Vec3 normalize() { return scale(1/length()); }
     public double dot(Vec3 other) { return x*other.x+y*other.y+z*other.z; }
+    public static Vec3 atLowerCornerOf(net.minecraft.core.Direction d){return new Vec3(d.getStepX(),d.getStepY(),d.getStepZ());}
     public static Vec3 atCenterOf(net.minecraft.core.BlockPos p) {
         return new Vec3(p.getX()+.5,p.getY()+.5,p.getZ()+.5);
     }
@@ -44,7 +45,7 @@ stub("net.minecraft.core", "BlockPos", """public record BlockPos(int getX,int ge
     public BlockPos immutable(){ return this; }
     public long asLong(){return getX*100000L+getY*100+getZ;}
 }""")
-stub("net.minecraft.core","Direction","""public record Direction(int getStepX, int getStepY, int getStepZ) {}""")
+stub("net.minecraft.core","Direction","""public record Direction(int getStepX, int getStepY, int getStepZ) {public Direction getNormal(){return this;}}""")
 stub("net.minecraft.world.level.block.state","BlockState","""public class BlockState {
     public Object getBlock(){return this;} public boolean isAir(){return false;}
 }""")
@@ -57,11 +58,15 @@ rack_source = (production / "bread/procedures/RackVsLaunch.java").read_text(enco
 point_method = ""
 point_start = rack_source.find("    public static Vec3 localOpticalOrigin(")
 if point_start >= 0:
-    point_end = rack_source.index("\n    }", point_start) + len("\n    }")
+    point_end = rack_source.index("    public static Direction facing(", point_start)
     point_method = rack_source[point_start:point_end]
 stub("com.yourname.radaraddon.bread.procedures","RackVsLaunch","""import net.minecraft.core.*;
 import net.minecraft.world.phys.Vec3;import net.minecraft.world.level.block.state.BlockState;
 public class RackVsLaunch{
+    static class Lmur305RackBlock {
+        static Vec3 railCenter(BlockState s,BlockPos p,int shift){throw new AssertionError("unexpected optical rail");}
+    }
+    static class RackVisualShift {static int cachedPacked(BlockPos p){throw new AssertionError("unexpected rack shift");}}
     public static Direction direction = new Direction(0,0,1);
     public static Direction facing(BlockState state){return direction;}
 """ + point_method + "\n}")
@@ -128,12 +133,16 @@ public class SensorFeedCache {
     }
     public record Contact(long shipId,Vec3 pos,Vec3 vel) {}
 }""")
-stub(base+"fleet","FleetRackKinds","public class FleetRackKinds {public static byte base(byte k){return k;}}")
-stub(base+"guidance.ir","IrSeekerSpec","public class IrSeekerSpec {public double gateHalfDeg=5;public static IrSeekerSpec forRack(int k){return new IrSeekerSpec();}}")
-stub(base+"guidance.aam","AamKind","public enum AamKind { IR_FOX2, SARH_FOX1 }")
+stub(base+"guidance.aam","AamKind","public enum AamKind { IR_FOX2, SARH_FOX1, AA_IR_RADAR }")
 stub(base+"guidance.aam","AamProfile","""public class AamProfile {
-    public static AamProfile forRack(AamKind k,int rack){return new AamProfile();}
-    public double railHalfConeDeg(){return 30;} public double seekerRange(){return 16000;}
+    private double cone = 30;
+    public static AamProfile of(AamKind k){return new AamProfile();}
+    public static AamProfile forRack(AamKind k,int rack){
+        AamProfile p = of(k);
+        if(k==AamKind.IR_FOX2) p.cone=com.yourname.radaraddon.guidance.ir.IrSeekerSpec.forRack(rack).searchHalfDeg;
+        return p;
+    }
+    public double railHalfConeDeg(){return cone;} public double seekerRange(){return 16000;}
 }""")
 stub(base+"network","AirbornePylonSnap","""import net.minecraft.core.BlockPos;
 import com.yourname.radaraddon.guidance.aam.AamKind;
@@ -144,7 +153,7 @@ public class AirbornePylonSnap {
     public AirbornePylonSnap(boolean ir,BlockPos position) {this.ir=ir; this.position=position;}
     public boolean irAam() {return ir;}
     public BlockPos pos() {return position;} public boolean loaded(){return true;}
-    public boolean aamFamily(){return true;} public AamKind aamKind(){return ir?AamKind.IR_FOX2:AamKind.SARH_FOX1;} public byte kind(){return 1;}
+    public boolean aamFamily(){return true;} public AamKind aamKind(){return ir?AamKind.IR_FOX2:AamKind.SARH_FOX1;} public byte kind(){return (byte)(ir ? 88 : 20);}
 }""")
 stub(base+"network","SetHudCuesPacket","""import net.minecraft.core.BlockPos;
 public record SetHudCuesPacket(BlockPos seat,java.util.List<?> list,boolean b,BlockPos rack,long id,long lok,int seq,int session,int rail){}""")
@@ -241,6 +250,7 @@ with tempfile.TemporaryDirectory() as tmp:
         target.parent.mkdir(parents=True,exist_ok=True)
         target.write_text(body)
     classes = [str(path) for path in src.rglob("*.java")]
+    classes += [str(production/"guidance/ir/IrSeekerSpec.java"), str(production/"fleet/FleetRackKinds.java")]
     classes += [str(production/"guidance/aam/IrCaptureRules.java"), str(production/"guidance/aam/IrCaptureDetail.java")]
     classes += [str(source_under_test), str(production/"client/hmd/AamFireGate.java"), str(production/"client/hmd/AirborneHmdHudPos.java"), str(Path(__file__).with_name("Probe.java"))]
     subprocess.run(["java","-m","jdk.compiler/com.sun.tools.javac.Main","-source","17","-target","17","-Xlint:-options","-encoding","UTF-8","-d",str(out),*classes],check=True)

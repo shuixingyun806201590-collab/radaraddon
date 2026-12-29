@@ -78,7 +78,7 @@ public class RadarMotionReplay {
    Entity m=missile(s);m.tickCount=31;m.world.tick=31;kind.tag(m);
    MissileSeekerRuntime rt=MissileSeekerRuntime.get(m.getUUID());rt.age=40;rt.lastSteerGameTime=30;rt.phase=SeekerPhase.MIDCOURSE;
    boolean allowed=MissileGuidanceSystem.schedule(m,s.target(),true,64);
-   boolean expected=kind==AamKind.SARH_FOX1||kind==AamKind.ARH_FOX3_MED||kind==AamKind.ARH_FOX3_FAR;
+   boolean expected=kind==AamKind.SARH_FOX1||kind==AamKind.ARH_FOX3_MED||kind==AamKind.ARH_FOX3_MED_2||kind==AamKind.ARH_FOX3_FAR;
    require(allowed==expected,"continuous eligibility for "+kind);
    require(rt.age==41&&rt.phase==SeekerPhase.MIDCOURSE,"schedule still updates phase and age for "+kind);
   }
