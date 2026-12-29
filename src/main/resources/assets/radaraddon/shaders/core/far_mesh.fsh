@@ -667,7 +667,25 @@ void main() {
             }
             coarseSource = coarseSource || owners.w == 1;
             if (observed && FarObjectLod > 0.5 && (owners.w & 2) != 0) discard;
-            if (!observed && (owners.z != 0 || owners.w != 0)) discard;
+            if (!observed && (owners.z != 0 || owners.w != 0)) {
+                // A blocky observation ends at its true Y. Cutting the smooth
+                // approximation at exactly that XZ leaves sky between the two
+                // projected edges. Underlap the outer lip only, never an
+                // interior chunk boundary, water, proxy or a vanilla/DH owner.
+                if (proxy || water || FarPass < 0.5 || FarMode > 0.5) discard;
+                vec2 reach = relXZ * (2.0 / max(length(relXZ), 1.0));
+                ivec2 outerCell = FarDhCoverageCameraCell +
+                        ivec2(floor((ownershipXZ + reach + FarDhCoverageCameraFraction) / 16.0));
+                ivec2 outerDelta = outerCell - h.xy;
+                if (all(greaterThanEqual(outerDelta, ivec2(0)))) {
+                    ivec2 nextAt = outerDelta >> h.z;
+                    if (all(equal(nextAt, at))) discard;
+                    if (all(lessThan(nextAt, size))) {
+                        ivec4 nextOwner = texelFetch(FarDhCoverage, ivec2(nextAt.x, nextAt.y + h.w), 0);
+                        if (nextOwner.z != 0 || nextOwner.w != 0) discard;
+                    }
+                }
+            }
             if (observed && FarObjectLod > 0.5 && owners.z != 0) discard;
         }
     }
