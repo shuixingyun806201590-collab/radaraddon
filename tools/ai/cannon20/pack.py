@@ -16,7 +16,7 @@ with ZipFile(candidate) as jar:
         raise ValueError("Use an uninstrumented production candidate")
     guns = ("aircraft_cannon_20mm", "aircraft_cannon_30mm", "aircraft_cannon_rotary_20mm",
             "heavy_rotary_cannon_30mm", "twin_autocannon_30mm", "aircraft_cannon_40mm",
-            "aircraft_cannon_57mm", "aircraft_cannon_75mm")
+            "aircraft_cannon_57mm", "aircraft_cannon_75mm", "aircraft_hmg_127mm")
     for path in ("seal/f.dat", "seal/r.dat", "seal/p.dat",
                  *(f"blockstates/{gun}.json" for gun in guns),
                  *(f"models/item/{item}.json" for item in (*guns, "ammo_hei", "ammo_api", "ammo_apds", "ammo_aphe", "ammo_vt")),
@@ -29,7 +29,7 @@ with ZipFile(candidate) as jar:
                  "sounds/aircraft_cannon_rotary_20mm/fire_loop.ogg", "sounds/aircraft_cannon_30mm/heavy_rotary_loop.ogg",
                  "sounds/aircraft_cannon_30mm/twin_loop.ogg"):
         jar.getinfo("assets/radaraddon/" + path)
-    for name in ("AircraftCannonBlockEntity", "AutocannonShellEntity", "CannonAmmo", "CannonSupplyItem", "client/CannonSettingsScreen"):
+    for name in ("AircraftCannonBlockEntity", "AutocannonShot", "AutocannonBallisticsManager", "CannonHitPacket", "CannonTracePacket", "CannonAmmo", "CannonSupplyItem", "client/CannonSettingsScreen"):
         jar.getinfo(f"com/yourname/radaraddon/cannon/{name}.class")
 
 os.environ["JAVA_TOOL_OPTIONS"] = "-XX:ActiveProcessorCount=1 -Dfile.encoding=UTF-8"

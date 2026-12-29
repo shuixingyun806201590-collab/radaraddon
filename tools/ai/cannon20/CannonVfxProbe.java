@@ -5,8 +5,8 @@ import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.aam.RackVisualShift;
 import com.yourname.radaraddon.cannon.*;
 import com.yourname.radaraddon.cannon.client.CannonEffects;
+import com.yourname.radaraddon.cannon.client.CannonTraces;
 import com.yourname.radaraddon.vs2.ShipAnchorPoint;
-import io.netty.buffer.Unpooled;
 import java.io.IOException;
 import java.nio.file.*;
 import java.util.*;
@@ -17,12 +17,10 @@ import net.minecraft.client.Screenshot;
 import net.minecraft.client.tutorial.TutorialSteps;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.Difficulty;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.GameType;
@@ -36,8 +34,6 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ViewportEvent;
 import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.event.entity.EntityJoinLevelEvent;
-import net.minecraftforge.event.entity.EntityLeaveLevelEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -67,6 +63,7 @@ public final class CannonVfxProbe {
         }
         Block gun() {
             return switch (model) {
+                case HMG_127 -> com.yourname.radaraddon.cannon.AircraftCannonRegistry.HMG_127.get();
                 case SINGLE_20 -> GUN.get();
                 case SINGLE_30 -> GUN30.get();
                 case ROTARY_20 -> GUN_ROTARY.get();
@@ -79,6 +76,7 @@ public final class CannonVfxProbe {
         }
         double feedZ() {
             return switch (model) {
+                case HMG_127 -> 1.20;
                 case SINGLE_20 -> 1.50;
                 case SINGLE_30 -> 1.70;
                 case ROTARY_20 -> 1.68;
@@ -105,16 +103,13 @@ public final class CannonVfxProbe {
     private static NativeImage baseline;
     private static final Choice peak = new Choice(), smoke = new Choice();
     private static boolean replayed;
-    private static Entity replayTracer;
-    private static final int CLIENT_REPLAY_ID = -128017;
     private static volatile Shot shot;
     private static final class Shot {
         final Scene scene;
         Shot(Scene scene) { this.scene = scene; }
-        UUID id;
-        byte[] wire;
-        EntityType<?> kind;
-        Entity flying;
+        AutocannonShot flying;
+        int id;
+        CannonAmmo ammo;
         Vec3 velocity, traceStart, traceEnd;
         volatile Vec3 muzzle, impact;
     }
@@ -260,48 +255,49 @@ public final class CannonVfxProbe {
                 .setValue(BlockStateProperties.POWERED,true),3) && level.hasNeighborSignal(origin), "redstone");
     }
 
-    @SubscribeEvent public static void launch(EntityJoinLevelEvent e) {
+    @SubscribeEvent(priority=EventPriority.HIGHEST)
+    public static void launch(TickEvent.LevelTickEvent e) {
         Shot s = shot;
-        if (!ENABLED || s==null || e.getLevel()!=player.serverLevel()
-                || !(e.getEntity() instanceof AutocannonShellEntity shell)) return;
-        Entity entity = e.getEntity();
-        check(s.muzzle==null && entity.position().distanceTo(muzzle())<.002, "muzzle");
-        check(shell.tracer() && shell.ammoType()==(s.scene.burst()?CannonAmmo.VT:CannonAmmo.HEI), "round");
-        s.id = entity.getUUID();
-        s.kind = entity.getType();
-        s.velocity = entity.getDeltaMovement();
-        check(s.velocity.normalize().dot(NORTH)>.99, "shot direction");
-        if (s.scene.trace()) {
-            s.flying = entity;
-            FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.buffer());
-            try {
-                shell.writeSpawnData(buf);
-                s.wire = new byte[buf.readableBytes()];
-                buf.readBytes(s.wire);
-            } finally { buf.release(); }
+        if (!ENABLED || s==null || e.phase!=TickEvent.Phase.END || e.level!=player.serverLevel()) return;
+        for (var shell : AutocannonBallisticsManager.active(player.serverLevel())) {
+            if (shell.tickCount!=0) continue;
+            check(s.muzzle==null && shell.position().distanceTo(muzzle())<.002, "muzzle");
+            check(shell.profile()==s.scene.model && shell.tracer()
+                    && shell.ammoType()==(s.scene.burst()?CannonAmmo.VT:CannonAmmo.HEI), "round");
+            s.id = shell.getId();
+            s.ammo = shell.ammoType();
+            s.velocity = shell.getDeltaMovement();
+            check(s.velocity.normalize().dot(NORTH)>.99, "shot direction");
+            s.flying = shell;
+            s.muzzle = shell.position();
+            System.out.println("CVFX_FIRE " + s.scene.name() + " at=" + s.muzzle + " v=" + s.velocity);
         }
-        s.muzzle = entity.position();
-        System.out.println("CVFX_FIRE " + s.scene.name() + " at=" + s.muzzle + " v=" + s.velocity);
     }
 
     @SubscribeEvent public static void history(TickEvent.ServerTickEvent e) {
         Shot s=shot;
-        if (!ENABLED || s==null || s.flying==null || e.phase!=TickEvent.Phase.END || s.traceEnd!=null) return;
-        Vec3 p=s.flying.position();
-        if (s.traceStart==null) {
-            if (p.distanceTo(s.muzzle)>1) s.traceStart=p;
-        } else if (p.distanceTo(s.traceStart)>1) s.traceEnd=p;
-    }
-
-    @SubscribeEvent public static void impact(EntityLeaveLevelEvent e) {
-        Shot s = shot;
-        if (!ENABLED || s==null || e.getLevel()!=player.serverLevel()
-                || !(e.getEntity() instanceof AutocannonShellEntity shell) || !e.getEntity().getUUID().equals(s.id)) return;
-        Vec3 at = e.getEntity().position();
+        if (!ENABLED || s==null || s.flying==null || e.phase!=TickEvent.Phase.END || s.impact!=null) return;
+        AutocannonShot shell=s.flying;
+        Vec3 at=shell.position();
+        if (s.scene.trace() && s.traceEnd==null) {
+            if (shell.tickCount==1) {
+                check(at.distanceTo(s.muzzle.add(s.velocity))<.001, "first tracer step");
+                s.traceStart=at;
+            } else if (shell.tickCount==2) {
+                check(s.traceStart!=null && at.distanceTo(s.traceStart.add(s.velocity))<.04, "second tracer step");
+                s.traceEnd=at;
+            }
+        }
+        if (!shell.isRemoved()) return;
         if (s.scene.burst()) {
             check(shell.detonatedByProximity() && at.distanceTo(s.muzzle)>=12-1e-5
                     && at.distanceTo(s.muzzle)<18, "not a real VT burst");
             System.out.println("CVFX_VT PASS " + s.scene.name() + " at=" + at);
+        }
+        if (s.scene.trace()) {
+            check(s.traceEnd!=null && Math.abs(at.z-(origin.getZ()-27))<.005, "tracer missed stop plate");
+            System.out.println("CVFX_TRACE PASS " + s.scene.name() + " from=" + s.traceStart
+                    + " to=" + s.traceEnd + " impact=" + at);
         }
         s.impact = at;
     }
@@ -320,6 +316,7 @@ public final class CannonVfxProbe {
         Vec3 tip = muzzle();
         double size = (scene.model.caliberMm-20)/55d;
         double rear = switch (scene.model) {
+            case HMG_127 -> 1.71875;
             case SINGLE_20, ROTARY_20 -> 2.25;
             case SINGLE_30 -> 2.625;
             case SINGLE_40, TWIN -> 3.4375;
@@ -454,18 +451,12 @@ public final class CannonVfxProbe {
         replayed=true;
         System.out.println("CVFX_REPLAY " + scene.name() + " reason=missed-frame");
         if (scene.trace()) {
-            // Re-read the exact real tracer spawn payload in a client-only, one-frame entity.
-            // No server entity or renderer modification. Remove before the next tick.
-            check(mc.level.getEntity(CLIENT_REPLAY_ID)==null, "replay id already occupied");
-            replayTracer=shot.kind.create(mc.level);
-            check(replayTracer instanceof AutocannonShellEntity, "tracer type");
+            // Reuse the completed round's measured span through the normal client trace path.
             check(shot.traceStart!=null && shot.traceEnd!=null, "missing recorded tracer span");
-            replayTracer.setPos(shot.traceStart);
-            FriendlyByteBuf buf = new FriendlyByteBuf(Unpooled.wrappedBuffer(shot.wire));
-            try { ((AutocannonShellEntity)replayTracer).readSpawnData(buf); }
-            finally { buf.release(); }
-            replayTracer.setPos(shot.traceEnd);
-            mc.level.putNonPlayerEntity(CLIENT_REPLAY_ID,replayTracer);
+            var trace = new CannonTracePacket.Trace(shot.id,shot.traceStart,
+                    shot.traceEnd.subtract(shot.traceStart),shot.ammo,true);
+            CannonTraces.receive(new CannonTracePacket(mc.level.dimension().location(),scene.model,List.of(trace)));
+            CannonTraces.stop(shot.id,shot.traceEnd);
             return;
         }
         Vec3 at=scene.burst()?shot.impact:shot.muzzle;
@@ -534,10 +525,6 @@ public final class CannonVfxProbe {
     public static void render(TickEvent.RenderTickEvent e) throws IOException {
         if (!ENABLED || scene==null || phase==Phase.DONE || phase==Phase.PREPARE || phase==Phase.CLEANUP) return;
         Minecraft mc=Minecraft.getInstance();
-        if (e.phase==TickEvent.Phase.END && replayTracer!=null) {
-            mc.level.removeEntity(CLIENT_REPLAY_ID,Entity.RemovalReason.DISCARDED);
-            replayTracer=null;
-        }
         if ((pending!=null && phase!=Phase.LIVE) || mc.level==null || mc.player==null || mc.isPaused()) return;
         if (e.phase==TickEvent.Phase.START) {
             if (phase==Phase.REPLAY && !replayed && (!scene.trace() || e.renderTickTime>.22f || ticks>70))

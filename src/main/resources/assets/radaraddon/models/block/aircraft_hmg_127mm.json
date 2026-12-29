@@ -1,0 +1,11 @@
+{
+  "loader": "forge:obj",
+  "automatic_culling": false,
+  "flip_v": false,
+  "shade_quads": true,
+  "ambientocclusion": false,
+  "model": "radaraddon:models/block/aircraft_hmg_127mm.obj",
+  "textures": {
+    "particle": "radaraddon:block/aircraft_cannon_20mm"
+  }
+}

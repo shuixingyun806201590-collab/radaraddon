@@ -61,13 +61,13 @@ final class CannonVtTargets {
     }
 
     /** Return the earliest visible trigger along this tick, never beyond a direct hit. */
-    Vec3 first(ServerLevel level, AutocannonShellEntity round, Vec3 start, Vec3 stop) {
+    Vec3 first(ServerLevel level, AutocannonShot round, Vec3 start, Vec3 stop) {
         double armed = CannonVtFuse.armedFrom(muzzle, start, stop, round.tickCount, round.armingDistance());
         if (armed == CannonVtFuse.MISS || radius <= 0) return null;
         double nearest = CannonVtFuse.MISS;
         Vec3 point = null;
         var search = new AABB(start, stop).inflate(radius + 1e-6);
-        for (var e : level.getEntities(round, search, e -> e.isAlive() && !e.isSpectator()
+        for (var e : level.getEntities((Entity)null, search, e -> e.isAlive() && !e.isSpectator()
                 && (e instanceof LivingEntity || e.isVehicle() || e instanceof Enemy))) {
             if (!CannonVtFuse.armed(muzzle, e.position())) continue;
             AABB box = e.getBoundingBox();

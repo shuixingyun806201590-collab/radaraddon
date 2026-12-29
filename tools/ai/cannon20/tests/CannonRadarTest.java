@@ -67,7 +67,7 @@ public final class CannonRadarTest {
         var scan = new CannonRadarScan(SHIP);
         check(scan.finish(CENTER).cannons().isEmpty(), "racks alone are not internal guns");
         var profiles = AircraftCannonProfile.values();
-        check(profiles.length == 8 && profiles[6] == AircraftCannonProfile.SINGLE_57
+        check(profiles.length == 9 && profiles[8] == AircraftCannonProfile.HMG_127 && profiles[6] == AircraftCannonProfile.SINGLE_57
                 && profiles[7] == AircraftCannonProfile.SINGLE_75, "preserve existing wire ids, append both heavy models");
         for (int i = 0; i < profiles.length; i++) {
             installed.add(AircraftCannonBlock.class);
@@ -83,8 +83,9 @@ public final class CannonRadarTest {
         for (int i = 0; i < profiles.length; i++) {
             var expected = gun(i, profiles[i]);
             check(picture.cannons().contains(expected) && expected.forward().equals(new Vec3(0, 0, -1)), "local gun");
-            if (i >= 5) check(expected.nextAmmo() == CannonAmmo.VT, "VT retained on radar wire");
-            if (i >= 6) {
+            if (profiles[i].accepts(CannonAmmo.VT)) check(expected.nextAmmo() == CannonAmmo.VT, "VT retained on radar wire");
+            if (i == 8) check(expected.nextAmmo() == CannonAmmo.APDS && expected.rounds() == 400, "light belt");
+            if (i == 6 || i == 7) {
                 check(expected.rounds() == (i == 6 ? 60 : 36) && expected.meters() == 400
                         && Math.abs(expected.muzzle().z - RADAR.getZ() - .5 + (i == 6 ? 40 : 37) / 16d) < 1e-5,
                         "heavy cannon rounds and shifted muzzle");

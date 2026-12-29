@@ -4,7 +4,8 @@ import com.yourname.radaraddon.aam.IWrenchTunableMount;
 import com.yourname.radaraddon.aam.MountShiftMath;
 import com.yourname.radaraddon.aam.RackVisualShift;
 import com.yourname.radaraddon.cannon.AircraftCannonBlockEntity;
-import com.yourname.radaraddon.cannon.AutocannonShellEntity;
+import com.yourname.radaraddon.cannon.AutocannonBallisticsManager;
+import com.yourname.radaraddon.cannon.AutocannonShot;
 import com.yourname.radaraddon.cannon.client.CannonSettingsScreen;
 import static com.yourname.radaraddon.cannon.AircraftCannonRegistry.*;
 import net.minecraft.world.InteractionHand;
@@ -12,8 +13,6 @@ import net.minecraft.world.Difficulty;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.BlockHitResult;
-import net.minecraftforge.event.entity.EntityJoinLevelEvent;
-import net.minecraftforge.event.entity.EntityLeaveLevelEvent;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
@@ -47,7 +46,6 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
 /** Integrated server, live redstone and a short belt. Never install in a player profile. */
@@ -63,21 +61,22 @@ public final class Cannon20Probe {
     private static final int VT_START = WEAPONS * STANDARD + 2 * FUSE_MODELS.length;
     private static CompletableFuture<Void> pending;
     private static boolean done = System.getProperty("tk017.slot") == null
-            || Boolean.getBoolean("cannon20.vfx") && !Boolean.getBoolean("cannon20.seat");
+            || Boolean.getBoolean("cannon20.belt") || Boolean.getBoolean("cannon20.vfx") && !Boolean.getBoolean("cannon20.seat");
     private static int view = -1, ticks = -65, frames;
     private static boolean active, rendered, failed;
     private static Vec3 eye;
     private static float yaw, pitch;
     private static double fov;
     private static BlockPos gun;
-    private static final Map<UUID, Vec3> launches = new HashMap<>();
+    private record Launch(AutocannonShot shot, Vec3 origin) {}
+    private static final Map<Integer, Launch> launches = new HashMap<>();
     private static ServerPlayer tester;
     private static int test, fired, impacts;
     private static long startTick, lastShot;
     private static boolean fuseTrial;
     private static boolean vtTrial, restorePeaceful;
     private static Mob safeTarget, airTarget;
-    private static AutocannonShellEntity fuseRound;
+    private static AutocannonShot fuseRound;
     private static long armedAt = -1;
     private static int pickPhase, pickTick, useEvents;
     private static Vec3 fuseContact;
@@ -109,8 +108,7 @@ public final class Cannon20Probe {
         }
         for (int y = -1; y <= 4; y++) for (int z = -6; z <= 12; z++)
             level.setBlock(gun.offset(-5, y, z), Blocks.SMOOTH_QUARTZ.defaultBlockState(), 2);
-        check(level.isEmptyBlock(gun) && SHELL.isPresent() && SHELL30.isPresent() && SHELL40.isPresent()
-                && SHELL57.isPresent() && SHELL75.isPresent() && FIRE57.isPresent() && FIRE75.isPresent()
+        check(level.isEmptyBlock(gun) && FIRE57.isPresent() && FIRE75.isPresent()
                 && BOLT57.isPresent() && BOLT75.isPresent(), "registry / gun position");
         check(level.setBlock(gun.north(6), Blocks.BEDROCK.defaultBlockState(), 3), "stop plate");
         // The setup callback can run between tick phases. Arm only at a known server tick boundary.
@@ -368,7 +366,7 @@ public final class Cannon20Probe {
         airTarget = hostile(18);
     }
 
-    private static void checkBurst(AutocannonShellEntity shell, Vec3 point, double traveled) {
+    private static void checkBurst(AutocannonShot shell, Vec3 point, double traveled) {
         if (test == VT_START + 3) {
             check(!shell.detonatedByProximity() && !shell.fuseArmed() && traveled < 12 && contactAtTarget(point),
                     "VT immediate HE contact");
@@ -404,28 +402,34 @@ public final class Cannon20Probe {
         check(level.setBlock(gun.below(), Blocks.REDSTONE_BLOCK.defaultBlockState(), 3), "redstone");
     }
 
-    @SubscribeEvent
-    public static void shot(EntityJoinLevelEvent e) {
-        if (!readyToShoot || e.getLevel() != tester.serverLevel() || !(e.getEntity() instanceof AutocannonShellEntity shell)) return;
+    // The manager advances at NORMAL. The close stop plate is inside the very first step.
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void shot(TickEvent.LevelTickEvent e) {
+        if (!readyToShoot || e.phase != TickEvent.Phase.END || e.level != tester.serverLevel()) return;
+        for (var shell : AutocannonBallisticsManager.active(tester.serverLevel()))
+            if (shell.tickCount == 0) launch(shell);
+    }
+
+    private static void launch(AutocannonShot shell) {
         long now = tester.serverLevel().getGameTime();
         Vec3 expectedMuzzle = muzzle(fired);
-        check(((net.minecraft.world.entity.Entity)shell).position().distanceTo(expectedMuzzle) < .001, "spawn " + ((net.minecraft.world.entity.Entity)shell).position() + " vs " + expectedMuzzle);
+        check(shell.position().distanceTo(expectedMuzzle) < .001, "spawn " + shell.position() + " vs " + expectedMuzzle);
         double velocity = speed() * (loadout() == 3 ? 1.25 : 1);
-        check(Math.abs(((net.minecraft.world.entity.Entity)shell).getDeltaMovement().length() - velocity) < .001, "speed " + ((net.minecraft.world.entity.Entity)shell).getDeltaMovement());
+        check(Math.abs(shell.getDeltaMovement().length() - velocity) < .001, "speed " + shell.getDeltaMovement());
         check(fired < target() && now - startTick == shotTick(fired),
                 "cadence/spin/dry test=" + test + " shot=" + fired + " elapsed=" + (now - startTick));
         String expected = AMMO[loadout() == 0 ? mixedCode(fired) : loadout()];
-        var type = switch (model()) {
-            case 7 -> SHELL75.get();
-            case 6 -> SHELL57.get();
-            case 5 -> SHELL40.get();
-            case 1, 3, 4 -> SHELL30.get();
-            default -> SHELL.get();
+        int caliber = switch (model()) {
+            case 7 -> 75;
+            case 6 -> 57;
+            case 5 -> 40;
+            case 1, 3, 4 -> 30;
+            default -> 20;
         };
-        check(((net.minecraft.world.entity.Entity)shell).getType() == type && expected.equals(shell.ammoType().name()),
-                "expected " + expected + ", got " + shell.ammoType());
-        check(new Vec3(((net.minecraft.world.entity.Entity)shell).xo, ((net.minecraft.world.entity.Entity)shell).yo, ((net.minecraft.world.entity.Entity)shell).zo).distanceTo(expectedMuzzle) < .001, "tracer origin");
-        check(launches.put(((net.minecraft.world.entity.Entity)shell).getUUID(), ((net.minecraft.world.entity.Entity)shell).position()) == null, "duplicate projectile");
+        check(shell.caliberMm() == caliber && expected.equals(shell.ammoType().name()),
+                "expected " + caliber + " " + expected + ", got " + shell.caliberMm() + " " + shell.ammoType());
+        check(shell.previous().distanceTo(expectedMuzzle) < .001, "tracer origin");
+        check(launches.putIfAbsent(shell.getId(), new Launch(shell, shell.position())) == null, "duplicate projectile");
         if (fuseTrial) {
             check(!shell.fuseArmed(), "APHE armed before contact");
             fuseRound = shell;
@@ -435,34 +439,36 @@ public final class Cannon20Probe {
         lastShot = now;
         fired++;
         System.out.println("C20_SHOT test=" + test + " #" + fired + " t=" + now + " elapsed=" + (now-startTick)
-                + " " + expected + " speed=" + velocity + " muzzle=" + ((net.minecraft.world.entity.Entity)shell).position());
+                + " " + expected + " speed=" + velocity + " muzzle=" + shell.position());
     }
 
-    @SubscribeEvent
-    public static void impact(EntityLeaveLevelEvent e) {
-        if (!readyToShoot || e.getLevel() != tester.serverLevel() || !(e.getEntity() instanceof AutocannonShellEntity shell)) return;
-        // Detonation may move the APHE entity inside the plate. The preceding armed tick records contact.
-        Vec3 at = fuseTrial ? fuseContact : ((net.minecraft.world.entity.Entity)shell).position();
+    private static void impact(AutocannonShot shell, Vec3 origin) {
+        // Detonation may move the APHE round inside the plate. The preceding armed tick records contact.
+        Vec3 at = fuseTrial ? fuseContact : shell.position();
         check(at != null, "APHE left before contact");
-        var origin = launches.remove(((net.minecraft.world.entity.Entity)shell).getUUID());
-        check(origin != null, "unmatched impact");
         double distance = at.distanceTo(origin);
         if (vtTrial) checkBurst(shell, at, distance);
         else check(contactAtTarget(at) && distance <= 5, "wall " + at);
         if (fuseTrial) {
             long now = tester.serverLevel().getGameTime();
             check(shell == fuseRound && armedAt >= 0 && now == armedAt + 1, "APHE removal " + now + " armed " + armedAt);
-            System.out.println("C20_DETONATED t=" + now + " position=" + ((net.minecraft.world.entity.Entity)shell).position());
+            System.out.println("C20_DETONATED t=" + now + " position=" + shell.position());
         }
         impacts++;
         System.out.println("C20_STOP test=" + test + " #" + impacts + " hit=" + at + " travel=" + distance);
     }
 
-    @SubscribeEvent
+    @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void monitor(TickEvent.ServerTickEvent e) {
         if (e.phase != TickEvent.Phase.END) return;
         if (staged) { staged = false; begin(); return; }
         if (!readyToShoot) return;
+        for (var it = launches.values().iterator(); it.hasNext();) {
+            var flight = it.next();
+            if (!flight.shot().isRemoved()) continue;
+            impact(flight.shot(), flight.origin());
+            it.remove();
+        }
         var level = tester.serverLevel();
         long elapsed = level.getGameTime() - startTick;
         check(elapsed < shotTick(target() - 1) + 45, "timeout test=" + test + " shots=" + fired + " impacts=" + impacts);
@@ -474,9 +480,9 @@ public final class Cannon20Probe {
         if (fired != target()) return;
         if (!mixed && level.hasNeighborSignal(gun)) level.removeBlock(gun.below(), false);
         if (fuseTrial && impacts == 0) {
-            check(fuseRound != null && ((net.minecraft.world.entity.Entity)fuseRound).isAlive() && armedAt < 0, "APHE must leave one tick after arming");
+            check(fuseRound != null && !fuseRound.isRemoved() && armedAt < 0, "APHE must leave one tick after arming");
             if (fuseRound.fuseArmed()) {
-                Vec3 at = ((net.minecraft.world.entity.Entity)fuseRound).position();
+                Vec3 at = fuseRound.position();
                 check(contactAtTarget(at) && at.distanceTo(center()) <= 5, "APHE wall " + at);
                 fuseContact = at;
                 armedAt = level.getGameTime();

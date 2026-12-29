@@ -93,6 +93,7 @@ public final class CannonEffects {
         Vec3 drift = packet.velocity();
         if (!Double.isFinite(drift.lengthSqr()) || drift.lengthSqr() > 256) drift = Vec3.ZERO;
         double size = vary(switch (gun.caliberMm) {
+            case 12 -> .32;
             case 20 -> .45;
             case 30 -> gun.rapid() ? .61 : .55;
             case 40 -> .76;

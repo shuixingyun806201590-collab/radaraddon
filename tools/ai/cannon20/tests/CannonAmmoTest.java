@@ -168,7 +168,15 @@ public final class CannonAmmoTest {
     }
 
     public static void main(String[] args) {
-        ok(AircraftCannonProfile.values().length==8 && CannonAmmo.values().length==5);
+        ok(AircraftCannonProfile.values().length==9 && CannonAmmo.values().length==5);
+        ok(HMG_127.capacity==400 && HMG_127.rpm()==1200 && HMG_127.range==20 && !HMG_127.accepts(VT));
+        eq(HMG_127.direct(HEI,false),9); eq(HMG_127.speed(HEI),9.2);
+        var stream = new CannonCycle(HMG_127);
+        for (int tick=0; tick<100; tick++) {
+            ok(stream.advance(true,400-tick)==1);
+            stream.fired(1);
+        }
+        ok(stream.advance(false,300)==0);
         ok(VT.code==5 && CannonAmmo.decode(5)==VT);
         for (AircraftCannonProfile p : AircraftCannonProfile.values()) {
             supply(p);
@@ -194,6 +202,6 @@ public final class CannonAmmoTest {
         ok(!AircraftCannonRules.armoredCore("example","ai_manager"));
         rates();
         convergence();
-        System.out.println("CannonAmmoTest PASS  "+checks+" checks, eight profiles, four shared payloads plus VT at 40mm and above");
+        System.out.println("CannonAmmoTest PASS  "+checks+" checks, nine profiles, four shared payloads plus VT at 40mm and above");
     }
 }

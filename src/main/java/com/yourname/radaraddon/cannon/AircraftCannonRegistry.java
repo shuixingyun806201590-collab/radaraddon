@@ -2,8 +2,6 @@ package com.yourname.radaraddon.cannon;
 
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
-import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
@@ -19,13 +17,12 @@ import net.minecraftforge.registries.RegistryObject;
 public final class AircraftCannonRegistry {
     private static final String NS = "radaraddon";
     private static final String GUN_ID = AircraftCannonProfile.SINGLE_20.id;
-    public static final String ROUND_ID = "shell_20mm_autocannon";
     private static final DeferredRegister<Block> BLOCKS = DeferredRegister.create(ForgeRegistries.BLOCKS, NS);
     private static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, NS);
     private static final DeferredRegister<BlockEntityType<?>> BES = DeferredRegister.create(ForgeRegistries.BLOCK_ENTITY_TYPES, NS);
-    private static final DeferredRegister<EntityType<?>> ENTITIES = DeferredRegister.create(ForgeRegistries.ENTITY_TYPES, NS);
     private static final DeferredRegister<SoundEvent> SOUNDS = DeferredRegister.create(ForgeRegistries.SOUND_EVENTS, NS);
 
+    public static final RegistryObject<Block> HMG_127 = gun(AircraftCannonProfile.HMG_127);
     public static final RegistryObject<Block> GUN = gun(AircraftCannonProfile.SINGLE_20);
     public static final RegistryObject<Block> GUN30 = gun(AircraftCannonProfile.SINGLE_30);
     public static final RegistryObject<Block> GUN40 = gun(AircraftCannonProfile.SINGLE_40);
@@ -40,18 +37,7 @@ public final class AircraftCannonRegistry {
     public static final RegistryObject<Item> APDS = ITEMS.register("ammo_apds", () -> new CannonSupplyItem(CannonAmmo.APDS));
     public static final RegistryObject<Item> VT = ITEMS.register("ammo_vt", () -> new CannonSupplyItem(CannonAmmo.VT));
     public static final RegistryObject<BlockEntityType<AircraftCannonBlockEntity>> GUN_BE = BES.register(GUN_ID,
-            () -> BlockEntityType.Builder.of(AircraftCannonBlockEntity::new, GUN.get(), GUN30.get(), GUN_ROTARY.get(), GUN_HEAVY.get(), GUN_TWIN.get(), GUN40.get(), GUN57.get(), GUN75.get()).build(null));
-    public static final RegistryObject<EntityType<AutocannonShellEntity>> SHELL = shell(ROUND_ID);
-    public static final RegistryObject<EntityType<AutocannonShellEntity>> SHELL30 = shell("shell_30mm_autocannon");
-    public static final RegistryObject<EntityType<AutocannonShellEntity>> SHELL40 = shell("shell_40mm_autocannon");
-    public static final RegistryObject<EntityType<AutocannonShellEntity>> SHELL57 = shell("shell_57mm_autocannon");
-    public static final RegistryObject<EntityType<AutocannonShellEntity>> SHELL75 = shell("shell_75mm_autocannon");
-    private static RegistryObject<EntityType<AutocannonShellEntity>> shell(String id) {
-        return ENTITIES.register(id, () -> EntityType.Builder.<AutocannonShellEntity>of(AutocannonShellEntity::new, MobCategory.MISC)
-                .sized(.12f, .12f).clientTrackingRange(8).updateInterval(4).noSave().noSummon()
-                .build(NS + ":" + id));
-    }
-
+            () -> BlockEntityType.Builder.of(AircraftCannonBlockEntity::new, GUN.get(), GUN30.get(), GUN_ROTARY.get(), GUN_HEAVY.get(), GUN_TWIN.get(), GUN40.get(), GUN57.get(), GUN75.get(), HMG_127.get()).build(null));
     public static final RegistryObject<SoundEvent> FIRE40 = sound("aircraft_cannon_40mm_fire", 128);
     public static final RegistryObject<SoundEvent> BOLT40 = sound("aircraft_cannon_40mm_bolt", 20);
     public static final RegistryObject<SoundEvent> FIRE57 = sound("aircraft_cannon_57mm_fire", 128);
@@ -71,6 +57,11 @@ public final class AircraftCannonRegistry {
     }
 
     private static void registerMixes() {
+        sound("cannon_mix.ignite", 40);
+        for (String layer : new String[]{"near", "mid", "far"}) {
+            sound("cannon_mix.internal." + layer, 640);
+            sound("cannon_mix.airburst." + layer, 640);
+        }
         for (String size : new String[]{"light", "medium", "heavy"})
             for (String zone : new String[]{"near", "mid", "far"})
                 sound("cannon_mix.blast." + size + "." + zone, 640);
@@ -105,7 +96,6 @@ public final class AircraftCannonRegistry {
         BLOCKS.register(bus);
         ITEMS.register(bus);
         BES.register(bus);
-        ENTITIES.register(bus);
         registerMixes();
         SOUNDS.register(bus);
     }

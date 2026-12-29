@@ -7,7 +7,8 @@ import com.yourname.radaraddon.cannon.AircraftCannonBlockEntity;
 import com.yourname.radaraddon.cannon.AircraftCannonRegistry;
 import com.yourname.radaraddon.cannon.AircraftCannonProfile;
 import com.yourname.radaraddon.cannon.client.CannonRadarClient;
-import com.yourname.radaraddon.cannon.AutocannonShellEntity;
+import com.yourname.radaraddon.cannon.AutocannonBallisticsManager;
+import com.yourname.radaraddon.cannon.AutocannonShot;
 import com.yourname.radaraddon.client.KeyBindings;
 import com.yourname.radaraddon.client.LaserPodClientController;
 import com.yourname.radaraddon.client.eo.EoClientSession;
@@ -35,7 +36,6 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -194,17 +194,21 @@ public final class CannonSeatProbe {
         } catch (Throwable t) { error = t.toString(); t.printStackTrace(); }
     }
 
-    @SubscribeEvent
-    public static void shot(EntityJoinLevelEvent e) {
-        if (!mounted || finished || e.getLevel() != level || !(e.getEntity() instanceof AutocannonShellEntity shell)) return;
-        net.minecraft.world.entity.Entity entity = shell;
-        boolean heavy = entity.getType() == AircraftCannonRegistry.SHELL40.get();
-        boolean is57 = entity.getType() == AircraftCannonRegistry.SHELL57.get();
-        boolean is75 = entity.getType() == AircraftCannonRegistry.SHELL75.get();
+    @SubscribeEvent(priority = EventPriority.HIGHEST)
+    public static void shot(TickEvent.LevelTickEvent e) {
+        if (!mounted || finished || e.phase != TickEvent.Phase.END || e.level != level) return;
+        for (var shell : AutocannonBallisticsManager.active(level))
+            if (shell.tickCount == 0) launch(shell);
+    }
+
+    private static void launch(AutocannonShot shell) {
+        boolean heavy = shell.caliberMm() == 40;
+        boolean is57 = shell.caliberMm() == 57;
+        boolean is75 = shell.caliberMm() == 75;
         var be = (AircraftCannonBlockEntity)level.getBlockEntity(is75 ? gun75 : is57 ? gun57 : heavy ? gun40 : gun);
-        if (!allowed || be == null || (!is75 && !is57 && !heavy && entity.getType() != AircraftCannonRegistry.SHELL.get())
-                || entity.position().distanceTo(VsPhysics.pointToWorld(hull, be.localMuzzle(), false)) > .05)
-            error = "unexpected shell " + entity.position();
+        if (!allowed || be == null || be.profile != shell.profile()
+                || shell.position().distanceTo(VsPhysics.pointToWorld(hull, be.localMuzzle(), false)) > .05)
+            error = "unexpected shell " + shell.position();
         lastShot = serverAge;
         if (is75) ++shots75;
         else if (is57) ++shots57;

@@ -10,14 +10,16 @@ public enum AircraftCannonProfile {
     TWIN("twin_autocannon_30mm", 30, 250, 1, 2, 8.0, 26, .65, 1.25, 20, 28, 0, 60, 90, 60),
     SINGLE_40("aircraft_cannon_40mm", 40, 80, 7, 1, 7.2, 46, .35, .85, 23, 36, 0, 0, 0, 0),
     SINGLE_57("aircraft_cannon_57mm", 57, 60, 10, 1, 7.8, 68, .20, .50, 40, 44, 0, 0, 0, 0),
-    SINGLE_75("aircraft_cannon_75mm", 75, 36, 27, 1, 8.2, 96, .18, .45, 37, 44, 0, 0, 0, 0);
+    SINGLE_75("aircraft_cannon_75mm", 75, 36, 27, 1, 8.2, 96, .18, .45, 37, 44, 0, 0, 0, 0),
+    HMG_127("aircraft_hmg_127mm", 12, 400, 1, 1, 9.2, 9, .55, 1.15, 12.5, 20, 0, 0, 0, 0);
 
     public final String id;
-    public final int caliberMm, capacity, interval, volley, halfLength, range, spinUp, warning, threshold, cooldown;
+    public final double halfLength;
+    public final int caliberMm, capacity, interval, volley, range, spinUp, warning, threshold, cooldown;
     private final double baseSpeed, power, cold, hot;
 
     AircraftCannonProfile(String id, int caliberMm, int capacity, int interval, int volley, double speed, double damage,
-                          double cold, double hot, int halfLength, int range, int spinUp, int warning, int threshold, int cooldown) {
+                          double cold, double hot, double halfLength, int range, int spinUp, int warning, int threshold, int cooldown) {
         this.id = id;
         this.caliberMm = caliberMm;
         this.capacity = capacity;
@@ -45,7 +47,7 @@ public enum AircraftCannonProfile {
         };
     }
     public boolean large() { return caliberMm >= 30; }
-    public boolean rapid() { return volley > 1; }
+    public boolean rapid() { return interval == 1; }
     public boolean thermal() { return threshold > 0; }
     // Barrel travel in pixels, return time in ticks, capped ship recoil and additional muzzle effects.
     record Recoil(double travel, int ticks, double impulse, int blast) {}

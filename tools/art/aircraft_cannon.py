@@ -170,7 +170,8 @@ class Mesh:
             tex = cannon_pixels.steel(texture == SINGLE, tex)
         front = 8 - ({"aircraft_cannon_20mm":18, "aircraft_cannon_rotary_20mm":18,
                      "aircraft_cannon_30mm":20, "heavy_rotary_cannon_30mm":22, "twin_autocannon_30mm":20,
-                     "aircraft_cannon_40mm":23,"aircraft_cannon_57mm":40,"aircraft_cannon_75mm":37}
+                     "aircraft_cannon_40mm":23,"aircraft_cannon_57mm":40,"aircraft_cannon_75mm":37,
+                     "aircraft_hmg_127mm":12.5}
                     [key.removesuffix("_whole").removesuffix("_barrel").removesuffix("_drum")])
         verts, uvs, faces = {}, {}, []
         for points, material in self.faces:
@@ -742,12 +743,13 @@ def export_large(calibre, groups, moving, origin):
 
 def generate():
     if __package__:
-        from . import aircraft_cannon_57mm, aircraft_cannon_75mm
+        from . import aircraft_cannon_57mm, aircraft_cannon_75mm, aircraft_hmg_127mm
     else:
-        import aircraft_cannon_57mm, aircraft_cannon_75mm
+        import aircraft_cannon_57mm, aircraft_cannon_75mm, aircraft_hmg_127mm
     for folder in ("models/block","models/item","textures/block","blockstates"):
         (ROOT / folder).mkdir(parents=True,exist_ok=True)
     cannon()
+    aircraft_hmg_127mm.generate()
     export_30(SINGLE,single_30(),.34,31,19)
     export_30(TWIN,twin_30(),.29,37,25)
     housing,drum=seven_30()
