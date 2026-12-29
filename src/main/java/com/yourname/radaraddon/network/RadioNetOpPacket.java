@@ -87,7 +87,12 @@ public class RadioNetOpPacket {
 
     /** RW-3（radionet 4）：mission = 进入方向钟点（1..12，12 = 北；0 = 不指定）。 */
     public static RadioNetOpPacket supportStrike(BlockPos radio, int markCode, int hour) {
-        return new RadioNetOpPacket(OP_SUPPORT_STRIKE, radio, BlockPos.ZERO, hour, markCode, null, "", "");
+        return supportStrike(radio, markCode, hour, "");
+    }
+
+    /** OP_SUPPORT_STRIKE uses the existing phrases field as an optional loadout filter. */
+    public static RadioNetOpPacket supportStrike(BlockPos radio, int markCode, int hour, String loadout) {
+        return new RadioNetOpPacket(OP_SUPPORT_STRIKE, radio, BlockPos.ZERO, hour, markCode, null, loadout, "");
     }
 
     public static RadioNetOpPacket supportDismiss() {
@@ -144,7 +149,7 @@ public class RadioNetOpPacket {
                         ? com.yourname.radaraddon.radionet.AirSupportOps.shuttle(player,pkt.radio,pkt.x,pkt.z,pkt.phrases)
                         : com.yourname.radaraddon.radionet.AirSupportOps.summon(player, pkt.radio, pkt.mission,
                         new net.minecraft.world.phys.Vec3(pkt.x, pkt.y, pkt.z));
-                case OP_SUPPORT_STRIKE -> com.yourname.radaraddon.radionet.AirSupportOps.strike(player, pkt.radio, pkt.callId, pkt.mission);
+                case OP_SUPPORT_STRIKE -> com.yourname.radaraddon.radionet.AirSupportOps.strike(player, pkt.radio, pkt.callId, pkt.mission, pkt.phrases);
                 case OP_LIFT -> com.yourname.radaraddon.campaign.AirTaxi.command(player,pkt.mission,pkt.x,pkt.z);
                 case OP_SUPPORT_DISMISS -> com.yourname.radaraddon.radionet.AirSupportOps.dismiss(player);
                 case OP_AIRDROP -> com.yourname.radaraddon.radionet.AirdropOps.summon(player, pkt.radio,

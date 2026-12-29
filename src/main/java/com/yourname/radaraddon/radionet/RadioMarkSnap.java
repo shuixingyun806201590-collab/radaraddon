@@ -164,6 +164,29 @@ public final class RadioMarkSnap {
     public byte function;
     public byte source;
 
+    /** Display codes indexed by the unsigned protocol ID. Slots 18 and 65 are reserved. */
+    private static final String[] SHORT_CODES = {
+            "", "INF", "ARM", "ARTY", "SHIP", "BKR", "CNV", "AIR", "C2", "LSR",
+            "AD", "AAA", "SAM", "H/M", "G/M", "DIR", "TMD", "AT", "", "AMPH",
+            "A/R", "T/R", "W/A", "W/R", "W/AM", "WA/R", "RW", "FW", "FW/U", "FW/A",
+            "FW/R", "RW/A", "RW/R", "CAV", "ASW", "RW/U", "UL", "UM", "UH", "C2",
+            "MED", "MCM", "SAR", "COMP", "VSTOL", "UAV", "U/FW", "U/RW", "L", "MOT",
+            "MTN", "ABN", "AASLT", "MECH", "NAV", "IFV", "ARC", "ENGR", "BR", "CBT",
+            "CONST", "DIV", "DRL", "NAV", "TOPO", "", "SP", "AMPH", "RKT", "R/SP",
+            "R/TRK", "R/TOW", "MRL", "M/SP", "M/TRK", "M/TOW", "SURV", "MET", "TA", "SND",
+            "OPT", "RAD", "FIST", "F/TRK", "ANGL", "MOR", "M/SP", "M/TOW", "M/AM", "CAV",
+            "ARM", "AMPH", "D", "F", "WHL", "LAR", "LRS", "SSM", "TAC", "STR",
+            "SEC", "RIV", "RR", "AV", "NBC", "NBC/D", "CHEM", "SD", "S", "R",
+            "RW", "NUC", "BIO", "B/M", "MI", "AE", "SIG", "CI", "GSR", "SNS",
+            "SCM", "GSM", "MET", "OPS", "TE", "JIC", "EW", "WHL", "DF", "INT",
+            "JAM", "THE", "CORPS", "SIG", "MED", "SUP", "TRANS", "MAINT"
+    };
+
+    public static String shortCode(byte function) {
+        int id = function & 255;
+        return id < SHORT_CODES.length ? SHORT_CODES[id] : "";
+    }
+
     public static int packMeta(byte affiliation, byte function, byte source) {
         return (affiliation & 0xFF) | ((function & 0xFF) << 8) | ((source & 0xFF) << 16);
     }

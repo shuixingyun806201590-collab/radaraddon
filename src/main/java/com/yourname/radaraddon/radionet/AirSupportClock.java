@@ -10,7 +10,19 @@ public final class AirSupportClock {
     /** 0 = 不指定（自动），其余 1..12。 */
     public static final int AUTO = 0, OUTSIDE = -1;
 
+    public static final String CLUSTER = "jh17-cbu", JDAM = "noxes-jdam";
+
     private AirSupportClock() {}
+
+    /** Bearing of the ingress point, clockwise from north. The aircraft flies toward the centre. */
+    public static int bearing(int hour) {
+        return (hour % 12) * 30;
+    }
+
+    public static boolean accepts(String requested, String blueprint) {
+        return "".equals(requested) || (CLUSTER.equals(requested) || JDAM.equals(requested))
+                && requested.equals(blueprint);
+    }
 
     /** 钟点 {@code hour} 在屏幕上的角度（弧度，0 = 向右，-π/2 = 向上；与 RadioWheelChrome 同约定）。 */
     public static double screenAngle(int hour) {

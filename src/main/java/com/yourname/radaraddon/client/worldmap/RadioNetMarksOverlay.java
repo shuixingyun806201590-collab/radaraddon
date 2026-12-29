@@ -1,7 +1,6 @@
 package com.yourname.radaraddon.client.worldmap;
 
 import com.yourname.radaraddon.client.RadioNetClient;
-import com.yourname.radaraddon.client.screen.RadarWorkstationUi;
 import com.yourname.radaraddon.radionet.RadioMarkSnap;
 import com.yourname.radaraddon.radionet.RadioStationSnap;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
@@ -33,14 +32,8 @@ public final class RadioNetMarksOverlay {
                 if (!inPad(p[0], p[1], x, y, w, h, 18)) continue;
                 boolean hi = selectedStation != null && s.pos.equals(selectedStation);
                 boolean hover = dist2(p[0], p[1], mouseX, mouseY) <= RadioCopChrome.HIT_R * RadioCopChrome.HIT_R;
-                if (hover) RadioCopChrome.drawHalo(g, p[0], p[1], RadioNatoSymbology.COL_FRIEND);
-                RadioNatoSymbology.drawStation(g, font, p[0], p[1], s.shortCall());
-                if (hi) {
-                    int r = 22;
-                    g.fill(p[0] - r, p[1] - r, p[0] + r + 1, p[1] - r + 2, RadarWorkstationUi.MIL_AMBER);
-                    g.fill(p[0] - r, p[1] + r, p[0] + r + 1, p[1] + r + 2, RadarWorkstationUi.MIL_AMBER);
-                    if (own != null) RadioCopChrome.drawLos(g, own[0], own[1], p[0], p[1]);
-                }
+                RadioNatoSymbology.drawStation(g, font, p[0], p[1], s.callsign, hi ? 17 : hover ? 16 : 14);
+                if (hi && own != null) RadioCopChrome.drawLos(g, own[0], own[1], p[0], p[1]);
             }
         }
         for (RadioMarkSnap m : RadioNetClient.liveMarks()) {
@@ -48,14 +41,10 @@ public final class RadioNetMarksOverlay {
             int px = s[0], py = s[1];
             if (!inPad(px, py, x, y, w, h, 18)) continue;
             boolean hover = dist2(px, py, mouseX, mouseY) <= RadioCopChrome.HIT_R * RadioCopChrome.HIT_R;
-            if (hover) RadioCopChrome.drawHalo(g, px, py, RadioNatoSymbology.color(m.affiliation));
-            RadioNatoSymbology.drawMark(g, font, px, py, m);
-            if (m.code == selectedMarkCode) {
-                int r = 22;
-                g.fill(px - r, py - r, px + r + 1, py - r + 2, RadarWorkstationUi.MIL_AMBER);
-                g.fill(px - r, py + r, px + r + 1, py + r + 2, RadarWorkstationUi.MIL_AMBER);
-                if (own != null) RadioCopChrome.drawLos(g, own[0], own[1], px, py);
-            }
+            boolean selected = m.code == selectedMarkCode;
+            RadioNatoMenu.projectTarget(m.code, px, py);
+            RadioNatoSymbology.drawMark(g, font, px, py, m, selected ? 17 : hover ? 16 : 14);
+            if (selected && own != null) RadioCopChrome.drawLos(g, own[0], own[1], px, py);
         }
     }
 

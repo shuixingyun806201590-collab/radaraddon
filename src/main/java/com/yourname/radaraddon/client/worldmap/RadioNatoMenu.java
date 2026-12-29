@@ -1,12 +1,14 @@
 package com.yourname.radaraddon.client.worldmap;
 
-import com.yourname.radaraddon.client.GuiShaderSafeMesh;
+import com.mojang.math.Axis;
+import net.minecraft.ChatFormatting;
+import net.minecraft.client.renderer.Rect2i;
+import net.minecraft.network.chat.Component;
 import com.yourname.radaraddon.client.MiluHoldClient;
 import com.yourname.radaraddon.client.RadioStockView;
 import com.yourname.radaraddon.client.RadioNatoPick;
 import com.yourname.radaraddon.client.RadioNetClient;
 import com.yourname.radaraddon.client.RadioWheelChrome;
-import com.yourname.radaraddon.client.screen.RadarWorkstationUi;
 import com.yourname.radaraddon.network.MiluStrikeFirePacket;
 import com.yourname.radaraddon.network.RadarAddonNetwork;
 import com.yourname.radaraddon.network.RadioNetActionPacket;
@@ -33,11 +35,14 @@ import java.util.UUID;
  */
 public final class RadioNatoMenu {
 
-    private static final int W = 196;
-    private static final int ROW = 16;
-    private static final int HEAD = 16;
-    private static final int PAD = 4;
-    private static final int MAX_VIS = 14;
+    private static final int PANEL = 0xD6101316, LINE = 0x29FFFFFF, WHITE = 0xFFECEFF1;
+    private static final int GRAY = 0xFF98A2AA, DIM = 0xFF5C666E, AMBER = 0xFFE8B85A;
+    private static final int HOVER = 0x1DFFFFFF, EDGE = 0x84FFFFFF;
+    private static final int HEAD = 18, GROUP = 48, TILE = 66;
+    // Keep the protocol blueprint index separate from its presentation order.
+    private static final int[] AIR_ORDER = {0, 1, 2, 4, 3, 5};
+    private static final String[] MODELS = {"JH-17", "NOXES", "NOXES", "RSEJI", "JH-17", "CH-53"};
+    private static final String[] ROLES = {"对地 AGM", "FOX2", "JDAM", "直升机", "集束 8×500kg", "运输"};
     private static final int MAX_ROWS = 32;
 
     private static final int ST_ROOT = 0;
@@ -49,7 +54,7 @@ public final class RadioNatoMenu {
     private static final int ST_SUMMON = 6;
     /** RW-3：队友机打击的 12 点钟盘（12 = 北，中心 = 自动）。 */
     private static final int ST_DIAL = 7;
-    private static final int DIAL_R = 58, DIAL_AUTO = 14, DIAL_OUT = DIAL_R + 16;
+    private static final int DIAL_R = 58, DIAL_AUTO = 16, DIAL_OUT = DIAL_R + 16;
 
     private static final int K_AFF = 1;
     private static final int K_CAT = 2;
@@ -78,9 +83,21 @@ public final class RadioNatoMenu {
     private static int stage;
     private static int x;
     private static int y;
-    /** 右键点下的位置（标记在屏幕上的位置），钟盘以它为中心。 */
+    /** Menu anchor stays fixed. Target and clock positions follow the projected mark. */
     private static int clickX, clickY, dialX, dialY;
-    private static int visH;
+    private static int targetX, targetY, barX, barY, selectedHour;
+    private static String loadout = "";
+    private static final int BAR_W = 222;
+    private static final int[] CUTS = {44, 80, 120, 158, BAR_W - 2};
+    private static final String[] CLOCK = {"N", "1", "2", "E", "4", "5", "S", "7", "8", "W", "10", "11"};
+    private static final String[] BUTTONS = {"集束", "JDAM", "AUTO", "确认打击"};
+    private static final Rect2i[] cells = new Rect2i[MAX_ROWS];
+    private static int screenW, screenH, panelW, panelH, scrollMax;
+    private static float scale;
+    private static final Component[] counts = new Component[6];
+    private static final String[] drops = new String[2];
+    private static String airCount, dropCount;
+    private static int stockRevision;
     private static double wx;
     private static double wy;
     private static double wz;
@@ -135,91 +152,176 @@ public final class RadioNatoMenu {
         if (!open) return false;
         if (button != 0 && button != 1) return true;
         if (stage == ST_DIAL) {
-            int hour = AirSupportClock.hourAt(mx, my, dialX, dialY, DIAL_AUTO, DIAL_OUT);
-            if (button == 1 || hour == AirSupportClock.OUTSIDE) {
-                goRoot();
-                return true;
-            }
-            if (markCode > 0) RadioNetChannel.sendToServer(RadioNetOpPacket.supportStrike(radio, markCode, hour));
+            clickDial(mx, my, button);
+            return true;
+        }
+        if (!inside(mx, my)) {
             close();
             return true;
         }
-        int h = HEAD + visH + PAD;
-        boolean inside = mx >= x && my >= y && mx <= x + W && my <= y + h;
-        if (!inside) {
-            close();
-            return true;
-        }
-        int row = (int) ((my - y - HEAD) / ROW);
-        if (row < 0 || row >= visibleCount()) return true;
-        int idx = scroll + row;
-        if (idx < 0 || idx >= rowN) return true;
-        activate(rowKind[idx], rowArg[idx], rowFn[idx]);
+        int i = hit(mx, my);
+        if (i >= 0 && !empty(i) && (button == 0 || rowKind[i] != K_SUPPORT_DISMISS))
+            activate(rowKind[i], rowArg[i], rowFn[i]);
         return true;
+    }
+
+    private static boolean inside(double mx, double my) {
+        return mx >= x && my >= y && mx < x + panelW * scale && my < y + panelH * scale;
+    }
+
+    private static int hit(double mx, double my) {
+        int u = (int)Math.floor((mx - x) / scale), v = (int)Math.floor((my - y) / scale);
+        for (int i = 0; i < rowN; i++) {
+            if (cells[i] != null && cells[i].contains(u, v)) return i;
+        }
+        return -1;
     }
 
     public static boolean scroll(double mx, double my, double delta) {
         if (!open) return false;
         if (stage == ST_DIAL) return true;
-        int h = HEAD + visH + PAD;
-        if (mx < x || my < y || mx > x + W || my > y + h) return false;
-        int max = Math.max(0, rowN - MAX_VIS);
-        scroll = (int) Math.max(0, Math.min(max, scroll - delta));
+        if (!inside(mx, my)) return false;
+        if (scrollMax > 0) {
+            scroll = Math.max(0, Math.min(scrollMax, scroll - (int)Math.signum(delta)));
+            finishRows();
+        }
         return true;
     }
 
     public static void frame(GuiGraphics g, Font font, int left, int top, int width, int height, String caption) {
-        g.fill(left,top,left+width,top+height,0xff091310);
-        g.renderOutline(left,top,width,height,0xff30453d);
-        g.fill(left,top,left+2,top+height,0xff79f49f);
-        g.drawString(font,font.plainSubstrByWidth(caption,width-12),left+8,top+4,0xff79f49f,false);
+        g.fill(left, top, left + width, top + height, PANEL);
+        g.renderOutline(left, top, width, height, LINE);
+        g.drawString(font, font.plainSubstrByWidth(caption, width - 12), left + 7, top + 4, WHITE, false);
+    }
+
+    private static void center(GuiGraphics g, Font f, String text, int x, int y, int color) {
+        g.drawString(f, text, x - f.width(text) / 2, y - 4, color, false);
     }
 
     public static void draw(GuiGraphics g, Font font, int mouseX, int mouseY) {
         if (!open || g == null || font == null) return;
         if (stage == ST_DIAL) {
+            positionDial();
             drawDial(g, font, mouseX, mouseY);
             return;
         }
-        int vis = visibleCount();
-        visH = vis * ROW;
-        int h = HEAD + visH + PAD;
-        clamp(Minecraft.getInstance());
-        frame(g,font,x,y,W,h,title);
-        for (int i = 0; i < vis; i++) {
-            int idx = scroll + i;
-            int ry = y + HEAD + i * ROW;
-            boolean hi = mouseX >= x && mouseX <= x + W && mouseY >= ry && mouseY < ry + ROW;
-            if (hi) g.fill(x + 3, ry, x + W, ry + ROW, 0x88C87818);
-            int kind = rowKind[idx];
-            int col = (kind == K_CANCEL || kind == K_BACK)
-                    ? RadarWorkstationUi.MIL_MUTED
-                    : (hi ? RadarWorkstationUi.MIL_AMBER : RadarWorkstationUi.MIL_TEXT);
-            if (kind == K_UNMARK) col = hi ? 0xFFFF8060 : 0xFFE07050;
-            if (kind == K_MILU) col = hi ? 0xFFFFD060 : 0xFFE8C14A;
-            int tx = x + 8;
-            if (kind == K_AFF || kind == K_TYPE) {
-                byte aff = kind == K_AFF ? (byte) rowArg[idx] : RadioNatoPick.aff;
-                byte fn = kind == K_TYPE ? rowFn[idx] : RadioNatoPick.fn;
-                RadioNatoSymbology.drawSymbol(g, font, x + 14, ry + 8, aff, fn, "", null, 7);
-                tx = x + 26;
+        var window = Minecraft.getInstance().getWindow();
+        if (screenW != window.getGuiScaledWidth() || screenH != window.getGuiScaledHeight()) finishRows();
+        g.pose().pushPose();
+        g.pose().translate(x, y, 0);
+        g.pose().scale(scale, scale, 1);
+        frame(g, font, 0, 0, panelW, panelH, title);
+        g.fill(1, HEAD - 1, panelW - 1, HEAD, LINE);
+        if (stage == ST_SUMMON) {
+            if (stockRevision != RadioStockView.revision()) syncStock();
+            group(g, font, "AIR", airCount, HEAD, 68);
+            group(g, font, "DROP", dropCount, HEAD + 68, 36);
+            group(g, font, "CMD", "CH-53", HEAD + 104, 32);
+            g.fill(1, HEAD + 67, panelW - 1, HEAD + 68, LINE);
+            g.fill(1, HEAD + 103, panelW - 1, HEAD + 104, LINE);
+        }
+        int hover = hit(mouseX, mouseY);
+        for (int i = 0; i < rowN; i++) {
+            if (cells[i] != null) drawCell(g, font, i, hover == i);
+        }
+        g.pose().popPose();
+    }
+
+    private static void group(GuiGraphics g, Font f, String title, String count, int y, int h) {
+        center(g, f, title, GROUP / 2, y + h / 2 - 6, WHITE);
+        center(g, f, count, GROUP / 2, y + h / 2 + 6, GRAY);
+    }
+
+    private static void syncStock() {
+        stockRevision = RadioStockView.revision();
+        for (int i = 0; i < counts.length; i++) {
+            String count = stock(i);
+            var label = Component.literal(count);
+            if (!empty(i) && !"–".equals(count)) label.withStyle(ChatFormatting.BOLD);
+            counts[i] = label;
+        }
+        drops[0] = RadioStockView.infantry() + " 班";
+        drops[1] = "N90M ×" + RadioStockView.armor() + " / IL-76 ×" + RadioStockView.transport();
+        airCount = available(0, 6);
+        dropCount = available(6, 8);
+    }
+
+    private static String stock(int i) {
+        return switch (rowKind[i]) {
+            case K_SUMMON_TYPE -> RadioStockView.aircraft(rowArg[i]);
+            case K_AIRDROP -> RadioStockView.infantry();
+            case K_ARMOR_DROP -> RadioStockView.armor();
+            default -> "";
+        };
+    }
+
+    private static boolean empty(int i) {
+        return "0".equals(stock(i)) || rowKind[i] == K_ARMOR_DROP && "0".equals(RadioStockView.transport());
+    }
+
+    private static String available(int from, int end) {
+        int n = 0;
+        for (int i = from; i < end; i++) {
+            if ("–".equals(stock(i))) return "– / " + (end - from);
+            if (!empty(i)) n++;
+        }
+        return n + " / " + (end - from);
+    }
+
+    private static void drawCell(GuiGraphics g, Font f, int i, boolean hover) {
+        Rect2i box = cells[i];
+        int l = box.getX(), t = box.getY(), w = box.getWidth(), h = box.getHeight();
+        int cx = l + w / 2, cy = t + h / 2, kind = rowKind[i], arg = rowArg[i];
+        boolean disabled = empty(i), dismiss = kind == K_SUPPORT_DISMISS;
+        int ink = disabled ? DIM : WHITE, sub = disabled ? DIM : GRAY;
+        if ((stage == ST_SUMMON && kind != K_BACK) || (kind == K_CAT && (i & 1) == 1)
+                || (kind == K_AFF && arg != RadioMarkSnap.AFF_HOSTILE))
+            g.fill(l, t, l + 1, t + h, LINE);
+        if (kind == K_CAT && i >= 2) g.fill(l, t, l + w, t + 1, LINE);
+        if (kind == K_SUMMON || kind == K_MILU) g.fill(l, t + h - 1, l + w, t + h, LINE);
+        if (!disabled && (hover || kind == K_TYPE && rowFn[i] == RadioNatoPick.fn && patching)) {
+            g.fill(l, t, l + w, t + h, HOVER);
+            g.renderOutline(l, t, w, h, dismiss ? 0xB3E05252 : EDGE);
+        }
+        switch (kind) {
+            case K_SUMMON_TYPE -> {
+                g.drawString(f, counts[i], l + 5, t + 4, ink, false);
+                // Radio dispatch consumes a roster slot. There is no additional voucher debit.
+                g.drawString(f, "0券", l + w - 5 - f.width("0券"), t + 4, disabled ? DIM : AMBER, false);
+                RadioWheelChrome.aircraft(g, cx, t + 27, arg, ink);
+                center(g, f, rowText[i], cx, t + 47, ink);
+                center(g, f, ROLES[arg], cx, t + 59, sub);
             }
-            String label = switch (kind) {
-                case K_SUMMON_TYPE -> RadioStockView.flightLabel(rowArg[idx]);
-                case K_AIRDROP -> "伞兵空投 · 可用步兵 " + RadioStockView.infantry() + " 班";
-                case K_ARMOR_DROP -> RadioStockView.armorLabel();
-                case K_MILU -> "开始打击 · " + RadioStockView.quote();
-                default -> rowText[idx];
-            };
-            g.drawString(font, font.plainSubstrByWidth(label, W - (tx - x) - 6), tx, ry + 4, col, false);
+            case K_AIRDROP, K_ARMOR_DROP -> {
+                center(g, f, rowText[i], cx, cy - 6, ink);
+                center(g, f, drops[kind == K_AIRDROP ? 0 : 1], cx, cy + 6, disabled ? DIM : AMBER);
+            }
+            case K_LIFT, K_SUPPORT_DISMISS -> center(g, f, rowText[i], cx, cy, dismiss && !hover ? GRAY : WHITE);
+            case K_AFF -> {
+                RadioNatoSymbology.drawFrame(g, cx, t + 17, (byte)arg, 11);
+                center(g, f, rowText[i], cx, t + 39, WHITE);
+            }
+            case K_TYPE -> {
+                RadioNatoSymbology.drawSymbol(g, f, l + 15, cy, RadioNatoPick.aff, rowFn[i], "", "", 9);
+                g.drawString(f, f.plainSubstrByWidth(rowText[i], w - 77), l + 32, cy - 4, WHITE, false);
+                String code = RadioMarkSnap.shortCode(rowFn[i]);
+                for (int j = 0; j < code.length(); j++)
+                    center(g, f, code.substring(j, j + 1), l + w - 4 - (code.length() - j) * 7, cy, GRAY);
+            }
+            default -> {
+                String text = kind == K_MILU ? "开始打击 · " + RadioStockView.quote() : rowText[i];
+                int color = kind == K_CANCEL || kind == K_BACK ? GRAY : WHITE;
+                g.drawString(f, f.plainSubstrByWidth(text, w - 12), l + 6, cy - 4, color, false);
+                if (kind == K_SUMMON) g.drawString(f, "AIR >", l + w - f.width("AIR >") - 7, cy - 4, GRAY, false);
+            }
         }
     }
 
     private static void arm(int px, int py, double hx, double hy, double hz, BlockPos station,
                              int code, boolean own) {
         open = true;
-        x = px;
-        y = py;
+        targetX = px;
+        targetY = py;
         clickX = px;
         clickY = py;
         wx = hx;
@@ -233,7 +335,6 @@ public final class RadioNatoMenu {
         } else {
             radio = RadioNetClient.radio == null ? BlockPos.ZERO : RadioNetClient.radio.immutable();
         }
-        clamp(Minecraft.getInstance());
     }
 
     private static void goRoot() {
@@ -246,7 +347,7 @@ public final class RadioNatoMenu {
             add("删除标识", K_UNMARK, 0);
         }
         if (markCode > 0 && RadioNetClient.iff() > 0 && !otherStations().isEmpty()) add("呼叫支援…", K_CALL, 0);
-        if (markCode > 0 && RadioNetClient.iff() > 0) add("队友机打击…（选进入方向）", K_SUPPORT_STRIKE, 0);
+        if (markCode > 0 && RadioNetClient.iff() > 0) add("队友机打击…", K_SUPPORT_STRIKE, 0);
         add("送机载火控", K_FCR, 0);
         add("送射击计算机", K_CIC, 0);
         add("取消", K_CANCEL, 0);
@@ -257,8 +358,8 @@ public final class RadioNatoMenu {
         stage = ST_AFF;
         title = patching ? "更改 · 敌友" : "放置 · 敌友";
         clearRows();
+        if (!patching && markCode <= 0 && RadioNetClient.iff() > 0) add("召唤队友机 / 空投…", K_SUMMON, 0);
         if (MiluHoldClient.holding() && !patching) add("开始打击", K_MILU, 0);
-        if (!patching && markCode <= 0 && RadioNetClient.iff() > 0) add("召唤队友机…", K_SUMMON, 0);
         add("敌军", K_AFF, RadioMarkSnap.AFF_HOSTILE);
         add("友军", K_AFF, RadioMarkSnap.AFF_FRIEND);
         add("中立", K_AFF, RadioMarkSnap.AFF_NEUTRAL);
@@ -327,61 +428,139 @@ public final class RadioNatoMenu {
 
     private static void goSummon() {
         stage = ST_SUMMON;
-        title = "航空支援 · 基地可用库存";
+        title = "航空支援";
         clearRows();
-        List<String> labels = com.yourname.radaraddon.radionet.AirSupportCatalog.LABELS;
-        for (int i = 0; i < labels.size(); i++) add(labels.get(i), K_SUMMON_TYPE, i);
+        for (int id : AIR_ORDER) add(MODELS[id], K_SUMMON_TYPE, id);
         add("伞兵空投", K_AIRDROP, 0);
-        add("N90M 空投", K_ARMOR_DROP, 0);
-        add("CH-53 · 在我附近降落",K_LIFT,0);
-        add("CH-53 · 在此降落",K_LIFT,1);
-        add("CH-53 · 交还区域指挥",K_LIFT,4);
+        add("重装空投", K_ARMOR_DROP, 0);
+        add("附近降落", K_LIFT, 0);
+        add("在此降落", K_LIFT, 1);
+        add("交还区域指挥", K_LIFT, 4);
         add("解散我的队友机", K_SUPPORT_DISMISS, 0);
+        syncStock();
         add("返回", K_BACK, 0);
         finishRows();
     }
 
-    /** RW-3：钟盘以标记在屏幕上的位置为中心（贴边时往里挪，保证整盘可见）。 */
-    private static void goDial() {
-        stage = ST_DIAL;
-        title = "队友机打击 " + String.format("%02d", markCode) + " · 选进入方向";
-        Minecraft mc = Minecraft.getInstance();
-        int sw = mc.getWindow().getGuiScaledWidth(), sh = mc.getWindow().getGuiScaledHeight(), m = DIAL_OUT + 16;
-        dialX = Math.max(m, Math.min(sw - m, clickX));
-        dialY = Math.max(m, Math.min(sh - m, clickY));
+    static void projectTarget(int code, int px, int py) {
+        if (open && markCode > 0 && markCode == code) {
+            targetX = px;
+            targetY = py;
+        }
     }
 
-    /** 12 点钟盘：12 在上（北）；悬停的钟点画出"指针"——从那一侧指向标记的进入航线；中心"自动"。 */
-    private static void drawDial(GuiGraphics g, Font font, int mx, int my) {
-        int cx = dialX, cy = dialY;
-        int hover = AirSupportClock.hourAt(mx, my, cx, cy, DIAL_AUTO, DIAL_OUT);
-        RadioWheelChrome.annulus(g, cx, cy, 0, DIAL_OUT, 0xC0101418);
-        RadioWheelChrome.ring(g, cx, cy, DIAL_R, 1.4f, 0xCCE8C14A);
-        RadioWheelChrome.ring(g, cx, cy, DIAL_AUTO, 1.2f, hover == AirSupportClock.AUTO ? 0xFFFFFFFF : 0x88FFFFFF);
-        for (int h = 1; h <= 12; h++) {
-            RadioWheelChrome.spoke(g, cx, cy, DIAL_R - (h % 3 == 0 ? 8 : 4), DIAL_R, AirSupportClock.screenAngle(h), 0xAAFFFFFF);
+    private static void goDial() {
+        stage = ST_DIAL;
+        selectedHour = AirSupportClock.AUTO;
+        loadout = "";
+        positionDial();
+    }
+
+    private static void positionDial() {
+        var window = Minecraft.getInstance().getWindow();
+        int sw = window.getGuiScaledWidth(), sh = window.getGuiScaledHeight();
+        int margin = DIAL_OUT + 3;
+        dialX = Math.max(margin, Math.min(sw - margin, targetX));
+        dialY = Math.max(margin, Math.min(sh - margin - 29, targetY));
+        barX = Math.max(3, Math.min(sw - BAR_W - 3, dialX - BAR_W / 2));
+        barY = dialY + DIAL_OUT + 4;
+    }
+
+    private static int toolbar(double mx, double my) {
+        if (my < barY + 2 || my >= barY + 22) return -1;
+        for (int i = 0; i < BUTTONS.length; i++)
+            if (mx >= barX + CUTS[i] && mx < barX + CUTS[i + 1]) return i;
+        return -1;
+    }
+
+    private static void clickDial(double mx, double my, int button) {
+        if (button == 1) {
+            goRoot();
+            return;
         }
-        if (hover >= 1) {
-            double a = AirSupportClock.screenAngle(hover);
-            RadioWheelChrome.wedge(g, cx, cy, DIAL_AUTO + 2, DIAL_OUT, a - Math.PI / 12, a + Math.PI / 12, 0x55C87818);
-            RadioWheelChrome.spoke(g, cx, cy, DIAL_AUTO + 3, DIAL_R + 12, a, 0xFFFF6040);
-            float px = cx + (float) Math.cos(a) * (DIAL_AUTO + 4), py = cy + (float) Math.sin(a) * (DIAL_AUTO + 4);
-            RadioWheelChrome.spoke(g, px, py, 0, 9, a + 0.45, 0xFFFF6040);
-            RadioWheelChrome.spoke(g, px, py, 0, 9, a - 0.45, 0xFFFF6040);
+        switch (toolbar(mx, my)) {
+            case 0 -> loadout = AirSupportClock.CLUSTER.equals(loadout) ? "" : AirSupportClock.CLUSTER;
+            case 1 -> loadout = AirSupportClock.JDAM.equals(loadout) ? "" : AirSupportClock.JDAM;
+            case 2 -> selectedHour = AirSupportClock.AUTO;
+            case 3 -> {
+                if (markCode > 0) RadioNetChannel.sendToServer(
+                        RadioNetOpPacket.supportStrike(radio, markCode, selectedHour, loadout));
+                close();
+            }
+            default -> {
+                if (mx >= barX && mx < barX + BAR_W && my >= barY && my < barY + 24) return;
+                int hour = AirSupportClock.hourAt(mx, my, dialX, dialY, DIAL_AUTO, DIAL_OUT);
+                if (hour == AirSupportClock.OUTSIDE) goRoot();
+                else selectedHour = hour;
+            }
         }
-        GuiShaderSafeMesh.restoreAfterGuiMesh();
+    }
+
+    private static void drawDial(GuiGraphics g, Font f, int mx, int my) {
+        int hover = AirSupportClock.hourAt(mx, my, dialX, dialY, DIAL_AUTO, DIAL_OUT);
+        int hour = hover == AirSupportClock.OUTSIDE ? selectedHour : hover;
+        RadioWheelChrome.annulus(g, dialX, dialY, 0, DIAL_OUT, PANEL);
+        RadioWheelChrome.ring(g, dialX, dialY, DIAL_R, 1, EDGE);
+        for (int i = 1; i <= 12; i++) {
+            double angle = AirSupportClock.screenAngle(i);
+            var pose = g.pose();
+            pose.pushPose();
+            pose.translate(dialX, dialY, 0);
+            pose.mulPose(Axis.ZP.rotation((float)angle));
+            g.fill(DIAL_R - (i % 3 == 0 ? 8 : 5), 0, DIAL_R, 1, i == hour ? AMBER : WHITE);
+            pose.popPose();
+        }
+        if (hour > 0) drawRun(g, hour);
+        RadioWheelChrome.annulus(g, dialX, dialY, 0, DIAL_AUTO, hover == 0 ? HOVER : 0x80101316);
+        RadioWheelChrome.ring(g, dialX, dialY, DIAL_AUTO, 1, hour == 0 ? AMBER : EDGE);
         g.flush();
-        for (int h = 1; h <= 12; h++) {
-            double a = AirSupportClock.screenAngle(h);
-            int lx = cx + (int) Math.round(Math.cos(a) * (DIAL_R - 16)), ly = cy + (int) Math.round(Math.sin(a) * (DIAL_R - 16));
-            int col = h == hover ? RadarWorkstationUi.MIL_AMBER : (h == 12 ? RadarWorkstationUi.MIL_PHOS : RadarWorkstationUi.MIL_TEXT);
-            g.drawCenteredString(font, h == 12 ? "12北" : String.valueOf(h), lx, ly - 4, col);
+        center(g, f, "AUTO", dialX, dialY, hour == 0 ? AMBER : WHITE);
+        for (int i = 1; i <= 12; i++) {
+            double angle = AirSupportClock.screenAngle(i);
+            int dx = (int)Math.round(Math.cos(angle) * (DIAL_R + 9));
+            int dy = (int)Math.round(Math.sin(angle) * (DIAL_R + 9));
+            String label = CLOCK[i % 12];
+            center(g, f, label, dialX + dx, dialY + dy, i == hour ? AMBER : i % 3 == 0 ? WHITE : GRAY);
         }
-        g.drawCenteredString(font, "自动", cx, cy - 4, hover == AirSupportClock.AUTO ? 0xFFFFFFFF : RadarWorkstationUi.MIL_MUTED);
-        g.drawCenteredString(font, title, cx, cy - DIAL_OUT - 12, RadarWorkstationUi.MIL_PHOS);
-        String hint = hover >= 1 ? "从 " + AirSupportClock.hourZh(hover) + " 进入 · 左键确定"
-                : hover == AirSupportClock.AUTO ? "自动选方向 · 左键确定" : "右键 / 点盘外 = 返回";
-        g.drawCenteredString(font, hint, cx, cy + DIAL_OUT + 4, hover == AirSupportClock.OUTSIDE ? RadarWorkstationUi.MIL_MUTED : RadarWorkstationUi.MIL_AMBER);
+        g.fill(barX, barY, barX + BAR_W, barY + 24, PANEL);
+        g.renderOutline(barX, barY, BAR_W, 24, LINE);
+        center(g, f, hour > 0 ? AirSupportClock.bearing(hour) + "°" : "AUTO", barX + 22, barY + 12, AMBER);
+        int hot = toolbar(mx, my);
+        for (int i = 0; i < BUTTONS.length; i++) {
+            int l = barX + CUTS[i], w = CUTS[i + 1] - CUTS[i];
+            boolean active = i == 0 && AirSupportClock.CLUSTER.equals(loadout)
+                    || i == 1 && AirSupportClock.JDAM.equals(loadout) || i == 2 && selectedHour == 0;
+            if (i == hot || active) g.fill(l, barY + 2, l + w, barY + 22, HOVER);
+            g.renderOutline(l, barY + 2, w, 20, i == 3 ? AMBER : i == hot || active ? EDGE : LINE);
+            center(g, f, BUTTONS[i], l + w / 2, barY + 12, active || i == 3 ? AMBER : WHITE);
+        }
+    }
+
+    private static void drawRun(GuiGraphics g, int hour) {
+        var pose = g.pose();
+        pose.pushPose();
+        // The clock may move in from the edge. The ground track stays on the actual mark.
+        pose.translate(targetX, targetY, 0);
+        pose.mulPose(Axis.ZP.rotation((float)AirSupportClock.screenAngle(hour)));
+        if (AirSupportClock.JDAM.equals(loadout)) {
+            RadioWheelChrome.annulus(g, 0, 0, 0, 25, 0x47E05252);
+            RadioWheelChrome.ring(g, 0, 0, 25, 1, 0xB3E05252);
+        } else if (AirSupportClock.CLUSTER.equals(loadout)) {
+            g.fill(-37, -8, 37, 8, 0x47E05252);
+            g.renderOutline(-37, -8, 74, 16, 0xB3E05252);
+        }
+        for (int d = 22; d < 118; d += 8) {
+            if (d < 58 || d > 76) {
+                g.fill(d, 0, d + 4, 1, AMBER);
+                g.fill(-d - 4, 0, -d, 1, 0x80FFFFFF);
+            }
+        }
+        for (int i = 0; i < 6; i++) g.fill(19 + i, -i, 20 + i, i + 1, AMBER);
+        pose.translate(46, 0, 0);
+        pose.mulPose(Axis.ZP.rotationDegrees(-90));
+        pose.scale(.72f, .72f, 1);
+        RadioWheelChrome.aircraft(g, 0, 0, 0, WHITE);
+        pose.popPose();
     }
 
     private static void activate(int kind, int arg, byte fn) {
@@ -498,23 +677,49 @@ public final class RadioNatoMenu {
         rowN++;
     }
 
+    // Cell bounds are in panel space. Render, hover and click all use the same rectangles.
     private static void finishRows() {
-        visH = visibleCount() * ROW;
-        clamp(Minecraft.getInstance());
-    }
-
-    private static int visibleCount() {
-        return Math.min(MAX_VIS, Math.max(1, rowN));
-    }
-
-    private static void clamp(Minecraft mc) {
-        if (mc == null) return;
-        int sw = mc.getWindow().getGuiScaledWidth();
-        int sh = mc.getWindow().getGuiScaledHeight();
-        int h = HEAD + visibleCount() * ROW + PAD;
-        if (x + W > sw - 4) x = Math.max(4, sw - W - 4);
-        if (y + h > sh - 4) y = Math.max(4, sh - h - 4);
-        if (x < 4) x = 4;
-        if (y < 4) y = 4;
+        var window = Minecraft.getInstance().getWindow();
+        screenW = window.getGuiScaledWidth();
+        screenH = window.getGuiScaledHeight();
+        java.util.Arrays.fill(cells, null);
+        scrollMax = 0;
+        panelW = 202;
+        int n = rowN - 1;
+        switch (stage) {
+            case ST_AFF -> {
+                panelW = 226;
+                int top = HEAD + (n - 4) * 20;
+                for (int i = 0; i < n - 4; i++) cells[i] = new Rect2i(1, HEAD + 20 * i, 224, 20);
+                for (int j = 0; j < 4; j++) cells[n - 4 + j] = new Rect2i(1 + 56 * j, top, 56, 48);
+                panelH = top + 49;
+            }
+            case ST_CAT -> {
+                for (int i = 0; i < n; i++) cells[i] = new Rect2i(1 + (i % 2) * 100, HEAD + i / 2 * 18, 100, 18);
+                panelH = HEAD + (n + 1) / 2 * 18 + 1;
+            }
+            case ST_SUMMON -> {
+                panelW = GROUP + 6 * TILE + 1;
+                for (int i = 0; i < 6; i++) cells[i] = new Rect2i(GROUP + TILE * i, HEAD, TILE, 67);
+                for (int j = 0; j < 2; j++) cells[6 + j] = new Rect2i(GROUP + 3 * TILE * j, HEAD + 68, 3 * TILE, 35);
+                for (int j = 0; j < 3; j++) cells[8 + j] = new Rect2i(GROUP + 84 * j, HEAD + 104, 84, 32);
+                cells[11] = new Rect2i(panelW - 109, HEAD + 104, 108, 32);
+                panelH = HEAD + 137;
+            }
+            default -> {
+                int h = stage == ST_TYPE ? 23 : 18;
+                int count = stage == ST_TYPE ? n : rowN;
+                int visible = Math.min(count, Math.max(1, (screenH - HEAD - 10) / h));
+                scrollMax = count - visible;
+                scroll = Math.min(scroll, scrollMax);
+                for (int i = 0; i < visible; i++) cells[i + scroll] = new Rect2i(1, HEAD + i * h, panelW - 2, h);
+                panelH = HEAD + visible * h + 1;
+            }
+        }
+        if (stage == ST_AFF || stage == ST_CAT || stage == ST_TYPE || stage == ST_SUMMON)
+            cells[n] = new Rect2i(panelW - 38, 1, 37, HEAD - 2);
+        scale = Math.min(1f, Math.min((screenW - 8f) / panelW, (screenH - 8f) / panelH));
+        x = Math.max(4, Math.min(clickX, screenW - 4 - (int)Math.ceil(panelW * scale)));
+        y = Math.max(4, Math.min(clickY, screenH - 4 - (int)Math.ceil(panelH * scale)));
     }
 }
