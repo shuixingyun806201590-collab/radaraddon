@@ -150,6 +150,7 @@ public final class RackMunitionLaunch {
 					: (LaserPodRackScan.isAgmKind(kind) || LaserPodRackScan.isOpticalMitlKind(kind) || ir || kind == 14
 					|| kind == 17 || mediumAam || kind == 15 || kind == 0 || kind == 1 ? 2.0F : 1.0F);
 			arrow.shoot(launch.dx(), launch.dy(), launch.dz(), speed, 0.0F);
+			if (lmur) arrow.setNoGravity(true);
 			if (LaserPodRackScan.isRocketKind(kind)) {
 				arrow.setNoGravity(true);
 				arrow.getPersistentData().putFloat(RocketpodOps.NBT_MOTOR_CAP, RocketpodOps.motorCap(kind));

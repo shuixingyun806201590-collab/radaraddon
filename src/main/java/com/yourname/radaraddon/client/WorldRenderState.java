@@ -62,7 +62,11 @@ public final class WorldRenderState implements AutoCloseable {
         RenderSystem.getModelViewStack().popPose(); RenderSystem.applyModelViewMatrix();
         RenderSystem.setProjectionMatrix(projection,sorting);
         RenderSystem.viewport(viewport[0],viewport[1],viewport[2],viewport[3]);
-        if(clipped) RenderSystem.enableScissor(scissor[0],scissor[1],scissor[2],scissor[3]); else RenderSystem.disableScissor();
+        if(clipped) RenderSystem.enableScissor(scissor[0],scissor[1],scissor[2],scissor[3]);
+        else {
+            RenderSystem.disableScissor();
+            GL11.glScissor(scissor[0],scissor[1],scissor[2],scissor[3]);
+        }
         // Mods sometimes call GL directly, bypassing Mojang's scissor cache.
         if (GL11.glIsEnabled(GL11.GL_SCISSOR_TEST) != clipped) {
             if (clipped) GL11.glEnable(GL11.GL_SCISSOR_TEST); else GL11.glDisable(GL11.GL_SCISSOR_TEST);

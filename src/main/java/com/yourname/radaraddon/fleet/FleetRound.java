@@ -7,7 +7,7 @@ import net.minecraft.world.entity.Entity;
  * WORLD_DEFAULT is applied once by the flight publisher, never here. No real performance claim. */
 public enum FleetRound {
     HARPOON("rgm84_harpoon", 1.6, 0.04, 80, 2000, 8000, 20),
-    SPIKE("spike_nlos", 1.4, 0.10, 30, 1207, 2400, 3),
+    SPIKE("spike_nlos", 1.8, 0.12, 35, 1207, 2400, 3),
     ONIKS("p800_oniks", 5.6, 0.062759, 60, 1243, 9000, 24),
     TERMIT("p15_termit", 1.8, 0.03, 55, 1556, 6000, 22),
     ESSM("rim162_essm", 7, 0.116667, 45, 800, 4800, 6),
@@ -64,16 +64,17 @@ public enum FleetRound {
     /** Pre-split kind; FleetRackKinds.base(rackKind()) equals it for every round. */
     public byte legacyRackKind() { return (byte)(this==SEA_SPARROW?FleetRackKinds.ANTI_MISSILE:this==S25O?48:sam()?12:antiRadiation()?15:airToAir()?17:this==KH38MT?46:this==VIKHR?47:this==MK62?1:this==SPIKE?33:5); }
     public MissileFlightProfile profile() {
-        return new MissileFlightProfile(airDefense()?10:this==VIKHR?11.5:this==KH38MT?7:this==SPIKE?6:4,thrust,speed,.8,75,false,antiRadiation(),
-            boost,burn,1.25,.9995,.994,.012,midAcceleration(),terminalAcceleration(),.4,
-            FlightAeroCoeff.balance(thrust,speed),.003);
+        return new MissileFlightProfile(airDefense()?10:this==VIKHR?11.5:this==KH38MT?7:this==SPIKE?10.5:4,thrust,speed,.8,75,false,antiRadiation(),
+            boost,burn,1.25,.9995,.994,.012,midAcceleration(),terminalAcceleration(),this==SPIKE?.45:.4,
+            FlightAeroCoeff.balance(thrust,speed),this==SPIKE?.0028:.003);
     }
     /** Game lateral acceleration in blocks/s²; not a multiplier or degrees/tick. */
     private double midAcceleration() {
         if (this==PAC3_MSE || this==S400_9M96E2 || this==ESSM) return 300;
         if (airDefense()) return 250;
         if (this==VIKHR) return 150;
-        if (this==SPIKE || this==KH38MT) return 100;
+        if (this==SPIKE) return 190;
+        if (this==KH38MT) return 100;
         if (this==HARPOON || this==AIR_MEDIUM_ANTISHIP || this==KH35U || this==TERMIT) return 35;
         // A 2.5x world preset scales speed but not control authority. Leave room for the loft pitch-over.
         if (antiRadiation()) return 215;
@@ -84,7 +85,8 @@ public enum FleetRound {
         if (this==PAC3_MSE || this==S400_9M96E2 || this==ESSM) return 380;
         if (airDefense()) return 320;
         if (this==VIKHR) return 185;
-        if (this==SPIKE || this==KH38MT) return 140;
+        if (this==SPIKE) return 260;
+        if (this==KH38MT) return 140;
         if (this==HARPOON || this==AIR_MEDIUM_ANTISHIP || this==KH35U || this==TERMIT) return 50;
         if (antiRadiation()) return 320;
         if (this==KH32) return 145;

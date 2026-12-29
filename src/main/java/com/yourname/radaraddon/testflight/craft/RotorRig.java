@@ -26,7 +26,7 @@ final class RotorRig {
     private float tailSpin;
     double pitch(){return steering.pitch;}
     double heading(){return steering.yaw;}
-    private double height=Double.NaN;
+    private double height=Double.NaN, sightY=Double.NaN;
 
     static RotorRig find(ServerLevel level,Object ship){
         long id=VsPhysics.shipId(ship);
@@ -115,6 +115,7 @@ final class RotorRig {
         steering=old.steering;
         roll=old.roll;
         height=old.height;
+        sightY=old.sightY;
         s.autoThrottle=hover;
         s.throttle=collective;
         s.targetSpeed=climb;
@@ -131,6 +132,7 @@ final class RotorRig {
             }
             return;
         }
+        if((keys&RotorLaw.SIGHT_HOLD)!=0)return;
         if((keys&128)!=0 || (keys&1024)!=0 && s.autoThrottle){
             s.autoThrottle=(keys&128)!=0 && !s.autoThrottle;
             if(!s.autoThrottle && armed && driver.fraction()>0)s.throttle=driver.fraction();
@@ -159,6 +161,12 @@ final class RotorRig {
         double available=capacity*spin;
         int k=now-s.lastInput>400000000L?0:s.keys;
         if(!s.engine.on())k&=~3;
+        // Match the physics transform's centre of mass, not the rotated shipyard box centre.
+        var origin=(k&RotorLaw.SIGHT_HOLD)!=0 && !Double.isFinite(sightY)
+                ? com.yourname.radaraddon.vs2.VS2ReflectionHelper.getTickPositionInWorld(s.ship) : null;
+        sightY=RotorLaw.sightHeight(sightY,origin==null?Double.NaN:origin.y,k,armed && s.engine.on());
+        boolean sight=Double.isFinite(sightY);
+        if(sight)k&=512|256; // rudder only, preserve normal trim and the pilot's hover mode
         if(brake){
             brake=(k&60)!=0;
             k&=~60;
@@ -166,12 +174,13 @@ final class RotorRig {
         double lift=axis(k,1,2);
         double forward=axis(k,4,8),right=axis(k,32,16);
         double level=a.cfg.contains("level")?a.cfg.getInt("level")*.5:1;
-        steering.update(s.aimYaw,s.aimPitch,axis(k,512,256),forward,s.manual,s.autoThrottle);
-        if(!s.autoThrottle){
+        steering.update(s.aimYaw,s.aimPitch,axis(k,512,256),forward,s.manual,s.autoThrottle || sight);
+        if(!sight && !s.autoThrottle){
             if(right!=0)roll=clamp(roll+right*4,-65,65);
             else if(!s.manual)roll=approach(roll,0,2*level,2*level);
         }
-        if(s.autoThrottle){
+        if(sight)heldTicks=0;
+        else if(s.autoThrottle){
             if(lift!=0 && heldTicks++%4==0)s.targetSpeed=RotorLaw.climb(s.targetSpeed,(int)lift,1);
             if(lift==0)heldTicks=0;
             s.throttle=driver.fraction();
@@ -181,7 +190,7 @@ final class RotorRig {
 
         if(s.engine.stopped())armed=false;
         if(s.engine.on() && !armed && Double.isFinite(clearance) && clearance>2 && VsPhysics.linearVelocity(s.ship).y<-.5)armed=true;
-        if(armed && s.autoThrottle && s.targetSpeed<0 && clearance<1.2
+        if(!sight && armed && s.autoThrottle && s.targetSpeed<0 && clearance<1.2
                 && Math.abs(VsPhysics.linearVelocity(s.ship).y)<.18){
             if(++landed>=20)armed=false;
         }else landed=0;
@@ -191,18 +200,18 @@ final class RotorRig {
         }
         // Capture altitude only after decelerating, so stopping a climb never snaps back.
         double climb=s.targetSpeed;
-        var pos=VsPhysics.worldPos(s.ship);
-        if(!armed || !s.autoThrottle || climb!=0 || available<weight || pos==null)height=Double.NaN;
+        var pos=sight?null:VsPhysics.worldPos(s.ship);
+        if(sight || !armed || !s.autoThrottle || climb!=0 || available<weight || pos==null)height=Double.NaN;
         else{
             if(!Double.isFinite(height) && Math.abs(VsPhysics.linearVelocity(s.ship).y)<.35)height=pos.y;
             if(Double.isFinite(height))climb=clamp((height-pos.y)*.8,-2,2);
         }
         if(s.autoThrottle && climb<0 && Double.isFinite(clearance) && clearance<5)
             climb=Math.max(climb,-Math.max(.65,clearance*.8));
-        if(armed && available>0 && (s.autoThrottle || s.throttle>0 || clearance>1.5)){
+        if(armed && available>0 && (sight || s.autoThrottle || s.throttle>0 || clearance>1.5)){
             VsPhysics.wake(s.ship);
             driver.drive(available,tailAuthority*spin,Math.atan2(a.forward.x,a.forward.z),Math.toRadians(steering.yaw),
-                Math.toRadians(steering.pitch),Math.toRadians(roll),forward,right,climb,s.autoThrottle,s.throttle,a.aid,clamp(level,.5,1.5));
+                Math.toRadians(steering.pitch),Math.toRadians(roll),forward,right,climb,s.autoThrottle || sight,s.throttle,a.aid,clamp(level,.5,1.5),sightY);
         }else driver.stop();
         double yawError=Math.IEEEremainder(steering.yaw-currentHeading(s),360);
         double rudder=Math.min(1,Math.abs(yawError)/30);
@@ -244,6 +253,7 @@ final class RotorRig {
     }
 
     void release(){
+        sightY=Double.NaN;
         if(driver!=null)driver.stop();
         for(var r:rotors)r.releaseSeatDrive();
     }

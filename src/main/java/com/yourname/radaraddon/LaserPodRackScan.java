@@ -326,8 +326,8 @@ public final class LaserPodRackScan {
             case 44 -> "小型炸弹";
             case 45 -> "毒气炸弹";
             case KIND_KH38MT -> "Kh-38MT 红外 AGM";
-            case KIND_LMUR -> "光电空地弹 单挂";
-            case KIND_LMUR_QUAD -> count > 0 ? "光电空地弹 四联×" + count : "光电空地弹 四联";
+            case KIND_LMUR -> "光电数据链多用途空地弹单挂架";
+            case KIND_LMUR_QUAD -> count > 0 ? "光电数据链多用途空地弹四联挂架×" + count : "光电数据链多用途空地弹四联挂架";
             case KIND_VIKHR -> "旋风 激光反坦克导弹";
             case KIND_S25O -> "S-25-O 重型火箭弹";
             case KIND_LINE_CHARGE -> "UR-77 排雷索";

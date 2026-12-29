@@ -69,7 +69,7 @@ public final class FlightPhotoWeapons {
 
     static boolean imageKind(byte kind, int mode) {
         if (!LaserPodRackScan.isOpticalSeekerKind(kind) || laserKind(kind)) return false;
-        if (kind == LaserPodRackScan.KIND_KH38MT) return true;
+        if (kind == LaserPodRackScan.KIND_KH38MT || LaserPodRackScan.isLmurKind(kind)) return true;
         // A multimode rack in GPS or laser mode must not turn on image acquisition.
         return (mode == WeaponSeekerMode.INFRARED.ordinal() && LaserPodRackScan.supportsOpticalMode(kind, WeaponSeekerMode.INFRARED))
                 || (mode == WeaponSeekerMode.TV.ordinal() && LaserPodRackScan.supportsOpticalMode(kind, WeaponSeekerMode.TV))

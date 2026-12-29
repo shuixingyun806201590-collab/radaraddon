@@ -257,6 +257,9 @@ public final class FlightPublisher {
         s.terminal = terminal;
         s.ai = SeekerGLimit.isAi(missile) && kind.isAam();
         s.gravity = profile.useGravity() || MissileBurnout.wantsGravity(missile);
+        if (missile instanceof com.yourname.radaraddon.fleet.SpikeTvguidedEntity
+                || missile instanceof com.yourname.radaraddon.bread.entity.Lmur305TvguidedtansheEntity)
+            s.protectRackDeparture();
         s.distAim = distAim;
         if (MissileFlightProfiles.forEntity(missile) == null) {
             s.powered = false;

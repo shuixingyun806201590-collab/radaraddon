@@ -29,16 +29,9 @@ public final class OpticalSeekerAdapter {
     static Vec3 aim(ServerLevel level, Entity e, OpticalFlightState s) {
         long now = level.getGameTime();
         WeaponLaunchContext c = s.context;
-        if (e instanceof com.yourname.radaraddon.bread.entity.Lmur305TvguidedtansheEntity) {
-            // Check before refreshing the observation. A late clear ray cannot resurrect an expired lock.
-            if (s.lost) return null;
-            if (e.getPersistentData().getBoolean("lmur_lock_released")
-                    || s.point != null && OpticalTuning.extrapolationTicks(now - s.observedTick,
-                    OpticalTuning.memoryTicks(c.podCue(), s.captured)) < 0) {
-                OpticalWeaponService.releaseLmurLock(e, s);
-                return null;
-            }
-        }
+        // A manually released TV cue stays released. A timed-out image track can still reobserve its anchor.
+        if (s.lost && s.anchor == null && e instanceof com.yourname.radaraddon.bread.entity.Lmur305TvguidedtansheEntity)
+            return null;
         boolean gps = c.mode() == WeaponSeekerMode.GPS;
         var n = e.getPersistentData();
         // Only a dual-mode release records both the selected source and its cooperation group.
@@ -140,7 +133,14 @@ public final class OpticalSeekerAdapter {
         int memory = OpticalTuning.memoryTicks(c.podCue(), s.captured);
         long ahead = OpticalTuning.extrapolationTicks(age, memory);
         // Final loss is honest: no point is returned and the caller coasts (FlightPublisher.hold) to burnout/fuze.
-        if (s.point == null || ahead < 0) { s.lost = true; return null; }
+        if (s.point == null || ahead < 0) {
+            s.lost = true;
+            if (e instanceof com.yourname.radaraddon.bread.entity.Lmur305TvguidedtansheEntity) {
+                s.point = null;
+                s.captured = false;
+            }
+            return null;
+        }
         // Laser loss uses a last-position memory, never hidden source/target coordinates or another emitter.
         // Before capture only the frozen launch cue is available; no live hidden-target updates.
         return s.point.add(s.velocity.scale(ahead / 20.0));
@@ -232,7 +232,8 @@ public final class OpticalSeekerAdapter {
         boolean skim = AgmSeaSkim.cruise(e, horiz), top = profile.topAttack() && horiz > 100.0;
         long identity = identity(s.context.target());
         if (SurfacePassGate.suppress(e, target, s.velocity, skim || top, identity)) return null;
-        if(e instanceof com.yourname.radaraddon.fleet.SpikeTvguidedEntity
+        if(e instanceof com.yourname.radaraddon.bread.entity.Lmur305TvguidedtansheEntity
+                || e instanceof com.yourname.radaraddon.fleet.SpikeTvguidedEntity
                 || com.yourname.radaraddon.fleet.FleetRound.of(e)==com.yourname.radaraddon.fleet.FleetRound.KH38MT)
             return com.yourname.radaraddon.fleet.FleetRadarGuidance.direction(e,target,s.velocity);
         if(com.yourname.radaraddon.ai.tac.HeliAgmGuidance.owns(e))

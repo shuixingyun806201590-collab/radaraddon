@@ -21,6 +21,8 @@ import com.yourname.radaraddon.block.entity.LaserTargetingPodBlockEntity;
 """
 
 STUBS = {
+    "@.MissileFlightProfiles": "public class MissileFlightProfiles { public static final MissileFlightProfiles LMUR_305=new MissileFlightProfiles(); public double maxSpeed(){return 2.8;} }",
+    "@.flight.MissileFlightScale": "public enum MissileFlightScale { WORLD_DEFAULT; public double speed(){return 2.5;} }",
     "org.jetbrains.annotations.Nullable": "public @interface Nullable {}",
     "net.minecraft.client.Minecraft": """
 public class Minecraft {
@@ -80,9 +82,10 @@ public enum FleetLauncherKind { VIKHR_APU6; public final int cells=6; }""",
     "@.LaserPodRackScan": """
 public class LaserPodRackScan {
     public static final byte KIND_KH38MT=46,KIND_VIKHR=47,KIND_S25O=51;
+    public static boolean isLmurKind(byte k){return k==85 || k==86;}
     public static boolean isLaserSeekerKind(byte k){return k==1 || k==KIND_VIKHR;}
     public static boolean isDualModeBombKind(byte k){return k==4;}
-    public static boolean isOpticalSeekerKind(byte k){return k==46 || k==9 || k==1 || k==4 || k==KIND_VIKHR;}
+    public static boolean isOpticalSeekerKind(byte k){return k==46 || isLmurKind(k) || k==9 || k==1 || k==4 || k==KIND_VIKHR;}
     public static boolean supportsOpticalMode(byte k,Object mode){return k==9;}
 """ + "".join("public static boolean is"+name+"Kind(byte k){return false;}" for name in
                ("PgWeapon", "RadarSeeker", "Rocket", "Cruise", "Glide", "Jdam", "Bomb", "Decoy",
@@ -148,6 +151,10 @@ public class BeamCheck {
             assert FlightPhotoWeapons.ammoText(FlightPhotoWeapons.display()).equals("0/6");
             assert FlightPhotoWeapons.selected()==null;
         }
+        for(int k:new int[]{46,85,86})for(int mode:new int[]{0,1,2,3,4}){
+            rack(k);s.seekerMode=mode;assert FlightPhotoWeapons.imageSelected();
+        }
+        s.seekerMode=0;
         rack(9);assert FlightPhotoWeapons.imageSelected();
         s.seekerMode=2;assert !FlightPhotoWeapons.imageSelected();
         RackSeekerTile.active=new RackSeekerTile.Pylon(new BlockPos(12,0,1),true,(byte)1,(byte)1);

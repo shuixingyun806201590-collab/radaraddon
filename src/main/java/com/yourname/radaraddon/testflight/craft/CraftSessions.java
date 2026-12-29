@@ -277,7 +277,7 @@ public final class CraftSessions {
     public static void inputAim(ServerPlayer p,CraftInputPacket packet){
         if(!Float.isFinite(packet.aimYaw())||!Float.isFinite(packet.aimPitch())||Math.abs(packet.aimYaw())>180.01||Math.abs(packet.aimPitch())>89.01)return;
         CraftLease s=p==null?null:ACTIVE.get(p.getUUID());
-        if(s==null||s.token!=packet.token()||(packet.keys()&~4095)!=0||packet.wheel() < -8||packet.wheel()>8||!riding(p,s))return;
+        if(s==null||s.token!=packet.token()||(packet.keys()&~(4095|RotorLaw.SIGHT_HOLD))!=0||packet.wheel() < -8||packet.wheel()>8||!riding(p,s))return;
         // Retain physical trim across target changes: a new aim does not remove engine/aero moments.
         // Absolute world target: latest packet remains valid even when the seat turns or packets arrive in a batch.
         s.aimYaw=packet.aimYaw();s.aimPitch=packet.aimPitch();
@@ -286,7 +286,7 @@ public final class CraftSessions {
     public static void input(ServerPlayer p,long token,int keys){input(p,token,keys,0);}
     public static void input(ServerPlayer p,long token,int keys,int wheel) {
         CraftLease s=p==null?null:ACTIVE.get(p.getUUID());
-        if(s==null || s.token!=token || (keys & ~4095)!=0 || wheel < -8 || wheel > 8 || !riding(p,s))return;
+        if(s==null || s.token!=token || (keys & ~(4095|RotorLaw.SIGHT_HOLD))!=0 || wheel < -8 || wheel > 8 || !riding(p,s))return;
         long tick=p.serverLevel().getGameTime();
         if(tick!=s.lastPacketTick){s.edges=0;s.steps=0;}
         // Fold bunched input into the current tick without amplifying toggle or wheel events.
@@ -295,7 +295,7 @@ public final class CraftSessions {
         s.edges|=pressed;
         wheel=(int)FlightLaw.clamp(wheel,s.steps-8,8-s.steps);
         s.steps+=Math.abs(wheel);
-        s.lastPacketTick=tick;s.lastInput=System.nanoTime();s.keys=keys&831;
+        s.lastPacketTick=tick;s.lastInput=System.nanoTime();s.keys=(keys&831)|RotorLaw.sightKey(s.plane.rig!=null,(keys&RotorLaw.SIGHT_HOLD)!=0);
         if((keys&64)!=0)changeMode(p,s,!s.manual);
         if((keys&PropellerEngine.TOGGLE)!=0 && s.plane.hasPropeller)s.engine.toggle();
         if(s.plane.rig!=null)s.plane.rig.input(s,keys,wheel);

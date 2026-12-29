@@ -54,6 +54,11 @@ public final class WorldOpticPass {
 
     /** The final pass writes only to swap. A vanilla PostPass on main also clears its depth. */
     static void processColor(PostChain chain, RenderTarget main, float partialTick) {
+        processColor(chain, main, partialTick, null);
+    }
+
+    static void processColor(PostChain chain, RenderTarget main, float partialTick,
+                             com.yourname.radaraddon.client.eo.EoTgpLayout.Clip clip) {
         RenderSystem.disableScissor();
         if (GL11.glIsEnabled(GL11.GL_SCISSOR_TEST)) GL11.glDisable(GL11.GL_SCISSOR_TEST);
         RenderSystem.colorMask(true, true, true, true);
@@ -61,6 +66,8 @@ public final class WorldOpticPass {
         RenderTarget filtered = chain.getTempTarget("swap");
         GlStateManager._glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, filtered.frameBufferId);
         GlStateManager._glBindFramebuffer(GL30.GL_DRAW_FRAMEBUFFER, main.frameBufferId);
+        // Only restrict the final colour copy. The caller's WorldRenderState restores both box and enable.
+        if (clip != null) RenderSystem.enableScissor(clip.x(), clip.y(), clip.width(), clip.height());
         GL30.glBlitFramebuffer(0, 0, filtered.viewWidth, filtered.viewHeight, 0, 0, main.viewWidth, main.viewHeight,
                 GL11.GL_COLOR_BUFFER_BIT, GL11.GL_NEAREST);
     }

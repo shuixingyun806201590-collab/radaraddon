@@ -63,6 +63,27 @@ public final class EoStations {
                         .thenComparingDouble(pod->rack.eoOrigin().distanceToSqr(pod.eoOrigin()))
                         .thenComparingLong(pod->pod.getBlockPos().asLong())).orElse(null);
     }
+    static boolean confirmedRail(ServerLevel level, BlockPos rack, WeaponLaunchContext cue) {
+        if (cue.station() == null || cue.operator() == null) return false;
+        var pod = rack.equals(cue.station()) ? EoRackStations.get(level, rack)
+                : WORLDS.getOrDefault(level, Map.of()).get(cue.station());
+        return pod != null && !pod.isRemoved() && cue.operator().equals(pod.getUser())
+                && rack.equals(pod.eoSelectedRack()) && pod.eo().launchContext(level.getGameTime()) == cue;
+    }
+
+    /** An alternate trigger may only use its operator's current T view and the exact selected rack. */
+    static EoStationRuntime activeForRack(ServerPlayer player, BlockPos rack) {
+        ServerLevel level = player.serverLevel();
+        var head = EoRackStations.get(level, rack);
+        if (head != null && player.getUUID().equals(head.getUser()) && head.eo().hasSession() && head.eoCanUse(player))
+            return head.eo();
+        for (var pod : WORLDS.getOrDefault(level, Map.of()).values()) {
+            if (!pod.isRemoved() && player.getUUID().equals(pod.getUser()) && pod.eo().hasSession()
+                    && rack.equals(pod.eoSelectedRack()) && pod.eoCanUse(player)) return pod.eo();
+        }
+        return null;
+    }
+
     public static void handle(ServerPlayer player,EoIntentPacket p){
         ServerLevel level=player.serverLevel();if(!VS2ReflectionHelper.isLiveMinecraftLevel(level))return;
         if(com.yourname.radaraddon.crew.CrewOpticalStations.handle(player,p))return;

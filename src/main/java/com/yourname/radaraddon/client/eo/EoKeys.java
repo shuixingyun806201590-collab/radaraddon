@@ -23,7 +23,7 @@ public final class EoKeys {
     public static final KeyMapping DECLUTTER = key("光电：精简／完整显示", GLFW.GLFW_KEY_X);
     public static final KeyMapping GPS = key("光电：装定GPS点（跟踪点或准星地面点）", GLFW.GLFW_KEY_M);
     public static final KeyMapping RACK_SEEKER = key("光电：选中挂架的导引头视角（人在回路，弹还在架上）", GLFW.GLFW_KEY_I);
-    public static final KeyMapping PRECUE = key("光电：吊舱预指（舱外准星处，进吊舱即对准）", GLFW.GLFW_KEY_PERIOD);
+    public static final KeyMapping PRECUE = key("光电：吊舱预指（舱外准星处，进吊舱即对准）", GLFW.GLFW_KEY_KP_DECIMAL);
     private EoKeys() {}
     private static KeyMapping key(String name, int code) {
         return new KeyMapping(name, InputConstants.Type.KEYSYM, code, "key.categories.radaraddon");

@@ -34,14 +34,14 @@ def main():
         'public static void onFov(')).replace('net.minecraft.client.Camera','Camera').replace(
         'com.yourname.radaraddon.client.display.MissileChaseFeedCapture','MissileChaseFeedCapture')
     preview=r'''class PreviewProbe {
- static boolean isActive=true;static Vec3 tipPos=new Vec3();static float lookYaw=17,lookPitch=-6,lookRoll=4;
+ static boolean isActive=true;static Vec3 cameraTip=new Vec3();static void solveRenderPose(){}static float lookYaw=17,lookPitch=-6,lookRoll=4;
  static Object cameraEntity=new Object();static Minecraft mc=new Minecraft();static double smoothFovMul=.25,lastFovDeg;
  static void trySetPositionVS(Camera c,Vec3 p){c.pins++;}
  static boolean nestedFeedCapture(){return com.yourname.radaraddon.client.display.PeriscopeFeedCapture.isCapturing();}
  __HOOKS__
  static void run(){
   var c=new Camera();var a=new ViewportEvent.ComputeCameraAngles(c);var f=new ViewportEvent.ComputeFov();
-  mc.camera=cameraEntity;MissileChaseFeedCapture.capturing=true;
+  mc.gameRenderer.main=c;mc.camera=cameraEntity;MissileChaseFeedCapture.capturing=true;
   forceCameraToPod(c);onCameraAngles(a);onFov(f);
   FieldClientProbe.check(c.pins==0,"pod camera setup cannot replace seeker preview position");
   FieldClientProbe.check(a.yaw==0&&a.pitch==0,"pod aim cannot replace seeker preview angles");
@@ -97,7 +97,7 @@ public class FieldClientProbe {
   System.out.println("EO field client: "+n+" checks passed");
  }
 }
-class Minecraft {Player player=new Player();Object camera;Object getCameraEntity(){return camera;}Window getWindow(){return new Window();}}
+class Minecraft {static class Renderer {Camera main;Camera getMainCamera(){return main;}} Renderer gameRenderer=new Renderer();Player player=new Player();Object camera;Object getCameraEntity(){return camera;}Window getWindow(){return new Window();}}
 class Window {long getWindow(){return 1;}}
 class Player {void setDeltaMovement(Vec3 v){}}
 class Vec3 {static final Vec3 ZERO=new Vec3();double lengthSqr(){return 4;}}

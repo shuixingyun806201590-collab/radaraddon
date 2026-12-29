@@ -53,10 +53,15 @@ public final class LaserPodFlirEffects {
     private static long maskNanos;
     private LaserPodFlirEffects(){}
 
+    private static boolean localPass(){
+        return LaserPodClientController.localThermal() && !MissileChaseFeedCapture.isCapturing()
+                && !MissileChaseCamController.isActive() && !m1Active() && !RcwsFeedCapture.thermalActive();
+    }
+
     public static boolean isFlirActive(){
         if(MissileChaseFeedCapture.isCapturing())return false;
         if(MissileChaseCamController.isActive())return MissileChaseCamController.isThermalSeeker();
-        return LaserPodClientController.isActive()&&LaserPodClientController.isFlirMode()
+        return LaserPodClientController.isActive()&&!LaserPodClientController.localSight()&&LaserPodClientController.isFlirMode()
                 ||m1Active()||RcwsFeedCapture.thermalActive()
                 ||WingmanEoFeedCapture.isCapturing()&&DroneStationTgpKeys.flirWanted();
     }
@@ -114,7 +119,7 @@ public final class LaserPodFlirEffects {
     @SubscribeEvent(priority=EventPriority.LOWEST)
     public static void onWorldStage(RenderLevelStageEvent event){
         if(ShaderPipelineCompat.shadowPass())return;
-        if(!isFlirActive()||MC.level==null||MC.player==null){maskReady=false;return;}
+        if((!isFlirActive()&&!localPass())||MC.level==null||MC.player==null){maskReady=false;return;}
         if(event.getStage()==RenderLevelStageEvent.Stage.AFTER_ENTITIES){
             VIEW.set(event.getPoseStack().last().pose());PROJECTION.set(event.getProjectionMatrix());camera=event.getCamera().getPosition();
         }
@@ -184,9 +189,25 @@ public final class LaserPodFlirEffects {
     }
     /** Called after shader-pack composition and before HUD. Never grayscale the HUD or UI itself. */
     public static void composite(float partial){
-        if(!isFlirActive()||chain==null||!maskReady||System.nanoTime()-maskNanos>500_000_000L)return;
+        if(chain==null||!maskReady||System.nanoTime()-maskNanos>500_000_000L)return;
+        boolean local=localPass();
+        if(!local&&!isFlirActive())return;
         maskReady=false;
-        try(WorldRenderState state=new WorldRenderState()){WorldOpticPass.processColor(chain,MC.getMainRenderTarget(),partial);}
+        try(WorldRenderState state=new WorldRenderState()){
+            RenderTarget main=MC.getMainRenderTarget();
+            com.yourname.radaraddon.client.eo.EoTgpLayout.Clip clip=null;
+            if(local){
+                var window=MC.getWindow();
+                int w=window.getGuiScaledWidth(), h=window.getGuiScaledHeight();
+                if(window.getWidth()<1||window.getHeight()<1)return;
+                double scale=window.getGuiScale();
+                clip=com.yourname.radaraddon.client.eo.EoTgpLayout.interior(w,h,
+                        com.yourname.radaraddon.client.eo.EoTgpHud.sightHalf(w,h),
+                        scale*main.viewWidth/window.getWidth(),scale*main.viewHeight/window.getHeight(),
+                        main.viewWidth,main.viewHeight);
+            }
+            WorldOpticPass.processColor(chain,main,partial,clip);
+        }
         catch(Exception e){fail("composite",e);}
     }
 }

@@ -45,6 +45,16 @@ public final class FlightSample {
     public boolean ai;
     public boolean aam;
     public boolean gravity;
+    public boolean rackClearance;
+
+    /** Powered optical rounds only. Keep the commanded azimuth and allow steeper climbs. */
+    public void protectRackDeparture() {
+        rackClearance = powered && engineTicks < 18;
+        if (!rackClearance || engineTicks >= 16) return;
+        double horizontal = Math.hypot(desiredX, desiredZ);
+        if (horizontal < 1e-8) return;
+        desiredY = Math.max(desiredY, .06 * horizontal);
+    }
     public double distAim;
     /** 三力积分。点质量弹保持 false。 */
     public boolean aero;

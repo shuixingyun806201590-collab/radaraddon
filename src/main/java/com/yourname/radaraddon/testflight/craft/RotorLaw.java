@@ -5,6 +5,22 @@ import static com.yourname.radaraddon.testflight.craft.FlightLaw.clamp;
 /** World axes, +Z at yaw 0. Positive Minecraft yaw turns toward -X. */
 public final class RotorLaw {
     private RotorLaw() {}
+    // A held input in the existing unsigned-short key field. It never toggles normal hover.
+    public static final int SIGHT_HOLD = 1 << 12;
+    public static int sightKey(boolean rotary, boolean airborneView) {
+        return rotary && airborneView ? SIGHT_HOLD : 0;
+    }
+
+    static double sightHeight(double previous, double worldY, int keys, boolean flying) {
+        if (!flying || (keys & SIGHT_HOLD)==0) return Double.NaN;
+        return Double.isFinite(previous) ? previous : Double.isFinite(worldY) ? worldY : Double.NaN;
+    }
+
+    // The existing vertical loop provides the derivative term, 2.8 * (climb - vy).
+    public static double sightClimb(double targetY, double worldY) {
+        return clamp((targetY-worldY)*.55,-2.5,2.5);
+    }
+
     public static final double GRAVITY=10;
     public static final double MAIN_LIFT_SCALE=3;
 

@@ -529,7 +529,7 @@ public final class FlightKernelWork {
                 vz *= scale;
                 speed = next;
             }
-            if (!sample.gravity) {
+            if (!sample.gravity && !sample.rackClearance) {
                 vy -= KERNEL_GRAVITY_BPT / steps;
                 speed = Math.sqrt(vx * vx + vy * vy + vz * vz);
             }
