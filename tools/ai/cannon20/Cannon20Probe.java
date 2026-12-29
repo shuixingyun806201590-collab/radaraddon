@@ -13,6 +13,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.event.entity.EntityLeaveLevelEvent;
 import net.minecraft.client.CameraType;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.GuiGraphics;
@@ -31,6 +32,7 @@ import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ScreenEvent;
+import net.minecraftforge.client.event.InputEvent;
 import net.minecraftforge.client.event.ViewportEvent;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
@@ -70,6 +72,7 @@ public final class Cannon20Probe {
     private static boolean fuseTrial;
     private static AircraftCannonShell fuseRound;
     private static long armedAt = -1;
+    private static int pickPhase, pickTick, useEvents;
     private static Vec3 fuseContact;
     private static net.minecraft.world.entity.animal.IronGolem entityPlate;
 
@@ -487,6 +490,60 @@ public final class Cannon20Probe {
         fov = degrees;
     }
 
+    // Observe the actual Forge input hook even when the production picker consumes the click.
+    @SubscribeEvent(priority = EventPriority.LOWEST, receiveCanceled = true)
+    public static void use(InputEvent.InteractionKeyMappingTriggered e) {
+        if (active && view == SETTINGS && e.isUseItem() && e.getHand() == InteractionHand.MAIN_HAND)
+            ++useEvents;
+    }
+
+    private static void sideClick(Minecraft mc) {
+        var from = mc.player.getEyePosition();
+        var to = from.add(mc.player.getViewVector(1).scale(4.5));
+        var shape = mc.level.getBlockState(gun).getCollisionShape(mc.level, gun);
+        var hit = shape.clip(from, to, gun);
+        check(hit != null && hit.getDirection() == Direction.EAST
+                && Math.abs(hit.getLocation().z - (gun.getZ() + .5 - 1.875)) < .03,
+                "expected side of 75mm barrel outside anchor, got " + hit);
+        check(mc.hitResult != null && (!(mc.hitResult instanceof BlockHitResult b) || !gun.equals(b.getBlockPos())),
+                "vanilla pick must miss the anchor");
+        check(!mc.player.isShiftKeyDown() && mc.options.keyUse.matchesMouse(1), "right mouse binding");
+        System.out.println("C20_PICK click=" + (useEvents+1) + " rayHit=" + hit.getLocation()
+                + " anchor=" + gun + " vanilla=" + mc.hitResult.getType());
+        // Queue a real use binding. No hit-result replacement, fabricated packet or direct block call.
+        KeyMapping.click(mc.options.keyUse.getKey());
+        pickTick = ticks;
+    }
+
+    private static void pick(Minecraft mc) {
+        if (ticks < 10 || mc.screen != null || !mc.level.getBlockState(gun).is(weapon(7))
+                || !(mc.level.getBlockEntity(gun) instanceof AircraftCannonBlockEntity)
+                || mc.player.getEyePosition().distanceTo(eye) > .05
+                || Math.abs(Mth.wrapDegrees(mc.player.getYRot()-yaw)) > .25
+                || Math.abs(mc.player.getXRot()-pitch) > .25) return;
+        var held = mc.player.getMainHandItem();
+        if (pickPhase == 0 && held.is(APHE.get())) {
+            sideClick(mc);
+            pickPhase = 1;
+        } else if (pickPhase == 1 && useEvents == 1 && held.is(APHE.get()) && held.hasTag()
+                && held.getTag().getInt("ammo") == 214) {
+            pickPhase = 2;
+            pending = CompletableFuture.runAsync(() -> {
+                ItemStack box = tester.getMainHandItem();
+                check(box.is(APHE.get()) && box.getCount() == 1 && box.hasTag() && box.getTag().getInt("ammo") == 214
+                        && feed().rounds() == 36 && feed().nextAmmo() != null && "APHE".equals(feed().nextAmmo().name()),
+                        "75mm side reload and supply conservation");
+                verifyBelt(4);
+                System.out.println("C20_PICK_RELOAD PASS 75mm APHE rounds=36 boxLeft=214");
+                tester.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+                tester.inventoryMenu.broadcastChanges();
+            }, mc.getSingleplayerServer());
+        } else if (pickPhase == 2 && ticks - pickTick >= 6 && held.isEmpty()) {
+            sideClick(mc);
+            pickPhase = 3;
+        }
+    }
+
     private static void prepare(Minecraft mc) {
         frames = ticks = 0;
         active = true;
@@ -497,15 +554,18 @@ public final class Cannon20Probe {
         }
         if (view == SETTINGS) {
             mc.setScreen(null);
+            // Stand on the existing quartz floor, two cells north of the gun, and sight across the tube.
+            frame(Vec3.atCenterOf(gun).add(0, 0, -1.875), 2.25, .12, 0, 53);
             var server = mc.getSingleplayerServer();
             pending = CompletableFuture.runAsync(() -> {
                 var level = tester.serverLevel();
-                tester.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+                install(7);
+                setAmmo(0);
+                tester.setDeltaMovement(Vec3.ZERO);
+                tester.teleportTo(level, eye.x, eye.y - tester.getEyeHeight(), eye.z, yaw, pitch);
+                tester.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(APHE.get()));
                 tester.inventoryMenu.broadcastChanges();
                 check(!tester.isShiftKeyDown() && tester.distanceToSqr(Vec3.atCenterOf(gun)) < 36, "settings reach");
-                var hit = new BlockHitResult(Vec3.atCenterOf(gun), Direction.EAST, gun, false);
-                check(level.getBlockState(gun).use(level, tester, InteractionHand.MAIN_HAND, hit).consumesAction(),
-                        "settings interaction");
             }, server);
             return;
         }
@@ -571,6 +631,7 @@ public final class Cannon20Probe {
             Files.move(tmp, dir.resolve("cannon20.done"), StandardCopyOption.ATOMIC_MOVE);
             done = true;
         } else if (!active) prepare(mc);
+        else if (view == SETTINGS && pickPhase < 3) pick(mc);
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
@@ -613,7 +674,8 @@ public final class Cannon20Probe {
 
     private static boolean ready(Minecraft mc) {
         if (view == ICONS) return rendered;
-        if (view == SETTINGS) return rendered && mc.screen instanceof CannonSettingsScreen && mc.player.getMainHandItem().isEmpty();
+        if (view == SETTINGS) return pickPhase == 3 && useEvents == 2 && rendered
+                && mc.screen instanceof CannonSettingsScreen && mc.player.getMainHandItem().isEmpty();
         var cam = mc.gameRenderer.getMainCamera();
         if (cam.getPosition().distanceTo(eye) > .09 || Math.abs(Mth.wrapDegrees(cam.getYRot() - yaw)) > .25
                 || Math.abs(cam.getXRot() - pitch) > .25) return false;
@@ -633,11 +695,14 @@ public final class Cannon20Probe {
         if (ticks < warmup || mc.getOverlay() != null) return;
         if (ready(mc)) {
             if (++frames < (view == 0 ? 14 : 5)) return;
+            if (view == SETTINGS) System.out.println("C20_PICK PASS 75mm side=EAST useEvents=2 emptyHand=settings");
         } else {
             frames = 0;
-            if (ticks < warmup + 112) return;
+            if (ticks < warmup + (view == SETTINGS ? 220 : 112)) return;
             failed = true;
-            System.err.println("C20_FAIL " + VIEWS[view] + " did not settle");
+            System.err.println("C20_FAIL " + VIEWS[view] + " did not settle"
+                    + (view == SETTINGS ? " pickPhase=" + pickPhase + " useEvents=" + useEvents
+                    + " item=" + mc.player.getMainHandItem() : ""));
         }
         String name = (frames == 0 ? "FAIL-" : "") + VIEWS[view++] + ".png";
         active = false;

@@ -50,12 +50,19 @@ public final class AircraftCannonBlock extends BaseEntityBlock implements IWrenc
                     var tube = segment(state, -20, 20, 1.2);
                     yield Shapes.or(tube.move(shift.x, shift.y, shift.z), tube.move(-shift.x, -shift.y, -shift.z));
                 }
-                case SINGLE_57 -> Shapes.or(segment(state, -40, -34, 4.2), segment(state, -34, -28, 3.4),
-                        segment(state, -28, -22, 2.65), segment(state, -22, 4, 1.8),
+                case SINGLE_57 -> Shapes.or(segment(state, -40, -34, 4.2), segment(state, -34, -28, 3.6),
+                        segment(state, -28, -22, 2.8), segment(state, -22, 4, 1.8),
                         segment(state, 4, 32, 1.55), segment(state, 32, 40, 1.8));
-                case SINGLE_75 -> Shapes.or(segment(state, -37, -29, 4.2), segment(state, -29, -21, 3.8),
-                        segment(state, -21, -13, 3.35), segment(state, -13, -5.69, 2.95),
-                        segment(state, -5.69, 12, 2.24), segment(state, 12, 32, 1.9), segment(state, 32, 37, 1.7));
+                case SINGLE_75 -> {
+                    Vec3 up = Vec3.atLowerCornerOf(IWrenchTunableMount.right(d).getNormal())
+                            .cross(Vec3.atLowerCornerOf(d.getNormal()));
+                    var lug = IWrenchTunableMount.axial(state, 33.44, 35.92, .48, .385)
+                            .move(.5, .5, .5).move(up.scale(1.725/16));
+                    yield Shapes.or(segment(state, -37, -29, 4.2), segment(state, -29, -21, 3.8),
+                            segment(state, -21, -13, 3.4), segment(state, -13, -5.69, 3),
+                            segment(state, -5.69, 12, 2.24), segment(state, 12, 32, 1.9),
+                            segment(state, 32, 37, 1.7), Shapes.create(lug));
+                }
                 case SINGLE_40 -> {
                     Vec3 up = Vec3.atLowerCornerOf(IWrenchTunableMount.right(d).getNormal())
                             .cross(Vec3.atLowerCornerOf(d.getNormal()));
