@@ -19,9 +19,10 @@ void main(){
  float limit=cloudSceneDistance(at,eye,nativeHit);
  if(impactKind<-.5){
   color=rainLayers(normalize(mat3(InverseView)*eye),limit,-eye.z,nativeHit);
+  if(!(color.a>=.002)||any(isnan(color))||any(isinf(color)))discard;
   return;
  }
- if(length(relativePoint)>limit+.08)discard;
+ if(!(axial>.01 && length(relativePoint)<=limit+.08))discard;
  if(impactKind>.5){
   float mask;
   if(impactKind<1.5){
@@ -68,7 +69,7 @@ void main(){
  float rain=max(.88,scale)*exp(-tex.x*tex.x*12.0*scale*scale)*tail;
  float flake=exp(-dot(tex,tex)*3.5)*(1.0-smoothstep(.7,1.0,length(tex)));
  float alpha=mix(rain*rainOpacity,flake*.8,snow)*strength;
- if(alpha<.002)discard;
+ if(!(alpha>=.002))discard;
  // A soft shaded side against the sky, reflected highlights against terrain.
  float brightSky=(1.0-storm)*smoothstep(.24,.64,Daylight)*smoothstep(28.,90.,limit);
  vec3 silver=mix(vec3(.34,.44,.53),vec3(.93,.96,1.),smoothstep(.08,.35,tex.x));

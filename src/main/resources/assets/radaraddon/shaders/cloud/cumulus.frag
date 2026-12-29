@@ -9,7 +9,16 @@ uniform float Frame;
 uniform int FullResolution;
 uniform int WaterRepair;
 uniform sampler2D BaseCloud, BaseMeta, WaterMask;
+uniform int EyePass;
+uniform float EyeSeconds;
 void main() {
+    if (EyePass != 0) {
+        vec2 previous = vec2(0.0);
+        if (EyePass == 1) previous = texelFetch(EyeState,ivec2(0),0).rg;
+        cloud = vec4(cameraMedium(previous,EyeSeconds),0.,1.);
+        metadata = vec4(0.);
+        return;
+    }
     // One dense trace image represents one of four interleaved history pixels.
     vec2 samplePixel = floor(gl_FragCoord.xy);
     if (FullResolution == 0) samplePixel = samplePixel * 2.0 + SampleOffset;
@@ -40,6 +49,9 @@ void main() {
     }
     vec3 ray = normalize(mat3(InverseView) * eyeRay);
     cloud = traceCloudPrepared(ray, scene, pixelSeed, Frame, mean);
+    if (any(isnan(cloud)) || any(isinf(cloud)) || !(mean >= 0.) || isinf(mean)) {
+        cloud = vec4(0.); mean = scene;
+    }
     // Compact targets retain RG; a complete recovery writes valid history directly.
     // Validity 2 certifies an exactly zero premultiplied sample, including its RGB.
     // Validity 1 stays the legacy possibly-cloudy sample; 0 remains unresolved.

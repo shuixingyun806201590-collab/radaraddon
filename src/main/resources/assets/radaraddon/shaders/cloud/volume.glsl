@@ -8,6 +8,8 @@ uniform vec2 WeatherPhase, PatchLargePhase, PatchSmallPhase;
 uniform vec2 StormWeatherPhase, StormPatchLargePhase, StormPatchSmallPhase;
 uniform vec2 BodyPhase, StormBodyPhase, DetailPhase, StormDetailPhase, StratusPhase, CirrusPhase;
 uniform int SunSamples, RainEnabled;
+uniform sampler2D EyeState;
+uniform int EyeValid;
 #include "disturbance.glsl"
 #include "storm_light.glsl"
 #include "cloud_wind.glsl"
@@ -65,6 +67,12 @@ float falloutPath(float t) {
     return max(0.0,t-6.0) + u*u*u*(2.0-u);
 }
 float viewDensity(float d, float dustFraction, float t, float ds) {
+    // Only the first metres can immerse the lens. Do not gate clouds
+    // ahead of the camera, atmospheric rain extinction or fallout dust.
+    if (EyeValid != 0 && t < 24.0 && d > .002) {
+        float gate = texelFetch(EyeState,ivec2(0),0).r;
+        d *= mix(gate,1.0,max(dustFraction,smoothstep(3.,24.,t+.5*ds)));
+    }
     if (t >= 6.0 || dustFraction <= 0.0) return d;
     float fraction = (falloutPath(t+ds) - falloutPath(t))/max(ds,.00001);
     return d * mix(1.0,clamp(fraction,0.0,1.0),dustFraction);
@@ -113,6 +121,22 @@ float density(vec3 p,vec4 weather,float stormVariation,bool detail) {
         rain=max(rain,weather.z*regionalRain(front.xy));
     }
     return cloudMedium(p,weather,vec2(stormVariation,rain),detail);
+}
+// Same detail branch as the first march sample, including shear, terrain
+// and disturbances. The latch cannot turn a clear gap into a fog layer.
+vec2 cameraMedium(vec2 previous, float dt) {
+    if (any(isnan(Camera)) || any(isinf(Camera))) return vec2(0.);
+    vec2 extra, ash;
+    vec4 w = weatherAt(Camera,extra);
+    float d = cloudMedium(Camera,w,extra,true,ash);
+    d *= 1. - ash.x;
+    if (!(d > .002) || isinf(d)) return vec2(0.);
+    if (any(isnan(previous)) || any(isinf(previous))) previous = vec2(0.);
+    bool inside = d > (previous.y > .5 ? .012 : .032);
+    float target = inside ? smoothstep(.012,.080,d) : 0.;
+    float tau = target > previous.x ? .31 : .42;
+    float weight = mix(clamp(previous.x,0.,1.),target,1.-exp(-clamp(dt,0.,.1)/tau));
+    return vec2(weight,inside ? 1. : 0.);
 }
 // Rain curtains use cheap single-scattering extinction, not five cloud shadow probes per rain sample.
 float rainAtSurface(vec3 p, vec4 weather, float rain, float r, float surface) {
@@ -174,7 +198,7 @@ vec4 traceCloudPrepared(vec3 ray, float scene, vec2 samplePixel, float jitterFra
         // first metres and every cloud boundary at full sampling density.
         if (!searching && t<shadowCache.x && shadowCache.y>0.0 && shadowCache.y<.08)
             fineStep+=smoothstep(28.0,135.0,t)*9.0;
-        float stepSize = min(min(finish,CLOUD_DETAIL_END) - t, fineStep * (searching ? 4.0 : 1.0));
+        float stepSize = min(min(finish,CLOUD_DETAIL_END) - t, fineStep * (searching && t>=12.0 ? 4.0 : 1.0));
         float sampleT = t + stepSize * jitter;
         vec3 point = Camera + ray * sampleT;
         vec2 stormExtras;

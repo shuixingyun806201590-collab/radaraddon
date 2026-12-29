@@ -40,6 +40,7 @@ public final class CumulusRenderer {
             && net.minecraftforge.fml.ModList.get().isLoaded("haihou_frame_continuity");
     private static final boolean waterGrid = !Boolean.getBoolean("radar.clouds.disableWaterGrid");
     private static final int[] TARGETS = new int[2], COLORS = new int[2], META = new int[2];
+    private static final int[] EYE_TARGET = new int[2], EYE_STATE = new int[2];
     private static CloudProgram march, resolve, composite;
     private static ClientLevel world;
     private static int noise, shape, vao, depthTarget, sceneDepth, width, height, halfWidth, halfHeight, frame, write;
@@ -209,7 +210,7 @@ public final class CumulusRenderer {
         double dt = CloudMotion.deltaSeconds(gameTime, partialTick, previousGameTime, previousPartialTick);
         double movement = Math.sqrt(square(camera.x - previousX) + square(camera.y - previousY)
                 + square(camera.z - previousZ));
-        if (dt < 0 || dt > 0.5 || movement > 128) validHistory = false;
+        if (!Double.isFinite(movement) || !Double.isFinite(dt) || dt < 0 || dt > 0.5 || movement > 128) validHistory = false;
         boolean precipitationActive = RegionalPrecipitationRenderer.active();
         if (previousPrecipitation != precipitationActive) validHistory = false;
         boolean fullRefresh = !validHistory;
@@ -219,9 +220,6 @@ public final class CumulusRenderer {
         updateGroundShadow(camera, gameTime, partialTick, seaLevel, sunAngle, light);
         // A cut has no complete image to reproject. Refill the existing capped
         // history target once; subsequent frames return to quarter-size traces.
-        glBindFramebuffer(GL_FRAMEBUFFER, fullRefresh ? TARGETS[write] : traceTarget);
-        glViewport(0, 0, fullRefresh ? halfWidth : halfWidth / 2,
-                fullRefresh ? halfHeight : halfHeight / 2);
         int phase = PHASES[frame & 3];
         int traceFrame = frame++ & 1023;
         march.use();
@@ -235,6 +233,21 @@ public final class CumulusRenderer {
         march.integer("BaseCloud", 0); march.integer("BaseMeta", 0); march.integer("WaterMask", 0);
         march.integer("FullResolution", fullRefresh ? 1 : 0);
         march.scalar("Frame", fullRefresh ? 0 : traceFrame);
+        // One pixel per camera frame, same noise, terrain and weather uniforms
+        // as the trace. No CPU readback or density estimate from world height.
+        glBindFramebuffer(GL_FRAMEBUFFER, EYE_TARGET[write]);
+        glViewport(0, 0, 1, 1);
+        bindTexture(9, GL_TEXTURE_2D, EYE_STATE[1-write]);
+        march.integer("EyeState", 9);
+        march.integer("EyeValid", 1);
+        march.integer("EyePass", fullRefresh ? 2 : 1);
+        march.scalar("EyeSeconds", fullRefresh ? 0f : (float)Math.min(.1,dt));
+        glDrawArrays(GL_TRIANGLES, 0, 3);
+        glBindFramebuffer(GL_FRAMEBUFFER, fullRefresh ? TARGETS[write] : traceTarget);
+        glViewport(0, 0, fullRefresh ? halfWidth : halfWidth / 2,
+                fullRefresh ? halfHeight : halfHeight / 2);
+        bindTexture(9, GL_TEXTURE_2D, EYE_STATE[write]);
+        march.integer("EyePass", 0);
         DhGroundComposite.gpuBegin(DhGroundComposite.CLOUD_MARCH);
         glDrawArrays(GL_TRIANGLES, 0, 3);
         DhGroundComposite.gpuEnd(DhGroundComposite.CLOUD_MARCH);
@@ -313,6 +326,7 @@ public final class CumulusRenderer {
             // immutable. No additional render target or copy of a full-size depth map.
             DhGroundComposite.gpuBegin(DhGroundComposite.CLOUD_WATER_REPAIR);
             try {
+                bindTexture(9, GL_TEXTURE_2D, EYE_STATE[1-write]);
                 bindTexture(4, GL_TEXTURE_3D, noise);
                 bindTexture(5, GL_TEXTURE_3D, shape);
                 if (waterGrid) {
@@ -413,6 +427,11 @@ public final class CumulusRenderer {
     }
     private static void volumeInputs(CloudProgram shader, Vec3 camera, long gameTime, double partialTick,
                                      float seaLevel, double sunAngle, Vec3 light) {
+        if (shader != march) {
+            shader.integer("EyeState", 9);
+            shader.integer("EyeValid", validHistory || shader == composite ? 1 : 0);
+            bindTexture(9, GL_TEXTURE_2D, EYE_STATE[shader == composite ? write : 1-write]);
+        }
         // Units 2/3 belong to the compositor's resolved colour/metadata. Units 4/5
         // are no longer reading history once resolve has finished.
         bindTexture(4, GL_TEXTURE_3D, noise);
@@ -532,6 +551,12 @@ public final class CumulusRenderer {
                 glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, COLORS[i], 0);
                 glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT1, GL_TEXTURE_2D, META[i], 0);
                 glDrawBuffers(new int[]{GL_COLOR_ATTACHMENT0, GL_COLOR_ATTACHMENT1}); checkFramebuffer();
+                EYE_TARGET[i] = glGenFramebuffers();
+                glBindFramebuffer(GL_FRAMEBUFFER, EYE_TARGET[i]);
+                EYE_STATE[i] = texture(GL_RG16F, GL_RG, 1, 1, GL_NEAREST);
+                glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, EYE_STATE[i], 0);
+                glDrawBuffer(GL_COLOR_ATTACHMENT0);
+                checkFramebuffer();
             }
             traceTarget = glGenFramebuffers(); glBindFramebuffer(GL_FRAMEBUFFER, traceTarget);
             traceColor = texture(GL_RGBA16F, GL_RGBA, halfWidth / 2, halfHeight / 2, GL_NEAREST);
@@ -559,6 +584,9 @@ public final class CumulusRenderer {
             if (COLORS[i] != 0) glDeleteTextures(COLORS[i]);
             if (META[i] != 0) glDeleteTextures(META[i]);
             TARGETS[i] = COLORS[i] = META[i] = 0;
+            if (EYE_TARGET[i] != 0) glDeleteFramebuffers(EYE_TARGET[i]);
+            if (EYE_STATE[i] != 0) glDeleteTextures(EYE_STATE[i]);
+            EYE_TARGET[i] = EYE_STATE[i] = 0;
         }
         if (depthTarget != 0) glDeleteFramebuffers(depthTarget);
         if (sceneDepth != 0) glDeleteTextures(sceneDepth);

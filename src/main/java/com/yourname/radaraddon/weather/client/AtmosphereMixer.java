@@ -18,9 +18,13 @@ public final class AtmosphereMixer {
 
     // Blend across the boundaries instead of switching shaders, draw distance or colour on a threshold.
     public void set(float rain, float storm, float mist, float daylight, float shelter, float haze) {
+        set(rain, storm, mist, daylight, shelter, haze, 1);
+    }
+
+    void set(float rain, float storm, float mist, float daylight, float shelter, float haze, float envelope) {
         float middle = fade(.26f, .44f, rain), heavy = fade(.60f, .80f, rain);
         float light = 1-middle, medium = middle-heavy;
-        float wet = fade(.01f, .13f, rain);
+        float wet = Math.min(fade(.01f, .13f, rain), unit(envelope));
         rainWeight = wet * (1 - .34f*unit(shelter));
         float ash = ashWeight = unit(haze);
         sunWeight = unit(daylight);

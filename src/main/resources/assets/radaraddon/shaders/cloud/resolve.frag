@@ -202,7 +202,9 @@ void main() {
     vec2 currentUV = currentClip.xy / currentClip.w * 0.5 + 0.5;
     if (length((currentUV - uv) * Resolution) > 1.5) return;
     float currentMean = dot(currentPoint, ray);
-    if (currentMean <= 0.0 || currentMean >= scene + (clearHistory ? 1.0 : -2.0)) return;
+    if (!(currentMean > 0.0 && currentMean < scene + (clearHistory ? 1.0 : -2.0))) return;
+    if (any(isnan(old)) || any(isinf(old))) return;
+    if (!clearHistory && currentMean < 24. && measured.a < .002) return;
     // Neighbouring unselected rays cannot cap a measured cloud or revive clear
     // history. A selected ray provides the fresh colour/depth evidence to clamp.
     if (selected) {

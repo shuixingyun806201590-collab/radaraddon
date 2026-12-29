@@ -29,6 +29,8 @@ public final class WeatherAtmosphere {
     private static float rain, storm, mist, shelter, daylight;
     private static double x, y, z;
     private static boolean sampled;
+    private static boolean raining;
+    private static float fogEnvelope;
 
     public static float rain() { return rain; }
     public static float storm() { return storm; }
@@ -36,11 +38,15 @@ public final class WeatherAtmosphere {
 
     static void reset() {
         sampled = false;
+        raining = false;
+        fogEnvelope = 0;
         rain = storm = mist = shelter = 0;
     }
 
     static void tick(ClientLevel level, Vec3 eye, WeatherSample weather, float localRain) {
-        if (!RegionalWeatherAccess.enabled(level) || !RegionalPrecipitationRenderer.active()) {
+        if (!RegionalWeatherAccess.enabled(level) || !RegionalPrecipitationRenderer.active()
+                || !Double.isFinite(eye.x) || !Double.isFinite(eye.y) || !Double.isFinite(eye.z)
+                || !Float.isFinite(localRain) || !Double.isFinite(weather.storm) || !Double.isFinite(weather.lowMist)) {
             reset();
             return;
         }
@@ -67,6 +73,13 @@ public final class WeatherAtmosphere {
             }
         }
         float rate = jump ? 1 : .16f;
+        // Damp optical strength separately: a single heavy tick otherwise
+        // exceeds the mixer's full-wet threshold even after smoothing rain.
+        if (jump) { raining = false; fogEnvelope = 0; }
+        raining = localRain > (raining ? .01f : .018f);
+        float target = raining ? Mth.clamp((localRain-.01f)/.12f,0,1) : 0;
+        // 1-exp(-.05/tau) at 20 ticks/s, tau=.31 s in, .42 s out.
+        fogEnvelope = Mth.lerp(target > fogEnvelope ? .149f : .112f, fogEnvelope, target);
         rain = Mth.lerp(rate, rain, localRain);
         storm = Mth.lerp(rate, storm, (float)weather.storm);
         mist = Mth.lerp(rate, mist, (float)weather.lowMist);
@@ -91,7 +104,7 @@ public final class WeatherAtmosphere {
         if (!sampled && ash > 0 && Minecraft.getInstance().level != null) {
             daylight = Mth.clamp(.5f + 1.1f*Mth.cos(Minecraft.getInstance().level.getSunAngle(0)),0,1);
         }
-        MIX.set(weather ? rain : 0, storm, mist, daylight, shelter, ash);
+        MIX.set(weather ? rain : 0, storm, mist, daylight, shelter, ash, fogEnvelope);
         return MIX;
     }
 

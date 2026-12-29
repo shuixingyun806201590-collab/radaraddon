@@ -24,7 +24,9 @@ void overheadDrop(int index,float lift){
  vec2 eye=vec2(GridOrigin&ivec2(3))*4.-GridRelative;
  vec2 start=vec2(float(h&65535u),float(h>>16u))/4096.;
  vec2 xz=mod(start-eye+8.,16.)-8.;
- float y=2.+mod(8.*float(v&65535u)/65536.-CameraHeight-2.25*ImpactTime,8.);
+ // Integer periods over the 4096-tick wrap, independent of camera travel.
+ float velocity=2.25+float(int(h%577u)-288)/512.;
+ float y=2.+mod(8.*float(v&65535u)/65536.-CameraHeight-velocity*ImpactTime,8.);
  float fade=(1.-smoothstep(5.8,8.,max(abs(xz.x),abs(xz.y))))*
             smoothstep(2.,3.3,y)*(1.-smoothstep(8.4,10.,y));
  if(fade<.005)return;
@@ -117,7 +119,7 @@ void main(){
  storm=smoothstep(.65,.91,amount);
  // Match the CPU's 8/12/16 layer ceilings without shifting existing drops.
  rainOpacity=.415-.055*medium-.015*storm;
- if(distant)rainOpacity*=1.-.26*storm;
+ if(distant)rainOpacity*=mix(.22,.68,smoothstep(.22,.78,amount));
  float layers=8.0+4.0*smoothstep(.35,.70,amount)+4.0*smoothstep(.70,1.0,amount);
  float presence=smoothstep(0.0,1.0,layers-float(layer));
  if(snow>.5)presence=!distant&&layer<2?1.0:0.0;
@@ -143,9 +145,21 @@ void main(){
  float group=float(layer&3)*.25+float((layer>>2)&1)*.125+float(layer>>3)*.0625;
  float offset=fract(float((hash>>20u)&1023u)/1024.0+mix(group,float(layer)*.5,snow)+float(perLayer&255u)/8192.0)*span;
  float phase=mix(FallPhase.x,FallPhase.y,snow);
+ uint turns=uint(snow>.5?FallCycle.y:FallCycle.x);
+ float rate=1.;
+ if(snow<.5){
+  // The low six turns and the fractional phase suffice for 1/64 rates.
+  // Preserve the full cycle for the hash even when the clock wraps.
+  uint steps=48u+(perLayer%33u);
+  rate=float(steps)/64.;
+  float local=(float(turns&63u)+phase)*rate;
+  turns=(turns>>6u)*steps+uint(floor(local));
+  phase=fract(local);
+  offset=float((perLayer>>8u)&65535u)*(span/65536.);
+ }
  float band=floor((CameraHeight+.5*span-offset+phase*96.0)/span);
  float worldY=band*span+offset-phase*96.0;
- uint cycle=uint(snow>.5?FallCycle.y:FallCycle.x)*uint(repeats)+uint(int(band));
+ uint cycle=turns*uint(repeats)+uint(int(band));
  uint random=dropHash(perLayer^cycle*2246822507u);
  vec2 jitter=.1+vec2(float(random&65535u),float(random>>16u))*(.8/65536.0);
  vec2 slope=vec2(0.0);
@@ -159,18 +173,18 @@ void main(){
  if(snow<.5){
   float tilt=.235+.14*medium+.117*storm;
   slope=RainSlant*(tilt/max(.07,length(RainSlant)));
-  // The drop descends at 2.25 m/tick. Adjust only its exposure for
-  // camera velocity. Its world anchor always stays in the surveyed column.
-  vec3 motion=vec3(-slope.x,-1.,-slope.y)-CameraMotion*(nearEye/2.25);
+  float flight=1.-smoothstep(6.,18.,length(vec3(base+.5,worldY-CameraHeight)));
+  vec3 motion=vec3(-slope.x,-1.,-slope.y)-CameraMotion*(flight/(2.25*rate));
   float speed=length(motion);
   fall=motion/max(.04,speed);
-  halfLength*=mix(.76,1.15,smoothstep(.2,1.8,speed));
-  float bound=coreWidth*(1.0+(distant?80.0:28.0)*.003);
-  vec2 drift=slope*.122;
-  vec2 margin=vec2(bound+.003)+min(vec2(.37),abs(slope)*halfLength)+abs(drift);
-  jitter=mix(margin,1.0-margin,jitter)+drift*sin(worldY*.74+jitter.y*6.283185);
-  vec2 room=(min(jitter,1.-jitter)-bound)/max(vec2(.001),abs(fall.xz));
-  halfLength=min(halfLength,min(room.x,room.y));
+  halfLength=min(.81,halfLength*mix(.72,1.31,smoothstep(.2,2.4,speed))
+                 *(.76+.44*float(perLayer>>24u)/255.));
+  rainOpacity*=.64+.46*float(dropHash(random)>>24u)/255.;
+  // The toroidal grid is only an address for rain and roof data. Spread
+  // centres over the whole surveyed cell instead of its one sampled block.
+  base-=floor(sampled);
+  jitter=.06+(jitter-.1)*((stepSize-.12)/.8);
+  jitter+=slope*.18*sin(.7*worldY+jitter.y*6.283185);
   rainOpacity*=1.+.17*nearEye;
  }
  vec2 horizontal=base+jitter;
