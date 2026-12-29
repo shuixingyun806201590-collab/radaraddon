@@ -607,7 +607,8 @@ public final class WeaponDestructionService extends SavedData {
             long id=cell.ref.shipId();
             Object hull=job.missileSource && id>0?VsPhysics.loadedShipById(l,id):null;
             double before=hull==null?0:VsPhysics.inertiaMassOrNaN(hull);
-            DestructionBreaker.breakBlock(l,p,drop);
+            if (id == 0 && l instanceof ServerLevel terrain) TerrainRestoration.breakGround(terrain, p, cell.state, drop);
+            else DestructionBreaker.breakBlock(l,p,drop);
             if(hull!=null && before>0 && l instanceof ServerLevel level && !l.getBlockState(p).equals(cell.state)){
                 var loss=job.hullLoss.computeIfAbsent(id,k->new AirframeLoss(hull,before));
                 if(loss.lost(hull,before,VsPhysics.inertiaMassOrNaN(hull)))
@@ -622,6 +623,7 @@ public final class WeaponDestructionService extends SavedData {
         boolean ship = cell.suppressSpills && !cell.kinetic;
         if (ship) DestructionDrops.enterShip();
         try {
+            if (cell.ref.shipId() == 0) TerrainRestoration.lostSupport(level, pos);
             DestructionBreaker.settle(level,pos,cell.state);
         } finally {
             if (ship) DestructionDrops.leaveShip();
