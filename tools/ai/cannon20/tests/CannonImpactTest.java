@@ -7,6 +7,11 @@ import static com.yourname.radaraddon.cannon.seat.CannonAudioPacket.*;
 import static com.yourname.radaraddon.sfx.hit.HitSfxMaterial.*;
 import static com.yourname.radaraddon.sfx.hit.HitSfxKind.*;
 import java.util.Set;
+import io.netty.buffer.Unpooled;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.phys.Vec3;
+import com.yourname.radaraddon.vs2.ShipAnchorPoint;
 import java.util.TreeSet;
 
 public class CannonImpactTest {
@@ -43,6 +48,16 @@ public class CannonImpactTest {
             if(gun.accepts(VT)) check(burst(VT,false,true)==Burst.AIR);
         }
         check(routes.size()==81);
+        var packet=new CannonHitPacket(new ResourceLocation("minecraft","overworld"),73,
+                AircraftCannonProfile.SINGLE_40,APDS,5,ShipAnchorPoint.world(32,64,-108),
+                RICOCHET,STEEL,new Vec3(0,0,-1),new Vec3(1,0,0),Burst.NONE,true,false);
+        var buf=new FriendlyByteBuf(Unpooled.buffer());
+        try {
+            CannonHitPacket.encode(packet,buf);
+            var decoded=CannonHitPacket.decode(buf);
+            check(decoded.kind()==RICOCHET && decoded.ammo()==APDS && decoded.burst()==Burst.NONE
+                    && decoded.normal().equals(packet.normal()) && decoded.flight().equals(packet.flight()) && buf.readableBytes()==0);
+        } finally { buf.release(); }
         System.out.println("CannonImpactTest PASS APDS/API blast=NONE, steel penetrate/nonpen/ricochet, wood/earth/concrete/water, flyby_super, 81 routes; APHE contact -> delayed INTERNAL; VT AIR");
     }
 }

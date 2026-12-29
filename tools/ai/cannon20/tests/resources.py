@@ -33,7 +33,7 @@ INLETS = {'aircraft_hmg_127mm': (5.24443, 11, 3.54, .29183),
           'aircraft_cannon_75mm': (-12.55850, 9, 9.01, .88280)}
 AMMO = ('ammo_hei', 'ammo_api', 'ammo_apds', 'ammo_aphe', 'ammo_vt')
 CALIBRES = (20, 30, 40, 57, 75)
-SHELLS = tuple(f'shell_{mm}mm_autocannon' for mm in CALIBRES)
+SHELLS = ()  # All installed guns use the same in-memory manager.
 EVENTS = {f'aircraft_cannon_{mm}mm_{kind}': count for mm in CALIBRES
           for kind, count in [('fire', 3), ('bolt', 2)]}
 EVENTS.update(aircraft_cannon_rotary_20mm_fire_loop=1, heavy_rotary_cannon_30mm_fire_loop=1, twin_autocannon_30mm_fire_loop=1)

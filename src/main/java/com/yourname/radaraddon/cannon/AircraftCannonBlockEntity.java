@@ -290,6 +290,10 @@ public final class AircraftCannonBlockEntity extends BlockEntity {
         Object ship = carrier();
         if (ship == null && VsPhysics.isShipyardBlock(server, worldPosition)) return;
         Vec3 origin = center(ship), point = null, source = local;
+        var manager = AutocannonBallisticsManager.forLevel(server);
+        var traces = new java.util.ArrayList<CannonTracePacket.Trace>(planned);
+        long shipId = VsPhysics.shipId(ship);
+        var pilot = ship == null ? null : SeatCannonControl.firingPilot(server,shipId);
         int fired = 0;
         for (int i = 0; i < planned; i++) {
             Vec3 muzzle = bore(local, right, up);
@@ -301,28 +305,22 @@ public final class AircraftCannonBlockEntity extends BlockEntity {
                 if (!finite(muzzle) || !finite(aim) || aim.lengthSqr() < 1e-10) break;
                 aim = aim.normalize();
             }
-            if (!server.hasChunkAt(BlockPos.containing(muzzle))) break;
             CannonAmmo type = nextAmmo();
             Vec3 velocity = spread(aim, server, profile.spread(cycle.burst()+i)).scale(profile.speed(type))
                     .add(VsPhysics.pointVelocity(ship, muzzle).scale(.05));
             if (!finite(velocity)) break;
-            var entityType = switch (profile) {
-                case SINGLE_75 -> AircraftCannonRegistry.SHELL75;
-                case SINGLE_57 -> AircraftCannonRegistry.SHELL57;
-                case SINGLE_40 -> AircraftCannonRegistry.SHELL40;
-                default -> profile.large() ? AircraftCannonRegistry.SHELL30 : AircraftCannonRegistry.SHELL;
-            };
-            AutocannonShellEntity shell = new AutocannonShellEntity(entityType.get(), server);
             boolean trace = profile == AircraftCannonProfile.SINGLE_30 ? (sequence & 1) == 0
                     : !profile.rapid() || (sequence & 3) == 0;
-            shell.launch(muzzle, velocity, VsPhysics.shipId(ship), profile, type, trace);
-            if (!server.addFreshEntity(shell)) break;
+            var shot = manager.launch(muzzle, velocity, shipId, pilot, profile, type, trace);
+            if (shot == null) break;
+            traces.add(new CannonTracePacket.Trace(shot.getId(), muzzle, velocity, type, trace));
             if (point == null) point = muzzle;
             belt.consume();
             sequence = (sequence + 1) % 84;
             fired++;
         }
         if (fired == 0) return;
+        new CannonTracePacket(server.dimension().location(),profile,traces).broadcast(server);
         cycle.fired(fired);
         setChanged();
         beltVersion = Math.max(beltVersion, server.getGameTime() * 256) + 1;

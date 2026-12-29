@@ -21,7 +21,6 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
@@ -34,7 +33,6 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ViewportEvent;
 import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -249,11 +247,16 @@ public final class CannonBeltProbe {
         tester.teleportTo(level,eye.x,eye.y-tester.getEyeHeight(),eye.z,yaw,pitch);
     }
 
-    @SubscribeEvent public static void launch(EntityJoinLevelEvent e){
+    @SubscribeEvent(priority=EventPriority.HIGHEST)
+    public static void launch(TickEvent.LevelTickEvent e){
+        if(!ACTIVE || tester==null || e.phase!=TickEvent.Phase.END || e.level!=tester.serverLevel())return;
+        for(var shell:AutocannonBallisticsManager.active(tester.serverLevel()))
+            if(shell.tickCount==0) recordRound(shell);
+    }
+
+    private static void recordRound(AutocannonShot shell){
         Step s=powered;
-        if(!ACTIVE || tester==null || e.getLevel()!=tester.serverLevel()
-                || !(e.getEntity() instanceof AutocannonShellEntity shell))return;
-        if(s==null || fired>=s.consumed || shell.ammoType()!=s.ammo(fired)) {
+        if(s==null || fired>=s.consumed || shell.profile()!=s.gun || shell.ammoType()!=s.ammo(fired)) {
             failure="order, overfire or unexpected shot #"+fired+" actual="+shell.ammoType();
             return;
         }

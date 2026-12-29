@@ -6,16 +6,73 @@ import net.minecraft.core.particles.BlockParticleOption;
 import net.minecraft.core.particles.DustColorTransitionOptions;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.server.level.ServerLevel;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.Minecraft;
+import com.yourname.radaraddon.cannon.client.CannonAudioClient;
+import com.yourname.radaraddon.cannon.client.CannonEffects;
+import com.yourname.radaraddon.cannon.client.CannonTraces;
+import com.yourname.radaraddon.cannon.seat.CannonAudioPacket;
+import com.yourname.radaraddon.vs2.ShipAnchor;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 
 import static com.yourname.radaraddon.bread.init.MianbaosModernwarfareModParticleTypes.*;
 
-/** Local impact visuals in world space. No block reads, damage, sounds or changes to the shot. */
-final class CannonImpactFx {
+/** Client side only. All local feedback comes from the same resolved contact. */
+public final class CannonImpactFx {
     private CannonImpactFx() {}
+
+    private static void sound(CannonHitPacket hit, int cue) {
+        CannonAudioClient.receive(new CannonAudioPacket(hit.dimension(),hit.id(),hit.gun(),cue,hit.point()));
+    }
+
+    public static void receive(CannonHitPacket hit) {
+        Minecraft mc=Minecraft.getInstance();
+        ClientLevel level=mc.level;
+        if (level==null || !level.dimension().location().equals(hit.dimension())) return;
+        Vec3 at=ShipAnchor.resolve(level,hit.point());
+        double distance=mc.gameRenderer.getMainCamera().getPosition().distanceToSqr(at);
+        boolean visible=distance<128*128 && (!hit.gun().rapid() || hit.tracer() || hit.debris());
+        var ammo=hit.ammo();
+        var material=hit.material();
+        if (material!=HitSfxMaterial.WATER) {
+            var p=hit.point();
+            CannonTraces.stop(hit.id(),new Vec3(p.wx,p.wy,p.wz));
+        }
+        if (hit.burst()==CannonImpact.Burst.NONE || hit.burst()==CannonImpact.Burst.CONTACT) {
+            sound(hit,CannonImpact.cue(hit.kind(),material));
+            if (visible) contact(level,at,hit.flight(),hit.normal(),ammo,material,hit.kind(),false);
+            if (ammo==CannonAmmo.API && hit.kind()!=HitSfxKind.RICOCHET &&
+                    (material==HitSfxMaterial.STEEL || material==HitSfxMaterial.WOOD))
+                sound(hit,CannonAudioPacket.IGNITE);
+        }
+        switch (hit.burst()) {
+            case NONE -> { return; }
+            case INTERNAL -> {
+                sound(hit,CannonAudioPacket.INTERNAL);
+                if (visible) internal(level,at);
+            }
+            case AIR -> {
+                sound(hit,CannonAudioPacket.AIRBURST);
+                CannonEffects.emit(new CannonFxPacket(hit.gun(),true,hit.point(),hit.flight(),EAST,Vec3.ZERO,hit.sourceShip()));
+                if (visible) {
+                    cloud(level,NEWSMOKE_2.get(),at,2,.18,.04);
+                    cloud(level,SHELLRACKEXPLODEPRACTICLEBLACKSMALL.get(),at,2,.12,.05);
+                    cloud(level,SHELLRACKEXPLODEPRACTICLEORANGESMALL.get(),at.add(.13,.08,-.14),1,.04,.03);
+                }
+            }
+            case CONTACT -> {
+                sound(hit,CannonAudioPacket.BLAST);
+                if (visible) {
+                    cloud(level,EXPLOSIONBLAST.get(),at,1,.08,.08);
+                    cloud(level,SHELLRACKEXPLODEPRACTICLEORANGESMALL.get(),at,2,.10,.04);
+                    if (hit.debris()) cloud(level,SHELLRACKEXPLODEPRACTICLEGRAY.get(),at,3,.12,.06);
+                }
+            }
+        }
+    }
+
 
     private static final Vec3 UP = new Vec3(0, 1, 0);
     private static final Vec3 EAST = new Vec3(1, 0, 0);
@@ -32,7 +89,7 @@ final class CannonImpactFx {
         }
     }
 
-    static void contact(ServerLevel level, Vec3 world, Vec3 direction, Vec3 normal,
+    static void contact(ClientLevel level, Vec3 world, Vec3 direction, Vec3 normal,
                         CannonAmmo ammo, HitSfxMaterial material, HitSfxKind kind, boolean lite) {
         if (lite || level == null || material == null || kind == null || kind.flyby()
                 || (ammo != CannonAmmo.APDS && ammo != CannonAmmo.API && ammo != CannonAmmo.APHE)
@@ -67,7 +124,7 @@ final class CannonImpactFx {
         }
     }
 
-    private static void steel(ServerLevel level, Vec3 at, Vec3 v, Vec3 n,
+    private static void steel(ClientLevel level, Vec3 at, Vec3 v, Vec3 n,
                               CannonAmmo ammo, HitSfxKind kind) {
         if (kind == HitSfxKind.RICOCHET) {
             Vec3 bounce = reflected(v, n);
@@ -106,7 +163,7 @@ final class CannonImpactFx {
     }
 
     /** Call once at the already resolved delayed APHE position. */
-    static void internal(ServerLevel level, Vec3 at) {
+    static void internal(ClientLevel level, Vec3 at) {
         if (level == null || !finite(at)) return;
         cloud(level, HEAVYMACHINEGUNFIREPARTICLE_1.get(), at, 1, 0, 0);
         cloud(level, ParticleTypes.SMALL_FLAME, at, 3, .058, .029);
@@ -126,18 +183,21 @@ final class CannonImpactFx {
         return v.subtract(n.scale(2*v.dot(n))).normalize();
     }
 
-    private static void spark(ServerLevel level, Vec3 at, Vec3 axis, double speed) {
+    private static void spark(ClientLevel level, Vec3 at, Vec3 axis, double speed) {
         // The existing warm spark halves its initial velocity on the client.
         ray(level, SPARK.get(), at, axis.normalize().scale(2*speed));
     }
 
-    private static void ray(ServerLevel level, ParticleOptions particle, Vec3 at, Vec3 velocity) {
-        // A zero count tells the vanilla client to use the exact velocity for one particle.
-        level.sendParticles(particle, at.x, at.y, at.z, 0, velocity.x, velocity.y, velocity.z, 1);
+    private static void ray(ClientLevel level, ParticleOptions particle, Vec3 at, Vec3 velocity) {
+        level.addParticle(particle,at.x,at.y,at.z,velocity.x,velocity.y,velocity.z);
     }
 
-    private static void cloud(ServerLevel level, ParticleOptions particle, Vec3 at, int count,
+    private static void cloud(ClientLevel level, ParticleOptions particle, Vec3 at, int count,
                               double spread, double speed) {
-        level.sendParticles(particle, at.x, at.y, at.z, count, spread, spread*.72, spread, speed);
+        var r=level.random;
+        for (int i=0; i<count; ++i) {
+            level.addParticle(particle,at.x+r.nextGaussian()*spread,at.y+r.nextGaussian()*.72*spread,
+                    at.z+r.nextGaussian()*spread,r.nextGaussian()*speed,r.nextGaussian()*speed,r.nextGaussian()*speed);
+        }
     }
 }

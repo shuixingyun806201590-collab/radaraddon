@@ -37,11 +37,6 @@ public final class AircraftCannonRenderer implements BlockEntityRenderer<Aircraf
 
     @SubscribeEvent public static void register(EntityRenderersEvent.RegisterRenderers event) {
         event.registerBlockEntityRenderer(AircraftCannonRegistry.GUN_BE.get(), AircraftCannonRenderer::new);
-        event.registerEntityRenderer(AircraftCannonRegistry.SHELL.get(), CannonTracerRenderer::new);
-        event.registerEntityRenderer(AircraftCannonRegistry.SHELL30.get(), CannonTracerRenderer::new);
-        event.registerEntityRenderer(AircraftCannonRegistry.SHELL40.get(), CannonTracerRenderer::new);
-        event.registerEntityRenderer(AircraftCannonRegistry.SHELL57.get(), CannonTracerRenderer::new);
-        event.registerEntityRenderer(AircraftCannonRegistry.SHELL75.get(), CannonTracerRenderer::new);
     }
 
     private final CannonBeltModel[] belts = new CannonBeltModel[AircraftCannonProfile.values().length];

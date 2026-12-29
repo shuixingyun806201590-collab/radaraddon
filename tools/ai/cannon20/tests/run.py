@@ -10,7 +10,7 @@ cp = ';'.join((str(output),str(root/'build/classes/java/main'),(root/'build/dire
 subprocess.run(['javac','-proc:none','-encoding','UTF-8','-classpath',cp,'-d',output,*base.glob('*.java')],check=True)
 subprocess.run([sys.executable, '-B', base/'resources.py'], check=True)
 for test in ('cannon.CannonAmmoTest', 'cannon.CannonVtTest', 'client.MountShiftTest',
-             'cannon.seat.SeatCannonTest', 'cannon.CannonRadarTest', 'cannon.CannonEntityTest',
+             'cannon.seat.SeatCannonTest', 'cannon.CannonRadarTest', 'cannon.CannonEntityTest', 'cannon.CannonBallisticsTest',
              'cannon.ThinBarrierTest', 'cannon.CannonPlacementTest', 'cannon.CannonShakeTest', 'cannon.BeltMotionTest', 'cannon.CannonImpactTest',
              'testflight.craft.client.CannonSightTest'):
     subprocess.run(['java','-cp',cp,'com.yourname.radaraddon.' + test],cwd=output,check=True)
