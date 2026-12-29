@@ -35,6 +35,21 @@ public final class TankHud {
     private final Vec3 desired;
     private final boolean ready;
 
+    /** All measurements are GUI pixels, including the one-pixel text shadow. */
+    static final class Layout {
+        static final int DRIVE_X = 6, DRIVE_WIDTH = 129, READOUT_X = 63;
+        static final int READOUT_RIGHT = DRIVE_X + DRIVE_WIDTH - 7;
+        static final int HEADING_BG = 0xff10161b;
+
+        static int headingHalfWidth(int textWidth) {
+            return (textWidth + 1) / 2 + 4;
+        }
+
+        static boolean clearOfHeading(int offset, int labelWidth, int halfWidth) {
+            return Math.abs(offset) >= halfWidth + (labelWidth + 1) / 2 + 2;
+        }
+    }
+
     private TankHud(GuiGraphics graphics, TankStatePacket packet) {
         g = graphics;
         p = packet;
@@ -128,7 +143,7 @@ public final class TankHud {
 
     private void drive() {
         int t = h - 71;
-        frame(6, t, 113, 55, GREEN);
+        frame(Layout.DRIVE_X, t, Layout.DRIVE_WIDTH, 55, GREEN);
         int a = 34, b = t + 27;
         circle(a, b, 22, LINE);
         box(a - 1, b - 23, 3, 4, WHITE);
@@ -149,8 +164,9 @@ public final class TankHud {
         String gear = GEARS[Math.max(0, Math.min(5, p.gear() + 2))];
         text(gear, 63, t + 6, GREEN);
         text(Math.round(p.speed() * 3.6) + " km/h", 79, t + 6, WHITE);
-        bar(63, t + 18, 49, 2, Math.abs(p.throttle()), GREEN);
-        text("L " + p.leftTracks() + "  R " + p.rightTracks(), 63, t + 25, MUTED);
+        bar(Layout.READOUT_X, t + 18, Layout.READOUT_RIGHT - Layout.READOUT_X, 2, Math.abs(p.throttle()), GREEN);
+        text("L " + p.leftTracks(), Layout.READOUT_X, t + 25, MUTED);
+        right("R " + p.rightTracks(), Layout.READOUT_RIGHT, t + 25, MUTED);
         text(p.damaged() || p.caliber() == 0 ? "STAB OFF" : "STAB ON", 63, t + 39, p.damaged() || p.caliber() == 0 ? RED : GREEN);
     }
 
@@ -179,15 +195,21 @@ public final class TankHud {
         int color = AIM.panoramic() ? GOLD : WHITE;
         int half = Math.min(113, x - 14);
         int bearing = Math.floorMod(Math.round(AIM.viewYaw() + 180), 360);
+        String heading = three(bearing) + "°";
+        int radius = Layout.headingHalfWidth(mc.font.width(heading));
         box(x - half, 5, half * 2, 24, 0x9410161b);
+        box(x - radius, 6, radius * 2 + 1, 14, Layout.HEADING_BG);
         for (int d = -45; d <= 45; d++) {
             int mark = Math.floorMod(bearing + d, 360), a = x + d * 2;
             if (mark % 5 != 0 || Math.abs(d) < 10) continue;
             int length = mark % 15 == 0 ? 6 : 3;
             box(a, 21, 1, length, MUTED);
-            if (mark % 15 == 0) center(three(mark), a, 10, MUTED);
+            if (mark % 15 == 0) {
+                String label = three(mark);
+                if (Layout.clearOfHeading(a - x, mc.font.width(label), radius)) center(label, a, 10, MUTED);
+            }
         }
-        center(three(bearing) + "°", x, 9, color);
+        center(heading, x, 9, color);
         box(x - 4, 20, 9, 1, color);
         box(x - 2, 21, 5, 1, color);
         box(x, 22, 1, 5, color);

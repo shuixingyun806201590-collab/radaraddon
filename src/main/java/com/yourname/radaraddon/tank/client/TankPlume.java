@@ -5,7 +5,13 @@ final class TankPlume {
     static final int FLAME=0, SMOKE=1, JET=2, STREAK=3, SOOT=4, BELL=5, AIR=6, METAL=7;
     static final int SIDE=128, COLS=4, ROWS=2;
     static final double FLASH_TICKS=2.5, JET_TICKS=1.65, SMOKE_TICKS=40;
-    static final double PETAL_LENGTH=.22, PETAL_WIDTH=.06, PETAL_DEPTH=.04;
+    static final double PETAL_LENGTH=.22/3, PETAL_WIDTH=.06/3, PETAL_DEPTH=.04/3;
+    static final double CORE_OPACITY=.65;
+    // Stable per shot. 20 ticks/s gives a minimum angular speed of one turn/s on every axis.
+    static double spin(int i) {
+        double speed=(2*Math.PI/20)+.2+noise(i)*1.17;
+        return noise(i+83)>.5?speed:-speed;
+    }
     static final int SPARKS=24;
     private TankPlume() {}
 

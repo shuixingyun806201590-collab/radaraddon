@@ -39,8 +39,11 @@ public final class LaserPodFlirEffects {
     /** SCOPE-M1 (card 3.6): the M1 sight's green, scan-lined, coarse look (same program, other uniform values). */
     private static final ResourceLocation POST_M1=new ResourceLocation("radaraddon","shaders/post/flir_m1.json");
     private static final ResourceLocation POST_M1_BHOT=new ResourceLocation("radaraddon","shaders/post/flir_m1_bhot.json");
-    /** SCOPE-M1 (review L4): one chain per look {pod white, pod black, M1 white, M1 black}, kept; {@link #chain} is the one in use. */
-    private static final PostChain[] CHAINS=new PostChain[4];
+    /** The tank shares neutral white-hot. Its lower black-hot gain must not affect the pod or M1. */
+    private static final int TANK_BHOT=4;
+    private static final ResourceLocation[] LOOKS={POST,POST_BHOT,POST_M1,POST_M1_BHOT,
+            new ResourceLocation("radaraddon","shaders/post/flir_tank_bhot.json")};
+    private static final PostChain[] CHAINS=new PostChain[LOOKS.length];
     private static int chainKey=-1;
     /** Display polarity only (white-hot / black-hot); the server's IR channel is unchanged. */
     private static boolean blackHot;
@@ -80,7 +83,7 @@ public final class LaserPodFlirEffects {
     /** SCOPE-M1: black hot for the M1 look comes from the sight itself; the pod's own choice stays its own. */
     private static int wantKey(){
         int tank = ModernCannonScopeNvEffects.tankThermalChannel();
-        if(tank != 0) return tank == com.yourname.radaraddon.tank.client.TankAim.BHOT ? 3 : 2;
+        if(tank != 0) return tank == com.yourname.radaraddon.tank.client.TankAim.BHOT ? TANK_BHOT : 0;
         if(m1Active()){
             boolean bh=com.yourname.radaraddon.crew.client.CrewGunView.m1Thermal()?com.yourname.radaraddon.crew.client.CrewGunView.m1BlackHot():CannonScopeClientController.loneBlackHot();
             return bh?3:2;
@@ -104,7 +107,7 @@ public final class LaserPodFlirEffects {
         try{
             int key=wantKey();
             if(CHAINS[key]==null){
-                ResourceLocation res=key==0?POST:key==1?POST_BHOT:key==2?POST_M1:POST_M1_BHOT;
+                ResourceLocation res=LOOKS[key];
                 PostChain built=new PostChain(MC.getTextureManager(),MC.getResourceManager(),main,res);
                 built.resize(main.width,main.height);
                 ThermalDhDepth.attach(built,()->built.getTempTarget("scene").getDepthTextureId(),main.width,main.height);

@@ -39,10 +39,20 @@ public class TankPlumeTest {
         }
     }
 
+    @Test public void dimmedCoreAndIndependentTumble() {
+        assertEquals(.65,CORE_OPACITY,0);
+        assertTrue(PETAL_LENGTH<=.20 && PETAL_WIDTH<=.05);
+        for(int seed=0;seed<500;seed++) for(int a=0;a<3;a++) {
+            double omega=spin(seed+a);
+            assertTrue(Math.abs(omega)*20>=2*Math.PI);
+            assertTrue(omega!=spin(seed+17+a) && omega!=spin(seed+34+a));
+        }
+    }
+
     @Test public void smallPetalsAndBouncingSparks() {
-        assertEquals(.22,PETAL_LENGTH,0);
-        assertEquals(.06,PETAL_WIDTH,0);
-        assertEquals(.04,PETAL_DEPTH,0);
+        assertEquals(.22/3,PETAL_LENGTH,0);
+        assertEquals(.06/3,PETAL_WIDTH,0);
+        assertEquals(.04/3,PETAL_DEPTH,0);
         assertTrue(SPARKS>=18 && SPARKS<=28);
         double touch=Math.sqrt(2/.083);
         assertEquals(-1,sparkHeight(touch,0,-1),1e-8);

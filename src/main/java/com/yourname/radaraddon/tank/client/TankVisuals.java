@@ -204,7 +204,7 @@ public final class TankVisuals {
             if(p.soil!=null && age<18) dust(p,eye,age,spec);
             double r=spec.fireballDiameter()*.5;
             plume(at,axis,r,age,p.seed);
-            if(age<FLASH_TICKS) flash(at,axis,r,age,spec);
+            if(age<FLASH_TICKS) flash(at,axis,r,age,spec,p.soil==null ? r*2 : e.position().y-p.soil.y);
             if(age<14 && e.kind()==TankAmmoKind.APFSDS) petals(at,axis,age,p.seed);
         } else {
             impact(e,p,at,age);
@@ -242,9 +242,9 @@ public final class TankVisuals {
         BATCH.puff(SMOKE,at.add(axis.scale(root)).add(wind.scale(.54)),root,age*.2,0x393431,.91*fade);
     }
 
-    private static void flash(Vec3 at,Vec3 axis,double r,double age,TankGunSpec spec) {
+    private static void flash(Vec3 at,Vec3 axis,double r,double age,TankGunSpec spec,double clearance) {
         // Axial sheet is bounded by the muzzle plane. End-on, rotate it towards a transverse cap.
-        double fade=1-smooth(age/FLASH_TICKS);
+        double fade=CORE_OPACITY*(1-smooth(age/FLASH_TICKS));
         Vec3 center=at.add(axis.scale(bellCenter(r)));
         Vec3 eyeRay=center.normalize();
         Vec3 across=axis.cross(eyeRay);
@@ -255,10 +255,16 @@ public final class TankVisuals {
         double front=smooth((alignment-.50)/.41);
         if(age<JET_TICKS) {
             Vec3 tail=at.add(axis.scale(.85*r));
-            BATCH.taper(JET,tail,at.add(axis.scale(spec.spearLength())),r*.65,0,0xffffff,.96*(1-smooth(age/JET_TICKS)));
+            BATCH.taper(JET,tail,at.add(axis.scale(spec.spearLength())),r*.65,0,0xffffff,CORE_OPACITY*.96*(1-smooth(age/JET_TICKS)));
         }
-        BATCH.panel(BELL,center,horizontal.scale(width),vertical.scale(r*1.10),0xffffff,fade*(1-front));
+        double room=clearance+axis.y*bellCenter(r);
+        double lower=Math.max(.18,Math.min(r*1.10,room/Math.max(.01,Math.abs(vertical.y))));
+        BATCH.bell(center,horizontal.scale(width),vertical,r*1.10,lower,fade*(1-front));
         BATCH.panel(FLAME,center,horizontal.scale(width),vertical.scale(r*1.10),0xffffff,fade*front);
+        // Narrow soot collar begins just beyond the bore. Do not spread the flash back over the barrel.
+        double throat=.19*r;
+        BATCH.puff(SMOKE,at.subtract(axis.scale(spec.recoil((float)age)*.43)),.25*r,.81-age*.34,0x1e1c1b,.94-age*.17);
+        BATCH.puff(SMOKE,at.add(axis.scale(throat+.02)),throat,.37+age*.15,0x292825,.96-age*.16);
     }
 
     private static void petals(Vec3 at,Vec3 axis,double age,int seed) {

@@ -138,8 +138,9 @@ public final class TankModels {
             shield.chamfer(0,0,-5.5,-2.65,w,h,c==120?2.45:1.85,FIELD,EDGE);
             shield.chamfer(0,0,-6.2,-5.5,w-.5,h-.44,1.7,RUBBER,GUNMETAL);
             for(int s:new int[]{-1,1}) {
-                double x=s*(w-1.18);
-                shield.chamfer(x,-1.35,-3.35,3.65,1.25,4.46,.72,OLIVE,EDGE);
+                // Stop the cheeks at the hub, below the exposed recoil cylinders.
+                double x=s*(w-.94);
+                shield.chamfer(x,-1.7,-3.35,2.48,.98,4.08,.6,OLIVE,EDGE);
                 shield.chamfer(x,-.42,-6.65,-5.5,.97,3.5,.55,GUNMETAL,STEEL);
                 shield.chamfer(x,-.42,-6.85,-6.65,.61,2.78,.4,FIELD,EDGE);
                 for (double y:new double[]{-2.28,1.45})
@@ -157,31 +158,37 @@ public final class TankModels {
             double h=small ? 2.94 : 3.34;
             // Exposed guide rails frame an inset dark breech, with heavy diagonal machined corners.
             slide.chamfer(0,0,-4.5,end-.55,w,h,.95,GUNMETAL,STEEL);
-            slide.chamfer(0,0,end-.55,end,w+.2,h+.17,.85,RUBBER,STEEL);
+            slide.chamfer(0,0,end-.55,end,w+.2,h+.17,.85,GUNMETAL,STEEL);
             slide.chamfer(0,0,end,end+.22,w-.42,h-.32,.85,BORE,GUNMETAL);
-            slide.chamfer(0,h+.14,-1,end-1.5,w-1.05,.32,.22,FIELD,EDGE);
+            // Only a short guard remains above the trunnions. The rear of the slide is bare steel.
+            slide.chamfer(0,h+.14,-1,4.35,w-1.74,.32,.22,FIELD,EDGE);
+            slide.chamfer(0,h+.14,4.35,end-1.5,1.14,.32,.19,GUNMETAL,STEEL);
             slide.box(-.62,h+.46,2,.62,h+.59,end-2.75,SEAM);
             slide.box(-.25,h+.59,3,.25,h+.67,end-3.2,STEEL);
             for(int s:new int[]{-1,1}) {
                 double x=(w+.25)*s;
-                slide.chamfer(x,-.62,.6,end-.85,.55,1.14,.37,OLIVE,EDGE);
-                slide.box(x-.48,.52,1.2,x+.48,.77,end-1.56,STEEL);
-                // Steel tie rod and a separate anchor bolted to the sliding breech.
-                double rx=s*(small ? 4.28 : auto ? 5.06 : 5.25);
-                double y=small ? 3.24 : auto ? 4.06 : 3.88;
-                double radius=small ? 1.2 : 1.43;
-                double stop=end-.6;
-                cradle.tube(rx,y,-4.6,5.78,radius,GUNMETAL);
-                cradle.band(rx,y,-3.05,-2.12,radius,radius+.22,FIELD);
-                cradle.band(rx,y,2.83,3.65,radius,radius+.19,RUBBER);
-                cradle.band(rx,y,4.78,5.74,radius,radius+.16,STEEL);
-                cradle.tube(rx,y,5.78,6.16,radius-.15,SEAM);
-                slide.tube(rx,y,-1.2,stop,radius*.65,CHROME);
-                slide.band(rx,y,stop-1.3,stop-.65,radius*.65,radius*.81,STEEL);
-                double anchor=(rx+s*(w-1.06))*.5;
-                slide.chamfer(anchor,y-.77,stop-.7,stop+.5,1.86,1.64,.7,FIELD,EDGE);
-                slide.tube(rx,y,stop+.5,stop+.82,radius*.7,GUNMETAL);
-                slide.tube(rx,y,stop+.82,stop+1.02,radius*.39,CHROME);
+                slide.chamfer(x,-.62,.6,5.25,.41,.77,.26,OLIVE,EDGE);
+                slide.chamfer(x,-.62,5.25,end-.85,.38,.58,.19,SEAM,GUNMETAL);
+                slide.box(x-.32,.15,1.2,x+.32,.41,end-1.56,STEEL);
+                // The barrels sit outboard and above the cheeks. A narrow yoke supports each
+                // piston end, leaving a strip of daylight between the chrome and the receiver.
+                double rx=s*(small ? 4.75 : auto ? 5.88 : 5.95);
+                double y=small ? 3.84 : 4.38;
+                double radius=small ? 1.35 : 1.5;
+                double stop=end-.35;
+                cradle.tube(rx,y,-4.6,5.03,radius,GUNMETAL);
+                cradle.band(rx,y,-2.65,-1.95,radius,radius+.19,STEEL);
+                cradle.band(rx,y,3.2,3.75,radius,radius+.14,SEAM);
+                cradle.band(rx,y,4.45,5,radius,radius+.15,STEEL);
+                cradle.tube(rx,y,5.03,5.32,radius-.13,SEAM);
+                slide.tube(rx,y,-1.2,stop,radius*.71,CHROME);
+                slide.band(rx,y,stop-.87,stop-.45,radius*.71,radius*.84,STEEL);
+                double anchor=(rx+s*(w-.84))*.5;
+                slide.chamfer(anchor,y-1.06,stop-.49,stop+.32,Math.abs(rx-anchor)+.31,1.08,.43,GUNMETAL,STEEL);
+                slide.tube(rx,y,stop-.45,stop+.4,radius*.87,GUNMETAL);
+                slide.band(rx,y,stop+.07,stop+.35,radius*.87,radius*.96,STEEL);
+                slide.tube(rx,y,stop+.4,stop+.64,radius*.49,SEAM);
+                slide.tube(rx,y,stop+.64,stop+.76,radius*.3,CHROME);
                 // The travel slot is vertical on the smaller two guns and transverse on the automatic.
                 if (auto) {
                     double rail=s*(h-.27);
@@ -191,24 +198,26 @@ public final class TankModels {
                     slide.chamfer(rail,0,end+.1,end+.94,.48,h+.26,.3,STEEL,GUNMETAL);
                 }
             }
-            wedge.chamfer(0,0,end+.23,end+.86,w-.94,h-.72,.56,GUNMETAL,STEEL);
-            wedge.chamfer(0,0,end+.86,end+1.03,w-1.39,h-1.09,.5,SEAM,GUNMETAL);
+            wedge.chamfer(0,0,end+.23,end+.86,w-.94,h-.72,.56,SEAM,STEEL);
+            wedge.chamfer(0,0,end+.86,end+1.03,w-1.2,h-.98,.41,GUNMETAL,STEEL);
             wedge.chamfer(0,0,end+1.03,end+1.31,auto?.56:1.56,auto?1.44:.46,.19,STEEL,CHROME);
             for (int s:new int[]{-1,1})
                 wedge.tube(auto?1.76*s:0,auto?0:1.22*s,end+1.03,end+1.23,.32,STEEL);
 
             if(c==120) basket();
             if(auto) {
-                slide.chamfer(0,-3.78,5.5,15.15,4.7,.44,.22,FIELD,EDGE);
-                slide.chamfer(0,3.78,6.35,15.15,4.45,.44,.22,OLIVE,EDGE);
+                // Open frame over the transverse wedge in place of a solid top cover.
+                slide.chamfer(0,-3.71,5.5,15.15,4.22,.37,.19,GUNMETAL,STEEL);
+                slide.chamfer(0,3.71,13.84,15.15,4.17,.37,.19,GUNMETAL,STEEL);
                 for (int s:new int[]{-1,1}) {
                     double x=3.68*s;
-                    slide.chamfer(x,0,13.58,15.15,.48,2.88,.3,OLIVE,EDGE);
+                    slide.chamfer(x*.86,3.48,6.35,13.84,.44,.38,.15,GUNMETAL,STEEL);
+                    slide.chamfer(x,0,13.58,15.15,.4,3.36,.3,GUNMETAL,STEEL);
                     slide.chamfer(x*.72,2.6,14.18,15.77,.53,.69,.27,STEEL,GUNMETAL);
                 }
                 // Captive ejection hatch above the transverse wedge.
                 window.chamfer(0,0,15.15,15.78,3.35,2,.48,RUBBER,GUNMETAL);
-                window.chamfer(0,0,15.78,15.98,2.85,1.55,.32,FIELD,EDGE);
+                window.chamfer(0,0,15.78,15.98,2.85,1.55,.32,GUNMETAL,STEEL);
                 window.box(-1.6,-.72,15.98,1.6,-.26,16.15,SEAM);
                 window.box(-1.15,-.6,16.15,1.15,-.36,16.24,STEEL);
             }

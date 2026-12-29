@@ -66,6 +66,15 @@ final class TankPlumeBatch {
         vertex(b.add(vertical),1,1);
         vertex(a.add(vertical),0,1);
     }
+    // Limit the lower half at the surface without moving the throat off the bore axis.
+    void bell(Vec3 center,Vec3 horizontal,Vec3 vertical,double upper,double lower,double opacity) {
+        if(opacity<.004) return;
+        material(BELL,0xffffff,opacity);
+        Vec3 a=center.subtract(horizontal),b=center.add(horizontal);
+        Vec3 top=vertical.scale(vertical.y>0?upper:lower),bottom=vertical.scale(vertical.y>0?lower:upper);
+        vertex(a.subtract(bottom),0,0);vertex(b.subtract(bottom),1,0);vertex(b,1,.5);vertex(a,0,.5);
+        vertex(a,0,.5);vertex(b,1,.5);vertex(b.add(top),1,1);vertex(a.add(top),0,1);
+    }
     static Vec3 across(Vec3 axis) {
         return new Vec3(axis.z,0,-axis.x).lengthSqr()<1e-9 ? new Vec3(1,0,0) : new Vec3(axis.z,0,-axis.x).normalize();
     }
@@ -105,7 +114,6 @@ final class TankPlumeBatch {
         metal(center,y,z,x,opacity);
         metal(center,z,x,y,opacity);
     }
-    private static double spin(int i) { return (.55+noise(i)*1.4)*(noise(i+83)>.5?1:-1); }
     private static Vec3 turned(Quaterniond q,Vec3 v,double size) {
         Vector3d r=q.transform(new Vector3d(v.x,v.y,v.z));
         return new Vec3(r.x,r.y,r.z).scale(size*.5);

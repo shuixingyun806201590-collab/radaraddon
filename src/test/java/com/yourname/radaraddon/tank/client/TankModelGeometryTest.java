@@ -3,6 +3,7 @@ package com.yourname.radaraddon.tank.client;
 import com.yourname.radaraddon.tank.client.TankModels.Mesh;
 import com.yourname.radaraddon.tank.client.TankModels.Tube;
 import com.yourname.radaraddon.tank.client.TankModels.Vertex;
+import com.yourname.radaraddon.tank.TankGunSpec;
 import java.util.function.ToDoubleFunction;
 import org.junit.Test;
 
@@ -73,6 +74,48 @@ public class TankModelGeometryTest {
                     assertEquals(1,v.nx()*v.nx()+v.ny()*v.ny()+v.nz()*v.nz(),EPS);
             }
         }
+    }
+
+    @Test public void recoilGearIsExposedOnBothSidesForTheEntireStroke() {
+        for(int c:new int[]{105,120,125}) {
+            Tube t=new Tube(c);
+            double y=c==105 ? 3.84 : 4.38;
+            for(int sign:new int[]{-1,1}) {
+                for(double travel:new double[]{0,16*TankGunSpec.of(c).recoilTravel()}) {
+                    // Look in from each side. Check the OUTERMOST face, not the presence of
+                    // a cylinder which might be completely hidden by the trunnion cheeks.
+                    assertEquals(5,sideMaterial(t,y,.5,sign,travel));
+                    assertEquals(5,sideMaterial(t,y,3,sign,travel));
+                    assertEquals(6,sideMaterial(t,y,5.4,sign,travel));
+                    assertEquals(6,sideMaterial(t,y,9.42+travel,sign,travel));
+                }
+            }
+            assertFalse(t.slide.vertices.stream().anyMatch(v->v.z()>5.26 &&
+                    (material(v)==0 || material(v)==2 || material(v)==13)));
+            assertTrue(t.wedge.vertices.stream().anyMatch(v->material(v)==5 && v.nz()>.99 && v.z()>10));
+        }
+    }
+
+    private static int material(Vertex v) {
+        return (int)(v.u()*4)+4*(int)(v.v()*4);
+    }
+
+    /** Ray at the cylinder centreline through the flat +/-X side facets of the baked mesh. */
+    private static int sideMaterial(Tube t,double y,double z,int sign,double travel) {
+        double outside=0;
+        int result=-1;
+        for(Mesh m:new Mesh[]{t.shield,t.cradle,t.slide}) {
+            double localZ=m==t.slide ? z-travel : z;
+            for(int i=0;i<m.vertices.size();i+=4) {
+                Vertex v=m.vertices.get(i);
+                if(v.nx()*sign<.999 || v.x()*sign<=outside) continue;
+                Vertex opposite=m.vertices.get(i+2);
+                if((y-v.y())*(y-opposite.y())>0 || (localZ-v.z())*(localZ-opposite.z())>0) continue;
+                outside=v.x()*sign;
+                result=material(v);
+            }
+        }
+        return result;
     }
 
     private static void checkCan(Tube t,double diameter,double rise,double start,double stop) {
