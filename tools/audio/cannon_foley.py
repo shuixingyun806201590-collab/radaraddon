@@ -28,7 +28,7 @@ BLASTS = ("light", "medium", "heavy")
 
 
 def mix_events():
-    """The 86 event keys, subtitle keys, ranges and paths used by the client."""
+    """The 93 event keys, subtitle keys, ranges and paths used by the client."""
     loops = {"h127": "aircraft_hmg_127_fire_loop",
              "r20": "aircraft_cannon_rotary_20mm_fire_loop",
              "r30": "heavy_rotary_cannon_30mm_fire_loop",
@@ -50,6 +50,10 @@ def mix_events():
     for size in BLASTS:
         for view in VIEWS[1:]:
             yield f"blast.{size}.{view}", "hit_surface", 640, [f"blast/{size}_{view}_{i}" for i in (1, 2, 3)]
+    yield "ignite", "cannon_ignite", 40, [f"payload/ignite_{i}" for i in (1, 2, 3)]
+    for kind in ("internal", "airburst"):
+        for view in VIEWS[1:]:
+            yield f"{kind}.{view}", "cannon_"+kind, 640, [f"payload/{kind}_{view}_{i}" for i in (1, 2, 3)]
 
 
 def loading(read, step, alternate):
@@ -134,13 +138,14 @@ def validate():
             assert data[fmt] == 1 and int.from_bytes(data[fmt+1:fmt+5], "little") == RATE
             pcm = decode(data)
             peak = np.max(abs(pcm))
-            assert .1 < peak < 1 and np.all(np.isfinite(pcm)), path
+            floor = .015 if path.startswith("payload/ignite") else .1
+            assert floor < peak < 1 and np.all(np.isfinite(pcm)), path
             files.add(path)
             if path.startswith(("load/", "blast/")):
                 assert .6 <= peak <= .87 and np.max(abs(pcm[-60:])) < .01
                 print(f"{path:24s} {len(pcm)/RATE:.3f}s peak={peak:.3f} rms={rms(pcm):.3f}")
     assert {n for n in events if n.startswith("cannon_mix.")} == expected
-    assert len(files) == 149 and len(expected) == 86
+    assert len(files) == 170 and len(expected) == 93
     print(f"Verified {len(expected)} events and {len(files)} decoded mono effects.")
 
 

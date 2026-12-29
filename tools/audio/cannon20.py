@@ -78,7 +78,9 @@ def recipes(ps, sq):
 
 
 def check_hits(ps, sq, events):
-    # HitSfxSounds reuses clips whose sources are byte-identical in BOTH supplied archives.
+    # Original clips in these seven pools use byte-identical sources in both archives.
+    # Subsequent contact extensions have individual source maps and may use either ZIP.
+    proof = json.loads(Path(__file__).with_name("cannon_impacts_provenance.json").read_bytes())
     manifest = json.loads((ROOT / "art/hit_audio/manifest.json").read_text(encoding="utf-8"))
     by_path = {m["output"]: m for m in manifest}
     count = 0
@@ -87,6 +89,14 @@ def check_hits(ps, sq, events):
                   "hit_surface_medium_wood_near", "hit_surface_medium_water_near"):
         for sound in events[event]["sounds"]:
             path = ASSETS / "sounds" / (sound["name"].split(":")[1] + ".ogg")
+            if sound["name"].startswith("radaraddon:cannon_mix/contact/"):
+                item = proof["new_effects"][sound["name"].split("/", 1)[1]]
+                assert item["sha256"] == hashlib.sha256(path.read_bytes()).hexdigest(), path
+                for source in item["inputs"]:
+                    archive,prefix = (ps,PS) if source.startswith("PS/") else (sq,SQ)
+                    assert proof["source_hashes"][source] == hashlib.sha256(archive.read(prefix+source[3:])).hexdigest()
+                count += 1
+                continue
             entry = by_path[path.relative_to(ROOT).as_posix()]
             assert entry["sha256"] == hashlib.sha256(path.read_bytes()).hexdigest(), path
             for source in entry["sources"]:
@@ -94,7 +104,7 @@ def check_hits(ps, sq, events):
                 for archive, prefix in ((ps, PS), (sq, SQ)):
                     assert source["sha256"] == hashlib.sha256(archive.read(prefix + rel)).hexdigest(), rel
             count += 1
-    print(f"HitSfx verified {count} variants against both ZIPs")
+    print(f"HitSfx verified {count} variants against the supplied ZIPs")
 
 
 def main():
