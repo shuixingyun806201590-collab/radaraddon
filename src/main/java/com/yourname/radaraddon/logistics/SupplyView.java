@@ -14,15 +14,13 @@ final class SupplyView {
         CompoundTag t=new CompoundTag();
         t.putString("id",p.id.toString());t.putString("name",p.name());t.putLong("pos",p.anchor().asLong());
         Vec3 at=p.world(l);
-        if(at!=null){t.putInt("x",(int)Math.floor(at.x));t.putInt("z",(int)Math.floor(at.z));}
-        boolean ready=at!=null&&(p.sea()?PostSites.carrierReady(l,p,false):p.online());
+        if(at!=null){t.putDouble("y",at.y);t.putInt("x",(int)Math.floor(at.x));t.putInt("z",(int)Math.floor(at.z));}
+        boolean ready=at!=null&&PostSites.ready(l,p);
         boolean barracks=PostSites.hasBarracks(l,p);
         t.putBoolean("ready",ready);t.putBoolean("sea",p.sea());t.putBoolean("field",p.field);
         t.putBoolean("barracks",barracks);t.putBoolean("airport",p.airport!=null);
-        if(p.sea()&&barracks)t.putString("name","海上 FOB "+p.id.toString().substring(0,6));
         t.putInt("materials",p.get(MATERIALS));t.putInt("fuel",p.get(FUEL));
-        t.putString("reason",ready?"":at==null?"航母暂不可用":p.field?"缺少功能区或友占公路":
-            p.airport==null?"缺机场控制端":p.sea()?(p.zone[4]==null?"缺机场区域":"航母或甲板暂不可用"):"缺军营核心");
+        t.putString("reason",ready?"":at==null?"航母暂不可用":p.hp<=0?"核心受损":"请确认军营或机场区域");
         return t;
     }
     static CompoundTag bases(ServerPlayer player){
@@ -37,18 +35,22 @@ final class SupplyView {
     static CompoundTag scope(ServerLevel l,SupplyPost p){
         CompoundTag t=new CompoundTag();Vec3 pt=p.world(l);
         if(pt==null)return t;
-        t.putLong("core",p.anchor().asLong());t.putInt("radius",p.field?RADIUS:AIRFIELD);t.putBoolean("airport",!p.field);
+        t.putLong("core",p.anchor().asLong());t.putInt("radius",p.field?RADIUS:AIRFIELD);t.putBoolean("airport",p.airport!=null);
+        t.putLong("anchor",p.anchor().asLong());t.putInt("zoneMask",ZonePlanner.mask(p));
+        if(p.barracks!=null)t.putLong("camp",p.barracks.asLong());
         t.putDouble("worldX",pt.x);t.putDouble("worldZ",pt.z);t.put("areas",p.areas());return t;
     }
     static CompoundTag terminal(ServerLevel l,SupplyPost p,BlockPos pos){
         SupplyBook book=SupplyBook.get(l);CompoundTag t=base(l,p);
         t.merge(scope(l,p));t.putLong("core",pos.asLong());
-        t.putBoolean("road",p.road);t.putInt("hp",p.hp);
+        boolean road=p.road;
+        if(!p.field)for(var out:book.posts.values())if(p.id.equals(out.rear)&&out.road){road=true;break;}
+        t.putBoolean("road",road);t.putInt("hp",p.hp);t.putBoolean("lift",PostSites.liftReady(l,p));
         t.putInt("ammo",p.ammo());t.putInt("ammoMax",256);t.putInt("fuelMax",64);
         t.putInt("threshold",p.threshold);t.putBoolean("active",t.getBoolean("ready"));
         t.putString("vehicle",p.offer());t.putInt("vehiclePrice",price(p.offer()));
         t.putString("infantry",SquadTemplate.common(p.squadLot()).title);t.putInt("infantryPrice",2000);
-        t.putInt("cd",Supplies.remaining(l,p));
+        t.putInt("infantryCd",Supplies.remaining(l,p,false));t.putInt("vehicleCd",Supplies.remaining(l,p,true));
         var clock=FastCd.get(l);
         t.putBoolean("fastcd",clock.enabled());
         var rear=p.field?book.posts.get(p.rear):p;
@@ -66,7 +68,7 @@ final class SupplyView {
         t.putInt("trucks",trucks);t.putInt("helis",helis);t.putInt("planes",planes);
         for(var u:p.pool.values()){
             var row=new CompoundTag();row.putString("id",u.id.toString());row.putString("model",u.model);
-            String label=u.roster.contains("squadLot")?SquadTemplate.common(u.roster.getInt("squadLot")).title:u.model;
+            String label=u.type()==0?SquadTemplate.common(u.roster.getInt("squadLot")).title:u.model;
             row.putString("name",label+(u.mercenary?" · 雇佣":""));
             row.putBoolean("deployed","ACTIVE".equals(u.state)||"RECALL".equals(u.state));
             row.putBoolean("home",u.parked());row.putString("state",u.state);row.putBoolean("mercenary",u.mercenary);
@@ -74,6 +76,7 @@ final class SupplyView {
             row.putInt("remaining",(int)Math.max(0,(due-l.getGameTime()+19)/20));row.putInt("count",1);
             if("RECALL".equals(u.state)&&u.type()==0)FootRecovery.describe(l,p,u,row);
             if(p.sea())row.putBoolean("canLand",SeaLanding.available(p,u));
+            UnitReadout.append(l,p,u,row);
             pool.add(row);
         }
         if(p.sea())t.putString("landingHint",SeaLanding.readiness(l,p));
@@ -86,21 +89,23 @@ final class SupplyView {
                 if(!target.contains("x"))continue;
                 if(!p.field&&origin!=null&&t.getBoolean("ready")&&target.getBoolean("ready")){
                     Vec3 dest=other.world(l);
-                    target.putBoolean("direct",dest!=null&&!other.field&&direct(p.sea(),other.sea(),origin.distanceToSqr(dest)));
+                    target.putBoolean("direct",dest!=null&&direct(p.sea(),other.sea(),origin.distanceToSqr(dest)));
                     target.putBoolean("capacity",book.jobs.size()<MAX_JOBS);
-                    target.putBoolean("air",p.airfield()&&other.airfield());
+                    target.putBoolean("air",p.lift()&&other.lift());
                 }
                 targets.add(target);
             }
             if(targets.size()>=MAX_SITES)break;
         }
-        var keys=new java.util.TreeSet<>(p.stock.keySet());
-        keys.add(FUEL);keys.add(MATERIALS);
+        var keys=new java.util.LinkedHashSet<String>();
+        keys.add(FUEL);keys.add(MATERIALS);keys.addAll(p.stock.keySet());
+        for(var unit:p.pool.values())if("WAIT_STOCK".equals(unit.state))keys.addAll(unit.roster.getCompound("returnCost").getAllKeys());
         for(String k:keys){
             int v=p.get(k);
             var row=new CompoundTag();row.putString("id",k);row.putString("name",k.substring(k.indexOf(':')+1));row.putInt("count",v);
-            row.putInt("max",STOCK);
-            if(v>0)cargo.add(0,row);else cargo.add(row);
+            row.putInt("nominal",nominal(k));row.putInt("storageCap",STOCK);
+            row.putInt("max",STOCK);row.putInt("free",p.free(k));
+            cargo.add(row);
         }
         t.put("targets",targets);t.put("cargo",cargo);return t;
     }

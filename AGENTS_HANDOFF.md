@@ -4,6 +4,8 @@
 
 ## 活跃任务
 
+- **[FOB COP](docs/ai/tasks/2026-12-29-fob-cop.md)** Codex，D:/CodexBuilds/fob1229 integrate-fob-cop-1229 基于 362020013，后勤状态、factory07 通道、终端与扳手，开发中。
+
 - **survey-price1229**　Codex，D:/CodexBuilds/taxi1229，integrate-survey-price-1229，SurveyStrip 航测整单八倍、radionet 26 与边界验证。
 
 - **vslod1229 · [VS 远景](docs/ai/tasks/2026-12-29-vslod.md)**　Codex，D:/CodexBuilds/vslod1229，integrate-vslod-1229 接 fb55a6241。仅船快照、独立通道、显示设置、代理绘制与近景交接。开发中。

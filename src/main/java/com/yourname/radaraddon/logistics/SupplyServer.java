@@ -23,14 +23,23 @@ final class SupplyServer implements FactoryLink.Backend,SupplyBaseEndpoint {
     }
     @Override public CompoundTag terminal(ServerPlayer player,BlockPos pos){
         var p=PostSites.access(player,pos);
-        return p==null?new CompoundTag():SupplyView.terminal(player.serverLevel(),p,pos);
+        if(p==null)return new CompoundTag();
+        var data=SupplyView.terminal(player.serverLevel(),p,pos);
+        var yard=com.yourname.radaraddon.shipyard.ShipYardSavedData.get(player.server);
+        data.putLong("balance",com.yourname.radaraddon.shipyard.ChequeCurrency.payable(yard.profile(player.getUUID()),player));
+        return data;
     }
     @Override public CompoundTag map(ServerPlayer player){return SupplyView.map(player);}
     @Override public String action(ServerPlayer player,BlockPos pos,String action,String key,int value){
         var p=PostSites.access(player,pos);
         if(p==null||action==null)return "请靠近自己的后勤终端";
         var l=player.serverLevel();var b=SupplyBook.get(l);
+        if(b.locked())return "后勤账本已锁定";
         switch(action){
+            case "deposit" -> {return deposit(player,b,p,key,value);}
+            case "auto_zone" -> {return PostSites.autoZone(l,b,p);}
+            case "resupply","resupply_units" -> {return DispatchRoutes.request(l,b,p,action.equals("resupply_units"),key);}
+            case "move" -> {return Supplies.move(player,b,p,key);}
             case "threshold" -> {
                 if(!p.field||value<0||value>100)return "前线补给阈值应在 0 至 100 之间";
                 p.threshold=value;
@@ -53,6 +62,23 @@ final class SupplyServer implements FactoryLink.Backend,SupplyBaseEndpoint {
         }
         b.setDirty();return "";
     }
+    static String submit(ServerPlayer player,BlockPos pos,String key,int value){
+        var p=PostSites.access(player,pos);
+        if(p==null||!player.isAlive()||player instanceof net.minecraftforge.common.util.FakePlayer)return "请靠近自己的后勤终端";
+        var b=SupplyBook.get(player.serverLevel());
+        return b.locked()?"后勤账本已锁定":deposit(player,b,p,key,value);
+    }
+    private static String deposit(ServerPlayer player,SupplyBook b,SupplyPost p,String key,int value){
+        var inventory=player.getInventory();
+        var receipt=StockDeposit.transfer(p,key,value,inventory.items,inventory.selected,
+                Warehouse::key,net.minecraft.world.item.ItemStack::getCount,net.minecraft.world.item.ItemStack::shrink);
+        if(receipt.taken()>0){
+            b.setDirty();
+            inventory.setChanged();
+            player.inventoryMenu.broadcastChanges();
+        }
+        return receipt.message();
+    }
     @Override public String validate(ServerPlayer player,String base,String product,int count){
         ServerLevel l=player.serverLevel();
         if(!PostSites.live(l)||player.isSpectator())return "请返回主世界";
@@ -61,17 +87,14 @@ final class SupplyServer implements FactoryLink.Backend,SupplyBaseEndpoint {
     }
     static String canDeliver(ServerLevel l,SupplyBook b,SupplyPost p,String product,int count){
         if(p==null||p.field||b.locked())return "请选定自己的后方战略库";
-        if(!p.rearReady())return p.sea()?(p.airport==null?"请在同舰放置机场控制端":"请先划设航母机场区"):"陆地收货需军营与机场控制端";
-        if(!p.online())return "后方战略库已离线";
-        if(p.sea()&&(!PostSites.carrierReady(l,p,false)||p.world(l)==null))return "航母或甲板暂不可用";
+        if(!PostSites.ready(l,p)||p.world(l)==null)return "请确认军营或机场在线";
         if(product==null||count<=0||count>STOCK)return "无效订单";
         String cargo=SupplyRules.cargo(product);
         if(MATERIALS.equals(cargo)||FUEL.equals(cargo)||Warehouse.munition(cargo))return p.free(cargo)>=count?"":"仓位不足";
         if(group(product)<0)return "该编制没有合法蓝图";
-        if(p.sea()&&!carrierAllows(product)){
-            if(!carrierAllows(product,true))return "航母不接收卡车或固定翼飞机";
-            if(!PostSites.carrierReady(l,p,true))return "步兵与装甲需同舰军营核心在线";
-        }
+        if(group(product)<2&&!PostSites.groundReady(l,p))return "地面编制需要军营";
+        if(group(product)==2&&!("ch53".equals(product)?PostSites.liftReady(l,p):p.airfield()&&(!p.sea()||PostSites.carrierReady(l,p,false))))return "需要可用停机坪";
+        if(p.sea()&&!carrierAllows(product,true))return "航母不接收卡车或固定翼飞机";
         return b.room(p,product,count)?"":"后方单位仓位不足";
     }
     @Override public String credit(MinecraftServer server,UUID owner,String base,String product,int count,UUID ticket){

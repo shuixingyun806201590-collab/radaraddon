@@ -23,7 +23,8 @@ public final class FactoryClient {
                 if(r.open()) {
                     if(mc.screen==null && !r.data().isEmpty()) mc.setScreen(r.kind()==FactoryNetwork.Kind.FOB
                             ?new FobTerminalScreen(r):new DispatchTerminalScreen(r));
-                } else if(mc.screen instanceof TerminalScreen screen) screen.update(r);
+                } else if(mc.screen instanceof FobTerminalScreen cop) cop.update(r);
+                else if(mc.screen instanceof TerminalScreen screen) screen.update(r);
             }
             default -> {}
         }

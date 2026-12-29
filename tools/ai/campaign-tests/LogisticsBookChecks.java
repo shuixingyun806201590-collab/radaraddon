@@ -64,14 +64,14 @@ public final class LogisticsBookChecks {
         check(!SupplyZone.of(ORIGIN, ORIGIN.offset(RADIUS,0,-1)).inside(ORIGIN,RADIUS), "diagonal radius");
         check(!SupplyZone.of(ORIGIN, ORIGIN.below(RADIUS+1)).inside(ORIGIN,RADIUS), "vertical radius");
         var p = fob();
-        check(p.built() && !p.online(), "no activation before commissioning");
+        check(p.built() && p.online(), "ready before road commissioning");
         p.commissioned = true;
         check(p.airfield() && p.point(2).equals(p.pad()) && p.point(0).equals(p.zone[3].landing())
                 && p.point(1).equals(p.zone[2].landing()), "service points");
         for (int i = 0; i < 4; i++) {
             var old = p.zone[i];
             p.zone[i] = null;
-            check(!p.online(), "missing zone " + i);
+            check(p.online(), "optional zone " + i);
             p.zone[i] = old;
         }
         p.hp = 0;
@@ -87,7 +87,7 @@ public final class LogisticsBookChecks {
             if (land) p.barracks = ORIGIN;
             if (terminal) p.airport = ORIGIN.east();
             if (pad) p.zone[4] = zone(4);
-            check(p.rearReady() == (!front && terminal && (carrier ? pad : land)), "receiving flags " + flags);
+            check(p.rearReady() == (!front && (land || terminal && pad)), "receiving flags " + flags);
         }
         check(direct(false,true,90_000) && direct(true,false,90_000), "300 both ways");
         check(!direct(false,true,Math.nextUp(90_000d)) && !direct(false,true,Double.NaN)
@@ -201,7 +201,7 @@ public final class LogisticsBookChecks {
         post.hp = 77;
         post.cycle = 22;
         post.rear = new UUID(111,222);
-        post.nextOffer = 1760000000000L + MERC_SECONDS * 1000L;
+        post.nextOffer = 1760000000000L + VEHICLE_SECONDS * 1000L;
         post.containers.add(post.zone[1].min().asLong());
         post.deficits.put("truck",2);
         post.add(AMMO, 150);
@@ -227,8 +227,8 @@ public final class LogisticsBookChecks {
         check(restored.online() && restored.zone[0].equals(post.zone[0]) && restored.containers.equals(post.containers), "FOB regions");
         check(restored.hp==77 && restored.auto && restored.threshold==63 && restored.rear.equals(post.rear)
                 && restored.stock.equals(post.stock) && restored.deficits.equals(post.deficits), "saved commitments");
-        check(MERC_SECONDS==8*3600 && price("infantry")==2000 && price(post.offer())>2000
-                && restored.offer().equals(post.offer()) && restored.nextOffer==1760000000000L + 8*3600_000L, "offer and cooldown");
+        check(INFANTRY_SECONDS==120 && VEHICLE_SECONDS==300 && price("infantry")==2000 && price(post.offer())>2000
+                && restored.offer().equals(post.offer()) && restored.nextOffer==1760000000000L + VEHICLE_SECONDS*1000L, "offer and cooldown");
         var parked = restored.pool.get(unit.id);
         check(parked.mercenary && !parked.parked() && parked.model.equals(unit.model) && parked.roster.equals(unit.roster)
                 && parked.readyAt==1000+180*20 && !parked.stay && parked.target.equals(unit.target), "rearm progress");
@@ -239,7 +239,7 @@ public final class LogisticsBookChecks {
         var squads = new java.util.HashSet<Integer>();
         var vehicles = new java.util.HashSet<String>();
         for(int i=0;i<8;i++){
-            post.cycle=restored.cycle=i;
+            post.cycle=restored.cycle=post.infantryCycle=restored.infantryCycle=i;
             check(post.squadLot()==restored.squadLot() && post.offer().equals(restored.offer()), "frozen offer pair");
             squads.add(post.squadLot());
             if(i<5)vehicles.add(post.offer());
@@ -257,8 +257,8 @@ public final class LogisticsBookChecks {
         bases();
         inventory();
         check(shipment("createbigcannons:autocannon_cartridge",0,600,50,0)==256,"gun crate batch");
-        check(shipment("createbigcannons:autocannon_cartridge",256,344,50,0)==256,"gun minimum load");
-        check(shipment("createbigcannons:autocannon_cartridge",260,90,30,300)==90,"aircraft debt exceeds threshold");
+        check(shipment("createbigcannons:autocannon_cartridge",256,344,50,0)==0,"nominal full");
+        check(shipment("createbigcannons:autocannon_cartridge",260,90,30,300)==40,"aircraft debt exceeds threshold");
         check(shipment(FUEL,0,80,0,4)==0 && shipment(FUEL,32,80,50,0)==0,"disabled and equal trigger");
         saved();
         freight();

@@ -41,7 +41,7 @@ public final class DepotOrders {
         ListTag nodes=new ListTag();
         for(var post:book.posts.values()){
             if(!post.owner.equals(player.getUUID()))continue;
-            if(post.sea()&&!PostSites.carrierReady(level,post,false))continue;
+            if(post.sea()&&!PostSites.ready(level,post))continue;
             if(!post.field&&!post.sea()&&!post.rearReady())continue;
             var at=post.world(level);
             if(at==null)continue;
@@ -66,6 +66,9 @@ public final class DepotOrders {
             var other=book.posts.get(outgoing?o.to:o.from);
             var row=new CompoundTag();
             row.putString("other",other==null?"已撤销":other.name());
+            row.putString("id",o.id.toString());
+            row.putBoolean("autoDeploy",o.autoDeploy);
+            if(o.position!=null){row.putDouble("x",o.position.x);row.putDouble("y",o.position.y);row.putDouble("z",o.position.z);}
             row.putBoolean("out",outgoing);
             row.putBoolean("back",o.returning);
             row.putBoolean("blocked",o.broken);

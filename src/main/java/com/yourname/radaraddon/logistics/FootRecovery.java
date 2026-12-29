@@ -36,7 +36,7 @@ final class FootRecovery {
         ServerLevel l=player.serverLevel();
         if(!authorized(player,book,p,u)||!"ACTIVE".equals(u.state)||!u.roster.hasUUID("lease"))
             return "无法确认步兵与当前出击记录";
-        if(p.sea()&&!PostSites.carrierReady(l,p,true))return "请确认同舰军营和甲板在线";
+        if(p.sea()&&!PostSites.groundReady(l,p))return "请确认同舰军营在线";
         Vec3 at=LogisticsRoster.position(u.roster);
         if(!usable(l,at))return "无法确认步兵位置";
         var t=beginTag(l,u);
@@ -102,7 +102,7 @@ final class FootRecovery {
         if(!authorized(player,book,p,u)||!"RECALL".equals(u.state))return "归队记录已变化";
         var t=u.roster.getCompound(KEY);
         if(!forceAllowed(t,l.getGameTime()))return "步兵正在接运或尚未超时";
-        if(p.sea()&&!PostSites.carrierReady(l,p,true))return "请确认同舰军营和甲板在线";
+        if(p.sea()&&!PostSites.groundReady(l,p))return "请确认同舰军营在线";
         if(t.hasUUID("flight")){
             var order=book.jobs.get(t.getUUID("flight"));
             if(order==null||order.rescue==null||RecoveryFlight.payload(p,order)!=u
@@ -210,7 +210,12 @@ final class FootRecovery {
             if(!"RECALL".equals(u.state)||!owned(p,u))continue;
             var t=u.roster.getCompound(KEY);
             if(!virtual(t,u)||t.hasUUID("flight"))continue;
-            if(!PostSites.carrierReady(l,p,true)){t.putString("hint","同舰军营或甲板未就绪");continue;}
+            if(!PostSites.groundReady(l,p)){t.putString("hint","同舰军营未就绪");continue;}
+            var ship=p.world(l);
+            var beach=LogisticsRoster.position(t);
+            if(ship!=null&&beach!=null&&SupplyRules.direct(true,false,ship.distanceToSqr(beach))){
+                receive(l,p,u,t);continue;
+            }
             if(book.jobs.size()>=SupplyRules.MAX_JOBS){t.putString("hint","运输队列已满");return;}
             if(RecoveryFlight.request(l,book,p,u,t))return;
             t.putString("hint","队包或滩头待接 · 无空闲 CH-53");

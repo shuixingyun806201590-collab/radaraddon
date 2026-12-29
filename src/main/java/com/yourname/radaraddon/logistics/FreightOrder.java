@@ -16,7 +16,7 @@ final class FreightOrder {
     CompoundTag motion=new CompoundTag();
     // A rescue points to one locked survivor record at the owning base, never a second unit copy.
     CompoundTag rescue;
-    boolean broken,returning,arrived;
+    boolean broken,returning,arrived,autoDeploy;
     final FreightRoad road = new FreightRoad();
     Vec3 position;
     long nextThreat;
@@ -29,7 +29,7 @@ final class FreightOrder {
         t.putUUID("id",id);t.putUUID("owner",owner);t.putUUID("from",from);t.putUUID("to",to);t.putUUID("leg",leg);
         t.putString("mode",mode);t.putString("item",item);t.putInt("amount",amount);t.putInt("index",index);
         t.putLongArray("path",path.clone());t.putBoolean("broken",broken);t.putBoolean("returning",returning);
-        t.putBoolean("arrived",arrived);t.putInt("roadCursor",road.cursor);t.putInt("blockedAt",road.blocked);
+        t.putBoolean("autoDeploy",autoDeploy);t.putBoolean("arrived",arrived);t.putInt("roadCursor",road.cursor);t.putInt("blockedAt",road.blocked);
         if(carrier!=null)t.put("carrier",carrier.save());
         if(unit!=null)t.put("unit",unit.save());
         t.put("motion",motion.copy());t.putLong("nextThreat",nextThreat);
@@ -41,7 +41,7 @@ final class FreightOrder {
         order.item=t.getString("item");order.amount=t.getInt("amount");order.leg=t.getUUID("leg");
         order.path=t.getLongArray("path");order.index=Math.max(0,Math.min(t.getInt("index"),Math.max(0,order.path.length-1)));
         order.broken=t.getBoolean("broken");order.returning=t.getBoolean("returning");
-        order.arrived=t.getBoolean("arrived");
+        order.arrived=t.getBoolean("arrived");order.autoDeploy=t.getBoolean("autoDeploy");
         if(t.contains("roadCursor"))order.road.cursor=t.getInt("roadCursor");
         if(t.contains("blockedAt"))order.road.blocked=t.getInt("blockedAt");
         if(t.contains("carrier"))order.carrier=new SupplyUnit(t.getCompound("carrier"));

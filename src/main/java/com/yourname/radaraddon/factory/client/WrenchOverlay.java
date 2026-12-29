@@ -40,7 +40,7 @@ import java.util.Arrays;
 @Mod.EventBusSubscriber(modid="radaraddon", value=Dist.CLIENT)
 public final class WrenchOverlay {
     private static final ResourceLocation WRENCH = new ResourceLocation("create","wrench");
-    private static final String[] NAMES = {"直升机停机坪","物资仓","维修站","步兵营地","机场跑道"};
+    static final String[] NAMES = {"直升机停机坪","物资仓","维修站","步兵营地","机场跑道"};
     // Match SupplyRules. In the HUD dimensions are X × Z × Y, including both clicked cells.
     private static final int[] SPAN = {15,9,12,11,15}, HEIGHT = {8,5,6,5,8};
     private static final int MINT=0xFF74FFBF, GOLD=0xFFFFCE79, BLUE=0xFF75BAFF, RED=0xFFF68972;
@@ -49,7 +49,8 @@ public final class WrenchOverlay {
     private static ClientLevel level;
     private static BlockPos core, first, target;
     private static AABB anchor, preview;
-    private static int type, radius, poll, lease;
+    private static int type, radius, poll, lease, mask, locateTicks;
+    private static BlockPos camp;
     private static double worldX, worldZ;
     private static boolean aboard, pressed;
     private static Object ship;
@@ -60,7 +61,7 @@ public final class WrenchOverlay {
     private static void clear() {
         core=first=target=null;
         anchor=preview=null;
-        lease=type=radius=0;
+        lease=type=radius=mask=locateTicks=0;camp=null;
         ship=null;
         problem=null;
         pressed=aboard=false;
@@ -78,16 +79,33 @@ public final class WrenchOverlay {
                 && WRENCH.equals(ForgeRegistries.ITEMS.getKey(mc.player.getMainHandItem().getItem()));
     }
 
+    static void locate(CompoundTag snapshot,int slot,boolean manual){
+        var mc=Minecraft.getInstance();
+        clear();
+        level=mc.level;
+        if(level==null||mc.player==null)return;
+        core=BlockPos.of(snapshot.getLong("anchor"));
+        type=slot;
+        locateTicks=manual?600:240;
+        update(snapshot);
+    }
+    private static boolean viewing(Minecraft mc){
+        return locateTicks>0&&mc.player!=null&&mc.level!=null&&mc.screen==null&&mc.player.isAlive();
+    }
     private static boolean active(Minecraft mc) {
-        if (core==null || level!=mc.level || !holding(mc) || lease<=0) return false;
+        if (core==null || level!=mc.level || !holding(mc)&&!viewing(mc) || lease<=0) return false;
         double dx=mc.player.getX()-worldX, dz=mc.player.getZ()-worldZ;
-        return dx*dx+dz*dz<=radius*radius;
+        if(dx*dx+dz*dz<=radius*radius)return true;
+        if(camp==null)return false;
+        var at=aboard?VsPhysics.pointToWorld(ship,Vec3.atCenterOf(camp),true):Vec3.atCenterOf(camp);
+        return at!=null&&Math.hypot(mc.player.getX()-at.x,mc.player.getZ()-at.z)<=radius;
     }
 
     @SubscribeEvent public static void tick(TickEvent.ClientTickEvent event) {
         if (event.phase!=TickEvent.Phase.END) return;
         var mc=Minecraft.getInstance();
-        boolean held=holding(mc);
+        if(locateTicks>0)locateTicks--;
+        boolean held=holding(mc)||viewing(mc);
         if (level!=mc.level || !held) {
             if (level!=null) { clear(); level=null; poll=0; }
             if (!held) return;
@@ -105,7 +123,7 @@ public final class WrenchOverlay {
             if (!active(mc)) clear();
             else aim(mc);
         }
-        if (--poll<=0) {
+        if (holding(mc)&&--poll<=0) {
             FactoryNetwork.scope();
             poll=8;
         }
@@ -114,23 +132,26 @@ public final class WrenchOverlay {
     /** Called on the game thread by FactoryClient. An empty scope immediately returns control to Create. */
     public static void update(CompoundTag scope) {
         var mc=Minecraft.getInstance();
-        if (level!=mc.level || !holding(mc) || scope==null || !scope.contains("core",Tag.TAG_LONG)
+        if (level!=mc.level || !holding(mc)&&!viewing(mc) || scope==null || !scope.contains("core",Tag.TAG_LONG)
                 || scope.getInt("radius")<=0) {
             clear();
             return;
         }
-        BlockPos pos=BlockPos.of(scope.getLong("core"));
-        boolean airport=scope.getBoolean("airport");
-        boolean changed=!pos.equals(core) || airport!=(type==4);
-        if (changed) clear();
+        BlockPos pos=BlockPos.of(scope.getLong("anchor"));
+        int available=scope.getInt("zoneMask");
+        if(available==0){clear();return;}
+        boolean changed=!pos.equals(core)||(available&1<<type)==0;
+        if(changed)clear();
+        mask=available;
         core=pos;
-        anchor=box(pos,airport ? pos : pos.offset(1,1,1));
+        camp=scope.contains("camp")?BlockPos.of(scope.getLong("camp")):null;
+        anchor=box(pos,scope.getInt("radius")==96?pos.offset(1,1,1):pos);
         radius=scope.getInt("radius");
         worldX=scope.contains("worldX") ? scope.getDouble("worldX") : pos.getX()+.5;
         worldZ=scope.contains("worldZ") ? scope.getDouble("worldZ") : pos.getZ()+.5;
         aboard=VsPhysics.isShipyardBlock(level,pos);
         ship=aboard ? VsPhysics.shipAt(level,pos) : null;
-        lease=32;
+        lease=Math.max(locateTicks,32);
         if (!active(mc)) { clear(); return; }
         Arrays.fill(AREAS,null);
         var list=scope.getList("areas",Tag.TAG_COMPOUND);
@@ -141,8 +162,8 @@ public final class WrenchOverlay {
                 AREAS[k]=box(BlockPos.of(row.getLong("a")),BlockPos.of(row.getLong("b")));
         }
         if (changed) {
-            type=airport ? 4 : 0;
-            if (!airport) for (int i=0;i<4;i++) if (AREAS[i]==null) { type=i; break; }
+            type=Integer.numberOfTrailingZeros(mask);
+            for(int i=0;i<5;i++)if((mask&1<<i)!=0&&AREAS[i]==null){type=i;break;}
         }
         aim(mc);
     }
@@ -150,10 +171,10 @@ public final class WrenchOverlay {
     @SubscribeEvent(priority=EventPriority.HIGHEST)
     public static void scroll(InputEvent.MouseScrollingEvent event) {
         var mc=Minecraft.getInstance();
-        if (!active(mc) || type==4 || !Screen.hasShiftDown() || event.getScrollDelta()==0) return;
+        if (!active(mc) || !holding(mc) || Integer.bitCount(mask)<2 || !Screen.hasShiftDown() || event.getScrollDelta()==0) return;
         event.setCanceled(true);
         first=null;
-        type=(type+(event.getScrollDelta()>0 ? 3 : 1))%4;
+        do{type=(type+(event.getScrollDelta()>0?4:1))%5;}while((mask&1<<type)==0);
         aim(mc);
     }
 
@@ -161,7 +182,7 @@ public final class WrenchOverlay {
     public static void click(PlayerInteractEvent.RightClickBlock event) {
         if (!event.getLevel().isClientSide || event.getHand()!=InteractionHand.MAIN_HAND) return;
         var mc=Minecraft.getInstance();
-        if (event.getEntity()!=mc.player || !active(mc)) return;
+        if (event.getEntity()!=mc.player || !active(mc)||!holding(mc)||!mc.player.isShiftKeyDown()) return;
         event.setCancellationResult(InteractionResult.SUCCESS);
         event.setCanceled(true);
         if (pressed) return; // Vanilla repeats a held use key. A second corner needs a second press.
@@ -193,9 +214,10 @@ public final class WrenchOverlay {
         } else if (VsPhysics.isShipyardBlock(level,p)) return "陆地区域不可跨船";
         AABB b=box(first==null?p:first,p);
         // Same inclusive cell test as SupplyZone.inside, including the two unclicked X/Z corners.
-        double dx=Math.max(Math.abs(b.minX-core.getX()),Math.abs(b.maxX-1-core.getX()));
-        double dz=Math.max(Math.abs(b.minZ-core.getZ()),Math.abs(b.maxZ-1-core.getZ()));
-        if (dx*dx+dz*dz>radius*radius || b.minY<core.getY()-radius || b.maxY-1>core.getY()+radius)
+        BlockPos center=type==4||camp==null?core:camp;
+        double dx=Math.max(Math.abs(b.minX-center.getX()),Math.abs(b.maxX-1-center.getX()));
+        double dz=Math.max(Math.abs(b.minZ-center.getZ()),Math.abs(b.maxZ-1-center.getZ()));
+        if (dx*dx+dz*dz>radius*radius || b.minY<center.getY()-radius || b.maxY-1>center.getY()+radius)
             return "超出作用域";
         if (b.intersects(anchor)) return "选区占用核心";
         for (int i=0;i<AREAS.length;i++) {
@@ -210,6 +232,7 @@ public final class WrenchOverlay {
     }
 
     private static void aim(Minecraft mc) {
+        if(!holding(mc)){target=null;preview=null;problem=null;return;}
         target=mc.hitResult instanceof BlockHitResult h && h.getType()==HitResult.Type.BLOCK ? h.getBlockPos() : null;
         problem=target==null ? null : check(target);
         // A ray can switch between a shipyard and the surrounding terrain.
@@ -226,8 +249,10 @@ public final class WrenchOverlay {
         var g=event.getGuiGraphics();
         var f=mc.font;
         String title=NAMES[type]+"   最小 "+dims(SPAN[type],SPAN[type],HEIGHT[type]);
+        var area=AREAS[type];
+        if(area!=null)title=NAMES[type]+"   "+dims((int)area.getXsize(),(int)area.getZsize(),(int)area.getYsize());
         String tag=(AREAS[type]!=null ? "已划定" : "待划定")+"   R "+radius;
-        String prompt=(type==4 ? "" : "Shift+滚轮 换区   ")
+        String prompt=(Integer.bitCount(mask)==1 ? "" : "Shift+滚轮 换区   ")+"Shift+"
                 +(first==null ? "右键 起点" : first.equals(target) ? "右键 取消" : "右键 对角点");
         String state=problem;
         if (state==null) {
@@ -237,6 +262,7 @@ public final class WrenchOverlay {
         }
         if (preview!=null && first!=null)
             state=dims((int)preview.getXsize(),(int)preview.getZsize(),(int)preview.getYsize())+"   "+state;
+        if(!holding(mc)){prompt="手持机械动力扳手可微调";state="定位 "+((locateTicks+19)/20)+"s";}
         int max=g.guiWidth()-12;
         if (f.width(prompt)+f.width(state)+22>max) prompt=prompt.substring(prompt.indexOf("右键"));
         int w=Math.min(max,Math.max(242,Math.max(f.width(title)+f.width(tag),f.width(prompt)+f.width(state))+22));
@@ -259,7 +285,7 @@ public final class WrenchOverlay {
         try {
             wire(e,lines,anchor,BLUE,.72f);
             for (int i=0;i<AREAS.length;i++) {
-                if (AREAS[i]!=null) wire(e,lines,AREAS[i],i==type ? MINT : BLUE,i==type ? .82f : .5f);
+                if (AREAS[i]!=null&&(locateTicks==0||i==type)) wire(e,lines,AREAS[i],i==type ? MINT : BLUE,i==type ? .82f : .5f);
             }
             if (first!=null) wire(e,lines,new AABB(first),GOLD,1);
             if (preview!=null && !target.equals(first)) wire(e,lines,preview,tint(),1);

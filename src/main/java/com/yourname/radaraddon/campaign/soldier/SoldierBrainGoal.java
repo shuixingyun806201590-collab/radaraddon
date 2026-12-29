@@ -504,7 +504,7 @@ public final class SoldierBrainGoal extends Goal {
             brain.gun.cooldown=Math.max(brain.gun.cooldown,switch(kit){case 1->5;case 2->19;case 3->6;default->2;});
             if(kit==5 && brain.gun.rounds==0){
                 operator.swap(now);
-                brain.gun.reloadLeft=80;
+                brain.gun.reloadLeft=SoldierKind.kitReload(brain.kind,kit);
             }
         }
         // Accelerate an already approved move. Stop, retreat, cover and player overrides keep priority.
@@ -992,7 +992,7 @@ public final class SoldierBrainGoal extends Goal {
     /** The campaign's soldier: players, their vehicles and aircraft (as before) and the nearest of the player's soldiers. */
     private double kitRange(int kind){
         int kit=s instanceof SoldierMob member?member.kit():0;
-        return switch(kit){case 1,2->75;case 3->250;case 4->180;case 5->170;default->SoldierKind.RANGE[kind];};
+        return SoldierKind.kitRange(kind,kit);
     }
     private void lookEnemy(ServerLevel l, SoldierSquad squad, long tickNow) {
         int kind = brain.kind;

@@ -20,6 +20,18 @@ public final class SupplyEvents {
     }
     @SubscribeEvent(priority=EventPriority.LOWEST)
     public static void attach(PlayerInteractEvent.RightClickBlock e){
+        // Sneaking with a BlockItem normally bypasses Block.use and places a module.
+        if(e.getHand()==net.minecraft.world.InteractionHand.MAIN_HAND&&e.getLevel().hasChunkAt(e.getPos())){
+            var block=e.getLevel().getBlockState(e.getPos()).getBlock();
+            if(block instanceof SupplyBlock||block instanceof FobPart){
+                if(!e.getEntity().isShiftKeyDown()||!"create:wrench".equals(Warehouse.key(e.getItemStack()))){
+                    if(e.getUseBlock()!=net.minecraftforge.eventbus.api.Event.Result.DENY)
+                        e.setUseBlock(net.minecraftforge.eventbus.api.Event.Result.ALLOW);
+                    e.setUseItem(net.minecraftforge.eventbus.api.Event.Result.DENY);
+                }
+                return;
+            }
+        }
         if(e.getEntity() instanceof ServerPlayer p&&p.isShiftKeyDown()&&p.getItemInHand(e.getHand()).isEmpty()
             &&Warehouse.mark(p,e.getPos()))p.displayClientMessage(Component.literal("已接入后勤仓库，仅接收对应弹药、建材与燃料"),true);
     }
@@ -47,7 +59,7 @@ public final class SupplyEvents {
         var sources=new ArrayList<FrontDepot>();
         int polls=0;
         for(var p:book.posts.values()){
-            if(p.field&&p.built()&&now>=p.nextScan&&polls<2){
+            if(p.field&&now>=p.nextScan&&polls<2){
                 PostSites.refresh(l,book,p);polls++;
             }
             if(Warehouse.pull(l,p))book.setDirty();

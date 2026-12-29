@@ -11,7 +11,7 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraftforge.registries.ForgeRegistries;
 import static com.yourname.radaraddon.factory.client.ConsoleCanvas.*;
-import static com.yourname.radaraddon.factory.client.FobTerminalScreen.*;
+
 
 /** The physical terminal and command map render the same read-only server manifest. */
 final class DepotPanel {
@@ -27,8 +27,52 @@ final class DepotPanel {
     private static final int LINES=7, STOCK_ROWS=9;
     private CompoundTag selected,goods,dest;
 
+    static String unitName(String model) {
+        return switch(model) {
+            case "infantry" -> "步兵班组";
+            case "ifv8" -> "IFV8 步兵战车";
+            case "n54","n90m","n1000" -> model.toUpperCase(java.util.Locale.ROOT)+" 主战坦克";
+            case "z90m" -> "Z90M 装甲车";
+            case "truck" -> "运输卡车";
+            case "ch53" -> "CH-53 运输机";
+            case "rseji" -> "武装直升机";
+            case "rseji-aa" -> "防空武直";
+            case "rseji-AGM" -> "反装甲武直";
+            case "rseji-rk" -> "火箭武直";
+            case "rseji-tv" -> "长钉电视制导武直";
+            case "rseji-kh38" -> "KH-38MT 武直";
+            case "attack" -> "对地攻击机";
+            case "fighter" -> "重型战斗机";
+            case "il76" -> "IL-76 运输机";
+            case "industrial_materials" -> "工业建材";
+            case "fuel_supply" -> "燃料补给";
+            default -> model;
+        };
+    }
+    static String poolName(CompoundTag row) {
+        String model=row.getString("model");
+        boolean hired=row.getBoolean("mercenary");
+        if("infantry".equals(model)||"squad".equals(model)) {
+            // The server sends the actual squad type, including the hire marker.
+            String name=row.getString("name").strip();
+            if(!name.isEmpty() && !name.equals(model) && !name.equals("infantry · 雇佣")) return name;
+        }
+        return (hired?"雇佣 ":"")+unitName(model);
+    }
+    static String poolStatus(CompoundTag row){
+        int remaining=row.getInt("remaining");
+        return row.getString("status")+(remaining>0?" "+remaining+"s":"");
+    }
+    String summary(){
+        int total=0,home=0,deployed=0;
+        for(int[] n:totals.values()){total+=n[0];home+=n[1];deployed+=n[2];}
+        return "编制 "+total+"   待命 "+home+"   出战 "+deployed;
+    }
+    static String transferKey(String target,String cargo,String mode,boolean deploy){
+        return target+"|"+cargo+"|"+mode+(deploy?"|deploy":"");
+    }
     private int[] group(String name){return totals.computeIfAbsent(name,k->new int[5]);}
-    private void refresh(CompoundTag state) {
+    void refresh(CompoundTag state) {
         if(last==state)return;
         last=state;
         totals.clear();models.clear();names.clear();
@@ -55,7 +99,7 @@ final class DepotPanel {
             groupPage=Math.max(0,models.indexOf(focus))/LINES;
         }
     }
-    private String label(String key) {
+    String label(String key) {
         return names.computeIfAbsent(key,k->{
             if(SupplyRules.MATERIALS.equals(k)||SupplyRules.FUEL.equals(k))return unitName(k.substring(k.indexOf(':')+1));
             if("createbigcannons:autocannon_cartridge".equals(k))return "机炮弹";
@@ -222,7 +266,7 @@ final class DepotPanel {
         ui.button(212,222,26,18,"−",AQUA,false,amount>1?()->amount=Math.max(1,amount-(Screen.hasShiftDown()?16:1)):null);
         ui.button(362,222,26,18,"+",AQUA,false,amount<max?()->amount=Math.min(max,amount+(Screen.hasShiftDown()?16:1)):null);
         ui.label(251,227,105,"× "+amount+"   /   "+max,PAPER);
-        String key=target+"|"+(byUnit?unit:cargo)+"|auto";
+        String key=transferKey(target,byUnit?unit:cargo,"auto",false);
         String mode=link(state,dest);
         boolean send=!mode.isEmpty()&&
                 (byUnit?selected.getBoolean("home"):goods.getInt("count")>0);
