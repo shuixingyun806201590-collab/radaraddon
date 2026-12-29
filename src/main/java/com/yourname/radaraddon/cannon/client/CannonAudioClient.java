@@ -70,7 +70,7 @@ public final class CannonAudioClient {
         motors.put(gun,now+4);
         var sound=new SimpleSoundInstance(MOTOR,SoundSource.BLOCKS,(float)(.085*(1-d/24)),1,RANDOM,
                 false,0,SoundInstance.Attenuation.NONE,source.x,source.y,source.z,false);
-        if (!RadarAudioClient.playFrames(sound,RadarPcmMixer.delayFrames(d),false)) mc.getSoundManager().play(sound);
+        if (!RadarAudioClient.playFrames(sound,Math.round(d / 343 * RadarPcmMixer.RATE),false)) mc.getSoundManager().play(sound);
     }
     private static int budget;
     private CannonAudioPacket packet;
@@ -116,7 +116,8 @@ public final class CannonAudioClient {
         if (!Double.isFinite(d)) return;
         boolean direct = pass || p.onShip() && p.shipId == cockpit(mc);
         boolean pcm = HitSfxClientConfig.independentAudio();
-        long frames = direct ? 0 : RadarPcmMixer.delayFrames(d);
+        boolean turret = packet.gun()==com.yourname.radaraddon.cannon.AircraftCannonProfile.BELLY_30;
+        long frames = direct ? 0 : turret ? Math.round(d / 343 * RadarPcmMixer.RATE) : RadarPcmMixer.delayFrames(d);
         // Keep the continuous bed's start/stop envelope in source order. Its final partial tick,
         // and the entire one-shot propagation time, are scheduled on the sample clock.
         boolean movingBed = packet.gun().rapid() && packet.action() <= STOP;

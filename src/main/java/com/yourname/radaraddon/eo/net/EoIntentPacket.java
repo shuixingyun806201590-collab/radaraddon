@@ -17,6 +17,10 @@ public record EoIntentPacket(BlockPos pos, UUID session, long sequence, EoAction
     public static final int BEGIN_SUBVIEW = 1;
     /** Mouse-flight subview; may command a real, available designator on this aircraft without taking the main view. */
     public static final int BEGIN_FLIGHT_SUBVIEW = 2;
+    /** ENTER from the flight view requests a native pod on the pilot's own ship. */
+    public static final int ENTER_FLIGHT_SUBVIEW = 2;
+    /** TRACK from a deliberate pilot press. Ordinary TRACK carries a seeker mode ordinal. */
+    public static final int TRACK_TURRET = 0x100;
     /** AIM_WORLD mode bit: the operator is moving the sight (the server follows it, not its own track). */
     public static final int AIM_SLEWING = 1;
     public EoIntentPacket(BlockPos pos, UUID session, long sequence, EoAction action,

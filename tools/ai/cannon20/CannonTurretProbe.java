@@ -190,7 +190,7 @@ public final class CannonTurretProbe {
         Vec3 pivot=VsPhysics.pointToWorld(clientHull,Vec3.atCenterOf(turret),true);
         check(pivot!=null,"client hull transform");
         if (wide) view(pivot.add(0,-.95,-1.75),6.6,-1.25,-2.15,48);
-        else view(pivot.add(0,-.32,-.56),3.65,-1.48,-2.65,35);
+        else view(pivot.add(0,-.48,-.56),4.15,-1.48,-2.65,38);
     }
 
     private static void write(com.mojang.blaze3d.platform.NativeImage image,String name) throws IOException {
@@ -202,7 +202,15 @@ public final class CannonTurretProbe {
         System.out.println("CTURRET_WRITE turret-"+name+" t="+age+" mode="+mode+" yaw="+yaw+" pitch="+pitch+
                 " clear="+clear+" shots="+fired+" ship="+shipWorld+" lock="+point+" target="+targetWorld);
     }
+    private static boolean synced(Minecraft mc) {
+        return mc.level.getBlockEntity(turret) instanceof BellyTurretCannonBlockEntity b
+                && Math.abs(b.yawDegrees(1)-yaw)<.5 && Math.abs(b.pitchDegrees(1)-pitch)<.5
+                && b.canFire()==clear && b.trackingMode().equals(mode);
+    }
     private static void photo(Minecraft mc,String name) throws IOException {
+        if (turret!=null && mc.level.getBlockEntity(turret) instanceof BellyTurretCannonBlockEntity b)
+            System.out.println("CTURRET_CLIENT "+name+" yaw="+b.yawDegrees(1)+" pitch="+b.pitchDegrees(1)
+                    +" ready="+b.canFire()+" mode="+b.trackingMode()+" eye="+mc.gameRenderer.getMainCamera().getPosition());
         try (var image=Screenshot.takeScreenshot(mc.getMainRenderTarget())) {write(image,name);}
     }
     private static void sample(Minecraft mc,boolean impact) {
@@ -320,9 +328,8 @@ public final class CannonTurretProbe {
         }
         // Rear skids sit on a level, narrow stand. The suspended nose has free space underneath.
         for(int x=-11;x<=11;x++) for(int z=-2;z<=5;z++) {
-            // The transparent pad at the axis leaves the stowed belly camera's boom clear.
+            // Leave the belly camera path empty, including non-rendering colliders.
             if(Math.abs(x)>=2 || z>=2) put(stand.offset(x,-2,z),Blocks.POLISHED_DEEPSLATE);
-            else if(z>=0) put(stand.offset(x,-2,z),Blocks.BARRIER);
         }
         for(int x=-15;x<=24;x++) for(int z=-37;z<=-4;z++) {
             Block b=x%5==0 || z%5==0 ? Blocks.POLISHED_ANDESITE : Blocks.SMOOTH_STONE;
@@ -456,7 +463,7 @@ public final class CannonTurretProbe {
         p.yRotO=-155f;
     }
     private static void jump(Minecraft mc) {
-        GLFW.glfwSetWindowSize(mc.getWindow().getWindow(),864,486);
+        GLFW.glfwSetWindowSize(mc.getWindow().getWindow(),768,432);
         mc.resizeDisplay();
         mc.options.guiScale().set(1);
         mc.resizeDisplay();
@@ -514,7 +521,8 @@ public final class CannonTurretProbe {
                         " seat="+CraftClient.turretMode()+" yaw="+yaw+" pitch="+pitch+" fire="+clear+" lock="+mode+
                         " T="+FlightPhotoView.selected()+" blend="+FlightPhotoView.blend()+" EO="+FlightPhotoOptics.code()+
                         " source="+EoClientSession.position()+" ready="+EoClientSession.ready()+
-                        " aim="+(state==null?null:state.aim)+" point="+point+" ship="+shipWorld+" shots="+fired);
+                        " client="+(turret!=null && mc.level.getBlockEntity(turret) instanceof BellyTurretCannonBlockEntity b ? b.yawDegrees(1)+","+b.pitchDegrees(1) : "-")
+                        +" aim="+(state==null?null:state.aim)+" point="+point+" ship="+shipWorld+" shots="+fired);
             }
             check(ticks<420 && (first==0 || System.nanoTime()-first<720_000_000_000L),"timeout "+step);
             advance(mc);
@@ -604,7 +612,7 @@ public final class CannonTurretProbe {
             }
             case ASSIST -> {
                 if(ticks==1) aim(-31,12);
-                if(!waitFor(yaw < -23 && pitch>4 && clear,7)) return;
+                if(!waitFor(yaw < -23 && pitch>4 && clear && synced(mc),7)) return;
                 Vec3 v=TurretSight.input(mc);
                 check(v!=null && v.dot(CraftClient.aimDirection())>.999,"ASSIST source");
                 photo(mc,"b-assist-hud");
@@ -618,7 +626,7 @@ public final class CannonTurretProbe {
                 go(Step.RIGHT);
             }
             case RIGHT -> {
-                if(!waitFor(yaw>23 && pitch>7 && clear,8)) return;
+                if(!waitFor(yaw>23 && pitch>7 && clear && synced(mc),8)) return;
                 photo(mc,"b-assist-right");
                 cockpit(mc);
                 aim(150,-25);
@@ -626,7 +634,7 @@ public final class CannonTurretProbe {
                 go(Step.LIMIT);
             }
             case LIMIT -> {
-                if(!waitFor(yaw>=109.95 && pitch<=-10.95 && !clear,5)) return;
+                if(!waitFor(yaw>=109.95 && pitch<=-10.95 && !clear && synced(mc),7)) return;
                 if(!held) {
                     photo(mc,"b-limit");
                     button(true);
@@ -650,7 +658,7 @@ public final class CannonTurretProbe {
             }
             case CAMERA -> {
                 manual(mc);
-                if(!waitFor(yaw>13 && yaw<48 && pitch>22 && clear,8) || frames<4) return;
+                if(!waitFor(yaw>13 && yaw<48 && pitch>22 && clear && synced(mc),8) || frames<4) return;
                 Vec3 v=TurretSight.input(mc);
                 check(CraftClient.turretMode()==2 && CraftClient.aimDirection()==null && v!=null && v.y<-.30,
                         "MANUAL source");
@@ -680,6 +688,11 @@ public final class CannonTurretProbe {
                 go(Step.SELECT);
             }
             case SELECT -> {
+                if (ticks%32==0) {
+                    Vec3 eyePos=CraftClient.photoPosition(),look=Vec3.directionFromRotation(CraftClient.photoPitch(),CraftClient.photoYaw());
+                    var hit=eyePos==null ? null : com.yourname.radaraddon.vs2.WorldShipRayClip.clip(mc.level,eyePos,eyePos.add(look.scale(600)),shipId);
+                    System.out.println("CTURRET_PICK fresh="+EoClientSession.observationFresh()+" eye="+eyePos+" ray="+look+" hit="+hit);
+                }
                 if(ticks<24 || frames<5 || !EoClientSession.observationFresh()) return;
                 Vec3 camera=CraftClient.photoPosition();
                 if(camera==null)return;

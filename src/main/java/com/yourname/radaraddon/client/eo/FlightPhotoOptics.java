@@ -21,7 +21,7 @@ public final class FlightPhotoOptics {
     private static EoStatePacket observation;
     private static boolean wasF, wasG, wasL, breakRequested, marking;
     private static int scan, searching, aligning;
-    private static boolean confirmAfterToggle, watchForRack;
+    private static boolean confirmAfterToggle, watchForRack, turretRequest;
     private static long aimTick, aimSequence;
     private FlightPhotoOptics() {}
 
@@ -37,12 +37,12 @@ public final class FlightPhotoOptics {
 
     /** Only an acknowledged PT / AREA may be shown as a turret lock. */
     public static boolean turretLocked() {
-        return source.ready() && !breakRequested && track.locked() && !track.memory()
+        return turretRequest && source.ready() && !breakRequested && track.locked() && !track.memory()
                 && EoClientSession.observationFresh() && FlightPhotoSource.turret(Minecraft.getInstance()) != null;
     }
 
     static boolean turretTracking() {
-        return (track.pending() || track.locked()) && FlightPhotoSource.turret(Minecraft.getInstance()) != null;
+        return turretRequest && (track.pending() || track.locked()) && FlightPhotoSource.turret(Minecraft.getInstance()) != null;
     }
 
     public static boolean resumeLens() { return source.ready() && track.keep(marking); }
@@ -114,7 +114,7 @@ public final class FlightPhotoOptics {
         requested = hint = null;
         lastPoint = fixed = null;
         observation = null;
-        breakRequested = false;
+        breakRequested = turretRequest = false;
         aligning = 0;
         if (resetDisplay) EoTrackFollow.reset();
     }
@@ -222,7 +222,8 @@ public final class FlightPhotoOptics {
         if (aligning > 0 && state.ackSeq >= aimSequence && state.tick >= aimTick + 2
                 && OpticalTargetRef.finite(state.aim)) {
             if (requested.covers(mc, state.aim)) {
-                EoClientSession.action(EoAction.TRACK);
+                if (turretRequest) EoClientSession.trackTurret();
+                else EoClientSession.action(EoAction.TRACK);
                 track.request(EoClientSession.lastSentSequence());
                 aligning = 0;
                 return;
@@ -299,7 +300,7 @@ public final class FlightPhotoOptics {
         boolean cancel = EoKeyLatch.consume(EoKeys.UNTRACK) || g && !wasG;
         wasG = g;
         if (focused && cancel) {
-            if (FlightPhotoView.selected() && source.ready() && FlightPhotoSource.turret(mc) != null && !marking)
+            if (FlightPhotoView.selected() && source.ready() && !source.rack() && FlightPhotoSource.turret(mc) != null && !marking)
                 release();
             else stop();
             return;
@@ -379,6 +380,7 @@ public final class FlightPhotoOptics {
             sendReference(now, !lock && CraftClient.photoSlewing(), point);
         }
         if (lock) {
+            turretRequest = confirm && !marking && FlightPhotoSource.turret(mc) != null;
             requested = hint;
             hint = null;
             aimTick = state.tick;

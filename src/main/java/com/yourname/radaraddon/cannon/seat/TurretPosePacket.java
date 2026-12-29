@@ -2,6 +2,8 @@ package com.yourname.radaraddon.cannon.seat;
 
 import com.yourname.radaraddon.network.SafeClientDispatch;
 import java.util.function.Supplier;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import java.util.HashSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
@@ -27,7 +29,16 @@ public record TurretPosePacket(ResourceLocation dimension, BlockPos mount, int p
         ctx.setPacketHandled(true);
     }
     public void send(ServerLevel level) {
-        for (var player : level.getChunkSource().chunkMap.getPlayers(new ChunkPos(mount),false))
+        // Shipyard chunks have a separate VS audience, including observers outside the vanilla view square.
+        var chunk = new ChunkPos(mount);
+        var audience = new HashSet<>(level.getChunkSource().chunkMap.getPlayers(chunk,false));
+        Object ship = VsPhysics.shipAt(level,mount);
+        if (ship != null) {
+            audience.addAll(VsPhysics.playersWatchingShipChunk(level,chunk.x,chunk.z));
+            var control = TurretControl.current(level,ship);
+            if (control != null) audience.add(control.pilot());
+        }
+        for (var player : audience)
             SeatCannonNetwork.CHANNEL.sendTo(this,player.connection.connection,NetworkDirection.PLAY_TO_CLIENT);
     }
 }
