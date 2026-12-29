@@ -1,7 +1,9 @@
 package com.yourname.radaraddon.cannon.client;
 
 import com.yourname.radaraddon.cannon.AircraftCannonProfile;
+import com.yourname.radaraddon.cannon.CannonAmmo;
 import com.yourname.radaraddon.cannon.CannonFxPacket;
+import com.yourname.radaraddon.cannon.CannonVisuals;
 import com.yourname.radaraddon.cannon.CannonShake;
 import com.yourname.radaraddon.client.ClientPacketHooks;
 import com.yourname.radaraddon.network.ScreenShakePacket;
@@ -31,28 +33,36 @@ import net.minecraftforge.fml.common.Mod;
 /** Client-only short-lived effects. One accepted packet describes a volley, not every projectile. */
 @Mod.EventBusSubscriber(modid = "radaraddon", value = Dist.CLIENT)
 public final class CannonEffects {
-    static final int FLAME = 0, SMOKE = 1, SPARK = 2, CASE = 3, SOOT = 4, WISP = 5, FLASH = 6;
-    // Fixed pool and tick quota. Reserve the last slots for fire, including distant VT bursts.
-    static final int CAPACITY = 384;
-    private static final CannonPuff[] POOL = new CannonPuff[CAPACITY];
+    static final int FLAME = 0, SMOKE = 1, SPARK = 2, CASE = 3, SOOT = 4, WISP = 5, FLASH = 6, SHOCK = 7;
+    private static final CannonPuffs POOL = new CannonPuffs();
     private static final Random RNG = new Random();
     private static final BlockPos.MutableBlockPos CELL = new BlockPos.MutableBlockPos();
     private static ClientLevel world;
-    private static int live, births, casings;
-    private static final int MAX_BIRTHS = 88;
+    private static final CannonCasings CASINGS = new CannonCasings();
     private CannonEffects() {}
 
     private static double noise() { return 2*RNG.nextDouble() - 1; }
     private static double vary(double x) { return x * (1 + noise()*.19); }
 
-    public static void emit(CannonFxPacket packet) {
-        Minecraft mc = Minecraft.getInstance();
-        ClientLevel level = mc.level;
-        if (level == null || !VsPhysics.isLiveLevel(level) || !packet.muzzle().sane()) return;
+    private static boolean ready(ClientLevel level) {
+        if (level == null || !VsPhysics.isLiveLevel(level)) return false;
         if (level != world) {
             reset();
             world = level;
         }
+        return true;
+    }
+
+    private static int detail(Minecraft mc, double distanceSquared) {
+        ParticleStatus options = mc.options.particles().get();
+        return options == ParticleStatus.MINIMAL || distanceSquared > 118*118 ? 0
+                : options == ParticleStatus.DECREASED || distanceSquared > 53*53 ? 1 : 2;
+    }
+
+    public static void emit(CannonFxPacket packet) {
+        Minecraft mc = Minecraft.getInstance();
+        ClientLevel level = mc.level;
+        if (!ready(level) || !packet.muzzle().sane()) return;
         Vec3 origin = ShipAnchor.resolve(level, packet.muzzle());
         Vec3 eye = mc.gameRenderer.getMainCamera().getPosition();
         double distance = origin.distanceToSqr(eye);
@@ -60,12 +70,11 @@ public final class CannonEffects {
         // A close concussion still reaches the camera when the particle budget is saturated.
         int range = CannonShake.far(packet.gun().caliberMm);
         if (distance < range*range) shake(mc, packet, eye.subtract(origin), Math.sqrt(distance));
-        if (births >= MAX_BIRTHS || live >= POOL.length) return;
-        ParticleStatus options = mc.options.particles().get();
-        int detail = options == ParticleStatus.MINIMAL || distance > 118*118 ? 0
-                : options == ParticleStatus.DECREASED || distance > 53*53 ? 1 : 2;
+        if (packet.airburst() && POOL.full()) return;
+        int detail = detail(mc, distance);
         if (packet.airburst()) {
-            airburst(origin, packet.gun(), detail);
+            if (packet.gun().accepts(CannonAmmo.VT))
+                blast(origin, CannonVisuals.of(packet.gun()), CannonAmmo.VT, false, detail);
         } else if (packet.forward().lengthSqr() > .001 && packet.right().lengthSqr() > .001) {
             volley(origin, packet, detail);
         }
@@ -92,48 +101,67 @@ public final class CannonEffects {
         Vec3 up = right.cross(bore).normalize();
         Vec3 drift = packet.velocity();
         if (!Double.isFinite(drift.lengthSqr()) || drift.lengthSqr() > 256) drift = Vec3.ZERO;
-        double size = vary(switch (gun.caliberMm) {
-            case 12 -> .32;
-            case 20 -> .45;
-            case 30 -> gun.rapid() ? .61 : .55;
-            case 40 -> .76;
-            case 57 -> .96;
-            default -> 1.11;
-        });
-        boolean brake = gun.sliding();
-        Vec3 axis = scatter(bore, right, up, .065);
-        flare(origin, packet.muzzle(), axis, size, brake ? 2.02 : 1.57);
-        if (brake && detail > 0) {
-            // Offset the two vents slightly aft of the crown, with independent lengths and elevation.
+        CannonVisuals fx = CannonVisuals.of(gun);
+        CannonSurfaceFx.fire(packet, origin, bore, right);
+        // Brass has an independent budget. One volley can eject several cases even when smoke is full.
+        Vec3 port = origin.subtract(bore.scale((gun.halfLength*2 + 6.5)/16))
+                .subtract(right.scale(.9/16)).subtract(up.scale((gun.large() ? 4.25 : 3.25)/16));
+        for (int i = 0; i < packet.fired(); ++i) {
+            Vec3 toss = up.scale(-vary(.16)).add(right.scale(-vary(.15))).add(bore.scale(noise()*.046));
+            CannonPuff shell = spawn(CASE, port, toss, drift, CannonCasings.LIFE, fx.caseLength(), 1, .973);
+            shell.diameter = fx.caseDiameter();
+        }
+        if (POOL.full()) return;
+        Vec3 axis = scatter(bore, right, up, .15);
+        flare(origin, packet.muzzle(), axis, fx.flash(), fx.flashTicks());
+        boolean brake = fx.vent() > 0;
+        if (fx.shockRadius() > 0) {
+            double life = switch (fx.mm()) {
+                case 75 -> 6;
+                case 57 -> 5;
+                case 40 -> 4;
+                default -> 3;
+            };
+            spawn(SHOCK, origin, bore, Vec3.ZERO, life, fx.shockRadius(), .38, 1);
+        }
+        // The count is per pressure pulse. Keep both brake jets balanced as detail drops.
+        int count = detail == 2 ? fx.gunGasCount() : detail == 1 ? (fx.gunGasCount()+1)/2 : 0;
+        int wing = brake ? count/4 : 0;
+        if (brake) {
+            // The side windows share the same centreline about two pixels behind the muzzle.
+            Vec3 crown = origin.subtract(bore.scale(.13));
             for (int sign = -1; sign <= 1; sign += 2) {
-                Vec3 vent = scatter(right.scale(sign), up, bore, .15).subtract(bore.scale(.16)).normalize();
-                Vec3 tip = origin.subtract(bore.scale(.095));
-                flare(tip, packet.muzzle(), vent, vary(size*.49), 1.45);
-                spawn(SMOKE, tip, vent.scale(vary(.33*size)), drift, 10, .38*size, .38, .50);
+                Vec3 tip = crown.add(right.scale(sign*.1));
+                Vec3 vent = right.scale(sign).add(up.scale(noise()*.16)).subtract(bore.scale(vary(.29))).normalize();
+                flare(tip, packet.muzzle(), vent, fx.vent(), fx.flashTicks()*.83);
+                gas(tip, vent, up, bore, drift, fx, wing, fx.vent(), .32);
             }
         }
         if (detail > 0) {
-            int count = brake ? 2+detail : gun.rapid() ? 1 : detail;
-            for (int i = 0; i < count; ++i) {
-                Vec3 jet = scatter(axis, right, up, .13 + .036*i);
-                double thrust = size*(.68-.125*i);
-                spawn(SMOKE, origin.add(jet.scale(.13*size)), jet.scale(vary(thrust)), drift,
-                        brake ? 15 : gun.rapid() ? 8 : 11, size*(.45+.047*i),
-                        gun.rapid() ? .23 : .39, .47+.05*i);
-            }
+            gas(origin, axis, right, up, drift, fx, count - 2*wing, fx.flash(), .24);
             int countSparks = brake ? detail+1 : gun.rapid() ? 1 : detail;
             for (int i = 0; i < countSparks; ++i) {
                 Vec3 dir = scatter(axis, right, up, .19 + .11*i);
-                spawn(SPARK, origin.add(dir.scale(.34*size)), dir.scale(vary(.79*size)), drift,
-                        3.5, .023*size, .93, .71);
+                spawn(SPARK, origin.add(dir.scale(.34*fx.flash())), dir.scale(vary(.67*fx.flash())), drift,
+                        3.5, .015*fx.flash(), .93, .71);
             }
         }
-        if (detail == 2 && casings < 44) {
-            // Same local ejector as the block. Detached brass inherits velocity and gravity.
-            Vec3 port = origin.subtract(bore.scale((gun.halfLength*2 + 6.5)/16))
-                    .subtract(right.scale(.9/16)).subtract(up.scale((gun.large() ? 4.25 : 3.25)/16));
-            Vec3 toss = up.scale(-vary(.16)).add(right.scale(-vary(.15))).add(bore.scale(noise()*.046));
-            spawn(CASE, port, toss, drift, 20, .087 + .00146*gun.caliberMm, 1, .973);
+    }
+
+    private static void gas(Vec3 origin, Vec3 axis, Vec3 x, Vec3 y, Vec3 drift,
+                            CannonVisuals fx, int count, double extent, double fan) {
+        for (int i = 0; i < count; ++i) {
+            // Fast, narrow leading jet over a wider rolling base.
+            double layer = (i + RNG.nextDouble()) / count;
+            Vec3 dir = scatter(axis, x, y, fan*(.65 + layer));
+            double speed = extent*(.65 - .52*layer);
+            Vec3 at = origin.add(dir.scale((.07+.21*layer)*extent));
+            CannonPuff puff = spawn(SMOKE, at, dir.scale(vary(speed)), drift, fx.smokeTicks(),
+                    fx.smokeRadius()*(.74 + .26*layer), .65+RNG.nextDouble()*.23, .48+.12*layer);
+            if (puff == null) return;
+            puff.windX = -drift.x;
+            puff.windY = -drift.y;
+            puff.windZ = -drift.z;
         }
     }
 
@@ -157,42 +185,77 @@ public final class CannonEffects {
         return new Vec3(Math.cos(a)*plane, z, Math.sin(a)*plane);
     }
 
-    private static void airburst(Vec3 origin, AircraftCannonProfile gun, int detail) {
-        double size = vary(.63 + gun.caliberMm*.009);
-        Vec3 bias = radial().scale(.26*size);
-        spawn(FLASH, origin.add(bias), radial(), Vec3.ZERO, 2.35, size*.88, 1, .35);
-        int clouds = 4 + detail;
-        for (int i = 0; i < clouds; ++i) {
-            Vec3 dir = radial();
-            spawn(SOOT, origin.add(dir.scale(.17*size)), dir.scale(vary(.31*size)), Vec3.ZERO,
-                    21, size*.78, .83, .52);
+    /** Standalone impact packets can arrive on clients outside the gun's broadcast range. */
+    public static void splinter(Vec3 at, Vec3 velocity, double width) {
+        if (ready(Minecraft.getInstance().level))
+            spawn(SPARK, at, velocity, Vec3.ZERO, 3.5, width, .99, .8);
+    }
+
+    public static void burst(Vec3 at, AircraftCannonProfile gun, CannonAmmo ammo, boolean internal) {
+        if (ammo != CannonAmmo.HEI && ammo != CannonAmmo.APHE && ammo != CannonAmmo.VT) return;
+        Minecraft mc = Minecraft.getInstance();
+        if (!gun.accepts(ammo) || !ready(mc.level) || POOL.full()) return;
+        double distance = at.distanceToSqr(mc.gameRenderer.getMainCamera().getPosition());
+        if (Double.isFinite(distance) && distance <= 400*400)
+            blast(at, CannonVisuals.of(gun), ammo, internal, detail(mc, distance));
+    }
+
+    private static void blast(Vec3 origin, CannonVisuals fx, CannonAmmo ammo, boolean internal, int detail) {
+        boolean vt = ammo == CannonAmmo.VT;
+        double flash = fx.burstFlash(ammo), radius = fx.burstSmoke(ammo), speed = fx.fragmentSpeed(ammo);
+        Vec3 light = origin.add(radial().scale(flash*(vt ? .65 : .18)));
+        spawn(FLASH, light, radial(), Vec3.ZERO, internal ? 1.75 : vt ? 2.2 : 2.8, flash, 1, 1);
+        if (detail == 0 && !vt) return;
+        // Keep a dense centre. The lobes expand rapidly to the edge, then hang and disperse.
+        double life = fx.smokeTicks()*(vt ? 1.46 : internal ? 1.12 : 1.77);
+        spawn(SOOT, origin, Vec3.ZERO, Vec3.ZERO, life, radius, vt ? 1 : .66, .44);
+        int lobes = vt ? 4 + detail : detail + 1;
+        double phase = noise()*Math.PI;
+        for (int i = 0; i < lobes; ++i) {
+            double y = 1 - (2*i + 1.0)/lobes;
+            double r = Math.sqrt(1 - y*y), a = phase + 2.4*i + noise()*.16;
+            Vec3 dir = new Vec3(r*Math.cos(a), y, r*Math.sin(a));
+            spawn(SOOT, origin.add(dir.scale(.075*radius)), dir.scale(.18*radius), Vec3.ZERO,
+                    life*(1+noise()*.1), radius*(.74 + noise()*.045), vt ? .98 : .65, .46);
         }
-        for (int i = 0; i < 5 + 3*detail; ++i) {
+        // Lift soot above the dense base. The airburst keeps its compact silhouette.
+        int layers = vt ? 2 : 2 + detail;
+        for (int i = 1; i <= layers; ++i) {
+            double rise = (double)i/layers, a = phase + i*2.4;
+            double speedY = radius*rise*(vt ? .103 : .37);
+            Vec3 lift = new Vec3(.044*radius*Math.cos(a), speedY, .044*radius*Math.sin(a));
+            spawn(SOOT, origin, lift, Vec3.ZERO, life*(1 + .17*rise),
+                    radius*(.56+.32*rise), .88, .875);
+        }
+        int fragments = (vt ? 5 : 1) + 3*detail;
+        for (int i = 0; i < fragments; ++i) {
             Vec3 dir = radial();
-            spawn(SPARK, origin.add(bias).add(dir.scale(.23*size)), dir.scale(vary(.77*size)),
-                    Vec3.ZERO, 4.35, .049*size, .94, .81);
-            if (i < 3 + detail) {
-                spawn(WISP, origin.add(dir.scale(.31*size)), dir.scale(vary(.75*size)), Vec3.ZERO,
-                        14, size*.14, .52, .67);
+            spawn(SPARK, light.add(dir.scale(.33*flash)), dir.scale(speed*(1+noise()*.10)),
+                    Vec3.ZERO, internal ? 3 : 4.35, .043*flash, .99, .81);
+            if (vt && i < 2 + detail) {
+                spawn(WISP, origin.add(dir.scale(.26*radius)), dir.scale(vary(.88*speed)), Vec3.ZERO,
+                        life*.62, radius*.071, .58, .68);
             }
         }
     }
 
     private static CannonPuff spawn(int kind, Vec3 point, Vec3 motion, Vec3 drift,
                                     double life, double size, double opacity, double drag) {
-        boolean urgent = kind == FLASH || kind == FLAME;
-        if (births >= MAX_BIRTHS - (urgent ? 0 : 8) || live >= POOL.length - (urgent ? 0 : 28)) return null;
-        CannonPuff p = POOL[live];
-        if (p == null) POOL[live] = p = new CannonPuff();
-        live++;
-        births++;
-        if (kind == CASE) casings++;
+        double lifespan = switch (kind) {
+            case FLAME, SHOCK, CASE -> life;
+            case SMOKE, SOOT -> life * (1 + noise()*.08);
+            default -> vary(life);
+        };
+        CannonPuff p = kind == CASE ? CASINGS.next() : POOL.next(kind == FLASH || kind == FLAME, lifespan);
+        if (p == null) return null;
         p.kind = kind;
-        p.age = p.bounces = p.rest = 0;
-        p.anchor = null;
-        p.life = vary(life);
-        p.size = vary(size);
-        p.alpha = Math.min(1, vary(opacity));
+        p.bounces = p.rest = 0;
+        p.size = switch (kind) {
+            case CASE, SHOCK, SOOT, FLASH -> size;
+            case SMOKE -> size * (1 + noise()*.09);
+            default -> vary(size);
+        };
+        p.alpha = kind == SMOKE ? opacity : Math.min(1, vary(opacity));
         p.angle = noise()*Math.PI;
         p.roll = vary(.15)*(RNG.nextBoolean() ? 1 : -1);
         p.drag = drag;
@@ -217,11 +280,19 @@ public final class CannonEffects {
     }
 
     private static void advance(CannonPuff p) {
-        if (p.kind == FLAME || p.kind == FLASH) return;
+        if (p.kind == FLAME || p.kind == FLASH || p.kind == SHOCK) return;
         p.ox = p.x;
         p.oy = p.y;
         p.oz = p.z;
         if (p.bounces >= 2) return;
+        if (p.kind == SMOKE) {
+            // Inherit the carrier, then surrender momentum to the slipstream.
+            // Stationary guns have no slipstream, leaving only buoyancy and curl.
+            double wind = .14*Math.pow(.66, p.age-1);
+            p.vx += p.windX*wind;
+            p.vy += p.windY*wind;
+            p.vz += p.windZ*wind;
+        }
         p.x += p.vx+p.dx;
         p.y += p.vy+p.dy;
         p.z += p.vz+p.dz;
@@ -229,7 +300,7 @@ public final class CannonEffects {
         p.vy *= p.drag;
         p.vz *= p.drag;
         // Fast propellant escape, rapid braking, then slip behind the carrier and disperse.
-        double slip = p.kind == CASE ? .962 : p.kind == SPARK ? .87 : .71;
+        double slip = p.kind == CASE ? .962 : p.kind == SPARK ? .87 : p.kind == SMOKE ? .46 : .71;
         p.dx *= slip;
         p.dy *= slip;
         p.dz *= slip;
@@ -238,20 +309,22 @@ public final class CannonEffects {
             bounce(p);
         } else if (p.kind == SPARK) p.vy -= .026;
         else {
-            p.vy += .006;
-            p.vx += .003*Math.cos(p.angle+p.age*p.roll);
-            p.vz += .003*Math.sin(p.angle+p.age*p.roll);
+            double curl = p.kind == WISP ? .003 : (.008+.009*p.size);
+            p.vy += p.kind == SMOKE ? .019 + .012*p.size : .006;
+            p.vx += curl*Math.cos(p.angle+p.age*p.roll);
+            p.vz += curl*Math.sin(p.angle+p.age*p.roll);
         }
         if ((p.age & 3) == 0) p.light = light(p);
     }
 
     private static void bounce(CannonPuff p) {
         if (p.bounces >= 2 || p.y >= p.oy) return;
-        CELL.set(p.x, p.y-.016, p.z);
+        double clearance = p.diameter*.5;
+        CELL.set(p.x, p.y-clearance, p.z);
         if (!world.hasChunkAt(CELL)) return;
         var shape = world.getBlockState(CELL).getCollisionShape(world, CELL);
         if (shape.isEmpty()) return;
-        double top = CELL.getY() + shape.max(net.minecraft.core.Direction.Axis.Y) + .016;
+        double top = CELL.getY() + shape.max(net.minecraft.core.Direction.Axis.Y) + clearance;
         if (p.oy < top-.01 || p.y > top) return;
         p.y = top;
         p.vy = Math.min(.113, (p.oy-top)*.28+.028);
@@ -268,28 +341,22 @@ public final class CannonEffects {
         Minecraft mc = Minecraft.getInstance();
         if (world != mc.level) { reset(); return; }
         if (mc.isPaused()) return;
-        births = 0;
-        for (int i = live-1; i >= 0; --i) {
-            CannonPuff p = POOL[i];
-            if (++p.age - 1 >= p.life) {
-                if (p.kind == CASE) casings--;
-                p.anchor = null;
-                POOL[i] = POOL[--live];
-                POOL[live] = p;
-            } else advance(p);
-        }
+        POOL.tick();
+        CASINGS.tick();
+        for (int i = 0; i < CASINGS.size(); ++i) advance(CASINGS.get(i));
+        for (int i = 0; i < POOL.size(); ++i) advance(POOL.get(i));
     }
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void render(RenderLevelStageEvent event) {
-        if (live != 0 && event.getStage() == RenderLevelStageEvent.Stage.AFTER_PARTICLES
-                && world == Minecraft.getInstance().level) CannonFxDraw.draw(event, world, POOL, live);
+        if ((POOL.size() != 0 || CASINGS.size() != 0) && event.getStage() == RenderLevelStageEvent.Stage.AFTER_PARTICLES
+                && world == Minecraft.getInstance().level) CannonFxDraw.draw(event, world, POOL, CASINGS);
     }
 
     private static void reset() {
-        for (int i = 0; i < live; ++i) POOL[i].anchor = null;
         world = null;
-        live = births = casings = 0;
+        POOL.clear();
+        CASINGS.clear();
     }
 
     @SubscribeEvent public static void unload(LevelEvent.Unload event) {
@@ -301,8 +368,79 @@ public final class CannonEffects {
 
 final class CannonPuff {
     int age, kind, light, tint, bounces, rest;
-    double rx, ry, rz, distance;
-    double life, size, alpha, angle, roll, drag;
+    double rx, ry, rz, distance, windX, windY, windZ;
+    double life, size, alpha, angle, roll, drag, diameter;
     double x, y, z, ox, oy, oz, vx, vy, vz, dx, dy, dz;
     ShipAnchorPoint anchor;
+}
+
+/** Reserve the last slots for muzzle light and detonation flashes. */
+final class CannonPuffs {
+    static final int CAPACITY = 384, MAX_BIRTHS = 88;
+    private final CannonPuff[] slots = new CannonPuff[CAPACITY];
+    private int live, births;
+
+    int size() { return live; }
+    int births() { return births; }
+    boolean full() { return births >= MAX_BIRTHS || live >= CAPACITY; }
+    CannonPuff get(int i) { return slots[i]; }
+
+    CannonPuff next(boolean urgent, double life) {
+        if (births >= MAX_BIRTHS - (urgent ? 0 : 8) || live >= CAPACITY - (urgent ? 0 : 28)) return null;
+        CannonPuff p = slots[live];
+        if (p == null) slots[live] = p = new CannonPuff();
+        live++;
+        births++;
+        p.age = 0;
+        p.life = life;
+        return p;
+    }
+
+    void tick() {
+        births = 0;
+        for (int i = live - 1; i >= 0; --i) {
+            CannonPuff p = slots[i];
+            if (++p.age - 1 >= p.life) {
+                p.anchor = null;
+                slots[i] = slots[--live];
+                slots[live] = p;
+            }
+        }
+    }
+
+    void clear() {
+        for (int i = 0; i < live; ++i) slots[i].anchor = null;
+        live = births = 0;
+    }
+}
+
+/** Fixed lifetime makes expiration FIFO. Recycle the oldest slot under sustained fire. */
+final class CannonCasings {
+    static final int MAX_CASINGS = 160, LIFE = 28;
+    private final CannonPuff[] slots = new CannonPuff[MAX_CASINGS];
+    private int head, size;
+
+    int size() { return size; }
+    CannonPuff get(int i) { return slots[(head+i)%MAX_CASINGS]; }
+
+    CannonPuff next() {
+        int slot = (head+size)%MAX_CASINGS;
+        if (size == MAX_CASINGS) head = (head+1)%MAX_CASINGS;
+        else ++size;
+        CannonPuff p = slots[slot];
+        if (p == null) slots[slot] = p = new CannonPuff();
+        p.age = 0;
+        p.life = LIFE;
+        return p;
+    }
+
+    void tick() {
+        for (int i = 0; i < size; ++i) ++get(i).age;
+        while (size != 0 && get(0).age > LIFE) {
+            head = (head+1)%MAX_CASINGS;
+            --size;
+        }
+    }
+
+    void clear() { head = size = 0; }
 }

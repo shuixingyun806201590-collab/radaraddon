@@ -17,8 +17,6 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 
-import static com.yourname.radaraddon.bread.init.MianbaosModernwarfareModParticleTypes.*;
-
 /** Client side only. All local feedback comes from the same resolved contact. */
 public final class CannonImpactFx {
     private CannonImpactFx() {}
@@ -40,39 +38,53 @@ public final class CannonImpactFx {
             var p=hit.point();
             CannonTraces.stop(hit.id(),new Vec3(p.wx,p.wy,p.wz));
         }
-        if (hit.burst()==CannonImpact.Burst.NONE || hit.burst()==CannonImpact.Burst.CONTACT) {
+        CannonVisuals fx = CannonVisuals.of(hit.gun());
+        var burst = hit.burst();
+        if (burst==CannonImpact.Burst.NONE || burst==CannonImpact.Burst.CONTACT) {
             sound(hit,CannonImpact.cue(hit.kind(),material));
-            if (visible) contact(level,at,hit.flight(),hit.normal(),ammo,material,hit.kind(),false);
+            if (visible) contact(level,at,hit.flight(),hit.normal(),ammo,material,hit.kind(),fx.impactScale());
             if (ammo==CannonAmmo.API && hit.kind()!=HitSfxKind.RICOCHET &&
                     (material==HitSfxMaterial.STEEL || material==HitSfxMaterial.WOOD))
                 sound(hit,CannonAudioPacket.IGNITE);
         }
-        switch (hit.burst()) {
-            case NONE -> { return; }
-            case INTERNAL -> {
-                sound(hit,CannonAudioPacket.INTERNAL);
-                if (visible) internal(level,at);
-            }
-            case AIR -> {
-                sound(hit,CannonAudioPacket.AIRBURST);
-                CannonEffects.emit(new CannonFxPacket(hit.gun(),true,hit.point(),hit.flight(),EAST,Vec3.ZERO,hit.sourceShip()));
-                if (visible) {
-                    cloud(level,NEWSMOKE_2.get(),at,2,.18,.04);
-                    cloud(level,SHELLRACKEXPLODEPRACTICLEBLACKSMALL.get(),at,2,.12,.05);
-                    cloud(level,SHELLRACKEXPLODEPRACTICLEORANGESMALL.get(),at.add(.13,.08,-.14),1,.04,.03);
-                }
-            }
-            case CONTACT -> {
-                sound(hit,CannonAudioPacket.BLAST);
-                if (visible) {
-                    cloud(level,EXPLOSIONBLAST.get(),at,1,.08,.08);
-                    cloud(level,SHELLRACKEXPLODEPRACTICLEORANGESMALL.get(),at,2,.10,.04);
-                    if (hit.debris()) cloud(level,SHELLRACKEXPLODEPRACTICLEGRAY.get(),at,3,.12,.06);
-                }
-            }
+        if (burst.explosionSfx()) {
+            sound(hit,switch (burst) {
+                case INTERNAL -> CannonAudioPacket.INTERNAL;
+                case AIR -> CannonAudioPacket.AIRBURST;
+                case CONTACT -> CannonAudioPacket.BLAST;
+                case NONE -> throw new IllegalStateException("Unexpected blast cue");
+            });
+        }
+        if (!burst.explosionFlash()) return;
+        if (burst==CannonImpact.Burst.AIR) {
+            CannonEffects.emit(new CannonFxPacket(hit.gun(),true,hit.point(),hit.flight(),EAST,Vec3.ZERO,hit.sourceShip()));
+        } else if (visible) {
+            boolean delayed = burst==CannonImpact.Burst.INTERNAL;
+            Vec3 face = unit(hit.normal(),unit(hit.flight().scale(-1),UP));
+            Vec3 focus = delayed ? at : at.add(face.scale(.055+.1*fx.burstFlash(ammo)));
+            CannonEffects.burst(focus,hit.gun(),ammo,delayed);
+            debris(level,focus,face,material,fx,ammo,delayed);
         }
     }
 
+    private static void debris(ClientLevel level, Vec3 at, Vec3 face, HitSfxMaterial material,
+                               CannonVisuals fx, CannonAmmo ammo, boolean internal) {
+        ParticleOptions chips = switch (material) {
+            case WOOD -> Dust.WOOD;
+            case EARTH -> Dust.DIRT;
+            case WATER -> ParticleTypes.SPLASH;
+            case CONCRETE -> Dust.CHALK;
+            case STEEL -> Dust.METAL;
+        };
+        var r = level.random;
+        double speed = fx.fragmentSpeed(ammo)*(internal ? .42 : .65);
+        int fragments = 2 + fx.gunGasCount()/2;
+        for (int i=0; i<fragments; i++) {
+            Vec3 eject = face.scale(.2+r.nextDouble()*.5)
+                    .add(r.nextGaussian()*.52,r.nextDouble()*.85,r.nextGaussian()*.52).scale(speed);
+            ray(level,chips,at.add(eject.scale(.23)),eject);
+        }
+    }
 
     private static final Vec3 UP = new Vec3(0, 1, 0);
     private static final Vec3 EAST = new Vec3(1, 0, 0);
@@ -82,6 +94,7 @@ public final class CannonImpactFx {
         static final DustColorTransitionOptions EMBER = dust(1,.31f,.045f, .51f,.07f,.015f, .56f);
         static final BlockParticleOption CHALK = new BlockParticleOption(ParticleTypes.BLOCK, Blocks.DIORITE.defaultBlockState());
         static final BlockParticleOption DIRT = new BlockParticleOption(ParticleTypes.BLOCK, Blocks.DIRT.defaultBlockState());
+        static final BlockParticleOption METAL = new BlockParticleOption(ParticleTypes.BLOCK, Blocks.IRON_BLOCK.defaultBlockState());
         static final BlockParticleOption WOOD = new BlockParticleOption(ParticleTypes.BLOCK, Blocks.OAK_PLANKS.defaultBlockState());
 
         private static DustColorTransitionOptions dust(float r, float g, float b, float x, float y, float z, float size) {
@@ -89,9 +102,9 @@ public final class CannonImpactFx {
         }
     }
 
-    static void contact(ClientLevel level, Vec3 world, Vec3 direction, Vec3 normal,
-                        CannonAmmo ammo, HitSfxMaterial material, HitSfxKind kind, boolean lite) {
-        if (lite || level == null || material == null || kind == null || kind.flyby()
+    private static void contact(ClientLevel level, Vec3 world, Vec3 direction, Vec3 normal,
+                        CannonAmmo ammo, HitSfxMaterial material, HitSfxKind kind, double scale) {
+        if (level == null || material == null || kind == null || kind.flyby()
                 || (ammo != CannonAmmo.APDS && ammo != CannonAmmo.API && ammo != CannonAmmo.APHE)
                 || !finite(world)) return;
 
@@ -102,73 +115,52 @@ public final class CannonImpactFx {
         Vec3 at = world.add(n.scale(.045));
         switch (material) {
             case WOOD -> {
-                cloud(level, Dust.WOOD, at, 7, .067, .13);
+                cloud(level, Dust.WOOD, at, 3+(int)(6*scale), .067*scale, .18*scale);
                 if (ammo == CannonAmmo.API) {
                     cloud(level, ParticleTypes.SMALL_FLAME, at, 2, .04, .02);
                     cloud(level, Dust.EMBER, at, 3, .03, .02);
                 }
             }
             case EARTH -> {
-                cloud(level, Dust.DIRT, at, 5, .062, .10);
-                cloud(level, Dust.SOIL, at.add(n.scale(.06)), 3, .10, .045);
+                cloud(level, Dust.DIRT, at, 2+(int)(5*scale), .062*scale, .22*scale);
+                cloud(level, Dust.SOIL, at.add(n.scale(.06)), 3, .10*scale, .075*scale);
             }
             case WATER -> {
-                cloud(level, ParticleTypes.SPLASH, world.add(0,.035,0), 6, .046, .12);
-                for (int i=1;i<=3;i++) ray(level, ParticleTypes.SPLASH, at.add(0,i*.12,0), UP.scale(i*.09));
+                cloud(level, ParticleTypes.SPLASH, world.add(0,.035,0), 6, .046*scale, .14*scale);
+                for (int i=1;i<=3;i++) ray(level, ParticleTypes.SPLASH, at.add(0,i*.12*scale,0), UP.scale(i*.09*scale));
             }
             case CONCRETE -> {
-                cloud(level, Dust.CHALK, at, 6, .057, .12);
-                cloud(level, Dust.STONE, at.add(n.scale(.065)), 3, .095, .041);
+                cloud(level, Dust.CHALK, at, 3+(int)(5*scale), .057*scale, .2*scale);
+                cloud(level, Dust.STONE, at.add(n.scale(.065)), 3, .095*scale, .061*scale);
             }
-            case STEEL -> steel(level, at, v, n, ammo, kind);
+            case STEEL -> steel(level, at, v, n, ammo, kind, scale);
         }
     }
 
     private static void steel(ClientLevel level, Vec3 at, Vec3 v, Vec3 n,
-                              CannonAmmo ammo, HitSfxKind kind) {
-        if (kind == HitSfxKind.RICOCHET) {
-            Vec3 bounce = reflected(v, n);
-            // Offset the streak from the face so even a nearly tangential hit reads at low FPS.
-            for (int i = 0; i < 4; i++)
-                spark(level, at.add(bounce.scale(.025*i*i)), bounce, .105 + .088*i);
-            ray(level, SPARKWHITE.get(), at.add(bounce.scale(.34)), bounce.scale(.46));
-            return;
+                              CannonAmmo ammo, HitSfxKind kind, double scale) {
+        boolean skip = kind == HitSfxKind.RICOCHET;
+        boolean needle = ammo == CannonAmmo.APDS;
+        Vec3 axis = skip ? reflected(v,n) : n.subtract(v.scale(needle ? .42 : 1.55)).normalize();
+        Vec3 across = unit(axis.cross(n),axis.cross(Math.abs(axis.y)<.9 ? UP : EAST).normalize());
+        Vec3 along = axis.cross(across);
+        double spread = skip ? .09 : needle ? .57 : .21;
+        double speed = (skip ? 1.75 : needle ? 1.17 : .88)*scale;
+        int count = (int)(5+scale*(needle ? 9 : 5));
+        var r = level.random;
+        for (int i=0; i<count; i++) {
+            Vec3 dir = axis.add(along.scale(spread*r.nextGaussian()))
+                    .add(across.scale(spread*.45*r.nextGaussian())).normalize();
+            if (dir.dot(n)<0) dir=reflected(dir,n);
+            Vec3 jet = dir.scale(speed*(.4+.81*r.nextDouble()));
+            CannonEffects.splinter(at.add(jet.scale(r.nextDouble()*(skip ? .61 : .18))),jet,
+                    (.012+.014*r.nextDouble())*scale);
         }
-        if (ammo == CannonAmmo.APHE) {
-            cloud(level, SPARK.get(), at, 4, .021, .095);
-            return;
-        }
-        Vec3 across = unit(v.cross(n), n.cross(Math.abs(n.y) < .95 ? UP : EAST).normalize());
-        Vec3 along = n.cross(across);
-        if (ammo == CannonAmmo.APDS) {
-            // Wide, thin fan in the plane of incidence with one incandescent leading point.
-            Vec3 axis = n.add(along.scale(.19)).normalize();
-            for (int i = -2; i <= 2; ++i) {
-                if (i == 0) continue;
-                Vec3 fan = axis.add(along.scale(.55*i)).add(across.scale(i%2==0 ? .13 : -.11));
-                spark(level, at, fan, .41 - .06*Math.abs(i));
-            }
-            ray(level, SPARKWHITE.get(), at, axis.scale(.39));
-            ray(level, ParticleTypes.SMOKE, at, n.scale(.025).add(0,.022,0));
-        } else {
-            // Tight entry-face backspray. Only a reported penetration gets a forward spark.
-            Vec3 jet = n.subtract(v.scale(1.8)).normalize();
-            spark(level, at, jet.add(across.scale(.09)), .23);
-            spark(level, at, jet.subtract(across.scale(.13)), .17);
-            ray(level, SPARKWHITE.get(), at, jet.scale(.29));
-            if (kind == HitSfxKind.PENETRATE) spark(level, at, v, .34);
-            cloud(level, HEAVYMACHINEGUNFIREPARTICLE_2.get(), at, 1, 0, 0);
-            cloud(level, Dust.EMBER, at, 3, .033, .015);
-        }
-    }
-
-    /** Call once at the already resolved delayed APHE position. */
-    static void internal(ClientLevel level, Vec3 at) {
-        if (level == null || !finite(at)) return;
-        cloud(level, HEAVYMACHINEGUNFIREPARTICLE_1.get(), at, 1, 0, 0);
-        cloud(level, ParticleTypes.SMALL_FLAME, at, 3, .058, .029);
-        cloud(level, SPARK.get(), at, 4, .048, .14);
-        cloud(level, ParticleTypes.SMOKE, at, 2, .06, .036);
+        if (skip) return;
+        if (ammo==CannonAmmo.API) {
+            cloud(level,ParticleTypes.SMALL_FLAME,at,2,.045*scale,.015);
+            cloud(level,Dust.EMBER,at,3,.033*scale,.015);
+        } else ray(level,ParticleTypes.SMOKE,at,n.scale(.025).add(0,.022,0));
     }
 
     private static boolean finite(Vec3 p) {
@@ -181,11 +173,6 @@ public final class CannonImpactFx {
 
     private static Vec3 reflected(Vec3 v, Vec3 n) {
         return v.subtract(n.scale(2*v.dot(n))).normalize();
-    }
-
-    private static void spark(ClientLevel level, Vec3 at, Vec3 axis, double speed) {
-        // The existing warm spark halves its initial velocity on the client.
-        ray(level, SPARK.get(), at, axis.normalize().scale(2*speed));
     }
 
     private static void ray(ClientLevel level, ParticleOptions particle, Vec3 at, Vec3 velocity) {

@@ -1,0 +1,207 @@
+package com.yourname.radaraddon.cannon.client;
+
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.yourname.radaraddon.cannon.*;
+import com.yourname.radaraddon.vs2.ShipAnchorPoint;
+import io.netty.buffer.Unpooled;
+import java.util.Locale;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
+import static com.yourname.radaraddon.cannon.AircraftCannonProfile.*;
+import static com.yourname.radaraddon.cannon.CannonAmmo.*;
+
+/** Capture the real CPU mesh without a world, a game instance, or an OpenGL context. */
+public final class AutocannonVfxProfileTest implements VertexConsumer {
+    private static final AircraftCannonProfile[] ORDER = {HMG_127,SINGLE_20,SINGLE_30,SINGLE_40,SINGLE_57,SINGLE_75};
+    private static final double[][] EXPECTED = {
+        // width, length, flash, gas count, shock radius, casing scale, smoke ticks
+        {.038,2.0,.55,3,0,.55,3}, {.062,3.0,.95,6,.35,.75,14}, {.105,4.6,1.55,10,.90,1,30},
+        {.145,6,2.10,14,1.45,1.25,44}, {.195,7.6,2.85,18,2.10,1.55,60}, {.260,9.5,3.60,24,2.90,1.90,80}
+    };
+
+    private static void check(boolean ok, String what) {
+        if (!ok) throw new AssertionError(what);
+    }
+
+    private static void close(double actual, double expected, String what) {
+        check(Math.abs(actual - expected) < 1e-6, what + " " + actual + " != " + expected);
+    }
+
+    private double x, y, first, last, core, halo;
+    private int haloColor, vertices, peak;
+
+    @Override public VertexConsumer vertex(double x, double y, double z) {
+        this.x = x;
+        this.y = y;
+        first = Math.min(first, x);
+        last = Math.max(last, x);
+        return this;
+    }
+
+    @Override public VertexConsumer color(int r, int g, int b, int a) {
+        if (x == 0) {
+            int rgb = r << 16 | g << 8 | b;
+            if (rgb == 0xfffce8) {
+                core = Math.max(core, 2*Math.abs(y));
+                peak = Math.max(peak, a);
+            }
+            if (rgb == haloColor) halo = Math.max(halo, 2*Math.abs(y));
+        }
+        return this;
+    }
+
+    @Override public void endVertex() { vertices++; }
+    @Override public VertexConsumer uv(float u, float v) { return this; }
+    @Override public VertexConsumer overlayCoords(int u, int v) { return this; }
+    @Override public VertexConsumer uv2(int u, int v) { return this; }
+    @Override public VertexConsumer normal(float x, float y, float z) { return this; }
+    @Override public void defaultColor(int r, int g, int b, int a) {}
+    @Override public void unsetDefaultColor() {}
+
+    private static void mesh(AircraftCannonProfile gun, CannonAmmo ammo, int distance) {
+        var fx = CannonVisuals.of(gun);
+        var capture = new AutocannonVfxProfileTest();
+        capture.haloColor = switch (ammo) {
+            case HEI -> 0xff632a;
+            case API -> 0xffb440;
+            case APHE -> 0x7096ff;
+            case APDS -> 0xcadfff;
+            case VT -> 0xb6ffef;
+        };
+        // Only one block has been traversed since this tick began. The rest must come from history.
+        var start = new Vec3(-1,0,distance);
+        var v = new Vec3(8,0,0);
+        var shot = new CannonStreak(gun, new CannonTracePacket.Trace(73,start,v,ammo,true));
+        shot.to = start.add(v);
+        shot.count = shot.age = 3;
+        for (int i = 0; i < shot.count; i++) shot.path[i] = start.subtract(v.scale(i));
+        var draw = new CannonTrailMesh();
+        draw.frame(160,240,1080,1.42f);
+        draw.light(new Matrix4f(), capture, Vec3.ZERO, shot, .125);
+        String label = gun + "/" + ammo + " at " + distance;
+        check(capture.vertices > 0 && capture.vertices % 4 == 0 && capture.peak == 255, label);
+        close(capture.halo, fx.tracerWidth(), label + " halo");
+        close(capture.core, .42 * fx.tracerWidth(), label + " core");
+        close(-capture.first, fx.tracerLength(), label + " length");
+        close(capture.last, 0, label + " overshoot");
+        shot.hit = new Vec3(-2,0,distance);
+        shot.limit();
+        check(shot.terminal && shot.rewound && shot.to.equals(shot.hit), label + " late contact");
+    }
+
+    private static void profiles() {
+        for (int i = 0; i < ORDER.length; i++) {
+            var fx = CannonVisuals.of(ORDER[i]);
+            double[] actual = {fx.tracerWidth(),fx.tracerLength(),fx.muzzleFlashLen(),fx.gunGasCount(),
+                    fx.shockRingMaxR(),fx.casingScale(),fx.smokeLife()};
+            for (int j = 0; j < actual.length; j++) {
+                close(actual[j], EXPECTED[i][j], ORDER[i] + " column " + j);
+                if (i > 0) check(actual[j] > EXPECTED[i-1][j], "non-increasing column " + j);
+            }
+            System.out.printf(Locale.ROOT,
+                    "%s width=%.3f core=%.5f length=%.1f flash=%.2f gas=%d shock=%.2f casing=%.2f trail=%.0f%n",
+                    ORDER[i],actual[0],fx.coreWidth(),actual[1],actual[2],fx.gunGasCount(),actual[4],actual[5],actual[6]);
+        }
+        var light = CannonVisuals.of(HMG_127);
+        var large = CannonVisuals.of(SINGLE_75);
+        double width = large.tracerWidth()/light.tracerWidth();
+        double length = large.tracerLength()/light.tracerLength();
+        double flash = large.muzzleFlashLen()/light.muzzleFlashLen();
+        check(width >= 6 && length >= 4 && flash >= 6, "insufficient scale separation");
+        double a = CannonVisuals.of(SINGLE_40).vtCloud(), b = CannonVisuals.of(SINGLE_57).vtCloud(), c = large.vtCloud();
+        check(c > b && b > a && c/a > 1.5, "VT cloud");
+        for (var gun : AircraftCannonProfile.values()) {
+            for (var ammo : CannonAmmo.values()) if (gun.accepts(ammo)) {
+                mesh(gun,ammo,24);
+                mesh(gun,ammo,149);
+            }
+        }
+        System.out.printf(Locale.ROOT,"9 models, vertex checks at 24/149m PASS, ratios W=%.2f L=%.2f F=%.2f VT=%.2f%n",
+                width,length,flash,c/a);
+    }
+
+    private static void feedback() {
+        for (var ammo : new CannonAmmo[]{APDS,API}) {
+            for (int flags = 0; flags < 4; flags++) {
+                var burst = CannonImpact.burst(ammo, (flags&1)!=0, (flags&2)!=0);
+                check(!burst.explosionFlash() && !burst.explosionSfx(), "kinetic burst " + ammo);
+            }
+            for (var gun : ORDER) {
+                var fx = CannonVisuals.of(gun);
+                check(fx.burstFlash(ammo) == 0 && fx.burstSmoke(ammo) == 0, "kinetic flash " + gun);
+            }
+        }
+        System.out.println("APDS/API explosionFlash=false explosionSfx=false");
+    }
+
+    private static void packets() {
+        var ship = new ShipAnchorPoint(31,13,5,-3,16,64,8);
+        var forward = new Vec3(0,0,-1);
+        var right = new Vec3(1,0,0);
+        var drift = new Vec3(1.25,0,-.5);
+        var buf = new FriendlyByteBuf(Unpooled.buffer());
+        try {
+            CannonFxPacket.encode(new CannonFxPacket(HEAVY,false,ship,forward,right,drift,31,2),buf);
+            CannonFxPacket.encode(new CannonFxPacket(SINGLE_75,true,ShipAnchorPoint.world(20,64,8),
+                    forward,right,drift,93),buf);
+            var shot = CannonFxPacket.decode(buf);
+            var burst = CannonFxPacket.decode(buf);
+            check(!shot.airburst() && shot.gun()==HEAVY && shot.fired()==2 && shot.sourceShip()==31
+                    && shot.forward().equals(forward) && shot.right().equals(right) && shot.velocity().equals(drift),
+                    "partial volley codec");
+            check(burst.airburst() && burst.gun()==SINGLE_75 && burst.fired()==0 && burst.sourceShip()==93
+                    && burst.velocity().equals(drift) && buf.readableBytes()==0, "VT codec");
+        } finally { buf.release(); }
+        System.out.println("CannonFxPacket HEAVY fired=2/3, VT fired=0, trailing bytes=0");
+    }
+
+    private static void pressure() {
+        var trails = new CannonSmokeTrails();
+        var cases = new CannonCasings();
+        var puffs = new CannonPuffs();
+        var fx = CannonVisuals.of(HEAVY);
+        int brass = 0, particles = 0, smoke = 0;
+        check(HEAVY.volley == 3 && HEAVY.interval == 1, "expected 3600 RPM");
+        Vec3[] path = new Vec3[HEAVY.lifetime()+1];
+        for (int i = 0; i < path.length; i++) path[i] = new Vec3(i*HEAVY.speed(HEI),64,0);
+        for (int tick = 0; tick < 100; tick++) {
+            // One muzzle impulse per packet, one casing per shot, one span per shot per flight tick.
+            trails.advance();
+            puffs.next(true,fx.flashTicks());
+            puffs.next(false,3);
+            for (int i = 0; i < fx.gunGasCount(); i++) puffs.next(false,fx.smokeTicks());
+            puffs.next(false,3.5);
+            for (int i = 0; i < HEAVY.volley; i++) {
+                cases.next();
+                for (int age = 0; age <= tick && age < HEAVY.lifetime(); age++)
+                    trails.offer((tick-age)*HEAVY.volley+i,fx,path[age],path[age+1],0xc0c0c0);
+            }
+            particles = Math.max(particles,puffs.size());
+            brass = Math.max(brass,cases.size());
+            smoke = Math.max(smoke,trails.size());
+            check(puffs.births() <= CannonPuffs.MAX_BIRTHS && particles <= CannonPuffs.CAPACITY
+                    && brass <= CannonCasings.MAX_CASINGS && smoke <= CannonSmokeTrails.CAPACITY, "overflow at " + tick);
+            cases.tick();
+            puffs.tick();
+        }
+        check(brass == HEAVY.volley*(CannonCasings.LIFE+1) && particles > 0
+                && smoke == fx.smokeLife()*HEAVY.volley*HEAVY.lifetime(), "unexpected occupancy");
+        System.out.printf("3600 RPM x 100 ticks, peak particles=%d/%d trails=%d/%d casings=%d/%d%n",
+                particles,CannonPuffs.CAPACITY,smoke,CannonSmokeTrails.CAPACITY,brass,CannonCasings.MAX_CASINGS);
+        for (int i = 0; i < 80; i++) {
+            cases.tick();
+            puffs.tick();
+            trails.advance();
+        }
+        check(cases.size()==0 && puffs.size()==0 && trails.size()==0, "pool leak");
+    }
+
+    public static void main(String[] args) {
+        profiles();
+        feedback();
+        packets();
+        pressure();
+        System.out.println("AutocannonVfxProfileTest PASS, pools drained");
+    }
+}

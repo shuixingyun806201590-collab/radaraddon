@@ -31,7 +31,7 @@ final class CannonFxDraw {
     private static final ResourceLocation DUST = new ResourceLocation("radaraddon", "hit_dust");
     private static final ResourceLocation STREAK = new ResourceLocation("radaraddon", "hit_spark");
     private static final CannonFxDraw DRAW = new CannonFxDraw();
-    private final CannonPuff[] order = new CannonPuff[CAPACITY];
+    private final CannonPuff[] order = new CannonPuff[CannonPuffs.CAPACITY];
     private final Vector3f right = new Vector3f(), up = new Vector3f();
     private final Quaternionf spin = new Quaternionf();
     private final Vector3f corner = new Vector3f();
@@ -43,13 +43,13 @@ final class CannonFxDraw {
     private double age, t;
     private int light;
 
-    static void draw(RenderLevelStageEvent event, ClientLevel level, CannonPuff[] pool, int count) {
+    static void draw(RenderLevelStageEvent event, ClientLevel level, CannonPuffs pool, CannonCasings cases) {
         if (ParticleWaterDepth.skipFrame() || ShaderPipelineCompat.shadowPass()) return;
         Minecraft mc = Minecraft.getInstance();
         if (!(mc.getTextureManager().getTexture(TextureAtlas.LOCATION_PARTICLES) instanceof TextureAtlas atlas)
                 || !MESH.tryEnter()) return;
         try (WorldRenderState saved = new WorldRenderState(false)) {
-            DRAW.batch(event, level, pool, count, atlas);
+            DRAW.batch(event, level, pool, atlas, cases);
         } finally {
             MESH.discardQuiet();
             MESH.exit();
@@ -60,7 +60,7 @@ final class CannonFxDraw {
         }
     }
 
-    private void batch(RenderLevelStageEvent event, ClientLevel level, CannonPuff[] pool, int count, TextureAtlas atlas) {
+    private void batch(RenderLevelStageEvent event, ClientLevel level, CannonPuffs pool, TextureAtlas atlas, CannonCasings cases) {
         Vec3 eye = event.getCamera().getPosition();
         float partial = event.getPartialTick();
         matrix = event.getPoseStack().last().pose();
@@ -72,9 +72,8 @@ final class CannonFxDraw {
         flatU = (glow.getU0()+glow.getU1())*.5f;
         flatV = (glow.getV0()+glow.getV1())*.5f;
         int size = 0;
-        boolean brass = false;
-        for (int i = 0; i < count; ++i) {
-            CannonPuff q = pool[i];
+        for (int i = 0; i < pool.size(); ++i) {
+            CannonPuff q = pool.get(i);
             if (q.age-1+partial >= q.life) continue;
             if (q.anchor != null) {
                 Vec3 anchor = ShipAnchor.resolve(level, q.anchor);
@@ -88,7 +87,6 @@ final class CannonFxDraw {
             }
             q.distance = q.rx*q.rx+q.ry*q.ry+q.rz*q.rz;
             if (q.distance < .0225 || q.distance > 405*405) continue;
-            brass |= q.kind == CASE;
             int j = size++;
             while (j > 0 && order[j-1].distance < q.distance) {
                 order[j] = order[j-1];
@@ -96,7 +94,7 @@ final class CannonFxDraw {
             }
             order[j] = q;
         }
-        if (size == 0) return;
+        if (size == 0 && cases.size() == 0) return;
         Minecraft.getInstance().gameRenderer.lightTexture().turnOnLightLayer();
         RenderSystem.setShader(GameRenderer::getParticleShader);
         RenderSystem.setShaderTexture(0, TextureAtlas.LOCATION_PARTICLES);
@@ -104,16 +102,24 @@ final class CannonFxDraw {
         RenderSystem.depthFunc(GL11.GL_LEQUAL);
         RenderSystem.disableCull();
         RenderSystem.setShaderColor(1, 1, 1, 1);
-        if (brass) {
+        if (cases.size() > 0) {
             RenderSystem.depthMask(true);
             RenderSystem.disableBlend();
             buffer = MESH.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.PARTICLE);
-            for (int i = 0; i < size; ++i) if (order[i].kind == CASE) {
-                prepare(order[i], partial);
+            // Opaque brass needs depth, but no translucent sorting.
+            for (int i = 0; i < cases.size(); ++i) {
+                CannonPuff shell = cases.get(i);
+                shell.rx = shell.ox+(shell.x-shell.ox)*partial-eye.x;
+                shell.ry = shell.oy+(shell.y-shell.oy)*partial-eye.y;
+                shell.rz = shell.oz+(shell.z-shell.oz)*partial-eye.z;
+                shell.distance = shell.rx*shell.rx + shell.ry*shell.ry + shell.rz*shell.rz;
+                if (shell.distance < .0225 || shell.distance > 96*96) continue;
+                prepare(shell, partial);
                 caseMesh();
             }
             MESH.drawIfBuilding();
         }
+        if (size == 0) return;
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
         RenderSystem.depthMask(false);
@@ -124,6 +130,7 @@ final class CannonFxDraw {
                 case FLAME -> flame();
                 case SMOKE, SOOT, WISP -> cloud();
                 case FLASH -> flash();
+                case SHOCK -> shock();
                 case SPARK -> spark();
             }
         }
@@ -139,29 +146,100 @@ final class CannonFxDraw {
 
     private void flame() {
         // Layered off-axis exhaust. Travel is in world space so the length foreshortens down the bore.
-        double pulse = p.size*(.81 + .36*Math.sin(t*Math.PI) - .43*t*t);
+        double pulse = p.size*(1 - .61*t*t);
         double strength = (1-t*t)*p.alpha;
         double wobble = p.angle + p.roll*age;
-        double width = pulse*(.23+.055*t);
+        double width = pulse*(.24+.11*t);
         double dx = p.vx*pulse, dy = p.vy*pulse, dz = p.vz*pulse;
-        streak(dust, dx, dy, dz, .48, .63, width*1.13, 0x8d4024, strength*.70);
-        streak(glow, dx, dy, dz, .40, .59, width, mix(0xffbf58, 0xae4925, t), strength);
-        double u = .095*pulse*Math.cos(wobble), v = .095*pulse*Math.sin(wobble);
-        streak(dust, dx+u*right.x+v*up.x, dy+u*right.y+v*up.y, dz+u*right.z+v*up.z,
-                .78, .38, width*.46, 0xf1a149, strength*.76);
-        double core = Math.max(0, 1-Math.pow(t*1.17, 4));
-        if (core > 0) {
-            streak(glow, dx, dy, dz, .255, .415, width*.65, 0xfff3c6, core);
-            streak(glow, dx, dy, dz, .155, .24, width*.45, 0xfff6d9, core*.93);
+        int heat = t < .41 ? mix(0xfff3c7, 0xffb456, t/.41) : mix(0xffb456, 0x852b1a, (t-.41)/.59);
+        int shell = mix(0xd97437, 0x522f27, t);
+        streak(dust, dx, dy, dz, .48, .63, width*1.19, shell, strength*.85);
+        streak(glow, dx, dy, dz, .42, .72, width, mix(0xffbc5e, 0x8e301c, t), strength);
+        // Twisted lobes offset from the bore enclose a hotter, narrowing jet.
+        basis();
+        for (int i = 0; i < 4; ++i) {
+            double a = wobble + 1.57*i + .23*Math.cos(i+p.angle);
+            double reach = pulse*(.94+.19*Math.cos(2.3*i-wobble));
+            petal(a, reach, width*(.8+.22*Math.cos(wobble+3*i)), heat, shell, strength*.88);
+        }
+        streak(glow, dx, dy, dz, .30, .58, width*.72, heat, strength);
+        streak(glow, dx, dy, dz, .16, .32, width*.52, heat, strength*(1-t));
+        int tip = mix(0xfffce0, 0xf99842, t);
+        streak(glow, dx, dy, dz, .51, .20, width*.37, tip, strength*(1-t));
+        streak(glow, dx, dy, dz, .77, .14, width*.24, heat, strength*(1-t)*.89);
+    }
+
+    private void petal(double angle, double length, double width, int heat, int edge, double alpha) {
+        rim.set(tangent).mul((float)Math.cos(angle)).fma((float)Math.sin(angle), bitangent);
+        normal.cross(rim, last);
+        float left = dust.getU0(), mid = (left+dust.getU1())*.5f, right = dust.getU1();
+        float low = dust.getV0(), high = dust.getV1();
+        double bend = Math.sin(p.angle+angle)*width*.36;
+        tongue(.02*length, .05*width, -.14*width, left, low, heat, alpha);
+        tongue(.43*length, .35*width, -.79*width, mid, low, heat, alpha);
+        tongue(.43*length, .35*width, .79*width, mid, high, heat, alpha);
+        tongue(.02*length, .05*width, .14*width, left, high, heat, alpha);
+        tongue(.43*length, .35*width, -.79*width, mid, low, heat, alpha);
+        tongue(length, width, bend-.16*width, right, low, edge, alpha*.6);
+        tongue(length, width, bend+.16*width, right, high, edge, alpha*.6);
+        tongue(.43*length, .35*width, .79*width, mid, high, heat, alpha);
+    }
+
+    private void tongue(double axial, double radial, double lateral, float u, float v, int color, double alpha) {
+        vertex(normal.x*axial + rim.x*radial + last.x*lateral,
+                normal.y*axial + rim.y*radial + last.y*lateral,
+                normal.z*axial + rim.z*radial + last.z*lateral, u, v, color, alpha);
+    }
+
+    // A shallow, translucent pressure front around the bore. Fade on both sides
+    // of the crest, with a slight axial slope so the wave also reads edge-on.
+    private static final int SECTORS = 36;
+    private final Vector3f normal = new Vector3f(), tangent = new Vector3f(), bitangent = new Vector3f();
+    private final Vector3f last = new Vector3f(), rim = new Vector3f();
+
+    private void basis() {
+        normal.set((float)p.vx, (float)p.vy, (float)p.vz);
+        if (Math.abs(p.vy) < .92) tangent.set(0, 1, 0);
+        else tangent.set(1, 0, 0);
+        tangent.cross(normal).normalize();
+        normal.cross(tangent, bitangent);
+    }
+
+    private void shock() {
+        basis();
+        double radius = p.size*(1 - .82*Math.pow(1-t, 4));
+        double alpha = p.alpha*(1-t*t)*(1-t*t);
+        for (int i = 0; i <= SECTORS; ++i) {
+            double a = p.angle + i*(2*Math.PI/SECTORS);
+            double r = radius * (.985+.009*Math.sin(5*a+p.angle)+.006*Math.cos(8*a));
+            rim.set(tangent).mul((float)(r*Math.cos(a))).fma((float)(r*Math.sin(a)), bitangent);
+            if (i > 0) {
+                double local = alpha*(.84+.16*Math.cos(3*a+p.angle));
+                waveVertex(last, .75, -.10*radius, 0);
+                waveVertex(rim, .75, -.10*radius, 0);
+                waveVertex(rim, .96, .065*radius, local);
+                waveVertex(last, .96, .065*radius, local);
+                waveVertex(last, .96, .065*radius, local);
+                waveVertex(rim, .96, .065*radius, local);
+                waveVertex(rim, 1, .14*radius, 0);
+                waveVertex(last, 1, .14*radius, 0);
+            }
+            last.set(rim);
         }
     }
 
+    private void waveVertex(Vector3f point, double radius, double axial, double alpha) {
+        vertex(point.x*radius + normal.x*axial, point.y*radius + normal.y*axial,
+                point.z*radius + normal.z*axial, flatU, flatV, 0xd8dbde, alpha);
+    }
+
     private void flash() {
-        double width = p.size*(.56+.39*t), a = (1-t*t)*p.alpha;
-        card(dust, 0, 0, 0, width, width*.8, p.angle, 0xad532e, a*.87);
-        card(glow, .11*p.vx, .11*p.vy, .11*p.vz, width*.78, width*.49,
-                p.angle+.37, 0xffc66e, a);
-        card(glow, 0, 0, 0, width*.52, width*.37, p.angle, 0xfff5cc, a);
+        double width = p.size*(.72+.28*Math.sqrt(t)), a = (1-t*t)*p.alpha;
+        card(dust, 0, 0, 0, width, width*.89, p.angle, mix(0xf3843b, 0x7d351e, t), a);
+        card(glow, width*.19*p.vx, width*.19*p.vy, width*.19*p.vz, width*.95, width*.63,
+                p.angle+.37, mix(0xffce79, 0xac4021, t), a);
+        card(glow, 0, 0, 0, width*.63, width*.45, p.angle,
+                mix(0xfffce6, 0xff9342, t), a*(1-t*t));
     }
 
     private void cloud() {
@@ -176,12 +254,22 @@ final class CannonFxDraw {
                     -.52, .78, p.size*(.43+f), 0x898582, alpha);
             return;
         }
-        double radius = p.size*((black ? .55 : .30) + 1.08*f);
+        double radius = p.size * (black ? 1 - .58*Math.pow(1-t, 7) : .24 + .76*f);
         double roll = p.angle+p.roll*age;
-        int cool = p.tint == 0 ? 0x82796e : p.tint == 1 ? 0x9a9b99 : 0x7a8086;
-        int color = black ? mix(0x211e1a, 0x585653, t) : mix(0x514a46, cool, Math.min(1, t*2));
+        if (!black) {
+            int gas = mix(0x1e2024, 0x3c4048, Math.min(1, t*.93+.04*p.tint));
+            double wind = Math.sqrt(p.windX*p.windX + p.windY*p.windY + p.windZ*p.windZ);
+            if (wind > .05) {
+                double stretch = Math.min(2.4*wind, 12*p.size)*Math.min(1, age*.52)/wind;
+                streak(dust, p.windX*stretch, p.windY*stretch, p.windZ*stretch,
+                        .38, .72, radius*.69, gas, alpha*.81);
+            }
+            card(dust, 0, 0, 0, radius, radius*.84, roll, gas, alpha);
+            return;
+        }
+        int color = mix(0x211e1a, 0x585653, t);
         card(dust, 0, 0, 0, radius, radius*.83, roll, color, alpha);
-        if (black) card(dust, p.vx*.25, p.vy*.25, p.vz*.25,
+        card(dust, p.vx*.25, p.vy*.25, p.vz*.25,
                 radius*.79, radius*.92, -roll*.67, 0x323130, alpha*.78);
     }
 
@@ -231,7 +319,8 @@ final class CannonFxDraw {
 
     private void caseMesh() {
         double motion = p.bounces < 2 ? age : Math.min(age, p.rest);
-        spin.rotationXYZ((float)(p.angle+motion*p.roll*3.7), (float)(motion*.32+p.angle),
+        if (p.bounces >= 2) spin.rotationY((float)(motion*.32+p.angle)).rotateZ((float)p.angle);
+        else spin.rotationXYZ((float)(p.angle+motion*p.roll*3.7), (float)(motion*.32+p.angle),
                 (float)(motion*p.roll*5.17));
         for (int i = 0; i < 6; ++i) {
             band(i, -.41, .17, .50, .14, BRASS[i]);
@@ -256,7 +345,9 @@ final class CannonFxDraw {
     }
 
     private void brass(int i, double z, double radius, int rgb) {
-        corner.set((float)(COS[i]*radius), (float)(SIN[i]*radius), (float)z).rotate(spin).mul((float)p.size);
+        // Normalise against the mesh's rim diameter and end-to-end length.
+        double r = radius * p.diameter / .386;
+        corner.set((float)(COS[i]*r), (float)(SIN[i]*r), (float)(z*p.size/1.01)).rotate(spin);
         vertex(corner.x, corner.y, corner.z, flatU, flatV, rgb, 1);
     }
 }

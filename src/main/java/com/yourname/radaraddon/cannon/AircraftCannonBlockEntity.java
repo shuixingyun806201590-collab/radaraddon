@@ -308,8 +308,7 @@ public final class AircraftCannonBlockEntity extends BlockEntity {
             Vec3 velocity = spread(aim, server, profile.spread(cycle.burst()+i)).scale(profile.speed(type))
                     .add(VsPhysics.pointVelocity(ship, muzzle).scale(.05));
             if (!finite(velocity)) break;
-            boolean trace = profile == AircraftCannonProfile.SINGLE_30 ? (sequence & 1) == 0
-                    : !profile.rapid() || (sequence & 3) == 0;
+            boolean trace = CannonVisuals.of(profile).tracer(sequence);
             var shot = manager.launch(muzzle, velocity, shipId, pilot, profile, type, trace);
             if (shot == null) break;
             traces.add(new CannonTracePacket.Trace(shot.getId(), muzzle, velocity, type, trace));
@@ -340,7 +339,7 @@ public final class AircraftCannonBlockEntity extends BlockEntity {
         Vec3 worldRight = ship == null ? right : VsPhysics.directionToWorld(ship, right, false);
         Vec3 drift = ship == null ? Vec3.ZERO : VsPhysics.pointVelocity(ship, point).scale(.05);
         if (finite(worldAxis) && finite(worldRight) && finite(drift))
-            new CannonFxPacket(profile, false, anchor(ship, source, point), worldAxis.normalize(), worldRight.normalize(), drift)
+            new CannonFxPacket(profile, false, anchor(ship, source, point), worldAxis.normalize(), worldRight.normalize(), drift, shipId, fired)
                     .broadcast(server);
         if (rounds() == 0) action(server, CannonAudioPacket.EMPTY);
     }
