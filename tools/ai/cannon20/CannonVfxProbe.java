@@ -103,6 +103,7 @@ public final class CannonVfxProbe {
     private static NativeImage baseline;
     private static final Choice peak = new Choice(), smoke = new Choice();
     private static boolean replayed;
+    private static int attempts;
     private static volatile Shot shot;
     private static final class Shot {
         final Scene scene;
@@ -133,20 +134,21 @@ public final class CannonVfxProbe {
                 "refusing non-pool save");
         home = path;
         folder = Files.createDirectories(home.resolve("screenshots"));
-        for (var model : List.of(SINGLE_20,SINGLE_30,SINGLE_40,SINGLE_57,SINGLE_75)) {
+        for (var model : List.of(SINGLE_20,SINGLE_30,SINGLE_40,SINGLE_57,SINGLE_75,AircraftCannonProfile.HMG_127)) {
             for (View v : List.of(View.FRONT,View.SIDE,View.NOSE,View.TRACE)) scenes.add(new Scene(model,v));
             if (model.caliberMm >= 40) scenes.add(new Scene(model,View.VT));
         }
         for (var model : List.of(SINGLE_20,SINGLE_30,ROTARY_20,HEAVY,TWIN,SINGLE_40,SINGLE_57,SINGLE_75))
             for (View v : List.of(View.METAL_FRONT,View.METAL_SIDE,View.FEED)) scenes.add(new Scene(model,v));
         mc.options.hideGui = true;
+        mc.options.damageTiltStrength().set(0d);
         mc.options.particles().set(net.minecraft.client.ParticleStatus.ALL);
         mc.options.setCameraType(CameraType.FIRST_PERSON);
         mc.getTutorial().setStep(TutorialSteps.NONE);
         UUID pilot = mc.player.getUUID();
         pending = CompletableFuture.runAsync(() -> stage(server.getPlayerList().getPlayer(pilot)), server);
         phase = Phase.PREPARE;
-        System.out.println("CVFX_BEGIN shots=23 smoke=5 grass=24 client=" + id);
+        System.out.println("CVFX_BEGIN shots=27 smoke=6 grass=24 client=" + id);
     }
 
     private static void stage(ServerPlayer sp) {
@@ -330,7 +332,8 @@ public final class CannonVfxProbe {
             case SIDE -> camera(tip.add(0,.03,(rear+barrel)*.34),4.85+3.95*size,.60,0,37);
             case NOSE -> {
                 double height = switch(scene.model) {
-                    case SINGLE_20 -> .48;
+                    case HMG_127 -> .64;
+                    case SINGLE_20 -> .65;
                     case SINGLE_30 -> .55;
                     case SINGLE_75 -> .76;
                     default -> .78;
@@ -446,7 +449,8 @@ public final class CannonVfxProbe {
     }
 
     private static void replay(Minecraft mc) {
-        replays++;
+        ++replays;
+        ++attempts;
         firstFrame=ticks;
         replayed=true;
         System.out.println("CVFX_REPLAY " + scene.name() + " reason=missed-frame");
@@ -474,7 +478,7 @@ public final class CannonVfxProbe {
     }
 
     private static void complete() throws IOException {
-        check(sceneIndex==47 && written.size()==52,"incomplete captures " + written.size());
+        check(sceneIndex==51 && written.size()==57,"incomplete captures " + written.size());
         System.out.println("CVFX_DONE PASS pictures=" + written.size() + " replays=" + replays);
         Files.move(Files.writeString(home.resolve("cannonvfx.tmp"),"PASS"),
                 home.resolve("cannonvfx.done"),StandardCopyOption.ATOMIC_MOVE);
@@ -511,12 +515,33 @@ public final class CannonVfxProbe {
             settled=ticks=captures=0;
             firstFrame=-1;
             replayed=false;
+            attempts=0;
             phase=Phase.STILL;
             return;
         }
         if (phase==Phase.STILL && scene.lift()>0 && ticks==6) {
             pending=CompletableFuture.runAsync(()->adjustStand(scene.lift()),server);
             return;
+        }
+        // High-cost software rendering can step past a one-tick flash between two video frames.
+        // Record the very same full game view from the current logical tick as well.
+        if ((phase==Phase.LIVE || phase==Phase.REPLAY && replayed)
+                && shot!=null && shot.muzzle!=null && (!scene.burst() || shot.impact!=null) && stable(mc)) {
+            if (firstFrame<0) firstFrame=ticks;
+            int age=ticks-firstFrame;
+            boolean hot=age<=3 && peak.frame==null;
+            boolean plume=scene.smoke() && age>=4 && age<=9 && smoke.frame==null;
+            if (hot || plume) {
+                mc.getMainRenderTarget().bindWrite(true);
+                com.mojang.blaze3d.systems.RenderSystem.clear(16640,Minecraft.ON_OSX);
+                net.minecraft.client.renderer.FogRenderer.setupNoFog();
+                com.mojang.blaze3d.systems.RenderSystem.enableCull();
+                mc.gameRenderer.render(.58f,net.minecraft.Util.getNanos(),true);
+                NativeImage frame=Screenshot.takeScreenshot(mc.getMainRenderTarget());
+                long value=score(frame,plume);
+                (plume?smoke:peak).offer(frame,age,value,replayed);
+                System.out.println("CVFX_SAMPLE "+scene.name()+" t="+age+" plume="+plume+" score="+value);
+            }
         }
         check(ticks<320,scene.name()+" timed out in "+phase+" settled="+settled+" frames="+captures);
     }
@@ -534,7 +559,7 @@ public final class CannonVfxProbe {
         if (!stable(mc)) { settled=0; return; }
         if (phase==Phase.STILL) {
             // Clear residual particles and wait for the chunks, barrel and references to settle.
-            int delay=sceneIndex==0 || sceneIndex==23 ? 36 : scene.still()?8:22;
+            int delay=sceneIndex==0 || sceneIndex==27 ? 36 : scene.still()?8:22;
             if (ticks<delay || ++settled<4) return;
             if (scene.still()) {
                 try (NativeImage image=Screenshot.takeScreenshot(mc.getMainRenderTarget())) {
@@ -571,6 +596,12 @@ public final class CannonVfxProbe {
                 if (age<30) return;
                 captures=0;
                 phase=Phase.REPLAY;
+                return;
+            }
+            if (attempts<3) {
+                if (age<24) return;
+                captures=0;
+                replayed=false;
                 return;
             }
             throw new IllegalStateException("CVFX no visible effect " + scene.name()

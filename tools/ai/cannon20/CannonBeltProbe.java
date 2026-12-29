@@ -491,6 +491,8 @@ public final class CannonBeltProbe {
             return;
         }
         int wait=index==0?36:step.action()?29:step.op==Op.HOLD?14:12;
+        // Allow queued world-time corrections to settle after inventory operations and between stills.
+        if (step.op==Op.LOAD || step.op==Op.INSTALL) wait+=18;
         if(pending!=null || powered!=null || stable<wait || !ready(mc))return;
         takeStill(mc,be);
         step=null;

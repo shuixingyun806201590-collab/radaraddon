@@ -19,7 +19,6 @@ import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import static com.yourname.radaraddon.bread.init.MianbaosModernwarfareModParticleTypes.*;
 
 public final class AircraftCannonBlockEntity extends BlockEntity {
     public final AircraftCannonProfile profile;
@@ -343,10 +342,6 @@ public final class AircraftCannonBlockEntity extends BlockEntity {
         if (finite(worldAxis) && finite(worldRight) && finite(drift))
             new CannonFxPacket(profile, false, anchor(ship, source, point), worldAxis.normalize(), worldRight.normalize(), drift)
                     .broadcast(server);
-        if (!profile.rapid() || (server.getGameTime() & 1) == 0) {
-            server.sendParticles(SPARK.get(), point.x, point.y, point.z, profile.sliding() ? 2 : 1, .03, .035, .025, .065);
-            if (profile.sliding()) server.sendParticles(NEWSMOKE_2.get(), point.x, point.y, point.z, 1, .045, .04, .045, .025);
-        }
         if (rounds() == 0) action(server, CannonAudioPacket.EMPTY);
     }
 
