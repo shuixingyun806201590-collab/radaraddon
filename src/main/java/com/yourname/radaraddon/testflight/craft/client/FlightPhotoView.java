@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.testflight.craft.client;
 
 import com.yourname.radaraddon.client.KeyBindings;
+import com.yourname.radaraddon.cannon.seat.SeatCannonClient;
 import com.yourname.radaraddon.client.eo.EoKeys;
 import com.yourname.radaraddon.client.eo.FlightPhotoFrame;
 import com.yourname.radaraddon.client.eo.FlightPhotoOptics;
@@ -46,6 +47,7 @@ public final class FlightPhotoView {
     static void breakTrack() { FlightPhotoOptics.breakTrack(); }
     static void suspendInput() { motion.suspendInput(); }
     static void reset() {
+        if (motion.selected) SeatCannonClient.cancel();
         RackSeekerTile.resetShortView();
         motion.reset();
         mount.reset();
@@ -60,7 +62,10 @@ public final class FlightPhotoView {
         if (!CraftClient.ownsView()) {
             reset();
             RackSeekerTile.stopFlightFollow();
-            if (click) FlightPhotoOptics.fullScreen();
+            if (click) {
+                SeatCannonClient.cancel();
+                FlightPhotoOptics.fullScreen();
+            }
             return click;
         }
         if (Minecraft.getInstance().screen != null || !Minecraft.getInstance().isWindowActive()) {
@@ -69,6 +74,7 @@ public final class FlightPhotoView {
         boolean selectedBefore = motion.selected;
         boolean enterPod = motion.input(click, EoKeys.down(KeyBindings.HUD_EO), System.nanoTime(),
                 CINEMATIC && FlightPhotoOptics.resumeLens());
+        if (enterPod || selectedBefore != motion.selected) SeatCannonClient.cancel();
         if (enterPod || selectedBefore && !motion.selected) RackSeekerTile.resetShortView();
         else if (!selectedBefore && motion.selected) RackSeekerTile.enterShortView();
         if (CINEMATIC) {

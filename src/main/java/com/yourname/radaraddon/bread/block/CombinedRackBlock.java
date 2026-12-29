@@ -83,8 +83,8 @@ public class CombinedRackBlock extends RackBlock {
         double x = RAIL_X[capacity() - 2][rail - 1];
         double y = RAIL_Y[capacity() - 2][rail - 1];
         Direction right = state.getValue(FACING).getClockWise();
-        return Vec3.atBottomCenterOf(pos).add((right.getStepX() * (x - 8) + RackVisualShift.unpackX(shift)) / 16,
-                (y + RackVisualShift.unpackY(shift)) / 16, (right.getStepZ() * (x - 8) + RackVisualShift.unpackZ(shift)) / 16);
+        return Vec3.atBottomCenterOf(pos).add((right.getStepX() * (x - 8) + RackVisualShift.pixelX(shift)) / 16,
+                (y + RackVisualShift.pixelY(shift)) / 16, (right.getStepZ() * (x - 8) + RackVisualShift.pixelZ(shift)) / 16);
     }
 
     @Override

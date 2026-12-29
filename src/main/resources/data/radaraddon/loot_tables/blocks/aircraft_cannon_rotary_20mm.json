@@ -1,0 +1,52 @@
+{
+  "type": "minecraft:block",
+  "pools": [
+    {
+      "rolls": 1,
+      "conditions": [
+        {
+          "condition": "minecraft:survives_explosion"
+        }
+      ],
+      "entries": [
+        {
+          "type": "minecraft:item",
+          "name": "radaraddon:aircraft_cannon_rotary_20mm",
+          "functions": [
+            {
+              "function": "minecraft:copy_nbt",
+              "source": "block_entity",
+              "ops": [
+                {
+                  "source": "ammo",
+                  "target": "BlockEntityTag.ammo",
+                  "op": "replace"
+                },
+                {
+                  "source": "belt",
+                  "target": "BlockEntityTag.belt",
+                  "op": "replace"
+                },
+                {
+                  "source": "convergenceMeters",
+                  "target": "BlockEntityTag.convergenceMeters",
+                  "op": "replace"
+                },
+                {
+                  "source": "cannonHeat",
+                  "target": "BlockEntityTag.cannonHeat",
+                  "op": "replace"
+                },
+                {
+                  "source": "cannonCooling",
+                  "target": "BlockEntityTag.cannonCooling",
+                  "op": "replace"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

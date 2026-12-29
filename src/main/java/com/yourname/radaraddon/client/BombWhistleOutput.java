@@ -30,6 +30,7 @@ public final class BombWhistleOutput {
             if (history.size() >= 512) return;
         }
         Handle next = new Handle(Group.LOOP, false, false, 0, pose);
+        next.route(Bus.EXPLOSION_IMPACT,1,false);
         next.recording(h);
         history.put(key, next);
         if (PROBE && !next.began()) pending.put(next, key);
@@ -46,6 +47,7 @@ public final class BombWhistleOutput {
         booms.removeIf(h -> !h.active());
         if (booms.size() >= 16) return;
         Handle h = new Handle(Group.COMBAT, false, false, 0, new Pose(0, Math.max(-1, Math.min(1, pan)), gain, 1));
+        h.route(Bus.EXPLOSION_IMPACT,band==0 ? 0 : 2,band==0);
         booms.add(h);
         IndependentAudioOutput.get().play(h, BOOMS[band], true, 0, 0);
     }

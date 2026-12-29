@@ -734,10 +734,16 @@ public final class LaserPodRackScan {
         return classify(be != null ? be.getLevel() : null, state, pos, be);
     }
 
+    /** Internal guns have their own radar feed. No registry lookup, regardless of ammunition or facing. */
+    public static boolean internalCannon(Class<? extends Block> type) {
+        return type == com.yourname.radaraddon.cannon.AircraftCannonBlock.class;
+    }
+
     @Nullable
     public static Slot classify(@Nullable Level lv, BlockState state, @Nullable BlockPos pos,
                                 @Nullable net.minecraft.world.level.block.entity.BlockEntity be) {
         Block b = state.getBlock();
+        if (internalCannon(b.getClass())) return null;
         BlockPos p = pos != null ? pos : BlockPos.ZERO;
         if (b instanceof Lmur305RackBlock) {
             byte kind = state.hasProperty(Lmur305RackBlock.COUNT) ? KIND_LMUR_QUAD : KIND_LMUR;
@@ -1304,7 +1310,7 @@ public final class LaserPodRackScan {
         return new Slot(p, stacked, stacked ? 1 : 0, KIND_ORDINANCE);
     }
 
-    private static boolean isAaLauncher(Block b) {
+    public static boolean isAaLauncher(Block b) {
         return b instanceof MountableAaLauncher
                 || b instanceof AntiairmissilelauncherblockBlock
                 || b instanceof AntiairmissilelauncherleftBlock

@@ -44,20 +44,21 @@ public final class FlightPhotoFrame {
         g.drawManaged(() -> {
             int half = sightHalf(w, h, zoom);
             if (blend > .2) {
-                FlightPhotoRecognition.draw(g, mc, w, h, blend);
                 int ink = fade(EoTgpHud.SYM, blend), warm = fade(EoTgpHud.CAUTION, blend);
                 LaserPodRackEntry station = FlightPhotoWeapons.selected();
-                boolean ballistic = station != null && (com.yourname.radaraddon.bombsight.NordenRackGeometry.freeFall(station.kind())
+                boolean cannon = station == null && FlightPhotoWeapons.hasActiveAutocannon();
+                boolean ballistic = cannon || station != null && (com.yourname.radaraddon.bombsight.NordenRackGeometry.freeFall(station.kind())
                         || com.yourname.radaraddon.LaserPodRackScan.isRocketKind(station.kind()));
+                if (!cannon) FlightPhotoRecognition.draw(g, mc, w, h, blend);
                 if (!ballistic && code != null && point != null) gate(g, w, h, point, code, snap, ink, warm);
                 Vec3 nose = FlightPhotoView.noseDirection();
-                Vec3 aim = FlightPhotoOptics.aimPoint();
-                if (aim == null) aim = FlightPhotoOptics.stabilized();
-                pane(g, mc, w, h, half, zoom, code, nose, aim, ink, warm);
+                Vec3 aim = cannon ? null : FlightPhotoOptics.aimPoint();
+                if (!cannon && aim == null) aim = FlightPhotoOptics.stabilized();
+                if (!cannon) pane(g, mc, w, h, half, zoom, code, nose, aim, ink, warm);
                 direction(g, w, h, FlightPhotoView.inputDirection(), INPUT, ink);
                 direction(g, w, h, nose, NOSE, ink);
                 if (!ballistic) sight(g, w, h, half, aim, warm);
-                if (blend > .7 && FlightPhotoView.selected()) {
+                if (!cannon && blend > .7 && FlightPhotoView.selected()) {
                     com.yourname.radaraddon.client.hmd.CcipHud.optical(g, mc, station, confirmed(code) ? point : null);
                     OpticalSightHud.laser(g,mc,w/2,h/2+half+14);
                 }

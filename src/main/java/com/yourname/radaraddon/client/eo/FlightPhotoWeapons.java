@@ -18,6 +18,20 @@ public final class FlightPhotoWeapons {
     private static Object snapshot;
     private static LaserPodRackEntry result;
 
+    /** Internal guns have their own per-ship snapshot and never contribute a station. */
+    public static boolean hasActiveAutocannon() {
+        var player = Minecraft.getInstance().player;
+        if (player == null || !(player.getVehicle() instanceof com.yourname.radaraddon.bread.entity.Seat2Entity)) return false;
+        var ship = VsPhysics.clientCarrier(player);
+        if (ship == null) return false;
+        var guns = com.yourname.radaraddon.cannon.client.CannonRadarClient.forShip(ship.getId());
+        return guns != null && !guns.cannons().isEmpty();
+    }
+
+    public static boolean cannonDirect() {
+        return RackSeekerTile.shortControl() && selected() == null && hasActiveAutocannon();
+    }
+
     public static LaserPodRackEntry selected() {
         var entry = display();
         if (entry == null || !entry.loaded()) return null;

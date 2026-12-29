@@ -61,9 +61,13 @@ public final class IndependentAudioOutput {
     }
 
     public void play(Handle h, String path, boolean wav, double distanceScale, long delayMillis) {
+        playFrames(h,path,wav,distanceScale,Math.max(0, Math.min(3_600_000, delayMillis)) * RATE / 1000);
+    }
+
+    public void playFrames(Handle h, String path, boolean wav, double distanceScale, long frames) {
         if (!h.active()) return;
-        var queue = h.group == Group.ALERT ? alerts : requests;
-        long delay = Math.max(0, Math.min(3_600_000, delayMillis)) * RATE / 1000;
+        var queue = h.group == Group.ALERT || h.priority == 0 ? alerts : requests;
+        long delay = Math.max(0, Math.min(3600L*RATE, frames));
         if (!queue.offer(new Request(generation, h, path, wav, distanceScale, delay, clock))) h.finish();
         else LockSupport.unpark(loader);
     }
@@ -106,7 +110,7 @@ public final class IndependentAudioOutput {
                 var clip = catalog.load(r.name, r.wav);
                 cachedSamples = catalog.cachedSamples();
                 if (seen != generation || !r.handle.active()
-                        || (r.handle.group != Group.ALERT && ready.remainingCapacity() <= 32)
+                        || (r.handle.group != Group.ALERT && r.handle.priority != 0 && ready.remainingCapacity() <= 32)
                         || !ready.offer(new Ready(r, clip))) r.handle.finish();
                 else LockSupport.unpark(writer);
             } catch (IOException | RuntimeException | LinkageError ex) {
@@ -154,7 +158,7 @@ public final class IndependentAudioOutput {
                         if (line != null) { if (held) line.stop(); else line.start(); }
                     }
                     if (held) { if (ready.isEmpty()) LockSupport.park(); continue; }
-                    if (!mixer.active()) {
+                    if (!mixer.active() && !mixer.releasing()) {
                         if (!ready.isEmpty()) continue;
                         if (line != null) {
                             if (idle == 0) idle = System.nanoTime();

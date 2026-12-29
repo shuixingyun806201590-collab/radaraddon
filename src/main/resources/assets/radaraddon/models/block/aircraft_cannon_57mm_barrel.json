@@ -1,0 +1,11 @@
+{
+  "loader": "forge:obj",
+  "automatic_culling": false,
+  "flip_v": false,
+  "shade_quads": true,
+  "ambientocclusion": false,
+  "textures": {
+    "particle": "radaraddon:block/aircraft_cannon_30mm"
+  },
+  "model": "radaraddon:models/block/aircraft_cannon_57mm_barrel.obj"
+}

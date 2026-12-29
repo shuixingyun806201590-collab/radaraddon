@@ -1,0 +1,27 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "radaraddon:block/heavy_rotary_cannon_30mm"
+    },
+    "facing=east": {
+      "model": "radaraddon:block/heavy_rotary_cannon_30mm",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "radaraddon:block/heavy_rotary_cannon_30mm",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "radaraddon:block/heavy_rotary_cannon_30mm",
+      "y": 270
+    },
+    "facing=up": {
+      "model": "radaraddon:block/heavy_rotary_cannon_30mm",
+      "x": 270
+    },
+    "facing=down": {
+      "model": "radaraddon:block/heavy_rotary_cannon_30mm",
+      "x": 90
+    }
+  }
+}

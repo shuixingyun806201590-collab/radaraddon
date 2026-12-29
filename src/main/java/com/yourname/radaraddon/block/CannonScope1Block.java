@@ -37,9 +37,15 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * 现代炮镜方块：碰撞贴模型；空手右键进镜。
- * 扳手右键点哪面，模型和碰撞一起往那边移一像素（潜行右键不推移）。
+ * 扳手编辑时模型、选框与碰撞共享半像素偏移。
  */
-public class CannonScope1Block extends BaseEntityBlock implements IWrenchable {
+public class CannonScope1Block extends BaseEntityBlock implements IWrenchable, com.yourname.radaraddon.aam.IWrenchTunableMount {
+    @Override public boolean syncCollision() { return true; }
+
+    @Override public net.minecraft.world.phys.AABB mountBounds(BlockState state) {
+        return CannonScopeShapes.base(kind, state.getValue(FACING)).bounds().move(-.5, -.5, -.5);
+    }
+
 
     public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
 
@@ -93,7 +99,11 @@ public class CannonScope1Block extends BaseEntityBlock implements IWrenchable {
     @Override
     public VoxelShape getShape(BlockState state, BlockGetter world, BlockPos pos, CollisionContext context) {
         if (com.yourname.radaraddon.turret.TurretFrames.live(world, pos)) return net.minecraft.world.phys.shapes.Shapes.empty();   // the stand-in has it
-        return CannonScopeShapes.at(this.kind, state.getValue(FACING), world, pos);
+        var shifted = CannonScopeShapes.at(this.kind, state.getValue(FACING), world, pos);
+        if (context instanceof net.minecraft.world.phys.shapes.EntityCollisionContext ec
+                && ec.getEntity() instanceof Player p && SensorDisplayWrench.held(p))
+            return Shapes.or(shifted, CannonScopeShapes.base(kind, state.getValue(FACING)));
+        return shifted;
     }
 
     @Override

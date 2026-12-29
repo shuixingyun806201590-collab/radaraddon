@@ -1,0 +1,357 @@
+package com.yourname.radaraddon.cannon;
+
+import com.yourname.radaraddon.aam.IWrenchTunableMount;
+import com.yourname.radaraddon.aam.RackVisualShift;
+import com.yourname.radaraddon.cannon.seat.CannonAudioPacket;
+import com.yourname.radaraddon.vs2.ShipAnchorPoint;
+import com.yourname.radaraddon.cannon.seat.SeatCannonControl;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+public final class AircraftCannonBlockEntity extends BlockEntity {
+    public final AircraftCannonProfile profile;
+    private final CannonMagazine belt;
+    private final CannonCycle cycle;
+    private final AABB bounds;
+    private final BlockPos checkMin, checkMax;
+    private int convergence = CannonConvergence.DEFAULT, sequence;
+    private long lastRecoil = -100, lastMotor = -100;
+    private float rotation;
+    private long lastPulse = -100;
+    private ShipAnchorPoint audioSource;
+    private BeltMotion feed;
+    private long beltVersion;
+    private int queuedVolley;
+    private boolean beltDirty;
+
+    public AircraftCannonBlockEntity(BlockPos pos, BlockState state) {
+        super(AircraftCannonRegistry.GUN_BE.get(), pos, state);
+        profile = ((AircraftCannonBlock)state.getBlock()).profile;
+        belt = new CannonMagazine(profile);
+        cycle = new CannonCycle(profile);
+        bounds = new AABB(pos).inflate(profile.range >= 36 ? 7 : 5);
+        checkMin = pos.offset(-2, 0, -2);
+        checkMax = pos.offset(2, 0, 2);
+    }
+
+    public int rounds() { return belt.rounds(); }
+    public CannonAmmo nextAmmo() { return belt.next(); }
+    /** Sample once before beltRound. Draw cartridge i at i - advance pitches from the breech. */
+    public float beltAdvance(float partial) {
+        return level == null || feed == null ? 0 : feed.advance(level.getGameTime(), partial);
+    }
+    public CannonAmmo beltRound(int offset) {
+        return level == null || feed == null ? belt.at(offset) : feed.round(level.getGameTime(), offset);
+    }
+    public float beltQuiver(float partial) {
+        return level == null || feed == null ? 0 : feed.quiver(level.getGameTime(), partial);
+    }
+    private BeltMotion feed() {
+        if (feed == null) feed = new BeltMotion(belt, profile.volley);
+        return feed;
+    }
+    public int heat() { return cycle.heat(); }
+    public int cooling() { return cycle.cooling(); }
+    public int convergenceMeters() { return convergence; }
+    public void setConvergenceMeters(int meters) {
+        convergence = CannonConvergence.meters(meters);
+        setChanged();
+    }
+
+    private Object carrier() {
+        return VsPhysics.isLiveLevel(level) && VsPhysics.isShipyardBlock(level, worldPosition)
+                ? VsPhysics.shipAt(level, worldPosition) : null;
+    }
+
+    private static Vec3 center(Object ship) {
+        if (ship == null) return null;
+        Vec3 p = VsPhysics.centerOfMassInShip(ship);
+        if (finite(p)) return p;
+        AABB box = VsPhysics.localBounds(ship);
+        return box == null ? null : box.getCenter();
+    }
+
+    public boolean mounted() { return center(carrier()) != null; }
+    private double offset(boolean vertical) {
+        Vec3 origin = center(carrier());
+        if (origin == null) return 0;
+        Direction dir = getBlockState().getValue(AircraftCannonBlock.FACING);
+        Vec3 right = Vec3.atLowerCornerOf(IWrenchTunableMount.right(dir).getNormal());
+        return localMuzzle().subtract(origin).dot(vertical ? right.cross(Vec3.atLowerCornerOf(dir.getNormal())) : right);
+    }
+    public double forwardOffset() {
+        Vec3 origin = center(carrier());
+        if (origin == null) return 0;
+        Vec3 axis = Vec3.atLowerCornerOf(getBlockState().getValue(AircraftCannonBlock.FACING).getNormal());
+        return localMuzzle().subtract(origin).dot(axis);
+    }
+    public double lateral() { return offset(false); }
+    public double vertical() { return offset(true); }
+
+    @Override protected void saveAdditional(CompoundTag tag) {
+        super.saveAdditional(tag);
+        tag.putInt("ammo", rounds());
+        tag.putByteArray("belt", belt.snapshot());
+        tag.putInt("convergenceMeters", convergence);
+        tag.putInt("cannonHeat", heat());
+        tag.putInt("cannonCooling", cooling());
+    }
+
+    @Override public void load(CompoundTag tag) {
+        super.load(tag);
+        if (tag.contains("ammo")) {
+            int size = tag.getInt("ammo");
+            byte[] order = tag.getByteArray("belt");
+            if (tag.contains("beltVersion") && !(level instanceof ServerLevel)) {
+                feed().snapshot(level == null ? Long.MIN_VALUE : level.getGameTime(),
+                        tag.getLong("beltVersion"), tag.getInt("queuedVolley"), size, order);
+            } else {
+                feed = null;
+                belt.restore(size, order);
+            }
+        }
+        if (tag.contains("convergenceMeters")) convergence = CannonConvergence.meters(tag.getInt("convergenceMeters"));
+        cycle.restore(tag.getInt("cannonHeat"), tag.getInt("cannonCooling"));
+    }
+
+    @Override public CompoundTag getUpdateTag() {
+        // This ordering information is transient. The saved world keeps the original schema.
+        CompoundTag tag = saveWithoutMetadata();
+        if (level instanceof ServerLevel server) {
+            tag.putLong("beltVersion", Math.max(beltVersion, server.getGameTime() * 256));
+            if (queuedVolley > 0) tag.putInt("queuedVolley", queuedVolley);
+        }
+        return tag;
+    }
+    @Override public ClientboundBlockEntityDataPacket getUpdatePacket() { return ClientboundBlockEntityDataPacket.create(this); }
+    @Override public AABB getRenderBoundingBox() { return bounds; }
+
+    private void syncBelt(ServerLevel server) {
+        beltVersion = Math.max(beltVersion, server.getGameTime() * 256) + 1;
+        beltDirty = false;
+        BlockState state = getBlockState();
+        server.sendBlockUpdated(worldPosition, state, state, Block.UPDATE_CLIENTS);
+    }
+
+    void unload(Player player) {
+        if (!(level instanceof ServerLevel server) || rounds() == 0) return;
+        int[] split = new int[CannonAmmo.values().length];
+        while (rounds() > 0) split[belt.consume().ordinal()]++;
+        for (CannonAmmo ammo : CannonAmmo.values()) {
+            int n = split[ammo.ordinal()];
+            while (n > 0) {
+                int count = Math.min(n, AircraftCannonRules.CAPACITY);
+                ItemStack returned = CannonSupplyItem.partial(ammo, count);
+                if (!player.getInventory().add(returned)) player.drop(returned, false);
+                n -= count;
+            }
+        }
+        setChanged();
+        syncBelt(server);
+    }
+
+    void refill(Player player, ItemStack stack) {
+        if (!(level instanceof ServerLevel server) || !(stack.getItem() instanceof CannonSupplyItem supply)) return;
+        int offered = CannonSupplyItem.rounds(stack);
+        int taken = belt.refill(supply.type, offered);
+        if (taken == 0) return;
+        if (!player.getAbilities().instabuild) {
+            if (offered == taken) stack.shrink(1);
+            else stack.getOrCreateTag().putInt("ammo", offered - taken);
+        }
+        setChanged();
+        syncBelt(server);
+        action(server, CannonAudioPacket.LOAD);
+    }
+
+    private void action(ServerLevel level, int cue) {
+        Object ship = carrier();
+        Vec3 local = Vec3.atCenterOf(worldPosition).add(RackVisualShift.offset(this));
+        Vec3 world = ship == null ? local : VsPhysics.pointToWorld(ship, local, false);
+        if (finite(world)) emit(level, cue, anchor(ship, local, world));
+    }
+
+    private static ShipAnchorPoint anchor(Object ship, Vec3 local, Vec3 world) {
+        return new ShipAnchorPoint(VsPhysics.shipId(ship), local.x, local.y, local.z, world.x, world.y, world.z);
+    }
+
+    private void emit(ServerLevel server, int cue, ShipAnchorPoint source) {
+        new CannonAudioPacket(server.dimension().location(), worldPosition.asLong(), profile, cue, source).broadcast(server);
+        if (profile.rapid() && (cue == CannonAudioPacket.FIRE || cue == CannonAudioPacket.SPIN))
+            audioSource = source;
+    }
+
+    private void quiet(ServerLevel server) {
+        if (audioSource == null) return;
+        emit(server, CannonAudioPacket.STOP, audioSource);
+        audioSource = null;
+        lastPulse = -100;
+    }
+
+    @Override public boolean triggerEvent(int id, int data) {
+        if ((id != 1 && id != 2) || level == null) return super.triggerEvent(id, data);
+        if (!level.isClientSide) {
+            if (id == 1) queuedVolley = 0;
+            return true;
+        }
+        rotation = drumAngle(0) % 360f;
+        lastMotor = level.getGameTime();
+        if (id == 1) {
+            lastRecoil = lastMotor;
+            feed().fire(lastMotor, data);
+        }
+        return true;
+    }
+
+    public float drumAngle(float partial) {
+        if (level == null || lastMotor < 0) return 0;
+        return rotation + CannonCycle.coastDegrees(profile, level.getGameTime() - lastMotor + partial);
+    }
+
+    public double recoil(float partial) {
+        if (level == null) return 0;
+        double elapsed = level.getGameTime() - lastRecoil + partial;
+        if (profile.sliding()) {
+            var recoil = profile.recoil();
+            double u = Math.max(0, elapsed);
+            if (u < .35) return recoil.travel() * Math.sin(u * Math.PI / .7);
+            double t = Math.min(1, (u - .35) / (recoil.ticks() - .35));
+            return recoil.travel() * (1 - t) * (1 - t) * (1 + 2*t);
+        }
+        double t = elapsed * .5;
+        return t < 0 || t >= 1 ? 0 : (1 - t) * (1 - t) * (profile.large() ? 1.4 : profile == AircraftCannonProfile.HMG_127 ? .48 : 1);
+    }
+
+    public static void tick(Level level, BlockPos pos, BlockState state, AircraftCannonBlockEntity gun) {
+        if (!(level instanceof ServerLevel server) || !VsPhysics.isLiveLevel(level)) return;
+        boolean mounted = VsPhysics.isShipyardBlock(server, pos);
+        Direction nose = mounted ? SeatCannonControl.trigger(server, pos) : null;
+        // Only static test stands use redstone. No carried signal can bypass a pilot release.
+        boolean powered = gun.rounds() > 0 && gun.cooling() == 0 &&
+                (mounted ? nose != null : level.hasChunksAt(gun.checkMin, gun.checkMax) && level.hasNeighborSignal(pos));
+        int heat = gun.heat();
+        int planned = gun.cycle.advance(powered, gun.rounds());
+        if (heat != gun.heat()) gun.setChanged();
+        if (planned > 0) {
+            int before = gun.rounds();
+            gun.fire(server, state, planned, nose);
+            if (gun.rounds() == before) {
+                gun.quiet(server);
+                if (gun.beltDirty) gun.syncBelt(server);
+            }
+        }
+        else if (powered && gun.cycle.spin() > 0) {
+            server.blockEvent(pos, state.getBlock(), 2, 0);
+            if (gun.cycle.spin() == 1) gun.action(server, CannonAudioPacket.SPIN);
+        } else gun.quiet(server);
+        // One checkpoint after release, empty or thermal stop. No inventory packet per shot.
+        if (gun.beltDirty && gun.queuedVolley == 0 && (!powered || gun.rounds() == 0 || gun.cooling() > 0))
+            gun.syncBelt(server);
+    }
+
+    public Vec3 localMuzzle() {
+        BlockState state = getBlockState();
+        return Vec3.atCenterOf(worldPosition).add(RackVisualShift.offset(this))
+                .add(((AircraftCannonBlock)state.getBlock()).muzzleOffset(state));
+    }
+
+    private Vec3 bore(Vec3 muzzle, Vec3 right, Vec3 up) {
+        if (profile == AircraftCannonProfile.TWIN) return muzzle.add(right.scale((sequence % 2 == 0 ? -1.7 : 1.7)/16));
+        if (profile == AircraftCannonProfile.ROTARY_20) {
+            double angle = (sequence % 6) * Math.PI / 3;
+            return muzzle.add(right.scale(1.36/16 * Math.cos(angle))).add(up.scale(1.36/16 * Math.sin(angle)));
+        }
+        if (profile != AircraftCannonProfile.HEAVY) return muzzle;
+        double angle = (sequence % 7) * (2 * Math.PI / 7);
+        return muzzle.add(right.scale(2.5/16 * Math.cos(angle))).add(up.scale(2.5/16 * Math.sin(angle)));
+    }
+
+    private void fire(ServerLevel server, BlockState state, int planned, Direction nose) {
+        Direction facing = state.getValue(AircraftCannonBlock.FACING);
+        Vec3 axis = Vec3.atLowerCornerOf(facing.getNormal());
+        Vec3 right = Vec3.atLowerCornerOf(IWrenchTunableMount.right(facing).getNormal());
+        Vec3 up = right.cross(axis);
+        Vec3 forward = nose == null ? axis : Vec3.atLowerCornerOf(nose.getNormal());
+        Vec3 lateral = nose == null ? right : Vec3.atLowerCornerOf(IWrenchTunableMount.right(nose).getNormal());
+        Vec3 local = localMuzzle();
+        Object ship = carrier();
+        if (ship == null && VsPhysics.isShipyardBlock(server, worldPosition)) return;
+        Vec3 origin = center(ship), point = null, source = local;
+        var manager = AutocannonBallisticsManager.forLevel(server);
+        var traces = new java.util.ArrayList<CannonTracePacket.Trace>(planned);
+        long shipId = VsPhysics.shipId(ship);
+        var pilot = ship == null ? null : SeatCannonControl.firingPilot(server,shipId);
+        int fired = 0;
+        for (int i = 0; i < planned; i++) {
+            Vec3 muzzle = bore(local, right, up);
+            if (point == null) source = muzzle;
+            Vec3 aim = CannonConvergence.direction(origin, muzzle, forward, lateral, convergence);
+            if (ship != null) {
+                muzzle = VsPhysics.pointToWorld(ship, muzzle, false);
+                aim = VsPhysics.directionToWorld(ship, aim, false);
+                if (!finite(muzzle) || !finite(aim) || aim.lengthSqr() < 1e-10) break;
+                aim = aim.normalize();
+            }
+            CannonAmmo type = nextAmmo();
+            Vec3 velocity = spread(aim, server, profile.spread(cycle.burst()+i)).scale(profile.speed(type))
+                    .add(VsPhysics.pointVelocity(ship, muzzle).scale(.05));
+            if (!finite(velocity)) break;
+            boolean trace = CannonVisuals.of(profile).tracer(sequence);
+            var shot = manager.launch(muzzle, velocity, shipId, pilot, profile, type, trace);
+            if (shot == null) break;
+            traces.add(new CannonTracePacket.Trace(shot.getId(), muzzle, velocity, type, trace));
+            if (point == null) point = muzzle;
+            belt.consume();
+            sequence = (sequence + 1) % 84;
+            fired++;
+        }
+        if (fired == 0) return;
+        new CannonTracePacket(server.dimension().location(),profile,traces).broadcast(server);
+        cycle.fired(fired);
+        setChanged();
+        beltVersion = Math.max(beltVersion, server.getGameTime() * 256) + 1;
+        queuedVolley = fired;
+        beltDirty = true;
+        server.blockEvent(worldPosition, state.getBlock(), 1, fired);
+        if (profile.sliding() && ship != null) {
+            Vec3 noseWorld = VsPhysics.directionToWorld(ship, forward, false);
+            double mass = VsPhysics.mass(ship);
+            if (finite(noseWorld) && Double.isFinite(mass) && mass > 0)
+                VsPhysics.applyDeltaV(ship, noseWorld.normalize().scale(-Math.min(.028, profile.recoil().impulse() / mass)));
+        }
+        if (!profile.rapid() || server.getGameTime() - lastPulse >= CannonSoundRules.PULSE_TICKS) {
+            emit(server, CannonAudioPacket.FIRE, anchor(ship, source, point));
+            lastPulse = server.getGameTime();
+        }
+        Vec3 worldAxis = ship == null ? axis : VsPhysics.directionToWorld(ship, axis, false);
+        Vec3 worldRight = ship == null ? right : VsPhysics.directionToWorld(ship, right, false);
+        Vec3 drift = ship == null ? Vec3.ZERO : VsPhysics.pointVelocity(ship, point).scale(.05);
+        if (finite(worldAxis) && finite(worldRight) && finite(drift))
+            new CannonFxPacket(profile, false, anchor(ship, source, point), worldAxis.normalize(), worldRight.normalize(), drift, shipId, fired)
+                    .broadcast(server);
+        if (rounds() == 0) action(server, CannonAudioPacket.EMPTY);
+    }
+
+    private static boolean finite(Vec3 p) {
+        return p != null && Double.isFinite(p.x) && Double.isFinite(p.y) && Double.isFinite(p.z);
+    }
+
+    private static Vec3 spread(Vec3 axis, ServerLevel level, double degrees) {
+        Vec3 side = axis.cross(Math.abs(axis.y) > .98 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0)).normalize();
+        double angle = level.random.nextDouble() * Math.PI * 2;
+        double radius = Math.tan(Math.toRadians(degrees)) * Math.sqrt(level.random.nextDouble());
+        return axis.add(side.scale(radius * Math.cos(angle))).add(side.cross(axis).scale(radius * Math.sin(angle))).normalize();
+    }
+}

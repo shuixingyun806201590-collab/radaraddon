@@ -33,6 +33,7 @@ public final class RackFlightSound extends AbstractTickableSoundInstance {
     private Vec3 lastPosition;
     private long lastSeen, started = -1;
     private Vec3 lastVelocity;
+    private boolean passed;
 
     private RackFlightSound(ClientLevel level, RackFlightSoundPacket shot) {
         super(MianbaosModernwarfareModSounds.MISSILE_LAUNCHER.get(), SoundSource.BLOCKS, SoundInstance.createUnseededRandom());
@@ -82,6 +83,7 @@ public final class RackFlightSound extends AbstractTickableSoundInstance {
             if (sound.isStopped()) { it.remove(); continue; }
             if (sound.started < 0) {
                 sound.started = now;
+                com.yourname.radaraddon.audio.BattleAcoustics.missile(sound.shot.position(),false);
                 if (!RadarAudioClient.play(sound, 0, false)) mc.getSoundManager().play(sound);
             }
         }
@@ -104,6 +106,12 @@ public final class RackFlightSound extends AbstractTickableSoundInstance {
             long missing = now - lastSeen;
             if (missing > 12) { stop(); return; }
             position = lastPosition.add(lastVelocity.scale(Math.min(2, Math.max(0, missing))));
+        }
+        if (!passed && now-started>2 && started>=0 && position.distanceToSqr(camera.getPosition())<48*48
+                && lastVelocity!=null && lastVelocity.lengthSqr()>1
+                && camera.getPosition().subtract(position).dot(lastVelocity)>0) {
+            passed=true;
+            com.yourname.radaraddon.audio.BattleAcoustics.missile(position,true);
         }
         // VS updates its render transform after the audio tick. Sample the displayed model and camera together.
         Vector3f local = position.subtract(camera.getPosition()).toVector3f();

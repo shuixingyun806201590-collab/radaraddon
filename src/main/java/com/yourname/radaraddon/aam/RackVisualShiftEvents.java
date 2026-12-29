@@ -1,115 +1,144 @@
 package com.yourname.radaraddon.aam;
 
-import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.block.SensorDisplayWrench;
+import com.yourname.radaraddon.network.RackVisualShiftSyncPacket;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import com.yourname.radaraddon.world.ExistingBlockEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.event.level.BlockEvent;
+import net.minecraftforge.event.level.ChunkWatchEvent;
 import net.minecraftforge.eventbus.api.Event;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
-/**
- * 扳手点面推移挂架模型。独立顶层类，禁止内部 record。
- */
-@Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID)
+import java.util.Map;
+import java.util.WeakHashMap;
+
+/** Only a successful main-hand interaction on the server can grant an edit session. */
+@Mod.EventBusSubscriber(modid = "radaraddon")
 public final class RackVisualShiftEvents {
+    private static final Map<ServerPlayer, MountEditSession> EDITORS = new WeakHashMap<>();
+    private RackVisualShiftEvents() {}
 
-	private RackVisualShiftEvents() {}
+    @SubscribeEvent(priority = EventPriority.HIGH)
+    public static void onLeftClick(PlayerInteractEvent.LeftClickBlock event) {
+        var level = event.getLevel();
+        var pos = event.getPos();
+        if (!SensorDisplayWrench.held(event.getEntity()) || !VsPhysics.isLiveLevel(level) || !level.hasChunkAt(pos)) return;
+        var state = level.getBlockState(pos);
+        if (!RackVisualShift.isTunable(state)) return;
+        event.setCanceled(true);
+        if (event.getAction() == PlayerInteractEvent.LeftClickBlock.Action.START
+                && RackVisualShift.mount(state) == null && event.getEntity() instanceof ServerPlayer sp && allowed(sp, pos))
+            RackVisualShift.applyNudge(level, pos, event.getFace() == null ? Direction.UP : event.getFace(), sp);
+    }
 
-	@SubscribeEvent(priority = EventPriority.HIGH)
-	public static void onLeftClick(PlayerInteractEvent.LeftClickBlock event) {
-		Player player = event.getEntity();
-		if (!SensorDisplayWrench.held(player)) {
-			return;
-		}
-		Level level = event.getLevel();
-		BlockPos pos = event.getPos();
-		if (level == null || pos == null) {
-			return;
-		}
-		BlockState state = level.getBlockState(pos);
-		if (!RackVisualShift.isTunable(state)) {
-			return;
-		}
-		event.setCanceled(true);
-		if (event.getAction() != PlayerInteractEvent.LeftClickBlock.Action.START) {
-			return;
-		}
-		if (level.isClientSide) {
-			return;
-		}
-		Direction face = event.getFace();
-		if (face == null) {
-			face = Direction.UP;
-		}
-		RackVisualShift.applyNudge(level, pos, face, player);
-	}
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onRightClick(PlayerInteractEvent.RightClickBlock event) {
+        Player player = event.getEntity();
+        if (event.getHand() != InteractionHand.MAIN_HAND || !SensorDisplayWrench.held(player)
+                || player.isShiftKeyDown() || event.getUseBlock() == Event.Result.DENY
+                || event.getUseItem() == Event.Result.DENY) return;
+        Level level = event.getLevel();
+        BlockPos pos = event.getPos();
+        if (!VsPhysics.isLiveLevel(level) || !level.hasChunkAt(pos)) return;
+        BlockState state = level.getBlockState(pos);
+        if (!RackVisualShift.isTunable(state)) return;
+        event.setCanceled(true);
+        event.setCancellationResult(InteractionResult.SUCCESS);
+        if (!(player instanceof ServerPlayer sp) || !allowed(sp, pos)) return;
+        if (RackVisualShift.mount(state) == null) {
+            RackVisualShift.applyNudge(level, pos, event.getFace() == null ? Direction.UP : event.getFace(), sp);
+            return;
+        }
+        EDITORS.put(sp, new MountEditSession(level.dimension(), pos.immutable(), state.getBlock(),
+                IWrenchTunableMount.facing(state), sp.tickCount, -1));
+        MountShiftNetwork.send(sp, new MountShiftOpen(pos, RackVisualShift.packed(level, pos)));
+    }
 
-	@SubscribeEvent(priority = EventPriority.HIGH)
-	public static void onRightClick(PlayerInteractEvent.RightClickBlock event) {
-		if (event.isCanceled()) {
-			return;
-		}
-		if (event.getHand() != InteractionHand.MAIN_HAND) {
-			return;
-		}
-		Player player = event.getEntity();
-		if (!SensorDisplayWrench.held(player)) {
-			return;
-		}
-		Level level = event.getLevel();
-		BlockPos pos = event.getPos();
-		if (level == null || pos == null) {
-			return;
-		}
-		BlockState state = level.getBlockState(pos);
-		if (!RackVisualShift.isTunable(state)) {
-			return;
-		}
-		event.setCanceled(true);
-		event.setCancellationResult(InteractionResult.SUCCESS);
-		event.setUseBlock(Event.Result.DENY);
-		event.setUseItem(Event.Result.DENY);
-		if (player.isShiftKeyDown()) {
-			return;
-		}
-		if (level.isClientSide) {
-			return;
-		}
-		Direction face = event.getFace();
-		if (face == null) {
-			face = Direction.UP;
-		}
-		RackVisualShift.applyNudge(level, pos, face, player);
-	}
+    private static boolean allowed(ServerPlayer player, BlockPos pos) {
+        ServerLevel level = player.serverLevel();
+        if (!player.isAlive() || player.isSpectator() || !player.mayBuild() || !SensorDisplayWrench.held(player)
+                || !level.hasChunkAt(pos) || !level.mayInteract(player, pos)) return false;
+        Vec3 center = Vec3.atCenterOf(pos);
+        if (VsPhysics.isShipyardBlock(level, pos)) center = VsPhysics.pointToWorld(VsPhysics.shipAt(level, pos), center, false);
+        return center != null && VsPhysics.viewerPosition(player).distanceToSqr(center) <= 64;
+    }
 
-	@SubscribeEvent
-	public static void onBreakSpeed(PlayerEvent.BreakSpeed event) {
-		if (!SensorDisplayWrench.held(event.getEntity())) {
-			return;
-		}
-		BlockState state = event.getState();
-		if (state != null && RackVisualShift.isTunable(state)) {
-			event.setNewSpeed(0.0F);
-		}
-	}
+    static void commit(ServerPlayer player, MountShiftEdit edit) {
+        if (player == null) return;
+        MountEditSession session = edit.done() ? EDITORS.remove(player) : EDITORS.get(player);
+        ServerLevel level = player.serverLevel();
+        BlockPos pos = edit.pos();
+        if (session == null || session.level() != level.dimension() || !session.pos().equals(pos)
+                || !level.hasChunkAt(pos)) return;
+        if (!edit.done() && session.lastTick() == player.tickCount) {
+            MountShiftNetwork.send(player, new RackVisualShiftSyncPacket(pos, RackVisualShift.packed(level, pos)));
+            return;
+        }
+        if (!edit.done()) EDITORS.put(player, new MountEditSession(session.level(), pos, session.block(),
+                session.facing(), session.opened(), player.tickCount));
+        BlockState state = level.getBlockState(pos);
+        IWrenchTunableMount mount = RackVisualShift.mount(state);
+        if (mount == null || !state.is(session.block()) || IWrenchTunableMount.facing(state) != session.facing()) return;
+        int current = RackVisualShift.packed(level, pos);
+        if (player.tickCount - session.opened() > 12000 || !allowed(player, pos)
+                || edit.packed() != RackVisualShift.clamp(state, mount, edit.packed())) {
+            MountShiftNetwork.send(player, new RackVisualShiftSyncPacket(pos, current));
+            return;
+        }
+        int next = edit.packed();
+        if (next == current) MountShiftNetwork.send(player, new RackVisualShiftSyncPacket(pos, current));
+        else if (!update(level, pos, state, next, player, true)) return;
+        if (edit.done()) player.displayClientMessage(RackVisualShift.shiftMessage(state, next), true);
+    }
 
-	@SubscribeEvent
-	public static void onBreak(BlockEvent.BreakEvent event) {
-		if (!RackVisualShift.isTunable(event.getState())) {
-			return;
-		}
-		if (event.getLevel() instanceof Level level) {
-			RackVisualShift.forgetWorld(level, event.getPos());
-		}
-	}
+    static boolean update(ServerLevel level, BlockPos pos, BlockState state, int next, ServerPlayer player,
+                          boolean storeOnEntity) {
+        if (storeOnEntity) {
+            var be = ExistingBlockEntities.get(level, pos);
+            if (state.hasBlockEntity() && be == null) return false;
+            if (be != null) {
+                RackVisualShift.writeForge(be, next);
+                be.setChanged();
+            }
+        }
+        RackVisualShiftStorage.get(level).put(pos, next);
+        level.sendBlockUpdated(pos, state, state, Block.UPDATE_CLIENTS);
+        var sync = new RackVisualShiftSyncPacket(pos, next);
+        var chunk = level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
+        if (chunk != null) for (var other : level.getChunkSource().chunkMap.getPlayers(chunk.getPos(), false)) {
+            if (other != player) MountShiftNetwork.send(other, sync);
+        }
+        if (player != null) MountShiftNetwork.send(player, sync);
+        return true;
+    }
+
+    @SubscribeEvent public static void onWatch(ChunkWatchEvent.Watch event) {
+        var chunk = event.getChunk();
+        RackVisualShiftStorage.get(event.getPlayer().serverLevel()).forChunk(chunk.getPos(), (pos, packed) -> {
+            if (RackVisualShift.isTunable(chunk.getBlockState(pos)))
+                MountShiftNetwork.send(event.getPlayer(), new RackVisualShiftSyncPacket(pos, packed));
+        });
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST) public static void onBreak(BlockEvent.BreakEvent event) {
+        if (event.getLevel() instanceof Level level && RackVisualShift.isTunable(event.getState()))
+            RackVisualShift.forgetWorld(level, event.getPos());
+    }
 }
+
+record MountEditSession(ResourceKey<Level> level, BlockPos pos, Block block, Direction facing, int opened, int lastTick) {}
