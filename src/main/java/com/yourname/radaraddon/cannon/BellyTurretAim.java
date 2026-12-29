@@ -1,0 +1,83 @@
+package com.yourname.radaraddon.cannon;
+
+import com.yourname.radaraddon.rcws.RcwsAimFrame;
+import com.yourname.radaraddon.rcws.RcwsAimSolver;
+import com.yourname.radaraddon.rcws.RcwsBallistics.Vec3d;
+import net.minecraft.world.phys.Vec3;
+
+/** Relative yaw is positive to starboard. Positive pitch depresses the bore. */
+public record BellyTurretAim(float yaw, float pitch, boolean ready, int mode) {
+    public static final int MOUSE=0, AREA=1, PT=2;
+    public static final BellyTurretAim PARKED = new BellyTurretAim(0, 0, true, MOUSE);
+    public static final double REACH = 650;
+    static final double MUZZLE = 34.0/16;
+    private static final double TOLERANCE = Math.cos(Math.toRadians(3.5));
+
+    public static Vec3 input(int mode, Vec3 assisted, Vec3 manual) {
+        return mode == 1 ? assisted : mode == 2 ? manual : null;
+    }
+
+    public static boolean valid(Vec3 v) {
+        return v != null && Double.isFinite(v.lengthSqr()) && v.lengthSqr()>1e-12;
+    }
+
+    public static Vec3 direction(float yaw, float pitch) {
+        Vec3d dir = RcwsAimSolver.look(yaw,pitch);
+        return new Vec3(dir.x(),dir.y(),dir.z());
+    }
+
+    /** The trunnion sits .2 pixels behind the centre of the rotating table. */
+    static Vec3 pivot(float heading) {
+        return new Vec3(0,-2.8/16,0).add(direction(heading,0).scale(-.2/16));
+    }
+
+    public static Vec3 sight(Vec3 mouse, Vec3 ranged, Vec3 lock, Vec3 velocity, Vec3 muzzle,
+                             Vec3 inherited, double speed) {
+        Vec3 target = lock != null ? lock : ranged;
+        if (target == null) return mouse;
+        Vec3 r = target.subtract(muzzle);
+        Vec3 v = (lock == null ? Vec3.ZERO : velocity).subtract(inherited);
+        if (!valid(r) || r.lengthSqr()>REACH*REACH || !(speed>0)) return null;
+        double t = r.length()/speed;
+        // Two corrections for relative movement and drop. Flight integrates at 20 Hz.
+        for (int i=0;i<2;i++) {
+            Vec3 lead = r.add(v.scale(t)).add(0,.0015*t*t,0);
+            double len = lead.length();
+            if (!(len>1e-8)) return null;
+            double derivative = lead.dot(v.add(0,.003*t,0))/len - speed;
+            if (Math.abs(derivative)<1e-6) return null;
+            t -= (len-speed*t)/derivative;
+            if (!(t>0 && t<=AircraftCannonProfile.BELLY_30.lifetime())) return null;
+        }
+        return r.add(v.scale(t)).add(0,.0015*t*t,0).normalize();
+    }
+
+    public BellyTurretAim follow(Vec3 world, RcwsAimFrame frame, float restYaw, int kind) {
+        if (!valid(world)) return new BellyTurretAim(yaw,pitch,false,MOUSE);
+        float[] angles = RcwsAimSolver.mount(new Vec3d(world.x,world.y,world.z),frame,restYaw+yaw,
+                -90,90,-restYaw,0);
+        return angles == null ? new BellyTurretAim(yaw,pitch,false,MOUSE) : step(angles[0],angles[1],kind);
+    }
+
+    public BellyTurretAim step(float wantYaw, float wantPitch, int kind) {
+        if (!Float.isFinite(wantYaw) || !Float.isFinite(wantPitch)) return new BellyTurretAim(yaw,pitch,false,MOUSE);
+        float y = Math.max(-110,Math.min(110,wantYaw));
+        float p = Math.max(-11,Math.min(60,wantPitch));
+        // Do not take a wrap-around shortcut across the rear stop.
+        float nextY = yaw + Math.max(-6,Math.min(6,y-yaw));
+        float nextP = pitch + Math.max(-4.5f,Math.min(4.5f,p-pitch));
+        boolean aligned = y==wantYaw && p==wantPitch &&
+                direction(nextY,nextP).dot(direction(wantYaw,wantPitch)) >= TOLERANCE;
+        return new BellyTurretAim(nextY,nextP,aligned,kind);
+    }
+
+    public int packed() {
+        return Math.round((yaw+110)*100) | (Math.round((pitch+11)*100)<<15)
+                | (ready ? 1<<28 : 0) | (mode<<29);
+    }
+    public static BellyTurretAim unpack(int code) {
+        int mode = code>>>29;
+        return new BellyTurretAim(Math.min(110,(code&32767)*.01f-110),Math.min(60,((code>>>15)&8191)*.01f-11),
+                (code & (1<<28))!=0, mode<=PT ? mode : MOUSE);
+    }
+}

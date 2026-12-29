@@ -47,6 +47,31 @@ public final class CannonAudioClient {
     private static final HitSfxClientGate CONTACTS = new HitSfxClientGate(), BLASTS = new HitSfxClientGate(), FIRES = new HitSfxClientGate();
     private static ClientLevel world;
     private static long clock, rider;
+    private static final ResourceLocation MOTOR = new ResourceLocation("radaraddon","cannon_mix.turret_servo");
+    // Four-tick mechanical accents stop on their own, including when a ship disappears.
+    private static final java.util.WeakHashMap<com.yourname.radaraddon.cannon.BellyTurretCannonBlockEntity,Long>
+            motors = new java.util.WeakHashMap<>();
+
+    static void servo(com.yourname.radaraddon.cannon.BellyTurretCannonBlockEntity gun) {
+        var mc=Minecraft.getInstance();
+        if (mc.level==null || gun.getLevel()!=mc.level) return;
+        long now=mc.level.getGameTime();
+        if (motors.getOrDefault(gun,-1L)>now) return;
+        var ship=VsPhysics.shipAt(mc.level,gun.getBlockPos());
+        var source=Vec3.atCenterOf(gun.getBlockPos());
+        if (ship!=null) source=VsPhysics.pointToWorld(ship,source,true);
+        if (source==null) return;
+        double d=mc.gameRenderer.getMainCamera().getPosition().distanceTo(source);
+        if (!(d<24)) return;
+        if (motors.size()>=64 && !motors.containsKey(gun)) {
+            motors.values().removeIf(until->until<=now);
+            if (motors.size()>=64) return;
+        }
+        motors.put(gun,now+4);
+        var sound=new SimpleSoundInstance(MOTOR,SoundSource.BLOCKS,(float)(.085*(1-d/24)),1,RANDOM,
+                false,0,SoundInstance.Attenuation.NONE,source.x,source.y,source.z,false);
+        if (!RadarAudioClient.playFrames(sound,RadarPcmMixer.delayFrames(d),false)) mc.getSoundManager().play(sound);
+    }
     private static int budget;
     private CannonAudioPacket packet;
     private long due, propagation;
@@ -61,6 +86,7 @@ public final class CannonAudioClient {
         for (var source : active.values()) if (source.loops != null)
             for (var loop : source.loops) if (loop != null) loop.discard();
         queue.clear();
+        motors.clear();
         CONTACTS.clear();
         BLASTS.clear();
         FIRES.clear();
@@ -182,7 +208,13 @@ public final class CannonAudioClient {
                     old!=null && old.loops!=null);
         }
         if (!packet.gun().rapid()) {
-            if (cue == FIRE) mix(mc, "", trim);
+            if (cue == FIRE) {
+                mix(mc, "", trim);
+                if (packet.gun()==com.yourname.radaraddon.cannon.AircraftCannonProfile.BELLY_30) {
+                    propagation+=RadarPcmMixer.RATE*48/1000;
+                    mechanical(mc,"cannon_mix.turret_case",.105f*trim);
+                }
+            }
             return;
         }
         var previous = active.get(key);

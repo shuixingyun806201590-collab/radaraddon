@@ -56,7 +56,7 @@ public final class CannonEntityTest implements CannonFlight.Space {
         check(shot.caliberMm()==gun.caliberMm && shot.baseDamage()==gun.direct(ammo,false));
         check(shot.armorMult()==gun.penetration(ammo) && shot.splashRadiusOuter()==gun.radius(ammo));
         check(shot.splashRadiusFull()==gun.fullRadius(ammo) && shot.armingDistance()==(ammo==CannonAmmo.VT?12:0));
-        int life=gun.rapid()?40:60;
+        int life=gun==AircraftCannonProfile.BELLY_30?96:gun.rapid()?40:60;
         check(shot.maxAge()==life);
         Vec3 pos=MUZZLE;
         double drag=gun.sliding()?.9992:gun==AircraftCannonProfile.SINGLE_30?.9988:.998;
@@ -105,9 +105,9 @@ public final class CannonEntityTest implements CannonFlight.Space {
             }
             audio(gun);
         }
-        check(checks==39);
+        check(checks==43);
         check(cabin(1,1,true) && !cabin(1,1,false) && !cabin(1,2,true) && !cabin(0,0,true));
         System.out.println("CannonEntityTest PASS payloads="+checks+
-                " trace roundtrip, muzzle, per-tick trajectory, maxAge=40/60, removal, cabin, distance crossfades");
+                " trace roundtrip, muzzle, per-tick trajectory, maxAge=40/60/96, removal, cabin, distance crossfades");
     }
 }

@@ -33,6 +33,18 @@ public final class FlightPhotoOptics {
         var rack = FlightPhotoWeapons.selected();
         return marking && source.ready() && rack != null && rack.kind() == com.yourname.radaraddon.LaserPodRackScan.KIND_VIKHR;
     }
+    static boolean integral() { return source.integral(); }
+
+    /** Only an acknowledged PT / AREA may be shown as a turret lock. */
+    public static boolean turretLocked() {
+        return source.ready() && !breakRequested && track.locked() && !track.memory()
+                && EoClientSession.observationFresh() && FlightPhotoSource.turret(Minecraft.getInstance()) != null;
+    }
+
+    static boolean turretTracking() {
+        return (track.pending() || track.locked()) && FlightPhotoSource.turret(Minecraft.getInstance()) != null;
+    }
+
     public static boolean resumeLens() { return source.ready() && track.keep(marking); }
     public static boolean badge() { return searching > 0 || source.ready() && track.keep(marking); }
     public static double snap() { return track.snap(); }
@@ -286,10 +298,16 @@ public final class FlightPhotoOptics {
         boolean g = EoKeys.down(EoKeys.UNTRACK);
         boolean cancel = EoKeyLatch.consume(EoKeys.UNTRACK) || g && !wasG;
         wasG = g;
-        if (focused && cancel) { stop(); return; }
+        if (focused && cancel) {
+            if (FlightPhotoView.selected() && source.ready() && FlightPhotoSource.turret(mc) != null && !marking)
+                release();
+            else stop();
+            return;
+        }
         if (!source.active()) {
             // A free camera may receive its first store snapshot later. Never retry after G or timeout.
-            if (focused && FlightPhotoView.selected() && FlightPhotoSource.selectedRack() != null) show();
+            if (focused && FlightPhotoView.selected()
+                    && (FlightPhotoSource.selectedRack() != null || FlightPhotoSource.turret(mc) != null)) show();
             return;
         }
         long now = System.nanoTime();
@@ -303,6 +321,7 @@ public final class FlightPhotoOptics {
         boolean confirm = EoKeyLatch.consume(EoKeys.TRACK) || f && !wasF;
         boolean toggle = EoKeyLatch.consume(EoKeys.LASER) || l && !wasL;
         wasF = f; wasL = l;
+        if (source.integral()) toggle = false;
         if (!source.ready()) return;
         EoStatePacket state = EoClientSession.state();
         if (state == null) return;
@@ -353,7 +372,8 @@ public final class FlightPhotoOptics {
             hint = next;
         }
         // A clear surface may be selected deliberately. Only moving-body candidates auto-confirm.
-        boolean lock = hint != null && (confirm || !hint.area() && !marking && track.snap() >= 1);
+        boolean explicit = !source.rack() && FlightPhotoSource.turret(mc) != null;
+        boolean lock = hint != null && (confirm || !explicit && !hint.area() && !marking && track.snap() >= 1);
         if (lock || track.aimDue(now)) {
             Vec3 point = hint == null ? null : hint.point();
             sendReference(now, !lock && CraftClient.photoSlewing(), point);

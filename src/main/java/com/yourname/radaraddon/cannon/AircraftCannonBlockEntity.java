@@ -20,7 +20,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
-public final class AircraftCannonBlockEntity extends BlockEntity {
+public class AircraftCannonBlockEntity extends BlockEntity {
     public final AircraftCannonProfile profile;
     private final CannonMagazine belt;
     private final CannonCycle cycle;
@@ -35,6 +35,11 @@ public final class AircraftCannonBlockEntity extends BlockEntity {
     private long beltVersion;
     private int queuedVolley;
     private boolean beltDirty;
+
+    static AircraftCannonBlockEntity create(BlockPos pos, BlockState state) {
+        return state.getBlock() instanceof BellyTurretCannonBlock
+                ? new BellyTurretCannonBlockEntity(pos, state) : new AircraftCannonBlockEntity(pos, state);
+    }
 
     public AircraftCannonBlockEntity(BlockPos pos, BlockState state) {
         super(AircraftCannonRegistry.GUN_BE.get(), pos, state);
@@ -241,6 +246,10 @@ public final class AircraftCannonBlockEntity extends BlockEntity {
         // Only static test stands use redstone. No carried signal can bypass a pilot release.
         boolean powered = gun.rounds() > 0 && gun.cooling() == 0 &&
                 (mounted ? nose != null : level.hasChunksAt(gun.checkMin, gun.checkMax) && level.hasNeighborSignal(pos));
+        if (gun instanceof BellyTurretCannonBlockEntity turret) {
+            turret.updateAim(server, mounted);
+            powered &= turret.canFire();
+        }
         int heat = gun.heat();
         int planned = gun.cycle.advance(powered, gun.rounds());
         if (heat != gun.heat()) gun.setChanged();
@@ -282,6 +291,11 @@ public final class AircraftCannonBlockEntity extends BlockEntity {
         Direction facing = state.getValue(AircraftCannonBlock.FACING);
         Vec3 axis = Vec3.atLowerCornerOf(facing.getNormal());
         Vec3 right = Vec3.atLowerCornerOf(IWrenchTunableMount.right(facing).getNormal());
+        boolean moving = this instanceof BellyTurretCannonBlockEntity;
+        if (this instanceof BellyTurretCannonBlockEntity turret) {
+            axis = turret.localBore(1);
+            right = turret.localRight(1);
+        }
         Vec3 up = right.cross(axis);
         Vec3 forward = nose == null ? axis : Vec3.atLowerCornerOf(nose.getNormal());
         Vec3 lateral = nose == null ? right : Vec3.atLowerCornerOf(IWrenchTunableMount.right(nose).getNormal());
@@ -297,7 +311,7 @@ public final class AircraftCannonBlockEntity extends BlockEntity {
         for (int i = 0; i < planned; i++) {
             Vec3 muzzle = bore(local, right, up);
             if (point == null) source = muzzle;
-            Vec3 aim = CannonConvergence.direction(origin, muzzle, forward, lateral, convergence);
+            Vec3 aim = moving ? axis : CannonConvergence.direction(origin, muzzle, forward, lateral, convergence);
             if (ship != null) {
                 muzzle = VsPhysics.pointToWorld(ship, muzzle, false);
                 aim = VsPhysics.directionToWorld(ship, aim, false);
@@ -326,7 +340,7 @@ public final class AircraftCannonBlockEntity extends BlockEntity {
         beltDirty = true;
         server.blockEvent(worldPosition, state.getBlock(), 1, fired);
         if (profile.sliding() && ship != null) {
-            Vec3 noseWorld = VsPhysics.directionToWorld(ship, forward, false);
+            Vec3 noseWorld = VsPhysics.directionToWorld(ship, moving ? axis : forward, false);
             double mass = VsPhysics.mass(ship);
             if (finite(noseWorld) && Double.isFinite(mass) && mass > 0)
                 VsPhysics.applyDeltaV(ship, noseWorld.normalize().scale(-Math.min(.028, profile.recoil().impulse() / mass)));

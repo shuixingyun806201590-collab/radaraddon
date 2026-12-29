@@ -27,7 +27,7 @@ public record CannonVisuals(AircraftCannonProfile reference, int cadence,
         return switch (gun) {
             case HMG_127 -> LIGHT;
             case SINGLE_20, ROTARY_20 -> C20;
-            case SINGLE_30, TWIN, HEAVY -> C30;
+            case SINGLE_30, TWIN, HEAVY, BELLY_30 -> C30;
             case SINGLE_40 -> C40;
             case SINGLE_57 -> C57;
             case SINGLE_75 -> C75;

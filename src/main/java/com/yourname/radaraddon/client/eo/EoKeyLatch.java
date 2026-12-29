@@ -27,7 +27,7 @@ public final class EoKeyLatch {
         if (e.phase != net.minecraftforge.event.TickEvent.Phase.START) return;
         var mc = net.minecraft.client.Minecraft.getInstance();
         if (mc.screen != null || !mc.isWindowActive()
-                || !com.yourname.radaraddon.testflight.craft.client.CraftClient.ownsView()) return;
+                || !com.yourname.radaraddon.testflight.craft.client.CraftClient.canPhoto()) return;
         var eo = com.yourname.radaraddon.client.KeyBindings.HUD_EO;
         var chute = com.yourname.radaraddon.client.KeyBindings.HUD_CHUTE;
         if (!eo.isUnbound() && eo.getKey().equals(chute.getKey())) drain(chute);

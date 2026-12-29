@@ -36,6 +36,7 @@ public final class CannonSight {
         int mask = 0;
         rounds = count = 0;
         for (var cannon : snapshot.cannons()) {
+            if (cannon.profile() == com.yourname.radaraddon.cannon.AircraftCannonProfile.BELLY_30) continue;
             rounds += cannon.rounds();
             mask |= 1 << ((cannon.meters() - 100) / 50);
         }
@@ -67,6 +68,7 @@ public final class CannonSight {
         var snapshot = CannonRadarClient.forShip(ship.getId());
         if (snapshot == null || snapshot.cannons().isEmpty()) return;
         if (snapshot != previous) update(snapshot);
+        if (count == 0) return;
         var g = e.getGuiGraphics();
         int w = g.guiWidth(), h = g.guiHeight(), cx = w/2, cy = h/2;
         int ink = rounds == 0 ? EMPTY : WHITE;

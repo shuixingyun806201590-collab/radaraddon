@@ -11,7 +11,8 @@ public enum AircraftCannonProfile {
     SINGLE_40("aircraft_cannon_40mm", 40, 80, 7, 1, 7.2, 46, .35, .85, 23, 36, 0, 0, 0, 0),
     SINGLE_57("aircraft_cannon_57mm", 57, 60, 10, 1, 7.8, 68, .20, .50, 40, 44, 0, 0, 0, 0),
     SINGLE_75("aircraft_cannon_75mm", 75, 36, 27, 1, 8.2, 96, .18, .45, 37, 44, 0, 0, 0, 0),
-    HMG_127("aircraft_hmg_127mm", 12, 400, 1, 1, 9.2, 9, .55, 1.15, 12.5, 20, 0, 0, 0, 0);
+    HMG_127("aircraft_hmg_127mm", 12, 400, 1, 1, 9.2, 9, .55, 1.15, 12.5, 20, 0, 0, 0, 0),
+    BELLY_30("belly_turret_cannon_30mm", 30, 1200, 2, 1, 7.2, 26, .45, .90, 33.8, 28, 0, 0, 0, 0);
 
     public final String id;
     public final double halfLength;
@@ -52,11 +53,13 @@ public enum AircraftCannonProfile {
     // Barrel travel in pixels, return time in ticks, capped ship recoil and additional muzzle effects.
     record Recoil(double travel, int ticks, double impulse, int blast) {}
     private static final Recoil FIXED = new Recoil(0, 0, 0, 0);
+    private static final Recoil CRADLE = new Recoil(2.2, 2, 9, 0);
     private static final Recoil SLIDE40 = new Recoil(2.25, 4, 32, 0);
     private static final Recoil SLIDE57 = new Recoil(2.65, 5, 42, 1);
     private static final Recoil SLIDE75 = new Recoil(3, 6, 52, 2);
     Recoil recoil() {
         return switch (this) {
+            case BELLY_30 -> CRADLE;
             case SINGLE_40 -> SLIDE40;
             case SINGLE_57 -> SLIDE57;
             case SINGLE_75 -> SLIDE75;
@@ -65,7 +68,7 @@ public enum AircraftCannonProfile {
     }
     public boolean sliding() { return recoil() != FIXED; }
     public int rpm() { return this == SINGLE_40 ? 180 : this == SINGLE_75 ? 45 : 1200 * volley / interval; }
-    public int lifetime() { return rapid() ? 40 : 60; }
+    public int lifetime() { return this == BELLY_30 ? 96 : rapid() ? 40 : 60; }
     public double speed(CannonAmmo ammo) { return baseSpeed * ammo.speed; }
     public double spread(int burst) { return cold + (hot - cold) * Math.min(20, Math.max(0, burst)) / 20; }
     public double penetration(CannonAmmo ammo) { return ammo.penetration; }
@@ -76,13 +79,14 @@ public enum AircraftCannonProfile {
         if (ammo == CannonAmmo.VT) return switch (caliberMm) {
             case 40 -> 4.8; case 57 -> 6; case 75 -> 7; default -> 0;
         };
+        if (this == BELLY_30 && ammo == CannonAmmo.HEI) return 2.8;
         return ammo == CannonAmmo.APHE ? (large() ? 1.8 : 1.2) : (large() ? 3.2 : 2.2) * ammo.radius;
     }
     public double fullRadius(CannonAmmo ammo) {
         if (ammo == CannonAmmo.VT) return switch (caliberMm) {
             case 40 -> 3.2; case 57 -> 4; case 75 -> 4.6; default -> 0;
         };
-        return sliding() ? switch (ammo) {
+        return sliding() && this != BELLY_30 ? switch (ammo) {
             case HEI -> 2.2;
             case APHE -> 1.2;
             default -> 0;

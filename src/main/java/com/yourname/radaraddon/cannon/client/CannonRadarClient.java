@@ -36,8 +36,18 @@ public final class CannonRadarClient {
         }
         if (data.shipId() <= 0) return;
         // Replace even on an empty list so taking off the last gun clears the reticle immediately.
-        SHIPS.putAndMoveToLast(data.shipId(), new CannonRadarPicture(level.getGameTime(), data));
+        SHIPS.putAndMoveToLast(data.shipId(), new CannonRadarPicture(level.getGameTime(), data, firstTurret(data)));
         if (SHIPS.size() > LIMIT) SHIPS.removeFirst();
+    }
+
+    @Nullable private static BlockPos firstTurret(CannonRadarSnapshot data) {
+        for (var gun : data.cannons())
+            if (gun.profile() == com.yourname.radaraddon.cannon.AircraftCannonProfile.BELLY_30) return gun.pos();
+        return null;
+    }
+
+    @Nullable public static BlockPos turret(long shipId) {
+        return forShip(shipId) == null ? null : SHIPS.get(shipId).turret();
     }
 
     @Nullable public static CannonRadarSnapshot get(BlockPos radarPos) {
@@ -64,4 +74,4 @@ public final class CannonRadarClient {
     }
 }
 
-record CannonRadarPicture(long tick, CannonRadarSnapshot data) {}
+record CannonRadarPicture(long tick, CannonRadarSnapshot data, BlockPos turret) {}

@@ -90,7 +90,10 @@ public final class CannonEffects {
         int mm = packet.gun().caliberMm;
         double side = distance < 1e-5 || packet.airburst() ? 1
                 : 1 - Math.abs(offset.dot(packet.forward()) / distance);
+        boolean cradle = packet.gun() == AircraftCannonProfile.BELLY_30 && !packet.airburst();
+        if (cradle) mm = 20; // Isolated cradle uses the shorter two-tick envelope.
         double peak = CannonShake.strength(mm, packet.gun().volley, packet.airburst(), distance, side);
+        if (cradle) peak *= 1 + (.17 / .45) * Math.max(0, Math.min(1, side));
         ClientPacketHooks.screenShake(new ScreenShakePacket((float)(peak * cabin),
                 CannonShake.duration(mm, packet.airburst())), CannonShake.delay(distance));
     }
@@ -104,17 +107,20 @@ public final class CannonEffects {
         CannonVisuals fx = CannonVisuals.of(gun);
         CannonSurfaceFx.fire(packet, origin, bore, right);
         // Brass has an independent budget. One volley can eject several cases even when smoke is full.
-        Vec3 port = origin.subtract(bore.scale((gun.halfLength*2 + 6.5)/16))
+        boolean cradle = gun == AircraftCannonProfile.BELLY_30;
+        Vec3 port = cradle ? origin.subtract(bore.scale(36.0/16)).subtract(right.scale(2.3/16)).subtract(up.scale(2.2/16))
+                : origin.subtract(bore.scale((gun.halfLength*2 + 6.5)/16))
                 .add(right.scale(.9/16)).subtract(up.scale((gun.large() ? 4.25 : 3.25)/16));
         for (int i = 0; i < packet.fired(); ++i) {
-            Vec3 toss = up.scale(-vary(.19)).add(right.scale(vary(.21))).add(bore.scale(noise()*.1));
+            Vec3 toss = up.scale(-vary(.19)).add(right.scale(vary(cradle ? -.16 : .21))).add(bore.scale(noise()*.1));
             CannonPuff shell = spawn(CASE, port, toss, drift, CannonCasings.LIFE, fx.caseLength(), 1, .973);
             shell.diameter = fx.caseDiameter();
         }
         if (POOL.full()) return;
         Vec3 axis = scatter(bore, right, up, .15);
         flare(origin, packet.muzzle(), axis, fx.flash(), fx.flashTicks());
-        boolean brake = fx.vent() > 0;
+        double ventLength = cradle ? .66 : fx.vent();
+        boolean brake = ventLength > 0;
         if (fx.shockRadius() > 0) {
             double life = switch (fx.mm()) {
                 case 75 -> 6;
@@ -133,8 +139,8 @@ public final class CannonEffects {
             for (int sign = -1; sign <= 1; sign += 2) {
                 Vec3 tip = crown.add(right.scale(sign*.1));
                 Vec3 vent = right.scale(sign).add(up.scale(noise()*.16)).subtract(bore.scale(vary(.29))).normalize();
-                flare(tip, packet.muzzle(), vent, fx.vent(), fx.flashTicks()*.83);
-                gas(tip, vent, up, bore, drift, fx, wing, fx.vent(), .32);
+                flare(tip, packet.muzzle(), vent, ventLength, fx.flashTicks()*.83);
+                gas(tip, vent, up, bore, drift, fx, wing, ventLength, .32);
             }
         }
         if (detail > 0) {

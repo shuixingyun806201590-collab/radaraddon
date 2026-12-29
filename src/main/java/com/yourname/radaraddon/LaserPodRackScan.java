@@ -736,7 +736,8 @@ public final class LaserPodRackScan {
 
     /** Internal guns have their own radar feed. No registry lookup, regardless of ammunition or facing. */
     public static boolean internalCannon(Class<? extends Block> type) {
-        return type == com.yourname.radaraddon.cannon.AircraftCannonBlock.class;
+        return type == com.yourname.radaraddon.cannon.AircraftCannonBlock.class
+                || type == com.yourname.radaraddon.cannon.BellyTurretCannonBlock.class;
     }
 
     @Nullable

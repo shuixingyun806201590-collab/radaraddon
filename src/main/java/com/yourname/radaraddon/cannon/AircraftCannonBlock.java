@@ -30,7 +30,7 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.*;
 
-public final class AircraftCannonBlock extends BaseEntityBlock implements IWrenchTunableMount {
+public class AircraftCannonBlock extends BaseEntityBlock implements IWrenchTunableMount {
     public static final DirectionProperty FACING = BlockStateProperties.FACING;
     private final VoxelShape[] barrels = new VoxelShape[6];
 
@@ -43,6 +43,7 @@ public final class AircraftCannonBlock extends BaseEntityBlock implements IWrenc
         for (Direction d : Direction.values()) {
             BlockState state = defaultBlockState().setValue(FACING, d);
             barrels[d.ordinal()] = switch (profile) {
+                case BELLY_30 -> BellyTurretCannonBlock.BASE;
                 case ROTARY_20 -> segment(state, -18, 18, 2.25);
                 case HEAVY -> segment(state, -22, 22, 3.75);
                 case TWIN -> {
@@ -95,7 +96,7 @@ public final class AircraftCannonBlock extends BaseEntityBlock implements IWrenc
         return state.rotate(mirror.getRotation(state.getValue(FACING)));
     }
     @Override public RenderShape getRenderShape(BlockState state) { return RenderShape.ENTITYBLOCK_ANIMATED; }
-    @Override public BlockEntity newBlockEntity(BlockPos pos, BlockState state) { return new AircraftCannonBlockEntity(pos, state); }
+    @Override public BlockEntity newBlockEntity(BlockPos pos, BlockState state) { return AircraftCannonBlockEntity.create(pos, state); }
     @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
         return level.isClientSide ? null : createTickerHelper(type, AircraftCannonRegistry.GUN_BE.get(), AircraftCannonBlockEntity::tick);
     }
