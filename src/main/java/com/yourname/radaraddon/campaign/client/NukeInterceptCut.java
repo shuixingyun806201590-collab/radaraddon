@@ -150,7 +150,7 @@ final class NukeInterceptCut {
             r1 = new String[]{"TAC-NUC ×1", t < PIN_PULL ? "SAFETY PIN IN" : t < ARM_AT ? "PIN PULLED" : "ARMED"};
             t1 = new double[]{t - .15, t < PIN_PULL ? t - .3 : t < ARM_AT ? t - PIN_PULL : t - ARM_AT};
             c1 = new int[]{W, t < PIN_PULL ? W2 : t < ARM_AT ? AMB : HOS};
-            r2 = new String[]{"FLIGHT LINE", "JH-17 #0471"};
+            r2 = new String[]{"FLIGHT LINE", "STRIKE #0471"};
             t2 = new double[]{t - .2, t - .4};
             c2 = new int[]{W2, W};
         } else {
@@ -221,7 +221,7 @@ final class NukeInterceptCut {
         // the mission line under the band
         double tt = t - OPEN_CUT - 1.2, ty = y + bh + 8;
         if (tt <= 0) return (int) Math.ceil(y + bh);
-        String chip = "支线任务", msg = "在 JH-17 抛投前将其击落";
+        String chip = "支线任务", msg = "在攻击机抛投前将其击落";
         double cw = ContestHud.width(font, chip, 6.5, 0) + 8, mw = ContestHud.width(font, msg, 8, 0), x0 = cx - (cw + 6 + mw) / 2;
         c.begin();
         c.alpha = al;
@@ -511,7 +511,7 @@ final class NukeInterceptCut {
         c.end();
         ContestHud.text(g, font, ContestHud.decode("NUCLEAR STRIKE", tt - .1, .4), bx + 54, y + 7, 9, HOS, al, 0, 1.2);
         ContestHud.text(g, font, ContestHud.decode("核打击 · " + site + " 争夺失败", tt - .3, .6), bx + 54, y + 20, 13, W, al, 0, 0);
-        ContestHud.text(g, font, ContestHud.decode("敌方 PAC 系统重建中", tt - .8, .6), bx + 54, y + 38, 7, SUB, al, 0, 0);
+        ContestHud.text(g, font, ContestHud.decode("敌方区域防空系统重建中", tt - .8, .6), bx + 54, y + 38, 7, SUB, al, 0, 0);
         if (tt > 1.2 && left >= 0) NukeInterceptHud.rollText(g, font, "rebuild", "REBUILD " + NukeInterceptHud.clock(left), bx + bwid - 12, y + 36, 8.5, AMB, al, 2, .6, now);
         return (int) Math.ceil(y + bh);
     }

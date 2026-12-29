@@ -132,9 +132,15 @@ public final class SoldierFire {
         var s = soldier.mob();
         int kind = soldier.kind();
         if (SoldierKind.launcher(kind) || !VS2ReflectionHelper.isLiveMinecraftLevel(l)) return SoldierShot.MISS;
+        Vec3 from = raised == null ? muzzle(soldier, aim) : raised;
+        // Blind shots already check the vertical lift. Normal shots also lower to shoulder height.
+        Vec3 eye = s.getEyePosition();
+        Vec3 shoulder = raised == null ? eye.subtract(0, .25, 0) : eye;
+        if (raised == null && !WorldShipRayClip.clip(l, eye, shoulder, 0L).miss()) return SoldierShot.MISS;
+        if (!WorldShipRayClip.clip(l, shoulder, from, 0L).miss()
+                || !l.noCollision(new net.minecraft.world.phys.AABB(from, from).inflate(.025))) return SoldierShot.MISS;
         soldier.fired();   // SOLDIER-4A-S: a round leaves the barrel (hit or miss): the clients draw the kick
         if (SoldierMob.DEBUG) com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[Soldier] shot {} kind {}", s.getId(), kind);   // SOLDIER-4B3
-        Vec3 from = raised==null ? muzzle(soldier, aim) : raised;
         int kit=s instanceof SoldierMob member?member.kit():0;
         boolean shells=kit==1 || kit==2;
         double range = shells?75:kit==3?250:kit==5?170:SoldierKind.RANGE[kind];

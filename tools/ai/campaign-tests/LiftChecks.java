@@ -45,7 +45,7 @@ public final class LiftChecks {
         check(reserve.delivered(4,880) && reserve.waiting()==0);
         for(int i=1;i<11;i++)squad.casualty(i);
         check(squad.state==LOST);
-        var tank=new CampaignUnit(UUID.randomUUID(),CampaignSavedData.PREFIX|6,0,1,CampaignKind.T72,one.pad);
+        var tank=new CampaignUnit(UUID.randomUUID(),CampaignSavedData.PREFIX|6,0,1,CampaignKind.ARMOR,one.pad);
         check(!CampaignUnit.load(tank.save()).awaitingLift);
         tank.awaitingLift=true;check(CampaignUnit.load(tank.save()).awaitingLift);
         check(CityDefense.N90.equals(CampaignUnit.load(tank.save()).blueprint));

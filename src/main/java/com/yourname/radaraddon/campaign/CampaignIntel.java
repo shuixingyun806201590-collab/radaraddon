@@ -45,7 +45,7 @@ public final class CampaignIntel {
     public static long playerShip(ServerPlayer p){return CampaignPlayerShip.of(p);}
     /**
      * 直升机可以猎杀的"人"（用户 10-20）：不在 VS 载具里（步行，或坐原版木船/矿车/马等普通载具）、贴近地面或水面、未豁免。
-     * 战斗机/轰炸机仍只打 VS 载具；直升机仍不打空中目标。
+     * 战斗机/轰炸机仍只打 VS 载具；低空反击另查航迹高度。
      */
     public static boolean person(ServerLevel l,CampaignSavedData d,ServerPlayer p){return p!=null&&!exempt(d,p)&&playerShip(p)==0&&!airborne(l,p);}
     /** 玩家是不是在飞：所乘载具船体底部离海面/地表超过 AIR_CLEARANCE 格算飞机，否则算水面/地面目标（船）；未乘载具按人离地高度。 */
@@ -96,7 +96,7 @@ public final class CampaignIntel {
     }
     private static void remember(ServerLevel l,ServerPlayer p,CampaignUnit u,Vec3 pos,Vec3 vel,float quality){
         var known=CampaignSavedData.get(l).intel.computeIfAbsent(p.getUUID(),k->new LinkedHashMap<>());
-        CompoundTag c=new CompoundTag();c.putLong("id",u.contact);c.putString("kind",u.kind.name());c.putInt("faction",u.faction);c.putLong("seen",CampaignSavedData.get(l).clock);c.putFloat("quality",quality);CampaignUnit.vector(c,"p",pos);CampaignUnit.vector(c,"v",vel);c.putBoolean("destroyed",!u.alive());known.put(u.contact,c);if(known.size()>1024){Long oldest=known.entrySet().stream().filter(row->!row.getValue().getString("kind").matches("RADAR|PAC2|PAC3|COMMAND|SUPPLY|ASM|CIWS|TOR|GEPARD|T72")).min(java.util.Comparator.comparingLong(row->row.getValue().getLong("seen"))).map(Map.Entry::getKey).orElse(null);if(oldest!=null)known.remove(oldest);}CampaignSavedData.get(l).setDirty();
+        CompoundTag c=new CompoundTag();c.putLong("id",u.contact);c.putString("kind",u.kind.name());c.putInt("faction",u.faction);c.putLong("seen",CampaignSavedData.get(l).clock);c.putFloat("quality",quality);CampaignUnit.vector(c,"p",pos);CampaignUnit.vector(c,"v",vel);c.putBoolean("destroyed",!u.alive());known.put(u.contact,c);if(known.size()>1024){Long oldest=known.entrySet().stream().filter(row->!row.getValue().getString("kind").matches("RADAR|PAC2|PAC3|COMMAND|SUPPLY|ASM|CIWS|TOR|GEPARD|ARMOR|T72")).min(java.util.Comparator.comparingLong(row->row.getValue().getLong("seen"))).map(Map.Entry::getKey).orElse(null);if(oldest!=null)known.remove(oldest);}CampaignSavedData.get(l).setDirty();
     }
     static final int VISUAL_TICKS=10;
     public static void tick(ServerLevel l,CampaignSavedData d){

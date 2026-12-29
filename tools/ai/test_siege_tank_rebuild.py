@@ -43,9 +43,9 @@ public class GroundTankSpawner {
   public static boolean turretFailed(GroundTankBuild b) { return false; } public static String turretWhy(GroundTankBuild b) { return ""; }
   public static long shipId(GroundTankBuild b) { return b.ship; } public static net.minecraft.core.BlockPos telYard(GroundTankBuild b) { return null; }
   public static GroundBlueprint blueprintOf(GroundTankBuild b) { return null; } public static boolean done(GroundTankBuild b) { return GroundTankBuild.now >= b.doneAt; } }''',
-    'com/yourname/radaraddon/campaign/CampaignKind.java': 'package com.yourname.radaraddon.campaign; public enum CampaignKind { T72, FIGHTER }',
+    'com/yourname/radaraddon/campaign/CampaignKind.java': 'package com.yourname.radaraddon.campaign; public enum CampaignKind { ARMOR, FIGHTER }',
     'com/yourname/radaraddon/campaign/CampaignUnit.java': '''package com.yourname.radaraddon.campaign;
-public class CampaignUnit { public java.util.UUID id = java.util.UUID.randomUUID(); public CampaignKind kind = CampaignKind.T72; public long contact = 4846154674027376188L, shipId, gvBuild, gvTel; public int group, hullBlocks;
+public class CampaignUnit { public java.util.UUID id = java.util.UUID.randomUUID(); public CampaignKind kind = CampaignKind.ARMOR; public long contact = 4846154674027376188L, shipId, gvBuild, gvTel; public int group, hullBlocks;
   public String representation = "VIRTUAL"; public boolean dead, defender;
   public boolean alive() { return !dead; } public boolean live() { return representation.equals("LIVE"); } }''',
     'com/yourname/radaraddon/campaign/CampaignSavedData.java': '''package com.yourname.radaraddon.campaign;
@@ -54,7 +54,7 @@ public class CampaignSavedData { public long clock; public final java.util.Map<j
   public static class Cfg { public final java.util.Map<String, Double> m = new java.util.HashMap<>(); public double get(String k) { return m.getOrDefault(k, 0.0); } } }''',
     'com/yourname/radaraddon/campaign/CampaignContestGround.java': 'package com.yourname.radaraddon.campaign; public class CampaignContestGround { public static boolean contest(CampaignUnit u) { return false; } }',
     'com/yourname/radaraddon/campaign/CampaignSiegeTanks.java': '''package com.yourname.radaraddon.campaign;
-public class CampaignSiegeTanks { public static boolean siege(CampaignUnit u) { return u != null && u.kind == CampaignKind.T72 && u.defender; } }''',
+public class CampaignSiegeTanks { public static boolean siege(CampaignUnit u) { return u != null && u.kind == CampaignKind.ARMOR && u.defender; } }''',
     'com/yourname/radaraddon/campaign/CampaignGroundTank.java': '''package com.yourname.radaraddon.campaign;
 public final class CampaignGroundTank { public final java.util.UUID unit; public final long contact; public com.yourname.radaraddon.ai.ground.body.GroundTankBuild build; public long buildAt, platoon; public String why = "";
   public CampaignGroundTank(java.util.UUID u, long c) { unit = u; contact = c; } }''',
@@ -96,7 +96,7 @@ public final class CampaignGroundTanks {
   static final Map<Long, CampaignGroundPlatoon> PLATOONS = new HashMap<>();
   static int turretFailsInRow, turretTrips; static long pauseUntil = Long.MIN_VALUE;
   public static int builds, deletes, binds; static long nextShip = 2495; public static boolean failBuilds;
-  static String hullModel(CampaignUnit u) { return "t72"; }
+  static String hullModel(CampaignUnit u) { return "n90m"; }
   static boolean pendingMigration(CampaignSavedData d, CampaignUnit u) { return false; }
   private static void turretFailed(CampaignSavedData d, CampaignGroundTank rt, String why) { }
   private static void deleteHull(ServerLevel l, long sid, long tel) { deletes++; }

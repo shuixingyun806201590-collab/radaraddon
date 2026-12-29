@@ -29,7 +29,7 @@ public final class DispatchLoss {
             case "n54" -> "N54 坦克";
             case "n90m" -> "N90M 坦克";
             case "z90m" -> "Z90M 装甲车";
-            case "t72", "t-72" -> "T-72 坦克";
+            case "t72", "t-72" -> "旧式装甲车";
             case "ifv", "ifvw", "ifv8" -> "步兵战车";
             default -> "";
         };
@@ -83,13 +83,13 @@ public final class DispatchLoss {
         return unit.shipId > 0 ? "hull:" + unit.shipId : "unit:" + unit.contact;
     }
 
-    // The old T72 enum also represents walkers and IFVs. Live guards have their own physical ammo-rack event.
+    // The armor category includes walkers and IFVs. Live guards have their own physical ammo-rack event.
     static boolean campaignRack(String key, long shipId) {
         return "t72".equals(key) || "t-72".equals(key) || shipId <= 0 && GroundGuardRules.supports(key);
     }
 
     static void campaignCookoff(ServerLevel level, CampaignUnit unit, Vec3 at) {
-        if (unit.kind != CampaignKind.T72) return;
+        if (unit.kind != CampaignKind.ARMOR) return;
         String key = model(unit.blueprint);
         if (armor(key).isEmpty()) key = CampaignGroundTanks.hullModel(unit);
         if (!campaignRack(key, unit.shipId)) return;

@@ -26,6 +26,13 @@ public final class EoStations {
     // One confirmed optical lease per pilot. Capture is explicit and never discovers a target from a rack list.
     private static final Map<UUID,EoTurretLease> TURRET_LOCKS = new HashMap<>();
     private EoStations(){}
+    public static boolean viewing(ServerPlayer p,long ship){
+        if(EoRackStations.viewing(p,ship))return true;
+        var devices=WORLDS.get(p.serverLevel());
+        if(devices!=null)for(var pod:devices.values())
+            if(!pod.isRemoved()&&p.getUUID().equals(pod.getUser())&&pod.eo().hasSession()&&pod.eoOwnShipId()==ship)return true;
+        return false;
+    }
 
     static void acquired(ServerLevel level, LaserTargetingPodBlockEntity pod) {
         UUID user = pod.eo().session().operator();

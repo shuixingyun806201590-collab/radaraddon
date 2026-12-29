@@ -34,7 +34,7 @@ public final class FrontReserve {
     void clear(){dormant.clear();sources.clear();groups.clear();vehicles.clear();armor=Map.of();}
 
     // Rebuild in the same pass that transfers ownership to/from FrontPlatoon.
-    void advance(CampaignFronts fronts,List<FrontEdge> edges,Map<FrontSector,FrontParty[]> active,
+    void advance(CampaignFronts fronts,List<FrontEdge> edges,Set<FrontSector> ground,
                  Map<Long,FrontRoster> rosters,Map<Long,FrontPressure> pressure,long now){
         clear();
         time=now;
@@ -47,7 +47,8 @@ public final class FrontReserve {
                 var sector=FrontSector.at(edge,k);
                 if(sector==null || sector.to()<=k)break;
                 k=sector.to();
-                if(active.containsKey(sector))continue;
+                // A CAS-only observer wakes hulls. The same infantry roster keeps simulating remotely.
+                if(ground.contains(sector))continue;
                 var p=pressure.get(edge.seed());
                 section(sector,rosters,p==null?0:p.morale());
             }
@@ -94,6 +95,7 @@ public final class FrontReserve {
             var area=entry.getKey();
             if(count[0]+count[1]<8 && !armor.containsKey(area.key()))continue;
             var row=armor.computeIfAbsent(area.key(),key->new FrontTanks());
+            if(row.allocated())continue;
             row.quota(heat.applyAsInt(area));
             row.distant(l,area,count[0],count[1],height,now);
         }

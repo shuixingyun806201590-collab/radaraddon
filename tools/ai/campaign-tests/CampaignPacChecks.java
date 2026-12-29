@@ -29,7 +29,7 @@ public final class CampaignPacChecks {
         check(n.pacRepairAt==end&&n.pacEmptyAt<0&&CampaignPacCycle.state(n)==2,"all PAC destroyed: DEAD overrides reload");
         check(!n.disabled&&tor.alive()&&tor.ammo==8,"node and Tor not disabled/reset");
         check(!CampaignPacCycle.radarOn(n,d.clock),"DEAD radar off even if radar survives");
-        restored=CampaignNode.load(n.save());check(restored.pacRepairAt==end,"3h deadline survives reload");
+        restored=CampaignNode.load(n.save());check(restored.pacRepairAt==end,"30min deadline survives reload");
         d.clock=end-1;CampaignPacCycle.tick(d,n);check(n.pacRepairAt==end&&!p2.alive()&&!p3.alive(),"no resurrection before deadline");
         p2.endedAt=0;p3.endedAt=0;d.prune();check(d.units.containsKey(p2.id)&&d.units.containsKey(p3.id),"dead PAC retained for repair despite prune TTL");
         d.clock=end;CampaignPacCycle.tick(d,n);check(CampaignPacCycle.state(n)==2,"deadline alone cannot fake repair");
@@ -51,11 +51,11 @@ public final class CampaignPacChecks {
         check(!CampaignPacCycle.repairReady(n,p2,500000,18000,false,true,false),"owned wreck blocks block replacement");
         check(!CampaignPacCycle.repairReady(n,p2,500000,18000,false,false,true),"nuclear lock retained");
         tor.hp=0;tor.lastHit=400000;
-        check(CampaignPacCycle.repairReady(n,tor,410000,6000,false,false,false),"local defence repair independent of 3h timer and battle");
+        check(CampaignPacCycle.repairReady(n,tor,410000,6000,false,false,false),"local defence repair independent of 30min timer and battle");
         check(!CampaignPacCycle.repairReady(n,tor,410000,6000,true,false,false),"local defence keeps no-pop-in distance rule");
         n.pacRepairAt=-1;n.battleStart=-1;p2.lastHit=100;
         check(!CampaignPacCycle.repairReady(n,p2,100+CampaignPacCycle.REPAIR-1,18000,false,false,false),"partial PAC loss cannot repair in 15 minutes");
-        check(CampaignPacCycle.repairReady(n,p2,100+CampaignPacCycle.REPAIR,18000,false,false,false),"partial PAC loss repaired at 3h");
+        check(CampaignPacCycle.repairReady(n,p2,100+CampaignPacCycle.REPAIR,18000,false,false,false),"partial PAC loss repaired at 30min");
         n.type="COASTAL";n.pacEmptyAt=-1;fresh2.ammo=0;fresh3.ammo=0;CampaignPacCycle.tick(d,n);check(n.pacEmptyAt==-1,"coastal lifecycle unchanged");
         CampaignSavedData fixture=new CampaignSavedData();
         check(CampaignPacTest.nearest(fixture,Vec3.ZERO)==null,"empty fixture has no bogus node");

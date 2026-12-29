@@ -58,7 +58,7 @@ final class LiftArmor {
     void keep(ServerLevel l){renew(l);}
     private GroundCoreBlockEntity core(ServerLevel l){
         if(cachedCore==null || cachedCore.isRemoved() || !(cachedCore.getLevel() instanceof ServerLevel yard)
-                || !yard.hasChunkAt(cachedCore.getBlockPos()) || VsPhysics.shipId(VsPhysics.shipAt(yard,cachedCore.getBlockPos()))!=ship)
+                || !CampaignChunks.loaded(yard,cachedCore.getBlockPos()) || VsPhysics.shipId(VsPhysics.shipAt(yard,cachedCore.getBlockPos()))!=ship)
             cachedCore=FriendlyArmor.findCore(l,ship);
         return cachedCore;
     }
@@ -97,7 +97,7 @@ final class LiftArmor {
         }
         var hull=owned(l);
         if(hull!=null){
-            if(pack!=null && VsPhysics.shipLevel(l,hull) instanceof ServerLevel yard && yard.hasChunkAt(pack)
+            if(pack!=null && VsPhysics.shipLevel(l,hull) instanceof ServerLevel yard && CampaignChunks.loaded(yard,pack)
                     && VsPhysics.shipId(VsPhysics.shipAt(yard,pack))==ship)ArmorDelivery.remove(yard,pack);
             GroundGuardCombat.buildFinished(l,ship,null,false);
             hull.setSlug("ai_"+ship);

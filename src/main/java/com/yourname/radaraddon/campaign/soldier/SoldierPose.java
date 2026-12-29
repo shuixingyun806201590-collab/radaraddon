@@ -14,7 +14,9 @@ package com.yourname.radaraddon.campaign.soldier;
 public final class SoldierPose {
     public static final int HOLD = 0, WALK = 1, AIM = 2, RELOAD = 3,
             SIGNAL = 4, CROUCH = 5, RUSH = 6, PRONE = 7, THROW = 8, DRAG = 9, DOWNED = 10;
-    public static final int LAST = DOWNED;
+    public static final int CLIMB = 11, CROUCH_WALK = 12, LAST = CROUCH_WALK;
+    public static final int CLIMB_TICKS = 18;
+    public static boolean crouching(int pose) { return pose == CROUCH || pose == CROUCH_WALK; }
     /** SOLDIER-4A clip lengths (ticks; SOLDIER-4F card): sign, crouch / rush / drag stride, drop to prone, throw. */
     public static final float SIGNAL_LEN = 20, CROUCH_LOOP = 16, RUSH_LOOP = 10, DRAG_LOOP = 20, PRONE_DROP = 12, THROW_LEN = 18;
     public static final float HOLD_LOOP = 48, WALK_LOOP = 24, AIM_LEN = 72, RELOAD_LEN = 64;
@@ -53,7 +55,8 @@ public final class SoldierPose {
     public static int fallback(int pose) {
         switch (clamp(pose)) {
             case SIGNAL: case THROW: return AIM;
-            case CROUCH: case RUSH: case DRAG: return WALK;
+            case CROUCH_WALK: case CROUCH: case RUSH: case DRAG: return WALK;
+            case CLIMB: return HOLD;
             case PRONE: case DOWNED: return HOLD;
             default: return clamp(pose);
         }
@@ -92,6 +95,8 @@ public final class SoldierPose {
         // An interjected gesture starts now; AIM's 24-tick lowering used to swallow an entire 18-tick throw.
         if (pose == SIGNAL) return new float[]{SIGNAL, Math.min(SIGNAL_LEN, since)};
         if (pose == THROW) return new float[]{THROW, Math.min(THROW_LEN, since)};
+        if (pose == CLIMB) return new float[]{HOLD, 0};
+        if (pose == CROUCH_WALK) return new float[]{CROUCH, mod(walk / STRIDE * CROUCH_LOOP, CROUCH_LOOP)};
         if (before == AIM) {
             float lower = pose == RELOAD ? LOWER_FAST : LOWER;
             if (since < lower) return new float[]{AIM, LOWER_START + since * (LOWER / lower)};

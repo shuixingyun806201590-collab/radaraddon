@@ -47,6 +47,11 @@ public final class CraftSessions {
                 && s.origin==pilot.serverLevel() && riding(pilot,s);
     }
 
+    public static boolean noseDown(ServerPlayer pilot,long id,Object hull){
+        if(!activeFlightSeat(pilot,id,hull))return false;
+        Vec3 nose=ACTIVE.get(pilot.getUUID()).plane.forward;
+        return nose!=null && com.yourname.radaraddon.vs2.VsPhysics.directionToWorld(hull,nose,false).y<-.1;
+    }
     /** The exact local nose sent to CraftFlightHud. An unpowered VS test rig has no flight lease. */
     public static net.minecraft.core.Direction cannonHeading(ServerPlayer pilot, Object hull) {
         long id = VsPhysics.shipId(hull);

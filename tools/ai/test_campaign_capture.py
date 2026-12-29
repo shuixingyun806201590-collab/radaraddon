@@ -1,6 +1,6 @@
 """Strongholds, wave defence (10-23; replaces the 10-20 two-hour hold and engineer retake).
 
-PAC/coastal node launchers + radar destroyed -> stronghold (one at a time, others queue), 5 waves of slot-rotated aircraft,
+Coastal node launchers + radar destroyed -> stronghold (one at a time, others queue), 5 waves of slot-rotated aircraft,
 bomber formations from wave 2, a ch53 transport mid-wave and at the end of every wave, side missions between waves,
 lost when the transport lands its pallet or the node is left empty, captured after wave 5.
 
@@ -83,11 +83,14 @@ public class SiteProbe { static int n; static void ok(boolean b,String s){n++;if
   var old=new net.minecraft.nbt.CompoundTag();old.putInt("id",1);old.putInt("zone",0);old.putString("type","PAC");old.putLong("hold",50);old.putLong("need",144000);old.putLong("wave",54000);
   ok(CampaignSite.load(old).wave==0,"an old hold-mode save loads (wave 0 = restart at wave 1)");
   CampaignSite w=new CampaignSite();w.wave=1;long w1=CampaignSiege.cooldown(w,0);w.wave=3;long w3=CampaignSiege.cooldown(w,0);
-  ok(w1==240*20&&w3==(240-30)*20,"FOX2 4 min, -15 s per wave, stacked");
-  w.wave=1;ok(CampaignSiege.cooldown(w,2)==180*20&&CampaignSiege.cooldown(w,1)==360*20&&CampaignSiege.cooldown(w,4)==180*20&&CampaignSiege.cooldown(w,7)==360*20,"heli gun 3 min, FOX3 6, bomb 3, JDAM 6");
+  ok(w1==180*20&&w3==180*20,"normal cooldown never exceeds three minutes");
+  w.wave=5;ok(CampaignSiege.cooldown(w,2)==120*20,"15 seconds shorter for each completed wave below the cap");
+  w.wave=1;ok(CampaignSiege.cooldown(w,2)==180*20&&CampaignSiege.cooldown(w,1)==180*20&&CampaignSiege.cooldown(w,4)==180*20&&CampaignSiege.cooldown(w,7)==180*20,"fighter, helicopter and bomber cooldown ceiling");
   w.airExtra=1;w.bomberExtra=1;ok(CampaignSiege.airCap(w)==3&&CampaignSiege.bomberCap(w)==2,"failed side mission adds slots");
-  ok(CampaignSiege.waveTicks(w)==14400&&CampaignSiege.hoverTicks(w)==600&&CampaignSiege.sideTicks(w)==9600&&CampaignSiege.repairTicks(w)==6000&&CampaignSiege.invulnTicks(w)==12000,"12 min waves, 30 s hover, 8 min side, 5 min repair, 10 min invulnerable");
-  w.failures=0;long e0=CampaignSiege.extendTicks(w);w.failures=1;ok(e0==6000&&CampaignSiege.extendTicks(w)==8400,"formation drop extends 5 min (7 after a failed side mission)");
+  ok(CampaignSiege.waveTicks(w,750*20L)==15000&&CampaignSiege.hoverTicks(w)==600&&CampaignSiege.sideTicks(w)==9600&&CampaignSiege.repairTicks(w)==6000&&CampaignSiege.invulnTicks(w)==12000,"750 second waves, 30 s hover, 8 min side, 5 min repair, 10 min invulnerable");
+  ok(CampaignSiege.waveTicks(w,900*20L)==18000,"configured duration reaches normal waves");
+  w.fast=true;ok(CampaignSiege.waveTicks(w,750*20L)==3600&&CampaignSiege.cooldown(w,0)==1200,"fast fixture still has its own timers");
+  w.fast=false;w.failures=0;long e0=CampaignSiege.extendTicks(w);w.failures=1;ok(e0==6000&&CampaignSiege.extendTicks(w)==8400,"formation drop extends 5 min (7 after a failed side mission)");
   System.out.println("SITE "+n+" checks");
  } }""",
 }
@@ -107,12 +110,12 @@ def probe():
         for name in ("CampaignSite.java", "SiegeSlot.java", "CampaignSiege.java", "NukeMission.java"):
             shutil.copy(C / name, t / "src/com/yourname/radaraddon/campaign" / name)
         files = [str(p) for p in (t / "src").rglob("*.java")]
-        r = subprocess.run([javac, "-encoding", "UTF-8", "-d", str(t / "out")] + files, capture_output=True, text=True)
+        r = subprocess.run([javac, "-J-Duser.language=en", "-encoding", "UTF-8", "-d", str(t / "out")] + files, capture_output=True, text=True)
         check(r.returncode == 0, "CampaignSite compiles: " + r.stderr[-600:])
         if r.returncode:
             return
         r = subprocess.run([java, "-cp", str(t / "out"), "com.yourname.radaraddon.campaign.SiteProbe"], capture_output=True, text=True)
-        check(r.returncode == 0 and "SITE 19 checks" in r.stdout, "CampaignSite behaviour: " + (r.stdout + r.stderr)[-600:])
+        check(r.returncode == 0 and "SITE 22 checks" in r.stdout, "CampaignSite behaviour: " + (r.stdout + r.stderr)[-600:])
 
 
 probe()
@@ -122,9 +125,13 @@ rt = rd("CampaignRuntime.java")
 bodies = rd("CampaignBodies.java")
 siege = rd("CampaignSiege.java")
 raids = rd("CampaignRaids.java")
-# 1. trigger: launchers AND radar gone; PAC/coastal only; one at a time, the rest queue without a hole
-check("if(any&&eye!=null&&!eye.alive()&&!weapons){scuttle(l,d,n);" in rt and "CampaignFront.contest(l,d,n);return;}" in rt, "launchers + radar destroyed opens a stronghold")
-check('if(!(n.type.equals("PAC")||n.coastal())||n.nuked||holdsNode(d,n.id)' in front, "only PAC / coastal nodes, never twice, never in fallout")
+# 1. Coastal nodes enter a contest. Air-defence nodes retain their independent repair cycle.
+check("if(!CampaignPacCycle.manages(n)&&any&&eye!=null&&!eye.alive()&&!weapons){scuttle(l,d,n);" in rt
+      and "if(!any&&!CampaignPacCycle.manages(n))" in rt and "CampaignFront.contest(l,d,n);return;}" in rt,
+      "coastal launchers and radar destroyed: open a stronghold")
+check('if(CampaignPacCycle.manages(n))return;' in front.split("public static void contest(")[1].split("private static void open(")[0]
+      and 'if(!(n.type.equals("PAC")||n.coastal())||n.nuked||holdsNode(d,n.id)' in front,
+      "managed air-defence sites repair separately; coastal sites can contest once, never in fallout")
 check("if(free(l,d))open(l,d,s);" in front and "return current(d)==null&&" in front and "s.state=CampaignSite.QUEUED" in front, "one contest at a time (and none during a town siege, PL-016 S3); others queue")
 check("if(s.active()&&s.radius>0&&" in front, "a queued site digs no hole")
 check("if(n.depot()||CampaignFront.holdsNode(d,n.id))return;" in rt, "a queued/contested/captured node is not rebuilt elsewhere and does not repair itself")
@@ -136,8 +143,14 @@ check("d.clock-slot.lastTarget>=CampaignSiege.noTargetTicks(s)" in front, "3 min
 check("if((!flying||doubles)&&(best<0||fit>bestFit||fit==bestFit&&s.ready[t]<s.ready[best]))best=t;" in front, "a type with a target now first (CZ-1), then whichever type is ready first goes next")
 check("boolean doubles=used>=open;" in front, "slots beyond the types open (a failed side mission's extra) may fly a second of a type")
 check("for(int i=0;i<CampaignSiege.airCap(s);i++)spawnSlot(l,d,s,0,in);" in front, "wave 1 opens with the transport and fighters for air control")
+check("if(spawnSlot(l,d,s,t,in))left--;" in front and "else skipped|=1<<t;" in front
+      and "if((skipped&(1<<t))!=0" in front and "CampaignRuntime.room(d,k)<=0" in front,
+      "a blocked class leaves its seat free for a different eligible type")
 # 3. bomber formation
-check("count=s.failures>0?CampaignSiege.FORMATION_PUNISHED:CampaignSiege.FORMATION" in front and "if(s.wave<2)return;" in front, "formation of 2 (3 after a failed side mission) from wave 2")
+check("int count=Math.min(CampaignRuntime.room(d,CampaignKind.BOMBER)," in front
+      and "s.failures>0?CampaignSiege.FORMATION_PUNISHED:CampaignSiege.FORMATION);" in front
+      and "FORMATION=2,FORMATION_PUNISHED=3" in siege and "if(s.wave<2)return;" in front,
+      "from wave 2, normal and penalty formations respect remaining bomber seats")
 check("ExplosionInteraction.NONE" in raids and "CampaignFront.egress(u)" in raids, "formation bombs keep the terrain; empty bombers fly on")
 check("new LittlebombEntity(" in raids and "MiluStrikeOps.NBT_NOGRIEF" in raids and "BombBallistics.impact(" in raids and "isPositionEntityTicking" in raids, "raid bombers drop real little bombs ahead of the target (formation ones break no blocks); no ticking chunk -> ground blast")
 bodies_src = (ROOT / "src/main/java/com/yourname/radaraddon/campaign/CampaignBodies.java").read_text(encoding="utf-8")
@@ -159,7 +172,7 @@ guns = (ROOT / "src/main/java/com/yourname/radaraddon/deadlystrike/DsTaovGuns.ja
 check("DsMountedGuns.fire(l,ship,sid,aim,FIRE_CONE)" in heli2 and "if (minDot < 0.99) velocity = desired.normalize().scale(velocity.length());" in guns, "the gun run fires the TAOV guns inside a 20 degree cone, the round slewed onto the lead point")
 check("LAST_FLOWN" in heli2 and "TURN_SINCE.remove(sid);FLY_UNTIL.remove(sid);PASSING.remove(sid);" in heli2, "a reused hull id does not inherit an old turn timer")
 coll = (ROOT / "src/main/java/com/yourname/radaraddon/campaign/CampaignCollision.java").read_text(encoding="utf-8")
-check("if(u.live()){untracked(l,d,event,u,at,power,owner);continue;}" in coll and "AiCombatMass.isTaovAi(u.shipId))return;" in coll, "a live campaign hull TAOV does not count as AI still takes blast damage")
+check("if(u.live()){doublebefore=u.hp;untracked(l,d,event,u,at,power,owner);if(u.hp<before)DispatchCombat.hit(l,shot);continue;}" in "".join(coll.split()) and "AiCombatMass.isTaovAi(u.shipId))return;" in coll, "a live campaign hull TAOV does not count as AI still takes blast damage")
 wfcs = (ROOT / "src/main/java/com/yourname/radaraddon/WeaponFlightChunkSupport.java").read_text(encoding="utf-8")
 fcg = (ROOT / "src/main/java/com/yourname/radaraddon/vs2/FarCoordEntityGuard.java").read_text(encoding="utf-8")
 check("tryRplQueue" not in wfcs and "queueForceLoad\"" not in wfcs and "addRegionTicket(TICKET, new ChunkPos(ncx, ncz), 1, new ChunkPos(ncx, ncz), true)" in wfcs, "weapon flight no longer queues RPL synchronous chunk loads (CBC world tick); look-ahead is an async ticket")
@@ -174,9 +187,13 @@ check("fileKey(keyClz, file)" in bundled_src and "loaded.put(named, alias)" in b
 check("u.pos.add(h.normalize().scale(800))" in front and "vanish(l,d,u)" in front, "egress 800 blocks then vanish")
 check("s.waveEnd+=CampaignSiege.extendTicks(s)" in front and "s.formationDropped&&!killed?d.clock" in front, "each successful drop extends the wave; untouched formation: next one at once")
 check("CampaignFront.formationHit(l,siege)" in raids and "if(s.formationDropped)return;s.formationDropped=true;if(s.endSent)return;" in front, "the extension comes with the first bomb, not after the formation has left")
-check('!u.task.equals("EGRESS"))u.task="RETURN"' in bodies and '!u.task.equals("EGRESS"))u.task="RETURN"' in rd("CampaignShipState.java"), "an emptied formation bomber is not sent home")
+check(all('!u.armed()&&!u.task.equals("EGRESS")))u.task="RETURN"' in "".join(src.split())
+          for src in (bodies,rd("CampaignShipState.java"),rd("CampaignShell.java"))), "empty formation bombers keep their egress in every representation")
 # 4. transport: mid and end of every wave, hover 30 s within 100 m, pallet
-check("CampaignSiege.waveTicks(s)/2" in front and "d.clock>=s.waveEnd" in front, "a transport mid-wave and at the end")
+check('Map.entry("capture_hold",750d)' in rd("CampaignConfig.java")
+      and 's.waveEnd=d.clock+CampaignSiege.waveTicks(s,d.config.ticks("capture_hold"))' in front
+      and 's.waveStart+CampaignSiege.waveTicks(s,d.config.ticks("capture_hold"))/2' in front
+      and "d.clock>=s.waveEnd" in front, "both the halfway transport and wave end follow the configured hold duration")
 check("return flat(t.pos,s.pos)<=DROP_R&&(t.pos.y<=dropHeight(l,s.pos)+8||waited>=STATION_WAIT)||waited>=STATION_GIVE_UP;" in front and "if(onStation(l,d,s,t)){" in front and "landPallet(l,s);fail(" in front, "hover only counts for a real transport held over the centre at the drop height; landing the pallet loses the site")
 check("s.hover==0&&d.clock-t.born>CampaignSiege.transportTimeout(s)" in front and "if(!spawnTransport(l,d,s,end)){if(end)s.endSent=false;" in front, "a transport that never starts its drop is replaced, not left to fly until its fuel runs out (free wave)")
 check("||waited>=STATION_GIVE_UP;" in front and "STATION_GIVE_UP=45*20" in front, "45 s anywhere over the site starts the drop (a transport drifting off the centre or not sinking never dropped)")
@@ -196,10 +213,18 @@ check("HeliAirHover.pulse(sid)" in heli and "if(dot<ALIGN&&now>=FLY_UNTIL.getOrD
 check('u.task.equals("SUPPLY")||u.kind==CampaignKind.BOMBER' in bodies, "the transport gets a live slot first")
 check("CampaignFront.palletAt(l,p)" in rd("CampaignProtection.java"), "the pallet cannot be broken or blown up")
 # 10-23 in game: the ch53 was torn down as the "idle" fighter-cap unit and then flew virtually onto the player, never spawning.
-check("!CampaignFront.capExempt(d,u)).count()" in bodies and "&&!CampaignFront.capExempt(d,x)&&" in bodies, "stronghold aircraft sit outside fighter_cap/bomber_cap and are never the idle unit evicted")
+shell = "".join(rd("CampaignShell.java").split())
+check("CampaignKind[]{CampaignKind.FIGHTER,CampaignKind.HELI,CampaignKind.BOMBER}" in bodies
+      and "int cap=CampaignRuntime.cap(d,k),real=CampaignShell.mobile(d,k);" in bodies
+      and "!AirRoute.runwayMotion(x)&&!mustBeReal(d,x)" in bodies
+      and '(!CampaignRuntime.committed(x)||needsLift&&x.hostile==null&&!x.task.equals("RAID"))' in bodies
+      and "if(real>=cap){candidates.removeIf(u->u.kind==k);" in "".join(bodies.split()),
+      "all aircraft count toward their own seats; never evict the transport or runway traffic as idle")
 check('!x.task.equals("SUPPLY")' in bodies and "transportWaits" in bodies, "a waiting transport may take any quiet live slot; the transport is never evicted")
 check('transportWaits?!x.task.equals("RAID")&&!x.task.equals("EGRESS")&&CampaignRuntime.near(l,x.pos)>CampaignRuntime.SPAWN_MIN_AIR' in bodies, "a waiting transport evicts no formation bomber and nothing in front of a player")
-check('if(u.task.equals("SUPPLY")||u.task.equals("RAID")&&CampaignFront.formationSite(d,u)!=null){' in rt, "the transport and the formation hold outside the no-spawn ring however often their spawns failed")
+check('||u.task.equals("SUPPLY")||u.task.equals("RAID")&&CampaignFront.formationSite(d,u)!=null)){' in rt
+      and "double ring=SPAWN_MIN_AIR+300;" in rt and "holding=true;" in rt,
+      "the transport and formation hold outside the no-spawn ring however often their spawns failed")
 check("if(CampaignWreck.falling(u))return true;" in bodies, "a shot-down hull is flown by CampaignWreck alone")
 side_view = rd("CampaignSiegeView.java")
 check(side_view.index('a.putInt("pay",pay)') < side_view.index("if(s.state!=CampaignSite.CONTESTED)return a;"), "a captured site still sends the wave count and the viewer's pay")
@@ -207,8 +232,14 @@ check("public static boolean sideVehicle(CampaignUnit u){return !u.kind.mobile()
 check("!CampaignFront.sideVehicle(u)){CampaignNode home" in rd("CampaignCombat.java") and "u.alive()&&!CampaignFront.sideVehicle(u));" in rt, "side vehicles share neither their host's invulnerability nor keep it alive")
 check('s.wave=t.contains("wave",Tag.TAG_INT)?t.getInt("wave"):0;' in rd("CampaignSite.java"), "an old save's long \"wave\" (next bomber time) is not read as the wave number")
 check('if(u.task.equals("RETURN")&&!u.shell&&distance>d.config.get("materialize")' in bodies, "a live aircraft flying home past materialize gives its physics slot back (10-23: 6/6 held 3300 blocks out)")
-check("for(CampaignUnit x:far)if(virtualize(l,d,x)){live--;freed=true;break;}" in bodies, "slot eviction tries the next unit when the farthest cannot be torn down")
-check("if(!freed&&transportWaits&&live<d.config.get(\"live_limit\")+OVER_LIMIT){transportOver=true;" in bodies and "return u.task.equals(\"SUPPLY\")||u.task.equals(\"RAID\")&&CampaignFront.formationSite(d,u)!=null||CampaignFront.nukeBomber(d,u)&&u.alive();" in bodies and "boolean forced=distance>2*CampaignShell.dropRange(d,u.kind)&&d.clock-u.farSince>=FAR_FORCE;" in bodies and "physicsFull&&!(transportOver&&mustBeReal(d,u))" in bodies, "nothing freed: the transport comes in one over the live limit")
+check("for(CampaignUnit x:far)if(virtualize(l,d,x))break;" in bodies, "slot eviction tries the next unit when the farthest cannot be torn down")
+check('returnphysics(d)<d.config.get("live_limit")&&(!CampaignRuntime.capped(k)||mobile(d,k)<CampaignRuntime.cap(d,k));' in shell
+      and "boolean slot = hasSlot(d,u.kind);" in rd("CampaignShell.java")
+      and "if(!CampaignShell.hasSlot(d,u.kind))continue;" in bodies.split("for(CampaignUnit u:candidates){")[1].split("boolean made=materialize(")[0]
+      and "transportOver" not in bodies and "OVER_LIMIT" not in bodies,
+      "no over-limit exception for a transport, formation sibling or shell returning to physics")
+check("boolean forced=distance>2*CampaignShell.dropRange(d,u.kind)&&d.clock-u.farSince>=FAR_FORCE;" in bodies,
+      "distant real hulls eventually yield their seats")
 check('u.diagnostic="far_wait"' in bodies and 'u.diagnostic="far_recently_hit"' in bodies and 'u.diagnostic="far_round_nearby"' in bodies, "a far live hull says why it stays real")
 check("u.lastKnown=approach(s,u);" in front and "u.kind==CampaignKind.HELI?70:180" in front, "stronghold aircraft aim well above the site (10-23: terrain_wait at ground+45, a fighter spawned low over the sea)")
 check("!member(l,VsPhysics.shipId(other))" in bodies, "campaign hulls parked together do not block each other's teardown")
@@ -236,7 +267,10 @@ check("default-ch53.nbt" in (res / "ai_schematics/index.txt").read_text(encoding
 check("default-ch53-2.nbt" in (res / "ai_schematics/index.txt").read_text(encoding="utf-8") and '"name":"ch53-2"' in (res / "ai_vehicles/bundled.json").read_text(encoding="utf-8")
       and "if(template==null&&u.blueprint.equals(CampaignSiege.TRANSPORT)){template=spawnable(CampaignSiege.TRANSPORT_OLD);" in bodies_src, "the transport flies the turned ch53-2 from the jar (an older jar: the old ch53)")
 cli = rd("client/CampaignClient.java")
-check("siteRadius(s,now)" in cli and "r.exclusions.add" in cli and '"排队 #"' in cli and 'getList("side",10)' in cli, "map: hole animation, queued sites, side zones")
+land = rd("client/XaeroLand.java")
+check("for (var hole:region.exclusions)" in land and "if (dx*dx+dz*dz<hole.y*hole.y) terrain[j*w+i]=OUT;" in land,
+      "the terrain overlay retains transparent exclusion circles")
+check("siteRadius(site,now)" in cli and "view.pixels(rad)" in cli and 'CampaignSite.QUEUED) title+=" · 排队 #"' in rd("client/XaeroLabels.java") and 'getList("side",10)' in cli, "map: hole animation, queued sites, side zones")
 check('"campaign_front"' in rd("client/CampaignThreatHudEvents.java"), "front HUD overlay registered")
 hud = rd("client/CampaignFrontHud.java")
 for key, what in (("waveBar", "H2 wave bar"), ("slotPanel", "H3 slots"), ("ContestHud.incoming(k,n[k],x,z,vx,vz,", "H4 inbound markers (ContestHud edge markers, shown a few seconds)"), ("物资投放中", "H6 hover ring"), ("节点内无人", "H7 empty warning"),
@@ -264,13 +298,15 @@ check("try{run(l,d);}finally{CampaignBudget.end(d.clock);}" in rt and "CampaignB
 check("if(d.clock<n.seatRetryAt||!CampaignBudget.take())return;" in rd("CampaignBases.java") and "if(formation==0&&!CampaignBudget.take())break;" in bodies4,
       "node placement and materialization ask the budget (formation mates still spawn together)")
 warm = rd("CampaignPoolWarm.java")
-check("TaovAiBridge.joinBlank(l)" in warm and "spare >= SPARE" in warm and "!quiet(d)" in warm and "getAverageTickTime() > TICK_MS" in warm
-      and "CampaignPoolWarm.tick(l,d);" in rt, "TAOV pool kept 3 blank hulls ahead of need, built only when quiet with a healthy tick")
+check("SPARE = 3" in warm and "TaovAiBridge.joinBlank(level)" in warm and "free >= goal" in warm
+      and "optional && (!safeIdle(level) || !quiet(data))" in warm and "if (!CampaignBudget.take()) return;" in warm
+      and "d.hullSupply.tick(l,d);" in rt and "d.hullSupply.forecast(l,d);" in rt,
+      "optional pool prewarms up to three hulls on quiet, budgeted ticks")
 sight = rd("CampaignSight.java")
 check("CampaignSight.clear(l,p,u,playerPos(p).add(0,p.getEyeHeight(),0),u.pos,d.clock)" in rd("CampaignIntel.java") and "Heightmap.Types.OCEAN_FLOOR" in sight
       and "if (++under >= 2) return true;" in sight and "for (double s = END_SKIP; s <= len - END_SKIP; s += STEP)" in sight and "now - hit[0] < HOLD" in sight,
       "visual sighting: terrain screen on loaded heightmaps (two samples under, ends skipped), full clip otherwise, answer held 1 s")
-check("boolean clear = pathLoaded(l, eye, to) && !terrainBlocks(l, eye, to) && l.clip(" in rd("CampaignSight.java"),
+check("boolean clear = pathLoaded(l, eye, to) && !terrainBlocks(l, eye, to) && FlightSightRead.clear(l," in rd("CampaignSight.java"),
       "sighting never ray-casts through an unloaded chunk (hitch 10-25: VS clip loaded chunks on the server thread, 2.3 s tick)")
 check("u.kind==CampaignKind.HELI&&slot.arrivedAt>=0&&!in.isEmpty()&&d.clock-u.trackSeen>CampaignIntel.TRACK_HOLD" in rd("CampaignFront.java")
       and "u.lastKnown=CampaignIntel.playerPos(target);u.lastSeen=d.clock;" in rd("CampaignFront.java"),
@@ -279,7 +315,7 @@ check('state.replaceAll("[0-9]+","#")' in rd("CampaignHeliSteer.java"), "gun-run
 check('return miss(String.format(java.util.Locale.ROOT, "target %.0f deg off the gun line' in guns_src and 'return miss("magazine empty");' in guns_src
       and "line blocked by %s" in guns_src and "DsMountedGuns.lastMiss = why;" in guns_src and "FIRE_CONE=.87," in heli3,
       "a gun that does not fire says why (reach, cone, own hull, magazine); strafe cone 30 degrees (user 10-25: runs flown, no gun fire)")
-check('VERSION="11"' in rd("CampaignNetwork.java") and "CampaignSiegeView.site(" in rd("CampaignIntel.java"), "snapshot carries wave-defence sites (channel 10: CZ-1 types and nuke mission)")
+check('VERSION="31"' in rd("CampaignNetwork.java") and "CampaignSiegeView.site(" in rd("CampaignIntel.java"), "snapshot carries wave-defence sites (channel 31)")
 
 print(f"{'PASS' if FAIL == 0 else 'FAIL'} campaign_capture {PASS} passed, {FAIL} failed")
 sys.exit(1 if FAIL else 0)

@@ -31,7 +31,7 @@ public final class CampaignNode {
     public final java.util.ArrayDeque<double[]> failedSites=new java.util.ArrayDeque<>();
     /** 节点类型（用户 10-19）：PAC 防空 / RADAR 雷达站 / STRIKE 打击节点（战役绑定的空袭战区）。旧档默认 PAC。 */
     public String type="PAC";
-    /** 所在控制区下标 0..3；旧档默认 id/3。 */
+    /** 所在控制区下标 0..3；旧档按原编号推算，扩展编号缺分区时使用 0。 */
     public int zone=-1;
     public long nextRestock;
     public long pacEmptyAt=-1, pacRepairAt=-1;
@@ -76,6 +76,6 @@ public final class CampaignNode {
         n.radarOffline=t.getBoolean("radarOffline");
         if(t.contains("hardTargets"))n.targets=NodeObjectives.read(t.getCompound("hardTargets"));
         n.lossSent=t.contains("lossSent")?t.getBoolean("lossSent"):n.disabled||n.pacRepairAt>=0;
-        n.type=t.contains("type")?t.getString("type"):"PAC";n.nuked=t.getBoolean("nuked");n.heavyLockUntil=t.getLong("heavyLock");n.invulnUntil=t.getLong("invuln");n.zone=t.contains("zone")&&t.getInt("zone")!=-1?t.getInt("zone"):n.id/3;n.nextRestock=t.getLong("restock");if(t.hasUUID("strikeHostile"))n.strikeHostile=t.getUUID("strikeHostile");if(t.contains("spx"))n.strikePos=CampaignUnit.vector(t,"sp");n.strikeSeen=t.contains("strikeSeen")?t.getLong("strikeSeen"):-1;
-        for(Tag a:t.getList("blocks",Tag.TAG_COMPOUND)){CompoundTag b=(CompoundTag)a;n.blocks.put(BlockPos.of(b.getLong("p")),b.getUUID("u"));}if(n.id<0||n.id>=16||n.faction<0||n.faction>=4||n.reserve<0||n.dispatched<0||n.dispatched>2||n.reinforcementBudget < -1||n.reinforcementBudget>2||!Double.isFinite(n.pos.lengthSqr())||!validType(n.type)||n.zone<0||n.zone>=4||!Double.isFinite(n.strikePos.lengthSqr()))throw new IllegalArgumentException("Invalid campaign node");return n;}
+        n.type=t.contains("type")?t.getString("type"):"PAC";n.nuked=t.getBoolean("nuked");n.heavyLockUntil=t.getLong("heavyLock");n.invulnUntil=t.getLong("invuln");n.zone=t.contains("zone")&&t.getInt("zone")!=-1?t.getInt("zone"):(n.id<12?n.id/3:0);n.nextRestock=t.getLong("restock");if(t.hasUUID("strikeHostile"))n.strikeHostile=t.getUUID("strikeHostile");if(t.contains("spx"))n.strikePos=CampaignUnit.vector(t,"sp");n.strikeSeen=t.contains("strikeSeen")?t.getLong("strikeSeen"):-1;
+        for(Tag a:t.getList("blocks",Tag.TAG_COMPOUND)){CompoundTag b=(CompoundTag)a;n.blocks.put(BlockPos.of(b.getLong("p")),b.getUUID("u"));}if(n.id<0||n.faction<0||n.faction>=4||n.reserve<0||n.dispatched<0||n.dispatched>CampaignConfig.MAX_REINFORCEMENTS||n.reinforcementBudget < -1||n.reinforcementBudget>CampaignConfig.MAX_REINFORCEMENTS||!Double.isFinite(n.pos.lengthSqr())||!validType(n.type)||n.zone<0||n.zone>=4||!Double.isFinite(n.strikePos.lengthSqr()))throw new IllegalArgumentException("Invalid campaign node");return n;}
 }

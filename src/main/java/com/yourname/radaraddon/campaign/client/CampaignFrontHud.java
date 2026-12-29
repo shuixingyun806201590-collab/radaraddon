@@ -37,7 +37,7 @@ public final class CampaignFrontHud {
             if(st==1&&wst==0){show("据点占领 · "+tag+" · "+Math.max(1,s.getInt("waves"))+" 波全部守住"+pay(s),0xff58b7ff,t,140);if(hud){ContestHud.close();ContestHud.won(s.contains("pay")?s.getInt("pay"):0);ContestVoice.say(ContestVoice.WON);}continue;} // the contest-won cut-in in place of the big title
             if(st!=0||wst!=0)continue;
             boolean nuked=s.contains("nk")&&s.getCompound("nk").getInt("s")==NukeIntercept.FAILED;
-            if(ph==2&&wph!=2&&nuked){show("核打击 · "+tag+" 争夺失败 · 敌方 PAC 系统 "+time(s.getLong("repairLeft"))+" 后重建",0xffff5a4a,t,160);if(hud)ContestHud.close();continue;} // NukeInterceptCut plays the failure
+            if(ph==2&&wph!=2&&nuked){show("核打击 · "+tag+" 争夺失败 · 敌方区域防空系统 "+time(s.getLong("repairLeft"))+" 后重建",0xffff5a4a,t,160);if(hud)ContestHud.close();continue;} // NukeInterceptCut plays the failure
             if(ph==2&&wph!=2){show("据点失守 · "+tag+" · 敌方节点武器修复后无敌 10:00",0xffff5a4a,t,140);if(hud){ContestHud.close();ContestHud.lost();ContestVoice.say(ContestVoice.LOST);}continue;}
             // A failed side mission and the next wave arrive in one snapshot: the budget cut-in goes first, then the wave's.
             boolean failed=s.getInt("failures")>was.getInt("failures");
@@ -194,7 +194,7 @@ public final class CampaignFrontHud {
         g.drawString(font,(mlrs?"§c支线 · 摧毁敌方火箭炮  §f":"§e支线 · 摧毁轰炸战区  §f")+time(Math.max(0,s.getLong("sideLeft")-elapsed)),x,y,0xffffffff,false);int ly=y+13;
         int k=0;for(Tag a:s.getList("side",10)){CompoundTag r=(CompoundTag)a;boolean done=!r.getBoolean("alive");double dist=Math.hypot(px-r.getDouble("x"),pz-r.getDouble("z"));k++;
             float hp=r.contains("hp")?r.getFloat("hp"):-1f; // 10-25: hits now show as the zone's HP going down
-            g.drawString(font,(done?"§a✔ ":"§c□ ")+(mlrs?"龙卷风 ":"战区 ")+k+(done?"":"  §7"+String.format(Locale.ROOT,"%.1f km",dist/1000)+(hp>=0?"  §6"+Math.round(hp*100)+"%":"")),x,ly,0xffffffff,false);ly+=11;}
+            g.drawString(font,(done?"§a✔ ":"§c□ ")+(mlrs?"火箭炮 ":"战区 ")+k+(done?"":"  §7"+String.format(Locale.ROOT,"%.1f km",dist/1000)+(hp>=0?"  §6"+Math.round(hp*100)+"%":"")),x,ly,0xffffffff,false);ly+=11;}
     }
     /** H6 运输机悬停投放环、H7 节点无人警告、W5 失守后的修复/无敌提示。 */
     private static void centre(GuiGraphics g,Font font,CompoundTag s,int w,int h,long t,long elapsed,double px,double pz){

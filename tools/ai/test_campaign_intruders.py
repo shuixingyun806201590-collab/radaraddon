@@ -31,18 +31,19 @@ check("displayClientMessage" not in intr, "no action-bar text (user 10-20)")
 check('p.getUUID().equals(u.hostile) && (u.task.equals("ENGAGE")' in (C / "CampaignThreats.java").read_text(encoding="utf-8"), "the HUD HEL warning announces the hunter instead")
 # engagement rules
 check("if(person&&(u.kind!=CampaignKind.HELI||!CampaignIntel.person(l,d,p)))return;" in rt, "only helicopters engage persons")
-check("if(u.kind==CampaignKind.HELI&&CampaignIntel.airborne(l,p))return;" in rt, "helicopters still ignore aircraft")
+check("if(u.kind==CampaignKind.HELI&&!FrontHelicopters.canEngage(l,d,p))return;" in rt, "helicopters check low-altitude engagement")
 check("if(n!=null&&!person)CampaignReinforcements.engage(" in rt, "a person hunt opens no node battle")
 check("u.kind==CampaignKind.HELI&&CampaignIntel.person(l,d,current)" in rt and "!(u.kind==CampaignKind.HELI&&CampaignIntel.person(l,d,player))" in rt, "helicopters keep/acquire person tracks")
 # live firing
 check("if(personFocus(l,u)!=null)return target<=0&&u.task.equals(\"ENGAGE\")&&d.clock-u.trackSeen<=80;" in bodies, "live helicopter fires at a person only with a fresh track, never at a ship meanwhile")
 check("if(prey!=null)return permits(l,id,0)?java.util.List.of(prey):java.util.List.of();" in bodies, "TAOV gets the hunted player as its only player target")
 check("attacking(l,u)&&d.clock-u.trackSeen<=80" in bodies, "TAOV flies the attack run on a person")
-# patrol helicopters (user 10-23 "始终没有看到直升机"): own roll, not shared with bombers
-check("u.alive()&&u.kind==CampaignKind.HELI))patrolAircraft(d,n,CampaignKind.HELI,r);" in rt and "r.nextInt(2)==0&&d.units.values().stream().noneMatch(u->zoneOf(d,u.node)==n.zone&&u.alive()&&u.kind==CampaignKind.HELI)" in rt,
-      "a zone without a live helicopter launches one on half of its patrol cycles")
-check("u.alive()&&u.kind==CampaignKind.BOMBER))patrolAircraft(d,n,CampaignKind.BOMBER,r);" in rt and "r.nextBoolean()?CampaignKind.BOMBER:CampaignKind.HELI" not in rt,
-      "bombers keep their own 1/3 roll and no longer block helicopters")
+# The ambient random patrol was replaced with a line-specific dispatch.
+heli = (C / "FrontHelicopters.java").read_text(encoding="utf-8")
+check("FrontHelicopters.tick(l,d)" in rt and "d.encounters.heli(id)" in heli and "CampaignRuntime.room(d,CampaignKind.HELI)<=0" in heli,
+      "line helicopters require an eligible player and a free helicopter seat")
+check('case HELI -> (int)d.config.get("heli_cap")' in rt and 'case BOMBER -> (int)d.config.get("bomber_cap")' in rt,
+      "bombers and helicopters have separate quotas")
 check('"直升机 "+helis+" 架"' in (C / "CampaignDebug.java").read_text(encoding="utf-8"), "campaign status shows helicopters and why one is not coming")
 
 print(f"{'PASS' if FAIL == 0 else 'FAIL'} campaign_intruders {PASS} passed, {FAIL} failed")

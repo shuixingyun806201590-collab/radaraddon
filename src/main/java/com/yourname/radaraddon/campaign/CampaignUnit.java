@@ -7,6 +7,7 @@ import java.util.*;
 /** Server-owned identity; representation IDs may change but this UUID and contact ID never do. */
 public final class CampaignUnit {
     AirMission air;
+    transient FrontHelicopters heliLayer;
     public final UUID id;
     transient Vec3 regionGoal;
     transient com.yourname.radaraddon.ai.tac.HeliRoute airRoute;
@@ -36,7 +37,7 @@ public final class CampaignUnit {
     public boolean pausedHeld,loadoutKnown;
     /** 静态壳（CampaignShell）：live 但为 static，位置由战役计算并逐 tick 传送。存档：重启后船仍是 static，要接着当壳。 */
     public boolean shell;
-    /** 壳状态已发射的 R-37M（CampaignShell.fire）：每架只挂两枚（用户 10-22）。存档。 */
+    /** 战斗机记录壳阶段已发中距弹；战线武直记录已发近程弹，换回实船不补弹。 */
     public int bvr;
     public boolean destroyed,settled,radiating=true,reinforcement,retired;
     /** The stronghold's named ace (CampaignAce): scripted figures, twice the hit points, three times the bounty. */
@@ -77,6 +78,8 @@ public final class CampaignUnit {
     public CompoundTag pending=new CompoundTag();
     public final Map<UUID,Double> damage=new LinkedHashMap<>();
     public CampaignUnit(UUID id,long contact,int node,int faction,CampaignKind kind,Vec3 pos){
+        // Historical named saves share the old block tag. Never put it into the live unit ledger.
+        if(kind==CampaignKind.T72)kind=CampaignKind.ARMOR;
         this.id=id;this.contact=contact;this.node=node;this.faction=faction;this.kind=kind;this.pos=pos;this.home=pos;this.battleNode=node;hp=kind.hp;
         ammo=kind==CampaignKind.PAC3?16:kind==CampaignKind.ASM?ASM_ROUNDS:kind==CampaignKind.TOR?CampaignVehicles.TOR_CELLS:4;
     }
@@ -130,7 +133,7 @@ public final class CampaignUnit {
         u.heavyLoss=t.getBoolean("heavyLoss");
         u.hp=t.getDouble("hp");u.fuel=t.getDouble("fuel");u.skill=t.getDouble("skill");u.ammo=t.getInt("ammo");if(CampaignPacCycle.launcher(u.kind))u.ammo=Math.min(CampaignPacCycle.capacity(u.kind),u.ammo);u.decoys=t.getInt("decoys");u.group=t.getInt("group");u.route=t.getInt("route");u.leg=t.getInt("leg");if(u.route<0||u.route>2)u.route=0;
         if(t.contains("airportOrder",10))u.air=AirMission.read(t.getCompound("airportOrder"));
-        u.awaitingLift=u.kind==CampaignKind.T72 && t.getBoolean("awaitingLift") && u.shipId==0 && !CityDefense.S50.equals(u.blueprint) && !CityDefense.N1000.equals(u.blueprint);
+        u.awaitingLift=u.kind==CampaignKind.ARMOR && t.getBoolean("awaitingLift") && u.shipId==0 && !CityDefense.IFV.equals(u.blueprint) && !CityDefense.S50.equals(u.blueprint) && !CityDefense.N1000.equals(u.blueprint);
         // Migrate only the pending orders from before armor manifests carried a model.
         if(u.awaitingLift && !CityDefense.N54.equals(u.blueprint) && !CityDefense.Z90.equals(u.blueprint))
             u.blueprint=CityDefense.N90;
@@ -139,7 +142,7 @@ public final class CampaignUnit {
         if(t.hasUUID("hostile"))u.hostile=t.getUUID("hostile");u.pending=t.getCompound("pending").copy();u.gvTel=t.getLong("gvTel");u.gvBuild=t.getLong("gvBuild");u.siegeSector=t.contains("siegeSector")?t.getInt("siegeSector"):-1; // a schema-1 "hull" key is ignored
         if(t.contains("guardApsRemaining",Tag.TAG_INT))u.guardApsRemaining=Math.max(0,Math.min(4,t.getInt("guardApsRemaining")));
         for(Tag tag:t.getList("damage",Tag.TAG_COMPOUND)){CompoundTag s=(CompoundTag)tag;double amount=s.getDouble("damage");if(!Double.isFinite(amount)||amount<0)throw new IllegalArgumentException("Invalid contribution");u.damage.put(s.getUUID("who"),amount);}
-        if(u.node<0||u.node>=16||u.faction<0||u.faction>=4||!Double.isFinite(u.home.lengthSqr())||!Double.isFinite(u.hp)||u.hp<0||!Double.isFinite(u.fuel)||u.fuel<0||!Double.isFinite(u.skill)||u.skill<0||u.skill>1||u.ammo<0||u.decoys<0||!Double.isFinite(u.pos.lengthSqr())||!Double.isFinite(u.vel.lengthSqr())||!Double.isFinite(u.lastKnown.lengthSqr()))throw new IllegalArgumentException("Invalid campaign unit");return u;
+        if(u.node<0||u.faction<0||u.faction>=4||!Double.isFinite(u.home.lengthSqr())||!Double.isFinite(u.hp)||u.hp<0||!Double.isFinite(u.fuel)||u.fuel<0||!Double.isFinite(u.skill)||u.skill<0||u.skill>1||u.ammo<0||u.decoys<0||!Double.isFinite(u.pos.lengthSqr())||!Double.isFinite(u.vel.lengthSqr())||!Double.isFinite(u.lastKnown.lengthSqr()))throw new IllegalArgumentException("Invalid campaign unit");return u;
     }
     public static void vector(CompoundTag t,String p,Vec3 v){t.putDouble(p+"x",v.x);t.putDouble(p+"y",v.y);t.putDouble(p+"z",v.z);}
     public static Vec3 vector(CompoundTag t,String p){return new Vec3(t.getDouble(p+"x"),t.getDouble(p+"y"),t.getDouble(p+"z"));}

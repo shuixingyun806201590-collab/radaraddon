@@ -296,7 +296,7 @@ public final class CampaignConvoys {
                     u.diagnostic="等待其他车辆完成生成或移出出生范围";continue;
                 }
                 int x=(int)at.x,z=(int)at.z;
-                if(spawned || d.clock<v.retryAt)continue;
+                if(spawned || d.clock<v.retryAt || CampaignShell.physics(d)>=d.config.get("live_limit"))continue;
                 if(!CampaignFarShells.loadedFootprint(l,x,z,24)||!CampaignConstruction.hasBudget(l))continue;
                 Vec3 direction=c.point(v.sample+8).subtract(c.point(v.sample));double yaw=Math.toDegrees(Math.atan2(-direction.x,direction.z));
                 v.build=GroundTankSpawner.request(l,"truck",at,yaw);

@@ -20,11 +20,15 @@ public final class ChequeCurrency {
     }
 
     /**
-     * 付款：先扣船坞货款余额，不够再扣背包支票（背包最多装约 2.3 万点，高价船靠余额付）。
+     * 付款：先扣船坞货款余额，不够再扣背包支票。
      * 不够时什么都不扣、返回 false。退款请加回 {@code account.pendingBalance}。
      */
     public static boolean pay(PlayerYardProfile account, ServerPlayer player, int amount) {
         if (amount <= 0) return true;
+        if (account.pendingBalance >= amount) {
+            account.pendingBalance -= amount;
+            return true;
+        }
         if (payable(account, player) < amount) return false;
         long fromBalance = Math.min(Math.max(0, account.pendingBalance), amount);
         int rest = (int) (amount - fromBalance);

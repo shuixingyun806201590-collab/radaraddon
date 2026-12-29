@@ -6,11 +6,30 @@ package com.yourname.radaraddon.campaign.soldier;
  * sector the squad was ordered to (the garrison's own, a counterattack's target). Pure Java, top-level.
  */
 public final class SoldierObjective {
-    public static final int REPICK = 200;
+    public static final int REPICK = 60;
     /** SiegeCapture holders (kept here so the rule stays free of the siege runtime). */
     static final int FOE = -1, NEUTRAL = 0, OURS = 1;
 
     private SoldierObjective() {}
+
+    /** Pick a threatened neighbour before returning to a quiet post. Leave a local reserve. */
+    static int counter(int[] holder, int[] pressure, double[] dist, int ordered, int squad, boolean[][] touch) {
+        int choice = pick(holder,pressure,dist,ordered);
+        if (ordered < 0 || ordered >= holder.length) return choice;
+        if (holder[ordered] != FOE || pressure[ordered] > 0) return ordered;
+        int best = -1;
+        for (int i=0; i<holder.length; i++) {
+            if (!touch[ordered][i] || (pressure[i] <= 0 && holder[i] != NEUTRAL)) continue;
+            if (holder[i] != FOE && holder[i] != NEUTRAL) continue;
+            if (best < 0 || dist[i] < dist[best]) best=i;
+        }
+        if (best >= 0) return best;
+        if ((squad & 1)==0) return ordered;
+        if (choice != ordered) return choice;
+        for (int i=0; i<holder.length; i++)
+            if (touch[ordered][i] && holder[i] == OURS && (best<0 || dist[i]<dist[best])) best=i;
+        return best<0 ? ordered : best;
+    }
 
     /**
      * @param holder   per sector: SiegeCapture holder (anything else: unknown)

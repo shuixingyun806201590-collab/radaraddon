@@ -13,6 +13,7 @@ final class FrontHull {
     final boolean home;
     final java.util.UUID token;
     final FrontService service;
+    String model="n54";
     BlockPos pos;
     double loss;
     FrontHull(boolean home,BlockPos pos,double loss){
@@ -26,7 +27,9 @@ final class FrontHull {
     static FrontHull park(FrontTank v,Object ship){
         Vec3 at=VsPhysics.worldPos(ship);
         if(!CampaignIntel.inWorld(at) || !Double.isFinite(at.y))return null;
-        return new FrontHull(v.home,BlockPos.containing(at),v.token,v.service);
+        var parked=new FrontHull(v.home,BlockPos.containing(at),v.token,v.service);
+        parked.model=v.model;
+        return parked;
     }
     RemoteBattle frame(long key,int i,long now){
         var f=new RemoteBattle("N"+key+"/"+i,null,RemoteBattle.TANK,false,
@@ -37,6 +40,7 @@ final class FrontHull {
     CompoundTag save(int i){
         var row=new CompoundTag();
         row.putInt("slot",i);row.putBoolean("home",home);row.putLong("at",pos.asLong());
+        if("ifv8".equals(model))row.putString("armorModel",model);
         row.putDouble("loss",loss);row.putUUID("spawn",token);service.save(row);return row;
     }
     static FrontHull load(CompoundTag row){
@@ -46,6 +50,8 @@ final class FrontHull {
         service.load(row);
         if(service.loss()>=1)return null;
         var token=row.hasUUID("spawn")?row.getUUID("spawn"):java.util.UUID.randomUUID();
-        return new FrontHull(row.getBoolean("home"),BlockPos.of(row.getLong("at")),token,service);
+        var hull=new FrontHull(row.getBoolean("home"),BlockPos.of(row.getLong("at")),token,service);
+        if("ifv8".equals(row.getString("armorModel")))hull.model="ifv8";
+        return hull;
     }
 }

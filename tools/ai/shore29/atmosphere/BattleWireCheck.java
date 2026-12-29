@@ -10,7 +10,23 @@ public final class BattleWireCheck {
     private static int count;
     private static void require(boolean ok) { if (!ok) throw new AssertionError("case " + count); count++; }
 
-    public static void main(String[] args) {
+    public static void main(String[] args) throws ReflectiveOperationException {
+        var ballistic=com.yourname.radaraddon.radionet.MiluStrikeOps.class
+                .getDeclaredMethod("mortarBallistic",Vec3.class,Vec3.class);
+        ballistic.setAccessible(true);
+        for(int rise:new int[]{400,412,423}) {
+            Vec3 from=new Vec3(10,64+rise,-5);
+            Vec3 target=new Vec3(24,64.5,8);
+            Vec3 velocity=(Vec3)ballistic.invoke(null,from,target);
+            Vec3 pos=from;
+            double closest=Double.POSITIVE_INFINITY;
+            for(int i=0;i<180;i++){
+                pos=pos.add(velocity);
+                velocity=velocity.add(0,-.05,0);
+                closest=Math.min(closest,pos.distanceTo(target));
+            }
+            require(closest<4);
+        }
         var buf = new FriendlyByteBuf(Unpooled.buffer());
         for (int type = 0; type <= DUST; type++) for (int flags = 0; flags < 16; flags++) {
             Vec3 a = new Vec3(-29001234.345, 175.625, 123467.15);
@@ -25,10 +41,7 @@ public final class BattleWireCheck {
             BattleEffect e = new BattleEffect(q);
             require(e.point(-1).equals(q.from()) && e.point(2).distanceTo(q.to()) < 1e-8);
             require(e.mg == (type == SHOT && (flags & MG) != 0));
-            if (type == MORTAR || type == DISTANT) {
-                require(e.point(.5).y > Math.max(a.y,b.y) + 21 && e.duration >= 30);
-                require(e.point(.25).y > e.point(0).y && e.point(.8).y > e.point(1).y);
-            } else require(e.lift == 0);
+            require(e.point(.5).distanceTo(q.from().lerp(q.to(),.5))<1e-8);
         }
         for (int i = 0; i < 6; i++) {
             buf.clear();
@@ -45,6 +58,6 @@ public final class BattleWireCheck {
             catch (IllegalArgumentException expected) { count++; }
         }
         buf.release();
-        System.out.println("PASS city FX 42-byte packet, malformed input and clipped arcs " + count);
+        System.out.println("PASS city FX 42-byte packet, malformed input and linear tracers " + count);
     }
 }

@@ -92,7 +92,7 @@ final class HeliContacts {
     static boolean flying(ServerLevel level,GaTarget g){
         if(g.shipId>0 && FarTargets.get(level,g.shipId)!=null){
             String kind=FarTargets.kind(level,g.shipId);
-            if("T72".equals(kind) || "TRUCK".equals(kind) || "SHIP".equals(kind))return false;
+            if("ARMOR".equals(kind) || "T72".equals(kind) || "TRUCK".equals(kind) || "SHIP".equals(kind))return false;
         }
         return g.shipId>0 && (HeliDriver.pilot(g.shipId)!=null ||
                 g.pos.y-TacSense.ground(level,g.pos.x,g.pos.z)>GaSense.GROUND_AGL);

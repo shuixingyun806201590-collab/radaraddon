@@ -55,6 +55,12 @@ public final class EoRackStations {
         else device.eo().intent(player,packet);
         return true;
     }
+    static boolean viewing(ServerPlayer p,long ship){
+        var devices=WORLDS.get(p.serverLevel());
+        if(devices!=null)for(var head:devices.values())
+            if(p.getUUID().equals(head.getUser())&&head.eo().hasSession()&&head.eoOwnShipId()==ship)return true;
+        return false;
+    }
     public static EoRackDevice get(ServerLevel level,BlockPos rack) {
         var devices=WORLDS.get(level);return devices==null?null:devices.get(rack);
     }

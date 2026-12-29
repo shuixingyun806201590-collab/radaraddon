@@ -90,7 +90,7 @@ public final class CampaignRaids {
         if(from==null){s.attackMs=now+10*60_000;s.notified=0;all(l.getServer(),"§e[战役] 敌方暂无可用节点，基地空袭推迟 10 分钟（"+clock(s.attackMs)+"）。");d.setDirty();return;}
         int group=(int)d.nextId;Vec3 dir=new Vec3(base.x-from.pos.x,0,base.z-from.pos.z);dir=dir.lengthSqr()<1?new Vec3(0,0,1):dir.normalize();
         // 轰炸机与护航都占同场名额（bomber_cap / fighter_cap）：只补空位；一架轰炸机都派不出就推迟 10 分钟。
-        int bombers=Math.min(BOMBERS,CampaignRuntime.room(d,CampaignKind.BOMBER)),escorts=Math.min(ESCORTS,CampaignRuntime.room(d,CampaignKind.FIGHTER));
+        int bombers=Math.min(BOMBERS,CampaignRuntime.room(d,CampaignKind.BOMBER)),escorts=d.air.cycle.active()?Math.min(ESCORTS,CampaignRuntime.room(d,CampaignKind.FIGHTER)):0;
         if(bombers<=0){s.attackMs=now+10*60_000;s.notified=0;all(l.getServer(),"§e[战役] 敌方轰炸机都在执行任务，基地空袭推迟 10 分钟（"+clock(s.attackMs)+"）。");d.setDirty();return;}
         for(int i=0;i<bombers+escorts;i++){boolean bomber=i<bombers;CampaignKind k=bomber?CampaignKind.BOMBER:CampaignKind.FIGHTER;
             CampaignUnit u=CampaignRuntime.newUnit(d,from,k,from.pos.add((i-2)*50,(bomber?200:240)+i*6,0));

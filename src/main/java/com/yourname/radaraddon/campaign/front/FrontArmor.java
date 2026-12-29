@@ -7,6 +7,20 @@ public final class FrontArmor {
     public static final String MODEL="N-54";
     public static final long RESPAWN=6000;
     public static final int CAP=4;
+    /** Physical budget is shared in two passes. Persistent slots, losses and reserves stay intact. */
+    public static int seats(int rank,int sectors,int budget){
+        if(rank<0 || rank>=sectors || rank>=budget)return 0;
+        return budget-sectors>rank?2:1;
+    }
+    /** Rotate only if the budget cannot give each occupied sector a first vehicle. */
+    public static int allocation(int index,int sectors,int budget,long time){
+        if(sectors<=0 || index<0 || index>=sectors)return 0;
+        int start=budget>=sectors?0:Math.floorMod(time/RESPAWN,sectors);
+        return seats(Math.floorMod(index-start,sectors),sectors,budget);
+    }
+    public static String standard(long section,int slot){
+        return (FrontEdge.mix(section+slot)&1)==0?"n54":"ifv8";
+    }
     private final long[] due=new long[CAP];
     public long[] timers(){return due.clone();}
     public void restore(long now,long[] ticks){

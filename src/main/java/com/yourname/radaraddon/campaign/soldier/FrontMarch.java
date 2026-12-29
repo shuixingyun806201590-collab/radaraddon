@@ -58,6 +58,12 @@ final class FrontMarch {
                     && (assault?route.get(cursor+1).distSqr(s.blockPosition())<=16*16:dist<9*9)){
                 cursor++;nextPath=0;progress=now;jumps=0;continue;
             }
+            if ((s.horizontalCollision || now-progress>=12) && s.traverse.begin(l,s,now,x,z)) {
+                progress=now;
+                nextPath=0;
+                jumps=0;
+                return true;
+            }
             // The forward parapet has a raised step. Hop from it over the last slab,
             // respecting collision and gravity. No block edits or position snaps.
             if(dist<3.3 && dy>1 && dy<=2.1 && s.onGround() && now>=nextPath){

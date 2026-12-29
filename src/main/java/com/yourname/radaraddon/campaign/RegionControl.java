@@ -98,7 +98,7 @@ public final class RegionControl {
             var pilot=com.yourname.radaraddon.ai.tac.HeliDriver.pilot(flight.shipId);
             if(pilot!=null && pilot.taxi!=null){
                 ListTag rows=new ListTag();CompoundTag row=new CompoundTag();
-                row.putString("key",key);row.putString("name","CH-53");row.putBoolean("chosen",true);
+                row.putString("key",key);row.putString("name","运输直升机");row.putBoolean("chosen",true);
                 row.putBoolean("available",true);row.putBoolean("lift",true);row.putBoolean("transport",true);
                 row.putDouble("x",p.getX());row.putDouble("z",p.getZ());
                 row.putInt("type",Participant.HELI);row.putInt("count",1);
@@ -304,7 +304,7 @@ public final class RegionControl {
                 ground=FriendlyArmor.transport(p.serverLevel(),key,u.owner());
                 if(ground==null || !me.equals(u.owner()))return "请选择自己的可用支援车";
             }else if(service.air.transport(key)!=null){
-                if(flight!=null || !me.equals(u.owner()))return "请选择自己的 CH-53";
+                if(flight!=null || !me.equals(u.owner()))return "请选择自己的运输直升机";
                 flight=service.air.transport(key);aircraft=key;
             }else if(u.type()==Participant.FOOT && me.equals(u.owner()))infantry.add(key);
             else if(manual)return "请选择自己的步兵和一台载具";
@@ -473,7 +473,7 @@ public final class RegionControl {
             if(u.type()==com.yourname.radaraddon.ai.coordination.Participant.HELI){
                 var pilot=com.yourname.radaraddon.ai.tac.HeliDriver.pilot(s.air.hull(u.key()));
                 if(pilot!=null && pilot.transport()){
-                    row.putString("name",owner.getScoreboardName()+" · CH-53");
+                    row.putString("name",owner.getScoreboardName()+" · 运输直升机");
                     row.putBoolean("lift",p.getUUID().equals(u.owner()));
                     row.putBoolean("transport",true);
                     if(pilot.taxi!=null)pilot.taxi.describe(row);

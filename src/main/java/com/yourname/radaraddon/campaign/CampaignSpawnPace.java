@@ -23,6 +23,7 @@ final class CampaignSpawnPace {
     static final int OK = 0, COOLDOWN = 1, WAIT_TICK = 2;
     private final HashMap<String, Long> cost = new HashMap<>();
     private long tick = Long.MIN_VALUE, spentNs, waitSince = -1, coolUntil = Long.MIN_VALUE;
+    private long waitingContact, lastWait;
     private boolean heavyThisTick;
     long heavySpawns, waits, cooldowns;
 
@@ -48,14 +49,18 @@ final class CampaignSpawnPace {
      * {@code mate}: a formation mate of a hull spawned this tick; {@code fresh}: no heavy campaign work yet this tick and budget left.
      */
     int admit(long clock, String blueprint, boolean ship, boolean mate, boolean fresh) {
+        return admit(clock, blueprint, ship, mate, fresh, 0);
+    }
+
+    int admit(long clock, String blueprint, boolean ship, boolean mate, boolean fresh, long contact) {
         at(clock);
-        if (!mate && clock < coolUntil) {
-            cooldowns++;
-            return COOLDOWN;
-        }
         if (heavyThisTick) {
             waits++;
             return WAIT_TICK;
+        }
+        if (clock < coolUntil) {
+            cooldowns++;
+            return COOLDOWN;
         }
         long want = expected(blueprint, ship);
         if (want >= HEAVY_NS) {
@@ -64,13 +69,15 @@ final class CampaignSpawnPace {
                 return WAIT_TICK;
             }
             if (!fresh) {
-                if (waitSince < 0) waitSince = clock;
+                // The main scheduler polls every 20 ticks. Never inherit a departed hull's wait.
+                if (waitSince < 0 || contact != waitingContact || clock - lastWait > 20) waitSince = clock;
+                waitingContact = contact;
+                lastWait = clock;
                 if (clock - waitSince < STARVE_TICKS) {
                     waits++;
                     return WAIT_TICK;
                 }
             }
-            waitSince = -1;
             return OK;
         }
         if (mate && spentNs + want > TICK_SPAWN_NS) {
@@ -83,6 +90,7 @@ final class CampaignSpawnPace {
     /** A spawn reached TAOV and took {@code ns} (successful or not). Returns the ticks the campaign's other heavy work should wait. */
     int spawned(long clock, String blueprint, long ns) {
         at(clock);
+        waitSince = -1; // Admission can still be denied by the budget. Only TAOV work spends the wait.
         spentNs += ns;
         Long old = cost.get(blueprint);
         cost.put(blueprint, old == null ? ns : Math.max(ns, (old + ns) / 2)); // quick to rise, halves back when lighter
@@ -100,7 +108,7 @@ final class CampaignSpawnPace {
     }
 
     static int cooldownTicks(long ns) {
-        return ns < HEAVY_NS ? 0 : Math.min(RECOVER_MAX, holdTicks(ns) + GAP_TICKS);
+        return ns < HEAVY_NS ? 0 : holdTicks(ns) + GAP_TICKS;
     }
 
     long coolUntil() {

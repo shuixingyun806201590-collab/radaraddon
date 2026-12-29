@@ -156,7 +156,7 @@ final class FrontTank {
                 || VsPhysics.shipId(VsPhysics.shipAt(l,c.getBlockPos()))!=id)c=FriendlyArmor.findCore(l,id);
         if(c==null && fielded){
             FriendlyArmor.frontExit(this);
-            if(lastCore==null || !l.hasChunkAt(lastCore) || ++missing<10)return false;
+            if(lastCore==null || !CampaignChunks.loaded(l,lastCore) || ++missing<10)return false;
             // A vanished core in a loaded hull is a loss. Native wreck handling owns cleanup.
             return end(true);
         }

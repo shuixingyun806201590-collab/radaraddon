@@ -10,7 +10,11 @@ public final class CampaignCommands {
     private CampaignCommands(){}
     @SubscribeEvent public static void register(RegisterCommandsEvent e){e.getDispatcher().register(Commands.literal("campaign")
         .then(FilmMode.commands())
-        .then(Commands.literal("air").requires(s->s.hasPermission(2)).executes(c->AirDisplay.open(c.getSource())))
+        .then(Commands.literal("air").requires(s->s.hasPermission(2)).executes(c->AirDisplay.open(c.getSource()))
+            .then(Commands.literal("status").executes(c->air(c.getSource(),"status")))
+            .then(Commands.literal("active").executes(c->air(c.getSource(),"active")))
+            .then(Commands.literal("rest").executes(c->air(c.getSource(),"rest")))
+            .then(Commands.literal("toggle").executes(c->air(c.getSource(),"toggle"))))
         .then(Commands.literal("map").executes(c->{var p=c.getSource().getPlayerOrException();var l=c.getSource().getServer().overworld();var d=CampaignSavedData.get(l);
             if(!d.enabled||!d.initialized){c.getSource().sendFailure(Component.literal("战役未启用：OP 执行 /campaign enable"));return 0;}
             if(p.level().dimension()!=net.minecraft.world.level.Level.OVERWORLD){c.getSource().sendFailure(Component.literal("战役地图只在主世界"));return 0;}
@@ -52,6 +56,13 @@ public final class CampaignCommands {
                     if(!CampaignConfig.DEFAULTS.containsKey(key)){c.getSource().sendFailure(Component.literal("未知配置项 "+key));return 0;}
                     boolean ok=d.config.set(key,value);if(ok){d.setDirty();c.getSource().sendSuccess(()->Component.literal(key+" = "+value),true);}
                     else c.getSource().sendFailure(Component.literal(key+" 不接受 "+value+"：间隔类至少 1 秒（lost_contact 至少 5）、计数为整数、materialize 必须小于 virtualize（先调大 virtualize）、patrol_min ≤ patrol_max"));return ok?1:0;})))));}
+    private static int air(CommandSourceStack s,String action){
+        var l=s.getServer().overworld();var d=CampaignSavedData.get(l);
+        if(d.foreign!=null){s.sendFailure(Component.literal("无法读取此版本的战役存档"));return 0;}
+        var cycle=d.air.cycle;
+        if(!"status".equals(action))d.air.setDuty(l,d,"toggle".equals(action)?!cycle.active():"active".equals(action));
+        s.sendSuccess(()->Component.literal(cycle.status(d.clock,d.config)),!"status".equals(action));return 1;
+    }
     private static int enable(CommandSourceStack s,boolean on){var l=s.getServer().overworld();var d=CampaignSavedData.get(l);
         if(on&&d.foreign!=null){s.sendFailure(Component.literal("战役存档版本未知，保持停用且原样保留"));return 0;}
         if(on&&d.initialized&&d.regions.size()!=d.zoneCount()){s.sendFailure(Component.literal("战役区域数据损坏，保持停用"));return 0;}

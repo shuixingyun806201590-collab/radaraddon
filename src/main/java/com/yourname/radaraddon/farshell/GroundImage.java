@@ -25,6 +25,11 @@ public record GroundImage(ResourceLocation dimension, long[] roots, byte[] appea
         return (byte)(model | (facing & 3) << 3 | (faction & 3) << 5);
     }
 
+    // Bit 7 is available only for wrecks of static node vehicles. No extra wire bytes.
+    public static byte vehicleSkin(int type, int facing, int faction, boolean wreck) {
+        return (byte)(skin(type, facing, faction) | (wreck ? 128 : 0));
+    }
+
     static void encode(GroundImage packet, FriendlyByteBuf out) {
         int n = packet.roots.length;
         if (n > LIMIT || packet.appearance.length != n) throw new IllegalArgumentException("ground count");
@@ -45,7 +50,7 @@ public record GroundImage(ResourceLocation dimension, long[] roots, byte[] appea
         for (int i = 0; i < n; ++i) {
             roots[i] = in.readLong();
             skins[i] = in.readByte();
-            if ((skins[i] & 7) > SMERCH || skins[i] < 0 || Math.abs(BlockPos.getX(roots[i])) > 30000000
+            if ((skins[i] & 7) > T72 || (skins[i] < 0 && (skins[i] & 7) < TOR) || Math.abs(BlockPos.getX(roots[i])) > 30000000
                     || Math.abs(BlockPos.getZ(roots[i])) > 30000000)
                 throw new IllegalArgumentException("ground image");
         }

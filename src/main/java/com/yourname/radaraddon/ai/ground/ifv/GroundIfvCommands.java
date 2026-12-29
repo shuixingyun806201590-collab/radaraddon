@@ -26,23 +26,28 @@ public final class GroundIfvCommands {
                                 .then(Commands.literal("off").executes(c -> set(c.getSource(), false))))));
     }
 
-    private static GroundIfvCombatState nearest(CommandSourceStack source) {
+    private static GroundIfvCombatState nearest(CommandSourceStack source, boolean diagnostic) {
         Vec3 at = source.getEntity() instanceof ServerPlayer player ? CampaignIntel.playerPos(player) : source.getPosition();
         GroundIfvCombatState state = GroundIfvCombat.nearest(source.getLevel(), at);
+        String offline = diagnostic || state == null ? GroundIfvLoss.nearer(source.getLevel(), at, state) : null;
+        if (offline != null) {
+            source.sendFailure(Component.literal(offline));
+            return null;
+        }
         if (state == null) source.sendFailure(Component.literal((int) GroundIfvCombat.RANGE
-                + "格内没有已初始化的八轮步战车；请先 /radar_ai ifv8 spawn 并等待落地"));
+                + "格内没有找到八轮步战车"));
         return state;
     }
 
     private static int status(CommandSourceStack source) {
-        GroundIfvCombatState state = nearest(source);
+        GroundIfvCombatState state = nearest(source, true);
         if (state == null) return 0;
         source.sendSuccess(() -> Component.literal(state.describe()), false);
         return 1;
     }
 
     private static int set(CommandSourceStack source, boolean enabled) {
-        GroundIfvCombatState state = nearest(source);
+        GroundIfvCombatState state = nearest(source, false);
         if (state == null) return 0;
         state.enabled = enabled;
         state.clearTarget(enabled ? "重新索敌" : "调试停火");

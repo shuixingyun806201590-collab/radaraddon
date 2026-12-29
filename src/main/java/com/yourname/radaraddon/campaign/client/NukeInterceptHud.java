@@ -198,7 +198,7 @@ public final class NukeInterceptHud {
                 brackets(c, sx, sy, br, br, HOS, 1f);
                 trefoil(c, sx + 13, sy - 8, 3.5, HOS, blink, now * .6);
                 c.end();
-                ContestHud.text(g, font, "JH-17 ×1", sx + 19, sy - 11, 6, HOS, 1f, 0, .5);
+                ContestHud.text(g, font, "攻击机 ×1", sx + 19, sy - 11, 6, HOS, 1f, 0, .5);
                 ContestHud.text(g, font, dist, sx + 19, sy - 3.5, 6, W, 1f, 0, .3);
                 return;
             }
@@ -218,7 +218,7 @@ public final class NukeInterceptHud {
         trefoil(c, lx, y - 11, 4, HOS, blink, now * .6);
         c.end();
         int align = side > 0 ? 2 : 0;
-        ContestHud.text(g, font, "JH-17 ×1", lx, y + 9, 6, HOS, 1f, align, .5);
+        ContestHud.text(g, font, "攻击机 ×1", lx, y + 9, 6, HOS, 1f, align, .5);
         rollText(g, font, "mdist", dist, lx, y + 17, 6.5, W, 1f, align, .3, now);
         ContestHud.text(g, font, "核弹机", lx, y + 25.5, 5.5, SUB, .9f, align, 0);
     }

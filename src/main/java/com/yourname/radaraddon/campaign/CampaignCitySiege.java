@@ -715,13 +715,13 @@ public final class CampaignCitySiege {
         int liveTanks = 0, contact = 0;
         for (CampaignUnit u : d.units.values()) {
             if (!u.alive()) continue;
-            if (u.kind == CampaignKind.T72 && CampaignFront.flat(u.pos, c) <= r + NEAR) {
+            if (u.kind == CampaignKind.ARMOR && CampaignFront.flat(u.pos, c) <= r + NEAR) {
                 liveTanks++;
                 // PL-016 S5 (11-12 audit): only a hull on the ground holds a sector. A virtual T-72 (not built yet: no open street
                 // round it, the real-tank budget full) is nowhere a player can see or shoot, yet it kept its sector from ever being taken
                 if (u.live()) tally.enemy(sec, u.pos.x, u.pos.y, u.pos.z, ground(l, u.pos));
             }
-            if ((u.kind == CampaignKind.T72 && u.live() || u.group == group(slot)) && touches(u.pos, near)) contact++;
+            if ((u.kind == CampaignKind.ARMOR && u.live() || u.group == group(slot)) && touches(u.pos, near)) contact++;
         }
         city.infantryCap = SiegeDirector.scaled((int)d.config.get("siege_infantry_cap"), inTown.size());
         if (infantry != null) { infantry.count(l, slot, sec, tally); contact += infantry.contact(l, slot, CONTACT); }   // S8 soldiers count as enemies in their sectors and as contact
@@ -1090,7 +1090,7 @@ public final class CampaignCitySiege {
             for(CityCorps corps:List.of(pair.first,pair.second)){
                 b.append(corps.title).append(" · ").append(corps==CityCorps.BIONIC?"牧蜘者 5 + 灰雾行者 6":corps.template().size()+" 人班").append(" · 在场 ")
                     .append(SiegeInfantry.alive(slot,corps)).append("/").append(pair.quota(infantryLimit(slot),corps));
-                if(corps==CityCorps.AIR_ASSAULT)b.append(" · JH17 / rseji · ").append(CityAirlift.status(slot));
+                if(corps==CityCorps.AIR_ASSAULT)b.append(" · 攻击机 / 武直 · ").append(CityAirlift.status(slot));
                 b.append("\n");
             }
             b.append("联合装甲 ").append(CampaignSiegeTanks.BOARD.liveTanks(slot)).append("/").append(pair.vehicleCap()).append("\n");

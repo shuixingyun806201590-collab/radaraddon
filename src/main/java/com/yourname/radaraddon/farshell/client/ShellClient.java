@@ -117,8 +117,10 @@ public final class ShellClient {
     }
     @SubscribeEvent(priority=EventPriority.HIGH)
     public static void stage(RenderLevelStageEvent e){
-        if(e.getStage()==RenderLevelStageEvent.Stage.AFTER_SKY){
-            queued.clear();
+        // Shader packs may skip vanilla sky. In that case begin before block entities instead.
+        boolean sky=e.getStage()==RenderLevelStageEvent.Stage.AFTER_SKY;
+        if(sky || (e.getStage()==RenderLevelStageEvent.Stage.AFTER_ENTITIES && GroundScene.active() && !GroundScene.inPass())){
+            if(sky)queued.clear();
             var level=Minecraft.getInstance().level;
             if(level!=null)GroundScene.begin(e.getProjectionMatrix(),level.getGameTime(),GroundScene.active()&&ShellPass.available());
             if(!active.isEmpty()||GroundScene.active())FarFxDepth.request();

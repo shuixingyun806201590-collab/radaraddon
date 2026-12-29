@@ -316,7 +316,23 @@ public final class MiluStrikeOps {
         tell(sl, job, msg);
     }
 
+    /** A single ambient volley, never placed in the player's order/charge queue. */
+    public static int siegeVolley(ServerLevel sl, Vec3 origin, Vec3 aim, int rounds, double power) {
+        if (rounds < 1 || rounds > 4 || !(power >= 0 && power <= 1)) return 0;
+        var job = new MiluStrikeJob(null, sl.dimension(), null, MiluStrikeCatalog.KIND_MORTAR,
+                (byte)1, 1, false, origin, aim, 0, MiluStrikeCatalog.scatterMeters(MiluStrikeCatalog.SCATTER_SMALL),
+                0, sl.getGameTime(), rounds, false, 0);
+        int fired = 0;
+        for (int i = 0; i < rounds; i++) if (fireOne(sl, job, power)) fired++;
+        if (fired > 0) playOneVolley(sl, job);
+        return fired;
+    }
+
     private static boolean fireOne(ServerLevel sl, MiluStrikeJob job) {
+        return fireOne(sl, job, -1);
+    }
+
+    private static boolean fireOne(ServerLevel sl, MiluStrikeJob job, double siegePower) {
         if (job.kind == MiluStrikeCatalog.KIND_CANNON) {
             Entity owner = sl.getServer().getPlayerList().getPlayer(job.player);
             return fireCannon(sl, job, owner, null) != null;
@@ -327,10 +343,17 @@ public final class MiluStrikeOps {
         if (type == null) return false;
         Entity spawned = type.create(sl);
         if (spawned == null) return false;
-        ServerPlayer owner = sl.getServer().getPlayerList().getPlayer(job.player);
+        boolean ambient = siegePower >= 0;
+        ServerPlayer owner = ambient ? null : sl.getServer().getPlayerList().getPlayer(job.player);
         RandomSource rng = sl.getRandom();
         Vec3 hit = sheafHit(job, rng);
         Vec3 from = spawnPos(sl, job, hit, rng);
+        if (ambient) {
+            if (!(spawned instanceof com.yourname.radaraddon.bread.entity.MortartansheEntity mortar)
+                    || !com.yourname.radaraddon.ai.ground.ChunkLineLoaded.all(from.x, from.z, hit.x, hit.z,
+                    (cx, cz) -> sl.isPositionEntityTicking(new BlockPos(cx << 4, 0, cz << 4)))) return false;
+            mortar.setSiegePower(siegePower);
+        }
         spawned.setPos(from.x, from.y, from.z);
         spawned.setNoGravity(true);
         Vec3 vel;
@@ -364,7 +387,7 @@ public final class MiluStrikeOps {
             if (owner != null) arrow.setOwner(owner);
             arrow.pickup = AbstractArrow.Pickup.DISALLOWED;
             arrow.setSilent(true);
-            arrow.setBaseDamage(18.0);
+            arrow.setBaseDamage(ambient ? 0 : 18.0);
         }
         BreadMissileVsSafety.alignLookToDir(spawned, vel, true);
         stamp(spawned, job, ammo, hit);
@@ -374,7 +397,7 @@ public final class MiluStrikeOps {
         BreadMissileVsSafety.rememberLaunchContext(spawned);
         if (!com.yourname.radaraddon.eo.OpticalWeaponService.defaultAgmBeforeSpawn(spawned, null)) return false;
         if (!sl.addFreshEntity(spawned)) return false;
-        WeaponFlightChunkSupport.pulse(sl, spawned);
+        if (!ambient) WeaponFlightChunkSupport.pulse(sl, spawned);
         return true;
     }
 

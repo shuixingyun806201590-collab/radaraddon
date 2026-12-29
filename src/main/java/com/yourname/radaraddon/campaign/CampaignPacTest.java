@@ -64,7 +64,7 @@ public final class CampaignPacTest {
         CampaignRuntime.reset(l,d,keep,keep.zone,keep.pos,"PAC");
         keep.heavyLockUntil=0;keep.battleStart=-1;keep.inTransit=null;keep.cooldownUntil=0;keep.pacEmptyAt=-1;keep.pacRepairAt=-1;
         d.pacTestReset=false;d.setDirty();
-        for(var p:l.players())p.sendSystemMessage(Component.literal("§a单节点测试就绪：防空节点 #"+keep.id+"，坐标 "+(int)keep.pos.x+", "+(int)keep.pos.z+"；PAC-2/PAC-3库存4+16，道尔/猎豹保留。默认不派飞机，/campaign test air 加入机场拦截，/campaign test off 恢复正常战役。"));
+        for(var p:l.players())p.sendSystemMessage(Component.literal("§a单节点测试就绪：防空节点 #"+keep.id+"，坐标 "+(int)keep.pos.x+", "+(int)keep.pos.z+"；两型防空弹库存4+16，防空车与高炮保留。默认不派飞机，/campaign test air 加入机场拦截，/campaign test off 恢复正常战役。"));
         return false;
     }
     /** Opt in without repairing the destroyed node or re-running the destructive setup. */

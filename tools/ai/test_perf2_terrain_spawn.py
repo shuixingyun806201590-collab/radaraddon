@@ -140,7 +140,7 @@ def unit_checks(u, p):
     a = p["after"]
     check(a["first"] == 0 and a["hold"] == 28 and a["mateSameTick"] == 2 and a["next20"] == 1 and a["coolUntil"] == 68 and a["atCool"] == 0,
           "pace unit: after a 1400 ms spawn: nothing else that tick, other heavy work holds 28 ticks, next spawn at +48 ticks: %s" % a)
-    check(p["starve"]["wentAt"] <= p["starve"]["limit"] + 1, "pace unit: a big hull never waits more than STARVE_TICKS for a fresh tick: %s" % p["starve"])
+    check(p["starve"]["wentAt"] == p["starve"]["limit"] + 1, "pace unit: a big hull never waits more than STARVE_TICKS for a fresh tick: %s" % p["starve"])
     check(p["mates"]["sameTick"] == 3, "pace unit: light formation mates still share a tick up to 300 ms: %s" % p["mates"])
     check(p["heavyAfterLight"]["light"] == 0 and p["heavyAfterLight"]["big"] == 2,
           "pace unit: a big hull waits for the next tick after another spawn of this tick: %s" % p["heavyAfterLight"])

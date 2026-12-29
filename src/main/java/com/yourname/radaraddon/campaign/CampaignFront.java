@@ -68,7 +68,7 @@ public final class CampaignFront {
     static int group(CampaignSite s){return -(1000+s.id);}
     /** 据点派出的栏位机/运输机/护航（group ≤ -1000）。 */
     public static boolean siegeUnit(CampaignUnit u){return u.group<=-1000;}
-    /** 据点自己的栏位/运输机/编队：不占战役 fighter_cap/bomber_cap 实体名额（CampaignBodies.schedule）。 */
+    /** 标记据点栏位/运输机/编队的调度优先级，所有实际机体仍受同类及全局上限约束。 */
     public static boolean capExempt(CampaignSavedData d,CampaignUnit u){return u.air!=null||siegeUnit(u)||formationSite(d,u)!=null;}
 
     /** 节点刚被摧毁（发射架与雷达都没了）：PAC/岸舰节点变成据点；已有争夺时排队，不挖洞。 */
@@ -88,7 +88,7 @@ public final class CampaignFront {
     }
     private static void startWave(ServerLevel l,CampaignSavedData d,CampaignSite s,int wave){
         clearSide(l,d,s);s.nukeState=NukeMission.NONE;s.nukeUnit=null;
-        s.wave=wave;s.phase=CampaignSite.WAVE;s.waveStart=d.clock;s.waveEnd=d.clock+CampaignSiege.waveTicks(s);s.openSent=wave!=1;s.midSent=false;s.endSent=false;
+        s.wave=wave;s.phase=CampaignSite.WAVE;s.waveStart=d.clock;s.waveEnd=d.clock+CampaignSiege.waveTicks(s,d.config.ticks("capture_hold"));s.openSent=wave!=1;s.midSent=false;s.endSent=false;
         s.presence.clear();s.emptySince=-1;s.formation=0;s.formationDropped=false;s.nextFormation=d.clock;s.hover=0;s.slots.clear();Arrays.fill(s.ready,0);d.setDirty();
         if(wave>1)all(l,"§c[战役] 据点 #"+s.id+" 第 "+wave+"/"+CampaignSiege.WAVES+" 波开始（空中栏位 "+CampaignSiege.airCap(s)+"、轰炸机栏位 "+CampaignSiege.bomberCap(s)+"）。3 分钟内回到节点。");
     }
@@ -107,7 +107,7 @@ public final class CampaignFront {
     }
     private static void fast(CampaignSavedData d,CampaignSite s){
         s.fast=true;
-        if(s.state==CampaignSite.CONTESTED){s.waveEnd=Math.min(s.waveEnd,s.waveStart+CampaignSiege.waveTicks(s));s.sideEnd=Math.min(s.sideEnd,d.clock+CampaignSiege.sideTicks(s));s.repairAt=Math.min(s.repairAt,d.clock+(s.nukeState==NukeMission.FAILED?NukeMission.repair(true):CampaignSiege.repairTicks(s)));}
+        if(s.state==CampaignSite.CONTESTED){s.waveEnd=Math.min(s.waveEnd,s.waveStart+CampaignSiege.waveTicks(s,d.config.ticks("capture_hold")));s.sideEnd=Math.min(s.sideEnd,d.clock+CampaignSiege.sideTicks(s));s.repairAt=Math.min(s.repairAt,d.clock+(s.nukeState==NukeMission.FAILED?NukeMission.repair(true):CampaignSiege.repairTicks(s)));}
         d.setDirty();
     }
     /** （原 /campaign capture next，指令已删）跳过当前阶段（测试）：波次 → 当作结尾运输机被击落；支线 → 立即结算。 */
@@ -127,7 +127,7 @@ public final class CampaignFront {
         for(CampaignSite s:new ArrayList<>(d.sites)){
             if(s.nodeType.equals("PAC")&&(s.state==CampaignSite.QUEUED||s.state==CampaignSite.CONTESTED)){
                 destroyByNuke(l,d,s);clearPallet(l,s);
-                CampaignNode n=d.nodes.get(s.node);if(n!=null){n.disabled=false;n.invulnUntil=0;n.pacRepairAt=d.clock+CampaignPacCycle.REPAIR;n.pacEmptyAt=-1;}
+                CampaignNode n=d.nodes.get(s.node);if(n!=null){n.disabled=false;n.invulnUntil=0;n.pacRepairAt=d.clock+d.config.ticks("recovery");n.pacEmptyAt=-1;}
                 d.setDirty();continue;
             }
             if(s.state==CampaignSite.CONTESTED)siege(l,d,s);
@@ -246,7 +246,7 @@ public final class CampaignFront {
         // "没有节点的话怎么飞"; before, the end transport was retried every tick and the clock sat on 00:00 for good).
         boolean none=owner(d,s)==null;
         if(!s.openSent){if(none)s.openSent=true;else if(spawnTransport(l,d,s,false)){s.openSent=true;for(int i=0;i<CampaignSiege.airCap(s);i++)spawnSlot(l,d,s,0,in);}} // opening: two fighters for air control
-        else if(!s.midSent&&d.clock>=s.waveStart+CampaignSiege.waveTicks(s)/2){if(none||spawnTransport(l,d,s,false))s.midSent=true;}
+        else if(!s.midSent&&d.clock>=s.waveStart+CampaignSiege.waveTicks(s,d.config.ticks("capture_hold"))/2){if(none||spawnTransport(l,d,s,false))s.midSent=true;}
         else if(s.midSent&&!s.endSent&&d.clock>=s.waveEnd){
             if(none){all(l,"§a[战役] 敌方已无可出动的节点，据点 #"+s.id+" 第 "+s.wave+" 波守住！");waveCleared(l,d,s);return false;}
             if(spawnTransport(l,d,s,true))s.endSent=true;}
@@ -258,7 +258,7 @@ public final class CampaignFront {
         u.hp=CampaignKind.HELI.hp*CampaignSiege.TRANSPORT_HP; // a CH-53, not a gunship: one missile leaves it about half, like TAOV's own bar (10-24: shot down "at half health")
         aim(d,u,s,null,"SUPPLY");s.transport=u.id;s.transportEnd=end;s.hover=0;
         // 最后一波的运输机带两架 FOX3 护航（不占栏位）。
-        if(s.wave>=CampaignSiege.WAVES){UUID foe=anyHolder(l,d,s);for(int i=0;i<2&&foe!=null;i++){CampaignUnit e=CampaignRuntime.newUnit(d,from,CampaignKind.FIGHTER,at.add((i*2-1)*60,226,0));e.blueprint=CampaignSiege.BLUEPRINT[1];aim(d,e,s,foe,"REINFORCE");CampaignHerald.expect(l,d,s,e,CampaignHerald.ESCORT,null);}}
+        if(s.wave>=CampaignSiege.WAVES){UUID foe=anyHolder(l,d,s);for(int i=0;i<2&&foe!=null&&CampaignRuntime.room(d,CampaignKind.FIGHTER)>0&&d.air.fighterPermitted(l,d,null,l.getServer().getPlayerList().getPlayer(foe));i++){CampaignUnit e=CampaignRuntime.newUnit(d,from,CampaignKind.FIGHTER,at.add((i*2-1)*60,226,0));e.blueprint=CampaignSiege.BLUEPRINT[1];aim(d,e,s,foe,"REINFORCE");CampaignHerald.expect(l,d,s,e,CampaignHerald.ESCORT,null);}}
         // CZ-3 (user 11-05): no bearing yet. The unit is virtual at a planned entry point and may wait on the physics budget or fail to spawn;
         // CampaignHerald announces its bearing / distance / ETA from the real hull once it exists (the planned bearing was said here, and players
         // flew out to an empty sky).
@@ -288,8 +288,19 @@ public final class CampaignFront {
         }
         if(in.isEmpty())return;
         int air=0,bombers=0,roles=roles(l,d,s);for(SiegeSlot slot:s.slots)if(slot.bomber)bombers++;else air++;
-        while(air<CampaignSiege.airCap(s)){int t=pick(s,false,d.clock,roles);if(t<0||!spawnSlot(l,d,s,t,in))break;air++;}
-        while(bombers<CampaignSiege.bomberCap(s)){int t=pick(s,true,d.clock,roles);if(t<0||!spawnSlot(l,d,s,t,in))break;bombers++;}
+        fill(l,d,s,in,false,CampaignSiege.airCap(s)-air,roles);
+        fill(l,d,s,in,true,CampaignSiege.bomberCap(s)-bombers,roles);
+    }
+    // An unavailable interceptor must not block a gunship with a separate quota.
+    private static void fill(ServerLevel l,CampaignSavedData d,CampaignSite s,List<ServerPlayer> in,boolean bomber,int left,int roles){
+        if(in.isEmpty())return;
+        int skipped=0;
+        while(left>0){
+            int t=pick(s,bomber,d.clock,roles,skipped);
+            if(t<0)break;
+            if(spawnSlot(l,d,s,t,in))left--;
+            else skipped|=1<<t;
+        }
     }
     /** Within ROLE_RANGE of the site now: players flying VS aircraft (ROLE_AIR), players on foot or in ground / sea VS vehicles (ROLE_GROUND). */
     static final double ROLE_RANGE=3000;
@@ -310,6 +321,9 @@ public final class CampaignFront {
     /** How well type t answers the targets there now: 2 made for them (fighters for a player in the air), 1 can take them on too (rseji-aa), 0 not at all. */
     static int fit(int t,int roles){int r=CampaignSiege.ROLE[t];return (r&roles)==0?0:(r&~roles)==0?2:1;}
     static int pick(CampaignSite s,boolean bomber,long clock,int roles){
+        return pick(s,bomber,clock,roles,0);
+    }
+    static int pick(CampaignSite s,boolean bomber,long clock,int roles,int skipped){
         int best=-1,open=0,used=0;
         for(int t=0;t<CampaignSiege.TYPES;t++)if(CampaignSiege.bomber(t)==bomber&&CampaignSiege.FROM_WAVE[t]<=s.wave)open++;
         for(SiegeSlot slot:s.slots)if(slot.bomber==bomber)used++;
@@ -317,7 +331,7 @@ public final class CampaignFront {
         // may fly a second of a type, else the penalty slot stood empty for good. Below that, one of each type, so a slot waits on a cooldown.
         boolean doubles=used>=open;
         for(int t=0;t<CampaignSiege.TYPES;t++){
-            if(CampaignSiege.bomber(t)!=bomber||CampaignSiege.FROM_WAVE[t]>s.wave||s.ready[t]>clock)continue;
+            if((skipped&(1<<t))!=0||CampaignSiege.bomber(t)!=bomber||CampaignSiege.FROM_WAVE[t]>s.wave||s.ready[t]>clock)continue;
             boolean flying=false;for(SiegeSlot slot:s.slots)if(slot.type==t){flying=true;break;}
             int fit=fit(t,roles),bestFit=best<0?-1:fit(best,roles);
             if((!flying||doubles)&&(best<0||fit>bestFit||fit==bestFit&&s.ready[t]<s.ready[best]))best=t;
@@ -326,9 +340,12 @@ public final class CampaignFront {
     }
     private static boolean spawnSlot(ServerLevel l,CampaignSavedData d,CampaignSite s,int type,List<ServerPlayer> in){
         if(in.isEmpty())return false;CampaignNode from=owner(d,s);if(from==null)return false;CampaignKind k=CampaignSiege.KIND[type];
-        if(PatrolAir.blocked(d,CampaignSiege.blueprint(type,d.nextId)))return false;
+        long contact=CampaignSavedData.PREFIX|d.nextId;
+        if(CampaignRuntime.room(d,k)<=0||PatrolAir.blocked(d,CampaignSiege.blueprint(type,contact)))return false;
+        ServerPlayer target=in.get((int)Math.floorMod(contact,(long)in.size()));
+        if(k==CampaignKind.FIGHTER&&!d.air.fighterPermitted(l,d,null,target))return false;
         CampaignUnit u=CampaignRuntime.newUnit(d,from,k,entry(l,s).add(0,k==CampaignKind.HELI?CampaignRuntime.HELI_ALT:k==CampaignKind.BOMBER?200:220,0));u.blueprint=CampaignSiege.blueprint(type,u.contact);
-        aim(d,u,s,in.get((int)Math.floorMod(u.contact,(long)in.size())).getUUID(),"REINFORCE");
+        aim(d,u,s,target.getUUID(),"REINFORCE");
         SiegeSlot slot=new SiegeSlot();slot.bomber=CampaignSiege.bomber(type);slot.type=type;slot.unit=u.id;slot.lastTarget=d.clock;s.slots.add(slot);d.setDirty();
         CampaignHerald.expect(l,d,s,u,CampaignHerald.SLOT,null); // CZ-3: no chat; HUD/voice once real; given up (slot freed) if it never spawns
         return true;
@@ -358,7 +375,10 @@ public final class CampaignFront {
         }
         if(s.endSent||d.clock<s.nextFormation||in.isEmpty())return;
         CampaignNode from=owner(d,s);if(from==null)return;Vec3 at=entry(l,s);
-        int count=s.failures>0?CampaignSiege.FORMATION_PUNISHED:CampaignSiege.FORMATION,group=(int)d.nextId;
+        int count=Math.min(CampaignRuntime.room(d,CampaignKind.BOMBER),
+                s.failures>0?CampaignSiege.FORMATION_PUNISHED:CampaignSiege.FORMATION);
+        if(count<=0)return;
+        int group=(int)d.nextId;
         for(int i=0;i<count;i++){CampaignUnit u=CampaignRuntime.newUnit(d,from,CampaignKind.BOMBER,at.add((i-1)*50,200+i*6,0));u.blueprint=CampaignRuntime.BOMBER_RAID;
             aim(d,u,s,in.get(0).getUUID(),"RAID");u.group=group;u.ammo=CampaignRaids.BOMBS;
             // CZ-3: the line is staged once per group with no bearing; CampaignHerald gives the bearing when the first bomber is real.
@@ -396,7 +416,7 @@ public final class CampaignFront {
             RadarAddonMod.LOGGER.info("Campaign site {} captured",s.id);return;
         }
         if(s.wave==NukeMission.AT_WAVE){s.phase=CampaignSite.SIDE;nukeStart(l,d,s);d.setDirty();
-            all(l,"§a[战役] 第 "+s.wave+" 波守住，"+CampaignSiege.WAVE_POOL+" 券按坚守时长分配。§c§l支线：敌方核弹机来袭！§r§c在 JH-17 抛投核弹前将其击落，否则据点遭核打击、本次争夺失败。");return;}
+            all(l,"§a[战役] 第 "+s.wave+" 波守住，"+CampaignSiege.WAVE_POOL+" 券按坚守时长分配。§c§l支线：敌方核弹机来袭！§r§c在敌机抛投核弹前将其击落，否则据点遭核打击、本次争夺失败。");return;}
         // Side missions take turns (user 10-26: the rally point, then "摧毁敌方火箭炮"); the first one at a site is a coin toss. No battery spot: the rally point.
         s.phase=CampaignSite.SIDE;boolean mlrs=s.wave==1?new Random(CampaignRuntime.mix(l.getSeed()^s.id^d.clock)).nextBoolean():s.sideKind!=CampaignSite.MLRS;
         s.sideKind=mlrs&&CampaignMlrs.spawn(l,d,s,host(d,s),group(s))?CampaignSite.MLRS:CampaignSite.RALLY;
@@ -404,7 +424,7 @@ public final class CampaignFront {
         boolean any=s.sideKind==CampaignSite.MLRS?!s.mlrs.isEmpty():!s.side.isEmpty();
         s.sideEnd=d.clock+(any?CampaignSiege.sideTicks(s):CampaignSiege.sideBreak(s));d.setDirty();
         all(l,"§a[战役] 第 "+s.wave+" 波守住，"+CampaignSiege.WAVE_POOL+" 券按坚守时长分配。"+(!any?"":s.sideKind==CampaignSite.MLRS
-            ?"§c支线：敌方火箭炮营在据点"+bearing(s,s.sidePos.get(0))+"方约 "+Math.round(flat(s.sidePos.get(0),s.pos)/100)/10.0+" km 处展开（"+s.mlrs.size()+" 辆 BM-30 龙卷风），会定时齐射轰炸节点，"
+            ?"§c支线：敌方火箭炮营在据点"+bearing(s,s.sidePos.get(0))+"方约 "+Math.round(flat(s.sidePos.get(0),s.pos)/100)/10.0+" km 处展开（"+s.mlrs.size()+" 辆远程火箭炮），会定时齐射轰炸节点，"
               +span(CampaignSiege.sideTicks(s))+"内全部摧毁，否则下一波敌人更多。"
             :"§e支线：据点周边出现 "+s.side.size()+" 个敌方轰炸战区，"+span(CampaignSiege.sideTicks(s))+"内全部摧毁，否则下一波敌人更多。"));
     }
@@ -484,7 +504,7 @@ public final class CampaignFront {
         else if(l.random.nextBoolean()){s.airExtra=Math.min(8,s.airExtra+1);what="空中栏位 +1";}
         else{s.bomberExtra=Math.min(8,s.bomberExtra+1);what="轰炸机栏位 +1";}
         s.lastPenalty=what;d.setDirty();
-        all(l,"§c[战役] 支线失败："+(s.sideKind==CampaignSite.MLRS?"敌方火箭炮营没有全部摧毁":"轰炸战区没有全部摧毁")+"。下一波 "+what+"，轰炸机编队 3 架、投弹延长 7 分钟。");
+        all(l,"§c[战役] 支线失败："+(s.sideKind==CampaignSite.MLRS?"敌方火箭炮营没有全部摧毁":"轰炸战区没有全部摧毁")+"。下一波 "+what+"，轰炸机编队按可用席位出动、投弹延长 7 分钟。");
     }
     /** 2–3 个轰炸战区：在本控制区内、离据点 1200–4000 格的陆地；第一个配道尔，其余配猎豹（挂在最近的有雷达节点上，CampaignBases 按车自己的位置布置）。 */
     private static void spawnSide(ServerLevel l,CampaignSavedData d,CampaignSite s){

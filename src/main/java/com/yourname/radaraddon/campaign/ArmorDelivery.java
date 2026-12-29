@@ -51,7 +51,7 @@ final class ArmorDelivery {
         for (int ring=0;ring<=4;ring++) for (int dx=-ring;dx<=ring;dx++) for (int dz=-ring;dz<=ring;dz++) {
             if (Math.max(Math.abs(dx),Math.abs(dz))!=ring) continue;
             BlockPos col = center.offset(dx,0,dz);
-            if (!l.hasChunkAt(col) || VsPhysics.shipId(VsPhysics.shipAt(l,col))!=VsPhysics.shipId(hull)) continue;
+            if (!CampaignChunks.loaded(l,col) || VsPhysics.shipId(VsPhysics.shipAt(l,col))!=VsPhysics.shipId(hull)) continue;
             for (int y=(int)Math.ceil(bounds.maxY); y>=Math.floor(bounds.minY); y--) {
                 BlockPos base = new BlockPos(col.getX(),y,col.getZ());
                 if (l.isEmptyBlock(base)) continue;
@@ -86,7 +86,7 @@ final class ArmorDelivery {
     }
 
     static boolean landed(ServerLevel l,Object hull,BlockPos pack){
-        if(hull==null || !(VsPhysics.shipLevel(l,hull) instanceof ServerLevel yard) || !yard.hasChunkAt(pack))return false;
+        if(hull==null || !(VsPhysics.shipLevel(l,hull) instanceof ServerLevel yard) || !CampaignChunks.loaded(yard,pack))return false;
         if(yard.getBlockEntity(pack) instanceof RetroChuteBlockEntity be && be.deployed())return false;
         if(RetroCanopyEntity.airBelow(l,hull)>3 || Math.abs(VsPhysics.linearVelocity(hull).y)>1)return false;
         if(VsPhysics.shipId(VsPhysics.shipAt(yard,pack))==VsPhysics.shipId(hull))remove(yard,pack);

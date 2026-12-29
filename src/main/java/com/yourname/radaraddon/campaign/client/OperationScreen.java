@@ -332,7 +332,7 @@ public final class OperationScreen extends Screen {
             g.drawString(font,corps.title,x+44,y+6,PAPER,true);
             String units=switch(corps){
                 case BIONIC -> "牧蜘者 5 + 灰雾行者 6 · S50";
-                case AIR_ASSAULT -> "5 人伞兵班 · IL-76 / JH17 / rseji";
+                case AIR_ASSAULT -> "5 人伞兵班 · 运输机 / 攻击机 / 武直";
                 case MOTORIZED -> "13 人班 · N-54 / IFV8 / 火炮";
                 default -> "6 人班 · N90M / Z90M";
             };

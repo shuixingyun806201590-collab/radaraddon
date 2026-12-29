@@ -1,7 +1,7 @@
 package com.yourname.radaraddon.campaign.siege;
 
 /**
- * PL-016 S1: one sector's capture progress (user 11-06: "圈内敌军少于 5 个时开始拉点；多方在圈内时按人数/优势推进或僵持").
+ * Sector capture progress is driven by the headcount advantage.
  * Progress v runs from -1 (held by the enemy) to +1 (held by the players); the holder changes only at the ends, and a sector
  * pulled past 0 is neutral. Counted each step inside the sector's polygon: p players, e enemy ground units (AI vehicles, later
  * infantry). Pure Java, top-level.
@@ -10,7 +10,7 @@ public final class SiegeCapture {
     public static final int FOE = -1, NEUTRAL = 0, OURS = 1;
     /** Status for the HUD. */
     public static final int IDLE = 0, CAPTURING = 1, CONTESTED = 2, BLOCKED = 3, LOSING = 4;
-    /** Enemies in the sector from which players cannot pull (user: fewer than 5 to start). */
+    /** At this enemy count, ties and deficits show the blocked warning. */
     public static final int BLOCK = 5;
     /** One player: enemy-held to neutral in 30 s, neutral to held in 30 s more. */
     public static final double BASE = 1.0 / 30.0;
@@ -34,7 +34,7 @@ public final class SiegeCapture {
      */
     public int step(int p, int e, double base, double dt) {
         double dv = 0;
-        if (p > 0 && e >= BLOCK) {
+        if (p > 0 && e >= BLOCK && p <= e) {
             status = BLOCKED;
             if (e > p) dv = -base * mult(e - p);
         } else if (p > e) {

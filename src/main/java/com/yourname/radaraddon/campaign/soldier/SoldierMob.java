@@ -5,6 +5,8 @@ import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EntityDimensions;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
@@ -286,25 +288,41 @@ public abstract class SoldierMob extends PathfinderMob implements SoldierBody {
     public void setSoldierPose(int pose) {
         byte b = (byte) SoldierPose.clamp(pose);
         if (entityData.get(DATA_POSE) == b) return;
-        if (low && b != SoldierPose.PRONE && !canStand()) return;
+        EntityDimensions wanted = SoldierTraverse.size(b, getType().getDimensions());
+        if (wanted.height > getBbHeight() && !fits(wanted)) {
+            // A prone soldier can still get up onto their knees under a lintel.
+            if (getBbHeight() < 1.5f && !fits(SoldierTraverse.CROUCHED)) return;
+            b = (byte)(pose == SoldierPose.WALK || pose == SoldierPose.RUSH ? SoldierPose.CROUCH_WALK : SoldierPose.CROUCH);
+        }
         entityData.set(DATA_POSE, b);
     }
 
-    private boolean low;
+    private int stance;
+    final SoldierTraverse traverse = new SoldierTraverse();
+
+    boolean fits(EntityDimensions size) {
+        return isPassenger() || level().noCollision(this, SoldierTraverse.clearance(size,position()));
+    }
 
     boolean canStand() {
-        return !low || isPassenger() || level().noCollision(this,
-                net.minecraft.world.entity.EntityDimensions.scalable(.6f, 1.95f).makeBoundingBox(position()).deflate(.001));
+        return stance == SoldierPose.HOLD || fits(getType().getDimensions());
+    }
+
+    @Override public void travel(Vec3 input) {
+        if (!level().isClientSide && traverse.moving(this)) {
+            super.travel(Vec3.ZERO); // same collision resolution as walking, including partial blocks
+            setDeltaMovement(Vec3.ZERO);
+        } else super.travel(input);
     }
 
     @Override
     public net.minecraft.world.entity.EntityDimensions getDimensions(net.minecraft.world.entity.Pose pose) {
-        return low ? net.minecraft.world.entity.EntityDimensions.scalable(.6f, .67f) : super.getDimensions(pose);
+        return SoldierTraverse.size(stance, super.getDimensions(pose));
     }
 
     @Override
     protected float getStandingEyeHeight(net.minecraft.world.entity.Pose pose, net.minecraft.world.entity.EntityDimensions size) {
-        return low ? .56f : super.getStandingEyeHeight(pose, size);
+        return stance == SoldierPose.PRONE ? .56f : stance == SoldierPose.CROUCH ? 1.32f : super.getStandingEyeHeight(pose, size);
     }
 
     public final SoldierAction action=new SoldierAction();
@@ -479,9 +497,10 @@ public abstract class SoldierMob extends PathfinderMob implements SoldierBody {
     @Override
     public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
         super.onSyncedDataUpdated(key);
-        if (key == DATA_POSE && low != (pose() == SoldierPose.PRONE)) {
-            low = pose() == SoldierPose.PRONE;
-            refreshDimensions();
+        if (key == DATA_POSE) {
+            int next = pose() == SoldierPose.PRONE ? SoldierPose.PRONE :
+                    SoldierPose.crouching(pose()) ? SoldierPose.CROUCH : SoldierPose.HOLD;
+            if (stance != next) { stance = next; refreshDimensions(); }
         }
         // SOLDIER-4A-S: a shot (not the value that came with the spawn): kick from wherever the last kick is now
         if (key == DATA_FIRE && level().isClientSide && SoldierBlend.shot(tickCount)) {

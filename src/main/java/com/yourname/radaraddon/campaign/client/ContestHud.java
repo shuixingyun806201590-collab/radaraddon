@@ -2012,7 +2012,7 @@ public final class ContestHud {
         c.pop();
         if (t > ZONE_OVER - .15 && t < ZONE_OVER + .2) c.fill(rect(cx - bw / 2, y, bw, bh), 0x000000, (float) (.3 * Math.sin(Math.PI * (t - ZONE_OVER + .15) / .35)));   // its shadow over the lens
         c.end();
-        if (t > .3) text(g, font, decode("T-72B  ×2", t - .3, .3), cx - 188 + shx, y + 12 + shy, 6, W, al, 0, 1.2);
+        if (t > .3) text(g, font, decode("ARMOR ×2", t - .3, .3), cx - 188 + shx, y + 12 + shy, 6, W, al, 0, 1.2);
         if (t > .5) text(g, font, decode("ARMOR ACTIVE", t - .5, .3), cx - 188 + shx, y + 20 + shy, 6, HOS, al, 0, 1.2);
         if (t > .7) text(g, font, decode("AD ZONES  ×" + zoneCount, t - .7, .3), cx + 122 + shx, y + 54 + shy, 6, W, al, 0, 1.2);   // the server's side mission: the zones to strike, the clock on it
         if (t > .9) { int left = (int) Math.max(0, Math.floor(zoneLimit - (t - .9))); text(g, font, decode(String.format(Locale.ROOT, "TIME LIMIT %d:%02d", left / 60, left % 60), t - .9, .3), cx + 122 + shx, y + 62 + shy, 6, W, al, 0, 1.2); }
@@ -2585,9 +2585,9 @@ public final class ContestHud {
         c.pop();
         c.end();
         int elv = (int) Math.round(LOST_ELEV * ease(seg(t, LOST_PACS[0][2], LOST_PACS[0][2] + LOST_RAISE)));
-        if (t > .3) text(g, font, decode("PAC-2  ×2", t - .3, .3), cx - 188 + shx, y + 12 + shy, 6, W, al, 0, 1.2);
+        if (t > .3) text(g, font, decode("SAM    ×2", t - .3, .3), cx - 188 + shx, y + 12 + shy, 6, W, al, 0, 1.2);
         if (t > LOST_PACS[0][2]) text(g, font, decode("ELEV " + elv + "°", t - LOST_PACS[0][2], .3), cx - 188 + shx, y + 20 + shy, 6, HOS, al, 0, 1.2);
-        if (t > .4) text(g, font, decode("CH-53E  INBOUND", t - .4, .3), cx + 122 + shx, y + 70 + shy, 6, W2, al, 0, 1.2);
+        if (t > .4) text(g, font, decode("LIFT    INBOUND", t - .4, .3), cx + 122 + shx, y + 70 + shy, 6, W2, al, 0, 1.2);
         if (t > LOST_LOWER[0]) text(g, font, decode("SLING LOAD", t - LOST_LOWER[0], .3), cx + 122 + shx, y + 78 + shy, 6, W2, al, 0, 1.2);
         if (t > LOST_RELEASE) text(g, font, decode("SITE LOST", t - LOST_RELEASE, .3), cx + 122 + shx, y + 86 + shy, 6, HOS, al, 0, 1.2);
         if (t > LOST_RELEASE + .3) {   // the node's weapons now untouchable for ten minutes

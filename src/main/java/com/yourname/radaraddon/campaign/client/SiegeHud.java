@@ -174,7 +174,7 @@ public final class SiegeHud {
         g.drawString(font, left, hx, by + 9, OURS, false);
         g.drawString(font, "   VS   ", hx + font.width(left), by + 9, MUTED, false);
         g.drawString(font, enemies + " 敌方", hx + font.width(left + "   VS   "), by + 9, FOE, false);
-        String warn = status == SiegeCapture.BLOCKED ? "区块内敌军 5 个及以上，先清掉守备才能拉点"
+        String warn = status == SiegeCapture.BLOCKED ? "区块内敌军至少 5 人，我方人数超过敌军即可夺点"
                 : status == SiegeCapture.CONTESTED ? "双方人数相同，进度不动"
                 : status == SiegeCapture.LOSING ? "区块内敌方占优，正在夺回" : "";
         if (!warn.isEmpty()) g.drawCenteredString(font, warn, w / 2, by + 21, TEXT);

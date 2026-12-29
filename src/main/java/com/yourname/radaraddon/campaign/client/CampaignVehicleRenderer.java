@@ -25,7 +25,8 @@ public class CampaignVehicleRenderer implements BlockEntityRenderer<CampaignVehi
     @Override
     public void render(CampaignVehicleBlockEntity be, float pt, PoseStack p, MultiBufferSource b, int light, int overlay) {
         CampaignKind kind = be.kind();
-        String id = kind == CampaignKind.TOR ? "tor" : kind == CampaignKind.GEPARD ? "gepard" : kind == CampaignKind.SMERCH ? "smerch" : "t72";
+        String id = kind == CampaignKind.TOR ? "tor" : kind == CampaignKind.GEPARD ? "gepard" : kind == CampaignKind.SMERCH ? "smerch" : kind == CampaignKind.T72 ? "t72" : null;
+        if (id == null) return;
         var cam = Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
         double d2 = cam.distanceToSqr(be.getBlockPos().getX() + .5, be.getBlockPos().getY() + 1, be.getBlockPos().getZ() + .5);
         int band = GroundScene.nativeLevel(be.getBlockPos(), com.yourname.radaraddon.farshell.GroundImage.model(kind),

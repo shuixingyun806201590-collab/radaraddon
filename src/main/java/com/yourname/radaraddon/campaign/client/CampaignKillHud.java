@@ -52,16 +52,16 @@ public final class CampaignKillHud {
             case HELI -> "敌方武装直升机";
             case SHIP -> visual == KillFx.BATTLESHIP ? "敌方战列舰" : "敌方舰船";
             case RADAR -> "敌方雷达站";
-            case PAC2, PAC3 -> "敌方爱国者阵地";
+            case PAC2, PAC3 -> "敌方远程防空阵地";
             case COMMAND -> "敌方指挥所";
             case SUPPLY -> "敌方补给站";
             case ASM -> "敌方岸舰导弹车";
             case ENGINEER -> "敌方工程车";
             case CIWS -> "敌方近防炮";
-            case TOR -> "敌方道尔防空车";
-            case GEPARD -> "敌方猎豹防空车";
-            case T72 -> "敌方坦克";
-            case SMERCH -> "敌方龙卷风火箭炮";
+            case TOR -> "敌方近程防空车";
+            case GEPARD -> "敌方自行高炮";
+            case ARMOR, T72 -> "敌方装甲车辆";
+            case SMERCH -> "敌方远程火箭炮";
             case TRUCK -> "敌方卡车";
         };
     }

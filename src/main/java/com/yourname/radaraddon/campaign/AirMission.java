@@ -11,7 +11,8 @@ final class AirMission {
     long flight, departure, airborneAt, nextRedirect, endAt;
     UUID assigned;
     Vec3 runway=Vec3.ZERO, area=Vec3.ZERO;
-    boolean approached;
+    boolean approached,defense,holding;
+    boolean intercept(){return role==INTERCEPT||role==HIGH;}
     double spawnMs;
     long searchUntil;
     int landingTick;
@@ -29,6 +30,8 @@ final class AirMission {
         if(assigned!=null)t.putUUID("assigned",assigned);
         CampaignUnit.vector(t,"axis",runway); CampaignUnit.vector(t,"area",area);
         t.putBoolean("approached",approached);
+        if(defense)t.putBoolean("defense",true);
+        if(holding)t.putBoolean("holding",true);
         if(searchUntil>0)t.putLong("searchUntil",searchUntil);
         if(landingTick>0){
             t.putInt("landingTick",landingTick);
@@ -44,6 +47,7 @@ final class AirMission {
         m.airborneAt=t.getLong("airborne"); m.nextRedirect=t.getLong("next"); m.endAt=t.getLong("end");
         if(t.hasUUID("assigned"))m.assigned=t.getUUID("assigned");
         m.runway=CampaignUnit.vector(t,"axis"); m.area=CampaignUnit.vector(t,"area"); m.approached=t.getBoolean("approached");
+        m.defense=m.intercept()&&t.getBoolean("defense");m.holding=m.intercept()&&t.getBoolean("holding");
         if(m.role<1||m.role>HIGH||m.zone<0||m.zone>=4||m.base<0||m.base>=64||m.town< -1||m.town>=64||
                 !Double.isFinite(m.area.lengthSqr())||Math.abs(m.runway.lengthSqr()-1)>.001||!Double.isFinite(m.runway.lengthSqr()))
             throw new IllegalArgumentException("Invalid airport mission");

@@ -71,7 +71,7 @@ public final class NodeResponse {
     }
 
     private boolean enqueue(CampaignSavedData d, CampaignNode n, UUID owner, boolean forced) {
-        if (n.id < 0 || n.id >= 16 || orders.containsKey(n.id)) return false;
+        if (n.id < 0 || orders.containsKey(n.id)) return false;
         var order = new CompoundTag();
         order.putInt("node",n.id);
         order.putInt("zone",n.zone);
@@ -89,9 +89,7 @@ public final class NodeResponse {
     }
 
     private static boolean eligible(ServerLevel l, CampaignSavedData d, CampaignNode n, ServerPlayer p) {
-        return p != null && p.serverLevel() == l && !d.air.protectedPlayer(d,p) &&
-                CampaignIntel.playerShip(p)>0 && CampaignIntel.airborne(l,p) &&
-                AirCommand.inside(d,n.zone,CampaignIntel.playerPos(p));
+        return p!=null&&d.air.canScramble(l,d,p,n.zone);
     }
 
     void dispatch(ServerLevel l, CampaignSavedData d, CampaignCityData cd) {
@@ -102,7 +100,7 @@ public final class NodeResponse {
             if (n==null || n.zone!=o.getInt("zone") || d.clock>=o.getLong("expires")) {
                 it.remove();d.setDirty();continue;
             }
-            if (d.clock<o.getLong("next") || CampaignPacTest.active(d) && d.pacTestNode!=n.id) continue;
+            if (!d.air.cycle.active() || d.clock<o.getLong("next") || CampaignPacTest.active(d) && d.pacTestNode!=n.id) continue;
             ServerPlayer p=null;
             if (o.hasUUID("pilot")) {
                 p=l.getServer().getPlayerList().getPlayer(o.getUUID("pilot"));
@@ -154,7 +152,7 @@ public final class NodeResponse {
         for (var tag:in.getList("nodeLost",10)) {
             var t=(CompoundTag)tag;
             int node=t.getInt("node"), wave=t.getInt("wave");
-            if (node>=0 && node<16 && wave>=1 && wave<=3) orders.put(node,t.copy());
+            if (t.contains("node",3) && node>=0 && wave>=1 && wave<=3) orders.put(node,t.copy());
         }
         for (var tag:in.getList("sorties",10)) {
             var t=(CompoundTag)tag;

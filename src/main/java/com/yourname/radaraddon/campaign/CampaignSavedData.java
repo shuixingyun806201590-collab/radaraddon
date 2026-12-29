@@ -14,6 +14,7 @@ public final class CampaignSavedData extends SavedData {
     final CityHeavy heavy=new CityHeavy();
     final CityRoadPatrols patrols = new CityRoadPatrols();
     public final FieldDispatchData dispatch=new FieldDispatchData();
+    final FrontlineEncounterDirector encounters=new FrontlineEncounterDirector(this);
     final AirCommand air=new AirCommand();
     // Per-world transient work. No pool IDs or generation futures are persisted.
     final CampaignPoolWarm hullSupply = new CampaignPoolWarm();

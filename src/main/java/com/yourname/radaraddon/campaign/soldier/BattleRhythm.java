@@ -17,7 +17,9 @@ final class BattleRhythm {
 
     void record(long now) { if (active(now) && shots < 100) shots++; }
 
-    int step(long now, int current) {
+    boolean cooling(long now) { return now < nextVolley; }
+
+    int step(long now, int current, long cooldown) {
         if (current != SiegeDirector.BUILD && current != SiegeDirector.PEAK) {
             phase = -1;
             shots = 0;
@@ -35,9 +37,9 @@ final class BattleRhythm {
             mask |= SIGNAL;
             nextSignal = now + 300;
         }
-        if (assault || now >= nextVolley) {
+        if (!cooling(now)) {
             mask |= salvo++ % 3 == 1 ? FAR : NEAR;
-            nextVolley = now + (peak ? random.nextInt(24, 53) : random.nextInt(61, 109));
+            nextVolley = now + (peak ? cooldown : 2 * cooldown);
         }
         return mask;
     }

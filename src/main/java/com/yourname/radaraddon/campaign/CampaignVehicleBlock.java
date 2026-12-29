@@ -50,6 +50,14 @@ public class CampaignVehicleBlock extends BaseEntityBlock {
         return SHAPE;
     }
 
+    @Override
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState next, boolean moving) {
+        if (level instanceof net.minecraft.server.level.ServerLevel server &&
+                (!state.is(next.getBlock()) || state.getValue(WRECK) && !next.getValue(WRECK)))
+            CampaignGroundView.forget(server, pos);
+        super.onRemove(state, level, pos, next, moving);
+    }
+
     /** Mining a wreck (user 10-21): emerald cheques, never the vehicle. A live vehicle is protected by the campaign and never gets here. */
     @Override
     public void playerDestroy(Level level, net.minecraft.world.entity.player.Player player, BlockPos pos, BlockState state,

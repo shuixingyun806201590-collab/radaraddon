@@ -27,6 +27,12 @@
       }
     ]
   },
+  "front.distant": {"sounds": [{"name": "radaraddon:front/distant", "stream": false, "attenuation_distance": 1400}]},
+  "front.incoming": {"sounds": [{"name": "radaraddon:front/incoming", "stream": false, "attenuation_distance": 320}]},
+  "front.flyby": {"sounds": [{"name": "radaraddon:front/flyby", "stream": false, "attenuation_distance": 800}]},
+  "front.debris": {"sounds": [{"name": "radaraddon:front/debris", "stream": false, "attenuation_distance": 110}]},
+  "front.flak": {"sounds": [{"name": "radaraddon:front/flak", "stream": false, "attenuation_distance": 520}]},
+  "front.impact": {"sounds": [{"name": "radaraddon:front/impact", "stream": false, "attenuation_distance": 800}]},
   "aircraft_cannon_20mm_fire": {
     "subtitle": "subtitles.radaraddon.aircraft_cannon_20mm_fire",
     "sounds": [

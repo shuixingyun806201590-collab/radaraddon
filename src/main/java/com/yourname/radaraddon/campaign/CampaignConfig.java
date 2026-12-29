@@ -8,10 +8,10 @@ import java.util.Map;
 public final class CampaignConfig {
     public static final Map<String, Double> DEFAULTS = Map.ofEntries(
         Map.entry("materialize",1800d), Map.entry("virtualize",2400d),
-        Map.entry("base_distance",400d), Map.entry("live_limit",6d),
+        Map.entry("base_distance",400d), Map.entry("live_limit",8d),
         Map.entry("patrol_min",480d), Map.entry("patrol_max",900d),
         Map.entry("reinforcement_delay",30d), Map.entry("reinforcement_gap",120d),
-        Map.entry("reinforcement_cooldown",1800d), Map.entry("recovery",3600d),
+        Map.entry("reinforcement_cooldown",240d), Map.entry("recovery",1800d),
         // 单个部件（发射架/岸舰车/指挥所/补给站）被毁后多久补一个新的；只在节点未开战、玩家都在布置距离外时补（用户 10-20）。
         Map.entry("component_recovery",900d),
         // 节点地面载具（用户 10-21）：道尔 / 猎豹 / T-72 的射程（格）与被毁后多久复活（秒，同样要玩家都远离）。
@@ -22,7 +22,7 @@ public final class CampaignConfig {
         Map.entry("wreck_cheques",40d),
         // 据点（用户 10-20）：坚守多久占领、轰炸机波次间隔、无人坚守多久放弃、坚守半径、每颗命中炸弹扣的进度比例、每波轰炸机数；
         // 占领后敌方建工兵补给点的延迟、出动工兵夺回的间隔。
-        Map.entry("capture_hold",7200d),Map.entry("capture_wave",900d),Map.entry("capture_abandon",900d),Map.entry("capture_radius",300d),
+        Map.entry("capture_hold",750d),Map.entry("capture_wave",900d),Map.entry("capture_abandon",900d),Map.entry("capture_radius",300d),
         // 闯入者（用户 10-20）：不在 VS 载具里的玩家进入节点该水平距离内，节点起飞一架直升机猎杀；同一节点的冷却秒数。
         Map.entry("intruder_range",600d),Map.entry("intruder_cooldown",180d),
         Map.entry("capture_penalty",.03d),Map.entry("capture_bombers",2d),Map.entry("depot_delay",600d),Map.entry("retake_gap",1800d),
@@ -53,7 +53,9 @@ public final class CampaignConfig {
         // 同场战斗机上限（用户 10-19）：投入战斗（交战/增援/空袭护航）的战斗机与实体化的战斗机都不超过此数；满了就不再增援。
         Map.entry("fighter_cap",2d),
         // 同场轰炸机上限（用户 10-19）：同上，单独计数；空袭轰炸机数也按空位。
-        Map.entry("bomber_cap",1d),
+        Map.entry("bomber_cap",2d),Map.entry("heli_cap",2d),Map.entry("ground_armor_cap",3d),
+        Map.entry("air_active_minutes",30d),Map.entry("air_rest_minutes",30d),Map.entry("air_respawn_grace",360d),
+        Map.entry("cas_max_agl",650d),Map.entry("cas_popup_memory",20d),Map.entry("reinforcement_budget",0d),
         // 静态壳（用户 10-22，原型，默认关）：shell=1 时战役飞机在 shell_near..shell_far 格内以静态 VS 船按计算航线逐 tick 传送
         // （不算物理、不挂跟飞区块票），进入 shell_near 交还物理/TAOV；shell_limit 同时存在的壳数，shell_period 几 tick 传送一次。
         Map.entry("shell",0d),Map.entry("shell_far",3500d),Map.entry("shell_near",1500d),Map.entry("shell_limit",8d),Map.entry("shell_period",1d),
@@ -69,6 +71,9 @@ public final class CampaignConfig {
         // PL-016 S3（用户 11-06 攻城战）：city_siege=1 每区主城可按区块占点攻占（CampaignCitySiege）；默认关，验证后再开。只许 0/1。
         Map.entry("city_siege",0d),
         Map.entry("siege_infantry_cap",40d),
+        // Atmosphere only. Zero rounds disables volleys; zero power keeps impact FX only.
+        Map.entry("siege_mortar_rounds",1d), Map.entry("siege_mortar_power",0d),
+        Map.entry("siege_mortar_cooldown",6d), // seconds at peak; twice as long during build-up
         // 地面 AI 坦克（GV-5，PL-007）：1 = 节点 T-72 换成真会开的 VS 坦克（CampaignGroundTanks），0 = 回退旧的静态方块 T-72（同一批战役单位，平滑切换）。
         // 10-31 用户：默认关（避免卡服），/campaign config ground_ai 1 打开。
         Map.entry("ground_ai",0d),
@@ -99,18 +104,25 @@ public final class CampaignConfig {
     }
     public CompoundTag save(){CompoundTag t=new CompoundTag();values.forEach(t::putDouble);t.putInt("cfg_ver",CFG_VER);return t;}
     /** 1 = 10-19 迁移（1800/2400）已做过；之后管理员显式设的 3000/3600 不再被改回。2 = 10-31 坦克 AI/路网关一次。3 = 11-06 城镇/城际铁路开一次。4 = 11-06 路网开一次。 */
-    static final int CFG_VER=7;
+    static final int CFG_VER=8;
     /** 以秒计的间隔：0 或小于 1 秒会让 ticks() 变 0（每 tick 丢目标/立刻清理）。 */
-    static final java.util.Set<String> SECONDS=java.util.Set.of("patrol_min","patrol_max","reinforcement_delay","reinforcement_gap","reinforcement_cooldown","recovery","component_recovery","vehicle_recovery","capture_hold","capture_wave","intruder_cooldown","capture_abandon","depot_delay","retake_gap","lost_contact","virtualize_delay","spawn_gap","prune_delay","battle_reload");
+    static final java.util.Set<String> SECONDS=java.util.Set.of("air_respawn_grace","cas_popup_memory","patrol_min","patrol_max","reinforcement_delay","reinforcement_gap","reinforcement_cooldown","recovery","component_recovery","vehicle_recovery","capture_hold","capture_wave","intruder_cooldown","capture_abandon","depot_delay","retake_gap","lost_contact","virtualize_delay","spawn_gap","prune_delay","battle_reload");
     /** 开关（0 关 1 开）：0 是合法值（RAIL-2 发现 cities / ground_ai 设不回 0）。 */
     static final java.util.Set<String> SWITCHES=java.util.Set.of("cities","rails","ground_ai");
     private static boolean validValue(String key,double value){
         if(!DEFAULTS.containsKey(key)||!Double.isFinite(value)||value<0||value>72000)return false;
         if(key.equals("pac_burn_ratio")||key.equals("tor_burn_ratio"))return value>0&&value<=1;
+        if(key.equals("air_active_minutes")||key.equals("air_rest_minutes"))return value>=25&&value<=35;
+        if(key.equals("air_respawn_grace"))return value>=300&&value<=480;
+        if(key.equals("cas_max_agl"))return value>=120&&value<=4096;
+        if(key.equals("reinforcement_budget"))return value==Math.rint(value)&&value<=MAX_REINFORCEMENTS;
         if(key.equals("sam_chaff_base"))return value<=1;
         if(key.equals("sam_combo_mult"))return value>=1&&value<=100;
         if(key.equals("sam_coast_seconds"))return value>=2&&value<=4;
         if(SECONDS.contains(key)&&value<(key.equals("lost_contact")?5:1))return false;
+        if(key.equals("siege_mortar_rounds"))return value<=4 && value==Math.rint(value);
+        if(key.equals("siege_mortar_power"))return value<=1;
+        if(key.equals("siege_mortar_cooldown"))return value>=2 && value<=600 && value==Math.rint(value);
         if(key.equals("siege_infantry_cap"))return value>=24 && value<=64 && value==Math.rint(value);
         if(key.equals("city_siege"))return value==0||value==1; // PL-016 S3: a 0/1 switch (0 must be settable)
         if(key.equals("pm_decoy")||key.equals("pm_flare")||key.equals("pm_chaff"))return value<=1;
@@ -127,7 +139,12 @@ public final class CampaignConfig {
         return !(key.equals("live_limit")&&value>24||key.equals("reserve")&&value>128||key.equals("patrol_groups")&&value>8||key.endsWith("_cap")&&value>8);
     }
     public int patrolSize(java.util.Random random){return weighted(random,"patrol_one","patrol_two","patrol_three")+1;}
-    public int reinforcementBudget(java.util.Random random){return weighted(random,"reinforcement_zero","reinforcement_one","reinforcement_two");}
+    // Zero preserves the existing weighted draw. A positive value fixes the allowance for the next battle.
+    static final int MAX_REINFORCEMENTS = 64;
+    public int reinforcementBudget(java.util.Random random){
+        int fixed=(int)get("reinforcement_budget");
+        return fixed>0?fixed:weighted(random,"reinforcement_zero","reinforcement_one","reinforcement_two");
+    }
     /** 加权抽节点类型；权重全为 0 时回退 PAC。 */
     public String nodeType(java.util.Random random){double a=get("node_pac"),b=get("node_radar"),c=get("node_strike"),e=get("node_coastal"),total=a+b+c+e;if(total<=0)return "PAC";double pick=random.nextDouble()*total;return pick<a?"PAC":pick<a+b?"RADAR":pick<a+b+c?"STRIKE":"COASTAL";}
     private int weighted(java.util.Random random,String a,String b,String c){double total=get(a)+get(b)+get(c);if(total<=0)return 0;double pick=random.nextDouble()*total;return pick<get(a)?0:pick<get(a)+get(b)?1:2;}
@@ -137,6 +154,10 @@ public final class CampaignConfig {
     }
     public void load(CompoundTag t){
         for(String k:DEFAULTS.keySet())if(t.contains(k)&&validValue(k,t.getDouble(k)))values.put(k,t.getDouble(k));
+        if(t.getInt("cfg_ver")<8){
+            for(var e:Map.of("live_limit",6d,"recovery",3600d,"reinforcement_cooldown",1800d,"capture_hold",7200d,"bomber_cap",1d).entrySet())
+                values.replace(e.getKey(),e.getValue(),DEFAULTS.get(e.getKey()));
+        }
         // 10-19: real TAOV aircraft appear within 1800 blocks (user); saves still on the old 3000/3600 defaults move over.
         if(t.getInt("cfg_ver")<7 && get("threat_pac")==6500d)values.put("threat_pac",3000d);
         if(t.getInt("cfg_ver")<6 && get("vehicle_recovery")==600d)values.put("vehicle_recovery",180d);

@@ -17,7 +17,7 @@ public final class CampaignCoreChecks {
         check(c.set("fighter_rp",0),"zero reward configurable");
         CompoundTag bad=c.save();bad.putDouble("live_limit",1000);bad.putDouble("reserve",Double.NaN);bad.putDouble("patrol_min",9000);
         CampaignConfig loadedConfig=new CampaignConfig();loadedConfig.load(bad);
-        check(loadedConfig.get("live_limit")==6,"invalid saved cap reset");
+        check(loadedConfig.get("live_limit")==8,"invalid saved cap reset");
         check(loadedConfig.get("reserve")==4,"invalid saved reserve reset");
         check(loadedConfig.get("patrol_min")<=loadedConfig.get("patrol_max"),"saved interval repaired");
 
@@ -41,7 +41,7 @@ public final class CampaignCoreChecks {
         check(saved.reinforcementBudget==0,"brief re-engagement cannot reset cooldown");
         saved.reinforcementBudget=0;CampaignReinforcements.engage(saved,saved.cooldownUntil,12,c);check(saved.cooldownUntil==saved.battleStart,"battle opened in cooldown draws once after expiry");int drawn=saved.reinforcementBudget;CampaignReinforcements.engage(saved,saved.battleStart+90000,77,c);check(saved.reinforcementBudget==drawn,"post-cooldown draw happens once");
         int[] distribution=new int[3];Random random=new Random(23);for(int i=0;i<100000;i++)distribution[c.reinforcementBudget(random)]++;
-        check(Math.abs(distribution[0]-50000)<1000&&Math.abs(distribution[1]-35000)<1000&&Math.abs(distribution[2]-15000)<1000,"50/35/15 distribution");
+        check(Math.abs(distribution[0]-25000)<1000&&Math.abs(distribution[1]-45000)<1000&&Math.abs(distribution[2]-30000)<1000,"25/45/30 distribution");
 
         check(!new CampaignSavedData().enabled,"new worlds start disabled");
         CampaignSavedData d=new CampaignSavedData();d.enabled=true;d.clock=881;d.nodes.put(7,node);
@@ -68,11 +68,11 @@ public final class CampaignCoreChecks {
 
         CampaignUnit bomber=new CampaignUnit(UUID.randomUUID(),d.allocate(),7,1,CampaignKind.BOMBER,Vec3.ZERO);d.add(bomber);
         UUID one=UUID.randomUUID(),two=UUID.randomUUID();bomber.damage.put(one,30d);bomber.damage.put(two,70d);
-        CampaignRewards.destroyed(d,bomber);int count=d.rewards.size();CampaignRewards.destroyed(d,bomber);
+        CampaignRewards.destroyed(null,d,bomber);int count=d.rewards.size();CampaignRewards.destroyed(null,d,bomber);
         check(d.rewards.size()==count&&count==2,"duplicate kill has one transaction per contributor");
         check(d.rewards.values().stream().mapToInt(t->t.getInt("money")).sum()==250,"contribution shares preserve 250 vouchers");
         check(d.rewards.values().stream().mapToInt(t->t.getInt("rp")).sum()==15,"contribution shares preserve 15 research");
-        CampaignSavedData paid=CampaignSavedData.load(d.save(new CompoundTag()));CampaignRewards.destroyed(paid,paid.units.get(bomber.id));check(paid.rewards.size()==count,"restart cannot repay settled kill");
+        CampaignSavedData paid=CampaignSavedData.load(d.save(new CompoundTag()));CampaignRewards.destroyed(null,paid,paid.units.get(bomber.id));check(paid.rewards.size()==count,"restart cannot repay settled kill");
         check(paid.rewards.values().stream().allMatch(t->!t.getBoolean("paid")),"offline rewards remain pending");
         CampaignRegion region=new CampaignRegion();region.id=1;for(int i=0;i<12;i++){region.x[i]=Math.cos(i*Math.PI/6)*1000;region.z[i]=Math.sin(i*Math.PI/6)*1000;}
         region.exclusions.add(new Vec3(0,100,0));check(!region.contains(0,0)&&region.contains(500,0),"neutral pocket excluded from territory");

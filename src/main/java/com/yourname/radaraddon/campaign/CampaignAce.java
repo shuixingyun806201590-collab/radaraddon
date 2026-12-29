@@ -25,7 +25,8 @@ public final class CampaignAce {
 	static void site(ServerLevel l, CampaignSavedData d, CampaignSite s, List<ServerPlayer> in) {
 		if (in.isEmpty() || s.wave < CampaignSiege.WAVES || s.aceWave == s.wave) return;
 		CampaignNode from = CampaignFront.owner(d, s);
-		if (from == null) return;
+		if (from == null || CampaignRuntime.room(d, CampaignKind.FIGHTER) <= 0
+				|| !d.air.fighterPermitted(l, d, null, in.get(0))) return;
 		CampaignUnit u = CampaignRuntime.newUnit(d, from, CampaignKind.FIGHTER, CampaignFront.entry(l, s).add(0, 220, 0));
 		u.blueprint = BLUEPRINT;
 		u.ace = true;

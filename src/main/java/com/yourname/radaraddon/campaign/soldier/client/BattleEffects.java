@@ -4,7 +4,6 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.*;
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModSounds;
 import com.yourname.radaraddon.campaign.soldier.SoldierShout;
-import com.yourname.radaraddon.client.ClientRecoilHandler;
 import com.yourname.radaraddon.client.ImmediateMeshGuard;
 import com.yourname.radaraddon.client.ParticleWaterDepth;
 import com.yourname.radaraddon.init.ModSounds;
@@ -34,13 +33,13 @@ public final class BattleEffects {
     private static final ImmediateMeshGuard MESH = ImmediateMeshGuard.worldGlow("soldier-traces", 8192);
     private static final ArrayList<BattleEffect> LIVE = new ArrayList<>(64);
     private static final long[] accepted = new long[7];
-    private static long machine, walls, plumes, shakes, streaks, frames, sounds;
+    private static long machine, walls, streaks, frames, sounds;
     private static ClientLevel bound;
     private static int dustBudget;
 
     public static void accept(SiegeFxPacket p) {
         ClientLevel l = Minecraft.getInstance().level;
-        if (l == null) return;
+        if (l == null || p.type() == MORTAR || p.type() == DISTANT) return;
         if (l != bound) { reset(); bound = l; }
         if (p.type() == VOICE) {
             SoundEvent voice = switch (p.detail()) {
@@ -57,12 +56,14 @@ public final class BattleEffects {
             impact(l, p);
         } else {
             if (LIVE.size() >= (p.type() == SHOT ? 54 : 64)) return;
+            if (p.type() == SHOT) {
+                var hit = com.yourname.radaraddon.vs2.WorldShipRayClip.clipWorldBlock(l, p.from(), p.to());
+                if (hit != null && hit.isInside()) return;
+                if (hit != null) p = BattleEffect.clip(p, hit.getLocation());
+            }
             BattleEffect e = new BattleEffect(p);
             LIVE.add(e);
             if (e.mg) machine++;
-            if (e.lift > 0) sound(l, p.from(), p.type() == MORTAR
-                    ? ModSounds.MILU_VOLLEY_MORTAR.get() : ModSounds.MILU_VOLLEY_CANNON.get(),
-                    p.type() == MORTAR ? .24f : .16f, .91f + (p.seed() & 7) * .027f);
         }
         accepted[p.type()]++;
     }
@@ -76,7 +77,7 @@ public final class BattleEffects {
         LIVE.clear();
         bound = null;
         Arrays.fill(accepted, 0);
-        machine = walls = plumes = shakes = streaks = frames = sounds = 0;
+        machine = walls = streaks = frames = sounds = 0;
         dustBudget = 6;
     }
 
@@ -95,9 +96,8 @@ public final class BattleEffects {
         for (int i = LIVE.size() - 1; i >= 0; --i) {
             BattleEffect e = LIVE.get(i);
             if (e.cue.type() == BED) bed(bound, e);
-            else if (e.lift > 0) shell(bound, e);
             else shot(bound, e);
-            if (++e.age > e.duration + (e.lift > 0 ? 10 : 0)) LIVE.remove(i);
+            if (++e.age > e.duration) LIVE.remove(i);
         }
     }
 
@@ -165,50 +165,14 @@ public final class BattleEffects {
         }
     }
 
-    private static void shell(ClientLevel l, BattleEffect e) {
-        SiegeFxPacket p = e.cue;
-        Vec3 a = p.to();
-        int elapsed = e.age - e.duration;
-        boolean far = p.type() == DISTANT;
-        if (elapsed < 0) {
-            Vec3 arc = e.point((double)e.age / e.duration);
-            if (elapsed == -30)
-                sound(l, arc, ModSounds.JDAM_INCOMING.get(), far ? .15f : .31f, 1.93f);
-            if (e.age % 2 == 0) puff(arc, .01, .58f, .66f, 13);
-            return;
-        }
-        double distance = a.distanceTo(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition());
-        if (elapsed == 0) {
-            plumes++;
-            sound(l, a, far || distance > 55 ? ModSounds.WARIUM_SMALLEXPLOSIONDISTANT.get()
-                    : ModSounds.WARIUM_EXPLOSIONSMALL.get(), far ? .28f : .48f, .89f + (p.seed() & 7) * .033f);
-            if (distance < 56) {
-                ClientRecoilHandler.triggerScreenShake((float)(.42 * (1 - distance / 56)), -6);
-                shakes++;
-            }
-            l.addParticle(ParticleTypes.EXPLOSION, true, a.x, a.y + .55, a.z, .1, 0, 0);
-            for (int j = 0; j < 16; j++) {
-                double angle = j * 2.4;
-                l.addParticle(new BlockParticleOption(ParticleTypes.BLOCK, Blocks.DIRT.defaultBlockState()), true,
-                        a.x, a.y + .1, a.z, .31 * Math.sin(angle), .32 + .105 * (j % 6), .31 * Math.cos(angle));
-            }
-        }
-        if ((elapsed & 1) != 0) return;
-        double height = .36 + elapsed * (1.4 - elapsed * .044);
-        double angle = (p.seed() & 31) * .21 + elapsed * 2.4;
-        puff(a.add(0, height, 0), .14, .085f, 3 + elapsed * .18f, 51);
-        for (int j = 0; j < 3; j++) {
-            double side = .24 + elapsed * .175;
-            puff(a.add(side * Math.sin(angle), height * .73, side * Math.cos(angle)), .07, .21f, 2.45f, 34);
-            angle += 2.09;
-        }
-    }
-
     @SubscribeEvent public static void render(RenderLevelStageEvent ev) {
         if (ev.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || LIVE.isEmpty()
                 || Minecraft.getInstance().level != bound || ParticleWaterDepth.skipFrame() || !MESH.tryEnter()) return;
         Vec3 eye = ev.getCamera().getPosition();
         try {
+            RenderSystem.enableDepthTest();
+            RenderSystem.depthFunc(org.lwjgl.opengl.GL11.GL_LEQUAL);
+            RenderSystem.depthMask(false);
             RenderSystem.enableBlend();
             RenderSystem.defaultBlendFunc();
             RenderSystem.setShader(GameRenderer::getPositionColorShader);
@@ -216,12 +180,10 @@ public final class BattleEffects {
             int drawn = 0;
             for (BattleEffect e : LIVE) {
                 if (e.cue.type() == BED || e.age > e.duration || e.span < .1) continue;
-                double t = Math.min(1, (e.age + ev.getPartialTick()) / e.duration);
-                double trail = (e.mg ? 15 : e.lift > 0 ? 5 : 7) / e.span;
-                Vec3 tip = e.point(t), base = e.point(t - trail);
-                line(buf, eye, base, tip, e.mg ? .4f : .16f, e.mg ? .94f : .67f);
-                if (e.mg || e.lift > 0)
-                    line(buf, eye, e.point(t - trail * .5).add(0, .047, 0), tip.add(0, .047, 0), .4f, 1f);
+                double t = e.progress(ev.getPartialTick());
+                if (t <= 0 || t >= 1) continue;
+                float fade = (float)Math.min(1, (1 - t) * 5);
+                line(buf, ev.getPoseStack().last().pose(), eye, e.tail(t), e.point(t), fade, e.mg ? .91f : .78f);
                 drawn++;
             }
             if (drawn != 0) {
@@ -232,20 +194,20 @@ public final class BattleEffects {
         } catch (RuntimeException badFrame) {
             MESH.discardQuiet();
         } finally {
+            RenderSystem.depthMask(true);
             RenderSystem.disableBlend();
             MESH.exit();
         }
     }
 
-    private static void line(BufferBuilder b, Vec3 eye, Vec3 a, Vec3 z, float alpha, float green) {
-        b.vertex(a.x - eye.x, a.y - eye.y, a.z - eye.z).color(1f, .27f, .045f, alpha).endVertex();
-        b.vertex(z.x - eye.x, z.y - eye.y, z.z - eye.z).color(1f, green, .42f, .98f).endVertex();
+    private static void line(BufferBuilder b, org.joml.Matrix4f view, Vec3 eye, Vec3 a, Vec3 z, float fade, float green) {
+        b.vertex(view, (float)(a.x - eye.x), (float)(a.y - eye.y), (float)(a.z - eye.z)).color(1f, .36f, .10f, .21f * fade).endVertex();
+        b.vertex(view, (float)(z.x - eye.x), (float)(z.y - eye.y), (float)(z.z - eye.z)).color(1f, green, .54f, .98f * fade).endVertex();
     }
 
     public static String sample() {
-        return "shot=" + accepted[SHOT] + " mg=" + machine + " wall=" + walls + " mortar=" + accepted[MORTAR]
-                + " distant=" + accepted[DISTANT] + " whistle=" + accepted[WHISTLE] + " bed=" + accepted[BED]
-                + " voice=" + accepted[VOICE] + " plumes=" + plumes + " shake=" + shakes + " frames=" + frames
+        return "shot=" + accepted[SHOT] + " mg=" + machine + " wall=" + walls + " whistle=" + accepted[WHISTLE] + " bed=" + accepted[BED]
+                + " voice=" + accepted[VOICE] + " frames=" + frames
                 + " streaks=" + streaks + " sounds=" + sounds + " live=" + LIVE.size();
     }
 }

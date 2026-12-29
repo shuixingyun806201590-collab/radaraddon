@@ -76,6 +76,15 @@ final class FrontParty {
         return built(k,lane)?floor(l,k,FrontPlan.center(e,k,side,lane),true):null;
     }
     boolean trenchAt(ServerLevel l,int k){return line(l,k,0)!=null;}
+    boolean preparePost(ServerLevel l,int k){
+        // A distant observer may have the grade and slot but not the board's chunk.
+        // Only request an already-journalled fighting post, under the normal escort window limit.
+        if(!built(k,0))return false;
+        int m=area.line(k,side),x=e.x(k,m),z=e.z(k,m);
+        if(CampaignVillages.chunk(l,x,z)!=null)return false;
+        escort.request(l,x,z,l.getGameTime());
+        return true;
+    }
     private boolean follow(ServerLevel l,List<BlockPos> path,int from,int to){
         int steps=Math.max(1,(Math.abs(to-from)+6)/7);
         for(int j=1;j<=steps;j++){

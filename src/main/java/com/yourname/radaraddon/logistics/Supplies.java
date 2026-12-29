@@ -12,11 +12,12 @@ import net.minecraft.world.phys.Vec3;
 import static com.yourname.radaraddon.logistics.SupplyRules.*;
 
 final class Supplies {
-    static boolean charge(ServerPlayer p,int cost){
-        if(cost<=0)return false;
+    static String charge(ServerPlayer p,int cost){
+        if(cost<=0)return "该编制暂无报价";
         var yard=ShipYardSavedData.get(p.server);
-        if(!ChequeCurrency.pay(yard.profile(p.getUUID()),p,cost))return false;
-        yard.setDirty();return true;
+        var account=yard.profile(p.getUUID());
+        if(!ChequeCurrency.pay(account,p,cost))return ChequeCurrency.shortfall(account,p,cost);
+        yard.setDirty();return "";
     }
     static int remaining(ServerLevel level,SupplyPost post,boolean vehicle){
         int seconds=vehicle?VEHICLE_SECONDS:INFANTRY_SECONDS;
@@ -33,8 +34,8 @@ final class Supplies {
         if(remaining(player.serverLevel(),p,vehicle)>0)return "该类编制仍在招募冷却中";
         String model=vehicle?p.offer():"infantry";
         if(!book.room(p,model,1))return "没有空闲指挥位";
-        int cost=price(model);
-        if(!charge(player,cost))return "绿宝石券不足，需要 "+cost;
+        String error=charge(player,price(model));
+        if(!error.isEmpty())return error;
         SupplyUnit u=new SupplyUnit(model,true);
         if(!vehicle)u.roster.putInt("squadLot",p.squadLot());
         p.pool.put(u.id,u);
@@ -44,7 +45,8 @@ final class Supplies {
     static String buy(ServerPlayer player,SupplyBook book,SupplyPost p,String model){
         if(p.sea()&&(!carrierAllows(model)||!PostSites.liftReady(player.serverLevel(),p)))return "航母只可补购运输直升机，请确认甲板在线";
         if(!p.rearReady()||!book.room(p,model,1))return "请在合法后方基地补购可用运力";
-        if(!charge(player,price(model)))return "绿宝石券不足，需要 "+price(model);
+        String error=charge(player,price(model));
+        if(!error.isEmpty())return error;
         var u=new SupplyUnit(model,false);p.pool.put(u.id,u);
         p.deficits.computeIfPresent(model,(k,v)->v<=1?null:v-1);
         book.setDirty();return "";

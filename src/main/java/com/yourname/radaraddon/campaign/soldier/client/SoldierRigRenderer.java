@@ -181,6 +181,7 @@ public final class SoldierRigRenderer {
         if (s.isPassenger()) moving = false;
         else if (!fresh) moving = dt > 0 ? speed > .003 : r.groundStep;
         r.groundStep = moving;
+        if (want == SoldierPose.CROUCH_WALK) peekPose = SoldierPose.CROUCH;
         int lowerClip = SoldierRigPlan.lowerPeek(peekPose, r.carried, pv.peek ? stepping : moving, r.gaitClip, pv.peek, pv.count);
         // Grenades use the server's standing release height. Keep carried so the previous crouch resumes afterwards.
         if (grenade) lowerClip = SoldierRigPlan.STAND;
@@ -347,6 +348,15 @@ public final class SoldierRigRenderer {
             s.fieldPose.apply(r,want,s.getUUID().hashCode(),age,motionDt,moving,
                     grenade || s.isPassenger(),s.action.busy(age) || want==SoldierPose.SIGNAL,
                     s.getHealth()/Math.max(1f,s.getMaxHealth()));
+        }
+        if (!dead && !s.isPassenger() && want == SoldierPose.CLIMB) {
+            // Use the pull section only, never the seat transition. Settle the legs on the lip.
+            float t = Mth.clamp(since / SoldierPose.CLIMB_TICKS, 0f, 1f);
+            DeckMotion.pose(r.frame,r.pelvis,r.spine,r.proneNodes,Math.min(.76f,t*.8f));
+            float land = Math.max(0f,1f-Math.abs(t-.82f)*6f);
+            if (r.pelvis >= 0) r.frame[r.pelvis*9+1] -= .12f*land;
+            for (int i=0; i<4; i++) if (r.proneNodes[i]>=0)
+                r.frame[r.proneNodes[i]*9+3] += (i<2?24:-48)*land;
         }
         pose.pushPose();
         pose.mulPose(Axis.YP.rotationDegrees(180f - yaw));
