@@ -7,13 +7,70 @@ import static com.yourname.radaraddon.campaign.soldier.SoldierFlourish.*;
 public final class SoldierField {
     public static final byte WHIZ=-105, PIN=-104, BLAST=-103, DIVE=-102, ROLL_L=-101, ROLL_R=-100,
         CANCEL_ROLL=-99, BLIND=-98, BLIND_HIGH=-97, COVER=-96, BOUND=-95, CROSS=-94,
-        ACK=-93, LOSS=-92, RADIO=-91, AID=-90, PULLED=-89, VAULT=-88, LOSS_RIGHT=-87;
+        ACK=-93, LOSS=-92, RADIO=-91, AID=-90, PULLED=-89, VAULT=-88, LOSS_RIGHT=-87,
+        STAGGER_BACK=-86, STAGGER_LEFT=-85, STAGGER_RIGHT=-84, AID_END=-83;
     private int whiz=-1000,pinStart=-1000,pin=-1000,blast=-1000,dive=-1000,roll=-1000,blind=-1000,cover=-1000,
         bound=-1000,cross=-1000,ack=-1000,loss=-1000,radio=-1000,aid=-1000,pulled=-1000,vault=-1000;
     private int direction,lossSide;
     private boolean high;
     private float fatigue,rest,overwatch,braced,crossing,drag,aimCover,blindHeight;
     public final SoldierFooting feet=new SoldierFooting();
+    private int stagger=-1000, staggerSide;
+    private boolean bleeding;
+    private float towards, available=1;
+
+    public void casualty(boolean down,float headDelta) {
+        bleeding=down;
+        towards=Math.max(-58,Math.min(58,headDelta));
+    }
+
+    public int actionKey(float age) {
+        return (bleeding?1:0) | (age-aid<51?2:0) | (age-pulled<51?4:0)
+                | (age-stagger<22?8:0) | (age-vault<14?16:0) | (age-dive<8?32:0)
+                | (age-roll<14?64:0);
+    }
+
+    private void stumble(SoldierRigState r,float t,float up) {
+        int[] b=r.proneNodes;
+        float catchStep=pulse(t,3,8,17)*up;
+        float recover=pulse(t-7,5,7,15)*up;
+        float guard=pulse(t,3,10,20)*up;
+        float sway=staggerSide*(catchStep-.5f*recover);
+        float beat=wave(t*Math.PI/5)*catchStep;
+        bend(r,.84f*catchStep+.23f*recover);
+        shift(r,r.pelvis,.102f*sway+.025f*beat,0,.067f*catchStep);
+        for(int i=0;i<2;i++) {
+            float step=pulse(t-((i==0)==(staggerSide>=0)?0:4.5f),2,3,7)*up;
+            add(r,b[i],29*step,0,(i==0?-1:1)*step*11);
+            add(r,b[i+2],-43*step,0,0);
+        }
+        add(r,r.spine,24*catchStep-18*recover,8*beat,-20*sway);
+        add(r,b[7],-17*guard,8*sway,6*sway);
+        arm(r,b[5],104,-27,-19,guard);
+        arm(r,r.leftForearm,94,8,-48,guard);
+        shift(r,b[5],0,.052f*guard,-.065f*guard);
+        add(r,b[4],-22*guard,6*sway,5*guard);
+        shift(r,b[6],0,-.14f*guard,.065f*guard);
+        add(r,b[6],-31*guard,11*sway,-10*guard);
+    }
+
+    private void distress(SoldierRigState r,float age,float flat,int seed) {
+        int[] b=r.proneNodes;
+        float t=age-pulled, grip=pulse(t,4,50,54), lift=smooth(t/50)*grip;
+        float pant=wave(age*.78+seed%11);
+        float wave=pulse((age+Math.floorMod(seed,59))%59,13,25,48);
+        float reach=(wave*(1-grip)+grip)*flat;
+        float bearing=towards/58;
+        shift(r,r.torso,0,.014f*pant*flat,(.022f*pant+.13f*lift)*flat);
+        add(r,r.spine,(4*pant+28*lift)*flat,0,(4*wave-9*lift)*flat);
+        add(r,b[7],(12+5*wave+6*lift)*flat,towards*.6f*flat,4*wave*flat);
+        arm(r,b[5],126+18*grip+7*pant,-14+35*bearing,8*wave,reach);
+        arm(r,r.leftForearm,55-22*grip,8*pant,-32-13*pant,reach);
+        arm(r,b[4],32,-32,-7,lift*flat);
+        arm(r,r.rightForearm,70,0,12,lift*flat);
+        shift(r,b[6],0,-.08f*lift,.09f*lift);
+    }
+
     public boolean receive(byte cue,int tick){
         switch(cue){
             case WHIZ -> whiz=tick;
@@ -31,6 +88,12 @@ public final class SoldierField {
             case RADIO -> radio=tick;
             case AID -> aid=tick;
             case PULLED -> pulled=tick;
+            case AID_END -> aid=pulled=-1000;
+            case STAGGER_BACK, STAGGER_LEFT, STAGGER_RIGHT -> {
+                stagger=tick;
+                staggerSide=cue==STAGGER_LEFT?-1:cue==STAGGER_RIGHT?1:0;
+                roll=-1000;
+            }
             case VAULT -> vault=tick;
             default -> {return false;}
         }
@@ -78,21 +141,30 @@ public final class SoldierField {
 
     public void apply(SoldierRigState r,int pose,int seed,float age,float dt,boolean moving,
                       boolean busy,boolean handsBusy,float health){
-        if(busy || pose==SoldierPose.THROW || r.landingWeight>0){
-            fatigue=rest=overwatch=braced=crossing=drag=aimCover=0;
-            roll=radio=aid=blind=blast=vault=-1000;
-            return;
+        boolean blocked=busy || pose==SoldierPose.THROW || r.landingWeight>0;
+        available=follow(available,blocked?0:1,dt,4);
+        if(blocked){
+            fatigue=follow(fatigue,0,dt,4);
+            rest=follow(rest,0,dt,4);
+            overwatch=follow(overwatch,0,dt,4);
+            braced=follow(braced,0,dt,4);
+            crossing=follow(crossing,0,dt,4);
+            drag=follow(drag,0,dt,4);
+            aimCover=follow(aimCover,0,dt,4);
+            blindHeight=follow(blindHeight,0,dt,4);
+            if(available<=0)return;
+            dt=0;
         }
         int[] b=r.proneNodes;
-        float flat=smooth(r.flat), up=1-flat;
+        float flat=smooth(r.flat), up=(1-flat)*available;
         boolean sprint=pose==SoldierPose.RUSH && moving;
         if(dt<0)fatigue=0;
         else fatigue=follow(fatigue,sprint?1:0,dt,sprint?63:89);
         boolean quiet=pose==SoldierPose.HOLD && !moving && !handsBusy && health>.6f;
         rest=follow(rest,quiet?1:0,dt,6);
-        float alert=pulse(age-whiz,1.6f,2,10);
-        float press=smooth((age-pinStart)/3)*(1-smooth((age-pin-20)/12));
-        float concussion=pulse(age-blast,2,4,18);
+        float alert=pulse(age-whiz,1.6f,2,10)*available;
+        float press=smooth((age-pinStart)/3)*(1-smooth((age-pin-20)/12))*available;
+        float concussion=pulse(age-blast,2,4,18)*available;
         float danger=Math.max(concussion,Math.max(press,alert));
         float crouch=smooth(r.kneeWeight);
         float idle=smooth(rest)*up*(1-danger);
@@ -104,7 +176,15 @@ public final class SoldierField {
         add(r,r.spine,-breath*(15+3*pant),idle*9*look,2*pant*breath);
         shift(r,r.torso,0,.025f*pant*breath,0);
         tuck(r,breath*.66f);
+        // Accelerated dive uses the same root curve as the original prone pose.
+        float drop=pulse(age-dive,2.4f,4,8)*available;
+        add(r,r.spine,-15*drop,0,-5*drop);
+        add(r,b[7],10*drop,0,0);
         if(pose==SoldierPose.DOWNED){
+            if(bleeding){
+                distress(r,age,flat*available,seed);
+                return;
+            }
             float carried=pulse(age-pulled,2,12,17)*flat;
             arm(r,b[5],120,32,15,carried);
             arm(r,r.leftForearm,48,0,-35,carried);
@@ -112,8 +192,16 @@ public final class SoldierField {
             return;
         }
         if(pose!=SoldierPose.PRONE)roll=-1000;
+        if(age>=stagger && age-stagger<22){
+            stumble(r,age-stagger,up);
+            return;
+        }
+        if(age-aid<51 && pose==SoldierPose.CROUCH){
+            team(r,pose,age,dt,seed,up);
+            return;
+        }
         if(rollDegrees(age)!=0){
-            float n=pulse(age-roll,2,11,14);
+            float n=pulse(age-roll,2,11,14)*available;
             for(int i=0;i<2;i++){
                 arm(r,b[i],0,0,i==0?-4:4,n);
                 arm(r,b[i+2],-9,0,0,n);
@@ -124,10 +212,6 @@ public final class SoldierField {
             add(r,b[7],-24*n,0,0);
             return;
         }
-        // Accelerated dive uses the same root curve as the original prone pose.
-        float drop=pulse(age-dive,2.4f,4,8);
-        add(r,r.spine,-15*drop,0,-5*drop);
-        add(r,b[7],10*drop,0,0);
         if(pose==SoldierPose.RELOAD){
             float t=r.lastUpperTick;
             if(r.upperClip==SoldierRigPlan.RELOAD && !SoldierKind.launcher(r.kind)){
@@ -227,19 +311,22 @@ public final class SoldierField {
         arm(r,b[5],54,0,16,call);
         arm(r,r.leftForearm,145,0,0,call);
         shift(r,b[5],0,.064f*call,0);
-        float treating=pulse(age-aid,3,10,16)*available;
+        float treating=pulse(age-aid,4,47,51)*available;
+        float pull=smooth((age-aid-24)/26)*treating;
         drag=follow(drag,pose==SoldierPose.DRAG?1:0,dt,3);
-        float back=smooth(drag);
+        float back=smooth(drag)*available;
         float reach=Math.max(treating,back);
         if(reach>0){
             float tug=wave(age*.69)*back;
             bend(r,.84f*back);
-            add(r,r.spine,-18*treating-21*back+4*tug,0,-6*reach);
+            add(r,r.spine,-29*treating+18*pull-21*back+4*tug,0,-6*reach);
+            add(r,b[0],23*treating,0,-6*treating);
+            add(r,b[2],-34*treating,0,0);
             add(r,b[7],-14*reach,0,0);
             float yaw=r.torso<0?0:r.rests[r.torso*3+1]+r.frame[r.torso*9+4];
             for(int i=0;i<2;i++){
                 arm(r,b[i+4],54+9*back-7*tug,-yaw+(i==0?-12:12),0,reach);
-                arm(r,i==0?r.rightForearm:r.leftForearm,18+10*tug,0,0,reach);
+                arm(r,i==0?r.rightForearm:r.leftForearm,18+10*tug+39*pull,0,0,reach);
             }
             // The weapon stays slung behind the pack while both hands are occupied.
             shift(r,b[6],0,-.13f*reach,.66f*reach);

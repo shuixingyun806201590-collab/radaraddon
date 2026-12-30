@@ -7,6 +7,7 @@ import com.yourname.radaraddon.campaign.soldier.SoldierGait;
 import com.yourname.radaraddon.campaign.soldier.SoldierFlourish;
 import com.yourname.radaraddon.ai.coordination.DeckMotion;
 import com.yourname.radaraddon.campaign.soldier.SoldierKind;
+import com.yourname.radaraddon.campaign.soldier.SoldierInertialBlend;
 import com.yourname.radaraddon.campaign.soldier.SoldierLod;
 import com.yourname.radaraddon.campaign.soldier.SoldierMob;
 import com.yourname.radaraddon.campaign.soldier.SoldierPeekView;
@@ -100,7 +101,7 @@ public final class SoldierRigRenderer {
         // review S2: also when the rig did not draw the frame before (a kind not ready after F3+T, a failed sample): its state is stale
         boolean first = dt < 0 || s.rig != null && SoldierRig.resumed(s.rig.drawnAge, age, dt);
         int want = s.clientPose(), before = s.clientBefore();
-        boolean grenade = SoldierGrenadeRenderer.active(s);
+        boolean grenade = !s.bleedingOut() && SoldierGrenadeRenderer.active(s);
         if (grenade && !SoldierGrenadeRenderer.ready(true)) return false;
         if (grenade) { want = SoldierPose.THROW; kick = 0; }
         if (r.isUpper == null || r.isUpper.length != n || r.kind != kind) {
@@ -118,6 +119,9 @@ public final class SoldierRigRenderer {
             r.lower = new float[n * 9];
             r.upper = new float[n * 9];
             r.frame = new float[n * 9];
+            r.climbBase = null;
+            r.inertia = SoldierInertialBlend.ENABLED
+                    ? new SoldierInertialBlend(n,r.pelvis,r.proneNodes,r.leftForearm,r.rightForearm) : null;
             r.last = new float[n * 9];
             r.lowerFrom = r.upperFrom = null;
             r.lowerPrev = r.upperPrev = null;
@@ -144,8 +148,7 @@ public final class SoldierRigRenderer {
         float[] up = SoldierRigPlan.upperPick(kind, want, since, age, f[0], f[1]);
         int upperClip = (int) up[0];
         float upperTick = up[1];
-        if ((want == SoldierPose.PRONE && kind == SoldierKind.LMG) ||
-                (want == SoldierPose.RUSH && !SoldierKind.launcher(kind))) {
+        if (want == SoldierPose.PRONE && kind == SoldierKind.LMG) {
             upperClip = SoldierRigPlan.AIM;
             upperTick = SoldierPose.SHOULDERED;
         }
@@ -345,6 +348,7 @@ public final class SoldierRigRenderer {
                 grenade || s.isPassenger());
         if(!dead){
             SoldierTerrain.sample(s,r,age,motionDt,level);
+            s.fieldPose.casualty(s.bleedingOut(),Mth.wrapDegrees(headYaw-bodyYaw));
             s.fieldPose.apply(r,want,s.getUUID().hashCode(),age,motionDt,moving,
                     grenade || s.isPassenger(),s.action.busy(age) || want==SoldierPose.SIGNAL,
                     s.getHealth()/Math.max(1f,s.getMaxHealth()));
@@ -352,11 +356,19 @@ public final class SoldierRigRenderer {
         if (!dead && !s.isPassenger() && want == SoldierPose.CLIMB) {
             // Use the pull section only, never the seat transition. Settle the legs on the lip.
             float t = Mth.clamp(since / SoldierPose.CLIMB_TICKS, 0f, 1f);
+            if (r.climbBase==null) r.climbBase=new float[r.frame.length];
+            System.arraycopy(r.frame,0,r.climbBase,0,r.frame.length);
             DeckMotion.pose(r.frame,r.pelvis,r.spine,r.proneNodes,Math.min(.76f,t*.8f));
             float land = Math.max(0f,1f-Math.abs(t-.82f)*6f);
             if (r.pelvis >= 0) r.frame[r.pelvis*9+1] -= .12f*land;
             for (int i=0; i<4; i++) if (r.proneNodes[i]>=0)
                 r.frame[r.proneNodes[i]*9+3] += (i<2?24:-48)*land;
+            float blend=SoldierFlourish.smooth(t/.18f)*SoldierFlourish.smooth((1-t)/.16f);
+            for (int i=0;i<r.frame.length;i++) {
+                float delta=r.frame[i]-r.climbBase[i];
+                if (i%9>=3 && i%9<=5) delta=Mth.wrapDegrees(delta);
+                r.frame[i]=r.climbBase[i]+blend*delta;
+            }
         }
         pose.pushPose();
         pose.mulPose(Axis.YP.rotationDegrees(180f - yaw));
@@ -386,6 +398,8 @@ public final class SoldierRigRenderer {
             r.frame[at+6]=0;
             if(kit>=4)KitRenderer.pose(s,partial,r);
         }
+        if (r.inertia!=null) r.inertia.apply(r.frame,motionDt,want,r.lowerClip,r.upperClip,
+                s.fieldPose.actionKey(age)*4+(replace?1:0)+(grenade?2:0));
         boolean masked = SoldierWardrobe.masked(s, base, r.frame);
         boolean dressed = SoldierWardrobe.draw(s, base, r, level, pose, buffers, light, overlay, masked);
         boolean drawn = dressed || SamModels.drawSoldierRig(base, r.frame, level, SoldierLod.EDGE, pose, buffers, light, overlay, masked);

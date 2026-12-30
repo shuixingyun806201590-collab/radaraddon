@@ -42,7 +42,7 @@ public final class SoldierBrainGoal extends Goal {
     static final double AT_GOAL = 4.0;
     /** A goal farther than this is walked to through waypoints (the path search covers about the follow range). */
     static final double LEG = 40.0;
-    static final double WALK = 1.0, RUN = 1.25;
+    static final double WALK = 1.15, RUN = 1.50;
     /** SOLDIER-2: flank offset beside the target, and how far ahead to look for the next cover when moving up. */
     static final double FLANK = 10, AHEAD = 6;
 
@@ -198,7 +198,7 @@ public final class SoldierBrainGoal extends Goal {
             nodes.add(node);
         }
         var last=new BlockPos(ownTrail[2*n-2],y,ownTrail[2*n-1]);
-        if(!s.getNavigation().moveTo(new Path(nodes,last,true),surge?1.48:RUN))return false;
+        if(!s.getNavigation().moveTo(new Path(nodes,last,true),surge?1.75:RUN))return false;
         SoldierPathBudget.share(now);
         SoldierPathBudget.release(s.getId());
         waitingPath=false;
@@ -300,6 +300,17 @@ public final class SoldierBrainGoal extends Goal {
         }
         // SOLDIER-4B3: a due burst sum lands before the sleep check; the shooter killed back by it does nothing more this tick
         if (s instanceof SoldierMob m && !SoldierFire.settle(l, m, burstOver())) return;
+        if (s instanceof SoldierMob actor) {
+            int response=actor.motion.response(actor,now);
+            if(response>=0){
+                if(grenades!=null)grenades.cancel(now);
+                if(window!=null)leaveWindow(squadOf(),now);
+                nextMarch=nextPath=pathRetry=0;
+                lastGo=-1;
+                interruptMove(squadOf(),now,response);
+                return;
+            }
+        }
         throwStep();
         if (s instanceof SoldierMob actor && actor.traverse.active()) {
             if (!s.isPassenger() && now >= actor.dazedUntil && !throwing && !actor.grenadeThrowActive()) {
@@ -596,6 +607,7 @@ public final class SoldierBrainGoal extends Goal {
 
         // SOLDIER-4A-S: a walk is not stopped before it has lasted SoldierPose.DWELL ticks (no walk-stop-walk flicker)
         int want = surge ? SoldierPose.RUSH : SoldierBrain.shownPose(brain.pose, brain.state, now < signalUntil);
+        if (want == SoldierPose.WALK && (sense.sprint || brain.go == SoldierBrain.GO_TACTIC)) want = SoldierPose.RUSH;
         crawl = !sense.throwing && brain.state == SoldierBrain.COVER && cover != null && !sense.floorMove && s.onGround()
                 && !s.isInWater() && Math.abs(cover[1] - s.getY()) < .4
                 && Math.hypot(cover[0]+.5-s.getX(), cover[2]+.5-s.getZ()) <= 3.5
@@ -1059,7 +1071,7 @@ public final class SoldierBrainGoal extends Goal {
             if (a != null) add(contacts, refs, points, new SoldierContact(SoldierContact.GROUND, a.shipId(), a.dist(), sees(l, eye, a.pos(), a.shipId()), false), a.shipId(), a.pos());
             addSoldiers(l, eye, range, contacts, refs, points);   // SOLDIER-4D2a: the nearest of the player's soldiers
         }
-        int pick = SoldierKind.antiArmor(kind)?SoldierTargets.pick(kind,contacts,keep,range):SoldierTargets.pick(kind,contacts,keep);
+        int pick = chooseTarget(kind,contacts,refs,keep,range);
         supportToken = null;
         person = null;
         npc = null;
@@ -1155,7 +1167,7 @@ public final class SoldierBrainGoal extends Goal {
         Integer focus=com.yourname.radaraddon.campaign.RegionOrders.focusId(l,squadKey);
         if(focus!=null)for(int i=0;i<refs.size();i++)
             if(refs.get(i) instanceof SoldierMob foe && foe.squad()==focus && contacts.get(i).visible){keep=contacts.get(i).id;break;}
-        int pick = SoldierKind.antiArmor(kind)?SoldierTargets.pick(kind,contacts,keep,range):SoldierTargets.pick(kind,contacts,keep);
+        int pick = chooseTarget(kind,contacts,refs,keep,range);
         supportToken = null;
         person = null;
         npc = null;
@@ -1232,6 +1244,24 @@ public final class SoldierBrainGoal extends Goal {
         if (best < 0 || contacts.get(best).visible) return;
         blockedLogAt = now;
         RadarAddonMod.LOGGER.info("[Soldier] blocked {} -> {} {}", s.getId(), refs.get(best) instanceof SoldierMob m ? m.getId() : -1, Math.round(contacts.get(best).dist * 10) / 10.0);
+    }
+
+    private static int chooseTarget(int kind,List<SoldierContact> contacts,List<Object> refs,long keep,double range) {
+        if (SoldierKind.antiArmor(kind)) return SoldierTargets.pick(kind,contacts,keep,range);
+        int pick=SoldierTargets.pick(kind,contacts,keep);
+        if (pick<0 || !(refs.get(pick) instanceof SoldierMob hit) || !hit.bleedingOut()) return pick;
+        // A visible combatant takes precedence even over a retained casualty.
+        double best=Double.POSITIVE_INFINITY;
+        for(int i=0;i<contacts.size();i++){
+            SoldierContact c=contacts.get(i);
+            if (refs.get(i) instanceof SoldierMob other && other.bleedingOut()) continue;
+            if ((c.type==SoldierContact.SOLDIER || c.type==SoldierContact.PERSON) &&
+                    c.visible && !c.protectedSide && c.dist<=range && c.dist<best) {
+                pick=i;
+                best=c.dist;
+            }
+        }
+        return pick;
     }
 
     /** SOLDIER-4D2a: the other side's nearest soldiers (SoldierBodies) as contacts; the ref is the entity, the point its chest. */
@@ -1727,7 +1757,7 @@ public final class SoldierBrainGoal extends Goal {
         if (crawl) s.getNavigation().setSpeedModifier(.43);
         else if (go==SoldierBrain.GO_GOAL && !s.getNavigation().isDone() && (surging || surgeOnOrder)) {
             double dist=Math.hypot(body.goalX()-s.getX(),body.goalZ()-s.getZ());
-            s.getNavigation().setSpeedModifier(surgeOnOrder || sense.retreating || sense.sprint ? 1.48 : dist>LEG ? RUN : WALK);
+            s.getNavigation().setSpeedModifier(surgeOnOrder || sense.retreating || sense.sprint ? 1.75 : dist>LEG ? RUN : WALK);
         }
         surging=surgeOnOrder;
         boolean fresh = go != lastGo;
@@ -1788,7 +1818,7 @@ public final class SoldierBrainGoal extends Goal {
                 double f = dist > LEG ? LEG / dist : 1;
                 tx = s.getX() + dx * f; tz = s.getZ() + dz * f;
                 ty = groundY(l, tx, tz);
-                speed = sense.retreating || surgeOnOrder ? 1.48 : dist > LEG ? RUN : WALK;
+                speed = sense.retreating || surgeOnOrder ? 1.75 : dist > LEG ? RUN : WALK;
             }
         }
         nextPath = now + SoldierPathBudget.repath(near);
@@ -1796,7 +1826,7 @@ public final class SoldierBrainGoal extends Goal {
         if (go == SoldierBrain.GO_COVER || go == SoldierBrain.GO_TACTIC) {
             BlockPos goal = BlockPos.containing(tx, ty, tz);
             Path path = world.standable(goal.getX(), goal.getY(), goal.getZ()) ? s.getNavigation().createPath(goal, 0) : null;
-            if (path != null && path.canReach() && s.getNavigation().moveTo(path, crawl ? .43 : sense.sprint || go == SoldierBrain.GO_TACTIC ? 1.48 : speed)) {
+            if (path != null && path.canReach() && s.getNavigation().moveTo(path, crawl ? .43 : sense.sprint || go == SoldierBrain.GO_TACTIC ? 1.75 : speed)) {
                 pathStatus = "moving";
                 return;
             }

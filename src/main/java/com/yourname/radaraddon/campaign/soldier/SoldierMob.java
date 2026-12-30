@@ -1,6 +1,14 @@
 package com.yourname.radaraddon.campaign.soldier;
 
 import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.world.InteractionResult;
+import net.minecraftforge.event.entity.living.LivingDamageEvent;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
 import net.minecraft.world.damagesource.DamageSource;
@@ -22,6 +30,7 @@ import net.minecraft.world.level.pathfinder.BlockPathTypes;
  * soldier (SiegeSoldier, ENEMY) and the player's (FriendlySoldier, FRIENDLY) extend it; everything the 4D1 contracts pin about
  * the campaign's soldier stays in SiegeSoldier. Top-level class (project rule).
  */
+@net.minecraftforge.fml.common.Mod.EventBusSubscriber(modid="radaraddon")
 public abstract class SoldierMob extends PathfinderMob implements SoldierBody {
     /** The default bounding-box scale culls a soldier at about 67 blocks before the far LOD can draw. */
     @Override
@@ -81,6 +90,10 @@ public abstract class SoldierMob extends PathfinderMob implements SoldierBody {
     private static final EntityDataAccessor<Byte> DATA_OUTFIT = SynchedEntityData.defineId(SoldierMob.class, EntityDataSerializers.BYTE);
     private static final EntityDataAccessor<Long> SMOKE_START = SynchedEntityData.defineId(SoldierMob.class, EntityDataSerializers.LONG);
     private static final EntityDataAccessor<Boolean> SMOKE_RELEASED = SynchedEntityData.defineId(SoldierMob.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> DATA_BLEEDING=SynchedEntityData.defineId(SoldierMob.class,EntityDataSerializers.BOOLEAN);
+    long bleedUntil;
+    private long downGraceUntil;
+    private DamageSource woundSource;
     boolean smokeSpent, smokeReserved;
     net.minecraft.world.phys.Vec3 smokeAim;
     void smokeStart(long now, net.minecraft.world.phys.Vec3 point) {
@@ -168,6 +181,7 @@ public abstract class SoldierMob extends PathfinderMob implements SoldierBody {
         entityData.define(DATA_GRENADE_RELEASED, false);
         entityData.define(DATA_GRENADE_AMMO, (byte) -1);
         entityData.define(DATA_OUTFIT, (byte) -1);
+        entityData.define(DATA_BLEEDING,false);
     }
 
     public int outfit() { return SoldierOutfit.valid(entityData.get(DATA_OUTFIT)); }
@@ -238,6 +252,10 @@ public abstract class SoldierMob extends PathfinderMob implements SoldierBody {
     public void addAdditionalSaveData(net.minecraft.nbt.CompoundTag tag) {
         SoldierGrenadeState state = grenadeState();
         super.addAdditionalSaveData(tag);
+        if (bleedingOut()) {
+            tag.putLong("BleedUntil",bleedUntil);
+            tag.putLong("DownGraceUntil",downGraceUntil);
+        }
         tag.putByte("FieldKit",entityData.get(KIT));
         if(roundReady>level().getGameTime())tag.putLong("AtReady92",roundReady);
         tag.putLong("KitSwap",swapTime());
@@ -250,6 +268,10 @@ public abstract class SoldierMob extends PathfinderMob implements SoldierBody {
     @Override
     public void readAdditionalSaveData(net.minecraft.nbt.CompoundTag tag) {
         super.readAdditionalSaveData(tag);
+        bleedUntil=tag.getLong("BleedUntil");
+        downGraceUntil=tag.getLong("DownGraceUntil");
+        entityData.set(DATA_BLEEDING,bleedUntil>0);
+        if (bleedingOut()) setSoldierPose(SoldierPose.DOWNED);
         roundReady=tag.getLong("AtReady92");
         byte kit=tag.getByte("FieldKit");
         if(kit>=1 && kit<=SquadTemplate.ASH)entityData.set(KIT,kit);
@@ -286,9 +308,10 @@ public abstract class SoldierMob extends PathfinderMob implements SoldierBody {
 
     @Override
     public void setSoldierPose(int pose) {
+        if (bleedingOut()) pose=SoldierPose.DOWNED;
         byte b = (byte) SoldierPose.clamp(pose);
         if (entityData.get(DATA_POSE) == b) return;
-        EntityDimensions wanted = SoldierTraverse.size(b, getType().getDimensions());
+        EntityDimensions wanted = SoldierTraverse.size(b==SoldierPose.DOWNED?SoldierPose.PRONE:b, getType().getDimensions());
         if (wanted.height > getBbHeight() && !fits(wanted)) {
             // A prone soldier can still get up onto their knees under a lintel.
             if (getBbHeight() < 1.5f && !fits(SoldierTraverse.CROUCHED)) return;
@@ -498,7 +521,7 @@ public abstract class SoldierMob extends PathfinderMob implements SoldierBody {
     public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
         super.onSyncedDataUpdated(key);
         if (key == DATA_POSE) {
-            int next = pose() == SoldierPose.PRONE ? SoldierPose.PRONE :
+            int next = pose() == SoldierPose.PRONE || pose() == SoldierPose.DOWNED ? SoldierPose.PRONE :
                     SoldierPose.crouching(pose()) ? SoldierPose.CROUCH : SoldierPose.HOLD;
             if (stance != next) { stance = next; refreshDimensions(); }
         }
@@ -520,24 +543,102 @@ public abstract class SoldierMob extends PathfinderMob implements SoldierBody {
     /** SOLDIER-4D2a: hits from these sources do nothing (the side's friendly-fire rule, SoldierSide.immune). */
     protected abstract boolean immuneTo(DamageSource source);
 
+    private static boolean fatalSource(DamageSource source) {
+        return source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)
+                || source.is(net.minecraft.world.damagesource.DamageTypes.FELL_OUT_OF_WORLD)
+                || source.is(net.minecraft.world.damagesource.DamageTypes.GENERIC_KILL);
+    }
+
+    public final boolean bleedingOut() { return entityData.get(DATA_BLEEDING); }
+
+    // Run after armour, absorption and damage modifiers. The raw hurt amount can overstate a lethal hit.
+    @SubscribeEvent(priority=EventPriority.LOWEST)
+    public static void finalDamage(LivingDamageEvent event) {
+        if (!(event.getEntity() instanceof SoldierMob s) || !(s.level() instanceof ServerLevel)
+                || !s.isAlive() || !(event.getAmount()>0) || fatalSource(event.getSource())) return;
+        DamageSource source=event.getSource();
+        long now=s.level().getGameTime();
+        if (s.bleedingOut()) {
+            boolean attack=source.is(DamageTypeTags.IS_EXPLOSION) || source.is(DamageTypeTags.IS_PROJECTILE)
+                    || source.getEntity() instanceof net.minecraft.world.entity.LivingEntity || SoldierDamage.isShot(source);
+            if (now<s.downGraceUntil || !attack) event.setAmount(0);
+            else event.setAmount(Math.max(event.getAmount(),s.getHealth()));
+            return;
+        }
+        float overkill=event.getAmount()-s.getHealth();
+        if (overkill<0 || overkill>=25) return;
+        event.setAmount(0);
+        s.setHealth(1);
+        s.bleedUntil=now+360;
+        s.downGraceUntil=now+15;
+        s.woundSource=source;
+        s.entityData.set(DATA_BLEEDING,true);
+        if (s.isPassenger()) s.stopRiding();
+        s.motion.collapse(s,now,source.getSourcePosition());
+        s.shout(SoldierShout.MAN_DOWN,now);
+    }
+
+    // Intercept before the individual squad's order / inventory interaction.
+    @SubscribeEvent
+    public static void lift(PlayerInteractEvent.EntityInteract event) {
+        if (!(event.getTarget() instanceof FriendlySoldier ally) || !ally.bleedingOut()) return;
+        var p=event.getEntity();
+        if (p.isSpectator() || !p.isAlive() || p.distanceToSqr(ally)>2.56 || !p.hasLineOfSight(ally)) return;
+        if (p instanceof ServerPlayer player) ally.motion.startAid(ally,player,ally.level().getGameTime());
+        event.setCancellationResult(InteractionResult.sidedSuccess(ally.level().isClientSide));
+        event.setCanceled(true);
+    }
+
+    void revive(long now) {
+        if (!isAlive() || !bleedingOut() || now>=bleedUntil) return;
+        entityData.set(DATA_BLEEDING,false);
+        bleedUntil=downGraceUntil=0;
+        woundSource=null;
+        setHealth(getMaxHealth()*.5f);
+        motion.rise(this,now);
+        cue(SoldierField.ACK);
+    }
+
+    @Override public void tick() {
+        if (!level().isClientSide && isAlive()) {
+            long now=level().getGameTime();
+            if (bleedingOut() && now>=bleedUntil) {
+                DamageSource cause=woundSource!=null?woundSource:damageSources().generic();
+                setHealth(0);
+                die(cause);
+            } else motion.physicalTick(this,now);
+        }
+        super.tick();
+    }
+
+    @Override public void die(DamageSource source) {
+        super.die(source);
+        if (!level().isClientSide && !isAlive()) {
+            motion.release(this);
+            entityData.set(DATA_BLEEDING,false);
+            woundSource=null;
+        }
+    }
+
     @Override
     public boolean hurt(DamageSource source, float amount) {
-        if (!source.is(net.minecraft.tags.DamageTypeTags.IS_EXPLOSION) && immuneTo(source)) return false;
-        boolean hit = super.hurt(source, amount);
-        if (hit) lastHurt = tickCount;
-        if(hit && isAlive() && !level().isClientSide){
-            boolean fall=amount>=6 && (source.is(net.minecraft.tags.DamageTypeTags.IS_EXPLOSION)
-                || source.is(net.minecraft.tags.DamageTypeTags.IS_FALL));
+        boolean blast=source.is(DamageTypeTags.IS_EXPLOSION);
+        boolean fatal=fatalSource(source);
+        if (!fatal && !blast && immuneTo(source)) return false;
+        if (!fatal && bleedingOut() && level().getGameTime()<downGraceUntil) return false;
+        float before=getHealth();
+        boolean hit=super.hurt(source,amount);
+        if (hit) lastHurt=tickCount;
+        if (hit && isAlive() && !level().isClientSide && before>getHealth()) {
             long now=level().getGameTime();
-            boolean wounded=getHealth()<=getMaxHealth()*.32f && amount>=3
-                    && (source.getEntity() instanceof SoldierBody || SoldierDamage.isShot(source)
-                    || source.is(net.minecraft.tags.DamageTypeTags.IS_PROJECTILE));
-            if((fall || wounded) && motion.stagger(this,now))motion.incident(this,now,35);
-            else motion.incident(this,now,amount>=4?25:12);
+            if (bleedingOut()) motion.incident(this,now,35);
+            else {
+                boolean down=blast && amount>=6 && motion.stagger(this,now);
+                if (!down) motion.recoil(this,now,source.getSourcePosition(),amount,blast || source.is(DamageTypeTags.IS_FALL));
+                motion.incident(this,now,down?35:amount>=4?25:12);
+            }
         }
-        // SOLDIER-4A: "hit directly" = by someone (a shot, a blade), not a blast, a fall, fire or a cactus
-        if (hit && !source.is(net.minecraft.tags.DamageTypeTags.IS_EXPLOSION) && (source.getEntity() != null || source.getDirectEntity() != null)) lastDirectHit = tickCount;
+        if (hit && !blast && (source.getEntity()!=null || source.getDirectEntity()!=null)) lastDirectHit=tickCount;
         return hit;
     }
 }
-

@@ -62,7 +62,8 @@ public final class SoldierRigState {
     public float shoulder, sidestepping, catchTime;
     public float ropeTime, brake, proneKick;
     public boolean onRope, bracing;
-    public float[] releasePose;
+    public float[] releasePose, climbBase;
+    public SoldierInertialBlend inertia;
     public int rightForearm = -1, leftForearm = -1;
     public int lowerT = SoldierRig.BLEND_MIN, upperT = SoldierRig.BLEND_MIN;
     public float lastUpperTick, lastTwist, lastKick, drawnAge = Float.NaN;

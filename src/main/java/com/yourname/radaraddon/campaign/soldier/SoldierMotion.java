@@ -2,6 +2,9 @@ package com.yourname.radaraddon.campaign.soldier;
 
 import java.util.*;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.phys.Vec3;
 
 /** Transient member work. A reservation is valid only while both ends still agree. */
 public final class SoldierMotion {
@@ -48,24 +51,35 @@ public final class SoldierMotion {
     private static SoldierMob find(SoldierMob s,UUID id){
         return id!=null && s.level() instanceof ServerLevel l && l.getEntity(id) instanceof SoldierMob o?o:null;
     }
-    private void release(SoldierMob s){
+    void release(SoldierMob s){
         SoldierMob o=find(s,patient);
-        if(o!=null && s.getUUID().equals(o.motion.helper))o.motion.helper=null;
+        if(o!=null && s.getUUID().equals(o.motion.helper)){
+            o.motion.helper=null;
+            o.motion.nextMeet=0;
+            o.cue(SoldierField.AID_END);
+        }
         o=find(s,helper);
         if(o!=null && s.getUUID().equals(o.motion.patient)){
-            o.motion.patient=null;stop(o);o.motion.version++;
+            o.motion.patient=null;
+            o.motion.kneel=0;
+            o.motion.nextAid=s.level().getGameTime()+30;
+            o.cue(SoldierField.AID_END);
+            stop(o);o.motion.version++;
         }
-        helper=patient=null;kneel=0;pullTicks=0;pulled=false;
+        if(patient!=null)nextAid=s.level().getGameTime()+30;
+        if(patient!=null || helper!=null || rescuer!=null)s.cue(SoldierField.AID_END);
+        rescuer=helper=patient=null;
+        kneel=0;
     }
     public void cancel(SoldierMob s){
         if(rollFrom>-1000)s.cue(SoldierField.CANCEL_ROLL);
         rollFrom=-1000;diveUntil=pinnedUntil=0;
         boolean walking=patient!=null || route!=null;
-        release(s);
+        if(!s.bleedingOut() && patient==null && helper!=null)release(s);
         SoldierPathBudget.release(s.getId());
         if(s instanceof FriendlySoldier f && !f.meetingTransport())f.clearMarch();
         if(walking)stop(s);
-        if(downUntil>0)nextMeet=downUntil;
+
         nextGather=gatheringUntil=0;
         route=null;stage=targetX=targetZ=0;issued=-1000;version++;prepareUntil=waitUntil=pauseUntil=0;departed=false;
         attempts=0;destX=Double.NaN;fast=false;reason="";until=0;
@@ -86,7 +100,7 @@ public final class SoldierMotion {
         renewed=now;
     }
     private static boolean free(SoldierMob s){
-        return s.isAlive() && !s.isPassenger() && !s.grenadeThrowActive() && s.canStand()
+        return s.isAlive() && !s.bleedingOut() && !s.isPassenger() && !s.grenadeThrowActive() && s.canStand()
             && (!(s instanceof FriendlySoldier f) || f.autonomous() && !f.boarding() && !f.indoors() && !f.inLine());
     }
     void incident(SoldierMob s,long now,int weight){
@@ -104,15 +118,176 @@ public final class SoldierMotion {
         }
         if(area || others<2 || close>0)q.mind.stress.report(now,s.getUUID(),weight,others==0);
     }
+    private long staggerUntil,nextStagger,lastBlow=-1000,riseUntil;
+    private double staggerX,staggerZ;
+    private float imbalance;
+    private int steps;
+    private UUID rescuer;
+    private long aidStart;
+    private int playerHit;
+
+    private static void halt(SoldierMob s) {
+        stop(s);
+        s.traverse.stop();
+        s.setSprinting(false);
+        s.xxa=s.zza=0;
+        var velocity=s.getDeltaMovement();
+        s.setDeltaMovement(0,velocity.y,0);
+    }
+
+    private void interrupt(SoldierMob s) {
+        release(s);
+        if(rollFrom>-1000)s.cue(SoldierField.CANCEL_ROLL);
+        rollFrom=-1000;
+        diveUntil=pinnedUntil=pauseUntil=riseUntil=0;
+        halt(s);
+    }
+
     boolean stagger(SoldierMob s,long now){
-        if(s.group().squad(s)==null || !free(s) || nextFall>now || s.isInWater() || !s.onGround())return false;
-        release(s);downUntil=now+55;nextFall=now+200;nextMeet=now+4;
+        if(s.bleedingOut() || nextFall>now || s.isPassenger() || s.isInWater() || !s.onGround())return false;
+        interrupt(s);
+        staggerUntil=0; downUntil=now+45; nextFall=now+200; nextMeet=downUntil;
+        s.cue(SoldierField.DIVE);
+        s.setSoldierPose(SoldierPose.DOWNED);
         return true;
     }
+
+    void recoil(SoldierMob s,long now,Vec3 from,float amount,boolean shock) {
+        if(patient!=null) { release(s); stop(s); version++; }
+        if(now<nextStagger || now<downUntil || s.isPassenger() || s.isInWater() ||
+                s.isInLava() || SoldierPose.flat(s.pose()) || (!shock && !s.onGround())) return;
+        imbalance=(now-lastBlow>16 ? 0 : imbalance)+Math.min(4,amount);
+        lastBlow=now;
+        if(!shock && amount<5 && imbalance<6)return;
+        interrupt(s);
+        imbalance=0;
+        nextStagger=now+50;
+        staggerUntil=now+22;
+        steps=0;
+        double a=Math.toRadians(s.yBodyRot),sin=Math.sin(a),cos=Math.cos(a);
+        double dx=from==null?0:s.getX()-from.x,dz=from==null?0:s.getZ()-from.z;
+        double length=Math.hypot(dx,dz);
+        staggerX=length>.01?dx/length:sin;
+        staggerZ=length>.01?dz/length:-cos;
+        double right=-staggerX*cos-staggerZ*sin;
+        s.cue(right>.42?SoldierField.STAGGER_RIGHT:right<-.42?SoldierField.STAGGER_LEFT:SoldierField.STAGGER_BACK);
+        s.setSoldierPose(SoldierPose.HOLD);
+    }
+
+    void collapse(SoldierMob s,long now,Vec3 from) {
+        interrupt(s);
+        staggerUntil=downUntil=0;
+        s.setSoldierPose(SoldierPose.DOWNED);
+        var q=s.group().squad(s);
+        if(q!=null) {
+            invite(s,now);
+            if(helper!=null && (from!=null || q.inContact(now)) &&
+                    now-q.smokeAt>=SoldierSmoke.SQUAD_GAP && !q.grenades.busy(now)
+                    && s.level() instanceof ServerLevel l) {
+                var other=find(s,helper);
+                if(other!=null && !other.smokeSpent && !other.smokeReserved && !other.smoking()){
+                    Vec3 screen=s.position();
+                    if(from!=null)screen=screen.add(new Vec3(from.x-screen.x,0,from.z-screen.z).normalize().scale(3));
+                    if(SquadSmoke.command(l,List.of(other),screen).startsWith("§a"))q.smokeAt=now;
+                }
+            }
+        }
+    }
+
+    void rise(SoldierMob s,long now) {
+        release(s);
+        riseUntil=now+7;
+        s.setSoldierPose(SoldierPose.CROUCH);
+        version++;
+    }
+
+    private static void face(SoldierMob s,net.minecraft.world.entity.Entity other) {
+        double dx=other.getX()-s.getX(),dz=other.getZ()-s.getZ();
+        if(dx*dx+dz*dz<.001)return;
+        float target=(float)Math.toDegrees(Math.atan2(-dx,dz));
+        float head=s.yHeadRot+net.minecraft.util.Mth.clamp(net.minecraft.util.Mth.wrapDegrees(target-s.yHeadRot),-12f,12f);
+        s.setYHeadRot(head);
+        s.getLookControl().setLookAt(other,12,20);
+    }
+
+    private static void aidProgress(ServerPlayer player,long elapsed) {
+        int filled=(int)Math.max(0,Math.min(10,elapsed*10/AID_TICKS));
+        player.displayClientMessage(Component.literal("正在拉起战友… §a"+"▌".repeat(filled)
+                +"§8"+"▌".repeat(10-filled)+" §f"+elapsed*100/AID_TICKS+"%"),true);
+    }
+
+    void startAid(SoldierMob s,ServerPlayer player,long now) {
+        if(!s.bleedingOut() || now>=s.bleedUntil || rescuer!=null || s.level()!=player.level()) return;
+        release(s);
+        rescuer=player.getUUID();
+        aidStart=now;
+        playerHit=player.getLastHurtByMobTimestamp();
+        s.cue(SoldierField.PULLED);
+        aidProgress(player,0);
+    }
+
+    // Runs independently of goal selection and distance throttling.
+    void physicalTick(SoldierMob s,long now) {
+        if(s.bleedingOut()){
+            halt(s);
+            if(rescuer!=null) {
+                var p=s.level().getPlayerByUUID(rescuer);
+                if(!(p instanceof ServerPlayer player) || !player.isAlive() || player.isSpectator()
+                        || player.distanceToSqr(s)>2.56 || !player.hasLineOfSight(s)
+                        || player.getLastHurtByMobTimestamp()!=playerHit) {
+                    release(s);
+                    nextMeet=now;
+                } else {
+                    face(s,player);
+                    long elapsed=now-aidStart;
+                    if(elapsed>=AID_TICKS) {
+                        s.revive(now);
+                        player.displayClientMessage(Component.literal("战友已起身"),true);
+                    } else if(elapsed%5==0)
+                        aidProgress(player,elapsed);
+                    return;
+                }
+            }
+            if(helper!=null){
+                var o=find(s,helper);
+                if(o==null || !o.isAlive() || !s.getUUID().equals(o.motion.patient) || now>=o.motion.assistUntil) {
+                    release(s);
+                    nextMeet=now;
+                } else face(s,o);
+            }
+            if(helper==null && now>=nextMeet && s.bleedUntil-now>AID_TICKS) {
+                var q=s.group().squad(s);
+                if(q!=null)invite(s,now);
+                else nextMeet=now+10;
+            }
+        } else if(now<downUntil) {
+            halt(s);
+            s.setSoldierPose(now>=downUntil-5?SoldierPose.CROUCH:SoldierPose.DOWNED);
+        } else if(now<staggerUntil-8) {
+            halt(s);
+            if(steps<10) {
+                double d=(10-steps++)/55.;
+                if(room(s,staggerX*d,staggerZ*d,false))step(s,staggerX*d,staggerZ*d);
+            }
+        } else if((riseUntil!=0 && now>=riseUntil) || (downUntil!=0 && now>=downUntil)) {
+            riseUntil=downUntil=0;
+            s.setSoldierPose(SoldierPose.HOLD);
+        }
+    }
+
+    int response(SoldierMob s,long now) {
+        if(s.bleedingOut())return SoldierPose.DOWNED;
+        if(now<downUntil)return now>=downUntil-5?SoldierPose.CROUCH:SoldierPose.DOWNED;
+        if(now<riseUntil)return SoldierPose.CROUCH;
+        if(now<staggerUntil-8)return SoldierPose.HOLD;
+        if(patient!=null && !s.grenadeThrowActive())return aid(s,now);
+        return -1;
+    }
+
     private long proneSince=-1, lastPass=-1000, lastPin=-1000, lastBlast=-1000, pinnedUntil, diveUntil, nextDodge, rollFrom=-1000;
-    private int passes, pullTicks;
+    private int passes;
+    private long nextAid;
     private double rollX,rollZ;
-    private boolean pulled;
     void incoming(SoldierMob s,long now){
         if(now-lastPass<3 || !s.isAlive() || s.isPassenger())return;
         passes=now-lastPass>24?1:Math.min(4,passes+1);
@@ -188,62 +363,66 @@ public final class SoldierMotion {
         return -1;
     }
 
-    private boolean pull(SoldierMob s,SoldierMob o,long now){
-        if(pulled || now>=assistUntil-6 || o.motion.downUntil<=now+6)return false;
-        double dx=s.getX()-o.getX(), dz=s.getZ()-o.getZ(),gap=Math.hypot(dx,dz);
-        if(gap<.75 || gap>1.8 || Math.abs(s.getY()-o.getY())>.18)return false;
-        dx/=gap;dz/=gap;
-        double len=.084;
-        if(!room(s,len*dx,len*dz,false) || !room(o,len*dx,len*dz,false))return false;
-        float yaw=(float)Math.toDegrees(Math.atan2(-dx,dz));
-        o.setYRot(yaw);o.setYBodyRot(yaw);o.setYHeadRot(yaw);
-        s.setYRot(yaw+180);s.setYBodyRot(yaw+180);s.setYHeadRot(yaw+180);
-        step(s,len*dx,len*dz);
-        step(o,len*dx,len*dz);
-        if(pullTicks++==0)o.cue(SoldierField.PULLED);
-        if(pullTicks>=14)pulled=true;
-        note("拖离伤员",now,2);
-        return true;
-    }
+    private static final int AID_TICKS=50;
 
-    private void invite(SoldierMob s,SoldierSquad q,long now){
+    private void invite(SoldierMob s,long now){
         nextMeet=now+10;
-        if(q.mind.stress.mood()==SquadMood.PINNED || fast || now-issued<5)return;
+        if(s.squad()<0 || !s.bleedingOut() || rescuer!=null || helper!=null)return;
         SoldierMob best=null;
-        double range=q.mind.profile.assistRange,dist=range*range;
+        double score=Double.POSITIVE_INFINITY;
         for(var b:s.group().mates(s)){
-            if(b==s || b.squad()!=s.squad() || !(b instanceof SoldierMob o) || !free(o))continue;
+            if(b==s || b.squad()!=s.squad() || b.side()!=s.side() || !(b instanceof SoldierMob o)
+                    || o.level()!=s.level() || !o.isAlive() || o.bleedingOut() || o.isPassenger()
+                    || o.isNoAi() || o.grenadeThrowActive() || o.traverse.active() || o.dazedUntil>now
+                    || o instanceof FriendlySoldier f && (f.boarding() || f.meetingTransport()))continue;
             var m=o.motion;
-            if(m.patient!=null || m.helper!=null || m.downUntil>now || m.pauseUntil>now || m.fast
-                || now-m.issued<5 || !Objects.equals(route,m.route) || stage!=m.stage || o.distanceToSqr(s)>dist)continue;
-            best=o;dist=o.distanceToSqr(s);
+            double distance=o.distanceToSqr(s);
+            if(distance>24*24 || m.patient!=null || m.helper!=null || m.downUntil>now || m.riseUntil>now
+                    || m.staggerUntil>now || m.nextAid>now)continue;
+            double cost=distance+(o.recentlyHurt()?225:0)+(o.pose()==SoldierPose.AIM?144:0)
+                    +(m.fast || m.route!=null || o.frontMarch!=null?100:0)+(o.getNavigation().isDone()?0:36);
+            if(cost<score){best=o;score=cost;}
         }
         if(best==null)return;
-        helper=best.getUUID();best.motion.patient=s.getUUID();
-        best.motion.assistUntil=Math.min(downUntil,now+36);
-        best.motion.kneel=0;best.motion.meetRetry=0;best.motion.pullTicks=0;best.motion.pulled=false;
+        helper=best.getUUID();
+        best.motion.patient=s.getUUID();
+        best.motion.assistUntil=Math.min(s.bleedUntil,now+160);
+        best.motion.kneel=0;
+        best.motion.meetRetry=0;
         stop(best);
+        face(s,best);
     }
+
     private int aid(SoldierMob s,long now){
         var o=find(s,patient);
-        if(o==null || o.squad()!=s.squad() || !free(o) || !s.getUUID().equals(o.motion.helper)
-            || now>=assistUntil || now>=o.motion.downUntil || o.distanceToSqr(s)>225){
+        if(o==null || !o.isAlive() || !o.bleedingOut() || o.squad()!=s.squad() || o.side()!=s.side()
+                || s.isPassenger() || s.dazedUntil>now || !s.getUUID().equals(o.motion.helper)
+                || now>=assistUntil || now>=o.bleedUntil || o.distanceToSqr(s)>28*28){
             release(s);stop(s);version++;return -1;
         }
-        s.getLookControl().setLookAt(o,30,25);
-        if(s.distanceToSqr(o)>3.24 || !s.hasLineOfSight(o)){
-            kneel=0;note("会合同伴",now,3);
-            if(now>=meetRetry && SoldierPathBudget.request(now,s.squad(),s.getId(),false)){
-                meetRetry=now+10;s.getNavigation().moveTo(o,1.05);
+        face(s,o);
+        if(s.distanceToSqr(o)>2.56 || !s.hasLineOfSight(o)){
+            if(kneel>0){
+                s.cue(SoldierField.AID_END);
+                o.cue(SoldierField.AID_END);
             }
-            return SoldierPose.WALK;
+            kneel=0;
+            note("赶往伤员",now,3);
+            if(now>=meetRetry && SoldierPathBudget.request(now,s.squad(),s.getId(),false)){
+                meetRetry=now+10;
+                s.getNavigation().moveTo(o,1.65);
+            }
+            return SoldierPose.RUSH;
         }
-        stop(s);
-        if(kneel>=3 && pull(s,o,now))return SoldierPose.DRAG;
-        if(kneel>=3)pulled=true;
-        if(kneel==0 || kneel==3)s.cue(SoldierField.AID);
+        halt(s);
+        if(kneel==0){
+            kneel=now+1;
+            assistUntil=Math.min(o.bleedUntil,now+AID_TICKS+2);
+            s.cue(SoldierField.AID);
+            o.cue(SoldierField.PULLED);
+        }
         note("扶起同伴",now,3);
-        if(++kneel>=10)o.motion.downUntil=Math.min(o.motion.downUntil,now+4);
+        if(now+1-kneel>=AID_TICKS)o.revive(now);
         return SoldierPose.CROUCH;
     }
     private boolean lag(SoldierMob s){
@@ -259,26 +438,17 @@ public final class SoldierMotion {
     int update(SoldierMob s,SoldierSquad q,long now){
         progress(s,now);
         if(route!=null && !active(now))cancel(s);
-        if(q==null)return -1;
+        if(q==null || s.bleedingOut() || patient!=null)return -1;
         var mind=q.mind;var profile=mind.profile;
         mind.stress.tick(now);
         if(!free(s) || q.skipPick(now)){
-            if(patient!=null){stop(s);version++;}
-            if(helper!=null || patient!=null)release(s);
+            if(helper!=null)release(s);
             if(rollFrom>-1000)s.cue(SoldierField.CANCEL_ROLL);
             rollFrom=-1000;diveUntil=0;proneSince=-1;
             downUntil=pauseUntil=0;
             if(s instanceof FriendlySoldier f && (f.indoors() || f.boarding() || f.inLine()))departed=true;
             return -1;
         }
-        if(now<downUntil){
-            if(helper!=null && find(s,helper)==null)helper=null;
-            if(helper==null && now>=nextMeet && downUntil-now>14)invite(s,q,now);
-            proneSince=-1;
-            return pause(s,helper==null?"起身中":"同伴协助",now,downUntil-now<=5?SoldierPose.CROUCH:SoldierPose.DOWNED);
-        }
-        if(helper!=null)release(s);
-        if(patient!=null)return aid(s,now);
         int dodge=evade(s,now);
         if(dodge>=0)return dodge;
         if(mind.stress.mood()==SquadMood.PINNED && now-impact<=23 && impact>=issued

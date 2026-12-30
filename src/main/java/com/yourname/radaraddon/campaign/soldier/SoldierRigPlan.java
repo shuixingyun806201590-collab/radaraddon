@@ -13,7 +13,7 @@ public final class SoldierRigPlan {
     public static final String[] NAMES = {"stand", "run", "walklow", "strafel", "strafer", "crouch", "hold", "aim", "reload", "highready", "signal", "throw"};
     /** One stride cycle of the lower loop clips, in clip ticks (1 s); blocks per cycle per clip (4 x reach). */
     public static final float CYCLE_TICKS = 20;
-    public static final double[] STRIDE = {0, 1.2, 0.8, 0.64, 0.64, 0};
+    public static final double[] STRIDE = {0, 2.05, 1.35, 0.64, 0.64, 0};
     /** SOLDIER-ANIM2 (card 3.2, r6 S1): the longest blend into the hand sign (its 20 ticks keep the hand up >= 4). */
     public static final int SIGNAL_BLEND_MAX = 6;
 
@@ -83,8 +83,8 @@ public final class SoldierRigPlan {
         float tick;
         if (pose == SoldierPose.SIGNAL) { clip = SIGNAL; tick = Math.max(0, Math.min(SoldierPose.SIGNAL_LEN, since)); }
         else if (pose == SoldierPose.THROW) { clip = THROW; tick = Math.max(0, Math.min(SoldierPose.THROW_LEN, since)); }
-        else if ((int) f0 == SoldierPose.AIM) { clip = AIM; tick = SoldierPose.SHOULDERED; }
-        else if ((int) f0 == SoldierPose.RELOAD) { clip = RELOAD; tick = f1; }
+        else if (pose == SoldierPose.AIM) { clip = AIM; tick = SoldierPose.SHOULDERED; }
+        else if (pose == SoldierPose.RELOAD) { clip = RELOAD; tick = (int)f0 == SoldierPose.RELOAD ? f1 : Math.max(0, since); }
         else { clip = LOW_READY; tick = SoldierPose.mod(age, SoldierPose.HOLD_LOOP); }
         if (clipFor(kind, clip) == LOW_READY && clip != LOW_READY) tick = SoldierPose.mod(age, SoldierPose.HOLD_LOOP);
         return new float[]{clip, tick};

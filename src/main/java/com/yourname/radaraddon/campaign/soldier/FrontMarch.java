@@ -88,7 +88,7 @@ final class FrontMarch {
                 }
                 var nav=s.getNavigation();
                 var path=nav.createPath(new BlockPos(pos.getX(),y,pos.getZ()),0,LEG_RANGE);
-                if(path!=null)nav.moveTo(path,assault?1.24:1.05);
+                if(path!=null)nav.moveTo(path,assault?1.62:1.18);
             }
             return true;
         }

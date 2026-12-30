@@ -76,7 +76,7 @@ final class BionicField {
         if(best==null)return false;
         var nav=actor.getNavigation();
         var path=nav.createPath(best,0);
-        if(path!=null && path.canReach() && nav.moveTo(path,1.15))
+        if(path!=null && path.canReach() && nav.moveTo(path,1.35))
             squad.claims.claim(best.getX()+.5,best.getY(),best.getZ()+.5,actor.member(),now);
         return true; // Even an unreachable roof used this tick's single navigation budget.
     }

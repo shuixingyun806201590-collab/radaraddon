@@ -91,13 +91,11 @@ public final class SoldierFlourish {
         r.frame[j]+=x;r.frame[j+1]+=y;r.frame[j+2]+=z;
     }
 
-    // One cycle starts with left heel contact. Angles at tenths of a cycle,
-    // with the first half tracking the 0.6-block stance travel. At full tuck
-    // an ankle-space solve flipped the thigh as the foot passed under the hip.
-    private static final float[] WALK_HIP={46,39,36,29,17,1,4,25,48,55};
-    private static final float[] WALK_KNEE={-42,-47,-62,-71,-66,-53,-76,-92,-84,-51};
-    private static final float[] RUN_HIP={43,34,35,28,13,-6,-14,15,51,64};
-    private static final float[] RUN_KNEE={-38,-35,-62,-70,-59,-38,-72,-109,-105,-58};
+    // Ten samples per stride, starting at left heel contact.
+    private static final float[] WALK_HIP={24,14,2,-10,-20,-14,2,18,30,28};
+    private static final float[] WALK_KNEE={-12,-18,-14,-10,-22,-44,-52,-38,-18,-10};
+    private static final float[] RUN_HIP={34,20,2,-18,-32,-22,4,28,42,38};
+    private static final float[] RUN_KNEE={-18,-28,-20,-14,-34,-72,-82,-58,-24,-14};
 
     // Periodic cubic Hermite interpolation with shared tangents at the seam.
     private static float cycle(float[] keys,int i,float t) {
@@ -109,7 +107,8 @@ public final class SoldierFlourish {
     private static void stepLeg(SoldierRigState r,int i,float sprint,float weight) {
         if(weight<=0)return;
         double phase=r.lowerFrom!=null && r.lowerFromClip==SoldierRigPlan.RUN?r.lowerFromPhase:r.phase;
-        double p=10*((phase+(i==0?.5:0))%1);
+        double foot=phase+(i==0?.5:0);
+        double p=10*(foot-Math.floor(foot));
         int k=(int)p;
         float t=(float)(p-k);
         float hip=cycle(WALK_HIP,k,t), knee=cycle(WALK_KNEE,k,t);
@@ -138,7 +137,7 @@ public final class SoldierFlourish {
         // The individual lead foot stays forward when kneeling. Hips settle back,
         // shoulders keep travelling forward. Do not reset the yaw of the legs.
         float sink=.008f+.05f*ready+.149f*knee+.118f*load;
-        float height=.695f-.019f*beat*beat+.022f*sprint;
+        float height=.735f-.028f*beat*beat+.018f*sprint;
         if(r.pelvis>=0){
             int j=r.pelvis*9;
             float y=r.frame[j+1];
@@ -169,10 +168,27 @@ public final class SoldierFlourish {
         float sway=beat*run;
         float lean=(6*set+9*aim+6*knee+run*(4+2*sprint)+4*side+5*load)*upright;
         float roll=(-.58f*r.lastLean-10*r.bank+3*sway+2*knee+2*observe)*upright;
-        add(r,r.spine,-lean+breath*idle,-5*sway+6*observe,roll);
+        float dash=sprint*run*upright;
+        float twist=-5*sway*(1-dash)-7*beat*dash;
+        add(r,r.spine,-lean+breath*idle-13*dash,twist+6*observe,roll);
         add(r,b[7],lean-6*aim*upright+2*breath*idle,23*observe+3*sway,-roll*.68f-6*aim*upright);
         float mount=aim*upright;
         boolean tube=SoldierKind.launcher(r.kind);
+        if (dash>0) {
+            float swing=beat*dash, bob=(2*beat*beat-1)*dash;
+            add(r,b[7],13*dash,4*swing,-2*swing);
+            float pitch=tube ? 12*dash+bob : -9*dash+4*bob;
+            float turn=tube ? 2*swing : -12*dash+4*swing;
+            float tilt=tube ? swing : 12*dash+4*swing;
+            for (int i=4;i<=6;i++) {
+                shift(r,b[i],.026f*swing,(tube?.008f:-.061f)*dash+.016f*bob,.031f*dash);
+                add(r,b[i],pitch,turn,tilt);
+            }
+            if (!tube) {
+                add(r,r.leftForearm,7*dash,3*swing,0);
+                add(r,r.rightForearm,5*dash,-3*swing,0);
+            }
+        }
         boolean heavy=r.kind==SoldierKind.LMG;
         float up=(tube?.04f:heavy?.124f:.085f)*mount;
         shift(r,b[7],.072f*mount,-.075f*mount,-.035f*mount);
