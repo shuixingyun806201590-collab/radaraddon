@@ -56,10 +56,19 @@ public final class CannonEntityTest implements CannonFlight.Space {
         check(shot.caliberMm()==gun.caliberMm && shot.baseDamage()==gun.direct(ammo,false));
         check(shot.armorMult()==gun.penetration(ammo) && shot.splashRadiusOuter()==gun.radius(ammo));
         check(shot.splashRadiusFull()==gun.fullRadius(ammo) && shot.armingDistance()==(ammo==CannonAmmo.VT?12:0));
-        int life=gun==AircraftCannonProfile.BELLY_30?96:gun.rapid()?40:60;
+        int life=switch(gun) {
+            case ROTARY_20, HMG_127, HEAVY, TWIN -> 40;
+            case SINGLE_20, SINGLE_30 -> 45;
+            case BELLY_30, SINGLE_40, SINGLE_57, SINGLE_75 -> 60;
+        };
         check(shot.maxAge()==life);
         Vec3 pos=MUZZLE;
-        double drag=gun.sliding()?.9992:gun==AircraftCannonProfile.SINGLE_30?.9988:.998;
+        double drag=switch(gun) {
+            case HMG_127 -> .9965;
+            case SINGLE_30 -> .9988;
+            case BELLY_30, SINGLE_40, SINGLE_57, SINGLE_75 -> .9992;
+            default -> .998;
+        };
         for (int age=1;age<=life;age++) {
             int left=manager.advance(this,-64);
             check(shot.tickCount==age && shot.previous().distanceToSqr(pos)<1e-18);
@@ -106,8 +115,15 @@ public final class CannonEntityTest implements CannonFlight.Space {
             audio(gun);
         }
         check(checks==43);
+        var gun=AircraftCannonProfile.ROTARY_20;
+        var ammo=CannonAmmo.APDS;
+        var inherited=new Vec3(gun.speed(ammo)+250./20,0,0);
+        check(inherited.x==65);
+        wire(gun,ammo,inherited);
+        space.lifecycle(gun,ammo,manager.launch(MUZZLE,inherited,0,null,gun,ammo,true),inherited,manager);
+        System.out.println("PASS server launch and trace packet 52.5 + 12.5 = 65 blocks/tick, 40 steps");
         check(cabin(1,1,true) && !cabin(1,1,false) && !cabin(1,2,true) && !cabin(0,0,true));
         System.out.println("CannonEntityTest PASS payloads="+checks+
-                " trace roundtrip, muzzle, per-tick trajectory, maxAge=40/60/96, removal, cabin, distance crossfades");
+                " trace roundtrip, muzzle, per-tick trajectory, maxAge=40/45/60, removal, cabin, distance crossfades");
     }
 }

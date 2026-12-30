@@ -10,7 +10,13 @@ public final class CannonFlight {
     public static final int FAR_TICKS = 272;
     static final double GRAVITY = .003;
 
+    // Only the slower heavy rounds need extra time to reach a distant surface.
+    public static int farTicks(AircraftCannonProfile gun) {
+        return gun.caliberMm >= 40 ? FAR_TICKS : gun.lifetime();
+    }
+
     static double drag(AircraftCannonProfile gun) {
+        if (gun == AircraftCannonProfile.HMG_127) return .9965;
         return gun.sliding() ? .9992 : gun == AircraftCannonProfile.SINGLE_30 ? .9988 : .998;
     }
 

@@ -3,16 +3,16 @@ package com.yourname.radaraddon.cannon;
 /** Weapon base values. Four shared payloads and a calibre-gated proximity round. */
 public enum AircraftCannonProfile {
     // id, calibre, capacity, interval, volley, speed, damage, cold/hot spread, barrel half-length, shift range, spin-up, warning/limit, cooldown
-    SINGLE_20("aircraft_cannon_20mm", 20, 250, 2, 1, 8.5, 14, .35, .75, 18, 24, 0, 0, 0, 0),
-    SINGLE_30("aircraft_cannon_30mm", 30, 150, 3, 1, 7.6, 28, .45, .95, 20, 28, 0, 0, 0, 0),
-    ROTARY_20("aircraft_cannon_rotary_20mm", 20, 500, 1, 2, 8.8, 14, .85, 1.65, 18, 24, 5, 0, 0, 0),
-    HEAVY("heavy_rotary_cannon_30mm", 30, 800, 1, 3, 8.2, 24, .95, 1.75, 22, 36, 6, 120, 180, 80),
-    TWIN("twin_autocannon_30mm", 30, 250, 1, 2, 8.0, 26, .65, 1.25, 20, 28, 0, 60, 90, 60),
+    SINGLE_20("aircraft_cannon_20mm", 20, 250, 2, 1, 36.0, 14, .35, .75, 18, 24, 0, 0, 0, 0),
+    SINGLE_30("aircraft_cannon_30mm", 30, 150, 3, 1, 32.0, 28, .45, .95, 20, 28, 0, 0, 0, 0),
+    ROTARY_20("aircraft_cannon_rotary_20mm", 20, 500, 1, 2, 42.0, 14, .85, 1.65, 18, 24, 5, 0, 0, 0),
+    HEAVY("heavy_rotary_cannon_30mm", 30, 800, 1, 3, 36.0, 24, .95, 1.75, 22, 36, 6, 120, 180, 80),
+    TWIN("twin_autocannon_30mm", 30, 250, 1, 2, 34.0, 26, .65, 1.25, 20, 28, 0, 60, 90, 60),
     SINGLE_40("aircraft_cannon_40mm", 40, 80, 7, 1, 7.2, 46, .35, .85, 23, 36, 0, 0, 0, 0),
     SINGLE_57("aircraft_cannon_57mm", 57, 60, 10, 1, 7.8, 68, .20, .50, 40, 44, 0, 0, 0, 0),
     SINGLE_75("aircraft_cannon_75mm", 75, 36, 27, 1, 8.2, 96, .18, .45, 37, 44, 0, 0, 0, 0),
-    HMG_127("aircraft_hmg_127mm", 12, 400, 1, 1, 9.2, 9, .55, 1.15, 12.5, 20, 0, 0, 0, 0),
-    BELLY_30("belly_turret_cannon_30mm", 30, 1200, 2, 1, 7.2, 26, .45, .90, 33.8, 28, 0, 0, 0, 0);
+    HMG_127("aircraft_hmg_127mm", 12, 400, 1, 1, 38.0, 9, .55, 1.15, 12.5, 20, 0, 0, 0, 0),
+    BELLY_30("belly_turret_cannon_30mm", 30, 1200, 2, 1, 30.0, 26, .45, .90, 33.8, 28, 0, 0, 0, 0);
 
     public final String id;
     public final double halfLength;
@@ -68,7 +68,10 @@ public enum AircraftCannonProfile {
     }
     public boolean sliding() { return recoil() != FIXED; }
     public int rpm() { return this == SINGLE_40 ? 180 : this == SINGLE_75 ? 45 : 1200 * volley / interval; }
-    public int lifetime() { return this == BELLY_30 ? 96 : rapid() ? 40 : 60; }
+    public int lifetime() {
+        if (rapid()) return 40;
+        return this == SINGLE_20 || this == SINGLE_30 ? 45 : 60;
+    }
     public double speed(CannonAmmo ammo) { return baseSpeed * ammo.speed; }
     public double spread(int burst) { return cold + (hot - cold) * Math.min(20, Math.max(0, burst)) / 20; }
     public double penetration(CannonAmmo ammo) { return ammo.penetration; }

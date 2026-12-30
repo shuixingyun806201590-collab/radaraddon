@@ -148,19 +148,40 @@ public final class AutocannonVfxProfileTest implements VertexConsumer {
             s.age+=s.steps(9025L,false);
             check(s.steps(9025L,false)==0 && s.steps(9025L,true)==1,"avoid double integration");
         }
-        var dive=new CannonStreak(HEAVY,new CannonTracePacket.Trace(72,Vec3.ZERO,new Vec3(1,-7,0),HEI,true));
+        var dive=new CannonStreak(SINGLE_75,new CannonTracePacket.Trace(72,Vec3.ZERO,new Vec3(1,-7,0),HEI,true));
         dive.age=1;
         dive.firedAt=1;
         check(dive.limitAge==CannonFlight.FAR_TICKS && dive.steps(165,false)==164,"dive lifetime and catch-up");
-        System.out.println("Launch sync PASS 26 shots received in one frame preserve 26 flight ages");
+        for (var gun:AircraftCannonProfile.values()) {
+            var fast = new Vec3(gun.speed(APDS)+12.5,0,0);
+            var trace = new CannonTracePacket.Trace(73,Vec3.ZERO,fast,APDS,true);
+            check(CannonStreak.validLaunch(trace), "inherited speed "+gun);
+            var s=new CannonStreak(gun,trace);
+            int cap=gun.caliberMm>=40 ? CannonFlight.FAR_TICKS : gun.lifetime();
+            check(s.limitAge==gun.lifetime() && s.maxTicks()==cap, "level flight "+gun);
+            s.pushHistory(false);
+            check(s.limitAge==cap, "missing chunk "+gun);
+            var down=new CannonStreak(gun,new CannonTracePacket.Trace(74,Vec3.ZERO,new Vec3(0,-fast.x,0),APDS,true));
+            check(down.limitAge==cap && down.maxTicks()==cap, "dive cap "+gun);
+            var leg=new CannonStreak(gun,new CannonTracePacket.Trace(75,Vec3.ZERO,fast,APDS,true,3));
+            leg.pushHistory(false);
+            check(leg.maxTicks()==3 && leg.limitAge==3,"continuation must not regain life");
+        }
+        for (double v : new double[]{0,65,128,128.01,Double.NaN}) {
+            var t = new CannonTracePacket.Trace(76,Vec3.ZERO,new Vec3(v,0,0),APDS,true);
+            check(CannonStreak.validLaunch(t)==(v==65 || v==128),"client velocity bound "+v);
+        }
+        System.out.println("Launch sync PASS 26 shots preserve ages, client accepts 65/128 and rejects over 128");
         for (int i = 0; i < ORDER.length; i++) {
             var fx = CannonVisuals.of(ORDER[i]);
             check(fx.tracer(1) && fx.tracer(2),"sparse volley "+ORDER[i]);
             check(fx.length(5)<fx.length(8) && fx.length(8)<fx.length(11),"speed stretch "+ORDER[i]);
             close(fx.haloWidth(2,.003), fx.tracerWidth(),"muzzle floor");
             check(fx.haloWidth(400,.05)<=4.02,"angular cap");
-            if(i==0) check(fx.length(1)>=5 && fx.length(22)<=7, "light envelope");
-            if(i==1 || i==2) check(fx.length(1)>=8 && fx.length(22)<=11 && fx.smokeLife()>=6
+            close(fx.length(1),fx.tracerLength()*.91,"minimum length");
+            close(fx.length(65),fx.tracerLength()*1.45,"high speed cap");
+            if(i==0) close(fx.length(38),8.7,"light envelope");
+            if(i==1 || i==2) check(fx.length(1)>=8 && fx.length(30)<=14.07 && fx.smokeLife()>=6
                     && fx.smokeLife()<=10,"medium envelope");
             double prev=-1;
             for(int n=0;n<=40;n++) {

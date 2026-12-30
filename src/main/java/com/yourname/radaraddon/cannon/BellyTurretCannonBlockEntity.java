@@ -50,8 +50,9 @@ public final class BellyTurretCannonBlockEntity extends AircraftCannonBlockEntit
     }
     public TurretLaunch launch(Object ship,float partial) {
         var ammo=nextAmmo();
-        return ammo==null ? null : TurretLaunch.from(ship,localMuzzle(partial),localBore(partial),
-                level.isClientSide,ammo,dispersion);
+        if (ammo==null) return null;
+        if (partial==1) return TurretLaunch.fromPose(ship,mountCenter(),rest(),pose,level.isClientSide,ammo,dispersion);
+        return TurretLaunch.from(ship,localMuzzle(partial),localBore(partial),level.isClientSide,ammo,dispersion);
     }
     VoxelShape collision() {
         float heading=rest()+pose.yaw();

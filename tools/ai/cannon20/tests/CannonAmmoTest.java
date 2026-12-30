@@ -138,11 +138,18 @@ public final class CannonAmmoTest {
     }
 
     static void rates() {
+        eq(ROTARY_20.speed(HEI),42);
+        eq(HMG_127.speed(HEI),38);
+        eq(SINGLE_20.speed(HEI),36);
+        eq(HEAVY.speed(HEI),36);
+        eq(TWIN.speed(HEI),34);
+        eq(SINGLE_30.speed(HEI),32);
+        eq(BELLY_30.speed(HEI),30);
         heavySingle(SINGLE_40,80,23,36,180,7.2,.35,.85,46,7,7,6);
         heavySingle(SINGLE_57,60,40,44,120,7.8,.20,.50,68,10);
         heavySingle(SINGLE_75,36,37,44,45,8.2,.18,.45,96,27,27,26);
         ok(ROTARY_20.capacity==500 && ROTARY_20.rpm()==2400);
-        eq(ROTARY_20.speed(API),8.8); eq(ROTARY_20.spread(0),.85); eq(ROTARY_20.spread(20),1.65);
+        eq(ROTARY_20.speed(API),42); eq(ROTARY_20.spread(0),.85); eq(ROTARY_20.spread(20),1.65);
         System.out.println("Rotary 20mm PASS 500 rounds, 2400 RPM");
     }
 
@@ -170,7 +177,7 @@ public final class CannonAmmoTest {
     public static void main(String[] args) {
         ok(AircraftCannonProfile.values().length==10 && CannonAmmo.values().length==5);
         ok(HMG_127.capacity==400 && HMG_127.rpm()==1200 && HMG_127.range==20 && !HMG_127.accepts(VT));
-        eq(HMG_127.direct(HEI,false),9); eq(HMG_127.speed(HEI),9.2);
+        eq(HMG_127.direct(HEI,false),9);
         var stream = new CannonCycle(HMG_127);
         for (int tick=0; tick<100; tick++) {
             ok(stream.advance(true,400-tick)==1);

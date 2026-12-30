@@ -81,8 +81,7 @@ public final class CannonTraces {
         pending=true;
         for (var trace : packet.traces()) {
             if (!packet.gun().accepts(trace.ammo())) continue;
-            double speedSq = trace.velocity().lengthSqr();
-            if (!(speedSq > 1e-10 && speedSq <= 128 * 128) || !Double.isFinite(trace.muzzle().lengthSqr())) continue;
+            if (!CannonStreak.validLaunch(trace)) continue;
             CannonStreak prior=ACTIVE.remove(trace.id());
             if (ACTIVE.size() >= CAPACITY) ACTIVE.remove(ACTIVE.keySet().iterator().next());
             CannonStreak streak = new CannonStreak(packet.gun(), trace);
@@ -266,6 +265,11 @@ final class CannonStreak {
     }
     boolean terminal, loaded, rewound;
 
+    static boolean validLaunch(CannonTracePacket.Trace trace) {
+        double speedSq = trace.velocity().lengthSqr();
+        return speedSq > 1e-10 && speedSq <= 128 * 128 && Double.isFinite(trace.muzzle().lengthSqr());
+    }
+
     CannonStreak(AircraftCannonProfile gun, CannonTracePacket.Trace trace) {
         this.gun = gun;
         fx = CannonVisuals.of(gun);
@@ -274,10 +278,10 @@ final class CannonStreak {
         from = trace.muzzle();
         velocity = trace.velocity();
         continuation = trace.remainingTicks()>0;
-        limitAge = continuation ? trace.remainingTicks() : velocity.y < -.5 ? CannonFlight.FAR_TICKS : gun.lifetime();
+        limitAge = continuation ? trace.remainingTicks() : velocity.y < -.5 ? CannonFlight.farTicks(gun) : gun.lifetime();
     }
 
-    int maxTicks() { return continuation ? limitAge : CannonFlight.FAR_TICKS; }
+    int maxTicks() { return continuation ? limitAge : CannonFlight.farTicks(gun); }
 
     // No reference to the old streak survives the handoff. Only the fixed-length tail crosses the bend.
     void join(CannonStreak previous) {
@@ -287,7 +291,7 @@ final class CannonStreak {
     }
 
     void pushHistory(boolean loaded) {
-        if (!loaded && !continuation) limitAge=CannonFlight.FAR_TICKS;
+        if (!loaded && !continuation) limitAge=CannonFlight.farTicks(gun);
         count=Math.min(count+1,path.length);
         System.arraycopy(path,0,path,1,count-1);
         // Use the true hit for the optical join. The physics start has a small clearance offset.

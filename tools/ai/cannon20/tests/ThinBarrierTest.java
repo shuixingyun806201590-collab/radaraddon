@@ -138,20 +138,67 @@ public final class ThinBarrierTest {
         }
     }
 
+    // A full-speed pass, one missing column, then a thin ship voxel in a rotated storage frame.
+    private static void mixedPass(Method yardClip, boolean entityFirst) {
+        BlockPos cell = new BlockPos(28_672_001, 95, -28_671_999);
+        Wall wall = new Wall(cell, plate(Direction.Axis.Z, .5, 1./16), null);
+        Vec3 center = Vec3.atCenterOf(cell);
+        var space = new CannonFlight.Space() {
+            Vec3 point;
+            int runs, gaps;
+            public boolean loaded(int x, int z) { return x != 2; }
+            public boolean far(AutocannonShot shot, Vec3 a, Vec3 b) {
+                check(Math.abs(a.x-32)<EPS && Math.abs(b.x-48)<EPS,"gap boundaries " + a + " to " + b);
+                gaps++;
+                return false;
+            }
+            public boolean sweep(AutocannonShot shot, Vec3 a, Vec3 b) {
+                runs++;
+                Vec3 first=center.add(0,0,a.x-60), last=center.add(0,0,b.x-60);
+                Vec3[] seg;
+                try {
+                    seg=(Vec3[])yardClip.invoke(null,first,last,new AABB(cell));
+                } catch (ReflectiveOperationException e) {
+                    throw new AssertionError(e);
+                }
+                if (seg==null) return false;
+                var hull=wall.dda(seg[0],seg[1],seg[0],seg[1]);
+                hit(hull,cell,Direction.NORTH,center);
+                Vec3 stop=new Vec3(60+hull.getLocation().z-center.z,a.y,a.z);
+                double x=entityFirst ? 52 : 64;
+                Vec3 entry=CannonContact.entityEntry(new AABB(x,63,0,x+1./64,65,1),a,stop);
+                check((entry!=null)==entityFirst,"entity behind armour");
+                point=entry==null ? stop : entry;
+                return true;
+            }
+        };
+        var manager=new AutocannonBallisticsManager(null);
+        var gun=AircraftCannonProfile.ROTARY_20;
+        Vec3 v=new Vec3(gun.speed(CannonAmmo.APDS)+12.5,0,0);
+        var shot=manager.launch(new Vec3(13,64,.5),v,0,null,gun,CannonAmmo.APDS,true);
+        check(manager.advance(space,-64)==0 && shot.tickCount==1,"single step");
+        check(space.runs==2 && space.gaps==1,"loaded runs");
+        check(Math.abs(space.point.x-(entityFirst ? 52.0-.06 : 60))<EPS,"first contact " + space.point);
+    }
+
     public static void main(String[] args) throws Exception {
         net.minecraft.SharedConstants.tryDetectVersion();
         net.minecraft.server.Bootstrap.bootStrap();
         Method yardClip = WorldShipRayClip.class.getDeclaredMethod("clipSegmentToBox", Vec3.class, Vec3.class, AABB.class);
         yardClip.setAccessible(true);
+        mixedPass(yardClip,true);
+        mixedPass(yardClip,false);
+        System.out.println("PASS 65 blocks/tick with a 16-block gap, entity before/behind rotated ship voxel");
         Set<Double> speeds = new HashSet<>();
         for (AircraftCannonProfile gun : AircraftCannonProfile.values())
             for (CannonAmmo ammo : CannonAmmo.values()) if (gun.accepts(ammo)) speeds.add(gun.speed(ammo));
-        check(speeds.contains(7.2) && speeds.contains(11.0), "speed endpoints");
+        check(speeds.contains(7.2) && speeds.contains(52.5), "speed endpoints");
+        speeds.add(AircraftCannonProfile.ROTARY_20.speed(CannonAmmo.APDS)+250./20);
         for (double speed : speeds) for (Direction d : Direction.values()) {
             exercise(yardClip, new BlockPos(-16, 64, 31), d, speed);
             exercise(yardClip, new BlockPos(28_672_001, 95, -28_671_999), d, speed);
         }
-        System.out.printf("ThinBarrierTest PASS speeds=%d (7.2..11) directions=6 thickness=1/16 hits=%d clear=%d waterlogged_doors=%d checks=%d%n",
+        System.out.printf("ThinBarrierTest PASS speeds=%d (7.2..65) directions=6 thickness=1/16 hits=%d clear=%d waterlogged_doors=%d checks=%d%n",
                 speeds.size(), shots, misses, realDoors, checks);
     }
 }

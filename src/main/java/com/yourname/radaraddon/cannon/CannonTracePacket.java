@@ -98,7 +98,7 @@ public record CannonTracePacket(ResourceLocation dimension, AircraftCannonProfil
             // Include distant observers of the full flight corridor.
             for (Trace trace : traces) {
                 Vec3 v = trace.velocity;
-                int ticks = trace.remainingTicks>0 ? trace.remainingTicks : CannonFlight.FAR_TICKS;
+                int ticks = trace.remainingTicks>0 ? trace.remainingTicks : CannonFlight.farTicks(gun);
                 double t = Math.max(0, Math.min(ticks,
                         eye.subtract(trace.muzzle).dot(v) / Math.max(1e-9, v.lengthSqr())));
                 if (eye.distanceToSqr(trace.muzzle.add(v.scale(t))) <= CannonHitPacket.FX_RANGE * CannonHitPacket.FX_RANGE) {

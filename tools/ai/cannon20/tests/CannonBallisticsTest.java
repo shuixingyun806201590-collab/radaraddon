@@ -108,13 +108,15 @@ public final class CannonBallisticsTest implements CannonFlight.Space {
         gap(new Vec3(-20,128,19),new Vec3(39,1,-39),true,-1);
         gap(new Vec3(-32,125,-48),new Vec3(0,-3,43),true,-2);
         gap(new Vec3(-16,122,7),new Vec3(-42,0,0),false,-3);
-        // Normal muzzle speed: an entire tick inside the absent strip, then a hit immediately on return.
+        gap(new Vec3(13,128,.5),new Vec3(65,0,0),false,3);
+        gap(new Vec3(.5,128,3),new Vec3(0,0,-65),true,-3);
+        // Keep a slower round in the absent strip for an entire tick before it hits on return.
         var manager=new AutocannonBallisticsManager(null);
         var map=new CannonBallisticsTest();
         map.record=true;
         map.gap=1;
         map.panel=wall(false,32.02,1);
-        var shot=shoot(manager,new Vec3(13,128,.5),VELOCITY);
+        var shot=manager.launch(new Vec3(13,128,.5),new Vec3(SINGLE_75.speed(API),0,0),0,null,SINGLE_75,API,false);
         require(manager.advance(map,BOTTOM)==1 && map.sweeps==1,"leaving loaded space");
         require(manager.advance(map,BOTTOM)==1 && map.sweeps==1,"empty tick");
         require(manager.advance(map,BOTTOM)==0 && map.sweeps==2 && map.hits==1,"re-entry tick");
@@ -196,7 +198,9 @@ public final class CannonBallisticsTest implements CannonFlight.Space {
         var map=new CannonBallisticsTest();
         map.unloaded=!loaded;
         // Impact on tick 40, matching the work count of the unloaded expiry case.
-        map.panel=wall(false,311.125,1);
+        double drag=CannonFlight.drag(HEAVY);
+        double reach=VELOCITY.x*(1-Math.pow(drag,40))/(1-drag);
+        map.panel=wall(false,reach-1,1);
         Vec3[] barrels=new Vec3[guns];
         for(int i=0;i<guns;i++) barrels[i]=ORIGIN.add(0,0,i*1.5);
         long[] nanos=new long[measured];
@@ -231,6 +235,6 @@ public final class CannonBallisticsTest implements CannonFlight.Space {
         limits();
         benchmark(false);
         benchmark(true);
-        System.out.println("CannonBallisticsTest PASS 6 mixed paths, re-entry, thin plates, lifetime, capacity, cleanup");
+        System.out.println("CannonBallisticsTest PASS 8 mixed paths (including +/-65), re-entry, thin plates, lifetime, capacity, cleanup");
     }
 }

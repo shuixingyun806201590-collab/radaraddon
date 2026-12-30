@@ -26,6 +26,15 @@ public record TurretLaunch(Vec3 muzzle, Vec3 velocity) {
         return axis.scale(GUN.speed(ammo)).add(inherited);
     }
 
+    // The sight receives hundredths of a degree. Use that same pose for the shot without rounding servo motion.
+    static TurretLaunch fromPose(Object ship, Vec3 center, float rest, BellyTurretAim pose,
+                                 boolean render, CannonAmmo ammo, int spray) {
+        if (!render) pose=BellyTurretAim.unpack(pose.packed());
+        float heading=rest+pose.yaw();
+        return from(ship,BellyTurretAim.muzzle(center,heading,pose.pitch()),
+                BellyTurretAim.direction(heading,pose.pitch()),render,ammo,spray);
+    }
+
     static TurretLaunch from(Object ship, Vec3 origin, Vec3 bore, boolean render, CannonAmmo ammo, int spray) {
         Vec3 muzzle=ship==null ? origin : VsPhysics.pointToWorld(ship,origin,render);
         Vec3 axis=ship==null ? bore : VsPhysics.directionToWorld(ship,bore,render);
@@ -45,14 +54,18 @@ public record TurretLaunch(Vec3 muzzle, Vec3 velocity) {
                 return true;
             }
         };
+        return impact(space,level.getMinBuildHeight()) ? space.hit : null;
+    }
+
+    boolean impact(CannonFlight.Space space, int bottom) {
         Vec3 p=muzzle, v=velocity;
         for (int tick=0; tick<GUN.lifetime(); tick++) {
             Vec3 next=p.add(v);
-            if (CannonFlight.walk(space,null,p,next)) return space.hit;
-            if (next.y<level.getMinBuildHeight()) break;
+            if (CannonFlight.walk(space,null,p,next)) return true;
+            if (next.y<bottom) break;
             p=next;
             v=CannonFlight.velocity(GUN,v);
         }
-        return null;
+        return false;
     }
 }

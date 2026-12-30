@@ -70,7 +70,7 @@ public final class AutocannonShot {
     public double splashRadiusFull() { return profile.fullRadius(ammo); }
     public double splashRadiusOuter() { return profile.radius(ammo); }
     public double armingDistance() { return ammo == CannonAmmo.VT ? CannonVtFuse.MIN_DISTANCE : 0; }
-    public int maxAge() { return extended ? CannonFlight.FAR_TICKS : profile.lifetime(); }
+    public int maxAge() { return extended ? CannonFlight.farTicks(profile) : profile.lifetime(); }
 
     void armAt(Vec3 relativePoint) { fusePoint=relativePoint; }
 

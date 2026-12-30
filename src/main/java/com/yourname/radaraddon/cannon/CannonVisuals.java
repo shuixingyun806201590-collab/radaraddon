@@ -42,7 +42,7 @@ public record CannonVisuals(AircraftCannonProfile reference, int cadence,
     public double coreWidth() { return tracerWidth / 3.2; }
     public double haloWidth() { return tracerWidth; }
     public double length(double speed) {
-        return tracerLength * Math.max(.91,Math.min(1.13,Math.sqrt(Math.max(0,speed)/8)));
+        return tracerLength * Math.max(.91,Math.min(1.45,Math.sqrt(Math.max(0,speed)/8)));
     }
     public double revealedLength(double speed, double traveled) {
         if (traveled<=0) return 0;

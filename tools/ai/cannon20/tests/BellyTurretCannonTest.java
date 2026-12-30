@@ -6,6 +6,7 @@ import com.yourname.radaraddon.rcws.RcwsAimFrame;
 import com.yourname.radaraddon.rcws.RcwsBallistics.Vec3d;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
+import static com.yourname.radaraddon.cannon.AircraftCannonProfile.BELLY_30;
 import static com.yourname.radaraddon.cannon.BellyTurretAim.*;
 import static com.yourname.radaraddon.cannon.CannonAmmo.*;
 
@@ -47,6 +48,7 @@ public final class BellyTurretCannonTest {
     private static void targeting() {
         var dim=new ResourceLocation("minecraft","overworld");
         Vec3 point=new Vec3(0,0,-360),mouse=new Vec3(-1,0,0);
+        Vec3 inherited=new Vec3(.2,0,0);
         require(input(1,point,mouse)==point && input(2,null,mouse)==mouse && input(0,null,mouse)==null,"input modes");
         require(FlightPhotoSource.useIntegral(false,false,true) && !FlightPhotoSource.useIntegral(true,false,true)
                 && !FlightPhotoSource.useIntegral(false,true,true) && !FlightPhotoSource.useIntegral(false,false,false),"source order");
@@ -57,32 +59,35 @@ public final class BellyTurretCannonTest {
                     new OpticalVisibilityResult(OpticalVisibility.CLEAR,point,1,"ok"));
             require(track.acquire(obs,5) && TurretLock.measured(track,6,99),"PT or AREA lock retained off camera");
             if (target.shipId()>0) require(!TurretLock.measured(track,6,77),"own hull");
-            Vec3 axis=sight(mouse,mouse,point,v,Vec3.ZERO,new Vec3(.2,0,0),7.2);
+            Vec3 axis=sight(mouse,mouse,point,v,Vec3.ZERO,inherited,BELLY_30.speed(HEI));
             require(axis.z<-.99 && axis.y>0,"lock has priority and drop compensation");
             // Drag slows lateral inheritance too. Compare at the plane crossing.
-            Vec3 a=Vec3.ZERO, flight=axis.scale(7.2).add(.2,0,0);
-            for (int tick=0; tick<96; tick++) {
+            Vec3 a=Vec3.ZERO, flight=TurretLaunch.velocity(axis,inherited,HEI,0);
+            boolean crossed=false;
+            for (int tick=0; tick<BELLY_30.lifetime(); tick++) {
                 if (a.z+flight.z<=point.z) {
                     double fraction=(point.z-a.z)/flight.z;
                     near(a.x+flight.x*fraction,v.x*(tick+fraction));
                     near(a.y+flight.y*fraction,0);
+                    crossed=true;
                     break;
                 }
                 a=a.add(flight);
-                flight=CannonFlight.velocity(AircraftCannonProfile.BELLY_30,flight);
+                flight=CannonFlight.velocity(BELLY_30,flight);
             }
+            require(crossed,"round expired before reaching lock");
             require(!TurretLock.measured(track,12,99),"stale measurement");
             track.clear();
-            require(!TurretLock.measured(track,6,99) && sight(mouse,null,null,v,Vec3.ZERO,Vec3.ZERO,7.2)==mouse,"release");
+            require(!TurretLock.measured(track,6,99) && sight(mouse,null,null,v,Vec3.ZERO,Vec3.ZERO,BELLY_30.speed(HEI))==mouse,"release");
         }
     }
     private static Vec3 ground(BellyTurretAim aim,Vec3 center) {
         Vec3 at=muzzle(center,aim.yaw(),aim.pitch());
         Vec3 v=TurretLaunch.velocity(direction(aim.yaw(),aim.pitch()),Vec3.ZERO,HEI,0);
-        for(int tick=0; tick<96; tick++) {
+        for(int tick=0; tick<BELLY_30.lifetime(); tick++) {
             if (at.y+v.y<=0) return at.add(v.scale(-at.y/v.y));
             at=at.add(v);
-            v=CannonFlight.velocity(AircraftCannonProfile.BELLY_30,v);
+            v=CannonFlight.velocity(BELLY_30,v);
         }
         throw new AssertionError("ground not reached");
     }
@@ -99,7 +104,7 @@ public final class BellyTurretCannonTest {
             Vec3 target=new Vec3(0,0,145+muzzle(center,0,start.pitch()).z);
             java.util.function.Function<BellyTurretAim,Vec3> at=p->sight(null,
                     mode==MOUSE ? target : null,mode==MOUSE ? null : target,Vec3.ZERO,
-                    muzzle(center,p.yaw(),p.pitch()),Vec3.ZERO,7.2);
+                    muzzle(center,p.yaw(),p.pitch()),Vec3.ZERO,BELLY_30.speed(HEI));
             var stale=start.follow(at.apply(start),frame,0,mode);
             require(stale.ready() && ground(stale,center).distanceTo(target)>2,"pre-step muzzle counterexample");
             var corrected=start.converge(frame,0,mode,at);
@@ -117,7 +122,7 @@ public final class BellyTurretCannonTest {
         mechanics();
         targeting();
         movingMuzzle();
-        var gun=AircraftCannonProfile.BELLY_30;
+        var gun=BELLY_30;
         var belt=new CannonMagazine(gun);
         require(belt.rounds()==1200 && gun.rpm()==600 && gun.interval==2,"capacity/cadence");
         belt.restore(0,null);
@@ -127,7 +132,9 @@ public final class BellyTurretCannonTest {
             require(!burst.explosionFlash() && !burst.explosionSfx(),"kinetic");
         }
         near(gun.radius(HEI),2.8); near(gun.direct(HEI,false),26);
-        near(gun.speed(HEI),7.2); near(gun.spread(0),.45); near(gun.spread(25),.90);
+        near(gun.speed(HEI),30); near(gun.speed(APDS),37.5);
+        require(gun.lifetime()==60,"flight window");
+        near(gun.spread(0),.45); near(gun.spread(25),.90);
         var fx=CannonVisuals.of(gun);
         near(fx.tracerWidth(),.105); near(fx.tracerLength(),9.7); near(fx.shockRadius(),.9);
         require(fx.gunGasCount()==10,"smoke");
