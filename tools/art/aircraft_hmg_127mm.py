@@ -37,7 +37,7 @@ def jacket(mesh):
     # tube behind them is independent and continues up to the muzzle.
     mesh.turn([(-4.50,.285,None),(-4.50,.57,2),(-4.42,.65,4),
                (-4.11,.65,2),(-4.07,.59,3),(-3.94,.59,1),(-3.9,.64,4),
-               (-3.31,.64,2),(-3.22,.55,1),(20.50,.55,1)])
+               (-3.31,.64,2),(-3.22,.55,1),(20.50,.55,"tube")])
     mesh.span(art.ring(-3.05,.285),art.ring(-4.50,.285),0)
     mesh.disc(art.ring(-3.05,.285),0,False)
     mesh.turn([(-2.75,.54,None),(-2.75,.93,2),(-2.63,1.07,4),

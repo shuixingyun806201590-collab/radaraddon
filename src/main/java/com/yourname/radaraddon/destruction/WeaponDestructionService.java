@@ -98,6 +98,15 @@ public final class WeaponDestructionService extends SavedData {
     /** Exact-cell damage for heat and a resolved kinetic contact. Position is a storage cell,
      * never a guessed world coordinate. The caller owns penetration energy, this owns settlement. */
     public static boolean damageCell(ServerLevel level,BlockPos pos,double amount,boolean immediate){
+        return damageCell(level,pos,amount,immediate,false);
+    }
+
+    /** Keep protection events, but let the shot's own packet supply all audiovisual feedback. */
+    public static boolean cannonContact(ServerLevel level,BlockPos pos,double amount){
+        return damageCell(level,pos,amount,true,true);
+    }
+
+    private static boolean damageCell(ServerLevel level,BlockPos pos,double amount,boolean immediate,boolean customFeedback){
         if(!level.getServer().isSameThread())throw new IllegalStateException("Contact damage requires server thread");
         if(amount<1||!Double.isFinite(amount)||!VsPhysics.isLiveLevel(level)
             ||level.getChunkSource().getChunkNow(pos.getX()>>4,pos.getZ()>>4)==null)return false;
@@ -117,7 +126,8 @@ public final class WeaponDestructionService extends SavedData {
         job.domains.add(domain);
         var cell=service.sample(level,job,domain,pos);if(cell==null||cell==EMPTY||cell.hardness==Double.MAX_VALUE){INDEX.remove(job);return false;}
         cell.dose=amount;cell.kinetic=true;job.ray=request.profile().rays();job.contact=true;
-        if(MinecraftForge.EVENT_BUS.post(new ExplosionEvent.Start(level,descriptor(level,request,domain.origin)))){INDEX.remove(job);return false;}
+        job.customFeedback=customFeedback;
+        if(MinecraftForge.EVENT_BUS.post(new ExplosionEvent.Start(level,descriptor(level,request,domain.origin,customFeedback)))){INDEX.remove(job);return false;}
         if(immediate){
             job.commits=new ArrayList<>(List.of(cell));service.filterEvents(level,job);
             if(!cell.committed)service.commit(level,job,cell);

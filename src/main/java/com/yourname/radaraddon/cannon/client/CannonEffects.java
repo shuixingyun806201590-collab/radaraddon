@@ -243,7 +243,8 @@ public final class CannonEffects {
         }
         double r=fx.smokeDiameter*.5;
         Vec3 center=at.add(normal.scale(.29*fx.radius));
-        spawn(CORE,center,normal,Vec3.ZERO,fx.flashTicks,fx.radius,1,1);
+        boolean small=fx==BlastProfile.COMPACT || fx==BlastProfile.MEDIUM;
+        spawn(small ? EMBER : CORE,center,small ? Vec3.ZERO : normal,Vec3.ZERO,fx.flashTicks,fx.radius,1,1);
         if (quality==0) return;
         boolean compact=fx==BlastProfile.COMPACT;
         spawn(SOOT,center,normal.scale(.036),Vec3.ZERO,fx.smokeTicks,r,compact ? .65 : .84,.64);
@@ -256,12 +257,12 @@ public final class CannonEffects {
             spawn(SOOT,center,lift,Vec3.ZERO,
                     fx.smokeTicks*(.77+.23*k),r*(.60+.17*k),compact ? .49 : .84,.79);
         }
-        if (normal.y>.55) {
-            int count=(compact ? 2 : 4)*quality;
+        if (!small && normal.y>.55) {
+            int count=4*quality;
             for (int i=0; i<count; i++) {
                 double a=phase+i*(2*Math.PI/count)+noise()*.13;
                 Vec3 drift=new Vec3(Math.cos(a),.078,Math.sin(a)).scale(vary(.29*r));
-                spawn(SOIL,at,drift,Vec3.ZERO,.54*fx.smokeTicks,.48*r,compact ? .31 : .53,.74);
+                spawn(SOIL,at,drift,Vec3.ZERO,.54*fx.smokeTicks,.48*r,.53,.74);
             }
         }
         sparks(at,normal,fx,quality==2 ? fx.sparks : fx.sparks/2);

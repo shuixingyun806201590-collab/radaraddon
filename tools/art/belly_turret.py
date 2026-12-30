@@ -254,7 +254,7 @@ def perforated(m, start, end, radius, flat, wall, count, side_only):
 def barrel(m):
     # Tapered tube with a recessed black core underneath the perforated jacket.
     m.turn([(-20.3,.63,0),(-19.51,.63,1),(-19.44,.76,4),(-19.16,.76,2),
-            (-19.08,.65,1),(-4.16,.786,[2,3,4,3,2,3,2,1,1,2,1,2]),
+            (-19.08,.65,1),(-4.16,.786,'tube'),
             (-4.08,.89,4),(-3.75,.89,2),(-3.57,.79,1),(2.37,.79,1)],y=BORE)
     # Flat-sided muzzle device, five open cross ports and a soot-darkened stepped mouth.
     a,b=MUZZLE+.74,-20.61

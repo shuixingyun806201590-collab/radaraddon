@@ -23,6 +23,7 @@ import net.minecraftforge.fml.common.Mod;
 @Mod.EventBusSubscriber(modid="radaraddon",value=Dist.CLIENT,bus=Mod.EventBusSubscriber.Bus.MOD)
 public final class TankModels {
     private static final RenderType PLATE = RenderType.entityCutout(new ResourceLocation("radaraddon","textures/block/tank_plate.png"));
+    private static final RenderType GUN = RenderType.entityCutout(new ResourceLocation("radaraddon","textures/block/tank_gun_finish.png"));
     private static final Tube LIGHT = new Tube(105), LONG = new Tube(120), AUTO = new Tube(125);
     private static final Mesh HEAD = new Mesh(), CASE = new Mesh();
     static {
@@ -67,7 +68,7 @@ public final class TankModels {
             int c=be.caliber();
             Tube tube=c==105 ? LIGHT : c==120 ? LONG : AUTO;
             begin(be,be.facing(),pt,pose);
-            var out=buf.getBuffer(PLATE);
+            var out=buf.getBuffer(GUN);
             tube.shield.draw(pose,out,light,overlay);
             pose.mulPose(Axis.XP.rotationDegrees(be.pitch(pt)));
             float age=be.shotAge(pt);
@@ -107,7 +108,7 @@ public final class TankModels {
 
     /** Fixed mantlet, elevating cradle, recoiling barrel and moving lock are four independent frames. */
     static final class Tube {
-        private static final int OLIVE=0, FIELD=13, EDGE=2, RUBBER=1, SEAM=3,
+        private static final int OLIVE=0, FIELD=13, SOOT=14, EDGE=2, RUBBER=1, SEAM=3,
                 GUNMETAL=5, STEEL=4, CHROME=6, BORE=7, GLASS=8, GLINT=9;
         final Mesh shield=new Mesh(), cradle=new Mesh(), barrel=new Mesh(), slide=new Mesh(), wedge=new Mesh();
 
@@ -323,7 +324,7 @@ public final class TankModels {
             barrel.section(0,0,tip+2.58,bore,tip,bore,BORE);
             barrel.section(0,0,tip,bore,tip,r-.14,SEAM);
             barrel.section(0,0,tip,r-.14,tip+.22,r+.1,STEEL);
-            barrel.section(0,0,tip+.22,r+.1,tip+1.9,r+.1,GUNMETAL);
+            barrel.section(0,0,tip+.22,r+.1,tip+1.9,r+.1,SOOT);
             barrel.section(0,0,tip+1.9,r+.1,tip+2.3,r,SEAM);
             if(c!=120) return;
             // Split metal band and a low 1.5 px optical shoe. Prism faces the sight, not the target.
@@ -352,7 +353,11 @@ public final class TankModels {
                 minU=Math.min(minU,u); maxU=Math.max(maxU,u);
                 minV=Math.min(minV,v); maxV=Math.max(maxV,v);
             }
-            double u0=(mat%4)*16+8-(maxU+minU)*.5;
+            // Narrow axial facets sample consecutive brush strokes around the sleeve.
+            double column=8;
+            if (maxU-minU<=2.8 && maxV-minV>1 && Math.abs(across.z)>.98)
+                column=2+Math.floorMod((int)Math.round(Math.atan2(n.y,n.x)*6/Math.PI),12)+.5;
+            double u0=(mat%4)*16+column-(maxU+minU)*.5;
             double v0=(mat/4)*16+8-(maxV+minV)*.5;
             for (Vec3 point:corners) {
                 Vec3 delta=point.subtract(a);

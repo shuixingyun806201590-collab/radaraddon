@@ -10,6 +10,7 @@ import static com.yourname.radaraddon.audio.RadarPcmMixer.*;
 
 /** Only the writer touches Java Sound. Only the loader touches resources and native Vorbis. */
 public final class IndependentAudioOutput {
+    private static final boolean TRACE_CANNON = Boolean.getBoolean("radaraddon.cannon.audio.log");
     private static final System.Logger LOG = System.getLogger("radaraddon.audio");
     private static final AudioFormat FORMAT = new AudioFormat(RATE, 16, 2, true, false);
     private static final RadarSoundCatalog.Resources BUILTIN = (ns, path) -> {
@@ -149,6 +150,9 @@ public final class IndependentAudioOutput {
                     if (r.generation != seen) { r.handle.finish(); continue; }
                     mixer.play(r.handle, clip.samples(), clip.volume(), clip.pitch(), clip.range() * r.distanceScale,
                             r.delay - Math.max(0, clock - r.submitted));
+                    if (TRACE_CANNON && r.name.startsWith("cannon_mix.blast.") && r.handle.active())
+                        LOG.log(System.Logger.Level.INFO, "[CANNON_PCM] mixer event=" + r.name
+                                + " asset=" + clip.asset().replace(":", ":sounds/") + " reach=" + clip.range());
                 }
                 if (seen != generation) continue;
                 try {

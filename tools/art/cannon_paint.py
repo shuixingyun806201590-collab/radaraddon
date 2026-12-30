@@ -16,8 +16,6 @@ else:
 
 
 def paint(write):
-    colors = {ImageColor.getrgb(c) for c in (*art.COLORS, cannon_pixels.BRASS_EDGE,
-                                             cannon_pixels.GUIDE_SEAM)}
     for name, image in ((art.GUN, cannon_pixels.steel(False, art.atlas()[0])),
                         (art.SINGLE, cannon_pixels.steel(True, art.heavy_atlas()[0])),
                         (belly_turret.NAME, belly_turret.sheet()[0])):
@@ -26,13 +24,15 @@ def paint(write):
             image.save(path)
         with Image.open(path) as actual:
             assert actual.size == (256,256) and actual.tobytes() == image.tobytes(), path
-            assert {rgb for _,rgb in actual.getcolors()} == colors, name
+            required = (cannon_pixels.SEAM, cannon_pixels.SILVER, *cannon_pixels.HEAT)
+            colors = set(actual.getdata())
+            assert all(ImageColor.getrgb(c) in colors for c in required), name
             for i in range(6):
                 y = 128 + 21*i
-                assert actual.crop((0,y,126,y+21)).getcolors() == [(126*21, ImageColor.getrgb(art.COLORS[i]))]
-            assert actual.crop((134,4,148,20)).getcolors() == [(14*16, (107,114,123))]
+                assert len(actual.crop((0,y,126,y+21)).getcolors()) >= 4
+            assert len(actual.crop((134,4,148,20)).getcolors()) >= 16
         assert json.loads(path.with_suffix(".png.mcmeta").read_text())["texture"]["blur"] is False
-        print(f"{name}: flat islands=6 variation=0% barrel=6B727B nearest=true")
+        print(f"{name}: brushed islands=6 tube=16 rows nearest=true")
 
 
 def rotation(axis, angle):

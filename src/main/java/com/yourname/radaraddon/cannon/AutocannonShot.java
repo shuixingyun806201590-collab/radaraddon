@@ -180,7 +180,7 @@ public final class AutocannonShot {
             Vec3 face = local == null ? null : HitSfxService.faceNormal(storage,local,pos,flight);
             if (face != null) normal = ship == null ? face : VsPhysics.directionToWorld(ship,face,false);
             if (normal == null) normal = flight.normalize().scale(-1);
-            debris = WeaponDestructionService.damageCell(storage, pos, profile.direct(ammo, armored), true);
+            debris = WeaponDestructionService.cannonContact(storage, pos, profile.direct(ammo, armored));
         }
         var kind = CannonImpact.contact(ammo, material, debris || direct != null && ammo == CannonAmmo.APHE,
                 flight.normalize().dot(normal));
@@ -229,7 +229,7 @@ public final class AutocannonShot {
                 LevelChunk chunk = loaded(storage, cell);
                 if (chunk != null && !chunk.getBlockState(cell).isAir()
                         && VsPhysics.shipId(VsPhysics.shipAt(storage, cell)) == targetShip)
-                    debris = WeaponDestructionService.damageCell(storage, cell, profile.direct(ammo, true), true);
+                    debris = WeaponDestructionService.cannonContact(storage, cell, profile.direct(ammo, true));
             }
         }
         splash(level, at, null, debris);

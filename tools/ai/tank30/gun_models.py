@@ -4,7 +4,7 @@ import json
 
 OUT = Path(__file__).resolve().parents[3] / 'src/main/resources/assets/radaraddon/models/block'
 OLIVE, DARK, EDGE, SEAM, STEEL, GUNMETAL, CHROME, BORE, GLASS = range(9)
-FIELD = 13
+FIELD, SOOT = 13, 14
 
 
 def display(scale, rotation, shift=(0, 0, 0)):
@@ -44,7 +44,7 @@ def gun(c, length, r, can, tail):
         bevel(x, y, z, end, radius, radius, radius*.36, mat)
 
     # The tube is segmented so the front lip, reinforcement and opening are visible in the hand too.
-    tube(tip, tip+2.3, r+.1, GUNMETAL)
+    tube(tip, tip+2.3, r+.1, SOOT)
     tube(tip-.04, tip, .65*r, BORE)
     start = tip+2.3
     while start < -20.22:
@@ -140,7 +140,7 @@ def gun(c, length, r, can, tail):
     for hand in ('lefthand', 'righthand'):
         transforms['thirdperson_'+hand] = display(.245, [15, 0, 0], [0, 3, -2])
         transforms['firstperson_'+hand] = display(.33, [0, -20, 0], [1, 3, -2])
-    model = dict(parent='minecraft:block/block', textures=dict(particle='#plate', plate='radaraddon:block/tank_plate'),
+    model = dict(parent='minecraft:block/block', textures=dict(particle='#plate', plate='radaraddon:block/tank_gun_finish'),
                  display=transforms)
     data = json.dumps(model, separators=(',', ':'))[:-1] + ',\n"elements":[\n'
     data += ',\n'.join(json.dumps(e, separators=(',', ':')) for e in elements) + '\n]}\n'

@@ -16,7 +16,7 @@ public final class RadarSoundCatalog {
         }
     }
     record Variant(String name, boolean event, int weight, double volume, double pitch, boolean stream, double range) {}
-    record Clip(short[] samples, double volume, double pitch, double range) {}
+    record Clip(short[] samples, double volume, double pitch, double range, String asset) {}
     private final Resources resources;
     private final RandomGenerator random;
     private final Set<String> loaded = new HashSet<>();
@@ -161,6 +161,6 @@ public final class RadarSoundCatalog {
                 cache.remember(key, samples);
             }
         }
-        return new Clip(samples, v.volume, v.pitch, v.range);
+        return new Clip(samples, v.volume, v.pitch, v.range, key);
     }
 }
