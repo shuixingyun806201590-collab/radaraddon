@@ -132,6 +132,9 @@ public final class DhGroundDhFootprint {
         return written;
     }
 
+    /** Any new or rejected upload invalidates the following frame's ownership shortcut. */
+    static long revision() { return built.get() + invalid.get(); }
+
     public static String status() {
         return "opaque footprints " + built.get() + ", invalid " + invalid.get();
     }

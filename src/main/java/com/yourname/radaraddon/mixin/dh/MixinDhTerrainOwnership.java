@@ -1,6 +1,8 @@
 package com.yourname.radaraddon.mixin.dh;
 
-import java.lang.reflect.Method;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.Unique;
@@ -13,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 @Pseudo
 @Mixin(targets = "com.seibel.distanthorizons.core.render.renderer.LodRenderer", remap = false)
 abstract class MixinDhTerrainOwnership {
-    @Unique private static Method radaraddon$captureOwnership;
+    @Unique private static MethodHandle radaraddon$captureOwnership;
     @Unique private static boolean radaraddon$ownershipFailed;
 
     // DH 3.2.0b: selected buffers have been handed to the terrain renderer.
@@ -37,11 +39,13 @@ abstract class MixinDhTerrainOwnership {
         if (radaraddon$ownershipFailed) return;
         try {
             if (radaraddon$captureOwnership == null) {
-                radaraddon$captureOwnership = Class.forName("com.yourname.radaraddon.dhground.client.DhGroundDhCoverage")
-                        .getMethod("capture", Object.class, Object.class);
+                Class<?> bridge = Class.forName("com.yourname.radaraddon.dhground.client.DhGroundDhCoverage");
+                radaraddon$captureOwnership = MethodHandles.lookup().findStatic(bridge, "capture",
+                        MethodType.methodType(void.class, Object.class, Object.class));
             }
-            radaraddon$captureOwnership.invoke(null, handler, params);
-        } catch (ReflectiveOperationException | RuntimeException | LinkageError ex) {
+            radaraddon$captureOwnership.invokeExact(handler, params);
+        } catch (Throwable ex) {
+            if (ex instanceof Error error && !(error instanceof LinkageError)) throw error;
             radaraddon$ownershipFailed = true;
             System.err.println("[RadarAddon] DH terrain ownership bridge unavailable: " + ex);
             ex.printStackTrace(System.err);

@@ -9,8 +9,10 @@ import com.yourname.radaraddon.cannon.AircraftCannonProfile;
 import com.yourname.radaraddon.cannon.CannonFlight;
 import com.yourname.radaraddon.cannon.CannonVisuals;
 import com.yourname.radaraddon.cannon.CannonTracePacket;
+import com.yourname.radaraddon.client.FarEffectView;
+import com.yourname.radaraddon.dhground.client.FarFxDepth;
 import com.yourname.radaraddon.client.ImmediateMeshGuard;
-import com.yourname.radaraddon.client.ParticleWaterDepth;
+import com.yourname.radaraddon.cannon.CannonHitPacket;
 import com.yourname.radaraddon.client.WorldRenderState;
 import com.yourname.radaraddon.vs2.ShipRayQuery;
 import com.yourname.radaraddon.vs2.VsPhysics;
@@ -40,6 +42,9 @@ public final class CannonTraces {
     private static final LinkedHashMap<Integer, CannonStreak> ACTIVE = new LinkedHashMap<>();
     private static final ImmediateMeshGuard MESH = ImmediateMeshGuard.worldGlow("cannon-traces", 65536);
     private static final ImmediateMeshGuard SMOKE = ImmediateMeshGuard.worldColor("cannon-ribbons", 65536);
+    // Keep POSITION_COLOR when the pack adapter would otherwise change it to NEW_ENTITY.
+    private static final ImmediateMeshGuard DEPTH_GLOW = new ImmediateMeshGuard("cannon-traces-depth",65536);
+    private static final ImmediateMeshGuard DEPTH_SMOKE = new ImmediateMeshGuard("cannon-ribbons-depth",65536);
     private static final CannonTrailMesh TRAIL = new CannonTrailMesh();
     private static final CannonSmokeTrails TRAILS = new CannonSmokeTrails();
     // Per-render observations from existing vehicle rounds. They never join the flight manager.
@@ -55,7 +60,7 @@ public final class CannonTraces {
     public static void vehicle(ClientLevel level, int id, boolean light, double x, double y, double z,
                                double vx, double vy, double vz, double traveled) {
         if(level==null || level!=Minecraft.getInstance().level || vehicleSize>=VEHICLES.length
-                || !(traveled>0) || !(x*x+y*y+z*z<480*480) || !(vx*vx+vy*vy+vz*vz>1e-8)) return;
+                || !(traveled>0) || !(x*x+y*y+z*z<CannonHitPacket.FX_RANGE*CannonHitPacket.FX_RANGE) || !(vx*vx+vy*vy+vz*vz>1e-8)) return;
         if(world!=level) { reset(); world=level; }
         int n=vehicleSize;
         VEHICLES[n]=x; VEHICLES[n+1]=y; VEHICLES[n+2]=z;
@@ -115,8 +120,10 @@ public final class CannonTraces {
                 CannonStreak streak = it.next();
                 int n=streak.steps(newestLaunch,tick && streak.tick!=world.getGameTime());
                 if (n<=0) continue;
-                if (streak.age+n>streak.gun.lifetime()) { it.remove(); continue; }
+                if (streak.age+n>CannonFlight.FAR_TICKS) { it.remove(); continue; }
                 for (int k=n;k>0;k--) {
+                    // A backlog can cross into a missing column before the local deadline.
+                    if (streak.age>=streak.limitAge) { it.remove(); break; }
                     if (k==1 && streak.tracer && streak.loaded && !streak.rewound)
                         TRAILS.offer(streak.id, streak.fx, streak.from, streak.to, streak.smokeColor);
                     if (streak.terminal) { it.remove(); break; }
@@ -128,39 +135,44 @@ public final class CannonTraces {
         }
     }
 
-    @SubscribeEvent public static void render(RenderLevelStageEvent event) {
+    @SubscribeEvent(priority=net.minecraftforge.eventbus.api.EventPriority.LOWEST)
+    public static void render(RenderLevelStageEvent event) {
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_SKY) vehicleSize=0;
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) return;
+        if ((ACTIVE.isEmpty() && TRAILS.size() == 0 && vehicleSize==0)
+                || world != Minecraft.getInstance().level || !CannonFxDraw.stage(event)) return;
         int vehicles=vehicleSize;
         vehicleSize=0;
-        if ((ACTIVE.isEmpty() && TRAILS.size() == 0 && vehicles==0)
-                || world != Minecraft.getInstance().level || ParticleWaterDepth.skipFrame()) return;
         if (pending) advance(false);
         Vec3 eye = event.getCamera().getPosition();
         double far = RenderSystem.getShaderFogEnd();
         if (!(far > 0)) far = 160;
         double near = Math.min(far - .001, RenderSystem.getShaderFogStart());
-        if (!MESH.tryEnter()) return;
+        boolean masked=FarFxDepth.available(), late=event.getStage()==RenderLevelStageEvent.Stage.AFTER_LEVEL;
+        var mesh=masked ? DEPTH_GLOW : MESH;
+        var haze=masked ? DEPTH_SMOKE : SMOKE;
+        if (!mesh.tryEnter()) return;
+        if (late && !FarEffectView.begin(event)) { mesh.exit(); return; }
         WorldRenderState state = null;
         try {
             state = new WorldRenderState(false);
-            RenderSystem.setShader(GameRenderer::getPositionColorShader);
+            if (masked) FarFxDepth.shader(false,0f);
+            else RenderSystem.setShader(GameRenderer::getPositionColorShader);
             RenderSystem.setShaderColor(1, 1, 1, 1);
             RenderSystem.enableDepthTest();
             RenderSystem.depthFunc(GL11.GL_LEQUAL);
             RenderSystem.depthMask(false);
             RenderSystem.disableCull();
             RenderSystem.enableBlend();
-            Matrix4f pose = event.getPoseStack().last().pose();
+            Matrix4f pose = CannonFxDraw.pose(event);
             var mc = Minecraft.getInstance();
-            TRAIL.frame(near, far, mc.getWindow().getHeight(), event.getProjectionMatrix().m11());
+            TRAIL.frame(near, far, mc.getWindow().getHeight(), RenderSystem.getProjectionMatrix().m11());
             TRAIL.clearAir = event.getCamera().getFluidInCamera()==FogType.NONE && mc.player!=null
                     && !mc.player.hasEffect(MobEffects.BLINDNESS) && !mc.player.hasEffect(MobEffects.DARKNESS);
             double partial = event.getPartialTick();
-            VertexConsumer smoke = SMOKE.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+            VertexConsumer smoke = haze.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
             TRAIL.underlay=smoke;
             if (!ACTIVE.isEmpty() || vehicles!=0) {
-                VertexConsumer glow = MESH.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+                VertexConsumer glow = mesh.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
                 for (CannonStreak streak : ACTIVE.values()) {
                     double fraction = streak.terminal ? 1 : partial;
                     if (streak.tracer && streak.loaded && !streak.rewound)
@@ -176,17 +188,18 @@ public final class CannonTraces {
                 TRAIL.smoke(pose, smoke, eye, span.id, span.fx, span.from, span.to, 1, span.age + partial, span.rgb);
             }
             RenderSystem.defaultBlendFunc();
-            SMOKE.drawIfBuilding();
+            haze.drawIfBuilding();
             if (!ACTIVE.isEmpty() || vehicles!=0) {
                 RenderSystem.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE);
-                MESH.drawIfBuilding();
+                mesh.drawIfBuilding();
             }
         } finally {
             TRAIL.underlay=null;
-            SMOKE.discardQuiet();
-            MESH.discardQuiet();
-            MESH.exit();
+            haze.discardQuiet();
+            mesh.discardQuiet();
+            mesh.exit();
             if (state != null) state.close();
+            if (late) FarEffectView.end();
         }
     }
 
@@ -216,13 +229,13 @@ final class CannonStreak {
     final Vec3[] path = new Vec3[8]; // newest first, path[0] == from
     private static final BlockPos.MutableBlockPos LIGHT = new BlockPos.MutableBlockPos();
     Vec3 from, to, velocity, hit;
-    int age, count, smokeColor;
+    int age, count, smokeColor, limitAge;
     long tick, firedAt=Long.MIN_VALUE;
 
     // A slow frame can receive dozens of launch packets at once. Only compare
     // server ticks to one another. Client and server clocks need not be aligned.
     int steps(long newest,boolean localTick) {
-        long ageGoal=firedAt==Long.MIN_VALUE ? age : Math.min(gun.lifetime()+1L,newest-firedAt+1);
+        long ageGoal=firedAt==Long.MIN_VALUE ? age : Math.min(CannonFlight.FAR_TICKS+1L,newest-firedAt+1);
         return (int)Math.max(localTick ? 1 : 0,ageGoal-age);
     }
     boolean terminal, loaded, rewound;
@@ -234,6 +247,7 @@ final class CannonStreak {
         tracer = trace.tracer();
         from = trace.muzzle();
         velocity = trace.velocity();
+        limitAge = velocity.y < -.5 ? CannonFlight.FAR_TICKS : gun.lifetime();
     }
 
     void prepare(ClientLevel level) {
@@ -248,6 +262,7 @@ final class CannonStreak {
             terminal = true;
         }
         loaded = WorldShipRayClip.loadedColumns(level, from, to);
+        if (!loaded) limitAge=CannonFlight.FAR_TICKS;
         // Emission follows the same mathematical flight through missing columns as the server.
         // Only smoke requires a local light sample. No terrain is requested to draw the core.
         count = Math.min(count + 1, path.length);
@@ -350,7 +365,7 @@ final class CannonTrailMesh {
     private void ribbon(Matrix4f m,VertexConsumer out,Vec3 eye,CannonStreak s,double fraction,CannonVisuals fx,
                         int id,double x,double y,double z,double vx,double vy,double vz,double traveled) {
         double d = Math.sqrt(x*x + y*y + z*z);
-        if (d < .01 || d >= (clearAir ? Math.max(480,far) : far)) return;
+        if (d < .01 || d >= (clearAir ? Math.max(CannonHitPacket.FX_RANGE,far) : far)) return;
         double speed = Math.sqrt(vx*vx + vy*vy + vz*vz);
         double length = fx.revealedLength(speed,traveled);
         if (length < 1e-6 || speed < 1e-6) return;
@@ -416,7 +431,7 @@ final class CannonTrailMesh {
     private double visibility(double distance) {
         double f=fog(distance);
         if (!clearAir || f==1) return f;
-        double end=Math.max(480,far);
+        double end=Math.max(CannonHitPacket.FX_RANGE,far);
         return Math.max(f,.80*Math.min(1,(end-distance)/80));
     }
 

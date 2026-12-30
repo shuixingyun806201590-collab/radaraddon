@@ -3,9 +3,9 @@ package com.yourname.radaraddon.dhground.client;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.client.ParticleWaterDepth;
 import com.yourname.radaraddon.client.ShaderPipelineCompat;
-import java.lang.reflect.Array;
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.util.Arrays;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -23,13 +23,20 @@ import net.minecraftforge.fml.common.Mod;
  * footprint owns that air as well. Only the renderer's already selected/uploaded
  * buffers are inspected here; no terrain repository, quadtree traversal or lock.
  *
- * All entry points run on the render thread. The external Mixin calls capture by
- * reflection so neither side requires a hard DH/mod implementation link.
+ * All entry points run on the render thread. The external Mixin calls capture through
+ * a method handle so neither side requires a hard DH/mod implementation link.
  */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT)
 public final class DhGroundDhCoverage {
     private static final int MAX_SECTIONS = 16384;
-    private static int[] published = new int[3072], scratch = new int[3072];
+    private static int[] published = new int[3072];
+    private static int publishedLength;
+    private static final int SAMPLES = 16;
+    private static boolean reuseCandidate, skipped;
+    private static int lastLength;
+    private static long lastDigest, lastRevision, skippedScans;
+    private static double lastX, lastY, lastZ;
+    private static float lastYaw, lastPitch, lastNear, lastFar, lastScaleX, lastScaleY;
     private static int count;
     private static ClientLevel frameLevel;
     private static boolean captured, observedPass, failed;
@@ -38,11 +45,11 @@ public final class DhGroundDhCoverage {
     private static long captures, observations, failures, rejectedViews, overflows;
 
     private static Class<?> handlerType, paramsType, containerType, vboType, wrapperType, cameraType;
-    private static Method getBuffers, listSize, listGet;
-    private static Method getVertexCount, getBufferId, getQuadIbo, getIboId, getWrappedLevel;
-    private static Field bufferPos, buffersUploaded, opaqueBuffers, footprintField, levelWrapper, camera;
-    private static Field projectionField, farField, cameraX, cameraY, cameraZ;
-    private static Field matrix22, matrix23, matrix32, matrix33, matrix20, matrix21;
+    private static MethodHandle getBuffers, listSize, listGet;
+    private static MethodHandle getVertexCount, getBufferId, getQuadIbo, getIboId, getWrappedLevel;
+    private static MethodHandle bufferPos, buffersUploaded, opaqueBuffers, footprintField, levelWrapper, camera;
+    private static MethodHandle projectionField, farField, cameraX, cameraY, cameraZ;
+    private static MethodHandle scaleX, scaleY, matrix22, matrix23, matrix32, matrix33, matrix20, matrix21;
     private static Class<?> listType, iboType, projectionType;
 
     private DhGroundDhCoverage() {}
@@ -57,16 +64,22 @@ public final class DhGroundDhCoverage {
 
     /** Call at the outer frame's start, before DH can draw; never from a shadow pass. */
     public static void beginFrame() {
+        ClientLevel level = Minecraft.getInstance().level;
+        reuseCandidate = captured && !skipped && frameLevel == level;
+        skipped = false;
         count = 0;
         captured = false;
         observedPass = false;
         near = far = 0f;
-        frameLevel = Minecraft.getInstance().level;
+        if (frameLevel != level) publishedLength = 0;
+        frameLevel = level;
     }
 
     public static void reset() {
         beginFrame();
         frameLevel = null;
+        reuseCandidate = false;
+        publishedLength = 0;
     }
 
     /** Called only after the opaque DH terrain pass returned normally. */
@@ -77,21 +90,26 @@ public final class DhGroundDhCoverage {
         if (mc.level == null || frameLevel != mc.level) return;
         try {
             bindParams(params);
-            Object wrapper = levelWrapper.get(params);
+            Object wrapper = levelWrapper.invokeExact(params);
             if (wrapper == null) return;
             if (wrapperType != wrapper.getClass()) {
-                getWrappedLevel = wrapper.getClass().getMethod("getWrappedMcObject");
+                getWrappedLevel = method(wrapper.getClass(), "getWrappedMcObject", Object.class);
                 wrapperType = wrapper.getClass();
             }
-            if (getWrappedLevel.invoke(wrapper) != mc.level || !sameCamera(params, mc.gameRenderer.getMainCamera().getPosition())) {
+            var view = mc.gameRenderer.getMainCamera();
+            Vec3 eye = view.getPosition();
+            if ((Object) getWrappedLevel.invokeExact(wrapper) != mc.level || !sameCamera(params, eye)) {
                 rejectedViews++;
                 return;
             }
+            boolean mayReuse = reuseCandidate;
+            reuseCandidate = false;
             count = 0;
             captured = observedPass = false;
             near = far = 0f;
-            float n = actualProjectionNear(params);
-            float f = ((Number) farField.get(params)).floatValue();
+            Object projection = projectionField.invokeExact(params);
+            float n = actualProjectionNear(projection);
+            float f = (float) farField.invokeExact(params);
             if (!(Float.isFinite(n) && Float.isFinite(f) && n > 0f && f > n))
                 throw new IllegalStateException("Invalid projection planes on DH opaque pass");
             near = n;
@@ -106,29 +124,58 @@ public final class DhGroundDhCoverage {
             }
             if (failed) return; // Ownership reflection failure must not discard valid DH depth planes.
             if (handlerType != handler.getClass()) {
-                getBuffers = handler.getClass().getMethod("getColumnRenderBuffers");
+                getBuffers = method(handler.getClass(), "getColumnRenderBuffers", Object.class);
                 handlerType = handler.getClass();
             }
-            Object buffers = getBuffers.invoke(handler);
+            Object buffers = getBuffers.invokeExact(handler);
             if (buffers == null) return;
             if (listType != buffers.getClass()) {
-                listSize = buffers.getClass().getMethod("size");
-                listGet = buffers.getClass().getMethod("get", int.class);
+                listSize = method(buffers.getClass(), "size", int.class);
+                listGet = MethodHandles.lookup().unreflect(buffers.getClass().getMethod("get", int.class))
+                        .asType(MethodType.methodType(Object.class, Object.class, int.class));
                 listType = buffers.getClass();
             }
-            int length = ((Number) listSize.invoke(buffers)).intValue();
+            int length = (int) listSize.invokeExact(buffers);
             if (length < 0 || length > MAX_SECTIONS) {
                 overflows++;
                 throw new IllegalStateException("DH section ownership capacity exceeded: " + length);
             }
+            // Depth is always from this pass. Only the immediately following frame may reuse
+            // a complete scan, and only when neither the camera nor DH's upload stream changed.
+            if (length > SAMPLES) {
+                float yaw = view.getYRot(), pitch = view.getXRot();
+                float sx = (float) scaleX.invokeExact(projection), sy = (float) scaleY.invokeExact(projection);
+                long revision = DhGroundDhFootprint.revision();
+                long digest = sample(buffers, length);
+                double dx = eye.x - lastX, dy = eye.y - lastY, dz = eye.z - lastZ;
+                if (mayReuse && length == lastLength && revision == lastRevision && digest == lastDigest
+                        && dx*dx + dy*dy + dz*dz < 0.0001 && Math.abs(yaw - lastYaw) < 0.01f
+                        && Math.abs(pitch - lastPitch) < 0.01f && sx == lastScaleX && sy == lastScaleY
+                        && n == lastNear && f == lastFar && revision == DhGroundDhFootprint.revision()) {
+                    count = publishedLength / 3;
+                    captured = skipped = true;
+                    skippedScans++;
+                    return;
+                }
+                lastX = eye.x; lastY = eye.y; lastZ = eye.z;
+                lastYaw = yaw; lastPitch = pitch;
+                lastNear = n; lastFar = f; lastScaleX = sx; lastScaleY = sy;
+                lastRevision = revision; lastDigest = digest;
+            }
+            lastLength = length;
             int written = 0;
             for (int i = 0; i < length; i++) {
-                Object buffer = listGet.invoke(buffers, i);
+                Object buffer = listGet.invokeExact(buffers, i);
                 if (buffer == null) continue;
                 bindContainer(buffer);
-                if (!buffersUploaded.getBoolean(buffer) || !hasOpaqueVertices(opaqueBuffers.get(buffer))) continue;
-                long pos = bufferPos.getLong(buffer);
-                Object uploadedFootprint = footprintField.get(buffer);
+                if (!(boolean) buffersUploaded.invokeExact(buffer)) continue;
+                Object[] opaque = (Object[]) opaqueBuffers.invokeExact(buffer);
+                if (opaque == null) continue;
+                Object uploadedFootprint = footprintField.invokeExact(buffer);
+                int[] expected = uploadedFootprint instanceof DhGroundDhFootprint fpt ? fpt.vertexCounts : null;
+                int status = validateOpaque(opaque, expected);
+                if (status == 0) continue;
+                long pos = (long) bufferPos.invokeExact(buffer);
                 if (!(uploadedFootprint instanceof DhGroundDhFootprint footprint)
                         || footprint.sectionPos != pos || footprint.error != null) {
                     count = 0;
@@ -138,7 +185,7 @@ public final class DhGroundDhCoverage {
                             : "DH uploaded buffer has no matching opaque footprint";
                     return;
                 }
-                if (!matchesUploadedBuffers(opaqueBuffers.get(buffer), footprint.vertexCounts)) {
+                if (status < 0) {
                     state = "DH opaque GPU buffers do not match their uploaded footprint";
                     return;
                 }
@@ -147,19 +194,19 @@ public final class DhGroundDhCoverage {
                     overflows++;
                     throw new IllegalStateException("DH chunk ownership capacity exceeded: " + required / 3);
                 }
-                if (scratch.length < required)
-                    scratch = Arrays.copyOf(scratch, Math.min(MAX_SECTIONS * 3, Math.max(required, scratch.length * 2)));
-                System.arraycopy(footprint.rectangles, 0, scratch, written, footprint.rectangles.length);
+                // Render thread only. No partial results are exposed while captured is false.
+                if (published.length < required)
+                    published = Arrays.copyOf(published, Math.min(MAX_SECTIONS * 3, Math.max(required, published.length * 2)));
+                System.arraycopy(footprint.rectangles, 0, published, written, footprint.rectangles.length);
                 written = required;
             }
-            int[] old = published;
-            published = scratch;
-            scratch = old;
+            publishedLength = written;
             count = written / 3;
             captured = true;
             captures++;
             state = "current uploaded DH opaque chunks";
-        } catch (ReflectiveOperationException | RuntimeException | LinkageError ex) {
+        } catch (Throwable ex) {
+            if (ex instanceof Error error && !(error instanceof LinkageError)) throw error;
             count = 0;
             captured = false;
             failed = ex instanceof ReflectiveOperationException || ex instanceof LinkageError;
@@ -169,30 +216,62 @@ public final class DhGroundDhCoverage {
         }
     }
 
+    // DH repopulates the same sorted list in place. Sample both ends and evenly spaced
+    // interiors without retaining references to the world, buffers or upload snapshots.
+    private static long sample(Object buffers, int length) throws Throwable {
+        long digest = System.identityHashCode(buffers);
+        for (int i = 0; i < SAMPLES; i++) {
+            Object buffer = listGet.invokeExact(buffers, i * (length - 1) / (SAMPLES - 1));
+            digest = 31 * digest + System.identityHashCode(buffer);
+            if (buffer == null) continue;
+            bindContainer(buffer);
+            if (!(boolean) buffersUploaded.invokeExact(buffer)) continue;
+            Object token = footprintField.invokeExact(buffer);
+            Object[] opaque = (Object[]) opaqueBuffers.invokeExact(buffer);
+            digest = 31 * digest + System.identityHashCode(token);
+            digest = 31 * digest + System.identityHashCode(opaque);
+            if (opaque != null && token instanceof DhGroundDhFootprint footprint)
+                digest = 31 * digest + validateOpaque(opaque, footprint.vertexCounts);
+        }
+        return digest;
+    }
+
+    // Adapt once per DH class. The steady-state signatures use Object receivers and
+    // primitive return values, without varargs arrays, boxed indices or boxed IDs.
+    private static MethodHandle field(Class<?> type, String name, Class<?> result) throws ReflectiveOperationException {
+        return MethodHandles.lookup().unreflectGetter(type.getField(name))
+                .asType(MethodType.methodType(result, Object.class));
+    }
+
+    private static MethodHandle method(Class<?> type, String name, Class<?> result) throws ReflectiveOperationException {
+        return MethodHandles.lookup().unreflect(type.getMethod(name))
+                .asType(MethodType.methodType(result, Object.class));
+    }
+
     private static void bindParams(Object params) throws ReflectiveOperationException {
         if (paramsType == params.getClass()) return;
         Class<?> type = params.getClass();
-        levelWrapper = type.getField("clientLevelWrapper");
-        camera = type.getField("exactCameraPosition");
-        projectionField = type.getField("dhProjectionMatrix");
-        farField = type.getField("farClipPlane");
+        levelWrapper = field(type, "clientLevelWrapper", Object.class);
+        camera = field(type, "exactCameraPosition", Object.class);
+        projectionField = field(type, "dhProjectionMatrix", Object.class);
+        farField = field(type, "farClipPlane", float.class);
         paramsType = type;
     }
 
     /** DH 3.2's public nearClipPlane can precede its projection's 7.5-block clamp. */
-    private static float actualProjectionNear(Object params) throws ReflectiveOperationException {
-        Object matrix = projectionField.get(params);
+    private static float actualProjectionNear(Object matrix) throws Throwable {
         if (matrix == null) throw new IllegalStateException("Missing actual DH projection");
         if (projectionType != matrix.getClass()) {
             Class<?> type = matrix.getClass();
-            matrix22 = type.getField("m22"); matrix23 = type.getField("m23");
-            matrix32 = type.getField("m32"); matrix33 = type.getField("m33");
-            matrix20 = type.getField("m20"); matrix21 = type.getField("m21");
+            scaleX = field(type, "m00", float.class); scaleY = field(type, "m11", float.class);
+            matrix22 = field(type, "m22", float.class); matrix23 = field(type, "m23", float.class);
+            matrix32 = field(type, "m32", float.class); matrix33 = field(type, "m33", float.class);
+            matrix20 = field(type, "m20", float.class); matrix21 = field(type, "m21", float.class);
             projectionType = type;
         }
-        double a = matrix22.getFloat(matrix), b = matrix23.getFloat(matrix);
-        double c = matrix32.getFloat(matrix), d = matrix33.getFloat(matrix);
-        double x = matrix20.getFloat(matrix), y = matrix21.getFloat(matrix);
+        double a = (float) matrix22.invokeExact(matrix), b = (float) matrix23.invokeExact(matrix);
+        double c = (float) matrix32.invokeExact(matrix), d = (float) matrix33.invokeExact(matrix);
+        double x = (float) matrix20.invokeExact(matrix), y = (float) matrix21.invokeExact(matrix);
         // Both supported jars use this forward-Z perspective convention. Do not
         // treat an unknown/reversed/oblique projection as the same depth domain.
         if (!(Double.isFinite(a) && Double.isFinite(b) && a <= -1.0 && b < 0.0
@@ -204,73 +283,69 @@ public final class DhGroundDhCoverage {
         return (float) (b / (a - 1.0));
     }
 
-    private static boolean sameCamera(Object params, Vec3 expected) throws ReflectiveOperationException {
-        Object position = camera.get(params);
+    private static boolean sameCamera(Object params, Vec3 expected) throws Throwable {
+        Object position = camera.invokeExact(params);
         if (position == null) return false;
         if (cameraType != position.getClass()) {
             Class<?> type = position.getClass();
-            cameraX = type.getField("x"); cameraY = type.getField("y"); cameraZ = type.getField("z");
+            cameraX = field(type, "x", double.class); cameraY = field(type, "y", double.class); cameraZ = field(type, "z", double.class);
             cameraType = type;
         }
-        double dx = cameraX.getDouble(position) - expected.x;
-        double dy = cameraY.getDouble(position) - expected.y;
-        double dz = cameraZ.getDouble(position) - expected.z;
+        double dx = (double) cameraX.invokeExact(position) - expected.x;
+        double dy = (double) cameraY.invokeExact(position) - expected.y;
+        double dz = (double) cameraZ.invokeExact(position) - expected.z;
         return Double.isFinite(dx) && Double.isFinite(dy) && Double.isFinite(dz) && dx * dx + dy * dy + dz * dz < 0.0001;
     }
 
     private static void bindContainer(Object buffer) throws ReflectiveOperationException {
         if (containerType == buffer.getClass()) return;
         Class<?> type = buffer.getClass();
-        bufferPos = type.getField("pos");
-        buffersUploaded = type.getField("buffersUploaded");
-        footprintField = type.getField(DhGroundDhFootprint.FIELD);
-        try { opaqueBuffers = type.getField("vboOpaqueWrappers"); } // DH 3.2
-        catch (NoSuchFieldException oldVersion) { opaqueBuffers = type.getField("vbos"); } // DH 2.4.5
+        bufferPos = field(type, "pos", long.class);
+        buffersUploaded = field(type, "buffersUploaded", boolean.class);
+        footprintField = field(type, DhGroundDhFootprint.FIELD, Object.class);
+        try { opaqueBuffers = field(type, "vboOpaqueWrappers", Object[].class); } // DH 3.2
+        catch (NoSuchFieldException oldVersion) { opaqueBuffers = field(type, "vbos", Object[].class); } // DH 2.4.5
         containerType = type;
     }
 
-    private static boolean hasOpaqueVertices(Object array) throws ReflectiveOperationException {
-        if (array == null) return false;
-        for (int i = 0, length = Array.getLength(array); i < length; i++) {
-            Object vbo = Array.get(array, i);
-            if (vbo == null) continue;
-            if (vboType != vbo.getClass()) {
-                bindVbo(vbo);
-            }
-            if (((Number) getVertexCount.invoke(vbo)).intValue() > 0) return true;
-        }
-        return false;
-    }
-
     private static void bindVbo(Object vbo) throws ReflectiveOperationException {
-        getVertexCount = vbo.getClass().getMethod("getVertexCount");
-        getBufferId = vbo.getClass().getMethod("getId");
-        try { getQuadIbo = vbo.getClass().getMethod("getQuadIBO"); }
+        getVertexCount = method(vbo.getClass(), "getVertexCount", int.class);
+        getBufferId = method(vbo.getClass(), "getId", int.class);
+        try { getQuadIbo = method(vbo.getClass(), "getQuadIBO", Object.class); }
         catch (NoSuchMethodException legacy) { getQuadIbo = null; }
         vboType = vbo.getClass();
     }
 
-    /** Mirror DH's nonempty/id checks, without acquiring its render/upload locks. */
-    private static boolean matchesUploadedBuffers(Object array, int[] expected) throws ReflectiveOperationException {
-        if (array == null || Array.getLength(array) != expected.length) return false;
-        for (int i = 0; i < expected.length; i++) {
-            Object vbo = Array.get(array, i);
-            if (expected[i] == 0) continue;
-            if (vbo == null) return false;
-            if (vboType != vbo.getClass()) bindVbo(vbo);
-            if (((Number) getVertexCount.invoke(vbo)).intValue() != expected[i]
-                    || ((Number) getBufferId.invoke(vbo)).intValue() == 0) return false;
+    /** 0 means no opaque geometry, 1 validated, -1 inconsistent. Never read the same VBO twice. */
+    private static int validateOpaque(Object[] array, int[] expected) throws Throwable {
+        boolean matches = expected != null && array.length == expected.length;
+        boolean present = false;
+        for (int i = 0; i < array.length; i++) {
+            Object vbo = array[i];
+            int vertices = 0;
+            if (vbo != null) {
+                if (vboType != vbo.getClass()) bindVbo(vbo);
+                vertices = (int) getVertexCount.invokeExact(vbo);
+            }
+            if (vertices > 0) present = true;
+            if (!matches || vertices != expected[i]) {
+                if (present) return -1;
+                matches = false;
+                continue;
+            }
+            if (vertices == 0) continue;
+            if ((int) getBufferId.invokeExact(vbo) == 0) return -1;
             if (getQuadIbo != null) {
-                Object ibo = getQuadIbo.invoke(vbo);
-                if (ibo == null) return false;
+                Object ibo = getQuadIbo.invokeExact(vbo);
+                if (ibo == null) return -1;
                 if (iboType != ibo.getClass()) {
-                    getIboId = ibo.getClass().getMethod("getId");
+                    getIboId = method(ibo.getClass(), "getId", int.class);
                     iboType = ibo.getClass();
                 }
-                if (((Number) getIboId.invoke(ibo)).intValue() == 0) return false;
+                if ((int) getIboId.invokeExact(ibo) == 0) return -1;
             }
         }
-        return true;
+        return present ? 1 : 0;
     }
 
     /** Actual main-camera opaque pass, independent of whether its footprint is available. */
@@ -287,7 +362,7 @@ public final class DhGroundDhCoverage {
     public static float nearPlane() { return hasFrame() ? near : 0f; }
     public static float farPlane() { return hasFrame() ? far : 0f; }
     public static String status() {
-        return state + " (" + count() + " rectangles; captures " + captures + ", failures " + failures
+        return state + " (" + count() + " rectangles; captures " + captures + ", skipped scans " + skippedScans + ", failures " + failures
                 + ", rejected views " + rejectedViews + ", capacity failures " + overflows + "; " + DhGroundDhFootprint.status() + ")";
     }
 }

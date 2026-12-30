@@ -4,7 +4,11 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
+import com.yourname.radaraddon.client.FarEffectView;
+import com.yourname.radaraddon.dhground.client.FarFxDepth;
+import com.yourname.radaraddon.dhground.client.DhGroundDhCoverage;
 import com.yourname.radaraddon.client.ImmediateMeshGuard;
+import com.yourname.radaraddon.cannon.CannonHitPacket;
 import com.yourname.radaraddon.client.ParticleWaterDepth;
 import com.yourname.radaraddon.client.ShaderPipelineCompat;
 import com.yourname.radaraddon.client.WorldRenderState;
@@ -43,11 +47,38 @@ final class CannonFxDraw {
     private double age, t;
     private int light;
 
+    private static final Matrix4f IDENTITY = new Matrix4f();
+
+    static boolean stage(RenderLevelStageEvent event) {
+        var stage=event.getStage();
+        if (stage!=RenderLevelStageEvent.Stage.AFTER_PARTICLES && stage!=RenderLevelStageEvent.Stage.AFTER_LEVEL)
+            return false;
+        if (ParticleWaterDepth.skipFrame() || ShaderPipelineCompat.shadowPass()) return false;
+        if (FarFxDepth.enabled()) {
+            FarFxDepth.request();
+            return stage==RenderLevelStageEvent.Stage.AFTER_LEVEL;
+        }
+        // With only external terrain active, use its current pass, never a stale texture.
+        if (DhGroundDhCoverage.hasFrame()) {
+            if (stage==RenderLevelStageEvent.Stage.AFTER_PARTICLES && !FarFxDepth.available())
+                FarFxDepth.captureCloudFallback(event.getPartialTick());
+            if (FarFxDepth.available()) return stage==RenderLevelStageEvent.Stage.AFTER_LEVEL;
+        }
+        return stage==RenderLevelStageEvent.Stage.AFTER_PARTICLES;
+    }
+
+    static Matrix4f pose(RenderLevelStageEvent event) {
+        // FarEffectView installs the captured particle view on the model-view stack.
+        return event.getStage()==RenderLevelStageEvent.Stage.AFTER_LEVEL ? IDENTITY : event.getPoseStack().last().pose();
+    }
+
     static void draw(RenderLevelStageEvent event, ClientLevel level, CannonPuffs pool, CannonCasings cases) {
         if (ParticleWaterDepth.skipFrame() || ShaderPipelineCompat.shadowPass()) return;
         Minecraft mc = Minecraft.getInstance();
         if (!(mc.getTextureManager().getTexture(TextureAtlas.LOCATION_PARTICLES) instanceof TextureAtlas atlas)
                 || !MESH.tryEnter()) return;
+        boolean late=event.getStage()==RenderLevelStageEvent.Stage.AFTER_LEVEL;
+        if (late && !FarEffectView.begin(event)) { MESH.exit(); return; }
         try (WorldRenderState saved = new WorldRenderState(false)) {
             DRAW.batch(event, level, pool, atlas, cases);
         } finally {
@@ -57,13 +88,14 @@ final class CannonFxDraw {
             DRAW.buffer = null;
             DRAW.matrix = null;
             DRAW.p = null;
+            if (late) FarEffectView.end();
         }
     }
 
     private void batch(RenderLevelStageEvent event, ClientLevel level, CannonPuffs pool, TextureAtlas atlas, CannonCasings cases) {
         Vec3 eye = event.getCamera().getPosition();
         float partial = event.getPartialTick();
-        matrix = event.getPoseStack().last().pose();
+        matrix = pose(event);
         right.set(1, 0, 0).rotate(event.getCamera().rotation());
         up.set(0, 1, 0).rotate(event.getCamera().rotation());
         glow = atlas.getSprite(GLOW);
@@ -86,7 +118,7 @@ final class CannonFxDraw {
                 q.rz = q.oz+(q.z-q.oz)*partial-eye.z;
             }
             q.distance = q.rx*q.rx+q.ry*q.ry+q.rz*q.rz;
-            if (q.distance < .0225 || q.distance > 405*405) continue;
+            if (q.distance < .0225 || q.distance > CannonHitPacket.FX_RANGE*CannonHitPacket.FX_RANGE) continue;
             int j = size++;
             while (j > 0 && order[j-1].distance < q.distance) {
                 order[j] = order[j-1];
@@ -96,7 +128,9 @@ final class CannonFxDraw {
         }
         if (size == 0 && cases.size() == 0) return;
         Minecraft.getInstance().gameRenderer.lightTexture().turnOnLightLayer();
-        RenderSystem.setShader(GameRenderer::getParticleShader);
+        boolean masked = FarFxDepth.available();
+        if (masked) FarFxDepth.particleShader(false);
+        else RenderSystem.setShader(GameRenderer::getParticleShader);
         RenderSystem.setShaderTexture(0, TextureAtlas.LOCATION_PARTICLES);
         RenderSystem.enableDepthTest();
         RenderSystem.depthFunc(GL11.GL_LEQUAL);
@@ -120,6 +154,7 @@ final class CannonFxDraw {
             MESH.drawIfBuilding();
         }
         if (size == 0) return;
+        if (masked) FarFxDepth.particleShader(true);
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
         RenderSystem.depthMask(false);
@@ -137,6 +172,15 @@ final class CannonFxDraw {
                     card(glow,0,0,0,r*.69,r,p.angle*.17,mix(0xffcb75,0xc0491e,t),p.alpha*(1-t*t));
                     card(streak,0,0,0,r,r*.24,p.angle,mix(0xfff9db,0xff8c30,t),p.alpha*(1-t));
                     card(glow,0,0,0,r*.54,r*.45,p.angle,0xfffbe6,p.alpha*(1-t));
+                }
+                case SPRAY, DUST_COLUMN -> {
+                    boolean water=p.kind==SPRAY;
+                    double width=p.size*(.55+.54*t);
+                    double height=p.size*(water ? 2.65 : 1.7)*(.48+.52*Math.sqrt(t));
+                    double a=p.alpha*(1-t*t);
+                    int color=water ? 0xd3e9f3 : 0xb69978;
+                    streak(dust,0,height,0,.35,.72,width,color,a);
+                    card(dust,0,-.28*height,0,width*1.32,width*.76,p.angle,color,.78*a);
                 }
                 case PALE, SOIL -> {
                     double r = p.size*(1-.72*Math.pow(1-t,4));

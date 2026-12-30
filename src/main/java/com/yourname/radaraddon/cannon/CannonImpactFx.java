@@ -22,6 +22,9 @@ public final class CannonImpactFx {
     private CannonImpactFx() {}
 
     private static void sound(CannonHitPacket hit, int cue) {
+        int range=CannonSoundRules.range(hit.gun());
+        if (Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().distanceToSqr(
+                hit.point().wx,hit.point().wy,hit.point().wz)>range*range) return;
         CannonAudioClient.receive(new CannonAudioPacket(hit.dimension(),hit.id(),hit.gun(),cue,hit.point()));
     }
 
@@ -32,10 +35,13 @@ public final class CannonImpactFx {
         Vec3 at=ShipAnchor.resolve(level,hit.point());
         double distance=mc.gameRenderer.getMainCamera().getPosition().distanceToSqr(at);
         boolean light=hit.gun()==AircraftCannonProfile.HMG_127;
-        boolean visible=distance<180*180 && (light || !hit.gun().rapid() || hit.tracer() || hit.debris());
+        boolean distant=distance>200*200;
+        boolean visible=distance<=CannonHitPacket.FX_RANGE*CannonHitPacket.FX_RANGE
+                && (distant || light || !hit.gun().rapid() || hit.tracer() || hit.debris());
         var ammo=hit.ammo();
         var material=hit.material();
-        if (material!=HitSfxMaterial.WATER) {
+        // Only a loaded kinetic water entry can be nonterminal.
+        if (material!=HitSfxMaterial.WATER || hit.debris() || hit.burst()!=CannonImpact.Burst.NONE) {
             var p=hit.point();
             CannonTraces.stop(hit.id(),new Vec3(p.wx,p.wy,p.wz));
         }
@@ -46,13 +52,13 @@ public final class CannonImpactFx {
         if (burst==CannonImpact.Burst.NONE || burst==CannonImpact.Burst.CONTACT) {
             // The per-bore HE sample already contains the initial strike.
             if (ammo!=CannonAmmo.HEI) sound(hit,CannonImpact.cue(hit.kind(),material));
-            if (skin && distance<400*400) {
+            if (skin && !distant) {
                 Vec3 v=unit(hit.flight(),UP.scale(-1));
                 Vec3 face=unit(hit.normal(),v.scale(-1));
                 Vec3 spot=at.add(face.scale(.055));
                 CannonEffects.strike(spot,face,fx.impactScale());
                 steel(level,spot,v,face,ammo,hit.kind(),fx.impactScale());
-            } else if (visible && !skin) {
+            } else if (visible && !distant && !skin) {
                 if (light && ammo==CannonAmmo.API && material!=HitSfxMaterial.WATER && hit.kind()!=HitSfxKind.RICOCHET) {
                     Vec3 face=unit(hit.normal(),unit(hit.flight().scale(-1),UP));
                     CannonEffects.ignition(at.add(face.scale(.055)),face);
@@ -70,10 +76,15 @@ public final class CannonImpactFx {
                 case NONE -> throw new IllegalStateException("Unexpected blast cue");
             });
         }
+        if (!visible) return;
+        if (distant) {
+            CannonEffects.farImpact(at,hit.gun(),material,skin,burst,Math.sqrt(distance));
+            return;
+        }
         if (skin || !burst.explosionFlash()) return;
         if (burst==CannonImpact.Burst.AIR) {
             CannonEffects.emit(new CannonFxPacket(hit.gun(),true,hit.point(),hit.flight(),EAST,Vec3.ZERO,hit.sourceShip()));
-        } else if (visible) {
+        } else {
             boolean delayed = burst==CannonImpact.Burst.INTERNAL;
             Vec3 face = unit(hit.normal(),unit(hit.flight().scale(-1),UP));
             Vec3 focus = delayed ? at : at.add(face.scale(ammo==CannonAmmo.HEI ? .055 : .08+.24*fx.burstFlash(ammo)));

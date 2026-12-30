@@ -17,7 +17,7 @@ def check(resources):
         r.require(model['automatic_culling'] is False, key+': moving faces require explicit winding')
         total += r.mesh(model,key,skin,span)
     held = r.load(r.ASSETS/f'models/item/{NAME}.json')
-    r.require(total == r.mesh(held,NAME+'_whole',skin,(-33.8, 8.69611)), 'partial turret in inventory')
+    r.require(total == r.mesh(held['base'],NAME+'_whole',skin,(-33.8, 8.69611)), 'partial turret in inventory')
     r.png(NAME)
     meta = r.load(r.ASSETS/f'textures/block/{NAME}.png.mcmeta')
     r.require(meta['texture']['blur'] is False,'turret filtering')

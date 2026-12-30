@@ -18,6 +18,7 @@ import net.minecraftforge.network.NetworkEvent;
 public record CannonHitPacket(ResourceLocation dimension, int id, AircraftCannonProfile gun, CannonAmmo ammo,
                               long sourceShip, ShipAnchorPoint point, HitSfxKind kind, HitSfxMaterial material,
                               Vec3 flight, Vec3 normal, CannonImpact.Burst burst, boolean tracer, boolean debris) {
+    public static final int FX_RANGE = 1600;
     private static void unit(FriendlyByteBuf b,Vec3 v) {
         b.writeByte((int)Math.round(v.x*127)).writeByte((int)Math.round(v.y*127)).writeByte((int)Math.round(v.z*127));
     }
@@ -56,10 +57,9 @@ public record CannonHitPacket(ResourceLocation dimension, int id, AircraftCannon
     }
 
     void broadcast(ServerLevel level) {
-        int range=CannonSoundRules.range(gun);
         for (var player:level.players()) {
             if (player.connection==null || player instanceof net.minecraftforge.common.util.FakePlayer) continue;
-            if (VsPhysics.viewerPosition(player).distanceToSqr(point.wx,point.wy,point.wz)<=range*range)
+            if (VsPhysics.viewerPosition(player).distanceToSqr(point.wx,point.wy,point.wz)<=FX_RANGE*FX_RANGE)
                 SeatCannonNetwork.hit(player,this);
         }
     }

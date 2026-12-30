@@ -2,6 +2,7 @@ package com.yourname.radaraddon.cannon;
 
 import com.yourname.radaraddon.destruction.WeaponDestructionService;
 import com.yourname.radaraddon.sfx.hit.*;
+import com.yourname.radaraddon.farshell.FarTargets;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import com.yourname.radaraddon.vs2.WorldShipRayClip;
 import com.yourname.radaraddon.vs2.WorldShipRayHit;
@@ -26,6 +27,8 @@ public final class AutocannonShot {
     private final UUID owner;
     private final boolean tracer;
     private final CannonVtTargets vt;
+    private boolean extended;
+    private HitSfxMaterial farFuse;
     private long targetShip;
     private UUID victimId;
     private Vec3 previous, pos, flight, fusePoint;
@@ -38,6 +41,7 @@ public final class AutocannonShot {
         this.owner=owner;
         this.previous=pos=muzzle;
         flight=velocity;
+        extended=velocity.y<-.5;
         sourceShip=ship;
         profile=weapon;
         ammo=type;
@@ -60,7 +64,7 @@ public final class AutocannonShot {
     public double splashRadiusFull() { return profile.fullRadius(ammo); }
     public double splashRadiusOuter() { return profile.radius(ammo); }
     public double armingDistance() { return ammo == CannonAmmo.VT ? CannonVtFuse.MIN_DISTANCE : 0; }
-    public int maxAge() { return profile.lifetime(); }
+    public int maxAge() { return extended ? CannonFlight.FAR_TICKS : profile.lifetime(); }
 
     void armAt(Vec3 relativePoint) { fusePoint=relativePoint; }
 
@@ -81,6 +85,36 @@ public final class AutocannonShot {
         pos=next;
         flight=CannonFlight.velocity(profile,flight);
         removed=tickCount>=maxAge() || pos.y<bottom;
+    }
+
+    boolean far(ServerLevel server, CannonFarSurface.Heights heights, Vec3 start, Vec3 end) {
+        extended=true;
+        var target=FarTargets.get(server,FarTargets.pick(server,start,end));
+        double entry=target==null ? 1 : target.entry(start,end);
+        var ground=Math.min(start.y,end.y)>server.getMaxBuildHeight() ? null
+                : CannonFarSurface.first(heights,start,end,entry);
+        HitSfxMaterial material;
+        Vec3 normal;
+        if (ground!=null) {
+            pos=ground.point();
+            material=ground.water() ? HitSfxMaterial.WATER : HitSfxMaterial.EARTH;
+            normal=new Vec3(0,1,0);
+        } else if (target!=null) {
+            pos=start.lerp(end,entry);
+            material=HitSfxMaterial.STEEL;
+            normal=flight.normalize().scale(-1);
+            FarTargets.hit(server,start,end,profile.direct(ammo,true));
+        } else return false;
+
+        // No block, explosion or entity queries for an estimated surface. Water ejecta
+        // also mark this entry as terminal, unlike a loaded kinetic fluid crossing.
+        feedback(server,pos,material==HitSfxMaterial.STEEL ? HitSfxKind.PENETRATE : HitSfxKind.SURFACE,
+                material,normal,CannonImpact.burst(ammo,false,false),material==HitSfxMaterial.WATER);
+        if (ammo==CannonAmmo.APHE) {
+            farFuse=material;
+            armAt(pos);
+        }
+        return true;
     }
 
     boolean sweep(ServerLevel server,Vec3 start,Vec3 end) {
@@ -208,6 +242,10 @@ public final class AutocannonShot {
     /** Executed on the *next* server tick, in the original target's moving frame. */
     private void detonate(ServerLevel level) {
         if (!VsPhysics.isLiveLevel(level)) return;
+        if (farFuse!=null) {
+            feedback(level,pos,HitSfxKind.SURFACE,farFuse,Vec3.ZERO,CannonImpact.Burst.INTERNAL,false);
+            return;
+        }
         Vec3 at = fusePoint;
         Object ship = null;
         if (victimId != null) {

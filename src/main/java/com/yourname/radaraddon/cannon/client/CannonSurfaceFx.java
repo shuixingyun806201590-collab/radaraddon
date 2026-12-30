@@ -7,9 +7,9 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.yourname.radaraddon.cannon.CannonFxPacket;
 import com.yourname.radaraddon.cannon.CannonVisuals;
+import com.yourname.radaraddon.client.FarEffectView;
+import com.yourname.radaraddon.dhground.client.FarFxDepth;
 import com.yourname.radaraddon.client.ImmediateMeshGuard;
-import com.yourname.radaraddon.client.ParticleWaterDepth;
-import com.yourname.radaraddon.client.ShaderPipelineCompat;
 import com.yourname.radaraddon.client.WorldRenderState;
 import com.yourname.radaraddon.vs2.ShipRayQuery;
 import com.yourname.radaraddon.vs2.VsPhysics;
@@ -35,6 +35,7 @@ import org.lwjgl.opengl.GL11;
 @Mod.EventBusSubscriber(modid="radaraddon",value=Dist.CLIENT)
 public final class CannonSurfaceFx {
     private static final ImmediateMeshGuard MESH = ImmediateMeshGuard.worldGlow("cannon-reflection",65536);
+    private static final ImmediateMeshGuard MASKED = new ImmediateMeshGuard("cannon-reflection-depth",65536);
     private static final Direction[] SIDES = Direction.values();
     private static final Patch[] PATCHES = new Patch[24];
     private static int cursor, budget;
@@ -190,12 +191,18 @@ public final class CannonSurfaceFx {
         }
     }
 
-    @SubscribeEvent public static void render(RenderLevelStageEvent event) {
-        if (event.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES || world==null ||
+    @SubscribeEvent(priority=net.minecraftforge.eventbus.api.EventPriority.LOWEST)
+    public static void render(RenderLevelStageEvent event) {
+        if (world==null ||
                 world!=Minecraft.getInstance().level || world.getGameTime()-tick>2 ||
-                ParticleWaterDepth.skipFrame() || ShaderPipelineCompat.shadowPass() || !MESH.tryEnter()) return;
+                !CannonFxDraw.stage(event)) return;
+        boolean masked=FarFxDepth.available(), late=event.getStage()==RenderLevelStageEvent.Stage.AFTER_LEVEL;
+        var mesh=masked ? MASKED : MESH;
+        if (!mesh.tryEnter()) return;
+        if (late && !FarEffectView.begin(event)) { mesh.exit(); return; }
         try (WorldRenderState ignored = new WorldRenderState(false)) {
-            RenderSystem.setShader(GameRenderer::getPositionColorShader);
+            if (masked) FarFxDepth.shader(false,0f);
+            else RenderSystem.setShader(GameRenderer::getPositionColorShader);
             RenderSystem.setShaderColor(1,1,1,1);
             RenderSystem.enableDepthTest();
             RenderSystem.depthFunc(GL11.GL_LEQUAL);
@@ -203,17 +210,18 @@ public final class CannonSurfaceFx {
             RenderSystem.disableCull();
             RenderSystem.enableBlend();
             RenderSystem.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA,GlStateManager.DestFactor.ONE);
-            var out = MESH.begin(VertexFormat.Mode.QUADS,DefaultVertexFormat.POSITION_COLOR);
+            var out = mesh.begin(VertexFormat.Mode.QUADS,DefaultVertexFormat.POSITION_COLOR);
             for (Patch p : PATCHES) {
                 if (p==null || p.count==0) continue;
                 double age = world.getGameTime()-p.start+event.getPartialTick();
-                if (age>=0 && age<2) p.draw(world,event.getCamera().getPosition(),event.getPoseStack().last().pose(),
+                if (age>=0 && age<2) p.draw(world,event.getCamera().getPosition(),CannonFxDraw.pose(event),
                         out,Math.min(1,(2-age)*.86));
             }
-            MESH.drawIfBuilding();
+            mesh.drawIfBuilding();
         } finally {
-            MESH.discardQuiet();
-            MESH.exit();
+            mesh.discardQuiet();
+            mesh.exit();
+            if (late) FarEffectView.end();
         }
     }
 

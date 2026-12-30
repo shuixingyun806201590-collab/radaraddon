@@ -22,7 +22,14 @@ public final class AutocannonBallisticsManager implements CannonFlight.Space {
     private int sequence;
     private final ArrayList<AutocannonShot> shots = new ArrayList<>(128);
 
-    AutocannonBallisticsManager(ServerLevel level) { this.level=level; }
+    private final CannonFarSurface terrain;
+    private final CannonFarSurface.Heights heights;
+
+    AutocannonBallisticsManager(ServerLevel level) {
+        this.level=level;
+        terrain=new CannonFarSurface(level);
+        heights=terrain::column;
+    }
 
     static AutocannonBallisticsManager forLevel(ServerLevel level) {
         return LEVELS.computeIfAbsent(level,AutocannonBallisticsManager::new);
@@ -52,6 +59,10 @@ public final class AutocannonBallisticsManager implements CannonFlight.Space {
         return shot.sweep(level,start,end);
     }
 
+    @Override public boolean far(AutocannonShot shot, Vec3 start, Vec3 end) {
+        return shot.far(level,heights,start,end);
+    }
+
     int advance(CannonFlight.Space space, int bottom) {
         // Constant-time removal. A shot launched by a callback waits for the next tick.
         for (int i=shots.size()-1;i>=0;i--) {
@@ -72,6 +83,16 @@ public final class AutocannonBallisticsManager implements CannonFlight.Space {
         if (manager==null || manager.shots.isEmpty()) return;
         if (!VsPhysics.isLiveLevel(server)) { LEVELS.remove(server); return; }
         manager.advance(manager,server.getMinBuildHeight());
+    }
+
+    @SubscribeEvent public static void forget(net.minecraftforge.event.level.ChunkEvent.Unload event) {
+        if (event.getLevel() instanceof ServerLevel server && server.getServer().isSameThread()) {
+            var manager=LEVELS.get(server);
+            if (manager!=null) {
+                var chunk=event.getChunk().getPos();
+                manager.terrain.invalidate(chunk.x,chunk.z);
+            }
+        }
     }
 
     @SubscribeEvent public static void unload(LevelEvent.Unload event) {

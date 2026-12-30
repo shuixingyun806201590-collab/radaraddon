@@ -6,6 +6,9 @@ import com.yourname.radaraddon.cannon.CannonAmmo;
 import com.yourname.radaraddon.cannon.CannonFxPacket;
 import com.yourname.radaraddon.cannon.CannonVisuals;
 import com.yourname.radaraddon.cannon.CannonShake;
+import com.yourname.radaraddon.cannon.CannonHitPacket;
+import com.yourname.radaraddon.cannon.CannonImpact;
+import com.yourname.radaraddon.sfx.hit.HitSfxMaterial;
 import com.yourname.radaraddon.client.ClientPacketHooks;
 import com.yourname.radaraddon.network.ScreenShakePacket;
 import com.yourname.radaraddon.client.LaserPodClientController;
@@ -35,7 +38,8 @@ import net.minecraftforge.fml.common.Mod;
 @Mod.EventBusSubscriber(modid = "radaraddon", value = Dist.CLIENT)
 public final class CannonEffects {
     static final int FLAME = 0, SMOKE = 1, SPARK = 2, CASE = 3, SOOT = 4, WISP = 5, FLASH = 6, SHOCK = 7,
-            EMBER = 8, PALE = 9, SOIL = 10, CORE = 11;
+            EMBER = 8, PALE = 9, SOIL = 10, CORE = 11, SPRAY = 12, DUST_COLUMN = 13;
+    private static int farHits, farFlashes;
     private static final CannonPuffs POOL = new CannonPuffs();
     private static final Random RNG = new Random();
     private static final BlockPos.MutableBlockPos CELL = new BlockPos.MutableBlockPos();
@@ -68,16 +72,28 @@ public final class CannonEffects {
         Vec3 origin = ShipAnchor.resolve(level, packet.muzzle());
         Vec3 eye = mc.gameRenderer.getMainCamera().getPosition();
         double distance = origin.distanceToSqr(eye);
-        if (!Double.isFinite(distance) || distance > (packet.airburst() ? 400*400 : 205*205)) return;
+        if (!Double.isFinite(distance) || distance > CannonHitPacket.FX_RANGE*CannonHitPacket.FX_RANGE) return;
         // A close concussion still reaches the camera when the particle budget is saturated.
         int range = CannonShake.far(packet.gun().caliberMm);
         if (distance < range*range) shake(mc, packet, eye.subtract(origin), Math.sqrt(distance));
         if (packet.airburst() && POOL.full()) return;
         int detail = detail(mc, distance);
         if (packet.airburst()) {
+            if (distance > 200*200 && packet.gun().accepts(CannonAmmo.VT)) {
+                farImpact(origin,packet.gun(),HitSfxMaterial.EARTH,false,CannonImpact.Burst.AIR,Math.sqrt(distance));
+                return;
+            }
             if (packet.gun().accepts(CannonAmmo.VT))
                 blast(origin, CannonVisuals.of(packet.gun()), CannonAmmo.VT, false, detail);
         } else if (packet.forward().lengthSqr() > .001 && packet.right().lengthSqr() > .001) {
+            if (distance>200*200) {
+                if (farFlashes<8 && !POOL.full()) {
+                    farFlashes++;
+                    double size=Math.max(.3*BlastProfile.of(packet.gun().caliberMm).radius,Math.sqrt(distance)*.0012);
+                    spawn(EMBER,origin,Vec3.ZERO,Vec3.ZERO,2,size,.85,.65);
+                }
+                return;
+            }
             volley(origin, packet, detail);
         }
     }
@@ -268,12 +284,38 @@ public final class CannonEffects {
         sparks(at,normal,fx,quality==2 ? fx.sparks : fx.sparks/2);
     }
 
+    // At most two pooled puffs per distant hit. Keep the remaining slots for local fire.
+    public static void farImpact(Vec3 at, AircraftCannonProfile gun, HitSfxMaterial material, boolean skin,
+                                 CannonImpact.Burst burst, double distance) {
+        if (!ready(Minecraft.getInstance().level) || POOL.full() || farHits>=12) return;
+        ++farHits;
+        var fx=BlastProfile.of(gun.caliberMm);
+        double scale=Math.max(.6*fx.smokeDiameter,distance*.0015);
+        Vec3 center=at.add(0,scale*.24,0);
+        if (skin) {
+            spawn(EMBER,center,Vec3.ZERO,Vec3.ZERO,2,scale,.95,.8);
+            return;
+        }
+        boolean air=burst==CannonImpact.Burst.AIR;
+        boolean water=material==HitSfxMaterial.WATER && !air;
+        if (burst.explosionFlash())
+            spawn(CORE,center,Vec3.ZERO,Vec3.ZERO,fx.flashTicks,Math.max(fx.radius,scale),1,1);
+        Vec3 lift=new Vec3(.022*noise(),(water ? .24 : .12)*scale,.022*noise());
+        spawn(air ? SOOT : water ? SPRAY : DUST_COLUMN,center,lift,Vec3.ZERO,
+                water ? 8 : Math.min(14,fx.smokeTicks),scale,.92,.78);
+    }
+
     public static void burst(Vec3 at, AircraftCannonProfile gun, CannonAmmo ammo, boolean internal, Vec3 normal) {
         if (ammo != CannonAmmo.HEI && ammo != CannonAmmo.APHE && ammo != CannonAmmo.VT) return;
         Minecraft mc = Minecraft.getInstance();
         if (!gun.accepts(ammo) || !ready(mc.level) || POOL.full()) return;
         double distance = at.distanceToSqr(mc.gameRenderer.getMainCamera().getPosition());
-        if (!Double.isFinite(distance) || distance > 400*400) return;
+        if (!Double.isFinite(distance) || distance > CannonHitPacket.FX_RANGE*CannonHitPacket.FX_RANGE) return;
+        if (distance>200*200) {
+            farImpact(at,gun,HitSfxMaterial.EARTH,false,internal ? CannonImpact.Burst.INTERNAL :
+                    CannonImpact.Burst.CONTACT,Math.sqrt(distance));
+            return;
+        }
         CannonVisuals fx = CannonVisuals.of(gun);
         int quality = detail(mc,distance);
         if (ammo==CannonAmmo.HEI) {
@@ -446,6 +488,7 @@ public final class CannonEffects {
         Minecraft mc = Minecraft.getInstance();
         if (world != mc.level) { reset(); return; }
         if (mc.isPaused()) return;
+        farHits=farFlashes=0;
         POOL.tick();
         CASINGS.tick();
         for (int i = 0; i < CASINGS.size(); ++i) advance(CASINGS.get(i));
@@ -454,12 +497,13 @@ public final class CannonEffects {
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void render(RenderLevelStageEvent event) {
-        if ((POOL.size() != 0 || CASINGS.size() != 0) && event.getStage() == RenderLevelStageEvent.Stage.AFTER_PARTICLES
+        if ((POOL.size() != 0 || CASINGS.size() != 0) && CannonFxDraw.stage(event)
                 && world == Minecraft.getInstance().level) CannonFxDraw.draw(event, world, POOL, CASINGS);
     }
 
     private static void reset() {
         world = null;
+        farHits=farFlashes=0;
         POOL.clear();
         CASINGS.clear();
     }

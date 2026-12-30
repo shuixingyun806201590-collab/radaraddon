@@ -45,6 +45,32 @@ public final class DhGroundServer {
 	private static final int WAITING_EACH = 640, WAITING = 1920;
 	private static final Map<ServerPlayer, DhGroundAsker> ASKERS = new HashMap<>();
 	private static final Map<ResourceKey<Level>, DhGroundWorld> WORLDS = new HashMap<>();
+	/** Read-only server-thread query. Never request a tile or touch the lazy disk-backed store. */
+	public static int cachedSurface(ServerLevel level, int x, int z) {
+		var world = WORLDS.get(level.dimension());
+		if (world == null || world.maker == null || !world.maker.current(level)) return Integer.MIN_VALUE;
+		// True samples are on the lattice corners of the 4-block cells.
+		var actual = world.heights.columns.get(DhGroundTruthHeights.key(x & ~3, z & ~3));
+		if (actual != null) {
+			int y = Math.max(actual.ground(), actual.water());
+			if (y != Integer.MIN_VALUE) return y + 1;
+		}
+		for (int tier = 0; tier <= 2; tier++) {
+			int size = DhGroundTile.size(tier);
+			long key = DhGroundTile.key(tier, Math.floorDiv(x, size), Math.floorDiv(z, size));
+			var pending = world.coloured.get(key);
+			if (pending == null) pending = world.tiles.get(key);
+			if (pending == null || !pending.isDone() || pending.isCompletedExceptionally()) continue;
+			var tile = pending.getNow(null);
+			if (tile == null) continue;
+			double fx = (double) Math.floorMod(x, size) / tile.cell();
+			double fz = (double) Math.floorMod(z, size) / tile.cell();
+			double y = DhGroundFineSurface.surface(tile, fx, fz);
+			if (Double.isFinite(y)) return (int) Math.round(y);
+		}
+		return Integer.MIN_VALUE;
+	}
+
 	private static final AtomicInteger waiting = new AtomicInteger();
 	/** The tile threads' own CPU time on the tiles made (Fable 11-24: the per-tile cost apart from a busy machine's wall time). */
 	private static final AtomicLong cpuNanos = new AtomicLong();

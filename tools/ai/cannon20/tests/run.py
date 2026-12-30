@@ -11,7 +11,7 @@ subprocess.run(['javac','-proc:none','-encoding','UTF-8','-classpath',cp,'-d',ou
 subprocess.run([sys.executable, '-B', base/'resources.py'], check=True)
 for test in ('cannon.TurretLaunchTest', 'client.hmd.TurretProjectionTest', 'cannon.BlastProfileTest', 'audio.BlastPcmTest',
              'cannon.BellyTurretCannonTest', 'cannon.CannonAmmoTest', 'cannon.CannonVtTest', 'client.MountShiftTest',
-             'cannon.seat.SeatCannonTest', 'cannon.CannonRadarTest', 'cannon.CannonEntityTest', 'cannon.CannonBallisticsTest',
+             'cannon.seat.SeatCannonTest', 'cannon.CannonRadarTest', 'cannon.CannonEntityTest', 'cannon.CannonBallisticsTest', 'cannon.CannonFarSurfaceTest',
              'cannon.ThinBarrierTest', 'cannon.CannonPlacementTest', 'cannon.CannonShakeTest', 'cannon.BeltMotionTest', 'cannon.CannonImpactTest',
              'cannon.client.AutocannonVfxProfileTest',
              'testflight.craft.client.CannonSightTest'):

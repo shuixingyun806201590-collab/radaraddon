@@ -84,12 +84,12 @@ public record CannonTracePacket(ResourceLocation dimension, AircraftCannonProfil
         for (var player : server.players()) {
             if (player.connection == null || player instanceof FakePlayer) continue;
             Vec3 eye = VsPhysics.viewerPosition(player);
-            // Include downrange observers. The corridor has 32 blocks of margin for drop and motion.
+            // Include distant observers of the full flight corridor.
             for (Trace trace : traces) {
                 Vec3 v = trace.velocity;
-                double t = Math.max(0, Math.min(gun.lifetime(),
+                double t = Math.max(0, Math.min(CannonFlight.FAR_TICKS,
                         eye.subtract(trace.muzzle).dot(v) / Math.max(1e-9, v.lengthSqr())));
-                if (eye.distanceToSqr(trace.muzzle.add(v.scale(t))) <= 192 * 192) {
+                if (eye.distanceToSqr(trace.muzzle.add(v.scale(t))) <= CannonHitPacket.FX_RANGE * CannonHitPacket.FX_RANGE) {
                     SeatCannonNetwork.traces(player, this);
                     break;
                 }

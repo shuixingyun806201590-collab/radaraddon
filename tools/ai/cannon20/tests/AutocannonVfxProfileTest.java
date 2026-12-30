@@ -148,6 +148,10 @@ public final class AutocannonVfxProfileTest implements VertexConsumer {
             s.age+=s.steps(9025L,false);
             check(s.steps(9025L,false)==0 && s.steps(9025L,true)==1,"avoid double integration");
         }
+        var dive=new CannonStreak(HEAVY,new CannonTracePacket.Trace(72,Vec3.ZERO,new Vec3(1,-7,0),HEI,true));
+        dive.age=1;
+        dive.firedAt=1;
+        check(dive.limitAge==CannonFlight.FAR_TICKS && dive.steps(165,false)==164,"dive lifetime and catch-up");
         System.out.println("Launch sync PASS 26 shots received in one frame preserve 26 flight ages");
         for (int i = 0; i < ORDER.length; i++) {
             var fx = CannonVisuals.of(ORDER[i]);
@@ -184,10 +188,10 @@ public final class AutocannonVfxProfileTest implements VertexConsumer {
         check(c > b && b > a && c/a > 1.5, "VT cloud");
         for (var gun : AircraftCannonProfile.values()) {
             for (var ammo : CannonAmmo.values()) if (gun.accepts(ammo)) {
-                for(int d:new int[]{2,24,100,149,400}) mesh(gun,ammo,d);
+                for(int d:new int[]{2,24,100,149,400,800,1200}) mesh(gun,ammo,d);
             }
         }
-        System.out.printf(Locale.ROOT,"10 models, vertex checks at 2/24/100/149/400m PASS, ratios W=%.2f L=%.2f F=%.2f VT=%.2f%n",
+        System.out.printf(Locale.ROOT,"10 models, vertex checks at 2/24/100/149/400/800/1200m PASS, ratios W=%.2f L=%.2f F=%.2f VT=%.2f%n",
                 width,length,flash,c/a);
     }
 

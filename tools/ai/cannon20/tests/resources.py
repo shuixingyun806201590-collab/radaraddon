@@ -218,10 +218,15 @@ def models():
             part = gun + MOVING[gun]
             faces += mesh(load(ASSETS / f'models/block/{part}.json'), part, skin, (front, moving))
         item = load(ASSETS / f'models/item/{gun}.json')
-        item_faces = mesh(item, gun + ('_whole' if gun in MOVING else ''), skin, (front, rear))
+        require(item['loader']=='forge:separate_transforms' and set(item['perspectives'])=={'gui'}, gun+' GUI')
+        gui=item['perspectives']['gui']
+        require(len(gui['elements'])==1 and len(gui['elements'][0]['faces'])==1,gun+' GUI face count')
+        require((ASSETS / ('textures/'+gui['textures']['icon'].split(':')[1]+'.png')).is_file(),gun+' GUI texture')
+        item_faces = mesh(item['base'], gun + ('_whole' if gun in MOVING else ''), skin, (front, rear))
         require(item_faces == faces, f'{gun}: mounted and held assemblies have different face counts')
     for item in (*GUNS, *AMMO):
         data = load(ASSETS / f'models/item/{item}.json')
+        if item in GUNS: data=data['base']
         for view in ('gui', 'firstperson_righthand', 'firstperson_lefthand'):
             require(all(n > 0 for n in data['display'][view]['scale']), f'{item}: display {view}')
         if item in AMMO:

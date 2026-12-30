@@ -65,7 +65,7 @@ public record CannonFxPacket(AircraftCannonProfile gun, boolean airburst, ShipAn
 
     void broadcast(ServerLevel server) {
         if (!muzzle.sane()) return;
-        int range = airburst ? 384 : gun.rapid() ? 128 : 192;
+        int range = CannonHitPacket.FX_RANGE;
         for (var player : server.players()) {
             if (player.connection != null && !(player instanceof net.minecraftforge.common.util.FakePlayer)
                     && VsPhysics.viewerPosition(player).distanceToSqr(muzzle.wx, muzzle.wy, muzzle.wz) <= range * range)

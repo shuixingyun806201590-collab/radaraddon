@@ -6,6 +6,7 @@ Forge or DH runtime test; source-version hook checks are recorded separately.
 """
 from pathlib import Path
 import argparse
+import os
 import subprocess
 import tempfile
 
@@ -15,7 +16,10 @@ SOURCES = [ROOT / ('src/main/java/com/yourname/radaraddon/dhground/client/' + na
 SOURCES += [ROOT / ('src/main/java/com/yourname/radaraddon/mixin/dh/' + name + '.java')
             for name in ('MixinDhOpaqueFootprint', 'MixinDhTerrainOwnership')]
 
+CONFIG = "com/yourname/radaraddon/dhground/DhGroundConfig.java"
 STUBS = {
+CONFIG: """package com.yourname.radaraddon.dhground;
+public class DhGroundConfig { public static boolean legacy=true; public static boolean legacyTerrain(){return legacy;} }""",
 'com/yourname/radaraddon/RadarAddonMod.java': '''package com.yourname.radaraddon;
 public class RadarAddonMod { public static final String MOD_ID="radaraddon"; public static final Log LOGGER=new Log();
  public static class Log {public void warn(String s,Throwable t){}}}''',
@@ -32,7 +36,7 @@ import net.minecraft.client.multiplayer.ClientLevel; import net.minecraft.world.
 public class Minecraft {private static final Minecraft INSTANCE=new Minecraft(); public static Minecraft getInstance(){return INSTANCE;}
  public ClientLevel level=new ClientLevel(); public GameRenderer gameRenderer=new GameRenderer();
  public static class GameRenderer {public Camera getMainCamera(){return new Camera();}}
- public static class Camera {public Vec3 getPosition(){return new Vec3(32,128,-64);}}}''',
+ public static class Camera {public static float yaw;public float getXRot(){return 0;}public float getYRot(){return yaw;}public Vec3 getPosition(){return new Vec3(32,128,-64);}}}''',
 'net/minecraftforge/api/distmarker/Dist.java': '''package net.minecraftforge.api.distmarker; public enum Dist{CLIENT}''',
 'net/minecraftforge/client/event/ClientPlayerNetworkEvent.java': '''package net.minecraftforge.client.event;
 public class ClientPlayerNetworkEvent {public static class LoggingOut {}}''',
@@ -56,7 +60,7 @@ public class CoverageProbe {
  static void check(boolean b,String m){assertions++; if(!b)throw new AssertionError(m);}
  public static class Position {public double x=32,y=128,z=-64;}
  public static class Wrapper {public ClientLevel level; Wrapper(ClientLevel l){level=l;} public Object getWrappedMcObject(){return level;}}
- public static class Projection {public float m22=-(32768f+7.5f)/(32768f-7.5f),m23=-(2f*32768f*7.5f)/(32768f-7.5f),m32=-1,m33=0,m20=0,m21=0;}
+ public static class Projection {public float m00=1,m11=1,m22=-(32768f+7.5f)/(32768f-7.5f),m23=-(2f*32768f*7.5f)/(32768f-7.5f),m32=-1,m33=0,m20=0,m21=0;}
  public static class Params {public Wrapper clientLevelWrapper=new Wrapper(Minecraft.getInstance().level); public Position exactCameraPosition=new Position(); public Projection dhProjectionMatrix=new Projection(); public float nearClipPlane=128,farClipPlane=32768;}
  public static class Ibo {int id=9;public int getId(){return id;}}
  public static class Vbo {int count,id=7;Ibo ibo=new Ibo(); Vbo(int c){count=c;} public int getVertexCount(){return count;}public int getId(){return id;}public Ibo getQuadIBO(){return ibo;}}
@@ -67,7 +71,7 @@ public class CoverageProbe {
  static void apply(Modern m,ByteBuffer...quads){m.radaraddon$farMeshOpaqueFootprint=footprint(m.pos,quads);m.vboOpaqueWrappers=new Vbo[quads.length];for(int i=0;i<quads.length;i++)m.vboOpaqueWrappers[i]=new Vbo(quads[i].remaining()/16);}
  public static class Modern {public long pos;public boolean buffersUploaded=true;public Vbo[] vboOpaqueWrappers;public volatile Object radaraddon$farMeshOpaqueFootprint; Modern(int x,int z,int w,int n){pos=pos(x,z,w);vboOpaqueWrappers=new Vbo[]{new Vbo(n)};radaraddon$farMeshOpaqueFootprint=footprint(pos,quad(0,0,w,w,ByteOrder.LITTLE_ENDIAN));}}
  public static class Legacy {public long pos=pos(128,-128,128);public boolean buffersUploaded=true;public LegacyVbo[] vbos={new LegacyVbo()};public volatile Object radaraddon$farMeshOpaqueFootprint=footprint(pos,quad(0,0,128,128,ByteOrder.BIG_ENDIAN));}
- public static class SetLike {List<Object> all=new ArrayList<>();public int size(){return all.size();} public Object get(int i){return all.get(i);}}
+ public static class SetLike {int reads;List<Object> all=new ArrayList<>();public int size(){return all.size();} public Object get(int i){reads++;return all.get(i);}}
  public static class Handler {public SetLike buffers=new SetLike();public SetLike getColumnRenderBuffers(){return buffers;}}
  public static void main(String[] args){
   Handler h=new Handler();Params p=new Params();DhGroundDhCoverage.beginFrame();
@@ -117,6 +121,29 @@ public class CoverageProbe {
   partial.vboOpaqueWrappers[0].id=0;DhGroundDhCoverage.capture(h,p);check(!DhGroundDhCoverage.ready(),"deleted vertex buffer cannot claim chunks");partial.vboOpaqueWrappers[0].id=7;
   partial.vboOpaqueWrappers[0].ibo.id=0;DhGroundDhCoverage.capture(h,p);check(!DhGroundDhCoverage.ready(),"deleted index buffer cannot claim chunks");partial.vboOpaqueWrappers[0].ibo.id=9;
   DhGroundDhCoverage.capture(h,p);check(DhGroundDhCoverage.ready(),"matching live GPU buffers recover");
+  h.buffers.all.clear(); for(int i=0;i<128;i++)h.buffers.all.add(new Modern(64*i,0,64,4));
+  DhGroundDhCoverage.beginFrame(); DhGroundDhCoverage.capture(h,p);
+  check(DhGroundDhCoverage.count()==128,"fresh full list");
+  h.buffers.reads=0; DhGroundDhCoverage.beginFrame(); DhGroundDhCoverage.capture(h,p);
+  check(h.buffers.reads==16&&DhGroundDhCoverage.count()==128,"stable view skips full scan");
+  h.buffers.reads=0; DhGroundDhCoverage.beginFrame(); DhGroundDhCoverage.capture(h,p);
+  check(h.buffers.reads>=128,"skip at most one frame");
+  h.buffers.reads=0; Minecraft.Camera.yaw=25; DhGroundDhCoverage.beginFrame(); DhGroundDhCoverage.capture(h,p);
+  check(h.buffers.reads>=128,"fast turn invalidates");
+  h.buffers.reads=0; p.dhProjectionMatrix.m00=2; DhGroundDhCoverage.beginFrame(); DhGroundDhCoverage.capture(h,p);
+  check(h.buffers.reads>=128,"zoom invalidates");
+  h.buffers.all.set(1,new Modern(-512,0,64,4)); DhGroundDhCoverage.beginFrame(); DhGroundDhCoverage.capture(h,p);
+  check(DhGroundDhCoverage.minX(1)==-512,"upload outside sampled indices invalidates");
+  Collections.swap(h.buffers.all,0,1); DhGroundDhCoverage.beginFrame(); DhGroundDhCoverage.capture(h,p);
+  check(DhGroundDhCoverage.minX(0)==-512,"in-place list change invalidates");
+  h.buffers.all.remove(1); DhGroundDhCoverage.beginFrame(); DhGroundDhCoverage.capture(h,p);
+  check(DhGroundDhCoverage.count()==127,"size change invalidates");
+  h.buffers.reads=0; com.yourname.radaraddon.dhground.DhGroundConfig.legacy=false;
+  DhGroundDhCoverage.beginFrame(); DhGroundDhCoverage.capture(h,p);
+  check(h.buffers.reads==0&&DhGroundDhCoverage.hasFrame()&&!DhGroundDhCoverage.ready(),"native depth only");
+  com.yourname.radaraddon.dhground.DhGroundConfig.legacy=true;
+  DhGroundDhCoverage.beginFrame(); DhGroundDhCoverage.capture(h,p);
+  check(h.buffers.reads>=127,"resume with complete scan");
   Minecraft.getInstance().level=new ClientLevel();check(!DhGroundDhCoverage.ready()&&DhGroundDhCoverage.count()==0,"world replacement invalidates immediately");
   DhGroundDhCoverage.reset();check(DhGroundDhCoverage.count()==0,"logout reset");
   System.out.println("boundaries: "+assertions+" checks passed");
@@ -204,9 +231,9 @@ def main():
         if args.dh_jar:
             probe=root/'JarFootprintProbe.java';probe.write_text(JAR_PROBE)
             jarclasses=root/'jarclasses'
-            subprocess.run(['java','-m','jdk.compiler/com.sun.tools.javac.Main','-source','17','-target','17','-Xlint:-options','-d',str(jarclasses),str(SOURCES[1]),str(probe)],check=True)
+            subprocess.run(['java','-m','jdk.compiler/com.sun.tools.javac.Main','-source','17','-target','17','-Xlint:-options','-d',str(jarclasses),str(SOURCES[1]),str(root/CONFIG),str(probe)],check=True)
             for jar in args.dh_jar:
                 print(Path(jar).name,flush=True)
-                subprocess.run(['java','-cp',str(jarclasses)+':'+str(Path(jar).resolve()),'com.yourname.radaraddon.dhground.client.JarFootprintProbe'],check=True)
+                subprocess.run(['java','-cp',str(jarclasses)+os.pathsep+str(Path(jar).resolve()),'com.yourname.radaraddon.dhground.client.JarFootprintProbe'],check=True)
 
 if __name__=='__main__':main()

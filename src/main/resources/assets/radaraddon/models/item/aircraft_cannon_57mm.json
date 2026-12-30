@@ -1,132 +1,67 @@
 {
-  "loader": "forge:obj",
-  "automatic_culling": false,
-  "flip_v": false,
-  "shade_quads": true,
+  "loader": "forge:separate_transforms",
   "ambientocclusion": false,
+  "gui_light": "front",
   "textures": {
     "particle": "radaraddon:block/aircraft_cannon_30mm"
   },
-  "model": "radaraddon:models/block/aircraft_cannon_57mm_whole.obj",
-  "display": {
+  "base": {
+    "loader": "forge:obj",
+    "automatic_culling": false,
+    "flip_v": false,
+    "shade_quads": true,
+    "ambientocclusion": false,
+    "textures": {
+      "particle": "radaraddon:block/aircraft_cannon_30mm"
+    },
+    "model": "radaraddon:models/block/aircraft_cannon_57mm_whole.obj",
+    "display": {
+      "gui": {
+        "rotation": [23, -116, 0],
+        "scale": [0.1450980392156863, 0.1450980392156863, 0.1450980392156863],
+        "translation": [1.4364705882352942, -0.27133333333333337, 0]
+      },
+      "ground": {
+        "rotation": [0, 90, 0],
+        "scale": [0.10737254901960785, 0.10737254901960785, 0.10737254901960785],
+        "translation": [-1.1810980392156862, 3, 0]
+      },
+      "fixed": {
+        "rotation": [0, 90, 0],
+        "scale": [0.1450980392156863, 0.1450980392156863, 0.1450980392156863],
+        "translation": [-1.5960784313725491, 0, 0]
+      },
+      "thirdperson_lefthand": {
+        "rotation": [75, 0, 0],
+        "scale": [0.215, 0.215, 0.215],
+        "translation": [0, 3.3649999999999998, 0]
+      },
+      "firstperson_lefthand": {
+        "rotation": [0, 155, -6],
+        "scale": [0.18059999999999998, 0.18059999999999998, 0.18059999999999998],
+        "translation": [-0.8513999999999999, 2, 0]
+      },
+      "thirdperson_righthand": {
+        "rotation": [75, 0, 0],
+        "scale": [0.215, 0.215, 0.215],
+        "translation": [0, 3.3649999999999998, 0]
+      },
+      "firstperson_righthand": {
+        "rotation": [0, 155, -6],
+        "scale": [0.18059999999999998, 0.18059999999999998, 0.18059999999999998],
+        "translation": [-0.8513999999999999, 2, 0]
+      }
+    }
+  },
+  "perspectives": {
     "gui": {
-      "rotation": [
-        23,
-        -116,
-        0
-      ],
-      "scale": [
-        0.1450980392156863,
-        0.1450980392156863,
-        0.1450980392156863
-      ],
-      "translation": [
-        1.4364705882352942,
-        -0.27133333333333337,
-        0
-      ]
-    },
-    "ground": {
-      "rotation": [
-        0,
-        90,
-        0
-      ],
-      "scale": [
-        0.10737254901960785,
-        0.10737254901960785,
-        0.10737254901960785
-      ],
-      "translation": [
-        -1.1810980392156862,
-        3,
-        0
-      ]
-    },
-    "fixed": {
-      "rotation": [
-        0,
-        90,
-        0
-      ],
-      "scale": [
-        0.1450980392156863,
-        0.1450980392156863,
-        0.1450980392156863
-      ],
-      "translation": [
-        -1.5960784313725491,
-        0,
-        0
-      ]
-    },
-    "thirdperson_lefthand": {
-      "rotation": [
-        75,
-        0,
-        0
-      ],
-      "scale": [
-        0.215,
-        0.215,
-        0.215
-      ],
-      "translation": [
-        0,
-        3.3649999999999998,
-        0
-      ]
-    },
-    "firstperson_lefthand": {
-      "rotation": [
-        0,
-        155,
-        -6
-      ],
-      "scale": [
-        0.18059999999999998,
-        0.18059999999999998,
-        0.18059999999999998
-      ],
-      "translation": [
-        -0.8513999999999999,
-        2,
-        0
-      ]
-    },
-    "thirdperson_righthand": {
-      "rotation": [
-        75,
-        0,
-        0
-      ],
-      "scale": [
-        0.215,
-        0.215,
-        0.215
-      ],
-      "translation": [
-        0,
-        3.3649999999999998,
-        0
-      ]
-    },
-    "firstperson_righthand": {
-      "rotation": [
-        0,
-        155,
-        -6
-      ],
-      "scale": [
-        0.18059999999999998,
-        0.18059999999999998,
-        0.18059999999999998
-      ],
-      "translation": [
-        -0.8513999999999999,
-        2,
-        0
-      ]
+      "gui_light": "front",
+      "ambientocclusion": false,
+      "textures": {
+        "particle": "#icon",
+        "icon": "radaraddon:item/cannon_gui/aircraft_cannon_57mm"
+      },
+      "elements": [{"from": [0, 0, 8], "to": [16, 16, 8], "shade": false, "faces": {"south": {"uv": [0, 0, 16, 16], "texture": "#icon"}}}]
     }
   }
 }

@@ -47,7 +47,7 @@ public final class FarEffectView {
         world = Minecraft.getInstance().level;
     }
 
-    static boolean begin(RenderLevelStageEvent event) {
+    public static boolean begin(RenderLevelStageEvent event) {
         if (camera == null || camera != event.getCamera() || world != Minecraft.getInstance().level
                 || ParticleWaterDepth.skipFrame() || ShaderPipelineCompat.shadowPass()) return false;
         if (!beginEffects()) return false;
@@ -62,7 +62,7 @@ public final class FarEffectView {
         return true;
     }
 
-    static void end() {
+    public static void end() {
         try {
             RenderSystem.getModelViewStack().popPose();
             RenderSystem.applyModelViewMatrix();
