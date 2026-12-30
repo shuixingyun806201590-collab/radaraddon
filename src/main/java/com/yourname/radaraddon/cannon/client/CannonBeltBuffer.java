@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.cannon.client;
 
+import com.mojang.blaze3d.shaders.FogShape;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.*;
 import com.yourname.radaraddon.cannon.AircraftCannonBlockEntity;
@@ -83,6 +84,13 @@ public final class CannonBeltBuffer {
         if (!RenderSystem.isOnRenderThread() || mc.level==null || mc.level!=gun.getLevel() || gun.isRemoved()
                 || source!=mc.renderBuffers().bufferSource() || overlay!=OverlayTexture.NO_OVERLAY
                 || ShaderPipelineCompat.packInUse() || ShaderPipelineCompat.shadowPass()) return false;
+        // Cylindrical fog splits transformed XZ/Y. Folding the mount into ModelView
+        // would change that distance, so keep camera-relative vertices in the fog band.
+        if (RenderSystem.getShaderFogShape()==FogShape.CYLINDER) {
+            var m=pose.last().pose();
+            float clear=RenderSystem.getShaderFogStart()-8;
+            if (clear<=0 || m.m30()*m.m30()+m.m31()*m.m31()+m.m32()*m.m32()>=clear*clear) return false;
+        }
         var entry=ACTIVE.get(gun);
         if (entry==null) {
             if (ACTIVE.size()>=256) return false;
