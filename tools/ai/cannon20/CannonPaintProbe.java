@@ -64,7 +64,7 @@ public final class CannonPaintProbe {
     private static int age,frames,pictures,oldView,index,ticks;
     private static boolean done;
     private static CompletableFuture<Void> pending;
-    private enum Phase { GRID, SIDE, BREECH, INSTALL, LOAD, AIR, DETAIL, ROUNDS, COMPONENTS }
+    private enum Phase { GRID, SIDE, BREECH, INSTALL, LOAD, AIR, DETAIL, ROUNDS, CLOSE, COMPONENTS }
     private static Phase phase;
     private static void phase(Phase next) {
         phase=next;
@@ -161,7 +161,7 @@ public final class CannonPaintProbe {
     private static void gallery() {
         player.teleportTo(level,base.getX()+.5,base.getY()-.9,base.getZ()-9,0,8);
         var ammo=List.of(APFSDS.get(),HEATFS.get(),HEFRAG.get(),ATGM.get());
-        for(int i=0;i<4;i++) frameItem(i-2,0,ammo.get(i));
+        for(int i=0;i<4;i++) frameItem(1-i,0,ammo.get(i));
         for(int i=0;i<3;i++) frameItem(i-1,2,
                 Objects.requireNonNull(ForgeRegistries.ITEMS.getValue(new ResourceLocation("radaraddon",ITEMS[i]))));
     }
@@ -187,6 +187,10 @@ public final class CannonPaintProbe {
         double z=detail?r[2]:(r[0]+r[1])*.5;
         double lens=Math.toDegrees(2*Math.atan(width*(detail?.54:.65)/(9.15*1.77777)));
         view(Vec3.atCenterOf(stand()).add(0,0,z),-8.4,index==7||index==9?-2.4:2.9,-2.55,lens);
+    }
+    private static void roundView() {
+        view(Vec3.atCenterOf(base).add(1-index,0,-3.55),0,0,-4.8,8.5);
+        phase(Phase.CLOSE);
     }
     private static void side(){
         view(Vec3.atCenterOf(mainGun(index)).add(0,0,2.7),-8,2.6,0,35);
@@ -264,12 +268,18 @@ public final class CannonPaintProbe {
                 var list=l.getEntitiesOfClass(ItemFrame.class,new AABB(base).inflate(6));
                 if(list.size()!=7 || list.stream().anyMatch(it->it.getItem().isEmpty())) return;
                 shot(15,"frame-rounds");
+                index=0;
+                roundView();
+            }
+            case CLOSE -> {
+                shot(30+index,"round-"+List.of("apfsds","heatfs","hefrag","atgm").get(index));
+                if(++index<4) { roundView(); return; }
                 view(Vec3.atCenterOf(base).add(0,2,-3.55),0,.1,-4.8,27);
                 phase(Phase.COMPONENTS);
             }
             case COMPONENTS -> {
                 shot(16,"frame-extra");
-                check(pictures==29,"coverage");
+                check(pictures==33,"coverage");
                 finish(mc,"PASS");
             }
         }
