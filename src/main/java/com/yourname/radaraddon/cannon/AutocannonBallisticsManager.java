@@ -22,13 +22,12 @@ public final class AutocannonBallisticsManager implements CannonFlight.Space {
     private int sequence;
     private final ArrayList<AutocannonShot> shots = new ArrayList<>(128);
 
+    private static final CannonFarSurface.Budget BUDGET = new CannonFarSurface.Budget();
     private final CannonFarSurface terrain;
-    private final CannonFarSurface.Heights heights;
 
     AutocannonBallisticsManager(ServerLevel level) {
         this.level=level;
-        terrain=new CannonFarSurface(level);
-        heights=terrain::column;
+        terrain=level==null ? null : new CannonFarSurface(level,BUDGET);
     }
 
     static AutocannonBallisticsManager forLevel(ServerLevel level) {
@@ -60,7 +59,7 @@ public final class AutocannonBallisticsManager implements CannonFlight.Space {
     }
 
     @Override public boolean far(AutocannonShot shot, Vec3 start, Vec3 end) {
-        return shot.far(level,heights,start,end);
+        return shot.far(level,terrain,start,end);
     }
 
     int advance(CannonFlight.Space space, int bottom) {
@@ -77,11 +76,20 @@ public final class AutocannonBallisticsManager implements CannonFlight.Space {
         return shots.size();
     }
 
+    @SubscribeEvent public static void begin(TickEvent.ServerTickEvent event) {
+        if (event.phase==TickEvent.Phase.START) BUDGET.beginTick();
+    }
+
+    private static void release(ServerLevel server) {
+        var manager=LEVELS.remove(server);
+        if (manager!=null) manager.terrain.detach();
+    }
+
     @SubscribeEvent public static void tick(TickEvent.LevelTickEvent event) {
         if (event.phase!=TickEvent.Phase.END || !(event.level instanceof ServerLevel server)) return;
         var manager=LEVELS.get(server);
         if (manager==null || manager.shots.isEmpty()) return;
-        if (!VsPhysics.isLiveLevel(server)) { LEVELS.remove(server); return; }
+        if (!VsPhysics.isLiveLevel(server)) { release(server); return; }
         manager.advance(manager,server.getMinBuildHeight());
     }
 
@@ -96,7 +104,10 @@ public final class AutocannonBallisticsManager implements CannonFlight.Space {
     }
 
     @SubscribeEvent public static void unload(LevelEvent.Unload event) {
-        if (event.getLevel() instanceof ServerLevel server) LEVELS.remove(server);
+        if (event.getLevel() instanceof ServerLevel server) release(server);
     }
-    @SubscribeEvent public static void stop(ServerStoppedEvent event) { LEVELS.clear(); }
+    @SubscribeEvent public static void stop(ServerStoppedEvent event) {
+        for (var manager:LEVELS.values()) manager.terrain.detach();
+        LEVELS.clear();
+    }
 }

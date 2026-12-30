@@ -3,6 +3,7 @@
 [合线清单](docs/ai/MERGE-QUEUE.md) · [部署记录](docs/ai/deploy-log.md) · [历史交接与未结验收项](docs/ai/archive/2026-12-27-handoff.md)
 
 ## 活跃任务
+- 12-30 · guard-50 / flow1228 · perf-cannon-surface-1230 · [未加载区段高度预算](docs/ai/tasks/2026-12-30-cannon-surface.md) 基于 5560171be6ad，仅航炮远景采样、续检与专项测试。只编译验证，不覆盖。
 - 12-30 · Codex / cannon1230 · integrate-cannon-1230@9e9831e2d530 两档脱挂声增益 0.48 → 0.60，尖啸不变。用户指定只改源码，不构建、打包或覆盖。海猴仍为 b254064a9668。
 - 12-30 · Codex / cannon1230 · integrate-cannon-1230@b254064a9668 已推登记，两档脱挂机械声与四档延迟起鸣。海猴 13:55:58 已覆盖 05BF034C，289/289，80 项通过。未启游戏、未同步服务端。见[音频交接](docs/ai/tasks/2026-12-30-whistle.md)。
 - 12-30 · Codex / cannon1230 · integrate-cannon-1230@dab25e63be4b 已推登记，取消挂架起播。按先试听顺序交离线包 093A1BF0，288/288，79 项通过。已随 b254064a9668 覆盖。见[音频交接](docs/ai/tasks/2026-12-30-whistle.md)。

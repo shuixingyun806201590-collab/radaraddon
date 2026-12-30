@@ -37,7 +37,9 @@ public final class AutocannonShot {
     private HitSfxMaterial farFuse;
     private long targetShip;
     private UUID victimId;
-    private Vec3 previous, pos, flight, fusePoint;
+    private Vec3 previous, pos, flight, fusePoint, pendingEnd;
+    private boolean waiting;
+    private int initialLayers;
     private boolean removed, detonatedByProximity, wet;
     public int tickCount;
 
@@ -81,13 +83,22 @@ public final class AutocannonShot {
             removed=true;
             return;
         }
-        previous=pos;
-        ++tickCount;
-        Vec3 next=pos.add(flight);
-        int initialBounces = bounces, initialLayers = pierced;
+        Vec3 next=pendingEnd;
+        if (next==null) {
+            previous=pos;
+            ++tickCount;
+            next=pos.add(flight);
+            initialLayers=pierced;
+        } else pendingEnd=null;
+        int initialBounces = bounces;
         while (true) {
             int layers = pierced;
             if (!CannonFlight.walk(space,this,pos,next)) break;
+            if (waiting) {
+                pendingEnd=next;
+                waiting=false;
+                return;
+            }
             if (pierced==layers) {
                 removed = initialBounces == bounces && !fuseArmed();
                 return;
@@ -142,12 +153,17 @@ public final class AutocannonShot {
         return opened;
     }
 
-    boolean far(ServerLevel server, CannonFarSurface.Heights heights, Vec3 start, Vec3 end) {
+    boolean far(ServerLevel server, CannonFarSurface terrain, Vec3 start, Vec3 end) {
         if (bounces == 0) extended=true;
         var target=FarTargets.get(server,FarTargets.pick(server,start,end));
         double entry=target==null ? 1 : target.entry(start,end);
-        var ground=Math.min(start.y,end.y)>server.getMaxBuildHeight() ? null
-                : CannonFarSurface.first(heights,start,end,entry);
+        var ground=terrain.first(start,end,entry);
+        if (ground!=null && ground.pending()) {
+            // Keep the untouched suffix. Never resweep a plate or advance gravity while stalled.
+            pos=ground.fraction()==0 ? start : CannonFlight.boundary(start,end,ground.fraction(),4);
+            waiting=true;
+            return true;
+        }
         HitSfxMaterial material;
         Vec3 normal;
         if (ground!=null) {

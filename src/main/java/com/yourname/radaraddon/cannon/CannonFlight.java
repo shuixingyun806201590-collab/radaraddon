@@ -24,6 +24,15 @@ public final class CannonFlight {
         default boolean far(AutocannonShot shot, Vec3 start, Vec3 end) { return false; }
     }
 
+    // A lerp at a border can be one ulp inside the preceding loaded chunk.
+    static Vec3 boundary(Vec3 a,Vec3 b,double t,int grid) {
+        double x=a.x+(b.x-a.x)*t, z=a.z+(b.z-a.z)*t;
+        double edgeX=Math.rint(x/grid)*grid, edgeZ=Math.rint(z/grid)*grid;
+        if (a.x!=b.x && Math.abs(x-edgeX)<1.e-8) x=edgeX;
+        if (a.z!=b.z && Math.abs(z-edgeZ)<1.e-8) z=edgeZ;
+        return new Vec3(x,a.y+(b.y-a.y)*t,z);
+    }
+
     /** Keep adjacent loaded columns in one exact ray. Visit missing intervals in flight order. */
     static boolean walk(Space space, AutocannonShot shot, Vec3 from, Vec3 to) {
         int x=(int)Math.floor(from.x/16), z=(int)Math.floor(from.z/16);
@@ -44,8 +53,8 @@ public final class CannonFlight {
                         until==1 ? to : from.lerp(to,until))) return true;
                 run=-1;
             }
-            if (!loaded && end>begin && space.far(shot,begin==0 ? from : from.lerp(to,begin),
-                    end==1 ? to : from.lerp(to,end))) return true;
+            if (!loaded && end>begin && space.far(shot,begin==0 ? from : boundary(from,to,begin,16),
+                    end==1 ? to : boundary(from,to,end,16))) return true;
             if (end>=1) return false;
             if (tx<=end) { x+=sx; tx+=16/Math.abs(dx); }
             if (tz<=end) { z+=sz; tz+=16/Math.abs(dz); }
