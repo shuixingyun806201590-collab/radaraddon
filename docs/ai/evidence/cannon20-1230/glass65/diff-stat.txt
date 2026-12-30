@@ -1,0 +1,26 @@
+ AGENTS_HANDOFF.md                                                                   |   2 +-
+ src/main/java/com/yourname/radaraddon/cannon/client/CannonFxDraw.java               |  23 ++----
+ src/main/java/com/yourname/radaraddon/cannon/client/CannonSurfaceFx.java            |  10 +--
+ src/main/java/com/yourname/radaraddon/cannon/client/CannonTraces.java               |  12 ++--
+ src/main/java/com/yourname/radaraddon/client/CarrierGhostEngineSounds.java          |   3 +-
+ src/main/java/com/yourname/radaraddon/client/EscapeEffects.java                     |  14 ++--
+ src/main/java/com/yourname/radaraddon/client/FarEffectView.java                     |  74 ++++++++++++++++++-
+ src/main/java/com/yourname/radaraddon/client/HeliRotorClientSounds.java             |  53 +++++++++++---
+ src/main/java/com/yourname/radaraddon/client/HeliRotorLoopSound.java                |  23 +++---
+ src/main/java/com/yourname/radaraddon/client/HitSfxClientConfig.java                |  11 +++
+ src/main/java/com/yourname/radaraddon/client/MissileFarTrail.java                   |  21 +++---
+ src/main/java/com/yourname/radaraddon/client/NukeSpectacleRenderer.java             |  17 +++--
+ src/main/java/com/yourname/radaraddon/client/RotorSoundMix.java                     |  29 ++++++++
+ src/main/java/com/yourname/radaraddon/dhground/client/DhGroundComposite.java        |   1 +
+ src/main/java/com/yourname/radaraddon/dhground/client/DhGroundMesh.java             |   1 +
+ src/main/java/com/yourname/radaraddon/dhground/client/FarFxDepth.java               |  49 ++++++++++---
+ src/main/java/com/yourname/radaraddon/dhground/client/cloud/CloudDepthBlit.java     |   4 +-
+ src/main/java/com/yourname/radaraddon/dhground/client/cloud/OpaqueEffectTarget.java |  82 +++++++++++++++++++++
+ src/main/resources/assets/radaraddon/shaders/core/far_fx_particle.fsh               |   4 +-
+ src/main/resources/assets/radaraddon/shaders/core/far_fx_particle.json              |   1 +
+ src/main/resources/assets/radaraddon/shaders/core/far_fx_smoke.json                 |   1 +
+ tools/ai/cannon20/tests/OpaqueEffectTargetTest.java                                 | 250 ++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+ tools/ai/cannon20/tests/RotorSoundMixTest.java                                      |  38 ++++++++++
+ tools/ai/cannon20/tests/opaque_gl.py                                                |  24 +++++++
+ tools/ai/cannon20/tests/run.py                                                      |   2 +-
+ 25 files changed, 653 insertions(+), 96 deletions(-)

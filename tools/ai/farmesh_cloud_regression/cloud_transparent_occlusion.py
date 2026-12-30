@@ -87,7 +87,7 @@ def check_hooks(root):
             "AFTER_LEVEL", "drawEffects(event)")
     ordered(renderer, "void drawClouds(", "groundDepthInputs(composite)", "compositeCloud(", ", write, 0)",
             "write = 1 - write", "void repairFarWater(", "depthInputs(composite, farDepthTexture",
-            "compositeCloud(", ", 1 - write, coverageTexture)")
+            "compositeCloud(", ", waterGrid ? write : 1 - write, coverageTexture)")
     mesh = java(base / "DhGroundMesh.java")
     ordered(mesh, "AFTER_CUTOUT_BLOCKS", "compositePass(e, false)", "AFTER_TRANSLUCENT_BLOCKS",
             "compositePass(e, true)")
@@ -95,7 +95,12 @@ def check_hooks(root):
     ordered(water_pass, "DhGroundComposite.prime(", "FarWaterCloudCoverage.begin()", "drawTiers(",
             "FarWaterCloudCoverage.restrictToWater()", "FarWaterCloudCoverage.finishMask()",
             "repairFarWater(e, coverage, DhGroundComposite.terrainDepth())",
+            "FarFxDepth.opaqueGround(compNear, compFar)",
             "FarFxDepth.publishCloudGround(DhGroundComposite.terrainDepth()")
+    view = java(base.parent.parent / "client/FarEffectView.java")
+    ordered(view, "boolean weaponStage(", "AFTER_BLOCK_ENTITIES", "AFTER_LEVEL", "FarFxDepth.request()",
+            "opaque.capture(", "FarFxDepth.saveWeaponGround()", "boolean beginWeapon(", "opaque.begin(",
+            "FarFxDepth.weaponPass(true)", "void endWeapon()", "FarFxDepth.weaponPass(false)", "opaque.end()")
     prime = java(base / "DhGroundComposite.java")
     ordered(prime, "void captureCloudBackdrop(", "FarWaterCloudCoverage.captureBackdrop(",
             "FarWaterCloudCoverage.bindForeground()", "glUniform1i(uGuard, guard ? 1 : 0)",

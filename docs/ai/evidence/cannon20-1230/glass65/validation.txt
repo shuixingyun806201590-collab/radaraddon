@@ -1,0 +1,21 @@
+integrate-cannon-1230 / 4b50599e0bea
+离线测试，无游戏客户端或实机光影验证。
+python -B tools/ai/cannon20/tests/opaque_gl.py
+PASS 32x8 depth=0x81a6 glass, armor, DH, mesh, cloud, LEQUAL, FBO and upload state
+PASS 68x11 depth=0x88f0 glass, armor, DH, mesh, cloud, LEQUAL, FBO and upload state
+PASS 68x11 depth=0x8cad glass, armor, DH, mesh, cloud, LEQUAL, FBO and upload state
+PASS 68x11 depth=0x81a6 glass, armor, DH, mesh, cloud, LEQUAL, FBO and upload state
+PASS 68x11 depth=0x81a6 glass, armor, DH, mesh, cloud, LEQUAL, FBO and upload state
+PASS 48x12 depth=0x8cac glass, armor, DH, mesh, cloud, LEQUAL, FBO and upload state
+OpaqueEffectTargetTest PASS 22944 pixel checks
+tools/ai/cannon20/tests/run.py
+CannonImpactTest PASS APDS/API blast=NONE, steel penetrate/nonpen/ricochet, wood/earth/concrete/water, flyby_super, 81 routes; APHE contact -> delayed INTERNAL; VT AIR
+Trace legs PASS same id, exact corner, incoming tail, 3-tick cap across missing terrain
+AutocannonVfxProfileTest PASS, pools drained
+RotorSoundMixTest PASS 0.30/0.20/0.26, 1/2/4/9/16/64 sources, passenger 0.65, independent ships, static, reset, mute
+CannonSightTest PASS short T mouse -> aim packet yaw=3.6124425 pitch=-1.8047534 400m point moves left/up, long T exits, 256 station kinds unchanged with/without guns, rockets=7 optical=17
+OGG mono RMS and multiplied gain, before distance. Old engine_loop 0.55x, new 0.26x
+engine_loop 0.599s 1ch peak 1.000 rms 0.3244 scaled 0.0843
+helirotor 1.881s 1ch peak 0.942 rms 0.2019 scaled 0.0606
+helinear 3.135s 1ch peak 0.757 rms 0.2902 scaled 0.0580
+helifar 2.586s 1ch peak 0.287 rms 0.0670 scaled 0.0174
