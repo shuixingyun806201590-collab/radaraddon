@@ -142,13 +142,12 @@ public final class EscapeEffects {
     @SubscribeEvent(priority=EventPriority.LOWEST)
     public static void render(RenderLevelStageEvent event){
         if(CLOUD.isEmpty() || world!=Minecraft.getInstance().level || ParticleWaterDepth.skipFrame() || ShaderPipelineCompat.shadowPass())return;
-        boolean late=FarFxDepth.enabled();
-        if(event.getStage()!=(late?RenderLevelStageEvent.Stage.AFTER_LEVEL:RenderLevelStageEvent.Stage.AFTER_PARTICLES))return;
-        if(late)FarFxDepth.request();
+        if(!FarEffectView.weaponStage(event))return;
+        boolean late=event.getStage()==RenderLevelStageEvent.Stage.AFTER_LEVEL;
         var mc=Minecraft.getInstance();
         if(!(mc.getTextureManager().getTexture(TextureAtlas.LOCATION_PARTICLES) instanceof TextureAtlas atlas))return;
         if(!MESH.tryEnter())return;
-        if(late && !FarEffectView.begin(event)){MESH.exit();return;}
+        if(late && !FarEffectView.beginWeapon(event)){MESH.exit();return;}
         int old0=RenderSystem.getShaderTexture(0),old1=RenderSystem.getShaderTexture(1);
         var oldShader=RenderSystem.getShader();
         boolean blend=GL11.glIsEnabled(GL11.GL_BLEND),cull=GL11.glIsEnabled(GL11.GL_CULL_FACE);
@@ -168,8 +167,7 @@ public final class EscapeEffects {
             VISIBLE.sort(Comparator.comparingDouble((EscapeBillow p)->p.distance).reversed());
             var right=new Vector3f(1,0,0).rotate(camera.rotation());
             var up=new Vector3f(0,1,0).rotate(camera.rotation());
-            boolean masked=late && FarFxDepth.available();
-            if(masked)FarFxDepth.shader(true,0);
+            if(late)FarFxDepth.shader(true,0);
             else RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
             RenderSystem.setShaderTexture(0,TextureAtlas.LOCATION_PARTICLES);
             RenderSystem.enableBlend();RenderSystem.defaultBlendFunc();
@@ -177,7 +175,7 @@ public final class EscapeEffects {
             RenderSystem.depthMask(false);RenderSystem.disableCull();
             var mat=late?IDENTITY:event.getPoseStack().last().pose();
             var buffer=MESH.beginWorldTexture(VertexFormat.Mode.QUADS);
-            double cap=masked?Double.POSITIVE_INFINITY:mc.gameRenderer.getDepthFar()*.85;
+            double cap=late?Double.POSITIVE_INFINITY:mc.gameRenderer.getDepthFar()*.85;
             for(var p:VISIBLE){
                 double age=now-p.birth,t=age/p.life;
                 var frames=FRAMES[p.style];
@@ -208,7 +206,7 @@ public final class EscapeEffects {
             if(!depth)RenderSystem.disableDepthTest();
             if(cull)RenderSystem.enableCull();
             if(!blend)RenderSystem.disableBlend();
-            if(late)FarEffectView.end();
+            if(late)FarEffectView.endWeapon();
         }
     }
 }

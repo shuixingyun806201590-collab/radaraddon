@@ -6,7 +6,6 @@ import com.mojang.blaze3d.vertex.DefaultVertexFormat;
 import com.mojang.blaze3d.vertex.VertexFormat;
 import com.yourname.radaraddon.client.FarEffectView;
 import com.yourname.radaraddon.dhground.client.FarFxDepth;
-import com.yourname.radaraddon.dhground.client.DhGroundDhCoverage;
 import com.yourname.radaraddon.client.ImmediateMeshGuard;
 import com.yourname.radaraddon.cannon.CannonHitPacket;
 import com.yourname.radaraddon.client.ParticleWaterDepth;
@@ -50,21 +49,7 @@ final class CannonFxDraw {
     private static final Matrix4f IDENTITY = new Matrix4f();
 
     static boolean stage(RenderLevelStageEvent event) {
-        var stage=event.getStage();
-        if (stage!=RenderLevelStageEvent.Stage.AFTER_PARTICLES && stage!=RenderLevelStageEvent.Stage.AFTER_LEVEL)
-            return false;
-        if (ParticleWaterDepth.skipFrame() || ShaderPipelineCompat.shadowPass()) return false;
-        if (FarFxDepth.enabled()) {
-            FarFxDepth.request();
-            return stage==RenderLevelStageEvent.Stage.AFTER_LEVEL;
-        }
-        // With only external terrain active, use its current pass, never a stale texture.
-        if (DhGroundDhCoverage.hasFrame()) {
-            if (stage==RenderLevelStageEvent.Stage.AFTER_PARTICLES && !FarFxDepth.available())
-                FarFxDepth.captureCloudFallback(event.getPartialTick());
-            if (FarFxDepth.available()) return stage==RenderLevelStageEvent.Stage.AFTER_LEVEL;
-        }
-        return stage==RenderLevelStageEvent.Stage.AFTER_PARTICLES;
+        return FarEffectView.weaponStage(event);
     }
 
     static Matrix4f pose(RenderLevelStageEvent event) {
@@ -78,7 +63,7 @@ final class CannonFxDraw {
         if (!(mc.getTextureManager().getTexture(TextureAtlas.LOCATION_PARTICLES) instanceof TextureAtlas atlas)
                 || !MESH.tryEnter()) return;
         boolean late=event.getStage()==RenderLevelStageEvent.Stage.AFTER_LEVEL;
-        if (late && !FarEffectView.begin(event)) { MESH.exit(); return; }
+        if (late && !FarEffectView.beginWeapon(event)) { MESH.exit(); return; }
         try (WorldRenderState saved = new WorldRenderState(false)) {
             DRAW.batch(event, level, pool, atlas, cases);
         } finally {
@@ -88,7 +73,7 @@ final class CannonFxDraw {
             DRAW.buffer = null;
             DRAW.matrix = null;
             DRAW.p = null;
-            if (late) FarEffectView.end();
+            if (late) FarEffectView.endWeapon();
         }
     }
 
@@ -128,7 +113,7 @@ final class CannonFxDraw {
         }
         if (size == 0 && cases.size() == 0) return;
         Minecraft.getInstance().gameRenderer.lightTexture().turnOnLightLayer();
-        boolean masked = FarFxDepth.available();
+        boolean masked = event.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL;
         if (masked) FarFxDepth.particleShader(false);
         else RenderSystem.setShader(GameRenderer::getParticleShader);
         RenderSystem.setShaderTexture(0, TextureAtlas.LOCATION_PARTICLES);

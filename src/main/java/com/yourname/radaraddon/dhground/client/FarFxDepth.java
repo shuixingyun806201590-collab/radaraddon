@@ -13,6 +13,8 @@ public final class FarFxDepth {
     static ShaderInstance color, tex, particle, smoke, model;
     private static int depth, legacy, width, height, demand;
     private static float near, far;
+    private static float solidNear, solidFar;
+    private static boolean solidSaved, weaponPass;
     private static int cloudGround;
     private static float groundNear, groundFar;
     private static ClientLevel level;
@@ -21,6 +23,8 @@ public final class FarFxDepth {
     static void beginFrame() {
         if (com.yourname.radaraddon.client.ParticleWaterDepth.skipFrame() || ShaderPipelineCompat.shadowPass()) return;
         depth = cloudGround = 0;
+        solidNear = solidFar = 0;
+        solidSaved = weaponPass = false;
         dhTaken = false;
         level = Minecraft.getInstance().level;
         if (demand > 0) demand--;
@@ -53,6 +57,22 @@ public final class FarFxDepth {
         return color != null && tex != null && particle != null && smoke != null && DhGroundMesh.on()
             && !com.yourname.radaraddon.client.ParticleWaterDepth.skipFrame() && !ShaderPipelineCompat.shadowPass();
     }
+    public static boolean shadersReady() {
+        return color != null && tex != null && particleReady();
+    }
+
+    // The water pass primes the same attachment again using translucent scene depth.
+    // Preserve terrain before that happens, only if a weapon pass will actually draw.
+    static void opaqueGround(float n, float f) { solidNear = n; solidFar = f; }
+
+    public static void saveWeaponGround() {
+        if (solidSaved || solidNear <= 0 || solidFar <= solidNear || level != Minecraft.getInstance().level) return;
+        copyDepth(DhGroundComposite.terrainFramebuffer(), DhGroundComposite.width(), DhGroundComposite.height());
+        solidSaved = true;
+    }
+
+    public static void weaponPass(boolean active) { weaponPass = active; }
+
     public static void request() { demand = 3; }
 
     /** Clouds remain depth-tested against DH when the independent mesh switch is off. */
@@ -90,26 +110,34 @@ public final class FarFxDepth {
     static void keepLegacyDepth(float n, float f) {
         if (demand == 0 || !enabled()) return;
         var main = Minecraft.getInstance().getMainRenderTarget();
+        copyDepth(main.frameBufferId, main.width, main.height);
+        publish(legacy, n, f);
+    }
+
+    // Legacy direct terrain and the two-pass composite are mutually exclusive.
+    private static void copyDepth(int framebuffer, int w, int h) {
         int oldRead = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
         int oldTex = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         try {
-            GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, main.frameBufferId);
+            GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, framebuffer);
             if (legacy == 0) legacy = GL11.glGenTextures();
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, legacy);
-            if (width != main.width || height != main.height) {
-                width = main.width; height = main.height;
+            if (width != w || height != h) {
+                width = w; height = h;
                 GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_NEAREST);
                 GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_NEAREST);
                 GL11.glCopyTexImage2D(GL11.GL_TEXTURE_2D, 0, GL30.GL_DEPTH_COMPONENT24, 0, 0, width, height, 0);
             } else GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, 0, 0, width, height);
-            publish(legacy, n, f);
         } finally {
             GL11.glBindTexture(GL11.GL_TEXTURE_2D, oldTex);
             GL30.glBindFramebuffer(GL30.GL_READ_FRAMEBUFFER, oldRead);
         }
     }
     static void release() {
-        depth = cloudGround = 0; level = null; demand = 0; dhTex = 0; dhLevel = null;
+        depth = cloudGround = 0;
+        solidNear = solidFar = 0;
+        solidSaved = weaponPass = false;
+        level = null; demand = 0; dhTex = 0; dhLevel = null;
         if (legacy != 0) GL11.glDeleteTextures(legacy);
         legacy = width = height = 0;
     }
@@ -127,14 +155,19 @@ public final class FarFxDepth {
         var main = Minecraft.getInstance().getMainRenderTarget();
         RenderSystem.setShader(() -> shader);
         com.yourname.radaraddon.dhground.client.cloud.CloudPrefixVolume.bind(shader);
-        RenderSystem.setShaderTexture(1, depth);
-        shader.safeGetUniform("MeshPlanes").set(available() ? near : 0f, available() ? far : 0f);
+        if (shader == particle || shader == smoke)
+            shader.safeGetUniform("OpaqueSceneTest").set(weaponPass ? 1 : 0);
+        boolean solid = weaponPass && solidSaved;
+        int mesh = solid ? legacy : texture();
+        RenderSystem.setShaderTexture(1, mesh);
+        shader.safeGetUniform("MeshPlanes").set(solid ? solidNear : mesh != 0 ? near : 0f,
+                solid ? solidFar : mesh != 0 ? far : 0f);
         shader.safeGetUniform("FxViewport").set((float)main.viewWidth, (float)main.viewHeight);
         shader.safeGetUniform("AlphaCutoff").set(cutoff);
         // user 12-02: DH's terrain hides far effects too (this frame's DH depth, taken once a frame)
         if (!dhTaken) captureDh(Minecraft.getInstance().getFrameTime());
         int dh = dhTexture();
-        shader.setSampler("DhDepth", dh != 0 ? dh : depth);
+        shader.setSampler("DhDepth", dh != 0 ? dh : mesh);
         shader.safeGetUniform("DhPlanes").set(dh != 0 ? dhNear : 0f, dh != 0 ? dhFar : 0f);
     }
 }

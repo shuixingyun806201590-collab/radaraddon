@@ -173,15 +173,15 @@ public final class CannonTraces {
         double far = RenderSystem.getShaderFogEnd();
         if (!(far > 0)) far = 160;
         double near = Math.min(far - .001, RenderSystem.getShaderFogStart());
-        boolean masked=FarFxDepth.available(), late=event.getStage()==RenderLevelStageEvent.Stage.AFTER_LEVEL;
-        var mesh=masked ? DEPTH_GLOW : MESH;
-        var haze=masked ? DEPTH_SMOKE : SMOKE;
+        boolean late=event.getStage()==RenderLevelStageEvent.Stage.AFTER_LEVEL;
+        var mesh=late ? DEPTH_GLOW : MESH;
+        var haze=late ? DEPTH_SMOKE : SMOKE;
         if (!mesh.tryEnter()) return;
-        if (late && !FarEffectView.begin(event)) { mesh.exit(); return; }
+        if (late && !FarEffectView.beginWeapon(event)) { mesh.exit(); return; }
         WorldRenderState state = null;
         try {
             state = new WorldRenderState(false);
-            if (masked) FarFxDepth.shader(false,0f);
+            if (late) FarFxDepth.shader(false,0f);
             else RenderSystem.setShader(GameRenderer::getPositionColorShader);
             RenderSystem.setShaderColor(1, 1, 1, 1);
             RenderSystem.enableDepthTest();
@@ -225,7 +225,7 @@ public final class CannonTraces {
             mesh.discardQuiet();
             mesh.exit();
             if (state != null) state.close();
-            if (late) FarEffectView.end();
+            if (late) FarEffectView.endWeapon();
         }
     }
 

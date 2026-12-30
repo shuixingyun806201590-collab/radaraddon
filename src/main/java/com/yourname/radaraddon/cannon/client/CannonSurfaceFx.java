@@ -196,12 +196,12 @@ public final class CannonSurfaceFx {
         if (world==null ||
                 world!=Minecraft.getInstance().level || world.getGameTime()-tick>2 ||
                 !CannonFxDraw.stage(event)) return;
-        boolean masked=FarFxDepth.available(), late=event.getStage()==RenderLevelStageEvent.Stage.AFTER_LEVEL;
-        var mesh=masked ? MASKED : MESH;
+        boolean late=event.getStage()==RenderLevelStageEvent.Stage.AFTER_LEVEL;
+        var mesh=late ? MASKED : MESH;
         if (!mesh.tryEnter()) return;
-        if (late && !FarEffectView.begin(event)) { mesh.exit(); return; }
+        if (late && !FarEffectView.beginWeapon(event)) { mesh.exit(); return; }
         try (WorldRenderState ignored = new WorldRenderState(false)) {
-            if (masked) FarFxDepth.shader(false,0f);
+            if (late) FarFxDepth.shader(false,0f);
             else RenderSystem.setShader(GameRenderer::getPositionColorShader);
             RenderSystem.setShaderColor(1,1,1,1);
             RenderSystem.enableDepthTest();
@@ -221,7 +221,7 @@ public final class CannonSurfaceFx {
         } finally {
             mesh.discardQuiet();
             mesh.exit();
-            if (late) FarEffectView.end();
+            if (late) FarEffectView.endWeapon();
         }
     }
 

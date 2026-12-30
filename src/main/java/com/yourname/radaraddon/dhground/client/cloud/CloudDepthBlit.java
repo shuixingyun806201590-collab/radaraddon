@@ -8,8 +8,10 @@ import static org.lwjgl.opengl.GL33C.*;
 final class CloudDepthBlit {
     private int source, object, type, format = GL_DEPTH_COMPONENT24;
 
+    void invalidateSource() { source = object = type = 0; }
+
     void reset() {
-        source = object = type = 0;
+        invalidateSource();
         format = GL_DEPTH_COMPONENT24;
     }
 

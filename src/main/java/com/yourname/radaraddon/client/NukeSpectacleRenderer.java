@@ -63,7 +63,7 @@ public final class NukeSpectacleRenderer {
 	private static final Field PARTICLE_ZO = particleField("zo", "f_107211_");
 
 	/** 不用全局 Tesselator：begin 没 end 会把 Xaero/ImmediatelyFast 的 HUD 批次卡死。 */
-	private static final ImmediateMeshGuard FAR_MESH = ImmediateMeshGuard.worldColor("far-burst", 65536);
+	private static final ImmediateMeshGuard FAR_MESH = new ImmediateMeshGuard("far-burst", 65536);
 
 	private NukeSpectacleRenderer() {}
 
@@ -433,7 +433,8 @@ public final class NukeSpectacleRenderer {
     @SubscribeEvent(priority = EventPriority.LOW)
     public static void onRender(RenderLevelStageEvent event) {
         var stage = event.getStage();
-        if (stage != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS
+        if (stage != RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES
+                && stage != RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS
                 && stage != RenderLevelStageEvent.Stage.AFTER_PARTICLES
                 && stage != RenderLevelStageEvent.Stage.AFTER_LEVEL) return;
         if (ShaderPipelineCompat.shadowPass()) return;
@@ -453,27 +454,25 @@ public final class NukeSpectacleRenderer {
             savedFogStart = Float.NaN;
         }
         if (count == 0 || level != Minecraft.getInstance().level || ParticleWaterDepth.skipFrame()) return;
-        boolean late = !ShaderPipelineCompat.packInUse() && FarFxDepth.enabled();
-        if (late) FarFxDepth.request();
-        if (stage != (late ? RenderLevelStageEvent.Stage.AFTER_LEVEL : RenderLevelStageEvent.Stage.AFTER_PARTICLES)) return;
+        if (!FarEffectView.weaponStage(event)) return;
+        boolean late = stage == RenderLevelStageEvent.Stage.AFTER_LEVEL;
         if (!FAR_MESH.tryEnter()) return;
-        if (late && !FarEffectView.begin(event)) { FAR_MESH.exit(); return; }
+        if (late && !FarEffectView.beginWeapon(event)) { FAR_MESH.exit(); return; }
         try (WorldRenderState state = new WorldRenderState(false)) {
             if (!late) {
                 RenderSystem.getModelViewStack().mulPoseMatrix(event.getPoseStack().last().pose());
                 RenderSystem.applyModelViewMatrix();
             }
-            drawBursts(event, late && FarFxDepth.available());
+            drawBursts(event, late);
         } finally {
             FAR_MESH.discardQuiet();
             FAR_MESH.exit();
-            if (late) FarEffectView.end();
+            if (late) FarEffectView.endWeapon();
         }
     }
 
     private static void drawBursts(RenderLevelStageEvent event, boolean masked) {
         Minecraft mc = Minecraft.getInstance();
-        if (!ShaderPipelineCompat.packInUse()) mc.getMainRenderTarget().bindWrite(false);
         if (masked) FarFxDepth.shader(true, 0);
         else RenderSystem.setShader(GameRenderer::getPositionTexColorShader);
         RenderSystem.setShaderTexture(0, MATERIAL);

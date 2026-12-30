@@ -4,7 +4,7 @@
 
 ## 活跃任务
 - 12-30 海猴 · guard-50 · [原生主炮与座椅两期](docs/ai/tasks/2026-12-30-tank-system.md) 已装 integrate-haihou-tank-1230@5b3c8d9dc0f2 / 6867795D，含 6b578e7fa073。33 项和单实例 33 图、两处补拍通过。联机需同步 tank 1，未动服务端。
-- [12-30 机载航炮](docs/ai/tasks/2026-12-30-cannon.md) · Codex / cannon1230 · integrate-cannon-1230@ae422ab57995 海猴客户端已覆盖，含 3f5167c70a97，物品 GUI、DH 采集、远景命中与遮挡、跳弹续飞。TK-017 已验，seat_cannon 8 待服务器同步。
+- [12-30 机载航炮](docs/ai/tasks/2026-12-30-cannon.md) · Codex / cannon1230 · integrate-cannon-1230 基于已装 ae422ab57995 修座舱玻璃前后的航炮、尾迹、弹射和爆闪深度，同步调整旋翼与发动机混音。用户指定不进游戏，走离屏验证。seat_cannon 8 待服务器同步。
 - 12-30 guard-50 · [战线四层遭遇](docs/ai/tasks/2026-12-30-encounters.md) · c42eacd3ffb8 已随武器站覆盖。
 - 12-29 海猴 · guard-50 · integrate-flow-1228@e807c146aae7 光电重捕、离架轴向与短按 T 圆弧运镜。已装 integrate-haihou-orbit-1229@b3b656a677fb / C9CDA65A，254/254，未跑 TK-017。合包单独保留 a45cec35dffb 雨天试验，雨效待确认再回主线。
 - 12-29 海猴 · rivers · investigate-wet-footprint-1229 · 湿面连续覆盖、顶面法线与草地亮度。用户指定跳过 TK-017，退出后备份并安装独立测试包，待原景确认再合线。

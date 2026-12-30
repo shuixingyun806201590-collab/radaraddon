@@ -155,6 +155,7 @@ public final class DhGroundComposite {
 
 	/** Bind ours for drawing (the caller has saved the GL state); clearDepth: pass G (W keeps G's depth: the mesh's hills over its water). */
 	static int terrainDepth() { return depthTexture; }
+	static int terrainFramebuffer() { return fbo; }
 
 	static void bind(boolean clearDepth) {
 		GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, fbo);

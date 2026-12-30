@@ -1552,6 +1552,7 @@ public final class DhGroundMesh {
 				}
 			}
 		}
+		if (ok && !water) FarFxDepth.opaqueGround(compNear, compFar);
 		if (ok && !water && cloudWaterFrame) FarFxDepth.publishCloudGround(DhGroundComposite.terrainDepth(), compNear, compFar);
 		if (ok && water) FarFxDepth.publish(DhGroundComposite.terrainDepth(), compNear, compFar);
 		if (!ok) {
