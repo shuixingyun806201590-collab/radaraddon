@@ -1,4 +1,6 @@
 package com.yourname.radaraddon.testflight.craft.client;
+
+import com.yourname.radaraddon.client.eo.CannonSoftTrack;
 import com.yourname.radaraddon.testflight.craft.*;
 import com.yourname.radaraddon.client.eo.RackSeekerTile;
 import com.yourname.radaraddon.client.hmd.HudWorldProjector;
@@ -102,7 +104,8 @@ public final class CraftClient {
     }
     private static void orientPhoto(Vec3 at,Object ship,double dt){
         if(directing && FlightPhotoView.cinematic()){
-            var point=FlightPhotoView.trackPoint();
+            var soft=CannonSoftTrack.follow(at);
+            var point=soft!=null ? soft : FlightPhotoView.trackPoint();
             boolean stabilize=point==null && com.yourname.radaraddon.client.eo.FlightPhotoOptics.stabilized()!=null;
             if(stabilize)point=com.yourname.radaraddon.client.eo.FlightPhotoOptics.stabilized();
             Vec3 offset=point==null?null:point.subtract(at);
@@ -114,7 +117,8 @@ public final class CraftClient {
                 pitch=Math.toDegrees(Math.atan2(-offset.y,horizontal));
             }
             FlightPhotoView.compose(gimbal,follow || RackSeekerTile.followNose());
-            if(stabilize && follow)gimbal.stabilize(view,yaw,pitch);
+            if(soft!=null && follow)gimbal.soft(view,dt,yaw,pitch);
+            else if(stabilize && follow)gimbal.stabilize(view,yaw,pitch);
             else gimbal.update(view,dt,follow,yaw,pitch);
         }
         double mix=FlightPhotoView.cinematic()?FlightPhotoView.blend():0;
@@ -192,6 +196,8 @@ public final class CraftClient {
         if(!noseControl && FlightPhotoView.selected()){
             detach();
             if(!FlightPhotoView.cinematic())view.move(yaw*factor,pitch*factor);
+            else if(CannonSoftTrack.isLocked())
+                CannonSoftTrack.nudge(yaw*factor,pitch*factor,FlightPhotoView.zoom(),photoRoll);
             else if(gimbal.mouse(yaw*factor,pitch*factor,FlightPhotoView.zoom(),photoRoll,System.nanoTime()))
                 FlightPhotoView.breakTrack();
         }else aim.move(yaw*factor,pitch*factor);

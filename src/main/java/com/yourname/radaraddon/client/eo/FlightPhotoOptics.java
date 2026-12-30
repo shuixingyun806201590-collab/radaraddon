@@ -47,8 +47,9 @@ public final class FlightPhotoOptics {
 
     public static boolean resumeLens() { return source.ready() && track.keep(marking); }
     public static boolean badge() { return searching > 0 || source.ready() && track.keep(marking); }
-    public static double snap() { return track.snap(); }
+    public static double snap() { return FlightPhotoWeapons.cannonDirect() ? CannonSoftTrack.progress() : track.snap(); }
     public static String code() {
+        if (FlightPhotoWeapons.cannonDirect()) return CannonSoftTrack.code();
         if (searching > 0) return "SRCH";
         if (!source.ready()) return null;
         if (track.memory()) return "MEM";
@@ -80,6 +81,7 @@ public final class FlightPhotoOptics {
     }
 
     public static void hide() {
+        CannonSoftTrack.clear();
         FlightPhotoRecognition.clear();
         hint = null;
         confirmAfterToggle = false;
@@ -93,6 +95,7 @@ public final class FlightPhotoOptics {
     }
 
     public static void stop() {
+        CannonSoftTrack.clear();
         ground = null; rest = 0;
         FlightPhotoRecognition.clear();
         FlightPhotoBeam.clear();
@@ -135,6 +138,7 @@ public final class FlightPhotoOptics {
     }
 
     public static Vec3 displayPoint() {
+        if (FlightPhotoWeapons.cannonDirect()) return CannonSoftTrack.displayPoint();
         if (track.locked() || track.pending()) return trackPoint();
         return hint == null || hint.area() ? null : hint.point();
     }
@@ -290,8 +294,10 @@ public final class FlightPhotoOptics {
         if (FlightPhotoWeapons.cannonDirect()) {
             if (source.active() || ground != null) stop();
             watchForRack = true;
+            CannonSoftTrack.tick(mc);
             return;
         }
+        CannonSoftTrack.clear();
         stabilize(mc);
         if (searching > 0) searching--;
         if (!source.active() && !watchForRack) return;

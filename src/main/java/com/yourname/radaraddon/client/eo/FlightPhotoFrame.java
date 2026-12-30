@@ -51,7 +51,13 @@ public final class FlightPhotoFrame {
                 boolean ballistic = cannon || station != null && !FlightPhotoOptics.turretTracking() && (com.yourname.radaraddon.bombsight.NordenRackGeometry.freeFall(station.kind())
                         || com.yourname.radaraddon.LaserPodRackScan.isRocketKind(station.kind()));
                 if (!cannon) FlightPhotoRecognition.draw(g, mc, w, h, blend);
-                if (!ballistic && code != null && point != null) gate(g, w, h, point, code, snap, ink, warm);
+                if ((!ballistic || cannon) && code != null && point != null) gate(g, w, h, point, code, snap, ink, warm);
+                if (cannon && point != null && code != null && CraftFlightHud.projectPoint(point, marker)) {
+                    int cx = (int)Math.round(marker.screenX(w)), cy = (int)Math.round(marker.screenY(h));
+                    String label = confirmed(code) ? "TRK" : "ACQ " + (int)(snap * 100);
+                    if (cx > 0 && cx < w - 60 && cy > 34 && cy < h)
+                        g.drawString(mc.font, label, cx + 22, cy - 25, confirmed(code) ? ink : warm);
+                }
                 Vec3 nose = FlightPhotoView.noseDirection();
                 boolean turret = station == null && FlightPhotoSource.turret(mc) != null;
                 Vec3 aim = turret ? com.yourname.radaraddon.cannon.client.TurretSight.aimPoint(mc)

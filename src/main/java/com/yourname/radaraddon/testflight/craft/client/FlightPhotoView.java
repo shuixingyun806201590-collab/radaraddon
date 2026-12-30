@@ -1,5 +1,7 @@
 package com.yourname.radaraddon.testflight.craft.client;
 
+import com.yourname.radaraddon.client.eo.CannonSoftTrack;
+
 import com.yourname.radaraddon.client.KeyBindings;
 import com.yourname.radaraddon.cannon.seat.SeatCannonClient;
 import com.yourname.radaraddon.client.eo.EoKeys;
@@ -47,6 +49,7 @@ public final class FlightPhotoView {
     static void breakTrack() { FlightPhotoOptics.breakTrack(); }
     static void suspendInput() { motion.suspendInput(); }
     static void reset() {
+        CannonSoftTrack.clear();
         if (motion.selected) SeatCannonClient.cancel();
         RackSeekerTile.resetShortView();
         motion.reset();
@@ -75,7 +78,10 @@ public final class FlightPhotoView {
         boolean enterPod = motion.input(click, EoKeys.down(KeyBindings.HUD_EO), System.nanoTime(),
                 CINEMATIC && FlightPhotoOptics.resumeLens());
         if (enterPod || selectedBefore != motion.selected) SeatCannonClient.cancel();
-        if (enterPod || selectedBefore && !motion.selected) RackSeekerTile.resetShortView();
+        if (enterPod || selectedBefore && !motion.selected) {
+            CannonSoftTrack.clear();
+            RackSeekerTile.resetShortView();
+        }
         else if (!selectedBefore && motion.selected) {
             CraftClient.beginManualLens();
             RackSeekerTile.enterShortView();

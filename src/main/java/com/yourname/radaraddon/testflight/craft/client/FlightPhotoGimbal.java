@@ -1,5 +1,7 @@
 package com.yourname.radaraddon.testflight.craft.client;
 
+import com.yourname.radaraddon.client.eo.CannonSoftTrack;
+
 import com.yourname.radaraddon.client.eo.EoCameraMath;
 import com.yourname.radaraddon.testflight.craft.CraftAim;
 
@@ -76,6 +78,15 @@ final class FlightPhotoGimbal {
     /** Ground compensation is independent of the mouse and does not impose the track-break threshold. */
     void stabilize(CraftAim view, double yaw, double pitch) {
         view.set(yaw, pitch);
+        begin(view);
+    }
+
+    void soft(CraftAim view, double dt, double yaw, double pitch) {
+        CannonSoftTrack.offset(view.yaw() - yaw, view.pitch() - pitch, dt);
+        double target = Math.max(-89, Math.min(89, pitch + CannonSoftTrack.pitch()));
+        double k = -Math.expm1(-Math.max(0, dt) / .075);
+        view.move(Math.IEEEremainder(yaw + CannonSoftTrack.yaw() - view.yaw(), 360) * k,
+                (target - view.pitch()) * k);
         begin(view);
     }
 
