@@ -9,6 +9,10 @@ import static com.yourname.radaraddon.testflight.craft.FlightLaw.*;
 final class FlightDrive {
     static void update(CraftLease s,long now) throws ReflectiveOperationException {
         var a=s.plane;
+        if(!s.engine.on()){
+            if(!a.legacy)for(var part:a.parts)part.park(now+1500000000L);
+            return;
+        }
         var q=a.orientation(s.ship);
         var inverse=new Quaterniond(q).conjugate();
         var vel=VsPhysics.linearVelocity(s.ship);
@@ -49,10 +53,9 @@ final class FlightDrive {
         if(s.manual || (k&12)!=0)pitch=s.pitchKey;
         if(s.manual || (k&48)!=0)roll=s.rollKey;
         if(s.manual || (k&768)!=0)yaw=s.yawKey;
-        s.frame=new CraftFrame(now+1500000000L,s.manual,s.throttle,pitch,roll,look.x,look.y,look.z,yaw);
+        s.frame=new CraftFrame(now+1500000000L,s.manual,s.engine.demand(s.throttle),pitch,roll,look.x,look.y,look.z,yaw);
         if(!a.legacy){
-            double propellerSpeed=s.engine.propellerDemand(s.frame.throttle());
-            for(var part:a.parts)part.push(s.frame,a.forward,propellerSpeed);
+            for(var part:a.parts)part.push(s.frame,a.forward);
         }
         if(a.live==0 || a.surfaces<2 || a.aid==0)return;
         double mass=VsPhysics.mass(s.ship);

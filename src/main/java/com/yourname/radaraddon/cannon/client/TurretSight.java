@@ -61,7 +61,7 @@ public final class TurretSight {
     }
 
     public static void syncLens(Minecraft mc) {
-        if (mc.level==null || mc.player==null || !mc.player.isAlive() || mc.player.isSpectator()
+        if (CraftClient.coldSeat() || mc.level==null || mc.player==null || !mc.player.isAlive() || mc.player.isSpectator()
                 || !(mc.player.getVehicle() instanceof Seat2Entity seat) || mc.getConnection()==null
                 || mc.isPaused() || mc.screen!=null || mc.getOverlay()!=null || !mc.isWindowActive()
                 || MissileChaseCamController.isActive() || LaserPodClientController.isWsoSession()) {
@@ -105,7 +105,7 @@ public final class TurretSight {
     @SubscribeEvent(priority=EventPriority.LOWEST)
     public static void draw(RenderGuiEvent.Post e) {
         var mc=Minecraft.getInstance();
-        if (mc.player==null || mc.level==null || mc.screen!=null || mc.options.hideGui
+        if (CraftClient.coldSeat() || mc.player==null || mc.level==null || mc.screen!=null || mc.options.hideGui
                 || !(mc.player.getVehicle() instanceof Seat2Entity) || MissileChaseCamController.isActive()
                 || LaserPodClientController.isWsoSession()) return;
         var ship=VsPhysics.clientCarrier(mc.player);

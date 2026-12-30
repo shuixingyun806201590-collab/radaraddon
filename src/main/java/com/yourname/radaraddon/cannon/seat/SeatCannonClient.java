@@ -27,7 +27,8 @@ public final class SeatCannonClient {
 
     private static int seat(Minecraft mc) {
         var player = mc.player;
-        if (player == null || !(player.getVehicle() instanceof Seat2Entity seat) || !seat.isAlive()
+        if (com.yourname.radaraddon.testflight.craft.client.CraftClient.coldSeat()
+                || player == null || !(player.getVehicle() instanceof Seat2Entity seat) || !seat.isAlive()
                 || !player.isAlive() || player.isSpectator() || mc.getConnection() == null
                 || mc.screen != null || mc.getOverlay() != null || mc.isPaused() || !mc.isWindowActive()
                 || LaserPodClientController.isWsoSession() || CameraOwnership.observerBlockedExceptPod()

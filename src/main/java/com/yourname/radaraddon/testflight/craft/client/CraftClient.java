@@ -3,7 +3,10 @@ import com.yourname.radaraddon.testflight.craft.*;
 import com.yourname.radaraddon.client.eo.RackSeekerTile;
 import com.yourname.radaraddon.client.hmd.HudWorldProjector;
 import net.minecraft.client.Minecraft;
-import net.minecraft.network.chat.Component;
+import com.yourname.radaraddon.cannon.seat.SeatCannonClient;
+import com.yourname.radaraddon.client.HeadTrackRenderer;
+import com.yourname.radaraddon.client.LaserPodClientController;
+import com.yourname.radaraddon.client.MissileChaseCamController;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.event.TickEvent;
@@ -21,11 +24,14 @@ public final class CraftClient {
             || (RackSeekerTile.controlling() && !RackSeekerTile.shortControl() && (!FlightPhotoView.cinematic() || !RackSeekerTile.flightFollowing()))
             || com.yourname.radaraddon.client.observer.ObserverController.active();
     }
+    // A seat with no flight lease can still operate a stand-alone weapon.
+    public static boolean flightControlActive(){return state!=null && layout.getBoolean("engineOn");}
+    public static boolean coldSeat(){return state!=null && !flightControlActive();}
     private static boolean enginePressed;
     static boolean engineContext(){
         var mc=Minecraft.getInstance();
-        return state!=null && layout.getBoolean("propeller") && mc.screen==null && mc.isWindowActive()
-            && mc.player!=null && mc.player.getVehicle()!=null && mc.level==level && !observing();
+        return state!=null && mc.screen==null && mc.isWindowActive() && mc.player!=null && mc.player.isAlive()
+            && mc.player.getVehicle()!=null && mc.level==level && !mc.isPaused() && mc.getOverlay()==null;
     }
     public static boolean reservesEngineKey(net.minecraft.client.KeyMapping key){
         return engineContext() && key.getKey().equals(CraftKeys.ENGINE.getKey());
@@ -118,13 +124,14 @@ public final class CraftClient {
     private static java.lang.reflect.Method cameraRotation;
     /** Manual seats keep the ordinary camera and mouse except while explicitly using the short-T lens. */
     public static boolean ownsView(){
-        return !com.yourname.radaraddon.client.LaserPodClientController.isActive()
+        return flightControlActive() && !LaserPodClientController.isActive()
                 && (pilotInput() || FlightPhotoView.selected() && manualLens());
     }
 
     public static int turretMode(){
+        if(!flightControlActive())return 0;
         var mc=Minecraft.getInstance();
-        return state!=null && level==mc.level && mc.player!=null && mc.player.isAlive()
+        return level==mc.level && mc.player!=null && mc.player.isAlive()
                 && mc.player.getVehicle() instanceof com.yourname.radaraddon.bread.entity.Seat2Entity ? state.mode() : 0;
     }
 
@@ -134,7 +141,7 @@ public final class CraftClient {
     }
 
     public static boolean canPhoto(){
-        return !com.yourname.radaraddon.client.LaserPodClientController.isActive() && (pilotInput() || manualLens());
+        return flightControlActive() && !LaserPodClientController.isActive() && (pilotInput() || manualLens());
     }
 
     static void beginManualLens(){
@@ -146,7 +153,7 @@ public final class CraftClient {
     }
 
     private static boolean pilotInput(){
-        return state!=null && state.mode()==1 && cameraAvailable();
+        return flightControlActive() && state.mode()==1 && cameraAvailable();
     }
     private static boolean cameraAvailable(){
         var mc=Minecraft.getInstance();
@@ -176,6 +183,7 @@ public final class CraftClient {
     }
     /** Called at the existing mouse ownership point, before passenger pitch is clamped/transformed. */
     public static boolean mouse(double yaw,double pitch){
+        if(!flightControlActive())return false;
         var mc=Minecraft.getInstance();
         boolean noseControl = com.yourname.radaraddon.client.LaserPodClientController.controlsNose();
         if(!(noseControl ? pilotInput() : ownsView()) || mc.screen!=null || !mc.isWindowActive())return false;
@@ -244,13 +252,30 @@ public final class CraftClient {
         }
     }
     @SubscribeEvent public static void scroll(net.minecraftforge.client.event.InputEvent.MouseScrollingEvent e){
+        if(!flightControlActive())return;
         var mc=Minecraft.getInstance();
-        if(state==null || mc.level!=level || mc.player==null || mc.player.getVehicle()==null || mc.screen!=null || !mc.isWindowActive())return;
+        if(mc.level!=level || mc.player==null || mc.player.getVehicle()==null || mc.screen!=null || !mc.isWindowActive())return;
         if(com.yourname.radaraddon.client.HeadTrackRenderer.altInteractionWanted()){wheel=0;return;}
         if(FlightPhotoView.scroll(e.getScrollDelta())){wheel=0;e.setCanceled(true);return;}
         if(observing()){wheel=0;return;}
         if(Double.isFinite(e.getScrollDelta()))wheel=CraftMix.clamp(wheel+e.getScrollDelta(),-8,8);
         e.setCanceled(true);
+    }
+    // Full airframe snapshots and phase-only packets use the same fields on every engine type.
+    private static long layoutToken;
+    static boolean updateState(CraftStatePacket p){
+        boolean full=p.layout()!=null && p.layout().contains("parts");
+        if(full)layout=p.layout();
+        else{
+            if(layoutToken!=p.token())layout=new net.minecraft.nbt.CompoundTag();
+            if(p.layout()!=null)layout.merge(p.layout());
+        }
+        layoutToken=p.token();
+        state=p.mode()==1 || p.mode()==2?p:null;
+        return full;
+    }
+    static CraftInputPacket coldInput(boolean pressed){
+        return coldSeat() && pressed ? new CraftInputPacket(state.token(),PropellerEngine.TOGGLE,0,state.yaw(),state.pitch()) : null;
     }
     public static void receive(CraftStatePacket p){
         var mc=Minecraft.getInstance();
@@ -268,16 +293,26 @@ public final class CraftClient {
             if(mc.player!=null)com.yourname.radaraddon.vs2.VsPhysics.clearShipDrag(mc.player);
         }
         boolean changed=state==null || state.token()!=p.token();
-        if(changed || state.mode()!=p.mode() || state.nose()!=p.nose()){
-            com.yourname.radaraddon.client.eo.RackSeekerTile.stopFlightFollow();
+        boolean wasFlying=flightControlActive();
+        boolean redirect=changed || state.mode()!=p.mode() || state.nose()!=p.nose();
+        boolean full=updateState(p);
+        boolean powerChange=wasFlying!=flightControlActive();
+        if(changed || powerChange){
+            enginePressed=false;ejectTicks=0;
+            CraftKeys.resetControls();
+            SeatCannonClient.cancel();
+            if(coldSeat()){
+                if(MissileChaseCamController.isActive())MissileChaseCamController.exit();
+                if(LaserPodClientController.isActive())LaserPodClientController.exit();
+                HeadTrackRenderer.park();
+            }
+        }
+        if(redirect || powerChange){
+            RackSeekerTile.stopFlightFollow();
             wheel=0;cameraBroken=false;FlightPhotoView.reset();
             aim.set(p.yaw(),p.pitch());aimReady=true;detached=false;view.set(p.yaw(),p.pitch());
         }
-        if(changed){enginePressed=false;ejectTicks=0;layout=new net.minecraft.nbt.CompoundTag(); FlightPanel.clearNavigation();}
-        boolean full=p.layout()!=null && p.layout().contains("parts");
-        if(full)layout=p.layout();
-        else if(p.layout()!=null && layout.getBoolean("propeller"))layout.merge(p.layout());
-        state=p.mode()==1 || p.mode()==2?p:null;
+        if(changed)FlightPanel.clearNavigation();
         level=mc.level;
         if(mc.screen instanceof FlightPanel screen){
             if(state==null)screen.onClose();
@@ -288,12 +323,22 @@ public final class CraftClient {
         var mc=Minecraft.getInstance();
         if(state==null)return;
         if(mc.level!=level || mc.player==null || mc.player.getVehicle()==null || mc.getConnection()==null){
+            if(mc.level!=level || mc.getConnection()==null)layoutToken=0;
             state=null;wheel=0;aimReady=false;FlightPhotoView.reset();RackSeekerTile.stopFlightFollow();return;
         }
         if(e.phase==TickEvent.Phase.START){
-            if(mc.screen==null && mc.isWindowActive()){
+            if(flightControlActive() && mc.screen==null && mc.isWindowActive()){
                 swallow(mc.options.keyDrop);swallow(mc.options.keyInventory);
             }
+            return;
+        }
+        boolean pressed=enginePressed && engineContext();
+        enginePressed=false;
+        while(CraftKeys.ENGINE.consumeClick()){}
+        if(CraftKeys.PANEL.consumeClick() && engineContext())mc.setScreen(new FlightPanel());
+        if(!flightControlActive()){
+            var packet=coldInput(pressed);
+            if(packet!=null)CraftNetwork.CHANNEL.sendToServer(packet);
             return;
         }
         if(!canPhoto()){
@@ -306,12 +351,8 @@ public final class CraftClient {
                 || !(mc.player.getVehicle() instanceof com.yourname.radaraddon.bread.entity.Seat2Entity))ejectTicks=0;
         else if(ejectTicks<EJECT_HOLD && ++ejectTicks==EJECT_HOLD)
             CraftNetwork.CHANNEL.sendToServer(new CraftSetting(state.token(),10,0));
-        int keys=enginePressed && engineContext()?PropellerEngine.TOGGLE:0;
-        enginePressed=false;
-        while(CraftKeys.ENGINE.consumeClick()){}
-        boolean panel=CraftKeys.PANEL.consumeClick(),toggle=CraftKeys.MODE.consumeClick(),
-            levelKey=CraftKeys.LEVEL.consumeClick(),throttle=CraftKeys.THROTTLE.consumeClick();
-        if(mc.screen==null && mc.isWindowActive() && panel)mc.setScreen(new FlightPanel());
+        int keys=pressed?PropellerEngine.TOGGLE:0;
+        boolean toggle=CraftKeys.MODE.consumeClick(),levelKey=CraftKeys.LEVEL.consumeClick(),throttle=CraftKeys.THROTTLE.consumeClick();
         if(mc.screen==null && mc.isWindowActive() && !com.yourname.radaraddon.client.observer.ObserverController.active()){
             if(CraftKeys.UP.isDown())keys|=1;if(CraftKeys.DOWN.isDown())keys|=2;
             boolean rotary=layout.getBoolean("rotary");

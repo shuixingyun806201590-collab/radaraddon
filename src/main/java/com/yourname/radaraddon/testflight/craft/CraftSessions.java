@@ -57,7 +57,7 @@ public final class CraftSessions {
         long id = VsPhysics.shipId(hull);
         if (id <= 0 || !(pilot.getVehicle() instanceof com.yourname.radaraddon.bread.entity.Seat2Entity seat)) return null;
         var flight = ACTIVE.get(pilot.getUUID());
-        if (flight != null) return activeFlightSeat(pilot, id, hull) ? flight.plane.heading : null;
+        if (flight != null) return flight.engine.on() && activeFlightSeat(pilot, id, hull) ? flight.plane.heading : null;
         for (var other : ACTIVE.values()) if (other.shipId == id) return null;
         var level = pilot.serverLevel();
         var pos = seat.blockPosition();
@@ -136,7 +136,9 @@ public final class CraftSessions {
             s.rebuildAt=Math.min(s.rebuildAt,level.getGameTime()+2);
     }
     private static void seat(ServerPlayer p,net.minecraft.core.BlockPos pos) throws Exception {
-        if(p==null || !(p.getVehicle() instanceof com.yourname.radaraddon.bread.entity.Seat2Entity)
+        // The mount event precedes completion and can be cancelled. Validate the final rider at tick end.
+        if(p==null || !(p.getVehicle() instanceof com.yourname.radaraddon.bread.entity.Seat2Entity seat)
+                || !seat.isAlive() || seat.level()!=p.serverLevel() || seat.getFirstPassenger()!=p || !seat.blockPosition().equals(pos)
                 || !CraftNetwork.canReceive(p))return;
         var l=p.serverLevel();
         long id=VsPhysics.shipId(VsPhysics.seatedShip(p));
@@ -169,19 +171,31 @@ public final class CraftSessions {
         Vec3 vel=VsPhysics.linearVelocity(ship);
         var world=VsPhysics.worldPos(ship);
         if(world==null || !Double.isFinite(vel.length()))return;
-        double ground=VsPhysics.groundAhead(l,world.x,world.z);
-        boolean taxi=vel.length()<4 || Math.abs(vel.y)<1 && Double.isFinite(ground) && world.y-ground<3.5;
+        boolean running=PropellerEngine.resumeFlight(vel.length(),clearance(l,ship));
         stop(p);
-        var s=new CraftLease(p,id,ship,bus,bus==null?null:CraftController.component(bus),++serial,false,taxi?0:Math.min(1000,vel.length()));
+        var s=new CraftLease(p,id,ship,bus,bus==null?null:CraftController.component(bus),++serial,false,running?Math.min(1000,vel.length()):0);
         s.automaticSeat=true;
         s.plane=plane;
         s.previousSpeed=vel.length();
         align(s);
-        if(rig!=null)rig.start(s,true);
-        else if(plane.hasPropeller)s.engine.start(!taxi);
+        s.engine.start(running);
+        if(rig!=null)rig.start(s);
         attach(s);
         sync(p,s);
+        if(!running)return;
         p.displayClientMessage(Component.literal(rig!=null?"§b直升机 · 鼠标指向  滚轮总距  H 切换悬停  Home 管理":plane.uncertain?"§e已自动适配 · 请核对机头和舵面  [Home]":"§a飞控已连接 · 滚轮调速  W 抬头  Home 管理"),true);
+    }
+    // Only probe on boarding and shutdown. The water below a solid deck is not the runway.
+    private static double clearance(ServerLevel level,Object ship){
+        var wheels=VsPhysics.wheelControllerIfPresent(ship);
+        if(wheels!=null && wheels.weightOnWheels())return 0;
+        double ground=RotorRig.terrain(level,ship);
+        var bounds=VsPhysics.worldBounds(ship);
+        if(ground<=1.5 || bounds==null)return ground;
+        var centre=bounds.getCenter();
+        var base=new Vec3(centre.x,bounds.minY,centre.z);
+        var deck=com.yourname.radaraddon.vs2.WorldShipRayClip.clipShips(level,base.add(0,.5,0),base.add(0,-1.5,0),VsPhysics.shipId(ship));
+        return deck==null?ground:base.y-deck.location().y;
     }
     private static void align(CraftLease s){
         var f=s.plane.orientation(s.ship).transform(new org.joml.Vector3d(0,0,1));
@@ -190,9 +204,20 @@ public final class CraftSessions {
         s.pitchServo.reset();s.rollServo.reset();s.yawServo.reset();
     }
     private static void attach(CraftLease s){
+        if(!s.engine.on())park(s);
         GRACE.remove(s.player);
         ACTIVE.put(s.player,s);
         if(s.bus!=null){CraftHooks.BUSES.put(s.bus,s);CraftHooks.COMPUTERS.put(s.component,s);}
+    }
+    private static void park(CraftLease s){
+        s.frame=new CraftFrame(0,true,0,0,0,0,0,1);
+        s.keys=0;
+        s.targetSpeed=s.throttle=s.accel=0;
+        s.pitchKey=s.rollKey=s.yawKey=0;
+        s.autoThrottle=!s.manual && s.plane.rig==null;
+        VsPhysics.craftAeroLease(s.shipId,false);
+        if(s.bus!=null)try {CraftController.neutral(s.bus);}
+        catch(ReflectiveOperationException|RuntimeException e){RadarAddonMod.LOGGER.warn("[CraftFly] engine neutral failed",e);}
     }
     public static void configure(ServerPlayer p,CraftSetting req){
         if(p==null)return;
@@ -252,11 +277,14 @@ public final class CraftSessions {
             var bus=CraftController.find(p,ship);Object component=CraftController.component(bus);
             CraftLease existing=ACTIVE.get(p.getUUID());
             if(existing!=null && existing.bus==bus && existing.component==component && riding(p,existing)){
+                if(!existing.engine.on())return "请先启动发动机。";
                 existing.targetSpeed=speed;existing.autoThrottle=!manual;changeMode(p,existing,manual);return null;
             }
             stop(p);TestFlightSessions.disable(p,"",false);
             CraftLease s=new CraftLease(p,id,ship,bus,component,++serial,manual,speed);
-            s.plane=new Airframe(p,ship,p.getVehicle().blockPosition(),true);s.plane.refresh(p.serverLevel());attach(s);
+            s.plane=new Airframe(p,ship,p.getVehicle().blockPosition(),true);s.plane.refresh(p.serverLevel());
+            s.engine.start(PropellerEngine.resumeFlight(VsPhysics.linearVelocity(ship).length(),clearance(p.serverLevel(),ship)));
+            attach(s);
             sync(p,s);return null;
         }catch(Exception|LinkageError ex){RadarAddonMod.LOGGER.warn("[CraftFly] activation refused",ex);return "控制学接管失败："+ex.getMessage();}
     }
@@ -282,6 +310,7 @@ public final class CraftSessions {
         // Expire first: concurrent Lua writes become neutral before native ownership resumes.
         s.frame=new CraftFrame(0,true,0,0,0,0,0,1);
         s.plane.release();
+        FlightEngineAudio.sync(s,true);
         if(s.bus==null)return;
         try {if(!s.bus.isRemoved())CraftController.neutral(s.bus);}catch(ReflectiveOperationException|RuntimeException e){RadarAddonMod.LOGGER.warn("[CraftFly] neutral handback failed",e);}
         CraftHooks.BUSES.remove(s.bus,s);CraftHooks.COMPUTERS.remove(s.component,s);
@@ -301,7 +330,7 @@ public final class CraftSessions {
         if(s==null||s.token!=packet.token()||(packet.keys()&~(4095|RotorLaw.SIGHT_HOLD))!=0||packet.wheel() < -8||packet.wheel()>8||!riding(p,s))return;
         // Retain physical trim across target changes: a new aim does not remove engine/aero moments.
         // Absolute world target: latest packet remains valid even when the seat turns or packets arrive in a batch.
-        s.aimYaw=packet.aimYaw();s.aimPitch=packet.aimPitch();
+        if(s.engine.on()){s.aimYaw=packet.aimYaw();s.aimPitch=packet.aimPitch();}
         input(p,packet.token(),packet.keys(),packet.wheel());
     }
     public static void input(ServerPlayer p,long token,int keys){input(p,token,keys,0);}
@@ -316,9 +345,24 @@ public final class CraftSessions {
         s.edges|=pressed;
         wheel=(int)FlightLaw.clamp(wheel,s.steps-8,8-s.steps);
         s.steps+=Math.abs(wheel);
-        s.lastPacketTick=tick;s.lastInput=System.nanoTime();s.keys=(keys&831)|RotorLaw.sightKey(s.plane.rig!=null,(keys&RotorLaw.SIGHT_HOLD)!=0);
+        s.lastPacketTick=tick;s.lastInput=System.nanoTime();
+        if((keys&PropellerEngine.TOGGLE)!=0){
+            double speed=VsPhysics.linearVelocity(s.ship).length();
+            if(!s.engine.toggle(speed,s.engine.on()?clearance(s.origin,s.ship):Double.NaN)){
+                p.displayClientMessage(Component.literal("请降落停稳后再关闭发动机"),true);
+                return;
+            }
+            if(s.engine.on()){
+                align(s);
+                s.previousSpeed=speed;
+                s.lastOutput=s.lastInput;
+            }else park(s);
+            sync(p,s);
+            return;
+        }
+        if(!s.engine.on())return;
+        s.keys=(keys&831)|RotorLaw.sightKey(s.plane.rig!=null,(keys&RotorLaw.SIGHT_HOLD)!=0);
         if((keys&64)!=0)changeMode(p,s,!s.manual);
-        if((keys&PropellerEngine.TOGGLE)!=0 && s.plane.hasPropeller)s.engine.toggle();
         if(s.plane.rig!=null)s.plane.rig.input(s,keys,wheel);
         else {
             if((keys&1024)!=0){
@@ -346,20 +390,20 @@ public final class CraftSessions {
     }
     public static String speed(ServerPlayer p,double speed) {
         CraftLease s=ACTIVE.get(p.getUUID());if(s==null)return "请先执行 /radar_fly craft mouse 或 manual。";
+        if(!s.engine.on())return "请先启动发动机。";
         if(!Double.isFinite(speed)||speed<1||speed>1000)return "目标速度范围为 1–1000 m/s。";
         if(s.plane.rig!=null)return "直升机用滚轮调总距，H 切换悬停。";
         s.targetSpeed=speed;s.autoThrottle=true;sync(p,s);return null;
     }
     private static void sync(ServerPlayer p,CraftLease s){
         var info=s.plane.dirty?s.plane.layout(s.ship):null;
-        if(s.plane.hasPropeller){
-            if(info==null)info=new CompoundTag();
-            info.putBoolean("engineOn",s.engine.on());
-            info.putInt("enginePhase",s.engine.phase());
-        }
+        if(info==null)info=new CompoundTag();
+        info.putBoolean("engineOn",s.engine.on());
+        info.putInt("enginePhase",s.engine.phase());
         if(s.plane.rig!=null)info=s.plane.rig.telemetry(info,s.engine.speed());
         CraftNetwork.send(p,new CraftStatePacket(s.token,s.manual?2:1,s.targetSpeed,s.throttle,
             s.autoThrottle,s.plane.heading.get2DDataValue(),s.plane.live,(float)s.aimYaw,(float)s.aimPitch,info));
+        FlightEngineAudio.sync(s,false);
     }
     public static String status(ServerPlayer p) {
         CraftLease s=ACTIVE.get(p.getUUID());if(s==null)return "控制学飞行：未接管。";
@@ -423,8 +467,8 @@ public final class CraftSessions {
                 if(EjectionSystem.emergency(p,s))continue;
                 String failure=null;
                 if(!riding(p,s))failure="已离座、切换世界或其他控制器接管。";
-                else if(s.inputDeadline.expired(now,s.lastInput,2000000000L))failure="客户端输入已失联。";
-                else if(s.outputDeadline.expired(now,Math.max(s.born,s.lastOutput),3000000000L))failure="原飞机飞控没有持续输出，请检查 Lua 电路运行状态。";
+                else if(s.engine.on() && s.inputDeadline.expired(now,s.lastInput,2000000000L))failure="客户端输入已失联。";
+                else if(s.engine.on() && s.outputDeadline.expired(now,Math.max(s.born,s.lastOutput),3000000000L))failure="原飞机飞控没有持续输出，请检查 Lua 电路运行状态。";
                 else if(s.bus!=null && CraftController.component(s.bus)!=s.component)failure="飞机飞控已重编译或替换。";
                 if(failure!=null){
                     RadarAddonMod.LOGGER.info("[CraftFly] release ship={} reason={} inputAgeMs={} outputAgeMs={}",
@@ -434,7 +478,7 @@ public final class CraftSessions {
                                 || s.distress.recent(s.origin.getGameTime())))damagedRelease(p,s);
                         else stop(p);
                         p.sendSystemMessage(Component.literal(failure+" 已解除控制学辅助。"));}else{ACTIVE.remove(s.player);release(s);}continue;}
-                VsPhysics.craftAeroLease(s.shipId,s.plane.rig==null);
+                VsPhysics.craftAeroLease(s.shipId,s.engine.on() && s.plane.rig==null);
                 boolean altered=s.rebuildAt<=p.serverLevel().getGameTime()
                     || s.plane.rig!=null && s.plane.rig.rotors.stream().anyMatch(r->r.isRemoved())
                     || s.plane.parts.stream().anyMatch(part->part.be.isRemoved())
@@ -460,15 +504,15 @@ public final class CraftSessions {
                         double climb=s.targetSpeed;
                         boolean hover=s.autoThrottle;
                         double collective=s.throttle;
-                        rig.start(s,previous.rig==null);
+                        rig.start(s);
                         if(previous.rig!=null)rig.resume(previous.rig,s,climb,hover,collective);
                     }else if(previous.rig!=null){
-                        s.targetSpeed=Math.min(1000,VsPhysics.linearVelocity(s.ship).length());
+                        s.targetSpeed=s.engine.on()?Math.min(1000,VsPhysics.linearVelocity(s.ship).length()):0;
                         s.autoThrottle=true;s.throttle=0;
                     }
                     sync(p,s);
                 }
-                if(s.plane.hasPropeller)s.engine.tick();
+                s.engine.tick();
                 if(s.plane.rig!=null)s.plane.rig.update(s,now);
                 else FlightDrive.update(s,now);
                 if(s.bus==null)s.lastOutput=now;

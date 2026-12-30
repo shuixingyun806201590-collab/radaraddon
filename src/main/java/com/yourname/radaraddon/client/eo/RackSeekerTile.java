@@ -297,6 +297,10 @@ public final class RackSeekerTile {
     public static void onClientTick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
         Minecraft mc = Minecraft.getInstance();
+        if (CraftClient.coldSeat()) {
+            if (rack != null || sessionOurs) stop();
+            return;
+        }
         tickShortView(mc);
         FlightPhotoOptics.tick(mc);
         // No duplicate seeker camera, nested video capture or key consumption in the cinematic view.

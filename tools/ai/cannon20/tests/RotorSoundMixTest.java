@@ -11,6 +11,14 @@ public final class RotorSoundMixTest {
         close(.20, HeliRotorLoopSound.Layer.NEAR.gain);
         close(.26, HeliRotorLoopSound.Layer.FAR.gain);
         close(.26, RotorSoundMix.ENGINE_LOOP);
+        close(0,RotorSoundMix.bed(0,1,true));
+        close(1,RotorSoundMix.bed(1,1,true));
+        for (int t=1;t<=200;t++) {
+            for (boolean on:new boolean[]{false,true}) {
+                float a=RotorSoundMix.bed((t-1)/200f,1,on), b=RotorSoundMix.bed(t/200f,1,on);
+                if (a>=b || b>1 || b<=RotorSoundMix.bed(t/200f,0,on))throw new AssertionError(t);
+            }
+        }
         var mix = new RotorSoundMix();
         for (int n : new int[]{1, 2, 4, 9, 16, 64}) {
             mix.reset(19, 1);

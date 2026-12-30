@@ -38,6 +38,11 @@ public final class WeaponCamKeys {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) { pendingId = -1; LAUNCHED.clear(); return; }
         if (!LAUNCHED.isEmpty() && mc.level.getGameTime() % 20 == 0) LAUNCHED.removeIf(id -> { Entity w = mc.level.getEntity(id); return w == null || !w.isAlive(); });
+        if (com.yourname.radaraddon.testflight.craft.client.CraftClient.coldSeat()) {
+            pendingId = -1;
+            while (KeyBindings.WEAPON_CAM.consumeClick()) {}
+            return;
+        }
         while (KeyBindings.WEAPON_CAM.consumeClick()) press(mc);
         if (pendingId >= 0 && --pendingTicks <= 0) {   // auto-follow a launch once it has left the rail
             Entity w = mc.level.getEntity(pendingId);

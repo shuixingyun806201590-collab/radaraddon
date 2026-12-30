@@ -6,14 +6,22 @@ public final class PropellerEngine {
     public static final int DURATION=200;
     private int phase;
     private boolean on;
-    private double lastDemand;
+
+    // All seat types share this policy. A hovering aircraft may have no airspeed.
+    static boolean resumeFlight(double speed,double clearance){
+        return speed>=4 || clearance>1.5;
+    }
 
     void start(boolean running){
         on=running;
         phase=running?DURATION:0;
     }
 
-    void toggle(){on=!on;}
+    boolean toggle(double speed,double clearance){
+        if(on && !(speed<=.75 && clearance<=1.5))return false;
+        on=!on;
+        return true;
+    }
     boolean on(){return on;}
     boolean stopped(){return phase==0 && !on;}
     int phase(){return phase;}
@@ -30,9 +38,8 @@ public final class PropellerEngine {
 
     double speed(){return speed(phase);}
 
-    // Auto speed control can demand more throttle during coast-down. Keep the last powered setting.
-    double propellerDemand(double throttle){
-        if(on)lastDemand=throttle;
-        return lastDemand*speed();
+    // Phase still drives the visual and audio coast-down, never residual thrust.
+    double demand(double throttle){
+        return on?throttle*speed():0;
     }
 }

@@ -70,6 +70,14 @@ public final class CraftFlightHud {
     }
     @SubscribeEvent(priority=net.minecraftforge.eventbus.api.EventPriority.LOWEST) public static void draw(RenderGuiEvent.Post e){
         var mc=Minecraft.getInstance();
+        if(CraftClient.coldSeat()){
+            if(mc.player!=null && mc.player.getVehicle()!=null && mc.screen==null && !mc.options.hideGui){
+                var hud=e.getGuiGraphics();
+                String key=CraftKeys.ENGINE.getTranslatedKeyMessage().getString();
+                hud.drawCenteredString(mc.font,"["+key+"] 启动发动机",hud.guiWidth()/2,hud.guiHeight()-62,0xffbed0c8);
+            }
+            return;
+        }
         boolean photo=FlightPhotoView.hmdOpacity()<1f;
         if(CraftClient.state!=null && mc.screen==null && mc.player!=null && !mc.options.hideGui
                 && mc.player.getVehicle() instanceof com.yourname.radaraddon.bread.entity.Seat2Entity){
@@ -104,7 +112,7 @@ public final class CraftFlightHud {
         if(!clipped)paint(g,x,y,SMALL,colour);
         else for(int i=-4;i<=4;i++){int h=4-Math.abs(i);g.fill(x+i,y-h,x+i+1,y-h+1,colour);g.fill(x+i,y+h,x+i+1,y+h+1,colour);}
     }
-    public static boolean rotary(){return CraftClient.state!=null && CraftClient.layout.getBoolean("rotary");}
+    public static boolean rotary(){return CraftClient.flightControlActive() && CraftClient.layout.getBoolean("rotary");}
     static String engineLabel(){
         var info=CraftClient.layout;
         int phase=info.getInt("enginePhase");
@@ -160,7 +168,7 @@ public final class CraftFlightHud {
             if(state.live()<count || CraftClient.layout.getBoolean("uncertain"))
                 g.drawString(font,state.live()<count?"动力异常":"自动推断 · Home",9,cy+23,warn);
         }
-        if(!rotary() && CraftClient.layout.getBoolean("propeller"))
+        if(!rotary())
             g.drawString(font,engineLabel(),9,railWidth>0?railY+60:cy+35,CraftClient.layout.getBoolean("engineOn")?tone:warn);
         Vec3 point=FlightPanel.waypoint;
         if(point!=null){

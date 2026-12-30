@@ -79,15 +79,15 @@ final class RotorRig {
         tail=poweredTail;
     }
 
-    private void terrain(CraftLease s){
-        var p=VsPhysics.worldPos(s.ship);
-        if(p==null){clearance=Double.NaN;return;}
+    static double terrain(ServerLevel level,Object ship){
+        var p=VsPhysics.worldPos(ship);
+        if(p==null)return Double.NaN;
         int x=(int)Math.floor(p.x),z=(int)Math.floor(p.z);
-        var chunk=s.origin.getChunkSource().getChunkNow(x>>4,z>>4);
-        double ground=chunk==null?VsPhysics.groundAhead(s.origin,p.x,p.z)
+        var chunk=level.getChunkSource().getChunkNow(x>>4,z>>4);
+        double ground=chunk==null?VsPhysics.groundAhead(level,p.x,p.z)
             :chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x&15,z&15)+1;
-        var bounds=VsPhysics.worldBounds(s.ship);
-        clearance=(bounds==null?p.y:bounds.minY)-ground;
+        var bounds=VsPhysics.worldBounds(ship);
+        return (bounds==null?p.y:bounds.minY)-ground;
     }
 
     private void weigh(CraftLease s){
@@ -97,13 +97,11 @@ final class RotorRig {
         weight=kg*RotorLaw.GRAVITY;
     }
 
-    void start(CraftLease s,boolean newEngine){
+    void start(CraftLease s){
         driver=VsPhysics.rotorController(s.ship);
-        terrain(s);
+        clearance=terrain(s.origin,s.ship);
         weigh(s);
-        var vel=VsPhysics.linearVelocity(s.ship);
-        armed=Double.isFinite(clearance)?clearance>1.5:vel.length()>3;
-        if(newEngine)s.engine.start(armed);
+        armed=s.engine.on() && PropellerEngine.resumeFlight(VsPhysics.linearVelocity(s.ship).length(),clearance);
         s.targetSpeed=0;
         steering.start(s.aimYaw,s.aimPitch);
         s.autoThrottle=false;
@@ -122,16 +120,7 @@ final class RotorRig {
     }
 
     void input(CraftLease s,int keys,int wheel){
-        if(!s.engine.on()){
-            // A hover regulator must not increase collective to fight a shutdown.
-            if(s.autoThrottle){
-                s.throttle=driver.fraction();
-                s.autoThrottle=false;
-                s.targetSpeed=0;
-                height=Double.NaN;
-            }
-            return;
-        }
+        if(!s.engine.on())return;
         if((keys&RotorLaw.SIGHT_HOLD)!=0)return;
         if((keys&128)!=0 || (keys&1024)!=0 && s.autoThrottle){
             s.autoThrottle=(keys&128)!=0 && !s.autoThrottle;
@@ -154,17 +143,26 @@ final class RotorRig {
         var a=s.plane;
         sample(a);
         if(s.origin.getGameTime()%4==0){
-            terrain(s);
+            clearance=terrain(s.origin,s.ship);
             weigh(s);
+        }
+        if(!s.engine.on()){
+            driver.stop();
+            armed=brake=false;
+            height=sightY=Double.NaN;
+            heldTicks=landed=0;
+            roll=0;
+            steering.start(s.aimYaw,s.aimPitch);
+            for(var r:rotors)r.seatDrive(0,s.engine.phase());
+            return;
         }
         double spin=s.engine.speed();
         double available=capacity*spin;
         int k=now-s.lastInput>400000000L?0:s.keys;
-        if(!s.engine.on())k&=~3;
         // Match the physics transform's centre of mass, not the rotated shipyard box centre.
         var origin=(k&RotorLaw.SIGHT_HOLD)!=0 && !Double.isFinite(sightY)
                 ? com.yourname.radaraddon.vs2.VS2ReflectionHelper.getTickPositionInWorld(s.ship) : null;
-        sightY=RotorLaw.sightHeight(sightY,origin==null?Double.NaN:origin.y,k,armed && s.engine.on());
+        sightY=RotorLaw.sightHeight(sightY,origin==null?Double.NaN:origin.y,k,armed);
         boolean sight=Double.isFinite(sightY);
         if(sight)k&=512|256; // rudder only, preserve normal trim and the pilot's hover mode
         if(brake){
@@ -188,8 +186,7 @@ final class RotorRig {
             s.throttle=RotorLaw.collective(s.throttle,(int)lift,weight,capacity,1);
         else if(lift==0)heldTicks=0;
 
-        if(s.engine.stopped())armed=false;
-        if(s.engine.on() && !armed && Double.isFinite(clearance) && clearance>2 && VsPhysics.linearVelocity(s.ship).y<-.5)armed=true;
+        if(!armed && Double.isFinite(clearance) && clearance>2 && VsPhysics.linearVelocity(s.ship).y<-.5)armed=true;
         if(!sight && armed && s.autoThrottle && s.targetSpeed<0 && clearance<1.2
                 && Math.abs(VsPhysics.linearVelocity(s.ship).y)<.18){
             if(++landed>=20)armed=false;

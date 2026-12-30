@@ -4,14 +4,16 @@ import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3dc;
-import java.lang.reflect.Method;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 
 final class FlightPart {
     final BlockEntity be;
     final Vec3 axis;
     final int kind; // jet, propeller, compact, bearing
     final FlightPort primary,h,v;
-    final Method bearing;
+    final MethodHandle bearing;
     final double rest;
     final Vec3 horizontal,vertical;
     double pitch,roll,yaw;
@@ -38,8 +40,15 @@ final class FlightPart {
         primary=legacy || kind==3?null:new FlightPort(b,kind==0?"thrust":kind==1?"rotationalSpeed":"angle");
         h=legacy || !vector?null:new FlightPort(b,"horizontalAngle");
         v=legacy || !vector?null:new FlightPort(b,"verticalAngle");
-        bearing=!legacy && kind==3?b.getClass().getMethod("setAngle",double.class):null;
+        bearing=!legacy && kind==3 ? MethodHandles.publicLookup().unreflect(
+                b.getClass().getMethod("setAngle",double.class)).bindTo(b)
+                .asType(MethodType.methodType(void.class,double.class)) : null;
         rest=bearing==null?0:((Number)CraftController.call(b,"getAngle")).doubleValue();
+    }
+    private void angle(double degrees) throws ReflectiveOperationException {
+        try { bearing.invokeExact(degrees); }
+        catch (RuntimeException | Error ex) { throw ex; }
+        catch (Throwable ex) { throw new ReflectiveOperationException(ex); }
     }
     boolean engine(){return kind<2;}
     boolean aligned(Vec3 forward){
@@ -70,12 +79,12 @@ final class FlightPart {
         catch(ReflectiveOperationException e){return false;}
         return true;
     }
-    void push(CraftFrame f,Vec3 forward,double propellerSpeed) throws ReflectiveOperationException {
+    void push(CraftFrame f,Vec3 forward) throws ReflectiveOperationException {
         double sign=reverse?-1:1;
         if(engine()){
             double alignment=axis.dot(forward);
             if(!aligned(forward)) {clear();return;}
-            primary.push(sign*(kind==0?f.throttle()*500000:Math.signum(alignment)*256*propellerSpeed),f.deadline());
+            primary.push(sign*f.throttle()*(kind==0?500000:Math.signum(alignment)*256),f.deadline());
             if(h!=null) {
                 Vec3 lateral=new Vec3(forward.z,0,-forward.x).scale(f.yaw()).add(0,f.pitch(),0);
                 h.push(.12*lateral.dot(horizontal),f.deadline());
@@ -83,13 +92,19 @@ final class FlightPart {
             }
         }else{
             double value=sign*FlightLaw.clamp(12*pitch*f.pitch()+12*roll*f.roll()-15*yaw*f.yaw(),-15,15);
-            if(bearing!=null)bearing.invoke(be,value);
+            if(bearing!=null)angle(value);
             else primary.push(value,f.deadline());
         }
+    }
+    // A cold seat still owns the ports. Clearing the lease here would restore external demand.
+    void park(long deadline) throws ReflectiveOperationException {
+        if(primary!=null)primary.push(0,deadline);
+        if(h!=null){h.push(0,deadline);v.push(0,deadline);}
+        if(bearing!=null)angle(0);
     }
     void clear() throws ReflectiveOperationException {
         if(primary!=null)primary.clear();
         if(h!=null){h.clear();v.clear();}
-        if(bearing!=null && !be.isRemoved())bearing.invoke(be,rest);
+        if(bearing!=null && !be.isRemoved())angle(rest);
     }
 }

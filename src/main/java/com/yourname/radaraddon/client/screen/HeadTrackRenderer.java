@@ -15,6 +15,8 @@ import com.yourname.radaraddon.network.NetworkGuards;
 import com.yourname.radaraddon.network.AirbornePylonSnap;
 import com.yourname.radaraddon.network.EwActionPacket;
 import com.yourname.radaraddon.network.RadarAddonNetwork;
+import com.yourname.radaraddon.testflight.craft.client.CraftClient;
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
@@ -197,11 +199,38 @@ public class HeadTrackRenderer {
         cachedPrimaryLockedId = pkt.slaveLock;
     }
 
+    private static final KeyMapping[] FLIGHT_KEYS = {
+        KeyBindings.HEADTRACK_LOCK, KeyBindings.HUD_CUE_LOCK, KeyBindings.HUD_RADAR_MODE, KeyBindings.HUD_RADAR_RANGE,
+        KeyBindings.HUD_SCAN_LEFT, KeyBindings.HUD_SCAN_RIGHT, KeyBindings.HUD_SCAN_UP, KeyBindings.HUD_SCAN_DOWN,
+        KeyBindings.HUD_SCAN_WIDTH, KeyBindings.HUD_SCAN_HEIGHT, KeyBindings.HUD_HEAD_AIM, KeyBindings.HUD_GEAR,
+        KeyBindings.HUD_BRAKE, KeyBindings.HUD_PARK_BRAKE, KeyBindings.HUD_CATAPULT, KeyBindings.HUD_TAILHOOK,
+        KeyBindings.HUD_CHUTE, KeyBindings.HUD_FIRE, KeyBindings.HUD_EW, KeyBindings.HUD_DECOY, KeyBindings.HUD_ARM,
+        KeyBindings.HUD_EO, KeyBindings.HUD_GUN, KeyBindings.HUD_STORE_PREV, KeyBindings.HUD_STORE_NEXT
+    };
+
+    // Keep the verified radar links for restart. Release all modal controls and any held brake.
+    public static void park() {
+        tickAltCursor(Minecraft.getInstance());
+        HudRadarScope.endDragScan();
+        com.yourname.radaraddon.client.hmd.HudGearClient.releaseBrake();
+        com.yourname.radaraddon.client.hmd.EoHeadAimClient.reset();
+        AamWarmupClient.reset();
+        lockKeyHeld = wasRackSeekerDown = false;
+    }
+
     @SubscribeEvent
     public static void onClientTick(TickEvent.ClientTickEvent event) {
         if (event.phase != TickEvent.Phase.END) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return;
+        if (CraftClient.coldSeat()) {
+            // Consume only our own bindings. A cold keypress must not fire on the next ignition.
+            for (var key : FLIGHT_KEYS) {
+                while (key.consumeClick()) {}
+                key.setDown(false);
+            }
+            return;
+        }
         tickAltCursor(mc);
         if (mc.screen == null && !LaserPodClientController.isActive() && !MissileChaseCamController.isActive()
                 && !PeriscopeClientController.isActive && !CannonScopeClientController.isActive
@@ -491,7 +520,7 @@ public class HeadTrackRenderer {
     public static void onScroll(InputEvent.MouseScrollingEvent event) {
         Minecraft mc = Minecraft.getInstance();
         BlockPos seat = activeFcrPos != null ? activeFcrPos : activeRadarPos;
-        if (seat == null || mc.screen != null || mc.player == null) return;
+        if (CraftClient.coldSeat() || seat == null || mc.screen != null || mc.player == null) return;
         // Craft wheel ownership must not depend on Forge subscriber registration order.
         if (com.yourname.radaraddon.testflight.craft.client.CraftClient.ownsView() && !altInteractionWanted()) return;
         tickAltCursor(mc); // Alt and wheel can arrive in the same event poll, before the client tick.
@@ -521,7 +550,7 @@ public class HeadTrackRenderer {
 
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void onMouseButton(InputEvent.MouseButton.Pre event) {
-        if (activeRadarPos == null && activeFcrPos == null) return;
+        if (CraftClient.coldSeat() || activeRadarPos == null && activeFcrPos == null) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null) return;
         if (mc.screen == null) tickAltCursor(mc);
@@ -582,7 +611,7 @@ public class HeadTrackRenderer {
 
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void hideVanillaCrosshair(RenderGuiOverlayEvent.Pre event) {
-        if (activeRadarPos == null && activeFcrPos == null) return;
+        if (CraftClient.coldSeat() || activeRadarPos == null && activeFcrPos == null) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) return;
         if (mc.screen != null && !HudScaleScreen.isOpen(mc)) return;
@@ -605,7 +634,7 @@ public class HeadTrackRenderer {
     }
 
     private static void renderHud(RenderGuiOverlayEvent.Post event) {
-        if (event.getOverlay() != VanillaGuiOverlay.HOTBAR.type()) return;
+        if (event.getOverlay() != VanillaGuiOverlay.HOTBAR.type() || CraftClient.coldSeat()) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) return;
         if (activeRadarPos == null && activeFcrPos == null) return;
@@ -685,7 +714,7 @@ public class HeadTrackRenderer {
 
     public static boolean altInteractionWanted() {
         Minecraft mc=Minecraft.getInstance();
-        return (activeRadarPos != null || activeFcrPos != null) && mc.screen == null && mc.player != null
+        return !CraftClient.coldSeat() && (activeRadarPos != null || activeFcrPos != null) && mc.screen == null && mc.player != null
                 && mc.isWindowActive() && !mc.player.isDeadOrDying() && !otherOverlayActive() && altHeld(mc);
     }
 

@@ -52,6 +52,14 @@ public class ModSounds {
         registerFixed("naval_shell_explode_near", 500f);
     public static final RegistryObject<SoundEvent> NAVAL_SHELL_EXPLODE_FAR =
         registerFixed("naval_shell_explode_far", 2000f);
+    public static final RegistryObject<SoundEvent> FLIGHT_JET_START = registerFixed("flight_jet_start", 96f);
+    public static final RegistryObject<SoundEvent> FLIGHT_JET_STOP = registerFixed("flight_jet_stop", 96f);
+    public static final RegistryObject<SoundEvent> FLIGHT_JET_LOOP = registerFixed("flight_jet_loop", 96f);
+    public static final RegistryObject<SoundEvent> FLIGHT_PROP_START = registerFixed("flight_prop_start", 96f);
+    public static final RegistryObject<SoundEvent> FLIGHT_PROP_STOP = registerFixed("flight_prop_stop", 96f);
+    public static final RegistryObject<SoundEvent> FLIGHT_PROP_LOOP = registerFixed("flight_prop_loop", 96f);
+    public static final RegistryObject<SoundEvent> FLIGHT_ROTOR_START = registerFixed("flight_rotor_start", 96f);
+    public static final RegistryObject<SoundEvent> FLIGHT_ROTOR_STOP = registerFixed("flight_rotor_stop", 96f);
     public static final RegistryObject<SoundEvent> ENGINE_START =
         register("engine_start");
     public static final RegistryObject<SoundEvent> ENGINE_LOOP =
