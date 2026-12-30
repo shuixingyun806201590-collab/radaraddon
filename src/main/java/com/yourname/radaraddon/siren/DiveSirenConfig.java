@@ -4,6 +4,7 @@ import net.minecraft.nbt.CompoundTag;
 
 public record DiveSirenConfig(int triggerSpeedMps, int diveAngleDeg, DiveSirenMode mode,
                               DiveSirenStyle style, float volumeScale) {
+    public static final float REST_SPOOL = .015f;
     public static final DiveSirenConfig DEFAULT = new DiveSirenConfig(35, 20, DiveSirenMode.AUTO_DIVE,
             DiveSirenStyle.COMPACT_FAIRING, 1);
 

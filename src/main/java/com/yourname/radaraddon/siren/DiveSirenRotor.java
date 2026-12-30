@@ -41,7 +41,7 @@ final class DiveSirenRotor {
         }
         double rate = target > spool ? ATTACK : vy > 4 ? PULL_UP : COAST;
         spool += (float) ((target - spool) * rate);
-        if (target == 0 && spool < .015f) spool = 0;
+        if (target == 0 && spool < DiveSirenConfig.REST_SPOOL) spool = 0;
     }
 
     private static double unit(double value) {

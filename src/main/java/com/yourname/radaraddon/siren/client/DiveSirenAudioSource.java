@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.siren.client;
 
+import com.yourname.radaraddon.siren.DiveSirenConfig;
 import com.yourname.radaraddon.siren.DiveSirenState;
 import net.minecraft.world.phys.Vec3;
 
@@ -38,7 +39,10 @@ final class DiveSirenAudioSource {
         pitch = (float)((.58 + .52 * spool) * doppler);
 
         // Equal-power transition between different recordings, with a shared distance envelope.
-        double level = Math.min(1, .82 * spool * packet.volumeScale());
+        // Ease the last few percent into silence before the server retires the source.
+        // Keep pitch independent of gain so the rotor can coast without a final pitch bend.
+        double tail = smooth(DiveSirenConfig.REST_SPOOL, .08, spool);
+        double level = Math.min(1, .82 * spool * packet.volumeScale()) * tail;
         double exterior = cabin ? 0 : level * (1 - .35 * smooth(30, 240, d)) * (1 - smooth(200, 900, d));
         double far = smooth(120, 240, d);
         gain[NEAR] = (float)(exterior * Math.sqrt(1 - far));

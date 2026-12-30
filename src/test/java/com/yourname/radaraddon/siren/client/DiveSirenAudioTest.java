@@ -39,6 +39,39 @@ public class DiveSirenAudioTest {
                 near.gain[NEAR], near.pitch, far.gain[FAR], far.pitch, cabin.gain[CABIN], cabin.pitch);
     }
 
+    @Test public void tailEasesToSilenceWithoutBendingPitch() {
+        for (int layer : new int[]{NEAR, FAR, CABIN}) {
+            double previous = 1;
+            for (int step = 90; step >= 15; --step) {
+                float speed = step / 1000f;
+                var s = new DiveSirenAudioSource(state(1, layer == FAR ? 500 : 30, 0, speed));
+                assertTrue(s.advance(Vec3.ZERO, Vec3.ZERO, layer == CABIN ? 1 : 0));
+                assertEquals(.58 + .52 * speed, s.pitch, 1e-6);
+                assertTrue(s.gain[layer] < previous);
+                if (step >= 80 && layer == NEAR) assertEquals(.82 * speed, s.gain[layer], 1e-7);
+                if (step == 16) assertTrue(s.gain[layer] < .00001);
+                if (step == 15) assertEquals(0, s.gain[layer], 0);
+                previous = s.gain[layer];
+            }
+        }
+    }
+
+    @Test public void coastWithThreeTickSnapshotsFallsQuietBeforeStop() {
+        for (int phase = 0; phase < 3; phase++) {
+            var scene = new DiveSirenAudio();
+            for (int tick = 0; tick <= 40; ++tick) {
+                float speed = (float)(.0151 * Math.exp((40 - tick) * .05));
+                if (tick == 0 || tick % 3 == phase) scene.accept(state(1, 30, 0, speed), Vec3.ZERO, 0);
+                scene.advance(Vec3.ZERO, Vec3.ZERO, 0);
+            }
+            var s = scene.sources.get(1L);
+            assertTrue(s.gain[NEAR] < .0001);
+            assertTrue(s.pitch > .58f);
+            scene.accept(state(1, 30, 0, 0), Vec3.ZERO, 0);
+            assertTrue(scene.sources.isEmpty());
+        }
+    }
+
     @Test public void transitionAndTravel() {
         assertEquals(0, sample(120, 0, 0).gain[FAR], 0);
         var overlap = sample(180, 0, 0);
