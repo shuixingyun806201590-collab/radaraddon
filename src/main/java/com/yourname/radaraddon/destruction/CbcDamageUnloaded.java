@@ -39,7 +39,7 @@ public final class CbcDamageUnloaded {
     private static final ArrayList<Object> LIFTED_VALUE = new ArrayList<>();
     private static final ArrayList<BlockPos> UNLOADED = new ArrayList<>();
     private static final int FOLLOW_UP_TICKS = 10, MAX_HOLDS = 512;
-    // Storage cell -> (hit tick, exact new crack count). Drained on the next repair boundary.
+    // Each storage cell retains its hit tick and new crack count until the next repair boundary.
     private static final Map<ServerLevel, LinkedHashMap<BlockPos, Map.Entry<Long, Integer>>> HOLDS = new WeakHashMap<>();
 
     private CbcDamageUnloaded() {}
@@ -58,7 +58,11 @@ public final class CbcDamageUnloaded {
 
     static void holdRepair(ServerLevel level, BlockPos pos, int cracks) {
         if (!enabled || cracks <= 0) return;
-        var held = HOLDS.computeIfAbsent(level, k -> new LinkedHashMap<>());
+        var held = HOLDS.get(level);
+        if (held == null) {
+            held = new LinkedHashMap<>();
+            HOLDS.put(level, held);
+        }
         held.put(new BlockPos(pos.getX(), pos.getY(), pos.getZ()), Map.entry(level.getGameTime(), cracks));
         if (held.size() > MAX_HOLDS) held.remove(held.keySet().iterator().next());
     }
