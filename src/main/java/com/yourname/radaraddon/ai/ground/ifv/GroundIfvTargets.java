@@ -109,10 +109,11 @@ public final class GroundIfvTargets {
         int start = size == 0 ? 0 : Math.floorMod(state.playerCursor, size);
         for (int i = 0; i < checks; i++) {
             var player = players.get((start + i) % size);
-            if (!GroundIff.assetOwner(level, player, 0)) continue;
+            if (!GroundIff.targetablePlayer(level, player)) continue;
             long id = CampaignIntel.playerShip(player);
-            GroundIfvTarget contact = id > 0 ? hull(iff, id, null, null, center, hullReach, false)
-                    : hullsOnly ? null : living(iff, player, null, null, center, radius);
+            GroundIfvTarget contact = id > 0 ? hull(iff, id, null, null, center, hullReach, false) : null;
+            if (contact == null && !hullsOnly && !player.isPassenger())
+                contact = living(iff, player, null, null, center, radius);
             count = offer(out, count, cap, contact, center, armorFirst);
         }
         state.playerCursor = size == 0 ? 0 : (start + checks) % size;
@@ -221,7 +222,8 @@ public final class GroundIfvTargets {
         if (iff.entity(entity, ref == null ? null : owner) != GroundRelation.HOSTILE) return null;
         GroundIfvTargetBody body;
         if (entity instanceof ServerPlayer player) {
-            if (CampaignIntel.playerShip(player) != 0) return null;
+            long ship = CampaignIntel.playerShip(player);
+            if (ship != 0 && iff.ship(ship) == GroundRelation.HOSTILE) return null;
             body = playerBody(player);
         } else {
             body = livingBody(iff.level, entity);
@@ -279,8 +281,7 @@ public final class GroundIfvTargets {
         for (var player : players) {
             if (com.yourname.radaraddon.vs2.FarCoordEntityGuard.isForgeFakePlayer(player) || player.isRemoved() || !player.isAlive() || player.serverLevel() != level) continue;
             if (iff.entity(player, null) == GroundRelation.HOSTILE) continue;
-            // Creative protects the pilot, without making the independently hostile vehicle invulnerable.
-            if (target != null && target.shipId() > 0 && GroundIff.assetOwner(level, player, 0)
+            if (target != null && target.shipId() > 0 && GroundIff.targetablePlayer(level, player)
                     && VsPhysics.shipId(VsPhysics.seatedShip(player)) == target.shipId() && !iff.allied(player)) continue;
             GroundIfvTargetBody body = playerBody(player);
             if (body == null || intersects(body.bounds(), path)) return true;
@@ -394,7 +395,7 @@ public final class GroundIfvTargets {
         return n;
     }
 
-    static UUID sourceOwner(ServerLevel level, long ownShipId) {
+    public static UUID sourceOwner(ServerLevel level, long ownShipId) {
         GroundIfvTargetWorld state = state(level);
         UUID owner = ShipCores.ownerOf(level, ownShipId);
         if (FriendlyArmor.patrol(level, ownShipId)) return owner; // A nearby observer is not the city's commander.

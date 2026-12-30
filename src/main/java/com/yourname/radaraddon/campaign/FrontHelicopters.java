@@ -227,18 +227,19 @@ final class FrontHelicopters {
         UUID prior=contact;contact=null;
         double best=Double.POSITIVE_INFINITY;
         for(ServerPlayer p:l.players()){
-            long id=CampaignIntel.playerShip(p);
+            long id=CampaignIntel.airTargetShip(l,p);
+            boolean deck=id==0&&managed(u)&&CampaignIntel.playerShip(p)>0;
             boolean fired=p.getUUID().equals(aggressor)&&d.clock<angryUntil;
-            if(id==u.shipId || id<=0 && !(fired&&managed(u)&&CampaignIntel.person(l,d,p)))continue;
-            Vec3 at=id>0?CampaignIntel.playerPos(p):p.getEyePosition();
+            if(id==u.shipId || id<=0 && !(managed(u)&&(fired||deck)&&CampaignIntel.person(l,d,p)))continue;
+            Vec3 at=CampaignIntel.playerPos(p).add(0,id>0?0:p.getEyeHeight(),0);
             double dist=u.pos.distanceTo(at);
             if(dist>REPLY || !hostile(l,d,u,p))continue;
             Object ship=id>0?VsPhysics.shipById(l,id):null;
             if(id>0&&ship==null)continue;
-            double agl=d.encounters.agl(p.getUUID());
+            double agl=deck?0:d.encounters.agl(p.getUUID());
             Vec3 v=ship!=null?VsPhysics.pointVelocity(ship,at):p.getDeltaMovement().scale(20);
             boolean dive=dive(agl,at.subtract(u.pos),v);
-            if(!dive && !(responds(agl,dist,fired) && (fired||agl>=10||CampaignIntel.airborne(l,p))))continue;
+            if(!dive && !(responds(agl,dist,fired) && (deck||fired||agl>=10||CampaignIntel.airborne(l,p))))continue;
             if(!visible(l,u,at,id))continue;
             if(dive){
                 Vec3 lateral=new Vec3(-v.z,0,v.x).normalize();
@@ -273,13 +274,14 @@ final class FrontHelicopters {
     private boolean intercept(ServerLevel l,CampaignSavedData d,CampaignUnit u,Object ship,Vec3 nose){
         var p=l.getServer().getPlayerList().getPlayer(contact);
         if(p==null || !hostile(l,d,u,p)){contact=null;return false;}
-        long id=CampaignIntel.playerShip(p);
+        long id=CampaignIntel.airTargetShip(l,p);
+        boolean deck=id==0&&managed(u)&&CampaignIntel.playerShip(p)>0;
         Object foe=id>0?VsPhysics.shipById(l,id):null;
         boolean provoked=contact.equals(aggressor)&&d.clock<angryUntil;
-        if(foe==null && !(provoked && managed(u) && CampaignIntel.person(l,d,p))){contact=null;return false;}
-        Vec3 at=foe==null?p.getEyePosition():CampaignIntel.playerPos(p);
+        if(foe==null && !((deck||provoked) && managed(u) && CampaignIntel.person(l,d,p))){contact=null;return false;}
+        Vec3 at=CampaignIntel.playerPos(p).add(0,foe==null?p.getEyeHeight():0,0);
         double dist=at.distanceTo(u.pos);
-        if(!responds(d.encounters.agl(contact),dist,provoked)||!visible(l,u,at,id)){contact=null;return false;}
+        if(!responds(deck?0:d.encounters.agl(contact),dist,provoked)||!visible(l,u,at,id)){contact=null;return false;}
         Vec3 velocity=foe!=null?VsPhysics.pointVelocity(foe,at):p.getDeltaMovement().scale(20);
         runOut=null;
         CampaignHeliSteer.fly(l,ship,u,tail(at,velocity,floor(l,u)),false);

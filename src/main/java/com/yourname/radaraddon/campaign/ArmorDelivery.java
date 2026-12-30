@@ -8,6 +8,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.common.util.FakePlayer;
 
 /** Virtual cargo until the tail passes a loaded landing site. The released hull is the player's actual support vehicle. */
 final class ArmorDelivery {
@@ -21,22 +22,27 @@ final class ArmorDelivery {
         double rad = Math.toRadians(heading);
         Vec3 tail=ramp(at,Math.sin(rad),Math.cos(rad),body.minY);
         if (!ArmorDropRules.inZone(tail.x,tail.z,zone.x,zone.z)) return null;
-        return releaseOver(l,"n90m",tail.x,tail.z,tail.y,reason);
+        return releaseOver(l,"n90m",tail.x,tail.z,tail.y,VsPhysics.shipId(plane),reason);
     }
 
-    static Vec3 releaseOver(ServerLevel l,String model,double x,double z,double height,
+    static Vec3 releaseOver(ServerLevel l,String model,double x,double z,double height,long transportId,
                             java.util.function.Consumer<String> reason){
         var bp = GroundTankSpawner.blueprint(l,model);
-        Vec3 ground = bp == null ? null : CampaignGroundTanks.spot(l,bp,x,z);
+        if (bp == null) { reason.accept("缺少载具蓝图"); return null; }
+        Vec3 ground = CampaignGroundTanks.spot(l,bp,x,z);
         if (ground == null) { reason.accept("落区未加载或没有平地"); return null; }
         // The transport may cruise above build height over unknown terrain. Keep the TAOV
         // assembly footprint inside build limits and still validate the entire descent column.
         double y = Math.min(height,l.getMaxBuildHeight()-12);
         if (!ArmorDropRules.clear(x-ground.x,z-ground.z,y,ground.y,l.getMaxBuildHeight())) { reason.accept("落区偏移或净空不足"); return null; }
         AABB corridor = new AABB(ground, new Vec3(ground.x,height+10,ground.z)).inflate(8,0,8);
-        if (!l.getWorldBorder().isWithinBounds(corridor)
-                || !l.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class,corridor).isEmpty()) { reason.accept("落区有人或超出边界"); return null; }
+        if (!l.getWorldBorder().isWithinBounds(corridor)) { reason.accept("落区超出边界"); return null; }
+        if (!l.getEntitiesOfClass(ServerPlayer.class,corridor,
+                p -> ArmorDropRules.blocksDrop(p.isSpectator(),p instanceof FakePlayer)).isEmpty()) {
+            reason.accept("落区有玩家"); return null;
+        }
         for (Object hull : VsPhysics.loadedShips(l)) {
+            if (ArmorDropRules.isTransport(transportId,VsPhysics.shipId(hull))) continue;
             AABB bounds = VsPhysics.worldBounds(hull);
             if (bounds != null && bounds.intersects(corridor)) { reason.accept("落区有载具"); return null; }
         }

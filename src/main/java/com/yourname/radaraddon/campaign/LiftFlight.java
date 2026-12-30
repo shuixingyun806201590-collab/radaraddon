@@ -51,14 +51,17 @@ final class LiftFlight {
     }
     private void destroy(ServerLevel l,boolean intercepted) {
         boolean cargoLost=intercepted && active() && aboard();
-        for(var c:cargo){
-            if(c.state==ABOARD)c.landing=CampaignSavedData.get(l).clock;
-            c.state=shotDown(c.state);
-        }
+        settleAboard(intercepted,CampaignSavedData.get(l).clock);
         gone=true;unload(l);
         if(cargoLost) {
             if(friendly()) FieldDispatchData.hit(l,"starved");
             else FieldDispatchData.urgent(l,"special","敌方运输机在空投前被截击，前线增援未能送达");
+        }
+    }
+    void settleAboard(boolean intercepted,long now){
+        for(var c:cargo)if(c.state==ABOARD){
+            if(!intercepted && c.people==0)c.ground(now,"route_exit");
+            else {c.landing=now;c.state=shotDown(c.state);}
         }
     }
     void unload(ServerLevel l){
@@ -80,16 +83,25 @@ final class LiftFlight {
             unload(l);
         }
     }
+    // Run before every staging/budget early return. Old saves may still have defenders on the manifest.
+    void checkAboard(CampaignSavedData d){
+        for(var c:cargo)if(c.state==ABOARD && c.people==0){
+            if(c.unit!=null && CampaignSiegeTanks.siege(d.units.get(c.unit)))c.ground(d.clock,"town_defender");
+            else if(failedStage)c.ground(d.clock,"stage_failed");
+            else if(gone || overdue(d.clock,created))c.ground(d.clock,"flight_timeout");
+        }
+    }
     /** True if this tick spent the single expensive physical assembly attempt. */
     boolean tick(ServerLevel l,CampaignSavedData d,boolean canStage){
+        checkAboard(d);
         if(gone)return false;
+        if(plane==null && !aboard()){gone=true;unload(l);return false;}
         if(position==null){
             if(d.clock-created<BATCH)return false;
             if(cargo.isEmpty()){gone=true;return false;}
             depart(l);
         }
         boolean loaded=aboard();
-        if(!loaded && plane==null){gone=true;unload(l);return false;}
         ServerPlayer nearest=null;double range=Double.MAX_VALUE;
         for(var p:l.players())if(!(p instanceof net.minecraftforge.common.util.FakePlayer)){
             double r=flat(CampaignIntel.playerPos(p),position);
@@ -107,13 +119,14 @@ final class LiftFlight {
             if(CampaignBudget.catchingUp() || d.clock<d.spawnPace.coolUntil())return false;
             if(!canStage || d.clock<nextAttempt){velocity=Vec3.ZERO;return false;}
             stage(l,nearest,d.clock);attempted=true;
+            if(failedStage)checkAboard(d);
             if(plane==null && !failedStage){velocity=Vec3.ZERO;return true;}
         }
         if(plane!=null){
             int result=plane.tick(l,loaded);
             if(result<0 || result==1){destroy(l,result<0);return attempted;}
             if(result==2){
-                failedStage=true;unload(l);
+                failedStage=true;unload(l);checkAboard(d);
             }else{
                 if(!plane.flying() || plane.pos()==null){velocity=Vec3.ZERO;return attempted;}
                 position=plane.pos();
@@ -150,7 +163,7 @@ final class LiftFlight {
                         c.release(ramp,d.clock);
                 }else if(armorWindow(to.dot(dir),to.x*dir.z-to.z*dir.x,travel) && d.clock>=c.retry){
                     c.retry=d.clock+3;
-                    CampaignLift.materialize(l,d,c,watcher,ramp,Math.toDegrees(Math.atan2(-dir.x,dir.z)));
+                    CampaignLift.materialize(l,d,c,watcher,ramp,Math.toDegrees(Math.atan2(-dir.x,dir.z)),plane==null?0L:plane.id());
                 }
                 // Leave a blocked load aboard for GaDropRun's go-around without
                 // preventing a later cargo on this run from using its own pad.
@@ -163,7 +176,7 @@ final class LiftFlight {
             }
             break;
         }
-        if(plane==null && position.subtract(zone).dot(dir)>AirdropCatalog.EXIT_DIST)destroy(l);
+        if(plane==null && position.subtract(zone).dot(dir)>AirdropCatalog.EXIT_DIST)destroy(l,false);
         return attempted;
     }
     CompoundTag tag(){

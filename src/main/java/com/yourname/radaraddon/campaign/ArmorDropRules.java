@@ -8,6 +8,14 @@ final class ArmorDropRules {
     }
 
     static boolean clear(double dx,double dz,double bottom,double floor,int ceiling) {
-        return Math.hypot(dx,dz)<=9 && bottom-floor>=40 && bottom+10<ceiling;
+        return Math.hypot(dx,dz)<=24 && bottom-floor>=40 && bottom+10<ceiling;
+    }
+
+    static boolean isTransport(long transportId,long hullId) {
+        return transportId>0 && hullId==transportId;
+    }
+
+    static boolean blocksDrop(boolean spectator,boolean fake) {
+        return !spectator && !fake;
     }
 }

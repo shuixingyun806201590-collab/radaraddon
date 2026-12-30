@@ -1,6 +1,8 @@
 package com.yourname.radaraddon.campaign;
 
 import com.yourname.radaraddon.radar.SensorPlatform;
+import com.yourname.radaraddon.ai.ground.ifv.GroundIfvTargets;
+import com.yourname.radaraddon.munitions.AiCombatMass;
 import com.yourname.radaraddon.sensor.*;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.nbt.*;
@@ -43,18 +45,41 @@ public final class CampaignIntel {
     static boolean inWorld(Vec3 v){return v!=null&&Double.isFinite(v.x)&&Double.isFinite(v.z)&&Math.abs(v.x)<SHIPYARD_EDGE&&Math.abs(v.z)<SHIPYARD_EDGE;}
     static final double SHIPYARD_EDGE=27_000_000;private static boolean SHIPYARD_WARNED;
     public static long playerShip(ServerPlayer p){return CampaignPlayerShip.of(p);}
-    /**
-     * 直升机可以猎杀的"人"（用户 10-20）：不在 VS 载具里（步行，或坐原版木船/矿车/马等普通载具）、贴近地面或水面、未豁免。
-     * 战斗机/轰炸机仍只打 VS 载具；低空反击另查航迹高度。
-     */
-    public static boolean person(ServerLevel l,CampaignSavedData d,ServerPlayer p){return p!=null&&!exempt(d,p)&&playerShip(p)==0&&!airborne(l,p);}
+    public static final double MIN_TARGET_SPAN=4;
+
+    /** A deck can support a pedestrian without identifying a target vehicle. Never trust the moving hull's lag margin alone. */
+    public static boolean deckPlayer(ServerLevel l,ServerPlayer p){
+        if(p==null||p.serverLevel()!=l||!p.onGround()||p.isPassenger()||p.isFallFlying()||p.getAbilities().flying
+                ||!VsPhysics.isLiveLevel(l))return false;
+        long id=playerShip(p);
+        if(id<=0||airTargetShip(l,p)!=0)return false;
+        long contact=VsPhysics.shipId(VsPhysics.entityShip(p));
+        if(contact>0)return contact==id;
+        var bounds=VsPhysics.worldBounds(VsPhysics.loadedShipById(l,id));
+        return bounds!=null&&bounds.inflate(.25).contains(playerPos(p));
+    }
+    /** Keep playerShip intact for ownership, radar and seating. Only the attack target changes on an unclaimed deck. */
+    public static long airTargetShip(ServerLevel l,ServerPlayer p){
+        long id=playerShip(p);
+        if(id<=0||p.isPassenger())return id;
+        var box=VsPhysics.localBounds(VsPhysics.loadedShipById(l,id));
+        if(box==null||Math.max(box.getXsize(),Math.max(box.getYsize(),box.getZsize()))<MIN_TARGET_SPAN)return 0;
+        if(AiCombatMass.isTaovAi(id)||FriendlyArmor.armorSide(l,id)!=0||GroundIfvTargets.sourceOwner(l,id)!=null)return id;
+        for(ServerPlayer rider:l.players())
+            if(rider.isPassenger()&&VsPhysics.shipId(VsPhysics.seatedShip(rider))==id)return id;
+        return 0;
+    }
+    public static boolean person(ServerLevel l,CampaignSavedData d,ServerPlayer p){
+        return p!=null&&p.isAlive()&&!(p instanceof net.minecraftforge.common.util.FakePlayer)&&!exempt(d,p)
+                &&(playerShip(p)==0?!airborne(l,p):deckPlayer(l,p));
+    }
     /** 玩家是不是在飞：所乘载具船体底部离海面/地表超过 AIR_CLEARANCE 格算飞机，否则算水面/地面目标（船）；未乘载具按人离地高度。 */
     public static final double AIR_CLEARANCE=6;
     public static boolean airborne(ServerLevel l,ServerPlayer p){
         Object ship=CampaignPlayerShip.ship(p);
         // On foot and standing on something (or swimming): not in the air. The height test below ignores leaves, so a player on a tall
         // tree canopy was "in the air" and helicopters left them alone (10-24 debug: "你在空中" standing on tree tops at a node).
-        if(ship==null&&(p.onGround()||p.isInWater()))return false;
+        if(ship==null&&(p.onGround()||p.isInWater())||ship!=null&&deckPlayer(l,p))return false;
         Vec3 pos=playerPos(p);var bounds=ship==null?null:VsPhysics.worldBounds(ship);
         double bottom=bounds!=null&&Double.isFinite(bounds.minY)?bounds.minY:pos.y-(ship==null?8:0);
         double floor=l.getSeaLevel();BlockPos b=BlockPos.containing(pos);
@@ -198,6 +223,7 @@ public final class CampaignIntel {
     public static Vec3 sharedVel(ServerLevel l,CampaignUnit u){if(u.live())return u.vel;CompoundTag c=freshest(l,u.contact);return c==null?Vec3.ZERO:CampaignUnit.vector(c,"v");}
     /** Combat vehicle: the player is aboard a ship with a loaded, non-smoke weapon slot. On foot or unarmed never counts. */
     public static boolean armed(ServerLevel l,ServerPlayer p){long ship=playerShip(p);return ship>0&&com.yourname.radaraddon.deadlystrike.DsHooks.loadout(l,ship).slots.stream().anyMatch(s->s.loaded&&!s.smoke());}
+    public static boolean engageCreative(ServerLevel level){return VsPhysics.isLiveLevel(level)&&CampaignSavedData.get(level).config.get("engage_creative")>0;}
     /** 战役不理会的玩家：旁观者；创造模式除非 /campaign config engage_creative 1。 */
     public static boolean exempt(CampaignSavedData d,ServerPlayer p){return FilmMode.hidden(p)||p.isSpectator()||p.isCreative()&&d.config.get("engage_creative")<=0;}
     /** 不在 VS 载具里的玩家：空中（鞘翅/飞行）2500 格、地面 900 格内有视线即被发现。 */
@@ -217,7 +243,7 @@ public final class CampaignIntel {
         if(!sensor.alive()||!sensor.radiating)return false;Vec3 target=playerPos(p);if(sensor.pos.distanceToSqr(target)>range*range)return false; // detection is physics only; whether to shoot is the caller's rule
         Vec3 origin=sensor.pos.add(0,6,0);
         if(sensor.live()){Object own=VsPhysics.shipById(l,sensor.shipId);var ob=own==null?null:VsPhysics.worldBounds(own);if(ob!=null)origin=new Vec3(origin.x,Math.max(origin.y,ob.maxY+2),origin.z);} // look over its own hull
-        long ship=playerShip(p);
+        long ship=CampaignRuntime.targetShip(l,sensor,p);
         if(ship==0){ // a person (on foot, elytra, non-VS vehicle): tiny return, seen at short range with a clear line of sight
             double r=Math.min(range,airborne(l,p)?PERSON_AIR_RANGE:PERSON_GROUND_RANGE);
             if(sensor.pos.distanceToSqr(target)>r*r||!com.yourname.radaraddon.radar.SensorScanOps.irClear(l,origin,target.add(0,1,0)))return false;

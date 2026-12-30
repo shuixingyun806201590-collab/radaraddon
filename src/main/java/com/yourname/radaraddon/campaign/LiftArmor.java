@@ -40,15 +40,23 @@ final class LiftArmor {
         this.token=token;this.model=model;this.team=team;this.front=front;this.position=position;
     }
 
-    static boolean start(ServerLevel l,LiftCargo c,Vec3 release,String model,String team,boolean front,double yaw,long now){
+    private static void refused(LiftCargo c,String model,Vec3 at,long now,String reason){
+        if(now<c.nextDropNotice)return;
+        c.nextDropNotice=now+100;
+        com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[CampaignLift] 拒投 model={} 落区={} 试投={} 原因={}",
+                model.toUpperCase(java.util.Locale.ROOT),c.pad,at,reason);
+    }
+
+    static boolean start(ServerLevel l,LiftCargo c,Vec3 release,String model,String team,boolean front,double yaw,long now,long transportId){
         if(c.people!=0 || c.armor!=null || (c.state!=ABOARD && c.state!=FALLING)
                 || !armorModel(model) || (front && !"n54".equals(model)) || (team!=null && team.isBlank()))return false;
-        Vec3 at=ArmorDelivery.releaseOver(l,model,release.x,release.z,release.y,reason->{});
+        Vec3 at=ArmorDelivery.releaseOver(l,model,release.x,release.z,release.y,transportId,
+                reason->refused(c,model,release,now,reason));
         if(at==null)return false;
         var a=new LiftArmor(UUID.randomUUID(),model,team,front,at);
         a.yaw=yaw;
         a.build=GroundTankSpawner.airlift(l,model,at,yaw,team,a.token);
-        if(a.build==null)return false;
+        if(a.build==null){refused(c,model,at,now,"载具装配请求失败");return false;}
         a.ship=GroundTankSpawner.shipId(a.build);
         c.release(at,now);
         c.armor=a;
@@ -83,6 +91,12 @@ final class LiftArmor {
                 && (team==null?!info.isFriendly && !info.hired && "gv_ground".equals(info.team)
                         :AirSupportIdentity.ok(team,info.team,info.allies,info.hired,info.isFriendly));
     }
+    void fallback(ServerLevel l,LiftCargo c,long now,String reason){
+        // Retire our own provisional hull before returning the same receipt to the ground system.
+        if(!dispose(l))return;
+        c.armor=null;
+        c.ground(now,reason);
+    }
     void lose(ServerLevel l,LiftCargo c,long now){
         c.state=LOST;c.landing=now;
         dispose(l);
@@ -113,13 +127,13 @@ final class LiftArmor {
         if(a.build!=null){
             a.ship=GroundTankSpawner.shipId(a.build);
             if(!GroundTankSpawner.done(a.build))return;
-            if(!GroundTankSpawner.ok(a.build)){a.lose(l,c,now);return;}
+            if(!GroundTankSpawner.ok(a.build)){a.fallback(l,c,now,"build_failed");return;}
             a.tel=GroundTankSpawner.telYard(a.build);
             a.build=null;
         }
         // Resume a pending assembly after a save or a temporary pool miss.
         if(a.ship<=0){
-            if(++a.missing>200){a.lose(l,c,now);return;}
+            if(++a.missing>200){a.fallback(l,c,now,"build_unavailable");return;}
             if(a.missing%10==1)a.build=GroundTankSpawner.airlift(l,a.model,a.position,a.yaw,a.team,a.token);
             return;
         }
@@ -145,12 +159,12 @@ final class LiftArmor {
         a.missing=0;
         if(a.pack==null){
             a.pack=ArmorDelivery.open(l,hull);
-            if(a.pack==null){a.lose(l,c,now);return;}
+            if(a.pack==null){a.fallback(l,c,now,"chute_failed");return;}
             com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[CampaignLift] {} ship {} opened rocket parachute",a.model,a.ship);
         }else if(ArmorDelivery.landed(l,hull,a.pack)){
             c.state=LANDED;c.landing=now;
             com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[CampaignLift] {} ship {} touched down at {}",a.model,a.ship,pos);
-        }else if(now-c.released>3600)a.lose(l,c,now);
+        }else if(now-c.released>3600)a.fallback(l,c,now,"landing_timeout");
     }
 
     boolean handoff(ServerLevel l,CampaignSavedData d,CampaignUnit unit){

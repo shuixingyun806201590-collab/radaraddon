@@ -4,6 +4,9 @@ package com.yourname.radaraddon.campaign;
 final class LiftRules {
     static final int ABOARD=0, FALLING=1, LANDED=2, LOST=3;
     static final int BATCH=60;
+    // Covers batching, approach, staging and a second pass. Released cargo has its own landing clock.
+    static final int MAX_ABOARD=20*180;
+    static boolean overdue(long now,long since){return now-since>=MAX_ABOARD;}
     private LiftRules() {}
 
     static boolean pair(boolean sameSide,boolean infantry,int slots,long age,double separation) {

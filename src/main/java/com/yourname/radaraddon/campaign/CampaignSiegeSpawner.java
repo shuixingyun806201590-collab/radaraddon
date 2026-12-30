@@ -50,7 +50,7 @@ final class CampaignSiegeSpawner implements SiegeTankSpawner {
         CampaignUnit u = CampaignRuntime.newUnit(d, owner, CampaignKind.ARMOR, at);
         u.group = SiegeTankPlan.group(town.zone);
         u.blueprint=key;
-        if(CityDefense.IFV.equals(key)||CityDefense.N1000.equals(key)||CityDefense.S50.equals(key))u.awaitingLift=false;
+        u.awaitingLift=false; // A town defender builds at its assigned ground site, never on a transport.
 		u.siegeSector = hold;
 		// home = the sector it holds (11-12 audit: was its way in): with no goal posted (a reload) it patrols round the sector it holds
 		u.home = new Vec3(town.seedX[hold], town.seedY(hold), town.seedZ[hold]);

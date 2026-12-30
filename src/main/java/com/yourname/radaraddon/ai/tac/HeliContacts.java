@@ -65,6 +65,8 @@ final class HeliContacts {
             out.add(new GaTarget(id,null,at,VsPhysics.pointVelocity(other,at),at.distanceTo(own)));
             if(out.size()>=64)break;
         }
+        if(!campaign && p.support==null && !com.yourname.radaraddon.compat.taov.TaovAllyIff.isPlayerSideAi(l,p.shipId))
+            GaSense.players(l,ship,brain,p.shipId,own,out,false,true);
         if(p.support!=null)for(var far:FarTargets.all(l)){
             if(out.size()>=80)break;
             if(far.faction<0 || own.distanceToSqr(far.center)>1500*1500)continue;

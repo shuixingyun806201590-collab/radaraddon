@@ -568,13 +568,12 @@ public final class CampaignRuntime {
     public static void engage(ServerLevel l,CampaignSavedData d,CampaignUnit u,ServerPlayer p,boolean observed){
         if(u.air!=null||u.supportTown>=0||FrontHelicopters.managed(u))return;
         if(u.kind==CampaignKind.FIGHTER&&!d.air.fighterPermitted(l,d,u,p))return;
-        // Only players aboard a VS vehicle are engaged; exempt players (creative/spectator) and persons on foot get detection/HUD only (user 10-19).
         if(CampaignIntel.exempt(d,p))return;
         // PL-016 S5 (11-12 audit): a town defender picks its own targets (ground AI); engaging it opened a battle at the node it only
         // anchors on (kilometres away) and made that node's air defence treat the player as hostile outside its zone
         if(CampaignSiegeTanks.siege(u))return;
-        // A person on foot / in a plain boat: only helicopters take them on (user 10-20); everything else keeps to VS vehicles.
-        boolean person=CampaignIntel.playerShip(p)==0;if(person&&(u.kind!=CampaignKind.HELI||!CampaignIntel.person(l,d,p)))return;
+        boolean person=personTarget(l,d,u,p);
+        if(!person&&targetShip(l,u,p)==0)return;
         if(u.kind==CampaignKind.BOMBER&&u.task.equals("RAID"))return; // 空袭轰炸机不改航向，护航战斗机照常迎战
         if(u.task.equals("RETAKE")||u.task.equals("SUPPLY")||u.task.equals("EGRESS"))return; // 运输直升机只管去据点；投完弹的编队轰炸机直飞离开
         if(u.kind==CampaignKind.HELI&&!FrontHelicopters.canEngage(l,d,p))return;
@@ -589,7 +588,7 @@ public final class CampaignRuntime {
         if(observed&&u.kind==CampaignKind.BOMBER&&CampaignIntel.airborne(l,p))u.task="RETURN";
         // A unit that sees the player engages unless it is out of fuel/ammo (a RETURN on lost contact no longer blocks it for good).
         else if(observed&&!(u.kind.mobile()&&(u.fuel<=60||!u.armed())))u.task="ENGAGE";
-        // A helicopter hunting a person opens no node battle: fighters/bombers sent as reinforcements could not engage them anyway.
+        // A person hunt opens no node battle.
         CampaignNode n=d.nodes.get(u.battleNode);if(n!=null&&!person)CampaignReinforcements.engage(n,d.clock,l.getSeed(),d.config);
     }
     /** Virtual mover; also flies live shells (CampaignShell.tick). */
@@ -662,6 +661,14 @@ public final class CampaignRuntime {
         CampaignFront.egressArrived(l,d,u);if(!u.alive())return;
         if(u.air==null&&u.task.equals("RETURN")&&u.pos.distanceTo(target)<180){u.retired=true;if(!n.disabled&&componentAlive(d,n,CampaignKind.SUPPLY))n.reserve=Math.min((int)d.config.get("reserve"),n.reserve+1);}
     }
+    /** Ordinary pedestrians stay helicopter-only. Bombers may retain a contact standing on a platform. */
+    static boolean personTarget(ServerLevel l,CampaignSavedData d,CampaignUnit u,ServerPlayer player){
+        return (u.kind==CampaignKind.HELI||u.kind==CampaignKind.BOMBER&&CampaignIntel.playerShip(player)>0)
+                &&CampaignIntel.person(l,d,player);
+    }
+    static long targetShip(ServerLevel l,CampaignUnit u,ServerPlayer p){
+        return CampaignBodies.attacker(u.kind)?CampaignIntel.airTargetShip(l,p):CampaignIntel.playerShip(p);
+    }
     /**
      * 机动单位找目标（虚拟与实体同一规则，每秒一次）：先刷新当前目标的航迹；当前目标航迹过期才换人。
      * 只找在 VS 载具里的玩家：在本区内，或在 materialize（1800）内 —— 原来区外只认 64 格内且"带武器"的，区与区之间的海面没人打（10-19）。
@@ -671,7 +678,8 @@ public final class CampaignRuntime {
         if(u.air!=null){AirRoute.scan(l,d,u);return;}
         if(u.task.equals("RETURN")||u.task.equals("RETAKE")||u.task.equals("SUPPLY")||u.task.equals("EGRESS")||u.kind==CampaignKind.BOMBER&&u.task.equals("RAID"))return;
         if(u.hostile!=null){ServerPlayer current=l.getServer().getPlayerList().getPlayer(u.hostile);
-            boolean target=current!=null&&current.serverLevel()==l&&!CampaignIntel.exempt(d,current)&&(CampaignIntel.playerShip(current)!=0||u.kind==CampaignKind.HELI&&CampaignIntel.person(l,d,current));
+            boolean target=current!=null&&current.serverLevel()==l&&!CampaignIntel.exempt(d,current)
+                    &&(targetShip(l,u,current)!=0||personTarget(l,d,u,current));
             if(target&&(u.kind==CampaignKind.HELI&&!FrontHelicopters.canEngage(l,d,current)
                     ||u.kind==CampaignKind.FIGHTER&&!d.air.fighterPermitted(l,d,u,current))){lostContact(u);return;}
             if(target&&CampaignIntel.enemySees(l,u,current,5000)){engage(l,d,u,current,true);return;}
@@ -681,7 +689,8 @@ public final class CampaignRuntime {
         }
         double near=d.config.get("materialize");int zone=zoneOf(d,u.node);
         for(ServerPlayer player:l.players()){
-            if(player.getUUID().equals(u.hostile)||CampaignIntel.exempt(d,player)||CampaignIntel.playerShip(player)==0&&!(u.kind==CampaignKind.HELI&&CampaignIntel.person(l,d,player)))continue;
+            if(player.getUUID().equals(u.hostile)||CampaignIntel.exempt(d,player)
+                    ||targetShip(l,u,player)==0&&!personTarget(l,d,u,player))continue;
             Vec3 pp=CampaignIntel.playerPos(player);boolean inZone=zone>=0&&zone<d.regions.size()&&d.regions.get(zone).contains(pp.x,pp.z);
             if((inZone||u.pos.distanceToSqr(pp)<near*near)&&CampaignIntel.enemySees(l,u,player,5000)){engage(l,d,u,player,true);return;}
         }

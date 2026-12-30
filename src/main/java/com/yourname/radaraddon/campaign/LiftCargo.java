@@ -15,11 +15,18 @@ final class LiftCargo {
     int town=-1,people,state,dead;
     int delivered;
     long retry;
+    transient long nextDropNotice;
     final int[] wounds=new int[12];
     long released,landing;
     Vec3 ramp=Vec3.ZERO;
     final transient LiftLoadEntity[] bodies=new LiftLoadEntity[12];
     LiftCargo(String key,Vec3 pad){this.key=key;this.pad=pad;}
+    // Reuse the virtual landing receipt. The owner consumes it once, including after a reload.
+    void ground(long now,String reason) {
+        if(people!=0 || state==LOST || armor!=null)return;
+        state=LANDED;landing=now;
+        com.mojang.logging.LogUtils.getLogger().info("[CampaignLift] ground handoff cargo={} pad={} reason={}",key,pad,reason);
+    }
     void release(Vec3 p,long now) {
         if(state!=ABOARD)return;
         state=FALLING;ramp=p;released=now;landing=now+fallTicks(p.y-pad.y,people>0);

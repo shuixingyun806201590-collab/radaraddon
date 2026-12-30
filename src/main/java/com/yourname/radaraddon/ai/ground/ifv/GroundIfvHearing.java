@@ -8,9 +8,7 @@ import java.util.Map;
 import java.util.UUID;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.level.GameType;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.util.FakePlayer;
 import net.minecraftforge.event.PlayLevelSoundEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -45,27 +43,29 @@ public final class GroundIfvHearing {
                 || target.npc() || !finite(observer)) return null;
         if (!VsPhysics.isLiveLevel(level) || level.getServer() == null) return null;
         ServerPlayer player = level.getServer().getPlayerList().getPlayer(target.owner());
-        if (!valid(level, player) || CampaignIntel.playerShip(player) != target.shipId()) return null;
+        if (!valid(level, player)) return null;
+        long ship = CampaignIntel.playerShip(player);
+        if (target.shipId() == 0 ? player.isPassenger() : ship != target.shipId()) return null;
         GroundIfvHearingWorld world = world(level, now);
         // Quiet walking/crouching and stationary sprint-key presses do not reveal a never-seen player through a wall.
         if (target.shipId() == 0 && player.isSprinting() && !player.isCrouching() && player.onGround()) {
             GroundIfvNoise previous = world.motion.get(player.getUUID());
             if (previous == null || now > previous.heardAt()) {
                 if (world.motion.size() < MAX_SOURCES || previous != null)
-                    world.motion.put(player.getUUID(), new GroundIfvNoise(0, target.position(), 0, now));
-                if (previous != null && now > previous.heardAt() && now - previous.heardAt() <= 20) {
+                    world.motion.put(player.getUUID(), new GroundIfvNoise(ship, target.position(), 0, now));
+                if (previous != null && previous.shipId() == ship && now > previous.heardAt() && now - previous.heardAt() <= 20) {
                     double dx = target.position().x - previous.point().x, dz = target.position().z - previous.point().z;
                     double step = dx * dx + dz * dz;
                     double maxStep = (now - previous.heardAt()) * 0.8 + 0.5;
                     if (step >= 0.0625 && target.position().distanceToSqr(previous.point()) <= maxStep * maxStep)
-                        remember(level, player.getUUID(), 0, target.position(), RUN_RADIUS, now);
+                        remember(level, player.getUUID(), ship, target.position(), RUN_RADIUS, now);
                 }
             }
         } else {
             world.motion.remove(player.getUUID());
         }
         GroundIfvNoise noise = world.noises.get(target.owner());
-        return noise != null && noise.shipId() == target.shipId() && now >= noise.heardAt()
+        return noise != null && noise.shipId() == ship && now >= noise.heardAt()
                 && now - noise.heardAt() < GroundIfvContact.HEARD_TICKS
                 && observer.distanceToSqr(noise.point()) <= noise.radius() * noise.radius() ? noise : null;
     }
@@ -93,10 +93,7 @@ public final class GroundIfvHearing {
     }
 
     private static boolean valid(ServerLevel level, ServerPlayer player) {
-        return VsPhysics.isLiveLevel(level) && player != null && !(player instanceof FakePlayer) && player.serverLevel() == level
-                && player.isAlive() && !player.isRemoved() && !player.isCreative() && !player.isSpectator() && !com.yourname.radaraddon.campaign.FilmMode.hidden(player)
-                && player.gameMode.getGameModeForPlayer() == GameType.SURVIVAL
-                && level.getServer() != null && level.getServer().getPlayerList().getPlayer(player.getUUID()) == player;
+        return VsPhysics.isLiveLevel(level) && GroundIff.targetablePlayer(level, player);
     }
 
     private static boolean finite(Vec3 value) {
