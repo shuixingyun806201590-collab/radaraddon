@@ -87,7 +87,10 @@ final class FlightPhotoGimbal {
         double k = -Math.expm1(-Math.max(0, dt) / .075);
         view.move(Math.IEEEremainder(yaw + CannonSoftTrack.yaw() - view.yaw(), 360) * k,
                 (target - view.pitch()) * k);
-        begin(view);
+        // Keep the flight cursor and the free camera demand at the last manual input.
+        following = reframing = false;
+        lastStroke = 0;
+        manualRate = strokeX = strokeY = 0;
     }
 
     void update(CraftAim view, double dt, boolean tracking, double yaw, double pitch) {

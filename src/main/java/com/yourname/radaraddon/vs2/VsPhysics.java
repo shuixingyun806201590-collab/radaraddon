@@ -151,8 +151,12 @@ public final class VsPhysics {
 
    /** Shared VS spatial broadphase, copied because the helper's scratch view is reused. */
    public static List<Object> rayShips(Level level, Vec3 from, Vec3 to) {
+      return rayShips(level, from, to, 0);
+   }
+
+   public static List<Object> rayShips(Level level, Vec3 from, Vec3 to, double margin) {
       if (!isLiveLevel(level)) return Collections.emptyList();
-      int count = VS2ReflectionHelper.prepareRayShips(level, from, to);
+      int count = VS2ReflectionHelper.prepareRayShips(level, from, to, margin);
       List<Object> ships = new java.util.ArrayList<>(count);
       for (int i = 0; i < count; i++) {
          Object ship = VS2ReflectionHelper.rayShip(i); if (ship != null) ships.add(ship);

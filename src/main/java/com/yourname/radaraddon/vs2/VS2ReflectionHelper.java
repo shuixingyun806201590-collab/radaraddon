@@ -718,6 +718,10 @@ public class VS2ReflectionHelper {
      * 本 tick 网格里、射线穿过的船。调用后用 {@link #rayShip} / {@link #rayBox} 读取，同一线程、下一次准备之前有效。
      */
     public static int prepareRayShips(Level level, Vec3 from, Vec3 to) {
+        return prepareRayShips(level, from, to, 0);
+    }
+
+    static int prepareRayShips(Level level, Vec3 from, Vec3 to, double margin) {
         if (level == null || from == null || to == null || !isLiveMinecraftLevel(level)) return 0;
         TickIndex idx = ensureIndex(level);
         ensureWorldBoxes(idx);
@@ -725,7 +729,8 @@ public class VS2ReflectionHelper {
             idx.rayCount = 0;
             return 0;
         }
-        int n = idx.rayGrid.collect(from, to);
+        int n = margin > 0 ? idx.rayGrid.collect(new AABB(from, to).inflate(margin))
+                : idx.rayGrid.collect(from, to);
         if (idx.rayShips.length < n) {
             idx.rayShips = new Object[Math.max(n, idx.rayShips.length * 2)];
             idx.rayBoxes = new AABB[idx.rayShips.length];

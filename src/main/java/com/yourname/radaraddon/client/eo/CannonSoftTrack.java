@@ -61,6 +61,10 @@ public final class CannonSoftTrack {
         return d >= 64 && d <= RANGE * RANGE;
     }
 
+    static double angle(double zoom) {
+        return Math.toRadians(Math.max(2, 5 / Math.sqrt(Math.max(1, zoom))));
+    }
+
     static void tick(Minecraft mc) {
         Vec3 eye = CraftClient.photoPosition();
         if (!enabled(mc) || eye == null) { clear(); return; }
@@ -77,10 +81,11 @@ public final class CannonSoftTrack {
         var ray = WorldShipRayClip.clip(mc.level, eye, end, id);
         long direct = ray != null && valid(eye, ray.location()) ? ray.shipId() : 0;
         AABB frame = VsPhysics.worldBounds(seat);
-        double min = Math.cos(Math.toRadians(Math.max(2, 5 / Math.sqrt(Math.max(1, FlightPhotoView.zoom())))));
+        double cone = angle(FlightPhotoView.zoom());
+        double min = Math.cos(cone);
         Vec3 best = null;
         long bestId = 0;
-        var ships = VsPhysics.rayShips(mc.level, eye, end);
+        var ships = VsPhysics.rayShips(mc.level, eye, end, RANGE * Math.sin(cone));
         for (int i = -1; i < ships.size(); i++) {
             if (i == -1 && direct <= 0) continue;
             Object ship = i == -1 ? VsPhysics.loadedShipById(mc.level, direct) : ships.get(i);
