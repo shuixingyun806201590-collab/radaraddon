@@ -1,0 +1,16 @@
+[10:42:11] [Render thread/INFO] [radaraddon/]: [CANNON_AUDIO] radaraddon:hit_ricochet_medium_near independent=true
+FAR63 FRAME skip pic=10 depth=true puffs=104
+FAR63 FRAME skip pic=11 depth=true puffs=4
+FAR63 REFLECT #1 at (-0.37914056390708895, 143.05, -14.5) velocity=(5.020381064939471, 0.7843011204780996, -0.01451395940712034)
+FAR63 FRAME skip pic=12 depth=true puffs=4
+FAR63 FRAME skip pic=13 depth=true puffs=4
+[10:42:13] [Render thread/INFO] [radaraddon/]: [CANNON_AUDIO] radaraddon:hit_surface_medium_concrete_near independent=true
+FAR63 SECOND #1 at=(13.0, 145.13313095401665, -14.538679195968374) tick=6
+[10:42:16] [Render thread/INFO] [radaraddon/]: [CANNON_AUDIO] radaraddon:hit_ricochet_medium_near independent=true
+FAR63 FRAME skip pic=28 depth=true puffs=104
+FAR63 FRAME skip pic=29 depth=true puffs=4
+FAR63 REFLECT #2 at (-0.37914056390708895, 143.05, -14.5) velocity=(4.924458631866329, 0.7693157895310837, -4.341637950977007E-4)
+FAR63 FRAME skip pic=30 depth=true puffs=4
+[10:42:19] [Render thread/INFO] [radaraddon/]: [CANNON_AUDIO] radaraddon:hit_surface_medium_concrete_near independent=true
+FAR63 SECOND #2 at=(13.0, 145.13281893091155, -14.501179568938763) tick=6
+FAR63 RESULT skip shots=2 stopped=2 misses=0 reflected=2

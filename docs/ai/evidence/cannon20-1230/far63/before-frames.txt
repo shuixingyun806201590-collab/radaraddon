@@ -1,0 +1,1 @@
+before frames=88 ms/frame=397.9267847045454 DH=current uploaded DH opaque chunks (52 rectangles; captures 109, failures 0, rejected views 0, capacity failures 0; opaque footprints 949, invalid 0)

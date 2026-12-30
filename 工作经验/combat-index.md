@@ -4,6 +4,8 @@
 
 ## 机载雷达、光电与飞行控制
 
+- [航炮远景截停、曳光拐点与 DH 采样验收](lessons/2026-12-30-cannon-far.md)
+
 - [机炮世界模型减面与接触回声](lessons/2026-12-30-cannon-contact.md)
 
 - [吊舱点射与着弹反馈验收](lessons/2026-12-30-sight-charge.md)

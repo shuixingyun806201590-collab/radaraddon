@@ -1,0 +1,37 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>航炮实测 · ae422ab57995</title>
+<style>
+body{font:16px/1.65 system-ui,"Microsoft YaHei",sans-serif;color:#223444;background:#f7f9fa;margin:3% auto;padding:0 3%;max-width:1080px}
+h1{font-size:2em}h2{margin:2em 0 .5em}small{color:#537181} a{color:#086d7d}table{border-collapse:collapse;width:100%;background:white}th,td{padding:10px 12px;border-bottom:1px solid #d1dee5;text-align:right;font-variant-numeric:tabular-nums}th:first-child,td:first-child{text-align:left}td:last-child{color:#087969;font-weight:600}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(395px,100%),1fr));gap:12px}figure{margin:0}img{display:block;width:100%;height:auto}figcaption{font-size:14px;margin:6px 0}code{color:#19556a}.links{display:flex;flex-wrap:wrap;gap:1em}section{overflow-x:auto}strong{color:#007260}
+</style>
+<small>海猴　/　TK-017　/　integrate-cannon-1230　/　ae422ab57995</small>
+<h1>快捷栏、远景弹着与跳弹实测</h1>
+<div class="links"><a href="files.txt">文件清单</a><a href="diff-stat.txt">改动统计</a><a href="tests.txt">测试摘录</a><a href="flight.txt">远景弹道</a><a href="turn.txt">补拍与跳弹记录</a></div>
+<h2>01　同机位九格快捷栏</h2>
+<p>在单实例客户端用相同存档模板、相机、物品顺序和视距录制。九格装满，第一人称手持模型保留。11 件物品原 OBJ 合计 52,048 个源面，GUI 改用合计 11 个平面。世界和手持仍用完整模型。截图中的绿色状态粒子来自测试存档。</p>
+<div class="grid"><figure><a href="before-sample.png"><img src="before-sample.png" alt="旧包　九格物品使用三维模型"></a><figcaption>旧包　九格物品使用三维模型</figcaption></figure>
+<figure><a href="after-sample.png"><img src="after-sample.png" alt="新包　快捷栏显示图标，手中仍为原模型"></a><figcaption>新包　快捷栏显示图标，手中仍为原模型</figcaption></figure></div>
+<h3>渲染线程包含子调用的取样占比</h3>
+<section><table><tr><th>调用栈</th><th>旧版 3f5167c70a97</th><th>新版 ae422ab57995</th></tr>
+<tr><td>VanillaGuiOverlay</td><td>1,721　4.932%</td><td>111　0.315%</td></tr>
+<tr><td>其中包含 ItemRenderer</td><td>717　2.055%</td><td>10　0.028%</td></tr>
+<tr><td>MixinDhTerrainOwnership</td><td>24　0.069%</td><td>19　0.054%</td></tr>
+<tr><td>DhGroundDhCoverage.capture</td><td>22　0.063%</td><td>19　0.054%</td></tr>
+</table></section>
+<p>使用 Spark 1.10.53 在本地每 1 ms 采样，含等待。两次分别为 34,895 和 35,294 个样本。各行有嵌套，不可相加。800 × 450、软件渲染、4 区块视距。未单测创造栏帧耗时。DH 还在上传，实机命中样本较少，新版这段采样的复用计数为 0。稳定列表另测 4,096 段、1,600 帧，单次平均从 407.05 降至 66.90 微秒，复用 800 帧。</p>
+<div class="links"><a href="before.txt">旧包 Spark</a><a href="after.txt">新包 Spark</a><a href="before-frames.txt">旧包帧数</a><a href="after-frames.txt">新包帧数</a><a href="stable.txt">固定列表压测</a></div>
+<h2>02　未加载区的海面与地形</h2>
+<p>台架从服务端弹道入口发射 30mm HE-I，镜头对准靶区。400、800、1,200 格为起点相对目标的高度差，每组 32 发。三组 96 发均在未加载列截停。未加载区按 4 × 4 地表估计，海岸、陡坡及树冠与远景简化网格有可能存在高度差。</p>
+<div class="grid"><figure><a href="after-water-400-1.png"><img src="after-water-400-1.png" alt="400 格　海面可见细水柱，水面高度 63"></a><figcaption>400 格　海面可见细水柱，水面高度 63</figcaption></figure>
+<figure><a href="after-earth-800-1.png"><img src="after-earth-800-1.png" alt="800 格　岸边命中，记录到尘柱及闪光"></a><figcaption>800 格　岸边命中，记录到尘柱及闪光</figcaption></figure>
+<figure><a href="after-earth-1200-5.png"><img src="after-earth-1200-5.png" alt="1,200 格　远距俯冲，终点高度 73 至 74"></a><figcaption>1,200 格　远距俯冲，终点高度 73 至 74</figcaption></figure>
+<figure><a href="turn-water-400-hidden-1.png"><img src="turn-water-400-hidden-1.png" alt="山脊后方　上方弹迹可见，目标水面被挡住"></a><figcaption>山脊后方　上方弹迹可见，目标水面被挡住</figcaption></figure></div>
+<p>第一次低机位有近处树林遮挡。复拍移到海上，观察点约 (0,84,−280)，目标约 (−14,63,218)。画面上方能见入射弹迹。32 发均在山脊后方未加载海面截停，水柱在粒子池内存活，远景深度有效，画面未见水柱穿过山体。</p>
+<h2>03　铁板掠射与二次接触</h2>
+<p>初测 48 发均向上反射。软件渲染帧率不足，复拍用隔离台架分步记录，未改物理及特效参数。首组 #65 在第 6 刻命中后方立板。换固定立板后 2 发都在第 3 刻反射、第 6 刻再次命中。下图选取入射与反射帧，折角未在一张截图内同时出现。独立 PCM 记录到 6 次近距跳弹事件，录音取自混音器输出，无物理声卡。<a href="fold.txt">查看逐刻记录</a></p>
+<div class="grid"><figure><a href="fold-skip-5.png"><img src="fold-skip-5.png" alt="固定立板　#1 从左上向铁板掠入"></a><figcaption>固定立板　#1 从左上向铁板掠入</figcaption></figure>
+<figure><a href="fold-skip-10.png"><img src="fold-skip-10.png" alt="固定立板　#1 从接触点向右上弹飞"></a><figcaption>固定立板　#1 从接触点向右上弹飞</figcaption></figure>
+<figure><a href="turn-skip-10.png"><img src="turn-skip-10.png" alt="前一组复拍　入射"></a><figcaption>前一组复拍　入射</figcaption></figure>
+<figure><a href="turn-skip-12.png"><img src="turn-skip-12.png" alt="前一组复拍　反射曳光与贴板火星"></a><figcaption>前一组复拍　反射曳光与贴板火星</figcaption></figure></div>
+<p>测试只在隔离实例中加装记录器，正式 JAR 不含台架代码。实体直击、HE-I、VT 不能跳弹。未单独实拍旋转船体或台阶表面。</p>
+<small>原始回执　cf-before-1798597245570277559　/　cf-after-1798597792476796884　/　cf-turn-1798598207424542866　/　cf-fold-1798598439910202155</small></html>

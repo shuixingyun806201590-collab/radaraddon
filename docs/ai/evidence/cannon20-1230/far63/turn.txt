@@ -1,0 +1,28 @@
+FAR63 TARGET earth-1200 start=(0.0, 1273.0, 0.0) goal=(-350.0, 73.0, -486.0) v=(-2.0522649653923217, -6.739979555686884, -2.84971649480191) ridge=0
+FAR63 STOP earth-1200 #1 t=191 at=(-353.16470652399573, 74.0, -485.673278201892) loaded=false
+FAR63 STOP earth-1200 #2 t=191 at=(-351.74276206013354, 73.0, -486.059378174929) loaded=false
+FAR63 STOP earth-1200 #3 t=191 at=(-350.0427608463767, 73.0, -486.059376489541) loaded=false
+FAR63 FRAME earth-1200 pic=1 depth=true puffs=2800
+FAR63 RESULT earth-1200 shots=32 stopped=32 misses=0 reflected=0
+FAR63 VIEW earth-1200 pics=9 depthFrames=80
+FAR63 TARGET water-400-hidden start=(0.0, 463.0, 0.0) goal=(-14.0, 63.0, 218.0) v=(-0.23596757076928143, -6.6485679218401375, 3.674352173407382) ridge=1
+FAR63 STOP water-400-hidden #33 t=62 at=(-17.402978482659133, 63.0, 218.04637922997793) loaded=false
+FAR63 STOP water-400-hidden #34 t=62 at=(-15.702978482659134, 63.0, 218.04637922997793) loaded=false
+FAR63 STOP water-400-hidden #35 t=62 at=(-14.002978482659135, 63.0, 218.04637922997793) loaded=false
+FAR63 FRAME water-400-hidden pic=1 depth=true puffs=1000
+FAR63 RESULT water-400-hidden shots=32 stopped=32 misses=0 reflected=0
+FAR63 VIEW water-400-hidden pics=5 depthFrames=20
+FAR63 FRAME skip pic=1 depth=true puffs=0
+[10:38:44] [Render thread/INFO] [radaraddon/]: [CANNON_AUDIO] radaraddon:hit_ricochet_medium_near independent=true
+FAR63 REFLECT #65 at (-0.37914056390708895, 143.05, -14.5) velocity=(5.340222836934708, 0.8342678972838342, 0.011985698014660873)
+[10:38:46] [Render thread/INFO] [radaraddon/]: [CANNON_AUDIO] radaraddon:hit_surface_medium_concrete_near independent=true
+FAR63 SECOND #65 at=(13.0, 145.134090356559, -14.469971601674448) tick=6
+[10:38:46] [Render thread/INFO] [radaraddon/]: [CANNON_AUDIO] radaraddon:hit_ricochet_medium_near independent=true
+FAR63 REFLECT #66 at (-0.37914056390708895, 143.05, -14.5) velocity=(4.211688264815154, 0.6579643621611849, -0.011642788641336346)
+[10:38:48] [Render thread/INFO] [radaraddon/]: [CANNON_AUDIO] radaraddon:hit_ricochet_medium_near independent=true
+FAR63 REFLECT #67 at (-0.37914056390708895, 143.05, -14.5) velocity=(4.911796177594344, 0.7673376175666333, 0.0017950813532592476)
+[10:38:51] [Render thread/INFO] [radaraddon/]: [CANNON_AUDIO] radaraddon:hit_ricochet_medium_near independent=true
+[10:38:52] [Render thread/INFO] [radaraddon/]: [CANNON_AUDIO] radaraddon:hit_ricochet_medium_near independent=true
+[10:38:54] [Render thread/INFO] [radaraddon/]: [CANNON_AUDIO] radaraddon:hit_ricochet_medium_near independent=true
+FAR63 RESULT skip shots=6 stopped=1 misses=0 reflected=6
+FAR63 VIEW skip pics=32 depthFrames=39

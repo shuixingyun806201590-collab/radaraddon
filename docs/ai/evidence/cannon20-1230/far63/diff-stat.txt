@@ -1,0 +1,51 @@
+ AGENTS_HANDOFF.md                                                                             |   2 +-
+ src/main/java/com/yourname/radaraddon/cannon/AutocannonBallisticsManager.java                 |  23 +++++-
+ src/main/java/com/yourname/radaraddon/cannon/AutocannonShot.java                              |  86 +++++++++++++++++++-
+ src/main/java/com/yourname/radaraddon/cannon/CannonFarSurface.java                            |  81 +++++++++++++++++++
+ src/main/java/com/yourname/radaraddon/cannon/CannonFlight.java                                |   9 ++-
+ src/main/java/com/yourname/radaraddon/cannon/CannonFxPacket.java                              |   2 +-
+ src/main/java/com/yourname/radaraddon/cannon/CannonHitPacket.java                             |   4 +-
+ src/main/java/com/yourname/radaraddon/cannon/CannonImpact.java                                |  39 ++++++++-
+ src/main/java/com/yourname/radaraddon/cannon/CannonImpactFx.java                              |  43 ++++++++--
+ src/main/java/com/yourname/radaraddon/cannon/CannonTracePacket.java                           |  22 +++--
+ src/main/java/com/yourname/radaraddon/cannon/client/CannonEffects.java                        |  62 +++++++++++++-
+ src/main/java/com/yourname/radaraddon/cannon/client/CannonFxDraw.java                         |  50 +++++++++++-
+ src/main/java/com/yourname/radaraddon/cannon/client/CannonSurfaceFx.java                      |  30 ++++---
+ src/main/java/com/yourname/radaraddon/cannon/client/CannonTraces.java                         | 151 +++++++++++++++++++++++++----------
+ src/main/java/com/yourname/radaraddon/cannon/seat/SeatCannonNetwork.java                      |   2 +-
+ src/main/java/com/yourname/radaraddon/client/FarEffectView.java                               |   4 +-
+ src/main/java/com/yourname/radaraddon/dhground/DhGroundServer.java                            |  26 ++++++
+ src/main/java/com/yourname/radaraddon/dhground/client/DhGroundDhCoverage.java                 | 253 +++++++++++++++++++++++++++++++++++++---------------------
+ src/main/java/com/yourname/radaraddon/dhground/client/DhGroundDhFootprint.java                |   3 +
+ src/main/java/com/yourname/radaraddon/mixin/dh/MixinDhTerrainOwnership.java                   |  16 ++--
+ src/main/resources/assets/radaraddon/models/item/aircraft_cannon_20mm.json                    | 181 ++++++++++++++---------------------------
+ src/main/resources/assets/radaraddon/models/item/aircraft_cannon_30mm.json                    | 181 ++++++++++++++---------------------------
+ src/main/resources/assets/radaraddon/models/item/aircraft_cannon_40mm.json                    | 181 ++++++++++++++---------------------------
+ src/main/resources/assets/radaraddon/models/item/aircraft_cannon_57mm.json                    | 181 ++++++++++++++---------------------------
+ src/main/resources/assets/radaraddon/models/item/aircraft_cannon_75mm.json                    | 181 ++++++++++++++---------------------------
+ src/main/resources/assets/radaraddon/models/item/aircraft_cannon_rotary_20mm.json             | 181 ++++++++++++++---------------------------
+ src/main/resources/assets/radaraddon/models/item/aircraft_hmg_127mm.json                      | 181 ++++++++++++++---------------------------
+ src/main/resources/assets/radaraddon/models/item/belly_turret_cannon_30mm.json                | 181 ++++++++++++++---------------------------
+ src/main/resources/assets/radaraddon/models/item/heavy_rotary_cannon_30mm.json                | 181 ++++++++++++++---------------------------
+ src/main/resources/assets/radaraddon/models/item/kg110_bomb_bay.json                          | 163 +++++++++++++------------------------
+ src/main/resources/assets/radaraddon/models/item/twin_autocannon_30mm.json                    | 181 ++++++++++++++---------------------------
+ src/main/resources/assets/radaraddon/textures/item/cannon_gui/aircraft_cannon_20mm.png        | Bin 0 -> 2116 bytes
+ src/main/resources/assets/radaraddon/textures/item/cannon_gui/aircraft_cannon_30mm.png        | Bin 0 -> 2387 bytes
+ src/main/resources/assets/radaraddon/textures/item/cannon_gui/aircraft_cannon_40mm.png        | Bin 0 -> 2503 bytes
+ src/main/resources/assets/radaraddon/textures/item/cannon_gui/aircraft_cannon_57mm.png        | Bin 0 -> 1956 bytes
+ src/main/resources/assets/radaraddon/textures/item/cannon_gui/aircraft_cannon_75mm.png        | Bin 0 -> 2399 bytes
+ src/main/resources/assets/radaraddon/textures/item/cannon_gui/aircraft_cannon_rotary_20mm.png | Bin 0 -> 2642 bytes
+ src/main/resources/assets/radaraddon/textures/item/cannon_gui/aircraft_hmg_127mm.png          | Bin 0 -> 2350 bytes
+ src/main/resources/assets/radaraddon/textures/item/cannon_gui/belly_turret_cannon_30mm.png    | Bin 0 -> 3725 bytes
+ src/main/resources/assets/radaraddon/textures/item/cannon_gui/heavy_rotary_cannon_30mm.png    | Bin 0 -> 3256 bytes
+ src/main/resources/assets/radaraddon/textures/item/cannon_gui/kg110_bomb_bay.png              | Bin 0 -> 5980 bytes
+ src/main/resources/assets/radaraddon/textures/item/cannon_gui/twin_autocannon_30mm.png        | Bin 0 -> 2059 bytes
+ tools/ai/cannon20/tests/AutocannonVfxProfileTest.java                                         |  46 ++++++++++-
+ tools/ai/cannon20/tests/CannonFarSurfaceTest.java                                             |  62 ++++++++++++++
+ tools/ai/cannon20/tests/CannonImpactTest.java                                                 |  47 ++++++++++-
+ tools/ai/cannon20/tests/gui_icons.py                                                          |  60 ++++++++++++++
+ tools/ai/cannon20/tests/resources.py                                                          |  11 ++-
+ tools/ai/cannon20/tests/run.py                                                                |   3 +-
+ tools/ai/cannon20/tests/turret_assets.py                                                      |   5 +-
+ tools/ai/farmesh_cloud_regression/coverage_probe.py                                           |  37 +++++++--
+ 50 files changed, 1619 insertions(+), 1533 deletions(-)

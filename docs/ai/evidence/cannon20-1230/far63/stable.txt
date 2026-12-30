@@ -1,0 +1,4 @@
+973823e48
+us/pass 4096 opaque sections 407.05299916666667 current uploaded DH opaque chunks (4096 rectangles; captures 1600, failures 0, rejected views 0, capacity failures 0; opaque footprints 4096, invalid 0)
+worktree
+us/pass 4096 opaque sections 66.89700083333334 current uploaded DH opaque chunks (4096 rectangles; captures 800, skipped scans 800, failures 0, rejected views 0, capacity failures 0; opaque footprints 4096, invalid 0)

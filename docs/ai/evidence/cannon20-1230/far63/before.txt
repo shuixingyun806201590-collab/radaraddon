@@ -1,0 +1,12 @@
+Spark 1.10.53 | offline ThreadDumper.Specific + SimpleDataAggregator | wall, inclusive stack, no filtering
+thread=Render thread samples=34895 interval_us=1000 duration_ms=34240
+VanillaGuiOverlay	1721/34895	4.93194%
+DhGroundDhCoverage.capture	22/34895	0.06305%
+MixinDhTerrainOwnership	24/34895	0.06878%
+LodRenderer	11064/34895	31.70655%
+ForgeGui	1890/34895	5.41625%
+VanillaGuiOverlay+ItemRenderer	717/34895	2.05474%
+ItemRenderer	833/34895	2.38716%
+AircraftCannonRenderer	0/34895	0.00000%
+Native	28604/34895	81.97163%
+Running	34895/34895	100.00000%
