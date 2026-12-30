@@ -1,87 +1,84 @@
 package com.yourname.radaraddon.cannon.client;
 
-import com.google.gson.Gson;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.*;
 import com.yourname.radaraddon.cannon.AircraftCannonProfile;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.packs.resources.ResourceManager;
-import net.minecraft.server.packs.resources.SimplePreparableReloadListener;
-import net.minecraft.util.profiling.ProfilerFiller;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.inventory.InventoryMenu;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraftforge.client.event.ModelEvent;
+import net.minecraftforge.client.model.data.ModelData;
 import org.joml.Matrix4f;
-import org.joml.Vector3f;
 
-import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.util.EnumMap;
 
-/** Local coordinates of each rigid part are baked once. Only its transform changes per frame. */
-final class CannonWorldMesh extends SimplePreparableReloadListener<EnumMap<AircraftCannonProfile,float[][]>> {
-    private static final String ROOT = "textures/cannon_world/";
+/** Share the baked OBJ and atlas with the item renderer. Cache rigid parts in local coordinates. */
+final class CannonWorldMesh {
     private static final EnumMap<AircraftCannonProfile,CannonWorldMesh> CACHE = new EnumMap<>(AircraftCannonProfile.class);
     private final Matrix4f transform = new Matrix4f();
     private final VertexBuffer[][] buffers = new VertexBuffer[4][25];
-    private RenderType layer;
-    private float[][] parts;
+    private final RenderType layer = RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS);
+    private final BakedModel[] parts = new BakedModel[4];
+    private final BlockState north;
+    final CannonBeltModel belt;
 
-    @Override protected EnumMap<AircraftCannonProfile,float[][]> prepare(ResourceManager resources, ProfilerFiller profiler) {
-        var data = new EnumMap<AircraftCannonProfile,float[][]>(AircraftCannonProfile.class);
-        Gson gson = new Gson();
-        for (var gun : AircraftCannonProfile.values()) {
-            var file = new ResourceLocation("radaraddon",ROOT+gun.id+".json");
-            try (var input = resources.openAsReader(file)) {
-                float[][] parts = gson.fromJson(input,float[][].class);
-                int count = 4*(BeltPath.of(gun).open+1);
-                if (parts.length!=4) throw new IOException(file.toString());
-                for (float[] part : parts) {
-                    if (part.length%20!=0) throw new IOException(file.toString());
-                    count += part.length/20;
-                }
-                if (count>400) throw new IOException("Over budget: "+file);
-                data.put(gun,parts);
-            } catch (IOException e) {
-                throw new UncheckedIOException(e);
-            }
-        }
-        return data;
+    private static String[] suffixes(AircraftCannonProfile gun) {
+        return switch (gun) {
+            case ROTARY_20, HEAVY -> new String[]{"_drum"};
+            case SINGLE_40, SINGLE_57, SINGLE_75 -> new String[]{"_barrel"};
+            case BELLY_30 -> new String[]{"_yaw", "_pitch", "_barrel"};
+            default -> new String[0];
+        };
     }
 
-    @Override protected void apply(EnumMap<AircraftCannonProfile,float[][]> data, ResourceManager resources, ProfilerFiller profiler) {
+    private static ResourceLocation part(AircraftCannonProfile gun, String suffix) {
+        return new ResourceLocation("radaraddon", "block/" + gun.id + suffix);
+    }
+
+    static void register(ModelEvent.RegisterAdditional event) {
+        for (var gun : AircraftCannonProfile.values())
+            for (var suffix : suffixes(gun)) event.register(part(gun, suffix));
+    }
+
+    private CannonWorldMesh(AircraftCannonProfile gun, BlockState north) {
+        this.north = north;
+        var mc = Minecraft.getInstance();
+        parts[0] = mc.getBlockRenderer().getBlockModel(north);
+        int index = 1;
+        for (var suffix : suffixes(gun))
+            parts[index++] = mc.getModelManager().getModel(part(gun, suffix));
+        int feed = gun == AircraftCannonProfile.BELLY_30 ? 1 : 0;
+        belt = new CannonBeltModel(parts[feed], north, gun);
+        parts[feed] = belt;
+    }
+
+    static void clear() {
         for (var model : CACHE.values())
             for (var group : model.buffers)
                 for (var vbo : group) if (vbo!=null) vbo.close();
         CACHE.clear();
-        data.forEach((gun,sections) -> {
-            var model = new CannonWorldMesh();
-            model.parts = sections;
-            model.layer = RenderType.entityCutoutNoCull(new ResourceLocation("radaraddon",ROOT+gun.id+".png"));
-            CACHE.put(gun,model);
-        });
     }
 
-    static CannonWorldMesh get(AircraftCannonProfile gun) { return CACHE.get(gun); }
+    static CannonWorldMesh get(AircraftCannonProfile gun, BlockState north) {
+        var mesh = CACHE.get(gun);
+        if (mesh == null) CACHE.put(gun, mesh = new CannonWorldMesh(gun, north));
+        return mesh;
+    }
 
     // Five independent levels of block and sky light. No per-block or per-frame buffer ownership.
     private static final int[] LEVEL = {0,4,8,12,15};
     private static final BufferBuilder STAGING = new BufferBuilder(65536);
 
-    private static VertexBuffer upload(float[] part,int light) {
-        var a=new Vector3f();
-        var b=new Vector3f();
+    private VertexBuffer upload(BakedModel part, int light) {
+        var identity = new PoseStack().last();
         STAGING.begin(VertexFormat.Mode.QUADS,DefaultVertexFormat.NEW_ENTITY);
-        for (int i=0;i<part.length;i+=20) {
-            a.set(part[i+5]-part[i],part[i+6]-part[i+1],part[i+7]-part[i+2]);
-            b.set(part[i+10]-part[i],part[i+11]-part[i+1],part[i+12]-part[i+2]);
-            a.cross(b);
-            if (a.lengthSquared()<1e-12f) a.set(0,1,0); else a.normalize();
-            for (int v=i;v<i+20;v+=5) {
-                STAGING.vertex(part[v]/16,part[v+1]/16,part[v+2]/16).color(255,255,255,255)
-                        .uv(part[v+3],part[v+4]).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light)
-                        .normal(a.x,a.y,a.z).endVertex();
-            }
-        }
+        for (var q : part.getQuads(north, null, RandomSource.create(42), ModelData.EMPTY, null))
+            STAGING.putBulkData(identity, q, 1, 1, 1, light, OverlayTexture.NO_OVERLAY);
         VertexBuffer buffer=new VertexBuffer(VertexBuffer.Usage.STATIC);
         buffer.bind();
         buffer.upload(STAGING.end());
@@ -91,7 +88,6 @@ final class CannonWorldMesh extends SimplePreparableReloadListener<EnumMap<Aircr
     void begin() { layer.setupRenderState(); }
 
     void draw(int index,PoseStack pose,int light) {
-        if (parts[index].length==0) return;
         int block=(((light>>>4)&15)+2)/4, sky=(((light>>>20)&15)+2)/4;
         int key=sky*5+block;
         VertexBuffer buffer=buffers[index][key];

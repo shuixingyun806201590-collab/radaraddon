@@ -3,6 +3,8 @@ package com.yourname.radaraddon.cannon.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraftforge.client.event.RegisterClientReloadListenersEvent;
+import net.minecraftforge.client.event.ModelEvent;
+import net.minecraft.client.renderer.RenderType;
 import com.yourname.radaraddon.aam.RackVisualShift;
 import com.yourname.radaraddon.cannon.*;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -16,8 +18,12 @@ import net.minecraftforge.fml.common.Mod;
 
 @Mod.EventBusSubscriber(modid = "radaraddon", bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class AircraftCannonRenderer implements BlockEntityRenderer<AircraftCannonBlockEntity> {
+    @SubscribeEvent public static void models(ModelEvent.RegisterAdditional event) {
+        CannonWorldMesh.register(event);
+    }
+
     @SubscribeEvent public static void reload(RegisterClientReloadListenersEvent event) {
-        event.registerReloadListener(new CannonWorldMesh());
+        event.registerReloadListener((net.minecraft.server.packs.resources.ResourceManagerReloadListener) resources -> CannonWorldMesh.clear());
     }
 
     @SubscribeEvent public static void register(EntityRenderersEvent.RegisterRenderers event) {
@@ -35,8 +41,8 @@ public final class AircraftCannonRenderer implements BlockEntityRenderer<Aircraf
         Vec3 shift = RackVisualShift.offset(gun);
         double stroke = gun.recoil(partial) / 16;
         Vec3 translation = sliding ? shift : shift.subtract(forward.scale(stroke));
-        var mesh=CannonWorldMesh.get(block.profile);
-        if (mesh==null) return;
+        var north = state.setValue(AircraftCannonBlock.FACING, net.minecraft.core.Direction.NORTH);
+        var mesh = CannonWorldMesh.get(block.profile, north);
         stack.pushPose();
         stack.translate(translation.x, translation.y, translation.z);
         stack.translate(.5, .5, .5);
@@ -67,7 +73,10 @@ public final class AircraftCannonRenderer implements BlockEntityRenderer<Aircraf
             } finally {
                 mesh.end();
             }
-            CannonBeltModel.draw(gun,partial,stack,buffers,light,overlay);
+            // This model-view pose includes the ship and mount offsets.
+            var m = stack.last().pose();
+            if (m.m30()*m.m30()+m.m31()*m.m31()+m.m32()*m.m32() <= 48*48)
+                mesh.belt.draw(gun,partial,stack,buffers.getBuffer(RenderType.cutout()),light,overlay);
         } finally {
             stack.popPose();
         }
