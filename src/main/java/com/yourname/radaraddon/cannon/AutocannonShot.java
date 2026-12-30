@@ -13,10 +13,13 @@ import com.yourname.radaraddon.vs2.ShipAnchorPoint;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.chunk.LevelChunk;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.registries.ForgeRegistries;
+import java.util.List;
 import java.util.UUID;
+import rbasamoyai.createbigcannons.block_armor_properties.BlockArmorPropertiesHandler;
 
 /** Transient server state. Profiles and ammo are immutable, shared by every round. */
 public final class AutocannonShot {
@@ -28,6 +31,7 @@ public final class AutocannonShot {
     private final boolean tracer;
     private final CannonVtTargets vt;
     private boolean extended;
+    private int bounces;
     private HitSfxMaterial farFuse;
     private long targetShip;
     private UUID victimId;
@@ -78,8 +82,10 @@ public final class AutocannonShot {
         previous=pos;
         ++tickCount;
         Vec3 next=pos.add(flight);
+        int before = bounces;
         if (CannonFlight.walk(space,this,pos,next)) {
-            removed=!fuseArmed();
+            // End this segment immediately. Only an actual turn or a pending fuse survives.
+            removed = before == bounces && !fuseArmed();
             return;
         }
         pos=next;
@@ -88,7 +94,7 @@ public final class AutocannonShot {
     }
 
     boolean far(ServerLevel server, CannonFarSurface.Heights heights, Vec3 start, Vec3 end) {
-        extended=true;
+        if (bounces == 0) extended=true;
         var target=FarTargets.get(server,FarTargets.pick(server,start,end));
         double entry=target==null ? 1 : target.entry(start,end);
         var ground=Math.min(start.y,end.y)>server.getMaxBuildHeight() ? null
@@ -213,7 +219,10 @@ public final class AutocannonShot {
             Vec3 local = ship == null ? at : VsPhysics.pointToLocal(ship,at,false);
             Vec3 face = local == null ? null : HitSfxService.faceNormal(storage,local,pos,flight);
             if (face != null) normal = ship == null ? face : VsPhysics.directionToWorld(ship,face,false);
-            if (normal == null) normal = flight.normalize().scale(-1);
+            if (normal == null || normal.lengthSqr() < 1e-12) normal = flight.normalize().scale(-1);
+            else normal = normal.normalize();
+            if (flight.dot(normal) > 0) normal = normal.scale(-1);
+            if (ricochet(level, storage, state, pos, material, normal)) return;
             debris = WeaponDestructionService.cannonContact(storage, pos, profile.direct(ammo, armored));
         }
         var kind = CannonImpact.contact(ammo, material, debris || direct != null && ammo == CannonAmmo.APHE,
@@ -237,6 +246,39 @@ public final class AutocannonShot {
         if (direct != null) hurtTarget(direct, profile.direct(ammo, material == HitSfxMaterial.STEEL)
                 + profile.splash(ammo, 0));
         splash(level, at, direct, debris);
+    }
+
+    // Decide against the intact storage cell before any destruction, damage or delayed fuse.
+    private boolean ricochet(ServerLevel level, ServerLevel storage, BlockState state, BlockPos cell,
+                             HitSfxMaterial material, Vec3 normal) {
+        if (!canBounce() || material == HitSfxMaterial.WATER || state.isAir()) return false;
+        double speed = flight.length(), incidence = -flight.dot(normal) / speed;
+        if (incidence > CannonImpact.deflection(ammo)) return false;
+        var armor = BlockArmorPropertiesHandler.getProperties(state);
+        double chance = CannonImpact.bounceChance(profile, ammo, speed, incidence,
+                armor.hardness(storage,state,cell,true), armor.toughness(storage,state,cell,true));
+        if (chance <= 0) return false;
+        var random = level.random;
+        Vec3 reflected = CannonImpact.rebound(flight, normal, chance, random.nextDouble(),
+                .45 + .20 * random.nextDouble(), 2 * random.nextDouble() - 1);
+        if (reflected == null) return false;
+        feedback(level,pos,HitSfxKind.RICOCHET,material,normal,CannonImpact.Burst.NONE,false);
+        var trace = continueAfterBounce(pos, normal, reflected);
+        new CannonTracePacket(level.dimension().location(), profile, List.of(trace),
+                level.getGameTime()).broadcast(level);
+        return true;
+    }
+
+    boolean canBounce() {
+        return bounces < CannonImpact.MAX_BOUNCES && tickCount < maxAge() && CannonImpact.deflection(ammo) > 0;
+    }
+
+    CannonTracePacket.Trace continueAfterBounce(Vec3 at, Vec3 normal, Vec3 reflected) {
+        bounces++;
+        targetShip = 0;
+        previous = pos = at.add(normal.scale(.05));
+        flight = reflected;
+        return new CannonTracePacket.Trace(id, pos, flight, ammo, tracer, maxAge() - tickCount);
     }
 
     /** Executed on the *next* server tick, in the original target's moving frame. */

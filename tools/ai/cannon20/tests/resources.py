@@ -138,8 +138,8 @@ def crafting():
             require((key, 'BlockEntityTag.' + key) in copied, f'{gun}: missing loot field {key}')
 
 
-def png(name):
-    data = (ASSETS / f'textures/block/{name}.png').read_bytes()
+def png(name, folder='block'):
+    data = (ASSETS / f'textures/{folder}/{name}.png').read_bytes()
     require(data.startswith(b'\x89PNG\r\n\x1a\n') and data.endswith(b'IEND\xaeB\x60\x82'), f'{name}: PNG')
     w, h, bits, color = struct.unpack_from('>IIBB', data, 16)
     require(w == h and w > 0 and bits == 8 and color in (2, 6), f'{name}: texture header')

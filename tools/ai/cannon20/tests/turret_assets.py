@@ -7,7 +7,8 @@ NAME = 'belly_turret_cannon_30mm'
 def check(resources):
     r = resources
     skin = r.NS+'block/'+NAME
-    parts = {'': (-6.16, 6.16), '_yaw': (-13.46494, 8.69611),
+    # The supplied mounting plate spans Z 1.93 to 14.07 px, centred on Z 8.
+    parts = {'': (-6.07, 6.07), '_yaw': (-13.46494, 8.69611),
              '_pitch': (-6.21, 6.61), '_barrel': (-33.8, -5.63)}
     folder = r.ASSETS/'models/block'
     total = 0

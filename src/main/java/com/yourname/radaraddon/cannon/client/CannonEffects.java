@@ -284,6 +284,16 @@ public final class CannonEffects {
         sparks(at,normal,fx,quality==2 ? fx.sparks : fx.sparks/2);
     }
 
+    /** Two bright streaks follow the outgoing tangent, sharing the distant hit budget. */
+    public static void farRicochet(Vec3 at, Vec3 direction, double distance) {
+        if (!ready(Minecraft.getInstance().level) || POOL.full() || farHits>=12) return;
+        ++farHits;
+        for (int i=0; i<2; ++i) {
+            Vec3 ray=direction.scale((i==0 ? 1 : .68)*Math.max(2.5,.004*distance)).add(radial().scale(.24));
+            spawn(SPARK,at.add(ray.scale(.32)),ray,Vec3.ZERO,3.2,distance*.00054,1,.69);
+        }
+    }
+
     // At most two pooled puffs per distant hit. Keep the remaining slots for local fire.
     public static void farImpact(Vec3 at, AircraftCannonProfile gun, HitSfxMaterial material, boolean skin,
                                  CannonImpact.Burst burst, double distance) {

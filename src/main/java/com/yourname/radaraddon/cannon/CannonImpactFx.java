@@ -40,6 +40,24 @@ public final class CannonImpactFx {
                 && (distant || light || !hit.gun().rapid() || hit.tracer() || hit.debris());
         var ammo=hit.ammo();
         var material=hit.material();
+        if (hit.kind()==HitSfxKind.RICOCHET) {
+            var point=hit.point();
+            CannonTraces.ricochet(hit,new Vec3(point.wx,point.wy,point.wz));
+            sound(hit,CannonAudioPacket.SKIP);
+            if (distance<=CannonHitPacket.FX_RANGE*CannonHitPacket.FX_RANGE) {
+                Vec3 v=unit(hit.flight(),UP.scale(-1));
+                Vec3 face=unit(hit.normal(),UP);
+                if (v.dot(face)>0) face=face.scale(-1);
+                Vec3 spot=at.add(face.scale(.055));
+                double scale=CannonVisuals.of(hit.gun()).impactScale();
+                if (distant) CannonEffects.farRicochet(spot,reflected(v,face),Math.sqrt(distance));
+                else {
+                    CannonEffects.strike(spot,face,scale);
+                    steel(level,spot,v,face,ammo,hit.kind(),scale);
+                }
+            }
+            return;
+        }
         // Only a loaded kinetic water entry can be nonterminal.
         if (material!=HitSfxMaterial.WATER || hit.debris() || hit.burst()!=CannonImpact.Burst.NONE) {
             var p=hit.point();
@@ -59,12 +77,12 @@ public final class CannonImpactFx {
                 CannonEffects.strike(spot,face,fx.impactScale());
                 steel(level,spot,v,face,ammo,hit.kind(),fx.impactScale());
             } else if (visible && !distant && !skin) {
-                if (light && ammo==CannonAmmo.API && material!=HitSfxMaterial.WATER && hit.kind()!=HitSfxKind.RICOCHET) {
+                if (light && ammo==CannonAmmo.API && material!=HitSfxMaterial.WATER) {
                     Vec3 face=unit(hit.normal(),unit(hit.flight().scale(-1),UP));
                     CannonEffects.ignition(at.add(face.scale(.055)),face);
                 } else contact(level,at,hit.flight(),hit.normal(),ammo,material,hit.kind(),fx.impactScale());
             }
-            if (ammo==CannonAmmo.API && hit.kind()!=HitSfxKind.RICOCHET &&
+            if (ammo==CannonAmmo.API &&
                     (light && material!=HitSfxMaterial.WATER || material==HitSfxMaterial.STEEL || material==HitSfxMaterial.WOOD))
                 sound(hit,CannonAudioPacket.IGNITE);
         }

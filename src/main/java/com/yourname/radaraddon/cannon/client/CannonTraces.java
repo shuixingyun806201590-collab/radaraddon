@@ -83,13 +83,39 @@ public final class CannonTraces {
             if (!packet.gun().accepts(trace.ammo())) continue;
             double speedSq = trace.velocity().lengthSqr();
             if (!(speedSq > 1e-10 && speedSq <= 128 * 128) || !Double.isFinite(trace.muzzle().lengthSqr())) continue;
-            ACTIVE.remove(trace.id());
+            CannonStreak prior=ACTIVE.remove(trace.id());
             if (ACTIVE.size() >= CAPACITY) ACTIVE.remove(ACTIVE.keySet().iterator().next());
             CannonStreak streak = new CannonStreak(packet.gun(), trace);
+            if (streak.continuation && prior!=null && prior.gun==packet.gun() && prior.hit!=null) {
+                streak.join(prior);
+                if (prior.tracer && prior.loaded && !prior.rewound)
+                    TRAILS.offer(prior.id,prior.fx,prior.from,prior.hit,prior.smokeColor);
+            }
             streak.firedAt=packet.firedAt();
             streak.prepare(level);
             ACTIVE.put(trace.id(), streak);
         }
+    }
+
+    /** The local collision may have retired the incoming light before the server packet arrived.
+     * Seed one final incoming span at the actual contact, without re-simulating a shot. */
+    public static void ricochet(CannonHitPacket hit, Vec3 point) {
+        var level=Minecraft.getInstance().level;
+        if (level==null) return;
+        if (!hit.tracer()) { stop(hit.id(),point); return; }
+        if (world!=level) { reset(); world=level; }
+        if (!ACTIVE.containsKey(hit.id())) {
+            if (ACTIVE.size()>=CAPACITY) ACTIVE.remove(ACTIVE.keySet().iterator().next());
+            Vec3 v=hit.flight().scale(hit.gun().speed(hit.ammo()));
+            var seed=new CannonStreak(hit.gun(),new CannonTracePacket.Trace(hit.id(),point.subtract(v),v,hit.ammo(),true));
+            seed.to=point;
+            seed.path[0]=seed.from;
+            seed.count=seed.age=1;
+            seed.tick=level.getGameTime();
+            seed.terminal=true;
+            ACTIVE.put(hit.id(),seed);
+        }
+        stop(hit.id(),point);
     }
 
     /** Use only the first contact. A later APHE burst must never move the head past the entry face. */
@@ -120,7 +146,7 @@ public final class CannonTraces {
                 CannonStreak streak = it.next();
                 int n=streak.steps(newestLaunch,tick && streak.tick!=world.getGameTime());
                 if (n<=0) continue;
-                if (streak.age+n>CannonFlight.FAR_TICKS) { it.remove(); continue; }
+                if (streak.age+n>streak.maxTicks()) { it.remove(); continue; }
                 for (int k=n;k>0;k--) {
                     // A backlog can cross into a missing column before the local deadline.
                     if (streak.age>=streak.limitAge) { it.remove(); break; }
@@ -225,17 +251,17 @@ final class CannonStreak {
     final AircraftCannonProfile gun;
     final CannonVisuals fx;
     final int id;
-    final boolean tracer;
-    final Vec3[] path = new Vec3[8]; // newest first, path[0] == from
+    final boolean tracer, continuation;
+    final Vec3[] path = new Vec3[8]; // newest first, the contact replaces the clearance offset
     private static final BlockPos.MutableBlockPos LIGHT = new BlockPos.MutableBlockPos();
-    Vec3 from, to, velocity, hit;
+    Vec3 from, to, velocity, hit, pivot;
     int age, count, smokeColor, limitAge;
     long tick, firedAt=Long.MIN_VALUE;
 
     // A slow frame can receive dozens of launch packets at once. Only compare
     // server ticks to one another. Client and server clocks need not be aligned.
     int steps(long newest,boolean localTick) {
-        long ageGoal=firedAt==Long.MIN_VALUE ? age : Math.min(CannonFlight.FAR_TICKS+1L,newest-firedAt+1);
+        long ageGoal=firedAt==Long.MIN_VALUE ? age : Math.min(maxTicks()+1L,newest-firedAt+1);
         return (int)Math.max(localTick ? 1 : 0,ageGoal-age);
     }
     boolean terminal, loaded, rewound;
@@ -247,7 +273,25 @@ final class CannonStreak {
         tracer = trace.tracer();
         from = trace.muzzle();
         velocity = trace.velocity();
-        limitAge = velocity.y < -.5 ? CannonFlight.FAR_TICKS : gun.lifetime();
+        continuation = trace.remainingTicks()>0;
+        limitAge = continuation ? trace.remainingTicks() : velocity.y < -.5 ? CannonFlight.FAR_TICKS : gun.lifetime();
+    }
+
+    int maxTicks() { return continuation ? limitAge : CannonFlight.FAR_TICKS; }
+
+    // No reference to the old streak survives the handoff. Only the fixed-length tail crosses the bend.
+    void join(CannonStreak previous) {
+        pivot=previous.hit;
+        count=Math.min(previous.count,path.length-1);
+        System.arraycopy(previous.path,0,path,0,count);
+    }
+
+    void pushHistory(boolean loaded) {
+        if (!loaded && !continuation) limitAge=CannonFlight.FAR_TICKS;
+        count=Math.min(count+1,path.length);
+        System.arraycopy(path,0,path,1,count-1);
+        // Use the true hit for the optical join. The physics start has a small clearance offset.
+        path[0]=age==1 && pivot!=null ? pivot : from;
     }
 
     void prepare(ClientLevel level) {
@@ -262,12 +306,7 @@ final class CannonStreak {
             terminal = true;
         }
         loaded = WorldShipRayClip.loadedColumns(level, from, to);
-        if (!loaded) limitAge=CannonFlight.FAR_TICKS;
-        // Emission follows the same mathematical flight through missing columns as the server.
-        // Only smoke requires a local light sample. No terrain is requested to draw the core.
-        count = Math.min(count + 1, path.length);
-        System.arraycopy(path, 0, path, 1, count - 1);
-        path[0] = from;
+        pushHistory(loaded);
         if (loaded && fx.smokeLife() > 0) {
             int light = level.getMaxLocalRawBrightness(LIGHT.set(from.x, from.y, from.z));
             int gray = 46 + light * 10;
@@ -282,7 +321,7 @@ final class CannonStreak {
         if (fraction > 1 + 1e-7) return;
         terminal = true;
         rewound = fraction < 0;
-        while (fraction < 0 && count > 1) {
+        while (fraction < 0 && count > 1 && age > 1) {
             to = from;
             System.arraycopy(path, 1, path, 0, --count);
             from = path[0];
@@ -338,18 +377,28 @@ final class CannonTrailMesh {
     }
 
     void light(Matrix4f m, VertexConsumer out, Vec3 eye, CannonStreak s, double fraction) {
-        double x = s.from.x - eye.x + (s.to.x - s.from.x) * fraction;
-        double y = s.from.y - eye.y + (s.to.y - s.from.y) * fraction;
-        double z = s.from.z - eye.z + (s.to.z - s.from.z) * fraction;
+        Vec3 origin=s.path[0];
+        double x = origin.x - eye.x + (s.to.x - origin.x) * fraction;
+        double y = origin.y - eye.y + (s.to.y - origin.y) * fraction;
+        double z = origin.z - eye.z + (s.to.z - origin.z) * fraction;
         Vec3 back = s.path[s.count - 1];
-        ribbon(m,out,eye,s,fraction,s.fx,s.id,x,y,z,s.velocity.x,s.velocity.y,s.velocity.z,
-                Math.sqrt(back.distanceToSqr(x+eye.x,y+eye.y,z+eye.z)));
+        double traveled=Math.sqrt(back.distanceToSqr(x+eye.x,y+eye.y,z+eye.z));
+        double bend=0;
+        if (s.pivot!=null && s.age<s.count) {
+            // A chord cuts through the plate. Use arc length and insert the exact bend below.
+            traveled=Math.sqrt(s.path[0].distanceToSqr(x+eye.x,y+eye.y,z+eye.z));
+            for (int i=1;i<s.count;i++) {
+                if (i==s.age) bend=traveled;
+                traveled+=s.path[i-1].distanceTo(s.path[i]);
+            }
+        }
+        ribbon(m,out,eye,s,fraction,s.fx,s.id,x,y,z,s.velocity.x,s.velocity.y,s.velocity.z,traveled,bend);
     }
 
     void vehicle(Matrix4f m,VertexConsumer out,VertexConsumer smoke,int id,boolean light,double x,double y,double z,
                  double vx,double vy,double vz,double traveled) {
         var fx=CannonVisuals.of(light?AircraftCannonProfile.HMG_127:AircraftCannonProfile.SINGLE_30);
-        ribbon(m,out,Vec3.ZERO,null,0,fx,id,x,y,z,vx,vy,vz,traveled);
+        ribbon(m,out,Vec3.ZERO,null,0,fx,id,x,y,z,vx,vy,vz,traveled,0);
         if(light || !hasBudget())return;
         double d=Math.sqrt(x*x+y*y+z*z);
         double span=Math.min(traveled,Math.sqrt(vx*vx+vy*vy+vz*vz)*fx.smokeLife());
@@ -363,7 +412,7 @@ final class CannonTrailMesh {
     }
 
     private void ribbon(Matrix4f m,VertexConsumer out,Vec3 eye,CannonStreak s,double fraction,CannonVisuals fx,
-                        int id,double x,double y,double z,double vx,double vy,double vz,double traveled) {
+                        int id,double x,double y,double z,double vx,double vy,double vz,double traveled,double bend) {
         double d = Math.sqrt(x*x + y*y + z*z);
         if (d < .01 || d >= (clearAir ? Math.max(CannonHitPacket.FX_RANGE,far) : far)) return;
         double speed = Math.sqrt(vx*vx + vy*vy + vz*vz);
@@ -391,6 +440,13 @@ final class CannonTrailMesh {
         int c0=CannonVisuals.haloColor(0);
         for(int i=1;i<=steps;i++) {
             double t=(double)i/steps, target=length*t;
+            boolean corner=bend>1e-6 && bend<=target;
+            if (corner) {
+                if (bend<target-1e-6) --i;
+                target=bend;
+                t=target/length;
+                bend=0;
+            }
             while(start+span<target) {
                 ax+=dx; ay+=dy; az+=dz;
                 start+=span;
@@ -405,7 +461,7 @@ final class CannonTrailMesh {
                 span=Math.sqrt(dx*dx+dy*dy+dz*dz);
             }
             double f=(target-start)/span;
-            double ripple=i==steps ? 0 : amplitude*Math.sin(Math.PI*t)*Math.sin(phase+2.15*i);
+            double ripple=corner || i==steps ? 0 : amplitude*Math.sin(Math.PI*t)*Math.sin(phase+2.15*i);
             double bx=ax+dx*f+sx*ripple, by=ay+dy*f+sy*ripple, bz=az+dz*f+sz*ripple;
             double r1=.5*(1-t*t), h1=1-t*t*(3-2*t);
             int c1=CannonVisuals.haloColor(t);

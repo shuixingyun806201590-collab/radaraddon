@@ -230,6 +230,43 @@ public final class AutocannonVfxProfileTest implements VertexConsumer {
         System.out.println("CannonFxPacket HEAVY fired=2/3, VT fired=0, trailing bytes=0");
     }
 
+    private static void ricochet() {
+        Vec3 hit=new Vec3(0,0,80);
+        Vec3 v=new Vec3(8,-2,0);
+        var first=new CannonTracePacket.Trace(27,hit.subtract(v),v,APDS,true);
+        var leg=new CannonTracePacket.Trace(27,hit.add(0,.05,0),new Vec3(5,2,0),APDS,true,3);
+        var dimension=new net.minecraft.resources.ResourceLocation("minecraft","overworld");
+        var buf=new FriendlyByteBuf(Unpooled.buffer());
+        try {
+            for (var trace:java.util.List.of(first,leg)) {
+                var packet=new CannonTracePacket(dimension,HEAVY,java.util.List.of(trace),500L);
+                CannonTracePacket.encode(packet,buf);
+                check(packet.equals(CannonTracePacket.decode(buf)) && buf.readableBytes()==0,"leg codec");
+            }
+        } finally { buf.release(); }
+        check(first.remainingTicks()==0 && leg.remainingTicks()==3,"initial vs reflected flight");
+        var before=new CannonStreak(HEAVY,first);
+        before.age=1;
+        before.pushHistory(true);
+        before.hit=before.to=hit;
+        before.limit();
+        check(before.terminal && before.to.equals(hit),"incoming terminates at contact");
+        var after=new CannonStreak(HEAVY,leg);
+        after.firedAt=500L;
+        after.join(before);
+        after.age=1;
+        after.pushHistory(false);
+        after.to=after.from.add(after.velocity);
+        check(after.path[0].equals(hit) && after.path[1].equals(before.from),"retained incoming tail");
+        check(after.maxTicks()==3 && after.limitAge==3 && after.steps(510L,false)==3,"remaining-time cap");
+        var draw=new CannonTrailMesh();
+        draw.frame(120,240,1080,1.42f);
+        var capture=new AutocannonVfxProfileTest();
+        draw.light(new Matrix4f(),capture,Vec3.ZERO,after,.5);
+        check(capture.first<0 && capture.last>0 && capture.vertices==HEAD_VERTICES+7*24,"bend mesh");
+        System.out.println("Trace legs PASS same id, exact corner, incoming tail, 3-tick cap across missing terrain");
+    }
+
     private static void pressure() {
         var trails = new CannonSmokeTrails();
         var cases = new CannonCasings();
@@ -276,6 +313,7 @@ public final class AutocannonVfxProfileTest implements VertexConsumer {
         vehicle();
         feedback();
         packets();
+        ricochet();
         pressure();
         System.out.println("AutocannonVfxProfileTest PASS, pools drained");
     }

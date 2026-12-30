@@ -15,7 +15,17 @@ import net.minecraftforge.network.NetworkEvent;
 
 /** One launch per gun and firing tick. All positions and velocities are in the world frame. */
 public record CannonTracePacket(ResourceLocation dimension, AircraftCannonProfile gun, List<Trace> traces, long firedAt) {
-    public record Trace(int id, Vec3 muzzle, Vec3 velocity, CannonAmmo ammo, boolean tracer) {}
+    /** Zero starts a shot. A reflected leg gets only the server's remaining flight time. */
+    public record Trace(int id, Vec3 muzzle, Vec3 velocity, CannonAmmo ammo, boolean tracer, int remainingTicks) {
+        public Trace(int id, Vec3 muzzle, Vec3 velocity, CannonAmmo ammo, boolean tracer) {
+            this(id,muzzle,velocity,ammo,tracer,0);
+        }
+
+        public Trace {
+            if (remainingTicks<0 || remainingTicks>CannonFlight.FAR_TICKS)
+                throw new IllegalArgumentException("Invalid trace lifetime");
+        }
+    }
 
     public CannonTracePacket(ResourceLocation dimension, AircraftCannonProfile gun, List<Trace> traces) {
         this(dimension,gun,traces,Long.MIN_VALUE);
@@ -51,6 +61,7 @@ public record CannonTracePacket(ResourceLocation dimension, AircraftCannonProfil
             writeVector(out, trace.velocity);
             out.writeByte(trace.ammo.code);
             out.writeBoolean(trace.tracer);
+            out.writeVarInt(trace.remainingTicks);
         }
     }
 
@@ -67,7 +78,7 @@ public record CannonTracePacket(ResourceLocation dimension, AircraftCannonProfil
             int code = in.readUnsignedByte();
             CannonAmmo ammo = CannonAmmo.decode(code);
             if (code != ammo.code || !gun.accepts(ammo)) throw new IllegalArgumentException("Invalid cannon payload");
-            traces.add(new Trace(id, muzzle, velocity, ammo, in.readBoolean()));
+            traces.add(new Trace(id, muzzle, velocity, ammo, in.readBoolean(), in.readVarInt()));
         }
         return new CannonTracePacket(dimension, gun, traces, firedAt);
     }
@@ -87,7 +98,8 @@ public record CannonTracePacket(ResourceLocation dimension, AircraftCannonProfil
             // Include distant observers of the full flight corridor.
             for (Trace trace : traces) {
                 Vec3 v = trace.velocity;
-                double t = Math.max(0, Math.min(CannonFlight.FAR_TICKS,
+                int ticks = trace.remainingTicks>0 ? trace.remainingTicks : CannonFlight.FAR_TICKS;
+                double t = Math.max(0, Math.min(ticks,
                         eye.subtract(trace.muzzle).dot(v) / Math.max(1e-9, v.lengthSqr())));
                 if (eye.distanceToSqr(trace.muzzle.add(v.scale(t))) <= CannonHitPacket.FX_RANGE * CannonHitPacket.FX_RANGE) {
                     SeatCannonNetwork.traces(player, this);
