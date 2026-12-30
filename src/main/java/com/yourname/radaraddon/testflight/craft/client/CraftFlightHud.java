@@ -27,7 +27,8 @@ public final class CraftFlightHud {
     private static long sampled;
     // The radar overlay lays out the rails before RenderGuiEvent.Post, once per GUI frame.
     private static int railY, railWidth;
-    @SubscribeEvent public static void beginFrame(RenderGuiEvent.Pre e){railWidth=0;}
+    private static boolean strainDrawn;
+    @SubscribeEvent public static void beginFrame(RenderGuiEvent.Pre e){railWidth=0;strainDrawn=false;}
     public static void helmet(int y,int width){railY=y;railWidth=width;}
     private static final int[] BIG=ring(10),SMALL=ring(4);
     private static boolean active(){var mc=Minecraft.getInstance();return CraftClient.ownsView()&&mc.screen==null&&!mc.options.hideGui;}
@@ -68,8 +69,22 @@ public final class CraftFlightHud {
     @SubscribeEvent public static void crosshair(RenderGuiOverlayEvent.Pre e){
         if(active()&&e.getOverlay().id().equals(VanillaGuiOverlay.CROSSHAIR.id()))e.setCanceled(true);
     }
+    static int strainColor(float strain){
+        if(!Float.isFinite(strain) || Math.abs(strain)<=.15f)return 0;
+        float t=Math.min(1,(Math.abs(strain)-.15f)/.85f);
+        int alpha=Math.round((strain>0?199:115)*t*t*(3-2*t));
+        return alpha==0?0:(alpha<<24) | (strain>0?0:0x760507);
+    }
     @SubscribeEvent(priority=net.minecraftforge.eventbus.api.EventPriority.LOWEST) public static void draw(RenderGuiEvent.Post e){
         var mc=Minecraft.getInstance();
+        if(CraftClient.state!=null && !strainDrawn && !com.yourname.radaraddon.client.CameraOwnership.feedCapturing()){
+            int color=strainColor(CraftClient.strain(mc,e.getPartialTick()));
+            if(color!=0 && mc.screen==null && !mc.options.hideGui){
+                var hud=e.getGuiGraphics();
+                hud.fill(0,0,hud.guiWidth(),hud.guiHeight(),color);
+                strainDrawn=true;
+            }
+        }
         if(CraftClient.coldSeat()){
             if(mc.player!=null && mc.player.getVehicle()!=null && mc.screen==null && !mc.options.hideGui){
                 var hud=e.getGuiGraphics();
@@ -139,12 +154,13 @@ public final class CraftFlightHud {
         int w=g.guiWidth(),cy=g.guiHeight()/2,tone=0xff9bffce,ink=0xffddf6ed,warn=0xffffcd76;
         int bank=(int)Math.round(Math.toDegrees(Math.atan2(side.y,up.y)));
         int count=CraftClient.layout.getInt("engines");
+        var readings=CraftClient.flightReadings();
         if(rotary()){
             RotorHud.draw(g,font,state,vel,pos,forward,railWidth,railY);
         } else if(railWidth>0){
             int y=railY, right=w-9-railWidth;
             g.fill(9,y-2,9+railWidth,y+44,0x72031920);
-            g.fill(right,y-2,right+railWidth,y+33,0x72031920);
+            g.fill(right,y-2,right+railWidth,y+(readings==null?33:55),0x72031920);
             g.drawString(font,state.automatic()?"SET "+Math.round(state.speed()):"MAN THR",13,y,ink);
             g.drawString(font,"THR "+Math.round(state.throttle()*100)+"%",13,y+11,tone);
             g.drawString(font,(state.mode()==1?"A ":"M ")+state.live()+"/"+count,13,y+22,state.live()<count?warn:tone);
@@ -170,6 +186,14 @@ public final class CraftFlightHud {
         }
         if(!rotary())
             g.drawString(font,engineLabel(),9,railWidth>0?railY+60:cy+35,CraftClient.layout.getBoolean("engineOn")?tone:warn);
+        if(readings!=null){
+            int x=railWidth>0?w-5-railWidth:w-74, y=railWidth>0?railY+33:cy+2;
+            float load=readings.getFloat("gLoad"), density=readings.getFloat("airDensity");
+            g.drawString(font,"G "+Math.round(load*10)/10f,x,y,load>6.5f || load< -3?warn:tone);
+            if(Float.isFinite(density) && density>0)
+                g.drawString(font,"AIR "+Math.round(Math.min(density,1)*100)+"%",x,y+11,ink);
+            if(readings.getBoolean("highSpeedLock"))g.drawString(font,"高速锁舵",x,y+23,warn);
+        }
         Vec3 point=FlightPanel.waypoint;
         if(point!=null){
             double x=point.x-pos.x,z=point.z-pos.z;

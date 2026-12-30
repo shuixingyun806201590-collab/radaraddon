@@ -20,9 +20,16 @@ public final class CraftAttitude {
         double established=CraftMix.clamp(1-Math.abs(rollError)/1.1,0,1);
         pitchError-=turn*established*.32*horizon;
         double yawError=Math.atan2(x,z)*(1-.96*turn);
-        return new CraftAxes(CraftMix.clamp(dead(pitchError,.003)*2,-.9,.9),
-            CraftMix.clamp(dead(rollError,.007)*2*horizon,-1.2,1.2),
+        return new CraftAxes(CraftMix.clamp(dead(pitchError,.003)*2,-1.35,1.35),
+            CraftMix.clamp(dead(rollError,.007)*2*horizon,-2.10,2.10),
             CraftMix.clamp(dead(yawError,.003)*1.8,-.45,.45));
+    }
+    /** Keyboard overrides the commanded rate on that axis only. Positive body yaw turns left. */
+    static CraftAxes commanded(CraftAxes aim,int keys,double level,double pitchAuth,double sideAuth,double pilot){
+        double pitch=(keys&12)==0?aim.pitch():FlightLaw.axis(keys,8,4)*1.50;
+        double roll=(keys&48)==0?CraftMix.clamp(aim.roll()*level,-2.20,2.20):FlightLaw.axis(keys,32,16)*2.35;
+        double yaw=(keys&768)==0?aim.yaw():FlightLaw.axis(keys,256,512)*.50;
+        return new CraftAxes(pitch*pitchAuth*pilot,roll*sideAuth*pilot,yaw*sideAuth);
     }
     private static double dead(double e,double zone){return Math.copySign(Math.max(0,Math.abs(e)-zone),e);}
 }

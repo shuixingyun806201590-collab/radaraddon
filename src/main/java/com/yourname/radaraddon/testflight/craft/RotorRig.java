@@ -8,6 +8,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.Vec3;
 import java.util.*;
 
 import static com.yourname.radaraddon.testflight.craft.FlightLaw.*;
@@ -19,6 +20,7 @@ final class RotorRig {
     int mains;
     private boolean tail,armed;
     private double capacity,rated,rpm,weight=Double.NaN,clearance=Double.NaN;
+    private double thrustScale=1;
     private int heldTicks,landed;
     private boolean brake;
     private double roll,tailAuthority;
@@ -97,6 +99,11 @@ final class RotorRig {
         weight=kg*RotorLaw.GRAVITY;
     }
 
+    private static double mainPower(CraftLease s,Vec3 pos){
+        double density=airDensity(pos==null?64:pos.y);
+        return s.health.thrustScale()*CraftMix.propellerFactor(density);
+    }
+
     void start(CraftLease s){
         driver=VsPhysics.rotorController(s.ship);
         clearance=terrain(s.origin,s.ship);
@@ -105,7 +112,9 @@ final class RotorRig {
         s.targetSpeed=0;
         steering.start(s.aimYaw,s.aimPitch);
         s.autoThrottle=false;
-        s.throttle=armed && capacity>0 && Double.isFinite(weight)?clamp(weight/capacity,0,1):0;
+        thrustScale=mainPower(s,VsPhysics.worldPos(s.ship));
+        double lift=capacity*thrustScale;
+        s.throttle=armed && lift>0 && Double.isFinite(weight)?clamp(weight/lift,0,1):0;
     }
 
     void resume(RotorRig old,CraftLease s,double climb,boolean hover,double collective){
@@ -133,7 +142,7 @@ final class RotorRig {
             brake=true;
         }else if(s.autoThrottle){
             s.targetSpeed=RotorLaw.climb(s.targetSpeed,wheel,step(s.plane));
-        }else if(wheel!=0)s.throttle=RotorLaw.collective(s.throttle,wheel,weight,capacity,s.plane.step());
+        }else if(wheel!=0)s.throttle=RotorLaw.collective(s.throttle,wheel,weight,capacity*thrustScale,s.plane.step());
         if(wheel>0 || (keys&1)!=0)armed=capacity>0 || armed;
     }
 
@@ -158,7 +167,8 @@ final class RotorRig {
             return;
         }
         double spin=s.engine.speed();
-        double thrustScale=s.health.thrustScale();
+        var pos=VsPhysics.worldPos(s.ship);
+        thrustScale=mainPower(s,pos);
         double available=capacity*spin;
         int k=now-s.lastInput>400000000L?0:s.keys;
         // Match the physics transform's centre of mass, not the rotated shipyard box centre.
@@ -185,7 +195,7 @@ final class RotorRig {
             if(lift==0)heldTicks=0;
             s.throttle=driver.fraction();
         }else if(lift!=0 && heldTicks++%2==0)
-            s.throttle=RotorLaw.collective(s.throttle,(int)lift,weight,capacity,1);
+            s.throttle=RotorLaw.collective(s.throttle,(int)lift,weight,capacity*thrustScale,1);
         else if(lift==0)heldTicks=0;
 
         if(!armed && Double.isFinite(clearance) && clearance>2 && VsPhysics.linearVelocity(s.ship).y<-.5)armed=true;
@@ -199,7 +209,6 @@ final class RotorRig {
         }
         // Capture altitude only after decelerating, so stopping a climb never snaps back.
         double climb=s.targetSpeed;
-        var pos=sight?null:VsPhysics.worldPos(s.ship);
         if(sight || !armed || !s.autoThrottle || climb!=0 || available*thrustScale<weight || pos==null)height=Double.NaN;
         else{
             if(!Double.isFinite(height) && Math.abs(VsPhysics.linearVelocity(s.ship).y)<.35)height=pos.y;
@@ -244,8 +253,9 @@ final class RotorRig {
         boolean known=Double.isFinite(weight) && weight>0;
         data.putDouble("mass",known?weight/RotorLaw.GRAVITY:0);
         // Slow startup is not damage. Only full-speed capacity determines warnings.
-        data.putDouble("liftKg",capacity*spin/RotorLaw.GRAVITY);
-        data.putInt("trim",known && capacity>0?(int)Math.round(100*weight/capacity):-1);
+        double lift=capacity*thrustScale;
+        data.putDouble("liftKg",lift*spin/RotorLaw.GRAVITY);
+        data.putInt("trim",known && lift>0?(int)Math.round(100*weight/lift):-1);
         data.putBoolean("weak",RotorLaw.insufficient(capacity,weight));
         data.putBoolean("overload",RotorLaw.insufficient(rated,weight));
         data.putDouble("clearance",clearance);

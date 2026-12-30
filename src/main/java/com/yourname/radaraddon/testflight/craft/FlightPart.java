@@ -84,14 +84,15 @@ final class FlightPart {
         if(engine()){
             double alignment=axis.dot(forward);
             if(!aligned(forward)) {clear();return;}
-            primary.push(sign*f.throttle()*(kind==0?500000:Math.signum(alignment)*256),f.deadline());
+            double demand=kind==0?f.jetThrust():Math.signum(alignment)*256*f.throttle()*CraftMix.propellerFactor(f.density());
+            primary.push(sign*demand,f.deadline());
             if(h!=null) {
                 Vec3 lateral=new Vec3(forward.z,0,-forward.x).scale(f.yaw()).add(0,f.pitch(),0);
                 h.push(.12*lateral.dot(horizontal),f.deadline());
                 v.push(.12*lateral.dot(vertical),f.deadline());
             }
         }else{
-            double value=sign*FlightLaw.clamp(12*pitch*f.pitch()+12*roll*f.roll()-15*yaw*f.yaw(),-15,15);
+            double value=sign*f.surface(12*pitch*f.pitch()+12*roll*f.roll()-15*yaw*f.yaw());
             if(bearing!=null)angle(value);
             else primary.push(value,f.deadline());
         }

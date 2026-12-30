@@ -37,43 +37,70 @@ final class FlightDrive {
         var omega=VsPhysics.angularVelocity(s.ship);
         var w=inverse.transform(new Vector3d(omega.x,omega.y,omega.z));
         var rates=CraftAttitude.rates(aim.x,aim.y,aim.z,up.x,up.y,up.z);
-        double p=axis(k,8,4),r=axis(k,32,16),y=axis(k,512,256);
-        double pitch=p,roll=r,yaw=y;
+        var centre=VsPhysics.worldPos(s.ship);
+        double density=airDensity(centre==null?64:centre.y);
+        // +Z is the nose. Positive body X rate pitches it down.
+        double forwardSpeed=inverse.transform(new Vector3d(vel.x,vel.y,vel.z)).z;
+        s.gLoad=(float)normalLoad(s.gLoad,up.y,forwardSpeed,w.x);
+        s.gStrain=(float)strain(s.gStrain,s.gLoad);
+        double pilot=pilotAuthority(s.gStrain);
+        double low=lowSpeedAuthority(speed);
+        double pitchLimit=low*highSpeedAuthority(speed,true);
+        double sideLimit=low*highSpeedAuthority(speed,false);
         double level=a.cfg.contains("level")?a.cfg.getInt("level")*.5:1;
-        double rp=rates.pitch(),rr=clamp(rates.roll()*level,-1.35,1.35),ry=rates.yaw();
-        if(!s.manual){
-            double authority=CraftRateServo.feedbackScale(speed);
-            if((k&12)==0)pitch=s.pitchServo.maneuver(rp,w.x,.12,Math.min(1,authority*VsPhysics.craftAeroResponse(s.shipId,0)),.9,speed,VsPhysics.craftAeroArm(s.shipId,0),12);
-            else s.pitchServo.reset();
-            if((k&48)==0)roll=s.rollServo.maneuver(rr,w.z,.14,Math.min(1,authority*VsPhysics.craftAeroResponse(s.shipId,2)),.9,speed,VsPhysics.craftAeroArm(s.shipId,2),12);
-            else s.rollServo.reset();
-            if((k&768)==0)yaw=-s.yawServo.maneuver(ry,w.y,.22,Math.min(1,authority*VsPhysics.craftAeroResponse(s.shipId,1)),.42,speed,VsPhysics.craftAeroArm(s.shipId,1),15);
-            else s.yawServo.reset();
+        var demand=CraftAttitude.commanded(rates,k,level,pitchLimit,sideLimit,pilot);
+        double authority=CraftRateServo.feedbackScale(speed);
+        double pitch,roll,yaw;
+        if(s.manual){
+            double scale=Math.min(1,Math.sqrt(authority));
+            pitchLimit*=scale;
+            sideLimit*=scale;
+            pitch=axis(k,8,4)*pitchLimit*pilot;
+            roll=axis(k,32,16)*sideLimit*pilot;
+            yaw=axis(k,512,256)*sideLimit;
+        }else{
+            pitch=s.pitchServo.maneuver(demand.pitch(),w.x,.20,Math.min(1,authority*VsPhysics.craftAeroResponse(s.shipId,0)),
+                    .9*pitchLimit,speed,VsPhysics.craftAeroArm(s.shipId,0),12,(k&12)==0);
+            roll=s.rollServo.maneuver(demand.roll(),w.z,.22,Math.min(1,authority*VsPhysics.craftAeroResponse(s.shipId,2)),
+                    .9*sideLimit,speed,VsPhysics.craftAeroArm(s.shipId,2),12,(k&48)==0);
+            yaw=-s.yawServo.maneuver(demand.yaw(),w.y,.22,Math.min(1,authority*VsPhysics.craftAeroResponse(s.shipId,1)),
+                    .42*sideLimit,speed,VsPhysics.craftAeroArm(s.shipId,1),15,(k&768)==0);
         }
-        // Keys blend per axis. A mouse target stays fixed through a temporary keyboard override.
-        s.pitchKey=approach(s.pitchKey,pitch,.18,.18);
-        s.rollKey=approach(s.rollKey,roll,.18,.18);
-        double yawStep=(s.manual || (k&768)!=0) ? .18 : .14;
-        s.yawKey=approach(s.yawKey,yaw,yawStep,yawStep);
-        if(s.manual || (k&12)!=0)pitch=s.pitchKey;
-        if(s.manual || (k&48)!=0)roll=s.rollKey;
-        s.frame=new CraftFrame(now+1500000000L,s.manual,thrust(s),pitch,roll,look.x,look.y,look.z,s.yawKey);
+        // Limit both input methods, including the first frame after releasing a key.
+        s.pitchKey=clamp(approach(s.pitchKey,pitch,.18,.18),-pitchLimit,pitchLimit);
+        s.rollKey=clamp(approach(s.rollKey,roll,.18,.18),-sideLimit,sideLimit);
+        double yawStep=s.manual?.18:.14;
+        double yawLimit=s.manual?sideLimit:.42*sideLimit;
+        s.yawKey=clamp(approach(s.yawKey,yaw,yawStep,yawStep),-yawLimit,yawLimit);
+        s.frame=new CraftFrame(now+1500000000L,s.manual,thrust(s),s.pitchKey,s.rollKey,look.x,look.y,look.z,s.yawKey,
+                density,pitchLimit,sideLimit);
         if(!a.legacy){
             for(var part:a.parts)part.push(s.frame,a.forward);
         }
-        if(a.live==0 || a.surfaces<2 || a.aid==0)return;
         double mass=VsPhysics.mass(s.ship);
         if(!(mass>0 && Double.isFinite(mass)))return;
-        double braking=s.autoThrottle?brake(s.targetSpeed,speed,s.throttle,a.aid):0;
-        if(braking>0)VsPhysics.applyForce(s.ship,vel.normalize().scale(-mass*braking));
-        if(speed<7 || s.manual)return;
-        // Bounded body-rate assistance. No lift, thrust or teleport fallback.
-        double gain=a.aid*clamp((speed-7)/45,0,1)*clamp(a.span/5,.25,1);
+        boolean assist=a.live>0 && a.surfaces>=2 && a.aid>0;
+        double braking=assist && s.autoThrottle?brake(s.targetSpeed,speed,s.throttle,a.aid):0;
+        double drag=inducedDrag(speed,s.gLoad,density);
+        if(braking+drag>0 && speed>0)VsPhysics.applyForce(s.ship,vel.scale(-mass*(braking+drag)/speed));
+
+        double recovery=0;
+        if(speed<28 && up.z>STALL_NOSE){
+            long tick=s.origin.getGameTime();
+            if(tick>=s.nextTerrain){
+                s.stallClearance=CraftSessions.clearance(s.origin,s.ship);
+                s.nextTerrain=tick+4;
+            }
+            recovery=stallRecovery(speed,up.z,w.x,s.stallClearance)*up.y;
+        }else s.nextTerrain=0;
+        double gain=assist && !s.manual?.24*a.aid*clamp((speed-7)/45,0,1)*clamp(a.span/5,.25,1):0;
+        if(gain==0 && recovery==0)return;
+        // Assist tracks the same limited rates as the actuators. Stall recovery adds pitch only.
         double arm=clamp(a.span,1,12);
         var correction=q.transform(new Vector3d(
-            clamp(((k&12)==0?rp:p)-w.x,-.75,.75),
-            clamp(((k&768)==0?ry:-y)-w.y,-.25,.25),
-            clamp(((k&48)==0?rr:r)-w.z,-1,1)));
-        if(correction.isFinite())VsPhysics.applyTorque(s.ship,new Vec3(correction.x,correction.y,correction.z).scale(mass*arm*arm*gain*.24));
+            clamp(demand.pitch()-w.x,-.75,.75)*gain*pitchLimit+recovery,
+            clamp(demand.yaw()-w.y,-.25,.25)*gain*sideLimit,
+            clamp(demand.roll()-w.z,-1,1)*gain*sideLimit));
+        if(correction.isFinite())VsPhysics.applyTorque(s.ship,new Vec3(correction.x,correction.y,correction.z).scale(mass*arm*arm));
     }
 }

@@ -31,6 +31,10 @@ final class CraftLease {
     long graceUntil;
     long lastSetting=-1, rebuildAt=Long.MAX_VALUE;
     double previousSpeed,accel;
+    float gLoad=1,gStrain;
+    double stallClearance;
+    long nextTerrain;
+    void resetLoad(){gLoad=1;gStrain=0;stallClearance=0;nextTerrain=0;}
     double pitchKey, rollKey, yawKey;
     int keys,edges,steps;
     long lastInput, lastPacketTick=Long.MIN_VALUE;

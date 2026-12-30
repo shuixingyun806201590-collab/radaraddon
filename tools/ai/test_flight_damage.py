@@ -15,6 +15,7 @@ def section(name, begin, end):
 JAVA = """
 package com.yourname.radaraddon.testflight.craft;
 import java.util.*;
+import static com.yourname.radaraddon.testflight.craft.FlightLaw.*;
 
 class CraftLease {
     final long shipId=1;
@@ -124,10 +125,10 @@ class CraftSessions {
         for(var axis:List.of(s.pitchServo,s.rollServo,s.yawServo))eq(axis.trim(),0);
         double last=0;
         for(int i=0;i<100;i++){
-            double ry=0,speed=80,authority=1,yaw=0;
+            double speed=80,authority=1,yaw=0,sideLimit=1;
+            int k=0; var demand=new CraftAxes(0,0,0);
             var w=new Rate(i%2==0?5:-5);
             @yaw@
-            int k=0;
             @slew@
             check(Math.abs(s.yawKey-last)<=.1400001 && Math.abs(s.yawKey)<=.4200001);
             eq(s.yawServo.trim(),0); last=s.yawKey;
@@ -175,10 +176,10 @@ def main():
     text = text.replace("@emergency@", section("EjectionSystem", "static boolean emergency", "    private static Vec3"))
     text = text.replace("@decisions@", section("CraftSessions", "static boolean airborne", "    private static void align"))
     text = text.replace("@smokeID@", section("FlightEffect", "public static final int LAUNCH", "    public static final double RANGE"))
-    text = text.replace("@yaw@", section("FlightDrive", "yaw=-s.yawServo", "\n"))
-    text = text.replace("@slew@", section("FlightDrive", "double yawStep", "        if(s.manual || (k&12)")).replace("=approach(", "=FlightLaw.approach(")
+    text = text.replace("@yaw@", section("FlightDrive", "yaw=-s.yawServo", "\n        }"))
+    text = text.replace("@slew@", section("FlightDrive", "double yawStep", "        s.frame=new CraftFrame"))
     assert "s.resetTrim();" in section("CraftSessions", "if(altered){", "if(rig!=null){")
-    classes = ("AirframeHealth", "DistressWindow", "CraftRateServo", "CraftMix", "CraftFrame", "FlightLaw")
+    classes = ("AirframeHealth", "DistressWindow", "CraftRateServo", "CraftMix", "CraftFrame", "CraftAxes", "FlightLaw")
     with tempfile.TemporaryDirectory() as out:
         src = Path(out) / "CraftSessions.java"
         src.write_text(text, encoding="utf8")

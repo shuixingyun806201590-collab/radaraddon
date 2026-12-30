@@ -201,7 +201,7 @@ public final class CraftSessions {
         p.displayClientMessage(Component.literal(rig!=null?"§b直升机 · 鼠标指向  滚轮总距  H 切换悬停  Home 管理":plane.uncertain?"§e已自动适配 · 请核对机头和舵面  [Home]":"§a飞控已连接 · 滚轮调速  W 抬头  Home 管理"),true);
     }
     // Probe on transitions only. The water below a solid deck is not the runway.
-    private static double clearance(ServerLevel level,Object ship){
+    static double clearance(ServerLevel level,Object ship){
         var wheels=VsPhysics.wheelControllerIfPresent(ship);
         if(wheels!=null && wheels.weightOnWheels())return 0;
         double ground=RotorRig.terrain(level,ship);
@@ -280,6 +280,7 @@ public final class CraftSessions {
     private static void park(CraftLease s){
         s.frame=new CraftFrame(0,true,0,0,0,0,0,1);
         s.keys=0;
+        s.resetLoad();
         s.targetSpeed=s.throttle=s.accel=0;
         s.pitchKey=s.rollKey=s.yawKey=0;
         s.autoThrottle=!s.manual && s.plane.rig==null;
@@ -454,7 +455,9 @@ public final class CraftSessions {
         var look=Vec3.directionFromRotation((float)s.aimPitch,(float)s.aimYaw);
         s.aimYaw=Math.toDegrees(Math.atan2(-look.x,look.z));
         s.aimPitch=Math.toDegrees(Math.asin(-CraftMix.clamp(look.y,-1,1)));
-        s.frame=new CraftFrame(System.nanoTime()+1500000000L,manual,FlightDrive.thrust(s),0,0,look.x,look.y,look.z);
+        var frame=s.frame;
+        s.frame=new CraftFrame(System.nanoTime()+1500000000L,manual,FlightDrive.thrust(s),0,0,look.x,look.y,look.z,0,
+                frame.density(),frame.pitchLimit(),frame.sideLimit());
         sync(p,s);
     }
     public static String speed(ServerPlayer p,double speed) {
@@ -470,6 +473,12 @@ public final class CraftSessions {
         info.putBoolean("engineOn",s.engine.on());
         info.putInt("enginePhase",s.engine.phase());
         if(s.plane.rig!=null)info=s.plane.rig.telemetry(info,s.engine.speed());
+        else{
+            info.putFloat("gLoad",s.gLoad);
+            info.putFloat("gStrain",s.gStrain);
+            info.putFloat("airDensity",(float)s.frame.density());
+            info.putBoolean("highSpeedLock",s.engine.on() && s.previousSpeed>175);
+        }
         CraftNetwork.send(p,new CraftStatePacket(s.token,s.manual?2:1,s.targetSpeed,s.throttle,
             s.autoThrottle,s.plane.heading.get2DDataValue(),s.plane.live,(float)s.aimYaw,(float)s.aimPitch,info));
     }
@@ -567,6 +576,7 @@ public final class CraftSessions {
                         p.displayClientMessage(Component.literal(previous.rig!=null?"主旋翼已脱离 · 飞控断开":"飞控已断开 · 请检查动力和舵面后重新入座"),true);
                         continue;
                     }
+                    if((rig==null)!=(previous.rig==null))s.resetLoad();
                     if(s.plane.heading!=previous.heading || (rig==null)!=(previous.rig==null))align(s);
                     if(rig!=null){
                         double climb=s.targetSpeed;
