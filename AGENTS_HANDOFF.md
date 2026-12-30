@@ -3,7 +3,7 @@
 [合线清单](docs/ai/MERGE-QUEUE.md) · [部署记录](docs/ai/deploy-log.md) · [历史交接与未结验收项](docs/ai/archive/2026-12-27-handoff.md)
 
 ## 活跃任务
-- 12-30 · Codex / cannon1230 · integrate-cannon-1230 [战术活动平台](docs/ai/tasks/2026-12-30-event-platform.md) 四阶段实施中，涉及 eventplatform、eventveh、活动飞控、敌我识别、防空与地图。负责合线和构建。
+- 12-30 · Codex / cannon1230 · integrate-cannon-1230 [战术活动平台](docs/ai/tasks/2026-12-30-event-platform.md) ff1a841d6355 已推登记。108 项、旧入口 1573 项、隔离实机 30 项通过。21:28:29 已备份覆盖海猴客户端 1D41A131，含下列航炮、掠过与脱挂声改动。event_platform 1 联机需同步，服务器未动。
 - 12-30 · Codex / cannon1230 · integrate-cannon-1230@571bac046184 七款初速与双端寿命，1d950107d0af 移除船速掠过误报并平滑远端啸叫。已推登记、通知合线，292/292，86 项通过。只做离线验证，未打包覆盖，双机实测待验。见[机载航炮](docs/ai/tasks/2026-12-30-cannon.md)与[俯冲啸叫器](docs/ai/tasks/2026-12-30-dive-siren.md)。
 - 12-30 · Codex / cannon1230 · integrate-cannon-1230@9e9831e2d530 两档脱挂声增益 0.48 → 0.60，尖啸不变。用户指定只改源码，不构建、打包或覆盖。海猴仍为 b254064a9668。
 - 12-30 · Codex / cannon1230 · integrate-cannon-1230@b254064a9668 已推登记，两档脱挂机械声与四档延迟起鸣。海猴 13:55:58 已覆盖 05BF034C，289/289，80 项通过。未启游戏、未同步服务端。见[音频交接](docs/ai/tasks/2026-12-30-whistle.md)。
