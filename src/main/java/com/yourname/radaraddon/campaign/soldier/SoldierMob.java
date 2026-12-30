@@ -429,6 +429,7 @@ public abstract class SoldierMob extends PathfinderMob implements SoldierBody {
     /** SOLDIER-4A-S: a round, rocket or missile left this soldier's weapon (server): the clients see the model kick. */
     @Override
     public void fired() {
+        lastShotTime=level().getGameTime();
         entityData.set(DATA_FIRE, (byte) (entityData.get(DATA_FIRE) + 1));
     }
 
@@ -466,6 +467,9 @@ public abstract class SoldierMob extends PathfinderMob implements SoldierBody {
     public float drawnDt() {
         return lastDt;
     }
+
+    private long lastShotTime=-1000;
+    public boolean firedSince(long since){return lastShotTime>=since;}
 
     public int shotAt() {
         return clientShotAt;

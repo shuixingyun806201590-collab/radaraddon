@@ -168,6 +168,7 @@ public final class LaserPodFlirEffects {
                 finally{pose.popPose();BUFFERS.endBatch();}
             }
             drawEmitters(event,pose);
+            com.yourname.radaraddon.dhground.client.SoldierProxyRenderer.draw(VIEW,PROJECTION,camera,event.getPartialTick(),true);
             maskReady=true;maskNanos=System.nanoTime();
         }catch(Exception e){fail("surface pass",e);}
         finally{

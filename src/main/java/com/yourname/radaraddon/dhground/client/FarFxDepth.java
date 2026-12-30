@@ -10,7 +10,7 @@ import org.lwjgl.opengl.GL30;
 
 /** Render-thread view of the terrain depth belonging to this camera and frame. */
 public final class FarFxDepth {
-    static ShaderInstance color, tex, particle, smoke, model;
+    static ShaderInstance soldier, color, tex, particle, smoke, model;
     private static int depth, legacy, width, height, demand;
     private static float near, far;
     private static float solidNear, solidFar;
@@ -151,6 +151,19 @@ public final class FarFxDepth {
         model.safeGetUniform("ModelPlanes").set(modelNear,modelFar);
     }
     public static boolean modelsEnabled() { return model!=null && enabled(); }
+    static void soldierShader() {
+        // A nested feed owns a different projection and depth buffer.
+        if (!com.yourname.radaraddon.client.ParticleWaterDepth.skipFrame()) {
+            bind(soldier,0);
+            return;
+        }
+        RenderSystem.setShader(() -> soldier);
+        RenderSystem.setShaderTexture(1,0);
+        soldier.setSampler("DhDepth",0);
+        soldier.safeGetUniform("MeshPlanes").set(0f,0f);
+        soldier.safeGetUniform("DhPlanes").set(0f,0f);
+        soldier.safeGetUniform("AlphaCutoff").set(0f);
+    }
     private static void bind(ShaderInstance shader, float cutoff) {
         var main = Minecraft.getInstance().getMainRenderTarget();
         RenderSystem.setShader(() -> shader);
