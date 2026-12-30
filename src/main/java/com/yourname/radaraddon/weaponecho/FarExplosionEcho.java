@@ -37,6 +37,7 @@ public final class FarExplosionEcho {
         return false;
     }
     @SubscribeEvent public static void detonate(ExplosionEvent.Detonate event){
+        if(event.getExplosion() instanceof com.yourname.radaraddon.destruction.DestructionExplosion e && e.customFeedback)return;
         if(failed||!(event.getLevel() instanceof ServerLevel l)||!VsPhysics.isLiveLevel(l))return;
         try{
             if(fields==null)fields=new ExplosionEchoFields();

@@ -1951,6 +1951,96 @@
       {"name": "radaraddon:cannon_mix/load/75_2", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 40}
     ]
   },
+  "cannon_mix.blast.127": {
+    "subtitle": "subtitles.radaraddon.hit_surface",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/charge/127_1", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 80},
+      {"name": "radaraddon:cannon_mix/charge/127_2", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 80},
+      {"name": "radaraddon:cannon_mix/charge/127_3", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 80},
+      {"name": "radaraddon:cannon_mix/charge/127_4", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 80}
+    ]
+  },
+  "cannon_mix.blast.20": {
+    "subtitle": "subtitles.radaraddon.hit_surface",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/charge/20_1", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 200},
+      {"name": "radaraddon:cannon_mix/charge/20_2", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 200},
+      {"name": "radaraddon:cannon_mix/charge/20_3", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 200},
+      {"name": "radaraddon:cannon_mix/charge/20_4", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 200}
+    ]
+  },
+  "cannon_mix.blast.30": {
+    "subtitle": "subtitles.radaraddon.hit_surface",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/charge/30_1", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 320},
+      {"name": "radaraddon:cannon_mix/charge/30_2", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 320},
+      {"name": "radaraddon:cannon_mix/charge/30_3", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 320},
+      {"name": "radaraddon:cannon_mix/charge/30_4", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 320}
+    ]
+  },
+  "cannon_mix.blast.40": {
+    "subtitle": "subtitles.radaraddon.hit_surface",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/charge/40_1", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 380},
+      {"name": "radaraddon:cannon_mix/charge/40_2", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 380},
+      {"name": "radaraddon:cannon_mix/charge/40_3", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 380},
+      {"name": "radaraddon:cannon_mix/charge/40_4", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 380}
+    ]
+  },
+  "cannon_mix.blast.57": {
+    "subtitle": "subtitles.radaraddon.hit_surface",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/charge/57_1", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 460},
+      {"name": "radaraddon:cannon_mix/charge/57_2", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 460},
+      {"name": "radaraddon:cannon_mix/charge/57_3", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 460},
+      {"name": "radaraddon:cannon_mix/charge/57_4", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 460}
+    ]
+  },
+  "cannon_mix.blast.75": {
+    "subtitle": "subtitles.radaraddon.hit_surface",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/charge/75_1", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 560},
+      {"name": "radaraddon:cannon_mix/charge/75_2", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 560},
+      {"name": "radaraddon:cannon_mix/charge/75_3", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 560},
+      {"name": "radaraddon:cannon_mix/charge/75_4", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 560}
+    ]
+  },
+  "cannon_mix.blast.105": {
+    "subtitle": "subtitles.radaraddon.hit_surface",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/charge/105_1", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 720},
+      {"name": "radaraddon:cannon_mix/charge/105_2", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 720},
+      {"name": "radaraddon:cannon_mix/charge/105_3", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 720},
+      {"name": "radaraddon:cannon_mix/charge/105_4", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 720}
+    ]
+  },
+  "cannon_mix.blast.120": {
+    "subtitle": "subtitles.radaraddon.hit_surface",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/charge/120_1", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 810},
+      {"name": "radaraddon:cannon_mix/charge/120_2", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 810},
+      {"name": "radaraddon:cannon_mix/charge/120_3", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 810},
+      {"name": "radaraddon:cannon_mix/charge/120_4", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 810}
+    ]
+  },
+  "cannon_mix.blast.125": {
+    "subtitle": "subtitles.radaraddon.hit_surface",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/charge/125_1", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 900},
+      {"name": "radaraddon:cannon_mix/charge/125_2", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 900},
+      {"name": "radaraddon:cannon_mix/charge/125_3", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 900},
+      {"name": "radaraddon:cannon_mix/charge/125_4", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 900}
+    ]
+  },
+  "cannon_mix.kinetic.127": {
+    "subtitle": "subtitles.radaraddon.hit_surface",
+    "sounds": [
+      {"name": "radaraddon:cannon_mix/charge/127_1", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 80},
+      {"name": "radaraddon:cannon_mix/charge/127_2", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 80},
+      {"name": "radaraddon:cannon_mix/charge/127_3", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 80},
+      {"name": "radaraddon:cannon_mix/charge/127_4", "volume": 1, "pitch": 1, "stream": false, "attenuation_distance": 80}
+    ]
+  },
   "cannon_mix.blast.light.near": {
     "subtitle": "subtitles.radaraddon.hit_surface",
     "sounds": [

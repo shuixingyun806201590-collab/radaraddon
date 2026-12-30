@@ -59,7 +59,18 @@ public final class BellyTurretCannonTest {
             if (target.shipId()>0) require(!TurretLock.measured(track,6,77),"own hull");
             Vec3 axis=sight(mouse,mouse,point,v,Vec3.ZERO,new Vec3(.2,0,0),7.2);
             require(axis.z<-.99 && axis.y>0,"lock has priority and drop compensation");
-            near(axis.x*7.2,v.x-.2);
+            // Drag slows lateral inheritance too. Compare at the plane crossing.
+            Vec3 a=Vec3.ZERO, flight=axis.scale(7.2).add(.2,0,0);
+            for (int tick=0; tick<96; tick++) {
+                if (a.z+flight.z<=point.z) {
+                    double fraction=(point.z-a.z)/flight.z;
+                    near(a.x+flight.x*fraction,v.x*(tick+fraction));
+                    near(a.y+flight.y*fraction,0);
+                    break;
+                }
+                a=a.add(flight);
+                flight=CannonFlight.velocity(AircraftCannonProfile.BELLY_30,flight);
+            }
             require(!TurretLock.measured(track,12,99),"stale measurement");
             track.clear();
             require(!TurretLock.measured(track,6,99) && sight(mouse,null,null,v,Vec3.ZERO,Vec3.ZERO,7.2)==mouse,"release");
@@ -80,7 +91,7 @@ public final class BellyTurretCannonTest {
         near(gun.radius(HEI),2.8); near(gun.direct(HEI,false),26);
         near(gun.speed(HEI),7.2); near(gun.spread(0),.45); near(gun.spread(25),.90);
         var fx=CannonVisuals.of(gun);
-        near(fx.tracerWidth(),.105); near(fx.tracerLength(),4.6); near(fx.shockRadius(),.9);
+        near(fx.tracerWidth(),.105); near(fx.tracerLength(),12); near(fx.shockRadius(),.9);
         require(fx.gunGasCount()==10,"smoke");
         System.out.println("BellyTurretCannonTest PASS limits/servo, 4 mount axes, PT/AREA priority, release, fallback, modes, VT, impact, VFX");
     }

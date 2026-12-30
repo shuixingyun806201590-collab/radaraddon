@@ -59,10 +59,12 @@ public final class BattleAcoustics {
                 || id.equals("chain.airframe") || id.equals("chain.cockpit");
         boolean tail = id.startsWith("chain.tail_") || id.startsWith("chain.debris_") || id.equals("chain.airburst_debris")
                 || id.endsWith("_end") || id.equals("chain.thunder_far");
-        boolean hit = id.startsWith("hit_") || id.startsWith("flyby_") || pass || id.equals("chain.crack") || id.equals("chain.whiz");
+        boolean hit = id.startsWith("hit_") || id.startsWith("flyby_") || id.startsWith("cannon_mix.kinetic.")
+                || pass || id.equals("chain.crack") || id.equals("chain.whiz");
         Bus bus = bed ? Bus.AMBIENT_BED : tail ? Bus.TAIL_REVERB :
                 blast || hit ? Bus.EXPLOSION_IMPACT : d>160 ? Bus.TAIL_REVERB : Bus.WEAPON_CORE;
-        boolean pressure = blast && d<18 && !id.contains(".light.") && !id.startsWith("chain.");
+        boolean pressure = blast && d<18 && !id.contains(".light.") && !id.startsWith("chain.")
+                && !id.equals("cannon_mix.blast.127") && !id.equals("cannon_mix.blast.20");
         int priority = group==Group.ALERT || pressure ? 0 : bed ? 3 : tail ? 2 :
                 hit ? 1 : relative || d<8 ? 0 : d<40 ? 1 : 2;
         h.route(bus,priority,pressure);
@@ -225,6 +227,15 @@ public final class BattleAcoustics {
             layer("missile_launch",at,gain,delayFrames(d),false);
             layer(room.tail,at,gain*.25,delayFrames(d)+RATE*room.millis/1000L,false);
         }
+    }
+
+    /** The charge-specific recording supplies the attack. Keep delayed rolls out of the light banks. */
+    public static void heavyTail(Vec3 at,double distance,double gain,long frames) {
+        if (!HitSfxClientConfig.independentAudio()) return;
+        battle(.31);
+        layer(room.tail,at,gain*.31,frames+RATE*room.millis/1000L,false);
+        layer("boom_far",at,gain*(.24+.35*Math.min(1,distance/500)),frames+RATE/6,false);
+        if (distance<120) layer("debris_stone",at,gain*.22,frames+RATE/3,false);
     }
 
     public static void explosion(Vec3 at,double distance,double gain,long frames,boolean air,boolean internal) {

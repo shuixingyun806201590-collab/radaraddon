@@ -129,14 +129,29 @@ final class CannonFxDraw {
             switch (p.kind) {
                 case FLAME -> flame();
                 case SMOKE, SOOT, WISP -> cloud();
-                case FLASH -> { } // Render hot cores through their own soot below.
+                case FLASH, CORE -> { } // Render hot cores through their own soot below.
                 case SHOCK -> shock();
                 case SPARK -> spark();
+                case EMBER -> {
+                    double r = p.size*(1-.5*t);
+                    card(glow,0,0,0,r*.69,r,p.angle*.17,mix(0xffcb75,0xc0491e,t),p.alpha*(1-t*t));
+                    card(streak,0,0,0,r,r*.24,p.angle,mix(0xfff9db,0xff8c30,t),p.alpha*(1-t));
+                    card(glow,0,0,0,r*.54,r*.45,p.angle,0xfffbe6,p.alpha*(1-t));
+                }
+                case PALE, SOIL -> {
+                    double r = p.size*(1-.72*Math.pow(1-t,4));
+                    boolean dirt = p.kind==SOIL;
+                    if (p.kind==PALE && p.windX*p.windX+p.windY*p.windY+p.windZ*p.windZ>.5)
+                        streak(dust,p.windX,p.windY,p.windZ,r*t,r*(1+1.5*t),r*.69,
+                                0xe6e5de,p.alpha*(1-t*t));
+                    else card(dust,0,0,0,r,r*(dirt ? .54 : .91),p.angle+age*p.roll,
+                            dirt ? 0xb7a08a : 0xb8b9b9,p.alpha*(1-t*t));
+                }
             }
         }
         // The warm centre shines through the fresh plume, with terrain depth still enabled.
         for (int i = 0; i < size; ++i) {
-            if (order[i].kind == FLASH) {
+            if (order[i].kind == FLASH || order[i].kind == CORE) {
                 prepare(order[i], partial);
                 flash();
             }
@@ -241,7 +256,7 @@ final class CannonFxDraw {
     }
 
     private void flash() {
-        double width = p.size*(1.03+.46*Math.sqrt(t)), a = (1-t*t)*p.alpha;
+        double width = p.size*(p.kind==CORE ? 1-.2*Math.pow(1-t,4) : 1.03+.46*Math.sqrt(t)), a = (1-t*t)*p.alpha;
         card(dust, 0, 0, 0, width, width*.89, p.angle, mix(0xf3843b, 0x7d351e, t), a);
         card(glow, width*.19*p.vx, width*.19*p.vy, width*.19*p.vz, width*.88, width*.72,
                 p.angle+.37, mix(0xffce79, 0xac4021, t), a);

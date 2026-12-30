@@ -160,8 +160,9 @@ public final class AutocannonShot {
         Object ship = targetShip == 0 ? null : VsPhysics.loadedShipById(level, targetShip);
         if (targetShip != 0 && ship == null) return;
         Vec3 at = position();
-        HitSfxMaterial material = direct instanceof LivingEntity victim && victim.getArmorValue() > 0
-                ? HitSfxMaterial.STEEL : HitSfxMaterial.EARTH;
+        boolean metal=direct instanceof LivingEntity victim ? victim.getArmorValue()>0
+                : direct!=null && direct.isVehicle();
+        HitSfxMaterial material=metal ? HitSfxMaterial.STEEL : HitSfxMaterial.EARTH;
         boolean debris = false;
         Vec3 normal = flight.normalize().scale(-1);
         if (pos != null) {

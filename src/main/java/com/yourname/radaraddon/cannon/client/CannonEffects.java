@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.cannon.client;
 
 import com.yourname.radaraddon.cannon.AircraftCannonProfile;
+import com.yourname.radaraddon.cannon.BlastProfile;
 import com.yourname.radaraddon.cannon.CannonAmmo;
 import com.yourname.radaraddon.cannon.CannonFxPacket;
 import com.yourname.radaraddon.cannon.CannonVisuals;
@@ -33,7 +34,8 @@ import net.minecraftforge.fml.common.Mod;
 /** Client-only short-lived effects. One accepted packet describes a volley, not every projectile. */
 @Mod.EventBusSubscriber(modid = "radaraddon", value = Dist.CLIENT)
 public final class CannonEffects {
-    static final int FLAME = 0, SMOKE = 1, SPARK = 2, CASE = 3, SOOT = 4, WISP = 5, FLASH = 6, SHOCK = 7;
+    static final int FLAME = 0, SMOKE = 1, SPARK = 2, CASE = 3, SOOT = 4, WISP = 5, FLASH = 6, SHOCK = 7,
+            EMBER = 8, PALE = 9, SOIL = 10, CORE = 11;
     private static final CannonPuffs POOL = new CannonPuffs();
     private static final Random RNG = new Random();
     private static final BlockPos.MutableBlockPos CELL = new BlockPos.MutableBlockPos();
@@ -118,7 +120,18 @@ public final class CannonEffects {
         }
         if (POOL.full()) return;
         Vec3 axis = scatter(bore, right, up, .15);
-        flare(origin, packet.muzzle(), axis, fx.flash(), fx.flashTicks());
+        boolean wing=packet.muzzle().onShip() && fx.mm()<=30;
+        flare(origin, packet.muzzle(), axis, fx.flash()*(wing ? .72 : 1), fx.flashTicks());
+        if (wing) {
+            // Release one thin plume into the slipstream, independent of the anchored flame.
+            double size=.10+.21*fx.flash();
+            Vec3 airflow=drift.lengthSqr()>.01 ? drift.normalize() : bore;
+            Vec3 plume=axis.scale(.065).subtract(airflow.scale(.095)).add(up.scale(.024));
+            var puff=spawn(PALE,origin.add(bore.scale(.09)),plume,drift,7+fx.mm()*.1,size,.48,.78);
+            if (puff!=null) {
+                puff.windX=-airflow.x; puff.windY=-airflow.y; puff.windZ=-airflow.z;
+            }
+        }
         double ventLength = cradle ? .66 : fx.vent();
         boolean brake = ventLength > 0;
         if (fx.shockRadius() > 0) {
@@ -132,7 +145,8 @@ public final class CannonEffects {
         }
         // The count is per pressure pulse. Keep both brake jets balanced as detail drops.
         int count = detail == 2 ? fx.gunGasCount() : detail == 1 ? (fx.gunGasCount()+1)/2 : 0;
-        int wing = brake ? count/4 : 0;
+        if (wing) count=0;
+        int sideCount = brake ? count/4 : 0;
         if (brake) {
             // The side windows share the same centreline about two pixels behind the muzzle.
             Vec3 crown = origin.subtract(bore.scale(.13));
@@ -140,11 +154,11 @@ public final class CannonEffects {
                 Vec3 tip = crown.add(right.scale(sign*.1));
                 Vec3 vent = right.scale(sign).add(up.scale(noise()*.16)).subtract(bore.scale(vary(.29))).normalize();
                 flare(tip, packet.muzzle(), vent, ventLength, fx.flashTicks()*.83);
-                gas(tip, vent, up, bore, drift, fx, wing, ventLength, .32);
+                gas(tip, vent, up, bore, drift, fx, sideCount, ventLength, .32);
             }
         }
         if (detail > 0) {
-            gas(origin, axis, right, up, drift, fx, count - 2*wing, fx.flash(), .24);
+            gas(origin, axis, right, up, drift, fx, count - 2*sideCount, fx.flash(), .24);
             int countSparks = brake ? detail+1 : gun.rapid() ? 1 : detail;
             for (int i = 0; i < countSparks; ++i) {
                 Vec3 dir = scatter(axis, right, up, .19 + .11*i);
@@ -197,6 +211,62 @@ public final class CannonEffects {
             spawn(SPARK, at, velocity, Vec3.ZERO, 3.5, width, .99, .8);
     }
 
+    /** A brief lick of burning material at the strike, independent of explosive payloads. */
+    public static void ignition(Vec3 at, Vec3 normal) {
+        if (!ready(Minecraft.getInstance().level) || POOL.full()) return;
+        var fx=BlastProfile.LIGHT;
+        spawn(EMBER, at, normal.scale(.032).add(0,.046,0), Vec3.ZERO, fx.flashTicks, fx.radius, .97, .55);
+        spawn(PALE, at, normal.scale(.027).add(0,.057,0), Vec3.ZERO, fx.smokeTicks, .5*fx.smokeDiameter, .25, .68);
+        sparks(at,normal,fx,fx.sparks + RNG.nextInt(5) - 2);
+    }
+
+    /** Thin incandescent strike attached to the skin, with no blast or pressure front. */
+    public static void strike(Vec3 at, Vec3 normal, double scale) {
+        if (!ready(Minecraft.getInstance().level)) return;
+        spawn(EMBER,at,normal.scale(.015),Vec3.ZERO,1.85,.26+.32*scale,1,.5);
+    }
+
+    private static void sparks(Vec3 at, Vec3 normal, BlastProfile fx, int count) {
+        for (int i=0; i<count; i++) {
+            Vec3 ray=radial();
+            if (ray.dot(normal)<0) ray=ray.scale(-1);
+            Vec3 speed=ray.add(normal.scale(.15)).scale(vary(fx.speed));
+            spawn(SPARK, at.add(speed.scale(.23)), speed, Vec3.ZERO,
+                    fx==BlastProfile.LIGHT ? 2.6 : fx.flashTicks+1.4, .014+.015*fx.radius, .99, .79);
+        }
+    }
+
+    private static void charge(Vec3 at, Vec3 normal, BlastProfile fx, int quality) {
+        if (fx==BlastProfile.LIGHT) {
+            ignition(at,normal);
+            return;
+        }
+        double r=fx.smokeDiameter*.5;
+        Vec3 center=at.add(normal.scale(.29*fx.radius));
+        spawn(CORE,center,normal,Vec3.ZERO,fx.flashTicks,fx.radius,1,1);
+        if (quality==0) return;
+        boolean compact=fx==BlastProfile.COMPACT;
+        spawn(compact ? PALE : SOOT,center,normal.scale(.036),Vec3.ZERO,fx.smokeTicks,r,compact ? .65 : .84,.64);
+        double phase=noise()*Math.PI;
+        // Stagger the lift so the first puff stays seated on the impact face.
+        int layers=compact ? 1 : quality+1;
+        for (int i=1; i<=layers; i++) {
+            double k=(double)i/layers, a=phase+i*2.4;
+            Vec3 lift=new Vec3(.042*Math.cos(a),k*(compact ? .075 : .2),.042*Math.sin(a)).scale(r);
+            spawn(compact ? PALE : SOOT,center,lift,Vec3.ZERO,
+                    fx.smokeTicks*(.77+.23*k),r*(.60+.17*k),compact ? .49 : .84,.79);
+        }
+        if (normal.y>.55) {
+            int count=(compact ? 2 : 4)*quality;
+            for (int i=0; i<count; i++) {
+                double a=phase+i*(2*Math.PI/count)+noise()*.13;
+                Vec3 drift=new Vec3(Math.cos(a),.078,Math.sin(a)).scale(vary(.29*r));
+                spawn(SOIL,at,drift,Vec3.ZERO,.54*fx.smokeTicks,.48*r,compact ? .31 : .53,.74);
+            }
+        }
+        sparks(at,normal,fx,quality==2 ? fx.sparks : fx.sparks/2);
+    }
+
     public static void burst(Vec3 at, AircraftCannonProfile gun, CannonAmmo ammo, boolean internal, Vec3 normal) {
         if (ammo != CannonAmmo.HEI && ammo != CannonAmmo.APHE && ammo != CannonAmmo.VT) return;
         Minecraft mc = Minecraft.getInstance();
@@ -205,6 +275,10 @@ public final class CannonEffects {
         if (!Double.isFinite(distance) || distance > 400*400) return;
         CannonVisuals fx = CannonVisuals.of(gun);
         int quality = detail(mc,distance);
+        if (ammo==CannonAmmo.HEI) {
+            charge(at,normal,BlastProfile.of(gun.caliberMm),quality);
+            return;
+        }
         if (internal || quality==0) {
             blast(at,fx,ammo,internal,quality);
             return;
@@ -270,16 +344,18 @@ public final class CannonEffects {
     private static CannonPuff spawn(int kind, Vec3 point, Vec3 motion, Vec3 drift,
                                     double life, double size, double opacity, double drag) {
         double lifespan = switch (kind) {
-            case FLAME, SHOCK, CASE -> life;
+            case FLAME, SHOCK, CASE, EMBER, CORE, PALE, SOIL -> life;
             case SMOKE, SOOT -> life * (1 + noise()*.08);
             default -> vary(life);
         };
-        CannonPuff p = kind == CASE ? CASINGS.next() : POOL.next(kind == FLASH || kind == FLAME, lifespan);
+        CannonPuff p = kind == CASE ? CASINGS.next() :
+                POOL.next(kind == FLASH || kind == FLAME || kind == EMBER || kind == CORE, lifespan);
         if (p == null) return null;
         p.kind = kind;
+        p.windX=p.windY=p.windZ=0;
         p.bounces = p.rest = 0;
         p.size = switch (kind) {
-            case CASE, SHOCK, SOOT, FLASH -> size;
+            case CASE, SHOCK, SOOT, FLASH, EMBER, CORE, PALE, SOIL -> size;
             case SMOKE -> size * (1 + noise()*.09);
             default -> vary(size);
         };
@@ -302,13 +378,13 @@ public final class CannonEffects {
     }
 
     private static int light(CannonPuff p) {
-        if (p.kind == FLAME || p.kind == FLASH || p.kind == SPARK) return 0xf000f0;
+        if (p.kind == FLAME || p.kind == FLASH || p.kind == SPARK || p.kind == EMBER || p.kind == CORE) return 0xf000f0;
         CELL.set(p.x, p.y, p.z);
         return world.hasChunkAt(CELL) ? LevelRenderer.getLightColor(world, CELL) : 0xc00000;
     }
 
     private static void advance(CannonPuff p) {
-        if (p.kind == FLAME || p.kind == FLASH || p.kind == SHOCK) return;
+        if (p.kind == FLAME || p.kind == FLASH || p.kind == SHOCK || p.kind == CORE) return;
         p.ox = p.x;
         p.oy = p.y;
         p.oz = p.z;

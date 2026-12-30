@@ -61,6 +61,8 @@ public final class AircraftCannonRegistry {
         sound("cannon_mix.turret_servo",24);
         sound("cannon_mix.turret_case",40);
         sound("cannon_mix.ignite", 40);
+        for (var blast : BlastProfile.values()) sound(blast.event,blast.reach);
+        sound("cannon_mix.kinetic.127",BlastProfile.LIGHT.reach);
         for (String layer : new String[]{"near", "mid", "far"}) {
             sound("cannon_mix.internal." + layer, 640);
             sound("cannon_mix.airburst." + layer, 640);

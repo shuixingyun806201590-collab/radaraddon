@@ -31,7 +31,8 @@ public final class CannonImpactFx {
         if (level==null || !level.dimension().location().equals(hit.dimension())) return;
         Vec3 at=ShipAnchor.resolve(level,hit.point());
         double distance=mc.gameRenderer.getMainCamera().getPosition().distanceToSqr(at);
-        boolean visible=distance<128*128 && (!hit.gun().rapid() || hit.tracer() || hit.debris());
+        boolean light=hit.gun()==AircraftCannonProfile.HMG_127;
+        boolean visible=distance<180*180 && (light || !hit.gun().rapid() || hit.tracer() || hit.debris());
         var ammo=hit.ammo();
         var material=hit.material();
         if (material!=HitSfxMaterial.WATER) {
@@ -40,11 +41,25 @@ public final class CannonImpactFx {
         }
         CannonVisuals fx = CannonVisuals.of(hit.gun());
         var burst = hit.burst();
+        boolean skin=(hit.point().onShip() || material==HitSfxMaterial.STEEL)
+                && burst!=CannonImpact.Burst.AIR && burst!=CannonImpact.Burst.INTERNAL && material!=HitSfxMaterial.WATER;
         if (burst==CannonImpact.Burst.NONE || burst==CannonImpact.Burst.CONTACT) {
-            sound(hit,CannonImpact.cue(hit.kind(),material));
-            if (visible) contact(level,at,hit.flight(),hit.normal(),ammo,material,hit.kind(),fx.impactScale());
+            // The per-bore HE sample already contains the initial strike.
+            if (ammo!=CannonAmmo.HEI) sound(hit,CannonImpact.cue(hit.kind(),material));
+            if (skin && distance<400*400) {
+                Vec3 v=unit(hit.flight(),UP.scale(-1));
+                Vec3 face=unit(hit.normal(),v.scale(-1));
+                Vec3 spot=at.add(face.scale(.055));
+                CannonEffects.strike(spot,face,fx.impactScale());
+                steel(level,spot,v,face,ammo,hit.kind(),fx.impactScale());
+            } else if (visible && !skin) {
+                if (light && ammo==CannonAmmo.API && material!=HitSfxMaterial.WATER && hit.kind()!=HitSfxKind.RICOCHET) {
+                    Vec3 face=unit(hit.normal(),unit(hit.flight().scale(-1),UP));
+                    CannonEffects.ignition(at.add(face.scale(.055)),face);
+                } else contact(level,at,hit.flight(),hit.normal(),ammo,material,hit.kind(),fx.impactScale());
+            }
             if (ammo==CannonAmmo.API && hit.kind()!=HitSfxKind.RICOCHET &&
-                    (material==HitSfxMaterial.STEEL || material==HitSfxMaterial.WOOD))
+                    (light && material!=HitSfxMaterial.WATER || material==HitSfxMaterial.STEEL || material==HitSfxMaterial.WOOD))
                 sound(hit,CannonAudioPacket.IGNITE);
         }
         if (burst.explosionSfx()) {
@@ -55,15 +70,15 @@ public final class CannonImpactFx {
                 case NONE -> throw new IllegalStateException("Unexpected blast cue");
             });
         }
-        if (!burst.explosionFlash()) return;
+        if (skin || !burst.explosionFlash()) return;
         if (burst==CannonImpact.Burst.AIR) {
             CannonEffects.emit(new CannonFxPacket(hit.gun(),true,hit.point(),hit.flight(),EAST,Vec3.ZERO,hit.sourceShip()));
         } else if (visible) {
             boolean delayed = burst==CannonImpact.Burst.INTERNAL;
             Vec3 face = unit(hit.normal(),unit(hit.flight().scale(-1),UP));
-            Vec3 focus = delayed ? at : at.add(face.scale(.08+.24*fx.burstFlash(ammo)));
+            Vec3 focus = delayed ? at : at.add(face.scale(ammo==CannonAmmo.HEI ? .055 : .08+.24*fx.burstFlash(ammo)));
             CannonEffects.burst(focus,hit.gun(),ammo,delayed,face);
-            debris(level,delayed ? focus : at.add(face.scale(.04)),face,material,fx,ammo,delayed);
+            if (!light) debris(level,delayed ? focus : at.add(face.scale(.04)),face,material,fx,ammo,delayed);
         }
     }
 
@@ -144,17 +159,17 @@ public final class CannonImpactFx {
         Vec3 axis = skip ? reflected(v,n) : n.subtract(v.scale(needle ? .42 : 1.55)).normalize();
         Vec3 across = unit(axis.cross(n),axis.cross(Math.abs(axis.y)<.9 ? UP : EAST).normalize());
         Vec3 along = axis.cross(across);
-        double spread = skip ? .09 : needle ? .57 : .21;
+        double spread = skip ? .09 : needle ? .57 : .91;
         double speed = (skip ? 1.75 : needle ? 1.17 : .88)*scale;
-        int count = (int)(5+scale*(needle ? 9 : 5));
         var r = level.random;
+        int count = 10+r.nextInt(7);
         for (int i=0; i<count; i++) {
             Vec3 dir = axis.add(along.scale(spread*r.nextGaussian()))
                     .add(across.scale(spread*.45*r.nextGaussian())).normalize();
             if (dir.dot(n)<0) dir=reflected(dir,n);
             Vec3 jet = dir.scale(speed*(.4+.81*r.nextDouble()));
             CannonEffects.splinter(at.add(jet.scale(r.nextDouble()*(skip ? .61 : .18))),jet,
-                    (.018+.016*r.nextDouble())*scale);
+                    (.019+.012*r.nextDouble())*Math.max(.8,scale));
         }
         if (skip) return;
         if (ammo==CannonAmmo.API) {

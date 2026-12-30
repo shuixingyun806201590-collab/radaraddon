@@ -3,6 +3,8 @@ package com.yourname.radaraddon.tank.client;
 import com.yourname.radaraddon.audio.BattleAcoustics;
 import com.yourname.radaraddon.audio.RadarAudioClient;
 import com.yourname.radaraddon.audio.RadarPcmMixer;
+import com.yourname.radaraddon.cannon.BlastProfile;
+import com.yourname.radaraddon.client.HitSfxClientConfig;
 import com.yourname.radaraddon.tank.TankAmmoKind;
 import com.yourname.radaraddon.tank.TankEffects;
 import com.yourname.radaraddon.tank.TankStatePacket;
@@ -25,10 +27,14 @@ public final class TankAudio {
     private static ResourceLocation id(String name) { return new ResourceLocation("radaraddon","tank."+name); }
 
     private static void play(String name, Vec3 at, double gain, double pitch, long delay) {
+        play(id(name),at,gain,pitch,delay);
+    }
+
+    private static void play(ResourceLocation name, Vec3 at, double gain, double pitch, long delay) {
         if (gain < .002) return;
         boolean inside = at == null;
         if (inside) at = Vec3.ZERO;
-        var sound = new SimpleSoundInstance(id(name),SoundSource.BLOCKS,(float)gain,(float)pitch,RNG,
+        var sound = new SimpleSoundInstance(name,SoundSource.BLOCKS,(float)gain,(float)pitch,RNG,
                 false,0,SoundInstance.Attenuation.NONE,at.x,at.y,at.z,inside);
         if (!RadarAudioClient.playFrames(sound,delay,false)) Minecraft.getInstance().getSoundManager().play(sound);
     }
@@ -49,7 +55,16 @@ public final class TankAudio {
             case "bounce" -> play("bounce",at,gain*.8,pitch,delay);
             case "impact" -> {
                 if (e.kind()==TankAmmoKind.APFSDS) play("pierce",at,gain,pitch,delay);
-                else BattleAcoustics.explosion(e.position(),distance,gain,delay,false,inside);
+                else if (e.kind()!=null && e.kind().explosionSfx() && HitSfxClientConfig.enabled()) {
+                    var fx=BlastProfile.of(e.caliber());
+                    double volume = fx.volume(distance)
+                            * HitSfxClientConfig.volume() * (inside ? .72 : 1);
+                    if (volume<=.002) return;
+                    // The low body remains audible on the vanilla fallback. The PCM mixer adds
+                    // the room response, ground reflections and displaced debris on its own buses.
+                    play(new ResourceLocation("radaraddon",fx.event),at,volume,pitch,delay);
+                    BattleAcoustics.heavyTail(e.position(),distance,volume,delay);
+                }
             }
             case "load","lock","ram" -> play(e.event(),at,inside?.56:.48/(1+distance/9),pitch,delay);
         }

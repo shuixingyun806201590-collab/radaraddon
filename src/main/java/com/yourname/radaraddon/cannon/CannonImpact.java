@@ -58,10 +58,10 @@ public final class CannonImpact {
     public static String event(int cue, int mm, HitSfxLayer layer) {
         if (layer == HitSfxLayer.NONE) return null;
         return switch (cue) {
-            case BLAST -> "cannon_mix.blast." + (mm < 40 ? "light" : mm == 40 ? "medium" : "heavy") + "." + layer.id();
+            case BLAST -> BlastProfile.of(mm).event;
             case INTERNAL -> "cannon_mix.internal." + layer.id();
             case AIRBURST -> "cannon_mix.airburst." + layer.id();
-            case IGNITE -> "cannon_mix.ignite";
+            case IGNITE -> mm == 12 ? "cannon_mix.kinetic.127" : "cannon_mix.ignite";
             default -> HitSfxRules.eventName(kind(cue), caliber(mm),
                     cue >= IMPACT && cue < STOPPED ? HitSfxMaterial.byId(cue-IMPACT) : HitSfxMaterial.STEEL, layer);
         };

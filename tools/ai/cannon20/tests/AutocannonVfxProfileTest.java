@@ -16,8 +16,8 @@ public final class AutocannonVfxProfileTest implements VertexConsumer {
     private static final AircraftCannonProfile[] ORDER = {HMG_127,SINGLE_20,SINGLE_30,SINGLE_40,SINGLE_57,SINGLE_75};
     private static final double[][] EXPECTED = {
         // width, length, flash, gas count, shock radius, casing scale, smoke ticks
-        {.038,2.0,.55,3,0,.55,3}, {.062,3.0,.95,6,.35,.75,14}, {.105,4.6,1.55,10,.90,1,30},
-        {.145,6,2.10,14,1.45,1.25,44}, {.195,7.6,2.85,18,2.10,1.55,60}, {.260,9.5,3.60,24,2.90,1.90,80}
+        {.038,6,.55,3,0,.55,3}, {.062,9,.95,6,.35,.75,7}, {.105,12,1.55,10,.90,1,9},
+        {.145,15.5,2.10,14,1.45,1.25,44}, {.195,20,2.85,18,2.10,1.55,60}, {.260,25,3.60,24,2.90,1.90,80}
     };
 
     private static void check(boolean ok, String what) {
@@ -29,7 +29,8 @@ public final class AutocannonVfxProfileTest implements VertexConsumer {
     }
 
     private double x, y, first, last, core, halo;
-    private int haloColor, vertices, peak;
+    private int haloColor, vertices, peak, hotPixels;
+    private boolean softEdge, tapered;
 
     @Override public VertexConsumer vertex(double x, double y, double z) {
         this.x = x;
@@ -40,15 +41,44 @@ public final class AutocannonVfxProfileTest implements VertexConsumer {
     }
 
     @Override public VertexConsumer color(int r, int g, int b, int a) {
+        if (r==255 && g==253 && b==242 && a>128) hotPixels++;
         if (x == 0) {
             int rgb = r << 16 | g << 8 | b;
-            if (rgb == 0xfffce8) {
+            if (rgb == 0xfffdf2) {
                 core = Math.max(core, 2*Math.abs(y));
                 peak = Math.max(peak, a);
             }
-            if (rgb == haloColor) halo = Math.max(halo, 2*Math.abs(y));
+            if (rgb == haloColor) {
+                halo = Math.max(halo, 2*Math.abs(y));
+                softEdge |= a == 0 && y != 0;
+            }
         }
+        if(x<0 && x==first) tapered = a==0 && Math.abs(y)<1e-6;
         return this;
+    }
+
+    private static void vehicle() {
+        var draw=new CannonTrailMesh();
+        draw.frame(60,80,1080,1.42f);
+        for(boolean light:new boolean[]{true,false}) {
+            var glow=new AutocannonVfxProfileTest();
+            var smoke=new AutocannonVfxProfileTest();
+            glow.haloColor=0xffa024;
+            draw.vehicle(new Matrix4f(),glow,smoke,light,0,0,40,8,0,0,30);
+            check(glow.softEdge && glow.tapered && glow.hotPixels>0,"vehicle layered tail");
+            close(glow.halo/glow.core,3.2,"vehicle glow ratio");
+            close(-glow.first,light?6:12,"vehicle length");
+            check((smoke.vertices==0)==light,"vehicle smoke grade");
+            var end=new AutocannonVfxProfileTest();
+            draw.vehicle(new Matrix4f(),end,smoke,light,0,0,400,0,0,8,400);
+            check(end.first<0 && end.last>0 && end.hotPixels>0,"head-on visibility");
+            draw.clearAir=false;
+            var obscured=new AutocannonVfxProfileTest();
+            draw.vehicle(new Matrix4f(),obscured,smoke,light,0,0,400,0,0,8,400);
+            check(obscured.vertices==0,"camera immersion");
+            draw.clearAir=true;
+        }
+        System.out.println("Vehicle glow, smoke, head-on cap at 400m and immersion PASS");
     }
 
     @Override public void endVertex() { vertices++; }
@@ -63,26 +93,32 @@ public final class AutocannonVfxProfileTest implements VertexConsumer {
         var fx = CannonVisuals.of(gun);
         var capture = new AutocannonVfxProfileTest();
         capture.haloColor = switch (ammo) {
-            case HEI -> 0xff632a;
-            case API -> 0xffb440;
-            case APHE -> 0x7096ff;
-            case APDS -> 0xcadfff;
-            case VT -> 0xb6ffef;
+            case HEI -> 0xff701a;
+            case API -> 0xffa024;
+            case APHE -> 0xff8420;
+            case APDS -> 0xffbb54;
+            case VT -> 0xffad39;
         };
         // Only one block has been traversed since this tick began. The rest must come from history.
         var start = new Vec3(-1,0,distance);
         var v = new Vec3(8,0,0);
         var shot = new CannonStreak(gun, new CannonTracePacket.Trace(73,start,v,ammo,true));
         shot.to = start.add(v);
-        shot.count = shot.age = 3;
+        shot.count = shot.age = 6;
         for (int i = 0; i < shot.count; i++) shot.path[i] = start.subtract(v.scale(i));
         var draw = new CannonTrailMesh();
         draw.frame(160,240,1080,1.42f);
         draw.light(new Matrix4f(), capture, Vec3.ZERO, shot, .125);
         String label = gun + "/" + ammo + " at " + distance;
-        check(capture.vertices > 0 && capture.vertices % 4 == 0 && capture.peak == 255, label);
-        close(capture.halo, fx.tracerWidth(), label + " halo");
-        close(capture.core, .42 * fx.tracerWidth(), label + " core");
+        check(capture.vertices > 0 && capture.vertices % 4 == 0 && capture.peak == (distance<=160?255:204), label);
+        check(capture.softEdge && capture.tapered,label+" edge/tip");
+        double pixel=2./(1080*1.42f);
+        close(capture.halo, fx.haloWidth(distance,pixel), label + " halo");
+        close(capture.halo/capture.core,3.2,label+" halo/core");
+        if(distance>=100) {
+            double pixels=capture.halo/(distance*pixel);
+            check(pixels>=4.8 && pixels<7.5,label+" projected width "+pixels);
+        }
         close(-capture.first, fx.tracerLength(), label + " length");
         close(capture.last, 0, label + " overshoot");
         shot.hit = new Vec3(-2,0,distance);
@@ -93,6 +129,19 @@ public final class AutocannonVfxProfileTest implements VertexConsumer {
     private static void profiles() {
         for (int i = 0; i < ORDER.length; i++) {
             var fx = CannonVisuals.of(ORDER[i]);
+            check(fx.tracer(1) && fx.tracer(2),"sparse volley "+ORDER[i]);
+            check(fx.length(5)<fx.length(8) && fx.length(8)<fx.length(11),"speed stretch "+ORDER[i]);
+            close(fx.haloWidth(2,.003), fx.tracerWidth(),"muzzle floor");
+            check(fx.haloWidth(400,.05)<=4.02,"angular cap");
+            if(i==0) check(fx.length(1)>=5 && fx.length(22)<=8, "light envelope");
+            if(i==1 || i==2) check(fx.length(1)>=8 && fx.length(22)<=14 && fx.smokeLife()>=6
+                    && fx.smokeLife()<=10,"medium envelope");
+            double prev=-1;
+            for(int n=0;n<=40;n++) {
+                double traveled=n*.25, shown=fx.revealedLength(8,traveled);
+                check(shown>prev && shown<=traveled,"reveal "+traveled);
+                prev=shown;
+            }
             double[] actual = {fx.tracerWidth(),fx.tracerLength(),fx.muzzleFlashLen(),fx.gunGasCount(),
                     fx.shockRingMaxR(),fx.casingScale(),fx.smokeLife()};
             for (int j = 0; j < actual.length; j++) {
@@ -113,11 +162,10 @@ public final class AutocannonVfxProfileTest implements VertexConsumer {
         check(c > b && b > a && c/a > 1.5, "VT cloud");
         for (var gun : AircraftCannonProfile.values()) {
             for (var ammo : CannonAmmo.values()) if (gun.accepts(ammo)) {
-                mesh(gun,ammo,24);
-                mesh(gun,ammo,149);
+                for(int d:new int[]{2,24,100,149,400}) mesh(gun,ammo,d);
             }
         }
-        System.out.printf(Locale.ROOT,"10 models, vertex checks at 24/149m PASS, ratios W=%.2f L=%.2f F=%.2f VT=%.2f%n",
+        System.out.printf(Locale.ROOT,"10 models, vertex checks at 2/24/100/149/400m PASS, ratios W=%.2f L=%.2f F=%.2f VT=%.2f%n",
                 width,length,flash,c/a);
     }
 
@@ -199,6 +247,7 @@ public final class AutocannonVfxProfileTest implements VertexConsumer {
 
     public static void main(String[] args) {
         profiles();
+        vehicle();
         feedback();
         packets();
         pressure();

@@ -2,6 +2,7 @@ package com.yourname.radaraddon.client.perf;
 
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.cannon.client.CannonTraces;
 import com.yourname.radaraddon.client.HitSfxClientConfig;
 import com.yourname.radaraddon.client.HitSfxFlybyClient;
 import com.yourname.radaraddon.debug.AirCombatProbe;
@@ -47,7 +48,7 @@ public final class RoundDisplay {
     private static final class Trace {
         final RoundMotion motion=new RoundMotion();
         int flags, quiet, ticks;
-        boolean fresh;
+        boolean fresh, light;
         Vec3 direction=Vec3.ZERO;
         AABB bounds;
         void segment() {
@@ -74,6 +75,10 @@ public final class RoundDisplay {
             if (trace==null) {
                 if (LIVE.size()>=LIMIT) { AirCombatProbe.visualRejected(); continue; }
                 trace=new Trace();
+                // The visual stream shares the solid shot ID between gun classes. Freeze the
+                // visual grade at first observation so drag cannot change it mid-flight.
+                float dx=batch.step[p],dy=batch.step[p+1],dz=batch.step[p+2];
+                trace.light=(batch.flags[i]&FLAK)==0 && dx*dx+dy*dy+dz*dz<=8.5*8.5;
                 LIVE.put(id,trace);
             }
             trace.flags=batch.flags[i];
@@ -189,7 +194,10 @@ public final class RoundDisplay {
                     display.xOld=-m.dx; display.yOld=-m.dy; display.zOld=-m.dz;
                     pose.pushPose();
                     try {
-                        pose.translate(m.x-camera.x-(1-partial)*m.dx,m.y-camera.y-(1-partial)*m.dy,m.z-camera.z-(1-partial)*m.dz);
+                        double x=m.x-camera.x-(1-partial)*m.dx, y=m.y-camera.y-(1-partial)*m.dy, z=m.z-camera.z-(1-partial)*m.dz;
+                        if(pass==TRACER) CannonTraces.vehicle(world,t.light,x,y,z,m.dx,m.dy,m.dz,
+                                t.direction.length()*(Math.max(0,t.ticks-1)+partial));
+                        pose.translate(x,y,z);
                         AirCombatProbe.visualDraw();
                         dispatcher.getRenderer(display).render(display,0,partial,pose,buffer,LightTexture.FULL_BRIGHT);
                     } finally { pose.popPose(); }

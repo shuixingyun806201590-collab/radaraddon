@@ -35,10 +35,15 @@ STUBS.update({
  public class CampaignCombat {public static java.util.UUID owner(Entity e){return null;}}''',
  PACKAGE+'campaign/CampaignCollision.java': '''package com.yourname.radaraddon.campaign;import java.util.UUID;
  import net.minecraft.server.level.ServerLevel;import net.minecraft.world.phys.Vec3;public class CampaignCollision {
- public static void blast(ServerLevel l,UUID id,Vec3 at,double p,UUID owner){}}''',
+ public static void blast(ServerLevel l,UUID id,Vec3 at,double p,UUID owner,UUID source){}}''',
+ PACKAGE+'company/strike/StrikeHooks.java': '''package com.yourname.radaraddon.company.strike;
+ public class StrikeHooks {public static void blast(Object l,Object at,double p,Object owner,boolean bomb){}}''',
+ PACKAGE+'bread/BombFallAudio.java': '''package com.yourname.radaraddon.bread;
+ public class BombFallAudio {public static boolean isBombClass(Object source){return false;}}''',
  PACKAGE+'destruction/WeaponEntityBlast.java': '''package com.yourname.radaraddon.destruction;
  import net.minecraft.server.level.ServerLevel;import net.minecraft.world.entity.Entity;import net.minecraft.world.phys.Vec3;
- public class WeaponEntityBlast {public static int applied;public static void apply(ServerLevel l,Entity e,Vec3 v,float p){applied++;}}''',
+ public class WeaponEntityBlast {public static int applied;public static boolean custom;
+ public static void apply(ServerLevel l,Entity e,Vec3 v,float p,boolean customFeedback){applied++;custom=customFeedback;}}''',
  PACKAGE+'destruction/DestructionExplosion.java': '''package com.yourname.radaraddon.destruction;
  import net.minecraft.server.level.ServerLevel;import net.minecraft.world.entity.Entity;import net.minecraft.world.phys.Vec3;
  public class DestructionExplosion {public DestructionExplosion(ServerLevel l,Entity e,Vec3 v,float p){}}''',
@@ -63,7 +68,10 @@ STUBS.update({
  public static final List<DestructionRequest> requests=new ArrayList<>();public static final List<Boolean> flags=new ArrayList<>();
  public static final Set<UUID> ids=new HashSet<>();public static void rememberLaunch(UUID id,long ship){}
  public static WeaponDestructionService get(ServerLevel l){return INSTANCE;}
- public boolean submit(ServerLevel l,DestructionRequest request,boolean checked,boolean blocksAllowed){
+ public static boolean custom;
+ public boolean submit(ServerLevel l,DestructionRequest request,boolean checked,boolean blocksAllowed,
+                       net.minecraft.world.entity.Entity original,boolean customFeedback){
+ custom=customFeedback;
  if(!ids.add(request.id()))return false;requests.add(request);flags.add(blocksAllowed);return true;}}''',
  'ParentVetoTest.java': '''import com.yourname.radaraddon.destruction.*;import net.minecraft.server.MinecraftServer;
  import net.minecraft.server.level.ServerLevel;import net.minecraft.world.entity.Entity;import net.minecraftforge.common.MinecraftForge;
@@ -82,9 +90,18 @@ STUBS.update({
   WeaponDestruction.withEntityDamage(level,parent,100,80,-40,4,true);check(!last(),"new true flag cannot bypass current source veto");
   Entity normal=new Entity(level);WeaponDestruction.withEntityDamage(level,normal,100,80,-40,4,false);
   check(!last(),"explicit inherited false narrows normal source permission");
+  check(!WeaponEntityBlast.custom&&!WeaponDestructionService.custom,"legacy feedback stays enabled");
+  int before=WeaponEntityBlast.applied;
+  var at=new net.minecraft.world.phys.Vec3(100,80,-40);
+  check(WeaponDestruction.withCustomFeedback(level,at,4),"dedicated feedback accepted");
+  check(WeaponEntityBlast.applied==before+1&&last(),"dedicated feedback keeps block and entity damage");
+  check(WeaponEntityBlast.custom&&WeaponDestructionService.custom,"both event paths know the effect was sent");
+  WeaponDestruction.withEntityDamage(level,null,100,80,-40,4);
+  check(!WeaponEntityBlast.custom&&!WeaponDestructionService.custom,"simultaneous ordinary blast is independent");
   int queued=WeaponDestructionService.requests.size(),living=WeaponEntityBlast.applied;
   MinecraftForge.EVENT_BUS.cancel=true;
   check(!WeaponDestruction.withEntityDamage(level,null,100,80,-40,4,false),"Forge Start remains able to cancel child");
+  check(!WeaponDestruction.withCustomFeedback(level,at,4),"Forge Start veto also applies to dedicated feedback");
   check(queued==WeaponDestructionService.requests.size()&&living==WeaponEntityBlast.applied,"cancelled child has no settlement/living damage");
   System.out.println("PASS "+n+" production parent-veto wrapper assertions");
  }}'''

@@ -53,9 +53,28 @@ final class TankPlumeBatch {
         alpha=(int)(255*clamp(opacity));
     }
     private void vertex(Vec3 p,double u,double v) {
+        vertex(p.x,p.y,p.z,u,v);
+    }
+    private void vertex(double px,double py,double pz,double u,double v) {
         float x=(float)((tile%COLS*SIDE+.5+u*(SIDE-1))/(COLS*SIDE));
         float y=(float)((tile/COLS*SIDE+.5+v*(SIDE-1))/(ROWS*SIDE));
-        out.vertex(matrix,(float)p.x,(float)p.y,(float)p.z).uv(x,y).color(rgb>>16,rgb>>8&255,rgb&255,alpha).endVertex();
+        out.vertex(matrix,(float)px,(float)py,(float)pz).uv(x,y).color(rgb>>16,rgb>>8&255,rgb&255,alpha).endVertex();
+    }
+    void pressure(Vec3 center,double radius,double opacity) {
+        double x=radius, z=0;
+        material(METAL,0xefdfcd,opacity);
+        for(int i=1;i<=40;i++) {
+            double a=i*(Math.PI/20);
+            double nx=radius*Math.cos(a), nz=radius*Math.sin(a);
+            alpha=0;
+            vertex(center.x+.81*x,center.y,center.z+.81*z,.5,.5);
+            vertex(center.x+.81*nx,center.y,center.z+.81*nz,.5,.5);
+            alpha=(int)(255*opacity);
+            vertex(center.x+nx,center.y+.08,center.z+nz,.5,.5);
+            vertex(center.x+x,center.y+.08,center.z+z,.5,.5);
+            x=nx;
+            z=nz;
+        }
     }
     void panel(int id,Vec3 center,Vec3 horizontal,Vec3 vertical,int color,double opacity) {
         if(opacity<.004) return;

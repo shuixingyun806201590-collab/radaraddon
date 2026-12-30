@@ -185,7 +185,7 @@ final class TankShot {
             case HEATFS -> 3;
             default -> 0;
         };
-        WeaponDestruction.withEntityDamage(level, null, point.x, point.y, point.z, power);
+        WeaponDestruction.withCustomFeedback(level, point, power);
     }
 
     private void trace(ServerLevel level, Vec3 end) {

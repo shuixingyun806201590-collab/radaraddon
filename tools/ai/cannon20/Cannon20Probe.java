@@ -61,7 +61,7 @@ public final class Cannon20Probe {
     private static final int VT_START = WEAPONS * STANDARD + 2 * FUSE_MODELS.length;
     private static CompletableFuture<Void> pending;
     private static boolean done = System.getProperty("tk017.slot") == null
-            || Boolean.getBoolean("cannon20.turret")
+            || Boolean.getBoolean("cannon20.turret") || Boolean.getBoolean("cannon20.blast")
             || Boolean.getBoolean("cannon20.pcm") || Boolean.getBoolean("cannon20.scale") || Boolean.getBoolean("cannon20.belt") || Boolean.getBoolean("cannon20.vfx") && !Boolean.getBoolean("cannon20.seat");
     private static int view = -1, ticks = -65, frames;
     private static boolean active, rendered, failed;

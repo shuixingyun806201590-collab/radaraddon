@@ -115,8 +115,10 @@ def contracts(s, base):
     guide = body(mgs, "private static String guideMissile(") or mgs
     ret = guide.rfind('"he_anchor_proximity"')
     prox = guide[max(0, ret - 1200):ret + 40] if ret >= 0 else ""
-    living = body(wd, "public static boolean withEntityDamage(LevelAccessor world,Entity source,double x,double y,double z,double power,boolean blocksAllowed)")
-    submit = body(wd, "private static boolean submitChecked(LevelAccessor world,Entity source,Vec3 center,Vec3 direction,WarheadDestructionProfile profile,UUID childEvent,boolean startChecked,boolean inheritedBlocksAllowed)")
+    # Older --rev targets have no dedicated-feedback overload.
+    living = (body(wd, "private static boolean withEntityDamage(LevelAccessor world,Entity source,double x,double y,double z,double power,boolean blocksAllowed,boolean customFeedback)")
+              or body(wd, "public static boolean withEntityDamage(LevelAccessor world,Entity source,double x,double y,double z,double power,boolean blocksAllowed)"))
+    submit = body(wd, "private static boolean submitChecked(LevelAccessor world,Entity source,Vec3 center,Vec3 direction,WarheadDestructionProfile profile,UUID childEvent,boolean startChecked,boolean inheritedBlocksAllowed")
     checks = [
         # --- the silent bread-procedure exit (the main finding) ---
         ("terminalBegan(missile)" in det and "bread_procedure_declined" in det

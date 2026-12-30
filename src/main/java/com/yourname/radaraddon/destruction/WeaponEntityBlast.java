@@ -17,10 +17,13 @@ public final class WeaponEntityBlast {
     /** BLAST-6 status only (/radar_destruction status): living-damage blasts applied, entities hurt, game tick of the last one. */
     static long applied,hurt,lastTick=Long.MIN_VALUE;
     public static void apply(ServerLevel level,Entity source,Vec3 center,float power){
+        apply(level,source,center,power,false);
+    }
+    static void apply(ServerLevel level,Entity source,Vec3 center,float power,boolean customFeedback){
         double reach=power*2;
         if(reach<=0)return;
         applied++;lastTick=level.getGameTime();
-        var explosion=new DestructionExplosion(level,source,center,power);
+        var explosion=new DestructionExplosion(level,source,center,power,customFeedback);
         var entities=new ArrayList<>(level.getEntities((Entity)null,new AABB(center,center).inflate(reach),e->e!=source));
         MinecraftForge.EVENT_BUS.post(new ExplosionEvent.Detonate(level,explosion,entities));
         for(Entity entity:entities){
@@ -34,6 +37,7 @@ public final class WeaponEntityBlast {
             entity.setDeltaMovement(entity.getDeltaMovement().add(direction.scale(knock)));
             entity.hurtMarked=true;
         }
+        if(customFeedback)return;
         level.playSound(null,center.x,center.y,center.z,net.minecraft.sounds.SoundEvents.GENERIC_EXPLODE,net.minecraft.sounds.SoundSource.BLOCKS,4,1);
         level.sendParticles(net.minecraft.core.particles.ParticleTypes.EXPLOSION,center.x,center.y,center.z,1,0,0,0,0);
     }

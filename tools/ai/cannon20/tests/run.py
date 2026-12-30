@@ -9,7 +9,8 @@ output.mkdir(exist_ok=True)
 cp = ';'.join((str(output),str(root/'build/classes/java/main'),(root/'build/director.cp').read_text().strip()))
 subprocess.run(['javac','-proc:none','-encoding','UTF-8','-classpath',cp,'-d',output,*base.glob('*.java')],check=True)
 subprocess.run([sys.executable, '-B', base/'resources.py'], check=True)
-for test in ('cannon.BellyTurretCannonTest', 'cannon.CannonAmmoTest', 'cannon.CannonVtTest', 'client.MountShiftTest',
+for test in ('cannon.TurretLaunchTest', 'client.hmd.TurretProjectionTest', 'cannon.BlastProfileTest', 'audio.BlastPcmTest',
+             'cannon.BellyTurretCannonTest', 'cannon.CannonAmmoTest', 'cannon.CannonVtTest', 'client.MountShiftTest',
              'cannon.seat.SeatCannonTest', 'cannon.CannonRadarTest', 'cannon.CannonEntityTest', 'cannon.CannonBallisticsTest',
              'cannon.ThinBarrierTest', 'cannon.CannonPlacementTest', 'cannon.CannonShakeTest', 'cannon.BeltMotionTest', 'cannon.CannonImpactTest',
              'cannon.client.AutocannonVfxProfileTest',

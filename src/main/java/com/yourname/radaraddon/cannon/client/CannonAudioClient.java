@@ -4,7 +4,7 @@ import com.yourname.radaraddon.audio.RadarAudioClient;
 import com.yourname.radaraddon.audio.RadarPcmMixer;
 import com.yourname.radaraddon.audio.BattleAcoustics;
 import com.yourname.radaraddon.cannon.CannonImpact;
-import com.yourname.radaraddon.cannon.CannonShake;
+import com.yourname.radaraddon.cannon.BlastProfile;
 import com.yourname.radaraddon.client.ClientPacketHooks;
 import com.yourname.radaraddon.network.ScreenShakePacket;
 import com.yourname.radaraddon.cannon.seat.CannonAudioPacket;
@@ -263,13 +263,14 @@ public final class CannonAudioClient {
         double d = mc.gameRenderer.getMainCamera().getPosition().distanceTo(point);
         int mm = packet.gun().caliberMm;
         boolean explosion = cue == BLAST || cue == INTERNAL || cue == AIRBURST;
+        var fx = BlastProfile.of(mm);
         // Only direct contact on a nearby hull can give a kinetic tap. VT uses its own
         // synchronized wave in CannonEffects, so its audio never dispatches a second one.
         if (cue == BLAST || cue == INTERNAL) {
-            double gain = CannonShake.strength(mm, packet.gun().volley, false, d*1.6, .5);
+            double gain = fx.pulse(d);
             if (p.onShip() && p.shipId == rider) gain *= .10;
             if (gain>0) ClientPacketHooks.screenShake(new ScreenShakePacket(
-                    (float)(gain*(cue==BLAST ? .48 : .28)), CannonShake.duration(mm,true)), (int)Math.min(3,propagation/(RadarPcmMixer.RATE/20)));
+                    (float)(gain*(cue==BLAST ? 1 : .58)), fx.shakeTicks), (int)Math.min(3,propagation/(RadarPcmMixer.RATE/20)));
         } else if (p.onShip() && cue>=IMPACT && cue<=SKIP && d<4) {
             ClientPacketHooks.screenShake(new ScreenShakePacket((float)(.12*(1-d/4)),1),0);
         }
@@ -278,7 +279,10 @@ public final class CannonAudioClient {
         boolean pass = kind.flyby();
         if (pass && !HitSfxClientConfig.flyby()) return;
         var caliber = CannonImpact.caliber(mm);
-        var layer = HitSfxRules.layer(kind,caliber,d);
+        boolean lightImpact=fx==BlastProfile.LIGHT && !pass;
+        if ((explosion || lightImpact) && !(d<fx.reach)) return;
+        // Per-bore samples have their own range. The legacy surface bank ends at 320 m for 40 mm.
+        var layer = cue==BLAST ? HitSfxLayer.NEAR : HitSfxRules.layer(kind,caliber,d);
         if (layer == HitSfxLayer.NONE || pass && !CONTACTS.firstFlyby((int)packet.source())) return;
         var gate = cue == IGNITE ? FIRES : explosion ? BLASTS : CONTACTS;
         if (!gate.allowPlay(kind,p.wx,p.wy,p.wz,clock)) return;
@@ -288,12 +292,15 @@ public final class CannonAudioClient {
             if (sound == null) return;
             name = sound.getLocation().getPath();
         }
-        float strength = pass ? .72f : cue == IGNITE ? .12f : explosion ? (mm >= 57 ? .80f : .61f) : .50f;
-        float volume = strength * HitSfxClientConfig.volume() * HitSfxRules.gain(kind, caliber, d, 1);
-        if (cue==IGNITE) volume *= Math.max(0,1-d/40);
+        float strength = pass ? .72f : cue == IGNITE ? .12f : .50f;
+        float volume = HitSfxClientConfig.volume() * (explosion ? fx.volume(d) : lightImpact
+                ? fx.volume(d)*(cue==IGNITE ? .76f : .48f) : strength * HitSfxRules.gain(kind, caliber, d, 1));
+        if (cue==IGNITE && !lightImpact) volume *= Math.max(0,1-d/40);
         float pitch = (cue==INTERNAL ? .90f : 1f) * (.97f + RANDOM.nextFloat() * .06f);
         if (pass) BattleAcoustics.pass(point,volume,cue==PASS_SUPER,mm>=40);
-        if (explosion) BattleAcoustics.explosion(point,d,volume,propagation,cue==AIRBURST,cue==INTERNAL);
+        if ((cue==AIRBURST || cue==INTERNAL) && !lightImpact)
+            BattleAcoustics.explosion(point,d,volume,propagation,cue==AIRBURST,cue==INTERNAL);
+        if (cue==BLAST && fx==BlastProfile.COMPACT) pitch=Math.max(1f,pitch);
         play(mc, name, false, point, volume, pitch);
     }
 

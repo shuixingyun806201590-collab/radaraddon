@@ -136,6 +136,9 @@ public final class WeaponDestructionService extends SavedData {
         return submit(level,request,startChecked,blocksAllowed,null);
     }
     boolean submit(ServerLevel level,DestructionRequest request,boolean startChecked,boolean blocksAllowed,Entity original){
+        return submit(level,request,startChecked,blocksAllowed,original,false);
+    }
+    boolean submit(ServerLevel level,DestructionRequest request,boolean startChecked,boolean blocksAllowed,Entity original,boolean customFeedback){
         if(!level.getServer().isSameThread())throw new IllegalStateException("Destruction must be submitted on server thread");
         UUID id=request.id();
         if(completed.contains(id)||jobs.stream().anyMatch(j->j.request.id().equals(id))){duplicates++;TerminalDiag.note("service_duplicate","service duplicate blast id="+id.toString().substring(0,8)+" ignored (one main blast per round)");return false;}
@@ -152,6 +155,7 @@ public final class WeaponDestructionService extends SavedData {
         var explosion=descriptor(level,request,request.center());
         if(!startChecked&&MinecraftForge.EVENT_BUS.post(new ExplosionEvent.Start(level,explosion))){remember(request.id());setDirty();TerminalDiag.note("service_start_cancelled","service blast "+request.id().toString().substring(0,8)+" cancelled by an ExplosionEvent.Start listener");return false;}
         var job=new DestructionJob(request,level.getGameTime());job.domains.add(DestructionDomain.terrain(level,request.center()));
+        job.customFeedback=customFeedback;
         // Keep only the source category. The entity may no longer exist when blocks are reported.
         Entity origin=original==null?attackerOf(level,request.source()):original;
         if(origin!=null){
@@ -525,7 +529,7 @@ public final class WeaponDestructionService extends SavedData {
         for(var frame:job.domains){
             ServerLevel level=dimension(root,frame.dimension);if(level==null)continue;
             var matching=frameCells==null?job.commits:frameCells.at(frame.dimension,frame.shipId);
-            var explosion=descriptor(level,job.request,frame.origin);
+            var explosion=descriptor(level,job.request,frame.origin,job.customFeedback);
             for(var cell:matching)if((frameCells!=null||cell.ref.shipId()==frame.shipId&&cell.ref.dimension().equals(frame.dimension))&&!cell.committed)
                 explosion.getToBlow().add(cell.ref.pos());
             MinecraftForge.EVENT_BUS.post(new ExplosionEvent.Detonate(level,explosion,new ArrayList<>()));
@@ -695,8 +699,11 @@ public final class WeaponDestructionService extends SavedData {
     static boolean allowed(){return CBCConfigs.SERVER.munitions.damageRestriction.get().explosiveInteraction()!=Level.ExplosionInteraction.NONE;}
     static boolean allowedContact(){return CBCConfigs.SERVER.munitions.damageRestriction.get()!=rbasamoyai.createbigcannons.config.CBCCfgMunitions.GriefState.NO_DAMAGE;}
     static Explosion descriptor(ServerLevel level,DestructionRequest request,Vec3 center){
+        return descriptor(level,request,center,false);
+    }
+    private static Explosion descriptor(ServerLevel level,DestructionRequest request,Vec3 center,boolean customFeedback){
         Entity source=request.source()==null?null:level.getEntity(request.source());
-        return new DestructionExplosion(level,source,center,(float)request.profile().power());
+        return new DestructionExplosion(level,source,center,(float)request.profile().power(),customFeedback);
     }
 
     /** Called only for successful Level.setBlock. Snapshot geometry stays fixed; replacement loses old dose. */

@@ -21,6 +21,8 @@ public final class DestructionJob {
     int ray,domain,commit;
     double t = -1, end;
     boolean eventsFiltered,secondaryPending;
+    // Block settlement can finish many ticks after the dedicated impact packet.
+    boolean customFeedback;
     /**
      * Shaped-charge / SAP jet still to trace: one line along the impact direction before the blast rays. It holes
      * the cells it can afford (toughness x path) and the blast then passes through that hole into the target.
@@ -745,6 +747,7 @@ public final class DestructionJob {
         if(absoluteRadius>0)n.putDouble("absR",absoluteRadius);
         n.putLong("created",createdTick);n.putLong("waits",waits);n.putLong("notBefore",notBeforeTick);
         n.putBoolean("secondary",secondaryPending);n.putBoolean("contact",contact);
+        if(customFeedback)n.putBoolean("customFeedback",true);
         if(missileSource)n.putBoolean("missileSource",true);
         if(deferredCookoff!=null){n.putString("cookoffDim",deferredCookoff.dimension());n.putLong("cookoffShip",deferredCookoff.shipId());n.putLong("cookoffPos",deferredCookoff.position());}
         ListTag ds=new ListTag();for(var d:domains)ds.add(d.save());n.put("domains",ds);
@@ -839,6 +842,7 @@ public final class DestructionJob {
         var job=new DestructionJob(request,n.getLong("created"));
         job.waits=n.getLong("waits");job.notBeforeTick=n.getLong("notBefore");
         job.secondaryPending=n.getBoolean("secondary");job.contact=n.getBoolean("contact");
+        job.customFeedback=n.getBoolean("customFeedback");
         job.missileSource=n.getBoolean("missileSource");
         // Compact reloads re-run the phases from the request; loadSnapshots narrows this to the saved cursor.
         if(!job.contact)job.armAbsolute(n.getDouble("absR"));

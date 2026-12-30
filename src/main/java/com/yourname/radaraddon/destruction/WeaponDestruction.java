@@ -33,6 +33,13 @@ public final class WeaponDestruction {
     }
     /** Child events can preserve a parent's block veto without retaining its Entity/terminal UUID. */
     public static boolean withEntityDamage(LevelAccessor world,Entity source,double x,double y,double z,double power,boolean blocksAllowed){
+        return withEntityDamage(world,source,x,y,z,power,blocksAllowed,false);
+    }
+    /** The caller has already sent a dedicated impact cue. All damage and cancellation checks still apply. */
+    public static boolean withCustomFeedback(ServerLevel level,Vec3 at,double power){
+        return withEntityDamage(level,null,at.x,at.y,at.z,power,true,true);
+    }
+    private static boolean withEntityDamage(LevelAccessor world,Entity source,double x,double y,double z,double power,boolean blocksAllowed,boolean customFeedback){
         // TC-1: every early return below used to be silent ("event fired, nothing hurt").
         if(!Double.isFinite(power)||power<=0)return TerminalDiag.declined(source,"living:no_power",new Vec3(x,y,z));
         if(WeaponFxGate.skipForeign(source))return TerminalDiag.declined(source,"living:foreign",new Vec3(x,y,z));
@@ -41,12 +48,12 @@ public final class WeaponDestruction {
         Vec3 at=worldCenter(server,new Vec3(x,y,z));
         if(at==null)return TerminalDiag.declined(source,"living:no_world_center",new Vec3(x,y,z));
         if(!allowStart(server,source,at,power))return TerminalDiag.declined(source,"living:start_cancelled",at);
-        submitChecked(world,source,at,Vec3.ZERO,WarheadDestructionProfile.he(power),null,true,blocksAllowed);
+        submitChecked(world,source,at,Vec3.ZERO,WarheadDestructionProfile.he(power),null,true,blocksAllowed,customFeedback);
         if(source!=null){
             if(source.getPersistentData().getBoolean("radaraddon_destruction_living"))return TerminalDiag.declined(source,"living:already_applied",at);
             source.getPersistentData().putBoolean("radaraddon_destruction_living",true);
         }
-        WeaponEntityBlast.apply(server,source,at,(float)power);
+        WeaponEntityBlast.apply(server,source,at,(float)power,customFeedback);
         return true;
     }
     public static boolean directed(LevelAccessor world,Entity source,Vec3 center,Vec3 direction,double power){
@@ -62,9 +69,9 @@ public final class WeaponDestruction {
         return submitChecked(world,source,center,direction,profile,childEvent,false);
     }
     private static boolean submitChecked(LevelAccessor world,Entity source,Vec3 center,Vec3 direction,WarheadDestructionProfile profile,UUID childEvent,boolean startChecked){
-        return submitChecked(world,source,center,direction,profile,childEvent,startChecked,true);
+        return submitChecked(world,source,center,direction,profile,childEvent,startChecked,true,false);
     }
-    private static boolean submitChecked(LevelAccessor world,Entity source,Vec3 center,Vec3 direction,WarheadDestructionProfile profile,UUID childEvent,boolean startChecked,boolean inheritedBlocksAllowed){
+    private static boolean submitChecked(LevelAccessor world,Entity source,Vec3 center,Vec3 direction,WarheadDestructionProfile profile,UUID childEvent,boolean startChecked,boolean inheritedBlocksAllowed,boolean customFeedback){
         if(!(world instanceof ServerLevel level))return false;
         if(WeaponFxGate.skipForeign(source))return TerminalDiag.declined(source,"submit:foreign",center);
         if(source!=null&&TaovNukeStrike.isNuclearWarhead(source))return TerminalDiag.declined(source,"submit:nuclear_own_path",center);
@@ -101,7 +108,7 @@ public final class WeaponDestruction {
         UUID owner=source instanceof Projectile projectile&&projectile.getOwner()!=null?projectile.getOwner().getUUID():null;
         long seed=DestructionMath.mix(id.getMostSignificantBits()^id.getLeastSignificantBits());
         WeaponDestructionService.rememberLaunch(id,com.yourname.radaraddon.combat.ShipDamageEvents.launchShipOf(source));
-        boolean submitted=WeaponDestructionService.get(level).submit(level,new DestructionRequest(id,sourceId,owner,seed,center,direction,profile,incident,snapUsed),true,blocksAllowed,source);
+        boolean submitted=WeaponDestructionService.get(level).submit(level,new DestructionRequest(id,sourceId,owner,seed,center,direction,profile,incident,snapUsed),true,blocksAllowed,source,customFeedback);
         if(submitted){
             com.yourname.radaraddon.observer.ReplayCombatHooks.blast(level,id,source);
             UUID shooter=com.yourname.radaraddon.campaign.CampaignCombat.owner(source);

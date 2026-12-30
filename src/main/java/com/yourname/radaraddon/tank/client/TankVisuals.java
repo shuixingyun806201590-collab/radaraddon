@@ -1,6 +1,8 @@
 package com.yourname.radaraddon.tank.client;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.yourname.radaraddon.cannon.BlastProfile;
+import com.yourname.radaraddon.cannon.CannonShake;
 import com.yourname.radaraddon.client.*;
 import com.yourname.radaraddon.tank.TankAmmoKind;
 import com.yourname.radaraddon.tank.TankEffects;
@@ -31,6 +33,10 @@ public final class TankVisuals {
     private static final ImmediateMeshGuard MESH=ImmediateMeshGuard.worldGlow("tank.flash",131072);
     private static final TankPlumeBatch BATCH=new TankPlumeBatch();
     private static ClientLevel world;
+
+    private static boolean explosive(TankEffects e) {
+        return e.event().equals("impact") && e.kind()!=null && e.kind().explosionFlash();
+    }
 
     private static final class Pulse {
         final long born;
@@ -63,6 +69,7 @@ public final class TankVisuals {
                 case "fire" -> (int)SMOKE_TICKS;
                 case "vent" -> 80;
                 case "trace" -> 2;
+                case "impact" -> explosive(e) ? BlastProfile.of(e.caliber()).smokeTicks : 30;
                 default -> 30;
             };
             Vec3 hit=null;
@@ -98,6 +105,10 @@ public final class TankVisuals {
         double d=mc.gameRenderer.getMainCamera().getPosition().distanceTo(at);
         if(!Double.isFinite(d) || !Double.isFinite(e.dir().lengthSqr())) return;
         if(!e.event().equals("trace")) TankAudio.receive(e,d);
+        if(explosive(e)) {
+            var fx=BlastProfile.of(e.caliber());
+            ClientRecoilHandler.cannonPulse(world,CannonShake.delay(d),fx.shakeTicks,fx.pulse(d));
+        }
         switch(e.event()) {
             case "fire" -> {
                 if (d>400) return;
@@ -330,30 +341,71 @@ public final class TankVisuals {
         }
     }
 
+    private static void detonation(TankEffects e,Pulse p,Vec3 at,Vec3 base,double age,BlastProfile fx) {
+        double r=fx.radius, t=age/fx.smokeTicks;
+        if(t>=1) return;
+        double phase=p.seed*.0001;
+        // Dust travels along the surface. Air detonations have no ground ring.
+        if(p.floor>=-2 && age<21) {
+            Vec3 ground=base.add(0,p.floor+.04,0);
+            double wave=clamp((age+.6)/7);
+            double front=r*(1-Math.pow(1-wave,3));
+            if(wave<1) BATCH.pressure(ground,front,.39*(1-wave*wave));
+            for(int i=0;i<18;i++) {
+                double rnd=noise(p.seed+73*i), a=phase+i*2.4;
+                double spread=front*(.76+.28*rnd)+age*.033;
+                Vec3 swirl=ground.add(spread*Math.cos(a),age*(.034+.027*rnd),spread*Math.sin(a));
+                BATCH.puff(SMOKE,swirl,r*(.19+.11*rnd+.012*age),a+age*.11,0xc2a886,.73*(1-age/21));
+            }
+        }
+        Vec3 focus=base.add(p.normal.scale(.29*r));
+        double smokeR=.5*fx.smokeDiameter;
+        double lift=1-Math.exp(-age*.052);
+        for(int i=0;i<9;i++) {
+            double rnd=noise(p.seed+37*i), a=phase+i*2.4+age*(.018+.023*rnd);
+            double h=i/8., w=(.13+.28*rnd)*smokeR*lift;
+            Vec3 pos=focus.add(Math.cos(a)*w,smokeR*(h*2.92+.16)*lift,Math.sin(a)*w);
+            double opacity=(.52+.44*rnd)*smooth(age*.28)*(1-smooth(t));
+            BATCH.puff(SMOKE,pos,smokeR*(.45+.43*h+.17*rnd)*(.53+.69*lift),
+                    a+age*.037,tint(0x272524,0x868481,.22*rnd+.78*t),opacity);
+        }
+        if(age<fx.flashTicks) {
+            double u=age/fx.flashTicks;
+            double radius=r*(1-.36*Math.pow(1-u,4));
+            BATCH.puff(FLAME,focus,radius,phase+.29*u,0xffffff,1-u*u);
+            for(int i=0;i<4;i++) {
+                double a=phase+i*2.4, f=noise(p.seed+13*i);
+                Vec3 lobe=focus.add(radius*.46*Math.cos(a),radius*f*.39,radius*.46*Math.sin(a));
+                BATCH.puff(FLAME,lobe,radius*(.41+.12*f),a-u*.27,0xffe4c6,.79*(1-u*u));
+            }
+            if(e.kind()==TankAmmoKind.HEATFS)
+                BATCH.taper(JET,at,at.add(e.dir().scale(1.65*r)),.096*r,0,0xffda91,.93*(1-u));
+        }
+    }
+
     private static void impact(TankEffects e,Pulse p,Vec3 at,double age) {
-        boolean blast=e.event().equals("impact") && e.kind()!=null && e.kind().explosionFlash();
+        BlastProfile fx=explosive(e) ? BlastProfile.of(e.caliber()) : null;
         Vec3 normal=p.normal;
         Vec3 base=at.add(normal.scale(.045));
-        if(blast && age<4) {
-            BATCH.puff(FLAME,base.add(normal.scale(.55)),2.1+age*.22,.32,0xffffff,1-age*.25);
-            if(e.kind()==TankAmmoKind.HEATFS)
-                BATCH.taper(JET,at,at.add(e.dir().scale(5)),.32,0,0xffda91,.93-age*.23);
-        }
+        if(fx!=null) detonation(e,p,at,base,age,fx);
         Vec3 u=TankPlumeBatch.across(normal),v=normal.cross(u);
         if(e.kind()==TankAmmoKind.APFSDS && e.event().equals("impact")) {
             penetration(p,base,normal,u,v,age);
             return;
         }
-        if(!blast && p.mark && age<30)
+        if(fx==null && p.mark && age<30)
             BATCH.panel(SOOT,base,u.scale(.17),v.scale(.15),0x1c1917,1-smooth((age-16)/14));
         if(age>=19) return;
-        Vec3 cloud=base.add(normal.scale(.12+age*.052)).add(0,age*.052,0);
-        for(int i=0;i<5;i++) {
-            double f=noise(p.seed+i), a=i*2.4;
-            Vec3 c=cloud.add(u.scale(Math.cos(a)*(.13+.035*age))).add(v.scale(Math.sin(a)*(.1+.023*age)));
-            BATCH.puff(SMOKE,c,(blast?.9:.31)+age*.048+f*.28,a+age*.14,blast?0x847872:0xe1ded4,.74*(1-age/19));
+        if(fx==null) {
+            Vec3 cloud=base.add(normal.scale(.12+age*.052)).add(0,age*.052,0);
+            for(int i=0;i<5;i++) {
+                double f=noise(p.seed+i), a=i*2.4;
+                Vec3 c=cloud.add(u.scale(Math.cos(a)*(.13+.035*age))).add(v.scale(Math.sin(a)*(.1+.023*age)));
+                BATCH.puff(SMOKE,c,.31+age*.048+f*.28,a+age*.14,0xe1ded4,.74*(1-age/19));
+            }
         }
-        for(int i=0;i<SPARKS;i++) {
+        int count=fx==null ? SPARKS : fx.sparks;
+        for(int i=0;i<count;i++) {
             int k=p.seed+31*i;
             double rnd=noise(k), t=age+.35+noise(k+1)*1.08;
             double fade=1-smooth(t/(10+8*rnd));
@@ -361,6 +413,7 @@ public final class TankVisuals {
             double a=noise(k+2)*2*Math.PI, scatter=.19+.69*noise(k+3);
             Vec3 velocity=u.scale(Math.cos(a)*scatter).add(v.scale(Math.sin(a)*scatter))
                     .add(normal.scale(.12+.44*rnd)).add(0,.16,0);
+            if(fx!=null) velocity=velocity.scale(fx.speed);
             Vec3 end=spark(base,velocity,t,p.floor);
             Vec3 start=spark(base,velocity,t-.07-.13*noise(k+4),p.floor);
             int color=tint(0xd25216,0xffefb2,fade*(.42+.58*noise(k+5)));

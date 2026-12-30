@@ -1,11 +1,8 @@
 package com.yourname.radaraddon.client.rcws;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.VertexFormat;
 import com.yourname.radaraddon.RadarAddonMod;
-import com.yourname.radaraddon.client.ImmediateMeshGuard;
+import com.yourname.radaraddon.cannon.client.CannonTraces;
+import com.yourname.radaraddon.client.ShaderPipelineCompat;
 import com.yourname.radaraddon.network.RcwsImpactPacket;
 import com.yourname.radaraddon.network.RcwsShotPacket;
 import com.yourname.radaraddon.rcws.RcwsBallistics;
@@ -14,7 +11,6 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
@@ -23,19 +19,17 @@ import net.minecraftforge.event.level.LevelEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
-/** Client tracers from Shot/Impact. Own buffer. Does not decide hits. */
+/** Interpolate the shot stream for the shared glow pass. Impacts stay server authoritative. */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT)
 public final class RcwsTracerRenderer {
 
     private static final int MAX = 512;
-    private static final ImmediateMeshGuard MESH = ImmediateMeshGuard.worldGlow("rcws-tracer", 8192);
     private static final List<RcwsTrace> LIVE = new ArrayList<>();
 
     private RcwsTracerRenderer() {}
 
     public static void onShot(RcwsShotPacket pkt) {
         if (pkt == null) return;
-        if (pkt.weapon == RcwsRound.MG && (pkt.roundId % 3) != 0) return;
         Minecraft mc = Minecraft.getInstance();
         long now = mc.level == null ? pkt.serverTick : mc.level.getGameTime();
         RcwsBallistics.Spec spec = pkt.weapon == RcwsRound.MG ? RcwsBallistics.MG : RcwsBallistics.CANNON;
@@ -79,52 +73,31 @@ public final class RcwsTracerRenderer {
 
     @SubscribeEvent
     public static void onRender(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) return;
-        if (LIVE.isEmpty()) return;
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES || LIVE.isEmpty()
+                || ShaderPipelineCompat.shadowPass()) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;
-        if (!MESH.tryEnter()) return;
         long game = mc.level.getGameTime();
         Vec3 cam = event.getCamera().getPosition();
-        try {
-            RenderSystem.enableBlend();
-            RenderSystem.defaultBlendFunc();
-            RenderSystem.setShader(GameRenderer::getPositionColorShader);
-            BufferBuilder buf = MESH.begin(VertexFormat.Mode.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
-            Iterator<RcwsTrace> it = LIVE.iterator();
-            int drawn = 0;
-            while (it.hasNext()) {
-                RcwsTrace t = it.next();
-                while (t.tick < game && t.age < t.spec.lifeTicks() && !t.dead) {
-                    t.pos = RcwsBallistics.step(t.pos, t.vel, t.spec);
-                    t.vel = RcwsBallistics.stepVel(t.vel, t.spec);
-                    t.tick++;
-                    t.age++;
-                }
-                if (t.age > t.spec.lifeTicks() || t.dead) {
-                    it.remove();
-                    continue;
-                }
-                RcwsBallistics.Vec3d tip = RcwsBallistics.step(t.pos, t.vel, t.spec);
-                if (drawn < MAX) {
-                    float g = t.spec == RcwsBallistics.MG ? 0.85f : 0.55f;
-                    float b = t.spec == RcwsBallistics.MG ? 0.2f : 0.15f;
-                    vertex(buf, cam, t.pos, 1f, g, b, 0.95f);
-                    vertex(buf, cam, tip, 1f, g, b, 0.15f);
-                    drawn++;
-                }
+        Iterator<RcwsTrace> it = LIVE.iterator();
+        while (it.hasNext()) {
+            RcwsTrace t = it.next();
+            while (t.tick < game && t.age < t.spec.lifeTicks() && !t.dead) {
+                t.pos = RcwsBallistics.step(t.pos, t.vel, t.spec);
+                t.vel = RcwsBallistics.stepVel(t.vel, t.spec);
+                t.tick++;
+                t.age++;
             }
-            if (drawn > 0) MESH.drawIfBuilding();
-            else MESH.discardQuiet();
-        } catch (Throwable t) {
-            MESH.discardQuiet();
-        } finally {
-            RenderSystem.disableBlend();
-            MESH.exit();
+            if (t.age >= t.spec.lifeTicks() || t.dead) {
+                it.remove();
+                continue;
+            }
+            double speed=t.spec.speedPerTick();
+            double u=Math.min(event.getPartialTick(),t.spec.rangeBlocks()/speed-t.age);
+            double vx=t.vel.x()*.05, vy=t.vel.y()*.05, vz=t.vel.z()*.05;
+            CannonTraces.vehicle(mc.level,t.spec==RcwsBallistics.MG,
+                    t.pos.x()-cam.x+u*vx,t.pos.y()-cam.y+u*vy,t.pos.z()-cam.z+u*vz,
+                    vx,vy,vz,speed*(t.age+u));
         }
-    }
-
-    private static void vertex(BufferBuilder buf, Vec3 cam, RcwsBallistics.Vec3d p, float r, float g, float b, float a) {
-        buf.vertex(p.x() - cam.x, p.y() - cam.y, p.z() - cam.z).color(r, g, b, a).endVertex();
     }
 }

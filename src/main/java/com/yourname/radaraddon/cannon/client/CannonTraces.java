@@ -21,6 +21,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.level.material.FogType;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
@@ -41,9 +43,25 @@ public final class CannonTraces {
     private static final ImmediateMeshGuard SMOKE = ImmediateMeshGuard.worldColor("cannon-ribbons", 65536);
     private static final CannonTrailMesh TRAIL = new CannonTrailMesh();
     private static final CannonSmokeTrails TRAILS = new CannonSmokeTrails();
+    // Per-render observations from existing vehicle rounds. They never join the flight manager.
+    private static final double[] VEHICLES = new double[CAPACITY * 8];
+    private static int vehicleSize;
     private static ClientLevel world;
 
     private CannonTraces() {}
+
+    /** Called from AFTER_ENTITIES. Coordinates are relative to the same view as AFTER_PARTICLES. */
+    public static void vehicle(ClientLevel level, boolean light, double x, double y, double z,
+                               double vx, double vy, double vz, double traveled) {
+        if(level==null || level!=Minecraft.getInstance().level || vehicleSize>=VEHICLES.length
+                || !(traveled>0) || !(x*x+y*y+z*z<480*480) || !(vx*vx+vy*vy+vz*vz>1e-8)) return;
+        if(world!=level) { reset(); world=level; }
+        int n=vehicleSize;
+        VEHICLES[n]=x; VEHICLES[n+1]=y; VEHICLES[n+2]=z;
+        VEHICLES[n+3]=vx; VEHICLES[n+4]=vy; VEHICLES[n+5]=vz;
+        VEHICLES[n+6]=traveled; VEHICLES[n+7]=light ? 1 : 0;
+        vehicleSize+=8;
+    }
 
     public static void receive(CannonTracePacket packet) {
         ClientLevel level = Minecraft.getInstance().level;
@@ -100,12 +118,15 @@ public final class CannonTraces {
     }
 
     @SubscribeEvent public static void render(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES || (ACTIVE.isEmpty() && TRAILS.size() == 0)
+        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_SKY) vehicleSize=0;
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_PARTICLES) return;
+        int vehicles=vehicleSize;
+        vehicleSize=0;
+        if ((ACTIVE.isEmpty() && TRAILS.size() == 0 && vehicles==0)
                 || world != Minecraft.getInstance().level || ParticleWaterDepth.skipFrame()) return;
         Vec3 eye = event.getCamera().getPosition();
         double far = RenderSystem.getShaderFogEnd();
         if (!(far > 0)) far = 160;
-        far = Math.min(320, far);
         double near = Math.min(far - .001, RenderSystem.getShaderFogStart());
         if (!MESH.tryEnter()) return;
         WorldRenderState state = null;
@@ -119,18 +140,23 @@ public final class CannonTraces {
             RenderSystem.disableCull();
             RenderSystem.enableBlend();
             Matrix4f pose = event.getPoseStack().last().pose();
-            TRAIL.frame(near, far, Minecraft.getInstance().getWindow().getHeight(), event.getProjectionMatrix().m11());
+            var mc = Minecraft.getInstance();
+            TRAIL.frame(near, far, mc.getWindow().getHeight(), event.getProjectionMatrix().m11());
+            TRAIL.clearAir = event.getCamera().getFluidInCamera()==FogType.NONE && mc.player!=null
+                    && !mc.player.hasEffect(MobEffects.BLINDNESS) && !mc.player.hasEffect(MobEffects.DARKNESS);
             double partial = event.getPartialTick();
             VertexConsumer smoke = SMOKE.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
-            if (!ACTIVE.isEmpty()) {
+            if (!ACTIVE.isEmpty() || vehicles!=0) {
                 VertexConsumer glow = MESH.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
                 for (CannonStreak streak : ACTIVE.values()) {
-                    if (!streak.loaded) continue;
                     double fraction = streak.terminal ? 1 : partial;
-                    if (!streak.rewound)
+                    if (streak.loaded && !streak.rewound)
                         TRAIL.smoke(pose, smoke, eye, streak.id, streak.fx, streak.from, streak.to, fraction, 0, streak.smokeColor);
                     if (streak.tracer) TRAIL.light(pose, glow, eye, streak, fraction);
                 }
+                for(int n=0;n<vehicles;n+=8)
+                    TRAIL.vehicle(pose,glow,smoke,VEHICLES[n+7]!=0,VEHICLES[n],VEHICLES[n+1],VEHICLES[n+2],
+                            VEHICLES[n+3],VEHICLES[n+4],VEHICLES[n+5],VEHICLES[n+6]);
             }
             for (int i = TRAILS.size() - 1; i >= 0 && TRAIL.hasBudget(); i--) {
                 CannonSmokeSpan span = TRAILS.get(i);
@@ -138,7 +164,7 @@ public final class CannonTraces {
             }
             RenderSystem.defaultBlendFunc();
             SMOKE.drawIfBuilding();
-            if (!ACTIVE.isEmpty()) {
+            if (!ACTIVE.isEmpty() || vehicles!=0) {
                 RenderSystem.blendFunc(GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE);
                 MESH.drawIfBuilding();
             }
@@ -151,6 +177,7 @@ public final class CannonTraces {
     }
 
     private static void reset() {
+        vehicleSize=0;
         ACTIVE.clear();
         TRAILS.clear();
         world = null;
@@ -171,7 +198,7 @@ final class CannonStreak {
     final CannonAmmo ammo;
     final int id;
     final boolean tracer;
-    final Vec3[] path = new Vec3[4]; // newest first, path[0] == from
+    final Vec3[] path = new Vec3[8]; // newest first, path[0] == from
     private static final BlockPos.MutableBlockPos LIGHT = new BlockPos.MutableBlockPos();
     Vec3 from, to, velocity, hit;
     int age, count, smokeColor;
@@ -200,16 +227,16 @@ final class CannonStreak {
             terminal = true;
         }
         loaded = WorldShipRayClip.loadedColumns(level, from, to);
-        if (loaded) {
-            count = Math.min(count + 1, path.length);
-            System.arraycopy(path, 0, path, 1, count - 1);
-            path[0] = from;
-            if (fx.smokeLife() > 0) {
-                int light = level.getMaxLocalRawBrightness(LIGHT.set(from.x, from.y, from.z));
-                int gray = 46 + light * 10;
-                smokeColor = ((gray - 6) << 16) | (gray << 8) | (gray + 5);
-            }
-        } else count = 0; // never bridge a gap in the client's terrain
+        // Emission follows the same mathematical flight through missing columns as the server.
+        // Only smoke requires a local light sample. No terrain is requested to draw the core.
+        count = Math.min(count + 1, path.length);
+        System.arraycopy(path, 0, path, 1, count - 1);
+        path[0] = from;
+        if (loaded && fx.smokeLife() > 0) {
+            int light = level.getMaxLocalRawBrightness(LIGHT.set(from.x, from.y, from.z));
+            int gray = 46 + light * 10;
+            smokeColor = ((gray - 6) << 16) | (gray << 8) | (gray + 5);
+        }
         if (hit != null) limit();
     }
 
@@ -237,6 +264,7 @@ final class CannonStreak {
  *  Positions are camera relative. All dimensions in the profile are full world-space widths. */
 final class CannonTrailMesh {
     private double near, far, pixel, sx, sy, sz;
+    boolean clearAir = true;
     private static final int MAX_PIECES = 6144;
     private int pieces;
 
@@ -276,48 +304,69 @@ final class CannonTrailMesh {
         double x = s.from.x - eye.x + (s.to.x - s.from.x) * fraction;
         double y = s.from.y - eye.y + (s.to.y - s.from.y) * fraction;
         double z = s.from.z - eye.z + (s.to.z - s.from.z) * fraction;
-        double d = Math.sqrt(x*x + y*y + z*z);
-        if (d >= far || d < .01) return;
-        CannonVisuals fx = s.fx;
-        double speed = s.velocity.length();
-        double length = fx.length(speed);
-        // Smoothly reveal the ribbon at launch, never extend it backwards through the gun.
         Vec3 back = s.path[s.count - 1];
-        length = Math.min(length, Math.sqrt(back.distanceToSqr(x + eye.x, y + eye.y, z + eye.z)));
-        if (length < 1e-6) return;
-        // Subpixel protection starts strictly past 150 m. Never widen a close trace.
-        double width = fx.haloWidth();
-        if (d > 150) width = Math.max(width, .65 * d * pixel * Math.min(1, (d - 150) / 25));
+        ribbon(m,out,eye,s,fraction,s.fx,s.ammo,x,y,z,s.velocity.x,s.velocity.y,s.velocity.z,
+                Math.sqrt(back.distanceToSqr(x+eye.x,y+eye.y,z+eye.z)));
+    }
+
+    void vehicle(Matrix4f m,VertexConsumer out,VertexConsumer smoke,boolean light,double x,double y,double z,
+                 double vx,double vy,double vz,double traveled) {
+        var fx=CannonVisuals.of(light?AircraftCannonProfile.HMG_127:AircraftCannonProfile.SINGLE_30);
+        ribbon(m,out,Vec3.ZERO,null,0,fx,CannonAmmo.API,x,y,z,vx,vy,vz,traveled);
+        if(light || !hasBudget())return;
+        double d=Math.sqrt(x*x+y*y+z*z);
+        double span=Math.min(traveled,Math.sqrt(vx*vx+vy*vy+vz*vz)*fx.smokeLife());
+        if(d>=far || span<1e-4)return;
+        double t=span/Math.sqrt(vx*vx+vy*vy+vz*vz);
+        double width=Math.max(fx.smokeWidth(),d*Math.min(.003,1.4*pixel));
+        side(x,y,z,vx,vy,vz);
+        band(smoke,m,0xbbc2c6,0,x,y,z,width*.22,255*fx.smokeAlpha()*fog(d),
+                x-vx*t,y-vy*t+.06,z-vz*t,width*.5,0);
+        pieces++;
+    }
+
+    private void ribbon(Matrix4f m,VertexConsumer out,Vec3 eye,CannonStreak s,double fraction,CannonVisuals fx,
+                        CannonAmmo ammo,double x,double y,double z,double vx,double vy,double vz,double traveled) {
+        double d = Math.sqrt(x*x + y*y + z*z);
+        if (d < .01 || d >= (clearAir ? Math.max(480,far) : far)) return;
+        double speed = Math.sqrt(vx*vx + vy*vy + vz*vz);
+        double length = fx.revealedLength(speed,traveled);
+        if (length < 1e-6 || speed < 1e-6) return;
+        double width = fx.haloWidth(d,pixel);
         double core = width * fx.coreWidth() / fx.haloWidth();
-        int coreRgb = fx.coreColor(s.ammo), haloRgb = fx.haloColor(s.ammo);
-        double a = 255 * fog(d), glow = a * (s.ammo == CannonAmmo.APDS ? .33 : .68);
-        side(x, y, z, s.velocity.x, s.velocity.y, s.velocity.z);
+        int coreRgb = fx.coreColor(ammo), haloRgb = fx.haloColor(ammo);
+        double a = 255 * visibility(d), glow = a * (fx.mm() == 12 ? .85 : .98);
+        side(x, y, z, vx, vy, vz);
         // Seen straight down the barrel the longitudinal ribbon projects to zero area.
         // Close its head with a soft cross-section, fading it away at oblique angles.
-        double facing = Math.abs(x*s.velocity.x + y*s.velocity.y + z*s.velocity.z) / (d * speed);
-        if (facing > .994) {
-            double alpha = Math.min(1, (facing - .994) / .006);
-            double ux = (sy*s.velocity.z - sz*s.velocity.y) / speed;
-            double uy = (sz*s.velocity.x - sx*s.velocity.z) / speed;
-            double uz = (sx*s.velocity.y - sy*s.velocity.x) / speed;
+        double facing = Math.abs(x*vx + y*vy + z*vz) / (d * speed);
+        if (facing > .98) {
+            double alpha = Math.min(1, (facing - .98) / .02);
+            double ux = (sy*vz - sz*vy) / speed;
+            double uy = (sz*vx - sx*vz) / speed;
+            double uz = (sx*vy - sy*vx) / speed;
             cap(out,m,x,y,z,ux,uy,uz,haloRgb,width*.5,glow*alpha);
             cap(out,m,x,y,z,ux,uy,uz,coreRgb,core*.5,a*alpha);
         }
-        // Follow the actual swept polyline back from the head. Do not draw behind the muzzle,
-        // extrapolate through unloaded columns or lose a long tail when crossing a tick boundary.
+        // Walk backward along the swept path. Clip at the muzzle and at confirmed contacts.
         double walked = 0;
-        for (int i = 0; i < s.count && walked < length; i++) {
-            Vec3 previous = s.path[i];
-            double dx = previous.x - eye.x - x, dy = previous.y - eye.y - y, dz = previous.z - eye.z - z;
+        int segments=s==null ? 3 : s.count;
+        for (int i = 0; i < segments && walked < length; i++) {
+            Vec3 previous = s==null ? null : s.path[i];
+            double stride=length/(3*speed);
+            double dx = previous==null ? -vx*stride : previous.x - eye.x - x;
+            double dy = previous==null ? -vy*stride : previous.y - eye.y - y;
+            double dz = previous==null ? -vz*stride : previous.z - eye.z - z;
             double span = Math.sqrt(dx*dx + dy*dy + dz*dz);
             if (span < 1e-6) continue;
             double step = Math.min(span, length - walked);
             double u = 1 - walked / length, v = 1 - (walked + step) / length;
             double bx = x + dx * (step / span), by = y + dy * (step / span), bz = z + dz * (step / span);
-            double r0 = .16 + .34 * u, r1 = .16 + .34 * v;
-            band(out,m,haloRgb,0, x,y,z,width*r0,glow*u, bx,by,bz,width*r1,glow*v);
-            band(out,m,coreRgb,1, x,y,z,core*r0,a*u, bx,by,bz,core*r1,a*v);
-            if (fx.mm() >= 57 && u > .18 && v <= .18) {
+            double r0 = .5*u*(2-u), r1 = .5*v*(2-v);
+            double h0 = u*u*(3-2*u), h1 = v*v*(3-2*v);
+            band(out,m,haloRgb,.18, x,y,z,width*r0,glow*h0, bx,by,bz,width*r1,glow*h1);
+            band(out,m,coreRgb,.64, x,y,z,core*r0,a*h0, bx,by,bz,core*r1,a*h1);
+            if (s!=null && fx.mm() >= 57 && u > .18 && v <= .18) {
                 double f = (u - .18) / (u - v);
                 double off = width * Math.sin(s.id + 1.7 * (s.age + fraction));
                 double t = width * .085;
@@ -331,11 +380,20 @@ final class CannonTrailMesh {
         }
     }
 
+    // Keep terrain fog for the smoke. Direct emission loses contrast more slowly in air,
+    // and still uses the normal depth buffer and the camera's immersion/vision limits.
+    private double visibility(double distance) {
+        double f=fog(distance);
+        if (!clearAir || f==1) return f;
+        double end=Math.max(480,far);
+        return Math.max(f,.80*Math.min(1,(end-distance)/80));
+    }
+
     private void cap(VertexConsumer out, Matrix4f m, double x, double y, double z,
                      double ux, double uy, double uz, int color, double radius, double alpha) {
         for (int sign = -1; sign <= 1; sign += 2) {
             double w = sign * radius;
-            band(out,m,color,0, x,y,z,radius,alpha, x+ux*w,y+uy*w,z+uz*w,.45*radius,0);
+            band(out,m,color,.18, x,y,z,radius,alpha, x+ux*w,y+uy*w,z+uz*w,.28*radius,0);
         }
     }
 
@@ -352,6 +410,8 @@ final class CannonTrailMesh {
         double slope = dx*.48 + dz*.39 + dy*.31;
         int n = d < 88 && fx.mm() >= 30 ? 3 : 1;
         double alpha = 255 * fx.smokeAlpha() * fog(d);
+        double width = fx.smokeWidth();
+        if(fx.mm()==20 || fx.mm()==30) width=Math.max(width,d*Math.min(.003,1.4*pixel));
         double ax = 0, ay = 0, az = 0, aw = 0, aa = 0;
         for (int k = 0; k <= n && hasBudget(); k++) {
             double u = fraction * k / n;
@@ -362,7 +422,7 @@ final class CannonTrailMesh {
             double bx = x + dx*u + spread*(.44*curl + .52);
             double by = y + dy*u + spread*(.40*rise + .81);
             double bz = z + dz*u + spread*(.39*rise - .31);
-            double bw = fx.smokeWidth() * (.155 + .345 * Math.sqrt(t)) * (.89 + .11*rise);
+            double bw = width * (.155 + .345 * Math.sqrt(t)) * (.89 + .11*rise);
             double ba = alpha * (1-t) * (1-t*t) * (.89 + .11*curl);
             if (k > 0 && Math.max(aa,ba) > 1) {
                 band(out,m,rgb,0,ax,ay,az,aw,aa,bx,by,bz,bw,ba);
