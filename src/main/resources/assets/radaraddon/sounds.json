@@ -1,4 +1,7 @@
 {
+  "dive_whistle_near_loop": {"sounds": [{"name": "radaraddon:dive_siren_near_loop", "attenuation_distance": 960}]},
+  "dive_whistle_far_loop": {"sounds": [{"name": "radaraddon:dive_siren_far_loop", "attenuation_distance": 960}]},
+  "dive_whistle_cockpit_loop": {"sounds": [{"name": "radaraddon:dive_siren_cockpit_loop", "attenuation_distance": 960}]},
   "tank.tail": {"sounds": [{"name": "radaraddon:tank/tail", "attenuation_distance": 2048}]},
   "tank.far_tail": {"sounds": [{"name": "radaraddon:tank/far_tail", "attenuation_distance": 2048}]},
   "tank.pierce": {"sounds": [{"name": "radaraddon:tank/pierce", "attenuation_distance": 2048}]},

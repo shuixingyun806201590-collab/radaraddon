@@ -1,0 +1,288 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "style": "compact_fairing",
+        "horizontal_facing": "north"
+      },
+      "apply": {
+        "model": "radaraddon:block/dive_siren_compact",
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "style": "compact_fairing",
+        "horizontal_facing": "east"
+      },
+      "apply": {
+        "model": "radaraddon:block/dive_siren_compact",
+        "x": 0,
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "style": "compact_fairing",
+        "horizontal_facing": "south"
+      },
+      "apply": {
+        "model": "radaraddon:block/dive_siren_compact",
+        "x": 0,
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "style": "compact_fairing",
+        "horizontal_facing": "west"
+      },
+      "apply": {
+        "model": "radaraddon:block/dive_siren_compact",
+        "x": 0,
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "style": "compact_fairing",
+        "horizontal_facing": "north",
+        "facing": "down"
+      },
+      "apply": {
+        "model": "radaraddon:block/dive_siren_mount",
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "style": "compact_fairing",
+        "horizontal_facing": "east",
+        "facing": "down"
+      },
+      "apply": {
+        "model": "radaraddon:block/dive_siren_mount",
+        "x": 0,
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "style": "compact_fairing",
+        "horizontal_facing": "south",
+        "facing": "down"
+      },
+      "apply": {
+        "model": "radaraddon:block/dive_siren_mount",
+        "x": 0,
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "style": "compact_fairing",
+        "horizontal_facing": "west",
+        "facing": "down"
+      },
+      "apply": {
+        "model": "radaraddon:block/dive_siren_mount",
+        "x": 0,
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "style": "compact_fairing",
+        "horizontal_facing": "north",
+        "facing": "up"
+      },
+      "apply": {
+        "model": "radaraddon:block/dive_siren_mount",
+        "x": 180,
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "style": "compact_fairing",
+        "horizontal_facing": "east",
+        "facing": "up"
+      },
+      "apply": {
+        "model": "radaraddon:block/dive_siren_mount",
+        "x": 180,
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "style": "compact_fairing",
+        "horizontal_facing": "south",
+        "facing": "up"
+      },
+      "apply": {
+        "model": "radaraddon:block/dive_siren_mount",
+        "x": 180,
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "style": "compact_fairing",
+        "horizontal_facing": "west",
+        "facing": "up"
+      },
+      "apply": {
+        "model": "radaraddon:block/dive_siren_mount",
+        "x": 180,
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "style": "wing_pod",
+        "horizontal_facing": "north",
+        "facing": "north|south|west|east"
+      },
+      "apply": {
+        "model": "radaraddon:block/dive_siren_wing",
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "style": "wing_pod",
+        "horizontal_facing": "east",
+        "facing": "north|south|west|east"
+      },
+      "apply": {
+        "model": "radaraddon:block/dive_siren_wing",
+        "x": 0,
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "style": "wing_pod",
+        "horizontal_facing": "south",
+        "facing": "north|south|west|east"
+      },
+      "apply": {
+        "model": "radaraddon:block/dive_siren_wing",
+        "x": 0,
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "style": "wing_pod",
+        "horizontal_facing": "west",
+        "facing": "north|south|west|east"
+      },
+      "apply": {
+        "model": "radaraddon:block/dive_siren_wing",
+        "x": 0,
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "style": "wing_pod",
+        "horizontal_facing": "north",
+        "facing": "down"
+      },
+      "apply": {
+        "model": "radaraddon:block/dive_siren_pod",
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "style": "wing_pod",
+        "horizontal_facing": "east",
+        "facing": "down"
+      },
+      "apply": {
+        "model": "radaraddon:block/dive_siren_pod",
+        "x": 0,
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "style": "wing_pod",
+        "horizontal_facing": "south",
+        "facing": "down"
+      },
+      "apply": {
+        "model": "radaraddon:block/dive_siren_pod",
+        "x": 0,
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "style": "wing_pod",
+        "horizontal_facing": "west",
+        "facing": "down"
+      },
+      "apply": {
+        "model": "radaraddon:block/dive_siren_pod",
+        "x": 0,
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "style": "wing_pod",
+        "horizontal_facing": "north",
+        "facing": "up"
+      },
+      "apply": {
+        "model": "radaraddon:block/dive_siren_pod",
+        "x": 180,
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "style": "wing_pod",
+        "horizontal_facing": "east",
+        "facing": "up"
+      },
+      "apply": {
+        "model": "radaraddon:block/dive_siren_pod",
+        "x": 180,
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "style": "wing_pod",
+        "horizontal_facing": "south",
+        "facing": "up"
+      },
+      "apply": {
+        "model": "radaraddon:block/dive_siren_pod",
+        "x": 180,
+        "y": 0
+      }
+    },
+    {
+      "when": {
+        "style": "wing_pod",
+        "horizontal_facing": "west",
+        "facing": "up"
+      },
+      "apply": {
+        "model": "radaraddon:block/dive_siren_pod",
+        "x": 180,
+        "y": 90
+      }
+    }
+  ]
+}

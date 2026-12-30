@@ -241,6 +241,18 @@ public final class VsPhysics {
             new Vec3(scale.x(),scale.y(),scale.z()));
    }
 
+   /** Indexed local lookup for ticked devices. The Level overload is safe on both sides. */
+   @Nullable
+   public static org.valkyrienskies.core.api.ships.LoadedShip deviceCarrier(Level level, BlockPos pos) {
+      if (!isLiveLevel(level)) return null;
+      return org.valkyrienskies.mod.common.VSGameUtilsKt.getShipObjectManagingPos(level, pos);
+   }
+
+   public static Vec3 deviceWorldPoint(org.valkyrienskies.core.api.ships.LoadedShip ship, double x, double y, double z) {
+      var p = ship.getTransform().getShipToWorld().transformPosition(x, y, z, new org.joml.Vector3d());
+      return new Vec3(p.x, p.y, p.z);
+   }
+
    // Director read path. Use the Level overloads to keep Minecraft client types off this common class.
    // No reflective ship adapter or all-ships snapshot is involved.
    @Nullable

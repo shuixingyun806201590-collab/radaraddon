@@ -1,0 +1,11 @@
+{
+  "loader": "forge:obj",
+  "automatic_culling": false,
+  "flip_v": false,
+  "shade_quads": true,
+  "ambientocclusion": false,
+  "model": "radaraddon:models/block/dive_siren_rotor.obj",
+  "textures": {
+    "particle": "radaraddon:block/dive_siren"
+  }
+}

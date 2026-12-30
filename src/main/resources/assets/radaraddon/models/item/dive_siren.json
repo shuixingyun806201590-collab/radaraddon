@@ -1,0 +1,154 @@
+{
+  "loader": "forge:separate_transforms",
+  "ambientocclusion": false,
+  "gui_light": "front",
+  "textures": {
+    "particle": "radaraddon:block/dive_siren"
+  },
+  "base": {
+    "loader": "forge:obj",
+    "automatic_culling": false,
+    "flip_v": false,
+    "shade_quads": true,
+    "ambientocclusion": false,
+    "model": "radaraddon:models/block/dive_siren_whole.obj",
+    "textures": {
+      "particle": "radaraddon:block/dive_siren"
+    },
+    "display": {
+      "ground": {
+        "rotation": [
+          0,
+          35,
+          0
+        ],
+        "scale": [
+          0.4,
+          0.4,
+          0.4
+        ]
+      },
+      "fixed": {
+        "rotation": [
+          8,
+          55,
+          0
+        ],
+        "scale": [
+          0.91,
+          0.91,
+          0.91
+        ],
+        "translation": [
+          0,
+          0.95,
+          0
+        ]
+      },
+      "thirdperson_lefthand": {
+        "rotation": [
+          65,
+          12,
+          0
+        ],
+        "scale": [
+          0.54,
+          0.54,
+          0.54
+        ],
+        "translation": [
+          0,
+          3.5,
+          0
+        ]
+      },
+      "thirdperson_righthand": {
+        "rotation": [
+          65,
+          12,
+          0
+        ],
+        "scale": [
+          0.54,
+          0.54,
+          0.54
+        ],
+        "translation": [
+          0,
+          3.5,
+          0
+        ]
+      },
+      "firstperson_lefthand": {
+        "rotation": [
+          10,
+          125,
+          -6
+        ],
+        "scale": [
+          0.52,
+          0.52,
+          0.52
+        ],
+        "translation": [
+          1,
+          2,
+          0
+        ]
+      },
+      "firstperson_righthand": {
+        "rotation": [
+          10,
+          125,
+          -6
+        ],
+        "scale": [
+          0.52,
+          0.52,
+          0.52
+        ],
+        "translation": [
+          1,
+          2,
+          0
+        ]
+      }
+    }
+  },
+  "perspectives": {
+    "gui": {
+      "gui_light": "front",
+      "ambientocclusion": false,
+      "textures": {
+        "particle": "#icon",
+        "icon": "radaraddon:item/dive_siren"
+      },
+      "elements": [
+        {
+          "from": [
+            0,
+            0,
+            8
+          ],
+          "to": [
+            16,
+            16,
+            8
+          ],
+          "shade": false,
+          "faces": {
+            "south": {
+              "uv": [
+                0,
+                0,
+                16,
+                16
+              ],
+              "texture": "#icon"
+            }
+          }
+        }
+      ]
+    }
+  }
+}

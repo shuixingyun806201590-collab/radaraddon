@@ -86,7 +86,7 @@ public final class CreativeSubTabRules {
 				"weaponcontrol", "recon", "bombsight");
 		rule(CreativeSubTab.INFANTRY, "portable", "grenade", "infantry_flash", "mechanized_kit_prop", "medical", "helmet", "gas_mask", "nightvision", "grapple",
 				"soldier", "spawn_egg", "paraglider", "night_vision");
-		rule(CreativeSubTab.VEHICLES, "rotor", "steering", "telegraph", "hover", "submersible", "track", "limb",
+		rule(CreativeSubTab.VEHICLES, "dive_siren", "rotor", "steering", "telegraph", "hover", "submersible", "track", "limb",
 				"crane", "gantry", "#seat", "seatblock", "cockpit", "parachute", "rappel", "airship", "engine",
 				"engin", "landing", "tailhook", "arrest", "emals", "^carrier", "aircraft_bay", "tire", "wheel",
 				"gearbox", "fueltank", "boom", "chute", "static_line", "airc_", "ladder", "drone", "#uav",
@@ -123,7 +123,7 @@ public final class CreativeSubTabRules {
 		section(CreativeSubTab.VEHICLES, "track", "track", "limb");
 		section(CreativeSubTab.VEHICLES, "crane", "crane", "gantry", "boom");
 		section(CreativeSubTab.VEHICLES, "seat", "#seat", "seatblock", "cockpit");
-		section(CreativeSubTab.VEHICLES, "air", "rotor", "landing", "tailhook", "arrest", "emals", "^carrier", "aircraft",
+		section(CreativeSubTab.VEHICLES, "air", "dive_siren", "rotor", "landing", "tailhook", "arrest", "emals", "^carrier", "aircraft",
 				"airship", "#uav", "uavcall", "ucav", "drone", "chute", "parachute", "rappel", "static_line", "trailsmoker");
 		section(CreativeSubTab.VEHICLES, "drive", "engin", "steering", "telegraph", "hover", "submersible", "gearbox",
 				"fueltank", "wheel", "tire", "caritem", "airc_", "ladder");

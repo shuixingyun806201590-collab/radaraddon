@@ -11,6 +11,9 @@ public class ModSounds {
     public static final DeferredRegister<SoundEvent> SOUND_EVENTS = 
         DeferredRegister.create(ForgeRegistries.SOUND_EVENTS, RadarAddonMod.MOD_ID);
     
+    public static final RegistryObject<SoundEvent> DIVE_SIREN_NEAR_LOOP = registerFixed("dive_whistle_near_loop", 960f);
+    public static final RegistryObject<SoundEvent> DIVE_SIREN_FAR_LOOP = registerFixed("dive_whistle_far_loop", 960f);
+    public static final RegistryObject<SoundEvent> DIVE_SIREN_COCKPIT_LOOP = registerFixed("dive_whistle_cockpit_loop", 960f);
     public static final RegistryObject<SoundEvent> FRONT_DISTANT = registerFixed("front.distant", 1400f);
     public static final RegistryObject<SoundEvent> FRONT_INCOMING = registerFixed("front.incoming", 320f);
     public static final RegistryObject<SoundEvent> FRONT_FLYBY = registerFixed("front.flyby", 800f);
