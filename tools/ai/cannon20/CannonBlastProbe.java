@@ -39,6 +39,7 @@ import org.lwjgl.glfw.GLFW;
 /** TK-017 only. Two powered guns and one server TankShot strike the same soil on the same tick. */
 @Mod.EventBusSubscriber(modid="radaraddon", value=Dist.CLIENT)
 public final class CannonBlastProbe {
+    private static final boolean SKY_ONLY = Boolean.getBoolean("cannon20.clearSky");
     private static final boolean ENABLED = Boolean.getBoolean("cannon20.blast") && System.getProperty("tk017.slot")!=null;
     private static final AircraftCannonProfile[] GUNS = {AircraftCannonProfile.HMG_127, AircraftCannonProfile.SINGLE_30};
     private static final Vec3 DOWN = new Vec3(0,-1,0), UP = DOWN.scale(-1);
@@ -102,6 +103,10 @@ public final class CannonBlastProbe {
         check(level.hasChunksAt(origin.offset(-31,-3,-24),origin.offset(31,26,22)),"range not loaded");
         level.getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false,level.getServer());
         level.setDayTime(5600);
+        if(SKY_ONLY) {
+            eye=p.getEyePosition();
+            return;
+        }
         for(int x=-31;x<=31;x++) for(int z=-24;z<=22;z++) {
             int depth=Math.abs(z)<10 && Math.abs(x)<=20 ? 3 : 0;
             for(int y=-depth;y<=0;y++) {
@@ -130,7 +135,7 @@ public final class CannonBlastProbe {
 
     @SubscribeEvent(priority=EventPriority.HIGHEST)
     public static void observe(TickEvent.LevelTickEvent e) {
-        if(!ENABLED || level==null || e.level!=level || e.phase!=TickEvent.Phase.END || fired || failure!=null) return;
+        if(!ENABLED || SKY_ONLY || sky || level==null || e.level!=level || e.phase!=TickEvent.Phase.END || fired || failure!=null) return;
         try {
             for(var shot:AutocannonBallisticsManager.active(level)) {
                 if(shot.tickCount!=0) continue;
@@ -310,7 +315,7 @@ public final class CannonBlastProbe {
     }
 
     private static void range(ServerPlayer player) {
-        if(!third) {
+        if(!third && !SKY_ONLY) {
             // Dismantle the already photographed fixture so it cannot cross the new sky view.
             for(int i=0;i<2;i++) level.removeBlock(gun(i),false);
             for(int x=-31;x<=31;x++) for(int z=-24;z<=22;z++) {
@@ -320,8 +325,10 @@ public final class CannonBlastProbe {
                     if(!level.isEmptyBlock(pos)) level.removeBlock(pos,false);
                 }
             }
+        }
+        if(!third) {
             level.setDayTime(2600);
-            battery=new BlockPos(origin.getX()+32,level.getMaxBuildHeight()-218,origin.getZ()+40);
+            battery=new BlockPos(origin.getX(),level.getMaxBuildHeight()-218,origin.getZ()+16);
             for(int i=0;i<2;i++) {
                 var p=post(i);
                 check(level.hasChunksAt(p.offset(-6,-12,-6),p.offset(6,RISE,6)),"sky columns");
@@ -386,8 +393,8 @@ public final class CannonBlastProbe {
                     if(shot.tracer()) s.tracers[i]++;
                 }
             }
-            if(s.age==55) for(int i=0;i<2;i++) level.removeBlock(post(i).east(),false);
-            if(s.age>56 && s.flying.isEmpty()) {
+            if(s.age==109) for(int i=0;i<2;i++) level.removeBlock(post(i).east(),false);
+            if(s.age>110 && s.flying.isEmpty()) {
                 for(int i=0;i<2;i++) {
                     System.out.println("CBLAST_RANGE "+view()+" lane="+i+" rounds="+s.launched[i]+" arrivals="+s.arrived[i]
                             +" tracerHits="+s.tracers[i]+" distance="+(RISE-.5-(i==0?12.5:22)/16));
@@ -399,8 +406,9 @@ public final class CannonBlastProbe {
         } catch(Throwable ex) { failure=ex; }
     }
 
-    private static void skyFrame(Minecraft mc,int t) {
-        NativeImage image=render(mc,.47f);
+    private static void skyFrame(Minecraft mc,int t) { skyFrame(mc,t,false); }
+    private static void skyFrame(Minecraft mc,int t,boolean rendered) {
+        NativeImage image=rendered ? Screenshot.takeScreenshot(mc.getMainRenderTarget()) : render(mc,.47f);
         int w=image.getWidth(),h=image.getHeight(),a=0,b=0;
         for(int y=h/18;y<h*2/3;y++) for(int x=w/8;x<w*7/8;x++) {
             int c=image.getPixelRGBA(x,y),old=baseline.getPixelRGBA(x,y);
@@ -412,6 +420,21 @@ public final class CannonBlastProbe {
         String info="source=live view="+mc.options.getCameraType()+" tick="+t+" camera="+
                 mc.gameRenderer.getMainCamera().getPosition()+" warmPixels="+a+","+b;
         double score=(1.+a)*(1.+b);
+        // Count bright samples across the whole flight, downweight a single saturated cluster.
+        {
+            int bands=0;
+            for(int lane=0;lane<2;lane++) for(int band=0;band<12;band++) {
+                int visible=0;
+                for(int y=h/12+band*h/18;y<h/12+(band+1)*h/18;y++)
+                    for(int x=lane==0?w/6:w/2;x<(lane==0?w/2:5*w/6);x++) {
+                        int c=image.getPixelRGBA(x,y),old=baseline.getPixelRGBA(x,y);
+                        if ((c&255)>190 && ((c>>8)&255)>140 && (c&255)-(old&255)>36 && ((c>>8)&255)-((old>>8)&255)>14) visible++;
+                    }
+                if (visible>1) bands++;
+            }
+            score=1000.*bands+Math.log(1+score);
+            info+=" bands="+bands;
+        }
         if(score>trailQuality) {
             if(trail!=null) trail.close();
             trail=image;
@@ -433,7 +456,7 @@ public final class CannonBlastProbe {
             return;
         }
         int elapsed=s.age;
-        if(elapsed>=26 && elapsed<60 && elapsed>=sample+2) {
+        if(elapsed>=24 && elapsed<=112 && elapsed>=sample+2) {
             sample=elapsed;
             skyFrame(mc,elapsed);
         }
@@ -444,14 +467,19 @@ public final class CannonBlastProbe {
         trail=baseline=null;
         if(!third) beginSky(mc,true);
         else {
-            check(pictures==5,"picture count");
+            check(pictures==(SKY_ONLY?2:5),"picture count");
             finish(mc,"PASS");
         }
     }
 
     @SubscribeEvent
     public static void frame(TickEvent.RenderTickEvent e) {
-        if(ENABLED && !done && eye!=null && e.phase==TickEvent.Phase.END) frames++;
+        if(ENABLED && !done && eye!=null && e.phase==TickEvent.Phase.END) {
+            frames++;
+            var s=series;
+            if (s!=null && !s.complete && baseline!=null && s.age>=24 && s.age<=112)
+                skyFrame(Minecraft.getInstance(),s.age,true);
+        }
     }
 
     private static void finish(Minecraft mc,String status) throws IOException {
@@ -479,6 +507,7 @@ public final class CannonBlastProbe {
                 frames=0;
             }
             if(sky) { skyTick(mc); return; }
+            if(SKY_ONLY) { beginSky(mc,false); return; }
             if(baseline==null) {
                 if(frames<10 || age<172) return;
                 for(int i=0;i<3;i++) if(!mc.level.getBlockState(cell(i)).is(Blocks.DIRT)) return;

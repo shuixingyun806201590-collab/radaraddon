@@ -47,7 +47,7 @@ public final class RoundDisplay {
 
     private static final class Trace {
         final RoundMotion motion=new RoundMotion();
-        int flags, quiet, ticks;
+        int id, flags, quiet, ticks;
         boolean fresh, light;
         Vec3 direction=Vec3.ZERO;
         AABB bounds;
@@ -75,6 +75,7 @@ public final class RoundDisplay {
             if (trace==null) {
                 if (LIVE.size()>=LIMIT) { AirCombatProbe.visualRejected(); continue; }
                 trace=new Trace();
+                trace.id=id;
                 // The visual stream shares the solid shot ID between gun classes. Freeze the
                 // visual grade at first observation so drag cannot change it mid-flight.
                 float dx=batch.step[p],dy=batch.step[p+1],dz=batch.step[p+2];
@@ -195,7 +196,7 @@ public final class RoundDisplay {
                     pose.pushPose();
                     try {
                         double x=m.x-camera.x-(1-partial)*m.dx, y=m.y-camera.y-(1-partial)*m.dy, z=m.z-camera.z-(1-partial)*m.dz;
-                        if(pass==TRACER) CannonTraces.vehicle(world,t.light,x,y,z,m.dx,m.dy,m.dz,
+                        if(pass==TRACER) CannonTraces.vehicle(world,t.id,t.light,x,y,z,m.dx,m.dy,m.dz,
                                 t.direction.length()*(Math.max(0,t.ticks-1)+partial));
                         pose.translate(x,y,z);
                         AirCombatProbe.visualDraw();

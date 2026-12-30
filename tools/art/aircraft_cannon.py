@@ -15,9 +15,7 @@ SINGLE = "aircraft_cannon_30mm"
 HEAVY = "heavy_rotary_cannon_30mm"
 TWIN = "twin_autocannon_30mm"
 FORTY = "aircraft_cannon_40mm"
-# Black oxide, blued steel, satin flats, very small wear marks, exposed belt.
-COLORS = ("#181A1E", "#2A2E33", "#353A40", "#444A52", "#555C66", "#6E7681",
-          "#8C6D3F", "#B08D57", "#9E4735")
+COLORS = cannon_pixels.PAINT
 N = 12
 
 
@@ -40,7 +38,7 @@ def atlas():
 
     # Axial UV strips. The repeated bands continue through adjacent facets.
     for row, name, width, fill in ((16,"tube",100,2), (26,"spring",30,2),
-                                    (36,"collar",18,2), (46,"buffer",22,3)):
+                                    (36,"collar",18,2), (46,"buffer",22,4)):
         tiles[name] = 4,row+2,4+width,row+6
         draw.rectangle((2,row,6+width,row+7), COLORS[fill])
         for i in range(width):
@@ -50,22 +48,23 @@ def atlas():
             elif name == "tube":
                 c = {0:1, 1:3, 5:3, 6:1, 91:3, 96:1, 97:3, 99:1}.get(i,fill)
             elif name == "buffer":
-                c = {0:0,1:1,2:4,6:2,16:2,19:4,20:1,21:1}.get(i,fill)
+                c = {0:1,1:5,20:5,21:1}.get(i,fill)
             elif name == "collar":
                 c = {0:4,2:1,3:3,8:1,13:1,15:3,17:1}.get(i,fill)
             draw.line((i+4,row,i+4,row+7), COLORS[c])
+        if name == "buffer":
+            draw.line((4,48,25,48), cannon_pixels.GUIDE_SEAM)
+            draw.line((4,49,25,49), COLORS[5])
 
     # Recessed longitudinal rod slot with a glint on its lower lip.
     tiles["slot"] = (4,60,52,79)
     draw.rectangle((2,58,54,81), COLORS[2])
-    draw.rectangle((6,64,50,70), COLORS[1])
-    draw.rectangle((7,65,48,69), COLORS[0])
-    draw.line((7,70,48,70), COLORS[3])
-    draw.line((9,67,44,67), COLORS[2])
+    draw.line((6,66,50,66), COLORS[1])
+    draw.line((7,67,49,67), COLORS[3])
     for x in (7,47):
         for y in (61, 75):
-            draw.rectangle((x,y,x+1,y+1), COLORS[0])
-            draw.line((x,y+2,x+1,y+2), COLORS[4])
+            draw.point((x,y), COLORS[1])
+            draw.point((x,y+1), COLORS[3])
     for x in (38,41,44):
         draw.line((x,73,x,76), COLORS[1])
     tiles["lid"] = (60,60,106,71)
@@ -77,7 +76,7 @@ def atlas():
     draw.line((96,60,96,70), COLORS[3])
     tiles["rim"] = (4,88,20,94)
     draw.rectangle((2,86,22,96),COLORS[7])
-    draw.rectangle((16,86,17,96),COLORS[6])
+    draw.line((16,86,16,96),COLORS[6])
     return img, tiles
 
 
@@ -91,13 +90,12 @@ def heavy_atlas():
         draw.rectangle((start,89,stop-1,114),COLORS[2])
         for i in range(count):
             x = start+4+i*10
-            draw.rectangle((x,93,x+4,110),COLORS[1])
-            draw.rectangle((x+1,94,x+4,108),COLORS[2])
-            draw.line((x+5,93,x+5,110),COLORS[3])
+            draw.line((x,93,x,110),COLORS[1])
+            draw.line((x+1,93,x+1,110),COLORS[3])
         for x in (start+1,stop-3):
             for y in (90,111):
-                draw.rectangle((x,y,x+1,y+1),COLORS[1])
-                draw.point((x,y+1),COLORS[4])
+                draw.point((x,y),COLORS[1])
+                draw.point((x,y+1),COLORS[3])
     for x in (55,60,64,68,72,76,80,84,88,92,97):
         draw.line((x,74,x,85),COLORS[1])
         draw.line((x+1,74,x+1,85),COLORS[3])
@@ -108,9 +106,9 @@ def heavy_atlas():
         draw.line((x,107,x,116),COLORS[7])
         draw.line((x,106,x+1,106),COLORS[8 if i%2 else 4])
     draw.rectangle((104,70,118,84),COLORS[1])
-    draw.rectangle((106,72,115,81),COLORS[3])
-    draw.rectangle((107,73,114,76),COLORS[0])
-    draw.line((107,78,114,78),COLORS[4])
+    draw.rectangle((105,71,117,83),COLORS[2])
+    draw.line((107,76,115,76),COLORS[1])
+    draw.line((107,77,115,77),COLORS[3])
     return img,tiles
 
 
@@ -663,8 +661,37 @@ def export_30(key,housing,hand_scale,half_length,centre,drum=None,suffix="_drum"
     write("models/item/"+key,{**base,"model":f"radaraddon:models/block/{obj}.obj","display":display})
 
 
+# Supply items retain their own palette, including the pixels sampled by the live belt.
+SUPPLY = ("#181A1E", "#2A2E33", "#353A40", "#444A52", "#555C66", "#6E7681",
+          "#8C6D3F", "#B08D57", "#9E4735")
+
+
+def tint(c, v):
+    if c[0] > c[2]:
+        return tuple(max(0,min(255,k + round(v*w))) for k,w in zip(c,(1,.85,.56)))
+    return tuple(max(lo,min(hi,k+v)) for k,lo,hi in zip(c, (24,26,30), (130,139,152)))
+
+
+def stamp_case(img, seed):
+    from random import Random
+    # A small number of connected pixels in a rolled streak. Keep identification paint crisp.
+    rnd = Random(seed)
+    px = img.load()
+    for y in range(img.height):
+        v = 0
+        for x in range(img.width):
+            c = px[x,y]
+            if c[0] > c[1] + 35 or c[2]-c[0] > 25: continue
+            if x % 4 == 0 or rnd.random() < .22: v = rnd.choice((-6,-4,0,1,3,6))
+            n = v + rnd.choice((-6,-2,-1,0,1,2,5))
+            if c == (42,46,51): n -= 6
+            if c == (85,92,102): n += 9
+            px[x,y] = tint(c, n)
+
+
 def supply(item,tip):
     # Supply cases share the same bare steel body. Only the rounds differ.
+    COLORS = SUPPLY
     img = Image.new("RGB",(64,64),COLORS[2])
     d = ImageDraw.Draw(img)
     for i,c in enumerate(COLORS[:6]):
@@ -722,7 +749,7 @@ def supply(item,tip):
     for hand in ("lefthand","righthand"):
         display["thirdperson_"+hand]=pose([75,40,0],.43,[0,2.5,0])
         display["firstperson_"+hand]=pose([0,45,0],.44)
-    cannon_pixels.stamp(img, 113)
+    stamp_case(img, 113)
     img.save(ROOT/"textures/block"/(item+".png"))
     (ROOT/"textures/block"/(item+".png.mcmeta")).write_text('{"texture":{"blur":false,"clamp":false}}\n',encoding="ascii")
     write("models/item/"+item,{"textures":{"particle":"#skin","skin":"radaraddon:block/"+item},
@@ -758,8 +785,8 @@ def generate():
     export_30(FORTY,housing,.28,39,24,barrel,"_barrel")
     export_large(57,aircraft_cannon_57mm.build(),{"muzzle_sleeve","barrel_main"},32)
     export_large(75,aircraft_cannon_75mm.build(),{"muzzle_tip","barrel_exposed"},29)
-    for name,colour in (("ammo_hei",COLORS[8]),("ammo_api",COLORS[7]),
-                        ("ammo_apds",COLORS[5]),("ammo_aphe","#3C6179"),
+    for name,colour in (("ammo_hei",SUPPLY[8]),("ammo_api",SUPPLY[7]),
+                        ("ammo_apds",SUPPLY[5]),("ammo_aphe","#3C6179"),
                         ("ammo_vt","#8DB6AC")):
         supply(name,colour)
 

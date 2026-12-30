@@ -1,1 +1,22 @@
-{ "parent": "radaraddon:block/heavycannonweaponstationbarrel" }
+{
+  "parent": "radaraddon:block/heavycannonweaponstationbarrel",
+  "display": {
+    "fixed": {
+      "rotation": [
+        12,
+        -90,
+        0
+      ],
+      "scale": [
+        0.85714,
+        0.85714,
+        0.85714
+      ],
+      "translation": [
+        -2.14285,
+        0.83841,
+        1.85104
+      ]
+    }
+  }
+}

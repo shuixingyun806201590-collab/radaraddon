@@ -29,7 +29,7 @@ public final class BlastProfileTest {
                         && p.sparks>last.sparks && p.speed>last.speed && p.pulse(0)>last.pulse(0)
                         && p.volume(0)>last.volume(0) && p.volume(70)>last.volume(70),"scale "+p);
             }
-            if (mm[i]>=105) check(p.radius*2>=5 && p.radius*2<=9 && p.smokeTicks>=60
+            if (mm[i]>=105) check(p.radius>=3.5 && p.radius*2>=5 && p.radius*2<=9 && p.smokeTicks>=60
                     && p.volume(500)>0,"heavy "+p);
             else check(CannonImpact.event(BLAST,mm[i],HitSfxLayer.NEAR).equals(p.event),"audio "+p);
             System.out.printf(Locale.ROOT,"%s R=%.2f smokeD=%.2f life=%d sparks=%d shake=%.2f gain=%.2f reach=%d%n",
@@ -52,7 +52,8 @@ public final class BlastProfileTest {
             var p=BlastProfile.of(n);
             check(p.radius>=.9 && p.radius<=1.3 && p.smokeDiameter>=1.4 && p.smokeDiameter<=1.8,"compact "+n);
         }
-        check(BlastProfile.MEDIUM.smokeDiameter>=2.2 && BlastProfile.MEDIUM.smokeDiameter<=3,"medium");
+        check(BlastProfile.MEDIUM.radius>=1.6 && BlastProfile.MEDIUM.radius<=2.2
+                && BlastProfile.MEDIUM.smokeDiameter>=2.2 && BlastProfile.MEDIUM.smokeDiameter<=3,"medium");
         for (var kind:TankAmmoKind.values()) {
             boolean explosive=kind!=TankAmmoKind.APFSDS;
             check(kind.explosionFlash()==explosive && kind.explosionSfx()==explosive,"tank "+kind);

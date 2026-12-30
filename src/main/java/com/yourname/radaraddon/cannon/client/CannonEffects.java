@@ -121,13 +121,13 @@ public final class CannonEffects {
         if (POOL.full()) return;
         Vec3 axis = scatter(bore, right, up, .15);
         boolean wing=packet.muzzle().onShip() && fx.mm()<=30;
-        flare(origin, packet.muzzle(), axis, fx.flash()*(wing ? .72 : 1), fx.flashTicks());
+        flare(origin, packet.muzzle(), axis, fx.flash()*(wing ? .92 : 1), fx.flashTicks());
         if (wing) {
             // Release one thin plume into the slipstream, independent of the anchored flame.
-            double size=.10+.21*fx.flash();
+            double size=.16+.28*fx.flash();
             Vec3 airflow=drift.lengthSqr()>.01 ? drift.normalize() : bore;
             Vec3 plume=axis.scale(.065).subtract(airflow.scale(.095)).add(up.scale(.024));
-            var puff=spawn(PALE,origin.add(bore.scale(.09)),plume,drift,7+fx.mm()*.1,size,.48,.78);
+            var puff=spawn(PALE,origin.add(bore.scale(.09)),plume,drift,7+fx.mm()*.1,size,.65,.78);
             if (puff!=null) {
                 puff.windX=-airflow.x; puff.windY=-airflow.y; puff.windZ=-airflow.z;
             }
@@ -223,7 +223,7 @@ public final class CannonEffects {
     /** Thin incandescent strike attached to the skin, with no blast or pressure front. */
     public static void strike(Vec3 at, Vec3 normal, double scale) {
         if (!ready(Minecraft.getInstance().level)) return;
-        spawn(EMBER,at,normal.scale(.015),Vec3.ZERO,1.85,.26+.32*scale,1,.5);
+        spawn(EMBER,at,normal.scale(.015),Vec3.ZERO,1.95,.31+.42*scale,1,.5);
     }
 
     private static void sparks(Vec3 at, Vec3 normal, BlastProfile fx, int count) {
@@ -246,14 +246,14 @@ public final class CannonEffects {
         spawn(CORE,center,normal,Vec3.ZERO,fx.flashTicks,fx.radius,1,1);
         if (quality==0) return;
         boolean compact=fx==BlastProfile.COMPACT;
-        spawn(compact ? PALE : SOOT,center,normal.scale(.036),Vec3.ZERO,fx.smokeTicks,r,compact ? .65 : .84,.64);
+        spawn(SOOT,center,normal.scale(.036),Vec3.ZERO,fx.smokeTicks,r,compact ? .65 : .84,.64);
         double phase=noise()*Math.PI;
         // Stagger the lift so the first puff stays seated on the impact face.
         int layers=compact ? 1 : quality+1;
         for (int i=1; i<=layers; i++) {
             double k=(double)i/layers, a=phase+i*2.4;
             Vec3 lift=new Vec3(.042*Math.cos(a),k*(compact ? .075 : .2),.042*Math.sin(a)).scale(r);
-            spawn(compact ? PALE : SOOT,center,lift,Vec3.ZERO,
+            spawn(SOOT,center,lift,Vec3.ZERO,
                     fx.smokeTicks*(.77+.23*k),r*(.60+.17*k),compact ? .49 : .84,.79);
         }
         if (normal.y>.55) {

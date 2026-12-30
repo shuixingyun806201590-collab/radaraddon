@@ -15,7 +15,7 @@ public record CannonVisuals(AircraftCannonProfile reference, int cadence,
     private static final CannonVisuals C20 = new CannonVisuals(
             AircraftCannonProfile.SINGLE_20,1, .062, 9.0,  .95,  6,  .35,  .75,  .045, .095,  7,  2.1,     0, .34,  14,  .55);
     private static final CannonVisuals C30 = new CannonVisuals(
-            AircraftCannonProfile.SINGLE_30,1, .105,12.0, 1.55, 10,  .90, 1.00,  .080, .125,  9,  2.25,    0, .645, 21,  .76);
+            AircraftCannonProfile.SINGLE_30,1, .105, 9.7, 1.55, 10,  .90, 1.00,  .080, .125,  9,  2.25,    0, .645, 21,  .76);
     private static final CannonVisuals C40 = new CannonVisuals(
             AircraftCannonProfile.SINGLE_40,1, .145,15.5, 2.10, 14, 1.45, 1.25,  .160, .27,  44,  2.5,   .89, .89,  26, 1.00);
     private static final CannonVisuals C57 = new CannonVisuals(
@@ -61,16 +61,11 @@ public record CannonVisuals(AircraftCannonProfile reference, int cadence,
     public double caseLength() { return .245 * casingScale; }
     public double caseDiameter() { return .060 * casingScale; }
 
-    public int coreColor(CannonAmmo ammo) { return 0xfffdf2; }
+    public static final int CORE_RGB = 0xfffee8;
 
-    public int haloColor(CannonAmmo ammo) {
-        return switch (ammo) {
-            case HEI -> 0xff701a;
-            case API -> 0xffa024;
-            case APHE -> 0xff8420;
-            case APDS -> 0xffbb54;
-            case VT -> 0xffad39;
-        };
+    /** Hot front to cooling orange at the tail. Alpha falls independently. */
+    public static int haloColor(double tail) {
+        return 0xff0000 | ((158 - (int)Math.round(51*tail)) << 8) | (44 - (int)Math.round(28*tail));
     }
 
     // The outer radii alone have a 7/4.8 ratio. Allow a wider, optically thin

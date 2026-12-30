@@ -76,9 +76,47 @@ public final class BellyTurretCannonTest {
             require(!TurretLock.measured(track,6,99) && sight(mouse,null,null,v,Vec3.ZERO,Vec3.ZERO,7.2)==mouse,"release");
         }
     }
+    private static Vec3 ground(BellyTurretAim aim,Vec3 center) {
+        Vec3 at=muzzle(center,aim.yaw(),aim.pitch());
+        Vec3 v=TurretLaunch.velocity(direction(aim.yaw(),aim.pitch()),Vec3.ZERO,HEI,0);
+        for(int tick=0; tick<96; tick++) {
+            if (at.y+v.y<=0) return at.add(v.scale(-at.y/v.y));
+            at=at.add(v);
+            v=CannonFlight.velocity(AircraftCannonProfile.BELLY_30,v);
+        }
+        throw new AssertionError("ground not reached");
+    }
+
+    private static void movingMuzzle() {
+        var frame=new RcwsAimFrame() {
+            public Vec3d dirToLocal(Vec3d v){return v;}
+            public Vec3d dirToWorld(Vec3d v){return v;}
+            public Vec3d pointToWorld(Vec3d v){return v;}
+        };
+        for(int mode : new int[]{MOUSE,AREA,PT}) {
+            var start=new BellyTurretAim(0,-1.015f,true,MOUSE);
+            Vec3 center=new Vec3(0,8.285,0);
+            Vec3 target=new Vec3(0,0,145+muzzle(center,0,start.pitch()).z);
+            java.util.function.Function<BellyTurretAim,Vec3> at=p->sight(null,
+                    mode==MOUSE ? target : null,mode==MOUSE ? null : target,Vec3.ZERO,
+                    muzzle(center,p.yaw(),p.pitch()),Vec3.ZERO,7.2);
+            var stale=start.follow(at.apply(start),frame,0,mode);
+            require(stale.ready() && ground(stale,center).distanceTo(target)>2,"pre-step muzzle counterexample");
+            var corrected=start.converge(frame,0,mode,at);
+            double miss=ground(corrected,center).distanceTo(target);
+            require(corrected.ready() && corrected.mode()==mode && miss<.1,"first shot "+mode+" miss "+miss);
+            // The coarse servo gate accepts a 3 degree lag. A measured shot cannot.
+            var turn=PARKED.converge(frame,0,mode,p->direction(9,0));
+            require(!turn.ready() && turn.yaw()==6 && turn.mode()==mode,"slewing interlock "+mode);
+            var settled=turn.converge(frame,0,mode,p->direction(9,0));
+            require(settled.ready() && settled.yaw()==9,"reacquire "+mode);
+            System.out.println("moving muzzle mode="+mode+" horizontal=145 miss="+miss+" blocks");
+        }
+    }
     public static void main(String[] args) {
         mechanics();
         targeting();
+        movingMuzzle();
         var gun=AircraftCannonProfile.BELLY_30;
         var belt=new CannonMagazine(gun);
         require(belt.rounds()==1200 && gun.rpm()==600 && gun.interval==2,"capacity/cadence");
@@ -91,7 +129,7 @@ public final class BellyTurretCannonTest {
         near(gun.radius(HEI),2.8); near(gun.direct(HEI,false),26);
         near(gun.speed(HEI),7.2); near(gun.spread(0),.45); near(gun.spread(25),.90);
         var fx=CannonVisuals.of(gun);
-        near(fx.tracerWidth(),.105); near(fx.tracerLength(),12); near(fx.shockRadius(),.9);
+        near(fx.tracerWidth(),.105); near(fx.tracerLength(),9.7); near(fx.shockRadius(),.9);
         require(fx.gunGasCount()==10,"smoke");
         System.out.println("BellyTurretCannonTest PASS limits/servo, 4 mount axes, PT/AREA priority, release, fallback, modes, VT, impact, VFX");
     }

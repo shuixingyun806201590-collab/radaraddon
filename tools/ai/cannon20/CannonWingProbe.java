@@ -272,7 +272,7 @@ public final class CannonWingProbe {
             if(!ready(mc)) return;
             if(eye==null) { aim(mc); return; }
             if(frames<8 || age<179) return;
-            if(pulse==0) preview(mc);
+            if(pulse==0 || (!close && pulse==2)) preview(mc);
             else if(pulse==1) capture(mc,close?"contact":"flash",.76f);
             else if(!close && pulse==4) capture(mc,"smoke",.52f);
             if(close && pulse==2) {

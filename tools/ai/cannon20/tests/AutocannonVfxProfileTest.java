@@ -16,7 +16,7 @@ public final class AutocannonVfxProfileTest implements VertexConsumer {
     private static final AircraftCannonProfile[] ORDER = {HMG_127,SINGLE_20,SINGLE_30,SINGLE_40,SINGLE_57,SINGLE_75};
     private static final double[][] EXPECTED = {
         // width, length, flash, gas count, shock radius, casing scale, smoke ticks
-        {.038,6,.55,3,0,.55,3}, {.062,9,.95,6,.35,.75,7}, {.105,12,1.55,10,.90,1,9},
+        {.038,6,.55,3,0,.55,3}, {.062,9,.95,6,.35,.75,7}, {.105,9.7,1.55,10,.90,1,9},
         {.145,15.5,2.10,14,1.45,1.25,44}, {.195,20,2.85,18,2.10,1.55,60}, {.260,25,3.60,24,2.90,1.90,80}
     };
 
@@ -30,21 +30,38 @@ public final class AutocannonVfxProfileTest implements VertexConsumer {
 
     private double x, y, first, last, core, halo;
     private int haloColor, vertices, peak, hotPixels;
-    private boolean softEdge, tapered;
+    private boolean softEdge, tapered, orangeTip;
+    private double ripple, low;
+    private int nodes;
+    private static final int HEAD_VERTICES = 12*4*2;
 
     @Override public VertexConsumer vertex(double x, double y, double z) {
         this.x = x;
         this.y = y;
-        first = Math.min(first, x);
-        last = Math.max(last, x);
+        if (vertices>=HEAD_VERTICES) {
+            first = Math.min(first, x);
+            last = Math.max(last, x);
+        }
         return this;
     }
 
     @Override public VertexConsumer color(int r, int g, int b, int a) {
-        if (r==255 && g==253 && b==242 && a>128) hotPixels++;
+        if (r==255 && g==254 && b==232 && a>128) hotPixels++;
+        if (vertices<HEAD_VERTICES) return this;
+        if (x<0 && r==255 && g==107 && b==16 && a==0) orangeTip=true;
+        // Each section's first quad begins at its leftmost vertex. Its third
+        // quad ends at the opposite edge, so their midpoint isolates lateral drift.
+        if (vertices<HEAD_VERTICES+6*24) {
+            int part=(vertices-HEAD_VERTICES)%24;
+            if (part==0) low=y;
+            if (part==11) {
+                nodes++;
+                ripple=Math.max(ripple,Math.abs(.5*(low+y)));
+            }
+        }
         if (x == 0) {
             int rgb = r << 16 | g << 8 | b;
-            if (rgb == 0xfffdf2) {
+            if (rgb == 0xfffee8) {
                 core = Math.max(core, 2*Math.abs(y));
                 peak = Math.max(peak, a);
             }
@@ -63,18 +80,18 @@ public final class AutocannonVfxProfileTest implements VertexConsumer {
         for(boolean light:new boolean[]{true,false}) {
             var glow=new AutocannonVfxProfileTest();
             var smoke=new AutocannonVfxProfileTest();
-            glow.haloColor=0xffa024;
-            draw.vehicle(new Matrix4f(),glow,smoke,light,0,0,40,8,0,0,30);
+            glow.haloColor=0xff9e2c;
+            draw.vehicle(new Matrix4f(),glow,smoke,7,light,0,0,40,8,0,0,30);
             check(glow.softEdge && glow.tapered && glow.hotPixels>0,"vehicle layered tail");
             close(glow.halo/glow.core,3.2,"vehicle glow ratio");
-            close(-glow.first,light?6:12,"vehicle length");
+            close(-glow.first,light?6:9.7,"vehicle length");
             check((smoke.vertices==0)==light,"vehicle smoke grade");
             var end=new AutocannonVfxProfileTest();
-            draw.vehicle(new Matrix4f(),end,smoke,light,0,0,400,0,0,8,400);
-            check(end.first<0 && end.last>0 && end.hotPixels>0,"head-on visibility");
+            draw.vehicle(new Matrix4f(),end,smoke,7,light,0,0,400,0,0,8,400);
+            check(end.vertices>=HEAD_VERTICES && end.hotPixels>0,"head-on visibility");
             draw.clearAir=false;
             var obscured=new AutocannonVfxProfileTest();
-            draw.vehicle(new Matrix4f(),obscured,smoke,light,0,0,400,0,0,8,400);
+            draw.vehicle(new Matrix4f(),obscured,smoke,7,light,0,0,400,0,0,8,400);
             check(obscured.vertices==0,"camera immersion");
             draw.clearAir=true;
         }
@@ -92,13 +109,7 @@ public final class AutocannonVfxProfileTest implements VertexConsumer {
     private static void mesh(AircraftCannonProfile gun, CannonAmmo ammo, int distance) {
         var fx = CannonVisuals.of(gun);
         var capture = new AutocannonVfxProfileTest();
-        capture.haloColor = switch (ammo) {
-            case HEI -> 0xff701a;
-            case API -> 0xffa024;
-            case APHE -> 0xff8420;
-            case APDS -> 0xffbb54;
-            case VT -> 0xffad39;
-        };
+        capture.haloColor = 0xff9e2c;
         // Only one block has been traversed since this tick began. The rest must come from history.
         var start = new Vec3(-1,0,distance);
         var v = new Vec3(8,0,0);
@@ -111,7 +122,8 @@ public final class AutocannonVfxProfileTest implements VertexConsumer {
         draw.light(new Matrix4f(), capture, Vec3.ZERO, shot, .125);
         String label = gun + "/" + ammo + " at " + distance;
         check(capture.vertices > 0 && capture.vertices % 4 == 0 && capture.peak == (distance<=160?255:204), label);
-        check(capture.softEdge && capture.tapered,label+" edge/tip");
+        check(capture.softEdge && capture.tapered && capture.orangeTip,label+" edge/tip");
+        check(capture.nodes==6 && capture.ripple>.005 && capture.ripple<.04001,label+" ripple "+capture.ripple);
         double pixel=2./(1080*1.42f);
         close(capture.halo, fx.haloWidth(distance,pixel), label + " halo");
         close(capture.halo/capture.core,3.2,label+" halo/core");
@@ -143,8 +155,8 @@ public final class AutocannonVfxProfileTest implements VertexConsumer {
             check(fx.length(5)<fx.length(8) && fx.length(8)<fx.length(11),"speed stretch "+ORDER[i]);
             close(fx.haloWidth(2,.003), fx.tracerWidth(),"muzzle floor");
             check(fx.haloWidth(400,.05)<=4.02,"angular cap");
-            if(i==0) check(fx.length(1)>=5 && fx.length(22)<=8, "light envelope");
-            if(i==1 || i==2) check(fx.length(1)>=8 && fx.length(22)<=14 && fx.smokeLife()>=6
+            if(i==0) check(fx.length(1)>=5 && fx.length(22)<=7, "light envelope");
+            if(i==1 || i==2) check(fx.length(1)>=8 && fx.length(22)<=11 && fx.smokeLife()>=6
                     && fx.smokeLife()<=10,"medium envelope");
             double prev=-1;
             for(int n=0;n<=40;n++) {

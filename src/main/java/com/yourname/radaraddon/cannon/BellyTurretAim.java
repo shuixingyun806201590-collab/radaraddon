@@ -3,6 +3,7 @@ package com.yourname.radaraddon.cannon;
 import com.yourname.radaraddon.rcws.RcwsAimFrame;
 import com.yourname.radaraddon.rcws.RcwsAimSolver;
 import com.yourname.radaraddon.rcws.RcwsBallistics.Vec3d;
+import java.util.function.Function;
 import net.minecraft.world.phys.Vec3;
 
 /** Relative yaw is positive to starboard. Positive pitch depresses the bore. */
@@ -12,6 +13,7 @@ public record BellyTurretAim(float yaw, float pitch, boolean ready, int mode) {
     public static final double REACH = 650;
     static final double MUZZLE = 34.0/16;
     private static final double TOLERANCE = Math.cos(Math.toRadians(3.5));
+    private static final double SETTLED = Math.cos(Math.toRadians(.001));
 
     public static Vec3 input(int mode, Vec3 assisted, Vec3 manual) {
         return mode == 1 ? assisted : mode == 2 ? manual : null;
@@ -29,6 +31,10 @@ public record BellyTurretAim(float yaw, float pitch, boolean ready, int mode) {
     /** The trunnion sits .2 pixels behind the centre of the rotating table. */
     static Vec3 pivot(float heading) {
         return new Vec3(0,-2.8/16,0).add(direction(heading,0).scale(-.2/16));
+    }
+
+    static Vec3 muzzle(Vec3 mount, float heading, float pitch) {
+        return mount.add(pivot(heading)).add(direction(heading,pitch).scale(MUZZLE));
     }
 
     public static Vec3 sight(Vec3 mouse, Vec3 ranged, Vec3 lock, Vec3 velocity, Vec3 muzzle,
@@ -72,6 +78,22 @@ public record BellyTurretAim(float yaw, float pitch, boolean ready, int mode) {
         float[] angles = RcwsAimSolver.mount(new Vec3d(world.x,world.y,world.z),frame,restYaw+yaw,
                 -90,90,-restYaw,0);
         return angles == null ? new BellyTurretAim(yaw,pitch,false,MOUSE) : step(angles[0],angles[1],kind);
+    }
+
+    /** Re-evaluate the requested world direction at the candidate muzzle, including
+     * its own point velocity. Every correction starts at this tick's original pose. */
+    BellyTurretAim converge(RcwsAimFrame frame, float restYaw, int kind, Function<BellyTurretAim,Vec3> at) {
+        BellyTurretAim candidate=follow(at.apply(this),frame,restYaw,kind);
+        for (int i=0; i<3 && candidate.ready; i++) {
+            Vec3 target=at.apply(candidate);
+            if (!valid(target)) break;
+            Vec3d axis=frame.dirToWorld(RcwsAimSolver.look(restYaw+candidate.yaw,candidate.pitch));
+            if (axis==null || !(axis.lengthSqr()>1e-12)) break;
+            Vec3 bore=new Vec3(axis.x(),axis.y(),axis.z()).normalize();
+            if (bore.dot(target.normalize())>=SETTLED) return candidate;
+            if (i<2) candidate=follow(target,frame,restYaw,kind);
+        }
+        return new BellyTurretAim(candidate.yaw,candidate.pitch,false,kind);
     }
 
     public BellyTurretAim step(float wantYaw, float wantPitch, int kind) {

@@ -118,7 +118,8 @@ public final class TurretSight {
         int ink=gun.canFire() ? WHITE : RED;
         String status=gun.canFire() ? ("MOUSE".equals(mode) ? "" : "  TRK "+mode) : "  GIMBAL LIM";
         HmdSymbology.textCentered(g,mc.font,"30MM TURRET"+status+"  ·  "+gun.rounds(),cx,h-49,ink);
-        var launch=gun.launch(ship,mc.getFrameTime());
+        // Use the same synchronized pose as the server's shot, including the first ready tick.
+        var launch=gun.launch(ship,1);
         if (lastVehicle!=mc.player.getVehicle().getId() || lastImpactTick!=mc.level.getGameTime()
                 || !java.util.Objects.equals(launch,lastLaunch)) {
             lastVehicle=mc.player.getVehicle().getId();

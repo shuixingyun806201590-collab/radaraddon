@@ -95,7 +95,7 @@ public final class RcwsTracerRenderer {
             double speed=t.spec.speedPerTick();
             double u=Math.min(event.getPartialTick(),t.spec.rangeBlocks()/speed-t.age);
             double vx=t.vel.x()*.05, vy=t.vel.y()*.05, vz=t.vel.z()*.05;
-            CannonTraces.vehicle(mc.level,t.spec==RcwsBallistics.MG,
+            CannonTraces.vehicle(mc.level,t.id,t.spec==RcwsBallistics.MG,
                     t.pos.x()-cam.x+u*vx,t.pos.y()-cam.y+u*vy,t.pos.z()-cam.z+u*vz,
                     vx,vy,vz,speed*(t.age+u));
         }

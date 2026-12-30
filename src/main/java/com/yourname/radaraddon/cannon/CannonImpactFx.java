@@ -160,7 +160,7 @@ public final class CannonImpactFx {
         Vec3 across = unit(axis.cross(n),axis.cross(Math.abs(axis.y)<.9 ? UP : EAST).normalize());
         Vec3 along = axis.cross(across);
         double spread = skip ? .09 : needle ? .57 : .91;
-        double speed = (skip ? 1.75 : needle ? 1.17 : .88)*scale;
+        double speed = (skip ? 1.75 : needle ? 1.17 : 1.06)*scale;
         var r = level.random;
         int count = 10+r.nextInt(7);
         for (int i=0; i<count; i++) {
@@ -169,7 +169,7 @@ public final class CannonImpactFx {
             if (dir.dot(n)<0) dir=reflected(dir,n);
             Vec3 jet = dir.scale(speed*(.4+.81*r.nextDouble()));
             CannonEffects.splinter(at.add(jet.scale(r.nextDouble()*(skip ? .61 : .18))),jet,
-                    (.019+.012*r.nextDouble())*Math.max(.8,scale));
+                    (.024+.014*r.nextDouble())*Math.max(.8,scale));
         }
         if (skip) return;
         if (ammo==CannonAmmo.API) {

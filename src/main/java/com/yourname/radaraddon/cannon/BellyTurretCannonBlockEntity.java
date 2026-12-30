@@ -44,9 +44,9 @@ public final class BellyTurretCannonBlockEntity extends AircraftCannonBlockEntit
     }
     public Vec3 localRight(float partial) { return BellyTurretAim.direction(rest()+yawDegrees(partial)+90,0); }
     @Override public Vec3 localMuzzle() { return localMuzzle(1); }
+    private Vec3 mountCenter() { return Vec3.atCenterOf(worldPosition).add(RackVisualShift.offset(this)); }
     private Vec3 localMuzzle(float partial) {
-        return Vec3.atCenterOf(worldPosition).add(RackVisualShift.offset(this))
-                .add(BellyTurretAim.pivot(rest()+yawDegrees(partial))).add(localBore(partial).scale(BellyTurretAim.MUZZLE));
+        return BellyTurretAim.muzzle(mountCenter(),rest()+yawDegrees(partial),pitchDegrees(partial));
     }
     public TurretLaunch launch(Object ship,float partial) {
         var ammo=nextAmmo();
@@ -70,22 +70,22 @@ public final class BellyTurretCannonBlockEntity extends AircraftCannonBlockEntit
             return new BellyTurretAim(park.yaw(),park.pitch(),false,BellyTurretAim.MOUSE);
         }
         var lock=EoStations.turretLock(server,input.pilot(),VsPhysics.shipId(ship));
-        Vec3 muzzle=VsPhysics.pointToWorld(ship,localMuzzle(),false);
-        if (muzzle==null) return new BellyTurretAim(pose.yaw(),pose.pitch(),false,BellyTurretAim.MOUSE);
-        Vec3 inherited=VsPhysics.pointVelocity(ship,muzzle).scale(.05);
         int kind=lock==null ? BellyTurretAim.MOUSE :
                 lock.target().kind()==OpticalTargetKind.WORLD_POINT ? BellyTurretAim.AREA : BellyTurretAim.PT;
         Vec3 range=lock==null ? input.point() : null;
-        Vec3 world=BellyTurretAim.sight(input.view(),range,
-                lock==null ? null : lock.position(),lock==null ? Vec3.ZERO : lock.velocity().scale(.05),
-                muzzle,inherited,profile.speed(nextAmmo()==null ? CannonAmmo.HEI : nextAmmo()));
-        var step=pose.follow(world,new RcwsShipFrame(ship),rest(),kind);
-        if (step.ready() && range!=null) {
-            Vec3 bore=VsPhysics.directionToWorld(ship,BellyTurretAim.direction(rest()+step.yaw(),step.pitch()),false);
-            if (bore==null || bore.normalize().dot(world)<Math.cos(Math.toRadians(.05)))
-                return new BellyTurretAim(step.yaw(),step.pitch(),false,kind);
-        }
-        return step;
+        var frame=new RcwsShipFrame(ship);
+        float restYaw=rest();
+        if (range==null && lock==null) return pose.follow(input.view(),frame,restYaw,kind);
+        Vec3 center=mountCenter(), target=lock==null ? null : lock.position();
+        Vec3 velocity=lock==null ? Vec3.ZERO : lock.velocity().scale(.05);
+        double speed=profile.speed(nextAmmo()==null ? CannonAmmo.HEI : nextAmmo());
+        return pose.converge(frame,restYaw,kind,candidate -> {
+            Vec3 local=BellyTurretAim.muzzle(center,restYaw+candidate.yaw(),candidate.pitch());
+            Vec3 muzzle=VsPhysics.pointToWorld(ship,local,false);
+            if (muzzle==null) return null;
+            Vec3 inherited=VsPhysics.pointVelocity(ship,muzzle).scale(.05);
+            return BellyTurretAim.sight(input.view(),range,target,velocity,muzzle,inherited,speed);
+        });
     }
 
     void updateAim(ServerLevel server, boolean mounted) {

@@ -24,8 +24,8 @@ def sheet():
     img = cannon_pixels.steel(True, base)
     # Pixel swatches in the unused right margin. The two lens reflections occupy a single corner.
     for i, (key, color) in enumerate({
-        'polish': (140, 150, 162), 'chrome': (181, 192, 204), 'soot': (20, 22, 25),
-        'glass': (19, 44, 46), 'glint': (77, 208, 200), 'tint': (31, 73, 77),
+        'polish': art.COLORS[4], 'chrome': art.COLORS[5], 'soot': art.COLORS[0],
+        'glass': art.COLORS[0], 'glint': art.COLORS[5], 'tint': art.COLORS[1],
     }.items()):
         u, v = 200 + 8*i, 107
         img.paste(color, (u, v, u+8, v+8))
