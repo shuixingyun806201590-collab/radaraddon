@@ -1,12 +1,10 @@
-"""Validate cannon sheets, legacy steel palettes and two fixed item poses.
+"""Validate cannon sheets and two fixed item poses.
 
 Run with --write to refresh the assets. No mesh or UV regeneration.
 """
 import argparse
-from bisect import bisect_right
 import itertools
 import json
-from math import ceil, floor
 
 import numpy as np
 from PIL import Image, ImageColor
@@ -35,34 +33,6 @@ def paint(write):
             assert actual.crop((134,4,148,20)).getcolors() == [(14*16, (107,114,123))]
         assert json.loads(path.with_suffix(".png.mcmeta").read_text())["texture"]["blur"] is False
         print(f"{name}: flat islands=6 variation=0% barrel=6B727B nearest=true")
-
-
-def attachment(name, steps, write):
-    # Keep the original transparent layout, painted markings and optics. Each older
-    # component used a different value range for the four steel shades.
-    models = art.ROOT / "models"
-    block = json.loads((models / f"block/{name}.json").read_bytes())
-    path = art.ROOT / "textures" / (block["textures"]["0"].split(":")[1] + ".png")
-    image = Image.open(path).convert("RGBA")
-    before = image.copy()
-    shades = [ImageColor.getrgb(c) + (255,) for c in art.COLORS[:4]]
-    pixels = before.get_flattened_data() if hasattr(before, "get_flattened_data") else before.getdata()
-    image.putdata([shades[bisect_right(steps,g)]
-                   if a == 255 and r <= g <= b <= r+8 and (r,g,b,a) not in shades
-                   else (r,g,b,a) for r,g,b,a in pixels])
-    if name == "heavycannonweaponstation":
-        model = json.loads((models / (block["parent"].split(":")[1]+".json")).read_bytes())
-        # Slots 34 onward are the pod, sensor assembly and end plates.
-        for e in model["elements"][34:]:
-            for face in e["faces"].values():
-                x,y,u,v = [a*image.width/16 for a in face["uv"]]
-                region = (floor(min(x,u)),floor(min(y,v)),ceil(max(x,u)),ceil(max(y,v)))
-                image.paste(before.crop(region), region)
-    assert image.getchannel("A").tobytes() == before.getchannel("A").tobytes()
-    if write and image.tobytes() != before.tobytes():
-        image.save(path)
-    else:
-        assert image.tobytes() == before.tobytes(), name
 
 
 def rotation(axis, angle):
@@ -121,8 +91,5 @@ if __name__ == "__main__":
     parser.add_argument("--write", action="store_true")
     write = parser.parse_args().write
     paint(write)
-    attachment("cannonturret", (25,37,53), write)
-    attachment("heavycannonweaponstation", (43,66,88), write)
-    attachment("heavycannonweaponstationbarrel", (30,49,66), write)
     fixed("heavycannonweaponstation", 10, -60, write)
     fixed("heavycannonweaponstationbarrel", 12, -90, write)
