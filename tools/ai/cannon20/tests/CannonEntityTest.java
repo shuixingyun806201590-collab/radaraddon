@@ -26,7 +26,7 @@ public final class CannonEntityTest implements CannonFlight.Space {
         for (int i=0;i<gun.volley;i++) {
             list.add(new CannonTracePacket.Trace(101+i, MUZZLE.add(0,0,i*.0625), velocity, ammo, i==0));
         }
-        var packet = new CannonTracePacket(DIMENSION,gun,list);
+        var packet = new CannonTracePacket(DIMENSION,gun,list,4624871230L);
         list.clear();
         check(packet.traces().size()==gun.volley);
         var buf = new FriendlyByteBuf(Unpooled.buffer());

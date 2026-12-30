@@ -332,7 +332,8 @@ public class AircraftCannonBlockEntity extends BlockEntity {
                         .add(VsPhysics.pointVelocity(ship, muzzle).scale(.05));
             }
             if (!finite(velocity)) break;
-            boolean trace = CannonVisuals.of(profile).tracer(sequence);
+            // A rotary volley shares a launch time. Separate bright heads instead of stacking all three.
+            boolean trace = CannonVisuals.of(profile).tracer(sequence) && i==0;
             var shot = manager.launch(muzzle, velocity, shipId, pilot, profile, type, trace);
             if (shot == null) break;
             traces.add(new CannonTracePacket.Trace(shot.getId(), muzzle, velocity, type, trace));
@@ -342,7 +343,7 @@ public class AircraftCannonBlockEntity extends BlockEntity {
             fired++;
         }
         if (fired == 0) return;
-        new CannonTracePacket(server.dimension().location(),profile,traces).broadcast(server);
+        new CannonTracePacket(server.dimension().location(),profile,traces,server.getGameTime()).broadcast(server);
         cycle.fired(fired);
         setChanged();
         beltVersion = Math.max(beltVersion, server.getGameTime() * 256) + 1;

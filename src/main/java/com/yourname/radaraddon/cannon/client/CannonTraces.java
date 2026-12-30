@@ -46,6 +46,8 @@ public final class CannonTraces {
     // Per-render observations from existing vehicle rounds. They never join the flight manager.
     private static final double[] VEHICLES = new double[CAPACITY * 8];
     private static int vehicleSize;
+    private static long newestLaunch=Long.MIN_VALUE;
+    private static boolean pending;
     private static ClientLevel world;
 
     private CannonTraces() {}
@@ -70,6 +72,8 @@ public final class CannonTraces {
             reset();
             world = level;
         }
+        newestLaunch=Math.max(newestLaunch,packet.firedAt());
+        pending=true;
         for (var trace : packet.traces()) {
             if (!packet.gun().accepts(trace.ammo())) continue;
             double speedSq = trace.velocity().lengthSqr();
@@ -77,6 +81,7 @@ public final class CannonTraces {
             ACTIVE.remove(trace.id());
             if (ACTIVE.size() >= CAPACITY) ACTIVE.remove(ACTIVE.keySet().iterator().next());
             CannonStreak streak = new CannonStreak(packet.gun(), trace);
+            streak.firedAt=packet.firedAt();
             streak.prepare(level);
             ACTIVE.put(trace.id(), streak);
         }
@@ -98,19 +103,25 @@ public final class CannonTraces {
         if (world != mc.level) { reset(); return; }
         if (mc.isPaused()) return;
         TRAILS.advance();
+        advance(true);
+    }
+
+    private static void advance(boolean tick) {
+        pending=false;
         if (ACTIVE.isEmpty()) return;
         try (ShipRayQuery ignored = ShipRayQuery.open()) {
             var it = ACTIVE.values().iterator();
             while (it.hasNext()) {
                 CannonStreak streak = it.next();
-                if (streak.tick == world.getGameTime()) continue;
-                if (streak.loaded && !streak.rewound)
-                    TRAILS.offer(streak.id, streak.fx, streak.from, streak.to, streak.smokeColor);
-                if (streak.terminal || streak.age >= streak.gun.lifetime()) {
-                    it.remove();
-                } else {
-                    streak.from = streak.to;
-                    streak.velocity = CannonFlight.velocity(streak.gun, streak.velocity);
+                int n=streak.steps(newestLaunch,tick && streak.tick!=world.getGameTime());
+                if (n<=0) continue;
+                if (streak.age+n>streak.gun.lifetime()) { it.remove(); continue; }
+                for (int k=n;k>0;k--) {
+                    if (k==1 && streak.tracer && streak.loaded && !streak.rewound)
+                        TRAILS.offer(streak.id, streak.fx, streak.from, streak.to, streak.smokeColor);
+                    if (streak.terminal) { it.remove(); break; }
+                    streak.from=streak.to;
+                    streak.velocity=CannonFlight.velocity(streak.gun,streak.velocity);
                     streak.prepare(world);
                 }
             }
@@ -124,6 +135,7 @@ public final class CannonTraces {
         vehicleSize=0;
         if ((ACTIVE.isEmpty() && TRAILS.size() == 0 && vehicles==0)
                 || world != Minecraft.getInstance().level || ParticleWaterDepth.skipFrame()) return;
+        if (pending) advance(false);
         Vec3 eye = event.getCamera().getPosition();
         double far = RenderSystem.getShaderFogEnd();
         if (!(far > 0)) far = 160;
@@ -146,11 +158,12 @@ public final class CannonTraces {
                     && !mc.player.hasEffect(MobEffects.BLINDNESS) && !mc.player.hasEffect(MobEffects.DARKNESS);
             double partial = event.getPartialTick();
             VertexConsumer smoke = SMOKE.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
+            TRAIL.underlay=smoke;
             if (!ACTIVE.isEmpty() || vehicles!=0) {
                 VertexConsumer glow = MESH.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
                 for (CannonStreak streak : ACTIVE.values()) {
                     double fraction = streak.terminal ? 1 : partial;
-                    if (streak.loaded && !streak.rewound)
+                    if (streak.tracer && streak.loaded && !streak.rewound)
                         TRAIL.smoke(pose, smoke, eye, streak.id, streak.fx, streak.from, streak.to, fraction, 0, streak.smokeColor);
                     if (streak.tracer) TRAIL.light(pose, glow, eye, streak, fraction);
                 }
@@ -169,6 +182,7 @@ public final class CannonTraces {
                 MESH.drawIfBuilding();
             }
         } finally {
+            TRAIL.underlay=null;
             SMOKE.discardQuiet();
             MESH.discardQuiet();
             MESH.exit();
@@ -179,6 +193,8 @@ public final class CannonTraces {
     private static void reset() {
         vehicleSize=0;
         ACTIVE.clear();
+        newestLaunch=Long.MIN_VALUE;
+        pending=false;
         TRAILS.clear();
         world = null;
     }
@@ -202,7 +218,14 @@ final class CannonStreak {
     private static final BlockPos.MutableBlockPos LIGHT = new BlockPos.MutableBlockPos();
     Vec3 from, to, velocity, hit;
     int age, count, smokeColor;
-    long tick;
+    long tick, firedAt=Long.MIN_VALUE;
+
+    // A slow frame can receive dozens of launch packets at once. Only compare
+    // server ticks to one another. Client and server clocks need not be aligned.
+    int steps(long newest,boolean localTick) {
+        long ageGoal=firedAt==Long.MIN_VALUE ? age : Math.min(gun.lifetime()+1L,newest-firedAt+1);
+        return (int)Math.max(localTick ? 1 : 0,ageGoal-age);
+    }
     boolean terminal, loaded, rewound;
 
     CannonStreak(AircraftCannonProfile gun, CannonTracePacket.Trace trace) {
@@ -265,6 +288,7 @@ final class CannonStreak {
 final class CannonTrailMesh {
     private double near, far, pixel, sx, sy, sz;
     boolean clearAir = true;
+    VertexConsumer underlay;
     private static final int MAX_PIECES = 6144;
     private int pieces;
 
@@ -364,6 +388,10 @@ final class CannonTrailMesh {
             double bx = x + dx * (step / span), by = y + dy * (step / span), bz = z + dz * (step / span);
             double r0 = .5*u*(2-u), r1 = .5*v*(2-v);
             double h0 = u*u*(3-2*u), h1 = v*v*(3-2*v);
+            // A thin amber envelope attenuates the blue background before the additive
+            // passes. Pure additive emission against a bright sky clips to a white bar.
+            if (underlay!=null)
+                band(underlay,m,0xcb6620,.12,x,y,z,width*r0,.56*glow*h0,bx,by,bz,width*r1,.56*glow*h1);
             band(out,m,haloRgb,.18, x,y,z,width*r0,glow*h0, bx,by,bz,width*r1,glow*h1);
             band(out,m,coreRgb,.64, x,y,z,core*r0,a*h0, bx,by,bz,core*r1,a*h1);
             if (s!=null && fx.mm() >= 57 && u > .18 && v <= .18) {

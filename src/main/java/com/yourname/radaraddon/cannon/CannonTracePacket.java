@@ -14,8 +14,12 @@ import net.minecraftforge.common.util.FakePlayer;
 import net.minecraftforge.network.NetworkEvent;
 
 /** One launch per gun and firing tick. All positions and velocities are in the world frame. */
-public record CannonTracePacket(ResourceLocation dimension, AircraftCannonProfile gun, List<Trace> traces) {
+public record CannonTracePacket(ResourceLocation dimension, AircraftCannonProfile gun, List<Trace> traces, long firedAt) {
     public record Trace(int id, Vec3 muzzle, Vec3 velocity, CannonAmmo ammo, boolean tracer) {}
+
+    public CannonTracePacket(ResourceLocation dimension, AircraftCannonProfile gun, List<Trace> traces) {
+        this(dimension,gun,traces,Long.MIN_VALUE);
+    }
 
     public CannonTracePacket {
         checkSize(gun, traces.size());
@@ -39,6 +43,7 @@ public record CannonTracePacket(ResourceLocation dimension, AircraftCannonProfil
     public static void encode(CannonTracePacket packet, FriendlyByteBuf out) {
         out.writeResourceLocation(packet.dimension);
         out.writeEnum(packet.gun);
+        out.writeVarLong(packet.firedAt);
         out.writeByte(packet.traces.size());
         for (Trace trace : packet.traces) {
             out.writeInt(trace.id);
@@ -52,6 +57,7 @@ public record CannonTracePacket(ResourceLocation dimension, AircraftCannonProfil
     public static CannonTracePacket decode(FriendlyByteBuf in) {
         ResourceLocation dimension = in.readResourceLocation();
         AircraftCannonProfile gun = in.readEnum(AircraftCannonProfile.class);
+        long firedAt=in.readVarLong();
         int count = in.readUnsignedByte();
         checkSize(gun, count);
         List<Trace> traces = new ArrayList<>(count);
@@ -63,7 +69,7 @@ public record CannonTracePacket(ResourceLocation dimension, AircraftCannonProfil
             if (code != ammo.code || !gun.accepts(ammo)) throw new IllegalArgumentException("Invalid cannon payload");
             traces.add(new Trace(id, muzzle, velocity, ammo, in.readBoolean()));
         }
-        return new CannonTracePacket(dimension, gun, traces);
+        return new CannonTracePacket(dimension, gun, traces, firedAt);
     }
 
     public static void handle(CannonTracePacket packet, Supplier<NetworkEvent.Context> supplier) {

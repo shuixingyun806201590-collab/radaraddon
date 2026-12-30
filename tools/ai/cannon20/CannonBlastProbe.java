@@ -299,6 +299,7 @@ public final class CannonBlastProbe {
         if(!rear) {
             savedDistance=mc.options.renderDistance().get();
             mc.options.renderDistance().set(16);
+            mc.levelRenderer.allChanged();
         }
         frames=sample=0;
         trailQuality=0;
@@ -320,7 +321,7 @@ public final class CannonBlastProbe {
                 }
             }
             level.setDayTime(2600);
-            battery=new BlockPos(origin.getX(),level.getMaxBuildHeight()-218,origin.getZ()+16);
+            battery=new BlockPos(origin.getX()+32,level.getMaxBuildHeight()-218,origin.getZ()+40);
             for(int i=0;i<2;i++) {
                 var p=post(i);
                 check(level.hasChunksAt(p.offset(-6,-12,-6),p.offset(6,RISE,6)),"sky columns");
@@ -340,6 +341,7 @@ public final class CannonBlastProbe {
                 check(((AircraftCannonBlockEntity)be).nextAmmo()==CannonAmmo.API,"gold tracer belt");
                 level.sendBlockUpdated(p,level.getBlockState(p),level.getBlockState(p),2);
             }
+            player.removeAllEffects();
             check(player.setGameMode(GameType.CREATIVE),"creative flight");
         }
         player.getAbilities().flying=true;
@@ -422,7 +424,7 @@ public final class CannonBlastProbe {
     private static void skyTick(Minecraft mc) throws IOException {
         var s=series;
         if(s==null) {
-            if(++sample<110 || frames<8 || !mc.level.getBlockState(post(0).above(RISE)).is(Blocks.BEDROCK)
+            if(++sample<130 || frames<12 || !mc.level.getBlockState(post(0).above(RISE)).is(Blocks.BEDROCK)
                     || !mc.level.getBlockState(post(1).above(RISE)).is(Blocks.BEDROCK)) return;
             System.out.println("CBLAST_SKY_READY "+view()+" effectiveDistance="+mc.options.getEffectiveRenderDistance());
             baseline=render(mc,.47f);
@@ -431,7 +433,7 @@ public final class CannonBlastProbe {
             return;
         }
         int elapsed=s.age;
-        if(elapsed>=31 && elapsed<60 && elapsed>=sample+2) {
+        if(elapsed>=26 && elapsed<60 && elapsed>=sample+2) {
             sample=elapsed;
             skyFrame(mc,elapsed);
         }

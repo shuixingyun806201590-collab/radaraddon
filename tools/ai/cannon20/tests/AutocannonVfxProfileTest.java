@@ -127,6 +127,16 @@ public final class AutocannonVfxProfileTest implements VertexConsumer {
     }
 
     private static void profiles() {
+        for (int i=0;i<26;i++) {
+            var trace=new CannonTracePacket.Trace(i+1,Vec3.ZERO,new Vec3(8,0,0),API,true);
+            var s=new CannonStreak(HEAVY,trace);
+            s.firedAt=9000L+i;
+            s.age=1;
+            check(s.steps(9025L,false)==25-i,"merged frames must preserve emission spacing");
+            s.age+=s.steps(9025L,false);
+            check(s.steps(9025L,false)==0 && s.steps(9025L,true)==1,"avoid double integration");
+        }
+        System.out.println("Launch sync PASS 26 shots received in one frame preserve 26 flight ages");
         for (int i = 0; i < ORDER.length; i++) {
             var fx = CannonVisuals.of(ORDER[i]);
             check(fx.tracer(1) && fx.tracer(2),"sparse volley "+ORDER[i]);
