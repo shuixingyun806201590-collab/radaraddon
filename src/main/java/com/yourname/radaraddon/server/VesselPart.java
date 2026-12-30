@@ -19,6 +19,8 @@ final class VesselPart {
     VesselPose pose;
     private VesselPose last;
     private boolean moving;
+    int lights;
+    boolean refresh;
     VesselPart(VesselSnapshot data,AbstractContraptionEntity entity) {
         this.data=data;
         this.entity=entity;
@@ -45,13 +47,14 @@ final class VesselPart {
         var next=VesselPose.of(point.x,point.y,point.z,q);
         // One stationary endpoint after movement stops the client's extrapolation.
         if (next.equals(last)) {
-            if (!moving) return false;
+            if (!moving && !refresh) return false;
             moving=false;
         } else {
             moving=last!=null;
             last=next;
-            if (!next.changed(pose)) return false;
+            if (!refresh && !next.changed(pose)) return false;
         }
+        refresh=false;
         pose=next;
         return true;
     }

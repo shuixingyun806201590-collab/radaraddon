@@ -92,6 +92,7 @@ public final class ShipLodOccupancyServer {
         advance(order);
         for (var s:order) {
             if(s.priority>=HOLD)break;
+            s.lights();
             for (int i=s.parts.size()-1;i>=0;i--) {
                 var part=s.parts.get(i);
                 if (part.entity!=null && !part.entity.isAlive()){

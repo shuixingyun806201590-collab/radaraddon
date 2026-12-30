@@ -13,6 +13,18 @@ final class ShipLodOccupancySnap {
     final ArrayList<VesselPart> parts=new ArrayList<>();
     int seen, sampled, retry;
     boolean loaded;
+    private VesselRecognition equipment;
+    private long probeAt;
+    void lights() {
+        if(equipment==null || parts.isEmpty() || !loaded || world.getGameTime()<probeAt)return;
+        probeAt=world.getGameTime()+10;
+        var root=parts.get(0);
+        int flags=equipment.classify(world,ship);
+        if (root.lights!=flags) {
+            root.lights=flags;
+            root.refresh=true;
+        }
+    }
     double priority;
     ShipLodOccupancyPacket legacy;
 
@@ -41,6 +53,8 @@ final class ShipLodOccupancySnap {
             }
         }
         if (parts.isEmpty() || parts.get(0)!=capture.result.get(0)) legacy=null;
+        equipment=capture.equipment;
+        probeAt=0;
         parts.clear();
         parts.addAll(capture.result);
     }

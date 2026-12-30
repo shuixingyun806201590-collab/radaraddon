@@ -2,6 +2,10 @@ package com.yourname.radaraddon.campaign.soldier;
 
 import com.yourname.radaraddon.campaign.TacticalBuildingScorer;
 import java.util.*;
+import java.util.function.IntPredicate;
+import com.yourname.radaraddon.vs2.WorldShipRayClip;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.core.*;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -13,8 +17,9 @@ import net.minecraft.world.phys.*;
 import net.minecraftforge.registries.ForgeRegistries;
 
 /** Only alter replaceable air or the natural top layer; never excavate a structure. */
+@net.minecraftforge.fml.common.Mod.EventBusSubscriber(modid="radaraddon")
 public final class FieldWorks {
-    private record Change(int town,int side,BlockState before,BlockState after){}
+    private record Change(int town,int side,BlockState before,BlockState after,int platformSquad){}
     private record Cell(BlockPos pos,int bag){}
     private static final Map<ServerLevel,Map<BlockPos,Change>> edits=new WeakHashMap<>();
     private final ArrayDeque<Cell> todo=new ArrayDeque<>();
@@ -92,11 +97,81 @@ public final class FieldWorks {
             }
         }
         if(!l.setBlock(p,put,3))return;
-        changes.put(p,new Change(town,m.side(),old,put));
+        changes.put(p,new Change(town,m.side(),old,put,-1));
         m.swing(InteractionHand.MAIN_HAND);
         var sound=(cell.bag==0?old:put).getSoundType();
         l.playSound(null,p,cell.bag==0?sound.getBreakSound():sound.getPlaceSound(),SoundSource.BLOCKS,.7f,1f);
     }
+    // Half-block units. Never build for an already clear line, or settle for a blocked flank.
+    static int rise(IntPredicate room,IntPredicate clear) {
+        if(clear.test(0))return 0;
+        for(int height=1;height<=2;height++){
+            if(!room.test(height))return 0;
+            if(clear.test(height))return height;
+        }
+        return 0;
+    }
+
+    private static boolean passage(ServerLevel l,BlockPos p){
+        for(Direction d:Direction.Plane.HORIZONTAL){
+            BlockPos q=p.relative(d);
+            for(int y=-1;y<=1;y++){
+                Block b=l.getBlockState(q.above(y)).getBlock();
+                if(b instanceof DoorBlock || b instanceof StairBlock || b instanceof TrapDoorBlock
+                        || b instanceof FenceGateBlock)return true;
+            }
+        }
+        return l.getBlockState(p.below()).getBlock() instanceof StairBlock;
+    }
+
+    boolean platform(ServerLevel l,SoldierMob m,int town,Vec3 threat,long now,double distance){
+        if(town<0 || threat==null || m.squad()<0 || !m.onGround() || m.isPassenger() || m.isInWater()
+                || working(m) || m.bleedingOut() || m.traverse.active())return false;
+        BlockPos p=m.blockPosition();
+        if(Math.abs(m.getY()-p.getY())>.001 || !allowed(l,m,p) || !l.getBlockState(p).isAir()
+                || !SoldierGrenadeWorld.loaded(l,m.position(),m.position(),2)
+                || !l.getBlockState(p.below()).isFaceSturdy(l,p.below(),Direction.UP) || passage(l,p))return false;
+        var changes=edits.computeIfAbsent(l,k->new HashMap<>());
+        var prior=changes.get(p);
+        if(prior!=null && (prior.town!=town || !prior.after.isAir()))return false;
+        var base=changes.get(p.below());
+        if(base!=null && base.platformSquad>=0 || changes.size()>=256)return false;
+        int count=0;
+        for(Change c:changes.values())
+            if(c.town==town && c.side==m.side() && c.platformSquad==m.squad() && ++count>=2)return false;
+
+        Vec3 eye=m.position().add(0,1.62,0),delta=threat.subtract(eye);
+        double range=delta.horizontalDistance();
+        if(!(range>=2) || !SoldierGrenadeWorld.loaded(l,eye,eye.add(delta.scale(Math.min(1,6/range))),4)
+                || !SoldierPathBudget.ray(now,1,distance))return false;
+        var obstruction=WorldShipRayClip.clip(l,eye,eye.add(delta.scale(Math.min(1,3/range))),0);
+        if(obstruction==null || obstruction.miss() || obstruction.shipId()!=0 || obstruction.blockPos()==null)return false;
+        var standing=SoldierTraverse.clearance(m.getType().getDimensions(),m.position());
+        if(!l.getEntities(m,new AABB(p).minmax(standing.expandTowards(0,1,0))).isEmpty())return false;
+        double fraction=Math.min(1,6/range);
+        int h=rise(i->l.noCollision(m,standing.expandTowards(0,i*.5,0)),i->{
+            if(i==0)return false; // Centre ray already hit the near wall.
+            if(!SoldierPathBudget.ray(now,3,distance))return false;
+            Vec3 high=eye.add(0,i*.5,0),axis=threat.subtract(high).scale(fraction);
+            for(int side=-1;side<=1;side++){
+                var ray=WorldShipRayClip.clip(l,high,high.add(axis.yRot((float)Math.toRadians(25*side))),0);
+                if(ray==null || !ray.miss())return false;
+            }
+            return true;
+        });
+        if(h==0)return false;
+        BlockState put=h==1?Blocks.OAK_SLAB.defaultBlockState().setValue(BlockStateProperties.SLAB_TYPE,SlabType.BOTTOM)
+                :Blocks.OAK_PLANKS.defaultBlockState();
+        BlockState before=prior==null?l.getBlockState(p):prior.before;
+        if(!l.setBlock(p,put,3))return false;
+        changes.put(p,new Change(town,m.side(),before,put,m.squad()));
+        m.setPos(m.getX(),p.getY()+h*.5,m.getZ());
+        m.resetFallDistance();
+        m.swing(InteractionHand.MAIN_HAND);
+        l.playSound(null,p,put.getSoundType().getPlaceSound(),SoundSource.BLOCKS,.6f,1f);
+        return true;
+    }
+
     static BlockPos obstruction(ServerLevel l,SoldierMob m,Vec3 goal,boolean distant){
         var changes=edits.get(l);
         if(changes==null || changes.isEmpty())return null;
@@ -114,15 +189,32 @@ public final class FieldWorks {
         }
         return null;
     }
+    // Do not load chunks to restore a step. Keep its original block until that column returns.
+    private static final Map<ServerLevel,Map<BlockPos,Change>> pending=new WeakHashMap<>();
+    private static boolean restore(ServerLevel l,BlockPos p,Change c){
+        if(!l.hasChunkAt(p))return false;
+        if(l.getBlockState(p)!=c.after)return true;
+        if(!c.before.isAir() && !l.getEntities((net.minecraft.world.entity.Entity)null,new AABB(p)).isEmpty())return false;
+        return l.setBlock(p,c.before,3);
+    }
+
+    @net.minecraftforge.eventbus.api.SubscribeEvent
+    public static void retry(net.minecraftforge.event.TickEvent.LevelTickEvent e){
+        if(e.phase!=net.minecraftforge.event.TickEvent.Phase.END || !(e.level instanceof ServerLevel l)
+                || pending.isEmpty() || l.getGameTime()%20!=0)return;
+        var work=pending.get(l);
+        if(work==null)return;
+        work.entrySet().removeIf(change->restore(l,change.getKey(),change.getValue()));
+        if(work.isEmpty())pending.remove(l);
+    }
+
     public static void finish(ServerLevel l,int town){
         var changes=edits.get(l);
         if(changes==null)return;
         changes.entrySet().removeIf(e->{
             Change c=e.getValue();BlockPos p=e.getKey();
             if(c.town!=town)return false;
-            if(l.hasChunkAt(p) && l.getBlockState(p)==c.after
-                    && (!c.after.isAir() || l.getEntities((net.minecraft.world.entity.Entity)null,new AABB(p)).isEmpty()))
-                l.setBlock(p,c.before,3);
+            if(!restore(l,p,c))pending.computeIfAbsent(l,k->new HashMap<>()).put(p,c);
             return true;
         });
     }

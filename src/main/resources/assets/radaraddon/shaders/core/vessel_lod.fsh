@@ -8,7 +8,12 @@ flat in int glow;
 out vec4 fragColor;
 void main(){
     if(tint.a<=0. || farFxOccluded(axial))discard;
-    if(glow==1){
+    if(glow==2){
+        float fade=smoothstep(0.,.06,disc.x)*(1.-smoothstep(.1,1.,disc.x));
+        float alpha=tint.a*fade*(1.-smoothstep(.0,1.,abs(disc.y)));
+        if(alpha<.01)discard;
+        fragColor=vec4(tint.rgb,alpha);
+    }else if(glow==1){
         float r=length(disc);
         float alpha=tint.a*(1.-smoothstep(.16,1.,r));
         if(alpha<.025)discard;

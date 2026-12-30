@@ -61,7 +61,7 @@ final class VesselViewer {
         var root=old.get(0);
         if(!sampled || root!=s.parts.get(0))root.sample(s.ship);
         if(root.pose!=null){
-            send(p,new VesselPosePacket(id,0,root.pose));
+            send(p,new VesselPosePacket(id,0,root.pose,root.lights));
             deltas--;
         }
         old.forEach(sent::remove);
@@ -97,7 +97,7 @@ final class VesselViewer {
     // Per-viewer history catches up after a range hold even if the vessel has since stopped.
     void pose(ServerPlayer p,VesselPart part){
         if(legacy || deltas==0 || part.pose==null || sent.get(part)==part.pose)return;
-        send(p,new VesselPosePacket(part.data.ship(),part.data.part(),part.pose));
+        send(p,new VesselPosePacket(part.data.ship(),part.data.part(),part.pose,part.lights));
         sent.put(part,part.pose);
         deltas--;
     }

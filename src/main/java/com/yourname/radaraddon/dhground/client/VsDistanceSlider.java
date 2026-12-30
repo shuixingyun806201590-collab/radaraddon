@@ -12,10 +12,7 @@ final class VsDistanceSlider extends AbstractSliderButton {
 
     private int distance() { return 128 + 32 * (int) Math.round(value * 28); }
     @Override protected void updateMessage() {
-        int cap=com.yourname.radaraddon.vessel.VesselRange.switchDistance(
-                net.minecraft.client.Minecraft.getInstance().options.getEffectiveRenderDistance());
-        int selected=distance();
-        setMessage(Component.literal("VS 切换距离：" + selected + " 格" + (selected>cap ? "（实际 " + cap + " 格）" : "")));
+        setMessage(Component.literal("VS 切换距离：" + distance() + " 格"));
     }
     @Override protected void applyValue() { DhGroundConfig.setVsSwitch(distance()); }
 }

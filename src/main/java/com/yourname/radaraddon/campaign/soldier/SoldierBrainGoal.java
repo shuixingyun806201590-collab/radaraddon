@@ -231,7 +231,7 @@ public final class SoldierBrainGoal extends Goal {
     private void pathResult(boolean ok,long now){
         if(s instanceof SoldierMob m)m.motion.result(ok,now);
     }
-    private long nextCross, nextCover, nextBound;
+    private long nextCross, nextCover, nextBound, nextPlatform;
     /** Only redirect an existing suppressive round. Trace the lift and the
      * raised line, never spawn the round past cover or behind a ceiling. */
     private Vec3 blindMuzzle(ServerLevel level,Vec3 at,long now){
@@ -528,6 +528,23 @@ public final class SoldierBrainGoal extends Goal {
             }
             if(sense.overwatch && !sense.moving && now>=nextBound){
                 actor.cue(SoldierField.BOUND);nextBound=now+18;
+            }
+        }
+        if(now>=nextPlatform && stopTicks>=3 && !sense.throwing && !sense.moving && !sense.retreating
+                && !sense.yieldTank && !sense.fallback && !crawl && !deploy && !SoldierPose.flat(poseNow)
+                && (sense.inCover || poseNow==SoldierPose.AIM || brain.state==SoldierBrain.ENGAGE
+                    || brain.state==SoldierBrain.COVER || brain.state==SoldierBrain.WAIT)
+                && s instanceof SoldierMob actor && InfantryMoveState.active(actor,squad)){
+            var plan=SquadTactics.of(squad);
+            Vec3 contact=fireAt!=null?fireAt:sense.seenFresh?lastSeen:plan.mark!=null?plan.mark.position():watchAt;
+            if(contact!=null){
+                nextPlatform=now+20+(s.getId()&7);
+                if(plan.works.platform(l,actor,SquadTactics.slot(squad,actor),contact,now,budgetDistance)){
+                    nextPlatform=now+200;
+                    nextLook=now+1;
+                    settleUntil=now+2;
+                    return;
+                }
             }
         }
         lowStance(l, now);

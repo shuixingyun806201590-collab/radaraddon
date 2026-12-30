@@ -13,9 +13,6 @@ public final class VesselRange {
         return (fast?(near?0:2):(near?1:3))*BAND+d2;
     }
 
-    public static int switchDistance(int effectiveRenderDistanceChunks) {
-        return Math.min(360,Math.max(8,effectiveRenderDistanceChunks*16-24));
-    }
     /** Called only when a root buffer is ready. An absent real hull needs no distance test at the near end. */
     public static boolean proxy(boolean was,double distance,boolean realReady,int switchDistance,int maxDistance) {
         if (!(distance>=0 && distance<=Math.min(MAX,maxDistance))) return false;

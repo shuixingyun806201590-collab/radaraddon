@@ -17,15 +17,15 @@ public final class VesselRangeCheck {
         check(priority(600*600,false)<priority(601*601,false),"handoff before background");
         check(priority(2500*2500,true)<priority(601*601,false),"motion before distant static");
         check(priority(2500*2500,false)<priority(179*179,false),"near idle work");
-        for(int chunks=2;chunks<=64;chunks++){
-            int start=switchDistance(chunks);
-            check(start==Math.min(360,chunks*16-24),"view cap");
+        for(int start=128;start<=1024;start+=32){
             check(!proxy(false,start-1,true,start,MAX),"warm only");
             check(proxy(false,start-1,false,start,MAX),"yard lost");
+            check(proxy(false,399,false,start,MAX),"unavailable columns");
+            check(proxy(false,400,true,start,MAX)==(start<=400),"configured handoff");
             boolean active=false;
             for(int frame=0;frame<=735;frame++){
                 double distance=50+frame*200./60;
-                active=proxy(active,distance,distance<400,start,MAX);
+                active=proxy(active,distance,true,start,MAX);
                 check(active==(distance>=start),"outbound");
             }
             for(int i=0;i<40;i++){

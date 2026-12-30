@@ -126,13 +126,14 @@ public final class VesselRenderer {
         if (v==null || !extended) return;
         var p=v.parts.get(packet.part());
         if (p==null) return;
+        if(packet.part()==0)v.lights=packet.lights();
         p.pose.accept(packet.pose(),System.nanoTime());
         if (!p.posed && p.current<0 && p.ready==null) {
             // Snapshot + first pose arrive together. Start the worker without waiting for a draw.
             var root=v.parts.get(0);
             var eye=Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
             double distance=root.pose.position.distance(eye.x,eye.y,eye.z);
-            request(p,VesselRange.step(distance,DhGroundConfig.vsLodQuality(),switchDistance()));
+            request(p,VesselRange.step(distance,DhGroundConfig.vsLodQuality(),DhGroundConfig.vsLodSwitchDist()));
         }
         p.posed=true;
         v.lastLeaseMs=net.minecraft.Util.getMillis();
@@ -181,11 +182,6 @@ public final class VesselRenderer {
             i++;
         }
         accept(new VesselSnapshot(p.shipId,0,p.minX,p.minY,p.minZ,p.yardSig,c.revision(),1,1,1,c),p.step);
-    }
-
-    private static int switchDistance() {
-        return Math.min(DhGroundConfig.vsLodSwitchDist(),
-                VesselRange.switchDistance(Minecraft.getInstance().options.getEffectiveRenderDistance()));
     }
 
     private static void request(VesselModel p,int step) {
@@ -258,7 +254,7 @@ public final class VesselRenderer {
             long now=System.nanoTime();
             var carrier=VsPhysics.clientCarrier(Minecraft.getInstance().player);
             long own=carrier==null ? 0 : carrier.getId();
-            int start=switchDistance(),quality=DhGroundConfig.vsLodQuality();
+            int start=DhGroundConfig.vsLodSwitchDist(),quality=DhGroundConfig.vsLodQuality();
             if (quality==0) return;
             for (var v:fleet.values()) prepare(e,v,now,own,start,quality);
             prepared=!hidden.isEmpty();
@@ -344,6 +340,8 @@ public final class VesselRenderer {
             shader.safeGetUniform("Haze").set(fog[0],fog[1],fog[2]);
             shader.safeGetUniform("SunEye").set(light.x,light.y,light.z);
             shader.safeGetUniform("UpEye").set(up.x,up.y,up.z);
+            var camera=e.getCamera().getBlockPosition();
+            boolean foggy=world.effects().isFoggyAt(camera.getX(),camera.getZ());
             shader.safeGetUniform("Conditions").set(day,rain,((world.getGameTime()%24000)+partial)*.05f,(float)DhGroundConfig.vsLodMaxDist());
             RenderSystem.enableDepthTest();
             RenderSystem.depthFunc(GL11.GL_LEQUAL);
@@ -363,7 +361,7 @@ public final class VesselRenderer {
                     // planes here and leave the actual depth projection and terrain tests intact.
                     frustum.set(clip.set(proj).m22(-1f).mul(p.model),false);
                     if (!p.inView(frustum)) continue;
-                    shader.safeGetUniform("Motion").set(1f,v.speed,(float)p.nav,haze);
+                    shader.safeGetUniform("Motion").set(foggy?2f:1f,v.speed,(float)v.signal,haze);
                     var gpu=p.buffers[p.current];
                     gpu.bind();
                     gpu.drawWithShader(p.model,proj,shader);

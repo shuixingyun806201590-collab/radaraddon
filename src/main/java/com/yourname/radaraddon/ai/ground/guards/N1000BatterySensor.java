@@ -87,10 +87,14 @@ public final class N1000BatterySensor {
         return false;
     }
 
+    public static boolean recentlyFired(ServerLevel l,long ship){
+        var fired=FIRED.get(l);
+        return fired!=null && fired.getOrDefault(ship,0L)>l.getGameTime();
+    }
+
     static boolean eligible(ServerLevel l,long ship){
         if(ship<=0)return false;
-        var fired=FIRED.get(l);
-        return fired!=null && fired.getOrDefault(ship,0L)>l.getGameTime()
+        return recentlyFired(l,ship)
                 || mode==Mode.ALWAYS && isNaval(l,VsPhysics.loadedShipById(l,ship));
     }
 

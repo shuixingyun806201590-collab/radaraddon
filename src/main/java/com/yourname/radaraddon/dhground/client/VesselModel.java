@@ -26,7 +26,7 @@ final class VesselModel {
     final Matrix4f model=new Matrix4f();
     volatile boolean closed;
     boolean baking,posed,stale;
-    int current=-1, rejected,nav,waitForBytes;
+    int current=-1, rejected,waitForBytes;
     VesselLights lights;
     VesselBake ready;
     VesselModel(VesselSnapshot data,int unit,VesselModel old) {

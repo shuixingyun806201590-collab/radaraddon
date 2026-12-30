@@ -19,7 +19,8 @@ final class VesselCapture {
     final long[] chunks;
     final List<VesselPart> result=new ArrayList<>();
     private final BlockPos.MutableBlockPos pos=new BlockPos.MutableBlockPos();
-    private VesselSamples cells=new VesselSamples();
+    final VesselRecognition equipment=new VesselRecognition();
+    private VesselSamples cells=new VesselSamples(equipment);
     private int column, row, index, next, total;
     private List<AbstractContraptionEntity> children;
     private Iterator<Map.Entry<BlockPos,StructureBlockInfo>> blocks;
@@ -92,7 +93,7 @@ final class VesselCapture {
                 part=children.get(next);
                 if (!owned(part)) { next++; continue; }
                 blocks=part.getContraption().getBlocks().entrySet().iterator();
-                cells=new VesselSamples();
+                cells=new VesselSamples(equipment);
             }
             while (blocks.hasNext() && !cells.overflow) {
                 var entry=blocks.next();

@@ -5,7 +5,7 @@ import org.joml.Matrix4d;
 import org.joml.Quaternionf;
 import org.joml.Vector3d;
 
-/** One hysteresis state per hull. Choose navigation points across moving parts in hull space. */
+/** One hysteresis state per hull. All parts share the root lighting classification. */
 final class VesselView {
     final Int2ObjectLinkedOpenHashMap<VesselModel> parts=new Int2ObjectLinkedOpenHashMap<>();
     final Matrix4d frame=new Matrix4d();
@@ -14,8 +14,7 @@ final class VesselView {
     final Quaternionf orientation=new Quaternionf();
     private final Vector3d anchor=new Vector3d(),offset=new Vector3d();
     private final Quaternionf rotation=new Quaternionf(),turn=new Quaternionf();
-    final VesselModel[] selected=new VesselModel[3];
-    final double[] scores=new double[3];
+    int lights,signal;
     boolean active,visible;
     float speed;
     long lastLeaseMs;
@@ -48,21 +47,10 @@ final class VesselView {
     }
 
     void selectLights() {
+        // Authored red/green lamps replace only the synthesized position pair.
         boolean colored=false;
-        java.util.Arrays.fill(scores,Double.NEGATIVE_INFINITY);
-        java.util.Arrays.fill(selected,null);
-        for (var p:parts.values()) {
-            p.nav=0;
-            if (p.current<0 || p.lights==null || p.data.part()!=0 && !p.posed) continue;
-            colored|=p.lights.colored();
-            int bias=p.data.part()==0?0:512;
-            for (int j=0;j<3;j++) {
-                var c=p.lights.candidates()[j];
-                p.local.transformPosition((c.x()-bias)*p.unit,(c.y()-bias)*p.unit,(c.z()-bias)*p.unit,point);
-                double score=(j==0?-point.x:j==1?point.x:point.z)+point.y*.0001;
-                if (score>scores[j]) { scores[j]=score; selected[j]=p; }
-            }
-        }
-        if (!colored) for (int j=0;j<3;j++) if (selected[j]!=null) selected[j].nav|=1<<j;
+        for(var p:parts.values())
+            if(p.current>=0 && p.lights!=null && (p.data.part()==0 || p.posed))colored|=p.lights.colored();
+        signal=lights | (colored?64:0);
     }
 }

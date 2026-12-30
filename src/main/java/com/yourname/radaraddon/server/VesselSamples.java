@@ -12,6 +12,8 @@ import net.minecraft.world.level.chunk.LevelChunk;
 final class VesselSamples {
     final IntArrayList positions=new IntArrayList(), materials=new IntArrayList();
     final ByteArrayList effects=new ByteArrayList();
+    private final VesselRecognition equipment;
+    VesselSamples(VesselRecognition equipment){this.equipment=equipment;}
     int reads;
     boolean overflow;
 
@@ -29,6 +31,7 @@ final class VesselSamples {
         BlockState paint=copy ? VesselPalette.paint(state,tag) : state;
         int form=VesselPalette.shape(state,path,copy);
         int exhaust=VesselPalette.exhaust(state,path);
+        equipment.observe(path,state,chunk!=null,exhaust);
         int light=Math.max(state.getLightEmission(),paint.getLightEmission());
         boolean priority=copy || form!=0 || exhaust!=0 || VesselPalette.detail(ns,path);
         positions.add(VesselCells.key(x,y,z));

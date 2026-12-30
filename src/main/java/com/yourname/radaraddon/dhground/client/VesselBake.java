@@ -7,10 +7,10 @@ import static com.yourname.radaraddon.vessel.VesselCells.*;
 /** Worker-owned vertex stream. The fourth colour byte carries face/AO or billboard type. */
 record VesselBake(int step,VesselLights lights,BufferBuilder.RenderedBuffer vertices,int bytes) {
     static VesselBake build(VesselCells input,int step,int bias,int unit,VesselLights lights) {
-        if (lights==null) lights=VesselLights.extract(input);
+        if (lights==null) lights=VesselLights.extract(input,bias==0);
         VesselMesh mesh=VesselMesh.bake(input,step);
         if (mesh==null) return new VesselBake(step,lights,null,0);
-        int bytes=(mesh.count()+lights.lamps().size()+3)*64;
+        int bytes=(mesh.count()+lights.lamps().size()+lights.candidates().length)*64;
         var b=new BufferBuilder(bytes/6+8);
         b.begin(VertexFormat.Mode.QUADS,DefaultVertexFormat.POSITION_COLOR);
         float[] p=new float[3];
@@ -34,7 +34,7 @@ record VesselBake(int step,VesselLights lights,BufferBuilder.RenderedBuffer vert
     }
     private static void light(BufferBuilder b,VesselLight l,int bias,int unit) {
         int m=l.rgb();
-        int tag=32+l.type()+8*Math.round(l.strength()*15);
+        int tag=l.type()>=160?l.type():32+l.type()+8*Math.round(l.strength()*15);
         for (int i=0;i<4;i++) b.vertex((l.x()-bias)*unit,(l.y()-bias)*unit,(l.z()-bias)*unit)
                 .color(m>>16&255,m>>8&255,m&255,tag).endVertex();
     }
