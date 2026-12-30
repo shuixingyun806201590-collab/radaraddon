@@ -1,0 +1,96 @@
+航弹破空与投放录音核对单
+
+来源与清单
+只用三个现有归档里的音效。未混用音乐、人声、爆炸录音或合成音源，所有轨道保留原始音调与速度。
+归档按字节数与 SHA-256 标识。成员编号按归档原顺序从 0 起算，目录也计数，不计归档本身的表头。
+成员表只列用途片段、字节数与解包后的 SHA-256，避免携带包名、目录名或原音轨标签。
+
+编号  容器  项数   字节数      SHA-256
+A     RAR  41887  1201549801  003c1712d2e0fe4a01fe2beb44814fd96a30d71bbf609c7cfe23f13d56965442
+B     ZIP  13118   358176913  44878e7dedeed911688f34b667060c632c1e5c7a0effec1deaaf7c2375ead529
+C     ZIP  10200   358778695  f8f58d6efc12525e52dfd909e798254e9e166108bc1effb77c716a0064272c5b
+
+成员    用途片段                       字节数   解包后 SHA-256
+A1630   Flybys_Bomb                       35925  8a3b9961c7bbe03c02fe3f934a9d4177f394430e45ad01786e966d72d8b629ac
+A1622   Flybys_Bomb                       44061  33d41755de7dfb7af0472b32683fb424bd1af050ff06e7fc06f4ac2bd529753f
+A1619   Flybys_Bomb                       51645  3cce1e6d816dc33d9ae777b2490812a019873ca7a0a7a7503c30c1f9a2f0119f
+A1624   Flybys_Bomb                       36141  f738006a1d601f6341141176bcfbbbff2a8b85e999d61d45af6175aa45fbe16c
+A2370   Heavy_Artillery_Close_Loop        67725  bdf35c9bad9bc1248e165abc5626227006a7e827f521656df7ed12ef1113fd15
+A2371   Heavy_Artillery_Close_Loop        55917  9494c7919c33e4840826ba1d3f6f3409db78483947072c7804053c8b90d5fff5
+B7986   Artillery_shell_incoming_close    41178  c57fa69a117830af3eee6f92779128cfc74b51e04a34780c05b8ede286ba4ed7
+B7988   Artillery_shell_incoming_close    45370  6e380108acfa5ad26cea9ab1c7bc6eb67aa061bb74c78fa9980cd771cfdd15aa
+C9284   shell_incoming_far_loop          353749  554dbf05563268a504386c6fb31bb06ecd67288a74028ea5046d0e4c34141104
+A13333  Release_Bomb                       8205  051d54f9cfc67c8eb1be5f037154f00dcbbe012854e3fa64a3b09293c36c508b
+A1626   Flybys_Bomb                       43605  3d054c09eb6a574723081b89f105ae60b669d04e0ec7c6a04624dfdcbf5820e5
+A13334  Release_Bomb                       7101  41c6cc44b23b327fc32cee748b52645bcb831fde6ffc6f21d9b2f4c35633b1f8
+A1628   Flybys_Bomb                       52701  35600c0bdac6fdf0f78d1ef6344831796ddba6c81aaacb4194e7dfd07a93b994
+A13335  Release_Bomb                       7677  dbf260433faf536762acf759617d5b25c4fc67dd4adfe2a08b1d87c1446cf4a3
+A1623   Flybys_Bomb                       36885  b7ea64e99597054b2eb1a40bf43c971a5a8066c3a9867912b71e13760b67a2bb
+A13353  Release_Bomb                      33837  6c801aaf7d3e52897b6670475f18fbf7a50ba55ec8f0519f5b339b982beafab9
+B7987   Artillery_shell_incoming_close    45250  056f62ac8bed1e2c4e3f7e81ed790c64fb9ffb603281c32a3e44aa22f513319b
+
+剪辑
+共用 17 条不同源录音。各档没有复用其它档的源条目。截取区间单位为秒，含起点、不含终点。
+输入只做单声道解码和 44100 Hz 重采样。以总样本数 4 倍的频域插值核对峰值，响度按 R128 积分。
+每个成品只含 fmt 和 data 两段，单声道 44100 Hz、16 位有符号小端 PCM，无附加标签。
+
+地面
+LIGHT        A1630 [0.72,2.90) 与 A1622 [1.28,3.90) 首尾串接，交叠 0.40 秒。突出尖锐高频哨音。
+MEDIUM       A1619 [1.10,4.38) 与 A1624 [0.91,2.71) 首尾串接，交叠 0.36 秒。中高频风切与撕裂声。
+HEAVY        A2370 [0.10,5.12) 交叠 0.22 秒，叠加 A2371 [0.10,2.80) 交叠 0.30 秒的两周，叠层系数 0.51。粗粝金属颤鸣。
+SUPER_HEAVY  B7986 [1.38,4.04) 与 B7988 [1.57,4.11) 首尾串接，交叠 0.40 秒。另叠 C9284 [0.18,4.98) 的气流层，交叠 0.40 秒，系数 0.23。低沉来袭咆哮。
+
+各原段先做 180 ms 均方根包络校平，指数 0.8，再按均方根归一。每个交叠区的新段权重 b=sin²(πt/2)，
+旧段 a=1−b，混合后除以 sqrt(a²+b²+2ρab)。ρ 为交叠两段的归一化点积，t 从 0 增至 1。
+混合后在整周期频域应用零相位二阶高通与低通，150 ms 包络校平指数 0.74，最后平移至两边能量接近的正向过零点。
+不叠起爆声，无单独前奏，地面循环区间均为 [0,N)。每条预留微量自然音量起伏。
+档位          高通/低通 Hz     包络微调指数    起点平移样本
+LIGHT            1470/4300          1.600           116859
+MEDIUM            255/4000          0.550           105639
+HEAVY              88/2600         −0.055           121733
+SUPER_HEAVY        38/1500         −0.450            82554
+
+载机
+LIGHT        A13333 完整解挂声 + A1626 [1.45,3.45) 清脆近响和高频远去扫音。
+MEDIUM       A13334 完整解挂声 + A1628 [2.33,4.43) 中频风切、逐渐远离。
+HEAVY        A13335 完整解挂声 + A1623 [1.06,3.26) 较厚重的金属风啸。
+SUPER_HEAVY  A13353 完整解挂声 + B7987 [1.93,4.23) 低频气流和解挂机构重响。
+
+飞越声 140 ms 包络校平指数为 0.85，最重档为 1。入声 80 ms，按 −15t^1.3 dB 渐远，尾部淡出 180 ms。
+解挂声尾部淡出 45 ms，按下表飞越层的高通乘 0.86、低通乘 1.25 单独滤波，再按系数混合。
+两层均方根独立归一。额外施加首 3 ms、尾 25 ms 线性去咔哒包络及 −3.5t³ dB 的尾部衰减，t 为已播放时长占比。
+档位          高通/低通 Hz     解挂系数    包络微调指数
+LIGHT            1200/4910        0.56        −0.40
+MEDIUM            255/4120        0.52        −0.67
+HEAVY              92/1520        0.48        −0.68
+SUPER_HEAVY        37/1500        0.41        −0.86
+
+两组均以 63 样本为窗取峰值，使用相邻 3 窗最大值和 0.1/0.2/0.4/0.2/0.1 权重平滑。
+包络微调按平滑峰值相对均方根的倍率取对应幂，倍率下限为 1.2（负指数时为 1.6），上限为 8。
+最后调整至 −17.0 LUFS，不削波，不更改播放速度。
+
+成品复核
+标记 G 代表地面，C 代表载机。真峰值列为 4 倍过采样估算。首尾差为最后与最先 100 ms 的均方根相对电平。
+地面 4 条首尾均过零，接缝跳差相对于整段普通相邻采样差均方根的比值依次为 0.0202、0.1864、0.1228、0.0567。
+地面各条 100 ms 窗最大与最小均方根电平差为 4.31、2.57、1.42、1.28 dB，没有静音窗。
+载机仅播放一次，首尾样本均为 0。
+
+标记  档位              N     时长秒     LUFS    dBTP    频谱重心 Hz   首尾差 dB
+G     LIGHT         176400     4.00     -17.0   -5.88         2390        -0.029
+G     MEDIUM        192276     4.36     -17.0   -6.13         1185         0.046
+G     HEAVY         211680     4.80     -17.0   -5.91          690         0.012
+G     SUPER_HEAVY   194040     4.40     -17.0   -6.02          426         0.189
+C     LIGHT          88200     2.00     -17.0   -6.02         2200       -26.992
+C     MEDIUM         92610     2.10     -17.0   -5.93         1150       -24.001
+C     HEAVY          97020     2.20     -17.0   -6.02          687       -23.136
+C     SUPER_HEAVY   101430     2.30     -17.0   -5.74          565       -27.273
+
+成品 SHA-256
+7b966e3f5d512a7597c34bcb7f707e7689cb61c73a99469c6fd1fbeab1456f13  whistle_ground_light_pcm.wav
+4a3d8a1f082f6516f4522a142355c52c9647aa7a5f5ad9d2cb45e5c363875a24  whistle_ground_medium_pcm.wav
+d1d553b7028345221e5898c23a530391a14a0680b6293e4c73c605e916191326  whistle_ground_heavy_pcm.wav
+7cf01e1fd0acbe1da030508e13e26c7544b73de3e1d807a5adb2a50c41afad79  whistle_ground_super_heavy_pcm.wav
+15093cee429ae9e605abb92389cb1f7c39561ce4b8ede0501a1ac7eaabf569ba  whistle_carrier_light_pcm.wav
+6136288bb2f55d44dcf319c08ad22d040cef75c64beb1705f9fa6dedbeb6baa2  whistle_carrier_medium_pcm.wav
+fd3b94ec3e7543be986abc7aa3585c838ed424b136fae87b20ce296128d0c454  whistle_carrier_heavy_pcm.wav
+165762fbc86aff4bd6323060fe0c48118138ac24e4b1d363b0120c97cb65decd  whistle_carrier_super_heavy_pcm.wav

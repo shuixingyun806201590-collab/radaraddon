@@ -18,6 +18,7 @@ final class WeaponEchoTrack {
     private double offsetX, offsetY, offsetZ;
     private double correctionStart, correctionTicks, span = 2, leadLimit = 12;
     private boolean stationary;
+    boolean stationary() { return stationary; }
     private double predictionStart;
     private float yawOffset, pitchOffset;
 

@@ -80,6 +80,16 @@ public class EchoCodecChecks{
   System.out.println("VIS-2 echo codec: "+checks+" assertions passed");
  }
 }'''
+if echo and 'whistleTier' in (args.source/(base+'weaponecho/WeaponEchoRow.java')).read_text(encoding='utf-8'):
+    echo_main=echo_main.replace('  var good=encode(', '''  for (byte code=0;code<=4;code++) {
+   var r=new WeaponEchoRow(U,7,1,2,3,4,5,6,7,8,(byte)1,code);
+   var wire=encode(new WeaponEchoPacket(D,1,List.of(r),List.of()));
+   ok(wire[wire.length-2]==code && decode(wire).rows().get(0).snapshot().equals(r));
+   for (byte invalid:new byte[]{-1,5}) {
+    wire[wire.length-2]=invalid;reject(()->decode(wire));
+   }
+  }
+  var good=encode(''')
 with tempfile.TemporaryDirectory() as folder:
     tmp=Path(folder);src=tmp/'src';out=tmp/'out'
     stubs['CodecChecks.java']=main

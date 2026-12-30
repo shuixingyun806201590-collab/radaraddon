@@ -47,6 +47,7 @@ stub(PKG+".flight.MunitionKinematics", f"""import net.minecraft.world.phys.Vec3;
  public static Vec3 toWorldDir({entity} e,Vec3 v){{return v;}} }}""")
 stub(PKG+".vs2.VsPhysics",f"public class $ {{public static boolean isLiveLevel(Object level){{return true;}} public static net.minecraft.world.phys.Vec3 viewerPosition({player} p){{return p.position();}}}}")
 stub(PKG+".BreadMissileVsSafety","public class $ {public static long launchShipId(Object entity){return 0;}}")
+stub(PKG+".bread.BombFallAudio","public class $ {public static byte whistleCode(Object entity){return 0;}}")
 stub(PKG+".vs2.VS2ReflectionHelper","public class $ {public static boolean isOfficialShipyardChunk(Object level,int x,int z){return false;}}")
 stub(PKG+".munition.MissileBurnout", "public class $ {"+ "".join("public static boolean "+m+"(Object e){return false;}" for m in ("applies","waterApplies","exhaustVisible"))+"}")
 stub(PKG+".munition.runtime.MunitionRuntime","public class $ {public static boolean managed(Object e){return false;}}")

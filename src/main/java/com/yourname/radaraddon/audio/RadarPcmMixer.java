@@ -74,8 +74,11 @@ public final class RadarPcmMixer {
         private boolean recording;
         private volatile double savedCursor;
         private volatile boolean began;
-        /** Preserve one-shot recording position across short bomb tracking gaps. */
-        public void recording(Handle previous) {
+        private int phaseFrames;
+        /** Restore the previous sample position across short tracking gaps. */
+        public void recording(Handle previous) { recording(previous, 0); }
+        public void recording(Handle previous, int phase) {
+            phaseFrames = Math.max(0, phase);
             recording = true;
             if (previous != null) {
                 savedCursor = previous.savedCursor;
@@ -147,7 +150,7 @@ public final class RadarPcmMixer {
         Voice(Handle h, short[] data, double volume, double pitch, double range, long due, long order) {
             this.handle = h;
             blastPending = h.heavyBlast;
-            cursor = h.savedCursor;
+            cursor = h.began ? h.savedCursor : h.phaseFrames % data.length;
             this.data = data;
             this.volume = volume;
             this.basePitch = pitch;
@@ -196,7 +199,7 @@ public final class RadarPcmMixer {
             double next = Math.max(.125, Math.min(4, tone * basePitch)) * factor;
             if (pitch == 0) {
                 pitch = next;
-                if (handle.recording && cursor == 0) { left = l; right = r; }
+                if (handle.recording && handle.phaseFrames == 0 && !handle.looping && cursor == 0) { left = l; right = r; }
             }
             if (wantL == l && wantR == r && targetPitch == next && skewGoal == delay) return;
             skewGoal = delay;

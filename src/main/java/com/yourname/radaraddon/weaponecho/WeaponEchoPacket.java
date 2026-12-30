@@ -20,6 +20,7 @@ public record WeaponEchoPacket(ResourceLocation dimension,long tick,List<? exten
             if(!row.valid())throw new IllegalArgumentException("invalid echo row");
             b.writeUUID(row.id());b.writeVarInt(row.typeId());b.writeDouble(row.x());b.writeDouble(row.y());b.writeDouble(row.z());
             b.writeFloat(row.vx());b.writeFloat(row.vy());b.writeFloat(row.vz());b.writeFloat(row.yRot());b.writeFloat(row.xRot());b.writeByte(row.flags());
+            b.writeByte(row.whistleTier());
         }
         b.writeVarInt(p.removed.size());for(UUID id:p.removed)b.writeUUID(id);
     }
@@ -29,7 +30,7 @@ public record WeaponEchoPacket(ResourceLocation dimension,long tick,List<? exten
         int n=count(b);ArrayList<WeaponEchoRow> rows=new ArrayList<>(n);HashSet<UUID> ids=new HashSet<>();
         for(int i=0;i<n;i++){
             var row=new WeaponEchoRow(b.readUUID(),b.readVarInt(),b.readDouble(),b.readDouble(),b.readDouble(),
-                    b.readFloat(),b.readFloat(),b.readFloat(),b.readFloat(),b.readFloat(),(byte)b.readUnsignedByte());
+                    b.readFloat(),b.readFloat(),b.readFloat(),b.readFloat(),b.readFloat(),(byte)b.readUnsignedByte(),(byte)b.readUnsignedByte());
             if(!row.valid()||!ids.add(row.id()))throw new DecoderException("invalid echo row");rows.add(row);
         }
         int m=count(b);ArrayList<UUID> removed=new ArrayList<>(m);

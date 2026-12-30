@@ -20,17 +20,17 @@ final class FlightSoundPlayback {
     private static boolean subtitleUnavailable;
     private FlightSoundPlayback() {}
 
-    static void whistle(UUID id, boolean incoming, Vec3 position, float volume, boolean first) {
+    static void whistle(UUID id, boolean incoming, Vec3 position, float volume, boolean first,
+                        double pitch, com.yourname.radaraddon.bread.BombWhistleTier tier) {
         Minecraft mc = Minecraft.getInstance();
         double gain = level(mc, SoundSource.WEATHER) * volume;
         if (!HitSfxClientConfig.independentAudio()) {
+            BombWhistleOutput.stop(id, incoming);
             if (first) vanilla(mc, incoming ? ModSounds.JDAM_INCOMING.get() : ModSounds.JDAM_FALL.get(),
                     SoundSource.WEATHER, position, volume);
             return;
         }
-        BombWhistleOutput.publish(id, incoming, gain, pan(mc, position));
-        if (first && incoming && gain>0)
-            com.yourname.radaraddon.audio.BattleAcoustics.incoming(position,volume);
+        BombWhistleOutput.publish(id, incoming, gain, pan(mc, position), pitch, tier);
         if (first && gain > 0 && mc.options.showSubtitles().get()) {
             caption(mc, incoming ? ModSounds.JDAM_INCOMING.get() : ModSounds.JDAM_FALL.get(),
                     SoundSource.WEATHER, position);

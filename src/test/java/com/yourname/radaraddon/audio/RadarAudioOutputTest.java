@@ -14,6 +14,7 @@ import static org.junit.Assert.*;
 import static com.yourname.radaraddon.audio.RadarPcmMixer.*;
 
 public class RadarAudioOutputTest {
+    private static final String GROUND = "whistle_ground_light_pcm";
     private static final Path ROOT = Path.of("src/main/resources/assets/radaraddon");
     private static final RadarSoundCatalog.Resources FILES = (ns,path) -> Files.newInputStream(ROOT.resolve(path));
 
@@ -66,7 +67,16 @@ public class RadarAudioOutputTest {
         var loop = catalog.load("nuke_siren_loop",false);
         assertEquals(1200,loop.range(),0);
         assertSame(loop.samples(),catalog.load("nuke_siren_loop",false).samples());
-        assertEquals(128243,catalog.load("whistle_ground_pcm",true).samples().length);
+        Set<Integer> whistles = new HashSet<>();
+        for (String tier : List.of("light","medium","heavy","super_heavy")) {
+            for (String source : List.of("ground","carrier")) {
+                String path = "whistle_" + source + "_" + tier + "_pcm";
+                short[] samples = catalog.load(path,true).samples();
+                assertTrue(path,samples.length>RATE/10);
+                assertTrue("Repeated PCM asset " + path,whistles.add(Arrays.hashCode(samples)));
+                assertSame(samples,catalog.load(path,true).samples());
+            }
+        }
         assertTrue(catalog.load("helirotor",false).samples().length>0);
         int ogg = 0, wav = 0;
         Set<String> placeholders = new HashSet<>();
@@ -91,6 +101,37 @@ public class RadarAudioOutputTest {
         assertTrue(Set.of("auto_cannon_fire","cannon_fire","emp_pulse","missile_launch",
                 "missile_explode","shell_explode").containsAll(placeholders));
         assertTrue(ogg+placeholders.size()>=460 && wav>=7);
+    }
+
+    @Test public void sharedMixerLoopsOnlyIncomingWhistles() throws Exception {
+        var catalog = new RadarSoundCatalog(FILES,new Random(1));
+        byte[] block = new byte[BLOCK*4];
+        for (String tier : List.of("light","medium","heavy","super_heavy")) {
+            for (boolean incoming : new boolean[]{true,false}) {
+                String name = (incoming ? "whistle_ground_" : "whistle_carrier_") + tier + "_pcm";
+                short[] samples = catalog.load(name,true).samples();
+                int phase = incoming ? 1291 : 809;
+                var mixer = new RadarPcmMixer();
+                Handle voice = new Handle(Group.LOOP,incoming,false,0,new Pose(0,-1,.5,1));
+                voice.route(Bus.EXPLOSION_IMPACT,1,false);
+                voice.recording(null,phase);
+                mixer.play(voice,samples,1,1,0,0);
+                int end = incoming ? 12*RATE : samples.length + BLOCK;
+                for (int start=0; start<end; start+=BLOCK) {
+                    mixer.render(block,BLOCK);
+                    for (int i=0; i<BLOCK; i++) {
+                        if (start+i<RAMP) continue;
+                        int cursor = phase+start+i;
+                        long expected = incoming || cursor<samples.length ? Math.round(.5*samples[cursor%samples.length]) : 0;
+                        short actual = (short)((block[4*i]&255) | (block[4*i+1]<<8));
+                        if (expected!=actual) fail(name+" shared PCM cursor mismatch at frame "+(start+i));
+                    }
+                }
+                assertTrue(name,voice.began());
+                assertEquals(name,incoming,voice.active());
+                assertEquals(name,incoming,mixer.active());
+            }
+        }
     }
 
     private static void await(BooleanSupplier ok) throws Exception {
@@ -131,7 +172,7 @@ public class RadarAudioOutputTest {
         try {
             Pose center = new Pose(0,0,1,1);
             Handle stale = new Handle(Group.LOOP,true,false,0,center);
-            bus.play(stale,"whistle_ground_pcm",true,0,0);
+            bus.play(stale,GROUND,true,0,0);
             assertTrue(reading.await(3,TimeUnit.SECONDS));
             bus.reload(FILES);
             assertEquals(1,bus.generation());
@@ -143,7 +184,7 @@ public class RadarAudioOutputTest {
                 boolean loop = i>=300;
                 Handle h = new Handle(loop ? Group.LOOP : Group.COMBAT,loop,false,0,center);
                 if (loop) loops[i-300] = h;
-                bus.play(h,"whistle_ground_pcm",true,0,0);
+                bus.play(h,GROUND,true,0,0);
             }
             await(() -> writes.get()>12);
             assertEquals(1,opens.get());
@@ -151,7 +192,7 @@ public class RadarAudioOutputTest {
             Thread writer = writers.iterator().next();
             assertTrue(writer.isDaemon() && writer.getPriority()>Thread.NORM_PRIORITY);
             assertNotSame(writer,caller);
-            assertEquals(128243,bus.cachedSamples());
+            assertEquals(new RadarSoundCatalog(FILES,new Random(1)).load(GROUND,true).samples().length,bus.cachedSamples());
             for (var h : loops) assertTrue(h.active());
             bus.pause(true);
             await(held::get);

@@ -71,7 +71,8 @@ public final class MunitionSmoothing {
 
     static void pair(Entity entity, com.yourname.radaraddon.network.AamLaunchDirPacket packet) {
         if (packet.shipId != 0 && com.yourname.radaraddon.bread.BombFallAudio.isBombClass(entity))
-            JdamFallLoopSound.release(entity.getUUID(), packet.shipId, packet.shipLocal);
+            JdamFallLoopSound.release(entity.getUUID(), packet.shipId, packet.shipLocal,
+                    com.yourname.radaraddon.bread.BombWhistleTier.of(entity));
         boolean positionOnly = ownAnimation(entity);
         if (positionOnly) {
             if (!airborne(entity) || packet.velocity.lengthSqr() < 1 || MunitionDisplay.tracked(entity.getUUID())) return;

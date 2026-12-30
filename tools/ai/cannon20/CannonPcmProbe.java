@@ -109,7 +109,7 @@ public final class CannonPcmProbe {
                 verify(field.get(bus)==device,"cannot install in-memory sink");
                 bus.clear();
                 bus.probe(this::tap);
-                bus.play(silent,"whistle_carrier_pcm",true,0,0);
+                bus.play(silent,"whistle_carrier_light_pcm",true,0,0);
             } catch (Throwable t) { close(); throw t; }
         }
 

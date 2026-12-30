@@ -3,6 +3,7 @@ package com.yourname.radaraddon.client;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.weaponecho.*;
+import com.yourname.radaraddon.bread.BombWhistleTier;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -57,8 +58,10 @@ public final class WeaponEchoDisplay {
             var type=BuiltInRegistries.ENTITY_TYPE.byId(row.typeId());
             if (track.current == null || track.current.typeId() != row.typeId())
                 track.missile = type != null && MunitionSmoothing.missile(type);
-            boolean whistle=type!=null && type.is(WeaponEchoTags.FALL_WHISTLE);
-            if(track.fallWhistle && !whistle)JdamFallLoopSound.echoEnded(row.id());
+            boolean tagged=type!=null && type.is(WeaponEchoTags.FALL_WHISTLE);
+            boolean whistle=tagged && row.whistleTier()!=0;
+            if(tagged && !whistle)JdamFallLoopSound.terminalIfBound(row.id());
+            else if(track.fallWhistle && !whistle)JdamFallLoopSound.echoEnded(row.id());
             track.fallWhistle=whistle;
             if(whistle){
                 var pos=BlockPos.containing(row.x(),row.y(),row.z());
@@ -103,9 +106,11 @@ public final class WeaponEchoDisplay {
                 tracks.remove();
             }else if(t.fallWhistle && !MunitionDisplay.finished(row.id())){
                 t.sample(time);
-                double dx=t.x-listener.x, dz=t.z-listener.z;
-                if(dx*dx+dz*dz<=BombWhistleMix.MAX_HORIZONTAL_RANGE_SQR)
-                    JdamFallLoopSound.echo(row.id(),new Vec3(t.x,t.y,t.z),new Vec3(row.vx(),row.vy(),row.vz()));
+                double dx=t.x-listener.x, dy=t.y-listener.y, dz=t.z-listener.z;
+                var tier=BombWhistleTier.fromWire(row.whistleTier());
+                if(tier!=null && dx*dx+dy*dy+dz*dz<=tier.range*tier.range)
+                    JdamFallLoopSound.echo(row.id(),new Vec3(t.x,t.y,t.z),t.stationary()?Vec3.ZERO:
+                            new Vec3(row.vx(),row.vy(),row.vz()),tier);
             }
         }
     }

@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.weaponecho;
 
+import com.yourname.radaraddon.bread.BombFallAudio;
 import com.yourname.radaraddon.flight.MunitionKinematics;
 import com.yourname.radaraddon.munition.MissileBurnout;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -20,7 +21,7 @@ final class WeaponEchoCandidate extends WeakReference<Entity> implements WeaponE
     private Vec3 velocity;
     private float yaw, pitch;
     private int typeId;
-    private byte flags;
+    private byte flags, whistleTier;
     final boolean nativeProjectile;
     private Vec3 previousNativePosition;
     private boolean wasMoving;
@@ -84,6 +85,7 @@ final class WeaponEchoCandidate extends WeakReference<Entity> implements WeaponE
             pitch = (float)Math.toDegrees(Math.atan2(dir.y, Math.hypot(dir.x, dir.z)));
         }
         typeId = BuiltInRegistries.ENTITY_TYPE.getId(entity.getType());
+        whistleTier = BombFallAudio.whistleCode(entity);
         flags = (byte)((MissileBurnout.applies(entity) || MissileBurnout.waterApplies(entity))
                 && MissileBurnout.exhaustVisible(entity) ? 1 : 0);
         sampleTick = tick;
@@ -100,4 +102,5 @@ final class WeaponEchoCandidate extends WeakReference<Entity> implements WeaponE
     public float yRot() { return yaw; }
     public float xRot() { return pitch; }
     public byte flags() { return flags; }
+    public byte whistleTier() { return whistleTier; }
 }

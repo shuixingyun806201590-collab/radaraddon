@@ -23,7 +23,7 @@ import java.util.*;
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID)
 public final class MunitionNetwork {
     // Layout bytes, motor state, and detached far-trail samples require the same build.
-    private static final String VERSION = "11"; // ID 5 adds server-tick-stamped positions for native game models.
+    private static final String VERSION = "12"; // ID 4 carries one acoustic tier per distant pose.
     public static String protocol() { return VERSION; }
     private static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation(RadarAddonMod.MOD_ID, "munition"), () -> VERSION, VERSION::equals, VERSION::equals);

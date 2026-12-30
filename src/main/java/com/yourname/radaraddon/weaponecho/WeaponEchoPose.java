@@ -15,14 +15,16 @@ public interface WeaponEchoPose {
     float yRot();
     float xRot();
     byte flags();
+    byte whistleTier();
 
     default boolean valid() {
         return id() != null && typeId() >= 0 && WeaponEchoPolicy.validPosition(x(), y(), z())
                 && Float.isFinite(vx()) && Float.isFinite(vy()) && Float.isFinite(vz())
-                && Float.isFinite(yRot()) && Float.isFinite(xRot()) && (flags() & ~1) == 0;
+                && Float.isFinite(yRot()) && Float.isFinite(xRot()) && (flags() & ~1) == 0
+                && whistleTier() >= 0 && whistleTier() <= 4;
     }
 
     default WeaponEchoRow snapshot() {
-        return new WeaponEchoRow(id(), typeId(), x(), y(), z(), vx(), vy(), vz(), yRot(), xRot(), flags());
+        return new WeaponEchoRow(id(), typeId(), x(), y(), z(), vx(), vy(), vz(), yRot(), xRot(), flags(), whistleTier());
     }
 }

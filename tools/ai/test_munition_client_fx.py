@@ -7,6 +7,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 from test_munition_terrain import java_tools
+from test_bomb_whistle_pcm import TIER_STUBS
 
 STUBS = {}
 
@@ -42,7 +43,13 @@ stub('net.minecraft.world.phys.Vec3', '''public class Vec3 {
  public final double x,y,z; public static final Vec3 ZERO=new Vec3(0,0,0);
  public Vec3(double x,double y,double z){this.x=x;this.y=y;this.z=z;}
  public double length(){return Math.sqrt(x*x+y*y+z*z);} public double lengthSqr(){return x*x+y*y+z*z;} public Vec3 scale(double n){return new Vec3(x*n,y*n,z*n);}
- public double distanceTo(Vec3 v){return new Vec3(x-v.x,y-v.y,z-v.z).length();}}
+ public Vec3 add(Vec3 v){return new Vec3(x+v.x,y+v.y,z+v.z);}
+ public Vec3 add(double dx,double dy,double dz){return new Vec3(x+dx,y+dy,z+dz);}
+ public Vec3 subtract(Vec3 v){return new Vec3(x-v.x,y-v.y,z-v.z);}
+ public double dot(Vec3 v){return x*v.x+y*v.y+z*v.z;}
+ public Vec3 normalize(){return length()<1E-4?ZERO:scale(1/length());}
+ public double distanceToSqr(Vec3 v){return subtract(v).lengthSqr();}
+ public double distanceTo(Vec3 v){return subtract(v).length();}}
 ''')
 stub('net.minecraft.world.phys.AABB', 'public record AABB(double a,double b,double c,double d,double e,double f){}')
 stub('net.minecraft.core.particles.SimpleParticleType', 'public class SimpleParticleType {}')
@@ -71,7 +78,16 @@ stub('net.minecraft.client.multiplayer.ClientLevel', '''public class ClientLevel
   if(p==com.yourname.radaraddon.bread.init.MianbaosModernwarfareModParticleTypes.NEWSMOKE_2.get())smoke++;else flame++;}}
 ''')
 stub('net.minecraft.nbt.CompoundTag', 'public class CompoundTag {public float getFloat(String k){return 0;} public boolean getBoolean(String k){return false;} public double getDouble(String k){return 0;} public boolean contains(String k){return false;} public byte[] getByteArray(String k){return new byte[0];}}')
+for name, body in TIER_STUBS.items(): stub(name, body)
 stub('net.minecraft.world.entity.Entity', '''public class Entity {
+ public String getType(){
+  return switch(getClass().getSimpleName()){
+   case "BombtansheEntity" -> "bombtanshe";
+   case "MediumBombtansheEntity" -> "medium_bombtanshe";
+   case "GlidebombtansheEntity" -> "glidebombtanshe";
+   default -> "other";
+  };
+ }
  private static int NEXT=1; private int id=NEXT++; private java.util.UUID uuid=java.util.UUID.randomUUID();
  private final net.minecraft.client.multiplayer.ClientLevel world; private double x,y,z; private float yaw,pitch;
  public double xo,yo,zo; public float yRotO,xRotO; public int tickCount; public boolean removed; public int physicsWrites;
@@ -126,18 +142,22 @@ stub('net.minecraft.client.sounds.SoundManager', '''public class SoundManager {
  public void play(Object voice){attempts++;throw new AssertionError("whistle sent to Minecraft's sound engine");}
 }''')
 stub('com.yourname.radaraddon.client.FlightSoundPlayback', '''public class FlightSoundPlayback {
- static void whistle(java.util.UUID id,boolean incoming,net.minecraft.world.phys.Vec3 position,float volume,boolean first){
-  BombWhistleOutput.observe(id,incoming,position,volume,first);
+ static void whistle(java.util.UUID id,boolean incoming,net.minecraft.world.phys.Vec3 position,float volume,boolean first,
+                     double pitch,com.yourname.radaraddon.bread.BombWhistleTier tier){
+  BombWhistleOutput.observe(id,incoming,position,volume,first,pitch,tier);
  }
 }''')
 stub('com.yourname.radaraddon.client.BombWhistleOutput', '''import java.util.*;
 import net.minecraft.world.phys.Vec3;
+import com.yourname.radaraddon.bread.BombWhistleTier;
 public class BombWhistleOutput {
  static class Voice {
   final UUID id;
   final boolean incoming;
   double x,y,z;
   float volume;
+  double pitch;
+  BombWhistleTier tier;
   int updates;
   Voice(UUID id,boolean incoming){this.id=id;this.incoming=incoming;}
  }
@@ -146,10 +166,12 @@ public class BombWhistleOutput {
  static Voice find(UUID id,boolean incoming){
   return voices.stream().filter(v->v.id.equals(id) && v.incoming==incoming).findFirst().orElse(null);
  }
- static void observe(UUID id,boolean incoming,Vec3 p,float volume,boolean first){
+ static void observe(UUID id,boolean incoming,Vec3 p,float volume,boolean first,double pitch,BombWhistleTier tier){
   Voice voice=find(id,incoming);
   if(first!=(voice==null))throw new AssertionError("missing or repeated voice start for "+id+" incoming="+incoming);
   if(voice==null){voice=new Voice(id,incoming);voices.add(voice);}
+  if(tier==null || !(pitch>0) || !Double.isFinite(pitch))throw new AssertionError("missing tier or invalid pitch");
+  voice.tier=tier;voice.pitch=pitch;
   voice.x=p.x;voice.y=p.y;voice.z=p.z;voice.volume=volume;voice.updates++;
  }
  static void stop(UUID id,boolean incoming){voices.remove(find(id,incoming));}
@@ -209,7 +231,9 @@ HARNESS = r'''package com.yourname.radaraddon.client;
 import com.yourname.radaraddon.munition.runtime.net.*;
 import com.yourname.radaraddon.munition.MissileSmokeBudget;
 import com.yourname.radaraddon.bread.entity.*;
+import com.yourname.radaraddon.bread.BombWhistleTier;
 import com.yourname.radaraddon.bread.procedures.Rocket_trailProcedure;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.entity.Entity;
@@ -378,7 +402,7 @@ public class FxHarness {
   check(BombWhistleOutput.active()==1 && mc.level.flame==3,"return to virtual keeps FX");
   mc.level.wet=true;tick(3);check(BombWhistleOutput.active()==0 && mc.level.flame==3,"loaded water stops sound and trail");
   mc.level.wet=false;mc.level.loaded=false;int reads=mc.level.fluidReads;tick(4);
-  check(mc.level.fluidReads==reads && BombWhistleOutput.active()==0,"unknown terrain never acquires an incoming voice or loads a chunk");
+  check(mc.level.fluidReads==reads && BombWhistleOutput.active()==0,"a submerged source does not restart over unloaded terrain or read its fluids");
   mc.level.loaded=true;
   mc.paused=true;tick(5);check(mc.level.flame==4,"pause produces no FX");mc.paused=false;
   remove(bomb,3,104);remove(rocket,3,104);
@@ -430,26 +454,25 @@ public class FxHarness {
   Entity drop=new BombtansheEntity(null,mc.level);mc.level.entities.put(drop.getId(),drop);
   drop.setPos(0,600,0);drop.setDeltaMovement(0,-2,0);
   var rail=new net.minecraft.world.phys.Vec3(0,80,0);
-  JdamFallLoopSound.release(drop.getUUID(),7,rail);
+  JdamFallLoopSound.release(drop.getUUID(),7,rail,BombWhistleTier.LIGHT);
   JdamFallLoopSound.ensure(drop);tick(0);
   var carrier=Objects.requireNonNull(BombWhistleOutput.find(drop.getUUID(),false));
   float initialCarrier=carrier.volume;check(initialCarrier>.85 && BombWhistleOutput.active()==1,"first elapsed client tick starts at the carrier with no idle ground channel");
   BombWhistleOutput.Voice incoming=null;
-  double lockedX=Double.NaN;
   for(int i=1;i<=30;i++){
    com.yourname.radaraddon.vs2.VsPhysics.offset=i;
    drop.setPos(i*1.5,600-i*16,0);
-   if(i==15)JdamFallLoopSound.release(drop.getUUID(),7,rail);
+   if(i==15)JdamFallLoopSound.release(drop.getUUID(),7,rail,BombWhistleTier.LIGHT);
    JdamFallLoopSound.ensure(drop);tick(i);
    check(carrier.x==i && carrier.y==80 && carrier.z==0,"release stays with the moving ship");
    if(BombWhistleOutput.active()==2) {
     incoming=Objects.requireNonNull(BombWhistleOutput.find(drop.getUUID(),true));
-    if(!Double.isFinite(lockedX)){lockedX=incoming.x;check(lockedX>i*1.5,"ground anchor leads the observed horizontal track");}
-    check(incoming.x==lockedX && incoming.y==63 && incoming.z==0,"approach stays at one loaded surface point");
+    check(incoming.x==i*1.5 && incoming.y==600-i*16 && incoming.z==0,"incoming follows the actual moving source");
+    check(incoming.tier==BombWhistleTier.LIGHT && carrier.tier==incoming.tier,"release and flight agree on tier");
     check(carrier.volume+incoming.volume<=1.0001,"overlap has bounded gain");
    }
   }
-  check(carrier.volume<.08 && incoming!=null && incoming.volume>.60 && BombWhistleOutput.active()==2,"approach fades up without restarting either loop");
+  check(carrier.volume<.08 && incoming!=null && incoming.volume>0 && incoming.volume<=BombWhistleTier.LIGHT.gain && BombWhistleOutput.active()==2,"approach takes over from the one-shot release");
   accept(row(drop.getUUID(),1,0,-1,true),31);tick(31);
   check(BombWhistleOutput.voices.contains(incoming) && BombWhistleOutput.voices.contains(carrier),"both cursors survive logical takeover");
   for(int i=32;i<=40;i++)tick(i);
@@ -457,14 +480,14 @@ public class FxHarness {
   MunitionDisplay.detonated(drop.getUUID());check(BombWhistleOutput.active()==0,"both voices end on explosion");
   Entity nativeOnly=new BombtansheEntity(null,mc.level);mc.level.entities.put(nativeOnly.getId(),nativeOnly);
   nativeOnly.setPos(0,90,0);nativeOnly.setDeltaMovement(0,-1,0);
-  JdamFallLoopSound.release(nativeOnly.getUUID(),7,rail);JdamFallLoopSound.ensure(nativeOnly);tick(41);
+  JdamFallLoopSound.release(nativeOnly.getUUID(),7,rail,BombWhistleTier.LIGHT);JdamFallLoopSound.ensure(nativeOnly);tick(41);
   check(BombWhistleOutput.active()==2,"native-only bomb starts both sources");
   MunitionDisplay.detonated(nativeOnly.getUUID());JdamFallLoopSound.ensure(nativeOnly);
   check(BombWhistleOutput.active()==0,"terminal UUID with no logical track cannot restart");
 
   Entity escaped=new BombtansheEntity(null,mc.level);mc.level.entities.put(escaped.getId(),escaped);
   escaped.setPos(10,72,0);escaped.setDeltaMovement(0,-2,0);
-  JdamFallLoopSound.release(escaped.getUUID(),7,rail);JdamFallLoopSound.ensure(escaped);tick(42);
+  JdamFallLoopSound.release(escaped.getUUID(),7,rail,BombWhistleTier.LIGHT);JdamFallLoopSound.ensure(escaped);tick(42);
   var departing=Objects.requireNonNull(BombWhistleOutput.find(escaped.getUUID(),false));
   check(BombWhistleOutput.active()==2,"bounded carrier and ground sources in hearing range");
   mc.level.entities.clear();float initial=departing.volume;
@@ -480,133 +503,81 @@ public class FxHarness {
   for(int n=3;n<40;n++)tick(38-n);
   check(!BombWhistleOutput.voices.contains(departing) && BombWhistleOutput.active()==0,"lost native evicts its tail exactly after local elapsed ticks");
 
-  UUID echoOnly=UUID.randomUUID();var zero=net.minecraft.world.phys.Vec3.ZERO;
+  UUID echoOnly=UUID.randomUUID();var zero=Vec3.ZERO;
   for(int n=0;n<=12;n++){
-   JdamFallLoopSound.echo(echoOnly,new net.minecraft.world.phys.Vec3(5,84-Math.min(10,n)*2,0),
-      n<10?new net.minecraft.world.phys.Vec3(0,-2,0):zero);tick(100+n);
+   JdamFallLoopSound.echo(echoOnly,new Vec3(5,100-2*n,0),new Vec3(0,-2,0),BombWhistleTier.LIGHT);tick(100+n);
   }
-  check(BombWhistleOutput.active()==1 && BombWhistleOutput.voices.get(0)==BombWhistleOutput.find(echoOnly,true) && BombWhistleOutput.voices.get(0).volume>.9,
-     "echo-only falling approach and stationary fuse wait keep one full ground voice");
-  var echoVoice=BombWhistleOutput.voices.get(0);Entity nearEcho=new BombtansheEntity(null,mc.level);nearEcho.setUUID(echoOnly);
-  mc.level.entities.put(nearEcho.getId(),nearEcho);nearEcho.setPos(5,64,0);JdamFallLoopSound.ensure(nearEcho);tick(113);
+  var echoVoice=Objects.requireNonNull(BombWhistleOutput.find(echoOnly,true));
+  check(BombWhistleOutput.active()==1 && echoVoice.y==76 && echoVoice.volume>0 && echoVoice.volume<=BombWhistleTier.LIGHT.gain,
+     "loaded echo follows the descending bomb instead of a projected footprint");
+  Entity nearEcho=new BombtansheEntity(null,mc.level);nearEcho.setUUID(echoOnly);
+  mc.level.entities.put(nearEcho.getId(),nearEcho);nearEcho.setPos(5,74,0);nearEcho.setDeltaMovement(0,-2,0);
+  JdamFallLoopSound.ensure(nearEcho);tick(113);
   check(BombWhistleOutput.active()==1 && BombWhistleOutput.voices.get(0)==echoVoice,"echo to native reuses the ground cursor");
-  mc.level.entities.clear();JdamFallLoopSound.echo(echoOnly,new net.minecraft.world.phys.Vec3(5,64,0),zero);tick(114);
+  mc.level.entities.clear();JdamFallLoopSound.echo(echoOnly,new Vec3(5,72,0),new Vec3(0,-2,0),BombWhistleTier.LIGHT);tick(114);
   check(BombWhistleOutput.active()==1 && BombWhistleOutput.voices.get(0)==echoVoice,"native to echo reuses the ground cursor");
-  JdamFallLoopSound.terminalIfBound(echoOnly);JdamFallLoopSound.echo(echoOnly,new net.minecraft.world.phys.Vec3(5,65,0),zero);
+  JdamFallLoopSound.terminalIfBound(echoOnly);JdamFallLoopSound.echo(echoOnly,new Vec3(5,70,0),new Vec3(0,-2,0),BombWhistleTier.LIGHT);
   tick(115);check(BombWhistleOutput.active()==0,"native-source explosion ends echo and rejects a late row");
-  UUID stale=UUID.randomUUID();JdamFallLoopSound.echo(stale,new net.minecraft.world.phys.Vec3(5,70,0),new net.minecraft.world.phys.Vec3(0,-2,0));
+  UUID stale=UUID.randomUUID();JdamFallLoopSound.echo(stale,new Vec3(5,70,0),new Vec3(0,-2,0),BombWhistleTier.LIGHT);
   tick(116);check(BombWhistleOutput.active()==1,"fresh unbound echo can sound");
   tick(117);tick(118);tick(119);check(BombWhistleOutput.active()==0,"missing echo stops without guessing new positions");
 
+  // Heights and fluids throw if queried when this chunk is unavailable.
   mc.level.loaded=false;
-  Entity missedApproach=new BombtansheEntity(null,mc.level);
-  mc.level.entities.put(missedApproach.getId(),missedApproach);
-  missedApproach.setPos(5,71,30);missedApproach.setDeltaMovement(0,-1,-12);JdamFallLoopSound.ensure(missedApproach);tick(120);
-  check(BombWhistleOutput.active()==0,"a missed approach over unavailable terrain remains silent");
-  missedApproach.setPos(5,64,10);missedApproach.setDeltaMovement(0,0,-12);
-  tick(121);mc.level.loaded=true;tick(122);
-  var lateVoice=BombWhistleOutput.find(missedApproach.getUUID(),true);
-  check(lateVoice!=null && lateVoice.y==63 && lateVoice.volume>0,
-     "stationary positions after inaudible approach start fuse-wait sound despite stale horizontal motion");
-  MunitionDisplay.detonated(missedApproach.getUUID());mc.level.entities.remove(missedApproach.getId());
+  int beforeFlight=mc.level.fluidReads;
+  UUID high=UUID.randomUUID(),outside=UUID.randomUUID();
+  JdamFallLoopSound.echo(outside,new Vec3(350,340,0),new Vec3(0,-2,0),BombWhistleTier.LIGHT);
+  BombWhistleOutput.Voice continuous=null;
+  float oldGain=0;
+  for(int n=0;n<=240;n++){
+   JdamFallLoopSound.echo(high,new Vec3(4,690-2*n,0),new Vec3(0,-2,0),BombWhistleTier.SUPER_HEAVY);
+   tick(120+n);
+   check(BombWhistleOutput.find(outside,true)==null,"the hearing boundary includes height");
+   var v=Objects.requireNonNull(BombWhistleOutput.find(high,true));
+   if(continuous==null)continuous=v;
+   check(v==continuous && v.tier==BombWhistleTier.SUPER_HEAVY && v.x==4 && v.y==690-2*n,
+      "high-altitude approach uses the same UUID and follows the true airborne position");
+   check(v.volume>0 && v.volume<=1 && v.volume>=oldGain-.0001,"a continuous twelve-second descent remains audible");
+   oldGain=v.volume;
+  }
+  check(mc.level.fluidReads==beforeFlight,"distant sky audio must not sample an unloaded world");
+  JdamFallLoopSound.terminalIfBound(high);JdamFallLoopSound.terminalIfBound(outside);
+  check(BombWhistleOutput.active()==0,"terminal state immediately stops airborne audio");
 
-  UUID firstParked=UUID.randomUUID();
-  JdamFallLoopSound.echo(firstParked,new net.minecraft.world.phys.Vec3(5,64,10),zero);tick(123);
-  var firstParkedVoice=BombWhistleOutput.find(firstParked,true);
-  check(firstParkedVoice!=null && firstParkedVoice.x==5 && firstParkedVoice.y==63 && firstParkedVoice.z==10,
-     "first observation during a near-surface fuse wait starts at the loaded surface");
-  JdamFallLoopSound.terminalIfBound(firstParked);
-  UUID high=UUID.randomUUID();
-  JdamFallLoopSound.echo(high,new net.minecraft.world.phys.Vec3(5,120,10),zero);tick(124);
-  check(BombWhistleOutput.active()==0,"a stationary observation high above the surface stays silent");
-  JdamFallLoopSound.terminalIfBound(high);
-
-  List<Integer> readColumns=new ArrayList<>();
-  mc.level.surfaceHeight=(x,z)->{readColumns.add(z);return z < -20 ? 228 : 213;};
-  UUID ridge=UUID.randomUUID();
-  JdamFallLoopSound.echo(ridge,new net.minecraft.world.phys.Vec3(-4.5,213.54,3.25),
-      new net.minecraft.world.phys.Vec3(0,-.29,-32));tick(125);
-  var ridgeVoice=BombWhistleOutput.find(ridge,true);
-  check(readColumns.equals(List.of(-45,3)) && ridgeVoice!=null && ridgeVoice.x==-4.5 && ridgeVoice.y==213
-      && ridgeVoice.z==3.25 && ridgeVoice.volume>0,"a steep ridge rejects the high forward surface and uses the loaded current column");
-  JdamFallLoopSound.terminalIfBound(ridge);
-  mc.level.surfaceHeight=(x,z)->63;
-  UUID slowDrop=UUID.randomUUID();
-  JdamFallLoopSound.echo(slowDrop,new net.minecraft.world.phys.Vec3(0,120,0),
-      new net.minecraft.world.phys.Vec3(0,-.4,0));tick(130);
-  check(BombWhistleOutput.find(slowDrop,true)==null,"reserve the one-shot recording during a long slow descent");
-  JdamFallLoopSound.echo(slowDrop,new net.minecraft.world.phys.Vec3(0,71,0),
-      new net.minecraft.world.phys.Vec3(0,-.4,0));tick(131);
-  check(BombWhistleOutput.find(slowDrop,true)!=null,"the same slow drop becomes audible on its final approach");
-  JdamFallLoopSound.terminalIfBound(slowDrop);
-
-  // Four transient missing/ascending samples at the same offsets as the 09:54 ground-listener run.
-  var mix=new BombWhistleMix(UUID.randomUUID());
-  var fixedEar=new net.minecraft.world.phys.Vec3(0,77,24);
-  var downward=new net.minecraft.world.phys.Vec3(1.5,-2,0);
-  int dips=0;
-  BombWhistleOutput.Voice fixedVoice=null;
-  float last=0;
-  for(int dt=17;dt<=34;dt++){
-   boolean correction=dt==20 || dt==26;
-   mc.level.loaded=dt!=24 && dt!=28;
-   mix.echoTick=dt;mix.echoPosition=new net.minecraft.world.phys.Vec3((dt-17)*1.5,110-(dt-17),0);
-   mix.echoVelocity=correction?new net.minecraft.world.phys.Vec3(1.5,.1,0):downward;
-   mix.update(mc,fixedEar,dt);
-   var playing=Objects.requireNonNull(BombWhistleOutput.find(mix.key,true));
-   if(fixedVoice==null)fixedVoice=playing;
-   check(playing==fixedVoice,"a terrain gap or upward render correction preserves the original cursor");
-   if(playing.volume<last-.00001f)dips++;
-   if(correction || !mc.level.loaded)System.out.printf(Locale.ROOT,"ground dt=%d %.6f -> %.6f%n",dt,last,playing.volume);
-   last=playing.volume;
+  mc.level.loaded=true;
+  UUID pass=UUID.randomUUID();
+  double approaching=0;
+  for(int n=0;n<=32;n++){
+   JdamFallLoopSound.echo(pass,new Vec3(-96+n*6,81-n*.5,0),new Vec3(6,-.5,0),BombWhistleTier.MEDIUM);
+   tick(361+n);
+   var v=Objects.requireNonNull(BombWhistleOutput.find(pass,true));
+   check(v.x==-96+n*6 && v.y==81-n*.5 && v.tier==BombWhistleTier.MEDIUM,
+      "low pass crosses the listener with a moving source");
+   if(n==5)approaching=v.pitch;
+   if(n==32)check(approaching>v.pitch,"an approaching low pass is pitched above its departure");
   }
-  System.out.println("fixed listener dips="+dips);
-  check(dips==0,"short terrain loss or upward render corrections cannot undo an approach");
-  var distantEar=new net.minecraft.world.phys.Vec3(1200,77,24);
-  for(int dt=35;dt<=45;dt++){
-   mix.echoTick=dt;mix.echoPosition=new net.minecraft.world.phys.Vec3(30,82,0);mix.echoVelocity=downward;
-   mix.update(mc,distantEar,dt);
-  }
-  System.out.printf(Locale.ROOT,"listener departure %.6f -> %.6f%n",last,fixedVoice.volume);
-  check(fixedVoice.volume<last*.02,"listener receding beyond hearing range still fades away");
-  for(int dt=46;dt<=53;dt++){
-   mix.echoTick=dt;mix.echoPosition=new net.minecraft.world.phys.Vec3(30,64,0);mix.echoVelocity=zero;
-   mix.update(mc,fixedEar,dt);
-  }
-  check(fixedVoice.volume>.95,"listener returning to a parked bomb hears its final approach");
-  var newEar=new net.minecraft.world.phys.Vec3(260,77,0);
-  mix.echoTick=54;mix.echoPosition=new net.minecraft.world.phys.Vec3(260,145,0);mix.echoVelocity=downward;
-  mix.update(mc,newEar,54);
-  check(fixedVoice.x>=260 && fixedVoice.volume<.05 && BombWhistleOutput.find(mix.key,true)==fixedVoice,
-     "a distant new footprint pans from the new location without carrying over its predecessor's high gain");
-  mc.level.loaded=false;
-  float heldGain=0;
-  for(int dt=55;dt<=63;dt++){
-   mix.echoTick=dt;mix.echoPosition=new net.minecraft.world.phys.Vec3(260+(dt-54)*2,145,0);
-   mix.update(mc,newEar,dt);
-   if(dt==57)heldGain=fixedVoice.volume;
-  }
-  check(heldGain>.05 && fixedVoice.volume<heldGain*.10,"persistent missing terrain fades after the short grace interval");
-  mc.level.loaded=true;mc.level.wet=true;mix.echoTick=64;
-  mix.update(mc,newEar,64);
-  check(BombWhistleOutput.find(mix.key,true)==null,"confirmed submersion ends the approach even during the fade");
+  JdamFallLoopSound.echo(pass,new Vec3(96,64,0),zero,BombWhistleTier.MEDIUM);tick(394);
+  check(BombWhistleOutput.find(pass,true)==null,"stopped bomb is silent during the fuse wait");
+  JdamFallLoopSound.terminalIfBound(pass);
+  UUID parkedBomb=UUID.randomUUID();
+  JdamFallLoopSound.echo(parkedBomb,new Vec3(5,64,10),zero,BombWhistleTier.LIGHT);tick(395);
+  check(BombWhistleOutput.active()==0,"tracking an already parked source stays silent");
+  JdamFallLoopSound.terminalIfBound(parkedBomb);
+  UUID splash=UUID.randomUUID();
+  JdamFallLoopSound.echo(splash,new Vec3(5,70,10),new Vec3(0,-2,0),BombWhistleTier.HEAVY);tick(396);
+  check(BombWhistleOutput.find(splash,true).tier==BombWhistleTier.HEAVY,"heavy source has a distinct incoming tier");
+  mc.level.wet=true;
+  JdamFallLoopSound.echo(splash,new Vec3(5,68,10),new Vec3(0,-2,0),BombWhistleTier.HEAVY);tick(397);
+  check(BombWhistleOutput.active()==0,"confirmed submersion stops an active flyby immediately");
   mc.level.wet=false;
-  mix.end();
-
-  var crossfade=new BombWhistleMix(UUID.randomUUID());
-  crossfade.release=new BombWhistleRelease(7,rail,0);
-  com.yourname.radaraddon.vs2.VsPhysics.offset=0;
-  float lastCarrier=1;
-  for(int dt=1;dt<=25;dt++){
-   crossfade.echoTick=dt;
-   crossfade.echoPosition=new net.minecraft.world.phys.Vec3(0,dt<17?64:340,0);
-   crossfade.echoVelocity=dt<17?zero:new net.minecraft.world.phys.Vec3(0,2,0);
-   crossfade.update(mc,rail,dt);
-   float volume=Objects.requireNonNull(BombWhistleOutput.find(crossfade.key,false)).volume;
-   check(volume<=lastCarrier,"onboard whistle keeps fading as the ground voice loses its anchor");
-   lastCarrier=volume;
-  }
-  crossfade.end();
+  Entity lost=new BombtansheEntity(null,mc.level);mc.level.entities.put(lost.getId(),lost);
+  lost.setPos(5,80,0);lost.setDeltaMovement(0,-1,0);
+  JdamFallLoopSound.release(lost.getUUID(),7,rail,BombWhistleTier.LIGHT);
+  JdamFallLoopSound.ensure(lost);tick(398);
+  check(BombWhistleOutput.active()==2,"both voices on live release");
+  lost.removed=true;tick(399);
+  check(BombWhistleOutput.active()==0,"actual entity removal silences both voices");
+  JdamFallLoopSound.terminalIfBound(splash);
 
   // Use the actual rocket visual callsite: the old literal 40 allowed 6000 particles here.
   mc.level=new ClientLevel();MissileSmokeBudget.clear();Entity[] salvo=new Entity[100];
@@ -643,6 +614,7 @@ def main():
     package = repo / 'src/main/java/com/yourname/radaraddon'
     paths = ['client/MunitionDisplay.java', 'client/MunitionDisplayTrack.java',
              'client/MunitionDisplayStamp.java', 'client/JdamFallLoopSound.java', 'client/BombWhistleRelease.java', 'client/BombWhistleMix.java',
+             'client/BombWhistlePcmMixer.java', 'bread/BombWhistleTier.java',
              'munition/runtime/net/MunitionSnapshot.java', 'munition/runtime/net/MunitionRemoval.java',
              'munition/runtime/net/MunitionSyncPolicy.java', 'munition/MissileSmokeBudget.java',
              'munition/MissileSmokeEmitterState.java', 'bread/procedures/Rocket_trailProcedure.java',

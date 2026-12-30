@@ -2,6 +2,7 @@ package com.yourname.radaraddon.client;
 
 import com.yourname.radaraddon.audio.IndependentAudioOutput;
 import com.yourname.radaraddon.audio.OggPcmDecoder;
+import com.yourname.radaraddon.bread.BombWhistleTier;
 import java.io.IOException;
 import java.util.*;
 import java.util.function.BiConsumer;
@@ -17,24 +18,29 @@ public final class BombWhistleOutput {
     private static final Map<Handle, Key> pending = new java.util.concurrent.ConcurrentHashMap<>();
     private BombWhistleOutput() {}
 
-    public static void publish(UUID id, boolean incoming, double gain, double pan) {
-        if (id == null || !Double.isFinite(gain) || !Double.isFinite(pan)) return;
+    public static void publish(UUID id, boolean incoming, double gain, double pan, double pitch, BombWhistleTier tier) {
+        if (id == null || tier == null || !Double.isFinite(pitch) || pitch <= 0 || !Double.isFinite(gain) || !Double.isFinite(pan)) return;
         Key key = new Key(id, incoming);
         Handle h = history.get(key);
-        Pose pose = new Pose(0, Math.max(-1, Math.min(1, pan)), Math.max(0, Math.min(1, gain)), 1);
-        if (h != null && !h.stopped()) { h.updatePose(pose); return; }
+        pan = Math.max(-1, Math.min(1, pan));
+        gain = Math.max(0, Math.min(1, gain));
+        if (h != null && !h.stopped() && (h.active() || !incoming)) {
+            h.updatePose(0, pan, gain, pitch);
+            return;
+        }
         if (gain <= 0) return;
         if (h == null && history.size() >= 512) {
             var it = history.values().iterator();
             while (it.hasNext()) if (!it.next().active()) { it.remove(); break; }
             if (history.size() >= 512) return;
         }
-        Handle next = new Handle(Group.LOOP, false, false, 0, pose);
+        Handle next = new Handle(Group.LOOP, incoming, false, 0, new Pose(0, pan, gain, pitch));
         next.route(Bus.EXPLOSION_IMPACT,1,false);
-        next.recording(h);
+        next.recording(h, BombWhistlePcmMixer.offset(id, incoming));
         history.put(key, next);
         if (PROBE && !next.began()) pending.put(next, key);
-        IndependentAudioOutput.get().play(next, incoming ? "whistle_ground_pcm" : "whistle_carrier_pcm", true, 0, 0);
+        String path = (incoming ? "whistle_ground_" : "whistle_carrier_") + tier.name().toLowerCase(Locale.ROOT) + "_pcm";
+        IndependentAudioOutput.get().play(next, path, true, 0, 0);
     }
 
     public static void stop(UUID id, boolean incoming) {

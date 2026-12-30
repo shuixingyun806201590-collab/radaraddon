@@ -218,10 +218,6 @@ public final class BattleAcoustics {
         if (heavy) layer("pass_shell",at,gain*.42,RATE*39/1000,false);
     }
 
-    public static void incoming(Vec3 at,double gain) {
-        if (HitSfxClientConfig.independentAudio()) layer("incoming_bomb",at,.29*gain,0,false);
-    }
-
     public static void missile(Vec3 at,boolean pass) {
         if (!HitSfxClientConfig.independentAudio() || at==null) return;
         double d=at.distanceTo(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition());

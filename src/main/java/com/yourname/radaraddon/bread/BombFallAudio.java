@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.bread;
 
+import com.yourname.radaraddon.weaponecho.WeaponEchoTags;
 import net.minecraft.world.entity.Entity;
 
 /**
@@ -24,21 +25,23 @@ public final class BombFallAudio {
 	}
 
 	public static void tick(Entity e) {
-		if (e == null || !wantsWhistle(e)) return;
-		if (!e.level().isClientSide()) return;
-		if (e.isAlive() && !inWater(e)) {
+		if (e == null || !e.level().isClientSide()) return;
+		if (e.isAlive() && e.getType().is(WeaponEchoTags.FALL_WHISTLE) && !inWater(e)) {
 			com.yourname.radaraddon.client.JdamFallLoopSound.ensure(e);
 		}
 	}
 
-	private static boolean wantsWhistle(Entity e) {
-		if (!isBombClass(e)) return false;
-		String n = e.getClass().getName().toLowerCase();
-		if (n.contains("gas") || n.contains("little")) return false;
-		return true;
+	/** A silent pose closes this UUID's distant voice while keeping its visual track. */
+	public static byte whistleCode(Entity e) {
+		if (!e.getType().is(WeaponEchoTags.FALL_WHISTLE) || inWater(e)) return 0;
+		var tier = BombWhistleTier.of(e);
+		return tier == null ? 0 : tier.wire;
 	}
 
 	private static boolean inWater(Entity e) {
-		return e.isInWater() || e.isUnderWater() || e.isInWaterOrBubble();
+		if (e.isInWater() || e.isUnderWater()) return true;
+		var pos = e.blockPosition();
+		var chunk = e.level().getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
+		return chunk != null && chunk.getBlockState(pos).is(net.minecraft.world.level.block.Blocks.BUBBLE_COLUMN);
 	}
 }
