@@ -30,11 +30,17 @@ public final class VsRotorInducer implements ShipForcesInducer {
         return result;
     }
 
-    public synchronized void drive(double capacity, double tail, double heading, double yaw,
+    public void drive(double capacity, double tail, double heading, double yaw,
+                      double pitch,double roll,double forward,double right,double climb,boolean automatic,
+                      double collective,double aid,double leveling,double sightY) {
+        drive(capacity,1,tail,heading,yaw,pitch,roll,forward,right,climb,automatic,collective,aid,leveling,sightY);
+    }
+
+    public synchronized void drive(double capacity, double thrustScale, double tail, double heading, double yaw,
                                    double pitch,double roll,double forward,double right,double climb,boolean automatic,
                                    double collective,double aid,double leveling,double sightY) {
         if(failed)throw new IllegalStateException("VS rotor controller failed");
-        command=new VsRotorDemand(System.nanoTime()+750_000_000L,capacity,tail,heading,yaw,
+        command=new VsRotorDemand(System.nanoTime()+750_000_000L,capacity,thrustScale,tail,heading,yaw,
             pitch,roll,forward,right,climb,automatic,collective,aid,leveling,sightY);
     }
 
@@ -59,22 +65,24 @@ public final class VsRotorInducer implements ShipForcesInducer {
             var q=ship.getTransform().getShipToWorldRotation();
             Quaterniond target;
             Vector3d acceleration;
+            // Limit disk capacity, so hover can still balance weight while power permits.
+            double available=d.capacity()*d.thrustScale();
             if(d.automatic()){
                 var nose=new Quaterniond(q).rotateY(d.heading()).transform(new Vector3d(0,0,1));
                 double yaw=Math.atan2(-nose.x,nose.z);
                 double climb=Double.isFinite(d.sightY())
                     ? RotorLaw.sightClimb(d.sightY(),ship.getTransform().getPositionInWorld().y()) : d.climb();
-                var a=RotorLaw.hover(d.capacity(),body.mass(),yaw,d.forward(),d.right(),v.x(),v.y(),v.z(),
+                var a=RotorLaw.hover(available,body.mass(),yaw,d.forward(),d.right(),v.x(),v.y(),v.z(),
                     climb,d.aid());
                 acceleration=new Vector3d(a[0],a[1],a[2]);
-                var disk=new Vector3d(acceleration).normalize();
+                var disk=available>0?new Vector3d(acceleration).normalize():new Vector3d(0,1,0);
                 target=new Quaterniond().rotationTo(new Vector3d(0,1,0),disk).rotateY(-d.yaw()-d.heading());
             }else{
                 // Rotate in aircraft axes, then undo the chosen local nose. Force follows
                 // real bank and pitch, independent of the direction of travel.
                 target=new Quaterniond().rotationY(-d.yaw()).rotateX(d.pitch()).rotateZ(d.roll()).rotateY(-d.heading());
                 var up=q.transform(new Vector3d(0,1,0));
-                var a=RotorLaw.manual(d.capacity(),body.mass(),d.collective(),up.x,up.y,up.z);
+                var a=RotorLaw.manual(available,body.mass(),d.collective(),up.x,up.y,up.z);
                 RotorLaw.limitManual(a,v.y());
                 acceleration=new Vector3d(a[0],a[1],a[2]);
             }
@@ -95,7 +103,7 @@ public final class VsRotorInducer implements ShipForcesInducer {
                 if(command!=d || System.nanoTime()>d.expires())return;
                 measuredMass=body.mass();
                 measuredAt=System.nanoTime();
-                fraction=Math.min(1,magnitude*body.mass()/d.capacity());
+                fraction=available>0?Math.min(1,magnitude*body.mass()/available):0;
                 ship.applyInvariantForce(acceleration.mul(body.mass()));
                 ship.applyInvariantTorque(new Vector3d(torque[0],torque[1],torque[2]));
             }

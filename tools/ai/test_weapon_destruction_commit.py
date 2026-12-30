@@ -42,8 +42,26 @@ public class ForgeRegistries {public static final ForgeRegistries ENTITY_TYPES=n
 public net.minecraft.resources.ResourceLocation getKey(Object t){return null;}}''',
 'com/yourname/radaraddon/testflight/craft/CraftSessions.java': '''package com.yourname.radaraddon.testflight.craft;
 public class CraftSessions {public static boolean missileSource(String s){return false;}
-public static void lostHull(Object... args){}
-public static void missileDamage(net.minecraft.server.level.ServerLevel l,Object ship){}}''',
+public static int breaks,hits,lost;
+public static boolean tracked;
+public static void lostHull(Object... args){lost++;}
+public static boolean tracksDamage(Object l,long id){return tracked&&id==7;}
+public static boolean hostileDamage(Object l,long id,long attacker,Object owner){return tracksDamage(l,id)&&id!=attacker&&attacker!=8;}
+public static void damage(com.yourname.radaraddon.combat.ShipDamageEvent hit){hits++;breaks+=hit.amount();}}''',
+'com/yourname/radaraddon/combat/ShipDamageKind.java': '''package com.yourname.radaraddon.combat;public enum ShipDamageKind{BLOCKS}''',
+'com/yourname/radaraddon/combat/ShipDamageEvent.java': '''package com.yourname.radaraddon.combat;
+public record ShipDamageEvent(Object level,long id,long launch,Object player,String source,ShipDamageKind kind,double amount,long tick){}''',
+'com/yourname/radaraddon/combat/LaunchIdentity.java': '''package com.yourname.radaraddon.combat;
+public class LaunchIdentity {public static int stampCode(Object o){return 0;}public static long fromShip(Object o){return 0;}}''',
+'com/yourname/radaraddon/combat/TargetIff.java': '''package com.yourname.radaraddon.combat;
+public record TargetIff(long ship,int code){public boolean friendly(Object level,long target){return ship==target||code==77;}}''',
+'com/yourname/radaraddon/campaign/CampaignCombat.java': '''package com.yourname.radaraddon.campaign;
+public class CampaignCombat {public static java.util.UUID owner(Object shell){return null;}}''',
+'com/yourname/radaraddon/vehicle/wheel/TrackShellScope.java': '''package com.yourname.radaraddon.vehicle.wheel;
+import net.minecraft.world.entity.Entity;
+public class TrackShellScope {public static Entity shell;public static boolean active(){return shell!=null;}
+public static boolean active(Object l){return active();}
+public static Entity broken(Object level,Object pos){return shell;}}''',
 'net/minecraft/resources/ResourceKey.java': '''package net.minecraft.resources;
 public record ResourceKey<T>(ResourceLocation location){public static <T> ResourceKey<T> create(Object r,ResourceLocation l){return new ResourceKey<T>(l);}}''',
 'net/minecraft/core/registries/Registries.java': '''package net.minecraft.core.registries;
@@ -120,10 +138,10 @@ class TerrainRestoration {
 }''',
 'com/yourname/radaraddon/destruction/DestructionBreaker.java': '''package com.yourname.radaraddon.destruction;
 /** BLAST-6 stand-in: a break is the fixture's destroyBlock; settle records which cells told their neighbours. */
-final class DestructionBreaker { static boolean lastVeto;
+final class DestructionBreaker { static boolean lastVeto;static double after=1;
  static final java.util.List<Long> settled=new java.util.ArrayList<>();static int breaks;
  static boolean breakBlock(net.minecraft.world.level.Level l,net.minecraft.core.BlockPos p,boolean drop){lastVeto=DestructionDrops.suppressShipSpill();
-  breaks++;return l.destroyBlock(p,drop);}
+  breaks++;com.yourname.radaraddon.vs2.VsPhysics.mass=after;return l.destroyBlock(p,drop);}
  static void settle(net.minecraft.world.level.Level l,net.minecraft.core.BlockPos p,net.minecraft.world.level.block.state.BlockState old){settled.add(p.asLong());}
 }''',
 'net/minecraft/world/level/chunk/LevelChunk.java': '''package net.minecraft.world.level.chunk;
@@ -168,7 +186,8 @@ import net.minecraft.world.phys.*;import net.minecraft.core.BlockPos;import net.
 public class VsPhysics {
  public static double speed=100;
  public static Object loadedShipById(Object l,long n){return present&&id==n?SHIP:null;}
- public static double inertiaMassOrNaN(Object s){return 1;}
+ public static double mass=1;
+ public static double inertiaMassOrNaN(Object s){return mass;}
  public static Vec3 linearVelocity(Object ship){return new Vec3(speed,0,0);}
  public static Object seatedShip(Object player){return SHIP;}
  public static final Object SHIP=new Object();public static double shift;public static long id=7;public static boolean present=true,inDimension=true;
@@ -194,7 +213,8 @@ public class MiluStrikeOps {public static boolean allow=true;public static doubl
 'com/yourname/radaraddon/strike/StrikeZoneOps.java': '''package com.yourname.radaraddon.strike;
 public class StrikeZoneOps {public static boolean protect;public static boolean protectsBlocks(Object l,double x,double z){return protect;}public static void onForgeExplosion(Object l,Object e){}}''',
 'com/yourname/radaraddon/combat/MunitionAirburst.java': '''package com.yourname.radaraddon.combat;public class MunitionAirburst {public static void onBlast(Object l,Object c,float p,Object s,long launch,Object owner){}}''',
-'com/yourname/radaraddon/combat/ShipDamageEvents.java': '''package com.yourname.radaraddon.combat;public class ShipDamageEvents {public static void blocks(Object l,long ship,Object a,int n,long launch){}}''',
+'com/yourname/radaraddon/combat/ShipDamageEvents.java': '''package com.yourname.radaraddon.combat;
+public class ShipDamageEvents {public static long launchShipOf(Object o){return 0;}public static void blocks(Object l,long ship,Object a,int n,long launch){}}''',
 'com/yourname/radaraddon/deadlystrike/DsLearnHits.java': '''package com.yourname.radaraddon.deadlystrike;public class DsLearnHits {public static void shipBlocks(Object l,Object s,long ship,int n){}}''',
 'com/yourname/radaraddon/ship/AirshipCombatHooks.java': '''package com.yourname.radaraddon.ship;public class AirshipCombatHooks {public static void onExplosionAffect(Object l,Object p,float d){}}''',
 'com/yourname/radaraddon/magazine/MagazineBreakCause.java': '''package com.yourname.radaraddon.magazine;public class MagazineBreakCause {public static void markAp(Object p){}public static void markBlast(Object p){}}''',
@@ -323,6 +343,49 @@ def execute(old=False, harness=HARNESS, class_name='CommitTest', extra_stubs=Non
                               capture_output=True,text=True,encoding='utf-8',timeout=timeout)
 
 
+AIRFRAME = r'''
+  CraftSessions.tracked=true;
+  scene(true);
+  check(WeaponDestructionService.cannonPenetrate(level,pos,100,false,10,null)<0 && CraftSessions.hits==0,"crack is not a removal");
+  check(WeaponDestructionService.cannonPenetrate(level,pos,90,false,10,null)==90 && CraftSessions.breaks==1,"immediate cannon breach");
+  check(WeaponDestructionService.cannonPenetrate(level,pos,190,false,10,null)<0 && CraftSessions.breaks==1,"air cannot count twice");
+  for(long ship:new long[]{7,8}){
+   scene(true);WeaponDestructionService.cannonPenetrate(level,pos,190,false,ship,null);
+   check(CraftSessions.breaks==1,"own or allied hull excluded");
+  }
+  scene(true);WeaponDestructionService.heatCell(level,pos,200);
+  var fire=WeaponDestructionService.get(level).jobs.getFirst();
+  check(fire.weaponShip<0,"ambient fire never claims a weapon hit");
+  WeaponDestructionService.damageCell(level,pos,200,false);
+  var jobs=WeaponDestructionService.get(level).jobs;
+  check(jobs.size()==2 && fire.weaponShip<0 && jobs.getLast().weaponShip==0,"same-cell CIWS and heat keep separate attribution");
+  WeaponDestructionService.cookoff(level,pos,8,5,1,1);
+  check(jobs.getLast().weaponShip<0 && jobs.getLast().deferredCookoff!=null,"secondary cook-off has no attacking weapon");
+  scene(true);job.weaponShip=10;job.weaponIff=77;job.weaponType="test:round";
+  var saved=DestructionJob.load(job.save(),level);
+  check(saved.weaponShip==10 && saved.weaponIff==77 && saved.weaponType.equals("test:round"),"launcher survives delayed queue");
+  dose(190,true);WeaponDestructionService.reportAirframe(level,job);
+  check(CraftSessions.breaks==1,"friendly launch code excluded");
+  scene(true);job.weaponShip=10;dose(190,true);
+  pos=pos.offset(1,0,0);level.blocks.put(pos.asLong(),new BlockState(false));
+  cell=service.sample(level,job,job.domains.get(0),pos);dose(190,true);
+  WeaponDestructionService.reportAirframe(level,job);WeaponDestructionService.reportAirframe(level,job);
+  check(CraftSessions.hits==2 && CraftSessions.breaks==3,"two actual breaks are grouped and drained once");
+  scene(true);TrackShellScope.shell=new net.minecraft.world.entity.Entity();
+  WeaponDestructionService.damageCell(level,pos,190,true);
+  check(CraftSessions.breaks==3,"adapter defers to the native shell");
+  WeaponDestructionService.blockChanged(level,pos);TrackShellScope.shell=null;
+  check(CraftSessions.breaks==4,"native CBC success once");
+  for(long ship:new long[]{-1,7,8,10}){
+   scene(true);job.weaponShip=ship;VsPhysics.mass=1;DestructionBreaker.after=.28;
+   dose(190,true);WeaponDestructionService.reportAirframe(level,job);
+   check(CraftSessions.lost==(ship==10?1:0),"only hostile non-missile 72% loss is fatal");
+  }
+  VsPhysics.mass=DestructionBreaker.after=1;CraftSessions.tracked=false;
+  System.out.println("PASS "+checks+" flight damage checks: true removals, attribution, CBC, queue, single-job loss");
+  checks=0;
+'''
+
 CANNON = r'''
   var manager=CreateBigCannons.BLOCK_DAMAGE;
   var shots=new AircraftCannonProfile[]{SINGLE_75,SINGLE_57,SINGLE_40};
@@ -417,13 +480,15 @@ if __name__ == '__main__':
     cannon='com/yourname/radaraddon/cannon/'
     deps={cannon+name: (ROOT/'src/main/java'/cannon/name).read_text(encoding='utf-8')
           for name in ('CannonAmmo.java','AircraftCannonProfile.java')}
-    test=HARNESS.replace('public class CommitTest', '''import com.yourname.radaraddon.cannon.AircraftCannonProfile;
+    test=HARNESS.replace('public class CommitTest', '''import com.yourname.radaraddon.testflight.craft.CraftSessions;
+import com.yourname.radaraddon.vehicle.wheel.TrackShellScope;
+import com.yourname.radaraddon.cannon.AircraftCannonProfile;
 import static com.yourname.radaraddon.cannon.AircraftCannonProfile.*;
 import static com.yourname.radaraddon.cannon.CannonAmmo.*;
 import net.minecraft.world.level.block.Blocks;
 public class CommitTest''')
     entry=' public static void main(String[]args)throws Exception{'
-    result=execute(harness=test.replace(entry,entry+CANNON),extra_stubs=deps)
+    result=execute(harness=test.replace(entry,entry+AIRFRAME+CANNON),extra_stubs=deps)
     print(result.stdout,end='');assert result.returncode==0,result.stderr
     # The historic adapter predates blastFrame. Exercise its original counterexample separately.
     legacy=HARNESS.replace("WeaponDestructionService.blastFrame(", "DestructionDomain.ship(")

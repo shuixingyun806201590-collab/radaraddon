@@ -146,6 +146,7 @@ final class RotorRig {
             clearance=terrain(s.origin,s.ship);
             weigh(s);
         }
+        if(Double.isFinite(clearance))s.airborne=clearance>1.5;
         if(!s.engine.on()){
             driver.stop();
             armed=brake=false;
@@ -157,6 +158,7 @@ final class RotorRig {
             return;
         }
         double spin=s.engine.speed();
+        double thrustScale=s.health.thrustScale();
         double available=capacity*spin;
         int k=now-s.lastInput>400000000L?0:s.keys;
         // Match the physics transform's centre of mass, not the rotated shipyard box centre.
@@ -198,7 +200,7 @@ final class RotorRig {
         // Capture altitude only after decelerating, so stopping a climb never snaps back.
         double climb=s.targetSpeed;
         var pos=sight?null:VsPhysics.worldPos(s.ship);
-        if(sight || !armed || !s.autoThrottle || climb!=0 || available<weight || pos==null)height=Double.NaN;
+        if(sight || !armed || !s.autoThrottle || climb!=0 || available*thrustScale<weight || pos==null)height=Double.NaN;
         else{
             if(!Double.isFinite(height) && Math.abs(VsPhysics.linearVelocity(s.ship).y)<.35)height=pos.y;
             if(Double.isFinite(height))climb=clamp((height-pos.y)*.8,-2,2);
@@ -207,12 +209,13 @@ final class RotorRig {
             climb=Math.max(climb,-Math.max(.65,clearance*.8));
         if(armed && available>0 && (sight || s.autoThrottle || s.throttle>0 || clearance>1.5)){
             VsPhysics.wake(s.ship);
-            driver.drive(available,tailAuthority*spin,Math.atan2(a.forward.x,a.forward.z),Math.toRadians(steering.yaw),
+            driver.drive(available,thrustScale,tailAuthority*spin,Math.atan2(a.forward.x,a.forward.z),Math.toRadians(steering.yaw),
                 Math.toRadians(steering.pitch),Math.toRadians(roll),forward,right,climb,s.autoThrottle || sight,s.throttle,a.aid,clamp(level,.5,1.5),sightY);
         }else driver.stop();
         double yawError=Math.IEEEremainder(steering.yaw-currentHeading(s),360);
         double rudder=Math.min(1,Math.abs(yawError)/30);
-        for(var r:rotors)r.seatDrive(r.kind().isTail()?rudder:s.throttle,s.engine.phase());
+        // Per-block readout only. The physics driver applies the disk force once.
+        for(var r:rotors)r.seatDrive(r.kind().isTail()?rudder:s.throttle*thrustScale,s.engine.phase());
     }
 
     private static double currentHeading(CraftLease s){

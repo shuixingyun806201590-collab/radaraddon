@@ -438,7 +438,7 @@ public class FireSpreadHandler {
 		} catch (Throwable ignored) {
 		}
 		try {
-			com.yourname.radaraddon.destruction.WeaponDestructionService.damageCell(sl, solid, added, false);
+			com.yourname.radaraddon.destruction.WeaponDestructionService.heatCell(sl, solid, added);
 		} catch (Throwable t) {
 			long now = System.currentTimeMillis();
 			if (now >= nextSearFailLogMs) {

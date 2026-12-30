@@ -291,7 +291,7 @@ public final class AutocannonShot {
                 if (ricochet(level, storage, state, pos, material, normal)) return;
                 double budget=blockBudget(WeaponDestructionService.cannonIronHealth(storage,pos),armored);
                 debris=settled(at,WeaponDestructionService.cannonPenetrate(storage,pos,budget,
-                        profile==AircraftCannonProfile.SINGLE_57 && ammo==CannonAmmo.APDS));
+                        profile==AircraftCannonProfile.SINGLE_57 && ammo==CannonAmmo.APDS,sourceShip,owner));
             }
         }
         var kind = CannonImpact.contact(ammo, material, debris || direct != null && ammo == CannonAmmo.APHE,
@@ -384,7 +384,7 @@ public final class AutocannonShot {
                     boolean armored=HitSfxProbe.material(back)==HitSfxMaterial.STEEL || key!=null &&
                             AircraftCannonRules.armoredCore(key.getNamespace(),key.getPath());
                     double budget=blockBudget(WeaponDestructionService.cannonIronHealth(storage,cell),armored);
-                    debris=WeaponDestructionService.cannonPenetrate(storage,cell,budget)>=0;
+                    debris=WeaponDestructionService.cannonPenetrate(storage,cell,budget,false,sourceShip,owner)>=0;
                 }
             }
         }

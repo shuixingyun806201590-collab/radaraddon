@@ -185,7 +185,7 @@ public class FireBlockEntity extends BlockEntity {
 			}
 		}
 		try {
-			com.yourname.radaraddon.destruction.WeaponDestructionService.damageCell(sl, fuel, added, false);
+			com.yourname.radaraddon.destruction.WeaponDestructionService.heatCell(sl, fuel, added);
 		} catch (Throwable t) {
 			long now = System.currentTimeMillis();
 			if (now >= nextDamageFailLogMs) {

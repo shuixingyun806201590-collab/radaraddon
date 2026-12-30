@@ -74,6 +74,10 @@ public final class DestructionJob {
     double boredReach;
     // Single-cell heat/kinetic job; later contacts on the same cell add dose here instead of queueing.
     boolean contact,missileSource;
+    // Physical weapon hits only. Negative excludes environmental heat and cook-off jobs.
+    long weaponShip=-1;
+    int weaponIff;
+    String weaponType="";
     // Ships confirmed deleted during this event; their cells read as empty/stale. Rechecked after reload.
     final Set<Long> goneShips=new HashSet<>();
     final Map<Long,AirframeLoss> hullLoss=new HashMap<>();
@@ -749,6 +753,9 @@ public final class DestructionJob {
         n.putBoolean("secondary",secondaryPending);n.putBoolean("contact",contact);
         if(customFeedback)n.putBoolean("customFeedback",true);
         if(missileSource)n.putBoolean("missileSource",true);
+        if(weaponShip>=0)n.putLong("weaponShip",weaponShip);
+        if(weaponIff!=0)n.putInt("weaponIff",weaponIff);
+        if(!weaponType.isEmpty())n.putString("weaponType",weaponType);
         if(deferredCookoff!=null){n.putString("cookoffDim",deferredCookoff.dimension());n.putLong("cookoffShip",deferredCookoff.shipId());n.putLong("cookoffPos",deferredCookoff.position());}
         ListTag ds=new ListTag();for(var d:domains)ds.add(d.save());n.put("domains",ds);
         ListTag ps=new ListTag();for(long id:pendingShips){CompoundTag a=new CompoundTag();a.putLong("id",id);ps.add(a);}n.put("pendingShips",ps);
@@ -844,6 +851,10 @@ public final class DestructionJob {
         job.secondaryPending=n.getBoolean("secondary");job.contact=n.getBoolean("contact");
         job.customFeedback=n.getBoolean("customFeedback");
         job.missileSource=n.getBoolean("missileSource");
+        if(n.contains("weaponShip"))job.weaponShip=n.getLong("weaponShip");
+        else if(job.missileSource)job.weaponShip=0;
+        job.weaponIff=n.getInt("weaponIff");
+        job.weaponType=n.getString("weaponType");
         // Compact reloads re-run the phases from the request; loadSnapshots narrows this to the saved cursor.
         if(!job.contact)job.armAbsolute(n.getDouble("absR"));
         if(n.contains("cookoffDim"))job.deferredCookoff=new DamageCellRef(n.getString("cookoffDim"),n.getLong("cookoffShip"),n.getLong("cookoffPos"));

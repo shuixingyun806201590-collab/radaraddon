@@ -12,7 +12,8 @@ import net.minecraftforge.network.PacketDistributor;
 
 /** Send a world-space segment, independent of entity tracking, chunk tracking and particle settings. */
 public record FlightEffect(int kind,ResourceLocation dimension,Vec3 from,Vec3 to) {
-    public static final int LAUNCH=0, BOOST=1, FALL=2, IMPACT=3, SEPARATE=4;
+    public static final int LAUNCH=0, BOOST=1, FALL=2, IMPACT=3, SEPARATE=4, SMOKE=5;
+    static final int SMOKE_PERIOD=2;
     public static final double RANGE=5000;
     static void send(ServerLevel level,int kind,Vec3 from,Vec3 to){
         sendExcept(level,kind,from,to,null);

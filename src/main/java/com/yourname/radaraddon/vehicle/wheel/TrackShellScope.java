@@ -28,6 +28,8 @@ public final class TrackShellScope {
 	/** enter 时的 gameTime：弹丸 tick 里抛异常没走到 exit 时，下一个 tick 自动作废（不会一直拦着玩家拆履带）。 */
 	private static long tickAt;
 	private static long lastKey = Long.MIN_VALUE, lastDestroyed = Long.MIN_VALUE;
+	// Match removal attempts to successful writes, including nested neighbor updates.
+	private static final java.util.Set<Long> removals = new java.util.HashSet<>();
 
 	private TrackShellScope() {}
 
@@ -37,6 +39,7 @@ public final class TrackShellScope {
 		long now = projectile.level().getGameTime();
 		if (depth > 0 && (owner != Thread.currentThread() || tickAt != now)) depth = 0;
 		if (depth == 0) {
+			removals.clear();
 			tickAt = now;
 			owner = Thread.currentThread();
 			current = projectile;
@@ -48,6 +51,7 @@ public final class TrackShellScope {
 	public static void exit() {
 		if (depth <= 0 || owner != Thread.currentThread()) return;
 		if (--depth == 0) {
+			removals.clear();
 			current = null;
 			owner = null;
 		}
@@ -56,6 +60,17 @@ public final class TrackShellScope {
 	/** {@code Level.setBlock} 开头：只在 CBC 弹丸 tick 里（同一线程）才往下查，平时一个字段比较。 */
 	public static boolean active() {
 		return depth > 0 && owner == Thread.currentThread();
+	}
+
+	public static boolean active(Level level) {
+		return active() && current != null && current.level() == level && level.getGameTime() == tickAt;
+	}
+
+	/** Called from the existing successful setBlock hook, never for a denied write. */
+	public static Entity broken(ServerLevel level, BlockPos pos) {
+		if (!active(level) || !removals.remove(pos.asLong())) return null;
+		BlockState after = level.getBlockState(pos);
+		return after.isAir() || after.liquid() ? current : null;
 	}
 
 	/** true = 这次把履带格换掉的 setBlock 要拦下（已按弹种扣过耐久）。 */
@@ -69,6 +84,8 @@ public final class TrackShellScope {
 			return false;
 		}
 		BlockState cur = level.getBlockState(pos);
+		if ((next.isAir() || next.liquid()) && !cur.isAir() && !cur.liquid() && p.level() == level)
+			removals.add(pos.asLong());
 		if (WheelArmor.isWheelBlock(cur)) return wheelBlocks(level, pos, next, p);
 		if (!TrackArmor.isTrack(cur) || TrackArmor.isTrack(next)) return false;
 		if (GiantArmor.isGiant(cur)) return giantBlocks(level, pos, p);

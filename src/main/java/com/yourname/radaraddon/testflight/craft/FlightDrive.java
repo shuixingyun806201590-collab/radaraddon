@@ -7,6 +7,10 @@ import org.joml.Quaterniond;
 import static com.yourname.radaraddon.testflight.craft.FlightLaw.*;
 
 final class FlightDrive {
+    static double thrust(CraftLease s){
+        return s.engine.demand(s.throttle)*s.health.thrustScale();
+    }
+
     static void update(CraftLease s,long now) throws ReflectiveOperationException {
         var a=s.plane;
         if(!s.engine.on()){
@@ -43,17 +47,17 @@ final class FlightDrive {
             else s.pitchServo.reset();
             if((k&48)==0)roll=s.rollServo.maneuver(rr,w.z,.14,Math.min(1,authority*VsPhysics.craftAeroResponse(s.shipId,2)),.9,speed,VsPhysics.craftAeroArm(s.shipId,2),12);
             else s.rollServo.reset();
-            if((k&768)==0)yaw=-s.yawServo.maneuver(ry,w.y,.65,Math.min(1,authority*VsPhysics.craftAeroResponse(s.shipId,1)),.5,speed,VsPhysics.craftAeroArm(s.shipId,1),15);
+            if((k&768)==0)yaw=-s.yawServo.maneuver(ry,w.y,.22,Math.min(1,authority*VsPhysics.craftAeroResponse(s.shipId,1)),.42,speed,VsPhysics.craftAeroArm(s.shipId,1),15);
             else s.yawServo.reset();
         }
         // Keys blend per axis. A mouse target stays fixed through a temporary keyboard override.
         s.pitchKey=approach(s.pitchKey,pitch,.18,.18);
         s.rollKey=approach(s.rollKey,roll,.18,.18);
-        s.yawKey=approach(s.yawKey,yaw,.18,.18);
+        double yawStep=(s.manual || (k&768)!=0) ? .18 : .14;
+        s.yawKey=approach(s.yawKey,yaw,yawStep,yawStep);
         if(s.manual || (k&12)!=0)pitch=s.pitchKey;
         if(s.manual || (k&48)!=0)roll=s.rollKey;
-        if(s.manual || (k&768)!=0)yaw=s.yawKey;
-        s.frame=new CraftFrame(now+1500000000L,s.manual,s.engine.demand(s.throttle),pitch,roll,look.x,look.y,look.z,yaw);
+        s.frame=new CraftFrame(now+1500000000L,s.manual,thrust(s),pitch,roll,look.x,look.y,look.z,s.yawKey);
         if(!a.legacy){
             for(var part:a.parts)part.push(s.frame,a.forward);
         }

@@ -37,13 +37,13 @@ final class CrashFlight {
         localOwner=level.getServer().isSingleplayerOwner(p.getGameProfile());
     }
     static boolean record(ServerPlayer p,CraftLease s){
-        if(!s.missileHit || !s.flightSeat || s.plane==null || s.shipId<=0 || p.serverLevel()!=s.origin)return false;
+        if(!s.health.destroyed() || !s.flightSeat || s.plane==null || s.shipId<=0 || p.serverLevel()!=s.origin)return false;
         boolean accepted=CrashLedger.record(p,s);
         if(accepted)ACTIVE.remove(s.shipId);
         return accepted;
     }
     static void abandon(ServerPlayer p,CraftLease s,AABB box){
-        if(s.missileHit){record(p,s);return;}
+        if(s.health.destroyed()){record(p,s);return;}
         if(box==null || !s.flightSeat || !s.automaticSeat && !s.plane.legacy)return;
         var wreck=new CrashFlight(p,s,box.getCenter());
         if(!wreck.safe() || !wreck.authorized())return;

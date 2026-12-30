@@ -35,7 +35,8 @@ public final class CraftRateServo {
             ||!Double.isFinite(limit)||limit<=0)throw new IllegalArgumentException("invalid rate control input");
         // Schedule the rate of learning, not the already learned physical trim angle.
         // Persistent aerodynamic/engine moments may require the same trim at high speed.
-        double proposed=CraftMix.clamp(integral+error*.05*.035*authority,-limit*.5,limit*.5);
+        double proposed=Math.abs(measured)>.35?integral:
+            CraftMix.clamp(integral+error*.05*.035*authority,-limit*.5,limit*.5);
         double feedback=error*gain*authority;
         double output=feedback+proposed;
         if(Math.abs(output)<limit || error*output<0)integral=proposed;
