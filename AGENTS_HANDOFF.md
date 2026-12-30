@@ -4,7 +4,7 @@
 
 ## 活跃任务
 - 12-30 海猴 · guard-50 · [原生主炮与座椅两期](docs/ai/tasks/2026-12-30-tank-system.md) 已装 integrate-haihou-tank-1230@5b3c8d9dc0f2 / 6867795D，含 6b578e7fa073。33 项和单实例 33 图、两处补拍通过。联机需同步 tank 1，未动服务端。
-- [12-30 机载航炮](docs/ai/tasks/2026-12-30-cannon.md) · Codex / cannon1230 · integrate-cannon-1230@4b50599e0bea 已推登记，含 a18c57771f08 的玻璃遮挡修复及同船旋翼混音。用户要求不进游戏，离屏与逻辑测试通过。继续整合飞行座椅启停、冷舱输入与音频、枪管热发光、装甲分档，负责 testflight/craft、client、audio、cannon、destruction。用户明确只做离线验证，打包不覆盖。
+- [12-30 机载航炮](docs/ai/tasks/2026-12-30-cannon.md) · Codex / cannon1230 · integrate-cannon-1230@e629ca948c46 已推登记。座舱玻璃、多桨、冷舱 I 键、枪管热色与四档穿甲，含 4b50599e0bea。craft_input 13 需要双端一致。用户指定只交付离线包，未启动、未覆盖。
 - 12-30 guard-50 · [战线四层遭遇](docs/ai/tasks/2026-12-30-encounters.md) · c42eacd3ffb8 已随武器站覆盖。
 - 12-29 海猴 · guard-50 · integrate-flow-1228@e807c146aae7 光电重捕、离架轴向与短按 T 圆弧运镜。已装 integrate-haihou-orbit-1229@b3b656a677fb / C9CDA65A，254/254，未跑 TK-017。合包单独保留 a45cec35dffb 雨天试验，雨效待确认再回主线。
 - 12-29 海猴 · rivers · investigate-wet-footprint-1229 · 湿面连续覆盖、顶面法线与草地亮度。用户指定跳过 TK-017，退出后备份并安装独立测试包，待原景确认再合线。

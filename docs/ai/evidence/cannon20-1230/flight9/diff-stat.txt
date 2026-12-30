@@ -1,0 +1,65 @@
+.../yourname/radaraddon/audio/BattleAcoustics.java |   7 ++
+ .../cannon/AircraftCannonBlockEntity.java          |  45 +++++++-
+ .../radaraddon/cannon/AircraftCannonProfile.java   |  21 ++++
+ .../yourname/radaraddon/cannon/AutocannonShot.java |  88 +++++++++++---
+ .../com/yourname/radaraddon/cannon/CannonAmmo.java |  11 ++
+ .../radaraddon/cannon/CannonBarrelHeat.java        |  76 ++++++++++++
+ .../yourname/radaraddon/cannon/CannonImpact.java   |   1 +
+ .../cannon/client/AircraftCannonRenderer.java      |   2 +
+ .../radaraddon/cannon/client/CannonFxDraw.java     |  23 +---
+ .../radaraddon/cannon/client/CannonHeatMask.java   |  78 +++++++++++++
+ .../radaraddon/cannon/client/CannonHotBarrel.java  |  98 ++++++++++++++++
+ .../radaraddon/cannon/client/CannonSurfaceFx.java  |  10 +-
+ .../radaraddon/cannon/client/CannonTraces.java     |  12 +-
+ .../radaraddon/cannon/client/CannonWorldMesh.java  |  22 +++-
+ .../radaraddon/cannon/client/TurretSight.java      |   4 +-
+ .../radaraddon/cannon/seat/SeatCannonClient.java   |   3 +-
+ .../client/CarrierGhostEngineSounds.java           |   3 +-
+ .../yourname/radaraddon/client/EscapeEffects.java  |  14 +--
+ .../yourname/radaraddon/client/FarEffectView.java  |  74 +++++++++++-
+ .../radaraddon/client/FlightEngineSound.java       |  58 ++++++++++
+ .../radaraddon/client/FlightEngineSounds.java      | 127 +++++++++++++++++++++
+ .../radaraddon/client/HeliRotorClientSounds.java   |  53 +++++++--
+ .../radaraddon/client/HeliRotorLoopSound.java      |  23 ++--
+ .../radaraddon/client/HitSfxClientConfig.java      |  11 ++
+ .../radaraddon/client/MissileFarTrail.java         |  21 ++--
+ .../radaraddon/client/NukeSpectacleRenderer.java   |  17 ++-
+ .../yourname/radaraddon/client/RotorSoundMix.java  |  34 ++++++
+ .../yourname/radaraddon/client/WeaponCamKeys.java  |   5 +
+ .../radaraddon/client/eo/RackSeekerTile.java       |   4 +
+ .../client/screen/HeadTrackRenderer.java           |  39 ++++++-
+ .../radaraddon/destruction/CbcDamageUnloaded.java  |  57 ++++++++-
+ .../destruction/WeaponDestructionService.java      |  87 ++++++++++----
+ .../dhground/client/DhGroundComposite.java         |   1 +
+ .../radaraddon/dhground/client/DhGroundMesh.java   |   1 +
+ .../radaraddon/dhground/client/FarFxDepth.java     |  49 ++++++--
+ .../dhground/client/cloud/CloudDepthBlit.java      |   4 +-
+ .../dhground/client/cloud/OpaqueEffectTarget.java  |  82 +++++++++++++
+ .../com/yourname/radaraddon/init/ModSounds.java    |   8 ++
+ .../radaraddon/testflight/craft/CraftEvents.java   |  11 +-
+ .../radaraddon/testflight/craft/CraftLease.java    |   2 +
+ .../radaraddon/testflight/craft/CraftNetwork.java  |   5 +-
+ .../radaraddon/testflight/craft/CraftSessions.java |  88 ++++++++++----
+ .../radaraddon/testflight/craft/FlightDrive.java   |   9 +-
+ .../testflight/craft/FlightEngineAudio.java        |  95 +++++++++++++++
+ .../radaraddon/testflight/craft/FlightPart.java    |  29 +++--
+ .../testflight/craft/PropellerEngine.java          |  19 ++-
+ .../radaraddon/testflight/craft/RotorRig.java      |  51 ++++-----
+ .../testflight/craft/client/CraftClient.java       |  85 ++++++++++----
+ .../testflight/craft/client/CraftFlightHud.java    |  12 +-
+ .../testflight/craft/client/CraftKeys.java         |  26 +++--
+ .../testflight/craft/client/FlightPanel.java       |   2 +-
+ .../resources/assets/radaraddon/lang/zh_cn.json    |   1 +
+ .../radaraddon/shaders/core/far_fx_particle.fsh    |   4 +-
+ .../radaraddon/shaders/core/far_fx_particle.json   |   1 +
+ .../radaraddon/shaders/core/far_fx_smoke.json      |   1 +
+ src/main/resources/assets/radaraddon/sounds.json   |  24 ++++
+ .../assets/radaraddon/sounds/flight_jet_loop.ogg   | Bin 0 -> 36090 bytes
+ .../assets/radaraddon/sounds/flight_jet_start.ogg  | Bin 0 -> 55743 bytes
+ .../assets/radaraddon/sounds/flight_jet_stop.ogg   | Bin 0 -> 45138 bytes
+ .../assets/radaraddon/sounds/flight_prop_loop.ogg  | Bin 0 -> 32659 bytes
+ .../assets/radaraddon/sounds/flight_prop_start.ogg | Bin 0 -> 61072 bytes
+ .../assets/radaraddon/sounds/flight_prop_stop.ogg  | Bin 0 -> 59725 bytes
+ .../radaraddon/sounds/flight_rotor_start.ogg       | Bin 0 -> 64612 bytes
+ .../assets/radaraddon/sounds/flight_rotor_stop.ogg | Bin 0 -> 44897 bytes
+ 64 files changed, 1487 insertions(+), 251 deletions(-)

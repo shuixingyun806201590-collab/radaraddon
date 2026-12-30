@@ -1,0 +1,88 @@
+海猴 / integrate-cannon-1230 @ e629ca948c46
+early-warning-1.0.0-alpha.jar  SHA-256 4C426C394CBD7DE4CF4BE02E0E4385C503C995D2F86535CFB04E4CB4A3D2C3C8
+craft_input 13。联机时双端使用同一个包。按要求仅离线验证，未启动或覆盖游戏。
+本记录不含实机听感、光影兼容性或 Spark 帧耗测量。
+
+一  三类座椅与发动机
+飞行座椅以有效控制租约和 engineOn 判定接管。冷舱可用 I 和 Home。按键提示读取当前绑定。
+空中恢复判据为速度 ≥4 m/s 或距地 >1.5 格。停车要求速度 ≤0.75 m/s 且距地 ≤1.5 格。采用世界速度，移动中的甲板可能不满足停车门槛。
+升降速上限各 200 游戏刻。关机即时撤除飞控，余音单独衰减。每架固定翼以动力组件中心作为声源，旋翼按同船有效桨数折算，乘坐本机乘 0.65。
+客户端 radaraddon-hitsfx-client.toml 的 [audio] rotorVolume 默认 1.0，可调 0 至 2。
+engine checks 2216 PASS
+rotor checks 19012 PASS
+rotor steering and lift 2556 PASS
+PASS 34966 flight input/attitude/speed checks
+FlightEngineAudioTest PASS 2412 packets, cold edges, cruise resume, shutdown, detach
+CraftSeatInputTest PASS 3 airframes x 2 modes, cold camera/wheel, I only, incremental phase, shutdown, dismount, hot restore
+RotorSoundMixTest PASS 0.30/0.20/0.26, 1/2/4/9/16/64 sources, passenger 0.65, independent ships, static, reset, mute
+.flight_jet_start radaraddon:flight_jet_start.ogg 5.800s range=96 peak=3774 released
+flight_jet_loop radaraddon:flight_jet_loop.ogg 3.640s range=96 peak=3343 released
+flight_jet_stop radaraddon:flight_jet_stop.ogg 4.800s range=96 peak=3785 released
+flight_prop_start radaraddon:flight_prop_start.ogg 6.121s range=96 peak=3817 released
+flight_prop_loop radaraddon:flight_prop_loop.ogg 5.520s range=96 peak=3032 released
+flight_prop_stop radaraddon:flight_prop_stop.ogg 6.625s range=96 peak=3707 released
+flight_rotor_start radaraddon:flight_rotor_start.ogg 6.800s range=96 peak=4127 released
+helirotor radaraddon:helirotor.ogg 1.881s range=56 peak=3800 released
+helinear radaraddon:helinear.ogg 3.135s range=40 peak=2982 released
+helifar radaraddon:helifar.ogg 2.586s range=96 peak=1184 released
+flight_rotor_stop radaraddon:flight_rotor_stop.ogg 4.800s range=96 peak=3787 released
+OK (2 tests)
+PASS 27 rotary cases, 144141 assertions and key routing
+
+二  枪管热发光与座舱玻璃
+枪管与炮口使用单独缓存，低于或等于 30% 无热层绘制，只有一份热区 VBO。转管与后座使用当前枪管的矩阵。只有原有的两款热门禁影响射击，其余仅作视觉积热。
+CannonHeatMaskTest PASS profiles=10 faces=48376
+CannonBarrelHeatTest PASS 23790 checks on 10 profiles, live fire, spin, cooldown, late snapshots and interpolation
+heat=0.30 fog=false red root=0.051 tip=0.051 behind=0.051
+heat=0.70 fog=false red root=0.051 tip=0.329 behind=0.051
+heat=1.00 fog=false red root=0.051 tip=0.969 behind=0.051
+heat=1.00 fog=true red root=0.051 tip=0.051 behind=0.051
+BarrelGl PASS 5760 RGBA + depth checks
+OpaqueEffectTargetTest PASS 22944 pixel checks
+
+三  装甲与多层结算
+以下是铁块满耐久 90 点时的实扣点数。20–30mm 常规、转管与 12.7mm 分别对基础穿甲弹直击值乘 1.40、1.20、0.70，再限制装甲单发上限。上限优先，所以最终变化比例可能小于倍率。12.7mm 对木材、玻璃等非装甲方块和实体沿用原值。按金属或核心识别的蒙皮仍归装甲档。
+APDS 先判跳弹，再按每块的实际剩余耐久扣除穿透预算，最多打穿三格。57mm APDS 初次造成的裂纹在 10 刻内暂缓一次自然恢复。未加载区不会创建加载票。
+Iron SINGLE_20 H=90 HE-I 7 AP-I 14 APHE 14 APDS 30
+Iron SINGLE_30 H=90 HE-I 9 AP-I 18 APHE 18 APDS 58
+Iron ROTARY_20 H=90 HE-I 6 AP-I 12 APHE 12 APDS 26
+Iron HEAVY H=90 HE-I 8 AP-I 15 APHE 15 APDS 45
+Iron TWIN H=90 HE-I 9 AP-I 18 APHE 18 APDS 56
+Iron SINGLE_40 H=90 HE-I 10 AP-I 20 APHE 20 APDS 117
+Iron SINGLE_57 H=90 HE-I 16 AP-I 32 APHE 32 APDS 135
+Iron SINGLE_75 H=90 HE-I 47 AP-I 95 APHE 95 APDS 180
+Iron HMG_127 H=90 HE-I 5 AP-I 8 APHE 9 APDS 10
+Iron BELLY_30 H=90 HE-I 9 AP-I 18 APHE 18 APDS 56
+CannonBlockDoseTest PASS 20 repair offsets, unchanged direct damage
+CannonPenetrationTest PASS AP-I/APHE 75/57/40=1/3/5 hits, APDS 57 x2=3 layers (45 remaining after first shot), cap, protected, oblique, entity, far, trace
+PASS 172 cannon checks: terrain + ship, APDS 180/135/117, no third crack at 180, 2 x 135 = 3 plates, repair, unloaded and veto
+PASS 52 production service/sample/commit assertions (CBC/Forge/VS fixtures)
+CBC plainLoads=420 fixedLoads=0 sameMaps=true left=36 sameLoadedPackets=true unloadedQuiet=true
+PASS chunk_index 56 passed, 0 failed
+
+四  航炮回归摘录
+CANNON_RESOURCES PASS guns=10 supplies=5 recipes=15 loot=10 orientations=60 obj=24 inlets=10 skins=8 locales=2 keys=59 events=13 clips=28
+GUI_ICONS PASS items=11 source_obj_faces=52048 gui_quads=11 original_bases=11 distinct_icons=11
+TurretLaunchTest PASS samples=240 slant=80/86/100/150/300 maxError=7.155418732481326E-7
+TurretProjectionTest PASS 1x/2x/4x, GUI widths 1920/961/427, roll and shifted lens
+BlastProfileTest PASS 9 banks, 10 airborne models, 4 ground payloads, no kinetic blast
+BlastPcmTest PASS 36 distinct decoded PCM samples, 9 disjoint banks, pitch=1
+BellyTurretCannonTest PASS limits/servo, 4 mount axes, PT/AREA priority, release, fallback, modes, VT, impact, VFX
+CannonAmmoTest PASS  20085 checks, ten profiles, four shared payloads plus VT at 40mm and above
+CannonVtTest PASS checks=89
+FlightPhotoMotion PASS <1500ms front/return=false, >=1500ms pod=true once, GUI interrupted=false
+SeatCannonTest 325 checks + FlightPhotoMotion PASS
+CANNON_RADAR PASS profiles=10 groups=2->2 guns=513 pages=3
+CannonEntityTest PASS payloads=43 trace roundtrip, muzzle, per-tick trajectory, maxAge=40/60/96, removal, cabin, distance crossfades
+CannonBallisticsTest PASS 43 re-entry payloads, x=32.02, 1/64-block plate, damage by ammo
+CannonBallisticsTest PASS final-tick APHE at age 40/60, fuse retained one tick, no extra sweep
+CannonBallisticsTest PASS 6 mixed paths, re-entry, thin plates, lifetime, capacity, cleanup
+ThinBarrierTest PASS speeds=16 (7.2..11) directions=6 thickness=1/16 hits=5184 clear=576 waterlogged_doors=192 checks=101185
+CannonPlacementTest PASS guns=10 headings=4 clicked_faces=6 placements=240 checks=5833
+CannonShakeTest PASS 9 profiles, VT, range, delay, cabin, roll and 15360 rapid pulses.
+Ricochet PASS normal / overmatch / force / roll / mirror / 0.05 offset / two-bounce cap / lifetime
+CannonImpactTest PASS APDS/API blast=NONE, steel penetrate/nonpen/ricochet, wood/earth/concrete/water, flyby_super, 81 routes; APHE contact -> delayed INTERNAL; VT AIR
+Trace legs PASS same id, exact corner, incoming tail, 3-tick cap across missing terrain
+AutocannonVfxProfileTest PASS, pools drained
+CannonSightTest PASS short T mouse -> aim packet yaw=3.6124425 pitch=-1.8047534 400m point moves left/up, long T exits, 256 station kinds unchanged with/without guns, rockets=7 optical=17
+BUILD SUCCESSFUL in 5m 35s
