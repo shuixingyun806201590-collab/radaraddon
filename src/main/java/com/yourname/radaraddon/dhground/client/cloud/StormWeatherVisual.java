@@ -46,7 +46,6 @@ final class StormWeatherVisual {
  static void draw(Matrix4f projection,Matrix4f inverseView,Vec3 eye,long tick,double partial,int width,int height){
   bind(bolts,eye,tick,partial);CloudPrefixVolume.bind(bolts);bolts.matrix("ViewProjection",projection);bolts.matrix("InverseView",inverseView);
   bolts.scalar("CameraHeight",(float)eye.y);bolts.pair("Viewport",width,height);
-  glDisable(GL_DEPTH_TEST);glDepthMask(false);glEnable(GL_BLEND);glDisable(GL_CULL_FACE);glBlendFuncSeparate(GL_ONE,GL_ONE_MINUS_SRC_ALPHA,GL_ZERO,GL_ONE);
   com.yourname.radaraddon.dhground.client.DhGroundComposite.gpuBegin(com.yourname.radaraddon.dhground.client.DhGroundComposite.LIGHTNING);
   try{glDrawArraysInstanced(GL_TRIANGLES,0,6,count*24);}finally{com.yourname.radaraddon.dhground.client.DhGroundComposite.gpuEnd(com.yourname.radaraddon.dhground.client.DhGroundComposite.LIGHTNING);}
  }

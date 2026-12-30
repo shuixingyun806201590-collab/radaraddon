@@ -39,7 +39,7 @@ public final class SamModels {
  }
  /** Draw with the icon mesh while set (render thread only); FleetLauncherRenderer / FleetMissileRenderer set it by distance. */
  static void lod(boolean on){icon=on;}
- public static void reset(){MODELS.clear();LOADING.clear();SOLDIER_LOD.clear();SamRigidMesh.reset();}
+ public static void reset(){MODELS.clear();LOADING.clear();SOLDIER_LOD.clear();SamRigidMesh.reset();SamWorldMesh.reset();}
  /** Soldier models whose LOD lists are built (render thread). */
  private static final java.util.Set<String> SOLDIER_LOD=new java.util.HashSet<>();
  private static void prepareSoldier(String id,List<SamNode> model,float[] edges){
@@ -210,14 +210,19 @@ public final class SamModels {
   return false;
  }
  public static void raw(String id,int mask,float[] ages,PoseStack p,MultiBufferSource b,int light,int overlay){
+  raw(id,mask,ages,p,b,light,overlay,false);
+ }
+ private static void raw(String id,int mask,float[] ages,PoseStack p,MultiBufferSource b,int light,int overlay,boolean world){
   List<SamNode> model=MODELS.get(id);
   if(model==null){
    // Icons (and the icon cache's bake) wait for the background parse (blank for a moment); the world still loads on demand, as before.
    if(!icon&&!FleetIconCache.baking()){model=MODELS.computeIfAbsent(id,SamModels::load);}
    else{missed=true;LOADING.computeIfAbsent(id,k->java.util.concurrent.CompletableFuture.supplyAsync(()->load(k),net.minecraft.Util.backgroundExecutor()).whenComplete((m,ex)->{if(m!=null)MODELS.putIfAbsent(k,m);else com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("SAM model {} failed to load: {}",k,String.valueOf(ex));}));return;}
   }
-  var out=b.getBuffer(RenderType.entityCutoutNoCull(texture(id)));
-  for(SamNode node:model)node.draw(p,out,light,overlay,mask,ages,icon);
+  var layer=RenderType.entityCutoutNoCull(texture(id));
+  var out=b.getBuffer(layer);
+  var batch=world ? SamWorldMesh.begin(b,out,layer,overlay) : null;
+  for(SamNode node:model)node.draw(p,out,light,overlay,mask,ages,icon,batch);
  }
  static void rigid(String id,PoseStack p,MultiBufferSource b,int light,int overlay,boolean owned){
   var model=MODELS.get(id);
@@ -238,9 +243,14 @@ public final class SamModels {
   for(SamNode node:nodes)node.draw(pose,out,0,0,-1,null,simplified);
  }
  public static void launcher(FleetLauncherKind kind,int mask,float[] ages,PoseStack p,MultiBufferSource b,int light,int overlay){
-  p.pushPose();p.translate(.5,0,.5);p.mulPose(Axis.YP.rotationDegrees(180));raw(kind.id,mask,ages,p,b,light,overlay);p.popPose();
+  p.pushPose();p.translate(.5,0,.5);p.mulPose(Axis.YP.rotationDegrees(180));raw(kind.id,mask,ages,p,b,light,overlay,ages!=null);p.popPose();
  }
  public static void missile(FleetRound round,PoseStack p,MultiBufferSource b,int light,int overlay){
-  p.pushPose();p.mulPose(Axis.XP.rotationDegrees(180));p.translate(0,-round.halfLength(),0);raw(SamCatalog.model(round),-1,null,p,b,light,overlay);p.popPose();
+  missile(round,p,b,light,overlay,false);
+ }
+ static void missile(FleetRound round,PoseStack p,MultiBufferSource b,int light,int overlay,boolean world){
+  p.pushPose();p.mulPose(Axis.XP.rotationDegrees(180));p.translate(0,-round.halfLength(),0);
+  raw(SamCatalog.model(round),-1,null,p,b,light,overlay,world);
+  p.popPose();
  }
 }

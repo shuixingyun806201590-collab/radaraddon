@@ -49,9 +49,18 @@ public final class FrozenBlockGpu {
         long now=System.nanoTime();
         if(!all && now<nextCheck)return;
         nextCheck=now+2_000_000_000L;
+        collect(all,null);
+    }
+
+    /** Retire just one mesh pool synchronously on unload, without waiting for a GC. */
+    public static void releaseOwner(Object lifetime){
+        collect(false,lifetime);
+    }
+
+    private static void collect(boolean all,Object lifetime){
         for(int i=resident.size()-1;i>=0;i--){
             var entry=resident.get(i);
-            if(all || entry.generation!=shader || entry.owner.get()==null){
+            if(all || entry.generation!=shader || entry.owner.get()==lifetime){
                 entry.vbo.close();
                 bytes-=entry.size;
                 resident.remove(i);

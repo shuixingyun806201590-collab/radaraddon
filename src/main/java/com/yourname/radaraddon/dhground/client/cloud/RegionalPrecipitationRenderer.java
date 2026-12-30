@@ -20,7 +20,6 @@ public final class RegionalPrecipitationRenderer {
  private static final PrecipitationCache CACHE=new PrecipitationCache();
  private static final ShipRainRoof ROOFS=ShipRainRoof.INSTANCE;
  private static final java.util.function.DoubleBinaryOperator SHIP_TOP=(x,z)->ROOFS.height((int)Math.floor(x),(int)Math.floor(z));
- private static final CloudGlState STATE=new CloudGlState();
  private static CloudProgram program;
  private static final Matrix4f PACK_INVERSE=new Matrix4f();
  private static double lastX,lastY,lastZ,lastTime=Double.NaN;
@@ -59,10 +58,9 @@ public final class RegionalPrecipitationRenderer {
     ||!WeatherClientState.ready()||!RegionalWeatherAccess.enabled(mc.level)){
    suspend();return;
   }
-  if(program==null){STATE.save();try{
+  if(program==null){try{
     program=new CloudProgram("precipitation.vert","precipitation.frag");
-   }catch(Exception e){failed=true;LogUtils.getLogger().error("[RegionalWeather] precipitation unavailable; vanilla fallback",e);return;}
-   finally{STATE.restore();}}
+   }catch(Exception e){failed=true;LogUtils.getLogger().error("[RegionalWeather] precipitation unavailable; vanilla fallback",e);return;}}
   preparedWorld=mc.level;
   Vec3 eye=event.getCamera().getPosition();
   submerged=event.getCamera().getFluidInCamera()!=FogType.NONE;
@@ -154,8 +152,6 @@ public final class RegionalPrecipitationRenderer {
    else glBlendFuncSeparate(GL_ONE,GL_ONE_MINUS_SRC_ALPHA,GL_ZERO,GL_ONE);
   }else{
    CloudPrefixVolume.bind(program);
-   glDisable(GL_DEPTH_TEST);glDepthMask(false);glDisable(GL_CULL_FACE);glEnable(GL_BLEND);
-   glBlendFuncSeparate(GL_ONE,GL_ONE_MINUS_SRC_ALPHA,GL_ZERO,GL_ONE);
   }
   DhGroundComposite.gpuBegin(DhGroundComposite.PRECIPITATION);
   try{glDrawArraysInstanced(GL_TRIANGLES,0,6,CACHE.instances());draws++;}finally{DhGroundComposite.gpuEnd(DhGroundComposite.PRECIPITATION);}

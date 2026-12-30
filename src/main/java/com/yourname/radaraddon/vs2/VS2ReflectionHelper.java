@@ -30,7 +30,6 @@ import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -97,13 +96,10 @@ public class VS2ReflectionHelper {
     private static Method m_claimSize;
     private static Method m_vsGetShipManagingPosServer;
 
-    // ServerLevel 接口注入
-    private static Method m_serverLevelGetShipWorld;
-    /**
-     * 按具体类缓存：单人时客户端 ShipWorld 与服务端 ShipWorld（及其 loadedShips 容器）是不同类，
-     * 共用一个 Method 会让先缓存的一侧把另一侧打成 IllegalArgumentException → 永久 null。
-     */
-    private static final ConcurrentHashMap<Class<?>, Method> SW_GET_ALL_SHIPS = new ConcurrentHashMap<>();
+    // 单人两侧的 Level、ShipWorld 类不同。ClassValue 按接收者类缓存无参句柄，也缓存缺失结果。
+    private static final RenderTransformLookup LEVEL_SHIP_WORLD = new RenderTransformLookup("getShipObjectWorld");
+    private static final RenderTransformLookup SW_GET_ALL_SHIPS = new RenderTransformLookup("getAllShips");
+    private static final RenderTransformLookup SHIP_ITERATOR = new RenderTransformLookup("iterator");
 
     public static boolean isVS2Present() {
         init();
@@ -202,7 +198,7 @@ public class VS2ReflectionHelper {
         }
     }
 
-    private static Method m_vsGetAllShips;
+    private static MethodHandle m_vsGetAllShips;
     private static Method m_vsIsChunkInShipyard;
     private static Object vs2ChunkAllocator;
     private static Method m_isChunkInShipyardCompanion;
@@ -213,7 +209,8 @@ public class VS2ReflectionHelper {
     private static Method m_vsGetShipObjectManagingPosServer;
     private static final ConcurrentHashMap<Class<?>, Method> SW_GET_LOADED_SHIPS = new ConcurrentHashMap<>();
     private static final ConcurrentHashMap<Class<?>, Method> LOADED_SHIPS_GET_BY_ID = new ConcurrentHashMap<>();
-    private static Method m_levelGetShipWorld;
+    private static MethodHandle m_levelGetShipWorld;
+    private static Class<?> shipWorldProvider;
     private static Method m_getRenderTransform;
     private static Method m_getVsPipeline;
     private static Method m_ktGetVsPipeline;
@@ -266,7 +263,15 @@ public class VS2ReflectionHelper {
         // VSGameUtilsKt.getShipManagingPos，否则旋翼/深度控在船坞坐标上查不到船。
         try {
             Class<?> kt = Class.forName("org.valkyrienskies.mod.common.VSGameUtilsKt", true, cl);
-            m_vsGetAllShips = safeGetMethod(kt, "getAllShips", Level.class);
+            Method all = safeGetMethod(kt, "getAllShips", Level.class);
+            if (all != null) {
+                try {
+                    m_vsGetAllShips = MethodHandles.lookup().unreflect(all)
+                            .asType(MethodType.methodType(Object.class, Level.class));
+                } catch (IllegalAccessException | WrongMethodTypeException unsupported) {
+                    agentDbg("getAllShips handle unavailable: " + unsupported);
+                }
+            }
             m_vsIsChunkInShipyard = safeGetMethod(kt, "isChunkInShipyard", Level.class, int.class, int.class);
             try {
                 Class<?> alloc = Class.forName("org.valkyrienskies.mod.common.VS2ChunkAllocator", true, cl);
@@ -333,9 +338,9 @@ public class VS2ReflectionHelper {
         for (String iface : interfaceCandidates) {
             try {
                 Class<?> cls = Class.forName(iface, false, cl);
-                Method m = cls.getMethod("getShipObjectWorld");
-                m_levelGetShipWorld = m;
-                m_serverLevelGetShipWorld = m;
+                m_levelGetShipWorld = LEVEL_SHIP_WORLD.get(cls);
+                if (m_levelGetShipWorld == null) continue;
+                shipWorldProvider = cls;
                 agentDbg("Interface OK: " + iface);
                 return;
             } catch (Exception e) { /* 静默继续 */ }
@@ -436,10 +441,7 @@ public class VS2ReflectionHelper {
             Object world = null;
             Method getWorld = findNoArgMethod(server.getClass(), "getShipObjectWorld", "shipObjectWorld");
             if (getWorld != null) world = getWorld.invoke(server);
-            if (world == null && m_serverLevelGetShipWorld != null) {
-                ServerLevel ow = server.overworld();
-                if (ow != null) world = m_serverLevelGetShipWorld.invoke(ow);
-            }
+            if (world == null) world = invokeShipObjectWorld(server.overworld());
             if (world == null) return null;
             Method gp = findNoArgMethod(world.getClass(), "getPipeline", "getVsPipeline", "pipeline", "vsPipeline");
             return gp == null ? null : gp.invoke(world);
@@ -633,7 +635,8 @@ public class VS2ReflectionHelper {
         Level level;
         long gameTime;
         List<Object> ships;
-        Map<Long, Object> chunkToShip;
+        final Long2ObjectOpenHashMap<Object> chunkToShip = new Long2ObjectOpenHashMap<>();
+        TickIndex otherLevel;
         List<AABB> worldAabbs;
         List<Object> worldBoxShips;
         boolean worldBoxesBuilt;
@@ -665,20 +668,29 @@ public class VS2ReflectionHelper {
     }
 
     private static TickIndex ensureIndex(Level level) {
-        TickIndex idx = TICK_INDEX.get();
+        TickIndex head = TICK_INDEX.get();
         long gt = safeGameTime(level);
-        if (idx.level == level && idx.gameTime == gt && idx.ships != null) {
-            return idx;
+        TickIndex idx = head;
+        // 同一主线程可能在一刻内交替查询多个维度。只留本刻的额外快照，射线暂存仍归线程。
+        if (head.gameTime != gt) {
+            head.otherLevel = null;
+        } else if (head.ships != null) {
+            for (; idx != null; idx = idx.otherLevel) {
+                if (idx.level == level) return idx;
+            }
+            idx = new TickIndex();
+            idx.otherLevel = head.otherLevel;
+            head.otherLevel = idx;
         }
         idx.level = level;
         idx.gameTime = gt;
-        idx.ships = loadAllShipsUncached(level);
-        if (idx.chunkToShip == null) idx.chunkToShip = new HashMap<>();
-        else idx.chunkToShip.clear();
+        idx.chunkToShip.clear();
         if (idx.worldAabbs == null) idx.worldAabbs = new ArrayList<>();
         else idx.worldAabbs.clear();
         if (idx.worldBoxShips == null) idx.worldBoxShips = new ArrayList<>();
         else idx.worldBoxShips.clear();
+        idx.ships = Collections.emptyList(); // VS 回调重入时不重复枚举，也不暴露上一刻的舰表
+        idx.ships = Collections.unmodifiableList(loadAllShipsUncached(level));
         idx.worldBoxesBuilt = false;
         for (Object ship : idx.ships) {
             // 只索引船坞 ChunkClaim（固定约 16×16）。禁止用世界 AABB 建索引，
@@ -725,15 +737,16 @@ public class VS2ReflectionHelper {
         if (level == null || from == null || to == null || !isLiveMinecraftLevel(level)) return 0;
         TickIndex idx = ensureIndex(level);
         ensureWorldBoxes(idx);
+        TickIndex result = TICK_INDEX.get();
         if (idx.rayGrid == null || idx.worldBoxShips == null || idx.worldAabbs == null) {
-            idx.rayCount = 0;
+            result.rayCount = 0;
             return 0;
         }
         int n = margin > 0 ? idx.rayGrid.collect(new AABB(from, to).inflate(margin))
                 : idx.rayGrid.collect(from, to);
-        if (idx.rayShips.length < n) {
-            idx.rayShips = new Object[Math.max(n, idx.rayShips.length * 2)];
-            idx.rayBoxes = new AABB[idx.rayShips.length];
+        if (result.rayShips.length < n) {
+            result.rayShips = new Object[Math.max(n, result.rayShips.length * 2)];
+            result.rayBoxes = new AABB[result.rayShips.length];
         }
         int w = 0;
         int ships = idx.worldBoxShips.size();
@@ -741,11 +754,11 @@ public class VS2ReflectionHelper {
         for (int i = 0; i < n; i++) {
             int si = idx.rayGrid.shipIndex(i);
             if (si < 0 || si >= ships || si >= boxes) continue;
-            idx.rayShips[w] = idx.worldBoxShips.get(si);
-            idx.rayBoxes[w] = idx.worldAabbs.get(si);
+            result.rayShips[w] = idx.worldBoxShips.get(si);
+            result.rayBoxes[w] = idx.worldAabbs.get(si);
             w++;
         }
-        idx.rayCount = w;
+        result.rayCount = w;
         return w;
     }
 
@@ -982,7 +995,11 @@ public class VS2ReflectionHelper {
      * {@code ServerLevel#getChunk} 会把船体卸掉一块，重进存档才恢复。
      */
     public static boolean isShipyardClaimChunk(Level level, int chunkX, int chunkZ) {
+        // 启动自检通过后，普通区块连 VS 查询也不需要。越界船或版本不符会停用坐标带预判。
+        if (!isVS2Present() || !ShipyardBand.maybeShipyardChunk(chunkX, chunkZ)) return false;
         if (isOfficialShipyardChunk(level, chunkX, chunkZ)) return true;
+        // VS 尚未就绪时沿用 keepShipyardRegion 的普通区范围，仍让官方坐标判定优先。
+        if (chunkX > -100_000 && chunkX < 100_000 && chunkZ > -100_000 && chunkZ < 100_000) return false;
         return getShipManagingChunk(level, chunkX, chunkZ) != null;
     }
 
@@ -1289,24 +1306,20 @@ public class VS2ReflectionHelper {
         return x0 <= cx + radius && x1 >= cx - radius && z0 <= cz + radius && z1 >= cz - radius;
     }
 
-    @SuppressWarnings("unchecked")
     public static List<Object> getAllShips(Level level) {
         if (!isVS2Present() || !isLiveMinecraftLevel(level)) {
             return new ArrayList<>();
         }
-        List<Object> ships = ensureIndex(level).ships;
-        if (ships == null) return new ArrayList<>();
-        return Collections.unmodifiableList(ships);
+        return ensureIndex(level).ships;
     }
 
-    @SuppressWarnings("unchecked")
     private static List<Object> loadAllShipsUncached(Level level) {
         List<Object> list = new ArrayList<>();
 
         // 1) VSGameUtilsKt.getAllShips(Level) — 客户端/服务端都可用
         if (m_vsGetAllShips != null) {
             try {
-                Object data = m_vsGetAllShips.invoke(null, level);
+                Object data = (Object) m_vsGetAllShips.invokeExact(level);
                 appendShips(data, list);
                 if (!list.isEmpty()) return list;
             } catch (Throwable t) {
@@ -1314,37 +1327,16 @@ public class VS2ReflectionHelper {
             }
         }
 
-        // 2) IShipObjectWorldProvider（ClientLevel / ServerLevel 均实现）
-        Method getWorld = m_levelGetShipWorld != null ? m_levelGetShipWorld : m_serverLevelGetShipWorld;
-        if (getWorld != null) {
-            try {
-                Class<?> decl = getWorld.getDeclaringClass();
-                if (decl.isInstance(level)) {
-                    appendShipsFromWorld(getWorld.invoke(level), list);
-                    if (!list.isEmpty()) return list;
-                }
-            } catch (Throwable t) {
-                agentDbg("level.getShipObjectWorld failed: " + t.getMessage());
-            }
+        // 2) IShipObjectWorldProvider 或专用服上仍保留的 mixin 方法
+        try {
+            Object world = invokeShipObjectWorld(level);
+            appendShips(SW_GET_ALL_SHIPS.read(world), list);
+        } catch (Throwable t) {
+            agentDbg("shipWorld.getAllShips failed: " + t.getMessage());
         }
-        // 专用服 DistCleaner 可能剥掉接口，但 ServerLevel 上仍有 mixin 方法
-        if (list.isEmpty()) {
-            try {
-                Method m = level.getClass().getMethod("getShipObjectWorld");
-                appendShipsFromWorld(m.invoke(level), list);
-            } catch (Throwable ignored) {}
-        }
-
         return list;
     }
 
-    private static void appendShipsFromWorld(Object shipWorld, List<Object> list) throws Exception {
-        if (shipWorld == null) return;
-        Method getAll = classMethod(SW_GET_ALL_SHIPS, shipWorld.getClass(), "getAllShips");
-        appendShips(getAll.invoke(shipWorld), list);
-    }
-
-    @SuppressWarnings("unchecked")
     private static void appendShips(Object data, List<Object> list) {
         if (data == null) return;
         if (data instanceof Iterable<?> it) {
@@ -1354,8 +1346,7 @@ public class VS2ReflectionHelper {
             return;
         }
         try {
-            Method iterator = data.getClass().getMethod("iterator");
-            java.util.Iterator<?> iter = (java.util.Iterator<?>) iterator.invoke(data);
+            if (!(SHIP_ITERATOR.read(data) instanceof java.util.Iterator<?> iter)) return;
             while (iter.hasNext()) {
                 Object s = iter.next();
                 if (s != null) list.add(s);
@@ -1684,17 +1675,12 @@ public class VS2ReflectionHelper {
 
     private static Object invokeShipObjectWorld(Level level) {
         if (level == null) return null;
-        try {
-            Method getWorld = m_levelGetShipWorld != null ? m_levelGetShipWorld : m_serverLevelGetShipWorld;
-            if (getWorld != null && getWorld.getDeclaringClass().isInstance(level)) {
-                return getWorld.invoke(level);
-            }
-        } catch (Throwable ignored) {}
-        try {
-            return level.getClass().getMethod("getShipObjectWorld").invoke(level);
-        } catch (Throwable ignored) {
-            return null;
+        if (shipWorldProvider != null && shipWorldProvider.isInstance(level)) {
+            try {
+                return (Object) m_levelGetShipWorld.invokeExact((Object) level);
+            } catch (Throwable ignored) {}
         }
+        return LEVEL_SHIP_WORLD.read(level);
     }
 
     public static boolean chunkClaimContains(Object ship, int chunkX, int chunkZ) {

@@ -4,7 +4,6 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.math.Axis;
 import net.minecraftforge.client.event.RegisterClientReloadListenersEvent;
 import net.minecraftforge.client.event.ModelEvent;
-import net.minecraft.client.renderer.RenderType;
 import com.yourname.radaraddon.aam.RackVisualShift;
 import com.yourname.radaraddon.cannon.*;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -78,7 +77,7 @@ public final class AircraftCannonRenderer implements BlockEntityRenderer<Aircraf
             // This model-view pose includes the ship and mount offsets.
             var m = stack.last().pose();
             if (m.m30()*m.m30()+m.m31()*m.m31()+m.m32()*m.m32() <= 48*48)
-                mesh.belt.draw(gun,partial,stack,buffers.getBuffer(RenderType.cutout()),light,overlay);
+                mesh.belt.draw(gun,partial,stack,buffers,light,overlay);
         } finally {
             stack.popPose();
         }

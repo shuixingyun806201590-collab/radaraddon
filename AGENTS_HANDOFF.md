@@ -11,6 +11,7 @@
 - 12-30 · Codex / cannon1230 · integrate-cannon-1230@dab25e63be4b 已推登记，取消挂架起播。按先试听顺序交离线包 093A1BF0，288/288，79 项通过。已随 b254064a9668 覆盖。见[音频交接](docs/ai/tasks/2026-12-30-whistle.md)。
 - 12-30 · Codex / cannon1230 · integrate-cannon-1230@f36194f9fa86 含座椅清音 731636cafb89 与四档航弹尖啸。海猴客户端 12:57 已覆盖 E24F10DC，287/287，77 项通过。munition 12 / ext 18 / craft_input 14，未启游戏、未同步服务器。见[音频交接](docs/ai/tasks/2026-12-30-whistle.md)。
 - [气流俯冲啸叫器](docs/ai/tasks/2026-12-30-dive-siren.md) · Codex / cannon1230 · integrate-cannon-1230@fc3aa9fdfa30 已推登记，含 f773ede20467，停声低转速缓降。独立通道 dive_siren 1 需双端同步。73 项通过。12:26 已按用户新指令覆盖海猴客户端 C59EFE76，285/285。未启动、未同步服务端。
+- 12-30 海猴 · guard-50 · perf-render-1230 / flow1228 · [客户端渲染](docs/ai/tasks/2026-12-30-render-perf.md) 基于 c4befb5e1，弹链与发射架、船厂索引、地物队列、云状态和光影缓存。09d1134f3179 单实例 15 图已审，未推送、未覆盖。
 - 12-30 海猴 · guard-50 · [原生主炮与座椅两期](docs/ai/tasks/2026-12-30-tank-system.md) 已装 integrate-haihou-tank-1230@5b3c8d9dc0f2 / 6867795D，含 6b578e7fa073。33 项和单实例 33 图、两处补拍通过。联机需同步 tank 1，未动服务端。
 - [12-30 机载航炮](docs/ai/tasks/2026-12-30-cannon.md) · Codex / cannon1230 · integrate-cannon-1230@e629ca948c46 已推登记。座舱玻璃、多桨、冷舱 I 键、枪管热色与四档穿甲，含 4b50599e0bea。craft_input 13 需要双端一致。已随 fc3aa9fdfa30 覆盖海猴客户端，未启动。
 - 12-30 guard-50 · [战线四层遭遇](docs/ai/tasks/2026-12-30-encounters.md) · c42eacd3ffb8 已随武器站覆盖。
