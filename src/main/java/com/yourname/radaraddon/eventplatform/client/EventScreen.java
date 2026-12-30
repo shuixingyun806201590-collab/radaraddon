@@ -14,7 +14,13 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import org.lwjgl.glfw.GLFW;
-import static com.yourname.radaraddon.eventplatform.client.EventStyle.*;
+import static com.yourname.radaraddon.eventplatform.client.TacticalUiKit.*;
+import static com.yourname.radaraddon.eventplatform.client.EventStyle.text;
+import static com.yourname.radaraddon.eventplatform.client.EventStyle.right;
+import static com.yourname.radaraddon.eventplatform.client.EventStyle.center;
+import static com.yourname.radaraddon.eventplatform.client.EventStyle.fit;
+import static com.yourname.radaraddon.eventplatform.client.EventStyle.side;
+import static com.yourname.radaraddon.eventplatform.client.EventStyle.insignia;
 import static com.yourname.radaraddon.eventplatform.client.EventClient.*;
 
 final class EventScreen extends Screen {
@@ -30,6 +36,8 @@ final class EventScreen extends Screen {
     private final List<String> keys=new ArrayList<>();
     private int x0,y0,view,offset;
     private float scale;
+    int canvasW,canvasH;
+    private int insetX,insetY;
     private boolean dirty,reset;
     private int lastKills=-1, lastLimit=-1, red, blue;
     private boolean lastBalance,lastMode;
@@ -72,16 +80,17 @@ final class EventScreen extends Screen {
     void thumbnail(CompoundTag packet) { fleet.icon.receive(packet); }
     void hint(String message) { tooltip=message; }
 
-    void button(int x,int y,int w,String title,int color,Runnable action) {
-        button(x,y,w,16,()->title,color,false,action);
+    EventButton button(int x,int y,int w,String title,int color,Runnable action) {
+        return button(x,y,w,16,()->title,color,false,action);
     }
 
-    void button(int x,int y,int w,int h,Supplier<String> title,int color,boolean selected,Runnable action) {
-        addRenderableWidget(new EventButton(x,y,w,h,title,color,selected,action));
+    EventButton button(int x,int y,int w,int h,Supplier<String> title,int color,boolean selected,Runnable action) {
+        return addRenderableWidget(new EventButton(x+insetX,y+insetY,w,h,title,color,selected,action));
     }
 
     EditBox field(int x,int y,int w,String key,String prompt,String value,int length) {
-        var box=new EditBox(font,x,y,w,16,Component.literal(prompt));
+        var box=new EditBox(font,x+insetX+5,y+insetY+4,w-10,10,Component.literal(prompt));
+        box.setBordered(false);
         box.setMaxLength(length);
         box.setTextColor(TEXT);
         box.setHint(Component.literal(prompt));
@@ -117,9 +126,12 @@ final class EventScreen extends Screen {
     }
 
     @Override protected void init() {
-        scale=EventLayout.scale(width,height);
-        x0=Math.round((width-W*scale)*.5f);
-        y0=Math.round((height-H*scale)*.5f);
+        scale=director?EventLayout.scale(width,height):Math.min(1f,Math.min(width/(float)W,height/(float)H));
+        canvasW=director?W:Math.round(width/scale);
+        canvasH=director?H:Math.round(height/scale);
+        x0=director?Math.round((width-W*scale)*.5f):0;
+        y0=director?Math.round((height-H*scale)*.5f):0;
+        insetX=insetY=0;
         fields.clear();
         keys.clear();
         dirty=reset=false;
@@ -129,18 +141,23 @@ final class EventScreen extends Screen {
         blue=state().getInt("blue");
         lastBalance=state().getBoolean("balance");
         lastMode=playerMode();
-        button(W-23,6,17,14,()->"×",RED,false,this::onClose);
-        if (director) button(W-119,6,91,14,()->playerMode()?"退出玩家体验":"加入玩家体验",GOLD,false,()->send("playmode"));
-        else if (op()) button(W-94,6,65,14,()->"导演台",CYAN,false,()->send("panel","open","ops"));
+        button(canvasW-24,director?4:7,18,17,()->"×",TEXT,false,this::onClose);
+        if (director) button(W-119,4,91,17,()->playerMode()?"退出玩家体验":"加入玩家体验",GOLD,false,()->send("playmode"));
+        else if (op()) button(canvasW-87,7,58,17,()->"导演台",TEXT,false,()->send("panel","open","ops"));
         String[] names=director?OPS:PILOT;
         int pending=0;
         for (int i=0;i<rows("fleet").size();i++) if (rows("fleet").getCompound(i).getBoolean("pending")) pending++;
+        int span=director?W-16:Math.min(canvasW-106,390);
         for (int i=0;i<names.length;i++) {
-            int tab=i,x=8+i*(W-14)/names.length;
-            int w=8+(i+1)*(W-14)/names.length-x-3;
-            String title=names[i]+(director && i==2 && pending>0 ? " "+pending : "");
+            int tab=i,x=8+i*span/names.length;
+            int w=8+(i+1)*span/names.length-x;
             boolean allowed=director || i==4 || active() && (i<2 || !team().isEmpty());
-            button(x,26,w,17,()->title,tab==view ? CYAN : MUTED,tab==view,allowed ? ()->switchTo(tab) : null);
+            button(x,director?23:0,w,director?22:32,()->names[tab],TEXT,tab==view,
+                    allowed ? ()->switchTo(tab) : null).tab(director && tab==2?pending:0);
+        }
+        if (!director && (view==1 || view==4)) {
+            insetX=(canvasW-W)/2;
+            insetY=(canvasH-H)/2;
         }
         if (director) ops.broadcast();
         if (kitPage()) armory.build();
@@ -180,46 +197,63 @@ final class EventScreen extends Screen {
         if (dirty) refreshWidgets();
         tooltip=null;
         int x=(int)u(mx),y=(int)v(my);
-        g.fill(0,0,width,height,0x64202a33);
+        if (director) drawBackdrop(g,width,height,true,false);
         var pose=g.pose();
         pose.pushPose();
         pose.translate(x0,y0,0);
         pose.scale(scale,scale,1);
-        panel(g,0,0,W,H);
-        boolean progress=redeploy>0 || service>0;
-        text(g,font,director ? "联合行动    /    活动导演台" : "联合行动    /    参战面板",11,progress?4:9,TEXT);
-        if (!overlay.header(g,font,director?335:op()?360:431)) {
-            text(g,font,active() ? "●  活动中" : "○  筹备中",152,9,active()?GREEN:MUTED);
-            if (!team().isEmpty()) text(g,font,side(team())+"  "+(state().getBoolean("base")?"基地":"外场"),217,9,tint(team()));
+        if (director) {
+            drawMatteCard(g,0,0,W,H,CARD);
+            text(g,font,"联合行动  /  导演台",11,redeploy>0 || service>0?4:8,TEXT);
+            if (!overlay.header(g,font,335)) text(g,font,active()?"●  活动中":"●  筹备中",141,9,active()?GREEN:GOLD);
+            g.fill(8,44,W-8,45,EDGE);
+            ops.drawBroadcast(g,x,y);
+        } else {
+            drawBackdrop(g,canvasW,canvasH,false,view==0);
+            drawTopNavBar(g,canvasW);
+            int end=canvasW-(op()?95:34);
+            String status=team().isEmpty()?(active()?"活动中":"筹备中"):side(team())+(state().getBoolean("base")?"  /  基地":"  /  外场");
+            if (end-font.width(status)>405) right(g,font,status,end,12,TEXT);
         }
-        g.fill(8,46,W-8,47,EDGE);
-        if (director) ops.drawBroadcast(g,x,y);
+        pose.pushPose();
+        pose.translate(insetX,insetY,0);
         if (kitPage()) armory.draw(g,x,y);
-        else if (fleetPage()) fleet.draw(g,x,y);
+        else if (fleetPage()) fleet.draw(g,x-insetX,y-insetY);
         else if (director) ops.draw(g,x,y);
         else if (view==0) drawTeams(g);
         else drawRoster(g);
+        pose.popPose();
+        for (var box:fields) drawInputSlot(g,box.getX()-5,box.getY()-4,box.getWidth()+10,box.isFocused());
         super.render(g,x,y,pt);
+        if (!director && overlay.hasHeader()) {
+            pose.pushPose();
+            pose.translate(0,32,250);
+            g.fill(0,0,canvasW,25,CARD);
+            overlay.header(g,font,canvasW-10);
+            pose.popPose();
+        }
         if (tooltip!=null) {
-            String s=fit(font,tooltip,W-26);
-            int tw=font.width(s)+12,tx=Mth.clamp(x+8,3,W-tw-3),ty=y>H-24 ? y-18 : y+9;
+            String s=fit(font,readable(tooltip),canvasW-26);
+            int tw=font.width(s)+12,tx=Mth.clamp(x+8,3,canvasW-tw-3),ty=y>canvasH-24 ? y-18 : y+9;
             pose.pushPose();
             pose.translate(0,0,300);
-            box(g,tx,ty,tw,15,0xff08131b,EDGE);
+            drawMatteCard(g,tx,ty,tw,15,INK);
             text(g,font,s,tx+6,ty+4,TEXT);
             pose.popPose();
         }
         pose.popPose();
     }
 
+    private int teamCenter(int i) { return i==0 ? canvasW/5 : canvasW-canvasW/5; }
+    private int teamWidth() { return Math.min(172,canvasW*27/100); }
     private void teams() {
         for (int i=0;i<2;i++) {
             String side=i==0 ? "red" : "blue";
             String reason=joinReason(side);
-            button(54+i*186,221,166,21,()->reason.isEmpty()?"加入"+side(side):reason,tint(side),true,
-                    reason.isEmpty() ? ()->{ if (joinReason(side).isEmpty()) send("join","team",side); } : null);
+            button(teamCenter(i)-teamWidth()/2,canvasH/2+56,teamWidth(),23,()->reason.isEmpty()?"加入"+side(side):reason,tint(side),true,
+                    reason.isEmpty() ? ()->{ if (joinReason(side).isEmpty()) send("join","team",side); } : null).primary();
         }
-        if (op() && !playerMode()) button(164,265,132,"进入玩家体验模式",GOLD,()->send("playmode"));
+        if (op() && !playerMode()) button(canvasW/2-66,canvasH-24,132,"进入玩家体验模式",GOLD,()->send("playmode"));
     }
 
     private String joinReason(String side) {
@@ -228,24 +262,24 @@ final class EventScreen extends Screen {
     }
 
     private void drawTeams(GuiGraphics g) {
-        center(g,font,"选 择 阵 营",W/2,62,TEXT);
+        int w=teamWidth(), y=canvasH/2;
         for (int i=0;i<2;i++) {
-            String team=i==0?"red":"blue";
-            int ink=tint(team), x=49+i*186, mid=x+88;
-            g.fillGradient(x,82,x+176,250,alpha(ink,22),alpha(ink,49));
-            g.renderOutline(x,82,176,168,alpha(ink,180));
-            brackets(g,x,82,176,168,ink);
-            center(g,font,side(team)+"阵营",mid,99,ink);
-            insignia(g,mid,148,ink);
+            String team=i==0?"red":"blue", title=side(team)+"联队";
+            int ink=tint(team), mid=teamCenter(i);
+            insignia(g,mid,y-54,ink);
+            heading(g,font,title,mid-Math.round(font.width(title)*.9f),y-20,1.8f,TEXT);
+            center(g,font,i==0?"RED COALITION":"BLUE COALITION",mid,y+2,i==0?0xffffa09d:0xffa9c9ed);
             int count=state().getInt(team),limit=state().getInt("limit");
-            center(g,font,count+"  /  "+limit+" 人",mid,187,TEXT);
-            progress(g,x+19,205,138,count/(double)Math.max(1,limit),ink);
+            center(g,font,"已入队   "+count+" / "+limit,mid,y+22,TEXT);
+            drawSquadPips(g,mid-w/2,y+39,w,count,limit,ink);
         }
-        if (playerMode()) center(g,font,"选队后前往己方基地    ·    Shift + Tab 查看在线名单",W/2,271,MUTED);
+        int mw=Math.min(230,canvasW*29/100),mh=Math.min(142,canvasH/3);
+        drawMiniAirspaceMap(g,font,(canvasW-mw)/2,canvasH-mh-32,mw,mh);
+        if (playerMode()) center(g,font,"选队后前往己方基地    ·    Shift + Tab 查看在线名单",canvasW/2,canvasH-18,TEXT);
     }
 
     private void roster() {
-        button(14,267,84,"切换阵营",CYAN,()->switchTo(0));
+        button(14,267,84,"切换阵营",GOLD,()->switchTo(0));
         button(104,267,84,"退出阵营",RED,team().isEmpty()?null:()->confirm("leave","返回观察模式",()->send("leave")));
         button(194,267,110,16,()->redeploy>0?"取消重部署":"重部署回基地",GOLD,false,
                 team().isEmpty()?null:()->send("redeploy"));
@@ -262,7 +296,8 @@ final class EventScreen extends Screen {
         for (int i=0;i<2;i++) {
             String team=i==0?"red":"blue";
             int ink=tint(team), x=10+i*223;
-            box(g,x,55,217,200,WELL,EDGE);
+            drawMatteCard(g,x,55,217,200,CARD);
+            g.fill(x,55,x+217,57,ink);
             text(g,font,side(team)+"  /  "+state().getInt(i==0?"rscore":"bscore")+" 分",x+8,62,ink);
             right(g,font,"击杀    阵亡",x+210,62,MUTED);
             int n=0;
@@ -272,7 +307,7 @@ final class EventScreen extends Screen {
                 int row=n-offset-1;
                 if (row>=12) break;
                 int y=80+14*row;
-                if (row%2==0) g.fill(x+3,y-3,x+214,y+10,0x303f5462);
+                if (row%2==0) g.fill(x+3,y-3,x+214,y+10,0x0effffff);
                 text(g,font,fit(font,p.getString("name"),133),x+9,y,TEXT);
                 right(g,font,Integer.toString(p.getInt("kills")),x+171,y,ink);
                 right(g,font,Integer.toString(p.getInt("deaths")),x+209,y,TEXT);
@@ -286,18 +321,21 @@ final class EventScreen extends Screen {
 
     @Override public boolean mouseClicked(double x,double y,int b) {
         double mx=u(x),my=v(y);
+        if (fleetPage() && fleet.down(mx,my,b)) return true;
         if (kitPage() && armory.down(mx,my,b)) return true;
         if (director && ops.down(mx,my,b)) return true;
         return super.mouseClicked(mx,my,b);
     }
 
     @Override public boolean mouseDragged(double x,double y,int b,double dx,double dy) {
+        if (fleetPage() && fleet.drag(dx/scale,b)) return true;
         if (director && ops.drag(u(x),b)) return true;
         return super.mouseDragged(u(x),v(y),b,dx/scale,dy/scale);
     }
 
     @Override public boolean mouseReleased(double x,double y,int b) {
         ops.release();
+        fleet.release();
         if (kitPage() && armory.up(u(x),v(y),b)) return true;
         return super.mouseReleased(u(x),v(y),b);
     }
@@ -306,6 +344,7 @@ final class EventScreen extends Screen {
         if (d==0) return false;
         int step=d>0?-1:1;
         if (fleetPage()) fleet.page(step);
+        else if (!director && kitPage()) armory.page(step);
         else if (director && view==3) ops.page(step);
         else if (!director && view==1) rosterPage(step);
         else return super.mouseScrolled(u(x),v(y),d);

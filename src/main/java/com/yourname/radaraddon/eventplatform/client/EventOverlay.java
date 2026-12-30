@@ -106,6 +106,8 @@ final class EventOverlay {
     }
 
     // The menu's title rail is reserved for messages. Never layer them over actions or edits.
+    boolean hasHeader() { return bannerTicks>0 || noteTicks>0 || EventClient.redeploy>0 || EventClient.service>0; }
+
     boolean header(GuiGraphics g, Font f, int end) {
         if (EventClient.redeploy>0 || EventClient.service>0) {
             boolean re=EventClient.redeploy>0;
@@ -122,12 +124,12 @@ final class EventOverlay {
             g.fill(x,y-1,x+2,y+9,accent);
             text(g,f,heading,x+7,y,accent);
             int bx=x+13+f.width(heading);
-            text(g,f,fit(f,banner,end-bx),bx,y,TEXT);
+            text(g,f,fit(f,TacticalUiKit.readable(banner),end-bx),bx,y,TEXT);
         }
         if (noteTicks>0) {
             int y=both ? 15 : 9;
             g.fill(x,y-1,x+2,y+9,GOLD);
-            text(g,f,fit(f,note,end-x-7),x+7,y,GOLD);
+            text(g,f,fit(f,TacticalUiKit.readable(note),end-x-7),x+7,y,GOLD);
         }
         return true;
     }

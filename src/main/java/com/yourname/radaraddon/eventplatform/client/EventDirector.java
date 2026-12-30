@@ -7,7 +7,12 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.util.Mth;
 import static com.yourname.radaraddon.eventplatform.client.EventClient.*;
-import static com.yourname.radaraddon.eventplatform.client.EventStyle.*;
+import static com.yourname.radaraddon.eventplatform.client.TacticalUiKit.*;
+import static com.yourname.radaraddon.eventplatform.client.EventStyle.text;
+import static com.yourname.radaraddon.eventplatform.client.EventStyle.right;
+import static com.yourname.radaraddon.eventplatform.client.EventStyle.center;
+import static com.yourname.radaraddon.eventplatform.client.EventStyle.fit;
+import static com.yourname.radaraddon.eventplatform.client.EventStyle.side;
 import static com.yourname.radaraddon.eventplatform.client.EventScreen.value;
 
 final class EventDirector {
@@ -31,20 +36,20 @@ final class EventDirector {
         for (int i=0;i<4;i++) {
             int slot=i;
             String text=preset(slot).getString("text");
-            s.button(10+i*78,249,74,DEFAULT[slot].equals(text)?QUICK[slot]:text,MUTED,()->{
+            s.button(10+i*78,249,74,DEFAULT[slot].equals(text)?QUICK[slot]:readable(text),MUTED,()->{
                 if (Screen.hasShiftDown()) publish(slot);
                 else {
                     CompoundTag p=preset(slot);
                     send("bc","text",p.getString("text"),"level",p.getString("level"),
                             "audience",p.getString("audience"),"seconds",p.getInt("seconds"));
                 }
-            });
+            }).preset();
         }
-        s.button(325,249,64,16,()->TARGET[audience],CYAN,false,()->audience=(audience+1)%4);
+        s.button(325,249,64,16,()->TARGET[audience],GOLD,false,()->audience=(audience+1)%4);
         s.button(393,249,57,16,()->LEVEL_TITLE[urgency],GOLD,false,()->urgency=(urgency+1)%3);
         message=s.field(11,274,294,"broadcast","广播内容", "",180);
         seconds=s.number(313,274,33,"seconds",6);
-        s.button(363,274,87,"发送广播",CYAN,()->publish(-1));
+        s.button(363,274,87,"发送广播",GOLD,()->publish(-1)).primary();
     }
 
     private CompoundTag preset(int slot) {
@@ -61,7 +66,7 @@ final class EventDirector {
 
     void drawBroadcast(GuiGraphics g,int x,int y) {
         var f=s.face();
-        g.fill(8,243,452,244,EDGE);
+        drawMatteCard(g,0,243,460,59,0xb6101215);
         text(g,f,"秒",350,278,MUTED);
         if (x>=10 && x<322 && y>=249 && y<265) {
             int k=(x-10)/78;
@@ -79,11 +84,11 @@ final class EventDirector {
                         com.yourname.radaraddon.eventveh.net.EventVehNetwork.sendToServer(
                                 new com.yourname.radaraddon.eventveh.net.EventVehActionPacket(
                                         com.yourname.radaraddon.eventveh.EventVehAction.REQUEST_STATE,null,0L,3,"")));
-                s.button(18,193,126,20,()->active()?"结束比赛并收场":"开始比赛",active()?RED:GREEN,true,
-                        ()->{if (active()) s.confirm("stop","收场并恢复玩家状态",()->send("stop")); else send("start");});
-                s.button(154,193,96,20,()->"参战面板",CYAN,false,()->send("panel","open","player"));
-                s.button(260,193,87,20,()->"刷新状态",MUTED,false,()->send("panel","open",""));
-                s.button(357,193,87,20,()->"活动设置",GOLD,false,()->s.switchTo(5));
+                s.button(358,140,92,42,()->active()?"结束并收场":"开始比赛",active()?WARN:GOLD,true,
+                        ()->{if (active()) s.confirm("stop","收场并恢复玩家状态",()->send("stop")); else send("start");}).primary();
+                s.button(191,189,78,18,()->"参战面板",GOLD,false,()->send("panel","open","player"));
+                s.button(276,189,78,18,()->"刷新状态",MUTED,false,()->send("panel","open",""));
+                s.button(361,189,83,18,()->"活动设置",GOLD,false,()->s.switchTo(5));
             }
             case 3 -> bases();
             case 5 -> {
@@ -96,17 +101,17 @@ final class EventDirector {
                 speed=s.number(206,88,54,"rules.speed",state().getInt("maxspeed"));
                 refill=s.number(206,142,54,"rules.refill",state().getInt("refill"));
                 limit=s.number(206,195,54,"rules.limit",state().getInt("limit"));
-                s.button(288,76,145,20,()->"阵营人数均衡    "+on(balance),CYAN,false,()->balance=!balance);
-                s.button(288,104,145,20,()->"隔离原背包    "+on(isolate),CYAN,false,active()?null:()->isolate=!isolate);
-                s.button(288,132,145,20,()->"接受玩家投稿    "+on(submissions),CYAN,false,()->submissions=!submissions);
-                s.button(288,160,145,20,()->"纯净大陆    "+on(state().getBoolean("continent")),CYAN,false,
-                        ()->send("venue","on",!state().getBoolean("continent")));
-                s.button(288,195,145,20,()->"保存活动规则",GREEN,true,()->{
+                s.button(288,76,145,"阵营人数均衡",TEXT,()->balance=!balance).toggle(()->balance);
+                s.button(288,104,145,"隔离原背包",TEXT,active()?null:()->isolate=!isolate).toggle(()->isolate);
+                s.button(288,132,145,"接受玩家投稿",TEXT,()->submissions=!submissions).toggle(()->submissions);
+                s.button(288,160,145,"纯净大陆",TEXT,
+                        ()->send("venue","on",!state().getBoolean("continent"))).toggle(()->state().getBoolean("continent"));
+                s.button(288,195,145,20,()->"保存活动规则",GOLD,true,()->{
                     if (active()) isolate=state().getBoolean("isolate");
                     send("settings","maxspeed",value(speed,0,1000),"refill",value(refill,1,600),"limit",value(limit,1,256),
                             "balance",balance,"isolate",isolate,"submissions",submissions);
                     switchTab();
-                });
+                }).primary();
             }
         }
     }
@@ -116,21 +121,21 @@ final class EventDirector {
             String team=i==0?"red":"blue";
             int x=10+223*i, ink=tint(team);
             var tag=state().getCompound(team+"base");
-            var r=s.number(x+165,77,41,"radius."+team,tag.getInt("radius"));
-            s.button(x+7,102,63,"设出生点",ink,()->send("base","team",team,"kind","spawn","radius",value(r,4,512)));
-            s.button(x+74,102,63,"设整备区",ink,()->send("base","team",team,"kind","center","radius",value(r,4,512)));
-            s.button(x+141,102,67,"绑定准星",ink,()->send("air_bind","team",team));
-            int slot=10+171*i;
-            s.button(slot,130,84,i==0?"红 · 绯垒四联":"蓝 · 苍垣四联",ink,()->send("air_place","team",team,"kind","long"));
-            s.button(slot+87,130,78,i==0?"红 · 近防":"蓝 · 近防",ink,()->send("air_place","team",team,"kind","close"));
+            var r=s.number(x+162,172,46,"radius."+team,tag.getInt("radius"));
+            s.button(x+7,195,63,"设出生点",ink,()->send("base","team",team,"kind","spawn","radius",value(r,4,512)));
+            s.button(x+74,195,63,"设整备区",ink,()->send("base","team",team,"kind","center","radius",value(r,4,512)));
+            s.button(x+141,195,67,"绑定准星",ink,()->send("air_bind","team",team));
+            int slot=x+7;
+            s.button(slot,216,106,i==0?"红 · 绯垒四联":"蓝 · 苍垣四联",ink,()->send("air_place","team",team,"kind","long"));
+            s.button(slot+111,216,90,i==0?"红 · 近防":"蓝 · 近防",ink,()->send("air_place","team",team,"kind","close"));
         }
-        s.button(366,130,38,"上页",MUTED,()->page(-1));
-        s.button(408,130,39,"下页",MUTED,()->page(1));
+        s.button(401,54,22,"‹",MUTED,()->page(-1));
+        s.button(427,54,22,"›",MUTED,()->page(1));
         var nodes=rows("nodes");
         offset=Math.min(offset,Math.max(0,nodes.size()-1)/4*4);
         for (int i=0;i<4 && i+offset<nodes.size();i++) {
             String id=nodes.getCompound(i+offset).getString("id");
-            s.button(393,151+21*i,55,"解除",RED,()->send("air_unbind","id",id));
+            s.button(404,78+22*i,42,"解除",WARN,()->send("air_unbind","id",id));
         }
     }
 
@@ -146,8 +151,8 @@ final class EventDirector {
             case 0 -> overview(g);
             case 3 -> drawBases(g,x,y);
             case 5 -> {
-                box(g,10,54,261,180,WELL,EDGE);
-                box(g,277,54,173,180,WELL,EDGE);
+                drawMatteCard(g,10,54,261,180,TILE);
+                drawMatteCard(g,277,54,173,180,TILE);
                 text(g,s.face(),"飞行与补给",20,63,TEXT);
                 text(g,s.face(),"入场与安全",289,63,TEXT);
                 text(g,s.face(),"战斗机目标速度上限   m/s   0 不限",20,80,MUTED);
@@ -161,27 +166,39 @@ final class EventDirector {
         }
     }
 
+    private static final String[] LABELS={"目标限速","补弹间隔","防空节点","标准配给"};
     private void overview(GuiGraphics g) {
         var f=s.face();
         for (int i=0;i<2;i++) {
             String team=i==0?"red":"blue";
-            int x=13+i*222,ink=tint(team);
+            int x=10+i*223,ink=tint(team),count=state().getInt(team),limit=state().getInt("limit");
             var tag=state().getCompound(team+"base");
-            box(g,x,56,211,86,WELL,EDGE);
-            g.fill(x,56,x+3,142,ink);
-            text(g,f,side(team)+"阵营",x+12,66,ink);
-            right(g,f,state().getInt(i==0?"rscore":"bscore")+"  分",x+201,66,TEXT);
-            text(g,f,state().getInt(team)+" / "+state().getInt("limit")+" 人",x+12,84,TEXT);
-            progress(g,x+12,99,187,state().getInt(team)/(double)Math.max(1,state().getInt("limit")),ink);
-            text(g,f,"出生点  "+pos(tag,"spawn")+"     整备半径  "+tag.getInt("radius"),x+12,110,MUTED);
-            text(g,f,"整备区  "+pos(tag,"center"),x+12,125,MUTED);
+            drawMatteCard(g,x,54,217,78,TILE);
+            g.fill(x,54,x+217,56,ink);
+            heading(g,f,side(team)+"联队",x+10,63,1.3f,TEXT);
+            String score=Integer.toString(state().getInt(i==0?"rscore":"bscore"));
+            heading(g,f,score,x+206-Math.round(1.6f*f.width(score)),64,1.6f,TEXT);
+            text(g,f,count+" / "+limit+" 人",x+83,65,MUTED);
+            drawSquadPips(g,x+10,84,199,count,limit,ink);
+            text(g,f,fit(f,"出生点  "+pos(tag,"spawn")+"    半径  "+tag.getInt("radius"),197),x+10,97,MUTED);
+            text(g,f,fit(f,"整备区  "+pos(tag,"center"),197),x+10,111,MUTED);
         }
         int speed=state().getInt("maxspeed");
-        text(g,f,"限速    "+(speed==0?"不限":speed+" m/s")+"      补弹    "+state().getInt("refill")+" 秒      防空节点    "
-                +rows("nodes").size()+"      配给    "+rows("kit").size()+" 项",18,156,TEXT);
-        text(g,f,"平衡    "+on(state().getBoolean("balance"))+"       背包隔离    "+on(state().getBoolean("isolate"))
-                +"       投稿    "+on(state().getBoolean("submissions")),18,173,MUTED);
-        text(g,f,"下方可一键广播，输入文字后按住 Shift 点击预设保存",17,224,MUTED);
+        for (int i=0;i<4;i++) {
+            int x=10+87*i;
+            drawMatteCard(g,x,140,81,42,TILE);
+            text(g,f,LABELS[i],x+7,147,MUTED);
+            String amount=switch (i) {
+                case 0 -> speed==0?"不限":speed+" m/s";
+                case 1 -> state().getInt("refill")+" 秒";
+                case 2 -> String.valueOf(rows("nodes").size());
+                default -> rows("kit").size()+" 项";
+            };
+            heading(g,f,amount,x+7,162,1.25f,TEXT);
+        }
+        text(g,f,"均衡 "+on(state().getBoolean("balance"))+"   背包隔离 "+on(state().getBoolean("isolate"))
+                +"   投稿 "+on(state().getBoolean("submissions")),16,193,MUTED);
+        text(g,f,"按住 Shift 点击预设，可保存下方广播内容",16,222,MUTED);
     }
 
     private static String worldName(CompoundTag tag) {
@@ -201,47 +218,58 @@ final class EventDirector {
 
     private void drawBases(GuiGraphics g,int x,int y) {
         var f=s.face();
+        drawMiniAirspaceMap(g,f,10,52,181,111);
+        var nodes=rows("nodes");
+        text(g,f,"已部署阵地   "+nodes.size(),201,58,TEXT);
+        right(g,f,(offset/4+1)+" / "+Math.max(1,(nodes.size()+3)/4),395,58,MUTED);
+        if (nodes.isEmpty()) center(g,f,"暂无防空节点",323,108,MUTED);
+        for (int i=0;i<4 && i+offset<nodes.size();i++) {
+            var n=nodes.getCompound(i+offset);
+            int top=76+i*22,ink=status(n),ammo=n.getInt("ammo");
+            String team=n.getString("team"),kind=n.getString("kind");
+            int number=1;
+            for (int j=0;j<i+offset;j++) {
+                var prev=nodes.getCompound(j);
+                if (team.equals(prev.getString("team")) && kind.equals(prev.getString("kind"))) number++;
+            }
+            boolean down="DESTROYED".equals(n.getString("state"));
+            String label=side(team)+" · "+("long".equals(kind)?"远防":"近防")+" #"+number;
+            String status=down?"重建":ammo==0?"弹尽":"SILENT".equals(n.getString("state"))?"静默":n.getBoolean("ready")?"就绪":"待命";
+            g.fill(198,top,450,top+20,i%2==0?TILE:0x66101215);
+            g.fill(202,top+4,205,top+16,tint(team));
+            text(g,f,fit(f,label,81),211,top+6,TEXT);
+            pill(g,294,top+3,35,14,EventStyle.alpha(ink,43));
+            pill(g,297,top+8,4,4,ink);
+            text(g,f,status,305,top+6,ink);
+            String stock=down?((n.getInt("remaining")+19)/20)+" 秒":"余弹 "+ammo;
+            right(g,f,fit(f,stock,63),397,top+6,!down && ammo==0?WARN:TEXT);
+            if (y>=top && y<top+20 && x>=198 && x<=399)
+                s.hint(label+"   "+worldName(n)+"  "+n.getInt("x")+", "+n.getInt("y")+", "+n.getInt("z")+"   半径 "+n.getInt("range")+" m");
+        }
         for (int i=0;i<2;i++) {
             String team=i==0?"red":"blue";
             var tag=state().getCompound(team+"base");
             int l=10+223*i;
-            box(g,l,52,217,72,WELL,EDGE);
-            text(g,f,side(team),l+8,60,tint(team));
-            text(g,f,fit(f,"出生 "+pos(tag,"spawn"),124),l+38,60,TEXT);
-            text(g,f,fit(f,"整备 "+pos(tag,"center"),122),l+8,81,TEXT);
-            text(g,f,"半径",l+137,81,MUTED);
-            if (x>=l && x<l+217 && y>=52 && y<124) {
-                if (y>=102 && x<l+140) s.hint("取当前位置设点，整备区半径 4 至 512 格");
-                else if (y>=102) s.hint("请先对准本方基地内 32 格以内的四联远防或自动近防");
+            drawMatteCard(g,l,168,217,70,TILE);
+            text(g,f,side(team),l+7,176,tint(team));
+            text(g,f,fit(f,"出生 "+pos(tag,"spawn"),91),l+33,176,TEXT);
+            text(g,f,"半径",l+134,176,MUTED);
+            if (x>=l && x<l+217 && y>=168 && y<238) {
+                if (y>=216) s.hint("对准基地空地建站，四联节点需在侧方预留八格");
+                else if (y>=193 && x<l+140) s.hint("取当前位置设点，整备区半径 4 至 512 格");
+                else if (y>=193) s.hint("请先对准本方基地内 32 格以内的四联远防或自动近防");
                 else s.hint("维度  "+worldName(tag)+"    出生  "+pos(tag,"spawn")+"    整备  "+pos(tag,"center"));
             }
-        }
-        var nodes=rows("nodes");
-        if (x>=10 && x<349 && y>=130 && y<148) s.hint("对准基地空地建站，四联节点需在侧方预留八格");
-        for (int i=0;i<4 && i+offset<nodes.size();i++) {
-            var n=nodes.getCompound(i+offset);
-            int top=151+i*21;
-            g.fill(10,top,389,top+17,WELL);
-            text(g,f,side(n.getString("team"))+("long".equals(n.getString("kind"))?"  四联远防":"  自动近防"),15,top+4,tint(n.getString("team")));
-            text(g,f,n.getInt("x")+", "+n.getInt("y")+", "+n.getInt("z"),96,top+4,TEXT);
-            text(g,f,"半径 "+n.getInt("range")+" m",221,top+4,MUTED);
-            boolean ready=n.getBoolean("ready");
-            if ("DESTROYED".equals(n.getString("state")))
-                text(g,f,"重建 "+((n.getInt("remaining")+19)/20)+" 秒",291,top+4,MUTED);
-            else {
-                text(g,f,"余弹 "+n.getInt("ammo"),288,top+4,TEXT);
-                text(g,f,"SILENT".equals(n.getString("state"))?"静默":ready?"就绪":"待命",353,top+4,ready?GREEN:GOLD);
-            }
-            if (y>=top && y<top+17 && x>=10 && x<92) s.hint(worldName(n)+" · "+n.getString("id"));
         }
     }
 
     private void rail(GuiGraphics g,int y,EditBox field,int lo,int hi) {
         double p=(value(field,lo,hi)-lo)/(double)(hi-lo);
-        progress(g,21,y,170,p,CYAN);
+        g.fill(21,y-1,191,y+4,WELL);
+        g.fill(21,y-1,21+(int)(170*p),y+4,GOLD);
         for (int i=0;i<=10;i++) g.fill(21+i*17,y+5,22+i*17,y+8,EDGE);
         int thumb=21+(int)(p*170);
-        g.fill(thumb-2,y-3,thumb+3,y+6,CYAN);
+        g.fill(thumb-2,y-4,thumb+3,y+7,HOT);
         text(g,s.face(),Integer.toString(lo),21,y+12,MUTED);
         right(g,s.face(),Integer.toString(hi),191,y+12,MUTED);
     }
