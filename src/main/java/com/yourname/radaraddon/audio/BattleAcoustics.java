@@ -52,10 +52,8 @@ public final class BattleAcoustics {
     }
 
     static void route(Handle h,String id,Group group,double d,boolean relative,boolean pass) {
-        // Moving ignition and shutdown clips are FrameSounds too. Let the weapon and alert
-        // buses duck propulsion without evicting a nearby loop or restarting its sample.
-        if (group==Group.LOOP && (id.startsWith("flight_jet_") || id.startsWith("flight_prop_") || id.startsWith("dive_whistle_")
-                || id.startsWith("flight_rotor_") || id.equals("helirotor") || id.equals("helinear") || id.equals("helifar"))) {
+        if (group==Group.LOOP && (id.startsWith("dive_whistle_")
+                || id.equals("helirotor") || id.equals("helinear") || id.equals("helifar"))) {
             h.route(Bus.AMBIENT_BED,d<40 ? 1 : 2,false);
             return;
         }

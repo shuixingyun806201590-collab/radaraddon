@@ -280,30 +280,6 @@
     ],
     "subtitle": "subtitles.radaraddon.emp_pulse"
   },
-  "flight_jet_start": {
-    "sounds": [{"name": "radaraddon:flight_jet_start", "attenuation_distance": 96}]
-  },
-  "flight_jet_stop": {
-    "sounds": [{"name": "radaraddon:flight_jet_stop", "attenuation_distance": 96}]
-  },
-  "flight_jet_loop": {
-    "sounds": [{"name": "radaraddon:flight_jet_loop", "attenuation_distance": 96}]
-  },
-  "flight_prop_start": {
-    "sounds": [{"name": "radaraddon:flight_prop_start", "attenuation_distance": 96}]
-  },
-  "flight_prop_stop": {
-    "sounds": [{"name": "radaraddon:flight_prop_stop", "attenuation_distance": 96}]
-  },
-  "flight_prop_loop": {
-    "sounds": [{"name": "radaraddon:flight_prop_loop", "attenuation_distance": 96}]
-  },
-  "flight_rotor_start": {
-    "sounds": [{"name": "radaraddon:flight_rotor_start", "attenuation_distance": 96}]
-  },
-  "flight_rotor_stop": {
-    "sounds": [{"name": "radaraddon:flight_rotor_stop", "attenuation_distance": 96}]
-  },
   "engine_start": {
     "sounds": [
       "radaraddon:engine_start"

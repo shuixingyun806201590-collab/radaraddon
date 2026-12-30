@@ -26,8 +26,6 @@ final class CraftLease {
     boolean manual, autoThrottle,automaticSeat;
     Airframe plane;
     long graceUntil;
-    long audioTick=Long.MIN_VALUE;
-    boolean audioOn, audioLive;
     long lastSetting=-1, rebuildAt=Long.MAX_VALUE;
     double previousSpeed,accel;
     double pitchKey, rollKey, yawKey;

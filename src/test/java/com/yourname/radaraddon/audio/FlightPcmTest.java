@@ -12,6 +12,7 @@ import static org.junit.Assert.*;
 
 /** Decode the shipped events and mix to memory only. */
 public class FlightPcmTest {
+    private static final List<String> ROTOR_LAYERS = List.of("helirotor", "helinear", "helifar");
     private final RadarPcmMixer mixer = new RadarPcmMixer();
     private final byte[] pcm = new byte[4 * BLOCK];
 
@@ -20,38 +21,26 @@ public class FlightPcmTest {
         return (short)((pcm[i]&255) | (pcm[i+1]<<8));
     }
 
-    private static Handle source(String id, boolean loop) {
-        Handle h = new Handle(Group.LOOP,loop,false,0,Pose.spatial(-3,0,0,1,0,0,.2,1));
+    private static Handle source(String id) {
+        Handle h = new Handle(Group.LOOP,true,false,0,Pose.spatial(-3,0,0,1,0,0,.2,1));
         BattleAcoustics.route(h,id,Group.LOOP,3,false,false);
         return h;
     }
 
-    @Test public void ignitionPowerAndShutdown() throws Exception {
+    @Test public void originalRotorLayersLoopAndRelease() throws Exception {
         Path root = Path.of("src/main/resources/assets/radaraddon");
         RadarSoundCatalog files = new RadarSoundCatalog((ns,path)->Files.newInputStream(root.resolve(path)),new Random(9));
-        for (String id : List.of("flight_jet_start","flight_jet_loop","flight_jet_stop",
-                "flight_prop_start","flight_prop_loop","flight_prop_stop",
-                "flight_rotor_start","helirotor","helinear","helifar","flight_rotor_stop")) {
-            boolean loop = !id.endsWith("_start") && !id.endsWith("_stop");
+        for (String id : ROTOR_LAYERS) {
             var clip = files.load(id,false);
             assertTrue(id,clip.range()>3);
-            if (loop && id.startsWith("flight_")) {
-                // Include both sides of the wrap. The old short loop had a 100 ms silent gap.
-                short[] wave = clip.samples();
-                int quiet = 0;
-                for (int i=0; i<wave.length+RATE/20; i++) {
-                    quiet = Math.abs(wave[i%wave.length])<64 ? quiet+1 : 0;
-                    assertTrue(id,quiet<RATE/20);
-                }
-            }
-            var h = source(id,loop);
+            var h = source(id);
             mixer.play(h,clip.samples(),clip.volume(),clip.pitch(),clip.range(),0);
             int blocks = 0, peak = 0;
             while (mixer.active() && blocks < 30*RATE/BLOCK) {
                 mixer.render(pcm,BLOCK);
                 for (int i=0; i<pcm.length; i+=2) peak=Math.max(peak,Math.abs((short)((pcm[i]&255)|(pcm[i+1]<<8))));
                 if (++blocks==2) Pose.spatial(h,3,0,0,1,0,0,.13,1);
-                if (loop && blocks*BLOCK>clip.samples().length/clip.pitch()+BLOCK) {
+                if (blocks*BLOCK>clip.samples().length/clip.pitch()+BLOCK) {
                     assertTrue(id,h.active());
                     Pose.spatial(h,3,0,0,1,0,0,.06,.6);
                     mixer.render(pcm,1);
@@ -71,11 +60,11 @@ public class FlightPcmTest {
         }
     }
 
-    @Test public void propulsionMovesAndYieldsToCockpitAlert() {
+    @Test public void rotorMovesAndYieldsToCockpitAlert() {
         short[] source = new short[BLOCK];
         Arrays.fill(source,(short)10000);
-        for (String id : List.of("flight_jet_start","flight_prop_loop","flight_rotor_stop","helirotor","helinear","helifar")) {
-            var motor = source(id,true);
+        for (String id : ROTOR_LAYERS) {
+            var motor = source(id);
             mixer.play(motor,source,1,1,0,0);
             mixer.render(pcm,BLOCK);
             assertEquals(2000,sample(0));

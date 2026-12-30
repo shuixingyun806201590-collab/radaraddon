@@ -310,7 +310,6 @@ public final class CraftSessions {
         // Expire first: concurrent Lua writes become neutral before native ownership resumes.
         s.frame=new CraftFrame(0,true,0,0,0,0,0,1);
         s.plane.release();
-        FlightEngineAudio.sync(s,true);
         if(s.bus==null)return;
         try {if(!s.bus.isRemoved())CraftController.neutral(s.bus);}catch(ReflectiveOperationException|RuntimeException e){RadarAddonMod.LOGGER.warn("[CraftFly] neutral handback failed",e);}
         CraftHooks.BUSES.remove(s.bus,s);CraftHooks.COMPUTERS.remove(s.component,s);
@@ -403,7 +402,6 @@ public final class CraftSessions {
         if(s.plane.rig!=null)info=s.plane.rig.telemetry(info,s.engine.speed());
         CraftNetwork.send(p,new CraftStatePacket(s.token,s.manual?2:1,s.targetSpeed,s.throttle,
             s.autoThrottle,s.plane.heading.get2DDataValue(),s.plane.live,(float)s.aimYaw,(float)s.aimPitch,info));
-        FlightEngineAudio.sync(s,false);
     }
     public static String status(ServerPlayer p) {
         CraftLease s=ACTIVE.get(p.getUUID());if(s==null)return "控制学飞行：未接管。";
