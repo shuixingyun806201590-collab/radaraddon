@@ -115,7 +115,7 @@ public final class TankModels {
 
         Tube(int c) {
             double tip = -TankGunSpec.of(c).muzzleOffset()*16;
-            double r = c==105 ? 1.6 : c==120 ? 1.9 : 2;
+            double r = c==105 ? 1.44 : c==120 ? 1.71 : 1.8;
             double canRadius = c==105 ? 2.4 : c==120 ? 2.9 : 3.1;
             double end = c==105 ? 10.75 : c==120 ? 13.6 : 12.65;
             mount(c);
@@ -265,11 +265,19 @@ public final class TankModels {
         }
 
         private void jacket(int c,double tip,double r,double canRadius) {
-            double center=c==105 ? -37.5 : c==120 ? -50.5 : -45.9;
+            double center=-8+(tip+8)*.45;
             double length=c==105 ? 13 : c==120 ? 16 : 12.6;
             double front=center-length*.5, rear=center+length*.5;
             barrel.sleeve(tip+2.3,front,r,OLIVE);
             barrel.sleeve(rear,-20.22,r,FIELD);
+            // Space the bands along the two exposed spans, clear of the muzzle sight.
+            int count=c==125 ? 2 : 1;
+            double[] bands=new double[2*count];
+            for (int i=0;i<count;i++) {
+                double t=(i+1.)/(count+1);
+                bands[i]=tip+4.1+t*(front-tip-4.1);
+                bands[count+i]=rear+t*(-20.22-rear);
+            }
             if (c==105) {
                 // Long, slender off-centre extractor with a split locking ring on its forward lip.
                 double rise=.52;
@@ -282,7 +290,7 @@ public final class TankModels {
                     fasteners.box(x-.27,rise-.62,front+.59,x+.27,rise+.62,front+1.56,STEEL);
                     fasteners.box(x-.31,rise-.21,front-.27,x+.31,rise+.21,front+2.14,EDGE);
                 }
-                for (double z:new double[]{-56.3,-25.2})
+                for (double z:bands)
                     barrel.band(0,0,z-.42,z+.42,r,r+.16,SEAM);
             } else if (c==120) {
                 // Both cones return to the bore. The underside is nearly straight, the top is raised.
@@ -293,14 +301,14 @@ public final class TankModels {
                 extractor.transition(0,rise,stop,canRadius,0,rear,r,OLIVE);
                 fasteners.band(0,rise,start,start+.96,canRadius,canRadius+.15,STEEL);
                 fasteners.band(0,rise,stop-.96,stop,canRadius,canRadius+.15,STEEL);
-                for(double z:new double[]{-75,-30})
+                for(double z:bands)
                     barrel.band(0,0,z-.35,z+.35,r,r+.12,GUNMETAL);
             } else {
                 // Flat-ended, concentric extractor. Exactly two dark collars on each side.
                 extractor.section(0,0,front,r,front,canRadius,GUNMETAL);
                 extractor.section(0,0,front,canRadius,rear,canRadius,FIELD);
                 extractor.section(0,0,rear,canRadius,rear,r,GUNMETAL);
-                for(double z:new double[]{-74,-61,-34,-24}) {
+                for(double z:bands) {
                     fasteners.band(0,0,z-.68,z+.68,r,r+.34,SEAM);
                     fasteners.box(-.48,r+.19,z-.5,.48,r+.59,z+.5,GUNMETAL);
                     fasteners.box(-.22,r+.59,z-.34,.22,r+.7,z+.34,STEEL);
@@ -333,13 +341,23 @@ public final class TankModels {
     static final class Mesh {
         final ArrayList<Vertex> vertices=new ArrayList<>();
         void face(int mat,Vec3 a,Vec3 b,Vec3 c,Vec3 d) {
-            Vec3 n=b.subtract(a).cross(d.subtract(a)).normalize();
-            float u=(mat%4)*.25f+.001f,v=(mat/4)*.25f+.001f;
-            float du=(float)Math.min(.248,a.distanceTo(b)/64),dv=(float)Math.min(.248,a.distanceTo(d)/64);
-            vertex(a,n,u,v);
-            vertex(b,n,u+du,v);
-            vertex(c,n,u+du,v+dv);
-            vertex(d,n,u,v+dv);
+            // Project each face in its own plane. Tapers and triangle fans retain their shape in UV.
+            Vec3 axis=b.subtract(a).normalize();
+            Vec3 n=axis.cross(d.subtract(a)).normalize(), across=n.cross(axis);
+            Vec3[] corners={a,b,c,d};
+            double minU=0,maxU=0,minV=0,maxV=0;
+            for (Vec3 point:corners) {
+                Vec3 delta=point.subtract(a);
+                double u=axis.dot(delta), v=across.dot(delta);
+                minU=Math.min(minU,u); maxU=Math.max(maxU,u);
+                minV=Math.min(minV,v); maxV=Math.max(maxV,v);
+            }
+            double u0=(mat%4)*16+8-(maxU+minU)*.5;
+            double v0=(mat/4)*16+8-(maxV+minV)*.5;
+            for (Vec3 point:corners) {
+                Vec3 delta=point.subtract(a);
+                vertex(point,n,(float)((u0+axis.dot(delta))/64),(float)((v0+across.dot(delta))/64));
+            }
         }
         void vertex(Vec3 p,Vec3 n,float u,float v) {
             vertices.add(new Vertex((float)p.x,(float)p.y,(float)p.z,u,v,(float)n.x,(float)n.y,(float)n.z));
@@ -360,7 +378,13 @@ public final class TankModels {
                 int j=(i+1)&7;
                 Vec3 a=front.add(xs[i],ys[i],0),d=front.add(xs[j],ys[j],0);
                 Vec3 p=a.add(0,0,b-z),q=d.add(0,0,b-z);
-                face((i&1)==0 ? mat : edge,a,d,q,p);
+                int finish=(i&1)==0 ? mat : edge;
+                if (b-z>=16) {
+                    // Split the UV island without changing the plate silhouette.
+                    Vec3 midA=a.lerp(p,.5), midD=d.lerp(q,.5);
+                    face(finish,a,d,midD,midA);
+                    face(finish,midA,midD,q,p);
+                } else face(finish,a,d,q,p);
                 face(mat,front,d,d,a);
                 face(mat,back,p,p,q);
             }
@@ -382,8 +406,8 @@ public final class TankModels {
             section(x,y,b,r,b,0,m);
         }
         void sleeve(double z,double b,double r,int m) {
-            for(double start=z;start<b;start+=16)
-                section(0,0,start,r,Math.min(start+16,b),r,m);
+            for(double start=z;start<b;start+=15.875)
+                section(0,0,start,r,Math.min(start+15.875,b),r,m);
         }
         void band(double x,double y,double z,double b,double inner,double outer,int m) {
             section(x,y,z,inner,z,outer,m);

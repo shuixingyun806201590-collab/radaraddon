@@ -58,10 +58,10 @@ final class CannonBeltModel extends BakedModelWrapper<BakedModel> {
         for (var ammo : CannonAmmo.values()) {
             String id = "block/ammo_" + ammo.name().toLowerCase(java.util.Locale.ROOT);
             var sprite = atlas.apply(new ResourceLocation("radaraddon", id));
-            // Sample the centre of the exact identification pixel in the 64px supply window.
+            // Centre each subpixel facet on the identification stripe in the supply window.
             for (int i=0; i<8; i++) {
                 var q = shell[16+i];
-                bands[ammo.ordinal()][i] = pixel(q,q.getVertices().clone(),sprite,9.5f/4,39.5f/4);
+                bands[ammo.ordinal()][i] = strip(q,q.getVertices().clone(),sprite,9.5f,39.5f,4);
             }
         }
     }
@@ -72,10 +72,18 @@ final class CannonBeltModel extends BakedModelWrapper<BakedModel> {
         return face == null ? fixed : List.of();
     }
 
-    private static BakedQuad pixel(BakedQuad q, int[] v, TextureAtlasSprite sprite, float u, float t) {
-        for (int j=0; j<v.length; j+=v.length/4) {
-            v[j+4] = Float.floatToRawIntBits(sprite.getU(u));
-            v[j+5] = Float.floatToRawIntBits(sprite.getV(t));
+    // Unwrap the two circumferential edges at their individual widths. Units here are
+    // texture pixels (16 per block) until the final conversion to sprite coordinates.
+    private static BakedQuad strip(BakedQuad q, int[] v, TextureAtlasSprite sprite, float u, float t, int pxPerUnit) {
+        int stride = v.length / 4;
+        float halfLength = Math.abs(Float.intBitsToFloat(v[2])-Float.intBitsToFloat(v[2*stride+2])) * 8;
+        for (int i=0; i<4; i++) {
+            int j=i*stride, k=(i^1)*stride;
+            float dx=Float.intBitsToFloat(v[j])-Float.intBitsToFloat(v[k]);
+            float dy=Float.intBitsToFloat(v[j+1])-Float.intBitsToFloat(v[k+1]);
+            float halfWidth=(float)Math.hypot(dx,dy)*8;
+            v[j+4] = Float.floatToRawIntBits(sprite.getU((u+(i<2 ? -halfLength : halfLength))/pxPerUnit));
+            v[j+5] = Float.floatToRawIntBits(sprite.getV((t+(i==0 || i==3 ? -halfWidth : halfWidth))/pxPerUnit));
         }
         return new BakedQuad(v,q.getTintIndex(),q.getDirection(),sprite,q.isShade(),q.hasAmbientOcclusion());
     }
@@ -95,7 +103,7 @@ final class CannonBeltModel extends BakedModelWrapper<BakedModel> {
                 float edge=Float.intBitsToFloat(v[j+2])<z ? -.19f : .19f;
                 v[j+2]=Float.floatToRawIntBits(z+(offset+edge*path.pitch)/16);
             }
-            result[i]=pixel(q,v,q.getSprite(),18f/16,6f/16);
+            result[i]=strip(q,v,q.getSprite(),18.5f,6.5f,16);
         }
         return result;
     }

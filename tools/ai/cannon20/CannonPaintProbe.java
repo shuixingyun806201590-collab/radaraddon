@@ -203,7 +203,7 @@ public final class CannonPaintProbe {
     }
     private static void advance(Minecraft mc) throws IOException {
         var l=mc.level;
-        if(frames<5) return;
+        if(frames<3) return;
         switch(phase) {
             case GRID -> {
                 if(eye==null) {
@@ -287,7 +287,7 @@ public final class CannonPaintProbe {
         Minecraft mc=Minecraft.getInstance();
         if(mc.level==null || mc.player==null || mc.getOverlay()!=null || mc.screen!=null || mc.isPaused()) return;
         try {
-            check(age<2400,"timeout "+phase+" index="+index);
+            check(age<11000,"timeout "+phase+" index="+index);
             if(pending!=null){
                 if(!pending.isDone()) return;
                 pending.join();

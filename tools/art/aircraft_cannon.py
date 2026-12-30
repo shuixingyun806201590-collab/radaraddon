@@ -694,16 +694,16 @@ def supply(item,tip):
     COLORS = SUPPLY
     img = Image.new("RGB",(64,64),COLORS[2])
     d = ImageDraw.Draw(img)
+    # Fourteen-pixel panels need a full sixteen-pixel swatch with a gutter.
     for i,c in enumerate(COLORS[:6]):
-        d.rectangle((i*10,0,i*10+9,9),c)
-    d.rectangle((2,14,29,31),COLORS[2])
-    for x in (6,12,18,24):
-        d.rectangle((x,16,x+1,29),COLORS[1])
-        d.line((x+2,17,x+2,29),COLORS[3])
-    d.rectangle((33,14,60,41),COLORS[2])
-    for x in (36,54):
-        d.rectangle((x,18,x+3,37),COLORS[1])
-        d.line((x+3,18,x+3,37),COLORS[3])
+        x,y=16*(i%4),16*(i//4)
+        d.rectangle((x,y,x+15,y+15),c)
+    for x in (34,38,42,46):
+        d.line((x,19,x,27),COLORS[1])
+        d.line((x+1,20,x+1,26),COLORS[3])
+    for x in (51,60):
+        d.rectangle((x,19,x+1,28),COLORS[1])
+        d.line((x+1,19,x+1,28),COLORS[3])
     d.rectangle((2,36,12,56),COLORS[0])
     for j in range(4):
         y = 38+j*4
@@ -723,13 +723,24 @@ def supply(item,tip):
     d.rectangle((18,38,22,42),COLORS[0])
     d.rectangle((18,44,22,49),COLORS[4])
     d.line((18,50,22,50),COLORS[2])
-    tiles = {i:[i*10+3,3,i*10+7,7] for i in range(6)}
-    tiles.update(side=[2,14,30,32],lid=[33,14,61,42],window=[2,36,13,57],clasp=[16,36,25,53])
+    # Keep the belt's colour sample at (9,39). A compact window on the case
+    # shows three exposed rounds with the same identification tips.
+    for j in range(3):
+        y=39+j*2
+        d.line((31,y,32,y),COLORS[7])
+        d.point((33,y),tip)
+        d.line((31,y+1,33,y+1),COLORS[0])
+    tiles = {i:(16*(i%4)+8,16*(i//4)+8) for i in range(6)}
+    tiles.update(side=(40,24),lid=(56,24),window=(32.25,42),clasp=(20,44))
     elements=[]
     def box(a,b,colour,**override):
         faces={}
+        dx,dy,dz=(hi-lo for lo,hi in zip(a,b))
         for f in ("up","down","north","south","east","west"):
-            faces[f]={"uv":[v/4 for v in tiles[override.get(f,colour)]],"texture":"#skin"}
+            w,h=(dx,dz) if f in ("up","down") else (dz,dy) if f in ("east","west") else (dx,dy)
+            x,y=tiles[override.get(f,colour)]
+            u,v=round(x-w/2),round(y-h/2)
+            faces[f]={"uv":[round(q/4,6) for q in (u,v,u+w,v+h)],"texture":"#skin"}
         elements.append({"from":a,"to":b,"faces":faces})
     box([1.5,.5,1.5],[14.5,9.25,14.5],"side",up=1,down=1)
     box([1,0,1],[15,1,15],1,up=3)

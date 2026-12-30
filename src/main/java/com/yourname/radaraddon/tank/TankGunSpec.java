@@ -6,11 +6,11 @@ public record TankGunSpec(int caliber, double barrelLength, int reloadTicks, dou
                           double recoilTravel, int returnTicks, double damageScale, double recoilImpulse,
                           double fireballDiameter, double spearLength, double dustWaveRadius,
                           double tracerWidth, double tracerLength) {
-    private static final TankGunSpec LIGHT = new TankGunSpec(105, 60/16., 90, -10, 22, 4/16., 6, .82,
+    private static final TankGunSpec LIGHT = new TankGunSpec(105, 5.2, 90, -10, 22, 4/16., 6, .82,
             7300, 3.8, 5.5, 8.5, .28, 11);
-    private static final TankGunSpec LONG = new TankGunSpec(120, 84/16., 110, -10, 20, 5.2/16, 8, 1,
+    private static final TankGunSpec LONG = new TankGunSpec(120, 6.0, 110, -10, 20, 5.2/16, 8, 1,
             10000, 5.2, 7.8, 12, .34, 14.5);
-    private static final TankGunSpec AUTO = new TankGunSpec(125, 76/16., 130, -6, 15, 5.5/16, 9, 1.06,
+    private static final TankGunSpec AUTO = new TankGunSpec(125, 6.4, 130, -6, 15, 5.5/16, 9, 1.06,
             11400, 5.6, 8.4, 13.5, .36, 15.5);
 
     public static TankGunSpec of(int caliber) {

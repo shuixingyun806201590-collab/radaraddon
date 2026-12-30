@@ -3,9 +3,9 @@ from math import cos, sin, pi, hypot
 import numpy as np
 
 if __package__:
-    from .aircraft_cannon import Mesh, ring, texcoords, atlas, heavy_atlas
+    from .aircraft_cannon import Mesh, ring, texcoords, atlas, heavy_atlas, cannon_pixels
 else:
-    from aircraft_cannon import Mesh, ring, texcoords, atlas, heavy_atlas
+    from aircraft_cannon import Mesh, ring, texcoords, atlas, heavy_atlas, cannon_pixels
 
 
 # L is the full case + projectile visible in the preceding build.
@@ -368,7 +368,7 @@ def open_roof(k,source):
         if any((xyz@n>d+1e-8).all() for n,d in planes):
             new.face(face,mat)
             continue
-        uv=texcoords(mat,tiles)
+        uv=cannon_pixels.uv(face,mat,texcoords(mat,tiles),-float("inf"))
         added=[];changed=False
         for t in range(1,len(face)-1):
             tri=[np.array([*face[i],*uv[i]]) for i in (0,t,t+1)]
@@ -403,11 +403,10 @@ def install_large(parts, calibre):
     """Fit a feed only to the magazine. Retain the bore, receiver and barrel as supplied."""
     def reflect(mesh):
         # Reverse the winding and UV order along with the under-slung magazine.
-        tiles = heavy_atlas()[1]
         out = Mesh()
         for face, mat in mesh.faces:
-            uv = texcoords(mat, tiles)[:len(face)]
-            out.face([(x,16-y,z) for x,y,z in reversed(face)], tuple(reversed(uv)))
+            if isinstance(mat,tuple): mat = tuple(reversed(mat))
+            out.face([(x,16-y,z) for x,y,z in reversed(face)], mat)
         return out
 
     magazine = parts['ammo_bay_box']

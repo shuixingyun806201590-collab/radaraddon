@@ -12,7 +12,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from tools.art import aircraft_cannon_feed as feed
-from tools.art.aircraft_cannon import Mesh, heavy_atlas, texcoords
+from tools.art.aircraft_cannon import Mesh, heavy_atlas, texcoords, cannon_pixels
 
 BLOCK = ROOT / 'src/main/resources/assets/radaraddon/models/block'
 MODELS = {
@@ -36,8 +36,6 @@ def read_obj(name):
     vertices, uv, faces, windows = [None], [None], [], []
     material_groups = []
     tiles = heavy_atlas()[1]
-    window_uv = {tuple((u / 256, v / 256) for u, v in texcoords(m, tiles))
-                 for m in ('belt_window', 'belt')}
     for line in (BLOCK / f'{name}.obj').read_text('ascii').splitlines():
         t = line.split()
         if not t:
@@ -52,10 +50,13 @@ def read_obj(name):
             refs = [tuple(map(int, x.split('/')[:2])) for x in t[1:]]
             assert 3 <= len(refs) <= 4
             corners = tuple(uv[u] for v, u in refs)
-            if any(len(corners) == len(sig) and all(math.dist(a, b) < 1e-6 for a, b in zip(corners, sig))
-                   for sig in window_uv):
-                windows.append(len(faces))
-            faces.append(tuple(vertices[v] for v, u in refs))
+            points = tuple(vertices[v] for v,u in refs)
+            if len(points)==4 and all(3<u*256<28 and 103<v*256<121 for u,v in corners):
+                model = [tuple(16*x for x in p) for p in points]
+                expected = cannon_pixels.uv(model, 'belt', texcoords('belt',tiles), 0)
+                if all(math.dist((u*256,v*256), p)<1e-4 for (u,v),p in zip(corners,expected)):
+                    windows.append(len(faces))
+            faces.append(points)
     assert material_groups == ['o cannon', 'usemtl steel'], material_groups
     return faces, windows
 

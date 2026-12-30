@@ -14,22 +14,25 @@ def display(scale, rotation, shift=(0, 0, 0)):
 def gun(c, length, r, can, tail):
     tip = -8 - length
     # Preserve relative lengths in the inventory while fitting the vanilla [-16,32] element limits.
-    origin = 8 - (tip + tail)*.2
+    scale = .375
+    origin = 8 - (tip + tail)*scale/2
     elements = []
 
     def box(x, y, z, a, b, end, mat):
         def point(i, j, k):
-            coords = [round(8+i*.4, 3), round(8+j*.4, 3), round(origin+k*.4, 3)]
+            coords = [round(8+i*scale, 4), round(8+j*scale, 4), round(origin+k*scale, 4)]
             assert min(coords) >= -16 and max(coords) <= 32
             return coords
         assert a > x and b > y and end > z
         u, v = mat%4*4+.02, mat//4*4+.02
-        w, h, d = (round(min(3.96, side/4), 3) for side in (a-x, b-y, end-z))
+        lo, hi = point(x, y, z), point(a, b, end)
+        w, h, d = ((j-i)/4 for i, j in zip(lo, hi))
+        assert 0 < min(w, h, d) <= max(w, h, d) <= 3.96
         faces = {}
         for pair, du, dv in [('north south', w, h), ('east west', d, h), ('up down', w, d)]:
             for name in pair.split():
-                faces[name] = dict(uv=[u, v, round(u+du, 3), round(v+dv, 3)], texture='#plate')
-        elements.append({'from':point(x, y, z), 'to':point(a, b, end), 'faces':faces})
+                faces[name] = dict(uv=[u, v, round(u+du, 6), round(v+dv, 6)], texture='#plate')
+        elements.append({'from':lo, 'to':hi, 'faces':faces})
 
     def bevel(x, y, z, end, w, h, cut, mat):
         box(x-w+cut, y-h, z, x+w-cut, y+h, end, mat)
@@ -43,18 +46,27 @@ def gun(c, length, r, can, tail):
     # The tube is segmented so the front lip, reinforcement and opening are visible in the hand too.
     tube(tip, tip+2.3, r+.1, GUNMETAL)
     tube(tip-.04, tip, .65*r, BORE)
-    tube(tip+2.3, -20.22, r, OLIVE)
+    start = tip+2.3
+    while start < -20.22:
+        stop = min(-20.22, start+15/scale)
+        tube(start, stop, r, OLIVE)
+        start = stop
+    center = -8-length*.45
+    half = {105:6.5, 120:8, 125:6.3}[c]
+    front, rear = center-half, center+half
+    count = 2 if c == 125 else 1
+    bands = [a+(b-a)*i/(count+1) for a,b in ((tip+4.1,front),(rear,-20.22)) for i in range(1,count+1)]
     if c == 105:
-        tube(-44, -31, can, FIELD, .52)
-        tube(-43.62, -42.32, can+.22, GUNMETAL, .52)
+        tube(front, rear, can, FIELD, .52)
+        tube(front+.38, front+1.68, can+.22, GUNMETAL, .52)
         for sign in (-1, 1):
             x = sign*can
-            box(x-.31, .31, -44.27, x+.31, .73, -41.86, STEEL)
-        for z in (-56.3, -25.2):
+            box(x-.31, .31, front-.27, x+.31, .73, front+2.14, STEEL)
+        for z in bands:
             tube(z-.42, z+.42, r+.16, SEAM)
     if c == 120:
-        tube(-56.05, -44.95, can, FIELD, .84)
-        for start, direction in ((-56.05, -1), (-44.95, 1)):
+        tube(front+2.45, rear-2.45, can, FIELD, .84)
+        for start, direction in ((front+2.45, -1), (rear-2.45, 1)):
             tube(*sorted([start, start+1.25*direction]), can-.28, FIELD, .62)
             tube(*sorted([start+1.25*direction, start+2.45*direction]), can-.72, EDGE, .28)
             tube(*sorted([start, start-.96*direction]), can+.15, STEEL, .84)
@@ -62,9 +74,11 @@ def gun(c, length, r, can, tail):
         box(-.75, r-.1, tip+2.71, .75, r+.21, tip+4, STEEL)
         box(-.65, r+.21, tip+2.94, .65, r+.65, tip+4.06, GLASS)
         box(-.72, r+.65, tip+2.81, .72, r+.8, tip+4.06, CHROME)
+        for z in bands:
+            tube(z-.35, z+.35, r+.12, GUNMETAL)
     if c == 125:
-        tube(-52.2, -39.6, can, FIELD)
-        for z in (-74, -61, -34, -24):
+        tube(front, rear, can, FIELD)
+        for z in bands:
             tube(z-.68, z+.68, r+.34, SEAM)
             box(-.48, r+.19, z-.5, .48, r+.59, z+.5, GUNMETAL)
 
@@ -121,7 +135,7 @@ def gun(c, length, r, can, tail):
         bevel(0, 0, 15.15, 15.98, 3.35, 2, .48, GUNMETAL)
         box(-1.6, -.72, 15.98, 1.6, -.26, 16.15, SEAM)
 
-    transforms = dict(gui=display(.37, [25, 120, 0]), fixed=display(.34, [0, 90, 0]),
+    transforms = dict(gui=display(.33, [25, 120, 0]), fixed=display(.34, [0, 90, 0]),
                       ground=display(.2, [0, 90, 0], [0, 2, 0]))
     for hand in ('lefthand', 'righthand'):
         transforms['thirdperson_'+hand] = display(.245, [15, 0, 0], [0, 3, -2])
@@ -130,10 +144,18 @@ def gun(c, length, r, can, tail):
                  display=transforms)
     data = json.dumps(model, separators=(',', ':'))[:-1] + ',\n"elements":[\n'
     data += ',\n'.join(json.dumps(e, separators=(',', ':')) for e in elements) + '\n]}\n'
+    for e in elements:
+        w,h,d = [b-a for a,b in zip(e['from'],e['to'])]
+        for side, face in e['faces'].items():
+            spans = (w,h) if side in ('north','south') else (d,h) if side in ('east','west') else (w,d)
+            u,v,a,b = face['uv']
+            for pixels, size in zip(((a-u)*4, (b-v)*4), spans):
+                assert abs(pixels*16/size-16) < .01
+    print(f'tank_cannon_{c}mm inventory {len(elements)*6} faces 16 texels/block')
     (OUT / f'tank_cannon_{c}mm.json').write_text(data, encoding='utf-8', newline='\n')
 
 
 if __name__ == '__main__':
-    gun(105, 60, 1.6, 2.4, 11.78)
-    gun(120, 84, 1.9, 2.9, 19.5)
-    gun(125, 76, 2, 3.1, 16.15)
+    gun(105, 5.2*16, 1.44, 2.4, 11.78)
+    gun(120, 6.0*16, 1.71, 2.9, 19.5)
+    gun(125, 6.4*16, 1.8, 3.1, 16.15)

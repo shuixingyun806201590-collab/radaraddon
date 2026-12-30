@@ -17,8 +17,9 @@ public class TankModelGeometryTest {
         for (int c:new int[]{105,120,125}) {
             Tube t=new Tube(c);
             double tip=min(t.barrel,Vertex::z);
-            assertEquals(c==105 ? 60 : c==120 ? 84 : 76,-tip-8,EPS);
-            double diameter=c==105 ? 3.2 : c==120 ? 3.8 : 4;
+            assertEquals(c==105 ? 5.2 : c==120 ? 6.0 : 6.4,(-tip-8)/16,EPS);
+            assertEquals(TankGunSpec.of(c).muzzleOffset(),-tip/16,EPS);
+            double diameter=c==105 ? 2.88 : c==120 ? 3.42 : 3.6;
             assertEquals(diameter,2*radius(t.barrel,tip+2.3,0),EPS);
             double neck=radius(t.barrel,-19.2,0);
             double middle=radius(t.barrel,-17.35,0);
@@ -30,27 +31,27 @@ public class TankModelGeometryTest {
 
     @Test public void distinctExtractorProfilesAndFasteners() {
         Tube light=new Tube(105), heavy=new Tube(120), auto=new Tube(125);
-        checkCan(light,4.8,.52,-43.62,-31.62);
-        checkCan(heavy,5.8,.84,-56.05,-44.95);
-        checkCan(auto,6.2,0,-52.2,-39.6);
+        checkCan(light,4.8,.52,-51.56,-39.56);
+        checkCan(heavy,5.8,.84,-56.75,-45.65);
+        checkCan(auto,6.2,0,-60.38,-47.78);
         assertEquals(1,groups(light.fasteners));
-        assertTrue(max(light.fasteners,Vertex::z)<-41);
+        assertTrue(max(light.fasteners,Vertex::z)<-49);
         assertEquals(2,groups(heavy.fasteners));
-        assertEquals(3.8,2*radius(heavy.extractor,-58.5,0),EPS);
-        assertEquals(3.8,2*radius(heavy.extractor,-42.5,0),EPS);
+        assertEquals(3.42,2*radius(heavy.extractor,-59.2,0),EPS);
+        assertEquals(3.42,2*radius(heavy.extractor,-43.2,0),EPS);
         assertEquals(4,groups(auto.fasteners));
-        for (double z:new double[]{-74,-61,-34,-24}) {
-            assertEquals(2.34,radius(auto.fasteners,z-.68,0),EPS);
-            assertEquals(2.34,radius(auto.fasteners,z+.68,0),EPS);
+        for (double z:new double[]{-90.993333,-75.686667,-38.593333,-29.406667}) {
+            assertEquals(2.14,radius(auto.fasteners,z-.68,0),EPS);
+            assertEquals(2.14,radius(auto.fasteners,z+.68,0),EPS);
         }
     }
 
     @Test public void lowPrismAndCollectorAreSpecificToTheLongGun() {
         Tube t=new Tube(120);
         assertEquals(1.5,max(t.sight,Vertex::x)-min(t.sight,Vertex::x),EPS);
-        assertTrue(max(t.sight,Vertex::y)-1.9<=.81);
-        assertTrue(max(t.sight,Vertex::z)<-87);
-        assertEquals(2.04,radius(t.barrel,-92+2.84,0),EPS);
+        assertTrue(max(t.sight,Vertex::y)-1.71<=.81);
+        assertTrue(max(t.sight,Vertex::z)<-99);
+        assertEquals(1.85,radius(t.barrel,-104+2.84,0),EPS);
         assertTrue(max(t.catcher,Vertex::z)>max(t.wedge,Vertex::z)+4);
         assertTrue(max(t.catcher,Vertex::y)<-2);
         for(int c:new int[]{105,125}) {
@@ -93,6 +94,29 @@ public class TankModelGeometryTest {
             assertFalse(t.slide.vertices.stream().anyMatch(v->v.z()>5.26 &&
                     (material(v)==0 || material(v)==2 || material(v)==13)));
             assertTrue(t.wedge.vertices.stream().anyMatch(v->material(v)==5 && v.nz()>.99 && v.z()>10));
+        }
+    }
+
+    @Test public void plateDensityOnAllEdgesAndDiagonals() {
+        for(int c:new int[]{105,120,125}) {
+            Tube t=new Tube(c);
+            var stats=new java.util.DoubleSummaryStatistics();
+            int faces=0;
+            for(Mesh m:new Mesh[]{t.barrel,t.cradle,t.shield,t.slide,t.window,t.wedge}) {
+                for(int k=0;k<m.vertices.size();k+=4) {
+                    faces++;
+                    for(int i=k;i<k+4;i++) for(int j=i+1;j<k+4;j++) {
+                        Vertex a=m.vertices.get(i),b=m.vertices.get(j);
+                        assertEquals("swatch "+c+" face "+faces,material(a),material(b));
+                        double span=Math.hypot(Math.hypot(a.x()-b.x(),a.y()-b.y()),a.z()-b.z())/16;
+                        double pixels=64*Math.hypot(a.u()-b.u(),a.v()-b.v());
+                        if(span==0) assertEquals(0,pixels,EPS);
+                        else stats.accept(pixels/span);
+                    }
+                }
+            }
+            System.out.printf("tank_%d %d faces %.4f..%.4f texels/block%n",c,faces,stats.getMin(),stats.getMax());
+            assertTrue(stats.toString(),stats.getMin()>=13.5 && stats.getMax()<=18.5);
         }
     }
 

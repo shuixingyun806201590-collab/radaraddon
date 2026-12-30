@@ -1,5 +1,5 @@
 """Cannon material islands, 16 texels per block. Coordinates match the shipped meshes."""
-from math import dist
+from math import atan2, dist, pi, sqrt
 from PIL import Image, ImageDraw
 
 # Recess, joint, enamel, lip, guide rod, polished edge, case rim, case, identification band.
@@ -34,38 +34,66 @@ def steel(heavy, legacy):
         draw.rectangle((164,y,187,y+9), PAINT[mat])
         draw.line((165,y,165,y+9), PAINT[7] if mat == 6 else BRASS_EDGE)
     draw.line((15,86,15,96), BRASS_EDGE)
+    # Use the small panels sampled by the metric unwrap, one mark per texel.
+    for name, pattern in PANELS.items():
+        x,y = CENTRES[name]
+        for j,row in enumerate(pattern):
+            for i,c in enumerate(row):
+                color = GUIDE_SEAM if c == "s" else PAINT[int(c)]
+                draw.point((int(x-len(row)/2)+i, int(y-len(pattern)/2)+j), color)
     return sheet
 
 
+CENTRES = {"slot":(28,69), "lid":(83,66), "belt":(15,112), "stamp":(63,102),
+           "latch":(111,77), "collar":(13,40), "buffer":(15,50)}
+PANELS = {
+    "slot": ("2222222222222222","2132222222222132","2111111111111112",
+             "3100000000000013","2233333333333222","2222222222222222"),
+    "lid": ("2222222222222222","2111111111111112","2433333322133342",
+            "2222222222132222","2111111111111112","2233333333333322"),
+    "stamp": ("22123212321232123212", "24123212321232123242",
+              "22123212321232123222","22123212321232123222",
+              "22123212321232123222","24123212321232123242"),
+    "belt": ("040804","070707","060606","070707"),
+    "latch": ("1441","1331"), "collar": ("413213","413213"),
+    "buffer": ("s5444444445s", "s5444444445s"),
+}
+
+
 def uv(points, mat, original, front):
-    # U runs along the bore on side walls. The original cut-window UVs are
-    # pinned in the upper-left quadrant to keep the magazine sockets aligned.
-    if isinstance(mat,tuple) or mat not in (0,1,2,3,4,5,6,7,"tube"):
-        return original
-    a,b,c = points[:3]
-    u = dist(a,points[-1]) if len(points)==4 else dist(b,c)
-    v = dist(a,b)
-    u = min(112,max(.18,u))
-    v = min(15,max(.18,v))
-    seed = round(sum(7*p[0]+31*p[1]+13*p[2] for p in points)*10)
-    # Reuse a small set of pixel-aligned islands for repeated ribs and fasteners.
-    seed %= 11
-    u = .72 if u < .95 else round(u) - .18
-    v = .72 if v < .95 else round(v) - .18
+    if isinstance(mat, tuple):
+        return original  # Interpolated from a metric face before the feed aperture was cut.
+    # The longest edge defines the U axis. Signed distances within this convex face
+    # give V. Model coordinates already use sixteenths, so never round a face span.
+    i = max(range(len(points)), key=lambda j: dist(points[j-1], points[j]))
+    a,b = points[i-1], points[i]
+    length = dist(a,b)
+    axis = [(q-p)/length for p,q in zip(a,b)]
+    projected = []
+    for p in points:
+        u = sum((x-y)*d for x,y,d in zip(p,a,axis))
+        projected.append((u,sqrt(max(0,dist(p,a)**2-u*u))))
+    left = min(u for u,v in projected)
+    width = max(u for u,v in projected) - left
+    height = max(v for u,v in projected)
+    seed = round(sum(7*p[0]+31*p[1]+13*p[2] for p in points)*10)%11
     if mat == "tube":
-        # Circumferential bands break up the shape without modifying any vertex.
-        import math
-        angle = math.atan2(a[1]+b[1]-16, a[0]+b[0]-16)
-        row = round(angle*8/math.pi) % 16
-        x,y = 132.12,4.12+row
-        v = min(v,.74)
+        angle = atan2(points[0][1]+points[1][1]-16, points[0][0]+points[1][0]-16)
+        x,y = 132, 4+round(angle*8/pi)%16
     elif mat in (6,7):
-        x,y = 165.1,34.12+(mat-6)*13+(seed%8)
-        v = min(v,.7)
-        u = min(21,max(u,1))
-    elif max(p[2] for p in points) < front+5.3 and u < 12 and v<12:
-        x,y = 132.1+round(min(p[2] for p in points)-front), 26.1+17*mat+seed%3
+        x,y = 165,34+(mat-6)*13+seed%8
+    elif mat in range(6):
+        if max(p[2] for p in points) < front+5.3 and width < 12 and height < 12:
+            x,y = 132+round(min(p[2] for p in points)-front), 26+17*mat+seed%3
+        else:
+            x = 2+(seed*19)%max(1,120-round(width))
+            y = 130+mat*21+(seed*7)%max(1,16-round(height))
     else:
-        x = 2.08+(seed*19)%max(1,120-round(u))
-        y = 130.08+mat*21+(seed*7)%max(1,16-round(v))
-    return ((x,y),(x,y+v),(x+u,y+v),(x+u,y))
+        centre = CENTRES.get("belt" if mat=="belt_window" else mat)
+        if centre is None:
+            centre = tuple((a+b)/2 for a,b in zip(original[0],original[2]))
+        x,y = round(centre[0]-width/2), round(centre[1]-height/2)
+    # Centre tiny facets on the chosen pixel, translating the entire island together.
+    x += max(0,1-width)/2
+    y += max(0,1-height)/2
+    return tuple((x+u-left,y+v) for u,v in projected)
