@@ -17,6 +17,7 @@ import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.block.RenderShape;
+import com.yourname.radaraddon.client.GiantTrackRenderer;
 import com.yourname.radaraddon.client.ShaderPipelineCompat;
 import com.yourname.radaraddon.client.perf.FrameCostLog;
 import org.joml.Quaternionf;
@@ -52,11 +53,13 @@ public final class ThrownTurretRenderer extends EntityRenderer<ThrownTurretEntit
             pose.mulPose(new Quaternionf(q[1],q[2],q[3],q[0]));
             boolean fast=FAST && !ShaderPipelineCompat.packInUse() && !ShaderPipelineCompat.shadowPass()
                     && com.mojang.blaze3d.vertex.DefaultVertexFormat.NEW_ENTITY.getVertexSize()==36;
-            for(TurretDebrisRenderPart data:parts)draw(data,pose,buffers,light,fast);
+            boolean fittings=Minecraft.getInstance().gameRenderer.getMainCamera().getPosition()
+                    .distanceToSqr(entity.getPosition(partial))<=96*96;
+            for(TurretDebrisRenderPart data:parts)draw(data,pose,buffers,light,fast,fittings);
         }finally{pose.popPose();}
         super.render(entity,yaw,partial,pose,buffers,light);
     }
-    private static void draw(TurretDebrisRenderPart data,PoseStack pose,MultiBufferSource buffers,int light,boolean fast){
+    private static void draw(TurretDebrisRenderPart data,PoseStack pose,MultiBufferSource buffers,int light,boolean fast,boolean fittings){
         data.world.externalLight=light;
         TurretDebrisPart p=data.part;
         pose.pushPose();
@@ -93,10 +96,11 @@ public final class ThrownTurretRenderer extends EntityRenderer<ThrownTurretEntit
                     pose.translate(cell.pos().getX(),cell.pos().getY(),cell.pos().getZ());
                     if((!use || data.mesh.uncached.contains(cell)) && cell.state().getRenderShape()==RenderShape.MODEL)
                         Minecraft.getInstance().getBlockRenderer().renderSingleBlock(cell.state(),pose,buffers,light,OverlayTexture.NO_OVERLAY,data.models.get(cell.pos()),null);
-                    var be=data.entities.get(cell.pos());
+                    var be=fittings?data.entities.get(cell.pos()):null;
                     if(be!=null){
                         var renderer=Minecraft.getInstance().getBlockEntityRenderDispatcher().getRenderer(be);
-                        if(renderer!=null)renderer.render(be,0,pose,buffers,light,OverlayTexture.NO_OVERLAY);
+                        if(renderer!=null && !(renderer instanceof GiantTrackRenderer<?>))
+                            renderer.render(be,0,pose,buffers,light,OverlayTexture.NO_OVERLAY);
                     }
                 }catch(RuntimeException failure){
                     data.failed.add(cell.pos());

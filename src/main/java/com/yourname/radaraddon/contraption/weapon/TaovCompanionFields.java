@@ -11,7 +11,7 @@ import net.minecraft.core.Direction;
 
 /** Reflected TAOV 0.7.21 members; the metadata never retains a world or entity. */
 final class TaovCompanionFields {
-    static final TaovCompanionFields UNSUPPORTED=new TaovCompanionFields();
+    static final TaovCompanionFields INVALID=new TaovCompanionFields();
     final Field controller,axis,left,multi,yaw,angle,prevAngle;
     private final MethodHandle interpolated;
 
@@ -28,11 +28,29 @@ final class TaovCompanionFields {
         yaw=field(type,"yawOffset",float.class);
         angle=field(type,"angle",double.class);
         prevAngle=field(type,"prevAngle",double.class);
-        // Enumerating methods also resolves applyLocalTransforms(PoseStack, ...), absent on dedicated servers.
-        interpolated=MethodHandles.publicLookup().findVirtual(type,"getAngle",MethodType.methodType(float.class,float.class))
-                .asType(MethodType.methodType(float.class,Object.class,float.class));
+        interpolated=angleReader(type);
     }
-    float interpolatedAngle(Object entity,float partial) throws InvocationTargetException {
+    boolean valid(){return this!=INVALID;}
+
+    // Exact lookups avoid resolving unrelated client method signatures on the server.
+    private static MethodHandle angleReader(Class<?> type) {
+        MethodType signature=MethodType.methodType(float.class,float.class);
+        try {
+            MethodHandle reader;
+            try {reader=MethodHandles.publicLookup().findVirtual(type,"getAngle",signature);}
+            catch(IllegalAccessException | NoSuchMethodException unavailable) {
+                reader=MethodHandles.privateLookupIn(type,MethodHandles.lookup()).findVirtual(type,"getAngle",signature);
+            }
+            return reader.asType(signature.insertParameterTypes(0,Object.class));
+        } catch(ReflectiveOperationException | RuntimeException | LinkageError unavailable) {
+            return null;
+        }
+    }
+    float interpolatedAngle(Object entity,float partial) throws InvocationTargetException, IllegalAccessException {
+        if(interpolated==null) {
+            double prev=prevAngle.getDouble(entity);
+            return (float)(prev+(angle.getDouble(entity)-prev)*partial);
+        }
         try {return (float)interpolated.invokeExact(entity,partial);}
         catch(Throwable failure) {throw new InvocationTargetException(failure);}
     }

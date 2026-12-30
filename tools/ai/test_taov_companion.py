@@ -89,7 +89,7 @@ public class CannonCompanionContraptionEntity extends com.simibubi.create.conten
     private boolean multiTurret;
     private float yawOffset;
     private double angle,prevAngle=15;
-    public float getAngle(float partial){return (float)(prevAngle+(angle-prevAngle)*partial);}
+    public float getAngle(float partial){return 1f+(float)(prevAngle+(angle-prevAngle)*partial);}
     public void applyLocalTransforms(com.mojang.blaze3d.vertex.PoseStack stack,float partial){}
 }""",
     WEAPON + '.ContraptionWeapons': """
@@ -148,8 +148,11 @@ public class CompanionCheck {
         field.setAccessible(true);
         var cache=(TaovCompanionFieldCache)field.get(null);
         var metadata=cache.get(type);
-        boolean valid=args[0].equals("valid");
-        assert (metadata!=TaovCompanionFields.UNSUPPORTED)==valid;
+        boolean method=args[0].equals("valid") || args[0].equals("private");
+        boolean valid=method || args[0].equals("noAngle") || args[0].equals("wrongReturn");
+        assert metadata.valid()==valid;
+        assert (metadata==TaovCompanionFields.INVALID)==!valid;
+        float expected=method?23.5f:22.5f;
         for(int i=0;i<1024;i++){
             assert cache.get(type)==metadata;
             entity.isClientSide=false;
@@ -159,7 +162,7 @@ public class CompanionCheck {
             assert TaovCompanionPose.offset(entity).degrees()==(valid?1:0);
             var forward=TaovCompanionPose.rotate(entity,Vec3.ZERO,.25f,false);
             var reverse=TaovCompanionPose.rotate(entity,Vec3.ZERO,.25f,true);
-            assert valid?forward.degrees()==22.5f && reverse.degrees()==-22.5f:forward==null && reverse==null;
+            assert valid?forward.degrees()==expected && reverse.degrees()==-expected:forward==null && reverse==null;
             var rotation=TaovCompanionPose.rotation(entity);
             assert valid?rotation.yRotation==30:rotation==null;
             assert (TaovCompanionPose.disassembly(entity)!=null)==valid;
@@ -171,8 +174,8 @@ public class CompanionCheck {
         }
         assert LogUtils.warnings==(valid?0:1);
         if(args[0].equals("linkage"))assert LogUtils.cause instanceof NoClassDefFoundError;
-        if(args[0].equals("wrongReturn"))assert LogUtils.cause instanceof NoSuchMethodException;
-        if(args[0].equals("wrongField"))assert LogUtils.cause instanceof NoSuchFieldException;
+        if(args[0].equals("wrongField") || args[0].equals("missingField"))
+            assert LogUtils.cause instanceof NoSuchFieldException;
         System.out.println("PASS "+args[0]+": no PoseStack, 1024 cycles, warnings="+LogUtils.warnings);
     }
 }""",
@@ -202,6 +205,9 @@ def main():
         original = target.read_text(encoding='utf-8')
         for mode, code in [
             ('valid', original),
+            ('private', original.replace('public float getAngle(', 'private float getAngle(')),
+            ('noAngle', original.replace('float getAngle(', 'float otherAngle(')),
+            ('missingField', original.replace('private float yawOffset;', 'private float otherOffset;')),
             ('wrongReturn', original.replace('float getAngle(', 'double getAngle(')),
             ('linkage', original.replace('private float yawOffset;', f'private {POSE} yawOffset;')),
             ('wrongField', original.replace('private float yawOffset;', 'private double yawOffset;')),

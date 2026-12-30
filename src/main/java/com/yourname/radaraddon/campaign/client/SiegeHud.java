@@ -1,13 +1,21 @@
 package com.yourname.radaraddon.campaign.client;
 
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.Tesselator;
+import com.mojang.blaze3d.vertex.VertexBuffer;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import com.yourname.radaraddon.campaign.siege.SiegeCapture;
 import com.yourname.radaraddon.campaign.siege.SiegeZone;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
+import org.joml.Matrix4f;
 
 /**
  * PL-016 S2 HUD (preview signed off 11-06, docs/ai/previews/pl016-city-siege-hud.html; user: "敌方就红色 玩家就蓝色"): the town's
@@ -22,13 +30,15 @@ public final class SiegeHud {
     static final int TOKEN = 18, GAP = 5;
     /**
      * User 11-06 spark (the HUD 2.5 % of the render thread in a siege, nearly all the token rings rebuilt and ear-clipped every
-     * frame): the rings are recorded once (ThreatCanvas.recorder) and replayed each frame; rebuilt when the snapshot or the blink
+     * frame): the rings are recorded and uploaded once per rebuild, then drawn from a VBO. Rebuild when the snapshot or the blink
      * changes, at most every REBUILD_MS, or at once when the screen width, the GUI scale or the number of sectors change. Nothing is drawn away from the
      * besieged town: only in one of its sectors or within NEAR of a sector's centre (the server sends the siege to everyone).
      */
     static final long REBUILD_MS = 250;
     static final double NEAR = 600;
     static ThreatRecording rings;
+    private static VertexBuffer ringBuffer;
+    private static final Matrix4f RING_MODEL_VIEW = new Matrix4f();
     static CompoundTag ringsFor;
     static boolean ringsBlink;
     static int ringsW = -1, ringsN = -1;
@@ -38,6 +48,43 @@ public final class SiegeHud {
     static int builds;
 
     private SiegeHud() {}
+
+    static void clearRings() {
+        if (ringBuffer != null) ringBuffer.close();
+        ringBuffer = null;
+        rings = null;
+        ringsFor = null;
+    }
+
+    private static void uploadRings(ThreatRecording r) {
+        if (ringBuffer == null) ringBuffer = new VertexBuffer(VertexBuffer.Usage.STATIC);
+        BufferBuilder buf = Tesselator.getInstance().getBuilder();
+        buf.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+        for (int i = 0; i < r.n; i++) {
+            buf.vertex(r.xy[2 * i], r.xy[2 * i + 1], 0).color(r.argb[i]).endVertex();
+        }
+        ringBuffer.bind();
+        try {
+            ringBuffer.upload(buf.end());
+        } finally {
+            VertexBuffer.unbind();
+        }
+    }
+
+    private static void drawRings(Matrix4f pose) {
+        // Previously vertex(pose, ...) applied the GUI transform before BufferUploader's model view.
+        RenderSystem.getModelViewMatrix().mul(pose, RING_MODEL_VIEW);
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        RenderSystem.disableCull();
+        try {
+            ringBuffer.bind();
+            ringBuffer.drawWithShader(RING_MODEL_VIEW, RenderSystem.getProjectionMatrix(), GameRenderer.getPositionColorShader());
+        } finally {
+            VertexBuffer.unbind();
+            RenderSystem.enableCull();
+        }
+    }
 
     /** The player is in the besieged town: in one of its sectors, or within NEAR of a sector's centre. */
     static boolean inTown(CompoundTag t, ListTag rows, double px, double pz) {
@@ -69,11 +116,16 @@ public final class SiegeHud {
     public static void render(GuiGraphics g, int w, int h) {
         Minecraft mc = Minecraft.getInstance();
         CompoundTag t = SiegeClient.siege;
-        if (t == null || mc.options.hideGui || mc.player == null) return;
+        if (t == null || mc.player == null) {
+            if (ringBuffer != null) clearRings();
+            return;
+        }
+        if (mc.options.hideGui) return;
         Font font = mc.font;
         ListTag rows = t.getList("sectors", Tag.TAG_COMPOUND);
         int n = rows.size();
-        if (n == 0 || !inTown(t, rows, mc.player.getX(), mc.player.getZ())) return;
+        if (n == 0) { clearRings(); return; }
+        if (!inTown(t, rows, mc.player.getX(), mc.player.getZ())) return;
         int here = t.contains("here") ? t.getInt("here") : -1;
         boolean blink = (System.currentTimeMillis() / 450) % 2 == 0;
 
@@ -86,7 +138,9 @@ public final class SiegeHud {
         float minPx = (float) (1.0 / mc.getWindow().getGuiScale());
         long nowMs = System.currentTimeMillis();
         if (stale(t, n, blink, w, minPx, nowMs)) {
-            rings = rings(rows, n, x0, y0, minPx, blink);
+            ThreatRecording next = rings(rows, n, x0, y0, minPx, blink);
+            uploadRings(next);
+            rings = next;
             ringsFor = t;
             ringsBlink = blink;
             ringsW = w;
@@ -94,7 +148,7 @@ public final class SiegeHud {
             ringsPx = minPx;
             ringsAt = nowMs;
         }
-        ThreatCanvas.replay(g.pose().last().pose(), rings);
+        drawRings(g.pose().last().pose());
         for (int i = 0; i < n; i++) {
             CompoundTag r = rows.getCompound(i);
             int k = r.getByte("kind");

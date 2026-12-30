@@ -3,6 +3,7 @@
 [返回修复经验索引](INDEX.md)
 
 - [守军出车、空投回执与甲板目标](lessons/2026-12-30-siege-lift.md)
+- [光影履带、攻城圆环、热表面与客户端回调](lessons/2026-12-30-combat-hotspots.md)
 - [专服伴随件 ClassValue 重试与 RuntimeDistCleaner](lessons/2026-12-30-companion-cache.md)
 
 ## 机载雷达、光电与飞行控制

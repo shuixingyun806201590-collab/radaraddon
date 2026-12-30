@@ -20,7 +20,7 @@ public final class TaovCompanionPose {
     public static void clientFrame(AbstractContraptionEntity shell) throws ReflectiveOperationException {
         if(!shell.level().isClientSide || !companion(shell))return;
         var f=FIELDS.get(shell.getClass());
-        if(f==TaovCompanionFields.UNSUPPORTED)return;
+        if(!f.valid())return;
         var pivot=(BlockPos)f.controller.get(shell);
         var level=shell.level();
         if(pivot==null || !level.hasChunkAt(pivot))return;
@@ -59,7 +59,7 @@ public final class TaovCompanionPose {
     /** Only reads already loaded blocks. Missing or detached controllers suspend the device. */
     public static boolean prepare(AbstractContraptionEntity entity) throws ReflectiveOperationException {
         TaovCompanionFields f=FIELDS.get(entity.getClass());
-        if(f==TaovCompanionFields.UNSUPPORTED)return false;
+        if(!f.valid())return false;
         if(entity.level().isClientSide)return true;
         BlockPos position=(BlockPos)f.controller.get(entity);
         if(position==null || !entity.level().hasChunkAt(position))return false;
@@ -81,19 +81,19 @@ public final class TaovCompanionPose {
     }
     public static Vec3 offset(AbstractContraptionEntity entity) throws IllegalAccessException {
         TaovCompanionFields f=FIELDS.get(entity.getClass());
-        if(f==TaovCompanionFields.UNSUPPORTED)return Vec3.ZERO;
+        if(!f.valid())return Vec3.ZERO;
         return f.multi.getBoolean(entity)?Vec3.ZERO:Vec3.atLowerCornerOf(((Direction)f.left.get(entity)).getNormal());
     }
     public static Vec3 rotate(AbstractContraptionEntity entity,Vec3 vector,float partial,boolean inverse)
             throws ReflectiveOperationException {
         TaovCompanionFields f=FIELDS.get(entity.getClass());
-        if(f==TaovCompanionFields.UNSUPPORTED)return null; // Let the Mixin continue into TAOV's own rotation.
+        if(!f.valid())return null; // Let the Mixin continue into TAOV's own rotation.
         float angle=f.interpolatedAngle(entity,partial)+f.yaw.getFloat(entity);
         return VecHelper.rotate(vector,inverse?-angle:angle,((Direction)f.axis.get(entity)).getAxis());
     }
     public static ContraptionRotationState rotation(AbstractContraptionEntity entity) throws IllegalAccessException {
         TaovCompanionFields f=FIELDS.get(entity.getClass());
-        if(f==TaovCompanionFields.UNSUPPORTED)return null;
+        if(!f.valid())return null;
         float angle=(float)f.angle.getDouble(entity)+f.yaw.getFloat(entity);
         ContraptionRotationState result=new ContraptionRotationState();
         switch(((Direction)f.axis.get(entity)).getAxis()) {
@@ -105,7 +105,7 @@ public final class TaovCompanionPose {
     }
     public static StructureTransform disassembly(AbstractContraptionEntity entity) throws IllegalAccessException {
         TaovCompanionFields f=FIELDS.get(entity.getClass());
-        if(f==TaovCompanionFields.UNSUPPORTED)return null;
+        if(!f.valid())return null;
         // TAOV already adds left when disassembling. Use raw position, not the corrected anchor, exactly once.
         BlockPos offset=BlockPos.containing(entity.position().add(.5,.5,.5));
         if(!f.multi.getBoolean(entity))offset=offset.relative((Direction)f.left.get(entity));

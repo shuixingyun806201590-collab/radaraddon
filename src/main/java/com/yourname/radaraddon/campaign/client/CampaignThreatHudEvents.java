@@ -1,6 +1,9 @@
 package com.yourname.radaraddon.campaign.client;
 
+import com.mojang.blaze3d.systems.RenderSystem;
+import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.RegisterClientReloadListenersEvent;
 import net.minecraftforge.client.event.RegisterGuiOverlaysEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -9,6 +12,11 @@ import net.minecraftforge.fml.common.Mod;
 @Mod.EventBusSubscriber(modid = "radaraddon", bus = Mod.EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public final class CampaignThreatHudEvents {
     private CampaignThreatHudEvents() {}
+
+    @SubscribeEvent
+    public static void reload(RegisterClientReloadListenersEvent e) {
+        e.registerReloadListener((ResourceManagerReloadListener) resources -> RenderSystem.recordRenderCall(SiegeHud::clearRings));
+    }
 
     @SubscribeEvent
     public static void overlays(RegisterGuiOverlaysEvent e) {

@@ -9,7 +9,7 @@ final class TaovCompanionFieldCache extends ClassValue<TaovCompanionFields> {
         catch(Throwable failure) {
             // ClassValue retries on every access if computeValue throws, including linkage failures.
             LogUtils.getLogger().warn("[contraption-weapons] Unsupported TAOV companion layout for {}. Using native pose.",type.getName(),failure);
-            return TaovCompanionFields.UNSUPPORTED;
+            return TaovCompanionFields.INVALID;
         }
     }
 }
