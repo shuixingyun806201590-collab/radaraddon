@@ -176,13 +176,13 @@ public final class SiegeInfantry {
         if(CampaignNuke.phase(l,town)==1){
             // First count after a pre-fallout save was loaded may still have outstanding orders.
             if(BY_TOWN.containsKey(town)||WAITING.containsKey(town)||SEEN.contains(town))suppress(l,town);
-        }else if (SEEN.add(town)) resume(l, town, sec);
+        }else if (SEEN.add(town) && CampaignCitySiege.battle(town)==null) resume(l, town, sec);
         for(FriendlySoldier s:FriendGroup.all(l)){
-            if(!s.isAlive()||s.idle||s.isPassenger()||!s.onGround()||s.squad<0)continue;
+            if(!s.isAlive()||s.bleedingOut()||s.idle||s.isPassenger()||!s.onGround()||s.squad<0)continue;
             tally.player(sec,s.getX(),s.getY(),s.getZ(),ground(l,s.getX(),s.getY(),s.getZ()),false);
         }
         for (SiegeSoldier s : of(town)) {
-            if (!s.isAlive() || s.isPassenger() || !s.onGround() || s.squad<0) continue;
+            if (!s.isAlive() || s.bleedingOut() || s.isPassenger() || !s.onGround() || s.squad<0) continue;
             tally.enemy(sec, s.getX(), s.getY(), s.getZ(), ground(l, s));
         }
     }
@@ -235,7 +235,7 @@ public final class SiegeInfantry {
         }
         tanks = lanes(l, d);
         WAITING.entrySet().removeIf(entry -> entry.getValue().isEmpty() || alive(entry.getKey()) >= CampaignCitySiege.limit(l,entry.getKey()));
-        CampaignCitySiege.infantryOrders.removeIf(o -> CampaignCitySiege.limit(l,o.town) == 0);
+        CampaignCitySiege.infantryOrders.removeIf(o -> CampaignCitySiege.battle(o.town)!=null || CampaignCitySiege.limit(l,o.town) == 0);
         // SOLDIER-4A: spark baseline helper - the peak rays per tick over the last second (debug switch only)
         if (SiegeSoldier.DEBUG) RadarAddonMod.LOGGER.info("[Soldier] rays peak/tick {} (budget {}), soldiers {}", SoldierPathBudget.peakRays(), SoldierPathBudget.RAYS_PER_TICK, countAlive());
         List<CampaignSiegeInfantryOrder> dropped = new ArrayList<>();
@@ -508,6 +508,21 @@ public final class SiegeInfantry {
             SiegeSectors sec = SECTORS.get(q.town);
             // SOLDIER-4B1: falling back / holding the fall-back point - before the patrol and the REPICK gate; no pick meanwhile
             boolean back = m != null && !m.isEmpty() && sec != null && fallBack(l, q, m, sec, now);
+            var city=CampaignCitySiege.battle(q.town);
+            if(city!=null && sec!=null && m!=null && !m.isEmpty()){
+                SoldierThreatEvents.air(l,q,m,now);
+                if(back)continue;
+                var aim=CampaignCitySiege.squadGoal(q.town,false,q.id);
+                if(aim==null)continue;
+                q.objective=city.foe.target(q.id);
+                q.goalX=aim.x;q.goalZ=aim.z;q.route=null;
+                q.lastPick=now;q.forcePick=false;
+                for(var s:m){
+                    double[] off=SoldierSquads.offset(s.member,Math.max(m.size(),SoldierSquads.MIN));
+                    s.goalX=aim.x+off[0];s.goalZ=aim.z+off[1];s.hasGoal=true;
+                }
+                continue;
+            }
             boolean grouped=RegionSquads.goal(l,"S"+q.id,0)!=null;
             if (!back && !grouped && m != null && !m.isEmpty() && sec != null) patrolAndSearch(q, m, sec, now);
             if (m != null && !m.isEmpty()) SoldierThreatEvents.air(l, q, m, now);   // SOLDIER-4A #14
@@ -1040,6 +1055,30 @@ public final class SiegeInfantry {
         }
         return null;
     }
+
+    public static boolean exercise(ServerPlayer player,int index){
+        ServerLevel l=player.serverLevel();
+        var template=SquadTemplate.MOTORIZED;
+        int town=ContestGroundPlan.SOLDIER_BASE-template.testOffset;
+        int[] roster=template.roster(0);
+        var world=new SoldierWorld(l);
+        Vec3 look=Vec3.directionFromRotation(0,player.getYRot());
+        for(int d:new int[]{18,22,14}){
+            Vec3 at=player.position().add(look.scale(d+index*11));
+            int x=Mth.floor(at.x),z=Mth.floor(at.z);
+            if(!world.loaded(x,z))continue;
+            int y=l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x,z);
+            int[][] cells=MotorSquad.cells(world,x,y,z,roster.length);
+            if(cells==null || !testSpace(l,cells,y))continue;
+            var order=new CampaignSiegeInfantryOrder(town,template.order,roster.length,0,x+.5,z+.5,0);
+            int squad=++squads;
+            if(!placeSquad(l,order,roster,squad,cells,y))return false;
+            for(var s:of(town))if(s.squad==squad)s.getPersistentData().putBoolean("ExerciseUnit",true);
+            return true;
+        }
+        return false;
+    }
+
 
     /** A single independent, non-persistent squad. Never enable or mutate a campaign to run this test. */
     static String squadTest(ServerPlayer player, String action, SquadTemplate template) {

@@ -20,7 +20,8 @@ final class CampaignSiegeSpawner implements SiegeTankSpawner {
 
 	@Override
 	public boolean spawn(SiegeTankTown town, int hold, int in) {
-		if (d == null || hold < 0 || hold >= town.count() || in < 0 || in >= town.count() || town.holder[in] != com.yourname.radaraddon.campaign.siege.SiegeCapture.FOE
+        var battle=CampaignCitySiege.battle(town.zone);
+		if (d == null || hold < 0 || hold >= town.count() || in < 0 || in >= town.count() || battle==null && town.holder[in] != com.yourname.radaraddon.campaign.siege.SiegeCapture.FOE
                 || town.sectors.at((int)Math.floor(town.seedX[in]), (int)Math.floor(town.seedZ[in])) != in) return false;
         CampaignNode owner = CampaignSiegeTanks.owner(d, town.cx, town.cz);
 		if (owner == null) return false;
@@ -28,14 +29,23 @@ final class CampaignSiegeSpawner implements SiegeTankSpawner {
         String key;
         if(town.zone==activeTown && defense!=null){
             boolean spider=defense.has(CityCorps.BIONIC);
-            boolean ready=nReady && (spider ? d.heavy.free(level,d,activeTown,"s50")
-                    : !defense.has(CityCorps.MECHANIZED) || d.clock>=d.heavy.due(activeTown,"n1000"));
+            boolean heavy=battle==null || battle.foe.heavy(battle);
+            boolean mechanized=defense.has(CityCorps.MECHANIZED);
+            if(battle!=null && mechanized && nReady && !heavy && live>=defense.vehicleCap()-1)return false;
+            boolean ready=nReady && (spider ? heavy && d.heavy.free(level,d,activeTown,"s50")
+                    : !mechanized || heavy && d.clock>=d.heavy.due(activeTown,"n1000"));
             key=defense.nextVehicle(ready,zReady,tankReady,ifvReady,live);
-            if(CityDefense.N90.equals(key) && d.heavy.free(level,d,activeTown,"n1000")) {
+            if(battle!=null){
+                if(key==null)return false;
+                if(heavy && CityDefense.N90.equals(key) && d.heavy.free(level,d,activeTown,"n1000"))key=CityDefense.N1000;
+                at=CampaignCitySiege.pad(level,battle,false);
+                if(at==null)return false;
+                battle.foe.reserve(at.x,at.z);
+            }else if(CityDefense.N90.equals(key) && d.heavy.free(level,d,activeTown,"n1000")) {
                 var pad=HeavySite.outskirts(level,activeTown);
                 if(pad!=null){key=CityDefense.N1000;at=Vec3.atBottomCenterOf(pad.above());}
             }
-            if(CityDefense.S50.equals(key)){
+            if(battle==null && CityDefense.S50.equals(key)){
                 var pad=HeavySite.roof(level,activeTown);
                 if(pad==null) key=defense.nextVehicle(false,zReady,tankReady,ifvReady,live);
                 else at=Vec3.atBottomCenterOf(pad.above());
@@ -53,11 +63,11 @@ final class CampaignSiegeSpawner implements SiegeTankSpawner {
         u.awaitingLift=false; // A town defender builds at its assigned ground site, never on a transport.
 		u.siegeSector = hold;
 		// home = the sector it holds (11-12 audit: was its way in): with no goal posted (a reload) it patrols round the sector it holds
-		u.home = new Vec3(town.seedX[hold], town.seedY(hold), town.seedZ[hold]);
+		u.home = battle!=null?at:new Vec3(town.seedX[hold], town.seedY(hold), town.seedZ[hold]);
 		u.task = "PATROL";
         if(CityHeavy.heavy(CityHeavy.name(key))){
             u.home=at;
-            u.task=CampaignGroundTanks.HOLD_TASK;
+            if(battle==null)u.task=CampaignGroundTanks.HOLD_TASK;
         }
 		d.setDirty();
 		return true;

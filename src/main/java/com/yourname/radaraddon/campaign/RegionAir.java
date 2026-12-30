@@ -55,7 +55,7 @@ final class RegionAir {
             }
         }
         for(AirSupportSortie s:AirSupportOps.all()) {
-            if(s.selftest || s.owner==null || s.state!=AirSupportSortie.LOITER || !l.dimension().equals(s.dim))continue;
+            if(s.cityMission>=0 || s.selftest || s.owner==null || s.state!=AirSupportSortie.LOITER || !l.dimension().equals(s.dim))continue;
             GaSupport g=SupportDrivers.supportOf(s.driver,s.shipId);
             if(g==null)continue;
             var pilot=com.yourname.radaraddon.ai.tac.HeliDriver.pilot(s.shipId);

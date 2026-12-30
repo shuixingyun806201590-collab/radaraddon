@@ -46,6 +46,14 @@ public final class CampaignAiPilots {
     static final double SHIP_RANGE=6000;
     /** Ship id -> the stronghold centre it fights over. */
     private static final Map<Long,Vec3> FLOWN=new HashMap<>();
+    private static final Map<Long,Long> ESCORTS=new HashMap<>();
+
+    static synchronized void direct(CampaignUnit u,Vec3 point,long target){
+        if(u.shipId<=0 || !FLOWN.containsKey(u.shipId))return;
+        FLOWN.put(u.shipId,point);
+        if(target>0)ESCORTS.put(u.shipId,target);
+        else ESCORTS.remove(u.shipId);
+    }
     /** Ship id -> its reach when not RANGE (warships). */
     private static final Map<Long,Double> REACH=new HashMap<>();
     /** Ship id -> its fleet key when not its centre (warships: their node and side, spawned apart round it). */
@@ -73,7 +81,7 @@ public final class CampaignAiPilots {
         long sid=u.shipId;CampaignSite s=site(d,u);
         boolean nuke=s!=null&&u.id.equals(s.nukeUnit);
         int town=CampaignCitySiege.siegeSlot(u);
-        boolean city=s==null && town>=0 && AirCorps.flies(u.blueprint) && CampaignCitySiege.airborne(l,town)
+        boolean city=s==null && town>=0 && AirCorps.flies(u.blueprint) && (CampaignCitySiege.airborne(l,town) || CampaignCitySiege.battle(town)!=null)
                 && CampaignCitySiege.besieged(town);
         // the nuke bomber is flown until GaDriver has let it go (its run done); the slot types until the campaign sends them home
         boolean patrol=u.supportTown>=0 && u.task.equals("ENGAGE");
@@ -87,7 +95,7 @@ public final class CampaignAiPilots {
             name=bare(u.blueprint);
         }else if(city){
             CampaignCityData cd=CampaignCityData.get(l);
-            centre=new Vec3(cd.x[town]+.5,cd.ey[town],cd.z[town]+.5);
+            centre=CampaignCitySiege.directedFlight(u)?u.lastKnown:new Vec3(cd.x[town]+.5,cd.ey[town],cd.z[town]+.5);
             name=bare(u.blueprint);
         }else centre=new Vec3(s.pos.x,GaDriver.groundAt(l,s.pos.x,s.pos.z),s.pos.z);
         String no=u.kind==CampaignKind.HELI?HeliDriver.adopt(l,sid,HeliRoster.kind(name)):GaDriver.adopt(l,sid,GaRoster.loadout(name));
@@ -119,14 +127,14 @@ public final class CampaignAiPilots {
 
     /** Hand the hull back to the campaign (and physics). Safe to call for a hull nobody flies. */
     public static void release(ServerLevel l,long sid,Object ship,String why){
-        boolean had;synchronized(CampaignAiPilots.class){had=FLOWN.remove(sid)!=null;REACH.remove(sid);ZONES.remove(sid);}
+        boolean had;synchronized(CampaignAiPilots.class){had=FLOWN.remove(sid)!=null;REACH.remove(sid);ZONES.remove(sid);ESCORTS.remove(sid);}
         if(!had)return;
         if(ship==null)ship=VsPhysics.shipById(l,sid);
         GaDriver.disown(l,sid,ship,why);HeliDriver.disown(l,sid,ship,why);ShipDriver.disown(l,sid,ship,why);
     }
 
     /** GaDriver let an adopted hull go by itself (the nuke run done): no longer flown, the campaign steers it from here. */
-    public static synchronized void letGo(long sid){FLOWN.remove(sid);REACH.remove(sid);ZONES.remove(sid);}
+    public static synchronized void letGo(long sid){FLOWN.remove(sid);REACH.remove(sid);ZONES.remove(sid);ESCORTS.remove(sid);}
 
     private static boolean opponent(ServerLevel l,CampaignSavedData d,long sid,ServerPlayer p){
         if(p==null||p.serverLevel()!=l||!p.isAlive()||p instanceof net.minecraftforge.common.util.FakePlayer
@@ -135,12 +143,18 @@ public final class CampaignAiPilots {
         return id<=0||!CampaignIff.protectedHull(l,d,new TargetIff(sid,0),id);
     }
 
-    /** Only an eligible crew member can nominate a vehicle. */
+    /** A pilot may also engage the opposing ground formation nominated at its current objective. */
     public static boolean legalShip(ServerLevel l,long sid,long target){
         Vec3 c;double reach;boolean ship;
         synchronized(CampaignAiPilots.class){c=FLOWN.get(sid);reach=REACH.getOrDefault(sid,RANGE);ship=ZONES.containsKey(sid);}
         if(c==null||target<=0)return false;
         CampaignSavedData d=CampaignSavedData.get(l);
+        boolean nominated;
+        synchronized(CampaignAiPilots.class){nominated=ESCORTS.getOrDefault(sid,0L)==target;}
+        if(nominated && !ship && target!=sid && !CampaignIff.protectedHull(l,d,new TargetIff(sid,0),target)){
+            Object hull=VsPhysics.loadedShipById(l,target);
+            if(hull!=null && CampaignFront.flat(VsPhysics.worldPos(hull),c)<=96)return true;
+        }
         for(ServerPlayer p:l.players())if(CampaignIntel.playerShip(p)==target
                 &&(ship?!CampaignIntel.exempt(d,p):opponent(l,d,sid,p)&&CampaignIntel.airTargetShip(l,p)==target)
                 &&CampaignFront.flat(CampaignIntel.playerPos(p),c)<=reach)return true;
@@ -169,7 +183,7 @@ public final class CampaignAiPilots {
     }
 
     /** Server stop / campaign reset: nothing is flown any more (the drivers hand their own hulls back on stop). */
-    public static synchronized void clear(){FLOWN.clear();REACH.clear();ZONES.clear();}
+    public static synchronized void clear(){FLOWN.clear();REACH.clear();ZONES.clear();ESCORTS.clear();}
     @SubscribeEvent public static void stopped(ServerStoppedEvent e){clear();CampaignBodies.PURGE.clear();} // PERF-PHYS: purge queue holds ship ids of this save
 
     private static String bare(String blueprint){if(blueprint==null)return "";int c=blueprint.indexOf(':');return c<0?blueprint:blueprint.substring(c+1);}

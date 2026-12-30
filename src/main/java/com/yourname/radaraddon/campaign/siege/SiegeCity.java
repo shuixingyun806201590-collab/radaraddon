@@ -3,18 +3,39 @@ package com.yourname.radaraddon.campaign.siege;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * PL-016 S3: one town's siege, the rules side. Steps each sector's capture from the head counts, pays holding income, notices a
- * sector taken or lost and the town won, pauses when everyone has left (after {@link #PAUSE_AFTER} with nobody near, the enemy
- * takes back one held sector every {@link #DRIFT_EVERY}, farthest first, the square last), and tells the director what it needs.
- * The runtime (CampaignCitySiege) counts heads, pays, spawns and saves; this class only decides. Saved as one int[] ({@link #pack}).
- * Pure Java, top-level.
- */
+/** Server-side capture, score and reward clocks for one town. */
 public final class SiegeCity {
     public int infantryCap = SiegeDirector.INFANTRY_CAP;
     public static final int EV_TAKE = 0, EV_LOST = 1, EV_HOLD = 2, EV_WIN = 3;
     public static final double PAUSE_AFTER = 600, DRIFT_EVERY = 600;
-    static final int FORMAT = 1;
+    static final int FORMAT = 2, EXTRA = 14;
+    public static final int DURATION=1800, SCORE_PERIOD=5;
+    public final SiegeCommander ours=new SiegeCommander(SiegeCapture.OURS);
+    public final SiegeCommander foe=new SiegeCommander(SiegeCapture.FOE);
+    public int friendlyHqX,friendlyHqZ,enemyHqX,enemyHqZ,cityRadius;
+    public final int hqRadius=42;
+    public int scoreOurs,scoreFoe;
+    public double remainingSec=DURATION,scoreAccumSec;
+    public boolean lost;
+    public boolean conquest;
+    public long nextOurs,nextFoe;
+
+    public void headquarters(int cx,int cz,int radius,double angle){
+        cityRadius=radius;
+        int dx=(int)Math.round(1.02*radius*Math.cos(angle)), dz=(int)Math.round(1.02*radius*Math.sin(angle));
+        friendlyHqX=cx+dx; friendlyHqZ=cz+dz;
+        enemyHqX=cx-dx; enemyHqZ=cz-dz;
+    }
+
+    public boolean inBase(int x,int z,boolean friendly){
+        return Math.hypot(x-(friendly?friendlyHqX:enemyHqX),z-(friendly?friendlyHqZ:enemyHqZ))<=hqRadius;
+    }
+
+    public int enemyHeld(){
+        int count=0;
+        for(var c:cap)if(c.holder==SiegeCapture.FOE)count++;
+        return count;
+    }
 
     public final int zone, sectors;
     public final boolean capital;
@@ -80,62 +101,66 @@ public final class SiegeCity {
      */
     public void step(int[] players, int[] enemies, boolean inTown, boolean near, double dt) {
         events.clear();
-        if (won()) return;
-        clock += dt;
-        for (int i = 0; i < sectors; i++) {
-            int took = cap[i].step(players[i], enemies[i], rate(i), dt);
-            if (took > 0) {
-                lastTaken = i;
-                newTaken++;
-                events.add(new int[]{EV_TAKE, i, income.take(i, kinds[i])});
-            } else if (took < 0) {
-                newLost++;
-                events.add(new int[]{EV_LOST, i, 0});
-            }
-        }
-        if (held() == sectors) {
-            events.add(new int[]{EV_WIN, -1, income.win()});
-            return;
-        }
-        int pay = income.hold(held(), inTown, dt);
-        if (pay > 0) events.add(new int[]{EV_HOLD, -1, pay});
-        // nobody near for long: the enemy drifts back in, one held sector at a time
-        boolean wasPaused = away >= PAUSE_AFTER;
-        away = near ? 0 : away + dt;
-        if (wasPaused && away >= PAUSE_AFTER) {
-            drift += dt;
-            if (drift >= DRIFT_EVERY) {
-                drift = 0;
-                int back = farthestHeld();
-                if (back >= 0) {
-                    cap[back].v = -1;
-                    cap[back].holder = SiegeCapture.FOE;
-                    cap[back].status = SiegeCapture.IDLE;
+        if (won() || lost || !(dt>0) || !Double.isFinite(dt)) return;
+        // Sample ownership at each scoring boundary, including the last one before overtime.
+        while(dt>0 && !won() && !lost) {
+            double slice=Math.min(dt,SCORE_PERIOD-scoreAccumSec);
+            if(remainingSec>0)slice=Math.min(slice,remainingSec);
+            clock+=slice;
+            dt-=slice;
+            scoreAccumSec+=slice;
+            remainingSec=Math.max(0,remainingSec-slice);
+            for (int i=0;i<sectors;i++) {
+                int previous=cap[i].holder;
+                int took=cap[i].step(players[i],enemies[i],rate(i),slice);
+                if(took>0){
+                    lastTaken=i;
+                    newTaken++;
+                    events.add(new int[]{EV_TAKE,i,income.take(i,kinds[i])});
+                }else if(previous==SiegeCapture.OURS && cap[i].holder!=previous){
                     newLost++;
-                    events.add(new int[]{EV_LOST, back, 0});
+                    events.add(new int[]{EV_LOST,i,0});
                 }
             }
-        } else drift = 0;
+            int blue=held(),red=enemyHeld();
+            if(scoreAccumSec>=SCORE_PERIOD){
+                scoreOurs+=blue;
+                scoreFoe+=red;
+                scoreAccumSec=0;
+            }
+            int pay=income.hold(blue,inTown,slice);
+            if(pay>0)events.add(new int[]{EV_HOLD,-1,pay});
+            if(remainingSec<=0){
+                int result=Integer.compare(scoreOurs,scoreFoe);
+                if(result==0)result=Integer.compare(blue,red);
+                if(result>0)events.add(new int[]{EV_WIN,-1,income.win()});
+                else if(result<0)lost=true;
+            }
+        }
     }
 
-    /**
-     * Test (OP command /campaign siege take): sector i handed to the players now. Fills {@link #events} the way a step does - the
-     * take with its reward, then the win if it was the last - so the runtime pays and announces exactly as for a real take.
-     */
+    public void settle(){
+        events.clear();
+        if(won() || lost)return;
+        remainingSec=0;
+        if(scoreOurs>=scoreFoe)events.add(new int[]{EV_WIN,-1,income.win()});
+        else lost=true;
+    }
+
+    /** Administrative takes change ownership, never the match clock. */
     public void force(int i) {
         events.clear();
-        if (won() || i < 0 || i >= sectors || cap[i].holder == SiegeCapture.OURS && cap[i].v >= 1) return;
+        if (won() || lost || i < 0 || i >= sectors || cap[i].holder == SiegeCapture.OURS && cap[i].v >= 1) return;
         cap[i].v = 1;
         cap[i].holder = SiegeCapture.OURS;
         cap[i].status = SiegeCapture.IDLE;
         lastTaken = i;
         newTaken++;
         events.add(new int[]{EV_TAKE, i, income.take(i, kinds[i])});
-        if (held() == sectors) events.add(new int[]{EV_WIN, -1, income.win()});
     }
 
     public boolean paused() {
-        return away >= PAUSE_AFTER;
+        return !conquest && away >= PAUSE_AFTER;
     }
 
     /** The held sector farthest from the centre, the square only when nothing else is held; -1 none. */
@@ -214,7 +239,8 @@ public final class SiegeCity {
 
     /** The whole state as ints (floats by their bits): format, clock, away, drift, lastTaken, hold paid, won, m, director clock, then per sector v, holder, taken once. */
     public int[] pack() {
-        int[] o = new int[9 + 3 * sectors];
+        int n=9+3*sectors;
+        int[] o = new int[n+EXTRA];
         o[0] = FORMAT;
         o[1] = Float.floatToIntBits((float) clock);
         o[2] = Float.floatToIntBits((float) away);
@@ -229,12 +255,36 @@ public final class SiegeCity {
             o[10 + 3 * i] = cap[i].holder;
             o[11 + 3 * i] = income.takenOnce[i] ? 1 : 0;
         }
+        o[n]=friendlyHqX; o[n+1]=friendlyHqZ; o[n+2]=enemyHqX; o[n+3]=enemyHqZ;
+        o[n+4]=cityRadius; o[n+5]=scoreOurs; o[n+6]=scoreFoe;
+        o[n+7]=Float.floatToIntBits((float)remainingSec);
+        o[n+8]=Float.floatToIntBits((float)scoreAccumSec);
+        o[n+9]=conquest?1:0; o[n+10]=lost?1:0;
+        o[n+11]=hqRadius;
+        o[n+12]=(int)nextOurs; o[n+13]=(int)nextFoe;
         return o;
     }
 
     /** Restores a packed state; false (and the state left fresh) when it does not fit this town (another format or sector count). */
     public boolean unpack(int[] o) {
-        if (o == null || o.length != 9 + 3 * sectors || o[0] != FORMAT) return false;
+        int n=9+3*sectors;
+        if(o==null || o.length==0)return false;
+        if(o[0]==1 && conquest){
+            if(o.length<9)return false;
+            income.holdPaid=o[5];
+            for(int k=0;k<sectors && 11+3*k<o.length;k++)income.takenOnce[k]=o[11+3*k]!=0;
+            return true;
+        }
+        if(o.length<n)return false;
+        if(o[0]==FORMAT && o.length==n+EXTRA){
+            float left=Float.intBitsToFloat(o[n+7]),part=Float.intBitsToFloat(o[n+8]);
+            if(!(left>=0 && left<=DURATION && part>=0 && part<SCORE_PERIOD))return false;
+            if(o[n+11]!=hqRadius)return false;
+            nextOurs=o[n+12]; nextFoe=o[n+13];
+            friendlyHqX=o[n]; friendlyHqZ=o[n+1]; enemyHqX=o[n+2]; enemyHqZ=o[n+3];
+            cityRadius=o[n+4]; scoreOurs=o[n+5]; scoreFoe=o[n+6];
+            remainingSec=left; scoreAccumSec=part; conquest=o[n+9]!=0;lost=o[n+10]!=0;
+        }else if(o[0]!=1 || o.length!=n)return false;
         clock = Float.intBitsToFloat(o[1]);
         away = Float.intBitsToFloat(o[2]);
         drift = Float.intBitsToFloat(o[3]);

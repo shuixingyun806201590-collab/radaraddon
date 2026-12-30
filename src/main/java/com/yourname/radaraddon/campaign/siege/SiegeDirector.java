@@ -14,7 +14,7 @@ public final class SiegeDirector {
     static final String[] NAMES = {"tanks", "infantry", "gun-heli", "aa-heli", "attack-jet", "bombers"};
     /** Points per unit / per event (PL-016 4.5). */
     public static final int[] COST = {3, 1, 4, 4, 6, 10};
-    /** User 11-06: at most 3 T-72s at once (frame rate; was 5). Garrison, director buys and S5's cap all read this. */
+    /** Global active armor budget, including reserves in transit. */
     public static final int TANK_CAP = 3;
     /** PL-016 D7: soldiers alive for one town at most, and a squad's size. */
     public static final int INFANTRY_CAP = 40, SQUAD_MIN = 4, SQUAD_MAX = 6;
@@ -51,6 +51,16 @@ public final class SiegeDirector {
     }
 
     /** One step of dt seconds; returns the action to take now, or null. */
+    /** Select one support mission, with independent clocks for the two commands. */
+    public static int support(SiegeCommander side,double clock,boolean airThreat,boolean heliBusy,boolean jetBusy){
+        if(clock<side.nextAir || side.focus<0 || side.escortCount()==0)return -1;
+        if(airThreat && !heliBusy)return AA_HELI;
+        if(!side.pressure && !airThreat)return -1;
+        if(!jetBusy && (heliBusy || side.threat>=6))return JET;
+        if(!heliBusy)return GUN_HELI;
+        return jetBusy?-1:JET;
+    }
+
     public SiegeOrder step(SiegeDirectorInput in, double dt) {
         clock += dt;
         int n = Math.max(1, in.players);
@@ -58,7 +68,6 @@ public final class SiegeDirector {
         stress = Math.max(0, Math.min(1, stress));
         cycTaken += in.newTaken; cycLost += in.newLost; cycDeaths += in.newDeaths; cycDamage += in.newDamage;
         if (in.players <= 0) { sinceEvent = 0; idle = 0; return null; }
-        if (in.held >= in.sectors) return null;   // taken: nothing more
         if (budget < 0) budget = budgetFor(in.players, m);
         phaseT += dt;
         sinceEvent += dt;

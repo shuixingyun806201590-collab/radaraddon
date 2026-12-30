@@ -3,7 +3,7 @@ package com.yourname.radaraddon.campaign.siege;
 /**
  * Sector capture progress is driven by the headcount advantage.
  * Progress v runs from -1 (held by the enemy) to +1 (held by the players); the holder changes only at the ends, and a sector
- * pulled past 0 is neutral. Counted each step inside the sector's polygon: p players, e enemy ground units (AI vehicles, later
+ * pulled past 0 is neutral. Counted each step inside the capture circle: p players, e enemy ground units (AI vehicles, later
  * infantry). Pure Java, top-level.
  */
 public final class SiegeCapture {
@@ -19,8 +19,8 @@ public final class SiegeCapture {
     /** Speed-up per extra head of advantage and its cap. */
     public static final double PER_HEAD = 0.5, MAX_MULT = 2.5;
 
-    public double v = -1;
-    public int holder = FOE;
+    public double v = 0;
+    public int holder = NEUTRAL;
     public int status = IDLE;
 
     /** Advantage of d heads (d >= 1) as a multiple of the base rate. */
@@ -51,6 +51,8 @@ public final class SiegeCapture {
         if (status == CAPTURING && holder == OURS && v >= 1) status = IDLE;
         double before = v;
         v = Math.max(-1, Math.min(1, v + dv * dt));
+        if (Math.abs(v) < 1e-9) v = 0;
+        if (Math.abs(v) > 1 - 1e-9) v = Math.copySign(1, v);
         int took = 0;
         if (holder == FOE && before < 0 && v >= 0) holder = NEUTRAL;
         if (holder == OURS && before > 0 && v <= 0) holder = NEUTRAL;

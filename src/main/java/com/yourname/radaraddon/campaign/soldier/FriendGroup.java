@@ -110,7 +110,7 @@ public final class FriendGroup implements SoldierGroup {
         for (var byOwner : REG.values()) for (var entry : byOwner.entrySet()) {
             if (group != null && !group.equals(entry.getKey())) continue;
             for (FriendlySoldier member : entry.getValue())
-                if (member.paratrooper() == para && (group != null || member.postGroup == null)) n++;
+                if (!member.getPersistentData().getBoolean("ExerciseUnit") && member.paratrooper() == para && (group != null || member.postGroup == null)) n++;
         }
         return n;
     }
@@ -149,7 +149,7 @@ public final class FriendGroup implements SoldierGroup {
         boolean para = s.paratrooper();
         int own = count(s.groupId(), para), all = s.postGroup == null ? count(null, para) : 0;
         REG.computeIfAbsent(l, k -> new LinkedHashMap<>()).computeIfAbsent(s.groupId(), k -> new ArrayList<>()).add(s);
-        if (s.logistics != null ? all >= FriendRules.ALL : FriendRules.full(para, own, all)) {
+        if (!s.getPersistentData().getBoolean("ExerciseUnit") && (s.logistics != null ? all >= FriendRules.ALL : FriendRules.full(para, own, all))) {
             s.idle = true;
             RadarAddonMod.LOGGER.info("[Soldier] friendly soldier {} of {} idle: over the limit ({} of {}, {} of {} in all)", s.getId(), s.owner, own, para ? FriendRules.PARA_OWNER : PER_OWNER, all, para ? FriendRules.PARA_ALL : ALL);
             return;
@@ -460,10 +460,20 @@ public final class FriendGroup implements SoldierGroup {
         return spawn(p,want,deployed,null);
     }
     static FriendReply spawn(ServerPlayer p, int want,int[] deployed,SquadTemplate template) {
+        return spawn(p,want,deployed,template,-1);
+    }
+
+    public static boolean exercise(ServerPlayer p,int index){
+        int[] made={0};
+        spawn(p,SQUAD,made,null,index);
+        return made[0]>0;
+    }
+
+    private static FriendReply spawn(ServerPlayer p,int want,int[] deployed,SquadTemplate template,int exercise){
         if (!(p.level() instanceof ServerLevel l) || !com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(l)) return new FriendReply("radaraddon.soldier.squad.no_level");
         if (SoldierContent.FRIENDLY == null) return new FriendReply("radaraddon.soldier.squad.no_entity");
         if (seated(p)) return new FriendReply("radaraddon.soldier.squad.seated");
-        int n = FriendRules.room(countOwner(p.getUUID())+com.yourname.radaraddon.campaign.RegionOrders.remote(l,p.getUUID(),-1),
+        int n = exercise>=0?want:FriendRules.room(countOwner(p.getUUID())+com.yourname.radaraddon.campaign.RegionOrders.remote(l,p.getUUID(),-1),
             countAll()+com.yourname.radaraddon.campaign.RegionOrders.remote(l,null,-1),want);
         if (n <= 0) return new FriendReply("radaraddon.soldier.squad.full", PER_OWNER, ALL);
         SoldierWorld w = new SoldierWorld(l);
@@ -471,20 +481,22 @@ public final class FriendGroup implements SoldierGroup {
         double hx = look.x, hz = look.z, len = Math.hypot(hx, hz);
         if (len < 1e-3) { hx = 0; hz = 1; } else { hx /= len; hz /= len; }
         int made = 0;
+        int exerciseId=exercise>=0?FriendRules.nextSquadId():-1;
         for (int i = 0; i < n; i++) {
             int slot=i%SQUAD;
-            double d = 8 + (i / SQUAD) * 6 + SquadLayout.forward(slot), side = SquadLayout.lateral(slot);
+            double d = 8 + Math.max(0,exercise)*8 + (i / SQUAD) * 6 + SquadLayout.forward(slot), side = SquadLayout.lateral(slot);
             double x = p.getX() + hx * d - hz * side, z = p.getZ() + hz * d + hx * side;
             int bx = net.minecraft.util.Mth.floor(x), bz = net.minecraft.util.Mth.floor(z), by = p.getBlockY();
             int found = Integer.MIN_VALUE;
             for (int dy = 3; dy >= -4 && found == Integer.MIN_VALUE; dy--) if (w.standable(bx, by + dy, bz)) found = by + dy;
             if (found == Integer.MIN_VALUE) continue;
-            if(!l.getWorldBorder().isWithinBounds(new BlockPos(bx,found,bz))
+            if(!l.isPositionEntityTicking(new BlockPos(bx,found,bz)) || !l.getWorldBorder().isWithinBounds(new BlockPos(bx,found,bz))
                     || !l.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class,
                         new net.minecraft.world.phys.AABB(bx,found,bz,bx+1,found+2,bz+1)).isEmpty())continue;
             FriendlySoldier s = SoldierContent.FRIENDLY.create(l);
             if (s == null) continue;
             s.owner = p.getUUID();
+            if(exercise>=0){s.remoteId=exerciseId;s.getPersistentData().putBoolean("ExerciseUnit",true);}
             s.setKind(template==null?SoldierKind.RIFLE:template.roster(0)[i]);
             s.equip(template,i);
             s.dress(i % SQUAD, false, false);

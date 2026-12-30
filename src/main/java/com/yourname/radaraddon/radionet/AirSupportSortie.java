@@ -35,7 +35,8 @@ public final class AirSupportSortie {
     public boolean radioStock() { return radioStock; }
     // Industrial dispatch and radio dispatch both own a roster slot. Only radio calls
     // (including the OP probe) participate in the radio quota and strike picker.
-    boolean onRadio() { return radioStock || logisticsUnit == null; }
+    public int cityMission=-1;
+    boolean onRadio() { return cityMission<0 && (radioStock || logisticsUnit==null); }
     String logisticsModel;
     double launchedMass;
     public boolean gunship() { return driver == 2 && blueprint.startsWith("rseji"); }

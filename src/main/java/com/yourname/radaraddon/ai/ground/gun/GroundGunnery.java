@@ -432,6 +432,8 @@ public final class GroundGunnery {
 	}
 
 	private boolean indirect;
+    private double arcSpeed;
+    public double arcSpeed(){return arcSpeed;}
     public void indirect(boolean enable){
         if(indirect!=enable){indirect=enable;nextSolve=Long.MIN_VALUE;stable=0;}
     }
@@ -447,6 +449,7 @@ public final class GroundGunnery {
             if(t>0 && GroundGunFrame.localAim(q,w,LEAD_S,dir)[1]>spec.maxElev())
                 t=GiantArc.solve(delta,u,tVel,dir,false);
             if(t>0){
+                arcSpeed=GiantArc.speed(delta);
                 double pitch=GroundGunFrame.pitchDeg(dir);
                 solOk=true;
                 offYaw=GroundGunFrame.wrap(GroundGunFrame.yawDeg(dir)-losYaw);

@@ -54,6 +54,20 @@ public final class AirSupportSpawn {
         return t != null && !TaovAiBridge.schematicMissing(t.namespace + "-" + t.name);
     }
 
+    public static Object identity(Object ship){
+        if(!(ship instanceof org.valkyrienskies.core.api.ships.ServerShip vs))return null;
+        var net=com.verr1.taov.unstable.valkyrienskies.attachments.AIBlockNetwork.getOrCreate(vs);
+        return net.getAttachedData().get(TaovAISpawningUtils.AI_INFO);
+    }
+
+
+    public static String exercise(ServerLevel level,String key,Vec3 at,String team,boolean friendly,long[] out){
+        if(!clear(level,at) || !level.getWorldBorder().isWithinBounds(BlockPos.containing(at)))
+            return "起飞位置受阻或未加载";
+        return spawn(level,key,at,team,friendly,out);
+    }
+
+
     /** 在 {@code pos} 生成蓝图 {@code key}，队伍 {@code team}、友好；{@code out[0]} 得船号。成功返回 null，否则原因。 */
     static String spawn(ServerLevel l, String key, Vec3 pos, String team, long[] out) {
         return spawn(l, key, pos, team, true, out);

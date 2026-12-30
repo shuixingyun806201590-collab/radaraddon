@@ -28,6 +28,15 @@ public final class SiegePosts {
     private final SiegeStrength wave = new SiegeStrength();
     private int cursor;
 
+    static final int FIELD_BASE=64;
+    private static final Map<Integer,java.util.Set<UUID>> FIELD_OWNERS=new HashMap<>();
+    public static boolean fieldOwner(int town,UUID owner){
+        return FIELD_OWNERS.computeIfAbsent(town,id->{
+            var ids=new java.util.HashSet<UUID>();
+            for(int i=0;i<com.yourname.radaraddon.campaign.siege.SiegeCommander.LIMIT;i++)ids.add(group(id,FIELD_BASE+i));
+            return ids;
+        }).contains(owner);
+    }
     static UUID group(int town,int sector){
         return UUID.nameUUIDFromBytes(("siege-post/"+town+"/"+sector).getBytes(java.nio.charset.StandardCharsets.UTF_8));
     }
@@ -43,6 +52,7 @@ public final class SiegePosts {
     }
 
     static Vec3 home(FriendlySoldier s) {
+        if(s.homeSector>=FIELD_BASE)return CampaignCitySiege.squadGoal(s.homeTown,true,s.squad);
         SiegeSectors sec = CampaignCitySiege.sectorsOf(s.homeTown);
         if (sec == null || s.homeSector<0 || s.homeSector>=sec.zones.size()
                 || CampaignCitySiege.holder(s.homeTown,s.homeSector)==SiegeCapture.FOE) return null;

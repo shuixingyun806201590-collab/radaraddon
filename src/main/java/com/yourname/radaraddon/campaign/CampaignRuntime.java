@@ -602,7 +602,7 @@ public final class CampaignRuntime {
         CampaignNode n=d.nodes.get(u.node);if(n==null)return;
         if(u.air==null&&u.hostile!=null&&!u.task.equals("RAID")&&d.clock-u.lastSeen>d.config.ticks("lost_contact"))lostContact(u);
         if(u.fuel<=60)u.task="RETURN";
-        if(d.clock%20==Math.floorMod(u.contact,20))acquire(l,d,u);
+        if(!CampaignCitySiege.directedFlight(u) && d.clock%20==Math.floorMod(u.contact,20))acquire(l,d,u);
         if(d.clock<u.spawnHoldUntil)return; // waiting in place for its spawn chunk to load (CampaignBodies.schedule)
         Vec3 target;
         Vec3 waypoint=null;
@@ -613,7 +613,7 @@ public final class CampaignRuntime {
         else if(u.task.equals("RETAKE"))target=u.lastKnown.add(0,40,0);
         else if(u.task.equals("SUPPLY")){if(CampaignFront.flat(u.pos,u.lastKnown)<40&&near(l,u.pos)>d.config.get("materialize")){u.vel=u.vel.scale(.85);return;}target=u.lastKnown.add(0,40,0);} // hover over the stronghold (nobody near: stays virtual)
         else if(u.task.equals("EGRESS"))target=new Vec3(u.lastKnown.x,u.pos.y,u.lastKnown.z);
-        else if(u.hostile!=null)target=u.lastKnown.add(0,u.kind==CampaignKind.SHIP?0:u.kind==CampaignKind.HELI?30:45,0);
+        else if(u.hostile!=null || CampaignCitySiege.directedFlight(u))target=u.lastKnown.add(0,u.kind==CampaignKind.SHIP?0:u.kind==CampaignKind.HELI?30:45,0);
         else if(u.regionGoal!=null && RegionAir.available(u))target=u.regionGoal;
         else if((waypoint=CampaignPatrol.point(d,u))!=null)target=waypoint;
         else{double phase=d.clock/2400d+u.group*.9;target=u.home.add(Math.cos(phase)*(u.kind==CampaignKind.SHIP?200:1400),0,Math.sin(phase)*(u.kind==CampaignKind.SHIP?200:1400));}

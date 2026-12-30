@@ -299,6 +299,28 @@ public final class AirSupportOps {
         return new Vec3(point.x, Math.max(ground, l.getSeaLevel()) + SPAWN_UP, point.z);
     }
 
+    public static void endCity(ServerLevel l,int town){
+        for(var s:new ArrayList<>(SORTIES.values()))if(s.cityMission==town && s.dim.equals(l.dimension()))
+            end(l.getServer(),s,"城区任务结束",0);
+    }
+
+    public static void coverCity(ServerLevel l,int town,String team,String key,int driver,Vec3 base,Vec3 aim){
+        if(!AirSupportSpawn.clear(l,base))return;
+        long[] out=new long[1];
+        if(AirSupportSpawn.spawn(l,key,base,team,out)!=null)return;
+        var book=ledger(l.getServer());
+        var owner=UUID.randomUUID();
+        long now=l.getGameTime(),id=book==null?nextLocal++:book.take(owner,0);
+        var s=new AirSupportSortie(id,driver,owner,"城区空中支援",l.dimension(),9001,
+                key.substring(key.indexOf(':')+1),key,team,aim,0,now,now+2400);
+        s.shipId=out[0];s.cityMission=town;s.exit=base;
+        SORTIES.put(id,s);
+        SupportDrivers.reserve(driver,s.shipId);
+        AirSupportHulls.add(s.shipId);
+        IffRegistry.setTransient(l,s.shipId,s.iff);
+        mark(s,0,now);
+    }
+
     @Nullable
     private static AirSupportSortie probeFlight(ServerPlayer player, int iff, int blueprint, Vec3 point) {
         lastRefusal = refuse(player, iff, blueprint, point);
@@ -516,6 +538,11 @@ public final class AirSupportOps {
                 continue;
             }
             long now = l.getGameTime();
+            if(s.cityMission>=0 && (now>=s.untilTick ||
+                    !com.yourname.radaraddon.campaign.CampaignSiegeData.get(l).activeMission(s.cityMission))){
+                end(server,s,"城区支援结束",0);
+                continue;
+            }
             Object ship = VsPhysics.shipById(l, s.shipId);
             if(s.logisticsUnit!=null){
                 if(ship!=null && !s.purged)s.lastPosition=VsPhysics.worldPos(ship);
@@ -569,6 +596,14 @@ public final class AirSupportOps {
             IffRegistry.setTransient(l, s.shipId, s.iff);
             AirSupportSpawn.keepInfo(ship, s.key, s.team);
             probe(s, g, now);
+            if(s.cityMission>=0){
+                Vec3 objective=com.yourname.radaraddon.campaign.CampaignCitySiege.friendlySupport(s.cityMission);
+                if(objective!=null){
+                    g.regionAnchor=new com.yourname.radaraddon.ai.tac.TacV(objective.x,objective.y,objective.z);
+                    if(g.canStrike())SupportDrivers.strike(l,s.driver,s.shipId,objective);
+                }
+                continue;
+            }
             String report = g.takeReport();
             if (report != null) {
                 tell(server, s.owner, "§b" + s.label() + "：" + report);

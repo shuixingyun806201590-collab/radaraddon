@@ -866,6 +866,47 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
     // Test spawns are separate NPCs. They must never enter the campaign's save, reward or respawn ledger.
     private static final Map<Long, TestVehicle> TESTS = new HashMap<>();
 
+    public static boolean exercise(com.yourname.radaraddon.ai.ground.body.GroundTankBuild build,
+                                   UUID owner,String team){
+        var l=GroundTankSpawner.level(build);
+        long id=GroundTankSpawner.shipId(build);
+        if(id<=0 || ACTIVE.containsKey(id) || CampaignGroundTanks.byShip(id)!=null)return false;
+        var core=findCore(l,id);
+        if(core==null)return false;
+        var token=UUID.randomUUID();
+        if(owner==null){
+            var test=new TestVehicle(l,id,core,token);
+            if(!test.live())return false;
+            TESTS.put(id,test);
+            return true;
+        }
+        var t=new FriendlyTank(l,owner,token,team);
+        t.model=GroundTankSpawner.blueprintOf(build).name;
+        t.ship=id;
+        if(!valid(t) || !frontIndex(l))return false;
+        var data=core.getPersistentData();
+        data.putString("SupportModel",t.model);
+        data.putUUID("SupportOwner",owner);
+        data.putUUID("SupportOrder",token);
+        data.putLong("SupportHull",id);
+        data.putString("SupportTeam",team);
+        data.putBoolean("SupportAuto",true);
+        core.setChanged();
+        t.corePos=core.getBlockPos().immutable();
+        t.home=VsPhysics.worldPos(VsPhysics.loadedShipById(l,id));
+        t.mode="auto";
+        t.seen=l.getGameTime();
+        ACTIVE.put(id,t);
+        return true;
+    }
+
+    public static void forgetExercise(long id){
+        var v=TESTS.remove(id);
+        if(v!=null)v.approach().cancel(id);
+        forget(id);
+    }
+
+
     public static void registerTestVehicle(com.yourname.radaraddon.ai.ground.body.GroundTankBuild build) {
         if (!GroundTankSpawner.ok(build) || !GroundTankSpawner.blueprintOf(build).guardTank()) return;
         ServerLevel level = GroundTankSpawner.level(build);

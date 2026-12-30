@@ -489,9 +489,9 @@ public final class CampaignGroundTanks {
 		CampaignUnit lead = d.units.get(p.members.get(0).unit);
 		if (lead == null || (CampaignFarShells.flags(l,lead)&2)!=0 || p.members.get(0).immobile || HOLD_TASK.equals(lead.task)) return;
 		double gx = Double.isNaN(p.goalX) ? p.homeX : p.goalX, gz = Double.isNaN(p.goalZ) ? p.homeZ : p.goalZ;
-        Vec3 shared=RegionOrders.location(l,"P"+p.key,0);
+        Vec3 shared=CampaignCitySiege.commanded(lead)?null:RegionOrders.location(l,"P"+p.key,0);
         if(shared!=null){gx=shared.x;gz=shared.z;}
-		if (Math.hypot(gx - lead.pos.x, gz - lead.pos.z) < 30.0 && !p.march.active()) return;
+		if (Math.hypot(gx - lead.pos.x, gz - lead.pos.z) < (CampaignCitySiege.commanded(lead)?8:30) && !p.march.active()) return;
 		if (!p.march.active() || Math.hypot(p.march.goalX - gx, p.march.goalZ - gz) > 30.0) {
 			GroundRoadNet net = p.node < 0 && !p.contest ? null : ROADS.get(p.zone);   // PL-016 S5: in town, straight; CZ-G: on the road net
 			p.march.plan(net == null ? null : net.graph, lead.pos.x, lead.pos.z, gx, gz, RULES);
@@ -661,15 +661,18 @@ public final class CampaignGroundTanks {
         }
 		Vec3 ground;
         if(heavy){
-            BlockPos pad=HeavySite.check(l,u.home,bp,bp.localHeading(),bp.stalker()&&!u.dropped);
-            if(pad==null){
+            boolean directed=CampaignCitySiege.commanded(u);
+            BlockPos pad=directed?HeavySite.near(l,u.pos,bp,bp.localHeading()):
+                    HeavySite.check(l,u.home,bp,bp.localHeading(),bp.stalker()&&!u.dropped);
+            if(pad!=null && directed && !CampaignCitySiege.legalAssembly(u,pad.getX(),pad.getZ()))pad=null;
+            if(!directed && pad==null){
                 int town=com.yourname.radaraddon.campaign.siege.SiegeTankPlan.zoneOf(u.group);
                 pad=bp.stalker()?HeavySite.roof(l,town):HeavySite.outskirts(l,town);
             }
             if(pad==null){
-                if(bp.stalker()){
+                if(directed || bp.stalker()){
                     p.retryAt=d.clock+60+Math.floorMod(rt.contact,20);
-                    rt.why="S50 等待已加载的安全落区";
+                    rt.why="等待已加载的安全落区";
                 }else{u.retired=true;d.setDirty();}
                 return false;
             }
@@ -776,7 +779,7 @@ public final class CampaignGroundTanks {
 	static double[] siegeOrigin(CampaignUnit u) {
 		com.yourname.radaraddon.campaign.siege.SiegeTankTown town = CampaignSiegeTanks.town(u);
 		if (town == null || town.count() == 0) return null;
-		if (town.sectors.at((int) Math.floor(u.pos.x), (int) Math.floor(u.pos.z)) >= 0) return new double[] {u.pos.x, u.pos.z};
+		if (CampaignCitySiege.commanded(u) || town.sectors.at((int) Math.floor(u.pos.x), (int) Math.floor(u.pos.z)) >= 0) return new double[] {u.pos.x, u.pos.z};
 		int own = u.siegeSector >= 0 && u.siegeSector < town.count() ? u.siegeSector : 0;
 		return new double[] {town.seedX[own], town.seedZ[own]};
 	}
@@ -813,11 +816,12 @@ public final class CampaignGroundTanks {
         var town=CampaignSiegeTanks.town(unit);
         if(town==null || !unit.alive())return false;
         SiegeHouses roads=streets(town.zone);
-        if(roads==null)return false;
+        boolean directed=CampaignCitySiege.commanded(unit);
+        if(roads==null && !directed)return false;
         SiegeRoadPad pad=roadPad(bp);
         BlockPos at=BlockPos.containing(ground);
         int x=at.getX(),y=at.getY(),z=at.getZ();
-        if(!pad.defended(town,x,z))return false;
+        if(directed?!CampaignCitySiege.legalAssembly(unit,x,z):!pad.defended(town,x,z))return false;
         for(ServerPlayer player:level.players()){
             if(!player.isAlive() || player.isSpectator() || player instanceof net.minecraftforge.common.util.FakePlayer)continue;
             Vec3 pos=CampaignIntel.playerPos(player);
@@ -826,7 +830,9 @@ public final class CampaignGroundTanks {
         var patch=SiegeSpotPatch.around(x,z,0,pad.reach());
         var q=new BlockPos.MutableBlockPos();
         readPatch(level,new com.yourname.radaraddon.ai.ground.GroundColumnRead(level),q,patch,pad.height,roads);
-        if(stagingFloor(bp,pad,patch,x,z,roads.street(x,z))!=y || covered(level,q,x,z,y+pad.height+1,y+24))return false;
+        Integer street=roads==null?null:roads.street(x,z);
+        if(directed && street==null)street=patch.topAt(x,z);
+        if(stagingFloor(bp,pad,patch,x,z,street)!=y || covered(level,q,x,z,y+pad.height+1,y+24))return false;
         if (bp.stalker() && !GroundS50Site.clear(level,ground.add(0,1,0),bp.localHeading(),false)) return false;
         AABB box=streetBox(pad,x,y,z).inflate(2);
         for(Object ship:VsPhysics.allShips(level)){
@@ -846,7 +852,8 @@ public final class CampaignGroundTanks {
 			return null;
 		}
         SiegeHouses roads=streets(town.zone);
-        if(roads==null){
+        boolean directed=CampaignCitySiege.commanded(u);
+        if(roads==null && !directed){
             rt.why="守城坦克：等待街道索引";
             return null;
         }
@@ -854,7 +861,7 @@ public final class CampaignGroundTanks {
         int half=pad.reach(),height=pad.height;
 		int own = u.siegeSector >= 0 && u.siegeSector < town.count() ? u.siegeSector : -1;
 		boolean inTown = town.sectors.at((int) Math.floor(u.pos.x), (int) Math.floor(u.pos.z)) >= 0;
-		double[] from = SiegeSpotCheck.origins(inTown, u.pos.x, u.pos.z, own, town.holder, town.seedX, town.seedZ);
+		double[] from = directed?new double[]{u.pos.x,u.pos.z}:SiegeSpotCheck.origins(inTown, u.pos.x, u.pos.z, own, town.holder, town.seedX, town.seedZ);
 		int origins = from.length / 2;
 		CampaignSavedData d = CampaignSavedData.get(l);
 		BlockPos spawn = l.getSharedSpawnPos();
@@ -885,19 +892,21 @@ public final class CampaignGroundTanks {
             readPatch(l,column,q,patch,height,roads);
             for(int k=0;k<SiegeSpotSearch.count();k++){
                 int cx=ox+SiegeSpotSearch.dx(k),cz=oz+SiegeSpotSearch.dz(k);
-                Integer street=roads.street(cx,cz);
+                Integer street=roads==null?null:roads.street(cx,cz);
+                if(directed && street==null)street=patch.topAt(cx,cz);
                 int floor=stagingFloor(bp,pad,patch,cx,cz,street);
                 if(floor==Integer.MIN_VALUE)continue;
                 squares++;
 				int sector = town.sectors.at(cx, cz);
-                if(sector<0 || town.holder[sector]!=com.yourname.radaraddon.campaign.siege.SiegeCapture.FOE){
+                if(directed?!CampaignCitySiege.legalAssembly(u,cx,cz):
+                        sector<0 || town.holder[sector]!=com.yourname.radaraddon.campaign.siege.SiegeCapture.FOE){
                     count[SiegeSpotCheck.OUTSIDE]++;continue;
                 }
 				double nodeGap = Double.POSITIVE_INFINITY, playerGap = Double.POSITIVE_INFINITY;
 				for (CampaignNode node : d.nodes.values()) nodeGap = Math.min(nodeGap, Math.hypot(node.pos.x - cx - 0.5, node.pos.z - cz - 0.5));
 				for (double[] pl : people) playerGap = Math.min(playerGap, Math.hypot(pl[0] - cx - 0.5, pl[1] - cz - 0.5));
-				int v = SiegeSpotCheck.place(sector, nodeGap, Math.hypot(spawn.getX() - cx, spawn.getZ() - cz), playerGap);
-                if(v==SiegeSpotCheck.OK && !pad.defended(town,cx,cz))v=SiegeSpotCheck.OUTSIDE;
+				int v = SiegeSpotCheck.place(directed?own:sector, nodeGap, Math.hypot(spawn.getX() - cx, spawn.getZ() - cz), playerGap);
+                if(v==SiegeSpotCheck.OK && !directed && !pad.defended(town,cx,cz))v=SiegeSpotCheck.OUTSIDE;
                 if(v==SiegeSpotCheck.OK && (crowded(cx+.5,cz+.5)
                         || GroundTankSpawner.reserved(l,bp,cx+.5,cz+.5)))v=SiegeSpotCheck.VEHICLE;
 				if (v == SiegeSpotCheck.OK && covered(l, q, cx, cz, floor + height + 1, floor + 24)) v = SiegeSpotCheck.COVERED;
@@ -1000,8 +1009,8 @@ public final class CampaignGroundTanks {
 		for (int z = patch.z0; z < patch.z0 + patch.side; z++) {
 			for (int x = patch.x0; x < patch.x0 + patch.side; x++) {
 				int t = topBlock(l, column, x, z);
-				if (t == Integer.MIN_VALUE || roads.at(x,z)!=null) continue;
-                Integer street=roads.street(x,z);
+				if (t == Integer.MIN_VALUE || roads!=null && roads.at(x,z)!=null) continue;
+                Integer street=roads==null?null:roads.street(x,z);
                 if(street!=null && !SiegeRoadPad.onRoad(street,t))continue;
                 BlockState base=l.getBlockState(q.set(x,t,z));
                 boolean solid=base.isFaceSturdy(l,q,net.minecraft.core.Direction.UP);
@@ -1258,10 +1267,10 @@ public final class CampaignGroundTanks {
 				RadarAddonMod.LOGGER.info("[GV-11] armor {} track repaired by the crew: mobile again", u.contact);
 			}
 			int disabled=CampaignFarShells.flags(l,u);
-            rt.immobile = (CityDefense.N1000.equals(u.blueprint) && CampaignSiegeTanks.siege(u)) || broken || (disabled&2)!=0 || HOLD_TASK.equals(u.task);
+            rt.immobile = (CityDefense.N1000.equals(u.blueprint) && CampaignSiegeTanks.siege(u) && !CampaignCitySiege.commanded(u)) || broken || (disabled&2)!=0 || HOLD_TASK.equals(u.task);
 			rt.tac.immobile = rt.immobile;
 			rt.tac.rank = rank;
-			Vec3 shared=rank==0 ? RegionOrders.location(l,"P"+p.key,0) : null;
+			Vec3 shared=rank==0 && !CampaignCitySiege.commanded(u) ? RegionOrders.location(l,"P"+p.key,0) : null;
             rt.tac.march(rank == 0 ? (shared==null?p.goalX:shared.x) : Double.NaN,
                     rank == 0 ? (shared==null?p.goalZ:shared.z) : Double.NaN);
 			approachArmor(l, rt, gameTime, p.key, hold);

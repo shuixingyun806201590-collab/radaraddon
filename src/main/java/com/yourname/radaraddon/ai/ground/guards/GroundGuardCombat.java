@@ -6,6 +6,7 @@ import com.yourname.radaraddon.ai.ground.GroundDriveIntent;
 import com.yourname.radaraddon.ai.ground.GroundModel;
 import com.yourname.radaraddon.ai.ground.GroundState;
 import com.yourname.radaraddon.ai.ground.core.GroundCoreBlockEntity;
+import com.yourname.radaraddon.ai.ground.gun.GiantArc;
 import com.yourname.radaraddon.ai.ground.ifv.GroundIfvTarget;
 import com.yourname.radaraddon.ai.ground.ifv.GroundIfvTargets;
 import com.yourname.radaraddon.arena.TaovAiBridge;
@@ -67,12 +68,13 @@ public final class GroundGuardCombat {
         var units=WORLDS.get(l);
         if(units==null || !scout.isAlive() || hull<=0 && body==null)return;
         for(var s:units.values()){
-            if(!s.battery || s.center==null || s.center.distanceToSqr(scout.position())>720*720
+            if(!"n1000".equals(s.model) || s.center==null || s.center.distanceToSqr(scout.position())>720*720
                     || !allied(s,scout))continue;
-            var t=GroundIfvTargets.marked(l,s.shipId,s.center,mainReach(s),hull,body);
+            var t=GroundIfvTargets.marked(l,s.shipId,s.center,GiantArc.REACH,hull,body);
             if(t==null || t.position().distanceToSqr(s.center)<180*180)continue;
             if(s.mark!=null && !s.mark.key().equals(t.key()) && validMark(s,s.mark))continue;
-            s.spotter=scout.getUUID();s.mark=t;s.spotUntil=l.getGameTime()+24;
+            s.spotter=scout.getUUID();s.mark=t;s.spotUntil=l.getGameTime()+140;
+            pin(l,s.shipId,160);
         }
     }
     private static boolean allied(GroundGuardState s,net.minecraft.world.entity.LivingEntity scout){
@@ -212,7 +214,10 @@ public final class GroundGuardCombat {
             updateDevices(state, now, support, false);
             return;
         }
+        boolean giant="n1000".equals(model);
+        boolean sensorLock=false;
         boolean locked = ordered(state, origin, now) || retaliate(state, origin, now);
+        if(giant && state.target==null)locked=false;
         if (locked && state.target == null) {
             if (state.gun != null) state.gun.idle();
             updateDevices(state, now, support, false);
@@ -223,6 +228,13 @@ public final class GroundGuardCombat {
             if(validMark(state,fresh)){
                 state.target=fresh;state.upper=false;locked=true;
             }
+        }
+        if(!locked && giant && state.indirect && state.target!=null){
+            var t=state.target;
+            if(N1000BatterySensor.eligible(level,t.shipId())){
+                state.target=GroundIfvTargets.refresh(level,id,state.center,GiantArc.REACH,t);
+                locked=sensorLock=state.target!=null;
+            }else if(t.position().distanceToSqr(state.center)>384*384)state.searchNow(now,"远距特征已过期");
         }
         if (!locked && state.target != null) {
             GroundIfvTarget fresh = GroundIfvTargets.refresh(level, id, state.center, mainReach(state), state.target);
@@ -238,13 +250,28 @@ public final class GroundGuardCombat {
         } else if (!locked && state.target != null && now >= state.nextReview) {
             acquire(state, origin, now);
         }
+        if(giant && state.target==null && (now+id)%10==0){
+            var remote=N1000BatterySensor.findLongRangeTarget(level,id,state.center,GiantArc.REACH);
+            if(remote!=null && !state.review.skip(remote.key(),now,false)){
+                state.target=remote;
+                state.upper=false;
+                sensorLock=true;
+                state.gate.clear();
+                state.review.resetAim();
+            }
+        }
         GroundIfvTarget target = state.target;
         state.motion.contact(target, now);
         boolean acquired = target != null && state.gate.observe(now, target.key(), true, true);
         if (target != null && target.shipId() > 0 && GroundGuardRules.cannon(state.model))
             state.reserveArmorUntil = now + GroundGuardReview.CONTACT_MEMORY;
-        state.indirect=state.battery && target!=null && (validMark(state,target)
-                || target.position().distanceToSqr(state.center)>384*384);
+        state.indirect=giant && target!=null && (sensorLock || validMark(state,target)
+                || target.position().distanceToSqr(state.center)>384*384
+                || target.position().distanceToSqr(state.center)>220*220 && !clearTo(state,origin,target,state.upper));
+        if(state.indirect){
+            pin(level,id,160);
+            if(!state.battery){state.battery=true;state.motion.cancel();}
+        }
         if(state.gun instanceof GroundGuardCannon cannon)cannon.indirect(state.indirect);
         if (target != null && state.gun != null) state.gun.aim(target);
         updateDevices(state, now, support, acquired);
@@ -278,9 +305,9 @@ public final class GroundGuardCombat {
             int index = Integer.numberOfTrailingZeros(bits);
             Vec3[] path = state.gun.path(index);
             boolean sight = current != null && path != null && path.length >= 2
-                    && (clearTo(state, path[0], current, state.upper) || state.indirect && validMark(state,current));
+                    && (state.indirect || clearTo(state, path[0], current, state.upper));
             boolean clear = sight && pathClear(state, path, current.shipId());
-            boolean lane = clear && !GroundIfvTargets.friendlyInPath(level, id, path, current);
+            boolean lane = clear && friendlyClear(state,path,current);
             anyClear |= clear;
             if (!clear) state.laneBlocked++;
             else if (!lane) state.friendlyBlocked++;
@@ -293,6 +320,7 @@ public final class GroundGuardCombat {
         }
         int fired = Integer.bitCount(state.gun.fireBarrels(allowed));
         if (fired != 0) {
+            if(giant)N1000BatterySensor.fired(level,id);
             if(state.indirect)RadarAddonMod.LOGGER.info("[N1000] indirect ship={} observer={} target={} range={} allowed={} realShots={}",
                     id,validMark(state,current)?state.spotter:"self",current.key(),Math.round(current.position().distanceTo(state.center)),allowed,fired);
             if (GroundIfvTargets.armorPriority(current) == 2) {
@@ -382,16 +410,17 @@ public final class GroundGuardCombat {
     }
 
     private static double mainReach(GroundGuardState state) {
-        if(state.battery)return com.yourname.radaraddon.ai.ground.gun.GiantArc.REACH;
+        if("n1000".equals(state.model))return GiantArc.REACH;
         return GroundGuardRules.cannon(state.model)
                 ? GroundIfvTargets.FRONT_ARMOR_REACH : GroundGuardRules.RANGE;
     }
 
     private static void acquire(GroundGuardState state, Vec3 origin, long now) {
         GroundIfvTarget current = state.target;
+        double direct=Math.min(mainReach(state),GroundIfvTargets.FRONT_ARMOR_REACH);
         int count = current != null
-                ? GroundIfvTargets.reviewHulls(state.level, state.shipId, state.center, mainReach(state), state.candidates)
-                : GroundIfvTargets.gatherArmorFirst(state.level, state.shipId, state.center, mainReach(state), state.candidates);
+                ? GroundIfvTargets.reviewHulls(state.level, state.shipId, state.center, direct, state.candidates)
+                : GroundIfvTargets.gatherArmorFirst(state.level, state.shipId, state.center, direct, state.candidates);
         GroundIfvTarget best = null;
         boolean upper = false;
         int checked = 0, startTests = state.sightTests;
@@ -444,6 +473,13 @@ public final class GroundGuardCombat {
     }
 
     private static GroundIfvTarget observe(GroundGuardState state, Vec3 muzzle, GroundIfvTarget contact, boolean high) {
+        if("n1000".equals(state.model) && contact.position().distanceToSqr(state.center)>220*220
+                && !clearTo(state,muzzle,contact,false)){
+            if(contact.shipId()>0 && !N1000BatterySensor.eligible(state.level,contact.shipId())
+                    && !validMark(state,contact) && (state.focus==null || !state.focus.key().equals(contact.key()))
+                    && com.yourname.radaraddon.campaign.FriendlyArmor.orderedShip(state.level,state.shipId)!=contact.shipId())return null;
+            return contact;
+        }
         if (!canCheckUpper(state, contact))
             return visible(state, muzzle, contact.position()) || visible(state, state.look, contact.position()) ? contact : null;
         state.armorChecks++;
@@ -533,15 +569,37 @@ public final class GroundGuardCombat {
         state.sightTests++;
         return finite(from) && finite(to) && state.sight.rayClear(from.x, from.y, from.z, to.x, to.y, to.z);
     }
+    private static boolean friendlyClear(GroundGuardState s,Vec3[] path,GroundIfvTarget target){
+        if(!s.indirect)return !GroundIfvTargets.friendlyInPath(s.level,s.shipId,path,target);
+        int start=0;
+        double length=0;
+        for(int i=1;i<path.length;i++){
+            double segment=path[i].distanceTo(path[i-1]);
+            if(length+segment>900){
+                if(GroundIfvTargets.friendlyInPath(s.level,s.shipId,Arrays.copyOfRange(path,start,i),target))return false;
+                start=i-1;
+                length=0;
+            }
+            length+=segment;
+        }
+        return !GroundIfvTargets.friendlyInPath(s.level,s.shipId,Arrays.copyOfRange(path,start,path.length),target);
+    }
+
     private static boolean pathClear(GroundGuardState state, Vec3[] path, long targetShip) {
         if (path == null || path.length < 2 || path.length > GroundIfvTargets.MAX_PATH_POINTS) return false;
+        double left=state.indirect?16:Double.POSITIVE_INFINITY;
         for (int i = 1; i < path.length; i++) {
             Vec3 a = path[i - 1], b = path[i];
+            if(!finite(a) || !finite(b))return false;
+            double length=a.distanceTo(b);
+            if(length>left)b=a.lerp(b,left/length);
+            left-=length;
             state.sightTests++;
-            if (!finite(a) || !finite(b) || state.sight.screened(a.x, a.y, a.z, b.x, b.y, b.z)
+            if (state.sight.screened(a.x, a.y, a.z, b.x, b.y, b.z)
                     || !state.terrain.rayClear(a.x, a.y, a.z, b.x, b.y, b.z, targetShip)) return false;
             long hit = state.terrain.hitHull();
             if (hit != 0) return hit == targetShip;
+            if(left<=0)return true;
         }
         return true;
     }

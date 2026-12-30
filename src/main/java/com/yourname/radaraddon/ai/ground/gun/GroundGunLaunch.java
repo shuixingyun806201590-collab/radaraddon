@@ -11,6 +11,12 @@ import rbasamoyai.createbigcannons.munitions.big_cannon.AbstractBigCannonProject
 /** CBC can consume the cartridge without ever adding the round to the level. */
 public final class GroundGunLaunch {
     private static final ThreadLocal<GroundGunLaunch> ACTIVE = new ThreadLocal<>();
+    private static final ThreadLocal<net.minecraft.world.phys.Vec3> ARC = new ThreadLocal<>();
+    public static boolean fireArc(net.minecraft.world.phys.Vec3 velocity, java.util.function.BooleanSupplier fire) {
+        ARC.set(velocity);
+        try { return fire.getAsBoolean(); }
+        finally { ARC.remove(); }
+    }
     private final PitchOrientedContraptionEntity mount;
     private final boolean giant;
     private AbstractBigCannonProjectile round;
@@ -31,7 +37,9 @@ public final class GroundGunLaunch {
     private static void joined(EntityJoinLevelEvent event) {
         if (!(event.getEntity() instanceof AbstractBigCannonProjectile shot)) return;
         GroundGunLaunch call = ACTIVE.get();
-        if (call != null && event.getLevel() == call.mount.level() && !event.loadedFromDisk()) call.round = shot;
+        if (call == null || event.getLevel() != call.mount.level() || event.loadedFromDisk()) return;
+        call.round = shot;
+        if (call.giant && ARC.get() != null) shot.setDeltaMovement(ARC.get());
     }
     static boolean fire(ServerLevel level, PitchOrientedContraptionEntity entity,
                         MountedBigCannonContraption cannon, boolean giant) {

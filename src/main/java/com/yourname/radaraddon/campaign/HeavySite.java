@@ -13,7 +13,7 @@ import net.minecraft.world.phys.Vec3;
 /** Bounded read-only placement. The centre of the vehicle, not its offset gun mount, is the TAOV origin. */
 final class HeavySite {
     static final int RADIUS=19, DROP=36;
-    static boolean level(int lo,int hi){return hi>=lo && hi-lo<=1;}
+    static boolean level(int lo,int hi){return hi>=lo && hi-lo<=2;}
     static boolean outside(double dx,double dz,int radius){return Math.hypot(dx,dz)>=radius+RADIUS+2;}
     static BlockPos near(ServerLevel l,Vec3 at,GroundBlueprint bp,double yaw){
         if(bp==null)return null;
@@ -89,7 +89,7 @@ final class HeavySite {
         }
         if(spider&&ground==null)report(l,new Vec3(cx,cd.ey[town],cz),reasons);
         else if(ground==null)RadarAddonMod.LOGGER.warn("[HeavySite] town={} {} skipped: no loaded, level, unoccupied {}. No heavy slot reserved",
-                town,model,spider?"roof/drop column":"outer plain (39x39, slope <=1)");
+                town,model,spider?"roof/drop column":"outer plain (39x39, slope <=2)");
         else RadarAddonMod.LOGGER.info("[HeavySite] town={} {} pad={} mode={}",town,model,ground,spider?"DROP":"BATTERY");
         return ground;
     }
@@ -110,7 +110,7 @@ final class HeavySite {
             low=Math.min(low,q.getY());high=Math.max(high,q.getY());
             if(!level(low,high))return null;
         }
-        var box=new AABB(p).inflate(RADIUS,0,RADIUS).expandTowards(0,Math.max(14,bp.size.getY()+4),0);
+        var box=new AABB(new BlockPos(p.getX(),high,p.getZ())).inflate(RADIUS,0,RADIUS).expandTowards(0,Math.max(14,bp.size.getY()+4),0);
         if(box.maxY>=l.getMaxBuildHeight()||VsPhysics.loadedShipsIn(l,box,new long[1],0)!=0
                 ||!l.getEntitiesOfClass(LivingEntity.class,box,e->e.isAlive()&&!e.isSpectator()).isEmpty())return null;
         return new BlockPos(p.getX(),high,p.getZ());

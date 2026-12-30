@@ -3,6 +3,8 @@ package com.yourname.radaraddon.ai.ground.guards;
 import com.verr1.taov.mixinduck.ICannonAccess;
 import com.yourname.radaraddon.ai.ground.body.GroundTaovTurret;
 import com.yourname.radaraddon.ai.ground.body.GiantTurret;
+import com.yourname.radaraddon.ai.ground.gun.GiantArc;
+import com.yourname.radaraddon.ai.ground.gun.GroundGunLaunch;
 import com.yourname.radaraddon.ai.ground.gun.GroundGunFrame;
 import com.yourname.radaraddon.ai.ground.gun.GroundGunHold;
 import com.yourname.radaraddon.ai.ground.gun.GroundGunSpec;
@@ -139,6 +141,8 @@ final class GroundGuardCannon implements GroundGuardGun {
         return barrels[index].alive() && VsPhysics.shipId(VsPhysics.shipAt(yard, positions[index])) == shipId;
     }
 
+    private final Vec3[] launches=new Vec3[OFFSETS.length];
+
     public Vec3[] path(int index) {
         GroundTurretMount barrel = barrels[index];
         double[] direction = GroundGunFrame.rotate(barrel.shipRotation(),
@@ -150,9 +154,10 @@ final class GroundGuardCannon implements GroundGuardGun {
             from = new Vec3(pivot[0],pivot[1],pivot[2]).add(direction[0]*21,direction[1]*21,direction[2]*21);
         }
         double ticks = gun.timeOfFlight() * 20;
-        if (!available() || from == null || !gun.solved() || !Double.isFinite(ticks) || ticks <= 0 || ticks > (indirect?260:200)) return null;
+        if (!available() || from == null || !gun.solved() || !Double.isFinite(ticks) || ticks <= 0 || ticks > (indirect?GiantArc.MAX_TICKS:200)) return null;
         Vec3 own = VsPhysics.pointVelocity(VsPhysics.loadedShipById(level, shipId), from).scale(.05);
-        Vec3 launch = new Vec3(direction[0], direction[1], direction[2]).scale(8).add(own);
+        Vec3 launch = new Vec3(direction[0], direction[1], direction[2]).scale(indirect ? gun.arcSpeed() : 8).add(own);
+        if(indirect) launches[index]=launch;
         Vec3[] path = new Vec3[indirect?49:9];
         path[0] = from;
         for (int i = 1; i < path.length; i++) {
@@ -206,7 +211,11 @@ final class GroundGuardCannon implements GroundGuardGun {
         int mask = clear & readyBarrels();
         lastMask = 0;
         for (int i = 0; i < barrels.length; i++) {
-            if ((mask & (1 << i)) != 0 && (i == 0 ? gun.fire() : barrels[i].fire())) lastMask |= 1 << i;
+            if ((mask & (1 << i)) == 0) continue;
+            boolean fired = indirect
+                    ? GroundGunLaunch.fireArc(launches[i], i == 0 ? gun::fire : barrels[i]::fire)
+                    : (i == 0 ? gun.fire() : barrels[i].fire());
+            if (fired) lastMask |= 1 << i;
         }
         if (lastMask == 0) return 0;
         long now = level.getGameTime();

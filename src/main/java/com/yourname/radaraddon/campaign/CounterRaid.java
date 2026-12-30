@@ -152,6 +152,9 @@ public final class CounterRaid {
         l.getServer().getPlayerList().broadcastSystemMessage(net.minecraft.network.chat.Component.literal(
                 "§c[反攻] 敌车队逼近城 "+pick+"  X "+cd.x[pick]+"  Z "+cd.z[pick]+"，请拦截"),false);
     }
+    void cancel(CampaignSiegeData sd,long clock){
+        next=clock+12000;reinforceAt=0;target=remaining=-1;column=null;sd.setDirty();
+    }
     void end(CampaignSiegeData sd,boolean won,long clock){
         // Only called after an actual defence. An intercepted convoy or a timed-out raid never counts.
         if(!won && defending(target))sd.fronts.logistics.defeated(target,clock);

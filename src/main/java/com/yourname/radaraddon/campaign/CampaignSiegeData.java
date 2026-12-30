@@ -19,6 +19,8 @@ public final class CampaignSiegeData extends SavedData {
     static final int SCHEMA = 2;
     final CampaignTerritory territory=new CampaignTerritory();
     final Map<Integer, int[]> seeds = new HashMap<>(), siege = new HashMap<>();
+    final Map<Integer,FrontTank> escorts=new HashMap<>();
+    public boolean activeMission(int town){return siege.containsKey(town);}
     final java.util.Set<Integer> taken = new java.util.HashSet<>();
     final long[] helicopter = new long[CampaignCityData.SLOTS];
 
@@ -48,6 +50,11 @@ public final class CampaignSiegeData extends SavedData {
         t.putInt("schema", SCHEMA);
         fronts.save(t);raid.save(t);territory.save(t);
         t.putLongArray("helicopterSlot",helicopter);
+        if(!escorts.isEmpty()){
+            var list=new net.minecraft.nbt.ListTag();
+            escorts.forEach((slot,v)->list.add(v.save(slot)));
+            t.put("escorts",list);
+        }
         for (int z = 0; z < main.length; z++) if (main[z] >= 0) t.putInt("main" + z, main[z]);
         java.util.Set<Integer> slots = new java.util.TreeSet<>(seeds.keySet());
         slots.addAll(siege.keySet());
@@ -75,6 +82,13 @@ public final class CampaignSiegeData extends SavedData {
             if (c.contains("seeds")) d.seeds.put(s, c.getIntArray("seeds"));
             if (c.contains("siege")) d.siege.put(s, c.getIntArray("siege"));
             if (c.getBoolean("taken")) d.taken.add(s);
+        }
+        var escorts=t.getList("escorts",10);
+        for(int i=0;i<escorts.size();i++){
+            var row=escorts.getCompound(i);
+            int slot=row.getInt("slot");
+            var v=FrontTank.load(row);
+            if(slot>=0 && slot<CampaignCityData.SLOTS && v!=null && v.home)d.escorts.put(slot,v);
         }
         long[] timers=t.getLongArray("helicopterSlot");
         System.arraycopy(timers,0,d.helicopter,0,Math.min(timers.length,d.helicopter.length));

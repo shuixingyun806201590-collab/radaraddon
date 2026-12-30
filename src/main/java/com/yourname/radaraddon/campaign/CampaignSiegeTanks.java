@@ -1,6 +1,9 @@
 package com.yourname.radaraddon.campaign;
 
 import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.ai.ground.body.GroundTankSpawner;
+import com.yourname.radaraddon.campaign.siege.SiegeCity;
+import net.minecraft.core.BlockPos;
 import com.yourname.radaraddon.campaign.siege.SiegeSpotCheck;
 import com.yourname.radaraddon.campaign.siege.SiegeTankBoard;
 import com.yourname.radaraddon.campaign.siege.SiegeTankGoal;
@@ -65,6 +68,12 @@ public final class CampaignSiegeTanks {
 	 */
 	@Nullable
 	static double[] platoonGoal(CampaignUnit lead, double oldX, double oldZ, String[] why) {
+		var battle=CampaignCitySiege.battle(SiegeTankPlan.zoneOf(lead.group));
+		if(battle!=null && battle.foe.focus>=0 && !standDown(lead)){
+			var target=CampaignCitySiege.sectorsOf(battle.zone).zones.get(battle.foe.focus);
+			why[0]="escort "+target.letter;
+			return new double[]{target.x+.5,target.z+.5};
+		}
 		double[] seed = goal(lead);
 		if (seed == null) {
 			why[0] = "town not posted";
@@ -147,6 +156,8 @@ public final class CampaignSiegeTanks {
 			boolean real = u.live() || u.shipId != 0 || CampaignGroundTanks.building(u);
 			int here = t.sectors.at((int) Math.floor(u.pos.x), (int) Math.floor(u.pos.z));
 			double off = Math.hypot(u.pos.x - t.cx, u.pos.z - t.cz);
+			var battle=CampaignCitySiege.battle(t.zone);
+			if(battle!=null && off<=t.radius*1.02+battle.hqRadius+32)continue;
 			int what = SiegeTankStay.outOfTown(here, off, t.radius, real, nearest(watchers, u.pos.x, u.pos.z));
 			if (what == SiegeTankStay.BACK) {
 				long wasX = Math.round(u.pos.x), wasZ = Math.round(u.pos.z);
@@ -247,9 +258,63 @@ public final class CampaignSiegeTanks {
 		return "no sector to hold";
 	}
 
+    static void escort(ServerLevel l,CampaignSavedData d,int slot,SiegeCity city,ServerPlayer observer){
+        var sd=CampaignSiegeData.get(l);
+        var tank=sd.escorts.get(slot);
+        boolean active=city!=null && !city.won() && !city.lost;
+        boolean heavy=active && city.ours.heavy(city);
+        String team=observer==null?null:com.yourname.radaraddon.compat.taov.TaovFactionBridge.teamKey(observer);
+        if(tank!=null){
+            Vec3 goal=active?CampaignCitySiege.friendlySupport(slot):null;
+            if(goal!=null)tank.goal=BlockPos.containing(goal);
+            boolean upgrade=heavy && !CityHeavy.heavy(tank.model) && (d.heavy.free(l,d,slot,"n1000") || d.heavy.free(l,d,slot,"s50"));
+            var owner=observer!=null && tank.team.equals(team)?observer.getUUID():tank.owner;
+            if(tank.finished(l,active && !upgrade,owner,tank.team,null)){
+                sd.escorts.remove(slot);
+                if(tank.lost || tank.death>=0){
+                    d.heavy.lost(slot,tank.model,d.clock);d.setDirty();
+                    if(active)city.ours.nextArmor=city.clock+CampaignSiegeData.frontInterval(l,slot,true,600)/20.;
+                }
+            }
+            sd.setDirty();
+            return;
+        }
+        if(!active || team==null || team.isBlank() || city.ours.escortCount()==0 ||
+                city.clock<city.ours.nextArmor || BOARD.liveTotal()+sd.escorts.size()>=SiegeTankPlan.CAP)return;
+        city.ours.nextArmor=city.clock+4;
+        String model=heavy && d.heavy.free(l,d,slot,"n1000")?"n1000":
+                heavy && d.heavy.free(l,d,slot,"s50")?"s50":(slot&1)==0?"n54":"ifv8";
+        var bp=GroundTankSpawner.blueprint(l,model);
+        if(bp==null)return;
+        float yaw=(float)Math.toDegrees(Math.atan2(city.friendlyHqX-city.enemyHqX,city.enemyHqZ-city.friendlyHqZ));
+        var area=new FriendlyArmorPad(l,bp,yaw);
+        for(int i=0;i<3;i++){
+            Vec3 from=CampaignCitySiege.pad(l,city,true);
+            if(from==null || !l.hasChunkAt(BlockPos.containing(from)))return;
+            BlockPos pad=CityHeavy.heavy(model)?HeavySite.near(l,from,bp,bp.localHeading()):null;
+            Vec3 ground=CityHeavy.heavy(model)?(pad==null?null:Vec3.atBottomCenterOf(pad)):area.serviceBay(from);
+            if(ground==null || !city.inBase((int)Math.floor(ground.x),(int)Math.floor(ground.z),true)
+                    || !city.ours.free(ground.x,ground.z))continue;
+            var v=new FrontTank(java.util.UUID.randomUUID(),true,observer.getUUID(),team);
+            v.model=model;
+            v.assembly=BlockPos.containing(ground);
+            v.build=GroundTankSpawner.front(l,ground,pad==null?Math.round(yaw/90f)*90:bp.localHeading(),team,v.token,model);
+            if(v.build==null)return;
+            v.build.streetCheck(()->sd.siege.containsKey(slot) && (pad==null?area.stillClear(ground):
+                    pad.equals(HeavySite.check(l,ground,bp,bp.localHeading(),false))));
+            sd.escorts.put(slot,v);
+            sd.setDirty();
+            city.ours.reserve(ground.x,ground.z);
+            return;
+        }
+    }
+
 	/** Once a second, before the ground AI plans (CampaignGroundTanks.tick). */
 	static void tick(ServerLevel l, CampaignSavedData d) {
 		if (l.dimension() != Level.OVERWORLD) return;
+        var sd=CampaignSiegeData.get(l);
+        for(int slot:List.copyOf(sd.escorts.keySet()))if(!sd.siege.containsKey(slot))
+            escort(l,d,slot,null,null);
 		bridge(l, d);
 		hunted(l, d);
 		List<double[]> watchers = watchers(l);
@@ -336,6 +401,30 @@ public final class CampaignSiegeTanks {
 		for (int z = 0; z < SiegeTankBoard.ZONES; z++) liveBefore[z] = BOARD.liveTanks(z);
 		SPAWNER.d = d;
 		try {
+			// A neutral start has no held spawn sector. Use a headquarters pad instead.
+			for(var o:before){
+				var battle=CampaignCitySiege.battle(o.zone);
+				if(battle==null)continue;
+				BOARD.take(o);
+				var town=BOARD.town(o.zone);
+				if(town==null || BOARD.liveTotal()+sd.escorts.size()>=SiegeTankPlan.CAP || battle.foe.escortCount()==0)continue;
+                if(SPAWNER.activeTown!=o.zone){
+                    SPAWNER.activeTown=o.zone;
+                    SPAWNER.defense=CampaignCitySiege.defense(l,o.zone);
+                    SPAWNER.live=live[o.zone];
+                    SPAWNER.nReady=SPAWNER.zReady=SPAWNER.tankReady=SPAWNER.ifvReady=true;
+                    for(var unit:d.units.values())if(siege(unit) && unit.alive() && SiegeTankPlan.zoneOf(unit.group)==o.zone){
+                        if(CityDefense.IFV.equals(unit.blueprint))SPAWNER.ifvReady=false;
+                        else if(CityDefense.N54.equals(unit.blueprint))SPAWNER.tankReady=false;
+                        else if(CityDefense.Z90.equals(unit.blueprint))SPAWNER.zReady=false;
+                        else SPAWNER.nReady=false;
+                    }
+                }
+				if(SPAWNER.spawn(town,battle.foe.focus,battle.foe.focus)){
+					live[o.zone]++;
+					BOARD.live(live);
+				}
+			}
             SiegeTankPlan.consume(BOARD, already, px, pz, px.length, SPAWNER);
         } finally {
             SPAWNER.d = null;

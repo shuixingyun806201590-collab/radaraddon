@@ -291,7 +291,7 @@ public final class CampaignBodies {
         if(u.task.equals("RAID"))return u.lastKnown.add(0,u.kind==CampaignKind.BOMBER?160:220,0);
         if(u.task.equals("RETAKE")||u.task.equals("SUPPLY"))return u.lastKnown.add(0,40,0);
         if(u.task.equals("EGRESS"))return new Vec3(u.lastKnown.x,u.pos.y,u.lastKnown.z);
-        if(u.hostile!=null)return u.lastKnown.add(0,u.kind==CampaignKind.HELI?40:100,0);
+        if(u.hostile!=null || CampaignCitySiege.directedFlight(u))return u.lastKnown.add(0,u.kind==CampaignKind.HELI?40:100,0);
         if(u.regionGoal!=null && RegionAir.available(u))return u.regionGoal;
         Vec3 wp=CampaignPatrol.point(d,u);if(wp!=null)return wp;
         double phase=d.clock/2400d+u.group*.9;return u.home.add(Math.cos(phase)*1400,0,Math.sin(phase)*1400);
@@ -750,6 +750,22 @@ public final class CampaignBodies {
         if(AirRoute.runwayMotion(u)||CampaignShell.wants(l,d,u))CampaignShell.enter(l,d,u,ship);
         d.setDirty();return true;
     }
+    static void cancelFlight(ServerLevel l,CampaignSavedData d,CampaignUnit u){
+        long id=u.shipId;
+        if(id>0 && slugged(l,id,u) && !com.yourname.radaraddon.arena.TaovAiBridge.availableNow().contains(id)){
+            Object ship=VsPhysics.shipById(l,id);
+            if(VsPhysics.knownElsewhere(l,ship) || com.yourname.radaraddon.blueprint.BlueprintIO.hasPlayerOnShip(l,ship))return;
+            CampaignAiPilots.release(l,id,ship,"取消城区任务");
+            TEARDOWN.add(id);
+            try{AiCombatMass.discardAi(l,id);VS2ShipOps.deleteShipById(l,id);}
+            finally{TEARDOWN.remove(id);}
+            if(VsPhysics.shipById(l,id)!=null)return;
+        }
+        revert(l,d,u,false);
+        u.retired=true;
+    }
+
+
     static boolean virtualize(ServerLevel l,CampaignSavedData d,CampaignUnit u){
         Object ship=VsPhysics.shipById(l,u.shipId);if(ship==null)return false;
         if(com.yourname.radaraddon.blueprint.BlueprintIO.hasPlayerOnShip(l,ship)){u.diagnostic="occupied_ship";return false;}

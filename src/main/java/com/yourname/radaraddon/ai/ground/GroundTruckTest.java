@@ -8,6 +8,7 @@ import com.yourname.radaraddon.ai.ground.body.GroundS50Site;
 import com.yourname.radaraddon.ai.ground.body.GroundTankSpawner;
 import com.yourname.radaraddon.ai.ground.core.GroundCores;
 import com.yourname.radaraddon.ai.ground.guards.GroundGuardCombat;
+import com.yourname.radaraddon.ai.ground.guards.N1000BatterySensor;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.CommandSourceStack;
@@ -35,9 +36,18 @@ public final class GroundTruckTest {
     private static BionicPatrol patrol;
     private GroundTruckTest() {}
 
+    private static LiteralArgumentBuilder<CommandSourceStack> engage(String name,N1000BatterySensor.Mode mode){
+        return Commands.literal(name).executes(c->{
+            String result=N1000BatterySensor.status(c.getSource().getLevel(),mode);
+            c.getSource().sendSuccess(()->Component.literal(result),mode!=null);
+            return 1;
+        });
+    }
+
     @SubscribeEvent
     public static void register(RegisterCommandsEvent event) {
         event.getDispatcher().register(Commands.literal("radar_ai").requires(s -> s.hasPermission(2))
+                .then(com.yourname.radaraddon.ai.AiSpawnCommands.node())
                 .then(Commands.literal("bionic")
                         .then(Commands.literal("clear").executes(c -> recall(c.getSource())))
                         .then(Commands.literal("spawn").executes(c -> spawn(c.getSource(),"s50",false,true))))
@@ -51,7 +61,10 @@ public final class GroundTruckTest {
                                 .then(Commands.literal("off").executes(c -> s50(c.getSource(),false)))))
                 .then(guardCommands("n54"))
                 .then(guardCommands("n90m"))
-                .then(guardCommands("n1000"))
+                .then(guardCommands("n1000").then(Commands.literal("engage").requires(s->s.hasPermission(2))
+                        .then(engage("fired_only",N1000BatterySensor.Mode.FIRED_ONLY))
+                        .then(engage("always",N1000BatterySensor.Mode.ALWAYS))
+                        .then(engage("status",null))))
                 .then(guardCommands("z90m"))
                 .then(Commands.literal("truck").then(Commands.literal("spawn").executes(c -> spawn(c.getSource(),"truck"))))
                 .then(Commands.literal("ifv8").then(Commands.literal("spawn").executes(c -> spawn(c.getSource(),"ifv8")))));
