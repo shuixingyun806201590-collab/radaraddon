@@ -36,7 +36,7 @@ public final class FalloutFilm {
         if (!(strength > 0.0f) || ParticleWaterDepth.skipFrame()) return;
         var main = mc.getMainRenderTarget();
         if (main.frameBufferId <= 0 || main.width < 2 || main.height < 2) return;
-        STATE.save();
+        STATE.save(1, 0, 1, false); // scene on unit 0
         try {
             if (program == null) {
                 program = new CloudProgram("fallout_film.frag");
@@ -62,7 +62,6 @@ public final class FalloutFilm {
             glDisable(GL_DEPTH_TEST);
             glDepthMask(false);
             glDisable(GL_CULL_FACE);
-            glDisable(GL_BLEND);
             glBindVertexArray(vao);
             program.use();
             program.integer("Scene", 0);

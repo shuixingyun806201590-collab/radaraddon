@@ -30,6 +30,10 @@ import static org.lwjgl.opengl.GL33C.*;
 public final class CumulusRenderer {
  private static final CloudPixelUnpack UNPACK=new CloudPixelUnpack();
     private static final CloudGlState STATE = new CloudGlState();
+    private static final int DEPTH_2D = 1 << 0 | 1 << 1 | 1 << 6; // scene, far terrain, DH
+    private static final int VOLUME_3D = 1 << 4 | 1 << 5; // noise and shape
+    // Resolved color/metadata, wet map or water coverage, ground shadow and eye state.
+    private static final int CLOUD_2D = DEPTH_2D | 1 << 2 | 1 << 3 | 1 << 7 | 1 << 8 | 1 << 9;
     private static final Matrix4f INVERSE_PROJECTION = new Matrix4f(), INVERSE_VIEW = new Matrix4f();
     private static final Matrix4f PREVIOUS = new Matrix4f(), CURRENT = new Matrix4f();
     private static final Matrix4f PREVIOUS_INVERSE = new Matrix4f();
@@ -95,7 +99,7 @@ public final class CumulusRenderer {
         }
         if (world != level) { FRAME_BUDGET.reset(); world = level; validHistory = false; CloudGroundShadow.invalidate(); CloudTerrain.reset(); }
         if (march != null) { FarFxDepth.request(); RegionalPrecipitationRenderer.prepare(event); StormWeatherVisual.prepare(event); return; }
-        STATE.save();
+        STATE.saveTextures(0, 1 << 2 | 1 << 5, false); // createNoise only uploads
         try {
             if (march == null) {
                 march = new CloudProgram("cumulus.frag");
@@ -109,7 +113,7 @@ public final class CumulusRenderer {
         } catch (Exception error) {
             failed = true; frameActive = false;
             LogUtils.getLogger().error("[Cumulus] initialization failed", error);
-        } finally { STATE.restore(); }
+        } finally { STATE.restoreTextures(); }
         RegionalPrecipitationRenderer.prepare(event); StormWeatherVisual.prepare(event);
     }
 
@@ -129,7 +133,7 @@ public final class CumulusRenderer {
         if (stage == RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES && !cloudReady) {
             // Ground, cutouts and opaque entity batches have depth here. Glass sheets and
             // translucent chunk geometry are still to come, including Fabulous composition.
-            STATE.save();
+            STATE.save(CLOUD_2D, VOLUME_3D, 2, true);
             try {
                 int requested = DhGroundConfig.cloudQuality();
                 int grid = ADAPT ? FRAME_BUDGET.sample(System.nanoTime(), main.width, main.height, requested,
@@ -170,8 +174,14 @@ public final class CumulusRenderer {
             } catch (RuntimeException error) { failFrame(error); }
         } else if (stage == RenderLevelStageEvent.Stage.AFTER_LEVEL) {
             if (effectsDepthReady) {
-                STATE.save();
-                try { drawEffects(event); }
+                boolean prefix = CloudPrefixVolume.needsDispatch();
+                boolean rain = RegionalPrecipitationRenderer.needsDraw();
+                boolean draw = rain || StormWeatherVisual.needsDraw();
+                int units = DEPTH_2D | (prefix ? 1 << 8 | 1 << 9 : 0) | (draw ? 1 << 3 : 0);
+                // Rain's buffer texture on unit 2 has its own scope in RainColumnStream.
+                if (rain && ShipRainRoof.INSTANCE.active()) units |= 1 << 7;
+                STATE.save(units, prefix ? VOLUME_3D : 0, draw ? 1 : 0, draw);
+                try { drawEffects(event, draw); }
                 catch (Exception error) { failFrame(error); }
                 finally { STATE.restore(); }
             }
@@ -197,7 +207,7 @@ public final class CumulusRenderer {
 
     private static void setupDraw() {
         glDisable(GL_SCISSOR_TEST); glDisable(GL_DEPTH_TEST); glDepthMask(false);
-        glDisable(GL_CULL_FACE); glDisable(GL_BLEND);
+        glDisable(GL_CULL_FACE);
         glBindVertexArray(vao);
     }
 
@@ -214,6 +224,7 @@ public final class CumulusRenderer {
         boolean precipitationActive = RegionalPrecipitationRenderer.active();
         if (previousPrecipitation != precipitationActive) validHistory = false;
         boolean fullRefresh = !validHistory;
+        if (!fullRefresh) STATE.saveHistory();
         double sunAngle = mc.level.getSunAngle(event.getPartialTick());
         Vec3 light = mc.level.getCloudColor(event.getPartialTick());
         float seaLevel = mc.level.getSeaLevel();
@@ -318,7 +329,7 @@ public final class CumulusRenderer {
      * resolved clouds only where a successful water fragment replaced the backdrop. */
     public static void repairFarWater(RenderLevelStageEvent event, int coverageTexture, int farDepthTexture) {
         if (!active() || !cloudReady || effectsDepthReady || coverageTexture == 0 || farDepthTexture == 0) return;
-        STATE.save();
+        STATE.save(CLOUD_2D, VOLUME_3D, waterGrid ? 2 : 1, true);
         try {
             setupDraw();
             // Resolve already consumed the previous history. Its target is now scratch
@@ -365,20 +376,20 @@ public final class CumulusRenderer {
                 com.yourname.radaraddon.weather.client.WeatherClientState.localWetness());
         composite.integer("WetGround", 7);
         composite.integer("WaterCoverage", 7); composite.integer("RepairWaterOnly", coverageTexture == 0 ? 0 : 1);
-        glEnable(GL_BLEND); glBlendEquationSeparate(GL_FUNC_ADD, GL_FUNC_ADD);
-        glBlendFuncSeparate(GL_ONE, GL_ONE_MINUS_SRC_ALPHA, GL_ZERO, GL_ONE);
+        CloudGlState.composite();
         if (coverageTexture == 0) DhGroundComposite.gpuBegin(DhGroundComposite.CLOUD_COMPOSITE);
         try { glDrawArrays(GL_TRIANGLES, 0, 3); }
         finally { if (coverageTexture == 0) DhGroundComposite.gpuEnd(DhGroundComposite.CLOUD_COMPOSITE); }
     }
 
-    private static void drawEffects(RenderLevelStageEvent event) throws java.io.IOException {
+    private static void drawEffects(RenderLevelStageEvent event, boolean draw) throws java.io.IOException {
         var mc = Minecraft.getInstance();
         var level = mc.level;
         float partialTick = event.getPartialTick();
         Vec3 camera = event.getCamera().getPosition();
         long gameTime = level.getGameTime();
-        setupDraw();
+        // prepare() allocates its texture on the active unit. Use a saved depth slot.
+        glActiveTexture(GL_TEXTURE0);
         CloudProgram prefix = CloudPrefixVolume.prepare(width, height);
         if (prefix != null) {
             prefix.use(); effectDepthInputs(prefix);
@@ -388,9 +399,11 @@ public final class CumulusRenderer {
             try { CloudPrefixVolume.dispatch(INVERSE_PROJECTION, sceneDepth); }
             finally { DhGroundComposite.gpuEnd(DhGroundComposite.CLOUD_PREFIX); }
         }
+        if (!draw) return;
+        setupDraw();
         glBindFramebuffer(GL_FRAMEBUFFER, mc.getMainRenderTarget().frameBufferId);
         glViewport(0, 0, width, height);
-        glBlendEquationSeparate(GL_FUNC_ADD, GL_FUNC_ADD);
+        CloudGlState.composite();
         CloudProgram lightning=StormWeatherVisual.program();
         if(lightning!=null){lightning.use();effectDepthInputs(lightning);StormWeatherVisual.draw(CURRENT,INVERSE_VIEW,camera,gameTime,partialTick,width,height);}
         CloudProgram precipitation=RegionalPrecipitationRenderer.drawProgram();

@@ -71,12 +71,13 @@ public final class ShaderPipelineCompat {
 		return irisLoaded;
 	}
 
-	/** Forge brackets menu and paused rendering too. Outside a frame always query the live API. */
+	/** Client ticks after END share this sample. Only the next render START invalidates it. */
 	@SubscribeEvent(priority = EventPriority.HIGHEST)
 	public static void renderTick(TickEvent.RenderTickEvent event) {
+		if (event.phase != TickEvent.Phase.START) return;
 		framePack = UNSAMPLED;
 		frameEmissive = UNSAMPLED;
-		frameThread = event.phase == TickEvent.Phase.START ? Thread.currentThread() : null;
+		frameThread = Thread.currentThread();
 	}
 
 	/** 光影包真正开着（装了 Oculus 但没选包时为 false）。 */

@@ -62,6 +62,9 @@ public final class ShaderCheck {
         api.shadow = true;
         check(shadowPass(), "same frame shadow");
         renderTick(end);
+        api.active = false;
+        api.name = "other.zip";
+        check(confirmedPackInUse() && emissivePack() && queries == 1 && names == 1, "client tick shares both samples");
 
         api = new ShaderCheck();
         api.active = true;
@@ -79,7 +82,10 @@ public final class ShaderCheck {
         check(other.get() && packInUse() && !emissivePack(), "off-thread query does not read or replace the frame");
         renderTick(end);
         api.active = false;
-        check(!packInUse(), "switch between frames");
+        check(packInUse(), "client tick retains render thread sample");
+        renderTick(start);
+        check(!packInUse(), "switch on next render start");
+        renderTick(end);
 
         api.fail = true;
         renderTick(start);

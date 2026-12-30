@@ -6,6 +6,7 @@ import com.mojang.blaze3d.vertex.VertexBuffer;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.dhground.DhGroundConfig;
 import com.yourname.radaraddon.dhground.DhGroundObjectChunk;
+import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -31,7 +32,9 @@ final class DhGroundObjectCoarse {
     private static final Long2ObjectLinkedOpenHashMap<DhGroundObjectCoarseChunk> CACHE = new Long2ObjectLinkedOpenHashMap<>();
     private static final Map<Long, DhGroundObjectLive> LIVE = new HashMap<>();
     private static final DhGroundObjectFirstPage FIRST = new DhGroundObjectFirstPage();
-    private static final Map<Long, Long> VERSIONS = new HashMap<>();
+    // Includes every LIVE page and every CPU-only candidate. Rotate this index, never draw or eviction order.
+    private static final Long2ObjectLinkedOpenHashMap<Long> VERSIONS = new Long2ObjectLinkedOpenHashMap<>();
+    private static final ArrayDeque<DhGroundObjectLive> CLOSING = new ArrayDeque<>(2);
     private static final Map<Long, Integer> STEPS = new HashMap<>(), MINIMUM_STEP = new HashMap<>();
     // Do not publish a desired LOD until the complete replacement is on the GPU.
     private static final Map<Long, Integer> MASKS = new HashMap<>();
@@ -52,7 +55,11 @@ final class DhGroundObjectCoarse {
     private static long serial, cpuBytes, gpuBytes, committed, rejected;
     private static Vec3 camera = Vec3.ZERO;
     private static long cameraPage = Long.MIN_VALUE;
-    private static int pruneTicker, surfaceCoverage;
+    private static long pruneAfter = Long.MIN_VALUE; // outside valid packed chunk coordinates
+    private static Vec3 pruneAt;
+    private static int pruneDelay, pruneRadius, pagesLeft;
+    private static boolean sweeping;
+    private static int closingPart, surfaceCoverage;
     private static long downgrades;
     private DhGroundObjectCoarse() {}
 
@@ -77,7 +84,7 @@ final class DhGroundObjectCoarse {
         return live == null ? 0 : live.proof.protectedMask(x, z);
     }
     static boolean contains(int x, int z) { return CACHE.containsKey(DhGroundObjectChunk.key(x, z)); }
-    static boolean hasData() { return !CACHE.isEmpty() || !LIVE.isEmpty() || busy || ready != null || staging != null; }
+    static boolean hasData() { return !CACHE.isEmpty() || !VERSIONS.isEmpty() || !CLOSING.isEmpty() || busy || ready != null || staging != null; }
     static boolean stale(DhGroundObjectChunk chunk, boolean authoritative) {
         DhGroundObjectCoarseChunk old = CACHE.get(chunk.key());
         return old != null && ((old.authoritative && !authoritative)
@@ -150,7 +157,7 @@ final class DhGroundObjectCoarse {
                 if (distance >= worst) { worst = distance; victim = cached; }
             }
             if (victim == null) { rejected++; return false; }
-            CACHE.remove(victim.key()); EXPANDED.remove(victim.key()); cpuBytes -= victim.bytes; changed(page(victim.chunkX, victim.chunkZ));
+            evict(victim);
         }
         CACHE.put(chunk.key(), candidate); cpuBytes += candidate.bytes - replaced;
         if (candidate.compact) EXPANDED.remove(chunk.key()); else EXPANDED.add(chunk.key());
@@ -161,7 +168,7 @@ final class DhGroundObjectCoarse {
     }
     static void tick(Vec3 at) {
         camera = at;
-        if (++pruneTicker >= 20) { pruneTicker = 0; prune(); }
+        prune();
         boolean upgrade = DhGroundConfig.meshVisualUpgrade();
         if (upgraded != upgrade) {
             upgraded = upgrade;
@@ -253,7 +260,7 @@ final class DhGroundObjectCoarse {
         return stepForMask(key, mask(key, previous));
     }
     private static void changed(long key) { FIRST.invalidate(key); dirty(key); }
-    private static void dirty(long key) { VERSIONS.put(key, ++serial); DIRTY.add(key); WAITING.remove(key); }
+    private static void dirty(long key) { VERSIONS.put(key, Long.valueOf(++serial)); DIRTY.add(key); WAITING.remove(key); }
     private static DhGroundObjectCoarseChunk[] members(long key) {
         DhGroundObjectCoarseChunk[] chunks = new DhGroundObjectCoarseChunk[256];
         int x = DhGroundObjectChunk.x(key) * 16, z = DhGroundObjectChunk.z(key) * 16;
@@ -278,9 +285,11 @@ final class DhGroundObjectCoarse {
     }
     private static void start() {
         long nearest = 0; double best = Double.POSITIVE_INFINITY;
+        int reach = DhGroundConfig.meshObjectsRadius() + 256;
         Iterator<Long> it = DIRTY.iterator();
         while (it.hasNext()) {
             long key = it.next();
+            if (!near(key, camera, reach)) continue; // cleanup of a distant page can span several ticks
             // Skip up to 256 member lookups for pages that cannot beat this candidate.
             double score = DhGroundObjectClient.FLIGHT.priority(DhGroundObjectChunk.x(key) * 256.0 + 128 - camera.x,
                     DhGroundObjectChunk.z(key) * 256.0 + 128 - camera.z);
@@ -378,11 +387,14 @@ final class DhGroundObjectCoarse {
             if (old != null && replacement.bytes < old.bytes) { DIRTY.addAll(WAITING); WAITING.clear(); }
             STEPS.put(replacement.group, stagingStep);
             MASKS.put(replacement.group, stagingMask);
-            if (FIRST.complete(replacement.group, upload.built.version, VERSIONS.get(replacement.group))) DIRTY.remove(replacement.group);
+            boolean latest = FIRST.complete(replacement.group, upload.built.version, VERSIONS.get(replacement.group));
+            if (latest) DIRTY.remove(replacement.group);
             staging = null; committed++;
             DhGroundObjectClient.parentCommitted();
             if (replacement.chunks.length == 0) {
-                LIVE.remove(replacement.group); VERSIONS.remove(replacement.group); STEPS.remove(replacement.group); MASKS.remove(replacement.group);
+                // An empty first build may finish after new neighbours arrived. Keep their version and DIRTY together.
+                if (latest) VERSIONS.remove(replacement.group);
+                LIVE.remove(replacement.group); STEPS.remove(replacement.group); MASKS.remove(replacement.group);
                 MINIMUM_STEP.remove(replacement.group); FINE_PARENTS.remove(replacement.group);
             }
         }
@@ -418,24 +430,78 @@ final class DhGroundObjectCoarse {
         DhGroundObjectUpload upload = staging; staging = null; if (upload == null) return;
         for (DhGroundObjectGpuPart part : upload.parts) DhGroundObjectClient.close(part); upload.built.release();
     }
+    private static void evict(DhGroundObjectCoarseChunk victim) {
+        pruneDelay = 0;
+        long key = victim.key();
+        if (key == pruneAfter) {
+            var keys = CACHE.keySet().iterator(key);
+            keys.previousLong();
+            pruneAfter = keys.hasPrevious() ? keys.previousLong() : Long.MIN_VALUE;
+        }
+        CACHE.remove(key); EXPANDED.remove(key); cpuBytes -= victim.bytes; changed(page(victim.chunkX, victim.chunkZ));
+    }
     private static void prune() {
         int radius = DhGroundConfig.meshObjectsRadius();
-        Iterator<DhGroundObjectCoarseChunk> it = CACHE.values().iterator();
-        while (it.hasNext()) {
-            DhGroundObjectCoarseChunk c = it.next();
-            if (chunkDistance(c.chunkX, c.chunkZ, camera) < (radius + 512.0) * (radius + 512.0)) continue;
-            it.remove(); EXPANDED.remove(c.key()); cpuBytes -= c.bytes; changed(page(c.chunkX, c.chunkZ));
+        // At rest retain the old 20-tick cadence. Never pause an unfinished sweep or restart its cursor on motion.
+        if (pruneDelay > 0) pruneDelay--;
+        boolean stationary = pruneAt != null && radius == pruneRadius && pruneAt.x == camera.x && pruneAt.z == camera.z;
+        if (!sweeping) {
+            if (pruneDelay > 0 && stationary) return;
+            pruneAt = camera; pruneRadius = radius; pruneDelay = 20; pagesLeft = VERSIONS.size();
         }
-        Iterator<DhGroundObjectLive> shown = LIVE.values().iterator();
-        while (shown.hasNext()) {
-            DhGroundObjectLive live = shown.next(); if (near(live.group, camera, radius + 256)) continue;
-            shown.remove(); retire(live); DIRTY.remove(live.group); WAITING.remove(live.group); VERSIONS.remove(live.group); STEPS.remove(live.group); MASKS.remove(live.group); MINIMUM_STEP.remove(live.group); FINE_PARENTS.remove(live.group);
+        long start = System.nanoTime();
+        double limit = (radius + 512.0) * (radius + 512.0);
+        // Resume after the last retained key, even across rehashes. Never keep an iterator between ticks.
+        var keys = pruneAfter == Long.MIN_VALUE ? CACHE.keySet().iterator() : CACHE.keySet().iterator(pruneAfter);
+        long lastGroup = Long.MIN_VALUE;
+        for (int n = 0, removed = 0; n < 4096 && removed < 128 && keys.hasNext(); n++) {
+            if ((n & 31) == 0 && n != 0 && System.nanoTime() - start >= 300_000L) break;
+            long key = keys.nextLong();
+            int x = DhGroundObjectChunk.x(key), z = DhGroundObjectChunk.z(key);
+            long group = page(x, z);
+            if (chunkDistance(x, z, camera) < limit) {
+                pruneAfter = key;
+                // A turn back can bring retained samples into range after their GPU page was retired.
+                if (lastGroup != group && !VERSIONS.containsKey(group)) dirty(group);
+                lastGroup = group;
+                continue;
+            }
+            cpuBytes -= CACHE.get(key).bytes;
+            keys.remove(); EXPANDED.remove(key); removed++;
+            if (VERSIONS.containsKey(group)) changed(group);
         }
-        // Cancel metadata-only candidates too; an unbuilt/out-of-budget page is not present in LIVE.
-        Iterator<Long> versions = VERSIONS.keySet().iterator();
-        while (versions.hasNext()) {
-            long key = versions.next(); if (near(key, camera, radius + 512)) continue;
-            FIRST.invalidate(key); versions.remove(); DIRTY.remove(key); WAITING.remove(key); STEPS.remove(key); MASKS.remove(key); MINIMUM_STEP.remove(key); FINE_PARENTS.remove(key);
+        sweeping = keys.hasNext();
+        if (!sweeping) pruneAfter = Long.MIN_VALUE;
+
+        // Always advance the independent page sweep, even if all of the CPU slice was needed.
+        int visits = Math.min(128, VERSIONS.size());
+        pagesLeft -= visits;
+        for (int n = visits; n > 0; n--) {
+            long key = VERSIONS.firstLongKey();
+            boolean live = LIVE.containsKey(key);
+            boolean retained = near(key, camera, radius + (live ? 256 : 512));
+            if (retained || (live && CLOSING.size() >= 2)) {
+                if (!retained) pagesLeft = VERSIONS.size(); // revisit the deferred retirements
+                VERSIONS.getAndMoveToLast(key);
+                continue;
+            }
+            if (live) CLOSING.addLast(LIVE.remove(key));
+            FIRST.invalidate(key); VERSIONS.removeFirst(); DIRTY.remove(key); WAITING.remove(key);
+            STEPS.remove(key); MASKS.remove(key); MINIMUM_STEP.remove(key); FINE_PARENTS.remove(key);
+        }
+        closeRetired(4);
+        sweeping |= pagesLeft > 0 || !CLOSING.isEmpty();
+    }
+    // A single page can contain many VBOs. Keep it charged against the GPU cap until its final close.
+    private static void closeRetired(int allowance) {
+        while (!CLOSING.isEmpty()) {
+            DhGroundObjectLive page = CLOSING.peekFirst();
+            while (closingPart < page.parts.size()) {
+                if (allowance-- == 0) return;
+                DhGroundObjectClient.close(page.parts.get(closingPart++));
+            }
+            gpuBytes -= page.bytes;
+            CLOSING.removeFirst(); closingPart = 0;
         }
     }
     static void clearPrepared() { DRAW.clear(); surfaceCoverage = 0; }
@@ -487,6 +553,9 @@ final class DhGroundObjectCoarse {
             if (worker != null) worker.getQueue().clear();
         }
         if (ready != null) { ready.release(); ready = null; } abort();
+        closeRetired(Integer.MAX_VALUE);
+        pruneAfter = Long.MIN_VALUE;
+        pruneAt = null; pruneDelay = pagesLeft = 0; sweeping = false;
         for (DhGroundObjectLive live : LIVE.values()) retire(live);
         FIRST.clear();
         CACHE.clear(); EXPANDED.clear(); LIVE.clear(); DIRTY.clear(); WAITING.clear(); VERSIONS.clear(); STEPS.clear(); MASKS.clear(); MINIMUM_STEP.clear(); FINE_PARENTS.clear(); DRAW.clear();

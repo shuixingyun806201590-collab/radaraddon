@@ -21,7 +21,10 @@ public class FleetMissileRenderer<T extends Entity> extends EntityRenderer<T> {
   if(release!=null){drawYaw=release.yRot();drawPitch=release.xRot();}
   p.mulPose(Axis.YP.rotationDegrees(drawYaw));p.mulPose(Axis.XP.rotationDegrees(-90-drawPitch));
   SamModels.lod(SamModels.far(p,64)); // far missiles: icon mesh
-  try{FleetModels.missile(FleetRound.of(e),age+pt,e instanceof FleetCruisemissileEntity f?f.detached():0,p,b,light,OverlayTexture.NO_OVERLAY);}finally{SamModels.lod(false);}
+  try{
+   var round=FleetRound.of(e);
+   if(round.sam())SamModels.missile(round,p,b,light,OverlayTexture.NO_OVERLAY,true);
+   else FleetModels.missile(round,age+pt,e instanceof FleetCruisemissileEntity f?f.detached():0,p,b,light,OverlayTexture.NO_OVERLAY);}finally{SamModels.lod(false);}
   p.popPose();super.render(e,yaw,pt,p,b,light);
  }
 }

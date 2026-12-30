@@ -2,6 +2,8 @@ package com.yourname.radaraddon.cannon.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.renderer.MultiBufferSource;
+import org.joml.Vector3f;
 import com.mojang.math.Axis;
 import com.yourname.radaraddon.cannon.*;
 import java.util.ArrayList;
@@ -24,8 +26,9 @@ import net.minecraftforge.client.model.data.ModelData;
 final class CannonBeltModel extends BakedModelWrapper<BakedModel> {
     private final BeltPath path;
     private final List<BakedQuad> fixed;
-    private final BakedQuad[] shell, clips, window;
-    private final BakedQuad[][] bands = new BakedQuad[CannonAmmo.values().length][8];
+    private final float[] shell, clips, window;
+    private final float[][] bands = new float[CannonAmmo.values().length][];
+    private final Vector3f pos = new Vector3f(), normal = new Vector3f();
 
     boolean matches(BakedModel model) { return originalModel == model; }
 
@@ -50,19 +53,22 @@ final class CannonBeltModel extends BakedModelWrapper<BakedModel> {
             else base.add(input.get(i));
         }
         fixed = List.copyOf(base);
-        window = glass.toArray(BakedQuad[]::new);
-        shell = input.subList(path.firstShell, path.firstShell+path.facesPerShell).toArray(BakedQuad[]::new);
-        clips = path.firstClip<0 ? sleeves() :
-                input.subList(path.firstClip, path.firstClip+path.facesPerClip).toArray(BakedQuad[]::new);
+        window = unpack(glass.toArray(BakedQuad[]::new));
+        var rounds = input.subList(path.firstShell, path.firstShell+path.facesPerShell).toArray(BakedQuad[]::new);
+        shell = unpack(rounds);
+        clips = unpack(path.firstClip<0 ? sleeves(rounds, path) :
+                input.subList(path.firstClip, path.firstClip+path.facesPerClip).toArray(BakedQuad[]::new));
         var atlas = Minecraft.getInstance().getTextureAtlas(InventoryMenu.BLOCK_ATLAS);
         for (var ammo : CannonAmmo.values()) {
             String id = "block/ammo_" + ammo.name().toLowerCase(java.util.Locale.ROOT);
             var sprite = atlas.apply(new ResourceLocation("radaraddon", id));
             // Centre each subpixel facet on the identification stripe in the supply window.
+            var stripe = new BakedQuad[8];
             for (int i=0; i<8; i++) {
-                var q = shell[16+i];
-                bands[ammo.ordinal()][i] = strip(q,q.getVertices().clone(),sprite,9.5f,39.5f,4);
+                var q = rounds[16+i];
+                stripe[i] = strip(q,q.getVertices().clone(),sprite,9.5f,39.5f,4);
             }
+            bands[ammo.ordinal()] = unpack(stripe);
         }
     }
 
@@ -90,7 +96,7 @@ final class CannonBeltModel extends BakedModelWrapper<BakedModel> {
 
     // Three early feeds have uninterrupted guides. Form both travelling collars from the
     // existing eight-sided case profile, leaving the two continuous rails untouched.
-    private BakedQuad[] sleeves() {
+    private static BakedQuad[] sleeves(BakedQuad[] shell, BeltPath path) {
         var result = new BakedQuad[16];
         float x=path.x(.5f)/16, y=path.y(.5f)/16, z=path.z(.5f)/16;
         for (int i=0; i<16; i++) {
@@ -108,16 +114,65 @@ final class CannonBeltModel extends BakedModelWrapper<BakedModel> {
         return result;
     }
 
-    void draw(AircraftCannonBlockEntity gun, float partial, PoseStack stack, VertexConsumer out, int light, int overlay) {
+    // Same white tint, baked light floor and signed normals as the original quad consumer.
+    private static final int STRIDE=9, FACE=4*STRIDE;
+    private static float[] unpack(BakedQuad[] faces) {
+        float[] data=new float[faces.length*FACE];
+        int j=0;
+        for (var face:faces) {
+            int[] raw=face.getVertices();
+            int stride=raw.length/4;
+            var dir=face.getDirection();
+            int n=0;
+            for (int i=0;i<raw.length;i+=stride) {
+                data[j++]=Float.intBitsToFloat(raw[i]);
+                data[j++]=Float.intBitsToFloat(raw[i+1]);
+                data[j++]=Float.intBitsToFloat(raw[i+2]);
+                data[j++]=Float.intBitsToFloat(raw[i+4]);
+                data[j++]=Float.intBitsToFloat(raw[i+5]);
+                int packed=raw[i+7]&0xffffff;
+                if(packed!=0) n=packed;
+                data[j++]=n==0 ? dir.getStepX() : (byte)n/127f;
+                data[j++]=n==0 ? dir.getStepY() : (byte)(n>>8)/127f;
+                data[j++]=n==0 ? dir.getStepZ() : (byte)(n>>16)/127f;
+                data[j++]=Float.intBitsToFloat(raw[i+6]);
+            }
+        }
+        return data;
+    }
+
+    private void emit(float[] data, int from, int to, PoseStack.Pose pose, VertexConsumer out, int light, int overlay) {
+        for (int j=from;j<to;j+=STRIDE) {
+            pose.pose().transformPosition(data[j],data[j+1],data[j+2],pos);
+            pose.normal().transform(data[j+5],data[j+6],data[j+7],normal);
+            int baked=Float.floatToRawIntBits(data[j+8]);
+            int lit=baked==0 ? light : Math.max(light&65535,baked&65535) | (Math.max(light>>>16,baked>>>16)<<16);
+            out.vertex(pos.x,pos.y,pos.z,1,1,1,1,data[j+3],data[j+4],overlay,lit,normal.x,normal.y,normal.z);
+        }
+    }
+
+    void draw(AircraftCannonBlockEntity gun, float partial, PoseStack stack, MultiBufferSource buffers, int light, int overlay) {
         if (fixed==null) return;
         float advance=gun.beltAdvance(partial);
         float quiver=gun.beltQuiver(partial);
-        if (gun.rounds()>0)
-            for (var quad : window) out.putBulkData(stack.last(),quad,1,1,1,light,overlay);
         int first=(int)advance;
-        for (int index=first; index<=first+path.open; index++) {
-            CannonAmmo round=gun.beltRound(index);
+        // At most eleven visible slots. Four bits per slot including the empty sentinel.
+        long sequence=0;
+        for (int i=0;i<=path.open;i++) {
+            CannonAmmo round=gun.beltRound(first+i);
             if (round==null) break;
+            sequence|=(long)(round.ordinal()+1)<<(4*i);
+        }
+        if (sequence==0 && (gun.rounds()==0 || window.length==0)) return;
+        if (!CannonBeltBuffer.draw(this,gun,buffers,stack,light,overlay,advance,quiver,sequence))
+            write(stack,buffers.getBuffer(RenderType.cutout()),light,overlay,gun.rounds(),advance,quiver,sequence);
+    }
+
+    void write(PoseStack stack, VertexConsumer out, int light, int overlay, int rounds,
+               float advance, float quiver, long sequence) {
+        if (rounds>0) emit(window,0,window.length,stack.last(),out,light,overlay);
+        for (int index=(int)advance;sequence!=0;index++,sequence>>>=4) {
+            var band=bands[(int)(sequence&15)-1];
             float s=path.open-.5f+advance-index;
             if (s<=-.45f || s>=path.open+.45f) continue;
             // Dip beneath each rib and both compression lips. The cartridge only translates,
@@ -131,17 +186,15 @@ final class CannonBeltModel extends BakedModelWrapper<BakedModel> {
             stack.pushPose();
             stack.translate((x-path.x(.5f))/16,(y-path.y(.5f))/16,(path.z(s)-path.z(.5f))/16);
             var pose=stack.last();
-            var band=bands[round.ordinal()];
-            for (int i=0;i<shell.length;i++) {
-                var quad=i>=16 && i<24 ? band[i-16] : shell[i];
-                out.putBulkData(pose,quad,1,1,1,light,overlay);
-            }
+            emit(shell,0,16*FACE,pose,out,light,overlay);
+            emit(band,0,band.length,pose,out,light,overlay);
+            emit(shell,24*FACE,shell.length,pose,out,light,overlay);
             if (path.firstClip>=0) {
                 stack.translate(path.x(.5f)/16,path.y(.5f)/16,0);
                 stack.mulPose(Axis.ZP.rotation(angle-path.angle(.5f)));
                 stack.translate(-path.x(.5f)/16,-path.y(.5f)/16,0);
             }
-            for (var quad : clips) out.putBulkData(stack.last(),quad,1,1,1,light,overlay);
+            emit(clips,0,clips.length,stack.last(),out,light,overlay);
             stack.popPose();
         }
     }

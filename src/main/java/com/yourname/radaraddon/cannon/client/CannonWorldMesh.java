@@ -62,6 +62,7 @@ final class CannonWorldMesh {
     }
 
     static void clear() {
+        CannonBeltBuffer.clear();
         for (var model : CACHE.values()) {
             if (model.hot!=null) model.hot.close();
             for (var group : model.buffers)

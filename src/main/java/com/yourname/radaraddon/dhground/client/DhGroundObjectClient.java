@@ -42,6 +42,12 @@ public final class DhGroundObjectClient {
     private static final Object GATE = new Object();
     // Mix both halves of packed X/Z keys, retaining insertion order for deterministic eviction.
     private static final Long2ObjectLinkedOpenHashMap<DhGroundObjectChunk> CACHE = new Long2ObjectLinkedOpenHashMap<>();
+    // Detached network snapshots only. Match the server watch's count and byte limits.
+    private static final int MAX_INCOMING = 128;
+    private static final long MAX_INCOMING_BYTES = 4L << 20;
+    private static final Long2ObjectLinkedOpenHashMap<DhGroundObjectChunk> INCOMING = new Long2ObjectLinkedOpenHashMap<>(MAX_INCOMING);
+    private static long incomingBytes;
+    private static boolean replayDropped;
     private static final Set<Long> AUTHORITATIVE = new HashSet<>(), FINE_REJECTED = new HashSet<>();
     private static final DhGroundObjectFirstPage FIRST = new DhGroundObjectFirstPage();
     private static final Map<Long, Long> VERSIONS = new HashMap<>();
@@ -96,10 +102,37 @@ public final class DhGroundObjectClient {
             clearData();
             sessionEpoch = epoch;
         }
-        // Revision zero is a transient roof/road surface, never a replacement for full data.
-        if (chunk.revision == 0) {
-            if (store(chunk, false)) previews++;
-        } else store(chunk, true);
+        enqueue(chunk);
+    }
+
+    private static void enqueue(DhGroundObjectChunk chunk) {
+        long key = chunk.key();
+        DhGroundObjectChunk previous = INCOMING.get(key);
+        // A transient revision-zero preview must never displace a full snapshot. A busy key keeps its FIFO slot.
+        if (previous != null && previous.revision >= chunk.revision) { stale++; return; }
+        INCOMING.put(key, chunk);
+        incomingBytes += bytes(chunk) - (previous == null ? 0 : bytes(previous));
+        while (INCOMING.size() > MAX_INCOMING || incomingBytes > MAX_INCOMING_BYTES) {
+            incomingBytes -= bytes(INCOMING.removeFirst());
+            replayDropped = true;
+        }
+    }
+
+    private static void drainIncoming() {
+        long start = System.nanoTime();
+        for (int n = 0; n < 8 && !INCOMING.isEmpty(); n++) {
+            if (n != 0 && System.nanoTime() - start >= 500_000L) break;
+            DhGroundObjectChunk chunk = INCOMING.removeFirst();
+            incomingBytes -= bytes(chunk);
+            // Recheck the current camera, source authority and both cache revisions at consumption.
+            if (store(chunk, chunk.revision != 0, null) && chunk.revision == 0) previews++;
+        }
+        // The server remembers delivered revisions. Request one normal replay after a burst has drained.
+        if (replayDropped && INCOMING.isEmpty()) { coverageReplay = true; replayDropped = false; }
+    }
+
+    private static void clearIncoming() {
+        INCOMING.clear(); incomingBytes = 0; replayDropped = false;
     }
 
     /** Main-thread handoff from a read-only DH worker. Independent source revisions never supersede server truth. */
@@ -197,10 +230,6 @@ public final class DhGroundObjectClient {
         }
     }
 
-    private static boolean store(DhGroundObjectChunk chunk, boolean authoritative) {
-        return store(chunk, authoritative, null);
-    }
-
     private static boolean store(DhGroundObjectChunk chunk, boolean authoritative,
             DhGroundObjectCoarseChunk prepared) {
         if (Math.abs((long) chunk.chunkX) > 1875000 || Math.abs((long) chunk.chunkZ) > 1875000
@@ -226,24 +255,19 @@ public final class DhGroundObjectClient {
         // tick or visibility update. Invalidate the shortlist on replacement.
         if (old != null) VICTIMS.clear();
         while ((old == null && CACHE.size() >= MAX_CHUNKS) || cpuBytes - replacedBytes + bytes > MAX_CPU_BYTES) {
-            DhGroundObjectChunk victim = null;
             double farthest = chunkScore(chunk.chunkX, chunk.chunkZ, camera);
-            if (old == null) {
-                if (VICTIMS.empty()) {
-                    boolean covered = hasPriorityCoverage();
-                    for (DhGroundObjectChunk cached : CACHE.values()) {
-                        int x = cached.chunkX, z = cached.chunkZ;
-                        VICTIMS.offer(cached, FLIGHT.priority(x * 16.0 + 8 - camera.x, z * 16.0 + 8 - camera.z)
-                                + (covered && ownsColumn(x, z) ? 1e18 : 0));
-                    }
+            if (VICTIMS.empty()) {
+                boolean covered = hasPriorityCoverage();
+                for (DhGroundObjectChunk cached : CACHE.values()) {
+                    if (cached == old) continue;
+                    int x = cached.chunkX, z = cached.chunkZ;
+                    VICTIMS.offer(cached, FLIGHT.priority(x * 16.0 + 8 - camera.x, z * 16.0 + 8 - camera.z)
+                            + (covered && ownsColumn(x, z) ? 1e18 : 0));
                 }
-                victim = VICTIMS.take(farthest);
-            } else for (DhGroundObjectChunk cached : CACHE.values()) {
-                if (cached == old) continue;
-                double distance = chunkScore(cached.chunkX, cached.chunkZ, camera);
-                if (distance >= farthest) { farthest = distance; victim = cached; }
             }
+            DhGroundObjectChunk victim = VICTIMS.take(farthest);
             if (victim == null) {
+                if (old != null) VICTIMS.clear(); // this shortlist excluded the old snapshot
                 if (coarseAccepted && old != null) {
                     // The new truth fits its parent but not this fine working set. Do not rebuild the stale fine
                     // snapshot over that parent forever; keep its LIVE VBO until committedReplacement permits retirement.
@@ -306,6 +330,7 @@ public final class DhGroundObjectClient {
         if (refresh) {
             // The server restarts its nearest-first replay, including equal revisions this cache may have evicted.
             // Existing same-world CPU/GPU truth remains visible during this soft refresh.
+            clearIncoming();
             subscription++;
             heartbeat = 0;
         }
@@ -325,7 +350,7 @@ public final class DhGroundObjectClient {
             }
         }
         if (!on) {
-            if (!CACHE.isEmpty() || !LIVE.isEmpty() || DhGroundObjectDhSource.hasData() || DhGroundObjectCoarse.hasData() || ready != null || staging != null || busy) {
+            if (!INCOMING.isEmpty() || !CACHE.isEmpty() || !LIVE.isEmpty() || DhGroundObjectDhSource.hasData() || DhGroundObjectCoarse.hasData() || ready != null || staging != null || busy) {
                 clearData(); subscription++;
             }
             return;
@@ -345,6 +370,7 @@ public final class DhGroundObjectClient {
         memoryHeld = critical;
         FLIGHT.position(position.x, position.z, tracking);
         tracking = true;
+        if (!critical) drainIncoming();
         if (++sampleTick >= 5) { sampleTick = 0; sampleAhead(false); }
         DhGroundObjectShadows.tick(position);
         DhGroundObjectDhSource.tick(world, connection, position, requestedRadius);
@@ -916,6 +942,7 @@ public final class DhGroundObjectClient {
 
     private static void clearData() {
         DhGroundDhCoverageTexture.invalidatePair();
+        clearIncoming();
         previousFrame = previousWork = heldTicks = 0;
         sampleTick = aheadSamples = worstMissing = worstCached = worstTotal = 0;
         VICTIMS.clear();

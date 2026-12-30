@@ -47,6 +47,9 @@ public final class SamNode {
  }
  public void draw(PoseStack p,VertexConsumer out,int light,int overlay,int mask,float[] ages){draw(p,out,light,overlay,mask,ages,false);}
  public void draw(PoseStack p,VertexConsumer out,int light,int overlay,int mask,float[] ages,boolean icon){
+  draw(p,out,light,overlay,mask,ages,icon,null);
+ }
+ void draw(PoseStack p,VertexConsumer out,int light,int overlay,int mask,float[] ages,boolean icon,SamWorldMesh batch){
   boolean useIcon=icon&&iconQuads!=null;
   List<float[]> visible=useIcon?iconQuads:quads;
   boolean[] visibleFlat=useIcon?iconQuadsFlat:quadsFlat;
@@ -66,8 +69,9 @@ public final class SamNode {
   if(sx!=1||sy!=1||sz!=1)p.scale(sx,sy,sz);
   p.translate(-pivot[0],-pivot[1],-pivot[2]);
   var pose=p.last();
-  SamMeshVertices.draw(visible,visibleFlat,pose,out,light,overlay);
-  for(SamNode child:children)child.draw(p,out,light,overlay,mask,ages,icon);
+  if(batch==null || !batch.draw(visible,visibleFlat,pose,light))
+   SamMeshVertices.draw(visible,visibleFlat,pose,out,light,overlay);
+  for(SamNode child:children)child.draw(p,out,light,overlay,mask,ages,icon,batch);
   p.popPose();
  }
  /** SOLDIER-4A-S: this node's slot in a soldier blend array (pre-order over the model), -1 until numbered. */
