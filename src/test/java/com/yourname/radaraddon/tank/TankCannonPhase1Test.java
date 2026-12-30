@@ -15,12 +15,16 @@ public class TankCannonPhase1Test {
     private static final int[] CALIBERS = {105,120,125};
     private static final Vec3 FORWARD = new Vec3(0,0,1);
 
-    @Test public void profilesExceedAircraftAndStrictlyIncrease() {
+    @Test public void mainGunProfilesIncreaseAndRetainNeedleLengths() {
         CannonVisuals max = CannonVisuals.of(AircraftCannonProfile.SINGLE_75);
         double[] previous = {max.muzzleFlashLen(),max.muzzleFlashLen(),max.shockRingMaxR(),
-                max.tracerWidth(),max.tracerLength(),0};
+                max.tracerWidth(),0,0};
+        // The airborne ribbon stretches independently of the existing tank needle.
+        double[] needleLength = {11,14.5,15.5};
+        int index = 0;
         for (int caliber : CALIBERS) {
             TankGunSpec gun = TankGunSpec.of(caliber);
+            assertEquals(needleLength[index++],gun.tracerLength(),0);
             double[] fields = {gun.fireballDiameter(),gun.spearLength(),gun.dustWaveRadius(),
                     gun.tracerWidth(),gun.tracerLength(),gun.recoilImpulse()};
             for (int i = 0; i < fields.length; ++i) assertTrue(fields[i] > previous[i]);

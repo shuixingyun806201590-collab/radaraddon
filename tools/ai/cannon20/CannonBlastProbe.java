@@ -189,7 +189,7 @@ public final class CannonBlastProbe {
     private static void camera(ViewportEvent.ComputeCameraAngles e) {
         if(done || eye==null) return;
         if(!sky) CameraPositions.setDirector(e.getCamera(),eye);
-        e.setYaw(180);
+        e.setYaw(sky && !SKY_ONLY ? 0 : 180);
         e.setPitch(sky?skyPitch():(float)PITCH);
         e.setRoll(0);
     }
@@ -230,12 +230,13 @@ public final class CannonBlastProbe {
         return n;
     }
 
-    private static void impactFrame(Minecraft mc,float partial) {
+    private static void impactFrame(Minecraft mc,float partial) throws IOException {
         NativeImage frame=render(mc,partial);
         boolean early=sample<=5;
         int a=changed(frame,0,early),b=changed(frame,1,early),c=changed(frame,2,early);
         String info="source="+(rewatch?"client-event-replay":"live")+" t="+sample+" partial="+partial+" pixels="+a+","+b+","+c;
         System.out.println("CBLAST_SAMPLE "+info);
+        if (!rewatch && sample==0 && partial<.5) write(frame,"onset",info);
         // The light round's smoke expires before the large plume reaches its full height.
         if(early && a>=2 && b>8 && c>60 && (double)a*b*c>bestFlash) {
             if(flash!=null) flash.close();
@@ -294,7 +295,7 @@ public final class CannonBlastProbe {
         boolean powered;
         volatile boolean complete;
     }
-    private static BlockPos post(int lane) { return battery.offset(lane==0?-7:7,0,0); }
+    private static BlockPos post(int lane) { return battery.offset((lane==0?-7:7)*(SKY_ONLY?1:-1),0,0); }
     private static float skyPitch() { return third?-54:-67; }
     private static String view() { return third?"3p":"1p"; }
 
@@ -315,20 +316,11 @@ public final class CannonBlastProbe {
     }
 
     private static void range(ServerPlayer player) {
-        if(!third && !SKY_ONLY) {
-            // Dismantle the already photographed fixture so it cannot cross the new sky view.
-            for(int i=0;i<2;i++) level.removeBlock(gun(i),false);
-            for(int x=-31;x<=31;x++) for(int z=-24;z<=22;z++) {
-                int depth=Math.abs(z)<10 && Math.abs(x)<=20 ? 3 : 0;
-                for(int y=-depth;y<=0;y++) {
-                    BlockPos pos=origin.offset(x,y,z);
-                    if(!level.isEmptyBlock(pos)) level.removeBlock(pos,false);
-                }
-            }
-        }
+        // Keep the two ranges on opposite sides of the observer. Late rebuilds of
+        // the impact platform must never obscure a live shot or force a world edit.
         if(!third) {
             level.setDayTime(2600);
-            battery=new BlockPos(origin.getX(),level.getMaxBuildHeight()-218,origin.getZ()+16);
+            battery=new BlockPos(origin.getX(),level.getMaxBuildHeight()-218,origin.getZ()+(SKY_ONLY?16:60));
             for(int i=0;i<2;i++) {
                 var p=post(i);
                 check(level.hasChunksAt(p.offset(-6,-12,-6),p.offset(6,RISE,6)),"sky columns");
@@ -354,8 +346,8 @@ public final class CannonBlastProbe {
         player.getAbilities().flying=true;
         player.onUpdateAbilities();
         player.setDeltaMovement(Vec3.ZERO);
-        Vec3 vantage=Vec3.atCenterOf(battery).add(0,-9,third?18:8);
-        player.teleportTo(level,vantage.x,vantage.y-player.getEyeHeight(),vantage.z,180,skyPitch());
+        Vec3 vantage=Vec3.atCenterOf(battery).add(0,-9,(third?18:8)*(SKY_ONLY?1:-1));
+        player.teleportTo(level,vantage.x,vantage.y-player.getEyeHeight(),vantage.z,SKY_ONLY?180:0,skyPitch());
         System.out.println("CBLAST_SKY "+view()+" playerEye="+vantage+" pitch="+skyPitch()+" battery="+battery+
                 " stopY="+post(0).above(RISE).getY()+" ammo=AP-I");
     }
@@ -467,7 +459,7 @@ public final class CannonBlastProbe {
         trail=baseline=null;
         if(!third) beginSky(mc,true);
         else {
-            check(pictures==(SKY_ONLY?2:5),"picture count");
+            check(pictures==(SKY_ONLY?2:6),"picture count");
             finish(mc,"PASS");
         }
     }
