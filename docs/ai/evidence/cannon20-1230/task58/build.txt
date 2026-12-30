@@ -1,0 +1,26 @@
+15  > Task :writeSealKey
+18  > Task :compileJava
+314  > Task :checkAiSchematicIndex
+317  > Task :verifyAirborneTierAssets
+320  > Task :verifyN001Assets
+323  > Task :verifySapfir23Assets
+326  > Task :writeBuildInfo
+327  IDENTITY CHECK 28decb40a6a3
+330  > Task :processResources
+331  > Task :classes
+332  > Task :jar
+333  > Task :compileTestJava UP-TO-DATE
+334  > Task :processTestResources NO-SOURCE
+335  > Task :testClasses UP-TO-DATE
+338  > Task :test
+340  > Task :downloadMcpConfig
+341  > Task :extractSrg UP-TO-DATE
+342  > Task :createMcpToSrg UP-TO-DATE
+344  > Task :reobfJar
+347  > Task :compileSealtoolJava UP-TO-DATE
+348  > Task :processSealtoolResources NO-SOURCE
+349  > Task :sealtoolClasses UP-TO-DATE
+351  > Task :sealCores
+353  seal [D:\CodexBuilds\cannon1230\build\libs\early-warning-1.0.0-alpha.jar]
+357  sealed D:\CodexBuilds\cannon1230\build\libs\early-warning-1.0.0-alpha.jar
+359  BUILD SUCCESSFUL in 3m 1s

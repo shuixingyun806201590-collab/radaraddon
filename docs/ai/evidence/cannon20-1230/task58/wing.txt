@@ -1,0 +1,15 @@
+ew-turret-1798591245202664806
+4440  CWING_BEGIN private=e3d1f5655eb44938abbd86f721d3d01b mode=static-VS2-client-VFX-preview liveFire=false damage=false
+4449  CWING_SET airframe=6 target=7 parts=125+48
+4475  CWING_CAMERA mode=chase at=(5889.0, 239.30502065858192, 5764.000358577818) FOV=48.0
+4489  CWING_SHOT preview=true close=false lane=0 muzzle=(5884.5, 233.5, 5747.71875) strike=(5884.5, 233.5, 5737.001000000164)
+4490  CWING_SHOT preview=true close=false lane=1 muzzle=(5892.5, 233.5, 5747.25) strike=(5892.5, 233.5, 5737.001000000164)
+4514  CWING_WRITE wing-flash.png source=client-event-preview age=1 partial=0.76
+4515  CWING_SHOT preview=true close=false lane=0 muzzle=(5884.5, 233.5, 5747.71875) strike=(5884.5, 233.5, 5737.001000000164)
+4516  CWING_SHOT preview=true close=false lane=1 muzzle=(5892.5, 233.5, 5747.25) strike=(5892.5, 233.5, 5737.001000000164)
+4517  CWING_WRITE wing-smoke.png source=client-event-preview age=4 partial=0.52
+4518  CWING_CAMERA mode=contact at=(5888.85, 235.63, 5745.8) FOV=40.0
+4540  CWING_SHOT preview=true close=true lane=0 muzzle=(5884.5, 233.5, 5747.71875) strike=(5884.5, 233.5, 5737.001000000164)
+4541  CWING_SHOT preview=true close=true lane=1 muzzle=(5892.5, 233.5, 5747.25) strike=(5892.5, 233.5, 5737.001000000164)
+4547  CWING_WRITE wing-contact.png source=client-event-preview age=1 partial=0.76
+4548  CWING_DONE PASS pictures=3 liveFire=false damage=false

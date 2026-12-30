@@ -1,0 +1,158 @@
+ AGENTS_HANDOFF.md                                  |     2 +-
+ .../yourname/radaraddon/audio/BattleAcoustics.java |    15 +-
+ .../cannon/AircraftCannonBlockEntity.java          |    33 +-
+ .../radaraddon/cannon/AircraftCannonRegistry.java  |     2 +
+ .../yourname/radaraddon/cannon/AutocannonShot.java |    24 +-
+ .../yourname/radaraddon/cannon/BellyTurretAim.java |    61 +-
+ .../cannon/BellyTurretCannonBlockEntity.java       |    58 +-
+ .../yourname/radaraddon/cannon/BlastProfile.java   |    64 +
+ .../yourname/radaraddon/cannon/CannonContact.java  |    35 +
+ .../yourname/radaraddon/cannon/CannonFlight.java   |     9 +-
+ .../yourname/radaraddon/cannon/CannonImpact.java   |     4 +-
+ .../yourname/radaraddon/cannon/CannonImpactFx.java |    37 +-
+ .../radaraddon/cannon/CannonTracePacket.java       |    10 +-
+ .../yourname/radaraddon/cannon/CannonVisuals.java  |    46 +-
+ .../yourname/radaraddon/cannon/TurretLaunch.java   |    58 +
+ .../cannon/client/CannonAudioClient.java           |    23 +-
+ .../radaraddon/cannon/client/CannonBeltModel.java  |    22 +-
+ .../radaraddon/cannon/client/CannonEffects.java    |    96 +-
+ .../radaraddon/cannon/client/CannonFxDraw.java     |    21 +-
+ .../radaraddon/cannon/client/CannonTraces.java     |   278 +-
+ .../radaraddon/cannon/client/TurretSight.java      |    60 +-
+ .../radaraddon/cannon/seat/SeatCannonClient.java   |     1 +
+ .../radaraddon/cannon/seat/SeatCannonNetwork.java  |     2 +-
+ .../radaraddon/cannon/seat/TurretControl.java      |     9 +-
+ .../radaraddon/cannon/seat/TurretInputPacket.java  |    13 +-
+ .../radaraddon/cannon/seat/TurretPosePacket.java   |     6 +-
+ .../radaraddon/client/eo/FlightPhotoFrame.java     |     8 +-
+ .../radaraddon/client/hmd/HudWorldProjector.java   |    27 +
+ .../radaraddon/client/perf/RoundDisplay.java       |    15 +-
+ .../radaraddon/client/rcws/RcwsTracerRenderer.java |    73 +-
+ .../destruction/DestructionExplosion.java          |     5 +
+ .../radaraddon/destruction/DestructionJob.java     |     4 +
+ .../radaraddon/destruction/WeaponDestruction.java  |    17 +-
+ .../destruction/WeaponDestructionService.java      |    11 +-
+ .../radaraddon/destruction/WeaponEntityBlast.java  |     6 +-
+ .../com/yourname/radaraddon/tank/TankGunSpec.java  |     6 +-
+ .../com/yourname/radaraddon/tank/TankShot.java     |     2 +-
+ .../yourname/radaraddon/tank/client/TankAudio.java |    19 +-
+ .../radaraddon/tank/client/TankModels.java         |    54 +-
+ .../radaraddon/tank/client/TankPlumeBatch.java     |    21 +-
+ .../radaraddon/tank/client/TankVisuals.java        |    79 +-
+ .../radaraddon/weaponecho/FarExplosionEcho.java    |     1 +
+ .../models/block/aircraft_cannon_20mm.obj          | 24406 +++++++---
+ .../models/block/aircraft_cannon_30mm.obj          | 25180 +++++++---
+ .../models/block/aircraft_cannon_40mm.obj          | 35179 ++++++++++----
+ .../models/block/aircraft_cannon_40mm_barrel.obj   |  3512 +-
+ .../models/block/aircraft_cannon_40mm_whole.obj    | 38470 ++++++++++-----
+ .../models/block/aircraft_cannon_57mm.obj          | 35471 ++++++++++----
+ .../models/block/aircraft_cannon_57mm_barrel.obj   |  4516 +-
+ .../models/block/aircraft_cannon_57mm_whole.obj    | 39777 +++++++++++-----
+ .../models/block/aircraft_cannon_75mm.obj          | 45040 +++++++++++++-----
+ .../models/block/aircraft_cannon_75mm_barrel.obj   |  2589 +-
+ .../models/block/aircraft_cannon_75mm_whole.obj    | 47453 ++++++++++++++-----
+ .../models/block/aircraft_cannon_rotary_20mm.obj   | 36607 ++++++++++----
+ .../block/aircraft_cannon_rotary_20mm_drum.obj     |  1764 +-
+ .../block/aircraft_cannon_rotary_20mm_whole.obj    | 38262 ++++++++++-----
+ .../radaraddon/models/block/aircraft_hmg_127mm.obj | 42283 ++++++++++++-----
+ .../models/block/belly_turret_cannon_30mm.obj      |  2560 +-
+ .../block/belly_turret_cannon_30mm_barrel.obj      |  5678 ++-
+ .../block/belly_turret_cannon_30mm_pitch.obj       |  4375 +-
+ .../block/belly_turret_cannon_30mm_whole.obj       | 44860 +++++++++++++-----
+ .../models/block/belly_turret_cannon_30mm_yaw.obj  | 33185 +++++++++----
+ .../models/block/heavy_rotary_cannon_30mm.obj      | 41469 +++++++++++-----
+ .../models/block/heavy_rotary_cannon_30mm_drum.obj |  2960 +-
+ .../block/heavy_rotary_cannon_30mm_whole.obj       | 44245 ++++++++++++-----
+ .../radaraddon/models/block/tank_cannon_105mm.json |   215 +-
+ .../radaraddon/models/block/tank_cannon_120mm.json |   278 +-
+ .../radaraddon/models/block/tank_cannon_125mm.json |   248 +-
+ .../models/block/twin_autocannon_30mm.obj          | 30122 ++++++++----
+ .../assets/radaraddon/models/item/ammo_apds.json   |   660 +-
+ .../assets/radaraddon/models/item/ammo_aphe.json   |   660 +-
+ .../assets/radaraddon/models/item/ammo_api.json    |   660 +-
+ .../assets/radaraddon/models/item/ammo_hei.json    |   660 +-
+ .../assets/radaraddon/models/item/ammo_vt.json     |   660 +-
+ .../models/item/heavycannonweaponstation.json      |    23 +-
+ .../item/heavycannonweaponstationbarrel.json       |    23 +-
+ .../radaraddon/models/item/tank_ammo_apfsds.json   |   235 +-
+ .../radaraddon/models/item/tank_ammo_atgm.json     |   271 +-
+ .../radaraddon/models/item/tank_ammo_heatfs.json   |   223 +-
+ .../radaraddon/models/item/tank_ammo_hefrag.json   |   231 +-
+ src/main/resources/assets/radaraddon/sounds.json   |    90 +
+ .../radaraddon/sounds/cannon_mix/charge/105_1.ogg  |   Bin 0 -> 26447 bytes
+ .../radaraddon/sounds/cannon_mix/charge/105_2.ogg  |   Bin 0 -> 25824 bytes
+ .../radaraddon/sounds/cannon_mix/charge/105_3.ogg  |   Bin 0 -> 28403 bytes
+ .../radaraddon/sounds/cannon_mix/charge/105_4.ogg  |   Bin 0 -> 26630 bytes
+ .../radaraddon/sounds/cannon_mix/charge/120_1.ogg  |   Bin 0 -> 28508 bytes
+ .../radaraddon/sounds/cannon_mix/charge/120_2.ogg  |   Bin 0 -> 27605 bytes
+ .../radaraddon/sounds/cannon_mix/charge/120_3.ogg  |   Bin 0 -> 29776 bytes
+ .../radaraddon/sounds/cannon_mix/charge/120_4.ogg  |   Bin 0 -> 29374 bytes
+ .../radaraddon/sounds/cannon_mix/charge/125_1.ogg  |   Bin 0 -> 30400 bytes
+ .../radaraddon/sounds/cannon_mix/charge/125_2.ogg  |   Bin 0 -> 29345 bytes
+ .../radaraddon/sounds/cannon_mix/charge/125_3.ogg  |   Bin 0 -> 30094 bytes
+ .../radaraddon/sounds/cannon_mix/charge/125_4.ogg  |   Bin 0 -> 30247 bytes
+ .../radaraddon/sounds/cannon_mix/charge/127_1.ogg  |   Bin 0 -> 6126 bytes
+ .../radaraddon/sounds/cannon_mix/charge/127_2.ogg  |   Bin 0 -> 6124 bytes
+ .../radaraddon/sounds/cannon_mix/charge/127_3.ogg  |   Bin 0 -> 6321 bytes
+ .../radaraddon/sounds/cannon_mix/charge/127_4.ogg  |   Bin 0 -> 5922 bytes
+ .../radaraddon/sounds/cannon_mix/charge/20_1.ogg   |   Bin 0 -> 10378 bytes
+ .../radaraddon/sounds/cannon_mix/charge/20_2.ogg   |   Bin 0 -> 10152 bytes
+ .../radaraddon/sounds/cannon_mix/charge/20_3.ogg   |   Bin 0 -> 10652 bytes
+ .../radaraddon/sounds/cannon_mix/charge/20_4.ogg   |   Bin 0 -> 10284 bytes
+ .../radaraddon/sounds/cannon_mix/charge/30_1.ogg   |   Bin 0 -> 14443 bytes
+ .../radaraddon/sounds/cannon_mix/charge/30_2.ogg   |   Bin 0 -> 13561 bytes
+ .../radaraddon/sounds/cannon_mix/charge/30_3.ogg   |   Bin 0 -> 14773 bytes
+ .../radaraddon/sounds/cannon_mix/charge/30_4.ogg   |   Bin 0 -> 13336 bytes
+ .../radaraddon/sounds/cannon_mix/charge/40_1.ogg   |   Bin 0 -> 16782 bytes
+ .../radaraddon/sounds/cannon_mix/charge/40_2.ogg   |   Bin 0 -> 16235 bytes
+ .../radaraddon/sounds/cannon_mix/charge/40_3.ogg   |   Bin 0 -> 16824 bytes
+ .../radaraddon/sounds/cannon_mix/charge/40_4.ogg   |   Bin 0 -> 15704 bytes
+ .../radaraddon/sounds/cannon_mix/charge/57_1.ogg   |   Bin 0 -> 16961 bytes
+ .../radaraddon/sounds/cannon_mix/charge/57_2.ogg   |   Bin 0 -> 17590 bytes
+ .../radaraddon/sounds/cannon_mix/charge/57_3.ogg   |   Bin 0 -> 18185 bytes
+ .../radaraddon/sounds/cannon_mix/charge/57_4.ogg   |   Bin 0 -> 17498 bytes
+ .../radaraddon/sounds/cannon_mix/charge/75_1.ogg   |   Bin 0 -> 21244 bytes
+ .../radaraddon/sounds/cannon_mix/charge/75_2.ogg   |   Bin 0 -> 22279 bytes
+ .../radaraddon/sounds/cannon_mix/charge/75_3.ogg   |   Bin 0 -> 22858 bytes
+ .../radaraddon/sounds/cannon_mix/charge/75_4.ogg   |   Bin 0 -> 21900 bytes
+ .../textures/block/aircraft_cannon_20mm.png        |   Bin 38823 -> 1859 bytes
+ .../textures/block/aircraft_cannon_30mm.png        |   Bin 40302 -> 2075 bytes
+ .../assets/radaraddon/textures/block/ammo_apds.png |   Bin 4928 -> 4960 bytes
+ .../assets/radaraddon/textures/block/ammo_aphe.png |   Bin 4905 -> 4931 bytes
+ .../assets/radaraddon/textures/block/ammo_api.png  |   Bin 4937 -> 4953 bytes
+ .../assets/radaraddon/textures/block/ammo_hei.png  |   Bin 4894 -> 4914 bytes
+ .../assets/radaraddon/textures/block/ammo_vt.png   |   Bin 4930 -> 4980 bytes
+ .../textures/block/belly_turret_cannon_30mm.png    |   Bin 40378 -> 2108 bytes
+ .../radaraddon/textures/block/tank_plate.png       |   Bin 6260 -> 2769 bytes
+ .../textures/block/tank_plate.png.mcmeta           |     1 +
+ .../radaraddon/textures/item/shell_finish.png      |   Bin 0 -> 566 bytes
+ .../textures/item/shell_finish.png.mcmeta          |     1 +
+ .../radaraddon/tank/TankCannonPhase1Test.java      |     8 +-
+ .../tank/client/TankModelGeometryTest.java         |    52 +-
+ tools/ai/cannon20/Cannon20Probe.java               |     2 +-
+ tools/ai/cannon20/CannonBlastProbe.java            |   518 +
+ tools/ai/cannon20/CannonItemsProbe.java            |   268 +
+ tools/ai/cannon20/CannonPaintProbe.java            |   322 +
+ tools/ai/cannon20/CannonTurretProbe.java           |   244 +-
+ tools/ai/cannon20/CannonWingProbe.java             |   290 +
+ .../cannon20/tests/AutocannonVfxProfileTest.java   |   113 +-
+ tools/ai/cannon20/tests/BellyTurretCannonTest.java |    53 +-
+ tools/ai/cannon20/tests/BlastPcmTest.java          |    34 +
+ tools/ai/cannon20/tests/BlastProfileTest.java      |    63 +
+ tools/ai/cannon20/tests/CannonEntityTest.java      |     2 +-
+ tools/ai/cannon20/tests/TurretLaunchTest.java      |    40 +
+ tools/ai/cannon20/tests/TurretProjectionTest.java  |    22 +
+ tools/ai/cannon20/tests/run.py                     |     3 +-
+ tools/ai/cannon20/tests/texel_density.py           |    70 +
+ tools/ai/tank30/ammo_models.py                     |   310 +
+ tools/ai/tank30/gun_models.py                      |    58 +-
+ tools/ai/tank30/gun_palette.py                     |    62 +
+ tools/ai/test_terminal_cancel_audit.py             |     6 +-
+ tools/ai/test_weapon_destruction_parent_veto.py    |    23 +-
+ tools/art/aircraft_cannon.py                       |   108 +-
+ tools/art/aircraft_cannon_feed.py                  |    11 +-
+ tools/art/belly_turret.py                          |     4 +-
+ tools/art/cannon_belt_paths.py                     |    15 +-
+ tools/art/cannon_paint.py                          |    95 +
+ tools/art/cannon_pixels.py                         |   192 +-
+ 157 files changed, 459913 insertions(+), 179514 deletions(-)

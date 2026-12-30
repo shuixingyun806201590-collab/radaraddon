@@ -1,0 +1,21 @@
+28decb40a6a3   0F627CA3B772CA0998A4E79A2D1F469044225D8604CD0A979A5D853E63AEA109
+Legacy materials from 14f9acc63b (2026-12-29)
+assets/radaraddon/models/custom/ji_pao_diao_cang_.json   8ed2c6a72a43524e991d31f7b6f31e8fd6ac9894cd571b5235be815502407e5b   identical JSON, line endings normalized
+assets/radaraddon/textures/block/ji_pao_diao_cang_.png   61d96dfa934dc9164ec5b5944a59d762745b0f727159cd76327f2dd03db2a5ec   identical bytes
+assets/radaraddon/models/custom/zhong_xing_ji_pao_wu_qi_zhan_.json   100f5fba43a4e61c65ddcd6ed6a5c2e46558acad63253b37fbfe4d3e77c12fe5   identical JSON, line endings normalized
+assets/radaraddon/textures/block/zhong_xing_ji_pao_wu_qi_zhan_.png   4142ac4a215ac13e3715359a8a6736f556a8baf631afb2c1748d5080922732a9   identical bytes
+assets/radaraddon/models/custom/zhong_xing_ji_pao_wu_qi_zhan_pao_guan_.json   d6875ff558ecf8dc27003dca2ddd5583ad4a3135660e865dadb93307082d0bf8   identical JSON, line endings normalized
+assets/radaraddon/textures/block/zhong_xing_ji_pao_wu_qi_zhan_pao_guan_.png   5a33d37b9bb5effde75e4658d49784013f077499afaa5415d44e1b505cfc3191   identical bytes
+Differences from 468be1a415ec (including build metadata and sealing)
+META-INF/MANIFEST.MF
+assets/radaraddon/models/custom/ji_pao_diao_cang_.json
+assets/radaraddon/models/custom/zhong_xing_ji_pao_wu_qi_zhan_.json
+assets/radaraddon/models/custom/zhong_xing_ji_pao_wu_qi_zhan_pao_guan_.json
+assets/radaraddon/seal/f.dat
+assets/radaraddon/seal/p.dat
+assets/radaraddon/seal/r.dat
+assets/radaraddon/textures/block/ji_pao_diao_cang_.png
+assets/radaraddon/textures/block/zhong_xing_ji_pao_wu_qi_zhan_.png
+assets/radaraddon/textures/block/zhong_xing_ji_pao_wu_qi_zhan_pao_guan_.png
+com/yourname/radaraddon/seal/SealKeyParts.class
+radaraddon/build.properties

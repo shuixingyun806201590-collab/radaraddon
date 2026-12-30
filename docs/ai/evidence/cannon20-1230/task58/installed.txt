@@ -1,0 +1,7 @@
+2026-12-30 09:01:35   海猴客户端   integrate-cannon-1230@28decb40a6a3
+early-warning-1.0.0-alpha.jar  150616438 bytes  SHA-256 0F627CA3B772CA0998A4E79A2D1F469044225D8604CD0A979A5D853E63AEA109
+备份 D:/CodexBuilds/cannon1230/build/rollback/early-warning-1.0.0-alpha.5b3c8d9dc0f2.6867795D.jar  SHA-256 6867795D9B21286CEB301F7A92F5F473787BC5F2DA643918C4B782A387AD75B8
+覆盖前后共享清单均为 checked 278 missing 0
+三个旧组件与 14f9acc63b 对比通过。三张 PNG 原始字节、三个自定义模型 JSON 数据完全一致。
+独立进世界 ew-sealed-1798592271731669163  EW_CHECK PASS sealed  IS_LAST_CLEANUP=true
+未改服务端，联机需同步 seat_cannon 7。

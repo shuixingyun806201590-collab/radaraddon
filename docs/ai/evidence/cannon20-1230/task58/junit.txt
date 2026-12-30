@@ -1,0 +1,11 @@
+suite | tests | skipped | failures | errors
+com.yourname.radaraddon.audio.BattleMixerTest | 8 | 0 | 0 | 0
+com.yourname.radaraddon.audio.RadarAudioOutputTest | 4 | 0 | 0 | 0
+com.yourname.radaraddon.audio.RadarPcmMixerTest | 5 | 0 | 0 | 0
+com.yourname.radaraddon.tank.TankCannonPhase1Test | 9 | 0 | 0 | 0
+com.yourname.radaraddon.tank.TankSeatPhase2Test | 7 | 0 | 0 | 0
+com.yourname.radaraddon.tank.client.TankAimTest | 3 | 0 | 0 | 0
+com.yourname.radaraddon.tank.client.TankHudTest | 3 | 0 | 0 | 0
+com.yourname.radaraddon.tank.client.TankModelGeometryTest | 6 | 0 | 0 | 0
+com.yourname.radaraddon.tank.client.TankPlumeTest | 6 | 0 | 0 | 0
+PASS 51 tests

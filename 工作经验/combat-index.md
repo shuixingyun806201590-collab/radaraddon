@@ -4,6 +4,8 @@
 
 ## 机载雷达、光电与飞行控制
 
+- [吊舱点射与着弹反馈验收](lessons/2026-12-30-sight-charge.md)
+
 - [机腹武器站随动与短 T 验收](lessons/2026-12-30-belly-turret.md)
 
 - [航炮日夜整帧验收、映射与独立音频采集](lessons/2026-12-30-cannon-vfx.md)

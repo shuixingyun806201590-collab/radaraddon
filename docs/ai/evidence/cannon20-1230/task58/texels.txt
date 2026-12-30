@@ -1,0 +1,3 @@
+24/24 identical to approved f40c1b041279 (positions, faces, UV, line ending independent)
+belly_turret_cannon_30mm_whole 16 spans >0.05 from nominal, longest 0.4592201 model pixels, max delta 0.0351813 texture pixels.
+belly_turret_cannon_30mm_yaw 16 spans >0.05 from nominal, longest 0.4592201 model pixels, max delta 0.0351813 texture pixels.

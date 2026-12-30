@@ -1,0 +1,53 @@
+tank_plate.png OK: 9 x 16x16 swatches, 3 shades, 1 px cuts, flat tube UV strips
+apfsds elements=104 faces=304 L/D=7.50 density=15.9999..16.0001 gui_xy=(1.77, 14.23, 1.2, 14.8)
+heatfs elements=92 faces=252 L/D=7.50 density=16.0000..16.0000 gui_xy=(1.76, 14.24, 1.2, 14.8)
+hefrag elements=100 faces=276 L/D=7.50 density=16.0000..16.0000 gui_xy=(1.76, 14.24, 1.2, 14.8)
+atgm   elements=140 faces=456 L/D=7.50 density=16.0000..16.0000 gui_xy=(1.73, 14.27, 1.2, 14.8)
+OK: 1288 faces, 2576 spans, nearest
+aircraft_cannon_20mm: flat islands=6 variation=0% barrel=6B727B nearest=true
+aircraft_cannon_30mm: flat islands=6 variation=0% barrel=6B727B nearest=true
+belly_turret_cannon_30mm: flat islands=6 variation=0% barrel=6B727B nearest=true
+heavycannonweaponstation: fixed=18.00x11.57 px centered=true maxZ=-0.50
+heavycannonweaponstationbarrel: fixed=18.00x4.84 px centered=true maxZ=-0.50
+aircraft_cannon_20mm                     faces=  5550 min=15.9827 max=16.0174
+aircraft_cannon_30mm                     faces=  5690 min=15.9826 max=16.0086
+aircraft_cannon_40mm                     faces=  7911 min=15.9991 max=16.0035
+aircraft_cannon_40mm_barrel              faces=   710 min=15.9990 max=16.0010
+aircraft_cannon_40mm_whole               faces=  8621 min=15.9991 max=16.0035
+aircraft_cannon_57mm                     faces=  7678 min=15.9993 max=16.0007
+aircraft_cannon_57mm_barrel              faces=  1004 min=15.9981 max=16.0014
+aircraft_cannon_57mm_whole               faces=  8682 min=15.9993 max=16.0007
+aircraft_cannon_75mm                     faces=  9666 min=15.9993 max=16.0003
+aircraft_cannon_75mm_barrel              faces=   558 min=15.9970 max=16.0021
+aircraft_cannon_75mm_whole               faces= 10224 min=15.9993 max=16.0003
+aircraft_cannon_rotary_20mm              faces=  8351 min=15.9990 max=16.0018
+aircraft_cannon_rotary_20mm_drum         faces=   484 min=15.9992 max=16.0016
+aircraft_cannon_rotary_20mm_whole        faces=  8835 min=15.9990 max=16.0018
+aircraft_hmg_127mm                       faces= 10197 min=15.9958 max=16.0015
+belly_turret_cannon_30mm                 faces=   536 min=15.9980 max=16.0022
+belly_turret_cannon_30mm_barrel          faces=  1280 min=15.9820 max=16.0024
+belly_turret_cannon_30mm_pitch           faces=   904 min=15.9982 max=16.0019
+belly_turret_cannon_30mm_whole           faces= 10500 min=14.1408 max=16.0117
+belly_turret_cannon_30mm_yaw             faces=  7780 min=14.1408 max=16.0117
+heavy_rotary_cannon_30mm                 faces=  9423 min=15.9990 max=16.0005
+heavy_rotary_cannon_30mm_drum            faces=   904 min=15.9990 max=16.0009
+heavy_rotary_cannon_30mm_whole           faces= 10327 min=15.9990 max=16.0005
+twin_autocannon_30mm                     faces=  7268 min=15.9908 max=16.0155
+ammo_hei                                 faces=    84 min=16.0000 max=16.0000
+ammo_api                                 faces=    84 min=16.0000 max=16.0000
+ammo_apds                                faces=    84 min=16.0000 max=16.0000
+ammo_aphe                                faces=    84 min=16.0000 max=16.0000
+ammo_vt                                  faces=    84 min=16.0000 max=16.0000
+CANNON_UV PASS guns=10 OBJ=24 supplies=5 faces=143503 texels/block=14.1408..16.0174 nearest=true
+SINGLE_20  faces= 5550  shells=[4542,5550) 9x112  clips=[3926,4542) 7x88  window decals=[]
+SINGLE_30  faces= 5690  shells=[4652,5660) 9x112  clips=[4036,4652) 7x88  window decals=[]
+ROTARY_20  faces= 8351  shells=[5717,7285) 14x112  clips=none  window decals=[]
+HEAVY      faces= 9423  shells=[6565,8357) 16x112  clips=none  window decals=[708]
+TWIN       faces= 7268  shells=[5806,6926) 10x112  clips=[5102,5806) 8x88  window decals=[7173, 7175, 7203, 7205]
+SINGLE_40  faces= 7911  shells=[5389,6845) 13x112  clips=none  window decals=[]
+SINGLE_57  faces= 7678  shells=[5492,6612) 10x112  clips=[4754,5370) 7x88  window decals=[]
+SINGLE_75  faces= 9666  shells=[7592,8600) 9x112  clips=[6954,7482) 6x88  window decals=[]
+HMG_127    faces=10197  shells=[7899,9131) 11x112  clips=[7061,7765) 8x88  window decals=[]
+BELLY_30   faces= 7780  shells=[6548,7780) 11x112  clips=[5756,6548) 9x88  window decals=[]
+TURRET_ASSETS PASS four moving groups, 10500 faces, 11 rounds, muzzle (8,5.2,-25.8)
+CANNON_RESOURCES PASS guns=10 supplies=5 recipes=15 loot=10 orientations=60 obj=24 inlets=10 skins=8 locales=2 keys=59 events=13 clips=28

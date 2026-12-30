@@ -1,0 +1,13 @@
+Decoded normalized max absolute cross-correlation over the first 200 ms, all time shifts.
+File pairs 630. Median 0.13776.
+127 max within bank 0.37911
+20 max within bank 0.71017
+30 max within bank 0.25236
+40 max within bank 0.28416
+57 max within bank 0.27335
+75 max within bank 0.18214
+105 max within bank 0.25086
+120 max within bank 0.42111
+125 max within bank 0.26563
+Max across banks 0.38230
+PASS 36 files match metadata manifest and frequency analysis.

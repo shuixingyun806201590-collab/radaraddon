@@ -1,0 +1,20 @@
+ew-turret-1798591591329475512
+4398  CBLAST_BEGIN client=870c23bd1de84c6f8d601e02e9ebfb2b lanes=12.7-HEI,30-HEI,125-HEFRAG
+4399  CBLAST_CAMERA eye=(5888.5, 232.0, 5764.5) yaw=180 pitch=6.0 FOV=46.0 centre=(5888.5, 226.0, 5740.5)
+4434  CBLAST_WRITE blast-before.png source=live
+4435  CBLAST_SHOT tick=209610 live=two-powered-guns+TankShot at=(5877.5, 248.71875, 5740.5),(5888.5, 246.25, 5740.5),(5899.5, 250.0, 5740.5)
+4437  CBLAST_HIT PASS tick=209612 flightTicks=3 contacts=(5877.565642068467, 226.0, 5740.705572288827),(5888.5365955077505, 226.0, 5740.615992127528),(5899.5, 226.0, 5740.5)
+4465  CBLAST_WRITE blast-onset.png source=live t=0 partial=0.28 pixels=81,1770,12287
+4490  CBLAST_WRITE blast-flash.png source=live t=1 partial=0.28 pixels=278,1263,19189
+4491  CBLAST_WRITE blast-smoke.png source=live t=8 partial=0.46 pixels=137,2369,42057
+4495  CBLAST_SKY 1p playerEye=(5888.5, 93.5, 5792.5) pitch=-67.0 battery=BlockPos{x=5888, y=102, z=5800} stopY=313 ammo=AP-I
+4512  CBLAST_SKY_READY 1p effectiveDistance=16
+4533  CBLAST_RANGE 1p lane=0 rounds=110 arrivals=110 tracerHits=110 distance=209.71875
+4534  CBLAST_RANGE 1p lane=1 rounds=180 arrivals=180 tracerHits=60 distance=209.125
+4551  CBLAST_WRITE blast-tracer-1p.png source=live view=FIRST_PERSON tick=30 camera=(5888.5, 93.49999988079071, 5792.5) warmPixels=743,1633 bands=15
+4552  CBLAST_SKY 3p playerEye=(5888.5, 93.5, 5782.5) pitch=-54.0 battery=BlockPos{x=5888, y=102, z=5800} stopY=313 ammo=AP-I
+4575  CBLAST_SKY_READY 3p effectiveDistance=16
+4603  CBLAST_RANGE 3p lane=0 rounds=110 arrivals=110 tracerHits=110 distance=209.71875
+4604  CBLAST_RANGE 3p lane=1 rounds=180 arrivals=180 tracerHits=60 distance=209.125
+4619  CBLAST_WRITE blast-tracer-3p.png source=live view=THIRD_PERSON_BACK tick=66 camera=(5888.5, 90.26393187046051, 5780.148859024048) warmPixels=17691,4524 bands=24
+4620  CBLAST_DONE PASS pictures=6 replay=false

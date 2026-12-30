@@ -1,0 +1,10 @@
+AIM + WING  b7ecb40233ab
+ART + RANGE  468be1a415ec
+JAR + ITEMS  28decb40a6a3
+
+Game Java differences before the art import
+src/main/java/com/yourname/radaraddon/cannon/client/CannonBeltModel.java
+src/main/java/com/yourname/radaraddon/tank/TankGunSpec.java
+src/main/java/com/yourname/radaraddon/tank/client/TankModels.java
+
+Change before final packaging: only the 3 legacy textures and matching 3 UV files, identical to 14f9acc63b.
