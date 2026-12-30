@@ -70,6 +70,8 @@ public final class AircraftCannonRenderer implements BlockEntityRenderer<Aircraf
                     mesh.draw(1,stack,light);
                     stack.popPose();
                 }
+                float heat=gun.normalizedHeat(partial);
+                if (heat>.30f) mesh.glow(heat);
             } finally {
                 mesh.end();
             }

@@ -32,6 +32,7 @@ public class AircraftCannonBlockEntity extends BlockEntity {
     private long lastPulse = -100;
     private ShipAnchorPoint audioSource;
     private BeltMotion feed;
+    private CannonBarrelHeat barrel;
     private long beltVersion;
     private int queuedVolley;
     private boolean beltDirty;
@@ -67,8 +68,24 @@ public class AircraftCannonBlockEntity extends BlockEntity {
         if (feed == null) feed = new BeltMotion(belt, profile.volley);
         return feed;
     }
-    public int heat() { return cycle.heat(); }
-    public int cooling() { return cycle.cooling(); }
+    private CannonBarrelHeat barrel() {
+        if (barrel == null) barrel = new CannonBarrelHeat(profile);
+        return barrel;
+    }
+    @Override public void setLevel(Level level) {
+        super.setLevel(level);
+        if (barrel != null) barrel.bind(level.getGameTime());
+    }
+    public int heat() {
+        return barrel != null && level != null && level.isClientSide ? barrel.heat(level.getGameTime()) : cycle.heat();
+    }
+    public int cooling() {
+        return barrel != null && level != null && level.isClientSide ? barrel.cooling(level.getGameTime()) : cycle.cooling();
+    }
+    public float normalizedHeat(float partialTick) {
+        if (barrel != null && level != null) return barrel.normalized(level.getGameTime(),partialTick);
+        return profile.thermal() ? cycle.heat()/(float)profile.threshold : 0;
+    }
     public int convergenceMeters() { return convergence; }
     public void setConvergenceMeters(int meters) {
         convergence = CannonConvergence.meters(meters);
@@ -129,6 +146,11 @@ public class AircraftCannonBlockEntity extends BlockEntity {
         }
         if (tag.contains("convergenceMeters")) convergence = CannonConvergence.meters(tag.getInt("convergenceMeters"));
         cycle.restore(tag.getInt("cannonHeat"), tag.getInt("cannonCooling"));
+        if (tag.contains("beltVersion") && !(level instanceof ServerLevel)) {
+            if (barrel != null || cycle.heat() > 0 || tag.contains("barrelGlow"))
+                barrel().snapshot(level == null ? Long.MIN_VALUE : level.getGameTime(), tag.getLong("beltVersion"),
+                        profile.thermal() ? cycle.heat() : tag.getFloat("barrelGlow"), cycle.cooling(), tag.getByte("barrelHold"));
+        } else barrel = null;
     }
 
     @Override public CompoundTag getUpdateTag() {
@@ -137,6 +159,14 @@ public class AircraftCannonBlockEntity extends BlockEntity {
         if (level instanceof ServerLevel server) {
             tag.putLong("beltVersion", Math.max(beltVersion, server.getGameTime() * 256));
             if (queuedVolley > 0) tag.putInt("queuedVolley", queuedVolley);
+            if (barrel != null && !profile.thermal()) {
+                long now = server.getGameTime();
+                float glow = barrel.amount(now);
+                if (glow>0) {
+                    tag.putFloat("barrelGlow", glow);
+                    tag.putByte("barrelHold", (byte)barrel.hold(now));
+                }
+            }
         }
         return tag;
     }
@@ -215,8 +245,11 @@ public class AircraftCannonBlockEntity extends BlockEntity {
         lastMotor = level.getGameTime();
         if (id == 1) {
             lastRecoil = lastMotor;
+            int before = rounds();
             feed().fire(lastMotor, data);
-        }
+            // A pending volley already accounted for in a chunk snapshot must not heat twice.
+            if (before > rounds()) barrel().fire(lastMotor, before-rounds());
+        } else if (barrel != null) barrel.fire(lastMotor,0);
         return true;
     }
 
@@ -262,14 +295,17 @@ public class AircraftCannonBlockEntity extends BlockEntity {
             }
         }
         else if (powered && gun.cycle.spin() > 0) {
+            if (gun.barrel != null) gun.barrel.fire(server.getGameTime(),0);
             server.blockEvent(pos, state.getBlock(), 2, 0);
             if (gun.cycle.spin() == 1) gun.action(server, CannonAudioPacket.SPIN);
         } else gun.quiet(server);
         if (gun instanceof BellyTurretCannonBlockEntity turret)
             turret.syncShot(server,gun.cycle.burst(),planned>0 && gun.queuedVolley>0);
         // One checkpoint after release, empty or thermal stop. No inventory packet per shot.
-        if (gun.beltDirty && gun.queuedVolley == 0 && (!powered || gun.rounds() == 0 || gun.cooling() > 0))
+        if (gun.beltDirty && gun.queuedVolley == 0 && (!powered || gun.rounds() == 0 || gun.cooling() > 0)) {
+            if (gun.barrel != null) gun.barrel.release(server.getGameTime());
             gun.syncBelt(server);
+        }
     }
 
     public Vec3 localMuzzle() {
@@ -345,6 +381,7 @@ public class AircraftCannonBlockEntity extends BlockEntity {
         if (fired == 0) return;
         new CannonTracePacket(server.dimension().location(),profile,traces,server.getGameTime()).broadcast(server);
         cycle.fired(fired);
+        if (!profile.thermal()) barrel().fire(server.getGameTime(),fired);
         setChanged();
         beltVersion = Math.max(beltVersion, server.getGameTime() * 256) + 1;
         queuedVolley = fired;

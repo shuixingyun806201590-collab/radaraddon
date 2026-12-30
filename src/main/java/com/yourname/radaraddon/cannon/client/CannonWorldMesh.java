@@ -25,6 +25,9 @@ final class CannonWorldMesh {
     private final RenderType layer = RenderType.entityCutoutNoCull(InventoryMenu.BLOCK_ATLAS);
     private final BakedModel[] parts = new BakedModel[4];
     private final BlockState north;
+    private final AircraftCannonProfile gun;
+    private VertexBuffer hot;
+    private boolean bakedHeat;
     final CannonBeltModel belt;
 
     private static String[] suffixes(AircraftCannonProfile gun) {
@@ -47,6 +50,7 @@ final class CannonWorldMesh {
 
     private CannonWorldMesh(AircraftCannonProfile gun, BlockState north) {
         this.north = north;
+        this.gun = gun;
         var mc = Minecraft.getInstance();
         parts[0] = mc.getBlockRenderer().getBlockModel(north);
         int index = 1;
@@ -58,9 +62,11 @@ final class CannonWorldMesh {
     }
 
     static void clear() {
-        for (var model : CACHE.values())
+        for (var model : CACHE.values()) {
+            if (model.hot!=null) model.hot.close();
             for (var group : model.buffers)
                 for (var vbo : group) if (vbo!=null) vbo.close();
+        }
         CACHE.clear();
     }
 
@@ -74,10 +80,15 @@ final class CannonWorldMesh {
     private static final int[] LEVEL = {0,4,8,12,15};
     private static final BufferBuilder STAGING = new BufferBuilder(65536);
 
-    private VertexBuffer upload(BakedModel part, int light) {
+    private VertexBuffer upload(int index, int light) {
+        var faces=parts[index].getQuads(north, null, RandomSource.create(42), ModelData.EMPTY, null);
+        if (!bakedHeat && index==CannonHeatMask.part(gun)) {
+            hot=CannonHotBarrel.bake(gun,faces,STAGING);
+            bakedHeat=true;
+        }
         var identity = new PoseStack().last();
         STAGING.begin(VertexFormat.Mode.QUADS,DefaultVertexFormat.NEW_ENTITY);
-        for (var q : part.getQuads(north, null, RandomSource.create(42), ModelData.EMPTY, null))
+        for (var q : faces)
             STAGING.putBulkData(identity, q, 1, 1, 1, light, OverlayTexture.NO_OVERLAY);
         VertexBuffer buffer=new VertexBuffer(VertexBuffer.Usage.STATIC);
         buffer.bind();
@@ -91,11 +102,14 @@ final class CannonWorldMesh {
         int block=(((light>>>4)&15)+2)/4, sky=(((light>>>20)&15)+2)/4;
         int key=sky*5+block;
         VertexBuffer buffer=buffers[index][key];
-        if (buffer==null) buffers[index][key]=buffer=upload(parts[index],LEVEL[block]<<4 | LEVEL[sky]<<20);
+        if (buffer==null) buffers[index][key]=buffer=upload(index,LEVEL[block]<<4 | LEVEL[sky]<<20);
         transform.set(RenderSystem.getModelViewMatrix()).mul(pose.last().pose());
         buffer.bind();
         buffer.drawWithShader(transform,RenderSystem.getProjectionMatrix(),RenderSystem.getShader());
     }
+
+    // Every variant draws the barrel last. The copied transform survives the pose-stack pop.
+    void glow(float heat) { CannonHotBarrel.draw(hot,transform,heat); }
 
     void end() {
         VertexBuffer.unbind();
