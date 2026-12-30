@@ -13,16 +13,23 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.api.distmarker.OnlyIn;
 
 /**
- * Looping heli SFX (WariumVS assets).
+ * Rotor loops share one gain per spinning block across all three layers.
  * Hear-distance comes from fixed-range SoundEvents (56 / 40 / 96 blocks).
  * Instance volume is loudness only (0..1) — do not stuff range into volume.
  */
 @OnlyIn(Dist.CLIENT)
 public class HeliRotorLoopSound extends AbstractTickableSoundInstance implements com.yourname.radaraddon.audio.FrameSound {
 
-    public enum Layer { ROTOR, NEAR, FAR }
+    public enum Layer {
+        ROTOR(.30f), NEAR(.20f), FAR(.26f);
 
-    private final HeliRotorBlockEntity be;
+        final float gain;
+        Layer(float gain) { this.gain = gain; }
+    }
+
+    static final Layer[] LAYERS = Layer.values();
+    final HeliRotorBlockEntity be;
+    long sourceShip;
     private final Layer layer;
     private final Vec3 local;
     private final org.joml.Vector3d world = new org.joml.Vector3d();
@@ -41,7 +48,7 @@ public class HeliRotorLoopSound extends AbstractTickableSoundInstance implements
         this.x = p.getX() + 0.5;
         this.y = p.getY() + 0.5;
         this.z = p.getZ() + 0.5;
-        this.volume = 0.01f;
+        this.volume = 0.01f * HitSfxClientConfig.rotorVolume();
         this.pitch = layer == Layer.NEAR ? 0.52f : 1.0f;
     }
 
@@ -67,13 +74,7 @@ public class HeliRotorLoopSound extends AbstractTickableSoundInstance implements
 
         if (!HitSfxClientConfig.independentAudio()) sampleFrame(1f);
 
-        // Loudness only (0..1). Range is on the SoundEvent.
-        float loud = switch (layer) {
-            case ROTOR -> 0.90f;
-            case NEAR -> 0.55f;
-            case FAR -> 0.75f;
-        };
-        float target = loud * Mth.clamp(spin, 0f, 1f);
+        float target = layer.gain * Mth.clamp(spin, 0f, 1f) * HeliRotorClientSounds.gain(sourceShip);
         this.volume = Mth.lerp(0.12f, this.volume, target);
 
         if (layer == Layer.NEAR) {

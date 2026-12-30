@@ -78,7 +78,8 @@ public final class CarrierGhostEngineSounds {
             if (air && loopEv != null && Math.abs(g.engineRot) > 0.05f) {
                 int cd = LOOP_CD.getOrDefault(key, 0);
                 if (cd <= 0) {
-                    play(loopEv, g.x, g.y, g.z, vol * 0.55f, 0.9f + rand.nextFloat() * 0.2f);
+                    float gain = vol * RotorSoundMix.ENGINE_LOOP * HitSfxClientConfig.rotorVolume();
+                    if (gain > 0) play(loopEv, g.x, g.y, g.z, gain, 0.9f + rand.nextFloat() * 0.2f);
                     LOOP_CD.put(key, 12 + rand.nextInt(6));
                 } else {
                     LOOP_CD.put(key, cd - 1);

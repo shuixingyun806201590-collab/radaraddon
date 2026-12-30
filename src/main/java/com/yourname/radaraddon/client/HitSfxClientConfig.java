@@ -7,6 +7,7 @@ public final class HitSfxClientConfig {
     public static final String FILE = "radaraddon-hitsfx-client.toml";
     public static final ForgeConfigSpec SPEC;
     public static final ForgeConfigSpec.BooleanValue INDEPENDENT_AUDIO;
+    public static final ForgeConfigSpec.DoubleValue ROTOR_VOLUME;
     public static boolean independentAudio() { return get(INDEPENDENT_AUDIO, true); }
 
     public static final ForgeConfigSpec.BooleanValue ENABLED;
@@ -23,6 +24,8 @@ public final class HitSfxClientConfig {
         b.push("audio");
         INDEPENDENT_AUDIO = b.comment("Mix radaraddon events on one Java Sound output. Disable for vanilla playback.")
                 .define("independentAudio", true);
+        ROTOR_VOLUME = b.comment("Rotor and aircraft engine loop volume multiplier. 0 mutes the loops, 1 uses the default mix.")
+                .defineInRange("rotorVolume", 1.0, 0.0, 2.0);
         b.pop();
         b.push("hitSfx");
         ENABLED = b.comment("Ricochet / penetration / impact / flyby sounds for kinetic rounds. Off = the old sounds come back.")
@@ -57,6 +60,14 @@ public final class HitSfxClientConfig {
     }
 
     public static boolean maskBreath() { return get(MASK_BREATH, true); }
+
+    public static float rotorVolume() {
+        try {
+            return SPEC.isLoaded() ? ROTOR_VOLUME.get().floatValue() : 1f;
+        } catch (IllegalStateException e) {
+            return 1f;
+        }
+    }
 
     public static boolean enabled() { return get(ENABLED, true); }
 
