@@ -63,6 +63,8 @@
 
 ## 地面载具与步兵
 
+- [步兵跨区唤醒、街面落位与行军绕障](lessons/2026-12-30-infantry-wake.md)
+
 - `GroundTacGun.ammo IFV8 遥测空指针` → [车辆状态崩溃](lessons/ground-telemetry-null.md)
 - [履带预览时钟](lessons/track-preview-clock.md)
 - `RPG 穿墙 穿船 首tick 枪口 12格` → [碰撞](lessons/rpg-collision.md)
