@@ -31,10 +31,16 @@ public final class DiveSirenBlockEntity extends BlockEntity {
 
     static void tick(Level level, BlockPos pos, BlockState state, DiveSirenBlockEntity device) {
         if (!VsPhysics.isLiveLevel(level)) return;
-        boolean client = level.isClientSide;
         var ship = VsPhysics.deviceCarrier(level, pos);
+        if (level.isClientSide) {
+            device.attached = device.rotor.stepClient(device.config, device.inhibited,
+                    ship == null ? null : VsPhysics.linearVelocity(ship));
+            device.angle = (device.angle + device.travel) % 360;
+            device.travel = 126 * device.rotor.spool;
+            return;
+        }
         device.attached = ship != null;
-        if (!client && ((level.getGameTime() + pos.asLong()) & 3) == 0) {
+        if (((level.getGameTime() + pos.asLong()) & 3) == 0) {
             boolean signal = level.hasNeighborSignal(pos);
             if (signal != device.inhibited) {
                 device.inhibited = signal;
@@ -43,10 +49,7 @@ public final class DiveSirenBlockEntity extends BlockEntity {
         }
         Vec3 velocity = VsPhysics.linearVelocity(ship);
         device.rotor.step(device.config, device.inhibited || ship == null, velocity.x, velocity.y, velocity.z);
-        if (client) {
-            device.angle = (device.angle + device.travel) % 360;
-            device.travel = 126 * device.rotor.spool;
-        } else if (ship != null && device.rotor.spool > .01f && level instanceof ServerLevel server) {
+        if (ship != null && device.rotor.spool > .01f && level instanceof ServerLevel server) {
             DiveSirenBroadcast.submit(server, ship, pos, velocity, device.rotor.spool, device.config.volumeScale());
         }
     }

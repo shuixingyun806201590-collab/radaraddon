@@ -41,17 +41,15 @@ public final class DiveSirenAudio {
     }
 
     void accept(DiveSirenState p, Vec3 ear, long own) {
+        var source = sources.get(p.shipId());
         double distance = p.pos().distanceToSqr(ear);
         if (!(p.spool() > 0 && p.volumeScale() > 0 && distance <= RANGE*RANGE)
                 || !Float.isFinite(p.volumeScale()) || !Float.isFinite(p.spool()) || !Double.isFinite(p.vel().lengthSqr())) {
-            var stopped = sources.remove(p.shipId());
-            if (stopped != null) stopped.stop();
+            if (source != null) source.end();
             return;
         }
-        var source = sources.get(p.shipId());
         if (source != null) {
-            source.packet = p;
-            source.age = 0;
+            source.update(p);
             return;
         }
         if (sources.size() >= LIMIT) {
@@ -59,6 +57,7 @@ public final class DiveSirenAudio {
             DiveSirenAudioSource victim = null;
             double farthest = p.shipId() == own ? -1 : distance;
             for (var other : sources.values()) {
+                if (other.ending()) { victim = other; break; }
                 if (other.packet.shipId() == own) continue;
                 double d = other.pos.distanceToSqr(ear);
                 if (d > farthest) { farthest = d; victim = other; }
@@ -75,16 +74,15 @@ public final class DiveSirenAudio {
         var mc = Minecraft.getInstance();
         if (!LIVE.listening(mc) || LIVE.sources.isEmpty()) return;
         var carrier = VsPhysics.clientCarrier(mc.player);
-        Vec3 velocity = carrier != null ? VsPhysics.linearVelocity(carrier) : mc.player.getDeltaMovement().scale(20);
         LIVE.carrierId = carrier == null ? 0 : carrier.getId();
-        LIVE.advance(mc.gameRenderer.getMainCamera().getPosition(), velocity, LIVE.carrierId);
+        LIVE.advance(mc.gameRenderer.getMainCamera().getPosition(), LIVE.carrierId);
         for (var source : LIVE.sources.values()) source.play();
     }
 
-    void advance(Vec3 ear, Vec3 velocity, long own) {
+    void advance(Vec3 ear, long own) {
         for (var it = sources.values().iterator(); it.hasNext();) {
             var source = it.next();
-            if (!source.advance(ear, velocity, own)) {
+            if (!source.advance(ear, own)) {
                 source.stop();
                 it.remove();
             }

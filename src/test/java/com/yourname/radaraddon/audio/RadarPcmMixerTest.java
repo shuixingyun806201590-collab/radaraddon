@@ -1,5 +1,7 @@
 package com.yourname.radaraddon.audio;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.*;
 import org.junit.Test;
 import static org.junit.Assert.*;
@@ -95,6 +97,45 @@ public class RadarPcmMixerTest {
         mixer.play(resumed,samples,1,1,0,0);
         mixer.render(pcm,BLOCK);
         assertEquals(BLOCK+RAMP-1+255,sample(255,0));
+    }
+
+    @Test public void sirenLoopsKeepPhaseAcrossMutedWrapWithoutExtraDoppler() throws Exception {
+        Path root = Path.of("src/main/resources/assets/radaraddon");
+        var files = new RadarSoundCatalog((ns, path) -> Files.newInputStream(root.resolve(path)), new Random(9));
+        for (String layer : List.of("near", "far", "cockpit")) {
+            String id = "dive_whistle_" + layer + "_loop";
+            var clip = files.load(id, false);
+            assertEquals(id, 1, clip.pitch(), 0);
+            assertTrue(id, clip.samples().length > 4 * BLOCK);
+            // The source already supplies a shifted pitch. The mixer must ignore its own flyby flag.
+            Pose live = new Pose(3, -1, .5, 1);
+            Handle loop = new Handle(Group.LOOP, true, true, 0, live);
+            mixer.play(loop, clip.samples(), clip.volume(), clip.pitch(), 0, 0);
+            for (int i=0; i<3; i++) mixer.render(pcm, BLOCK);
+            byte[] reference = pcm.clone();
+            assertFalse(id, Arrays.equals(reference, new byte[pcm.length]));
+            for (int left=clip.samples().length - 4*BLOCK; left>0; left-=BLOCK)
+                mixer.render(pcm, Math.min(BLOCK, left));
+
+            // Mute from one block before the seam through the first block of the second pass.
+            loop.updatePose(new Pose(20, -1, 0, 1));
+            mixer.render(pcm, BLOCK);
+            mixer.render(pcm, BLOCK);
+            assertArrayEquals(id, new byte[pcm.length], pcm);
+            assertTrue(id, loop.active());
+            assertEquals(id, 1, mixer.voices());
+            loop.updatePose(live);
+            mixer.render(pcm, BLOCK);
+            mixer.render(pcm, BLOCK);
+            assertArrayEquals(id, reference, pcm);
+
+            loop.updatePose(new Pose(25, -1, .5, 1.1));
+            mixer.render(pcm, BLOCK);
+            assertEquals(id, 1.1, mixer.pitch(loop), 1e-9);
+            loop.stop();
+            mixer.render(pcm, BLOCK);
+            assertFalse(id, mixer.active());
+        }
     }
 
     @Test public void invalidInputsAndUpdates() {

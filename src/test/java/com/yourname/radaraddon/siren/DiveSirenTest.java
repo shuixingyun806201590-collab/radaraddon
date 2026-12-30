@@ -70,6 +70,73 @@ public class DiveSirenTest {
         assertEquals(0, r.angle, 0);
     }
 
+    @Test public void clientVelocityRejectsShortOutliersAndBoundsRealChanges() {
+        var filter = new DiveSirenVelocity();
+        var steady = new Vec3(40, -30, 0);
+        assertEquals(steady, filter.step(steady));
+        assertEquals(new Vec3(41.5, -30, 0), filter.step(steady.add(10, 0, 0)));
+        filter.reset();
+        assertEquals(steady, filter.step(steady));
+        Vec3 jump = new Vec3(-80, 60, 0);
+        assertEquals(steady, filter.step(jump));
+        assertEquals(steady, filter.step(jump));
+        Vec3 last = filter.step(jump);
+        assertEquals(6, last.distanceTo(steady), 1e-9);
+        for (int i = 0; i < 160; i++) {
+            Vec3 next = filter.step(jump);
+            assertTrue(next.distanceTo(last) <= 6 + 1e-9);
+            last = next;
+        }
+        assertEquals(jump, last);
+    }
+
+    @Test public void clientRotorCoastsOnlyOnSustainedLossOrExplicitInhibition() {
+        var r = new DiveSirenRotor();
+        var reference = new DiveSirenRotor();
+        Vec3 dive = new Vec3(32, -20, 0);
+        assertFalse(r.stepClient(AUTO, false, null));
+        for (int i = 0; i < 15; i++) {
+            assertTrue(r.stepClient(AUTO, false, dive));
+            reference.step(AUTO, false, dive.x, dive.y, dive.z);
+        }
+        assertTrue(r.spool > 0);
+        for (var bad : new Vec3[]{Vec3.ZERO, null, new Vec3(0, 200, 0), new Vec3(Double.NaN, 0, 0)}) {
+            for (var sample : new Vec3[]{bad, bad, dive}) {
+                assertTrue(r.stepClient(AUTO, false, sample));
+                reference.step(AUTO, false, dive.x, dive.y, dive.z);
+                assertEquals(reference.speed, r.speed, 1e-9);
+                assertEquals(reference.spool, r.spool, 1e-6);
+            }
+        }
+        float before = r.spool;
+        assertTrue(r.stepClient(AUTO, true, null));
+        assertTrue(r.spool < before);
+        assertTrue(r.stepClient(AUTO, false, null));
+        assertFalse(r.stepClient(AUTO, false, null));
+        assertEquals(0, r.speed, 0);
+        assertTrue(r.spool > 0);
+        for (int i = 0; i < 200; i++) r.stepClient(AUTO, false, null);
+        assertEquals(0, r.spool, 0);
+        assertTrue(r.stepClient(AUTO, false, new Vec3(60, 0, 0)));
+        assertEquals(60, r.speed, 0);
+        assertEquals(0, r.spool, 0);
+    }
+
+    @Test public void clientRetainsSpeedHysteresisAndAcceptsARealStop() {
+        var r = new DiveSirenRotor();
+        var speed = new DiveSirenConfig(35, 20, DiveSirenMode.SPEED_ONLY, AUTO.style(), 1);
+        r.stepClient(speed, false, new Vec3(36, 0, 0));
+        for (int i = 0; i < 200; i++) r.stepClient(speed, false, new Vec3(32, 0, 0));
+        assertTrue(r.spool > .09);
+        for (int i = 0; i < 200; i++) r.stepClient(speed, false, new Vec3(29, 0, 0));
+        assertEquals(0, r.spool, 0);
+        for (int i = 0; i < 100; i++) r.stepClient(speed, false, new Vec3(60, 0, 0));
+        assertTrue(r.spool > .99);
+        for (int i = 0; i < 200; i++) r.stepClient(speed, false, Vec3.ZERO);
+        assertEquals(0, r.spool, 0);
+        assertEquals(0, r.speed, 0);
+    }
+
     @Test public void groupNeverSumsGains() {
         var g = new DiveSirenGroup();
         g.add(0,0,0,.01f,1);

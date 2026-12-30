@@ -2,54 +2,85 @@ package com.yourname.radaraddon.siren.client;
 
 import com.yourname.radaraddon.siren.DiveSirenConfig;
 import com.yourname.radaraddon.siren.DiveSirenState;
+import com.yourname.radaraddon.siren.DiveSirenVelocity;
+import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 
-/** Extrapolate metre/second snapshots between packets. Only prediction error needs smoothing. */
+/** Predict position between snapshots. Only the rotor drives pitch. */
 final class DiveSirenAudioSource {
     static final int NEAR = 0, FAR = 1, CABIN = 2;
+    static final int QUIET_TICKS = 12;
+    private static final float SILENT = .0001f;
+    private final DiveSirenVelocity velocity = new DiveSirenVelocity();
     private final DiveSirenAudioLoop[] loops = new DiveSirenAudioLoop[3];
+    private final int[] quiet = new int[3];
+    private final float[] previousGain = new float[3];
     final float[] gain = new float[3];
     DiveSirenState packet;
-    int age;
     Vec3 previous, pos;
     float pitch;
-    private float spool;
+    private float spool, previousPitch;
+    private int age, endAge = -1;
+    private boolean first = true;
 
     DiveSirenAudioSource(DiveSirenState packet) {
         this.packet = packet;
         previous = pos = packet.pos();
-        spool = packet.spool();
+        spool = Math.min(1, packet.spool());
+        pitch = .58f + .52f * spool;
     }
 
-    boolean advance(Vec3 ear, Vec3 listenerVelocity, long own) {
-        if (++age > DiveSirenAudio.TIMEOUT) return false;
+    void update(DiveSirenState next) {
+        packet = next;
+        age = 0;
+        endAge = -1;
+    }
+
+    // A transient missing ship can generate an end packet followed by a valid snapshot.
+    void end() { if (!ending()) endAge = 0; }
+    boolean ending() { return endAge >= 0; }
+
+    boolean advance(Vec3 ear, long own) {
+        if (++age > DiveSirenAudio.TIMEOUT) end();
         previous = pos;
-        var target = packet.pos().add(packet.vel().scale(age / 20.0));
-        var next = pos.add(packet.vel().scale(.05));
-        if (next.distanceToSqr(target) > 32 * 32) previous = pos = target;
-        else pos = next.lerp(target, .45);
-        var delta = ear.subtract(pos);
-        double d = delta.length();
-        if (!(d <= DiveSirenAudio.RANGE)) return false;
+        if (age <= DiveSirenAudio.TIMEOUT) {
+            var v = velocity.step(packet.vel());
+            var target = packet.pos().add(v.scale(age / 20.0));
+            var next = pos.add(v.scale(.05));
+            if (next.distanceToSqr(target) > 32 * 32) previous = pos = target;
+            else pos = next.lerp(target, .45);
+        }
+        double d = ear.distanceTo(pos);
+        if (!(d <= DiveSirenAudio.RANGE)) end();
+        boolean fade = ending() && ++endAge > 3;
         boolean cabin = own > 0 && own == packet.shipId();
-        double approach = packet.vel().subtract(listenerVelocity).dot(delta) / Math.max(1, d);
-        double doppler = cabin || !Double.isFinite(approach) ? 1 :
-                Math.max(.62, Math.min(1.48, 260 / Math.max(1, 260 - approach)));
-        spool += .5f * (Math.min(1, packet.spool()) - spool);
-        pitch = (float)((.58 + .52 * spool) * doppler);
+        previousPitch = pitch;
+        spool += Mth.clamp(.5f * (Math.min(1, packet.spool()) - spool), -.045f, .065f);
+        pitch = .58f + .52f * spool;
 
-        // Equal-power transition between different recordings, with a shared distance envelope.
-        // Ease the last few percent into silence before the server retires the source.
-        // Keep pitch independent of gain so the rotor can coast without a final pitch bend.
+        // Crossfade the recordings in power and let the rotor coast through the quiet tail.
         double tail = smooth(DiveSirenConfig.REST_SPOOL, .08, spool);
-        double level = Math.min(1, .82 * spool * packet.volumeScale()) * tail;
-        double exterior = cabin ? 0 : level * (1 - .35 * smooth(30, 240, d)) * (1 - smooth(200, 900, d));
-        double far = smooth(120, 240, d);
-        gain[NEAR] = (float)(exterior * Math.sqrt(1 - far));
-        gain[FAR] = (float)(exterior * Math.sqrt(far));
-        gain[CABIN] = cabin ? (float)(.38 * level) : 0;
-        return true;
+        double level = fade ? 0 : Math.min(1, .82 * spool * packet.volumeScale()) * tail;
+        double exterior = cabin || !(d < 900) ? 0 :
+                level * (1 - .35 * smooth(30, 240, d)) * (1 - smooth(200, 900, d));
+        double far = exterior == 0 ? 0 : smooth(120, 240, d);
+        blend(NEAR, exterior * Math.sqrt(1 - far));
+        blend(FAR, exterior * Math.sqrt(far));
+        blend(CABIN, cabin ? .38 * level : 0);
+        first = false;
+        return !fade || retain(NEAR) || retain(FAR) || retain(CABIN);
     }
+
+    private void blend(int i, double target) {
+        previousGain[i] = gain[i];
+        gain[i] = first ? (float)target : Mth.lerp(.55f, gain[i], (float)target);
+        if (target == 0 && gain[i] < SILENT) gain[i] = 0;
+        quiet[i] = gain[i] <= SILENT ? Math.min(QUIET_TICKS, quiet[i] + 1) : 0;
+    }
+
+    float volumeAt(int i, float t) { return Mth.lerp(t, previousGain[i], gain[i]); }
+    float pitchAt(float t) { return Mth.lerp(t, previousPitch, pitch); }
+    boolean retain(int i) { return quiet[i] < QUIET_TICKS; }
 
     private static double smooth(double start, double end, double distance) {
         double u = Math.min(1, Math.max(0, (distance - start) / (end - start)));
@@ -58,10 +89,11 @@ final class DiveSirenAudioSource {
 
     void play() {
         for (int i = 0; i < loops.length; i++) {
-            if (gain[i] <= 0) {
+            if (!retain(i)) {
                 if (loops[i] != null) loops[i].release();
                 loops[i] = null;
-            } else if (loops[i] == null || loops[i].isStopped()) {
+            } else if (gain[i] > SILENT && (loops[i] == null || !loops[i].alive())) {
+                if (loops[i] != null) loops[i].release();
                 loops[i] = new DiveSirenAudioLoop(this, i);
                 loops[i].begin();
             }

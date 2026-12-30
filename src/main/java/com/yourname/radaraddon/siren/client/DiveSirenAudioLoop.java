@@ -14,6 +14,7 @@ final class DiveSirenAudioLoop extends AbstractTickableSoundInstance implements 
     private final DiveSirenAudioSource source;
     private final int layer;
     private boolean pcm;
+    private int startup = 5;
 
     DiveSirenAudioLoop(DiveSirenAudioSource source, int layer) {
         super(switch (layer) {
@@ -24,6 +25,7 @@ final class DiveSirenAudioLoop extends AbstractTickableSoundInstance implements 
         this.source = source;
         this.layer = layer;
         looping = true;
+        delay = 0;
         relative = layer == DiveSirenAudioSource.CABIN;
         attenuation = Attenuation.NONE; // The source already attenuates the two exterior layers.
     }
@@ -34,9 +36,18 @@ final class DiveSirenAudioLoop extends AbstractTickableSoundInstance implements 
         if (!pcm) Minecraft.getInstance().getSoundManager().play(this);
     }
 
+    @Override public boolean canStartSilent() { return true; }
+
+    boolean alive() {
+        if (isStopped()) return false;
+        if (pcm) return RadarAudioClient.active(this);
+        if (startup > 0) { startup--; return true; }
+        return Minecraft.getInstance().getSoundManager().isActive(this);
+    }
+
     @Override public void sampleFrame(float partialTick) {
-        volume = source.gain[layer];
-        pitch = source.pitch;
+        volume = source.volumeAt(layer, partialTick);
+        pitch = source.pitchAt(partialTick);
         if (relative) return;
         var a = source.previous;
         var b = source.pos;

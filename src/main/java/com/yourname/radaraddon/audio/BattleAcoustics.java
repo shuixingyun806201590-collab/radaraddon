@@ -37,14 +37,14 @@ public final class BattleAcoustics {
             new Vec3(0,1,10),new Vec3(0,1,-10),new Vec3(6,4,6),new Vec3(-6,4,-6)};
     private static final Bed[] BEDS = new Bed[4];
     private static Room room = Room.OPEN_SKY;
-    private static int sample, flybyCooldown, crossfireCooldown;
+    private static int sample, crossfireCooldown;
     private static int available=48;
     private static double activity, lastSpeed, strain;
     private static long lastCombat;
 
     static void clear() {
         for (int i=0; i<BEDS.length; i++) BEDS[i]=null;
-        sample=flybyCooldown=crossfireCooldown=0;
+        sample=crossfireCooldown=0;
         available=48;
         lastCombat=0;
         room=Room.OPEN_SKY;
@@ -92,10 +92,9 @@ public final class BattleAcoustics {
         boolean cab = ship!=null && !MissileChaseCamController.isActive()
                 && (FlightPhotoView.selected() || LaserPodClientController.isActive()
                 || mc.getCameraEntity()==mc.player && mc.options.getCameraType().isFirstPerson());
-        if (flybyCooldown>0) flybyCooldown--;
         if (cab) room=Room.COCKPIT;
         else if (room==Room.COCKPIT || sample%6==0) room=environment(mc,eye);
-        if (sample++%6==0 && flybyCooldown==0) aircraft(mc,eye,ship);
+        sample++;
         if (mc.level.getGameTime()-lastCombat>12) activity=Math.max(0,activity*.974-.002);
         double speed=ship==null ? 0 : VsPhysics.linearVelocity(ship).length();
         if (!Double.isFinite(speed)) speed=0;
@@ -132,27 +131,6 @@ public final class BattleAcoustics {
         }
         return roof && near>=3 ? Room.INDOOR : leaves>=2 ? Room.FOREST :
                 walls>=3 ? Room.URBAN : Room.OPEN_SKY;
-    }
-
-    private static void aircraft(Minecraft mc,Vec3 eye,Object own) {
-        Vec3 listener=own==null ? mc.player.getDeltaMovement().scale(20) : VsPhysics.linearVelocity(own);
-        int checked=0;
-        for (Object plane:VsPhysics.rayShips(mc.level,eye.add(-64,-48,-64),eye.add(64,64,64))) {
-            if (++checked>24) break;
-            if (plane==own || own!=null && VsPhysics.shipId(plane)==VsPhysics.shipId(own)) continue;
-            Vec3 at=VsPhysics.worldPos(plane);
-            if (at==null || !(at.distanceToSqr(eye)<64*64) || at.y<eye.y-6) continue;
-            Vec3 v=VsPhysics.linearVelocity(plane).subtract(listener);
-            double speed=v.length();
-            if (!(speed>32) || !Double.isFinite(speed)) continue;
-            Vec3 delta=eye.subtract(at);
-            double time=delta.dot(v)/(speed*speed);
-            if (time<0 || time>.65 || delta.subtract(v.scale(time)).lengthSqr()>42*42) continue;
-            layer(speed>76 ? "jet_pass" : "prop_pass",at,.57,0,false);
-            if (delta.lengthSqr()<24*24) layer("shock",at,.32,0,false);
-            flybyCooldown=48;
-            break;
-        }
     }
 
     private static void bed(int slot,String event,double target) {

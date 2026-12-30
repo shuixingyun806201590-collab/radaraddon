@@ -1,5 +1,7 @@
 package com.yourname.radaraddon.siren;
 
+import net.minecraft.world.phys.Vec3;
+
 /** One 20 Hz integrator per device. Flight path, never block orientation, drives the latch. */
 final class DiveSirenRotor {
     private static final double ATTACK = -Math.expm1(-.05 / .55);
@@ -8,8 +10,24 @@ final class DiveSirenRotor {
     private int ticks;
     private boolean running;
     private DiveSirenMode previous;
+    private DiveSirenVelocity clientVelocity;
+    private int missing;
     double speed, angle;
     float spool;
+
+    boolean stepClient(DiveSirenConfig config, boolean inhibited, Vec3 sample) {
+        if (sample != null) {
+            if (clientVelocity == null) clientVelocity = new DiveSirenVelocity();
+            missing = 0;
+        } else if (clientVelocity == null || ++missing > DiveSirenVelocity.HOLD) {
+            clientVelocity = null;
+            step(config, true, 0, 0, 0);
+            return false;
+        }
+        Vec3 v = clientVelocity.step(sample);
+        step(config, inhibited, v.x, v.y, v.z);
+        return true;
+    }
 
     void step(DiveSirenConfig config, boolean inhibited, double vx, double vy, double vz) {
         speed = Math.sqrt(vx * vx + vy * vy + vz * vz);
