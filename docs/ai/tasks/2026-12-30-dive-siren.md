@@ -2,6 +2,8 @@
 
 Codex / cannon1230，integrate-cannon-1230，基线 c4befb5e1f18。单一方块，六向安装，两种外形。配置由服务端校验，以船体线速度计算俯冲，叶轮双端积分，同船合并后独立通道广播。采用三套既有素材中检出的专用循环，来源见 [索引](../evidence/dive-siren/sources.txt)。
 
+12:26:27 按用户新指令已覆盖海猴客户端 fc3aa9fdfa30，SHA-256 与正式包一致，覆盖前后合线 285/285。原包 ae422ab57995 已校验并保存于 `D:/CodexBuilds/cannon-delivery/fc3aa9fdfa30/backup-ae422ab57995-0352C89E/`。未启动游戏或替换服务端，联机需同步。详见[部署记录](../deploy-log.md)。
+
 最新补丁 fc3aa9fdfa30 已推登记，285/285，73 项通过。离线包及试听 `D:/CodexBuilds/cannon-delivery/fc3aa9fdfa30/`，成品 SHA-256 `c59efe76329feb48a1ea3c05a7c2e9e95bf6b73cd071264e7f2e34a26c5f91b8`。修复低转速突停和无声区音高折线，实测 PCM 前 10.85 s 与初版完全相同，12.35 s 后两轨静音。未开游戏，浏览器未能目测本地页面，已查脚本语法与采样数据。
 
 初版功能提交 f773ede20467 已推登记，通道 dive_siren 1 双端同步。本地交付目录 `D:/CodexBuilds/cannon-delivery/f773ede20467/`。成品 SHA-256 `169942ff3335d0abc5370f021d94c065fbe986749f62062d6f9065f1ab0a47ec`。打包后核对 284 项合线、三处封装和资源内容。未启动游戏，未替换运行包。

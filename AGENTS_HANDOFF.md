@@ -3,9 +3,9 @@
 [合线清单](docs/ai/MERGE-QUEUE.md) · [部署记录](docs/ai/deploy-log.md) · [历史交接与未结验收项](docs/ai/archive/2026-12-27-handoff.md)
 
 ## 活跃任务
-- [气流俯冲啸叫器](docs/ai/tasks/2026-12-30-dive-siren.md) · Codex / cannon1230 · integrate-cannon-1230@fc3aa9fdfa30 已推登记，含 f773ede20467，停声低转速缓降。独立通道 dive_siren 1 需双端同步。73 项通过，离线交付含试听，未启动或覆盖。
+- [气流俯冲啸叫器](docs/ai/tasks/2026-12-30-dive-siren.md) · Codex / cannon1230 · integrate-cannon-1230@fc3aa9fdfa30 已推登记，含 f773ede20467，停声低转速缓降。独立通道 dive_siren 1 需双端同步。73 项通过。12:26 已按用户新指令覆盖海猴客户端 C59EFE76，285/285。未启动、未同步服务端。
 - 12-30 海猴 · guard-50 · [原生主炮与座椅两期](docs/ai/tasks/2026-12-30-tank-system.md) 已装 integrate-haihou-tank-1230@5b3c8d9dc0f2 / 6867795D，含 6b578e7fa073。33 项和单实例 33 图、两处补拍通过。联机需同步 tank 1，未动服务端。
-- [12-30 机载航炮](docs/ai/tasks/2026-12-30-cannon.md) · Codex / cannon1230 · integrate-cannon-1230@e629ca948c46 已推登记。座舱玻璃、多桨、冷舱 I 键、枪管热色与四档穿甲，含 4b50599e0bea。craft_input 13 需要双端一致。用户指定只交付离线包，未启动、未覆盖。
+- [12-30 机载航炮](docs/ai/tasks/2026-12-30-cannon.md) · Codex / cannon1230 · integrate-cannon-1230@e629ca948c46 已推登记。座舱玻璃、多桨、冷舱 I 键、枪管热色与四档穿甲，含 4b50599e0bea。craft_input 13 需要双端一致。已随 fc3aa9fdfa30 覆盖海猴客户端，未启动。
 - 12-30 guard-50 · [战线四层遭遇](docs/ai/tasks/2026-12-30-encounters.md) · c42eacd3ffb8 已随武器站覆盖。
 - 12-29 海猴 · guard-50 · integrate-flow-1228@e807c146aae7 光电重捕、离架轴向与短按 T 圆弧运镜。已装 integrate-haihou-orbit-1229@b3b656a677fb / C9CDA65A，254/254，未跑 TK-017。合包单独保留 a45cec35dffb 雨天试验，雨效待确认再回主线。
 - 12-29 海猴 · rivers · investigate-wet-footprint-1229 · 湿面连续覆盖、顶面法线与草地亮度。用户指定跳过 TK-017，退出后备份并安装独立测试包，待原景确认再合线。
