@@ -28,6 +28,10 @@ final class CrashLedger extends SavedData {
     }
     static void clear(){OPEN.clear();POOLED.clear();}
     static void pooled(long id){POOLED.add(id);}
+    static void repaired(ServerLevel level,long id) {
+        var ledger=get(level);
+        if(ledger.wrecks.remove(id)!=null)ledger.setDirty();
+    }
 
     private static CrashLedger load(CompoundTag tag){
         var data=new CrashLedger();

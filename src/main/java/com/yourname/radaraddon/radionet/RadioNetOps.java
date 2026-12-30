@@ -206,6 +206,8 @@ public final class RadioNetOps {
         if (!nearRadio(player, pos)) return "§c靠近电台/火控（10格）再设置 IFF";
         if (RadioWornKey.isKey(pos)) return RadioWornStation.setIff(player, pos, code);
         ServerLevel sl = player.serverLevel();
+        if (com.yourname.radaraddon.eventplatform.air.EventAir.lockedCode(sl,
+                com.yourname.radaraddon.radar.ScanContext.ownShipId(sl,pos)) != 0) return "§e活动阵营识别码已锁定";
         net.minecraft.world.level.block.entity.BlockEntity raw = ExistingBlockEntities.get(sl, pos);
         if (raw instanceof TacticalRadioBlockEntity be) {
             be.setIffCode(code, player);

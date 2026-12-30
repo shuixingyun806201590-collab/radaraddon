@@ -139,6 +139,10 @@ public final class CraftFlightHud {
         int w=g.guiWidth(),cy=g.guiHeight()/2,tone=0xff9bffce,ink=0xffddf6ed,warn=0xffffcd76;
         int bank=(int)Math.round(Math.toDegrees(Math.atan2(side.y,up.y)));
         int count=CraftClient.layout.getInt("engines");
+        int cap=com.yourname.radaraddon.eventplatform.air.client.AirClient.limit();
+        if(cap>0 && !rotary())
+            g.drawString(font,"LIM "+cap+" m/s",9,railWidth>0 ? railY-13 : cy-46,
+                    vel.length()>=cap ? warn : tone);
         if(rotary()){
             RotorHud.draw(g,font,state,vel,pos,forward,railWidth,railY);
         } else if(railWidth>0){

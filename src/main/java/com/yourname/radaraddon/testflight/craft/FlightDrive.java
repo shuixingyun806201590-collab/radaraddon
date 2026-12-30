@@ -22,11 +22,15 @@ final class FlightDrive {
         double adjust=axis(k,1,2);
         s.accel=.8*s.accel+.2*clamp((speed-s.previousSpeed)*20,-60,60);
         s.previousSpeed=speed;
+        double limit=com.yourname.radaraddon.eventplatform.air.EventAir.speedLimit(s.origin.getServer(),s.player);
+        s.targetSpeed=Math.min(s.targetSpeed,limit);
         if(s.autoThrottle){
-            s.targetSpeed=adjust(s.targetSpeed,(int)adjust,a.step()*.25,1000);
+            s.targetSpeed=adjust(s.targetSpeed,(int)adjust,a.step()*.25,limit);
             s.throttle=throttle(s.throttle,speed,s.targetSpeed,s.accel);
         }else s.throttle=clamp(s.throttle+adjust*.015,0,1);
 
+        if(limit<1000 && speed>limit-3)
+            s.throttle=Math.min(s.throttle,clamp((limit-speed)/3,0,1));
         var look=Vec3.directionFromRotation((float)s.aimPitch,(float)s.aimYaw);
         var aim=inverse.transform(new Vector3d(look.x,look.y,look.z));
         var up=inverse.transform(new Vector3d(0,1,0));

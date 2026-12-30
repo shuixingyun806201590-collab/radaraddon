@@ -54,6 +54,7 @@ public final class EventVehTarget {
             return;
         }
         while (EventVehKeys.PANEL.consumeClick()) {
+            if (com.yourname.radaraddon.eventplatform.client.EventClient.openHotkey()) continue;
             EventVehNetwork.sendToServer(new EventVehActionPacket(EventVehAction.OPEN_PANEL, null, 0L, 0, ""));
         }
         if (active()) {

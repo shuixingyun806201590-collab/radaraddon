@@ -53,6 +53,10 @@ public class SetIffCodePacket {
                         return;
                     }
                     long sid = com.yourname.radaraddon.radar.ScanContext.ownShipId(yard, radar.getBlockPos());
+                    if (com.yourname.radaraddon.eventplatform.air.EventAir.lockedCode(yard, sid) != 0) {
+                        sender.displayClientMessage(Component.literal("活动阵营识别码已锁定"), true);
+                        return;
+                    }
                     radar.setIffCode(pkt.code, sid, sender);
                     sender.sendSystemMessage(Component.literal(pkt.code == 0 ? "§eIFF 已清除"
                             : sid == 0L ? String.format("§aIFF %04d 已写入雷达（上船后自动绑本舰）", pkt.code)
@@ -70,6 +74,10 @@ public class SetIffCodePacket {
             if (VS2ReflectionHelper.isVS2Present()) {
                 Object ship = VS2ReflectionHelper.getShipManagingPos(sl, pkt.pos);
                 if (ship != null) shipId = VS2ReflectionHelper.getShipId(ship);
+            }
+            if (com.yourname.radaraddon.eventplatform.air.EventAir.lockedCode(sl, shipId) != 0) {
+                sender.displayClientMessage(Component.literal("活动阵营识别码已锁定"), true);
+                return;
             }
             if (be instanceof SearchRadarBlockEntity search) {
                 search.setIffCode(pkt.code, shipId);

@@ -10,6 +10,12 @@ public final class DistressWindow {
     private long hit=Long.MIN_VALUE;
 
     public DistressWindow(){Arrays.fill(times,Long.MIN_VALUE);}
+    void clear() {
+        hit=Long.MIN_VALUE;
+        Arrays.fill(times,Long.MIN_VALUE);
+        Arrays.fill(mass,0);
+        Arrays.fill(debit,0);
+    }
     private int slot(long now){
         int i=Math.floorMod(now,times.length);
         if(times[i]!=now){

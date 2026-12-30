@@ -69,7 +69,10 @@ public class RcwsActionPacket {
             else if (pkt.op == LEAD) station.setLead(pkt.a, pkt.b);
             else if (pkt.op == 5) writeSens(player, Mth.clamp(pkt.a, 0.05F, 4.0F));
             else if (pkt.op == 6) station.toggleProx();
-            else if (pkt.op == 7 && station.heavy()) station.setIff(Math.round(pkt.a));
+            else if (pkt.op == 7 && station.heavy()
+                    && com.yourname.radaraddon.eventplatform.air.EventAir.lockedCode(yard,
+                    com.yourname.radaraddon.radar.ScanContext.ownShipId(yard,station.getBlockPos())) == 0)
+                station.setIff(Math.round(pkt.a));
         });
         ctx.get().setPacketHandled(true);
     }

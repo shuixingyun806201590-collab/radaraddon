@@ -55,6 +55,11 @@ public final class EventVehOps {
     public static void handle(ServerPlayer p, EventVehActionPacket pkt) {
         if (p == null || pkt == null || pkt.action == null) return;
         if (!VS2ReflectionHelper.isLiveMinecraftLevel(p.serverLevel())) return;
+        if (com.yourname.radaraddon.eventplatform.EventPlatform.active(p.server)
+                && pkt.action != EventVehAction.REQUEST_STATE) {
+            tell(p, "当前对抗活动已接管，请使用 /event");
+            return;
+        }
         boolean op = isOp(p);
         if (pkt.action.opOnly && !op) {
             tell(p, "§c只有 OP 可以执行该操作");

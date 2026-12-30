@@ -94,6 +94,19 @@ public final class CraftSessions {
         lostHull(level,id,hull);
         if(VsPhysics.loadedShipById(level,id)==hull)CrashLedger.confirmContact(level,id,contact);
     }
+    /** An authorized service completed with the same live hull and pilot. */
+    public static void eventRepair(ServerLevel level,long id) {
+        if(level==null || id<=0 || !VsPhysics.isLiveLevel(level))return;
+        for(var lease:ACTIVE.values())if(lease.origin==level && lease.shipId==id) {
+            lease.missileHit=false;
+            lease.distress.clear();
+            lease.distress.sample(level.getGameTime(),VsPhysics.inertiaMassOrNaN(lease.ship));
+        }
+        DEPARTING.remove(id);
+        GRACE.values().removeIf(lease->lease.origin==level && lease.shipId==id);
+        CrashFlight.repaired(level,id);
+    }
+
     public static void missileDamage(ServerLevel level,long id){
         for(var s:ACTIVE.values())if(s.shipId==id && s.origin==level && s.flightSeat)s.missileHit=true;
         for(var s:GRACE.values())if(s.shipId==id && s.origin==level && s.flightSeat)s.missileHit=true;
@@ -173,7 +186,7 @@ public final class CraftSessions {
         if(world==null || !Double.isFinite(vel.length()))return;
         boolean running=PropellerEngine.resumeFlight(vel.length(),clearance(l,ship));
         stop(p);
-        var s=new CraftLease(p,id,ship,bus,bus==null?null:CraftController.component(bus),++serial,false,running?Math.min(1000,vel.length()):0);
+        var s=new CraftLease(p,id,ship,bus,bus==null?null:CraftController.component(bus),++serial,false,running?Math.min(speedLimit(p),vel.length()):0);
         s.automaticSeat=true;
         s.plane=plane;
         s.previousSpeed=vel.length();
@@ -262,9 +275,14 @@ public final class CraftSessions {
         sync(p,s);
     }
     public static boolean active(ServerPlayer p) {return p!=null && ACTIVE.containsKey(p.getUUID());}
+    private static double speedLimit(ServerPlayer player) {
+        return com.yourname.radaraddon.eventplatform.air.EventAir.speedLimit(player.getServer(),player.getUUID());
+    }
+
     public static String enable(ServerPlayer p,boolean manual,double speed) {
         if(p==null || !p.hasPermissions(2) || !p.isAlive() || p.isSpectator() || p.getVehicle()==null)return "请先以管理员身份坐上飞机座椅。";
         if(!Double.isFinite(speed) || speed<1 || speed>1000)return "目标速度范围为 1–1000 m/s。";
+        speed=Math.min(speed,speedLimit(p));
         if(!CraftNetwork.canReceive(p))return "客户端未安装控制学飞行输入适配版本。";
         if(server!=p.getServer()){shutdown();server=p.getServer();}
         Object ship=VsPhysics.seatedShip(p);long id=VsPhysics.shipId(ship);
@@ -366,9 +384,9 @@ public final class CraftSessions {
         else {
             if((keys&1024)!=0){
                 s.autoThrottle=!s.autoThrottle;
-                if(s.autoThrottle)s.targetSpeed=FlightLaw.clamp(VsPhysics.linearVelocity(s.ship).length(),0,1000);
+                if(s.autoThrottle)s.targetSpeed=FlightLaw.clamp(VsPhysics.linearVelocity(s.ship).length(),0,speedLimit(p));
             }
-            if(s.autoThrottle)s.targetSpeed=FlightLaw.adjust(s.targetSpeed,wheel,s.plane.step(),1000);
+            if(s.autoThrottle)s.targetSpeed=FlightLaw.adjust(s.targetSpeed,wheel,s.plane.step(),speedLimit(p));
             else s.throttle=FlightLaw.adjust(s.throttle,wheel,.05,1);
         }
         if((keys&128)!=0 && !s.manual && s.plane.rig==null){
@@ -392,7 +410,7 @@ public final class CraftSessions {
         if(!s.engine.on())return "请先启动发动机。";
         if(!Double.isFinite(speed)||speed<1||speed>1000)return "目标速度范围为 1–1000 m/s。";
         if(s.plane.rig!=null)return "直升机用滚轮调总距，H 切换悬停。";
-        s.targetSpeed=speed;s.autoThrottle=true;sync(p,s);return null;
+        s.targetSpeed=Math.min(speed,speedLimit(p));s.autoThrottle=true;sync(p,s);return null;
     }
     private static void sync(ServerPlayer p,CraftLease s){
         var info=s.plane.dirty?s.plane.layout(s.ship):null;
@@ -505,7 +523,7 @@ public final class CraftSessions {
                         rig.start(s);
                         if(previous.rig!=null)rig.resume(previous.rig,s,climb,hover,collective);
                     }else if(previous.rig!=null){
-                        s.targetSpeed=s.engine.on()?Math.min(1000,VsPhysics.linearVelocity(s.ship).length()):0;
+                        s.targetSpeed=s.engine.on()?Math.min(speedLimit(p),VsPhysics.linearVelocity(s.ship).length()):0;
                         s.autoThrottle=true;s.throttle=0;
                     }
                     sync(p,s);

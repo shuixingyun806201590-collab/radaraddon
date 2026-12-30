@@ -37,6 +37,7 @@ public final class IffRegistry {
     /** 玩家改码。code==0 写墓碑，不删条目。 */
     public static void setByPlayer(ServerLevel level, long ship, int code, String source, @Nullable ServerPlayer player) {
         if (level == null || ship == 0L) return;
+        if (com.yourname.radaraddon.eventplatform.air.EventAir.lockedCode(level, ship) != 0) return;
         code = clamp(code);
         String src = source == null ? "" : source;
         ensure(level);
@@ -55,6 +56,8 @@ public final class IffRegistry {
      */
     public static int adopt(ServerLevel level, long ship, int blockCode, String source) {
         if (level == null || ship == 0L) return 0;
+        int eventCode = com.yourname.radaraddon.eventplatform.air.EventAir.lockedCode(level, ship);
+        if (eventCode != 0) return eventCode;
         blockCode = clamp(blockCode);
         ensure(level);
         IffEntry existing = cache(level).get(ship);
@@ -88,6 +91,8 @@ public final class IffRegistry {
 
     public static int get(ServerLevel level, long shipId) {
         if (level == null || shipId == 0L) return 0;
+        int eventCode = com.yourname.radaraddon.eventplatform.air.EventAir.lockedCode(level, shipId);
+        if (eventCode != 0) return eventCode;
         ensure(level);
         IffEntry saved = cache(level).get(shipId);
         if (saved != null) return saved.code;

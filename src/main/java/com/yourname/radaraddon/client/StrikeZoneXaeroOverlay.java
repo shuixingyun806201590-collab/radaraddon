@@ -145,7 +145,7 @@ public final class StrikeZoneXaeroOverlay {
 		legend = null;
 		legendScreen = null;
 		if ((LIVE == null || LIVE.isEmpty()) && (RAID == null || !RAID.active || RAID.count <= 0) && !CampaignClient.available()
-				&& !StrikeTargetClient.any()) return;
+				&& !StrikeTargetClient.any() && !com.yourname.radaraddon.eventplatform.air.client.AirClient.visible()) return;
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.level == null) return;
 		try {
@@ -438,7 +438,10 @@ public final class StrikeZoneXaeroOverlay {
 	private static void paintGuiMap(Screen screen, GuiGraphics g, Minecraft mc, int mouseX, int mouseY) throws Exception {
 		if (g == null) return;
 		if (!bindGui(screen.getClass())) return;
-		if (!mapIsOverworld(screen)) return;
+		boolean primary=mapIsOverworld(screen);
+		boolean event=com.yourname.radaraddon.eventplatform.air.client.AirClient.visible()
+				&& mapMatches(screen,mc.level.dimension());
+		if (!primary && !event) return;
 		double camX = camXF.getDouble(screen);
 		double camZ = camZF.getDouble(screen);
 		double scale = scaleF.getDouble(screen);
@@ -452,6 +455,10 @@ public final class StrikeZoneXaeroOverlay {
 		int h = screen.height;
 		if (w < 8 || h < 8) return;
 		double dimDiv = readDimDiv();
+		if (!primary) {
+            com.yourname.radaraddon.eventplatform.air.client.AirClient.map(g,w,h,camX,camZ,px,1);
+            return;
+        }
 		boolean menu = menuOpen(screen);
 		XaeroLegend bar = !menu && CampaignClient.onCurrentMap(mc) ? XaeroLegend.place(screen, mc.font) : null;
 		boolean hover = !menu && (bar == null || !bar.contains(mouseX, mouseY));
@@ -464,6 +471,7 @@ public final class StrikeZoneXaeroOverlay {
 		}
         com.yourname.radaraddon.campaign.client.SiegeXaeroLayer.paint(g,w,h,camX,camZ,px,dimDiv); // PL-016 S2: siege sectors, Xaero map only
         StrikeTargetXaeroLayer.paint(g,w,h,camX,camZ,px,dimDiv); // user 11-10: the bombing contract's town and box
+        if (event) com.yourname.radaraddon.eventplatform.air.client.AirClient.map(g,w,h,camX,camZ,px,dimDiv);
 		Font font = mc.font;
 		g.enableScissor(0, 0, w, h);
 		try {
@@ -578,16 +586,20 @@ public final class StrikeZoneXaeroOverlay {
 	}
 
 	private static boolean mapIsOverworld(Screen screen) {
+		return mapMatches(screen,Level.OVERWORLD);
+	}
+
+	private static boolean mapMatches(Screen screen,ResourceKey<Level> expected) {
 		try {
 			Object dim = FUTURE_DIM.read(screen);
-			if (dim == null) return true;
+			if (dim == null) return expected==Level.OVERWORLD;
 			Object key = DIM_KEY.read(dim);
 			if (key instanceof ResourceKey<?> rk) {
 				ResourceLocation loc = rk.location();
-				return loc != null && loc.equals(Level.OVERWORLD.location());
+				return loc != null && loc.equals(expected.location());
 			}
 		} catch (Throwable ignored) {}
-		return true;
+		return expected==Level.OVERWORLD;
 	}
 
 	private static Field field(Class<?> clz, String name) {

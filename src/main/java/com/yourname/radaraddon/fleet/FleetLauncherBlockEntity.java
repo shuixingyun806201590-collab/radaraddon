@@ -121,6 +121,7 @@ public class FleetLauncherBlockEntity extends BlockEntity implements com.yournam
  }
  private boolean requestNative(AbstractContraptionEntity ace,BlockPos local,BlockPos original,net.minecraft.server.level.ServerPlayer operator){
   if(!(level instanceof ServerLevel sl)||!launchReady())return false;
+  if(com.yourname.radaraddon.eventplatform.air.EventAir.node(sl,worldPosition)!=null)return false;
   if(com.yourname.radaraddon.campaign.CampaignBases.at(sl,original)!=null)return false;
   reconcile();int cell=FleetMagazine.next(mask,selected,kind().cells);if(cell<0)return false;
   if(launched[cell]!=Long.MIN_VALUE&&level.getGameTime()-launched[cell]<kind().openTicks*2+55)return false;
@@ -163,7 +164,36 @@ public class FleetLauncherBlockEntity extends BlockEntity implements com.yournam
   if(cell<0)return false;pending=new CompoundTag();arrow.save(pending);pendingCell=cell;remaining=kind().openTicks;launched[cell]=level.getGameTime();changed(null,worldPosition);return true;
  }
  public void campaignAmmo(int amount){if(level==null||busy())return;int desired=Math.max(0,Math.min(kind().cells,amount));if(ammo()==desired)return;mask=desired==0?0:(1<<desired)-1;setCount(null,worldPosition);}
- public static void tickWorld(Level l,BlockPos p,BlockState s,FleetLauncherBlockEntity be){be.advance(null,p,p);}
+ public boolean eventPrepare(String id){
+  var data=getPersistentData();
+  if(id.equals(data.getString("eventRack")))return true;
+  eventRestore();
+  if(busy())return false;
+  data.putInt("eventMask",mask());
+  data.putInt("eventSelected",selected);
+  data.putString("eventRack",id);
+  campaignAmmo(kind().cells);
+  setChanged();
+  return true;
+ }
+ public void eventRestore(){
+  var data=getPersistentData();
+  if(!data.contains("eventRack"))return;
+  if(busy()&&pending.getCompound("ForgeData").contains("eventStation"))cancel(null,worldPosition);
+  mask=FleetMagazine.sanitize(data.getInt("eventMask"),kind().cells);
+  selected=Math.floorMod(data.getInt("eventSelected"),kind().cells);
+  java.util.Arrays.fill(launched,Long.MIN_VALUE);
+  data.remove("eventMask");
+  data.remove("eventSelected");
+  data.remove("eventRack");
+  setCount(null,worldPosition);
+ }
+ public static void tickWorld(Level l,BlockPos p,BlockState s,FleetLauncherBlockEntity be){
+  if(l instanceof ServerLevel sl&&be.intact()&&be.getPersistentData().contains("eventRack")
+      &&com.yourname.radaraddon.vs2.VsPhysics.isLiveLevel(sl)
+      &&com.yourname.radaraddon.eventplatform.air.EventAir.node(sl,p)==null)be.eventRestore();
+  be.advance(null,p,p);
+ }
  public void advance(AbstractContraptionEntity ace,BlockPos local,BlockPos original){
   if(!(level instanceof ServerLevel sl)||!intact()||!busy()||!com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(level))return;
   // CBC's native tick and Create's movement actor can both visit the same BE in one tick.
@@ -215,10 +245,14 @@ public class FleetLauncherBlockEntity extends BlockEntity implements com.yournam
   Vec3 heading=worldPoint(base.add(Vec3.atLowerCornerOf(getBlockState().getValue(FleetLauncherBlock.FACING).getNormal())),ace,original);
   if(heading!=null)FleetFlight.course(arrow,heading.subtract(from));
   arrow.getPersistentData().putBoolean("FleetVerticalLaunch",kind().vertical());
-  if(!FleetLaunch.spawn(sl,arrow,original,from,dir)){cancel(ace,local);return;}
+  boolean event=arrow.getPersistentData().contains("eventStation");
+  boolean released=event ? com.yourname.radaraddon.eventplatform.air.EventAir.release(sl,original,arrow,from,dir)
+      : FleetLaunch.spawn(sl,arrow,original,from,dir);
+  if(!released){cancel(ace,local);return;}
   mask=FleetMagazine.commit(mask,pendingCell,true);selected=(pendingCell+1)%kind().cells;pendingCell=-1;pending=new CompoundTag();
   finishCrew(true);
   setCount(ace,local);
+  if(event)return;
   OpticalWeaponService.committedSpawn(sl,original,arrow);
   com.yourname.radaraddon.crew.CrewOpticalStations.launched(sl,original,arrow);
   if(kind().exactHandoff())SamRadarLink.spawned(sl,arrow,original);

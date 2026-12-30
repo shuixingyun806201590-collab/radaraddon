@@ -8,6 +8,9 @@ record XaeroRange(double x,double y,double radius,boolean asm,double distance) {
 
     /** Returns the most north-easterly visible arc point when focused. */
     double[] draw(ThreatCanvas c,XaeroViewport v,boolean focus) {
+        return draw(c,v,focus,color());
+    }
+    double[] draw(ThreatCanvas c,XaeroViewport v,boolean focus,int ink) {
         if (!(radius>=1 && Double.isFinite(radius))) return null;
         double dx=v.w()*.5-x,dy=v.h()*.5-y;
         double d=Math.hypot(dx,dy), half=Math.hypot(v.w(),v.h())*.5+2;
@@ -30,7 +33,7 @@ record XaeroRange(double x,double y,double radius,boolean asm,double distance) {
             double px=x+radius*Math.cos(a),py=y+radius*Math.sin(a);
             if (!v.near(px,py,18)) continue;
             double b=a+step*(focus?1:asm?.43:.56);
-            c.mapLine(px,py,x+radius*Math.cos(b),y+radius*Math.sin(b),1,color(),focus?.82f:asm?.26f:.32f);
+            c.mapLine(px,py,x+radius*Math.cos(b),y+radius*Math.sin(b),1,ink,focus?.82f:ink!=color()?.83f:asm?.26f:.32f);
             if (asm && !focus) {
                 double u=a+.65*step,t=a+.77*step;
                 c.mapLine(x+radius*Math.cos(u),y+radius*Math.sin(u),

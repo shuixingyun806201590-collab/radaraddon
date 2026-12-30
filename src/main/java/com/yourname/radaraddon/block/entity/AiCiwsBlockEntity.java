@@ -177,7 +177,45 @@ public class AiCiwsBlockEntity extends BlockEntity implements CiwsTurretAnim, co
         else clientFireAge = Math.max(0f, clientFireAge - 2f);
     }
 
+    public int eventAmmo() {return FIRE_BUDGET-fireUsed;}
+
+    public void eventRestore() {
+        var data=getPersistentData();
+        if (!data.contains("eventGun")) return;
+        fireUsed=data.getInt("eventSpent");
+        coolLeft=data.getInt("eventCool");
+        data.remove("eventSpent");
+        data.remove("eventCool");
+        data.remove("eventGun");
+        data.remove("eventAmmoAt");
+        assigned=null;
+        assignedShipId=0;
+        firing=false;
+        setChanged();
+    }
+
     private void tickServer(ServerLevel level, BlockPos pos, BlockState state) {
+        var node=com.yourname.radaraddon.eventplatform.air.EventAir.node(level,pos);
+        if (node==null || !node.close()) eventRestore();
+        else {
+            var data=getPersistentData();
+            if (!node.key().equals(data.getString("eventGun"))) {
+                eventRestore();
+                data.putString("eventGun",node.key());
+                data.putInt("eventSpent",fireUsed);
+                data.putInt("eventCool",coolLeft);
+                data.putLong("eventAmmoAt",level.getGameTime());
+                fireUsed=coolLeft=0;
+                setChanged();
+            }
+            int interval=Math.max(20,20*com.yourname.radaraddon.eventplatform.EventPlatform.data(level.getServer()).refill);
+            long elapsed=level.getGameTime()-data.getLong("eventAmmoAt");
+            if (elapsed>=interval || elapsed<0) {
+                data.putLong("eventAmmoAt",level.getGameTime());
+                fireUsed=coolLeft=0;
+                setChanged();
+            }
+        }
         if (coolLeft > 0) coolLeft--;
         boolean canShoot = coolLeft <= 0 && fireUsed < FIRE_BUDGET;
         boolean wantFire = false;
@@ -189,7 +227,12 @@ public class AiCiwsBlockEntity extends BlockEntity implements CiwsTurretAnim, co
         }
         Entity threat;
         CiwsVsTargeting.Aim shipAim;
-        if (campaign && !com.yourname.radaraddon.campaign.CampaignCiws.canFire(level, pos)) {
+        if (node!=null) {
+            threat=node.missile(level);
+            shipAim=threat==null ? node.hull(level) : null;
+            assigned=threat==null?null:threat.getUUID();
+            assignedShipId=shipAim==null?0:shipAim.shipId();
+        } else if (campaign && !com.yourname.radaraddon.campaign.CampaignCiws.canFire(level, pos)) {
             threat = null;
             shipAim = null;
             assigned = null;
@@ -229,8 +272,10 @@ public class AiCiwsBlockEntity extends BlockEntity implements CiwsTurretAnim, co
         if (wantFire) {
             fireUsed++;
             if (fireUsed >= FIRE_BUDGET) {
-                coolLeft = COOL_TICKS;
-                fireUsed = 0;
+                if (node==null) {
+                    coolLeft = COOL_TICKS;
+                    fireUsed = 0;
+                }
                 wantFire = false;
             }
         }

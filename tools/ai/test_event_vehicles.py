@@ -6,7 +6,7 @@
 - 仿真：权限矩阵、5×5 区块固定区边界、旋转锚定船本地区（上下 32）、超距判定（300/跨维/离线）、冷却不缩短、
   10 s 防连点、单实例索引、召唤点不压玩家、召唤朝向、名字/文件名清洗、状态包解码边界。
 - 变异：对生产源码做小改动（边界放宽、冷却取小、解码上限删掉等），断言仿真必然失败。
-- 源码约束（用户 11-03 改版）：无防复制（FullShipIO/剥空/拆块拦截都不许有）、无死亡事件路径、VMod 只反射接入、
+- 旧入口保持无防复制（FullShipIO/剥空/拆块拦截都不许有）、无死亡事件路径、VMod 只反射接入、
   独立通道、主通道未加包、顶层类、VsPhysics、客户端类不进服务端包。
 """
 from pathlib import Path
@@ -311,7 +311,12 @@ def source_checks():
     hits = [p for p in SRC.rglob("*.java") if "radaraddon_event_vehicles" in p.read_text(encoding="utf-8", errors="ignore")]
     need(len(hits) == 1, "saved data key unique: %s" % hits)
     allsrv = "".join(strip_comments(p.read_text(encoding="utf-8")) for p in (SRC / PKG).rglob("*.java"))
-    for bad in ("FullShipIO", "AircraftBlueprint", "BlueprintImportScan", "sanitize(", "ShipYardCaptureGuard",
+    legacy = "".join(strip_comments(p.read_text(encoding="utf-8")) for p in (SRC / PKG).rglob("EventVeh*.java"))
+    need("sanitize(" not in legacy and "EventLoadout" not in legacy, "legacy vehicles keep their original inventory")
+    fleet = strip_comments(read(PKG + "EventFleet.java"))
+    need("EventBlueprint.sanitize(result.data" in fleet and "EventBlueprint.sanitize(EventVehLibrary.read(path)" in fleet,
+         "competition entries must be stripped on both capture and approval")
+    for bad in ("FullShipIO", "AircraftBlueprint", "BlueprintImportScan", "ShipYardCaptureGuard",
                 "AiDiscardDropCleanup", "LivingDeathEvent", "BreakEvent", "EntityJoinLevelEvent", "VSGameUtilsKt", "VSCompat"):
         need(bad not in allsrv, "server package must not use " + bad)
     need("import net.spaceeye" not in allsrv, "VMod only via reflection (optional dependency)")
@@ -322,6 +327,8 @@ def source_checks():
     need("invoke(null, schem, level, null," in vm, "VMod called with null player (pure server)")
     ops = strip_comments(read(PKG + "EventVehOps.java"))
     h = ops.split("public static void handle(", 1)[1]
+    need(h.index("EventPlatform.active(p.server)") < h.index("switch (pkt.action)") and
+         "pkt.action != EventVehAction.REQUEST_STATE" in h, "competition rejects legacy writes")
     need(h.index("pkt.action.opOnly && !op") < h.index("switch (pkt.action)"), "op check before dispatch")
     need(h.index("rateOk") < h.index("switch (pkt.action)"), "rate check before dispatch")
     summon = ops.split("static String summon(", 1)[1].split("private static String finishSummon(", 1)[0]
@@ -354,7 +361,10 @@ def source_checks():
     need(len(tab) == 2 and "SelectableButton" in tab[0][-200:] and "EventVehAction.REQUEST_STATE, null, 0L, 1" in tab[1][:400],
          "vsphys tab opens event admin page")
     rend = strip_comments(read(CLIENT + "EventVehWorldRenderer.java"))
-    need("new BufferBuilder(" in rend and "Tesselator" not in rend, "world render uses own buffer")
+    guard = strip_comments(read("com/yourname/radaraddon/client/ImmediateMeshGuard.java"))
+    need('MESH = ImmediateMeshGuard.worldGlow(' in rend and "MESH.begin(" in rend and
+         "MESH.drawIfBuilding()" in rend and "new WorldColorBuffer(" in guard and
+         "Tesselator" not in rend+guard, "world render uses own guarded buffer")
     need("finally" in rend and "depthMask(true)" in rend.split("finally", 1)[1], "render state restored in finally")
     scr = strip_comments(read(CLIENT + "EventVehScreen.java"))
     need("RadarGuiTheme.drawWindow" in scr and "RadarGuiTheme.SelectableButton" in scr and "RadarGuiTheme.PrimaryButton" in scr,

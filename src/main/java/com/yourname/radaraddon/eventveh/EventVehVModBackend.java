@@ -147,7 +147,7 @@ public final class EventVehVModBackend implements EventVehBackend {
         }
     }
 
-    private Object load(byte[] data) {
+    Object load(byte[] data) {
         if (data == null || data.length == 0) return null;
         try {
             return fromBytes.invoke(null, (Object) data);
@@ -158,7 +158,7 @@ public final class EventVehVModBackend implements EventVehBackend {
     }
 
     /** 读 info（半尺寸、船数）；withBytes 时同时序列化成 .vschem 字节。 */
-    private EventVehSchem describe(Object schem, boolean withBytes) {
+    EventVehSchem describe(Object schem, boolean withBytes) {
         try {
             Object info = schem.getClass().getMethod("getInfo").invoke(schem);
             if (info == null) return EventVehSchem.fail("VMod 蓝图为空（船无方块或被拒绝）");
@@ -173,9 +173,14 @@ public final class EventVehVModBackend implements EventVehBackend {
             s.ships = shipsInfo instanceof List<?> l ? l.size() : 0;
             if (withBytes) {
                 ByteBuf buf = (ByteBuf) writeBuf.invoke(null, schem);
-                byte[] out = new byte[buf.readableBytes()];
-                buf.getBytes(buf.readerIndex(), out);
-                s.data = out;
+                try {
+                    if (buf.readableBytes() > EventVehRules.MAX_FILE_BYTES) return EventVehSchem.fail("蓝图超过文件上限");
+                    byte[] out = new byte[buf.readableBytes()];
+                    buf.getBytes(buf.readerIndex(), out);
+                    s.data = out;
+                } finally {
+                    buf.release();
+                }
             }
             return s;
         } catch (InvocationTargetException e) {

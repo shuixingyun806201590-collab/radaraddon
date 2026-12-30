@@ -27,6 +27,11 @@ final class CrashFlight {
     private final ServerLevel level;
     private Vec3 last;
     private long impact=-1;
+    static void repaired(ServerLevel level,long id) {
+        var f=ACTIVE.get(id);
+        if(f!=null && f.level==level)ACTIVE.remove(id,f);
+        CrashLedger.repaired(level,id);
+    }
     static long impactTime(long id){
         var flight=ACTIVE.get(id);
         return flight==null?-1:flight.impact;

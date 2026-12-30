@@ -2,6 +2,7 @@ package com.yourname.radaraddon.arena;
 
 import com.yourname.radaraddon.blueprint.AircraftBlueprint;
 import com.yourname.radaraddon.blueprint.BlueprintIO;
+import com.yourname.radaraddon.eventplatform.EventPlatform;
 import com.yourname.radaraddon.network.ArenaMatchHudPacket;
 import com.yourname.radaraddon.network.ArenaMatchOpenPacket;
 import com.yourname.radaraddon.network.ArenaOpenPacket;
@@ -298,6 +299,7 @@ public final class ArenaOps {
         if (!canUseDevTools(player)) {
             return "§c单人测试不可用：需 OP3 执行 /vsphys arena devmode on，且自身权限≥3";
         }
+        if (EventPlatform.active(player.server)) return "§c请先结束战术活动，再开启竞技场";
         ArenaRoom room = ArenaRoom.get();
         ArenaParticipant prev = room.get(player.getUUID());
         ArenaSide prefer = prev != null ? prev.side : ArenaSide.NONE;
@@ -687,6 +689,7 @@ public final class ArenaOps {
 
     /** 开战前预检：维度、蓝图、方块数，避免锁房后才失败 */
     private static String preflight(MinecraftServer server, ArenaRoom room, boolean dev) {
+        if (EventPlatform.active(server)) return "§c请先结束战术活动，再开启竞技场";
         if (resolveArenaLevel(server) == null) {
             return "§c预检失败：找不到对战维度 radaraddon:arena_sea";
         }
