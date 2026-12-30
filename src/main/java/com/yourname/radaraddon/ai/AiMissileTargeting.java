@@ -218,7 +218,8 @@ public final class AiMissileTargeting {
 											  ServerPlayer player, double minRange, double maxRange) {
 		if (player == null) return false;
 		Vec3 origin = VsShipCache.getRadarWorldPos(level, launcherPos);
-		return isLegalBvrPlayer(level, origin, myShipId, player, minRange, maxRange);
+		return isLegalBvrPlayer(level, origin, myShipId, player, minRange, maxRange,
+				com.yourname.radaraddon.campaign.CampaignIntel.playerPos(player));
 	}
 
 	public static boolean stillLegal(ServerLevel level, BlockPos launcherPos, long myShipId, long targetId,
@@ -354,12 +355,17 @@ public final class AiMissileTargeting {
 
 	private static boolean isLegalBvrPlayer(ServerLevel level, Vec3 origin, long myShipId, ServerPlayer player,
 											double minRange, double maxRange) {
+		return player != null && isLegalBvrPlayer(level, origin, myShipId, player, minRange, maxRange, player.position());
+	}
+
+	private static boolean isLegalBvrPlayer(ServerLevel level, Vec3 origin, long myShipId, ServerPlayer player,
+											double minRange, double maxRange, Vec3 position) {
 		if (player == null || origin == null) return false;
         if(com.yourname.radaraddon.campaign.CampaignBodies.member(level,myShipId))return false;
 		if (player instanceof FakePlayer) return false;
 		if (!player.isAlive() || player.isSpectator() || player.isRemoved() || com.yourname.radaraddon.campaign.FilmMode.hidden(player)) return false;
 		if (player.level() != level) return false;
-		double d = player.position().distanceTo(origin);
+		double d = position.distanceTo(origin);
 		if (d < minRange || d > maxRange) return false;
 		if (TaovAllyIff.isFriendlyPlayer(level, myShipId, player)) return false;
 		return true;

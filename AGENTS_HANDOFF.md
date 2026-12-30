@@ -5,6 +5,12 @@
 ## 活跃任务
 - 12-30 · Codex / cannon1230 · integrate-cannon-1230 [战术活动平台](docs/ai/tasks/2026-12-30-event-platform.md) 四阶段实施中，涉及 eventplatform、eventveh、活动飞控、敌我识别、防空与地图。负责合线和构建。
 - 12-30 · Codex / cannon1230 · integrate-cannon-1230@571bac046184 七款初速与双端寿命，1d950107d0af 移除船速掠过误报并平滑远端啸叫。已推登记、通知合线，292/292，86 项通过。只做离线验证，未打包覆盖，双机实测待验。见[机载航炮](docs/ai/tasks/2026-12-30-cannon.md)与[俯冲啸叫器](docs/ai/tasks/2026-12-30-dive-siren.md)。
+- 12-30 · guard-50 / flow1228 · fix-flight-damage-1230 · [飞控与战损](docs/ai/tasks/2026-12-30-flight-damage.md) · 战损 ad8d05ca8、飞控律 dedcb434c 、[船体远景](docs/ai/tasks/2026-12-30-vessel-range.md) 30fc2f7a4、[命中与坠机声音](docs/ai/tasks/2026-12-30-hit-feedback.md)离线通过，主通道 391，不部署。
+- 12-30 · guard-50 / flow1228 · perf-combat-hotspots-1230 · [实战性能五项](docs/ai/tasks/2026-12-30-combat-hotspots.md) · 编译与离线专项通过，未部署。
+- 12-30 · guard-50 / flow1228 · fix-infantry-wake-1230 · [步兵刷新、唤醒与行军](docs/ai/tasks/2026-12-30-infantry-wake.md) · 离线专项通过，旧回归两项同基线，未部署。
+- 12-30 · guard-50 / flow1228 · fix-siege-lift-1230 · [攻城出车、空投与甲板目标](docs/ai/tasks/2026-12-30-siege-lift.md) · 编译及离线回归通过，未部署。
+- 12-30 · guard-50 / flow1228 · fix-companion-seatwire-1230 · [专服伴随件缓存与飞行座椅线控](docs/ai/tasks/2026-12-30-companion-wire.md) · craft_input 15，编译与隔离测试通过。仅本地，未部署。
+- 12-30 · guard-50 / flow1228 · perf-cannon-surface-1230 · [未加载区段高度预算](docs/ai/tasks/2026-12-30-cannon-surface.md) 基于 5560171be6ad，仅航炮远景采样、续检与专项测试。只编译验证，不覆盖。
 - 12-30 · Codex / cannon1230 · integrate-cannon-1230@9e9831e2d530 两档脱挂声增益 0.48 → 0.60，尖啸不变。用户指定只改源码，不构建、打包或覆盖。海猴仍为 b254064a9668。
 - 12-30 · Codex / cannon1230 · integrate-cannon-1230@b254064a9668 已推登记，两档脱挂机械声与四档延迟起鸣。海猴 13:55:58 已覆盖 05BF034C，289/289，80 项通过。未启游戏、未同步服务端。见[音频交接](docs/ai/tasks/2026-12-30-whistle.md)。
 - 12-30 · Codex / cannon1230 · integrate-cannon-1230@dab25e63be4b 已推登记，取消挂架起播。按先试听顺序交离线包 093A1BF0，288/288，79 项通过。已随 b254064a9668 覆盖。见[音频交接](docs/ai/tasks/2026-12-30-whistle.md)。

@@ -20,7 +20,11 @@ public final class CraftEvents {
                 && e.getEntityMounting().isShiftKeyDown())e.setCanceled(true);
     }
     @SubscribeEvent public static void damage(com.yourname.radaraddon.combat.ShipDamageEvent e){
-        CraftSessions.damage(e);
+        // The public block counter includes armour cracks. Confirmed removals arrive directly.
+        if(e.kind==com.yourname.radaraddon.combat.ShipDamageKind.MASS_FRACTION)CraftSessions.damage(e);
+    }
+    @SubscribeEvent public static void lost(com.yourname.radaraddon.combat.ShipLostEvent e){
+        AirframeHealth.forget(e.targetShipId);
     }
     @SubscribeEvent public static void placed(net.minecraftforge.event.level.BlockEvent.EntityPlaceEvent e){
         CraftSessions.changed(e);

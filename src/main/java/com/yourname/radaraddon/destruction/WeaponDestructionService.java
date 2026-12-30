@@ -1,6 +1,13 @@
 package com.yourname.radaraddon.destruction;
 
 import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.combat.LaunchIdentity;
+import com.yourname.radaraddon.combat.ShipDamageEvent;
+import com.yourname.radaraddon.combat.ShipDamageEvents;
+import com.yourname.radaraddon.combat.ShipDamageKind;
+import com.yourname.radaraddon.combat.TargetIff;
+import com.yourname.radaraddon.testflight.craft.CraftSessions;
+import com.yourname.radaraddon.vehicle.wheel.TrackShellScope;
 import com.yourname.radaraddon.munitions.WeaponFxGate;
 import com.yourname.radaraddon.munition.terrain.*;
 import com.yourname.radaraddon.vs2.VsPhysics;
@@ -95,10 +102,15 @@ public final class WeaponDestructionService extends SavedData {
         }
     }
 
-    /** Exact-cell damage for heat and a resolved kinetic contact. Position is a storage cell,
+    /** Exact-cell damage for a resolved weapon contact. Position is a storage cell,
      * never a guessed world coordinate. The caller owns penetration energy, this owns settlement. */
     public static boolean damageCell(ServerLevel level,BlockPos pos,double amount,boolean immediate){
-        return contact(level,pos,amount,immediate,false,false)>=0;
+        return contact(level,pos,amount,immediate,false,false,0,null)>=0;
+    }
+
+    /** Spreading fire uses the same block durability, but is not a weapon hit. */
+    public static void heatCell(ServerLevel level,BlockPos pos,double amount){
+        contact(level,pos,amount,false,false,false,-1,null);
     }
 
     /** Keep protection events, but let the shot's own packet supply all audiovisual feedback. */
@@ -134,29 +146,34 @@ public final class WeaponDestructionService extends SavedData {
 
     /** Only a newly cracked cell may defer one repair until the next shot. */
     public static double cannonPenetrate(ServerLevel level,BlockPos pos,double budget,boolean holdRepair){
-        return contact(level,pos,budget,true,true,holdRepair);
+        return cannonPenetrate(level,pos,budget,holdRepair,0,null);
     }
 
-    private static double contact(ServerLevel level,BlockPos pos,double amount,boolean immediate,boolean customFeedback,boolean holdRepair){
+    public static double cannonPenetrate(ServerLevel level,BlockPos pos,double budget,boolean holdRepair,long ship,UUID shooter){
+        return contact(level,pos,budget,true,true,holdRepair,ship,shooter);
+    }
+
+    private static double contact(ServerLevel level,BlockPos pos,double amount,boolean immediate,boolean customFeedback,boolean holdRepair,long launcher,UUID shooter){
         if(!VsPhysics.isLiveLevel(level))return -1;
         if(!level.getServer().isSameThread())throw new IllegalStateException("Contact damage requires server thread");
         if(amount<1||!Double.isFinite(amount)
             ||level.getChunkSource().getChunkNow(pos.getX()>>4,pos.getZ()>>4)==null)return -1;
         Object ship=VsPhysics.shipAt(level,pos);Vec3 world=Vec3.atCenterOf(pos);
         if(ship!=null){world=VsPhysics.pointToWorld(ship,world,false);if(world==null)return -1;}
-        var id=UUID.randomUUID();var request=new DestructionRequest(id,null,null,id.getLeastSignificantBits(),world,Vec3.ZERO,WarheadDestructionProfile.he(1));
+        var id=UUID.randomUUID();var request=new DestructionRequest(id,null,shooter,id.getLeastSignificantBits(),world,Vec3.ZERO,WarheadDestructionProfile.he(1));
         var service=get(level);var job=new DestructionJob(request,level.getGameTime());
         var domain=ship==null?DestructionDomain.terrain(level,world):DestructionDomain.ship(level,ship,world);
         if(domain==null||!allowedContact())return -1;
         var key=new DamageCellRef(domain.dimension,domain.shipId,pos.asLong());
         if(!immediate){
             var open=service.pendingContacts.get(key);var queued=open==null?null:open.cells.get(key);
-            if(queued!=null&&!queued.committed&&!queued.stale&&queued.state==level.getBlockState(pos)){
+            // Keep environmental heat and weapon hits distinct even on the same cell.
+            if(queued!=null&&open.weaponShip==launcher&&!queued.committed&&!queued.stale&&queued.state==level.getBlockState(pos)){
                 queued.dose+=amount;service.setDirty();return 0;
             }
         }
         job.domains.add(domain);
-        job.contact=true;job.customFeedback=customFeedback;
+        job.contact=true;job.customFeedback=customFeedback;job.weaponShip=launcher;
         var cell=service.sample(level,job,domain,pos);if(cell==null||cell==EMPTY||cell.hardness==Double.MAX_VALUE){INDEX.remove(job);return -1;}
         cell.dose=amount;cell.kinetic=true;job.ray=request.profile().rays();
         if(MinecraftForge.EVENT_BUS.post(new ExplosionEvent.Start(level,descriptor(level,request,domain.origin,customFeedback)))){INDEX.remove(job);return -1;}
@@ -177,7 +194,7 @@ public final class WeaponDestructionService extends SavedData {
                 // One block, so its neighbours are told at once.
                 if(level.getBlockState(pos)!=cell.state)settleBlock(level,pos,cell);
                 return (!customFeedback||service.loadedNow(level,domain,pos)) && level.getBlockState(pos).isAir()?spent:-1;
-            }finally{INDEX.remove(job);}
+            }finally{INDEX.remove(job);reportAirframe(level,job);}
         }
         service.enqueue(job);service.pendingContacts.put(key,job);service.submitted++;service.setDirty();return 0;
     }
@@ -209,11 +226,15 @@ public final class WeaponDestructionService extends SavedData {
         if(!startChecked&&MinecraftForge.EVENT_BUS.post(new ExplosionEvent.Start(level,explosion))){remember(request.id());setDirty();TerminalDiag.note("service_start_cancelled","service blast "+request.id().toString().substring(0,8)+" cancelled by an ExplosionEvent.Start listener");return false;}
         var job=new DestructionJob(request,level.getGameTime());job.domains.add(DestructionDomain.terrain(level,request.center()));
         job.customFeedback=customFeedback;
-        // Keep only the source category. The entity may no longer exist when blocks are reported.
+        // Keep launch identity, not the entity. It may no longer exist when a queued blast settles.
         Entity origin=original==null?attackerOf(level,request.source()):original;
+        job.weaponShip=LAUNCH.getOrDefault(request.id(),0L);
         if(origin!=null){
             var key=net.minecraftforge.registries.ForgeRegistries.ENTITY_TYPES.getKey(origin.getType());
-            job.missileSource=key!=null && com.yourname.radaraddon.testflight.craft.CraftSessions.missileSource(key.getPath());
+            job.missileSource=key!=null && CraftSessions.missileSource(key.getPath());
+            job.weaponType=key==null?"":key.toString();
+            job.weaponIff=LaunchIdentity.stampCode(origin);
+            if(job.weaponShip==0)job.weaponShip=launcher(origin);
         }
         job.secondaryPending=true;job.notBeforeTick=level.getGameTime()+1;
         if(!allowed()||!blocksAllowed){
@@ -550,6 +571,7 @@ public final class WeaponDestructionService extends SavedData {
 
     private void retire(ServerLevel level,long now,List<DestructionJob> pool,int index,List<DestructionJob> activeFresh,List<DestructionJob> activeOld,Map<DestructionJob,ServerLevel> owners){
         var job=pool.remove(index);job.running=false;
+        reportAirframe(level,job);
         if(job.urgent||!job.background)freshSlots--;else oldSlots--;
         job.urgent=false;
         refill(level,now,activeFresh,activeOld,owners);
@@ -663,17 +685,52 @@ public final class WeaponDestructionService extends SavedData {
         if (ship) DestructionDrops.enterShip();
         try {
             long id=cell.ref.shipId();
-            Object hull=job.missileSource && id>0?VsPhysics.loadedShipById(l,id):null;
+            // Native CBC shells are already observed by the shell scope, including our own
+            // penetration adapter. Never count a synchronous break on both paths.
+            boolean flight=id>0 && l instanceof ServerLevel sl && CraftSessions.tracksDamage(sl,id);
+            boolean track=flight ? job.weaponShip>=0 && !TrackShellScope.active(l) : job.missileSource;
+            Object hull=id>0 && track ? VsPhysics.loadedShipById(l,id):null;
             double before=hull==null?0:VsPhysics.inertiaMassOrNaN(hull);
             if (id == 0 && l instanceof ServerLevel terrain) TerrainRestoration.breakGround(terrain, p, cell.state, drop);
-            else DestructionBreaker.breakBlock(l,p,drop);
-            if(hull!=null && before>0 && l instanceof ServerLevel level && !l.getBlockState(p).equals(cell.state)){
+            else if(!DestructionBreaker.breakBlock(l,p,drop))return;
+            if(hull!=null && l instanceof ServerLevel level && !l.getBlockState(p).equals(cell.state)){
                 var loss=job.hullLoss.computeIfAbsent(id,k->new AirframeLoss(hull,before));
-                if(loss.lost(hull,before,VsPhysics.inertiaMassOrNaN(hull)))
-                    com.yourname.radaraddon.testflight.craft.CraftSessions.lostHull(level,id,hull);
+                if(flight && loss.hull==hull)loss.pendingBlocks++;
+                if(loss.lost(hull,before,VsPhysics.inertiaMassOrNaN(hull))
+                        && (!flight || hostile(level,id,job))){
+                    if(flight)com.yourname.radaraddon.combat.HitMarkerServer.vehicle(level,job.request.owner(),job.weaponShip,id,true);
+                    CraftSessions.lostHull(level,id,hull);
+                }
             }
         } finally {
             if (ship) DestructionDrops.leaveShip();
+        }
+    }
+
+    private static long launcher(Entity source){
+        long ship=ShipDamageEvents.launchShipOf(source);
+        return ship>0?ship:Math.max(0,LaunchIdentity.fromShip(source));
+    }
+
+    private static boolean hostile(ServerLevel level,long id,DestructionJob job){
+        return job.weaponShip>=0 && (job.weaponIff==0 || !new TargetIff(job.weaponShip,job.weaponIff).friendly(level,id))
+                && CraftSessions.hostileDamage(level,id,job.weaponShip,
+                    job.request.owner()==null?null:level.getServer().getPlayerList().getPlayer(job.request.owner()));
+    }
+
+    // Send confirmed removals before the next server tick. The existing combat ledger counts
+    // applied cells (including partial cracks) and may be drained long after this commit.
+    static void reportAirframe(ServerLevel level,DestructionJob job){
+        if(job.hullLoss.isEmpty())return;
+        for(var entry:job.hullLoss.entrySet()){
+            long id=entry.getKey();
+            AirframeLoss loss=entry.getValue();
+            int broken=loss.pendingBlocks;
+            loss.pendingBlocks=0;
+            if(broken<=0 || VsPhysics.loadedShipById(level,id)!=loss.hull || !hostile(level,id,job))continue;
+            var owner=job.request.owner()==null?null:level.getServer().getPlayerList().getPlayer(job.request.owner());
+            CraftSessions.damage(new ShipDamageEvent(level,id,job.weaponShip,owner,job.weaponType,
+                    ShipDamageKind.BLOCKS,broken,level.getGameTime()));
         }
     }
 
@@ -764,12 +821,32 @@ public final class WeaponDestructionService extends SavedData {
     /** Called only for successful Level.setBlock. Snapshot geometry stays fixed; replacement loses old dose. */
     public static void blockChanged(Level level,BlockPos pos){
         if(level==null||level.isClientSide())return;
-        if(level instanceof ServerLevel sl)CbcDamageUnloaded.changed(sl,pos);
+        if(level instanceof ServerLevel sl){
+            CbcDamageUnloaded.changed(sl,pos);
+            if(TrackShellScope.active()){
+                Entity shell=TrackShellScope.broken(sl,pos);
+                if(shell!=null)cbcBreak(sl,pos,shell);
+            }
+        }
         if(INDEX.isEmpty())return;
         String dim=level.dimension().location().toString();
         var list=INDEX.at(dim,pos.asLong());
         if(list==null||list.isEmpty())return;
         for(var hit:List.copyOf(list)){hit.cell.stale=true;hit.service.setDirty();}
+    }
+
+    private static void cbcBreak(ServerLevel level,BlockPos pos,Entity shell){
+        if(!VsPhysics.isLiveLevel(level))return;
+        long id=VsPhysics.shipId(VsPhysics.shipAt(level,pos));
+        if(id<=0 || !CraftSessions.tracksDamage(level,id))return;
+        long launch=launcher(shell);
+        var shooter=com.yourname.radaraddon.campaign.CampaignCombat.owner(shell);
+        var player=shooter==null?null:level.getServer().getPlayerList().getPlayer(shooter);
+        if(new TargetIff(launch,LaunchIdentity.stampCode(shell)).friendly(level,id)
+                || !CraftSessions.hostileDamage(level,id,launch,player))return;
+        var key=net.minecraftforge.registries.ForgeRegistries.ENTITY_TYPES.getKey(shell.getType());
+        CraftSessions.damage(new ShipDamageEvent(level,id,launch,player,key==null?"":key.toString(),
+                ShipDamageKind.BLOCKS,1,level.getGameTime()));
     }
 
     @SubscribeEvent public static void tick(TickEvent.ServerTickEvent event){
@@ -821,8 +898,8 @@ public final class WeaponDestructionService extends SavedData {
                 service.retire(level,now,pool,index,activeFresh,activeOld,owners);
             }else if(job.waits>waits){job.benched=now;service.retire(level,now,pool,index,activeFresh,activeOld,owners);} // next tick (on an unloaded terrain chunk it parks)
         }
-        for(var job:activeFresh){job.running=false;job.urgent=false;}
-        for(var job:activeOld)job.running=false;
+        for(var job:activeFresh){job.running=false;job.urgent=false;reportAirframe(owners.get(job),job);}
+        for(var job:activeOld){job.running=false;reportAirframe(owners.get(job),job);}
         for(var level:levels)get(level).watch(level,level.getGameTime());
         long elapsed=System.nanoTime()-start;
         for(var level:levels){var service=get(level);service.lastNanos=elapsed;service.maxNanos=Math.max(service.maxNanos,elapsed);service.lastVisits=visits;service.lastCommits=commits;if(visits>0){service.timings[service.timingCursor++%512]=elapsed;service.timingCount=Math.min(512,service.timingCount+1);}}
@@ -951,8 +1028,6 @@ public final class WeaponDestructionService extends SavedData {
         if(attacker==null)attacker=attackerOf(level,job.request.owner());
         Long launch=LAUNCH.get(job.request.id());
         for(var entry:job.appliedBlocks.entrySet()) {
-            if(entry.getValue()>0 && job.missileSource)
-                com.yourname.radaraddon.testflight.craft.CraftSessions.missileDamage(level,entry.getKey());
             com.yourname.radaraddon.observer.ReplayCombatHooks.blocks(level,job.request.id(),
                     launch==null?0:launch,entry.getKey(),entry.getValue(),job.request.center());
             com.yourname.radaraddon.combat.ShipDamageEvents.blocks(level,entry.getKey(),attacker,entry.getValue(),launch==null?0L:launch);

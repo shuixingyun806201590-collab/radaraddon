@@ -203,7 +203,7 @@ public class MianbaosModernwarfareModBlocks {
 	public static final RegistryObject<Block> FLAMELAUNCHER = REGISTRY.register("flamelauncher", () -> new FlamelauncherBlock());
 	public static final RegistryObject<Block> FLAMELAUNCHERBARREL = REGISTRY.register("flamelauncherbarrel", () -> new FlamelauncherbarrelBlock());
 	public static final RegistryObject<Block> COUNTERMEASURELAUNCHER = REGISTRY.register("countermeasurelauncher", () -> new CountermeasurelauncherBlock());
-	public static final RegistryObject<Block> SEATBLOCK = REGISTRY.register("seatblock", () -> new SeatblockBlock());
+	public static final RegistryObject<Block> SEATBLOCK = REGISTRY.register("seatblock", com.yourname.radaraddon.bread.block.FlightWireSeatBlock::new);
 	public static final RegistryObject<Block> GUNNER_SEAT = REGISTRY.register("gunner_seat", () -> new SeatblockBlock());
 	public static final RegistryObject<Block> SMOKELAUNCHERSANXING = REGISTRY.register("smokelaunchersanxing",
 			() -> new SmokeLauncherBlock(SmokeLauncherKind.SANXING));

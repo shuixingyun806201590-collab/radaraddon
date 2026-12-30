@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.dhground;
 
 import net.minecraftforge.common.ForgeConfigSpec;
+import com.yourname.radaraddon.vessel.VesselRange;
 
 /**
  * PL-024 B: rough ground far ahead of a fast aircraft, drawn by Distant Horizons on the client
@@ -11,7 +12,7 @@ public final class DhGroundConfig {
 	public static final ForgeConfigSpec SPEC;
 	private static final ForgeConfigSpec.BooleanValue VOLUME_CLOUDS;
     private static final ForgeConfigSpec.IntValue CLOUD_QUALITY;
-    private static final ForgeConfigSpec.IntValue VS_QUALITY, VS_SWITCH, VS_MAX;
+    private static final ForgeConfigSpec.IntValue VS_QUALITY, VS_SWITCH;
 	private static final ForgeConfigSpec.ConfigValue<String> TERRAIN_MODE;
 	private static final ForgeConfigSpec.IntValue POI_RADIUS;
 	private static final ForgeConfigSpec.BooleanValue MESH_OBJECTS;
@@ -123,7 +124,9 @@ public final class DhGroundConfig {
 		MESH_CLOUD_Y = b.comment("FAR-MESH ⑩: the far cloud layer's height (vanilla's clouds are at 192).").defineInRange("meshCloudY", 192, 0, 2000);
         VS_QUALITY = b.defineInRange("vsLodQuality", 2, 0, 3);
         VS_SWITCH = b.comment("Distance in blocks, rounded to 32.").defineInRange("vsLodSwitchDist", 256, 128, 1024);
-        VS_MAX = b.defineInRange("vsLodMaxDist", 4096, 128, 8192);
+        // Accept existing files without rewriting them. The lease and draw horizons must match.
+        b.comment("Legacy value. Vessel range now follows the shared 2500 block limit.")
+                .defineInRange("vsLodMaxDist", VesselRange.MAX, 128, 8192);
         CLOUD_QUALITY = b.comment("Client clouds: 0 economy, 1 balanced, 2 fine. Changes trace resolution, not weather or server visibility.")
                 .defineInRange("cloudQuality", 1, 0, 2);
         VOLUME_CLOUDS = b.comment("Client volumetric cumulus and cloud flight, on the standard rendering pipeline.").define("volumetricClouds", true);
@@ -407,7 +410,7 @@ public final class DhGroundConfig {
 
     public static int vsLodQuality() { return of(VS_QUALITY, 2); }
     public static int vsLodSwitchDist() { return (of(VS_SWITCH, 256) + 16) / 32 * 32; }
-    public static int vsLodMaxDist() { return of(VS_MAX, 4096); }
+    public static int vsLodMaxDist() { return VesselRange.MAX; }
     public static void cycleVsQuality() {
         VS_QUALITY.set((vsLodQuality() + 1) % 4);
         VS_QUALITY.save();

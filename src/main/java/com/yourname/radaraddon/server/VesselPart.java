@@ -7,26 +7,30 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix3f;
 import org.joml.Quaternionf;
 import org.joml.Vector3d;
-import org.valkyrienskies.core.api.ships.LoadedShip;
+import org.valkyrienskies.core.api.ships.Ship;
 
 final class VesselPart {
     final VesselSnapshot data;
-    final AbstractContraptionEntity entity;
+    AbstractContraptionEntity entity;
     private final Quaternionf q=new Quaternionf();
     private final Vector3d point=new Vector3d();
     private final Matrix3f basis=new Matrix3f();
     private static final Vec3 X=new Vec3(1,0,0), Y=new Vec3(0,1,0), Z=new Vec3(0,0,1);
     VesselPose pose;
+    private VesselPose last;
+    private boolean moving;
     VesselPart(VesselSnapshot data,AbstractContraptionEntity entity) {
         this.data=data;
         this.entity=entity;
     }
-    boolean sample(LoadedShip ship) {
-        if (entity==null) {
+    boolean sample(Ship ship) {
+        if (data.part()==0) {
             var t=ship.getTransform();
             t.getShipToWorld().transformPosition(data.x(),data.y(),data.z(),point);
             q.set(t.getShipToWorldRotation());
         } else {
+            // Unloaded hulls retain frozen local transforms, never live child entities.
+            if(entity==null)return false;
             // Create rotates about the centre of local block zero. Include that pivot in the translation.
             var origin=entity.toGlobalVector(Vec3.ZERO,1);
             point.set(origin.x-data.x(),origin.y-data.y(),origin.z-data.z());
@@ -39,7 +43,15 @@ final class VesselPart {
         }
         if (!point.isFinite() || !q.isFinite()) return false;
         var next=VesselPose.of(point.x,point.y,point.z,q);
-        if (!next.changed(pose)) return false;
+        // One stationary endpoint after movement stops the client's extrapolation.
+        if (next.equals(last)) {
+            if (!moving) return false;
+            moving=false;
+        } else {
+            moving=last!=null;
+            last=next;
+            if (!next.changed(pose)) return false;
+        }
         pose=next;
         return true;
     }

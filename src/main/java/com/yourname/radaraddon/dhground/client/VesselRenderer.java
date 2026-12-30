@@ -22,6 +22,7 @@ import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.level.LevelEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
+import org.joml.FrustumIntersection;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.lwjgl.opengl.GL11;
@@ -35,6 +36,8 @@ public final class VesselRenderer {
             new ArrayBlockingQueue<>(6),r->{var t=new Thread(r,"vessel-mesh");t.setDaemon(true);t.setPriority(3);return t;});
     private static final DhGroundGlState gl=new DhGroundGlState();
     private static final Matrix4f view=new Matrix4f(), local=new Matrix4f();
+    private static final Matrix4f clip=new Matrix4f();
+    private static final FrustumIntersection frustum=new FrustumIntersection();
     private static final Vector3f light=new Vector3f(),up=new Vector3f();
     private static ClientLevel world;
     private static final int MEMORY=96<<20;
@@ -124,6 +127,13 @@ public final class VesselRenderer {
         var p=v.parts.get(packet.part());
         if (p==null) return;
         p.pose.accept(packet.pose(),System.nanoTime());
+        if (!p.posed && p.current<0 && p.ready==null) {
+            // Snapshot + first pose arrive together. Start the worker without waiting for a draw.
+            var root=v.parts.get(0);
+            var eye=Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+            double distance=root.pose.position.distance(eye.x,eye.y,eye.z);
+            request(p,VesselRange.step(distance,DhGroundConfig.vsLodQuality(),switchDistance()));
+        }
         p.posed=true;
         v.lastLeaseMs=net.minecraft.Util.getMillis();
     }
@@ -143,15 +153,18 @@ public final class VesselRenderer {
         }
         v.lastLeaseMs=net.minecraft.Util.getMillis();
         var old=v.parts.get(part);
+        if (old!=null && packet.cells()!=null && packet.yardSig()==old.data.yardSig()
+                && packet.revision()==old.data.revision() && old.unit==unit
+                && packet.x()==old.data.x() && packet.y()==old.data.y() && packet.z()==old.data.z()) return;
+        if (old==null && v.parts.size()>=17) return;
+        var next=packet.cells()==null ? null : new VesselModel(packet,unit,old);
         if (old!=null) {
-            if (packet.cells()!=null && packet.yardSig()==old.data.yardSig()
-                    && packet.revision()==old.data.revision() && old.unit==unit) return;
             old.close();
             v.parts.remove(part);
             moving.remove(part);
             if (part==0) hidden.remove(id);
         }
-        if (packet.cells()!=null && v.parts.size()<17) v.parts.put(part,new VesselModel(packet,unit));
+        if (next!=null) v.parts.put(part,next);
     }
     public static void legacy(ShipLodOccupancyPacket p) {
         if (extended || subscribed<=0 || p.step<1 || p.step>64 || p.nx<=0 || p.ny<=0 || p.nz<=0
@@ -170,16 +183,23 @@ public final class VesselRenderer {
         accept(new VesselSnapshot(p.shipId,0,p.minX,p.minY,p.minZ,p.yardSig,c.revision(),1,1,1,c),p.step);
     }
 
+    private static int switchDistance() {
+        return Math.min(DhGroundConfig.vsLodSwitchDist(),
+                VesselRange.switchDistance(Minecraft.getInstance().options.getEffectiveRenderDistance()));
+    }
+
     private static void request(VesselModel p,int step) {
         if (p.ready!=null && uploads>0) {
             var ready=p.ready;
             if (used+ready.bytes()>MEMORY) {
                 for (var v:fleet.values()) for (var other:v.parts.values())
-                    for (int i=0;i<3;i++) if (i!=other.current || !v.active) other.release(i);
+                    for (int i=0;i<3;i++) if (i!=other.current) other.release(i);
             }
-            if (used+ready.bytes()>MEMORY) {
+            int currentBytes=p.current<0 ? 0 : p.sizes[p.current];
+            if (used+ready.bytes()-currentBytes>MEMORY) {
                 p.dropPending();
-                p.rejected|=ready.step();
+                if (ready.step()<4) p.rejected|=ready.step();
+                else p.waitForBytes=ready.bytes()-currentBytes;
                 return;
             }
             int slot=Integer.numberOfTrailingZeros(ready.step());
@@ -187,6 +207,8 @@ public final class VesselRenderer {
             gpu.bind();
             try { gpu.upload(ready.vertices()); }
             finally { VertexBuffer.unbind(); }
+            if (p.stale || used+ready.bytes()>MEMORY) p.release(p.current);
+            p.stale=false;
             p.buffers[slot]=gpu;
             p.sizes[slot]=ready.bytes();
             used+=ready.bytes();
@@ -197,7 +219,9 @@ public final class VesselRenderer {
         }
         while ((p.rejected&step)!=0 && step<4) step*=2;
         int slot=Integer.numberOfTrailingZeros(step);
-        if (p.buffers[slot]!=null) { p.current=slot; return; }
+        if (!p.stale && p.buffers[slot]!=null) { p.current=slot; return; }
+        if (p.waitForBytes>0 && used+p.waitForBytes>MEMORY) return;
+        p.waitForBytes=0;
         if (p.baking || p.ready!=null || jobs>=6 || (p.rejected&step)!=0) return;
         jobs++;
         p.baking=true;
@@ -230,65 +254,71 @@ public final class VesselRenderer {
             if (fleet.isEmpty() || world==null || world!=Minecraft.getInstance().level || e.getProjectionMatrix().m23()>=0
                     || VesselShader.program==null || ParticleWaterDepth.skipFrame()
                     || ShaderPipelineCompat.shadowPass() || !VsPhysics.isLiveLevel(world)) return;
-            FarFxDepth.request();
-            prepared=true;
             uploads=2;
             long now=System.nanoTime();
-            for (var v:fleet.values()) prepare(e,v,now);
+            var carrier=VsPhysics.clientCarrier(Minecraft.getInstance().player);
+            long own=carrier==null ? 0 : carrier.getId();
+            int start=switchDistance(),quality=DhGroundConfig.vsLodQuality();
+            if (quality==0) return;
+            for (var v:fleet.values()) prepare(e,v,now,own,start,quality);
+            prepared=!hidden.isEmpty();
+            if (prepared) FarFxDepth.request();
         } else if (e.getStage()==RenderLevelStageEvent.Stage.AFTER_BLOCK_ENTITIES && prepared && !fleet.isEmpty()
                 && !ParticleWaterDepth.skipFrame() && !ShaderPipelineCompat.shadowPass() && VesselShader.program!=null) draw(e);
     }
 
-    private static void prepare(RenderLevelStageEvent e,VesselView v,long now) {
+    private static void prepare(RenderLevelStageEvent e,VesselView v,long now,long own,int start,int quality) {
         v.visible=false;
         var root=v.parts.get(0);
         if (root==null) return;
         var data=root.data;
         var ship=VsPhysics.clientShip(world,data.ship());
         var eye=e.getCamera().getPosition();
-        double dist;
-        v.frame.translation(-eye.x,-eye.y,-eye.z);
-        if (ship!=null) {
-            var transform=ship.getRenderTransform();
-            var pos=transform.getPositionInWorld();
-            dist=Math.sqrt(eye.distanceToSqr(pos.x(),pos.y(),pos.z()));
-            v.frame.mul(transform.getShipToWorld()).translate(data.x(),data.y(),data.z());
-            v.speed=(float)ship.getVelocity().length();
+        var transform=ship==null ? null : ship.getRenderTransform();
+        boolean live=transform!=null && transform.getShipToWorld().isFinite();
+        if (live) {
+            transform.getShipToWorld().transformPosition(data.x(),data.y(),data.z(),v.target);
+            v.orientation.set(transform.getShipToWorldRotation());
+            v.scale.set(transform.getShipToWorldScaling());
+            root.center.set(transform.getPositionInShip()).sub(data.x(),data.y(),data.z());
         } else if (root.posed) {
             root.pose.sample(now);
-            v.frame.translate(root.pose.position).rotate(root.pose.rotation).scale(data.sx(),data.sy(),data.sz());
-            dist=root.pose.position.distance(eye.x,eye.y,eye.z);
-            v.speed=(float)root.pose.speed;
-        } else return;
-        int quality=DhGroundConfig.vsLodQuality(),start=DhGroundConfig.vsLodSwitchDist(),end=DhGroundConfig.vsLodMaxDist();
-        v.active=VesselRange.active(v.active,dist,quality,start,end);
-        float dt=v.time==0?0:(float)Math.min(.25,(now-v.time)/300000000.);
-        v.time=now;
-        if (!v.active) {
-            v.fade=0;
-            for (var p:v.parts.values()) p.dropPending();
+            v.target.set(root.pose.position);
+            v.orientation.set(root.pose.rotation);
+            v.scale.set(data.sx(),data.sy(),data.sz());
+        } else {
+            for (var p:v.parts.values()) request(p,4);
             return;
         }
-        int step=VesselRange.step(dist,quality,start);
-        for (var p:v.parts.values()) {
-            request(p,step);
-            if (p.current<0) continue;
-            p.local.identity();
-            if (p!=root) {
-                if (!p.posed) continue;
-                p.pose.sample(now);
-                p.local.translate(p.data.x()-data.x(),p.data.y()-data.y(),p.data.z()-data.z())
-                        .translate(p.pose.position).rotate(p.pose.rotation);
-            }
+        v.locate(live,now);
+        if (live) v.velocity.set(ship.getVelocity());
+        else v.velocity.zero();
+        v.speed=live ? (float)v.velocity.length() : (float)root.pose.speed;
+        double dist=v.relative(eye.x,eye.y,eye.z,root.center);
+        if (live) {
+            // The short pose correction must not delay the real render-distance handoff.
+            var at=transform.getPositionInWorld();
+            dist=Math.sqrt(eye.distanceToSqr(at.x(),at.y(),at.z()));
         }
+        int step=VesselRange.step(dist,quality,start);
+        // Warm even while the real ship draws, or when off screen. A lease removal frees every LOD.
+        for (var p:v.parts.values()) request(p,step);
         if (root.current<0) return;
-        v.fade=Math.min(1,v.fade+dt);
+        boolean realReady=live && dist<start && root.yardReady(world);
+        v.active=data.ship()!=own && !(live && dist<8)
+                && VesselRange.proxy(v.active,dist,realReady,start,DhGroundConfig.vsLodMaxDist());
+        if (!v.active) return;
+        // Claim both layers in AFTER_SKY. A cross-fade while the real backend still draws doubles the hull.
+        hidden.add(data.ship());
+        for (var p:v.parts.values()) {
+            if (p==root || p.current<0 || !p.posed) continue;
+            p.pose.sample(now);
+            p.local.translation(p.data.x()-data.x(),p.data.y()-data.y(),p.data.z()-data.z())
+                    .translate(p.pose.position).rotate(p.pose.rotation);
+            moving.add(p.data.part());
+        }
         v.visible=true;
         v.selectLights();
-        if (v.fade>=1) {
-            hidden.add(data.ship());
-            for (var p:v.parts.values()) if (p!=root && p.current>=0 && p.posed) moving.add(p.data.part());
-        }
     }
 
     private static void draw(RenderLevelStageEvent e) {
@@ -324,12 +354,16 @@ public final class VesselRenderer {
             for (var v:fleet.values()) {
                 if (!v.visible) continue;
                 float distance=(float)v.frame.getTranslation(v.point).length();
-                float haze=Math.min(.83f,1-(float)Math.exp(-distance*(.00022+.00055*rain)));
+                float haze=Math.min(.62f,1-(float)Math.exp(-distance*(.00018+.00025*rain)));
                 for (var p:v.parts.values()) {
                     if (p.current<0 || p.data.part()!=0 && !p.posed) continue;
                     p.model.set(v.frame).mul(local.set(p.local));
                     view.mul(p.model,p.model);
-                    shader.safeGetUniform("Motion").set(v.fade,v.speed,(float)p.nav,haze);
+                    // vessel_lod.vsh clamps clip.z at the scene far plane. Cull the other five
+                    // planes here and leave the actual depth projection and terrain tests intact.
+                    frustum.set(clip.set(proj).m22(-1f).mul(p.model),false);
+                    if (!p.inView(frustum)) continue;
+                    shader.safeGetUniform("Motion").set(1f,v.speed,(float)p.nav,haze);
                     var gpu=p.buffers[p.current];
                     gpu.bind();
                     gpu.drawWithShader(p.model,proj,shader);

@@ -196,9 +196,17 @@ public final class CampaignLift extends SavedData {
         service.held=false;
         service.clock=d.clock;
         boolean checkedPad=false;
-        if(d.clock%10==0)for(var u:d.units.values())if(u.awaitingLift && u.alive() && CampaignGroundTanks.owns(d,u)){
+        if(d.clock%10==0)for(var u:d.units.values())if(u.awaitingLift && u.alive()){
             String id="U"+u.id;
             if(service.booked.containsKey(id))continue;
+            if(CampaignSiegeTanks.siege(u) || overdue(d.clock,u.born)){
+                u.awaitingLift=false;
+                d.setDirty();
+                com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[CampaignLift] ground handoff unit={} pad={} reason={}",
+                        u.id,u.pos,CampaignSiegeTanks.siege(u)?"town_defender":"booking_timeout");
+                continue;
+            }
+            if(!CampaignGroundTanks.owns(d,u))continue;
             // An earlier in-progress save may still have a generic aircraft key on a tank.
             if(!armorModel(CampaignGroundTanks.hullModel(u))){u.blueprint=CityDefense.N90;d.setDirty();}
             Vec3 pad=u.pos;
@@ -218,7 +226,7 @@ public final class CampaignLift extends SavedData {
             if(f.tick(l,d,stage))stage=false;
             for(var cargo=f.cargo.iterator();cargo.hasNext();){
                 var c=cargo.next();
-                if(service.advance(l,d,c)){
+                if(service.advance(l,d,c,f.plane==null?0L:f.plane.id())){
                     c.removeBodies();
                     cargo.remove();service.booked.remove(c.key);
                 }
@@ -239,7 +247,7 @@ public final class CampaignLift extends SavedData {
         return best;
     }
     static boolean materialize(ServerLevel l,CampaignSavedData d,LiftCargo c,net.minecraft.server.level.ServerPlayer viewer,
-                               Vec3 ramp,double yaw){
+                               Vec3 ramp,double yaw,long transportId){
         // Check both first release and a late observer joining a previously virtual parachute.
         if(!fieldable(l,d,c) || CampaignBudget.catchingUp() || d.clock<d.spawnPace.coolUntil())return false;
         var u=c.unit==null?null:d.units.get(c.unit);
@@ -255,22 +263,24 @@ public final class CampaignLift extends SavedData {
                 if(team==null || team.isBlank())return false;
             }
         }
-        return LiftArmor.start(l,c,ramp,model,team,front,yaw,d.clock);
+        return LiftArmor.start(l,c,ramp,model,team,front,yaw,d.clock,transportId);
     }
 
-    private boolean advance(ServerLevel l,CampaignSavedData d,LiftCargo c){
+    boolean advance(ServerLevel l,CampaignSavedData d,LiftCargo c,long transportId){
         CampaignUnit u=c.unit==null?null:d.units.get(c.unit);
         if(c.armor!=null && c.armor.cancelled)return c.armor.dispose(l);
         if(c.unit!=null && (u==null || !u.awaitingLift || !u.alive()))
             return c.armor==null || c.armor.dispose(l);
         if(c.armor!=null){
             if(c.state==FALLING)LiftArmor.tick(l,c,d.clock);
-            if(c.state==LANDED){
+            if(c.armor!=null && c.state==LANDED){
                 if(u!=null && c.armor.handoff(l,d,u))return true;
                 // The trench owner may be between scheduling ticks, or its chunk still loading.
                 if(d.clock%10==0)c.armor.keep(l);
-                if(d.clock-c.landing<400 || (u==null && c.owner!=null && c.armor.front && c.armor.intact(l)))return false;
-                c.armor.lose(l,c,d.clock);
+                if(d.clock-c.landing<400)return false;
+                if(!c.armor.intact(l))c.armor.lose(l,c,d.clock);
+                else if(u==null && c.owner!=null && c.armor.front)return false;
+                else c.armor.fallback(l,c,d.clock,"handoff_timeout");
             }
         }else if(c.state==FALLING){
             if(d.clock>=c.landing)c.state=LANDED;
@@ -280,7 +290,7 @@ public final class CampaignLift extends SavedData {
                 else if(d.clock%5==0 && d.clock<c.landing-80){
                     // An observer joined after a remote release. Resume at the current altitude.
                     var watcher=observer(l,c.pad);
-                    if(watcher!=null)materialize(l,d,c,watcher,c.at(d.clock,0),0);
+                    if(watcher!=null)materialize(l,d,c,watcher,c.at(d.clock,0),0,transportId);
                 }
             }
         }

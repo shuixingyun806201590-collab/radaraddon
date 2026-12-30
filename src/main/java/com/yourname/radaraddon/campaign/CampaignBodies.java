@@ -219,7 +219,7 @@ public final class CampaignBodies {
         long target=focus(l,id);Object ship=VsPhysics.shipById(l,target);
         // Players list: only the focus player while they are aboard the focus vehicle (TAOV AIs that pick targets by player); never a person on foot.
         // A helicopter on a person: that player is its only target (TAOV's own gun aims at players); no ships.
-        if(players){CampaignUnit hunter=CampaignRuntime.unit(l,id);ServerPlayer prey=hunter==null?null:personFocus(l,hunter);if(prey!=null)return permits(l,id,0)?java.util.List.of(prey):java.util.List.of();}
+        if(players){CampaignUnit hunter=CampaignRuntime.unit(l,id);ServerPlayer prey=hunter==null?null:personFocus(l,hunter);if(prey!=null)return CampaignIntel.inWorld(prey.position())&&permits(l,id,0)?java.util.List.of(prey):java.util.List.of();}
         else{CampaignUnit hunter=CampaignRuntime.unit(l,id);if(hunter!=null&&personFocus(l,hunter)!=null)return java.util.List.of();}
         // LOG-1 (server logs 10-30): a player seated on a VS vehicle stands in the shipyard (the seat lives there). TAOV paired that raw position
         // with its own world position and VS refused the box ("Collision box is too big", ~1650 times in five logs). That player is a target
@@ -233,12 +233,12 @@ public final class CampaignBodies {
         return !(!d.paused&&u.alive()&&u.task.equals("ENGAGE")&&attacker(u.kind)&&attacking(l,u)&&d.clock-u.trackSeen<=80);}
     /** Aircraft TAOV flies on its own attack run while engaging (the campaign steers everything else). */
     static boolean attacker(CampaignKind k){return k==CampaignKind.FIGHTER||k==CampaignKind.BOMBER||k==CampaignKind.HELI;}
-    /** 直升机正在猎杀的"人"（不在 VS 载具里），否则 null。 */
+    /** An exposed player tracked directly, including on a neutral deck. */
     static ServerPlayer personFocus(ServerLevel l,CampaignUnit u){
-        if(u==null||u.kind!=CampaignKind.HELI||u.hostile==null)return null;ServerPlayer p=l.getServer().getPlayerList().getPlayer(u.hostile);
+        if(u==null||(u.kind!=CampaignKind.HELI&&u.kind!=CampaignKind.BOMBER)||u.hostile==null)return null;ServerPlayer p=l.getServer().getPlayerList().getPlayer(u.hostile);
         if(p==null||p.serverLevel()!=l)return null;
         var d=CampaignSavedData.get(l);
-        return CampaignIntel.person(l,d,p)&&FrontHelicopters.hostile(l,d,u,p)?p:null;
+        return CampaignRuntime.personTarget(l,d,u,p)&&FrontHelicopters.hostile(l,d,u,p)?p:null;
     }
     /**
      * TAOV flies the attack run itself on a ship focus. A helicopter on a person on foot is not handed over: TAOV's AI hung about 2-3 km
@@ -249,12 +249,12 @@ public final class CampaignBodies {
         ServerPlayer p=u.hostile==null?null:l.getServer().getPlayerList().getPlayer(u.hostile);
         if(p==null||p.serverLevel()!=l)return "hostile not in this world";
         if(CampaignIntel.exempt(d,p))return "hostile exempt (creative/spectator, engage_creative off)";
-        if(CampaignIntel.playerShip(p)!=0)return "hostile aboard a VS vehicle (helicopters attack it as a ship)";
+        if(CampaignIntel.airTargetShip(l,p)!=0)return "hostile aboard a VS vehicle (helicopters attack it as a ship)";
         if(CampaignIntel.airborne(l,p))return "hostile in the air";
         if(!u.task.equals("ENGAGE"))return "task "+u.task;
         return "track "+(d.clock-u.trackSeen)+" ticks old (over "+STRAFE_TRACK+")";
     }
-    static boolean attacking(ServerLevel l,CampaignUnit u){return focus(l,u.shipId)>0;}
+    static boolean attacking(ServerLevel l,CampaignUnit u){return focus(l,u.shipId)>0||u.kind==CampaignKind.BOMBER&&personFocus(l,u)!=null;}
     public static boolean holdsPilot(ServerLevel l,Object ship,long id){
         CampaignUnit u=CampaignRuntime.unit(l,id);if(u==null)return false;
         if(CampaignWreck.falling(u))return true; // shot down: CampaignWreck flies the spiral; steering it here too fought it every tick
@@ -296,7 +296,12 @@ public final class CampaignBodies {
         Vec3 wp=CampaignPatrol.point(d,u);if(wp!=null)return wp;
         double phase=d.clock/2400d+u.group*.9;return u.home.add(Math.cos(phase)*1400,0,Math.sin(phase)*1400);
     }
-    public static long focus(ServerLevel l,long ship){CampaignUnit u=CampaignRuntime.unit(l,ship);if(u==null||u.hostile==null)return 0;ServerPlayer p=l.getServer().getPlayerList().getPlayer(u.hostile);return p!=null&&p.serverLevel()==l?CampaignIntel.playerShip(p):0;}
+    public static long focus(ServerLevel l,long ship){
+        CampaignUnit u=CampaignRuntime.unit(l,ship);if(u==null||u.hostile==null)return 0;
+        ServerPlayer p=l.getServer().getPlayerList().getPlayer(u.hostile);
+        if(p==null||p.serverLevel()!=l)return 0;
+        return CampaignRuntime.targetShip(l,u,p);
+    }
     public static void schedule(ServerLevel l,CampaignSavedData d){
         schedule(l,d,null,false);
     }

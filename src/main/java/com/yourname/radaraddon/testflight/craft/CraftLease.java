@@ -11,7 +11,12 @@ final class CraftLease {
     final DistressWindow distress=new DistressWindow();
     final net.minecraft.server.level.ServerLevel origin;
     final boolean flightSeat;
-    boolean missileHit;
+    final AirframeHealth health;
+    UUID damageOwner;
+    long damageSource;
+    boolean controlsLost, airborne;
+    net.minecraft.world.phys.Vec3 lastSmoke;
+    long smokeAfter;
     long departedAt;
     net.minecraft.world.phys.Vec3 lastSeatPoint;
     final long shipId, token;
@@ -28,18 +33,25 @@ final class CraftLease {
     long graceUntil;
     long lastSetting=-1, rebuildAt=Long.MAX_VALUE;
     double previousSpeed,accel;
+    float gLoad=1,gStrain;
+    double stallClearance;
+    long nextTerrain;
+    void resetLoad(){gLoad=1;gStrain=0;stallClearance=0;nextTerrain=0;}
     double pitchKey, rollKey, yawKey;
     int keys,edges,steps;
     long lastInput, lastPacketTick=Long.MIN_VALUE;
     double targetSpeed, throttle, aimYaw, aimPitch;
     final CraftRateServo pitchServo=new CraftRateServo(),rollServo=new CraftRateServo(),yawServo=new CraftRateServo();
+    void resetTrim(){pitchServo.reset();rollServo.reset();yawServo.reset();}
     CraftLease(ServerPlayer p,long id,Object ship,BlockEntity bus,Object component,long token,boolean manual,double speed) {
         this.player=p.getUUID();this.seat=p.getVehicle().getUUID();this.shipId=id;this.ship=ship;
         this.bus=bus;this.component=component;this.token=token;this.manual=manual;this.autoThrottle=!manual;this.targetSpeed=speed;
         lastInput=born;
         origin=p.serverLevel();
         flightSeat=p.getVehicle() instanceof com.yourname.radaraddon.bread.entity.Seat2Entity;
-        if(flightSeat)distress.sample(origin.getGameTime(),com.yourname.radaraddon.vs2.VsPhysics.inertiaMassOrNaN(ship));
+        double kg=flightSeat?com.yourname.radaraddon.vs2.VsPhysics.inertiaMassOrNaN(ship):Double.NaN;
+        health=flightSeat?AirframeHealth.board(id,kg):new AirframeHealth();
+        if(flightSeat)distress.sample(origin.getGameTime(),kg);
         var look=p.getLookAngle();aimYaw=Math.toDegrees(Math.atan2(-look.x,look.z));
         aimPitch=Math.toDegrees(Math.asin(-CraftMix.clamp(look.y,-1,1)));
         frame=new CraftFrame(born+1500000000L,manual,0,0,0,look.x,look.y,look.z);

@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.mixin;
 
 import com.yourname.radaraddon.vs2.facade.VsVersion;
+import net.minecraftforge.fml.loading.LoadingModList;
 import org.objectweb.asm.tree.ClassNode;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
@@ -28,6 +29,10 @@ public class RadarMixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
+        if (mixinClassName.endsWith(".MixinDriveByWireSeat") || mixinClassName.endsWith(".MixinDriveByWireConnect")) {
+            LoadingModList mods = LoadingModList.get();
+            return mods != null && mods.getModFileById("drivebywire") != null;
+        }
         if (mixinClassName.endsWith(".MixinDynamicVertexUpload")) {
             // ImmediatelyFast owns a required Redirect. Do not load its plugin or VertexBuffer during prepare.
             if (!resourcePresent("immediatelyfast-common.mixins.json")

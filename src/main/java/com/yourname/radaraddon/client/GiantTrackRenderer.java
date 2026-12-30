@@ -15,6 +15,7 @@ import com.yourname.radaraddon.vehicle.wheel.GiantRoadBlockEntity;
 import com.yourname.radaraddon.vehicle.wheel.GiantSprocketBlockEntity;
 import com.yourname.radaraddon.vehicle.wheel.TrackDamage;
 import com.yourname.radaraddon.vehicle.wheel.TrackLoop;
+import com.yourname.radaraddon.vs2.VsPhysics;
 import java.util.WeakHashMap;
 import java.util.Map;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -27,6 +28,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 
 /**
  * GT-1 巨型履带画面：
@@ -74,10 +76,23 @@ public class GiantTrackRenderer<T extends BlockEntity> implements BlockEntityRen
 			GiantLayout l = sp.layout();
 			if (l != null) {
 				Minecraft mc = Minecraft.getInstance();
+				boolean shadow = ShaderPipelineCompat.shadowPass();
 				boolean fast = opaque && RenderSystem.isOnRenderThread() && mc.level == level
 						&& buffers == mc.renderBuffers().bufferSource()
-						&& !ShaderPipelineCompat.packInUse() && !ShaderPipelineCompat.shadowPass();
-				drawAssembly(level, sp, l, partial, ps, buffers.getBuffer(RenderType.entityCutoutNoCull(TEX)), light, overlay, fast);
+						&& !shadow && !ShaderPipelineCompat.packInUse();
+				boolean coarse = false;
+				if (!fast && mc.level == level) {
+					Vec3 center = Vec3.atCenterOf(sp.getBlockPos());
+					// Never cull against shipyard coordinates while the render transform is unavailable.
+					if (VsPhysics.clientShipyard(level, center))
+						center = VsPhysics.pointToWorld(VsPhysics.shipAt(level, sp.getBlockPos()), center, true);
+					if (center != null) {
+						double distSq = mc.gameRenderer.getMainCamera().getPosition().distanceToSqr(center);
+						if (distSq > 128 * 128 || (shadow && distSq > 48 * 48)) return;
+						coarse = distSq >= 64 * 64;
+					}
+				}
+				drawAssembly(level, sp, l, partial, ps, buffers.getBuffer(RenderType.entityCutoutNoCull(TEX)), light, overlay, fast, coarse);
 				return;
 			}
 		} else if (GiantClientIndex.drawn(be.getBlockPos())) {
@@ -93,7 +108,7 @@ public class GiantTrackRenderer<T extends BlockEntity> implements BlockEntityRen
 		ps.popPose();
 	}
 
-	private void drawAssembly(Level level, GiantSprocketBlockEntity sp, GiantLayout l, float partial, PoseStack ps, VertexConsumer vc, int light, int overlay, boolean fast) {
+	private void drawAssembly(Level level, GiantSprocketBlockEntity sp, GiantLayout l, float partial, PoseStack ps, VertexConsumer vc, int light, int overlay, boolean fast, boolean coarse) {
 		GiantDamage dmg = sp.damage();
 		GiantLoopCache cache = loops.computeIfAbsent(sp, key -> new GiantLoopCache());
 		cache.size(l.size());
@@ -116,11 +131,11 @@ public class GiantTrackRenderer<T extends BlockEntity> implements BlockEntityRen
 				continue;
 			}
 			double partLift = lift[i];
-			int under = k == GiantKind.SUSP ? GiantDamage.roadUnder(l, i) : -1;
+			int under = k == GiantKind.SUSP && !coarse ? GiantDamage.roadUnder(l, i) : -1;
 			if (under >= 0) partLift = skip[under] ? -GiantGeom.STATIC_COMP * 16.0 : lift[under];   // 悬挂活塞杆跟它下面那只负重轮（没了 = 垂到底）
 			double wear = 1 - dmg.wheelHp(i) / TrackDamage.FULL;
 			double collapse = k == GiantKind.SUSP && dmg.wheelGone(i) ? settle(dmg.lossAge(i, now, partial) / 7) : 0;
-			drawPart(ps, vc, k, l.along[i], l.y[i], belt, partLift, light, overlay, shade(dmg.wheelHp(i)), wear, collapse, fast);
+			drawPart(ps, vc, k, l.along[i], l.y[i], belt, partLift, light, overlay, shade(dmg.wheelHp(i)), wear, collapse, fast, coarse);
 		}
 		TrackLoop loop = dmg.state() == TrackDamage.OFF ? null
 				: cache.get(l, lift, skip);
@@ -130,24 +145,35 @@ public class GiantTrackRenderer<T extends BlockEntity> implements BlockEntityRen
 			int n = dmg.plates() > 0 ? dmg.plates() : GiantDamage.plateCount(loop.length);
 			double pitch = loop.length / n, phase = sp.visPhase(partial);
 			double slack = dmg.state() == TrackDamage.BROKEN ? settle(dmg.lossAge(-1, now, partial) / 9) : 0;
-			for (int k = 0; k < n; k++) {
+			for (int k = 0, span; k < n; k += span) {
 				double hp = dmg.plateHp(k);
+				// Pair adjacent live plates only. Keep a severed plate and an odd last plate independent.
+				span = coarse && hp > 0 && k + 1 < n && dmg.plateHp(k + 1) > 0 ? 2 : 1;
+				if (span == 2) hp = Math.min(hp, dmg.plateHp(k + 1));
 				double age = hp > 0 ? 0 : dmg.lossAge(-1, now, partial);
 				if (hp <= 0 && (age >= 13 || dmg.state() != TrackDamage.BROKEN)) continue;
 				double s = (phase + k) * pitch;
 				loop.point(s, pt);
-				loop.point(s + pitch / 2.0, mid);
 				// 板的销在环带上、内面往里半个板厚（逆时针环带的左手边 = 里）
 				double y = pt[0] + pt[3] * GiantGeom.T / 2.0, z = pt[1] - pt[2] * GiantGeom.T / 2.0;
+				float stretch = 1;
+				if (span == 2) {
+					// Span the chord between the two outer pins, including on curved wheel sections.
+					loop.point(s + 2 * pitch, mid);
+					double dy = mid[0] + mid[3] * GiantGeom.T / 2.0 - y;
+					mid[3] = mid[1] - mid[2] * GiantGeom.T / 2.0 - z;
+					mid[2] = dy;
+					stretch = (float) (Math.sqrt(mid[2] * mid[2] + mid[3] * mid[3]) / GiantGeom.PITCH);
+				} else loop.point(s + pitch / 2.0, mid);
 				ps.pushPose();
 				double bend = 0;
 				if (slack > 0) {
 					// Unpin each side of the break. Keep the contact patch out of the floor.
 					double before = dangling(dmg, n, k);
-					double after = dangling(dmg, n, (k + 1) % n);
+					double after = dangling(dmg, n, (k + span) % n);
 					double free = slack * Math.max(0, Math.min(1, (y - 4) / 18));
 					y -= 12 * free * before;
-					bend = Math.atan2((after - before) * free * 12, pitch);
+					bend = Math.atan2((after - before) * free * 12, pitch * span);
 				}
 				if (hp <= 0) {
 					// The severed link kicks away before falling clear of the opening.
@@ -161,6 +187,7 @@ public class GiantTrackRenderer<T extends BlockEntity> implements BlockEntityRen
 				} else {
 					ps.translate(0.0, y, z);
 					ps.mulPose(Axis.XP.rotation((float) (TrackLoop.linkAngle(mid[2], mid[3]) + bend)));
+					if (span == 2) ps.scale(1, 1, stretch);
 				}
 				pad.drawPart(ps.last(), vc, light, overlay, shade(hp), fast && hp > 0);
 				ps.popPose();
@@ -191,15 +218,20 @@ public class GiantTrackRenderer<T extends BlockEntity> implements BlockEntityRen
 
 	/** 一件部件（沿履带起点 along、底 y：格，相对画面原点；轮子按履带行驶距离 belt px 转；lift = 负重轮 / 悬挂活塞杆抬高 px）。 */
 	private static void drawPart(PoseStack ps, VertexConsumer vc, GiantKind k, int along, int y, double belt, double lift, int light, int overlay) {
-		drawPart(ps, vc, k, along, y, belt, lift, light, overlay, 255, 0, 0, false);
+		drawPart(ps, vc, k, along, y, belt, lift, light, overlay, 255, 0, 0, false, false);
 	}
 
-	private static void drawPart(PoseStack ps, VertexConsumer vc, GiantKind k, int along, int y, double belt, double lift, int light, int overlay, int shade, double wear, double collapse, boolean fast) {
+	private static void drawPart(PoseStack ps, VertexConsumer vc, GiantKind k, int along, int y, double belt, double lift, int light, int overlay, int shade, double wear, double collapse, boolean fast, boolean coarse) {
 		if (k == GiantKind.SUSP) {
-			GiantMesh m = GiantMeshes.get(GiantMeshes.SUSP), rod = GiantMeshes.get(GiantMeshes.SUSP_ROD);
+			GiantMesh m = GiantMeshes.get(GiantMeshes.SUSP);
 			ps.pushPose();
 			ps.translate(0.0, y * 16.0, along * 16.0);
 			if (m != null) m.drawPart(ps.last(), vc, light, overlay, shade, fast);
+			if (coarse) {
+				ps.popPose();
+				return;
+			}
+			GiantMesh rod = GiantMeshes.get(GiantMeshes.SUSP_ROD);
 			ps.translate(0.0, lift + 6 * collapse - wear, 16.0);
 			if (collapse > 0) ps.mulPose(Axis.XP.rotation((float) (0.32 * collapse)));
 			ps.translate(0.0, 0.0, -16.0);

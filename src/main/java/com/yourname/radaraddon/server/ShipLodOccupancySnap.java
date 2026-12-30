@@ -4,26 +4,37 @@ import com.yourname.radaraddon.network.ShipLodOccupancyPacket;
 import com.yourname.radaraddon.vessel.VesselCells;
 import java.util.*;
 import net.minecraft.server.level.ServerLevel;
-import org.valkyrienskies.core.api.ships.LoadedShip;
+import org.valkyrienskies.core.api.ships.Ship;
 
 /** State for a single loaded ship. Unchanged parts keep both their anchor and their last sent rotation. */
 final class ShipLodOccupancySnap {
     final ServerLevel world;
-    final LoadedShip ship;
+    Ship ship;
     final ArrayList<VesselPart> parts=new ArrayList<>();
-    int seen, sampled;
+    int seen, sampled, retry;
+    boolean loaded;
+    double priority;
     ShipLodOccupancyPacket legacy;
 
-    ShipLodOccupancySnap(ServerLevel level,LoadedShip ship) {
+    ShipLodOccupancySnap(ServerLevel level,Ship ship) {
         this.world=level;
         this.ship=ship;
+    }
+    void bind(Ship current,boolean live) {
+        if(ship!=current || loaded!=live) {
+            for(var part:parts)part.entity=null;
+            if(live)sampled=retry=0;
+            ship=current;
+            loaded=live;
+        }
     }
     void commit(VesselCapture capture) {
         for (int i=0;i<capture.result.size();i++) {
             var fresh=capture.result.get(i);
             for (var old:parts) {
-                if (old.entity==fresh.entity && old.data.yardSig()==fresh.data.yardSig()
+                if (old.data.part()==fresh.data.part() && old.data.yardSig()==fresh.data.yardSig()
                         && old.data.revision()==fresh.data.revision()) {
+                    old.entity=fresh.entity;
                     capture.result.set(i,old);
                     break;
                 }

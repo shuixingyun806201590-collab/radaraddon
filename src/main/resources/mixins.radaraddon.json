@@ -67,6 +67,8 @@
         "MixinDistanceManagerDemandScope",
         "MixinChunkMapFastPlayerMove",
         "MixinOccupiedSeatTracking",
+        "MixinDriveByWireSeat",
+        "MixinDriveByWireConnect",
         "MixinChunkMapSendSpread",
         "MixinServerPlayerTrackAhead",
         "MixinChunkHolderAheadDirty",

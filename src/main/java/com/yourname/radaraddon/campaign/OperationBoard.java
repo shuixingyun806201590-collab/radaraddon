@@ -179,7 +179,13 @@ final class OperationBoard extends SavedData {
         deployed(id,n);
         return "§a滩头已派出 "+n+" 人，剩余 "+remaining(id);
     }
+    static void resetVehicleSlots(CompoundTag plan){
+        plan.remove("guardSlots");
+        plan.remove("motorSlots");
+        plan.remove("lastN54");
+    }
     void start(ServerLevel l){
+        resetVehicleSlots(plan);
         CompoundTag city=map.city(plan.getInt("target"));
         boolean land=CampaignSiegeData.get(l).territory.path(CampaignCityData.get(l),plan.getInt("target"));
         plan.putString("battle92",land?"地面战":city!=null&&city.getBoolean("coast")?"登陆战":"空降作战");

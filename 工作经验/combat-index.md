@@ -2,6 +2,12 @@
 
 [返回修复经验索引](INDEX.md)
 
+- [连射的确认归属与残骸循环](lessons/2026-12-30-hit-feedback.md)
+- [飞控战损计量和接管](lessons/2026-12-30-flight-damage.md)
+- [守军出车、空投回执与甲板目标](lessons/2026-12-30-siege-lift.md)
+- [光影履带、攻城圆环、热表面与客户端回调](lessons/2026-12-30-combat-hotspots.md)
+- [专服伴随件 ClassValue 重试与 RuntimeDistCleaner](lessons/2026-12-30-companion-cache.md)
+
 ## 机载雷达、光电与飞行控制
 
 - [12-30 战术活动平台](lessons/2026-12-30-event-platform.md) 蓝图清空、装备隔离、队伍恢复、整备与实机验收。
@@ -10,7 +16,7 @@
 
 - [座舱玻璃、晚绘深度、同船多桨与高速弹道](lessons/2026-12-30-cannon-canopy.md)
 
-- [航炮远景截停、曳光拐点与 DH 采样验收](lessons/2026-12-30-cannon-far.md)
+- [航炮远景截停、冷查询额度、曳光拐点与 DH 采样验收](lessons/2026-12-30-cannon-far.md)
 
 - [机炮世界模型减面与接触回声](lessons/2026-12-30-cannon-contact.md)
 
@@ -60,6 +66,8 @@
 - `武器栏合并 舰空绑垂发 rackKind 复合挂架新弹 冷离架`→[自有kind](lessons/fleet-rack-kinds.md)；`四联装 构件库存 局部坐标 扣弹同步`→[四联装](lessons/quad-moving-inventory.md)
 
 ## 地面载具与步兵
+
+- [步兵跨区唤醒、街面落位与行军绕障](lessons/2026-12-30-infantry-wake.md)
 
 - `GroundTacGun.ammo IFV8 遥测空指针` → [车辆状态崩溃](lessons/ground-telemetry-null.md)
 - [履带预览时钟](lessons/track-preview-clock.md)

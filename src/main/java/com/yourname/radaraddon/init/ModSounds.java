@@ -11,6 +11,16 @@ public class ModSounds {
     public static final DeferredRegister<SoundEvent> SOUND_EVENTS = 
         DeferredRegister.create(ForgeRegistries.SOUND_EVENTS, RadarAddonMod.MOD_ID);
     
+    public static final RegistryObject<SoundEvent> HITMARKER_HIT = register("ui.hitmarker_hit");
+    public static final RegistryObject<SoundEvent> HITMARKER_VEHICLE = register("ui.hitmarker_vehicle");
+    public static final RegistryObject<SoundEvent> HITMARKER_KILL = register("ui.hitmarker_kill");
+    public static final RegistryObject<SoundEvent> AIRFRAME_CRITICAL = register("ui.airframe_critical");
+    public static final RegistryObject<SoundEvent> CRASH_FALL_LOOP = registerFixed("aircraft.crash_fall_loop", 650f);
+    public static final RegistryObject<SoundEvent> EJECT_LAUNCH = registerFixed("aircraft.eject_launch", 128f);
+    public static final RegistryObject<SoundEvent> CRASH_IMPACT_NEAR = registerFixed("aircraft.crash_impact_near", 95f);
+    public static final RegistryObject<SoundEvent> CRASH_IMPACT_MID = registerFixed("aircraft.crash_impact_mid", 280f);
+    public static final RegistryObject<SoundEvent> CRASH_IMPACT_FAR = registerFixed("aircraft.crash_impact_far", 1400f);
+    public static final RegistryObject<SoundEvent> CRASH_DEBRIS = registerFixed("aircraft.crash_debris", 220f);
     public static final RegistryObject<SoundEvent> DIVE_SIREN_NEAR_LOOP = registerFixed("dive_whistle_near_loop", 960f);
     public static final RegistryObject<SoundEvent> DIVE_SIREN_FAR_LOOP = registerFixed("dive_whistle_far_loop", 960f);
     public static final RegistryObject<SoundEvent> DIVE_SIREN_COCKPIT_LOOP = registerFixed("dive_whistle_cockpit_loop", 960f);

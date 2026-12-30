@@ -80,19 +80,24 @@ public final class ThermalSurfaceCache {
         for(int dx=-r;dx<=r;dx++)for(int dy=-r;dy<=r;dy++)for(int dz=-r;dz<=r;dz++)list.add(new ThermalSectionKey(0,x+dx,y+dy,z+dz));
     }
     public void advance(Minecraft mc){
+        long deadline=System.nanoTime()+1_200_000L;
         int remaining=CELL_BUDGET,skips=0;
-        while(remaining>0&&skips<16){
+        while(remaining>0&&skips<16&&System.nanoTime()<deadline){
             if(building==null){var key=queue.poll();if(key==null)return;building=new ThermalSectionMesh(key,mc.level.getGameTime());cell=0;}
+            else if(cell>=4096){finish();continue;} // Last cell consumed the previous frame's budget.
             var key=building.key;
             var chunk=mc.level.getChunkSource().getChunk(key.x(),key.z(),false);
             int si=mc.level.getSectionIndexFromSectionY(key.y());
-            if(chunk==null||si<0||si>=chunk.getSectionsCount()||chunk.getSection(si).hasOnlyAir()){
-                if(chunk==null)missingSections++;finish();skips++;continue;
+            var section=chunk==null||si<0||si>=chunk.getSectionsCount()?null:chunk.getSection(si);
+            if(section==null||section.hasOnlyAir()||key.ship()==0&&!section.maybeHas(s->ThermalMaterials.block(s,false)>0)){
+                if(chunk==null)missingSections++;
+                // A section can disappear or become empty between frames. Never upload its partial mesh.
+                building.quads.clear();cell=4096;skips++;
             }
-            var section=chunk.getSection(si);
-            if(key.ship()==0&&!section.maybeHas(s->ThermalMaterials.block(s,false)>0)){finish();skips++;continue;}
             BlockPos.MutableBlockPos pos=new BlockPos.MutableBlockPos();
             while(cell<4096&&remaining-->0){
+                // Yield only between complete cells so an expensive model never loses or repeats its quads.
+                if(System.nanoTime()>=deadline)return;
                 int n=cell++,x=n&15,y=(n>>8)&15,z=(n>>4)&15;
                 var s=section.getBlockState(x,y,z);int heat=ThermalMaterials.block(s,key.ship()!=0);
                 if(heat==0||s.getRenderShape()!=RenderShape.MODEL)continue;
@@ -113,6 +118,7 @@ public final class ThermalSurfaceCache {
                     }
                 }
             }
+            if(System.nanoTime()>=deadline)break;
             if(cell>=4096)finish();
         }
     }

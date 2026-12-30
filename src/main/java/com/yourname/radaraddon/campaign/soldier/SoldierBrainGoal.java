@@ -1861,6 +1861,53 @@ public final class SoldierBrainGoal extends Goal {
     }
     private double marchX=Double.NaN,marchY=Double.NaN,marchZ;
     private long nextMarch;
+    private static final int[] MARCH_TURNS={0,35,-35,70,-70};
+    private int marchChoice;
+    private Vec3 marchFrom;
+
+    // Probe columns only. A failed search resumes at the next choice on the next budget grant.
+    private BlockPos marchPoint(ServerLevel l,double dx,double dz,double d,long now){
+        int choices=MARCH_TURNS.length*3;
+        boolean waiting=false;
+        for(int i=0;i<choices;i++){
+            int choice=(marchChoice+i)%choices;
+            int leg=16>>(choice%3);
+            if(leg<16 && d<=leg)continue; // the longer leg already tested the destination
+            double a=Math.toRadians(MARCH_TURNS[choice/3]);
+            double step=Math.min(1,leg/d),cos=Math.cos(a)*step,sin=Math.sin(a)*step;
+            int x=Mth.floor(s.getX()+dx*cos-dz*sin),z=Mth.floor(s.getZ()+dz*cos+dx*sin);
+            BlockPos column=new BlockPos(x,s.getBlockY(),z);
+            if(!l.getWorldBorder().isWithinBounds(column))continue;
+            var chunk=l.getChunkSource().getChunkNow(x>>4,z>>4);
+            if(chunk==null || !l.isPositionEntityTicking(column)){waiting=true;continue;}
+            int y=com.yourname.radaraddon.campaign.CampaignRoadQuery.deckY(l,x,z);
+            if(y==com.yourname.radaraddon.campaign.road.RoadDeck.NONE){
+                // Use street level, not a rooftop or the top of a wall. Built decks can change grade.
+                y=chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x&15,z&15)+1;
+                int grade=s.getBlockY();
+                if(s instanceof SiegeSoldier unit && unit.town()>=0 && unit.front==null)
+                    grade=com.yourname.radaraddon.campaign.CampaignCitySiege.infantryStreet(l,unit.town(),x,z,grade-1)+1;
+                if(Math.abs(y-grade)>1)continue;
+            }
+            if(!world.standable(x,y,z))continue;
+            marchChoice=(choice+1)%choices;
+            return new BlockPos(x,y,z);
+        }
+        if(waiting && s instanceof SoldierMob m)m.motion.note("等待区块",now,16);
+        else pathResult(false,now);
+        return null;
+    }
+
+    private boolean marchReady(ServerLevel l,Path path){
+        if(path==null || !path.canReach())return false;
+        // Even a loaded destination can have a detour outside the ticking area.
+        for(int i=path.getNextNodeIndex();i<path.getNodeCount();i++){
+            BlockPos p=path.getNodePos(i);
+            if(!world.loaded(p.getX(),p.getZ()) || !l.isPositionEntityTicking(p))return false;
+        }
+        return true;
+    }
+
     private void march(ServerLevel l,long now) {
         if(s instanceof FriendlySoldier walker && walker.roomStep()!=null){
             marchX=Double.NaN;
@@ -1900,16 +1947,21 @@ public final class SoldierBrainGoal extends Goal {
             return;
         }
         if(now<nextMarch || !request(now,false))return;
+        boolean stalled=nextMarch!=0 && marchFrom!=null && Math.hypot(s.getX()-marchFrom.x,s.getZ()-marchFrom.z)<.65;
+        if(nextMarch==0 || marchFrom!=null && !stalled)marchChoice=0;
         nextMarch=now+15;
-        double step=Math.min(1,16/d);
-        double x=s.getX()+dx*step,z=s.getZ()+dz*step;
-        if(!l.hasChunkAt(BlockPos.containing(x,s.getY(),z))){
-            if(s instanceof SoldierMob m)m.motion.note("等待区块",now,16);
-            s.getNavigation().stop();return;
+        var nav=s.getNavigation();
+        if(stalled)nav.stop();
+        BlockPos point=marchPoint(l,dx,dz,d,now);
+        if(point==null){
+            marchFrom=null;
+            nav.stop();return;
         }
-        int deck=com.yourname.radaraddon.campaign.CampaignRoadQuery.deckY(l,Mth.floor(x),Mth.floor(z));
-        double y=deck==com.yourname.radaraddon.campaign.road.RoadDeck.NONE?groundY(l,x,z):deck;
-        pathResult(s.getNavigation().moveTo(x,y,z,RUN),now);
+        Path path=nav.createPath(point,0,24);
+        boolean moved=marchReady(l,path) && nav.moveTo(path,RUN);
+        if(!moved)nav.stop();
+        marchFrom=moved?s.position():null;
+        pathResult(moved && !stalled,now);
     }
 
     private double groundY(ServerLevel l, double x, double z) {

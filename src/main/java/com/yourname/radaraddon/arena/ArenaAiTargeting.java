@@ -1,5 +1,7 @@
 package com.yourname.radaraddon.arena;
 
+import com.yourname.radaraddon.campaign.CampaignIntel;
+import com.yourname.radaraddon.campaign.FilmMode;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -46,15 +48,19 @@ public final class ArenaAiTargeting {
         if (shooter == ArenaSide.NONE) return out;
         double r2 = range * range;
         for (ServerPlayer p : level.players()) {
-            if (p instanceof FakePlayer) continue;
-            if (p.isSpectator() || com.yourname.radaraddon.campaign.FilmMode.hidden(p) || p.isCreative()) continue;
+            if (exempt(level, p)) continue;
             ArenaSide ps = ArenaTeamRegistry.resolvePlayerSide(p.getUUID());
             if (!ArenaTeamRegistry.isEnemy(shooter, ps)) continue;
-            if (from != null && from.distanceToSqr(p.position()) > r2) continue;
+            if (from != null && from.distanceToSqr(CampaignIntel.playerPos(p)) > r2) continue;
             out.add(p);
         }
         sortPlayersByDistance(out, from);
         return out;
+    }
+
+    private static boolean exempt(ServerLevel level, ServerPlayer player) {
+        return player instanceof FakePlayer || player.isSpectator() || FilmMode.hidden(player)
+                || player.isCreative() && !CampaignIntel.engageCreative(level);
     }
 
     /**
@@ -79,6 +85,8 @@ public final class ArenaAiTargeting {
             for (ArenaParticipant p : ArenaRoom.get().fighters(enemy)) {
                 if (p.dead || p.shipEntityId <= 0) continue;
                 if (p.shipEntityId == shooterShipId) continue;
+                ServerPlayer owner = p.isDevBot ? null : level.getServer().getPlayerList().getPlayer(p.playerId);
+                if (owner != null && exempt(level, owner)) continue;
                 Object ship = VS2ReflectionHelper.getShipById(level, p.shipEntityId);
                 if (ship == null) continue;
                 Vec3 pos = VS2ReflectionHelper.getShipPos(ship);
@@ -158,7 +166,7 @@ public final class ArenaAiTargeting {
         players.sort((a, b) -> {
             ServerPlayer pa = (ServerPlayer) a;
             ServerPlayer pb = (ServerPlayer) b;
-            return Double.compare(from.distanceToSqr(pa.position()), from.distanceToSqr(pb.position()));
+            return Double.compare(from.distanceToSqr(CampaignIntel.playerPos(pa)), from.distanceToSqr(CampaignIntel.playerPos(pb)));
         });
     }
 }

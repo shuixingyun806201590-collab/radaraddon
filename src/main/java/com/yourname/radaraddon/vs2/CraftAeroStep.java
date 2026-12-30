@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.vs2;
 import com.verr1.controlcraft.foundation.vsapi.PhysShipWrapper;
 import com.verr1.controlcraft.foundation.data.logical.LogicalFlap;
+import com.yourname.radaraddon.testflight.craft.FlightLaw;
 import org.joml.Matrix3d;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
@@ -59,7 +60,27 @@ final class CraftAeroStep {
   System.arraycopy(raw,0,rhs,0,6);
   if(!CraftAeroSolve.solve(matrix,rhs))System.arraycopy(raw,0,rhs,0,6);
   force.set(rhs[0],rhs[1],rhs[2]);torque.set(rhs[3],rhs[4],rhs[5]);
+  if(!force.isFinite() || !torque.isFinite())return;
+  double density=FlightLaw.airDensity(ship.getTransform().getPositionInWorld().y());
+  if(density<1)reduceDrag(ship.getVelocity(),ship.getAngularVelocity(),density);
   ship.applyInvariantForce(force);ship.applyInvariantTorque(torque);
+ }
+
+ // Only relax the opposing component of the solved flap force. Lift, moment and
+ // the implicit damping seen by the rate controller stay unchanged.
+ void reduceDrag(Vector3dc v,Vector3dc omega,double density){
+  double speed2=v.lengthSquared(),dragPower=-force.dot(v);
+  if(!(speed2>1e-8 && dragPower>0) || !Double.isFinite(speed2) || !Double.isFinite(dragPower))return;
+  // Bound the reduction by the energy actually lost in this step, including
+  // angular work and both quadratic impulse terms. Shrinking |F| only adds margin.
+  double impulse=force.lengthSquared()*inverseMass[0]+torque.dot(inverseI.transform(torque,arm));
+  double loss=dragPower-torque.dot(omega)-.5*dt*impulse;
+  if(!(loss>0) || !Double.isFinite(loss))return;
+  double scale=density*(.86+.14*density);
+  double refund=Math.min(dragPower*(1-scale),loss)/speed2;
+  if(!(refund>0) || !Double.isFinite(refund))return;
+  arm.set(force).fma(refund,v);
+  if(arm.isFinite() && arm.dot(v)<=0)force.set(arm);
  }
 }
 

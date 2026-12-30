@@ -21,10 +21,15 @@ final class EjectionSystem {
             var at=seatPoint(s);
             if(valid(s.origin,at))s.lastSeatPoint=at;
         }
-        boolean lost=s.distress.sample(now,loaded?VsPhysics.inertiaMassOrNaN(s.ship):Double.NaN);
-        if(!lost && !(s.distress.recent(now) && !loaded
-                && VsPhysics.shipById(s.origin,s.shipId)==null))return false;
-        return launch(p,s,true);
+        double kg=loaded?VsPhysics.inertiaMassOrNaN(s.ship):Double.NaN;
+        boolean lost=s.distress.sample(now,kg);
+        s.health.sample(now,kg,s.health.canRepair(now,kg) && CraftSessions.parked(s));
+        if(s.health.destroyed() || lost || s.distress.recent(now) && !loaded
+                && VsPhysics.shipById(s.origin,s.shipId)==null)return CraftSessions.fatal(p,s,false);
+        if(loaded && s.health.recent(now) && (s.controlsLost || s.bus!=null && s.bus.isRemoved()
+                && s.origin.hasChunkAt(s.bus.getBlockPos())) && CraftSessions.airborne(s))
+            return CraftSessions.fatal(p,s,false);
+        return false;
     }
 
     private static Vec3 seatPoint(CraftLease s){
@@ -80,7 +85,7 @@ final class EjectionSystem {
         p.resetFallDistance();
         p.displayClientMessage(Component.literal(auto?"§6机体重损 · 自动弹射":"§e座椅弹射 · 自动开伞"),true);
         FlightEffect.sendExcept(level,FlightEffect.LAUNCH,at,at,p);
-        if(loaded || s.missileHit)try {CrashFlight.abandon(p,s,box);}
+        if(loaded || s.health.destroyed())try {CrashFlight.abandon(p,s,box);}
         catch(RuntimeException ex){com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[CraftFly] could not start crash effects",ex);}
         return true;
     }

@@ -7,6 +7,7 @@ final class AirframeLoss {
     final Object hull;
     final double initial;
     double removed;
+    int pendingBlocks;
     boolean resolved;
     AirframeLoss(Object hull,double initial){this.hull=hull;this.initial=initial;}
     boolean lost(Object ship,double before,double after){

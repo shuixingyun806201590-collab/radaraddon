@@ -33,6 +33,9 @@ import software.bernie.geckolib.core.object.PlayState;
 import software.bernie.geckolib.util.GeckoLibUtil;
 
 import javax.annotation.Nullable;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.util.List;
 
 /**
@@ -361,16 +364,38 @@ public class HeliRotorBlockEntity extends KineticBlockEntity
         return true;
     }
 
+    private static volatile MethodHandle clientTick;
+    private static boolean tickFailureReported;
+
+    private static synchronized MethodHandle resolveClientTick() {
+        if (clientTick != null) return clientTick;
+        MethodType signature = MethodType.methodType(void.class, HeliRotorBlockEntity.class, Level.class, BlockPos.class);
+        try {
+            Class<?> hooks = Class.forName("com.yourname.radaraddon.client.HeliRotorClientHooks", true,
+                    HeliRotorBlockEntity.class.getClassLoader());
+            clientTick = MethodHandles.lookup().findStatic(hooks, "onTick", signature);
+        } catch (ReflectiveOperationException | RuntimeException | LinkageError failure) {
+            clientTick = MethodHandles.empty(signature);
+            RadarAddonMod.LOGGER.warn("[rotor] Client tick hook unavailable", failure);
+        }
+        return clientTick;
+    }
+
     @Override
     public void tick() {
         super.tick();
         if (level == null) return;
         if (level.isClientSide) {
+            MethodHandle hook = clientTick;
+            if (hook == null) hook = resolveClientTick();
             try {
-                Class.forName("com.yourname.radaraddon.client.HeliRotorClientHooks")
-                        .getMethod("onTick", HeliRotorBlockEntity.class, Level.class, BlockPos.class)
-                        .invoke(null, this, level, worldPosition);
-            } catch (Throwable ignored) {}
+                hook.invokeExact(this, level, worldPosition);
+            } catch (Throwable failure) {
+                if (!tickFailureReported) {
+                    tickFailureReported = true;
+                    RadarAddonMod.LOGGER.warn("[rotor] Client tick hook failed", failure);
+                }
+            }
             return;
         }
         tickServer();

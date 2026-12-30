@@ -3,7 +3,7 @@
 frame). Runs the real SiegeHud + ThreatCanvas + ThreatRecording (+ the pure SiegeCapture/SiegeZone) against the render stubs of
 test_campaign_kill_hud plus NBT/player stubs:
   a recorder takes exactly the vertices a drawing canvas would draw, and replay draws them all;
-  frame after frame on one snapshot the rings are built once (a blink flip may add one) and each frame draws the same vertices;
+  the VBO uploads once per rebuild, draws every visible frame and closes on cache invalidation;
   a new snapshot rebuilds only after REBUILD_MS, a new width / GUI scale / sector count at once;
   away from the besieged town nothing is drawn (no vertices, no text); in a sector, or near a sector's centre, it is.
 Mutants must fail. Needs only a JDK.
@@ -21,6 +21,44 @@ ROOT = Path(__file__).resolve().parents[2]
 CL = ROOT / 'src/main/java/com/yourname/radaraddon/campaign/client'
 SG = ROOT / 'src/main/java/com/yourname/radaraddon/campaign/siege'
 STUBS = {k: v for k, v in KILL_STUBS.items() if not k.endswith('.java') or not k.startswith('KillHarness') and 'CampaignFrontHud' not in k}
+STUBS['org/joml/Matrix4f.java'] = '''package org.joml;
+public class Matrix4f { public Matrix4f left, right;
+  public Matrix4f mul(Matrix4f pose, Matrix4f dst) { dst.left = this; dst.right = pose; return dst; } }'''
+STUBS['com/mojang/blaze3d/systems/RenderSystem.java'] = '''package com.mojang.blaze3d.systems;
+import org.joml.Matrix4f;
+public class RenderSystem {
+  static final Matrix4f model = new Matrix4f(), projection = new Matrix4f();
+  public static Matrix4f getModelViewMatrix() { return model; } public static Matrix4f getProjectionMatrix() { return projection; }
+  public static boolean cull = true;
+  public static void disableCull() { cull = false; } public static void enableCull() { cull = true; }
+  public static void enableBlend() {} public static void defaultBlendFunc() {} public static void setShader(java.util.function.Supplier<Object> s) {}
+}'''
+builder = 'com/mojang/blaze3d/vertex/BufferBuilder.java'
+STUBS[builder] = STUBS[builder].replace('public class BufferBuilder {', '''public class BufferBuilder {
+  public BufferBuilder vertex(double x, double y, double z) { return vertex(null, (float)x, (float)y, (float)z); }
+  public BufferBuilder color(int argb) { return color(argb >>> 16 & 255, argb >>> 8 & 255, argb & 255, argb >>> 24); }''')
+STUBS['com/mojang/blaze3d/vertex/VertexBuffer.java'] = '''package com.mojang.blaze3d.vertex;
+import com.mojang.blaze3d.systems.RenderSystem;
+import org.joml.Matrix4f;
+public class VertexBuffer {
+  public enum Usage { STATIC }
+  public static int uploads, drawn, live;
+  public static VertexBuffer bound;
+  int vertices;
+  public VertexBuffer(Usage usage) { live++; }
+  public void bind() { bound = this; }
+  public static void unbind() { bound = null; }
+  public void upload(BufferBuilder.RenderedBuffer buffer) {
+    if (bound != this || BufferBuilder.count % 3 != 0) throw new AssertionError("invalid upload");
+    vertices = BufferBuilder.count; uploads++;
+  }
+  public void drawWithShader(Matrix4f m, Matrix4f p, Object shader) {
+    if (bound != this || RenderSystem.cull || m.left != RenderSystem.getModelViewMatrix() || m.right == null
+        || p != RenderSystem.getProjectionMatrix()) throw new AssertionError("invalid draw state");
+    drawn += vertices;
+  }
+  public void close() { live--; vertices = 0; }
+}'''
 STUBS['net/minecraft/client/Minecraft.java'] = '''package net.minecraft.client;
 public class Minecraft { static final Minecraft I = new Minecraft(); public final Options options = new Options(); public final net.minecraft.client.gui.Font font = new net.minecraft.client.gui.Font();
   public P player = new P(); public static double scale = 3; public static Minecraft getInstance() { return I; }
@@ -50,6 +88,7 @@ public final class SiegeClient { public static net.minecraft.nbt.CompoundTag sie
 
 HARNESS = r'''package com.yourname.radaraddon.campaign.client;
 import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.VertexBuffer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.nbt.*;
@@ -61,7 +100,13 @@ public class HudHarness {
     for (int i = 0; i < n; i++) { CompoundTag r = new CompoundTag(); r.putByte("kind", (byte) (i < 4 ? i : 4)); r.putString("letter", i < 4 ? "" : "A");
       r.putInt("x", 1000 + i * 120); r.putInt("z", -800); r.putShort("v", (short) Math.round((i == 0 ? v0 : (i % 3 - 1) * 0.6) * 1000)); r.putByte("status", (byte) (i == 2 ? 2 : 0)); rows.add(r); }
     t.put("sectors", rows); return t; }
-  static int frame(int w) { BufferBuilder.reset(); GuiGraphics.TEXT.clear(); SiegeHud.render(new GuiGraphics(), w, 360); return BufferBuilder.count; }
+  static int frame(int w) {
+    BufferBuilder.reset(); VertexBuffer.drawn = 0; GuiGraphics.TEXT.clear(); int before = SiegeHud.builds;
+    SiegeHud.render(new GuiGraphics(), w, 360);
+    check(VertexBuffer.bound == null && com.mojang.blaze3d.systems.RenderSystem.cull, "draw state restored");
+    check(VertexBuffer.uploads == SiegeHud.builds && (before != SiegeHud.builds || BufferBuilder.count == 0), "only rebuilds write and upload vertices");
+    return VertexBuffer.drawn;
+  }
   public static void main(String[] a) {
     // recorder == drawing
     double[] ring = SiegeHud.circle(30, 30, 8), arc = SiegeHud.arc(30, 30, 8, .63, true);
@@ -97,6 +142,12 @@ public class HudHarness {
     int away = frame(640); check(away == 0 && GuiGraphics.TEXT.isEmpty(), "away from the besieged town: nothing drawn");
     mc.player.x = 1000 + 3 * 120 + 400; mc.player.z = -800; check(frame(640) > 0, "within NEAR of a sector's centre: drawn");
     mc.player.x = 9000; t.putInt("here", 2); check(frame(640) > 0, "in a sector (the server says so): drawn");
+    check(VertexBuffer.live == 1, "one VBO across rebuilds");
+    SiegeHud.clearRings(); SiegeHud.clearRings();
+    check(VertexBuffer.live == 0 && SiegeHud.rings == null && SiegeHud.ringsFor == null, "release on unload or reload is idempotent");
+    check(frame(640) == first && VertexBuffer.live == 1, "same snapshot uploads again after reload");
+    SiegeClient.siege = null;
+    check(frame(640) == 0 && VertexBuffer.live == 0, "siege end releases VBO");
     System.out.println("SiegeHud cache checks=" + checks + " PASS");
   }
 }
@@ -107,9 +158,11 @@ MUTANTS = {
     'no-throttle': ('&& now - ringsAt >= REBUILD_MS;', ';'),
     'width-not-checked': ('rings == null || ringsW != w || ringsPx', 'rings == null || ringsPx'),
     'count-not-checked': (' || ringsN != n) return true;', ') return true;'),
-    'draw-everywhere': ('if (n == 0 || !inTown(t, rows, mc.player.getX(), mc.player.getZ())) return;', 'if (n == 0) return;'),
+    'draw-everywhere': ('if (!inTown(t, rows, mc.player.getX(), mc.player.getZ())) return;', ''),
     'here-ignored': ('if (t.contains("here") && t.getInt("here") >= 0) return true;', ''),
-    'no-replay': ('ThreatCanvas.replay(g.pose().last().pose(), rings);', ''),
+    'no-draw': ('drawRings(g.pose().last().pose());', ''),
+    'upload-every-frame': ('drawRings(g.pose().last().pose());', 'uploadRings(rings); drawRings(g.pose().last().pose());'),
+    'leak-vbo': ('if (ringBuffer != null) ringBuffer.close();', ''),
 }
 CANVAS_MUTANTS = {
     'record-drops-alpha': ('rec.add((float) x, (float) y, (A << 24) | (rgb & 0xFFFFFF));', 'rec.add((float) x, (float) y, rgb & 0xFFFFFF);'),

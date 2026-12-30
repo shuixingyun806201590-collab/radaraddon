@@ -55,6 +55,7 @@ import com.yourname.radaraddon.bread.block.entity.MountableAaLauncherBlockEntity
 
 public class MianbaosModernwarfareModBlockEntities {
 	public static final DeferredRegister<BlockEntityType<?>> REGISTRY = DeferredRegister.create(ForgeRegistries.BLOCK_ENTITY_TYPES, MianbaosModernwarfareMod.MODID);
+	public static final RegistryObject<BlockEntityType<?>> FLIGHT_WIRE_SEAT = register("flight_wire_seat", MianbaosModernwarfareModBlocks.SEATBLOCK, com.yourname.radaraddon.testflight.craft.SeatWireBlockEntity::new);
 	public static final RegistryObject<BlockEntityType<?>> CRUISEMISSILEBLOCK = register("cruisemissileblock", MianbaosModernwarfareModBlocks.CRUISEMISSILEBLOCK, CruisemissileblockBlockEntity::new);
 	public static final RegistryObject<BlockEntityType<?>> FIRE_BOMB = register("fire_bomb", MianbaosModernwarfareModBlocks.FIRE_BOMB, FireBombBlockEntity::new);
 	public static final RegistryObject<BlockEntityType<?>> GROUNDMISSILE_1 = register("groundmissile_1", MianbaosModernwarfareModBlocks.GROUNDMISSILE_1, Groundmissile1BlockEntity::new);

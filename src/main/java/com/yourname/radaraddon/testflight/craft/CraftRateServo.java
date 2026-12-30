@@ -8,6 +8,9 @@ public final class CraftRateServo {
     /** Feed forward the turn's aerodynamic demand; only learn trim near steady flight.
      * Otherwise a deliberate turn is integrated as a persistent aircraft imbalance. */
     public double maneuver(double demand,double measured,double gain,double authority,double limit,double speed,double arm,double degrees){
+        return maneuver(demand,measured,gain,authority,limit,speed,arm,degrees,true);
+    }
+    public double maneuver(double demand,double measured,double gain,double authority,double limit,double speed,double arm,double degrees,boolean learn){
         if(!Double.isFinite(speed)||speed<0||!Double.isFinite(arm)||arm<0||!Double.isFinite(degrees)||degrees<=0)
             throw new IllegalArgumentException("invalid aerodynamic feedforward");
         double error=demand-measured;
@@ -16,7 +19,7 @@ public final class CraftRateServo {
         double ff=CraftMix.clamp(.65*demand*arm/(Math.max(120,speed)*Math.toRadians(degrees)),-limit*.4,limit*.4);
         double feedback=error*gain*authority;
         double proposed=integral;
-        if(Math.abs(demand)<.12&&Math.abs(measured)<.2)
+        if(learn && Math.abs(demand)<.12 && Math.abs(measured)<.2)
             proposed=CraftMix.clamp(integral+error*.05*.035*authority,-limit*.5,limit*.5);
         double output=ff+feedback+proposed;
         if(Math.abs(output)<limit||error*output<0)integral=proposed;
@@ -35,7 +38,8 @@ public final class CraftRateServo {
             ||!Double.isFinite(limit)||limit<=0)throw new IllegalArgumentException("invalid rate control input");
         // Schedule the rate of learning, not the already learned physical trim angle.
         // Persistent aerodynamic/engine moments may require the same trim at high speed.
-        double proposed=CraftMix.clamp(integral+error*.05*.035*authority,-limit*.5,limit*.5);
+        double proposed=Math.abs(measured)>.35?integral:
+            CraftMix.clamp(integral+error*.05*.035*authority,-limit*.5,limit*.5);
         double feedback=error*gain*authority;
         double output=feedback+proposed;
         if(Math.abs(output)<limit || error*output<0)integral=proposed;

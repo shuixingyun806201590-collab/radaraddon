@@ -4,6 +4,7 @@ import com.yourname.radaraddon.IffRegistry;
 import com.yourname.radaraddon.ai.tac.GaDriver;
 import com.yourname.radaraddon.ai.tac.GaDropRun;
 import com.yourname.radaraddon.arena.TaovAiBridge;
+import com.yourname.radaraddon.combat.ShipDamageLedger;
 import com.yourname.radaraddon.munition.terrain.AmmoChunkLeases;
 import com.yourname.radaraddon.munition.terrain.LeasePurpose;
 import com.yourname.radaraddon.munitions.AiCombatMass;
@@ -50,15 +51,20 @@ public final class CampaignLiftPlane {
     public Vec3 pos(){return flight.motionAnchor;}
     public boolean flying(){return flight.phase==AirdropSortie.FLY;}
 
+    // Missing orders, leases and pooled hulls are not in themselves evidence of a kill.
+    private int missingResult(ServerLevel level,long now) {
+        return ShipDamageLedger.sunkSince(level.dimension().location().toString(),id(),flight.startTick,now) ? -1 : 2;
+    }
+
     /** -1 = shot down, 0 = active, 1 = exited, 2 = staging/control problem. */
     public int tick(ServerLevel l,boolean aboard) {
         long now=l.getGameTime(),age=now-flight.startTick;
         if(age>20 && ((TaovAiBridge.pooled(id()) && TaovAiBridge.availableNow().contains(id()))
-                || AiCombatMass.confirmedAbsent(id())))return -1;
+                || AiCombatMass.confirmedAbsent(id())))return missingResult(l,now);
         Object ship=VsPhysics.shipById(l,id());
         if(ship==null){
             if(missing<0)missing=now;
-            return now-missing>20?-1:0;
+            return now-missing>20?missingResult(l,now):0;
         }
         missing=-1;
         if(!flying()){
@@ -70,16 +76,18 @@ public final class CampaignLiftPlane {
             if(o==null)return 2;
             o.heavyCargo=true;o.terrainFloor=flight.routeHeight;
             Vec3 dir=new Vec3(Math.sin(o.heading),0,Math.cos(o.heading));
-            if(flight.point.subtract(VsPhysics.worldPos(ship)).dot(dir)<AirdropCatalog.IP_DIST)
+            Vec3 origin=VsPhysics.worldPos(ship);
+            if(origin==null || !Double.isFinite(origin.lengthSqr()))return missingResult(l,now);
+            if(flight.point.subtract(origin).dot(dir)<AirdropCatalog.IP_DIST)
                 o.phase=GaDropRun.RUN;
             flight.phase=AirdropSortie.FLY;
         }
         var order=GaDriver.dropOf(id());
-        if(order==null)return -1;
+        if(order==null)return missingResult(l,now);
         order.anyAboard=aboard;
         if(order.phase==GaDropRun.GONE)return 1;
         Vec3 at=VsPhysics.worldPos(ship);
-        if(at==null || !Double.isFinite(at.lengthSqr()) || at.y<l.getMinBuildHeight())return -1;
+        if(at==null || !Double.isFinite(at.lengthSqr()) || at.y<l.getMinBuildHeight())return missingResult(l,now);
         if(flight.motionAnchor==null || flight.motionAnchor.distanceToSqr(at)>0.01)flight.lastMotion=now;
         flight.motionAnchor=at;
         if(now-flight.lastMotion>600 || age>7200)return 2;

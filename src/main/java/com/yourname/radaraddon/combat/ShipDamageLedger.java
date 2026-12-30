@@ -291,14 +291,26 @@ public final class ShipDamageLedger {
 		return sum;
 	}
 
+	/** Only count a confirmed loss of this deployment, not a previous user of a pooled hull. */
+	public static boolean sunkSince(String world, long target, long since, long now) {
+		synchronized (LOCK) {
+			ShipDamageBook book = WORLDS.get(world);
+			return book != null && sunkSince(book, target, since, now);
+		}
+	}
+
 	private static boolean sunkRecently(ShipDamageBook book, long target, long now) {
+		return sunkSince(book, target, Long.MIN_VALUE, now);
+	}
+
+	private static boolean sunkSince(ShipDamageBook book, long target, long since, long now) {
 		int seen = (int) Math.min(book.sinks, HISTORY);
 		for (int n = 0; n < seen; n++) {
 			int i = (int) ((book.sinks - 1 - n) % HISTORY);
 			if (i < 0) i += HISTORY;
 			if (book.sinkTarget[i] != target) continue;
 			long tick = book.sinkTick[i];
-			if (tick != Long.MIN_VALUE && now >= tick) return true;
+			if (tick != Long.MIN_VALUE && tick >= since && now >= tick) return true;
 		}
 		return false;
 	}

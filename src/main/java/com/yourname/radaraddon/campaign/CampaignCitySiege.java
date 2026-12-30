@@ -1001,6 +1001,16 @@ public final class CampaignCitySiege {
         return null;
     }
 
+    /** Read the finished pavement index without waiting for the planner. Old lot seeds can have level zero. */
+    public static int infantryStreet(ServerLevel l,int slot,int x,int z,int seedLevel) {
+        var index=buildingIndex(slot);
+        var map=index==null?null:index.getNow(null);
+        Integer street=map==null?null:map.street(x,z);
+        if(street!=null)return street;
+        if(seedLevel>0 || slot<0 || slot>=MAX_SLOTS)return seedLevel;
+        return CampaignCityData.get(l).ey[slot];
+    }
+
     public static CityPlan.House houseAt(int x,int z) {
         SiegeHouses map = houses(x,z);
         return map == null ? null : map.at(x,z);

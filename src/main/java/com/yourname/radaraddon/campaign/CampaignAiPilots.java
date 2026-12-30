@@ -7,6 +7,8 @@ import com.yourname.radaraddon.ai.tac.GaDriver;
 import com.yourname.radaraddon.ai.tac.GaRoster;
 import com.yourname.radaraddon.ai.tac.HeliDriver;
 import com.yourname.radaraddon.ai.tac.HeliRoster;
+import com.yourname.radaraddon.combat.TargetIff;
+import com.yourname.radaraddon.compat.taov.TaovAllyIff;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -126,27 +128,42 @@ public final class CampaignAiPilots {
     /** GaDriver let an adopted hull go by itself (the nuke run done): no longer flown, the campaign steers it from here. */
     public static synchronized void letGo(long sid){FLOWN.remove(sid);REACH.remove(sid);ZONES.remove(sid);}
 
-    /** A VS hull this campaign pilot may attack: a non-exempt player's vehicle within RANGE of its stronghold (measured from the player's world position, CampaignIntel.playerPos). */
+    private static boolean opponent(ServerLevel l,CampaignSavedData d,long sid,ServerPlayer p){
+        if(p==null||p.serverLevel()!=l||!p.isAlive()||p instanceof net.minecraftforge.common.util.FakePlayer
+                ||CampaignIntel.exempt(d,p)||TaovAllyIff.isFriendlyPlayer(l,sid,p))return false;
+        long id=CampaignIntel.playerShip(p);
+        return id<=0||!CampaignIff.protectedHull(l,d,new TargetIff(sid,0),id);
+    }
+
+    /** Only an eligible crew member can nominate a vehicle. */
     public static boolean legalShip(ServerLevel l,long sid,long target){
-        Vec3 c;double reach;synchronized(CampaignAiPilots.class){c=FLOWN.get(sid);reach=REACH.getOrDefault(sid,RANGE);}if(c==null||target<=0)return false;
+        Vec3 c;double reach;boolean ship;
+        synchronized(CampaignAiPilots.class){c=FLOWN.get(sid);reach=REACH.getOrDefault(sid,RANGE);ship=ZONES.containsKey(sid);}
+        if(c==null||target<=0)return false;
         CampaignSavedData d=CampaignSavedData.get(l);
-        for(ServerPlayer p:l.players())if(!CampaignIntel.exempt(d,p)&&CampaignIntel.playerShip(p)==target)
-            return CampaignFront.flat(CampaignIntel.playerPos(p),c)<=reach; // AIR-1: a seated player's position() is in the shipyard (TK-004)
+        for(ServerPlayer p:l.players())if(CampaignIntel.playerShip(p)==target
+                &&(ship?!CampaignIntel.exempt(d,p):opponent(l,d,sid,p)&&CampaignIntel.airTargetShip(l,p)==target)
+                &&CampaignFront.flat(CampaignIntel.playerPos(p),c)<=reach)return true;
         return false;
     }
 
     /** A player on foot this campaign pilot may attack: not exempt, within RANGE of its stronghold. */
     public static boolean legalPlayer(ServerLevel l,long sid,ServerPlayer p){
-        Vec3 c;double reach;synchronized(CampaignAiPilots.class){c=FLOWN.get(sid);reach=REACH.getOrDefault(sid,RANGE);}if(c==null||p==null)return false;
+        Vec3 c;double reach;boolean ship;
+        synchronized(CampaignAiPilots.class){c=FLOWN.get(sid);reach=REACH.getOrDefault(sid,RANGE);ship=ZONES.containsKey(sid);}
+        if(c==null||p==null)return false;
         CampaignSavedData d=CampaignSavedData.get(l);
-        return !CampaignIntel.exempt(d,p)&&CampaignIntel.playerShip(p)==0&&CampaignFront.flat(CampaignIntel.playerPos(p),c)<=reach; // AIR-1: world position
+        if(CampaignFront.flat(CampaignIntel.playerPos(p),c)>reach)return false;
+        if(ship)return !CampaignIntel.exempt(d,p)&&CampaignIntel.playerShip(p)==0;
+        return !p.isPassenger()&&opponent(l,d,sid,p)&&(CampaignIntel.playerShip(p)==0||CampaignIntel.deckPlayer(l,p));
     }
 
     /** HA-2: helicopter-only player policy; world coordinates also for seated crew. */
     public static boolean legalHeliPlayer(ServerLevel l,long sid,ServerPlayer p){
-        if(!VsPhysics.isLiveLevel(l)||p==null||p.serverLevel()!=l||!p.isAlive()||p instanceof net.minecraftforge.common.util.FakePlayer)return false;
+        if(!VsPhysics.isLiveLevel(l))return false;
         Vec3 c;double reach;synchronized(CampaignAiPilots.class){c=FLOWN.get(sid);reach=REACH.getOrDefault(sid,RANGE);}if(c==null)return false;
-        return !CampaignIntel.exempt(CampaignSavedData.get(l),p)
+        return opponent(l,CampaignSavedData.get(l),sid,p)
+                && (CampaignIntel.playerShip(p)==0||CampaignIntel.airTargetShip(l,p)>0||CampaignIntel.deckPlayer(l,p))
                 && !CampaignIntel.airborne(l,p)
                 && CampaignFront.flat(CampaignIntel.playerPos(p),c)<=reach;
     }

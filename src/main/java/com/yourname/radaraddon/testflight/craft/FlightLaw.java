@@ -7,6 +7,47 @@ public final class FlightLaw {
     public static double approach(double old,double demand,double up,double down) {
         return old+clamp(demand-old,-down,up);
     }
+    private static double smooth(double value){
+        double t=Double.isNaN(value)?0:clamp(value,0,1);
+        return t*t*(3-2*t);
+    }
+    public static double highSpeedAuthority(double speed,boolean pitchAxis){
+        // Ease into the final stops without a discontinuity at 280 m/s.
+        double floor=pitchAxis?.22:.28;
+        return floor+(1-floor)*(1-smooth((speed-175)/105));
+    }
+    public static double lowSpeedAuthority(double speed){
+        return .25+.75*smooth((speed-12)/30);
+    }
+    public static double airDensity(double y){
+        return Double.isFinite(y)?Math.max(.22,Math.exp(-Math.max(0,y-64)/620)):1;
+    }
+    public static double normalLoad(double last,double up,double forwardSpeed,double pitchRate){
+        double g=up-Math.max(0,forwardSpeed)*pitchRate/9.81;
+        if(!Double.isFinite(g) || !Double.isFinite(last))return 1;
+        return last+.28*(clamp(g,-12,18)-last);
+    }
+    public static double strain(double last,double g){
+        if(!Double.isFinite(g) || !Double.isFinite(last))return 0;
+        if(g>6.5)return Math.min(1,last+Math.min(.020,(g-6.5)*.0115));
+        if(g< -3)return Math.max(-1,last-Math.min(.025,(-3-g)*.012));
+        return g<=5.5?approach(last,0,.03,.03):last;
+    }
+    public static double pilotAuthority(double strain){
+        return 1-.55*smooth((strain-.70)/.30);
+    }
+    public static double inducedDrag(double speed,double g,double density){
+        double excess=Math.abs(g)-1.5;
+        if(!(speed>20 && excess>0 && density>0))return 0;
+        double bleed=.22*excess*excess*clamp(100/speed,.5,2)*density;
+        return smooth((speed-20)/10)*Math.min(18,bleed);
+    }
+    static final double STALL_NOSE=Math.sin(Math.toRadians(12));
+    public static double stallRecovery(double speed,double noseY,double pitchRate,double clearance){
+        if(!(clearance>6 && speed<28 && noseY>STALL_NOSE))return 0;
+        return .32*smooth((28-speed)/12)*smooth((noseY-STALL_NOSE)/.28)
+                *smooth((.35-pitchRate)/.25);
+    }
     public static double throttle(double old,double speed,double target,double acceleration) {
         if(target<=0)return approach(old,0,.035,.12);
         double demand=clamp(old+(target-speed)*.004-acceleration*.035,0,1);

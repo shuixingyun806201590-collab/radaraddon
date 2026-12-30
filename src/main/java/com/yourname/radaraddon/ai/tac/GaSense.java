@@ -1,8 +1,11 @@
 package com.yourname.radaraddon.ai.tac;
 
 import com.yourname.radaraddon.ai.AiMissileTargeting;
+import com.yourname.radaraddon.arena.ArenaAiTargeting;
 import com.yourname.radaraddon.campaign.CampaignAiPilots;
-import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
+import com.yourname.radaraddon.campaign.CampaignIntel;
+import com.yourname.radaraddon.combat.TargetIff;
+import com.yourname.radaraddon.compat.taov.TaovAllyIff;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -26,7 +29,7 @@ import java.util.UUID;
  * Top-level class.
  */
 final class GaSense {
-	static final double SCAN = 5000, GROUND_AGL = 25, FOOT_AGL = 6, MIN_SPAN = 4, MIN_RANGE = 50;
+	static final double SCAN = 5000, GROUND_AGL = 25, FOOT_AGL = 6, MIN_SPAN = CampaignIntel.MIN_TARGET_SPAN, MIN_RANGE = 50;
 	/** Player velocity estimate (playerVel): smoothing a tick, fastest believable motion (m/s), ticks after which a sighting is stale. */
 	static final double PLAYER_SMOOTH = 0.5, PLAYER_JUMP = 60;
 	static final long PLAYER_FORGET = 100;
@@ -41,10 +44,10 @@ final class GaSense {
 		BlockPos brain = TacSense.brainPos(ship);
 		if (brain == null || own == null) return out;
 		boolean campaign = CampaignAiPilots.flies(sid);
-		for (Object other : VS2ReflectionHelper.getAllShips(l)) {
-			long oid = VS2ReflectionHelper.getShipId(other);
-			if (oid == sid || oid <= 0L || !VS2ReflectionHelper.isShipInDimension(other, l)) continue;
-			AABB box = VS2ReflectionHelper.getShipyardAABB(other);
+		for (Object other : VsPhysics.allShips(l)) {
+			long oid = VsPhysics.shipId(other);
+			if (oid == sid || oid <= 0L || !VsPhysics.isShipInDimension(l, other)) continue;
+			AABB box = VsPhysics.localBounds(other);
 			if (box == null || Math.max(box.getXsize(), Math.max(box.getYsize(), box.getZsize())) < MIN_SPAN) continue;
 			Vec3 op = VsPhysics.worldPos(other);
 			if (op == null) continue;
@@ -53,17 +56,45 @@ final class GaSense {
 			if (campaign ? d < MIN_RANGE || !CampaignAiPilots.legalShip(l, sid, oid) : !AiMissileTargeting.stillLegalBvr(l, brain, sid, oid, MIN_RANGE, SCAN)) continue;
 			out.add(new GaTarget(oid, null, op, VsPhysics.pointVelocity(other, op), d));
 		}
-		for (ServerPlayer pl : l.players()) {
-            if(com.yourname.radaraddon.campaign.FilmMode.hidden(pl))continue;
-			Vec3 pp = pl.position();
+		players(l, ship, brain, sid, own, out, campaign, false);
+		out.sort(Comparator.comparingDouble(g -> g.dist));
+		return out;
+	}
+
+	/** Helicopters scan AI hulls separately. Include occupied vehicles here without admitting neutral platforms. */
+	static void players(ServerLevel l, Object ship, BlockPos brain, long sid, Vec3 own, List<GaTarget> out, boolean campaign, boolean heli) {
+		List<?> players = ArenaAiTargeting.shouldOverride(sid, ship)
+				? ArenaAiTargeting.collectEnemyPlayers(l, sid, ship, null, SCAN) : l.players();
+		for (Object candidate : players) {
+			if (!(candidate instanceof ServerPlayer pl) || !pl.isAlive() || pl.isSpectator()
+					|| pl instanceof net.minecraftforge.common.util.FakePlayer || com.yourname.radaraddon.campaign.FilmMode.hidden(pl)) continue;
+			Vec3 pp = CampaignIntel.playerPos(pl);
 			double d = pp.distanceTo(own);
-			if (d > SCAN || pl.getVehicle() != null) continue;
-			if (pp.y - TacSense.ground(l, pp.x, pp.z) > FOOT_AGL && !pl.isInWater()) continue;
+			if (!Double.isFinite(d) || d > SCAN) continue;
+			long id = CampaignIntel.playerShip(pl);
+			boolean deck = false;
+			if (id > 0) {
+				if (CampaignIntel.airTargetShip(l, pl) == 0) {
+					out.removeIf(g -> g.shipId == id);
+					deck = CampaignIntel.deckPlayer(l, pl);
+					if (!deck) continue;
+				}
+				if (new TargetIff(sid, 0).friendly(l, id)) continue;
+				if (!deck) {
+					if (heli && d <= HeliSense.AIR_SCAN && !TaovAllyIff.isFriendlyPlayer(l, sid, pl)
+							&& out.stream().noneMatch(g -> g.shipId == id)
+							&& AiMissileTargeting.stillLegalBvr(l, brain, sid, id, MIN_RANGE, HeliSense.AIR_SCAN)) {
+						Object hull = VsPhysics.loadedShipById(l, id);
+						Vec3 at = hull == null ? null : VsPhysics.worldPos(hull);
+						if (at != null) out.add(new GaTarget(id, null, at, VsPhysics.pointVelocity(hull, at), at.distanceTo(own)));
+					}
+					continue;
+				}
+			}
+			if (pl.getVehicle() != null || !deck && !pl.isInWater() && pp.y - TacSense.ground(l, pp.x, pp.z) > FOOT_AGL) continue;
 			if (campaign ? d < MIN_RANGE || !CampaignAiPilots.legalPlayer(l, sid, pl) : !AiMissileTargeting.stillLegalBvrPlayer(l, brain, sid, pl, MIN_RANGE, SCAN)) continue;
 			out.add(new GaTarget(0L, pl.getUUID(), pp, playerVel(pl, l.getGameTime()), d));
 		}
-		out.sort(Comparator.comparingDouble(g -> g.dist));
-		return out;
 	}
 
 	static final double CORRIDOR = 300, CORRIDOR_STEP = 20, CORRIDOR_RISE = 40, LOS_STEP = 10, LOS_SHORT = 15, BREAK_LOOK = 300;
@@ -127,7 +158,9 @@ final class GaSense {
 		}
 		ServerPlayer pl = g.player == null ? null : (ServerPlayer) l.getPlayerByUUID(g.player);
 		if (pl == null || !pl.isAlive() || pl.isSpectator() || com.yourname.radaraddon.campaign.FilmMode.hidden(pl)) return null;
-		return new GaTarget(0L, g.player, pl.position(), playerVel(pl, l.getGameTime()), pl.position().distanceTo(own));
+		if (pl.isPassenger() || CampaignIntel.playerShip(pl) > 0 && !CampaignIntel.deckPlayer(l, pl)) return null;
+		Vec3 at = CampaignIntel.playerPos(pl);
+		return new GaTarget(0L, g.player, at, playerVel(pl, l.getGameTime()), at.distanceTo(own));
 	}
 
 	/**
@@ -138,7 +171,7 @@ final class GaSense {
 	 * vertical motion.
 	 */
 	static Vec3 playerVel(ServerPlayer pl, long now) {
-		Vec3 p = pl.position();
+		Vec3 p = CampaignIntel.playerPos(pl);
 		double[] t = PLAYER_TRACK.get(pl.getUUID());
 		if (t == null || now - t[0] > PLAYER_FORGET || now < t[0]) {
 			PLAYER_TRACK.put(pl.getUUID(), new double[]{now, p.x, p.y, p.z, 0, 0, 0});

@@ -2,7 +2,6 @@ package com.yourname.radaraddon.client;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.*;
-import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModSounds;
 import com.yourname.radaraddon.dhground.client.FarFxDepth;
 import com.yourname.radaraddon.testflight.craft.FlightEffect;
 import com.yourname.radaraddon.testflight.craft.EscapeSeat;
@@ -12,7 +11,6 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
@@ -67,7 +65,13 @@ public final class EscapeEffects {
         }
     }
     private static void world(ClientLevel level){
-        if(world!=level){world=level;pilotSeat=null;clock=0;CLOUD.clear();VISIBLE.clear();}
+        if(world!=level){CrashAudio.clear();world=level;pilotSeat=null;clock=0;CLOUD.clear();VISIBLE.clear();}
+    }
+    @SubscribeEvent public static void unload(net.minecraftforge.event.level.LevelEvent.Unload event){
+        if(event.getLevel()==world)world(null);
+    }
+    @SubscribeEvent public static void logout(net.minecraftforge.client.event.ClientPlayerNetworkEvent.LoggingOut event){
+        world(null);
     }
     @SubscribeEvent public static void tick(TickEvent.ClientTickEvent event){
         if(event.phase!=TickEvent.Phase.END)return;
@@ -75,6 +79,7 @@ public final class EscapeEffects {
         world(mc.level);
         if(world==null || mc.isPaused())return;
         clock++;
+        CrashAudio.tick(clock);
         pilotEffects(mc);
         CLOUD.removeIf(p->clock-p.birth>p.life);
     }
@@ -94,10 +99,11 @@ public final class EscapeEffects {
         var from=effect.from();
         if(!Double.isFinite(from.lengthSqr()+to.lengthSqr()))return;
         switch(effect.kind()){
+            case FlightEffect.CRITICAL -> CrashAudio.critical();
             case FlightEffect.LAUNCH -> {
                 add(FLASH,to,Vec3.ZERO,0,5,2.1);
                 for(int i=0;i<13;i++)add(WHITE,to.add(jitter(.22)),jitter(.09).add(0,.05,0),0,34+i,1.6);
-                sound(to,false);
+                CrashAudio.launch(to,pilotSeat!=null && to.equals(pilotSeat.launchOrigin()));
             }
             case FlightEffect.BOOST -> {
                 add(FLAME,to.add(0,-.55,0),new Vec3(0,-.2,0),0,5,.82);
@@ -106,7 +112,17 @@ public final class EscapeEffects {
             case FlightEffect.SEPARATE -> {
                 for(int i=0;i<6;i++)add(WHITE,to.add(jitter(.3)),jitter(.04),0,16,.62);
             }
+            case FlightEffect.SMOKE -> {
+                // A damaged aircraft still in flight sends a longer segment than a falling wreck.
+                int steps=Math.max(1,Math.min(18,(int)Math.ceil(from.distanceTo(to)/1.8)));
+                for(int i=0;i<steps;i++){
+                    var at=from.lerp(to,(i+.5)/steps);
+                    add(BLACK,at.add(jitter(.22)),jitter(.018).add(0,.075,0),0,
+                        56+RANDOM.nextInt(20),2.7+RANDOM.nextDouble()*.55);
+                }
+            }
             case FlightEffect.FALL -> {
+                CrashAudio.fall(from,to,clock);
                 int steps=Math.max(1,Math.min(9,(int)Math.ceil(from.distanceTo(to)/1.7)));
                 for(int i=0;i<steps;i++){
                     var at=from.lerp(to,(i+.5)/steps);
@@ -115,7 +131,7 @@ public final class EscapeEffects {
                 add(FLAME,to.add(jitter(.6)),jitter(.04),0,10,2.3);
             }
             case FlightEffect.IMPACT -> {
-                sound(to,true);
+                CrashAudio.impact(to);
                 add(FLASH,to.add(0,2,0),Vec3.ZERO,0,7,15);
                 add(FIREBALL,to.add(0,3,0),new Vec3(0,.15,0),0,53,13);
                 for(int i=0;i<9;i++){
@@ -128,16 +144,6 @@ public final class EscapeEffects {
                     jitter(.047).add(.06,.26,0),10+i*2,152,6.8);
             }
         }
-    }
-    private static void sound(Vec3 pos,boolean impact){
-        Vec3 eye=Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
-        double d=pos.distanceTo(eye);
-        var sound=impact?(d>160?MianbaosModernwarfareModSounds.EXPLODE_FAR_SOUND:MianbaosModernwarfareModSounds.NEW_ROCKET_EXPLODE)
-                :MianbaosModernwarfareModSounds.MISSILELAUNCH;
-        // Place a distant report on its original bearing with continuous attenuation.
-        Vec3 at=eye.add(pos.subtract(eye).scale(Math.min(1,7/Math.max(1,d))));
-        float volume=(float)((impact?2.5:1.35)/(1+d/(impact?850:390)));
-        world.playLocalSound(at.x,at.y,at.z,sound.get(),SoundSource.PLAYERS,volume,impact?.85f:1.35f,false);
     }
     @SubscribeEvent(priority=EventPriority.LOWEST)
     public static void render(RenderLevelStageEvent event){

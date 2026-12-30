@@ -246,6 +246,7 @@ public final class CraftClient {
         }catch(ReflectiveOperationException|RuntimeException ex){
             cameraBroken=true;
             state=null; // Stop heartbeat: the server safely releases the lease if view ownership fails.
+            clearStrain();
             FlightPhotoView.reset();
             RackSeekerTile.stopFlightFollow();
             com.yourname.radaraddon.RadarAddonMod.LOGGER.error("[CraftFly] camera disabled after failure",ex);
@@ -260,6 +261,46 @@ public final class CraftClient {
         if(observing()){wheel=0;return;}
         if(Double.isFinite(e.getScrollDelta()))wheel=CraftMix.clamp(wheel+e.getScrollDelta(),-8,8);
         e.setCanceled(true);
+    }
+    // Only this packet can supply live readings. The merged layout can still contain old telemetry.
+    static net.minecraft.nbt.CompoundTag flightReadings(){
+        if(!flightControlActive() || layout.getBoolean("rotary"))return null;
+        var info=state.layout();
+        return info!=null && info.contains("gLoad") && Float.isFinite(info.getFloat("gLoad")) ? info : null;
+    }
+    private static int strainSeat=-1, strainTick;
+    private static float strainFrom, strainTo;
+    private static void clearStrain(){
+        strainSeat=-1;
+        strainFrom=strainTo=0;
+    }
+    private static boolean cockpit(Minecraft mc){
+        return flightControlActive() && mc.level!=null && mc.level==level && mc.getConnection()!=null
+            && mc.player!=null && mc.player.isAlive() && !mc.player.isSpectator() && mc.player.getVehicle()!=null
+            && !(mc.player.getVehicle() instanceof EscapeSeat) && mc.getCameraEntity()==mc.player
+            && mc.options.getCameraType().isFirstPerson() && !FlightPhotoView.visible() && !observing();
+    }
+    static float strain(Minecraft mc,float partial){
+        if(strainSeat==-1)return 0;
+        if(!cockpit(mc) || mc.player.getVehicle().getId()!=strainSeat || mc.player.tickCount-strainTick>20){
+            clearStrain();
+            return 0;
+        }
+        float t=Math.min(1,Math.max(0,(mc.player.tickCount-strainTick+partial)/4f));
+        return strainFrom+(strainTo-strainFrom)*t;
+    }
+    private static void sampleStrain(Minecraft mc,boolean changed){
+        var info=flightReadings();
+        float next=info==null?0:info.getFloat("gStrain");
+        if(!Float.isFinite(next) || Math.abs(next)<=.15f || !cockpit(mc)){
+            clearStrain();
+            return;
+        }
+        // Blend only consecutive readings from the same cockpit, never across a camera cut.
+        strainFrom=changed || next*strainTo<=0 ? 0 : strain(mc,0);
+        strainTo=Math.max(-1,Math.min(1,next));
+        strainSeat=mc.player.getVehicle().getId();
+        strainTick=mc.player.tickCount;
     }
     // Full airframe snapshots and phase-only packets use the same fields on every engine type.
     private static long layoutToken;
@@ -314,17 +355,28 @@ public final class CraftClient {
         }
         if(changed)FlightPanel.clearNavigation();
         level=mc.level;
+        sampleStrain(mc,redirect || powerChange);
         if(mc.screen instanceof FlightPanel screen){
             if(state==null)screen.onClose();
             else if(full)screen.refresh();
         }
+    }
+    @SubscribeEvent public static void disconnect(net.minecraftforge.client.event.ClientPlayerNetworkEvent.LoggingOut event){
+        layoutToken=0;
+        level=null;
+        if(state!=null)leaveControls();
+    }
+    private static void leaveControls(){
+        clearStrain();
+        state=null;wheel=0;aimReady=false;FlightPhotoView.reset();RackSeekerTile.stopFlightFollow();
     }
     @SubscribeEvent public static void tick(TickEvent.ClientTickEvent e){
         var mc=Minecraft.getInstance();
         if(state==null)return;
         if(mc.level!=level || mc.player==null || mc.player.getVehicle()==null || mc.getConnection()==null){
             if(mc.level!=level || mc.getConnection()==null)layoutToken=0;
-            state=null;wheel=0;aimReady=false;FlightPhotoView.reset();RackSeekerTile.stopFlightFollow();return;
+            leaveControls();
+            return;
         }
         if(e.phase==TickEvent.Phase.START){
             if(flightControlActive() && mc.screen==null && mc.isWindowActive()){

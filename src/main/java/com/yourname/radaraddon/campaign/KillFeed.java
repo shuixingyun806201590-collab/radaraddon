@@ -1,6 +1,9 @@
 package com.yourname.radaraddon.campaign;
 
 import com.yourname.radaraddon.combat.ShipDamageEvent;
+import com.yourname.radaraddon.combat.ShipDamageEvents;
+import com.yourname.radaraddon.combat.ShipDamageKind;
+import com.yourname.radaraddon.combat.HitMarkerServer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -33,6 +36,7 @@ public final class KillFeed {
 
     /** TAOV reissues hull IDs after AIPool.discard returns. Never credit the next vehicle's kill to the old crew. */
     public static void pooled(long id) {
+        HitMarkerServer.pooled(id);
         HITS.remove(id);
         HIT_AT.remove(id);
         SENT.remove(id);
@@ -59,6 +63,14 @@ public final class KillFeed {
     /** Player damage our weapons did to a hull (fallback when TAOV has no contribution for it). */
     @SubscribeEvent
     public static void damage(ShipDamageEvent e) {
+        // Only an attributed sinking is final. A generic loss may be storage or cleanup.
+        if (e.kind==ShipDamageKind.SINK && e.targetShipId>0
+                && CampaignRuntime.unit(e.level,e.targetShipId)==null
+                && !com.yourname.radaraddon.munitions.AiCombatMass.isTaovAi(e.targetShipId)) {
+            long source=e.attackerShipId>0?e.attackerShipId:ShipDamageEvents.launchAtHit(e.level,e.targetShipId,e.gameTime);
+            if (e.attackerPlayer!=null || source>0)
+                HitMarkerServer.vehicle(e.level,e.attackerPlayer==null?null:e.attackerPlayer.getUUID(),source,e.targetShipId,true);
+        }
         UUID who = e.attackerPlayer != null ? e.attackerPlayer.getUUID() : CampaignCombat.crew(e.level, e.attackerShipId, e.targetShipId, e.gameTime);   // rack rounds: the launching crew
         if (who == null || e.targetShipId <= 0 || !(e.amount > 0)) return;
         long now = e.gameTime;
@@ -104,6 +116,7 @@ public final class KillFeed {
                 if (top == null || row.getValue() > share.get(top)) top = row.getKey();
             }
             if (!online.isEmpty() && !claim(sl, shipId)) return;
+            if (top!=null)HitMarkerServer.vehicle(sl,top,0,shipId,true);
             String name = String.valueOf(field(blackboard, "name"));
             byte visual = visual(String.valueOf(field(blackboard, "type")), name);
             if (!Boolean.TRUE.equals(field(blackboard, "hired")))

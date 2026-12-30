@@ -48,8 +48,8 @@ public final class GroundTacSense {
 			if (Math.hypot(at.x - homeX, at.z - homeZ) > reach) continue;
 			long ship = CampaignIntel.playerShip(p);
 			if (ship > 0 && com.yourname.radaraddon.limb.StalkerCore.bound(ship) != null) continue;
-			if (ship == 0) {
-				if (CampaignIntel.airborne(l, p)) continue;
+			if (ship == 0 || CampaignIntel.deckPlayer(l, p)) {
+				if (ship == 0 && CampaignIntel.airborne(l, p)) continue;
 				Vec3 v = p.getDeltaMovement().scale(20.0);
 				GroundObs o = obs[n++];
 				o.set(p.getId(), GroundTrack.FOOT, at.x, at.y + 0.9, at.z, v.x, v.y, v.z, 0.4, 1.8, 0.0);

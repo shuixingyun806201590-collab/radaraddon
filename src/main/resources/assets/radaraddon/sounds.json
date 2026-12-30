@@ -1,4 +1,36 @@
 {
+  "ui.hitmarker_hit": {"sounds": ["radaraddon:ui/hitmarker_hit_1", "radaraddon:ui/hitmarker_hit_2"]},
+  "ui.hitmarker_vehicle": {"sounds": ["radaraddon:ui/hitmarker_vehicle_1"]},
+  "ui.hitmarker_kill": {"sounds": ["radaraddon:ui/hitmarker_kill_1"]},
+  "ui.airframe_critical": {"sounds": ["radaraddon:ui/airframe_critical", "radaraddon:ui/airframe_critical_2"]},
+  "aircraft.crash_fall_loop": {"sounds": [
+    {"name": "radaraddon:aircraft/crash_fall_loop", "attenuation_distance": 650},
+    {"name": "radaraddon:aircraft/crash_fall_loop_2", "attenuation_distance": 650}
+  ]},
+  "aircraft.eject_launch": {"sounds": [
+    {"name": "radaraddon:aircraft/eject_launch_1", "attenuation_distance": 128},
+    {"name": "radaraddon:aircraft/eject_launch_2", "attenuation_distance": 128}
+  ]},
+  "aircraft.crash_impact_near": {"sounds": [
+    {"name": "radaraddon:aircraft/crash_impact_near_1", "attenuation_distance": 95},
+    {"name": "radaraddon:aircraft/crash_impact_near_2", "attenuation_distance": 95},
+    {"name": "radaraddon:aircraft/crash_impact_near_3", "attenuation_distance": 95}
+  ]},
+  "aircraft.crash_impact_mid": {"sounds": [
+    {"name": "radaraddon:aircraft/crash_impact_mid_1", "attenuation_distance": 280},
+    {"name": "radaraddon:aircraft/crash_impact_mid_2", "attenuation_distance": 280},
+    {"name": "radaraddon:aircraft/crash_impact_mid_3", "attenuation_distance": 280}
+  ]},
+  "aircraft.crash_impact_far": {"sounds": [
+    {"name": "radaraddon:aircraft/crash_impact_far_1", "attenuation_distance": 1400},
+    {"name": "radaraddon:aircraft/crash_impact_far_2", "attenuation_distance": 1400},
+    {"name": "radaraddon:aircraft/crash_impact_far_3", "attenuation_distance": 1400}
+  ]},
+  "aircraft.crash_debris": {"sounds": [
+    {"name": "radaraddon:aircraft/crash_debris_1", "attenuation_distance": 220},
+    {"name": "radaraddon:aircraft/crash_debris_2", "attenuation_distance": 220},
+    {"name": "radaraddon:aircraft/crash_debris_3", "attenuation_distance": 220}
+  ]},
   "dive_whistle_near_loop": {"sounds": [{"name": "radaraddon:dive_siren_near_loop", "attenuation_distance": 960}]},
   "dive_whistle_far_loop": {"sounds": [{"name": "radaraddon:dive_siren_far_loop", "attenuation_distance": 960}]},
   "dive_whistle_cockpit_loop": {"sounds": [{"name": "radaraddon:dive_siren_cockpit_loop", "attenuation_distance": 960}]},
