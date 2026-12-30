@@ -258,6 +258,31 @@ public final class CampaignSiegeTanks {
 		return "no sector to hold";
 	}
 
+    private static Vec3 focus(int slot){
+        var escort=CampaignCitySiege.friendlySupport(slot);
+        if(escort!=null)return escort;
+        var city=CampaignCitySiege.battle(slot);
+        var sectors=CampaignCitySiege.sectorsOf(slot);
+        if(city==null || sectors==null || city.ours.focus<0 || city.ours.focus>=sectors.zones.size())return null;
+        var z=sectors.zones.get(city.ours.focus);
+        return new Vec3(z.x+.5,z.level,z.z+.5);
+    }
+
+    static Vec3 focus(ServerLevel l,Vec3 here){
+        if(l.dimension()!=Level.OVERWORLD)return null;
+        var towns=CampaignCityData.get(l);
+        Vec3 best=null;
+        double nearest=Double.POSITIVE_INFINITY;
+        for(int slot=0;slot<CampaignCitySiege.MAX_SLOTS;slot++){
+            if(!CampaignCitySiege.besieged(slot))continue;
+            double gap=Math.hypot(here.x-towns.x[slot]-.5,here.z-towns.z[slot]-.5);
+            if(gap>towns.radius[slot]+96 || gap>=nearest)continue;
+            var point=focus(slot);
+            if(point!=null){best=point;nearest=gap;}
+        }
+        return best;
+    }
+
     static void escort(ServerLevel l,CampaignSavedData d,int slot,SiegeCity city,ServerPlayer observer){
         var sd=CampaignSiegeData.get(l);
         var tank=sd.escorts.get(slot);
@@ -265,8 +290,15 @@ public final class CampaignSiegeTanks {
         boolean heavy=active && city.ours.heavy(city);
         String team=observer==null?null:com.yourname.radaraddon.compat.taov.TaovFactionBridge.teamKey(observer);
         if(tank!=null){
-            Vec3 goal=active?CampaignCitySiege.friendlySupport(slot):null;
-            if(goal!=null)tank.goal=BlockPos.containing(goal);
+            Vec3 goal=active?focus(slot):null;
+            if(active && tank.present(l) && !tank.service.busy()){
+                var here=com.yourname.radaraddon.vs2.VsPhysics.worldPos(
+                        com.yourname.radaraddon.vs2.VsPhysics.loadedShipById(l,tank.id));
+                if(CampaignIntel.inWorld(here)){
+                    Vec3 next=FriendlyArmor.support(l,tank.id,tank.owner,here,null,goal);
+                    tank.supportGoal(next==null?here:next,here);
+                }
+            }else if(goal!=null)tank.goal=BlockPos.containing(goal);
             boolean upgrade=heavy && !CityHeavy.heavy(tank.model) && (d.heavy.free(l,d,slot,"n1000") || d.heavy.free(l,d,slot,"s50"));
             var owner=observer!=null && tank.team.equals(team)?observer.getUUID():tank.owner;
             if(tank.finished(l,active && !upgrade,owner,tank.team,null)){

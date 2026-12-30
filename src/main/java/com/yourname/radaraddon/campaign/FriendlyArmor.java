@@ -45,7 +45,7 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
 
     // Personal support retains one slot per player. Each FOB vehicle has its own deployment token.
     private static long personalCount() {
-        return ORDERS.values().stream().filter(t -> !t.logistics).count();
+        return ORDERS.values().stream().filter(t -> !t.logistics && !t.exercise).count();
     }
 
     static FriendlyTank logistics(ServerLevel level, UUID token) {
@@ -232,7 +232,7 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
         ServerLevel l = event.getServer().overworld();
         for (FrontTank v : FRONT.values()) {
             if (v.present(l) && v.death < 0 && !v.service.busy()
-                    && (!v.home || mayPush(l, v.id, v.token))) v.approach.update(l, v.id, false);
+                    && (!v.escorting || closeContact(l,v.id)) && (!v.home || mayPush(l, v.id, v.token))) v.approach.update(l, v.id, false);
             else v.approach.cancel(v.id);
         }
         if (!TESTS.isEmpty()) TESTS.values().removeIf(v -> {
@@ -248,6 +248,10 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
             if (t.level != l || !(t.mode.equals("auto") || t.mode.equals("attack")) || t.cease || t.returning || t.ride != null || t.service.busy()
                     || t.seen < t.regroup || l.getGameTime() - t.seen > 2
                     || !mayPush(l, t.ship, t.token)) {
+                t.approach.cancel(t.ship);
+                continue;
+            }
+            if(t.mode.equals("auto") && !t.logistics && !closeContact(l,t.ship)){
                 t.approach.cancel(t.ship);
                 continue;
             }
@@ -275,7 +279,7 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
                 if (age > 5 && t.routed != null) {
                     if (ownsCore(t)) stop(t);
                     t.routed = null;
-                    t.mode = "hold";
+                    if(!t.mode.equals("auto"))t.mode = "hold";
                     t.driveStatus = "核心心跳中断";
                 }
                 if (age > 100 && age % 40 == 0 && (TaovAiBridge.availableNow().contains(t.ship)
@@ -496,6 +500,8 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
         if (tag.getLong("SupportHull") != id || !tag.hasUUID("SupportOrder")) return false;
         UUID owner = tag.getUUID("SupportOwner");
         if (t == null) {
+            // A test hull has no persistent order. Never rebind it as the owner's personal vehicle.
+            if(tag.getBoolean("SupportExercise"))return false;
             boolean logistics = tag.getBoolean("SupportFob");
             UUID orderKey = logistics ? tag.getUUID("SupportOrder") : owner;
             if (logistics && !LogisticsRosterArmor.stamped(VsPhysics.loadedShipById(l,id), orderKey)) return false;
@@ -523,7 +529,7 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
             tag.remove("SupportDropPack");
             core.setChanged();
             t.home=VsPhysics.worldPos(hull);
-            t.driveStatus="等待步兵班";
+            t.driveStatus="搜索支援目标";
             com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[ArmorDrop] N90M {} landed at {}",id,t.home);
             if (l.getPlayerByUUID(owner) instanceof ServerPlayer caller) caller.sendSystemMessage(Component.literal("N90M 已着陆，开始支援"));
         }
@@ -643,26 +649,6 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
         }
     }
 
-    private static Vec3 defense(FriendlyTank t, Vec3 here) {
-        Vec3 best = null;
-        double distance = Double.POSITIVE_INFINITY;
-        for (int town=0; town<CampaignCitySiege.MAX_SLOTS; town++) {
-            var sectors = CampaignCitySiege.sectorsOf(town);
-            if (sectors == null) continue;
-            for (int i=0; i<sectors.zones.size(); i++) {
-                if (CampaignCitySiege.holder(town,i) != com.yourname.radaraddon.campaign.siege.SiegeCapture.OURS) continue;
-                var z = sectors.zones.get(i);
-                Vec3 at = new Vec3(z.x+.5,here.y,z.z+.5);
-                double d = here.distanceToSqr(at);
-                if (d < distance && d <= 256*256 && CampaignChunks.loaded(t.level,net.minecraft.core.BlockPos.containing(at))) {
-                    distance = d;
-                    best = at;
-                }
-            }
-        }
-        return best == null ? t.home : best;
-    }
-
     static void collectRegion(ServerLevel l,java.util.function.Consumer<com.yourname.radaraddon.ai.coordination.Participant> sink) {
         for(FriendlyTank t:ACTIVE.values()) {
             if(t.level!=l || t.build!=null || !t.mode.equals("auto") || l.getGameTime()-t.seen>5)continue;
@@ -677,6 +663,64 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
         for(FriendlyTank t:ACTIVE.values())if(owner.equals(t.owner) && t.mode.equals("auto"))t.nextDrive=0;
     }
 
+    static boolean closeContact(ServerLevel l,long id){
+        return GroundGuardCombat.closeContact(l,id)
+                || com.yourname.radaraddon.ai.ground.ifv.GroundIfvCombat.closeContact(l,id);
+    }
+
+    static Vec3 station(Vec3 here,Vec3 anchor,Vec3 toward,long id){
+        Vec3 axis=toward.subtract(anchor).multiply(1,0,1);
+        if(axis.lengthSqr()<1)axis=anchor.subtract(here).multiply(1,0,1);
+        if(axis.lengthSqr()<1)return here;
+        Vec3 dir=axis.normalize();
+        double flank=(id&1)==0?10:-10;
+        return anchor.subtract(dir.scale(22)).add(-dir.z*flank,0,dir.x*flank);
+    }
+
+    static Vec3 standOff(Vec3 here,Vec3 target){
+        Vec3 delta=target.subtract(here).multiply(1,0,1);
+        if(delta.lengthSqr()<=55*55)return here;
+        return here.add(delta).subtract(delta.normalize().scale(45));
+    }
+
+    private static Vec3 supportLine(ServerLevel l,long id,Vec3 here,Vec3 target){
+        Vec3 at=standOff(here,target);
+        if(at!=here)return at;
+        Vec3 to=target.subtract(here).multiply(1,0,1);
+        if(to.lengthSqr()<1)return here;
+        // A nearby report behind a wall is not a direct fire solution. Seek a clear oblique lane.
+        var dir=to.normalize();
+        for(int side:new int[]{0,1,-1}){
+            var d=dir.yRot((float)((id%2==0?.52:-.52)*side));
+            var pos=side==0?here:here.add(to).subtract(d.scale(45));
+            var eye=pos.add(0,2,0);
+            if(!com.yourname.radaraddon.campaign.soldier.SoldierGrenadeWorld.loaded(l,eye,target,1))continue;
+            var hit=com.yourname.radaraddon.vs2.WorldShipRayClip.clip(l,eye,target,id);
+            if(hit!=null && (hit.miss() || hit.shipId()>0))return pos;
+        }
+        return here;
+    }
+
+    static Vec3 support(ServerLevel l,long id,UUID owner,Vec3 here,FriendlyTank order,Vec3 focus){
+        if(closeContact(l,id))return here;
+        var squad=FriendGroup.autoEscort(l,owner,order==null?Integer.MIN_VALUE:order.escort,here);
+        if(order!=null)order.escort=squad==null?Integer.MIN_VALUE:squad.squad();
+        long now=l.getGameTime();
+        if(squad!=null){
+            Vec3 center=FriendGroup.escortCenter(l,squad);
+            if(center==null)center=squad.position();
+            Vec3 forward=squad.threat()!=null && now-squad.threatAt()<=100?squad.threat()
+                    :squad.hasGoal()?new Vec3(squad.goalX(),center.y,squad.goalZ())
+                    :focus!=null?focus:center.add(squad.getLookAngle());
+            return station(here,center,forward,id);
+        }
+        var mark=SquadThreatMemory.of(l,true).best(here,now,320,false);
+        if(mark!=null)return supportLine(l,id,here,mark.position());
+        var vehicles=infantryTargets(l,here,0,384);
+        if(!vehicles.isEmpty())return supportLine(l,id,here,vehicles.get(0).pos());
+        return focus;
+    }
+
     private static void drive(FriendlyTank t, ServerPlayer p) {
         t.nextDrive = t.seen + 10;
         Object ship = VsPhysics.loadedShipById(t.level,t.ship);
@@ -689,6 +733,7 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
         }
         Vec3 goal = follow ? CampaignIntel.playerPos(p) : t.goal;
         boolean auto = t.mode.equals("auto");
+        boolean supporting=auto && !t.logistics && t.ride==null;
         Vec3 shared=auto && CampaignIntel.inWorld(here) ? RegionOrders.location(t.level,"T"+t.token,here.y) : null;
         if(auto && t.ride!=null && shared==null){
             t.driveStatus=t.ride.status();stop(t);return;
@@ -705,25 +750,19 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
                 return;
             }
         } else if (auto && CampaignIntel.inWorld(here)) {
-            if (!t.returning && t.seen < t.regroup) return;
-            FriendlySoldier leader = t.returning ? null : FriendGroup.autoEscort(t.level,t.owner,t.escort,here);
-            if (leader != null) {
-                t.escort = leader.squad();
-                goal = FriendGroup.escortCenter(t.level,leader);
-                follow = true;
-            } else if (t.returning || t.escort != Integer.MIN_VALUE) {
-                if (!t.returning) {
-                    stop(t);
-                    t.returning = true;
-                    t.escort = Integer.MIN_VALUE;
-                    t.retries = 0;
-                }
-                goal = defense(t,here);
-            } else {
-                if (t.routed != null) stop(t);
-                t.driveStatus = "驻守，等待步兵班";
+            if (t.seen < t.regroup) return;
+            t.returning=false;
+            goal=support(t.level,t.ship,t.owner,here,t,CampaignSiegeTanks.focus(t.level,here));
+            if(goal==null){
+                if(t.routed!=null)stop(t);
+                t.driveStatus="警戒，搜索支援目标";
                 return;
             }
+            // Offer only a short loaded leg. Never request chunks for an automatic order.
+            Vec3 leg=goal.subtract(here).multiply(1,0,1);
+            if(leg.lengthSqr()>48*48)goal=here.add(leg.normalize().scale(48));
+            while(!CampaignChunks.loaded(t.level,net.minecraft.core.BlockPos.containing(goal)) && goal.distanceToSqr(here)>64)
+                goal=here.lerp(goal,.5);
         }
         if (here != null && t.mode.equals("escort")) {
             FriendlySoldier leader = FriendGroup.escortLeader(t.level, t.owner, t.escort, here);
@@ -756,7 +795,7 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
             else if (t.mode.equals("goto") || t.mode.equals("attack")) {
                 t.mode = "auto";
                 t.goal = null;
-            } else if (!follow && shared==null) t.mode = "hold";
+            } else if (!auto && !follow && shared==null) t.mode = "hold";
             return;
         }
         Vec3 aim = follow ? goal.subtract(delta.normalize().scale(10)) : goal;
@@ -779,7 +818,7 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
             if (!GroundNavGoto.needsRetry(t.ship)) return;
             stop(t);
             if (++t.retries > 2) {
-                if(shared!=null){t.retries=0;t.nextDrive=t.seen+20;t.driveStatus="重算路段";return;}
+                if(shared!=null || supporting){t.retries=0;t.nextDrive=t.seen+20;t.driveStatus="重算路段";return;}
                 t.mode = "hold";
                 t.driveStatus = "无法到达，已驻守";
                 p.sendSystemMessage(Component.literal("N90M " + t.driveStatus));
@@ -794,11 +833,11 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
                 : GroundNavGoto.start(t.level,t.ship,aim.x,aim.z,5);
         if (error == null) {
             t.routed = aim;
-            t.driveStatus = shared!=null ? "区域协同" : auto ? (t.returning ? "步兵班失联，回防中" : "自动护送班 " + t.escort) : "导航中";
+            t.driveStatus = shared!=null ? "区域协同" : auto ? (t.escort==Integer.MIN_VALUE ? "前压支援" : "自动护送班 " + t.escort) : "导航中";
         }
         else {
             stop(t);
-            if(shared!=null){t.nextDrive=t.seen+20;t.driveStatus=error;return;}
+            if(shared!=null || supporting){t.nextDrive=t.seen+20;t.driveStatus=error;return;}
             t.mode = "hold";
             t.driveStatus = error;
             p.sendSystemMessage(Component.literal("N90M 已停下，"+error));
@@ -891,19 +930,26 @@ public final class FriendlyArmor implements GroundIfvTargetProvider {
         data.putLong("SupportHull",id);
         data.putString("SupportTeam",team);
         data.putBoolean("SupportAuto",true);
+        data.putBoolean("SupportExercise",true);
         core.setChanged();
         t.corePos=core.getBlockPos().immutable();
         t.home=VsPhysics.worldPos(VsPhysics.loadedShipById(l,id));
         t.mode="auto";
         t.seen=l.getGameTime();
+        t.exercise=true;
         ACTIVE.put(id,t);
+        ORDERS.put(t.orderKey(),t);
         return true;
     }
 
     public static void forgetExercise(long id){
         var v=TESTS.remove(id);
         if(v!=null)v.approach().cancel(id);
-        forget(id);
+        FriendlyTank t=ACTIVE.get(id);
+        if(t!=null && t.exercise){
+            if(t.routed!=null && ownsCore(t))stop(t);
+            forget(id);
+        }
     }
 
 

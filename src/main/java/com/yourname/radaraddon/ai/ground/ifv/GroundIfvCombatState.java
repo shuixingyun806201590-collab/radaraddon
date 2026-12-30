@@ -22,6 +22,7 @@ final class GroundIfvCombatState {
     GroundRcwsGun gun;
     BlockPos station;
     GroundIfvTarget target;
+    boolean directClose;
     String rejectedKey;
     long rejectUntil;
     Vec3 center;

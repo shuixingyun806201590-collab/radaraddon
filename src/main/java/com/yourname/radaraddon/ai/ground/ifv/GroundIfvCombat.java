@@ -38,6 +38,12 @@ public final class GroundIfvCombat {
 
     private GroundIfvCombat() {}
 
+    public static boolean closeContact(ServerLevel level,long id){
+        var states=WORLDS.get(level);
+        var s=states==null?null:states.get(id);
+        return s!=null && s.target!=null && level.getGameTime()-s.lastTick<=2 && s.directClose;
+    }
+
     /** Called after the existing driver, from the live core's server tick, including after save/load. */
     public static void coreTick(ServerLevel level, BlockPos core, String driveModel) {
         if (!VsPhysics.isLiveLevel(level)) return;
@@ -128,6 +134,7 @@ public final class GroundIfvCombat {
             return;
         }
         boolean direct = visible(state, muzzle, target.position());
+        state.directClose=direct && muzzle.distanceToSqr(target.position())<=55*55;
         if (direct) {
             state.contact.see(now, target.key(), target.position());
         } else {

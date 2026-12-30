@@ -93,6 +93,13 @@ public final class GroundGuardCombat {
         return state != null && state.target != null && level.getGameTime() - state.lastTick <= 2;
     }
 
+    public static boolean closeContact(ServerLevel level,long id) {
+        var s=get(level,id);
+        if(s==null || s.center==null || level.getGameTime()-s.lastTick>2)return false;
+        return !s.indirect && s.target!=null && s.center.distanceToSqr(s.target.position())<=55*55
+                || s.infantry!=null && s.center.distanceToSqr(s.infantry.position())<=55*55;
+    }
+
     public static long approachTarget(ServerLevel level, long shipId) {
         GroundGuardState state = get(level, shipId);
         if (state == null || state.battery || !GroundGuardRules.cannon(state.model) || state.target == null

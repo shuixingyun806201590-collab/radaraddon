@@ -25,11 +25,11 @@ final class FriendlyTank {
     final ArmorApproach approach = new ArmorApproach();
     long regroup;
     int escort = Integer.MIN_VALUE;
-    boolean cease, airDelivery, logistics;
+    boolean cease, airDelivery, logistics, exercise;
     com.yourname.radaraddon.logistics.AirliftStock airlift;
     // The FOB ledger owns this tag. Referenced only while the async builder allocates a hull.
     net.minecraft.nbt.CompoundTag assembling;
-    UUID orderKey() { return logistics ? token : owner; }
+    UUID orderKey() { return logistics || exercise ? token : owner; }
     FriendlyTank(ServerLevel level, UUID owner, UUID token, String team) {
         this(level,owner,token,team,new FrontService());
     }

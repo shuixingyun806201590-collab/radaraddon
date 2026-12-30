@@ -1,5 +1,7 @@
 package com.yourname.radaraddon.campaign;
 
+import net.minecraft.world.phys.Vec3;
+
 import com.verr1.taov.unstable.valkyrienskies.attachments.AIBlockNetwork;
 import com.verr1.taov.util.TaovAISpawningUtils;
 import com.yourname.radaraddon.ai.ground.body.GroundTankBuild;
@@ -38,6 +40,19 @@ final class FrontTank {
     final FrontService service=new FrontService();
     BlockPos goal,crossing,assembly,flankEnd;
     private BlockPos leg;
+    boolean escorting;
+    void supportGoal(Vec3 next,Vec3 here){
+        escorting=true;
+        var point=BlockPos.containing(next);
+        boolean arrived=next.subtract(here).horizontalDistanceSqr()<16;
+        if(!arrived && goal!=null && Math.hypot(point.getX()-goal.getX(),point.getZ()-goal.getZ())<8)return;
+        if(navigating && !approach.engaged() && GroundNavGoto.frontOrder(id))GroundNavGoto.stop(id);
+        goal=point;
+        leg=null;
+        navigating=false;
+        nextOrder=0;
+        watch.reset();
+    }
     private int flank;
     boolean crossed;
     int attempt;

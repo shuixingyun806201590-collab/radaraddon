@@ -64,22 +64,24 @@ public final class FriendGroup implements SoldierGroup {
         return best;
     }
 
-    /** Prefer an advancing squad. Once assigned, never silently switch when its last member disappears. */
-    public static FriendlySoldier autoEscort(ServerLevel l, UUID owner, int preferred, Vec3 from) {
-        FriendlySoldier best = null;
-        double score = Double.POSITIVE_INFINITY;
-        for (FriendlySoldier s : all(l)) {
-            if (!s.isAlive() || s.idle || s.squadData == null || s.isPassenger()
-                    || (s.postGroup == null && !owner.equals(s.owner))) continue;
-            if (preferred != Integer.MIN_VALUE) {
-                if (s.squad == preferred) return s;
-                continue;
-            }
-            double d = s.position().distanceToSqr(from);
-            if (d > 160*160 || s.hold != null || s.following || s.squadData.skipPick(l.getGameTime())) continue;
-            if (s.attack == null && s.objective == null) continue;
-            if (s.attack == null && s.objective.distanceToSqr(s.position()) < 100) d += 160*160;
-            if (d < score) { best = s; score = d; }
+    /** Keep an active escort while it is nearby. A stopped or lost squad releases its vehicle. */
+    public static FriendlySoldier autoEscort(ServerLevel l,UUID owner,int preferred,Vec3 from){
+        FriendlySoldier best=null;
+        double score=Double.POSITIVE_INFINITY;
+        long now=l.getGameTime();
+        var nearby=new ArrayList<>(all(l));
+        for(var member:FrontPlatoon.field())if(member instanceof FriendlySoldier f && f.level()==l)nearby.add(f);
+        for(FriendlySoldier s:nearby){
+            if(!s.isAlive() || s.bleedingOut() || s.idle || s.isPassenger() || s.busyTransport()
+                    || s.squadData==null || s.logisticsRecall || s.following || s.hold!=null
+                    || s.postGroup==null && !owner.equals(s.owner))continue;
+            double d=s.distanceToSqr(from);
+            if(d>160*160)continue;
+            boolean contact=s.threat()!=null && now-s.threatAt()<=100 || s.recentlyHurt();
+            double dx=s.goalX()-s.getX(),dz=s.goalZ()-s.getZ();
+            if(!contact && s.attack==null && s.frontMarch==null && (!s.hasGoal() || dx*dx+dz*dz<100))continue;
+            double value=d-(contact?900:0)-(s.squad==preferred?1600:0);
+            if(value<score){best=s;score=value;}
         }
         return best;
     }
@@ -87,8 +89,13 @@ public final class FriendGroup implements SoldierGroup {
     public static Vec3 escortCenter(ServerLevel l,FriendlySoldier leader) {
         Vec3 total = Vec3.ZERO;
         int n = 0;
+        if(leader.front!=null){
+            for(var s:FrontPlatoon.field())if(s.front==leader.front && s.squad()==leader.squad && s.isAlive()
+                    && !s.bleedingOut() && !s.isPassenger()){total=total.add(s.position());n++;}
+            return n==0?leader.position():total.scale(1.0/n);
+        }
         for (FriendlySoldier s : of(l,leader.groupId())) {
-            if (!s.isAlive() || s.idle || s.squad != leader.squad || s.isPassenger()) continue;
+            if (!s.isAlive() || s.idle || s.squad != leader.squad || s.bleedingOut() || s.isPassenger()) continue;
             total = total.add(s.position());
             n++;
         }
