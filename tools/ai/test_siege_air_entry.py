@@ -194,9 +194,11 @@ def hooks():
     if hook not in mv or mv.find(hook) > mv.find('Vec3 desired=target.subtract(u.pos)'):
         bad.append('CampaignRuntime.move: a virtual siege jet/bomber is not held at its cruise floor before it steers')
     ma = bo[bo.find('private static boolean materialize('):]
-    if not re.match(r'private static boolean materialize\(ServerLevel l,CampaignSavedData d,CampaignUnit u\)\{\s*CampaignCitySiege\.beforeSpawn\(l,u\);', ma):
+    if not re.match(r'private static boolean materialize\(ServerLevel l,CampaignSavedData d,CampaignUnit u,boolean mate\)\{\s*CampaignCitySiege\.beforeSpawn\(l,u\);', ma):
         bad.append('CampaignBodies.materialize: beforeSpawn is not its first step (before the chunk lease and the spawn)')
-    fl = si[si.find('private static void fly('):]
+    if 'fly(l,d,cd,slot,type,c,false);' not in si or 'fly(l,d,cd,slot,JET,center,true);' not in si:
+        bad.append('Both city air orders must delegate to the shared entry routine')
+    fl = si[si.find('private static void fly(ServerLevel l, CampaignSavedData d, CampaignCityData cd, int slot, int type, Vec3 c,boolean cap)'):]
     fl = fl[:fl.find('\n    }\n')]
     if 'SiegeAirEntry.order(c.x, c.z, base, a, l.random.nextDouble())' not in fl or 'if (k == CampaignKind.HELI)' not in fl:
         bad.append('fly(): fixed-wing orders are not placed by SiegeAirEntry.order')
