@@ -1,18 +1,13 @@
 package com.yourname.radaraddon.bread.procedures;
 
-import net.minecraftforge.registries.ForgeRegistries;
-
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.level.block.state.properties.Property;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.LevelAccessor;
-import net.minecraft.world.level.Level;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.projectile.AbstractArrow;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.network.chat.Component;
 import net.minecraft.core.BlockPos;
 import net.minecraft.commands.CommandSourceStack;
@@ -32,13 +27,6 @@ public class Mixed_glide_bomb_rack_goProcedure {
 		BlockPos rackPos = BlockPos.containing(x, y, z);
 		// 航弹实体生成后由 WeaponFlightChunkSupport 挂临时票。
 		RackLaunchSpawn launch = RackVsLaunch.resolveBombDrop(world, x, y, z);
-		if (world instanceof Level _level) {
-			if (!_level.isClientSide()) {
-				_level.playSound(null, rackPos, ForgeRegistries.SOUND_EVENTS.getValue(new ResourceLocation("block.metal_pressure_plate.click_off")), SoundSource.BLOCKS, 5, (float) 0.8);
-			} else {
-				_level.playLocalSound(x, y, z, ForgeRegistries.SOUND_EVENTS.getValue(new ResourceLocation("block.metal_pressure_plate.click_off")), SoundSource.BLOCKS, 5, (float) 0.8, false);
-			}
-		}
 		net.minecraft.world.entity.Entity spawned = null;
 		if (world instanceof ServerLevel projectileLevel) {
 			Projectile _entityToSpawn = McreatorArrow.of(new GlidebombtansheEntity(MianbaosModernwarfareModEntities.GLIDEBOMBTANSHE.get(), projectileLevel), 20, 5);

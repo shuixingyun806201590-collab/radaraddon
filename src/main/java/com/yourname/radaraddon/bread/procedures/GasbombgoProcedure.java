@@ -1,12 +1,8 @@
 package com.yourname.radaraddon.bread.procedures;
 
-import net.minecraftforge.registries.ForgeRegistries;
-
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.Level;
@@ -28,13 +24,6 @@ public class GasbombgoProcedure {
 		double fromX = x + 0.5 + faceDir.getStepX() * 0.6;
 		double fromY = y - 2 + faceDir.getStepY() * 0.6;
 		double fromZ = z + 0.5 + faceDir.getStepZ() * 0.6;
-		if (world instanceof Level level) {
-			if (!level.isClientSide()) {
-				level.playSound(null, pos, ForgeRegistries.SOUND_EVENTS.getValue(new ResourceLocation("block.metal_pressure_plate.click_off")), SoundSource.BLOCKS, 5, (float) 0.6);
-			} else {
-				level.playLocalSound(x, y, z, ForgeRegistries.SOUND_EVENTS.getValue(new ResourceLocation("block.metal_pressure_plate.click_off")), SoundSource.BLOCKS, 5, (float) 0.6, false);
-			}
-		}
 		if (world instanceof ServerLevel projectileLevel) {
 			Projectile spawned = spawnArrow(projectileLevel, 20, 5);
 			spawned.setPos(fromX, fromY, fromZ);
@@ -46,7 +35,7 @@ public class GasbombgoProcedure {
 			}
 			RackLaunchSpawn launch = new RackLaunchSpawn(fromX, fromY, fromZ, face.x, face.y, face.z);
 			RackVsLaunch.tagBombDrop(spawned, projectileLevel, pos, launch);
-			projectileLevel.addFreshEntity(spawned);
+			if (projectileLevel.addFreshEntity(spawned)) com.yourname.radaraddon.bread.BombReleaseAudio.play(projectileLevel, spawned);
 		}
 		world.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
 	}

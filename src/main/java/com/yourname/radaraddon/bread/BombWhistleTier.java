@@ -21,6 +21,10 @@ public enum BombWhistleTier {
         this.gain = gain;
     }
 
+    public boolean heavyLatch() {
+        return this == HEAVY || this == SUPER_HEAVY;
+    }
+
     public static BombWhistleTier fromWire(int code) {
         return switch (code) {
             case 0 -> null;

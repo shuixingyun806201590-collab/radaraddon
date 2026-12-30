@@ -8,9 +8,7 @@ import com.yourname.radaraddon.bread.procedures.RackLaunchSpawn;
 import com.yourname.radaraddon.bread.procedures.RackVsLaunch;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import net.minecraft.core.BlockPos;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
@@ -19,7 +17,6 @@ import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.chunk.LevelChunkSection;
 import net.minecraft.world.phys.AABB;
-import net.minecraftforge.registries.ForgeRegistries;
 
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -100,12 +97,11 @@ public final class NordenLooseBombs {
         BlockState st = sl.getBlockState(pos);
         if (!is(st)) return false;
         RackLaunchSpawn launch = RackVsLaunch.resolveBombDrop(sl, pos.getX(), pos.getY(), pos.getZ());
-        var sound = ForgeRegistries.SOUND_EVENTS.getValue(new ResourceLocation("block.metal_pressure_plate.click_off"));
-        if (sound != null) sl.playSound(null, pos, sound, SoundSource.BLOCKS, 5, 0.6f);
         Projectile spawned = McreatorArrow.of(new LittlebombEntity(MianbaosModernwarfareModEntities.LITTLEBOMB.get(), sl), 20, 5);
         spawned.setPos(launch.x(), launch.y(), launch.z());
         RackVsLaunch.tagBombDrop(spawned, sl, pos, launch);
         if (!sl.addFreshEntity(spawned)) return false;
+        com.yourname.radaraddon.bread.BombReleaseAudio.play(sl, spawned);
         sl.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
         return true;
     }

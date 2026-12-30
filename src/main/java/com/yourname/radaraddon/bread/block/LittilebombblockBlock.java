@@ -8,9 +8,7 @@ import com.yourname.radaraddon.bread.procedures.RackLaunchSpawn;
 import com.yourname.radaraddon.bread.procedures.RackVsLaunch;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
@@ -31,7 +29,6 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import net.minecraftforge.registries.ForgeRegistries;
 
 /**
  * Placeable little bomb: redstone drops a projectile; shot/explosion sympathetically detonates.
@@ -126,10 +123,6 @@ public class LittilebombblockBlock extends Block {
 		double fromX = pos.getX() + 0.5 + faceDir.getStepX() * 0.6;
 		double fromY = pos.getY() - 2 + faceDir.getStepY() * 0.6;
 		double fromZ = pos.getZ() + 0.5 + faceDir.getStepZ() * 0.6;
-		var sound = ForgeRegistries.SOUND_EVENTS.getValue(new ResourceLocation("block.metal_pressure_plate.click_off"));
-		if (sound != null) {
-			world.playSound(null, pos, sound, SoundSource.BLOCKS, 5, 0.6f);
-		}
 		if (world instanceof ServerLevel sl) {
 			Projectile spawned = McreatorArrow.of(new LittlebombEntity(MianbaosModernwarfareModEntities.LITTLEBOMB.get(), sl), 20, 5);
 			spawned.setPos(fromX, fromY, fromZ);
@@ -141,7 +134,7 @@ public class LittilebombblockBlock extends Block {
 			}
 			RackLaunchSpawn launch = new RackLaunchSpawn(fromX, fromY, fromZ, face.x, face.y, face.z);
 			RackVsLaunch.tagBombDrop(spawned, sl, pos, launch);
-			sl.addFreshEntity(spawned);
+			if (sl.addFreshEntity(spawned)) com.yourname.radaraddon.bread.BombReleaseAudio.play(sl, spawned);
 		}
 		world.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
 	}

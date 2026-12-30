@@ -106,7 +106,10 @@ public class ModSounds {
     public static final RegistryObject<SoundEvent> HELI_NEAR = registerFixed("helinear", 40f);
     public static final RegistryObject<SoundEvent> HELI_FAR = registerFixed("helifar", 96f);
 
-    /** JDAM：投放 / 下落啸叫 / 地面远距来袭 / 爆炸 */
+    public static final RegistryObject<SoundEvent> RACK_UNLATCH_LIGHT = registerFixed("rack_unlatch_light", 40f);
+    public static final RegistryObject<SoundEvent> RACK_UNLATCH_HEAVY = registerFixed("rack_unlatch_heavy", 40f);
+
+    /** 航弹投放与下落。 */
     public static final RegistryObject<SoundEvent> JDAM_RELEASE = register("jdam_release");
     /** 下落尖啸：固定听距 ≥250 格仍清晰（衰减后仍有余量，故用 500） */
     public static final RegistryObject<SoundEvent> JDAM_FALL = registerFixed("jdam_fall", 500f);

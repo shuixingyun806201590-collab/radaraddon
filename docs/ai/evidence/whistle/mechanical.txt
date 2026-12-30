@@ -1,0 +1,12 @@
+A13353 6c801aaf7d3e52897b6670475f18fbf7a50ba55ec8f0519f5b339b982beafab9
+A13333 051d54f9cfc67c8eb1be5f037154f00dcbbe012854e3fa64a3b09293c36c508b
+A13354 a17dfe775805db333bb93759908e53a519216813dc9a55aeed81b5a073d092b4
+A13335 dbf260433faf536762acf759617d5b25c4fc67dd4adfe2a08b1d87c1446cf4a3
+
+44.1 kHz mono. Full original speed, no stretch or pitch change. Peaks before addition are in full-scale units. Fade only the last 20 ms.
+Light and medium = A13353 (0.40) + A13333 (0.35) at 0 ms.
+Heavy and super heavy = A13354 (0.47) + A13335 (0.39) at 89 ms.
+Two pre-mixed one-shots. In-world gain 0.48, pitch 1.0, range 40 blocks.
+
+rack_unlatch_light.ogg 68f6994a4f57755dc99515f99c7d5083eaa43b1b90b39c29cc5cca6c5d986cce | 76248 samples | decoded peak 0.3999 | correlation with approved mix 0.99848
+rack_unlatch_heavy.ogg fbb10ce6ed977acb6d702a06e05396d42784f1640f5d86d03b6e69da8d5cc860 | 84716 samples | decoded peak 0.4664 | correlation with approved mix 0.99855

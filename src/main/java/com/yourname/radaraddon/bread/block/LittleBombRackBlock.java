@@ -10,9 +10,7 @@ import com.yourname.radaraddon.bread.procedures.RackLaunchSpawn;
 import com.yourname.radaraddon.bread.procedures.RackVsLaunch;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -34,7 +32,6 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import net.minecraftforge.registries.ForgeRegistries;
 
 /**
  * Aircraft pylon holding one little bomb. No BE so paletted FCR scan stays safe.
@@ -112,12 +109,6 @@ public class LittleBombRackBlock extends Block {
 			return false;
 		}
 		RackLaunchSpawn launch = RackVsLaunch.resolveBombDrop(world, pos.getX(), pos.getY(), pos.getZ());
-		if (world instanceof Level level) {
-			var sound = ForgeRegistries.SOUND_EVENTS.getValue(new ResourceLocation("block.metal_pressure_plate.click_off"));
-			if (sound != null && !level.isClientSide()) {
-				level.playSound(null, pos, sound, SoundSource.BLOCKS, 5, 0.6f);
-			}
-		}
 		if (world instanceof ServerLevel sl) {
 			Projectile spawned = McreatorArrow.of(new LittlebombEntity(MianbaosModernwarfareModEntities.LITTLEBOMB.get(), sl), 20, 5);
 			spawned.setPos(launch.x(), launch.y(), launch.z());

@@ -3,6 +3,7 @@
 [合线清单](docs/ai/MERGE-QUEUE.md) · [部署记录](docs/ai/deploy-log.md) · [历史交接与未结验收项](docs/ai/archive/2026-12-27-handoff.md)
 
 ## 活跃任务
+- 12-30 · Codex / cannon1230 · integrate-cannon-1230 正在接入两档航弹脱挂声，涉及投放入口、声音注册、两段音频与回归。用户已确认试听，合线后覆盖海猴客户端。见[音频交接](docs/ai/tasks/2026-12-30-whistle.md)。
 - 12-30 · Codex / cannon1230 · integrate-cannon-1230@dab25e63be4b 已推登记，取消挂架起播。按先试听顺序交离线包 093A1BF0，288/288，79 项通过。未覆盖，海猴运行包 f36194f9fa86。见[音频交接](docs/ai/tasks/2026-12-30-whistle.md)。
 - 12-30 · Codex / cannon1230 · integrate-cannon-1230@f36194f9fa86 含座椅清音 731636cafb89 与四档航弹尖啸。海猴客户端 12:57 已覆盖 E24F10DC，287/287，77 项通过。munition 12 / ext 18 / craft_input 14，未启游戏、未同步服务器。见[音频交接](docs/ai/tasks/2026-12-30-whistle.md)。
 - [气流俯冲啸叫器](docs/ai/tasks/2026-12-30-dive-siren.md) · Codex / cannon1230 · integrate-cannon-1230@fc3aa9fdfa30 已推登记，含 f773ede20467，停声低转速缓降。独立通道 dive_siren 1 需双端同步。73 项通过。12:26 已按用户新指令覆盖海猴客户端 C59EFE76，285/285。未启动、未同步服务端。

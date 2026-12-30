@@ -10,6 +10,13 @@ ROOT=Path(__file__).resolve().parents[2]/'src/main/java/com/yourname/radaraddon'
 B='com.yourname.radaraddon.'
 CP_FILE=Path('C:/Users/3k9s/.codex/build-cache/radar-import-1201/racks-classpath.txt')
 S={
+B+'bread.BombReleaseAudio':'''public final class BombReleaseAudio {
+ public static int plays;
+ public static boolean supports(net.minecraft.world.entity.Entity e){return e!=null;}
+ public static void play(net.minecraft.server.level.ServerLevel l,net.minecraft.world.entity.Entity e){plays++;}}''',
+B+'debug.CombatPerfProbe':'''public final class CombatPerfProbe {
+ public static long start(){return 0L;}
+ public static void admitted(boolean rack,long start,boolean accepted){}}''',
 B+'crew.CrewArmService':'''public class CrewArmService {public static boolean supports(int k){return k==15||k==75||k==76||k==77;}public static boolean ready(Object l,Object p){return false;}}''',
 B+'crew.CrewArmLaunch':'''public class CrewArmLaunch {
  public static boolean fire(Object l,Object p,Object op,java.util.function.BooleanSupplier f){return false;}
@@ -166,9 +173,12 @@ public class FixedRackTest {
   var operator=new ServerPlayer(l);CrewGun.operator=operator;
   ok(RackNativeFire.blocked(l,p),"native external trigger yields while held");
   for(int mode:new int[]{1,2,3,5,6}){LaserPodRackScan.mode=mode;l.states.get(p).ammo=3;ok(!RackNativeFire.fire(l,p,operator),"reject missing emission, missing commit or wrong source "+mode);}
+  int plays=com.yourname.radaraddon.bread.BombReleaseAudio.plays;
   l.states.get(p).ammo=3;LaserPodRackScan.mode=0;l.admit=false;ok(!RackNativeFire.fire(l,p,operator)&&l.states.get(p).ammo==3,"spawn rejection not a shot");
+  ok(com.yourname.radaraddon.bread.BombReleaseAudio.plays==plays,"rejected entry dispatches no release sound");
   l.admit=true;int old=l.adds;boolean[] nested={false};l.callback=()->{nested[0]=RackNativeFire.blocked(l,p)&&!RackNativeFire.fire(l,p,operator)&&!RackNativeFire.add(l,p,new net.minecraft.world.entity.projectile.Projectile(l));};
   ok(RackNativeFire.fire(l,p,operator)&&nested[0]&&l.adds==old+1&&l.states.get(p).ammo==2,"join callback cannot reenter authorized shot");
+  ok(com.yourname.radaraddon.bread.BombReleaseAudio.plays==plays+1,"one release sound despite reentrant admission");
   ok(((net.minecraft.world.entity.projectile.Projectile)l.last).owner==operator,"projectile owner is actual operator");l.callback=null;
   ok(RackNativeFire.operator(l,p)==null&&RackNativeFire.blocked(l,p),"context removed after success");
   LaserPodRackScan.mode=4;try{RackNativeFire.fire(l,p,operator);throw new AssertionError("fault swallowed");}catch(IllegalStateException expected){}

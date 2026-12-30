@@ -395,6 +395,7 @@ public final class RackMunitionLaunch {
     }
 
     private static void play(ServerLevel sl, AbstractArrow arrow, byte kind) {
+        if (com.yourname.radaraddon.bread.BombReleaseAudio.supports(arrow)) return;
 		boolean rocket = LaserPodRackScan.isRocketKind(kind);
 		boolean bomb = LaserPodRackScan.isBombKind(kind) || kind == 5 || kind == 28;
 		if (!rocket && !bomb && AamDropSafe.isColdLaunchMissile(arrow)) {

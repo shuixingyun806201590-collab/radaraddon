@@ -56,6 +56,7 @@ public final class RackNativeFire {
         finally { if(ours) active.admitting=false; }
         com.yourname.radaraddon.debug.CombatPerfProbe.admitted(true,traceStart,accepted);
         if(ours && accepted) active.admitted++;
+        if(accepted) com.yourname.radaraddon.bread.BombReleaseAudio.play(level,entity);
         return accepted;
     }
     /** Receipt after a native cloud/line-charge index has accepted its effect. */

@@ -23,6 +23,30 @@ import static com.yourname.radaraddon.bread.BombWhistleTier.*;
 import static org.junit.Assert.*;
 
 public class BombWhistleTierTest {
+    @Test public void twoLatchSoundsKeepFourFlightTiers() throws Exception {
+        assertFalse(LIGHT.heavyLatch());
+        assertFalse(MEDIUM.heavyLatch());
+        assertTrue(HEAVY.heavyLatch());
+        assertTrue(SUPER_HEAVY.heavyLatch());
+        assertEquals(4, BombWhistleTier.values().length);
+        var assets = Path.of("src/main/resources/assets/radaraddon");
+        var events = JsonParser.parseString(Files.readString(assets.resolve("sounds.json"))).getAsJsonObject();
+        var clips = new HashSet<Path>();
+        for (String id : List.of("rack_unlatch_light", "rack_unlatch_heavy")) {
+            var layers = events.getAsJsonObject(id).getAsJsonArray("sounds");
+            assertEquals(1, layers.size());
+            var sound = layers.get(0).getAsJsonObject();
+            assertEquals("radaraddon:" + id, sound.get("name").getAsString());
+            assertEquals(40, sound.get("attenuation_distance").getAsInt());
+            assertFalse(sound.has("pitch"));
+            var file = assets.resolve("sounds/" + id + ".ogg");
+            assertTrue(Files.size(file) > 0);
+            assertTrue(clips.add(file));
+        }
+        var pair = List.copyOf(clips);
+        assertNotEquals(-1L, Files.mismatch(pair.get(0), pair.get(1)));
+    }
+
     @Test public void registeredBodiesAndPayloads() throws Exception {
         var listed = new HashSet<String>();
         var tag = Path.of("src/main/resources/data/radaraddon/tags/entity_types/fall_whistle_bombs.json");

@@ -4,8 +4,6 @@ import java.util.Map;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -28,7 +26,6 @@ public final class HeavyBombDrop {
         // Bomb centre in rack-local blocks: along the facing by the mount offset, (9/16 - height) above the block floor.
         RackLaunchSpawn launch = RackVsLaunch.resolve(level, rackPos.getX(), rackPos.getY(), rackPos.getZ(),
                 type.rackMid, 9.0 / 16.0 - type.rackHeight, RackVsLaunch.pitchBiasAt(level, rackPos.getX(), rackPos.getY(), rackPos.getZ()));
-        level.playSound(null, rackPos, SoundEvents.METAL_PRESSURE_PLATE_CLICK_OFF, SoundSource.BLOCKS, 5, 0.5F);
         BlockEntity be = level.getBlockEntity(rackPos);
         CompoundTag pd = be != null ? be.getPersistentData() : null;
         HeavyBombEntity bomb = create(level, rackPos, type, pd, launch);
