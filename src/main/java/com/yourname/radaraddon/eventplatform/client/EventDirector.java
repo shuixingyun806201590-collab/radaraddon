@@ -184,6 +184,15 @@ final class EventDirector {
         text(g,f,"下方可一键广播，输入文字后按住 Shift 点击预设保存",17,224,MUTED);
     }
 
+    private static String worldName(CompoundTag tag) {
+        String dim=tag.getString("dim");
+        if (dim.isEmpty()) return "未设置";
+        if (dim.equals(net.minecraft.world.level.Level.OVERWORLD.location().toString())) return "主世界";
+        if (dim.equals(net.minecraft.world.level.Level.NETHER.location().toString())) return "下界";
+        if (dim.equals(net.minecraft.world.level.Level.END.location().toString())) return "末地";
+        return "独立场地";
+    }
+
     private static String pos(CompoundTag tag,String field) {
         if (!tag.getBoolean(field.equals("spawn")?"hasSpawn":"hasCenter")) return "未设置";
         var p=BlockPos.of(tag.getLong(field));
@@ -204,7 +213,7 @@ final class EventDirector {
             if (x>=l && x<l+217 && y>=52 && y<124) {
                 if (y>=102 && x<l+140) s.hint("取当前位置设点，整备区半径 4 至 512 格");
                 else if (y>=102) s.hint("请先对准本方基地内 32 格以内的四联远防或自动近防");
-                else s.hint("维度  "+tag.getString("dim")+"    出生  "+pos(tag,"spawn")+"    整备  "+pos(tag,"center"));
+                else s.hint("维度  "+worldName(tag)+"    出生  "+pos(tag,"spawn")+"    整备  "+pos(tag,"center"));
             }
         }
         var nodes=rows("nodes");
@@ -223,7 +232,7 @@ final class EventDirector {
                 text(g,f,"余弹 "+n.getInt("ammo"),288,top+4,TEXT);
                 text(g,f,"SILENT".equals(n.getString("state"))?"静默":ready?"就绪":"待命",353,top+4,ready?GREEN:GOLD);
             }
-            if (y>=top && y<top+17 && x<389) s.hint(n.getString("dim")+" · "+n.getString("id"));
+            if (y>=top && y<top+17 && x>=10 && x<92) s.hint(worldName(n)+" · "+n.getString("id"));
         }
     }
 

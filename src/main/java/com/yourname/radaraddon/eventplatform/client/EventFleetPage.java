@@ -143,13 +143,15 @@ final class EventFleetPage {
         if (!pending()) right(g,f,(start/PAGE+1)+" / "+Math.max(1,(vehicles.size()+PAGE-1)/PAGE),153,58,MUTED);
         box(g,166,51,284,188,WELL,EDGE);
         if (row!=null) {
-            text(g,f,fit(f,row.getString("name")+"  /  "+row.getString("author"),260),175,58,TEXT);
+            String size=(int)Math.ceil(2*row.getDouble("hx"))+" × "+(int)Math.ceil(2*row.getDouble("hy"))
+                    +" × "+(int)Math.ceil(2*row.getDouble("hz"))+" 格";
+            text(g,f,fit(f,row.getString("name")+"  /  "+row.getString("author"),Math.max(32,257-f.width(size))),175,58,TEXT);
+            right(g,f,size,441,58,MUTED);
             g.fill(174,73,308,140,0xff0c1720);
             for (int j=0;j<13;j++) g.fill(180+j*10,73,181+j*10,140,0x284d8a95);
             for (int j=0;j<7;j++) g.fill(174,77+j*10,308,78+j*10,0x284d8a95);
             brackets(g,174,73,134,67,EDGE);
-            if (x>=174 && x<308 && y>=73 && y<140) s.hint("外形尺寸  "+(int)Math.ceil(2*row.getDouble("hx"))
-                    +" × "+(int)Math.ceil(2*row.getDouble("hy"))+" × "+(int)Math.ceil(2*row.getDouble("hz"))+" 格");
+            if (x>=174 && x<308 && y>=73 && y<140) s.hint("外形尺寸  "+size);
             if (!icon.draw(g,175,74,132,65)) center(g,f,row.getBoolean("pending")?"等待审核":"读取预览",241,103,MUTED);
             text(g,f,"方块  "+row.getInt("blocks"),317,76,TEXT);
             text(g,f,"质量  "+Math.round(row.getDouble("mass"))+" kg",317,89,MUTED);
