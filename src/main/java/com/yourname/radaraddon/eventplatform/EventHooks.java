@@ -51,7 +51,11 @@ public final class EventHooks {
         if (EventPlatform.active(p.server)) EventPlatform.sync(p.server);
     }
 
-    @SubscribeEvent public static void respawn(PlayerEvent.PlayerRespawnEvent event) {
+    @SubscribeEvent public static void travel(net.minecraftforge.event.entity.EntityTravelToDimensionEvent e) {
+        if (e.getEntity() instanceof ServerPlayer p && com.yourname.radaraddon.activity.ActivityDim.KEY.equals(e.getDimension())
+                && EventPlatform.enrolled(p)) e.setCanceled(true);
+    }
+    @SubscribeEvent(priority=EventPriority.LOWEST) public static void respawn(PlayerEvent.PlayerRespawnEvent event) {
         if (!(event.getEntity() instanceof ServerPlayer p) || p instanceof FakePlayer) return;
         var d=EventPlatform.data(p.server);
         var m=d.member(p.getUUID());
@@ -78,6 +82,8 @@ public final class EventHooks {
         boolean zoneCheck=server.getTickCount()%10==0;
         for (var p:server.getPlayerList().getPlayers()) {
             if (p instanceof FakePlayer || p.hasDisconnected()) continue;
+            if (zoneCheck && !p.hasPermissions(2) && p.isAlive() && d.member(p.getUUID())==null)
+                EventRoster.enter(p,d);
             EventMatch.tick(p,d);
             if (zoneCheck) EventPlatform.updateZone(p);
         }
@@ -159,10 +165,16 @@ public final class EventHooks {
         }
     }
 
+    @SubscribeEvent(priority=EventPriority.HIGHEST)
+    public static void dismantle(net.minecraftforge.event.level.BlockEvent.BreakEvent e) {
+        if (e.getLevel() instanceof net.minecraft.server.level.ServerLevel level
+                && EventFleet.managed(level,e.getPos())) e.setCanceled(true);
+    }
+
     @SubscribeEvent public static void container(PlayerContainerEvent.Open e) {
         if (!(e.getEntity() instanceof ServerPlayer p) || !EventPlatform.active(p.server) || EventPlatform.team(p).isEmpty()) return;
         var menu=e.getContainer();
-        if (menu==p.inventoryMenu || !EventPlatform.data(p.server).isolate) return;
+        if (menu==p.inventoryMenu || !EventPlatform.data(p.server).isolate && !EventKit.carrying(p)) return;
         // A player may load an activity vehicle by interacting with its blocks, but not stash supplies in storage.
         if (menu.slots.stream().anyMatch(s->s.container!=p.getInventory())) {
             p.closeContainer();

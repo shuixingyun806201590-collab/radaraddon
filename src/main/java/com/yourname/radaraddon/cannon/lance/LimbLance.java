@@ -236,7 +236,7 @@ public final class LimbLance {
             double weather=BeamWeather.factor(level,BlockPos.containing(pose.muzzle));
             long offset=now+part.getId();
             if (hit && offset%LanceTuning.BLOCK_PERIOD==0)
-                LanceServer.damageBlocks(level,h,pose.dir,step.stage,weather,run.burn,now);
+                LanceServer.damageBlocks(level,h,pose.dir,step.stage,weather,run.burn,now,pose.shipId);
             if (offset%LanceTuning.ENTITY_PERIOD==0)
                 LanceServer.damageEntities(level,part,pose.muzzle,end,step.stage,weather,manualActive ? 0L : pose.shipId);
         }

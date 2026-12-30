@@ -26,7 +26,7 @@ final class XaeroTerritory {
                 ? previous.land : new XaeroLand(region,grid,source);
         int[] sites=tag.getIntArray("districtSites");
         if (sites.length>48) sites=Arrays.copyOf(sites,48);
-        byte[] colors=land.colors(grid,sites);
+        byte[] colors=tag.getBoolean("venue") ? land.landOnly() : land.colors(grid,sites);
         mesh=new XaeroMesh(land,colors);
         districts(sites,colors);
     }

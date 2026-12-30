@@ -11,6 +11,8 @@ public final class CampaignSavedData extends SavedData {
     public static final long IMPACT_TTL=36000;
     /** New worlds start disabled; an administrator opts in with /campaign enable. Saved worlds keep their stored flag. */
     public boolean enabled=false,paused,initialized;
+    // Session override. Saving during an event must preserve the underlying campaign switches.
+    transient CampaignVenue venue;
     final CityHeavy heavy=new CityHeavy();
     final CityRoadPatrols patrols = new CityRoadPatrols();
     public final FieldDispatchData dispatch=new FieldDispatchData();
@@ -101,6 +103,7 @@ public final class CampaignSavedData extends SavedData {
         t.put("roadPatrols",patrols.save(clock));
         t.put("fieldDispatch",dispatch.save());
         t.putInt("pacTestNode",pacTestNode);t.putBoolean("pacTestReset",pacTestReset);t.putBoolean("pacTestAir",pacTestAir);t.putDouble("pacTestCreative",pacTestCreative);t.putInt("schema",1);t.putBoolean("enabled",enabled);t.putBoolean("paused",paused);t.putBoolean("initialized",initialized);t.putLong("clock",clock);t.putLong("nextId",nextId);t.putLong("nextSpawn",nextSpawn);t.putInt("armTolerance",armTolerance);t.put("airCommand",air.save());t.put("raid",raid.save());t.put("config",config.save());
+        if(venue!=null){t.putBoolean("enabled",venue.enabled);t.putBoolean("paused",venue.paused);}
         ListTag rs=new ListTag();regions.forEach(r->rs.add(r.save()));t.put("regions",rs);ListTag ns=new ListTag();nodes.values().forEach(n->ns.add(n.save()));t.put("nodes",ns);
         ListTag us=new ListTag();units.values().forEach(u->us.add(u.save()));t.put("units",us);ListTag ws=new ListTag();rewards.forEach((id,value)->{CompoundTag w=value.copy();w.putUUID("id",id);ws.add(w);});t.put("rewards",ws);ListTag ss=new ListTag();shots.values().forEach(s->ss.add(s.copy()));t.put("shots",ss);ListTag intelligence=new ListTag();intel.forEach((player,known)->{CompoundTag record=new CompoundTag();record.putUUID("player",player);ListTag list=new ListTag();known.values().forEach(c->list.add(c.copy()));record.put("contacts",list);intelligence.add(record);});t.put("intel",intelligence);ListTag hitList=new ListTag();impacts.forEach((id,time)->{CompoundTag a=new CompoundTag();a.putUUID("id",id);a.putLong("time",time);hitList.add(a);});t.put("impacts",hitList);
         ListTag front=new ListTag();sites.forEach(x->front.add(x.save()));t.put("sites",front);t.putInt("nextSite",nextSite);t.putLongArray("depotDue",depotDue);if(layout!=0){t.putInt("layout",layout);t.putIntArray("zoneQuad",zoneQuad);}ListTag fallout=new ListTag();for(int i=0;i<ruins.size();i++){CompoundTag x=new CompoundTag();CampaignUnit.vector(x,"r",ruins.get(i));if(i<ruinUntil.size())x.putLong("until",ruinUntil.get(i));fallout.add(x);}t.put("ruins",fallout);

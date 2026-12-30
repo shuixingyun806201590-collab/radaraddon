@@ -151,7 +151,10 @@ public class FarrocketslauncherheadBlock extends Block implements EntityBlock, C
 		if (state.getBlock() != newState.getBlock()) {
 			BlockEntity be = world.getBlockEntity(pos);
 			if (be instanceof FarrocketslauncherheadBlockEntity head) {
-				FarRocketOps.dropAmmo(world, pos, head);
+				if (!(world instanceof net.minecraft.server.level.ServerLevel server)
+						|| !com.yourname.radaraddon.eventveh.EventFleet.managed(server,pos)) {
+					FarRocketOps.dropAmmo(world, pos, head);
+				}
 				world.updateNeighbourForOutputSignal(pos, this);
 			}
 			super.onRemove(state, world, pos, newState, isMoving);

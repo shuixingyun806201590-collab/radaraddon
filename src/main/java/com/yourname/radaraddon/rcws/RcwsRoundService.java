@@ -217,6 +217,8 @@ public final class RcwsRoundService {
             return false;
         }
         if (block) {
+            if (hit.shipId()>0 && com.yourname.radaraddon.eventplatform.EventPlatform.protectedHull(
+                    level, hit.shipId(), round.ownShip, round.owner)) return false;
             if (round.weapon == RcwsRound.MG) {
                 RcwsGuns.chipSoft(level, p0, hit);
             } else {

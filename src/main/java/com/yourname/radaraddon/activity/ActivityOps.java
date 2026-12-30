@@ -165,6 +165,7 @@ public final class ActivityOps {
 
 	public static String enter(ServerPlayer player) {
 		if (player == null || player.server == null) return "§c无法传送";
+		if (com.yourname.radaraddon.eventplatform.EventPlatform.enrolled(player)) return "§c请先离开红蓝活动";
 		if (isResetting()) return "§c活动维正在重置，请稍候再进";
 		if (!isEnabled(player.server)) return "§c活动维已关闭。OP 输入 /activity on 开启";
 		if (ActivityDim.is(player.level())) return "§e已在活动维";

@@ -133,6 +133,7 @@ public final class BomberRaidOps {
 	}
 
 	public static void steer(ServerLevel sl, Object ship, long myId) {
+		if (sl != null && com.yourname.radaraddon.eventplatform.EventPlatform.continent(sl)) return;
 		if (sl == null || ship == null || myId <= 0L) {
 			return;
 		}

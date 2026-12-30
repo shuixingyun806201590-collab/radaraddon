@@ -7,6 +7,7 @@ import com.yourname.radaraddon.eventplatform.air.EventAir;
 import com.yourname.radaraddon.vs2.ShipPresence;
 import com.yourname.radaraddon.vs2.VS2ShipOps;
 import com.yourname.radaraddon.vs2.VsPhysics;
+import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.server.MinecraftServer;
@@ -49,6 +50,22 @@ public final class EventFleet {
 
     public static Map<Long,UUID> ships(MinecraftServer s) { init(s); return INDEX; }
     public static UUID owner(MinecraftServer s,long shipId) { return ships(s).get(shipId); }
+
+    // Retiring ships no longer have a pilot, but their inventory stays sealed until deletion is confirmed.
+    public static boolean managed(MinecraftServer server,long id) {
+        if (id<=0 || server==null || server.overworld()==null) return false;
+        init(server);
+        return managed(id,OWNERS,table(server,"retiring"));
+    }
+
+    static boolean managed(long id,Map<Long,UUID> live,CompoundTag retiring) {
+        return id>0 && (live.containsKey(id) || !retiring.isEmpty() && retiring.contains(Long.toString(id)));
+    }
+
+    public static boolean managed(ServerLevel level,BlockPos pos) {
+        if (level==null || pos==null || !VsPhysics.isLiveLevel(level) || !VsPhysics.isShipyardBlock(level,pos)) return false;
+        return managed(level.getServer(),VsPhysics.shipId(VsPhysics.shipAt(level,pos)));
+    }
     public static long primary(MinecraftServer s,UUID id) {
         return table(s,"live").getCompound(id.toString()).getLong("primary");
     }
@@ -282,7 +299,7 @@ public final class EventFleet {
         return quota > 0 && used(p.server,id) >= quota ? "该载具已达到出击配额" : null;
     }
 
-    private static String spawn(ServerPlayer p,CompoundTag row,EventFleetPlacement pose) {
+    private static String spawn(ServerPlayer p,CompoundTag row,EventFleetPlacement pose) throws ReflectiveOperationException {
         var s = p.server;
         String id = row.getString("id");
         UUID who = p.getUUID();
@@ -290,8 +307,9 @@ public final class EventFleet {
         var level = p.serverLevel();
         var bytes = EventVehLibrary.read(EventVehLibrary.staged(s,UUID.fromString(id),false));
         if (bytes == null) return "已审核蓝图不可读";
+        var plan = EventBlueprint.deployment(bytes,row);
         var job = begin(p,id,pose.bounds);
-        String err = EventVehOps.BACKEND.spawn(level,bytes,pose.center,pose.yaw,ids -> s.execute(() -> {
+        String err = EventVehOps.BACKEND.spawn(level,plan.bytes(),pose.center,pose.yaw,ids -> s.execute(() -> {
             if (current != s) return;
             boolean accepted = JOBS.remove(who,job);
             if (ids.isEmpty()) { EventPlatform.notice(p,"部署失败，未生成载具"); return; }
@@ -303,23 +321,48 @@ public final class EventFleet {
             live.dim = EventVehOps.dimKey(level);
             CompoundTag tag = live.save();
             tag.putString("id",id);
-            double mass = -1;
-            long primary = ids.get(0);
-            for (long part : ids) {
-                double weight = VsPhysics.mass(VsPhysics.shipById(level,part));
-                if (weight > mass) { mass=weight; primary=part; }
-            }
-            tag.putLong("primary",primary);
             if (!accepted || !EventPlatform.active(s) || s.getPlayerList().getPlayer(who)!=p || p.serverLevel()!=level
                     || !p.isAlive() || p.isSpectator() || !EventPlatform.team(p).equals(team) || !eligible(row,who,team)
                     || !EventPlatform.atBase(p) || unavailable(p,row,id) != null) {
                 retire(s,tag);
                 return;
             }
-            table(s,"live").put(who.toString(),tag);
-            for (long part : ids) OWNERS.put(part,who);
-            dirty(s);
-            for (long part : ids) EventAir.bind(level,part,team);
+            try {
+                var parts = new HashSet<>(ids);
+                if (ids.size()!=plan.hulls.size() || parts.size()!=ids.size())
+                    throw EventLoadout.bad("部署后的子船数量不匹配");
+                var snapshots=new ListTag();
+                double mass=-1;
+                long primary=ids.get(0);
+                for (int i=0;i<ids.size();i++) {
+                    long part=ids.get(i);
+                    var ship=VsPhysics.loadedShipById(level,part);
+                    if (ship==null || !VsPhysics.isShipInDimension(level,ship) || VsPhysics.shipLevel(level,ship)!=level)
+                        throw EventLoadout.bad("部署后的船体未就绪");
+                    snapshots.add(EventHull.capture(level,part,ship,plan.hulls.get(i),pose));
+                    double weight=VsPhysics.mass(ship);
+                    if (weight>mass) { mass=weight; primary=part; }
+                }
+                String reason=pose.recheck(p,parts);
+                if (reason!=null) {
+                    retire(s,tag);
+                    EventPlatform.notice(p,reason);
+                    return;
+                }
+                tag.putLong("primary",primary);
+                tag.put("hulls",snapshots);
+                tag.putString("team",team);
+                table(s,"live").put(who.toString(),tag);
+                for (long part:ids) OWNERS.put(part,who);
+                for (long part:ids) EventAir.bind(level,part,team);
+                dirty(s);
+            } catch (RuntimeException | LinkageError ex) {
+                if (table(s,"live").get(who.toString())==tag) table(s,"live").remove(who.toString());
+                retire(s,tag);
+                RadarAddonMod.LOGGER.warn("[Event] Deployment verification failed {}",id,ex);
+                EventPlatform.notice(p,"部署复核未通过，已安排回收，请检查载具和召唤区");
+                return;
+            }
             EventPlatform.notice(p,"部署完成，已同步阵营识别");
             EventPlatform.refresh(p);
         }));

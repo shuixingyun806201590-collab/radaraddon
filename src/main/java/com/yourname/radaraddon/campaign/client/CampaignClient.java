@@ -16,6 +16,7 @@ public final class CampaignClient {
     public static long received;
     private CampaignClient(){}
     private static final XaeroRegions districts=new XaeroRegions();
+    private static final XaeroRegions venue=new XaeroRegions();
     private static final XaeroFallout fallout=new XaeroFallout();
     private static long nextChart;
     private static int chartReads;
@@ -23,6 +24,7 @@ public final class CampaignClient {
 
     private static void clearMap() {
         districts.clear();
+        venue.clear();
         fallout.clear();
         XaeroLabels.districts(null);
         chartVersion=Long.MIN_VALUE;
@@ -59,6 +61,13 @@ public final class CampaignClient {
     }
     public static void accept(CampaignSnapshotPacket p){
         var mc=Minecraft.getInstance();if(mc.level==null)return;CompoundTag n=p.data().copy();
+        if(n.contains("venueRelief")){
+            var source=XaeroTerrain.chart(n.getCompound("venueRelief"),venue.terrain());
+            var regions=n.getList("regions",10);
+            if(regions.size()==1 && source!=XaeroTerrain.NONE)
+                venue.update(regions,source,net.minecraft.Util.backgroundExecutor(),mc);
+            return;
+        }
         if(n.getBoolean("cleared")){HallDeskIntel.reset();clearMap();state=new CompoundTag();received=0;CampaignVisuals.clear();ContestHud.clear();SiegeClient.clear();return;}
         if(n.getList("ruins",10).size()>256)return;
         if(!n.getString("dimension").equals(mc.level.dimension().location().toString())){ContestHud.clear();return;} // another dimension: no contest clock or cut-ins here
@@ -83,6 +92,10 @@ public final class CampaignClient {
     }
     @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut e){OperationView.reset();clearMap();state=new CompoundTag();received=0;CampaignVisuals.clear();ContestHud.clear();SiegeClient.clear();}
     public static boolean available(){return !state.getList("regions",10).isEmpty();}
+    public static boolean hasVenue(){
+        var level=Minecraft.getInstance().level;
+        return level!=null && level.dimension()==net.minecraft.world.level.Level.OVERWORLD && venue.terrain()!=XaeroTerrain.NONE;
+    }
     public static boolean onCurrentMap(Minecraft mc) {
         return available() && mc.level!=null && state.getString("dimension").equals(mc.level.dimension().location().toString());
     }
@@ -94,6 +107,15 @@ public final class CampaignClient {
     public static void paint(GuiGraphics g,int w,int h,double camX,double camZ,double scale,double div,
                              double mouseX,double mouseY,boolean sam,boolean asm) {
         var mc=Minecraft.getInstance();
+        if(hasVenue()){
+            var view=new XaeroViewport(w,h,camX,camZ,scale,div);
+            var canvas=new ThreatCanvas(g.pose().last().pose(),(float)(1.0/mc.getWindow().getGuiScale()));
+            canvas.terrainOnly=true;
+            canvas.begin();
+            try { for(var t:venue.visible())t.mesh.draw(canvas,view,false); }
+            finally { canvas.end(); }
+            return;
+        }
         if(mc.level==null || !state.getString("dimension").equals(mc.level.dimension().location().toString()))return;
         if(!(scale>0 && div>0 && Double.isFinite(scale) && Double.isFinite(div)))return;
         var view=new XaeroViewport(w,h,camX,camZ,scale,div);

@@ -23,6 +23,7 @@ public final class CampaignPacTest {
         if(player.serverLevel()!=l){source.sendFailure(Component.literal("请在主世界执行此测试指令"));return 0;}
         CampaignSavedData d=CampaignSavedData.get(l);
         if(d.foreign!=null){source.sendFailure(Component.literal("战役存档版本未知，未修改"));return 0;}
+        if(d.venue!=null){source.sendFailure(Component.literal("纯净大陆运行中，请先关闭场地开关"));return 0;}
         CampaignRuntime.preparePacTest(l,d);
         CampaignNode keep=nearest(d,CampaignIntel.playerPos(player));
         if(keep==null){source.sendFailure(Component.literal("暂未找到安全节点位置，请稍后再试 /campaign test pac"));return 0;}

@@ -188,15 +188,30 @@ public class AiCiwsBlockEntity extends BlockEntity implements CiwsTurretAnim, co
         data.remove("eventCool");
         data.remove("eventGun");
         data.remove("eventAmmoAt");
+        boolean wasFiring=firing;
         assigned=null;
         assignedShipId=0;
         firing=false;
+        targetDist=0;
         setChanged();
+        if (wasFiring && level instanceof ServerLevel) sync();
     }
 
     private void tickServer(ServerLevel level, BlockPos pos, BlockState state) {
         var node=com.yourname.radaraddon.eventplatform.air.EventAir.node(level,pos);
-        if (node==null || !node.close()) eventRestore();
+        if (node==null ? getPersistentData().contains("eventFixture")
+                || com.yourname.radaraddon.eventplatform.air.EventAir.boundGun(level,pos)
+                : !node.controls(level,this)) {
+            eventRestore();
+            boolean wasFiring=firing;
+            assigned=null;
+            assignedShipId=0;
+            firing=false;
+            targetDist=0;
+            if (wasFiring) sync();
+            return;
+        }
+        if (node==null) eventRestore();
         else {
             var data=getPersistentData();
             if (!node.key().equals(data.getString("eventGun"))) {
@@ -476,7 +491,7 @@ public class AiCiwsBlockEntity extends BlockEntity implements CiwsTurretAnim, co
             level.sendParticles(spark, p.x, p.y, p.z, 4, 0.25, 0.25, 0.25, 0.08);
         }
         level.sendParticles(ParticleTypes.SMOKE, p.x, p.y, p.z, 3, 0.2, 0.2, 0.2, 0.02);
-        CiwsVsTargeting.applyHit(level, muzzle, p, threat.shipId(), true);
+        CiwsVsTargeting.applyHit(level, muzzle, p, threat.shipId(), true,worldPosition);
         return true;
     }
 

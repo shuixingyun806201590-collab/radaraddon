@@ -59,7 +59,7 @@ public class AirRulesTest {
             n.putBoolean("close",close);
             var node=new AirNode(n);
             assertEquals(n,node.write());
-            var marker=node.marker();
+            var marker=node.marker(0L);
             assertEquals(close?AirRules.CLOSE_RANGE:AirRules.LONG_RANGE,marker.getInt("range"));
             assertEquals(-721,marker.getInt("x"));
             assertEquals(-8193,marker.getInt("z"));

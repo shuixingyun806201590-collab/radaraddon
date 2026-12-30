@@ -137,6 +137,7 @@ public final class CampaignIntel {
         }
     }
     public static void send(ServerLevel l,CampaignSavedData d,ServerPlayer p,boolean open){
+        if(d.venue!=null)return;
         CompoundTag data=new CompoundTag();data.putString("dimension",l.dimension().location().toString());data.putLong("clock",d.clock);ListTag regions=new ListTag();var cities=CampaignCityData.get(l);
         var owned=CampaignSiegeData.get(l).taken;
         for(CampaignRegion region:d.regions){

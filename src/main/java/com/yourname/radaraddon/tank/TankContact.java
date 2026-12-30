@@ -37,7 +37,10 @@ record TankContact(ServerLevel storage, BlockPos pos, BlockState state, Vec3 poi
         return new TankContact(storage, pos, chunk.getBlockState(pos), solid.location(), face.normalize(), null);
     }
 
-    boolean pierce(double damage) {
+    boolean pierce(double damage,long ship,java.util.UUID operator) {
+        if (com.yourname.radaraddon.eventplatform.EventPlatform.active(storage.getServer())
+                && com.yourname.radaraddon.eventplatform.EventPlatform.protectedHull(storage,
+                VsPhysics.shipId(VsPhysics.shipAt(storage,pos)),ship,operator)) return false;
         if (turret != null) return turret.breakBlock();
         if (ExistingBlockEntities.get(storage, pos) instanceof TurretRingBlockEntity ring) ring.markHit();
         if (ExistingBlockEntities.get(storage, pos) instanceof MagazineBlockEntity mag
@@ -47,7 +50,7 @@ record TankContact(ServerLevel storage, BlockPos pos, BlockState state, Vec3 poi
             MagazineCookoff.detonateZone(storage, mag.zone(), pos);
             return true;
         }
-        return WeaponDestructionService.damageCell(storage, pos, Math.max(1, damage), true);
+        return WeaponDestructionService.damageCell(storage, pos, Math.max(1, damage), true,ship,operator);
     }
 
     double resistance(boolean jet) {

@@ -2,6 +2,9 @@ package com.yourname.radaraddon.eventplatform;
 
 import com.yourname.radaraddon.arena.ArenaInventoryGuard;
 import com.yourname.radaraddon.arena.ArenaOps;
+import com.yourname.radaraddon.activity.ActivityInvStash;
+import com.yourname.radaraddon.activity.ActivityOps;
+import com.yourname.radaraddon.activity.ActivityDim;
 import com.yourname.radaraddon.eventveh.EventFleet;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -53,11 +56,13 @@ final class EventRoster {
         if (isolate) {
             original.putInt("selected",p.getInventory().selected);
             original.put("bag",ArenaInventoryGuard.snapshot(p));
+            ActivityInvStash.storeExtras(p,original);
         }
         return original;
     }
 
     static void detach(ServerPlayer p) {
+        com.yourname.radaraddon.testflight.craft.CraftSessions.stop(p);
         p.setCamera(p);
         p.stopRiding();
         p.closeContainer();
@@ -94,7 +99,10 @@ final class EventRoster {
         m.resetHit();
         attachTeam(p,m);
         p.setGameMode(GameType.SPECTATOR);
-        if (m.original.contains("bag")) ArenaInventoryGuard.clearAll(p);
+        if (m.original.contains("bag")) {
+            ArenaInventoryGuard.clearAll(p);
+            ActivityInvStash.resetExtras(p,null);
+        }
     }
 
     static boolean enter(ServerPlayer p,EventPlatformSavedData d) {
@@ -102,6 +110,10 @@ final class EventRoster {
         if (d.member(p.getUUID())!=null) return true;
         if (d.members.containsKey(p.getUUID())) restore(p,d);
         if (d.members.containsKey(p.getUUID())) return false;
+        if (ActivityDim.is(p.level()) || ActivityInvStash.holding(p)) {
+            ActivityOps.leave(p);
+            if (ActivityDim.is(p.level()) || ActivityInvStash.holding(p)) return false;
+        }
         var m=new EventMember(p.getUUID(),d.round,p.getScoreboardName(),snapshot(p,d.isolate));
         d.members.put(m.id,m);
         mark(p,m);
@@ -112,7 +124,7 @@ final class EventRoster {
 
     static boolean spawn(ServerPlayer p,EventBase base) {
         var level=base.level(p.server);
-        if (level==null || !base.hasSpawn || !level.getWorldBorder().isWithinBounds(base.spawn)) return false;
+        if (level==null || ActivityDim.is(level) || !base.hasSpawn || !level.getWorldBorder().isWithinBounds(base.spawn)) return false;
         detach(p);
         p.setGameMode(GameType.SURVIVAL);
         var b=base.spawn;
@@ -141,7 +153,10 @@ final class EventRoster {
         // The world may have saved the enrolment before the player's inventory was isolated.
         if (!persistent(p).contains(BACKUP)) {
             mark(p,m);
-            if (m.original.contains("bag")) ArenaInventoryGuard.clearAll(p);
+            if (m.original.contains("bag")) {
+                ArenaInventoryGuard.clearAll(p);
+                ActivityInvStash.resetExtras(p,null);
+            }
         }
         m.name=p.getScoreboardName();
         if (fullOnReturn(d,m,p.server.getPlayerList().getPlayers().stream()
@@ -180,6 +195,7 @@ final class EventRoster {
             p.getInventory().selected=Math.max(0,Math.min(8,tag.getInt("selected")));
             var bag=tag.getCompound("bag");
             ArenaInventoryGuard.restore(p,bag);
+            ActivityInvStash.resetExtras(p,tag);
             p.totalExperience=bag.getInt("Xp");
             p.experienceLevel=bag.getInt("XpLevel");
             p.experienceProgress=bag.getFloat("XpProgress");

@@ -75,6 +75,10 @@ final class EventDirector {
     void build() {
         switch (s.page()) {
             case 0 -> {
+                s.button(357,219,87,"原载具库",MUTED,active()?null:()->
+                        com.yourname.radaraddon.eventveh.net.EventVehNetwork.sendToServer(
+                                new com.yourname.radaraddon.eventveh.net.EventVehActionPacket(
+                                        com.yourname.radaraddon.eventveh.EventVehAction.REQUEST_STATE,null,0L,3,"")));
                 s.button(18,193,126,20,()->active()?"结束比赛并收场":"开始比赛",active()?RED:GREEN,true,
                         ()->{if (active()) s.confirm("stop","收场并恢复玩家状态",()->send("stop")); else send("start");});
                 s.button(154,193,96,20,()->"参战面板",CYAN,false,()->send("panel","open","player"));
@@ -95,6 +99,8 @@ final class EventDirector {
                 s.button(288,76,145,20,()->"阵营人数均衡    "+on(balance),CYAN,false,()->balance=!balance);
                 s.button(288,104,145,20,()->"隔离原背包    "+on(isolate),CYAN,false,active()?null:()->isolate=!isolate);
                 s.button(288,132,145,20,()->"接受玩家投稿    "+on(submissions),CYAN,false,()->submissions=!submissions);
+                s.button(288,160,145,20,()->"纯净大陆    "+on(state().getBoolean("continent")),CYAN,false,
+                        ()->send("venue","on",!state().getBoolean("continent")));
                 s.button(288,195,145,20,()->"保存活动规则",GREEN,true,()->{
                     if (active()) isolate=state().getBoolean("isolate");
                     send("settings","maxspeed",value(speed,0,1000),"refill",value(refill,1,600),"limit",value(limit,1,256),
@@ -114,6 +120,9 @@ final class EventDirector {
             s.button(x+7,102,63,"设出生点",ink,()->send("base","team",team,"kind","spawn","radius",value(r,4,512)));
             s.button(x+74,102,63,"设整备区",ink,()->send("base","team",team,"kind","center","radius",value(r,4,512)));
             s.button(x+141,102,67,"绑定准星",ink,()->send("air_bind","team",team));
+            int slot=10+171*i;
+            s.button(slot,130,84,i==0?"红 · 绯垒四联":"蓝 · 苍垣四联",ink,()->send("air_place","team",team,"kind","long"));
+            s.button(slot+87,130,78,i==0?"红 · 近防":"蓝 · 近防",ink,()->send("air_place","team",team,"kind","close"));
         }
         s.button(366,130,38,"上页",MUTED,()->page(-1));
         s.button(408,130,39,"下页",MUTED,()->page(1));
@@ -142,12 +151,12 @@ final class EventDirector {
                 text(g,s.face(),"飞行与补给",20,63,TEXT);
                 text(g,s.face(),"入场与安全",289,63,TEXT);
                 text(g,s.face(),"战斗机目标速度上限   m/s   0 不限",20,80,MUTED);
-                text(g,s.face(),"防空节点补弹间隔   秒",20,134,MUTED);
+                text(g,s.face(),"手动绑定节点补弹间隔   秒",20,134,MUTED);
                 text(g,s.face(),"每队人数上限",20,187,MUTED);
                 rail(g,98,speed,0,1000);
                 rail(g,152,refill,1,600);
                 rail(g,205,limit,1,256);
-                text(g,s.face(),"活动中锁定背包隔离规则",289,166,GOLD);
+                text(g,s.face(),"开赛后锁定背包隔离",289,219,MUTED);
             }
         }
     }
@@ -172,7 +181,7 @@ final class EventDirector {
                 +rows("nodes").size()+"      配给    "+rows("kit").size()+" 项",18,156,TEXT);
         text(g,f,"平衡    "+on(state().getBoolean("balance"))+"       背包隔离    "+on(state().getBoolean("isolate"))
                 +"       投稿    "+on(state().getBoolean("submissions")),18,173,MUTED);
-        text(g,f,"下方可一键广播    ·    输入文字后按住 Shift 点击任意预设即可保存",17,224,MUTED);
+        text(g,f,"下方可一键广播，输入文字后按住 Shift 点击预设保存",17,224,MUTED);
     }
 
     private static String pos(CompoundTag tag,String field) {
@@ -199,7 +208,7 @@ final class EventDirector {
             }
         }
         var nodes=rows("nodes");
-        text(g,f,"防空节点    /    "+nodes.size()+"    ·    对准已放置的节点后绑定",14,134,MUTED);
+        if (x>=10 && x<349 && y>=130 && y<148) s.hint("对准基地空地建站，四联节点需在侧方预留八格");
         for (int i=0;i<4 && i+offset<nodes.size();i++) {
             var n=nodes.getCompound(i+offset);
             int top=151+i*21;
@@ -207,10 +216,14 @@ final class EventDirector {
             text(g,f,side(n.getString("team"))+("long".equals(n.getString("kind"))?"  四联远防":"  自动近防"),15,top+4,tint(n.getString("team")));
             text(g,f,n.getInt("x")+", "+n.getInt("y")+", "+n.getInt("z"),96,top+4,TEXT);
             text(g,f,"半径 "+n.getInt("range")+" m",221,top+4,MUTED);
-            text(g,f,"余弹 "+n.getInt("ammo"),288,top+4,TEXT);
             boolean ready=n.getBoolean("ready");
-            text(g,f,ready?"就绪":"待命",353,top+4,ready?GREEN:GOLD);
-            if (y>=top && y<top+17 && x<389) s.hint(n.getString("dim"));
+            if ("DESTROYED".equals(n.getString("state")))
+                text(g,f,"重建 "+((n.getInt("remaining")+19)/20)+" 秒",291,top+4,MUTED);
+            else {
+                text(g,f,"余弹 "+n.getInt("ammo"),288,top+4,TEXT);
+                text(g,f,"SILENT".equals(n.getString("state"))?"静默":ready?"就绪":"待命",353,top+4,ready?GREEN:GOLD);
+            }
+            if (y>=top && y<top+17 && x<389) s.hint(n.getString("dim")+" · "+n.getString("id"));
         }
     }
 

@@ -14,6 +14,15 @@ final class AirRules {
         return code(side) != 0 && code(other) != 0 && !side.equals(other);
     }
 
+    static long launchShip(long launch,long host,long from) {
+        return launch>0 ? launch : host>0 ? host : Math.max(0,from);
+    }
+
+    static boolean enemyRound(String own, String launch, String pilot, int stamp) {
+        return hostile(own,launch) && (code(pilot)==0 || pilot.equals(launch))
+                && (stamp==0 || stamp==code(launch));
+    }
+
     static boolean visible(String side, String other) {
         return code(side) != 0 && side.equals(other);
     }

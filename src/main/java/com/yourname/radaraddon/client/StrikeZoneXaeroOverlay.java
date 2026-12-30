@@ -145,7 +145,7 @@ public final class StrikeZoneXaeroOverlay {
 		legend = null;
 		legendScreen = null;
 		if ((LIVE == null || LIVE.isEmpty()) && (RAID == null || !RAID.active || RAID.count <= 0) && !CampaignClient.available()
-				&& !StrikeTargetClient.any() && !com.yourname.radaraddon.eventplatform.air.client.AirClient.visible()) return;
+				&& !CampaignClient.hasVenue() && !StrikeTargetClient.any() && !com.yourname.radaraddon.eventplatform.air.client.AirClient.visible()) return;
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.level == null) return;
 		try {
@@ -469,9 +469,13 @@ public final class StrikeZoneXaeroOverlay {
 		} finally {
 			XaeroLabels.overlay(null,null);
 		}
-        com.yourname.radaraddon.campaign.client.SiegeXaeroLayer.paint(g,w,h,camX,camZ,px,dimDiv); // PL-016 S2: siege sectors, Xaero map only
-        StrikeTargetXaeroLayer.paint(g,w,h,camX,camZ,px,dimDiv); // user 11-10: the bombing contract's town and box
+        boolean venue = CampaignClient.hasVenue();
+        if (!venue) {
+            com.yourname.radaraddon.campaign.client.SiegeXaeroLayer.paint(g,w,h,camX,camZ,px,dimDiv); // PL-016 S2: siege sectors, Xaero map only
+            StrikeTargetXaeroLayer.paint(g,w,h,camX,camZ,px,dimDiv); // user 11-10: the bombing contract's town and box
+        }
         if (event) com.yourname.radaraddon.eventplatform.air.client.AirClient.map(g,w,h,camX,camZ,px,dimDiv);
+        if (venue) return;
 		Font font = mc.font;
 		g.enableScissor(0, 0, w, h);
 		try {

@@ -6,6 +6,7 @@ import com.yourname.radaraddon.combat.ShipDamageEvent;
 import com.yourname.radaraddon.combat.ShipDamageEvents;
 import com.yourname.radaraddon.combat.ShipDamageKind;
 import com.yourname.radaraddon.combat.TargetIff;
+import com.yourname.radaraddon.eventplatform.EventPlatform;
 import com.yourname.radaraddon.testflight.craft.CraftSessions;
 import com.yourname.radaraddon.vehicle.wheel.TrackShellScope;
 import com.yourname.radaraddon.munitions.WeaponFxGate;
@@ -108,6 +109,11 @@ public final class WeaponDestructionService extends SavedData {
         return contact(level,pos,amount,immediate,false,false,0,null)>=0;
     }
 
+    public static boolean damageCell(ServerLevel level,BlockPos pos,double amount,boolean immediate,long source,UUID owner){
+        if(!EventPlatform.active(level.getServer()))return damageCell(level,pos,amount,immediate);
+        return contact(level,pos,amount,immediate,false,false,Math.max(0,source),owner)>=0;
+    }
+
     /** Spreading fire uses the same block durability, but is not a weapon hit. */
     public static void heatCell(ServerLevel level,BlockPos pos,double amount){
         contact(level,pos,amount,false,false,false,-1,null);
@@ -159,6 +165,7 @@ public final class WeaponDestructionService extends SavedData {
         if(amount<1||!Double.isFinite(amount)
             ||level.getChunkSource().getChunkNow(pos.getX()>>4,pos.getZ()>>4)==null)return -1;
         Object ship=VsPhysics.shipAt(level,pos);Vec3 world=Vec3.atCenterOf(pos);
+        if(ship!=null && EventPlatform.protectedHull(level,VsPhysics.shipId(ship),launcher,shooter))return -1;
         if(ship!=null){world=VsPhysics.pointToWorld(ship,world,false);if(world==null)return -1;}
         var id=UUID.randomUUID();var request=new DestructionRequest(id,null,shooter,id.getLeastSignificantBits(),world,Vec3.ZERO,WarheadDestructionProfile.he(1));
         var service=get(level);var job=new DestructionJob(request,level.getGameTime());
@@ -168,7 +175,8 @@ public final class WeaponDestructionService extends SavedData {
         if(!immediate){
             var open=service.pendingContacts.get(key);var queued=open==null?null:open.cells.get(key);
             // Keep environmental heat and weapon hits distinct even on the same cell.
-            if(queued!=null&&open.weaponShip==launcher&&!queued.committed&&!queued.stale&&queued.state==level.getBlockState(pos)){
+            if(queued!=null&&open.weaponShip==launcher&&Objects.equals(open.request.owner(),shooter)
+                    &&!queued.committed&&!queued.stale&&queued.state==level.getBlockState(pos)){
                 queued.dose+=amount;service.setDirty();return 0;
             }
         }
@@ -605,6 +613,10 @@ public final class WeaponDestructionService extends SavedData {
         for(var frame:job.domains){
             ServerLevel level=dimension(root,frame.dimension);if(level==null)continue;
             var matching=frameCells==null?job.commits:frameCells.at(frame.dimension,frame.shipId);
+            if(frame.shipId>0 && EventPlatform.protectedHull(level,frame.shipId,job.weaponShip,job.request.owner())){
+                for(var cell:matching)if(!cell.committed){job.filtered++;cell.committed=true;}
+                continue;
+            }
             var explosion=descriptor(level,job.request,frame.origin,job.customFeedback);
             for(var cell:matching)if((frameCells!=null||cell.ref.shipId()==frame.shipId&&cell.ref.dimension().equals(frame.dimension))&&!cell.committed)
                 explosion.getToBlow().add(cell.ref.pos());
@@ -626,6 +638,9 @@ public final class WeaponDestructionService extends SavedData {
             job.waitReason=DestructionJob.WAIT_DIMENSION;return false;
         }
         BlockPos pos=cell.ref.pos();
+        if(cell.ref.shipId()>0 && EventPlatform.protectedHull(level,cell.ref.shipId(),job.weaponShip,job.request.owner())){
+            cell.committed=true;job.filtered++;return true;
+        }
         if(!ready(level,job,cell.ref.shipId(),pos)){
             if(shipGone(level,job,cell.ref.shipId())){stale++;return true;}
             // BLAST-6: the ship wait (TK-001 invariant 3) filterEvents and sample apply to these cells; commit had none, so a hull

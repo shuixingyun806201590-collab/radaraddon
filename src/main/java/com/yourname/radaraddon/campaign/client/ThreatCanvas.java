@@ -169,7 +169,9 @@ public final class ThreatCanvas {
     }
 
     /** Project a pre-triangulated map face without rebuilding an ear-clipping polygon per frame. */
+    boolean terrainOnly;
     void mapTriangle(double x0,double y0,double x1,double y1,double x2,double y2,int rgb,float opacity) {
+        if(terrainOnly){rgb=0x84ad7f;opacity=.32f;}
         tri(tx(x0,y0),ty(x0,y0),tx(x1,y1),ty(x1,y1),tx(x2,y2),ty(x2,y2),rgb,opacity*alpha);
     }
 

@@ -48,7 +48,11 @@ public final class AirClient {
             var n=sites.getCompound(i);
             nodes[i]=new AirMark(n.getInt("x")+.5,n.getInt("z")+.5,0,
                     "close".equals(n.getString("kind"))?"近防":"远防",n.getInt("range"),
-                    side.equals(n.getString("team"))?0x5fe3ef:0xff5357);
+                    switch(n.getString("state")) {
+                        case "DESTROYED" -> 0x969da8;
+                        case "SILENT" -> 0xadb6bf;
+                        default -> side.equals(n.getString("team"))?0x5fe3ef:0xff5357;
+                    });
         }
     }
 

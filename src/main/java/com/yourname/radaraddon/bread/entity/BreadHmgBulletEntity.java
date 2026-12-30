@@ -120,6 +120,10 @@ public class BreadHmgBulletEntity extends AbstractArrow {
 			long hitShip = VsPhysics.shipId(ship);
 			// Own hull: no super (that would stick the arrow), the round flies on through this tick's move.
 			if (BreadHmgBulletRules.passesOwnHull(launchShip, hitShip)) return;
+			if (hitShip>0 && com.yourname.radaraddon.eventplatform.EventHullGuard.blocks(level,pos,this)) {
+				discard();
+				return;
+			}
 			Vec3 world = worldPoint(ship, pos, hit.getLocation());
 			if (muzzle != null && BreadHmgBulletRules.muzzleGuarded(tickCount, muzzle.distanceToSqr(world))) return;
 			Vec3 yard = ship == null ? world : yardPoint(ship, world);

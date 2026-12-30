@@ -207,7 +207,17 @@ public final class CiwsVsTargeting {
      * stays the last fallback, and a hit that changes nothing is logged.
      */
     public static void applyHit(ServerLevel level, @Nullable Vec3 muzzle, Vec3 worldHit, long shipId, boolean aircraft) {
+        applyHit(level,muzzle,worldHit,shipId,aircraft,null);
+    }
+
+    public static void applyHit(ServerLevel level, @Nullable Vec3 muzzle, Vec3 worldHit, long shipId, boolean aircraft, @Nullable BlockPos from) {
         if (level == null || shipId <= 0L) return;
+        long source=0;
+        if(from!=null && com.yourname.radaraddon.eventplatform.EventPlatform.active(level.getServer())){
+            var ship=com.yourname.radaraddon.vs2.VsPhysics.shipAt(level,from);
+            source=com.yourname.radaraddon.vs2.VsPhysics.shipId(ship);
+            if(com.yourname.radaraddon.eventplatform.EventPlatform.protectedHull(level,shipId,source,null))return;
+        }
         double debited = AiCombatMass.onCiwsHitApplied(level, shipId, aircraft);
         Object ship = VS2ReflectionHelper.getLoadedShipById(level, shipId);
         if (ship == null) ship = VS2ReflectionHelper.getShipById(level, shipId);
@@ -232,7 +242,7 @@ public final class CiwsVsTargeting {
             boolean queued;
             WeaponFxGate.enterBlockFx();
             try {
-                queued = com.yourname.radaraddon.destruction.WeaponDestructionService.damageCell(level, hull, added, false);
+                queued = com.yourname.radaraddon.destruction.WeaponDestructionService.damageCell(level, hull, added, false,source,null);
             } finally {
                 WeaponFxGate.leaveBlockFx();
             }

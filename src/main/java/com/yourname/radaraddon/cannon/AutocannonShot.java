@@ -263,6 +263,7 @@ public final class AutocannonShot {
     private void impact(ServerLevel level, WorldShipRayHit hit, Entity direct) {
         BlockPos pos = direct == null ? hit.blockPos() : null;
         targetShip = pos == null ? 0 : hit.shipId();
+        if (targetShip > 0 && com.yourname.radaraddon.eventplatform.EventPlatform.protectedHull(level,targetShip,sourceShip,owner)) return;
         Object ship = targetShip == 0 ? null : VsPhysics.loadedShipById(level, targetShip);
         if (targetShip != 0 && ship == null) return;
         Vec3 at = position();
@@ -372,6 +373,7 @@ public final class AutocannonShot {
             if (victim == null || victim.level() != level) return;
             at = victim.position().add(fusePoint);
         } else if (targetShip != 0) {
+            if (com.yourname.radaraddon.eventplatform.EventPlatform.protectedHull(level,targetShip,sourceShip,owner)) return;
             ship = VsPhysics.loadedShipById(level, targetShip);
             if (ship == null) return;
             at = VsPhysics.pointToWorld(ship, fusePoint, false);

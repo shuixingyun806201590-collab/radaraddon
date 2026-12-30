@@ -7,8 +7,19 @@ import java.util.Set;
  * its skyline: a town tower with its spire (stadstoren), a lighthouse, a gasworks with its holder and chimney. Round and
  * octagonal plans, so they stand at any angle to the street; only the door carries a facing (the compass side toward the street).
  */
-final class CityLandmarks {
+public final class CityLandmarks {
     private CityLandmarks() {
+    }
+
+    /** A single tower, independent of city plots, roads, garrisons and siege data. */
+    public static CityPlan standalone(int x,int z,int floor,boolean coastal) {
+        CityPlan plan=new CityPlan(x,z,5);
+        Set<Long> cells=new java.util.LinkedHashSet<>();
+        for(int i=x-5;i<=x+5;i++)for(int j=z-5;j<=z+5;j++)cells.add(CityPlan.cell(i,j));
+        if(coastal)lighthouse(plan,cells,x+.5,z+.5,floor,0,x,z+3);
+        else spire(plan,cells,x+.5,z+.5,floor,0,x,z+4,
+                "minecraft:bricks","minecraft:stone_bricks","minecraft:deepslate_tiles");
+        return plan;
     }
 
     static double oct(double dx, double dz) {

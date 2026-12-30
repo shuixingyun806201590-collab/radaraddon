@@ -72,6 +72,12 @@ final class XaeroLand {
         return g.x==x && g.z==z && g.w==w && g.h==h && g.step==step;
     }
 
+    byte[] landOnly() {
+        byte[] mask=new byte[terrain.length];
+        for(int i=0;i<mask.length;i++)if(terrain[i]==LAND)mask[i]=FRIEND;
+        return mask;
+    }
+
     byte[] colors(ControlLayer g,int[] towns) {
         boolean live=valid(g);
         byte[] sides=new byte[w*h];

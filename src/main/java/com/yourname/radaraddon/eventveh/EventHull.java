@@ -1,10 +1,5 @@
 package com.yourname.radaraddon.eventveh;
 
-import com.yourname.radaraddon.LaserPodRackScan;
-import com.yourname.radaraddon.bread.cannon.AaLauncherAmmo;
-import com.yourname.radaraddon.bread.cannon.RocketpodOps;
-import com.yourname.radaraddon.cannon.AircraftCannonBlock;
-import com.yourname.radaraddon.cannon.AircraftCannonBlockEntity;
 import com.yourname.radaraddon.destruction.WeaponDestructionService;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import it.unimi.dsi.fastutil.ints.IntArrayList;
@@ -17,13 +12,15 @@ import net.minecraft.nbt.NbtUtils;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.ChunkPos;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
+import static com.yourname.radaraddon.eventveh.EventLoadout.bad;
 
 /** Palette-backed original geometry, plus a separate list of the payloads actually taken on sortie. */
 final class EventHull {
@@ -33,6 +30,7 @@ final class EventHull {
     private final List<BlockState> palette = new ArrayList<>();
     private final CompoundTag devices, issued;
     private final int[] mounts;
+    private final long[] chunks;
 
     EventHull(CompoundTag t) {
         id=t.getLong("ship");
@@ -43,45 +41,65 @@ final class EventHull {
             palette.add(NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(),(CompoundTag)state));
         devices=t.getCompound("devices");
         issued=t.getCompound("issued");
+        if (positions.length==0 || states.length!=positions.length) throw bad("载具快照损坏");
+        var keys=new java.util.HashSet<Long>();
+        for (long packed:positions) {
+            var p=BlockPos.of(packed);
+            keys.add(ChunkPos.asLong(p.getX()>>4,p.getZ()>>4));
+        }
+        chunks=keys.stream().mapToLong(Long::longValue).toArray();
     }
 
-    static CompoundTag capture(ServerLevel level,long id,Object ship) {
-        var pos = new LongArrayList();
-        var states = new IntArrayList();
-        var mounts = new IntArrayList();
-        var palette = new ListTag();
-        var device = new CompoundTag();
-        var ids = new IdentityHashMap<BlockState,Integer>();
-        var stations = new IdentityHashMap<BlockState,Boolean>();
-        for (long key : VsPhysics.activeChunks(ship)) {
-            int cx=ChunkPos.getX(key), cz=ChunkPos.getZ(key);
-            var chunk=level.getChunkSource().getChunkNow(cx,cz);
-            if (chunk==null || !VsPhysics.inChunkClaim(ship,cx,cz)) return null;
-            for (int section=0; section<chunk.getSectionsCount(); section++) {
-                var slice=chunk.getSection(section);
-                if (slice.hasOnlyAir()) continue;
-                int sy=chunk.getSectionYFromSectionIndex(section)<<4;
-                for (int y=0;y<16;y++) for (int z=0;z<16;z++) for (int x=0;x<16;x++) {
-                    var state=slice.getBlockState(x,y,z);
-                    if (state.isAir()) continue;
-                    int i=pos.size();
-                    BlockPos p=new BlockPos((cx<<4)+x,sy+y,(cz<<4)+z);
-                    BlockEntity be=state.hasBlockEntity()?chunk.getBlockEntities().get(p):null;
-                    if (be!=null) {
-                        var clean=EventLoadout.clean(be.saveWithoutMetadata());
-                        if (!clean.isEmpty()) device.put(Integer.toString(i),clean);
-                    }
-                    if (state.getBlock() instanceof AircraftCannonBlock ||
-                            stations.computeIfAbsent(state,s->LaserPodRackScan.kindOf(s)>=0)) mounts.add(i);
-                    pos.add(p.asLong());
-                    states.add(ids.computeIfAbsent(state,s->{
-                        palette.add(NbtUtils.writeBlockState(EventLoadout.empty(s)));
-                        return palette.size()-1;
-                    }).intValue());
-                }
-            }
+    /** Use only the admitted cells. A delayed scan of the live ship could turn damage into the repair template. */
+    static CompoundTag capture(ServerLevel level,long id,Object ship,Map<BlockPos,BlockState> cells,EventFleetPlacement pose) {
+        var bounds=VsPhysics.localBounds(ship);
+        if (bounds==null || cells.isEmpty() || !(ship instanceof org.valkyrienskies.core.api.ships.Ship loaded))
+            throw bad("船坞坐标未就绪");
+        var transform=loaded.getTransform().getShipToWorld();
+        var low=new org.joml.Vector3d(Double.POSITIVE_INFINITY);
+        var high=new org.joml.Vector3d(Double.NEGATIVE_INFINITY);
+        var from=new org.joml.Vector3d();
+        var to=new org.joml.Vector3d();
+        int minX=Integer.MAX_VALUE, minY=minX, minZ=minX;
+        for (var p:cells.keySet()) {
+            minX=Math.min(minX,p.getX());
+            minY=Math.min(minY,p.getY());
+            minZ=Math.min(minZ,p.getZ());
         }
-        if (pos.isEmpty()) return null;
+        var offset=BlockPos.containing(bounds.minX,bounds.minY,bounds.minZ).offset(-minX,-minY,-minZ);
+        var pos=new LongArrayList(cells.size());
+        var states=new IntArrayList(cells.size());
+        var mounts=new IntArrayList();
+        var palette=new ListTag();
+        var device=new CompoundTag();
+        var ids=new IdentityHashMap<BlockState,Integer>();
+        var stations=new IdentityHashMap<BlockState,Boolean>();
+        var chunks=new java.util.HashSet<Long>();
+        for (var cell:cells.entrySet()) {
+            int i=pos.size();
+            var p=cell.getKey().offset(offset);
+            int cx=p.getX()>>4,cz=p.getZ()>>4;
+            if (chunks.add(ChunkPos.asLong(cx,cz)) && (!VsPhysics.inChunkClaim(ship,cx,cz)
+                    || !level.isLoaded(p) || VsPhysics.shipId(VsPhysics.shipAt(level,p))!=id))
+                throw bad("船坞区块未就绪或归属不匹配");
+            var state=cell.getValue();
+            EventLoadout.verify(level,p,state);
+            transform.transformAab(p.getX(),p.getY(),p.getZ(),p.getX()+1,p.getY()+1,p.getZ()+1,from,to);
+            low.min(from);
+            high.max(to);
+            if (state.hasBlockEntity()) {
+                var local=level.getBlockEntity(p);
+                var clean=EventLoadout.cleanBlock(local.saveWithoutMetadata(),state);
+                if (!clean.isEmpty()) device.put(Integer.toString(i),clean);
+            }
+            if (stations.computeIfAbsent(state,EventLoadout::mount)) mounts.add(i);
+            pos.add(p.asLong());
+            states.add(ids.computeIfAbsent(state,s->{
+                palette.add(NbtUtils.writeBlockState(s));
+                return palette.size()-1;
+            }).intValue());
+        }
+        pose.include(new net.minecraft.world.phys.AABB(low.x,low.y,low.z,high.x,high.y,high.z));
         CompoundTag result=new CompoundTag();
         result.putLong("ship",id);
         result.putLongArray("positions",pos.toLongArray());
@@ -93,72 +111,70 @@ final class EventHull {
         return result;
     }
 
-    void departure(ServerLevel level) {
-        for (int i : mounts) {
-            BlockPos p=BlockPos.of(positions[i]);
-            var chunk=level.getChunkSource().getChunkNow(p.getX()>>4,p.getZ()>>4);
-            if (chunk==null) continue;
-            var be=chunk.getBlockEntities().get(p);
-            var state=chunk.getBlockState(p);
+    private boolean validMount(ServerLevel level,BlockPos p,int index,boolean allowMissing) {
+        if (!level.isLoaded(p) || VsPhysics.shipId(VsPhysics.shipAt(level,p))!=id) return false;
+        var actual=level.getBlockState(p);
+        if (actual.isAir()) return allowMissing && level.getBlockEntity(p)==null;
+        var original=palette.get(states[index]);
+        if (!EventLoadout.mount(actual) || !EventLoadout.empty(actual).is(original.getBlock())) return false;
+        if (!actual.hasBlockEntity()) return true;
+        var be=level.getBlockEntity(p);
+        return be!=null && !be.isRemoved() && be.getType().isValid(actual);
+    }
+
+    boolean check(ServerLevel level,Object ship,boolean allowMissing) {
+        for (long key:chunks) {
+            int x=ChunkPos.getX(key), z=ChunkPos.getZ(key);
+            if (!VsPhysics.inChunkClaim(ship,x,z) || level.getChunkSource().getChunkNow(x,z)==null) return false;
+        }
+        for (int i:mounts) if (!validMount(level,BlockPos.of(positions[i]),i,allowMissing)) return false;
+        return true;
+    }
+
+    void departure(ServerLevel level,List<ItemStack> kit) {
+        for (int i:mounts) {
+            var p=BlockPos.of(positions[i]);
             var load=new CompoundTag();
-            if (be instanceof AircraftCannonBlockEntity gun && gun.rounds()>0) {
-                load.putByteArray("belt",gun.saveWithoutMetadata().getByteArray("belt"));
-            } else if (be!=null && RocketpodOps.isMedium(state.getBlock())) {
-                load.putInt("rockets",Math.min(RocketpodOps.MEDIUM_FULL,RocketpodOps.mediumAmmo(be)));
-            } else if (be!=null && AaLauncherAmmo.ammoCount(be)>0) {
-                load.put("aa",be.getPersistentData().getList(AaLauncherAmmo.KINDS_KEY,Tag.TAG_BYTE).copy());
-            } else if (LaserPodRackScan.slotLoaded(state)) {
-                load.put("rack",NbtUtils.writeBlockState(state));
-            }
+            if (validMount(level,p,i,false)) EventRearm.record(level,p,kit,load);
             issued.put(Integer.toString(i),load);
         }
     }
 
-    boolean repair(ServerLevel level,Object ship,int index,List<ItemStack> kit) {
-        BlockPos p=BlockPos.of(positions[index]);
-        if (!VsPhysics.inChunkClaim(ship,p.getX()>>4,p.getZ()>>4)) return false;
-        var chunk=level.getChunkSource().getChunkNow(p.getX()>>4,p.getZ()>>4);
-        if (chunk==null) return false;
-        var state=palette.get(states[index]);
-        var present=chunk.getBlockState(p);
-        String key=Integer.toString(index);
-        var load=issued.getCompound(key);
-        boolean lost=present.isAir() || present.canBeReplaced() && present!=state;
-        boolean rearm=false;
-        if (load.contains("rack") && (lost || EventLoadout.empty(present).is(state.getBlock()))) {
-            var taken=NbtUtils.readBlockState(BuiltInRegistries.BLOCK.asLookup(),load.getCompound("rack"));
-            var approved=EventLoadout.refill(state,taken,kit);
-            if (approved!=state) { state=approved; rearm=true; }
+    void manifest(Map<BlockPos,CompoundTag> result) {
+        for (int i:mounts) {
+            var p=BlockPos.of(positions[i]);
+            if (result.put(p,issued.getCompound(Integer.toString(i)))!=null) throw bad("挂点重复");
         }
-        if (lost || rearm && state!=present) {
-            if (!level.setBlock(p,state,2|16|32)) return false;
-            var restored=state.hasBlockEntity()?level.getBlockEntity(p):null;
-            if (restored!=null && devices.contains(key)) {
-                restored.load(devices.getCompound(key).copy());
-                restored.setChanged();
+    }
+
+    boolean repair(ServerLevel level,Object ship,int index) {
+        BlockPos p=BlockPos.of(positions[index]);
+        if (!VsPhysics.inChunkClaim(ship,p.getX()>>4,p.getZ()>>4) || !level.isLoaded(p)) return false;
+        var state=palette.get(states[index]);
+        if (level.getBlockState(p).isAir()) {
+            if (level.getBlockEntity(p)!=null) return false;
+            int flags=Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE | Block.UPDATE_SUPPRESS_DROPS;
+            if (!level.setBlock(p,state,flags)) return false;
+            try {
+                if (state.hasBlockEntity()) {
+                    var be=level.getBlockEntity(p);
+                    if (be==null) throw bad("新装设备尚未就绪");
+                    String key=Integer.toString(index);
+                    var source=devices.contains(key) ? devices.getCompound(key) : be.saveWithoutMetadata();
+                    be.load(EventLoadout.cleanBlock(source,state));
+                    be.setChanged();
+                    level.sendBlockUpdated(p,state,state,Block.UPDATE_CLIENTS);
+                }
+                EventLoadout.verify(level,p,state);
+            } catch (RuntimeException | LinkageError e) {
+                if (level.getBlockState(p).is(state.getBlock())) {
+                    level.removeBlockEntity(p);
+                    level.setBlock(p,net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(),flags);
+                }
+                throw e;
             }
         }
         WeaponDestructionService.blockChanged(level,p);
-        if (load.isEmpty()) return true;
-        var be=chunk.getBlockEntities().get(p);
-        if (be==null) return true;
-        if (be instanceof AircraftCannonBlockEntity gun && load.contains("belt")) {
-            EventLoadout.refillGun(gun,load.getByteArray("belt"),kit);
-        } else if (load.contains("rockets") && RocketpodOps.isMedium(be.getBlockState().getBlock())) {
-            for (var item : kit) {
-                int remaining=load.getInt("rockets")-RocketpodOps.mediumAmmo(be);
-                while (remaining-- > 0 && RocketpodOps.tryInsertMedium(be,item,false)) {}
-            }
-        } else if (load.contains("aa") && be.getBlockState().is(state.getBlock())) {
-            var rounds=load.getList("aa",Tag.TAG_BYTE);
-            for (int i=AaLauncherAmmo.ammoCount(be); i<rounds.size(); i++) {
-                int type=rounds.get(i) instanceof net.minecraft.nbt.ByteTag b ? b.getAsByte() : 0;
-                if (type!=0 && kit.stream().anyMatch(item -> AaLauncherAmmo.variantOf(item)==type))
-                    AaLauncherAmmo.pushLoad(be,type);
-            }
-            be.setChanged();
-        }
-        level.sendBlockUpdated(p,present,be.getBlockState(),3);
         return true;
     }
 }

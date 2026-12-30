@@ -23,6 +23,7 @@ public final class CampaignRuntime {
     public static boolean blocksAmbientSpawn(ServerLevel l,double x,double z){
         if(!VsPhysics.isLiveLevel(l)||l.dimension()!=Level.OVERWORLD)return false;
         CampaignSavedData d=CampaignSavedData.get(l);
+        if(d.venue!=null)return true;
         if(!d.enabled||!d.initialized)return false;
         for(CampaignRegion r:d.regions)if(CampaignSingleZone.inside(r.x,r.z,x,z))return true;
         return false;
@@ -38,6 +39,7 @@ public final class CampaignRuntime {
     @SubscribeEvent public static void tick(TickEvent.LevelTickEvent e){
         if(e.phase!=TickEvent.Phase.END||!(e.level instanceof ServerLevel l)||!VsPhysics.isLiveLevel(l)||l.dimension()!=Level.OVERWORLD)return;
         CampaignSavedData d=CampaignSavedData.get(l);
+        if(d.venue!=null){d.venue.tick(l,d);return;}
         FieldDispatchData.calendar(l,d);
         if (l.getGameTime()%10 == 0) d.patrols.tick(l,d);
         if(!d.enabled){CampaignFronts.inactive(l);CampaignVillageFarWork.clear(l);VillageContinuation.clear(l);CampaignConvoys.hold(l,true);return;}boolean held=d.paused||l.players().stream().noneMatch(p->observer(l,p));CampaignBodies.holdAll(l,d,held);CampaignConvoys.hold(l,held);if(held){CampaignVillageFarWork.clear(l);VillageContinuation.clear(l);for(CampaignUnit unit:d.units.values())if(unit.kind==CampaignKind.RADAR)com.yourname.radaraddon.guidance.RadiatingEmitterIndex.remove(l,net.minecraft.core.BlockPos.containing(unit.pos));return;}

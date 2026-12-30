@@ -85,7 +85,13 @@ public final class EventVehOps {
         boolean broadcast = false;
         int open = 0;
         switch (pkt.action) {
-            case REQUEST_STATE -> open = pkt.arg == 1 && op ? 1 : 0;
+            case REQUEST_STATE -> {
+                if (pkt.arg == 1) {
+                    com.yourname.radaraddon.eventplatform.EventPlatform.shortcut(p);
+                    return;
+                }
+                if (pkt.arg == 3 && op && !com.yourname.radaraddon.eventplatform.EventPlatform.active(server)) open = 1;
+            }
             case OPEN_PANEL -> {
                 String why = EventVehRules.canUse(d.enabled, d.nonOpAllowed, op);
                 if (why != null && !op) msg = "§c" + why;
@@ -542,6 +548,8 @@ public final class EventVehOps {
             LAST_QUERY.remove(player);
         }
     }
+
+    public static boolean pendingOperation() { return !PENDING.isEmpty(); }
 
     private static boolean pending(UUID who, long now) {
         Long t = PENDING.get(who);

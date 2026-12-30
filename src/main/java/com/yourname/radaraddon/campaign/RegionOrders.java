@@ -188,6 +188,7 @@ public final class RegionOrders extends SavedData {
         if(e.phase!=TickEvent.Phase.END)return;
         ServerLevel l=e.getServer().overworld();
         if(l==null || !VS2ReflectionHelper.isLiveMinecraftLevel(l))return;
+        if(com.yourname.radaraddon.eventplatform.EventPlatform.continent(l))return;
         RegionOrders service=get(l);
         CampaignSiegeData.get(l).territory.signals.trail(l);
         if(l.getGameTime()%20==7){

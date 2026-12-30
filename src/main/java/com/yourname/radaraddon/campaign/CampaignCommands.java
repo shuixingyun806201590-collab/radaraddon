@@ -60,10 +60,12 @@ public final class CampaignCommands {
         var l=s.getServer().overworld();var d=CampaignSavedData.get(l);
         if(d.foreign!=null){s.sendFailure(Component.literal("无法读取此版本的战役存档"));return 0;}
         var cycle=d.air.cycle;
+        if(d.venue!=null && !"status".equals(action)){s.sendFailure(Component.literal("纯净大陆运行中，请先关闭场地开关"));return 0;}
         if(!"status".equals(action))d.air.setDuty(l,d,"toggle".equals(action)?!cycle.active():"active".equals(action));
         s.sendSuccess(()->Component.literal(cycle.status(d.clock,d.config)),!"status".equals(action));return 1;
     }
     private static int enable(CommandSourceStack s,boolean on){var l=s.getServer().overworld();var d=CampaignSavedData.get(l);
+        if(d.venue!=null){s.sendFailure(Component.literal("纯净大陆运行中，请先关闭场地开关"));return 0;}
         if(on&&d.foreign!=null){s.sendFailure(Component.literal("战役存档版本未知，保持停用且原样保留"));return 0;}
         if(on&&d.initialized&&d.regions.size()!=d.zoneCount()){s.sendFailure(Component.literal("战役区域数据损坏，保持停用"));return 0;}
         if(!on){
@@ -84,7 +86,9 @@ public final class CampaignCommands {
             +"导弹只锁 VS 载具（坐进船/飞机）；创造模式默认不交战（测试：/campaign config engage_creative 1）。/campaign map 看地图，/campaign debug 排查。详见 docs/campaign-quickstart.md";
         s.sendSuccess(()->Component.literal(msg),false);
     }
-    private static int pause(CommandSourceStack s,boolean pause){var d=CampaignSavedData.get(s.getServer().overworld());d.paused=pause;d.setDirty();return status(s);}
+    private static int pause(CommandSourceStack s,boolean pause){var d=CampaignSavedData.get(s.getServer().overworld());
+        if(d.venue!=null){s.sendFailure(Component.literal("纯净大陆运行中，请先关闭场地开关"));return 0;}
+        d.paused=pause;d.setDirty();return status(s);}
     private static int expand(CommandSourceStack s,int site,int blocks){var l=s.getServer().overworld();String text=CampaignFront.expand(l,CampaignSavedData.get(l),site,blocks);s.sendSuccess(()->Component.literal(text),true);return 1;}
     private static int status(CommandSourceStack s){var d=CampaignSavedData.get(s.getServer().overworld());s.sendSuccess(()->Component.literal("战役 "+(!d.enabled?"停用":d.paused?"暂停":"运行")+" clock="+d.clock+" nodes="+d.nodes.size()+" units="+d.units.values().stream().filter(CampaignUnit::alive).count()+" live="+d.units.values().stream().filter(CampaignUnit::live).count()+"/"+(int)d.config.get("live_limit")+" 排队="+d.units.values().stream().filter(u->u.alive()&&u.kind.mobile()&&!u.live()&&u.hostile!=null&&CampaignRuntime.near(s.getServer().overworld(),u.pos)<=d.config.get("materialize")).count()+" 待处理="+d.unread.size()),false);
         for(CampaignNode n:d.nodes.values())s.sendSuccess(()->Component.literal("节点 "+n.id+" 预备队="+n.reserve+" 增援="+n.dispatched+"/"+n.reinforcementBudget+" 在途="+n.inTransit+" "+n.diagnostic),false);return 1;}

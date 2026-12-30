@@ -3,11 +3,16 @@ package com.yourname.radaraddon.eventveh;
 import com.yourname.radaraddon.LaserPodRackScan;
 import com.yourname.radaraddon.ai.ship.core.ShipCores;
 import com.yourname.radaraddon.campaign.CampaignBodies;
-import com.yourname.radaraddon.cannon.AircraftCannonBlock;
 import com.yourname.radaraddon.shipyard.ShipYardSavedData;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtIo;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import static com.yourname.radaraddon.eventveh.EventLoadout.bad;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.state.BlockState;
@@ -30,6 +35,9 @@ final class EventBlueprint {
     private final int[] points = new int[POINTS * 3];
     private int blocks, engines, weapons, count, stride = 1;
     private double mass, hx, hy, hz;
+    private byte[] data;
+    private static final int MAX_BLOCKS = 131072;
+    final List<Map<BlockPos,BlockState>> hulls = new ArrayList<>();
     private final Map<Integer,Integer> remap = new HashMap<>();
     private final Map<Integer,BlockState> states = new HashMap<>();
 
@@ -48,6 +56,21 @@ final class EventBlueprint {
     }
 
     static byte[] sanitize(byte[] bytes, CompoundTag entry, ServerPlayer submitter, long main) throws ReflectiveOperationException {
+        return prepare(bytes,entry,submitter,main).data;
+    }
+
+    static EventBlueprint deployment(byte[] bytes, CompoundTag entry) throws ReflectiveOperationException {
+        var checked = entry.copy();
+        var plan = prepare(bytes,checked,null,0);
+        for (String key : List.of("blocks","hx","hy","hz"))
+            if (!checked.get(key).equals(entry.get(key))) throw bad("蓝图尺寸已变化，请重新审核");
+        return plan;
+    }
+
+    byte[] bytes() { return data; }
+
+    private static EventBlueprint prepare(byte[] bytes, CompoundTag entry, ServerPlayer submitter, long main)
+            throws ReflectiveOperationException {
         if (bytes == null || bytes.length == 0 || bytes.length > EventVehRules.MAX_FILE_BYTES)
             throw new IllegalArgumentException("蓝图大小无效");
         var backend = (EventVehVModBackend)EventVehOps.BACKEND;
@@ -69,24 +92,52 @@ final class EventBlueprint {
         entry.putDouble("hz", b.hz);
         entry.putIntArray("points", b.points());
         entry.putBoolean("clean",true);
-        return result.data;
+        if (result.data == null || result.ships != b.hulls.size()) throw bad("蓝图保存不完整");
+        b.data = result.data;
+        return b;
     }
 
     private static Object get(Object owner, String name) throws ReflectiveOperationException {
         return owner.getClass().getMethod(name).invoke(owner);
     }
 
+    private static void cleanExtras(Object doc) throws ReflectiveOperationException,IOException {
+        // No passenger, dropped item, mobile inventory or opaque attachment may reach the paste queue.
+        doc.getClass().getMethod("setEntityData",Map.class).invoke(doc,new LinkedHashMap<>());
+        var structural=new ArrayList<>();
+        for(Object row:(List<?>)get(doc,"getExtraData")) {
+            String kind=(String)get(row,"getFirst");
+            if("SavedAttachments".equals(kind)) continue;
+            Object data=get(row,"getSecond");
+            byte[] raw=(byte[])get(data,"getBytes");
+            if(raw.length==0) continue;
+            if(raw.length>2*1024*1024) throw bad("附属连接数据过大");
+            CompoundTag tag=NbtIo.readCompressed(new ByteArrayInputStream(raw));
+            if(tag.isEmpty()) continue;
+            if(tag.getAllKeys().stream().noneMatch(k->k.endsWith("_VEntities"))) throw bad("无法确认附属数据安全");
+            if(!EventLoadout.clean(tag).equals(tag)) throw bad("连接数据夹带载荷");
+            structural.add(row);
+        }
+        doc.getClass().getMethod("setExtraData",List.class).invoke(doc,structural);
+    }
+
     @SuppressWarnings("unchecked")
     private void inspect(Object schem, ServerPlayer submitter, long main) throws ReflectiveOperationException {
         // Dropped stacks, item frames and other saved entities cannot be smuggled in via the entity list.
-        ((Map<?,?>)get(schem,"getEntityData")).clear();
+        try { cleanExtras(schem); }
+        catch (IOException e) { throw bad("无法检查附属连接数据"); }
         List<CompoundTag> tags = (List<CompoundTag>)get(schem,"getFlatTagData");
-        tags.replaceAll(EventLoadout::clean);
+        if (tags.size()>MAX_BLOCKS) throw bad("附属数据数量过大");
+        List<CompoundTag> cleaned = new ArrayList<>();
         Object palette = get(schem,"getBlockPalette");
         Map<?,?> all = (Map<?,?>)get(schem,"getBlockData");
         boolean found = false;
-        for (Object part : (List<?>)get(get(schem,"getInfo"),"getShipsInfo")) {
+        List<?> parts = (List<?>)get(get(schem,"getInfo"),"getShipsInfo");
+        if (parts.isEmpty() || parts.size()>64 || parts.size()!=all.size()) throw bad("子船数量不合法");
+        var sources = new java.util.HashSet<Long>();
+        for (Object part : parts) {
             long id = (Long)get(part,"getId");
+            if (!sources.add(id)) throw bad("蓝图子船重复");
             if (submitter != null) {
                 var level = submitter.serverLevel();
                 Object ship = VsPhysics.loadedShipById(level,id);
@@ -98,18 +149,24 @@ final class EventBlueprint {
             }
             Object grid = all.get(id);
             if (grid == null) throw new IllegalArgumentException("蓝图子船数据不完整");
-            scan(part,grid,palette,tags);
+            var hull = new LinkedHashMap<BlockPos,BlockState>();
+            scan(part,grid,palette,tags,cleaned,hull);
+            if (hull.isEmpty()) throw bad("蓝图子船为空");
+            hulls.add(hull);
         }
         if (submitter != null && !found) throw new IllegalArgumentException("投稿目标已变化");
-        if (!Double.isFinite(hx + hy + hz)) throw new IllegalArgumentException("蓝图尺寸无效");
+        schem.getClass().getMethod("setFlatTagData", List.class).invoke(schem, cleaned);
+        if (!Double.isFinite(hx + hy + hz) || hx>512 || hy>256 || hz>512) throw new IllegalArgumentException("蓝图尺寸无效");
     }
 
-    private void scan(Object part, Object grid, Object palette, List<CompoundTag> tags) throws ReflectiveOperationException {
+    private void scan(Object part, Object grid, Object palette, List<CompoundTag> tags,
+                      List<CompoundTag> cleaned, Map<BlockPos,BlockState> hull) throws ReflectiveOperationException {
         var offset = (Vector3dc)get(part,"getRelPositionToCenter");
         var rotation = (Quaterniondc)get(part,"getRotation");
         var middle = (Vector3dc)get(part,"getPreviousCenterPosition");
         var scale = (Double)get(part,"getShipScale");
-        if (!Double.isFinite(scale) || scale <= 0) throw new IllegalArgumentException("蓝图比例无效");
+        if (!(scale>0 && scale<=64) || !offset.isFinite() || !middle.isFinite()
+                || !rotation.isFinite() || Math.abs(rotation.lengthSquared()-1)>1e-4) throw new IllegalArgumentException("蓝图比例无效");
         Vector3d v = new Vector3d();
         double dx = middle.x() - Math.floor(middle.x()), dy = middle.y() - Math.floor(middle.y());
         double dz = middle.z() - Math.floor(middle.z());
@@ -135,25 +192,26 @@ final class EventBlueprint {
                     BlockState state = states.get(key);
                     if (state == null) {
                         BlockState original = (BlockState)from.invoke(palette,key);
+                        if (original==null) throw bad("无法识别蓝图方块");
                         state = EventLoadout.empty(original);
                         states.put(key,state);
                         if (state != original) remap.put(key,(Integer)to.invoke(palette,state));
                     }
-                    if (remap.containsKey(key)) {
-                        write.invoke(data,remap.get(key).intValue());
-                        assign.invoke(data,-1);
-                    }
-                    if (state.isAir()) continue;
-                    if (state.getBlock() instanceof AircraftCannonBlock) {
-                        int i = (int)tag.invoke(data);
-                        if (i < 0) {
-                            i = tags.size();
-                            tags.add(new CompoundTag());
-                            assign.invoke(data,i);
-                        }
-                        tags.get(i).putInt("ammo",0);
-                        weapons++;
-                    } else if (LaserPodRackScan.kindOf(state) >= 0) weapons++;
+                    if (remap.containsKey(key)) write.invoke(data,remap.get(key).intValue());
+                    int i=(int)tag.invoke(data);
+                    if (i < -1 || i>=tags.size()) throw bad("蓝图设备索引不合法");
+                    if (state.isAir()) { assign.invoke(data,-1); continue; }
+                    if (blocks>=MAX_BLOCKS || Math.abs((long)chunk.getX())>128 || Math.abs((long)chunk.getZ())>128
+                            || pos.getX()<0 || pos.getX()>15 || pos.getZ()<0 || pos.getZ()>15
+                            || Math.abs((long)pos.getY())>1024) throw bad("蓝图坐标或方块数量超限");
+                    var at=pos.offset(chunk.getX()<<4,0,chunk.getZ()<<4);
+                    if (hull.put(at,state)!=null) throw bad("蓝图坐标重复");
+                    if (remap.containsKey(key) && !state.is(((BlockState)from.invoke(palette,key)).getBlock())) i=-1;
+                    if (i>=0 || LaserPodRackScan.internalCannon(state.getBlock().getClass())) {
+                        assign.invoke(data,cleaned.size());
+                        cleaned.add(EventLoadout.cleanBlock(i<0 ? new CompoundTag() : tags.get(i),state));
+                    } else assign.invoke(data,-1);
+                    if (EventLoadout.weapon(state)) weapons++;
                     var id = ForgeRegistries.BLOCKS.getKey(state.getBlock());
                     if (id != null) {
                         String path = id.getPath();

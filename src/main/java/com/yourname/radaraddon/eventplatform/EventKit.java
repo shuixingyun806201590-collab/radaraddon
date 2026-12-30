@@ -40,7 +40,20 @@ final class EventKit {
         return stack.hasTag() && stack.getTag().contains(ISSUED);
     }
 
+    static boolean carrying(ServerPlayer p) {
+        var bag=p.getInventory();
+        for (int i=0;i<bag.getContainerSize();i++) if (issued(bag.getItem(i))) return true;
+        if (issued(p.containerMenu.getCarried()) || issued(p.inventoryMenu.getCarried())) return true;
+        for (int i=1;i<=4;i++) if (issued(p.inventoryMenu.getSlot(i).getItem())) return true;
+        return false;
+    }
+
     static void purge(ServerPlayer p) {
+        if (issued(p.inventoryMenu.getCarried())) p.inventoryMenu.setCarried(ItemStack.EMPTY);
+        for (int i=1;i<=4;i++) {
+            var slot=p.inventoryMenu.getSlot(i);
+            if (issued(slot.getItem())) slot.set(ItemStack.EMPTY);
+        }
         for (var container : List.<net.minecraft.world.Container>of(p.getInventory(),p.getEnderChestInventory())) {
             for (int i=0;i<container.getContainerSize();i++)
                 if (issued(container.getItem(i))) container.setItem(i,ItemStack.EMPTY);
@@ -68,6 +81,11 @@ final class EventKit {
     static void issue(ServerPlayer p,EventPlatformSavedData d,String only) {
         if (!EventPlatform.atBase(p) || !p.isAlive() || p.isSpectator()) {
             EventPlatform.notice(p,"请先回到本方基地领取配给");
+            return;
+        }
+        if (p.containerMenu!=p.inventoryMenu || !p.inventoryMenu.getCarried().isEmpty()
+                || java.util.stream.IntStream.rangeClosed(1,4).anyMatch(i->p.inventoryMenu.getSlot(i).hasItem())) {
+            EventPlatform.notice(p,"请先关闭容器并清空光标与合成栏");
             return;
         }
         var bag=p.getInventory();

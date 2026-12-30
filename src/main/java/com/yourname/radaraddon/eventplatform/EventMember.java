@@ -14,6 +14,7 @@ final class EventMember {
     UUID attacker;
     String cause = "";
     int countdown;
+    long requestedAt=-1;
     boolean waitingRespawn;
 
     EventMember(UUID id, long round, String name, CompoundTag original) {
@@ -30,6 +31,7 @@ final class EventMember {
         attacker=null;
         cause="";
         countdown=0;
+        requestedAt=-1;
     }
 
     CompoundTag view() {

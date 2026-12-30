@@ -25,6 +25,10 @@ final class EventMatch {
             EventPlatform.notice(host,"双方基地不能使用同一个中心点");
             return;
         }
+        if (com.yourname.radaraddon.eventveh.EventVehOps.pendingOperation()) {
+            EventPlatform.notice(host,"请等待原载具库处理完毕");
+            return;
+        }
         if (ArenaRoom.get().isBusyState()) {
             EventPlatform.notice(host,"请先结束其他竞技活动，再导入参赛背包");
             return;
@@ -47,6 +51,7 @@ final class EventMatch {
         d.active=false;
         d.setDirty();
         EventAir.finish(server);
+        if (d.continent) EventConsole.venue(server,false);
         for (var p:server.getPlayerList().getPlayers()) {
             if (d.members.containsKey(p.getUUID())) EventRoster.restore(p,d);
             EventPlatform.send(p,"reset",new CompoundTag());
@@ -113,8 +118,10 @@ final class EventMatch {
             return;
         }
         if (!m.team.isEmpty()) withdraw(p,d,m);
-        if (d.isolate) ArenaInventoryGuard.clearAll(p);
-        else EventKit.purge(p);
+        if (d.isolate) {
+            ArenaInventoryGuard.clearAll(p);
+            com.yourname.radaraddon.activity.ActivityInvStash.resetExtras(p,null);
+        } else EventKit.purge(p);
         m.team=team;
         m.waitingRespawn=false;
         EventRoster.attachTeam(p,m);
@@ -132,6 +139,7 @@ final class EventMatch {
         var m=EventPlatform.data(p.server).member(p.getUUID());
         if (m==null || m.team.isEmpty() || !p.isAlive() || m.waitingRespawn) return;
         m.countdown=m.countdown==0 ? 1 : 0;
+        m.requestedAt=m.countdown==0 ? -1 : p.server.overworld().getGameTime();
         EventPlatform.progress(p,"redeploy",m.countdown);
     }
 
@@ -147,6 +155,7 @@ final class EventMatch {
             if (++m.countdown%5==0) EventPlatform.progress(p,"redeploy",m.countdown);
             return;
         }
+        if (p.server.overworld().getGameTime()-m.requestedAt<EventRules.DEPLOY_TICKS) return;
         var b=EventPlatform.base(p.server,m.team);
         if (!b.ready(p.server)) {
             m.countdown=0;
@@ -186,7 +195,7 @@ final class EventMatch {
     private static void credit(MinecraftServer srv,EventPlatformSavedData d,EventMember victim,boolean death) {
         var shooter=victim.attacker==null ? null : d.member(victim.attacker);
         boolean awarded=shooter!=null && shooter.participating(d.round) && !shooter.team.equals(victim.team)
-                && EventRules.credit(srv.overworld().getGameTime(),victim.damagedAt);
+                && EventRules.credit(srv.overworld().getGameTime(),victim.damagedAt,victim.requestedAt,victim.countdown);
         if (death || awarded) victim.deaths++;
         if (awarded) {
             shooter.kills++;

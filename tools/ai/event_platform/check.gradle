@@ -1,0 +1,44 @@
+// Run with gradlew --offline -I tools/ai/event_platform/check.gradle eventPlatformChecks
+allprojects {
+    afterEvaluate {
+        def tests = project.fileTree('tools/ai/event_platform') { include '*.java' }
+        def output = project.file('build/event31/suites')
+        def main = sourceSets.main
+        def cp = main.output.classesDirs + main.compileClasspath + project.files('src/main/resources')
+        def compileTests = tasks.register('compileEventPlatformChecks', JavaCompile) {
+            dependsOn 'compileJava'
+            source tests
+            classpath = cp
+            destinationDirectory = output
+            options.encoding = 'UTF-8'
+            options.compilerArgs.add('-proc:none')
+        }
+        tasks.register('eventPlatformChecks') {
+            dependsOn compileTests
+            doLast {
+                def logConfig = project.file('build/event31/log4j2-console.xml')
+                logConfig.text = '<Configuration><Appenders><Console name="out"/></Appenders><Loggers><Root level="info"><AppenderRef ref="out"/></Root></Loggers></Configuration>'
+                def server = project.fileTree('src/main/java/com/yourname/radaraddon') {
+                    include 'eventveh/**/*.java', 'eventplatform/**/*.java'
+                    exclude '**/client/**', '**/EventReceive.java'
+                }.files.collect {
+                    def rel = project.relativePath(it).replace('\\','/').split('radaraddon/').last()
+                    (rel - '.java').replace('/','.')
+                }.sort()
+                def sources = tests.files.sort { it.name }
+                assert sources.size() >= 9 && server.size() >= 45
+                sources.each { f ->
+                    def test = f.readLines('UTF-8').first().split(' ')[1].replace(';','') + '.' + (f.name - '.java')
+                    project.javaexec {
+                        mainClass = test
+                        classpath = project.files(output) + cp
+                        maxHeapSize = '256m'
+                        systemProperty 'log4j.configurationFile', logConfig.toURI().toString()
+                        if (f.name == 'PlatformCheck.java') args server
+                    }
+                }
+                println "PASS ${sources.size()} suites, ${server.size()} server types"
+            }
+        }
+    }
+}

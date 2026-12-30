@@ -182,6 +182,10 @@ public class AircraftCannonBlockEntity extends BlockEntity {
 
     void unload(Player player) {
         if (!(level instanceof ServerLevel server) || rounds() == 0) return;
+        if (com.yourname.radaraddon.eventveh.EventFleet.managed(server,worldPosition)) {
+            player.displayClientMessage(net.minecraft.network.chat.Component.literal("活动载具的弹药不能卸入背包"),true);
+            return;
+        }
         int[] split = new int[CannonAmmo.values().length];
         while (rounds() > 0) split[belt.consume().ordinal()]++;
         for (CannonAmmo ammo : CannonAmmo.values()) {

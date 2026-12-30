@@ -100,7 +100,7 @@ final class TankShot {
                 return mass > .1 && speed > 2;
             }
             impact(level, limit, dir);
-            if (result.outcome != TurretPen.PENETRATE || !block.pierce(mass * speed)) return false;
+            if (result.outcome != TurretPen.PENETRATE || !block.pierce(mass * speed,shipId,operator)) return false;
             mass = result.mass;
             layers++;
             start = limit.add(dir.scale(.002));
@@ -141,7 +141,7 @@ final class TankShot {
         Vec3 end = hit.point().add(direction.scale(path.kind == TankAmmoKind.ATGM ? 8 : 5));
         for (int i = 0; i < 7 && hit != null && mass > .1; i++) {
             TurretPenResult result = resolve(hit, direction, 14, true, 1);
-            if (result.outcome != TurretPen.PENETRATE || !hit.pierce(mass * 14)) break;
+            if (result.outcome != TurretPen.PENETRATE || !hit.pierce(mass * 14,shipId,operator)) break;
             mass = result.mass;
             Vec3 start = hit.point().add(direction.scale(.004));
             if (end.subtract(start).dot(direction) <= 0) break;
@@ -167,7 +167,7 @@ final class TankShot {
             if (hit != null) {
                 end = hit.point();
                 if (ExistingBlockEntities.get(hit.storage(), hit.pos()) instanceof MagazineBlockEntity mag
-                        && mag.zone() != null && mag.zone().hasExplosiveStock()) hit.pierce(10);
+                        && mag.zone() != null && mag.zone().hasExplosiveStock()) hit.pierce(10,shipId,operator);
             }
             for (LivingEntity victim : level.getEntitiesOfClass(LivingEntity.class, new AABB(start, end).inflate(.15))) {
                 if (possibleTarget(victim) && victim.getBoundingBox().inflate(.15).clip(start, end).isPresent())
@@ -185,7 +185,7 @@ final class TankShot {
             case HEATFS -> 3;
             default -> 0;
         };
-        WeaponDestruction.withCustomFeedback(level, point, power);
+        WeaponDestruction.withCustomFeedback(level, point, power,shipId,operator);
     }
 
     private void trace(ServerLevel level, Vec3 end) {

@@ -16,6 +16,8 @@ final class EventFleetPlacement {
     Vec3 center;
     double yaw;
     AABB bounds;
+    private long support;
+    private AABB occupied;
 
     static double extent(double a,double b,double yaw) {
         return Math.abs(Math.cos(yaw))*a + Math.abs(Math.sin(yaw))*b;
@@ -36,7 +38,9 @@ final class EventFleetPlacement {
         if (!(hx > 0 && hy > 0 && hz > 0) || hy * 2 > level.getHeight()) return "蓝图尺寸无效";
         Vec3 from = new Vec3(x,eye.y+5,z);
         Vec3 to = new Vec3(x,eye.y-72,z);
-        if (!base.contains(level,from.add(-hx,0,-hz)) || !base.contains(level,from.add(hx,0,hz))) return "超出本方召唤区";
+        if (base==null || !base.contains(level,from.add(-hx,0,-hz)) || !base.contains(level,from.add(hx,0,hz))
+                || !base.contains(level,from.add(-hx,0,hz)) || !base.contains(level,from.add(hx,0,-hz)))
+            return "超出本方召唤区";
         if (!level.getWorldBorder().isWithinBounds(BlockPos.containing(from.add(-hx,0,-hz)))
                 || !level.getWorldBorder().isWithinBounds(BlockPos.containing(from.add(hx,0,hz)))) return "超出世界边界";
         if (level.getChunkSource().getChunkNow(Mth.floor(x)>>4,Mth.floor(z)>>4)==null) return "跑道区块未加载";
@@ -44,8 +48,38 @@ final class EventFleetPlacement {
         if (floor.miss()) return "下方无可用跑道或甲板";
         if (floor.shipId() > 0 && EventFleet.owner(p.server,floor.shipId()) != null) return "与活动载具重叠";
         if (floor.location().y > eye.y + .5) return "上方有障碍物";
+        support = floor.shipId();
         center = floor.location().add(0, hy + .08, 0);
         bounds = new AABB(center.x-hx, center.y-hy, center.z-hz, center.x+hx, center.y+hy, center.z+hz);
+        return clearance(level,java.util.Set.of());
+    }
+
+    void include(AABB actual) {
+        if (!Double.isFinite(actual.minX+actual.minY+actual.minZ+actual.maxX+actual.maxY+actual.maxZ)
+                || !bounds.inflate(.5).contains(actual.getCenter())) throw EventLoadout.bad("部署位置不匹配");
+        occupied=occupied==null ? actual : occupied.minmax(actual);
+    }
+
+    String recheck(ServerPlayer p, java.util.Set<Long> placed) {
+        var level=p.serverLevel();
+        var base=EventPlatform.base(p.server,EventPlatform.team(p));
+        var eye=VsPhysics.viewerPosition(p);
+        if (base==null || occupied==null || Math.hypot(center.x-eye.x,center.z-eye.z)>128) return "部署位置已超出范围";
+        double floorY=bounds.minY-.08;
+        bounds=bounds.minmax(occupied);
+        for (double x : new double[]{bounds.minX,bounds.maxX}) for (double z : new double[]{bounds.minZ,bounds.maxZ}) {
+            var corner=new Vec3(x,center.y,z);
+            if (!base.contains(level,corner) || !level.getWorldBorder().isWithinBounds(BlockPos.containing(corner)))
+                return "部署区域已变化";
+        }
+        var from=new Vec3(center.x,floorY+.07,center.z);
+        var floor=WorldShipRayClip.clip(level,from,from.add(0,-.15,0),0);
+        if (floor.miss() || floor.shipId()!=support || Math.abs(floor.location().y-floorY)>.025)
+            return "跑道或甲板已变动";
+        return clearance(level,placed);
+    }
+
+    private String clearance(ServerLevel level,java.util.Set<Long> placed) {
         if (bounds.minY < level.getMinBuildHeight() || bounds.maxY > level.getMaxBuildHeight()) return "超出建筑高度";
         if (VsPhysics.inShipyard(level,center)) return "无效部署区域";
         for (ServerPlayer other : level.players()) {
@@ -54,11 +88,12 @@ final class EventFleetPlacement {
         if (EventFleet.reserved(level,bounds)) return "有载具正在此处部署";
         String blocked = terrain(level,bounds);
         if (blocked != null) return blocked;
-        long[] nearby = new long[64];
+        long[] nearby = new long[64+placed.size()];
         int count = VsPhysics.loadedShipsIn(level,bounds,nearby,0);
         if (count > nearby.length) return "部署区域过于拥挤";
         for (int i=0; i<count; ++i) {
-            if (nearby[i] != floor.shipId()) return "与其他载具重叠";
+            if (placed.contains(nearby[i])) continue;
+            if (nearby[i] != support) return "与其他载具重叠";
             AABB hull = VsPhysics.worldBounds(VsPhysics.loadedShipById(level,nearby[i]));
             if (hull == null) return "甲板状态已变动";
             if (!hull.intersects(bounds)) continue;
@@ -67,7 +102,8 @@ final class EventFleetPlacement {
             for (double px = overlap.minX; px < overlap.maxX; px += .75) {
                 for (double pz = overlap.minZ; pz < overlap.maxZ; pz += .75) {
                     var a = new Vec3(px,overlap.minY,pz);
-                    if (!WorldShipRayClip.clipShip(level,floor.shipId(),a,new Vec3(px,overlap.maxY,pz)).miss())
+                    var hit=WorldShipRayClip.clipShip(level,support,a,new Vec3(px,overlap.maxY,pz));
+                    if (hit!=null && !hit.miss())
                         return "甲板上方有障碍物";
                 }
             }

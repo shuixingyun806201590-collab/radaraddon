@@ -25,7 +25,7 @@ final class OperationAtlas {
     private ContinentGuide guide;
     private CompletableFuture<CompoundTag> terrain;
     private CompoundTag relief;
-    private static CompoundTag sampleGuide(ContinentGuide g) {
+    static CompoundTag sampleGuide(ContinentGuide g) {
         int n=OperationGeometry.RELIEF;
         byte[] data=new byte[n*n];
         double[] water=new double[6];

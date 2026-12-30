@@ -226,6 +226,7 @@ public final class SiegeInfantry {
         ServerLevel l = server == null ? null : server.getLevel(Level.OVERWORLD);
         if (l == null || l.getGameTime() % 20 != 3 || !VS2ReflectionHelper.isLiveMinecraftLevel(l)) return;
         CampaignSavedData d = CampaignSavedData.get(l);
+        if(com.yourname.radaraddon.eventplatform.EventPlatform.continent(l))return;
         enabled = CampaignCitySiege.enabled(d);
         if (!enabled) {
             // the siege's tick returns early with city_siege off and never calls end(): clear here

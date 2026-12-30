@@ -119,7 +119,7 @@ public final class LanceServer {
             hit = !h.miss();
             long phaseTick = now + poce.getId();
             if (hit && phaseTick % LanceTuning.BLOCK_PERIOD == 0) {
-                damageBlocks(sl, h, pose.dir, step.stage, r.weather, r.burn, now);
+                damageBlocks(sl, h, pose.dir, step.stage, r.weather, r.burn, now,pose.shipId);
             }
             if (phaseTick % LanceTuning.ENTITY_PERIOD == 0) {
                 damageEntities(sl, poce, pose.muzzle, end, step.stage, r.weather, 0L);
@@ -307,7 +307,8 @@ public final class LanceServer {
 
     // ---------------------------------------------------------------- damage
 
-    static void damageBlocks(ServerLevel sl, WorldShipRayHit h, Vec3 worldDir, LanceStage stage, double weather, LanceBurn burn, long now) {
+    static void damageBlocks(ServerLevel sl, WorldShipRayHit h, Vec3 worldDir, LanceStage stage, double weather, LanceBurn burn, long now,long shipId) {
+        if(com.yourname.radaraddon.eventplatform.EventPlatform.protectedHull(sl,h.shipId(),shipId,null))return;
         BlockPos cell = h.blockPos();
         if (cell == null) return;
         double dose = LanceTuning.blockDosePerHit(stage.index, weather);
@@ -321,13 +322,13 @@ public final class LanceServer {
         }
         // 11-06: on a moving target the burn follows the beam to the next cell instead of starting over (LanceBurn).
         double main = burn == null ? dose : burn.dose(grid, cell.getX(), cell.getY(), cell.getZ(), dir.x, dir.y, dir.z, now, dose);
-        if (main >= 1) WeaponDestructionService.damageCell(sl, cell, main, false);
+        if (main >= 1) WeaponDestructionService.damageCell(sl, cell, main, false,shipId,null);
         double splash = LanceTuning.SPLASH_FACTOR[stage.index];
         if (splash <= 0) return;
         double sd = dose * splash;
         if (sd < 1) return;
         for (BlockPos n : splashCells(cell, dir, stage == LanceStage.BLUE)) {
-            WeaponDestructionService.damageCell(sl, n, sd, false);
+            WeaponDestructionService.damageCell(sl, n, sd, false,shipId,null);
         }
     }
 

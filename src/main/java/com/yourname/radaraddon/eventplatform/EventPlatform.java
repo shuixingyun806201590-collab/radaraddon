@@ -20,6 +20,20 @@ public final class EventPlatform {
     private static final Map<UUID,Boolean> INSIDE=new HashMap<>();
     private EventPlatform() {}
 
+    public static long round(MinecraftServer server) { return data(server).round; }
+    public static boolean continent(net.minecraft.server.level.ServerLevel level) {
+        return level!=null && level==level.getServer().overworld() && data(level.getServer()).continent;
+    }
+    public static boolean enrolled(ServerPlayer player) {
+        return data(player.server).member(player.getUUID())!=null;
+    }
+    public static void shortcut(ServerPlayer p) {
+        if (p.hasPermissions(2) && !playmode(p)) panel(p,"ops");
+        else if (active(p.server)) panel(p,team(p).isEmpty()?"teams":"player");
+        else notice(p,"活动尚未开放");
+    }
+
+
     public static EventPlatformSavedData data(MinecraftServer server) {
         return server.overworld().getDataStorage().computeIfAbsent(EventPlatformSavedData::load,
                 EventPlatformSavedData::new,EventPlatformSavedData.KEY);
@@ -42,6 +56,16 @@ public final class EventPlatform {
     public static boolean atBase(ServerPlayer p) {
         var b=base(p.server,team(p));
         return b!=null && b.contains(p.serverLevel(),VsPhysics.viewerPosition(p));
+    }
+    public static boolean protectedHull(net.minecraft.server.level.ServerLevel level,long victim,long source,UUID attacker) {
+        if (victim<=0 || !active(level.getServer()) || !VsPhysics.isLiveLevel(level)) return false;
+        var server=level.getServer();
+        String side=team(server,EventFleet.owner(server,victim));
+        if (side.isEmpty()) return false;
+        String origin=source<=0 ? "" : team(server,EventFleet.owner(server,source));
+        if (!EventRules.allied(side,origin,team(server,attacker))) return false;
+        var ship=VsPhysics.shipById(level,victim);
+        return ship!=null && base(server,side).contains(level,VsPhysics.worldPos(ship));
     }
     public static boolean allowed(MinecraftServer server,ItemStack stack) {
         return stack!=null && !stack.isEmpty() && data(server).kit.containsKey(EventKit.id(stack));
@@ -79,6 +103,10 @@ public final class EventPlatform {
         return t;
     }
     private static CompoundTag personalize(ServerPlayer p,CompoundTag t) {
+        if (!p.hasPermissions(2)) {
+            if (!"red".equals(team(p))) t.remove("redbase");
+            if (!"blue".equals(team(p))) t.remove("bluebase");
+        }
         t.putBoolean("op",p.hasPermissions(2));
         t.putBoolean("playmode",playmode(p));
         t.putString("team",team(p));

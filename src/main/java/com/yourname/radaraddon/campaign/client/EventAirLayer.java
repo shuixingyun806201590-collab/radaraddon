@@ -36,15 +36,16 @@ public final class EventAirLayer {
                 double a=Math.cos(turn+mark.yaw()),b=Math.sin(turn+mark.yaw());
                 arrow(c,u,v,a,b,mini?5:8,0x07101a);
                 arrow(c,u,v,a,b,mini?3.5:6,mark.rgb());
-                if (mini || u<4 || v<4 || u+mc.font.width(mark.label())+13>=w) continue;
+                if (u<4 || v<4 || u+mc.font.width(mark.label())+13>=w) continue;
                 int left=(int)Math.round(u)+11,top=(int)Math.round(v)-4;
+                if (mini && Math.hypot(left+mc.font.width(mark.label())-w*.5,Math.abs(top-h*.5)+9)>w*.5-2) continue;
                 boolean clear=true;
                 for (int k=0;k<i && clear;k++)
                     if (X[k]>=0 && Math.abs(top-Y[k])<11 && Math.abs(left-X[k])<94) clear=false;
                 if (clear) {X[i]=left;Y[i]=top;}
             }
         } finally {c.end();}
-        if (!mini) for (int i=0;i<flights.length;i++) if (X[i]>=0)
+        for (int i=0;i<flights.length;i++) if (X[i]>=0)
             g.drawString(mc.font,flights[i].label(),X[i],Y[i],0xff000000|flights[i].rgb(),true);
     }
 

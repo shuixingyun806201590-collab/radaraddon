@@ -146,7 +146,8 @@ public final class RcwsShellFlight {
             shipId = ship.id();
             aircraft = TaovAllyIff.isAircraft(level, ship.id());
         }
-        if (shipId > 0L && shipDist <= ARM + 0.6) {
+        if (shipId > 0L && shipDist <= ARM + 0.6
+                && !com.yourname.radaraddon.eventplatform.EventPlatform.protectedHull(level,shipId,shell.ownShip,shell.owner)) {
             double applied = AiCombatMass.onCiwsHitApplied(level, shipId, aircraft);
             com.yourname.radaraddon.deadlystrike.DsLearnHits.ship(level, shell.learnShot, shipId, applied, false);
         }

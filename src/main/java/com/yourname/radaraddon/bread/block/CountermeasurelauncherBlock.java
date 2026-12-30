@@ -149,8 +149,11 @@ public class CountermeasurelauncherBlock extends Block implements EntityBlock {
 		if (state.getBlock() != newState.getBlock()) {
 			BlockEntity blockEntity = world.getBlockEntity(pos);
 			if (blockEntity instanceof CountermeasurelauncherBlockEntity be) {
-				be.dropStoredAmmo(world, pos);
-				Containers.dropContents(world, pos, be);
+				if (!(world instanceof ServerLevel server)
+						|| !com.yourname.radaraddon.eventveh.EventFleet.managed(server,pos)) {
+					be.dropStoredAmmo(world, pos);
+					Containers.dropContents(world, pos, be);
+				}
 				world.updateNeighbourForOutputSignal(pos, this);
 			}
 			super.onRemove(state, world, pos, newState, isMoving);

@@ -205,7 +205,7 @@ public final class AiRadarEvade {
 		note(shipId, st, now, "-> REOPEN " + opened + " radars" + (missing > 0 ? " (" + missing + " not loaded)" : ""));
 	}
 
-	static long untilFor(ArmThreat threat, long now) {
+	public static long untilFor(ArmThreat threat, long now) {
 		long span = (long) Math.max(0, threat.etaTicks()) + EmitterWatch.MEMORY_TICKS + EXTRA_TICKS;
 		return now + Math.min(UNTIL_CAP, span);
 	}

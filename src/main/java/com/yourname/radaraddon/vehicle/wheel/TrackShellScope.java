@@ -84,6 +84,8 @@ public final class TrackShellScope {
 			return false;
 		}
 		BlockState cur = level.getBlockState(pos);
+		if (p.level() == level && !cur.isAir() && !cur.is(next.getBlock())
+				&& com.yourname.radaraddon.eventplatform.EventHullGuard.blocks(level, pos, p)) return true;
 		if ((next.isAir() || next.liquid()) && !cur.isAir() && !cur.liquid() && p.level() == level)
 			removals.add(pos.asLong());
 		if (WheelArmor.isWheelBlock(cur)) return wheelBlocks(level, pos, next, p);

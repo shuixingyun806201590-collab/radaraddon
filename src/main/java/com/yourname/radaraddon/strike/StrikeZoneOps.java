@@ -73,7 +73,7 @@ public final class StrikeZoneOps {
 	private StrikeZoneOps() {}
 
 	public static boolean isEnabled(ServerLevel sl) {
-		return sl != null && StrikeZoneSavedData.get(sl).enabled;
+		return sl != null && !com.yourname.radaraddon.eventplatform.EventPlatform.continent(sl) && StrikeZoneSavedData.get(sl).enabled;
 	}
 
 	public static String toggleMessage(MinecraftServer server) {
@@ -1009,6 +1009,7 @@ public final class StrikeZoneOps {
 	}
 
 	public static void sync(ServerLevel sl, StrikeZoneSavedData data) {
+		if (com.yourname.radaraddon.eventplatform.EventPlatform.continent(sl)) return;
 		if (sl.getServer() == null) return;
 		RadarAddonNetwork.sendToAllPlayers(new StrikeZoneSyncPacket(
 				data.snaps(sl.getGameTime()), BomberRaidOps.snap(sl)));

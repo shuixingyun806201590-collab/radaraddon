@@ -43,6 +43,21 @@ final class EventConsole {
             return 1;
         }));
         command.then(mode);
+        var continent=Commands.literal("continent");
+        for (String value:new String[]{"on","off"}) continent.then(Commands.literal(value).executes(ctx->{
+            String error=venue(ctx.getSource().getServer(),value.equals("on"));
+            if (error.isEmpty()) return 1;
+            ctx.getSource().sendFailure(Component.literal(error));
+            return 0;
+        }));
+        command.then(admin("venue").then(continent));
+        command.then(admin("sam").then(Commands.literal("remove")
+                .then(Commands.argument("id",StringArgumentType.word()).executes(ctx->{
+                    if (com.yourname.radaraddon.eventplatform.air.EventAir.remove(ctx.getSource().getServer(),
+                            StringArgumentType.getString(ctx,"id"))) return 1;
+                    ctx.getSource().sendFailure(Component.literal("未找到该节点"));
+                    return 0;
+                }))));
         command.then(admin("bc").then(Commands.argument("message",StringArgumentType.greedyString()).executes(ctx->{
             var t=parseBroadcast(StringArgumentType.getString(ctx,"message"));
             if (t==null) {
@@ -87,12 +102,29 @@ final class EventConsole {
         }
     }
 
+    static String venue(MinecraftServer server,boolean on) {
+        var data=EventPlatform.data(server);
+        if (data.continent==on) return "";
+        var error=EventVenue.apply(server,on);
+        if (!error.isEmpty()) return error;
+        data.continent=on;
+        data.setDirty();
+        EventPlatform.sync(server);
+        return "";
+    }
+
     static void action(ServerPlayer p,String op,CompoundTag t) {
         var server=p.server;
         var d=EventPlatform.data(server);
         switch (op) {
             case "start" -> { EventMatch.start(p); return; }
             case "stop" -> { EventMatch.finish(p); return; }
+            case "venue" -> {
+                String error=venue(server,t.getBoolean("on"));
+                if (!error.isEmpty()) EventPlatform.notice(p,error);
+                EventPlatform.refresh(p);
+                return;
+            }
             case "playmode" -> { EventMatch.playmode(p); return; }
             case "kit_set" -> EventKit.configure(p,d,t);
             case "preset","bc" -> {
@@ -109,6 +141,10 @@ final class EventConsole {
                 boolean zone=t.getString("kind").equals("center");
                 if (b==null || !zone && !t.getString("kind").equals("spawn")) return;
                 var point=p.blockPosition();
+                if (com.yourname.radaraddon.activity.ActivityDim.is(p.level())) {
+                    EventPlatform.notice(p,"请在独立活动维以外选择基地");
+                    return;
+                }
                 if (p.serverLevel().isOutsideBuildHeight(point) || !p.serverLevel().getWorldBorder().isWithinBounds(point)) return;
                 String dim=p.serverLevel().dimension().location().toString();
                 if (!dim.equals(b.dim)) {

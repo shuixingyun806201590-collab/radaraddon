@@ -120,6 +120,7 @@ public final class LineChargeLevelWorld implements LineChargeWorld {
         return out;
     }
     @Override public void punchShip(LineChargeLine line,LineChargeTarget ship,double x,double y,double z){
+        if(com.yourname.radaraddon.eventplatform.EventPlatform.protectedHull(level,ship.id,line.launchShip,line.owner))return;
         // Same scale as TaovHeBlast.splashNearbyShips for one ship: AI health once, one HE impulse.
         AiCombatMass.onBurst(level,x,y,z,LineChargeGeometry.SHIP_POWER,null,ship.id);
         double hx=Mth.clamp(x,ship.minX,ship.maxX),hy=Mth.clamp(y,ship.minY,ship.maxY),hz=Mth.clamp(z,ship.minZ,ship.maxZ);
@@ -206,7 +207,7 @@ public final class LineChargeLevelWorld implements LineChargeWorld {
                 reads++;
                 LevelChunk yc=level.getChunkSource().getChunkNow(cell.getX()>>4,cell.getZ()>>4);
                 if(yc==null||yc.getBlockState(cell).isAir())continue;
-                WeaponDestructionService.damageCell(level,cell,found==0?LineChargeGeometry.OBSTACLE_DOSE:LineChargeGeometry.SURFACE_DOSE,false);
+                WeaponDestructionService.damageCell(level,cell,found==0?LineChargeGeometry.OBSTACLE_DOSE:LineChargeGeometry.SURFACE_DOSE,false,line.launchShip,line.owner);
                 found++;
             }
         }

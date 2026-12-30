@@ -25,6 +25,7 @@ public final class TrackArmorBridge {
 	/** 服务端；{@code big} = 大口径火炮弹（否则机炮）。 */
 	public static int cbc(Entity projectile, BlockPos pos, Vec3 at, boolean big) {
 		if (projectile == null || pos == null || projectile.level().isClientSide) return NOT_TRACK;
+		if (com.yourname.radaraddon.eventplatform.EventHullGuard.blocks(projectile.level(), pos, projectile)) return IMMUNE;
 		if (WheelArmor.isWheelBlock(projectile.level().getBlockState(pos))) return wheel(projectile, pos, at, big);
 		if (!TrackArmor.isTrack(projectile.level().getBlockState(pos))) return NOT_TRACK;
 		// TR-5 R1 这一排已经断带 / 甩掉：照 CBC 原样算（再被打中才能把这一格打掉）

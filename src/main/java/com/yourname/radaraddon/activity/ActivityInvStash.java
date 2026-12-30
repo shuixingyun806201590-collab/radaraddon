@@ -158,6 +158,16 @@ public final class ActivityInvStash {
 		}
 	}
 
+	public static void storeExtras(ServerPlayer player, CompoundTag tag) {
+		captureCurios(player, tag);
+	}
+
+	public static void resetExtras(ServerPlayer player, CompoundTag original) {
+		clearCurios(player);
+		if (original != null) applyCurios(player, original);
+		syncCurios(player);
+	}
+
 	private static CompoundTag capture(ServerPlayer player) {
 		CompoundTag stash = new CompoundTag();
 		Inventory inv = player.getInventory();

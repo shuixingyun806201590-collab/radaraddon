@@ -10,7 +10,7 @@ import net.minecraft.world.level.saveddata.SavedData;
 
 public final class EventPlatformSavedData extends SavedData {
     static final String KEY="radaraddon_event_platform";
-    public boolean active, balance=true, isolate=true, submissions=true;
+    public boolean active, continent, balance=true, isolate=true, submissions=true;
     public int limit=16, refill=60, maxSpeed;
     public CompoundTag fleet=new CompoundTag(), air=new CompoundTag();
     final EventBase red=new EventBase(), blue=new EventBase();
@@ -50,6 +50,7 @@ public final class EventPlatformSavedData extends SavedData {
     CompoundTag settings() {
         var tag=new CompoundTag();
         tag.putBoolean("active",active);
+        tag.putBoolean("continent",continent);
         tag.putBoolean("balance",balance);
         tag.putBoolean("isolate",isolate);
         tag.putBoolean("submissions",submissions);
@@ -80,6 +81,7 @@ public final class EventPlatformSavedData extends SavedData {
         var d=new EventPlatformSavedData();
         d.round=tag.getLong("round");
         d.active=tag.getBoolean("active");
+        d.continent=tag.getBoolean("continent");
         if (tag.contains("balance")) d.balance=tag.getBoolean("balance");
         if (tag.contains("isolate")) d.isolate=tag.getBoolean("isolate");
         if (tag.contains("submissions")) d.submissions=tag.getBoolean("submissions");

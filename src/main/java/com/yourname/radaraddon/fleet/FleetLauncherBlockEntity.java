@@ -121,7 +121,7 @@ public class FleetLauncherBlockEntity extends BlockEntity implements com.yournam
  }
  private boolean requestNative(AbstractContraptionEntity ace,BlockPos local,BlockPos original,net.minecraft.server.level.ServerPlayer operator){
   if(!(level instanceof ServerLevel sl)||!launchReady())return false;
-  if(com.yourname.radaraddon.eventplatform.air.EventAir.node(sl,worldPosition)!=null)return false;
+  if(getPersistentData().contains("eventFixture") || com.yourname.radaraddon.eventplatform.air.EventAir.node(sl,worldPosition)!=null)return false;
   if(com.yourname.radaraddon.campaign.CampaignBases.at(sl,original)!=null)return false;
   reconcile();int cell=FleetMagazine.next(mask,selected,kind().cells);if(cell<0)return false;
   if(launched[cell]!=Long.MIN_VALUE&&level.getGameTime()-launched[cell]<kind().openTicks*2+55)return false;
@@ -158,6 +158,7 @@ public class FleetLauncherBlockEntity extends BlockEntity implements com.yournam
   return true;
  }
  public boolean requestCampaign(Projectile arrow){
+  if(getPersistentData().contains("eventFixture")&&!getPersistentData().getString("eventFixture").equals(arrow.getPersistentData().getString("eventStation")))return false;
   if(level instanceof ServerLevel sl&&com.yourname.radaraddon.crew.CrewGun.crewOwnsMount(sl,worldPosition))return false;
   if(!(level instanceof ServerLevel)||busy()||ammo()<=0||!kind().sam())return false;
   int cell=FleetMagazine.next(mask,selected,kind().cells);

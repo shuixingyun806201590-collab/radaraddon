@@ -118,6 +118,7 @@ public final class SiegeSoldier extends SoldierMob {
 
     @Override
     public void tick() {
+        if(level() instanceof ServerLevel world && com.yourname.radaraddon.eventplatform.EventPlatform.continent(world))return;
         if(front!=null && !front.valid(level().getGameTime())){discard();return;}
         super.tick();
         if(front!=null)return;

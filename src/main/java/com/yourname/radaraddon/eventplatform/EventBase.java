@@ -14,7 +14,7 @@ public final class EventBase {
     public boolean hasSpawn, hasCenter;
 
     public boolean contains(ServerLevel level, Vec3 point) {
-        return level != null && dim.equals(level.dimension().location().toString())
+        return level != null && point != null && dim.equals(level.dimension().location().toString())
                 && hasCenter && EventRules.inside(point.x,point.z,center.getX(),center.getZ(),radius);
     }
 
@@ -25,7 +25,8 @@ public final class EventBase {
 
     public boolean ready(MinecraftServer server) {
         var world = level(server);
-        return hasSpawn && hasCenter && world != null && world.getWorldBorder().isWithinBounds(spawn)
+        return hasSpawn && hasCenter && world != null && !com.yourname.radaraddon.activity.ActivityDim.is(world)
+                && world.getWorldBorder().isWithinBounds(spawn)
                 && world.getWorldBorder().isWithinBounds(center) && !world.isOutsideBuildHeight(spawn);
     }
 

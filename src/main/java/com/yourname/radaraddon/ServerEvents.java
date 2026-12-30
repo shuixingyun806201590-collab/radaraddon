@@ -326,6 +326,7 @@ public class ServerEvents {
         long fanT0 = System.nanoTime();
         try {
             for (ServerLevel level : event.getServer().getAllLevels()) {
+                if (com.yourname.radaraddon.eventplatform.EventPlatform.continent(level)) continue;
                 com.yourname.radaraddon.strike.StrikeZoneOps.tick(level);
                 com.yourname.radaraddon.strike.BomberRaidOps.tick(level);
             }
