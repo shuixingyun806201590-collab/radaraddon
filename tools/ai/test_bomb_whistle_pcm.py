@@ -72,7 +72,7 @@ public final class TestPcm {
   for(int i=0;i<count;i++){
    UUID id=new UUID(6020,i+7);
    double drift=detune(id);
-   check(drift>=.965 && drift<=1.035 && drift==detune(id),"deterministic detune bounds");
+   check(drift>=.98 && drift<=1.02 && drift==detune(id),"deterministic detune bounds");
    tones.add(drift);
    offsets.add(offset(id,true));
    targets.put(new Key(id,true),new Target(1,0,incomingPitch(drift,60,55),SUPER_HEAVY));
@@ -81,7 +81,7 @@ public final class TestPcm {
   m.sync(targets);
   for(int n=0;n<360;n++){
    if(n==180){
-    targets.replaceAll((key,old)->new Target(1,0,incomingPitch(detune(key.id()),90,-55),SUPER_HEAVY));
+    targets.replaceAll((key,old)->new Target(1,0,incomingPitch(detune(key.id()),160,35),SUPER_HEAVY));
     m.sync(targets);
    }
    m.render(block,BLOCK,starts);
@@ -156,10 +156,19 @@ public final class TestPcm {
   short[][] sounds=new short[names.length][];
   for(int i=0;i<names.length;i++)sounds[i]=BombWhistleOutput.readWave(names[i]);
   phaseBounds();
-  check(incomingPitch(1,120,0)>incomingPitch(1,60,0),"acceleration");
-  check(incomingPitch(1,60,300)==incomingPitch(1,60,100),"supersonic cap");
-  check(incomingPitch(1,60,-100)<incomingPitch(1,60,0),"departing pitch");
-  check(carrierPitch(1,0)>carrierPitch(1,.5) && carrierPitch(1,.5)>carrierPitch(1,1),"release glide");
+  for(double drift:new double[]{.98,1,1.02}){
+   check(carrierPitch(drift)==drift,"fixed carrier pitch");
+   check(incomingPitch(drift,0,5)==drift,"level flyby does not pitch down");
+   check(incomingPitch(drift,190,300)==drift,"no premature boost");
+   check(Math.abs(incomingPitch(drift,180,20)-(drift+.04))<1e-9,"terminal rise");
+   for(int v=-400;v<=500;v+=5)for(int r=0;r<=1100;r+=5){
+    double value=incomingPitch(drift,v,r);
+    check(value>=.96 && value<=1.06 && value>=drift && value<=drift+.040001,"ground pitch bound");
+   }
+  }
+  check(limitPitch(true,.5)==.96 && limitPitch(true,2)==1.06,"ground safety clamp");
+  check(limitPitch(false,.5)==.98 && limitPitch(false,2)==1.02,"release safety clamp");
+  System.out.println("PASS carrier 1.00 solo / 0.98..1.02 salvo, incoming 0.98..1.06, no radial shift");
   salvo(sounds,8);salvo(sounds,32);
   testTier(sounds,LIGHT,0,args[0]);
   testTier(sounds,MEDIUM,5,"-");
@@ -169,8 +178,8 @@ public final class TestPcm {
   short[] marker=new short[RATE/4];
   for(int i=0;i<marker.length;i++)marker[i]=(short)(i+100);
   var m=new BombWhistlePcmMixer(i->marker);
-  m.sync(Map.of(ground,new Target(1,-1,1.125,LIGHT)));m.render(block,BLOCK,starts);
-  check(sample(block,240,0)==marker[offset(ground.id(),true)+270],"pitch advances the cursor");
+  m.sync(Map.of(ground,new Target(1,-1,1.05,LIGHT)));m.render(block,BLOCK,starts);
+  check(sample(block,240,0)==marker[offset(ground.id(),true)+252],"pitch advances the cursor");
   short[] steady=new short[RATE/8];Arrays.fill(steady,(short)10000);
   m=new BombWhistlePcmMixer(i->i==1?steady:Arrays.copyOf(steady,3*BLOCK));starts.clear();
   m.sync(Map.of(ground,new Target(1,-1,1,LIGHT)));m.render(block,BLOCK,starts);

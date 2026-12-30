@@ -1,7 +1,6 @@
 package com.yourname.radaraddon.client;
 
 import com.yourname.radaraddon.bread.BombWhistleTier;
-import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -10,23 +9,25 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import java.util.UUID;
 
-/** One acoustic state per bomb across native, virtual and distant poses. */
+/** One moving source per bomb, with one clock across native, logical and echo handoffs. */
 final class BombWhistleMix {
+    private static final int WAIT_FOR_POSE = 40;
     final BombWhistleTier tier;
     private final double tuning;
+    private final long firstSeen;
+    private final UUID key;
     Entity source;
     boolean logical;
-    final UUID key;
     Vec3 echoPosition, echoVelocity;
-    long echoTick;
-    BombWhistleRelease release;
-    private JdamFallLoopSound carrier, incoming;
+    long echoTick, releaseShip;
+    private boolean playing, receivedPose;
     private long lastSample=Long.MIN_VALUE, missingSince=Long.MIN_VALUE;
-    private float groundVolume, releaseCrossfade;
-    BombWhistleMix(UUID key, BombWhistleTier tier) {
+
+    BombWhistleMix(UUID key, BombWhistleTier tier, boolean overlap, long firstSeen) {
         this.key=key;
         this.tier=tier;
-        tuning=BombWhistlePcmMixer.detune(key);
+        this.firstSeen=firstSeen;
+        tuning=overlap ? BombWhistlePcmMixer.detune(key) : 1;
     }
 
     private static double ramp(double fraction) {
@@ -34,7 +35,18 @@ final class BombWhistleMix {
         return t*t*(3-2*t);
     }
 
-    boolean update(Minecraft mc, Vec3 listener, Vec3 listenerVelocity, long now) {
+    static double sampleApproach(long age, double downward) {
+        if (age<=14 || downward<=.75 || !Double.isFinite(downward)) return 0;
+        return ramp((age-14)/6.) * ramp((downward-.75)/1.45);
+    }
+
+    static double volume(BombWhistleTier tier, long age, double descent, double distance, boolean sameShip) {
+        if (!Double.isFinite(distance) || distance>=tier.range) return 0;
+        double gain=tier.gain*sampleApproach(age,descent)*ramp((tier.range-distance)/(.90*tier.range));
+        return sameShip ? gain*.30*(1-ramp(distance/240)) : gain;
+    }
+
+    boolean update(Minecraft mc, Vec3 listener, long listenerShip, long now) {
         ClientLevel level=mc.level;
         if (level==null || MunitionDisplay.finished(key)) return false;
         if (source!=null) {
@@ -47,14 +59,13 @@ final class BombWhistleMix {
             } else if (!source.isAlive() || level.getEntity(source.getId())!=source) {
                 if (missingSince==Long.MIN_VALUE) missingSince=now;
                 if (!freshEcho(now) && MunitionDisplay.tracked(key) && now-missingSince<2) return true;
-                if (!source.isAlive() && !freshEcho(now) && !MunitionDisplay.tracked(key)) return false;
-                detach(now);
+                if (!detach(now)) return false;
             }
         }
-        float partial=mc.getFrameTime();
         Vec3 at,motion;
         if (source!=null) {
             missingSince=Long.MIN_VALUE;
+            float partial=mc.getFrameTime();
             at=logical?MunitionDisplay.soundPosition(key,partial):MunitionSmoothing.drawPosition(source,partial);
             motion=logical?MunitionDisplay.soundVelocity(key):source.getDeltaMovement();
         } else if (freshEcho(now)) {
@@ -62,80 +73,36 @@ final class BombWhistleMix {
             motion=echoVelocity;
             BlockPos cell=BlockPos.containing(at.x,at.y,at.z);
             if (level.hasChunkAt(cell) && level.getFluidState(cell).is(FluidTags.WATER)) {
-                // A projected point may enter water before the next authoritative update.
+                JdamFallLoopSound.rememberTerminal(key);
                 return false;
             }
         } else {
-            endGround();
-            updateCarrier(mc,listener,now);
-            return releasing(now);
+            // A release can arrive before the projectile. Never substitute the mount for its position.
+            return !receivedPose && releaseShip!=0 && now-firstSeen<WAIT_FOR_POSE;
         }
-        if (at==null || now==lastSample) return true;
+        receivedPose=true;
+        if (at==null || motion==null) { end(); return true; }
+        if (now==lastSample) return true;
         lastSample=now;
+        double descent=-motion.y;
         double distance=at.distanceTo(listener);
-        double speed=motion.length()*20;
-        if (speed<.3 || distance>=tier.range || !Double.isFinite(distance+speed)) {
-            endGround();
-        } else {
-            // All three sources report blocks per tick. Listener velocity is already in blocks per second.
-            double closing=motion.scale(20).subtract(listenerVelocity).dot(listener.subtract(at))/Math.max(1,distance);
-            double pitch=BombWhistlePcmMixer.incomingPitch(tuning,speed,closing);
-            double falloff=ramp((tier.range-distance)/(.90*tier.range));
-            // A listener beside the rack hears the release before the departing whistle.
-            double arrival=releasing(now) ? ramp((now-release.tick()+1)/12.) : 1;
-            groundVolume=(float)(tier.gain*falloff*arrival);
-            incoming=voice(incoming,true,at,groundVolume,pitch);
-        }
-        updateCarrier(mc,listener,now);
+        double gain=volume(tier,now-firstSeen,descent,distance,releaseShip!=0 && releaseShip==listenerShip);
+        if (gain<=0) { end(); return true; }
+        double pitch=BombWhistlePcmMixer.incomingPitch(tuning,descent*20,distance);
+        FlightSoundPlayback.whistle(key,true,at,(float)gain,!playing,pitch,tier);
+        playing=true;
         return true;
-    }
-
-    private boolean releasing(long now) {
-        return release!=null && now>=release.tick() && now-release.tick()<JdamFallLoopSound.RELEASE_TICKS;
     }
 
     private boolean freshEcho(long now) { return echoPosition!=null && now-echoTick<=2; }
 
     boolean detach(long now) {
         source=null;
-        if (freshEcho(now)) return true;
-        endGround();
-        return releasing(now);
-    }
-
-    private void endGround() {
-        groundVolume=0;
-        if (incoming!=null) { incoming.end(); incoming=null; }
-    }
-
-    private void updateCarrier(Minecraft mc,Vec3 listener,long now) {
-        if (release==null) return;
-        long age=now-release.tick();
-        if (age<0 || age>=JdamFallLoopSound.RELEASE_TICKS) {
-            if (carrier!=null) { carrier.end(); carrier=null; }
-            return;
-        }
-        Vec3 rail=VsPhysics.pointToWorld(VsPhysics.loadedShipById(mc.level,release.ship()),release.mount(),true);
-        if (rail==null) {
-            if (carrier!=null) carrier.fadeUnavailable();
-            return;
-        }
-        double elapsed=age/(double)JdamFallLoopSound.RELEASE_TICKS;
-        double fade=1-ramp(elapsed);
-        releaseCrossfade=Math.max(releaseCrossfade,groundVolume);
-        float gain=(float)(fade*(1-releaseCrossfade)*ramp((400-listener.distanceTo(rail))/340));
-        if (carrier!=null || gain>.012f)
-            carrier=voice(carrier,false,rail,gain,BombWhistlePcmMixer.carrierPitch(tuning,elapsed));
-    }
-
-    private JdamFallLoopSound voice(JdamFallLoopSound existing,boolean isIncoming,Vec3 position,float gain,double pitch) {
-        if (existing==null) existing=new JdamFallLoopSound(key,isIncoming,tier);
-        existing.move(position,gain,pitch);
-        return existing;
+        return freshEcho(now);
     }
 
     void end() {
-        if (carrier!=null) carrier.end();
-        if (incoming!=null) incoming.end();
+        if (playing) BombWhistleOutput.stop(key,true);
+        playing=false;
     }
 }

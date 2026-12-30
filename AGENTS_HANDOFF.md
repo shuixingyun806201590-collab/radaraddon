@@ -3,6 +3,7 @@
 [合线清单](docs/ai/MERGE-QUEUE.md) · [部署记录](docs/ai/deploy-log.md) · [历史交接与未结验收项](docs/ai/archive/2026-12-27-handoff.md)
 
 ## 活跃任务
+- 12-30 · Codex / cannon1230 · integrate-cannon-1230 航弹取消挂架即响，单声源按下落速度渐入，限客户端音频与验证。单人游戏中，运行包暂保留 f36194f9fa86。见[音频交接](docs/ai/tasks/2026-12-30-whistle.md)。
 - 12-30 · Codex / cannon1230 · integrate-cannon-1230@f36194f9fa86 含座椅清音 731636cafb89 与四档航弹尖啸。海猴客户端 12:57 已覆盖 E24F10DC，287/287，77 项通过。munition 12 / ext 18 / craft_input 14，未启游戏、未同步服务器。见[音频交接](docs/ai/tasks/2026-12-30-whistle.md)。
 - [气流俯冲啸叫器](docs/ai/tasks/2026-12-30-dive-siren.md) · Codex / cannon1230 · integrate-cannon-1230@fc3aa9fdfa30 已推登记，含 f773ede20467，停声低转速缓降。独立通道 dive_siren 1 需双端同步。73 项通过。12:26 已按用户新指令覆盖海猴客户端 C59EFE76，285/285。未启动、未同步服务端。
 - 12-30 海猴 · guard-50 · [原生主炮与座椅两期](docs/ai/tasks/2026-12-30-tank-system.md) 已装 integrate-haihou-tank-1230@5b3c8d9dc0f2 / 6867795D，含 6b578e7fa073。33 项和单实例 33 图、两处补拍通过。联机需同步 tank 1，未动服务端。

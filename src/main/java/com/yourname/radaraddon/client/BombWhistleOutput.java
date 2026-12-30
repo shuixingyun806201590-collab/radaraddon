@@ -20,6 +20,7 @@ public final class BombWhistleOutput {
 
     public static void publish(UUID id, boolean incoming, double gain, double pan, double pitch, BombWhistleTier tier) {
         if (id == null || tier == null || !Double.isFinite(pitch) || pitch <= 0 || !Double.isFinite(gain) || !Double.isFinite(pan)) return;
+        pitch = BombWhistlePcmMixer.limitPitch(incoming, pitch);
         Key key = new Key(id, incoming);
         Handle h = history.get(key);
         pan = Math.max(-1, Math.min(1, pan));
@@ -36,7 +37,7 @@ public final class BombWhistleOutput {
         }
         Handle next = new Handle(Group.LOOP, incoming, false, 0, new Pose(0, pan, gain, pitch));
         next.route(Bus.EXPLOSION_IMPACT,1,false);
-        next.recording(h, BombWhistlePcmMixer.offset(id, incoming));
+        next.recording(h, !incoming && pitch == 1 ? 0 : BombWhistlePcmMixer.offset(id, incoming));
         history.put(key, next);
         if (PROBE && !next.began()) pending.put(next, key);
         String path = (incoming ? "whistle_ground_" : "whistle_carrier_") + tier.name().toLowerCase(Locale.ROOT) + "_pcm";

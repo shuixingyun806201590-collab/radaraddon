@@ -29,18 +29,22 @@ final class BombWhistlePcmMixer {
     }
 
     static double detune(UUID id) {
-        return .965 + .070 * ((seed(id) >>> 32) / 4294967295.0);
+        return .98 + .04 * ((seed(id) >>> 32) / 4294967295.0);
     }
 
-    static double incomingPitch(double tuning, double speed, double closing) {
-        double t = Math.max(0, Math.min(1, speed / 180));
-        double doppler = Math.max(.78, Math.min(1.32, 260 / Math.max(1, 260 - closing)));
-        return tuning * (.91 + .19 * t*t*(3-2*t)) * doppler;
+    static double incomingPitch(double tuning, double descent, double distance) {
+        double speed = Math.max(0, Math.min(1, (descent-80)/80));
+        double near = Math.max(0, Math.min(1, (160-distance)/120));
+        double rise = .04 * speed*speed*(3-2*speed) * near*near*(3-2*near);
+        return limitPitch(true, tuning + rise);
     }
 
-    static double carrierPitch(double tuning, double elapsed) {
-        double t = Math.max(0, Math.min(1, elapsed));
-        return tuning * (1.055 - .255 * t*t*(3-2*t));
+    static double carrierPitch(double tuning) {
+        return Math.max(.98, Math.min(1.02, tuning));
+    }
+
+    static double limitPitch(boolean incoming, double pitch) {
+        return incoming ? Math.max(.96, Math.min(1.06, pitch)) : carrierPitch(pitch);
     }
 
     record Start(UUID id, int role) {}
@@ -127,7 +131,7 @@ final class BombWhistlePcmMixer {
             }
             if (voice.finished) continue;
             if (!voice.active && voices.size() - booms >= MAX_VOICES) continue;
-            voice.target(target.gain,target.pan,target.pitch);
+            voice.target(target.gain,target.pan,limitPitch(entry.getKey().incoming, target.pitch));
             if (!voice.active && target.gain > 0) activate(voice);
         }
     }
