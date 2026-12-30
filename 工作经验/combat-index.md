@@ -2,6 +2,8 @@
 
 [返回修复经验索引](INDEX.md)
 
+- [专服伴随件 ClassValue 重试与 RuntimeDistCleaner](lessons/2026-12-30-companion-cache.md)
+
 ## 机载雷达、光电与飞行控制
 
 - [12-30 飞行座椅与航弹声音](lessons/2026-12-30-whistle.md) 四档录音、来袭变调、交接和停止。
