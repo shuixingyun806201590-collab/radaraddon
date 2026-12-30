@@ -10,7 +10,7 @@ import tempfile
 from test_weapon_destruction import STUBS as BASE, ROOT, tool
 
 PKG = Path('com/yourname/radaraddon/destruction')
-ACTUAL = ['WeaponDestructionService', 'DestructionJob', 'DestructionCell', 'DestructionCellIndex',
+ACTUAL = ['WeaponDestructionService', 'DestructionJob', 'DestructionCell', 'DestructionCellIndex', 'AirframeLoss', 'CbcDamageUnloaded',
           'DamageCellRef', 'DestructionDomain', 'DestructionRequest', 'DestructionMath',
           'DestructionSchedule', 'DestructionTrace', 'DestructionDrops', 'DestructionExplosion',
           'DestructionRayHit', 'WarheadDestructionProfile', 'BackfaceMath', 'TaggedBlastTrace', 'DestructionHoldIndex', 'DestructionFrameIndex']
@@ -42,6 +42,7 @@ public class ForgeRegistries {public static final ForgeRegistries ENTITY_TYPES=n
 public net.minecraft.resources.ResourceLocation getKey(Object t){return null;}}''',
 'com/yourname/radaraddon/testflight/craft/CraftSessions.java': '''package com.yourname.radaraddon.testflight.craft;
 public class CraftSessions {public static boolean missileSource(String s){return false;}
+public static void lostHull(Object... args){}
 public static void missileDamage(net.minecraft.server.level.ServerLevel l,Object ship){}}''',
 'net/minecraft/resources/ResourceKey.java': '''package net.minecraft.resources;
 public record ResourceKey<T>(ResourceLocation location){public static <T> ResourceKey<T> create(Object r,ResourceLocation l){return new ResourceKey<T>(l);}}''',
@@ -64,7 +65,13 @@ public java.util.List<net.minecraft.core.BlockPos> getToBlow(){return blocks;}}'
 'net/minecraft/world/level/block/Block.java': '''package net.minecraft.world.level.block;
 public class Block {public float getExplosionResistance(){return 19;}public net.minecraft.world.level.block.state.BlockState defaultBlockState(){return new net.minecraft.world.level.block.state.BlockState(true);}}''',
 'net/minecraft/world/level/block/Blocks.java': '''package net.minecraft.world.level.block;
-public class Blocks {public static final Block AIR=new Block();}''',
+public class Blocks {public static final Block AIR=new Block();
+ public static double ironT=9;
+ public static final Block IRON_BLOCK=new Block(){
+  public net.minecraft.world.level.block.state.BlockState defaultBlockState(){
+   var state=new net.minecraft.world.level.block.state.BlockState(false);state.toughness=ironT;return state;}
+ };
+}''',
 'net/minecraft/world/level/block/state/BlockState.java': '''package net.minecraft.world.level.block.state;
 import java.util.*; import net.minecraft.world.phys.AABB;
 public class BlockState {
@@ -102,7 +109,14 @@ public class Level {
  public long getGameTime(){return tick;}public ChunkSource getChunkSource(){return new ChunkSource();}
  /** Chunk keys (x<<32|z) that read as unloaded even while {@code loaded} is true. */
  public final Set<Long> unloaded=new HashSet<>();
- public class ChunkSource {public net.minecraft.world.level.chunk.LevelChunk getChunkNow(int x,int z){return loaded&&!unloaded.contains((long)x<<32|z&0xffffffffL)?new net.minecraft.world.level.chunk.LevelChunk(Level.this,x,z):null;}}
+ public class ChunkSource implements net.minecraft.server.level.ServerChunkCache {public net.minecraft.world.level.chunk.LevelChunk getChunkNow(int x,int z){return loaded&&!unloaded.contains((long)x<<32|z&0xffffffffL)?new net.minecraft.world.level.chunk.LevelChunk(Level.this,x,z):null;}}
+}''',
+'net/minecraft/server/level/ServerChunkCache.java': '''package net.minecraft.server.level;
+public interface ServerChunkCache {net.minecraft.world.level.chunk.LevelChunk getChunkNow(int x,int z);}''',
+'com/yourname/radaraddon/destruction/TerrainRestoration.java': '''package com.yourname.radaraddon.destruction;
+class TerrainRestoration {
+ static void lostSupport(Object... args){}
+ static void breakGround(net.minecraft.server.level.ServerLevel l,net.minecraft.core.BlockPos p,Object s,boolean drop){DestructionBreaker.breakBlock(l,p,drop);}
 }''',
 'com/yourname/radaraddon/destruction/DestructionBreaker.java': '''package com.yourname.radaraddon.destruction;
 /** BLAST-6 stand-in: a break is the fixture's destroyBlock; settle records which cells told their neighbours. */
@@ -141,7 +155,9 @@ public class TickEvent {public enum Phase{START,END}public static class ServerTi
 'net/minecraftforge/event/level/ExplosionEvent.java': '''package net.minecraftforge.event.level;
 public class ExplosionEvent {public static class Start {public Start(Object l,Object e){}}public static class Detonate {public final net.minecraft.world.level.Explosion explosion;public Detonate(Object l,net.minecraft.world.level.Explosion e,Object a){explosion=e;}}}''',
 'net/minecraftforge/common/MinecraftForge.java': '''package net.minecraftforge.common;
-public class MinecraftForge {public static final Bus EVENT_BUS=new Bus();public static class Bus {public boolean filter;public boolean post(Object e){if(filter&&e instanceof net.minecraftforge.event.level.ExplosionEvent.Detonate d)d.explosion.getToBlow().clear();return false;}}}''',
+public class MinecraftForge {public static final Bus EVENT_BUS=new Bus();public static class Bus {public boolean filter;public Runnable detonate;
+ public boolean post(Object e){if(e instanceof net.minecraftforge.event.level.ExplosionEvent.Detonate d){
+ if(detonate!=null)detonate.run();if(filter)d.explosion.getToBlow().clear();}return false;}}}''',
 'com/yourname/radaraddon/RadarAddonMod.java': '''package com.yourname.radaraddon;
 public class RadarAddonMod {public static final String MOD_ID="radaraddon";public static final Logger LOGGER=new Logger();public static class Logger {public final java.util.List<String> infos=new java.util.ArrayList<>();public void info(String s){infos.add(s);}public void warn(String s,Object...a){}}}''',
 'com/yourname/radaraddon/munitions/WeaponFxGate.java': '''package com.yourname.radaraddon.munitions;
@@ -151,6 +167,8 @@ public class WeaponFxGate {public static int depth;public static void enterBlock
 import net.minecraft.world.phys.*;import net.minecraft.core.BlockPos;import net.minecraft.server.level.ServerLevel;
 public class VsPhysics {
  public static double speed=100;
+ public static Object loadedShipById(Object l,long n){return present&&id==n?SHIP:null;}
+ public static double inertiaMassOrNaN(Object s){return 1;}
  public static Vec3 linearVelocity(Object ship){return new Vec3(speed,0,0);}
  public static Object seatedShip(Object player){return SHIP;}
  public static final Object SHIP=new Object();public static double shift;public static long id=7;public static boolean present=true,inDimension=true;
@@ -193,12 +211,14 @@ public double hardness(Object l,net.minecraft.world.level.block.state.BlockState
 import java.util.*;import net.minecraft.core.BlockPos;import net.minecraft.world.level.Level;import net.minecraft.world.level.block.state.BlockState;
 public class CreateBigCannons {public static final Damage BLOCK_DAMAGE=new Damage();
 public static class Damage {
- public int lastAdded,calls;public final Map<Long,Integer> accumulated=new HashMap<>();public void reset(){lastAdded=calls=0;accumulated.clear();}
+ private final Map<Object,Map<BlockPos,Integer>> blockDamage=new HashMap<>();
+ public int lastAdded,calls;public final Map<Long,Integer> accumulated=new HashMap<>();public void reset(){lastAdded=calls=0;accumulated.clear();blockDamage.clear();}
  public boolean damageBlock(BlockPos p,int added,BlockState s,Level l,java.util.function.BiConsumer<Level,BlockPos> destroy){
   if(com.yourname.radaraddon.munitions.WeaponFxGate.depth<=0)throw new AssertionError("CBC must run inside own-weapon context");
-  calls++;lastAdded=added;int total=accumulated.merge(p.asLong(),added,Integer::sum);
+  calls++;lastAdded=added;var counters=blockDamage.computeIfAbsent(l.dimension(),k->new HashMap<>());
+  int total=counters.merge(p,added,Integer::sum);accumulated.put(p.asLong(),total);
   double rawT=rbasamoyai.createbigcannons.block_armor_properties.BlockArmorPropertiesHandler.getProperties(s).toughness(l,s,p,true);
-  if(Math.floor(total/rawT)>=10){destroy.accept(l,p);accumulated.remove(p.asLong());return true;}return false;
+  if(Math.floor(total*(1/rawT))>=10){destroy.accept(l,p);counters.remove(p);accumulated.remove(p.asLong());return true;}return false;
  }}}
 ''',
 'rbasamoyai/createbigcannons/config/CBCCfgMunitions.java': '''package rbasamoyai.createbigcannons.config;
@@ -303,8 +323,108 @@ def execute(old=False, harness=HARNESS, class_name='CommitTest', extra_stubs=Non
                               capture_output=True,text=True,encoding='utf-8',timeout=timeout)
 
 
+CANNON = r'''
+  var manager=CreateBigCannons.BLOCK_DAMAGE;
+  var shots=new AircraftCannonProfile[]{SINGLE_75,SINGLE_57,SINGLE_40};
+  for(boolean ship:new boolean[]{false,true}){
+   scene(ship);
+   check(WeaponDestructionService.cannonIronHealth(level,pos)==90,"unscaled iron");
+   Blocks.ironT=12.25;
+   check(WeaponDestructionService.cannonIronHealth(level,pos)==123,"reloaded iron");
+   Blocks.ironT=9;
+   for(int i=0;i<shots.length;i++)for(var ammo:List.of(API,APHE)){
+    scene(ship); level.blocks.put(pos.asLong(),Blocks.IRON_BLOCK.defaultBlockState());
+    int expected=new int[]{1,3,5}[i];
+    double dose=shots[i].blockDamage(ammo,WeaponDestructionService.cannonIronHealth(level,pos));
+    for(int hit=1;hit<=expected;hit++){
+     double paid=WeaponDestructionService.cannonPenetrate(level,pos,dose);
+     check(manager.calls==hit,"one CBC application per hit");
+     check(paid==(hit==expected?90-(hit-1)*dose:-1),"partial damage & last HP "+shots[i]+"/"+ammo);
+    }
+    check(level.destroyed==1 && manager.accumulated.isEmpty(),"one breach");
+    check(WeaponDestructionService.cannonPenetrate(level,pos,dose)<0 && manager.calls==expected,"no duplicate on air");
+   }
+   for(var gun:shots){
+    scene(ship);level.tick=10;
+    for(int n=0;n<3;n++)level.blocks.put(new BlockPos(pos.getX()+n,60,4).asLong(),Blocks.IRON_BLOCK.defaultBlockState());
+    double shot=gun.blockDamage(APDS,WeaponDestructionService.cannonIronHealth(level,pos));
+    check(shot==(gun==SINGLE_75?180:gun==SINGLE_57?135:117),"exact APDS dose "+gun);
+    double left=shot;
+    for(int n=0;n<3 && left>0;n++){
+     double spent=WeaponDestructionService.cannonPenetrate(level,new BlockPos(pos.getX()+n,60,4),left,gun==SINGLE_57);
+     if(spent<0)break;
+     check(spent==90,"whole plate price");left-=spent;
+    }
+    int holes=gun==SINGLE_75?2:1;
+    check(level.destroyed==holes && manager.calls==holes+(left>0?1:0),"layer count "+gun);
+    var next=new BlockPos(pos.getX()+holes,60,4);
+    check(CbcDamageUnloaded.accumulated(manager,level,next)==shot-90*holes,"only residual reaches next plate");
+    if(gun==SINGLE_57){
+     level.loaded=ship;level.tick=20;
+     check(CbcDamageUnloaded.before(manager,level),"defer one repair for the new half-plate crack");
+     CbcDamageUnloaded.after();level.loaded=true;
+     double paid=WeaponDestructionService.cannonPenetrate(level,next,shot,true);
+     check(paid==45 && shot-paid==90,"exact half-plate debit");
+     check(WeaponDestructionService.cannonPenetrate(level,new BlockPos(pos.getX()+2,60,4),shot-paid,true)==90 &&
+           level.destroyed==3 && manager.calls==4 && manager.accumulated.isEmpty(),"two shots spend exactly three plates");
+    }
+   }
+   scene(ship);level.tick=10;
+   var other=new BlockPos(pos.getX()+1,60,4);
+   level.blocks.put(other.asLong(),new BlockState(false));
+   WeaponDestructionService.cannonPenetrate(level,pos,45,true);
+   WeaponDestructionService.cannonPenetrate(level,other,45);
+   level.tick=20;
+   check(!CbcDamageUnloaded.before(manager,level),"unrelated loaded cells still tick");
+   check(CbcDamageUnloaded.accumulated(manager,level,pos)==0 && CbcDamageUnloaded.accumulated(manager,level,other)==45,
+         "only the held cell was lifted");
+   CbcDamageUnloaded.after();
+   check(CbcDamageUnloaded.accumulated(manager,level,pos)==45,"held counter restored exactly");
+   level.tick=40;level.loaded=false;
+   check(CbcDamageUnloaded.before(manager,level),"unloaded repair");
+   CbcDamageUnloaded.after();
+   check(CbcDamageUnloaded.accumulated(manager,level,pos)==42,"subsequent repair not deferred");
+   for(int mode=0;mode<4;mode++){
+    scene(ship);level.tick=mode==0?9:10;
+    WeaponDestructionService.cannonPenetrate(level,pos,45,true);
+    if(mode==1)WeaponDestructionService.damageCell(level,pos,5,true);
+    if(mode==2)WeaponDestructionService.blockChanged(level,pos);
+    if(mode==3)CbcDamageUnloaded.unload(level);
+    level.tick=20;level.loaded=false;
+    check(CbcDamageUnloaded.before(manager,level),"unloaded repair after invalidation");
+    CbcDamageUnloaded.after();
+    check(CbcDamageUnloaded.accumulated(manager,level,pos)==(mode==1?47:42),"expire at 11 ticks, other hit, replacement or unload "+mode);
+   }
+   scene(ship); check(!WeaponDestructionService.damageCell(level,pos,110,true),"old contact path accumulated");
+   check(WeaponDestructionService.cannonPenetrate(level,pos,99)==80 && manager.calls==2,"other weapon's damage counted");
+   scene(ship);level.loaded=false;
+   check(WeaponDestructionService.cannonIronHealth(level,pos)==0 &&
+         WeaponDestructionService.cannonPenetrate(level,pos,999)<0 && manager.calls==0,"unloaded stop");
+   level.loaded=true;var bus=net.minecraftforge.common.MinecraftForge.EVENT_BUS;
+   bus.detonate=()->level.loaded=false;
+   check(WeaponDestructionService.cannonPenetrate(level,pos,999)<0 && manager.calls==0,"unload during filter");
+   bus.detonate=null;level.loaded=true;bus.filter=true;
+   check(WeaponDestructionService.cannonPenetrate(level,pos,999)<0 && manager.calls==0,"vetoed");
+   bus.filter=false;StrikeZoneOps.protect=true;
+   check(WeaponDestructionService.cannonPenetrate(level,pos,999)<0 && manager.calls==0,"protected");
+   check(com.yourname.radaraddon.munition.terrain.AmmoChunkLeases.held.isEmpty(),"no contact tickets");
+  }
+  System.out.println("PASS "+checks+" cannon checks: terrain + ship, APDS 180/135/117, no third crack at 180, 2 x 135 = 3 plates, repair, unloaded and veto");
+  checks=0;
+'''
+
 if __name__ == '__main__':
-    result=execute();print(result.stdout,end='');assert result.returncode==0,result.stderr
+    cannon='com/yourname/radaraddon/cannon/'
+    deps={cannon+name: (ROOT/'src/main/java'/cannon/name).read_text(encoding='utf-8')
+          for name in ('CannonAmmo.java','AircraftCannonProfile.java')}
+    test=HARNESS.replace('public class CommitTest', '''import com.yourname.radaraddon.cannon.AircraftCannonProfile;
+import static com.yourname.radaraddon.cannon.AircraftCannonProfile.*;
+import static com.yourname.radaraddon.cannon.CannonAmmo.*;
+import net.minecraft.world.level.block.Blocks;
+public class CommitTest''')
+    entry=' public static void main(String[]args)throws Exception{'
+    result=execute(harness=test.replace(entry,entry+CANNON),extra_stubs=deps)
+    print(result.stdout,end='');assert result.returncode==0,result.stderr
     # The historic adapter predates blastFrame. Exercise its original counterexample separately.
     legacy=HARNESS.replace("WeaponDestructionService.blastFrame(", "DestructionDomain.ship(")
     legacy=legacy[:legacy.index("  scene(true);VsPhysics.speed=0;")]+legacy[legacy.index("  scene(true);check(Math.abs(cell.toughness"):]

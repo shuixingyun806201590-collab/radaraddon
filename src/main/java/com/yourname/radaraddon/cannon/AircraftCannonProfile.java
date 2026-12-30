@@ -72,6 +72,27 @@ public enum AircraftCannonProfile {
     public double speed(CannonAmmo ammo) { return baseSpeed * ammo.speed; }
     public double spread(int burst) { return cold + (hot - cold) * Math.min(20, Math.max(0, burst)) / 20; }
     public double penetration(CannonAmmo ammo) { return ammo.penetration; }
+
+    // Apply the adjustment to a single unarmoured dose, before the material ceiling.
+    public double blockDamage(CannonAmmo ammo,double ironHealth) {
+        if (!(ironHealth>0) || !Double.isFinite(ironHealth)) return 0;
+        double dose=switch (this) {
+            case SINGLE_75 -> ammo.ironLayers(1.05,2.00)*ironHealth;
+            case SINGLE_57 -> ammo.ironLayers(.36,1.50)*ironHealth;
+            case SINGLE_40 -> ammo.ironLayers(.22,1.30)*ironHealth;
+            case HEAVY, ROTARY_20 -> limited(ammo,ironHealth,1.20,caliberMm==30 ? .17 : .13);
+            case SINGLE_30, BELLY_30, TWIN, SINGLE_20 -> limited(ammo,ironHealth,1.40,caliberMm==30 ? .20 : .16);
+            case HMG_127 -> (ammo.piercing() ? direct(ammo,false) : direct(ammo,true))*.70;
+        };
+        return Math.max(1,Math.round(Math.nextUp(dose)));
+    }
+
+    private double limited(CannonAmmo ammo,double ironHealth,double gain,double ceiling) {
+        if (!ammo.piercing()) return Math.min(direct(ammo,true),ironHealth*ammo.ironLayers(ceiling,0));
+        double limit=ammo==CannonAmmo.APDS ? Math.floor(.65*ironHealth) : ceiling*ironHealth;
+        return Math.min(direct(ammo,false)*gain,limit);
+    }
+
     public float direct(CannonAmmo ammo, boolean armored) {
         return (float)(power * ammo.damage * (armored ? penetration(ammo) : 1));
     }

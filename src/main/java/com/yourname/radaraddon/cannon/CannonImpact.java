@@ -34,6 +34,7 @@ public final class CannonImpact {
     }
 
     static final int MAX_BOUNCES = 2;
+    static final int MAX_PENETRATIONS = 3;
     private static final double BASE_BOUNCE = .33, MIN_SPEED = 1;
 
     static double deflection(CannonAmmo ammo) {

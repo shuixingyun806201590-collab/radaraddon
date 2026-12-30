@@ -98,45 +98,88 @@ public final class WeaponDestructionService extends SavedData {
     /** Exact-cell damage for heat and a resolved kinetic contact. Position is a storage cell,
      * never a guessed world coordinate. The caller owns penetration energy, this owns settlement. */
     public static boolean damageCell(ServerLevel level,BlockPos pos,double amount,boolean immediate){
-        return damageCell(level,pos,amount,immediate,false);
+        return contact(level,pos,amount,immediate,false,false)>=0;
     }
 
     /** Keep protection events, but let the shot's own packet supply all audiovisual feedback. */
     public static boolean cannonContact(ServerLevel level,BlockPos pos,double amount){
-        return damageCell(level,pos,amount,true,true);
+        return cannonPenetrate(level,pos,amount)>=0;
     }
 
-    private static boolean damageCell(ServerLevel level,BlockPos pos,double amount,boolean immediate,boolean customFeedback){
+    /** Read the active material rules, including resource reloads. No world or ship blast scaling. */
+    public static double cannonIronHealth(ServerLevel level,BlockPos pos){
+        if(!VsPhysics.isLiveLevel(level)||!level.getServer().isSameThread()
+                ||level.getChunkSource().getChunkNow(pos.getX()>>4,pos.getZ()>>4)==null)return 0;
+        return fullHealth(level,pos,Blocks.IRON_BLOCK.defaultBlockState());
+    }
+
+    private static int fullHealth(ServerLevel level,BlockPos pos,net.minecraft.world.level.block.state.BlockState state){
+        double t;
+        WeaponFxGate.enterBlockFx();
+        try{t=BlockArmorPropertiesHandler.getProperties(state).toughness(level,state,pos,true);}
+        finally{WeaponFxGate.leaveBlockFx();}
+        if(!(t>0))return 1;
+        // Match the manager's floor(total * (1 / toughness)) >= 10, also at a rounding boundary.
+        double inverse=1/t;
+        int health=Math.max(1,(int)Math.ceil(10*t));
+        if(health<Integer.MAX_VALUE && health*inverse<10)return health+1;
+        return health>1 && (health-1)*inverse>=10 ? health-1 : health;
+    }
+
+    /** Settle once. A negative result stops the shot (including damage short of a breach).
+     * A confirmed breach costs the remaining native durability of this storage cell. */
+    public static double cannonPenetrate(ServerLevel level,BlockPos pos,double budget){
+        return cannonPenetrate(level,pos,budget,false);
+    }
+
+    /** Only a newly cracked cell may defer one repair until the next shot. */
+    public static double cannonPenetrate(ServerLevel level,BlockPos pos,double budget,boolean holdRepair){
+        return contact(level,pos,budget,true,true,holdRepair);
+    }
+
+    private static double contact(ServerLevel level,BlockPos pos,double amount,boolean immediate,boolean customFeedback,boolean holdRepair){
+        if(!VsPhysics.isLiveLevel(level))return -1;
         if(!level.getServer().isSameThread())throw new IllegalStateException("Contact damage requires server thread");
-        if(amount<1||!Double.isFinite(amount)||!VsPhysics.isLiveLevel(level)
-            ||level.getChunkSource().getChunkNow(pos.getX()>>4,pos.getZ()>>4)==null)return false;
+        if(amount<1||!Double.isFinite(amount)
+            ||level.getChunkSource().getChunkNow(pos.getX()>>4,pos.getZ()>>4)==null)return -1;
         Object ship=VsPhysics.shipAt(level,pos);Vec3 world=Vec3.atCenterOf(pos);
-        if(ship!=null){world=VsPhysics.pointToWorld(ship,world,false);if(world==null)return false;}
+        if(ship!=null){world=VsPhysics.pointToWorld(ship,world,false);if(world==null)return -1;}
         var id=UUID.randomUUID();var request=new DestructionRequest(id,null,null,id.getLeastSignificantBits(),world,Vec3.ZERO,WarheadDestructionProfile.he(1));
         var service=get(level);var job=new DestructionJob(request,level.getGameTime());
         var domain=ship==null?DestructionDomain.terrain(level,world):DestructionDomain.ship(level,ship,world);
-        if(domain==null||!allowedContact())return false;
+        if(domain==null||!allowedContact())return -1;
         var key=new DamageCellRef(domain.dimension,domain.shipId,pos.asLong());
         if(!immediate){
             var open=service.pendingContacts.get(key);var queued=open==null?null:open.cells.get(key);
             if(queued!=null&&!queued.committed&&!queued.stale&&queued.state==level.getBlockState(pos)){
-                queued.dose+=amount;service.setDirty();return true;
+                queued.dose+=amount;service.setDirty();return 0;
             }
         }
         job.domains.add(domain);
-        var cell=service.sample(level,job,domain,pos);if(cell==null||cell==EMPTY||cell.hardness==Double.MAX_VALUE){INDEX.remove(job);return false;}
-        cell.dose=amount;cell.kinetic=true;job.ray=request.profile().rays();job.contact=true;
-        job.customFeedback=customFeedback;
-        if(MinecraftForge.EVENT_BUS.post(new ExplosionEvent.Start(level,descriptor(level,request,domain.origin,customFeedback)))){INDEX.remove(job);return false;}
+        job.contact=true;job.customFeedback=customFeedback;
+        var cell=service.sample(level,job,domain,pos);if(cell==null||cell==EMPTY||cell.hardness==Double.MAX_VALUE){INDEX.remove(job);return -1;}
+        cell.dose=amount;cell.kinetic=true;job.ray=request.profile().rays();
+        if(MinecraftForge.EVENT_BUS.post(new ExplosionEvent.Start(level,descriptor(level,request,domain.origin,customFeedback)))){INDEX.remove(job);return -1;}
         if(immediate){
-            job.commits=new ArrayList<>(List.of(cell));service.filterEvents(level,job);
-            if(!cell.committed)service.commit(level,job,cell);
-            // BLAST-6: one block, so its neighbours are told at once (a blast tells them after its last block).
-            if(level.getBlockState(pos)!=cell.state)settleBlock(level,pos,cell);
-            INDEX.remove(job);
-            return level.getBlockState(pos).isAir();
+            try{
+                job.commits=new ArrayList<>(List.of(cell));
+                boolean ready=service.filterEvents(level,job);
+                int spent=0,prior=0;
+                if(customFeedback){
+                    if(!ready||cell.committed||cell.stale||!service.loadedNow(level,domain,pos))return -1;
+                    prior=CbcDamageUnloaded.accumulated(CreateBigCannons.BLOCK_DAMAGE,level,pos);
+                    spent=Math.max(1,fullHealth(level,pos,cell.state)-prior);
+                }
+                if(!cell.committed)service.commit(level,job,cell);
+                if(holdRepair && prior==0 && job.broken==0 && !cell.stale && service.loadedNow(level,domain,pos))
+                    CbcDamageUnloaded.holdRepair(level,pos,CbcDamageUnloaded.accumulated(CreateBigCannons.BLOCK_DAMAGE,level,pos));
+                if(customFeedback && (job.broken==0||!service.loadedNow(level,domain,pos)))return -1;
+                // One block, so its neighbours are told at once.
+                if(level.getBlockState(pos)!=cell.state)settleBlock(level,pos,cell);
+                return (!customFeedback||service.loadedNow(level,domain,pos)) && level.getBlockState(pos).isAir()?spent:-1;
+            }finally{INDEX.remove(job);}
         }
-        service.enqueue(job);service.pendingContacts.put(key,job);service.submitted++;service.setDirty();return true;
+        service.enqueue(job);service.pendingContacts.put(key,job);service.submitted++;service.setDirty();return 0;
     }
 
     public boolean submit(ServerLevel level,DestructionRequest request){
@@ -368,6 +411,7 @@ public final class WeaponDestructionService extends SavedData {
 
     private boolean ready(ServerLevel level,DestructionJob job,long shipId,BlockPos pos){
         if(level.getChunkSource().getChunkNow(pos.getX()>>4,pos.getZ()>>4)!=null)return true;
+        if(job.contact&&job.customFeedback)return false; // A shot cannot wait for or lease a missing chunk.
         unknown++;
         job.waitReason=shipId!=0?DestructionJob.WAIT_SHIP:DestructionJob.WAIT_TERRAIN;
         // BLAST-6: an expired job skips the cell; parking it again would leave it unstepped (the wedge itself).
@@ -692,6 +736,7 @@ public final class WeaponDestructionService extends SavedData {
     }
     @SubscribeEvent public static void unload(net.minecraftforge.event.level.LevelEvent.Unload event){
         if(event.getLevel() instanceof ServerLevel level){
+            CbcDamageUnloaded.unload(level);
             var service=LIVE.remove(level);
             if(service!=null)for(var job:service.jobs){
                 reportBlocks(level,job);
@@ -718,7 +763,9 @@ public final class WeaponDestructionService extends SavedData {
 
     /** Called only for successful Level.setBlock. Snapshot geometry stays fixed; replacement loses old dose. */
     public static void blockChanged(Level level,BlockPos pos){
-        if(level==null||level.isClientSide()||INDEX.isEmpty())return;
+        if(level==null||level.isClientSide())return;
+        if(level instanceof ServerLevel sl)CbcDamageUnloaded.changed(sl,pos);
+        if(INDEX.isEmpty())return;
         String dim=level.dimension().location().toString();
         var list=INDEX.at(dim,pos.asLong());
         if(list==null||list.isEmpty())return;

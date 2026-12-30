@@ -31,12 +31,14 @@ public final class AutocannonShot {
     private final boolean tracer;
     private final CannonVtTargets vt;
     private boolean extended;
-    private int bounces;
+    private int bounces, pierced;
+    private double penEnergy = -1;
+    private BlockPos openedPlate;
     private HitSfxMaterial farFuse;
     private long targetShip;
     private UUID victimId;
     private Vec3 previous, pos, flight, fusePoint;
-    private boolean removed, penetration, detonatedByProximity, wet;
+    private boolean removed, detonatedByProximity, wet;
     public int tickCount;
 
     AutocannonShot(int id, ServerLevel server, Vec3 muzzle, Vec3 velocity, long ship, UUID owner,
@@ -82,15 +84,62 @@ public final class AutocannonShot {
         previous=pos;
         ++tickCount;
         Vec3 next=pos.add(flight);
-        int before = bounces;
-        if (CannonFlight.walk(space,this,pos,next)) {
-            // End this segment immediately. Only an actual turn or a pending fuse survives.
-            removed = before == bounces && !fuseArmed();
-            return;
+        int initialBounces = bounces, initialLayers = pierced;
+        while (true) {
+            int layers = pierced;
+            if (!CannonFlight.walk(space,this,pos,next)) break;
+            if (pierced==layers) {
+                removed = initialBounces == bounces && !fuseArmed();
+                return;
+            }
+            // The storage cell is already open. Re-clip the unspent world segment from
+            // the entry point, including oblique neighbours, entities and column boundaries.
+            targetShip=0;
+            if (pos.distanceToSqr(next)<1.e-12) break;
         }
         pos=next;
         flight=CannonFlight.velocity(profile,flight);
         removed=tickCount>=maxAge() || pos.y<bottom;
+        if (!removed && tracer && pierced!=initialLayers && server!=null) {
+            // The client may already have clipped at the first plate. One continuation
+            // covers every opening this tick, using the same id and remaining lifetime.
+            new CannonTracePacket(server.dimension().location(),profile,List.of(afterPlate()),
+                    server.getGameTime()).broadcast(server);
+        }
+    }
+
+    CannonTracePacket.Trace afterPlate() {
+        return new CannonTracePacket.Trace(id,pos,flight,ammo,tracer,maxAge()-tickCount);
+    }
+
+    // Once the last allowed cell is open, an entity can still be hit across air.
+    boolean canDamageCell() { return pierced<CannonImpact.MAX_PENETRATIONS && penEnergy!=0; }
+
+    double blockBudget(double ironHealth) {
+        return blockBudget(ironHealth,true);
+    }
+
+    double blockBudget(double ironHealth, boolean armored) {
+        // Soft skins retain their old dose. Crossing into armour cannot refill a partly spent shot.
+        if (penEnergy>=0 && profile!=AircraftCannonProfile.HMG_127) return penEnergy;
+        double dose=profile==AircraftCannonProfile.HMG_127 && !armored ?
+                Math.floor(profile.direct(ammo,false)) : profile.blockDamage(ammo,ironHealth);
+        if (ammo!=CannonAmmo.APDS) return dose;
+        penEnergy=penEnergy<0 ? dose : Math.min(penEnergy,dose);
+        return penEnergy;
+    }
+
+    /** A negative cost means that the cell survived (or was protected). No retries. */
+    boolean settled(Vec3 point, double cost) {
+        boolean opened=cost>=0 && Double.isFinite(cost);
+        if (ammo==CannonAmmo.APDS) {
+            penEnergy=opened ? Math.max(0,penEnergy-cost) : 0;
+            if (opened) {
+                pos=point;
+                pierced++;
+            }
+        }
+        return opened;
     }
 
     boolean far(ServerLevel server, CannonFarSurface.Heights heights, Vec3 start, Vec3 end) {
@@ -222,15 +271,20 @@ public final class AutocannonShot {
             if (normal == null || normal.lengthSqr() < 1e-12) normal = flight.normalize().scale(-1);
             else normal = normal.normalize();
             if (flight.dot(normal) > 0) normal = normal.scale(-1);
-            if (ricochet(level, storage, state, pos, material, normal)) return;
-            debris = WeaponDestructionService.cannonContact(storage, pos, profile.direct(ammo, armored));
+            if (canDamageCell()) {
+                if (ricochet(level, storage, state, pos, material, normal)) return;
+                double budget=blockBudget(WeaponDestructionService.cannonIronHealth(storage,pos),armored);
+                debris=settled(at,WeaponDestructionService.cannonPenetrate(storage,pos,budget,
+                        profile==AircraftCannonProfile.SINGLE_57 && ammo==CannonAmmo.APDS));
+            }
         }
         var kind = CannonImpact.contact(ammo, material, debris || direct != null && ammo == CannonAmmo.APHE,
                 flight.normalize().dot(normal));
         feedback(level,at,kind,material,normal,CannonImpact.burst(ammo,false,false),debris);
         if (ammo == CannonAmmo.APHE) {
             // An intact or protected plate stops the shell. Only a confirmed opening admits it.
-            penetration = debris || direct != null;
+            boolean penetration = debris || direct != null;
+            if (debris) openedPlate=pos.immutable();
             victimId = direct == null ? null : direct.getUUID();
             if (direct != null) hurtTarget(direct, profile.direct(ammo, material == HitSfxMaterial.STEEL));
             Vec3 inside = at.add(flight.normalize().scale(penetration ? 1.08 : -.04));
@@ -302,14 +356,20 @@ public final class AutocannonShot {
         if (at == null || loaded(level, BlockPos.containing(at)) == null) return;
         pos=at;
         boolean debris = false;
-        if (penetration && victimId == null) {
+        if (openedPlate != null) {
             // The far side of the perforated plate is a storage cell, not a world-coordinate guess.
             BlockPos cell = BlockPos.containing(fusePoint);
             if (VsPhysics.shipLevel(level, ship) instanceof ServerLevel storage && VsPhysics.isLiveLevel(storage)) {
                 LevelChunk chunk = loaded(storage, cell);
-                if (chunk != null && !chunk.getBlockState(cell).isAir()
-                        && VsPhysics.shipId(VsPhysics.shipAt(storage, cell)) == targetShip)
-                    debris = WeaponDestructionService.cannonContact(storage, cell, profile.direct(ammo, true));
+                if (chunk != null && !cell.equals(openedPlate) && !chunk.getBlockState(cell).isAir()
+                        && VsPhysics.shipId(VsPhysics.shipAt(storage, cell)) == targetShip) {
+                    var back=chunk.getBlockState(cell);
+                    var key=ForgeRegistries.BLOCKS.getKey(back.getBlock());
+                    boolean armored=HitSfxProbe.material(back)==HitSfxMaterial.STEEL || key!=null &&
+                            AircraftCannonRules.armoredCore(key.getNamespace(),key.getPath());
+                    double budget=blockBudget(WeaponDestructionService.cannonIronHealth(storage,cell),armored);
+                    debris=WeaponDestructionService.cannonPenetrate(storage,cell,budget)>=0;
+                }
             }
         }
         splash(level, at, null, debris);

@@ -21,6 +21,17 @@ public enum CannonAmmo {
         this.speed = speed;
     }
 
+    boolean piercing() { return this==API || this==APHE || this==APDS; }
+
+    double ironLayers(double piercing, double sabot) {
+        return switch (this) {
+            case API, APHE -> piercing;
+            case APDS -> sabot;
+            case HEI -> piercing*.50;
+            case VT -> piercing*.475;
+        };
+    }
+
     public static CannonAmmo decode(int code) {
         return switch (code) {
             case 2 -> API;
