@@ -13,6 +13,28 @@ public final class SiegeClient {
     static long bannerUntil;
     static Point[] points={};
 
+    // The planning panel consumes one contour at a time. Derive it from the same discs.
+    static final DiscView loops=new DiscView();
+    static final class DiscView {
+        private static final double[] UNIT=SiegeHud.circle(0,0,1);
+        private int[][] scratch;
+
+        int size(){return points.length;}
+        void release(){scratch=null;}
+        int[][] get(int i){
+            Point p=points[i];
+            if(scratch==null)scratch=new int[1][UNIT.length+2];
+            int[] xy=scratch[0];
+            for(int k=0;k<UNIT.length;k+=2){
+                xy[k]=p.x()+(int)Math.round(p.r()*UNIT[k]);
+                xy[k+1]=p.z()+(int)Math.round(p.r()*UNIT[k+1]);
+            }
+            xy[UNIT.length]=xy[0];
+            xy[UNIT.length+1]=xy[1];
+            return scratch;
+        }
+    }
+
     record Point(int x,int z,int r,String code,int kind,int holder,double progress,boolean contested,int[] links){
         String name(){
             return code+" · "+switch(kind){
@@ -28,7 +50,7 @@ public final class SiegeClient {
 
     public static void clear(){
         siege=null;town=-1;banner="";bannerUntil=0;
-        points=new Point[0];
+        points=new Point[0];loops.release();
         hqOurs=hqFoe=new int[0];
     }
 

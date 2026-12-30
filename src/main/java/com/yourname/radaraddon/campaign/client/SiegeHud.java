@@ -7,6 +7,7 @@ public final class SiegeHud {
     static final int OURS=0xff3f78b8,FOE=0xffc44348,NEUTRAL=0xff7e8792,GOLD=0xffd98a2b,
             TEXT=0xfff3f3ef,INK=0xd116191d;
     private SiegeHud(){}
+    static void clearRings(){SiegeClient.loops.release();}
 
     public static void render(GuiGraphics g,int w,int h){
         var mc=Minecraft.getInstance();
