@@ -4,6 +4,8 @@
 
 ## 机载雷达、光电与飞行控制
 
+- [机炮世界模型减面与接触回声](lessons/2026-12-30-cannon-contact.md)
+
 - [吊舱点射与着弹反馈验收](lessons/2026-12-30-sight-charge.md)
 
 - [机腹武器站随动与短 T 验收](lessons/2026-12-30-belly-turret.md)

@@ -1,0 +1,67 @@
+ AGENTS_HANDOFF.md                                  |   2 +-
+ .../radaraddon/audio/IndependentAudioOutput.java   |   4 +
+ .../radaraddon/audio/RadarSoundCatalog.java        |   4 +-
+ .../yourname/radaraddon/cannon/AutocannonShot.java |   4 +-
+ .../cannon/client/AircraftCannonRenderer.java      |  78 +--
+ .../cannon/client/BellyTurretRenderer.java         |  54 +-
+ .../radaraddon/cannon/client/CannonBeltModel.java  | 173 ++-----
+ .../radaraddon/cannon/client/CannonEffects.java    |   9 +-
+ .../radaraddon/cannon/client/CannonWorldMesh.java  | 108 ++++
+ .../destruction/WeaponDestructionService.java      |  12 +-
+ .../radaraddon/tank/client/TankModels.java         |  13 +-
+ .../models/block/aircraft_cannon_20mm.obj          | 142 +++---
+ .../models/block/aircraft_cannon_30mm.obj          | 140 +++---
+ .../models/block/aircraft_cannon_40mm_barrel.obj   | 164 +++---
+ .../models/block/aircraft_cannon_40mm_whole.obj    | 164 +++---
+ .../models/block/aircraft_cannon_57mm_barrel.obj   | 542 +++++++++++---------
+ .../models/block/aircraft_cannon_57mm_whole.obj    | 542 +++++++++++---------
+ .../models/block/aircraft_cannon_75mm_barrel.obj   | 558 ++++++++++----------
+ .../models/block/aircraft_cannon_75mm_whole.obj    | 560 +++++++++++----------
+ .../block/aircraft_cannon_rotary_20mm_drum.obj     | 138 ++---
+ .../block/aircraft_cannon_rotary_20mm_whole.obj    | 138 ++---
+ .../radaraddon/models/block/aircraft_hmg_127mm.obj |  98 ++--
+ .../block/belly_turret_cannon_30mm_barrel.obj      |  96 ++--
+ .../block/belly_turret_cannon_30mm_whole.obj       |  96 ++--
+ .../models/block/heavy_rotary_cannon_30mm_drum.obj | 166 +++---
+ .../block/heavy_rotary_cannon_30mm_whole.obj       | 154 +++---
+ .../radaraddon/models/block/tank_cannon_105mm.json |   8 +-
+ .../radaraddon/models/block/tank_cannon_120mm.json |   8 +-
+ .../radaraddon/models/block/tank_cannon_125mm.json |   8 +-
+ .../models/block/twin_autocannon_30mm.obj          | 127 ++---
+ .../textures/block/aircraft_cannon_20mm.png        | Bin 1859 -> 6391 bytes
+ .../textures/block/aircraft_cannon_30mm.png        | Bin 2075 -> 6655 bytes
+ .../textures/block/belly_turret_cannon_30mm.png    | Bin 2108 -> 6698 bytes
+ .../radaraddon/textures/block/tank_gun_finish.png  | Bin 0 -> 4532 bytes
+ .../textures/block/tank_gun_finish.png.mcmeta      |   1 +
+ .../cannon_world/aircraft_cannon_20mm.json         |   1 +
+ .../textures/cannon_world/aircraft_cannon_20mm.png | Bin 0 -> 14175 bytes
+ .../cannon_world/aircraft_cannon_30mm.json         |   1 +
+ .../textures/cannon_world/aircraft_cannon_30mm.png | Bin 0 -> 22494 bytes
+ .../cannon_world/aircraft_cannon_40mm.json         |   1 +
+ .../textures/cannon_world/aircraft_cannon_40mm.png | Bin 0 -> 40724 bytes
+ .../cannon_world/aircraft_cannon_57mm.json         |   1 +
+ .../textures/cannon_world/aircraft_cannon_57mm.png | Bin 0 -> 52644 bytes
+ .../cannon_world/aircraft_cannon_75mm.json         |   1 +
+ .../textures/cannon_world/aircraft_cannon_75mm.png | Bin 0 -> 84890 bytes
+ .../cannon_world/aircraft_cannon_rotary_20mm.json  |   1 +
+ .../cannon_world/aircraft_cannon_rotary_20mm.png   | Bin 0 -> 33754 bytes
+ .../textures/cannon_world/aircraft_hmg_127mm.json  |   1 +
+ .../textures/cannon_world/aircraft_hmg_127mm.png   | Bin 0 -> 21158 bytes
+ .../cannon_world/belly_turret_cannon_30mm.json     |   1 +
+ .../cannon_world/belly_turret_cannon_30mm.png      | Bin 0 -> 60652 bytes
+ .../radaraddon/textures/cannon_world/belt.png      | Bin 0 -> 488 bytes
+ .../cannon_world/heavy_rotary_cannon_30mm.json     |   1 +
+ .../cannon_world/heavy_rotary_cannon_30mm.png      | Bin 0 -> 90268 bytes
+ .../cannon_world/twin_autocannon_30mm.json         |   1 +
+ .../textures/cannon_world/twin_autocannon_30mm.png | Bin 0 -> 36982 bytes
+ tools/ai/tank30/gun_models.py                      |   6 +-
+ tools/ai/tank30/gun_palette.py                     |  59 ++-
+ tools/art/aircraft_cannon.py                       |   6 +-
+ tools/art/aircraft_cannon_57mm.py                  |   4 +-
+ tools/art/aircraft_cannon_75mm.py                  |   8 +-
+ tools/art/aircraft_hmg_127mm.py                    |   2 +-
+ tools/art/belly_turret.py                          |   2 +-
+ tools/art/cannon_paint.py                          |  12 +-
+ tools/art/cannon_pixels.py                         |  82 ++-
+ tools/art/cannon_world.py                          | 417 +++++++++++++++
+ 66 files changed, 2797 insertions(+), 2122 deletions(-)

@@ -1,0 +1,24 @@
+原始 OBJ 面数是几何输入，非运行时统计。新模型按槽位全部占用计算，供弹段已计入总面数。
+
+SINGLE_20    source  5550  fixed+moving 268+32  total 300  feed  70
+SINGLE_30    source  5690  fixed+moving 256+32  total 288  feed  70
+ROTARY_20    source  8835  fixed+moving 304+40  total 344  feed  98
+HEAVY        source 10327  fixed+moving 350+44  total 394  feed 110
+TWIN         source  7268  fixed+moving 310+36  total 346  feed  78
+SINGLE_40    source  8621  fixed+moving 328+36  total 364  feed  90
+SINGLE_57    source  8682  fixed+moving 290+32  total 322  feed  74
+SINGLE_75    source 10224  fixed+moving 318+28  total 346  feed  66
+HMG_127      source 10197  fixed+moving 274+36  total 310  feed  82
+BELLY_30     source 10500  fixed+moving 332+40  total 372  feed  86
+
+型号              原始面×8   导出上限×8
+SINGLE_20          44400       2400
+SINGLE_30          45520       2304
+ROTARY_20          70680       2752
+HEAVY              82616       3152
+TWIN               58144       2768
+SINGLE_40          68968       2912
+SINGLE_57          69456       2576
+SINGLE_75          81792       2768
+HMG_127            81576       2480
+BELLY_30           84000       2976

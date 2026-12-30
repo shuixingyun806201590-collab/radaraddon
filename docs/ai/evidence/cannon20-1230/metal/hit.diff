@@ -1,0 +1,125 @@
+diff --git a/src/main/java/com/yourname/radaraddon/audio/IndependentAudioOutput.java b/src/main/java/com/yourname/radaraddon/audio/IndependentAudioOutput.java
+index 0db62002d..a93188dcf 100644
+--- a/src/main/java/com/yourname/radaraddon/audio/IndependentAudioOutput.java
++++ b/src/main/java/com/yourname/radaraddon/audio/IndependentAudioOutput.java
+@@ -10,6 +10,7 @@ import static com.yourname.radaraddon.audio.RadarPcmMixer.*;
+ 
+ /** Only the writer touches Java Sound. Only the loader touches resources and native Vorbis. */
+ public final class IndependentAudioOutput {
++    private static final boolean TRACE_CANNON = Boolean.getBoolean("radaraddon.cannon.audio.log");
+     private static final System.Logger LOG = System.getLogger("radaraddon.audio");
+     private static final AudioFormat FORMAT = new AudioFormat(RATE, 16, 2, true, false);
+     private static final RadarSoundCatalog.Resources BUILTIN = (ns, path) -> {
+@@ -149,6 +150,9 @@ public final class IndependentAudioOutput {
+                     if (r.generation != seen) { r.handle.finish(); continue; }
+                     mixer.play(r.handle, clip.samples(), clip.volume(), clip.pitch(), clip.range() * r.distanceScale,
+                             r.delay - Math.max(0, clock - r.submitted));
++                    if (TRACE_CANNON && r.name.startsWith("cannon_mix.blast.") && r.handle.active())
++                        LOG.log(System.Logger.Level.INFO, "[CANNON_PCM] mixer event=" + r.name
++                                + " asset=" + clip.asset().replace(":", ":sounds/") + " reach=" + clip.range());
+                 }
+                 if (seen != generation) continue;
+                 try {
+diff --git a/src/main/java/com/yourname/radaraddon/audio/RadarSoundCatalog.java b/src/main/java/com/yourname/radaraddon/audio/RadarSoundCatalog.java
+index ea229275d..bfd87d3f0 100644
+--- a/src/main/java/com/yourname/radaraddon/audio/RadarSoundCatalog.java
++++ b/src/main/java/com/yourname/radaraddon/audio/RadarSoundCatalog.java
+@@ -16,7 +16,7 @@ public final class RadarSoundCatalog {
+         }
+     }
+     record Variant(String name, boolean event, int weight, double volume, double pitch, boolean stream, double range) {}
+-    record Clip(short[] samples, double volume, double pitch, double range) {}
++    record Clip(short[] samples, double volume, double pitch, double range, String asset) {}
+     private final Resources resources;
+     private final RandomGenerator random;
+     private final Set<String> loaded = new HashSet<>();
+@@ -161,6 +161,6 @@ public final class RadarSoundCatalog {
+                 cache.remember(key, samples);
+             }
+         }
+-        return new Clip(samples, v.volume, v.pitch, v.range);
++        return new Clip(samples, v.volume, v.pitch, v.range, key);
+     }
+ }
+diff --git a/src/main/java/com/yourname/radaraddon/cannon/AutocannonShot.java b/src/main/java/com/yourname/radaraddon/cannon/AutocannonShot.java
+index 6dfeaae66..6b70bb60a 100644
+--- a/src/main/java/com/yourname/radaraddon/cannon/AutocannonShot.java
++++ b/src/main/java/com/yourname/radaraddon/cannon/AutocannonShot.java
+@@ -180,7 +180,7 @@ public final class AutocannonShot {
+             Vec3 face = local == null ? null : HitSfxService.faceNormal(storage,local,pos,flight);
+             if (face != null) normal = ship == null ? face : VsPhysics.directionToWorld(ship,face,false);
+             if (normal == null) normal = flight.normalize().scale(-1);
+-            debris = WeaponDestructionService.damageCell(storage, pos, profile.direct(ammo, armored), true);
++            debris = WeaponDestructionService.cannonContact(storage, pos, profile.direct(ammo, armored));
+         }
+         var kind = CannonImpact.contact(ammo, material, debris || direct != null && ammo == CannonAmmo.APHE,
+                 flight.normalize().dot(normal));
+@@ -229,7 +229,7 @@ public final class AutocannonShot {
+                 LevelChunk chunk = loaded(storage, cell);
+                 if (chunk != null && !chunk.getBlockState(cell).isAir()
+                         && VsPhysics.shipId(VsPhysics.shipAt(storage, cell)) == targetShip)
+-                    debris = WeaponDestructionService.damageCell(storage, cell, profile.direct(ammo, true), true);
++                    debris = WeaponDestructionService.cannonContact(storage, cell, profile.direct(ammo, true));
+             }
+         }
+         splash(level, at, null, debris);
+diff --git a/src/main/java/com/yourname/radaraddon/cannon/client/CannonEffects.java b/src/main/java/com/yourname/radaraddon/cannon/client/CannonEffects.java
+index 1a332c33a..413af4e78 100644
+--- a/src/main/java/com/yourname/radaraddon/cannon/client/CannonEffects.java
++++ b/src/main/java/com/yourname/radaraddon/cannon/client/CannonEffects.java
+@@ -243,7 +243,8 @@ public final class CannonEffects {
+         }
+         double r=fx.smokeDiameter*.5;
+         Vec3 center=at.add(normal.scale(.29*fx.radius));
+-        spawn(CORE,center,normal,Vec3.ZERO,fx.flashTicks,fx.radius,1,1);
++        boolean small=fx==BlastProfile.COMPACT || fx==BlastProfile.MEDIUM;
++        spawn(small ? EMBER : CORE,center,small ? Vec3.ZERO : normal,Vec3.ZERO,fx.flashTicks,fx.radius,1,1);
+         if (quality==0) return;
+         boolean compact=fx==BlastProfile.COMPACT;
+         spawn(SOOT,center,normal.scale(.036),Vec3.ZERO,fx.smokeTicks,r,compact ? .65 : .84,.64);
+@@ -256,12 +257,12 @@ public final class CannonEffects {
+             spawn(SOOT,center,lift,Vec3.ZERO,
+                     fx.smokeTicks*(.77+.23*k),r*(.60+.17*k),compact ? .49 : .84,.79);
+         }
+-        if (normal.y>.55) {
+-            int count=(compact ? 2 : 4)*quality;
++        if (!small && normal.y>.55) {
++            int count=4*quality;
+             for (int i=0; i<count; i++) {
+                 double a=phase+i*(2*Math.PI/count)+noise()*.13;
+                 Vec3 drift=new Vec3(Math.cos(a),.078,Math.sin(a)).scale(vary(.29*r));
+-                spawn(SOIL,at,drift,Vec3.ZERO,.54*fx.smokeTicks,.48*r,compact ? .31 : .53,.74);
++                spawn(SOIL,at,drift,Vec3.ZERO,.54*fx.smokeTicks,.48*r,.53,.74);
+             }
+         }
+         sparks(at,normal,fx,quality==2 ? fx.sparks : fx.sparks/2);
+diff --git a/src/main/java/com/yourname/radaraddon/destruction/WeaponDestructionService.java b/src/main/java/com/yourname/radaraddon/destruction/WeaponDestructionService.java
+index 1d3f1fc0d..19ec6b714 100644
+--- a/src/main/java/com/yourname/radaraddon/destruction/WeaponDestructionService.java
++++ b/src/main/java/com/yourname/radaraddon/destruction/WeaponDestructionService.java
+@@ -98,6 +98,15 @@ public final class WeaponDestructionService extends SavedData {
+     /** Exact-cell damage for heat and a resolved kinetic contact. Position is a storage cell,
+      * never a guessed world coordinate. The caller owns penetration energy, this owns settlement. */
+     public static boolean damageCell(ServerLevel level,BlockPos pos,double amount,boolean immediate){
++        return damageCell(level,pos,amount,immediate,false);
++    }
++
++    /** Keep protection events, but let the shot's own packet supply all audiovisual feedback. */
++    public static boolean cannonContact(ServerLevel level,BlockPos pos,double amount){
++        return damageCell(level,pos,amount,true,true);
++    }
++
++    private static boolean damageCell(ServerLevel level,BlockPos pos,double amount,boolean immediate,boolean customFeedback){
+         if(!level.getServer().isSameThread())throw new IllegalStateException("Contact damage requires server thread");
+         if(amount<1||!Double.isFinite(amount)||!VsPhysics.isLiveLevel(level)
+             ||level.getChunkSource().getChunkNow(pos.getX()>>4,pos.getZ()>>4)==null)return false;
+@@ -117,7 +126,8 @@ public final class WeaponDestructionService extends SavedData {
+         job.domains.add(domain);
+         var cell=service.sample(level,job,domain,pos);if(cell==null||cell==EMPTY||cell.hardness==Double.MAX_VALUE){INDEX.remove(job);return false;}
+         cell.dose=amount;cell.kinetic=true;job.ray=request.profile().rays();job.contact=true;
+-        if(MinecraftForge.EVENT_BUS.post(new ExplosionEvent.Start(level,descriptor(level,request,domain.origin)))){INDEX.remove(job);return false;}
++        job.customFeedback=customFeedback;
++        if(MinecraftForge.EVENT_BUS.post(new ExplosionEvent.Start(level,descriptor(level,request,domain.origin,customFeedback)))){INDEX.remove(job);return false;}
+         if(immediate){
+             job.commits=new ArrayList<>(List.of(cell));service.filterEvents(level,job);
+             if(!cell.committed)service.commit(level,job,cell);
