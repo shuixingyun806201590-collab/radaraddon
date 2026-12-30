@@ -54,21 +54,65 @@ public final class SoldierField {
         add(r,b[6],-31*guard,11*sway,-10*guard);
     }
 
-    private void distress(SoldierRigState r,float age,float flat,int seed) {
+    private float recline,restRoll;
+
+    public float casualtyRoll(){return restRoll;}
+
+    private void distress(SoldierRigState r,float age,float flat,int seed,float dt) {
         int[] b=r.proneNodes;
-        float t=age-pulled, grip=pulse(t,4,50,54), lift=smooth(t/50)*grip;
-        float pant=wave(age*.78+seed%11);
-        float wave=pulse((age+Math.floorMod(seed,59))%59,13,25,48);
-        float reach=(wave*(1-grip)+grip)*flat;
-        float bearing=towards/58;
-        shift(r,r.torso,0,.014f*pant*flat,(.022f*pant+.13f*lift)*flat);
-        add(r,r.spine,(4*pant+28*lift)*flat,0,(4*wave-9*lift)*flat);
-        add(r,b[7],(12+5*wave+6*lift)*flat,towards*.6f*flat,4*wave*flat);
-        arm(r,b[5],126+18*grip+7*pant,-14+35*bearing,8*wave,reach);
-        arm(r,r.leftForearm,55-22*grip,8*pant,-32-13*pant,reach);
-        arm(r,b[4],32,-32,-7,lift*flat);
-        arm(r,r.rightForearm,70,0,12,lift*flat);
-        shift(r,b[6],0,-.08f*lift,.09f*lift);
+        float t=age-pulled;
+        recline=follow(recline,t>=0 && t<=52 ? 0 : 1,dt,16);
+        float rest=smooth(recline),w=flat*rest,grip=flat*(1-rest);
+        float lift=smooth((t-10)/40);
+        float breath=wave(age*.16+Math.floorMod(seed,43));
+        float ask=pulse((age+Math.floorMod(seed,112))%112,21,28,60);
+        float look=wave(age*.045+Math.floorMod(seed,19));
+        int variant=Math.floorMod(seed,4);
+        restRoll=switch(variant){case 0 -> 162*w;case 1 -> 86*w;case 2 -> -168*w;default -> 0;};
+        shift(r,r.torso,0,.002f*breath*w,.004f*breath*w);
+        switch(variant){
+            case 0 -> { // Supine, one hand on the abdomen.
+                arm(r,r.spine,-5-breath,0,-4,w);
+                arm(r,b[7],-11,12+5*look,3,w);
+                arm(r,b[0],41,0,-7,w);arm(r,b[2],-78,0,0,w);
+                arm(r,b[1],4,0,10,w);arm(r,b[3],-6,0,0,w);
+                arm(r,b[4],24,-18,-6,w);arm(r,r.rightForearm,78,-32,49,w);
+                arm(r,b[5],8+34*ask,6,30,w);arm(r,r.leftForearm,12+18*ask,0,-10,w);
+            }
+            case 1 -> { // Side curl.
+                arm(r,r.spine,-17-breath,0,3,w);
+                arm(r,b[7],-19,2*look,9,w);
+                for(int i=0;i<2;i++){
+                    arm(r,b[i],46-14*i,0,i==0?-4:3,w);
+                    arm(r,b[i+2],-67+14*i,0,0,w);
+                    arm(r,b[i+4],44+14*i,i==0?-8:8,0,w);
+                    arm(r,i==0?r.rightForearm:r.leftForearm,89-8*i,0,i==0?34:-24,w);
+                }
+            }
+            case 2 -> { // Sit back on the right elbow.
+                arm(r,r.spine,-51-breath,4,9,w);
+                arm(r,b[7],-23,16*look,-6,w);
+                arm(r,b[0],5,0,-13,w);arm(r,b[2],-8,0,0,w);
+                arm(r,b[1],49,0,8,w);arm(r,b[3],-93,0,0,w);
+                arm(r,b[4],-65,4,-20,w);arm(r,r.rightForearm,38,0,9,w);
+                arm(r,b[5],46,18,8,w);arm(r,r.leftForearm,111,16,-40,w);
+            }
+            default -> { // Prone, quiet reach without lifting the trunk.
+                arm(r,r.spine,9+.7f*breath,0,3,w);
+                arm(r,b[7],22+13*ask,towards*.25f+4*look,0,w);
+                arm(r,b[5],124+35*ask,15,12,w);
+                arm(r,r.leftForearm,37-18*ask,0,-19,w);
+            }
+        }
+        if(variant!=3)shift(r,b[6],-.12f*w,-.15f*w,-.32f*w);
+        // All four settle onto the same supporting elbow before rising.
+        arm(r,r.spine,10+28*lift,0,-9*lift,grip);
+        arm(r,b[7],39+6*lift,towards*.45f,0,grip);
+        arm(r,b[5],144,-14+35*towards/58,0,grip);
+        arm(r,r.leftForearm,33,0,-32,grip);
+        arm(r,b[4],32,-32,-7,grip);
+        arm(r,r.rightForearm,70,0,12,grip);
+        shift(r,b[6],0,-.08f*lift*grip,.09f*lift*grip);
     }
 
     public boolean receive(byte cue,int tick){
@@ -141,6 +185,8 @@ public final class SoldierField {
 
     public void apply(SoldierRigState r,int pose,int seed,float age,float dt,boolean moving,
                       boolean busy,boolean handsBusy,float health){
+        restRoll=0;
+        if(!bleeding || pose!=SoldierPose.DOWNED)recline=0;
         boolean blocked=busy || pose==SoldierPose.THROW || r.landingWeight>0;
         available=follow(available,blocked?0:1,dt,4);
         if(blocked){
@@ -182,7 +228,7 @@ public final class SoldierField {
         add(r,b[7],10*drop,0,0);
         if(pose==SoldierPose.DOWNED){
             if(bleeding){
-                distress(r,age,flat*available,seed);
+                distress(r,age,flat*available,seed,dt);
                 return;
             }
             float carried=pulse(age-pulled,2,12,17)*flat;

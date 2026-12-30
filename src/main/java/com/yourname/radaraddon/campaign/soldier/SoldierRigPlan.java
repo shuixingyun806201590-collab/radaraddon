@@ -13,7 +13,7 @@ public final class SoldierRigPlan {
     public static final String[] NAMES = {"stand", "run", "walklow", "strafel", "strafer", "crouch", "hold", "aim", "reload", "highready", "signal", "throw"};
     /** One stride cycle of the lower loop clips, in clip ticks (1 s); blocks per cycle per clip (4 x reach). */
     public static final float CYCLE_TICKS = 20;
-    public static final double[] STRIDE = {0, 2.05, 1.35, 0.64, 0.64, 0};
+    public static final double[] STRIDE = {0, 2.55, 1.35, 0.64, 0.64, 0};
     /** SOLDIER-ANIM2 (card 3.2, r6 S1): the longest blend into the hand sign (its 20 ticks keep the hand up >= 4). */
     public static final int SIGNAL_BLEND_MAX = 6;
 

@@ -94,8 +94,8 @@ public final class SoldierFlourish {
     // Ten samples per stride, starting at left heel contact.
     private static final float[] WALK_HIP={24,14,2,-10,-20,-14,2,18,30,28};
     private static final float[] WALK_KNEE={-12,-18,-14,-10,-22,-44,-52,-38,-18,-10};
-    private static final float[] RUN_HIP={34,20,2,-18,-32,-22,4,28,42,38};
-    private static final float[] RUN_KNEE={-18,-28,-20,-14,-34,-72,-82,-58,-24,-14};
+    private static final float[] RUN_HIP={40,24,6,-12,-23,-12,14,39,52,48};
+    private static final float[] RUN_KNEE={-18,-28,-22,-15,-28,-50,-61,-47,-29,-18};
 
     // Periodic cubic Hermite interpolation with shared tangents at the seam.
     private static float cycle(float[] keys,int i,float t) {
@@ -169,19 +169,19 @@ public final class SoldierFlourish {
         float lean=(6*set+9*aim+6*knee+run*(4+2*sprint)+4*side+5*load)*upright;
         float roll=(-.58f*r.lastLean-10*r.bank+3*sway+2*knee+2*observe)*upright;
         float dash=sprint*run*upright;
-        float twist=-5*sway*(1-dash)-7*beat*dash;
-        add(r,r.spine,-lean+breath*idle-13*dash,twist+6*observe,roll);
+        float twist=-5*sway*(1-dash)-4*beat*dash;
+        add(r,r.spine,-lean+breath*idle-5*dash,twist+6*observe,roll);
         add(r,b[7],lean-6*aim*upright+2*breath*idle,23*observe+3*sway,-roll*.68f-6*aim*upright);
         float mount=aim*upright;
         boolean tube=SoldierKind.launcher(r.kind);
         if (dash>0) {
             float swing=beat*dash, bob=(2*beat*beat-1)*dash;
-            add(r,b[7],13*dash,4*swing,-2*swing);
-            float pitch=tube ? 12*dash+bob : -9*dash+4*bob;
-            float turn=tube ? 2*swing : -12*dash+4*swing;
-            float tilt=tube ? swing : 12*dash+4*swing;
+            add(r,b[7],5*dash,2*swing,-swing);
+            float pitch=tube ? 12*dash+bob : -7*dash+2*bob;
+            float turn=tube ? 2*swing : -11*dash+2*swing;
+            float tilt=tube ? swing : 10*dash+2*swing;
             for (int i=4;i<=6;i++) {
-                shift(r,b[i],.026f*swing,(tube?.008f:-.061f)*dash+.016f*bob,.031f*dash);
+                shift(r,b[i],.014f*swing,(tube?.008f:-.05f)*dash+.009f*bob,.019f*dash);
                 add(r,b[i],pitch,turn,tilt);
             }
             if (!tube) {
@@ -199,6 +199,17 @@ public final class SoldierFlourish {
             shift(r,b[i],.014f*mount,up*(i==5?.53f:.64f),-.01f*mount);
             add(r,b[i],(tube?2:i==5?6:9)*mount,0,0);
         }
+    }
+
+    // Clamp the displayed local pitch, including the bind pose, acceleration and residual blend.
+    public static void sprintLimit(SoldierRigState r) {
+        if(r.spine<0 || r.flat>0 || r.rush<=0)return;
+        int i=r.spine*9+3;
+        float angle=r.frame[i]+r.rests[r.spine*3];
+        angle-=360*Math.round(angle/360);
+        float correction=Math.max(0,-17-angle)*smooth(r.rush*2);
+        r.frame[i]+=correction;
+        add(r,r.proneNodes[7],-correction,0,0);
     }
 
     // Run to prone (01:51). Compress, catch the weight on the free hand,
@@ -260,7 +271,7 @@ public final class SoldierFlourish {
         float roll = stroke*flat;
         // Square the shoulders to the ground. Applying pitch to the standing rig's
         // 40-70 degree torso yaw used to swing the muzzle across the supporting arm.
-        float lift=10-breath-.8f*r.crawl;
+        float lift=down?10:10-breath-.8f*r.crawl;
         float kick=down?0:r.proneKick;
         add(r,r.spine,lift*flat-9*support,0,4*roll);
         arm(r,r.torso,0,0,0,flat);

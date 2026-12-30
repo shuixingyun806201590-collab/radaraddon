@@ -381,10 +381,11 @@ public final class SoldierRigRenderer {
             // Rotate about the hips, moving their actual support point through
             // the knee, hand and chest contacts rather than orbiting the feet.
             boolean rolling=!dead && want==SoldierPose.PRONE;
-            float lift=rolling?s.fieldPose.rollLift(age):0;
+            float restRoll=!dead && want==SoldierPose.DOWNED?s.fieldPose.casualtyRoll():0;
+            float lift=rolling?s.fieldPose.rollLift(age):.045f*Math.abs(Mth.sin(restRoll*Mth.DEG_TO_RAD));
             pose.translate(0,SoldierFlourish.hipHeight(r.flat)+lift,SoldierFlourish.hipTravel(r.flat));
             pose.mulPose(Axis.XP.rotationDegrees(-90f * drop));
-            if(rolling)pose.mulPose(Axis.YP.rotationDegrees(s.fieldPose.rollDegrees(age)));
+            if(rolling || restRoll!=0)pose.mulPose(Axis.YP.rotationDegrees(rolling?s.fieldPose.rollDegrees(age):restRoll));
             pose.translate(0,-.75f,0);
         }
         int kit=s.kit(),at=r.proneNodes[6]*SoldierRig.STRIDE;
@@ -400,6 +401,8 @@ public final class SoldierRigRenderer {
         }
         if (r.inertia!=null) r.inertia.apply(r.frame,motionDt,want,r.lowerClip,r.upperClip,
                 s.fieldPose.actionKey(age)*4+(replace?1:0)+(grenade?2:0));
+        if(!dead && moving && !grenade && !s.isPassenger() && want==SoldierPose.RUSH && !s.action.busy(age))
+            SoldierFlourish.sprintLimit(r);
         boolean masked = SoldierWardrobe.masked(s, base, r.frame);
         boolean dressed = SoldierWardrobe.draw(s, base, r, level, pose, buffers, light, overlay, masked);
         boolean drawn = dressed || SamModels.drawSoldierRig(base, r.frame, level, SoldierLod.EDGE, pose, buffers, light, overlay, masked);
