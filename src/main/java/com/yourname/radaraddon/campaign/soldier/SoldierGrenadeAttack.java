@@ -19,6 +19,7 @@ public final class SoldierGrenadeAttack {
     }
     private long observedAt = -1, activeSeenAt = -1;
     private SoldierGrenadeGate reservation;
+    private BuildingBreachCoordinator breach;
 
     public SoldierGrenadeAttack(SoldierMob body) { this.body = body; }
 
@@ -46,13 +47,14 @@ public final class SoldierGrenadeAttack {
             if (!permitted || (!body.hasGrenadeKit() && !state.released()) || squad == null
                     || reservation != squad.grenades || smokeBusy) { cancel(now); return; }
             if (!state.released()) {
-                LivingEntity enemy = SoldierGrenadeThrow.target(level, body, activeTarget);
-                if (enemy == null || !SoldierGrenadeRules.fresh(now, activeSeenAt)
+                LivingEntity enemy = breach!=null?null:SoldierGrenadeThrow.target(level, body, activeTarget);
+                if ((breach!=null?!breach.pending(body):enemy == null || !SoldierGrenadeRules.fresh(now, activeSeenAt))
                         || !reservation.owns(body.getUUID(), now)) { cancel(now); return; }
                 if (state.due(now)) {
                     // The target and every arc / friendly check are redone on this release tick.
-                    SoldierGrenadePlan plan = SoldierGrenadeThrow.plan(level, body, enemy, predicted(activeTarget, activePoint, activeSeenAt, now));
+                    SoldierGrenadePlan plan = breach!=null?SoldierGrenadeThrow.room(level,body,activePoint):SoldierGrenadeThrow.plan(level, body, enemy, predicted(activeTarget, activePoint, activeSeenAt, now));
                     if (plan == null || !SoldierGrenadeThrow.toss(level, body, plan)) { cancel(now); return; }
+                    if(breach!=null)breach.release(now);
                     state.commitRelease(now);
                     reservation.released(body.getUUID(), now);
                 }
@@ -61,6 +63,18 @@ public final class SoldierGrenadeAttack {
             return;
         }
         body.syncGrenadeState();
+        if(squad!=null && SquadTactics.of(squad).clearing(body)){
+            if(!permitted || smokeBusy || !body.onGround() || Math.floorMod(now+body.getId(),5)!=0)return;
+            var entry=SquadTactics.of(squad).breach;
+            Vec3 point=entry.order(body,SquadTactics.of(squad).mark,now);
+            if(point==null || !SoldierPathBudget.cover(now) || !squad.grenades.reserve(body.getUUID(),now))return;
+            reservation=squad.grenades;
+            if(SoldierGrenadeThrow.room(level,body,point)==null || !state.begin(now)){
+                clearReservation();return;
+            }
+            breach=entry;activePoint=point;entry.announce(body,point);body.syncGrenadeState();
+            return;
+        }
         if (!permitted || smokeBusy || squad == null || !body.hasGrenadeKit() || body.kind() != SoldierKind.RIFLE
                 || body.grenadier() || !state.ready(now) || !SoldierGrenadeRules.fresh(now, observedAt)
                 || Math.floorMod(now + body.getId(), SoldierGrenadeRules.CHECK_INTERVAL) != 0) return;
@@ -88,6 +102,7 @@ public final class SoldierGrenadeAttack {
     }
 
     private void clearReservation() {
+        if(breach!=null){breach.cancel(body);breach=null;}
         if (reservation != null) reservation.cancel(body.getUUID());
         reservation = null;
         activeTarget = null;

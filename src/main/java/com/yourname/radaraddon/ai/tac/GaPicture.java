@@ -5,6 +5,8 @@ package com.yourname.radaraddon.ai.tac;
  * data class, public fields (mirrored field for field in tools/ai/tac_viewer.html, block ga_planner).
  */
 public final class GaPicture {
+    public boolean city;
+    public TacV entry;
 	/** Game time, seconds. */
 	public double t;
 	public TacV pos = TacV.ZERO, vel = TacV.ZERO, nose = new TacV(0, 0, 1);

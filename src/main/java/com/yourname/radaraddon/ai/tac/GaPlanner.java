@@ -231,13 +231,14 @@ public final class GaPlanner {
 		double r = rel.len(), rh = relH.len(), offNose = nose.flat().angle(relH);
 		double bearing = Math.atan2(-relH.x, -relH.z);
 		// 5 a new target: start a pass
+        double dive=p.city?950:DIVE_START;
 		if (m.phase == GaMode.PATROL) {
-			if (rh > ORBIT_RADIUS * 1.5) setPhase(m, GaMode.APPROACH, p.t);
-			else if (!p.hold && rh < DIVE_START && offNose < BAD_ANGLE && p.agl > 2 * PULL_FLOOR) startDive(p, m, bearing);
+			if (rh > (p.city?950:ORBIT_RADIUS * 1.5)) setPhase(m, GaMode.APPROACH, p.t);
+			else if (!p.hold && rh < dive && offNose < BAD_ANGLE && p.agl > 2 * PULL_FLOOR) startDive(p, m, bearing);
 			else startOrbit(p, m, bearing);
 		}
 		if (m.phase == GaMode.APPROACH) {
-			if (rh < (p.hold ? HOLD_RANGE : DIVE_START)) {
+			if (rh < (p.hold ? HOLD_RANGE : dive)) {
 				if (!p.hold && offNose < BAD_ANGLE) startDive(p, m, bearing);
 				else startOrbit(p, m, bearing);
 			} else {
@@ -407,9 +408,9 @@ public final class GaPlanner {
 		if (m.phase == GaMode.EGRESS) {
 			TacV h = new TacV(Math.sin(m.passHeading), 0, Math.cos(m.passHeading));
 			boolean low = p.jdam || p.bomb || p.nuke;
-			if (rh > (low ? JDAM_EXTEND : EGRESS_RANGE) && relH.dot(h) < 0 || p.t - m.phaseSince > EGRESS_MAX) startOrbit(p, m, bearing);
+			if (rh > (p.city?420:low ? JDAM_EXTEND : EGRESS_RANGE) && relH.dot(h) < 0 || p.t - m.phaseSince > (p.city?10:EGRESS_MAX)) startOrbit(p, m, bearing);
 			else {
-				double climb = low ? jdamHold(p.agl) : m.sideBreak ? BLOCK_CLIMB : EGRESS_CLIMB;
+				double climb = p.city?orbitHold(p,rh):low ? jdamHold(p.agl) : m.sideBreak ? BLOCK_CLIMB : EGRESS_CLIMB;
 				GaCommand c = new GaCommand(GaMode.EGRESS, h.add(new TacV(0, climb, 0)).unit(), p.bomb ? cruise + BOOST_ADD : vmax,
 						(p.bomb ? "飞越加速拉开 " : p.jdam ? "拉开距离 " : m.sideBreak ? "前方有遮挡，侧飞脱离 " : "飞越脱离 ") + Math.round(rh) + " m");
 				c.boost = p.bomb;
@@ -422,15 +423,15 @@ public final class GaPlanner {
 		}
 		// ORBIT: round the target until the bearing comes to the new attack angle, then turn in
 		boolean low = p.jdam || p.bomb || p.nuke;
-		double since = p.t - m.phaseSince, diff = wrap(m.attackBearing - bearing), radius = p.hold ? HOLD_RANGE : low ? JDAM_ORBIT : ORBIT_RADIUS;
+		double since = p.t - m.phaseSince, diff = wrap(m.attackBearing - bearing), radius = p.hold ? HOLD_RANGE : p.city?450:low ? JDAM_ORBIT : ORBIT_RADIUS;
 		// JH-2: a dive from here must start no steeper than ENTRY_MAX (the orbit's height is brought there first)
-		boolean entry = low || Math.atan2(p.pos.y - p.tpos.y, rh) <= ENTRY_MAX;
+		boolean entry = p.city && since>=10 || low || Math.atan2(p.pos.y - p.tpos.y, rh) <= ENTRY_MAX;
 		// Deep valleys / excess lift may prevent descending safely. Gain horizontal distance, never waive the angle limit.
-		if (!low && !p.hold && !entry && since >= ENTRY_WAIT)
+		if (!p.city && !low && !p.hold && !entry && since >= ENTRY_WAIT)
 			return new GaCommand(GaMode.ORBIT, out.add(new TacV(0, orbitHold(p, rh), 0)).unit(), cruise, "进场过陡，拉开后重试");
-		if (!p.hold && since >= ORBIT_MIN && rh > radius * 0.6 && (Math.abs(diff) < TURN_IN_TOL || since > ORBIT_MAX) && entry) {
+		if (!p.hold && since >= ORBIT_MIN && (p.city?rh>425:rh>radius*.6) && ((p.entry!=null?p.entry.sub(p.pos).flat().len()<170:Math.abs(diff)<TURN_IN_TOL) || since >= (p.city?12:ORBIT_MAX)) && entry) {
 			// let go from the formation hold, far out: approach first, the pass starts DIVE_START m out as ever
-			if (rh > DIVE_START * HOLD_APPROACH && (low || since < ENTRY_WAIT)) {
+			if (rh > dive * HOLD_APPROACH && (low || since < ENTRY_WAIT)) {
 				setPhase(m, GaMode.APPROACH, p.t);
 				return new GaCommand(GaMode.APPROACH, relH.unit().add(new TacV(0, low ? jdamHold(p.agl) : hold(p.agl, APPROACH_AGL), 0)).unit(), cruise + APPROACH_ADD,
 						"编队集结完毕，进场 " + Math.round(rh) + " m");
@@ -440,7 +441,13 @@ public final class GaPlanner {
 		}
 		TacV tangent = new TacV(out.z, 0, -out.x).scale(m.orbitSide);
 		TacV dirH = tangent.add(out.scale((radius - rh) / radius)).unit();
-		double climb = low ? jdamHold(p.agl) : p.hold ? hold(p.agl, ORBIT_AGL) : orbitHold(p, rh);
+        if(p.city && p.entry!=null && since>1 && p.entry.sub(p.pos).flat().len()>120){
+            TacV line=p.entry.sub(p.pos).flat().unit();
+            // Hold the near edge of the turn instead of crossing the target before lining up.
+            double radial=TacPlanner.clamp((490-rh)/110,-.15,1);
+            dirH=line.dot(out)<radial?tangent.add(out.scale(radial)).unit():line;
+        }
+        double climb = p.city?orbitHold(p,rh):low ? jdamHold(p.agl) : p.hold ? hold(p.agl, ORBIT_AGL) : orbitHold(p, rh);
 		return new GaCommand(GaMode.ORBIT, dirH.add(new TacV(0, climb, 0)).unit(), p.hold ? cruise - HOLD_SLOW : cruise,
 				"盘旋 " + Math.round(rh) + " m，离进入角还差 " + Math.round(Math.abs(diff) / DEG) + "°，高出目标 " + Math.round(p.pos.y - p.tpos.y) + " m");
 	}
@@ -492,11 +499,12 @@ public final class GaPlanner {
 	 * so the new angle holds after a side-break too (10-25 tower run: 22 degrees off when measured from where the break left us).
 	 */
 	static void startOrbit(GaPicture p, GaMemory m, double bearing) {
+        double turn=p.city?45*DEG:REATTACK_TURN;
 		if (m.passes == 0) {
 			m.orbitSide = -m.orbitSide;
-			m.attackBearing = wrap(bearing + m.orbitSide * REATTACK_TURN);
+			m.attackBearing = wrap(bearing + m.orbitSide * turn);
 		} else {
-			double d1 = wrap(m.diveBearing + REATTACK_TURN - bearing), d2 = wrap(m.diveBearing - REATTACK_TURN - bearing);
+			double d1 = wrap(m.diveBearing + turn - bearing), d2 = wrap(m.diveBearing - turn - bearing);
 			double a1 = Math.abs(d1), a2 = Math.abs(d2);
 			double other = m.orbitSide > 0 ? (d1 < 0 ? d1 : d2) : (d1 >= 0 ? d1 : d2);
 			double d = a1 < a2 - 1e-9 ? d1 : a2 < a1 - 1e-9 ? d2 : other;
@@ -517,6 +525,7 @@ public final class GaPlanner {
 	 */
 	static double orbitHold(GaPicture p, double rh) {
 		double leadRange = rh / (1 + p.tvel.flat().len() / Math.max(1, cruise(p)));
+        if(p.city)return TacPlanner.clamp((Math.max(p.tpos.y+130,p.pos.y-p.agl+95)-p.pos.y)*ORBIT_K,-ORBIT_SINK,.24);
 		double want = Math.max(p.tpos.y + leadRange * Math.tan(ENTRY_LOS), p.pos.y - p.agl + ORBIT_FLOOR);
 		return TacPlanner.clamp((want - p.pos.y) * ORBIT_K, -ORBIT_SINK, 0.2);
 	}

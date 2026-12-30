@@ -23,6 +23,7 @@ public final class CampaignSiegeData extends SavedData {
     public boolean activeMission(int town){return siege.containsKey(town);}
     final java.util.Set<Integer> taken = new java.util.HashSet<>();
     final long[] helicopter = new long[CampaignCityData.SLOTS];
+    final long[] interceptor=new long[CampaignCityData.SLOTS];
 
     void observeHelicopter(int slot, boolean live, long now) {
         long next=com.yourname.radaraddon.campaign.siege.SiegeHeliClock.observe(helicopter[slot],live,now);
@@ -50,6 +51,7 @@ public final class CampaignSiegeData extends SavedData {
         t.putInt("schema", SCHEMA);
         fronts.save(t);raid.save(t);territory.save(t);
         t.putLongArray("helicopterSlot",helicopter);
+        t.putLongArray("interceptor",interceptor);
         if(!escorts.isEmpty()){
             var list=new net.minecraft.nbt.ListTag();
             escorts.forEach((slot,v)->list.add(v.save(slot)));
@@ -92,6 +94,8 @@ public final class CampaignSiegeData extends SavedData {
         }
         long[] timers=t.getLongArray("helicopterSlot");
         System.arraycopy(timers,0,d.helicopter,0,Math.min(timers.length,d.helicopter.length));
+        long[] cap=t.getLongArray("interceptor");
+        System.arraycopy(cap,0,d.interceptor,0,Math.min(cap.length,d.interceptor.length));
         d.fronts.load(t);d.raid.load(t);d.territory.load(t,d.taken);
         return d;
     }

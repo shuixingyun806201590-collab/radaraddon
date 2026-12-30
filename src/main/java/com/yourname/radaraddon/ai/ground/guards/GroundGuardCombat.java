@@ -260,7 +260,10 @@ public final class GroundGuardCombat {
                 state.review.resetAim();
             }
         }
-        GroundIfvTarget target = state.target;
+        GroundIfvTarget wall=!locked && !giant && state.gun instanceof GroundGuardCannon
+            ?state.link.select(state,support,now,mainReach(state)):null;
+        GroundIfvTarget target = wall!=null?wall:state.target;
+        if(wall!=null)state.upper=false;
         state.motion.contact(target, now);
         boolean acquired = target != null && state.gate.observe(now, target.key(), true, true);
         if (target != null && target.shipId() > 0 && GroundGuardRules.cannon(state.model))
@@ -297,7 +300,7 @@ public final class GroundGuardCombat {
             return;
         }
         // Revalidate the ownership feed immediately before the actual shot, then its curved native trajectory.
-        GroundIfvTarget current = GroundIfvTargets.refresh(level, id, state.center, mainReach(state), target);
+        GroundIfvTarget current = wall!=null?wall:GroundIfvTargets.refresh(level, id, state.center, mainReach(state), target);
         if (current != null && state.upper) current = upperPoint(state, current);
         int allowed = 0;
         boolean anyClear = false;
@@ -305,9 +308,9 @@ public final class GroundGuardCombat {
             int index = Integer.numberOfTrailingZeros(bits);
             Vec3[] path = state.gun.path(index);
             boolean sight = current != null && path != null && path.length >= 2
-                    && (state.indirect || clearTo(state, path[0], current, state.upper));
-            boolean clear = sight && pathClear(state, path, current.shipId());
-            boolean lane = clear && friendlyClear(state,path,current);
+                    && (wall!=null || state.indirect || clearTo(state, path[0], current, state.upper));
+            boolean clear = sight && pathClear(state, path, current.shipId(),wall);
+            boolean lane = clear && friendlyClear(state,path,wall==null?current:null);
             anyClear |= clear;
             if (!clear) state.laneBlocked++;
             else if (!lane) state.friendlyBlocked++;
@@ -318,8 +321,9 @@ public final class GroundGuardCombat {
             if (!anyClear && canCheckUpper(state, target)) state.upper = true;
             failed(state, target, now, true, !anyClear ? "炮口或弹道受阻" : "友军挡线"); return;
         }
-        int fired = Integer.bitCount(state.gun.fireBarrels(allowed));
+        int fired = Integer.bitCount(state.gun.fireBarrels(wall==null?allowed:Integer.lowestOneBit(allowed)));
         if (fired != 0) {
+            if(wall!=null)state.link.fired(now);
             if(giant)N1000BatterySensor.fired(level,id);
             if(state.indirect)RadarAddonMod.LOGGER.info("[N1000] indirect ship={} observer={} target={} range={} allowed={} realShots={}",
                     id,validMark(state,current)?state.spotter:"self",current.key(),Math.round(current.position().distanceTo(state.center)),allowed,fired);
@@ -465,7 +469,7 @@ public final class GroundGuardCombat {
         GroundIfvTarget retained = best != null ? best : current;
         state.nextReview = now + (more ? 1 : retained != null && retained.shipId() == 0 ? 5 : 16);
         if (best == null && current != null) return; // Keep uninterrupted aim and reload on routine review.
-        state.target = best; state.upper = upper; state.gate.clear(); state.review.resetAim();
+        state.target = best; state.upper = upper; if(best!=null)state.gate.clear(); state.review.resetAim();
     }
 
     private static boolean canCheckUpper(GroundGuardState state, GroundIfvTarget contact) {
@@ -523,7 +527,7 @@ public final class GroundGuardCombat {
     }
 
     private static void updateDevices(GroundGuardState state, long now, boolean support, boolean acquired) {
-        GroundIfvTarget target = support && state.focus == null ? infantry(state, now) : null;
+        GroundIfvTarget target = infantry(state, now);
         // A separate NPC contact survives a main-target change. Devices still validate visibility,
         // identity and the full friendly path before every action.
         state.infantry = target;
@@ -538,7 +542,7 @@ public final class GroundGuardCombat {
                     GroundGuardRules.RANGE, state.infantry);
             if (current != null && visible(state, eye, current.position())) return current;
         }
-        if (state.target != null && state.target.npc() && visible(state, eye, state.target.position())) return state.target;
+        if (state.target != null && state.target.shipId()==0 && visible(state, eye, state.target.position())) return state.target;
         if (now < state.nextInfantryScan) return null;
         state.nextInfantryScan = now + GroundGuardRules.SCAN_INTERVAL;
         int count = GroundIfvTargets.gatherNearest(state.level, state.shipId, state.center,
@@ -548,7 +552,7 @@ public final class GroundGuardCombat {
         for (int i = 0; i < count && checked < SIGHT_CHECKS_PER_TICK; i++) {
             state.infantryCursor %= count;
             GroundIfvTarget candidate = state.candidates[state.infantryCursor++];
-            if (!candidate.npc()) continue;
+            if (candidate.shipId()!=0) continue;
             checked++;
             if (visible(state, eye, candidate.position())) { found = candidate; break; }
         }
@@ -585,13 +589,18 @@ public final class GroundGuardCombat {
         return !GroundIfvTargets.friendlyInPath(s.level,s.shipId,Arrays.copyOfRange(path,start,path.length),target);
     }
 
-    private static boolean pathClear(GroundGuardState state, Vec3[] path, long targetShip) {
+    private static boolean pathClear(GroundGuardState state, Vec3[] path, long targetShip,GroundIfvTarget wall) {
         if (path == null || path.length < 2 || path.length > GroundIfvTargets.MAX_PATH_POINTS) return false;
         double left=state.indirect?16:Double.POSITIVE_INFINITY;
         for (int i = 1; i < path.length; i++) {
             Vec3 a = path[i - 1], b = path[i];
             if(!finite(a) || !finite(b))return false;
             double length=a.distanceTo(b);
+            if(wall!=null){
+                double gap=a.distanceTo(wall.position());
+                if(gap<=1.25)return true;
+                if(b.distanceToSqr(wall.position())<=1.25*1.25)left=Math.min(left,gap-1.25);
+            }
             if(length>left)b=a.lerp(b,left/length);
             left-=length;
             state.sightTests++;

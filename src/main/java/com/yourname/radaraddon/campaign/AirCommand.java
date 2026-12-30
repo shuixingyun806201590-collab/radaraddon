@@ -434,7 +434,7 @@ final class AirCommand {
             CampaignBodies.reconcileFlight(l,d,u);
             if(u.alive())AirRoute.second(l,d,u);
         }
-        for(var u:d.units.values())if(u.alive()&&u.kind==CampaignKind.FIGHTER&&u.air==null&&u.supportTown<0
+        for(var u:d.units.values())if(u.alive()&&u.kind==CampaignKind.FIGHTER&&u.air==null&&u.supportTown<0 && !CampaignCitySiege.directedFlight(u)
                 &&!"RETURN".equals(u.task)&&!"EGRESS".equals(u.task)&&!"RAID".equals(u.task)){
             ServerPlayer p=u.hostile==null?null:l.getServer().getPlayerList().getPlayer(u.hostile);
             if(!CampaignFront.nukeBomber(d,u)&&(!cycle.active()||u.hostile!=null&&!fighterPermitted(l,d,u,p))){

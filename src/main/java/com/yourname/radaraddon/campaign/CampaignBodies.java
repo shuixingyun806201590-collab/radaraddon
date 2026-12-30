@@ -182,6 +182,10 @@ public final class CampaignBodies {
     /** -1 leaves ordinary pilots alone. Airport fighters only get their campaign contact. */
     public static long airportFocus(ServerLevel l,long id){
         var u=CampaignRuntime.unit(l,id);
+        if(CampaignCitySiege.interceptor(u)){
+            long idAir=focus(l,id);
+            return permits(l,id,idAir)?idAir:0;
+        }
         if(u==null||u.air==null||!u.air.fighter())return -1;
         long target=focus(l,id);
         return target>0&&permits(l,id,target)?target:0;
@@ -191,6 +195,8 @@ public final class CampaignBodies {
         CampaignUnit u=CampaignRuntime.unit(l,ship);if(u==null)return true;
         CampaignSavedData d=CampaignSavedData.get(l);
         if(!(u.alive()&&u.live()&&!d.paused&&u.fuel>0))return false;
+        if(CampaignCitySiege.interceptor(u))return target>0 && target==CampaignCitySiege.interceptTarget(l,u)
+            && u.armed() && d.clock-u.trackSeen<=80;
         if(u.kind==CampaignKind.FIGHTER&&!d.air.fighterPermitted(l,d,u,u.hostile==null?null:l.getServer().getPlayerList().getPlayer(u.hostile)))return false;
         if(FrontHelicopters.controls(l,u))return FrontHelicopters.permits(u,target);
         long focus=focus(l,ship);
@@ -297,7 +303,8 @@ public final class CampaignBodies {
         double phase=d.clock/2400d+u.group*.9;return u.home.add(Math.cos(phase)*1400,0,Math.sin(phase)*1400);
     }
     public static long focus(ServerLevel l,long ship){
-        CampaignUnit u=CampaignRuntime.unit(l,ship);if(u==null||u.hostile==null)return 0;
+        CampaignUnit u=CampaignRuntime.unit(l,ship);if(CampaignCitySiege.interceptor(u))return CampaignCitySiege.interceptTarget(l,u);
+        if(u==null||u.hostile==null)return 0;
         ServerPlayer p=l.getServer().getPlayerList().getPlayer(u.hostile);
         if(p==null||p.serverLevel()!=l)return 0;
         return CampaignRuntime.targetShip(l,u,p);

@@ -17,9 +17,9 @@ public final class SoldierCover {
         double dx = tx - (x + .5), dz = tz - (z + .5);
         if (dx * dx + dz * dz < 4) return false;   // threat on top of us: no wall helps
         int sx = (int) Math.signum(Math.abs(dx) >= Math.abs(dz) * 0.4 ? dx : 0), sz = (int) Math.signum(Math.abs(dz) >= Math.abs(dx) * 0.4 ? dz : 0);
-        if (sx != 0 && g.solid(x + sx, y + 1, z)) return true;
-        if (sz != 0 && g.solid(x, y + 1, z + sz)) return true;
-        return sx != 0 && sz != 0 && g.solid(x + sx, y + 1, z + sz);
+        if (sx != 0 && (g.solid(x + sx, y + 1, z) || g.lowCover(x + sx, y, z))) return true;
+        if (sz != 0 && (g.solid(x, y + 1, z + sz) || g.lowCover(x, y, z + sz))) return true;
+        return sx != 0 && sz != 0 && (g.solid(x + sx, y + 1, z + sz) || g.lowCover(x + sx, y, z + sz));
     }
 
     /**

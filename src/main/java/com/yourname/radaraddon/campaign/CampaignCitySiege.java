@@ -140,6 +140,7 @@ public final class CampaignCitySiege {
         TOWN.clear();
         RECENT_IN.clear();
         IDLE.clear();
+        AIR_CONTACTS.clear();
         AIR.clear();
         CityAirlift.reset();
         FORCED.clear();
@@ -855,8 +856,11 @@ public final class CampaignCitySiege {
         APPROACH.remove(slot);
         if (won && sd.taken.add(slot)) sd.fronts.capture(slot);
         sd.territory.sync(sd);
+        sd.interceptor[slot]=0;
+        for(var u:d.units.values())if(u.group==group(slot))AIR_CONTACTS.remove(u.id);
         sd.siege.remove(slot);
         sd.setDirty();
+        com.yourname.radaraddon.campaign.soldier.FieldWorks.finish(l,slot);
         HOUSES.remove(slot);
         CampaignBridgehead.end(slot);
         CITY[slot] = null;
@@ -888,6 +892,7 @@ public final class CampaignCitySiege {
         Vec3 aim=point(slot,city.foe.focus);
         for(CampaignUnit u:d.units.values()){
             if(u.group!=group(slot) || !u.alive() || !u.kind.mobile())continue;
+            if(interceptor(u))continue;
             if(!"REINFORCE".equals(u.task) && !"ENGAGE".equals(u.task) && !"INVESTIGATE".equals(u.task))continue;
             boolean air=AirCorps.AA.equals(u.blueprint);
             ServerPlayer pick=null;
@@ -898,7 +903,7 @@ public final class CampaignCitySiege {
                 if(gap<best){pick=p;best=gap;}
             }
             Vec3 target=pick==null?aim:CampaignIntel.playerPos(pick);
-            if(!air && city.foe.armorTarget!=0){
+            if(pick==null && !air && city.foe.armorTarget!=0){
                 target=new Vec3(city.foe.armorX,city.foe.armorY,city.foe.armorZ);
                 pick=null;
             }
@@ -906,7 +911,7 @@ public final class CampaignCitySiege {
             u.lastKnown=target;
             u.lastSeen=d.clock;
             if(u.pos.distanceTo(target)>250)u.task="REINFORCE";
-            CampaignAiPilots.direct(u,aim,air?0:city.foe.armorTarget);
+            CampaignAiPilots.direct(u,target,air || pick!=null?0:city.foe.armorTarget);
         }
     }
 
@@ -1015,7 +1020,7 @@ public final class CampaignCitySiege {
         }));
     }
 
-    private static SiegeHouses houses(int x, int z) {
+    static SiegeHouses houses(int x, int z) {
         for (var entry : HOUSES.entrySet()) {
             SiegeCity city=CITY[entry.getKey()];
             if(city!=null && Math.hypot(x-(city.friendlyHqX+city.enemyHqX)*.5,
@@ -1463,6 +1468,7 @@ public final class CampaignCitySiege {
         for(var p:inTown)if(CampaignIntel.airborne(l,p))in.playersFlying=true;
         city.director.step(in,1);
         if(phase!=0)return;
+        if(airborne(l,slot))patrol(l,d,cd,slot);
         requestVehicle(l,d,slot,city,sec);
         var cmd=city.foe;
         Vec3 aim=point(slot,cmd.focus);
@@ -1476,7 +1482,7 @@ public final class CampaignCitySiege {
         boolean heli=in.helicopterOnCooldown,jet=false;
         for(var u:d.units.values())if(u.group==group(slot) && u.alive() && !"RETURN".equals(u.task)){
             if(u.kind==CampaignKind.HELI)heli=true;
-            else if(fixedWing(u))jet=true;
+            else if(fixedWing(u) && !interceptor(u))jet=true;
         }
         alliedSupport(l,d,city,inTown,heli || jet);
         int kind=SiegeDirector.support(cmd,city.clock,in.playersFlying,heli,jet);
@@ -1489,9 +1495,68 @@ public final class CampaignCitySiege {
         while(log.size()>8)log.pollFirst();
     }
 
+    private static final String CAP_INTERCEPTOR=CampaignSiege.BLUEPRINT[1];
+    private static final Map<UUID,Long> AIR_CONTACTS=new HashMap<>();
+    static boolean interceptor(CampaignUnit u){
+        return u!=null && siegeSlot(u)>=0 && CAP_INTERCEPTOR.equals(u.blueprint);
+    }
+    static long interceptTarget(ServerLevel l,CampaignUnit u){
+        if(!directedFlight(u) || !"ENGAGE".equals(u.task))return 0;
+        long id=AIR_CONTACTS.getOrDefault(u.id,0L);
+        if(id<=0 || id==u.shipId)return 0;
+        if(u.hostile!=null){
+            var p=l.getServer().getPlayerList().getPlayer(u.hostile);
+            return p!=null && p.serverLevel()==l && CampaignIntel.airborne(l,p)
+                && CampaignIntel.airTargetShip(l,p)==id && !CampaignIntel.exempt(CampaignSavedData.get(l),p)?id:0;
+        }
+        for(var s:AirSupportOps.all())if(s.cityMission==siegeSlot(u) && s.shipId==id)return id;
+        return 0;
+    }
+    private static void patrol(ServerLevel l,CampaignSavedData d,CampaignCityData cd,int slot){
+        var data=CampaignSiegeData.get(l);
+        long now=l.getGameTime(),timer=data.interceptor[slot];
+        Vec3 center=new Vec3(cd.x[slot]+.5,cd.ey[slot],cd.z[slot]+.5);
+        CampaignUnit active=null;
+        for(var u:d.units.values())if(u.group==group(slot) && interceptor(u)){
+            if(!u.alive() || CampaignWreck.falling(u) || "RETURN".equals(u.task)){AIR_CONTACTS.remove(u.id);continue;}
+            active=u;break;
+        }
+        if(active==null){
+            if(timer<0){data.interceptor[slot]=now+2100;data.setDirty();}
+            else if(now>=timer)fly(l,d,cd,slot,JET,center,true);
+            return;
+        }
+        if(timer!=-1){data.interceptor[slot]=-1;data.setDirty();}
+        double range=1800;
+        long target=0;
+        active.hostile=null;
+        Vec3 at=center.add(0,225,0);
+        for(var p:l.players()){
+            if(CampaignIntel.exempt(d,p) || d.air.protectedPlayer(d,p) || !CampaignIntel.airborne(l,p))continue;
+            long id=CampaignIntel.airTargetShip(l,p);
+            Vec3 pos=CampaignIntel.playerPos(p);
+            double r=CampaignFront.flat(pos,center);
+            if(id>0 && r<=range){target=id;at=pos;active.hostile=p.getUUID();range=r;}
+        }
+        if(target==0)for(var s:AirSupportOps.all())if(s.cityMission==slot && s.shipId>0){
+            Object ship=VsPhysics.loadedShipById(l,s.shipId);
+            if(ship==null)continue;
+            Vec3 pos=VsPhysics.worldPos(ship);
+            double r=CampaignFront.flat(pos,center);
+            if(pos.y>center.y+10 && r<=range){target=s.shipId;at=pos;range=r;}
+        }
+        active.task=target>0?"ENGAGE":"REINFORCE";
+        active.lastKnown=at;active.lastSeen=d.clock;
+        if(target>0){active.trackSeen=d.clock;AIR_CONTACTS.put(active.id,target);}
+        else AIR_CONTACTS.remove(active.id);
+    }
+
     /** One siege aircraft, owned by the nearest intact node, entering ENTRY_R out on a random bearing, sent at the town (as
      *  CampaignFront.aim does for a stronghold). */
     private static void fly(ServerLevel l, CampaignSavedData d, CampaignCityData cd, int slot, int type, Vec3 c) {
+        fly(l,d,cd,slot,type,c,false);
+    }
+    private static void fly(ServerLevel l, CampaignSavedData d, CampaignCityData cd, int slot, int type, Vec3 c,boolean cap) {
         // The unit's home node: the nearest still standing, else (11-09: late in a campaign, at the capital, every node may be down,
         // and the order then vanished without a word) the nearest of any - only the unit's bookkeeping hangs on it (S5's defenders do
         // the same, CampaignSiegeTanks.owner).
@@ -1515,10 +1580,15 @@ public final class CampaignCitySiege {
         Vec3 at;
         if (k == CampaignKind.HELI) at = new Vec3(c.x + Math.cos(a) * CampaignFront.ENTRY_R, base + CampaignRuntime.HELI_ALT, c.z + Math.sin(a) * CampaignFront.ENTRY_R);
         else { double[] p = SiegeAirEntry.order(c.x, c.z, base, a, l.random.nextDouble()); at = new Vec3(p[0], p[1], p[2]); }   // 1.5-3 km out, 220 up
-        if(PatrolAir.blocked(d,air && k!=CampaignKind.HELI ? AirCorps.JETS.get(0)
+        if(PatrolAir.blocked(d,cap?CAP_INTERCEPTOR:air && k!=CampaignKind.HELI ? AirCorps.JETS.get(0)
                 : CampaignSiege.blueprint(type,d.nextId)))return;
         CampaignUnit u = CampaignRuntime.newUnit(d, from, k, at);
-        if(air){
+        if(cap){
+            u.blueprint=CAP_INTERCEPTOR;
+            var data=CampaignSiegeData.get(l);
+            data.interceptor[slot]=-1;
+            data.setDirty();
+        }else if(air){
             if(k==CampaignKind.HELI) CampaignSiegeData.get(l).observeHelicopter(slot,true,l.getGameTime());
             if(type==AA_HELI)u.blueprint=AirCorps.AA;
             else {

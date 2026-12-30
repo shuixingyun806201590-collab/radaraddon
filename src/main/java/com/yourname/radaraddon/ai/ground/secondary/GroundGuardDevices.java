@@ -125,7 +125,7 @@ public final class GroundGuardDevices {
     public void attack(ServerLevel level, long now, Vec3 center, GroundIfvTarget target, boolean mayFire) {
         // Only infantry uses the installed machine guns. The native main gun handles armoured hulls.
         GroundIfvTarget foot = mayFire && target != null && target.shipId() == 0 ? target : null;
-        boolean sweep = foot != null && foot.npc() && core.getPersistentData().hasUUID("SupportOwner");
+        boolean sweep = foot != null && foot.npc();
         Vec3 point = foot == null ? null : foot.position();
         if (sweep) {
             Vec3 delta = point.subtract(center);

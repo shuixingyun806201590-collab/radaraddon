@@ -80,6 +80,7 @@ public final class HeliPilot {
     }
     public void returnTo(Vec3 at,boolean hold){mission.resume(at,hold);}
     public boolean rebuilding(){return mission.state==HeliMission.SERVICE && mission.repair;}
+    private final CityStrike strike=new CityStrike();
 	final long shipId;
 	final int kind;
 	final HeliMemory memory = new HeliMemory();
@@ -185,6 +186,9 @@ public final class HeliPilot {
                 if(ticks%SCAN_EVERY==1 || mission.focus!=null && !mission.focus.same(target))
                     target=HeliContacts.choose(l,this,own,travelling?leg:null);
                 target=HeliContacts.refresh(l,this,own,target);
+            if(ticks%SCAN_EVERY==1)strike.update(l,shipId,support!=null);
+            if(!travelling && mission.focus==null && !transport() && strike.board!=null
+                    && (target==null || !HeliContacts.flying(l,target)))target=strike.choose(l,shipId,own,true,target);
                 los=HeliContacts.clear(l,own,target);
                 if(!los && mission.focus!=null){
                     mission.standby(own);leg=mission.leg;target=null;

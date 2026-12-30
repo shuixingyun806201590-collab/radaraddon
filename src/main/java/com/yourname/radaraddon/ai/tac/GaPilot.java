@@ -52,6 +52,7 @@ public final class GaPilot {
 	 */
 	static final double NUKE_GONE = 3000, NUKE_GONE_T = 90;
 
+    private final CityStrike strike=new CityStrike();
 	final long shipId;
 	/** GaRoster loadout (GaFlight.family), and this aircraft's place in a formation (GF-1: GaDriver fills it every tick; inRun / joinedPass are its own). */
 	final int loadout;
@@ -170,10 +171,12 @@ public final class GaPilot {
 		} else {
 			if (ticks % SCAN_EVERY == 1) seen = support != null ? GaSupport.scan(l, ship, shipId, own, support) : GaSense.scan(l, ship, shipId, own);
 			pick(l, own);
+            if(ticks%SCAN_EVERY==1)strike.update(l,shipId,support!=null);
+            if(strike.board!=null && fixed==null)target=strike.choose(l,shipId,own,false,target);
 		}
 		// AGM first lock: the pass target when it is a VS hull, else the nearest VS hull in range
 		GaTarget agmT = target != null && target.shipId > 0 ? target : null;
-		for (GaTarget g : seen) {
+		if(strike.board==null)for (GaTarget g : seen) {
 			if (agmT != null) break;
 			if (g.shipId > 0 && g.dist <= GaPlanner.AGM_MAX) agmT = g;
 		}
@@ -265,6 +268,11 @@ public final class GaPilot {
 		// JDAM advances the leader's pass inside plan(), before the bomb admission.
 		int firingPass = leaderPass();
 		long previousShots = groundShots();
+        p.city=strike.board!=null && !jdam && !nuke && !p.hold && drop==null;
+        boolean orbit=p.city && target!=null && memory.phase==GaMode.ORBIT;
+        if(orbit && !strike.orbit)strike.entry=strike.board.entry(l,target.pos,own,cbu?150:60);
+        strike.orbit=orbit;
+        if(orbit)p.entry=TacSense.v(strike.entry);
 		GaCommand c = GaFlight.plan(p, memory, flight);
 		// JH-2: one round back every GaAgmStock.every() s in the effective egress/orbit command (before: all 8 only after 30 s with no target at all)
 		if (!limited && !jdam && !bomb && !nuke && agm.tick(memory.phase, c.mode, 1 / 20.0))
@@ -281,7 +289,7 @@ public final class GaPilot {
 		if (c.fireAgm && agm.rounds > 0 && agmT != null) {
 			GaTarget second = agmT;
 			for (GaTarget g : seen) {
-				if (g.shipId > 0 && !g.same(agmT) && g.dist <= SECOND_MAX && ahead(nose, own, g.pos)) {
+				if (strike.board==null && g.shipId > 0 && !g.same(agmT) && g.dist <= SECOND_MAX && ahead(nose, own, g.pos)) {
 					second = g;
 					break;
 				}

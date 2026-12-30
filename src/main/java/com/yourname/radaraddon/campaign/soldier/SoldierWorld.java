@@ -32,6 +32,11 @@ public final class SoldierWorld implements SoldierGround {
     }
 
     @Override
+    public boolean lowCover(int x,int y,int z){
+        return solid(x,y,z) || loaded(x,z) && FieldWorks.bag(level.getBlockState(at.set(x,y,z)));
+    }
+
+    @Override
     public boolean standable(int x, int y, int z) {
         if (!loaded(x, z)) return false;
         at.set(x, y - 1, z);

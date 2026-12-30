@@ -40,6 +40,8 @@ import java.util.Map;
  */
 @Mod.EventBusSubscriber(modid=com.yourname.radaraddon.RadarAddonMod.MOD_ID,bus=Mod.EventBusSubscriber.Bus.FORGE)
 public final class CampaignAiPilots {
+    private static final java.util.Set<Long> CITY_ATTACK=new java.util.HashSet<>();
+    public static synchronized boolean cityAttack(long id){return CITY_ATTACK.contains(id);}
     /** The stronghold's reach for these pilots' targets (CampaignFront.ROLE_RANGE). */
     static final double RANGE=CampaignFront.ROLE_RANGE;
     /** SH-1: a warship's reach round its home (its anti-ship missiles fly 7 km). */
@@ -100,7 +102,7 @@ public final class CampaignAiPilots {
         }else centre=new Vec3(s.pos.x,GaDriver.groundAt(l,s.pos.x,s.pos.z),s.pos.z);
         String no=u.kind==CampaignKind.HELI?HeliDriver.adopt(l,sid,HeliRoster.kind(name)):GaDriver.adopt(l,sid,GaRoster.loadout(name));
         if(no!=null){u.diagnostic="new_ai:"+no;return;}
-        synchronized(CampaignAiPilots.class){FLOWN.put(sid,centre);}
+        synchronized(CampaignAiPilots.class){if(city && !AirCorps.AA.equals(u.blueprint))CITY_ATTACK.add(sid);FLOWN.put(sid,centre);}
         if(nuke)GaDriver.nukeAt(l,sid,centre);
         com.yourname.radaraddon.RadarAddonMod.LOGGER.info("Campaign unit {} {} flown by the {} AI (ship {})",u.contact,u.blueprint,u.kind==CampaignKind.HELI?"attack-helicopter":"ground-attack",sid);
     }
@@ -127,14 +129,14 @@ public final class CampaignAiPilots {
 
     /** Hand the hull back to the campaign (and physics). Safe to call for a hull nobody flies. */
     public static void release(ServerLevel l,long sid,Object ship,String why){
-        boolean had;synchronized(CampaignAiPilots.class){had=FLOWN.remove(sid)!=null;REACH.remove(sid);ZONES.remove(sid);ESCORTS.remove(sid);}
+        boolean had;synchronized(CampaignAiPilots.class){had=FLOWN.remove(sid)!=null;REACH.remove(sid);ZONES.remove(sid);ESCORTS.remove(sid);CITY_ATTACK.remove(sid);}
         if(!had)return;
         if(ship==null)ship=VsPhysics.shipById(l,sid);
         GaDriver.disown(l,sid,ship,why);HeliDriver.disown(l,sid,ship,why);ShipDriver.disown(l,sid,ship,why);
     }
 
     /** GaDriver let an adopted hull go by itself (the nuke run done): no longer flown, the campaign steers it from here. */
-    public static synchronized void letGo(long sid){FLOWN.remove(sid);REACH.remove(sid);ZONES.remove(sid);ESCORTS.remove(sid);}
+    public static synchronized void letGo(long sid){FLOWN.remove(sid);REACH.remove(sid);ZONES.remove(sid);ESCORTS.remove(sid);CITY_ATTACK.remove(sid);}
 
     private static boolean opponent(ServerLevel l,CampaignSavedData d,long sid,ServerPlayer p){
         if(p==null||p.serverLevel()!=l||!p.isAlive()||p instanceof net.minecraftforge.common.util.FakePlayer
@@ -183,7 +185,7 @@ public final class CampaignAiPilots {
     }
 
     /** Server stop / campaign reset: nothing is flown any more (the drivers hand their own hulls back on stop). */
-    public static synchronized void clear(){FLOWN.clear();REACH.clear();ZONES.clear();ESCORTS.clear();}
+    public static synchronized void clear(){FLOWN.clear();CITY_ATTACK.clear();REACH.clear();ZONES.clear();ESCORTS.clear();}
     @SubscribeEvent public static void stopped(ServerStoppedEvent e){clear();CampaignBodies.PURGE.clear();} // PERF-PHYS: purge queue holds ship ids of this save
 
     private static String bare(String blueprint){if(blueprint==null)return "";int c=blueprint.indexOf(':');return c<0?blueprint:blueprint.substring(c+1);}

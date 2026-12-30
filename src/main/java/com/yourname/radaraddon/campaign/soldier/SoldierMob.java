@@ -631,6 +631,8 @@ public abstract class SoldierMob extends PathfinderMob implements SoldierBody {
         if (hit) lastHurt=tickCount;
         if (hit && isAlive() && !level().isClientSide && before>getHealth()) {
             long now=level().getGameTime();
+            if(!fatal && (blast || source.getEntity()!=null || source.getDirectEntity()!=null))
+                SquadTactics.hurt(this,(ServerLevel)level(),source.getEntity(),source.getSourcePosition());
             if (bleedingOut()) motion.incident(this,now,35);
             else {
                 boolean down=blast && amount>=6 && motion.stagger(this,now);

@@ -6,6 +6,8 @@ import java.util.Map;
 
 /** Built on the planner pool. No chunks, entities or whole city plans retained by soldiers. */
 final class SiegeHouses {
+    final Map<CityPlan.House,Integer> ids = new java.util.IdentityHashMap<>();
+    final Map<CityPlan.House,java.util.List<net.minecraft.core.BlockPos>> openings=new java.util.IdentityHashMap<>();
     private final Map<Long,CityPlan.House> lots = new HashMap<>();
     static final byte GLASS=1, PANE=2, GRAY_PANE=3;
     private final Map<Long,Byte> glass = new HashMap<>();
@@ -19,6 +21,7 @@ final class SiegeHouses {
         streets=plan.street;
         buildings=java.util.List.copyOf(plan.houses);
         for (CityPlan.House h : plan.houses) {
+            ids.put(h,ids.size());
             if (h.cells != null) {
                 for (long cell : h.cells) lots.put(cell, h);
             } else {
@@ -29,8 +32,10 @@ final class SiegeHouses {
         plan.forEach((x,y,z,id) -> {
             boolean pane = id.equals("minecraft:glass_pane") || id.startsWith("minecraft:glass_pane[");
             boolean gray=id.equals("minecraft:gray_stained_glass_pane") || id.startsWith("minecraft:gray_stained_glass_pane[");
-            if ((pane || gray || id.equals("minecraft:glass")) && at(x,z) != null)
+            if ((pane || gray || id.equals("minecraft:glass")) && at(x,z) != null) {
+                openings.computeIfAbsent(at(x,z),k->new java.util.ArrayList<>()).add(new net.minecraft.core.BlockPos(x,y,z));
                 glass.put(CityPlan.pack(x,y,z),gray?GRAY_PANE:pane?PANE:GLASS);
+            }
         });
     }
 

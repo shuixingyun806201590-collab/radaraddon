@@ -13,6 +13,7 @@ import net.minecraft.world.phys.Vec3;
 
 /** State belongs to a specific loaded core instance, not a reusable TAOV pool ship number. */
 final class GroundGuardState {
+    final TankInfantryLink link=new TankInfantryLink();
     final ServerLevel level;
     final long shipId, createdAt;
     final GroundCoreBlockEntity core;
