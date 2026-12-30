@@ -12,6 +12,8 @@ final class CraftLease {
     final net.minecraft.server.level.ServerLevel origin;
     final boolean flightSeat;
     final AirframeHealth health;
+    UUID damageOwner;
+    long damageSource;
     boolean controlsLost, airborne;
     net.minecraft.world.phys.Vec3 lastSmoke;
     long smokeAfter;

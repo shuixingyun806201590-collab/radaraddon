@@ -4,6 +4,7 @@ import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.campaign.CampaignKind;
 import com.yourname.radaraddon.combat.ShipDamageEvent;
 import com.yourname.radaraddon.combat.ShipDamageKind;
+import com.yourname.radaraddon.combat.HitMarkerServer;
 import com.yourname.radaraddon.testflight.TestFlightSessions;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import java.util.*;
@@ -86,6 +87,9 @@ public final class CraftSessions {
         var s=flight(level,id);
         if(s==null || s.ship!=hull)return;
         var pilot=level.getServer().getPlayerList().getPlayer(s.player);
+        // A collision or a separately confirmed hull loss must not inherit an earlier hit.
+        s.damageOwner=null;
+        s.damageSource=0;
         s.health.destroy();
         if(pilot!=null && pilot.serverLevel()==level && pilot.isAlive()
                 && (ACTIVE.get(s.player)==s || GRACE.get(s.player)==s))fatal(pilot,s,contact!=null);
@@ -135,9 +139,14 @@ public final class CraftSessions {
         if(!(event.amount>0) || !Double.isFinite(event.amount) || event.kind==ShipDamageKind.SINK
                 || !hostileDamage(event.level,event.targetShipId,event.attackerShipId,event.attackerPlayer))return;
         var s=flight(event.level,event.targetShipId);
+        if(s.health.destroyed())return;
         boolean fraction=event.kind==ShipDamageKind.MASS_FRACTION;
         s.distress.damage(event.gameTime,fraction?event.amount:0);
+        s.damageOwner=event.attackerPlayer==null?null:event.attackerPlayer.getUUID();
+        s.damageSource=event.attackerShipId>0?event.attackerShipId:
+                com.yourname.radaraddon.combat.ShipDamageEvents.launchAtHit(event.level,s.shipId,event.gameTime);
         s.health.damage(event.gameTime,fraction,event.amount);
+        if(s.health.destroyed())creditLoss(s);
     }
     static void changed(net.minecraftforge.event.level.BlockEvent event){
         if(!(event.getLevel() instanceof net.minecraft.server.level.ServerLevel level) || ACTIVE.isEmpty()
@@ -226,8 +235,15 @@ public final class CraftSessions {
     static boolean parked(CraftLease s){
         return VsPhysics.linearVelocity(s.ship).lengthSqr()<=.25 && clearance(s.origin,s.ship)<=1.5;
     }
+    private static void creditLoss(CraftLease s){
+        if(s.damageOwner==null && s.damageSource<=0)return;
+        HitMarkerServer.vehicle(s.origin,s.damageOwner,s.damageSource,s.shipId,true);
+        s.damageOwner=null;
+        s.damageSource=0;
+    }
     static boolean fatal(ServerPlayer pilot,CraftLease s,boolean contact){
         if(pilot.getVehicle()!=null && !s.seat.equals(pilot.getVehicle().getUUID()))return false;
+        if(!contact && s.health.recent(s.origin.getGameTime()))creditLoss(s);
         s.health.destroy();
         boolean eject=!contact && airborne(s);
         // The pilot must still own the original seat when launch transfers the passenger.
@@ -251,8 +267,11 @@ public final class CraftSessions {
             s.lastSmoke=null;
             return;
         }
-        if(s.health.warnOnce())p.displayClientMessage(Component.literal("§6机体受损 · 推力下降"),true);
         long now=s.origin.getGameTime();
+        if(s.health.warnOnce()){
+            p.displayClientMessage(Component.literal("§6机体受损 · 推力下降"),true);
+            if(s.health.alertDue(now))FlightEffect.critical(p);
+        }
         if(now<s.smokeAfter)return;
         var pos=VsPhysics.worldPos(s.ship);
         if(pos==null || !Double.isFinite(pos.lengthSqr()))return;

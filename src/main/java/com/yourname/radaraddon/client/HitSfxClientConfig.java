@@ -16,6 +16,9 @@ public final class HitSfxClientConfig {
     public static final ForgeConfigSpec.DoubleValue VOLUME;
     public static final ForgeConfigSpec.BooleanValue VFX_ENABLED;
     public static final ForgeConfigSpec.DoubleValue VFX_INTENSITY;
+    public static final ForgeConfigSpec.BooleanValue MARKER_ENABLED;
+    public static final ForgeConfigSpec.BooleanValue MARKER_AUDIO_ENABLED;
+    public static final ForgeConfigSpec.DoubleValue MARKER_VOLUME;
 
     public static final ForgeConfigSpec.BooleanValue MASK_BREATH;
 
@@ -43,6 +46,11 @@ public final class HitSfxClientConfig {
         VFX_INTENSITY = b.comment("How many particles, 0.25..2 (also follows the vanilla Particles setting).")
                 .defineInRange("intensity", 1.0, 0.25, 2.0);
         b.pop();
+        b.push("hitMarker");
+        MARKER_ENABLED = b.comment("Show confirmed hits at the centre of the HUD.").define("enabled", true);
+        MARKER_AUDIO_ENABLED = b.comment("Play confirmation sounds independently of the HUD marker.").define("audioEnabled", true);
+        MARKER_VOLUME = b.comment("Volume multiplier for confirmation sounds.").defineInRange("volume", 0.9, 0.0, 1.5);
+        b.pop();
         b.push("fallout");
         MASK_BREATH = b.comment("Quiet filtered breathing while wearing the gas mask.").define("maskBreath", true);
         b.pop();
@@ -60,6 +68,16 @@ public final class HitSfxClientConfig {
     }
 
     public static boolean maskBreath() { return get(MASK_BREATH, true); }
+
+    public static boolean hitMarkerEnabled() { return get(MARKER_ENABLED, true); }
+    public static boolean hitMarkerAudioEnabled() { return get(MARKER_AUDIO_ENABLED, true); }
+    public static float hitMarkerVolume() {
+        try {
+            return SPEC.isLoaded() ? MARKER_VOLUME.get().floatValue() : 0.9f;
+        } catch (IllegalStateException e) {
+            return 0.9f;
+        }
+    }
 
     public static float rotorVolume() {
         try {

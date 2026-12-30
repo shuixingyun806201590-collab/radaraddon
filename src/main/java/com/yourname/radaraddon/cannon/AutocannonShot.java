@@ -36,6 +36,7 @@ public final class AutocannonShot {
     private BlockPos openedPlate;
     private HitSfxMaterial farFuse;
     private long targetShip;
+    private long markedHull;
     private UUID victimId;
     private Vec3 previous, pos, flight, fusePoint, pendingEnd;
     private boolean waiting;
@@ -276,6 +277,12 @@ public final class AutocannonShot {
             LevelChunk chunk = loaded(storage, pos);
             if (chunk == null || VsPhysics.shipId(VsPhysics.shipAt(storage, pos)) != targetShip) return;
             var state = chunk.getBlockState(pos);
+            // Immediate contact does not post the queued hull damage event.
+            if (targetShip>0 && targetShip!=sourceShip && markedHull!=targetShip && !state.isAir()
+                    && owner!=null && level.getServer().getPlayerList().getPlayer(owner)!=null) {
+                markedHull=targetShip;
+                com.yourname.radaraddon.combat.HitMarkerServer.vehicle(level,owner,sourceShip,targetShip,false);
+            }
             material = HitSfxProbe.material(state);
             var key = ForgeRegistries.BLOCKS.getKey(state.getBlock());
             boolean armored = material == HitSfxMaterial.STEEL || (key != null &&

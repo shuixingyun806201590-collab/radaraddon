@@ -697,8 +697,10 @@ public final class WeaponDestructionService extends SavedData {
                 var loss=job.hullLoss.computeIfAbsent(id,k->new AirframeLoss(hull,before));
                 if(flight && loss.hull==hull)loss.pendingBlocks++;
                 if(loss.lost(hull,before,VsPhysics.inertiaMassOrNaN(hull))
-                        && (!flight || hostile(level,id,job)))
+                        && (!flight || hostile(level,id,job))){
+                    if(flight)com.yourname.radaraddon.combat.HitMarkerServer.vehicle(level,job.request.owner(),job.weaponShip,id,true);
                     CraftSessions.lostHull(level,id,hull);
+                }
             }
         } finally {
             if (ship) DestructionDrops.leaveShip();

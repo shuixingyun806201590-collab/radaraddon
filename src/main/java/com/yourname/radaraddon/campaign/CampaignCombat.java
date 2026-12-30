@@ -475,10 +475,10 @@ public final class CampaignCombat {
             if(u.shipId>0&&!CampaignBodies.discarding(u.shipId)&&!CampaignWreck.start(l,d,u)){com.yourname.radaraddon.munitions.AiCombatMass.discardAi(l,u.shipId);com.yourname.radaraddon.vs2.VS2ShipOps.deleteShipById(l,u.shipId);if(VsPhysics.shipById(l,u.shipId)==null){u.shipId=0;d.shipsChanged();}}CampaignBases.destroy(l,d,u);}d.setDirty();
     }
     /** Hull damage with no player owner (rack-launched rounds carry none): the player aboard the launching ship, as {@link #owner} falls back to. */
-    static UUID crew(ServerLevel l,long ship){if(l==null||ship<=0)return null;for(ServerPlayer p:l.players())if(CampaignIntel.playerShip(p)==ship)return p.getUUID();return null;}
+    public static UUID crew(ServerLevel l,long ship){if(l==null||ship<=0)return null;for(ServerPlayer p:l.players())if(CampaignIntel.playerShip(p)==ship)return p.getUUID();return null;}
     /** attackerShipId is empty for a player's rack rounds (they carry only the rack launch tag): fall back to the ship that launched
      *  the round that just hit (ShipDamageEvents.recentLaunchShip). The 10-22 fix read attackerShipId alone and never found the crew. */
-    static UUID crew(ServerLevel l,long attackerShip,long target,long tick){UUID u=crew(l,attackerShip);return u!=null?u:crew(l,com.yourname.radaraddon.combat.ShipDamageEvents.recentLaunchShip(target,tick));}
+    public static UUID crew(ServerLevel l,long attackerShip,long target,long tick){UUID u=crew(l,attackerShip);return u!=null?u:crew(l,com.yourname.radaraddon.combat.ShipDamageEvents.recentLaunchShip(target,tick));}
     /** Credit goes to the launch-time owner (projectile owner, then loader tag); "a player aboard the launching ship" is only a fallback. Non-player owners earn nothing. */
     public static UUID owner(Entity e){if(e==null)return null;if(e instanceof ServerPlayer player)return player.getUUID();
         if(e instanceof Projectile p&&p.getOwner() instanceof net.minecraft.world.entity.player.Player player)return player.getUUID();

@@ -3,7 +3,7 @@
 [合线清单](docs/ai/MERGE-QUEUE.md) · [部署记录](docs/ai/deploy-log.md) · [历史交接与未结验收项](docs/ai/archive/2026-12-27-handoff.md)
 
 ## 活跃任务
-- 12-30 · guard-50 / flow1228 · fix-flight-damage-1230 · [飞控与战损](docs/ai/tasks/2026-12-30-flight-damage.md) · 战损 ad8d05ca8、飞控律 dedcb434c 和[船体远景](docs/ai/tasks/2026-12-30-vessel-range.md)离线通过，不部署。
+- 12-30 · guard-50 / flow1228 · fix-flight-damage-1230 · [飞控与战损](docs/ai/tasks/2026-12-30-flight-damage.md) · 战损 ad8d05ca8、飞控律 dedcb434c 、[船体远景](docs/ai/tasks/2026-12-30-vessel-range.md) 30fc2f7a4、[命中与坠机声音](docs/ai/tasks/2026-12-30-hit-feedback.md)离线通过，主通道 391，不部署。
 - 12-30 · guard-50 / flow1228 · perf-combat-hotspots-1230 · [实战性能五项](docs/ai/tasks/2026-12-30-combat-hotspots.md) · 编译与离线专项通过，未部署。
 - 12-30 · guard-50 / flow1228 · fix-infantry-wake-1230 · [步兵刷新、唤醒与行军](docs/ai/tasks/2026-12-30-infantry-wake.md) · 离线专项通过，旧回归两项同基线，未部署。
 - 12-30 · guard-50 / flow1228 · fix-siege-lift-1230 · [攻城出车、空投与甲板目标](docs/ai/tasks/2026-12-30-siege-lift.md) · 编译及离线回归通过，未部署。

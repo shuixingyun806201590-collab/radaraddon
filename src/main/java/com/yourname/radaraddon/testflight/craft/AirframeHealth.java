@@ -9,6 +9,7 @@ final class AirframeHealth {
     private double baseMass,lastMass,spent,blocks,reported,measured;
     private long hit=Long.MIN_VALUE;
     private boolean warned;
+    private long alertAfter;
 
     static synchronized AirframeHealth board(long id,double kg){
         var h=HULLS.computeIfAbsent(id,k->new AirframeHealth());
@@ -61,6 +62,11 @@ final class AirframeHealth {
     boolean warnOnce(){
         if(!heavy() || warned)return false;
         warned=true;
+        return true;
+    }
+    boolean alertDue(long now){
+        if(now<alertAfter)return false;
+        alertAfter=now+100;
         return true;
     }
     double thrustScale(){

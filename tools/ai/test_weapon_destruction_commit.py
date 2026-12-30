@@ -48,6 +48,8 @@ public static void lostHull(Object... args){lost++;}
 public static boolean tracksDamage(Object l,long id){return tracked&&id==7;}
 public static boolean hostileDamage(Object l,long id,long attacker,Object owner){return tracksDamage(l,id)&&id!=attacker&&attacker!=8;}
 public static void damage(com.yourname.radaraddon.combat.ShipDamageEvent hit){hits++;breaks+=hit.amount();}}''',
+'com/yourname/radaraddon/combat/HitMarkerServer.java': '''package com.yourname.radaraddon.combat;
+public class HitMarkerServer {public static void vehicle(Object level,java.util.UUID owner,long source,long target,boolean kill){}}''',
 'com/yourname/radaraddon/combat/ShipDamageKind.java': '''package com.yourname.radaraddon.combat;public enum ShipDamageKind{BLOCKS}''',
 'com/yourname/radaraddon/combat/ShipDamageEvent.java': '''package com.yourname.radaraddon.combat;
 public record ShipDamageEvent(Object level,long id,long launch,Object player,String source,ShipDamageKind kind,double amount,long tick){}''',

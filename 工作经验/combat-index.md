@@ -2,6 +2,7 @@
 
 [返回修复经验索引](INDEX.md)
 
+- [连射的确认归属与残骸循环](lessons/2026-12-30-hit-feedback.md)
 - [飞控战损计量和接管](lessons/2026-12-30-flight-damage.md)
 - [守军出车、空投回执与甲板目标](lessons/2026-12-30-siege-lift.md)
 - [光影履带、攻城圆环、热表面与客户端回调](lessons/2026-12-30-combat-hotspots.md)

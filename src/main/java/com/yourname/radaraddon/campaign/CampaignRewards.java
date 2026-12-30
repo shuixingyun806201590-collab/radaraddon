@@ -26,6 +26,9 @@ public final class CampaignRewards {
         boolean notify=l!=null&&KillFeed.claim(l,u.shipId); // one notice per hull: TAOV's destruction hook may report the same kill
         if(notify) {
             UUID credited=shares.get(top).getKey();
+            if(u.shipId>0)com.yourname.radaraddon.combat.HitMarkerServer.vehicle(l,credited,0,u.shipId,true);
+            else if(CampaignIff.hostile(l,d,d.nodes.get(u.node),CampaignIff.station(l,u),l.getServer().getPlayerList().getPlayer(credited)))
+                com.yourname.radaraddon.combat.HitMarkerServer.confirmed(l,credited);
             DispatchCombat.kill(l,CampaignKillPacket.visual(u),credited);
             DispatchLoss.campaign(l,u,credited);
         }
