@@ -3,7 +3,7 @@
 [合线清单](docs/ai/MERGE-QUEUE.md) · [部署记录](docs/ai/deploy-log.md) · [历史交接与未结验收项](docs/ai/archive/2026-12-27-handoff.md)
 
 ## 活跃任务
-- 12-30 海猴 · guard-50 · perf-render-1230 / flow1228 · [客户端渲染](docs/ai/tasks/2026-12-30-render-perf.md) 基于 c4befb5e1，弹链与发射架、船厂索引、地物队列、云状态和光影缓存。单实例验收，不覆盖。
+- 12-30 海猴 · guard-50 · perf-render-1230 / flow1228 · [客户端渲染](docs/ai/tasks/2026-12-30-render-perf.md) 基于 c4befb5e1，弹链与发射架、船厂索引、地物队列、云状态和光影缓存。09d1134f3179 单实例 15 图已审，未推送、未覆盖。
 - 12-30 海猴 · guard-50 · [原生主炮与座椅两期](docs/ai/tasks/2026-12-30-tank-system.md) 已装 integrate-haihou-tank-1230@5b3c8d9dc0f2 / 6867795D，含 6b578e7fa073。33 项和单实例 33 图、两处补拍通过。联机需同步 tank 1，未动服务端。
 - [12-30 机载航炮](docs/ai/tasks/2026-12-30-cannon.md) · Codex / cannon1230 · integrate-cannon-1230@e629ca948c46 已推登记。座舱玻璃、多桨、冷舱 I 键、枪管热色与四档穿甲，含 4b50599e0bea。craft_input 13 需要双端一致。用户指定只交付离线包，未启动、未覆盖。
 - 12-30 guard-50 · [战线四层遭遇](docs/ai/tasks/2026-12-30-encounters.md) · c42eacd3ffb8 已随武器站覆盖。
