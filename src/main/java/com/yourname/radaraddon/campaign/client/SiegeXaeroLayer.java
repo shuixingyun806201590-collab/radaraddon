@@ -1,132 +1,82 @@
 package com.yourname.radaraddon.campaign.client;
 
-import com.yourname.radaraddon.campaign.siege.SiegeSpans;
-import com.yourname.radaraddon.campaign.siege.SiegeCapture;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
-import net.minecraft.nbt.Tag;
 
-import java.util.List;
-
-/**
- * PL-016 S2 (user 11-06: sectors are tiled polygons, "只能在xearosmap上显示"): the besieged town's sectors on the Xaero world map -
- * each sector filled in its side's colour (amber when contested), its block-stepped outline, and at its seed a small disc with its
- * glyph, a progress arc and its name. Called only from the Xaero GuiMap overlay (StrikeZoneXaeroOverlay), with the same camera
- * arguments as CampaignClient.paint; never on the HUD or the mod's own map. Client only; top-level (render path).
- */
 public final class SiegeXaeroLayer {
-    private SiegeXaeroLayer() {}
+    private SiegeXaeroLayer(){}
 
-    private static int[] fill=new int[0], anchors=new int[0];
-
-    static int color(CompoundTag sector) {
-        int status=sector.getByte("status");
-        if (status==SiegeCapture.CONTESTED || status==SiegeCapture.LOSING || status==SiegeCapture.CAPTURING)
-            return 0xD4943A;
-        return switch (sector.getByte("holder")) {
-            case SiegeCapture.FOE -> 0x9E443B;
-            case SiegeCapture.OURS -> 0x4E86B8;
-            default -> 0xD4943A;
-        };
-    }
-
-    public static void paint(GuiGraphics g, int w, int h, double camX, double camZ, double scale, double div) {
-        Minecraft mc = Minecraft.getInstance();
-        CompoundTag t = SiegeClient.siege;
-        SiegeSpans[] spans = SiegeClient.spans;
-        List<List<int[]>> loops = SiegeClient.loops;
-        if (t == null || spans == null || loops == null || mc.level == null) return;
-        if (!CampaignClient.state.getString("dimension").equals(mc.level.dimension().location().toString())) return;
-        if (!(scale > 1e-9) || !(div > 0)) return;
-        ListTag rows = t.getList("sectors", Tag.TAG_COMPOUND);
-        int n = Math.min(rows.size(), spans.length);
-        if (n>fill.length) {
-            fill=new int[n];
-            anchors=new int[n];
-        }
-        for (int i = 0; i < n; i++) {
-            int rgb=color(rows.getCompound(i));
-            fill[i]=(rgb==0x9E443B ? 0x2a000000 : 0x39000000) | rgb;
-        }
-        double perBlock = scale / div;   // screen pixels per block
-        g.drawManaged(() -> {
-            if (perBlock >= 1) {
-                // zoomed in: one rectangle per visible block row
-                int zTop = (int) Math.floor(((0 - h * .5) / scale + camZ) * div), zBot = (int) Math.ceil(((h - h * .5) / scale + camZ) * div);
-                for (int zb = zTop; zb <= zBot; zb++) {
-                    int y0 = (int) Math.round(h * .5 + (zb / div - camZ) * scale), y1 = (int) Math.round(h * .5 + ((zb + 1) / div - camZ) * scale);
-                    if (y1 <= 0 || y0 >= h) continue;
-                    for (int i = 0; i < n; i++) spanRow(g, spans[i].row(zb), y0, y1, w, camX, scale, div, fill[i]);
-                }
-            } else {
-                // zoomed out: one line per screen row
-                for (int y = 0; y < h; y++) {
-                    int zb = (int) Math.floor(((y + .5 - h * .5) / scale + camZ) * div);
-                    for (int i = 0; i < n; i++) spanRow(g, spans[i].row(zb), y, y + 1, w, camX, scale, div, fill[i]);
-                }
-            }
-        });
-        float minPx = (float) (1.0 / mc.getWindow().getGuiScale());
-        ThreatCanvas c = new ThreatCanvas(g.pose().last().pose(), minPx);
-        var labels=XaeroLabels.current();
+    public static void paint(GuiGraphics g,int w,int h,double camX,double camZ,double scale,double div){
+        var mc=Minecraft.getInstance();
+        var t=SiegeClient.siege;
+        var points=SiegeClient.points;
+        if(t==null || mc.level==null || points.length==0 || !(scale>1e-9) || !(div>0))return;
+        if(!CampaignClient.state.getString("dimension").equals(mc.level.dimension().location().toString()))return;
+        double u=scale/div,ox=w*.5-camX*scale,oy=h*.5-camZ*scale;
+        double cx=ox+t.getInt("cx")*u,cy=oy+t.getInt("cz")*u,r=SiegeClient.cityRadius*u;
+        if(r>0 && (cx+1.1*r+60<0 || cx-1.1*r-60>w || cy+1.1*r+60<0 || cy-1.1*r-60>h))return;
+        int[] blue=SiegeClient.hqOurs,red=SiegeClient.hqFoe;
+        var c=new ThreatCanvas(g.pose().last().pose(),(float)(1/mc.getWindow().getGuiScale()));
         c.begin();
-        try {
-            // Shared boundaries are intentionally faint. Stream projected segments, never allocate a loop per frame.
-            if (perBlock>=.055) for (int i=0;i<n && i<loops.size();i++) {
-                for (int[] loop:loops.get(i)) {
-                    for (int a=0,b=loop.length-2;a+1<loop.length;b=a,a+=2) {
-                        double x0=w*.5+(loop[b]/div-camX)*scale, y0=h*.5+(loop[b+1]/div-camZ)*scale;
-                        double x1=w*.5+(loop[a]/div-camX)*scale, y1=h*.5+(loop[a+1]/div-camZ)*scale;
-                        if (Math.max(x0,x1)<0 || Math.min(x0,x1)>w || Math.max(y0,y1)<0 || Math.min(y0,y1)>h) continue;
-                        c.mapLine(x0,y0,x1,y1,.7,0xe1e3dc,.28f);
-                    }
+        try{
+            if(r>1){
+                int n=Math.max(24,Math.min(360,(int)(r*.45)));
+                for(int i=0;i<n;i++){
+                    double a=i*2*Math.PI/n,b=(i+.55)*2*Math.PI/n;
+                    c.mapLine(cx+r*Math.cos(a),cy+r*Math.sin(a),cx+r*Math.cos(b),cy+r*Math.sin(b),.7,0x7e8792,.72f);
                 }
             }
-            for (int i=0;i<n;i++) {
-                var r=rows.getCompound(i);
-                double x=w*.5+(r.getInt("x")/div-camX)*scale, y=h*.5+(r.getInt("z")/div-camZ)*scale;
-                anchors[i]=-1;
-                if (x<0 || x>w || y<0 || y>h) continue;
-                // At regional scale a cluster of sector names collapses to the town / defence marker.
-                if (perBlock<.055 && (labels.activeSiege || i!=0)) continue;
-                int pos=labels.badge((int)Math.round(x),(int)Math.round(y),10);
-                if (pos<0) continue;
-                anchors[i]=pos;
-                int bx=labels.x(pos),by=labels.y(pos);
-                if (Math.abs(bx-x)>1 || Math.abs(by-y)>1) c.mapLine(x,y,bx,by,.85,0xe3e8e7,.68f);
-                double v=r.getShort("v")/1000.0;
-                int rgb=color(r);
-                double[] disc=SiegeHud.circle(bx,by,7);
-                c.fill(disc,0x0a0c0f,.88f);
-                c.stroke(disc,true,1.2,rgb,1f);
-                if (Math.abs(v)<1 && Math.abs(v)>.005)
-                    c.stroke(SiegeHud.arc(bx,by,9.5,Math.abs(v),v<0),false,1.4,rgb,1f);
+            for(int i=0;i<points.length;i++){
+                var p=points[i];
+                for(int j:p.links())if(j>i && j<points.length){
+                    var q=points[j];
+                    c.mapLine(ox+p.x()*u,oy+p.z()*u,ox+q.x()*u,oy+q.z()*u,.75,0x7e8792,.8f);
+                }
             }
-        } finally {
-            c.end();
+            if(r>0 && !t.contains("defenseLeft")){
+                double base=t.getInt("hqRadius")*u;
+                base(c,blue,ox,oy,u,base,SiegeHud.OURS);
+                base(c,red,ox,oy,u,base,SiegeHud.FOE);
+            }
+            for(var p:points){
+                double x=ox+p.x()*u,y=oy+p.z()*u,size=Math.max(2,p.r()*u);
+                if(x+size+9<0 || x-size-9>w || y+size+9<0 || y-size-9>h)continue;
+                int rgb=p.color()&0xffffff;
+                var ring=SiegeHud.circle(x,y,size);
+                c.fill(ring,rgb,.19f);
+                c.stroke(ring,true,1.5,rgb,.95f);
+                if(p.contested())c.stroke(SiegeHud.arc(x,y,Math.max(9,size+3),.76,false),false,1.7,0xd98a2b,1f);
+                if(u>=.055){
+                    var badge=SiegeHud.circle(x,y,7);
+                    c.fill(badge,0x16191d,.82f);
+                    c.stroke(badge,true,1,rgb,1f);
+                }
+            }
+        }finally{c.end();}
+        if(u<.055)return;
+        for(var p:points){
+            int x=(int)Math.round(ox+p.x()*u),y=(int)Math.round(oy+p.z()*u);
+            if(x>=0 && x<w && y>=0 && y<h)g.drawCenteredString(mc.font,p.code(),x,y-4,SiegeHud.TEXT);
         }
-        Font font=mc.font;
-        for (int i=0;i<n;i++) {
-            int pos=anchors[i];
-            if (pos<0) continue;
-            var r=rows.getCompound(i);
-            int k=r.getByte("kind"),x=labels.x(pos),y=labels.y(pos);
-            String glyph=k==4 ? r.getString("letter") : k>=0 && k<SiegeHud.GLYPH.length ? SiegeHud.GLYPH[k] : "?";
-            g.drawString(font,glyph,x-font.width(glyph)/2,y-4,0xfff0f3f6,false);
-            String name=perBlock<.055 ? "交战中" : SiegeHud.sectorName(r);
-            if (t.contains("defenseLeft") && !labels.activeSiege && i==0) name="守城 "+(t.getInt("defenseLeft")+59)/60+"分 · "+name;
-            labels.priority(g,font,name,x,y,19);
+        if(r>0 && !t.contains("defenseLeft")){
+            label(g,blue,ox,oy,u,"我方基地");
+            label(g,red,ox,oy,u,"敌方基地");
         }
     }
 
-    private static void spanRow(GuiGraphics g, int[] row, int y0, int y1, int w, double camX, double scale, double div, int argb) {
-        for (int k = 0; k + 1 < row.length; k += 2) {
-            int x0 = (int) Math.round(w * .5 + (row[k] / div - camX) * scale), x1 = (int) Math.round(w * .5 + (row[k + 1] / div - camX) * scale);
-            if (x1 <= x0 || x1 <= 0 || x0 >= w) continue;
-            g.fill(Math.max(0, x0), Math.max(0, y0), Math.min(w, x1), y1, argb);
-        }
+    private static void base(ThreatCanvas c,int[] a,double ox,double oy,double u,double r,int col){
+        if(a.length<3)return;
+        double x=ox+a[0]*u,y=oy+a[2]*u;
+        c.stroke(SiegeHud.circle(x,y,Math.max(3,r)),true,1.5,col&0xffffff,.72f);
+        if(u<.055)return;
+        double[] shield={x-6,y-6,x+6,y-6,x+5,y+2,x,y+7,x-5,y+2};
+        c.fill(shield,col&0xffffff,.96f);
+        c.stroke(shield,true,1,0xf3f3ef,.9f);
+    }
+
+    private static void label(GuiGraphics g,int[] a,double ox,double oy,double u,String name){
+        if(a.length<3)return;
+        XaeroLabels.current().priority(g,Minecraft.getInstance().font,name,
+                (int)Math.round(ox+a[0]*u),(int)Math.round(oy+a[2]*u),19);
     }
 }

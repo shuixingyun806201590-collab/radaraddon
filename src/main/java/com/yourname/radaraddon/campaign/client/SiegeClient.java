@@ -1,83 +1,61 @@
 package com.yourname.radaraddon.campaign.client;
 
-import com.yourname.radaraddon.campaign.siege.SiegeCapture;
-import com.yourname.radaraddon.campaign.siege.SiegeSpans;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 
-import java.util.ArrayList;
-import java.util.List;
-
-/**
- * PL-016 S2: the client's copy of the town siege from the campaign snapshot (key {@code siege}, CampaignCitySiege.view). The
- * sector outlines come only once per town, so they are kept here (with their fill spans) while later snapshots update holders and
- * progress; a sector changing hands raises the HUD banner. Client only; top-level (render path).
- */
 public final class SiegeClient {
-    /** The latest siege view, or null when no siege is running. */
+    private SiegeClient(){}
     public static CompoundTag siege;
-    /** The town whose outlines are cached, its sectors' outline loops (x0,z0,x1,z1,...) and fill spans. */
-    static int town = -1;
-    static List<List<int[]>> loops;
-    static SiegeSpans[] spans;
-    private static byte[] lastHolder;
-    /** The banner: text, colour, when it ends (System.currentTimeMillis). */
-    static String banner = "";
+    static int town=-1,scoreOurs,scoreFoe,remainingSec,cityRadius;
+    static int[] hqOurs={},hqFoe={};
+    static String banner="",timer="";
     static int bannerColor;
     static long bannerUntil;
-    static final long BANNER_MS = 3000;
+    static Point[] points={};
 
-    private SiegeClient() {}
-
-    public static void clear() {
-        siege = null;
-        town = -1;
-        loops = null;
-        spans = null;
-        lastHolder = null;
-        banner = "";
-        bannerUntil = 0;
+    record Point(int x,int z,int r,String code,int kind,int holder,double progress,boolean contested,int[] links){
+        String name(){
+            return code+" · "+switch(kind){
+                case 0 -> "中心广场";
+                case 1 -> "机场";
+                case 2 -> "车站";
+                case 3 -> "港口";
+                default -> "街区";
+            };
+        }
+        int color(){return holder>0?SiegeHud.OURS:holder<0?SiegeHud.FOE:SiegeHud.NEUTRAL;}
     }
 
-    /** Called for every accepted campaign snapshot (CampaignClient.accept). */
-    public static void onSnapshot(CompoundTag n) {
-        if (!n.contains("siege", Tag.TAG_COMPOUND)) { siege = null; lastHolder = null; return; }
-        CompoundTag t = n.getCompound("siege");
-        int tw = t.getInt("town");
-        if (tw != town) { town = tw; loops = null; spans = null; lastHolder = null; }
-        if (t.contains("shapes", Tag.TAG_LIST)) {
-            ListTag shapes = t.getList("shapes", Tag.TAG_LIST);
-            List<List<int[]>> all = new ArrayList<>();
-            SiegeSpans[] fill = new SiegeSpans[shapes.size()];
-            for (int i = 0; i < shapes.size(); i++) {
-                ListTag ls = shapes.getList(i);
-                List<int[]> sector = new ArrayList<>();
-                for (int k = 0; k < ls.size(); k++) sector.add(ls.getIntArray(k));
-                all.add(sector);
-                fill[i] = SiegeSpans.of(sector);
-            }
-            loops = all;
-            spans = fill;
-        }
-        ListTag rows = t.getList("sectors", Tag.TAG_COMPOUND);
-        byte[] holder = new byte[rows.size()];
-        for (int i = 0; i < rows.size(); i++) holder[i] = rows.getCompound(i).getByte("holder");
-        if (lastHolder != null && lastHolder.length == holder.length) {
-            for (int i = 0; i < holder.length; i++) {
-                if (holder[i] == lastHolder[i]) continue;
-                CompoundTag r = rows.getCompound(i);
-                if (holder[i] == SiegeCapture.OURS) show("区块拿下 · " + SiegeHud.sectorName(r), SiegeHud.OURS);
-                else if (holder[i] == SiegeCapture.FOE && lastHolder[i] != SiegeCapture.FOE) show(SiegeHud.sectorName(r) + " 失守", SiegeHud.FOE);
-            }
-        }
-        lastHolder = holder;
-        siege = t;
+    public static void clear(){
+        siege=null;town=-1;banner="";bannerUntil=0;
+        points=new Point[0];
+        hqOurs=hqFoe=new int[0];
     }
 
-    private static void show(String text, int color) {
-        banner = text;
-        bannerColor = color;
-        bannerUntil = System.currentTimeMillis() + BANNER_MS;
+    public static void onSnapshot(CompoundTag n){
+        if(!n.contains("siege",Tag.TAG_COMPOUND)){if(siege!=null)clear();return;}
+        var t=n.getCompound("siege");
+        if(t.getInt("town")!=town)clear();
+        siege=t;
+        town=t.getInt("town");
+        scoreOurs=t.getInt("scoreOurs");scoreFoe=t.getInt("scoreFoe");
+        remainingSec=Math.max(0,t.getInt(t.contains("defenseLeft")?"defenseLeft":"remainingSec"));
+        timer=t.getBoolean("paused")?"暂停":remainingSec==0?"加时":
+                String.format(java.util.Locale.ROOT,"%02d:%02d",remainingSec/60,remainingSec%60);
+        hqOurs=t.getIntArray("hqOurs");hqFoe=t.getIntArray("hqFoe");
+        cityRadius=t.getInt("cityRadius");
+        var rows=t.getList("sectors",Tag.TAG_COMPOUND);
+        Point[] next=new Point[rows.size()];
+        for(int i=0;i<next.length;i++){
+            var r=rows.getCompound(i);
+            Point a=next[i]=new Point(r.getInt("x"),r.getInt("z"),r.getInt("r"),r.getString("code"),
+                    r.getByte("kind"),r.getByte("holder"),r.getDouble("progress"),r.getBoolean("contested"),r.getIntArray("links"));
+            if(points.length==next.length && points[i].holder()!=a.holder()){
+                banner=a.name()+(a.holder()>0?" 已占领":a.holder()<0?" 失守":" 转为中立");
+                bannerColor=a.holder()==0?SiegeHud.TEXT:a.color();
+                bannerUntil=System.currentTimeMillis()+2500;
+            }
+        }
+        points=next;
     }
 }
