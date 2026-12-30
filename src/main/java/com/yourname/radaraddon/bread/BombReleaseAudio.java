@@ -36,6 +36,6 @@ public final class BombReleaseAudio {
             if (at == null) return;
         }
         var sound = tier.heavyLatch() ? ModSounds.RACK_UNLATCH_HEAVY : ModSounds.RACK_UNLATCH_LIGHT;
-        level.playSound(null, at.x, at.y, at.z, sound.get(), SoundSource.BLOCKS, .48f, 1f);
+        level.playSound(null, at.x, at.y, at.z, sound.get(), SoundSource.BLOCKS, .60f, 1f);
     }
 }
