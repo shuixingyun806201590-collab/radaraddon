@@ -646,9 +646,7 @@ public final class WheelVehicleSolver {
 			boolean giantDrive = false;
 			for (int i = 0; i < n; i++) if (!Double.isNaN(out[i]) && specs[i].kind() == WheelKind.TRACK_GIANT) giantDrive = true;
 			if (giantDrive) {
-				// Subtracting equal load shares could reverse a lightly driven wheel.
-				double ratio = cap / Math.abs(sum);
-				for (int i = 0; i < n; i++) out[i] *= ratio;
+				capGiant(out, spring, sum, cap);
 			} else {
 				double excess = sum - Math.copySign(cap, sum);
 				for (int i = 0; i < n; i++) if (!Double.isNaN(out[i]) && out[i] != 0.0) out[i] -= excess * spring[i] / load;
@@ -657,6 +655,28 @@ public final class WheelVehicleSolver {
 		}
 		gearbox.noteLoad(sum, cap);
 		return out;
+	}
+
+	// Remove common thrust per unit load first. Opposing forces still steer and no wheel reverses.
+	static void capGiant(double[] out, double[] spring, double sum, double cap) {
+		double dir = Math.copySign(1, sum), weight = 0, demand = 0;
+		for (int i = 0; i < out.length; i++) if (dir * out[i] > 0) {
+			weight += spring[i];
+			demand += dir * out[i];
+		}
+		if (weight <= 0) return;
+		double excess = Math.abs(sum) - cap, common = excess / weight, left = 0;
+		for (int i = 0; i < out.length; i++) if (dir * out[i] > 0) {
+			double f = Math.max(0, dir * out[i] - common * spring[i]);
+			out[i] = dir * f;
+			left += f;
+		}
+		// A wheel that reached zero cannot share the remaining cut.
+		double target = Math.max(0, demand - excess);
+		if (left > target) {
+			double scale = target / left;
+			for (int i = 0; i < out.length; i++) if (dir * out[i] > 0) out[i] *= scale;
+		}
 	}
 
 	private static boolean driveActive(WheelSpec s) {

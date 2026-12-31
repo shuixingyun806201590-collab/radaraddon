@@ -31,3 +31,9 @@
 
 ## 定位
 `TrackPose.shoe/endLift/suspMax`、`TrackLoop`、`WheelGround.contact(…forward…)`、`WheelVehicleSolver.trackDrive`、`TrackRenderer.layoutLoop`、`TrackEffects.mark/surface`、`art/track/geometry.py`。
+
+## 2027-01-01 行进转向和车底碰撞
+
+- 两侧目标若都远高于实测速度，纵向伺服会同向饱和。内侧对齐实速减差速且不越零。巨型档限推先按正向载荷减公共分量，不反转轻载轮。车组、座椅与车轮限推均有离线断言。
+- 墙体候选队列在平地可能为空。活跃履带按船在主线程采样，每两刻查一次车底，并反变换脚点排除转角空区。命中冷却上限 4096 个，10 刻及停服回收。
+- 独立混音器启动时读取传播倍率，运行增益另行淡入。追车镜头写入角度后再施加有界微震。

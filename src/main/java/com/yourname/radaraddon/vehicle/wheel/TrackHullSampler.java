@@ -36,6 +36,9 @@ public final class TrackHullSampler {
 			ind.setHullFace(null);
 			return;
 		}
+		// Flat ground may never produce a wall candidate. This hook runs once per tracked hull.
+		if (((gameTime ^ VsPhysics.shipId(ship)) & 1) == 0)
+			TrackCrushService.entities(sl, ship, yard, ind.giantTrack());
 		// 外框各边多扫一格（VS 船坞外框端点含不含不一定）
 		int[] bounds = {(int) Math.floor(yard.minX) - 1, (int) Math.floor(yard.minY) - 1, (int) Math.floor(yard.minZ) - 1,
 				(int) Math.ceil(yard.maxX) + 1, (int) Math.ceil(yard.maxY) + 1, (int) Math.ceil(yard.maxZ) + 1};

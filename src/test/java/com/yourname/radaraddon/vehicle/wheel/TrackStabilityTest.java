@@ -6,6 +6,29 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class TrackStabilityTest {
+    @Test public void commonThrustLimitKeepsSteeringAndContactSigns() {
+        for (int sign : new int[]{1,-1}) {
+            double[] force={sign*100,sign*60,Double.NaN};
+            WheelVehicleSolver.capGiant(force,new double[]{100,100,0},sign*160,80);
+            assertEquals(sign*40,force[0]-force[1],1e-9);
+            assertEquals(sign*80,force[0]+force[1],1e-9);
+            assertTrue(Double.isNaN(force[2]));
+            force=new double[]{sign*100,sign*5,-sign*10};
+            WheelVehicleSolver.capGiant(force,new double[]{100,50,50},sign*95,30);
+            assertArrayEquals(new double[]{sign*40,0,-sign*10},force,1e-9);
+        }
+    }
+
+    @Test public void crushThresholdsAndDamageCaps() {
+        assertEquals(0,TrackCrushService.damage(false,1.19),0);
+        assertEquals(0,TrackCrushService.damage(true,.49),0);
+        assertEquals(6,TrackCrushService.damage(false,1.2),0);
+        assertEquals(14,TrackCrushService.damage(true,.5),0);
+        assertEquals(28,TrackCrushService.damage(true,4),0);
+        assertEquals(18,TrackCrushService.damage(false,30),0);
+        assertEquals(45,TrackCrushService.damage(true,30),0);
+    }
+
     private static final double MASS=50_000;
     private static final WheelVec FORWARD=new WheelVec(0,0,-1);
     private WheelBodyState body(double angle,double vy,double rate) {

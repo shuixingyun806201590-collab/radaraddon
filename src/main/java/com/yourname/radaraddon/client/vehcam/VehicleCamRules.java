@@ -149,10 +149,35 @@ public final class VehicleCamRules {
         return Math.min(BUMP_MAX_DEG, r * 0.12 + 0.01 * e);
     }
 
+    public static double roadLimit(boolean giant, boolean chase) {
+        return giant ? (chase ? 0.40 : 0.78) : (chase ? 0.10 : 0.30);
+    }
+
+    public static double driveBump(boolean giant, boolean chase, double speed, double rough, double engine) {
+        double moving = Double.isFinite(speed) ? clamp(speed / 8, 0, 1) : 0;
+        double level = Math.min(1, roadBump(rough, engine) / BUMP_MAX_DEG + moving * 0.6);
+        return level * roadLimit(giant, chase);
+    }
+
+    public static double groundBump(boolean giant, double speed, double distance) {
+        if (!(speed > 0.4) || !Double.isFinite(distance)) return 0;
+        double near = clamp(1 - distance / (giant ? 36 : 14), 0, 1);
+        double moving = clamp((speed - 0.4) / (giant ? 4 : 7), 0, 1);
+        return (giant ? 0.90 : 0.18) * near * near * (3 - 2 * near) * moving;
+    }
+
     /** Road-shake angle offsets (pitch, yaw, roll in deg) at time {@code t} seconds for amplitude {@code bump}. */
     public static double[] roadShake(double bump, double t) {
-        double w = 2 * Math.PI * BUMP_HZ;
-        return new double[]{bump * Math.sin(w * t), 0.5 * bump * Math.sin(w * 0.83 * t + 1.1), 0.6 * bump * Math.sin(w * 0.71 * t + 2.3)};
+        double[] angles = new double[3];
+        roadShake(bump, t, angles);
+        return angles;
+    }
+
+    public static void roadShake(double bump, double t, double[] angles) {
+        double phase = 2 * Math.PI * BUMP_HZ * t;
+        angles[0] = bump * Math.sin(phase);
+        angles[1] = 0.5 * bump * Math.sin(phase * 0.86 + 1.1);
+        angles[2] = 0.6 * bump * Math.sin(phase * 0.93 + 2.3);
     }
 
     static double clamp(double v, double lo, double hi) {

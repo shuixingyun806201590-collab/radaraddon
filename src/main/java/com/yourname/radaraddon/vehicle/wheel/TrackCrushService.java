@@ -6,7 +6,13 @@ import com.yourname.radaraddon.vs2.VsPhysics;
 import com.yourname.radaraddon.vs2.VsWheelInducer;
 import com.yourname.radaraddon.vehicle.tree.TreeFall;
 import com.yourname.radaraddon.vehicle.tree.TreeFellService;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -39,7 +45,52 @@ public final class TrackCrushService {
 	/** 没活干的船隔多少 tick 查一次还在不在（卸载了就清掉它的队列 / 冷却 / 待补速度）。 */
 	private static final int IDLE_CHECK_TICKS = 100;
 
+	private static final int HIT_LIMIT = 4096;
+	private static final Map<LivingEntity, Long> hitUntil = new IdentityHashMap<>();
+
 	private TrackCrushService() {}
+
+	static float damage(boolean giant, double speed) {
+		double start = giant ? 0.5 : 1.2;
+		if (!Double.isFinite(speed) || speed < start) return 0;
+		return (float) (giant ? Math.min(45, 14 + (speed - start) * 4) : Math.min(18, 6 + (speed - start) * 1.5));
+	}
+
+	/** Server hull tick, independent of block destruction and the wall impulse queue. */
+	static void entities(ServerLevel level, Object ship, AABB yard, boolean giant) {
+		Vec3 v = VsPhysics.linearVelocity(ship);
+		double speed = v.horizontalDistance();
+		float amount = damage(giant, speed);
+		if (amount == 0) return;
+		AABB box = VsPhysics.worldBounds(ship);
+		if (box == null) return;
+		double height = giant ? 2.4 : 1.6;
+		AABB band = new AABB(box.minX, box.minY - 0.15, box.minZ, box.maxX, Math.min(box.maxY, box.minY + height), box.maxZ);
+		long now = level.getServer().getTickCount();
+		double dx = v.x / speed, dz = v.z / speed;
+		boolean sounded = false;
+		for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, band)) {
+			if (hitUntil.size() >= HIT_LIMIT) break;
+			if (!e.isAlive() || e.isSpectator() || e instanceof Player p && p.isCreative()
+					|| e.isPassenger() || hitUntil.containsKey(e) || VsPhysics.mountedShip(e) != null) continue;
+			// Reject empty corners of the rotated world box and feet on the upper deck.
+			Vec3 foot = VsPhysics.pointToLocal(ship, e.position(), false);
+			if (foot == null || foot.y >= Math.min(yard.maxY, yard.minY + height)
+					|| foot.y + e.getBbHeight() <= yard.minY - 0.15
+					|| foot.x < yard.minX || foot.x >= yard.maxX || foot.z < yard.minZ || foot.z >= yard.maxZ) continue;
+			if (!e.hurt(level.damageSources().flyIntoWall(), amount)) continue;
+			hitUntil.put(e, now + 10);
+			double side = Math.copySign(giant ? 0.50 : 0.25,
+					(e.getZ() - (box.minZ + box.maxZ) * 0.5) * dx - (e.getX() - (box.minX + box.maxX) * 0.5) * dz);
+			double forward = giant ? 0.65 : 0.32;
+			e.push(dx * forward - dz * side, giant ? 0.32 : 0.16, dz * forward + dx * side);
+			e.hurtMarked = true;
+			if (giant && !sounded) {
+				level.playSound(null, e.getX(), e.getY(), e.getZ(), SoundEvents.ANVIL_LAND, SoundSource.BLOCKS, 0.8f, 0.65f);
+				sounded = true;
+			}
+		}
+	}
 
 	@SubscribeEvent
 	public static void onServerTick(TickEvent.ServerTickEvent event) {
@@ -47,6 +98,8 @@ public final class TrackCrushService {
 		MinecraftServer server = event.getServer();
 		if (server == null) return;
 		long tick = server.getTickCount();
+		// Hull ticks precede END. Release entries due on the next hull tick.
+		if (!hitUntil.isEmpty()) hitUntil.values().removeIf(until -> until <= tick + 1);
 		for (TrackCrushQueue q : TrackCrushQueue.all()) {
 			boolean busy = q.hasWork();
 			if (!busy && !q.dueCheck(tick, IDLE_CHECK_TICKS)) continue;
@@ -71,12 +124,14 @@ public final class TrackCrushService {
 
 	@SubscribeEvent
 	public static void onStopping(ServerStoppingEvent event) {
+		hitUntil.clear();
 		TrackCrushQueue.clearAll();
 	}
 
 	/** 停服后物理线程最后几步可能又入队：再清一次（单人换存档时船 id 会重复）。 */
 	@SubscribeEvent
 	public static void onStopped(ServerStoppedEvent event) {
+		hitUntil.clear();
 		TrackCrushQueue.clearAll();
 	}
 

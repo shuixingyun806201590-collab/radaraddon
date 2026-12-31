@@ -47,6 +47,21 @@ public class TankSeatPhase2Test {
         }
     }
 
+    @Test public void rollingTurnAnchorsInsideTrackToMeasuredSpeed() {
+        for (int dir : new int[]{1,-1}) for (int key : new int[]{LEFT,RIGHT}) {
+            TankDriveSolver solver=new TankDriveSolver(72000,6,null);
+            int pedal=dir>0?FORWARD:BACK;
+            for (int tick=0; tick<80; tick++) step(solver,pedal,dir*2,tick);
+            for (double speed : new double[]{.1,2,4}) {
+                var drive=step(solver,pedal|key,dir*speed,81);
+                double inside=dir*((key==RIGHT)==(dir>0)?drive.right():drive.left());
+                assertTrue(inside>=0 && inside<speed);
+                assertTrue(Math.max(dir*drive.left(),dir*drive.right())>speed);
+                assertEquals(key==RIGHT,drive.left()>drive.right());
+            }
+        }
+    }
+
     @Test public void massGearsDamageAndPivot() {
         for(double[] row:new double[][]{{29999,20,8.5,48,45},{30000,16.5,6.5,36,36},
                 {65000,16.5,6.5,36,36},{65001,12.5,4.5,26,28}}) {

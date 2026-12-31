@@ -141,6 +141,16 @@ public class CamTest {
         for (int i = 0; i < 600; i++) { double t = i / 60.0; y = VehicleCamRules.follow(y, 0.4 * Math.sin(2 * Math.PI * 3 * t), 1 / 60.0, VehicleCamRules.TAU_VERTICAL); if (i > 120) { lo = Math.min(lo, y); hi = Math.max(hi, y); } }
         check("3 Hz bounce damped below 1/3", (hi - lo) < 0.8 / 3, String.format("camera %.3f m of 0.800 m", hi - lo));
         check("follow snaps on a big jump", VehicleCamRules.follow(0, 20, 0.016, 0.2) == 20, "");
+        for (boolean giant : new boolean[]{false,true}) {
+            double radius = giant ? 36 : 14;
+            double top = giant ? .9 : .18;
+            check("cab limits", VehicleCamRules.driveBump(giant,false,20,8,1)==(giant?.78:.30)
+                  && VehicleCamRules.driveBump(giant,true,20,8,1)==(giant?.4:.10), "");
+            check("pass-by radius and rest", VehicleCamRules.groundBump(giant,.4,0)==0
+                  && VehicleCamRules.groundBump(giant,20,radius)==0 && VehicleCamRules.groundBump(giant,20,0)==top, "");
+            check("smooth falloff", VehicleCamRules.groundBump(giant,20,radius*.5)==top*.5
+                  && VehicleCamRules.groundBump(giant,2,0)<top, "");
+        }
         // road shake: new amplitude and frequency; the old formula failed both (regression run: --old-shake)
         double[] hz = new double[1];
         double peak = maxShake(2, 1, hz);

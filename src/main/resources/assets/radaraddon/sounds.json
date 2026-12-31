@@ -1397,7 +1397,7 @@
     "subtitle": "subtitles.radaraddon.nuke_fall_clock"
   },
   "track_clatter_heavy_ext": {
-    "sounds": [{ "name": "radaraddon:track_clatter_heavy_ext", "stream": false }],
+    "sounds": [{ "name": "radaraddon:track_clatter_heavy_ext", "stream": false, "attenuation_distance": 96 }],
     "subtitle": "subtitles.radaraddon.track_clatter"
   },
   "track_clatter_heavy_int": {
@@ -1405,7 +1405,7 @@
     "subtitle": "subtitles.radaraddon.track_clatter"
   },
   "track_clatter_light_ext": {
-    "sounds": [{ "name": "radaraddon:track_clatter_light_ext", "stream": false }],
+    "sounds": [{ "name": "radaraddon:track_clatter_light_ext", "stream": false, "attenuation_distance": 72 }],
     "subtitle": "subtitles.radaraddon.track_clatter"
   },
   "track_clatter_light_int": {
@@ -1413,35 +1413,35 @@
     "subtitle": "subtitles.radaraddon.track_clatter"
   },
   "track_engine_start_heavy": {
-    "sounds": [{ "name": "radaraddon:track_engine_start_heavy", "stream": false }],
+    "sounds": [{ "name": "radaraddon:track_engine_start_heavy", "stream": false, "attenuation_distance": 96 }],
     "subtitle": "subtitles.radaraddon.track_engine_start"
   },
   "track_engine_idle_heavy": {
-    "sounds": [{ "name": "radaraddon:track_engine_idle_heavy", "stream": false }],
+    "sounds": [{ "name": "radaraddon:track_engine_idle_heavy", "stream": false, "attenuation_distance": 96 }],
     "subtitle": "subtitles.radaraddon.track_engine"
   },
   "track_engine_throttle_heavy": {
-    "sounds": [{ "name": "radaraddon:track_engine_throttle_heavy", "stream": false }],
+    "sounds": [{ "name": "radaraddon:track_engine_throttle_heavy", "stream": false, "attenuation_distance": 96 }],
     "subtitle": "subtitles.radaraddon.track_engine"
   },
   "track_engine_start_light": {
-    "sounds": [{ "name": "radaraddon:track_engine_start_light", "stream": false }],
+    "sounds": [{ "name": "radaraddon:track_engine_start_light", "stream": false, "attenuation_distance": 72 }],
     "subtitle": "subtitles.radaraddon.track_engine_start"
   },
   "track_engine_idle_light": {
-    "sounds": [{ "name": "radaraddon:track_engine_idle_light", "stream": false }],
+    "sounds": [{ "name": "radaraddon:track_engine_idle_light", "stream": false, "attenuation_distance": 72 }],
     "subtitle": "subtitles.radaraddon.track_engine"
   },
   "track_engine_throttle_light": {
-    "sounds": [{ "name": "radaraddon:track_engine_throttle_light", "stream": false }],
+    "sounds": [{ "name": "radaraddon:track_engine_throttle_light", "stream": false, "attenuation_distance": 72 }],
     "subtitle": "subtitles.radaraddon.track_engine"
   },
   "track_gear_up": {
-    "sounds": [{ "name": "radaraddon:track_gear_up", "stream": false }],
+    "sounds": [{ "name": "radaraddon:track_gear_up", "stream": false, "attenuation_distance": 48 }],
     "subtitle": "subtitles.radaraddon.track_gear"
   },
   "track_gear_down": {
-    "sounds": [{ "name": "radaraddon:track_gear_down", "stream": false }],
+    "sounds": [{ "name": "radaraddon:track_gear_down", "stream": false, "attenuation_distance": 48 }],
     "subtitle": "subtitles.radaraddon.track_gear"
   },
   "track_repair_start": {

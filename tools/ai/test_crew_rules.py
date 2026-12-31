@@ -454,9 +454,14 @@ public class CrewChecks {
     ok(p2tl[0] <= 14.9 + 1e-9 && near(p2tl[1], 11.9), "P2 tracks: no side above top speed");
     double[] p2tz = CrewDriveRules.tracks(new CrewDriveIntent(0.01, 0, 0.5), 14.9, 2.37, 1.49, 0);
     ok(near(p2tz[0], 0) && near(p2tz[1], 0) && near(p2tz[2], 0.5), "P2 tracks: a crawl below 0.4 m/s is a standstill; brake passed");
-    // GV bench findings: steering at speed leads the actual speed by 1.5 m/s at most; off the throttle and rolling -> light brake
+    // GV bench findings: steering at speed leads the actual speed by 0.25 m/s at most; off the throttle and rolling -> light brake
     double[] p2lead = CrewDriveRules.tracks(new CrewDriveIntent(1, 1, 0), 14.9, 2.37, 1.3, 9.4);
-    ok(near((p2lead[0] + p2lead[1]) / 2, 10.9) && p2lead[1] < 10.9 && p2lead[0] < 14.9, "P2 turning at speed: mean = actual + 1.5 (not the 14.9 top speed), sides around it");
+    ok(near((p2lead[0] + p2lead[1]) / 2, 9.65) && p2lead[1] < 9.4 && p2lead[0] > 9.4, "P2 turning at speed: inside slows, outside pulls");
+    for (int dir : new int[]{1,-1}) for (double steer : new double[]{-1,-.05,.05,1}) {
+        double[] pair = CrewDriveRules.tracks(new CrewDriveIntent(dir, steer, 0), 14.9, 2.37, 1.3, dir*.6);
+        double inside = dir*pair[steer*dir>0?1:0];
+        ok(inside >= 0 && inside < .6 && (pair[0]-pair[1])*steer > 0, "P2 no reversing inside track");
+    }
     double[] p2straight = CrewDriveRules.tracks(new CrewDriveIntent(1, 0, 0), 14.9, 2.37, 1.3, 9.4);
     ok(near(p2straight[0], 14.9), "P2 straight on: full target (no lead cap)");
     double[] p2rev = CrewDriveRules.tracks(new CrewDriveIntent(-1, 1, 0), 14.9, 2.37, 1.0, 9.0);
@@ -1606,7 +1611,7 @@ MUTATIONS = [
     ("p2-tracks-no-limit", "CrewDriveRules.java", "double l = clamp(v + d, vFwd), r = clamp(v - d, vFwd);", "double l = v + d, r = v - d;"),
     ("p2-reverse-at-top-speed", "CrewDriveRules.java", "return throttle >= 0 ? throttle * vFwd : throttle * vRev;", "return throttle * vFwd;"),
     ("p2-no-crawl-cut", "CrewDriveRules.java", "if (Math.abs(v) < PIVOT_BELOW) v = 0;", ""),
-    ("p2-no-turn-lead", "CrewDriveRules.java", "if (d != 0 && v != 0 && Math.signum(vNow) == Math.signum(v)) v = Math.signum(v) * Math.min(Math.abs(v), Math.abs(vNow) + TURN_LEAD);", ""),
+    ("p2-no-turn-lead", "CrewDriveRules.java", "v = Math.copySign(Math.min(Math.abs(v), Math.abs(vNow) + lead), v);", ""),
     ("p2-no-coast-brake", "CrewDriveRules.java", "return new double[]{l, r, Math.max(in.brake(), coast(in, vNow))};", "return new double[]{l, r, in.brake()};"),
     ("p2-car-locked-diff", "CrewDriveRules.java", "double half = yaw * Math.max(0, track) / 2;", "double half = 0;"),
     ("no-speed-gate", "CrewBoardState.java", "if (!(in.speed() <= CrewRules.BOARD_MAX_SPEED)) return new CrewBoardOut(CLIMB, A_WAIT_STOP, true);", ""),

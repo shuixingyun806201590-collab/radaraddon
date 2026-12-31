@@ -61,6 +61,13 @@ public final class TankDriveSolver {
         double delta=brake || reversing?0:rate*Math.max(1,width)*.5;
         double stop=brake || reversing?1:!pivoting && demanded==0 && turn==0 && Math.abs(speed)<.35?.8:0;
         double left=velocity+delta,right=velocity-delta;
+        if(tracks && !brake && !reversing && !pivoting && turn!=0 && velocity*speed>0) {
+            double d=Math.abs(delta);
+            double outer=Math.copySign(Math.max(Math.abs(velocity),Math.abs(speed)+d),velocity);
+            double inner=Math.copySign(Math.max(0,Math.abs(speed)-d),velocity);
+            left=delta*velocity>0?outer:inner;
+            right=delta*velocity>0?inner:outer;
+        }
         if(tires) return GroundDriveOverride.driveCar(left,right,brake || pivoting?0:turn,stop,heading,center,tick).manual();
         return GroundDriveOverride.drive(left,right,stop,heading,center,tick).manual();
     }

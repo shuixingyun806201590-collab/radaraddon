@@ -23,7 +23,7 @@ public final class CrewDriveRules {
      * Turning on the move, the mean target speed leads the actual speed by at most this (m/s): both tracks commanded above what
      * the hull does both pull flat out and the hull does not turn (GV bench crew_tank: 0.02° in 4 s of W+D at full throttle).
      */
-    public static final double TURN_LEAD = 1.5;
+    public static final double TURN_LEAD = 0.25;
     /** Throttle released and still rolling faster than {@link #COAST_FROM} m/s: this much brake (tracks do not slow by themselves:
      *  GV bench 11.3 m/s after 4 s off the throttle). */
     public static final double COAST_BRAKE = 0.3, COAST_FROM = 0.5;
@@ -82,7 +82,11 @@ public final class CrewDriveRules {
         double d = in.steerRight() * Math.max(0, side);
         if (Math.abs(v) < PIVOT_BELOW) v = 0;
         if (!Double.isFinite(vNow)) vNow = 0;
-        if (d != 0 && v != 0 && Math.signum(vNow) == Math.signum(v)) v = Math.signum(v) * Math.min(Math.abs(v), Math.abs(vNow) + TURN_LEAD);
+        if (d != 0 && v * vNow > 0) {
+            double lead = Math.min(TURN_LEAD, Math.abs(d) * 0.5);
+            v = Math.copySign(Math.min(Math.abs(v), Math.abs(vNow) + lead), v);
+            d = Math.copySign(Math.min(Math.abs(d), Math.abs(v)), d);
+        }
         double l = clamp(v + d, vFwd), r = clamp(v - d, vFwd);
         return new double[]{l, r, Math.max(in.brake(), coast(in, vNow))};
     }

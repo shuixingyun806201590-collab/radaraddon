@@ -22,6 +22,7 @@ public class TrackLoopSound extends AbstractTickableSoundInstance implements com
 	private final TrackDriveState state;
 	private final int mode;
 	private final boolean interior;
+	private float mixed = 0.01f;
 	private final org.joml.Vector3d world = new org.joml.Vector3d();
 
 	public TrackLoopSound(SoundEvent sound, TrackDriveState state, int mode) {
@@ -40,8 +41,9 @@ public class TrackLoopSound extends AbstractTickableSoundInstance implements com
 		this.x = interior ? 0.0 : state.anchor.x;
 		this.y = interior ? 0.0 : state.anchor.y;
 		this.z = interior ? 0.0 : state.anchor.z;
-		this.volume = 0.01f;
-		this.pitch = mode == CLATTER ? 0.8f : 1.0f;
+		// Playback range uses the starting gain. Fade each layer in from its own quiet mix.
+		this.volume = !interior && state.giant ? 1.6f : mixed;
+		this.pitch = (mode == CLATTER ? 0.8f : 1.0f) * (state.giant ? TrackDriveFx.GIANT_PITCH : 1.0f);
 	}
 
 	/**
@@ -56,7 +58,7 @@ public class TrackLoopSound extends AbstractTickableSoundInstance implements com
 	public void tick() {
 		net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
 		long now = mc.level == null ? 0 : mc.level.getGameTime();
-		if (mc.level == null || now - state.seen > 40 || !TrackDriveFx.audible(state, now, mode)) {
+		if (mc.level == null || now < state.seen || now - state.seen > 40 || !TrackDriveFx.inRange(mc, state) || !TrackDriveFx.audible(state, now, mode)) {
 			stop();
 			return;
 		}
@@ -80,7 +82,8 @@ public class TrackLoopSound extends AbstractTickableSoundInstance implements com
 			pit = (float) TrackBeltSpeed.clatterPitch(state.speed);
 		}
 		if (state.giant) pit *= TrackDriveFx.GIANT_PITCH;   // GT-1 R6 巨型履带：同一套录音整体压低
-		volume = Mth.lerp(0.15f, volume, vol);
+		if (!interior && state.giant) vol *= 1.35f;
+		volume = mixed = Mth.lerp(0.15f, mixed, vol);
 		pitch = Mth.lerp(0.2f, pitch, pit);
 	}
 

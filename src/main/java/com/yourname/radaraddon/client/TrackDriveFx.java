@@ -1,6 +1,9 @@
 package com.yourname.radaraddon.client;
 
 import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.audio.RadarAudioClient;
+import com.yourname.radaraddon.client.vehcam.VehicleCamRules;
+import com.yourname.radaraddon.client.vehcam.VehicleChaseCam;
 import com.yourname.radaraddon.client.screen.RadarWorkstationUi;
 import com.yourname.radaraddon.init.ModSounds;
 import com.yourname.radaraddon.vehicle.wheel.GiantDamage;
@@ -20,6 +23,8 @@ import java.util.Map;
 import javax.annotation.Nullable;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -32,6 +37,7 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderGuiOverlayEvent;
 import net.minecraftforge.client.event.ViewportEvent;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
@@ -52,7 +58,8 @@ import net.minecraftforge.fml.common.Mod;
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT)
 public final class TrackDriveFx {
 	private static final Map<Long, TrackDriveState> SHIPS = new HashMap<>();
-	private static final double SOUND_RANGE = 64.0;
+	private static final double[] ROAD = new double[3];
+	private static final double SOUND_RANGE = 96.0, GIANT_SOUND_RANGE = 160.0;
 	/** GT-1 R6 巨型履带的声音音调倍数（发动机 / 履带 / 换档都乘）。 */
 	public static final float GIANT_PITCH = 0.8f;
 	private TrackDriveFx() {}
@@ -137,14 +144,15 @@ public final class TrackDriveFx {
 
 	/** 报到之后（普通履带排尾格 / 巨型履带主块共用）：近处放循环声、换档那一 tick 放升 / 降档声。 */
 	private static void reported(Minecraft mc, Level level, TrackDriveState st, Vec3 world, int before) {
-		boolean near = world.distanceToSqr(mc.player.position()) < SOUND_RANGE * SOUND_RANGE;
+		boolean near = inRange(mc, st);
 		// TR-6 R1 不放启动声（用户 10-30：空车动一下就响一遍太假）：发动机循环直接按转速 / 负荷淡入（TrackLoopSound 自己约 0.5 s 淡入）
 		if (near) sounds(mc, st);
 		if (st.gear != before && st.gearChangedAt == level.getGameTime()) {
 			// TR-5 R1 换档声换成用户给的升 / 降档录音（换向 / 掉档都算降）
 			boolean up = Math.abs(st.gear) > Math.abs(before) && Integer.signum(st.gear) == Integer.signum(before);
-			if (near) level.playLocalSound(world.x, world.y, world.z, (up ? ModSounds.TRACK_GEAR_UP : ModSounds.TRACK_GEAR_DOWN).get(), SoundSource.BLOCKS,
-					0.8f, (st.heavy ? 0.9f : 1.0f) * (st.giant ? GIANT_PITCH : 1.0f), false);
+			if (near) play(mc, new SimpleSoundInstance((up ? ModSounds.TRACK_GEAR_UP : ModSounds.TRACK_GEAR_DOWN).get(), SoundSource.BLOCKS,
+					0.8f, (st.heavy ? 0.9f : 1.0f) * (st.giant ? GIANT_PITCH : 1.0f),
+					SoundInstance.createUnseededRandom(), world.x, world.y, world.z));
 		}
 	}
 
@@ -167,12 +175,21 @@ public final class TrackDriveFx {
 	 */
 	static boolean audible(TrackDriveState st, long now, int mode) {
 		if (mode == TrackLoopSound.CLATTER) return TrackBeltSpeed.clatterOn(now, st.movingAt);
-		return now - st.activeAt <= 300 || riding(Minecraft.getInstance()) == st;
+		return (st.activeAt != Long.MIN_VALUE && now - st.activeAt <= 300) || riding(Minecraft.getInstance()) == st;
+	}
+
+	static boolean inRange(Minecraft mc, TrackDriveState st) {
+		double range = st.giant ? GIANT_SOUND_RANGE : SOUND_RANGE;
+		return mc.player != null && st.anchor.distanceToSqr(mc.player.position()) <= range * range;
+	}
+
+	private static void play(Minecraft mc, SoundInstance sound) {
+		if (!RadarAudioClient.play(sound, 0, false)) mc.getSoundManager().play(sound);
 	}
 
 	private static void sounds(Minecraft mc, TrackDriveState st) {
 		long now = mc.level == null ? 0 : mc.level.getGameTime();
-		// TR-5 R1 发动机换成用户给的录音（重型 Pershing / 轻型 Vickers）：怠速、高转两条一起放，TrackLoopSound 按转速 / 负荷混
+		// 怠速与高转两层按转速和负荷混合。
 		st.engineSound = loop(mc, st, st.engineSound, (st.heavy ? ModSounds.TRACK_ENGINE_IDLE_HEAVY : ModSounds.TRACK_ENGINE_IDLE_LIGHT).get(),
 				TrackLoopSound.ENGINE, false, now);
 		st.throttleSound = loop(mc, st, st.throttleSound,
@@ -190,10 +207,10 @@ public final class TrackDriveFx {
 			boolean interior, long now) {
 		if (cur != null && !cur.isStopped() && !cur.getLocation().equals(sound.getLocation())) cur.requestStop();
 		// S1 声音引擎没接（没空声道 / 设备重置）或已经丢掉的那份不会再 tick、自己的 stopped 永远不置：不在放了就换一份
-		if (cur != null && !cur.isStopped() && !mc.getSoundManager().isActive(cur)) cur.requestStop();
+		if (cur != null && !cur.isStopped() && !RadarAudioClient.active(cur) && !mc.getSoundManager().isActive(cur)) cur.requestStop();
 		if ((cur == null || cur.isStopped()) && audible(st, now, mode)) {
 			cur = new TrackLoopSound(sound, st, mode, interior);
-			mc.getSoundManager().play(cur);
+			play(mc, cur);
 		}
 		return cur;
 	}
@@ -225,7 +242,8 @@ public final class TrackDriveFx {
 		if (mc.player == null || mc.level == null) return null;
 		Entity v = mc.player.getVehicle();
 		if (v == null) return null;
-		long id = VsPhysics.shipId(VsPhysics.shipAt(mc.level, v.blockPosition()));
+		long id = VsPhysics.shipId(VsPhysics.seatedShip(mc.player));
+		if (id <= 0) id = VsPhysics.shipId(VsPhysics.shipAt(mc.level, v.blockPosition()));
 		return id > 0 ? SHIPS.get(id) : null;
 	}
 
@@ -234,24 +252,39 @@ public final class TrackDriveFx {
 		return SHIPS.containsKey(id);
 	}
 
-	/**
-	 * 镜头抖动（只动镜头）：颠簸 + 换档一晃 + 中弹。CAM-1（用户 11-17 晕 3D）：路面颠簸改 {@code VehicleCamRules.roadBump}
-	 * （≤ 0.25°、2.6 Hz，原 1.2°、7.5 Hz）；换档 / 中弹减半；战雷式第三人称（{@code VehicleChaseCam}）时不加路面颠簸。
-	 */
-	@SubscribeEvent
+	/** Apply after the chase camera sets its absolute angles. */
+	@SubscribeEvent(priority = EventPriority.LOWEST)
 	public static void camera(ViewportEvent.ComputeCameraAngles e) {
 		Minecraft mc = Minecraft.getInstance();
+		if (mc.level == null || mc.player == null || SHIPS.isEmpty() || mc.options.getCameraType().isMirrored()) return;
 		TrackDriveState st = riding(mc);
-		if (st == null || mc.options.getCameraType().isMirrored()) return;
-		double t = (mc.level.getGameTime() + e.getPartialTick()) * 0.05;
-		double bump = com.yourname.radaraddon.client.vehcam.VehicleChaseCam.active() ? 0
-				: com.yourname.radaraddon.client.vehcam.VehicleCamRules.roadBump(st.rough, st.engine);
-		double[] b = com.yourname.radaraddon.client.vehcam.VehicleCamRules.roadShake(bump, t);
-		double kick = st.shiftKick * 0.7 * Math.signum(st.gear - st.prevGear) * com.yourname.radaraddon.client.vehcam.VehicleCamRules.KICK_SCALE;
-		double hit = st.hitPulse * 2.5 * com.yourname.radaraddon.client.vehcam.VehicleCamRules.HIT_SCALE;
-		e.setPitch((float) (e.getPitch() + b[0] - kick + hit * Math.sin(t * 31.0)));
-		e.setYaw((float) (e.getYaw() + b[1] + hit * 0.7 * Math.sin(t * 27.0)));
-		e.setRoll((float) (e.getRoll() + b[2] + hit * 0.8 * Math.sin(t * 23.0)));
+		long now = mc.level.getGameTime();
+		boolean chase = VehicleChaseCam.active();
+		double t = (now + e.getPartialTick()) * 0.05;
+		double road = 0, ground = 0, kick = 0, hit = 0;
+		boolean giant = st != null && st.giant;
+		if (st != null) {
+			road = VehicleCamRules.driveBump(giant, chase, st.speed, st.rough, st.engine);
+			kick = st.shiftKick * 0.7 * Math.signum(st.gear - st.prevGear) * VehicleCamRules.KICK_SCALE;
+			hit = st.hitPulse * 2.5 * VehicleCamRules.HIT_SCALE;
+		}
+		if (mc.player.onGround() && !mc.player.isSpectator() && st == null) {
+			for (TrackDriveState other : SHIPS.values()) {
+				if (other.speed <= 0.4 || now - other.seen > 2) continue;
+				double d2 = mc.player.distanceToSqr(other.anchor);
+				if (d2 > 36 * 36) continue;
+				double pulse = VehicleCamRules.groundBump(other.giant, other.speed, Math.sqrt(d2));
+				if (other.giant) ground = Math.min(0.90, ground + pulse);
+				else road = Math.min(0.18, road + pulse);
+			}
+		}
+		if (st == null && road + ground <= 0) return;
+		double bump = Math.min(0.90, road + ground);
+		VehicleCamRules.roadShake(bump, t, ROAD);
+		double limit = st == null ? 0.90 : VehicleCamRules.roadLimit(giant, chase);
+		e.setPitch((float) (e.getPitch() + Math.max(-limit, Math.min(limit, ROAD[0] - kick)) + hit * Math.sin(t * 31.0)));
+		e.setYaw((float) (e.getYaw() + ROAD[1] + hit * 0.7 * Math.sin(t * 27.0)));
+		e.setRoll((float) (e.getRoll() + ROAD[2] + hit * 0.8 * Math.sin(t * 23.0)));
 	}
 
 	/** 驾驶 HUD：左下角，档位 / 转速条 / 车速 / 左右履带状态。 */

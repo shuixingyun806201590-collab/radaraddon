@@ -417,7 +417,7 @@ def place_checks(jdk):
           "GT-1 R3 主线程推平软方块：只给装着巨型履带的车，拆法同碾压（不掉落）")
     check("TrackCrush.restore(imp[5], v.x * dx + v.z * dz, imp[6], com == null ? Double.NaN : com.x * dx + com.z * dz)" in svc,
           "GT-1 R3 碾压补速度给重心速度（四参，不越补越快）")
-    check("if (c.giant() && v.count() > 0) fell(" in rd("TrackCrushPlan"), "GT-1 R3 巨型档整根倒（同料上下一起拆，不留悬空 / 车底下的一截）")
+    check("if (c.giant() && v.count() > 0 && !up[v.count()-1].fragile()) fell(" in rd("TrackCrushPlan"), "GT-1 R3 巨型档非易碎顶部整根倒，保留易碎件单独处理")
     lvl, plan, solver, tun = rd("TrackCrushLevel"), rd("TrackCrushPlan"), rd("WheelVehicleSolver"), rd("WheelTuning")
     check("st.is(BlockTags.LOGS) || st.is(Blocks.BEE_NEST)" in lvl, "GT-1 R4 树 = 原版 #logs + 天然蜂巢（TrackCrushLevel 读世界）")
     check("if (!base.terrain() || TrackCrush.eligible(base, TrackCrushTier.GIANT)) {" in plan,
