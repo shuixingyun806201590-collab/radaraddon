@@ -62,9 +62,11 @@ final class SoldierFlash {
         double distance = Math.min(at.distanceTo(feet), ray.length());
         if (distance >= SoldierFlashProfile.RADIUS) return 0;
         var obstruction = SoldierGrenadeWorld.clip(level, eye, at);
-        if (obstruction == null || !obstruction.miss() || SquadSmoke.blocked(level, eye, at)) return 0;
+        if (obstruction == null || !obstruction.miss()) return 0;
+        double transmission = SquadSmoke.transmission(level, eye, at);
+        if (SquadSmoke.blocked(transmission)) return 0;
         double facing = ray.lengthSqr() < 1e-8 ? 1 : target.getLookAngle().dot(ray.normalize());
-        return SoldierFlashProfile.intensity(distance, facing);
+        return (float) (transmission * SoldierFlashProfile.intensity(distance, facing));
     }
 
     private static void burst(ServerLevel level, Vec3 at) {

@@ -36,6 +36,16 @@ public class SoldierFlashProfileTest {
         assertEquals(0, SoldierFlashProfile.intensity(2, Double.NaN), 0);
     }
 
+    @Test public void partialSmokeDimsTheViewBeforeTheOpaqueCutoff() {
+        var smoke = new com.yourname.radaraddon.eo.OpticalSmokeVolume(
+                new java.util.UUID(0, 1), net.minecraft.world.phys.Vec3.ZERO, 6, 0, 200, false);
+        double thin = Math.exp(-smoke.opticalDepth(new net.minecraft.world.phys.Vec3(-1.5, 0, 0),
+                new net.minecraft.world.phys.Vec3(1.5, 0, 0), com.yourname.radaraddon.eo.OpticalChannel.TV, 60));
+        assertFalse(SquadSmoke.blocked(thin));
+        assertTrue(thin > .2 && thin < .3);
+        assertTrue(SquadSmoke.blocked(thin * thin));
+    }
+
     @Test public void interruptedThrowCannotReleaseOrLoseInventory() {
         SoldierGrenadeState action = new SoldierGrenadeState();
         assertTrue(action.provision(true));

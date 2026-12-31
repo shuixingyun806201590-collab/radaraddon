@@ -106,7 +106,15 @@ public final class SquadSmoke extends SavedData {
     }
 
     public static boolean blocked(ServerLevel level, Vec3 from, Vec3 to) {
-        return SoldierSmoke.blocks(OpticalObscurants.transmission(level, from, to, OpticalChannel.TV));
+        return blocked(transmission(level, from, to));
+    }
+
+    static boolean blocked(double transmission) {
+        return SoldierSmoke.blocks(transmission);
+    }
+
+    static double transmission(ServerLevel level, Vec3 from, Vec3 to) {
+        return OpticalObscurants.transmission(level, from, to, OpticalChannel.TV);
     }
 
     static void cloud(ServerLevel level, Vec3 point) {
