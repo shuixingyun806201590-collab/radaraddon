@@ -4,8 +4,8 @@
 
 ## 活跃任务
 - 12-31 · Codex / cannon1230 · integrate-cannon-1230 基于 a782b356dbfe，处理[战斗音频与误杀文字](docs/ai/tasks/2026-12-31-battle-audio.md)，涉及命中反馈、主协议、音频注册与步兵特效，读取 ShipLodOccupancyServer、AirframeHealth、CraftEvents 机体分类；步兵弹接管涉及 MixinProjectileImpactSnapshot、客户端消重与 SiegeAtmosphere。前包已装，本轮由 cannon1230 组包。
-- 12-31 · guard-50 / flow1228 · integrate-event-flow-1230 · [船体步兵远景、骨骼、踏台与装甲](docs/ai/tasks/2026-12-31-field-range.md) 3185ad060ee5 含 26160f643。已推登记，续合 d1e4a70b95de，297/297，主通道 392，vessel_lod 2 / soldier_lod 1。等海猴退出后仅由本会话备份覆盖客户端。双端实机待验。
-- 12-31 · Codex / cannon1230 · integrate-cannon-1230@d1e4a70b95de [命中反馈与短按 T 换侧](docs/ai/tasks/2026-12-31-hit-side.md)。含 3185ad060ee5，已推登记并通知 flow1228，合线 a782b356dbfe。封存 E91244D4，297/297，主通道 392。海猴单人游戏中，未覆盖、未动服务端，由 flow1228 统一组包，双端待验。
+- 12-31 · guard-50 / flow1228 · integrate-event-flow-1230 · [船体步兵远景、骨骼、踏台与装甲](docs/ai/tasks/2026-12-31-field-range.md) 3185ad060ee5 含 26160f643。已推登记，续合 d1e4a70b95de，297/297，主通道 392，vessel_lod 2 / soldier_lod 1。08:52 海猴客户端已备份覆盖并读回 E91244D4，合线 a782b356dbfe。服务端未动，双端实机待验。
+- 12-31 · Codex / cannon1230 · integrate-cannon-1230 基于 integrate-event-flow-1230@3185ad060ee5，含 26160f64。处理[命中反馈与短按 T 换侧](docs/ai/tasks/2026-12-31-hit-side.md)，占用命中包与主协议、战区提示、音效注册、飞控相机及键位。已随 d1e4a70b95de 合包覆盖海猴客户端。
 - 12-31 · guard-50 / flow1228 · integrate-event-flow-1230 · [城市战协同九项](docs/ai/tasks/2026-12-31-tactics.md) 沿 [上轮活动与攻城](docs/ai/tasks/2026-12-30-event-flow.md)。2816a8ea769e 已推登记，含 c7b6558b556e 与 c866bab60。海猴客户端 93614D47，前后 295/295，原包已备。服务端须同步，待实机。
 - 12-30 · Codex / cannon1230 · integrate-cannon-1230 [战术活动平台](docs/ai/tasks/2026-12-30-event-platform.md) ff1a841d6355 已推登记。108 项、旧入口 1573 项、隔离实机 30 项通过。21:28:29 已备份覆盖海猴客户端 1D41A131，含下列航炮、掠过与脱挂声改动。event_platform 1 联机需同步，服务器未动。
 - 12-30 · Codex / cannon1230 · integrate-cannon-1230@571bac046184 七款初速与双端寿命，1d950107d0af 移除船速掠过误报并平滑远端啸叫。已推登记、通知合线，292/292，86 项通过。只做离线验证，未打包覆盖，双机实测待验。见[机载航炮](docs/ai/tasks/2026-12-30-cannon.md)与[俯冲啸叫器](docs/ai/tasks/2026-12-30-dive-siren.md)。
