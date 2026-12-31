@@ -2,14 +2,16 @@ package com.yourname.radaraddon.dhground.client;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.*;
+import com.yourname.radaraddon.campaign.soldier.client.SoldierProxyMesh;
 import com.yourname.radaraddon.client.ShaderPipelineCompat;
 import com.yourname.radaraddon.client.WorldRenderState;
 import com.yourname.radaraddon.network.SoldierSnapshot;
 import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.util.Mth;
-import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
@@ -18,6 +20,7 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import org.joml.FrustumIntersection;
 import org.joml.Matrix4f;
+import org.joml.Vector3f;
 import org.lwjgl.opengl.GL11;
 
 @Mod.EventBusSubscriber(modid="radaraddon",value=Dist.CLIENT)
@@ -26,6 +29,7 @@ public final class SoldierProxyRenderer {
     private static final Int2ObjectOpenHashMap<SoldierProxy> group=new Int2ObjectOpenHashMap<>();
     private static final BufferBuilder buffer=new BufferBuilder(32768);
     private static final Matrix4f pose=new Matrix4f();
+    private static final Vector3f muzzle=new Vector3f();
     private static final FrustumIntersection frustum=new FrustumIntersection();
     private static ClientLevel world;
     private static int generation;
@@ -43,7 +47,7 @@ public final class SoldierProxyRenderer {
             int id=packet.ids()[i];
             var proxy=group.get(id);
             if(proxy==null){proxy=new SoldierProxy(id);group.put(id,proxy);}
-            proxy.update(packet,packet.samples()[i],last+(double)mc.getFrameTime(),generation);
+            proxy.update(packet,packet.samples()[i],Byte.toUnsignedInt(packet.kinds()[i]),last+(double)mc.getFrameTime(),generation);
         }
         group.values().removeIf(proxy->proxy.generation!=generation);
     }
@@ -67,53 +71,80 @@ public final class SoldierProxyRenderer {
         if(now-last>16)return;
         // Keep the camera side planes, extending only the far plane past the terrain view distance.
         frustum.set(new Matrix4f(projection).m22(-1f).mul(RenderSystem.getModelViewMatrix()).mul(view),false);
-        float light=mc.player.hasEffect(MobEffects.NIGHT_VISION)?1f:1f-world.getSkyDarken()*.05f;
-        boolean begun=false;
-        for(var proxy:group.values()){
-            if(world.getEntity(proxy.id)!=null)continue;
-            double f=proxy.fraction(now);
-            float x=(float)(Mth.lerp(f,proxy.x0,proxy.x)-eye.x);
-            float y=(float)(Mth.lerp(f,proxy.y0,proxy.y)-eye.y);
-            float z=(float)(Mth.lerp(f,proxy.z0,proxy.z)-eye.z);
-            if(x*x+y*y+z*z>640*640 || !frustum.testSphere(x,y+.8f,z,1.9f))continue;
-            if(!begun){buffer.begin(VertexFormat.Mode.QUADS,DefaultVertexFormat.POSITION_COLOR);begun=true;}
-            float a=(float)Math.toRadians(proxy.yaw0+f*proxy.turn);
-            pose.set(view).translate(x,y,z).rotateY(-a);
-            int cloth=(proxy.flags&1)==0?0x877957:0x596d48;
-            int poseId=(proxy.flags>>5)&3;
-            boolean flat=poseId==2, low=poseId==1;
-            float scale=light*(.88f+.016f*((proxy.flags>>1)&15));
-            float head=flat?.43f:low?1.48f:1.84f, hip=flat?.1f:low?.55f:.86f;
-            box(pose,0,head-.16f,flat?.65f:.04f,.34f,.32f,.34f,cloth,scale,heat);
-            box(pose,0,flat?.21f:(hip+head-.32f)/2,flat?.15f:0,.54f,flat?.34f:head-.32f-hip,
-                    flat?.69f:.35f,cloth,.93f*scale,heat);
-            for(int i=-1;i<=1;i+=2)
-                box(pose,i*.135f,flat?.135f:hip/2,flat?-.60f:i*.065f,.2f,flat?.23f:hip,
-                        flat?.82f:.24f,cloth,.71f*scale,heat);
-            if(now<proxy.flash)box(pose,-.19f,head-.26f,flat?1.35f:.92f,.15f,.14f,.23f,0xffed9c,1,false);
-        }
-        if(!begun)return;
         try(var state=new WorldRenderState(false)){
             RenderSystem.enableDepthTest();
             RenderSystem.depthFunc(GL11.GL_LEQUAL);
             RenderSystem.depthMask(true);
             RenderSystem.disableBlend();
             RenderSystem.disableCull();
+            mc.gameRenderer.lightTexture().turnOnLightLayer();
             FarFxDepth.soldierShader();
-            BufferUploader.drawWithShader(buffer.end());
+            try{
+                drawVisible(view,eye,now,heat);
+            }finally{
+                VertexBuffer.unbind();
+                if(buffer.building())buffer.end().release();
+                mc.gameRenderer.lightTexture().turnOffLightLayer();
+            }
         }
+    }
+
+    private static void drawVisible(Matrix4f view,Vec3 eye,double now,boolean heat){
+        var shader=FarFxDepth.soldier;
+        for(var proxy:group.values()){
+            if(world.getEntity(proxy.id)!=null)continue;
+            double f=proxy.fraction(now);
+            double wx=Mth.lerp(f,proxy.x0,proxy.x),wy=Mth.lerp(f,proxy.y0,proxy.y),wz=Mth.lerp(f,proxy.z0,proxy.z);
+            float x=(float)(wx-eye.x),y=(float)(wy-eye.y),z=(float)(wz-eye.z);
+            float distance=x*x+y*y+z*z;
+            if(distance>640*640 || !frustum.testSphere(x,y+.8f,z,1.9f))continue;
+            int stance=(proxy.flags>>5)&3;
+            if(stance==3)stance=0;
+            int light=heat?0:SoldierProxyLight.sample(world,BlockPos.containing(wx,wy+SoldierProxyLight.eye(stance),wz));
+            float yaw=proxy.yaw0+(float)f*proxy.turn;
+            pose.set(view).translate(x,y,z).rotateY((180-yaw)*Mth.DEG_TO_RAD);
+            var mesh=distance<=360*360?SoldierProxyMesh.get(proxy.kind,stance):null;
+            boolean ready=mesh!=null && mesh.draw(shader,pose,(proxy.flags>>1)&15,proxy.flags&1,light,heat);
+            if(ready && now>=proxy.flash)continue;
+            if(!buffer.building())buffer.begin(VertexFormat.Mode.QUADS,DefaultVertexFormat.NEW_ENTITY);
+            if(ready)mesh.muzzle(muzzle);
+            else silhouette(stance,proxy.flags&1,light,heat);
+            if(now<proxy.flash)box(muzzle.x,muzzle.y,muzzle.z,.15f,.14f,.23f,heat?0xffffff:0xffed9c,0,true);
+        }
+        if(!buffer.building())return;
+        VertexBuffer.unbind();
+        shader.safeGetUniform("DrawMode").set(2);
+        BufferUploader.drawWithShader(buffer.end());
+    }
+
+    private static void silhouette(int stance,int side,int light,boolean heat){
+        boolean flat=stance==2;
+        float head=flat?.48f:stance==1?1.48f:1.84f, hip=flat?.1f:stance==1?.55f:.86f;
+        int cloth=heat?0xffffff:side==0?0x877957:0x596d48;
+        int dark=heat?0xffffff:0x484c43;
+        box(0,head-.16f,flat?-.65f:-.04f,.34f,.32f,.34f,cloth,light,heat);
+        box(0,head-.04f,flat?-.61f:0,.39f,.14f,.39f,dark,light,heat);
+        box(0,flat?.21f:(hip+head-.32f)/2,flat?-.15f:0,.48f,flat?.34f:head-.32f-hip,
+                flat?.69f:.35f,cloth,light,heat);
+        for(int i=-1;i<=1;i+=2){
+            box(i*.135f,flat?.135f:hip/2,flat?.60f:-i*.065f,.2f,flat?.23f:hip,
+                    flat?.82f:.24f,cloth,light,heat);
+            box(i*.26f,head-.41f,flat?-.61f:-.18f,.16f,flat?.16f:.32f,.48f,cloth,light,heat);
+        }
+        muzzle.set(.17f,flat?.24f:head-.46f,flat?-1.35f:-.97f);
+        box(muzzle.x,muzzle.y,muzzle.z+.42f,.1f,.12f,.85f,dark,light,heat);
     }
 
     private static final int[] corners={0,1,5,4, 2,6,7,3, 0,2,3,1, 4,5,7,6, 0,4,6,2, 1,3,7,5};
     private static final float[] shade={.65f,1,.82f,.95f,.76f,.88f};
-    private static void box(Matrix4f mat,float x,float y,float z,float w,float h,float d,int rgb,float light,boolean heat){
+    private static void box(float x,float y,float z,float w,float h,float d,int rgb,int light,boolean emissive){
         for(int face=0;face<6;face++){
-            float k=light*shade[face];
-            int r=heat?223:(int)((rgb>>16)*k),g=heat?223:(int)(((rgb>>8)&255)*k),b=heat?223:(int)((rgb&255)*k);
+            float k=emissive?1:shade[face];
+            int r=(int)((rgb>>16)*k),g=(int)(((rgb>>8)&255)*k),b=(int)((rgb&255)*k);
             for(int j=0;j<4;j++){
                 int bits=corners[face*4+j];
-                buffer.vertex(mat,x+((bits&1)-.5f)*w,y+(((bits>>1)&1)-.5f)*h,z+((bits>>2)-.5f)*d)
-                        .color(r,g,b,255).endVertex();
+                buffer.vertex(pose,x+((bits&1)-.5f)*w,y+(((bits>>1)&1)-.5f)*h,z+((bits>>2)-.5f)*d)
+                        .color(r,g,b,255).uv(0,0).overlayCoords(emissive?1:0).uv2(light).normal(0,1,0).endVertex();
             }
         }
     }
@@ -121,12 +152,12 @@ public final class SoldierProxyRenderer {
 
 final class SoldierProxy {
     final int id;
-    int generation,flags;
+    int generation,flags,kind;
     double x0,y0,z0,x,y,z,stamp=Double.NaN,flash;
     float yaw0,turn;
     SoldierProxy(int id){this.id=id;}
     double fraction(double now){return Mth.clamp((now-stamp)/SoldierSnapshot.INTERVAL,0,1);}
-    void update(SoldierSnapshot p,long sample,double now,int next){
+    void update(SoldierSnapshot p,long sample,int type,double now,int next){
         double f=fraction(now);
         x0=Mth.lerp(f,x0,x); y0=Mth.lerp(f,y0,y); z0=Mth.lerp(f,z0,z);
         yaw0=Mth.wrapDegrees(yaw0+(float)f*turn);
@@ -138,7 +169,7 @@ final class SoldierProxy {
             x0=x;y0=y;z0=z;yaw0=yaw;
         }
         turn=Mth.wrapDegrees(yaw-yaw0);
-        stamp=now;generation=next;
+        stamp=now;generation=next;kind=type;
         flags=(int)(sample>>>56);
         if((flags&128)!=0)flash=now+1.6;
     }

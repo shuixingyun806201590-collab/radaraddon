@@ -1,19 +1,32 @@
 {
   "vertex": "radaraddon:soldier_lod",
-  "fragment": "radaraddon:far_fx_color",
+  "fragment": "radaraddon:soldier_lod",
   "attributes": [
     "Position",
-    "Color"
+    "Color",
+    "UV0",
+    "UV1",
+    "UV2",
+    "Normal"
   ],
   "samplers": [
+    { "name": "Sampler0" },
     {
       "name": "Sampler1"
+    },
+    {
+      "name": "Sampler2"
     },
     {
       "name": "DhDepth"
     }
   ],
   "uniforms": [
+    { "name": "LocalPose", "type": "matrix4x4", "count": 16, "values": [1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1] },
+    { "name": "OutsideLight", "type": "int", "count": 2, "values": [0,0] },
+    { "name": "DrawMode", "type": "int", "count": 1, "values": [0] },
+    { "name": "Light0_Direction", "type": "float", "count": 3, "values": [0,0,0] },
+    { "name": "Light1_Direction", "type": "float", "count": 3, "values": [0,0,0] },
     {
       "name": "ModelViewMat",
       "type": "matrix4x4",

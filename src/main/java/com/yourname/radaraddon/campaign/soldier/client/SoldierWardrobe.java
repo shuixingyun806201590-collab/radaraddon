@@ -22,6 +22,7 @@ final class SoldierWardrobe {
     private SoldierWardrobe() {}
 
     static void reload(ResourceManager resources) {
+        SoldierProxyMesh.reset();
         GasMaskModel.reload(resources);
         herder=SamSoldierSuit.load(resources,"bionic_herder");
         walker=SamSoldierSuit.load(resources,"bionic_walker");
@@ -38,6 +39,12 @@ final class SoldierWardrobe {
                 MESH[i][lod]=resources.getResource(key).isPresent()?model:null;
             }
         }
+    }
+
+    static String farMesh() { return MESH[SoldierOutfit.LINE][2]; }
+
+    static ResourceLocation farSkin(int outfit,int side) {
+        return SKINS[SoldierOutfit.valid(outfit)][side==SoldierSide.FRIENDLY?1:0];
     }
 
     /** One decision for the face, uniform and mask. Keep the normal kit on missing resources. */

@@ -10,12 +10,13 @@ import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
 
 @Mod.EventBusSubscriber(modid="radaraddon",bus=Mod.EventBusSubscriber.Bus.MOD)
 public final class SoldierLodChannel {
+    private static final String VERSION="2";
     private SoldierLodChannel(){}
     private static boolean accepts(String version){
-        return "1".equals(version) || NetworkRegistry.ABSENT.equals(version) || NetworkRegistry.ACCEPTVANILLA.equals(version);
+        return VERSION.equals(version) || NetworkRegistry.ABSENT.equals(version) || NetworkRegistry.ACCEPTVANILLA.equals(version);
     }
     public static final SimpleChannel CHANNEL=NetworkRegistry.newSimpleChannel(
-        new ResourceLocation("radaraddon","soldier_lod"),()->"1",SoldierLodChannel::accepts,SoldierLodChannel::accepts);
+        new ResourceLocation("radaraddon","soldier_lod"),()->VERSION,SoldierLodChannel::accepts,SoldierLodChannel::accepts);
     @SubscribeEvent public static void setup(FMLCommonSetupEvent event){
         event.enqueueWork(()->{
             CHANNEL.registerMessage(0,SoldierSnapshot.class,SoldierSnapshot::encode,SoldierSnapshot::decode,(p,c)->{

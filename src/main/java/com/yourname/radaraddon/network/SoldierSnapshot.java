@@ -1,12 +1,17 @@
 package com.yourname.radaraddon.network;
 
+import com.yourname.radaraddon.campaign.soldier.SoldierKind;
 import io.netty.handler.codec.DecoderException;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 
 /** A complete replacement for one viewer. Positions are signed 1/32 blocks relative to a common origin. */
-public record SoldierSnapshot(ResourceLocation world,int x,int y,int z,int[] ids,long[] samples) {
+public record SoldierSnapshot(ResourceLocation world,int x,int y,int z,int[] ids,long[] samples,byte[] kinds) {
     public static final int LIMIT=256, INTERVAL=5;
+    public SoldierSnapshot {
+        if(ids.length>LIMIT || ids.length!=samples.length || ids.length!=kinds.length)
+            throw new IllegalArgumentException("Mismatched soldier snapshot arrays");
+    }
     public static long pack(double x,double y,double z,float yaw,int flags){
         return (Math.round(x*32)&65535L) | (Math.round(y*32)&65535L)<<16 | (Math.round(z*32)&65535L)<<32
                 | (Math.round(yaw*256/360)&255L)<<48 | (long)(flags&255)<<56;
@@ -17,15 +22,23 @@ public record SoldierSnapshot(ResourceLocation world,int x,int y,int z,int[] ids
         b.writeResourceLocation(p.world);
         b.writeInt(p.x).writeInt(p.y).writeInt(p.z);
         b.writeVarInt(p.ids.length);
-        for(int i=0;i<p.ids.length;i++)b.writeVarInt(p.ids[i]).writeLong(p.samples[i]);
+        for(int i=0;i<p.ids.length;i++)b.writeVarInt(p.ids[i]).writeLong(p.samples[i]).writeByte(p.kinds[i]);
     }
     static SoldierSnapshot decode(FriendlyByteBuf b){
         var world=b.readResourceLocation();
         int x=b.readInt(),y=b.readInt(),z=b.readInt(),n=b.readVarInt();
-        if(n<0 || n>LIMIT || b.readableBytes()<9*n || b.readableBytes()>13*n)
+        // One to five bytes for the entity id, eight for the sample, one for the kind.
+        if(n<0 || n>LIMIT || b.readableBytes()<10*n || b.readableBytes()>14*n)
             throw new DecoderException("Invalid soldier snapshot size");
-        int[] ids=new int[n];long[] data=new long[n];
-        for(int i=0;i<n;i++){ids[i]=b.readVarInt();data[i]=b.readLong();}
-        return new SoldierSnapshot(world,x,y,z,ids,data);
+        int[] ids=new int[n];long[] data=new long[n];byte[] kinds=new byte[n];
+        for(int i=0;i<n;i++){
+            ids[i]=b.readVarInt();
+            if(b.readableBytes()<9+10*(n-i-1))throw new DecoderException("Truncated soldier snapshot");
+            data[i]=b.readLong();
+            kinds[i]=b.readByte();
+            if(!SoldierKind.valid(kinds[i]))throw new DecoderException("Invalid soldier kind");
+        }
+        if(b.isReadable())throw new DecoderException("Trailing soldier snapshot data");
+        return new SoldierSnapshot(world,x,y,z,ids,data,kinds);
     }
 }

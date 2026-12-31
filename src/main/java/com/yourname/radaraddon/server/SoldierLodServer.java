@@ -99,15 +99,17 @@ public final class SoldierLodServer {
         if(nearest.isEmpty()){if(!sent.remove(p))return;}else sent.add(p);
         int[] ids=new int[nearest.size()];
         long[] data=new long[ids.length];
+        byte[] kinds=new byte[ids.length];
         int i=0;
         for(var s:nearest){
             int pose=SoldierPose.flat(s.pose())?2:SoldierPose.crouching(s.pose())?1:0;
             int bits=(s.side()&1) | (s.outfit()&15)<<1 | pose<<5
                     | (s.firedSince(l.getGameTime()-SoldierSnapshot.INTERVAL+1)?128:0);
             ids[i]=s.getId();
+            kinds[i]=(byte)s.kind();
             data[i++]=SoldierSnapshot.pack(s.getX()-origin.getX(),s.getY()-origin.getY(),s.getZ()-origin.getZ(),s.yBodyRot,bits);
         }
         SoldierLodChannel.CHANNEL.send(PacketDistributor.PLAYER.with(()->p),new SoldierSnapshot(
-                l.dimension().location(),origin.getX(),origin.getY(),origin.getZ(),ids,data));
+                l.dimension().location(),origin.getX(),origin.getY(),origin.getZ(),ids,data,kinds));
     }
 }

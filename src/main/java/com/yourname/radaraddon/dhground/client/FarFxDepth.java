@@ -155,6 +155,14 @@ public final class FarFxDepth {
         // A nested feed owns a different projection and depth buffer.
         if (!com.yourname.radaraddon.client.ParticleWaterDepth.skipFrame()) {
             bind(soldier,0);
+            // The entity pass precedes water's publish(). Opaque terrain still owns this attachment.
+            if (depth==0 && level==Minecraft.getInstance().level && solidNear>0 && solidFar>solidNear) {
+                int ground=DhGroundComposite.terrainDepth();
+                if (ground!=0) {
+                    RenderSystem.setShaderTexture(1,ground);
+                    soldier.safeGetUniform("MeshPlanes").set(solidNear,solidFar);
+                }
+            }
             return;
         }
         RenderSystem.setShader(() -> soldier);
