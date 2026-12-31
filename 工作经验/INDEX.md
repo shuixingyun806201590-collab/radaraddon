@@ -42,6 +42,7 @@
 - [DH 移窗越界与飞行采样](lessons/2026-12-17-flight-stalls.md)
 
 ## 远景、渲染与帧生成
+- [远景步兵制服骨架、光图采样与地形深度时序](lessons/2026-12-31-soldier-proxy.md)
 - [船坞交接、分类灯、已跟踪步兵与热像深度](lessons/2026-12-31-field-range.md)
 
 - [保护版 X2、载具回归与离线包版本校验](lessons/2026-12-27-frame108.md)
