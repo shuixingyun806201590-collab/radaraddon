@@ -3,6 +3,7 @@
 [合线清单](docs/ai/MERGE-QUEUE.md) · [部署记录](docs/ai/deploy-log.md) · [历史交接与未结验收项](docs/ai/archive/2026-12-27-handoff.md)
 
 ## 活跃任务
+- 12-31 · Codex / cannon1230 · integrate-cannon-1230 · [远景步兵持枪与光照](docs/ai/tasks/2026-12-31-soldier-proxy.md) 占用 soldier_lod 2、步兵代理、模型服装与远景着色器，保留 a782b356dbfe 与 2924ae132b6b。
 - 12-31 · Codex / cannon1230 · integrate-cannon-1230@2924ae132b6b [战斗音频与误杀文字](docs/ai/tasks/2026-12-31-battle-audio.md)。含 a782b356dbfe 和 d2dc6aed1，已推登记、通知 flow1228。09:05 海猴客户端已备份覆盖并读回 AE2D1C1F，前后 298/298。主通道 393，服务端未改，双端实机待验。
 - 12-31 · guard-50 / flow1228 · integrate-event-flow-1230 · [船体步兵远景、骨骼、踏台与装甲](docs/ai/tasks/2026-12-31-field-range.md) 3185ad060ee5 含 26160f643。已推登记，续合 d1e4a70b95de，297/297，主通道 392，vessel_lod 2 / soldier_lod 1。08:52 海猴客户端已备份覆盖并读回 E91244D4，合线 a782b356dbfe。服务端未动，双端实机待验。
 - 12-31 · Codex / cannon1230 · integrate-cannon-1230 基于 integrate-event-flow-1230@3185ad060ee5，含 26160f64。处理[命中反馈与短按 T 换侧](docs/ai/tasks/2026-12-31-hit-side.md)，占用命中包与主协议、战区提示、音效注册、飞控相机及键位。已随 d1e4a70b95de 合包覆盖海猴客户端。
