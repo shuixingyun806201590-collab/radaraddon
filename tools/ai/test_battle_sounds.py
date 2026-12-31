@@ -11,6 +11,8 @@ GROUPS = [
     # event, asset stem, count, range, duration limits in seconds
     ('assault_whistle', 'assault_whistle', 4, 64, .05, 5),
     ('assault_whistle_far', 'assault_whistle_far', 3, 160, .05, 5),
+    ('assault_whistle_trench', 'assault_whistle', 4, 112, .05, 5),
+    ('assault_whistle_trench_far', 'assault_whistle_far', 3, 336, .05, 5),
     ('infantry_charge_roar', 'assault_charge_roar', 3, 96, 4, 5),
     ('infantry_impact_metal', 'bullet_impact_metal', 4, 48, .01, .75),
     ('infantry_ricochet_hard', 'bullet_ricochet_hard', 4, 48, .01, .75),
@@ -55,7 +57,14 @@ def check_assets():
         assert events[name]['sounds'] == [
             clip(f'ui/hitmarker_{key}_{i}', .02, .45 if key.startswith('vehicle') else 3) for i in range(1, count + 1)
         ], key
-    assert len(paths) == len(hashes) == 36
+    assert 'TRENCH_CHARGE_BELL = registerFixed("trench_charge_bell", 288f);' in registry
+    assert events['trench_charge_bell']['sounds'] == [
+        dict(name=clip('infantry/trench_charge_bell', 3.8, 4.1), stream=False, attenuation_distance=288)]
+    for key, reach in [('stun_grenade_bang', 96), ('stun_grenade_ring', 16)]:
+        assert f'{key.upper()} = registerFixed("{key}", {reach}f);' in registry, key
+        assert events[key]['sounds'] == [
+            dict(name=clip(f'infantry/{key}', .08, 4), stream=False, attenuation_distance=reach)]
+    assert len(paths) == len(hashes) == 39
     originals = ['radaraddon:ui/hitmarker_hit_1', 'radaraddon:ui/hitmarker_hit_2']
     assert events['ui.hitmarker_hit']['sounds'] == originals
     assert [sha256((SOUNDS / (s.split(':')[1] + '.ogg')).read_bytes()).hexdigest() for s in originals] == [
@@ -69,7 +78,7 @@ def check_assets():
     assert not list((SOUNDS / 'ui').glob('hitmarker_friendly*.ogg'))
     assert 'HitSfxEvent.ORIGIN_SOLDIER, 40.0, null, dir' in (JAVA / 'campaign/soldier/SoldierFire.java').read_text('utf8')
     assert 'e.origin == HitSfxEvent.ORIGIN_SOLDIER && !e.kind.flyby()' in (JAVA / 'client/HitSfxClient.java').read_text('utf8')
-    print('PASS 36 distinct mono 48 kHz Vorbis assets, neutral names, timings, registry and original hit aliases')
+    print('PASS 39 distinct mono 48 kHz Vorbis assets, neutral names, timings, registry and original hit aliases')
 
 
 if __name__ == '__main__':

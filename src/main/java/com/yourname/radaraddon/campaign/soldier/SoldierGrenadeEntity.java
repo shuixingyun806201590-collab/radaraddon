@@ -188,8 +188,9 @@ public final class SoldierGrenadeEntity extends ThrowableItemProjectile implemen
             discard();
             return;
         }
-        // Even ExplosionInteraction.NONE computes vanilla blast/exposure rays. Guard those reads before invoking it.
-        if (!SoldierGrenadeWorld.loaded(server, at, at, SoldierGrenadeWorld.BLAST_GUARD)) {
+        boolean flash = SoldierContent.FLASH_PROP != null && getItem().is(SoldierContent.FLASH_PROP);
+        // A flash checks loaded columns per sight line. Only the explosive variant needs the entire blast area.
+        if (!SoldierGrenadeWorld.loaded(server, at, at, flash ? 0 : SoldierGrenadeWorld.BLAST_GUARD)) {
             reject("unavailable blast columns");
             return;
         }
@@ -199,7 +200,7 @@ public final class SoldierGrenadeEntity extends ThrowableItemProjectile implemen
             var team = mob.group().squad(mob);
             if (team != null && SoldierOutfit.mobile(mob.outfit())) team.rushUntil = server.getGameTime()+40;
         }
-        if (SoldierContent.FLASH_PROP != null && getItem().is(SoldierContent.FLASH_PROP)) {
+        if (flash) {
             SoldierFlash.pop(server, this, sourceSide);
             discard();
             return;

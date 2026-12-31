@@ -1,0 +1,49 @@
+package com.yourname.radaraddon.campaign.soldier;
+
+import org.junit.Test;
+
+import static org.junit.Assert.*;
+
+public class SoldierFlashProfileTest {
+    @Test public void directExposureAndFalloff() {
+        assertEquals(1f, SoldierFlashProfile.intensity(0, 1), 0);
+        float previous = SoldierFlashProfile.intensity(4, 1);
+        assertEquals(1f, previous, 0);
+        assertEquals(120, SoldierFlashProfile.stunTicks(previous));
+        for (int distance = 5; distance <= 9; distance++) {
+            float strength = SoldierFlashProfile.intensity(distance, 1);
+            assertTrue(strength > 0 && strength < previous);
+            assertTrue(SoldierFlashProfile.stunTicks(strength) >= 80);
+            assertTrue(SoldierFlashProfile.stunTicks(strength) < 120);
+            previous = strength;
+        }
+        assertEquals(0, SoldierFlashProfile.intensity(10, 1), 0);
+        assertEquals(0, SoldierFlashProfile.intensity(12, 1), 0);
+        assertEquals(0, SoldierFlashProfile.stunTicks(0));
+        assertEquals(0, SoldierFlashProfile.slowTicks(0));
+    }
+
+    @Test public void turningAwayStillGivesAWeakBriefEffect() {
+        float back = SoldierFlashProfile.intensity(3, -1);
+        float side = SoldierFlashProfile.intensity(3, 0);
+        float direct = SoldierFlashProfile.intensity(3, 1);
+        assertEquals(.18f, back, 1e-6f);
+        assertTrue(back < side && side < direct);
+        assertTrue(SoldierFlashProfile.slowTicks(back) > 0);
+        assertTrue(SoldierFlashProfile.slowTicks(back) < SoldierFlashProfile.slowTicks(direct));
+        assertTrue(SoldierFlashProfile.intensity(9, -1) > 0);
+        assertEquals(0, SoldierFlashProfile.intensity(Double.NaN, 1), 0);
+        assertEquals(0, SoldierFlashProfile.intensity(2, Double.NaN), 0);
+    }
+
+    @Test public void interruptedThrowCannotReleaseOrLoseInventory() {
+        SoldierGrenadeState action = new SoldierGrenadeState();
+        assertTrue(action.provision(true));
+        assertTrue(action.begin(100));
+        action.cancel(101);
+        assertFalse(action.active());
+        assertFalse(action.commitRelease(100 + SoldierGrenadePose.RELEASE));
+        assertEquals(SoldierGrenadeState.LOADOUT, action.ammo());
+        assertTrue(action.ready(101 + SoldierFlashProfile.stunTicks(1)));
+    }
+}

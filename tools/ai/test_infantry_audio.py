@@ -64,13 +64,14 @@ class RandomSource extends Random {
 }
 enum SoundSource {HOSTILE}
 class FarFxDepth {static void request(){}}
-enum SoundEvent {REPORT,BODY,METAL,WOOD,DIRT,LEAF,BOUNCE,NEAR,FAR,ROAR,REPLY,MOVE,ALARM,CHARGE;
+enum SoundEvent {TRENCH,TRENCH_FAR,BELL,REPORT,BODY,METAL,WOOD,DIRT,LEAF,BOUNCE,NEAR,FAR,ROAR,REPLY,MOVE,ALARM,CHARGE;
     SoundEvent get(){return this;}}
 class ModSounds {
     static SoundEvent INFANTRY_SHOT_FAR=SoundEvent.REPORT, INFANTRY_IMPACT_BODY=SoundEvent.BODY,INFANTRY_IMPACT_METAL=SoundEvent.METAL,
         INFANTRY_IMPACT_WOOD=SoundEvent.WOOD,INFANTRY_IMPACT_DIRT=SoundEvent.DIRT,
         INFANTRY_IMPACT_FOLIAGE=SoundEvent.LEAF,INFANTRY_RICOCHET_HARD=SoundEvent.BOUNCE,
-        ASSAULT_WHISTLE=SoundEvent.NEAR,ASSAULT_WHISTLE_FAR=SoundEvent.FAR,INFANTRY_CHARGE_ROAR=SoundEvent.ROAR;
+        ASSAULT_WHISTLE=SoundEvent.NEAR,ASSAULT_WHISTLE_FAR=SoundEvent.FAR,INFANTRY_CHARGE_ROAR=SoundEvent.ROAR,
+        ASSAULT_WHISTLE_TRENCH=SoundEvent.TRENCH,ASSAULT_WHISTLE_TRENCH_FAR=SoundEvent.TRENCH_FAR,TRENCH_CHARGE_BELL=SoundEvent.BELL;
 }
 class SoundEvents {
     static SoundEvent PILLAGER_AMBIENT=SoundEvent.REPLY,VINDICATOR_AMBIENT=SoundEvent.MOVE,
@@ -79,10 +80,11 @@ class SoundEvents {
 record SimpleSoundInstance(SoundEvent id,SoundSource source,float volume,float pitch,RandomSource rnd,double x,double y,double z){}
 class RadarAudioClient {
     static boolean enabled=true;
+    static List<Integer> delays=new ArrayList<>();
     static List<SimpleSoundInstance> pcm=new ArrayList<>(),fallback=new ArrayList<>();
     static boolean play(SimpleSoundInstance s,int delay,boolean pass){
-        if(delay!=0||pass)throw new AssertionError();
-        if(enabled)pcm.add(s);
+        if(delay<0||pass)throw new AssertionError();
+        if(enabled){pcm.add(s);delays.add(delay);}
         return enabled;
     }
 }
@@ -105,7 +107,8 @@ class Minecraft {
     static Minecraft getInstance(){return mc;}
     Minecraft getMainCamera(){return this;} Vec3 getPosition(){return eye;}
     Minecraft getSoundManager(){return this;} boolean isPaused(){return paused;}
-    void play(SimpleSoundInstance s){RadarAudioClient.fallback.add(s);}
+    void play(SimpleSoundInstance s){playDelayed(s,0);}
+    void playDelayed(SimpleSoundInstance s,int delay){RadarAudioClient.fallback.add(s);RadarAudioClient.delays.add(delay);}
 }
 """
 
@@ -121,7 +124,7 @@ class Check extends RadarAudioClient implements Flags {
         while(ticks-->0){Util.now+=50;BattleEffects.tick(new TickEvent.ClientTickEvent());}
     }
     static void dust(int flags,double x){BattleEffects.accept(new SiegeFxPacket(DUST,flags,origin,new Vec3(x,0,0),5));}
-    static void whistle(Vec3 at){BattleEffects.accept(new SiegeFxPacket(WHISTLE,0,at,origin,3));}
+    static void whistle(Vec3 at){BattleEffects.accept(new SiegeFxPacket(WHISTLE,0,at,at,3));}
     static void route(SoundType type,BlockTags tag,SoundEvent expected){
         int before=pcm.size();
         l.state=new BlockState(type,tag);
@@ -217,8 +220,49 @@ class Check extends RadarAudioClient implements Flags {
         }
         ticks(12);check(pcm.size()==n&&l.voices.size()==4);
     }
+    static void trench(){
+        var budget=new BattleBudget();
+        check(budget.allow(20,WHISTLE,0)&&budget.trench(21));
+        check(!budget.trench(320)&&!budget.allow(320,WHISTLE,0));
+        check(budget.trench(321));
+        var front=new Vec3(8,263,30);var back=new Vec3(8,263,48);
+        var sizes=new HashSet<Integer>();var gaps=new HashSet<Integer>();
+        for(int seed=-64;seed<=64;seed++){
+            BattleEffects.disconnect(null);mc.eye=new Vec3(8,263,10);
+            pcm.clear();delays.clear();fallback.clear();
+            var packet=new SiegeFxPacket(WHISTLE,0,front,back,seed*0x9e3779b9);
+            BattleEffects.accept(packet);
+            int n=pcm.size()-2;
+            check(n>=2&&n<=4&&delays.get(0)==0);sizes.add(n);
+            var coordinates=new HashSet<String>();
+            for(int i=0;i<n;i++){
+                var s=pcm.get(i);
+                check(s.id()==SoundEvent.TRENCH&&s.volume()>.51&&s.z()==30&&s.y()==263);
+                check(coordinates.add(s.x()+","+s.z()));
+                if(i>0){int gap=delays.get(i)-delays.get(i-1);check(gap>=8&&gap<=20);gaps.add(gap);}
+            }
+            var bell=pcm.get(n);
+            check(bell.id()==SoundEvent.BELL&&delays.get(n)==4&&bell.z()==48&&bell.x()!=front.x);
+            check(coordinates.add(bell.x()+","+bell.z()));
+            check(last().id()==SoundEvent.ROAR&&delays.get(n+1)==10);
+            ticks(299);BattleEffects.accept(packet);check(pcm.size()==n+2);
+            ticks(1);BattleEffects.accept(packet);check(pcm.size()==2*(n+2));
+            var original=List.copyOf(pcm.subList(0,n+2));var timing=List.copyOf(delays.subList(0,n+2));
+            check(original.equals(pcm.subList(n+2,pcm.size())));
+            BattleEffects.disconnect(null);enabled=false;delays.clear();
+            BattleEffects.accept(packet);check(original.equals(fallback)&&timing.equals(delays));enabled=true;
+        }
+        check(sizes.size()==3&&gaps.size()==13);
+        BattleEffects.disconnect(null);mc.eye=new Vec3(8,263,-190);pcm.clear();
+        BattleEffects.accept(new SiegeFxPacket(WHISTLE,0,front,back,9));
+        check(pcm.stream().filter(x->x.id()==SoundEvent.TRENCH_FAR&&x.volume()>.34).count()>=2);
+        check(pcm.stream().noneMatch(x->x.id()==SoundEvent.ROAR)&&last().id()==SoundEvent.BELL);
+        BattleEffects.disconnect(null);mc.eye=new Vec3(8,263,-308);pcm.clear();
+        BattleEffects.accept(new SiegeFxPacket(WHISTLE,0,front,back,9));check(pcm.isEmpty());
+        BattleEffects.disconnect(null);mc.eye=origin;
+    }
     public static void main(String[] args){
-        budget();materials();calls();Projectile.verify();
+        budget();materials();calls();trench();Projectile.verify();
         System.out.println("PASS "+count+" infantry impact, budget, voice and charge checks");
     }
 }
@@ -292,7 +336,8 @@ def run():
         "class SoldierShout {" + voice + "}", "enum SoundType {" + ",".join(sounds) + "}",
         body("sfx/hit/HitSfxMaterial").replace("public enum", "enum"), rules + "}",
         "class HitSfxProbe {static BlockTags CBC_SPARK=BlockTags.SPARK; static HitSfxMaterial material(BlockState state)" + probe,
-        body("munitions/WeaponSolids"), body(CLIENT + "InfantryAudio"), tracer, effects,
+        body("campaign/soldier/BattleBudget").replace("class BattleBudget {","class BattleBudget implements Flags {"),
+        body("munitions/WeaponSolids"), body(CLIENT + "TrenchSignal"), body(CLIENT + "InfantryAudio"), tracer, effects,
         "private static void puff(Vec3 a,double rise,float gray,float scale,int life){}}", TEST, delegated(),
     ])
     with TemporaryDirectory() as tmp:

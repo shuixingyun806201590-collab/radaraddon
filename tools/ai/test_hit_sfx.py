@@ -290,7 +290,7 @@ def source_contract():
     if regs != 252:
         out.append("main channel message registrations %d != 252" % regs)
     ext = read("network/ExtNetwork.java")
-    if 'PROTOCOL = "18"' not in ext:
+    if 'PROTOCOL = "19"' not in ext:
         out.append("ext protocol changed")
     try:
         net = read("sfx/hit/HitSfxNetwork.java")

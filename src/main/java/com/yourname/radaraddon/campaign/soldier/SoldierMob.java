@@ -112,6 +112,17 @@ public abstract class SoldierMob extends PathfinderMob implements SoldierBody {
     }
     private SoldierGrenadeState grenadeState;
     long dazedUntil;
+
+    void daze(long now, int ticks) {
+        dazedUntil = Math.max(dazedUntil, now + ticks);
+        frontMarch = null;
+        traverse.stop();
+        if (smoking()) smokeEnd(false);
+        for (var goal : goalSelector.getAvailableGoals()) {
+            if (goal.getGoal() instanceof SoldierBrainGoal brain) brain.interruptFlash(now);
+        }
+    }
+
     /** Ticks after a hit that the brain counts as "under fire". */
     static final int HURT_MEMORY = 40;
 

@@ -217,6 +217,29 @@ public final class SoldierBrainGoal extends Goal {
     }
     private int movementVersion;
     private long lastMotionReport=-1000;
+    void interruptFlash(long now) {
+        if (grenades != null) grenades.cancel(now);
+        if (brain != null) {
+            brain.fire = brain.suppress = brain.aiming = false;
+            brain.gun.raised = brain.gun.burstLeft = 0;
+            brain.onTarget = brain.lockT = 0;
+            brain.lost = 1;
+        }
+        aim = lastSeen = shellAt = throwTo = null;
+        ship = 0;
+        person = npc = supportToken = null;
+        cue = null;
+        throwing = surging = false;
+        nextLook = nextMarch = nextPath = pathRetry = 0;
+        lastGo = -1;
+        stuck.clear();
+        SoldierPathBudget.release(s.getId());
+        waitingPath = failedPath = false;
+        var team = squadOf();
+        if (window != null) leaveWindow(team, now);
+        interruptMove(team, now, SoldierPose.flat(poseNow) ? SoldierPose.PRONE : SoldierPose.CROUCH);
+    }
+
     private void interruptMove(SoldierSquad q,long now,int pose){
         if(q!=null)q.relay.interrupt(body.member(),now);
         if(s.getMoveControl() instanceof SoldierMoveControl mc && mc.sliding())mc.stopSlide();
@@ -301,6 +324,12 @@ public final class SoldierBrainGoal extends Goal {
         }
         // SOLDIER-4B3: a due burst sum lands before the sleep check; the shooter killed back by it does nothing more this tick
         if (s instanceof SoldierMob m && !SoldierFire.settle(l, m, burstOver())) return;
+        if (s instanceof SoldierMob stunned && now < stunned.dazedUntil) {
+            stunned.frontMarch = null;
+            s.getNavigation().stop();
+            interruptMove(squadOf(), now, stunned.canStand() ? SoldierPose.CROUCH : SoldierPose.PRONE);
+            return;
+        }
         if (s instanceof SoldierMob actor) {
             int response=actor.motion.response(actor,now);
             if(response>=0){
@@ -314,7 +343,7 @@ public final class SoldierBrainGoal extends Goal {
         }
         throwStep();
         if (s instanceof SoldierMob actor && actor.traverse.active()) {
-            if (!s.isPassenger() && now >= actor.dazedUntil && !throwing && !actor.grenadeThrowActive()) {
+            if (!s.isPassenger() && !throwing && !actor.grenadeThrowActive()) {
                 interruptMove(squadOf(),now,actor.traverse.arm(now));
                 return;
             }
@@ -324,8 +353,8 @@ public final class SoldierBrainGoal extends Goal {
             if(grenades!=null)grenades.cancel(now);
             // Short assault legs yield to close contact and suppression. The section
             // controller can reassign a blocked or completed leg on its next pass.
-            boolean engage=marcher.frontMarch.assault && (now<marcher.dazedUntil ||
-                    marcher.hitDirectlySince(3) || aim!=null && now-seenAt<10 && s.distanceToSqr(aim)<24*24);
+            boolean engage=marcher.frontMarch.assault && (marcher.hitDirectlySince(3)
+                    || aim!=null && now-seenAt<10 && s.distanceToSqr(aim)<24*24);
             if(!engage && marcher.frontMarch.step(l,marcher,now)){
                 if (marcher.traverse.active()) beginTraverse(marcher,now);
                 else interruptMove(squadOf(),now,marcher.frontMarch.assault?SoldierPose.RUSH:SoldierPose.WALK);
@@ -338,15 +367,6 @@ public final class SoldierBrainGoal extends Goal {
         double near = body.group().referenceDistance(body, l);
         budgetDistance=near;
         SoldierSquad team=squadOf();
-        if(s instanceof SoldierMob stunned && now<stunned.dazedUntil && !s.isPassenger()){
-            if(grenades!=null && stunned.grenadeThrowActive()) grenades.cancel(now);
-            s.getNavigation().stop();
-            if(window!=null) leaveWindow(team,now);
-            nextMarch=nextPath=pathRetry=0;
-            lastGo=-1;
-            interruptMove(team,now,stunned.canStand()?SoldierPose.CROUCH:SoldierPose.PRONE);
-            return;
-        }
         if(s instanceof SoldierMob actor){
             if(actor.ashFogWalker())actor.bionic().filtered(l,actor);
             int action=actor.motion.update(actor,team,now);

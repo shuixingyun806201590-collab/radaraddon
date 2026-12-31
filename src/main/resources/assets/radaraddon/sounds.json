@@ -215,6 +215,12 @@
     {"name": "radaraddon:infantry/assault_whistle_far_2", "stream": false, "attenuation_distance": 336},
     {"name": "radaraddon:infantry/assault_whistle_far_3", "stream": false, "attenuation_distance": 336}
   ]},
+  "stun_grenade_bang": {"sounds": [
+    {"name": "radaraddon:infantry/stun_grenade_bang", "stream": false, "attenuation_distance": 96}
+  ]},
+  "stun_grenade_ring": {"sounds": [
+    {"name": "radaraddon:infantry/stun_grenade_ring", "stream": false, "attenuation_distance": 16}
+  ]},
   "trench_charge_bell": {"sounds": [
     {"name": "radaraddon:infantry/trench_charge_bell", "stream": false, "attenuation_distance": 288}
   ]},
