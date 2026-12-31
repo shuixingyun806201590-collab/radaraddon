@@ -1,11 +1,7 @@
 package com.yourname.radaraddon.vehicle.wheel;
 
 import com.yourname.radaraddon.campaign.CampaignKind;
-import com.yourname.radaraddon.campaign.CampaignRuntime;
-import com.yourname.radaraddon.compat.taov.TaovAirFlightBridge;
-import com.yourname.radaraddon.compat.taov.TaovPilotAuthority;
-import com.yourname.radaraddon.compat.taov.TaovPilotOwner;
-import com.yourname.radaraddon.deadlystrike.DsAirPilotClaim;
+import com.yourname.radaraddon.vs2.KinematicShipVelocity;
 import com.yourname.radaraddon.testflight.craft.CraftSessions;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import com.yourname.radaraddon.world.LoadedBlocks;
@@ -20,7 +16,7 @@ public final class AircraftLanding {
 	private final AtomicReference<LandingFrame> firstTouch = new AtomicReference<>();
 	private volatile LandingFrame latest;
 	private boolean loaded; // physics thread only
-	private long lastTick = Long.MIN_VALUE;
+	private long lastTick = Long.MIN_VALUE, lastHull;
 	private WheelVec previous;
 	private boolean sliding, severe;
 
@@ -38,15 +34,66 @@ public final class AircraftLanding {
 		firstTouch.set(null);
 	}
 
-	private static boolean pilot(ServerLevel level, Object ship, long id, long tick) {
-		var lease = TaovPilotAuthority.holder(TaovAirFlightBridge.worldKey(level), id);
-		if (lease != null && lease.owner == TaovPilotOwner.SHIP) return false;
-		if (lease != null && tick >= lease.lastTick && tick - lease.lastTick <= 2) return true;
-		if (DsAirPilotClaim.driven(id, tick) || DsAirPilotClaim.driven(id, tick - 1)) return true;
-		for (var player : level.players()) {
-			if (CraftSessions.activeFlightSeat(player, id, ship)) return true;
+	private static boolean eligibleSize(Object ship) {
+		var bounds = VsPhysics.localBounds(ship);
+		return bounds != null && Math.max(bounds.getXsize(), Math.max(bounds.getYsize(), bounds.getZsize()))
+				<= AircraftImpactConfig.MAX_SPAN.get();
+	}
+
+	public static boolean campaignAircraft(com.yourname.radaraddon.campaign.CampaignUnit u) {
+		return u != null && u.alive() && u.live()
+				&& (u.kind == CampaignKind.FIGHTER || u.kind == CampaignKind.BOMBER || u.kind == CampaignKind.HELI);
+	}
+
+	private static void crash(ServerLevel level, Object ship, long id, LandingSurface surface, double sink, double threshold) {
+		if (!AircraftImpactConfig.CRASH_ENABLED.get()) return;
+		long other = surface.other();
+		Object peer = other > 0 && other != id && sink > threshold ? VsPhysics.loadedShipById(level,other) : null;
+		if (peer != null) {
+			double mass = VsPhysics.inertiaMassOrNaN(peer);
+			if (!(mass > 0 && mass <= AircraftImpactConfig.MASS.get()) || !eligibleSize(peer)
+					|| !KinematicShipVelocity.has(other) && (VsPhysics.isStaticHeld(other) || VsPhysics.isStaticNow(peer))
+					|| !CraftSessions.tracksDamage(level,other)) peer = null;
 		}
-		return false;
+		CraftSessions.lostHull(level,id,ship,surface.point());
+		if (peer != null) CraftSessions.lostHull(level,other,peer,surface.point());
+	}
+
+	/** Owned by one flight session or campaign unit. Installed gear keeps its original physics observer. */
+	public boolean tickFlight(ServerLevel level, Object ship, long id) {
+		long tick = level.getGameTime();
+		if (lastTick == tick && lastHull == id) return false;
+		if (lastTick != tick - 1 || lastHull != id) reset();
+		lastTick = tick;
+		lastHull = id;
+		var wheels = VsPhysics.wheelControllerIfPresent(ship);
+		if (!AircraftImpactConfig.ENABLED.get() || !AircraftImpactConfig.CRASH_ENABLED.get()
+				|| !KinematicShipVelocity.has(id) && (wheels != null && wheels.any(WheelKind::isGear)
+					|| VsPhysics.isStaticHeld(id) || VsPhysics.isStaticNow(ship))
+				|| VsPhysics.loadedShipById(level,id) != ship || !eligibleSize(ship)) {
+			reset();
+			return false;
+		}
+		var com = VsPhysics.worldPos(ship);
+		var box = VsPhysics.worldBounds(ship);
+		double kg = VsPhysics.inertiaMassOrNaN(ship);
+		if (com == null || box == null || !(kg > 0 && kg <= AircraftImpactConfig.MASS.get())) {
+			reset();
+			return false;
+		}
+		var pos = BlockPos.containing(com);
+		int top = LoadedBlocks.height(level, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,pos.getX(),pos.getZ());
+		double agl = top == LoadedBlocks.NOT_LOADED ? 0 : box.minY - top;
+		var curr = LandingSurface.wheel(VsPhysics.linearVelocity(ship));
+		var prev = previous == null ? curr : previous;
+		previous = curr;
+		var limits = AircraftImpactConfig.limits();
+		var hit = evaluator.armed() ? LandingSurface.sweep(level,id,box,com,limits.incoming(prev,curr),limits.bellyCrash()) : null;
+		var result = evaluator.step(limits,prev,curr,hit == null ? WheelVec.UP : hit.normal(),
+				hit == null ? WheelVec.ZERO : hit.velocity(),0,0,false,hit != null,false,true,true,agl,kg,.05);
+		if (result != AircraftImpact.CRASH || hit == null || hit.water()) return false;
+		crash(level,ship,id,hit,evaluator.sink(),limits.bellyCrash());
+		return true;
 	}
 
 	private static boolean nearDeck(ServerLevel level, long id, net.minecraft.world.phys.AABB box) {
@@ -80,44 +127,35 @@ public final class AircraftLanding {
 		}
 		BlockPos pos = BlockPos.containing(body.com().x, body.com().y, body.com().z);
 		int top = LoadedBlocks.height(level, Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, pos.getX(), pos.getZ());
-		if (top == LoadedBlocks.NOT_LOADED) {
-			reset();
-			return;
-		}
 		WheelVec curr = body.vel(), prev = previous == null ? curr : previous;
 		previous = curr;
 		ImpactLimits limits = AircraftImpactConfig.limits();
-		if (!pilot(level, ship, id, tick) || (evaluator.immunity() > 0 && !sliding)) {
+		if (!CraftSessions.tracksDamage(level,id)
+				|| (evaluator.immunity() > 0 && !sliding)) {
 			evaluator.step(limits, prev, curr, WheelVec.UP, WheelVec.ZERO, 0, 0, false, false,
 					false, false, true, 0, body.mass(), 0.05);
 			sliding = false;
 			return;
 		}
-		var local = VsPhysics.localBounds(ship);
 		var box = VsPhysics.worldBounds(ship);
-		double span = AircraftImpactConfig.MAX_SPAN.get();
-		if (local == null || box == null || !(Math.max(local.getXsize(), Math.max(local.getYsize(), local.getZsize())) <= span)) {
-			reset();
-			return;
-		}
-		var unit = CampaignRuntime.unit(level, id);
-		if (unit != null && unit.shipId == id && (!unit.alive() || unit.shell || (unit.kind != CampaignKind.FIGHTER
-				&& unit.kind != CampaignKind.BOMBER && unit.kind != CampaignKind.HELI))) {
+		if (box == null || !eligibleSize(ship)) {
 			reset();
 			return;
 		}
 		WheelVec forward = body.dirToWorld(gear.forwardShip()), up = body.dirToWorld(WheelVec.UP);
 		double pitch = Math.toDegrees(Math.asin(WheelTuning.clamp(forward.y, -1, 1)));
 		double roll = Math.toDegrees(Math.atan2(forward.cross(up).y, up.y));
-		double agl = box.minY - top;
+		double agl = top == LoadedBlocks.NOT_LOADED ? 0 : box.minY - top;
 		int loadedIndex = f.loadedGear();
 		boolean down = loadedIndex >= 0 ? f.specs()[loadedIndex].cmd().deployed() >= 1 : f.deployed();
-		LandingSurface surface = null;
-		if (loadedIndex >= 0) {
-			surface = LandingSurface.wheelContact(level, f, loadedIndex);
+		double threshold = down ? limits.crash() : limits.bellyCrash();
+		LandingSurface surface = evaluator.armed() ? LandingSurface.sweep(level,id,box,LandingSurface.vec(body.com()),
+				limits.incoming(prev,curr),threshold) : null;
+		if (surface == null && loadedIndex >= 0) {
+			surface = LandingSurface.wheelContact(level, id, f, loadedIndex);
 			if (surface == null) { reset(); return; }
-		} else if (sliding || agl <= 3 || nearDeck(level, id, box)) {
-			surface = LandingSurface.hull(level, id, f, box);
+		} else if (surface == null && (sliding || agl <= 3 || nearDeck(level,id,box))) {
+			surface = LandingSurface.hull(level,id,f,box);
 		}
 		if (surface != null && evaluator.armed()) {
 			// The suspension can use a fallback mass. Never authorize damage based on that fallback.
@@ -140,8 +178,8 @@ public final class AircraftLanding {
 		} else if (result != AircraftImpact.NONE) {
 			sliding = false;
 			if (result == AircraftImpact.CRASH) {
-				if (AircraftImpactConfig.CRASH_ENABLED.get()) CraftSessions.lostHull(level, id, ship, surface.point());
-			} else if (result == AircraftImpact.HARD_LANDING_DAMAGE) {
+				crash(level, ship, id, surface, evaluator.sink(), threshold);
+			} else if (result == AircraftImpact.HARD_LANDING_DAMAGE && loadedIndex >= 0) {
 				LandingEffects.damage(level, id, f, loadedIndex, evaluator.sink(), limits);
 			} else {
 				LandingEffects.touch(level, surface.point());

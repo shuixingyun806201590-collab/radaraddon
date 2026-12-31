@@ -12,6 +12,7 @@ final class CraftLease {
     final net.minecraft.server.level.ServerLevel origin;
     final boolean flightSeat;
     final AirframeHealth health;
+    final com.yourname.radaraddon.vehicle.wheel.AircraftLanding landing = new com.yourname.radaraddon.vehicle.wheel.AircraftLanding();
     UUID damageOwner;
     long damageSource;
     boolean controlsLost, airborne;

@@ -73,6 +73,7 @@ public final class TacDriver {
 	/** The rules both new AIs share (TAC-1, GA-1): loaded here, not a campaign unit / raid / pooled hull, has a writable ai_flight. */
 	static String eligible(ServerLevel l, Object ship, long sid) {
 		if (ship == null || !VS2ReflectionHelper.isShipInDimension(ship, l)) return "船未加载或不在本维度";
+		if (com.yourname.radaraddon.testflight.craft.AiAirframes.down(sid)) return "机体已损毁";
 		if (CampaignBodies.member(l, sid)) return "战役单位用实体武器，战术 AI 只用虚空武器";
 		if (BomberRaidOps.isMember(sid)) return "正在轰炸突袭";
 		// 10-25 12:18 log: a hull parked in TAOV's pool (not spawned) was flown from rest into the hull parked 31 m ahead.

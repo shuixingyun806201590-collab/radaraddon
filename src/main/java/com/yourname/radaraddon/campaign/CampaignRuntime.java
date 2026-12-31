@@ -77,7 +77,10 @@ public final class CampaignRuntime {
             if(u.supportTown>=0){PatrolAir.tick(l,d,u);if(!u.alive())continue;}
             if(u.air!=null&&u.hostile!=null&&u.air.fighter())AirRoute.boundary(l,d,u);
             if(u.live()&&d.clock%20==7)CampaignBodies.keepFromTaov(l,u); // PERF-PHYS: TAOV managers on our hull keep the long range
-            if(u.live()){if(u.shell)CampaignShell.tick(l,d,u);else CampaignBodies.update(l,d,u);moved=true;continue;}
+            if(u.live()){
+                if(com.yourname.radaraddon.testflight.craft.AiAirframes.campaign(l,u))continue;
+                if(u.shell)CampaignShell.tick(l,d,u);else CampaignBodies.update(l,d,u);moved=true;continue;
+            }
             if(!u.representation.equals("VIRTUAL"))continue; // an interrupted transfer must reconcile before movement
             move(l,d,u);moved=true;
         }

@@ -23,13 +23,25 @@ public final class CampaignEvents {
             case BLOCKS -> e.amount*u.kind.hp/Math.max(100,u.hullBlocks);
             case SINK -> u.hp;
         };
-        // Destruction reports both blocks and mass for the same tick. Charge the larger channel.
-        if(u.damageTick!=e.gameTime){u.damageTick=e.gameTime;u.tickBlocks=0;u.tickMass=0;}
-        double before=Math.max(u.tickBlocks,u.tickMass);
-        if(e.kind==ShipDamageKind.BLOCKS)u.tickBlocks+=amount;else u.tickMass+=amount;
-        // A Harpoon off the player's own aircraft rack has no player owner: credit its crew, or the kill paid and announced nobody (user 10-22).
-        CampaignCombat.damage(e.level,u,Math.max(u.tickBlocks,u.tickMass)-before,
-                e.attackerPlayer!=null?e.attackerPlayer.getUUID():CampaignCombat.crew(e.level,e.attackerShipId,e.targetShipId,e.gameTime));
+        settle(e.level,u,e.gameTime,e.kind,amount,e.attackerPlayer!=null?e.attackerPlayer.getUUID():
+                CampaignCombat.crew(e.level,e.attackerShipId,e.targetShipId,e.gameTime));
+    }
+
+    public static void cannon(ServerLevel level,CampaignUnit u,double fraction,long source,java.util.UUID owner){
+        long tick=level.getGameTime();
+        settle(level,u,tick,null,fraction*u.kind.hp,owner!=null?owner:CampaignCombat.crew(level,source,u.shipId,tick));
+    }
+
+    // One impact may be reported by the direct hit, removed cells and mass change.
+    private static void settle(ServerLevel level,CampaignUnit u,long tick,ShipDamageKind kind,double amount,java.util.UUID owner){
+        if(u.damageTick!=tick){u.damageTick=tick;u.tickBlocks=u.tickMass=u.tickCannon=0;}
+        double before=Math.max(u.tickCannon,Math.max(u.tickBlocks,u.tickMass));
+        if(kind==null)u.tickCannon+=amount;
+        else if(kind==ShipDamageKind.BLOCKS)u.tickBlocks+=amount;
+        else u.tickMass+=amount;
+        double delta=Math.max(u.tickCannon,Math.max(u.tickBlocks,u.tickMass))-before;
+        if(u.tickCannon>0 && delta>0 && u.hp-delta<=1e-9*u.kind.hp)delta=u.hp;
+        CampaignCombat.damage(level,u,delta,owner);
     }
 
     @SubscribeEvent public static void lost(ShipLostEvent e) {

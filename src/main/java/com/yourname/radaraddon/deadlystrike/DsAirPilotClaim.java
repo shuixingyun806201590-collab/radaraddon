@@ -16,6 +16,12 @@ public final class DsAirPilotClaim {
 		return TICK.getOrDefault(id,Long.MIN_VALUE)==tick;
 	}
 
+	public static void collect(long tick, java.util.Set<Long> ids) {
+		TICK.forEach((id, last) -> {
+			if (last == tick || last == tick - 1) ids.add(id);
+		});
+	}
+
 	public static void retire(long id) {
 		TICK.remove(id);
 	}

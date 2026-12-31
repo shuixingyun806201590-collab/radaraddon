@@ -36,7 +36,7 @@ public final class AircraftImpactEvaluator {
 	/** Ground velocity is evaluated at contact, in the same frame for the entire history. */
 	public AircraftImpact step(ImpactLimits limits, WheelVec prev, WheelVec curr, WheelVec groundNormal,
 			WheelVec groundVelocity, double pitchDeg, double rollDeg, boolean weightOnWheels, boolean hullContact,
-			boolean gearDeployed, boolean hasActivePilotOrAi, boolean hasLandingGear, double aglMeters,
+			boolean gearDeployed, boolean hasActivePilotOrAi, boolean eligibleAirframe, double aglMeters,
 			double massKg, double dtSeconds) {
 		sink = 0;
 		severeSlide = false;
@@ -45,7 +45,8 @@ public final class AircraftImpactEvaluator {
 			reset();
 			return AircraftImpact.NONE;
 		}
-		if (above(curr.sub(prev).length(), limits.spike())) {
+		// A rebound is evidence of contact. Only an unexplained airborne discontinuity resets the history.
+		if (!weightOnWheels && !hullContact && above(curr.sub(prev).length(), limits.spike())) {
 			disarm();
 			immunity = Math.max(immunity, SPIKE_IMMUNITY);
 			return AircraftImpact.NONE;
@@ -54,7 +55,7 @@ public final class AircraftImpactEvaluator {
 			immunity--;
 			return AircraftImpact.NONE;
 		}
-		if (!hasActivePilotOrAi || !hasLandingGear || !(massKg > 0 && massKg <= limits.maxMass())) {
+		if (!hasActivePilotOrAi || !eligibleAirframe || !(massKg > 0 && massKg <= limits.maxMass())) {
 			disarm();
 			return AircraftImpact.NONE;
 		}

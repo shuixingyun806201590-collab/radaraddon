@@ -332,6 +332,9 @@ public final class FighterAirPilot {
 
 	public void tick(ServerLevel sl, BlockPos worldPosition, Object ship, long myId) {
 		if (sl == null || worldPosition == null || myId == 0L) return;
+		if (com.yourname.radaraddon.testflight.craft.AiAirframes.down(myId)) return;
+		if (!com.yourname.radaraddon.deadlystrike.DsAirPilotClaim.driven(myId,sl.getGameTime()))
+			com.yourname.radaraddon.deadlystrike.DsAirPilotClaim.tryOnce(myId,sl.getGameTime());
 		// All decisions in this invocation share a snapshot. Never keep an Entity past the pilot tick.
 		try {
 			tickAirframe(sl, worldPosition, ship, myId);

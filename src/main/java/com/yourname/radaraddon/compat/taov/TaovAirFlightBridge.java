@@ -65,6 +65,7 @@ public final class TaovAirFlightBridge {
 	 * 写飞控（方向 + 速度 m/s），写到了才静音原 AI 并记持杆。false = 没写到（无 ai_flight / 反射失败 / 网络不可用），原 AI 未静音。
 	 */
 	public static boolean tickTakeover(ServerLevel level, Object ship, TaovPilotOwner owner, double dx, double dy, double dz, double speed) {
+		if (ship != null && com.yourname.radaraddon.testflight.craft.AiAirframes.down(VS2ReflectionHelper.getShipId(ship))) return false;
 		Object net = network(level, ship, owner);
 		if (net == null) return false;
 		long sid = VS2ReflectionHelper.getShipId(ship);
@@ -86,6 +87,7 @@ public final class TaovAirFlightBridge {
 
 	/** 直升机零速原地偏航：manual + yawManual，不写前进速度。写到了才静音原 AI（同 tickTakeover）。 */
 	public static boolean tickHoverYaw(ServerLevel level, Object ship, TaovPilotOwner owner, double yawOmega) {
+		if (ship != null && com.yourname.radaraddon.testflight.craft.AiAirframes.down(VS2ReflectionHelper.getShipId(ship))) return false;
 		Object net = network(level, ship, owner);
 		if (net == null) return false;
 		long sid = VS2ReflectionHelper.getShipId(ship);
@@ -163,6 +165,16 @@ public final class TaovAirFlightBridge {
 	}
 
 	/** 旧签名：谁持杆都交还（S0 前的语义）。 */
+	public static void disableFlight(ServerLevel level, Object ship) {
+		long id = VS2ReflectionHelper.getShipId(ship);
+		Object net = network(level, ship, TaovPilotOwner.LEGACY);
+		if (net != null) {
+			muteAir(net);
+			writeFlight(net, 0, -1, 0, 0);
+		}
+		TaovPilotAuthority.forget(worldKey(level), id, level.getGameTime(), "airframe lost");
+	}
+
 	public static boolean release(ServerLevel level, Object ship) {
 		return release(level, ship, null);
 	}

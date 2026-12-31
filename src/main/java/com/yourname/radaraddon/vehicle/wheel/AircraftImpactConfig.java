@@ -18,7 +18,7 @@ public final class AircraftImpactConfig {
 		MASS = b.comment("Exempt hulls above this mass (kg).").defineInRange("maxMassKg", d.maxMass(), 1, 1e9);
 		MAX_SPAN = b.comment("Exempt hulls longer, wider or taller than this many metres in local coordinates.")
 				.defineInRange("maxSpanMeters", 100.0, 1, 1024);
-		SPIKE = b.comment("Velocity change in one tick that cancels arming (m/s).").defineInRange("spikeDelta", d.spike(), 1, 200);
+		SPIKE = b.comment("Airborne velocity jump without contact that cancels arming (m/s).").defineInRange("spikeDelta", d.spike(), 1, 200);
 		NORMAL = b.comment("Normal landing maximum sink speed (m/s).").defineInRange("normalSink", d.normal(), 0.1, 30);
 		CRASH = b.comment("Crash above this normal speed with gear down (m/s).").defineInRange("crashSink", d.crash(), 1, 100);
 		BELLY = b.comment("Crash above this normal speed with gear up (m/s).").defineInRange("bellyCrashSink", d.bellyCrash(), 1, 100);

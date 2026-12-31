@@ -108,7 +108,10 @@ public final class AircraftImpactChecks {
 		check(t.air(30).tick(true) == NONE, "missing mass");
 		t = new AircraftImpactChecks(3, 3).ready();
 		t.velocity = new WheelVec(0, -100, 0);
-		check(t.tick(true) == NONE && !t.evaluator.armed() && t.evaluator.immunity() == 50, "100 m/s impulse on contact");
+		check(t.tick(true) == NORMAL_LANDING && t.evaluator.sink() == 3, "real contact uses the approach before a spike");
+		t = new AircraftImpactChecks(3, 3).ready();
+		t.velocity = new WheelVec(0, -100, 0);
+		check(t.tick(false) == NONE && !t.evaluator.armed() && t.evaluator.immunity() == 50, "unexplained airborne impulse");
 		t.velocity = new WheelVec(0, -16, 0);
 		check(t.air(50).tick(true) == NONE, "spike recovery protected");
 		check(t.air(15).tick(true) == CRASH, "rearm after spike");
@@ -125,6 +128,35 @@ public final class AircraftImpactChecks {
 		t = new AircraftImpactChecks(16, 16).ready();
 		t.velocity = new WheelVec(30, -16, 0);
 		check(t.tick(false) == NONE && t.evaluator.immunity() == 50, "lateral jump");
+	}
+
+	private static void highSpeed() {
+		for (int speed : new int[]{40,55,70,80}) {
+			check(ImpactLimits.sweepLength(speed) >= speed * .05, "full tick sweep");
+			for (boolean deployed : new boolean[]{true,false}) {
+				var t = new AircraftImpactChecks(speed,0);
+				t.agl = 40;
+				t.down = deployed;
+				t.ready();
+				t.normal = new WheelVec(-1,0,0);
+				t.velocity = new WheelVec(-6,0,0);
+				check(LIMITS.incoming(t.prev,t.velocity) == t.prev, "sweep uses incoming velocity after bounce");
+				check(t.tick(true) == CRASH && t.evaluator.sink() == speed, "wall at altitude");
+				t = new AircraftImpactChecks(speed,speed).ready();
+				t.down = deployed;
+				t.velocity = new WheelVec(0,5,0);
+				check(t.tick(true) == CRASH && t.evaluator.sink() == speed, "dive with rebound");
+				t = new AircraftImpactChecks(speed,0).ready();
+				t.normal = new WheelVec(-1,0,0);
+				t.ground = new WheelVec(-speed,0,0);
+				t.velocity = ZERO;
+				check(t.tick(true) == CRASH && t.evaluator.sink() == speed*2, "head-on closing speed");
+				t = new AircraftImpactChecks(speed,0).ready();
+				t.normal = new WheelVec(-1,0,0);
+				t.ground = new WheelVec(speed-2,0,0);
+				check(t.tick(true) == NORMAL_LANDING && t.evaluator.sink() == 2, "co-moving contact");
+			}
+		}
 	}
 
 	private static void movingDeck() {
@@ -161,6 +193,7 @@ public final class AircraftImpactChecks {
 	public static void main(String[] args) {
 		classification();
 		guards();
+		highSpeed();
 		movingDeck();
 		check(LandingFrame.damage(0, 200, 12, LIMITS) == WheelDamage.OK, "unloaded wheel");
 		check(LandingFrame.damage(50, 200, 12, LIMITS) == WheelDamage.OK, "grazing");
