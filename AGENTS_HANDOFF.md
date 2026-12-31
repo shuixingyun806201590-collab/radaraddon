@@ -3,7 +3,7 @@
 [合线清单](docs/ai/MERGE-QUEUE.md) · [部署记录](docs/ai/deploy-log.md) · [历史交接与未结验收项](docs/ai/archive/2026-12-27-handoff.md)
 
 ## 活跃任务
-- 12-31 · Codex / cannon1230 · 区块状态遍历快照及离场票务延后，进行中。范围限分片 Mixin、映射、武器及跟飞票务、离线验证。仅交包。
+- 12-31 · Codex / cannon1230 · integrate-cannon-1230@0b5356e88c03 [分片快照与离场延后票务](工作经验/lessons/2026-12-31-section-cme.md) 含 c0c2ba0c28da、91f9895cf868。已推登记通知 flow1228。Gradle 223/223，SRG 12/12，成品 26D9E3BF。按用户要求只交包，未覆盖、未开服。协议不变。
 - 12-31 · Codex / cannon1230 · integrate-cannon-1230@91f9895cf868 [物理原速软调档与城战载具减负](工作经验/lessons/2026-12-31-siege-vehicle-budget.md) 含 c7191eca95b8、4b2c81895213，已推登记通知 flow1228。219/219，合包 19140EC4 核对 306/306。用户仅要包，未覆盖未实机，协议不变。
 - 12-31 · Codex / cannon1230 · integrate-cannon-1230@4b2c81895213 [干地据点与双方各20班、远景交接](docs/ai/tasks/2026-12-31-siege-land-army.md) 含 1e55d3130230、d2dc6aed1。已推登记通知 flow1228，Gradle 216/216，TK-017 两轮、58秒满编。海猴客户端已备份覆盖，读回 5CCE42AC，前后 305/305。soldier_lod 3 双端需同步，未动服务器。旧检查与验证限制见卡。
 - 12-31 · Codex / cannon1230 · integrate-cannon-1230@1e55d3130230 [攻城施行、据点恢复、登陆与停步翻腰](docs/ai/tasks/2026-12-31-siege-start-turn.md) 含 356b81d13a16。已推登记并通知 flow1228。Gradle 176/176，旧脚本与基线对照见卡。海猴客户端已备份覆盖，读回 5A66472D，清单前后 304/304。无协议改动，未进游戏，未动服务端。
