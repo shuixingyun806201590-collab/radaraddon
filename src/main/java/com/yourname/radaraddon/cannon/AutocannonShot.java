@@ -29,6 +29,7 @@ public final class AutocannonShot {
     private final AircraftCannonProfile profile;
     private final long sourceShip;
     private final UUID owner;
+    private UUID sourceMount;
     private final boolean tracer;
     private final CannonVtTargets vt;
     private boolean extended;
@@ -211,8 +212,11 @@ public final class AutocannonShot {
         return true;
     }
 
+    void ignoreMount(UUID source) { sourceMount = source; }
+
     private boolean target(Entity e) {
-        return CannonContact.target(e,owner,sourceShip,vt);
+        return (sourceMount == null || !sourceMount.equals(e.getUUID()))
+                && CannonContact.target(e,owner,sourceShip,vt);
     }
 
     private void flyBy(ServerLevel level, Vec3 start, Vec3 end) {

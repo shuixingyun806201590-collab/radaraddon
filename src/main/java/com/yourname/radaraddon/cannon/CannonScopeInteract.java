@@ -120,6 +120,16 @@ public final class CannonScopeInteract {
         BlockPos clicked = event.getPos();
         BlockEntity be = level.getBlockEntity(clicked);
         if (!CannonScopeAim.isMount(be)) return;
+        if (held.getItem() instanceof CannonSupplyItem) {
+            var poce = CannonScopeAim.contraptionOf(be);
+            if (poce != null && poce.isAlive() && poce.level() == level
+                    && poce.getContraption() instanceof MountedAircraftCannonContraption gun
+                    && gun.loadByHand(player, event.getHand())) {
+                event.setCanceled(true);
+                event.setCancellationResult(InteractionResult.sidedSuccess(level.isClientSide));
+            }
+            return;
+        }
         if (!CannonScopeAttachments.has(level, clicked)) return;
 
         if (isCreateWrench(held) && !player.isShiftKeyDown()) {

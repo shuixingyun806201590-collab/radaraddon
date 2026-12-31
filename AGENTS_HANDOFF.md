@@ -3,6 +3,7 @@
 [合线清单](docs/ai/MERGE-QUEUE.md) · [部署记录](docs/ai/deploy-log.md) · [历史交接与未结验收项](docs/ai/archive/2026-12-27-handoff.md)
 
 ## 活跃任务
+- 12-31 · Codex / cannon1230 · integrate-cannon-1230 · 12.7 至 75 机载航炮两种炮座适配，范围限机载航炮、组装与控制、装弹及说明。与行省修复同包验收。
 - 12-31 · Codex / cannon1230 · integrate-cannon-1230 · 修复行省网格扫描阻塞攻城，涉及 CampaignTerritory、ProvinceGrid、CampaignCitySiege 及对应测试。验证后备份覆盖海猴客户端。
 - 12-31 · Codex / cannon1230 · integrate-cannon-1230@805b81a89707 [投掷物、战壕哨钟与远景动作](docs/ai/tasks/2026-12-31-field-four.md) 含 99912222263f、57f7f27609f5。已推登记并通知 flow1228。TK-017 复拍及海猴客户端备份覆盖已完成，读回 4FEA9B77，前后 302/302。ext 19 需双端同步，服务端未动。
 - 12-31 · Codex / cannon1230 · integrate-cannon-1230@99912222263f [四模块联修](docs/ai/tasks/2026-12-31-field-four.md) 含 7a42dbebb0ba，已推登记并通知 flow1228。TK-017 复拍及海猴客户端备份覆盖已完成，读回 37C231FC。hitsfx 4 / seat_cannon 9 / tank 2 需双端同步，服务端未动。性能边界见卡。

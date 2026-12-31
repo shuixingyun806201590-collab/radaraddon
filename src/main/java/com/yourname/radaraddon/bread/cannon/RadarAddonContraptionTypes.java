@@ -10,6 +10,9 @@ public final class RadarAddonContraptionTypes {
 	public static final ContraptionType MOUNTED_ANTIAIR_LAUNCHER = ContraptionType.register(
 			new ResourceLocation("radaraddon", "mounted_antiair_launcher").toString(),
 			MountedAntiairLauncherContraption::new);
+	public static final ContraptionType MOUNTED_AIRCRAFT_CANNON = ContraptionType.register(
+			new ResourceLocation("radaraddon", "mounted_aircraft_cannon").toString(),
+			com.yourname.radaraddon.cannon.MountedAircraftCannonContraption::new);
 	public static final ContraptionType MOUNTED_WEAPON_RACK = ContraptionType.register(
 			new ResourceLocation("radaraddon", "mounted_weapon_rack").toString(),
 			MountedRackContraption::new);

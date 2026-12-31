@@ -244,6 +244,7 @@
   "tooltip.radaraddon.cannon_supply": "机炮通用弹药 · 余量 %1$s / %2$s 发",
   "tooltip.radaraddon.cannon_vt_supply": "VT 近炸弹 · 仅限 40mm 及以上 · 余量 %1$s / %2$s 发",
   "tooltip.radaraddon.cannon_fire": "驾驶座左键齐射 · %s 发/分 · 空手右键设置交会距离",
+  "tooltip.radaraddon.cannon_mount": "可装机械动力火炮底座（cannon_mount / fixed_cannon_mount），随底座俯仰偏航开火",
   "tooltip.radaraddon.cannon_belt": "持弹右键续装 · 潜行空手右键卸弹",
   "subtitles.radaraddon.cannon_ignite": "燃烧弹引燃",
   "subtitles.radaraddon.cannon_internal": "穿甲弹内爆",

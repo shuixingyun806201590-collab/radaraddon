@@ -28,6 +28,17 @@ public final class MountReload {
 	 */
 	public static ItemStack insertAtMount(BlockEntity mountBe, ItemStack stack, boolean simulate) {
 		try {
+			if (mountBe != null && stack != null && stack.getItem() instanceof com.yourname.radaraddon.cannon.CannonSupplyItem) {
+				if (stack.getCount() != 1 || mountBe.isRemoved() || !(mountBe.getLevel() instanceof net.minecraft.server.level.ServerLevel level)) return stack;
+				PitchOrientedContraptionEntity poce = CannonScopeAim.contraptionOf(mountBe);
+				if (poce == null || !poce.isAlive() || poce.level() != level
+						|| !(poce.getContraption() instanceof com.yourname.radaraddon.cannon.MountedAircraftCannonContraption gun)) {
+					return stack;
+				}
+				// The arm only accounts for changes in stack count. Never commit an NBT-only remainder.
+				if (!gun.insert(stack, true).isEmpty()) return stack;
+				return simulate ? ItemStack.EMPTY : gun.insert(stack, false);
+			}
 			if (simulate && recentlyRejected(mountBe, stack)) {
 				return stack;
 			}

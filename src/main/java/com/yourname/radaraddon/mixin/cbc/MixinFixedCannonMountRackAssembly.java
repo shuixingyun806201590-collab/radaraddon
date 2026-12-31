@@ -29,6 +29,11 @@ public class MixinFixedCannonMountRackAssembly {
 			return;
 		}
 		BlockState state = self.getLevel().getBlockState(pos);
+		var aircraft = MountedRackContraption.aircraftMount(state);
+		if (aircraft != null) {
+			cir.setReturnValue(aircraft);
+			return;
+		}
 		if (MountedRackContraption.canAssemble(state)) {
 			cir.setReturnValue(new MountedRackContraption());
 			return;

@@ -28,6 +28,11 @@ import javax.annotation.Nonnull;
  */
 public class MountedRackContraption extends AbstractMountedCannonContraption implements GetItemStorage {
 
+	public static AbstractMountedCannonContraption aircraftMount(BlockState state) {
+		return state.getBlock() instanceof com.yourname.radaraddon.cannon.AircraftCannonBlock
+				? new com.yourname.radaraddon.cannon.MountedAircraftCannonContraption() : null;
+	}
+
 	public static boolean canAssemble(BlockState state) {
 		return MountableWeaponRack.isFamily(state);
 	}

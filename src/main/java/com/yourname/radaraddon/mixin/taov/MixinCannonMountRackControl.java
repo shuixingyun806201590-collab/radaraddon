@@ -29,6 +29,8 @@ public abstract class MixinCannonMountRackControl {
 	@Unique
 	private static Method radar$insert;
 	@Unique
+	private static java.lang.invoke.MethodHandle radar$airSpread;
+	@Unique
 	private static Class<?>[] radar$ourKinds;
 	@Unique
 	private static int radar$farLife = 1000;
@@ -57,9 +59,20 @@ public abstract class MixinCannonMountRackControl {
 
 	@Inject(method = "taov$setExtraSpread", at = @At("HEAD"), cancellable = true, remap = false, require = 0)
 	private void radar$rackSpreadOk(float extra, CallbackInfoReturnable<Boolean> cir) {
-		if (isOurContraption()) {
-			cir.setReturnValue(true);
+		if (!isOurContraption()) return;
+		Object c = ((CannonMountBlockEntity) (Object) this).getContraption().getContraption();
+		if (radar$isKind(c, "com.yourname.radaraddon.cannon.MountedAircraftCannonContraption")) {
+			if (radar$airSpread == null) {
+				cir.setReturnValue(false);
+				return;
+			}
+			try {
+				radar$airSpread.invokeExact(c, extra);
+			} catch (Throwable error) {
+				throw new IllegalStateException("Unable to apply mounted spread", error);
+			}
 		}
+		cir.setReturnValue(true);
 	}
 
 	@Inject(method = "taov$canAutoControl", at = @At("RETURN"), cancellable = true, remap = false, require = 0)
@@ -155,12 +168,18 @@ public abstract class MixinCannonMountRackControl {
 					"com.yourname.radaraddon.bread.cannon.MountedFarRocketContraption",
 					"com.yourname.radaraddon.bread.cannon.MountedOrdinanceContraption",
 					"com.yourname.radaraddon.bread.cannon.MountedTargetPointerContraption",
+					"com.yourname.radaraddon.cannon.MountedAircraftCannonContraption",
 					"com.yourname.radaraddon.cannon.giant.MountedGiantContraption"
 			};
 			radar$ourKinds = new Class<?>[names.length];
 			for (int i = 0; i < names.length; i++) {
 				try {
 					radar$ourKinds[i] = Class.forName(names[i], false, cl);
+					if (names[i].equals("com.yourname.radaraddon.cannon.MountedAircraftCannonContraption")) {
+						radar$airSpread = java.lang.invoke.MethodHandles.publicLookup()
+								.unreflect(radar$ourKinds[i].getMethod("setExtraSpread", float.class))
+								.asType(java.lang.invoke.MethodType.methodType(void.class, Object.class, float.class));
+					}
 				} catch (Throwable ignored) {
 				}
 			}

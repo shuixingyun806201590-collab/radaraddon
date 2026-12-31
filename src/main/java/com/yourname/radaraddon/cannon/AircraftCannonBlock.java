@@ -199,5 +199,6 @@ public class AircraftCannonBlock extends BaseEntityBlock implements IWrenchTunab
                 ? CannonAmmo.decode(belt[0]) : left % 2 == 0 ? CannonAmmo.HEI : CannonAmmo.API));
         lines.add(Component.translatable("tooltip.radaraddon.cannon_fire", profile.rpm()));
         lines.add(Component.translatable("tooltip.radaraddon.cannon_belt"));
+        lines.add(Component.translatable("tooltip.radaraddon.cannon_mount"));
     }
 }

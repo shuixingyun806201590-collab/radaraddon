@@ -210,6 +210,7 @@
   "tooltip.radaraddon.cannon_supply": "Universal cannon ammunition · %1$s / %2$s rounds",
   "tooltip.radaraddon.cannon_vt_supply": "VT rounds · 40mm and above · %1$s / %2$s rounds",
   "tooltip.radaraddon.cannon_fire": "Pilot attack fires all · %s RPM · Right-click empty-handed to set convergence",
+  "tooltip.radaraddon.cannon_mount": "Fits cannon_mount and fixed_cannon_mount · Fires along the mount's current aim",
   "tooltip.radaraddon.cannon_belt": "Right-click with ammunition to top up · Sneak and right-click empty-handed to unload",
   "subtitles.radaraddon.cannon_ignite": "Incendiary round ignites",
   "subtitles.radaraddon.cannon_internal": "Shell detonates inside",

@@ -1,0 +1,204 @@
+package com.yourname.radaraddon.cannon;
+
+import com.simibubi.create.content.contraptions.ContraptionType;
+import com.simibubi.create.content.contraptions.StructureTransform;
+import com.yourname.radaraddon.bread.cannon.RadarAddonContraptionTypes;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.StructureBlockInfo;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.common.util.LazyOptional;
+import net.minecraftforge.items.IItemHandler;
+import rbasamoyai.createbigcannons.cannon_control.ControlPitchContraption;
+import rbasamoyai.createbigcannons.cannon_control.cannon_types.CBCCannonContraptionTypes;
+import rbasamoyai.createbigcannons.cannon_control.cannon_types.ICannonContraptionType;
+import rbasamoyai.createbigcannons.cannon_control.contraption.AbstractMountedCannonContraption;
+import rbasamoyai.createbigcannons.cannon_control.contraption.PitchOrientedContraptionEntity;
+import rbasamoyai.createbigcannons.cannons.big_cannons.BigCannonBlock;
+import rbasamoyai.createbigcannons.forge.mixin_interface.GetItemStorage;
+import rbasamoyai.createbigcannons.multiloader.NetworkPlatform;
+import rbasamoyai.createbigcannons.network.ClientboundAnimateCannonContraptionPacket;
+
+/** One carried block. The magazine and settings belong to its local block entity. */
+public final class MountedAircraftCannonContraption extends AbstractMountedCannonContraption implements GetItemStorage {
+    private static final BlockPos CELL = BlockPos.ZERO;
+    private final MountedCannonTransform projection = this::globalPoint;
+    private long stepped = Long.MIN_VALUE, fired = Long.MIN_VALUE, rising = Long.MIN_VALUE;
+    private boolean powered, pulse, dirty;
+    private float extraSpread;
+
+    @Override public boolean assemble(Level level, BlockPos pos) {
+        var state = level.getBlockState(pos);
+        if (!(state.getBlock() instanceof AircraftCannonBlock)) return false;
+        CompoundTag tag = getBlockEntityNBT(level, pos);
+        if (tag == null || !(BlockEntity.loadStatic(CELL, state, tag) instanceof AircraftCannonBlockEntity gun))
+            return false;
+        anchor = pos.immutable();
+        startPos = CELL;
+        initialOrientation = state.getValue(AircraftCannonBlock.FACING);
+        frontExtensionLength = backExtensionLength = 0;
+        getBlocks().clear();
+        presentBlockEntities.clear();
+        gun.setLevel(level);
+        getBlocks().put(CELL, new StructureBlockInfo(CELL, state, tag));
+        presentBlockEntities.put(CELL, gun);
+        updateBounds(gun);
+        return true;
+    }
+
+    private void updateBounds(AircraftCannonBlockEntity gun) {
+        // Bound the swept barrel, including its saved offset, without collecting neighbouring blocks.
+        double radius = gun == null ? 3 : gun.profile.halfLength / 16
+                + com.yourname.radaraddon.aam.RackVisualShift.offset(gun).length() + .5;
+        bounds = new AABB(CELL).inflate(radius);
+    }
+
+    @Override public AABB createInitialLightingBounds() { return bounds; }
+
+    private AircraftCannonBlockEntity gun() {
+        return presentBlockEntities.get(CELL) instanceof AircraftCannonBlockEntity gun ? gun : null;
+    }
+
+    private Vec3 globalPoint(Vec3 local, float partial) { return entity.toGlobalVector(local, partial); }
+
+    public int rounds() {
+        var gun = gun();
+        return gun == null ? 0 : gun.rounds();
+    }
+
+    public void setExtraSpread(float value) {
+        extraSpread = Float.isFinite(value) ? Math.max(0, Math.min(value, 45)) : 0;
+    }
+
+    @Override public void onRedstoneUpdate(ServerLevel level, PitchOrientedContraptionEntity mount,
+                                            boolean toggle, int power, ControlPitchContraption controller) {
+        boolean next = power > 0;
+        if (next && !powered) rising = level.getGameTime();
+        if (!next && powered) {
+            // A controller can send both edges in the same tick. A sustained signal stops on release.
+            pulse = rising == level.getGameTime() && fired != rising;
+        }
+        powered = next;
+    }
+
+    @Override public void fireShot(ServerLevel level, PitchOrientedContraptionEntity mount) {
+        if (fired == level.getGameTime()) return;
+        pulse = true;
+        advance(level, mount);
+    }
+
+    @Override public void tick(Level level, PitchOrientedContraptionEntity mount) {
+        if (level instanceof ServerLevel server) advance(server, mount);
+    }
+
+    private void advance(ServerLevel level, PitchOrientedContraptionEntity mount) {
+        if (stepped == level.getGameTime()) return;
+        var gun = gun();
+        if (gun == null || entity != mount || !mount.isAlive()) return;
+        stepped = level.getGameTime();
+        int n = gun.tickMounted(level, mount, anchor, powered || pulse, extraSpread, projection);
+        if (n >= 0) pulse = false; // keep a single command alive only through rotor spin-up
+        if (n > 0) {
+            dirty = true;
+            fired = stepped;
+            NetworkPlatform.sendToClientTracking(new ClientboundAnimateCannonContraptionPacket(mount), mount);
+        } else if (dirty && (!powered || gun.cooling() > 0 || gun.rounds() == 0)) {
+            sync(gun);
+        }
+    }
+
+    @Override public void animate() {
+        var gun = gun();
+        if (gun != null && gun.rounds() > 0)
+            gun.triggerEvent(1, Math.min(gun.profile.volley, gun.rounds()));
+    }
+
+    private void sync(AircraftCannonBlockEntity gun) {
+        var info = getBlocks().get(CELL);
+        if (info != null && entity instanceof PitchOrientedContraptionEntity mount && mount.isAlive()) {
+            BigCannonBlock.writeAndSyncSingleBlockData(gun, info, mount, this);
+            dirty = false;
+        }
+    }
+
+    /** A partial box retains its other tags. Simulation must not mutate the caller's stack. */
+    public ItemStack insert(ItemStack offer, boolean simulate) {
+        var gun = gun();
+        if (gun == null || offer.getCount() != 1 || !(gun.getLevel() instanceof ServerLevel server)) return offer;
+        int accepted = gun.loadMounted(offer, simulate);
+        if (accepted <= 0) return offer;
+        int left = CannonSupplyItem.rounds(offer) - accepted;
+        if (!simulate) {
+            sync(gun);
+            if (entity != null) gun.mountedLoadSound(server, anchor, projection);
+        }
+        if (left <= 0) return ItemStack.EMPTY;
+        ItemStack rest = offer.copy();
+        rest.getOrCreateTag().putInt("ammo", left);
+        return rest;
+    }
+
+    public boolean loadByHand(Player player, InteractionHand hand) {
+        ItemStack held = player.getItemInHand(hand);
+        if (!(held.getItem() instanceof CannonSupplyItem supply) || !player.mayBuild() || player.isSpectator())
+            return false;
+        if (player.level().isClientSide) return true;
+        var gun = gun();
+        if (gun == null || entity == null || !entity.isAlive() || entity.level() != player.level()) return false;
+        if (!gun.profile.accepts(supply.type)) {
+            player.displayClientMessage(Component.translatable("tooltip.radaraddon.cannon_vt_unsupported"), true);
+        } else if (gun.rounds() >= gun.profile.capacity) {
+            player.displayClientMessage(Component.translatable("tooltip.radaraddon.cannon_full"), true);
+        } else {
+            var remaining = insert(held, false);
+            if (!player.getAbilities().instabuild) player.setItemInHand(hand, remaining);
+            player.displayClientMessage(Component.translatable("tooltip.radaraddon.cannon_ammo",
+                    gun.rounds(), gun.profile.capacity, gun.nextAmmo() == null ? "—" : gun.nextAmmo().label), true);
+        }
+        return true;
+    }
+
+    @Override public void addBlocksToWorld(Level level, StructureTransform transform) {
+        var gun = gun();
+        if (gun != null && level instanceof ServerLevel server) {
+            gun.stopMounted(server);
+            // Dismantling may precede the end-of-burst checkpoint. Always use the live belt and cooling state.
+            CompoundTag tag = gun.saveWithFullMetadata();
+            tag.remove("x");
+            tag.remove("y");
+            tag.remove("z");
+            getBlocks().put(CELL, new StructureBlockInfo(CELL, gun.getBlockState(), tag));
+        }
+        super.addBlocksToWorld(level, transform);
+    }
+
+    @Override public CompoundTag writeNBT(boolean spawn) {
+        var tag = super.writeNBT(spawn);
+        tag.putBoolean("aircraftPowered", powered);
+        return tag;
+    }
+
+    @Override public void readNBT(Level level, CompoundTag tag, boolean spawn) {
+        super.readNBT(level, tag, spawn);
+        powered = tag.getBoolean("aircraftPowered");
+        updateBounds(gun());
+    }
+
+    @Override public float maximumDepression(ControlPitchContraption controller) { return 90; }
+    @Override public float maximumElevation(ControlPitchContraption controller) { return 90; }
+    @Override public float getWeightForStress() { return 2; }
+    @Override public Vec3 getInteractionVec(PitchOrientedContraptionEntity mount) {
+        return mount.toGlobalVector(Vec3.atCenterOf(CELL), 1f);
+    }
+    @Override public ICannonContraptionType getCannonType() { return CBCCannonContraptionTypes.AUTOCANNON; }
+    @Override public ContraptionType getType() { return RadarAddonContraptionTypes.MOUNTED_AIRCRAFT_CANNON; }
+    @Override public LazyOptional<IItemHandler> getItemStorage() { return LazyOptional.empty(); }
+}
