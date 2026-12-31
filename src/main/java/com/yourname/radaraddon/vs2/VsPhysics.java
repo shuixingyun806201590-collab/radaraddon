@@ -131,6 +131,36 @@ public final class VsPhysics {
       return ships;
    }
 
+   private static final java.util.concurrent.atomic.AtomicLong wheelSkips = new java.util.concurrent.atomic.AtomicLong();
+
+   public static void wheelSkipped() { wheelSkips.incrementAndGet(); }
+   static long skippedWheels() { return wheelSkips.get(); }
+
+   // The downstream ray requires FULL columns. A visible but unloading holder is not enough.
+   private static boolean wheelColumns(net.minecraft.server.level.ServerLevel level, Vec3 a, Vec3 b) {
+      if (a == null || b == null || !(a.distanceToSqr(b) <= 64 * 64)) return false;
+      int x0 = net.minecraft.util.Mth.floor(Math.min(a.x, b.x) - .001) >> 4;
+      int z0 = net.minecraft.util.Mth.floor(Math.min(a.z, b.z) - .001) >> 4;
+      int x1 = net.minecraft.util.Mth.floor(Math.max(a.x, b.x) + .001) >> 4;
+      int z1 = net.minecraft.util.Mth.floor(Math.max(a.z, b.z) + .001) >> 4;
+      for (int x = x0; x <= x1; x++) for (int z = z0; z <= z1; z++)
+         if (level.getChunkSource().getChunkNow(x, z) == null) return false;
+      return true;
+   }
+
+   public static boolean wheelRayReady(net.minecraft.server.level.ServerLevel level, Vec3 from, Vec3 to) {
+      if (!wheelColumns(level, from, to)) return false;
+      int count = VS2ReflectionHelper.prepareRayShips(level, from, to);
+      for (int i = 0; i < count; i++) {
+         if (!(VS2ReflectionHelper.rayShip(i) instanceof org.valkyrienskies.core.api.ships.Ship ship)) return false;
+         var inverse = ship.getWorldToShip();
+         var a = inverse.transformPosition(from.x, from.y, from.z, new org.joml.Vector3d());
+         var b = inverse.transformPosition(to.x, to.y, to.z, new org.joml.Vector3d());
+         if (!wheelColumns(level, new Vec3(a.x, a.y, a.z), new Vec3(b.x, b.y, b.z))) return false;
+      }
+      return true;
+   }
+
    /** Current dimension only. Return one extra count on overflow, never copy the saved-ship list.
     * A rotating window keeps the expensive identity/velocity work bounded in busy areas. */
    public static int loadedShipsIn(net.minecraft.server.level.ServerLevel level, AABB area, long[] out, int start) {
@@ -408,12 +438,21 @@ public final class VsPhysics {
 
    /** Sleep requires both actual readings. A compatibility fallback of ZERO is not evidence of rest. */
    static boolean stationaryForSleep(Object ship) {
+      return stationaryForSleep(ship, false);
+   }
+
+   static boolean stationaryForSleep(Object ship, boolean far) {
       try {
+         if (ship instanceof org.valkyrienskies.core.api.ships.Ship live) {
+            double speed = live.getVelocity().lengthSquared(), omega = live.getOmega().lengthSquared();
+            return far ? IdleProof.farBobbingForSleep(speed, omega) : IdleProof.stationary(speed, omega);
+         }
          Method v = ReflectCache.publicMethod(ship.getClass(), "getVelocity");
          Method w = ReflectCache.publicMethod(ship.getClass(), "getOmega");
          return v != null && w != null && v.invoke(ship) instanceof org.joml.Vector3dc velocity
                && w.invoke(ship) instanceof org.joml.Vector3dc omega
-               && IdleProof.stationary(velocity.lengthSquared(), omega.lengthSquared());
+               && (far ? IdleProof.farBobbingForSleep(velocity.lengthSquared(), omega.lengthSquared())
+                       : IdleProof.stationary(velocity.lengthSquared(), omega.lengthSquared()));
       } catch (ReflectiveOperationException | RuntimeException ignored) {
          return false;
       }
@@ -514,9 +553,15 @@ public final class VsPhysics {
 
    /**
     * 外部显式切换 static：true 记入静态锁（施力/自动解冻不再清），false 释放静态锁。
-    * QoS 自动冻结/解冻走 {@link #applyStatic}，不动静态锁。
+    * QoS 通过不持有外部锁的重载同步静态标志。
     */
    public static boolean setStatic(@Nullable Object ship, boolean value) {
+      if (ship != null && IdleShipGate.hasSleepers()) IdleShipGate.releaseForTransition(shipId(ship));
+      return setStatic(ship, value, true);
+   }
+
+   static boolean setStatic(@Nullable Object ship, boolean value, boolean explicitHold) {
+      if (!explicitHold) return applyStatic(ship, value);
       if (ship == null) {
          return false;
       } else {
@@ -531,6 +576,14 @@ public final class VsPhysics {
 
          return applyStatic(ship, value);
       }
+   }
+
+   static Object constraintWorld(Level level) {
+      return org.valkyrienskies.mod.common.VSGameUtilsKt.getShipObjectWorld(level);
+   }
+
+   public static void beforeShipUnload(long id) {
+      IdleShipGate.releaseForTransition(id);
    }
 
    public static boolean isStaticHeld(long shipId) {
@@ -573,6 +626,7 @@ public final class VsPhysics {
    /** VS 侧当前是否 static（读不到按 false）。GRP-1 钩锁绳用它判"固定端"，故公开。 */
    public static boolean isStaticNow(@Nullable Object ship) {
       if (ship == null) return false;
+      if (ship instanceof org.valkyrienskies.core.api.ships.ServerShip server) return server.isStatic();
       Method m = ReflectCache.publicMethod(ship.getClass(), "isStatic");
       if (m == null) return false;
       try {
@@ -635,6 +689,8 @@ public final class VsPhysics {
       } else if (!ShipQosManager.ensureAwakeForControl(shipId)) {
          return false;
       } else {
+         // A worker only queued the wake. Let the server release all members together.
+         if (IdleShipGate.sleeping(shipId)) return true;
          Object ship = resolveShip(shipId);
          if (ship != null) {
             applyStatic(ship, false);

@@ -48,6 +48,7 @@ public final class CampaignRoads {
     static final RoadParams PARAMS = new RoadParams();
     private static final CampaignRoadBuilder[] BUILDERS = new CampaignRoadBuilder[ZONES];
     private static final CampaignRoadJournal[] JOURNALS = new CampaignRoadJournal[ZONES];
+    private static final int[] HEIGHT_WAITS = new int[ZONES];
     private static final long[] RETRY_AT = new long[ZONES];
     private static final boolean[] UNDO = new boolean[ZONES];
     private static final boolean[] REPLAN_REQUIRED = new boolean[ZONES];
@@ -448,7 +449,7 @@ public final class CampaignRoads {
         if(previous!=null)for(RoadEdge e:previous.edges)if(e.usable())made[0].retained.add(e.id);
         PENDING[zone] = null;
         job = made[0];
-        RadarAddonMod.LOGGER.info("Campaign roads: planning zone {} ({} vertices, {}, {})", zone, vs.size(), source.mode(), why);
+        if (HEIGHT_WAITS[zone] == 0) RadarAddonMod.LOGGER.info("Campaign roads: planning zone {} ({} vertices, {}, {})", zone, vs.size(), source.mode(), why);
         worker.start();
         return "区 " + zone + " 开始规划：" + vs.size() + " 个节点，" + source.mode() + "（" + why + "）";
     }
@@ -465,11 +466,17 @@ public final class CampaignRoads {
         CampaignRoadJob j = job;
         job = null;
         if (j.failed()) {
-            RETRY_AT[j.zone] = l.getGameTime() + RETRY_TICKS;
+            int waits = HEIGHT_WAITS[j.zone] = j.waitingForHeightmap() ? Math.min(3, HEIGHT_WAITS[j.zone] + 1) : 0;
+            long delay = waits == 0 ? RETRY_TICKS : CampaignRoadJob.heightRetryTicks(waits);
+            RETRY_AT[j.zone] = l.getGameTime() + delay;
             rd.lastRun[j.zone] = j.source.mode()+" failed: " + j.error() + " (" + j.elapsedMs() / 1000 + " s, " + j.probes() + " probes)";
-            RadarAddonMod.LOGGER.warn("Campaign roads: zone {} planning failed ({}); retry in {} ticks", j.zone, j.error(), RETRY_TICKS);
+            String message = "Campaign roads: zone {} planning failed ({}); retry in {} ticks";
+            if (waits > 1) RadarAddonMod.LOGGER.debug(message, j.zone, j.error(), delay);
+            else RadarAddonMod.LOGGER.warn(message, j.zone, j.error(), delay);
             return;
         }
+        HEIGHT_WAITS[j.zone] = 0;
+        RETRY_AT[j.zone] = 0;
         CampaignSavedData data = CampaignSavedData.get(l);
         if (j.noise != null && j.noise.snapshot().isCurrent()) {
             memoWorld = j.noise.snapshot();
@@ -528,7 +535,7 @@ public final class CampaignRoads {
     }
 
     private static int obstacleDue(long now) {
-        for (int z = 0; z < ZONES; z++) if (OBSTACLE_AT[z] > 0 && now - OBSTACLE_AT[z] >= OBSTACLE_WAIT && (!REPLAN_REQUIRED[z] || now >= RETRY_AT[z])) return z;
+        for (int z = 0; z < ZONES; z++) if (OBSTACLE_AT[z] > 0 && now - OBSTACLE_AT[z] >= OBSTACLE_WAIT && now >= RETRY_AT[z]) return z;
         return -1;
     }
 
@@ -646,6 +653,7 @@ public final class CampaignRoads {
         java.util.Arrays.fill(BUILDERS, null);
         java.util.Arrays.fill(JOURNALS, null);
         java.util.Arrays.fill(RETRY_AT, 0);
+        java.util.Arrays.fill(HEIGHT_WAITS, 0);
         java.util.Arrays.fill(UNDO, false);
         java.util.Arrays.fill(REPLAN_REQUIRED, false);
         java.util.Arrays.fill(PENDING, null);

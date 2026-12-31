@@ -188,7 +188,7 @@ public final class PhysBenchExperiment {
     private static void enterVanilla(ServerLevel level) {
         PhysicsLoadGovernor.setExtremeMode(false);
         VSPhysicsSoftTuner.setEnabled(false);
-        ShipQosManager.setAutoSleep(false);
+        ShipQosManager.setAutoSleepTransient(false);
         int u = ShipQosManager.unfreezeAll(level);
         statusLine = "原版外围：已解冻 " + u + " 艘，关极致/软调档/休眠";
     }
@@ -196,7 +196,7 @@ public final class PhysBenchExperiment {
     private static void enterOptimized(ServerLevel level) {
         PhysicsLoadGovernor.setExtremeMode(true);
         VSPhysicsSoftTuner.setEnabled(true);
-        ShipQosManager.setAutoSleep(true);
+        ShipQosManager.setAutoSleepTransient(true);
         int s = ShipQosManager.sleepAllParked(level);
         statusLine = "优化外围：已休眠闲船 " + s + "，开极致/软调档/休眠";
         notify(level, "§b[对比] §f进入优化阶段（已休眠闲船 " + s + "）");
@@ -205,7 +205,7 @@ public final class PhysBenchExperiment {
     private static void restoreSettings(ServerLevel level) {
         PhysicsLoadGovernor.setExtremeMode(savedExtreme);
         VSPhysicsSoftTuner.setEnabled(savedSoft);
-        ShipQosManager.setAutoSleep(savedAutoSleep);
+        ShipQosManager.setAutoSleepTransient(savedAutoSleep);
         // 不强制恢复每艘冻结态（避免把测试中的活动船冻回去）
         settingsSaved = false;
     }

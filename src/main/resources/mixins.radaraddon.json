@@ -132,6 +132,7 @@
         "vs.MixinShipAssemblyKtIndustry",
         "vs.MixinShipAssemblerItemIndustry",
         "vs.MixinShipCreatorItemIndustry",
+        "vs.MixinGearworkWheelChunkGuard",
         "vs.MixinQueryableShipDataRemoveSafe",
         "vs.MixinVsServerDeleteShip",
         "vs.MixinGameTickForceApplier",

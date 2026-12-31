@@ -29,6 +29,20 @@ public final class VSPhysicsSoftTuner {
 
     private static volatile boolean loaded;
     private static volatile boolean enabled = false;
+    private static boolean sleepDedicated = true, sleepIntegrated;
+    static double farShipSleepDist = 256, farShipWakeDist = 180;
+
+    static void startSleep(boolean dedicated) {
+        ensureLoaded();
+        ShipQosManager.setAutoSleepTransient(dedicated ? sleepDedicated : sleepIntegrated);
+    }
+
+    static void saveSleep(boolean dedicated, boolean on) {
+        ensureLoaded();
+        if (dedicated) sleepDedicated = on;
+        else sleepIntegrated = on;
+        saveCfg();
+    }
     private static volatile boolean allowJacobiOnCritical = false;
     private static volatile double warnPhysTps = 45;
     private static volatile double critPhysTps = 30;
@@ -425,16 +439,20 @@ public final class VSPhysicsSoftTuner {
             Files.createDirectories(path.getParent());
             if (!Files.isRegularFile(path)) {
                 VSPhysicsSoftTunerCfg cfg = new VSPhysicsSoftTunerCfg();
-                cfg.defaultsRev = 2;
+                cfg.defaultsRev = 3;
                 try (Writer w = Files.newBufferedWriter(path)) {
                     GSON.toJson(cfg, w);
                 }
                 applyCfg(cfg);
                 return;
             }
+            VSPhysicsSoftTunerCfg cfg;
             try (Reader r = Files.newBufferedReader(path)) {
-                VSPhysicsSoftTunerCfg cfg = GSON.fromJson(r, VSPhysicsSoftTunerCfg.class);
-                if (cfg != null) applyCfg(cfg);
+                cfg = GSON.fromJson(r, VSPhysicsSoftTunerCfg.class);
+            }
+            if (cfg != null) {
+                applyCfg(cfg);
+                if (cfg.defaultsRev < 3) saveCfg();
             }
         } catch (Exception e) {
             LOGGER.warn("[RadarAddon][SoftTuner] 读配置失败: {}", e.toString());
@@ -457,8 +475,12 @@ public final class VSPhysicsSoftTuner {
 
     private static VSPhysicsSoftTunerCfg snapshotCfg() {
         VSPhysicsSoftTunerCfg cfg = new VSPhysicsSoftTunerCfg();
-        cfg.defaultsRev = 2;
+        cfg.defaultsRev = 3;
         cfg.enabled = enabled;
+        cfg.autoSleepOnDedicated = sleepDedicated;
+        cfg.autoSleepOnIntegrated = sleepIntegrated;
+        cfg.farShipSleepDist = farShipSleepDist;
+        cfg.farShipWakeDist = farShipWakeDist;
         cfg.allowJacobiOnCritical = allowJacobiOnCritical;
         cfg.warnPhysTps = warnPhysTps;
         cfg.critPhysTps = critPhysTps;
@@ -483,7 +505,11 @@ public final class VSPhysicsSoftTuner {
         if (cfg.critCalmTicks > 0) critCalmTicks = cfg.critCalmTicks;
         calmIncludeParked = cfg.calmIncludeParked;
         enabled = cfg.defaultsRev >= 1 && cfg.enabled;
-        if (cfg.defaultsRev < 2) saveCfg();
+        sleepDedicated = cfg.autoSleepOnDedicated;
+        sleepIntegrated = cfg.autoSleepOnIntegrated;
+        farShipSleepDist = Double.isFinite(cfg.farShipSleepDist) && cfg.farShipSleepDist >= 74 ? cfg.farShipSleepDist : 256;
+        double wake = Double.isFinite(cfg.farShipWakeDist) ? cfg.farShipWakeDist : 180;
+        farShipWakeDist = Math.max(72, Math.min(farShipSleepDist - 1, wake));
     }
 }
 

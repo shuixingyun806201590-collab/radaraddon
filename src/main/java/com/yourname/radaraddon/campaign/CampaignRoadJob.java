@@ -50,7 +50,15 @@ final class CampaignRoadJob {
         this.startedAt = startedAt;
     }
 
-    /** Worker body: step until complete; any throwable ends the job as failed (logged with its stack, nothing swallowed). */
+    private boolean missingHeightmap;
+
+    boolean waitingForHeightmap() { return missingHeightmap; }
+
+    static long heightRetryTicks(int attempt) {
+        return 20L * (attempt <= 1 ? 60 : attempt == 2 ? 120 : 300);
+    }
+
+    /** Only the server thread schedules retries and reports missing terrain. */
     void run() {
         try {
             CityPlanningSlice allocations = null;
@@ -76,6 +84,10 @@ final class CampaignRoadJob {
                 if (allocations != null && !superseded) allocations.run();
             }
             if (!failed && !superseded && Thread.currentThread().isInterrupted()) { failed = true; if (error.isEmpty()) error = "interrupted"; } // planner.step ends early on interrupt
+        } catch (CampaignRoadLevelTerrain.MissingHeightmap waiting) {
+            missingHeightmap = true;
+            failed = true;
+            error = waiting.getMessage();
         } catch (java.util.concurrent.CancellationException stopped) {
             if (!superseded && !failed) { failed = true; error = stopped.toString(); }
         } catch (Throwable t) {

@@ -15,13 +15,19 @@ final class CampaignRoadLevelTerrain implements RoadTerrain {
         this.level=level; this.area=area; this.archive=archive;
     }
 
+    static final class MissingHeightmap extends IllegalStateException {
+        MissingHeightmap(int x, int z) {
+            super("路网等待完整高度图，缺少已生成区块 " + (x >> 4) + "," + (z >> 4));
+        }
+    }
+
     @Override public int floor(int x,int z){return column(x,z)[0];}
     @Override public int surface(int x,int z){return column(x,z)[1];}
     @Override public int[] column(int x,int z) {
         if(!level.getServer().isSameThread())throw new IllegalStateException("live snapshot off server");
         var chunk=level.getChunkSource().getChunkNow(x>>4,z>>4);
         if(chunk==null||!chunk.hasPrimedHeightmap(Heightmap.Types.OCEAN_FLOOR)||!chunk.hasPrimedHeightmap(Heightmap.Types.WORLD_SURFACE))
-            throw new IllegalStateException("路网等待完整高度图，缺少已生成区块 "+(x>>4)+","+(z>>4));
+            throw new MissingHeightmap(x,z);
         return archive.supply(x,z,chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.OCEAN_FLOOR).getRawData().clone(),
                 chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.WORLD_SURFACE).getRawData().clone());
     }

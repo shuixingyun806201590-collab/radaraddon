@@ -226,7 +226,7 @@ public final class PhysScoreRunner {
         optsAllowed = on;
         PhysicsLoadGovernor.setExtremeMode(on);
         VSPhysicsSoftTuner.setEnabledTransient(on);
-        ShipQosManager.setAutoSleep(on);
+        ShipQosManager.setAutoSleepTransient(on);
     }
 
     /**
@@ -830,7 +830,7 @@ public final class PhysScoreRunner {
         PhysicsLoadGovernor.setExtremeMode(savedExtreme);
         VSPhysicsSoftTuner.setLoadFloor(PhysicsLoad.OK);
         VSPhysicsSoftTuner.setEnabledTransient(savedSoft);
-        ShipQosManager.setAutoSleep(savedAutoSleep);
+        ShipQosManager.setAutoSleepTransient(savedAutoSleep);
         settingsSaved = false;
         optsAllowed = false;
         activeRoster.clear();

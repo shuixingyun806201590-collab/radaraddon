@@ -69,11 +69,7 @@ public final class PhysicsLoadGovernor {
             if (server != null) {
                 // 单人/专用服一致：极致默认关，避免 PhysTPS/岛峰误冻 + 推力假死
                 extremeMode = false;
-                // 自动休眠默认关：远船 setStatic 可手动开；默认与单人体验对齐
-                // Server startup sets the default. A first diagnostic sample must not undo a user toggle.
-                lastNote = server.isDedicatedServer()
-                        ? "专用服：极致/自动休眠默认关（防推力假死）"
-                        : "单人：极致/自动休眠默认关";
+                lastNote = "极致默认关 · 自动休眠" + (ShipQosManager.isAutoSleep() ? "开" : "关");
             }
             integratedDefaultsApplied = true;
         } catch (Throwable ignored) {}

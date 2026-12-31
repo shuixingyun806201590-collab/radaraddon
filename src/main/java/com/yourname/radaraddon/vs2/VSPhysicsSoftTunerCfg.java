@@ -5,6 +5,10 @@ public final class VSPhysicsSoftTunerCfg {
 
 	int defaultsRev = 0;
 	boolean enabled = false;
+	boolean autoSleepOnDedicated = true;
+	boolean autoSleepOnIntegrated = false;
+	double farShipSleepDist = 256.0;
+	double farShipWakeDist = 180.0;
 	boolean allowJacobiOnCritical = false;
 	double warnPhysTps = 45;
 	double critPhysTps = 30;

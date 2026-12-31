@@ -29,6 +29,10 @@ public class RadarMixinPlugin implements IMixinConfigPlugin {
 
     @Override
     public boolean shouldApplyMixin(String targetClassName, String mixinClassName) {
+        if (mixinClassName.endsWith(".MixinGearworkWheelChunkGuard")) {
+            return !Boolean.getBoolean("radaraddon.disableGearworkChunkGuard")
+                    && resourcePresent("com/verr1/gearwork/content/wheel/GearworkWheelBlockEntityBase.class");
+        }
         if (mixinClassName.endsWith(".MixinDriveByWireSeat") || mixinClassName.endsWith(".MixinDriveByWireConnect")) {
             LoadingModList mods = LoadingModList.get();
             return mods != null && mods.getModFileById("drivebywire") != null;

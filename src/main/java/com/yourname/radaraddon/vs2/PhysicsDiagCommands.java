@@ -53,7 +53,8 @@ public final class PhysicsDiagCommands {
                 src.getServer().getAverageTickTime());
         String counts = IdleShipGate.counts(src.getServer());
         src.sendSuccess(() -> Component.literal("[vsphys] " + IdleShipGate.status() + reading
-                + " · 普通模式距船体 72 格内保护，超 160 格静止 60 秒，其余 120 秒"), false);
+                + " · 远停/唤醒 " + VSPhysicsSoftTuner.farShipSleepDist + "/" + VSPhysicsSoftTuner.farShipWakeDist
+                + " 格 · 轮组跳过 " + VsPhysics.skippedWheels()), false);
         src.sendSuccess(() -> Component.literal(counts), false);
         return 1;
     }
@@ -102,6 +103,13 @@ public final class PhysicsDiagCommands {
     private static void changed(Object world, net.minecraft.core.BlockPos pos) {
         if (world instanceof ServerLevel level && (IdleShipGate.tracking() || IslandControl.enabled()) && VsPhysics.isLiveLevel(level)
                 && VsPhysics.isShipyardBlock(level, pos)) VsPhysics.wake(VsPhysics.shipAt(level, pos));
+    }
+
+    @SubscribeEvent
+    public static void onChunkUnload(net.minecraftforge.event.level.ChunkEvent.Unload event) {
+        if (!(event.getLevel() instanceof ServerLevel level) || !IdleShipGate.hasSleepers()) return;
+        var pos = event.getChunk().getPos().getWorldPosition();
+        if (VsPhysics.isShipyardBlock(level, pos)) VsPhysics.beforeShipUnload(VsPhysics.shipId(VsPhysics.shipAt(level, pos)));
     }
 
     @SubscribeEvent

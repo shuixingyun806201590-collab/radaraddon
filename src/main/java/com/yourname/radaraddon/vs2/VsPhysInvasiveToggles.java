@@ -48,7 +48,7 @@ public final class VsPhysInvasiveToggles {
     public static void migrateOnce(MinecraftServer server) {
         try {
             PhysicsLoadGovernor.setExtremeMode(false);
-            ShipQosManager.setAutoSleep(false);
+            if (server != null) VSPhysicsSoftTuner.startSleep(server.isDedicatedServer());
         } catch (Throwable ignored) {}
         try {
             VSPhysicsSoftTuner.migrateDefaultOff();

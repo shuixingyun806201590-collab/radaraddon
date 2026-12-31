@@ -29,10 +29,13 @@ public abstract class MixinQueryableShipDataRemoveSafe {
             require = 0
     )
     private void radar$skipMissingShip(long id, CallbackInfoReturnable<Ship> cir) {
-        if (getById(id) == null) {
+        Ship ship = getById(id);
+        if (ship == null) {
             cir.setReturnValue(null);
             return;
         }
+        if (ship instanceof org.valkyrienskies.core.api.ships.ServerShip)
+            com.yourname.radaraddon.vs2.VsPhysics.beforeShipUnload(id);
         radar$traceRemoval(id);
     }
 
