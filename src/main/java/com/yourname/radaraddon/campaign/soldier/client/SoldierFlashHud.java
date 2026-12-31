@@ -56,7 +56,7 @@ public final class SoldierFlashHud {
         }
         int opacity = Math.round(alpha * 255);
         if (opacity > 0) e.getGuiGraphics().fill(0, 0, e.getWindow().getGuiScaledWidth(),
-                e.getWindow().getGuiScaledHeight(), (opacity << 24) | 0xFFFFFF);
+                e.getWindow().getGuiScaledHeight(), 1000, (opacity << 24) | 0xFFFFFF);
     }
 
     @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut event) { clear(); }
