@@ -53,8 +53,7 @@ public final class BattleEffects {
             boolean yell = p.detail() >= SoldierShout.VOICE_ALARM;
             sound(l, p.from(), voice, yell ? .87f : .51f, (yell ? 1.13f : .97f) + (p.seed() & 15) * .009f);
         } else if (p.type() == WHISTLE) {
-            INFANTRY.whistle(p);
-            sounds++;
+            sounds += INFANTRY.whistle(p);
         } else if (p.type() == DUST) {
             impact(l, p);
         } else {
@@ -223,6 +222,6 @@ public final class BattleEffects {
     public static String sample() {
         return "shot=" + accepted[SHOT] + " mg=" + machine + " wall=" + walls + " whistle=" + accepted[WHISTLE] + " bed=" + accepted[BED]
                 + " voice=" + accepted[VOICE] + " frames=" + frames
-                + " streaks=" + streaks + " sounds=" + sounds + " live=" + LIVE.size();
+                + " streaks=" + streaks + " sounds=" + sounds + " live=" + LIVE.size() + INFANTRY.sample();
     }
 }

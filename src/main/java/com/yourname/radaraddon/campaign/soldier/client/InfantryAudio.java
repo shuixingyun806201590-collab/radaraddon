@@ -26,10 +26,14 @@ final class InfantryAudio {
     private int impacts, roarIn, cooldown, distant;
     private long nextRoarMillis;
     private Vec3 pending;
+    private TrenchSignal lastWave;
+    private int waveCooldown, trenchWhistles, bells, roars;
 
     void reset() {
         impacts = roarIn = cooldown = distant = 0;
         nextRoarMillis = 0;
+        lastWave = null;
+        waveCooldown = trenchWhistles = bells = roars = 0;
         pending = null;
     }
 
@@ -38,8 +42,16 @@ final class InfantryAudio {
     }
 
     private static void play(SoundEvent event, Vec3 at, float volume, float pitch) {
+        play(event, at, volume, pitch, 0);
+    }
+
+    private static void play(SoundEvent event, Vec3 at, float volume, float pitch, int delay) {
         var sound = new SimpleSoundInstance(event, SoundSource.HOSTILE, volume, pitch, RANDOM, at.x, at.y, at.z);
-        if (!RadarAudioClient.play(sound, 0, false)) Minecraft.getInstance().getSoundManager().play(sound);
+        // Queue sample offsets at receipt so a slow frame cannot collapse several whistles into one.
+        if (RadarAudioClient.play(sound, delay, false)) return;
+        var manager = Minecraft.getInstance().getSoundManager();
+        if (delay == 0) manager.play(sound);
+        else manager.playDelayed(sound, delay);
     }
 
     boolean farShot(SiegeFxPacket p) {
@@ -93,8 +105,9 @@ final class InfantryAudio {
         return RANDOM.nextInt(3) == 0 ? ModSounds.INFANTRY_RICOCHET_HARD.get() : ModSounds.INFANTRY_IMPACT_METAL.get();
     }
 
-    void whistle(SiegeFxPacket p) {
+    int whistle(SiegeFxPacket p) {
         Vec3 at = p.from(), ear = eye();
+        if (Math.hypot(p.to().x - at.x, p.to().z - at.z) >= 8) return trench(p, ear);
         double dx = at.x - ear.x, dz = at.z - ear.z;
         boolean near = dx * dx + dz * dz <= 36 * 36;
         play(near ? ModSounds.ASSAULT_WHISTLE.get() : ModSounds.ASSAULT_WHISTLE_FAR.get(),
@@ -103,12 +116,52 @@ final class InfantryAudio {
             pending = at;
             roarIn = ROAR_DELAY;
         }
+        return 1;
+    }
+
+    private int trench(SiegeFxPacket p, Vec3 ear) {
+        if (waveCooldown > 0) return 0;
+        var wave = new TrenchSignal(p.from(), p.to(), p.seed());
+        int count = 0;
+        for (int i = 0; i < wave.whistles.length; i++) {
+            Vec3 at = wave.whistles[i];
+            if (ear.distanceToSqr(at) >= 336 * 336) continue;
+            boolean near = Math.hypot(at.x - ear.x, at.z - ear.z) <= 36;
+            play(near ? ModSounds.ASSAULT_WHISTLE_TRENCH.get() : ModSounds.ASSAULT_WHISTLE_TRENCH_FAR.get(),
+                    at, near ? .84f : .67f, wave.pitches[i], wave.delays[i]);
+            count++;
+        }
+        if (count == 0) return 0;
+        lastWave = wave;
+        waveCooldown = 300;
+        trenchWhistles += count;
+        if (ear.distanceToSqr(wave.bell) < 288 * 288) {
+            play(ModSounds.TRENCH_CHARGE_BELL.get(), wave.bell, .85f, 1f, TrenchSignal.BELL_DELAY);
+            bells++;
+            count++;
+        }
+        long now = Util.getMillis();
+        if (pending == null && cooldown <= ROAR_DELAY && now + 500 >= nextRoarMillis
+                && ear.distanceToSqr(p.from()) <= 80 * 80) {
+            play(ModSounds.INFANTRY_CHARGE_ROAR.get(), p.from(), .58f, 1f, ROAR_DELAY);
+            cooldown = 300 + ROAR_DELAY;
+            nextRoarMillis = now + 15_500;
+            roars++;
+            count++;
+        }
+        return count;
+    }
+
+    String sample() {
+        return " trenchWhistles=" + trenchWhistles + " bells=" + bells + " roars=" + roars
+                + " sequence=" + (lastWave == null ? "-" : lastWave.describe());
     }
 
     boolean endTick() {
         // Immediate dust and delayed tracers both spend this tick's slots before the reset.
         impacts = distant = 0;
         if (cooldown > 0) cooldown--;
+        if (waveCooldown > 0) waveCooldown--;
         if (pending == null || --roarIn > 0) return false;
         Vec3 at = pending;
         pending = null;

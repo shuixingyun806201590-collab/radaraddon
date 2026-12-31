@@ -10,21 +10,27 @@ import com.yourname.radaraddon.campaign.soldier.SoldierRigPlan;
 import com.yourname.radaraddon.campaign.soldier.SoldierRigState;
 import com.yourname.radaraddon.fleet.client.SamModels;
 
-/** Bake a settled hold pose once per kind and stance, in the same local space as the live rig. */
+/** Sample the live rig only when a new pose slice is uploaded. */
 final class SoldierStaticPose {
     private static final String[] BONES = {"right_leg", "left_leg", "right_shin", "left_shin",
             "right_arm", "left_arm", "weapon", "head"};
 
     private SoldierStaticPose() {}
 
-    static boolean sample(String base, int kind, int stance, float[] frame, PoseStack pose) {
+    static boolean sample(String base, int kind, int slice, float[] frame, PoseStack pose) {
         int n = SamModels.soldierNodes(base);
-        boolean moving=stance>=SoldierStride.WALK;
-        boolean aim=stance==3 || stance>=SoldierStride.READY;
-        boolean low=stance==1 || stance>=SoldierStride.LOW && !aim;
-        int lower=moving ? (low || aim?SoldierRigPlan.WALK_LOW:SoldierRigPlan.RUN)
+        boolean moving=slice>=SoldierStride.WALK && slice<SoldierStride.KNEEL_AIM;
+        boolean aim=slice==3 || slice>=SoldierStride.READY;
+        boolean kick=slice>=SoldierStride.KICK;
+        boolean low=slice==1 || slice==SoldierStride.KNEEL_AIM || slice==SoldierStride.KICK+1
+                || slice>=SoldierStride.LOW && slice<SoldierStride.CRAWL;
+        boolean flat=slice==2 || slice==SoldierStride.PRONE_AIM || slice==SoldierStride.KICK+2
+                || slice>=SoldierStride.CRAWL && slice<SoldierStride.READY;
+        int lower=moving && !flat ? (low || aim?SoldierRigPlan.WALK_LOW:SoldierRigPlan.RUN)
                 : low ? SoldierRigPlan.CROUCH : SoldierRigPlan.STAND;
-        float time=moving?(stance-SoldierStride.WALK)%SoldierStride.STEPS*SoldierRigPlan.CYCLE_TICKS/SoldierStride.STEPS:0;
+        // Contact poses for the two low steps, contact and passing poses for a full stride.
+        float phase=!moving?0:slice<SoldierStride.LOW?(slice-SoldierStride.WALK)*.25f:(slice&1)*.5f;
+        float time=phase*SoldierRigPlan.CYCLE_TICKS;
         String arms=aim?SoldierRigPlan.model(kind,SoldierRigPlan.AIM):base;
         String legs = SoldierRigPlan.model(kind, lower);
         if (n <= 0 || frame.length != n * SoldierRig.STRIDE || SamModels.soldierNodes(legs) != n) return false;
@@ -49,14 +55,22 @@ final class SoldierStaticPose {
         if (SamModels.soldierNodes(arms)!=n || !SamModels.sampleSoldier(legs, time, frame)
                 || !SamModels.sampleSoldier(arms, aim?SoldierPose.SHOULDERED:time, upper)) return false;
         SoldierRig.blend(null, upper, 1, r.isUpper, true, frame);
-        int action = stance == 2 ? SoldierPose.PRONE : low?SoldierPose.CROUCH:aim?SoldierPose.AIM:moving?SoldierPose.WALK:SoldierPose.HOLD;
-        if(moving && !aim){
-            float swing=(float)Math.sin(time*2*Math.PI/SoldierRigPlan.CYCLE_TICKS);
-            // Keep the hands and firearm together, with the opposite shoulder leading the stride.
-            frame[r.spine*9+4]+=swing*7;
-            frame[r.spine*9+3]+=Math.abs(swing)*2;
+        int action=flat?SoldierPose.PRONE:low?SoldierPose.CROUCH:aim?SoldierPose.AIM:moving?SoldierPose.WALK:SoldierPose.HOLD;
+        // The near rig overrides sampled hip/knee angles from its phase. It must match the sampled legs.
+        r.phase=phase;
+        r.flat=flat?1:0;
+        if(flat){
+            r.crawl=moving?1:0;
+            r.crawlPhase=phase+.25f; // opposite elbow and knee at the two stroke extremes
+            r.proneKick=kick?1:0;
+        }else if(kick){
+            SoldierRig.apply(frame,r.spine,r.torso,0,1);
+        }else if(moving && !aim){
+            // Swing the supporting shoulder opposite the leading foot, with both hands on the weapon.
+            float swing=(float)Math.cos(phase*2*Math.PI);
+            frame[r.spine*9+4]+=swing*9;
+            frame[r.spine*9+3]-=low?9:2;
         }
-        r.flat = stance == 2 ? 1 : 0;
         // The settled prone layer raises the weapon and squares the shoulders before the hip rotation.
         SoldierFlourish.apply(r, SoldierOutfit.LINE, 0, action, moving, time, -1, -1, -1, 0, 0);
         if (r.flat > 0) {

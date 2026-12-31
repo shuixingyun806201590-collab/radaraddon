@@ -271,6 +271,7 @@ public class ClientSetup {
     @SubscribeEvent
     public static void onRegisterParticles(RegisterParticleProvidersEvent event) {
         // Must use this event so sprite sheets exist; FMLClientSetup is too late / unreliable.
+        event.registerSpriteSet(ModParticles.CLUSTER_BURST.get(), ClusterBurstParticle.Provider::new);
         event.registerSpriteSet(ModParticles.ROTOR_DUST.get(),
                 com.yourname.radaraddon.client.particle.RotorDustParticle.Provider::new);
         event.registerSpriteSet(ModParticles.ROTOR_SAND.get(),
@@ -341,7 +342,6 @@ public class ClientSetup {
             ParticleEngine engine = Minecraft.getInstance().particleEngine;
             engine.register(ModParticles.MISSILE_TRAIL.get(), MissileTrailParticle.Provider::new);
             engine.register(ModParticles.SHELL_TRAIL.get(), ShellTrailParticle.Provider::new);
-            engine.register(ModParticles.CLUSTER_BURST.get(), ClusterBurstParticle.Provider::new);
             engine.register(ModParticles.EMP_BLAST.get(), EmpBlastParticle.Provider::new);
             engine.register(ModParticles.EXPLOSION_LARGE.get(), ExplosionLargeParticle.Provider::new);
             engine.register(ModParticles.EXPLOSION_SMALL.get(), ExplosionSmallParticle.Provider::new);

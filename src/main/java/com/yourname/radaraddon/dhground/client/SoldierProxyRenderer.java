@@ -91,6 +91,7 @@ public final class SoldierProxyRenderer {
             try{
                 SoldierProxyMesh.begin();
                 drawVisible(view,eye,now,heat);
+                SoldierProxyMesh.prepareNext();
                 SoldierInstances.flush(FarFxDepth.soldier);
             }finally{
                 SoldierInstances.clear();
@@ -114,10 +115,15 @@ public final class SoldierProxyRenderer {
             int light=heat?0:SoldierProxyLight.sample(world,BlockPos.containing(wx,wy+SoldierProxyLight.eye(stance),wz));
             float yaw=proxy.yaw0+(float)f*proxy.turn;
             pose.set(view).translate(x,y,z).rotateY((180-yaw)*Mth.DEG_TO_RAD);
-            var mesh=distance<=360*360?SoldierProxyMesh.get(proxy.kind,proxy.frame(stance,f,now)):null;
-            if(mesh==null && distance<=360*360)mesh=SoldierProxyMesh.get(proxy.kind,stance);
+            proxy.slice=distance<=360*360?proxy.frame(stance,f,now):-1;
+            var mesh=proxy.slice<0?null:SoldierProxyMesh.get(proxy.kind,proxy.slice);
+            if(mesh==null && proxy.slice>=SoldierStride.WALK){
+                proxy.slice=stance;
+                mesh=SoldierProxyMesh.get(proxy.kind,stance);
+            }
             boolean ready=mesh!=null && mesh.draw(pose,(proxy.flags>>1)&15,side,light,heat);
             if(!ready){
+                proxy.slice=-1;
                 int base=stance==3?0:stance;
                 int key=base*2+side;
                 if(fallback[key]==null){
@@ -127,7 +133,7 @@ public final class SoldierProxyRenderer {
                 }
                 fallback[key].append(pose,light,heat?3:2,SOLID);
             }
-            if(now<proxy.flash || proxy.flashPending && now-proxy.flash<12){
+            if(proxy.flashing(now)){
                 proxy.flashPending=false;
                 if(fallback[6]==null){
                     buffer.begin(VertexFormat.Mode.QUADS,DefaultVertexFormat.NEW_ENTITY);
@@ -176,13 +182,13 @@ public final class SoldierProxyRenderer {
 
 final class SoldierProxy {
     final int id;
-    int generation,flags,kind;
+    int generation,flags,kind,slice=-1;
     double x0,y0,z0,x,y,z,stamp=Double.NaN,flash,raised,phase,step;
     boolean flashPending;
     double walkingUntil;
+    boolean flashing(double now){return now<flash || flashPending && now-flash<12;}
     int frame(int stance,double fraction,double now){
-        boolean moving=now<walkingUntil;
-        return SoldierStride.frame(stance,now<raised || flashPending && now-flash<12,phase+step*fraction,moving);
+        return SoldierStride.frame(stance,now<raised,flashing(now),phase+step*fraction,now<walkingUntil);
     }
     float yaw0,turn;
     SoldierProxy(int id){this.id=id;}
@@ -197,15 +203,14 @@ final class SoldierProxy {
         float yaw=SoldierSnapshot.yaw(sample);
         if(Double.isNaN(stamp) || Mth.lengthSquared(x-x0,y-y0,z-z0)>16*16){
             x0=x;y0=y;z0=z;yaw0=yaw;
-        }
-        if(Double.isNaN(stamp))phase=(id&7)*.3;
-        else phase=(phase+step*f)%2.4;
-        step=Math.hypot(x-x0,z-z0);
-        if(step>.045)walkingUntil=now+15;
-        else walkingUntil=0;
+            phase=SoldierStride.phase(id);
+        }else phase=(phase+step*f)%1;
+        flags=(int)(sample>>>56);
+        double travelled=Math.hypot(x-x0,z-z0);
+        step=travelled>.045?travelled/SoldierStride.cycleLength((flags>>5)&3):0;
+        walkingUntil=step>0?now+15:0;
         turn=Mth.wrapDegrees(yaw-yaw0);
         stamp=now;generation=next;kind=type;
-        flags=(int)(sample>>>56);
         if((flags&128)!=0){flash=now+1.6;raised=now+7;flashPending=true;}
     }
 }

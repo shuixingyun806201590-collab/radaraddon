@@ -52,6 +52,11 @@ public final class BattleAcoustics {
     }
 
     static void route(Handle h,String id,Group group,double d,boolean relative,boolean pass) {
+        // Keep isolated field commands audible when distant ambience ducks under sustained fire.
+        if (id.startsWith("assault_whistle_trench") || id.equals("trench_charge_bell")) {
+            h.route(Bus.WEAPON_CORE,1,false);
+            return;
+        }
         if (group==Group.LOOP && (id.startsWith("dive_whistle_")
                 || id.equals("helirotor") || id.equals("helinear") || id.equals("helifar"))) {
             h.route(Bus.AMBIENT_BED,d<40 ? 1 : 2,false);

@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.*;
 import com.yourname.radaraddon.campaign.soldier.SoldierKind;
 import com.yourname.radaraddon.campaign.soldier.SoldierLod;
 import com.yourname.radaraddon.campaign.soldier.SoldierRigPlan;
+import com.yourname.radaraddon.client.MunitionFrameClock;
 import com.yourname.radaraddon.fleet.client.SamModels;
 import net.minecraft.resources.ResourceLocation;
 import org.joml.Matrix4f;
@@ -17,8 +18,18 @@ public final class SoldierProxyMesh {
     private static final SoldierProxyMesh[][] CACHE=new SoldierProxyMesh[SoldierKind.COUNT][SoldierStride.SIZE];
     private static final BufferBuilder body=new BufferBuilder(65536), kit=new BufferBuilder(32768);
     private final SoldierInstances uniform, equipment;
+    private static final int[] tried=new int[SoldierKind.COUNT], upcoming=new int[SoldierKind.COUNT];
     private static int builds;
-    public static void begin(){builds=2;}
+    private static long frameStamp=Long.MIN_VALUE;
+
+    public static void begin(){
+        long stamp=MunitionFrameClock.frameNanos();
+        if(frameStamp==stamp)return;
+        frameStamp=stamp;
+        builds=2; // shared by the normal and thermal passes
+        java.util.Arrays.fill(tried,0);
+        java.util.Arrays.fill(upcoming,0);
+    }
     private final ResourceLocation equipmentSkin;
     private final Vector3f muzzle;
 
@@ -27,6 +38,7 @@ public final class SoldierProxyMesh {
             RenderSystem.recordRenderCall(SoldierProxyMesh::reset);
             return;
         }
+        frameStamp=Long.MIN_VALUE;
         for(var row:CACHE)for(int i=0;i<row.length;i++)if(row[i]!=null){
             row[i].uniform.close();
             row[i].equipment.close();
@@ -34,10 +46,28 @@ public final class SoldierProxyMesh {
         }
     }
 
-    public static SoldierProxyMesh get(int kind,int stance){
-        var cached=CACHE[kind][stance];
+    public static SoldierProxyMesh get(int kind,int slice){
+        var mesh=resolve(kind,slice);
+        if(mesh!=null){
+            int next=SoldierStride.next(slice);
+            if(CACHE[kind][next]==null)upcoming[kind]|=1<<next;
+        }
+        return mesh;
+    }
+
+    /** Spend only spare uploads on the next step. Visible slices always take priority. */
+    public static void prepareNext(){
+        for(int kind=0;kind<upcoming.length && builds>0;kind++)
+            for(int mask=upcoming[kind];mask!=0 && builds>0;mask&=mask-1)
+                resolve(kind,Integer.numberOfTrailingZeros(mask));
+    }
+
+    private static SoldierProxyMesh resolve(int kind,int slice){
+        var cached=CACHE[kind][slice];
         if(cached!=null)return cached;
-        if(builds<=0)return null;
+        if(builds<=0 || (tried[kind]&(1<<slice))!=0)return null;
+        // A background load in progress must not repeat rig lookups for every member of this squad.
+        tried[kind]|=1<<slice;
         // The legacy hold clips lack the clothing joints. Use the live renderer's hold rig.
         String id=SoldierRigPlan.model(kind,SoldierRigPlan.LOW_READY);
         String dress=SoldierWardrobe.farMesh();
@@ -46,7 +76,7 @@ public final class SoldierProxyMesh {
         if(nodes<=0)return null;
         float[] frame=new float[nodes*9];
         PoseStack pose=new PoseStack();
-        if(!SoldierStaticPose.sample(id,kind,stance,frame,pose))return null;
+        if(!SoldierStaticPose.sample(id,kind,slice,frame,pose))return null;
         var skin=SoldierWardrobe.farSkin(0,0);
         if(skin==null)return null;
         body.begin(VertexFormat.Mode.QUADS,DefaultVertexFormat.NEW_ENTITY);
@@ -57,7 +87,7 @@ public final class SoldierProxyMesh {
             if(!SamModels.drawDressed(id,dress,skin,SamModels.soldierNode(id,"weapon"),frame,2,
                     SoldierLod.EDGE,pose,type->layer[0]++==0?body:kit,0,0))return null;
             builds--;
-            return CACHE[kind][stance]=new SoldierProxyMesh(SamModels.texture(id),body.end(),kit.end());
+            return CACHE[kind][slice]=new SoldierProxyMesh(SamModels.texture(id),body.end(),kit.end());
         }finally{
             if(body.building())body.end().release();
             if(kit.building())kit.end().release();

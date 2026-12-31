@@ -356,7 +356,7 @@ def source_contract():
         out.append("main protocol changed")
     if len(re.findall(r"\bregisterMessage\s*\(|\.messageBuilder\s*\(", main)) != 252:
         out.append("main channel registrations changed")
-    if 'PROTOCOL = "18"' not in read("network/ExtNetwork.java"):
+    if 'PROTOCOL = "19"' not in read("network/ExtNetwork.java"):
         out.append("ext protocol changed")
     for f in ["HitVfxMath.java", "HitVfxPlan.java", "HitSfxEvent.java"]:
         if re.search(r"^import\s+net\.minecraft", read("sfx/hit/" + f), re.M):

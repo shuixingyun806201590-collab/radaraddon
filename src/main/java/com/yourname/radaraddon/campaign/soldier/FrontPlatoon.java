@@ -42,7 +42,10 @@ public final class FrontPlatoon implements SoldierGroup {
     void signalCharge(ServerLevel l,SoldierMob m,long now){
         if(trench==null || now<nextSignal || !valid(now))return;
         nextSignal=now+300;
-        SiegeAtmosphere.charge(l,m.position());
+        var edge=trench.edge();
+        Vec3 back=new Vec3(edge.az()-edge.bz(),0,edge.bx()-edge.ax()).normalize();
+        Vec3 front=m.position().add(0,1.45,0);
+        SiegeAtmosphere.trenchCharge(l,front,front.add(back.scale(18*(edge.alongX()?side:-side))).add(0,1,0));
     }
     private com.yourname.radaraddon.campaign.CityDefense patrol;
     public void patrol(com.yourname.radaraddon.campaign.CityDefense pair){patrol=pair;}

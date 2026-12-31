@@ -139,6 +139,11 @@ public final class SiegeAtmosphere {
         state(l).send(l, WHISTLE, 0, pos, pos, 120);
     }
 
+    /** One shared seed per wave. The second point is behind the firing line. */
+    public static void trenchCharge(ServerLevel l, Vec3 front, Vec3 rear) {
+        state(l).send(l, WHISTLE, 0, front, rear, 336 + 28);
+    }
+
     static void shot(ServerLevel l, Vec3 a, Vec3 b, int detail) {
         if (l.players().isEmpty()) return;
         SiegeAtmosphere s = state(l);
@@ -166,8 +171,10 @@ public final class SiegeAtmosphere {
                 double fraction = Math.min(1, Math.max(0, at.subtract(a).dot(ab) / len));
                 dist = at.distanceToSqr(a.add(ab.scale(fraction)));
             }
-            if (dist > range * range || !viewers.computeIfAbsent(p.getUUID(), ignored -> new BattleBudget())
-                    .allow(now, type, detail, type == SHOT && dist > 96 * 96)) continue;
+            if (dist > range * range) continue;
+            var budget = viewers.computeIfAbsent(p.getUUID(), ignored -> new BattleBudget());
+            if (type == WHISTLE && len > 0 ? !budget.trench(now)
+                    : !budget.allow(now, type, detail, type == SHOT && dist > 96 * 96)) continue;
             if (packet == null) packet = new SiegeFxPacket(type, detail, a, b, ++serial * 0x9e3779b9);
             ExtNetwork.sendToClient(p, packet);
             sent[type]++;

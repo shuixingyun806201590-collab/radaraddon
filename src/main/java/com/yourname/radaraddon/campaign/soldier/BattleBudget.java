@@ -4,7 +4,14 @@ import static com.yourname.radaraddon.network.SiegeFxPacket.*;
 
 /** Per viewer, including overlapping sieges. Save two of six shot slots for machine guns. */
 final class BattleBudget {
-    private long tick = -1, voice, whistle, bed;
+    private long tick = -1, voice, whistle, bed, trench;
+
+    boolean trench(long now) {
+        // A city signal must not consume the next command from an actual departing platoon.
+        if (now < trench) return false;
+        whistle = trench = now + 300;
+        return true;
+    }
     private int shots, distant;
 
     boolean allow(long now, int type, int flags) {

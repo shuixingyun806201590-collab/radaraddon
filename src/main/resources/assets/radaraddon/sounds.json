@@ -204,6 +204,20 @@
     {"name": "radaraddon:infantry/assault_whistle_far_2", "stream": false, "attenuation_distance": 160},
     {"name": "radaraddon:infantry/assault_whistle_far_3", "stream": false, "attenuation_distance": 160}
   ]},
+  "assault_whistle_trench": {"sounds": [
+    {"name": "radaraddon:infantry/assault_whistle_1", "stream": false, "attenuation_distance": 112},
+    {"name": "radaraddon:infantry/assault_whistle_2", "stream": false, "attenuation_distance": 112},
+    {"name": "radaraddon:infantry/assault_whistle_3", "stream": false, "attenuation_distance": 112},
+    {"name": "radaraddon:infantry/assault_whistle_4", "stream": false, "attenuation_distance": 112}
+  ]},
+  "assault_whistle_trench_far": {"sounds": [
+    {"name": "radaraddon:infantry/assault_whistle_far_1", "stream": false, "attenuation_distance": 336},
+    {"name": "radaraddon:infantry/assault_whistle_far_2", "stream": false, "attenuation_distance": 336},
+    {"name": "radaraddon:infantry/assault_whistle_far_3", "stream": false, "attenuation_distance": 336}
+  ]},
+  "trench_charge_bell": {"sounds": [
+    {"name": "radaraddon:infantry/trench_charge_bell", "stream": false, "attenuation_distance": 288}
+  ]},
   "infantry_charge_roar": {"sounds": [
     {"name": "radaraddon:infantry/assault_charge_roar_1", "stream": false, "attenuation_distance": 96},
     {"name": "radaraddon:infantry/assault_charge_roar_2", "stream": false, "attenuation_distance": 96},
