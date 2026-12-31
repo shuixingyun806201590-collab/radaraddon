@@ -20,6 +20,15 @@ public final class WeaponEntityBlast {
         apply(level,source,center,power,false);
     }
     static void apply(ServerLevel level,Entity source,Vec3 center,float power,boolean customFeedback){
+        apply(level,source,center,power,customFeedback,null);
+    }
+    /** Short-range callers can restrict exposure to resident cells. */
+    public static void applyLoaded(ServerLevel level,Entity source,Vec3 center,float power,
+                                   java.util.function.Predicate<Entity> visible) {
+        apply(level,source,center,power,false,visible);
+    }
+    private static void apply(ServerLevel level,Entity source,Vec3 center,float power,boolean customFeedback,
+                              java.util.function.Predicate<Entity> visible) {
         double reach=power*2;
         if(reach<=0)return;
         applied++;lastTick=level.getGameTime();
@@ -30,7 +39,8 @@ public final class WeaponEntityBlast {
             if(entity.ignoreExplosion())continue;
             double distance=Math.sqrt(entity.distanceToSqr(center))/reach;if(distance>1)continue;
             Vec3 direction=new Vec3(entity.getX()-center.x,entity.getEyeY()-center.y,entity.getZ()-center.z).normalize();
-            double strength=(1-distance)*Explosion.getSeenPercent(center,entity);
+            if(visible!=null && !visible.test(entity))continue;
+            double strength=(1-distance)*(visible==null?Explosion.getSeenPercent(center,entity):1);
             hurt++;
             entity.hurt(level.damageSources().explosion(source,explosion.getIndirectSourceEntity()),(float)((strength*strength+strength)*.5*7*reach+1));
             double knock=entity instanceof LivingEntity living?ProtectionEnchantment.getExplosionKnockbackAfterDampener(living,strength):strength;

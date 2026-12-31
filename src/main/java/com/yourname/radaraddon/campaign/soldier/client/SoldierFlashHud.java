@@ -34,9 +34,9 @@ public final class SoldierFlashHud {
         }
         if (!fade.expose(world.getGameTime() + (double)mc.getFrameTime(), packet.intensity(), packet.durationTicks())) return;
         float strength = (float)Math.sqrt(packet.intensity());
-        ClientRecoilHandler.triggerScreenShake(.36f * strength, -4);
+        ClientRecoilHandler.triggerScreenShake(3.6f * strength, -Math.round(8 + 22 * strength));
         var sound = new SimpleSoundInstance(ModSounds.STUN_GRENADE_RING.get().getLocation(),
-                SoundSource.PLAYERS, .25f * strength, 1f, RANDOM, false, 0,
+                SoundSource.PLAYERS, .65f * strength, 1f, RANDOM, false, 0,
                 SoundInstance.Attenuation.NONE, 0, 0, 0, true);
         if (!RadarAudioClient.play(sound, 2, false)) mc.getSoundManager().playDelayed(sound, 2);
     }

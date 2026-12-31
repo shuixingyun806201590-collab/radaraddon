@@ -19,9 +19,13 @@ public final class SoldierGrenadeFlightRenderer extends EntityRenderer<SoldierGr
     @Override public void render(SoldierGrenadeEntity grenade, float yaw, float partial, PoseStack pose,
                                  MultiBufferSource buffers, int light) {
         var speed = grenade.getDeltaMovement();
-        boolean resting = speed.lengthSqr() < .0064;
+        boolean resting = grenade.attached() || speed.lengthSqr() < .0064;
         pose.pushPose();
-        pose.translate(0,resting ? .08 : 0,0);
+        var at = grenade.surface(partial);
+        if (at != null) {
+            var offset = at.subtract(grenade.getPosition(partial));
+            pose.translate(offset.x, offset.y, offset.z);
+        } else if (resting && !grenade.attached()) pose.translate(0, .08, 0);
         pose.mulPose(Axis.YP.rotationDegrees(resting ? grenade.getId()*31f
                 : (float)Math.toDegrees(Math.atan2(speed.x,speed.z))));
         pose.mulPose(Axis.XP.rotationDegrees(resting ? 90 : (grenade.tickCount + partial) * 23));

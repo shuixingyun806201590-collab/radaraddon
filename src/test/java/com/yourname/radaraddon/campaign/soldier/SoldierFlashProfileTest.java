@@ -9,12 +9,12 @@ public class SoldierFlashProfileTest {
         assertEquals(1f, SoldierFlashProfile.intensity(0, 1), 0);
         float previous = SoldierFlashProfile.intensity(4, 1);
         assertEquals(1f, previous, 0);
-        assertEquals(120, SoldierFlashProfile.stunTicks(previous));
+        assertEquals(80, SoldierFlashProfile.stunTicks(previous));
         for (int distance = 5; distance <= 9; distance++) {
             float strength = SoldierFlashProfile.intensity(distance, 1);
             assertTrue(strength > 0 && strength < previous);
-            assertTrue(SoldierFlashProfile.stunTicks(strength) >= 80);
-            assertTrue(SoldierFlashProfile.stunTicks(strength) < 120);
+            assertTrue(SoldierFlashProfile.stunTicks(strength) > 0);
+            assertTrue(SoldierFlashProfile.stunTicks(strength) < SoldierFlashProfile.stunTicks(previous));
             previous = strength;
         }
         assertEquals(0, SoldierFlashProfile.intensity(10, 1), 0);

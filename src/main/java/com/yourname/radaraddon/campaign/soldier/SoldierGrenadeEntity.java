@@ -3,7 +3,11 @@ package com.yourname.radaraddon.campaign.soldier;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModParticleTypes;
 import com.yourname.radaraddon.vs2.WorldShipRayClip;
-import com.yourname.radaraddon.vs2.WorldShipRayHit;
+import com.simibubi.create.content.contraptions.AbstractContraptionEntity;
+import net.minecraft.network.syncher.EntityDataAccessor;
+import net.minecraft.network.syncher.EntityDataSerializers;
+import net.minecraft.network.syncher.SynchedEntityData;
+import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.protocol.Packet;
@@ -20,11 +24,7 @@ import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.network.NetworkHooks;
 import net.minecraftforge.entity.IEntityAdditionalSpawnData;
 
-/**
- * A shared Minecraft throwable. The native stack distinguishes the flash effect from the existing item. Vanilla throwable flight and
- * entity collisions stay authoritative; the additional ship-voxel check prevents crossing a loaded VS hull. Impact never
- * causes contact damage: a solid hit loses energy, a body or ship hit arrests forward movement.
- */
+/** Shared server-authoritative throwable. Collision queries are restricted to resident cells. */
 public final class SoldierGrenadeEntity extends ThrowableItemProjectile implements IEntityAdditionalSpawnData {
     private static final String FUSE_KEY = "SoldierGrenadeFuse", SIDE_KEY = "SoldierGrenadeSide";
     private int fuse = SoldierGrenadeBallistics.FUSE;
@@ -32,7 +32,36 @@ public final class SoldierGrenadeEntity extends ThrowableItemProjectile implemen
     private int spawnOwnerId;
     private int sourceSquad = Integer.MIN_VALUE;
     private boolean detonated;
+    private static final EntityDataAccessor<CompoundTag> CONTACT = SynchedEntityData.defineId(
+            SoldierGrenadeEntity.class, EntityDataSerializers.COMPOUND_TAG);
+    private SoldierGrenadeAnchor anchor;
     private Vec3 rebound;
+
+    @Override protected void defineSynchedData() {
+        super.defineSynchedData();
+        entityData.define(CONTACT, new CompoundTag());
+    }
+
+    @Override public void onSyncedDataUpdated(EntityDataAccessor<?> key) {
+        super.onSyncedDataUpdated(key);
+        if (CONTACT.equals(key)) {
+            anchor = SoldierGrenadeAnchor.read(entityData.get(CONTACT));
+            noPhysics = anchor != null;
+        }
+    }
+
+    private void attach(SoldierGrenadeAnchor contact) {
+        anchor = contact;
+        entityData.set(CONTACT, contact == null ? new CompoundTag() : contact.save());
+        setDeltaMovement(Vec3.ZERO);
+        hasImpulse = true;
+    }
+
+    public boolean attached() { return anchor != null; }
+
+    public Vec3 surface(float partial) {
+        return anchor == null ? null : anchor.resolve(level(), partial, true);
+    }
 
     public SoldierGrenadeEntity(ServerLevel level, net.minecraft.world.entity.player.Player player, net.minecraft.world.item.ItemStack stack) {
         this(SoldierContent.GRENADE, level);
@@ -93,33 +122,37 @@ public final class SoldierGrenadeEntity extends ThrowableItemProjectile implemen
             Entity owner = level().getEntity(spawnOwnerId);
             if (owner != null) setOwner(owner);
         }
-        Vec3 from = position(), velocity = getDeltaMovement();
-        if (!SoldierGrenadeWorld.finite(velocity) || velocity.lengthSqr() > 64.0
-                || !SoldierGrenadeWorld.loaded(level(), from, from.add(velocity), SoldierGrenadeWorld.FLIGHT_GUARD)) {
-            reject("unavailable flight column or invalid motion");
-            return;
-        }
-        // Do not integrate again here: ThrowableProjectile.tick performs exactly one native move/drag/gravity step.
-        // It tests ordinary block/entity collisions itself. The same loaded-only ship ray is also used by the AI planner.
-        WorldShipRayHit shipHit = WorldShipRayClip.clipShips(level(), from, from.add(velocity), 0L);
-        Vec3 shipStop = shipHit != null && !shipHit.miss() ? outside(shipHit.location(), velocity) : null;
-        // Shorten the segment, do not teleport to the hull: a person or world wall may be in front of that ship voxel.
-        if (shipStop != null) setDeltaMovement(shipStop.subtract(from));
-        // End gateways test the portal cooldown directly rather than canChangeDimensions(). Neither portal may request terrain.
         setPortalCooldown();
-        rebound = null;
-        super.tick();
-        if (rebound != null) setDeltaMovement(rebound);
-        if (shipStop != null && position().distanceToSqr(shipStop) < 1.0e-6) {
-            if(bundle() && !isRemoved() && level() instanceof ServerLevel server){
-                detonated=true;
-                SoldierGrenadeBlast.bundle(server,this,shipHit,velocity);
-                discard();
+        Vec3 from = position();
+        if (anchor != null) {
+            Vec3 world = anchor.resolve(level(), 1, false);
+            if (world != null && SoldierGrenadeWorld.loaded(level(), world, world, 0)) {
+                setPos(world);
+                setDeltaMovement(Vec3.ZERO);
+                if (!level().isClientSide && --fuse <= 0) detonate();
                 return;
             }
-            setDeltaMovement(0, -SoldierGrenadeBallistics.GRAVITY, 0);
-            hasImpulse = true;
+            if (level().isClientSide) return; // Keep the last server position until detach is confirmed.
+            attach(null);
         }
+        Vec3 velocity = getDeltaMovement();
+        if (!Double.isFinite(velocity.lengthSqr())) velocity = Vec3.ZERO;
+        else if (velocity.lengthSqr() > 64) velocity = velocity.normalize().scale(8);
+        if (!SoldierGrenadeWorld.loaded(level(), from, from.add(velocity), SoldierGrenadeWorld.FLIGHT_GUARD)) {
+            if (!SoldierGrenadeWorld.loaded(level(), from, from, SoldierGrenadeWorld.FLIGHT_GUARD)) {
+                if (!SoldierGrenadeWorld.loaded(level(), from, from, 0)) reject("unavailable world position");
+                else {
+                    setDeltaMovement(Vec3.ZERO);
+                    if (!level().isClientSide && --fuse <= 0) detonate();
+                }
+                return;
+            }
+            velocity = Vec3.ZERO;
+        }
+        setDeltaMovement(velocity);
+        // A second native projectile tick would repeat the ray with an unrestricted level clip.
+        baseTick();
+        if (!isRemoved()) fly(from, velocity);
         if (isRemoved()) return;
         if (level().isClientSide) {
             if ((tickCount & 1) == 0 && bundle() && !isInWater() && position().distanceToSqr(from) >= .0064) {
@@ -132,13 +165,43 @@ public final class SoldierGrenadeEntity extends ThrowableItemProjectile implemen
         if (--fuse <= 0) detonate();
     }
 
+    private void fly(Vec3 from, Vec3 velocity) {
+        Vec3 to = from.add(velocity);
+        var ground = WorldShipRayClip.clipWorldBlock(level(), from, to);
+        Vec3 limit = ground == null ? to : ground.getLocation();
+        var contact = level() instanceof ServerLevel server
+                ? SoldierGrenadeAnchor.first(server, from, limit) : null;
+        Vec3 surface = contact == null ? null : contact.resolve(level(), 1, false);
+        if (surface != null && SoldierGrenadeWorld.loaded(level(), surface, surface, 0)) {
+            // Test bodies on the original ray, before the attachment's normal offset.
+            double t = surface.subtract(from).dot(velocity) / Math.max(1e-12, velocity.lengthSqr());
+            limit = from.lerp(to, Math.max(0, Math.min(1,t)));
+        }
+        else contact = null;
+        var body = ProjectileUtil.getEntityHitResult(level(), this, from, limit,
+                getBoundingBox().expandTowards(velocity).inflate(1),
+                e -> !(e instanceof AbstractContraptionEntity) && SoldierGrenadeWorld.finite(e.position())
+                        && e.isPickable() && !e.isSpectator() && (getOwner() == null || !e.isPassengerOfSameVehicle(getOwner())));
+        rebound = null;
+        if (body != null) onHitEntity(body);
+        else if (contact != null) {
+            setPos(surface);
+            attach(contact);
+            return;
+        } else if (ground != null) onHitBlock(ground);
+        else setPos(to);
+        if (rebound != null) setDeltaMovement(rebound);
+        else setDeltaMovement(getDeltaMovement().scale(isInWater() ? SoldierGrenadeBallistics.WATER_DRAG
+                : SoldierGrenadeBallistics.DRAG).add(0, -getGravity(), 0));
+    }
+
     @Override
     protected void onHitBlock(BlockHitResult hit) {
         Vec3 v = getDeltaMovement();
         Vec3 normal = Vec3.atLowerCornerOf(hit.getDirection().getNormal());
         double impact = v.dot(normal);
         if (impact < -.15) {
-            // Short, damped rebound. Install after the vanilla step to avoid an extra move on impact.
+            // Rebound starts on the next tick.
             rebound = v.subtract(normal.scale(impact)).scale(.24).subtract(normal.scale(.14 * impact));
         }
         stopAt(hit.getLocation());
@@ -146,6 +209,7 @@ public final class SoldierGrenadeEntity extends ThrowableItemProjectile implemen
 
     @Override
     protected void onHitEntity(EntityHitResult hit) {
+        if (hit.getEntity() instanceof AbstractContraptionEntity) return;
         // Vanilla ThrowableProjectile's entity result stores the target's feet, not the intersected surface. Rebuild the
         // same 0.3F-expanded box ray so an impact never teleports the grenade into/through the body or a wall behind it.
         Vec3 from = position();
@@ -156,7 +220,7 @@ public final class SoldierGrenadeEntity extends ThrowableItemProjectile implemen
 
     private void stopAt(Vec3 contact) {
         Vec3 position = outside(contact, getDeltaMovement());
-        setPos(position.x, position.y, position.z);
+        if (SoldierGrenadeWorld.loaded(level(), position, position, 0)) setPos(position);
         setDeltaMovement(Vec3.ZERO);
         hasImpulse = true;
     }
@@ -173,13 +237,6 @@ public final class SoldierGrenadeEntity extends ThrowableItemProjectile implemen
     private void detonate() {
         if (!(level() instanceof ServerLevel server) || detonated) return;
         Vec3 at = position();
-        if(bundle()){
-            // A miss cannot transfer damage to the selected hull or destroy an ordinary building.
-            detonated=true;
-            if (SoldierGrenadeWorld.loaded(server, at, at, 1)) SoldierGrenadeBlast.bundleEffects(server, at, false);
-            discard();
-            return;
-        }
         if (getItem().is(SoldierContent.SMOKE_PROP)) {
             detonated = true;
             SquadSmoke.cloud(server, at);
@@ -189,8 +246,7 @@ public final class SoldierGrenadeEntity extends ThrowableItemProjectile implemen
             return;
         }
         boolean flash = SoldierContent.FLASH_PROP != null && getItem().is(SoldierContent.FLASH_PROP);
-        // A flash checks loaded columns per sight line. Only the explosive variant needs the entire blast area.
-        if (!SoldierGrenadeWorld.loaded(server, at, at, flash ? 0 : SoldierGrenadeWorld.BLAST_GUARD)) {
+        if (!SoldierGrenadeWorld.loaded(server, at, at, 0)) {
             reject("unavailable blast columns");
             return;
         }
@@ -201,11 +257,11 @@ public final class SoldierGrenadeEntity extends ThrowableItemProjectile implemen
             if (team != null && SoldierOutfit.mobile(mob.outfit())) team.rushUntil = server.getGameTime()+40;
         }
         if (flash) {
-            SoldierFlash.pop(server, this, sourceSide);
+            SoldierFlash.pop(server, this);
             discard();
             return;
         }
-        SoldierGrenadeBlast.detonate(server, this, owner);
+        SoldierGrenadeBlast.detonate(server, this, owner, anchor);
         discard();
     }
 
@@ -219,6 +275,7 @@ public final class SoldierGrenadeEntity extends ThrowableItemProjectile implemen
     @Override
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag); // owner UUID and the item are native projectile data
+        if (anchor != null) tag.put("Surface", anchor.save());
         tag.putInt(FUSE_KEY, Math.max(0, fuse));
         tag.putInt(SIDE_KEY, sourceSide);
         tag.putInt("InfantrySourceSquad", sourceSquad);
@@ -227,6 +284,7 @@ public final class SoldierGrenadeEntity extends ThrowableItemProjectile implemen
     @Override
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
+        if (tag.contains("Surface")) attach(SoldierGrenadeAnchor.read(tag.getCompound("Surface")));
         fuse = tag.contains(FUSE_KEY) ? Math.max(0, Math.min(SoldierGrenadeBallistics.FUSE, tag.getInt(FUSE_KEY)))
                 : SoldierGrenadeBallistics.FUSE;
         sourceSquad = tag.contains("InfantrySourceSquad", net.minecraft.nbt.Tag.TAG_INT)

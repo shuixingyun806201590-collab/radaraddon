@@ -3,6 +3,7 @@ package com.yourname.radaraddon.campaign.soldier;
 /** Physical exposure after an unobstructed sight check. */
 final class SoldierFlashProfile {
     static final double RADIUS = 10;
+    static final int DURATION = 80;
 
     private SoldierFlashProfile() {}
 
@@ -19,7 +20,7 @@ final class SoldierFlashProfile {
     }
 
     static int stunTicks(float strength) {
-        return strength <= 0 ? 0 : 80 + Math.round(40 * strength);
+        return strength <= 0 ? 0 : Math.max(1, Math.round(DURATION * Math.min(1, strength)));
     }
 
     static int slowTicks(float strength) {
