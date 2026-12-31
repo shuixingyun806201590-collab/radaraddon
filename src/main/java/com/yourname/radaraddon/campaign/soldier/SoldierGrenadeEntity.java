@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.campaign.soldier;
 
 import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModParticleTypes;
 import com.yourname.radaraddon.vs2.WorldShipRayClip;
 import com.yourname.radaraddon.vs2.WorldShipRayHit;
 import net.minecraft.nbt.CompoundTag;
@@ -119,7 +120,15 @@ public final class SoldierGrenadeEntity extends ThrowableItemProjectile implemen
             setDeltaMovement(0, -SoldierGrenadeBallistics.GRAVITY, 0);
             hasImpulse = true;
         }
-        if (isRemoved() || level().isClientSide) return;
+        if (isRemoved()) return;
+        if (level().isClientSide) {
+            if ((tickCount & 1) == 0 && bundle() && !isInWater() && position().distanceToSqr(from) >= .0064) {
+                Vec3 trail = from.lerp(position(), .5);
+                level().addParticle(MianbaosModernwarfareModParticleTypes.GRENADE_2TRAILSMOKE.get(),
+                        trail.x, trail.y, trail.z, 0, .012, 0);
+            }
+            return;
+        }
         if (--fuse <= 0) detonate();
     }
 
@@ -167,7 +176,7 @@ public final class SoldierGrenadeEntity extends ThrowableItemProjectile implemen
         if(bundle()){
             // A miss cannot transfer damage to the selected hull or destroy an ordinary building.
             detonated=true;
-            SoldierGrenadeBlast.miss(server,at);
+            if (SoldierGrenadeWorld.loaded(server, at, at, 1)) SoldierGrenadeBlast.bundleEffects(server, at, false);
             discard();
             return;
         }

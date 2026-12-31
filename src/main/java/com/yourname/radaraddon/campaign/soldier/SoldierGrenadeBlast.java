@@ -1,7 +1,10 @@
 package com.yourname.radaraddon.campaign.soldier;
 
+import com.yourname.radaraddon.bread.fx.BreadCombatEffects;
+import com.yourname.radaraddon.bread.rpg.BreadRpgTerminal;
 import com.yourname.radaraddon.bread.rpg.InfantryArmorHit;
 import com.yourname.radaraddon.campaign.CampaignCombat;
+import com.yourname.radaraddon.init.ModParticles;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import com.yourname.radaraddon.vs2.WorldShipRayHit;
 import net.minecraft.core.particles.ParticleTypes;
@@ -17,7 +20,7 @@ import net.minecraft.world.level.Level;
 public final class SoldierGrenadeBlast {
     private SoldierGrenadeBlast() {}
 
-    static void miss(ServerLevel level,Vec3 at){
+    private static void miss(ServerLevel level,Vec3 at){
         if(SoldierGrenadeWorld.loaded(level,at,at,1))
             level.sendParticles(ParticleTypes.SMOKE,at.x,at.y,at.z,5,.15,.15,.15,.02);
     }
@@ -41,9 +44,16 @@ public final class SoldierGrenadeBlast {
             }
         }
         int opened=InfantryArmorHit.bundle(level,hit.toBlockHit(),velocity,CampaignCombat.owner(owner));
-        level.sendParticles(ParticleTypes.EXPLOSION,at.x,at.y,at.z,1,0,0,0,0);
-        level.sendParticles(ParticleTypes.LAVA,at.x,at.y,at.z,opened>0?9:4,.16,.12,.16,.04);
-        level.sendParticles(ParticleTypes.LARGE_SMOKE,at.x,at.y,at.z,12,.28,.22,.28,.07);
+        bundleEffects(level, at, opened > 0);
+    }
+
+    // The shared terminal supplies the flash, fragments and both sound ranges. Damage stays in the hull hit path.
+    static void bundleEffects(ServerLevel level, Vec3 at, boolean breached) {
+        BreadRpgTerminal.effects(level, at);
+        BreadCombatEffects.particles(level, ModParticles.CLUSTER_BURST.get(), at,
+                breached ? 12 : 8, .17, .14, .17, .085);
+        BreadCombatEffects.particles(level, ParticleTypes.LARGE_SMOKE, at.add(0, .18, 0),
+                16, .28, .24, .28, .075);
     }
 
     static void detonate(ServerLevel level, SoldierGrenadeEntity grenade, Entity owner) {
