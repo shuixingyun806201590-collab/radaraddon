@@ -70,7 +70,7 @@ public final class HeliLayerChecks {
         check(managed(h) && !CampaignFront.siegeUnit(h) && available(h),"separate from siege");
         d.add(h);
         check(CampaignRuntime.room(d,CampaignKind.HELI)==1,"ground support uses one slot");
-        check(CampaignRuntime.room(d,CampaignKind.FIGHTER)==0,"fighter cap unaffected");
+        check(CampaignRuntime.room(d,CampaignKind.FIGHTER)==3,"fighter cap unaffected");
         h.shipId=37;h.representation="LIVE";
         attacked(h,100,UUID.randomUUID());
         check(!permits(h,0)&&!permits(h,13),"a hit does not license blind fire");

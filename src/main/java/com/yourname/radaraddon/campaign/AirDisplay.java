@@ -51,6 +51,7 @@ final class AirDisplay {
             data.putBoolean("openAir",open&&p.getUUID().equals(d.air.opening));
             if(CampaignPacTest.active(d))row(rows,d.pacTestAir?"单节点 + 机场拦截":"单节点未启用机场  /campaign test air");
             row(rows,d.air.cycle.status(d.clock,d.config));
+            row(rows,"在场战斗机 "+CampaignRuntime.aliveFighters(d)+" / "+CampaignRuntime.cap(d,CampaignKind.FIGHTER)+"    活动编队 "+AirCommand.activeFlights(d));
             row(rows,"调度  "+d.air.why+"   "+d.spawnWhy+d.air.cooldowns(d.clock));
             row(rows,"实体  "+CampaignShell.physics(d)+" / "+(int)d.config.get("live_limit")+"   远程外壳  "+CampaignShell.shells(d));
             for(var b:d.air.bases.values()){

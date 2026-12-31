@@ -90,6 +90,8 @@ public final class EncounterChecks {
     private static void seats(){
         var d=new CampaignSavedData();
         for(int i=0;i<2;i++)add(d,CampaignKind.FIGHTER,i+1);
+        check(AirCommand.free(d)==3&&CampaignShell.hasSlot(d,CampaignKind.FIGHTER),"three default seats left");
+        check(d.config.set("fighter_cap",2),"custom two-seat limit");
         check(CampaignRuntime.room(d,CampaignKind.FIGHTER)==0&&CampaignRuntime.room(d,CampaignKind.HELI)==2,"independent commitments");
         check(!CampaignShell.hasSlot(d,CampaignKind.FIGHTER)&&CampaignShell.hasSlot(d,CampaignKind.HELI),"independent physical allowance");
         add(d,CampaignKind.HELI,3);
@@ -111,7 +113,7 @@ public final class EncounterChecks {
                 if(k==CampaignKind.ARMOR?d.encounters.admitArmor():CampaignShell.hasSlot(d,k))add(d,k,j+1);
                 check(CampaignShell.physics(d)<=i,"aggregate physical budget");
             }
-            check(CampaignShell.physics(d)==Math.min(17,i),"allocated by kind "+i);
+            check(CampaignShell.physics(d)==Math.min(20,i),"allocated by kind "+i);
         }
     }
     public static void main(String[] args){

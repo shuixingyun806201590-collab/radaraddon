@@ -157,17 +157,22 @@ final class AirCommand {
         for(CampaignUnit u:d.units.values())if(u.alive()&&u.kind==CampaignKind.FIGHTER&&!u.task.equals("RETURN")&&!u.task.equals("EGRESS")){
             if(u.air==null){if(target.equals(u.hostile))return true;continue;}
             if(self!=null&&self.air.flight==u.air.flight)continue;
-            if(target.equals(u.air.assigned)||target.equals(u.hostile)||point!=null&&CampaignFront.flat(u.air.area,point)<950)return true;
+            if(target.equals(u.air.assigned)||target.equals(u.hostile)||point!=null&&CampaignFront.flat(u.air.spacingPoint(),point)<950)return true;
         }
         return false;
     }
+    private static boolean activeFighter(CampaignUnit u){
+        return u.alive()&&u.air!=null&&u.air.fighter()&&!"RETURN".equals(u.task)&&!"EGRESS".equals(u.task);
+    }
+    static int activeFlights(CampaignSavedData d){
+        return (int)d.units.values().stream().filter(AirCommand::activeFighter).mapToLong(u->u.air.flight).distinct().count();
+    }
     private static int pairs(CampaignSavedData d,int zone){
-        long first=0;
-        for(CampaignUnit u:d.units.values())if(u.alive()&&u.air!=null&&u.air.fighter()&&u.air.zone==zone&&!u.task.equals("RETURN")&&!u.task.equals("EGRESS")){
-            if(first!=0&&first!=u.air.flight)return 2;
-            first=u.air.flight;
-        }
-        return first==0?0:1;
+        // A surviving wingman still occupies one seat, but no longer fills a whole pair.
+        var seen=new HashSet<Long>();
+        int pairs=0;
+        for(var u:d.units.values())if(activeFighter(u)&&u.air.zone==zone&&!seen.add(u.air.flight))pairs++;
+        return pairs;
     }
     Airspace space(ServerLevel l,CampaignSavedData d,ServerPlayer p){
         // The same report can be consumed by both wingmen, the director and the weapon gate.
@@ -218,14 +223,16 @@ final class AirCommand {
         if(CampaignPacTest.active(d)&&d.pacTestAir)agl=200;
         return AirRules.cap(cycle.active(),agl,sector.safe(),sector.covered(),free(d));
     }
-    private static CampaignNode anchor(CampaignSavedData d,int zone,Vec3 at){
-        CampaignNode nearest=null;double best=Double.POSITIVE_INFINITY;
+    CampaignNode anchor(CampaignSavedData d,int zone,Vec3 at){
+        CampaignNode nearest=null,ready=null;
+        double best=Double.POSITIVE_INFINITY,available=Double.POSITIVE_INFINITY;
         for(var n:d.nodes.values()){
             if(n.zone!=zone||n.id<0||n.temporary||n.depot()||n.occupied>=0)continue;
             double dist=CampaignFront.flat(n.pos,at);
             if(dist<best){best=dist;nearest=n;}
+            if(dist<available&&d.clock>=readyAt(n.id)){available=dist;ready=n;}
         }
-        return nearest;
+        return ready!=null?ready:nearest;
     }
     private void patrol(ServerLevel l,CampaignSavedData d,CampaignCityData cd){
         if(free(d)<(cycle.active()?2:1)||!cycle.active()&&d.clock<nextDefense)return;
@@ -250,7 +257,7 @@ final class AirCommand {
                         ||assignedCrew(l,d,CampaignIntel.playerShip(pilot)))continue;
                 var s=space(l,d,pilot);
                 if(s.safe()||s.covered()||d.clock<readyAt(n.id))continue;
-                var u=launch(d,n,b,d.allocate(),0,AirMission.INTERCEPT,-1,coarse(at),pilot.getUUID(),"default:noxes-FOX2",0);
+                var u=launch(d,n,b,d.allocate(),0,AirMission.INTERCEPT,-1,at,pilot.getUUID(),"default:noxes-FOX2",0);
                 u.air.defense=true;
                 nextDefense=d.clock+20*AirRules.MINUTE;
                 reserve(n.id,d.clock+AirRules.COOLDOWN);
@@ -274,19 +281,23 @@ final class AirCommand {
         if(best==null||busy(d,p.getUUID(),null,best)||!fighterPermitted(l,d,best,p))return;
         sorties.putIfAbsent(best.air.flight,p.getUUID());
         for(var u:d.units.values())if(u.alive()&&u.air!=null&&u.air.flight==best.air.flight&&u.hostile==null&&!u.task.equals("RETURN")){
-            u.air.searchUntil=0;u.air.area=coarse(pos);u.air.assigned=p.getUUID();u.air.nextRedirect=d.clock+200;u.task="INVESTIGATE";
+            u.air.searchUntil=0;u.air.dispatchPoint=pos;u.air.area=coarse(pos);u.air.assigned=p.getUUID();u.air.nextRedirect=d.clock+200;u.task="INVESTIGATE";
         }
         d.setDirty();
     }
     boolean scramble(ServerLevel l,CampaignSavedData d,CampaignCityData cd,CampaignNode n,ServerPlayer p,int wave){
         var pos=CampaignIntel.playerPos(p);
         if(n.id<0||!canScramble(l,d,p,n.zone))return false;
+        if(wave==1&&d.clock<readyAt(n.id)){
+            var alternative=anchor(d,n.zone,pos);
+            if(alternative!=null)n=alternative;
+        }
         if(!AirRules.dispatch(true,pairs(d,n.zone),d.clock,readyAt(n.id),busy(d,p.getUUID(),pos,null))){
             why="已有任务、编队上限或节点冷却";return false;
         }
         var b=origin(l,d,cd,n.zone);
         if(b==null)return false;
-        if(!intercept(d,n,b,coarse(pos),p.getUUID(),wave,l.random.nextInt(100))){
+        if(!intercept(d,n,b,pos,p.getUUID(),wave,l.random.nextInt(100))){
             why="等待整队补库";return false;
         }
         why="节点响应 第"+wave+"波";return true;
@@ -300,12 +311,12 @@ final class AirCommand {
         launch(d,n,b,flight,0,AirMission.INTERCEPT,-1,area,player,"default:noxes-FOX3",0);
         // The ace flies the same close-combat fit. Rank, skill, manoeuvres and stock are independent of the rack.
         launch(d,n,b,flight,1,AirMission.INTERCEPT,-1,area,player,"default:noxes-FOX2",ace?1:0);
-        if(wave==3)launch(d,n,b,flight,2,AirMission.SUPPORT,-1,area,player,CampaignSiege.TRANSPORT,2);
+        if(wave==3)launch(d,n,b,flight,2,AirMission.SUPPORT,-1,coarse(area),player,CampaignSiege.TRANSPORT,2);
         reserve(n.id,d.clock+AirRules.COOLDOWN);d.setDirty();return true;
     }
     boolean pair(int roll,CampaignSavedData d,CampaignNode n,AirBase b,int town,Vec3 goal,UUID player){
         boolean ace=AirRules.ace(b.stock[1],roll);
-        if(b.stock[0]<(ace?1:2))return false;
+        if(free(d)<2||pairs(d,n.zone)>=AirRules.MAX_PAIRS||b.stock[0]<(ace?1:2))return false;
         long id=d.allocate();int role=town<0?AirMission.INTERCEPT:AirMission.ESCORT;
         launch(d,n,b,id,0,role,town,goal,player,"default:noxes-FOX3",0);
         launch(d,n,b,id,1,role,town,goal,player,ace?CampaignAce.BLUEPRINT:"default:noxes-FOX2",ace?1:0);
@@ -314,6 +325,7 @@ final class AirCommand {
     CampaignUnit launch(CampaignSavedData d,CampaignNode node,AirBase b,long flight,int index,int role,int town,Vec3 goal,UUID assignment,String blueprint,int stock){
         AirMission m=new AirMission();
         m.role=role;m.base=b.slot;m.zone=node.zone;m.flight=flight;m.index=index;m.town=town;m.assigned=assignment;
+        if(m.intercept()){m.dispatchPoint=goal;goal=coarse(goal);}
         m.runway=b.axis();m.area=goal;
         m.departure=Math.max(b.nextLaunch,d.clock);
         b.nextLaunch=m.departure+(b.state==AirRules.DAMAGED?130:65);
@@ -393,7 +405,7 @@ final class AirCommand {
             int count=Math.min(3,seats-(special?1:0));
             for(int i=0;i<count;i++)launch(d,node,b,id,i,AirMission.BOMBS,town,goal,null,CampaignRuntime.BOMBER_RAID,2);
             if(special)launch(d,node,b,d.allocate(),0,AirMission.ARM,town,goal,null,CampaignSiege.BLUEPRINT[6],2);
-            if(cycle.active()&&free(d)>=2&&CityParams.capitalRadius(cd.radius[town])&&pairs(d,zone)<AirRules.MAX_PAIRS)
+            if(cycle.active()&&CityParams.capitalRadius(cd.radius[town]))
                 pair(l.random.nextInt(100),d,node,b,town,goal,null);
             w.putInt("count",w.getInt("count")+1);w.putBoolean("pending",false);
             nextWave=d.clock+AirRules.COOLDOWN;

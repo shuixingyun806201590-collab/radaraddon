@@ -549,7 +549,7 @@ public final class CampaignFront {
         s.sideEnd=d.clock+NukeMission.timeout(s.fast)+NukeMission.TOF+NukeMission.DUD+CampaignSiege.sideBreak(s); // nukeSide ends it as it goes
         CampaignNode from=owner(d,s);
         if(from==null){nukeOver(l,d,s,"没有出发节点");return;}
-        if(PatrolAir.blocked(d,NukeMission.BLUEPRINT))return; // INBOUND with no contact waits for a free slot
+        if(AirCommand.free(d)<1||PatrolAir.blocked(d,NukeMission.BLUEPRINT))return; // INBOUND with no contact waits for a free slot
         double a=l.random.nextDouble()*Math.PI*2;
         CampaignUnit u=CampaignRuntime.newUnit(d,from,CampaignKind.FIGHTER,new Vec3(s.pos.x+Math.cos(a)*NukeMission.ENTRY_R,s.pos.y+NukeMission.ENTRY_ALT,s.pos.z+Math.sin(a)*NukeMission.ENTRY_R));
         u.blueprint=NukeMission.BLUEPRINT;u.hp*=NukeMission.HP_SCALE;aim(d,u,s,anyHolder(l,d,s),"REINFORCE");s.nukeUnit=u.id;d.setDirty();
@@ -559,7 +559,7 @@ public final class CampaignFront {
     private static void nukeSide(ServerLevel l,CampaignSavedData d,CampaignSite s){
         if(!NukeMission.active(s.nukeState))return;
         if(s.nukeState==NukeMission.INBOUND && s.nukeUnit==null){
-            if(!PatrolAir.blocked(d,NukeMission.BLUEPRINT))nukeStart(l,d,s);
+            if(AirCommand.free(d)>0&&!PatrolAir.blocked(d,NukeMission.BLUEPRINT))nukeStart(l,d,s);
             return;
         }
         CampaignUnit u=s.nukeUnit==null?null:d.units.get(s.nukeUnit);

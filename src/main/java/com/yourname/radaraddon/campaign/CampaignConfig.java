@@ -50,8 +50,8 @@ public final class CampaignConfig {
         Map.entry("engage_creative",0d),
         // 战斗中补给车缓慢补弹：每隔该秒数 PAC-3 +1，隔一次 PAC-2 +1。
         Map.entry("battle_reload",45d),
-        // 同场战斗机上限（用户 10-19）：投入战斗（交战/增援/空袭护航）的战斗机与实体化的战斗机都不超过此数；满了就不再增援。
-        Map.entry("fighter_cap",2d),
+        // 全局存活战斗机共用名额，含排队、巡逻、返航和脱离。
+        Map.entry("fighter_cap",5d),
         // 同场轰炸机上限（用户 10-19）：同上，单独计数；空袭轰炸机数也按空位。
         Map.entry("bomber_cap",2d),Map.entry("heli_cap",2d),Map.entry("ground_armor_cap",3d),
         Map.entry("air_active_minutes",30d),Map.entry("air_rest_minutes",30d),Map.entry("air_respawn_grace",360d),
@@ -104,7 +104,7 @@ public final class CampaignConfig {
     }
     public CompoundTag save(){CompoundTag t=new CompoundTag();values.forEach(t::putDouble);t.putInt("cfg_ver",CFG_VER);return t;}
     /** 1 = 10-19 迁移（1800/2400）已做过；之后管理员显式设的 3000/3600 不再被改回。2 = 10-31 坦克 AI/路网关一次。3 = 11-06 城镇/城际铁路开一次。4 = 11-06 路网开一次。 */
-    static final int CFG_VER=8;
+    static final int CFG_VER=9;
     /** 以秒计的间隔：0 或小于 1 秒会让 ticks() 变 0（每 tick 丢目标/立刻清理）。 */
     static final java.util.Set<String> SECONDS=java.util.Set.of("air_respawn_grace","cas_popup_memory","patrol_min","patrol_max","reinforcement_delay","reinforcement_gap","reinforcement_cooldown","recovery","component_recovery","vehicle_recovery","capture_hold","capture_wave","intruder_cooldown","capture_abandon","depot_delay","retake_gap","lost_contact","virtualize_delay","spawn_gap","prune_delay","battle_reload");
     /** 开关（0 关 1 开）：0 是合法值（RAIL-2 发现 cities / ground_ai 设不回 0）。 */
@@ -154,6 +154,7 @@ public final class CampaignConfig {
     }
     public void load(CompoundTag t){
         for(String k:DEFAULTS.keySet())if(t.contains(k)&&validValue(k,t.getDouble(k)))values.put(k,t.getDouble(k));
+        if(t.getInt("cfg_ver")<9)values.replace("fighter_cap",2d,DEFAULTS.get("fighter_cap"));
         if(t.getInt("cfg_ver")<8){
             for(var e:Map.of("live_limit",6d,"recovery",3600d,"reinforcement_cooldown",1800d,"capture_hold",7200d,"bomber_cap",1d).entrySet())
                 values.replace(e.getKey(),e.getValue(),DEFAULTS.get(e.getKey()));

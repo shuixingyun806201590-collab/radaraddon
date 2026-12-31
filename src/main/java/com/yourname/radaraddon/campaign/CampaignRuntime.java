@@ -486,7 +486,7 @@ public final class CampaignRuntime {
     }
     static int cap(CampaignSavedData d,CampaignKind k){
         return switch(k){
-            case FIGHTER -> (int)d.config.get("fighter_cap");
+            case FIGHTER -> Math.min(AirRules.MAX_FIGHTERS,(int)d.config.get("fighter_cap"));
             case HELI -> (int)d.config.get("heli_cap");
             case BOMBER -> (int)d.config.get("bomber_cap");
             default -> Integer.MAX_VALUE;
@@ -495,8 +495,14 @@ public final class CampaignRuntime {
     static boolean capped(CampaignKind k){return k==CampaignKind.FIGHTER||k==CampaignKind.HELI||k==CampaignKind.BOMBER;}
     /** 直升机巡航/出发高度（离节点）。 */
     static final double HELI_ALT=90;
-    /** 这一类还能投入几架（上限减去已投入的）。 */
+    static int aliveFighters(CampaignSavedData d){
+        int count=0;
+        for(var u:d.units.values())if(u.kind==CampaignKind.FIGHTER&&u.alive())count++;
+        return count;
+    }
+    /** 战斗机从排队到退场始终占位，其他机种沿用任务名额。 */
     static int room(CampaignSavedData d,CampaignKind k){
+        if(k==CampaignKind.FIGHTER)return Math.max(0,cap(d,k)-aliveFighters(d));
         if(!capped(k))return Integer.MAX_VALUE;int busy=0;
         for(CampaignUnit u:d.units.values())if(u.alive()&&u.kind==k&&(committed(u)||u.air!=null&&!u.task.equals("RETURN")&&!u.task.equals("EGRESS")))busy++;
         return Math.max(0,cap(d,k)-busy);
@@ -591,7 +597,7 @@ public final class CampaignRuntime {
         if(u.task.equals("RETAKE")||u.task.equals("SUPPLY")||u.task.equals("EGRESS"))return; // 运输直升机只管去据点；投完弹的编队轰炸机直飞离开
         if(u.kind==CampaignKind.HELI&&!FrontHelicopters.canEngage(l,d,p))return;
         // 同场上限（用户 10-19）：这一类已满额投入战斗时，其余的（巡逻中、被雷达站连带唤起的）不再投入。
-        if(capped(u.kind)&&!committed(u)&&room(d,u.kind)<=0&&!takeSlot(d,u,p))return;
+        if(u.kind!=CampaignKind.FIGHTER&&capped(u.kind)&&!committed(u)&&room(d,u.kind)<=0&&!takeSlot(d,u,p))return;
         // Keep the current focus while its track is fresh: another player only takes over a stale one (no per-sighting flip-flop between players).
         if(u.hostile!=null&&!u.hostile.equals(p.getUUID())&&d.clock-u.trackSeen<=CampaignIntel.TRACK_HOLD)return;
         boolean newlyHostile=!p.getUUID().equals(u.hostile);u.hostile=p.getUUID();

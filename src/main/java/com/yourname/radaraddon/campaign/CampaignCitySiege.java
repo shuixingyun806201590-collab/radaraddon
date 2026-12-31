@@ -1532,7 +1532,7 @@ public final class CampaignCitySiege {
             else if(fixedWing(u) && !interceptor(u))jet=true;
         }
         int kind=SiegeDirector.support(cmd,city.clock,in.playersFlying,heli,jet);
-        if(kind<0)return;
+        if(kind<0||kind==SiegeDirector.JET&&AirCommand.free(d)<1)return;
         cmd.nextAir=city.clock+Math.max(18,CampaignSiegeData.frontInterval(l,slot,false,1500)/20.0);
         int type=kind==SiegeDirector.JET?JET:kind==SiegeDirector.AA_HELI?AA_HELI:GUN_HELI;
         fly(l,d,cd,slot,type,aim);

@@ -2,7 +2,7 @@ package com.yourname.radaraddon.campaign;
 
 /** Campaign clock ticks. In particular no wall-clock catch-up while the world is stopped. */
 final class AirRules {
-    static final int MINUTE=1200, COOLDOWN=5*MINUTE, MAX_PAIRS=2, MAX_WAVES=2;
+    static final int MINUTE=1200, COOLDOWN=5*MINUTE, MAX_FIGHTERS=5, MAX_PAIRS=MAX_FIGHTERS/2, MAX_WAVES=2;
     static final int READY=0, DAMAGED=1, CLOSED=2, TAKEN=3;
     static final int[] CAP={8,2,6}, REPLACE={10*MINUTE,30*MINUTE,15*MINUTE};
     static int status(boolean taken, int holes){

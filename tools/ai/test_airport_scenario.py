@@ -22,6 +22,7 @@ class ServerLevel {
     final Map<Long,DsLoadout> racks=new HashMap<>();
     Random random=new Random(17);
     List<ServerPlayer> people=new ArrayList<>();
+    void broadcastSystemMessage(net.minecraft.network.chat.Component text,boolean overlay){}
     ServerLevel getServer(){return this;}
     ServerLevel getPlayerList(){return this;}
     ServerPlayer getPlayer(UUID id){for(var p:people)if(p.id.equals(id))return p;return null;}
@@ -69,6 +70,8 @@ class CampaignCityBuild {
     static CompletableFuture<CityPlan> replan(CampaignCityData d,int town){throw new AssertionError("unexpected plan");} }
 class CampaignCitySiege {
     static boolean air,won;
+    static boolean capital(CampaignCityData cd,int slot){return slot<2;}
+    static boolean directedFlight(CampaignUnit u){return false;}
     static boolean taken(ServerLevel l,int t){return won;}
     static SiegeSectors sectorsOf(int t){return null;}
     static int holder(int t,int s){return SiegeCapture.OURS;}
@@ -77,16 +80,16 @@ class CampaignCitySiege {
     static boolean running(ServerLevel l,CampaignSavedData d,int t){return !won;}
 }
 class CampaignFront {
+    static boolean nukeBomber(CampaignSavedData d,CampaignUnit u){return false;}
     static void vanish(ServerLevel l,CampaignSavedData d,CampaignUnit u){u.retired=true;}
     static void egress(CampaignUnit u){u.task="EGRESS";}
     static double flat(Vec3 a,Vec3 b){return Math.hypot(a.x-b.x,a.z-b.z);}
 }
-class CampaignRuntime {
-    static CampaignUnit newUnit(CampaignSavedData d,CampaignNode n,CampaignKind k,Vec3 p){
-        var u=new CampaignUnit(UUID.randomUUID(),d.allocate(),n.id,0,k,p);d.add(u);return u;
-    }
+class Inputs {
+    static boolean observer(ServerLevel l,ServerPlayer p){return !p.isSpectator()&&l.getPlayer(p.id)==p;}
     static double near(ServerLevel l,Vec3 p){return 4000;}
-    static final String BOMBER_RAID="default:il-28bomb";
+    static boolean campaignSide(ServerLevel l,long ship){return false;}
+    static Airspace assess(ServerLevel l,CampaignSavedData d,ServerPlayer p){return new Airspace(false,null);}
 }
 class AirDisplay {static void alert(ServerLevel l,CampaignSavedData d){}}
 public class RunAirport {
@@ -135,7 +138,7 @@ public class RunAirport {
         var saved=d.air.save();
         var prior=d;
         d=new CampaignSavedData();l.campaign=d;d.clock=prior.clock;d.enabled=true;
-        d.regions.addAll(prior.regions);
+        d.regions.addAll(prior.regions);d.pacTestNode=prior.pacTestNode;d.pacTestAir=prior.pacTestAir;
         for(var u:prior.units.values())d.add(u);
         pac=CampaignNode.load(pac.save());d.nodes.put(pac.id,pac);
         d.air.load(saved);base=d.air.bases.get(0);
@@ -144,7 +147,7 @@ public class RunAirport {
     static void losses(){
         setup();
         var pilot=new ServerPlayer(l,5300);
-        var bystander=new ServerPlayer(l,10);
+        var bystander=new ServerPlayer(l,10);bystander.pos=new Vec3(10,150,100);
         bystander.vehicle=3;
         loadout(pilot,13,7);
         tick();
@@ -175,6 +178,7 @@ public class RunAirport {
         }
         resume();tick();assert orders()==0&&base.stock[0]==6;
         pac.disabled=false;tick();assert !pac.lossSent;
+        bystander.pos=new Vec3(10,200,100);
         pac.disabled=true;tick();assert pac.lossSent&&orders()==1;
         assert order().getUUID("pilot").equals(bystander.id); // Unattributed loss selects nearest.
         long expiry=order().getLong("expires");
@@ -217,6 +221,8 @@ public class RunAirport {
     static void waves(boolean ace){
         setup();
         if(!ace)base.stock[1]=0;
+        d.pacTestNode=pac.id;d.pacTestAir=true; // Isolate loss orders from proactive patrols.
+        l.random=new Random(){public int nextInt(int n){return 99;}};
         var p=new ServerPlayer(l,125);
         loadout(p,13,14,7);
         tick();
@@ -235,50 +241,84 @@ public class RunAirport {
         d.clock=order().getLong("next")-20;tick();
         assert CampaignBodies.visits==2&&assigned().size()==2&&base.stock[0]==6;
         for(var u:first)AirRoute.recall(l,d,u);
-        int need=ace?2:3;
-        base.stock[0]=need-1;tick();
-        assert assigned().isEmpty()&&base.stock[0]==need-1&&base.stock[1]==(ace?2:0);
-        base.stock[0]=6;tick();
+        tick();
+        d.clock+=d.config.ticks("air_respawn_grace")-40;tick();
+        assert assigned().isEmpty();
+        base.stock[0]=0;tick();
+        assert assigned().isEmpty()&&base.stock[0]==0&&base.stock[1]==(ace?2:0);
+        base.stock[0]=6;l.random=new Random(){public int nextInt(int n){return ace?0:99;}};tick();
         var second=assigned();
-        assert second.size()==3&&order().getInt("wave")==3;
+        int need=ace?1:2;
+        assert second.size()==2&&order().getInt("wave")==3;
         assert base.stock[0]==6-need&&base.stock[1]==(ace?1:0);
-        var high=second.get(0);
-        assert high.air.role==AirMission.HIGH&&high.air.fighter()&&high.ace==ace;
-        assert AirMission.read(high.air.save()).role==AirMission.HIGH;
-        assert high.air.flight!=first.get(0).air.flight;
+        assert second.get(1).ace==ace&&second.get(0).air.flight!=first.get(0).air.flight;
         assert second.stream().filter(u->u.air.role==AirMission.INTERCEPT).count()==2;
-        for(var u:second)u.air.airborneAt=d.clock;
-        high.vel=new Vec3(110,0,0);
-        assert AirRoute.goal(high).y>AirRoute.goal(second.get(1)).y+100;
-        assert AirRoute.slot(d,second.get(1))[0].y<high.pos.y-100;
-        for(var u:second)AirRoute.recall(l,d,u);
-        resume();
-        d.clock=order().getLong("next")-40;tick();assert assigned().isEmpty();
+        for(var u:second){u.air.airborneAt=d.clock;AirRoute.recall(l,d,u);}
+        resume();tick();
+        d.clock+=d.config.ticks("air_respawn_grace")-40;tick();assert assigned().isEmpty();
         base.stock[2]=0;tick();
-        assert assigned().isEmpty()&&base.stock[0]==6-need&&order().getInt("wave")==3;
-        base.stock[2]=1;tick();
+        assert assigned().isEmpty()&&order().getInt("wave")==3;
+        base.stock[2]=1;l.random=new Random(){public int nextInt(int n){return 99;}};
+        int stock=base.stock[0];tick();
         var third=assigned();
-        assert orders()==0&&third.size()==3&&base.stock[0]==4-need&&base.stock[2]==0;
+        assert orders()==0&&third.size()==3&&base.stock[0]==stock-2&&base.stock[2]==0;
         assert third.stream().filter(u->u.air.role==AirMission.INTERCEPT).count()==2;
-        var support=third.get(0);
+        var support=third.get(2);
         assert support.kind==CampaignKind.HELI&&support.blueprint.equals(CampaignSiege.TRANSPORT);
         assert support.ammo==0&&support.loadoutKnown&&!support.air.fighter();
         assert AirMission.read(support.air.save()).role==AirMission.SUPPORT;
         support.air.airborneAt=d.clock;support.pos=support.air.area;tick();
         assert support.air.endAt==d.clock+2*AirRules.MINUTE;
         d.clock=support.air.endAt-20;tick();
-        assert support.task.equals("RETURN")&&orders()==0&&d.units.size()==8;
-        System.out.println("PASS waves 2 / 3 / CH-53 + 2, ace="+ace+", reservations, hold and return");
+        assert support.task.equals("RETURN")&&orders()==0&&d.units.size()==7;
+        System.out.println("PASS waves 2 / 2 / support + 2, ace="+ace+", reservations, hold and return");
+    }
+    static void multiple(){
+        for(boolean losses:new boolean[]{false,true})for(boolean damaged:new boolean[]{false,true}){
+            setup();
+            base.missing=damaged?7:0;
+            int gap=damaged?130:65;
+            CampaignNode n2=new CampaignNode();n2.type="RADAR";n2.id=3;n2.zone=0;n2.pos=new Vec3(3100,65,0);
+            d.nodes.put(3,n2);
+            CampaignNode n3=new CampaignNode();n3.type="RADAR";n3.id=4;n3.zone=0;n3.pos=new Vec3(4600,65,0);
+            d.nodes.put(4,n3);
+            var one=new ServerPlayer(l,10);var two=new ServerPlayer(l,960);two.vehicle=2;
+            var three=new ServerPlayer(l,3200);three.vehicle=3;
+            for(int i=0;i<27;i++)new ServerPlayer(l,12+i).vehicle=4+i;
+            if(losses){
+                pac.disabled=n2.disabled=true;
+                d.air.losses.observe(d,pac,one.id); d.air.losses.observe(d,n2,two.id);
+            }
+            tick();
+            assert alive()==2&&AirCommand.free(d)==3&&d.air.readyAt(2)>d.clock;
+            assert !losses||orders()==1;
+            long first=d.clock;
+            while(d.clock+20<first+2*gap){tick();assert alive()==2;}
+            tick();
+            assert alive()==4&&AirCommand.free(d)==1&&d.air.readyAt(3)>d.clock;
+            assert orders()==0;
+            var aircraft=assigned();
+            assert aircraft.get(0).air.assigned.equals(one.id)&&aircraft.get(2).air.assigned.equals(two.id);
+            for(int j=1;j<4;j++)assert aircraft.get(j).air.departure-aircraft.get(j-1).air.departure>=gap;
+            for(var u:aircraft){u.air.airborneAt=d.clock;u.pos=u.home.add(0,220,0);}
+            for(int i=0;i<24;i++){tick();assert alive()==4;}
+            for(int i=0;i<2;i++)AirRoute.recall(l,d,aircraft.get(i));
+            tick();assert alive()==4&&AirCommand.free(d)==1;
+            aircraft.get(0).retired=true;tick();
+            assert alive()==5&&AirCommand.free(d)==0&&d.air.readyAt(4)>d.clock;
+            assert assigned().stream().anyMatch(u->three.id.equals(u.air.assigned));
+            System.out.println("PASS 30 pilots losses="+losses+" interval="+gap+" remaining="+AirCommand.free(d));
+        }
     }
     public static void main(String[]args){
-        losses();racks();waves(true);waves(false);
+        multiple();losses();racks();waves(true);waves(false);
         setup();
-        var p=new ServerPlayer(l,100);
+        var p=new ServerPlayer(l,100);p.pos=new Vec3(100,150,100);
         tick();assert alive()==0;
         p.onFoot=true;pac.pacEmptyAt=d.clock;tick();assert alive()==0;
         p.onFoot=false;tick();assert alive()==0; // Reloading is not a destruction event.
         p.onFoot=true;pac.pacRepairAt=9000;tick();assert alive()==0;
-        p.onFoot=false;tick();assert alive()==2;
+        p.pos=new Vec3(100,200,100);p.onFoot=false;tick();assert alive()==2;
         for(int i=0;i<29;i++)new ServerPlayer(l,120+i);
         for(int i=0;i<60;i++)tick();
         assert alive()==2;
@@ -293,11 +333,13 @@ public class RunAirport {
         assert p.id.equals(lead.hostile)&&lead.lastKnown.equals(p.pos);
         p.dead=true;d.air.died(d,p.id);
         var other=l.people.get(1);other.visible=true;AirRoute.boundary(l,d,lead);
-        assert other.id.equals(lead.hostile);
+        assert lead.task.equals("RETURN")&&lead.hostile==null; // Explicit assignment ends on death.
+        lead.task="INVESTIGATE";lead.air.assigned=null;lead.air.endAt=0;
+        AirRoute.scan(l,d,lead);assert other.id.equals(lead.hostile);
         other.pos=new Vec3(5100,200,300);AirRoute.boundary(l,d,lead);
         assert lead.task.equals("RETURN")&&lead.hostile==null;
         var wing=d.units.values().stream().filter(v->v!=lead).findFirst().orElseThrow();
-        wing.air.airborneAt=d.clock;
+        wing.air.airborneAt=d.clock;wing.air.assigned=null;
         lead.shipId=8;wing.shipId=17;lead.representation=wing.representation="LIVE";d.shipsChanged();
         assert AirRoute.allied(d.byShip(8),d.byShip(17))&&AirRoute.allied(wing,lead);
         assert !AirRoute.allied(lead,lead)&&!AirRoute.allied(lead,null);
@@ -328,10 +370,11 @@ public class RunAirport {
         setup();p=new ServerPlayer(l,100);pac.pacRepairAt=9000;tick();
         var retry=d.units.values().iterator().next();retry.air.airborneAt=d.clock;
         p.visible=true;AirRoute.scan(l,d,retry);assert retry.hostile!=null;
+        retry.air.assigned=null; // Lost contact during unassigned search.
         p.onFoot=true;AirRoute.scan(l,d,retry);assert retry.hostile==null&&retry.task.equals("INVESTIGATE");
         retry.air=AirMission.read(retry.air.save());
         p.onFoot=false;d.clock+=100;AirRoute.scan(l,d,retry);assert retry.hostile!=null&&retry.air.searchUntil==0;
-        p.onFoot=true;AirRoute.scan(l,d,retry);d.clock+=201;AirRoute.scan(l,d,retry);
+        retry.air.assigned=null;p.onFoot=true;AirRoute.scan(l,d,retry);d.clock+=201;AirRoute.scan(l,d,retry);
         assert retry.task.equals("RETURN")&&retry.hostile==null;
         setup();pac.pacRepairAt=9000;p=new ServerPlayer(l,10);
         base.missing=4095;tick();assert alive()==0;
@@ -350,7 +393,7 @@ public class RunAirport {
         }
         System.out.println("PASS 192 runway approaches, saved descent, parking and wingman exclusion");
         for(boolean airborne:new boolean[]{false,true}){
-            setup();CampaignCitySiege.air=airborne;
+            setup();CampaignCitySiege.air=airborne;d.config.set("bomber_cap",4);
             var zone=new SiegeZone(0,"A",400,600,65);
             d.air.take(l,d,4,0,zone);tick();int count=airborne?4:3;assert alive()==count;
             var old=d.air.save();d.air.take(l,d,4,0,zone);assert d.air.save().equals(old);
@@ -364,7 +407,7 @@ public class RunAirport {
             assert d.units.values().stream().noneMatch(u->u.alive()&&!u.task.equals("RETURN"));
         }
         setup();
-        var z=new SiegeZone(0,"A",400,600,65);
+        d.config.set("bomber_cap",4);var z=new SiegeZone(0,"A",400,600,65);
         d.air.take(l,d,4,0,z);d.air.suspend(l,d,4);tick();assert alive()==0;
         d.air.take(l,d,4,0,z);tick();assert alive()==0;
         d.air.finish(l,d,4);d.air.take(l,d,4,0,z);tick();assert alive()>=3;
@@ -394,6 +437,9 @@ def run():
         out=Path(td)
         for name in ("AirMission","AirRoute","AirRules","AirBase","AirCommand","NodeSortie","NodeResponse","CampaignNode"):
             text=(SRC/(name+".java")).read_text(encoding="utf8")
+            text=text.replace("CampaignRuntime.observer(", "Inputs.observer(").replace("CampaignRuntime.near(", "Inputs.near(")
+            text=text.replace("CampaignGepardGun.campaignSide(","Inputs.campaignSide(").replace("Airspace.assess(","Inputs.assess(")
+            text=text.replace("d.encounters.agl(p.getUUID())", "p.pos.y")
             if name=="NodeResponse":
                 # The synthetic server owns the actual CampaignSavedData; no MC DataStorage or VS world.
                 text=text.replace("CampaignSavedData.get(l)", "l.campaign")
