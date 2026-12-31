@@ -4,12 +4,11 @@ import com.simibubi.create.content.contraptions.AbstractContraptionEntity;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.ai.ground.GroundCrewHits;
 import com.yourname.radaraddon.munitions.AiCombatMass;
+import com.yourname.radaraddon.sfx.hit.HitSfxBridge;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.event.server.ServerStoppedEvent;
@@ -108,8 +107,7 @@ public final class GroundTurretArmor {
 			// SFX-HIT-1 card 3.2-6: ricochet event (client plays ours, or ANVIL_LAND 3.0/1.7 as fallback when switched off)
 			com.yourname.radaraddon.sfx.hit.HitSfxService.report(sl, com.yourname.radaraddon.vs2.ShipAnchor.storagePoint(sl, shipId, hit),
 					com.yourname.radaraddon.sfx.hit.HitSfxKind.RICOCHET,
-					com.yourname.radaraddon.sfx.hit.HitSfxMaterial.STEEL, big ? com.yourname.radaraddon.sfx.hit.HitSfxCaliber.LARGE
-							: com.yourname.radaraddon.sfx.hit.HitSfxCaliber.MEDIUM, com.yourname.radaraddon.sfx.hit.HitSfxEvent.ORIGIN_TURRET,
+					com.yourname.radaraddon.sfx.hit.HitSfxMaterial.STEEL, HitSfxBridge.caliber(projectile), com.yourname.radaraddon.sfx.hit.HitSfxEvent.ORIGIN_TURRET,
 					projectile.getDeltaMovement().length(), projectile, dir, null);   // VFX-HIT-1: direction for the visuals
 			RadarAddonMod.LOGGER.info("[GV-11] tank ship {}: round {} glanced off the {} at {}° from the face normal", shipId, kind, gun ? "gun" : "turret",
 					Math.round(Math.toDegrees(Math.acos(Math.min(1.0, cosIn)))));
@@ -135,20 +133,17 @@ public final class GroundTurretArmor {
 		sl.sendParticles(ParticleTypes.CRIT, hit.x, hit.y, hit.z, 24, 0.3, 0.3, 0.3, 0.6);
 		sl.sendParticles(ParticleTypes.LAVA, hit.x, hit.y, hit.z, 6, 0.2, 0.2, 0.2, 0.0);
 		sl.sendParticles(he ? ParticleTypes.EXPLOSION : ParticleTypes.LARGE_SMOKE, hit.x, hit.y, hit.z, he ? 2 : 6, 0.3, 0.3, 0.3, 0.02);
-		if (he) {
-			sl.playSound(null, BlockPos.containing(hit), SoundEvents.ANVIL_LAND, SoundSource.HOSTILE, 4.0F, 0.55F);   // HE: unchanged (its burst is the sound)
-		} else {
-			// SFX-HIT-1 card 3.2-6 (M7): kinetic big = penetration, small = non-penetration; fallback ANVIL_LAND 4.0/0.55.
-			// VFX-HIT-2 review 8.1-1: the turret blocks live in the contraption, not in any level the exit walk could read, so the
-			// spall starts at the back of the struck block's armour sphere (no mark either: the client finds no block there)
-			double exit = big ? com.yourname.radaraddon.sfx.hit.HitVfxMath.sphereExit(new double[]{hit.x, hit.y, hit.z},
-					new double[]{centre.x, centre.y, centre.z}, new double[]{dir.x, dir.y, dir.z}, BLOCK_R) : -1;
-			com.yourname.radaraddon.sfx.hit.HitSfxService.report(sl, com.yourname.radaraddon.vs2.ShipAnchor.storagePoint(sl, shipId, hit),
-					big ? com.yourname.radaraddon.sfx.hit.HitSfxKind.PENETRATE
-							: com.yourname.radaraddon.sfx.hit.HitSfxKind.NONPEN, com.yourname.radaraddon.sfx.hit.HitSfxMaterial.STEEL,
-					big ? com.yourname.radaraddon.sfx.hit.HitSfxCaliber.LARGE : com.yourname.radaraddon.sfx.hit.HitSfxCaliber.MEDIUM,
-					com.yourname.radaraddon.sfx.hit.HitSfxEvent.ORIGIN_TURRET, projectile.getDeltaMovement().length(), projectile, dir, null, exit);
-		}
+		// Only a large kinetic strike passes through. Bursting on the face is a stopped contact.
+		boolean penetrated = big && !he;
+		// VFX-HIT-2 review 8.1-1: the turret blocks live in the contraption, not in any level the exit walk could read, so the
+		// spall starts at the back of the struck block's armour sphere (no mark either: the client finds no block there)
+		double exit = penetrated ? com.yourname.radaraddon.sfx.hit.HitVfxMath.sphereExit(new double[]{hit.x, hit.y, hit.z},
+				new double[]{centre.x, centre.y, centre.z}, new double[]{dir.x, dir.y, dir.z}, BLOCK_R) : -1;
+		com.yourname.radaraddon.sfx.hit.HitSfxService.report(sl, com.yourname.radaraddon.vs2.ShipAnchor.storagePoint(sl, shipId, hit),
+				penetrated ? com.yourname.radaraddon.sfx.hit.HitSfxKind.PENETRATE
+						: com.yourname.radaraddon.sfx.hit.HitSfxKind.NONPEN, com.yourname.radaraddon.sfx.hit.HitSfxMaterial.STEEL,
+				HitSfxBridge.caliber(projectile),
+				com.yourname.radaraddon.sfx.hit.HitSfxEvent.ORIGIN_TURRET, projectile.getDeltaMovement().length(), projectile, dir, null, exit);
 		RadarAddonMod.LOGGER.info("[GV-11] tank ship {}: turret hit ({}) by {} at ({}, {}, {}), TAOV bar -{}%{}", shipId, gun ? "gun" : "turret", kind,
 				Math.round(hit.x), Math.round(hit.y), Math.round(hit.z), Math.round(fraction * 100.0), module);
 	}

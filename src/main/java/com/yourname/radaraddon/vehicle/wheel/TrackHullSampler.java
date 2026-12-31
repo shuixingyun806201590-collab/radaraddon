@@ -47,7 +47,17 @@ public final class TrackHullSampler {
 			ind.setHullShape(shape);
 		}
 		WheelBodyState pose = ind.lastState();
-		ind.setHullFace(shape == null || pose == null ? null : TrackHullFace.sample(shape, pose, new TrackCrushLevel(sl), System.nanoTime()));
+        TrackHullFace face = null;
+        if (shape!=null && pose!=null && Math.abs(pose.vel().dot(shape.heading(pose,true)))>TrackCrush.SPEED_MIN) {
+            TrackCrushLevel terrain = new TrackCrushLevel(sl);
+            face = TrackHullFace.sample(shape,pose,terrain,System.nanoTime());
+            // The normal queue drains after collision. Clear just the lower hull's next tick of fragile contacts first.
+            if (face!=null && pose.mass()>=TrackCrush.REF_MASS && pose.rot().m11>.8 && clearFragile(sl,terrain,pose,face)) {
+                ind.touchTerrain();
+                face = TrackHullFace.sample(shape, pose, new TrackCrushLevel(sl), System.nanoTime());
+            }
+        }
+        ind.setHullFace(face);
 		// GT-1 R3 巨型履带推平软方块（树叶等，TrackFoliage）：车身贴着的 + 运动方向前方的，不看速度 / 厚度；R4 碰到车身的树整棵推倒；拆法同碾压（不掉落）
 		if (shape != null && pose != null && ind.giantTrack()) {
 			TrackCrushLevel lv = new TrackCrushLevel(sl);
@@ -69,6 +79,34 @@ public final class TrackHullSampler {
 			}
 		}
 	}
+
+    private static boolean clearFragile(ServerLevel level, TrackCrushLevel terrain, WheelBodyState pose, TrackHullFace face) {
+        var points = face.front ? face.shape.front : face.shape.rear;
+        WheelVec dir = face.shape.heading(pose,face.front);
+        int broken = 0;
+        for (int i=0; i<points.length && broken<32; i+=3) {
+            if (points[i+1] >= face.shape.extent[1]+2) continue;
+            WheelVec p = pose.toWorld(new WheelVec(points[i],points[i+1],points[i+2]));
+            double approach = pose.pointVelocity(p).dot(dir);
+            if (!(approach>TrackCrush.SPEED_MIN)) continue;
+            double reach = Math.min(1.1,approach*.05+TrackCrush.HULL_LEAD);
+            int steps = (int)Math.ceil(reach/.2);
+            for (int j=0;j<=steps;j++) {
+                double d = j*reach/steps;
+                int x=(int)Math.floor(p.x+dir.x*d), y=(int)Math.floor(p.y), z=(int)Math.floor(p.z+dir.z*d);
+                if (!face.solid(x,y,z)) continue;
+                BlockPos pos = new BlockPos(x,y,z);
+                if (!terrain.loaded(x,y,z)) break;
+                var state = level.getBlockState(pos);
+                if (TrackCrushLevel.fragile(state) && TrackCrush.eligible(terrain.block(x,y,z,1))) {
+                    com.yourname.radaraddon.campaign.CampaignScars.noteBreak(level,pos,state);
+                    if (level.destroyBlock(pos,false)) broken++;
+                }
+                break;
+            }
+        }
+        return broken>0;
+    }
 
 	/** TC-1 巨型履带推树：车重心速度为推向、碰到那格为接触点；推倒了（或预算用完、这一 tick 先留着）→ true。 */
 	private static boolean gradeBlocks(ServerLevel sl, TrackCrushLevel lv, GiantGrade grade) {

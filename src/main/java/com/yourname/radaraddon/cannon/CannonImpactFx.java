@@ -1,5 +1,7 @@
 package com.yourname.radaraddon.cannon;
 
+import com.yourname.radaraddon.client.HitSfxClient;
+import com.yourname.radaraddon.sfx.hit.HitSfxRules;
 import com.yourname.radaraddon.sfx.hit.HitSfxKind;
 import com.yourname.radaraddon.sfx.hit.HitSfxMaterial;
 import net.minecraft.core.particles.BlockParticleOption;
@@ -40,10 +42,17 @@ public final class CannonImpactFx {
                 && (distant || light || !hit.gun().rapid() || hit.tracer() || hit.debris());
         var ammo=hit.ammo();
         var material=hit.material();
+        boolean armor = HitSfxRules.armor(hit.domain());
+        if (armor) {
+            HitSfxClient.armor(hit.domain(), hit.kind(), CannonImpact.caliber(hit.gun().caliberMm), at, 1);
+            if (hit.point().onShip() && distance < 16)
+                com.yourname.radaraddon.client.ClientPacketHooks.screenShake(
+                        new com.yourname.radaraddon.network.ScreenShakePacket((float)(.12*(1-Math.sqrt(distance)/4)),1),0);
+        }
         if (hit.kind()==HitSfxKind.RICOCHET) {
             var point=hit.point();
             CannonTraces.ricochet(hit,new Vec3(point.wx,point.wy,point.wz));
-            sound(hit,CannonAudioPacket.SKIP);
+            if (!armor) sound(hit,CannonAudioPacket.SKIP);
             if (distance<=CannonHitPacket.FX_RANGE*CannonHitPacket.FX_RANGE) {
                 Vec3 v=unit(hit.flight(),UP.scale(-1));
                 Vec3 face=unit(hit.normal(),UP);
@@ -69,7 +78,7 @@ public final class CannonImpactFx {
                 && burst!=CannonImpact.Burst.AIR && burst!=CannonImpact.Burst.INTERNAL && material!=HitSfxMaterial.WATER;
         if (burst==CannonImpact.Burst.NONE || burst==CannonImpact.Burst.CONTACT) {
             // The per-bore HE sample already contains the initial strike.
-            if (ammo!=CannonAmmo.HEI) sound(hit,CannonImpact.cue(hit.kind(),material));
+            if (!armor && ammo!=CannonAmmo.HEI) sound(hit,CannonImpact.cue(hit.kind(),material));
             if (skin && !distant) {
                 Vec3 v=unit(hit.flight(),UP.scale(-1));
                 Vec3 face=unit(hit.normal(),v.scale(-1));

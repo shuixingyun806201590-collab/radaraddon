@@ -38,6 +38,7 @@ final class FrontParty {
     FrontParty(FrontSector area,int side,FrontPlatoon troops,Map<Long,Long> done){
         this.area=area;this.side=side;this.troops=troops;this.done=done;e=area.edge();
         rally=new FrontRally(area);
+        troops.trench(area,side);
         int u=FrontApproach.rearMajor(e,area.from(),side)-area.from();
         int v=FrontApproach.rearMinor(area,area.from(),side)-area.line(area.from(),side);
         aheadX=-e.x(u,v)/15;aheadZ=-e.z(u,v)/15;
@@ -57,7 +58,7 @@ final class FrontParty {
         BlockPos p=new BlockPos(x,y,z);
         var b=c.getBlockState(p.below());
         if(!b.getFluidState().isEmpty() || b.getCollisionShape(c,p.below()).isEmpty()
-                || !FrontSurvey.grass(c.getBlockState(p)) || !FrontSurvey.grass(c.getBlockState(p.above())))return null;
+                || !FrontSurvey.open(c.getBlockState(p)) || !FrontSurvey.open(c.getBlockState(p.above())))return null;
         if(boards && !b.is(Blocks.SPRUCE_PLANKS) && !b.is(Blocks.DARK_OAK_PLANKS))return null;
         return p;
     }
@@ -310,7 +311,7 @@ final class FrontParty {
                 // Rotate guarded firing bays. A soldier with a live contact stays with
                 // the normal cover, leaning, friend-line and ammunition checks.
                 int sign=assaulting[i]?-side:side;
-                if(!inside(s,sign,6) || s.recentlyHurt())continue;
+                if(!inside(s,sign,6) || s.recentlyHurt() || troops.holdingStep(l,s))continue;
                 int here=e.major(s.getBlockX(),s.getBlockZ());
                 int u=area.clamp(here+((i+retries[i]++)%9)-4);
                 int m=area.line(u,sign);
@@ -371,7 +372,7 @@ final class FrontParty {
             int first=Math.floorMod((int)(time/100),limit);
             for(int i=0;i<limit;i++){
                 var s=troops.at((first+i)%limit);
-                if(s==null || (s.kind()!=SoldierKind.SNIPER && s.kind()!=SoldierKind.LMG))continue;
+                if(s==null || troops.holdingStep(l,s) || (s.kind()!=SoldierKind.SNIPER && s.kind()!=SoldierKind.LMG))continue;
                 int here=e.major(s.getBlockX(),s.getBlockZ());
                 if(area.clamp(here)!=here || Math.abs(e.minor(s.getBlockX(),s.getBlockZ())-area.line(here,side))>5)continue;
                 int k=area.exit(here,side),m=area.line(k,side);

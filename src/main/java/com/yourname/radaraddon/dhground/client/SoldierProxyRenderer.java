@@ -10,7 +10,9 @@ import it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
-import net.minecraft.client.renderer.LevelRenderer;
+import com.yourname.radaraddon.campaign.soldier.client.SoldierInstances;
+import com.yourname.radaraddon.campaign.soldier.client.SoldierStride;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
@@ -29,6 +31,8 @@ public final class SoldierProxyRenderer {
     private static final Int2ObjectOpenHashMap<SoldierProxy> group=new Int2ObjectOpenHashMap<>();
     private static final BufferBuilder buffer=new BufferBuilder(32768);
     private static final Matrix4f pose=new Matrix4f();
+    private static final ResourceLocation SOLID=new ResourceLocation("minecraft","textures/block/white_wool.png");
+    private static final SoldierInstances[] fallback=new SoldierInstances[9];
     private static final Vector3f muzzle=new Vector3f();
     private static final FrustumIntersection frustum=new FrustumIntersection();
     private static ClientLevel world;
@@ -53,7 +57,12 @@ public final class SoldierProxyRenderer {
     }
 
     @SubscribeEvent public static void unload(LevelEvent.Unload event){
-        if(event.getLevel()==world){world=null;group.clear();}
+        if(event.getLevel()==world){
+            world=null;group.clear();
+            RenderSystem.recordRenderCall(()->{
+                for(int i=0;i<fallback.length;i++)if(fallback[i]!=null){fallback[i].close();fallback[i]=null;}
+            });
+        }
     }
 
     @SubscribeEvent public static void render(RenderLevelStageEvent e){
@@ -80,8 +89,11 @@ public final class SoldierProxyRenderer {
             mc.gameRenderer.lightTexture().turnOnLightLayer();
             FarFxDepth.soldierShader();
             try{
+                SoldierProxyMesh.begin();
                 drawVisible(view,eye,now,heat);
+                SoldierInstances.flush(FarFxDepth.soldier);
             }finally{
+                SoldierInstances.clear();
                 VertexBuffer.unbind();
                 if(buffer.building())buffer.end().release();
                 mc.gameRenderer.lightTexture().turnOffLightLayer();
@@ -90,7 +102,6 @@ public final class SoldierProxyRenderer {
     }
 
     private static void drawVisible(Matrix4f view,Vec3 eye,double now,boolean heat){
-        var shader=FarFxDepth.soldier;
         for(var proxy:group.values()){
             if(world.getEntity(proxy.id)!=null)continue;
             double f=proxy.fraction(now);
@@ -99,22 +110,34 @@ public final class SoldierProxyRenderer {
             float distance=x*x+y*y+z*z;
             if(distance>640*640 || !frustum.testSphere(x,y+.8f,z,1.9f))continue;
             int stance=(proxy.flags>>5)&3;
-            if(stance==3)stance=0;
+            int side=proxy.flags&1;
             int light=heat?0:SoldierProxyLight.sample(world,BlockPos.containing(wx,wy+SoldierProxyLight.eye(stance),wz));
             float yaw=proxy.yaw0+(float)f*proxy.turn;
             pose.set(view).translate(x,y,z).rotateY((180-yaw)*Mth.DEG_TO_RAD);
-            var mesh=distance<=360*360?SoldierProxyMesh.get(proxy.kind,stance):null;
-            boolean ready=mesh!=null && mesh.draw(shader,pose,(proxy.flags>>1)&15,proxy.flags&1,light,heat);
-            if(ready && now>=proxy.flash)continue;
-            if(!buffer.building())buffer.begin(VertexFormat.Mode.QUADS,DefaultVertexFormat.NEW_ENTITY);
-            if(ready)mesh.muzzle(muzzle);
-            else silhouette(stance,proxy.flags&1,light,heat);
-            if(now<proxy.flash)box(muzzle.x,muzzle.y,muzzle.z,.15f,.14f,.23f,heat?0xffffff:0xffed9c,0,true);
+            var mesh=distance<=360*360?SoldierProxyMesh.get(proxy.kind,proxy.frame(stance,f,now)):null;
+            if(mesh==null && distance<=360*360)mesh=SoldierProxyMesh.get(proxy.kind,stance);
+            boolean ready=mesh!=null && mesh.draw(pose,(proxy.flags>>1)&15,side,light,heat);
+            if(!ready){
+                int base=stance==3?0:stance;
+                int key=base*2+side;
+                if(fallback[key]==null){
+                    buffer.begin(VertexFormat.Mode.QUADS,DefaultVertexFormat.NEW_ENTITY);
+                    silhouette(base,side,0,false);
+                    fallback[key]=new SoldierInstances(buffer.end());
+                }
+                fallback[key].append(pose,light,heat?3:2,SOLID);
+            }
+            if(now<proxy.flash){
+                if(fallback[6]==null){
+                    buffer.begin(VertexFormat.Mode.QUADS,DefaultVertexFormat.NEW_ENTITY);
+                    box(0,0,0,.15f,.14f,.23f,0xffed9c,0,true);
+                    fallback[6]=new SoldierInstances(buffer.end());
+                }
+                if(ready)mesh.muzzle(muzzle);
+                else muzzle.set(.17f,stance==2?.24f:stance==1?1.02f:1.38f,stance==2?-1.35f:-.97f);
+                fallback[6].append(pose.translate(muzzle),0,heat?3:2,SOLID);
+            }
         }
-        if(!buffer.building())return;
-        VertexBuffer.unbind();
-        shader.safeGetUniform("DrawMode").set(2);
-        BufferUploader.drawWithShader(buffer.end());
     }
 
     private static void silhouette(int stance,int side,int light,boolean heat){
@@ -143,7 +166,7 @@ public final class SoldierProxyRenderer {
             int r=(int)((rgb>>16)*k),g=(int)(((rgb>>8)&255)*k),b=(int)((rgb&255)*k);
             for(int j=0;j<4;j++){
                 int bits=corners[face*4+j];
-                buffer.vertex(pose,x+((bits&1)-.5f)*w,y+(((bits>>1)&1)-.5f)*h,z+((bits>>2)-.5f)*d)
+                buffer.vertex(x+((bits&1)-.5f)*w,y+(((bits>>1)&1)-.5f)*h,z+((bits>>2)-.5f)*d)
                         .color(r,g,b,255).uv(0,0).overlayCoords(emissive?1:0).uv2(light).normal(0,1,0).endVertex();
             }
         }
@@ -153,7 +176,10 @@ public final class SoldierProxyRenderer {
 final class SoldierProxy {
     final int id;
     int generation,flags,kind;
-    double x0,y0,z0,x,y,z,stamp=Double.NaN,flash;
+    double x0,y0,z0,x,y,z,stamp=Double.NaN,flash,raised,phase,step;
+    int frame(int stance,double fraction,double now){
+        return SoldierStride.frame(stance,now<raised,phase+step*fraction,step>.045 && now-stamp<SoldierSnapshot.INTERVAL+1);
+    }
     float yaw0,turn;
     SoldierProxy(int id){this.id=id;}
     double fraction(double now){return Mth.clamp((now-stamp)/SoldierSnapshot.INTERVAL,0,1);}
@@ -168,9 +194,12 @@ final class SoldierProxy {
         if(Double.isNaN(stamp) || Mth.lengthSquared(x-x0,y-y0,z-z0)>16*16){
             x0=x;y0=y;z0=z;yaw0=yaw;
         }
+        if(Double.isNaN(stamp))phase=(id&7)*.3;
+        else phase=(phase+step*f)%2.4;
+        step=Math.hypot(x-x0,z-z0);
         turn=Mth.wrapDegrees(yaw-yaw0);
         stamp=now;generation=next;kind=type;
         flags=(int)(sample>>>56);
-        if((flags&128)!=0)flash=now+1.6;
+        if((flags&128)!=0){flash=now+1.6;raised=now+7;}
     }
 }

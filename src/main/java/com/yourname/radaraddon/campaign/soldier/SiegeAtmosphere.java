@@ -135,6 +135,10 @@ public final class SiegeAtmosphere {
         if (delivery > 0) state(l).send(l, VOICE, delivery, at, at, 30);
     }
 
+    public static void charge(ServerLevel l, Vec3 pos) {
+        state(l).send(l, WHISTLE, 0, pos, pos, 120);
+    }
+
     static void shot(ServerLevel l, Vec3 a, Vec3 b, int detail) {
         if (l.players().isEmpty()) return;
         SiegeAtmosphere s = state(l);
@@ -143,7 +147,7 @@ public final class SiegeAtmosphere {
             double dx = r.x - a.x, dz = r.z - a.z;
             if (dx*dx + dz*dz < 145*145) r.record(now);
         }
-        s.send(l, SHOT, detail, a, b, 96);
+        s.send(l, SHOT, detail, a, b, 512);
     }
 
     private void send(ServerLevel l, int type, int detail, Vec3 a, Vec3 b, int range) {
@@ -157,13 +161,13 @@ public final class SiegeAtmosphere {
             Vec3 at = SoldierPlayers.at(l, p);
             if (at == null) continue;
             double dist = a.distanceToSqr(at);
-            if (type == SHOT && len > 0 && dist > range * range) {
+            if (type == SHOT && len > 0 && dist > 96 * 96) {
                 Vec3 ab = b.subtract(a);
                 double fraction = Math.min(1, Math.max(0, at.subtract(a).dot(ab) / len));
                 dist = at.distanceToSqr(a.add(ab.scale(fraction)));
             }
             if (dist > range * range || !viewers.computeIfAbsent(p.getUUID(), ignored -> new BattleBudget())
-                    .allow(now, type, detail)) continue;
+                    .allow(now, type, detail, type == SHOT && dist > 96 * 96)) continue;
             if (packet == null) packet = new SiegeFxPacket(type, detail, a, b, ++serial * 0x9e3779b9);
             ExtNetwork.sendToClient(p, packet);
             sent[type]++;

@@ -291,7 +291,17 @@ public final class TrackUnwind {
 
 	// ---- 状态 ----
 
-	public int state() { return state; }
+    boolean resting() {
+        if (freePending || state==NONE || state==DONE) return false;
+        if (freeOn) return freeCalm>=6 && drapedRest();
+        for (int e=0; e<2; e++) {
+            if (pbdActive(e) && (!follower || pbdCalm[e]<6)) return false;
+            if (!pbdActive(e) && Double.isFinite(curlU[e]) && !curlSettled[e]) return false;
+        }
+        return true;
+    }
+
+    public int state() { return state; }
 	/**
 	 * 链上第 j 块是环带上的第几块（断口后一块起：breakLink + GAP + j，取模）——开始时相位按 {@link TrackPlates} 的板相位给（{@link #begin}），
 	 * 就是记耐久的那第 k 块（画面 / 甩出的链条按它变暗）。

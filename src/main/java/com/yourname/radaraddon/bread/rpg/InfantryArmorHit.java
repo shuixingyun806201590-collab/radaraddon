@@ -26,6 +26,12 @@ public final class InfantryArmorHit {
                 GroundGuardCasualties::criticalBlock, ship -> breach(level, ship, round, owner));
     }
 
+    /** Only the projectile's actual loaded contact is passed to the ordinary hull / running gear resolver. */
+    public static int bundle(ServerLevel level,BlockHitResult hit,net.minecraft.world.phys.Vec3 direction,UUID owner){
+        return BreadRpgBlockBreak.apply(level,hit,direction,true,
+                GroundGuardCasualties::criticalBlock,ship->breach(level,ship,2,owner));
+    }
+
     private static void breach(ServerLevel level, Object ship, int round, UUID owner) {
         long actual = VsPhysics.shipId(ship);
         if (actual <= 0 || !VsPhysics.isShipInDimension(level, ship)

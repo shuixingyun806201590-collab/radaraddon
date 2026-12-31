@@ -4,6 +4,9 @@ import com.yourname.radaraddon.block.entity.MagazineBlockEntity;
 import com.yourname.radaraddon.combat.HitMarkerServer;
 import com.yourname.radaraddon.destruction.WeaponDestruction;
 import com.yourname.radaraddon.eo.OpticalLaserSources;
+import com.yourname.radaraddon.sfx.hit.HitSfxProbe;
+import com.yourname.radaraddon.sfx.hit.HitSfxRules;
+import com.yourname.radaraddon.sfx.hit.HitSfxService;
 import com.yourname.radaraddon.turret.TurretPen;
 import com.yourname.radaraddon.turret.TurretPenResult;
 import com.yourname.radaraddon.vs2.VsPhysics;
@@ -88,24 +91,28 @@ final class TankShot {
             }
             if (block == null) break;
             trace(level, limit);
+            long target = VsPhysics.shipId(VsPhysics.shipAt(block.storage(), block.pos()));
+            int domain = HitSfxService.vehicleDomain(level, target, HitSfxProbe.material(block.state()));
+            if (block.turret() != null && domain == HitSfxRules.NONE) domain = HitSfxRules.GROUND;
             if (path.kind != TankAmmoKind.APFSDS) {
-                if (path.kind != TankAmmoKind.HEFRAG) jet(level, block, dir);
-                impact(level, limit, dir);
+                boolean opened = path.kind != TankAmmoKind.HEFRAG && jet(level, block, dir);
+                impact(level, limit, dir, domain, opened);
                 return false;
             }
             double speed = path.velocity.length();
             TurretPenResult result = resolve(block, dir, speed, false, level.getRandom().nextDouble());
             if (result.outcome == TurretPen.BOUNCE) {
                 Vec3 reflected = dir.subtract(block.normal().scale(2 * dir.dot(block.normal()))).normalize();
-                TankEffects.emit(level, "bounce", spec.caliber(), path.kind, limit, reflected);
+                TankEffects.emit(level, "bounce", spec.caliber(), path.kind, limit, reflected, domain, false);
                 path.position = limit.add(block.normal().scale(.05));
                 path.velocity = reflected.scale(speed * .65);
                 path.distance -= limit.distanceTo(end);
                 mass *= .67;
                 return mass > .1 && speed > 2;
             }
-            impact(level, limit, dir);
-            if (result.outcome != TurretPen.PENETRATE || !block.pierce(mass * speed,shipId,operator)) return false;
+            boolean opened = result.outcome == TurretPen.PENETRATE && block.pierce(mass * speed,shipId,operator);
+            impact(level, limit, dir, domain, opened);
+            if (!opened) return false;
             mass = result.mass;
             layers++;
             start = limit.add(dir.scale(.002));
@@ -141,12 +148,14 @@ final class TankShot {
                 jet ? 9 : 8, 4, .3, .12, true, !jet, unbreakable, roll);
     }
 
-    private void jet(ServerLevel level, TankContact hit, Vec3 direction) {
+    private boolean jet(ServerLevel level, TankContact hit, Vec3 direction) {
+        boolean opened = false;
         // The jet's penetration energy is independent of the flight's residual velocity.
         Vec3 end = hit.point().add(direction.scale(path.kind == TankAmmoKind.ATGM ? 8 : 5));
         for (int i = 0; i < 7 && hit != null && mass > .1; i++) {
             TurretPenResult result = resolve(hit, direction, 14, true, 1);
             if (result.outcome != TurretPen.PENETRATE || !hit.pierce(mass * 14,shipId,operator)) break;
+            opened = true;
             mass = result.mass;
             Vec3 start = hit.point().add(direction.scale(.004));
             if (end.subtract(start).dot(direction) <= 0) break;
@@ -157,6 +166,7 @@ final class TankShot {
                     hurt(level, victim, 68 * spec.damageScale());
             }
         }
+        return opened;
     }
 
     private void spall(ServerLevel level, Vec3 start, Vec3 axis) {
@@ -182,7 +192,11 @@ final class TankShot {
     }
 
     private void impact(ServerLevel level, Vec3 point, Vec3 dir) {
-        TankEffects.emit(level, "impact", spec.caliber(), path.kind, point, dir);
+        impact(level, point, dir, HitSfxRules.NONE, false);
+    }
+
+    private void impact(ServerLevel level, Vec3 point, Vec3 dir, int domain, boolean opened) {
+        TankEffects.emit(level, "impact", spec.caliber(), path.kind, point, dir, domain, opened);
         if (!path.kind.explosionFlash()) return;
         double power = spec.damageScale() * switch (path.kind) {
             case HEFRAG -> 6;

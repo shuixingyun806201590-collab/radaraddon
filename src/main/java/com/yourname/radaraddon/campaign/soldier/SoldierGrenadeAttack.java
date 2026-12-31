@@ -20,6 +20,9 @@ public final class SoldierGrenadeAttack {
     private long observedAt = -1, activeSeenAt = -1;
     private SoldierGrenadeGate reservation;
     private BuildingBreachCoordinator breach;
+    private long bundleTarget;
+    private boolean reloading;
+    void reloading(boolean value){reloading=value;}
 
     public SoldierGrenadeAttack(SoldierMob body) { this.body = body; }
 
@@ -47,12 +50,16 @@ public final class SoldierGrenadeAttack {
             if (!permitted || (!body.hasGrenadeKit() && !state.released()) || squad == null
                     || reservation != squad.grenades || smokeBusy) { cancel(now); return; }
             if (!state.released()) {
-                LivingEntity enemy = breach!=null?null:SoldierGrenadeThrow.target(level, body, activeTarget);
-                if ((breach!=null?!breach.pending(body):enemy == null || !SoldierGrenadeRules.fresh(now, activeSeenAt))
+                LivingEntity enemy = breach!=null || bundleTarget!=0?null:SoldierGrenadeThrow.target(level, body, activeTarget);
+                if ((bundleTarget!=0?!body.hasBundle():breach!=null?!breach.pending(body):enemy == null || !SoldierGrenadeRules.fresh(now, activeSeenAt))
                         || !reservation.owns(body.getUUID(), now)) { cancel(now); return; }
                 if (state.due(now)) {
                     // The target and every arc / friendly check are redone on this release tick.
-                    SoldierGrenadePlan plan = breach!=null?SoldierGrenadeThrow.room(level,body,activePoint):SoldierGrenadeThrow.plan(level, body, enemy, predicted(activeTarget, activePoint, activeSeenAt, now));
+                    SoldierGrenadePlan plan;
+                    if(bundleTarget!=0){
+                        var fresh=SoldierBundleTarget.select(level,body,bundleTarget,reloading);
+                        plan=fresh==null?null:fresh.plan();
+                    }else plan = breach!=null?SoldierGrenadeThrow.room(level,body,activePoint):SoldierGrenadeThrow.plan(level, body, enemy, predicted(activeTarget, activePoint, activeSeenAt, now));
                     if (plan == null || !SoldierGrenadeThrow.toss(level, body, plan)) { cancel(now); return; }
                     if(breach!=null)breach.release(now);
                     state.commitRelease(now);
@@ -63,6 +70,18 @@ public final class SoldierGrenadeAttack {
             return;
         }
         body.syncGrenadeState();
+        if(body.kind()==SoldierKind.RPG){
+            if(!permitted || smokeBusy || squad==null || !body.hasBundle() || !state.ready(now)
+                    || Math.floorMod(now+body.getId(),SoldierGrenadeRules.CHECK_INTERVAL)!=0
+                    || !SoldierPathBudget.cover(now) || !squad.grenades.reserve(body.getUUID(),now))return;
+            reservation=squad.grenades;
+            var target=SoldierBundleTarget.select(level,body,0,reloading);
+            if(target==null || !state.begin(now)){clearReservation();return;}
+            bundleTarget=target.ship();
+            activePoint=target.plan().aim;
+            body.syncGrenadeState();
+            return;
+        }
         if(squad!=null && SquadTactics.of(squad).clearing(body)){
             if(!permitted || smokeBusy || !body.onGround() || Math.floorMod(now+body.getId(),5)!=0)return;
             var entry=SquadTactics.of(squad).breach;
@@ -105,6 +124,7 @@ public final class SoldierGrenadeAttack {
         if(breach!=null){breach.cancel(body);breach=null;}
         if (reservation != null) reservation.cancel(body.getUUID());
         reservation = null;
+        bundleTarget = 0;
         activeTarget = null;
         activePoint = null;
         activeSeenAt = -1;

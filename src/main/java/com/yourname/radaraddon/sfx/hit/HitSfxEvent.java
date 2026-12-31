@@ -5,18 +5,26 @@ package com.yourname.radaraddon.sfx.hit;
  * VFX-HIT-1 adds the geometry the visuals need: a ship anchor (TK-015 rule 1: shipId + shipyard point, 0 = not on a ship),
  * the incoming direction and the world-space face normal (unit, zero = unknown).
  * VFX-HIT-2 adds the struck block face in the hit's frame and the back face distance of a kinetic penetration.
- * Wire (protocol 3, {@link HitSfxBatchPacket}): byte kind, material, caliber, origin, count; ship anchor (ShipAnchorCodec:
+ * Wire (protocol 4, {@link HitSfxBatchPacket}): byte kind, material, caliber, origin, count; ship anchor (ShipAnchorCodec:
  * varlong shipId, double world x, y, z, then shipyard x, y, z when on a ship); float speed; 3 bytes direction, 3 bytes normal;
  * byte face (255 = unknown); byte exit (1/16 block, 255 = none).
  */
 public final class HitSfxEvent {
 	/** Where it came from: decides the vanilla fallback when the client turned the new sounds off (card 3.2-11). */
-	public static final int ORIGIN_GENERIC = 0, ORIGIN_TURRET = 1, ORIGIN_SOLDIER = 2;
+	public static final int ORIGIN_GENERIC = 0, ORIGIN_TURRET = 1, ORIGIN_SOLDIER = 2, ORIGIN_AUDIO = 3;
 
 	public final HitSfxKind kind;
 	public final HitSfxMaterial material;
 	public final HitSfxCaliber caliber;
 	public final int origin;
+	public final int domain;
+
+	/** Old untagged origins decode unchanged. The remaining six bits keep the original fallback. */
+	public static int tag(int origin, int domain) {
+		return (origin & 63) | (domain == 1 || domain == 2 ? domain << 6 : 0);
+	}
+
+	public int taggedOrigin() { return tag(origin, domain); }
 	/** World point (the ship anchor's fallback). */
 	public final double x, y, z;
 	public final float speed;
@@ -45,7 +53,8 @@ public final class HitSfxEvent {
 		this.kind = kind;
 		this.material = material;
 		this.caliber = caliber;
-		this.origin = origin;
+		this.origin = origin & 63;
+		this.domain = (origin >>> 6) <= 2 ? origin >>> 6 : 0;
 		this.count = Math.max(1, Math.min(255, count));
 		this.x = x;
 		this.y = y;

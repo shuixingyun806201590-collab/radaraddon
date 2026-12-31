@@ -8,6 +8,7 @@ import com.yourname.radaraddon.client.ImmediateMeshGuard;
 import com.yourname.radaraddon.client.ParticleWaterDepth;
 import com.yourname.radaraddon.init.ModSounds;
 import com.yourname.radaraddon.network.SiegeFxPacket;
+import com.yourname.radaraddon.dhground.client.FarFxDepth;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.GameRenderer;
@@ -58,10 +59,15 @@ public final class BattleEffects {
             impact(l, p);
         } else {
             if (LIVE.size() >= (p.type() == SHOT ? 54 : 64)) return;
-            if (p.type() == SHOT) {
+            Vec3 eye=Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
+            if (p.type() == SHOT && eye.distanceToSqr(p.from())<=96*96) {
                 var hit = com.yourname.radaraddon.vs2.WorldShipRayClip.clipWorldBlock(l, p.from(), p.to());
                 if (hit != null && hit.isInside()) return;
                 if (hit != null) p = BattleEffect.clip(p, hit.getLocation());
+            }
+            if (p.type()==SHOT) {
+                FarFxDepth.request();
+                if (INFANTRY.farShot(p)) sounds++;
             }
             BattleEffect e = new BattleEffect(p);
             LIVE.add(e);
@@ -126,7 +132,7 @@ public final class BattleEffects {
 
     private static void shot(ClientLevel l, BattleEffect e) {
         SiegeFxPacket p = e.cue;
-        if (e.age == 0 && !e.delegated) {
+        if (e.age == 0 && !e.delegated && Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().distanceToSqr(p.from())<=96*96) {
             Vec3 a = p.from();
             l.addParticle(ParticleTypes.SMOKE, a.x, a.y, a.z, 0, .024, 0);
             if (e.mg) l.addParticle(ParticleTypes.SMALL_FLAME, a.x, a.y, a.z, 0, .012, 0);
@@ -135,6 +141,7 @@ public final class BattleEffects {
     }
 
     private static void impact(ClientLevel l, SiegeFxPacket p) {
+        if (Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().distanceToSqr(p.to())>96*96)return;
         if (INFANTRY.impact(l, p)) sounds++;
         if ((p.detail() & HIT) != 0) {
             Vec3 a = p.to();
@@ -180,7 +187,9 @@ public final class BattleEffects {
             RenderSystem.depthMask(false);
             RenderSystem.enableBlend();
             RenderSystem.defaultBlendFunc();
-            RenderSystem.setShader(GameRenderer::getPositionColorShader);
+            FarFxDepth.request();
+            if(FarFxDepth.shadersReady())FarFxDepth.shader(false,0);
+            else RenderSystem.setShader(GameRenderer::getPositionColorShader);
             BufferBuilder buf = MESH.begin(VertexFormat.Mode.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
             int drawn = 0;
             for (BattleEffect e : LIVE) {

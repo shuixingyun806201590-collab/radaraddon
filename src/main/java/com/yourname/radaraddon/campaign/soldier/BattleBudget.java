@@ -5,13 +5,19 @@ import static com.yourname.radaraddon.network.SiegeFxPacket.*;
 /** Per viewer, including overlapping sieges. Save two of six shot slots for machine guns. */
 final class BattleBudget {
     private long tick = -1, voice, whistle, bed;
-    private int shots;
+    private int shots, distant;
 
     boolean allow(long now, int type, int flags) {
+        return allow(now,type,flags,false);
+    }
+
+    boolean allow(long now,int type,int flags,boolean far) {
         switch (type) {
             case DUST: case SHOT:
-                if (tick != now) { tick = now; shots = 0; }
+                if (tick != now) { tick = now; shots = distant = 0; }
                 if (shots >= ((flags & MG) != 0 ? 6 : 4)) return false;
+                if(far && distant>=2)return false;
+                if(far)distant++;
                 shots++;
                 return true;
             case VOICE:

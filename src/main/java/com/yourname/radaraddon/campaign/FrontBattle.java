@@ -147,7 +147,7 @@ final class FrontBattle {
             var floor=c.getBlockState(p.below());
             if(!floor.is(net.minecraft.world.level.block.Blocks.SPRUCE_PLANKS) &&
                     !floor.is(net.minecraft.world.level.block.Blocks.DARK_OAK_PLANKS))continue;
-            if(FrontSurvey.grass(c.getBlockState(p)) && FrontSurvey.grass(c.getBlockState(p.above())))boards.add(p);
+            if(FrontSurvey.open(c.getBlockState(p)) && FrontSurvey.open(c.getBlockState(p.above())))boards.add(p);
         }
         for(int i=0;i<count && !boards.isEmpty();i++){
             int k=area.post(i,count);

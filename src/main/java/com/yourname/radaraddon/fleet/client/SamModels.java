@@ -119,6 +119,17 @@ public final class SamModels {
   for(SamNode n:model)n.drawSoldierArray(p,out,light,overlay,level,values,n,0,masked);
   return true;
  }
+ private static final ThreadLocal<SamNode.Attachments> ITEMS=ThreadLocal.withInitial(SamNode.Attachments::new);
+ private static void dressed(SamNode root,SamNode body,PoseStack pose,MultiBufferSource source,RenderType cloth,String id,
+                             int itemRoot,int light,int overlay,int level,float[] frame,boolean masked,SamSoldierSuit suit,boolean specialist){
+  var items=ITEMS.get();
+  if(items.root!=0)items=new SamNode.Attachments();
+  items.root=itemRoot;
+  try{
+   root.drawSoldierArray(pose,source.getBuffer(cloth),light,overlay,level,frame,body,0,masked,suit,specialist,items);
+   items.draw(level,masked,source.getBuffer(RenderType.entityCutoutNoCull(texture(id))),light,overlay);
+  }finally{items.clear();}
+ }
  /** Outfit only. Use the regular drawDressed face, nose, weapon and atlas beneath the headgear. */
  public static boolean drawSuit(String id,SamSoldierSuit suit,boolean specialist,int itemRoot,float[] values,int level,
                                  float[] edges,PoseStack p,MultiBufferSource b,int light,int overlay,boolean masked){
@@ -128,8 +139,7 @@ public final class SamModels {
   SamNode root=rig.get(0);
   if(root.suitHat<0)root.suitHat=root.findSoldier("hat");
   if(root.suitHat<0)return false;
-  root.drawSoldierArray(p,b.getBuffer(suit.layer),light,overlay,level,values,root,0,masked,suit,specialist);
-  root.drawSoldierArray(p,b.getBuffer(RenderType.entityCutoutNoCull(texture(id))),light,overlay,level,values,root,itemRoot,masked);
+  dressed(root,root,p,b,suit.layer,id,itemRoot,light,overlay,level,values,masked,suit,specialist);
   if(masked||suit.visorLayer==null)return true;
   p.pushPose();
   try{
@@ -152,8 +162,7 @@ public final class SamModels {
   if(!root.sameSkeleton(body))return false;
   prepareSoldier(id,rig,edges);
   prepareSoldier(dress,mesh,edges);
-  root.drawSoldierArray(p,b.getBuffer(RenderType.entityCutoutNoCull(skin)),light,overlay,level,values,body,0,masked);
-  root.drawSoldierArray(p,b.getBuffer(RenderType.entityCutoutNoCull(texture(id))),light,overlay,level,values,root,itemRoot,masked);
+  dressed(root,body,p,b,RenderType.entityCutoutNoCull(skin),id,itemRoot,light,overlay,level,values,masked,null,false);
   return true;
  }
  /** SOLDIER-ANIM: per node, whether it is under the named node (the upper layer: "spine"); null while parsing. */

@@ -7,7 +7,13 @@ src="""import java.util.*;
 import java.nio.*;
 """ + s[s.index("final class FrozenBlockMesh"):s.index("    private final class Capture")] + """
     private final class Capture { Capture(Object model){} }
-""" + s[s.index("    static FrozenBlockMesh bake"):s.index("    void draw(")] + """
+""" + s[s.index("    private int cursor;"):s.index("    void draw(")] + """
+    static FrozenBlockMesh bake(TurretDebrisRenderPart data) {
+        if(data.cells.size()>4096)return null;
+        var mesh=new FrozenBlockMesh();
+        while(!mesh.captureSlice(data,Long.MAX_VALUE)) {}
+        return mesh.complete()?mesh:null;
+    }
     static void check(boolean ok) {if(!ok)throw new AssertionError();}
     public static void main(String[] args){
         var a=RenderType.solid();var b=RenderType.translucent();var c=RenderType.cutout();
@@ -19,6 +25,15 @@ import java.nio.*;
         check(m.batches.size()==2 && m.batches.get(0).gpu()==null && m.batches.get(1).gpu()!=null);
         check(m.batches.get(0).vertices().ids.equals(List.of(0,1,4)));
         check(m.batches.get(1).vertices().ids.equals(List.of(0,1,3)));
+        var slow=new TurretDebrisRenderPart();
+        for(int i=0;i<33;i++)slow.add(false,a,b);
+        var slicing=new FrozenBlockMesh();
+        check(!slicing.captureSlice(slow,0)&&slicing.vertices==0);
+        check(!slicing.captureSlice(slow,Long.MAX_VALUE)&&slicing.cachedCells==16);
+        check(!capturing&&!opaque.building()&&!sorted.building()&&BufferBuilder.outstanding==0);
+        check(!slicing.captureSlice(slow,Long.MAX_VALUE)&&slicing.cachedCells==32);
+        check(slicing.captureSlice(slow,Long.MAX_VALUE)&&slicing.cachedCells==33);
+        check(slicing.complete()&&slicing.sortedVertices==132&&slicing.vertices==264);
         var bad=new TurretDebrisRenderPart();bad.add(false,a,b);bad.add(false,new RenderType());
         Minecraft.fail=true;
         try{bake(bad);throw new AssertionError();}catch(IllegalStateException expected){}

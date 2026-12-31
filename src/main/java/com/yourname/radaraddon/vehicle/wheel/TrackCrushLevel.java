@@ -11,6 +11,9 @@ import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.IronBarsBlock;
+import net.minecraft.world.level.block.SignBlock;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -62,7 +65,7 @@ public final class TrackCrushLevel implements TrackCrushWorld, TreeWorld {
 		if (!loaded(x, y, z)) return false;
 		cursor.set(x, y, z);
 		BlockState st = level.getBlockState(cursor);
-		return !st.isAir() && !st.getCollisionShape(level, cursor).isEmpty();
+		return !st.isAir() && (!st.getCollisionShape(level,cursor).isEmpty() || softContact(st));
 	}
 
 	@Override
@@ -72,7 +75,7 @@ public final class TrackCrushLevel implements TrackCrushWorld, TreeWorld {
 		BlockState st = level.getBlockState(cursor);
 		if (st.isAir()) return 0.0;
 		VoxelShape shape = st.getCollisionShape(level, cursor);
-		return shape.isEmpty() ? 0.0 : shape.max(Direction.Axis.Y);
+		return shape.isEmpty() ? (softContact(st) ? 1 : 0) : shape.max(Direction.Axis.Y);
 	}
 
 	@Override
@@ -81,9 +84,29 @@ public final class TrackCrushLevel implements TrackCrushWorld, TreeWorld {
 		BlockPos p = new BlockPos(x, y, z);
 		BlockState st = level.getBlockState(p);
 		boolean air = st.isAir();
-		boolean solid = !air && !st.getCollisionShape(level, p).isEmpty();
-		return new TrackCrushBlock(true, VsPhysics.shipAt(level, p) != null, air, !st.getFluidState().isEmpty(), st.hasBlockEntity(), solid,
-				st.getDestroySpeed(level, p), thick, terrain(st), guarded(p), st.is(BlockTags.LOGS) || st.is(Blocks.BEE_NEST));
+		boolean fragile = fragile(st);
+        boolean solid = !air && (fragile || !st.getCollisionShape(level,p).isEmpty());
+        // Only a stock sign may carry text data. Never exempt containers, machinery or modded sign entities.
+        boolean sign = st.getBlock() instanceof SignBlock && st.is(BlockTags.ALL_SIGNS)
+                && BuiltInRegistries.BLOCK.getKey(st.getBlock()).getNamespace().equals("minecraft");
+		return new TrackCrushBlock(true, VsPhysics.shipAt(level, p) != null, air, !st.getFluidState().isEmpty(), st.hasBlockEntity() && !sign, solid,
+				st.getDestroySpeed(level,p), fragile ? 1 : thick, terrain(st), guarded(p), st.is(BlockTags.LOGS) || st.is(Blocks.BEE_NEST),fragile);
+    }
+
+    private static boolean softContact(BlockState state) {
+        if (state.getBlock() instanceof SignBlock || state.is(Blocks.COBWEB)) return true;
+        String id = BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath();
+        return id.equals("barbed_wire") || id.equals("razor_wire") || id.equals("concertina_wire");
+    }
+
+    static boolean fragile(BlockState state) {
+        if (state.isAir()) return false;
+        String id = BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath();
+        if (id.contains("armor") || id.contains("armour") || id.contains("reinforced")) return false;
+        return state.is(Blocks.IRON_BARS) || state.is(Blocks.GLASS_PANE) || state.getBlock() instanceof IronBarsBlock
+                || state.is(BlockTags.FENCES) || state.is(BlockTags.FENCE_GATES) || state.is(BlockTags.WALLS)
+                || state.is(Blocks.CHAIN) || state.is(Blocks.END_ROD) || state.is(Blocks.LIGHTNING_ROD)
+                || id.equals("iron_fence") || id.equals("thin_post") || id.equals("metal_post") || softContact(state);
 	}
 
 	/** TR-6 G R1 天然地形方块（土堆 / 山坡的料）：泥土类、沙、天然石头（含深板岩 / 下界岩）、菌岩、砂砾、黏土、泥巴、雪块、灵魂沙土、末地石、方解石。 */

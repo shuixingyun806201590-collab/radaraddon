@@ -14,6 +14,14 @@
     }
   ],
   "uniforms": [
+    { "name":"FogStart", "type":"float", "count":1, "values":[0] },
+    { "name":"FogEnd", "type":"float", "count":1, "values":[100000] },
+    { "name":"FogColor", "type":"float", "count":4, "values":[0,0,0,1] },
+    { "name":"FogShape", "type":"int", "count":1, "values":[0] },
+    { "name":"IViewRotMat", "type":"matrix3x3", "count":9, "values":[1,0,0,0,1,0,0,0,1] },
+    { "name":"FieldHorizon", "type":"float", "count":1, "values":[0] },
+    { "name":"RainFog", "type":"float", "count":4, "values":[0,0,0,0] },
+    { "name":"RainGrade", "type":"float", "count":4, "values":[0,1,1,1] },
     {
       "name": "ModelViewMat",
       "type": "matrix4x4",

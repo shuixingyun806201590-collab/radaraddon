@@ -36,6 +36,10 @@ public abstract class MixinEntityRiderRainNoWait {
     private boolean radaraddon$rain(Level level, BlockPos pos, Operation<Boolean> original) {
         if ((Object) this instanceof ServerPlayer player && level instanceof ServerLevel server
                 && FlightPassengerRead.missingRainCell(player, server, pos)) return false;
+        if (level.isClientSide) {
+            int wet = com.yourname.radaraddon.campaign.soldier.SoldierRain.sample((Entity)(Object)this, level, pos);
+            if (wet >= 0) return wet != 0;
+        }
         return original.call(level, pos);
     }
 }

@@ -219,13 +219,15 @@ public final class RcwsRoundService {
         if (block) {
             if (hit.shipId()>0 && com.yourname.radaraddon.eventplatform.EventPlatform.protectedHull(
                     level, hit.shipId(), round.ownShip, round.owner)) return false;
+            // Read the struck face before a successful shot leaves air at that address.
+            var material = com.yourname.radaraddon.sfx.hit.HitSfxProbe.material(level, hit.blockPos(), null);
             if (round.weapon == RcwsRound.MG) {
                 RcwsGuns.chipSoft(level, p0, hit);
             } else {
                 RcwsShellFlight.impact(level, round, hit);
             }
             byte kind = hit.kind() == WorldShipRayKind.SHIP ? RcwsImpactPacket.SHIP : RcwsImpactPacket.BLOCK;
-            hitSfx(level, round, hit);
+            hitSfx(level, round, hit, material);
             sendImpact(level, round, hit.location(), kind);
             return false;
         }
@@ -245,17 +247,20 @@ public final class RcwsRoundService {
     }
 
     /** SFX-HIT-1 card 3.2-8: MG = SMALL, logical cannon = MEDIUM (its GENERIC_EXPLODE stays on top, L8); steel = NONPEN, else SURFACE. */
-    private static void hitSfx(ServerLevel level, RcwsRound round, WorldShipRayHit hit) {
-        com.yourname.radaraddon.sfx.hit.HitSfxMaterial m = com.yourname.radaraddon.sfx.hit.HitSfxProbe.material(level, hit.blockPos(), null);
+    private static void hitSfx(ServerLevel level, RcwsRound round, WorldShipRayHit hit,
+                               com.yourname.radaraddon.sfx.hit.HitSfxMaterial m) {
         if (m == null) return;   // not loaded / no block: nothing
         // VFX-HIT-1 review 8.1-1: the ray hit is a world point; on a ship send its shipyard point so the hit carries the ship anchor
         net.minecraft.world.phys.Vec3 at = com.yourname.radaraddon.vs2.ShipAnchor.storagePoint(level, hit.shipId(), hit.location());
         net.minecraft.world.phys.Vec3 dir = round.velMps == null ? null : new net.minecraft.world.phys.Vec3(round.velMps.x(), round.velMps.y(), round.velMps.z());
+        int domain = com.yourname.radaraddon.sfx.hit.HitSfxService.vehicleDomain(level, hit.shipId(), m);
+        boolean opened = domain != 0 && level.isLoaded(hit.blockPos()) && level.getBlockState(hit.blockPos()).isAir();
         com.yourname.radaraddon.sfx.hit.HitSfxService.report(level, at,
+                opened ? com.yourname.radaraddon.sfx.hit.HitSfxKind.PENETRATE :
                 m == com.yourname.radaraddon.sfx.hit.HitSfxMaterial.STEEL ? com.yourname.radaraddon.sfx.hit.HitSfxKind.NONPEN
                         : com.yourname.radaraddon.sfx.hit.HitSfxKind.SURFACE, m,
                 round.weapon == RcwsRound.MG ? com.yourname.radaraddon.sfx.hit.HitSfxCaliber.SMALL : com.yourname.radaraddon.sfx.hit.HitSfxCaliber.MEDIUM,
-                com.yourname.radaraddon.sfx.hit.HitSfxEvent.ORIGIN_GENERIC, speedBpt(round), null,
+                com.yourname.radaraddon.sfx.hit.HitSfxEvent.tag(com.yourname.radaraddon.sfx.hit.HitSfxEvent.ORIGIN_GENERIC, domain), speedBpt(round), null,
                 dir, com.yourname.radaraddon.sfx.hit.HitSfxService.faceNormal(level, at, hit.blockPos(), dir));   // VFX-HIT-2 review 8.1-2: the struck face
     }
 

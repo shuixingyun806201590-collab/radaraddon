@@ -1,5 +1,10 @@
 package com.yourname.radaraddon.aps;
 
+import com.yourname.radaraddon.sfx.hit.HitSfxCaliber;
+import com.yourname.radaraddon.sfx.hit.HitSfxKind;
+import com.yourname.radaraddon.sfx.hit.HitSfxMaterial;
+import com.yourname.radaraddon.sfx.hit.HitSfxRules;
+import com.yourname.radaraddon.sfx.hit.HitSfxService;
 import com.yourname.radaraddon.IffRegistry;
 import com.yourname.radaraddon.combat.CombatRangeConfig;
 import com.yourname.radaraddon.compat.taov.TaovAllyIff;
@@ -247,6 +252,11 @@ public final class CiwsVsTargeting {
                 WeaponFxGate.leaveBlockFx();
             }
             if (!queued) noDamage(level, shipId, debited, "cell_refused_" + via, worldHit);
+            else {
+                // A queued contact does not prove the plate was opened.
+                int domain = aircraft ? HitSfxRules.AIRFRAME : HitSfxService.vehicleDomain(level, shipId, HitSfxMaterial.STEEL);
+                HitSfxService.armorSound(level, Vec3.atCenterOf(hull), domain, HitSfxKind.NONPEN, HitSfxCaliber.MEDIUM);
+            }
         } catch (Throwable t) {
             long now = System.currentTimeMillis();
             if (now >= nextHitFailLogMs) {

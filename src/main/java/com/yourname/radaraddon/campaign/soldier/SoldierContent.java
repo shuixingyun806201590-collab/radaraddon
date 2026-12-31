@@ -27,13 +27,15 @@ public final class SoldierContent {
     public static final ResourceLocation GRENADE_ID = new ResourceLocation("radaraddon", "soldier_grenade");
     public static EntityType<SoldierGrenadeEntity> GRENADE;
     public static EntityType<SoldierSmokeCloud> CLOUD;
-    public static net.minecraft.world.item.Item KIT_PROP, FLASH_PROP, SMOKE_PROP;
+    public static net.minecraft.world.item.Item KIT_PROP, FLASH_PROP, SMOKE_PROP, AT_BUNDLE;
     private SoldierContent() {}
 
     @SubscribeEvent
     public static void register(RegisterEvent e) {
         e.register(Registries.ITEM, h -> {
             h.register(new ResourceLocation("radaraddon", "gas_mask"), new GasMaskItem());
+            AT_BUNDLE = new SoldierThrowableItem();
+            h.register(new ResourceLocation("radaraddon","at_bundle_grenade"), AT_BUNDLE);
             KIT_PROP = new SoldierThrowableItem();
             h.register(new ResourceLocation("radaraddon","mechanized_kit_prop"), KIT_PROP);
             FLASH_PROP = new SoldierThrowableItem();

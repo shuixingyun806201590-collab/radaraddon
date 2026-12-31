@@ -10,6 +10,25 @@ import net.minecraft.world.phys.Vec3;
 final class GroundGuardRoute {
     private GroundGuardRoute() {}
 
+    // Reject the full swept disk, including a half-block margin at the outer corners.
+    static boolean roomToTurn(GroundGuardState s, GroundModel m, com.yourname.radaraddon.ai.ground.GroundState hull) {
+        double radius = Math.hypot(m.length,m.width)*.5+.55;
+        double floor = s.terrain.ground(hull.x(),hull.z());
+        if (!Double.isFinite(floor) || Math.abs(hull.y()-floor)>m.height) return false;
+        var pos = new BlockPos.MutableBlockPos();
+        for (int x=(int)Math.floor(hull.x()-radius); x<=hull.x()+radius; x++) {
+            for (int z=(int)Math.floor(hull.z()-radius); z<=hull.z()+radius; z++) {
+                double dx=x+.5-hull.x(), dz=z+.5-hull.z();
+                if (dx*dx+dz*dz>radius*radius) continue;
+                var chunk = s.level.getChunkSource().getChunkNow(x>>4,z>>4);
+                if (chunk==null || !s.level.getWorldBorder().isWithinBounds(pos.set(x,(int)floor,z))) return false;
+                double y=s.terrain.ground(x+.5,z+.5);
+                if (!(Math.abs(y-floor)<.65) || !chunk.getFluidState(pos.set(x,(int)Math.floor(y)-1,z)).isEmpty()) return false;
+            }
+        }
+        return true;
+    }
+
     static boolean clear(GroundGuardState s, GroundModel model, Vec3 end, double limit) {
         Vec3 from = s.center;
         Vec3 delta = flat(end.subtract(from));

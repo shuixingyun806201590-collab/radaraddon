@@ -171,6 +171,24 @@ public final class FarFxDepth {
         soldier.safeGetUniform("MeshPlanes").set(0f,0f);
         soldier.safeGetUniform("DhPlanes").set(0f,0f);
         soldier.safeGetUniform("AlphaCutoff").set(0f);
+        atmosphere(soldier);
+    }
+    private static void atmosphere(ShaderInstance sh) {
+        var mc=Minecraft.getInstance();
+        var air=com.yourname.radaraddon.weather.client.WeatherAtmosphere.distant();
+        float rain=mc.level==null?0:mc.level.getRainLevel(mc.getFrameTime());
+        float weight=Math.max(air.rainWeight,rain*.88f);
+        if(air.rainWeight>0){
+            sh.safeGetUniform("RainFog").set(air.red,air.green,air.blue,weight);
+            sh.safeGetUniform("RainGrade").set(air.near,air.far,air.saturation,air.brightness);
+        }else{
+            float[] fog=RenderSystem.getShaderFogColor();
+            sh.safeGetUniform("RainFog").set(fog[0],fog[1],fog[2],weight);
+            sh.safeGetUniform("RainGrade").set(42f,380f,1f-rain*.2f,1f-rain*.12f);
+        }
+        float end=RenderSystem.getShaderFogEnd();
+        boolean open=end<4096 && end>=mc.gameRenderer.getRenderDistance()-.1f && RenderSystem.getShaderFogStart()>=end*.65f;
+        sh.safeGetUniform("FieldHorizon").set(open?Math.max(768f,end*2f):0f);
     }
     private static void bind(ShaderInstance shader, float cutoff) {
         var main = Minecraft.getInstance().getMainRenderTarget();
@@ -185,6 +203,7 @@ public final class FarFxDepth {
                 solid ? solidFar : mesh != 0 ? far : 0f);
         shader.safeGetUniform("FxViewport").set((float)main.viewWidth, (float)main.viewHeight);
         shader.safeGetUniform("AlphaCutoff").set(cutoff);
+        if(shader==soldier || shader==color || shader==tex)atmosphere(shader);
         // user 12-02: DH's terrain hides far effects too (this frame's DH depth, taken once a frame)
         if (!dhTaken) captureDh(Minecraft.getInstance().getFrameTime());
         int dh = dhTexture();

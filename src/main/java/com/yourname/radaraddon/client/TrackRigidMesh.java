@@ -118,13 +118,58 @@ final class TrackRigidMesh {
 
     void draw(PoseStack.Pose pose, VertexConsumer out, int light, int overlay, float r, float g, float b, float a,
               Matrix4f modelView, Matrix4f projection) {
-        capture(pose, out, light, overlay, r, g, b, a, modelView, projection, null, 0);
+        emit(pose,out,light,overlay,r,g,b,a,modelView,projection,null,0,false);
+    }
+
+    // Model generation owns this map. A cached leaf has no world/consumer references.
+    private final java.util.WeakHashMap<Object,Leaf> leaves=new java.util.WeakHashMap<>();
+
+    private static final class Leaf {
+        final Matrix4f pose=new Matrix4f(), view=new Matrix4f(), projection=new Matrix4f();
+        final Matrix3f normal=new Matrix3f();
+        float[] data;
+        int visible;
+        boolean observed;
+    }
+
+    void drawCached(Object owner,PoseStack.Pose pose,VertexConsumer out,int light,int overlay,
+                    float r,float g,float b,float a,Matrix4f mv,Matrix4f projection) {
+        Leaf leaf=leaves.get(owner);
+        if (leaf==null) {
+            if (leaves.size()>=96 || faces()>256) {draw(pose,out,light,overlay,r,g,b,a,mv,projection);return;}
+            leaves.put(owner,leaf=new Leaf());
+        }
+        if (!leaf.observed || !leaf.pose.equals(pose.pose()) || !leaf.normal.equals(pose.normal())
+                || !leaf.view.equals(mv) || !leaf.projection.equals(projection)) {
+            leaf.observed=true;
+            leaf.pose.set(pose.pose()); leaf.normal.set(pose.normal());
+            leaf.view.set(mv); leaf.projection.set(projection);
+            leaf.visible=-1;
+            draw(pose,out,light,overlay,r,g,b,a,mv,projection);
+        } else if (leaf.visible<0) {
+            if (leaf.data==null) leaf.data=new float[faces()*16];
+            leaf.visible=emit(pose,out,light,overlay,r,g,b,a,mv,projection,leaf.data,0,true);
+        } else {
+            int at=0;
+            while(at<leaf.visible) {
+                int uvAt=(int)leaf.data[at++];
+                float nx=leaf.data[at++],ny=leaf.data[at++],nz=leaf.data[at++];
+                for(int v=0;v<4;v++,uvAt+=2) {
+                    out.vertex(leaf.data[at++],leaf.data[at++],leaf.data[at++],r,g,b,a,uv[uvAt],uv[uvAt+1],overlay,light,nx,ny,nz);
+                }
+            }
+        }
     }
 
     int faces() { return normals.length; }
 
     int capture(PoseStack.Pose pose, VertexConsumer out, int light, int overlay, float r,float g,float b,float a,
                 Matrix4f modelView, Matrix4f projection,float[] data,int at) {
+        return emit(pose,out,light,overlay,r,g,b,a,modelView,projection,data,at,false);
+    }
+
+    private int emit(PoseStack.Pose pose,VertexConsumer out,int light,int overlay,float r,float g,float b,float a,
+                     Matrix4f modelView,Matrix4f projection,float[] data,int at,boolean indexed) {
         int mask=0;
         Matrix4f matrix = pose.pose();
         Matrix3f rotation = pose.normal();
@@ -137,7 +182,8 @@ final class TrackRigidMesh {
             }
             rotation.transform(normals[i], normal);
             if(data!=null) {
-                mask |= 1 << i;
+                if(indexed) data[at++]=i*8;
+                else mask |= 1 << i;
                 data[at++]=normal.x; data[at++]=normal.y; data[at++]=normal.z;
             }
             for (int k = i*4; k < i*4+4; k++) {
@@ -146,7 +192,7 @@ final class TrackRigidMesh {
                 out.vertex(p.x,p.y,p.z,r,g,b,a,uv[k*2],uv[k*2+1],overlay,light,normal.x,normal.y,normal.z);
             }
         }
-        return mask;
+        return indexed ? at : mask;
     }
 
     void replay(VertexConsumer out,int light,int overlay,float r,float g,float b,float a,

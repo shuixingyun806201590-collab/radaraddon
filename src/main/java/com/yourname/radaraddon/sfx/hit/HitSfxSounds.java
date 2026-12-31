@@ -10,7 +10,7 @@ import net.minecraftforge.registries.RegistryObject;
 
 /**
  * SFX-HIT-1 sound events (new ids only; files in assets/radaraddon/sounds/hit, entries in sounds.json).
- * 81 events: {ricochet, penetrate, nonpen} x calibre x layer, surface x calibre x {wood, earth, water, concrete} x layer,
+ * 81 existing events and 54 vehicle contacts. Existing events: {ricochet, penetrate, nonpen} x calibre x layer, surface x calibre x {wood, earth, water, concrete} x layer,
  * flyby x calibre x {sub, super} x layer. Played without vanilla attenuation (the client sets the gain), so variable range.
  */
 public final class HitSfxSounds {
@@ -27,6 +27,10 @@ public final class HitSfxSounds {
 						for (HitSfxMaterial m : surface) reg(HitSfxRules.eventName(k, c, m, l));
 					} else {
 						reg(HitSfxRules.eventName(k, c, HitSfxMaterial.STEEL, l));
+						if (!k.flyby()) {
+							reg(HitSfxRules.armorEvent(HitSfxRules.GROUND, k, c, l));
+							reg(HitSfxRules.armorEvent(HitSfxRules.AIRFRAME, k, c, l));
+						}
 					}
 				}
 			}

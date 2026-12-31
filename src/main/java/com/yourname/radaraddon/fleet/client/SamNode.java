@@ -130,9 +130,20 @@ public final class SamNode {
  }
  /** Soldier LOD lists (PL-016 S8): level i keeps quads whose longest edge is at least edges[i]; built once per model load. */
  private List<float[]>[] soldierQuads,maskedHat;
+ private boolean[][] soldierFlat;
+ private SamNode matchedBody;
+ private void drawPart(int level,boolean masked,PoseStack.Pose pose,VertexConsumer out,int light,int overlay){
+  var list=soldierFaces(level,masked);
+  if(list.isEmpty())return;
+  boolean[] flat=list==quads?quadsFlat:soldierQuads!=null&&level>=0&&level<soldierQuads.length&&list==soldierQuads[level]
+          ?soldierFlat[level]:null;
+  SamMeshVertices.draw(list,flat,pose,out,light,overlay);
+ }
  void soldierLod(float[] edges){soldierLod(edges,null);}
  void soldierLod(float[] edges,java.util.function.UnaryOperator<List<float[]>> fit){
   soldierQuads=lods(quads,edges);
+  soldierFlat=new boolean[edges.length][];
+  for(int i=0;i<edges.length;i++)soldierFlat[i]=soldierQuads[i]==quads?quadsFlat:SamMeshVertices.precomputeFlat(soldierQuads[i]);
   maskedHat=fit!=null&&"hat".equals(name)?lods(fit.apply(quads),edges):null;
   for(SamNode child:children)child.soldierLod(edges,fit);
  }
@@ -198,22 +209,50 @@ public final class SamNode {
  }
  /** SOLDIER-ANIM: draws with the given track values (9 floats a node at soldierIndex) on the rest; same transform as drawSoldier. */
  boolean sameSkeleton(SamNode other){
+  if(other==matchedBody)return true;
   if(!name.equals(other.name)||children.size()!=other.children.size())return false;
   for(int i=0;i<children.size();i++)if(!children.get(i).sameSkeleton(other.children.get(i)))return false;
+  matchedBody=other;
   return true;
  }
  void drawSoldierArray(PoseStack p,VertexConsumer out,int light,int overlay,int level,float[] v){
   drawSoldierArray(p,out,light,overlay,level,v,this,0);
+ }
+ // The second material may invalidate the first consumer. Save just its attachment transforms.
+ static final class Attachments {
+  private static final class Part {
+   SamNode node;
+   final PoseStack.Pose pose=new PoseStack().last();
+  }
+  private final List<Part> parts=new ArrayList<>();
+  int root,count;
+  void keep(SamNode node,PoseStack.Pose pose){
+   if(count==parts.size())parts.add(new Part());
+   Part part=parts.get(count++);
+   part.node=node;
+   part.pose.pose().set(pose.pose());
+   part.pose.normal().set(pose.normal());
+  }
+  void draw(int level,boolean masked,VertexConsumer out,int light,int overlay){
+   for(int i=0;i<count;i++){
+    Part part=parts.get(i);
+    part.node.drawPart(level,masked,part.pose,out,light,overlay);
+   }
+  }
+  void clear(){
+   for(int i=0;i<count;i++)parts.get(i).node=null;
+   root=count=0;
+  }
  }
  // Always transform on the source skeleton. The optional second tree supplies only the visible faces.
  void drawSoldierArray(PoseStack p,VertexConsumer out,int light,int overlay,int level,float[] v,SamNode mesh,int from){
   drawSoldierArray(p,out,light,overlay,level,v,mesh,from,false);
  }
  void drawSoldierArray(PoseStack p,VertexConsumer out,int light,int overlay,int level,float[] v,SamNode mesh,int from,boolean masked){
-  drawSoldierArray(p,out,light,overlay,level,v,mesh,from,masked,null,false);
+  drawSoldierArray(p,out,light,overlay,level,v,mesh,from,masked,null,false,null);
  }
  void drawSoldierArray(PoseStack p,VertexConsumer out,int light,int overlay,int level,float[] v,SamNode mesh,int from,boolean masked,
-                       SamSoldierSuit suit,boolean specialist){
+                       SamSoldierSuit suit,boolean specialist,Attachments items){
   // The original head and nose keep their own atlas and pivot underneath the new hat.
   boolean originalFace=from>0&&("head".equals(name)||"nose".equals(name));
   if(soldierEnd<=from&&!originalFace&&children.isEmpty())return;
@@ -234,9 +273,11 @@ public final class SamNode {
   if(suit!=null&&from==0){
    suit.draw(name,children.isEmpty(),specialist,masked,level,p.last(),out,light,overlay);
   }else if(soldierIndex>=from||originalFace){
-   SamMeshVertices.draw(mesh.soldierFaces(level,masked),p.last(),out,light,overlay);
+   mesh.drawPart(level,masked,p.last(),out,light,overlay);
   }
-  for(int i=0;i<children.size();i++)children.get(i).drawSoldierArray(p,out,light,overlay,level,v,mesh.children.get(i),from,masked,suit,specialist);
+  if(items!=null && (soldierIndex>=items.root || "head".equals(name)||"nose".equals(name))
+          && !soldierFaces(level,masked).isEmpty())items.keep(this,p.last());
+  for(int i=0;i<children.size();i++)children.get(i).drawSoldierArray(p,out,light,overlay,level,v,mesh.children.get(i),from,masked,suit,specialist,items);
   if(!still)p.popPose();
  }
  /** SOLDIER-ANIM: this node and its children are the spine's subtree (the upper layer); marks by soldierIndex. */

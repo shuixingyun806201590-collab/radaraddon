@@ -63,10 +63,11 @@ class RandomSource extends Random {
     RandomSource(){super(40);}
 }
 enum SoundSource {HOSTILE}
-enum SoundEvent {BODY,METAL,WOOD,DIRT,LEAF,BOUNCE,NEAR,FAR,ROAR,REPLY,MOVE,ALARM,CHARGE;
+class FarFxDepth {static void request(){}}
+enum SoundEvent {REPORT,BODY,METAL,WOOD,DIRT,LEAF,BOUNCE,NEAR,FAR,ROAR,REPLY,MOVE,ALARM,CHARGE;
     SoundEvent get(){return this;}}
 class ModSounds {
-    static SoundEvent INFANTRY_IMPACT_BODY=SoundEvent.BODY,INFANTRY_IMPACT_METAL=SoundEvent.METAL,
+    static SoundEvent INFANTRY_SHOT_FAR=SoundEvent.REPORT, INFANTRY_IMPACT_BODY=SoundEvent.BODY,INFANTRY_IMPACT_METAL=SoundEvent.METAL,
         INFANTRY_IMPACT_WOOD=SoundEvent.WOOD,INFANTRY_IMPACT_DIRT=SoundEvent.DIRT,
         INFANTRY_IMPACT_FOLIAGE=SoundEvent.LEAF,INFANTRY_RICOCHET_HARD=SoundEvent.BOUNCE,
         ASSAULT_WHISTLE=SoundEvent.NEAR,ASSAULT_WHISTLE_FAR=SoundEvent.FAR,INFANTRY_CHARGE_ROAR=SoundEvent.ROAR;
@@ -146,6 +147,14 @@ class Check extends RadarAudioClient implements Flags {
         enabled=false;dust(HIT,3);
         check(fallback.size()==1&&fallback.get(0).id()==SoundEvent.BODY&&pcm.size()==3);
         enabled=true;ticks(1);
+        int reports=pcm.size();
+        for(int x:new int[]{32,512,120,190,200,220})
+            BattleEffects.accept(new SiegeFxPacket(SHOT,0,new Vec3(x,0,0),origin,4));
+        check(pcm.size()==reports+2 && last().id()==SoundEvent.REPORT && last().x()==190);
+        ticks(1);
+        BattleEffects.accept(new SiegeFxPacket(SHOT,0,new Vec3(380,0,0),origin,6));
+        check(pcm.size()==reports+3 && last().x()==380);
+        ticks(8);
     }
     static void materials(){
         route(SoundType.GRASS,BlockTags.DIRT,SoundEvent.DIRT);
@@ -271,6 +280,7 @@ def run():
     probe = probe.replace("net.minecraft.world.level.block.", "")
     sounds = sorted(set(re.findall(r"SoundType\.(\w+)", probe)) | {"STONE"})
     rules = body("sfx/hit/HitSfxRules").split("public static HitSfxKind kind")[0]
+    rules = rules[:rules.index("public static String armorEvent")] + rules[rules.index("public static final double SPEED_OF_SOUND_BPT"):]
     src = "\n".join([
         "import java.util.*;", STUBS, "interface Flags {" + "".join(flags) + "}",
         "record SiegeFxPacket(int type,int detail,Vec3 from,Vec3 to,int seed) implements Flags {}",

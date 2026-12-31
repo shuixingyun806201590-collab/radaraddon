@@ -130,6 +130,7 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 	}
 	private BoneCache current;
 	private boolean perspectiveCull, farRow;
+    private int lod;
 	// Render-thread scratch. Only rigid leaves use this, so no nested calls can overwrite a parent.
 	private final PoseStack leaf = new PoseStack();
 	private final org.joml.Quaternionf turn = new org.joml.Quaternionf();
@@ -251,13 +252,16 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 				&& com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(be.getLevel()) && !ShaderPipelineCompat.packInUse()
 				&& !ShaderPipelineCompat.shadowPass();
 		farRow = false;
+            lod = 0;
 		if (perspectiveCull) {
 			var projection = RenderSystem.getProjectionMatrix();
 			if (projection.m23() == -1f && projection.m33() == 0f) {
 				eye.set(RenderSystem.getModelViewMatrix()).mul(poseStack.last().pose());
 				float scale = (float) Math.sqrt(eye.m02()*eye.m02() + eye.m12()*eye.m12() + eye.m22()*eye.m22());
 				// Account for optics/FOV, scaled ships and the closer end of the belt.
-				farRow = scale > 0f && -eye.m32() > scale * (be.rowCells() + 32f * Math.max(1f, Math.abs(projection.m11()) / 1.42f));
+				float distance = scale>0 ? (-eye.m32()/scale-be.rowCells())/Math.max(1f,Math.abs(projection.m11())/1.42f) : 0;
+                lod = distance>76 ? 2 : distance>28 ? 1 : 0;
+                farRow = lod!=0;
 			}
 		}
 		for (int i = 0; i < TrackBones.NAMES.length; i++)
@@ -267,7 +271,7 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 			linkCount=0;
 			if (be.isLeader()) {
 				long started = traceStart!=0 ? System.nanoTime() : 0L;
-				linkCount=layoutLoop(be,partialTick,packedLight);
+				linkCount=layoutRow(be,partialTick,packedLight);
 				TrackPlateCache.rows++;
 				if (farRow) TrackPlateCache.farRows++;
 				if (started!=0) TrackPlateCache.layoutNs += System.nanoTime()-started;
@@ -311,7 +315,55 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 	 * 排尾格：读整排各格的减震与两端端轮偏移，求环带，把 N 块履带板（右侧坐标 → 本格模型空间，左侧 z / 角取反）存进本帧数组；
 	 * 每块的光照取它正上方那一格。返回块数。TR-6 H R1 ③ 板按排尾格的板相位摆（第 k 块 = 服务端记耐久的第 k 块），按各自耐久变暗、跟着履带走。
 	 */
-	private int layoutLoop(TrackBlockEntity be, float partial, int ownLight) {
+	private int layoutRow(TrackBlockEntity be,float partial,int light) {
+        if (current==null || leadShip<=0 || be.unwind()!=null)
+            return layoutLoop(be,partial,light);
+        int n=be.rowCells();
+        if (n<1 || n>16) return layoutLoop(be,partial,light);
+        long stamp=MunitionFrameClock.frameNanos();
+        double phase=be.renderPhase(partial);
+        long key=(leadShip*31+n)*31+be.activeDrop();
+        key=key*31+be.loopOpts(n==1 ? be : be.rowCell(0));
+        if (cellLight.length<n) cellLight=new int[n];
+        if (cellBelt.length<n) cellBelt=new double[n];
+        for (int i=0;i<n;i++) {
+            TrackBlockEntity cell=i==n-1 ? be : be.rowCell(i);
+            if (cell==null || cell.beltOff() || cell.endGone() || !(cell.roadHp()>0)
+                    || !(cell.beltHp()>0) || !(cell.endHp()>0)) return layoutLoop(be,partial,light);
+            double lift=TrackPose.lift(be.kind(),cell.renderCompression(partial),cell.renderHydro(partial));
+            key=key*31+System.identityHashCode(cell.getBlockState());
+            key=key*31+cell.endDy();
+            key=key*31+cell.endDz();
+            key=key*31+Math.round(lift*(lod==0 ? 256 : 16));
+            cellBelt[i]=cell.beltHp();
+        }
+        var row=TrackPlateCache.existing(be);
+        int count=row==null ? 0 : row.reusable(key,phase,stamp,lod);
+        if (count>0 && count<=linkY.length) {
+            plates=TrackPlateCache.row(be,leadShip,stamp,count);
+            if (plates!=null) {
+                plates.restore(linkY,linkZ,linkRot);
+                unwindDrawn=false;
+                for (int i=0;i<n;i++) {
+                    var cell=i==n-1 ? be : be.rowCell(i);
+                    cellLight[i]=cell==null || cell.getLevel()==null ? light : LevelRenderer.getLightColor(cell.getLevel(),cell.getBlockPos());
+                }
+                double sign=be.rightSide() ? 1 : -1;
+                for (int k=0;k<count;k++) {
+                    int index=cellOf(linkZ[k]*sign,n);
+                    linkLight[k]=cellLight[index];
+                    linkShade[k]=shade(Math.min(be.leaderPlateHp(k),cellBelt[index]));
+                    linkHide[k]=false;
+                }
+                return count;
+            }
+        }
+        count=layoutLoop(be,partial,light);
+        if (plates!=null && count>0 && !unwindDrawn) plates.remember(key,phase,stamp,count,linkY,linkZ,linkRot);
+        return count;
+    }
+
+    private int layoutLoop(TrackBlockEntity be, float partial, int ownLight) {
 		WheelKind kind = be.kind();
 		int n = Math.max(1, be.rowCells());
 		boolean live = com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(be.getLevel());
@@ -613,7 +665,11 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 		if (!repeat) {
 			// TR-4 负重轮 / 端轮按耐久变暗
 			float s = "road".equals(name) ? roadShade : "idler".equals(name) || "sprocket".equals(name) ? endShade : 1f;
-			if (mesh != null) drawLeaf(poseStack, bone, mesh, buffer, packedLight, packedOverlay, red*s, green*s, blue*s, alpha);
+			if (mesh!=null && !isReRender && perspectiveCull && mesh.faces()>=24 && alpha==1f) {
+                leafPose(poseStack,bone);
+                mesh.drawCached(be,leaf.last(),buffer,packedLight,packedOverlay,red*s,green*s,blue*s,alpha,
+                        RenderSystem.getModelViewMatrix(),RenderSystem.getProjectionMatrix());
+            } else if (mesh != null) drawLeaf(poseStack, bone, mesh, buffer, packedLight, packedOverlay, red*s, green*s, blue*s, alpha);
 			else super.renderRecursively(poseStack, be, bone, renderType, bufferSource, buffer, isReRender, partialTick, packedLight,
 					packedOverlay, red * s, green * s, blue * s, alpha);
 			return;

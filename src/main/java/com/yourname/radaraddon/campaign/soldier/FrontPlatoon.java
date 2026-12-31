@@ -21,6 +21,29 @@ public final class FrontPlatoon implements SoldierGroup {
     public final FrontRoster roster;
     private long seen=-1000,activeUntil,clock;
     private final int base;
+    private FrontSector trench;
+    private int side;
+    private long nextSignal;
+    private ServerLevel fieldLevel;
+    public void trench(FrontSector trench,int side){this.trench=trench;this.side=side;}
+    boolean posted(SoldierMob m){
+        if(trench==null || m.front!=this || m.frontMarch!=null || !m.onFront() || !FIELD.contains(m))return false;
+        var edge=trench.edge();
+        int k=edge.major(m.getBlockX(),m.getBlockZ());
+        if(trench.clamp(k)!=k)return false;
+        int minor=edge.minor(m.getBlockX(),m.getBlockZ());
+        for(int sign:new int[]{side,-side})
+            if(Math.abs(minor-trench.line(k,sign))<=trench.width(k,sign))return true;
+        return false;
+    }
+    public boolean holdingStep(ServerLevel l,SoldierMob m){
+        return posted(m) && FieldWorks.onStep(l,m);
+    }
+    void signalCharge(ServerLevel l,SoldierMob m,long now){
+        if(trench==null || now<nextSignal || !valid(now))return;
+        nextSignal=now+300;
+        SiegeAtmosphere.charge(l,m.position());
+    }
     private com.yourname.radaraddon.campaign.CityDefense patrol;
     public void patrol(com.yourname.radaraddon.campaign.CityDefense pair){patrol=pair;}
     private int offset(int q){return patrol!=null && q==1?patrol.first.template().size():q*5;}
@@ -78,6 +101,8 @@ public final class FrontPlatoon implements SoldierGroup {
     }
     public void close(){
         remember();
+        if(fieldLevel!=null && trench!=null)FieldWorks.finishTrench(fieldLevel,base,squads.length);
+        fieldLevel=null;
         for(var s:live){FIELD.remove(s);if(s.isAlive())s.discard();}
         live.clear();Arrays.fill(posts,null);activeUntil=-1;
     }
@@ -123,7 +148,7 @@ public final class FrontPlatoon implements SoldierGroup {
         s.smokeSpent = (roster.smokeSpent & (1 << q)) != 0;
         s.setHealth(roster.watch.health(i));
         if(!l.addFreshEntity(s))return false;
-        FIELD.add(s);live.add(s);posts[i]=s;squads[q].size++;
+        fieldLevel=l;FIELD.add(s);live.add(s);posts[i]=s;squads[q].size++;
         return true;
     }
     public void watch(SoldierMob s,List<BlockPos> path,long now){
@@ -154,6 +179,7 @@ public final class FrontPlatoon implements SoldierGroup {
         if(s instanceof FriendlySoldier ally){ally.goalX=x;ally.goalZ=z;}
         else if(s instanceof SiegeSoldier foe){foe.goalX=x;foe.goalZ=z;}
         s.frontMarch=new FrontMarch(path,true,now);
+        s.frontMarch.charge=true;
         return true;
     }
     public SoldierSquad squad(SoldierBody b){return squads[b.squad()-base];}

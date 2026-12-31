@@ -24,7 +24,7 @@ final class BattleEffect {
 
     double progress(float partial) {
         double clock = age + partial;
-        if (Double.isNaN(firstFrame)) firstFrame = clock;
+        if (Double.isNaN(firstFrame)) firstFrame = Math.min(clock,.05);
         return Math.max(0, Math.min(1, (clock - firstFrame) / duration));
     }
 

@@ -21,7 +21,7 @@ public final class HitSfxThrottle {
 	public HitSfxThrottle(int max) { this.max = Math.max(1, max); }
 
 	static String key(HitSfxEvent e) {
-		return e.kind.ordinal() + "|" + e.material.ordinal() + "|" + e.caliber.ordinal() + "|" + e.origin + "|"
+		return e.kind.ordinal() + "|" + e.material.ordinal() + "|" + e.caliber.ordinal() + "|" + e.taggedOrigin() + "|"
 				+ (long) Math.floor(e.x / 2.0) + "|" + (long) Math.floor(e.y / 2.0) + "|" + (long) Math.floor(e.z / 2.0);
 	}
 

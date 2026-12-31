@@ -27,7 +27,6 @@ final class TurretDebrisRenderPart {
     final int renderId;
     final long[] baseline=new long[15],cached=new long[15];
     int samples;
-    boolean attempted;
     FrozenBlockMesh mesh;
     long bakeNs;
     final org.joml.Quaternionf orientation;
@@ -51,29 +50,63 @@ final class TurretDebrisRenderPart {
         sy=(float)part.y().length();
         sz=(float)part.z().length();
         world=new TurretDebrisRenderWorld(level);
-        for(var cell:part.cells())world.setBlock(cell.pos(),cell.state(),0);
-        for(var cell:part.cells()){
+    }
+
+    private int stage,index,direct,blank;
+    private static final boolean PROBE=Boolean.getBoolean("radaraddon.probeDebrisSkins");
+    private final Set<BlockState> sampled=new HashSet<>();
+    private FrozenBlockMesh pending;
+
+    boolean ready(){return stage==4;}
+
+    void advance(boolean fast,long deadline) {
+        var cells=part.cells();
+        if (stage<3) {
+            for (int n=0;n<32 && index<cells.size() && System.nanoTime()<deadline;n++) {
+                var cell=cells.get(index++);
+                if (stage==0) world.stage(cell);
+                else if (stage==1) restore(cell);
+                else resolve(cell);
+            }
+            if (index==cells.size()) {
+                index=0;
+                if (++stage==3 && direct+blank>0) LogUtils.getLogger().debug("[debris-skin] id={} direct={} fallback={}",renderId,direct,blank);
+            }
+            return;
+        }
+        if (stage!=3) return;
+        if (!fast || cells.size()<8 || cells.size()>4096) { stage=4; return; }
+        try {
+            if (pending==null) pending=new FrozenBlockMesh();
+            if (!pending.captureSlice(this,deadline)) return;
+            if (pending.complete()) mesh=pending;
+        } catch(RuntimeException | LinkageError error) {
+            LogUtils.getLogger().warn("[FrozenMesh] capture unavailable, retaining per-cell drawing",error);
+        }
+        pending=null;
+        stage=4;
+    }
+
+    private void restore(TurretDebrisCell cell){
             // The replay path consumes paint slots directly, without a ticking BE or client-world material lookup.
             if(ReplayMaterialCapture.isCopycat(cell.state())&&!cell.visual().isEmpty()
                     && (cell.visual().contains("Material")||cell.visual().contains("material_data"))
-                    && CopycatPreviewModelData.isAvailable())continue;
-            if(!(cell.state().getBlock() instanceof EntityBlock factory))continue;
+                    && CopycatPreviewModelData.isAvailable())return;
+            if(!(cell.state().getBlock() instanceof EntityBlock factory))return;
             try {
                 BlockEntity be=factory.newBlockEntity(cell.pos(),cell.state());
-                if(be==null)continue;
+                if(be==null)return;
                 if(be instanceof com.simibubi.create.foundation.blockEntity.SmartBlockEntity smart)smart.markVirtual();
                 be.setLevel(world);
                 if(!cell.visual().isEmpty())be.load(cell.visual().copy());
                 entities.put(cell.pos(),be);
+                world.stage(be);
             } catch(RuntimeException error) {
                 com.mojang.logging.LogUtils.getLogger().warn("[debris] Cannot restore visual data for {}, using block model",cell.state(),error);
             }
-        }
-        world.setBlockEntities(entities.values());
-        world.runLightEngine();
-        Set<BlockState> sampled=new HashSet<>();
-        int direct=0,blank=0;
-        for(var cell:part.cells()){
+    }
+
+    private void resolve(TurretDebrisCell cell){
             BlockEntity be=entities.get(cell.pos());
             try {
                 if(ReplayMaterialCapture.isCopycat(cell.state())){
@@ -82,8 +115,8 @@ final class TurretDebrisRenderPart {
                         ModelData paint=CopycatPreviewModelData.forCopycat(cell.state(),slots);
                         models.put(cell.pos(),paint);
                         direct++;
-                        if(sampled.size()<8&&sampled.add(cell.state()))probe(entity,cell,paint,slots);
-                        continue;
+                        if(PROBE&&sampled.size()<8&&sampled.add(cell.state()))probe(renderId,cell,paint,slots);
+                        return;
                     }
                     blank++;
                 }
@@ -95,9 +128,6 @@ final class TurretDebrisRenderPart {
                 models.put(cell.pos(),ModelData.EMPTY);
                 com.mojang.logging.LogUtils.getLogger().warn("[debris] Cannot resolve model data for {}, using default",cell.state(),error);
             }
-        }
-        if(direct+blank>0)LogUtils.getLogger().info("[debris-skin] client id={} cells={} direct={} fallback={} adapter={}",
-                entity,part.cells().size(),direct,blank,CopycatPreviewModelData.isAvailable());
     }
 
     // Once on cache creation, at most eight distinct states per part. Never inspect a live world.

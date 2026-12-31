@@ -124,12 +124,38 @@ public final class FieldWorks {
         return l.getBlockState(p.below()).getBlock() instanceof StairBlock;
     }
 
+    static boolean trenchPost(SoldierMob m,SoldierSquad squad){
+        return squad!=null && squad.id==m.squad() && m.front!=null && m.front.posted(m)
+                && m.front.squad(m)==squad;
+    }
+    static boolean onStep(ServerLevel l,SoldierMob m){
+        var changes=edits.get(l);
+        if(changes==null)return false;
+        for(int y=0;y<=1;y++){
+            Change c=changes.get(m.blockPosition().below(y));
+            if(c!=null && c.platformSquad==m.squad())return true;
+        }
+        return false;
+    }
+    // A recessed post can have an earthen side step. Require an actual timber walk
+    // in the same cross section before permitting a temporary platform there.
+    private static boolean boards(ServerLevel l,BlockPos feet){
+        for(int dx=-2;dx<=2;dx++)for(int dz=-2;dz<=2;dz++){
+            if(dx!=0 && dz!=0)continue;
+            var b=l.getBlockState(feet.offset(dx,-1,dz));
+            if(b.is(Blocks.SPRUCE_PLANKS) || b.is(Blocks.DARK_OAK_PLANKS))return true;
+        }
+        return false;
+    }
     boolean platform(ServerLevel l,SoldierMob m,int town,Vec3 threat,long now,double distance){
-        if(town<0 || threat==null || m.squad()<0 || !m.onGround() || m.isPassenger() || m.isInWater()
+        boolean trenchPost=m.front!=null && m.front.posted(m);
+        if(m.front!=null && !trenchPost || town<0 && !trenchPost || threat==null || m.squad()<0 || !m.onGround() || m.isPassenger() || m.isInWater()
                 || working(m) || m.bleedingOut() || m.traverse.active())return false;
+        if(trenchPost)town=-1;
         BlockPos p=m.blockPosition();
         if(Math.abs(m.getY()-p.getY())>.001 || !allowed(l,m,p) || !l.getBlockState(p).isAir()
                 || !SoldierGrenadeWorld.loaded(l,m.position(),m.position(),2)
+                || trenchPost && !boards(l,p)
                 || !l.getBlockState(p.below()).isFaceSturdy(l,p.below(),Direction.UP) || passage(l,p))return false;
         var changes=edits.computeIfAbsent(l,k->new HashMap<>());
         var prior=changes.get(p);
@@ -151,9 +177,9 @@ public final class FieldWorks {
         double fraction=Math.min(1,6/range);
         int h=rise(i->l.noCollision(m,standing.expandTowards(0,i*.5,0)),i->{
             if(i==0)return false; // Centre ray already hit the near wall.
-            if(!SoldierPathBudget.ray(now,3,distance))return false;
+            if(!SoldierPathBudget.ray(now,trenchPost?1:3,distance))return false;
             Vec3 high=eye.add(0,i*.5,0),axis=threat.subtract(high).scale(fraction);
-            for(int side=-1;side<=1;side++){
+            for(int side=trenchPost?0:-1;side<=(trenchPost?0:1);side++){
                 var ray=WorldShipRayClip.clip(l,high,high.add(axis.yRot((float)Math.toRadians(25*side))),0);
                 if(ray==null || !ray.miss())return false;
             }
@@ -165,6 +191,7 @@ public final class FieldWorks {
         BlockState before=prior==null?l.getBlockState(p):prior.before;
         if(!l.setBlock(p,put,3))return false;
         changes.put(p,new Change(town,m.side(),before,put,m.squad()));
+        if(trenchPost)m.getNavigation().stop();
         m.setPos(m.getX(),p.getY()+h*.5,m.getZ());
         m.resetFallDistance();
         m.swing(InteractionHand.MAIN_HAND);
@@ -208,12 +235,16 @@ public final class FieldWorks {
         if(work.isEmpty())pending.remove(l);
     }
 
-    public static void finish(ServerLevel l,int town){
+    static void finishTrench(ServerLevel l,int base,int count){
+        finish(l,-1,base,count);
+    }
+    public static void finish(ServerLevel l,int town){finish(l,town,0,0);}
+    private static void finish(ServerLevel l,int town,int base,int count){
         var changes=edits.get(l);
         if(changes==null)return;
         changes.entrySet().removeIf(e->{
             Change c=e.getValue();BlockPos p=e.getKey();
-            if(c.town!=town)return false;
+            if(c.town!=town || count>0 && (c.platformSquad<base || c.platformSquad>=base+count))return false;
             if(!restore(l,p,c))pending.computeIfAbsent(l,k->new HashMap<>()).put(p,c);
             return true;
         });

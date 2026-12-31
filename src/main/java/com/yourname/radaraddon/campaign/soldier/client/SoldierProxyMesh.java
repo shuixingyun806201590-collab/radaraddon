@@ -6,18 +6,19 @@ import com.yourname.radaraddon.campaign.soldier.SoldierKind;
 import com.yourname.radaraddon.campaign.soldier.SoldierLod;
 import com.yourname.radaraddon.campaign.soldier.SoldierRigPlan;
 import com.yourname.radaraddon.fleet.client.SamModels;
-import net.minecraft.client.renderer.ShaderInstance;
 import net.minecraft.resources.ResourceLocation;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
 import java.nio.ByteOrder;
 
-/** A single frozen frame per kind and stance. Uniform variants share the same two buffers. */
+/** Sparse keyframes shared by every visible squad. Uniform variants share the same two buffers. */
 public final class SoldierProxyMesh {
-    private static final SoldierProxyMesh[][] CACHE=new SoldierProxyMesh[SoldierKind.COUNT][3];
+    private static final SoldierProxyMesh[][] CACHE=new SoldierProxyMesh[SoldierKind.COUNT][SoldierStride.SIZE];
     private static final BufferBuilder body=new BufferBuilder(65536), kit=new BufferBuilder(32768);
-    private final VertexBuffer uniform, equipment;
+    private final SoldierInstances uniform, equipment;
+    private static int builds;
+    public static void begin(){builds=2;}
     private final ResourceLocation equipmentSkin;
     private final Vector3f muzzle;
 
@@ -36,6 +37,7 @@ public final class SoldierProxyMesh {
     public static SoldierProxyMesh get(int kind,int stance){
         var cached=CACHE[kind][stance];
         if(cached!=null)return cached;
+        if(builds<=0)return null;
         // The legacy hold clips lack the clothing joints. Use the live renderer's hold rig.
         String id=SoldierRigPlan.model(kind,SoldierRigPlan.LOW_READY);
         String dress=SoldierWardrobe.farMesh();
@@ -54,6 +56,7 @@ public final class SoldierProxyMesh {
             int[] layer={0};
             if(!SamModels.drawDressed(id,dress,skin,SamModels.soldierNode(id,"weapon"),frame,2,
                     SoldierLod.EDGE,pose,type->layer[0]++==0?body:kit,0,0))return null;
+            builds--;
             return CACHE[kind][stance]=new SoldierProxyMesh(SamModels.texture(id),body.end(),kit.end());
         }finally{
             if(body.building())body.end().release();
@@ -71,30 +74,17 @@ public final class SoldierProxyMesh {
             float z=bytes.getFloat(i+8);
             if(z<muzzle.z)muzzle.set(bytes.getFloat(i),bytes.getFloat(i+4),z);
         }
-        uniform=new VertexBuffer(VertexBuffer.Usage.STATIC);
-        equipment=new VertexBuffer(VertexBuffer.Usage.STATIC);
-        uniform.bind();
-        uniform.upload(cloth);
-        equipment.bind();
-        equipment.upload(gear);
+        uniform=new SoldierInstances(cloth);
+        equipment=new SoldierInstances(gear);
     }
 
     public void muzzle(Vector3f out){out.set(muzzle);}
 
-    public boolean draw(ShaderInstance shader,Matrix4f pose,int outfit,int side,int light,boolean heat){
+    public boolean draw(Matrix4f pose,int outfit,int side,int light,boolean heat){
         var skin=SoldierWardrobe.farSkin(outfit,side);
         if(skin==null)return false;
-        shader.safeGetUniform("LocalPose").set(pose);
-        shader.safeGetUniform("OutsideLight").set(light&65535,light>>>16);
-        shader.safeGetUniform("DrawMode").set(heat?1:0);
-        drawLayer(uniform,skin,shader);
-        drawLayer(equipment,equipmentSkin,shader);
+        uniform.append(pose,light,heat?1:0,skin);
+        equipment.append(pose,light,heat?1:0,equipmentSkin);
         return true;
-    }
-
-    private static void drawLayer(VertexBuffer buffer,ResourceLocation texture,ShaderInstance shader){
-        RenderSystem.setShaderTexture(0,texture);
-        buffer.bind();
-        buffer.drawWithShader(RenderSystem.getModelViewMatrix(),RenderSystem.getProjectionMatrix(),shader);
     }
 }

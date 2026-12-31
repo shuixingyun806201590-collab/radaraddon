@@ -19,6 +19,11 @@ import com.yourname.radaraddon.ai.ground.guards.GroundGuardCasualties;
 import com.yourname.radaraddon.destruction.WeaponDestructionService;
 import com.yourname.radaraddon.vehicle.wheel.TrackArmor;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
+import com.yourname.radaraddon.sfx.hit.HitSfxCaliber;
+import com.yourname.radaraddon.sfx.hit.HitSfxKind;
+import com.yourname.radaraddon.sfx.hit.HitSfxMaterial;
+import com.yourname.radaraddon.sfx.hit.HitSfxRules;
+import com.yourname.radaraddon.sfx.hit.HitSfxService;
 import com.yourname.radaraddon.vs2.VsPhysics;
 
 /**
@@ -92,6 +97,7 @@ public final class BreadRpgBlockBreak {
 		double[] res = new double[cells.size()];
 		for (int i = 0; i < cells.size(); i++) {
 			BlockPos p = cells.get(i);
+			if (level.getChunkSource().getChunkNow(p.getX() >> 4, p.getZ() >> 4) == null) return 0;
 			BlockState s = level.getBlockState(p);
 			res[i] = s.getBlock().getExplosionResistance();
 			kind[i] = classify(level, p, s);
@@ -115,6 +121,9 @@ public final class BreadRpgBlockBreak {
 		if (kind[0] == BreadRpgCell.SOLID && TrackArmor.isTrack(direct)) {
 			TrackArmor.rpgImpact(level, origin, localImpact(level, ship, hit.getLocation()), heat);
 		}
+		int domain = ship != null && kind[0] != BreadRpgCell.AIR && !TrackArmor.isTrack(direct)
+				? HitSfxService.vehicleDomain(level, VsPhysics.shipId(ship), HitSfxMaterial.STEEL) : HitSfxRules.NONE;
+		Vec3 contact = domain == HitSfxRules.NONE ? null : localImpact(level, ship, hit.getLocation());
 		int n = 0;
 		boolean opened = false;
 		for (int i : selected) {
@@ -128,6 +137,11 @@ public final class BreadRpgBlockBreak {
 				if (i == 0) opened = true;
 				n++;
 			}
+		}
+		if (contact != null) {
+			boolean penetrated = heat && opened && kind[0] == BreadRpgCell.SOLID;
+			HitSfxService.armorSound(level, contact, domain,
+					penetrated ? HitSfxKind.PENETRATE : HitSfxKind.NONPEN, HitSfxCaliber.LARGE);
 		}
 		if (ordinary && opened) breached.accept(ship);
 		return n;

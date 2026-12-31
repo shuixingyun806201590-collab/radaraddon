@@ -23,7 +23,12 @@ final class FrontStrip {
     // another path once is sufficient, including when first visited at day 7.
     static int seal(int band,int stage){return seal(band==0?stage:FrontPlan.firstStage(band));}
     FrontPiece next(long done) {
-        if(parts==null) parts=FrontPlan.band(edge,index,side,stage,band);
+        if(parts==null) {
+            // The first city survey lays the entire firing lane, without the later craters or shelters.
+            if((edge.city()>=0 || edge.drill()) && band==0 && stage==1)
+                parts=FrontPlan.band(edge,index,side,2,0).stream().filter(p->p.part()<8).toList();
+            else parts=FrontPlan.band(edge,index,side,stage,band);
+        }
         while(current<parts.size()) {
             FrontPiece p=parts.get(current);
             if((done&(1L<<p.part()))==0) return p;

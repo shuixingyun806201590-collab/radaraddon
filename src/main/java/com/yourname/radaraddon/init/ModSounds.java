@@ -36,6 +36,7 @@ public class ModSounds {
     public static final RegistryObject<SoundEvent> FRONT_IMPACT = registerFixed("front.impact", 800f);
     public static final RegistryObject<SoundEvent> ASSAULT_WHISTLE = registerFixed("assault_whistle", 64f);
     public static final RegistryObject<SoundEvent> ASSAULT_WHISTLE_FAR = registerFixed("assault_whistle_far", 160f);
+    public static final RegistryObject<SoundEvent> INFANTRY_SHOT_FAR = registerFixed("infantry.shot_far", 512f);
     public static final RegistryObject<SoundEvent> INFANTRY_CHARGE_ROAR = registerFixed("infantry_charge_roar", 96f);
     public static final RegistryObject<SoundEvent> INFANTRY_IMPACT_METAL = registerFixed("infantry_impact_metal", 48f);
     public static final RegistryObject<SoundEvent> INFANTRY_RICOCHET_HARD = registerFixed("infantry_ricochet_hard", 48f);

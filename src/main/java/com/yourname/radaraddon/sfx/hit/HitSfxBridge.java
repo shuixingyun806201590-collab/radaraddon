@@ -57,11 +57,18 @@ public final class HitSfxBridge {
 				boolean nowAir = level.isLoaded(pos) && level.getBlockState(pos).isAir();
 				o = HitSfxRules.autocannonOutcome(o, kinetic, b != null && !b.isAir(), nowAir);
 			}
-			HitSfxKind kind = HitSfxCallTag.take(o, material);
+			// The face itself can lie outside the storage cell. Resolve the actual struck block before
+			// reducing non-metal surfaces to a generic hit, or a thin aircraft skin loses its result.
+			int domain = HitSfxRules.NONE;
+			if (com.yourname.radaraddon.vs2.VsPhysics.isLiveLevel(level) && level.isLoaded(pos)) {
+				long target = com.yourname.radaraddon.vs2.VsPhysics.shipId(com.yourname.radaraddon.vs2.VsPhysics.shipAt(level, pos));
+				domain = HitSfxService.vehicleDomain(level, target, material);
+			}
+			HitSfxKind kind = HitSfxCallTag.take(o, HitSfxRules.armor(domain) ? HitSfxMaterial.STEEL : material);
 			if (kind == null) return;
 			// VFX-HIT-1: still the incoming velocity here (CBC applies the bounce after this call, :315-322); the face normal is
 			// in the hit's own frame (shipyard on a ship) and the service turns it into a world vector
-			HitSfxService.report(level, hit.getLocation(), kind, material, caliber(e), HitSfxEvent.ORIGIN_GENERIC, e.getDeltaMovement().length(), e,
+			HitSfxService.report(level, hit.getLocation(), kind, material, caliber(e), HitSfxEvent.tag(HitSfxEvent.ORIGIN_GENERIC, domain), e.getDeltaMovement().length(), e,
 					e.getDeltaMovement(), Vec3.atLowerCornerOf(hit.getDirection().getNormal()));
 		} catch (RuntimeException ex) {
 			fail(ex);
@@ -82,7 +89,7 @@ public final class HitSfxBridge {
 		}
 	}
 
-	static HitSfxCaliber caliber(Entity e) {
+	public static HitSfxCaliber caliber(Entity e) {
 		if (e instanceof com.yourname.radaraddon.grapple.GrappleHookProjectile) {
 			return HitSfxCaliber.SMALL;   // GRP-1: the grapple hook strikes with a small thunk (user 11-18: whaling gun, quiet)
 		}

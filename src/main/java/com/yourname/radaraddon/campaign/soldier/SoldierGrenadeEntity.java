@@ -57,7 +57,7 @@ public final class SoldierGrenadeEntity extends ThrowableItemProjectile implemen
         setOwner(thrower);
         sourceSide = thrower.side();
         sourceSquad = thrower.squad();
-        if (thrower.hasFlash()) setItem(thrower.getOffhandItem().copyWithCount(1));
+        if (thrower.hasFlash() || thrower.hasBundle()) setItem(thrower.getOffhandItem().copyWithCount(1));
         if (thrower.stamp() != 0L) getPersistentData().putLong("CampaignSource", thrower.stamp());
     }
 
@@ -69,6 +69,10 @@ public final class SoldierGrenadeEntity extends ThrowableItemProjectile implemen
     @Override
     protected float getGravity() {
         return (float) SoldierGrenadeBallistics.GRAVITY;
+    }
+
+    public boolean bundle(){
+        return SoldierContent.AT_BUNDLE!=null && getItem().is(SoldierContent.AT_BUNDLE);
     }
 
     public int fuseTicks() {
@@ -106,6 +110,12 @@ public final class SoldierGrenadeEntity extends ThrowableItemProjectile implemen
         super.tick();
         if (rebound != null) setDeltaMovement(rebound);
         if (shipStop != null && position().distanceToSqr(shipStop) < 1.0e-6) {
+            if(bundle() && !isRemoved() && level() instanceof ServerLevel server){
+                detonated=true;
+                SoldierGrenadeBlast.bundle(server,this,shipHit,velocity);
+                discard();
+                return;
+            }
             setDeltaMovement(0, -SoldierGrenadeBallistics.GRAVITY, 0);
             hasImpulse = true;
         }
@@ -154,6 +164,13 @@ public final class SoldierGrenadeEntity extends ThrowableItemProjectile implemen
     private void detonate() {
         if (!(level() instanceof ServerLevel server) || detonated) return;
         Vec3 at = position();
+        if(bundle()){
+            // A miss cannot transfer damage to the selected hull or destroy an ordinary building.
+            detonated=true;
+            SoldierGrenadeBlast.miss(server,at);
+            discard();
+            return;
+        }
         if (getItem().is(SoldierContent.SMOKE_PROP)) {
             detonated = true;
             SquadSmoke.cloud(server, at);

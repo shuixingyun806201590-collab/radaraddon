@@ -63,6 +63,13 @@ class Check{
  if(loop.visits!=64)throw new AssertionError("layout hit");
  TrackPlateCache.layout(row,loop,63,128,y,z,angle,true);
  if(angle[127]!=1)throw new AssertionError("interleave invalidation");
+ row.remember(10L,2,0,128,y,z,angle);
+ if(row.reusable(10L,2,50000000,0)!=128||row.reusable(11L,2,1,0)!=0
+        ||row.reusable(10L,3,1,0)!=0 ||row.reusable(10L,3,40000000,1)!=0
+        ||row.reusable(10L,3,40000000,2)!=128 ||row.reusable(10L,2,260000000,2)!=0)throw new AssertionError("LOD cadence");
+ y[0]=0;z[1]=10;
+ row.restore(y,z,angle);
+ if(y[0]!=63||z[1]!=62)throw new AssertionError("snapshot copy");
  while(in.hasNext()){
  String label=in.next();int count=in.nextInt();
  var cubes=new ArrayList<GeoCube>();
@@ -99,6 +106,12 @@ class Check{
   var mv = new Matrix4f().translation(0,0,-30).rotateXYZ(a*.21f,a*.48f,a*.91f);
   var eye = new Matrix4f(mv).invert().getTranslation(new Vector3f());
   var actual = new VertexConsumer();cached.draw(pose,actual,33,13,.2f,.3f,.4f,1,mv,projection);
+  for (int pass=0;pass<3;pass++){
+   var again=new VertexConsumer();
+   cached.drawCached(leaders[0],pose,again,33,13,.2f,.3f,.4f,1,mv,projection);
+   if(actual.n!=again.n)throw new AssertionError("leaf count");
+   for (int j=0;j<actual.n;j++)if(!java.util.Arrays.equals(actual.data.get(j),again.data.get(j)))throw new AssertionError("leaf changed");
+  }
   if(label.endsWith("_link")) {
    if(!row.prepare(pose,cached,mv,projection,0,-6,0) || row.hit(0,1,2,3) || !row.begin(0,1,2,3))
      throw new AssertionError("capture");

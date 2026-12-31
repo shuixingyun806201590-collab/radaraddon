@@ -3,6 +3,7 @@ package com.yourname.radaraddon.ai.ground.guards;
 import com.yourname.radaraddon.ai.ground.GroundDriveIntent;
 import com.yourname.radaraddon.ai.ground.GroundModel;
 import com.yourname.radaraddon.ai.ground.GroundNavGoto;
+import com.yourname.radaraddon.ai.ground.GroundPilots;
 import com.yourname.radaraddon.ai.ground.GroundState;
 import com.yourname.radaraddon.ai.ground.GroundTacCrew;
 import com.yourname.radaraddon.ai.ground.ifv.GroundIfvTarget;
@@ -41,6 +42,7 @@ final class GroundGuardMotion {
     boolean manualDriver, autonomous, shot, settled, screen;
     private double previous, lastAngle;
     private long progress;
+    private final GroundGuardPivot pivot = new GroundGuardPivot();
 
     GroundGuardMotion(GroundGuardState s) {
         this.s = s;
@@ -63,6 +65,7 @@ final class GroundGuardMotion {
         if (threat == null || !threat.key().equals(c.key())) {
             tries = blocks = 0;
             stable = 0;
+            pivot.clear();
         }
         threat = c;
         lastContact = now;
@@ -71,6 +74,7 @@ final class GroundGuardMotion {
     }
 
     void cancel() {
+        pivot.clear();
         routeAt = Long.MIN_VALUE;
         wing = 0;
         autonomous = shot = screen = false;
@@ -220,6 +224,17 @@ final class GroundGuardMotion {
         return false;
     }
 
+    private boolean duel(long now, GroundModel m) {
+        return !m.car() && GroundGuardRules.cannon(s.model) && threat.armored()
+                && now - lastContact <= (move == COVER ? GroundGuardRules.CANNON_RELOAD : 12);
+    }
+
+    private GroundDriveIntent hold(long now, GroundState hull, GroundModel m) {
+        if (!duel(now,m)) return GroundDriveIntent.STOP;
+        Vec3 aim = threat.position();
+        return pivot.hold(now,hull,hull.bearingTo(aim.x,aim.z),() -> roomToTurn(s,m,hull));
+    }
+
     GroundDriveIntent drive(long now, GroundState hull, GroundModel m, boolean debug) {
         var tag = s.core.getPersistentData();
         if (debug || manualDriver || s.lastTick != now - 1 || s.gun == null || !s.gun.available()
@@ -238,7 +253,12 @@ final class GroundGuardMotion {
             // assigned OVERWATCH or the gun reloaded. Keep the casualty stop.
             free();
             shot = false;
-            return mobile() ? null : GroundDriveIntent.STOP;
+            if (!mobile()) return GroundDriveIntent.STOP;
+            // An approach owner also sends heartbeats while explicitly parked for an armour duel.
+            var pilot = GroundPilots.pilot(s.shipId);
+            if (pilot!=null && pilot.holdingAt(now) && s.target!=null && threat!=null && duel(now,m)
+                    && !GroundNavGoto.active(s.shipId)) return hold(now,hull,m);
+            return null;
         }
         if (threat == null) return null;
         if (s.target == null || now - lastContact > 1 || move != FREE || shot || role != GroundBoundRole.DEFEND) {
@@ -267,7 +287,12 @@ final class GroundGuardMotion {
             if (!shortMove(m, now, true)) { tries = GroundGuardRules.CREST_TRIES; abort(now); return null; }
             tries++;
         }
-        if (move == FREE) return role == GroundBoundRole.OVERWATCH ? GroundDriveIntent.STOP : null;
+        if (move == FREE) {
+            if (role == GroundBoundRole.OVERWATCH) return hold(now,hull,m);
+            // Defenders may never need an advance leg. Only take over an idle hull with a live lock.
+            if (s.target != null && duel(now,m) && !GroundNavGoto.active(s.shipId) && Math.abs(hull.speed()) < .45) return hold(now,hull,m);
+            return null;
+        }
         double left = hull.distTo(goal.x, goal.z);
         if (move == REVERSE) {
             double retreat = firingPoint.subtract(s.center).dot(axis);
@@ -280,7 +305,7 @@ final class GroundGuardMotion {
             }
         }
         if (move == COVER) {
-            if (now < firedAt + GroundGuardRules.CANNON_RELOAD - GroundGuardRules.RETURN_TICKS) return GroundDriveIntent.STOP;
+            if (now < firedAt + GroundGuardRules.CANNON_RELOAD - GroundGuardRules.RETURN_TICKS) return hold(now,hull,m);
             if (!shortMove(m, now, false)) { abort(now); return null; }
             left = hull.distTo(goal.x, goal.z);
         }
@@ -289,7 +314,7 @@ final class GroundGuardMotion {
             if (now - started > 80) { abort(now); return null; }
             settled = now - started >= 6 && stable > 0 && now - stable >= 6 && s.target != null
                     && s.gun.hasSolution() && Math.abs(hull.speed()) < 1.5 && now - lastBlocked > 6;
-            return GroundDriveIntent.STOP;
+            return hold(now,hull,m);
         }
         if (left < .85) { if (move == CREST) finishCrest(now); else free(); return GroundDriveIntent.STOP; }
         if (left < previous - .45) { previous = left; progress = now; }

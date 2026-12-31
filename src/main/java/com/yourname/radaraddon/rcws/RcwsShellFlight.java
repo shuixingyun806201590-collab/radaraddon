@@ -1,5 +1,10 @@
 package com.yourname.radaraddon.rcws;
 
+import com.yourname.radaraddon.sfx.hit.HitSfxCaliber;
+import com.yourname.radaraddon.sfx.hit.HitSfxKind;
+import com.yourname.radaraddon.sfx.hit.HitSfxMaterial;
+import com.yourname.radaraddon.sfx.hit.HitSfxRules;
+import com.yourname.radaraddon.sfx.hit.HitSfxService;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.compat.taov.TaovAllyIff;
 import com.yourname.radaraddon.munitions.AiCombatMass;
@@ -149,6 +154,10 @@ public final class RcwsShellFlight {
         if (shipId > 0L && shipDist <= ARM + 0.6
                 && !com.yourname.radaraddon.eventplatform.EventPlatform.protectedHull(level,shipId,shell.ownShip,shell.owner)) {
             double applied = AiCombatMass.onCiwsHitApplied(level, shipId, aircraft);
+            if (applied > 0) {
+                int domain = aircraft ? HitSfxRules.AIRFRAME : HitSfxService.vehicleDomain(level, shipId, HitSfxMaterial.STEEL);
+                HitSfxService.armorSound(level, at, domain, HitSfxKind.NONPEN, HitSfxCaliber.MEDIUM);
+            }
             com.yourname.radaraddon.deadlystrike.DsLearnHits.ship(level, shell.learnShot, shipId, applied, false);
         }
         hurtNear(level, shell, at, 3.2, 9.0F);

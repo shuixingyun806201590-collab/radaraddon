@@ -242,8 +242,12 @@ public final class AutocannonShot {
             Vec3 local=ship==null ? null : VsPhysics.pointToLocal(ship,p,false);
             if (local!=null) source=new ShipAnchorPoint(targetShip,local.x,local.y,local.z,p.x,p.y,p.z);
         }
+        int domain = burst == CannonImpact.Burst.AIR || burst == CannonImpact.Burst.INTERNAL
+                ? HitSfxRules.NONE : HitSfxService.vehicleDomain(level, targetShip, material);
+        if (HitSfxRules.armor(domain) && kind == HitSfxKind.SURFACE)
+            kind = debris ? HitSfxKind.PENETRATE : HitSfxKind.NONPEN;
         new CannonHitPacket(level.dimension().location(),id,profile,ammo,sourceShip,source,kind,material,
-                flight.normalize(),normal,burst,tracer,debris).broadcast(level);
+                flight.normalize(),normal,burst,tracer,debris,domain).broadcast(level);
     }
 
     private static LevelChunk loaded(ServerLevel level, BlockPos cell) {

@@ -11,6 +11,7 @@ final class FrontMarch {
     private final List<BlockPos> route;
     private final long until,depart;
     final boolean assault;
+    boolean charge;
     private int cursor;
     private long nextPath,progress;
     private int jumps;
@@ -42,6 +43,10 @@ final class FrontMarch {
                 s.getNavigation().stop();
                 progress=now;
                 return true;
+            }
+            if(charge && s.front!=null){
+                charge=false;
+                s.front.signalCharge(l,s,now);
             }
             int y=!assault && cursor+1<route.size()
                     ?chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,pos.getX()&15,pos.getZ()&15)+1

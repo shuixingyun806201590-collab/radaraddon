@@ -25,7 +25,8 @@ public final class SoldierGrenadeFlightRenderer extends EntityRenderer<SoldierGr
         pose.mulPose(Axis.YP.rotationDegrees(resting ? grenade.getId()*31f
                 : (float)Math.toDegrees(Math.atan2(speed.x,speed.z))));
         pose.mulPose(Axis.XP.rotationDegrees(resting ? 90 : (grenade.tickCount + partial) * 23));
-        pose.scale(.5f,.5f,.5f);
+        float scale=grenade.bundle()?.68f:.5f;
+        pose.scale(scale,scale,scale);
         Minecraft.getInstance().getItemRenderer().renderStatic(grenade.getItem(), ItemDisplayContext.NONE,
                 light, OverlayTexture.NO_OVERLAY, pose, buffers, grenade.level(), grenade.getId());
         pose.popPose();

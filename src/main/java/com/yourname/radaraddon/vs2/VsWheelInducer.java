@@ -14,6 +14,7 @@ import com.yourname.radaraddon.vehicle.wheel.TaxiControl;
 import com.yourname.radaraddon.vehicle.wheel.TaxiSeat;
 import com.yourname.radaraddon.vehicle.wheel.WheelCommand;
 import com.yourname.radaraddon.vehicle.wheel.TrackCrushScan;
+import com.yourname.radaraddon.vehicle.wheel.TrackStability;
 import com.yourname.radaraddon.vehicle.wheel.GiantGrade;
 import com.yourname.radaraddon.vehicle.wheel.TrackHullFace;
 import com.yourname.radaraddon.vehicle.wheel.TrackHullShape;
@@ -71,6 +72,7 @@ public final class VsWheelInducer implements ShipForcesInducer {
 
 	private final transient ConcurrentHashMap<Long, WheelSpec> wheels = new ConcurrentHashMap<>();
 	private final transient WheelVehicleSolver solver = new WheelVehicleSolver();
+    private final transient TrackStability stability = new TrackStability();
 	/** TR-4 变速箱快照（物理线程每步写，主线程读：HUD / 声音 / 排气烟）：{档位, 换档中 1/0, 发动机转速比, 负荷}。 */
 	private volatile double[] gearbox = {1, 0, 0.25, 0};
 	private final transient WheelControlBus bus = new WheelControlBus();
@@ -422,7 +424,7 @@ public final class VsWheelInducer implements ShipForcesInducer {
 			if (decks == null) decks = new WheelBodyState[specs.length];
 			decks[i] = DeckRegistry.snapshot(specs[i].deckId(), now);
 		}
-		WheelStepResult r = solver.step(state, specs, decks, dt, now);
+		WheelStepResult r = stability.step(state, specs, solver.step(state, specs, decks, dt, now), dt, now);
 		if (decks != null) {
 			// 反作用力：甲板船受 −轮力（作用在接地点），由它自己的 VsDeckInducer 施加
 			for (int i = 0; i < specs.length; i++) {

@@ -5,6 +5,10 @@ import com.yourname.radaraddon.audio.RadarAudioClient;
 import com.yourname.radaraddon.audio.RadarPcmMixer;
 import com.yourname.radaraddon.cannon.BlastProfile;
 import com.yourname.radaraddon.client.HitSfxClientConfig;
+import com.yourname.radaraddon.client.HitSfxClient;
+import com.yourname.radaraddon.sfx.hit.HitSfxKind;
+import com.yourname.radaraddon.sfx.hit.HitSfxCaliber;
+import com.yourname.radaraddon.sfx.hit.HitSfxRules;
 import com.yourname.radaraddon.tank.TankAmmoKind;
 import com.yourname.radaraddon.tank.TankEffects;
 import com.yourname.radaraddon.tank.TankStatePacket;
@@ -45,6 +49,13 @@ public final class TankAudio {
         long delay = inside ? 0 : RadarPcmMixer.delayFrames(distance);
         double gain = inside ? .88 : 1 / (1 + distance / 420);
         double pitch = (e.caliber()==105 ? 1.02 : e.caliber()==120 ? .94 : .88) + RNG.nextFloat()*.035;
+        if (HitSfxRules.armor(e.domain()) && HitSfxClientConfig.enabled()) {
+            var outcome = e.event().equals("bounce") ? HitSfxKind.RICOCHET
+                    : e.opened() ? HitSfxKind.PENETRATE : HitSfxKind.NONPEN;
+            HitSfxClient.armor(e.domain(), outcome, HitSfxCaliber.LARGE, e.position(), 1);
+            // The blast is distinct from the contact. Retire only the old kinetic sample.
+            if (outcome == HitSfxKind.RICOCHET || e.kind() == TankAmmoKind.APFSDS) return;
+        }
         switch (e.event()) {
             case "fire" -> {
                 String layer = inside ? "inside" : distance < 40 ? "near" : distance < 900 ? "mid" : "far";

@@ -369,6 +369,17 @@ public final class SoldierBrainGoal extends Goal {
         boolean remote=SoldierPathBudget.asleep(near);
         boolean awake=team!=null && (team.relay.group()>=0 || team.inContact(now) || team.skipPick(now)
             || now-team.mind.stress.lastEvent()<=60);
+        // A sleeping squad still gets staggered, ray-budgeted sight checks. No remote path search on a miss.
+        boolean scouted=false;
+        if(remote && !awake && near<=512 && !s.isPassenger()
+                && !(s instanceof FriendlySoldier boarding && boarding.boarding())){
+            if(aim==null && now>=nextLook && Math.floorMod(now+s.getId(),24)==0 && rays(now,lookRays(l))){
+                nextLook=now+SoldierPathBudget.look(near);
+                look(l,team,now,!SoldierKind.antiArmor(brain.kind));
+                scouted=true;
+            }
+            awake=aim!=null;
+        }
         boolean transit=s instanceof FriendlySoldier f && f.marching();
         if(s.isPassenger() || s instanceof FriendlySoldier walker && walker.boarding() || remote && !awake){
             if(grenades!=null)grenades.cancel(now);
@@ -385,9 +396,9 @@ public final class SoldierBrainGoal extends Goal {
         // SOLDIER-ANIM-P: a rifleman peeking in its cycle looks every tick (target and line of sight only)
         boolean peekLook = brain.tempo && brain.state == SoldierBrain.PEEK;   // (review S6: watch looks too)
         boolean lookNow = now >= nextLook || peekLook;
-        if (lookNow && rays(now, lookRays(l))) {
+        if (scouted || lookNow && rays(now, lookRays(l))) {
             nextLook = now + SoldierPathBudget.look(near);
-            look(l, squadOf(), now, peekLook);
+            if(!scouted)look(l, team, now, peekLook);
             // SOLDIER-4B3 (review M3): a watch look comes back only after a look from the lean-out cell
             if (watchPeeking && atPeekLast) sense.peekLook = 0;
         } else {
@@ -507,7 +518,8 @@ public final class SoldierBrainGoal extends Goal {
                 grenades.observe(npc != null ? npc : person, body.threat(), now);
             boolean permitted = !urban.mute && mob.pose() != SoldierPose.PRONE && s.isAlive() && s.onGround() && !s.isPassenger() && !s.isInWater() && !s.isInLava()
                     && !sense.yieldTank && !sense.retreating && sense.duck == SoldierThreats.NONE && !sense.duckProne
-                    && !sense.newHit && !brain.gun.reloading() && body.group().mayThink(body);
+                    && !sense.newHit && (!brain.gun.reloading() || SoldierKind.antiArmor(mob.kind())) && body.group().mayThink(body);
+            grenades.reloading(brain.gun.reloading() || mob.roundReady>now);
             grenades.tick(l, squad, now, permitted, throwing || mob.smokeReserved);
             sense.throwing |= mob.grenadeThrowActive();
         }
@@ -530,13 +542,15 @@ public final class SoldierBrainGoal extends Goal {
                 actor.cue(SoldierField.BOUND);nextBound=now+18;
             }
         }
-        if(now>=nextPlatform && stopTicks>=3 && !sense.throwing && !sense.moving && !sense.retreating
+        boolean trenchPost=squad!=null && s instanceof SoldierMob sentry && FieldWorks.trenchPost(sentry,squad);
+        if(now>=nextPlatform && (trenchPost || stopTicks>=3 && !sense.moving) && !sense.throwing && !sense.retreating
                 && !sense.yieldTank && !sense.fallback && !crawl && !deploy && !SoldierPose.flat(poseNow)
-                && (sense.inCover || poseNow==SoldierPose.AIM || brain.state==SoldierBrain.ENGAGE
+                && (trenchPost || sense.inCover || poseNow==SoldierPose.AIM || brain.state==SoldierBrain.ENGAGE
                     || brain.state==SoldierBrain.COVER || brain.state==SoldierBrain.WAIT)
-                && s instanceof SoldierMob actor && InfantryMoveState.active(actor,squad)){
+                && s instanceof SoldierMob actor && (trenchPost || InfantryMoveState.active(actor,squad))){
             var plan=SquadTactics.of(squad);
             Vec3 contact=fireAt!=null?fireAt:sense.seenFresh?lastSeen:plan.mark!=null?plan.mark.position():watchAt;
+            if(trenchPost && contact==null)contact=body.threat()!=null?body.threat():body.watchPoint(l);
             if(contact!=null){
                 nextPlatform=now+20+(s.getId()&7);
                 if(plan.works.platform(l,actor,SquadTactics.slot(squad,actor),contact,now,budgetDistance)){

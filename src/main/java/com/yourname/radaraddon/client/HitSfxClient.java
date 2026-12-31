@@ -41,19 +41,23 @@ public final class HitSfxClient {
             // VFX-HIT-1: the visuals, whatever the sound switches say; a failure there must not cost this batch its sounds
             // (review 8.1-4): logged with its stack (first five, then every 200th), never silently dropped
             try {
-                HitVfxClient.spawn(mc, e);
+                if (e.origin != HitSfxEvent.ORIGIN_AUDIO) HitVfxClient.spawn(mc, e);
             } catch (RuntimeException ex) {
                 if (vfxFailures++ < 5 || vfxFailures % 200 == 0) LOGGER.error("[HITSFX] hit visuals failed ({} so far) for {} {}", vfxFailures, e.kind, e.material, ex);
             }
             // The infantry contact packet owns its sound budget. Keep this batch's visuals and flybys.
             if (e.origin == HitSfxEvent.ORIGIN_SOLDIER && !e.kind.flyby()) continue;
-            double d = cam.distanceTo(new Vec3(e.x, e.y, e.z));
             // switched off (or flybys off for a flyby event): the old sound this event replaced, if any
             if (!HitSfxClientConfig.enabled() || (e.kind.flyby() && !HitSfxClientConfig.flyby())) {
                 HitSfxFallbackSound f = HitSfxFallback.of(e.origin, e.kind);
                 if (f != null) playFallback(mc, f, e);
                 continue;
             }
+            if (HitSfxRules.armor(e.domain)) {
+                armor(e.domain, e.kind, e.caliber, new Vec3(e.x, e.y, e.z), e.count());
+                continue;
+            }
+            double d = cam.distanceTo(new Vec3(e.x, e.y, e.z));
             HitSfxLayer layer = HitSfxRules.layer(e.kind, e.caliber, d);
             int delay = e.kind.flyby() ? 0 : HitSfxRules.delayTicks(d);
             if (layer == HitSfxLayer.NONE || !GATE.allowPlay(e.kind, e.x, e.y, e.z, now + delay)) continue;   // R4: counted at the start tick
@@ -61,11 +65,24 @@ public final class HitSfxClient {
         }
     }
 
+    /** One arrival gate and one positioned playback path across all three contact packet types. */
+    public static void armor(int domain, HitSfxKind kind, HitSfxCaliber caliber, Vec3 point, int count) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || !HitSfxClientConfig.enabled()) return;
+        double distance = mc.gameRenderer.getMainCamera().getPosition().distanceTo(point);
+        HitSfxLayer layer = HitSfxRules.layer(kind, caliber, distance);
+        if (layer == HitSfxLayer.NONE) return;
+        int delay = HitSfxRules.delayTicks(distance);
+        if (!GATE.allowArmor(domain, kind, point.x, point.y, point.z, mc.level.getGameTime() + delay)) return;
+        play(mc, HitSfxRules.armorEvent(domain, kind, caliber, layer), kind, caliber, distance, count, point.x, point.y, point.z, delay);
+    }
+
     static void play(Minecraft mc, String name, HitSfxKind kind, HitSfxCaliber caliber, double distance, int count,
                      double x, double y, double z, int delay) {
         SoundEvent ev = HitSfxSounds.get(name);
         if (ev == null) return;
-        float gain = HitSfxRules.gain(kind, caliber, distance, count) * HitSfxClientConfig.volume();
+        float gain = (name.startsWith("armor_hit_") ? HitSfxRules.armorGain(caliber, distance, count)
+                : HitSfxRules.gain(kind, caliber, distance, count)) * HitSfxClientConfig.volume();
         if (gain <= 0.01f) return;
         float pitch = 0.97f + RANDOM.nextFloat() * 0.06f;
         SoundSource src = kind.flyby() ? SoundSource.NEUTRAL : SoundSource.BLOCKS;

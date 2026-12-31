@@ -52,20 +52,27 @@ final class FrozenBlockMesh {
         }
     }
 
-    static FrozenBlockMesh bake(TurretDebrisRenderPart data) {
-        if(capturing || data.part.cells().size()>4096)return null;
-        var mesh=new FrozenBlockMesh();
+    private int cursor;
+    private boolean exceeded;
+
+    boolean complete() {return !exceeded && vertices>0 && vertices<=MAX_VERTICES;}
+
+    // All builders are flushed and released before returning, even when the next slice is another wreck.
+    boolean captureSlice(TurretDebrisRenderPart data,long deadline) {
+        if(capturing || System.nanoTime()>=deadline)return false;
         var mc=Minecraft.getInstance();
         var dispatcher=mc.getBlockRenderer();
         var pose=new PoseStack();
         capturing=true;
         try {
-            for(var cell:data.part.cells()){
+            int end=Math.min(cursor+16,data.part.cells().size());
+            while(cursor<end && System.nanoTime()<deadline){
+                var cell=data.part.cells().get(cursor++);
                 BlockState state=cell.state();
                 if(data.failed.contains(cell.pos()))continue;
                 boolean entity=data.entities.containsKey(cell.pos());
                 if(state.getRenderShape()!=RenderShape.MODEL){
-                    if(entity)mesh.live.add(cell);
+                    if(entity)live.add(cell);
                     continue;
                 }
                 ModelData modelData=data.models.get(cell.pos());
@@ -80,13 +87,13 @@ final class FrozenBlockMesh {
                     if(type.format()!=DefaultVertexFormat.NEW_ENTITY || type.mode()!=VertexFormat.Mode.QUADS){supported=false;break;}
                 }
                 if(!supported){
-                    mesh.uncached.add(cell);
-                    mesh.live.add(cell);
+                    uncached.add(cell);
+                    live.add(cell);
                     continue;
                 }
-                if(entity)mesh.live.add(cell);
-                mesh.cachedCells++;
-                var capture=mesh.new Capture(model);
+                if(entity)live.add(cell);
+                cachedCells++;
+                var capture=new Capture(model);
                 int tint=mc.getBlockColors().getColor(state,null,null,0);
                 pose.pushPose();
                 pose.translate(cell.pos().getX(),cell.pos().getY(),cell.pos().getZ());
@@ -97,13 +104,13 @@ final class FrozenBlockMesh {
                     dispatcher.getModelRenderer().renderModel(pose.last(),output,state,capture,
                             (tint>>16&255)/255f,(tint>>8&255)/255f,(tint&255)/255f,
                             0,OverlayTexture.NO_OVERLAY,modelData,layer);
-                    if(mesh.estimatedVertices>MAX_VERTICES)return null;
+                    if(estimatedVertices>MAX_VERTICES){exceeded=true;return true;}
                 }
                 pose.popPose();
             }
-            mesh.finish(sorted,true);
-            mesh.finish(opaque,false);
-            return mesh.vertices==0 || mesh.vertices>MAX_VERTICES ? null : mesh;
+            finish(sorted,true);
+            finish(opaque,false);
+            return cursor>=data.part.cells().size();
         } finally {
             try { discard(opaque); }
             finally { try { discard(sorted); } finally { capturing=false; } }
@@ -125,7 +132,7 @@ final class FrozenBlockMesh {
             var stream=new FrozenVertices(batch.vertexBuffer());
             vertices+=stream.count();
             FrozenBlockGpu gpu=null;
-            if(translucent)sortedVertices=stream.count();
+            if(translucent)sortedVertices+=stream.count();
             else if(vertices<=MAX_VERTICES && FrozenBlockGpu.available(stream.count())){
                 consumed=true;
                 gpu=FrozenBlockGpu.upload(stream,batch);

@@ -42,6 +42,7 @@ public abstract class SoldierMob extends PathfinderMob implements SoldierBody {
     public final boolean onFront(){return front!=null && front.valid(level().getGameTime());}
     FrontMarch frontMarch;
     long roundReady;
+    SoldierRain rainCache;
     long nextArmorMove;
     int obstructed;
     public final SoldierMotion motion=new SoldierMotion();
@@ -200,9 +201,12 @@ public abstract class SoldierMob extends PathfinderMob implements SoldierBody {
             boolean airborne = this instanceof FriendlySoldier f && f.paratrooper();
             dress(member(), airborne, hasGrenadeKit());
         }
-        if (!isAlive() || kind()!=SoldierKind.RIFLE || grenadier() || !SoldierOutfit.mobile(outfit())
-                || !getOffhandItem().isEmpty() || entityData.get(DATA_GRENADE_AMMO) == 0) return;
-        var item = outfit()/2==SoldierOutfit.SPECIAL ? SoldierContent.FLASH_PROP : SoldierContent.KIT_PROP;
+        boolean bundle=kind()==SoldierKind.RPG;
+        if (!isAlive() || !bundle && (kind()!=SoldierKind.RIFLE || grenadier() || !SoldierOutfit.mobile(outfit()))
+                || !getOffhandItem().isEmpty() && !(bundle && getOffhandItem().is(SoldierContent.KIT_PROP))
+                || entityData.get(DATA_GRENADE_AMMO) == 0) return;
+        var item = bundle ? SoldierContent.AT_BUNDLE
+                : outfit()/2==SoldierOutfit.SPECIAL ? SoldierContent.FLASH_PROP : SoldierContent.KIT_PROP;
         if (item == null) return;
         var slot = net.minecraft.world.entity.EquipmentSlot.OFFHAND;
         setItemSlot(slot, new net.minecraft.world.item.ItemStack(item));
@@ -214,8 +218,12 @@ public abstract class SoldierMob extends PathfinderMob implements SoldierBody {
         return SoldierContent.FLASH_PROP != null && getOffhandItem().is(SoldierContent.FLASH_PROP);
     }
 
+    public boolean hasBundle(){
+        return kind()==SoldierKind.RPG && SoldierContent.AT_BUNDLE!=null && getOffhandItem().is(SoldierContent.AT_BUNDLE);
+    }
+
     public boolean hasGrenadeKit() {
-        return hasFlash() || (SoldierContent.KIT_PROP != null && getOffhandItem().is(SoldierContent.KIT_PROP));
+        return hasBundle() || hasFlash() || (SoldierContent.KIT_PROP != null && getOffhandItem().is(SoldierContent.KIT_PROP));
     }
 
     public int grenadesLeft() { return Math.max(0, entityData.get(DATA_GRENADE_AMMO)); }

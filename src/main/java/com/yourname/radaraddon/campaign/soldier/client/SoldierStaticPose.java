@@ -19,7 +19,13 @@ final class SoldierStaticPose {
 
     static boolean sample(String base, int kind, int stance, float[] frame, PoseStack pose) {
         int n = SamModels.soldierNodes(base);
-        int lower = stance == 1 ? SoldierRigPlan.CROUCH : SoldierRigPlan.STAND;
+        boolean moving=stance>=SoldierStride.WALK;
+        boolean aim=stance==3 || stance>=SoldierStride.READY;
+        boolean low=stance==1 || stance>=SoldierStride.LOW && !aim;
+        int lower=moving ? (low || aim?SoldierRigPlan.WALK_LOW:SoldierRigPlan.RUN)
+                : low ? SoldierRigPlan.CROUCH : SoldierRigPlan.STAND;
+        float time=moving?(stance-SoldierStride.WALK)%SoldierStride.STEPS*SoldierRigPlan.CYCLE_TICKS/SoldierStride.STEPS:0;
+        String arms=aim?SoldierRigPlan.model(kind,SoldierRigPlan.AIM):base;
         String legs = SoldierRigPlan.model(kind, lower);
         if (n <= 0 || frame.length != n * SoldierRig.STRIDE || SamModels.soldierNodes(legs) != n) return false;
 
@@ -27,7 +33,7 @@ final class SoldierStaticPose {
         r.kind = kind;
         r.frame = frame;
         r.lowerClip = lower;
-        r.upperClip = SoldierRigPlan.LOW_READY;
+        r.upperClip = aim?SoldierRigPlan.AIM:SoldierRigPlan.LOW_READY;
         r.isUpper = SamModels.soldierLayer(base, "spine");
         r.rests = SamModels.soldierRests(base);
         if (r.isUpper == null || r.rests == null) return false;
@@ -40,12 +46,19 @@ final class SoldierStaticPose {
         if (r.spine < 0 || r.torso < 0 || r.pelvis < 0 || r.proneNodes[6] < 0) return false;
 
         float[] upper = new float[frame.length];
-        if (!SamModels.sampleSoldier(legs, 0, frame) || !SamModels.sampleSoldier(base, 0, upper)) return false;
+        if (SamModels.soldierNodes(arms)!=n || !SamModels.sampleSoldier(legs, time, frame)
+                || !SamModels.sampleSoldier(arms, aim?SoldierPose.SHOULDERED:time, upper)) return false;
         SoldierRig.blend(null, upper, 1, r.isUpper, true, frame);
-        int action = stance == 2 ? SoldierPose.PRONE : stance == 1 ? SoldierPose.CROUCH : SoldierPose.HOLD;
+        int action = stance == 2 ? SoldierPose.PRONE : low?SoldierPose.CROUCH:aim?SoldierPose.AIM:moving?SoldierPose.WALK:SoldierPose.HOLD;
+        if(moving && !aim){
+            float swing=(float)Math.sin(time*2*Math.PI/SoldierRigPlan.CYCLE_TICKS);
+            // Keep the hands and firearm together, with the opposite shoulder leading the stride.
+            frame[r.spine*9+4]+=swing*7;
+            frame[r.spine*9+3]+=Math.abs(swing)*2;
+        }
         r.flat = stance == 2 ? 1 : 0;
         // The settled prone layer raises the weapon and squares the shoulders before the hip rotation.
-        SoldierFlourish.apply(r, SoldierOutfit.LINE, 0, action, false, 0, -1, -1, -1, 0, 0);
+        SoldierFlourish.apply(r, SoldierOutfit.LINE, 0, action, moving, time, -1, -1, -1, 0, 0);
         if (r.flat > 0) {
             pose.translate(0, SoldierFlourish.hipHeight(r.flat), SoldierFlourish.hipTravel(r.flat));
             pose.mulPose(Axis.XP.rotationDegrees(-90f * SoldierFlourish.fall(r.flat)));

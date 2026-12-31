@@ -1,5 +1,10 @@
 package com.yourname.radaraddon.sfx.hit;
 
+import com.yourname.radaraddon.ai.ground.gun.GroundGunRegistry;
+import com.yourname.radaraddon.compat.taov.TaovAllyIff;
+import com.yourname.radaraddon.server.ShipLodOccupancyServer;
+import com.yourname.radaraddon.testflight.craft.CraftEvents;
+import com.yourname.radaraddon.vs2.VsPhysics;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
@@ -32,6 +37,23 @@ public final class HitSfxService {
 	private static final HitSfxShotGate SHOTS = new HitSfxShotGate();
 
 	private HitSfxService() {}
+
+	/** Only the struck hull matters. Friendly, empty and parked aircraft keep their skin sound. */
+	public static int vehicleDomain(ServerLevel level, long id, HitSfxMaterial material) {
+		if (id <= 0 || material == HitSfxMaterial.WATER || level == null || !VsPhysics.isLiveLevel(level))
+			return HitSfxRules.NONE;
+		if (CraftEvents.knownAircraft(id) || ShipLodOccupancyServer.cachedAircraft(level, id)
+				|| TaovAllyIff.isAircraft(level, id)) return HitSfxRules.AIRFRAME;
+		var tank = GroundGunRegistry.get(id);
+		return material == HitSfxMaterial.STEEL || tank != null && tank.level() == level
+				? HitSfxRules.GROUND : HitSfxRules.NONE;
+	}
+
+	/** Weapons with a dedicated visual effect feed only the shared sound queue. */
+	public static void armorSound(ServerLevel level, Vec3 at, int domain, HitSfxKind kind, HitSfxCaliber caliber) {
+		if (!HitSfxRules.armor(domain)) return;
+		report(level, at, kind, HitSfxMaterial.STEEL, caliber, HitSfxEvent.tag(HitSfxEvent.ORIGIN_AUDIO, domain), 0, null);
+	}
 
 	static String dim(Level level) { return level.dimension().location().toString(); }
 
@@ -73,6 +95,15 @@ public final class HitSfxService {
 		// TK-015 rule 1: a hit on a ship travels as shipId + shipyard point, the client re-resolves it (the hot spot rides along)
 		com.yourname.radaraddon.vs2.ShipAnchorPoint anchor = com.yourname.radaraddon.vs2.ShipAnchor.at(level, at);
 		boolean onShip = anchor != null && anchor.onShip();
+		if (!kind.flyby() && material != HitSfxMaterial.WATER) {
+			int domain = origin >>> 6;
+			if (origin == HitSfxEvent.ORIGIN_TURRET) domain = HitSfxRules.GROUND;
+			else if (domain == 0 && onShip) domain = vehicleDomain(level, anchor.shipId, material);
+			if (HitSfxRules.armor(domain)) {
+				origin = HitSfxEvent.tag(origin, domain);
+				if (kind == HitSfxKind.SURFACE) kind = HitSfxKind.NONPEN;
+			}
+		}
 		double[] n = {0, 0, 0};
 		if (storageNormal != null && storageNormal.lengthSqr() > 1.0e-9) {
 			Vec3 tip = com.yourname.radaraddon.destruction.BlastWorldPoint.worldOrNull(level, at.add(storageNormal.normalize()));

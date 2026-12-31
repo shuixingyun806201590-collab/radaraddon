@@ -29,6 +29,7 @@ public final class ThrownTurretRenderer extends EntityRenderer<ThrownTurretEntit
             && net.minecraftforge.fml.ModList.get().isLoaded("embeddium")
             && java.nio.ByteOrder.nativeOrder()==java.nio.ByteOrder.LITTLE_ENDIAN;
     private Object generation;
+    private final TurretBakeBudget budget=new TurretBakeBudget();
     private final Map<ThrownTurretEntity,List<TurretDebrisRenderPart>> cache=new WeakHashMap<>();
     public ThrownTurretRenderer(EntityRendererProvider.Context context){super(context);shadowRadius=0;}
     @Override public ResourceLocation getTextureLocation(ThrownTurretEntity entity){return TextureAtlas.LOCATION_BLOCKS;}
@@ -36,11 +37,26 @@ public final class ThrownTurretRenderer extends EntityRenderer<ThrownTurretEntit
         if(entity.snapshot()==null)return;
         Object atlas=Minecraft.getInstance().getModelManager().getMissingModel();
         if(generation!=atlas){cache.clear();generation=atlas;}
-        List<TurretDebrisRenderPart> parts=cache.computeIfAbsent(entity,key->{
-            List<TurretDebrisRenderPart> result=new ArrayList<>();
-            for(TurretDebrisPart part:key.snapshot().parts())result.add(new TurretDebrisRenderPart(key.level(),part,key.getId()));
-            return result;
-        });
+        List<TurretDebrisRenderPart> parts=cache.get(entity);
+        if(parts==null){
+            parts=new ArrayList<>();
+            cache.put(entity,parts);
+        }
+        var snapshot=entity.snapshot().parts();
+        boolean capture=FAST && com.mojang.blaze3d.vertex.DefaultVertexFormat.NEW_ENTITY.getVertexSize()==36;
+        long frame=com.yourname.radaraddon.client.MunitionFrameClock.frameNanos();
+        while((!parts.isEmpty() && !parts.get(parts.size()-1).ready()) || parts.size()<snapshot.size()){
+            long begin=System.nanoTime(), deadline=budget.deadline(frame,begin);
+            if(deadline<=begin)break;
+            TurretDebrisRenderPart tail=parts.isEmpty()?null:parts.get(parts.size()-1);
+            if(tail==null || tail.ready()){
+                tail=new TurretDebrisRenderPart(entity.level(),snapshot.get(parts.size()),entity.getId());
+                parts.add(tail);
+            } else tail.advance(capture,deadline);
+            long elapsed=System.nanoTime()-begin;
+            budget.charge(elapsed);
+            tail.bakeNs+=elapsed;
+        }
         // The centre is often inside an opaque block. Sample air above the wreck once per draw.
         BlockPos top=BlockPos.containing(entity.getX(),entity.getY()+entity.snapshot().radius()+1,entity.getZ());
         if(entity.level().hasChunkAt(top)){
@@ -55,7 +71,7 @@ public final class ThrownTurretRenderer extends EntityRenderer<ThrownTurretEntit
                     && com.mojang.blaze3d.vertex.DefaultVertexFormat.NEW_ENTITY.getVertexSize()==36;
             boolean fittings=Minecraft.getInstance().gameRenderer.getMainCamera().getPosition()
                     .distanceToSqr(entity.getPosition(partial))<=96*96;
-            for(TurretDebrisRenderPart data:parts)draw(data,pose,buffers,light,fast,fittings);
+            for(TurretDebrisRenderPart data:parts)if(data.ready())draw(data,pose,buffers,light,fast,fittings);
         }finally{pose.popPose();}
         super.render(entity,yaw,partial,pose,buffers,light);
     }
@@ -68,20 +84,6 @@ public final class ThrownTurretRenderer extends EntityRenderer<ThrownTurretEntit
             pose.mulPose(data.orientation);
             pose.scale(data.sx,data.sy,data.sz);
             boolean eligible=fast && p.cells().size()>=8;
-            if(eligible && !data.attempted){
-                data.attempted=true;
-                long begin=System.nanoTime();
-                try{data.mesh=FrozenBlockMesh.bake(data);}
-                catch(RuntimeException | LinkageError ex){
-                    LogUtils.getLogger().warn("[FrozenMesh] capture unavailable, retaining per-cell drawing",ex);
-                }
-                data.bakeNs=System.nanoTime()-begin;
-                if(data.mesh==null)LogUtils.getLogger().info("[FrozenMesh] id={} cells={} fallback bakeUs={}",
-                        data.renderId,p.cells().size(),data.bakeNs/1000);
-                else LogUtils.getLogger().info("[FrozenMesh] id={} cells={} cachedModels={} fallbackModels={} liveCells={} vertices={} translucentVertices={} bakeUs={}",
-                        data.renderId,p.cells().size(),data.mesh.cachedCells,data.mesh.uncached.size(),data.mesh.live.size(),
-                        data.mesh.vertices,data.mesh.sortedVertices,data.bakeNs/1000);
-            }
             // Interleave one original draw and one cached draw, never duplicate a scene.
             boolean compare=COMPARE && eligible && data.mesh!=null && data.samples<36;
             boolean use=eligible && data.mesh!=null && (!compare || (data.samples&1)==1);

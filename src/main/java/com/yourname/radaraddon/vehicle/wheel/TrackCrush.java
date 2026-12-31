@@ -128,7 +128,8 @@ public final class TrackCrush {
 	/** 同上，GT-1 R2 按档次（巨型履带墙可以更厚）。 */
 	public static boolean eligible(TrackCrushBlock b, TrackCrushTier tier) {
 		return b != null && b.loaded() && !b.onShip() && !b.air() && !b.fluid() && !b.blockEntity() && b.solid() && !b.guarded()
-				&& b.hardness() >= 0.0 && b.hardness() <= HARDNESS_MAX && b.thick() >= 1 && b.thick() <= (b.terrain() ? 1 : tier.thickMax());
+				&& b.hardness() >= 0.0 && b.hardness() <= (b.fragile() ? 5.0 : HARDNESS_MAX)
+                && b.thick() >= 1 && b.thick() <= (b.terrain() || b.fragile() ? 1 : tier.thickMax());
 	}
 
 	/** 层数权重：单层只算磨损（0.1），双层 1、三层 3（越厚越难，涨得比层数快）；GT-1 R2 巨型履带才碾得到的四 / 五 / 六层 6 / 10 / 15。 */

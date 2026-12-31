@@ -99,7 +99,7 @@ final class FrontTankPad {
             if(!FrontSurvey.inDistrict(d,cd,e,sign,x,z) || (e.drill()?CampaignTerrain.drillProtected(l,x,z):CampaignTerrain.protectedArea(l,x,z))
                     || CampaignVillages.forbidden(l,d,x,z))return null;
             for(int dy=y+1;dy<=p.getY()+h+1;dy++)
-                if(!FrontSurvey.grass(chunk.getBlockState(q.set(x,dy,z))))return null;
+                if(!FrontSurvey.open(chunk.getBlockState(q.set(x,dy,z))))return null;
         }
         return new BlockPos(p.getX(),high,p.getZ());
     }

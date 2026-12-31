@@ -16,6 +16,8 @@ public final class HitSfxClientGate {
 	public static final int FLYBY_CAP = 512;
 
 	private final Map<Long, Integer> playedAt = new HashMap<>();
+	public static final int ARMOR_PER_TICK = 6;
+	private final Map<Long, Integer> armorAt = new HashMap<>();
 	private final Map<String, Long> cells = new HashMap<>();
 	private final LinkedHashSet<Integer> flown = new LinkedHashSet<>();
 
@@ -25,11 +27,25 @@ public final class HitSfxClientGate {
 	 * @return true = play it (and count it)
 	 */
 	public boolean allowPlay(HitSfxKind kind, double x, double y, double z, long playTick) {
+		return allow(kind, 0, x, y, z, playTick);
+	}
+
+	/** The main gun, airborne cannon and ordinary hit batches share the same arrival budget. */
+	public boolean allowArmor(int domain, HitSfxKind kind, double x, double y, double z, long playTick) {
+		if (!HitSfxRules.armor(domain) || kind.flyby() || kind == HitSfxKind.SURFACE) return false;
+		if (armorAt.size() > 256) armorAt.keySet().removeIf(t -> t < playTick - 64);
+		int n = armorAt.getOrDefault(playTick, 0);
+		if (n >= ARMOR_PER_TICK || !allow(kind, domain, x, y, z, playTick)) return false;
+		armorAt.put(playTick, n + 1);
+		return true;
+	}
+
+	private boolean allow(HitSfxKind kind, int domain, double x, double y, double z, long playTick) {
 		if (playedAt.size() > 256) playedAt.keySet().removeIf(t -> t < playTick - 64);
 		if (cells.size() > 4096) cells.entrySet().removeIf(e -> playTick - e.getValue() > CELL_QUIET_TICKS + 64);
 		int n = playedAt.getOrDefault(playTick, 0);
 		if (n >= MAX_PLAY_PER_TICK) return false;
-		String k = kind.ordinal() + "|" + (long) Math.floor(x / 4.0) + "|" + (long) Math.floor(y / 4.0) + "|" + (long) Math.floor(z / 4.0);
+		String k = domain + "|" + kind.ordinal() + "|" + (long) Math.floor(x / 4.0) + "|" + (long) Math.floor(y / 4.0) + "|" + (long) Math.floor(z / 4.0);
 		Long prev = cells.get(k);
 		if (prev != null && Math.abs(playTick - prev) <= CELL_QUIET_TICKS) return false;
 		cells.put(k, playTick);
@@ -57,5 +73,6 @@ public final class HitSfxClientGate {
 		cells.clear();
 		flown.clear();
 		playedAt.clear();
+		armorAt.clear();
 	}
 }

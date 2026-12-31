@@ -23,12 +23,12 @@ import net.minecraft.world.phys.Vec3;
 final class InfantryAudio {
     private static final RandomSource RANDOM = RandomSource.create();
     private static final int ROAR_DELAY = 10;
-    private int impacts, roarIn, cooldown;
+    private int impacts, roarIn, cooldown, distant;
     private long nextRoarMillis;
     private Vec3 pending;
 
     void reset() {
-        impacts = roarIn = cooldown = 0;
+        impacts = roarIn = cooldown = distant = 0;
         nextRoarMillis = 0;
         pending = null;
     }
@@ -40,6 +40,17 @@ final class InfantryAudio {
     private static void play(SoundEvent event, Vec3 at, float volume, float pitch) {
         var sound = new SimpleSoundInstance(event, SoundSource.HOSTILE, volume, pitch, RANDOM, at.x, at.y, at.z);
         if (!RadarAudioClient.play(sound, 0, false)) Minecraft.getInstance().getSoundManager().play(sound);
+    }
+
+    boolean farShot(SiegeFxPacket p) {
+        double distance = eye().distanceTo(p.from());
+        if (distance <= 32 || distance >= 512 || distant >= 2) return false;
+        // Blend in during the final metres of the original report. The PCM source rolls off to 512.
+        float mix = (float)Math.min(1, (distance-32)/17);
+        float gain = (p.detail() & SiegeFxPacket.MG) != 0 ? .36f : .31f;
+        play(ModSounds.INFANTRY_SHOT_FAR.get(),p.from(),gain*mix,.97f+(p.seed()&15)*.005f);
+        distant++;
+        return true;
     }
 
     boolean impact(ClientLevel level, SiegeFxPacket p) {
@@ -96,7 +107,7 @@ final class InfantryAudio {
 
     boolean endTick() {
         // Immediate dust and delayed tracers both spend this tick's slots before the reset.
-        impacts = 0;
+        impacts = distant = 0;
         if (cooldown > 0) cooldown--;
         if (pending == null || --roarIn > 0) return false;
         Vec3 at = pending;

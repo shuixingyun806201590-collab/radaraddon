@@ -182,6 +182,13 @@ public final class TrackCrushPlan {
 				cols.add(up);
 				verdicts.add(v);
 				if (!v.crush()) ok = false;
+                // Thickness alone says nothing about the material or protection of the rear layers.
+                for (int k=0; ok && k<v.count(); k++) {
+                    for (int j=1; j<up[k].thick(); j++) {
+                        TrackCrushBlock back = w.block(b[0]+j*d[0],b[1]+k,b[2]+j*d[1],1);
+                        if (!TrackCrush.eligible(back,tier)) { ok=false; break; }
+                    }
+                }
 			}
 			if (!ok) {
 				held = true;
@@ -201,7 +208,7 @@ public final class TrackCrushPlan {
 						q.cool(key, tick);
 					}
 				}
-				if (c.giant() && v.count() > 0) fell(w, gone, q, tick, b, up[v.count() - 1], v.count(), breaks);
+				if (c.giant() && v.count() > 0 && !up[v.count()-1].fragile()) fell(w, gone, q, tick, b, up[v.count() - 1], v.count(), breaks);
 				spent += v.cost();
 			}
 			crushed++;
@@ -271,7 +278,7 @@ public final class TrackCrushPlan {
 				long key = TrackCrush.key(b[0], y, b[2]);
 				if (gone.contains(key) || !w.solid(b[0], y, b[2])) break;
 				TrackCrushBlock up = w.block(b[0], y, b[2], 1);
-				if (up.terrain() || up.hardness() != top.hardness() || !TrackCrush.eligible(up, TrackCrushTier.GIANT)) break;
+				if (up.terrain() || up.fragile() || up.hardness() != top.hardness() || !TrackCrush.eligible(up, TrackCrushTier.GIANT)) break;
 				gone.add(key);
 				breaks.add(new int[]{b[0], y, b[2]});
 				q.cool(key, tick);

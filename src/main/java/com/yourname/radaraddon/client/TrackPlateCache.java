@@ -24,6 +24,36 @@ final class TrackPlateCache {
     static long solves, exactSolves, farRows, meshNs;
     private int capacity;
     private TrackLoop shape;
+    private double[] finalY,finalZ,finalAngle;
+    private long layoutKey,layoutStamp;
+    private double phase;
+    private int finalCount;
+
+    static TrackPlateCache existing(Object owner) {return ROWS.get(owner);}
+
+    int reusable(long key,double currentPhase,long stamp,int lod) {
+        long age=stamp-layoutStamp;
+        if (key!=layoutKey || age<0 || finalCount==0) return 0;
+        long interval=currentPhase==phase ? (lod==0 ? 100_000_000L : 240_000_000L)
+                : lod==2 ? 66_000_000L : lod==1 ? 33_000_000L : 0;
+        return age<interval ? finalCount : 0;
+    }
+
+    void remember(long key,double phase,long stamp,int count,double[] y,double[] z,double[] a) {
+        if (finalY==null || finalY.length<count) {
+            finalY=new double[count]; finalZ=new double[count]; finalAngle=new double[count];
+        }
+        copy(count,y,z,a,finalY,finalZ,finalAngle);
+        finalCount=count;
+        layoutStamp=stamp;
+        layoutKey=key;
+        this.phase=phase;
+    }
+
+    void restore(double[] y,double[] z,double[] a) {
+        copy(finalCount,finalY,finalZ,finalAngle,y,z,a);
+        layoutHits++;
+    }
     private int size;
     private double distance;
     private boolean interleaved;
@@ -66,7 +96,7 @@ final class TrackPlateCache {
         row.deferred=false;
         if (row.capacity<n) {
             if (!row.claim()) return null;
-            row.capacity=n;
+            row.capacity=n; row.finalCount=0;
             row.ys=new double[n]; row.zs=new double[n]; row.angles=new double[n];
             row.y=new float[n]; row.z=new float[n]; row.angle=new float[n];
             row.present=new int[n];

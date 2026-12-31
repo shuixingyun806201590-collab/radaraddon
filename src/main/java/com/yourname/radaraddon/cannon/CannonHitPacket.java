@@ -17,7 +17,7 @@ import net.minecraftforge.network.NetworkEvent;
 /** One contact or one delayed burst. Audio, visuals and trace cutoff share the same location. */
 public record CannonHitPacket(ResourceLocation dimension, int id, AircraftCannonProfile gun, CannonAmmo ammo,
                               long sourceShip, ShipAnchorPoint point, HitSfxKind kind, HitSfxMaterial material,
-                              Vec3 flight, Vec3 normal, CannonImpact.Burst burst, boolean tracer, boolean debris) {
+                              Vec3 flight, Vec3 normal, CannonImpact.Burst burst, boolean tracer, boolean debris, int domain) {
     public static final int FX_RANGE = 1600;
     private static void unit(FriendlyByteBuf b,Vec3 v) {
         b.writeByte((int)Math.round(v.x*127)).writeByte((int)Math.round(v.y*127)).writeByte((int)Math.round(v.z*127));
@@ -35,15 +35,15 @@ public record CannonHitPacket(ResourceLocation dimension, int id, AircraftCannon
         b.writeEnum(p.kind).writeEnum(p.material);
         unit(b,p.flight);
         unit(b,p.normal);
-        b.writeEnum(p.burst).writeBoolean(p.tracer).writeBoolean(p.debris);
+        b.writeEnum(p.burst).writeBoolean(p.tracer).writeBoolean(p.debris).writeByte(p.domain);
     }
 
     public static CannonHitPacket decode(FriendlyByteBuf b) {
         var p=new CannonHitPacket(b.readResourceLocation(),b.readVarInt(),b.readEnum(AircraftCannonProfile.class),
                 b.readEnum(CannonAmmo.class),b.readVarLong(),ShipAnchorCodec.read(b),b.readEnum(HitSfxKind.class),
                 b.readEnum(HitSfxMaterial.class),unit(b),unit(b),b.readEnum(CannonImpact.Burst.class),
-                b.readBoolean(),b.readBoolean());
-        if (!p.point.sane() || !p.gun.accepts(p.ammo) || p.burst!=CannonImpact.burst(p.ammo,
+                b.readBoolean(),b.readBoolean(),b.readUnsignedByte());
+        if (p.domain > 2 || !p.point.sane() || !p.gun.accepts(p.ammo) || p.burst!=CannonImpact.burst(p.ammo,
                 p.burst==CannonImpact.Burst.INTERNAL,p.burst==CannonImpact.Burst.AIR))
             throw new IllegalArgumentException("Invalid cannon contact");
         return p;

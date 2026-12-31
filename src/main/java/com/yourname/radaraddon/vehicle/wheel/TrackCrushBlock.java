@@ -19,7 +19,12 @@ package com.yourname.radaraddon.vehicle.wheel;
  *                    树干推倒后悬在半空、带方块实体碾不动——离线把巨型履带卡死在它上面）：巨型履带车身碰到就推倒（{@link TrackFoliage}）
  */
 public record TrackCrushBlock(boolean loaded, boolean onShip, boolean air, boolean fluid, boolean blockEntity, boolean solid,
-		double hardness, int thick, boolean terrain, boolean guarded, boolean tree) {
+		double hardness, int thick, boolean terrain, boolean guarded, boolean tree, boolean fragile) {
+
+    public TrackCrushBlock(boolean loaded, boolean onShip, boolean air, boolean fluid, boolean blockEntity, boolean solid,
+            double hardness, int thick, boolean terrain, boolean guarded, boolean tree) {
+        this(loaded,onShip,air,fluid,blockEntity,solid,hardness,thick,terrain,guarded,tree,false);
+    }
 
 	/** R4 前的十项（不是树干）：原有调用 / 离线测试照旧。 */
 	public TrackCrushBlock(boolean loaded, boolean onShip, boolean air, boolean fluid, boolean blockEntity, boolean solid,

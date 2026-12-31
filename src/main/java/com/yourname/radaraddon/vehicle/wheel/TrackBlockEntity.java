@@ -129,6 +129,7 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 	/** TR-5 断带链条（排尾格）：服务端 = 物理 / 存档用的权威一份；客户端 = 按本地看到的车身位姿铺的画面一份（client.TrackUnwindView）。 */
 	@Nullable
 	private TrackUnwind unwind;
+    private TrackRest rest;
 	/** TR-5 客户端：同步来的展开状态 / 已铺块数 / 断口位置（−1 = 没有）。 */
 	private int unwindShown, laidShown;
 	private float breakAtShown = -1f;
@@ -464,6 +465,7 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 			laidShown = tag.getShort("TrackLaid");
 			unwindSync = ud;
 		} else if (level == null || !level.isClientSide) {
+			rest = null;
 			unwind = ud == null ? null : TrackUnwind.load(kind, ud);
 		}
 		// TR-6 H R1 ③ 排尾格的板（老档没有 = 全好；老档按格记的履带耐久由排尾格折到当时在那格的板上，见 stepPlates）
@@ -850,11 +852,35 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 	/** 客户端画面那一份（client.TrackUnwindView 建 / 清）。 */
 	public void setUnwind(@Nullable TrackUnwind u) {
 		if (level == null || !level.isClientSide) return;
-		if (u == null || unwind != u) viewFloor = null;
+        if (u == null || unwind != u) {
+            viewFloor = null;
+            rest = null;
+        }
 		unwind = u;
 	}
 
-	public TrackFloorCache clientFloor(double[] frame, boolean far) {
+	public boolean restUnwind(TrackUnwind chain,double[] frame) {
+        if (chain==null || level==null) return false;
+        long shape=chain.state()*31L+chain.laidCount();
+        boolean client=level.isClientSide;
+        int n=rowCells();
+        for (int i=0;i<n;i++) {
+            var cell=i==n-1 ? this : rowCell(i);
+            if (cell==null) return false;
+            double lift=client ? cell.tickLift(true) : TrackPose.lift(kind,cell.visComp,cell.hydroNow);
+            shape=31*shape+Math.round(lift*100);
+            shape=31*shape+cell.endDy;
+            shape=31*shape+cell.endDz;
+            shape=31*shape+cell.bigCode();
+            shape=31*shape+(cell.endGone ? 1 : 0)+(cell.roadHp>0 ? 2 : 0)+(cell.skirt() ? 4 : 0);
+        }
+        shape=31*shape+(engine>.05 ? 1 : 0);
+        if (!client && boundInducer()!=null) shape=31*shape+boundInducer().terrainEpoch();
+        if (rest==null) rest=new TrackRest();
+        return rest.skip(chain,unwindSync,level.getGameTime(),frame,shape,chain.resting());
+    }
+
+    public TrackFloorCache clientFloor(double[] frame, boolean far) {
 		if (viewFloor == null) viewFloor = new TrackFloorCache();
 		viewFloor.begin(level, frame, far);
 		return viewFloor;
@@ -1341,7 +1367,8 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		if (state == TrackDamage.BROKEN) {
 			if (stepUnwind(n)) changed = true;
 		} else if (unwind != null) {
-			unwind = null;
+            rest = null;
+            unwind = null;
 			changed = true;
 		}
 		if (changed) {
@@ -1380,7 +1407,8 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 			unwind = u;
 			return true;
 		}
-		TrackLoop lp = unwindLoop(unwind, false, 1f);
+        if (restUnwind(unwind,fr)) return false;
+        TrackLoop lp = unwindLoop(unwind, false, 1f);
 		if (lp == null) return false;
 		// C R12 发动机开着车身在振（PBD 滑落 / 悬空整条落的轮子圆柱跟着振）
 		unwind.engineOn(engine > 0.05);
@@ -1484,6 +1512,7 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		}
 		rowState = TrackDamage.OFF;
 		slackMove = 0.0;
+		rest = null;
 		unwind = null;
 		setChanged();
 		sendData();
@@ -1551,6 +1580,7 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 			}
 			if (thrown != null) thrown.discard();
 			lead.thrownId = null;
+			lead.rest = null;
 			lead.unwind = null;
 			lead.setChanged();
 		} else {
@@ -1595,6 +1625,7 @@ public class TrackBlockEntity extends WheelBlockEntityBase implements GeoBlockEn
 		}
 		if (lead.thrownId != null && sl.getEntity(lead.thrownId) instanceof ThrownTrackEntity t) t.discard();
 		lead.thrownId = null;
+		lead.rest = null;
 		lead.unwind = null;
 		// TR-6 H R1 ③ 每块板也修好
 		if (lead.plates != null) lead.plates.repairAll();

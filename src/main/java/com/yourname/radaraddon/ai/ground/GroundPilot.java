@@ -38,7 +38,11 @@ public final class GroundPilot {
 		return lastOut != null && lastOut.status() == GroundDriver.TRAFFIC && (lastTick == now || lastTick == now - 1);
 	}
 
-	public boolean hasDebugOrder() {
+	public boolean holdingAt(long now) {
+        return !debug && intent == GroundDriveIntent.STOP && (intentTick == now || intentTick == now-1);
+    }
+
+    public boolean hasDebugOrder() {
 		return debug;
 	}
 

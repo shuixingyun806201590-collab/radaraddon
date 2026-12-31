@@ -53,7 +53,7 @@ public class TrackUnwindView {
 		TrackUnwind u = be.unwind();
 		if (u != null && (u.cells != n || u.count != count)) u = null;
 		double[] fr = be.unwindFrame(false);
-		if (fr == null) return;
+		if (fr == null || be.restUnwind(u,fr)) return;
 		var camera = net.minecraft.client.Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
 		try (var probe = be.clientFloor(fr, camera.distanceToSqr(fr[0], fr[1], fr[2]) > 72 * 72)) {
 			advance(be, u, n, count, fr, probe);

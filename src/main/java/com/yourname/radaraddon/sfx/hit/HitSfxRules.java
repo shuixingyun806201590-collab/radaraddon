@@ -10,6 +10,29 @@ import java.util.Set;
 public final class HitSfxRules {
 	private HitSfxRules() {}
 
+	/** Two high bits of the hit origin. The material still describes the actual block for visuals. */
+	public static final int NONE = 0, GROUND = 1, AIRFRAME = 2;
+
+	public static boolean armor(int domain) {
+		return domain == GROUND || domain == AIRFRAME;
+	}
+
+	public static String armorEvent(int domain, HitSfxKind kind, HitSfxCaliber caliber, HitSfxLayer layer) {
+		if (!armor(domain) || kind == null || kind.flyby() || kind == HitSfxKind.SURFACE || layer == HitSfxLayer.NONE) return null;
+		return "armor_hit_" + (domain == AIRFRAME ? "air_" : "ground_") + kind.name().toLowerCase(Locale.ROOT)
+				+ "_" + caliber.id() + "_" + layer.id();
+	}
+
+	/** Clips have matched attack levels. Use one continuous curve across the three timbre layers. */
+	public static float armorGain(HitSfxCaliber caliber, double distance, int count) {
+		double range = maxRange(HitSfxKind.NONPEN, caliber);
+		if (!(distance >= 0 && distance < range)) return 0;
+		double ratio = distance / range;
+		double merged = 1 + .025 * Math.min(6, Math.max(0, count - 1));
+		double strength = caliber == HitSfxCaliber.SMALL ? .49 : caliber == HitSfxCaliber.MEDIUM ? .57 : .65;
+		return (float)(strength * merged * (1 - ratio) / (1 + .72 * ratio));
+	}
+
 	/** TK-008 game-scale speed of sound (100 m/s = 5 blocks/tick): at or above it a pass cracks. */
 	public static final double SPEED_OF_SOUND_BPT = 5.0;
 	/** Distance delay, same as the naval guns (NavalGunFxKinds: 17 blocks/tick); intentionally not TK-008 (card 3.1 L6). */

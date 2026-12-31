@@ -102,7 +102,7 @@ public final class SoldierLodServer {
         byte[] kinds=new byte[ids.length];
         int i=0;
         for(var s:nearest){
-            int pose=SoldierPose.flat(s.pose())?2:SoldierPose.crouching(s.pose())?1:0;
+            int pose=SoldierPose.flat(s.pose())?2:SoldierPose.crouching(s.pose())?1:s.pose()==SoldierPose.AIM?3:0;
             int bits=(s.side()&1) | (s.outfit()&15)<<1 | pose<<5
                     | (s.firedSince(l.getGameTime()-SoldierSnapshot.INTERVAL+1)?128:0);
             ids[i]=s.getId();

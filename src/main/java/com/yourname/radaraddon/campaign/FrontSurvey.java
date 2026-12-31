@@ -2,6 +2,10 @@ package com.yourname.radaraddon.campaign;
 
 import com.yourname.radaraddon.campaign.front.*;
 import java.util.*;
+import com.yourname.radaraddon.worldgen.continent.TerraceBlock;
+import net.minecraft.world.level.block.RotatedPillarBlock;
+import net.minecraft.world.level.block.SlabBlock;
+import net.minecraft.world.level.block.state.properties.SlabType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
@@ -14,7 +18,8 @@ final class FrontSurvey {
     private final FrontPiece part;
     private final List<FrontBlock> columns=new ArrayList<>();
     private final Map<Long,Integer> heights=new HashMap<>();
-    private final Map<Long,Integer> highest=new HashMap<>();
+    private final Map<Long,Integer> highest=new HashMap<>(),lowest=new HashMap<>();
+    private Map<Integer,Integer> grade;
     private final FrontJournal job;
     private final int x,z;
     private int rail, node, column, block;
@@ -30,7 +35,8 @@ final class FrontSurvey {
         Set<Long> seen=new HashSet<>();
         for(var b:part.blocks()){
             if(seen.add(key(b)))columns.add(b);
-            if(part.level())highest.merge(key(b),b.dy(),Math::max);
+            highest.merge(key(b),b.dy(),Math::max);
+            lowest.merge(key(b),b.dy(),Math::min);
         }
         FrontBlock middle=columns.get(columns.size()/2);
         x=part.post()==null?middle.x():part.post().x();
@@ -124,7 +130,7 @@ final class FrontSurvey {
         return true;
     }
     static boolean soil(BlockState b) {
-        return (b.is(Blocks.GRASS_BLOCK)||b.is(Blocks.DIRT)||b.is(Blocks.COARSE_DIRT)
+        return (surfaceLayer(b)||b.is(Blocks.GRASS_BLOCK)||b.is(Blocks.DIRT)||b.is(Blocks.COARSE_DIRT)
             ||b.is(Blocks.PODZOL)||b.is(Blocks.MYCELIUM)||b.is(Blocks.ROOTED_DIRT)
             ||b.is(Blocks.STONE)||b.is(Blocks.GRAVEL)||b.is(Blocks.CLAY)||b.is(Blocks.SAND)
             ||b.is(Blocks.RED_SAND)||b.is(Blocks.TERRACOTTA)||b.is(Blocks.SNOW_BLOCK))
@@ -132,20 +138,48 @@ final class FrontSurvey {
     }
     static boolean foliage(BlockState b){
         return b.getBlock() instanceof net.minecraft.world.level.block.LeavesBlock
-            && !b.getValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT)
+            && (!b.getValue(net.minecraft.world.level.block.LeavesBlock.PERSISTENT)
+                || b.is(Blocks.AZALEA_LEAVES) || b.is(Blocks.FLOWERING_AZALEA_LEAVES))
             && b.getFluidState().isEmpty() && !b.hasBlockEntity();
     }
-    // Only the vertical stem directly below a natural crown, with soil below.
+    private static boolean surfaceLayer(BlockState b){
+        return (b.getBlock() instanceof TerraceBlock || ((b.is(Blocks.COBBLESTONE_SLAB)
+                || b.is(Blocks.ANDESITE_SLAB)) && b.getValue(SlabBlock.TYPE)==SlabType.BOTTOM))
+            && b.getFluidState().isEmpty() && !b.hasBlockEntity();
+    }
     private static boolean stem(BlockState b){
-        return b.is(BlockTags.LOGS) && b.hasProperty(net.minecraft.world.level.block.RotatedPillarBlock.AXIS)
-            && b.getValue(net.minecraft.world.level.block.RotatedPillarBlock.AXIS)==net.minecraft.core.Direction.Axis.Y
-            && !b.hasBlockEntity() && b.getFluidState().isEmpty();
+        return (b.is(Blocks.OAK_LOG)||b.is(Blocks.SPRUCE_LOG)||b.is(Blocks.BIRCH_LOG)
+                ||b.is(Blocks.OAK_WOOD)||b.is(Blocks.SPRUCE_WOOD)||b.is(Blocks.BIRCH_WOOD))
+            && b.hasProperty(RotatedPillarBlock.AXIS) && !b.hasBlockEntity() && b.getFluidState().isEmpty();
+    }
+    // A side branch can overhang an air gap. Uncrowned timber is accepted only as a single
+    // unstripped horizontal log resting on natural ground, never as a roof, wall or stacked pile.
+    private static int ground(net.minecraft.world.level.chunk.LevelChunk c,int x,int z,int tip,int bottom){
+        var p=new BlockPos.MutableBlockPos();
+        var first=c.getBlockState(p.set(x,tip,z));
+        if(!stem(first))return tip;
+        boolean crown=false;
+        for(int dx=-1;dx<=1;dx++)for(int dz=-1;dz<=1;dz++){
+            if(((x+dx)>>4)!=(x>>4) || ((z+dz)>>4)!=(z>>4))continue;
+            for(int y=tip;y<=tip+2;y++)if(foliage(c.getBlockState(p.set(x+dx,y,z))))crown=true;
+        }
+        if(!crown && first.getValue(RotatedPillarBlock.AXIS)==net.minecraft.core.Direction.Axis.Y)return Integer.MIN_VALUE;
+        for(int y=tip-1;y>=Math.max(tip-24,bottom);y--){
+            var b=c.getBlockState(p.set(x,y,z));
+            if(soil(b))return y;
+            if(!crown || !(stem(b)||foliage(b)||grass(b)))break;
+        }
+        return Integer.MIN_VALUE;
     }
     static boolean canClear(ServerLevel l,CampaignSavedData d,BlockPos p,BlockState b,boolean drill){
-        return CampaignVillages.replaceable(l,d,p,foliage(b)||stem(b)?Blocks.AIR.defaultBlockState():b,drill);
+        return CampaignVillages.replaceable(l,d,p,foliage(b)||stem(b)||surfaceLayer(b)?Blocks.AIR.defaultBlockState():b,drill);
     }
     static boolean grass(BlockState b){
+        return surfaceLayer(b) || open(b);
+    }
+    static boolean open(BlockState b){
         return CampaignVillages.soft(b) && (b.isAir()||b.is(Blocks.GRASS)||b.is(Blocks.FERN)
+                ||b.is(Blocks.MOSS_CARPET)||b.is(Blocks.VINE)||b.is(Blocks.BROWN_MUSHROOM)||b.is(Blocks.RED_MUSHROOM)
                 ||b.is(Blocks.TALL_GRASS)||b.is(Blocks.LARGE_FERN)||b.is(Blocks.SNOW)
                 ||b.is(Blocks.DEAD_BUSH)||b.is(BlockTags.SMALL_FLOWERS));
     }
@@ -156,7 +190,8 @@ final class FrontSurvey {
             int k=edge.major(x,z);
             return k>=edge.lo() && k<edge.hi() && (edge.minor(x,z)-edge.at(k))*side>0;
         }
-        int own=edge.town(side), zone=own%CampaignCityData.ZONES;
+        // Both rows and their approach routes belong to the registered city, including after a capture.
+        int own=edge.city()>=0?edge.city():edge.town(side), zone=own%CampaignCityData.ZONES;
         if(zone>=d.regions.size() || !d.regions.get(zone).contains(x,z))return false;
         double dx=x-cd.x[own],dz=z-cd.z[own],nearest=dx*dx+dz*dz;
         for(int i=zone;i<cd.state.length;i+=CampaignCityData.ZONES)if(i!=own&&cd.vertex(i)){
@@ -193,14 +228,12 @@ final class FrontSurvey {
             if(chunk==null)return later();
             if(chunk.getBlockState(new BlockPos(u,h,v)).is(Blocks.SNOW))h--;
             int tip=h;
-            if(stem(chunk.getBlockState(new BlockPos(u,h,v)))){
-                if(!foliage(chunk.getBlockState(new BlockPos(u,h+1,v))))return reject();
-                while(h>l.getMinBuildHeight()+4 && tip-h<18 && stem(chunk.getBlockState(new BlockPos(u,h,v))))h--;
-                if(tip-h<3 || !soil(chunk.getBlockState(new BlockPos(u,h,v))))return reject();
-            }
+            h=ground(chunk,u,v,tip,l.getMinBuildHeight()+2);
+            if(h==Integer.MIN_VALUE)return reject();
             min=Math.min(h,min);max=Math.max(h,max);
-            if(max-min>(part.level()?3:5))return reject();
+            if(part.level() && max-min>5)return reject();
             int low=part.level()?(Math.abs(along(b))>=5?-4:-2):part.part()==13||part.part()==14?0:-3;
+            if(lane()>=0 && !strip.edge.drill())low=-4;
             int high=part.level()?(Math.abs(u-x)<=1&&Math.abs(v-z)<=1?11:8):3;
             for(int y=Math.max(high,tip-h);y>=low;y--){
                 BlockPos p=new BlockPos(u,h+y,v);
@@ -208,6 +241,7 @@ final class FrontSurvey {
                 // A flat test world can have bedrock just below the boards. The
                 // write check still forbids cutting bedrock or leaving build height.
                 if(strip.edge.drill() && y<0 && (p.getY()<l.getMinBuildHeight() || current.is(Blocks.BEDROCK)))continue;
+                if(y<0 && surfaceLayer(current))return reject();
                 if(!(y>0?grass(current)||foliage(current)||h+y<=tip&&stem(current):soil(current))||CampaignVillageData.get(l).owned.contains(p.asLong()))return reject();
                 if(y>0&&!current.isAir()){
                     if(!canClear(l,d,p,current,strip.edge.drill()))return reject();
@@ -231,21 +265,61 @@ final class FrontSurvey {
             if(part.post()==null)base=max;
             else if(!connected(l))return reject();
         }
+        if(grade==null)grade=grade(l);
         for(;block<part.blocks().size();block++){
             if(System.nanoTime()>=until)return false;
             var b=part.blocks().get(block);
             int top=heights.get(key(b)), floor=part.level()?base:top;
             if(part.post()!=null)floor=FrontPlan.passageFloor(base,entrance,exit,along(b))+1;
-            if(part.level()&&b.dy()==-1)for(int y=top;y<floor-1;y++)
-                if(!write(l,d,b,y,top,Blocks.COBBLESTONE.defaultBlockState()))return true;
+            if(!grade.isEmpty() && lowest.get(key(b))<0){
+                int k=strip.edge.major(b.x(),b.z());
+                floor=Math.max(top-2,Math.min(top+2,grade.getOrDefault(k,top)));
+            }
+            if(b.dy()==lowest.get(key(b)) && b.dy()<0)for(int y=top;y<floor+b.dy();y++)
+                if(!write(l,d,b,y,top,part.level()?Blocks.COBBLESTONE.defaultBlockState():Blocks.DIRT.defaultBlockState()))return true;
             if(!write(l,d,b,floor+b.dy(),top,CampaignCityBuild.state("minecraft:"+b.state())))return true;
             // A descending open-air step must not inherit a cap of uncut soil.
-            if(part.level() && b.dy()==highest.get(key(b)))for(int y=top;y>floor+b.dy();y--)
+            if(floor<top && b.dy()==highest.get(key(b)))for(int y=top;y>floor+b.dy();y--)
                 if(!write(l,d,b,y,top,Blocks.AIR.defaultBlockState()))return true;
         }
         return true;
     }
 
+    private int lane(){
+        int i=part.part();
+        return i<8?0:i>=25 && i<33?1+(i-25)/4:-1;
+    }
+
+    // Fit the same step to the ditch and both banks. A wide hillside can span many metres.
+    // Limit a single cut/fill to two blocks, leaving natural cliffs outside that envelope intact.
+    static int stepHeight(int top,int previous){
+        if(previous==Integer.MIN_VALUE)return top;
+        return Math.max(top-2,Math.min(top+2,Math.max(previous-1,Math.min(previous+1,top))));
+    }
+    private Map<Integer,Integer> grade(ServerLevel l){
+        int lane=lane();
+        if(lane<0)return Map.of();
+        var e=strip.edge;
+        var rows=new TreeMap<Integer,Integer>();
+        for(var b:columns){
+            int k=e.major(b.x(),b.z());
+            if(e.minor(b.x(),b.z())==FrontPlan.center(e,k,strip.side,lane))rows.put(k,heights.get(key(b)));
+        }
+        int previous=Integer.MIN_VALUE,last=Integer.MIN_VALUE;
+        for(var row:rows.entrySet()){
+            int k=row.getKey();
+            if(last!=k-1){
+                int m=FrontPlan.center(e,k-1,strip.side,lane);
+                int u=e.x(k-1,m),v=e.z(k-1,m),y=CampaignVillages.surface(l,u,v);
+                var floor=y==Integer.MIN_VALUE?null:CampaignVillages.state(l,new BlockPos(u,y-1,v));
+                previous=floor!=null && (floor.is(Blocks.SPRUCE_PLANKS)||floor.is(Blocks.DARK_OAK_PLANKS))?y+1:Integer.MIN_VALUE;
+            }
+            previous=stepHeight(row.getValue(),previous);
+            row.setValue(previous);
+            last=k;
+        }
+        return rows;
+    }
     private boolean write(ServerLevel l,CampaignSavedData d,FrontBlock b,int y,int h,BlockState target) {
         BlockPos p=new BlockPos(b.x(),y,b.z());
         if(l.isOutsideBuildHeight(p)){reject();return false;}
@@ -254,7 +328,7 @@ final class FrontSurvey {
         if(!(y<=h?soil(old):grass(old)||foliage(old)||stem(old))){reject();return false;}
         if(y>h&&!old.isAir())old=Blocks.AIR.defaultBlockState(); // cleared first
         if(old.equals(target))return true;
-        if(!CampaignVillages.replaceable(l,d,p,old,strip.edge.drill())){reject();return false;}
+        if(!canClear(l,d,p,old,strip.edge.drill())){reject();return false;}
         job.writes.add(new CampaignVillageWrite(p,old,target,false));
         return true;
     }

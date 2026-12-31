@@ -11,6 +11,14 @@ public final class SoldierGrenadeRules {
                 && horizontal <= MAX_RANGE && Math.abs(height) <= 8;
     }
 
+    public static boolean bundleRange(double distance,boolean reloading){
+        return distance>=4 && distance<=(reloading?20:18);
+    }
+
+    static boolean hostileHull(int side,int armorSide){
+        return side==SoldierSide.FRIENDLY && armorSide==-1 || side==SoldierSide.ENEMY && armorSide==1;
+    }
+
     public static boolean fresh(long now, long observed) {
         return observed >= 0 && now >= observed && now - observed <= MEMORY;
     }

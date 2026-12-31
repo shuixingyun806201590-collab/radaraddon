@@ -11,6 +11,7 @@ import net.minecraftforge.network.NetworkEvent;
 /**
  * SFX-HIT-1: a batch of hit events for one player (radaraddon:hitsfx; at most {@link #MAX} per packet). Protocol 2 (VFX-HIT-1):
  * each event carries a TK-015 ship anchor ({@link ShipAnchorCodec}) and the quantised direction / normal ({@link HitVfxMath#q}).
+ * Protocol 4: origin high bits carry the vehicle domain. The byte layout and legacy ordinals stay unchanged.
  * Protocol 3 (VFX-HIT-2): then the struck face (255 = unknown) and the back face distance ({@link HitVfxMath#qExit}).
  */
 public final class HitSfxBatchPacket {
@@ -28,7 +29,7 @@ public final class HitSfxBatchPacket {
 			buf.writeByte(e.kind.ordinal());
 			buf.writeByte(e.material.ordinal());
 			buf.writeByte(e.caliber.ordinal());
-			buf.writeByte(e.origin);
+			buf.writeByte(e.taggedOrigin());
 			buf.writeByte(e.count());
 			ShipAnchorCodec.write(buf, new ShipAnchorPoint(e.shipId, e.lx, e.ly, e.lz, e.x, e.y, e.z));
 			buf.writeFloat(e.speed);
