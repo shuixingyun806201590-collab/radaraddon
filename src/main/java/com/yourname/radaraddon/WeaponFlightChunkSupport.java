@@ -64,7 +64,14 @@ public final class WeaponFlightChunkSupport {
     /** 实体暂时不在（C2ME 异步/跨块）时继续挂票，不立刻当死。 */
     private static final int MISSING_GRACE = 200;
 
-    private static final Map<UUID, WeaponFlightTrack> TRACKS = new ConcurrentHashMap<>();
+    // The same UUID may rejoin another dimension before the original level drains its tickets.
+    private static final Map<ServerLevel, Map<UUID, WeaponFlightTrack>> TRACKS =
+            java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
+
+    private static Map<UUID, WeaponFlightTrack> tracks(ServerLevel level) {
+        return TRACKS.computeIfAbsent(level, k -> new ConcurrentHashMap<>());
+    }
+
     /** per dimKey: [addsThisTick, dropsThisTick] */
     private static final Map<Integer, int[]> TICK_IO = new ConcurrentHashMap<>();
 
@@ -82,59 +89,62 @@ public final class WeaponFlightChunkSupport {
         if (event.getLevel().isClientSide) return;
         if (!(event.getLevel() instanceof ServerLevel sl)) return;
         if (spentBorderMissile(e)) {
-            WeaponFlightTrack old = TRACKS.remove(e.getUUID());
+            WeaponFlightTrack old = tracks(sl).remove(e.getUUID());
             if (old != null) dropTicket(sl, old);
             e.discard();
             return;
         }
-        WeaponFlightTrack t = TRACKS.computeIfAbsent(e.getUUID(), k -> new WeaponFlightTrack());
-        t.dimKey = System.identityHashCode(sl.dimension());
-        t.missing = 0;
         pulse(sl, e);
         notifyOwnerRoster(e, true);
     }
 
     @SubscribeEvent
     public static void onLeave(EntityLeaveLevelEvent event) {
-        if (event.getLevel().isClientSide) return;
+        if (!(event.getLevel() instanceof ServerLevel sl)) return;
         Entity e = event.getEntity();
         UUID id = e.getUUID();
-        if (e.getPersistentData().getBoolean("radaraddonRepresentationTransfer")) {
-            if (event.getLevel() instanceof ServerLevel sl) forget(sl, id);
+        WeaponFlightTrack t = tracks(sl).get(id);
+        // Section callbacks run inside visibility updates. Only record intent until level tick end.
+        if (e.getPersistentData().getBoolean("radaraddonRepresentationTransfer")
+                || e instanceof com.yourname.radaraddon.grapple.GrappleHookProjectile hook && hook.anchored()) {
+            deferDrop(t);
             return;
         }
-        // GRP-1: an anchored grapple hook keeps no ticket and is not pulled back when its chunk unloads (unloaded = the rope breaks)
-        if (e instanceof com.yourname.radaraddon.grapple.GrappleHookProjectile hook && hook.anchored()) {
-            if (event.getLevel() instanceof ServerLevel sl) forget(sl, id);
-            return;
-        }
-        WeaponFlightTrack t = TRACKS.get(id);
-        boolean ours = t != null || isChunkloadWeapon(e);
-        if (!ours) return;
+        if (t == null && !isChunkloadWeapon(e)) return;
         Entity.RemovalReason reason = e.getRemovalReason();
-        if (!(event.getLevel() instanceof ServerLevel sl)) {
-            TRACKS.remove(id);
-            return;
-        }
         if (reason == Entity.RemovalReason.UNLOADED_TO_CHUNK
                 || reason == Entity.RemovalReason.UNLOADED_WITH_PLAYER) {
-            if (spentBorderMissile(e)) {
-                drop(sl, id, t);
+            if (spentBorderMissile(e) || e.getPersistentData().getBoolean("radaraddonLogicalMunition")
+                    || com.yourname.radaraddon.world.ChunkFreeWeapons.skipTickets(e)) {
+                deferDrop(t);
                 return;
             }
-            if (t == null) {
-                t = new WeaponFlightTrack();
-                t.dimKey = System.identityHashCode(sl.dimension());
-                TRACKS.put(id, t);
-            }
-            pulse(sl, e);
+            if (t == null) t = tracks(sl).computeIfAbsent(id, k -> new WeaponFlightTrack());
+            if (t.pendingDrop) return;
+            t.dimKey = System.identityHashCode(sl.dimension());
+            Vec3 motion = e.getDeltaMovement();
+            t.x = e.getX();
+            t.y = e.getY();
+            t.z = e.getZ();
+            t.vx = motion.x;
+            t.vz = motion.z;
+            t.bombLike = bombLike(e);
+            t.fallingBomb = BombFallAudio.isBombClass(e);
+            t.missing = 0;
+            t.pendingPulse = true;
             return;
         }
+        deferDrop(t);
         if (reason == Entity.RemovalReason.DISCARDED || reason == Entity.RemovalReason.KILLED) {
-            MissileChaseChunkSupport.notifyDestroyed(sl, e.getId());
+            MissileChaseChunkSupport.notifyDestroyed(sl, e.getId(), true);
             notifyOwnerRoster(e, false);
         }
-        drop(sl, id, t);
+    }
+
+    private static void deferDrop(WeaponFlightTrack t) {
+        if (t == null) return;
+        t.pendingPulse = false;
+        t.pendingDrop = true;
     }
 
     @SubscribeEvent
@@ -147,7 +157,7 @@ public final class WeaponFlightChunkSupport {
         if (level == null) return "AGM票=0";
         int dimKey = System.identityHashCode(level.dimension());
         int tickets = 0, bomb = 0, missile = 0, pending = 0, cells = 0;
-        for (WeaponFlightTrack t : TRACKS.values()) {
+        for (WeaponFlightTrack t : tracks(level).values()) {
             if (t.dimKey != dimKey) continue;
             if (t.ticket != null) {
                 tickets++;
@@ -170,11 +180,18 @@ public final class WeaponFlightChunkSupport {
         int dimKey = System.identityHashCode(level.dimension());
         TICK_IO.put(dimKey, new int[]{0, 0});
         long now = level.getGameTime();
-        Iterator<Map.Entry<UUID, WeaponFlightTrack>> it = TRACKS.entrySet().iterator();
+        Iterator<Map.Entry<UUID, WeaponFlightTrack>> it = tracks(level).entrySet().iterator();
         while (it.hasNext()) {
             Map.Entry<UUID, WeaponFlightTrack> en = it.next();
             WeaponFlightTrack t = en.getValue();
             if (t.dimKey != dimKey) continue;
+            if (t.pendingDrop) {
+                dropTicket(level, t);
+                it.remove();
+                continue;
+            }
+            boolean resume = t.pendingPulse;
+            t.pendingPulse = false;
             flushDelay(level, t, false, now);
             Entity e = level.getEntity(en.getKey());
             if (e != null && !isChunkloadWeapon(e)) {
@@ -199,7 +216,7 @@ public final class WeaponFlightChunkSupport {
                 continue;
             }
             t.missing++;
-            if (t.held && t.ticket != null) {
+            if (resume || (t.held && t.ticket != null)) {
                 holdAt(level, t, null, t.x, t.y, t.z, t.vx, t.vz);
             }
             Entity again = level.getEntity(en.getKey());
@@ -385,7 +402,7 @@ public final class WeaponFlightChunkSupport {
     public static void forEachAlive(ServerLevel level, java.util.function.Consumer<Entity> consumer) {
         if (level == null || consumer == null) return;
         int dimKey = System.identityHashCode(level.dimension());
-        for (Map.Entry<UUID, WeaponFlightTrack> en : TRACKS.entrySet()) {
+        for (Map.Entry<UUID, WeaponFlightTrack> en : tracks(level).entrySet()) {
             if (en.getValue().dimKey != dimKey) continue;
             Entity e = level.getEntity(en.getKey());
             if (e != null && e.isAlive()) consumer.accept(e);
@@ -399,8 +416,10 @@ public final class WeaponFlightChunkSupport {
             return;
         }
         if (!isChunkloadWeapon(entity)) return;
-        WeaponFlightTrack t = TRACKS.computeIfAbsent(entity.getUUID(), k -> new WeaponFlightTrack());
+        WeaponFlightTrack t = tracks(level).computeIfAbsent(entity.getUUID(), k -> new WeaponFlightTrack());
         t.dimKey = System.identityHashCode(level.dimension());
+        t.pendingDrop = false;
+        t.pendingPulse = false;
         t.missing = 0;
         if (com.yourname.radaraddon.world.ChunkFreeWeapons.skipTickets(entity)) {
             dropTicket(level, t);
@@ -429,10 +448,6 @@ public final class WeaponFlightChunkSupport {
         return n.contains("airmine") || n.contains("minedispenser") || n.contains("glide");
     }
 
-    private static int ticketRadius(Entity e, double vx, double vz) {
-        return WeaponFlightTicketMath.radius(vx, vz, bombLike(e));
-    }
-
     private static int trackRadius(WeaponFlightTrack t) {
         return t != null && t.radius > 0 ? t.radius : RADIUS;
     }
@@ -441,7 +456,11 @@ public final class WeaponFlightChunkSupport {
                                double x, double y, double z, double vx, double vz) {
         if (!Double.isFinite(x) || !Double.isFinite(z)) return;
         if (Math.abs(x) > 3.0e7 || Math.abs(z) > 3.0e7) return;
-        if (entity != null && BombFallAudio.isBombClass(entity)) {
+        if (entity != null) {
+            t.bombLike = bombLike(entity);
+            t.fallingBomb = BombFallAudio.isBombClass(entity);
+        }
+        if (t.fallingBomb) {
             if (!playerNear(level, x, y, z, 1536.0)) return;
             double h2 = vx * vx + vz * vz;
             if (h2 > 16.0 * 16.0) {
@@ -450,9 +469,7 @@ public final class WeaponFlightChunkSupport {
                 vz *= s;
             }
         }
-        if (entity != null) t.bombLike = bombLike(entity);
-        int r = entity != null ? ticketRadius(entity, vx, vz)
-                : (t.radius > 0 ? t.radius : WeaponFlightTicketMath.radius(vx, vz, t.bombLike));
+        int r = WeaponFlightTicketMath.radius(vx, vz, t.bombLike);
         var src = level.getChunkSource();
         int rawCx = Mth.floor(x) >> 4;
         int rawCz = Mth.floor(z) >> 4;
@@ -533,16 +550,12 @@ public final class WeaponFlightChunkSupport {
         t.lastHoldGameTime = level.getGameTime();
     }
 
-    private static void drop(ServerLevel level, UUID id, WeaponFlightTrack t) {
-        dropTicket(level, t);
-        TRACKS.remove(id);
-    }
-
     /** Logical ammunition owns its own leases; transferring representation is not destruction. */
     public static void forget(ServerLevel level, UUID id) {
         if (level == null || id == null) return;
-        WeaponFlightTrack track = TRACKS.remove(id);
-        if (track != null) dropTicket(level, track);
+        var active = tracks(level);
+        WeaponFlightTrack track = active.get(id);
+        if (track != null && !track.pendingDrop && active.remove(id, track)) dropTicket(level, track);
     }
 
     private static void dropTicket(ServerLevel level, WeaponFlightTrack t) {

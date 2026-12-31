@@ -149,6 +149,42 @@ jar {
 // Production Forge needs SRG names — never deploy the Mojmap jar alone.
 tasks.named('jar').configure { finalizedBy('reobfJar') }
 
+// The wrapper injector is outside the standard annotation processor. Resolve only these
+// descriptors from the same mapping used for reobfuscation. Development uses named methods.
+def sectionRefmap = tasks.register('generateSectionRefmap') {
+    dependsOn 'createMcpToSrg'
+    def tsrg = layout.buildDirectory.file('createMcpToSrg/output.tsrg')
+    def refmap = layout.buildDirectory.file('generated/section/mixins.radaraddon.refmap.json')
+    inputs.file(tsrg)
+    outputs.file(refmap)
+    doLast {
+        def entity = 'net/minecraft/world/level/entity/'
+        def section = entity + 'EntitySection'
+        def manager = entity + 'PersistentEntitySectionManager'
+        def entries = [:]
+        def owner = ''
+        tsrg.get().asFile.eachLine('UTF-8') { line ->
+            if (!line.startsWith('\t')) owner = line.tokenize()[0]
+            else if ((owner == manager || owner == section) && !line.startsWith('\t\t')) {
+                def parts = line.tokenize()
+                if (parts.size() != 3) return
+                def (name, desc, srg) = parts
+                if (owner == manager && ((name == 'updateChunkStatus' && desc == '(Lnet/minecraft/world/level/ChunkPos;L' + entity + 'Visibility;)V')
+                        || (name == 'lambda$updateChunkStatus$6' && desc == '(L' + entity + 'Visibility;L' + section + ';)V'))) {
+                    entries[name + desc] = 'L' + owner + ';' + srg + desc
+                } else if (owner == section && name == 'getEntities' && desc == '()Ljava/util/stream/Stream;') {
+                    entries['L' + owner + ';' + name + desc] = 'L' + owner + ';' + srg + desc
+                }
+            }
+        }
+        if (entries.size() != 3) throw new GradleException('Incomplete entity section mappings')
+        def mappings = ['com/yourname/radaraddon/mixin/MixinPersistentEntitySectionManagerSnapshot': entries]
+        refmap.get().asFile.setText(groovy.json.JsonOutput.toJson([mappings: mappings, data: [searge: mappings]]), 'UTF-8')
+    }
+}
+tasks.named('compileJava') { dependsOn sectionRefmap }
+tasks.named('jar') { from(sectionRefmap) }
+
 sourceSets {
     main {
         java {

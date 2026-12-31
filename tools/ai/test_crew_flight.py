@@ -11,7 +11,7 @@ from test_crew_fixed_native import method
 S={k:BASE[k] for k in ['net/minecraft/nbt/CompoundTag.java','net/minecraft/world/phys/Vec3.java','net/minecraft/core/BlockPos.java']}
 def stub(path,body):S[path+'.java']='package '+path.rsplit('/',1)[0].replace('/','.')+';\n'+body
 stub('net/minecraft/server/level/TicketType','public class TicketType<T>{public static <T> TicketType<T> create(String s,java.util.Comparator<T> c,int ttl){if(ttl!=40)throw new AssertionError("ticket timeout");return new TicketType<>();}}')
-stub('net/minecraft/world/level/ChunkPos','public class ChunkPos {public final int x,z;public ChunkPos(int x,int z){this.x=x;this.z=z;}public long toLong(){return ((long)x<<32)^(z&0xffffffffL);}}')
+stub('net/minecraft/world/level/ChunkPos','public class ChunkPos {public final int x,z;public ChunkPos(int x,int z){this.x=x;this.z=z;}public long toLong(){return ((long)x<<32)^(z&0xffffffffL);}public int hashCode(){return Long.hashCode(toLong());}public boolean equals(Object o){return o instanceof ChunkPos p&&x==p.x&&z==p.z;}}')
 stub('net/minecraft/server/level/ServerLevel','''import java.util.*;import net.minecraft.world.entity.Entity;import net.minecraft.world.level.ChunkPos;
 public class ServerLevel {
  public boolean live=true;public long time=100;public final Map<Integer,Entity> entities=new HashMap<>();
@@ -99,7 +99,14 @@ public class CrewFlightTest {
   start(p,7);start(q,7);ok(chasing(p)&&chasing(q)&&a.tickets.held.size()==1&&b.tickets.held.size()==1,"both worlds own tickets");
   MissileChaseChunkSupport.tickLevel(b);ok(chasing(p)&&a.tickets.drops==0,"other world tick must not remove first session");
   MissileChaseChunkSupport.notifyDestroyed(b,7);ok(chasing(p)&&!chasing(q)&&b.tickets.held.isEmpty(),"same entity id destruction stays in world");
-  start(q,7);MissileChaseChunkSupport.releaseAllIn(b);ok(chasing(p)&&!chasing(q)&&!q.data.getBoolean("missile_chase_cam"),"world unload owns only its sessions");
+  start(q,7);int beforeLeave=b.tickets.drops;
+  MissileChaseChunkSupport.notifyDestroyed(b,7,true);
+  ok(!chasing(q)&&!q.data.getBoolean("missile_chase_cam")&&b.tickets.drops==beforeLeave,"leave notifies now without ticket IO");
+  MissileChaseChunkSupport.tickLevel(a);ok(b.tickets.drops==beforeLeave,"wrong dimension cannot drain");
+  MissileChaseChunkSupport.tickLevel(b);ok(b.tickets.drops==beforeLeave+1&&b.tickets.held.isEmpty(),"deferred drop on owning tick");
+  start(q,7);MissileChaseChunkSupport.notifyDestroyed(b,7,true);start(q,7);
+  MissileChaseChunkSupport.tickLevel(b);ok(b.tickets.drops==beforeLeave+1&&b.tickets.held.size()==1,"replacement keeps shared ticket");
+  MissileChaseChunkSupport.releaseAllIn(b);ok(chasing(p)&&!chasing(q)&&!q.data.getBoolean("missile_chase_cam"),"world unload owns only its sessions");
   int drops=a.tickets.drops;p.world=b;start(p,7);ok(a.tickets.drops==drops+1&&a.tickets.held.isEmpty()&&chasing(p),"replacement drops old world ticket");
   MissileChaseChunkSupport.release(a,p.uuid);ok(b.tickets.held.isEmpty()&&!chasing(p)&&!p.data.getBoolean("missile_chase_cam"),"release with caller world drops actual owner ticket");
   p.world=a;start(p,7);a.time=260;ok(chasing(p),"pulse freshness inclusive");a.time=261;ok(!chasing(p),"stale input cannot claim turret");

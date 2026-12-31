@@ -65,6 +65,7 @@
         "MixinServerGamePacketRiderScope",
         "MixinPlayerTicketTrackerNoNewWhileFast",
         "MixinDistanceManagerDemandScope",
+        "MixinPersistentEntitySectionManagerSnapshot",
         "MixinChunkMapFastPlayerMove",
         "MixinOccupiedSeatTracking",
         "MixinDriveByWireSeat",

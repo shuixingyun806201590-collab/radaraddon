@@ -16,6 +16,7 @@ import net.minecraft.world.phys.Vec3;
 import java.util.Comparator;
 import java.util.Iterator;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -45,6 +46,9 @@ public final class MissileChaseChunkSupport {
     private static final double MAX_RANGE = 8192.0;
 
     private static final Map<UUID, MissileChaseSession> SESSIONS = new ConcurrentHashMap<>();
+
+    private static final Map<ServerLevel, Set<ChunkPos>> PENDING_DROPS =
+            java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
 
     private MissileChaseChunkSupport() {}
 
@@ -153,6 +157,10 @@ public final class MissileChaseChunkSupport {
 
     /** 近防/爆炸等真实销毁：立刻死链，不当成丢块宽限。 */
     public static void notifyDestroyed(ServerLevel level, int entityId) {
+        notifyDestroyed(level, entityId, false);
+    }
+
+    static void notifyDestroyed(ServerLevel level, int entityId, boolean deferTicket) {
         if (level == null || entityId < 0 || SESSIONS.isEmpty()) return;
         for (var it = SESSIONS.entrySet().iterator(); it.hasNext(); ) {
             var en = it.next();
@@ -165,7 +173,8 @@ public final class MissileChaseChunkSupport {
                 player.getPersistentData().remove("missile_chase_eid");
             }
             if (s.ticketPos != null) {
-                dropChaseTicket(level, s.ticketPos);
+                if (deferTicket) PENDING_DROPS.computeIfAbsent(level, k -> ConcurrentHashMap.newKeySet()).add(s.ticketPos);
+                else dropChaseTicket(level, s.ticketPos);
             }
             it.remove();
         }
@@ -196,6 +205,7 @@ public final class MissileChaseChunkSupport {
 
     public static void releaseAllIn(ServerLevel level) {
         if (level == null) return;
+        flushDrops(level);
         for (var it = SESSIONS.entrySet().iterator(); it.hasNext(); ) {
             var e = it.next();
             MissileChaseSession s = e.getValue();
@@ -213,8 +223,20 @@ public final class MissileChaseChunkSupport {
         }
     }
 
+    private static void flushDrops(ServerLevel level) {
+        var pending = PENDING_DROPS.remove(level);
+        if (pending == null) return;
+        // Tickets at the same position share a key. Another viewer may have reclaimed it.
+        for (var session : SESSIONS.values()) {
+            if (session.level == level && session.ticketPos != null) pending.remove(session.ticketPos);
+        }
+        for (var pos : pending) dropChaseTicket(level, pos);
+    }
+
     public static void tickLevel(ServerLevel level) {
-        if (!com.yourname.radaraddon.vs2.VsPhysics.isLiveLevel(level) || SESSIONS.isEmpty()) return;
+        if (!com.yourname.radaraddon.vs2.VsPhysics.isLiveLevel(level)) return;
+        flushDrops(level);
+        if (SESSIONS.isEmpty()) return;
         long now = level.getGameTime();
         Iterator<Map.Entry<UUID, MissileChaseSession>> it = SESSIONS.entrySet().iterator();
         while (it.hasNext()) {
