@@ -112,6 +112,15 @@ public final class EscapeEffects {
             case FlightEffect.SEPARATE -> {
                 for(int i=0;i<6;i++)add(WHITE,to.add(jitter(.3)),jitter(.04),0,16,.62);
             }
+            case FlightEffect.LIGHT_SMOKE -> {
+                int steps=Math.max(1,Math.min(16,(int)Math.ceil(from.distanceTo(to)/2.4)));
+                for(int i=0;i<steps;i++){
+                    var at=from.lerp(to,(i+.5)/steps);
+                    add(WHITE,at.add(jitter(.12)),jitter(.012).add(0,.042,0),0,
+                        30+RANDOM.nextInt(10),1.05+RANDOM.nextDouble()*.28);
+                }
+                if(RANDOM.nextInt(3)==0)add(FLAME,to.add(jitter(.22)),jitter(.13).add(0,-.05,0),0,4,.19);
+            }
             case FlightEffect.SMOKE -> {
                 // A damaged aircraft still in flight sends a longer segment than a falling wreck.
                 int steps=Math.max(1,Math.min(18,(int)Math.ceil(from.distanceTo(to)/1.8)));

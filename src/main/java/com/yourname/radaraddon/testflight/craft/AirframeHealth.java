@@ -6,7 +6,8 @@ import java.util.LinkedHashMap;
 final class AirframeHealth {
     private static final LinkedHashMap<Long,AirframeHealth> HULLS=new LinkedHashMap<>(64,.75f,true);
     private static final double LETHAL_MASS=.45, PER_BLOCK=.04, HEAVY=.40;
-    private double baseMass,lastMass,spent,blocks,reported,measured;
+    private static final double LIGHT=.70;
+    private double baseMass,lastMass,spent,blocks,hits,reported,measured;
     private long hit=Long.MIN_VALUE;
     private boolean warned;
     private long alertAfter;
@@ -27,14 +28,21 @@ final class AirframeHealth {
 
     // Broken cells, reported fraction and delayed inertia updates can describe the SAME burst.
     // Keep the largest estimate during that burst, then bank it before the next independent hit.
-    private double loss(){return Math.max(blocks,Math.max(reported,measured)/LETHAL_MASS);}
-    void damage(long now,boolean fraction,double amount){
-        if(now<0 || !valid(amount) || destroyed())return;
+    private double loss(){return Math.max(Math.max(blocks,hits),Math.max(reported,measured)/LETHAL_MASS);}
+    private boolean beginHit(long now,double amount){
+        if(now<0 || !valid(amount) || destroyed())return false;
         if(!recent(now) && now>=hit){
             spent+=loss();
-            blocks=reported=measured=0;
+            blocks=hits=reported=measured=0;
         }
         hit=Math.max(hit,now);
+        return true;
+    }
+    void cannonHit(long now,double amount){
+        if(beginHit(now,amount))hits+=amount;
+    }
+    void damage(long now,boolean fraction,double amount){
+        if(!beginHit(now,amount))return;
         if(fraction)reported+=amount;
         else blocks+=amount*PER_BLOCK;
     }
@@ -46,7 +54,7 @@ final class AirframeHealth {
         if(baseMass==0)baseMass=kg;
         if(parked && canRepair(now,kg)){
             spent=Math.max(0,spent+loss()-(Math.min(baseMass,kg)-lastMass)/baseMass/LETHAL_MASS);
-            blocks=reported=measured=0;
+            blocks=hits=reported=measured=0;
             if(!heavy())warned=false;
         }else if(recent(now) && lastMass>kg){
             measured+=(lastMass-kg)/baseMass;
@@ -58,7 +66,7 @@ final class AirframeHealth {
         return left<1e-9?0:Math.min(1,left);
     }
     void restore(double kg){
-        spent=blocks=reported=measured=0;
+        spent=blocks=hits=reported=measured=0;
         baseMass=lastMass=valid(kg)?kg:0;
         warned=false;
         hit=Long.MIN_VALUE;
@@ -66,6 +74,7 @@ final class AirframeHealth {
     }
     void destroy(){spent=1;}
     boolean destroyed(){return hp()==0;}
+    boolean light(){double h=hp();return h>HEAVY+1e-9 && h<=LIGHT+1e-9;}
     boolean heavy(){double hp=hp();return hp>0 && hp<=HEAVY+1e-9;}
     boolean warnOnce(){
         if(!heavy() || warned)return false;

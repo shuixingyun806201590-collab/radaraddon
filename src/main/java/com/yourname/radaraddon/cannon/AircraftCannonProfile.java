@@ -38,6 +38,21 @@ public enum AircraftCannonProfile {
         this.hot = hot;
     }
 
+    public double airframeDamage(CannonAmmo ammo) {
+        double base = switch (this) {
+            case HMG_127 -> .010;
+            case SINGLE_20, ROTARY_20 -> .030;
+            case SINGLE_30, HEAVY, TWIN, BELLY_30 -> .065;
+            case SINGLE_40 -> .18;
+            case SINGLE_57 -> .35;
+            case SINGLE_75 -> .60;
+        };
+        return base * switch (ammo) {
+            case HEI, APHE, VT -> 1.20;
+            case API, APDS -> .95;
+        };
+    }
+
     public boolean accepts(CannonAmmo ammo) { return ammo != null && (ammo != CannonAmmo.VT || caliberMm >= 40); }
     public double proximityRadius() {
         return switch (caliberMm) {

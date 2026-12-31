@@ -72,9 +72,10 @@ class VsPhysics {
 }
 class FlightEffect {
     @smokeID@
-    static int segments,alerts;
+    static int segments,alerts,light;
     static void critical(ServerPlayer pilot){alerts++;}
     static void send(Level l,int kind,Vec from,Vec to){
+        if(kind==LIGHT_SMOKE){light++;return;}
         if(kind!=5)throw new AssertionError("flame before loss");
         segments++;
     }
@@ -150,7 +151,7 @@ class CraftSessions {
             if(i<15){eq(s.health.thrustScale(),1);check(FlightEffect.segments==0);}
             else if(i<25)check(s.health.thrustScale()>=.55 && s.health.thrustScale()<=.75);
         }
-        check(FlightEffect.segments==5 && p.messages==1);
+        check(FlightEffect.light==2 && FlightEffect.segments==5 && p.messages==1);
         check(FlightEffect.alerts==1 && !s.health.alertDue(50) && s.health.alertDue(200));
         check(EjectionSystem.launches==1 && CrashFlight.records==1);
         s=fresh();hit(s,10);s.health.damage(0,true,.18);

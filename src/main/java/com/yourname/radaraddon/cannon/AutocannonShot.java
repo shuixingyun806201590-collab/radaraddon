@@ -7,6 +7,7 @@ import com.yourname.radaraddon.farshell.FarTargets;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import com.yourname.radaraddon.vs2.WorldShipRayClip;
 import com.yourname.radaraddon.vs2.WorldShipRayHit;
+import com.yourname.radaraddon.testflight.craft.CraftSessions;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import com.yourname.radaraddon.cannon.seat.CannonAudioPacket;
@@ -39,6 +40,7 @@ public final class AutocannonShot {
     private HitSfxMaterial farFuse;
     private long targetShip;
     private long markedHull;
+    private long firstAircraft, secondAircraft;
     private UUID victimId;
     private Vec3 previous, pos, flight, fusePoint, pendingEnd;
     private boolean waiting;
@@ -304,8 +306,16 @@ public final class AutocannonShot {
             if (normal == null || normal.lengthSqr() < 1e-12) normal = flight.normalize().scale(-1);
             else normal = normal.normalize();
             if (flight.dot(normal) > 0) normal = normal.scale(-1);
+            boolean airborneTarget = targetShip > 0 && targetShip != sourceShip && !state.isAir()
+                    && CraftSessions.tracksDamage(level, targetShip);
+            // One round can cross three plates. Only the first contact with each hull debits its structure.
+            if (airborneTarget && targetShip != firstAircraft && targetShip != secondAircraft) {
+                if (firstAircraft == 0) firstAircraft = targetShip;
+                else secondAircraft = targetShip;
+                CraftSessions.cannonDamage(level, targetShip, sourceShip, owner, profile.id, profile.airframeDamage(ammo));
+            }
             if (canDamageCell()) {
-                if (ricochet(level, storage, state, pos, material, normal)) return;
+                if (!airborneTarget && ricochet(level, storage, state, pos, material, normal)) return;
                 double budget=blockBudget(WeaponDestructionService.cannonIronHealth(storage,pos),armored);
                 debris=settled(at,WeaponDestructionService.cannonPenetrate(storage,pos,budget,
                         profile==AircraftCannonProfile.SINGLE_57 && ammo==CannonAmmo.APDS,sourceShip,owner));

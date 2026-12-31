@@ -167,7 +167,21 @@ public final class CraftSessions {
             }
         }
     }
-    /** Only actual removals debit the hull. Keep the public armour hit statistics independent. */
+    public static void cannonDamage(ServerLevel level,long targetShipId,long attackerShipId,
+                                    @javax.annotation.Nullable UUID ownerId,String weaponType,double amount){
+        var s=flight(level,targetShipId);
+        if(s==null || s.health.destroyed() || !(amount>0) || !Double.isFinite(amount)
+                || s.player.equals(ownerId))return;
+        var attacker=ownerId==null?null:level.getServer().getPlayerList().getPlayer(ownerId);
+        if(!hostileDamage(level,targetShipId,attackerShipId,attacker))return;
+        long now=level.getGameTime();
+        s.distress.damage(now,0);
+        s.damageOwner=ownerId;
+        s.damageSource=attackerShipId;
+        s.health.cannonHit(now,amount);
+        if(s.health.destroyed())creditLoss(s);
+    }
+    /** Physical loss and direct impacts share one burst estimate. */
     public static void damage(ShipDamageEvent event){
         if(!(event.amount>0) || !Double.isFinite(event.amount) || event.kind==ShipDamageKind.SINK
                 || !hostileDamage(event.level,event.targetShipId,event.attackerShipId,event.attackerPlayer))return;
@@ -296,12 +310,14 @@ public final class CraftSessions {
         return true;
     }
     private static void smoke(ServerPlayer p,CraftLease s){
-        if(!s.health.heavy()){
+        boolean heavy=s.health.heavy();
+        if(!heavy && !s.health.light()){
             s.lastSmoke=null;
             return;
         }
         long now=s.origin.getGameTime();
-        if(s.health.warnOnce()){
+        if(heavy && s.health.warnOnce()){
+            s.smokeAfter=now;
             p.displayClientMessage(Component.literal("§6机体受损 · 推力下降"),true);
             if(s.health.alertDue(now))FlightEffect.critical(p);
         }
@@ -309,9 +325,9 @@ public final class CraftSessions {
         var pos=VsPhysics.worldPos(s.ship);
         if(pos==null || !Double.isFinite(pos.lengthSqr()))return;
         var from=s.lastSmoke;
-        FlightEffect.send(s.origin,FlightEffect.SMOKE,from!=null && from.distanceToSqr(pos)<128*128?from:pos,pos);
+        FlightEffect.send(s.origin,heavy?FlightEffect.SMOKE:FlightEffect.LIGHT_SMOKE,from!=null && from.distanceToSqr(pos)<128*128?from:pos,pos);
         s.lastSmoke=pos;
-        s.smokeAfter=now+FlightEffect.SMOKE_PERIOD;
+        s.smokeAfter=now+(heavy?FlightEffect.SMOKE_PERIOD:FlightEffect.LIGHT_SMOKE_PERIOD);
     }
     private static void align(CraftLease s){
         var f=s.plane.orientation(s.ship).transform(new org.joml.Vector3d(0,0,1));
