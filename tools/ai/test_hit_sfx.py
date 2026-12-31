@@ -98,6 +98,21 @@ public class HitSfxChecks {
     ok("hit_surface_small_wood_far".equals(HitSfxRules.eventName(HitSfxKind.SURFACE, HitSfxCaliber.SMALL, HitSfxMaterial.WOOD, HitSfxLayer.FAR)), "name surface");
     ok("flyby_medium_super_mid".equals(HitSfxRules.eventName(HitSfxKind.FLYBY_SUPER, HitSfxCaliber.MEDIUM, HitSfxMaterial.STEEL, HitSfxLayer.MID)), "name flyby");
     ok(HitSfxRules.eventName(HitSfxKind.NONPEN, HitSfxCaliber.MEDIUM, HitSfxMaterial.STEEL, HitSfxLayer.NONE) == null, "name none");
+    // Vehicle domains choose independent banks. Generic surfaces and flybys retain their own events.
+    Set<String> vehicleKeys = new HashSet<>();
+    for (int domain : new int[]{HitSfxRules.GROUND, HitSfxRules.AIRFRAME}) {
+      String type = domain == HitSfxRules.GROUND ? "ground" : "air";
+      for (HitSfxKind result : new HitSfxKind[]{HitSfxKind.NONPEN, HitSfxKind.RICOCHET, HitSfxKind.PENETRATE})
+        for (HitSfxCaliber bore : HitSfxCaliber.values())
+          for (HitSfxLayer layer : new HitSfxLayer[]{HitSfxLayer.NEAR, HitSfxLayer.MID, HitSfxLayer.FAR}) {
+            String key = HitSfxRules.armorEvent(domain,result,bore,layer);
+            String expected = "armor_hit_" + type + "_" + result.name().toLowerCase(Locale.ROOT) + "_" + bore.id() + "_" + layer.id();
+            ok(expected.equals(key) && vehicleKeys.add(key), "vehicle route " + expected);
+          }
+      for (HitSfxKind kind : new HitSfxKind[]{HitSfxKind.SURFACE, HitSfxKind.FLYBY_SUB, HitSfxKind.FLYBY_SUPER})
+        ok(HitSfxRules.armorEvent(domain,kind,HitSfxCaliber.SMALL,HitSfxLayer.NEAR)==null, "vehicle excludes " + kind);
+    }
+    ok(vehicleKeys.size()==54, "two domains x three outcomes x three bores x three layers");
     // 1e throttle
     HitSfxThrottle t = new HitSfxThrottle();
     for (int i = 0; i < 100; i++) t.add(ev(HitSfxKind.NONPEN, HitSfxMaterial.STEEL, HitSfxCaliber.MEDIUM, 10.2, 64.5, 10.7));
@@ -116,6 +131,13 @@ public class HitSfxChecks {
     HitSfxEvent big = new HitSfxEvent(HitSfxKind.NONPEN, HitSfxMaterial.STEEL, HitSfxCaliber.MEDIUM, 0, 250, 0, 0, 0, 1f);
     t.add(big); t.add(new HitSfxEvent(HitSfxKind.NONPEN, HitSfxMaterial.STEEL, HitSfxCaliber.MEDIUM, 0, 250, 0, 0, 0, 1f));
     ok(t.drain().get(0).count() == 255, "1e count capped 255");
+    for (int domain : new int[]{0,1,2}) {
+      int tagged=HitSfxEvent.tag(HitSfxEvent.ORIGIN_TURRET,domain);
+      ok(tagged==(domain<<6 | HitSfxEvent.ORIGIN_TURRET), "wire domain " + domain);
+      for (int i=0; i<2; i++) t.add(new HitSfxEvent(HitSfxKind.NONPEN,HitSfxMaterial.STEEL,HitSfxCaliber.SMALL,tagged,1,10,20,30,1f));
+    }
+    out=t.drain();
+    ok(out.size()==3 && out.stream().allMatch(e -> e.count()==2 && e.origin==HitSfxEvent.ORIGIN_TURRET), "merge by domain and preserve fallback");
     // 1f client gate
     HitSfxClientGate g = new HitSfxClientGate();
     int played = 0; for (int i = 0; i < 40; i++) if (g.allowPlay(HitSfxKind.NONPEN, i * 10, 0, 0, 100)) played++;
@@ -133,6 +155,11 @@ public class HitSfxChecks {
     for (int i = 0; i < 1000; i++) g.firstFlyby(1000 + i);
     ok(g.flybyTableSize() <= HitSfxClientGate.FLYBY_CAP, "L4 flyby table capped");
     g.forgetEntity(1999); ok(g.firstFlyby(1999), "L4 forget entity");
+    g.clear(); played=0;
+    for (int i=0;i<24;i++) if(g.allowArmor(i%2+1,HitSfxKind.NONPEN,(i/2)*8,0,0,900)) played++;
+    ok(played==6, "vehicle sources share six arrivals");
+    ok(!g.allowArmor(2,HitSfxKind.NONPEN,0,0,0,903), "air and ground both admitted in one cell, then quiet");
+    ok(g.allowPlay(HitSfxKind.FLYBY_SUPER,1,0,0,900), "other sounds retain space");
     // 1g shot gate
     HitSfxShotGate s = new HitSfxShotGate();
     ok(s.allow("ow", 5, HitSfxKind.PENETRATE, 8, 10), "1g pen reported");
@@ -180,6 +207,8 @@ public class HitSfxChecks {
 '''
 
 MUTATIONS = [
+    ("armor-merged-domains", "HitSfxThrottle.java", "e.taggedOrigin()", "e.origin"),
+    ("armor-cap-seven", "HitSfxClientGate.java", "ARMOR_PER_TICK = 6;", "ARMOR_PER_TICK = 7;"),
     ("material-gravel-not-earth", "HitSfxRules.java", '"GRASS", "GRAVEL", "SAND"', '"GRASS", "SAND"'),
     ("bounce-maps-to-nonpen", "HitSfxRules.java", "case BOUNCE: return HitSfxKind.RICOCHET;", "case BOUNCE: return HitSfxKind.NONPEN;"),
     ("layer-bound-inclusive", "HitSfxRules.java", "if (distance < b[0]) return HitSfxLayer.NEAR;", "if (distance <= b[0] + 0.2) return HitSfxLayer.NEAR;"),
@@ -255,20 +284,26 @@ def source_contract():
         if re.search(r"^import\s+com\.yourname\.radaraddon", s, re.M) or "com.yourname.radaraddon.sfx" in s.replace('"com.yourname.radaraddon.sfx', ""):
             out.append(m + " hard-references radaraddon")
     main = read("network/RadarAddonNetwork.java")
-    if not re.search(r'PROTOCOL(?:_VERSION)?\s*=\s*"377"', main):
+    if not re.search(r'PROTOCOL(?:_VERSION)?\s*=\s*"393"', main):
         out.append("main protocol changed")
     regs = len(re.findall(r"\bregisterMessage\s*\(|\.messageBuilder\s*\(", main))
-    if regs != 251:
-        out.append("main channel message registrations %d != 251" % regs)
+    if regs != 252:
+        out.append("main channel message registrations %d != 252" % regs)
     ext = read("network/ExtNetwork.java")
-    if 'PROTOCOL = "13"' not in ext:
+    if 'PROTOCOL = "18"' not in ext:
         out.append("ext protocol changed")
     try:
         net = read("sfx/hit/HitSfxNetwork.java")
-        if 'PROTOCOL = "3"' not in net:   # VFX-HIT-1 1 -> 2 (anchor, direction, normal), VFX-HIT-2 2 -> 3 (face, exit)
-            out.append("hitsfx protocol is not 3")
+        if 'PROTOCOL = "4"' not in net:   # VFX-HIT-1 1 -> 2 (anchor, direction, normal), VFX-HIT-2 2 -> 3 (face, exit), 4 (origin domain bits)
+            out.append("hitsfx protocol is not 4")
     except FileNotFoundError:
         out.append("missing sfx/hit/HitSfxNetwork.java")
+    for path, version in (("cannon/seat/SeatCannonNetwork.java", "9"), ("tank/TankNetwork.java", "2")):
+        if not re.search(r'\bVERSION\s*=\s*"' + version + '"', read(path)):
+            out.append(path + " expected protocol " + version)
+    for path in ("cannon/CannonImpactFx.java", "tank/client/TankAudio.java"):
+        if "HitSfxClient.armor(" not in read(path):
+            out.append(path + " bypasses the shared vehicle contact gate")
     # 11-17 real-game finding: two mixins on one target with the same @Unique static names share one field (the water
     # bridge never looked itself up); our mixins' members must not collide with any other mixin on the same target
     targets = {}

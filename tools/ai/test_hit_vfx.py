@@ -192,6 +192,16 @@ public class HitVfxChecks {
     ok(ef.face == 4 && ef.exit == 2.5f, "2-4a event keeps face / exit");
     HitSfxEvent eb = new HitSfxEvent(HitSfxKind.PENETRATE, HitSfxMaterial.STEEL, HitSfxCaliber.LARGE, 0, 1, 1, 2, 3, 4f, 0L, 0, 0, 0, 1f, 0f, 0f, -1f, 0f, 0f, 7, Float.NaN);
     ok(eb.face == -1 && eb.exit == -1f && ev.face == -1 && ev.exit == -1f, "2-4a bad face / exit = unknown");
+    // Domain bits must survive unsigned transport without changing the storage anchor or the decal geometry.
+    for (int domain : new int[]{0,1,2}) {
+      int wire = Byte.toUnsignedInt((byte)(domain << 6 | HitSfxEvent.ORIGIN_TURRET));
+      HitSfxEvent tagged = new HitSfxEvent(ef.kind,ef.material,ef.caliber,wire,1,1,2,3,4f,77L,10,20,30,
+              ef.dx,ef.dy,ef.dz,ef.nx,ef.ny,ef.nz,ef.face,ef.exit);
+      ok(tagged.domain==domain && tagged.taggedOrigin()==wire && tagged.origin==HitSfxEvent.ORIGIN_TURRET,
+              "vehicle domain and original fallback " + domain);
+      ok(tagged.shipId==77L && tagged.lx==10 && tagged.ly==20 && tagged.lz==30 && tagged.material==ef.material
+              && tagged.face==ef.face && tagged.exit==ef.exit, "vehicle anchor and exit " + domain);
+    }
     // marks
     HitVfxMarks sc = HitVfxMarks.of(HitSfxKind.RICOCHET, HitSfxMaterial.STEEL, HitSfxCaliber.LARGE, 1, -1, 10, 0, 1);
     ok(sc.decal == HitVfxMarks.DECAL_SCRAPE && sc.halfU > sc.halfV && sc.hot == 15 && !sc.spall(), "2-4a ricochet = scrape, no spall");
@@ -245,6 +255,7 @@ public class HitVfxChecks {
 '''
 
 MUTATIONS = [
+    ("armor-domain-dropped", "HitSfxEvent.java", "this.domain = (origin >>> 6) <= 2 ? origin >>> 6 : 0;", "this.domain = 0;"),
     ("elasticity-2", "HitVfxMath.java", "CBC_ELASTICITY = 1.7;", "CBC_ELASTICITY = 2.0;"),
     ("normal-not-flipped", "HitVfxMath.java", "if (known(d) && dot(m, d) > 0) m = new double[]{-m[0], -m[1], -m[2]};", ""),
     ("unknown-normal-up", "HitVfxMath.java", "if (!known(m)) m = known(d) ? new double[]{-d[0], -d[1], -d[2]} : new double[]{0, 1, 0};", "if (!known(m)) m = new double[]{0, 1, 0};"),
@@ -338,14 +349,14 @@ def source_contract():
     """Acceptance 4b (supplementary to the tests above)."""
     out = []
     net = read("sfx/hit/HitSfxNetwork.java")
-    if 'PROTOCOL = "3"' not in net:
-        out.append("hitsfx protocol is not 3")
+    if 'PROTOCOL = "4"' not in net:
+        out.append("hitsfx protocol is not 4")
     main = read("network/RadarAddonNetwork.java")
-    if not re.search(r'PROTOCOL(?:_VERSION)?\s*=\s*"377"', main):
+    if not re.search(r'PROTOCOL(?:_VERSION)?\s*=\s*"393"', main):
         out.append("main protocol changed")
-    if len(re.findall(r"\bregisterMessage\s*\(|\.messageBuilder\s*\(", main)) != 251:
+    if len(re.findall(r"\bregisterMessage\s*\(|\.messageBuilder\s*\(", main)) != 252:
         out.append("main channel registrations changed")
-    if 'PROTOCOL = "13"' not in read("network/ExtNetwork.java"):
+    if 'PROTOCOL = "18"' not in read("network/ExtNetwork.java"):
         out.append("ext protocol changed")
     for f in ["HitVfxMath.java", "HitVfxPlan.java", "HitSfxEvent.java"]:
         if re.search(r"^import\s+net\.minecraft", read("sfx/hit/" + f), re.M):
@@ -355,19 +366,22 @@ def source_contract():
         out.append("packet does not carry anchor + 6 quantised components both ways")
     if "HitVfxMath.qExit(e.exit)" not in pkt or "HitVfxMath.dqExit(buf.readUnsignedByte())" not in pkt or "e.face >= 0 ? e.face : 255" not in pkt:
         out.append("packet does not carry face + exit both ways (VFX-HIT-2)")
-    # review 8.1-3: only compare when ROOT is a git work tree that has the baseline; an exported tree skips (said so, not a pass)
-    has_base = subprocess.run(["git", "-C", ROOT, "cat-file", "-e", "ee661765d^{commit}"], capture_output=True).returncode == 0
-    if not has_base:
-        print("NOTE OP-01 check skipped: %s is not a git checkout with ee661765d" % ROOT)
-    else:
-        # TURRET PL-023 M8 (approved shared change, merged 11-18): DestructionBreaker gained a turret-ring markHit notice -
-        # not an OP-01 file; the OP-01 contract is the backface path, so that one file is excluded by pathspec
-        r = subprocess.run(["git", "-C", ROOT, "diff", "--quiet", "ee661765d", "--", "src/main/java/com/yourname/radaraddon/destruction",
-                            ":(exclude)src/main/java/com/yourname/radaraddon/destruction/DestructionBreaker.java",
-                            "src/main/java/com/yourname/radaraddon/client/fx/BackfaceFx.java", "src/main/java/com/yourname/radaraddon/client/fx/BackfaceBurst.java",
-                            "src/main/java/com/yourname/radaraddon/client/particle/BackfaceChipParticle.java"], capture_output=True)
-        if r.returncode != 0:
-            out.append("OP-01 files changed (VFX-HIT-2 must not touch them)")
+    if "buf.writeByte(e.taggedOrigin())" not in pkt or "int origin = buf.readUnsignedByte()" not in pkt:
+        out.append("vehicle domain must share the original unsigned origin byte")
+    # Keep the original backface baseline. The destruction service has since acquired unrelated
+    # airframe and restoration changes. Pin the entire directory (including the breaker) before this patch.
+    pkg = "src/main/java/com/yourname/radaraddon/"
+    protected = (
+        ("ee661765d", ["client/fx/BackfaceFx.java", "client/fx/BackfaceBurst.java", "client/particle/BackfaceChipParticle.java"]),
+        ("31a5548d6ab5", ["destruction"]),
+    )
+    for base, paths in protected:
+        if subprocess.run(["git", "-C", ROOT, "cat-file", "-e", base + "^{commit}"], capture_output=True).returncode:
+            print("NOTE OP-01 check skipped: %s has no baseline %s" % (ROOT, base))
+            continue
+        result = subprocess.run(["git", "-C", ROOT, "diff", "--quiet", base, "--", *[pkg + path for path in paths]], capture_output=True)
+        if result.returncode != 0:
+            out.append("OP-01 files changed relative to %s: %s" % (base, ", ".join(paths)))
     for f in ["rcws/RcwsRoundService.java", "campaign/soldier/SoldierFire.java"]:
         if "HitSfxService.faceNormal(" not in read(f):
             out.append(f + " does not send the struck face (VFX-HIT-2 review 8.1-2)")
@@ -386,6 +400,8 @@ def source_contract():
     i, j = rcv.find("HitVfxClient.spawn(mc, e)"), rcv.find("HitSfxClientConfig.enabled()")
     if i < 0 or j < 0 or i > j:
         out.append("HitSfxClient.receive must spawn the visuals before (and regardless of) the sound switch")
+    if "e.origin != HitSfxEvent.ORIGIN_AUDIO" not in rcv[:i]:
+        out.append("dedicated audio contacts should not create a second visual")
     mp = read("init/ModParticles.java")
     cs = read("client/screen/ClientSetup.java")
     for pid, prov in (("hit_spark", "HitSparkParticleProvider"), ("hit_glow", "HitGlowParticleProvider")):
