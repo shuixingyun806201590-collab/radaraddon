@@ -43,6 +43,8 @@
 - [DH 移窗越界与飞行采样](lessons/2026-12-17-flight-stalls.md)
 
 ## 远景、渲染与帧生成
+
+- [远景交接、航空器接触与节点争夺](lessons/2027-01-01-far-air.md) · 01-01 · 船体身份、节点维修与占领、投掷物随动。
 - [攻城抵达与规划等待、登陆和停步翻腰](lessons/2026-12-31-siege-start-turn.md)
 - [行省核对反复等待、机载炮座供弹拆装与三轴偏移](lessons/2026-12-31-province-mount.md)
 - [远距交火、城区壕沟、履带与地空受击](lessons/2026-12-31-field-four.md)
