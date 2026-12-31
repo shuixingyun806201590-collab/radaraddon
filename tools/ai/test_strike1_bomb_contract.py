@@ -144,7 +144,7 @@ PROD = [
     'campaign/CampaignStrikeRaster.java', 'campaign/CampaignStrikeFlak.java', 'client/StrikeTargetClient.java',
 ]
 PURE_DIRS = ['campaign/city', 'campaign/rail', 'campaign/siege']
-PURE_SIEGE = ['SiegeSeeds.java', 'SiegeZone.java', 'SiegeSectors.java']
+PURE_SIEGE = ['SiegeSeeds.java', 'SiegeZone.java', 'SiegeSectors.java', 'SiegeLand.java', 'SiegeLayout.java', 'SiegeTerrain.java']
 
 
 def main() -> int:

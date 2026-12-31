@@ -60,7 +60,8 @@ check("SiegeGate.pickMain(" in cs and "sd.main[zone]" in cs, "siege: one main to
 check("cd.state.length" in cs and "Math.floorMod(slot, ZONES)" in cs, "siege: keyed by town slot (CITY-31), zone = slot % ZONES")
 check("CampaignCityBuild.planOf(slot)" in layout and "CampaignCityBuild.replan(cd,slot)" in layout
       and "PLAN_WAIT = 60" in cs and "d.clock - WANTED[slot] < PLAN_WAIT" in layout
-      and "SiegeSeeds.layout(null," in layout, "siege: bounded street lookup with a geometric fallback")
+      and "new SiegeGround(" in layout and "SiegeSeeds.layout(ground," in layout and "if(layout==null)return null;" in layout,
+      "siege: bounded street lookup with connected dry terrain required")
 
 fr = rd("CampaignFront.java")
 check("static boolean free(ServerLevel l,CampaignSavedData d){return current(d)==null&&!CampaignCitySiege.anyActive(l,d);}" in fr, "one fight at a time: a stronghold opens only with no town siege running")

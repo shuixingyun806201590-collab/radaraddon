@@ -108,7 +108,7 @@ public final class StrikeChecks {
         for (int[] c : cities) {
             for (long seed = 1; seed <= 150; seed++) {
                 int r = c[2];
-                // zones like SiegeSeeds.fallback: square + four quarters at 0.55 r, plus one awkward zone right at the rim
+                // test zones: square + four quarters at 0.55 r, plus one awkward zone right at the rim
                 int q = (int) (r * 0.55);
                 int[] zx = {c[0], c[0] - q, c[0] + q, c[0] - q, c[0] + q, c[0] + (int) (r * 0.97)};
                 int[] zz = {c[1], c[1] - q, c[1] - q, c[1] + q, c[1] + q, c[1]};
@@ -703,7 +703,10 @@ public final class StrikeChecks {
         System.out.printf("real town planned in %d ms: %d houses, %d street cells%n", (System.nanoTime() - t0) / 1_000_000, plan.houses.size(), plan.street.size());
         check(plan.houses.size() > 20, "real_town_planned");
         List<SiegeZone> zones = SiegeSeeds.of(plan);
-        if (zones == null || zones.isEmpty()) zones = SiegeSeeds.fallback(cx, cz, p.radius, 70);
+        if (zones.isEmpty()) {
+            var layout=SiegeSeeds.layout((x,z)->gr.wet(x,z)?Integer.MIN_VALUE:gr.ground(x,z),cx,cz,p.radius,0);
+            if(layout!=null)zones=layout.zones;
+        }
         int n = zones.size();
         int[] zx = new int[n], zz = new int[n];
         String[] names = new String[n], tags = new String[n];

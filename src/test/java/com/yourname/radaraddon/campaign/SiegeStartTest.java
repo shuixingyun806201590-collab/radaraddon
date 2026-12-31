@@ -23,6 +23,8 @@ public class SiegeStartTest {
         cd.state[SLOT]=CampaignCityData.BUILT;
         cd.radius[SLOT]=200;
         cd.ey[SLOT]=64;
+        cd.heights[SLOT]=new com.yourname.radaraddon.campaign.city.CityHeights(-220,-220,441,63);
+        java.util.Arrays.fill(cd.heights[SLOT].ground,64);
         CampaignCitySiege.startLayout(siege,SLOT,Math.PI/2);
     }
 
@@ -30,7 +32,7 @@ public class SiegeStartTest {
 
     private SiegeSectors at(long tick,boolean immediate){
         d.clock=tick;
-        return CampaignCitySiege.sectors(d,cd,siege,SLOT,immediate);
+        return CampaignCitySiege.sectors(null,d,cd,siege,SLOT,immediate);
     }
 
     // Keep the real worker occupied without asking the test VM to generate a whole town.
@@ -57,10 +59,10 @@ public class SiegeStartTest {
             assertFalse(pending.isDone());
             assertFalse(job.isDone());
             CampaignCitySiege.clear();
-            assertArrayEquals(saved,SiegeSeeds.pack(CampaignCitySiege.cutFromSeeds(siege,cd,SLOT).zones));
+            assertArrayEquals(saved,SiegeSeeds.pack(CampaignCitySiege.cutFromSeeds(null,siege,cd,SLOT).zones));
             assertFalse(job.isDone());
             pending.complete(new CityPlan(0,0,200));
-            assertSame(CampaignCitySiege.cutFromSeeds(siege,cd,SLOT),at(90,false));
+            assertSame(CampaignCitySiege.cutFromSeeds(null,siege,cd,SLOT),at(90,false));
         } finally {release.countDown();}
     }
 
@@ -80,6 +82,7 @@ public class SiegeStartTest {
 
     @Test public void availableStreetMapAndFiveSecondScoringArePreserved() throws Exception {
         var plan=new CityPlan(0,0,200);
+        java.util.Arrays.fill(cd.heights[SLOT].ground,71);
         plan.street.put(CityPlan.cell(0,0),72);
         queued(CompletableFuture.completedFuture(plan));
         var sec=at(0,true);
@@ -99,6 +102,10 @@ public class SiegeStartTest {
 
     @Test public void missingOrFailedStreetPlanFallsBackWithoutWaiting() throws Exception {
         cd.radius[SLOT]=120;
+        cd.heights[SLOT]=null;
+        cd.charts[SLOT]=new net.minecraft.nbt.CompoundTag();
+        cd.charts[SLOT].putInt("extent",168);
+        cd.charts[SLOT].putByteArray("tile",new byte[OperationGeometry.SIZE*OperationGeometry.SIZE]);
         assertEquals(3,at(0,false).zones.size());
         CampaignCitySiege.startLayout(siege,SLOT,0);
         queued(CompletableFuture.failedFuture(new IllegalStateException("test failure")));
@@ -108,7 +115,6 @@ public class SiegeStartTest {
     @Test public void brokenSeedsRestoreAxisTimerAndScore(){
         var sec=at(0,true);
         SiegeCity original=SiegeCity.of(SLOT,false,sec,0,0,1);
-        original.headquarters(0,0,200,Math.PI/2);
         original.conquest=true;
         original.cap[1].holder=SiegeCapture.OURS;
         original.scoreOurs=75;
@@ -116,15 +122,87 @@ public class SiegeStartTest {
         original.remainingSec=948;
         int[] state=original.pack();
         siege.siege.put(SLOT,state);
-        for(int[] damaged:new int[][]{null,new int[]{1,2},SiegeSeeds.pack(SiegeSeeds.fallback(0,0,120,64))}){
+        for(int[] damaged:new int[][]{null,new int[]{1,2},SiegeSeeds.pack(sec.zones.subList(0,3))}){
             CampaignCitySiege.clear();
             if(damaged==null)siege.seeds.remove(SLOT);
             else siege.seeds.put(SLOT,damaged);
-            var restored=CampaignCitySiege.cutFromSeeds(siege,cd,SLOT);
+            var restored=CampaignCitySiege.cutFromSeeds(null,siege,cd,SLOT);
             assertArrayEquals(SiegeSeeds.pack(sec.zones),SiegeSeeds.pack(restored.zones));
             SiegeCity city=SiegeCity.of(SLOT,false,restored,0,0,1);
             assertTrue(city.unpack(state));
             assertArrayEquals(state,city.pack());
         }
+    }
+
+    @Test public void fourObjectivesAndAsymmetricBasesSurviveReload() throws Exception {
+        cd.radius[SLOT]=140;
+        queued(CompletableFuture.completedFuture(null));
+        var sec=at(0,true);
+        assertEquals(4,sec.zones.size());
+        var city=SiegeCity.of(SLOT,false,sec,0,0,1);
+        city.friendlyHqX+=2;
+        city.scoreOurs=44;
+        city.remainingSec=736;
+        int[] saved=city.pack();
+        assertEquals(4,SiegeCity.savedCount(saved));
+        siege.siege.put(SLOT,saved);
+        CampaignCitySiege.clear();
+        var again=CampaignCitySiege.cutFromSeeds(null,siege,cd,SLOT);
+        assertEquals(4,again.zones.size());
+        var copy=SiegeCity.of(SLOT,false,again,0,0,1);
+        assertTrue(copy.restore(saved,again.layout));
+        assertArrayEquals(saved,copy.pack());
+        assertArrayEquals(SiegeSeeds.pack(sec.zones),SiegeSeeds.pack(again.zones));
+    }
+
+    @Test public void floodedLegacySitesMoveWithoutLosingTally() throws Exception {
+        queued(CompletableFuture.completedFuture(null));
+        var sec=at(0,true);
+        var city=SiegeCity.of(SLOT,false,sec,0,0,1);
+        city.scoreOurs=128;city.scoreFoe=44;city.remainingSec=650;
+        city.cap[2].holder=SiegeCapture.OURS;
+        int[] saved=city.pack();
+        siege.siege.put(SLOT,saved);
+        CampaignCitySiege.clear();
+        var map=cd.heights[SLOT];
+        for(int x=-200;x<=200;x++)for(int z=-200;z<=200;z++)
+            if(z>48 || x>92)map.set(x,z,41,63);
+        var repaired=CampaignCitySiege.cutFromSeeds(null,siege,cd,SLOT);
+        assertNotNull(repaired);
+        var copy=SiegeCity.of(SLOT,false,repaired,0,0,1);
+        assertTrue(copy.restore(saved,repaired.layout));
+        assertFalse(map.wet(copy.friendlyHqX,copy.friendlyHqZ));
+        assertFalse(map.wet(copy.enemyHqX,copy.enemyHqZ));
+        for(var point:repaired.zones)assertFalse(map.wet(point.x,point.z));
+        assertEquals(128,copy.scoreOurs);
+        assertEquals(44,copy.scoreFoe);
+        assertEquals(650,copy.remainingSec,0);
+        assertEquals(SiegeCapture.OURS,copy.cap[copy.sectors/2].holder);
+    }
+
+    @Test public void smallerTownKeepsClockAndCentreOwnership() throws Exception {
+        queued(CompletableFuture.completedFuture(null));
+        var original=SiegeCity.of(SLOT,false,at(0,true),0,0,1);
+        original.cap[2].holder=SiegeCapture.OURS;
+        original.scoreFoe=31;
+        original.remainingSec=450;
+        int[] saved=original.pack();
+        cd.radius[SLOT]=120;
+        CampaignCitySiege.startLayout(siege,SLOT,0);
+        queued(CompletableFuture.completedFuture(null));
+        var sec=at(5,true);
+        var reduced=SiegeCity.of(SLOT,false,sec,0,0,1);
+        assertTrue(reduced.restore(saved,sec.layout));
+        assertEquals(3,reduced.sectors);
+        assertEquals(SiegeCapture.OURS,reduced.cap[1].holder);
+        assertEquals(450,reduced.remainingSec,0);
+        assertEquals(31,reduced.scoreFoe);
+    }
+
+    @Test public void noEvidenceCannotStartAnOceanBattle() throws Exception {
+        cd.heights[SLOT]=null;
+        queued(CompletableFuture.completedFuture(null));
+        assertNull(at(0,true));
+        assertFalse(siege.seeds.containsKey(SLOT));
     }
 }

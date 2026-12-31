@@ -11,6 +11,7 @@ import java.util.Set;
 /** Capture areas are discs. Links describe accessible approaches, not a shared polygon edge. */
 public final class SiegeSectors {
     public final List<SiegeZone> zones;
+    public final SiegeLayout layout;
     public final Map<Long,Integer> owner=new HashMap<>();
     public final int[] size;
     public final boolean[][] touch;
@@ -18,7 +19,8 @@ public final class SiegeSectors {
     public final int[] radius;
     public final int[][] links;
 
-    private SiegeSectors(List<SiegeZone> seeds,Set<Long> cells) {
+    private SiegeSectors(List<SiegeZone> seeds,Set<Long> cells,SiegeLayout layout) {
+        this.layout=layout;
         zones=List.copyOf(seeds);
         int n=zones.size();
         size=new int[n];
@@ -65,6 +67,7 @@ public final class SiegeSectors {
 
     public int at(int x,int z){ return owner.getOrDefault(CityPlan.cell(x,z),-1); }
     public static SiegeSectors of(CityPlan plan){ return circles(SiegeSeeds.of(plan)); }
-    public static SiegeSectors circles(List<SiegeZone> zones){ return new SiegeSectors(zones,null); }
-    public static SiegeSectors cut(List<SiegeZone> zones,Set<Long> cells){ return new SiegeSectors(zones,cells); }
+    public static SiegeSectors circles(SiegeLayout layout){ return new SiegeSectors(layout.zones,null,layout); }
+    public static SiegeSectors circles(List<SiegeZone> zones){ return new SiegeSectors(zones,null,null); }
+    public static SiegeSectors cut(List<SiegeZone> zones,Set<Long> cells){ return new SiegeSectors(zones,cells,null); }
 }

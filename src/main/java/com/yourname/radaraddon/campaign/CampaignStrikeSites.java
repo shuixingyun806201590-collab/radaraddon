@@ -39,7 +39,10 @@ public final class CampaignStrikeSites {
             List<SiegeZone> zones = null;
             int[] packed = sd.seeds.get(slot);
             if (packed != null && packed.length > 0) zones = SiegeSeeds.unpack(packed);
-            if (zones == null || zones.isEmpty()) zones = SiegeSeeds.fallback(cd.x[slot], cd.z[slot], r, cd.ey[slot]);
+            if (zones == null || zones.isEmpty()) {
+                var layout=SiegeSeeds.layout(new SiegeGround(null,cd,slot,CampaignCityBuild.planOf(slot)),cd.x[slot],cd.z[slot],r,0);
+                zones=layout==null?List.of():layout.zones;
+            }
             int n = zones.size();
             int[] zx = new int[n], zz = new int[n];
             String[] names = new String[n], tags = new String[n];

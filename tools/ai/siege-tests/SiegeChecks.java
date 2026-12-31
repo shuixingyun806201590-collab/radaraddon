@@ -358,10 +358,10 @@ public final class SiegeChecks {
         int[] seedsSaved = SiegeSeeds.pack(zs);
         check(SiegeSeeds.unpack(seedsSaved).toString().equals(zs.toString()) && SiegeSeeds.unpack(new int[]{9, 0, 0, 0, 0}).isEmpty() && SiegeSeeds.unpack(new int[]{1, 2}).isEmpty(), "seeds: saved seeds read back; a bad save reads empty");
         check(SiegeSeeds.disc(0, 0, 10).size() == 317, "seeds: the town disc of radius 10 has 317 cells");
-        SiegeSectors fb = SiegeSectors.cut(SiegeSeeds.fallback(1000, 2000, 120, 64), SiegeSeeds.disc(1000, 2000, 120));
-        boolean fbOk = fb.zones.size() == 5 && fb.owner.size() == SiegeSeeds.disc(1000, 2000, 120).size();
-        for (int i = 0; i < 5; i++) fbOk &= fb.size[i] > 2000 && flood(fb.owner, CityPlan.cell(fb.zones.get(i).x, fb.zones.get(i).z), i) == fb.size[i];
-        check(fbOk, "seeds: without a plan the town still gets square + quarters A-D tiling its disc (" + Arrays.toString(fb.size) + ")");
+        SiegeSectors fb = SiegeSectors.cut(SiegeSeeds.layout((x,z)->64,1000,2000,120,0).zones, SiegeSeeds.disc(1000, 2000, 120));
+        boolean fbOk = fb.zones.size() == 3 && fb.owner.size() == Arrays.stream(fb.size).sum();
+        for (int i = 0; i < fb.zones.size(); i++) fbOk &= fb.size[i] == SiegeSeeds.disc(0,0,fb.radius[i]).size() && flood(fb.owner, CityPlan.cell(fb.zones.get(i).x, fb.zones.get(i).z), i) == fb.size[i];
+        check(fbOk, "seeds: surveyed small town keeps three complete disjoint capture circles (" + Arrays.toString(fb.size) + ")");
         int[] packed = c.pack();
         SiegeCity d = SiegeCity.of(1, false, sec, 50, 10, 42);
         check(d.unpack(packed) && Arrays.equals(d.pack(), packed), "city: save round trip is exact");

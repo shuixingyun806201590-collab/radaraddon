@@ -13,18 +13,17 @@ public final class SiegeCity {
     public final SiegeCommander ours=new SiegeCommander(SiegeCapture.OURS);
     public final SiegeCommander foe=new SiegeCommander(SiegeCapture.FOE);
     public int friendlyHqX,friendlyHqZ,enemyHqX,enemyHqZ,cityRadius;
-    public final int hqRadius=42;
+    public final int hqRadius=SiegeLayout.BASE_RADIUS;
     public int scoreOurs,scoreFoe;
     public double remainingSec=DURATION,scoreAccumSec;
     public boolean lost;
     public boolean conquest;
     public long nextOurs,nextFoe;
 
-    public void headquarters(int cx,int cz,int radius,double angle){
-        cityRadius=radius;
-        int dx=(int)Math.round(1.02*radius*Math.cos(angle)), dz=(int)Math.round(1.02*radius*Math.sin(angle));
-        friendlyHqX=cx+dx; friendlyHqZ=cz+dz;
-        enemyHqX=cx-dx; enemyHqZ=cz-dz;
+    public void headquarters(SiegeLayout layout){
+        cityRadius=layout.radius;
+        friendlyHqX=layout.friendly.x; friendlyHqZ=layout.friendly.z;
+        enemyHqX=layout.enemy.x; enemyHqZ=layout.enemy.z;
     }
 
     public boolean inBase(int x,int z,boolean friendly){
@@ -78,7 +77,9 @@ public final class SiegeCity {
             kinds[i] = z.kind;
             reach[i] = Math.hypot(z.x - cx, z.z - cz);
         }
-        return new SiegeCity(zone, capital, kinds, reach, sec.touch, seed);
+        SiegeCity city=new SiegeCity(zone, capital, kinds, reach, sec.touch, seed);
+        if(sec.layout!=null)city.headquarters(sec.layout);
+        return city;
     }
 
     public int held() {
@@ -265,24 +266,36 @@ public final class SiegeCity {
         return o;
     }
 
-    private static int savedCount(int[] state) {
+    public static int savedCount(int[] state) {
         if(state==null || state.length==0 || state[0]!=FORMAT)return 0;
         int cells=state.length-9-EXTRA;
-        return cells==9 || cells==15 ? cells/3 : 0;
+        return cells==9 || cells==12 || cells==15 ? cells/3 : 0;
     }
 
-    public static boolean matchesObjectives(List<SiegeZone> seeds,int[] state) {
-        int n=savedCount(state);
-        return (n==0 || n==seeds.size()) && !seeds.isEmpty() && seeds.size()<=5;
+    public static SiegeZone savedBase(int[] state,boolean friendly){
+        if(savedCount(state)==0)return null;
+        int i=state.length-EXTRA+(friendly?0:2);
+        return new SiegeZone(SiegeZone.HOME,"",state[i],state[i+1],0);
     }
 
-    /** Keep the stored sector order and axis so that the original tally can be unpacked. */
-    public static List<SiegeZone> restoreObjectives(int[] state,int cx,int cz,int r,int level) {
-        int count=savedCount(state);
-        if(count==0)return SiegeSeeds.fallback(cx,cz,r,level);
-        int hq=state.length-EXTRA;
-        double angle=Math.atan2((double)state[hq+1]-cz,(double)state[hq]-cx);
-        return SiegeSeeds.layout(null,cx,cz,r,level,angle,count);
+    /** When land was lost, retain the clock, both scores and the surviving approach/centre slots. */
+    public boolean restore(int[] state,SiegeLayout layout){
+        int old=savedCount(state);
+        if(old>sectors){
+            int[] reduced=new int[9+3*sectors+EXTRA];
+            System.arraycopy(state,0,reduced,0,9);
+            reduced[4]=-1;
+            for(int i=0;i<sectors;i++){
+                int prior=i==sectors/2?old/2:i==sectors-1?old-1:i;
+                System.arraycopy(state,9+3*prior,reduced,9+3*i,3);
+                if(state[4]==prior)reduced[4]=i;
+            }
+            System.arraycopy(state,state.length-EXTRA,reduced,reduced.length-EXTRA,EXTRA);
+            state=reduced;
+        }
+        boolean ok=unpack(state);
+        headquarters(layout);
+        return ok;
     }
 
     /** Restores a packed state; false (and the state left fresh) when it does not fit this town (another format or sector count). */
