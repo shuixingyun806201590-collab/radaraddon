@@ -180,12 +180,18 @@ public final class WeaponFlightChunkSupport {
         int dimKey = System.identityHashCode(level.dimension());
         TICK_IO.put(dimKey, new int[]{0, 0});
         long now = level.getGameTime();
-        Iterator<Map.Entry<UUID, WeaponFlightTrack>> it = tracks(level).entrySet().iterator();
+        var active = tracks(level);
+        Map<ChunkPos, Integer> claims = null;
+        Iterator<Map.Entry<UUID, WeaponFlightTrack>> it = active.entrySet().iterator();
         while (it.hasNext()) {
             Map.Entry<UUID, WeaponFlightTrack> en = it.next();
             WeaponFlightTrack t = en.getValue();
             if (t.dimKey != dimKey) continue;
             if (t.pendingDrop) {
+                if (active.size() > 1 && (t.ticket != null || t.delayDrop != null)) {
+                    if (claims == null) claims = WeaponFlightTrack.claims(active.values());
+                    t.detachShared(claims);
+                }
                 dropTicket(level, t);
                 it.remove();
                 continue;

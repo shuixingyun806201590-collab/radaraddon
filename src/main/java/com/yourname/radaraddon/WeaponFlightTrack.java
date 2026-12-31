@@ -2,6 +2,9 @@ package com.yourname.radaraddon;
 
 import net.minecraft.world.level.ChunkPos;
 
+import java.util.HashMap;
+import java.util.Map;
+
 /** 弹药跨区块票。独立顶层类，禁止挂在 EventBus 的 {@code WeaponFlightChunkSupport} 上。 */
 public final class WeaponFlightTrack {
 	public int dimKey;
@@ -25,4 +28,21 @@ public final class WeaponFlightTrack {
 	public double anchorX, anchorY, anchorZ;
 	public int stillTicks;
 	public boolean anchorSet;
+
+	// Tickets share a position key at each radius. Index at most one entry per live track,
+	// only on ticks with a deferred removal. A new UUID can reuse the departing round's ticket.
+	static Map<ChunkPos, Integer> claims(Iterable<WeaponFlightTrack> active) {
+		Map<ChunkPos, Integer> result = new HashMap<>();
+		for (var t : active) {
+			if (!t.pendingDrop && t.ticket != null) {
+				result.merge(t.ticket, 1 << t.radius, (a, b) -> a | b);
+			}
+		}
+		return result;
+	}
+
+	void detachShared(Map<ChunkPos, Integer> claims) {
+		if (ticket != null && (claims.getOrDefault(ticket, 0) & (1 << radius)) != 0) ticket = null;
+		if (delayDrop != null && (claims.getOrDefault(delayDrop, 0) & (1 << delayDropRadius)) != 0) delayDrop = null;
+	}
 }
