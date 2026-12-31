@@ -106,7 +106,7 @@ final class HeliContacts {
     }
 
     static GaTarget choose(ServerLevel l,HeliPilot p,Vec3 own,HeliOrder route){
-        GaTarget best=null;
+        GaTarget best=null, obscured=null;
         double score=Double.MAX_VALUE;
         var stores=p.stores;
         boolean pod=stores.rounds(HeliPlanner.KIND_RK)>0;
@@ -127,9 +127,14 @@ final class HeliContacts {
             int rank=HeliRules.rank(flying,foot,!foot && HeliSense.span(l,g)<14,clustered,p.aam>0,p.agm>0,pod);
             if(p.combat.illumination(g,l.getGameTime()))rank=-1;
             double value=rank*2000+g.dist-(g.same(p.target)?60:0);
-            if(value>=score || !clear(l,own,g))continue;
+            if(value>=score)continue;
+            if(!clear(l,own,g)){
+                // Retain a known contact for repositioning only. Never acquire a new one through cover.
+                if(!flying && g.same(p.target) && p.seekingSight(l.getGameTime()))obscured=g;
+                continue;
+            }
             best=g;score=value;
         }
-        return best;
+        return best==null?obscured:best;
     }
 }

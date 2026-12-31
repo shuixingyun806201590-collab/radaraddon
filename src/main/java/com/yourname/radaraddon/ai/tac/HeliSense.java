@@ -40,7 +40,13 @@ final class HeliSense {
     }
     static GaTarget now(ServerLevel l,long sid,GaTarget g,Vec3 own){
         if(g==null)return null;
-        if(g.player==null||!CampaignAiPilots.flies(sid))return GaSense.now(l,g,own);
+        if(g.player==null)return GaSense.now(l,g,own);
+        if(!CampaignAiPilots.flies(sid)){
+            GaTarget live=GaSense.now(l,g,own);
+            if(live==null || live.shipId>0)return live;
+            Vec3 at=live.pos.add(0,1,0);
+            return new GaTarget(0,live.player,at,live.vel,at.distanceTo(own));
+        }
         var p=l.getPlayerByUUID(g.player);
         return p instanceof net.minecraft.server.level.ServerPlayer player&&CampaignAiPilots.legalHeliPlayer(l,sid,player)?crew(l,player,own):null;
     }

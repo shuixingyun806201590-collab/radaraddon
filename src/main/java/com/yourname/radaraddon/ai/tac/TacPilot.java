@@ -118,7 +118,7 @@ public final class TacPilot {
 			com.yourname.radaraddon.radar.SensorIlluminateIndex.publish(l, guideTarget, shipId,
 					com.yourname.radaraddon.sensor.IlluminateKind.TRACK, Math.toDegrees(Math.atan2(to.z, to.x)), 1f);
 		}
-		if (c.fireGun && c.gunAim != null) gunRounds += TacWeapons.gun(gun, l, ship, shipId, new Vec3(c.gunAim.x, c.gunAim.y, c.gunAim.z), GaSupport.gunLeft(support, gunRounds));
+		if (c.fireGun && c.gunAim != null) gunRounds += TacWeapons.gun(gun, l, ship, shipId, new Vec3(c.gunAim.x, c.gunAim.y, c.gunAim.z), Integer.MAX_VALUE);
 		else gun.rest();
 		if (c.flare) {
 			TacWeapons.flares(l, ship, shipId, own, nose);

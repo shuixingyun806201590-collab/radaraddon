@@ -192,14 +192,12 @@ def fly_s25(muzzle, carrier_mps, d, ground, *, return_time=False):
 
 
 def fly_gun(muzzle, d, ground):
-    """AiNoseGun.spawnAlong: CBC autocannon round at 14 b/t along d, no aircraft velocity; CBC tick: F = -.01 v + (0, -.025, 0),
-    position += v + F/2, v += F (munition_properties ap/flak_autocannon, GP-1 javap)."""
-    v = sc(d, 14.0)
+    """Forward travel precedes velocity decay. No carrier term."""
+    v = sc(d, 34.0)
     p = list(muzzle)
     for _ in range(80):
-        f = [-0.01 * v[0], -0.01 * v[1] - 0.025, -0.01 * v[2]]
-        q = [p[i] + v[i] + f[i] / 2 for i in range(3)]
-        v = add(v, f)
+        q = add(p, v)
+        v = add(sc(v, .998), [0, -.003, 0])
         if q[1] <= ground:
             u = (p[1] - ground) / (p[1] - q[1])
             return add(p, sc(sub(q, p), u))
@@ -288,6 +286,8 @@ def compile_harness(tmp, solver):
     names = ['ai/tac/TacV.java', 'ai/tac/TacMode.java', 'ai/tac/TacPicture.java', 'ai/tac/TacMemory.java', 'ai/tac/TacCommand.java',
              'ai/tac/TacPlanner.java', 'ai/tac/GaMode.java', 'ai/tac/GaPicture.java', 'ai/tac/GaMemory.java', 'ai/tac/GaCommand.java',
              'ai/tac/GaPlanner.java', 'compat/taov/TaovFlightEnvelope.java', 'munition/BombBallistics.java', 'munition/BombDrag.java']
+    if 'GaDropOrder' in src('ai/tac/GaPicture.java'):
+        names.extend(['ai/tac/GaDropOrder.java', 'ai/tac/GaDropRun.java', 'radionet/AirdropCatalog.java'])
     if solver:
         names.append('ai/tac/GaBallistics.java')
     files = []
@@ -541,13 +541,13 @@ def wiring():
           and 'VsPhysics.pointVelocity(ship, at)' in laid and 'GaBallistics.solve(kind' in laid,
           'GaWeapons lays each round from its real muzzle with this hull\'s velocity there (what the launch stamp adds) through GaBallistics')
     gl = method(weapons, 'static Vec3 gunLay(')
-    check('laid(GaBallistics.GUN, ship, at, strike, tvel)' in gl and '<= cone ? dir : null' in gl
-          and 'GaWeapons.gunLay(ship, nose, vec(c.strikeAt), tv, GaPlanner.GUN_CONE)' in pilot and 'gun.lay(lay);' in pilot,
-          'gun: rounds leave along their solution, only within the planner\'s 8 degree gun cone of the nose (else quiet)')
-    fc = method(gun, 'public int fireCounted(')
-    check('private Vec3 lay;' in gun and 'if (lay != null) nose = lay;' in fc and fc.index('if (lay != null) nose = lay;') > fc.index('Vec3 spawn = center.add(')
-          and fc.index('if (lay != null) nose = lay;') < fc.index('boolean ap = spawnAlong(sl, spawn, nose, myId, true);'),
-          'AiNoseGun: a laid direction only replaces the nose for the spawned rounds (spawn point and gates unchanged; null for every other pilot)')
+    check('GaBallistics.GUN' in gl and 'laid(kind, ship, at, strike, tvel)' in weapons
+          and '<= cone ? dir : null' in weapons and 'GaWeapons.gunLay(ship, nose, vec(c.strikeAt), tv, GaPlanner.GUN_CONE)' in pilot
+          and 'gun.lay(lay);' in pilot, 'gun: direction solved within the planner cone')
+    fc = method(gun, 'public int fireCounted(ServerLevel sl, Object ship, long myId, double tx, double ty, double tz, double minDot, int remaining)')
+    check('Vec3 spawn = muzzle(ship, center, nose)' in fc and 'Vec3 axis = lay == null ? nose : lay;' in fc
+          and 'AiCannonBridge.fire(sl, ship, myId, profile, spawn, axis, remaining)' in fc,
+          'the solved axis is passed to the flight manager from the same muzzle')
     check('pl.getDeltaMovement()' not in sense and 'playerVel(pl, l.getGameTime())' in sense and sense.count('playerVel(pl, l.getGameTime())') == 2,
           'GaSense: a player\'s velocity from where the server saw them, not the server deltaMovement (standing reads (0,-1.57,0) m/s)')
     pv = method(sense, 'static Vec3 playerVel(')
@@ -561,13 +561,14 @@ def constants():
     pod = src('bread/cannon/RocketpodOps.java')
     s25 = src('fleet/S25OPhysics.java')
     gun = src('ai/AiNoseGun.java')
-    cbc = src('rcws/GunPodBallistics.java')
+    flight = src('cannon/CannonFlight.java')
     pairs = [('POD_MOTOR', trail, 'MOTOR_TICKS'), ('POD_BOOST', trail, 'MOTOR_BOOST'), ('POD_CRUISE_DRAG', trail, 'CRUISE_DRAG'),
              ('POD_GRAVITY', trail, 'CRUISE_GRAVITY'), ('POD_SPEED', pod, 'LIGHT_SPEED'), ('POD_CAP', pod, 'LIGHT_MOTOR_CAP'),
              ('S25_SPEED', s25, 'MUZZLE_SPEED'), ('S25_MAX', s25, 'MAX_SPEED'), ('S25_THRUST', s25, 'THRUST'), ('S25_GRAVITY', s25, 'GRAVITY'),
-             ('S25_DRAG', s25, 'DRAG'), ('S25_BURN', s25, 'BURN_TICKS'), ('GUN_SPEED', gun, 'MUZZLE'), ('GUN_GRAVITY', cbc, 'GRAVITY'), ('GUN_DRAG', cbc, 'DRAG')]
+             ('S25_DRAG', s25, 'DRAG'), ('S25_BURN', s25, 'BURN_TICKS'), ('GUN_SPEED', gun, 'MUZZLE')]
     bad = [(a, const(ball, a), b, const(t, b)) for a, t, b in pairs if const(ball, a) is None or const(t, b) is None or abs(const(ball, a) - const(t, b)) > 1e-12]
-    check(bool(ball) and not bad, 'GaBallistics constants = the game\'s (Rocket_trailProcedure, RocketpodOps, S25OPhysics, AiNoseGun, CBC autocannon)'
+    check(const(ball, 'GUN_GRAVITY') == -const(flight, 'GRAVITY') and const(ball, 'GUN_DRAG') == .998, 'gun gravity and velocity decay')
+    check(bool(ball) and not bad, 'GaBallistics constants = the game\'s (Rocket_trailProcedure, RocketpodOps, S25OPhysics, AiNoseGun, CannonFlight)'
           + ('' if not bad else f': {bad}'))
     check('return Math.min(spd / 0.99 + MOTOR_BOOST, cap)' not in trail and 'double next = Math.min(spd / 0.99 + MOTOR_BOOST, cap);' in trail
           and 'v = new Vec3(dir.x * next, dir.y * next - CRUISE_GRAVITY, dir.z * next);' in trail,

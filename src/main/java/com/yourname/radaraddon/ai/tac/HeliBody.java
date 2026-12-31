@@ -12,7 +12,7 @@ public final class HeliBody {
 	static final double DEG = Math.PI / 180.0, DT = 0.05, G = 9.8;
 	static final double K_VEL = 1.2, ACC_H = 6, ACC_V = 4, SPEED_MAX = 65, CLIMB_MAX = 12, DESCEND_MAX = 15;
 	static final double YAW_RATE = 45 * DEG, YAW_ACC = 90 * DEG, YAW_K = 2.0;
-	static final double PITCH_K = 3, PITCH_RATE = 30 * DEG, PITCH_FLY = 25 * DEG, PITCH_PER_SPEED = 0.15 * DEG, AIM_PITCH_MIN = -35 * DEG,
+	static final double PITCH_K = 3, PITCH_RATE = 30 * DEG, PITCH_FLY = 25 * DEG, PITCH_PER_SPEED = 0.15 * DEG, AIM_PITCH_MIN = -45 * DEG,
 			AIM_PITCH_MAX = 30 * DEG;
 	static final double ROLL_K = 3, ROLL_RATE = 40 * DEG, ROLL_MAX = 30 * DEG;
 

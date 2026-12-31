@@ -58,7 +58,8 @@ public final class DsJointTasks {
         DsJointUnit u = new DsJointUnit(); u.id = id; u.team = TacticalWing.team(level, id);
         u.tick = snap.gameTime; u.own = own; u.air = air; u.heli = heli; u.picture = snap;
         DsJointUnit prior = units.get(id);
-        u.gunAmmo = prior != null && snap.gameTime % 20 != 0 ? prior.gunAmmo : DsMountedGuns.ammunition(level, body);
+        u.gunAmmo = air ? Integer.MAX_VALUE
+                : prior != null && !prior.air && snap.gameTime % 20 != 0 ? prior.gunAmmo : DsMountedGuns.ammunition(level, body);
         u.damageRatio = ShipDamageLedger.damageRatio(TacticalWing.world(level), id, u.tick);
         u.damaged = u.damageRatio >= .55;
         for (DsWeaponSlot s : DsLoadoutScan.of(level, id).slots) {

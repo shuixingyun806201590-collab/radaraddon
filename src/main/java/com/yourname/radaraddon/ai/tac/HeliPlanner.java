@@ -38,13 +38,15 @@ public final class HeliPlanner {
 	static final double RUN_TRIGGER = 350, BIG_SPAN = 30, RUN_START = 1100, RUN_SPEED = 60, RUN_HEIGHT = 30, RUN_MIN_AGL = 30;
 	static final double BREAK_RANGE = 150, MISSED = 100 * DEG, MISS_RANGE = 500, RUN_SETTLE = 2, BREAK_CLIMB = 5, BREAK_AGL = 100, EGRESS_RANGE = 600, BREAK_MAX = 20;
 	static final double BREAK_FLARE_TIME = 3, BREAK_FLARE_GAP = 0.7, REATTACK = 90 * DEG;
-	static final double GUN_MIN = 60, GUN_HOVER = 600, GUN_RUN = 500, GUN_CONE = 7 * DEG;
+	static final double GUN_MIN = 60, GUN_HOVER = 600, GUN_RUN = 500, GUN_CONE = 10 * DEG;
 	static final double ROCKET_MIN = 150, ROCKET_HOVER = 600, ROCKET_RUN = 450, ROCKET_CONE = 4 * DEG, ROCKET_WALK = 4;
 	static final double AGM_STAND = 800, AGM_MIN = 100, AGM_MAX = 900, AGM_CONE = 10 * DEG, AGM_GAP = 4, MASK_AGL = 40, POP_MAX = 60, POP_CLIMB = 5,
 			POP_TIME = 12, MASK_TIME = 8, MASK_SHIFT = 150, MASK_SPEED = 20;
 	static final double AIR_RANGE = 1200, AIR_AGL = 80, AAM_MIN = 85, AAM_MAX = 800, AAM_CONE = 18 * DEG, AAM_GAP = 4, GUN_AIR = 500;
 
 	public static HeliCommand plan(HeliPicture p, HeliMemory m) {
+		if (!p.hasTarget || !p.landTarget || p.los) m.blockedSince = Double.NaN;
+		else if (Double.isNaN(m.blockedSince)) m.blockedSince = p.t;
 		HeliCommand c = guard(p, decide(p, m));
 		if (c.mode != m.mode) {
 			m.mode = c.mode;
@@ -125,6 +127,14 @@ public final class HeliPlanner {
 			m.standBearing = bearing;
 			setPhase(m, HeliMode.TRANSIT, p.t);
 		}
+		if (p.t - m.blockedSince >= 3.5 && m.phase != HeliMode.BREAK) {
+			TacV axis = rh > 1 ? relH.unit() : new TacV(Math.sin(p.yaw), 0, Math.cos(p.yaw));
+			TacV v = axis.yaw(m.sideSign * 90 * DEG).scale(CIRCLE_SPEED);
+			m.standBearing = bearing;
+			setPhase(m, HeliMode.TRANSIT, p.t);
+			return new HeliCommand(HeliMode.TRANSIT, new TacV(v.x, vHold(p, 105), v.z),
+					heading(rel, p.yaw), "绕行寻找射界");
+		}
 		boolean agm = p.kind == KIND_AGM && p.agm > 0;
 		if (agm && (m.phase == HeliMode.HOVER || m.phase == HeliMode.RUN || m.phase == HeliMode.BREAK)) setPhase(m, HeliMode.TRANSIT, p.t);
 		if (!agm && (m.phase == HeliMode.POPUP || m.phase == HeliMode.MASK)) setPhase(m, HeliMode.TRANSIT, p.t);
@@ -133,7 +143,7 @@ public final class HeliPlanner {
 
 	/** rseji-aa against a hull in the air: hover, nose (yaw and pitch) on it, AAM inside AAM_CONE, guns on its lead inside GUN_AIR m. */
 	static HeliCommand air(HeliPicture p, HeliMemory m, TacV nose, TacV arel, double d) {
-		TacV lead = TacPlanner.gunLead(p.pos, p.apos, p.avel), aim = d <= GUN_AIR ? lead : p.apos;
+		TacV lead = rotaryLead(p.pos, p.apos, p.avel), aim = d <= GUN_AIR ? lead : p.apos;
 		if (p.t - m.sideSince >= SIDE_SWAP) {
 			m.sideSign = -m.sideSign;
 			m.sideSince = p.t;
@@ -149,41 +159,39 @@ public final class HeliPlanner {
 		return c;
 	}
 
-	static HeliCommand landGun(HeliPicture p,HeliMemory m,TacV nose,TacV rel,double rh,double bearing){
-        // Stay on this side of the contact. Brake on approach instead of acquiring a distant run-in point.
-        double radius=p.kind==KIND_RK?210:150;
-        double error=rh-radius;
-        TacV axis=rh>1?rel.flat().unit():new TacV(Math.sin(p.yaw),0,Math.cos(p.yaw));
-        double approach=error>15?Math.min(45,Math.min((error-15)*.32,Math.sqrt(2*BRAKE*(error-15)))):
-                error< -15?Math.max(-14,(error+15)*.35):0;
-        TacV v=axis.scale(approach);
-        if(!p.los && rh<radius+80)v=v.add(axis.yaw(90*DEG).scale(5*Math.sin(p.t*.7)));
-        m.standBearing=bearing;
-        setPhase(m,rh>radius+80?HeliMode.TRANSIT:HeliMode.HOVER,p.t);
-        HeliCommand c=new HeliCommand(m.phase,new TacV(v.x,vHold(p,p.los?44:64),v.z),heading(rel,p.yaw),
-                approach>0?"对陆接近":approach<0?"对陆后移":"对陆悬停");
-        weapons(p,m,nose,rel,rel.len(),false,c);
-        if(!p.los){c.fireGun=false;c.fireRockets=false;}
-        return c;
-    }
+	/** Horizontal walk around the contact. Period is 50 game ticks. */
+	public static TacV sweep(TacV from, TacV target, double seconds) {
+		TacV h = target.sub(from).flat().unit();
+		double phase = seconds * (2 * Math.PI / 2.5);
+		return target.add(h.yaw(90 * DEG).scale(3.5 * Math.sin(phase))).add(h.scale(2.5 * Math.cos(phase)));
+	}
+
+	private static TacV rotaryLead(TacV own, TacV target, TacV velocity) {
+		TacV lead = target;
+		for (int i = 0; i < 3; i++) {
+			double t = lead.sub(own).len() / 840.0;
+			lead = target.add(velocity.scale(t)).add(TacV.UP.scale(.6 * t * t));
+		}
+		return lead;
+	}
 
     static HeliCommand gunSteer(HeliPicture p, HeliMemory m, TacV nose, TacV rel, double rh, double bearing) {
 		double r = rel.len();
-		if(p.landTarget)return landGun(p,m,nose,rel,rh,bearing);
-        boolean big = p.tSpan >= BIG_SPAN;
-		TacV stand = p.tpos.add(new TacV(Math.sin(m.standBearing), 0, Math.cos(m.standBearing)).scale(HOVER_RANGE));
+		boolean land = p.landTarget, big = !land && p.tSpan >= BIG_SPAN;
+		double standRange = land ? 270 : HOVER_RANGE;
+		TacV stand = p.tpos.add(new TacV(Math.sin(m.standBearing), 0, Math.cos(m.standBearing)).scale(standRange));
 		if (m.phase == HeliMode.TRANSIT && big && rh < RUN_START) startRun(p, m, bearing);
 		if (m.phase == HeliMode.TRANSIT) {
 			TacV to = stand.sub(p.pos).flat();
 			double ds = to.len();
 			double sa = wrap(m.standBearing - bearing);
-			if (ds < ARRIVE) {
+			if (ds < ARRIVE || land && rh < standRange && Math.abs(sa) < CIRCLE_ANGLE) {
 				setPhase(m, HeliMode.HOVER, p.t);
 				m.sideSince = p.t;
-			} else if (Math.abs(sa) > CIRCLE_ANGLE && rh < HOVER_RANGE * 1.4) {
-				// the spot is round the other side: go round at HOVER_RANGE, not over the target
+			} else if (Math.abs(sa) > CIRCLE_ANGLE && rh < standRange * 1.4) {
+				// the spot is round the other side: go round at standRange, not over the target
 				TacV out = rel.flat().scale(-1).unit(), tangent = new TacV(out.z, 0, -out.x).scale(sa > 0 ? 1 : -1);
-				TacV v = tangent.add(out.scale((HOVER_RANGE - rh) / HOVER_RANGE)).unit().scale(CIRCLE_SPEED);
+				TacV v = tangent.add(out.scale((standRange - rh) / standRange)).unit().scale(CIRCLE_SPEED);
 				HeliCommand c = new HeliCommand(HeliMode.TRANSIT, new TacV(v.x, vHold(p, TRANSIT_AGL), v.z), heading(rel, p.yaw), "绕到新角度 " + Math.round(rh) + " m");
 				weapons(p, m, nose, rel, r, false, c);
 				return c;
@@ -196,13 +204,14 @@ public final class HeliPlanner {
 			}
 		}
 		if (m.phase == HeliMode.HOVER) {
-			if (rh < RUN_TRIGGER || big || p.t - m.phaseSince >= HOVER_TIME) startRun(p, m, bearing);
+			if (rh < (land ? 110 : RUN_TRIGGER) || big || p.t - m.phaseSince >= (land ? 7 : HOVER_TIME)) startRun(p, m, bearing);
 			else {
 				if (p.t - m.sideSince >= SIDE_SWAP) {
 					m.sideSign = -m.sideSign;
 					m.sideSince = p.t;
 				}
-				TacV hold = stand.sub(p.pos).flat().scale(HOLD_K);
+				TacV hold = land ? rel.flat().unit().scale((rh - standRange) * HOLD_K)
+						: stand.sub(p.pos).flat().scale(HOLD_K);
 				if (hold.len() > HOLD_MAX) hold = hold.scale(HOLD_MAX / hold.len());
 				TacV side = rel.flat().unit().yaw(-90 * DEG).scale(m.sideSign * SIDESTEP), v = hold.add(side);
 				double want = HOVER_AGL + BOB * Math.sin(2 * Math.PI * p.t / BOB_PERIOD);
@@ -214,7 +223,7 @@ public final class HeliPlanner {
 		if (m.phase == HeliMode.RUN) {
 			double offH = p.vel.flat().len() > 5 ? p.vel.flat().angle(rel.flat()) : 0;
 			// overflown: the target behind our flight path (after RUN_SETTLE s: a run starts from the hover's side-step)
-			if (rh < BREAK_RANGE || rh < MISS_RANGE && offH > MISSED && p.t - m.phaseSince > RUN_SETTLE) startBreak(p, m, rel);
+			if (rh < (land ? 90 : BREAK_RANGE) || rh < MISS_RANGE && offH > MISSED && p.t - m.phaseSince > RUN_SETTLE) startBreak(p, m, rel);
 			else {
 				TacV v = p.tpos.add(new TacV(0, RUN_HEIGHT, 0)).sub(p.pos).unit().scale(RUN_SPEED);
 				double vy = p.agl < RUN_MIN_AGL ? Math.max(v.y, vHold(p, RUN_MIN_AGL)) : v.y;
@@ -225,12 +234,12 @@ public final class HeliPlanner {
 		}
 		// BREAK: off to the side, climbing, flares; far enough out, back round from a new angle
 		TacV h = new TacV(Math.sin(m.breakHeading), 0, Math.cos(m.breakHeading));
-		if (rh > EGRESS_RANGE || p.t - m.phaseSince > BREAK_MAX) {
+		if (rh > (land ? 430 : EGRESS_RANGE) || p.t - m.phaseSince > BREAK_MAX) {
 			// the next spot: REATTACK either side of the run in, the nearer round from where the break left us
 			double d1 = wrap(m.runBearing + REATTACK - bearing), d2 = wrap(m.runBearing - REATTACK - bearing);
 			m.standBearing = wrap(bearing + (Math.abs(d1) <= Math.abs(d2) ? d1 : d2));
 			setPhase(m, HeliMode.TRANSIT, p.t);
-			TacV v = new TacV(Math.sin(m.standBearing), 0, Math.cos(m.standBearing)).scale(HOVER_RANGE).add(p.tpos).sub(p.pos).flat().unit().scale(TRANSIT_SPEED);
+			TacV v = new TacV(Math.sin(m.standBearing), 0, Math.cos(m.standBearing)).scale(standRange).add(p.tpos).sub(p.pos).flat().unit().scale(TRANSIT_SPEED);
 			return new HeliCommand(HeliMode.TRANSIT, new TacV(v.x, vHold(p, TRANSIT_AGL), v.z), heading(p.vel, p.yaw), "换角度再攻击");
 		}
 		TacV v = h.scale(RUN_SPEED);
@@ -274,7 +283,8 @@ public final class HeliPlanner {
 
 	/** Fixed gun (and rseji-rk's rockets): nose and pitch on the aim, fire inside the cone and range. */
 	static void weapons(HeliPicture p, HeliMemory m, TacV nose, TacV rel, double r, boolean run, HeliCommand c) {
-		TacV gAim = TacPlanner.gunLead(p.pos, p.tpos, p.tvel), aim = gAim;
+		if (p.landTarget && !p.los) return;
+		TacV gAim = rotaryLead(p.pos, p.landTarget ? sweep(p.pos, p.tpos, p.t) : p.tpos, p.tvel), aim = gAim;
 		if (p.kind == KIND_RK) {
 			double walk = run ? (ROCKET_RUN - r) / (ROCKET_RUN - ROCKET_MIN) : 0.5 + 0.5 * Math.sin(2 * Math.PI * p.t / ROCKET_WALK);
 			TacV rAim = GaPlanner.rocketLaunch(p.pos, p.vel, GaPlanner.rocketLead(p.pos, p.vel, p.tpos, p.tvel).add(GaPlanner.areaOffset(rel.flat(), walk, p.t)));

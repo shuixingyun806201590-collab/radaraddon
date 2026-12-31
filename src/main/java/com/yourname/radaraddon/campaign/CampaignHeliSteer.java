@@ -1,5 +1,8 @@
 package com.yourname.radaraddon.campaign;
 
+import com.yourname.radaraddon.ai.AiNoseGun;
+import com.yourname.radaraddon.ai.AiHeliGun;
+import com.yourname.radaraddon.cannon.AircraftCannonProfile;
 import com.yourname.radaraddon.compat.taov.TaovAirFlightBridge;
 import com.yourname.radaraddon.ship.HeliAirHover;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
@@ -35,11 +38,7 @@ public final class CampaignHeliSteer {
     static final long TURN_LIMIT=60,FLY_ON=80;static final double TURN_SPEED=6;
     private static final java.util.Map<Long,Long> TURN_SINCE=new java.util.HashMap<>(),FLY_UNTIL=new java.util.HashMap<>();
     private static final java.util.Set<Long> STALL_LOGGED=new java.util.HashSet<>();
-    /**
-     * Gun run on a person on foot (user 10-24: "我是明确要求武装直升机是会攻击地面玩家的"; TAOV's own AI never fired on one). Fly at them
-     * nose-first RUN_ALT above, fire the guns while they sit inside FIRE_CONE of the gun line within FIRE_RANGE (DsMountedGuns slews the
-     * round onto the lead point), break past them at RUN_BREAK and come round again once RUN_RESET out.
-     */
+    /** Fly a pass over the contact, then turn back once clear. */
     static void strafe(ServerLevel l,Object ship,CampaignUnit u,Vec3 foe,Vec3 foeVel){
         long sid=VS2ReflectionHelper.getShipId(ship);
         double hd=Math.hypot(foe.x-u.pos.x,foe.z-u.pos.z);
@@ -48,42 +47,30 @@ public final class CampaignHeliSteer {
         Vec3 goal=passing?u.pos.add(nose(l,ship,sid).scale(300)):new Vec3(foe.x,foe.y+RUN_ALT,foe.z);
         fly(l,ship,u,goal,false);
         if(passing||hd>FIRE_RANGE){why(l,ship,u,sid,passing?"breaking away past the target":"closing in",hd);return;}
-        if(l.getGameTime()%FIRE_EVERY==0 && FrontHelicopters.visible(l,u,foe.add(0,1,0),0))
+        if(FrontHelicopters.visible(l,u,foe.add(0,1,0),0))
             gun(l,ship,u,foe.add(0,1,0),foeVel,true);
     }
-    /** Same native gun, cone and stock check on trench and aircraft passes. Velocity is blocks/tick. */
+    /** Campaign target velocities are in blocks per tick. */
     static void gun(ServerLevel l,Object ship,CampaignUnit u,Vec3 foe,Vec3 foeVel,boolean diagnostic){
-        long now=l.getGameTime(),sid=u.shipId;
-        if(now%FIRE_EVERY!=0)return;
-        // The bundled gunship blueprints carry empty gun_ammo boxes: the campaign keeps its gunships' guns fed (user 10-24, no gun run ever fired).
-        if(now>=STOCKED.getOrDefault(sid,0L)){if(STOCKED.size()>256)STOCKED.clear();STOCKED.put(sid,now+STOCK_EVERY);
-            int put=com.yourname.radaraddon.deadlystrike.DsMountedGuns.stock(l,ship,STOCK_MIN);
-            if(put>0&&STOCK_LOGGED.add(sid))com.yourname.radaraddon.RadarAddonMod.LOGGER.info("Campaign gunship {} ship {}: gun magazines stocked (+{} rounds)",u.blueprint,sid,put);}
-        double d=foe.distanceTo(u.pos);Vec3 aim=foe.add(foeVel.scale(d/ROUND_SPEED));
-        if(!diagnostic&&CampaignGepardGun.friendlyInLine(l,u.pos,aim,0))return;
-        int fired=com.yourname.radaraddon.deadlystrike.DsMountedGuns.fire(l,ship,sid,aim,FIRE_CONE);
-        if(diagnostic)why(l,ship,u,sid,fired>0?"firing":"in range, guns not firing: "+com.yourname.radaraddon.deadlystrike.DsMountedGuns.lastMiss.replaceAll("[0-9.]+","#"),d); // one state per kind of miss
+        Vec3 axis=VS2ReflectionHelper.transformDirectionToWorld(ship,new Vec3(0,0,1));
+        Vec3 velocity=foeVel==null?Vec3.ZERO:foeVel.scale(20);
+        foe=AiHeliGun.sweep(u.pos,foe,velocity,l.getGameTime());
+        if(!diagnostic&&CampaignGepardGun.friendlyInLine(l,u.pos,foe,0))return;
+        int fired=AiNoseGun.engage(l,ship,u.shipId,AircraftCannonProfile.ROTARY_20,u.pos,axis,foe,velocity,FIRE_CONE);
+        if(diagnostic)why(l,ship,u,u.shipId,fired>0?"firing":"waiting for clear aim",foe.distanceTo(u.pos));
     }
-    static final int STOCK_MIN=16;static final long STOCK_EVERY=100;
-    private static final java.util.Map<Long,Long> STOCKED=new java.util.HashMap<>();
-    private static final java.util.Set<Long> STOCK_LOGGED=new java.util.HashSet<>();
-    /**
-     * Gun-run diagnostics (10-24: "这个直升机还是不会打我人", nothing in the log said why): one line when a gunship's state changes, repeated
-     * at most every WHY_REPEAT ticks. "guns not firing" lists the guns and rounds aboard (out of the gun cone otherwise).
-     */
+    /** Log only changes in firing state or a periodic reminder. */
     static void why(ServerLevel l,Object ship,CampaignUnit u,long sid,String state,double dist){
         long now=l.getGameTime();String key=state.replaceAll("[0-9]+","#"),was=WHY.get(sid);Long at=WHY_AT.get(sid); // a reason carrying a count is one state (10-25 log: one line a tick)
         if(key.equals(was)&&at!=null&&now-at<WHY_REPEAT)return;
         if(WHY.size()>256){WHY.clear();WHY_AT.clear();}
         WHY.put(sid,key);WHY_AT.put(sid,now);
-        String detail=ship!=null&&state.startsWith("in range")?" ("+com.yourname.radaraddon.deadlystrike.DsMountedGuns.guns(l,ship)+" guns, "
-                +com.yourname.radaraddon.deadlystrike.DsMountedGuns.ammunition(l,ship)+" rounds; last gun: "+com.yourname.radaraddon.deadlystrike.DsMountedGuns.lastMiss+")":"";
-        com.yourname.radaraddon.RadarAddonMod.LOGGER.info("Campaign gunship {} ship {}: {}{}, target {} blocks",u.blueprint,sid,state,detail,dist<0?"?":String.valueOf((int)dist));
+        com.yourname.radaraddon.RadarAddonMod.LOGGER.info("Campaign gunship {} ship {}: {}, target {} blocks",u.blueprint,sid,state,dist<0?"?":String.valueOf((int)dist));
     }
     static final long WHY_REPEAT=600;
     private static final java.util.Map<Long,String> WHY=new java.util.HashMap<>();
     private static final java.util.Map<Long,Long> WHY_AT=new java.util.HashMap<>();
-    static final double RUN_ALT=35,RUN_BREAK=120,RUN_RESET=450,FIRE_RANGE=500,FIRE_CONE=.87,ROUND_SPEED=6;static final long FIRE_EVERY=2;
+    static final double RUN_ALT=35,RUN_BREAK=120,RUN_RESET=450,FIRE_RANGE=500,FIRE_CONE=.87;
     private static final java.util.Set<Long> PASSING=new java.util.HashSet<>();
     /** Last tick each hull was flown here: a hull id is reused by later spawns, so an old turn timer must not carry over. */
     private static final java.util.Map<Long,Long> LAST_FLOWN=new java.util.HashMap<>();

@@ -57,9 +57,9 @@ public final class GaSupport {
 	boolean striking;
 	long strikeSince, firstShotAt = -1, arrivedAt = -1, shotsAtCall;
 	Vec3 strikePoint;
-	// Inventory-backed radio flights have one magazine per sortie. No other pilot changes mode.
+	// Only external stores have a sortie limit.
 	private boolean baseStores, empty;
-	static final int ROCKETS = 2 * 14, GUN_ROUNDS = 300; // two standard pods and one gun belt
+	static final int ROCKETS = 2 * 14;
 	private TacV home;
 	public void useBaseStores(Vec3 pad) {
 		baseStores = true;
@@ -67,9 +67,6 @@ public final class GaSupport {
 	}
 	boolean limited() { return baseStores; }
 	public boolean outOfAmmo() { return baseStores && empty; }
-	static int gunLeft(GaSupport support, long used) {
-		return support != null && support.limited() ? (int)Math.max(0, GUN_ROUNDS - used) : Integer.MAX_VALUE;
-	}
 
 	boolean rtb;
 	long rtbSince;
@@ -278,8 +275,7 @@ public final class GaSupport {
 	 * 规划器自己结束了这一轮）不算，固定目标留着再进一轮，{@link #CALL_GIVE_UP} 秒兜底。探针。
 	 */
 	void after(GaPilot p) {
-		if (baseStores) empty = p.jdam ? p.jdamShots > 0 : p.cbu ? p.bombsLeft == 0
-				: p.agm.rounds == 0 && p.rockets >= ROCKETS && gunLeft(this, p.gunRounds) == 0;
+		if (baseStores) empty = p.jdam ? p.jdamShots > 0 : p.cbu && p.bombsLeft == 0;
 		shots = p.shotsAgm + p.rockets + p.gunRounds + p.jdamShots + p.bombShots + p.heavyShots;
 		int passes = p.memory.passes;
 		if (lastPasses < 0) lastPasses = passes;
@@ -315,7 +311,6 @@ public final class GaSupport {
 	}
 
 	void afterTac(TacPilot p, long now) {
-		if (baseStores) empty = p.far == 0 && p.close == 0 && gunLeft(this, p.gunRounds) == 0;
 		shots = p.shotsFar + p.shotsClose + p.gunRounds;
 		TacV pos = p.last == null ? null : p.last.pos;
 		stationProgress(pos, now);
@@ -330,8 +325,6 @@ public final class GaSupport {
 	}
 
 	void afterHeli(HeliPilot p, long now) {
-		if (baseStores && !p.transport()) empty = p.stores.initialized && p.stores.gun == 0
-				&& p.stores.rounds(HeliPlanner.KIND_AGM) == 0;
 		shots = p.shotsAgm + p.shotsAam + p.gunRounds + p.rockets;
 		TacV pos = p.body == null ? null : p.body.pos;
 		stationProgress(pos, now);

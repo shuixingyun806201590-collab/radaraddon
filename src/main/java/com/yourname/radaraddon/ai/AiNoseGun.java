@@ -5,22 +5,15 @@ import com.yourname.radaraddon.compat.taov.TaovAllyIff;
 import com.yourname.radaraddon.deadlystrike.DsNoxesSpar;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.VsShipCache;
-import com.yourname.radaraddon.deadlystrike.learn.DsLearnGuide;
+import com.yourname.radaraddon.cannon.AiCannonBridge;
+import com.yourname.radaraddon.cannon.AircraftCannonProfile;
+import com.yourname.radaraddon.ai.tac.GaBallistics;
+import com.yourname.radaraddon.ai.tac.TacV;
 import com.yourname.radaraddon.deadlystrike.learn.DsLearnLease;
 import com.yourname.radaraddon.deadlystrike.learn.DsLearnPilot;
-import com.yourname.radaraddon.deadlystrike.learn.DsLearnTrace;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.sounds.SoundEvent;
-import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.registries.ForgeRegistries;
-import rbasamoyai.createbigcannons.munitions.autocannon.AbstractAutocannonProjectile;
-
 /**
  * 机头固定机炮：炮弹沿当前机头飞，不跟踪。
  * 一次攻击最长点射 3 秒，打满再冷却 5 秒；过靶/拉开后剩余点射作废，下一趟重新给满 3 秒。
@@ -28,11 +21,11 @@ import rbasamoyai.createbigcannons.munitions.autocannon.AbstractAutocannonProjec
  */
 public final class AiNoseGun {
 
-	public static final float MUZZLE = 14.0f;
+	public static final float MUZZLE = 34.0f;
 	/** 格/秒；`MUZZLE` 是格/tick。 */
 	public static final double MUZZLE_MPS = MUZZLE * 20.0;
-	/** 原版重力 0.05 格/tick² → 0.5 * 0.05 * 20²。 */
-	public static final double DROP_K = 10.0;
+	/** 0.5 × 0.003 格/tick² × 20²。 */
+	public static final double DROP_K = 0.6;
 	public static final double TOF_MAX = 1.0;
 	/** 对空开火线：180 再提前约 1 秒接近（~70 格/秒）。450 只拉机头。 */
 	public static final double FIRE_HORIZ = 250.0;
@@ -40,32 +33,28 @@ public final class AiNoseGun {
 	public static final double AIR_DOT = 0.99;
 	public static final int BURST_TICKS = 60;
 	public static final int COOL_TICKS = 100;
-	public static final float RPM = 900.0f;
 	private static final int IDLE_FLUSH = 10;
 	/** 约 16°：机头没拉到提前点就不打，避免 78° 锥里把点射打空再冷却。 */
 	public static final double MIN_DOT = 0.96;
-	private static final float SHOTS_PER_TICK = RPM / 60.0f / 20.0f;
-	private static final float SPREAD = 0.22f;
-	private static final int LIFE = 80;
-	private static final ResourceLocation AP_ID = new ResourceLocation("createbigcannons", "ap_autocannon");
-	private static final ResourceLocation FLAK_ID = new ResourceLocation("createbigcannons", "flak_autocannon");
-	private static final ResourceLocation SOUND_CBC = new ResourceLocation("createbigcannons", "fire_autocannon");
-	private static final ResourceLocation SOUND_OURS = new ResourceLocation("radaraddon", "auto_cannon_fire");
+	private final AircraftCannonProfile profile;
+	private int burstLeft, coolLeft, idleTicks;
 
-	private int burstLeft;
-	private int coolLeft;
-	private float acc;
-	private int idleTicks;
-	/** AiWeaponMode.legacyVirtual, set by the pilot each tick: unlimited spawned AP+flak rounds as before 10-18, else the real mounts. */
-	private boolean virtual;
+	public AiNoseGun() { this(AircraftCannonProfile.TWIN); }
 
+	public AiNoseGun(AircraftCannonProfile profile) {
+		if (profile != AircraftCannonProfile.TWIN && profile != AircraftCannonProfile.ROTARY_20)
+			throw new IllegalArgumentException("Unsupported aircraft gun");
+		this.profile = profile;
+	}
+
+	/** Compatibility for pilots that used to switch between mounts and a virtual gun. */
 	public void virtual(boolean on) {
-		virtual = on;
+		// The nose gun is always virtual. Only external stores still switch modes.
 	}
 
 	/**
 	 * Ground-attack strafe (GA-1, ai/tac/GaPilot; user 10-25 "做成连续的扫射"): no BURST_TICKS cap, no COOL_TICKS pause and the rate is
-	 * kept over a tick off the cone, for as long as the pilot holds the trigger. Off by default: other pilots fire 3 s bursts as before.
+	 * kept for as long as the pilot holds the trigger. Other pilots use timed bursts.
 	 */
 	private boolean continuous;
 
@@ -76,12 +65,12 @@ public final class AiNoseGun {
 
 	/**
 	 * JH-1 (ground-attack AI, GaPilot): the direction the rounds leave along, the ballistic solution to its strike point that GaWeapons.gunLay
-	 * keeps within the planner's gun cone of the nose; null = down the nose (every other pilot, unchanged).
+	 * keeps within the gun cone of the nose. Null means straight ahead.
 	 */
 	private Vec3 lay;
 
 	public void lay(Vec3 dir) {
-		lay = dir == null || dir.lengthSqr() < 1.0e-8 ? null : dir.normalize();
+		lay = !finite(dir) || dir.lengthSqr() < 1.0e-8 ? null : dir.normalize();
 	}
 
 	public boolean bursting() {
@@ -138,27 +127,9 @@ public final class AiNoseGun {
 		return finite(aim) ? aim : null;
 	}
 
-	/** The mounted station owns the ammunition; registries and decorative barrels are not stock. */
 	public boolean ammoAvailable(ServerLevel level, Object ship) {
-		if (virtual) {
-			// before 10-18 (8eb16ce7^): the legacy nose gun has unlimited ammunition; missing projectile types mean unavailable.
-			return ForgeRegistries.ENTITY_TYPES.getValue(AP_ID) != null
-					|| ForgeRegistries.ENTITY_TYPES.getValue(FLAK_ID) != null;
-		}
-        // DsMountedGuns.ammunition 扫最多 64 区块的方块实体；ACM/学习路径每拍都问，按 20 拍缓存一次。
-        long now = level == null ? 0L : level.getGameTime();
-        if (ship != ammoShip || now < ammoAt || now - ammoAt >= AMMO_RECHECK_TICKS) {
-            ammoCached = com.yourname.radaraddon.deadlystrike.DsMountedGuns.ammunition(level, ship) > 0;
-            ammoShip = ship;
-            ammoAt = now;
-        }
-        return ammoCached;
-    }
-
-    private static final long AMMO_RECHECK_TICKS = 20L;
-    private Object ammoShip;
-    private long ammoAt = Long.MIN_VALUE;
-    private boolean ammoCached;
+		return true;
+	}
 
 	/** GUN-1: why the last fireLearned refused with the nose on target (null when it fired or the nose was off): the pilot logs it. */
 	private String lastHold;
@@ -193,8 +164,7 @@ public final class AiNoseGun {
 				ammo, range, lead,
 				() -> fireCounted(sl, ship, myId, aim.x, aim.y, aim.z, minDot));
 		if (spawned < 0 && aligned) {
-			lastHold = !ammo ? (virtual ? "no CBC autocannon rounds registered" : "no drivable mount / ammunition")
-					: String.format(java.util.Locale.ROOT, "learn rule held (range %.0f m, lead %.2f s)", range, lead);
+			lastHold = String.format(java.util.Locale.ROOT, "learn rule held (range %.0f m, lead %.2f s)", range, lead);
 		}
 		return spawned;
 	}
@@ -219,7 +189,6 @@ public final class AiNoseGun {
 		}
 		if (idleTicks >= IDLE_FLUSH && burstLeft > 0) {
 			burstLeft = 0;
-			acc = 0.0f;
 		}
 	}
 
@@ -231,13 +200,13 @@ public final class AiNoseGun {
 		fireCounted(sl, ship, myId, tx, ty, tz, minDot);
 	}
 
-	/** @return rounds whose entity was actually created */
+	/** @return rounds accepted by the flight manager */
 	public int fireCounted(ServerLevel sl, Object ship, long myId, double tx, double ty, double tz, double minDot) {
         return fireCounted(sl,ship,myId,tx,ty,tz,minDot,Integer.MAX_VALUE);
     }
 
     public int fireCounted(ServerLevel sl, Object ship, long myId, double tx, double ty, double tz, double minDot, int remaining) {
-		if (sl == null || ship == null || myId == 0L
+		if (remaining <= 0 || sl == null || ship == null || myId == 0L
 				|| !Double.isFinite(tx) || !Double.isFinite(ty) || !Double.isFinite(tz)) {
 			return 0;
 		}
@@ -258,7 +227,7 @@ public final class AiNoseGun {
 		if (nose == null) {
 			nose = VS2ReflectionHelper.getShipForward(ship);
 		}
-		if (center == null || nose == null || nose.lengthSqr() < 1.0e-8) {
+		if (!finite(center) || !finite(nose) || nose.lengthSqr() < 1.0e-8) {
 			return 0;
 		}
 		nose = nose.normalize();
@@ -268,18 +237,22 @@ public final class AiNoseGun {
 		double ahead = fx * nose.x + fy * nose.y + fz * nose.z;
 		double nlen = Math.sqrt(fx * fx + fy * fy + fz * fz);
 		double ndot = nlen < 1.0e-4 ? 0.0 : ahead / nlen;
-		if (ahead <= 0.0) {
-			if (!continuous) acc = 0.0f;
-			return 0;
+		if (ahead <= 0.0 || ndot < need) return 0;
+		Vec3 spawn = muzzle(ship, center, nose);
+		Vec3 axis = lay == null ? nose : lay;
+		if (!finite(axis) || allyOnLine(sl, myId, center, axis, nlen)) return 0;
+		int spawned = AiCannonBridge.fire(sl, ship, myId, profile, spawn, axis, remaining);
+		if (spawned > 0) {
+			com.yourname.radaraddon.debug.AirCombatProbe.aircraftRounds(false, spawned);
+			if (!continuous) {
+				if (burstLeft <= 0) burstLeft = BURST_TICKS;
+				if (--burstLeft == 0) coolLeft = COOL_TICKS;
+			}
 		}
-		if (ndot < need) {
-			if (!continuous) acc = 0.0f;
-			return 0;
-		}
-		if (allyOnLine(sl, myId, center, nose, nlen)) {
-			if (!continuous) acc = 0.0f;
-			return 0;
-		}
+		return spawned;
+	}
+
+	public static Vec3 muzzle(Object ship, Vec3 center, Vec3 nose) {
 		AABB box = VS2ReflectionHelper.getShipAABB(ship);
 		double half = 8.0;
 		if (box != null) {
@@ -297,73 +270,25 @@ public final class AiNoseGun {
 				spawn = spawn.add(nose.scale(1.2));
 			}
 		}
-		if (lay != null) nose = lay;
-		if (burstLeft <= 0) {
-			burstLeft = BURST_TICKS;
-			acc = 1.0f;
-		}
-		acc += SHOTS_PER_TICK;
-		int spawned = 0;
-		while (acc >= 1.0f && burstLeft > 0 && spawned < remaining) {
-			acc -= 1.0f;
-			if (virtual) {
-			boolean ap = spawnAlong(sl, spawn, nose, myId, true);
-			boolean flak = spawned + (ap ? 1 : 0) < remaining && spawnAlong(sl, spawn, nose, myId, false);
-			if (ap || flak) {
-				spawned += (ap ? 1 : 0) + (flak ? 1 : 0);
-				playSound(sl, spawn);
-			}
-			} else {
-            spawned += com.yourname.radaraddon.deadlystrike.DsMountedGuns.fire(sl, ship, myId, new Vec3(tx, ty, tz));
-			}
-		}
-		com.yourname.radaraddon.debug.AirCombatProbe.aircraftRounds(false,spawned);
-		if (!continuous) {
-			burstLeft--;
-			if (burstLeft <= 0) {
-				coolLeft = COOL_TICKS;
-				acc = 0.0f;
-			}
-		}
-		return spawned;
+		return spawn;
 	}
 
-
-
-	/** Before 10-18 (8eb16ce7^ spawnAlong, verbatim). */
-	private static boolean spawnAlong(ServerLevel sl, Vec3 spawn, Vec3 dir, long myId, boolean ap) {
-		EntityType<?> type = ForgeRegistries.ENTITY_TYPES.getValue(ap ? AP_ID : FLAK_ID);
-		if (type == null) {
-			return false;
-		}
-		Entity e = type.create(sl);
-		if (e == null) {
-			return false;
-		}
-		double len = dir.length();
-		if (len < 1.0e-4) {
-			return false;
-		}
-		double dx = dir.x / len;
-		double dy = dir.y / len;
-		double dz = dir.z / len;
-		e.setPos(spawn.x, spawn.y, spawn.z);
-		e.getPersistentData().putLong("radaraddon_host_ship", myId);
-		if (e instanceof AbstractAutocannonProjectile auto) {
-			auto.setLifetime(LIFE);
-			auto.setTracer(true);
-			auto.shoot(dx, dy, dz, MUZZLE, SPREAD);
-		} else if (e instanceof Projectile p) {
-			p.shoot(dx, dy, dz, MUZZLE, SPREAD);
-		} else {
-			e.setDeltaMovement(dx * MUZZLE, dy * MUZZLE, dz * MUZZLE);
-		}
-		boolean added = sl.addFreshEntity(e);
-		if (!added) return false;
-		long shot = DsLearnTrace.bind(e.getUUID(), "nose-gun", DsLearnGuide.NONE);
-		if (shot > 0L) e.getPersistentData().putLong(DsLearnGuide.SHOT, shot);
-		return true;
+	/** Steered nose stations. Target velocity is in world blocks per second. */
+	public static int engage(ServerLevel level, Object ship, long id, AircraftCannonProfile profile,
+			Vec3 center, Vec3 nose, Vec3 target, Vec3 velocity, double cone) {
+		if (!finite(center) || !finite(nose) || !finite(target) || nose.lengthSqr() < 1e-8) return 0;
+		nose = nose.normalize();
+		Vec3 at = muzzle(ship, center, nose);
+		int kind = profile == AircraftCannonProfile.ROTARY_20 ? GaBallistics.ROTARY : GaBallistics.GUN;
+		TacV d = GaBallistics.solve(kind, vector(at), TacV.ZERO, vector(target),
+				finite(velocity) ? vector(velocity) : TacV.ZERO, null);
+		if (d == null) return 0;
+		Vec3 axis = new Vec3(d.x, d.y, d.z);
+		if (nose.dot(axis) < cone || allyOnLine(level, id, at, axis, at.distanceTo(target))) return 0;
+		return AiCannonBridge.fire(level, ship, id, profile, at, axis, Integer.MAX_VALUE);
 	}
+
+	private static TacV vector(Vec3 v) { return new TacV(v.x, v.y, v.z); }
 
 	private static boolean allyOnLine(ServerLevel sl, long myId, Vec3 from, Vec3 nose, double toTgt) {
 		if (sl == null || from == null || nose == null || toTgt < 16.0) {
@@ -376,7 +301,8 @@ public final class AiNoseGun {
 			if (DsNoxesSpar.rivals(sl, myId, c.id())) {
 				continue;
 			}
-			if (!(IffRegistry.isFriend(sl, myId, c.id()) || TaovAllyIff.isSameTeamOrAlly(sl, myId, c.id()))) {
+			if (!(IffRegistry.isFriend(sl, myId, c.id()) || TaovAllyIff.isSameTeamOrAlly(sl, myId, c.id())
+					|| com.yourname.radaraddon.campaign.CampaignBodies.airAllies(sl, myId, c.id()))) {
 				continue;
 			}
 			Vec3 p = c.pos();
@@ -397,17 +323,4 @@ public final class AiNoseGun {
 		}
 		return false;
 	}
-
-	private static void playSound(ServerLevel sl, Vec3 at) {
-		SoundEvent sound = ForgeRegistries.SOUND_EVENTS.getValue(SOUND_CBC);
-		if (sound == null) {
-			sound = ForgeRegistries.SOUND_EVENTS.getValue(SOUND_OURS);
-		}
-		if (sound == null) {
-			return;
-		}
-		float pitch = 0.9f + sl.random.nextFloat() * 0.25f;
-		sl.playSound(null, at.x, at.y, at.z, sound, SoundSource.BLOCKS, 2.4f, pitch);
-	}
-
 }

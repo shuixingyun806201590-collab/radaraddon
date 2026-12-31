@@ -39,7 +39,7 @@ public final class TacPlanner {
 	static final double DEFEND_TTI = 6, FLARE_TTI = 4, FLARE_GAP = 1.0;
 	static final double FAR_MIN = 800, FAR_MAX = 2200, FAR_CONE = 25 * DEG, FAR_GAP = 8, CRANK_DEG = 50 * DEG, CRANK_TIME = 6;
 	static final double CLOSE_MIN = 85, CLOSE_MAX = 800, CLOSE_CONE = 18 * DEG, CLOSE_GAP = 4;
-	static final double GUN_MAX = 320, GUN_CONE = 6 * DEG, BULLET = 280, BULLET_DROP = 10, TOF_MAX = 1.0;
+	static final double GUN_MAX = 320, GUN_CONE = 6 * DEG, BULLET = 680, BULLET_DROP = 0.6, TOF_MAX = 1.0;
 	static final double GUN_MIN_CLEAR = 25, GUN_FIRE_CLEAR = 150, SEP_LEAD = 1.0;
 	static final double WVR = 1300, MIN_CLEAR = 40, SEP_EXTEND = 3, GUN_HOLD_CLEAR = 80, ALT_ADV = 120, LEAD_MAX = 2.0, LAG_S = 1.0, INTERCEPT_MAX_S = 20;
 	static final double OVERSHOOT_VC = 35, SLOW = 0.6, EXTEND_TIME = 6, EXTEND_MAX = 20, BREAK_MAX = 5;

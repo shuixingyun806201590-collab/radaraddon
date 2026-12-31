@@ -309,7 +309,6 @@ public final class FighterAirPilot {
 	private final AiHeliGun heliGun = new AiHeliGun();
 	private final AiHeliAgm heliAgm = new AiHeliAgm();
 	/** Virtual-mode helicopter weapons (8eb16ce7^ code): 16 laser AGMs, unlimited gun rounds from the taov guns. */
-	private final AiHeliGunLegacy heliGunLegacy = new AiHeliGunLegacy();
 	private final AiHeliAgmLegacy heliAgmLegacy = new AiHeliAgmLegacy();
 	private boolean noseGunPulse;
 	private boolean heliGunPulse;
@@ -373,11 +372,10 @@ public final class FighterAirPilot {
 		noseGunPulse = false;
 		if (!heliGunPulse) {
 			heliGun.rest();
-			heliGunLegacy.rest();
 		}
 		heliGunPulse = false;
 		boolean virtual = AiWeaponMode.legacyVirtual(sl, myId);
-		weaponsVirtual(virtual);
+		legacyWeapons = virtual;
 		if (DsV2Bindings.engaged(myId) && com.yourname.radaraddon.strike.BomberRaidOps.isMember(myId)) {
             DsBrainRuntime held = DsV2Bindings.get(myId);
             if (held != null) held.trace.add("BLOCKED: external raid controller");
@@ -394,7 +392,7 @@ public final class FighterAirPilot {
 			}
 			return;
 		}
-		weaponsVirtual(false); // joint tasks / V2 brains / ACM fly the real mounts (unchanged since 10-18)
+		legacyWeapons = false;
 		if (tickJoint(sl, ship, worldPosition, myId)) return;
 		if (tickComposed(sl, ship, worldPosition, myId)) {
 			return;
@@ -407,13 +405,7 @@ public final class FighterAirPilot {
 			targetShipId = 0L;
 		}
 		refreshAim(sl);
-		weaponsVirtual(virtual);
-		if (!virtual && !mountedGuns(sl, ship)) {
-			// GUN-1: a campaign hull keeps its physical missiles, but with no mount DsMountedGuns can drive (noxes' CBC fixed gun)
-			// it fires the spawned CBC AP+flak rounds non-campaign aircraft use instead of never firing.
-			noseGun.virtual(true);
-			tailGun.virtual(true);
-		}
+		legacyWeapons = virtual;
 		refreshGraph(sl, worldPosition, myId);
         if (!legacyWeapons) refreshPhysicalStock(sl, myId);
 		if (graphHeli) {
@@ -598,11 +590,6 @@ public final class FighterAirPilot {
 		}
 		if ((!graphDriven || graphKind == DsIntentKind.DEFEND) && gun && phase != FighterAirPhase.NOTCH
 				&& !benchHoldFire(myId)) {
-			if (tickCounter % 10 == 0) {
-				AABB yard = ship == null ? null : VS2ReflectionHelper.getShipyardAABB(ship);
-				AiGunStrafe.fire(sl, yard, new Vec3(tx, ty, tz));
-			}
-			// GUN-1: the strafe above drives RCWS stations only; the nose gun (noxes etc.) fires through the same gate as graph pilots.
 			if (ship != null && targetShipId != 0L) {
 				double gh = horiz(sl, worldPosition);
 				if (gh <= AiNoseGun.FIRE_HORIZ) pulseNoseGun(sl, ship, myId, AiNoseGun.fireDot(gh));
@@ -1698,28 +1685,6 @@ public final class FighterAirPilot {
 
 	private int heliAgmAmmo(ServerLevel sl, long myId) {
 		return legacyWeapons ? heliAgmLegacy.ammo() : heliAgm.ammo(sl, myId);
-	}
-
-	private void weaponsVirtual(boolean on) {
-		legacyWeapons = on;
-		noseGun.virtual(on);
-		tailGun.virtual(on);
-	}
-
-	private static final long MOUNT_RECHECK_TICKS = 100L;
-	private Object mountShip;
-	private long mountAt = Long.MIN_VALUE;
-	private boolean mountCached;
-
-	/** DsMountedGuns.guns scans the hull's block entities; asked every tick, refreshed every 100. */
-	private boolean mountedGuns(ServerLevel sl, Object ship) {
-		long now = sl.getGameTime();
-		if (ship != mountShip || now < mountAt || now - mountAt >= MOUNT_RECHECK_TICKS) {
-			mountCached = ship != null && com.yourname.radaraddon.deadlystrike.DsMountedGuns.guns(sl, ship) > 0;
-			mountShip = ship;
-			mountAt = now;
-		}
-		return mountCached;
 	}
 
 	private void refreshPhysicalStock(ServerLevel level, long host) {
@@ -3145,7 +3110,7 @@ public final class FighterAirPilot {
 			tSec = 0.6;
 		}
 		gunAimX += tv.x * tSec;
-		gunAimY += tv.y * tSec + 2.0 * tSec * tSec;
+		gunAimY += tv.y * tSec + AiNoseGun.DROP_K * tSec * tSec;
 		gunAimZ += tv.z * tSec;
 	}
 
@@ -3373,7 +3338,7 @@ public final class FighterAirPilot {
 		long now = sl.getGameTime();
 		if (now >= gunWhyAt && now - gunWhyAt < 200L) return;
 		gunWhyAt = now;
-		com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[AiGun] ship={} hold: {} virtual={}", myId, why, legacyWeapons);
+		com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[AiGun] ship={} hold: {} virtual={}", myId, why, true);
 	}
 
 	private void applyGraphFire(ServerLevel sl, Object ship, BlockPos worldPosition, long myId) {
@@ -3402,11 +3367,10 @@ public final class FighterAirPilot {
 			}
 			boolean shoot = graphKind == DsIntentKind.FIRE_GUN
 					|| (heliRun && graphKind != DsIntentKind.SEPARATE && horiz <= 220.0);
-			if (shoot && !heliJinkOn && nose >= 0.0 && horiz <= (legacyWeapons ? AiHeliGunLegacy.FIRE_HORIZ : AiHeliGun.FIRE_HORIZ)) {
+			if (shoot && !heliJinkOn && nose >= 0.0 && horiz <= AiHeliGun.FIRE_HORIZ) {
 				Object him = VS2ReflectionHelper.getShipById(sl, targetShipId);
 				Vec3 tv = him == null ? Vec3.ZERO : VS2ReflectionHelper.getShipVelocity(him);
-				if (legacyWeapons) heliGunLegacy.tick(sl, ship, myId, him, tv, tx, tgtHullY, tz);
-				else heliGun.tick(sl, ship, myId, him, tv, tx, tgtHullY, tz);
+				heliGun.tick(sl, ship, myId, him, tv, tx, tgtHullY, tz);
 				heliGunPulse = true;
 			}
 			return;
@@ -3896,7 +3860,7 @@ public final class FighterAirPilot {
         Vec3 selfNose = VS2ReflectionHelper.getShipNose(ship);
         if (selfNose == null) selfNose = VS2ReflectionHelper.getShipForward(ship);
         DsSituationSnapshot snap = new DsSituationSnapshot(now, dim, ground, air, bombSalvoLeft > 0 || release, release, false,
-                composedAligned(sl, ship, pos, composedAirId), true, com.yourname.radaraddon.deadlystrike.DsMountedGuns.ammunition(sl, ship),
+                composedAligned(sl, ship, pos, composedAirId), true, Integer.MAX_VALUE,
                 at == null ? Double.NaN : at.x, at == null ? Double.NaN : at.y, at == null ? Double.NaN : at.z,
                 inbound, range, ownAlt == null ? Double.NaN : ownAlt.y, DsAgmLock.held(myId), DsAirSense.fcLocked(sl, myId, ownAlt),
                 rwr.threatLevel(), rwrCode, rwr.sector8(), rwr.localized(), rwr.emitterShipId());
@@ -5125,9 +5089,7 @@ public final class FighterAirPilot {
 			noseGun.fireLearned(learnLease(sl, myId), sl, ship, myId, aim,
 					new Vec3(g[3] * 20.0, g[4] * 20.0, g[5] * 20.0), AiNoseGun.MIN_DOT);
 			noseGunPulse = true;
-			if (tickCounter % 10 == 0) {
-				AiGunStrafe.fire(sl, VS2ReflectionHelper.getShipyardAABB(ship), aim);
-			}
+
 		}
 		// #region agent log
 		noteAcmGate(myId, true, true, true, cmd.mode == null ? "acm" : cmd.mode);

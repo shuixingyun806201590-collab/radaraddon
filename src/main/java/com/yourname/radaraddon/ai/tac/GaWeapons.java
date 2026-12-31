@@ -139,7 +139,7 @@ final class GaWeapons {
 	 */
 	static Vec3 laid(int kind, Object ship, Vec3 at, Vec3 strike, Vec3 tvel) {
 		if (at == null || strike == null) return null;
-		Vec3 carrier = kind == GaBallistics.GUN ? Vec3.ZERO : VsPhysics.pointVelocity(ship, at);
+		Vec3 carrier = kind == GaBallistics.GUN || kind == GaBallistics.ROTARY ? Vec3.ZERO : VsPhysics.pointVelocity(ship, at);
 		TacV d = GaBallistics.solve(kind, TacSense.v(at), TacSense.v(carrier), TacSense.v(strike), tvel == null ? TacV.ZERO : TacSense.v(tvel), null);
 		if (d != null) return new Vec3(d.x, d.y, d.z);
 		Vec3 line = strike.subtract(at);
@@ -152,9 +152,13 @@ final class GaWeapons {
 	 * The old gun fired down the nose: inside its 8 degree gate a nose 2-3 degrees off put the rounds 50-70 m long or short in a shallow dive.
 	 */
 	static Vec3 gunLay(Object ship, Vec3 nose, Vec3 strike, Vec3 tvel, double cone) {
+		return gunLay(ship, nose, strike, tvel, cone, GaBallistics.GUN);
+	}
+
+	static Vec3 gunLay(Object ship, Vec3 nose, Vec3 strike, Vec3 tvel, double cone, int kind) {
 		Vec3 n = nose == null || nose.lengthSqr() < 1.0e-8 ? null : nose.normalize();
 		Vec3 at = n == null ? null : gunMuzzle(ship, n);
-		Vec3 dir = at == null ? null : laid(GaBallistics.GUN, ship, at, strike, tvel);
+		Vec3 dir = at == null ? null : laid(kind, ship, at, strike, tvel);
 		if (dir == null) return null;
 		return Math.acos(Math.max(-1, Math.min(1, dir.dot(n)))) <= cone ? dir : null;
 	}
@@ -163,16 +167,7 @@ final class GaWeapons {
 	static Vec3 gunMuzzle(Object ship, Vec3 n) {
 		Vec3 center = VS2ReflectionHelper.getRawPositionInWorld(ship);
 		if (center == null) center = VS2ReflectionHelper.getShipPos(ship);
-		if (center == null) return null;
-		AABB box = VS2ReflectionHelper.getShipAABB(ship);
-		double half = 8.0;
-		if (box != null) half = Math.max(4.0, Math.abs(n.x) * box.getXsize() * 0.5 + Math.abs(n.y) * box.getYsize() * 0.5 + Math.abs(n.z) * box.getZsize() * 0.5);
-		Vec3 spawn = center.add(n.scale(half + 2.5));
-		if (box != null) {
-			AABB own = box.inflate(1.0);
-			for (int i = 0; i < 24 && own.contains(spawn); i++) spawn = spawn.add(n.scale(1.2));
-		}
-		return spawn;
+		return center == null ? null : com.yourname.radaraddon.ai.AiNoseGun.muzzle(ship, center, n);
 	}
 
 	/** Outside the hull beside the nose, side -1 / +1 a wing. */

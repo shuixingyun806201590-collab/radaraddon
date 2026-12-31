@@ -7,8 +7,8 @@ package com.yourname.radaraddon.ai.acm.maneuver;
  */
 public final class AcmGeometry {
 
-	/** 机炮初速（格/秒）：AiNoseGun.MUZZLE 14 格/拍 × 20。 */
-	public static final double GUN_MUZZLE = 280.0;
+	/** 机炮初速（格/秒）：AiNoseGun.MUZZLE 34 格/拍 × 20。 */
+	public static final double GUN_MUZZLE = 680.0;
 	/** 控制区默认：距离、ATA 上限、aspect 上限。 */
 	public static double CZ_MIN_RANGE = 15.0;
 	public static double CZ_MAX_RANGE = 300.0;
@@ -94,13 +94,14 @@ public final class AcmGeometry {
 
 	/**
 	 * 提前瞄准点：按飞行时间算提前量（不是固定 1 秒）。projectileSpeed=0 为追踪提前（用本机速度），
-	 * &gt;0 为机炮/弹药提前（弹速 + 本机速度）。
+	 * &gt;0 为机炮/弹药提前（世界系弹速）。
 	 */
 	public static AcmVec leadPoint(AcmVec own, AcmVec ownVel, AcmVec target, AcmVec targetVel,
 								   double projectileSpeed, double tMax) {
-		double s = ownVel.length() + (projectileSpeed > 0.0 ? projectileSpeed : 0.0);
+		double s = projectileSpeed > 0.0 ? projectileSpeed : ownVel.length();
 		double t = interceptTime(own, s, target, targetVel, tMax);
-		return target.addScaled(targetVel, t);
+		AcmVec lead = target.addScaled(targetVel, t);
+		return projectileSpeed > 0.0 ? lead.addScaled(AcmVec.UP, .6 * t * t) : lead;
 	}
 
 	public static AcmVec purePoint(AcmVec target) {

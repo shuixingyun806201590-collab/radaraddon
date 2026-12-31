@@ -22,10 +22,14 @@ final class HeliCombat {
         tracked=null;
     }
 
+    private static Vec3 gunPoint(HeliPilot p, GaTarget g, long now) {
+        return p.air!=null ? g.pos : com.yourname.radaraddon.ai.AiHeliGun.sweep(p.location(),g.pos,g.vel,now);
+    }
+
     // Flight owns velocity and clearance. The sight may only turn the nose and limit horizontal speed.
     void aim(ServerLevel l,Object ship,HeliPilot p,HeliCommand c,boolean route) {
         GaTarget g=p.target;
-        if(g==null || !p.los || c.mode==HeliMode.EVADE || c.mode==HeliMode.SEPARATE || c.mode==HeliMode.FLOOR){
+        if(g==null || !p.los || c.mode==HeliMode.BREAK || c.mode==HeliMode.EVADE || c.mode==HeliMode.SEPARATE || c.mode==HeliMode.FLOOR){
             reset(l);p.gun.rest();return;
         }
         if(!g.same(tracked))reset(l);
@@ -35,7 +39,7 @@ final class HeliCombat {
         if(p.air==null && !(p.agm>0 && g.shipId>0) && p.stores.rounds(KIND_RK)>0 && g.dist>=ROCKET_MIN)
             lay=HeliWeapons.rocketLay(l,ship,own,nose,g,-side);
         if(lay==null && g.dist<=GUN_HOVER && !(g.shipId>0 && (p.air!=null?p.aam>0:p.agm>0)))
-            lay=GaWeapons.gunLay(ship,nose,g.pos,g.vel,Math.PI);
+            lay=GaWeapons.gunLay(ship,nose,gunPoint(p,g,l.getGameTime()),g.vel,Math.PI,GaBallistics.ROTARY);
         if(lay==null)lay=g.pos.subtract(own);
         c.yaw=Math.atan2(lay.x,lay.z);
         c.pitch=Math.atan2(lay.y,Math.hypot(lay.x,lay.z));
@@ -87,12 +91,13 @@ final class HeliCombat {
             pod.fired(now,Math.min(s.rounds(KIND_RK),2+l.random.nextInt(3)),false);
             side=rocket.side;s.consume(rocket);p.rockets++;
         }
-        Vec3 d=s.gun>0 && g.dist>=GUN_MIN && g.dist<=(ground?GUN_HOVER:GUN_AIR)?
-                GaWeapons.gunLay(ship,nose,g.pos,g.vel,GUN_CONE):null;
+        Vec3 d=g.dist>=GUN_MIN && g.dist<=(ground?GUN_HOVER:GUN_AIR)?
+                GaWeapons.gunLay(ship,nose,gunPoint(p,g,now),g.vel,GUN_CONE,GaBallistics.ROTARY):null;
         if(gun.track(now,d!=null,hold)){
             p.gun.lay(d);
-            int fired=p.gun.fireCounted(l,ship,p.shipId,g.pos.x,g.pos.y,g.pos.z,Math.cos(GUN_CONE),s.gun);
-            if(fired>0){gun.fired(now,1,true);p.gunRounds+=fired;s.gun-=fired;}
+            Vec3 aim=own.add(d.scale(g.dist));
+            int fired=p.gun.fireCounted(l,ship,p.shipId,aim.x,aim.y,aim.z,Math.cos(GUN_CONE),Integer.MAX_VALUE);
+            if(fired>0){gun.fired(now,1,true);p.gunRounds+=fired;}
         }else p.gun.rest();
     }
 }

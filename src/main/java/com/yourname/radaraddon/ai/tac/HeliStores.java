@@ -142,7 +142,6 @@ final class HeliStores {
     }
     Map<String,Integer> cost(){
         Map<String,Integer> need=new HashMap<>(destroyed);
-        if(gun<300)need.put("createbigcannons:autocannon_cartridge",300-gun);
         for(var r:racks)if(r.capacity>r.left)need.merge(r.item(),r.capacity-r.left,Integer::sum);
         return Map.copyOf(need);
     }

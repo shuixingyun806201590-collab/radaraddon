@@ -67,12 +67,12 @@ check("public static final double GUN_BREAK = 25.0;" in pilot and "public static
 check(graph.count("IF_RANGE_LT, 1400, 248, 31, 70, 0, 0, 25.0f") == 2 and "1400, 248, 31, 70, 0, 0, 85.0f" not in graph,
       "default FOX2 / BVR graph programs break off below 25 m, not 85 m")
 
-tick = pilot[pilot.find("refreshAim(sl);\n\t\tweaponsVirtual(virtual);"):]
-check("if (!virtual && !mountedGuns(sl, ship)) {" in tick[:400] and "noseGun.virtual(true);" in tick[:600],
-      "a campaign hull with no drivable gun mount fires the virtual CBC nose gun (missiles stay physical)")
-mg = body(pilot, "private boolean mountedGuns(ServerLevel sl, Object ship)")
-check("DsMountedGuns.guns(sl, ship) > 0" in mg and "MOUNT_RECHECK_TICKS" in mg, "mount scan cached (every 100 ticks)")
-check("weaponsVirtual(false); // joint tasks / V2 brains / ACM" in pilot, "joint tasks / V2 / ACM keep the real mounts")
+check("return true;" in body(gun, "public boolean ammoAvailable(") and "AiCannonBridge.fire(" in gun,
+      "nose gun feeds the flight manager independently of physical ammunition")
+check("DsMountedGuns" not in pilot and "DsMountedGuns" not in gun and "refreshPhysicalStock(sl, myId)" in pilot,
+      "physical stores are reserved for external weapons")
+check("true, Integer.MAX_VALUE," in pilot and "noseGun.fireLearned(" in pilot,
+      "composed pilots report an unlimited gun and retain the firing gate")
 
 lease = body(pilot, "private DsLearnLease learnLease(ServerLevel sl, long myId)")
 check("DsLearnPilot.lease(sl, myId)" in lease, "an existing lease on the hull is adopted, not refused forever")
@@ -86,8 +86,8 @@ pulse = body(pilot, "private void pulseNoseGun(ServerLevel sl, Object ship, long
 check("gunWhy(sl, myId, noseGun.lastHold())" in pulse, "a refused shot with the nose on target logs why")
 fl = body(gun, "public int fireLearned(")
 check('lastHold = "learn lease not owned"' in fl and "if (spawned < 0 && aligned) {" in fl
-      and "no drivable mount / ammunition" in fl and "learn rule held (range" in fl,
-      "fireLearned names the hold: lease, ammunition/mount, or the learn rule (range/lead)")
+      and "ammoAvailable(sl, ship)" in fl and "learn rule held (range" in fl,
+      "fireLearned names the hold: lease or the learn rule (range/lead)")
 
 tk = pilot[pilot.find("public void tick(ServerLevel sl, BlockPos worldPosition, Object ship, long myId)"):]
 check("if (h <= AiNoseGun.FIRE_HORIZ) {\n\t\t\t\tgun = true;" in tk, "default program: guns inside 250 m (was 100 m)")
@@ -95,7 +95,7 @@ check("} else if (h < EXTEND_IN && horizNose(ship, own) < GUN_PRESS_NOSE) {" in 
       "default program: with the target ahead it presses in instead of extending at 300 m")
 check("|| horiz(sl, worldPosition) > AiNoseGun.FIRE_HORIZ)) {\n\t\t\tphase = FighterAirPhase.DRY;" in tk
       and "if (roundsLeft <= 0 && !gun) {" in tk, "default program: a dry fighter still guns a target inside 250 m")
-strafe = tk[tk.find("AiGunStrafe.fire(sl, yard, new Vec3(tx, ty, tz));"):][:600]
+strafe = tk[tk.find("if ((!graphDriven || graphKind == DsIntentKind.DEFEND) && gun"):][:600]
 check("pulseNoseGun(sl, ship, myId, AiNoseGun.fireDot(gh))" in strafe, "default program fires the nose gun, not only RCWS")
 check(re.search(r"if \(gun && !graphDriven && ship != null && phase != FighterAirPhase\.NOTCH\s+&& horiz\(sl, worldPosition\) >= GUN_BREAK\) \{"
                 r"\s+//[^\n]*\n\s+gunToward\(sl, ship, worldPosition\);\s+\}\s+drive\(sl, ship, worldPosition\);", tk) is not None,

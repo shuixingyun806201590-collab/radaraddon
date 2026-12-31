@@ -111,7 +111,7 @@ public final class AcePilot {
 
 	private static final Map<Long, AceManeuver> ACTIVE = new HashMap<>();
 	private static final Map<Long, long[]> READY = new HashMap<>();
-	private static final Map<Long, Long> LAST = new HashMap<>(), STOCKED = new HashMap<>(), TICKED = new HashMap<>();
+	private static final Map<Long, Long> LAST = new HashMap<>(), TICKED = new HashMap<>();
 	private static final Set<Long> HEADON = new HashSet<>();
 	/** TAOV AI hulls of the ace blueprint (not campaign units): ship id to the game time AiFarKeep last noted it. */
 	private static final Map<Long, Long> NATIVE = new HashMap<>();
@@ -251,7 +251,7 @@ public final class AcePilot {
 			dir = away.normalize().add(side.normalize()).add(0, .5, 0);
 			speed = TUNE_SPEED + 20;
 		} else {
-			Vec3 aim = fp.add(fv.scale(Math.min(1.5, d / 300.0)));
+			Vec3 aim = com.yourname.radaraddon.ai.AiNoseGun.intercept(pos, fp, fv);
 			dir = aim.subtract(pos);
 			speed = d > 600 ? TUNE_SPEED + 20 : Math.max(50, Math.min(TUNE_SPEED + 20, fv.length() + Math.max(-15, Math.min(20, (gap - GUN_GAP) / 8))));
 		}
@@ -425,8 +425,8 @@ public final class AcePilot {
 			FLOORED.put(sid, now);
 		}
 		if (now % AceTrace.SAMPLE == 0) AceTrace.fly(l, sid, "taov", -1, pos, vel, nose, local(ship, 1, 0, 0), aglNow, foe, fp, foeVel(foe, fp), boost);
-		if (now % 5 != 0) return null;
 		guns(l, sid, ship, pos, nose, foe);
+		if (now % 5 != 0) return null;
 		missiles(l, sid, ship, pos, nose, foe, now);
 		if (now - LAST.getOrDefault(sid, -GAP) < GAP) return null;
 		double agl = agl(l, pos);
@@ -546,10 +546,10 @@ public final class AcePilot {
 		// Cobra / kulbit: the chaser who overshoots passes above and ahead while the nose is high, so the guns are live from GUN_FROM
 		// of the figure on (tools/ai/ace_viewer.html, 10-25: with fire only while the nose came down, the overshooter sat 41-120 degrees
 		// above the nose and was never in the cone).
-		if ((m.type == AceManeuver.COBRA || m.type == AceManeuver.KULBIT) && t > GUN_FROM && now % 2 == 0) {
+		if ((m.type == AceManeuver.COBRA || m.type == AceManeuver.KULBIT) && t > GUN_FROM) {
 			Vector3d n = m.rot.transform(new Vector3d(0, 0, 1));
 			guns(l, sid, ship, m.pos, new Vec3(n.x, n.y, n.z), foe);
-			if (m.type == AceManeuver.COBRA) missiles(l, sid, ship, m.pos, new Vec3(n.x, n.y, n.z), foe, now);
+			if (m.type == AceManeuver.COBRA && now % 2 == 0) missiles(l, sid, ship, m.pos, new Vec3(n.x, n.y, n.z), foe, now);
 		}
 		if (t >= 1) {
 			end(l, sid, ship, m, true);
@@ -686,25 +686,19 @@ public final class AcePilot {
 		return null;
 	}
 
-	/** Guns at the foe when it sits inside GUN_CONE of the nose within gun range; magazines kept stocked as for gunships. */
+	/** Guns at the foe when it sits inside GUN_CONE of the nose within gun range. */
 	private static void guns(ServerLevel l, long sid, Object ship, Vec3 pos, Vec3 nose, Object foe) {
 		Vec3 fp = foePos(foe);
 		if (fp == null) return;
 		Vec3 rel = fp.subtract(pos);
 		double dist = rel.length();
 		if (dist > 500 || dist - bodyRadius(ship) - bodyRadius(foe) < GUN_MIN_GAP || nose.dot(rel.scale(1 / dist)) < GUN_CONE) return;
-		long now = l.getGameTime();
-		if (now >= STOCKED.getOrDefault(sid, 0L)) {
-			if (STOCKED.size() > 256) STOCKED.clear();
-			STOCKED.put(sid, now + 100);
-			com.yourname.radaraddon.deadlystrike.DsMountedGuns.stock(l, ship, 16);
-		}
-		com.yourname.radaraddon.deadlystrike.DsMountedGuns.fire(l, ship, sid, gunLead(pos, fp, foeVel(foe, fp)), GUN_CONE);
+		com.yourname.radaraddon.ai.AiNoseGun.engage(l, ship, sid, com.yourname.radaraddon.cannon.AircraftCannonProfile.TWIN,
+				pos, nose, fp, foeVel(foe, fp), GUN_CONE);
 	}
 
-	/** Gun lead point: the foe moved on by its flight time for a round at about 15 blocks/tick. */
 	static Vec3 gunLead(Vec3 pos, Vec3 fp, Vec3 fv) {
-		return fv == null ? fp : fp.add(fv.scale(fp.distanceTo(pos) / 300.0));
+		return com.yourname.radaraddon.ai.AiNoseGun.firingAim(pos, fp, fv == null ? Vec3.ZERO : fv);
 	}
 
 	/** Condensation off both wingtips while pulling. */
@@ -746,7 +740,6 @@ public final class AcePilot {
 		ACTIVE.clear();
 		READY.clear();
 		LAST.clear();
-		STOCKED.clear();
 		TICKED.clear();
 		TUNED.clear();
 		FLOORED.clear();

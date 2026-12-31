@@ -20,6 +20,7 @@ public final class AutocannonBallisticsManager implements CannonFlight.Space {
     private static final IdentityHashMap<ServerLevel,AutocannonBallisticsManager> LEVELS = new IdentityHashMap<>();
     private final ServerLevel level;
     private int sequence;
+    final java.util.Map<Long, AiCannonBridge> aircraft = new java.util.HashMap<>();
     private final ArrayList<AutocannonShot> shots = new ArrayList<>(128);
 
     private static final CannonFarSurface.Budget BUDGET = new CannonFarSurface.Budget();
@@ -88,7 +89,10 @@ public final class AutocannonBallisticsManager implements CannonFlight.Space {
     @SubscribeEvent public static void tick(TickEvent.LevelTickEvent event) {
         if (event.phase!=TickEvent.Phase.END || !(event.level instanceof ServerLevel server)) return;
         var manager=LEVELS.get(server);
-        if (manager==null || manager.shots.isEmpty()) return;
+        if (manager==null) return;
+        long now=server.getGameTime();
+        if (now%40==0) manager.aircraft.values().removeIf(gun -> gun.expired(now));
+        if (manager.shots.isEmpty()) return;
         if (!VsPhysics.isLiveLevel(server)) { release(server); return; }
         manager.advance(manager,server.getMinBuildHeight());
     }

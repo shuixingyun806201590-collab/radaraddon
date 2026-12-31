@@ -235,7 +235,6 @@ public final class GaPilot {
 			p.tvel = TacSense.v(target.vel);
 		}
 		boolean limited = support != null && support.limited();
-		int gunLeft = GaSupport.gunLeft(support, gunRounds);
 		p.hasAgm = agmT != null && !jdam && !bomb && !nuke;
 		if (agmT != null) p.apos = TacSense.v(agmT.pos);
 		p.agm = jdam || bomb || nuke ? 0 : agm.rounds;
@@ -256,7 +255,7 @@ public final class GaPilot {
 		}
 		p.nuke = nuke;
 		p.nukes = nuke ? nukesLeft : 0;
-		p.gun = !jdam && !bomb && !nuke && gunLeft > 0;
+		p.gun = !jdam && !bomb && !nuke;
 		p.hasThreat = tp.hasThreat;
 		p.mpos = tp.mpos;
 		p.mvel = tp.mvel;
@@ -355,7 +354,7 @@ public final class GaPilot {
 		Vec3 lay = c.fireGun && c.strikeAt != null ? GaWeapons.gunLay(ship, nose, vec(c.strikeAt), tv, GaPlanner.GUN_CONE) : null;
 		gun.lay(lay);
 		if (lay != null) {
-			int n = TacWeapons.gun(gun, l, ship, shipId, own.add(lay.scale(Math.max(GaPlanner.GUN_MAX, target == null ? 0 : target.dist))), gunLeft);
+			int n = TacWeapons.gun(gun, l, ship, shipId, own.add(lay.scale(Math.max(GaPlanner.GUN_MAX, target == null ? 0 : target.dist))), Integer.MAX_VALUE);
 			gunRounds += n;
 			passGun += n;
 		} else gun.rest();

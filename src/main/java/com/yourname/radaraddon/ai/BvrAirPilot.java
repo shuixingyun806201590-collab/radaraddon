@@ -50,6 +50,7 @@ public final class BvrAirPilot {
 
 	private BvrAirPhase phase = BvrAirPhase.SEEK;
 	private int tickCounter = 0;
+	private final AiNoseGun noseGun = new AiNoseGun();
 	private int warmLeft = 0;
 	private int breakLeft = 0;
 	private int chaffScanLeft = 0;
@@ -433,10 +434,10 @@ public final class BvrAirPilot {
 		double spd = BvrAirSteer.speed(phase);
 		if (shape == 6) spd = BvrAirSteer.BREAK_SPEED;
 		TaovAirFlightBridge.tickTakeover(sl, ship, dir.x, dir.y, dir.z, spd);
-		if (gun && tickCounter % 10 == 0) {
-			AABB yard = ship == null ? null : VS2ReflectionHelper.getShipyardAABB(ship);
-			AiGunStrafe.fire(sl, yard, new Vec3(tx, ty, tz));
-		}
+		if (gun) {
+			Vec3 aim = AiNoseGun.intercept(own, new Vec3(tx, ty, tz), targetVel(sl));
+			noseGun.tick(sl, ship, myId, aim.x, aim.y, aim.z, AiNoseGun.AIR_DOT);
+		} else noseGun.rest();
 	}
 
 	private void noteShift(ServerLevel sl, Vec3 own, Vec3 nose, double horiz, boolean low, boolean blocked) {

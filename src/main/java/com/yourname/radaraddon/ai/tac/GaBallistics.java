@@ -12,16 +12,14 @@ package com.yourname.radaraddon.ai.tac;
  * ship's speed (GaWeapons: RocketpodOps.NBT_MOTOR_CAP). The fall after burnout is what the old straight-line lead left out.</li>
  * <li>{@link #S25}: the S-25O (GaWeapons.heavy, FleetLaunch.spawn): the same launch at S25_SPEED, then S25OPhysics.step each tick from age 0.
  * It bursts on its fuze within five blocks over the ground, so GaWeapons aims it S25_FUZE over the point.</li>
- * <li>{@link #GUN}: the virtual nose gun's CBC autocannon rounds (AiNoseGun.spawnAlong: GUN_SPEED along the laid direction, no aircraft
- * velocity); CBC AbstractCannonProjectile with the ap / flak autocannon munition properties: F = -GUN_DRAG v + (0, GUN_GRAVITY, 0),
- * position += v + F / 2, v += F (as rcws/GunPodBallistics).</li>
+ * <li>Guns use world velocity. Advance position, then apply drag and gravity.</li>
  * </ul>
  * {@link #solve}: Newton on the launch direction (numerical Jacobian) until the flight crosses the plane through the aim point square to the
  * line of sight within CLOSE blocks of it; the aim point is the strike point led by the target's velocity over the time of flight.
  * No Minecraft types, no randomness; tools/ai/test_ga_aim.py flies the answers through its own copy of the game's laws. Top-level class.
  */
 public final class GaBallistics {
-	public static final int POD = 0, S25 = 1, GUN = 2;
+	public static final int POD = 0, S25 = 1, GUN = 2, ROTARY = 3;
 	static final double POD_SPEED = 3.4, POD_CAP = 4.6, POD_BOOST = 0.10, POD_CRUISE_DRAG = 0.998, POD_GRAVITY = 0.005;
 	static final int POD_MOTOR = 14;
 	/** AbstractArrow keeps 0.99F of its speed a tick (in air); Rocket_trailProcedure divides by the double 0.99. */
@@ -31,7 +29,7 @@ public final class GaBallistics {
 	static final int S25_BURN = 50;
 	/** Blocks over the point the S-25O is aimed (its fuze bursts it descending within 5 blocks of the ground: S25RocketEntity). */
 	public static final double S25_FUZE = 4;
-	static final double GUN_SPEED = 14, GUN_GRAVITY = -0.025, GUN_DRAG = 0.01;
+	static final double GUN_SPEED = 34, ROTARY_SPEED = 42, GUN_GRAVITY = -0.003, GUN_DRAG = 0.998;
 	static final int MAX_TICKS = 240, NEWTON = 8, LEAD_PASSES = 4;
 	static final double PROBE = 0.002, CLOSE = 0.05;
 
@@ -45,7 +43,7 @@ public final class GaBallistics {
 	 */
 	public static TacV solve(int kind, TacV from, TacV carrier, TacV strike, TacV tvel, double[] out) {
 		if (from == null || strike == null || !from.finite() || !strike.finite()) return null;
-		TacV c = kind == GUN || carrier == null || !carrier.finite() ? TacV.ZERO : carrier.scale(1 / 20.0);
+		TacV c = kind == GUN || kind == ROTARY || carrier == null || !carrier.finite() ? TacV.ZERO : carrier.scale(1 / 20.0);
 		TacV tv = tvel == null || !tvel.finite() ? TacV.ZERO : tvel.scale(1 / 20.0);
 		TacV aim = strike, dir = strike.sub(from).unit();
 		double[] hit = new double[2];
@@ -132,7 +130,10 @@ public final class GaBallistics {
 
 	/** {x, y, z, vx, vy, vz} right after the launch (blocks, blocks a tick). */
 	static double[] launch(int kind, TacV from, TacV c, TacV dir) {
-		if (kind == GUN) return new double[]{from.x, from.y, from.z, dir.x * GUN_SPEED, dir.y * GUN_SPEED, dir.z * GUN_SPEED};
+		if (kind == GUN || kind == ROTARY) {
+			double speed = kind == GUN ? GUN_SPEED : ROTARY_SPEED;
+			return new double[]{from.x, from.y, from.z, dir.x * speed, dir.y * speed, dir.z * speed};
+		}
 		double sp = kind == S25 ? S25_SPEED : POD_SPEED;
 		return new double[]{from.x + dir.x * LAUNCH_STEP, from.y + dir.y * LAUNCH_STEP, from.z + dir.z * LAUNCH_STEP,
 				dir.x * sp + c.x, dir.y * sp + c.y, dir.z * sp + c.z};
@@ -140,14 +141,13 @@ public final class GaBallistics {
 
 	/** One game tick of a {@code kind} round ({@code age} = its tickCount: from 1 for POD / GUN, S25OPhysics' flight age from 0 for S25). */
 	static void step(int kind, double[] s, int age, double cap) {
-		if (kind == GUN) {
-			double fx = -GUN_DRAG * s[3], fy = -GUN_DRAG * s[4] + GUN_GRAVITY, fz = -GUN_DRAG * s[5];
-			s[0] += s[3] + fx / 2;
-			s[1] += s[4] + fy / 2;
-			s[2] += s[5] + fz / 2;
-			s[3] += fx;
-			s[4] += fy;
-			s[5] += fz;
+		if (kind == GUN || kind == ROTARY) {
+			s[0] += s[3];
+			s[1] += s[4];
+			s[2] += s[5];
+			s[3] *= GUN_DRAG;
+			s[4] = s[4] * GUN_DRAG + GUN_GRAVITY;
+			s[5] *= GUN_DRAG;
 			return;
 		}
 		if (kind == S25) {

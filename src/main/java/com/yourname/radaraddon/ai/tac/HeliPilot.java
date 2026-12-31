@@ -40,11 +40,13 @@ public final class HeliPilot {
                 (mission.state==HeliMission.INBOUND || mission.state==HeliMission.SERVICE || mission.state==HeliMission.PARK);
     }
     /** Unloaded ground encounters share the real magazines. Live locks always take priority. */
+    boolean seekingSight(long now){
+        return Double.isNaN(memory.blockedSince) || now/20.0-memory.blockedSince<12;
+    }
     public boolean remoteReady(){
         return !dead && !transport() && body!=null && stores.initialized && support!=null && support.canStrike()
                 && !support.setup && !mission.hold && mission.state==HeliMission.STATION
-                && mission.focus==null && target==null && combat.tracked==null
-                && (stores.gun>0 || stores.rounds(HeliPlanner.KIND_RK)>0 || agm>0);
+                && mission.focus==null && target==null && combat.tracked==null;
     }
     public boolean remoteShot(boolean vehicle){
         if(!remoteReady())return false;
@@ -61,9 +63,7 @@ public final class HeliPilot {
             else shotsAgm++;
             return true;
         }
-        if(stores.gun==0)return false;
-        int burst=Math.min(8,stores.gun);
-        stores.gun-=burst;gunRounds+=burst;
+        gunRounds+=8;
         return true;
     }
     public boolean needsRepair(Object ship){return stores.damaged(ship);}
@@ -84,7 +84,7 @@ public final class HeliPilot {
 	final long shipId;
 	final int kind;
 	final HeliMemory memory = new HeliMemory();
-	final AiNoseGun gun = new AiNoseGun();
+	final AiNoseGun gun = new AiNoseGun(com.yourname.radaraddon.cannon.AircraftCannonProfile.ROTARY_20);
 	final ArrayDeque<String> log = new ArrayDeque<>();
 	HeliBody body;
 	int agm, aam;
@@ -190,7 +190,7 @@ public final class HeliPilot {
             if(!travelling && mission.focus==null && !transport() && strike.board!=null
                     && (target==null || !HeliContacts.flying(l,target)))target=strike.choose(l,shipId,own,true,target);
                 los=HeliContacts.clear(l,own,target);
-                if(!los && mission.focus!=null){
+                if(!los && mission.focus!=null && (target==null || !seekingSight(now))){
                     mission.standby(own);leg=mission.leg;target=null;
                 }
                 air=target!=null && HeliContacts.flying(l,target)?target:null;
@@ -203,7 +203,7 @@ public final class HeliPilot {
         HeliPicture p = picture(l, ship, t);
 		HeliMode was = memory.mode;
 		HeliCommand c = HeliPlanner.plan(p, memory);
-		if(mission.focus!=null && target!=null && target.dist>(air!=null?700:agm>0?850:550))
+		if(mission.focus!=null && target!=null && los && c.mode!=HeliMode.BREAK && target.dist>(air!=null?700:agm>0?850:550))
             leg=new HeliOrder(-120,TacSense.v(target.pos),"追击",0,1,0,Double.NaN,34,now);
 		if(support!=null && (support.returning() || transport()) && leg==null)
 			leg=new HeliOrder(support.returning()?-2:-3,support.centre(),support.returning()?"返航":"待命",0,1,0,Double.NaN,30,now);
