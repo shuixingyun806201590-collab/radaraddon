@@ -52,16 +52,24 @@ check("CampaignIntel.playerPos(" in cs and ".position()" not in cs, "siege: play
 code = re.sub(r"/\*.*?\*/|//[^\n]*", "", cs, flags=re.S)
 check(not re.search(r'live_limit|OVER_LIMIT|fighter_cap|bomber_cap', code), "siege: budget numbers untouched (code, not comments)")
 check("GROUP_BASE = 900000" in cs and "-(GROUP_BASE + slot)" in cs, "siege: its own aircraft group range")
-check("supplyAsync(" in cs and "CampaignCityBuild.pool()" in cs, "siege: the sector cut runs on the planner pool, not the server thread")
+layout = cs[cs.index("static SiegeSectors sectors("):cs.index("private static boolean anotherSiege")]
+check("SiegeSectors.circles(" in layout and "supplyAsync(" not in layout and "CampaignCityBuild.pool()" not in layout
+      and "sd.seeds.put(" in layout, "siege: resolve and persist objectives without queueing behind city builds")
 check("tankOrders" in cs and "ORDER_TTL" in cs, "siege: tank orders queued for S5 and dropped when stale")
 check("SiegeGate.pickMain(" in cs and "sd.main[zone]" in cs, "siege: one main town a zone (user 11-06), chosen by SiegeGate.pickMain and saved")
 check("cd.state.length" in cs and "Math.floorMod(slot, ZONES)" in cs, "siege: keyed by town slot (CITY-31), zone = slot % ZONES")
-check("CampaignCityBuild.planOf(slot)" in cs and "CampaignCityBuild.replan(cd, slot)" in cs and "SiegeSeeds.fallback(" in cs and "PLAN_WAIT" in cs, "siege: seeds from the plan in memory, else a re-plan (S4a), else after a wait the plain cut (towns built by an older planner)")
+check("CampaignCityBuild.planOf(slot)" in layout and "CampaignCityBuild.replan(cd,slot)" in layout
+      and "PLAN_WAIT = 60" in cs and "d.clock - WANTED[slot] < PLAN_WAIT" in layout
+      and "SiegeSeeds.layout(null," in layout, "siege: bounded street lookup with a geometric fallback")
 
 fr = rd("CampaignFront.java")
 check("static boolean free(ServerLevel l,CampaignSavedData d){return current(d)==null&&!CampaignCitySiege.anyActive(l,d);}" in fr, "one fight at a time: a stronghold opens only with no town siege running")
 check(fr.count("if(free(l,d))") == 2 and "if(current(d)==null)open(" not in fr and "if(current(d)==null)for(" not in fr, "one fight at a time: both places that open a queued stronghold check free()")
-check("busy = CampaignFront.current(d) != null || anotherSiege(" in cs, "one fight at a time: a siege does not start while a stronghold is contested")
+launch = cs[cs.index("static String launch("):cs.index("public static String land(")]
+check("CampaignFront.current(" not in launch and "!sd.siege.isEmpty()||board.active()>=0" in launch,
+      "siege: only another siege or operation blocks the launch on grounds of combat")
+check("FriendGroup.all(l)" in cs and "CampaignIntel.exempt(" not in cs and "FilmMode.hidden(p)" in cs
+      and "p.isSpectator()" in cs and "FakePlayer" in cs, "siege: creative participants and unassigned friendlies can arrive")
 
 # ---- S2: HUD and Xaero overlay ----
 CL = C / "client"
@@ -109,8 +117,11 @@ for name, src in (("CampaignCityFlak.java", fl), ("CampaignCityFlakShot.java", f
 sc = rd("CampaignSiegeCommands.java")
 check("CampaignSiegeCommands.node()" in rd("CampaignCommands.java"), "commands: /campaign siege registered")
 check('literal("siege").requires(s -> s.hasPermission(2))' in sc and all('literal("' + k + '")' in sc for k in ("test", "status", "take", "end")), "commands: test / status / take / end, OP only")
-check("if (FORCED.contains(slot)) { if (begin(l, d, cd, sd, slot)) FORCED.remove(slot); }" in cs and "begin(l, d, cd, sd, slot);\n    }" in cs, "commands: test starts through the normal begin() path (gate skipped only)")
-check("CampaignFront.current(d)" in cs[cs.find("static String test("):] and "activeSlot()" in cs[cs.find("static String test("):], "commands: test refuses while a stronghold contest or another siege runs")
+cmd = cs[cs.index("static String test("):cs.index("static String status(")]
+check("FORCED.contains(slot) && begin(l,d,cd,sd,slot)" in cs and "begin(l, d, cd, sd, pick)" in cmd,
+      "commands: test uses the normal begin path including deferred layout")
+check("CampaignFront.current(d)" not in cmd and "activeSlot()" in cmd and "OperationBoard.get(l).active()" in cmd,
+      "commands: test respects other sieges and active plans, independent of ordinary contests")
 check("city.force(i)" in cs and "events(l, d, cd, slot, city, sec, recent, me, town)" in cs, "commands: take raises the same events as a real take (rewards, banner, win)")
 fin = cs[cs.find("private static void finish("):]
 check(all(k in fin[:1500] for k in ("infantry.end(l, slot)", "CampaignCityFlak.forget(slot)", "tankOrders.removeIf", "infantryOrders.removeIf", "\"RETURN\"")), "commands: end clears what a normal end clears (aircraft home, soldiers, pending orders, gun wear)")

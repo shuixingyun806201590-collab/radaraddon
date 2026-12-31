@@ -28,13 +28,6 @@ public final class SoldierInertialBlend {
         if (rightForearm >= 0) group[rightForearm] = 2;
     }
 
-    private static float wrap(float degrees) {
-        degrees %= 360f;
-        if (degrees >= 180f) degrees -= 360f;
-        if (degrees < -180f) degrees += 360f;
-        return degrees;
-    }
-
     public void apply(float[] frame, float dt, int want, int low, int high, int actionKey) {
         if (!ENABLED) return;
         if (ready && dt == 0) {
@@ -68,7 +61,7 @@ public final class SoldierInertialBlend {
             float dx = frame[base] - raw[k], dy = frame[base+1] - raw[k+1], dz = frame[base+2] - raw[k+2];
             boolean jump = cut || dx*dx + dy*dy + dz*dz > .035f * .035f;
             for (int a = 3; !jump && a < 6; a++)
-                jump = Math.abs(wrap(frame[base+a] - raw[k+a])) > 12f;
+                jump = Math.abs(SoldierBlend.wrap(frame[base+a] - raw[k+a])) > 12f;
 
             for (int a = 0; a < 6; a++) {
                 int i = k + a;
@@ -77,7 +70,7 @@ public final class SoldierInertialBlend {
                 float x = off[i], v = offVel[i];
                 if (jump) {
                     x = prevDrawn[i] - target;
-                    if (angle) x = wrap(x);
+                    if (angle) x = SoldierBlend.wrap(x);
                     v = prevVel[i];
                 }
                 float b = v + omega * x;
@@ -88,7 +81,7 @@ public final class SoldierInertialBlend {
                 float delta = drawn - prevDrawn[i];
                 float limit = angle ? 18f : .085f;
                 // Use the analytic derivative during repeated steps, even at high render rates.
-                float velocity = jump ? speed : (angle ? wrap(delta) : delta) / dt;
+                float velocity = jump ? speed : (angle ? SoldierBlend.wrap(delta) : delta) / dt;
                 prevVel[i] = Math.max(-limit, Math.min(limit, velocity));
                 off[i] = residual;
                 offVel[i] = speed;

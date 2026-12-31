@@ -11,6 +11,8 @@ package com.yourname.radaraddon.campaign.soldier;
 public final class SoldierRig {
     public static final int STRIDE = 9;
     public static final float TWIST_MAX = 60;
+    private static final float SPINE_LIMIT = 75;
+    private static final float[] ZERO_REST = new float[3];
     /** Recoil at full kick (degrees): spine, chest; SOLDIER-ANIM-P: the chest (with the weapon and both arms under it) back (blocks). */
     public static final float KICK_SPINE = 4, KICK_TORSO = 6, KICK_BACK = 0.06f;
     /**
@@ -53,12 +55,11 @@ public final class SoldierRig {
     }
 
     /**
-     * SOLDIER-ANIM2 (review r8 S3): the drawn twist after dt ticks toward its target, at most 30 degrees a tick, straight (not
-     * wrapped: -60 to +60 swings through 0); dt <= 0: unchanged.
+     * Follow the shortest arc at most 30 degrees a tick. The bounded -60 to +60 sweep still goes through zero.
      */
     public static float approachTwist(float current, float target, float dt) {
         if (!(dt > 0)) return current;
-        float step = Math.max(-SoldierBlend.YAW_MAX * dt, Math.min(SoldierBlend.YAW_MAX * dt, target - current));
+        float step = Math.max(-SoldierBlend.YAW_MAX * dt, Math.min(SoldierBlend.YAW_MAX * dt, SoldierBlend.wrap(target - current)));
         return current + step;
     }
 
@@ -81,27 +82,36 @@ public final class SoldierRig {
         if (torso >= 0) out[torso * STRIDE + 2] += kick * KICK_BACK;   // SOLDIER-ANIM-P: back (+z: the art faces -z), weapon and arms with it
     }
 
-    /**
-     * SOLDIER-ANIM-P: turns the legs by legYaw (Minecraft degrees, + right) at the pelvis node and gives the spine the exact
-     * opposite turn, so everything from the spine up is drawn where it was (its lean, twist and kick included): the spine's
-     * rotation R (SamNode order Rz * Ry * Rx) becomes Ry(+legYaw) * R, undoing the pelvis' model turn Ry(-legYaw) (model Y turns the other way
-     * from Minecraft yaw: the pelvis gets -legYaw), decomposed back to Z-Y-X.
-     */
+    private static float limitSpine(float yaw) {
+        return Math.max(-SPINE_LIMIT, Math.min(SPINE_LIMIT, yaw));
+    }
+
     public static void turnLegs(float[] out, int pelvis, int spine, float legYaw) {
-        if (pelvis < 0 || spine < 0 || legYaw == 0) return;
-        out[pelvis * STRIDE + 4] += -legYaw;
+        turnLegs(out, pelvis, spine, legYaw, new double[4]);
+    }
+
+    /** Constrain the paired pelvis and spine rotations together to keep the world aim and avoid the Y singularity. */
+    public static void turnLegs(float[] out, int pelvis, int spine, float legYaw, double[] scratch) {
+        if (pelvis < 0 || spine < 0) return;
         int o = spine * STRIDE;
-        double[][] r = mul(rotY(legYaw), mul(rotZ(out[o + 5]), mul(rotY(out[o + 4]), rotX(out[o + 3]))));
-        double y = Math.asin(Math.max(-1, Math.min(1, -r[2][0])));
-        double x, z;
-        if (Math.abs(Math.cos(y)) > 1e-6) { x = Math.atan2(r[2][1], r[2][2]); z = Math.atan2(r[1][0], r[0][0]); }
-        else {   // gimbal lock (y = +-90): keep z, solve x
-            z = Math.toRadians(out[o + 5]);
-            x = y > 0 ? z + Math.atan2(r[0][1], r[1][1]) : -z + Math.atan2(-r[0][1], r[1][1]);
-        }
-        out[o + 3] = (float) Math.toDegrees(x);
-        out[o + 4] = (float) Math.toDegrees(y);
-        out[o + 5] = (float) Math.toDegrees(z);
+        float yaw = limitSpine(SoldierBlend.wrap(out[o + 4]));
+        out[o + 4] = yaw;
+        float turn = limitSpine(yaw + SoldierBlend.wrap(legYaw)) - yaw;
+        if (turn == 0) return;
+        out[pelvis * STRIDE + 4] -= turn;
+
+        // Both nodes have zero bind rotation. Pre-multiply by Ry(turn) to cancel the parent turn.
+        quat(ZERO_REST, 0, out, o, scratch);
+        double a = Math.toRadians(turn) * .5, c = Math.cos(a), s = Math.sin(a);
+        double w = scratch[0], x = scratch[1], y = scratch[2], z = scratch[3];
+        scratch[0] = c * w - s * y;
+        scratch[1] = c * x + s * z;
+        scratch[2] = c * y + s * w;
+        scratch[3] = c * z - s * x;
+        eulerNear(scratch, ZERO_REST, 0, out, o, scratch);
+        out[o + 3] = (float) scratch[0];
+        out[o + 4] = limitSpine((float) scratch[1]);
+        out[o + 5] = (float) scratch[2];
     }
 
     public static double[][] rotX(double deg) { double c = Math.cos(Math.toRadians(deg)), s = Math.sin(Math.toRadians(deg)); return new double[][]{{1, 0, 0}, {0, c, -s}, {0, s, c}}; }
@@ -204,10 +214,19 @@ public final class SoldierRig {
 
     /** Unit quaternion (w, x, y, z) of node n's rotation Rz * Ry * Rx (rest + values at v[o + 3..5]). */
     static double[] quat(float[] rests, int q, float[] v, int o) {
+        double[] result = new double[4];
+        quat(rests, q, v, o, result);
+        return result;
+    }
+
+    private static void quat(float[] rests, int q, float[] v, int o, double[] result) {
         double x = Math.toRadians(rests[q] + v[o + 3]) / 2, y = Math.toRadians(rests[q + 1] + v[o + 4]) / 2, z = Math.toRadians(rests[q + 2] + v[o + 5]) / 2;
         double cx = Math.cos(x), sx = Math.sin(x), cy = Math.cos(y), sy = Math.sin(y), cz = Math.cos(z), sz = Math.sin(z);
         // qz * qy * qx
-        return new double[]{cz * cy * cx + sz * sy * sx, cz * cy * sx - sz * sy * cx, cz * sy * cx + sz * cy * sx, sz * cy * cx - cz * sy * sx};
+        result[0] = cz * cy * cx + sz * sy * sx;
+        result[1] = cz * cy * sx - sz * sy * cx;
+        result[2] = cz * sy * cx + sz * cy * sx;
+        result[3] = sz * cy * cx - cz * sy * sx;
     }
 
     static double[] slerp(double[] a, double[] b, double t) {
@@ -227,27 +246,30 @@ public final class SoldierRig {
 
     /** The node's values (degrees, rest taken off) for quaternion r: of the two Z-Y-X solutions the one nearest near[3..5]. */
     static double[] eulerNear(double[] r, float[] rests, int q, float[] near) {
+        double[] angles = new double[3];
+        eulerNear(r, rests, q, near, 0, angles);
+        return angles;
+    }
+
+    /** Reuse the quaternion storage for the three nearest angles without allocating in the leg pass. */
+    private static void eulerNear(double[] r, float[] rests, int q, float[] near, int o, double[] angles) {
         double w = r[0], x = r[1], y = r[2], z = r[3];
         double r20 = 2 * (x * z - w * y), r21 = 2 * (y * z + w * x), r22 = 1 - 2 * (x * x + y * y), r10 = 2 * (x * y + w * z), r00 = 1 - 2 * (y * y + z * z);
         double r01 = 2 * (x * y - w * z), r11 = 1 - 2 * (x * x + z * z);
         double ay = Math.asin(Math.max(-1, Math.min(1, -r20))), ax, az;
-        double nx = rests[q] + near[3], ny = rests[q + 1] + near[4], nz = rests[q + 2] + near[5];
+        double nx = rests[q] + near[o + 3], ny = rests[q + 1] + near[o + 4], nz = rests[q + 2] + near[o + 5];
         if (Math.abs(Math.cos(ay)) < 1e-6) {
             az = Math.toRadians(nz);
             ax = ay > 0 ? az + Math.atan2(r01, r11) : -az + Math.atan2(-r01, r11);
         } else { ax = Math.atan2(r21, r22); az = Math.atan2(r10, r00); }
-        double[] s1 = {Math.toDegrees(ax), Math.toDegrees(ay), Math.toDegrees(az)};
-        double[] s2 = {s1[0] + 180, 180 - s1[1], s1[2] + 180};
-        double[] ref = {nx, ny, nz};
-        double d1 = 0, d2 = 0;
-        for (int k = 0; k < 3; k++) {
-            s1[k] = ref[k] + SoldierBlend.wrap((float) (s1[k] - ref[k]));
-            s2[k] = ref[k] + SoldierBlend.wrap((float) (s2[k] - ref[k]));
-            d1 += Math.abs(s1[k] - ref[k]);
-            d2 += Math.abs(s2[k] - ref[k]);
-        }
-        double[] e = d1 <= d2 ? s1 : s2;
-        return new double[]{e[0] - rests[q], e[1] - rests[q + 1], e[2] - rests[q + 2]};
+        double dx = Math.toDegrees(ax) - nx, dy = Math.toDegrees(ay) - ny, dz = Math.toDegrees(az) - nz;
+        float x1 = SoldierBlend.wrap((float) dx), y1 = SoldierBlend.wrap((float) dy), z1 = SoldierBlend.wrap((float) dz);
+        float x2 = SoldierBlend.wrap((float) (dx + 180)), y2 = SoldierBlend.wrap((float) (180 - Math.toDegrees(ay) - ny)),
+                z2 = SoldierBlend.wrap((float) (dz + 180));
+        boolean first = Math.abs(x1) + Math.abs(y1) + Math.abs(z1) <= Math.abs(x2) + Math.abs(y2) + Math.abs(z2);
+        angles[0] = near[o + 3] + (first ? x1 : x2);
+        angles[1] = near[o + 4] + (first ? y1 : y2);
+        angles[2] = near[o + 5] + (first ? z1 : z2);
     }
 
     /** The angle (degrees) between node n's rotations in two frames (rest + values). */

@@ -1,10 +1,37 @@
 package com.yourname.radaraddon.campaign;
 
-/** Work only on the already sampled city raster. No world/chunk access. */
+/** Pure landing and candidate ordering rules. Only the caller inspects loaded terrain. */
 public final class LandingRules {
     private LandingRules() {}
-    public static final int PARTY = 15, BUFFER = 96;
+    public static final int PARTY = 15, BUFFER = 200;
     public static final int CARRIER_RANGE = 300, WAVE_TICKS = 700;
+
+    public static boolean standing(boolean grounded,boolean riding,boolean swimming,boolean underwater){
+        return grounded && !riding && !swimming && !underwater;
+    }
+
+    @FunctionalInterface public interface Spot { boolean reserve(int x,int y,int z); }
+
+    private static final int[] FRONT={8,10,6,12,4,14,9,7,11,5,13};
+    private static final int[] SIDE={0,-2,2,-4,4,-1,1,-3,3};
+    private static final int[] HEIGHT={0,1,-1,2,-2};
+
+    /** Try formation rows first, then the two rings immediately around the player. */
+    public static void search(double x,int y,double z,double hx,double hz,int count,Spot spot){
+        if(count<=0)return;
+        for(int d:FRONT)for(int side:SIDE){
+            int bx=(int)Math.floor(x+hx*d-hz*side), bz=(int)Math.floor(z+hz*d+hx*side);
+            if(column(spot,bx,y,bz) && --count==0)return;
+        }
+        for(int r=1;r<=2;r++)for(int dx=-r;dx<=r;dx++)for(int dz=-r;dz<=r;dz++){
+            if(Math.max(Math.abs(dx),Math.abs(dz))!=r)continue;
+            if(column(spot,(int)Math.floor(x)+dx,y,(int)Math.floor(z)+dz) && --count==0)return;
+        }
+    }
+    private static boolean column(Spot spot,int x,int y,int z){
+        for(int dy:HEIGHT)if(spot.reserve(x,y+dy,z))return true;
+        return false;
+    }
 
     public static boolean inRange(double x,double z,int cx,int cz,int radius,int shoreX,int shoreZ){
         if(radius<0 || !Double.isFinite(x) || !Double.isFinite(z))return false;

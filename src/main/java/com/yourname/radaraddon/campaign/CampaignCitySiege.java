@@ -53,6 +53,7 @@ import java.util.concurrent.CompletableFuture;
  * merged with S4a). Server only; top-level; static state cleared on level unload.
  */
 public final class CampaignCitySiege {
+    private static final org.slf4j.Logger LAYOUT_LOG = com.mojang.logging.LogUtils.getLogger();
     static final int ZONES = CampaignCityData.ZONES;
     /** Town slots this class keeps state for (CITY-31: 24). */
     static final int MAX_SLOTS = 64;
@@ -63,7 +64,7 @@ public final class CampaignCitySiege {
     /** Siege aircraft types (CampaignSiege indices): gun helicopter, anti-aircraft helicopter, attack jet, bomber. */
     static final int GUN_HELI = 2, AA_HELI = 11, JET = 8, BOMBER = 4;
     /** A start needs a player this far into the town's edge; "in town" and "near" for the rules. */
-    static final int START_IN = 50, IN_TOWN = 200, NEAR = 300;
+    static final int START_IN = 50, IN_TOWN = LandingRules.BUFFER, NEAR = 300;
     /** A prerequisite hint at most this often per player (ticks). */
     static final long HINT_GAP = 5 * 60 * 20;
     /** Seconds a player's recent presence in a sector is remembered for a take's reward. */
@@ -81,14 +82,9 @@ public final class CampaignCitySiege {
 
     private static final SiegeSectors[] SECTORS = new SiegeSectors[MAX_SLOTS];
     @SuppressWarnings("unchecked")
-    private static final CompletableFuture<SiegeSectors>[] PREP = new CompletableFuture[MAX_SLOTS];
-    /** Per slot: the re-plan asked of CampaignCityBuild (S4a), whether it was asked, and when the sectors were first wanted. */
-    @SuppressWarnings("unchecked")
     private static final CompletableFuture<CityPlan>[] REPLAN = new CompletableFuture[MAX_SLOTS];
-    private static final boolean[] REPLAN_ASKED = new boolean[MAX_SLOTS];
     private static final long[] WANTED = new long[MAX_SLOTS];
-    /** Ticks to wait for a plan before cutting the town plainly (square + quarters; SiegeSeeds.fallback). */
-    static final long PLAN_WAIT = 15 * 20;
+    static final long PLAN_WAIT = 60;
     private static final SiegeCity[] CITY = new SiegeCity[MAX_SLOTS];
     private static final Map<Integer,Double> APPROACH=new HashMap<>();
     /** Per slot: player -> seconds in town this siege; per slot and sector: player -> recent seconds (0..RECENT). */
@@ -129,9 +125,7 @@ public final class CampaignCitySiege {
         APPROACH.clear();
         HOUSES.clear();
         java.util.Arrays.fill(SECTORS, null);
-        java.util.Arrays.fill(PREP, null);
         java.util.Arrays.fill(REPLAN, null);
-        java.util.Arrays.fill(REPLAN_ASKED, false);
         java.util.Arrays.fill(WANTED, 0L);
         CampaignBridgehead.clear();
         java.util.Arrays.fill(CITY, null);
@@ -156,13 +150,13 @@ public final class CampaignCitySiege {
 
     static String launch(ServerLevel l,CampaignSavedData d,OperationBoard board,int slot) {
         CampaignSiegeData sd=CampaignSiegeData.get(l);
-        if(!FORCED.isEmpty()||!sd.siege.isEmpty()||CampaignFront.current(d)!=null)return "已有战斗进行中";
+        if(!sd.siege.isEmpty()||board.active()>=0)return "已有攻城进行中";
         if(sd.taken.contains(slot))return "该城已占领";
         var cities=CampaignCityData.get(l);
         if(!board.matches(cities,slot)||CampaignCityBuild.undoing(slot)||cities.radius[slot]<=0
                 ||d.regions.stream().noneMatch(r->r.id==zoneOf(slot)))return "目标不可进攻";
         sd.territory.prepare(l,d,sd);
-        if(!sd.territory.canLaunch(slot,l.getGameTime()))return "正在核对行省地形，请稍后再施行";
+        if(!CampaignCityBuild.operational(cities,slot)&&!sd.territory.canLaunch(slot,l.getGameTime()))return "正在核对行省地形，请稍后再施行";
         if(!enabled(d)){d.config.values.put("city_siege",1d);d.setDirty();}
         board.start(l);
         all(l,"§6[攻城] "+townName(CampaignCityData.get(l),slot)+" · 部队抵达城郊后开始 30 分钟据点计分");
@@ -170,28 +164,29 @@ public final class CampaignCitySiege {
             CampaignCityData cd=CampaignCityData.get(l);
             all(l,"§b[登陆战] "+board.destination()+" · 城心 "+cd.x[slot]+", "+cd.z[slot]+"。航母靠岸 300 格内自动投放驻军。无航母参与时，下船站稳输入 /campaign squad land 集合步兵。");
         }
+        startPlanned(l,d,cities,sd,board,slot,true);
         return "计划已施行";
     }
 
     public static String land(ServerPlayer p){
         ServerLevel l=p.serverLevel();
-        if(l!=l.getServer().overworld()||!p.isAlive()||p instanceof net.minecraftforge.common.util.FakePlayer)return "§c请在主世界登陆";
+        if(l!=l.getServer().overworld())return "§c请在主世界登陆";
+        if(!participant(p))return "§c请在存活且未处于旁观或摄制状态时登陆";
         OperationBoard b=OperationBoard.get(l);
         int slot=b.active();
         if(!b.landing(slot))return "§c当前没有施行中的登陆战";
         CampaignSavedData d=CampaignSavedData.get(l);
         CampaignCityData cd=CampaignCityData.get(l);
         if(!d.enabled||!d.initialized||d.paused||!enabled(d)||!b.matches(cd,slot)||!CampaignCityBuild.operational(cd,slot))return "§c战役暂停或城市尚未建成";
-        if(CampaignIntel.exempt(d,p))return "§c请切换生存模式参加登陆战";
         if(CampaignSiegeData.get(l).taken.contains(slot))return "§c该城已占领";
         if(b.carrier(l,cd,slot,false))return OperationBoard.CARRIER_NOTICE;
         if(!LandingRules.near(p.getX()-cd.x[slot],p.getZ()-cd.z[slot],cd.radius[slot]))
             return "§c请靠近 "+townName(cd,slot)+"（城心 "+cd.x[slot]+", "+cd.z[slot]+"），"+b.destination();
-        if(!p.onGround()||p.isPassenger()||p.isInWater()||CampaignIntel.playerShip(p)!=0)return "§c请先下船，在岸上站稳";
+        if(!FriendGroup.canLand(p))return "§c请下船，在岸上或浅滩站稳后再登陆";
         int left=b.remaining(p.getUUID());
         if(left==0)return "§c本次登陆的步兵已全部派出";
         int made=FriendGroup.land(p,left);
-        if(made==0)return "§c请面向前方 6–10 格的平整空地，或检查友军上限。未扣名额";
+        if(made==0)return "§c前方 4–14 格及身旁没有安全落点，或友军已达上限。未扣名额";
         b.deployed(p.getUUID(),made);
         return "§b[登陆战] "+made+" 人已上岸，剩余 "+(left-made)+" 人。步兵自主攻守。/campaign squad follow 跟随，auto 恢复自主";
     }
@@ -229,13 +224,12 @@ public final class CampaignCitySiege {
             int defend=sd.raid.target;
             if(begin(l,d,cd,sd,defend)){sd.taken.remove(defend);sd.fronts.forget(defend);sd.setDirty();}
         }
-        watchHealth(l, d);
-        // a player who left gets the outlines again when back (the client forgets them on logout)
+        watchHealth(l);
         OperationBoard board=OperationBoard.get(l);
         int target=board.active();
         if(target>=0){
             boolean invalid=target>=slots||!board.matches(cd,target)||sd.taken.contains(target);
-            if(invalid || CITY[target]==null && board.expired()){
+            if(invalid || !sd.siege.containsKey(target) && board.expired()){
                 if(target<slots)finish(l,d,sd,target,false);
                 else board.end(target);
                 all(l,invalid?"§e[攻城] 目标已变更，计划取消":"§e[攻城] 两小时未占领新区域，计划失败");
@@ -245,25 +239,45 @@ public final class CampaignCitySiege {
         for (int slot=0;slot<slots;slot++) {
             boolean planned=target==slot;
             if(!planned&&!sd.siege.containsKey(slot)&&!FORCED.contains(slot))continue;
-            if(planned){
-                if(!CampaignCityBuild.operational(cd,slot)){board.phase("等待建成",0,0);continue;}
+            if(planned && !sd.siege.containsKey(slot)){
+                startPlanned(l,d,cd,sd,board,slot,false);
+                continue;
             }
-            if(!CampaignCityBuild.operational(cd,slot) || sd.taken.contains(slot) && !sd.siege.containsKey(slot))continue;
+            if(!CampaignCityBuild.operational(cd,slot)){
+                if(planned)waiting(l,board,slot,"等待建成",CampaignCityBuild.mapStage(cd,slot,l.getGameTime()));
+                continue;
+            }
             SiegeCity city = city(cd, sd, slot);
-            // PL-016 S5 (11-12 audit): a saved siege whose sectors are being cut again after a reload waits for them - it no longer falls
-            // through to the start gate (prerequisite hints mid-siege; a cut finishing between the two calls restarted the siege)
-            if (city == null && sd.siege.containsKey(slot)) continue;
             if (city == null) {
-                if (FORCED.contains(slot)) { if (begin(l, d, cd, sd, slot)) FORCED.remove(slot); }
-                else if(planned){
-                    board.phase(APPROACH.containsKey(slot)?"划分城区":"等待部队抵达",0,0);
-                    if(begin(l,d,cd,sd,slot))board.phase("争夺中",0,CITY[slot].sectors);
-                }
+                if (FORCED.contains(slot) && begin(l,d,cd,sd,slot)) FORCED.remove(slot);
                 continue;
             }
             run(l, d, cd, sd, slot, city);
             if(planned&&!city.won()&&!city.lost)board.phase("争夺中",city.held(),city.sectors);
         }
+    }
+
+    private static void startPlanned(ServerLevel l, CampaignSavedData d, CampaignCityData cd,
+                                     CampaignSiegeData sd, OperationBoard board, int slot, boolean immediate) {
+        if(!CampaignCityBuild.operational(cd,slot)){
+            waiting(l,board,slot,"等待建成",CampaignCityBuild.mapStage(cd,slot,l.getGameTime()));
+        }else if(begin(l,d,cd,sd,slot,immediate)){
+            FORCED.remove(slot);
+            board.phase("争夺中",0,CITY[slot].sectors);
+        }else if(APPROACH.containsKey(slot)){
+            waiting(l,board,slot,"划分城区","正在匹配街道，最多等待 3 秒");
+        }else{
+            waiting(l,board,slot,"等待部队抵达","你或友军需进入城心 "+cd.x[slot]+", "+cd.z[slot]
+                    +" 周围 "+(cd.radius[slot]+IN_TOWN)+" 格内");
+        }
+    }
+
+    private static void waiting(ServerLevel l,OperationBoard board,int slot,String phase,String detail){
+        if(!board.phase(phase,0,0))return;
+        RadarAddonMod.LOGGER.info("[Siege] town {} {} · {}",slot,phase,detail);
+        UUID owner=board.sponsor();
+        ServerPlayer p=owner==null?null:l.getServer().getPlayerList().getPlayer(owner);
+        if(p!=null)p.sendSystemMessage(Component.literal("§e[攻城] "+phase+" · "+detail));
     }
 
     // ---------------- main towns ----------------
@@ -285,9 +299,7 @@ public final class CampaignCitySiege {
             HOUSES.remove(s);
             APPROACH.remove(s);
             SECTORS[s] = null;
-            PREP[s] = null;
             REPLAN[s] = null;
-            REPLAN_ASKED[s] = false;
             WANTED[s] = 0;
             CampaignBridgehead.end(s);
             CITY[s] = null;
@@ -335,7 +347,7 @@ public final class CampaignCitySiege {
         boolean capital = capital(cd, slot);
         boolean[] takenZone = new boolean[ZONES];
         for (int z = 0; z < ZONES; z++) takenZone[z] = sd.main[z] >= 0 && sd.taken.contains(sd.main[z]);
-        boolean busy = CampaignFront.current(d) != null || anotherSiege(sd, slot);
+        boolean busy = anotherSiege(sd, slot);
         int why = SiegeGate.check(true, capital, takenZone, zone, nearestNodeTaken(d, zone, c), busy);
         if (why != SiegeGate.OK) {
             String words = SiegeGate.words(why);
@@ -368,7 +380,8 @@ public final class CampaignCitySiege {
         java.util.function.Consumer<com.yourname.radaraddon.ai.coordination.Participant> ally=p->{
             if(p.owner()!=null)candidate.accept((double)p.x(),(double)p.z());
         };
-        com.yourname.radaraddon.campaign.soldier.RegionSquads.ground(l,ally);
+        // Arrival is independent of squad assignment, footing and the capture tally.
+        for(var s:FriendGroup.all(l))if(s.isAlive() && s.level()==l)candidate.accept(s.getX(),s.getZ());
         RegionOrders.remoteGroups(l).ground(ally);
         FriendlyArmor.remoteTanks(l,t->{
             Object hull=VsPhysics.loadedShipById(l,t.ship);
@@ -380,23 +393,24 @@ public final class CampaignCitySiege {
     }
 
     private static boolean begin(ServerLevel l, CampaignSavedData d, CampaignCityData cd, CampaignSiegeData sd, int slot) {
+        return begin(l,d,cd,sd,slot,false);
+    }
+
+    private static boolean begin(ServerLevel l, CampaignSavedData d, CampaignCityData cd, CampaignSiegeData sd,
+                                 int slot, boolean immediate) {
         if(!APPROACH.containsKey(slot)){
             double angle=sd.raid.defending(slot)?0:approach(l,d,cd,slot);
             if(!Double.isFinite(angle))return false;
             startLayout(sd,slot,angle);
         }
-        SiegeSectors sec = sectors(d, cd, sd, slot);
-        if (sec == null) return false;   // still cutting (planner pool) or waiting for a plan; next second
+        SiegeSectors sec = sectors(d,cd,sd,slot,immediate);
+        if (sec == null) return false;
         SiegeCity city = SiegeCity.of(slot, capital(cd, slot), sec, cd.x[slot], cd.z[slot], cd.seed[slot]);
         city.conquest=!sd.raid.defending(slot);
         city.headquarters(cd.x[slot],cd.z[slot],cd.radius[slot],APPROACH.remove(slot));
         CITY[slot] = city;
         OperationBoard.get(l).beginRewards(slot);
         TOWN.remove(slot);RECENT_IN.remove(slot);
-        if (!HOUSES.containsKey(slot)) {
-            CityPlan plan = CampaignCityBuild.planOf(slot);
-            indexHouses(slot, plan == null ? CampaignCityBuild.replan(cd, slot) : CompletableFuture.completedFuture(plan));
-        }
         sd.siege.put(slot, city.pack());
         sd.setDirty();
         if(sd.raid.defending(slot)){
@@ -410,10 +424,10 @@ public final class CampaignCitySiege {
         return true;
     }
 
-    private static void startLayout(CampaignSiegeData sd,int slot,double angle){
+    static void startLayout(CampaignSiegeData sd,int slot,double angle){
         APPROACH.put(slot,angle);
-        SECTORS[slot]=null;PREP[slot]=null;WANTED[slot]=0;
-        REPLAN[slot]=null;REPLAN_ASKED[slot]=false;
+        SECTORS[slot]=null;WANTED[slot]=0;
+        REPLAN[slot]=null;
         sd.seeds.remove(slot);
     }
 
@@ -523,13 +537,12 @@ public final class CampaignCitySiege {
         SiegeInfantry.suppress(l,slot);
     }
 
-    /** The siege state of a town: in memory, or loaded from the save (null when there is no siege or its sectors are not ready). */
+    /** Restore the layout and the score together before the first tick after a reload. */
     private static SiegeCity city(CampaignCityData cd, CampaignSiegeData sd, int slot) {
         if (CITY[slot] != null) return CITY[slot];
         int[] saved = sd.siege.get(slot);
         if (saved == null) return null;
-        SiegeSectors sec = SECTORS[slot] != null ? SECTORS[slot] : cutFromSeeds(sd, cd, slot);
-        if (sec == null) return null;
+        SiegeSectors sec = cutFromSeeds(sd,cd,slot);
         SiegeCity city = SiegeCity.of(slot, capital(cd, slot), sec, cd.x[slot], cd.z[slot], cd.seed[slot]);
         city.conquest=!sd.raid.defending(slot);
         city.headquarters(cd.x[slot],cd.z[slot],cd.radius[slot],0);
@@ -538,67 +551,73 @@ public final class CampaignCitySiege {
         CITY[slot] = city;
         if (!HOUSES.containsKey(slot)) {
             CityPlan plan = CampaignCityBuild.planOf(slot);
-            indexHouses(slot, plan == null ? CampaignCityBuild.replan(cd, slot) : CompletableFuture.completedFuture(plan));
+            indexHouses(slot, plan == null ? requestPlan(cd,slot) : CompletableFuture.completedFuture(plan));
         }
         return city;
     }
 
-    /** Reuse the town plan where available, otherwise use the same axes without street snapping. */
-    private static SiegeSectors sectors(CampaignSavedData d, CampaignCityData cd, CampaignSiegeData sd, int slot) {
-        if (SECTORS[slot] != null) return SECTORS[slot];
-        SiegeSectors fromSeeds = cutFromSeeds(sd, cd, slot);
-        if (fromSeeds != null || PREP[slot] != null) return fromSeeds;
-        if (WANTED[slot] == 0) WANTED[slot] = Math.max(1, d.clock);
-        int cx = cd.x[slot], cz = cd.z[slot], r = cd.radius[slot], level = cd.ey[slot];
-        double angle=APPROACH.getOrDefault(slot,0d);
+    // A late street map can still populate the house index, never move live objectives.
+    static SiegeSectors sectors(CampaignSavedData d, CampaignCityData cd, CampaignSiegeData sd,
+                                int slot, boolean immediate) {
+        if (SECTORS[slot] != null || sd.seeds.containsKey(slot)) return cutFromSeeds(sd,cd,slot);
         CityPlan plan = CampaignCityBuild.planOf(slot);
-        if (plan == null && REPLAN[slot] != null && REPLAN[slot].isDone()) {
-            try { plan = REPLAN[slot].join(); } catch (RuntimeException e) { RadarAddonMod.LOGGER.error("[Siege] town {} re-plan failed", slot, e); }
-            REPLAN[slot] = null;
+        if (plan == null && REPLAN[slot] == null) {
+            WANTED[slot] = d.clock;
+            REPLAN[slot] = requestPlan(cd,slot);
         }
-        if (plan == null && !REPLAN_ASKED[slot]) {
-            REPLAN_ASKED[slot] = true;
-            REPLAN[slot] = CampaignCityBuild.replan(cd, slot);   // null: no snapshot, or built by another planner version
-        }
-        if (plan != null) {
-            CityPlan from = plan;
-            indexHouses(slot, CompletableFuture.completedFuture(from));
-            PREP[slot]=CompletableFuture.supplyAsync(()->SiegeSectors.circles(SiegeSeeds.layout(from,cx,cz,r,level,angle)),CampaignCityBuild.pool());
-            return null;
-        }
-        if (REPLAN[slot] != null || d.clock - WANTED[slot] < PLAN_WAIT) return null;
-        PREP[slot]=CompletableFuture.supplyAsync(()->SiegeSectors.circles(SiegeSeeds.layout(null,cx,cz,r,level,angle)),CampaignCityBuild.pool());
-        return null;
-    }
-
-    /** Sectors from the saved seeds (cut once on the planner pool, then cached); null while cutting or without saved seeds. */
-    private static SiegeSectors cutFromSeeds(CampaignSiegeData sd, CampaignCityData cd, int slot) {
-        if (SECTORS[slot] != null) return SECTORS[slot];
-        CompletableFuture<SiegeSectors> f = PREP[slot];
-        if (f != null) {
-            if (!f.isDone()) return null;
-            PREP[slot] = null;
-            try {
-                SiegeSectors sec = f.join();
-                if (sec.zones.isEmpty()) { RadarAddonMod.LOGGER.warn("[Siege] town {} cut gave no sectors", slot); return null; }
-                SECTORS[slot] = sec;
-                if (!sd.seeds.containsKey(slot)) { sd.seeds.put(slot, SiegeSeeds.pack(sec.zones)); sd.setDirty(); }
-                return sec;
-            } catch (RuntimeException e) {
-                RadarAddonMod.LOGGER.error("[Siege] town {} sector cut failed", slot, e);
-                return null;
+        CompletableFuture<CityPlan> pending = REPLAN[slot];
+        if (plan == null && pending != null) {
+            if (!immediate && !pending.isDone() && d.clock - WANTED[slot] < PLAN_WAIT) return null;
+            if (pending.isDone()) {
+                try { plan = pending.join(); }
+                catch (RuntimeException e) {
+                    LAYOUT_LOG.warn("[Siege] town {} street plan failed, using geometric layout",slot,e);
+                    pending = null;
+                }
+            } else if (!immediate) {
+                LAYOUT_LOG.warn("[Siege] town {} street plan pending for {} ticks, using geometric layout",slot,d.clock-WANTED[slot]);
             }
         }
-        int[] state=sd.siege.get(slot);
-        if(state!=null && state.length>0 && state[0]==1 && !sd.raid.defending(slot)){
-            var seeds=SiegeSeeds.fallback(cd.x[slot],cd.z[slot],cd.radius[slot],cd.ey[slot]);
-            sd.seeds.put(slot,SiegeSeeds.pack(seeds));
-            sd.setDirty();
+        REPLAN[slot] = null;
+        int x=cd.x[slot], z=cd.z[slot], r=cd.radius[slot], y=cd.ey[slot];
+        double angle=APPROACH.getOrDefault(slot,0d);
+        SiegeSectors sec;
+        try {
+            sec = SiegeSectors.circles(SiegeSeeds.layout(plan,x,z,r,y,angle));
+        } catch (RuntimeException e) {
+            LAYOUT_LOG.warn("[Siege] town {} objective layout failed, using geometric layout",slot,e);
+            sec = SiegeSectors.circles(SiegeSeeds.layout(null,x,z,r,y,angle));
         }
-        List<SiegeZone> seeds=SiegeSeeds.unpack(sd.seeds.get(slot));
-        if(seeds.isEmpty())return null;
-        PREP[slot]=CompletableFuture.supplyAsync(()->SiegeSectors.circles(seeds),CampaignCityBuild.pool());
-        return null;
+        saveLayout(sd,slot,sec);
+        indexHouses(slot,plan == null ? pending : CompletableFuture.completedFuture(plan));
+        return sec;
+    }
+
+    private static CompletableFuture<CityPlan> requestPlan(CampaignCityData cd, int slot) {
+        try { return CampaignCityBuild.replan(cd,slot); }
+        catch (RuntimeException e) {
+            LAYOUT_LOG.warn("[Siege] town {} cannot request street map, using geometric layout",slot,e);
+            return null;
+        }
+    }
+
+    private static void saveLayout(CampaignSiegeData sd,int slot,SiegeSectors sec) {
+        SECTORS[slot]=sec;
+        sd.seeds.put(slot,SiegeSeeds.pack(sec.zones));
+        sd.setDirty();
+    }
+
+    static SiegeSectors cutFromSeeds(CampaignSiegeData sd, CampaignCityData cd, int slot) {
+        if (SECTORS[slot] != null) return SECTORS[slot];
+        int[] state=sd.siege.get(slot);
+        boolean legacy=state!=null && state.length>0 && state[0]==1 && !sd.raid.defending(slot);
+        var seeds=SiegeSeeds.unpack(sd.seeds.get(slot));
+        if(!legacy && SiegeCity.matchesObjectives(seeds,state)) return SECTORS[slot]=SiegeSectors.circles(seeds);
+        LAYOUT_LOG.warn("[Siege] town {} restoring missing or legacy objectives from headquarters",slot);
+        var restored=SiegeCity.restoreObjectives(state,cd.x[slot],cd.z[slot],cd.radius[slot],cd.ey[slot]);
+        var sec=SiegeSectors.circles(restored);
+        saveLayout(sd,slot,sec);
+        return sec;
     }
 
     private static boolean anotherSiege(CampaignSiegeData sd, int slot) {
@@ -681,8 +700,7 @@ public final class CampaignCitySiege {
     }
 
     private static void run(ServerLevel l, CampaignSavedData d, CampaignCityData cd, CampaignSiegeData sd, int slot, SiegeCity city) {
-        SiegeSectors sec = SECTORS[slot];
-        if (sec == null) return;
+        SiegeSectors sec = cutFromSeeds(sd,cd,slot);
         Vec3 c = centre(cd, slot);
         int r = cd.radius[slot];
         Map<UUID, Integer> town = TOWN.computeIfAbsent(slot, k -> new HashMap<>());
@@ -857,6 +875,7 @@ public final class CampaignCitySiege {
         CampaignLift.endTown(l,slot);
         OperationBoard.get(l).end(slot);
         APPROACH.remove(slot);
+        REPLAN[slot]=null;
         if (won && sd.taken.add(slot)) sd.fronts.capture(slot);
         sd.territory.sync(sd);
         sd.interceptor[slot]=0;
@@ -1002,8 +1021,7 @@ public final class CampaignCitySiege {
 
     /**
      * PL-016 S5: the town's siege is running by the save - city_siege on, a siege saved for the town and the town not taken. Unlike
-     * {@link #besieged} it holds across a reload while the town's sectors are cut again on the planner pool (11-12 audit: a busy pool
-     * could keep besieged() false past the board's 60 s and send every defender home).
+     * {@link #besieged} it also holds before the first tick after a reload.
      */
     public static boolean running(ServerLevel l, CampaignSavedData d, int slot) {
         if (!enabled(d) || slot < 0 || slot >= MAX_SLOTS) return false;
@@ -1018,7 +1036,7 @@ public final class CampaignCitySiege {
     private static void indexHouses(int slot, CompletableFuture<CityPlan> plan) {
         if (plan == null || HOUSES.containsKey(slot)) return;
         HOUSES.put(slot, plan.thenApplyAsync(SiegeHouses::new, CampaignCityBuild.pool()).exceptionally(e -> {
-            RadarAddonMod.LOGGER.warn("[Siege] no house map for {}", slot, e);
+            LAYOUT_LOG.warn("[Siege] no house map for {}", slot, e);
             return null;
         }));
     }
@@ -1176,8 +1194,7 @@ public final class CampaignCitySiege {
         }
         if (pick < 0) return "§c没有可攻的主城（还没有建成的城，或全部已攻下）" + note;
         if (CITY[pick] != null) return "§e" + townName(cd, pick) + "（城位 " + pick + "）已在攻城中" + note;
-        CampaignSite contest = CampaignFront.current(d);
-        if (contest != null) return "§c据点 #" + contest.id + " 正在争夺（同一时间只打一场），等它结束再测" + note;
+        if(OperationBoard.get(l).active()>=0)return "§c已有攻城计划正在施行";
         int other = activeSlot();
         if (other >= 0) return "§c" + townName(cd, other) + "（城位 " + other + "）正在攻城，先 /campaign siege end" + note;
         FORCED.add(pick);
@@ -1185,7 +1202,7 @@ public final class CampaignCitySiege {
         boolean now = begin(l, d, cd, sd, pick);
         if (now) FORCED.remove(pick);
         int x = cd.x[pick], z = cd.z[pick], y = cd.ey[pick] + 40;
-        return (now ? "§a" + townName(cd, pick) + "（城位 " + pick + "）攻城开始" : "§e" + townName(cd, pick) + "（城位 " + pick + "）区块切分中，最多约 15 秒后自动开打")
+        return (now ? "§a" + townName(cd, pick) + "（城位 " + pick + "）攻城开始" : "§e" + townName(cd, pick) + "（城位 " + pick + "）划分城区中，最多约 3 秒后自动开打")
                 + "，城心 " + x + ", " + z + "，传送：/tp @s " + x + " " + y + " " + z + note;
     }
 
@@ -1317,11 +1334,7 @@ public final class CampaignCitySiege {
         if(!enabled(d)){d.config.values.put("city_siege",1d);d.setDirty();}
         double angle=best<.01 ? Math.toRadians(p.getYRot()+90) : Math.atan2(at.z-cd.z[slot],at.x-cd.x[slot]);
         startLayout(sd,slot,angle);
-        // For a local command the plan may be cold. Use the same deterministic layout immediately.
-        var zones=SiegeSeeds.layout(CampaignCityBuild.planOf(slot),cd.x[slot],cd.z[slot],cd.radius[slot],cd.ey[slot],angle);
-        SECTORS[slot]=SiegeSectors.circles(zones);
-        sd.seeds.put(slot,SiegeSeeds.pack(zones));
-        if(!begin(l,d,cd,sd,slot))return "§c城区布局尚未就绪";
+        if(!begin(l,d,cd,sd,slot,true))return "§c城区布局尚未就绪";
         return "§a已开启 "+townName(cd,slot)+" · 城位 "+slot;
     }
 
@@ -1360,7 +1373,6 @@ public final class CampaignCitySiege {
             sd.taken.add(slot);
             sd.fronts.capture(slot);
         }
-        PREP[slot]=null;WANTED[slot]=0;
         finish(l, d, sd, slot, false);
         for(var u:new ArrayList<>(d.units.values())){
             if(CampaignSiegeTanks.siege(u) && com.yourname.radaraddon.campaign.siege.SiegeTankPlan.zoneOf(u.group)==slot)
@@ -1510,7 +1522,7 @@ public final class CampaignCitySiege {
         if(u.hostile!=null){
             var p=l.getServer().getPlayerList().getPlayer(u.hostile);
             return p!=null && p.serverLevel()==l && CampaignIntel.airborne(l,p)
-                && CampaignIntel.airTargetShip(l,p)==id && !CampaignIntel.exempt(CampaignSavedData.get(l),p)?id:0;
+                && CampaignIntel.airTargetShip(l,p)==id && participant(p)?id:0;
         }
         for(var s:AirSupportOps.all())if(s.cityMission==siegeSlot(u) && s.shipId==id)return id;
         return 0;
@@ -1535,7 +1547,7 @@ public final class CampaignCitySiege {
         active.hostile=null;
         Vec3 at=center.add(0,225,0);
         for(var p:l.players()){
-            if(CampaignIntel.exempt(d,p) || d.air.protectedPlayer(d,p) || !CampaignIntel.airborne(l,p))continue;
+            if(!participant(p) || d.air.protectedPlayer(d,p) || !CampaignIntel.airborne(l,p))continue;
             long id=CampaignIntel.airTargetShip(l,p);
             Vec3 pos=CampaignIntel.playerPos(p);
             double r=CampaignFront.flat(pos,center);
@@ -1698,20 +1710,28 @@ public final class CampaignCitySiege {
 
     // ---------------- players, pay, words ----------------
 
-    /** Players (not exempt) within r of c, horizontally. */
+    private static boolean excluded(ServerPlayer p) {
+        return p instanceof net.minecraftforge.common.util.FakePlayer || p.isSpectator() || FilmMode.hidden(p);
+    }
+
+    private static boolean participant(ServerPlayer p) {
+        return p.isAlive() && !excluded(p);
+    }
+
+    /** Players within r of c, horizontally. */
     private static List<ServerPlayer> players(ServerLevel l, CampaignSavedData d, Vec3 c, double r) {
         List<ServerPlayer> out = new ArrayList<>();
         for (ServerPlayer p : l.players()) {
-            if (!p.isAlive() || p instanceof net.minecraftforge.common.util.FakePlayer || CampaignIntel.exempt(d, p)) continue;
+            if (!participant(p)) continue;
             if (CampaignFront.flat(CampaignIntel.playerPos(p), c) <= r) out.add(p);
         }
         return out;
     }
 
     /** Deaths and health lost since the last look, for the director (players only; vehicle damage is not counted yet). */
-    private static void watchHealth(ServerLevel l, CampaignSavedData d) {
+    private static void watchHealth(ServerLevel l) {
         for (ServerPlayer p : l.players()) {
-            if (CampaignIntel.exempt(d, p)) continue;
+            if (excluded(p)) continue; // Keep the transition to dead visible to the director.
             UUID id = p.getUUID();
             boolean dead = p.isDeadOrDying();
             if (dead && DEAD.add(id)) deaths++;

@@ -19,7 +19,7 @@ public final class SoldierFlourish {
         if(node<0||weight<=0)return;
         int i=node*9+3+axis;
         float diff=degrees-r.rests[node*3+axis]-r.frame[i];
-        r.frame[i]+=weight*(diff-360*Math.round(diff/360));
+        r.frame[i]+=weight*SoldierBlend.wrap(diff);
     }
     static void arm(SoldierRigState r,int node,float x,float y,float z,float weight) {
         angle(r,node,0,x,weight);angle(r,node,1,y,weight);angle(r,node,2,z,weight);
@@ -206,7 +206,7 @@ public final class SoldierFlourish {
         if(r.spine<0 || r.flat>0 || r.rush<=0)return;
         int i=r.spine*9+3;
         float angle=r.frame[i]+r.rests[r.spine*3];
-        angle-=360*Math.round(angle/360);
+        angle=SoldierBlend.wrap(angle);
         float correction=Math.max(0,-17-angle)*smooth(r.rush*2);
         r.frame[i]+=correction;
         add(r,r.proneNodes[7],-correction,0,0);

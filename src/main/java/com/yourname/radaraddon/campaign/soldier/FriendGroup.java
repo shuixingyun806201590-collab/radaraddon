@@ -2,6 +2,7 @@ package com.yourname.radaraddon.campaign.soldier;
 
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.campaign.CampaignIntel;
+import com.yourname.radaraddon.campaign.LandingRules;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -45,7 +46,7 @@ public final class FriendGroup implements SoldierGroup {
     // ---------------- register ----------------
 
     /** The player's soldiers loaded in this level (read only). */
-    static List<FriendlySoldier> all(ServerLevel l) {
+    public static List<FriendlySoldier> all(ServerLevel l) {
         Map<UUID, List<FriendlySoldier>> m = REG.get(l);
         if (m == null) return Collections.emptyList();
         List<FriendlySoldier> out = new ArrayList<>();
@@ -457,9 +458,35 @@ public final class FriendGroup implements SoldierGroup {
         return spawn(p,want,null);
     }
 
+    public static boolean canLand(ServerPlayer p){
+        // A nearby hull's expanded bounds may still cover a player already standing on the beach.
+        return SoldierWhere.inWorld(p.getX(),p.getZ())
+                && LandingRules.standing(p.onGround(),p.isPassenger(),p.isSwimming(),p.isUnderWater());
+    }
+
+    private static boolean reserve(ServerLevel l,List<BlockPos> sites,int x,int y,int z){
+        BlockPos q=new BlockPos(x,y,z);
+        if(y<=l.getMinBuildHeight() || y+1>=l.getMaxBuildHeight() || !l.getWorldBorder().isWithinBounds(q)
+                || l.getChunkSource().getChunkNow(x>>4,z>>4)==null || !l.isPositionEntityTicking(q))return false;
+        for(BlockPos used:sites)if(used.getX()==x && used.getZ()==z)return false;
+        var floor=l.getBlockState(q.below());
+        if(!floor.isFaceSturdy(l,q.below(),net.minecraft.core.Direction.UP)
+                || SoldierContent.FRIENDLY.isBlockDangerous(floor))return false;
+        for(int i=0;i<2;i++){
+            var pos=q.above(i);
+            var cell=l.getBlockState(pos);
+            var fluid=cell.getFluidState();
+            if(!cell.getCollisionShape(l,pos).isEmpty() || SoldierContent.FRIENDLY.isBlockDangerous(cell)
+                    || !fluid.isEmpty() && (i!=0 || !fluid.is(net.minecraft.tags.FluidTags.WATER)))return false;
+        }
+        if(!l.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class,
+                new net.minecraft.world.phys.AABB(x,y,z,x+1,y+2,z+1)).isEmpty())return false;
+        return sites.add(q);
+    }
+
     public static int land(ServerPlayer p,int want){
         int[] deployed={0};
-        spawn(p,want,deployed);
+        spawn(p,want,deployed,null,-1,true);
         return deployed[0];
     }
 
@@ -467,19 +494,19 @@ public final class FriendGroup implements SoldierGroup {
         return spawn(p,want,deployed,null);
     }
     static FriendReply spawn(ServerPlayer p, int want,int[] deployed,SquadTemplate template) {
-        return spawn(p,want,deployed,template,-1);
+        return spawn(p,want,deployed,template,-1,false);
     }
 
     public static boolean exercise(ServerPlayer p,int index){
         int[] made={0};
-        spawn(p,SQUAD,made,null,index);
+        spawn(p,SQUAD,made,null,index,false);
         return made[0]>0;
     }
 
-    private static FriendReply spawn(ServerPlayer p,int want,int[] deployed,SquadTemplate template,int exercise){
+    private static FriendReply spawn(ServerPlayer p,int want,int[] deployed,SquadTemplate template,int exercise,boolean landing){
         if (!(p.level() instanceof ServerLevel l) || !com.yourname.radaraddon.vs2.VS2ReflectionHelper.isLiveMinecraftLevel(l)) return new FriendReply("radaraddon.soldier.squad.no_level");
         if (SoldierContent.FRIENDLY == null) return new FriendReply("radaraddon.soldier.squad.no_entity");
-        if (seated(p)) return new FriendReply("radaraddon.soldier.squad.seated");
+        if (landing ? !canLand(p) : seated(p)) return new FriendReply("radaraddon.soldier.squad.seated");
         int n = exercise>=0?want:FriendRules.room(countOwner(p.getUUID())+com.yourname.radaraddon.campaign.RegionOrders.remote(l,p.getUUID(),-1),
             countAll()+com.yourname.radaraddon.campaign.RegionOrders.remote(l,null,-1),want);
         if (n <= 0) return new FriendReply("radaraddon.soldier.squad.full", PER_OWNER, ALL);
@@ -487,19 +514,30 @@ public final class FriendGroup implements SoldierGroup {
         Vec3 look = p.getLookAngle();
         double hx = look.x, hz = look.z, len = Math.hypot(hx, hz);
         if (len < 1e-3) { hx = 0; hz = 1; } else { hx /= len; hz /= len; }
+        List<BlockPos> sites=landing?new ArrayList<>(n):null;
+        if(landing){
+            LandingRules.search(p.getX(),p.getBlockY(),p.getZ(),hx,hz,n,(x,y,z)->reserve(l,sites,x,y,z));
+            n=sites.size();
+        }
         int made = 0;
         int exerciseId=exercise>=0?FriendRules.nextSquadId():-1;
         for (int i = 0; i < n; i++) {
-            int slot=i%SQUAD;
-            double d = 8 + Math.max(0,exercise)*8 + (i / SQUAD) * 6 + SquadLayout.forward(slot), side = SquadLayout.lateral(slot);
-            double x = p.getX() + hx * d - hz * side, z = p.getZ() + hz * d + hx * side;
-            int bx = net.minecraft.util.Mth.floor(x), bz = net.minecraft.util.Mth.floor(z), by = p.getBlockY();
-            int found = Integer.MIN_VALUE;
-            for (int dy = 3; dy >= -4 && found == Integer.MIN_VALUE; dy--) if (w.standable(bx, by + dy, bz)) found = by + dy;
-            if (found == Integer.MIN_VALUE) continue;
-            if(!l.isPositionEntityTicking(new BlockPos(bx,found,bz)) || !l.getWorldBorder().isWithinBounds(new BlockPos(bx,found,bz))
-                    || !l.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class,
-                        new net.minecraft.world.phys.AABB(bx,found,bz,bx+1,found+2,bz+1)).isEmpty())continue;
+            int bx,bz,found;
+            if(landing){
+                BlockPos q=sites.get(i);
+                bx=q.getX(); bz=q.getZ(); found=q.getY();
+            }else{
+                int slot=i%SQUAD;
+                double d = 8 + Math.max(0,exercise)*8 + (i / SQUAD) * 6 + SquadLayout.forward(slot), side = SquadLayout.lateral(slot);
+                double x = p.getX() + hx * d - hz * side, z = p.getZ() + hz * d + hx * side;
+                bx = net.minecraft.util.Mth.floor(x); bz = net.minecraft.util.Mth.floor(z); int by = p.getBlockY();
+                found = Integer.MIN_VALUE;
+                for (int dy = 3; dy >= -4 && found == Integer.MIN_VALUE; dy--) if (w.standable(bx, by + dy, bz)) found = by + dy;
+                if (found == Integer.MIN_VALUE) continue;
+                if(!l.isPositionEntityTicking(new BlockPos(bx,found,bz)) || !l.getWorldBorder().isWithinBounds(new BlockPos(bx,found,bz))
+                        || !l.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class,
+                            new net.minecraft.world.phys.AABB(bx,found,bz,bx+1,found+2,bz+1)).isEmpty())continue;
+            }
             FriendlySoldier s = SoldierContent.FRIENDLY.create(l);
             if (s == null) continue;
             s.owner = p.getUUID();

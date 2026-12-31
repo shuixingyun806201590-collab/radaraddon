@@ -141,7 +141,8 @@ public final class SoldierRigRenderer {
         double dx = fresh ? 0 : x - r.lastX, dz = fresh ? 0 : z - r.lastZ;
         r.lastX = x;
         r.lastZ = z;
-        float bodyYaw = Mth.rotLerp(partial, s.yBodyRotO, s.yBodyRot), headYaw = Mth.rotLerp(partial, s.yHeadRotO, s.yHeadRot);
+        float bodyYaw = SoldierBlend.angle(s.yBodyRotO, s.yBodyRot, partial);
+        float headYaw = SoldierBlend.angle(s.yHeadRotO, s.yHeadRot, partial);
         float since = s.tickCount - s.clientChanged() + partial;
         boolean moving = s.walkAnimation.speed() >= 0.01f;
         float[] f = SoldierPose.frame(want, before, since, age, s.walkAnimation.position(partial), !moving);
@@ -158,7 +159,7 @@ public final class SoldierRigRenderer {
         float target = SoldierRig.pelvisTarget(SoldierRigPlan.aims(upperClip), headYaw, bodyYaw);
         r.pelvisYaw = fresh ? target : SoldierBlend.approachYaw(r.pelvisYaw, target, dt, SoldierBlend.YAW_MAX, SoldierBlend.YAW_TAU);
         if (s.getVehicle() instanceof com.yourname.radaraddon.campaign.DeckSeat seat) {
-            r.pelvisYaw = Mth.rotLerp(partial, seat.yRotO, seat.getYRot());
+            r.pelvisYaw = SoldierBlend.angle(seat.yRotO, seat.getYRot(), partial);
             r.legYaw = r.pelvisYaw;
             dx = dz = 0; // vehicle travel is not a stride
         }
@@ -196,7 +197,7 @@ public final class SoldierRigRenderer {
         else if (Float.isNaN(r.staticSince)) r.staticSince = age;
         if (!grenade) lowerClip = SoldierRigPlan.settle(r.lowerClip, lowerClip, Float.isNaN(r.staticSince) ? 0 : age - r.staticSince);
         // SOLDIER-ANIM-P (review: foot slip): the legs turn toward the movement (within +-55) so that it runs along the clip's
-        // axis; held while standing (a planted foot must not pivot), none while lying (SoldierGait.legTarget); the gait's phase
+        // axis. Stopping targets the pelvis through the same rate-limited yaw follower. The gait's phase
         // then advances in the legs' own frame
         boolean steps = speed > SoldierPeekView.SIDE_MOVE;
         // SOLDIER-ANIM2: the legs' yaw is kept in the world (a body turning on the run does not swing the planted foot round)
@@ -319,11 +320,11 @@ public final class SoldierRigRenderer {
         r.proneKick = want == SoldierPose.PRONE ? kick : 0;
         SoldierRig.lean(r.frame, r.spine, -e[1]);   // + side = the soldier's right = model -Rz (model faces -z)
         SoldierRig.apply(r.frame, r.spine, r.torso, e[0], e[2]);
-        SoldierRig.turnLegs(r.frame, r.pelvis, r.spine, r.legOffset);
+        float look = SoldierBlend.wrap(headYaw - bodyYaw);
         float motionDt = first ? -1 : dt;
         if (!dead) {
-            SoldierFlourish.motion(r, want, motionDt, fs[0], fs[1], headYaw - bodyYaw,
-                    Mth.lerp(partial, s.xRotO, s.getXRot()), moving, s.isPassenger(), grenade);
+            SoldierFlourish.motion(r, want, motionDt, fs[0], fs[1], look,
+                    SoldierBlend.angle(s.xRotO, s.getXRot(), partial), moving, s.isPassenger(), grenade);
         }
         float yaw=r.pelvisYaw;
         float climb=-1;
@@ -348,7 +349,7 @@ public final class SoldierRigRenderer {
                 grenade || s.isPassenger());
         if(!dead){
             SoldierTerrain.sample(s,r,age,motionDt,level);
-            s.fieldPose.casualty(s.bleedingOut(),Mth.wrapDegrees(headYaw-bodyYaw));
+            s.fieldPose.casualty(s.bleedingOut(),look);
             s.fieldPose.apply(r,want,s.getUUID().hashCode(),age,motionDt,moving,
                     grenade || s.isPassenger(),s.action.busy(age) || want==SoldierPose.SIGNAL,
                     s.getHealth()/Math.max(1f,s.getMaxHealth()));
@@ -366,7 +367,7 @@ public final class SoldierRigRenderer {
             float blend=SoldierFlourish.smooth(t/.18f)*SoldierFlourish.smooth((1-t)/.16f);
             for (int i=0;i<r.frame.length;i++) {
                 float delta=r.frame[i]-r.climbBase[i];
-                if (i%9>=3 && i%9<=5) delta=Mth.wrapDegrees(delta);
+                if (i%9>=3 && i%9<=5) delta=SoldierBlend.wrap(delta);
                 r.frame[i]=r.climbBase[i]+blend*delta;
             }
         }
@@ -403,6 +404,8 @@ public final class SoldierRigRenderer {
                 s.fieldPose.actionKey(age)*4+(replace?1:0)+(grenade?2:0));
         if(!dead && moving && !grenade && !s.isPassenger() && want==SoldierPose.RUSH && !s.action.busy(age))
             SoldierFlourish.sprintLimit(r);
+        // Compensate once, after every local layer and the inertial spring. A shadow pass reuses the same base.
+        SoldierRig.turnLegs(r.frame, r.pelvis, r.spine, r.legOffset, r.turnScratch);
         boolean masked = SoldierWardrobe.masked(s, base, r.frame);
         boolean dressed = SoldierWardrobe.draw(s, base, r, level, pose, buffers, light, overlay, masked);
         boolean drawn = dressed || SamModels.drawSoldierRig(base, r.frame, level, SoldierLod.EDGE, pose, buffers, light, overlay, masked);

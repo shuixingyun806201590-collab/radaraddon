@@ -2357,11 +2357,11 @@ public final class SoldierChecks {
         check(e[0] == 40 && e[2] == 0, "anim2: dead - no kick");
         e = SoldierRig.extras(40, 10, 0.8f, 0, false);
         check(e[0] == 40 && e[1] == 10 && near(e[2], 0.8, 1e-6), "anim2: standing - all as is");
-        // legs' turn: back to 0 while lying, kept standing, toward the step while stepping in a loop
-        check(SoldierGait.legTarget(40, 10, true, true, 0.1f, SoldierGait.FORWARD, 1, 1) == 10 && SoldierGait.legTarget(40, 10, false, false, 0, SoldierGait.FORWARD, 0, 0) == 40
+        // legs' turn: recenter when idle, follow the step during an active loop
+        check(SoldierGait.legTarget(40, 10, true, true, 0.1f, SoldierGait.FORWARD, 1, 1) == 10 && SoldierGait.legTarget(40, 10, false, false, 0, SoldierGait.FORWARD, 0, 0) == 10
                 && SoldierGait.legTarget(40, 10, true, true, 0, SoldierGait.FORWARD, 1, 0) == 10
                 && Math.abs(SoldierGait.legTarget(40, 10, true, true, 0, SoldierGait.FORWARD, 1, Math.tan(Math.toRadians(20))) - 30) < 1e-3,
-                "anim2: the legs' world yaw - the pelvis' lying, kept standing, the movement's stepping");
+                "anim2: the legs' world yaw - the pelvis' lying and standing, the movement's stepping");
         // a body turning on the run: the legs keep the movement's yaw in the world (the pelvis' turn does not carry them)
         float l0 = SoldierGait.legTarget(0, 0, true, true, 0, SoldierGait.FORWARD, 1, Math.tan(Math.toRadians(30)));
         float l20 = SoldierGait.legTarget(0, 20, true, true, 0, SoldierGait.FORWARD, Math.cos(Math.toRadians(10)), Math.sin(Math.toRadians(10)));
@@ -2407,6 +2407,11 @@ public final class SoldierChecks {
         check(lastAt > 0 && rig.indexOf("SoldierRig.slew(r.last, r.frame") < lastAt && lastAt < rig.indexOf("SoldierRig.extras(")
                 && rig.indexOf("SoldierRig.extras(") < rig.indexOf("SoldierRig.turnLegs(r.frame"),
                 "anim2 contract: the blend base copied after the slew, before twist / lean / kick / legs");
+        int compensate = rig.indexOf("SoldierRig.turnLegs(r.frame");
+        check(rig.contains("SoldierBlend.wrap(headYaw - bodyYaw)")
+                && rig.indexOf("SoldierFlourish.apply(") < compensate && rig.indexOf("s.action.apply(") < compensate
+                && rig.indexOf("s.fieldPose.apply(") < compensate && rig.indexOf("r.inertia.apply(") < compensate
+                && compensate < rig.indexOf("SoldierWardrobe.draw("), "anim2: compensate after local layers and inertia");
         check(rig.contains("int legKind = SoldierRigPlan.legKind(lowerClip);") && rig.contains("SoldierGait.advance(r.phase, legKind,")
                 && rig.contains("r.flat, legKind, fs[0], fs[1])"), "anim2 contract: the legs' turn and phase by the drawn clip (r8)");
         check(rig.contains("r.lowerFromClip = SoldierRigPlan.liveSource(first, r.lowerFrom != null, r.lowerClip);")
@@ -2642,23 +2647,23 @@ public final class SoldierChecks {
             for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) err = Math.max(err, Math.abs(after[i][j] - before[i][j]));
             check(fr[pel * 9 + 4] == -30 && err < 1e-5 && fr[leg * 9 + 4] == 0, "animp: legs turned, spine kept in place (err " + err + ")");
         }
-        for (float sgn : new float[]{1, -1}) {   // review r2 S1: the gimbal-lock branch (the spine ends at y = +-90)
+        for (float sgn : new float[]{1, -1}) {   // A requested 90-degree turn must preserve world aim without entering the singularity.
             float[] fr = new float[2 * 9];
-            fr[9 + 3] = 10; fr[9 + 4] = sgn * 90 - 25; fr[9 + 5] = 7;
+            fr[9 + 3] = 10; fr[9 + 4] = sgn * 65; fr[9 + 5] = 7;
             double[][] before = SoldierRig.mul(SoldierRig.rotZ(fr[9 + 5]), SoldierRig.mul(SoldierRig.rotY(fr[9 + 4]), SoldierRig.rotX(fr[9 + 3])));
             // the pelvis turn that brings Ry to +-90 exactly when Rz = 0: here Rz != 0, so check the whole product only
-            SoldierRig.turnLegs(fr, 0, 1, 25);
+            SoldierRig.turnLegs(fr, 0, 1, sgn * 25);
             double[][] after = SoldierRig.mul(SoldierRig.rotY(fr[4]), SoldierRig.mul(SoldierRig.rotZ(fr[9 + 5]), SoldierRig.mul(SoldierRig.rotY(fr[9 + 4]), SoldierRig.rotX(fr[9 + 3]))));
             double err = 0;
             for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) err = Math.max(err, Math.abs(after[i][j] - before[i][j]));
             float[] g = new float[2 * 9];
-            g[9 + 3] = 10; g[9 + 4] = sgn * 90 - 25;   // Rz = 0: Ry(25) * Ry(+-90 - 25) = Ry(+-90): the lock itself
+            g[9 + 3] = 10; g[9 + 4] = sgn * 65;   // With zero roll, the limit is exact.
             double[][] gb = SoldierRig.mul(SoldierRig.rotY(g[9 + 4]), SoldierRig.rotX(g[9 + 3]));
-            SoldierRig.turnLegs(g, 0, 1, 25);
+            SoldierRig.turnLegs(g, 0, 1, sgn * 25);
             double[][] ga = SoldierRig.mul(SoldierRig.rotY(g[4]), SoldierRig.mul(SoldierRig.rotZ(g[9 + 5]), SoldierRig.mul(SoldierRig.rotY(g[9 + 4]), SoldierRig.rotX(g[9 + 3]))));
             double gerr = 0;
             for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) gerr = Math.max(gerr, Math.abs(ga[i][j] - gb[i][j]));
-            check(err < 1e-5 && gerr < 1e-5 && Math.abs(Math.abs(g[9 + 4]) - 90) < 1e-3, "animp: turnLegs exact at and near the gimbal lock (" + err + ", " + gerr + ", y " + g[9 + 4] + ")");
+            check(err < 1e-5 && gerr < 1e-5 && Math.abs(g[9 + 4] - sgn * 75) < 1e-3 && Math.abs(fr[9 + 4]) <= 75, "animp: paired turn preserves aim below the gimbal lock (" + err + ", " + gerr + ", y " + g[9 + 4] + ")");
         }
         // blend: w > 1 carries on past the target (the overshoot); w == 1 is the target
         float[] fr = {0, 0, 0, 0, 0, 0, 1, 1, 1}, cur = {0, 0, 0, 10, 0, 0, 1, 1, 1}, out = new float[9];

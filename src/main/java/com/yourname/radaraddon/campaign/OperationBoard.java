@@ -196,12 +196,12 @@ final class OperationBoard extends SavedData {
         }
         plan.putBoolean("active",true);
         plan.putInt("left",7200);
-        phase("划分城区",0,0);
+        plan.remove("phase");
         changed();
     }
-    void phase(String s,int held,int total){
-        if(s.equals(plan.getString("phase"))&&held==plan.getInt("held")&&total==plan.getInt("total"))return;
-        plan.putString("phase",s);plan.putInt("held",held);plan.putInt("total",total);changed();
+    boolean phase(String s,int held,int total){
+        if(s.equals(plan.getString("phase"))&&held==plan.getInt("held")&&total==plan.getInt("total"))return false;
+        plan.putString("phase",s);plan.putInt("held",held);plan.putInt("total",total);changed();return true;
     }
     boolean expired(){
         if(active()<0)return false;

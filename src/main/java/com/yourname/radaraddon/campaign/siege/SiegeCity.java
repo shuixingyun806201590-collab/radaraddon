@@ -265,6 +265,26 @@ public final class SiegeCity {
         return o;
     }
 
+    private static int savedCount(int[] state) {
+        if(state==null || state.length==0 || state[0]!=FORMAT)return 0;
+        int cells=state.length-9-EXTRA;
+        return cells==9 || cells==15 ? cells/3 : 0;
+    }
+
+    public static boolean matchesObjectives(List<SiegeZone> seeds,int[] state) {
+        int n=savedCount(state);
+        return (n==0 || n==seeds.size()) && !seeds.isEmpty() && seeds.size()<=5;
+    }
+
+    /** Keep the stored sector order and axis so that the original tally can be unpacked. */
+    public static List<SiegeZone> restoreObjectives(int[] state,int cx,int cz,int r,int level) {
+        int count=savedCount(state);
+        if(count==0)return SiegeSeeds.fallback(cx,cz,r,level);
+        int hq=state.length-EXTRA;
+        double angle=Math.atan2((double)state[hq+1]-cz,(double)state[hq]-cx);
+        return SiegeSeeds.layout(null,cx,cz,r,level,angle,count);
+    }
+
     /** Restores a packed state; false (and the state left fresh) when it does not fit this town (another format or sector count). */
     public boolean unpack(int[] o) {
         int n=9+3*sectors;

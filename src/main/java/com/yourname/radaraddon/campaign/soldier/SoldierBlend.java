@@ -31,9 +31,15 @@ public final class SoldierBlend {
 
     /** Degrees wrapped to [-180, 180). */
     public static float wrap(float a) {
+        if (a >= -180f && a < 180f) return a;
         float r = (a + 180f) % 360f;
         if (r < 0) r += 360f;
         return r - 180f;
+    }
+
+    static double wrap(double d) {
+        d %= 360;
+        return d >= 180 ? d - 360 : d < -180 ? d + 360 : d;
     }
 
     /** Angle from -> to by the short way, w of the way (0..1). */

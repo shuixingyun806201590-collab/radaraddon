@@ -7,7 +7,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-/** Compact, reproducible objectives in the attack frame. Only the planner thread reads the street map. */
+/** Compact, reproducible objectives in the attack frame. The optional street search is local and bounded. */
 public final class SiegeSeeds {
     public static final int MIN_HOUSES = 8;
     private SiegeSeeds() {}
@@ -21,8 +21,11 @@ public final class SiegeSeeds {
     }
 
     public static List<SiegeZone> layout(CityPlan plan,int cx,int cz,int r,int level,double angle) {
+        return layout(plan,cx,cz,r,level,angle,r<160?3:5);
+    }
+
+    static List<SiegeZone> layout(CityPlan plan,int cx,int cz,int r,int level,double angle,int count) {
         double ax=Math.cos(angle), az=Math.sin(angle);
-        int count=r<160?3:5;
         double front=Math.max(58,Math.min(r*.55,r*1.02-74));
         double wing=Math.max(58,r*.48);
         // In a small town, rotate the two end points off the runway to keep both bases clear.

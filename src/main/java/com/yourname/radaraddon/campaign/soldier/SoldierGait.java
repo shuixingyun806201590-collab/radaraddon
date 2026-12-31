@@ -1,5 +1,7 @@
 package com.yourname.radaraddon.campaign.soldier;
 
+import static com.yourname.radaraddon.campaign.soldier.SoldierBlend.wrap;
+
 /**
  * SOLDIER-ANIM (card 4.4): the legs' clip and phase from the soldier's movement in the pelvis frame. Forward f (along the pelvis'
  * facing) and side s (to its right); theta = atan2(|s|, |f|) folded to 0..90 degrees (walking backwards is still the forward kind).
@@ -61,12 +63,12 @@ public final class SoldierGait {
     /**
      * SOLDIER-ANIM2 (card 3.4): the legs' world yaw to approach (Minecraft degrees) - lying (flat > 0): the pelvis' (no turn: one
      * left on a flat body rolls the legs about it); stepping in a loop clip: the movement's (pelvis + legOffset; f, s in the
-     * pelvis frame); otherwise kept where it is (review r2 S2). Kept in the world, not against the pelvis: a body turning while
+     * pelvis frame). At rest the same yaw follower recenters the feet. World-space targets while moving mean a body turning while
      * it runs (an AI soldier's path, its aim) no longer swings the planted foot round with it (battle2: foot slip in the run).
      */
     public static float legTarget(float currentWorld, float pelvisYaw, boolean steps, boolean loops, float flat, int kind, double f, double s) {
         if (flat > 0) return pelvisYaw;
-        if (!steps || !loops) return currentWorld;
+        if (!steps || !loops) return pelvisYaw;
         if (kind != FORWARD) return pelvisYaw + legOffset(kind, f, s);
         // r8 (scripted run out and back: a start turning round slid 1.3 blocks): a forward clip runs along the movement either way
         // (backwards: the phase runs back) - the legs take the one nearer their own yaw, so the target does not jump 110 degrees as
@@ -79,12 +81,7 @@ public final class SoldierGait {
 
     /** SOLDIER-ANIM2: the legs' turn from the pelvis for a world yaw, within +-LEG_MAX. */
     public static float legOffsetOf(float legWorld, float pelvisYaw) {
-        return (float) Math.max(-LEG_MAX, Math.min(LEG_MAX, wrap(legWorld - pelvisYaw)));
-    }
-
-    private static double wrap(double d) {
-        d %= 360;
-        return d >= 180 ? d - 360 : d < -180 ? d + 360 : d;
+        return (float) Math.max(-LEG_MAX, Math.min(LEG_MAX, SoldierBlend.wrap(legWorld - pelvisYaw)));
     }
 
     /** The phase after moving (f, s) with this kind over a stride of the given length (blocks per full cycle). */
