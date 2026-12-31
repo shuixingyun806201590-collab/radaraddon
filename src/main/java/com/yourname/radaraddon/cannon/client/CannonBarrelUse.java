@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.cannon.client;
 
+import com.yourname.radaraddon.block.SensorDisplayWrench;
 import com.yourname.radaraddon.cannon.AircraftCannonBlockEntity;
 import com.yourname.radaraddon.cannon.CannonSupplyItem;
 import com.yourname.radaraddon.vs2.VsPhysics;
@@ -19,6 +20,8 @@ import net.minecraftforge.fml.common.Mod;
 /** A side ray through an overhanging barrel need not traverse the block containing its mount. */
 @Mod.EventBusSubscriber(modid = "radaraddon", value = Dist.CLIENT)
 public final class CannonBarrelUse {
+    // Reach 8 plus up to 7 blocks along a single axis, or 9.5 along the shifted diagonal.
+    private static final int SEARCH_XZ = 16, SEARCH_RADIUS = 18;
     private final Level level;
     private final Vec3 eye, end;
     private double nearest;
@@ -40,7 +43,8 @@ public final class CannonBarrelUse {
                 || mc.screen != null || mc.level == null
                 || mc.gameMode == null || mc.hitResult == null || !VsPhysics.isLiveLevel(mc.level)) return;
         var held = player.getMainHandItem();
-        if (!held.isEmpty() && !(held.getItem() instanceof CannonSupplyItem)) return;
+        if (!held.isEmpty() && !(held.getItem() instanceof CannonSupplyItem)
+                && (player.isShiftKeyDown() || !SensorDisplayWrench.isWrench(held))) return;
 
         Vec3 eye = player.getEyePosition();
         double reach = Math.min(8, mc.gameMode.getPickRange());
@@ -59,7 +63,7 @@ public final class CannonBarrelUse {
         for (var ship : VsPhysics.clientShips(mc.level)) {
             if (++examined > 128) break;
             var bounds = VsPhysics.worldBounds(ship);
-            if (bounds != null && bounds.distanceToSqr(eye) <= 14 * 14) pick.search(ship);
+            if (bounds != null && bounds.distanceToSqr(eye) <= SEARCH_RADIUS * SEARCH_RADIUS) pick.search(ship);
         }
         if (pick.mount == null) return;
         // Preserve the normal hand, reach, protection and block-use checks. Vanilla validates
@@ -74,17 +78,16 @@ public final class CannonBarrelUse {
         Vec3 from = ship == null ? eye : VsPhysics.pointToLocal(ship, eye, true);
         Vec3 to = ship == null ? end : VsPhysics.pointToLocal(ship, end, true);
         if (from == null || to == null) return;
-        // Only on use, at most nine already-loaded chunks per frame of reference. The longest
-        // muzzle offset plus full travel is 5.25 blocks. No proxy blocks or chunk loads.
+        // Only on use, at most nine already-loaded chunks per frame of reference.
         var origin = BlockPos.containing(from);
-        for (int x = (origin.getX()-14)>>4; x <= (origin.getX()+14)>>4; ++x)
-            for (int z = (origin.getZ()-14)>>4; z <= (origin.getZ()+14)>>4; ++z) {
+        for (int x = (origin.getX()-SEARCH_XZ)>>4; x <= (origin.getX()+SEARCH_XZ)>>4; ++x)
+            for (int z = (origin.getZ()-SEARCH_XZ)>>4; z <= (origin.getZ()+SEARCH_XZ)>>4; ++z) {
                 var chunk = level.getChunkSource().getChunkNow(x, z);
                 if (chunk == null) continue;
                 for (var be : chunk.getBlockEntities().values()) {
                     if (!(be instanceof AircraftCannonBlockEntity gun) || gun.isRemoved()) continue;
                     BlockPos pos = gun.getBlockPos();
-                    if (!pos.closerThan(origin, 15) || (ship != null && VsPhysics.shipAt(level, pos) != ship)) continue;
+                    if (!pos.closerToCenterThan(from, SEARCH_RADIUS) || (ship != null && VsPhysics.shipAt(level, pos) != ship)) continue;
                     var hit = gun.getBlockState().getCollisionShape(level, pos).clip(from, to, pos);
                     if (hit == null || BlockPos.containing(hit.getLocation()).equals(pos)) continue;
                     Vec3 point = ship == null ? hit.getLocation() : VsPhysics.pointToWorld(ship, hit.getLocation(), true);

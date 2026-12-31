@@ -32,6 +32,7 @@ import net.minecraft.world.phys.shapes.*;
 
 public class AircraftCannonBlock extends BaseEntityBlock implements IWrenchTunableMount {
     public static final DirectionProperty FACING = BlockStateProperties.FACING;
+    public static final int SHIFT_LIMIT = 72;
     private final VoxelShape[] barrels = new VoxelShape[6];
 
     public final AircraftCannonProfile profile;
@@ -104,7 +105,7 @@ public class AircraftCannonBlock extends BaseEntityBlock implements IWrenchTunab
     @Override public boolean syncCollision() { return true; }
     @Override public boolean syncMuzzle() { return true; }
     @Override public int range(BlockState state, Direction.Axis axis) {
-        return state.getValue(FACING).getAxis() == axis ? profile.range : 12;
+        return SHIFT_LIMIT;
     }
     @Override public AABB mountBounds(BlockState state) {
         return barrels[state.getValue(FACING).ordinal()].bounds().move(-.5, -.5, -.5);

@@ -29,11 +29,15 @@ public final class BellyTurretCannonBlockEntity extends AircraftCannonBlockEntit
 
     private float rest() { return RcwsMountPose.restYaw(getBlockState().getValue(AircraftCannonBlock.FACING)); }
     private boolean interpolating() { return level!=null && level.isClientSide && level.getGameTime()==updated; }
+    // Use the launcher's transmitted angles for the muzzle and effect axes, preserving the continuous servo state.
+    private BellyTurretAim firingPose() {
+        return level instanceof ServerLevel ? BellyTurretAim.unpack(pose.packed()) : pose;
+    }
     public float yawDegrees(float partial) {
-        return interpolating() ? Mth.lerp(partial,previousYaw,pose.yaw()) : pose.yaw();
+        return interpolating() ? Mth.lerp(partial,previousYaw,pose.yaw()) : firingPose().yaw();
     }
     public float pitchDegrees(float partial) {
-        return interpolating() ? Mth.lerp(partial,previousPitch,pose.pitch()) : pose.pitch();
+        return interpolating() ? Mth.lerp(partial,previousPitch,pose.pitch()) : firingPose().pitch();
     }
     public boolean canFire() { return pose.ready(); }
     public String trackingMode() {

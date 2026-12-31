@@ -74,18 +74,26 @@ public final class CannonPlacementTest {
         check(near(barrel.min(axis), -half) && near(barrel.max(axis), half), "axial bounds " + at);
         check(gun.embeddedBounds(state).getCenter().dot(forward) < -half, "rear housing " + at);
         }
-        int diagonal = RackVisualShift.clamp(state, gun, RackVisualShift.pack(64, -64, 64));
+        int overflow = MountShiftMath.pack(145, -145, 145);
+        int diagonal = RackVisualShift.clamp(state, gun, overflow);
+        check(diagonal != overflow && diagonal == RackVisualShift.pack(72, -72, 72),
+                "reject excess half pixel " + at);
+        // Use a registered holder for ForgeData without starting the mod registration lifecycle.
+        var holder = new net.minecraft.world.level.block.entity.BarrelBlockEntity(BlockPos.ZERO, state);
+        RackVisualShift.writeForge(holder, overflow);
+        check(RackVisualShift.readForge(holder) == diagonal, "limit stored offset " + at);
         for (var d : Direction.Axis.values()) {
-            int range = d == axis ? gun.profile.range : 12;
-            check(gun.range(state, d) == range && Math.abs(MountShiftMath.half(diagonal, d.ordinal())) == 2 * range,
+            check(gun.range(state, d) == 72 && Math.abs(MountShiftMath.half(diagonal, d.ordinal())) == 144,
                     "wrench range on " + d + " " + at);
         }
         Vec3 up = right.cross(forward);
-        for (int sign : new int[]{0, 1, -1}) {
-            // Half pixels on all three axes, with the axial offset beyond the lateral limit.
-            Vec3 halfPixels = forward.scale(sign * 31).add(right.scale(sign * 5)).add(up.scale(-sign * 3));
+        for (int travel : new int[]{0, 31, -31, 143, -143, 144, -144}) {
+            Vec3 halfPixels = forward.scale(travel).add(right.scale(travel)).add(up.scale(-travel));
             int requested = MountShiftMath.pack((int)halfPixels.x, (int)halfPixels.y, (int)halfPixels.z);
             int packed = RackVisualShift.clamp(state, gun, requested);
+            check(packed == requested, "valid diagonal shift " + at);
+            RackVisualShift.writeForge(holder, packed);
+            check(RackVisualShift.readForge(holder) == packed, "ForgeData round trip " + at);
             RackVisualShift.remember(POS, packed);
             Vec3 shift = halfPixels.scale(1.0 / 32);
             check(RackVisualShift.offset(EmptyBlockGetter.INSTANCE, POS).distanceToSqr(shift) < 1.e-12,

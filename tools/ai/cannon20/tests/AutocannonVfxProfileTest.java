@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.cannon.client;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.yourname.radaraddon.aam.RackVisualShift;
 import com.yourname.radaraddon.cannon.*;
 import com.yourname.radaraddon.vs2.ShipAnchorPoint;
 import io.netty.buffer.Unpooled;
@@ -251,6 +252,53 @@ public final class AutocannonVfxProfileTest implements VertexConsumer {
         System.out.println("CannonFxPacket HEAVY fired=2/3, VT fired=0, trailing bytes=0");
     }
 
+    private static void shiftedPorts() {
+        var stream = new FriendlyByteBuf(Unpooled.buffer());
+        int tested = 0;
+        try {
+            for (int pose = 0; pose < 4; pose++) {
+                float yaw = pose * .58f, pitch = pose * -.25f;
+                double scale = pose == 3 ? .68 : 1;
+                Vec3 forward = new Vec3(0, 0, -scale).xRot(pitch).yRot(yaw);
+                Vec3 right = new Vec3(scale, 0, 0).yRot(yaw);
+                Vec3 up = right.cross(forward).normalize().scale(scale);
+                for (int x=-72; x<=72; x+=72) for (int y=-72; y<=72; y+=72) for (int z=-72; z<=72; z+=72) {
+                    Vec3 delta = RackVisualShift.offset(RackVisualShift.pack(x,y,z));
+                    close(delta.distanceTo(new Vec3(x,y,z).scale(1d/16)), 0, "three-axis translation");
+                    Vec3 center = new Vec3(31, 88, -45).add(delta.xRot(pitch).yRot(yaw).scale(scale));
+                    for (var gun : AircraftCannonProfile.values()) {
+                        int n = gun == TWIN ? 2 : gun == ROTARY_20 ? 6 : gun == HEAVY ? 7 : 1;
+                        Vec3 tip = center.add(forward.scale(gun.halfLength/16));
+                        Vec3 expected = gun == BELLY_30
+                                ? tip.subtract(forward.scale(36d/16)).subtract(right.scale(2.3/16)).subtract(up.scale(2.2/16))
+                                : center.subtract(forward.scale((gun.halfLength+6.5)/16))
+                                        .add(right.scale(.9/16)).subtract(up.scale((gun.large()?4.25:3.25)/16));
+                        for (int i=0; i<n; i++) {
+                            double a = i*2*Math.PI/n;
+                            double r = (n==1 ? 0 : n==2 ? -1.7 : n==6 ? 1.36 : 2.5)/16;
+                            Vec3 muzzle = tip.add(right.scale(r*Math.cos(a))).add(up.scale(r*Math.sin(a)));
+                            Vec3 storage = muzzle.subtract(31,88,-45).scale(1/scale);
+                            var at = pose == 3 ? new ShipAnchorPoint(42, storage.x,storage.y,storage.z,muzzle.x,muzzle.y,muzzle.z)
+                                    : ShipAnchorPoint.world(muzzle.x,muzzle.y,muzzle.z);
+                            stream.clear();
+                            CannonFxPacket.encode(new CannonFxPacket(gun,false,at,forward,right,Vec3.ZERO,at.shipId,1,i),stream);
+                            var packet = CannonFxPacket.decode(stream);
+                            check(packet.firstBore()==i && packet.fired()==1 && !stream.isReadable(), "bore codec " + gun);
+                            Vec3 motion = pose == 3 ? new Vec3(1.25, .34, -.72) : Vec3.ZERO;
+                            double[] p = packet.muzzle().resolve((aX,aY,aZ) -> new double[]{
+                                    31+aX*scale+motion.x,88+aY*scale+motion.y,-45+aZ*scale+motion.z});
+                            Vec3 resolved = new Vec3(p[0],p[1],p[2]);
+                            close(resolved.distanceTo(muzzle.add(motion)),0,"shot and flare " + gun);
+                            close(packet.ejectionPort(resolved).distanceTo(expected.add(motion)),0,"stationary port " + gun);
+                            tested++;
+                        }
+                    }
+                }
+            }
+        } finally { stream.release(); }
+        System.out.println("CannonFxPacket PASS " + tested + " shifted muzzle / receiver cases, including final single rounds");
+    }
+
     private static void ricochet() {
         Vec3 hit=new Vec3(0,0,80);
         Vec3 v=new Vec3(8,-2,0);
@@ -334,6 +382,7 @@ public final class AutocannonVfxProfileTest implements VertexConsumer {
         vehicle();
         feedback();
         packets();
+        shiftedPorts();
         ricochet();
         pressure();
         System.out.println("AutocannonVfxProfileTest PASS, pools drained");

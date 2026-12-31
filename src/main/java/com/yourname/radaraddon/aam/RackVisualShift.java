@@ -116,15 +116,24 @@ public final class RackVisualShift {
         else tag.putByte(NBT_HALF, (byte)(packed >> 24 & 7));
     }
 
+    // A carried gun also receives the live level. Its local origin must never share the
+    // world's shift cache with a different block entity at the same coordinates.
+    private static boolean localCannon(BlockEntity be) {
+        return be.getBlockPos().equals(BlockPos.ZERO)
+                && be instanceof com.yourname.radaraddon.cannon.AircraftCannonBlockEntity
+                && ExistingBlockEntities.get(be.getLevel(), BlockPos.ZERO) != be;
+    }
+
     public static void afterNbt(BlockEntity be) {
-        if (be != null && be.getLevel() != null && be.getLevel().isClientSide && mount(be.getBlockState()) != null) {
+        if (be != null && be.getLevel() != null && be.getLevel().isClientSide && mount(be.getBlockState()) != null
+                && !localCannon(be)) {
             remember(be.getBlockPos(), readForge(be));
         }
     }
 
     public static void afterLevel(BlockEntity be) {
         Level level = be.getLevel();
-        if (!VsPhysics.isLiveLevel(level) || mount(be.getBlockState()) == null) return;
+        if (!VsPhysics.isLiveLevel(level) || mount(be.getBlockState()) == null || localCannon(be)) return;
         int packed = readForge(be);
         if (level instanceof ServerLevel sl) {
             RackVisualShiftStorage stored = RackVisualShiftStorage.get(sl);

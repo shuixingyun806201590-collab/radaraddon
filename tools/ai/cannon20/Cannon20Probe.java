@@ -215,7 +215,7 @@ public final class Cannon20Probe {
         var level = tester.serverLevel();
         double length = length();
         var mount = (IWrenchTunableMount) weapon(model());
-        int limit = longBarrel() ? 44 : heavy() || forty() ? 36 : thirty() ? 28 : 24;
+        int limit = 72;
         double diameter = (longBarrel() ? 8.4 : forty() ? 3.2 : heavy() ? 7.5 : twin() ? 2.4 : model() == 1 ? 4 : model() == 2 ? 4.5 : 3) / 16;
         for (Direction d : Direction.values()) {
             var state = level.getBlockState(gun).setValue(BlockStateProperties.FACING, d);

@@ -53,19 +53,21 @@ public final class MountShiftRenderer {
         else if (mc.screen == null && mc.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK)
             pos = hit.getBlockPos();
         else return;
-        if (!mc.level.hasChunkAt(pos)) return;
-        BlockState state = mc.level.getBlockState(pos);
+        int id = edit == null ? 0 : edit.entityId;
+        var target = com.yourname.radaraddon.aam.MountedShiftTarget.find(mc.level, pos, id);
+        if (id != 0 ? target == null : !mc.level.hasChunkAt(pos)) return;
+        BlockState state = target == null ? mc.level.getBlockState(pos) : target.shiftState();
         IWrenchTunableMount mount = RackVisualShift.mount(state);
         if (mount == null || !MESH.tryEnter()) return;
         try {
-            var view = MountShiftView.create(event, mc.level, pos);
+            var view = MountShiftView.create(event, mc.level, pos, id);
             if (view == null) return;
             AABB model = bounds(mc, state, mount);
             AABB body = mount.embeddedBounds(state);
-            Vec3 offset = RackVisualShift.offset(mc.level, pos);
+            Vec3 offset = target == null ? RackVisualShift.offset(mc.level, pos) : RackVisualShift.offset(target.shiftPacked());
             if (edit != null) {
                 edit.aim(view, model.move(offset), body == null ? null : body.move(offset));
-                offset = RackVisualShift.offset(mc.level, pos);
+                offset = target == null ? RackVisualShift.offset(mc.level, pos) : RackVisualShift.offset(target.shiftPacked());
             }
             var shader = RenderSystem.getShader();
             boolean cull = GL11.glIsEnabled(GL11.GL_CULL_FACE);

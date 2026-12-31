@@ -3,6 +3,7 @@ package com.yourname.radaraddon.client;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.aam.RackVisualShift;
 import com.yourname.radaraddon.aam.MountShiftOpen;
+import com.yourname.radaraddon.aam.MountedShiftTarget;
 import com.yourname.radaraddon.block.SensorDisplayWrench;
 import com.yourname.radaraddon.world.ExistingBlockEntities;
 import net.minecraft.ChatFormatting;
@@ -29,19 +30,27 @@ public final class RackVisualShiftClient {
 
 	public static void open(MountShiftOpen packet) {
 		Minecraft mc = Minecraft.getInstance();
-		if (mc.screen != null || !SensorDisplayWrench.held(mc.player) || mc.level == null
-				|| !mc.level.hasChunkAt(packet.pos())) return;
-		var state = mc.level.getBlockState(packet.pos());
+		if (mc.level == null) return;
+		if (packet.reply()) {
+			if (mc.screen instanceof MountShiftScreen edit && edit.entityId == packet.entityId()
+					&& edit.pos.equals(packet.pos())) edit.acknowledge(packet.packed());
+			return;
+		}
+		if (mc.screen != null || !SensorDisplayWrench.held(mc.player)) return;
+		var target = MountedShiftTarget.find(mc.level, packet.pos(), packet.entityId());
+		if (packet.entityId() != 0 ? target == null : !mc.level.hasChunkAt(packet.pos())) return;
+		var state = target != null ? target.shiftState() : mc.level.getBlockState(packet.pos());
 		var mount = RackVisualShift.mount(state);
 		if (mount == null) return;
-		preview(packet.pos(), packet.packed());
-		mc.setScreen(new MountShiftScreen(mc.level, packet.pos(), state, mount, packet.packed()));
+		if (target == null) preview(packet.pos(), packet.packed());
+		else target.applyShift(packet.packed());
+		mc.setScreen(new MountShiftScreen(mc.level, packet.pos(), state, mount, packet.packed(), packet.entityId()));
 	}
 
 	public static void apply(BlockPos pos, int packed) {
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.level == null || pos == null) return;
-		if (mc.screen instanceof MountShiftScreen edit && edit.pos.equals(pos)) edit.acknowledge(packed);
+		if (mc.screen instanceof MountShiftScreen edit && edit.entityId == 0 && edit.pos.equals(pos)) edit.acknowledge(packed);
 		else preview(pos, packed);
 	}
 

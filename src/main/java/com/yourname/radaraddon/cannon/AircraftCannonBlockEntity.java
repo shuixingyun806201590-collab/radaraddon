@@ -50,7 +50,7 @@ public class AircraftCannonBlockEntity extends BlockEntity {
         profile = ((AircraftCannonBlock)state.getBlock()).profile;
         belt = new CannonMagazine(profile);
         cycle = new CannonCycle(profile);
-        bounds = new AABB(pos).inflate(profile.range >= 36 ? 7 : 5);
+        bounds = new AABB(pos).inflate(AircraftCannonBlock.SHIFT_LIMIT / 16d + (profile.range >= 36 ? 5 : 4));
         checkMin = pos.offset(-2, 0, -2);
         checkMax = pos.offset(2, 0, 2);
     }
@@ -370,17 +370,6 @@ public class AircraftCannonBlockEntity extends BlockEntity {
                 .add(((AircraftCannonBlock)state.getBlock()).muzzleOffset(state));
     }
 
-    private Vec3 bore(Vec3 muzzle, Vec3 right, Vec3 up) {
-        if (profile == AircraftCannonProfile.TWIN) return muzzle.add(right.scale((sequence % 2 == 0 ? -1.7 : 1.7)/16));
-        if (profile == AircraftCannonProfile.ROTARY_20) {
-            double angle = (sequence % 6) * Math.PI / 3;
-            return muzzle.add(right.scale(1.36/16 * Math.cos(angle))).add(up.scale(1.36/16 * Math.sin(angle)));
-        }
-        if (profile != AircraftCannonProfile.HEAVY) return muzzle;
-        double angle = (sequence % 7) * (2 * Math.PI / 7);
-        return muzzle.add(right.scale(2.5/16 * Math.cos(angle))).add(up.scale(2.5/16 * Math.sin(angle)));
-    }
-
     private void fire(ServerLevel server, BlockState state, int planned, Direction nose,
                       Entity mount, float extraSpread, MountedCannonTransform transform) {
         Direction facing = state.getValue(AircraftCannonBlock.FACING);
@@ -423,9 +412,10 @@ public class AircraftCannonBlockEntity extends BlockEntity {
                 ? (mount.getControllingPassenger() instanceof Player player ? player.getUUID() : null)
                 : (ship == null ? null : SeatCannonControl.firingPilot(server,shipId));
         double spreadExtra = Float.isFinite(extraSpread) ? Math.max(0, extraSpread) : 0;
+        int bores = CannonBores.count(profile), firstBore = sequence % bores;
         int fired = 0;
         for (int i = 0; i < planned; i++) {
-            Vec3 muzzle = bore(local, right, up);
+            Vec3 muzzle = bores == 1 ? local : local.add(CannonBores.offset(profile, sequence % bores, right, up));
             if (point == null) source = muzzle;
             CannonAmmo type = nextAmmo();
             Vec3 velocity;
@@ -484,7 +474,7 @@ public class AircraftCannonBlockEntity extends BlockEntity {
         Vec3 worldRight = ship == null ? right : VsPhysics.directionToWorld(ship, right, false);
         Vec3 drift = ship == null ? Vec3.ZERO : VsPhysics.pointVelocity(ship, point).scale(.05);
         if (finite(worldAxis) && finite(worldRight) && finite(drift))
-            new CannonFxPacket(profile, false, anchor(ship, source, point), worldAxis.normalize(), worldRight.normalize(), drift, shipId, fired)
+            new CannonFxPacket(profile, false, anchor(ship, source, point), worldAxis, worldRight, drift, shipId, fired, firstBore)
                     .broadcast(server);
         if (rounds() == 0) {
             if (mount == null) action(server, CannonAudioPacket.EMPTY);

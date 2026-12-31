@@ -13,7 +13,21 @@ import net.minecraftforge.network.NetworkEvent;
 
 /** One client effect per firing tick, independent of the number of shells in the volley. */
 public record CannonFxPacket(AircraftCannonProfile gun, boolean airburst, ShipAnchorPoint muzzle,
-                             Vec3 forward, Vec3 right, Vec3 velocity, long sourceShip, int fired) {
+                             Vec3 forward, Vec3 right, Vec3 velocity, long sourceShip, int fired, int firstBore) {
+    public CannonFxPacket {
+        if (airburst ? fired != 0 || firstBore != 0 : fired < 1 || fired > gun.volley
+                || firstBore < 0 || firstBore >= CannonBores.count(gun))
+            throw new IllegalArgumentException("Invalid cannon volley");
+    }
+
+    public CannonFxPacket(AircraftCannonProfile gun, boolean airburst, ShipAnchorPoint muzzle,
+                          Vec3 forward, Vec3 right, Vec3 velocity, long sourceShip, int fired) {
+        this(gun, airburst, muzzle, forward, right, velocity, sourceShip, fired, 0);
+    }
+
+    public Vec3 ejectionPort(Vec3 resolvedMuzzle) {
+        return CannonBores.port(gun, firstBore, resolvedMuzzle, forward, right);
+    }
     public CannonFxPacket(AircraftCannonProfile gun, boolean airburst, ShipAnchorPoint muzzle,
                           Vec3 forward, Vec3 right, Vec3 velocity, long sourceShip) {
         this(gun, airburst, muzzle, forward, right, velocity, sourceShip, airburst ? 0 : gun.volley);
@@ -39,7 +53,7 @@ public record CannonFxPacket(AircraftCannonProfile gun, boolean airburst, ShipAn
         b.writeBoolean(p.airburst);
         ShipAnchorCodec.write(b, p.muzzle);
         if (p.airburst) b.writeLong(p.sourceShip);
-        else b.writeByte(p.fired);
+        else b.writeByte(p.fired | p.firstBore << 5);
         vector(b, p.forward);
         vector(b, p.right);
         vector(b, p.velocity);
@@ -51,9 +65,8 @@ public record CannonFxPacket(AircraftCannonProfile gun, boolean airburst, ShipAn
         var source = ShipAnchorCodec.read(b);
         if (!source.sane()) throw new IllegalArgumentException("Invalid cannon effect origin");
         long ship = burst ? b.readLong() : source.shipId;
-        int fired = burst ? 0 : b.readUnsignedByte();
-        if (!burst && (fired < 1 || fired > gun.volley)) throw new IllegalArgumentException("Invalid volley size");
-        return new CannonFxPacket(gun, burst, source, vector(b), vector(b), vector(b), ship, fired);
+        int volley = burst ? 0 : b.readUnsignedByte();
+        return new CannonFxPacket(gun, burst, source, vector(b), vector(b), vector(b), ship, volley & 31, volley >>> 5);
     }
 
     public static void handle(CannonFxPacket packet, Supplier<NetworkEvent.Context> supplier) {

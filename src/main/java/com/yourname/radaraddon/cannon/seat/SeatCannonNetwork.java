@@ -11,7 +11,7 @@ import net.minecraftforge.network.NetworkRegistry;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 public final class SeatCannonNetwork {
-    private static final String VERSION = "9";
+    private static final String VERSION = "10";
     static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
             new ResourceLocation("radaraddon", "seat_cannon"), () -> VERSION,
             VERSION::equals, VERSION::equals);

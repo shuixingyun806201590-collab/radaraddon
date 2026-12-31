@@ -107,7 +107,7 @@ public final class CannonEffects {
         double cabin = CannonShake.cabinGain(seated, inside, optics && FlightPhotoWeapons.cannonDirect());
         int mm = packet.gun().caliberMm;
         double side = distance < 1e-5 || packet.airburst() ? 1
-                : 1 - Math.abs(offset.dot(packet.forward()) / distance);
+                : 1 - Math.abs(offset.dot(packet.forward().normalize()) / distance);
         boolean cradle = packet.gun() == AircraftCannonProfile.BELLY_30 && !packet.airburst();
         if (cradle) mm = 20; // Isolated cradle uses the shorter two-tick envelope.
         double peak = CannonShake.strength(mm, packet.gun().volley, packet.airburst(), distance, side);
@@ -126,9 +126,7 @@ public final class CannonEffects {
         CannonSurfaceFx.fire(packet, origin, bore, right);
         // Brass has an independent budget. One volley can eject several cases even when smoke is full.
         boolean cradle = gun == AircraftCannonProfile.BELLY_30;
-        Vec3 port = cradle ? origin.subtract(bore.scale(36.0/16)).subtract(right.scale(2.3/16)).subtract(up.scale(2.2/16))
-                : origin.subtract(bore.scale((gun.halfLength*2 + 6.5)/16))
-                .add(right.scale(.9/16)).subtract(up.scale((gun.large() ? 4.25 : 3.25)/16));
+        Vec3 port = packet.ejectionPort(origin);
         for (int i = 0; i < packet.fired(); ++i) {
             Vec3 toss = up.scale(-vary(.19)).add(right.scale(vary(cradle ? -.16 : .21))).add(bore.scale(noise()*.1));
             CannonPuff shell = spawn(CASE, port, toss, drift, CannonCasings.LIFE, fx.caseLength(), 1, .973);

@@ -92,15 +92,15 @@ public final class MountShiftTest {
             check(MountShiftMath.pack(2*x,2*y,2*z) == old, "legacy");
         }
         CompoundTag tag = new CompoundTag();
-        for (int i = -88; i <= 88; i++) {
-            int value = MountShiftMath.pack(i, i/2, -i);
+        for (int i = -144; i <= 144; i++) {
+            int value = MountShiftMath.pack(i, -i, i);
             RackVisualShift.writeTag(tag, value);
             int packed = RackVisualShift.pack(tag.getByte("rvsx"),tag.getByte("rvsy"),tag.getByte("rvsz"))
                     | (tag.getByte("rvss") << 24);
             check(packed == value && RackVisualShift.pixelX(packed) == i*.5
-                    && RackVisualShift.pixelY(packed) == (i/2)*.5 && RackVisualShift.pixelZ(packed) == -i*.5, "NBT " + i);
+                    && RackVisualShift.pixelY(packed) == -i*.5 && RackVisualShift.pixelZ(packed) == i*.5, "NBT " + i);
             var shifted = RackVisualShift.offset(packed);
-            check(shifted.x == i/32d && shifted.y == (i/2)/32d && shifted.z == -i/32d, "render offset " + i);
+            check(shifted.x == i/32d && shifted.y == -i/32d && shifted.z == i/32d, "render offset " + i);
         }
         RackVisualShift.writeTag(tag, 0);
         check(tag.isEmpty(), "reset removes fractional flags");
@@ -172,6 +172,6 @@ public final class MountShiftTest {
         check(loadedEntries.isEmpty() && loaded.isEmpty(), "last chunk removed");
         restored.put(pos, packed);
         check(loadedEntries.equals(Map.of(pos.asLong(), packed).entrySet()), "recreated chunk visible");
-        System.out.println("MOUNT_SHIFT PASS checks=" + checks + " legacy=4913 sides=2 NBT=177 range=+/-44px");
+        System.out.println("MOUNT_SHIFT PASS checks=" + checks + " legacy=4913 sides=2 NBT=289 range=+/-72px");
     }
 }

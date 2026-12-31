@@ -2,6 +2,10 @@ package com.yourname.radaraddon.cannon;
 
 import com.simibubi.create.content.contraptions.ContraptionType;
 import com.simibubi.create.content.contraptions.StructureTransform;
+import com.yourname.radaraddon.aam.MountedShiftTarget;
+import com.yourname.radaraddon.aam.RackVisualShift;
+import com.yourname.radaraddon.aam.RackVisualShiftEvents;
+import com.yourname.radaraddon.block.SensorDisplayWrench;
 import com.yourname.radaraddon.bread.cannon.RadarAddonContraptionTypes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -28,7 +32,7 @@ import rbasamoyai.createbigcannons.multiloader.NetworkPlatform;
 import rbasamoyai.createbigcannons.network.ClientboundAnimateCannonContraptionPacket;
 
 /** One carried block. The magazine and settings belong to its local block entity. */
-public final class MountedAircraftCannonContraption extends AbstractMountedCannonContraption implements GetItemStorage {
+public final class MountedAircraftCannonContraption extends AbstractMountedCannonContraption implements GetItemStorage, MountedShiftTarget {
     private static final BlockPos CELL = BlockPos.ZERO;
     private final MountedCannonTransform projection = this::globalPoint;
     private long stepped = Long.MIN_VALUE, fired = Long.MIN_VALUE, rising = Long.MIN_VALUE;
@@ -56,8 +60,9 @@ public final class MountedAircraftCannonContraption extends AbstractMountedCanno
 
     private void updateBounds(AircraftCannonBlockEntity gun) {
         // Bound the swept barrel, including its saved offset, without collecting neighbouring blocks.
-        double radius = gun == null ? 3 : gun.profile.halfLength / 16
-                + com.yourname.radaraddon.aam.RackVisualShift.offset(gun).length() + .5;
+        // Enclose every editable position, including diagonal offsets, even before the first client update.
+        double radius = Math.sqrt(3) * AircraftCannonBlock.SHIFT_LIMIT / 16
+                + (gun == null || gun.profile.range >= 36 ? 5 : 4);
         bounds = new AABB(CELL).inflate(radius);
     }
 
@@ -68,6 +73,28 @@ public final class MountedAircraftCannonContraption extends AbstractMountedCanno
     }
 
     private Vec3 globalPoint(Vec3 local, float partial) { return entity.toGlobalVector(local, partial); }
+
+    @Override public net.minecraft.world.level.block.state.BlockState shiftState() {
+        var info = getBlocks().get(CELL);
+        return info == null ? null : info.state();
+    }
+
+    @Override public int shiftPacked() { return RackVisualShift.readForge(gun()); }
+
+    @Override public void applyShift(int packed) {
+        var gun = gun();
+        if (gun == null || !(gun.getBlockState().getBlock() instanceof AircraftCannonBlock block)) return;
+        int value = RackVisualShift.clamp(gun.getBlockState(), block, packed);
+        RackVisualShift.writeForge(gun, value);
+        if (gun.getLevel() instanceof ServerLevel) sync(gun);
+    }
+
+    public boolean openShift(Player player, InteractionHand hand) {
+        if (hand != InteractionHand.MAIN_HAND || !SensorDisplayWrench.held(player)
+                || entity == null || !entity.isAlive() || entity.level() != player.level()) return false;
+        return player.level().isClientSide || player instanceof net.minecraft.server.level.ServerPlayer serverPlayer
+                && RackVisualShiftEvents.openMounted(serverPlayer, anchor, entity.getId());
+    }
 
     public int rounds() {
         var gun = gun();
@@ -170,6 +197,8 @@ public final class MountedAircraftCannonContraption extends AbstractMountedCanno
         var gun = gun();
         if (gun != null && level instanceof ServerLevel server) {
             gun.stopMounted(server);
+            // A zero reset must not be replaced by the stale pre-assembly world cache.
+            RackVisualShift.forgetWorld(server, anchor);
             // Dismantling may precede the end-of-burst checkpoint. Always use the live belt and cooling state.
             CompoundTag tag = gun.saveWithFullMetadata();
             tag.remove("x");

@@ -64,9 +64,21 @@ public final class RackVisualShiftEvents {
             RackVisualShift.applyNudge(level, pos, event.getFace() == null ? Direction.UP : event.getFace(), sp);
             return;
         }
-        EDITORS.put(sp, new MountEditSession(level.dimension(), pos.immutable(), state.getBlock(),
-                IWrenchTunableMount.facing(state), sp.tickCount, -1));
-        MountShiftNetwork.send(sp, new MountShiftOpen(pos, RackVisualShift.packed(level, pos)));
+        begin(sp, pos, state, RackVisualShift.packed(level, pos), 0, null);
+    }
+
+    public static boolean openMounted(ServerPlayer player, BlockPos pos, int id) {
+        var level = player.serverLevel();
+        var target = MountedShiftTarget.find(level, pos, id);
+        if (target == null || target.shiftState() == null || !allowed(player, pos)) return false;
+        begin(player, pos, target.shiftState(), target.shiftPacked(), id, level.getEntity(id).getUUID());
+        return true;
+    }
+
+    private static void begin(ServerPlayer player, BlockPos pos, BlockState state, int packed, int id, java.util.UUID uuid) {
+        EDITORS.put(player, new MountEditSession(player.level().dimension(), pos.immutable(), state.getBlock(),
+                IWrenchTunableMount.facing(state), player.tickCount, -1, id, uuid));
+        MountShiftNetwork.send(player, new MountShiftOpen(pos, packed, id, false));
     }
 
     private static boolean allowed(ServerPlayer player, BlockPos pos) {
@@ -84,13 +96,28 @@ public final class RackVisualShiftEvents {
         ServerLevel level = player.serverLevel();
         BlockPos pos = edit.pos();
         if (session == null || session.level() != level.dimension() || !session.pos().equals(pos)
-                || !level.hasChunkAt(pos)) return;
+                || session.entityId() != edit.entityId() || !level.hasChunkAt(pos)) return;
+        if (session.entityId() != 0) {
+            var target = MountedShiftTarget.find(level, pos, edit.entityId());
+            if (target == null || !session.uuid().equals(level.getEntity(edit.entityId()).getUUID())) return;
+            var state = target.shiftState();
+            var mount = RackVisualShift.mount(state);
+            if (mount == null || !state.is(session.block()) || IWrenchTunableMount.facing(state) != session.facing()) return;
+            if ((edit.done() || session.lastTick() != player.tickCount) && allowed(player, pos)
+                    && player.tickCount - session.opened() <= 12000
+                    && edit.packed() == RackVisualShift.clamp(state, mount, edit.packed())) {
+                if (!edit.done()) EDITORS.put(player, session.updated(player.tickCount));
+                if (edit.packed() != target.shiftPacked()) target.applyShift(edit.packed());
+                if (edit.done()) player.displayClientMessage(RackVisualShift.shiftMessage(state, target.shiftPacked()), true);
+            }
+            MountShiftNetwork.send(player, new MountShiftOpen(pos, target.shiftPacked(), edit.entityId(), true));
+            return;
+        }
         if (!edit.done() && session.lastTick() == player.tickCount) {
             MountShiftNetwork.send(player, new RackVisualShiftSyncPacket(pos, RackVisualShift.packed(level, pos)));
             return;
         }
-        if (!edit.done()) EDITORS.put(player, new MountEditSession(session.level(), pos, session.block(),
-                session.facing(), session.opened(), player.tickCount));
+        if (!edit.done()) EDITORS.put(player, session.updated(player.tickCount));
         BlockState state = level.getBlockState(pos);
         IWrenchTunableMount mount = RackVisualShift.mount(state);
         if (mount == null || !state.is(session.block()) || IWrenchTunableMount.facing(state) != session.facing()) return;
@@ -141,4 +168,9 @@ public final class RackVisualShiftEvents {
     }
 }
 
-record MountEditSession(ResourceKey<Level> level, BlockPos pos, Block block, Direction facing, int opened, int lastTick) {}
+record MountEditSession(ResourceKey<Level> level, BlockPos pos, Block block, Direction facing, int opened,
+                        int lastTick, int entityId, java.util.UUID uuid) {
+    MountEditSession updated(int tick) {
+        return new MountEditSession(level, pos, block, facing, opened, tick, entityId, uuid);
+    }
+}

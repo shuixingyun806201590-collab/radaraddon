@@ -328,11 +328,12 @@ public final class ContraptionRackAccess {
 		if (held.isEmpty() || c == null || c.anchor == null) {
 			return false;
 		}
-		if (held.getItem() instanceof com.yourname.radaraddon.cannon.CannonSupplyItem
+		if ((held.getItem() instanceof com.yourname.radaraddon.cannon.CannonSupplyItem
+				|| com.yourname.radaraddon.block.SensorDisplayWrench.isWrench(held))
 				&& net.minecraftforge.fml.ModList.get().isLoaded("createbigcannons")
 				&& c instanceof com.yourname.radaraddon.cannon.MountedAircraftCannonContraption gun) {
 			return ace.isAlive() && ace.level() == player.level() && BlockPos.ZERO.equals(local)
-					&& gun.loadByHand(player, hand);
+					&& (gun.openShift(player, hand) || gun.loadByHand(player, hand));
 		}
 		ContraptionRackHit hit = matchAce(ace, c.anchor.offset(local), true);
 		if (hit == null) {

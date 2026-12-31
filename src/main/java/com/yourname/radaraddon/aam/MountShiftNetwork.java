@@ -17,7 +17,7 @@ import java.util.Optional;
 /** Separate handshake. The old main channel keeps its existing registration table. */
 @Mod.EventBusSubscriber(modid="radaraddon", bus=Mod.EventBusSubscriber.Bus.MOD)
 public final class MountShiftNetwork {
-    private static final String VERSION = "1";
+    private static final String VERSION = "2";
     private static final SimpleChannel NET = NetworkRegistry.newSimpleChannel(
             new ResourceLocation("radaraddon", "mount_shift"), () -> VERSION, VERSION::equals, VERSION::equals);
 
@@ -30,7 +30,8 @@ public final class MountShiftNetwork {
             buf.writeBlockPos(p.pos());
             buf.writeInt(p.packed());
             buf.writeBoolean(p.done());
-        }, buf -> new MountShiftEdit(buf.readBlockPos(), buf.readInt(), buf.readBoolean()), (p, supplier) -> {
+            buf.writeVarInt(p.entityId());
+        }, buf -> new MountShiftEdit(buf.readBlockPos(), buf.readInt(), buf.readBoolean(), buf.readVarInt()), (p, supplier) -> {
             var ctx = supplier.get();
             ctx.enqueueWork(() -> RackVisualShiftEvents.commit(ctx.getSender(), p));
             ctx.setPacketHandled(true);
@@ -38,7 +39,9 @@ public final class MountShiftNetwork {
         NET.registerMessage(2, MountShiftOpen.class, (p, buf) -> {
             buf.writeBlockPos(p.pos());
             buf.writeInt(p.packed());
-        }, buf -> new MountShiftOpen(buf.readBlockPos(), buf.readInt()), (p, supplier) -> {
+            buf.writeVarInt(p.entityId());
+            buf.writeBoolean(p.reply());
+        }, buf -> new MountShiftOpen(buf.readBlockPos(), buf.readInt(), buf.readVarInt(), buf.readBoolean()), (p, supplier) -> {
             var ctx = supplier.get();
             ctx.enqueueWork(() -> SafeClientDispatch.run("com.yourname.radaraddon.client.RackVisualShiftClient",
                     "open", MountShiftOpen.class, p));
@@ -51,8 +54,12 @@ public final class MountShiftNetwork {
     }
 
     public static void update(BlockPos pos, int packed, boolean done) {
-        NET.sendToServer(new MountShiftEdit(pos, packed, done));
+        update(pos, packed, done, 0);
+    }
+
+    public static void update(BlockPos pos, int packed, boolean done, int entityId) {
+        NET.sendToServer(new MountShiftEdit(pos, packed, done, entityId));
     }
 }
 
-record MountShiftEdit(BlockPos pos, int packed, boolean done) {}
+record MountShiftEdit(BlockPos pos, int packed, boolean done, int entityId) {}

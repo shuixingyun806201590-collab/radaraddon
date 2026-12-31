@@ -35,10 +35,30 @@ final class MountShiftView {
         up = basis(local.transformDirection(new Vector3f(0,1,0)));
     }
 
-    @Nullable static MountShiftView create(RenderLevelStageEvent event, ClientLevel level, BlockPos pos) {
+    @Nullable static MountShiftView create(RenderLevelStageEvent event, ClientLevel level, BlockPos pos, int id) {
         Vec3 point = Vec3.atCenterOf(pos), camera = event.getCamera().getPosition();
         Matrix4f view = new Matrix4f(event.getPoseStack().last().pose());
-        if (VsPhysics.isShipyardBlock(level, pos)) {
+        if (id != 0) {
+            if (!(level.getEntity(id) instanceof com.simibubi.create.content.contraptions.AbstractContraptionEntity e)) return null;
+            Vec3 pivot = new Vec3(.5, .5, .5);
+            Vec3 world = e.toGlobalVector(pivot, event.getPartialTick());
+            boolean onShip = VsPhysics.isShipyardBlock(level, BlockPos.containing(world));
+            var ship = onShip ? VsPhysics.shipAt(level, pos) : null;
+            if (onShip && ship == null) return null;
+            if (onShip) world = VsPhysics.pointToWorld(ship, world, true);
+            if (world == null) return null;
+            Matrix4f transform = new Matrix4f();
+            for (int i = 0; i < 3; i++) {
+                Vec3 end = e.toGlobalVector(pivot.add(UNIT[i]), event.getPartialTick());
+                if (onShip) end = VsPhysics.pointToWorld(ship, end, true);
+                if (end == null) return null;
+                Vec3 v = end.subtract(world);
+                transform.setColumn(i, new org.joml.Vector4f((float)v.x, (float)v.y, (float)v.z, 0));
+            }
+            Vec3 offset = world.subtract(camera);
+            transform.setTranslation((float)offset.x, (float)offset.y, (float)offset.z);
+            view.mul(transform);
+        } else if (VsPhysics.isShipyardBlock(level, pos)) {
             Object ship = VsPhysics.shipAt(level, pos);
             Vec3 world = VsPhysics.pointToWorld(ship, point, true);
             if (world == null) return null;
