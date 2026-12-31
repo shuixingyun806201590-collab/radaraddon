@@ -11,6 +11,12 @@
 
 离屏像素读回通过，覆盖未知物体不合成灯、自带发光保留、固定翼与旋翼区分、水面灯、地面车昼夜与方向及地形遮挡。首个离屏探针未显式绑定顶点流，自带灯断言失败，改为与绘制路径一致的顶点缓冲及固定视口后通过，未更改游戏代码。
 
-构建前合线清单 296/296。默认 768 MiB 堆在编译时触发频繁回收，单次命令改用 1650 MiB、两个逻辑处理器、串行回收和单 worker 后 compileJava、reobfJar、sealCores 均通过。包内 commit=3185ad060ee5，dirty=false，三份封存、类、着色器和 ZIP CRC 已核对。正式包 D:/CodexBuilds/flow-delivery/3185ad060ee5/early-warning-1.0.0-alpha.jar，SHA-256 D4F574479828CCDC627B3B2ED39B6D4F458FAF4915D3B312AA108245FA42C2BA。已推登记并通知航炮会话。
+构建前合线清单 296/296。默认 768 MiB 堆在编译时触发频繁回收，单次命令改用 1650 MiB、两个逻辑处理器、串行回收和单 worker 后 compileJava、reobfJar、sealCores 均通过。包内 commit=3185ad060ee5，dirty=false，三份封存、类、着色器和 ZIP CRC 已核对。首批候选包（未安装） D:/CodexBuilds/flow-delivery/3185ad060ee5/early-warning-1.0.0-alpha.jar，SHA-256 D4F574479828CCDC627B3B2ED39B6D4F458FAF4915D3B312AA108245FA42C2BA。已推登记并通知航炮会话。
 
 七份关键服务端及双端类在成品中未发现客户端 API、渲染或窗口类的直接引用。工作区文档检查未全绿，139 处历史失效链接均在本批改动之外，独立远景依赖反射检查缺少对应 jar 未执行。未改历史文档。
+
+## 实际合包和交付
+
+等待玩家退出期间，清单追加了 [命中与切侧](2026-12-31-hit-side.md) d1e4a70b95de。合线 a782b356dbfe 仅手工合并交接文档，与该正式包的源码和资源树一致。对比首批候选包的 43 个关联编译类，42 个字节相同，另一个仅编译器临时变量的编号不同。着色器换行归一后一致。成品 dirty=false，三项封存、类与资源、ZIP 校验均通过。
+
+玩家 08:51:36 退出。08:52:01 仅海猴客户端备份并完成替换。覆盖前后清单 297/297。读回 SHA-256 E91244D4C644E736CEFDE17019203D23ABC4396F1033EB9E36AFA91C46860F77。成品 D:/CodexBuilds/flow-delivery/d1e4a70b95de/early-warning-1.0.0-alpha.jar，旧包位于同目录 backup-2816a8ea769e-93614D47/。服务端未改。主通道 392，vessel_lod 2，soldier_lod 1，联机需更新同包。
