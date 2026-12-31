@@ -94,7 +94,7 @@ public final class EventVehOps {
             }
             case OPEN_PANEL -> {
                 String why = EventVehRules.canUse(d.enabled, d.nonOpAllowed, op);
-                if (why != null && !op) msg = "§c" + why;
+                if (why != null) msg = "§c" + why;
                 else open = 2;
             }
             case SUMMON -> msg = summon(p, d, pkt.entry, now);
@@ -114,9 +114,17 @@ public final class EventVehOps {
                 d.setDirty();
                 msg = "§a已清除锚定船";
             }
-            case SET_ENABLED -> { d.enabled = pkt.arg != 0; d.setDirty(); broadcast = true; msg = "§a活动" + (d.enabled ? "已开启" : "已关闭"); }
+            case SET_ENABLED -> { d.setEnabled(pkt.arg != 0); broadcast = true; msg = "§a活动" + (d.enabled ? "已开启" : "已关闭"); }
             case SET_NON_OP -> { d.nonOpAllowed = pkt.arg != 0; d.setDirty(); broadcast = true; msg = "§a非 OP " + (d.nonOpAllowed ? "可用" : "不可用"); }
-            case SET_CAPTURE_MODE -> { d.captureMode = pkt.arg != 0; d.setDirty(); broadcast = true; msg = "§a采集模式" + (d.captureMode ? "开" : "关"); }
+            case SET_CAPTURE_MODE -> {
+                if (!d.enabled && pkt.arg != 0) msg = "§c请先开启活动，再开启采集模式";
+                else {
+                    d.captureMode = pkt.arg != 0;
+                    d.setDirty();
+                    broadcast = true;
+                    msg = "§a采集模式" + (d.captureMode ? "开" : "关");
+                }
+            }
             case SET_COOLDOWN -> { d.cooldownSec = EventVehRules.clampCooldown(pkt.arg); d.setDirty(); msg = "§a复活冷却 " + d.cooldownSec + " 秒"; }
             case SET_LEASH -> { d.leashBlocks = EventVehRules.clampLeash(pkt.arg); d.setDirty(); msg = "§a超距判定 " + d.leashBlocks + " 格"; }
             case CLEAR_ALL_LIVE -> msg = clearAllLive(server, d);
@@ -134,7 +142,7 @@ public final class EventVehOps {
     // ------------------------------------------------------------------ 采集（VMod）
 
     static String capture(ServerPlayer p, EventVehSavedData d, long shipId, String rawName, long now) {
-        String why = EventVehRules.canCapture(d.captureMode, isOp(p));
+        String why = EventVehRules.canCapture(d.enabled, d.captureMode, isOp(p));
         if (why != null) return "§c" + why;
         String backend = BACKEND.unavailableReason();
         if (backend != null) return "§c" + backend;
@@ -158,7 +166,8 @@ public final class EventVehOps {
         String err = BACKEND.capture(level, ship, res -> server.execute(() -> {
             PENDING.remove(who);
             ServerPlayer op = server.getPlayerList().getPlayer(who);
-            String m = finishCapture(server, res, name, shipYaw, opYaw, by);
+            String denied = EventVehRules.canCapture(d.enabled, d.captureMode, isOp(op));
+            String m = denied == null ? finishCapture(server, res, name, shipYaw, opYaw, by) : "§c" + denied;
             if (op != null) {
                 tell(op, m);
                 sendState(op, 0);
@@ -568,7 +577,7 @@ public final class EventVehOps {
         s.canUse = EventVehRules.canUse(d.enabled, d.nonOpAllowed, op) == null;
         s.enabled = d.enabled;
         s.nonOpAllowed = d.nonOpAllowed;
-        s.captureMode = d.captureMode;
+        s.captureMode = d.enabled && d.captureMode;
         s.cooldownSec = d.cooldownSec;
         s.leashBlocks = d.leashBlocks;
         String backend = BACKEND.unavailableReason();

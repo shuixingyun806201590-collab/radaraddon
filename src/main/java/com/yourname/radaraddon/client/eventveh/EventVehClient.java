@@ -25,10 +25,12 @@ public final class EventVehClient {
         state = view;
         Minecraft mc = Minecraft.getInstance();
         Screen cur = mc.screen;
-        if (view.open == 1 && view.isOp) {
+        if (!view.enabled && view.open != 1 && cur instanceof EventVehScreen current && !current.isAdmin()) {
+            mc.setScreen(null);
+        } else if (view.open == 1 && view.isOp) {
             if (cur instanceof EventVehScreen s && s.isAdmin()) s.apply(view);
             else mc.setScreen(new EventVehScreen(view, cur instanceof PhysDiagScreen ? cur : null, true));
-        } else if (view.open == 2) {
+        } else if (view.open == 2 && view.enabled) {
             if (cur instanceof EventVehScreen s) s.apply(view);
             else if (cur == null) mc.setScreen(new EventVehScreen(view, null, false));
         } else if (cur instanceof EventVehScreen s) {

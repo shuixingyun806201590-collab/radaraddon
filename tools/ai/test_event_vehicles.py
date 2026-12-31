@@ -73,9 +73,10 @@ public class EventVehHarness {
   check(EventVehRules.canUse(true,false,false)!=null,"non-op blocked when nonOp off");
   check(EventVehRules.canUse(true,false,true)==null,"op allowed when enabled");
   check(EventVehRules.canUse(true,true,false)==null,"non-op allowed when nonOp on");
-  check(EventVehRules.canCapture(true,false)!=null,"capture needs op");
-  check(EventVehRules.canCapture(false,true)!=null,"capture needs capture mode");
-  check(EventVehRules.canCapture(true,true)==null,"op + capture mode ok");
+  check(EventVehRules.canCapture(false,true,true)!=null,"capture needs enabled activity");
+  check(EventVehRules.canCapture(true,true,false)!=null,"capture needs op");
+  check(EventVehRules.canCapture(true,false,true)!=null,"capture needs capture mode");
+  check(EventVehRules.canCapture(true,true,true)==null,"active + op + capture mode ok");
   check(EventVehRules.OP_LEVEL==2,"op level 2 (user 11-03)");
   // ---- 超距判定（"阵亡"）
   check(EventVehRules.LEASH_DEFAULT==300,"leash default 300");
@@ -376,7 +377,9 @@ def source_checks():
     cli = read(CLIENT + "EventVehClient.java")
     need("view.open == 1 && view.isOp" in cli, "admin screen only for OP state")
     tgt = strip_comments(read(CLIENT + "EventVehTarget.java"))
-    need("s.isOp && s.captureMode" in tgt and "EventVehAction.CAPTURE" in tgt, "capture key gated by op + capture mode")
+    need("s.isOp && s.enabled && s.captureMode && !EventVehKeys.CAPTURE.isUnbound()" in tgt
+         and "EventVehAction.CAPTURE" in tgt and "if (active())" in tgt,
+         "automatic selection requires op, activity, capture and a bound key")
     cdir = SRC / CLIENT
     if cdir.exists():
         for p in cdir.rglob("*.java"):

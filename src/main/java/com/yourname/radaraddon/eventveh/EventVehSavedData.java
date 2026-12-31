@@ -13,16 +13,16 @@ import java.util.UUID;
 
 /**
  * PL-010 活动载具存档（主世界一份，新键 {@code radaraddon_event_vehicles}；不改任何旧存档格式）。
- * 缺键 = 默认值：总开关关、非 OP 关、采集开、冷却 30 s、超距 300 格。
+ * 缺键 = 默认值：总开关、非 OP 使用与采集均关闭、冷却 30 s、超距 300 格。
  * 顶层类。
  */
 public final class EventVehSavedData extends SavedData {
 
     public static final String NAME = "radaraddon_event_vehicles";
 
-    public boolean enabled;
-    public boolean nonOpAllowed;
-    public boolean captureMode = true;
+    public boolean enabled = false;
+    public boolean nonOpAllowed = false;
+    public boolean captureMode = false;
     public int leashBlocks = EventVehRules.LEASH_DEFAULT;
     public int cooldownSec = EventVehRules.COOLDOWN_DEFAULT;
 
@@ -37,6 +37,13 @@ public final class EventVehSavedData extends SavedData {
     /** 玩家 → 上次主动召唤时刻（10 s 防连点，瞬态不存档）。 */
     public final Map<UUID, Long> lastSummon = new HashMap<>();
 
+    void setEnabled(boolean on) {
+        // A disabled older save may still carry the former capture default.
+        if (!on || !enabled) captureMode = false;
+        enabled = on;
+        setDirty();
+    }
+
     public static EventVehSavedData get(MinecraftServer server) {
         EventVehSavedData d = server.overworld().getDataStorage()
                 .computeIfAbsent(EventVehSavedData::load, EventVehSavedData::new, NAME);
@@ -47,7 +54,7 @@ public final class EventVehSavedData extends SavedData {
         EventVehSavedData d = new EventVehSavedData();
         d.enabled = tag.getBoolean("Enabled");
         d.nonOpAllowed = tag.getBoolean("NonOp");
-        d.captureMode = !tag.contains("Capture") || tag.getBoolean("Capture");
+        d.captureMode = tag.getBoolean("Capture");
         d.leashBlocks = tag.contains("Leash") ? EventVehRules.clampLeash(tag.getInt("Leash")) : EventVehRules.LEASH_DEFAULT;
         d.cooldownSec = tag.contains("Cooldown") ? EventVehRules.clampCooldown(tag.getInt("Cooldown"))
                 : EventVehRules.COOLDOWN_DEFAULT;

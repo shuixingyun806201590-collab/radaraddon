@@ -55,8 +55,8 @@ public final class EventVehRules {
         return null;
     }
 
-    /** OP 采集：只看 OP 与采集模式（总开关关时 OP 也能备车）。 */
-    public static String canCapture(boolean captureMode, boolean isOp) {
+    public static String canCapture(boolean enabled, boolean captureMode, boolean isOp) {
+        if (!enabled) return "活动未开启，无法采集载具";
         if (!isOp) return "只有 OP 可以采集活动载具";
         if (!captureMode) return "采集模式未开启";
         return null;

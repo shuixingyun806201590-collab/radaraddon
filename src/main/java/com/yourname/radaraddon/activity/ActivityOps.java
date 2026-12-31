@@ -67,7 +67,7 @@ public final class ActivityOps {
 	private static int resetWait;
 	private static UUID resetNotify;
 	private static String bootRestoreSlot;
-	private static volatile boolean cachedEnabled = true;
+	private static volatile boolean cachedEnabled = false;
 	private static volatile boolean swapping;
 	private static Field levelsField;
 
@@ -279,6 +279,10 @@ public final class ActivityOps {
 
 	@SubscribeEvent
 	public static void onAboutToStart(ServerAboutToStartEvent event) {
+		cachedEnabled = false;
+		resetWait = 0;
+		resetSlot = null;
+		resetNotify = null;
 		bootRestoreSlot = ActivitySnapFiles.applyPendingBeforeLoad(event.getServer());
 	}
 

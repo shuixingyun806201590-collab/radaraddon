@@ -10,7 +10,7 @@ import net.minecraft.world.level.saveddata.SavedData;
 
 public final class EventPlatformSavedData extends SavedData {
     static final String KEY="radaraddon_event_platform";
-    public boolean active, continent, balance=true, isolate=true, submissions=true;
+    public boolean active, continent, balance=true, isolate=true, submissions=false;
     public int limit=16, refill=60, maxSpeed;
     public CompoundTag fleet=new CompoundTag(), air=new CompoundTag();
     final EventBase red=new EventBase(), blue=new EventBase();

@@ -22,7 +22,7 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 /**
- * PL-010 客户端准星选船 + 键位：OP 且采集模式开时每 tick 选准星船（供荧光线框/HUD 提示），F7 发采集请求；F6 请求召唤面板。
+ * PL-010 客户端准星选船 + 键位：仅在活动与采集开启且 OP 已绑定采集键时每 tick 选准星船；F6 请求召唤面板。
  * 选船只读（AABB 射线），服务端会重新复核。顶层类。
  */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.FORGE)
@@ -34,10 +34,9 @@ public final class EventVehTarget {
 
     private EventVehTarget() {}
 
-    /** 采集 HUD/线框是否激活：OP + 采集模式。 */
     public static boolean active() {
         EventVehStateView s = EventVehClient.state();
-        return s.isOp && s.captureMode;
+        return s.isOp && s.enabled && s.captureMode && !EventVehKeys.CAPTURE.isUnbound();
     }
 
     public static Object target() {
@@ -49,8 +48,7 @@ public final class EventVehTarget {
         if (event.phase != TickEvent.Phase.END) return;
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null) {
-            target = null;
-            targetId = 0L;
+            clearTarget();
             return;
         }
         while (EventVehKeys.PANEL.consumeClick()) {
@@ -60,12 +58,11 @@ public final class EventVehTarget {
         if (active()) {
             pick(mc);
         } else {
-            target = null;
-            targetId = 0L;
+            clearTarget();
         }
         while (EventVehKeys.CAPTURE.consumeClick()) {
             if (!active()) {
-                mc.player.displayClientMessage(Component.literal("§7[活动] 需要 OP 且采集模式开启"), true);
+                mc.player.displayClientMessage(Component.literal("§7[活动] 仅 OP 可采集，请先开启活动和采集模式"), true);
             } else if (targetId <= 0L) {
                 mc.player.displayClientMessage(Component.literal("§7[活动] 准星没有对准 VS 船"), true);
             } else {
@@ -76,9 +73,14 @@ public final class EventVehTarget {
 
     @SubscribeEvent
     public static void onLogout(ClientPlayerNetworkEvent.LoggingOut event) {
+        clearTarget();
+        EventVehClient.reset();
+    }
+
+    private static void clearTarget() {
         target = null;
         targetId = 0L;
-        EventVehClient.reset();
+        targetName = "";
     }
 
     /** 立即按当前视线选船（锚定按钮用，与采集模式无关）。0 = 没对准。 */
@@ -125,7 +127,6 @@ public final class EventVehTarget {
     public static void onRenderGui(RenderGuiEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.screen != null || mc.options.hideGui || target() == null) return;
-        if (EventVehKeys.CAPTURE.isUnbound()) return;   // user 11-10: the save key is unbound by default - no hint until it is bound
         GuiGraphics g = event.getGuiGraphics();
         Font font = mc.font;
         String key = EventVehKeys.CAPTURE.getTranslatedKeyMessage().getString();
