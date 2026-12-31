@@ -90,6 +90,8 @@ public final class VsDenseTerrainFast {
                     return null;
                 }
             }
+            // Verify the unmodified conversion, then simplify only the scratch output.
+            if (serverThread) types = GiantVoxels.simplify(section, chunkPos, types, uniform, air);
             int i = 0;
             for (int x = 0; x < 16; x++) {
                 for (int y = 0; y < 16; y++) {

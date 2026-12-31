@@ -37,6 +37,7 @@ public class VS2RecoilHelper {
             return false;
         }
         long shipId = VS2ReflectionHelper.getShipId(ship);
+        GiantBuoyancy.shock(shipId);
         if (!ShipQosManager.ensureAwakeForControl(shipId)) return false;
         if (ShipQosManager.shouldBlockForces(shipId)) return false;
 

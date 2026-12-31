@@ -460,7 +460,7 @@ public final class VsTerrainAhead {
 	 * (its mixin's own field). Where that cannot be read: a chunk that is loaded and ticks blocks counts as given
 	 * (VS's own rule is "its ticking future is done and it has a ticket").
 	 */
-	private static Map<?,?> knownChunks(ServerLevel level) {
+	static Map<?,?> knownChunks(ServerLevel level) {
 		try {
 			if (!knownTried) {
 				knownTried = true;

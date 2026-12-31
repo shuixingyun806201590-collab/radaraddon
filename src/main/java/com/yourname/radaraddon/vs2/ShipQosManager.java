@@ -723,6 +723,7 @@ public final class ShipQosManager {
             if (!VsPhysics.isShipInDimension(level, ship)) continue;
             long id = VS2ReflectionHelper.getShipId(ship);
             if (id <= 0) continue;
+            if (DockAnchor.anchored(id)) continue;
             if (!FROZEN.contains(id) && !OWN_STATIC.contains(id) && !IdleShipGate.candidate(id)) {
                 IDLE_SINCE.remove(id);
                 continue;

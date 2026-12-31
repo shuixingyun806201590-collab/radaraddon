@@ -399,6 +399,8 @@ dependencies {
     compileOnly files('libs/DistantHorizons-3.2.0-b-1.20.1-fabric-forge.jar')
     // VS core api（jarjar 内嵌）：ShipForcesInducer / PhysShip，供旋翼·深度控物理线程施力
     compileOnly files('libs/vs-core-api-2.3.jar')
+    testImplementation files('libs/vs-core-api-2.3.jar')
+    testImplementation fileTree(dir: new File(gradle.gradleHomeDir, 'lib'), include: 'kotlin-stdlib-1.8.10.jar')
     // 控制学（ControlCraft）：PhysShipWrapper 施力削峰 Mixin
     compileOnly files('libs/controlcraft-2.24.13.jar')
     // 飞行座椅四路输出，运行时仅在整合包安装 Drive By Wire 时启用。

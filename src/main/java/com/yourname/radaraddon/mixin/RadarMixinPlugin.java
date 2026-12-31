@@ -297,6 +297,10 @@ public class RadarMixinPlugin implements IMixinConfigPlugin {
         if (mixinClassName.contains(".controlcraft.")) {
             return resourcePresent("com/verr1/controlcraft/foundation/vsapi/PhysShipWrapper.class");
         }
+        if (mixinClassName.endsWith(".MixinVsTerrainFilter"))
+            return !Boolean.getBoolean("radaraddon.disableTerrainVoxelFilter")
+                    && matchesResource("org/valkyrienskies/mod/mixin/server/world/MixinServerLevel.class",
+                    "204527a32798ddf58cd7f54499b72a1c958901755a0d7139e86a1885c5771009");
         if (mixinClassName.contains("MixinVsDenseVoxelUpdate")) {
             // Written against VS 2.3.0-beta.10 (dense builder + BlockStateInfo.Cache); 2.4 changed the terrain API.
             return !VsVersion.isVs24OrNewer()

@@ -49,6 +49,7 @@ public final class RadarShipForceInducer implements ShipForcesInducer {
                 try {
                     Object loaded = event.getClass().getMethod("getShip").invoke(event);
                     getOrCreate(loaded);
+                    GiantTerrain.activated(loaded);
                 } catch (Throwable t) {
                     System.err.println("[RadarForce] ShipLoadEvent attach failed: " + t.getMessage());
                 }

@@ -439,7 +439,7 @@ public final class VSPhysicsSoftTuner {
             Files.createDirectories(path.getParent());
             if (!Files.isRegularFile(path)) {
                 VSPhysicsSoftTunerCfg cfg = new VSPhysicsSoftTunerCfg();
-                cfg.defaultsRev = 3;
+                cfg.defaultsRev = 4;
                 try (Writer w = Files.newBufferedWriter(path)) {
                     GSON.toJson(cfg, w);
                 }
@@ -452,7 +452,7 @@ public final class VSPhysicsSoftTuner {
             }
             if (cfg != null) {
                 applyCfg(cfg);
-                if (cfg.defaultsRev < 3) saveCfg();
+                if (cfg.defaultsRev < 4) saveCfg();
             }
         } catch (Exception e) {
             LOGGER.warn("[RadarAddon][SoftTuner] 读配置失败: {}", e.toString());
@@ -473,9 +473,11 @@ public final class VSPhysicsSoftTuner {
         }
     }
 
+    static volatile VSPhysicsSoftTunerCfg options = new VSPhysicsSoftTunerCfg();
+
     private static VSPhysicsSoftTunerCfg snapshotCfg() {
-        VSPhysicsSoftTunerCfg cfg = new VSPhysicsSoftTunerCfg();
-        cfg.defaultsRev = 3;
+        VSPhysicsSoftTunerCfg cfg = options;
+        cfg.defaultsRev = 4;
         cfg.enabled = enabled;
         cfg.autoSleepOnDedicated = sleepDedicated;
         cfg.autoSleepOnIntegrated = sleepIntegrated;
@@ -497,6 +499,17 @@ public final class VSPhysicsSoftTuner {
 
     private static void applyCfg(VSPhysicsSoftTunerCfg cfg) {
         if (cfg == null) cfg = new VSPhysicsSoftTunerCfg();
+        cfg.terrainVoxelMarginBlocks = Math.max(16, Math.min(512, cfg.terrainVoxelMarginBlocks));
+        cfg.terrainVoxelPlayerChunks = Math.max(0, Math.min(8, cfg.terrainVoxelPlayerChunks));
+        cfg.terrainVoxelEvictSec = Math.min(86400, cfg.terrainVoxelEvictSec);
+        cfg.giantBuoyancyCacheStride = Math.max(1, Math.min(8, cfg.giantBuoyancyCacheStride));
+        if (!(cfg.giantBuoyancyCacheMinMass > 0)) cfg.giantBuoyancyCacheMinMass = 50000;
+        if (!(cfg.giantBuoyancyCacheMinBox > 0)) cfg.giantBuoyancyCacheMinBox = 80000;
+        if (!(cfg.giantShipVoxelSimplifyMinBox > 0)) cfg.giantShipVoxelSimplifyMinBox = 80000;
+        if (!(cfg.dockAnchorMinBox > 0)) cfg.dockAnchorMinBox = 80000;
+        cfg.dockAnchorHoldTicks = Math.max(1, cfg.dockAnchorHoldTicks);
+        cfg.dockAnchorCooldownTicks = Math.max(1, cfg.dockAnchorCooldownTicks);
+        options = cfg;
         allowJacobiOnCritical = cfg.defaultsRev >= 2 && cfg.allowJacobiOnCritical;
         if (cfg.warnPhysTps > 0) warnPhysTps = cfg.warnPhysTps;
         if (cfg.critPhysTps > 0) critPhysTps = cfg.critPhysTps;

@@ -13,7 +13,9 @@ public final class KrunchVoxelLifetime {
     private static final Map<Long, Integer> IN_FLIGHT = new HashMap<>();
     private KrunchVoxelLifetime() { }
 
+    static volatile boolean guarding;
     public static void claim(long addr) {
+        if (!guarding) guarding = true;
         if (addr != 0L) synchronized (LOCK) { CLAIMED.add(addr); }
     }
     public static boolean beginUse(long addr) {

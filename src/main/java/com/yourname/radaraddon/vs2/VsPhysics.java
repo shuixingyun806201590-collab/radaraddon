@@ -122,6 +122,20 @@ public final class VsPhysics {
       return list == null ? Collections.emptyList() : list;
    }
 
+   // Unlike a best-effort diagnostic snapshot, an unavailable world must never mean "no ships".
+   static boolean terrainFootprint(ServerLevel level, it.unimi.dsi.fastutil.longs.LongOpenHashSet set, int margin) {
+      try {
+         var dimension = org.valkyrienskies.mod.common.VSGameUtilsKt.getDimensionId(level);
+         for (var ship : org.valkyrienskies.mod.common.VSGameUtilsKt.getShipObjectWorld(level).getLoadedShips()) {
+            if (!dimension.equals(ship.getChunkClaimDimension()) || isStaticNow(ship)) continue;
+            if (!GiantTerrain.cover(set,worldBounds(ship),ship.getVelocity().length(),margin)) return false;
+         }
+         return true;
+      } catch (RuntimeException | LinkageError unavailable) {
+         return false;
+      }
+   }
+
    /** Read the current dimension's loaded hulls without touching terrain or the global saved-ship index. */
    public static List<Object> loadedShips(Level level) {
       List<Object> ships = VS2ReflectionHelper.loadedShipSnapshot(level);
@@ -641,6 +655,7 @@ public final class VsPhysics {
       if (ship == null) {
          return false;
       } else {
+         boolean refill = !value && GiantTerrain.tracking() && isStaticNow(ship);
          boolean ok = invokeSetStatic(ship, value);
 
          for (String getter : NESTED_SHIP_GETTERS) {
@@ -661,6 +676,7 @@ public final class VsPhysics {
             ok = true;
          }
 
+         if (ok && refill) GiantTerrain.activated(ship);
          return ok;
       }
    }

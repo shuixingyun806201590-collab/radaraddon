@@ -146,6 +146,7 @@
         "vs.MixinKrunchVoxelChunkCloseSafe",
         "vs.MixinTickableCoroutineSafe",
         "vs.MixinVsDenseVoxelUpdate",
+        "vs.MixinVsTerrainFilter",
         "cbc.MixinPartialBlockDamageManager",
         "cbc.MixinCbcArmorWeakFire",
         "cbc.MixinProjectileChunkQueue",

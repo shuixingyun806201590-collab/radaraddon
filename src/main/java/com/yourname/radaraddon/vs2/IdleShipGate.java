@@ -23,10 +23,11 @@ final class IdleShipGate {
     private static volatile boolean release;
     private IdleShipGate() {}
 
-    static boolean tracking() { return ShipQosManager.isAutoSleep() || !sleepers.isEmpty(); }
+    static boolean tracking() { return ShipQosManager.isAutoSleep() || DockAnchor.monitoring() || !sleepers.isEmpty(); }
 
     static void activity(long id) {
         if (id <= 0) return;
+        DockAnchor.activity(id);
         boolean active = proof.remove(id) != null;
         if (farProof.remove(id) != null || active || sleeping(id)) touched.add(id);
     }
@@ -47,10 +48,12 @@ final class IdleShipGate {
 
     static boolean wakeGroup(ServerLevel level, long id) {
         if (!inIsland(id)) return ShipQosManager.unfreezeOne(level, id);
-        return islands.wake(id, member -> {
+        boolean complete = islands.wake(id, member -> {
             if (sleeping(member) && !ShipQosManager.unfreezeOne(level, member)) touched.add(member);
             return !sleeping(member);
         });
+        if (complete) DockAnchor.released(id);
+        return complete;
     }
 
     static void releaseForTransition(long id) {
@@ -77,6 +80,7 @@ final class IdleShipGate {
         sleepers.clear();
         handles.clear();
         islands.clear();
+        DockAnchor.clear();
         proof.clear();
         farProof.clear();
         touched.clear();
@@ -130,7 +134,7 @@ final class IdleShipGate {
         return keys == null || keys instanceof Collection<?> set && set.isEmpty();
     }
 
-    private static boolean available(ServerLevel level, Object ship, long id) {
+    static boolean available(ServerLevel level, Object ship, long id) {
         return ship != null && VsPhysics.isShipInDimension(level, ship) && !KinematicShipVelocity.has(id)
                 && !VsPhysics.testFlightActive(id) && VsPhysics.cruiseStepsPerSecond(ship) < 0
                 && !ShipQosManager.isAiNamedShip(ship) && !DeckRegistry.linked(id)
@@ -187,8 +191,11 @@ final class IdleShipGate {
 
     static void releaseDisabled() {
         if (release) {
-            releaseAll();
-            release = !sleepers.isEmpty();
+            release = false;
+            for (long id : List.copyOf(sleepers.keySet())) if (!DockAnchor.anchored(id)) {
+                releaseForTransition(id);
+                if (sleeping(id)) release = true;
+            }
         }
     }
 
@@ -201,17 +208,20 @@ final class IdleShipGate {
             proof.clear();
             farProof.clear();
         }
-        if (!survey && (sleepers.isEmpty() || tick % 4 != 0)) return;
+        boolean dock = DockAnchor.begin(tick) && (!PhysScoreRunner.busy() || PhysScoreRunner.optsAllowed());
+        if (!survey && !dock && (sleepers.isEmpty() || tick % 4 != 0)) return;
         Set<Long> seen = new HashSet<>();
         if (survey) blocked = 0;
         for (ServerLevel level : server.getAllLevels()) {
-            if (!VsPhysics.isLiveLevel(level) || (!survey && !sleepers.containsValue(level))) continue;
+            if (!VsPhysics.isLiveLevel(level) || (!survey && !dock && !sleepers.containsValue(level))) continue;
             var loaded = VsPhysics.loadedShips(level);
             if (loaded.isEmpty()) continue;
+            if (dock && !survey && !sleepers.containsValue(level) && loaded.stream().noneMatch(ship ->
+                    GiantVoxels.large(VsPhysics.worldBounds(ship),VSPhysicsSoftTuner.options.dockAnchorMinBox))) continue;
             var attached = constraints(level);
             var byId = new HashMap<Long,Object>();
             for (Object ship : loaded) byId.put(VsPhysics.shipId(ship), ship);
-            Map<Long,Set<Long>> groups = groups(level, byId.keySet(), attached, survey);
+            Map<Long,Set<Long>> groups = groups(level, byId.keySet(), attached, survey || dock);
             var nearby = contactCounts(loaded, true, groups).keySet();
             Set<Long> checked = new HashSet<>();
             for (Object ship : loaded) {
@@ -219,12 +229,19 @@ final class IdleShipGate {
                 if (id <= 0) continue;
                 seen.add(id);
                 boolean asleep = sleepers.containsKey(id);
-                if (checked.contains(id) || (!survey && !asleep)) continue;
+                if (checked.contains(id) || (!survey && !dock && !asleep)) continue;
                 Set<Long> group = groups.get(id);
                 if (inIsland(id) && !islands.members(id).equals(group)) {
                     wakeGroup(level, id);
                     continue;
                 }
+                if (group != null && (dock || DockAnchor.anchored(id))
+                        && DockAnchor.check(level,group,byId,nearby,islands,dock)) {
+                    checked.addAll(group);
+                    for (long member : group) { proof.remove(member); farProof.remove(member); }
+                    continue;
+                }
+                if (!survey && !asleep) continue;
                 if (group != null && (asleep ? inIsland(id) : group.size() > 1 || farEnough(level, ship, false))) {
                     checked.addAll(group);
                     for (long member : group) proof.remove(member);

@@ -107,7 +107,9 @@ public final class PhysicsDiagCommands {
 
     @SubscribeEvent
     public static void onChunkUnload(net.minecraftforge.event.level.ChunkEvent.Unload event) {
-        if (!(event.getLevel() instanceof ServerLevel level) || !IdleShipGate.hasSleepers()) return;
+        if (!(event.getLevel() instanceof ServerLevel level)) return;
+        GiantTerrain.unload(level,event.getChunk().getPos());
+        if (!IdleShipGate.hasSleepers()) return;
         var pos = event.getChunk().getPos().getWorldPosition();
         if (VsPhysics.isShipyardBlock(level, pos)) VsPhysics.beforeShipUnload(VsPhysics.shipId(VsPhysics.shipAt(level, pos)));
     }
@@ -138,20 +140,39 @@ public final class PhysicsDiagCommands {
     }
 
     @SubscribeEvent
+    public static void onDamage(com.yourname.radaraddon.combat.ShipDamageEvent event) {
+        if (event.targetShipId <= 0 || !(event.amount > 0)) return;
+        GiantBuoyancy.shock(event.targetShipId);
+        GiantBuoyancy.shock(event.attackerShipId);
+        if (DockAnchor.watching(event.targetShipId)) ShipQosManager.ensureAwakeForControl(event.targetShipId);
+    }
+
+    @SubscribeEvent
     public static void onTick(TickEvent.ServerTickEvent event) {
+        if (event.phase == TickEvent.Phase.START && VS2ReflectionHelper.isVS2Present()) {
+            GiantTerrain.tick(event.getServer());
+            if (event.getServer().getTickCount()%10 == 0) GiantBuoyancy.publish(event.getServer());
+        }
         if (event.phase != TickEvent.Phase.END) return;
         int tc = event.getServer().getTickCount();
         boolean scoreBusy = PhysScoreRunner.busy();
 
         // 物理线程施力只排队唤醒，这里在服务端线程执行（不在物理线程遍历维度/改 static）
         ShipQosManager.drainPendingControlWakes();
+        if (DockAnchor.monitoring()) {
+            for (var player : event.getServer().getPlayerList().getPlayers()) {
+                if (!player.isPassenger() || (player.xxa == 0 && player.zza == 0)) continue;
+                long id = VsPhysics.shipId(VsPhysics.seatedShip(player));
+                if (DockAnchor.watching(id)) ShipQosManager.ensureAwakeForControl(id);
+            }
+        }
         if (VS2ReflectionHelper.isVS2Present()) {
             if (tc % 5 == 0) {
                 boolean profiling=IslandProfiler.active(tc);
                 if (profiling!=ShipCostMeter.enabled()) ShipCostMeter.configure(profiling);
                 boolean detail = heavyDiagEnabled || scoreBusy || tc < islandUntil;
                 if (tc >= islandUntil && !islandPages.isEmpty()) islandPages.clear();
-                PhysicsIslandTelemetry.configure(detail || profiling || IslandControl.enabled() || ShipQosManager.isAutoSleep(), detail);
+                PhysicsIslandTelemetry.configure(detail || profiling || IslandControl.enabled() || ShipQosManager.isAutoSleep() || DockAnchor.enabled(), detail);
                 PhysicsIslandTelemetry.publish();
                 try {
                     PhysAttributionExperiment.tick(event.getServer());
@@ -227,6 +248,7 @@ public final class PhysicsDiagCommands {
     @SubscribeEvent
     public static void onStart(ServerStartingEvent event) {
         IslandProfiler.clear();
+        VSPhysicsSoftTuner.ensureLoaded();
         IdleShipGate.clear();
         islandUntil = 0;
         islandPages.clear();
@@ -246,6 +268,8 @@ public final class PhysicsDiagCommands {
 
     @SubscribeEvent
     public static void onStop(ServerStoppingEvent event) {
+        GiantTerrain.clear();
+        GiantBuoyancy.clear();
         // 静态锁/排队唤醒按船 id 记：集成服换存档 id 会复用，不能带过去。
         // QoS 自己冻住的船放回可动（临时冻结不能随存档变成永久 static）；别人设的 static 不碰。
         try {
@@ -288,6 +312,12 @@ public final class PhysicsDiagCommands {
         event.getDispatcher().register(
                 Commands.literal("vsphys")
                         .requires(s -> s.hasPermission(3))
+                        .then(Commands.literal("giant").executes(ctx -> {
+                            for (String line : java.util.List.of(GiantTerrain.status(),GiantVoxels.status(),
+                                    GiantBuoyancy.status(),DockAnchor.status()))
+                                ctx.getSource().sendSuccess(() -> Component.literal("[vsphys] " + line),false);
+                            return 1;
+                        }))
                         .then(Commands.literal("profile")
                                 .then(Commands.literal("heat").then(Commands.argument("ship",LongArgumentType.longArg(1))
                                         .then(Commands.argument("token",LongArgumentType.longArg(1))

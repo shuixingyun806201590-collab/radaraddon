@@ -15,9 +15,28 @@ public abstract class MixinVsInducerMeter {
     @org.spongepowered.asm.mixin.Shadow @org.spongepowered.asm.mixin.Final private java.util.concurrent.ConcurrentLinkedQueue<?> c;
     @Unique private static volatile MethodHandle radar$queue;
     @Unique private long radar$nextSample;
+    @Unique private long radar$step;
+    @Unique private static volatile MethodHandle radar$select;
+    @Unique private static volatile boolean radar$direct;
+    @Unique private ShipForcesInducer radar$source(ShipForcesInducer source, PhysShip ship, boolean lookup) {
+        if (radar$direct) return source;
+        try {
+            if (radar$select == null) radar$select = MethodHandles.publicLookup().findStatic(
+                    Class.forName("com.yourname.radaraddon.vs2.GiantBuoyancy"), "select",
+                    MethodType.methodType(ShipForcesInducer.class, ShipForcesInducer.class, PhysShip.class,
+                            long.class, boolean.class));
+            return (ShipForcesInducer)radar$select.invokeExact(source,ship,radar$step,lookup);
+        } catch (Throwable t) {
+            if (t instanceof VirtualMachineError fatal) throw fatal;
+            radar$direct = true;
+            System.getLogger("radaraddon").log(System.Logger.Level.WARNING,"VS force cache disabled",t);
+            return source;
+        }
+    }
     @org.spongepowered.asm.mixin.injection.Inject(method="a(Lorg/joml/Vector3dc;DZ)Lorg/valkyrienskies/core/impl/shadow/Ao;",
             at=@At("HEAD"),require=1,remap=false)
     private void radar$backlog(org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable<Object> cir) {
+        radar$step++;
         long now=System.nanoTime();
         if (radar$failed || now-radar$nextSample<0) return;
         radar$nextSample=now+100_000_000L;
@@ -61,7 +80,10 @@ public abstract class MixinVsInducerMeter {
             at=@At(value="INVOKE",target="Lorg/valkyrienskies/core/api/ships/ShipForcesInducer;applyForces(Lorg/valkyrienskies/core/api/ships/PhysShip;)V"))
     private void radar$plain(ShipForcesInducer source, PhysShip ship, Operation<Void> original) {
         long start=radar$begin();
-        try { original.call(source,ship); } finally { radar$end(start,ship,source); }
+        try {
+            var selected = radar$source(source,ship,false);
+            if (selected != null) original.call(selected,ship);
+        } finally { radar$end(start,ship,source); }
     }
 
     @WrapOperation(method="a(Lorg/joml/Vector3dc;DZ)Lorg/valkyrienskies/core/impl/shadow/Ao;",require=1,allow=1,remap=false,
@@ -69,6 +91,9 @@ public abstract class MixinVsInducerMeter {
     private void radar$lookup(ShipForcesInducer source, PhysShip ship, Function1<? super Long,? extends PhysShip> lookup,
                               Operation<Void> original) {
         long start=radar$begin();
-        try { original.call(source,ship,lookup); } finally { radar$end(start,ship,source); }
+        try {
+            var selected = radar$source(source,ship,true);
+            if (selected != null) original.call(selected,ship,lookup);
+        } finally { radar$end(start,ship,source); }
     }
 }
