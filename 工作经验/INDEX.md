@@ -42,6 +42,7 @@
 - [DH 移窗越界与飞行采样](lessons/2026-12-17-flight-stalls.md)
 
 ## 远景、渲染与帧生成
+- [行省核对反复等待、机载炮座供弹拆装与三轴偏移](lessons/2026-12-31-province-mount.md)
 - [远距交火、城区壕沟、履带与地空受击](lessons/2026-12-31-field-four.md)
 - [远景步兵制服骨架、光图采样与地形深度时序](lessons/2026-12-31-soldier-proxy.md)
 - [船坞交接、分类灯、已跟踪步兵与热像深度](lessons/2026-12-31-field-range.md)
