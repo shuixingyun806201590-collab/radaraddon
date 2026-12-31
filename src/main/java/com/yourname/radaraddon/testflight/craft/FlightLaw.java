@@ -57,6 +57,17 @@ public final class FlightLaw {
     public static double adjust(double value,int steps,double increment,double max) {
         return clamp(value+steps*increment,0,max);
     }
+    // Preserve the lever setting. Only engine output tapers in the final two m/s.
+    static double limitedThrottle(double throttle,double speed,double cap) {
+        return throttle*clamp((cap-speed)/2,0,1);
+    }
+
+    static double speedBrake(boolean auto,boolean assist,double target,double cap,double speed,double output,double aid) {
+        double normal=auto && assist ? brake(target,speed,output,aid) : 0;
+        // Disabling pilot assistance must not disable the server limit.
+        return speed>cap+1 ? Math.max(normal,brake(cap,speed,output,Math.max(.25,aid))) : normal;
+    }
+
     public static double brake(double target,double speed,double throttle,double aid) {
         return throttle>.05?0:Math.min(9,Math.max(0,speed-target-1)*.35)*aid;
     }

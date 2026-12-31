@@ -7,8 +7,8 @@ import org.joml.Quaterniond;
 import static com.yourname.radaraddon.testflight.craft.FlightLaw.*;
 
 final class FlightDrive {
-    static double thrust(CraftLease s){
-        return s.engine.demand(s.throttle)*s.health.thrustScale();
+    static double thrust(CraftLease s,double speed,double cap){
+        return s.engine.demand(limitedThrottle(s.throttle,speed,cap))*s.health.thrustScale();
     }
 
     static void update(CraftLease s,long now) throws ReflectiveOperationException {
@@ -26,15 +26,14 @@ final class FlightDrive {
         double adjust=axis(k,1,2);
         s.accel=.8*s.accel+.2*clamp((speed-s.previousSpeed)*20,-60,60);
         s.previousSpeed=speed;
-        double limit=com.yourname.radaraddon.eventplatform.air.EventAir.speedLimit(s.origin.getServer(),s.player);
+        double limit=CraftSpeedLimit.effective(s.origin.getServer(),s.player);
         s.targetSpeed=Math.min(s.targetSpeed,limit);
         if(s.autoThrottle){
             s.targetSpeed=adjust(s.targetSpeed,(int)adjust,a.step()*.25,limit);
             s.throttle=throttle(s.throttle,speed,s.targetSpeed,s.accel);
         }else s.throttle=clamp(s.throttle+adjust*.015,0,1);
 
-        if(limit<1000 && speed>limit-3)
-            s.throttle=Math.min(s.throttle,clamp((limit-speed)/3,0,1));
+        double output=thrust(s,speed,limit);
         var look=Vec3.directionFromRotation((float)s.aimPitch,(float)s.aimYaw);
         var aim=inverse.transform(new Vector3d(look.x,look.y,look.z));
         var up=inverse.transform(new Vector3d(0,1,0));
@@ -76,7 +75,7 @@ final class FlightDrive {
         double yawStep=s.manual?.18:.14;
         double yawLimit=s.manual?sideLimit:.42*sideLimit;
         s.yawKey=clamp(approach(s.yawKey,yaw,yawStep,yawStep),-yawLimit,yawLimit);
-        s.frame=new CraftFrame(now+1500000000L,s.manual,thrust(s),s.pitchKey,s.rollKey,look.x,look.y,look.z,s.yawKey,
+        s.frame=new CraftFrame(now+1500000000L,s.manual,output,s.pitchKey,s.rollKey,look.x,look.y,look.z,s.yawKey,
                 density,pitchLimit,sideLimit);
         if(!a.legacy){
             for(var part:a.parts)part.push(s.frame,a.forward);
@@ -84,7 +83,7 @@ final class FlightDrive {
         double mass=VsPhysics.mass(s.ship);
         if(!(mass>0 && Double.isFinite(mass)))return;
         boolean assist=a.live>0 && a.surfaces>=2 && a.aid>0;
-        double braking=assist && s.autoThrottle?brake(s.targetSpeed,speed,s.throttle,a.aid):0;
+        double braking=speedBrake(s.autoThrottle,assist,s.targetSpeed,limit,speed,output,a.aid);
         double drag=inducedDrag(speed,s.gLoad,density);
         if(braking+drag>0 && speed>0)VsPhysics.applyForce(s.ship,vel.scale(-mass*(braking+drag)/speed));
 

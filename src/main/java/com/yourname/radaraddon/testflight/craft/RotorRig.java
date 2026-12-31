@@ -141,7 +141,8 @@ final class RotorRig {
             heldTicks=0;
             brake=true;
         }else if(s.autoThrottle){
-            s.targetSpeed=RotorLaw.climb(s.targetSpeed,wheel,step(s.plane));
+            s.targetSpeed=Math.min(CraftSpeedLimit.effective(s.origin.getServer(),s.player),
+                    RotorLaw.climb(s.targetSpeed,wheel,step(s.plane)));
         }else if(wheel!=0)s.throttle=RotorLaw.collective(s.throttle,wheel,weight,capacity*thrustScale,s.plane.step());
         if(wheel>0 || (keys&1)!=0)armed=capacity>0 || armed;
     }
@@ -208,6 +209,8 @@ final class RotorRig {
             s.throttle=0;
         }
         // Capture altitude only after decelerating, so stopping a climb never snaps back.
+        double cap=CraftSpeedLimit.effective(s.origin.getServer(),s.player);
+        s.targetSpeed=Math.min(s.targetSpeed,cap);
         double climb=s.targetSpeed;
         if(sight || !armed || !s.autoThrottle || climb!=0 || available*thrustScale<weight || pos==null)height=Double.NaN;
         else{
@@ -219,7 +222,7 @@ final class RotorRig {
         if(armed && available>0 && (sight || s.autoThrottle || s.throttle>0 || clearance>1.5)){
             VsPhysics.wake(s.ship);
             driver.drive(available,thrustScale,tailAuthority*spin,Math.atan2(a.forward.x,a.forward.z),Math.toRadians(steering.yaw),
-                Math.toRadians(steering.pitch),Math.toRadians(roll),forward,right,climb,s.autoThrottle || sight,s.throttle,a.aid,clamp(level,.5,1.5),sightY);
+                Math.toRadians(steering.pitch),Math.toRadians(roll),forward,right,climb,s.autoThrottle || sight,s.throttle,a.aid,clamp(level,.5,1.5),sightY,cap);
         }else driver.stop();
         double yawError=Math.IEEEremainder(steering.yaw-currentHeading(s),360);
         double rudder=Math.min(1,Math.abs(yawError)/30);

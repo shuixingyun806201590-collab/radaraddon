@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.vs2;
 
 import com.yourname.radaraddon.testflight.TestFlightMath;
+import com.yourname.radaraddon.testflight.craft.CraftSpeedLimit;
 import com.yourname.radaraddon.testflight.craft.RotorLaw;
 import org.joml.Quaterniond;
 import org.joml.Vector3d;
@@ -36,12 +37,19 @@ public final class VsRotorInducer implements ShipForcesInducer {
         drive(capacity,1,tail,heading,yaw,pitch,roll,forward,right,climb,automatic,collective,aid,leveling,sightY);
     }
 
+    public void drive(double capacity, double thrustScale, double tail, double heading, double yaw,
+                      double pitch,double roll,double forward,double right,double climb,boolean automatic,
+                      double collective,double aid,double leveling,double sightY) {
+        drive(capacity,thrustScale,tail,heading,yaw,pitch,roll,forward,right,climb,automatic,collective,aid,leveling,sightY,
+                CraftSpeedLimit.maxSpeed());
+    }
+
     public synchronized void drive(double capacity, double thrustScale, double tail, double heading, double yaw,
                                    double pitch,double roll,double forward,double right,double climb,boolean automatic,
-                                   double collective,double aid,double leveling,double sightY) {
+                                   double collective,double aid,double leveling,double sightY,double speedLimit) {
         if(failed)throw new IllegalStateException("VS rotor controller failed");
         command=new VsRotorDemand(System.nanoTime()+750_000_000L,capacity,thrustScale,tail,heading,yaw,
-            pitch,roll,forward,right,climb,automatic,collective,aid,leveling,sightY);
+            pitch,roll,forward,right,climb,automatic,collective,aid,leveling,sightY,speedLimit);
     }
 
     public synchronized void stop(){command=null;fraction=0;}
@@ -88,6 +96,11 @@ public final class VsRotorInducer implements ShipForcesInducer {
             }
             // Drag acts on the hull, independent of disk tilt and indicated collective.
             double magnitude=acceleration.length();
+            double speed=v.length();
+            if(speed>d.speedLimit()-2) {
+                double along=(acceleration.dot(v)-RotorLaw.GRAVITY*v.y())/speed;
+                acceleration.fma(-RotorLaw.speedDrag(speed,along,d.speedLimit()),v);
+            }
             double drag=RotorLaw.dragRate(v.x(),v.z());
             acceleration.add(-drag*v.x(),0,-drag*v.z());
             var error=target.mul(new Quaterniond(q).conjugate()).normalize();

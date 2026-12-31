@@ -68,6 +68,13 @@ public final class RotorLaw {
         thrust[1]=clamp(thrust[1],-8,maxLift);
     }
 
+    /** Trim only acceleration along travel, preserving hover support and steering. */
+    public static double speedDrag(double speed,double along,double cap){
+        if(speed<=0 || speed<=cap-2)return 0;
+        double trim=Math.max(0,along)*(1-FlightLaw.limitedThrottle(1,speed,cap));
+        return (trim+FlightLaw.brake(cap,speed,0,1))/speed;
+    }
+
     /** Multiply world X/Z velocity by this coefficient for passive drag.
      *  The second term makes sustained high-speed flight settle near 85 m/s.
      *  Bound braking on takeover of a ship that is already far above that speed. */

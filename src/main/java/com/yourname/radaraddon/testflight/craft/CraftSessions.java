@@ -425,13 +425,33 @@ public final class CraftSessions {
     }
     public static boolean active(ServerPlayer p) {return p!=null && ACTIVE.containsKey(p.getUUID());}
     private static double speedLimit(ServerPlayer player) {
-        return com.yourname.radaraddon.eventplatform.air.EventAir.speedLimit(player.getServer(),player.getUUID());
+        return CraftSpeedLimit.effective(player.getServer(),player.getUUID());
+    }
+
+    public static void applyGlobalSpeedCap(double cap) {
+        for (var s : ACTIVE.values()) {
+            var p = s.origin.getServer().getPlayerList().getPlayer(s.player);
+            double limit = p == null ? cap : Math.min(cap,speedLimit(p));
+            CraftSpeedLimit.lowerTarget(s.targetSpeed,limit,lowered -> {
+                s.targetSpeed = lowered;
+                if (p != null) sync(p,s);
+            });
+        }
+    }
+
+    private static String speedRange(double cap) {
+        return "目标速度范围为 1–" + CraftSpeedLimit.format(cap) + " m/s（"
+                + (cap < CraftSpeedLimit.maxSpeed() ? "当前活动限速" : "当前全服限速") + "）。";
+    }
+
+    static String enableDefault(ServerPlayer p,boolean manual) {
+        return enable(p,manual,Math.min(60,speedLimit(p)));
     }
 
     public static String enable(ServerPlayer p,boolean manual,double speed) {
         if(p==null || !p.hasPermissions(2) || !p.isAlive() || p.isSpectator() || p.getVehicle()==null)return "请先以管理员身份坐上飞机座椅。";
-        if(!Double.isFinite(speed) || speed<1 || speed>1000)return "目标速度范围为 1–1000 m/s。";
-        speed=Math.min(speed,speedLimit(p));
+        double cap=speedLimit(p);
+        if(!Double.isFinite(speed) || speed<1 || speed>cap)return speedRange(cap);
         if(!CraftNetwork.canReceive(p))return "客户端未安装控制学飞行输入适配版本。";
         if(server!=p.getServer()){shutdown();server=p.getServer();}
         Object ship=VsPhysics.seatedShip(p);long id=VsPhysics.shipId(ship);
@@ -554,16 +574,17 @@ public final class CraftSessions {
         s.aimYaw=Math.toDegrees(Math.atan2(-look.x,look.z));
         s.aimPitch=Math.toDegrees(Math.asin(-CraftMix.clamp(look.y,-1,1)));
         var frame=s.frame;
-        s.frame=new CraftFrame(System.nanoTime()+1500000000L,manual,FlightDrive.thrust(s),0,0,look.x,look.y,look.z,0,
+        s.frame=new CraftFrame(System.nanoTime()+1500000000L,manual,FlightDrive.thrust(s,VsPhysics.linearVelocity(s.ship).length(),speedLimit(p)),0,0,look.x,look.y,look.z,0,
                 frame.density(),frame.pitchLimit(),frame.sideLimit());
         sync(p,s);
     }
     public static String speed(ServerPlayer p,double speed) {
         CraftLease s=ACTIVE.get(p.getUUID());if(s==null)return "请先执行 /radar_fly craft mouse 或 manual。";
         if(!s.engine.on())return "请先启动发动机。";
-        if(!Double.isFinite(speed)||speed<1||speed>1000)return "目标速度范围为 1–1000 m/s。";
+        double cap=speedLimit(p);
+        if(!Double.isFinite(speed)||speed<1||speed>cap)return speedRange(cap);
         if(s.plane.rig!=null)return "直升机用滚轮调总距，H 切换悬停。";
-        s.targetSpeed=Math.min(speed,speedLimit(p));s.autoThrottle=true;sync(p,s);return null;
+        s.targetSpeed=speed;s.autoThrottle=true;sync(p,s);return null;
     }
     private static void sync(ServerPlayer p,CraftLease s){
         var info=s.plane.dirty?s.plane.layout(s.ship):null;
