@@ -3,11 +3,11 @@ package com.yourname.radaraddon.network;
 import io.netty.buffer.Unpooled;
 import io.netty.handler.codec.DecoderException;
 import net.minecraft.network.FriendlyByteBuf;
-import org.junit.jupiter.api.Test;
-import static org.junit.jupiter.api.Assertions.*;
+import org.junit.Test;
+import static org.junit.Assert.*;
 
-class SoldierFlashPacketTest {
-    @Test void boundedEnvelopeRoundTripsAndRejectsGarbage() {
+public class SoldierFlashPacketTest {
+    @Test public void boundedEnvelopeRoundTripsAndRejectsGarbage() {
         var buf = new FriendlyByteBuf(Unpooled.buffer());
         try {
             for (float strength : new float[]{.01f,.18f,.65f,1f}) {
