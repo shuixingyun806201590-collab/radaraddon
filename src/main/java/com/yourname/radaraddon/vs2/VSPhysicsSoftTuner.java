@@ -16,7 +16,7 @@ import java.nio.file.Path;
 /**
  * 社区实证的 VS 软调档（不改 Krunch 源码）：
  * <ul>
- *   <li>PhysTPS / 岛峰 WARN/CRITICAL → 临时降 subSteps / iterations，危急时降 physicsSpeed 并可切 JACOBI</li>
+ *   <li>WARN / CRITICAL 档临时调整 subSteps 和 iterations，保持基线物理速度。仅显式启用时在 CRITICAL 档切换 JACOBI</li>
  *   <li>与极致模式解耦：只要软调档开即可按 {@link PhysicsLoadGovernor#rawLoad()} 工作</li>
  *   <li>恢复 OK 后带回基线（有迟滞，避免抖档）</li>
  *   <li>可选一键 synchronizePhysics（治帧队列警告）</li>
@@ -29,7 +29,7 @@ public final class VSPhysicsSoftTuner {
 
     private static volatile boolean loaded;
     private static volatile boolean enabled = false;
-    private static volatile boolean allowJacobiOnCritical = true;
+    private static volatile boolean allowJacobiOnCritical = false;
     private static volatile double warnPhysTps = 45;
     private static volatile double critPhysTps = 30;
     private static volatile double warnIslandMs = 8;
@@ -199,15 +199,15 @@ public final class VSPhysicsSoftTuner {
         String why;
         double isle = PhysicsLoadGovernor.lastIslandPeakMs();
         if (desired == PhysicsLoad.CRITICAL) {
-            wantSub = Math.max(3, scaleDown(baseSubSteps, 0.25));
-            wantIt = Math.max(1, scaleDown(baseIterations, 0.30));
-            wantSpd = Math.max(0.45, basePhysicsSpeed * 0.75);
+            wantSub = Math.max(5, scaleDown(baseSubSteps, 0.50));
+            wantIt = Math.max(2, scaleDown(baseIterations, 0.50));
+            wantSpd = basePhysicsSpeed;
             wantSol = allowJacobiOnCritical ? jacobiSolver() : baseSolver;
-            why = String.format("危急(岛峰%.1fms)%s→深软降档", isle,
+            why = String.format("危急(岛峰%.1fms)%s→温和兜底", isle,
                     loadFloor == PhysicsLoad.CRITICAL ? "·锁" : "");
         } else if (desired == PhysicsLoad.WARN) {
-            wantSub = Math.max(5, scaleDown(baseSubSteps, 0.50));
-            wantIt = Math.max(2, scaleDown(baseIterations, 0.55));
+            wantSub = Math.max(6, scaleDown(baseSubSteps, 0.70));
+            wantIt = Math.max(3, scaleDown(baseIterations, 0.75));
             wantSpd = basePhysicsSpeed;
             wantSol = baseSolver;
             why = String.format("告警(岛峰%.1fms)→轻度软降档", isle);
@@ -425,7 +425,7 @@ public final class VSPhysicsSoftTuner {
             Files.createDirectories(path.getParent());
             if (!Files.isRegularFile(path)) {
                 VSPhysicsSoftTunerCfg cfg = new VSPhysicsSoftTunerCfg();
-                cfg.defaultsRev = 1;
+                cfg.defaultsRev = 2;
                 try (Writer w = Files.newBufferedWriter(path)) {
                     GSON.toJson(cfg, w);
                 }
@@ -457,7 +457,7 @@ public final class VSPhysicsSoftTuner {
 
     private static VSPhysicsSoftTunerCfg snapshotCfg() {
         VSPhysicsSoftTunerCfg cfg = new VSPhysicsSoftTunerCfg();
-        cfg.defaultsRev = 1;
+        cfg.defaultsRev = 2;
         cfg.enabled = enabled;
         cfg.allowJacobiOnCritical = allowJacobiOnCritical;
         cfg.warnPhysTps = warnPhysTps;
@@ -475,19 +475,15 @@ public final class VSPhysicsSoftTuner {
 
     private static void applyCfg(VSPhysicsSoftTunerCfg cfg) {
         if (cfg == null) cfg = new VSPhysicsSoftTunerCfg();
-        allowJacobiOnCritical = cfg.allowJacobiOnCritical;
+        allowJacobiOnCritical = cfg.defaultsRev >= 2 && cfg.allowJacobiOnCritical;
         if (cfg.warnPhysTps > 0) warnPhysTps = cfg.warnPhysTps;
         if (cfg.critPhysTps > 0) critPhysTps = cfg.critPhysTps;
         if (cfg.warnIslandMs > 0) warnIslandMs = cfg.warnIslandMs;
         if (cfg.critIslandMs > 0) critIslandMs = cfg.critIslandMs;
         if (cfg.critCalmTicks > 0) critCalmTicks = cfg.critCalmTicks;
         calmIncludeParked = cfg.calmIncludeParked;
-        if (cfg.defaultsRev < 1) {
-            enabled = false;
-            saveCfg();
-            return;
-        }
-        enabled = cfg.enabled;
+        enabled = cfg.defaultsRev >= 1 && cfg.enabled;
+        if (cfg.defaultsRev < 2) saveCfg();
     }
 }
 

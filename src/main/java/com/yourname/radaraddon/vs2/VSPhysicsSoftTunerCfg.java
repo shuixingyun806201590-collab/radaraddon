@@ -5,7 +5,7 @@ public final class VSPhysicsSoftTunerCfg {
 
 	int defaultsRev = 0;
 	boolean enabled = false;
-	boolean allowJacobiOnCritical = true;
+	boolean allowJacobiOnCritical = false;
 	double warnPhysTps = 45;
 	double critPhysTps = 30;
 	double warnIslandMs = 8;
