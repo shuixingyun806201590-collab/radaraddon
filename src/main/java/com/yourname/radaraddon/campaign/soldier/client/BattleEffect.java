@@ -11,7 +11,11 @@ final class BattleEffect {
     final int duration;
     final boolean mg, delegated;
     int age;
-    private double firstFrame = Double.NaN;
+    private boolean submitted;
+
+    boolean expired() {
+        return age>duration && (cue.type()!=SHOT || submitted || age>duration+10);
+    }
 
     // Never extend the server ray. Pull off the collision face to avoid coplanar pixels.
     static SiegeFxPacket clip(SiegeFxPacket p, Vec3 hit) {
@@ -23,9 +27,11 @@ final class BattleEffect {
     }
 
     double progress(float partial) {
-        double clock = age + partial;
-        if (Double.isNaN(firstFrame)) firstFrame = Math.min(clock,.05);
-        return Math.max(0, Math.min(1, (clock - firstFrame) / duration));
+        double t=(age+partial)/duration;
+        // A slow frame can advance several client ticks before the first draw.
+        if(!submitted && t>=1)t=.25+.5*(cue.seed()&15)/15.0;
+        submitted |= t>0;
+        return Math.max(0,Math.min(1,t));
     }
 
     Vec3 tail(double t) {

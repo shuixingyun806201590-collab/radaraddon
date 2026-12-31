@@ -106,7 +106,8 @@ public final class BattleEffects {
             BattleEffect e = LIVE.get(i);
             if (e.cue.type() == BED) bed(bound, e);
             else shot(bound, e);
-            if (++e.age > e.duration) LIVE.remove(i);
+            e.age++;
+            if (e.expired()) LIVE.remove(i);
         }
         if (INFANTRY.endTick()) sounds++;
     }
@@ -193,7 +194,7 @@ public final class BattleEffects {
             BufferBuilder buf = MESH.begin(VertexFormat.Mode.DEBUG_LINES, DefaultVertexFormat.POSITION_COLOR);
             int drawn = 0;
             for (BattleEffect e : LIVE) {
-                if (e.cue.type() == BED || e.age > e.duration || e.span < .1) continue;
+                if (e.cue.type() == BED || e.expired() || e.span < .1) continue;
                 double t = e.progress(ev.getPartialTick());
                 if (t <= 0 || t >= 1) continue;
                 float fade = (float)Math.min(1, (1 - t) * 5);

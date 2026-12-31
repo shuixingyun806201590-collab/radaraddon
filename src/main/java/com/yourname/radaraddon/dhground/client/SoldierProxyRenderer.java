@@ -127,7 +127,8 @@ public final class SoldierProxyRenderer {
                 }
                 fallback[key].append(pose,light,heat?3:2,SOLID);
             }
-            if(now<proxy.flash){
+            if(now<proxy.flash || proxy.flashPending && now-proxy.flash<12){
+                proxy.flashPending=false;
                 if(fallback[6]==null){
                     buffer.begin(VertexFormat.Mode.QUADS,DefaultVertexFormat.NEW_ENTITY);
                     box(0,0,0,.15f,.14f,.23f,0xffed9c,0,true);
@@ -177,8 +178,11 @@ final class SoldierProxy {
     final int id;
     int generation,flags,kind;
     double x0,y0,z0,x,y,z,stamp=Double.NaN,flash,raised,phase,step;
+    boolean flashPending;
+    double walkingUntil;
     int frame(int stance,double fraction,double now){
-        return SoldierStride.frame(stance,now<raised,phase+step*fraction,step>.045 && now-stamp<SoldierSnapshot.INTERVAL+1);
+        boolean moving=now<walkingUntil;
+        return SoldierStride.frame(stance,now<raised || flashPending && now-flash<12,phase+step*fraction,moving);
     }
     float yaw0,turn;
     SoldierProxy(int id){this.id=id;}
@@ -197,9 +201,11 @@ final class SoldierProxy {
         if(Double.isNaN(stamp))phase=(id&7)*.3;
         else phase=(phase+step*f)%2.4;
         step=Math.hypot(x-x0,z-z0);
+        if(step>.045)walkingUntil=now+15;
+        else walkingUntil=0;
         turn=Mth.wrapDegrees(yaw-yaw0);
         stamp=now;generation=next;kind=type;
         flags=(int)(sample>>>56);
-        if((flags&128)!=0){flash=now+1.6;raised=now+7;}
+        if((flags&128)!=0){flash=now+1.6;raised=now+7;flashPending=true;}
     }
 }

@@ -147,6 +147,11 @@ class Check extends RadarAudioClient implements Flags {
         enabled=false;dust(HIT,3);
         check(fallback.size()==1&&fallback.get(0).id()==SoundEvent.BODY&&pcm.size()==3);
         enabled=true;ticks(1);
+        var late=new BattleEffect(new SiegeFxPacket(SHOT,0,origin,near,6));
+        late.age=10; check(!late.expired());
+        double t=late.progress(.5f); check(t>0&&t<1&&late.expired());
+        var stale=new BattleEffect(late.cue);stale.age=stale.duration+11;
+        check(stale.expired());
         int reports=pcm.size();
         for(int x:new int[]{32,512,120,190,200,220})
             BattleEffects.accept(new SiegeFxPacket(SHOT,0,new Vec3(x,0,0),origin,4));
