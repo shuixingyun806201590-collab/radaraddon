@@ -15,14 +15,18 @@ public final class SiegeSeeds {
 
     /** Plan-only preview for the offline city exporter. */
     public static List<SiegeZone> of(CityPlan plan) {
+        var result=preview(plan);
+        return result==null?List.of():result.zones;
+    }
+
+    static SiegeLayout preview(CityPlan plan){
         SiegeTerrain terrain=(x,z)->{
             long k=CityPlan.cell(x,z);
             if(plan.haven.contains(k) || plan.bridge.contains(k) || plan.harbour.contains(k)
                     || plan.portWater.contains(k) || plan.dock.contains(k))return Integer.MIN_VALUE;
             return plan.street.getOrDefault(k,plan.footprint.contains(k)?plan.squareLevel:Integer.MIN_VALUE);
         };
-        var result=layout(terrain,plan.cx,plan.cz,plan.radius,0);
-        return result==null?List.of():result.zones;
+        return layout(terrain,plan.cx,plan.cz,plan.radius,0);
     }
 
     public static SiegeLayout layout(SiegeTerrain ground,int cx,int cz,int r,double angle){
@@ -40,7 +44,7 @@ public final class SiegeSeeds {
         if(savedCount==0 && saved.size()>=3 && saved.size()<=5)first=saved.size();
         double ax=Math.cos(angle),az=Math.sin(angle);
         for(int n=first;n>=3;n--){
-            int mid=n/2,cr=radius(n,mid),outer=radius(n,0);
+            int mid=n/2,cr=radius(r,n,mid),outer=radius(r,n,0);
             List<SiegeZone> zones=verified(ground,land,saved,n);
             SiegeZone centre=zones.isEmpty()?centre(ground,land,cr):zones.get(mid);
             if(centre==null)continue;
@@ -59,8 +63,83 @@ public final class SiegeSeeds {
                 if(zones.isEmpty())zones=spread(ground,land,n,centre,home,away,cr,outer);
                 if(zones.size()==n && land.majority(ground,zones))return new SiegeLayout(zones,home,away,land);
             }
+            if(n==3)return compact(ground,land,centre,cx+ax*approachDistance,cz+az*approachDistance);
         }
         return null;
+    }
+
+    /**
+     * On a narrow peninsula the best two bases in isolation can consume the only viable flanks.
+     * Search a bounded shortlist jointly before declaring the minimum battle impossible.
+     */
+    private static SiegeLayout compact(SiegeTerrain ground,SiegeLand land,SiegeZone centre,double tx,double tz){
+        int r=radius(land.radius,3,0),cr=radius(land.radius,3,1);
+        var bases=new ArrayList<SiegeZone>();
+        var flanks=new ArrayList<SiegeZone>();
+        for(int k=0;k<land.count;k++){
+            int i=land.sites[k],x=land.x(i),z=land.z(i);
+            double d=distance(x,z,centre);
+            if(d<=cr+r+GAP)continue;
+            boolean base=d>HQ+cr+GAP && land.coverage(x,z,16)>=.62;
+            boolean flank=land.coverage(x,z,r)>=.62;
+            if(!(base || flank) || !SiegeLand.stable(ground,x,z,land.grade[i]))continue;
+            var p=land.zone(i,SiegeZone.HOME,"");
+            if(base)bases.add(p);
+            if(flank)flanks.add(p);
+        }
+        if(bases.size()<2 || flanks.size()<2)return null;
+        // Keep the spatial order when subsampling. Each pair then costs at most six machine words.
+        var h=sample(bases);
+        var f=sample(flanks);
+        var allowed=clearance(h,f,HQ+r+GAP);
+        var opposite=clearance(f,f,2*r+GAP);
+        var free=new java.util.BitSet(f.length);
+        double best=Double.NEGATIVE_INFINITY;
+        int home=-1,away=-1;
+        for(int i=0;i<h.length;i++){
+            double near=-Math.hypot(h[i].x-tx,h[i].z-tz)+2*ground.priority(h[i].x,h[i].z);
+            for(int j=0;j<h.length;j++){
+                double d=distance(h[i].x,h[i].z,h[j]);
+                double score=near+.42*d;
+                if(d<=2*HQ+GAP || score<=best)continue;
+                free.clear();free.or(allowed[i]);free.and(allowed[j]);
+                for(int k=free.nextSetBit(0);k>=0;k=free.nextSetBit(k+1)){
+                    if(!opposite[k].intersects(free))continue;
+                    home=i;away=j;best=score;
+                    break;
+                }
+            }
+        }
+        if(home<0)return null;
+        free.clear();free.or(allowed[home]);free.and(allowed[away]);
+        int a=-1,b=-1;
+        best=0;
+        for(int i=free.nextSetBit(0);i>=0;i=free.nextSetBit(i+1)){
+            for(int j=free.nextSetBit(i+1);j>=0;j=free.nextSetBit(j+1)){
+                double d=distance(f[i].x,f[i].z,f[j]);
+                if(d>best && opposite[i].get(j)){a=i;b=j;best=d;}
+            }
+        }
+        var zones=order(new ArrayList<>(List.of(f[a],f[b])),centre,h[home],h[away]);
+        return land.majority(ground,zones)?new SiegeLayout(zones,h[home],h[away],land):null;
+    }
+
+    private static SiegeZone[] sample(List<SiegeZone> all){
+        SiegeZone[] subset=new SiegeZone[Math.min(384,all.size())];
+        for(int i=0;i<subset.length;i++)subset[i]=all.get(i*all.size()/subset.length);
+        return subset;
+    }
+
+    private static java.util.BitSet[] clearance(SiegeZone[] from,SiegeZone[] to,int gap){
+        var rows=new java.util.BitSet[from.length];
+        for(int i=0;i<from.length;i++){
+            rows[i]=new java.util.BitSet(to.length);
+            for(int j=0;j<to.length;j++){
+                int dx=from[i].x-to[j].x,dz=from[i].z-to[j].z;
+                if(dx*dx+dz*dz>gap*gap)rows[i].set(j);
+            }
+        }
+        return rows;
     }
 
     private static List<SiegeZone> verified(SiegeTerrain ground,SiegeLand land,List<SiegeZone> saved,int n){
@@ -68,8 +147,8 @@ public final class SiegeSeeds {
         List<SiegeZone> out=new ArrayList<>(n);
         for(int i=0;i<n;i++){
             SiegeZone a=saved.get(i);
-            if(!land.supports(ground,a.x,a.z,radius(n,i)))return List.of();
-            for(int j=0;j<i;j++)if(distance(a.x,a.z,saved.get(j))<=radius(n,i)+radius(n,j)+GAP)return List.of();
+            if(!land.supports(ground,a.x,a.z,radius(land.radius,n,i)))return List.of();
+            for(int j=0;j<i;j++)if(distance(a.x,a.z,saved.get(j))<=radius(land.radius,n,i)+radius(land.radius,n,j)+GAP)return List.of();
             out.add(new SiegeZone(a.kind,label(n,i),a.x,a.z,ground.height(a.x,a.z)));
         }
         return out;
@@ -106,10 +185,10 @@ public final class SiegeSeeds {
 
     private static double distance(int x,int z,SiegeZone a){return Math.hypot((double)x-a.x,(double)z-a.z);}
 
-    private static boolean clear(int x,int z,List<SiegeZone> fixed,int n,SiegeZone home){
+    private static boolean clear(int cityRadius,int x,int z,List<SiegeZone> fixed,int n,SiegeZone home){
         if(home!=null && distance(x,z,home)<=2*HQ+GAP)return false;
         for(int j=0;j<fixed.size();j++){
-            int r=radius(n,fixed.size()==1?n/2:j);
+            int r=radius(cityRadius,n,fixed.size()==1?n/2:j);
             if(distance(x,z,fixed.get(j))<=HQ+r+GAP)return false;
         }
         return true;
@@ -117,7 +196,7 @@ public final class SiegeSeeds {
 
     private static SiegeZone base(SiegeTerrain ground,SiegeLand land,SiegeZone saved,List<SiegeZone> fixed,int n,
                                   SiegeZone home,double tx,double tz,double ax,double az){
-        if(saved!=null && clear(saved.x,saved.z,fixed,n,home) && land.supports(ground,saved.x,saved.z,16))
+        if(saved!=null && clear(land.radius,saved.x,saved.z,fixed,n,home) && land.supports(ground,saved.x,saved.z,16))
             return new SiegeZone(SiegeZone.HOME,"",saved.x,saved.z,ground.height(saved.x,saved.z));
         double best=Double.NEGATIVE_INFINITY;
         int pick=-1;
@@ -126,7 +205,7 @@ public final class SiegeSeeds {
             double score=home==null?-Math.hypot(x-tx,z-tz)
                     :distance(x,z,home)-.35*((x-land.cx)*ax+(z-land.cz)*az);
             score+=land.rank[i]*2;
-            if(score>best && clear(x,z,fixed,n,home) && land.coverage(x,z,16)>=.62
+            if(score>best && clear(land.radius,x,z,fixed,n,home) && land.coverage(x,z,16)>=.62
                     && SiegeLand.stable(ground,x,z,land.grade[i])){
                 pick=i;best=score;
             }
@@ -158,6 +237,11 @@ public final class SiegeSeeds {
             if(pick<0)return List.of();
             out.add(land.zone(pick,SiegeZone.HOME,""));
         }
+        return order(out,centre,home,away);
+    }
+
+    private static List<SiegeZone> order(List<SiegeZone> out,SiegeZone centre,SiegeZone home,SiegeZone away){
+        int n=out.size()+1;
         // The commander indexes the first and last approaches from the two bases.
         out.sort(java.util.Comparator.comparingDouble(a->distance(a.x,a.z,home)-distance(a.x,a.z,away)));
         out.add(n/2,centre);
@@ -168,7 +252,8 @@ public final class SiegeSeeds {
         return out;
     }
 
-    static int radius(int count,int i) {
+    static int radius(int cityRadius,int count,int i) {
+        if(cityRadius>=300)return i==count/2?38:34;
         return count<=3?24:i==count/2?30:26;
     }
 

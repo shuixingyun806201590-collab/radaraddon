@@ -80,6 +80,7 @@ public final class CampaignCitySiege {
     /** PL-016 S8: the soldier runtime, once it plugs in (null: vehicles only). */
     public static volatile com.yourname.radaraddon.campaign.siege.SiegeInfantrySource infantry;
 
+    private static final SiegeFormation[] FORMATIONS=new SiegeFormation[MAX_SLOTS];
     private static final SiegeSectors[] SECTORS = new SiegeSectors[MAX_SLOTS];
     @SuppressWarnings("unchecked")
     private static final CompletableFuture<CityPlan>[] REPLAN = new CompletableFuture[MAX_SLOTS];
@@ -127,6 +128,7 @@ public final class CampaignCitySiege {
         APPROACH.clear();
         HOUSES.clear();
         java.util.Arrays.fill(SECTORS, null);
+        java.util.Arrays.fill(FORMATIONS,null);
         java.util.Arrays.fill(REPLAN, null);
         java.util.Arrays.fill(WANTED, 0L);
         java.util.Arrays.fill(RETRY_LAND,0L);
@@ -309,6 +311,7 @@ public final class CampaignCitySiege {
             HOUSES.remove(s);
             APPROACH.remove(s);
             SECTORS[s] = null;
+            FORMATIONS[s]=null;
             REPLAN[s] = null;
             WANTED[s] = RETRY_LAND[s] = 0;
             CampaignBridgehead.end(s);
@@ -437,7 +440,7 @@ public final class CampaignCitySiege {
 
     static void startLayout(CampaignSiegeData sd,int slot,double angle){
         APPROACH.put(slot,angle);
-        SECTORS[slot]=null;WANTED[slot]=RETRY_LAND[slot]=0;
+        FORMATIONS[slot]=null;SECTORS[slot]=null;WANTED[slot]=RETRY_LAND[slot]=0;
         REPLAN[slot]=null;
         sd.seeds.remove(slot);
     }
@@ -566,6 +569,7 @@ public final class CampaignCitySiege {
             LAYOUT_LOG.warn("[Siege] town {} incompatible battle data, preserving saved state",slot);
             RETRY_LAND[slot]=l.getGameTime()+600;
             SECTORS[slot]=null;
+            FORMATIONS[slot]=null;
             return null;
         }
         sd.siege.put(slot,city.pack());
@@ -657,7 +661,9 @@ public final class CampaignCitySiege {
         var saved=SiegeSeeds.unpack(sd.seeds.get(slot));
         var layout=SiegeSeeds.layout(ground,cx,cz,r,angle,range,saved,blue,red,SiegeCity.savedCount(state));
         if(layout==null)return null;
-        return SiegeSectors.circles(layout);
+        var sectors=SiegeSectors.circles(layout);
+        FORMATIONS[slot]=new SiegeFormation(sectors,ground);
+        return sectors;
     }
 
     static SiegeSectors cutFromSeeds(ServerLevel level,CampaignSiegeData sd,CampaignCityData cd,int slot) {
@@ -933,6 +939,7 @@ public final class CampaignCitySiege {
         CampaignBridgehead.end(slot);
         CITY[slot] = null;
         SECTORS[slot]=null;
+        FORMATIONS[slot]=null;
         TOWN.remove(slot);
         RECENT_IN.remove(slot);
         FORCED.remove(slot);
@@ -1145,11 +1152,30 @@ public final class CampaignCitySiege {
     public static Vec3 squadGoal(int slot,boolean ally,int id){
         var city=battle(slot);
         if(city==null)return null;
-        int k=(ally?city.ours:city.foe).target(id);
-        if(k>=0)return point(slot,k);
-        var layout=SECTORS[slot].layout;
-        var base=ally?layout.friendly:layout.enemy;
-        return new Vec3(base.x+.5,base.level+1,base.z+.5);
+        var cmd=ally?city.ours:city.foe;
+        int target=cmd.target(id);
+        int lane=target<0?cmd.stagingSlot(id):cmd.frontageSlot(id);
+        return FORMATIONS[slot].goal(ally,target,lane<0?id:lane);
+    }
+
+    public static Vec3 remoteGoal(int slot,boolean ally,int id,Vec3 pos){
+        SiegeCity city=battle(slot);
+        if(city==null)return null;
+        var cmd=ally?city.ours:city.foe;
+        int target=cmd.target(id);
+        if(target>=0 && city.cap[target].holder==(ally?SiegeCapture.OURS:SiegeCapture.FOE)
+                && SECTORS[slot].withinWatch(target,pos.x,pos.z)){
+            int phase=Math.floorDiv((int)city.clock+Math.floorMod(id*17,33),11);
+            return FORMATIONS[slot].watch(ally,target,cmd.frontageSlot(id),phase);
+        }
+        return squadGoal(slot,ally,id);
+    }
+
+    public static List<double[]> watchRoute(int slot,boolean ally,int id,int target){
+        var city=battle(slot);
+        if(city==null || target<0 || target>=city.sectors)return null;
+        int lane=(ally?city.ours:city.foe).frontageSlot(id);
+        return FORMATIONS[slot].patrol(ally,target,lane<0?id:lane);
     }
 
     public static Vec3 friendlySupport(int slot){
@@ -1489,7 +1515,7 @@ public final class CampaignCitySiege {
         var remote=RegionOrders.remoteGroups(l);
         if(!remote.reinforce(l,city,ally,pad,template))return false;
         cmd.reserve(pad.x,pad.z);
-        long ticks=CampaignSiegeData.frontInterval(l,slot,ally,city.clock<90?80:360);
+        long ticks=CampaignSiegeData.frontInterval(l,slot,ally,city.clock<120?50:180);
         long next=(long)city.clock+Math.max(1,(ticks+19)/20);
         if(ally)city.nextOurs=next;else city.nextFoe=next;
         return true;
@@ -1501,11 +1527,13 @@ public final class CampaignCitySiege {
         int slot=city.zone,phase=CampaignNuke.phase(l,slot);
         var remote=RegionOrders.remoteGroups(l);
         remote.muster(l,city);
+        // Both landing and overland assaults assign guards here. SiegePosts.step is defence-only.
         city.ours.plan(city,sec,tally,theirArmor);
         city.foe.plan(city,sec,tally,ourArmor);
-        if(phase!=1 && infantry!=null && infantry.available(l,slot)){
-            boolean added=reinforce(l,city,true);
-            added|=reinforce(l,city,false);
+        // Both rosters include remote squads. The live entity budget is checked only on materialisation.
+        if(phase!=1 && infantry!=null && city.conquest){
+            boolean added=city.ours.strength<SiegeCommander.LIMIT && reinforce(l,city,true);
+            added|=city.foe.strength<SiegeCommander.LIMIT && reinforce(l,city,false);
             if(added){
                 remote.muster(l,city);
                 city.ours.plan(city,sec,tally,theirArmor);

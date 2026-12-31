@@ -2,6 +2,7 @@ package com.yourname.radaraddon.dhground.client;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.*;
+import com.yourname.radaraddon.campaign.soldier.SoldierMob;
 import com.yourname.radaraddon.campaign.soldier.client.SoldierProxyMesh;
 import com.yourname.radaraddon.client.ShaderPipelineCompat;
 import com.yourname.radaraddon.client.WorldRenderState;
@@ -17,6 +18,8 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
+import net.minecraftforge.event.entity.EntityJoinLevelEvent;
+import net.minecraftforge.event.entity.EntityLeaveLevelEvent;
 import net.minecraftforge.event.level.LevelEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -29,6 +32,8 @@ import org.lwjgl.opengl.GL11;
 public final class SoldierProxyRenderer {
     private SoldierProxyRenderer(){}
     private static final Int2ObjectOpenHashMap<SoldierProxy> group=new Int2ObjectOpenHashMap<>();
+    // Only currently tracked client soldiers, for the short overlap between waking and the next snapshot.
+    private static final Int2ObjectOpenHashMap<SoldierMob> awake=new Int2ObjectOpenHashMap<>();
     private static final BufferBuilder buffer=new BufferBuilder(32768);
     private static final Matrix4f pose=new Matrix4f();
     private static final ResourceLocation SOLID=new ResourceLocation("minecraft","textures/block/white_wool.png");
@@ -56,7 +61,18 @@ public final class SoldierProxyRenderer {
         group.values().removeIf(proxy->proxy.generation!=generation);
     }
 
+    @SubscribeEvent public static void join(EntityJoinLevelEvent event){
+        if(event.getLevel() instanceof ClientLevel && event.getEntity() instanceof SoldierMob s)
+            awake.put(SoldierSnapshot.virtualId(s.getUUID()),s);
+    }
+
+    @SubscribeEvent public static void leave(EntityLeaveLevelEvent event){
+        if(event.getLevel() instanceof ClientLevel && event.getEntity() instanceof SoldierMob s)
+            awake.remove(SoldierSnapshot.virtualId(s.getUUID()),s);
+    }
+
     @SubscribeEvent public static void unload(LevelEvent.Unload event){
+        if(event.getLevel() instanceof ClientLevel)awake.values().removeIf(s->s.level()==event.getLevel());
         if(event.getLevel()==world){
             world=null;group.clear();
             RenderSystem.recordRenderCall(()->{
@@ -79,8 +95,10 @@ public final class SoldierProxyRenderer {
         double now=world.getGameTime()+(double)partial;
         if(now-last>16)return;
         // Keep the camera side planes, extending only the far plane past the terrain view distance.
-        frustum.set(new Matrix4f(projection).m22(-1f).mul(RenderSystem.getModelViewMatrix()).mul(view),false);
-        try(var state=new WorldRenderState(false)){
+        SoldierProxyView.cull(frustum,projection,view);
+        // The per-instance pose already includes the event camera. Bind an identity global model view.
+        try(var state=new WorldRenderState()){
+            RenderSystem.setProjectionMatrix(projection,RenderSystem.getVertexSorting());
             RenderSystem.enableDepthTest();
             RenderSystem.depthFunc(GL11.GL_LEQUAL);
             RenderSystem.depthMask(true);
@@ -104,18 +122,19 @@ public final class SoldierProxyRenderer {
 
     private static void drawVisible(Matrix4f view,Vec3 eye,double now,boolean heat){
         for(var proxy:group.values()){
-            if(world.getEntity(proxy.id)!=null)continue;
+            var live=proxy.id<0?awake.get(proxy.id):world.getEntity(proxy.id);
+            if(live!=null && live.level()==world && !live.isRemoved() && live.shouldRenderAtSqrDistance(live.distanceToSqr(eye)))continue;
             double f=proxy.fraction(now);
             double wx=Mth.lerp(f,proxy.x0,proxy.x),wy=Mth.lerp(f,proxy.y0,proxy.y),wz=Mth.lerp(f,proxy.z0,proxy.z);
             float x=(float)(wx-eye.x),y=(float)(wy-eye.y),z=(float)(wz-eye.z);
             float distance=x*x+y*y+z*z;
-            if(distance>640*640 || !frustum.testSphere(x,y+.8f,z,1.9f))continue;
+            if(distance>SoldierSnapshot.OPTICAL_RANGE*SoldierSnapshot.OPTICAL_RANGE || !frustum.testSphere(x,y+.8f,z,1.9f))continue;
             int stance=(proxy.flags>>5)&3;
             int side=proxy.flags&1;
             int light=heat?0:SoldierProxyLight.sample(world,BlockPos.containing(wx,wy+SoldierProxyLight.eye(stance),wz));
             float yaw=proxy.yaw0+(float)f*proxy.turn;
             pose.set(view).translate(x,y,z).rotateY((180-yaw)*Mth.DEG_TO_RAD);
-            proxy.slice=distance<=360*360?proxy.frame(stance,f,now):-1;
+            proxy.slice=proxy.frame(stance,f,now);
             var mesh=proxy.slice<0?null:SoldierProxyMesh.get(proxy.kind,proxy.slice);
             if(mesh==null && proxy.slice>=SoldierStride.WALK){
                 proxy.slice=stance;
@@ -180,6 +199,12 @@ public final class SoldierProxyRenderer {
     }
 }
 
+final class SoldierProxyView {
+    static void cull(FrustumIntersection frustum,Matrix4f projection,Matrix4f view){
+        frustum.set(new Matrix4f(projection).m22(-1f).mul(view),false);
+    }
+}
+
 final class SoldierProxy {
     final int id;
     int generation,flags,kind,slice=-1;
@@ -192,25 +217,31 @@ final class SoldierProxy {
     }
     float yaw0,turn;
     SoldierProxy(int id){this.id=id;}
-    double fraction(double now){return Mth.clamp((now-stamp)/SoldierSnapshot.INTERVAL,0,1);}
+    // The remote ledger walks once a second. Repeated packets between steps must not restart its stride.
+    private int interval(){return id<0?20:SoldierSnapshot.INTERVAL;}
+    double fraction(double now){return Mth.clamp((now-stamp)/interval(),0,1);}
     void update(SoldierSnapshot p,long sample,int type,double now,int next){
+        flags=(int)(sample>>>56);
+        generation=next;kind=type;
+        if((flags&128)!=0){flash=now+1.6;raised=now+7;flashPending=true;}
+        double targetX=p.x()+SoldierSnapshot.offset(sample,0);
+        double targetY=p.y()+SoldierSnapshot.offset(sample,1);
+        double targetZ=p.z()+SoldierSnapshot.offset(sample,2);
+        float yaw=SoldierSnapshot.yaw(sample);
+        if(id<0 && !Double.isNaN(stamp) && x==targetX && y==targetY && z==targetZ
+                && Math.abs(Mth.wrapDegrees(yaw-yaw0-turn))<.01f)return;
         double f=fraction(now);
         x0=Mth.lerp(f,x0,x); y0=Mth.lerp(f,y0,y); z0=Mth.lerp(f,z0,z);
         yaw0=Mth.wrapDegrees(yaw0+(float)f*turn);
-        x=p.x()+SoldierSnapshot.offset(sample,0);
-        y=p.y()+SoldierSnapshot.offset(sample,1);
-        z=p.z()+SoldierSnapshot.offset(sample,2);
-        float yaw=SoldierSnapshot.yaw(sample);
+        x=targetX;y=targetY;z=targetZ;
         if(Double.isNaN(stamp) || Mth.lengthSquared(x-x0,y-y0,z-z0)>16*16){
             x0=x;y0=y;z0=z;yaw0=yaw;
             phase=SoldierStride.phase(id);
         }else phase=(phase+step*f)%1;
-        flags=(int)(sample>>>56);
         double travelled=Math.hypot(x-x0,z-z0);
         step=travelled>.045?travelled/SoldierStride.cycleLength((flags>>5)&3):0;
-        walkingUntil=step>0?now+15:0;
+        walkingUntil=step>0?now+Math.max(15,interval()):0;
         turn=Mth.wrapDegrees(yaw-yaw0);
-        stamp=now;generation=next;kind=type;
-        if((flags&128)!=0){flash=now+1.6;raised=now+7;flashPending=true;}
+        stamp=now;
     }
 }

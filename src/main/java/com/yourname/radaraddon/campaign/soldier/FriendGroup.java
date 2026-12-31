@@ -432,6 +432,16 @@ public final class FriendGroup implements SoldierGroup {
             if (s != null && s.isAlive() && s.autonomous()) { lead = s; break; }
         if (lead == null) return;
         Vec3 point = lead.postGroup != null ? SiegePosts.home(lead) : null;
+        SoldierSquad patrol=lead.squadData;
+        if(lead.postGroup!=null && lead.homeSector>=SiegePosts.FIELD_BASE && point!=null
+                && patrol!=null && patrol.route!=null && !patrol.inContact(l.getGameTime())){
+            int n=0;
+            for(var s:slots)if(s!=null && s.isAlive())n++;
+            double[] x=new double[n],z=new double[n];
+            int i=0;
+            for(var s:slots)if(s!=null && s.isAlive()){x[i]=s.getX();z[i++]=s.getZ();}
+            patrol.patrolStep(x,z,l.getGameTime(),60+Math.floorMod(patrol.id*17,61));
+        }
         if (point == null && lead.postGroup == null) point = com.yourname.radaraddon.campaign.CampaignCitySiege.friendlyPoint(
                 l,lead.position(),lead.objective,lead.postGroup == null && !assigned.isEmpty(),assigned,lead.homeTown);
         if (point != null) assigned.add(BlockPos.containing(point.x,0,point.z).asLong());

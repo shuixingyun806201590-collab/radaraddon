@@ -12,7 +12,7 @@ public class SoldierSnapshotTest {
     private static final ResourceLocation WORLD = new ResourceLocation("test", "map");
 
     @Test public void roundTripKeepsKindAndEveryFlag() {
-        assertEquals(256, SoldierSnapshot.LIMIT);
+        assertEquals(512, SoldierSnapshot.LIMIT);
         var wire = new FriendlyByteBuf(Unpooled.buffer());
         try {
             for (int count : new int[]{0, 1, SoldierSnapshot.LIMIT}) {
@@ -20,12 +20,12 @@ public class SoldierSnapshotTest {
                 long[] samples = new long[count];
                 byte[] kinds = new byte[count];
                 for (int i = 0; i < count; i++) {
-                    ids[i] = 30000 + i;
+                    ids[i] = i%2==0?30000+i:Integer.MIN_VALUE+i;
                     samples[i] = SoldierSnapshot.pack(-640.013 + i, 512 - i, 640.011 - i, 179f, i);
                     kinds[i] = (byte)(i % SoldierKind.COUNT);
                 }
                 SoldierSnapshot.encode(new SoldierSnapshot(WORLD, -2000, 320, 902, ids, samples, kinds), wire);
-                if (count == 256) assertEquals(2839 + 256, wire.readableBytes());
+                if (count == 512) assertEquals(23+256*(12+14), wire.readableBytes());
                 var result = SoldierSnapshot.decode(wire);
                 assertEquals(WORLD, result.world());
                 assertEquals(-2000, result.x());
@@ -47,7 +47,7 @@ public class SoldierSnapshotTest {
         assertThrows(IllegalArgumentException.class, () ->
                 new SoldierSnapshot(WORLD, 0, 0, 0, new int[1], new long[0], new byte[1]));
         assertThrows(IllegalArgumentException.class, () ->
-                new SoldierSnapshot(WORLD, 0, 0, 0, new int[257], new long[257], new byte[257]));
+                new SoldierSnapshot(WORLD, 0, 0, 0, new int[513], new long[513], new byte[513]));
     }
 
     private static FriendlyByteBuf header(FriendlyByteBuf b, int n) {
@@ -60,11 +60,11 @@ public class SoldierSnapshotTest {
     @Test public void rejectsTruncationExcessDataAndInvalidKinds() {
         var wire = new FriendlyByteBuf(Unpooled.buffer());
         try {
-            for (int n : new int[]{-1, 257}) {
+            for (int n : new int[]{-1, 513}) {
                 header(wire, n).writeZero(Math.max(0, n * 10));
                 assertThrows(DecoderException.class, () -> SoldierSnapshot.decode(wire));
             }
-            for (int id : new int[]{1, Integer.MAX_VALUE}) {
+            for (int id : new int[]{1, Integer.MAX_VALUE, Integer.MIN_VALUE}) {
                 header(wire, 1).writeVarInt(id).writeLong(0).writeByte(0);
                 assertEquals(id, SoldierSnapshot.decode(wire).ids()[0]);
                 header(wire, 1).writeVarInt(id).writeLong(0);

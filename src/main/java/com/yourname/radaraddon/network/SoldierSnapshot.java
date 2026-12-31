@@ -7,10 +7,16 @@ import net.minecraft.resources.ResourceLocation;
 
 /** A complete replacement for one viewer. Positions are signed 1/32 blocks relative to a common origin. */
 public record SoldierSnapshot(ResourceLocation world,int x,int y,int z,int[] ids,long[] samples,byte[] kinds) {
-    public static final int LIMIT=256, INTERVAL=5;
+    public static final int LIMIT=512, INTERVAL=5, RANGE=512, OPTICAL_RANGE=640;
     public SoldierSnapshot {
         if(ids.length>LIMIT || ids.length!=samples.length || ids.length!=kinds.length)
             throw new IllegalArgumentException("Mismatched soldier snapshot arrays");
+    }
+    /** A sleeping member keeps the same signed key across roster edits and wake cycles. */
+    public static int virtualId(java.util.UUID uuid){
+        long hash=uuid.getMostSignificantBits()^Long.rotateLeft(uuid.getLeastSignificantBits(),29);
+        hash=(hash^(hash>>>33))*0xff51afd7ed558ccdL;
+        return (int)(hash^(hash>>>32))|Integer.MIN_VALUE;
     }
     public static long pack(double x,double y,double z,float yaw,int flags){
         return (Math.round(x*32)&65535L) | (Math.round(y*32)&65535L)<<16 | (Math.round(z*32)&65535L)<<32

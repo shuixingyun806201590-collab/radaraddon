@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.dhground.client;
 
 import net.minecraft.client.renderer.LightTexture;
+import com.yourname.radaraddon.network.SoldierSnapshot;
 import org.junit.Test;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -24,6 +25,34 @@ public class SoldierProxyLightTest {
         for(int i=0;i<=100;i++)assertEquals(sky(live,i*.01),sky(proxy,i*.01),1e-6);
         assertTrue(SoldierProxyLight.eye(0)>SoldierProxyLight.eye(1));
         assertTrue(SoldierProxyLight.eye(1)>SoldierProxyLight.eye(2));
+    }
+
+    @Test public void repeatedRemoteSnapshotsDoNotRestartMotionOrLoseFire(){
+        var remote=new SoldierProxy(-12);
+        var packet=new SoldierSnapshot(new net.minecraft.resources.ResourceLocation("test","field"),
+                0,0,0,new int[0],new long[0],new byte[0]);
+        remote.update(packet,SoldierSnapshot.pack(0,0,0,0,0),0,0,1);
+        for(int tick=0;tick<=20;tick+=5){
+            remote.update(packet,SoldierSnapshot.pack(3,0,0,0,tick==10?128:0),0,20+tick,2+tick);
+            assertEquals(tick/20.,remote.fraction(20+tick),.0001);
+            assertEquals(2+tick,remote.generation);
+            if(tick==10)assertTrue(remote.flashing(30));
+        }
+        var live=new SoldierProxy(12);
+        live.update(packet,SoldierSnapshot.pack(3,0,0,0,0),0,0,1);
+        assertEquals(1,live.fraction(SoldierSnapshot.INTERVAL),.0001);
+    }
+
+    @Test public void sideViewUsesOneCameraRotationBeyondLiveFarPlane(){
+        var projection=new org.joml.Matrix4f().perspective((float)Math.toRadians(70),1.6f,.05f,96f);
+        var view=new org.joml.Matrix4f().rotationY((float)Math.PI/2);
+        var frustum=new org.joml.FrustumIntersection();
+        SoldierProxyView.cull(frustum,projection,view);
+        for(int distance:new int[]{80,95,150,350,450,512,640}){
+            assertTrue(frustum.testSphere(distance,0,0,1.9f));
+            assertFalse(frustum.testSphere(-distance,0,0,1.9f));
+            assertFalse(frustum.testSphere(0,0,distance,1.9f));
+        }
     }
 
     @Test public void modelsAndSilhouettesShareLightAndDepth() throws IOException {

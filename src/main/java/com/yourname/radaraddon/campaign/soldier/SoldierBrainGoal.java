@@ -3,6 +3,7 @@ package com.yourname.radaraddon.campaign.soldier;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.aps.CiwsVsTargeting;
 import com.yourname.radaraddon.campaign.CampaignCiws;
+import com.yourname.radaraddon.campaign.CampaignCitySiege;
 import com.yourname.radaraddon.campaign.CampaignGepardGun;
 import com.yourname.radaraddon.campaign.CampaignIntel;
 import com.yourname.radaraddon.campaign.CampaignSavedData;
@@ -411,8 +412,7 @@ public final class SoldierBrainGoal extends Goal {
             return;
         }
         if (s.isInWater() && rng.nextFloat() < 0.8f) s.getJumpControl().jump();
-        // SOLDIER-4A: a look takes all its rays at once or waits a tick (the next look time does not move); a shot takes its
-        // ray when the trigger is pulled (SoldierSense.shotRay, set once below)
+        // Reserve the basic look first. Individual sight checks and the shot draw from the remaining budget.
         // SOLDIER-ANIM-P: a rifleman peeking in its cycle looks every tick (target and line of sight only)
         boolean peekLook = brain.tempo && brain.state == SoldierBrain.PEEK;   // (review S6: watch looks too)
         boolean lookNow = now >= nextLook || peekLook;
@@ -474,6 +474,13 @@ public final class SoldierBrainGoal extends Goal {
                       (com.yourname.radaraddon.campaign.CampaignCitySiege.holder(squad.town,squad.objective)
                             != com.yourname.radaraddon.campaign.siege.SiegeCapture.FOE
                        || !com.yourname.radaraddon.campaign.CampaignCitySiege.quietSector(squad.town,squad.objective)));
+        // An arrived field squad may walk its assigned arc until contact or a new order.
+        boolean localWatch=squad!=null && squad.route!=null && !squad.inContact(now) && aim==null
+                && !retreating && !fallback && !squad.searching
+                && (s instanceof FriendlySoldier ally ? ally.postGroup!=null && ally.homeSector>=SiegePosts.FIELD_BASE
+                    && ally.autonomous() && ally.attack==null : squad.town>=0
+                    && com.yourname.radaraddon.campaign.CampaignCitySiege.battle(squad.town)!=null);
+        if(localWatch)sense.push=false;
         sense.supporting = squad != null && squad.relay.supporting(body.member(), now);
         sense.mayMove = mayBound(squad,retreating,now);
         if (brain.state == SoldierBrain.ADVANCE && retreatPath != retreating) tactic = null;
@@ -524,7 +531,7 @@ public final class SoldierBrainGoal extends Goal {
             watchAt = t != null && now - body.threatAt() <= WATCH_THREAT ? t : body.watchPoint(l);
         }
         boolean watch = watchAt != null && SoldierCover.covered(world, s.getBlockX(), s.getBlockY(), s.getBlockZ(), watchAt.x, watchAt.z);
-        sense.noPatrol = SoldierChase.noPatrol(watch, squad != null && squad.lastContactSoldier);
+        sense.noPatrol = SoldierChase.noPatrol(watch, squad != null && squad.lastContactSoldier && !localWatch);
         // crouched while waiting, and through a watch look's way back (review S7: no stand-up flicker between looks)
         boolean wantCrouch = watch && (brain.state == SoldierBrain.HOLD && !sense.moving || brain.watchCycle);
         if (wantCrouch == sense.crouchWait || brain.watchCycle) crouchFor = 0;   // review S11: no flip during a watch look
@@ -1301,6 +1308,10 @@ public final class SoldierBrainGoal extends Goal {
             SoldierCost.cells(now, used[0]);
             if (c != null) { cover = c; coverFire = true; sense.firePosNear = true; }
         }
+        if(cover!=null && !withinWatch(squad,cover[0],cover[2])){
+            cover=null;
+            coverFire=sense.firePosNear=false;
+        }
     }
 
     /** SOLDIER-4B3 (card 3.7, debug): the nearest enemy within 30 blocks not seen (the look's own rays, none cast here), every 2 s. */
@@ -1336,20 +1347,15 @@ public final class SoldierBrainGoal extends Goal {
 
     /** SOLDIER-4D2a: the other side's nearest soldiers (SoldierBodies) as contacts; the ref is the entity, the point its chest. */
     private void addSoldiers(ServerLevel l, Vec3 eye, double range, List<SoldierContact> contacts, List<Object> refs, List<Vec3> points) {
-        var nearby=SoldierBodies.hostiles(l,body,range,SoldierPathBudget.NPC_CANDIDATES);
-        // A shared window cue can occupy one ordinary perception slot. It never substitutes for local visibility.
-        if(s instanceof FriendlySoldier f && f.windowContact()!=null &&
-                l.getEntity(f.windowContact()) instanceof SoldierMob seen && seen.isAlive() && !seen.isPassenger() &&
-                SoldierSide.hostile(f.side(),seen.side()) && !nearby.contains(seen) && eye.distanceToSqr(seen.position())<=range*range){
-            if(nearby.size()==SoldierPathBudget.NPC_CANDIDATES)nearby.remove(nearby.size()-1);
-            nearby.add(seen);
-        }
-        for (SoldierMob o : nearby) {
-            Vec3 chest = o.position().add(0, o.getBbHeight() * 0.62, 0);
-            double dist = eye.distanceTo(chest);
-            if (dist > range) continue;
-            add(contacts, refs, points, new SoldierContact(SoldierContact.SOLDIER, bits(o.getUUID()), dist, sees(l, eye, chest, 0L), false), o, chest);
-        }
+        SoldierMob cue=s instanceof FriendlySoldier f && f.windowContact()!=null &&
+                l.getEntity(f.windowContact()) instanceof SoldierMob seen?seen:null;
+        var nearby=SoldierBodies.hostiles(l,body,eye,range,cue);
+        SoldierBodies.scan(nearby,l.getGameTime(),budgetDistance,o->{
+            Vec3 chest=o.position().add(0,o.getBbHeight()*.62,0);
+            if(!sees(l,eye,chest,0L))return false;
+            add(contacts,refs,points,new SoldierContact(SoldierContact.SOLDIER,bits(o.getUUID()),eye.distanceTo(chest),true,false),o,chest);
+            return true;
+        });
     }
 
     /**
@@ -1471,13 +1477,25 @@ public final class SoldierBrainGoal extends Goal {
     }
 
     /** SOLDIER-2b: this member's spot at the squad's patrol point (formation offset), on a standable cell; null if none. */
+    private boolean withinWatch(SoldierSquad group,double x,double z){
+        if(group==null || group.objective<0 || group.route==null)return true;
+        int town=group.town;
+        if(s instanceof FriendlySoldier ally){
+            if(ally.postGroup==null || ally.homeSector<SiegePosts.FIELD_BASE || !ally.autonomous())return true;
+            town=ally.homeTown;
+        }
+        if(CampaignCitySiege.battle(town)==null)return true;
+        return CampaignCitySiege.sectorsOf(town).withinWatch(group.objective,Mth.floor(x)+.5,Mth.floor(z)+.5);
+    }
+
     private Vec3 patrolAt(ServerLevel l, double[] wp) {
         SoldierSquad group=body.group().squad(body);
         double[] off = SoldierSquads.offset(body.member(), group==null?SoldierSquads.MAX:Math.max(SoldierSquads.MAX,group.size));
         double x = wp[0] + off[0], z = wp[1] + off[1];
         for (int t = 0; t < 3; t++) {
             double y = groundY(l, x, z);
-            if (world.standable(Mth.floor(x), Mth.floor(y), Mth.floor(z))) return new Vec3(Mth.floor(x) + .5, y, Mth.floor(z) + .5);
+            if (withinWatch(group,x,z) && world.standable(Mth.floor(x), Mth.floor(y), Mth.floor(z)))
+                return new Vec3(Mth.floor(x) + .5, y, Mth.floor(z) + .5);
             x = wp[0] + (rng.nextDouble() - .5) * 6;
             z = wp[1] + (rng.nextDouble() - .5) * 6;
         }
@@ -1490,6 +1508,7 @@ public final class SoldierBrainGoal extends Goal {
         for (int t = 0; t < 6; t++) {
             double a = rng.nextDouble() * Math.PI * 2, r = 3 + rng.nextDouble() * 7;
             double x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
+            if(!withinWatch(squadOf(),x,z))continue;
             double y = groundY(l, x, z);
             if (world.standable(Mth.floor(x), Mth.floor(y), Mth.floor(z))) return new Vec3(Mth.floor(x) + .5, y, Mth.floor(z) + .5);
         }
@@ -1596,14 +1615,14 @@ public final class SoldierBrainGoal extends Goal {
         return body.group().squad(body);
     }
 
-    /** Rays a look casts at most: one per player in the world list (line of sight), one for a vehicle, one for the line of fire. */
+    /** Only reserve the player, vehicle and line-of-fire checks here. */
     private int lookRays(ServerLevel l) {
         if (SoldierKind.launcher(brain.kind)) return 2;
         double r = kitRange(brain.kind);
         int n = 0;
         // SOLDIER-4D2a: the player's soldiers look at NPCs only; the campaign's at players and the nearest NPCs
         if (body.side() != SoldierSide.FRIENDLY) for (ServerPlayer p : SoldierPlayers.of(l)) if (p.distanceToSqr(s) <= r * r) n++;
-        return Math.min(n + SoldierBodies.count(l, body, SoldierPathBudget.NPC_CANDIDATES) + 2, SoldierPathBudget.RAYS_PER_TICK);
+        return Math.min(n + 2, SoldierPathBudget.RAYS_PER_TICK);
     }
 
     /** SOLDIER-4A: the squad calls a line through this soldier (rate-checked by the squad). */
@@ -1833,6 +1852,9 @@ public final class SoldierBrainGoal extends Goal {
         boolean fresh = go != lastGo;
         if (fresh && !s.getNavigation().isDone()) s.getNavigation().stop();
         if (!fresh && now < nextPath && !s.getNavigation().isDone()) return;
+        if(fresh)streetAttempt=0;
+        if(go==SoldierBrain.GO_GOAL && streetAttempt>0 && now<nextPath
+                && Math.hypot(body.goalX()-s.getX(),body.goalZ()-s.getZ())>SoldierStreetRelay.FAR)return;
         // SOLDIER-4D2a (PL-022: follow first): a player's soldier catching up with its owner takes the tick's follow slot first
         SoldierSquad route=go==SoldierBrain.GO_GOAL && s.onGround() && !sense.retreating && !body.followPriority()
                 && !s.isInWater() && now>=pathRetry ? squadOf() : null;
@@ -1885,6 +1907,16 @@ public final class SoldierBrainGoal extends Goal {
                 break;
             default: {
                 double dx = body.goalX() - s.getX(), dz = body.goalZ() - s.getZ(), dist = Math.hypot(dx, dz);
+                if(go==SoldierBrain.GO_GOAL && dist>SoldierStreetRelay.FAR){
+                    boolean moved=streetLeg(l,crawl?.43:sense.retreating || surgeOnOrder?1.75:RUN);
+                    if(moved && route!=null && body.member()==0)publishTrail(route,now);
+                    streetAttempt=moved?0:streetAttempt+1;
+                    nextPath=now+(moved?SoldierPathBudget.repath(near):10);
+                    lastGo=go;
+                    pathResult(moved,now);
+                    return;
+                }
+                streetAttempt=0;
                 double f = dist > LEG ? LEG / dist : 1;
                 tx = s.getX() + dx * f; tz = s.getZ() + dz * f;
                 ty = groundY(l, tx, tz);
@@ -1922,6 +1954,33 @@ public final class SoldierBrainGoal extends Goal {
         boolean moved=s.getNavigation().moveTo(tx, ty, tz, speed);
         if(moved && route!=null && body.member()==0)publishTrail(route,now);
         pathResult(moved,now);
+    }
+
+    private int streetAttempt;
+    private boolean streetLeg(ServerLevel level,double speed){
+        int range=SoldierStreetRelay.range(world,s.getBlockX(),s.getBlockZ());
+        if(range==0)return false;
+        int town=s instanceof FriendlySoldier f?f.homeTown:
+                s instanceof SiegeSoldier soldier && soldier.front==null?soldier.town():-1;
+        int[] point=SoldierStreetRelay.pick(world,s.getX(),s.getBlockY(),s.getZ(),body.goalX(),body.goalZ(),
+                range,streetAttempt,(x,z)->{
+                    if(town<0)return SoldierStreetRelay.UNKNOWN;
+                    if(com.yourname.radaraddon.campaign.CampaignCitySiege.houseAt(x,z)!=null)
+                        return SoldierStreetRelay.BLOCKED;
+                    return com.yourname.radaraddon.campaign.CampaignCitySiege.infantryStreet(
+                            level,town,x,z,SoldierStreetRelay.UNKNOWN);
+                },(x,z)->{
+                    var chunk=level.getChunkSource().getChunkNow(x>>4,z>>4);
+                    if(chunk==null)return SoldierStreetRelay.BLOCKED;
+                    int y=chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x&15,z&15)+1;
+                    BlockPos feet=new BlockPos(x,y,z);
+                    return level.getWorldBorder().isWithinBounds(feet) && level.isPositionEntityTicking(feet)
+                            ?y:SoldierStreetRelay.BLOCKED;
+                });
+        if(point==null)return false;
+        var nav=s.getNavigation();
+        Path path=nav.createPath(new BlockPos(point[0],point[1],point[2]),0,range);
+        return marchReady(level,path) && nav.moveTo(path,speed);
     }
 
     /** Ground under a point if its chunk is loaded and it is not a roof well above the soldier; else the soldier's own height. */

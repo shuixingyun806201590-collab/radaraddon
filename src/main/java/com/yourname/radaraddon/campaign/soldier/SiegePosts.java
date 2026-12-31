@@ -52,7 +52,22 @@ public final class SiegePosts {
     }
 
     static Vec3 home(FriendlySoldier s) {
-        if(s.homeSector>=FIELD_BASE)return CampaignCitySiege.squadGoal(s.homeTown,true,s.squad);
+        if(s.homeSector>=FIELD_BASE){
+            var city=CampaignCitySiege.battle(s.homeTown);
+            if(city==null)return null;
+            int target=city.ours.target(s.squad);
+            Vec3 point=CampaignCitySiege.squadGoal(s.homeTown,true,s.squad);
+            SoldierSquad q=s.squadData;
+            if(q==null)return point;
+            if(q.objective!=target){q.objective=target;q.route=null;}
+            if(target<0 || q.inContact(s.level().getGameTime()))return point;
+            var sec=CampaignCitySiege.sectorsOf(s.homeTown);
+            if(q.route==null && sec.at(s.getBlockX(),s.getBlockZ())==target){
+                q.route=CampaignCitySiege.watchRoute(s.homeTown,true,s.squad,target);
+                q.leg=0;q.legSince=s.level().getGameTime();q.leaveAt=Long.MAX_VALUE;
+            }
+            return point;
+        }
         SiegeSectors sec = CampaignCitySiege.sectorsOf(s.homeTown);
         if (sec == null || s.homeSector<0 || s.homeSector>=sec.zones.size()
                 || CampaignCitySiege.holder(s.homeTown,s.homeSector)==SiegeCapture.FOE) return null;
@@ -114,6 +129,7 @@ public final class SiegePosts {
     }
 
     private void place(ServerLevel l, int town, SiegeSectors sec, int sector, SiegeZone zone, UUID owner, int due, int alive) {
+        due=Math.min(due,RemoteSquads.CITY_LIMIT-RemoteSquads.cityAlive(l,town));
         SoldierWorld world = new SoldierWorld(l);
         for (int trial = 0; trial < 32 && due > 0; trial++) {
             int idx = Math.floorMod(cursor++ * 137, 625);
@@ -168,5 +184,5 @@ public final class SiegePosts {
         for (int town : List.copyOf(TOWNS.keySet())) clearTown(town);
     }
 
-    static void reset() { TOWNS.clear(); }
+    static void reset() { TOWNS.clear(); FIELD_OWNERS.clear(); }
 }

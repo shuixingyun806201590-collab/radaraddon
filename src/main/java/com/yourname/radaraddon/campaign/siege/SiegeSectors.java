@@ -29,7 +29,7 @@ public final class SiegeSectors {
         links=new int[n][];
         for(int i=0;i<n;i++){
             SiegeZone z=zones.get(i);
-            int r=radius[i]=SiegeSeeds.radius(n,i);
+            int r=radius[i]=SiegeSeeds.radius(layout==null?0:layout.radius,n,i);
             for(int dx=-r;dx<=r;dx++)for(int dz=-r;dz<=r;dz++){
                 if(dx*dx+dz*dz>r*r)continue;
                 long key=CityPlan.cell(z.x+dx,z.z+dz);
@@ -66,7 +66,17 @@ public final class SiegeSectors {
     }
 
     public int at(int x,int z){ return owner.getOrDefault(CityPlan.cell(x,z),-1); }
-    public static SiegeSectors of(CityPlan plan){ return circles(SiegeSeeds.of(plan)); }
+    public static SiegeSectors of(CityPlan plan){
+        SiegeLayout layout=SiegeSeeds.preview(plan);
+        return layout==null?circles(List.of()):circles(layout);
+    }
+
+    public boolean withinWatch(int index,double x,double z){
+        if(index<0 || index>=zones.size())return false;
+        SiegeZone zone=zones.get(index);
+        double dx=x-zone.x-.5,dz=z-zone.z-.5,r=radius[index]*.75;
+        return dx*dx+dz*dz<=r*r;
+    }
     public static SiegeSectors circles(SiegeLayout layout){ return new SiegeSectors(layout.zones,null,layout); }
     public static SiegeSectors circles(List<SiegeZone> zones){ return new SiegeSectors(zones,null,null); }
     public static SiegeSectors cut(List<SiegeZone> zones,Set<Long> cells){ return new SiegeSectors(zones,cells,null); }

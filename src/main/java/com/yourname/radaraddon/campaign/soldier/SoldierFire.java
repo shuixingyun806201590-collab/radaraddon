@@ -57,8 +57,8 @@ public final class SoldierFire {
         return d.lengthSqr() < 1e-6 ? eye : eye.add(d.normalize().scale(0.7));
     }
 
-    /** SOLDIER-4D2a: NPC bodies a round is tested against at most (the shooter's other side, nearest). */
-    static final int NPC_BODIES = 8;
+    /** Shared shortlist for the central ray, peripheral pellets and near misses. */
+    static final int NPC_BODIES = 24;
 
     /**
      * SOLDIER-4B3: a hit on another side's soldier goes into the shooter's burst (SoldierBurst); a sum on another target pending is
@@ -161,8 +161,7 @@ public final class SoldierFire {
             double t = SoldierShot.enter(o, d, new double[]{b.minX, b.minY, b.minZ, b.maxX, b.maxY, b.maxZ}, range);
             if (t >= 0 && (bodyAt < 0 || t < bodyAt)) { bodyAt = t; body = p; }
         }
-        // SOLDIER-4D2a: the other side's nearest soldiers (at most NPC_BODIES boxes a round)
-        var nearby=SoldierBodies.hostiles(l,soldier,range,NPC_BODIES);
+        var nearby=SoldierBodies.along(l,soldier,o,d,range,NPC_BODIES);
         for (SoldierMob n : nearby) {
             var b = n.getBoundingBox().inflate(0.1);
             double t = SoldierShot.enter(o, d, new double[]{b.minX, b.minY, b.minZ, b.maxX, b.maxY, b.maxZ}, range);

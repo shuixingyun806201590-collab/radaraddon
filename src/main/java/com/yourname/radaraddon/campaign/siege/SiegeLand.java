@@ -85,7 +85,7 @@ final class SiegeLand {
     boolean majority(SiegeTerrain ground,java.util.List<SiegeZone> zones){
         for(int i=0;i<zones.size();i++){
             SiegeZone a=zones.get(i);
-            int r=SiegeSeeds.radius(zones.size(),i),dry=0,total=0;
+            int r=SiegeSeeds.radius(radius,zones.size(),i),dry=0,total=0;
             for(int dx=-r;dx<=r;dx++)for(int dz=-r;dz<=r;dz++){
                 if(dx*dx+dz*dz>r*r)continue;
                 total++;

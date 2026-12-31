@@ -7,7 +7,8 @@ package com.yourname.radaraddon.campaign.soldier;
  * Server thread only. Pure Java, top-level; the static counter is reset by {@link #clear} on level unload.
  */
 public final class SoldierPathBudget {
-    public static final int PER_TICK = 8;
+    public static final int PER_TICK = 16;
+    private static final int FAR_PATHS=8, FAR_RAYS=80;
     /** SOLDIER-2: cells all reach floods (SoldierReach) may visit in one tick, and cover searches (SoldierCover.find) a tick. */
     public static final int FLOOD_PER_TICK = 2000, COVER_PER_TICK = 6;
     public static final double NEAR = 64, MID = 96, ASLEEP = 160;
@@ -15,9 +16,9 @@ public final class SoldierPathBudget {
      * SOLDIER-4A: line-of-sight / shot rays all soldiers may cast in one tick (a look takes all it needs at once or waits a tick;
      * a shot takes its ray before the trigger is pulled - no round is spent without one). Set from the spark baseline (card 6).
      */
-    public static final int RAYS_PER_TICK = 112;
+    public static final int RAYS_PER_TICK = 176;
     /** SOLDIER-4A (for SOLDIER-4D1): non-player candidates a look considers at most (the nearest). */
-    public static final int NPC_CANDIDATES = 4;
+    public static final int NPC_CANDIDATES = 16;
     private static long tick = Long.MIN_VALUE;
     private static int used, floodUsed, coverUsed, raysUsed, sharedUsed;
     /** Read-only server-side counters for a single game tick. */
@@ -29,6 +30,16 @@ public final class SoldierPathBudget {
     /** SOLDIER-4D2a: path searches set aside each tick for a player's soldiers catching up with their owner (PL-022: follow first). */
     public static final int FOLLOW_PER_TICK = 1;
     private static int followUsed;
+    // Reserve only the previous tick's far demand, so near-only battles can use the entire budget.
+    private static int farPaths,farRays,pathDemand,rayDemand,pathReserve,rayReserve;
+
+    private static boolean room(double distance){
+        if(distance>NEAR){
+            pathDemand=Math.min(FAR_PATHS,pathDemand+1);
+            return farPaths<FAR_PATHS && used<PER_TICK;
+        }
+        return used<PER_TICK-Math.max(0,pathReserve-farPaths);
+    }
     /** Debug: most rays used in one tick since the last {@link #peakRays} read. */
     private static int raysPeak;
 
@@ -75,8 +86,9 @@ public final class SoldierPathBudget {
         entry[1]=now;entry[2]=squad;
         boolean priority=follow && followUsed<FOLLOW_PER_TICK;
         boolean reserved=due.remove(entity);
-        if(used<(distance<=NEAR?PER_TICK:4) && (priority || reserved || used+due.size()<PER_TICK)){
+        if(room(distance) && (priority || reserved || used+due.size()<PER_TICK)){
             if(priority)followUsed++;
+            if(distance>NEAR)farPaths++;
             used++;
             if(!reserved){entry[5]=++serial;served.put(squad,serial);}
             entry[0]=now+1;entry[3]=1;
@@ -88,7 +100,8 @@ public final class SoldierPathBudget {
     /** A failed exact peek must not launch an uncharged second search or jump waiting squads. */
     static boolean retry(long now,double distance){
         roll(now);
-        if(used+due.size()>=(distance<=NEAR?PER_TICK:4))return false;
+        if(!room(distance) || used+due.size()>=PER_TICK)return false;
+        if(distance>NEAR)farPaths++;
         used++;
         return true;
     }
@@ -98,7 +111,7 @@ public final class SoldierPathBudget {
     /** Takes one path search for this tick; false when the tick's budget is spent (try again next tick). */
     public static boolean take(long now) {
         roll(now);
-        if (used >= PER_TICK) return false;
+        if (!room(0)) return false;
         used++;
         return true;
     }
@@ -107,7 +120,13 @@ public final class SoldierPathBudget {
     public static boolean takeFollow(long now) { return take(now); }
 
     private static void roll(long now) {
-        if (now != tick) { schedule(now);tick = now; sharedUsed = used = 0; floodUsed = 0; coverUsed = 0; raysUsed = 0; followUsed = 0; }
+        if(now==tick)return;
+        schedule(now);
+        pathReserve=tick==now-1?pathDemand:0;
+        rayReserve=tick==now-1?rayDemand:0;
+        pathDemand=rayDemand=farPaths=farRays=0;
+        tick=now;
+        sharedUsed=used=floodUsed=coverUsed=raysUsed=followUsed=0;
     }
 
     /** Cells a reach flood may visit now (0: the tick's flood budget is spent); the caller reports what it used with {@link #usedFlood}. */
@@ -135,7 +154,11 @@ public final class SoldierPathBudget {
     public static boolean ray(long now, int n, double distance) {
         roll(now);
         if (n <= 0) return true;
-        if (n > (distance<=NEAR?RAYS_PER_TICK:48)-raysUsed) return false;
+        if(distance>NEAR){
+            rayDemand=Math.min(FAR_RAYS,rayDemand+Math.min(n,FAR_RAYS));
+            if(n>FAR_RAYS-farRays || n>RAYS_PER_TICK-raysUsed)return false;
+            farRays+=n;
+        }else if(n>RAYS_PER_TICK-raysUsed-Math.max(0,rayReserve-farRays))return false;
         raysUsed += n;
         if (raysUsed > raysPeak) raysPeak = raysUsed;
         return true;
@@ -150,7 +173,7 @@ public final class SoldierPathBudget {
 
     /** Ticks between path searches toward a moving goal, by distance to the nearest player. */
     public static int repath(double nearestPlayer) {
-        return nearestPlayer <= NEAR ? 20 : nearestPlayer <= MID ? 40 : 100;
+        return nearestPlayer <= NEAR ? 20 : nearestPlayer <= MID ? 40 : 55;
     }
 
     /** Ticks between target looks (line-of-sight rays and target pick), by distance to the nearest player. */
@@ -172,5 +195,6 @@ public final class SoldierPathBudget {
         followUsed = 0;
         raysUsed = sharedUsed = 0;
         raysPeak = 0;
+        pathDemand=rayDemand=farPaths=farRays=pathReserve=rayReserve=0;
     }
 }

@@ -67,10 +67,10 @@ public class SiegeLayoutTest {
             assertTrue("island "+a,land[at]);
             assertTrue("building "+a,terrain.priority(a.x,a.z)>=0);
             assertEquals(71,a.level);
-            int radius=i<n?SiegeSeeds.radius(n,i):42;
+            int radius=i<n?SiegeSeeds.radius(layout.radius,n,i):42;
             for(int j=0;j<i;j++){
                 SiegeZone b=points.get(j);
-                int other=j<n?SiegeSeeds.radius(n,j):42;
+                int other=j<n?SiegeSeeds.radius(layout.radius,n,j):42;
                 assertTrue(a+" overlaps "+b,Math.hypot(a.x-b.x,a.z-b.z)>radius+other);
             }
             if(i>=n)continue;

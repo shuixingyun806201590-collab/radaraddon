@@ -4,14 +4,18 @@ import java.util.Arrays;
 
 /** One independent assignment table per side. A partially loaded squad occupies one slot. */
 public final class SiegeCommander {
-    public static final int LIMIT=10, PER_POINT=3;
+    public static final int LIMIT=20, PER_POINT=4;
+    private static final int RESERVATIONS=LIMIT+8;
+    private static final double COMMIT_SECONDS=35;
     private final int side;
-    private final int[] ids=new int[LIMIT], previous=new int[LIMIT], orders=new int[LIMIT];
+    private final int[] ids=new int[LIMIT], previous=new int[LIMIT], orders=new int[LIMIT], frontage=new int[LIMIT];
     private final double[] x=new double[LIMIT],z=new double[LIMIT];
-    private final int[] samples=new int[LIMIT];
-    private final boolean[] seen=new boolean[LIMIT];
-    private final double[] padX=new double[LIMIT+4],padZ=new double[LIMIT+4];
-    private final double[] reservedUntil=new double[LIMIT+4];
+    private final double[] committedUntil=new double[LIMIT];
+    private final boolean[] guarding=new boolean[LIMIT];
+    private final int[] observed=new int[LIMIT],samples=new int[LIMIT];
+    private final double[] sumX=new double[LIMIT],sumZ=new double[LIMIT];
+    private final double[] padX=new double[RESERVATIONS],padZ=new double[RESERVATIONS];
+    private final double[] reservedUntil=new double[RESERVATIONS];
     private int cursor;
     public int focus=-1, strength, threat;
     public boolean pressure;
@@ -25,31 +29,30 @@ public final class SiegeCommander {
         armorTarget=id;armorX=px;armorY=py;armorZ=pz;
     }
     private double previousClock;
-    private int[] assigned=new int[0];
+    private int[] assigned=new int[0],desired=new int[0],priority=new int[0],committed=new int[0],occupied=new int[0];
 
     public SiegeCommander(int side){
         this.side=side;
         Arrays.fill(ids,-1);
         Arrays.fill(orders,-1);
+        Arrays.fill(frontage,-1);
     }
 
     public void begin(){
-        Arrays.fill(seen,false);
-        Arrays.fill(samples,0);
         strength=0;
     }
 
     public void observe(int id,double px,double pz){
         if(id<0)return;
-        int k=index(id);
-        if(k<0){
-            k=index(-1);
-            if(k<0)return;
-            ids[k]=id;
-            orders[k]=-1;
+        int k=0;
+        while(k<strength && observed[k]!=id)k++;
+        if(k==strength){
+            if(strength==LIMIT)return;
+            observed[strength++]=id;
+            sumX[k]=sumZ[k]=0;
+            samples[k]=0;
         }
-        if(!seen[k]){seen[k]=true;strength++;x[k]=z[k]=0;}
-        x[k]+=px; z[k]+=pz; samples[k]++;
+        sumX[k]+=px; sumZ[k]+=pz; samples[k]++;
     }
 
     private int index(int id){
@@ -57,86 +60,136 @@ public final class SiegeCommander {
         return -1;
     }
 
+    /** Stable across roster traversal order. A new squad can take a vacated slot on this very muster. */
+    private void roster(){
+        for(int i=0;i<LIMIT;i++)if(ids[i]>=0){
+            int j=0;
+            while(j<strength && observed[j]!=ids[i])j++;
+            if(j==strength){
+                ids[i]=orders[i]=frontage[i]=-1;
+                guarding[i]=false;
+            }
+        }
+        for(int j=0;j<strength;j++){
+            int i=index(observed[j]);
+            if(i<0){i=index(-1);ids[i]=observed[j];}
+            x[i]=sumX[j]/samples[j]; z[i]=sumZ[j]/samples[j];
+            previous[i]=orders[i];
+            orders[i]=-1;
+        }
+    }
+
+    public int stagingSlot(int id){return id<0?-1:index(id);}
+
     public int target(int id){
-        int k=index(id);
+        int k=stagingSlot(id);
         return k<0?-1:orders[k];
+    }
+
+    /** An assigned point's stable formation position, or -1 for a reserve. */
+    public int frontageSlot(int id){
+        int i=stagingSlot(id);
+        return i<0 || orders[i]<0?-1:frontage[i];
     }
 
     public int escortCount(){return focus<0?0:assigned[focus];}
 
-    private void send(int point,SiegeZone zone){
-        if(assigned[point]>=PER_POINT)return;
-        int nearest=-1;
-        double distance=Double.MAX_VALUE;
-        for(int i=0;i<LIMIT;i++)if(seen[i] && orders[i]<0){
-            double gap=Math.hypot(x[i]-zone.x,z[i]-zone.z)-(previous[i]==point?18:0);
-            if(gap<distance){distance=gap;nearest=i;}
+    private double distance(int i,SiegeZone zone){
+        return Math.hypot(x[i]-zone.x,z[i]-zone.z);
+    }
+
+    private boolean secure(SiegeCity city,int point,int[] enemies,int[] armor){
+        var cap=city.cap[point];
+        return cap.holder==side && side*cap.v>=.999 && enemies[point]==0 && armor[point]==0;
+    }
+
+    // Give every owned point its first guard before committing extra squads anywhere.
+    // Then cover every approach, reinforce threatened positions and retain a second guard.
+    private void allocate(SiegeCity city,int[] enemies,int[] armor){
+        int n=city.sectors,limit=n<5?PER_POINT+1:PER_POINT;
+        for(int spare=Math.min(strength,n*limit);spare>0;spare--){
+            int best=Integer.MIN_VALUE,pick=-1;
+            for(int j=0;j<n;j++){
+                int i=side>0?j:n-1-j,k=desired[i];
+                boolean breakthrough=i==focus && (armor[i]>0 || enemies[i]>=3);
+                if(k>=(breakthrough?PER_POINT+1:limit))continue;
+                boolean own=city.cap[i].holder==side, safe=secure(city,i,enemies,armor);
+                int rank;
+                if(k==0)rank=own?5:4;
+                else if(!safe && (committed[i]>k || k==1 && (i==focus || own)))rank=3;
+                else if(k==1 && own)rank=2;
+                else rank=safe?0:1;
+                int score=rank*1000+priority[i]-k*18+(i==focus?28:0)+(committed[i]>k?160:0);
+                if(score>best){best=score;pick=i;}
+            }
+            desired[pick]++;
         }
-        if(nearest>=0){orders[nearest]=point;assigned[point]++;}
+    }
+
+    private void fill(int point,SiegeZone zone,boolean own,boolean retain,double clock){
+        while(assigned[point]<desired[point]){
+            int pick=-1;
+            double best=Double.POSITIVE_INFINITY;
+            for(int i=0;i<LIMIT;i++){
+                if(ids[i]<0 || orders[i]>=0 || retain && previous[i]!=point)continue;
+                double cost=distance(i,zone);
+                if(retain && own && guarding[i])cost-=2000;
+                if(cost<best){best=cost;pick=i;}
+            }
+            if(pick<0)return;
+            if(!retain){
+                frontage[pick]=Integer.numberOfTrailingZeros(~occupied[point]);
+                committedUntil[pick]=clock+COMMIT_SECONDS;
+            }
+            occupied[point]|=1<<frontage[pick];
+            orders[pick]=point;
+            guarding[pick]=own && assigned[point]<2;
+            assigned[point]++;
+        }
     }
 
     public void plan(SiegeCity city,SiegeSectors sec,SiegeTally tally,int[] armor){
-        for(int i=0;i<LIMIT;i++){
-            if(!seen[i])ids[i]=-1;
-            else{x[i]/=samples[i];z[i]/=samples[i];}
-            previous[i]=orders[i];
-            orders[i]=-1;
-        }
+        roster();
         int n=city.sectors;
-        if(assigned.length!=n)assigned=new int[n];
+        if(assigned.length!=n){
+            assigned=new int[n];desired=new int[n];priority=new int[n];committed=new int[n];occupied=new int[n];
+        }
         Arrays.fill(assigned,0);
+        Arrays.fill(desired,0);
+        Arrays.fill(committed,0);
+        Arrays.fill(occupied,0);
+        for(int i=0;i<LIMIT;i++){
+            int p=previous[i];
+            if(ids[i]>=0 && p>=0 && p<n && (city.clock<committedUntil[i]
+                    || distance(i,sec.zones.get(p))<=sec.radius[p]+16))committed[p]++;
+        }
         int[] friendly=side>0?tally.players:tally.enemies;
         int[] enemies=side>0?tally.enemies:tally.players;
         int mid=city.squareSector();
         if(mid<0)mid=n/2;
-        int home=side>0?0:n-1;
-        int rear=side>0?n-1:0;
-        int flank=-1,weak=Integer.MAX_VALUE;
-        boolean centreFight=enemies[mid]>=3 && friendly[mid]>0;
-        int best=Integer.MIN_VALUE;
-        focus=home;
+        int best=Integer.MIN_VALUE,oldFocus=focus;
         for(int j=0;j<n;j++){
             int i=side>0?j:n-1-j;
             SiegeCapture c=city.cap[i];
             boolean guard=c.holder==side;
-            boolean losing=guard && (enemies[i]>0 || side*c.v<.999);
-            if(losing)send(i,sec.zones.get(i));
-            int value=(losing?48:guard?-30:c.holder==0?12:18)+Math.min(12,enemies[i])*2+
-                    armor[i]*8+(friendly[i]>0 && enemies[i]>0?14:0)+(i==mid?4:0);
+            boolean losing=guard && !secure(city,i,enemies,armor);
+            boolean adjacent=false;
+            for(int j2:sec.links[i])if(city.cap[j2].holder==-side){adjacent=true;break;}
+            int value=(losing?48:guard?0:c.holder==0?12:18)+(adjacent?8:0)+Math.min(12,enemies[i])*2+
+                    Math.min(12,armor[i])*8+(friendly[i]>0 && enemies[i]>0?14:0)+(i==mid?4:0);
+            priority[i]=value;
+            if(i==oldFocus)value+=8;
             if(value>best){focus=i;best=value;}
-            if(i!=mid && i!=home && !guard){
-                int cost=enemies[i]*4+armor[i]*3+(i==rear?0:1);
-                if(cost<weak){flank=i;weak=cost;}
-            }
         }
         threat=enemies[focus]+3*armor[focus];
-        pressure=centreFight || threat>=4;
-        if(city.clock<90){
-            for(int pass=0;pass<3;pass++){
-                send(home,sec.zones.get(home));
-                send(mid,sec.zones.get(mid));
-                if(n==5){
-                    int flankPoint=(pass+(side>0?0:1))%2==0?1:3;
-                    send(flankPoint,sec.zones.get(flankPoint));
-                }
-            }
-        }else if(centreFight && flank>=0){
-            send(flank,sec.zones.get(flank));
-            send(flank,sec.zones.get(flank));
-        }
-        for(int j=0;j<2;j++)send(focus,sec.zones.get(focus));
-        for(int i=0;i<LIMIT;i++)if(seen[i] && orders[i]<0){
-            double cost=Double.POSITIVE_INFINITY;
-            int task=-1;
-            for(int j=0;j<n;j++){
-                if(assigned[j]>=PER_POINT)continue;
-                var point=sec.zones.get(j);
-                double d=Math.hypot(x[i]-point.x,z[i]-point.z)+assigned[j]*56
-                        +(city.cap[j].holder==side && enemies[j]==0?165:0)
-                        -(previous[i]==j?38:0)-(j==focus?42:0);
-                if(d<cost){cost=d;task=j;}
-            }
-            if(task>=0){orders[i]=task;assigned[task]++;}
+        pressure=enemies[mid]>=3 && friendly[mid]>0 || threat>=4;
+        allocate(city,enemies,armor);
+        // Lock incumbents across all sectors first, so a casualty cannot pull guards off another point.
+        for(int i=0;i<n;i++)fill(i,sec.zones.get(i),city.cap[i].holder==side,true,city.clock);
+        for(int pass=0;pass<2;pass++)for(int j=0;j<n;j++){
+            int i=side>0?j:n-1-j;
+            boolean own=city.cap[i].holder==side;
+            if(own==(pass==0))fill(i,sec.zones.get(i),own,false,city.clock);
         }
         previousClock=city.clock;
     }
@@ -149,7 +202,7 @@ public final class SiegeCommander {
     public boolean free(double px,double pz){
         for(int i=0;i<padX.length;i++)if(reservedUntil[i]>previousClock &&
                 Math.hypot(px-padX[i],pz-padZ[i])<12)return false;
-        for(int i=0;i<LIMIT;i++)if(seen[i] && Math.hypot(px-x[i],pz-z[i])<12)return false;
+        for(int i=0;i<LIMIT;i++)if(ids[i]>=0 && Math.hypot(px-x[i],pz-z[i])<12)return false;
         return true;
     }
 

@@ -166,7 +166,10 @@ public final class SiegeInfantry {
     // ---------------- SiegeInfantrySource (through SoldierSource) ----------------
 
     static boolean available(ServerLevel l, int town) {
-        return VS2ReflectionHelper.isLiveMinecraftLevel(l) && SoldierContent.SOLDIER != null && alive(town)+com.yourname.radaraddon.campaign.RegionOrders.remote(l,null,town) < CampaignCitySiege.limit(l,town);
+        if(!VS2ReflectionHelper.isLiveMinecraftLevel(l) || SoldierContent.SOLDIER==null)return false;
+        var city=CampaignCitySiege.battle(town);
+        if(city!=null)return city.foe.strength<com.yourname.radaraddon.campaign.siege.SiegeCommander.LIMIT;
+        return alive(town)+com.yourname.radaraddon.campaign.RegionOrders.remote(l,null,town)<CampaignCitySiege.limit(l,town);
     }
 
     /** Each live soldier into the tally, in the sector polygon it stands in (ground from loaded chunks only). */
@@ -285,6 +288,8 @@ public final class SiegeInfantry {
     private static boolean spawnSquad(ServerLevel l, CampaignSiegeInfantryOrder o, SiegeSectors sec, boolean retry) {
         int room = CampaignCitySiege.limit(l,o.town) - alive(o.town) - com.yourname.radaraddon.campaign.RegionOrders.remote(l,null,o.town);
         if (room <= 0 || o.sector < 0 || o.sector >= sec.zones.size()) return true;
+        room=Math.min(room,RemoteSquads.CITY_LIMIT-RemoteSquads.cityAlive(l,o.town));
+        if(room<=0)return false;
         List<ServerPlayer> near = new ArrayList<>();
         boolean flying = false;
         CampaignSavedData d = CampaignSavedData.get(l);
@@ -514,13 +519,18 @@ public final class SiegeInfantry {
                 if(back)continue;
                 var aim=CampaignCitySiege.squadGoal(q.town,false,q.id);
                 if(aim==null)continue;
-                q.objective=city.foe.target(q.id);
-                q.goalX=aim.x;q.goalZ=aim.z;q.route=null;
-                q.lastPick=now;q.forcePick=false;
-                for(var s:m){
-                    double[] off=SoldierSquads.offset(s.member,Math.max(m.size(),SoldierSquads.MIN));
-                    s.goalX=aim.x+off[0];s.goalZ=aim.z+off[1];s.hasGoal=true;
+                int next=city.foe.target(q.id);
+                if(!q.samePick(next,m.get(0).hasGoal)){
+                    if(q.objective!=next)q.route=null;
+                    q.objective=next;
+                    q.goalX=aim.x;q.goalZ=aim.z;
+                    q.lastPick=now;q.forcePick=false;
+                    for(var s:m){
+                        double[] off=SoldierSquads.offset(s.member,Math.max(m.size(),SoldierSquads.MIN));
+                        s.goalX=aim.x+off[0];s.goalZ=aim.z+off[1];s.hasGoal=true;
+                    }
                 }
+                if(next>=0)patrolAndSearch(q,m,sec,now);
                 continue;
             }
             boolean grouped=RegionSquads.goal(l,"S"+q.id,0)!=null;
@@ -663,13 +673,18 @@ public final class SiegeInfantry {
         int obj = q.objective >= 0 && q.objective < sec.zones.size() ? q.objective : sec.at(Mth.floor(cx), Mth.floor(cz));
         if (obj < 0) return;
         if (q.route == null) {
-            SiegeZone z = sec.zones.get(obj);
-            List<double[]> nb = new ArrayList<>();
-            for (int i = 0; i < sec.zones.size(); i++)
-                if (i != obj && sec.touch[obj][i] && CampaignCitySiege.holder(q.town, i) == SoldierObjective.FOE) nb.add(new double[]{sec.zones.get(i).x, sec.zones.get(i).z});
-            double[] nx = new double[nb.size()], nz = new double[nb.size()];
-            for (int i = 0; i < nb.size(); i++) { nx[i] = nb.get(i)[0]; nz[i] = nb.get(i)[1]; }
-            q.route = SoldierPatrol.route(z.x + .5, z.z + .5, nx, nz, RNG);
+            if(CampaignCitySiege.battle(q.town)!=null){
+                if(sec.at(Mth.floor(cx),Mth.floor(cz))!=obj)return;
+                q.route=CampaignCitySiege.watchRoute(q.town,false,q.id,obj);
+            }else{
+                SiegeZone z = sec.zones.get(obj);
+                List<double[]> nb = new ArrayList<>();
+                for (int i = 0; i < sec.zones.size(); i++)
+                    if (i != obj && sec.touch[obj][i] && CampaignCitySiege.holder(q.town, i) == SoldierObjective.FOE) nb.add(new double[]{sec.zones.get(i).x, sec.zones.get(i).z});
+                double[] nx = new double[nb.size()], nz = new double[nb.size()];
+                for (int i = 0; i < nb.size(); i++) { nx[i] = nb.get(i)[0]; nz[i] = nb.get(i)[1]; }
+                q.route = SoldierPatrol.route(z.x + .5, z.z + .5, nx, nz, RNG);
+            }
             q.leg = 0;
             q.legSince = now;
             q.leaveAt = Long.MAX_VALUE;
@@ -790,6 +805,7 @@ public final class SiegeInfantry {
     }
     private static boolean spawn(ServerLevel l, CampaignSiegeInfantryOrder o, int kind, int squad, int i, int n, BlockPos at,
                                  com.yourname.radaraddon.para.ParatrooperEntity jumper) {
+        if(CampaignCitySiege.besieged(o.town) && RemoteSquads.cityAlive(l,o.town)>=RemoteSquads.CITY_LIMIT)return false;
         if (jumper == null && (!l.isPositionEntityTicking(at) || SoldierPlayers.distanceXZ(l, Vec3.atCenterOf(at)) > REACH
                 || !new SoldierWorld(l).standable(at.getX(), at.getY(), at.getZ()))) return false;
         int phase=CampaignNuke.phase(l,o.town);
