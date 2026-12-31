@@ -3,6 +3,7 @@ package com.yourname.radaraddon.campaign.soldier;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.DoorBlock;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
@@ -38,17 +39,31 @@ public final class SoldierWorld implements SoldierGround {
 
     @Override
     public boolean standable(int x, int y, int z) {
-        if (!loaded(x, z)) return false;
-        at.set(x, y - 1, z);
-        BlockState floor = level.getBlockState(at);
-        if (!floor.getFluidState().isEmpty() || !floor.isFaceSturdy(level, at, Direction.UP)) return false;
-        for (int dy = 0; dy <= 1; dy++) {
-            at.set(x, y + dy, z);
-            BlockState s = level.getBlockState(at);
+        var chunk = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
+        if (chunk == null) return false;
+        BlockState feet = chunk.getBlockState(at.set(x, y, z));
+        if (!feet.getFluidState().isEmpty()) return false;
+        var shape = feet.getCollisionShape(level, at);
+        double top = 0;
+        if (!shape.isEmpty() && !DoorBlock.isWoodenDoor(feet)) {
+            top = shape.max(Direction.Axis.Y);
+            if (top <= 0 || top > .55) return false;
+        } else {
+            BlockState floor = chunk.getBlockState(at.set(x, y - 1, z));
+            if (!floor.getFluidState().isEmpty()) return false;
+            if (!floor.isFaceSturdy(level, at, Direction.UP)) {
+                var support = floor.getCollisionShape(level, at);
+                if (support.isEmpty() || support.max(Direction.Axis.Y) < .5) return false;
+            }
+        }
+        // Test only the part of each cell occupied above the actual surface.
+        double head = top + 1.8;
+        for (int dy = 1; dy < head; dy++) {
+            BlockState s = chunk.getBlockState(at.set(x, y + dy, z));
             if (!s.getFluidState().isEmpty()) return false;
-            // SOLDIER-2: a wooden door is a way through (the soldier opens it, SoldierBrainGoal.openDoor)
-            if (s.getBlock() instanceof net.minecraft.world.level.block.DoorBlock && net.minecraft.world.level.block.DoorBlock.isWoodenDoor(s)) continue;
-            if (!s.getCollisionShape(level, at).isEmpty()) return false;
+            if (DoorBlock.isWoodenDoor(s)) continue;
+            var above = s.getCollisionShape(level, at);
+            if (!above.isEmpty() && dy + above.min(Direction.Axis.Y) < head) return false;
         }
         return true;
     }

@@ -13,7 +13,7 @@ import net.minecraft.world.phys.Vec3;
 public final class SoldierMoveControl extends MoveControl {
     private double slideX, slideZ, slideSpeed, lastStep;
     private boolean sliding, stopNext;
-    private int checkVault;
+    private int checkVault, checkHop;
 
     /** Assist a normal path jump over a one-block lip. No change to gravity or position. */
     private void vault(){
@@ -40,6 +40,32 @@ public final class SoldierMoveControl extends MoveControl {
         checkVault=s.tickCount+18;
         s.getJumpControl().jump();
         s.cue(SoldierField.VAULT);
+    }
+
+    /** Short ledges on a continuous slope need no clear landing beyond the next step. */
+    private void stepHop() {
+        if (operation != Operation.MOVE_TO || !(mob instanceof SoldierMob s)
+                || s.tickCount < checkHop || !s.horizontalCollision || !s.onGround()
+                || s.isPassenger() || s.isInWater() || s.isInLava()
+                || s.grenadeThrowActive() || SoldierPose.flat(s.pose())) return;
+        checkHop = s.tickCount + 2;
+        Vec3 dir = new Vec3(wantedX - s.getX(), 0, wantedZ - s.getZ()).normalize();
+        if (dir.lengthSqr() < .9) return;
+        Vec3 step = dir.scale(.40);
+        var level = s.level();
+        if (!SoldierGrenadeWorld.loaded(level, s.position(), s.position().add(step), 1)) return;
+        var box = s.getBoundingBox();
+        var probe = box.move(step);
+        var sweep = box.expandTowards(step).expandTowards(0, 1.05, 0);
+        var border = level.getWorldBorder();
+        if (sweep.minX < border.getMinX() || sweep.maxX > border.getMaxX()
+                || sweep.minZ < border.getMinZ() || sweep.maxZ > border.getMaxZ()
+                || level.noCollision(s, probe)
+                || !level.noCollision(s, box.move(0, 1.05, 0))
+                || !level.noCollision(s, probe.move(0, 1.05, 0))
+                || level.containsAnyLiquid(sweep)) return;
+        s.getJumpControl().jump();
+        checkHop = s.tickCount + 8;
     }
 
     public SoldierMoveControl(Mob mob) {
@@ -86,7 +112,7 @@ public final class SoldierMoveControl extends MoveControl {
             if (SoldierMob.DEBUG) com.yourname.radaraddon.RadarAddonMod.LOGGER.info("[Soldier] slide {} stop dist {}", mob.getId(),
                     Math.round(Math.hypot(mob.getX() - slideX, mob.getZ() - slideZ) * 1000) / 1000.0);
         }
-        if (!sliding) { lastStep = 0; vault(); super.tick(); return; }
+        if (!sliding) { lastStep = 0; vault(); stepHop(); super.tick(); return; }
         double[] st = SoldierSlide.step(mob.getX(), mob.getZ(), slideX, slideZ, slideSpeed);
         operation = Operation.WAIT;
         mob.setZza(0);

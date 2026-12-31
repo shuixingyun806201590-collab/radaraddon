@@ -5,6 +5,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.InteractionResult;
+import net.minecraftforge.common.ForgeMod;
 import net.minecraftforge.event.entity.living.LivingDamageEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
@@ -174,6 +175,7 @@ public abstract class SoldierMob extends PathfinderMob implements SoldierBody {
                 .add(Attributes.MAX_HEALTH, 20.0)
                 .add(Attributes.MOVEMENT_SPEED, 0.30)
                 .add(Attributes.FOLLOW_RANGE, 64.0)
+                .add(ForgeMod.STEP_HEIGHT_ADDITION.get(), 0.25)
                 .add(Attributes.ARMOR, 2.0);
     }
 
