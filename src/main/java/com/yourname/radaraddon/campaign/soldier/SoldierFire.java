@@ -255,7 +255,7 @@ public final class SoldierFire {
         com.yourname.radaraddon.sfx.hit.HitSfxService.report(l, yard,
                 m == com.yourname.radaraddon.sfx.hit.HitSfxMaterial.STEEL ? com.yourname.radaraddon.sfx.hit.HitSfxKind.NONPEN
                         : com.yourname.radaraddon.sfx.hit.HitSfxKind.SURFACE, m, com.yourname.radaraddon.sfx.hit.HitSfxCaliber.SMALL,
-                com.yourname.radaraddon.sfx.hit.HitSfxEvent.ORIGIN_GENERIC, 40.0, null, dir,
+                com.yourname.radaraddon.sfx.hit.HitSfxEvent.ORIGIN_SOLDIER, 40.0, null, dir,
                 com.yourname.radaraddon.sfx.hit.HitSfxService.faceNormal(l, yard, hit.blockPos(), dir));   // VFX-HIT-2 review 8.1-2: the struck face
     }
 

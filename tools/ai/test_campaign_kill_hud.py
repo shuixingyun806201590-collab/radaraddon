@@ -35,9 +35,9 @@ public class BufferBuilder { public static int count; public static float minX=1
     "com/mojang/blaze3d/vertex/Tesselator.java": "package com.mojang.blaze3d.vertex; public class Tesselator { static final Tesselator I=new Tesselator(); final BufferBuilder b=new BufferBuilder(); public static Tesselator getInstance(){return I;} public BufferBuilder getBuilder(){return b;} }",
     "com/mojang/blaze3d/vertex/BufferUploader.java": "package com.mojang.blaze3d.vertex; public class BufferUploader { public static void drawWithShader(BufferBuilder.RenderedBuffer r){} }",
     "com/mojang/blaze3d/vertex/PoseStack.java": """package com.mojang.blaze3d.vertex;
-public class PoseStack { public static int depth; public static class Pose { public org.joml.Matrix4f pose(){ return new org.joml.Matrix4f(); } }
+public class PoseStack { public static int depth; public static float anchor; public static class Pose { public org.joml.Matrix4f pose(){ return new org.joml.Matrix4f(); } }
   public void pushPose(){ depth++; } public void popPose(){ if(--depth<0) throw new IllegalStateException("pose underflow"); }
-  public void translate(float x,float y,float z){ if(!Float.isFinite(x)||!Float.isFinite(y)) throw new IllegalStateException("NaN translate"); }
+  public void translate(float x,float y,float z){ if(depth==1) anchor=y; if(!Float.isFinite(x)||!Float.isFinite(y)) throw new IllegalStateException("NaN translate"); }
   public void translate(double x,double y,double z){ translate((float)x,(float)y,(float)z); }
   public void scale(float x,float y,float z){} public Pose last(){ return new Pose(); } }""",
     "net/minecraft/Util.java": "package net.minecraft; public class Util { public static long now; public static long getMillis(){ return now; } }",
@@ -91,6 +91,8 @@ public class KillHarness {
     System.out.println("ai kill name "+GuiGraphics.TEXT.contains("敌方战斗机")+" title "+GuiGraphics.TEXT.contains("摧毁敌方单位")+" reward "+anyReward);
     CampaignKillHud.clear(); GuiGraphics.TEXT.clear(); net.minecraft.Util.now=100000;
     CampaignKillHud.friendly("蓝组二号"); CampaignKillHud.render(g,640,360);
+    float warningY=com.mojang.blaze3d.vertex.PoseStack.anchor;
+    if(warningY<196 || warningY>280)throw new AssertionError("warning position "+warningY);
     if(!GuiGraphics.TEXT.equals(java.util.List.of("误杀友方单位","蓝组二号")))throw new AssertionError(GuiGraphics.TEXT);
     net.minecraft.Util.now+=1200; GuiGraphics.TEXT.clear(); CampaignKillHud.render(g,640,360);
     if(!GuiGraphics.TEXT.equals(java.util.List.of("误杀友方单位","蓝组二号")))throw new AssertionError(GuiGraphics.TEXT);
@@ -102,7 +104,9 @@ public class KillHarness {
     for(int k=0;k<8;k++) CampaignKillHud.accept(0,0,false,1,1);
     CampaignKillHud.render(g,640,360);
     if(!GuiGraphics.TEXT.contains("蓝组二号"))throw new AssertionError("warning lost to same-frame burst");
-    System.out.println("friendly warning pass");
+    net.minecraft.Util.now+=3600; GuiGraphics.TEXT.clear(); CampaignKillHud.render(g,640,360);
+    if(GuiGraphics.TEXT.contains("蓝组二号"))throw new AssertionError("warning expired");
+    System.out.println("friendly warning pass y="+warningY);
   } }""",
 }
 

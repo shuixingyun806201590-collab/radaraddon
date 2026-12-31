@@ -24,7 +24,8 @@ final class HitMarkerState {
 
     void show(byte event, long now) {
         if (active(now)) {
-            if ((event == HitMarkerPacket.HIT || event == HitMarkerPacket.VEHICLE_HIT)
+            if ((event == HitMarkerPacket.HIT || event == HitMarkerPacket.VEHICLE_HIT
+                    || event == HitMarkerPacket.VEHICLE_AIR_HIT)
                     && (kill() || kind == HitMarkerPacket.FRIENDLY_HIT)) return;
             // A mixed burst must not wipe a friendly-kill warning before it reaches a frame.
             if (kind == HitMarkerPacket.FRIENDLY_KILL && event != HitMarkerPacket.FRIENDLY_KILL
@@ -35,8 +36,12 @@ final class HitMarkerState {
         visible = true;
     }
 
+    static boolean enemyKill(byte event) {
+        return event == HitMarkerPacket.KILL || event == HitMarkerPacket.HEADSHOT_KILL;
+    }
+
     boolean allowSound(byte event, long now) {
-        if (event == HitMarkerPacket.KILL || event == HitMarkerPacket.FRIENDLY_KILL) return true;
+        if (enemyKill(event) || event == HitMarkerPacket.FRIENDLY_KILL) return true;
         boolean warning = event == HitMarkerPacket.FRIENDLY_HIT;
         long last = warning ? lastWarning : lastHit;
         if (last != Long.MIN_VALUE && now >= last && now - last < 50) return false;
@@ -59,10 +64,11 @@ final class HitMarkerState {
 
     float killPitch() { return (float)Math.pow(2, Math.min(5, step * .65) / 12); }
 
-    boolean kill() { return kind == HitMarkerPacket.KILL || kind == HitMarkerPacket.FRIENDLY_KILL; }
+    boolean kill() { return enemyKill(kind) || kind == HitMarkerPacket.FRIENDLY_KILL; }
     int color() {
         return switch (kind) {
             case HitMarkerPacket.KILL -> 0xED2039;
+            case HitMarkerPacket.HEADSHOT_KILL -> 0xFF7542;
             case HitMarkerPacket.FRIENDLY_HIT -> 0xD98A2B;
             case HitMarkerPacket.FRIENDLY_KILL -> 0x82ADC8;
             default -> 0xFFFFFF;
@@ -80,7 +86,7 @@ final class HitMarkerState {
     }
 
     float scale(long now) {
-        if (kind != HitMarkerPacket.KILL) return 1;
+        if (!enemyKill(kind)) return 1;
         float t = (now - start) / 100f;
         return t < .7f ? 1.35f - .38f * smooth(t / .7f) : .97f + .03f * smooth((t - .7f) / .3f);
     }

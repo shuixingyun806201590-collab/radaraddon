@@ -2,6 +2,7 @@ package com.yourname.radaraddon.server;
 
 import com.yourname.radaraddon.arena.TaovAiBridge;
 import com.yourname.radaraddon.network.*;
+import com.yourname.radaraddon.vessel.VesselKind;
 import com.yourname.radaraddon.vessel.VesselRange;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import java.util.*;
@@ -34,6 +35,14 @@ public final class ShipLodOccupancyServer {
         VsPhysics.onShipPooled(ShipLodOccupancyServer::remove);
     }
     private ShipLodOccupancyServer() {}
+
+    /** Server-thread lookup of the last completed hull classification, including parked aircraft. */
+    public static boolean cachedAircraft(ServerLevel level,long id){
+        var snapshot=cache.get(id);
+        if(snapshot==null || snapshot.world!=level || snapshot.parts.isEmpty())return false;
+        int kind=snapshot.parts.get(0).lights&7;
+        return kind==VesselKind.AIRCRAFT_FIXED.ordinal() || kind==VesselKind.AIRCRAFT_ROTOR.ordinal();
+    }
 
     private static void remove(long id){
         var server=net.minecraftforge.server.ServerLifecycleHooks.getCurrentServer();

@@ -42,6 +42,40 @@ public class HitMarkerStateTest {
         assertEquals(Math.pow(2, .65 / 12), state.killPitch(), .00001);
     }
 
+    @Test public void bothVehicleKindsShareHitRules() {
+        for (byte kind : new byte[]{VEHICLE_AIR_HIT, VEHICLE_HIT}) {
+            byte other = kind == VEHICLE_AIR_HIT ? VEHICLE_HIT : VEHICLE_AIR_HIT;
+            state.clear();
+            state.show(kind, 0);
+            assertFalse(state.kill());
+            assertEquals(0xFFFFFF, state.color());
+            assertTrue(state.allowSound(kind, 0));
+            assertFalse(state.allowSound(other, 49));
+            assertTrue(state.allowSound(other, 50));
+            state.show(HEADSHOT_KILL, 60);
+            state.show(kind, 115);
+            assertEquals(0xFF7542, state.color());
+            state.show(FRIENDLY_HIT, 120);
+            state.show(kind, 150);
+            assertEquals(0xD98A2B, state.color());
+        }
+    }
+
+    @Test public void mixedKillsShareOneSequenceAndOneSize() {
+        assertFalse(HitMarkerState.enemyKill(FRIENDLY_KILL));
+        for (int i = 0; i <= HitMarkerState.MAX_PENDING; i++) {
+            byte kind = i % 2 == 0 ? HEADSHOT_KILL : KILL;
+            state.show(kind, 100);
+            assertTrue(HitMarkerState.enemyKill(kind));
+            assertTrue(state.allowSound(kind, 100));
+            assertTrue(state.kill());
+            assertEquals(1.35, state.scale(100), .001);
+            assertEquals(kind == KILL ? 0xED2039 : 0xFF7542, state.color());
+            assertEquals(i == HitMarkerState.MAX_PENDING ? -1 : i * 64L, state.scheduleKill(100));
+            assertEquals(Math.min(5, i * .65), 12 * Math.log(state.killPitch()) / Math.log(2), .00001);
+        }
+    }
+
     @Test public void simultaneousKillsUseDistinctSlotsAndClampAtFiveSemitones() {
         for (int i = 0; i < 12; i++) {
             assertEquals(i * 64L, state.scheduleKill(1000));

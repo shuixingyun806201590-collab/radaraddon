@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.cannon;
 
+import com.yourname.radaraddon.combat.HitMarkerServer;
 import com.yourname.radaraddon.destruction.WeaponDestructionService;
 import com.yourname.radaraddon.sfx.hit.*;
 import com.yourname.radaraddon.farshell.FarTargets;
@@ -282,7 +283,7 @@ public final class AutocannonShot {
             if (targetShip>0 && targetShip!=sourceShip && markedHull!=targetShip && !state.isAir()
                     && owner!=null && level.getServer().getPlayerList().getPlayer(owner)!=null) {
                 markedHull=targetShip;
-                com.yourname.radaraddon.combat.HitMarkerServer.vehicle(level,owner,sourceShip,targetShip,false);
+                HitMarkerServer.vehicle(level,owner,sourceShip,targetShip,false);
             }
             material = HitSfxProbe.material(state);
             var key = ForgeRegistries.BLOCKS.getKey(state.getBlock());
@@ -310,7 +311,7 @@ public final class AutocannonShot {
             boolean penetration = debris || direct != null;
             if (debris) openedPlate=pos.immutable();
             victimId = direct == null ? null : direct.getUUID();
-            if (direct != null) hurtTarget(direct, profile.direct(ammo, material == HitSfxMaterial.STEEL));
+            if (direct != null) hurtTarget(direct, profile.direct(ammo, material == HitSfxMaterial.STEEL), at);
             Vec3 inside = at.add(flight.normalize().scale(penetration ? 1.08 : -.04));
             if (direct != null) {
                 Vec3 c = direct.getBoundingBox().getCenter();
@@ -322,7 +323,7 @@ public final class AutocannonShot {
             return;
         }
         if (direct != null) hurtTarget(direct, profile.direct(ammo, material == HitSfxMaterial.STEEL)
-                + profile.splash(ammo, 0));
+                + profile.splash(ammo, 0), at);
         splash(level, at, direct, debris);
     }
 
@@ -416,16 +417,17 @@ public final class AutocannonShot {
             Vec3 from = at.subtract(flight.normalize().scale(.015));
             Vec3 center = bounds.getCenter();
             if (WorldShipRayClip.loadedColumns(level, from, center)
-                    && WorldShipRayClip.clip(level, from, center, sourceShip).miss()) hurtTarget(victim, amount);
+                    && WorldShipRayClip.clip(level, from, center, sourceShip).miss()) hurtTarget(victim, amount, null);
         }
         if (detonatedByProximity || fuseArmed())
             feedback(level,at,HitSfxKind.SURFACE,HitSfxMaterial.STEEL,Vec3.ZERO,
                     CannonImpact.burst(ammo,fuseArmed(),detonatedByProximity),debris);
     }
 
-    private void hurtTarget(Entity target, float amount) {
+    private void hurtTarget(Entity target, float amount, Vec3 contact) {
         Entity shooter = owner == null || !(target.level() instanceof ServerLevel level) ? null : level.getEntity(owner);
         var damage = target.damageSources().thrown(null,shooter);
+        if (contact != null) HitMarkerServer.directImpact(target, damage, contact);
         if (target.hurt(damage, amount) && (ammo == CannonAmmo.HEI || ammo == CannonAmmo.API))
             target.setSecondsOnFire(ammo == CannonAmmo.API ? 1 : 2);
     }

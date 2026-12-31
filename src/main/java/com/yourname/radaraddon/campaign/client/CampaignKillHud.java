@@ -29,6 +29,7 @@ public final class CampaignKillHud {
     private static final float TITLE_SCALE = .95f, TITLE_ASSIST = .88f, SMALL = .72f, BADGE = .68f;
     private static final String[] STREAK = {"", "", "双杀", "三杀", "四杀"};
     private static final List<CampaignKillEntry> ENTRIES = new ArrayList<>();
+    private static final List<CampaignKillEntry> WARNINGS = new ArrayList<>(2);
     private static final Random RNG = new Random();
     private static long lastKill = Long.MIN_VALUE / 2, lastFrame;
     private static int streak;
@@ -46,17 +47,13 @@ public final class CampaignKillHud {
     }
 
     public static void friendly(String unitName) {
-        push(new CampaignKillEntry(unitName.isBlank() ? "友方单位" : unitName, Util.getMillis()));
+        if (WARNINGS.size() == 2) WARNINGS.remove(1);
+        WARNINGS.add(0, new CampaignKillEntry(unitName.isBlank() ? "友方单位" : unitName, Util.getMillis()));
     }
 
     private static void push(CampaignKillEntry entry) {
         ENTRIES.add(0, entry);
-        if (ENTRIES.size() > MAX) {
-            // Keep a warning readable when a single salvo generated more than four notices.
-            int drop = MAX;
-            while (drop > 0 && ENTRIES.get(drop).friendly && entry.start - ENTRIES.get(drop).start < 1000) drop--;
-            ENTRIES.remove(drop == 0 && entry.friendly ? MAX : drop);
-        }
+        if (ENTRIES.size() > MAX) ENTRIES.remove(MAX);
     }
 
     static String label(CampaignKind k, int visual) {
@@ -93,7 +90,7 @@ public final class CampaignKillHud {
         };
     }
 
-    public static void clear() { ENTRIES.clear(); streak = 0; lastKill = Long.MIN_VALUE / 2; }
+    public static void clear() { ENTRIES.clear(); WARNINGS.clear(); streak = 0; lastKill = Long.MIN_VALUE / 2; }
 
     /** Set when the overlay layer drew this frame; full-screen views (EO pod, periscope, ...) cancel every overlay. */
     private static boolean overlayDrew;
@@ -114,14 +111,14 @@ public final class CampaignKillHud {
     }
 
     private static void draw(GuiGraphics g, int width, int height) {
-        if (ENTRIES.isEmpty()) { lastFrame = 0; return; }
+        if (ENTRIES.isEmpty() && WARNINGS.isEmpty()) { lastFrame = 0; return; }
         Minecraft mc = Minecraft.getInstance();
         if (mc.options.hideGui) return;
         long now = Util.getMillis();
         float dt = lastFrame == 0 ? 0 : Math.min(.1f, (now - lastFrame) / 1000f);
         lastFrame = now;
         ENTRIES.removeIf(e -> now >= e.end);
-        if (ENTRIES.isEmpty()) return;
+        WARNINGS.removeIf(e -> now >= e.end);
         float minPx = (float) (1.0 / mc.getWindow().getGuiScale()), y = Math.max(height * .12f, CampaignFrontHud.bottom + 8), k = Math.min(1, dt * 12);   // top of the screen, below the stronghold panel
         for (int i = 0; i < ENTRIES.size(); i++) {   // newest at the anchor, older ones shrink and slide down
             CampaignKillEntry e = ENTRIES.get(i);
@@ -131,6 +128,13 @@ public final class CampaignKillHud {
             y += i == 0 ? ROW : ROW_SMALL;
         }
         for (int i = ENTRIES.size() - 1; i >= 0; i--) draw(g, mc.font, ENTRIES.get(i), now, width / 2f, minPx);
+        // Keep warnings below the reticle even when the upper notice stack is full.
+        float top = Math.max(height * .5f + 16, Math.min(height * .66f, height - 96));
+        for (int i = 0; i < WARNINGS.size(); i++) {
+            CampaignKillEntry e = WARNINGS.get(i);
+            e.y = top + i * ROW;
+            warning(g, mc.font, e, now, width / 2f, minPx);
+        }
     }
 
     private static double popScale(double p) { return p < .55 ? .6 + .48 * p / .55 : 1.08 - .08 * (p - .55) / .45; }
@@ -141,10 +145,6 @@ public final class CampaignKillHud {
     private static String badge(int n) { return n < STREAK.length ? STREAK[n] : n + " 连杀"; }
 
     private static void draw(GuiGraphics g, Font font, CampaignKillEntry e, long now, float cx, float minPx) {
-        if (e.friendly) {
-            warning(g, font, e, now, cx, minPx);
-            return;
-        }
         double t = (now - e.start) / 1000.0, life = (e.end - e.start) / 1000.0;
         double in = seg(t, 0, .22), out = seg(t, life - FADE_MS / 1000.0, life);
         float alpha = (float) (popAlpha(in) * (1 - out));

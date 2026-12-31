@@ -25,6 +25,7 @@ import java.lang.reflect.Method;
  * Server thread. Top-level.
  */
 public final class SoldierMusket {
+    public static final String ROUND_TYPE = "ewewukek.musketmod.BulletEntity";
     private static boolean tried, ok;
     private static Constructor<?> ctor;
     private static Method setVelocity, setDropReduction, setPelletCount, smoke;
@@ -38,7 +39,7 @@ public final class SoldierMusket {
         tried = true;
         try {
             if (!ModList.get().isLoaded("musketmod")) return ok = false;
-            Class<?> bullet = Class.forName("ewewukek.musketmod.BulletEntity");
+            Class<?> bullet = Class.forName(ROUND_TYPE);
             Class<?> cfg = Class.forName("ewewukek.musketmod.Config");
             Class<?> mod = Class.forName("ewewukek.musketmod.MusketMod");
             ctor = bullet.getConstructor(net.minecraft.world.level.Level.class);

@@ -13,7 +13,9 @@ public class ModSounds {
     
     public static final RegistryObject<SoundEvent> HITMARKER_HIT = register("ui.hitmarker_hit");
     public static final RegistryObject<SoundEvent> HITMARKER_VEHICLE = register("ui.hitmarker_vehicle");
+    public static final RegistryObject<SoundEvent> HITMARKER_VEHICLE_AIR = register("ui.hitmarker_vehicle_air");
     public static final RegistryObject<SoundEvent> HITMARKER_KILL = register("ui.hitmarker_kill");
+    public static final RegistryObject<SoundEvent> HITMARKER_HEADSHOT_KILL = register("ui.hitmarker_headshot_kill");
     public static final RegistryObject<SoundEvent> HITMARKER_FRIENDLY_HIT = register("ui.hitmarker_friendly_hit");
     public static final RegistryObject<SoundEvent> HITMARKER_FRIENDLY_KILL = register("ui.hitmarker_friendly_kill");
     public static final RegistryObject<SoundEvent> AIRFRAME_CRITICAL = register("ui.airframe_critical");
@@ -32,7 +34,15 @@ public class ModSounds {
     public static final RegistryObject<SoundEvent> FRONT_DEBRIS = registerFixed("front.debris", 110f);
     public static final RegistryObject<SoundEvent> FRONT_FLAK = registerFixed("front.flak", 520f);
     public static final RegistryObject<SoundEvent> FRONT_IMPACT = registerFixed("front.impact", 800f);
-    public static final RegistryObject<SoundEvent> ASSAULT_WHISTLE = registerFixed("assault_whistle", 132f);
+    public static final RegistryObject<SoundEvent> ASSAULT_WHISTLE = registerFixed("assault_whistle", 64f);
+    public static final RegistryObject<SoundEvent> ASSAULT_WHISTLE_FAR = registerFixed("assault_whistle_far", 160f);
+    public static final RegistryObject<SoundEvent> INFANTRY_CHARGE_ROAR = registerFixed("infantry_charge_roar", 96f);
+    public static final RegistryObject<SoundEvent> INFANTRY_IMPACT_METAL = registerFixed("infantry_impact_metal", 48f);
+    public static final RegistryObject<SoundEvent> INFANTRY_RICOCHET_HARD = registerFixed("infantry_ricochet_hard", 48f);
+    public static final RegistryObject<SoundEvent> INFANTRY_IMPACT_DIRT = registerFixed("infantry_impact_dirt", 48f);
+    public static final RegistryObject<SoundEvent> INFANTRY_IMPACT_WOOD = registerFixed("infantry_impact_wood", 48f);
+    public static final RegistryObject<SoundEvent> INFANTRY_IMPACT_FOLIAGE = registerFixed("infantry_impact_foliage", 48f);
+    public static final RegistryObject<SoundEvent> INFANTRY_IMPACT_BODY = registerFixed("infantry_impact_body", 48f);
     public static final RegistryObject<SoundEvent> FALLOUT_BOOM = register("fallout.boom");
     public static final RegistryObject<SoundEvent> FALLOUT_WIND = register("fallout.wind");
     public static final RegistryObject<SoundEvent> FALLOUT_GEIGER = register("fallout.geiger");

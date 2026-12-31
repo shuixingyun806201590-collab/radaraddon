@@ -45,6 +45,8 @@ public final class HitSfxClient {
             } catch (RuntimeException ex) {
                 if (vfxFailures++ < 5 || vfxFailures % 200 == 0) LOGGER.error("[HITSFX] hit visuals failed ({} so far) for {} {}", vfxFailures, e.kind, e.material, ex);
             }
+            // The infantry contact packet owns its sound budget. Keep this batch's visuals and flybys.
+            if (e.origin == HitSfxEvent.ORIGIN_SOLDIER && !e.kind.flyby()) continue;
             double d = cam.distanceTo(new Vec3(e.x, e.y, e.z));
             // switched off (or flybys off for a flyby event): the old sound this event replaced, if any
             if (!HitSfxClientConfig.enabled() || (e.kind.flyby() && !HitSfxClientConfig.flyby())) {

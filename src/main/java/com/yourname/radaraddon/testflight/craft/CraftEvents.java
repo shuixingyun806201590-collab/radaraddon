@@ -7,6 +7,8 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 @Mod.EventBusSubscriber(modid="radaraddon")
 public final class CraftEvents {
+    /** A verified flight seat keeps its hull identity across landings and pilot changes. */
+    public static boolean knownAircraft(long id){return AirframeHealth.known(id);}
     @SubscribeEvent public static void tick(TickEvent.ServerTickEvent e){if(e.phase==TickEvent.Phase.END)CraftSessions.tick(e.getServer());}
     @SubscribeEvent public static void mountChanged(net.minecraftforge.event.entity.EntityMountEvent e){
         if(e.getEntityMounting() instanceof ServerPlayer pilot

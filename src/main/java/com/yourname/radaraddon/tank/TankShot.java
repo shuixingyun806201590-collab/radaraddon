@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.tank;
 
 import com.yourname.radaraddon.block.entity.MagazineBlockEntity;
+import com.yourname.radaraddon.combat.HitMarkerServer;
 import com.yourname.radaraddon.destruction.WeaponDestruction;
 import com.yourname.radaraddon.eo.OpticalLaserSources;
 import com.yourname.radaraddon.turret.TurretPen;
@@ -78,7 +79,11 @@ final class TankShot {
             if (victim != null) {
                 trace(level, point);
                 impact(level, point, dir);
-                if (!proximity) hurt(level, victim, 90 * spec.damageScale());
+                if (!proximity) {
+                    var damage = level.damageSources().thrown(null, level.getEntity(operator));
+                    HitMarkerServer.directImpact(victim, damage, point);
+                    victim.hurt(damage, (float) (90 * spec.damageScale()));
+                }
                 return false;
             }
             if (block == null) break;

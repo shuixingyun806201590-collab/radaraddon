@@ -5,6 +5,7 @@ import com.yourname.radaraddon.ai.ground.ChunkLineLoaded;
 import com.yourname.radaraddon.ai.ship.core.ShipCores;
 import com.yourname.radaraddon.campaign.soldier.SoldierBody;
 import com.yourname.radaraddon.campaign.soldier.SoldierSide;
+import com.yourname.radaraddon.combat.HitMarkerServer;
 import com.yourname.radaraddon.combat.LaunchIdentity;
 import com.yourname.radaraddon.compat.taov.TaovAllyIff;
 import com.yourname.radaraddon.crew.backend.CrewCampaignUnits;
@@ -82,7 +83,9 @@ public final class BreadHmgImpact {
         if (victim==null) return false;
         // Spend the projectile even if armour, a shield, or invulnerability frames absorb this hit.
         try {
-            if (victim.hurt(level.damageSources().thrown(round,round.getOwner()),DAMAGE)) {
+            var damage=level.damageSources().thrown(round,round.getOwner());
+            HitMarkerServer.directImpact(victim,damage,contact);
+            if (victim.hurt(damage,DAMAGE)) {
                 victim.knockback(.18,start.x-end.x,start.z-end.z);
             }
             level.sendParticles(ParticleTypes.ELECTRIC_SPARK,contact.x,contact.y,contact.z,5,.06,.06,.06,.04);

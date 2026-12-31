@@ -13,21 +13,33 @@ import com.yourname.radaraddon.compat.taov.TaovAllyIff;
 import com.yourname.radaraddon.compat.taov.TaovFactionBridge;
 import com.yourname.radaraddon.network.HitMarkerPacket;
 import com.yourname.radaraddon.network.RadarAddonNetwork;
+import com.yourname.radaraddon.server.ShipLodOccupancyServer;
+import com.yourname.radaraddon.testflight.craft.CraftEvents;
 import com.yourname.radaraddon.vs2.FarCoordEntityGuard;
 import com.yourname.radaraddon.vs2.VsPhysics;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.VarHandle;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.Util;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.monster.Enemy;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.ProjectileImpactEvent;
 import net.minecraftforge.event.entity.living.LivingDamageEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
@@ -46,6 +58,9 @@ public final class HitMarkerServer {
     private static final long HULL_MEMORY=1200, BODY_MEMORY=20;
     private static final Map<Long,HitMarkerLoss> DESTROYED=new LinkedHashMap<>();
     private static final Map<UUID,HitMarkerLoss> DEATHS=new LinkedHashMap<>();
+    // Server thread only. At most one candidate per victim, 1024 total, consumed on damage/death or at tick end.
+    private static final Map<LivingEntity,HitMarkerImpact> IMPACTS=new HashMap<>();
+    private static final HitMarkerFlag HEADSHOT=new HitMarkerFlag();
     private HitMarkerServer() {}
 
     @SubscribeEvent public static void logout(PlayerEvent.PlayerLoggedOutEvent event){
@@ -59,6 +74,11 @@ public final class HitMarkerServer {
         CONTACTS.clear();
         DESTROYED.clear();
         DEATHS.clear();
+        IMPACTS.clear();
+    }
+    @SubscribeEvent(priority=EventPriority.LOWEST)
+    public static void endTick(TickEvent.ServerTickEvent event){
+        if(event.phase==TickEvent.Phase.END)IMPACTS.clear();
     }
     public static synchronized void pooled(long id){
         DESTROYED.remove(id);
@@ -97,7 +117,9 @@ public final class HitMarkerServer {
         long now=Util.getMillis();
         var times=kind==HitMarkerPacket.FRIENDLY_HIT || kind==HitMarkerPacket.FRIENDLY_KILL ? WARNED : LAST;
         Long last=times.get(p.getUUID());
-        if(kind!=HitMarkerPacket.KILL && kind!=HitMarkerPacket.FRIENDLY_KILL && last!=null && now-last<60)return;
+        long debounce=kind==HitMarkerPacket.VEHICLE_HIT || kind==HitMarkerPacket.VEHICLE_AIR_HIT ? 50 : 60;
+        if(kind!=HitMarkerPacket.KILL && kind!=HitMarkerPacket.HEADSHOT_KILL && kind!=HitMarkerPacket.FRIENDLY_KILL
+                && last!=null && now-last<debounce)return;
         times.put(p.getUUID(),now);
         RadarAddonNetwork.INSTANCE.send(PacketDistributor.PLAYER.with(()->p),new HitMarkerPacket(kind,unitName));
     }
@@ -158,10 +180,17 @@ public final class HitMarkerServer {
         // One last damage contact per shooter. Reuse its IFF only for this exact pair in the same tick.
         var contact=CONTACTS.get(attacker);
         if(contact==null || contact.tick()!=tick || contact.source()!=source || contact.target()!=target){
-            contact=new HitMarkerContact(source,target,tick,friendlyHull(level,p,source,target));
+            byte kind=friendlyHull(level,p,source,target)?HitMarkerPacket.FRIENDLY_HIT
+                    : aircraft(level,target)?HitMarkerPacket.VEHICLE_AIR_HIT:HitMarkerPacket.VEHICLE_HIT;
+            contact=new HitMarkerContact(source,target,tick,kind);
             CONTACTS.put(attacker,contact);
         }
-        send(p,contact.friendly()?HitMarkerPacket.FRIENDLY_HIT:HitMarkerPacket.VEHICLE_HIT,"");
+        send(p,contact.kind(),"");
+    }
+
+    private static boolean aircraft(ServerLevel level,long id){
+        return TaovAllyIff.isAircraft(level,id) || CraftEvents.knownAircraft(id)
+                || ShipLodOccupancyServer.cachedAircraft(level,id);
     }
 
     /** Campaign units without a physical hull are already guarded by CampaignUnit.settled. */
@@ -179,15 +208,70 @@ public final class HitMarkerServer {
         send(p,friendly?HitMarkerPacket.FRIENDLY_KILL:HitMarkerPacket.KILL,name);
     }
 
-    @SubscribeEvent(priority=EventPriority.LOWEST)
+    // Logical rounds can have no direct entity. Bind their contact to the exact source passed to hurt().
+    public static void directImpact(Entity target,DamageSource source,Vec3 point){
+        remember(target,source,point);
+    }
+    @SubscribeEvent(priority=EventPriority.LOWEST,receiveCanceled=true)
+    public static void impact(ProjectileImpactEvent event){
+        if(!(event.getRayTraceResult() instanceof EntityHitResult hit) || !(hit.getEntity() instanceof LivingEntity victim)
+                || !(victim.level() instanceof ServerLevel))return;
+        var round=event.getProjectile();
+        var result=event.getImpactResult();
+        boolean valid=!event.isCanceled() && result!=ProjectileImpactEvent.ImpactResult.STOP_AT_CURRENT_NO_DAMAGE
+                && result!=ProjectileImpactEvent.ImpactResult.SKIP_ENTITY && round.level()==victim.level();
+        Vec3 point=valid?hit.getLocation():null;
+        // The single-argument hit result stores the victim's position object instead of the intersection.
+        if(point==victim.position())point=intersection(victim,round);
+        remember(victim,round,point);
+    }
+    private static Vec3 intersection(LivingEntity victim,Projectile round){
+        Vec3 start=round.position();
+        return victim.getBoundingBox().clip(start,start.add(round.getDeltaMovement())).orElse(null);
+    }
+    private static boolean high(LivingEntity victim,Vec3 point){
+        return point!=null && Double.isFinite(point.x) && Double.isFinite(point.y) && Double.isFinite(point.z)
+                && point.y>=victim.getEyeY()-0.25;
+    }
+    private static void remember(Entity target,Object contact,Vec3 point){
+        if(!(target instanceof LivingEntity victim) || !(victim.level() instanceof ServerLevel level))return;
+        IMPACTS.remove(victim);
+        if(IMPACTS.size()<1024)
+            IMPACTS.put(victim,high(victim,point)?new HitMarkerImpact(level.getGameTime(),contact,null):HitMarkerImpact.LOW);
+    }
+    private static boolean headshot(LivingEntity victim,DamageSource damage,HitMarkerImpact impact,long tick){
+        if(impact!=null && impact.tick()==tick && impact.matches(damage))return true;
+        if(HEADSHOT.marked(damage))return true;
+        if(!(damage.getDirectEntity() instanceof Projectile round) || round.level()!=victim.level())return false;
+        if(HEADSHOT.marked(round))return true;
+        // Some direct rounds only set their flag for a subset of entity types. Preserve any explicit contact.
+        return impact==null && HEADSHOT.get(round.getClass()).isPresent() && !round.isRemoved()
+                && high(victim,intersection(victim,round));
+    }
+
+    @SubscribeEvent(priority=EventPriority.LOWEST,receiveCanceled=true)
     public static void hit(LivingDamageEvent event){
-        if(!event.isCanceled() && event.getAmount()>0)living(event.getEntity(),event.getSource(),false);
+        var victim=event.getEntity();
+        if(!(victim.level() instanceof ServerLevel level))return;
+        var impact=IMPACTS.remove(victim);
+        if(event.isCanceled() || !(event.getAmount()>0))return;
+        var damage=event.getSource();
+        // A downed victim may die much later with the original source. Only arm a same-tick fatal hit.
+        if(event.getAmount()>=victim.getHealth() && damage.is(DamageTypeTags.IS_PROJECTILE)
+                && !damage.is(DamageTypeTags.IS_EXPLOSION) && IMPACTS.size()<1024
+                && headshot(victim,damage,impact,level.getGameTime()))
+            IMPACTS.put(victim,new HitMarkerImpact(level.getGameTime(),null,damage));
+        living(victim,damage,false,false);
     }
-    @SubscribeEvent(priority=EventPriority.LOWEST)
+    @SubscribeEvent(priority=EventPriority.LOWEST,receiveCanceled=true)
     public static void death(LivingDeathEvent event){
-        if(!event.isCanceled())living(event.getEntity(),event.getSource(),true);
+        var victim=event.getEntity();
+        if(!(victim.level() instanceof ServerLevel level))return;
+        var impact=IMPACTS.remove(victim);
+        if(!event.isCanceled())living(victim,event.getSource(),true,impact!=null && impact.tick()==level.getGameTime()
+                && impact.fatal()==event.getSource());
     }
-    private static void living(LivingEntity victim,DamageSource damage,boolean kill){
+    private static void living(LivingEntity victim,DamageSource damage,boolean kill,boolean headshot){
         if(!(victim.level() instanceof ServerLevel level))return;
         boolean friendly=false;
         if(victim instanceof SoldierBody soldier){
@@ -221,11 +305,35 @@ public final class HitMarkerServer {
         if(friendly){
             String name=kill ? victim instanceof SoldierBody && !victim.hasCustomName() ? "步兵" : victim.getName().getString() : "";
             send(p,kill?HitMarkerPacket.FRIENDLY_KILL:HitMarkerPacket.FRIENDLY_HIT,name);
-        }else send(p,kill?HitMarkerPacket.KILL:HitMarkerPacket.HIT,"");
+        }else send(p,headshot?HitMarkerPacket.HEADSHOT_KILL:kill?HitMarkerPacket.KILL:HitMarkerPacket.HIT,"");
     }
 }
 
-record HitMarkerContact(long source,long target,long tick,boolean friendly) {}
+record HitMarkerImpact(long tick,Object contact,DamageSource fatal) {
+    static final HitMarkerImpact LOW=new HitMarkerImpact(-1,null,null);
+    boolean matches(DamageSource damage){
+        return contact!=null && (contact==damage || contact==damage.getDirectEntity());
+    }
+}
+
+// Some rounds call hurt() directly and expose the result on the projectile. Cache public flag access per class.
+final class HitMarkerFlag extends ClassValue<Optional<VarHandle>> {
+    @Override protected Optional<VarHandle> computeValue(Class<?> type){
+        try {
+            return Optional.of(MethodHandles.publicLookup().findVarHandle(type,"headshot",boolean.class));
+        } catch(NoSuchFieldException | IllegalAccessException absent){
+            return Optional.empty();
+        }
+    }
+    boolean marked(Object source){
+        var flag=get(source.getClass());
+        return flag.isPresent() && (boolean)flag.get().get(source);
+    }
+}
+
+record HitMarkerContact(long source,long target,long tick,byte kind) {
+    boolean friendly(){return kind==HitMarkerPacket.FRIENDLY_HIT;}
+}
 record HitMarkerLoss(long tick,UUID friendly) {
     boolean active(long now,long lifetime){return now>=tick && now-tick<lifetime;}
 }

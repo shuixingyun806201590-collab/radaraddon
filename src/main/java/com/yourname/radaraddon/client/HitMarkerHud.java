@@ -52,7 +52,9 @@ public final class HitMarkerHud {
         var event = switch (kind) {
             case HitMarkerPacket.HIT -> ModSounds.HITMARKER_HIT;
             case HitMarkerPacket.VEHICLE_HIT -> ModSounds.HITMARKER_VEHICLE;
+            case HitMarkerPacket.VEHICLE_AIR_HIT -> ModSounds.HITMARKER_VEHICLE_AIR;
             case HitMarkerPacket.KILL -> ModSounds.HITMARKER_KILL;
+            case HitMarkerPacket.HEADSHOT_KILL -> ModSounds.HITMARKER_HEADSHOT_KILL;
             case HitMarkerPacket.FRIENDLY_HIT -> ModSounds.HITMARKER_FRIENDLY_HIT;
             case HitMarkerPacket.FRIENDLY_KILL -> ModSounds.HITMARKER_FRIENDLY_KILL;
             default -> null;
@@ -65,11 +67,11 @@ public final class HitMarkerHud {
         if (!HitSfxClientConfig.hitMarkerAudioEnabled()) return;
         float volume = HitSfxClientConfig.hitMarkerVolume();
         if (!(volume > 0) || !STATE.allowSound(kind, now)) return;
-        boolean kill = kind == HitMarkerPacket.KILL;
+        boolean kill = HitMarkerState.enemyKill(kind);
         long delay = kill ? STATE.scheduleKill(now) : 0;
         if (delay < 0) return;
         float pitch = switch (kind) {
-            case HitMarkerPacket.KILL -> STATE.killPitch();
+            case HitMarkerPacket.KILL, HitMarkerPacket.HEADSHOT_KILL -> STATE.killPitch();
             case HitMarkerPacket.FRIENDLY_HIT, HitMarkerPacket.FRIENDLY_KILL -> 1f;
             default -> .97f + RANDOM.nextFloat() * .06f;
         };

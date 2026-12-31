@@ -19,6 +19,7 @@ final class AirframeHealth {
         if(h.baseMass==0)h.baseMass=h.lastMass;
         return h;
     }
+    static synchronized boolean known(long id){return HULLS.containsKey(id);}
     static synchronized void forget(long id){HULLS.remove(id);}
     static synchronized void clear(){HULLS.clear();}
     private static boolean valid(double kg){return Double.isFinite(kg) && kg>0;}

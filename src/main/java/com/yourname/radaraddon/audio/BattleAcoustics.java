@@ -65,6 +65,7 @@ public final class BattleAcoustics {
         boolean tail = id.startsWith("chain.tail_") || id.startsWith("chain.debris_") || id.equals("chain.airburst_debris")
                 || id.endsWith("_end") || id.equals("chain.thunder_far");
         boolean hit = id.startsWith("hit_") || id.startsWith("flyby_") || id.startsWith("cannon_mix.kinetic.")
+                || id.startsWith("infantry_impact_") || id.equals("infantry_ricochet_hard")
                 || pass || id.equals("chain.crack") || id.equals("chain.whiz");
         Bus bus = bed ? Bus.AMBIENT_BED : tail ? Bus.TAIL_REVERB :
                 blast || hit ? Bus.EXPLOSION_IMPACT : d>160 ? Bus.TAIL_REVERB : Bus.WEAPON_CORE;

@@ -32,6 +32,7 @@ import static com.yourname.radaraddon.network.SiegeFxPacket.*;
 public final class BattleEffects {
     private static final ImmediateMeshGuard MESH = ImmediateMeshGuard.worldGlow("soldier-traces", 8192);
     private static final ArrayList<BattleEffect> LIVE = new ArrayList<>(64);
+    private static final InfantryAudio INFANTRY = new InfantryAudio();
     private static final long[] accepted = new long[7];
     private static long machine, walls, streaks, frames, sounds;
     private static ClientLevel bound;
@@ -51,7 +52,8 @@ public final class BattleEffects {
             boolean yell = p.detail() >= SoldierShout.VOICE_ALARM;
             sound(l, p.from(), voice, yell ? .87f : .51f, (yell ? 1.13f : .97f) + (p.seed() & 15) * .009f);
         } else if (p.type() == WHISTLE) {
-            sound(l, p.from(), ModSounds.ASSAULT_WHISTLE.get(), .51f, .98f + (p.seed() & 7) * .007f);
+            INFANTRY.whistle(p);
+            sounds++;
         } else if (p.type() == DUST) {
             impact(l, p);
         } else {
@@ -75,6 +77,7 @@ public final class BattleEffects {
 
     private static void reset() {
         LIVE.clear();
+        INFANTRY.reset();
         bound = null;
         Arrays.fill(accepted, 0);
         machine = walls = streaks = frames = sounds = 0;
@@ -99,6 +102,7 @@ public final class BattleEffects {
             else shot(bound, e);
             if (++e.age > e.duration) LIVE.remove(i);
         }
+        if (INFANTRY.endTick()) sounds++;
     }
 
     /** A short, low-level burst on one flank and a distant response on the opposite flank. */
@@ -131,6 +135,7 @@ public final class BattleEffects {
     }
 
     private static void impact(ClientLevel l, SiegeFxPacket p) {
+        if (INFANTRY.impact(l, p)) sounds++;
         if ((p.detail() & HIT) != 0) {
             Vec3 a = p.to();
             l.addParticle(ParticleTypes.CRIT, a.x, a.y, a.z, 0, .12, 0);

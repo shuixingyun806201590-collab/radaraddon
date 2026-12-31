@@ -81,6 +81,8 @@ public final class RadarSoundCatalog {
 
     private Variant next(String event, List<Variant> list) {
         boolean rotate = list.size()>1 && (event.startsWith("radaraddon:chain.")
+                || event.startsWith("radaraddon:infantry_") || event.startsWith("radaraddon:assault_whistle")
+                || event.startsWith("radaraddon:ui.hitmarker_vehicle")
                 || event.startsWith("radaraddon:flyby_") || event.startsWith("radaraddon:hit") || event.startsWith("radaraddon:cannon_mix."));
         ArrayList<Variant> bag = null;
         if (rotate) {

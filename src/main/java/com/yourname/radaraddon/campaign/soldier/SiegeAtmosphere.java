@@ -6,7 +6,13 @@ import com.yourname.radaraddon.radionet.MiluStrikeOps;
 import com.yourname.radaraddon.network.ExtNetwork;
 import com.yourname.radaraddon.network.SiegeFxPacket;
 import com.yourname.radaraddon.vs2.FarCoordEntityGuard;
+import com.yourname.radaraddon.destruction.BlastWorldPoint;
+import com.yourname.radaraddon.vs2.ShipyardBand;
+import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
@@ -111,18 +117,17 @@ public final class SiegeAtmosphere {
         }
     }
 
-    /** A delegated round can scatter or fall. Only a reported block contact is allowed to add a dust puff. */
-    @SubscribeEvent(priority = net.minecraftforge.eventbus.api.EventPriority.LOWEST)
-    public static void contact(net.minecraftforge.event.entity.ProjectileImpactEvent event) {
-        if (!(event.getEntity().level() instanceof ServerLevel l)
-                || !event.getEntity().getClass().getName().equals("ewewukek.musketmod.BulletEntity")
-                || !(event.getEntity() instanceof net.minecraft.world.entity.projectile.Projectile bullet)
-                || !(bullet.getOwner() instanceof SoldierBody soldier)
-                || event.getRayTraceResult().getType() != net.minecraft.world.phys.HitResult.Type.BLOCK
-                || event.getImpactResult() == net.minecraftforge.event.entity.ProjectileImpactEvent.ImpactResult.STOP_AT_CURRENT_NO_DAMAGE
-                || event.getImpactResult() == net.minecraftforge.event.entity.ProjectileImpactEvent.ImpactResult.SKIP_ENTITY) return;
-        Vec3 at = event.getRayTraceResult().getLocation();
-        int flags = soldier.kind() == SoldierKind.LMG ? WALL | MG : WALL;
+    /** Delegated rounds call onHit directly, without posting a projectile impact event. */
+    public static void contact(Projectile bullet, HitResult hit) {
+        if (!(bullet.level() instanceof ServerLevel l) || !(bullet.getOwner() instanceof SoldierBody soldier)
+                || hit == null || hit.getType() == HitResult.Type.MISS || !VsPhysics.isLiveLevel(l)) return;
+        int flags = hit instanceof EntityHitResult e && e.getEntity() instanceof net.minecraft.world.entity.LivingEntity ? HIT : WALL;
+        if (soldier.kind() == SoldierKind.LMG) flags |= MG;
+        Vec3 at = hit.getLocation();
+        if (ShipyardBand.maybeShipyardBlock((int)Math.floor(at.x), (int)Math.floor(at.z))) {
+            at = BlastWorldPoint.worldOrNull(l, at);
+            if (at == null) return;
+        }
         state(l).send(l, DUST, flags, at.subtract(bullet.getDeltaMovement().normalize()), at, 72);
     }
 

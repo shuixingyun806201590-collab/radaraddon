@@ -6,6 +6,8 @@ from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parents[2] / "src/main/java/com/yourname/radaraddon"
 STUBS = '''
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.VarHandle;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Supplier;
@@ -41,14 +43,46 @@ class ServerLevel {
     ServerPlayer getPlayer(UUID id){for(var p:players)if(id.equals(p.id))return p;return null;}
     long getGameTime(){return Util.time/50;}
 }
-class LivingEntity {
+class Entity {
     ServerLevel world;long hull;
+    Vec3 pos=new Vec3(60);
+    Entity(ServerLevel l){world=l;}
+    Object level(){return world;}
+    Vec3 position(){return pos;}
+}
+class Projectile extends Entity {
+    boolean removed;
+    Projectile(ServerLevel l){super(l);}
+    boolean isRemoved(){return removed;}
+    Vec3 getDeltaMovement(){return new Vec3(0);}
+}
+class Vec3 {
+    final double x=0,y,z=0;
+    Vec3(double y){this.y=y;}
+    Vec3 add(Vec3 other){return new Vec3(y+other.y);}
+}
+class AABB {
+    Vec3 entry;
+    Optional<Vec3> clip(Vec3 a,Vec3 b){return Optional.ofNullable(entry);}
+}
+record EntityHitResult(Entity getEntity,Vec3 getLocation){}
+record ProjectileImpactEvent(Projectile getProjectile,Object getRayTraceResult,ImpactResult getImpactResult,boolean isCanceled){
+    enum ImpactResult {DEFAULT, STOP_AT_CURRENT_NO_DAMAGE, SKIP_ENTITY}
+}
+class TickEvent {
+    enum Phase {START,END}
+    static class ServerTickEvent { Phase phase=Phase.END; }
+}
+class LivingEntity extends Entity {
     UUID id=UUID.randomUUID();String name="";
-    LivingEntity(ServerLevel l){world=l;}
+    AABB box=new AABB();
+    AABB getBoundingBox(){return box;}
+    LivingEntity(ServerLevel l){super(l);}
+    double getEyeY(){return 61.625;}
+    float getHealth(){return 10;}
     UUID getUUID(){return id;}
     boolean hasCustomName(){return !name.isEmpty();}
     LivingEntity getName(){return this;}String getString(){return name;}
-    Object level(){return world;}
     boolean isPassenger(){return hull>0;}
 }
 interface Enemy {}
@@ -77,7 +111,16 @@ class ServerPlayer extends LivingEntity {
     boolean isAlive(){return alive;}
     boolean isAlliedTo(LivingEntity v){return v instanceof ServerPlayer p && team!=null && team.equals(p.team);}
 }
-record DamageSource(Object getDirectEntity,Object getEntity){}
+enum DamageTypeTags {IS_PROJECTILE, IS_EXPLOSION}
+class DamageSource {
+    final Object direct,owner;
+    final boolean projectile,blast;
+    DamageSource(Object d,Object p){this(d,p,d instanceof Projectile,false);}
+    DamageSource(Object d,Object p,boolean shot,boolean splash){direct=d;owner=p;projectile=shot;blast=splash;}
+    Object getDirectEntity(){return direct;}
+    Object getEntity(){return owner;}
+    boolean is(DamageTypeTags tag){return tag==DamageTypeTags.IS_PROJECTILE?projectile:blast;}
+}
 record LivingDamageEvent(LivingEntity getEntity,DamageSource getSource,float getAmount,boolean isCanceled){}
 record LivingDeathEvent(LivingEntity getEntity,DamageSource getSource,boolean isCanceled){}
 class PlayerEvent {record PlayerLoggedOutEvent(ServerPlayer getEntity){}}
@@ -107,8 +150,20 @@ class AiInfoName {static String of(Object hull){return Long.valueOf(97).equals(h
 class FarCoordEntityGuard {static boolean isForgeFakePlayer(ServerPlayer p){return p.fake;}}
 class TaovFactionBridge {static String teamKey(ServerPlayer p){return p.faction;}}
 class TaovAllyIff {
+    static int aircraftReads;
+    static boolean isAircraft(ServerLevel l,long id){aircraftReads++;return id==97||id==130;}
     static boolean isFriendlyPlayer(ServerLevel l,long id,ServerPlayer p){return !p.alive || id==98;}
     static boolean isPlayerSideAi(ServerLevel l,long id){return id==97;}
+}
+class CraftEvents { @airframeLookup@ }
+class ShipLodOccupancyServer {
+    record Part(int lights){}
+    record Snapshot(ServerLevel world,List<Part> parts){}
+    static Map<Long,Snapshot> cache=new HashMap<>();
+    static void store(ServerLevel l,long id,VesselKind kind){
+        cache.put(id,new Snapshot(l,List.of(new Part(kind.signal(3,true)))));
+    }
+    @vesselLookup@
 }
 class FriendlyArmor {static int armorSide(ServerLevel l,long id){return id==96?1:0;}}
 record TargetIff(long id,int code){
@@ -190,7 +245,9 @@ class Check {
     static int count;
     static void check(boolean ok){if(!ok)throw new AssertionError("case "+count);count++;}
     static void wire(){
-        for(byte kind=-1;kind<=5;kind++){
+        check(HitMarkerPacket.HEADSHOT_KILL==5);
+        check(HitMarkerPacket.VEHICLE_AIR_HIT==6);
+        for(byte kind=-1;kind<=7;kind++){
             var packet=new HitMarkerPacket(kind," §c巡逻队\\n ");
             var buf=new FriendlyByteBuf();
             HitMarkerPacket.encode(packet,buf);
@@ -199,10 +256,165 @@ class Check {
             check(copy.equals(packet)&&copy.unitName().equals(kind==4?"巡逻队":""));
             var ctx=new NetworkEvent.Context();HitMarkerHud.last=null;
             HitMarkerPacket.handle(copy,()->ctx);
-            check(ctx.handled && (kind>=0&&kind<=4?copy.equals(HitMarkerHud.last):HitMarkerHud.last==null));
+            check(ctx.handled && (kind>=0&&kind<=6?copy.equals(HitMarkerHud.last):HitMarkerHud.last==null));
         }
         check(new HitMarkerPacket((byte)4,"海".repeat(47)+"🌊").unitName().length()==47);
         check(new HitMarkerPacket((byte)4,null).unitName().isEmpty());
+    }
+    public static class MarkedRound extends Projectile {
+        public boolean headshot=true;
+        MarkedRound(ServerLevel l){super(l);}
+    }
+    public static class MarkedDamage extends DamageSource {
+        public boolean headshot=true;
+        MarkedDamage(ServerPlayer p){super(null,p,true,false);}
+    }
+    static void impact(LivingEntity v,Projectile round,double y){
+        HitMarkerServer.impact(new ProjectileImpactEvent(round,new EntityHitResult(v,new Vec3(y)),
+                ProjectileImpactEvent.ImpactResult.DEFAULT,false));
+    }
+    static void fatal(LivingEntity v,DamageSource damage){
+        HitMarkerServer.hit(new LivingDamageEvent(v,damage,10,false));
+    }
+    static void verdict(LivingEntity v,DamageSource damage,int kind){
+        var p=(ServerPlayer)damage.getEntity();
+        p.packets.clear();
+        HitMarkerServer.death(new LivingDeathEvent(v,damage,false));
+        HitMarkerServer.death(new LivingDeathEvent(v,damage,false));
+        check(p.packets.equals(List.of((byte)kind)));
+    }
+    static void headshots(ServerLevel l,ServerPlayer p){
+        var round=new Projectile(l);
+        var source=new DamageSource(round,p);
+        var marked=new DamageSource(new MarkedRound(l),p);
+        var logical=new DamageSource(null,p,true,false);
+        var soldier=new SoldierBody(l,0);
+        double threshold=soldier.getEyeY()-.25;
+        Util.time+=100;p.packets.clear();
+        impact(soldier,round,threshold);
+        fatal(soldier,source);
+        HitMarkerServer.death(new LivingDeathEvent(soldier,source,false));
+        check(p.packets.equals(List.of((byte)0,(byte)5)));
+        for(double y:new double[]{threshold+.01,Math.nextDown(threshold),Double.NaN,Double.POSITIVE_INFINITY}){
+            var v=new Hostile(l);
+            impact(v,round,y);
+            fatal(v,source);verdict(v,source,y>threshold&&Double.isFinite(y)?5:2);
+        }
+        var v=new Hostile(l);
+        HitMarkerServer.directImpact(v,logical,new Vec3(threshold));
+        fatal(v,logical);verdict(v,logical,5);
+        v=new Hostile(l);
+        HitMarkerServer.directImpact(v,logical,new Vec3(threshold));
+        var splash=new DamageSource(null,p,true,false);
+        fatal(v,splash);verdict(v,splash,2);
+        for(var d:List.of(marked,new MarkedDamage(p))){
+            v=new Hostile(l);
+            fatal(v,d);verdict(v,d,5);
+        }
+        var untagged=new MarkedRound(l);untagged.headshot=false;
+        var untaggedSource=new DamageSource(untagged,p);
+        v=new Hostile(l);v.box.entry=new Vec3(threshold);
+        HitMarkerServer.impact(new ProjectileImpactEvent(round,new EntityHitResult(v,v.position()),
+                ProjectileImpactEvent.ImpactResult.DEFAULT,false));
+        fatal(v,source);verdict(v,source,5);
+        v=new Hostile(l);
+        HitMarkerServer.impact(new ProjectileImpactEvent(round,new EntityHitResult(v,v.position()),
+                ProjectileImpactEvent.ImpactResult.DEFAULT,false));
+        fatal(v,source);verdict(v,source,2);
+        v=new Hostile(l);v.box.entry=new Vec3(threshold);
+        fatal(v,untaggedSource);verdict(v,untaggedSource,5);
+        v=new Hostile(l);v.box.entry=new Vec3(threshold);
+        impact(v,untagged,threshold-1);
+        fatal(v,untaggedSource);verdict(v,untaggedSource,2);
+        v=new Hostile(l);v.box.entry=new Vec3(threshold);untagged.removed=true;
+        fatal(v,untaggedSource);verdict(v,untaggedSource,2);
+        var friendly=new SoldierBody(l,1);
+        fatal(friendly,marked);verdict(friendly,marked,4);
+        check(p.lastName.equals("步兵"));
+        var aboard=new Hostile(l);aboard.hull=95;
+        fatal(aboard,marked);verdict(aboard,marked,4);
+        for(var invalid:List.of(new DamageSource(marked.direct,p,true,true),
+                new DamageSource(marked.direct,p,false,false),new DamageSource(new Projectile(l),p))){
+            v=new Hostile(l);
+            impact(v,round,threshold);
+            fatal(v,invalid);verdict(v,invalid,2);
+        }
+        v=new Hostile(l);var b=new Hostile(l);
+        impact(v,round,threshold);impact(b,round,threshold-1);
+        fatal(b,source);fatal(v,source);
+        verdict(b,source,2);verdict(v,source,5);
+        v=new Hostile(l);
+        impact(v,round,threshold);impact(v,round,threshold-1);
+        fatal(v,source);verdict(v,source,2);
+        v=new Hostile(l);
+        impact(v,round,threshold);fatal(v,source);
+        verdict(v,new DamageSource(round,p),2);
+        for(var result:ProjectileImpactEvent.ImpactResult.values()){
+            v=new Hostile(l);
+            impact(v,round,threshold);
+            HitMarkerServer.impact(new ProjectileImpactEvent(round,new EntityHitResult(v,new Vec3(threshold)),
+                    result,result==ProjectileImpactEvent.ImpactResult.DEFAULT));
+            fatal(v,source);verdict(v,source,2);
+        }
+        for(int amount:new int[]{0,1,10}){
+            v=new Hostile(l);
+            impact(v,round,threshold);
+            HitMarkerServer.hit(new LivingDamageEvent(v,source,amount,amount==10));
+            fatal(v,source);verdict(v,source,2);
+        }
+        v=new Hostile(l);
+        impact(v,round,threshold);fatal(v,source);
+        HitMarkerServer.death(new LivingDeathEvent(v,source,true));verdict(v,source,2);
+        v=new Hostile(l);
+        impact(v,round,threshold);Util.time+=50;
+        fatal(v,source);verdict(v,source,2);
+        v=new Hostile(l);
+        fatal(v,marked);Util.time+=50;
+        verdict(v,marked,2);
+        v=new Hostile(l);
+        fatal(v,marked);
+        HitMarkerServer.endTick(new TickEvent.ServerTickEvent());verdict(v,marked,2);
+        v=new Hostile(l);
+        fatal(v,marked);
+        p.packets.clear();
+        HitMarkerServer.vehicle(l,p.id,1,123,true);
+        check(p.packets.equals(List.of((byte)2)));
+        HitMarkerServer.stop(null);verdict(v,marked,2);
+    }
+    static void aircraft(ServerLevel l,ServerPlayer p){
+        AirframeHealth.board(131,1200);
+        ShipLodOccupancyServer.store(l,132,VesselKind.identify(true,false,true,false,false,false,0,false,8,4,false,0,0));
+        ShipLodOccupancyServer.store(l,133,VesselKind.identify(true,true,false,false,false,false,0,false,6,4,false,0,0));
+        ShipLodOccupancyServer.store(l,134,VesselKind.NAVAL_VESSEL);
+        ShipLodOccupancyServer.store(l,135,VesselKind.GROUND_ARMOR);
+        ShipLodOccupancyServer.store(l,136,VesselKind.identify(false,false,false,true,false,true,4,true,9,4,false,55,250));
+        ShipLodOccupancyServer.store(new ServerLevel(),137,VesselKind.AIRCRAFT_FIXED);
+        ShipLodOccupancyServer.store(l,97,VesselKind.AIRCRAFT_ROTOR);
+        for(long id:new long[]{130,131,132,133,134,135,136,137,138,97}){
+            Util.time+=100;
+            p.packets.clear();
+            int reads=TaovAllyIff.aircraftReads;
+            HitMarkerServer.vehicle(l,p.id,1,id,false);
+            HitMarkerServer.vehicle(l,p.id,1,id,false);
+            check(TaovAllyIff.aircraftReads-reads==(id==97?0:1));
+            check(p.packets.equals(List.of((byte)(id==97?3:id<=133?6:1))));
+            check(p.lastName.isEmpty());
+        }
+        Util.time+=100;p.packets.clear();
+        HitMarkerServer.vehicle(l,p.id,1,131,false);
+        Util.time+=49;HitMarkerServer.vehicle(l,p.id,1,135,false);
+        Util.time++;HitMarkerServer.vehicle(l,p.id,1,135,false);
+        Util.time+=49;HitMarkerServer.vehicle(l,p.id,1,131,false);
+        Util.time++;HitMarkerServer.vehicle(l,p.id,1,131,false);
+        check(p.packets.equals(List.of((byte)6,(byte)1,(byte)6)));
+        Util.time+=100;p.packets.clear();
+        AirframeHealth.forget(131);
+        HitMarkerServer.vehicle(l,p.id,1,131,false);
+        check(p.packets.equals(List.of((byte)1)));
+        Util.time+=100;p.packets.clear();
+        HitMarkerServer.vehicle(l,p.id,1,132,false);
+        HitMarkerServer.vehicle(l,p.id,1,132,true);
+        check(p.packets.equals(List.of((byte)6,(byte)2)));
     }
     static void campaign(ServerLevel l,ServerPlayer p,ServerPlayer friend){
         p.packets.clear();
@@ -260,10 +472,11 @@ class Check {
         var other=new ServerPlayer(l,3); other.team=2;
         var e=new ShipDamageEvent();e.level=l;e.attackerShipId=1;e.targetShipId=10;
         HitMarkerServer.damage(e);
-        for(Util.time=0;Util.time<60;Util.time++){HitMarkerServer.damage(e);check(p.packets.size()==1);}
-        check(l.scans==2);
+        for(Util.time=0;Util.time<50;Util.time++){HitMarkerServer.damage(e);check(p.packets.size()==1);}
+        check(l.scans==1);
         e.attackerPlayer=p;e.kind=ShipDamageKind.MASS_FRACTION;
         HitMarkerServer.damage(e);
+        check(l.scans==2);
         check(p.packets.equals(List.of((byte)1,(byte)1)));
         HitMarkerServer.vehicle(l,p.id,1,10,true);
         HitMarkerServer.vehicle(l,p.id,1,10,true);
@@ -271,7 +484,7 @@ class Check {
         check(p.packets.equals(List.of((byte)1,(byte)1,(byte)2,(byte)2)));
         HitMarkerServer.pooled(10); HitMarkerServer.vehicle(l,p.id,1,10,true);
         check(p.packets.size()==5);
-        Util.time+=59; HitMarkerServer.vehicle(l,p.id,1,12,false);
+        Util.time+=49; HitMarkerServer.vehicle(l,p.id,1,12,false);
         check(p.packets.size()==5);
         Util.time++; p.packets.clear();
         for(long id:new long[]{0,1}){
@@ -328,6 +541,8 @@ class Check {
                 check(p.packets.equals(List.of((byte)0,(byte)2)));p.packets.clear();
             }
         }
+        headshots(l,p);
+        aircraft(l,p);
         campaign(l,p,friend);
         var state=new HitMarkerState();
         state.show(HitMarkerPacket.HIT,0);check(state.active(179)&&!state.active(180));
@@ -364,7 +579,85 @@ with TemporaryDirectory() as tmp:
     feed = re.sub(r"(?:net\.minecraftforge\.event\.server|com\.yourname\.radaraddon\.(?:observer|munitions))\.", "", feed)
     rewards = body("campaign/CampaignRewards.java").split("public record Balance")[0] + "}\n"
     rewards = rewards.replace("public final class CampaignRewards", "final class CampaignRewards")
+    stubs = STUBS.replace("@airframeLookup@", re.search(r"public static boolean knownAircraft[^}]+}", body("testflight/craft/CraftEvents.java")).group())
+    stubs = stubs.replace("@vesselLookup@", re.search(r"public static boolean cachedAircraft[^}]+}", body("server/ShipLodOccupancyServer.java")).group())
+    stubs += body("vessel/VesselKind.java").replace("public enum", "enum")
+    stubs += body("testflight/craft/DistressWindow.java").replace("public final class", "final class")
+    stubs += body("testflight/craft/AirframeHealth.java")
     src = Path(tmp) / "HitMarkerServer.java"
-    src.write_text(STUBS + packet + server + feed + rewards + body("client/HitMarkerState.java") + TEST, encoding="utf8")
+    src.write_text(stubs + packet + server + feed + rewards + body("client/HitMarkerState.java") + TEST, encoding="utf8")
     subprocess.run(["javac", "-J-Xmx128m", "-encoding", "UTF-8", src.name], cwd=tmp, check=True)
     subprocess.run(["java", "-Xmx64m", "Check"], cwd=tmp, check=True)
+
+# Exercise the actual HUD with a recording audio sink on both playback paths.
+root = ROOT
+state=(root/'client/HitMarkerState.java').read_text("utf8")
+pk=(root/'network/HitMarkerPacket.java').read_text("utf8")
+hud=(root/'client/HitMarkerHud.java').read_text("utf8")
+s='''import java.util.ArrayDeque;
+import java.util.*;
+class HitMarkerPacket {''' + re.search(r'public static final byte HIT=.*?;',pk).group(0)+'}\n'+state[state.index('/**'):]
+s+='''
+enum ModSounds {
+    HITMARKER_HIT,HITMARKER_KILL,HITMARKER_HEADSHOT_KILL,HITMARKER_VEHICLE,HITMARKER_VEHICLE_AIR,HITMARKER_FRIENDLY_HIT,HITMARKER_FRIENDLY_KILL;
+    ModSounds get(){return this;}ModSounds getLocation(){return this;}
+}
+enum SoundSource {MASTER}
+class SoundInstance {enum Attenuation {NONE}}
+class SimpleSoundInstance {ModSounds id;float pitch;SimpleSoundInstance(ModSounds id, SoundSource ss, float v, float pitch,Object... ignored){this.id=id;this.pitch=pitch;}}
+class RandomSource extends Random {static RandomSource create(){return new RandomSource();}}
+class CampaignKillHud {static String warning;static void friendly(String s){warning=s;}}
+class ClientLevel{}
+class HitSfxClientConfig {static boolean pcm=true,enabled=true;static boolean independentAudio(){return pcm;}static float hitMarkerVolume(){return .9f;}static boolean hitMarkerEnabled(){return true;}static boolean hitMarkerAudioEnabled(){return enabled;}}
+class Util {static long now;static long getMillis(){return now;}}
+class Minecraft {static Minecraft mc=new Minecraft();static Minecraft getInstance(){return mc;}ClientLevel level=new ClientLevel(); Object player=new Object();boolean isPaused(){return false;}Minecraft getSoundManager(){return this;}
+void play(SimpleSoundInstance s){RadarAudioClient.record(s,0);}}
+class RadarPcmMixer {static int RATE=44100;}
+class TickEvent {enum Phase {START} static class RenderTickEvent {Phase phase=Phase.START;}}
+class RadarAudioClient {
+ static List<SimpleSoundInstance> notes=new ArrayList<>();
+ static List<Long> frames=new ArrayList<>();
+ static void record(SimpleSoundInstance s, long offset){notes.add(s);frames.add(Util.now*44100L/1000+offset);}
+ static boolean playFrames(SimpleSoundInstance s,long offset,boolean f){if(!HitSfxClientConfig.pcm)return false;record(s,offset);return true;}
+}
+'''
+s+=hud[hud.index('public final class HitMarkerHud'):hud.index('    @SubscribeEvent public static void logout')]+hud[hud.index('    public static void receive'):hud.index('    @SubscribeEvent(priority')].replace('@SubscribeEvent ','')
+s+='''
+public static void main(String[]args) {
+ var mc=Minecraft.getInstance();
+ for(boolean pcm:new boolean[]{true,false}){
+  HitSfxClientConfig.pcm=pcm;mc.level=new ClientLevel();var frames=RadarAudioClient.frames;var notes=RadarAudioClient.notes;frames.clear();notes.clear();
+  Util.now=200; receive((byte)0,""); receive((byte)0,"");receive((byte)3,""); receive((byte)4,"小队");
+  if(!"小队".equals(CampaignKillHud.warning)||notes.size()!=3||notes.get(0).id!=ModSounds.HITMARKER_HIT
+   ||notes.get(1).id!=ModSounds.HITMARKER_FRIENDLY_HIT||notes.get(2).id!=ModSounds.HITMARKER_FRIENDLY_KILL) throw new AssertionError("warning");
+  for(int i=0;i<10;i++) receive(i%2==0?HitMarkerPacket.KILL:HitMarkerPacket.HEADSHOT_KILL,"");
+  if(!pcm)for(int t=0;t<700;t++){Util.now=200+t;fallback(new TickEvent.RenderTickEvent());}
+  if(notes.size()!=13) throw new AssertionError("queue count");
+  for(int i=0;i<10;i++){
+    var expected=i%2==0?ModSounds.HITMARKER_KILL:ModSounds.HITMARKER_HEADSHOT_KILL;
+    if(notes.get(i+3).id!=expected||Math.abs(frames.get(i+3)-8820-64*44.1*i)>1 ||
+     Math.abs(12*Math.log(notes.get(i+3).pitch)/Math.log(2)-Math.min(5,i*.65))>1e-5)throw new AssertionError("queue "+i);
+  }
+  HitSfxClientConfig.enabled=false;receive((byte)4,"禁音"); if(notes.size()!=13||!"禁音".equals(CampaignKillHud.warning))throw new AssertionError("muted");
+  HitSfxClientConfig.enabled=true;
+  Util.now=1100; receive(HitMarkerPacket.VEHICLE_HIT,"");
+  Util.now=1149; receive(HitMarkerPacket.VEHICLE_AIR_HIT,"");
+  Util.now=1150; receive(HitMarkerPacket.VEHICLE_AIR_HIT,"");
+  Util.now=1199; receive(HitMarkerPacket.VEHICLE_HIT,"");
+  if(notes.size()!=15 || notes.get(13).id!=ModSounds.HITMARKER_VEHICLE
+      ||notes.get(14).id!=ModSounds.HITMARKER_VEHICLE_AIR)throw new AssertionError("vehicle routing at 49/50 ms");
+  System.out.println("PASS "+(pcm?"PCM":"vanilla fallback")+" 10 exclusive alternating kills at 64 ms, +5 semitone cap, warnings, mute and vehicle routing at 49/50 ms");
+ }
+}
+}
+'''
+with TemporaryDirectory() as tmp:
+    (Path(tmp) / "HitMarkerHud.java").write_text(s, encoding="utf8")
+    subprocess.run(["javac", "-J-Xmx128m", "-encoding", "UTF-8", "HitMarkerHud.java"], cwd=tmp, check=True)
+    subprocess.run(["java", "-Xmx64m", "HitMarkerHud"], cwd=tmp, check=True)
+
+from test_battle_sounds import check_assets
+from test_infantry_audio import run as check_infantry
+
+check_assets()
+check_infantry()

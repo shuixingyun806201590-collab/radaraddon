@@ -255,6 +255,7 @@
         "create.MixinFlapDisplaySectionCycleLock"
     ],
     "client": [
+        "MixinInfantryImpactSound",
         "client.MixinRadarAudio",
         "client.MixinIntegratedViewRelief",
         "client.MixinCumulusVanillaClouds",

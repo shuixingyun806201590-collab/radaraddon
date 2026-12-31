@@ -1,9 +1,11 @@
 {
   "ui.hitmarker_hit": {"sounds": ["radaraddon:ui/hitmarker_hit_1", "radaraddon:ui/hitmarker_hit_2"]},
-  "ui.hitmarker_vehicle": {"sounds": ["radaraddon:ui/hitmarker_vehicle_1"]},
+  "ui.hitmarker_vehicle": {"sounds": ["radaraddon:ui/hitmarker_vehicle_1", "radaraddon:ui/hitmarker_vehicle_2"]},
+  "ui.hitmarker_vehicle_air": {"sounds": ["radaraddon:ui/hitmarker_vehicle_air_1", "radaraddon:ui/hitmarker_vehicle_air_2"]},
   "ui.hitmarker_kill": {"sounds": ["radaraddon:ui/hitmarker_kill_1"]},
-  "ui.hitmarker_friendly_hit": {"sounds": ["radaraddon:ui/hitmarker_friendly_hit"]},
-  "ui.hitmarker_friendly_kill": {"sounds": ["radaraddon:ui/hitmarker_friendly_kill"]},
+  "ui.hitmarker_headshot_kill": {"sounds": ["radaraddon:ui/hitmarker_headshot_kill_1"]},
+  "ui.hitmarker_friendly_hit": {"sounds": [{"name": "radaraddon:ui.hitmarker_hit", "type": "event"}]},
+  "ui.hitmarker_friendly_kill": {"sounds": [{"name": "radaraddon:ui.hitmarker_hit", "type": "event"}]},
   "ui.airframe_critical": {"sounds": ["radaraddon:ui/airframe_critical", "radaraddon:ui/airframe_critical_2"]},
   "aircraft.crash_fall_loop": {"sounds": [
     {"name": "radaraddon:aircraft/crash_fall_loop", "attenuation_distance": 650},
@@ -190,7 +192,54 @@
       {"name": "radaraddon:aircraft_cannon_30mm/twin_loop", "stream": false, "attenuation_distance": 128}
     ]
   },
-  "assault_whistle": {"sounds": [{"name": "radaraddon:assault_whistle", "stream": false, "attenuation_distance": 132}]},
+  "assault_whistle": {"sounds": [
+    {"name": "radaraddon:infantry/assault_whistle_1", "stream": false, "attenuation_distance": 64},
+    {"name": "radaraddon:infantry/assault_whistle_2", "stream": false, "attenuation_distance": 64},
+    {"name": "radaraddon:infantry/assault_whistle_3", "stream": false, "attenuation_distance": 64},
+    {"name": "radaraddon:infantry/assault_whistle_4", "stream": false, "attenuation_distance": 64}
+  ]},
+  "assault_whistle_far": {"sounds": [
+    {"name": "radaraddon:infantry/assault_whistle_far_1", "stream": false, "attenuation_distance": 160},
+    {"name": "radaraddon:infantry/assault_whistle_far_2", "stream": false, "attenuation_distance": 160},
+    {"name": "radaraddon:infantry/assault_whistle_far_3", "stream": false, "attenuation_distance": 160}
+  ]},
+  "infantry_charge_roar": {"sounds": [
+    {"name": "radaraddon:infantry/assault_charge_roar_1", "stream": false, "attenuation_distance": 96},
+    {"name": "radaraddon:infantry/assault_charge_roar_2", "stream": false, "attenuation_distance": 96},
+    {"name": "radaraddon:infantry/assault_charge_roar_3", "stream": false, "attenuation_distance": 96}
+  ]},
+  "infantry_impact_metal": {"sounds": [
+    {"name": "radaraddon:infantry/bullet_impact_metal_1", "stream": false, "attenuation_distance": 48},
+    {"name": "radaraddon:infantry/bullet_impact_metal_2", "stream": false, "attenuation_distance": 48},
+    {"name": "radaraddon:infantry/bullet_impact_metal_3", "stream": false, "attenuation_distance": 48},
+    {"name": "radaraddon:infantry/bullet_impact_metal_4", "stream": false, "attenuation_distance": 48}
+  ]},
+  "infantry_ricochet_hard": {"sounds": [
+    {"name": "radaraddon:infantry/bullet_ricochet_hard_1", "stream": false, "attenuation_distance": 48},
+    {"name": "radaraddon:infantry/bullet_ricochet_hard_2", "stream": false, "attenuation_distance": 48},
+    {"name": "radaraddon:infantry/bullet_ricochet_hard_3", "stream": false, "attenuation_distance": 48},
+    {"name": "radaraddon:infantry/bullet_ricochet_hard_4", "stream": false, "attenuation_distance": 48}
+  ]},
+  "infantry_impact_dirt": {"sounds": [
+    {"name": "radaraddon:infantry/bullet_impact_dirt_1", "stream": false, "attenuation_distance": 48},
+    {"name": "radaraddon:infantry/bullet_impact_dirt_2", "stream": false, "attenuation_distance": 48},
+    {"name": "radaraddon:infantry/bullet_impact_dirt_3", "stream": false, "attenuation_distance": 48}
+  ]},
+  "infantry_impact_wood": {"sounds": [
+    {"name": "radaraddon:infantry/bullet_impact_wood_1", "stream": false, "attenuation_distance": 48},
+    {"name": "radaraddon:infantry/bullet_impact_wood_2", "stream": false, "attenuation_distance": 48},
+    {"name": "radaraddon:infantry/bullet_impact_wood_3", "stream": false, "attenuation_distance": 48}
+  ]},
+  "infantry_impact_foliage": {"sounds": [
+    {"name": "radaraddon:infantry/bullet_impact_foliage_1", "stream": false, "attenuation_distance": 48},
+    {"name": "radaraddon:infantry/bullet_impact_foliage_2", "stream": false, "attenuation_distance": 48},
+    {"name": "radaraddon:infantry/bullet_impact_foliage_3", "stream": false, "attenuation_distance": 48}
+  ]},
+  "infantry_impact_body": {"sounds": [
+    {"name": "radaraddon:infantry/bullet_impact_body_1", "stream": false, "attenuation_distance": 48},
+    {"name": "radaraddon:infantry/bullet_impact_body_2", "stream": false, "attenuation_distance": 48},
+    {"name": "radaraddon:infantry/bullet_impact_body_3", "stream": false, "attenuation_distance": 48}
+  ]},
   "bionic.s50.signal_horn": {"sounds": [{"name": "radaraddon:bionic/signal_horn", "stream": false, "attenuation_distance": 152}]},
   "bionic.s50.hydraulic_charge": {"sounds": [{"name": "radaraddon:bionic/hydraulic_charge", "stream": false, "attenuation_distance": 80}]},
   "bionic.s50.leap_roar": {"sounds": [{"name": "radaraddon:bionic/leap_roar", "stream": false, "attenuation_distance": 144}]},
