@@ -12,10 +12,10 @@ public final class CampaignDebug {
     private CampaignDebug(){}
     static String objectives(ServerLevel level,CampaignSavedData d,CampaignNode n){
         var radar=CampaignRuntime.component(d,n,CampaignKind.RADAR);
-        String repair=n.disabled?"节点已结算":n.pacRepairAt<0?"无维修计划":
-                "维修剩余 "+((Math.max(0,n.pacRepairAt-d.clock)+19)/20)+" 秒";
+        String repair=n.pacRepairAt<0?"无维修计划":"维修剩余 "+((Math.max(0,n.pacRepairAt-d.clock)+19)/20)+" 秒";
         var text=new StringBuilder("硬目标 · 雷达").append(n.radarOffline||radar!=null&&!radar.alive()?"离线":
-                radar==null?"未部署":"在线").append(" · ").append(repair);
+                radar==null?"未部署":"在线").append(n.radarOffline?"（离线标记开）":"（离线标记关）")
+                .append(" · ").append(n.disabled?"已结算，停止维修":repair);
         if(n.targets==null){
             double range=NodeSites.placeDistance(d);
             String why=n.disabled?"已停建":n.radarOffline||n.pacRepairAt>=0?"防空瘫痪":

@@ -65,10 +65,11 @@ final class NodeSiteWork {
 
     /** -2 protected after starting, -1 rejected before any writes, 0 waiting, 1 advancing, 2 complete. */
     int step(ServerLevel l, int type, int cx, int cz) {
+        long until = System.nanoTime() + Math.min(SLICE_NS, CampaignBudget.remaining());
         if (node < 0 || !resident(l, type, cx, cz) || !roadsReady(l)) return 0;
         NodeSiteShape shape = NodeSiteShape.get(type);
         if (next > shape.columns.length + shape.body.length) return reject();
-        long until = System.nanoTime() + SLICE_NS;
+        if (System.nanoTime() >= until) return 0;
         reads = writes = touchCount = 0;
         try {
             while (!fixed && groundColumn < shape.columns.length) {
