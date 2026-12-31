@@ -8,9 +8,8 @@ import java.util.*;
 
 /**
  * PL-016 S0/S1 offline checks. S0: on every offline city scene of the CITY checks (CityChecks.scenes, the capital included) the
- * capture sectors tile the town - every town cell in exactly one sector, each sector one piece holding its seed, the traced
- * outlines enclosing exactly the sector's cells, neighbours symmetric, the cut deterministic - and the sectors are those the town
- * has (user 11-06). S1: capture rule timings and states, the income ledger, and the director over simulated sieges (200 runs
+ * survey dry connected sites against the scene itself. Every capture disc must be complete, have a dry majority,
+ * contain its own seed and stay clear of both bases. S1 covers income, timings and simulated sieges (200 runs
  * per group). Writes sector maps to docs/ai/previews/pl016/sectors-*.png. Run: python tools/ai/test_siege_rules.py
  */
 public final class SiegeChecks {
@@ -44,9 +43,12 @@ public final class SiegeChecks {
             if (capital) { sp.radius = CityParams.CAPITAL_RADIUS; sp.capital = true; }
             CityPlan plan = CityPlanner.plan(s, sp, s.cx, s.cz, s.entry, CityChecks.seedOf(s.name));
             long t0 = System.nanoTime();
-            SiegeSectors sec = SiegeSectors.of(plan);
+            SiegeTerrain ground=(x,z)->s.wet(x,z)?Integer.MIN_VALUE:s.ground(x,z);
+            var layout=SiegeSeeds.layout(ground,s.cx,s.cz,plan.radius,s.entry);
+            check(layout!=null,s.name+": dry layout available");
+            if(layout==null)continue;
+            SiegeSectors sec = SiegeSectors.circles(layout);
             long ms = (System.nanoTime() - t0) / 1_000_000;
-            Set<Long> cells = SiegeSeeds.cityCells(plan);
             String n = s.name;
             List<SiegeZone> z = sec.zones;
             StringBuilder names = new StringBuilder();
@@ -55,16 +57,31 @@ public final class SiegeChecks {
             int kinds[] = new int[5];
             for (SiegeZone q : z) kinds[q.kind]++;
             check(kinds[SiegeZone.SQUARE] == 1, n + ": one square sector");
-            check(kinds[SiegeZone.AIRPORT] == (plan.airport != null ? 1 : 0), n + ": an airport sector exactly when the town has an airport" + (capital ? " (capital)" : ""));
-            check(kinds[SiegeZone.STATION] == (plan.station != null ? 1 : 0), n + ": a station sector exactly when the town has a station");
-            check(kinds[SiegeZone.HARBOUR] == (plan.quay.isEmpty() && plan.harbour.isEmpty() ? 0 : 1), n + ": a harbour sector exactly when the town has harbour works");
-            check(kinds[SiegeZone.HOME] >= 1 && kinds[SiegeZone.HOME] <= 4, n + ": 1-4 residential sectors (" + kinds[SiegeZone.HOME] + ")");
             String letters = "";
             for (SiegeZone q : z) letters += q.letter;
-            check("ABCD".startsWith(letters), n + ": residential letters in order (" + letters + ")");
-            if (capital) check(z.size() >= 6, n + ": the capital has at least 6 sectors (" + z.size() + ")");
-            // tiling
-            check(sec.owner.size() == cells.size(), n + ": every town cell in a sector (" + sec.owner.size() + "/" + cells.size() + ")");
+            check(z.size()>=3 && z.size()<=5 && letters.equals(z.size()==3?"ACE":"ABCDE".substring(0,z.size()))
+                    && z.get(z.size()/2).kind==SiegeZone.SQUARE,n+": centre and approach labels");
+            var points=new ArrayList<>(z);
+            points.add(layout.friendly);
+            points.add(layout.enemy);
+            for(int i=0;i<points.size();i++){
+                var a=points.get(i);
+                int r=i<z.size()?sec.radius[i]:SiegeLayout.BASE_RADIUS;
+                check(!s.wet(a.x,a.z) && layout.connected(ground,a.x,a.z),n+": dry connected "+i);
+                for(int j=0;j<i;j++){
+                    var b=points.get(j);
+                    int r2=j<z.size()?sec.radius[j]:SiegeLayout.BASE_RADIUS;
+                    check(Math.hypot(a.x-b.x,a.z-b.z)>r+r2+5,n+": clearance "+i+"/"+j);
+                }
+                if(i>=z.size())continue;
+                int dry=0,total=0;
+                for(int dx=-r;dx<=r;dx++)for(int dz=-r;dz<=r;dz++)if(dx*dx+dz*dz<=r*r){
+                    if(!s.wet(a.x+dx,a.z+dz))dry++;
+                    total++;
+                }
+                check(total==sec.size[i] && dry*2>total,n+": complete disc with dry majority "+i);
+            }
+            check(sec.owner.size()==Arrays.stream(sec.size).sum(),n+": no shared cells");
             boolean pieces = true, seeds = true;
             String bad = "";
             for (int i = 0; i < z.size(); i++) {
@@ -110,7 +127,7 @@ public final class SiegeChecks {
                 if (!any && z.size() > 1) joined = false;
             }
             check(sym && joined, n + ": neighbours symmetric, every sector touches another");
-            SiegeSectors again = SiegeSectors.of(plan);
+            SiegeSectors again = SiegeSectors.circles(SiegeSeeds.layout(ground,s.cx,s.cz,plan.radius,s.entry));
             check(again.owner.equals(sec.owner) && again.zones.toString().equals(sec.zones.toString()), n + ": the cut is deterministic");
             check(ms < 3000, n + ": cut under 3 s on the planner's worker (" + ms + " ms)");
             if (out != null) draw(plan, sec, new File(out, "sectors-" + n + ".png"));
@@ -358,7 +375,7 @@ public final class SiegeChecks {
         int[] seedsSaved = SiegeSeeds.pack(zs);
         check(SiegeSeeds.unpack(seedsSaved).toString().equals(zs.toString()) && SiegeSeeds.unpack(new int[]{9, 0, 0, 0, 0}).isEmpty() && SiegeSeeds.unpack(new int[]{1, 2}).isEmpty(), "seeds: saved seeds read back; a bad save reads empty");
         check(SiegeSeeds.disc(0, 0, 10).size() == 317, "seeds: the town disc of radius 10 has 317 cells");
-        SiegeSectors fb = SiegeSectors.cut(SiegeSeeds.layout((x,z)->64,1000,2000,120,0).zones, SiegeSeeds.disc(1000, 2000, 120));
+        SiegeSectors fb = SiegeSectors.circles(SiegeSeeds.layout((x,z)->64,1000,2000,120,0));
         boolean fbOk = fb.zones.size() == 3 && fb.owner.size() == Arrays.stream(fb.size).sum();
         for (int i = 0; i < fb.zones.size(); i++) fbOk &= fb.size[i] == SiegeSeeds.disc(0,0,fb.radius[i]).size() && flood(fb.owner, CityPlan.cell(fb.zones.get(i).x, fb.zones.get(i).z), i) == fb.size[i];
         check(fbOk, "seeds: surveyed small town keeps three complete disjoint capture circles (" + Arrays.toString(fb.size) + ")");

@@ -51,21 +51,21 @@ public final class StreetFightCheck implements SoldierGround {
                 SoldierPathBudget.cover(t,64);
                 SoldierPathBudget.ray(t,4,64);
             }
-            check(count==8&&SoldierPathBudget.paths(t)==8,"paths");
-            check(SoldierPathBudget.covers(t)==6&&SoldierPathBudget.rays(t)==112,"budget");
+            check(count==16&&SoldierPathBudget.paths(t)==16,"paths");
+            check(SoldierPathBudget.covers(t)==6&&SoldierPathBudget.rays(t)==160 && SoldierPathBudget.ray(t,16) && !SoldierPathBudget.ray(t,1),"budget");
         }
         for(int n:granted)check(n>0,"starvation");
         SoldierPathBudget.clear();
         for(int i=0;i<25;i++){
-            check(SoldierPathBudget.request(1,i/5,i,false,97)==(i<4),"far path");
+            check(SoldierPathBudget.request(1,i/5,i,false,97)==(i<8),"far path");
             check(SoldierPathBudget.cover(1,97)==(i<3),"far cover");
-            check(SoldierPathBudget.ray(1,4,97)==(i<12),"far rays");
+            check(SoldierPathBudget.ray(1,4,97)==(i<20),"far rays");
         }
-        check(SoldierPathBudget.repath(97)==100&&SoldierPathBudget.look(97)>=20,"far cadence");
-        check(SoldierPathBudget.ray(1,64,64)&&!SoldierPathBudget.ray(1,1,64),"near reserve");
+        check(SoldierPathBudget.repath(97)==55&&SoldierPathBudget.look(97)>=20,"far cadence");
+        check(SoldierPathBudget.ray(1,96,64)&&!SoldierPathBudget.ray(1,1,64),"near reserve");
         check(!SoldierPathBudget.retry(1,97)&&SoldierPathBudget.retry(1,64),"second search charge");
         for(int i=0;i<10;i++)SoldierPathBudget.request(1,50+i/5,100+i,true,64);
-        check(SoldierPathBudget.paths(1)==8&&!SoldierPathBudget.takeFollow(1),"follow within ceiling");
+        check(SoldierPathBudget.paths(1)==16&&!SoldierPathBudget.takeFollow(1),"follow within ceiling");
     }
     static void movement(){
         StreetFightCheck w=new StreetFightCheck();
