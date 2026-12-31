@@ -14,7 +14,7 @@ void main() {
     fieldDistance = fog_distance(ModelViewMat, IViewRotMat * Position, FogShape);
     axial = clip.w;
     // Preserve the true perspective interpolation and clamp only the far clip coordinate.
-    clip.z = min(clip.z, clip.w);
+    clip.z = min(clip.z, 0.999996 * clip.w);
     gl_Position = clip;
     tint = Color;
 }

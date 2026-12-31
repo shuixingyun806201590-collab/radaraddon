@@ -13,7 +13,7 @@ void main() {
     vec4 clip = ProjMat * ModelViewMat * vec4(Position, 1.0);
     axial = clip.w;
     // Preserve the true perspective interpolation and clamp only the far clip coordinate.
-    clip.z = min(clip.z, clip.w);
+    clip.z = min(clip.z, 0.999996 * clip.w);
     gl_Position = clip;
     tint = Color * texelFetch(Sampler2, UV2 / 16, 0);
     uv = UV0;

@@ -54,6 +54,10 @@ public final class VesselRenderer {
         var ship=VsPhysics.clientShipAt(world,be.getBlockPos());
         return ship!=null && replaces(ship.getId());
     }
+    private static int effectiveStart() {
+        float far=Minecraft.getInstance().gameRenderer.getDepthFar();
+        return Math.max(64,Math.min(DhGroundConfig.vsLodSwitchDist(),(int)Math.floor(far-48f)));
+    }
     public static boolean suppressShell(long id) {
         if (extended || DhGroundConfig.vsLodQuality()==0 || fleet.containsKey(id)) return true;
         if (world==null || !VsPhysics.isLiveLevel(world)) return true;
@@ -61,7 +65,7 @@ public final class VesselRenderer {
         if (ship==null) return false;
         var at=ship.getRenderTransform().getPositionInWorld();
         var eye=Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
-        return eye.distanceToSqr(at.x(),at.y(),at.z())<Math.pow(DhGroundConfig.vsLodSwitchDist()-48,2);
+        return eye.distanceToSqr(at.x(),at.y(),at.z())<Math.pow(Math.max(64,effectiveStart()-48),2);
     }
     private static void release(long id) {
         VesselView v=fleet.remove(id);
@@ -133,7 +137,7 @@ public final class VesselRenderer {
             var root=v.parts.get(0);
             var eye=Minecraft.getInstance().gameRenderer.getMainCamera().getPosition();
             double distance=root.pose.position.distance(eye.x,eye.y,eye.z);
-            request(p,VesselRange.step(distance,DhGroundConfig.vsLodQuality(),DhGroundConfig.vsLodSwitchDist()));
+            request(p,VesselRange.step(distance,DhGroundConfig.vsLodQuality(),effectiveStart()));
         }
         p.posed=true;
         v.lastLeaseMs=net.minecraft.Util.getMillis();
@@ -254,7 +258,7 @@ public final class VesselRenderer {
             long now=System.nanoTime();
             var carrier=VsPhysics.clientCarrier(Minecraft.getInstance().player);
             long own=carrier==null ? 0 : carrier.getId();
-            int start=DhGroundConfig.vsLodSwitchDist(),quality=DhGroundConfig.vsLodQuality();
+            int start=effectiveStart(),quality=DhGroundConfig.vsLodQuality();
             if (quality==0) return;
             for (var v:fleet.values()) prepare(e,v,now,own,start,quality);
             prepared=!hidden.isEmpty();

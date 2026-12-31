@@ -96,6 +96,6 @@ void main(){
             tint=vec4(mix(rgb,Haze,haze*.52),strength*intensity);
         }
     }
-    clip.z=min(clip.w,clip.z);
+    clip.z=min(clip.z, 0.999996 * clip.w);
     gl_Position=clip;
 }

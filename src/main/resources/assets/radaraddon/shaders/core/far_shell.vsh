@@ -11,7 +11,7 @@ void main(){
     vec4 clip=ProjMat*ModelViewMat*vec4(Position,1.);
     axial=clip.w;
     // Keep the extended frustum but compare in the depth space of the ordinary scene.
-    clip.z=min(clip.w, SceneZ.y-SceneZ.x*clip.w);
+    clip.z=min(SceneZ.y-SceneZ.x*clip.w, 0.999996 * clip.w);
     gl_Position=clip;
     tint=vec4(Color.rgb*Light,Color.a);
 }
