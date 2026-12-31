@@ -12,8 +12,10 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.InputEvent;
 import net.minecraftforge.client.event.RenderGuiEvent;
 import net.minecraftforge.client.event.ViewportEvent;
+import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -37,6 +39,7 @@ public final class FlightPhotoView {
         return CINEMATIC && visible() && CraftClient.ownsView() ? mount.forward() : null;
     }
     static void compose(FlightPhotoGimbal gimbal, boolean tracking) { mount.compose(gimbal, tracking); }
+    static boolean sliding() { return mount.sliding(); }
     public static boolean highPower() { return CINEMATIC && motion.highPower(); }
     public static double zoom() { return motion.zoom(System.nanoTime()); }
     public static double blend() { return motion.blend(System.nanoTime()); }
@@ -112,6 +115,22 @@ public final class FlightPhotoView {
     }
 
     public static boolean selected() { return motion.selected; }
+
+    @SubscribeEvent public static void sideKey(InputEvent.Key event) {
+        if (CraftKeys.PHOTO_SIDE.matches(event.getKey(), event.getScanCode())
+                && CraftKeys.photoSideEvent(event.getAction())) mount.switchSide();
+    }
+
+    @SubscribeEvent public static void sideMouse(InputEvent.MouseButton.Post event) {
+        if (CraftKeys.PHOTO_SIDE.matchesMouse(event.getButton())
+                && CraftKeys.photoSideEvent(event.getAction())) mount.switchSide();
+    }
+
+    /** Also accept injected KeyMapping clicks before the arena and flight handlers run at END. */
+    @SubscribeEvent(priority=EventPriority.HIGHEST)
+    public static void sideClick(TickEvent.ClientTickEvent event) {
+        if (event.phase == TickEvent.Phase.START && CraftKeys.photoSideClick()) mount.switchSide();
+    }
 
     static boolean visible() { return motion.selected || motion.blend(System.nanoTime()) > .001; }
 

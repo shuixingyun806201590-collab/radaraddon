@@ -1314,6 +1314,7 @@
   "key.radaraddon.hud_decoy": "HMD Dump Countermeasures (Z)",
   "key.radaraddon.hud_arm": "HMD Anti-Radiation (K)",
   "key.radaraddon.hud_eo": "HMD Enter Laser Pod (T)",
+  "key.radaraddon.flight_photo_side": "Flight: switch camera side in short-T view",
   "key.radaraddon.hud_gun": "HMD Enter Cannon Pod (U)",
   "key.radaraddon.hud_store_prev": "HMD Previous Pylon (,)",
   "key.radaraddon.hud_store_next": "HMD Next Pylon (N)",

@@ -14,7 +14,7 @@ import static com.yourname.radaraddon.campaign.client.ThreatIcons.ease;
 import static com.yourname.radaraddon.campaign.client.ThreatIcons.seg;
 
 /**
- * Campaign kill notice (War Thunder "destroyed" style, approved preview 10-22; top of the screen in white, user 10-22): the
+ * Campaign kill notice. The
  * unit's silhouette dies its own way ({@link KillFx}), "摧毁敌方单位" / "协助摧毁" wipes in, then the unit name and the
  * player's reward share count up. Newest on top, older ones shrink and slide down, at most 4. Kills within 8 s stack
  * a 双杀/三杀 badge; assists never count toward a streak.
@@ -24,8 +24,9 @@ public final class CampaignKillHud {
     private static final int MAX = 4;
     /** White scheme (preview "白金"): title white, art warm white, names grey, reward gold. */
     private static final int TITLE = 0xFFFFFF, INK = 0xF2EEE6, FLAME = 0xFFFFFF, SUB = 0xC4CAD1, ASSIST = 0xC4CAD1, REWARD = 0xFFD25C;
-    private static final float ICON_W = 34, UNIT = ICON_W / 48f, ICON_H = 30 * UNIT, TX = ICON_W + 7, ROW = 34, ROW_SMALL = 27;
-    private static final float TITLE_SCALE = 1.3f, TITLE_ASSIST = 1.15f, SMALL = .85f, BADGE = .8f;
+    private static final int WARNING = 0xD98A2B;
+    private static final float ICON_W = 24f, UNIT = ICON_W / 48f, ICON_H = 30 * UNIT, TX = 29f, ROW = 24f, ROW_SMALL = 19f;
+    private static final float TITLE_SCALE = .95f, TITLE_ASSIST = .88f, SMALL = .72f, BADGE = .68f;
     private static final String[] STREAK = {"", "", "双杀", "三杀", "四杀"};
     private static final List<CampaignKillEntry> ENTRIES = new ArrayList<>();
     private static final Random RNG = new Random();
@@ -41,8 +42,21 @@ public final class CampaignKillHud {
         String name = com.yourname.radaraddon.campaign.CampaignTargetNotice.label(kindOrdinal);
         if (name == null) name = kindOrdinal >= 0 && kindOrdinal < kinds.length ? label(kinds[kindOrdinal], v) : label(v);
         if (!assist) { streak = now - lastKill <= STREAK_MS ? streak + 1 : 1; lastKill = now; }
-        ENTRIES.add(0, new CampaignKillEntry(v, assist, name, money, rp, assist ? 0 : streak, now, RNG.nextBoolean() ? 1 : -1, RNG.nextDouble() * 6.28));
-        for (int i = MAX; i < ENTRIES.size(); i++) ENTRIES.get(i).end = Math.min(ENTRIES.get(i).end, now + FADE_MS);
+        push(new CampaignKillEntry(v, assist, name, money, rp, assist ? 0 : streak, now, RNG.nextBoolean() ? 1 : -1, RNG.nextDouble() * 6.28));
+    }
+
+    public static void friendly(String unitName) {
+        push(new CampaignKillEntry(unitName.isBlank() ? "友方单位" : unitName, Util.getMillis()));
+    }
+
+    private static void push(CampaignKillEntry entry) {
+        ENTRIES.add(0, entry);
+        if (ENTRIES.size() > MAX) {
+            // Keep a warning readable when a single salvo generated more than four notices.
+            int drop = MAX;
+            while (drop > 0 && ENTRIES.get(drop).friendly && entry.start - ENTRIES.get(drop).start < 1000) drop--;
+            ENTRIES.remove(drop == 0 && entry.friendly ? MAX : drop);
+        }
     }
 
     static String label(CampaignKind k, int visual) {
@@ -111,7 +125,7 @@ public final class CampaignKillHud {
         float minPx = (float) (1.0 / mc.getWindow().getGuiScale()), y = Math.max(height * .12f, CampaignFrontHud.bottom + 8), k = Math.min(1, dt * 12);   // top of the screen, below the stronghold panel
         for (int i = 0; i < ENTRIES.size(); i++) {   // newest at the anchor, older ones shrink and slide down
             CampaignKillEntry e = ENTRIES.get(i);
-            float sc = i == 0 ? 1 : .8f;
+            float sc = i == 0 ? 1 : .75f;
             if (Float.isNaN(e.y)) { e.y = y; e.sc = sc; }
             e.y += (y - e.y) * k; e.sc += (sc - e.sc) * k;
             y += i == 0 ? ROW : ROW_SMALL;
@@ -127,6 +141,10 @@ public final class CampaignKillHud {
     private static String badge(int n) { return n < STREAK.length ? STREAK[n] : n + " 连杀"; }
 
     private static void draw(GuiGraphics g, Font font, CampaignKillEntry e, long now, float cx, float minPx) {
+        if (e.friendly) {
+            warning(g, font, e, now, cx, minPx);
+            return;
+        }
         double t = (now - e.start) / 1000.0, life = (e.end - e.start) / 1000.0;
         double in = seg(t, 0, .22), out = seg(t, life - FADE_MS / 1000.0, life);
         float alpha = (float) (popAlpha(in) * (1 - out));
@@ -149,6 +167,26 @@ public final class CampaignKillHud {
         c.pop();
         c.end();
         texts(g, font, c, e, t - (e.hitT - KillFx.DEFAULT_HIT), alpha, ink, ts, th, tw, nw, bw, gw, label, ox, oy);
+        g.pose().popPose();
+    }
+
+    /** Show the warning immediately, without a destruction animation or reward counter. */
+    private static void warning(GuiGraphics g, Font font, CampaignKillEntry e, long now, float cx, float minPx) {
+        float alpha = Math.min(1f, (e.end - now) / (float) FADE_MS);
+        float width = TX + Math.max(font.width(e.title) * TITLE_SCALE, font.width(e.name) * SMALL);
+        float scale = Math.min(e.sc, (cx * 2 - 8) / width);
+        g.pose().pushPose();
+        g.pose().translate(cx - width * scale / 2, e.y, 0);
+        g.pose().scale(scale, scale, 1);
+        ThreatCanvas c = new ThreatCanvas(g.pose().last().pose(), minPx / scale);
+        c.begin();
+        c.alpha = alpha;
+        c.stroke(new double[]{12, 1, 22, 18, 2, 18}, true, 1.25, WARNING, 1f);
+        c.line(12, 6, 12, 12, 1.6, WARNING, 1f);
+        c.line(12, 14, 12, 15.5, 1.6, WARNING, 1f);
+        c.end();
+        text(g, font, e.title, TX, 0, TITLE_SCALE, WARNING, alpha);
+        text(g, font, e.name, TX, 12, SMALL, WARNING, alpha);
         g.pose().popPose();
     }
 

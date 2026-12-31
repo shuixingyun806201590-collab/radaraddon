@@ -50,7 +50,9 @@ public class GuiGraphics { public static final java.util.List<String> TEXT=new j
   public com.mojang.blaze3d.vertex.PoseStack pose(){ return p; }
   public void enableScissor(int a,int b,int c,int d){ if(scissors++>0) throw new IllegalStateException("nested scissor"); if(c<a||d<b) throw new IllegalStateException("inverted scissor"); }
   public void disableScissor(){ scissors--; }
-  public int drawString(Font f,String s,int x,int y,int color,boolean shadow){ if(((color>>>24)&255)<8) throw new IllegalStateException("alpha<8 turns opaque"); TEXT.add(s); return 0; } }""",
+  public int drawString(Font f,String s,int x,int y,int color,boolean shadow){ if(((color>>>24)&255)<8) throw new IllegalStateException("alpha<8 turns opaque"); if ((s.equals("误杀友方单位") || s.equals("蓝组二号")) && (color & 0xFFFFFF) != 0xD98A2B) throw new AssertionError("warning colour");
+      TEXT.add(s); return 0; } }""",
+    "com/yourname/radaraddon/campaign/CampaignTargetNotice.java": "package com.yourname.radaraddon.campaign; public class CampaignTargetNotice { public static String label(int kind){return null;} }",
     "com/yourname/radaraddon/campaign/client/CampaignFrontHud.java": "package com.yourname.radaraddon.campaign.client; final class CampaignFrontHud { static int bottom; }",
     "KillHarness.java": """import com.yourname.radaraddon.campaign.client.*; import com.mojang.blaze3d.vertex.BufferBuilder; import net.minecraft.client.gui.GuiGraphics;
 public class KillHarness {
@@ -87,6 +89,20 @@ public class KillHarness {
     CampaignKillHud.accept(-1,6,false,0,0); for(long ms=3000;ms<4600;ms+=25){ net.minecraft.Util.now=90000+ms; CampaignKillHud.render(g,640,360); }
     System.out.println("ai tank name "+GuiGraphics.TEXT.contains("敌方坦克"));
     System.out.println("ai kill name "+GuiGraphics.TEXT.contains("敌方战斗机")+" title "+GuiGraphics.TEXT.contains("摧毁敌方单位")+" reward "+anyReward);
+    CampaignKillHud.clear(); GuiGraphics.TEXT.clear(); net.minecraft.Util.now=100000;
+    CampaignKillHud.friendly("蓝组二号"); CampaignKillHud.render(g,640,360);
+    if(!GuiGraphics.TEXT.equals(java.util.List.of("误杀友方单位","蓝组二号")))throw new AssertionError(GuiGraphics.TEXT);
+    net.minecraft.Util.now+=1200; GuiGraphics.TEXT.clear(); CampaignKillHud.render(g,640,360);
+    if(!GuiGraphics.TEXT.equals(java.util.List.of("误杀友方单位","蓝组二号")))throw new AssertionError(GuiGraphics.TEXT);
+    CampaignKillHud.accept(0,0,false,1,1); CampaignKillHud.friendly("蓝组二号"); CampaignKillHud.accept(0,0,false,1,1);
+    net.minecraft.Util.now+=2000; GuiGraphics.TEXT.clear(); CampaignKillHud.render(g,640,360);
+    if(!GuiGraphics.TEXT.contains("双杀") || GuiGraphics.TEXT.contains("三杀") || GuiGraphics.TEXT.contains("四杀"))throw new AssertionError(GuiGraphics.TEXT);
+    CampaignKillHud.clear(); GuiGraphics.TEXT.clear();
+    CampaignKillHud.friendly("蓝组二号");
+    for(int k=0;k<8;k++) CampaignKillHud.accept(0,0,false,1,1);
+    CampaignKillHud.render(g,640,360);
+    if(!GuiGraphics.TEXT.contains("蓝组二号"))throw new AssertionError("warning lost to same-frame burst");
+    System.out.println("friendly warning pass");
   } }""",
 }
 
@@ -112,7 +128,7 @@ def main():
         check(r.returncode == 0, "real ThreatCanvas/KillFx/CampaignKillHud compile against render stubs" + ("" if r.returncode == 0 else ": " + r.stderr[-1500:]))
         if r.returncode != 0:
             return 1
-        r = subprocess.run([java, "-cp", str(out), "KillHarness"], capture_output=True, text=True)
+        r = subprocess.run([java, "-Dfile.encoding=UTF-8", "-cp", str(out), "KillHarness"], capture_output=True, encoding="utf-8")
         check(r.returncode == 0, "every kind, kill and assist, 0-4.4 s: no NaN, begin/end, pose or scissor misuse" + ("" if r.returncode == 0 else ": " + r.stderr[-1500:]))
         txt = r.stdout
         print(txt)
@@ -126,6 +142,7 @@ def main():
                 check(m is not None and int(m.group(1)) > 40 and int(m.group(2)) > 100, f"{name} {mode}: geometry in every frame until the fade")
                 check(m is not None and m.group(3) == "true" and m.group(4) == "true", f"{name} {mode}: title and final reward share are drawn")
                 check(re.search(name + " " + mode + r" after 0\b", txt) is not None, f"{name} {mode}: gone after its life")
+        check("friendly warning pass" in txt, "amber friendly warning shows the unit without rewards or streak credit")
         check("streak badge true true" in txt, "kills within 8 s show 双杀 then 三杀")
         check("no streak after 10 s true" in txt, "streak resets after 8 s")
         check("burst ok" in txt and "bad ids ok" in txt, "7 notices at once (capped at 4) and out-of-range ids do not crash")
@@ -134,7 +151,8 @@ def main():
 
     rd = lambda rel: (SRC / rel).read_text(encoding="utf-8")
     net = rd("CampaignNetwork.java")
-    check('VERSION="11"' in net and "registerMessage(2,CampaignKillPacket.class" in net and "sendKill(" in net, "campaign channel v10 registers the kill packet as message 2")
+    version = re.search(r'VERSION="(\d+)"', net)
+    check(version and int(version[1]) >= 31 and "registerMessage(2,CampaignKillPacket.class" in net and "sendKill(" in net, "campaign channel registers the kill packet as message 2")
     pk = rd("CampaignKillPacket.java")
     check("case ARMOR, T72, TOR, GEPARD, SMERCH -> 6;" in pk and "TANK = 6, COUNT = 7" in rd("client/KillFx.java"), "tracked turret vehicles (and the Smerch, MLRS-1) use the tank animation (user 10-22)")
     feed = rd("KillFeed.java")
@@ -152,14 +170,17 @@ def main():
     check('n.contains("t-72")' in feed and 'return 6;' in feed, "TAOV tanks get the tank animation")
     check("CampaignKillHud.accept(" in pk and "DistExecutor.unsafeRunWhenOn(Dist.CLIENT" in pk, "kill packet reaches the client HUD on the client only")
     rw = rd("CampaignRewards.java")
-    check("int top=0;" in rw and "CampaignNetwork.sendKill(killer,new CampaignKillPacket((byte)u.kind.ordinal(),CampaignKillPacket.visual(u),i!=top,m,r))" in rw,
-          "every online contributor gets a notice with their own share; largest share = kill, others assist")
+    check("int top=0;" in rw and "CampaignNetwork.sendKill(killer,new CampaignKillPacket(" in rw
+          and "(byte)u.kind.ordinal(),CampaignKillPacket.visual(u),i!=top,m,r))" in rw
+          and rw.index("if(friendly.contains(s.getKey()))continue;") < rw.index("d.rewards.putIfAbsent("),
+          "only hostile contributors get a notice with their own share, with assists below the top share")
     check("if(u.settled)return;" in rw, "a settled unit never notifies twice")
     kf = rd("KillFeed.java")
     check('contains("NO_MASS")' in kf and '"isFriendly"' in kf and "CampaignRuntime.unit(sl, shipId) != null) return;" in kf,
           "every enemy AI kill (TAOV NO_MASS, not friendly, not a campaign unit) notifies (user 10-22)")
     check('"contribution"' in kf and "HITS.get(shipId)" in kf and "!p.getUUID().equals(top)" in kf, "kill to the largest contributor (TAOV map, else our weapon hits), others assist")
-    check("boolean notify=l!=null&&KillFeed.claim(l,u.shipId);" in rw and "if (online.isEmpty() || !claim(sl, shipId)) return;" in kf, "one notice per hull across campaign and TAOV paths")
+    check("boolean notify=l!=null&&KillFeed.claim(l,u.shipId);" in rw and "if (!online.isEmpty() && !claim(sl, shipId)) return;" in kf
+          and kf.index("if (friendly) return;") < kf.index("CampaignNetwork.sendKill("), "one notice per hull across campaign and TAOV paths")
     mix = (SRC.parent / "mixin/taov/MixinTaovBattleDestruction.java").read_text(encoding="utf-8")
     check('"com.yourname.radaraddon.campaign.KillFeed"' in mix and "radar$kill.invoke(null, level, data, destruction, destructionPos, shipId)" in mix, "TAOV destruction hook calls KillFeed reflectively (no hard reference)")
     check("CampaignRewards.destroyed(l,d,u);" in rd("CampaignCombat.java"), "killing blow passes the level so notices can be sent")

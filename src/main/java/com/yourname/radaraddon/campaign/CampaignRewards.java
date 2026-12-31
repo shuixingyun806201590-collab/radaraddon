@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.campaign;
 
 import com.yourname.radaraddon.shipyard.ChequeCurrency;
+import com.yourname.radaraddon.combat.HitMarkerServer;
 import com.yourname.radaraddon.compat.taov.TaovFactionBridge;
 import net.minecraft.nbt.*;
 import net.minecraft.server.level.*;
@@ -10,7 +11,29 @@ import java.util.*;
 
 public final class CampaignRewards {
     private CampaignRewards(){}
-    /** Settles the kill once; every online contributor gets a kill notice (largest damage share = the kill, the rest assists). */
+    private static String friendlyName(CampaignUnit u){
+        if(u.ace && u.air==null)return CampaignAce.CALLSIGN;
+        if(u.air!=null && u.air.role==AirMission.SUPPORT)
+            return CampaignTargetNotice.label(CampaignTargetNotice.kind(CampaignTargetNotice.SUPPORT));
+        String armor=DispatchLoss.armor(u.blueprint);
+        if(!armor.isEmpty())return armor;
+        return switch(u.kind){
+            case FIGHTER -> "战斗机";
+            case BOMBER -> "轰炸机";
+            case HELI -> "武装直升机";
+            case SHIP -> CampaignKillPacket.visual(u)==5?"战列舰":"舰船";
+            case RADAR -> "雷达站";
+            case COMMAND -> "指挥所";
+            case SUPPLY -> "补给站";
+            case ASM -> "岸舰导弹车";
+            case ENGINEER -> "工程车";
+            case CIWS -> "近防炮";
+            case TRUCK -> "卡车";
+            default -> CampaignKillPacket.visual(u)==6?"装甲车辆":"防空阵地";
+        };
+    }
+
+    /** Settles once. Highest share receives the kill, other eligible contributors receive assists. */
     public static void destroyed(ServerLevel l,CampaignSavedData d,CampaignUnit u){
         if(u.settled)return;u.settled=true;u.destroyed=true;u.hp=0;u.radiating=false;u.pending=new CompoundTag();if(u.ace&&u.air==null)CampaignAce.downed(l,u);
         for(var known:d.intel.entrySet()){CompoundTag c=known.getValue().get(u.contact);if(c!=null&&(d.clock-c.getLong("seen")<=60||u.damage.containsKey(known.getKey()))){c.putBoolean("destroyed",true);c.putLong("seen",d.clock);}}
@@ -23,16 +46,29 @@ public final class CampaignRewards {
         String key=u.kind.rewardKey();int bounty=u.ace&&u.air==null?CampaignAce.REWARD_MULT:CampaignFront.nukeBomber(d,u)?NukeMission.KILL_MULT:1;int money=(int)d.config.get(key+"_cheques")*bounty,rp=(int)d.config.get(key+"_rp")*bounty,remainingMoney=money,remainingRp=rp;
         List<Map.Entry<UUID,Double>> shares=new ArrayList<>(u.damage.entrySet());shares.sort(Map.Entry.comparingByKey());
         int top=0;for(int i=1;i<shares.size();i++)if(shares.get(i).getValue()>shares.get(top).getValue())top=i;
+        // Keep the original shares. A friendly contributor's part is forfeited, never reassigned to another player.
+        Set<UUID> friendly=new HashSet<>();
+        var station=l!=null && u.shipId<=0?CampaignIff.station(l,u):null;
+        if(l!=null)for(var share:shares){
+            ServerPlayer player=l.getServer().getPlayerList().getPlayer(share.getKey());
+            if(u.shipId>0 ? HitMarkerServer.friendlyHull(l,player,0,u.shipId)
+                    : player!=null && player.serverLevel()==l && station.friendly(l,CampaignIntel.playerShip(player)))
+                friendly.add(share.getKey());
+        }
         boolean notify=l!=null&&KillFeed.claim(l,u.shipId); // one notice per hull: TAOV's destruction hook may report the same kill
         if(notify) {
             UUID credited=shares.get(top).getKey();
-            if(u.shipId>0)com.yourname.radaraddon.combat.HitMarkerServer.vehicle(l,credited,0,u.shipId,true);
-            else if(CampaignIff.hostile(l,d,d.nodes.get(u.node),CampaignIff.station(l,u),l.getServer().getPlayerList().getPlayer(credited)))
-                com.yourname.radaraddon.combat.HitMarkerServer.confirmed(l,credited);
-            DispatchCombat.kill(l,CampaignKillPacket.visual(u),credited);
-            DispatchLoss.campaign(l,u,credited);
+            if(friendly.contains(credited)){
+                HitMarkerServer.confirmed(l,credited,u.shipId,true,friendlyName(u));
+            }else{
+                if(u.shipId>0 || CampaignIff.hostile(l,d,d.nodes.get(u.node),station,l.getServer().getPlayerList().getPlayer(credited)))
+                    HitMarkerServer.confirmed(l,credited,u.shipId,false,"");
+                DispatchCombat.kill(l,CampaignKillPacket.visual(u),credited);
+                DispatchLoss.campaign(l,u,credited);
+            }
         }
         for(int i=0;i<shares.size();i++){var s=shares.get(i);boolean last=i==shares.size()-1;int m=last?remainingMoney:(int)Math.floor(money*s.getValue()/total),r=last?remainingRp:(int)Math.floor(rp*s.getValue()/total);remainingMoney-=m;remainingRp-=r;
+            if(friendly.contains(s.getKey()))continue;
             UUID id=UUID.nameUUIDFromBytes((u.id+":"+s.getKey()).getBytes(java.nio.charset.StandardCharsets.UTF_8));CompoundTag w=new CompoundTag();w.putUUID("player",s.getKey());w.putInt("money",m);w.putInt("rp",r);w.putBoolean("paid",false);if(m>0||r>0)d.rewards.putIfAbsent(id,w);
             ServerPlayer killer=!notify?null:l.getServer().getPlayerList().getPlayer(s.getKey());if(killer!=null)CampaignNetwork.sendKill(killer,new CampaignKillPacket(
                     u.air!=null&&u.air.role==AirMission.SUPPORT?CampaignTargetNotice.kind(CampaignTargetNotice.SUPPORT):(byte)u.kind.ordinal(),CampaignKillPacket.visual(u),i!=top,m,r));

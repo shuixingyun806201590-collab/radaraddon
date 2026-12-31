@@ -90,10 +90,8 @@ public final class KillFeed {
         try {
             com.yourname.radaraddon.observer.ReplayCombatHooks.taov(sl,shipId,pos,destroyType);
             if (!String.valueOf(destroyType).contains("NO_MASS")) return;
-            if (Boolean.TRUE.equals(field(blackboard, "isFriendly"))) {
-                DispatchCombat.supportLost(sl,shipId);
-                return;
-            }
+            boolean support = Boolean.TRUE.equals(field(blackboard, "isFriendly"));
+            if (support) DispatchCombat.supportLost(sl,shipId);
             if (CampaignRuntime.enabled(sl) && CampaignRuntime.unit(sl, shipId) != null) return; // campaign settles its own kill
             Map<UUID, Double> share = new HashMap<>();
             Object raw = field(blackboard, "contribution");
@@ -116,12 +114,18 @@ public final class KillFeed {
                 if (top == null || row.getValue() > share.get(top)) top = row.getKey();
             }
             if (!online.isEmpty() && !claim(sl, shipId)) return;
-            if (top!=null)HitMarkerServer.vehicle(sl,top,0,shipId,true);
-            String name = String.valueOf(field(blackboard, "name"));
+            String name = field(blackboard, "name") instanceof String label ? label : "";
+            // On removal the live hull may already have lost its AI attachment. Keep the callback's own IFF.
+            boolean friendly = support || Boolean.TRUE.equals(field(blackboard, "hired"));
+            if (top!=null) {
+                friendly |= HitMarkerServer.friendlyHull(sl,sl.getServer().getPlayerList().getPlayer(top),0,shipId);
+                HitMarkerServer.confirmed(sl,top,shipId,friendly,name);
+            }
+            if (friendly) return;
             byte visual = visual(String.valueOf(field(blackboard, "type")), name);
-            if (!Boolean.TRUE.equals(field(blackboard, "hired")))
-                DispatchLoss.nativeKill(sl, shipId, visual, name, top, pos);
+            DispatchLoss.nativeKill(sl, shipId, visual, name, top, pos);
             for (ServerPlayer p : online) {
+                if (!p.getUUID().equals(top) && HitMarkerServer.friendlyHull(sl,p,0,shipId)) continue;
                 CampaignNetwork.sendKill(p, new CampaignKillPacket((byte) -1, visual, !p.getUUID().equals(top), 0, 0));
             }
         } catch (Throwable ignored) {

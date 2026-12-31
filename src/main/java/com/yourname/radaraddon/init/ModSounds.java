@@ -14,6 +14,8 @@ public class ModSounds {
     public static final RegistryObject<SoundEvent> HITMARKER_HIT = register("ui.hitmarker_hit");
     public static final RegistryObject<SoundEvent> HITMARKER_VEHICLE = register("ui.hitmarker_vehicle");
     public static final RegistryObject<SoundEvent> HITMARKER_KILL = register("ui.hitmarker_kill");
+    public static final RegistryObject<SoundEvent> HITMARKER_FRIENDLY_HIT = register("ui.hitmarker_friendly_hit");
+    public static final RegistryObject<SoundEvent> HITMARKER_FRIENDLY_KILL = register("ui.hitmarker_friendly_kill");
     public static final RegistryObject<SoundEvent> AIRFRAME_CRITICAL = register("ui.airframe_critical");
     public static final RegistryObject<SoundEvent> CRASH_FALL_LOOP = registerFixed("aircraft.crash_fall_loop", 650f);
     public static final RegistryObject<SoundEvent> EJECT_LAUNCH = registerFixed("aircraft.eject_launch", 128f);

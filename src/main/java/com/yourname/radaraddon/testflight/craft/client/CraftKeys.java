@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.testflight.craft.client;
 import com.mojang.blaze3d.platform.InputConstants;
+import com.yourname.radaraddon.client.KeyBindings;
 import net.minecraft.client.KeyMapping;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RegisterKeyMappingsEvent;
@@ -20,6 +21,12 @@ public final class CraftKeys {
         public boolean isActive(){return CraftClient.engineContext();}
         public boolean conflicts(net.minecraftforge.client.settings.IKeyConflictContext other){return other==this || other==FLIGHT;}
     };
+    private static final net.minecraftforge.client.settings.IKeyConflictContext PHOTO_CONTEXT=new net.minecraftforge.client.settings.IKeyConflictContext(){
+        public boolean isActive(){return FlightPhotoView.selected() && CraftClient.engineContext() && CraftClient.ownsView();}
+        public boolean conflicts(net.minecraftforge.client.settings.IKeyConflictContext other){return other==this;}
+    };
+    public static final KeyMapping PHOTO_SIDE=new KeyMapping("key.radaraddon.flight_photo_side",PHOTO_CONTEXT,
+            InputConstants.Type.KEYSYM,GLFW.GLFW_KEY_H,"控制学飞行辅助");
     public static final KeyMapping UP=pilot("增加油门",GLFW.GLFW_KEY_PAGE_UP), DOWN=pilot("降低油门",GLFW.GLFW_KEY_PAGE_DOWN),
         PITCH_UP=pilot("控制学：抬头",GLFW.GLFW_KEY_DOWN),PITCH_DOWN=pilot("控制学：低头",GLFW.GLFW_KEY_UP),
         LEFT=pilot("控制学：向左滚转",GLFW.GLFW_KEY_LEFT),RIGHT=pilot("控制学：向右滚转",GLFW.GLFW_KEY_RIGHT),
@@ -31,12 +38,40 @@ public final class CraftKeys {
         EJECT=pilot("飞行：长按弹射逃生",GLFW.GLFW_KEY_DELETE),
         ENGINE=new KeyMapping("飞行：螺旋桨 / 旋翼发动机启停",ENGINE_CONTEXT,InputConstants.Type.KEYSYM,GLFW.GLFW_KEY_I,"控制学飞行辅助"),
         PANEL=new KeyMapping("飞行：飞机管理",ENGINE_CONTEXT,InputConstants.Type.KEYSYM,GLFW.GLFW_KEY_HOME,"控制学飞行辅助");
-    private static final KeyMapping[] CONTROLS={UP,DOWN,PITCH_UP,PITCH_DOWN,LEFT,RIGHT,MODE,LEVEL,
+    private static final KeyMapping[] CONTROLS={UP,DOWN,PITCH_UP,PITCH_DOWN,LEFT,RIGHT,MODE,LEVEL,PHOTO_SIDE,
             NOSE_UP,NOSE_DOWN,BANK_LEFT,BANK_RIGHT,RUDDER_LEFT,RUDDER_RIGHT,THROTTLE,EJECT};
+    private static boolean sideHeld;
+
+    // Physical events preserve sub-tick taps. Ignore auto-repeat, including across a T exit.
+    static boolean photoSideEvent(int action){
+        if(action==GLFW.GLFW_RELEASE){sideHeld=false;return false;}
+        boolean active=!PHOTO_SIDE.isUnbound() && PHOTO_SIDE.isConflictContextAndModifierActive();
+        if(action==GLFW.GLFW_PRESS)sideHeld=active;
+        // Forge increments every mapping for this key before dispatching the physical event.
+        if(!active && !sideHeld){drain(PHOTO_SIDE);return false;}
+        consumeSideBindings();
+        return action==GLFW.GLFW_PRESS;
+    }
+    static boolean photoSideClick(){
+        if(!PHOTO_SIDE.consumeClick())return false;
+        if(PHOTO_SIDE.isUnbound() || !PHOTO_SIDE.isConflictContextAndModifierActive()){
+            drain(PHOTO_SIDE);
+            return false;
+        }
+        consumeSideBindings();
+        return !sideHeld;
+    }
+    private static void drain(KeyMapping key){while(key.consumeClick()){}}
+    private static void consumeSideBindings(){
+        drain(PHOTO_SIDE);
+        if(PHOTO_SIDE.getKey().equals(LEVEL.getKey()))drain(LEVEL);
+        if(PHOTO_SIDE.getKey().equals(KeyBindings.ARENA_HUD.getKey()))drain(KeyBindings.ARENA_HUD);
+    }
     static void resetControls(){
+        sideHeld=false;
         for(var key:CONTROLS){
             key.setDown(false);
-            while(key.consumeClick()){}
+            drain(key);
         }
     }
     @SubscribeEvent public static void keys(RegisterKeyMappingsEvent e){

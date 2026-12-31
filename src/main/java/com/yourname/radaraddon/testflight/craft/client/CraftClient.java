@@ -102,7 +102,7 @@ public final class CraftClient {
         if(!detached)view.set(aim.yaw(),aim.pitch());
         return dt;
     }
-    private static void orientPhoto(Vec3 at,Object ship,double dt){
+    private static void orientPhoto(Vec3 at,Vec3 previousEye,Object ship,double dt){
         if(directing && FlightPhotoView.cinematic()){
             var soft=CannonSoftTrack.follow(at);
             var point=soft!=null ? soft : FlightPhotoView.trackPoint();
@@ -115,6 +115,9 @@ public final class CraftClient {
                 double horizontal=Math.hypot(offset.x,offset.z);
                 if(horizontal>1e-6)yaw=Math.toDegrees(Math.atan2(-offset.x,offset.z));
                 pitch=Math.toDegrees(Math.atan2(-offset.y,horizontal));
+                if(!stabilize && FlightPhotoView.sliding() && previousEye!=null)
+                    gimbal.compensateSlide(view,soft!=null,point.x-previousEye.x,point.y-previousEye.y,
+                            point.z-previousEye.z,yaw,pitch);
             }
             FlightPhotoView.compose(gimbal,follow || RackSeekerTile.followNose());
             if(soft!=null && follow)gimbal.soft(view,dt,yaw,pitch);
@@ -208,6 +211,7 @@ public final class CraftClient {
         var mc=Minecraft.getInstance();
         if(!ownsView()||e.getCamera()!=mc.gameRenderer.getMainCamera()
                 ||com.yourname.radaraddon.client.ShaderPipelineCompat.shadowPass())return;
+        Vec3 previousEye=photoPosition;
         photoPosition=null;
         initAim();double dt=updateView();
         try {
@@ -237,9 +241,10 @@ public final class CraftClient {
             }
             if(at==null)return;
             at=FlightPhotoView.position(mc,ship,at,(float)view.pitch(),dt);
-            orientPhoto(at,ship,dt);
+            // Resolve hull clearance first so the gimbal, HUD and EO all sample the same final eye.
             if(directing && FlightPhotoView.cinematic())
                 at=RackSeekerTile.clearCamera(ship,at,Vec3.directionFromRotation(photoPitch(),photoYaw()),dt);
+            orientPhoto(at,previousEye,ship,dt);
             com.yourname.radaraddon.client.CameraPositions.set(e.getCamera(),at);
             // Viewport angles alone change the render matrix, not Camera's look/up vectors used by HUDs and weapons.
             if(cameraRotation==null)cameraRotation=net.minecraftforge.fml.util.ObfuscationReflectionHelper.findMethod(

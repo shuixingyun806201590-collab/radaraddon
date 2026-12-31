@@ -10,14 +10,14 @@ import org.valkyrienskies.mod.common.world.RaycastUtilsKt;
 
 /** The wing boom orbits the rendered hull without constraining the pilot's sight. */
 final class FlightPhotoMount {
-    private static final int LEFT = -1, BELLY = 0, RIGHT = 1;
+    private static final int LEFT = -1, BELLY = 0, RIGHT = 1, AUTO = 0;
     private static final double CENTER_BAND = .22;
     private static final Vec3 UP = new Vec3(0, 1, 0);
-    private int station = LEFT, sampleTick;
+    private int station = LEFT, sampleTick, manualSide;
     private long carrier;
-    private double shoulder, belly, fromShoulder, fromBelly, elapsed;
+    private double sideSign, belly, fromSide, fromBelly, elapsed;
     private double elevation, swing;
-    private boolean initialized, compose;
+    private boolean initialized, compose, switchPending, sliding;
     private Vec3 forward;
     private double neutralYaw, neutralPitch;
 
@@ -26,8 +26,14 @@ final class FlightPhotoMount {
         initialized = compose = false;
         forward = null;
         station = LEFT;
-        shoulder = belly = fromShoulder = fromBelly = elapsed = 0;
+        manualSide = AUTO;
+        switchPending = sliding = false;
+        sideSign = belly = fromSide = fromBelly = elapsed = 0;
     }
+
+    // Resolve the first press against the actual rack, even before the first camera frame.
+    void switchSide() { switchPending = !switchPending; }
+    boolean sliding() { return sliding; }
 
     String label() { return station == BELLY ? "BELLY / C" : station == RIGHT ? "WING / R" : "WING / L"; }
     Vec3 forward() { return forward; }
@@ -60,7 +66,12 @@ final class FlightPhotoMount {
     }
 
     Vec3 position(Minecraft mc, Object ship, Vec3 origin, float pitch, double mix, double dt, boolean selected) {
-        if (mix <= 0 || ship == null || mc.player == null) { reset(); return origin; }
+        if (ship == null || mc.player == null) { reset(); return origin; }
+        if (mix <= 0) {
+            initialized = compose = sliding = false;
+            forward = null;
+            return origin;
+        }
         var box = VsPhysics.localBounds(ship);
         if (box == null) { reset(); return origin; }
         Vec3 center = box.getCenter();
@@ -69,6 +80,8 @@ final class FlightPhotoMount {
         Vec3 heading = VsPhysics.directionToWorld(ship, nose, true);
         if (pivot == null || !Double.isFinite(pivot.lengthSqr()) || heading == null
                 || !Double.isFinite(heading.lengthSqr()) || heading.lengthSqr() < 1e-10) { reset(); return origin; }
+        long id = VsPhysics.shipId(ship);
+        if (carrier != 0 && carrier != id) reset();
         forward = heading.normalize();
         double halfLength = .5 * (nose.x == 0 ? box.getZsize() : box.getXsize());
         double halfSpan = .5 * (nose.x == 0 ? box.getXsize() : box.getZsize());
@@ -76,19 +89,19 @@ final class FlightPhotoMount {
         double up = .5 * box.getYsize() + 1.6 + .14 * halfSpan;
         double base = Math.atan2(up, tail);
         double inset = lateral - .72 * halfSpan;
-        long id = VsPhysics.shipId(ship);
         boolean fresh = !initialized || carrier != id;
         if (fresh) { elevation = base; swing = 0; }
-        if (fresh || selected && sampleTick != mc.player.tickCount) {
+        if (fresh || manualSide == AUTO && selected && sampleTick != mc.player.tickCount) {
             sampleTick = mc.player.tickCount;
-            int next = selected(center, wing, halfSpan);
+            int next = manualSide != AUTO ? manualSide : selected(center, wing, halfSpan);
             if (fresh || station != next) {
                 initialized = true;
                 carrier = id;
                 station = next;
                 // Both the rack and the camera use signed distance along aircraft right.
-                fromShoulder = fresh ? next : shoulder;
+                fromSide = fresh ? next : sideSign;
                 fromBelly = fresh ? (next == BELLY ? 1 : 0) : belly;
+                if (fresh) { sideSign = fromSide; belly = fromBelly; }
                 elapsed = 0;
                 // Keep the original wing framing so the sight need not point through the fuselage.
                 Vec3 aim = VsPhysics.directionToWorld(ship,
@@ -100,10 +113,21 @@ final class FlightPhotoMount {
                 compose = selected;
             }
         }
+        if (switchPending) {
+            switchPending = false;
+            // Start from the rendered position on quick reversals. Do not reframe the gimbal.
+            manualSide = station = station == RIGHT ? LEFT : RIGHT;
+            fromSide = sideSign;
+            fromBelly = belly;
+            elapsed = 0;
+            compose = false;
+        }
+        sliding = manualSide != AUTO && (sideSign != station || belly != 0);
         elapsed += dt;
-        double u = FlightPhotoMotion.armBlend(elapsed);
-        shoulder = fromShoulder + (station - fromShoulder) * u;
-        belly = fromBelly + ((station == BELLY ? 1 : 0) - fromBelly) * u;
+        double u = manualSide == AUTO ? FlightPhotoMotion.armBlend(elapsed) : FlightPhotoMotion.sideBlend(elapsed);
+        sideSign = u >= 1 ? station : fromSide + (station - fromSide) * u;
+        double targetBelly = station == BELLY ? 1 : 0;
+        belly = u >= 1 ? targetBelly : fromBelly + (targetBelly - fromBelly) * u;
         // Polar axis along the wing. Constrain only the boom, never the sight.
         double radius = Math.hypot(lateral, Math.hypot(tail, up));
         double minimum = Math.asin(lateral / radius);
@@ -112,7 +136,7 @@ final class FlightPhotoMount {
             if (look != null && Double.isFinite(look.lengthSqr()) && look.lengthSqr() > 1e-8) {
                 look = look.normalize();
                 double a = -Math.expm1(-dt / .12);
-                double side = Math.asin(Math.min(1, Math.max(0, -station * look.dot(wing))));
+                double side = Math.asin(Math.min(1, Math.max(0, -(sliding ? sideSign : station) * look.dot(wing))));
                 double neutral = Math.atan2(inset, Math.hypot(tail, up));
                 double extra = Math.min(Math.PI / 2 - minimum, Math.max(0, side - neutral));
                 swing += (extra - swing) * a;
@@ -126,7 +150,7 @@ final class FlightPhotoMount {
         // Return behind the tail before descending under the belly.
         double arc = 1 - smooth(belly / .30);
         double tilt = base + Math.IEEEremainder(elevation - base, 2 * Math.PI) * arc;
-        double angle = shoulder * (minimum + swing * arc);
+        double angle = sideSign * (minimum + swing * arc);
         double reach = radius * Math.cos(angle);
         double down = .5 * box.getYsize() + 2.2;
         double height = reach * Math.sin(tilt);
