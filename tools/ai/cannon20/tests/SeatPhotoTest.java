@@ -4,6 +4,17 @@ package com.yourname.radaraddon.testflight.craft.client;
 public final class SeatPhotoTest {
     public static void run() {
         if (FlightPhotoMotion.HOLD != 1_500_000_000L) throw new AssertionError("T threshold");
+        double prior = 0;
+        for (int ms = 0; ms <= 260; ms++) {
+            double u = FlightPhotoMotion.sideBlend(ms * .001);
+            double reverse = FlightPhotoMotion.sideBlend((260 - ms) * .001);
+            if (u < prior || u > 1 || Math.abs(u + reverse - 1) > 1e-12)
+                throw new AssertionError("asymmetric camera slide at " + ms);
+            prior = u;
+        }
+        if (FlightPhotoMotion.sideBlend(-1) != 0 || FlightPhotoMotion.sideBlend(.13) != .5
+                || FlightPhotoMotion.sideBlend(.26) != 1 || FlightPhotoMotion.sideBlend(1) != 1)
+            throw new AssertionError("camera slide endpoints");
         for (boolean cinematic : new boolean[]{false, true}) {
             var lens = new FlightPhotoMotion(cinematic);
             long now = 2_000_000_000L;
@@ -27,6 +38,6 @@ public final class SeatPhotoTest {
             if (lens.input(false, false, now + FlightPhotoMotion.HOLD) || lens.selected)
                 throw new AssertionError("menu interrupted hold");
         }
-        System.out.println("FlightPhotoMotion PASS <1500ms front/return=false, >=1500ms pod=true once, GUI interrupted=false");
+        System.out.println("FlightPhotoMotion PASS 260ms symmetric side slide, <1500ms front/return=false, >=1500ms pod=true once, GUI interrupted=false");
     }
 }

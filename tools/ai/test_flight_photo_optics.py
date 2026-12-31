@@ -22,6 +22,7 @@ def main():
     extend('net/minecraft/world/phys/Vec3', 'public static Vec3 directionFromRotation(float p,float y){return new Vec3(0,0,1);}')
     extend(P+'eo/net/EoStatePacket', '''public boolean laserEnabled,laser; public net.minecraft.world.phys.Vec3 laserHold,aim;
         public String trackState; public com.yourname.radaraddon.eo.OpticalTargetRef target;''')
+    extend(P+'eo/net/EoIntentPacket', 'public static final int ENTER_FLIGHT_SUBVIEW=2, TRACK_TURRET=0x100;')
     stub(P+'eo/OpticalTargetRef', '''public record OpticalTargetRef(long shipId){
         public static boolean finite(net.minecraft.world.phys.Vec3 v){return v!=null&&Double.isFinite(v.lengthSqr());}}''')
     stub('net/minecraft/client/KeyMapping', 'public class KeyMapping {public Object getKey(){return this;}}')
@@ -44,7 +45,7 @@ def main():
         public static boolean high;public static boolean highPower(){return selected&&high;}
         public static double blend(){return 1;} public static double zoom(){return highPower()?10:2;}}''')
     stub(craft+'CraftClient', '''import net.minecraft.world.phys.Vec3;public class CraftClient {
-        public static boolean slewing;public static Vec3 photoPosition(){return Vec3.ZERO;}
+        public static boolean slewing;public static Vec3 eye=Vec3.ZERO;public static Vec3 photoPosition(){return eye;}
         public static boolean photoSlewing(){return slewing;}
         public static float photoYaw(){return 23;}public static float photoPitch(){return 30;}}''')
     stub(client+'FlightPhotoBeam', '''class FlightPhotoBeam {
@@ -57,12 +58,18 @@ def main():
         static void tick(Object mc,long id){scans++;visible=true;}static void clear(){visible=false;}}''')
     stub(P+'LaserPodRackScan', 'public class LaserPodRackScan {public static final byte KIND_VIKHR=47;}')
     stub(client+'FlightPhotoWeapons', '''import net.minecraft.core.BlockPos;class FlightPhotoWeapons {
+        static boolean cannonDirect(){return false;}
         static BlockPos rack=BlockPos.ZERO;BlockPos rackPos(){return rack;}
         static byte current=47;static FlightPhotoWeapons selected(){return new FlightPhotoWeapons();}
         byte kind(){return current;}
         static boolean image;static boolean imageSelected(){return image;}}''')
+    stub(client+'CannonSoftTrack', '''class CannonSoftTrack {
+        static void clear(){} static void tick(Object mc){throw new AssertionError();}
+        static String code(){return null;} static double progress(){return 0;}
+        static net.minecraft.world.phys.Vec3 displayPoint(){return null;}}''')
     stub(client+'FlightPhotoSource', '''import net.minecraft.core.BlockPos;import net.minecraft.client.Minecraft;
         class FlightPhotoSource {
+        static Object turret(Minecraft mc){return null;} boolean integral(){return false;}
         static boolean device=true,valid=true,change;
         static BlockPos selectedRack(){return device?BlockPos.ZERO:null;}
         boolean reselect(Minecraft m){boolean flag=change;change=false;return flag;}
@@ -175,6 +182,15 @@ public class PhotoSessionProbe {
         state("TRACKING",7,seq-1,false,false);step();ok(!"PT".equals(code()),"stale ACK");
         reply("TRACKING",7);ok("PT".equals(code())&&trackPoint()==p,"confirmed PT");
         var session=EoClientSession.sessionId();int rays=FlightPhotoPick.picks;long sent=count(EoAction.AIM_WORLD);
+        for(int i=-10;i<=10;i++){
+            CraftClient.eye=new Vec3(i,6,-20);
+            reply("TRACKING",7);
+            ok(session.equals(EoClientSession.sessionId())&&trackPoint()==p&&aimPoint()==p&&displayPoint()==p,
+                "moving camera must not replace an acknowledged world point");
+        }
+        CraftClient.eye=Vec3.ZERO;
+        ok(count(EoAction.TRACK)==1&&count(EoAction.AIM_WORLD)==sent&&FlightPhotoPick.picks==rays,
+            "no new pick, aim or track during side change");
         closeLens();step();ok(active()&&badge()&&!ownsBinding(EoKeys.TRACK)&&ownsBinding(EoKeys.UNTRACK),"background input");
         ok(FlightPhotoPick.picks==rays&&count(EoAction.AIM_WORLD)==sent,"no background search or steering");
         FlightPhotoView.selected=true;show();ok(session.equals(EoClientSession.sessionId())&&trackPoint()==p,"no re-open");

@@ -87,6 +87,12 @@ final class FlightPhotoMotion {
         return t < .5 ? half : 1 - half;
     }
 
+    /** A manual side change has its own timing, independent of T, zoom and automatic rack selection. */
+    static double sideBlend(double seconds) {
+        double t = Math.max(0, Math.min(1, seconds / .26));
+        return t * t * (3 - 2 * t);
+    }
+
     void scroll(double delta, long now) {
         if (!selected || !Double.isFinite(delta)) return;
         zoom(now);

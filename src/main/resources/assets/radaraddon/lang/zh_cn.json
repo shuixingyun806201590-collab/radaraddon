@@ -1400,6 +1400,7 @@
   "key.radaraddon.hud_decoy": "机载 HUD 喷洒热诱弹 (Z)",
   "key.radaraddon.hud_arm": "机载 HUD 反辐射 (K)",
   "key.radaraddon.hud_eo": "机载 HUD 进入光电吊舱 (T)",
+  "key.radaraddon.flight_photo_side": "飞行：短按 T 视角切换左右机位",
   "key.radaraddon.hud_gun": "机载 HUD 进入机炮吊舱 (U)",
   "key.radaraddon.hud_store_prev": "机载 HUD 上一挂架 (,)",
   "key.radaraddon.hud_store_next": "机载 HUD 下一挂架 (.)",

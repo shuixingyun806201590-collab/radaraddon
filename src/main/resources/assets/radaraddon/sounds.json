@@ -2,6 +2,8 @@
   "ui.hitmarker_hit": {"sounds": ["radaraddon:ui/hitmarker_hit_1", "radaraddon:ui/hitmarker_hit_2"]},
   "ui.hitmarker_vehicle": {"sounds": ["radaraddon:ui/hitmarker_vehicle_1"]},
   "ui.hitmarker_kill": {"sounds": ["radaraddon:ui/hitmarker_kill_1"]},
+  "ui.hitmarker_friendly_hit": {"sounds": ["radaraddon:ui/hitmarker_friendly_hit"]},
+  "ui.hitmarker_friendly_kill": {"sounds": ["radaraddon:ui/hitmarker_friendly_kill"]},
   "ui.airframe_critical": {"sounds": ["radaraddon:ui/airframe_critical", "radaraddon:ui/airframe_critical_2"]},
   "aircraft.crash_fall_loop": {"sounds": [
     {"name": "radaraddon:aircraft/crash_fall_loop", "attenuation_distance": 650},

@@ -14,12 +14,12 @@ final class FlightPhotoGimbal {
     private final CraftAim goal = new CraftAim(), cursor = new CraftAim();
     private double roll, strokeX, strokeY, manualRate;
     private long lastStroke;
-    private boolean following, reframing;
+    private boolean following, softFollowing, reframing;
 
     void begin(CraftAim view) {
         goal.set(view.yaw(), view.pitch());
         cursor.set(view.yaw(), view.pitch());
-        following = reframing = false;
+        following = softFollowing = reframing = false;
         lastStroke = 0;
         strokeX = strokeY = manualRate = 0;
     }
@@ -81,6 +81,17 @@ final class FlightPhotoGimbal {
         begin(view);
     }
 
+    /** Cancel only the parallax of the moving eye. Target motion and manual bias keep their own damping. */
+    void compensateSlide(CraftAim view, boolean soft, double oldX, double oldY, double oldZ,
+                         double yaw, double pitch) {
+        if (!(soft ? softFollowing : following)) return;
+        double horizontal = Math.hypot(oldX, oldZ);
+        if (horizontal <= 1e-6 || !Double.isFinite(horizontal + oldY)) return;
+        double oldYaw = Math.toDegrees(Math.atan2(-oldX, oldZ));
+        double oldPitch = Math.toDegrees(Math.atan2(-oldY, horizontal));
+        view.move(Math.IEEEremainder(yaw - oldYaw, 360), pitch - oldPitch);
+    }
+
     void soft(CraftAim view, double dt, double yaw, double pitch) {
         CannonSoftTrack.offset(view.yaw() - yaw, view.pitch() - pitch, dt);
         double target = Math.max(-89, Math.min(89, pitch + CannonSoftTrack.pitch()));
@@ -89,11 +100,13 @@ final class FlightPhotoGimbal {
                 (target - view.pitch()) * k);
         // Keep the flight cursor and the free camera demand at the last manual input.
         following = reframing = false;
+        softFollowing = true;
         lastStroke = 0;
         manualRate = strokeX = strokeY = 0;
     }
 
     void update(CraftAim view, double dt, boolean tracking, double yaw, double pitch) {
+        softFollowing = false;
         if (tracking) {
             reframing = false;
             if (!following) {
