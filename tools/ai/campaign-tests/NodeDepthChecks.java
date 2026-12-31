@@ -7,7 +7,54 @@ import net.minecraft.world.phys.Vec3;
 public class NodeDepthChecks {
     private static int total;
     static void check(boolean ok,String label){if(!ok)throw new AssertionError(label);total++;}
+    private static void contest(String type,boolean built){
+        var d=new CampaignSavedData();
+        d.regions.add(new CampaignRegion());
+        var n=new CampaignNode();n.zone=0;n.type=type;d.nodes.put(n.id,n);
+        n.radarOffline="RADAR".equals(type);
+        if(!n.radarOffline)n.pacRepairAt=CampaignPacCycle.REPAIR;
+        if(built){
+            n.targets=new NodeObjectives();
+            for(int i=0;i<2;i++){
+                n.targets.select(i);
+                n.targets.sites[i].built=n.targets.sites[i].lost=true;
+            }
+        }
+        check(NodeObjectives.cleared(n,!built),"unblocked "+type);
+        CampaignRuntime.disableObjectives(d,n);
+        check(n.disabled && !n.radarOffline && n.recoverAt==d.config.ticks("recovery"),"disabled "+type);
+        var site=CampaignFront.queue(d,n);
+        check(site!=null && site.state==CampaignSite.QUEUED && CampaignFront.holdsNode(d,n.id),"contest "+type);
+        check(CampaignFront.queue(d,n)==null && d.sites.size()==1,"no duplicate");
+        check(CampaignFront.retainedBattery(CampaignNode.load(n.save())),"keep new contest after reload");
+    }
+
+    private static void repair(){
+        var d=new CampaignSavedData();
+        var n=new CampaignNode();n.zone=0;n.type="PAC";d.nodes.put(n.id,n);
+        n.targets=new NodeObjectives();n.targets.sites[0].built=true;
+        var radar=CampaignRuntime.newUnit(d,n,CampaignKind.RADAR,n.pos);
+        var one=CampaignRuntime.newUnit(d,n,CampaignKind.PAC2,n.pos);
+        var two=CampaignRuntime.newUnit(d,n,CampaignKind.PAC3,n.pos);
+        radar.hp=one.hp=two.hp=0;n.radarOffline=true;
+        CampaignPacCycle.tick(d,n);
+        long due=n.pacRepairAt;
+        check(due==36000 && !NodeObjectives.cleared(n,true),"surviving building keeps repair window");
+        check(!CampaignPacCycle.repairReady(n,one,due-1,0,true,false,false),"not early");
+        d.clock=due;
+        check(CampaignPacCycle.repairReady(n,one,d.clock,0,true,false,false),"repair despite player");
+        check(!CampaignPacCycle.repairReady(n,two,d.clock,0,true,true,false),"wreck veto");
+        one.hp=one.kind.hp;two.hp=two.kind.hp;
+        CampaignPacCycle.tick(d,n);
+        check(n.pacRepairAt==due,"wait for radar");
+        radar.hp=radar.kind.hp;
+        CampaignPacCycle.tick(d,n);
+        check(n.pacRepairAt==-1 && !n.radarOffline && !n.disabled,"ready");
+        check(NodeSites.placeDistance(d)>=1000,"matches deployment range");
+    }
+
     public static void main(String[] args) {
+        contest("RADAR",false);contest("PAC",false);contest("PAC",true);repair();
         double[] x={0,24000,24000,0},z={0,0,24000,24000};
         check(NodeSpacing.minimum(true,x,z)==6800,"standard");
         check(NodeSpacing.minimum(false,x,z)==3500,"legacy");

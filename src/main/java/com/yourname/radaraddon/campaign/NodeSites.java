@@ -41,6 +41,10 @@ final class NodeSites {
         d.setDirty();
     }
 
+    static double placeDistance(CampaignSavedData d) {
+        return Math.max(CampaignBases.PLACE_DISTANCE,d.config.get("base_distance"));
+    }
+
     static void tick(ServerLevel l,CampaignSavedData d) {
         if (CampaignPacTest.active(d) || l.players().isEmpty()) return;
         CampaignNode candidate=null;
@@ -51,8 +55,8 @@ final class NodeSites {
                 effects(l,d,n);
                 if (!n.disabled && (d.clock+n.id)%5==0) audit(l,d,n);
             }
-            if (n.disabled || !n.placed || n.invulnUntil>d.clock || CampaignNuke.holds(d,n)
-                    || n.targets!=null && !n.targets.pending() || CampaignBases.nearFlat(l,n.pos)>512) continue;
+            if (n.disabled || n.radarOffline || n.pacRepairAt>=0 || !n.placed || n.invulnUntil>d.clock || CampaignNuke.holds(d,n)
+                    || n.targets!=null && !n.targets.pending() || CampaignBases.nearFlat(l,n.pos)>placeDistance(d)) continue;
             int rank=(n.id-(int)d.clock)&15;
             if (rank<best) { best=rank;candidate=n; }
         }

@@ -10,6 +10,29 @@ import java.util.Comparator;
 /** /campaign debug：逐环列出"为什么节点没打我/HUD 没警告"，给实测排查用。 */
 public final class CampaignDebug {
     private CampaignDebug(){}
+    static String objectives(ServerLevel level,CampaignSavedData d,CampaignNode n){
+        var radar=CampaignRuntime.component(d,n,CampaignKind.RADAR);
+        String repair=n.disabled?"节点已结算":n.pacRepairAt<0?"无维修计划":
+                "维修剩余 "+((Math.max(0,n.pacRepairAt-d.clock)+19)/20)+" 秒";
+        var text=new StringBuilder("硬目标 · 雷达").append(n.radarOffline||radar!=null&&!radar.alive()?"离线":
+                radar==null?"未部署":"在线").append(" · ").append(repair);
+        if(n.targets==null){
+            double range=NodeSites.placeDistance(d);
+            String why=n.disabled?"已停建":n.radarOffline||n.pacRepairAt>=0?"防空瘫痪":
+                    CampaignBases.nearFlat(level,n.pos)>range?"超出布置距离 "+(int)range+" 格":
+                    !n.placed||n.placing?"基地尚未放置":n.invulnUntil>d.clock?"保护期内":"等待施工调度";
+            return text+" · 未开工（"+why+"）";
+        }
+        for(int i=0;i<NodeObjectives.COUNT;i++){
+            var slot=n.targets.sites[i];
+            String status=slot.lost?"已毁":slot.built?"已建":slot.blocked?"阻塞":
+                    !slot.selected?(slot.attempt>0?"拒建("+slot.attempt+"/"+NodeObjectives.LIMIT+")":"待选址"):
+                    !NodeSiteWork.resident(level,i,(int)Math.floor(n.pos.x)+slot.x,(int)Math.floor(n.pos.z)+slot.z)?"待加载区块":
+                    (n.disabled||n.radarOffline||n.pacRepairAt>=0?"停工(":"施工中(")+slot.cursor+")";
+            text.append(" · ").append(i).append("号").append(status);
+        }
+        return text.toString();
+    }
     public static int report(CommandSourceStack s){
         ServerPlayer p;try{p=s.getPlayerOrException();}catch(Exception e){s.sendFailure(Component.literal("需要玩家执行"));return 0;}
         ServerLevel l=s.getServer().overworld();CampaignSavedData d=CampaignSavedData.get(l);
@@ -24,7 +47,7 @@ public final class CampaignDebug {
         line(s,"所在控制区 "+(zone<0?"无（中立区：只有已经和你交火的单位会追你）":"#"+zone));
         CampaignNode n=d.nodes.values().stream().min(Comparator.comparingDouble(x->x.pos.distanceToSqr(pos))).orElse(null);
         if(n==null){line(s,"§c没有节点");return 1;}
-        line(s,"最近节点 #"+n.id+" "+n.type+" 区#"+n.zone+" 距离 "+(int)Math.hypot(n.pos.x-pos.x,n.pos.z-pos.z)+" 格"+(n.disabled?" §c(已摧毁，重建中)":"")+(n.placed?" · 方块已放置":" · §e方块未放置"+(n.diagnostic.isEmpty()?"（水平 1000 格内才布置）":"："+n.diagnostic)));
+        line(s,"最近节点 #"+n.id+" "+n.type+" 区#"+n.zone+" 距离 "+(int)Math.hypot(n.pos.x-pos.x,n.pos.z-pos.z)+" 格"+(n.disabled?" §c(已摧毁，重建中)":"")+(n.placed?" · 方块已放置":" · §e方块未放置"+(n.diagnostic.isEmpty()?"（水平 "+(int)NodeSites.placeDistance(d)+" 格内才布置）":"："+n.diagnostic)));
         CampaignUnit radar=CampaignRuntime.component(d,n,CampaignKind.RADAR);
         if(radar==null||!radar.alive())line(s,"§c雷达已毁：节点看不见、不能制导");
         else{
@@ -35,6 +58,7 @@ public final class CampaignDebug {
         StringBuilder ammo=new StringBuilder();
         for(CampaignUnit u:d.units.values())if(u.node==n.id&&!u.kind.mobile())ammo.append(u.kind.name()).append(u.alive()?"":"(毁)").append(u.kind==CampaignKind.PAC2||u.kind==CampaignKind.PAC3||u.kind==CampaignKind.ASM?"×"+u.ammo:"").append(' ');
         line(s,"部件 "+ammo.toString().trim());
+        if(NodeSites.eligible(n)||n.targets!=null)line(s,objectives(l,d,n));
         line(s,"战斗 "+(n.battleStart<0?"未开战":"已开战 "+(d.clock-n.battleStart)/20+" 秒，增援 "+n.dispatched+"/"+Math.max(0,n.reinforcementBudget))+" · 预备队 "+n.reserve);
         CampaignUnit near=d.units.values().stream().filter(u->u.alive()&&u.kind.mobile()).min(Comparator.comparingDouble(u->u.pos.distanceToSqr(pos))).orElse(null);
         if(near!=null){long live=d.units.values().stream().filter(u->u.alive()&&u.kind.mobile()&&!u.representation.equals("VIRTUAL")).count();

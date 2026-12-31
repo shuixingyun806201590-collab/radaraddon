@@ -202,7 +202,7 @@ public final class CampaignRuntime {
         List<Integer> open=new ArrayList<>();for(int f=0;f<d.regions.size();f++){int z=f;if(d.nodes.values().stream().filter(n->n.id!=self&&n.zone==z&&!n.depot()&&!n.temporary).count()<maxPerZone(d))open.add(f);}
         // Zones still missing their PAC / coastal battery come first.
         // ...unless such a zone keeps failing to yield a site (all sea / deny zones): then it no longer starves every other zone's build and rebuild.
-        List<Integer> missing=open.stream().filter(z->needed(d,z,self)!=null&&SITE_MISSES[z]<SITE_GIVE_UP).toList();
+        List<Integer> missing=open.stream().filter(z->(d.zoneCount()==1?singleNeeded(d,self):needed(d,z,self))!=null&&SITE_MISSES[z]<SITE_GIVE_UP).toList();
         List<Integer> pool=missing.isEmpty()?open:missing;
         return pool.isEmpty()?-1:pool.get(r.nextInt(pool.size()));
     }
@@ -380,6 +380,13 @@ public final class CampaignRuntime {
     /** 轰炸机挂载（用户 10-19：鱼雷、水雷、AGM 和炸弹四种随机）；空袭陆上基地固定用炸弹型（CampaignRaids）。 */
     static final String[] BOMBER_LOADOUTS={"default:il-28bomb","default:il-28torpedo","default:il-28mine","default:il-28AGM"};
     static final String BOMBER_RAID="default:il-28bomb",HELI_BLUEPRINT="default:rseji-AGM",HELI_FALLBACK="default:rseji";
+    static void disableObjectives(CampaignSavedData d,CampaignNode n){
+        n.disabled=true;
+        n.radarOffline=false;
+        n.recoverAt=Math.max(n.pacRepairAt,d.clock+d.config.ticks("recovery"));
+        d.setDirty();
+    }
+
     private static void updateNode(ServerLevel l,CampaignSavedData d,CampaignNode n){
         if(n.occupied>=0 || n.temporary && n.disabled)return;
         if((n.coastal() || CampaignPacCycle.manages(n)) && !n.temporary)ReliefColumn.request(l,d,n);
@@ -394,13 +401,14 @@ public final class CampaignRuntime {
                     d.setDirty();
                 }
                 if(n.battleStart>=0)CampaignReinforcements.end(n,d.clock,d.config);
-                // The airport reacts on loss of air defence. Only physical targets finish the node.
-                if(n.targets!=null && n.targets.resolved()){
+                if(NodeObjectives.cleared(n,radar!=null && !radar.alive())){
                     scuttle(l,d,n);
                     CampaignVehicles.abandon(l,d,n);
-                    n.disabled=true;
-                    n.recoverAt=Math.max(n.pacRepairAt,d.clock+d.config.ticks("recovery"));
-                    d.setDirty();
+                    disableObjectives(d,n);
+                    CampaignFront.contest(l,d,n);
+                }else if(CampaignPacCycle.manages(n) && n.pacRepairAt>=0 && d.clock>=n.pacRepairAt && d.clock%20==0){
+                    repairComponents(l,d,n);
+                    CampaignPacCycle.tick(d,n);
                 }
                 return;
             }

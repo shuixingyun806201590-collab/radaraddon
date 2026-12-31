@@ -92,7 +92,7 @@ public final class CampaignPacCycle {
             // A partial physical rebuild must not end the node's repair window.
             CampaignUnit radar = CampaignRuntime.component(d,n,CampaignKind.RADAR);
             if (d.clock < n.pacRepairAt || !alive2 || !alive3 || radar == null || !radar.alive()) return;
-            n.pacRepairAt = -1; n.pacEmptyAt = -1; d.setDirty();
+            n.pacRepairAt = -1; n.pacEmptyAt = -1; n.radarOffline = false; d.setDirty();
         }
         int rounds = (alive2 ? p2.ammo : 0) + (alive3 ? p3.ammo : 0);
         if (n.pacEmptyAt < 0 && rounds == 0) { n.pacEmptyAt = d.clock; d.setDirty(); }

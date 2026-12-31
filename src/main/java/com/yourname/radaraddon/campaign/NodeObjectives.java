@@ -45,6 +45,21 @@ final class NodeObjectives {
         for (NodeObjectiveSite s:sites) if (s.contains(x,z)) return true;
         return false;
     }
+    int builtCount() {
+        int count=0;
+        for (var site:sites) if (site.built) count++;
+        return count;
+    }
+    boolean hasLiveBuilding() {
+        for (var site:sites) if (site.built && !site.lost) return true;
+        return false;
+    }
+    // Only commissioned structures count. An unbuilt battery still needs its radar knocked out.
+    static boolean cleared(CampaignNode n,boolean radarDestroyed) {
+        if (n.targets!=null && n.targets.hasLiveBuilding()) return false;
+        if (!CampaignPacCycle.manages(n)) return n.radarOffline;
+        return n.pacRepairAt>=0 && (radarDestroyed || n.targets!=null && n.targets.builtCount()>0);
+    }
     boolean pending() {
         for (NodeObjectiveSite s:sites) if (!s.built && !s.blocked && s.attempt<LIMIT) return true;
         return false;

@@ -29,7 +29,32 @@ public final class NodeObjectiveChecks {
             }
         }
     }
+    private static void completion(){
+        var node=new CampaignNode();
+        node.type="RADAR";
+        node.radarOffline=true;
+        require(NodeObjectives.cleared(node,true),"radar outside placement range");
+        node.type="PAC";
+        node.radarOffline=false;
+        node.pacRepairAt=36000;
+        require(!NodeObjectives.cleared(node,false),"surviving radar allows repair");
+        require(NodeObjectives.cleared(node,true),"empty battery and radar lost");
+        node.targets=new NodeObjectives();
+        var sites=node.targets.sites;
+        sites[2].blocked=true;sites[3].attempt=NodeObjectives.LIMIT;
+        require(node.targets.builtCount()==0 && !node.targets.hasLiveBuilding(),"unbuilt slots");
+        require(!NodeObjectives.cleared(node,false) && NodeObjectives.cleared(node,true),"rejected slots are not buildings");
+        sites[0].built=sites[1].built=true;
+        sites[0].lost=true;
+        require(node.targets.builtCount()==2 && node.targets.hasLiveBuilding(),"second structure standing");
+        require(!NodeObjectives.cleared(node,true),"one more objective");
+        sites[1].lost=true;
+        require(!node.targets.resolved() && node.targets.pending() && NodeObjectives.cleared(node,false),"two of five suffice");
+        node.type="RADAR";node.radarOffline=true;node.pacRepairAt=-1;
+        require(NodeObjectives.cleared(node,true),"unfinished slots do not delay offline radar");
+    }
     public static void main(String[] args) {
+        completion();
         layouts();
         var data=new CampaignSavedData();
         var n=new CampaignNode();

@@ -17,7 +17,7 @@ import net.minecraft.world.level.levelgen.Heightmap;
  * or body cell, so even a partially committed first column can never be relocated.
  */
 final class NodeSiteWork {
-    private static final int MAX_WRITES = 96, MAX_READS = 512;
+    private static final int MAX_WRITES = 256, MAX_READS = 512;
     private static final long SLICE_NS = 1_800_000L;
     private static final int MAX_SLOPE = 18, ABOVE = 48, BELOW = 16;
     private static final int COLUMN = ABOVE + BELOW + 1;
@@ -43,7 +43,7 @@ final class NodeSiteWork {
         groundColumn = checkColumn = 0;
     }
 
-    private static boolean resident(ServerLevel level, int type, int cx, int cz) {
+    static boolean resident(ServerLevel level, int type, int cx, int cz) {
         if (!CampaignProtection.cityLive(level) || !level.getServer().isSameThread()) return false;
         int r = NodeDesign.radius(type);
         for (int a = (cx - r) >> 4; a <= (cx + r) >> 4; a++)
