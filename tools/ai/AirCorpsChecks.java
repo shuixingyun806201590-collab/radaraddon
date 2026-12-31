@@ -29,21 +29,23 @@ public final class AirCorpsChecks {
                     assert pair.quota(raw,corps)>=n && pair.quota(raw,corps)%n==0;
                 }
             }
-            assert pair.nextVehicle(true,true,true,true,pair.vehicleCap())==null;
+            assert pair.vehicleCap()==1;
+            assert pair.nextVehicle(true,true,true,true,1)==null;
+            assert pair.nextVehicle(true,true,true,true,2)==null;
             if(pair.has(CityCorps.MECHANIZED)){
                 assert CityDefense.N90.equals(pair.nextVehicle(true,true,true,true,0));
-                assert CityDefense.Z90.equals(pair.nextVehicle(false,true,true,true,1));
-                assert CityDefense.N90.equals(pair.nextVehicle(true,false,false,false,1));
-                assert pair.nextVehicle(false,false,false,false,1)==null;
+                assert CityDefense.Z90.equals(pair.nextVehicle(false,true,true,true,0));
+                assert CityDefense.N90.equals(pair.nextVehicle(true,false,false,false,0));
+                assert pair.nextVehicle(false,false,false,false,0)==null;
             }
         }
         var g=CityDefense.GROUND;
         assert g.total(15)==19 && CityDefense.MOBILE.total(15)==18 && CityDefense.GUARD.total(15)==11;
-        assert CityDefense.N54.equals(g.nextVehicle(false,false,true,false,2));
-        assert CityDefense.IFV.equals(g.nextVehicle(false,false,false,true,2));
+        assert CityDefense.N54.equals(g.nextVehicle(false,false,true,false,0));
+        assert CityDefense.IFV.equals(g.nextVehicle(false,false,false,true,0));
         assert CityDefense.N54.equals(CityDefense.MOBILE.nextVehicle(true,true,true,true,0));
-        assert CityDefense.IFV.equals(CityDefense.MOBILE.nextVehicle(false,false,false,true,1));
-        assert CityDefense.GUARD.nextVehicle(false,false,true,true,1)==null;
+        assert CityDefense.IFV.equals(CityDefense.MOBILE.nextVehicle(false,false,false,true,0));
+        assert CityDefense.GUARD.nextVehicle(false,false,true,true,0)==null;
         long[] slots=CityDefense.trackPair(new long[0],10,11,12);
         slots=CityDefense.trackPair(slots,50,0,12);
         assert slots[2]==3650 && slots[3]==0;

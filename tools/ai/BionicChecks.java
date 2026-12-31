@@ -48,11 +48,12 @@ public final class BionicChecks {
             assert total>=pair.total(raw-1) && total<=Math.max(raw,pair.total(1));
             assert pair.subquota(raw,SPIDER_HERDER)/5==pair.subquota(raw,ASH_FOG_WALKER)/6;
         }
-        assert HUNTER.vehicleCap()==2 && HUNTER.sharedMotor();
+        assert HUNTER.vehicleCap()==1 && HUNTER.sharedMotor();
         assert S50.equals(HUNTER.nextVehicle(true,false,true,false,0));
-        assert N54.equals(HUNTER.nextVehicle(false,false,true,false,1));
-        assert IFV.equals(HUNTER.nextVehicle(false,false,false,true,1));
-        assert HUNTER.nextVehicle(false,true,false,false,1)==null;
+        assert N54.equals(HUNTER.nextVehicle(false,false,true,false,0));
+        assert IFV.equals(HUNTER.nextVehicle(false,false,false,true,0));
+        assert HUNTER.nextVehicle(false,true,false,false,0)==null;
+        assert HUNTER.nextVehicle(true,true,true,true,1)==null;
         assert HUNTER.nextVehicle(true,true,true,true,2)==null;
         long[] slot=trackPair(new long[0],0,99,0);
         assert Arrays.equals(slot,trackPair(slot,25,99,0));

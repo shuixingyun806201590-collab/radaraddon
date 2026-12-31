@@ -5,6 +5,7 @@ import com.yourname.radaraddon.ai.ground.GroundDriveIntent;
 import com.yourname.radaraddon.ai.ground.GroundNavGoto;
 import com.yourname.radaraddon.ai.ground.GroundPilots;
 import com.yourname.radaraddon.ai.ground.GroundRoadNet;
+import com.yourname.radaraddon.ai.ground.body.GroundTankSpawner;
 import com.yourname.radaraddon.ai.ground.guards.GroundGuardCombat;
 import com.yourname.radaraddon.campaign.front.FrontPressure;
 import com.yourname.radaraddon.campaign.soldier.FrontPlatoon;
@@ -80,8 +81,14 @@ final class CityRoadPatrols {
     }
 
     private static boolean aboard(ServerLevel l,CityRoadPatrol p) {
-        for (var t:p.tanks) if (t!=null && t.id>0 && aboard(l,t.id)) return true;
+        for (var t:p.tanks) if (t!=null && aboard(l,t)) return true;
         return false;
+    }
+
+    static boolean aboard(ServerLevel l,FrontTank t) {
+        // Assembly can have a rider before finished() copies the hull id into the patrol slot.
+        long id=t.build==null?t.id:GroundTankSpawner.shipId(t.build);
+        return id>0 && aboard(l,id);
     }
 
     static boolean aboard(ServerLevel l,long id) {
@@ -90,6 +97,11 @@ final class CityRoadPatrols {
                 && l.getServer().getPlayerList().getPlayer(player.getUUID()) == player &&
                 (VsPhysics.shipId(VsPhysics.seatedShip(player))==id || CampaignPlayerShip.of(player)==id)) return true;
         return false;
+    }
+
+    static boolean suspended(ServerLevel level,CampaignSavedData d,int town) {
+        // A saved siege can precede the rebuilt city and its first siege tick.
+        return CampaignCitySiege.besieged(town) || CampaignCitySiege.running(level,d,town);
     }
 
     void tick(ServerLevel level,CampaignSavedData d) {
@@ -105,10 +117,11 @@ final class CityRoadPatrols {
             if ((p==null || !p.active()) && i%2 != (now/10)%2) continue;
             boolean exists=cities.state[i]==CampaignCityData.BUILT;
             boolean friendly=siege.taken.contains(i);
+            boolean besieged=(exists || p!=null) && suspended(level,d,i);
             boolean changed=p!=null && (!exists || cities.seed[i]!=p.seed || friendly!=p.home);
-            if (p!=null && (changed || p.retiring || !running)) {
+            if (p!=null && (changed || p.retiring || !running || besieged)) {
                 if (p.active()) {
-                    if (aboard(level,p)) {
+                    if (!besieged && aboard(level,p)) {
                         if (p.troops!=null) p.troops.close();
                         p.troops=null;
                         for (var t:p.tanks) if (t!=null && t.present(level)) FriendlyArmor.frontExit(t);
@@ -119,7 +132,7 @@ final class CityRoadPatrols {
                 }
                 if (changed) { rows[i]=p=null; d.setDirty(); }
             }
-            if (!running || !exists) continue;
+            if (!running || !exists || besieged) continue;
             if (p!=null && p.state==CityPatrolState.WIPED) {
                 if (clock<p.supply) continue;
                 rows[i]=p=null;
@@ -261,7 +274,7 @@ final class CityRoadPatrols {
             p.standby[i]=false;
             p.retry=now+20;
             p.turn++;
-            if (CityPatrolPads.build(l,p,i,player,team)) {
+            if (CityPatrolPads.build(l,d,p,i,player,team)) {
                 announce(p,"armor "+i);
             } else if(CityHeavy.heavy(p.model(i))){
                 p.standby[i]=true;
@@ -416,6 +429,11 @@ final class CityRoadPatrols {
         for (int j=0;j<2;j++) {
             var t=p.tanks[j];
             if (t==null) continue;
+            // Keep only the occupied hull until its passengers leave.
+            if (aboard(l,t)) {
+                if (t.present(l)) FriendlyArmor.frontExit(t);
+                continue;
+            }
             if (t.finished(l,false,t.owner,t.team,p.parked[j])) complete(d,p,j,t);
         }
         if (!p.active()) {

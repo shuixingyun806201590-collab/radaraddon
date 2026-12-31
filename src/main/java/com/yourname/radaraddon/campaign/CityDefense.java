@@ -47,7 +47,7 @@ public enum CityDefense {
         CityCorps corps=owner(template.order);
         return corps==null?0:quota(raw,corps)/corps.strength()*template.size();
     }
-    int vehicleCap(){return this==GROUND?3:2;}
+    int vehicleCap(){return 1;}
     boolean sharedMotor(){return this==GROUND || this==HUNTER;}
     static final String N1000="radaraddon:n1000";
     static final String S50="radaraddon:s50";

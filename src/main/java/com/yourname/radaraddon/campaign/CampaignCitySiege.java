@@ -23,7 +23,6 @@ import com.yourname.radaraddon.campaign.siege.SiegeZone;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import com.yourname.radaraddon.radionet.AirSupportOps;
-import com.yourname.radaraddon.ai.tac.GaSupport;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -139,7 +138,6 @@ public final class CampaignCitySiege {
         TOWN.clear();
         RECENT_IN.clear();
         IDLE.clear();
-        AIR_CONTACTS.clear();
         AIR.clear();
         CityAirlift.reset();
         FORCED.clear();
@@ -524,7 +522,6 @@ public final class CampaignCitySiege {
         CityDefense pair=defense(l,slot);
         if(pair==null)return;
         int live=CampaignSiegeTanks.BOARD.liveTanks(slot);
-        if(pair.has(CityCorps.MECHANIZED) && live>=pair.vehicleCap()-1 && !city.foe.heavy(city))return;
         int open=(pair.has(CityCorps.MECHANIZED)?
                 (board.guardReady(0,d.clock) && d.clock>=d.heavy.due(slot,"n1000")?1:0)+(board.guardReady(1,d.clock)?1:0):0)
                 +(pair.has(CityCorps.BIONIC) && board.guardReady(0,d.clock) && d.heavy.free(l,d,slot,"s50")?1:0)
@@ -574,6 +571,11 @@ public final class CampaignCitySiege {
         }
         sd.siege.put(slot,city.pack());
         saveLayout(sd,slot,sec);
+        // Drop the extra capture-triggered air wave before a restored city can dispatch it.
+        var campaign=CampaignSavedData.get(l);
+        campaign.air.finish(l,campaign,slot);
+        for(var u:campaign.units.values())if(u.group==group(slot) && u.alive() && interceptor(u)
+                && !CampaignWreck.falling(u)){u.task="RETURN";u.hostile=null;}
         if(!city.conquest)CampaignBridgehead.restored(slot,cd.seed[slot],city);
         CITY[slot] = city;
         if (!HOUSES.containsKey(slot)) {
@@ -700,7 +702,7 @@ public final class CampaignCitySiege {
 
     // ---------------- the running siege ----------------
 
-    private static void defenseStep(ServerLevel l,CampaignSavedData d,CampaignSiegeData sd,int slot,SiegeCity city,SiegeSectors sec,SiegeTally tally,int live){
+    private static void defenseStep(ServerLevel l,CampaignSavedData d,CampaignSiegeData sd,int slot,SiegeCity city,SiegeSectors sec,SiegeTally tally){
         var raid=sd.raid;
         int left=raid.remaining--;
         int phase=CampaignNuke.phase(l,slot);
@@ -708,15 +710,8 @@ public final class CampaignCitySiege {
         int lost=0;
         for(int k=0;k<city.sectors;k++){
             var cap=city.cap[k];
-            int old=cap.holder;
             cap.step(tally.players[k],tally.enemies[k],SiegeCapture.BASE,1);
-            if(cap.holder==SiegeCapture.FOE){
-                lost++;
-                if(phase==0 && old!=cap.holder && live<3 && tankOrders.size()<4){
-                    var z=sec.zones.get(k);
-                    tankOrders.addLast(new CampaignSiegeTankOrder(slot,1,k,z.x+.5,z.z+.5,d.clock));live++;
-                }
-            }
+            if(cap.holder==SiegeCapture.FOE)lost++;
         }
         if(lost==city.sectors || left<=1){
             boolean won=lost<city.sectors;
@@ -741,9 +736,6 @@ public final class CampaignCitySiege {
                 Vec3 approach=new Vec3(cd.x[slot]+radius*Math.cos(angle),z.level,cd.z[slot]+radius*Math.sin(angle));
                 RegionOrders.remoteGroups(l).wave(l,slot,approach,new Vec3(z.x+.5,z.level,z.z+.5),template);
                 available-=count;
-            }
-            if(phase==0 && left%450==0)for(int k=0;k<city.sectors;k++)if(city.cap[k].holder==SiegeCapture.OURS){
-                d.air.take(l,d,slot,k,sec.zones.get(k));break;
             }
         }
         com.yourname.radaraddon.campaign.soldier.SiegePosts.step(l,slot,sec,city,players(l,d,centre(CampaignCityData.get(l),slot),CampaignCityData.get(l).radius[slot]+NEAR),d.clock);
@@ -794,7 +786,7 @@ public final class CampaignCitySiege {
         }
         here.forEach((id,n)->town.merge(id,n,Integer::sum));
         board.credits(slot,town,recent,true);
-        int liveTanks=0,contact=0;
+        int contact=0;
         int[] ourArmor=new int[city.sectors],theirArmor=new int[city.sectors];
         Set<Long> counted=new HashSet<>();
         FriendlyArmor.remoteTanks(l,t->{
@@ -810,7 +802,6 @@ public final class CampaignCitySiege {
         for (CampaignUnit u : d.units.values()) {
             if (!u.alive()) continue;
             if (u.kind == CampaignKind.ARMOR && CampaignFront.flat(u.pos, c) <= r + NEAR) {
-                liveTanks++;
                 if(!u.awaitingLift && !u.shell && (u.live() && counted.add(u.shipId)
                         || u.shipId==0 && "VIRTUAL".equals(u.representation)))
                     armor(l,sec,u.pos,u.blueprint,tally.enemies,theirArmor);
@@ -845,7 +836,7 @@ public final class CampaignCitySiege {
         LAST_E[slot] = tally.enemies;
         if(sd.raid.defending(slot)){
             CampaignBridgehead.end(slot);
-            defenseStep(l,d,sd,slot,city,sec,tally,liveTanks);
+            defenseStep(l,d,sd,slot,city,sec,tally);
             return;
         }
         boolean fighting=java.util.Arrays.stream(tally.players).sum()>0;
@@ -892,7 +883,6 @@ public final class CampaignCitySiege {
                     OperationBoard.get(l).firstTake(slot,s);
                     DispatchWire.town(l,slot,"advance",DispatchWire.unit(l,recent.get(s),"我方突击队"),
                             "推进至"+sec.zones.get(s).name());
-                    if(CampaignNuke.phase(l,slot)==0)d.air.take(l,d,slot,s,sec.zones.get(s));
                     pay(l,d,slot,"take:"+s,Math.round(city.clock),recent.get(s),ev[2]);
                     all(l, "§9[攻城] " + townName(cd, slot) + "：拿下" + sec.zones.get(s).name() + (ev[2] > 0 ? "（+" + ev[2] + " 券）" : ""));
                     RadarAddonMod.LOGGER.info("[Siege] town {} sector {} taken ({} cheques)", slot, s, ev[2]);
@@ -931,7 +921,6 @@ public final class CampaignCitySiege {
         if (won && sd.taken.add(slot)) sd.fronts.capture(slot);
         sd.territory.sync(sd);
         sd.interceptor[slot]=0;
-        for(var u:d.units.values())if(u.group==group(slot))AIR_CONTACTS.remove(u.id);
         sd.siege.remove(slot);
         sd.setDirty();
         com.yourname.radaraddon.campaign.soldier.FieldWorks.finish(l,slot);
@@ -953,7 +942,7 @@ public final class CampaignCitySiege {
         SiegeInfantry.suppress(l,slot);
         SiegeInfantry.clear(slot);
         AirSupportOps.endCity(l,slot);
-        CampaignSiegeTanks.escort(l,d,slot,null,null);
+        CampaignSiegeTanks.escort(l,d,slot);
         CampaignCityFlak.forget(slot);
     }
 
@@ -1191,30 +1180,6 @@ public final class CampaignCitySiege {
             case "jet" -> "default:"+AirSupportOps.BLUEPRINTS.get(1);
             default -> null;
         };
-    }
-
-    private static void alliedSupport(ServerLevel l,CampaignSavedData d,SiegeCity city,List<ServerPlayer> here,boolean incoming){
-        int slot=city.zone;
-        ServerPlayer observer=here.isEmpty()?null:here.get(0);
-        if(observer==null)for(ServerPlayer p:l.players())if(!p.isSpectator() && p.isAlive()
-                && !(p instanceof net.minecraftforge.common.util.FakePlayer)){observer=p;break;}
-        CampaignSiegeTanks.escort(l,d,slot,city,observer);
-        var cmd=city.ours;
-        if(observer==null || cmd.nextAir>city.clock)return;
-        boolean heli=false,jet=false;
-        for(var s:AirSupportOps.all())if(s.cityMission==slot){
-            if(s.driver==GaSupport.HELI)heli=true;else jet=true;
-        }
-        int kind=SiegeDirector.support(cmd,city.clock,incoming,heli,jet);
-        if(kind<0)return;
-        String team=com.yourname.radaraddon.compat.taov.TaovFactionBridge.teamKey(observer);
-        if(team==null || team.isBlank())return;
-        String key=kind==SiegeDirector.JET?AirCorps.JETS.get(0):kind==SiegeDirector.AA_HELI?AirCorps.AA:AirCorps.HELIS.get(0);
-        Vec3 aim=point(slot,cmd.focus);
-        Vec3 from=new Vec3(city.friendlyHqX+.5,aim.y+(kind==SiegeDirector.JET?120:45),city.friendlyHqZ+.5);
-        if(!l.hasChunkAt(BlockPos.containing(from)))from=CampaignIntel.playerPos(observer).add(0,kind==SiegeDirector.JET?120:45,0);
-        AirSupportOps.coverCity(l,slot,team,key,kind==SiegeDirector.JET?GaSupport.GA:GaSupport.HELI,from,aim);
-        cmd.nextAir=city.clock+Math.max(18,CampaignSiegeData.frontInterval(l,slot,true,1500)/20.);
     }
 
     /** The town is under siege right now. */
@@ -1551,7 +1516,6 @@ public final class CampaignCitySiege {
         for(var p:inTown)if(CampaignIntel.airborne(l,p))in.playersFlying=true;
         city.director.step(in,1);
         if(phase!=0)return;
-        if(airborne(l,slot))patrol(l,d,cd,slot);
         requestVehicle(l,d,slot,city,sec);
         var cmd=city.foe;
         Vec3 aim=point(slot,cmd.focus);
@@ -1567,7 +1531,6 @@ public final class CampaignCitySiege {
             if(u.kind==CampaignKind.HELI)heli=true;
             else if(fixedWing(u) && !interceptor(u))jet=true;
         }
-        alliedSupport(l,d,city,inTown,heli || jet);
         int kind=SiegeDirector.support(cmd,city.clock,in.playersFlying,heli,jet);
         if(kind<0)return;
         cmd.nextAir=city.clock+Math.max(18,CampaignSiegeData.frontInterval(l,slot,false,1500)/20.0);
@@ -1579,67 +1542,15 @@ public final class CampaignCitySiege {
     }
 
     private static final String CAP_INTERCEPTOR=CampaignSiege.BLUEPRINT[1];
-    private static final Map<UUID,Long> AIR_CONTACTS=new HashMap<>();
     static boolean interceptor(CampaignUnit u){
         return u!=null && siegeSlot(u)>=0 && CAP_INTERCEPTOR.equals(u.blueprint);
     }
-    static long interceptTarget(ServerLevel l,CampaignUnit u){
-        if(!directedFlight(u) || !"ENGAGE".equals(u.task))return 0;
-        long id=AIR_CONTACTS.getOrDefault(u.id,0L);
-        if(id<=0 || id==u.shipId)return 0;
-        if(u.hostile!=null){
-            var p=l.getServer().getPlayerList().getPlayer(u.hostile);
-            return p!=null && p.serverLevel()==l && CampaignIntel.airborne(l,p)
-                && CampaignIntel.airTargetShip(l,p)==id && participant(p)?id:0;
-        }
-        for(var s:AirSupportOps.all())if(s.cityMission==siegeSlot(u) && s.shipId==id)return id;
-        return 0;
-    }
-    private static void patrol(ServerLevel l,CampaignSavedData d,CampaignCityData cd,int slot){
-        var data=CampaignSiegeData.get(l);
-        long now=l.getGameTime(),timer=data.interceptor[slot];
-        Vec3 center=new Vec3(cd.x[slot]+.5,cd.ey[slot],cd.z[slot]+.5);
-        CampaignUnit active=null;
-        for(var u:d.units.values())if(u.group==group(slot) && interceptor(u)){
-            if(!u.alive() || CampaignWreck.falling(u) || "RETURN".equals(u.task)){AIR_CONTACTS.remove(u.id);continue;}
-            active=u;break;
-        }
-        if(active==null){
-            if(timer<0){data.interceptor[slot]=now+2100;data.setDirty();}
-            else if(now>=timer)fly(l,d,cd,slot,JET,center,true);
-            return;
-        }
-        if(timer!=-1){data.interceptor[slot]=-1;data.setDirty();}
-        double range=1800;
-        long target=0;
-        active.hostile=null;
-        Vec3 at=center.add(0,225,0);
-        for(var p:l.players()){
-            if(!participant(p) || d.air.protectedPlayer(d,p) || !CampaignIntel.airborne(l,p))continue;
-            long id=CampaignIntel.airTargetShip(l,p);
-            Vec3 pos=CampaignIntel.playerPos(p);
-            double r=CampaignFront.flat(pos,center);
-            if(id>0 && r<=range){target=id;at=pos;active.hostile=p.getUUID();range=r;}
-        }
-        if(target==0)for(var s:AirSupportOps.all())if(s.cityMission==slot && s.shipId>0){
-            Object ship=VsPhysics.loadedShipById(l,s.shipId);
-            if(ship==null)continue;
-            Vec3 pos=VsPhysics.worldPos(ship);
-            double r=CampaignFront.flat(pos,center);
-            if(pos.y>center.y+10 && r<=range){target=s.shipId;at=pos;range=r;}
-        }
-        active.task=target>0?"ENGAGE":"REINFORCE";
-        active.lastKnown=at;active.lastSeen=d.clock;
-        if(target>0){active.trackSeen=d.clock;AIR_CONTACTS.put(active.id,target);}
-        else AIR_CONTACTS.remove(active.id);
-    }
+    // Retired patrols from old saves must not reacquire a combat target on their way out.
+    static long interceptTarget(ServerLevel l,CampaignUnit u){return 0;}
 
     /** One siege aircraft, owned by the nearest intact node, entering ENTRY_R out on a random bearing, sent at the town (as
      *  CampaignFront.aim does for a stronghold). */
     private static void fly(ServerLevel l, CampaignSavedData d, CampaignCityData cd, int slot, int type, Vec3 c) {
-        fly(l,d,cd,slot,type,c,false);
-    }
-    private static void fly(ServerLevel l, CampaignSavedData d, CampaignCityData cd, int slot, int type, Vec3 c,boolean cap) {
         // The unit's home node: the nearest still standing, else (11-09: late in a campaign, at the capital, every node may be down,
         // and the order then vanished without a word) the nearest of any - only the unit's bookkeeping hangs on it (S5's defenders do
         // the same, CampaignSiegeTanks.owner).
@@ -1663,15 +1574,10 @@ public final class CampaignCitySiege {
         Vec3 at;
         if (k == CampaignKind.HELI) at = new Vec3(c.x + Math.cos(a) * CampaignFront.ENTRY_R, base + CampaignRuntime.HELI_ALT, c.z + Math.sin(a) * CampaignFront.ENTRY_R);
         else { double[] p = SiegeAirEntry.order(c.x, c.z, base, a, l.random.nextDouble()); at = new Vec3(p[0], p[1], p[2]); }   // 1.5-3 km out, 220 up
-        if(PatrolAir.blocked(d,cap?CAP_INTERCEPTOR:air && k!=CampaignKind.HELI ? AirCorps.JETS.get(0)
+        if(PatrolAir.blocked(d,air && k!=CampaignKind.HELI ? AirCorps.JETS.get(0)
                 : CampaignSiege.blueprint(type,d.nextId)))return;
         CampaignUnit u = CampaignRuntime.newUnit(d, from, k, at);
-        if(cap){
-            u.blueprint=CAP_INTERCEPTOR;
-            var data=CampaignSiegeData.get(l);
-            data.interceptor[slot]=-1;
-            data.setDirty();
-        }else if(air){
+        if(air){
             if(k==CampaignKind.HELI) CampaignSiegeData.get(l).observeHelicopter(slot,true,l.getGameTime());
             if(type==AA_HELI)u.blueprint=AirCorps.AA;
             else {

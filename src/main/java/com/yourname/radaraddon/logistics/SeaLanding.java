@@ -134,6 +134,7 @@ public final class SeaLanding {
             if (launch && now < FastCd.deadline(level, post.nextLanding, WAVE_TICKS)) continue;
             int count = 0;
             for (var u : post.pool.values()) {
+                if (u.type() != 0) continue;
                 if (available(post,u)) count++;
                 if (!launch && (count > 0 || onBeach(u, sx, sz))) return true;
             }
@@ -142,7 +143,7 @@ public final class SeaLanding {
             int attempt = post.landingAttempt++;
             int index = Math.floorMod(attempt, count);
             for (var u : post.pool.values()) {
-                if (!available(post,u) || index-- != 0) continue;
+                if (u.type() != 0 || !available(post,u) || index-- != 0) continue;
                 Vec3 from = pad(level, sx, sz, attempt / count);
                 if (from == null || !Supplies.launch(level, post, u, from, new Vec3(x + .5, from.y, z + .5))) break;
                 launched(book, post, u, from, sx, sz, now);

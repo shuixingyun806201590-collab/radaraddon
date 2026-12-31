@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.campaign;
 
 import com.yourname.radaraddon.campaign.siege.SiegeSectors;
+import com.yourname.radaraddon.campaign.siege.SiegeTankPlan;
 import com.yourname.radaraddon.campaign.siege.SiegeTankTown;
 import com.yourname.radaraddon.campaign.siege.SiegeZone;
 import java.util.List;
@@ -36,15 +37,24 @@ public final class CampaignSpawnChecks {
         check(s.spawn(town,0,0)&&s.live==1&&s.d.units.size()==1,"spawn");
         var u=s.d.units.values().iterator().next();
         check(u.kind==CampaignKind.ARMOR&&CityDefense.N54.equals(u.blueprint)&&CampaignSiegeTanks.siege(u),"active defender");
-        check(!s.spawn(town,0,0)&&s.d.units.size()==1,"no fallback on exhausted readiness");
+        check(!s.tankReady&&!s.spawn(town,0,0)&&s.d.units.size()==1,"no fallback on exhausted readiness");
         s.ifvReady=true;
-        check(s.spawn(town,0,0)&&s.live==2,"second defender");
+        long nextId=s.d.nextId;
+        check(!s.spawn(town,0,0)&&s.live==1&&s.ifvReady&&s.d.units.size()==1&&s.d.nextId==nextId,
+                "same town refuses a second defender without spending the IFV or id");
+        var other=new SiegeTankTown(2,town.sectors);
+        s.activeTown=other.zone;
+        s.live=0;
+        check(s.spawn(other,0,0)&&s.live==1&&!s.ifvReady&&s.d.units.size()==2,"empty second town admits IFV");
         var ifv=s.d.units.values().stream().filter(v->CityDefense.IFV.equals(v.blueprint)).findFirst().orElseThrow();
         check(ifv.kind==CampaignKind.ARMOR&&!ifv.awaitingLift&&"ifv8".equals(CampaignGroundTanks.hullModel(ifv)),"IFV chassis");
+        check(SiegeTankPlan.zoneOf(u.group)==town.zone&&SiegeTankPlan.zoneOf(ifv.group)==other.zone,"distinct town bindings");
         check(u.kind.ordinal()==14&&CampaignKind.SMERCH.ordinal()==15&&CampaignKind.TRUCK.ordinal()==16,"packet ids");
         var t=u.save();
         var loaded=CampaignUnit.load(t);
-        check(loaded.kind==u.kind&&loaded.blueprint.equals(u.blueprint)&&loaded.awaitingLift,"active save reload");
+        check(loaded.kind==u.kind&&loaded.blueprint.equals(u.blueprint)&&!u.awaitingLift&&!loaded.awaitingLift,"active ground save reload");
+        t.putBoolean("awaitingLift",true);
+        check(CampaignUnit.load(t).awaitingLift,"legacy pending N54 save reload");
         check("ARMOR".equals(t.getString("kind")),"new save");
         t.putString("kind","T72");
         for(String key:List.of(CityDefense.N54,CityDefense.N90,CityDefense.Z90,CityDefense.S50,CityDefense.N1000,CityDefense.IFV)){

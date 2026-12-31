@@ -45,6 +45,7 @@ final class LiftFlight {
     }
     boolean active(){return !gone && position!=null;}
     boolean friendly(){return side<0;}
+    boolean cityDrop(){return friendly() && !cargo.isEmpty() && cargo.get(0).people>0 && cargo.get(0).town>=0;}
     boolean aboard(){for(var c:cargo)if(c.state==ABOARD)return true;return false;}
     void destroy(ServerLevel l) {
         destroy(l,true);
@@ -112,7 +113,8 @@ final class LiftFlight {
         if(plane!=null && range>2600 && !combat && (!loaded || CampaignLift.observer(l,zone)==null))unload(l);
         boolean attempted=false;
         Vec3 last=position;
-        if(plane==null && !failedStage && nearest!=null && (range<1750 || combat)
+        // City infantry keeps its virtual flight, release timing and descent without a transport hull.
+        if(!cityDrop() && plane==null && !failedStage && nearest!=null && (range<1750 || combat)
                 && cargo.stream().anyMatch(c->c.state==ABOARD && (c.unit!=null || c.people>0
                 || CampaignSiegeData.get(l).fronts.battle.admitsCargo(c.key)))
                 && CampaignShell.physics(d)<d.config.get("live_limit")){

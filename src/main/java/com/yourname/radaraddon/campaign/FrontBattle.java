@@ -32,12 +32,19 @@ final class FrontBattle {
         }
         return false;
     }
+    // Only the perimeter explicitly attached to this town. Ordinary borders and drills stay independent.
+    static boolean siege(ServerLevel l,FrontSector area){
+        int town=area.edge().city();
+        return town>=0 && !area.edge().drill() && CityRoadPatrols.suspended(l,CampaignSavedData.get(l),town);
+    }
+
     private void allocate(ServerLevel l,CampaignSavedData d,long time){
         for(var row:armor.values())row.observe(null,null);
         int available=d.encounters.armorRoom();
         int rank=0;
         boolean occupied=hasHeavy();
         for(var area:wanted){
+            if(siege(l,area))continue;
             var pair=active.get(area);
             var row=armor.computeIfAbsent(area.key(),ignored->new FrontTanks());
             int limit=FrontArmor.allocation(rank++,wanted.size(),available,time);
@@ -299,7 +306,7 @@ final class FrontBattle {
             var areas=new ArrayList<>(active.keySet());
             for(int i=0;i<areas.size();i++){
                 var area=areas.get(Math.floorMod(waveTurn++,areas.size()));
-                if(area.edge().drill())continue;
+                if(area.edge().drill() || siege(l,area))continue;
                 int k=(area.from()+area.to())/2,m=area.line(k,area.edge().home());
                 int x=area.edge().x(k,m),z=area.edge().z(k,m);
                 int y=CampaignVillages.surface(l,x,z);
@@ -313,7 +320,9 @@ final class FrontBattle {
             workAt=time+4;
             var rows=new ArrayList<>(active.keySet());
             for(int n=0;n<rows.size();n++){
-                var row=armor.get(rows.get(Math.floorMod(armorTurn++,rows.size())).key());
+                var area=rows.get(Math.floorMod(armorTurn++,rows.size()));
+                if(siege(l,area))continue;
+                var row=armor.get(area.key());
                 if(row!=null && row.allocated() && CampaignBudget.take()
                         && row.work(l,d,cd,time,d.encounters.admitArmor()))break;
             }

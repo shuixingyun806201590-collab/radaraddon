@@ -27,11 +27,10 @@ final class CampaignSiegeSpawner implements SiegeTankSpawner {
 		if (owner == null) return false;
 		Vec3 at = new Vec3(town.seedX[in], town.seedY(in), town.seedZ[in]);   // 11-12 audit: a quarter's seed has no street level (was y 1)
         String key;
-        if(town.zone==activeTown && defense!=null){
+        if(town.zone==activeTown && defense!=null && live<defense.vehicleCap()){
             boolean spider=defense.has(CityCorps.BIONIC);
             boolean heavy=battle==null || battle.foe.heavy(battle);
             boolean mechanized=defense.has(CityCorps.MECHANIZED);
-            if(battle!=null && mechanized && nReady && !heavy && live>=defense.vehicleCap()-1)return false;
             boolean ready=nReady && (spider ? heavy && d.heavy.free(level,d,activeTown,"s50")
                     : !mechanized || heavy && d.clock>=d.heavy.due(activeTown,"n1000"));
             key=defense.nextVehicle(ready,zReady,tankReady,ifvReady,live);

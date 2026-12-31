@@ -372,8 +372,8 @@ final class FrontTanks {
             }
             var v=slots[i];
             // Returning a hull to the pool must never take a seated player with it.
-            boolean aboard=v!=null && !wanted && v.id>0 && v.fielded && CityRoadPatrols.aboard(l,v.id);
-            if(v!=null && v.finished(l,wanted || aboard,aboard?v.owner:wanted?observer.getUUID():null,aboard?v.team:team,parked[i])){
+            if(v!=null && !wanted && CityRoadPatrols.aboard(l,v)){keep=true;continue;}
+            if(v!=null && v.finished(l,wanted,wanted?observer.getUUID():null,team,parked[i])){
                 AmmoChunkLeases.release(l,v.token);
                 if(v.lost)loss(i,v.death>=0?v.death:time);
                 if(v.lost || retiring){

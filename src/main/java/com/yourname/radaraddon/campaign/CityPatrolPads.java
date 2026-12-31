@@ -105,7 +105,7 @@ final class CityPatrolPads {
         return best;
     }
 
-    static boolean build(ServerLevel l,CityRoadPatrol p,int i,net.minecraft.server.level.ServerPlayer viewer,String team) {
+    static boolean build(ServerLevel l,CampaignSavedData d,CityRoadPatrol p,int i,net.minecraft.server.level.ServerPlayer viewer,String team) {
         String model=p.model(i);
         var bp = GroundTankSpawner.blueprint(l,model);
         var axis = p.axis();
@@ -134,8 +134,10 @@ final class CityPatrolPads {
         p.tanks[i] = v;
         if(bp.stalker()){
             v.build.dropHeight(height);
-            v.build.streetCheck(()->!p.retiring && p.tanks[i]==v && HeavySite.recheck(l,pad,yaw,height));
-        }else v.build.streetCheck(() -> !p.retiring && p.tanks[i] == v && pad.equals(heavy?HeavySite.check(l,point,bp,yaw,false):pad(l,point,bp,yaw)));
+            v.build.streetCheck(()->!p.retiring && p.tanks[i]==v && !CityRoadPatrols.suspended(l,d,p.town)
+                    && HeavySite.recheck(l,pad,yaw,height));
+        }else v.build.streetCheck(() -> !p.retiring && p.tanks[i] == v && !CityRoadPatrols.suspended(l,d,p.town)
+                && pad.equals(heavy?HeavySite.check(l,point,bp,yaw,false):pad(l,point,bp,yaw)));
         return true;
     }
 

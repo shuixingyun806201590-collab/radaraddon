@@ -93,6 +93,7 @@ public final class FrontReserve {
                 }
             }
             var area=entry.getKey();
+            if(FrontBattle.siege(l,area))continue;
             if(count[0]+count[1]<8 && !armor.containsKey(area.key()))continue;
             var row=armor.computeIfAbsent(area.key(),key->new FrontTanks());
             if(row.allocated())continue;

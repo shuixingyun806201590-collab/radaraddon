@@ -93,6 +93,7 @@ final class PatrolAir {
     }
     static void tick(ServerLevel level,CampaignSavedData d,CampaignUnit u){
         var p=d.patrols.rows[u.supportTown];
+        if(!"RETURN".equals(u.task) && CityRoadPatrols.suspended(level,d,u.supportTown))u.task="RETURN";
         if(!"RETURN".equals(u.task)&&d.clock%20==0){
             var viewer=u.hostile==null?null:level.getServer().getPlayerList().getPlayer(u.hostile);
             if(!d.air.fighterPermitted(level,d,u,viewer))u.task="RETURN";

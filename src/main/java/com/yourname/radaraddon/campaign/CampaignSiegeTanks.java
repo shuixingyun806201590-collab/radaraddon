@@ -1,9 +1,6 @@
 package com.yourname.radaraddon.campaign;
 
 import com.yourname.radaraddon.RadarAddonMod;
-import com.yourname.radaraddon.ai.ground.body.GroundTankSpawner;
-import com.yourname.radaraddon.campaign.siege.SiegeCity;
-import net.minecraft.core.BlockPos;
 import com.yourname.radaraddon.campaign.siege.SiegeSpotCheck;
 import com.yourname.radaraddon.campaign.siege.SiegeTankBoard;
 import com.yourname.radaraddon.campaign.siege.SiegeTankGoal;
@@ -161,7 +158,7 @@ public final class CampaignSiegeTanks {
 			int what = SiegeTankStay.outOfTown(here, off, t.radius, real, nearest(watchers, u.pos.x, u.pos.z));
 			if (what == SiegeTankStay.BACK) {
 				long wasX = Math.round(u.pos.x), wasZ = Math.round(u.pos.z);
-				if (CampaignGroundTanks.reanchor(l, d, u, seed))
+				if (!occupied(l,u) && CampaignGroundTanks.reanchor(l, d, u, seed))
 					RadarAddonMod.LOGGER.info("[Siege] S5 town {} defender {} was out of town at {},{} ({} m from the centre, {}): back on sector {} seed {},{}",
 							t.zone, u.contact, wasX, wasZ, Math.round(off), real ? "real hull deleted" : "virtual", s,
 							Math.round(seed.x), Math.round(seed.z));
@@ -283,74 +280,41 @@ public final class CampaignSiegeTanks {
         return best;
     }
 
-    static void escort(ServerLevel l,CampaignSavedData d,int slot,SiegeCity city,ServerPlayer observer){
+    // Only legacy escorts enter this path. Keep the record until the hull has actually left.
+    static void escort(ServerLevel l,CampaignSavedData d,int slot){
         var sd=CampaignSiegeData.get(l);
         var tank=sd.escorts.get(slot);
-        boolean active=city!=null && !city.won() && !city.lost;
-        boolean heavy=active && city.ours.heavy(city);
-        String team=observer==null?null:com.yourname.radaraddon.compat.taov.TaovFactionBridge.teamKey(observer);
-        if(tank!=null){
-            Vec3 goal=active?focus(slot):null;
-            if(active && tank.present(l) && !tank.service.busy()){
-                var here=com.yourname.radaraddon.vs2.VsPhysics.worldPos(
-                        com.yourname.radaraddon.vs2.VsPhysics.loadedShipById(l,tank.id));
-                if(CampaignIntel.inWorld(here)){
-                    Vec3 next=FriendlyArmor.support(l,tank.id,tank.owner,here,null,goal);
-                    tank.supportGoal(next==null?here:next,here);
-                }
-            }else if(goal!=null)tank.goal=BlockPos.containing(goal);
-            boolean upgrade=heavy && !CityHeavy.heavy(tank.model) && (d.heavy.free(l,d,slot,"n1000") || d.heavy.free(l,d,slot,"s50"));
-            var owner=observer!=null && tank.team.equals(team)?observer.getUUID():tank.owner;
-            if(tank.finished(l,active && !upgrade,owner,tank.team,null)){
-                sd.escorts.remove(slot);
-                if(tank.lost || tank.death>=0){
-                    d.heavy.lost(slot,tank.model,d.clock);d.setDirty();
-                    if(active)city.ours.nextArmor=city.clock+CampaignSiegeData.frontInterval(l,slot,true,600)/20.;
-                }
+        if(tank==null || CityRoadPatrols.aboard(l,tank))return;
+        if(tank.finished(l,false,tank.owner,tank.team,null)){
+            sd.escorts.remove(slot);
+            if(tank.lost || tank.death>=0){
+                d.heavy.lost(slot,tank.model,d.clock);
+                d.setDirty();
             }
-            sd.setDirty();
-            return;
         }
-        if(!active || team==null || team.isBlank() || city.ours.escortCount()==0 ||
-                city.clock<city.ours.nextArmor || BOARD.liveTotal()+sd.escorts.size()>=SiegeTankPlan.CAP)return;
-        city.ours.nextArmor=city.clock+4;
-        String model=heavy && d.heavy.free(l,d,slot,"n1000")?"n1000":
-                heavy && d.heavy.free(l,d,slot,"s50")?"s50":(slot&1)==0?"n54":"ifv8";
-        var bp=GroundTankSpawner.blueprint(l,model);
-        if(bp==null)return;
-        float yaw=(float)Math.toDegrees(Math.atan2(city.friendlyHqX-city.enemyHqX,city.enemyHqZ-city.friendlyHqZ));
-        var area=new FriendlyArmorPad(l,bp,yaw);
-        for(int i=0;i<3;i++){
-            Vec3 from=CampaignCitySiege.pad(l,city,true);
-            if(from==null || !l.hasChunkAt(BlockPos.containing(from)))return;
-            BlockPos pad=CityHeavy.heavy(model)?HeavySite.near(l,from,bp,bp.localHeading()):null;
-            Vec3 ground=CityHeavy.heavy(model)?(pad==null?null:Vec3.atBottomCenterOf(pad)):area.serviceBay(from);
-            if(ground==null || !city.inBase((int)Math.floor(ground.x),(int)Math.floor(ground.z),true)
-                    || !city.ours.free(ground.x,ground.z))continue;
-            var v=new FrontTank(java.util.UUID.randomUUID(),true,observer.getUUID(),team);
-            v.model=model;
-            v.assembly=BlockPos.containing(ground);
-            v.build=GroundTankSpawner.front(l,ground,pad==null?Math.round(yaw/90f)*90:bp.localHeading(),team,v.token,model);
-            if(v.build==null)return;
-            v.build.streetCheck(()->sd.siege.containsKey(slot) && (pad==null?area.stillClear(ground):
-                    pad.equals(HeavySite.check(l,ground,bp,bp.localHeading(),false))));
-            sd.escorts.put(slot,v);
-            sd.setDirty();
-            city.ours.reserve(ground.x,ground.z);
-            return;
-        }
+        sd.setDirty();
+    }
+
+    private static boolean occupied(ServerLevel l,CampaignUnit u){
+        return (u.shipId>0 && CityRoadPatrols.aboard(l,u.shipId))
+                || (u.gvBuild>0 && CityRoadPatrols.aboard(l,u.gvBuild));
+    }
+
+    // On old saves, retain a crewed hull first, then a fielded defender ahead of a virtual one.
+    private static int priority(ServerLevel l,CampaignUnit u){
+        if(occupied(l,u))return 3;
+        if(u.shipId>0)return 2;
+        return u.gvBuild>0 || CampaignGroundTanks.building(u)?1:0;
     }
 
 	/** Once a second, before the ground AI plans (CampaignGroundTanks.tick). */
 	static void tick(ServerLevel l, CampaignSavedData d) {
 		if (l.dimension() != Level.OVERWORLD) return;
         var sd=CampaignSiegeData.get(l);
-        for(int slot:List.copyOf(sd.escorts.keySet()))if(!sd.siege.containsKey(slot))
-            escort(l,d,slot,null,null);
+        for(int slot:List.copyOf(sd.escorts.keySet()))escort(l,d,slot);
 		bridge(l, d);
 		hunted(l, d);
 		List<double[]> watchers = watchers(l);
-		anchor(l, d, watchers);
 		boolean[] running = new boolean[SiegeTankBoard.ZONES];
 		for (int z = 0; z < running.length; z++) {
 			// Use the existing safe stand-down and retirement path for physical and virtual defenders.
@@ -359,6 +323,7 @@ public final class CampaignSiegeTanks {
 		}
 		java.util.Arrays.fill(STAND_DOWN, false);
 		int[] live = new int[SiegeTankBoard.ZONES];
+        CampaignUnit[] kept = new CampaignUnit[live.length];
 		for (CampaignUnit u : new ArrayList<>(d.units.values())) {
 			if (!siege(u) || !u.alive()) continue;
 			int zone = SiegeTankPlan.zoneOf(u.group);
@@ -372,7 +337,7 @@ public final class CampaignSiegeTanks {
 				}
 				boolean real = u.shipId != 0 || CampaignGroundTanks.building(u);
 				double gap = nearest(watchers, u.pos.x, u.pos.z);
-				if (SiegeTankStay.leave(real, gap, d.clock - OVER_SINCE[zone])) {
+				if (!occupied(l,u) && SiegeTankStay.leave(real, gap, d.clock - OVER_SINCE[zone])) {
 					CampaignGroundTanks.retire(l, d, u);   // a hull with a player aboard waits for the player to get off
 					if (u.retired) RadarAddonMod.LOGGER.info("[Siege] S5 town {} defender {} sent home: the siege is over ({}, nearest player {} m)", zone,
 							u.contact, real ? "hull deleted" : "virtual", Double.isFinite(gap) ? Math.round(gap) : -1);
@@ -380,8 +345,22 @@ public final class CampaignSiegeTanks {
 				} else STAND_DOWN[zone] = true;
 				continue;
 			}
-			live[zone]++;
+            var keep=kept[zone];
+            if(keep==null){
+                kept[zone]=u;
+                live[zone]++;
+                continue;
+            }
+            if(priority(l,u)>priority(l,keep)){
+                kept[zone]=u;
+                u=keep;
+            }
+            // Let the ground manager reclaim a saved partial build before retiring its record.
+            if(!occupied(l,u) && (u.gvBuild==0 || CampaignGroundTanks.building(u)))
+                CampaignGroundTanks.retire(l,d,u);
+            if(!u.retired)live[zone]++;
 		}
+        anchor(l,d,watchers);
 		BOARD.live(live);
         OperationBoard motorBoard=OperationBoard.get(l);
         if(CampaignCitySiege.motorized(l,motorBoard.active()))motorBoard.countMotor(d);
@@ -393,10 +372,10 @@ public final class CampaignSiegeTanks {
 			}
 		}
 		for (SiegeTankOrder o : new ArrayList<>(BOARD.pending())) {
-			if (running[o.zone]) continue;   // a town whose siege is over gets no new tanks (they would only be sent home)
+			if (running[o.zone] && live[o.zone]==0) continue;
 			BOARD.take(o);
 			REPORTED.remove(o);
-			RadarAddonMod.LOGGER.info("[Siege] town {} tanks: order x{} -> spawned 0 / dropped: the siege is over", o.zone, o.count);
+			RadarAddonMod.LOGGER.info("[Siege] town {} vehicle order dropped: {}", o.zone, running[o.zone] ? "occupied" : "closed");
 		}
 		if (BOARD.pending().isEmpty()) return;
 		int[][] already = new int[SiegeTankBoard.ZONES][];
@@ -439,7 +418,7 @@ public final class CampaignSiegeTanks {
 				if(battle==null)continue;
 				BOARD.take(o);
 				var town=BOARD.town(o.zone);
-				if(town==null || BOARD.liveTotal()+sd.escorts.size()>=SiegeTankPlan.CAP || battle.foe.escortCount()==0)continue;
+				if(town==null || live[o.zone]>0 || BOARD.liveTotal()+sd.escorts.size()>=SiegeTankPlan.CAP || battle.foe.escortCount()==0)continue;
                 if(SPAWNER.activeTown!=o.zone){
                     SPAWNER.activeTown=o.zone;
                     SPAWNER.defense=CampaignCitySiege.defense(l,o.zone);
