@@ -4,7 +4,6 @@ import com.yourname.radaraddon.ai.coordination.Participant;
 import com.yourname.radaraddon.campaign.soldier.*;
 import com.yourname.radaraddon.worldgen.zone.TerrainWorldSnapshot;
 import java.util.*;
-import java.util.concurrent.CompletableFuture;
 import net.minecraft.nbt.*;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
@@ -13,7 +12,7 @@ import net.minecraft.world.phys.Vec3;
 public final class CampaignTerritory {
     private final Map<Integer,ProvinceGrid> grids=new HashMap<>();
     private final Map<Integer,CompoundTag> saved=new HashMap<>();
-    private final Map<Integer,CompletableFuture<ProvinceGrid>> scans=new HashMap<>();
+    private final Map<Integer,ProvinceSurvey> scans=new HashMap<>();
     private final BitSet legacy=new BitSet();
     private final BitSet reset=new BitSet();
     private final Map<String,Long> last=new HashMap<>();
@@ -32,7 +31,10 @@ public final class CampaignTerritory {
         var t=root.getCompound("territory92");
         legacy.or(BitSet.valueOf(t.getLongArray("inherit")));reset.or(BitSet.valueOf(t.getLongArray("reset")));
         nextEncounter=t.getLong("next");signals.load(t);
-        for(int id=0;id<CampaignCityData.ZONES;id++)if(t.contains("grid"+id))saved.put(id,t.getCompound("grid"+id));
+        for(int id=0;id<CampaignCityData.ZONES;id++){
+            var grid=t.getCompound("grid"+id);
+            if(ProvinceGrid.validSnapshot(grid))saved.put(id,grid);
+        }
     }
     void forget(int slot){
         legacy.clear(slot);reset.set(slot);
@@ -49,16 +51,26 @@ public final class CampaignTerritory {
     }
     boolean ready(int id){
         int zone=CampaignCityData.zoneOf(id);
-        return grids.containsKey(zone)&&!scans.containsKey(zone);
+        return grids.containsKey(zone)||saved.containsKey(zone);
+    }
+    // A missing survey must never grant territory, a supply route or an airspace exemption.
+    boolean canLaunch(int slot,long now){
+        var survey=scans.get(CampaignCityData.zoneOf(slot));
+        return ready(slot)||survey!=null&&survey.allowFallback(now);
     }
     boolean controls(int zone,int id,Vec3 point){
         ProvinceGrid g=grids.get(zone);
         if(g==null){
+            if(reset.get(id))return false;
             var t=saved.get(zone);if(t==null)return legacy.get(id);
             int step=t.getInt("step");if(step<=0)return false;
             int a=Math.floorDiv((int)Math.floor(point.x)-t.getInt("x"),step);
             int b=Math.floorDiv((int)Math.floor(point.z)-t.getInt("z"),step);
-            return a>=0&&b>=0&&a<t.getInt("w")&&b<t.getInt("h")&&BitSet.valueOf(t.getLongArray("bits")).get(a+b*t.getInt("w"));
+            int width=t.getInt("w");
+            if(a<0||b<0||a>=width||b>=t.getInt("h"))return false;
+            int cell=a+b*width;
+            long[] words=t.getLongArray("bits");
+            return (cell>>>6)<words.length&&(words[cell>>>6]&(1L<<(cell&63)))!=0;
         }
         return g.controls((int)Math.floor(point.x),(int)Math.floor(point.z));
     }
@@ -75,35 +87,38 @@ public final class CampaignTerritory {
     void prepare(ServerLevel l,CampaignSavedData d,CampaignSiegeData sd){
         var cd=CampaignCityData.get(l);
         var snap=TerrainWorldSnapshot.capture(l.getServer(),l.getSeed());
-        var guide=snap==null?null:snap.guide();
+        prepare(cd,d,sd,snap,l.getGameTime());
+    }
+    void prepare(CampaignCityData cd,CampaignSavedData d,CampaignSiegeData sd,TerrainWorldSnapshot snap,long now){
         for(CampaignRegion r:d.regions){
             int zone=r.id;
             int[] a=new int[CampaignCityData.PER_ZONE*4];int n=0;
             for(int i=zone;i<CampaignCityData.SLOTS;i+=CampaignCityData.ZONES)if(cd.vertex(i)){
                 a[n++]=i;a[n++]=cd.x[i];a[n++]=cd.z[i];a[n++]=cd.radius[i];
             }
-            if(n==0)continue;
+            if(n==0){scans.remove(zone);continue;}
             final int[] sites=Arrays.copyOf(a,n);
-            final long key=Objects.hash(Arrays.hashCode(r.x),Arrays.hashCode(r.z),Arrays.hashCode(sites),guide==null?0:guide.version,r.exclusions);
+            final long key=Objects.hash(Arrays.hashCode(r.x),Arrays.hashCode(r.z),Arrays.hashCode(sites),snap==null?0L:snap.guideFingerprint(),r.exclusions);
             var old=grids.get(zone);
             if(old!=null&&old.key==key){scans.remove(zone);nodes(d,cd,zone,old);continue;}
-            var task=scans.get(zone);
-            if(task==null){
-                CampaignRegion region=CampaignRegion.load(r.save());
-                scans.put(zone,CompletableFuture.supplyAsync(()->new ProvinceGrid(region,guide,sites,key),CampaignCityBuild.pool()));
-            }else if(task.isDone()){
-                scans.remove(zone);
-                if(task.isCompletedExceptionally()){
-                    task.whenComplete((v,e)->com.mojang.logging.LogUtils.getLogger().warn("Province survey failed",e));continue;
+            var survey=scans.computeIfAbsent(zone,ignored->new ProvinceSurvey(now));
+            try{
+                var g=survey.poll();
+                if(g==null||g.key!=key){
+                    if(survey.due(now)){
+                        int step=old!=null?old.step:saved.containsKey(zone)?saved.get(zone).getInt("step"):0;
+                        survey.submit(r,snap,sites,key,step);
+                    }
+                    continue;
                 }
-                var g=task.join();
-                if(g.key!=key)continue;
                 nodes(d,cd,zone,g);
                 g.restore(snapshot(zone),legacy);
                 for(int i=0;i<n;i+=4){
                     int id=sites[i];legacy.clear(id);if(reset.get(id))clear(g,id);
                 }
-                grids.put(zone,g);saved.remove(zone);last.clear();sd.setDirty();
+                grids.put(zone,g);saved.remove(zone);scans.remove(zone);last.clear();sd.setDirty();
+            }catch(RuntimeException error){
+                survey.failed(zone,now,error);
             }
         }
         sync(sd);

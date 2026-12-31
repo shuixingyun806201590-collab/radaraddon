@@ -6,6 +6,8 @@ import java.util.*;
 
 /** Owned by one server save. Terrain sampling uses immutable copies and never requests chunks. */
 final class ProvinceGrid {
+    private static final int MAX_CELLS = 262144;
+    private static final int LEGACY_CELLS = 524288;
     final int x,z,w,h,step;
     final long key;
     final int[] sites;
@@ -16,19 +18,34 @@ final class ProvinceGrid {
     private CompoundTag cached;
     private long cityMask;
     private boolean initialized;
+    static boolean validSnapshot(CompoundTag t){
+        int w=t.getInt("w"),h=t.getInt("h"),step=t.getInt("step");
+        if(w<=0||h<=0||(long)w*h>LEGACY_CELLS||step<32||step%16!=0
+                ||!t.contains("x",3)||!t.contains("z",3)||!t.contains("bits",12))return false;
+        long[] bits=t.getLongArray("bits");
+        return bits.length<=(w*h+63)/64 && BitSet.valueOf(bits).length()<=w*h;
+    }
+
     ProvinceGrid(CampaignRegion r,ContinentGuide guide,int[] sites,long key){
+        this(r,guide,sites,key,0);
+    }
+    ProvinceGrid(CampaignRegion r,ContinentGuide guide,int[] sites,long key,int previousStep){
         this.key=key;this.sites=sites;
         x=(int)Math.floor(Arrays.stream(r.x).min().orElseThrow());
         z=(int)Math.floor(Arrays.stream(r.z).min().orElseThrow());
         int a=(int)Math.ceil(Arrays.stream(r.x).max().orElseThrow())-x;
         int b=(int)Math.ceil(Arrays.stream(r.z).max().orElseThrow())-z;
+        // Preserve the layout of existing saves, including narrow control corridors.
         int size=32;
-        while((a/(long)size+1)*(b/(long)size+1)>524288)size+=16;
+        while((a/(long)size+1)*(b/(long)size+1)>MAX_CELLS)size+=16;
+        if(previousStep>=32 && previousStep<size && (a/(long)previousStep+1)*(b/(long)previousStep+1)<=LEGACY_CELLS)
+            size=previousStep;
         step=size;w=a/step+1;h=b/step+1;
         district=new byte[w*h];Arrays.fill(district,(byte)-1);
         var difficult=WonderLayout.difficult(guide);
         double[] water=new double[6];
         for(int k=0;k<w*h;k++){
+            if((k&1023)==0 && Thread.currentThread().isInterrupted())throw new java.util.concurrent.CancellationException();
             int px=worldX(k),pz=worldZ(k);
             if(!r.contains(px,pz))continue;
             double best=Double.POSITIVE_INFINITY;int cur=-1;

@@ -158,9 +158,12 @@ public final class CampaignCitySiege {
         CampaignSiegeData sd=CampaignSiegeData.get(l);
         if(!FORCED.isEmpty()||!sd.siege.isEmpty()||CampaignFront.current(d)!=null)return "已有战斗进行中";
         if(sd.taken.contains(slot))return "该城已占领";
-        if(!enabled(d)){d.config.values.put("city_siege",1d);d.setDirty();}
+        var cities=CampaignCityData.get(l);
+        if(!board.matches(cities,slot)||CampaignCityBuild.undoing(slot)||cities.radius[slot]<=0
+                ||d.regions.stream().noneMatch(r->r.id==zoneOf(slot)))return "目标不可进攻";
         sd.territory.prepare(l,d,sd);
-        if(!sd.territory.ready(slot))return "正在核对行省地形，请稍后再施行";
+        if(!sd.territory.canLaunch(slot,l.getGameTime()))return "正在核对行省地形，请稍后再施行";
+        if(!enabled(d)){d.config.values.put("city_siege",1d);d.setDirty();}
         board.start(l);
         all(l,"§6[攻城] "+townName(CampaignCityData.get(l),slot)+" · 部队抵达城郊后开始 30 分钟据点计分");
         if(board.landing(slot)){

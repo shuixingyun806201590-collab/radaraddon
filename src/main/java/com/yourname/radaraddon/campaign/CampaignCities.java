@@ -694,6 +694,7 @@ public final class CampaignCities {
         rateTicks = rateWrites = recentWrites = recentPeak = peak = 0;
         rateNanos = recentNanos = recentP95 = recentMax = rateStart = 0;
         measuredTps = 0;
+        ProvinceSurvey.stop();
         CampaignCityBuild.clear();
     }
 }
