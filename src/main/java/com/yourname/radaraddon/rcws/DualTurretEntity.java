@@ -91,7 +91,7 @@ public final class DualTurretEntity extends BlockEntity {
         double h = Math.toRadians(heading);
         double offset = (gl ? -10.45 : 3.25) / 16;
         return Vec3.atBottomCenterOf(pos).add(Math.cos(h)*offset, AXIS, Math.sin(h)*offset)
-                .add(axis(heading, pitch).scale(((gl ? 13.9 : 23.66) - recoil)/16));
+                .add(axis(heading, pitch).scale(((gl ? 16.4 : 23.66) - recoil)/16));
     }
 
     private boolean launch(int slot) {

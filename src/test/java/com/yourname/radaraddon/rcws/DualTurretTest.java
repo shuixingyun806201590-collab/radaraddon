@@ -120,7 +120,7 @@ public class DualTurretTest {
         assertEquals(11.25, mg.x*16, 1e-6);
         assertEquals(-15.66, mg.z*16, 1e-6);
         Vec3 gl = DualTurretEntity.muzzle(BlockPos.ZERO, 90, 0, true, 0);
-        assertEquals(21.9, gl.x*16, 1e-6);
+        assertEquals(24.4, gl.x*16, 1e-6);
         assertEquals(-2.45, gl.z*16, 1e-6);
         assertEquals(9, gl.y*16, 1e-6);
         var v = new RcwsBallistics.Vec3d(90, 0, 0);

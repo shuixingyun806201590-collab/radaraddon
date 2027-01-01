@@ -24,7 +24,8 @@ PARTS = ('base', 'yaw', 'pitch')
 PIVOTS = ((8, 0, 8), (8, 3, 8), (8, 9, 8))
 SIDES = ('north', 'south', 'west', 'east', 'up', 'down')
 PALETTE = {
-    'blue_facet':'414952', 'blue':'343A42', 'lock':'414B58', 'steel_dark':'30363F', 'sleeve':'6F7782',
+    'blue_facet':'414952', 'blue':'343A42', 'lock':'414B58', 'steel_dark':'30363F', 'sleeve':'626A74',
+    'suppressor':'2C3138', 'rim':'363C45',
     'nickel':'7C8693','edge_steel':'9BA5B2','vent_hole':'212731','soot':'050709',
     'heat_a':'373E49','heat_b':'30353F','heat_c':'292E35','char':'202328',
     'paint': '58634B', 'lip': '738064', 'olive': '515C45', 'seat': '3A4236',
@@ -110,8 +111,8 @@ def make_base():
     for x in (-8.5,8.5):
         for z in (-8.5,8.5):
             box(0,f'fastener_{x}_{z}',(x,2.52,z),(1,.16,1),'seat',faces={'up':'lip'})
-    octagon(0, 'race', 0, 2.63, 0, 16.9, .34, 'joint')
-    octagon(1, 'bearing', 0, 4.04, 0, 16.4, .42, 'seat')
+    octagon(0, 'race', 0, 2.66, 0, 18.86, .48, 'joint')
+    octagon(1, 'bearing', 0, 4.01, 0, 18.58, .56, 'seat')
 
 
 def shell_band(name, y, height, half, front, rear, cut, mat, trim=''):
@@ -251,29 +252,29 @@ def make_weapons():
         faces={'north':'paint','up':'lip'})
     gun('pod_back',(x,10.25,5.26),(5.46,6.04,.32),'olive', faces={'up':'lip'})
     gun('port_frame',(x,10.25,-5.96),(4.21,4.29,.31),'lock')
-    gun('flange',(x,10.25,-6.2),(3.97,4.06,.32),'nickel',faces={'up':'edge_steel'})
+    gun('flange',(x,10.25,-6.2),(3.97,4.06,.32),'sleeve',faces={'up':'nickel'})
     for sx in (-1,1):
         for sy in (-1,1):
             gun(f'stud_{sx}_{sy}',(x+sx*1.61,10.25+sy*1.64,-6.42),(.45,.45,.28),
                 'lock', faces={'north':'edge_steel','up':'nickel'})
-    barrel('collar',3.37,-6.71,-6.32,'lock',fixed=True)
-    barrel('race',2.97,-6.92,-6.67,'nickel',cap='edge_steel',fixed=True)
+    barrel('collar',2.88,-6.71,-6.32,'lock',fixed=True)
+    barrel('race',2.48,-6.92,-6.67,'nickel',cap='edge_steel',fixed=True)
     # The sliding tube continues through the fixed collar over its entire stroke.
-    barrel('short',2.06,-11.13,-6.61,'blue')
+    barrel('short',1.648,-14.62,-6.61,'blue')
     for n, sign in enumerate((-1,1)):
-        gun(f'rail_{n}',(x+1.065*sign,10.25,-8.99),(.19,.37,3.87),
+        gun(f'rail_{n}',(x+.854*sign,10.25,-10.56),(.152,.29,6.96),
             'nickel',faces={'up':'edge_steel'},tube=True)
-    barrel('reinforcement',2.47,-9.43,-8.95,'nickel',cap='edge_steel')
-    barrel('seat',2.26,-11.3,-11.05,'heat_a')
-    barrel('brake_rear',2.59,-11.75,-11.26,'heat_b',cap='soot')
-    barrel('brake_inner',1.83,-12.19,-11.68,'soot',bore=1.27)
+    barrel('reinforcement',1.99,-10.99,-10.57,'nickel',cap='edge_steel')
+    barrel('seat',1.79,-14.78,-14.43,'heat_a')
+    barrel('brake_rear',2.01,-15.05,-14.73,'rim',cap='suppressor')
+    barrel('brake_inner',1.47,-15.25,-15.01,'steel_dark',bore=.97)
     for sx in (-1,1):
         for sy in (-1,1):
-            gun(f'brake_rib_{sx}_{sy}',(x+.784*sx,10.25+.784*sy,-12.49),
-                (.39,.41,1.62),'heat_c',turn=('z',45),tube=True)
-    barrel('brake_liner',1.71,-13.18,-12.74,'soot',bore=1.05)
-    barrel('brake_crown',2.47,-13.61,-13.12,'heat_c',bore=1.22)
-    barrel('brake_lip',2.28,-13.90,-13.57,'char',bore=1.38)
+            gun(f'brake_rib_{sx}_{sy}',(x+.619*sx,10.25+.619*sy,-15.49),
+                (.32,.32,.98),'rim',turn=('z',45),tube=True)
+    barrel('brake_liner',1.37,-15.97,-15.68,'suppressor',bore=.85)
+    barrel('brake_crown',1.94,-16.19,-15.91,'rim',bore=.94)
+    barrel('brake_lip',1.82,-16.4,-16.15,'suppressor',bore=1.02)
     gun('pod_connector',(13.59,10.25,0),(1.05,2.44,3.05),'olive',trim='west',
         faces={'up':'lip','west':'paint'})
     # The return is attached to the yaw frame at the trunnion, outside the sliding cover.
@@ -492,7 +493,7 @@ def validate():
         rim = [corners(e) for e in tubes if e['name'].startswith(label)]
         assert len(rim)==8
         assert np.allclose(np.concatenate(rim).mean(0)[:2],(x,9),atol=1e-5)
-    assert {min(e['from'][2] for e in tubes if e['name'].startswith(prefix)) for prefix in ('tube_brake_', 'tube_tip')} == {-5.9,-15.66}
+    assert {min(e['from'][2] for e in tubes if e['name'].startswith(prefix)) for prefix in ('tube_brake_', 'tube_tip')} == {-8.4,-15.66}
     base=elements[0]
     assert base['name']=='mounting_plate' and base['from'][1]==0 and 'rotation' not in base
     assert tuple(np.ptp(corners(base),axis=0))==(20,2.5,20)
@@ -666,7 +667,7 @@ def proof(path,elements,tex):
     close=Image.new('RGB',(1780,1390),'#e6e9e8')
     for i,(az,el,center,scale,caption) in enumerate([
             (-46,14,(-3.25,9,-16.48),268,'01    /    12.7 mm'),
-            (46,11,(10.45,9.15,-9.79),228,'02    /    40 mm')]):
+            (50,10,(10.45,9.10,-11.19),211,'02    /    40 mm')]):
         pic=render(faces,tex,lights,az,el,0,(center,scale,3560,1380))
         if not i:
             pic=pic.transpose(Image.Transpose.FLIP_LEFT_RIGHT)
