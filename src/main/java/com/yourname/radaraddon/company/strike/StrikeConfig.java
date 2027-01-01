@@ -34,19 +34,19 @@ public final class StrikeConfig {
     /** 精度档位门槛。 */
     public static final double GRADE_S = 0.85;
     public static final double GRADE_A = 0.70;
-    /** 框内当量占比低于此值即判偏离（扣钱）。 */
+    /** 框内当量占比低于此值即判偏离（仅扣声望）。 */
     public static final double FAIL_HIT_RATIO = 0.5;
     /** 精度 = W_HIT·命中比 + (1−W_HIT)·CEP 分。 */
     public static final double W_HIT = 0.7;
-    /** 罚款（券）。 */
-    public static final int PENALTY_FAIL = 1500;
-    public static final int PENALTY_TIMEOUT = 2000;
+    /** 兼容旧版罚款常量，不再扣券。 */
+    public static final int PENALTY_FAIL = 0;
+    public static final int PENALTY_TIMEOUT = 0;
     /** 声望增减。 */
     public static final int REP_S = 4;
     public static final int REP_A = 3;
     public static final int REP_B = 2;
-    public static final int REP_FAIL = -3;
-    public static final int REP_TIMEOUT = -2;
+    public static final int REP_FAIL = -1;
+    public static final int REP_TIMEOUT = -1;
 
     /**
      * 轰炸奖金是否受个人日封顶（MarketConfig.dailyProfitCap 最高 180 券，放不下一单 3000）。默认 false：不受封顶、也不占封顶额度；
@@ -78,5 +78,5 @@ public final class StrikeConfig {
     /** 每 tick 最多采几个已加载区块。 */
     public static final int PHOTO_CHUNKS_PER_TICK = 8;
     /** 工作线程最多等城市重规划多久（毫秒），超时则不画房屋。 */
-    public static final long PHOTO_PLAN_WAIT_MS = 90_000L;
+    public static final long PHOTO_PLAN_WAIT_MS = 8_000L;
 }

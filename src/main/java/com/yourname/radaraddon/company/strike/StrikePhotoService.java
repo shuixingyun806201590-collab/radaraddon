@@ -85,21 +85,39 @@ public final class StrikePhotoService {
     public static void tick(MinecraftServer server) {
         if (JOBS.isEmpty() && DONE.isEmpty()) return;
         ServerLevel ow = server.overworld();
+        for (var it=JOBS.iterator(); it.hasNext();) {
+            var job=it.next();
+            if (++job.age<300 && System.nanoTime()-job.expiresNanos<0) continue;
+            it.remove();
+            job.expired=true;
+            fallback(server,job);
+        }
         for (StrikePhotoJob j : JOBS) {
             if (j.stage != 0) continue;
             // 一 tick 只推进一个任务，最多 PHOTO_CHUNKS_PER_TICK 个区块格
             if (j.collector.step(ow, StrikeConfig.PHOTO_CHUNKS_PER_TICK)) {
                 j.stage = 1;
-                exec().execute(() -> compose(j));
+                if (j.collector.loadedChunks == 0) {
+                    j.error="unloaded";
+                    DONE.add(j);
+                } else exec().execute(() -> { if (!j.expired) compose(j); });
             }
             break;
         }
         StrikePhotoJob d;
         while ((d = DONE.poll()) != null) {
-            JOBS.remove(d);
-            if (d.generation != generation) continue;
+            if (!JOBS.remove(d) || d.generation != generation || d.expired) continue;
+            if (d.packed == null) { fallback(server,d); continue; }
             if (!com.yourname.radaraddon.company.DailyOrders.photo(server, d)) StrikeOps.photoReady(server, d);
         }
+    }
+
+    private static void fallback(MinecraftServer server, StrikePhotoJob job) {
+        // A timed-out worker may still own the original job. Never publish or modify its output.
+        var copy = new StrikePhotoJob(generation,job.companyId,job.contractId,job.target,job.input,job.heights,null,job.fallbackGround);
+        copy.packed = StrikeContours.render(server.overworld(),job);
+        copy.planNote = "terrain survey";
+        if (!com.yourname.radaraddon.company.DailyOrders.photo(server,copy)) StrikeOps.photoReady(server,copy);
     }
 
     /** 工作线程。 */
@@ -144,13 +162,14 @@ public final class StrikePhotoService {
             j.error = t.toString();
         } finally {
             j.stage = 2;
-            DONE.add(j);
+            if (!j.expired && j.generation==generation) DONE.add(j);
         }
     }
 
     /** 停服：丢弃全部任务（下次开服 PENDING 的合同会重拍）。 */
     public static void clear() {
         generation++;
+        if (exec != null) { exec.shutdownNow(); exec=null; }
         JOBS.clear();
         DONE.clear();
     }

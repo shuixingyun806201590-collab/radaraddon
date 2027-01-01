@@ -446,7 +446,7 @@ public final class CampaignBases {
         if(added==null)n.blocks.clear();else n.blocks.keySet().removeAll(added);n.placing=false;
         olds.forEach((u,p)->{if(u.kind==CampaignKind.RADAR){RadiatingEmitterIndex.remove(l,BlockPos.containing(u.pos));EmitterWatch.invalidate(l,BlockPos.containing(u.pos));}u.pos=p;});
         n.seatRetryAt=d.clock+SEAT_RETRY;if(added==null&&++n.seatFails>=SEAT_GIVE_UP)CampaignRuntime.relocate(l,d,n,n.diagnostic);} // back off, then move the node
-    private static BlockState state(CampaignUnit u){return switch(u.kind){
+    static BlockState state(CampaignUnit u){return switch(u.kind){
         case RADAR->com.yourname.radaraddon.array.ArrayContent.PATRIOT.defaultBlockState();
         case PAC2->FleetRegistry.LAUNCHERS.get(FleetLauncherKind.PATRIOT_PAC2).get().defaultBlockState().setValue(FleetLauncherBlock.FACING,Direction.SOUTH).setValue(FleetLauncherBlock.AMMO,u.ammo);
         case PAC3->FleetRegistry.LAUNCHERS.get(FleetLauncherKind.PATRIOT_PAC3_MSE).get().defaultBlockState().setValue(FleetLauncherBlock.FACING,Direction.SOUTH).setValue(FleetLauncherBlock.AMMO,u.ammo);

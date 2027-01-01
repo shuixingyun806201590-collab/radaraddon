@@ -158,6 +158,17 @@ public final class CompanyOps {
 
     public static String strikePhoto(ServerPlayer player, UUID contractId) {
         CompanyProfile p = requireMember(player);
+        if (p!=null && p.isFounder(player.getUUID()) && contractId.equals(p.activeMissionId)) {
+            var m = DailyBoard.active(p);
+            if (m==null || m.strike==null) return "此行动使用空域图";
+            if (m.strike.photo.length==0) return "正在采集目标区域";
+            for (var stack : player.getInventory().items)
+                if (stack.is(com.yourname.radaraddon.RadarAddonMod.RECON_PHOTO.get()) && stack.hasTag()
+                        && stack.getTag().getCompound(StrikeOps.ITEM_TAG).hasUUID("cid")
+                        && contractId.equals(stack.getTag().getCompound(StrikeOps.ITEM_TAG).getUUID("cid"))) return "照片已在背包中";
+            boolean added=player.getInventory().add(StrikeOps.photoItem(m.id,m.strike));
+            return added ? "已补领侦察照片" : "请腾出背包空间";
+        }
         return StrikeOps.givePhotoAgain(player, p, find(p, contractId));
     }
 

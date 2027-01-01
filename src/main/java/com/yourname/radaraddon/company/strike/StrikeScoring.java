@@ -67,7 +67,7 @@ public final class StrikeScoring {
         double yf = clamp(delivered / StrikeConfig.REQUIRED_YIELD, 0, 1);
         if (delivered <= 1e-9) {
             StrikeGrade g = timedOut ? StrikeGrade.TIMEOUT : StrikeGrade.NONE;
-            int pay = timedOut ? -StrikeConfig.PENALTY_TIMEOUT : 0;
+            int pay = 0;
             int rep = timedOut ? StrikeConfig.REP_TIMEOUT : 0;
             return new StrikeResult(0, 0, 0, 0, 0, 0, 0, g, pay, rep);
         }
@@ -77,9 +77,13 @@ public final class StrikeScoring {
         double acc = StrikeConfig.W_HIT * hr + (1 - StrikeConfig.W_HIT) * cs;
         StrikeGrade g;
         int pay, rep;
-        if (hr < StrikeConfig.FAIL_HIT_RATIO) {
+        if (timedOut) {
+            g = StrikeGrade.TIMEOUT;
+            pay = 0;
+            rep = StrikeConfig.REP_TIMEOUT;
+        } else if (hr < StrikeConfig.FAIL_HIT_RATIO) {
             g = StrikeGrade.FAIL;
-            pay = -StrikeConfig.PENALTY_FAIL;
+            pay = 0;
             rep = StrikeConfig.REP_FAIL;
         } else {
             if (acc >= StrikeConfig.GRADE_S) { g = StrikeGrade.S; rep = StrikeConfig.REP_S; }
@@ -107,9 +111,8 @@ public final class StrikeScoring {
         return "奖 S" + reward(StrikeGrade.S, 1) + " / A" + reward(StrikeGrade.A, 1) + " / B" + reward(StrikeGrade.B, 1) + " 券（按投量比例）";
     }
 
-    /** 电台显示的罚款行。 */
     public static String penaltyLine() {
-        return "偏离罚 " + StrikeConfig.PENALTY_FAIL + "  不投罚 " + StrikeConfig.PENALTY_TIMEOUT + " 券";
+        return "偏离或超时：奖励为零，声望减一";
     }
 
     /** 达量门槛：REQUIRED − TOL。 */

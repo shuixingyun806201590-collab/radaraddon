@@ -21,6 +21,7 @@ public final class DailyMissionSpawner {
     static void start(ServerLevel l, DailyMission m) {
         var data = CompanySavedData.get(l);
         var b = new MissionSpawnLedger(m.id,m.acceptedBy,m.x,m.z,l.getGameTime());
+        DailyScript.of(m.kind).plan(b);
         data.ledgers.put(m.id,b);
         if (!m.kind.fighter()) {
             int x=m.x, z=m.z, r=40;
@@ -44,6 +45,7 @@ public final class DailyMissionSpawner {
         var b = data.ledgers.get(id);
         if (b == null || b.retired >= 0) return;
         b.retired = l.getGameTime();
+        com.yourname.radaraddon.campaign.DailyDefense.stop(l,b);
         MissionTickets.set(l,b,false,false);
         var sp = l.getServer().getPlayerList().getPlayer(b.owner);
         if (sp != null) ExtNetwork.sendToClient(sp, new MissionContactPacket(List.of(),false));
@@ -81,6 +83,7 @@ public final class DailyMissionSpawner {
             } catch (RuntimeException e) {
                 if (!b.failed || now%600==0) RadarAddonMod.LOGGER.error("Daily operation {} at {},{} failed",b.missionId,b.x,b.z,e);
                 b.failed = true;
+                com.yourname.radaraddon.campaign.DailyDefense.stop(l,b);
                 MissionTickets.set(l,b,false,false);
             }
         }
@@ -90,27 +93,33 @@ public final class DailyMissionSpawner {
                             MissionSpawnLedger b, double distance) {
         long now=l.getGameTime();
         boolean close = distance <= (m.kind.fighter()?2200:2000);
-        boolean warming = !m.ready && now-b.start < MissionTickets.TIMEOUT;
+        boolean warming = now-b.start < MissionTickets.TIMEOUT &&
+                (!m.ready || m.strike!=null && m.strike.photoState==StrikeContractData.PHOTO_PENDING);
         MissionTickets.set(l,b,warming,close);
         boolean audit = now-b.lastAudit >= 40;
         if (audit) b.lastAudit=now;
         boolean urgent=false;
-        if (!m.ready && (warming || close)) {
+        if (!m.ready && !b.failed && (warming || close)) {
             m.loaded=MissionTickets.count(l,b);
             if (m.loaded == m.total && prepare(l,b,m)) {
                 m.ready=true;
                 urgent=true;
-                MissionTickets.set(l,b,false,close);
+                if (m.strike == null) MissionTickets.set(l,b,false,close);
             }
         }
-        if (m.strike != null && (m.ready || !warming) && m.strike.photoState == StrikeContractData.PHOTO_PENDING
+        if (!b.failed && m.strike != null && (m.ready || !warming) && m.strike.photoState == StrikeContractData.PHOTO_PENDING
                 && !StrikePhotoService.busy(m.id)) {
             StrikePhotoService.request(l,p.id,m.id,m.strike.target,b.start);
             b.photo=true;
         }
+        if (!m.ready && !warming && !close) m.progress="接近目标后继续校验场地";
         if (m.ready && !m.complete && !b.failed) {
             boolean canSpawn = close && (m.kind!=DailyMissionKind.CAS_FRONTLINE || distance<=1200);
-            if (audit) for (var r : b.records) MissionWorks.inspect(l,r);
+            if (audit || urgent) for (var r : b.records) MissionWorks.inspect(l,r);
+            if (m.kind==DailyMissionKind.SEAD || m.kind==DailyMissionKind.BASE_DESTROY) {
+                if (close && sp!=null) com.yourname.radaraddon.campaign.DailyDefense.tick(l,b,sp);
+                else if (audit) com.yourname.radaraddon.campaign.DailyDefense.stop(l,b);
+            }
             for (var r : b.records) if (r.mobile() && !r.dead()) {
                 if (r.lost) {
                     if (audit && DailyMissionActors.remove(l,b.missionId,r.recordId,r.role,r.memory)) r.retry();
@@ -127,6 +136,13 @@ public final class DailyMissionSpawner {
                     case "ARRIVED" -> b.failed=true;
                     default -> r.observe(MissionEntityState.valueOf(v.state()),v.hp());
                 }
+            }
+            if (!b.failed && DailyScript.of(m.kind).assess(b,m)) {
+                m.complete=true;
+                urgent=true;
+                CompanySavedData.get(l).setDirty();
+                com.yourname.radaraddon.campaign.DailyDefense.stop(l,b);
+                if (sp!=null) sp.displayClientMessage(net.minecraft.network.chat.Component.literal("行动达标 · 请返回呼叫电台结算"),false);
             }
         }
         if (sp != null && (urgent || now - b.lastSync >= 10 || b.lastSync == 0)) {
@@ -166,6 +182,9 @@ public final class DailyMissionSpawner {
 
     static void stop(ServerLevel l) {
         if (l == null) return;
-        for (var b : CompanySavedData.get(l).ledgers.values()) MissionTickets.set(l,b,false,false);
+        for (var b : CompanySavedData.get(l).ledgers.values()) {
+            com.yourname.radaraddon.campaign.DailyDefense.stop(l,b);
+            MissionTickets.set(l,b,false,false);
+        }
     }
 }

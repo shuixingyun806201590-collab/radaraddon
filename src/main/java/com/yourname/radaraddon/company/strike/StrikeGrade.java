@@ -10,7 +10,7 @@ public enum StrikeGrade {
             case A -> "A 命中";
             case B -> "B 勉强";
             case FAIL -> "偏离";
-            case TIMEOUT -> "未投弹";
+            case TIMEOUT -> "超时";
             default -> "—";
         };
     }

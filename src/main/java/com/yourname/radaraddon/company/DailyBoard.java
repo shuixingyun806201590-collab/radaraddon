@@ -23,7 +23,7 @@ public final class DailyBoard {
 
     static boolean refresh(CompanyProfile p, long now, Function<DailyMissionKind, DailyMission> issue) {
         long day = now / DAY;
-        if (p.activeMissionId != null || day <= p.missionBoardDay) return false;
+        if (p.activeMissionId != null || day <= p.missionBoardDay || now < p.retryDayAt) return false;
         Random rng = new Random(day * 71327L ^ p.id.getLeastSignificantBits());
         ArrayList<DailyMissionKind> air = new ArrayList<>(), ground = new ArrayList<>();
         for (var kind : DailyMissionKind.values()) (kind.fighter() ? air : ground).add(kind);
@@ -31,11 +31,21 @@ public final class DailyBoard {
         Collections.shuffle(ground, rng);
         int count = 1 + rng.nextInt(2);
         p.missions.clear();
-        for (int i=0; i<count; i++) p.missions.add(issue.apply(air.get(i)));
+        for (var kind : air) {
+            DailyMission m = issue.apply(kind);
+            if (m!=null) p.missions.add(m);
+            if (p.missions.size()>=count) break;
+        }
+        count=p.missions.size();
         for (var kind : ground) {
             DailyMission m = issue.apply(kind);
             if (m != null) p.missions.add(m);
             if (p.missions.size() == count + 2) break;
+        }
+        if (count==0 || p.missions.size()!=count+2) {
+            p.missions.clear();
+            p.retryDayAt=now+200;
+            return false;
         }
         p.missionBoardDay = day;
         p.pendingFlipAnim = true;

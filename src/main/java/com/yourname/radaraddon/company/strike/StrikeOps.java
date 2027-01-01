@@ -2,6 +2,8 @@ package com.yourname.radaraddon.company.strike;
 
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.campaign.CampaignStrikeSite;
+import com.yourname.radaraddon.campaign.CampaignStrikeDensity;
+import com.yourname.radaraddon.company.DailyBoard;
 import com.yourname.radaraddon.campaign.CampaignStrikeSites;
 import com.yourname.radaraddon.company.CompanyContract;
 import com.yourname.radaraddon.company.CompanyOffer;
@@ -41,11 +43,12 @@ public final class StrikeOps {
         if (sites.isEmpty()) return false;
         Random rng = new Random(p.dayId * 0x2545F4914F6CDD1DL ^ p.id.getMostSignificantBits() ^ 0x5717L);
         List<CampaignStrikeSite> pool = new ArrayList<>(sites);
-        int n = Math.min(StrikeConfig.STRIKE_OFFERS, pool.size());
-        for (int i = 0; i < n; i++) {
+        int n = 0;
+        while (n < StrikeConfig.STRIKE_OFFERS && !pool.isEmpty()) {
             CampaignStrikeSite site = pool.remove(rng.nextInt(pool.size()));
-            StrikeTarget t = StrikeTargetPicker.pick(site.slot, site.name, site.x, site.z, site.radius,
-                    site.zoneX, site.zoneZ, site.zoneNames, site.zoneTags, rng.nextLong());
+            StrikeTarget t = DailyStrike.pick(ow, site, rng);
+            if (t == null) continue;
+            n++;
             CompanyOffer o = new CompanyOffer(UUID.randomUUID(), CompanyContract.Kind.BOMB,
                     0L, 0L, site.slot, 0L, "", 0, StrikeScoring.reward(StrikeGrade.A, 1.0), (int) StrikeConfig.REQUIRED_YIELD,
                     (int) (StrikeConfig.DURATION_TICKS / 20L), "", "", t.label(), true);
@@ -63,7 +66,6 @@ public final class StrikeOps {
         return StrikeRules.activeStrikes(p.contracts);
     }
 
-    /** 接任何合同前：有轰炸欠款就拒绝；接轰炸单时再看同时进行数。null = 可以接。 */
     public static String acceptCheck(CompanyProfile p, CompanyOffer offer) {
         return StrikeRules.acceptCheck(p.contracts, offer);
     }
@@ -142,6 +144,8 @@ public final class StrikeOps {
     /** settle 时记下接单人，tick 末尾推一次快照（地图上的目标随之消失）。 */
     private static final java.util.Set<UUID> PUSH_LATER = new java.util.LinkedHashSet<>();
 
+    static void changed(UUID player) { if (player != null) PUSH_LATER.add(player); }
+
     /** 用户 11-10：把电台快照（轻量，不带照片字节）推给接单人，让客户端的地图目标（Xaero）跟上；不在线就算了。 */
     public static void pushSync(MinecraftServer server, UUID player) {
         if (server == null || player == null) return;
@@ -170,10 +174,13 @@ public final class StrikeOps {
         ServerLevel ow = server.overworld();
         CompanySavedData data = CompanySavedData.get(ow);
         long now = ow.getGameTime();
+        if (!data.companies.isEmpty()) CampaignStrikeDensity.prepare(ow);
         int active = 0;
         java.util.Set<Integer> towns = new java.util.HashSet<>();   // STRIKE-2: towns being bombed for a contract (their flak fires)
         boolean dirty = false;
         for (CompanyProfile p : data.companies.values()) {
+            var daily = DailyBoard.active(p);
+            if (DailyStrike.eligible(daily, now)) towns.add(daily.strike.target.slot);
             for (CompanyContract c : p.contracts) {
                 if (c.kind != CompanyContract.Kind.BOMB || c.strike == null) continue;
                 StrikeContractData d = c.strike;
@@ -231,11 +238,11 @@ public final class StrikeOps {
         c.completed = true;
         c.failed = r.grade.penalty();
         c.progress = (int) Math.round(c.strike.delivered);
-        p.tradeRep = clampRep(p.tradeRep + r.rep);   // 声望在结算时就定（罚款拖着不交也照扣）
+        p.tradeRep = clampRep(p.tradeRep + r.rep);
         String head = "§6轰炸结算「" + c.strike.target.label() + "」：" + r.grade.zh()
                 + String.format("  框内 %.0f%%  CEP %.0f 格  当量 %.0f/%.0f", r.hitRatio * 100, r.cep, r.delivered,
                 StrikeConfig.REQUIRED_YIELD);
-        String tail = r.payout >= 0 ? "，回电台合同页领 " + r.payout + " 券" : "，罚款 " + (-r.payout) + " 券（回电台结清）";
+        String tail = r.payout > 0 ? "，回电台合同页领 " + r.payout + " 券" : "，奖励为零，声望减一";
         notifyMembers(server, p, head + tail);
         if(!abandon && r.payout>0)
             com.yourname.radaraddon.campaign.FieldDispatchData.urgent(server.overworld(),"special",
@@ -268,12 +275,7 @@ public final class StrikeOps {
         com.yourname.radaraddon.campaign.DispatchFront.expireOffers(player.server.overworld(),p,dayNow);
         p.ensureDay(dayNow);
         int room = Math.max(0, CompanyOps.dailyCap(p.tradeRep) - p.dayNetProfit);
-        // user 11-09 "我身上有钱为什么不能结清": fines are paid like ship purchases - the shipyard balance (货款余额) first, then
-        // the cheques in the backpack (ChequeCurrency.payable/pay); the old code looked at backpack cheques only
-        com.yourname.radaraddon.shipyard.ShipYardSavedData yard = com.yourname.radaraddon.shipyard.ShipYardSavedData.get(player.server);
-        com.yourname.radaraddon.shipyard.PlayerYardProfile account = yard.profile(player.getUUID());
-        int balance = (int) Math.min(Integer.MAX_VALUE, ChequeCurrency.payable(account, player));
-        StrikeClaim cl = d.claim(balance, room);
+        StrikeClaim cl = d.claim(0, room);
         String msg;
         if (d.result.payout > 0) {
             if (cl.give > 0) {
@@ -283,14 +285,8 @@ public final class StrikeOps {
             msg = "§a轰炸「" + d.result.grade.zh() + "」+" + cl.give + " 券"
                     + (cl.give < d.result.payout ? "（已触日封顶）" : "") + " 声望 " + p.tradeRep;
         } else {
-            if (cl.take > 0) {
-                if (!ChequeCurrency.pay(account, player, cl.take)) return "§c扣券失败，请整理背包后再试";
-                yard.setDirty();
-            }
-            d.debt = cl.debtLeft;
-            msg = cl.finished
-                    ? "§a轰炸「" + d.result.grade.zh() + "」罚款已结清（扣 " + cl.take + " 券，先扣货款余额再扣背包支票）"
-                    : "§c已扣 " + cl.take + " 券，仍欠 " + cl.debtLeft + " 券（货款余额和背包支票都用完了）；结清前不能接新合同";
+            d.debt = 0;
+            msg = "§e轰炸「" + d.result.grade.zh() + "」无奖励，无需支付";
         }
         if (cl.finished) c.claimed = true;
         CompanySavedData.get(player.serverLevel()).setDirty();
@@ -300,11 +296,9 @@ public final class StrikeOps {
     public static String abandon(ServerPlayer player, CompanyProfile p, CompanyContract c) {
         StrikeContractData d = c.strike;
         if (d == null || c.claimed) return "§e已结束";
-        // user 11-09: 「放弃」 on a fined contract used to answer only "罚款未结清，不能放弃": it now pays the fine (same as 「结算」)
         if (d.settled) return claim(player, p, c);
         settle(player.server, p, c, player.server.overworld().getGameTime(), true);
         CompanySavedData.get(player.serverLevel()).setDirty();
-        // user 11-09 "那你放弃的时候就结算了啊": abandoning settles AND pays in the same click (fine taken, or pay handed over)
         return "§e已放弃轰炸合同，按到期结算：" + d.result.grade.zh() + " · " + claim(player, p, c);
     }
 
@@ -349,10 +343,13 @@ public final class StrikeOps {
     // ------------------------------------------------------------------ 物品
 
     public static ItemStack photoItem(CompanyContract c) {
+        return photoItem(c.id, c.strike);
+    }
+
+    public static ItemStack photoItem(UUID id, StrikeContractData d) {
         ItemStack st = new ItemStack(RadarAddonMod.RECON_PHOTO.get());
         CompoundTag tag = new CompoundTag();
-        StrikeContractData d = c.strike;
-        tag.putUUID("cid", c.id);
+        tag.putUUID("cid", id);
         tag.put("t", d.target.save());
         tag.putByteArray("photo", d.photo);
         tag.putString("film", d.target.filmCode());

@@ -61,6 +61,12 @@ public class FriendlyByteBuf {
  public void writeDouble(double v){try{out.writeDouble(v);}catch(IOException e){throw io(e);}} public double readDouble(){try{return in.readDouble();}catch(IOException e){throw io(e);}}
  public void writeFloat(float v){try{out.writeFloat(v);}catch(IOException e){throw io(e);}} public float readFloat(){try{return in.readFloat();}catch(IOException e){throw io(e);}}
  public void writeBoolean(boolean v){try{out.writeBoolean(v);}catch(IOException e){throw io(e);}} public boolean readBoolean(){try{return in.readBoolean();}catch(IOException e){throw io(e);}}
+ public int readUnsignedByte(){return readByte() & 255;}
+ public <T> void writeNullable(T v,java.util.function.BiConsumer<FriendlyByteBuf,T> f){writeBoolean(v!=null); if(v!=null)f.accept(this,v);}
+ public <T> T readNullable(java.util.function.Function<FriendlyByteBuf,T> f){return readBoolean()?f.apply(this):null;}
+ private static final java.util.List<net.minecraft.nbt.CompoundTag> tags = new java.util.ArrayList<>();
+ public void writeNbt(net.minecraft.nbt.CompoundTag t){writeVarInt(tags.size());tags.add(t);}
+ public net.minecraft.nbt.CompoundTag readNbt(){return tags.get(readVarInt());}
  public void writeUUID(UUID u){writeLong(u.getMostSignificantBits());writeLong(u.getLeastSignificantBits());} public UUID readUUID(){return new UUID(readLong(),readLong());}
  public void writeEnum(Enum<?> e){writeVarInt(e.ordinal());} public <T extends Enum<T>> T readEnum(Class<T> c){return c.getEnumConstants()[readVarInt()];}
  public void writeUtf(String s,int max){byte[] b=s.getBytes(java.nio.charset.StandardCharsets.UTF_8);if(s.length()>max)throw new RuntimeException("String too big");writeVarInt(b.length);try{out.write(b);}catch(IOException e){throw io(e);}}
@@ -108,6 +114,23 @@ S['net/minecraft/server/level/ServerPlayer.java'] = '''package net.minecraft.ser
  public void displayClientMessage(net.minecraft.network.chat.Component c,boolean b){said.add(c.getString());} public ServerLevel level(){return new ServerLevel();} }'''
 S['net/minecraft/server/level/ServerLevel.java'] = '''package net.minecraft.server.level; public class ServerLevel {
  public net.minecraft.world.level.block.state.BlockState getBlockState(net.minecraft.core.BlockPos p){return new net.minecraft.world.level.block.state.BlockState();} }'''
+S['com/yourname/radaraddon/company/CompanyProfile.java'] = '''package com.yourname.radaraddon.company;
+ public final class CompanyProfile {
+  public long pendingMissionCheque, pendingMissionRp;
+  public boolean isFounder(java.util.UUID player){return false;}
+ }'''
+S['com/yourname/radaraddon/company/CompanySavedData.java'] = '''package com.yourname.radaraddon.company;
+ public final class CompanySavedData {
+  public static CompanySavedData get(Object server){return new CompanySavedData();}
+  public CompanyProfile byPlayer(java.util.UUID id){return null;}
+  public void setDirty(){}
+ }'''
+S['com/yourname/radaraddon/company/DailyBoard.java'] = '''package com.yourname.radaraddon.company;
+ public final class DailyBoard {public static final long DAY=24000;}'''
+S['com/yourname/radaraddon/company/DailyOrders.java'] = '''package com.yourname.radaraddon.company;
+ public final class DailyOrders {
+  public static void acknowledge(Object player,java.util.UUID id,int day,boolean flip,boolean vehicle){}
+ }'''
 S['com/yourname/radaraddon/company/CompanyOps.java'] = '''package com.yourname.radaraddon.company; import net.minecraft.server.level.ServerPlayer; public final class CompanyOps {
  public static final double HALL_RANGE=16; public static String last="";
  public static CompanySnapshot snapshot(ServerPlayer p){return new CompanySnapshot();}
@@ -140,6 +163,7 @@ PROD = [
     'company/strike/StrikeFont.java', 'company/strike/StrikePhotoInput.java', 'company/strike/StrikePhotoRenderer.java',
     'company/strike/StrikePhotoCodec.java', 'company/strike/StrikePhotoPalette.java', 'company/strike/StrikePhotoRaster.java',
     'company/strike/StrikePhotoCollector.java', 'company/strike/StrikeRules.java', 'company/CompanyContract.java', 'company/CompanyOffer.java',
+    'company/DailyMission.java', 'company/DailyMissionKind.java',
     'company/CompanySnapshot.java', 'network/CompanyHallActionPacket.java', 'gps/GpsMapSample.java',
     'campaign/CampaignStrikeRaster.java', 'campaign/CampaignStrikeFlak.java', 'client/StrikeTargetClient.java',
 ]

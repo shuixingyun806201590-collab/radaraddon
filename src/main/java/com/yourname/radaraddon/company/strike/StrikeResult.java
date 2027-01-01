@@ -28,7 +28,7 @@ public final class StrikeResult {
         this.accuracy = accuracy;
         this.yieldFactor = yieldFactor;
         this.grade = grade == null ? StrikeGrade.NONE : grade;
-        this.payout = payout;
+        this.payout = Math.max(0, payout);
         this.rep = rep;
     }
 

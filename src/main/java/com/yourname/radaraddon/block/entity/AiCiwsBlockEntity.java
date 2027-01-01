@@ -199,7 +199,9 @@ public class AiCiwsBlockEntity extends BlockEntity implements CiwsTurretAnim, co
 
     private void tickServer(ServerLevel level, BlockPos pos, BlockState state) {
         var node=com.yourname.radaraddon.eventplatform.air.EventAir.node(level,pos);
+        boolean daily=getPersistentData().hasUUID("DailyUnit");
         if (node==null ? getPersistentData().contains("eventFixture")
+                || daily && getPersistentData().getLong("DailyUntil") < level.getGameTime()
                 || com.yourname.radaraddon.eventplatform.air.EventAir.boundGun(level,pos)
                 : !node.controls(level,this)) {
             eventRestore();
@@ -247,6 +249,11 @@ public class AiCiwsBlockEntity extends BlockEntity implements CiwsTurretAnim, co
             shipAim=threat==null ? node.hull(level) : null;
             assigned=threat==null?null:threat.getUUID();
             assignedShipId=shipAim==null?0:shipAim.shipId();
+        } else if (daily) {
+            threat=null;
+            shipAim=com.yourname.radaraddon.campaign.DailyDefense.flakAim(level,muzzleWorld(level,pos),getPersistentData());
+            assigned=null;
+            assignedShipId=shipAim==null?0:shipAim.shipId();
         } else if (campaign && !com.yourname.radaraddon.campaign.CampaignCiws.canFire(level, pos)) {
             threat = null;
             shipAim = null;
@@ -285,6 +292,7 @@ public class AiCiwsBlockEntity extends BlockEntity implements CiwsTurretAnim, co
             }
         }
         if (wantFire) {
+            if (daily) getPersistentData().putLong("DailyFired",level.getGameTime());
             fireUsed++;
             if (fireUsed >= FIRE_BUDGET) {
                 if (node==null) {

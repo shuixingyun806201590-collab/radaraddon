@@ -39,10 +39,7 @@ public final class CampaignStrikeSites {
             List<SiegeZone> zones = null;
             int[] packed = sd.seeds.get(slot);
             if (packed != null && packed.length > 0) zones = SiegeSeeds.unpack(packed);
-            if (zones == null || zones.isEmpty()) {
-                var layout=SiegeSeeds.layout(new SiegeGround(null,cd,slot,CampaignCityBuild.planOf(slot)),cd.x[slot],cd.z[slot],r,0);
-                zones=layout==null?List.of():layout.zones;
-            }
+            if (zones == null) zones = List.of();
             int n = zones.size();
             int[] zx = new int[n], zz = new int[n];
             String[] names = new String[n], tags = new String[n];
@@ -62,7 +59,8 @@ public final class CampaignStrikeSites {
     public static boolean validTarget(ServerLevel l, int slot) {
         if (l == null || slot < 0 || slot >= CampaignCityData.SLOTS) return false;
         CampaignCityData cd = CampaignCityData.get(l);
-        return cd.state[slot] == CampaignCityData.BUILT && cd.heights[slot] != null && !cd.doneChunks[slot].isEmpty()
+        return l.dimension() == Level.OVERWORLD && cd.state[slot] == CampaignCityData.BUILT
+                && CampaignCityBuild.operational(cd, slot) && cd.heights[slot] != null && !cd.doneChunks[slot].isEmpty()
                 && !CampaignSiegeData.get(l).taken.contains(slot);
     }
 
@@ -72,31 +70,25 @@ public final class CampaignStrikeSites {
         return CampaignCityData.get(l).state[slot] == CampaignCityData.BUILT;
     }
 
-    /**
-     * 服务端线程：城镇建造日志（每个实际写下的方块，与规划器版本无关）在照片取景框里每一列最高的非空气方块 y；
-     * 没写过的列为 Integer.MIN_VALUE。日志首次用时从磁盘读入（只读一次）；只读内存表，不碰区块。
-     */
+    /** 仅从驻留日志读取照片视窗里的建筑轮廓，不同步读盘、不遍历整城。 */
     public static int[] journalTops(ServerLevel l, int slot, int x0, int z0, int size) {
         int[] top = new int[size * size];
         java.util.Arrays.fill(top, Integer.MIN_VALUE);
         if (l == null || slot < 0 || slot >= CampaignCityData.SLOTS) return top;
-        CampaignRoadJournal j = CampaignCityBuild.journal(l, slot);
-        it.unimi.dsi.fastutil.ints.Int2BooleanOpenHashMap air = new it.unimi.dsi.fastutil.ints.Int2BooleanOpenHashMap();
-        for (var it = j.placed.long2IntEntrySet().fastIterator(); it.hasNext(); ) {
-            var e = it.next();
-            long k = e.getLongKey();
-            int x = net.minecraft.core.BlockPos.getX(k) - x0, z = net.minecraft.core.BlockPos.getZ(k) - z0;
-            if (x < 0 || z < 0 || x >= size || z >= size) continue;
-            int id = e.getIntValue();
-            boolean isAir;
-            if (air.containsKey(id)) isAir = air.get(id);
-            else {
-                isAir = net.minecraft.world.level.block.Block.stateById(id).isAir();
-                air.put(id, isAir);
+        var journal = CampaignCityBuild.journalIfLoaded(slot);
+        var ground = heights(l, slot);
+        if (journal == null || ground == null) return top;
+        for (int z = 0; z < size; z++) {
+            for (int x = 0; x < size; x++) {
+                int floor = ground.ground(x0 + x, z0 + z);
+                for (int y = floor + 32; y >= floor; y--) {
+                    int id = journal.placed.get(net.minecraft.core.BlockPos.asLong(x0 + x, y, z0 + z));
+                    if (id >= 0 && !net.minecraft.world.level.block.Block.stateById(id).isAir()) {
+                        top[z * size + x] = y;
+                        break;
+                    }
+                }
             }
-            if (isAir) continue;
-            int y = net.minecraft.core.BlockPos.getY(k), i = z * size + x;
-            if (y > top[i]) top[i] = y;
         }
         return top;
     }

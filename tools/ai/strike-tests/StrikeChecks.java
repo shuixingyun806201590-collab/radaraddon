@@ -206,11 +206,11 @@ public final class StrikeChecks {
     }
 
     static void scoring() {
-        check(StrikeConfig.BONUS == 3000 && StrikeConfig.PENALTY_FAIL == 1500 && StrikeConfig.PENALTY_TIMEOUT == 2000, "values_user_11_09");
+        check(StrikeConfig.BONUS == 3000 && StrikeConfig.PENALTY_FAIL == 0 && StrikeConfig.PENALTY_TIMEOUT == 0, "values_no_fines");
         check(StrikeScoring.reward(StrikeGrade.S, 1) == 4500 && StrikeScoring.reward(StrikeGrade.A, 1) == 3000 && StrikeScoring.reward(StrikeGrade.B, 1) == 1500
                 && StrikeScoring.reward(StrikeGrade.A, 0.5) == 1500 && StrikeScoring.reward(StrikeGrade.FAIL, 1) == 0, "values_reward_table");
         check(StrikeScoring.rewardLine().contains("S4500") && StrikeScoring.rewardLine().contains("A3000") && StrikeScoring.rewardLine().contains("B1500")
-                && StrikeScoring.penaltyLine().contains("1500") && StrikeScoring.penaltyLine().contains("2000"), "values_radio_lines_match_reward");
+                && StrikeScoring.penaltyLine().contains("奖励为零") && StrikeScoring.penaltyLine().contains("声望减一"), "values_radio_lines_match_reward");
         StrikeTarget t = square(24);
         double[][] inside = {{-10, -10}, {10, -10}, {-10, 10}, {10, 10}, {0, 0}, {5, -5}, {-5, 5}, {0, 8}};
         StrikeResult s = eval(t, hits(inside, 32), false);
@@ -240,9 +240,9 @@ public final class StrikeChecks {
                 "score_timeout_nothing_dropped_penalty");
         double[][] four = {{0, 0}, {2, 2}, {-2, -2}, {1, -1}};
         StrikeResult part = eval(t, hits(four, 32), true);
-        check(part.grade == StrikeGrade.S && near(part.yieldFactor, 0.5, 1e-9)
-                        && part.payout == (int) Math.round(StrikeConfig.BONUS * StrikeConfig.MULT_S * 0.5),
-                "score_timeout_half_yield_scaled " + part.payout);
+        check(part.grade == StrikeGrade.TIMEOUT && near(part.yieldFactor, 0.5, 1e-9)
+                        && part.payout == 0 && part.rep == -1,
+                "score_timeout_half_yield_no_payment " + part.payout);
         // CEP: power-weighted median distance
         List<StrikeHit> cepHits = List.of(new StrikeHit(10, 0, 10, 0), new StrikeHit(20, 0, 10, 0), new StrikeHit(30, 0, 40, 0));
         check(near(StrikeScoring.cep(t, cepHits), 30, 1e-9), "score_cep_power_weighted_median");
@@ -275,10 +275,10 @@ public final class StrikeChecks {
         check(e.record(0, 0, 32, StrikeConfig.DURATION_TICKS) && !e.record(0, 0, 32, StrikeConfig.DURATION_TICKS + 1), "ledger_deadline_closes");
         check(e.due(StrikeConfig.DURATION_TICKS), "ledger_due_at_deadline");
         StrikeResult er = e.settle(StrikeConfig.DURATION_TICKS, false);
-        check(er.grade == StrikeGrade.S && er.yieldFactor < 0.2, "ledger_deadline_partial_settles");
+        check(er.grade == StrikeGrade.TIMEOUT && er.payout == 0 && er.yieldFactor < 0.2, "ledger_deadline_partial_settles");
         StrikeContractData empty = StrikeContractData.start(t, 0, boss);
         StrikeResult ab = empty.settle(50, true);
-        check(ab.grade == StrikeGrade.TIMEOUT && empty.debt == StrikeConfig.PENALTY_TIMEOUT, "ledger_abandon_counts_as_timeout_with_debt");
+        check(ab.grade == StrikeGrade.TIMEOUT && empty.debt == StrikeConfig.PENALTY_TIMEOUT, "ledger_abandon_counts_as_timeout_without_debt");
         // world-side filters and attribution
         check(StrikeRules.admit(true, true), "ledger_overworld_bomb_admitted");
         check(!StrikeRules.admit(false, true), "ledger_other_dimension_rejected");
@@ -322,12 +322,12 @@ public final class StrikeChecks {
         StrikeContractData bad = StrikeContractData.start(t, 0, null);
         for (int i = 0; i < 8; i++) bad.record(150, 0, 32, 10);
         bad.settle(500, false);
-        check(bad.debt == StrikeConfig.PENALTY_FAIL, "claim_fail_sets_debt");
+        check(bad.debt == 0 && bad.result.payout == 0 && bad.result.rep == -1, "claim_fail_no_debt");
         StrikeClaim p1 = bad.claim(10, 0);
-        check(!p1.finished && p1.take == 10 && p1.debtLeft == StrikeConfig.PENALTY_FAIL - 10, "claim_partial_payment_leaves_debt");
-        bad.debt = p1.debtLeft;
-        StrikeClaim p2 = bad.claim(StrikeConfig.PENALTY_FAIL * 2, 0);
-        check(p2.finished && p2.take == StrikeConfig.PENALTY_FAIL - 10 && p2.debtLeft == 0, "claim_debt_cleared");
+        check(p1.finished && p1.take == 0 && p1.debtLeft == 0, "claim_no_debit");
+        bad.debt = 1500;
+        StrikeClaim p2 = bad.claim(3000, 0);
+        check(p2.finished && p2.take == 0 && p2.debtLeft == 0, "claim_old_debt_cleared");
         StrikeContractData open = StrikeContractData.start(t, 0, null);
         check(!open.claim(100, 100).finished, "claim_unsettled_not_finished");
 
@@ -338,8 +338,9 @@ public final class StrikeChecks {
         oc.completed = true;
         list.add(oc);
         CompanyOffer cargo = new CompanyOffer(UUID.randomUUID(), CompanyContract.Kind.CARGO, 1, 2, 2, 0, "x", 1, 10, 1, 0, "a", "b", "b", false);
-        check(StrikeRules.debt(list) == StrikeConfig.PENALTY_TIMEOUT, "claim_debt_summed");
-        check(StrikeRules.acceptCheck(list, cargo) != null, "claim_debt_blocks_any_new_contract");
+        owe.debt = 2000;
+        check(StrikeRules.debt(list) == 0, "claim_old_debt_forgiven");
+        check(StrikeRules.acceptCheck(list, cargo) == null, "claim_old_debt_does_not_block_new_contracts");
         oc.claimed = true;
         check(StrikeRules.acceptCheck(list, cargo) == null, "claim_paid_unblocks");
         CompanyOffer bomb = new CompanyOffer(UUID.randomUUID(), CompanyContract.Kind.BOMB, 0, 0, 3, 0, "", 0, 48, 256, 7200, "", "", "T", true);
@@ -597,9 +598,12 @@ public final class StrikeChecks {
     static void packet() {
         CompanyHallActionPacket.Action[] v = CompanyHallActionPacket.Action.values();
         String[] old = {"REFRESH", "CREATE", "RENAME", "INVITE", "ACCEPT_INVITE", "LEAVE", "ACCEPT_OFFER", "COMPLETE", "ABANDON"};
-        boolean same = v.length == old.length + 2;
+        boolean same = v.length == old.length + 6;
         for (int i = 0; i < old.length && same; i++) same = v[i].name().equals(old[i]);
         check(same && v[old.length] == CompanyHallActionPacket.Action.STRIKE_PHOTO && v[old.length + 1] == CompanyHallActionPacket.Action.CLAIM_CAMPAIGN, "codec_action_strike_photo_appended");
+        check(v[11] == CompanyHallActionPacket.Action.CLAIM_ALL_REWARDS && v[12] == CompanyHallActionPacket.Action.FLIP_SEEN
+                && v[13] == CompanyHallActionPacket.Action.FIRST_CUE_SEEN && v[14] == CompanyHallActionPacket.Action.VEHICLE_CUE_SEEN,
+                "codec_action_daily_appended");
         UUID target = UUID.randomUUID();
         CompanyHallActionPacket pk = new CompanyHallActionPacket(CompanyHallActionPacket.Action.STRIKE_PHOTO, target, 0, "", new BlockPos(1, 2, 3));
         FriendlyByteBuf b = new FriendlyByteBuf();
@@ -655,7 +659,7 @@ public final class StrikeChecks {
     static void protocol(Path root) throws Exception {
         // Source check (the network class needs Forge to compile): the main channel version carries this change.
         String src = Files.readString(root.resolve("src/main/java/com/yourname/radaraddon/network/RadarAddonNetwork.java"));
-        check(src.contains("PROTOCOL_VERSION = \"388\""), "protocol_main_channel_388");
+        check(src.contains("PROTOCOL_VERSION = \"394\""), "protocol_main_channel_394");
     }
 
     // ------------------------------------------------------------------ real town + previews

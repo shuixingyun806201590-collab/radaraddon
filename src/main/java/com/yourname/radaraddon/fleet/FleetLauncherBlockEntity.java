@@ -121,7 +121,7 @@ public class FleetLauncherBlockEntity extends BlockEntity implements com.yournam
  }
  private boolean requestNative(AbstractContraptionEntity ace,BlockPos local,BlockPos original,net.minecraft.server.level.ServerPlayer operator){
   if(!(level instanceof ServerLevel sl)||!launchReady())return false;
-  if(getPersistentData().contains("eventFixture") || com.yourname.radaraddon.eventplatform.air.EventAir.node(sl,worldPosition)!=null)return false;
+  if(getPersistentData().hasUUID("DailyUnit") || getPersistentData().contains("eventFixture") || com.yourname.radaraddon.eventplatform.air.EventAir.node(sl,worldPosition)!=null)return false;
   if(com.yourname.radaraddon.campaign.CampaignBases.at(sl,original)!=null)return false;
   reconcile();int cell=FleetMagazine.next(mask,selected,kind().cells);if(cell<0)return false;
   if(launched[cell]!=Long.MIN_VALUE&&level.getGameTime()-launched[cell]<kind().openTicks*2+55)return false;
@@ -158,6 +158,7 @@ public class FleetLauncherBlockEntity extends BlockEntity implements com.yournam
   return true;
  }
  public boolean requestCampaign(Projectile arrow){
+  if(getPersistentData().hasUUID("DailyUnit")&&!com.yourname.radaraddon.campaign.DailyDefense.authorized(this,arrow.getPersistentData()))return false;
   if(getPersistentData().contains("eventFixture")&&!getPersistentData().getString("eventFixture").equals(arrow.getPersistentData().getString("eventStation")))return false;
   if(level instanceof ServerLevel sl&&com.yourname.radaraddon.crew.CrewGun.crewOwnsMount(sl,worldPosition))return false;
   if(!(level instanceof ServerLevel)||busy()||ammo()<=0||!kind().sam())return false;
@@ -200,6 +201,7 @@ public class FleetLauncherBlockEntity extends BlockEntity implements com.yournam
   // CBC's native tick and Create's movement actor can both visit the same BE in one tick.
   if(advancedSequence==pending&&advancedAt==level.getGameTime())return;
   advancedSequence=pending;advancedAt=level.getGameTime();
+  if(pending.getCompound("ForgeData").hasUUID("DailyBank")&&!com.yourname.radaraddon.campaign.DailyDefense.authorized(this,pending.getCompound("ForgeData"))){cancel(ace,local);return;}
   if(!com.yourname.radaraddon.crew.CrewRadarLaunch.valid(sl,pending)){cancel(ace,local);return;}
   if(pending.getCompound("ForgeData").getLong("CampaignSource")!=0 && !com.yourname.radaraddon.campaign.CampaignBases.authorized(sl,pending)){cancel(ace,local);return;}
   if(kind().ejectsCap()&&(capGone&(1<<pendingCell))==0&&!ejectCap(pendingCell,ace,local,original))return;
@@ -247,13 +249,15 @@ public class FleetLauncherBlockEntity extends BlockEntity implements com.yournam
   if(heading!=null)FleetFlight.course(arrow,heading.subtract(from));
   arrow.getPersistentData().putBoolean("FleetVerticalLaunch",kind().vertical());
   boolean event=arrow.getPersistentData().contains("eventStation");
+  boolean daily=arrow.getPersistentData().hasUUID("DailyBank");
   boolean released=event ? com.yourname.radaraddon.eventplatform.air.EventAir.release(sl,original,arrow,from,dir)
+      : daily ? com.yourname.radaraddon.campaign.DailyDefense.release(sl,this,arrow,from,dir)
       : FleetLaunch.spawn(sl,arrow,original,from,dir);
   if(!released){cancel(ace,local);return;}
   mask=FleetMagazine.commit(mask,pendingCell,true);selected=(pendingCell+1)%kind().cells;pendingCell=-1;pending=new CompoundTag();
   finishCrew(true);
   setCount(ace,local);
-  if(event)return;
+  if(event||daily)return;
   OpticalWeaponService.committedSpawn(sl,original,arrow);
   com.yourname.radaraddon.crew.CrewOpticalStations.launched(sl,original,arrow);
   if(kind().exactHandoff())SamRadarLink.spawned(sl,arrow,original);

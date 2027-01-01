@@ -18,6 +18,7 @@ import java.util.UUID;
 public final class CompanyProfile {
 
     public final List<DailyMission> missions = new ArrayList<>();
+    long retryDayAt;
     public long missionBoardDay = -1, pendingMissionCheque, pendingMissionRp;
     public UUID activeMissionId;
     public boolean pendingFlipAnim;

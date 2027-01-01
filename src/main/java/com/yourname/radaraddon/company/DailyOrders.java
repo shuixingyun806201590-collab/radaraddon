@@ -1,10 +1,8 @@
 package com.yourname.radaraddon.company;
 
-import com.yourname.radaraddon.campaign.CampaignIntel;
 import com.yourname.radaraddon.network.CompanyHallActionPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.phys.Vec3;
 
 import java.util.UUID;
 
@@ -12,13 +10,7 @@ public final class DailyOrders {
     private DailyOrders() {}
 
     private static DailyMission issue(CompanyProfile p, ServerPlayer player, DailyMissionKind kind) {
-        if (kind == DailyMissionKind.CITY_BOMBING) return null;
-        Vec3 origin = CampaignIntel.playerPos(player);
-        double angle = p.missions.size() * 1.57 + p.id.hashCode() * .01;
-        DailyMission m = new DailyMission(UUID.randomUUID(), kind,
-                (int)(origin.x + 2600 * Math.cos(angle)), (int)(origin.z + 2600 * Math.sin(angle)));
-        m.region = kind.fighter() ? "前沿空域" : "前线地区";
-        return m;
+        return DailyScript.of(kind).offer(p,player,kind);
     }
 
     static void update(ServerPlayer player, CompanyProfile p) {
@@ -34,6 +26,13 @@ public final class DailyOrders {
         CompanyProfile p = data.byPlayer(player.getUUID());
         if (p == null || !p.isFounder(player.getUUID())) return "请先打开任务板";
         update(player, p);
+        if (player.serverLevel()!=player.server.overworld()) return "请在主世界签发行动";
+        var row=DailyBoard.find(p,id);
+        if (row==null || row.closed || p.activeMissionId!=null) return "任务已锁定或过期";
+        for (var b:data.ledgers.values()) if (b.conflicts(row.x,row.z)) return "区域仍有其他行动或残骸，请选择其他目标";
+        if (row.kind==DailyMissionKind.CITY_BOMBING && (row.strike==null ||
+                !com.yourname.radaraddon.company.strike.DailyStrike.valid(player.server.overworld(),row.strike.target)))
+            return "该目标区当前不再满足建筑密度要求，请选择其他行动";
         if (!DailyBoard.accept(p, id, player.server.overworld().getGameTime())) return "任务已锁定或过期";
         DailyMissionSpawner.start(player.server.overworld(), DailyBoard.active(p));
         data.setDirty();

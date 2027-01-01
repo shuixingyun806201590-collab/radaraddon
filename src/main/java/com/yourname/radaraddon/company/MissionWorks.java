@@ -2,6 +2,7 @@ package com.yourname.radaraddon.company;
 
 import com.yourname.radaraddon.campaign.CampaignChunks;
 import com.yourname.radaraddon.campaign.DailySpawnBudget;
+import com.yourname.radaraddon.campaign.DailyDefense;
 import com.yourname.radaraddon.dhground.DhGroundServer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -72,6 +73,8 @@ final class MissionWorks {
         var log = new ListTag();
         r.memory.put("placed",log);
         BlockPos root=r.root();
+        boolean defense=DailyDefense.state(r.role)!=null;
+        if (defense && !DailyDefense.install(l,r)) return false;
         boolean trench=r.role.equals("CAS_TRENCH");
         int pad=trench?2:6;
         for (int i=-pad;i<=pad;i++) for (int j=-pad;j<=pad;j++) {
@@ -81,6 +84,7 @@ final class MissionWorks {
                 place(l,p,Blocks.ANDESITE,log);
             }
         }
+        if (defense) return true;
         if (trench) {
             for(int i=-7;i<=7;i++) for(int z:new int[]{-2,2}) if(i!=3)
                 place(l,root.offset(i,0,z),Math.abs(i)%4==0?Blocks.STRIPPED_SPRUCE_LOG:Blocks.PACKED_MUD,log);
@@ -118,6 +122,15 @@ final class MissionWorks {
 
     static void inspect(ServerLevel level,MissionEntityRecord r) {
         if (r.dead() || r.mobile() || r.state==MissionEntityState.PENDING) return;
+        BlockState component = DailyDefense.state(r.role);
+        if (component!=null) {
+            if (!CampaignChunks.loaded(level,r.root())) { r.observe(MissionEntityState.UNLOADED_ALIVE,0); return; }
+            var be = level.getBlockEntity(r.root());
+            if (be!=null && be.getBlockState().is(component.getBlock()) && be.getPersistentData().hasUUID("DailyUnit")
+                    && r.recordId.equals(be.getPersistentData().getUUID("DailyUnit"))) r.observe(MissionEntityState.SPAWNED,r.health);
+            else r.observe(MissionEntityState.DESTROYED,0);
+            return;
+        }
         var log=r.memory.getList("placed", Tag.TAG_COMPOUND);
         int total=0,standing=0;
         for (var entry:log) {
@@ -134,6 +147,11 @@ final class MissionWorks {
     }
 
     static boolean remove(ServerLevel l,MissionEntityRecord r) {
+        if (DailyDefense.state(r.role)!=null && r.state!=MissionEntityState.PENDING) {
+            for(int dx=-8;dx<=8;dx+=8) for(int dz=-8;dz<=8;dz+=8)
+                if (!CampaignChunks.loaded(l,r.root().offset(dx,0,dz))) return false;
+            DailyDefense.remove(l,r);
+        }
         var log=r.memory.getList("placed",Tag.TAG_COMPOUND);
         int remaining=256;
         for(int i=log.size()-1;i>=0 && remaining-- >0;i--) {

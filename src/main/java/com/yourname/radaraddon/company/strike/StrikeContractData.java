@@ -29,7 +29,7 @@ public final class StrikeContractData {
 
     public boolean settled;
     public StrikeResult result = StrikeResult.EMPTY;
-    /** 未交清的罚款（券）。 */
+    /** 兼容旧档及传输字段，历史欠款已取消。 */
     public int debt;
 
     public int photoState = PHOTO_PENDING;
@@ -93,31 +93,25 @@ public final class StrikeContractData {
     }
 
     /**
-     * 定格结算。{@code abandon} = 玩家放弃：按到期处理（已投照算，没投按超时罚）。
+     * 定格结算。放弃和未达量即超时均无奖励。
      */
     public StrikeResult settle(long now, boolean abandon) {
         if (settled) return result;
-        boolean timedOut = abandon || reachedTick < 0 || now >= deadlineTick;
+        boolean timedOut = abandon || reachedTick < 0 || reachedTick > deadlineTick;
         result = StrikeScoring.evaluate(target, delivered, credited, hits, timedOut);
         settled = true;
-        debt = result.payout < 0 ? -result.payout : 0;
+        debt = 0;
         return result;
     }
 
-    /**
-     * 电台领取（纯计算，调用方据此发券/扣券并改合同）。
-     * @param balance  玩家背包券余额
-     * @param capRoom  今日封顶剩余额度
-     */
+    /** 结算只发放奖励，旧余额参数留作兼容。 */
     public StrikeClaim claim(int balance, int capRoom) {
         if (!settled) return new StrikeClaim(0, 0, debt, false);
         if (result.payout > 0) {
             int give = StrikeConfig.OBEY_DAILY_CAP ? Math.max(0, Math.min(result.payout, capRoom)) : result.payout;
             return new StrikeClaim(give, 0, 0, true);
         }
-        int take = Math.max(0, Math.min(debt, balance));
-        int left = debt - take;
-        return new StrikeClaim(0, take, left, left <= 0);
+        return new StrikeClaim(0, 0, 0, true);
     }
 
     public CompoundTag save() {
@@ -171,7 +165,7 @@ public final class StrikeContractData {
         d.reachedTick = t.contains("rt") ? t.getLong("rt") : -1;
         d.settled = t.getBoolean("set");
         d.result = StrikeResult.load(t.getCompound("res"));
-        d.debt = Math.max(0, t.getInt("debt"));
+        d.debt = 0;
         d.photoState = t.getInt("ps");
         d.photo = t.getByteArray("photo");
         if (d.photo.length > StrikeConfig.PHOTO_MAX_BYTES) {
@@ -221,7 +215,7 @@ public final class StrikeContractData {
         d.reachedTick = buf.readLong();
         d.settled = buf.readBoolean();
         d.result = StrikeResult.read(buf);
-        d.debt = buf.readVarInt();
+        buf.readVarInt(); // 旧欠款字段不再生效
         d.photoState = buf.readVarInt();
         if (buf.readBoolean()) d.photo = buf.readByteArray(StrikeConfig.PHOTO_MAX_BYTES);
         return d;

@@ -10,6 +10,9 @@ import java.util.concurrent.CompletableFuture;
 public final class StrikePhotoJob {
 
     public final int generation;
+    final long expiresNanos = System.nanoTime() + 15_000_000_000L;
+    int age;
+    volatile boolean expired;
     public final UUID companyId;
     public final UUID contractId;
     public final StrikeTarget target;
