@@ -2,50 +2,104 @@ package com.yourname.radaraddon.cannon;
 
 import com.yourname.radaraddon.dhground.DhGroundServer;
 import it.unimi.dsi.fastutil.longs.Long2IntLinkedOpenHashMap;
+import it.unimi.dsi.fastutil.longs.Long2ObjectOpenHashMap;
 import it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet;
 import java.util.ArrayDeque;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.ConcurrentLinkedQueue;
+import java.util.concurrent.Executor;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 
-/** Server thread only. One 4x4 LRU per level, one generator allowance across all levels. */
+/** The server owns all level access, scheduling and 4x4 LRU operations. */
 final class CannonFarSurface {
     static final int CAPACITY = 16384;
     static final int PER_TICK = 8;
-    private static final int UNKNOWN = Integer.MIN_VALUE;
+    static final int UNKNOWN = Integer.MIN_VALUE;
     private static final int COARSE = 8, FINE = 4, NEAR = 16;
     private static final Contact PENDING = new Contact(null,false,0);
-    private final Long2IntLinkedOpenHashMap columns = new Long2IntLinkedOpenHashMap(512);
+    private final Long2IntLinkedOpenHashMap columns = new Long2IntLinkedOpenHashMap(CAPACITY);
     private final LongLinkedOpenHashSet pending = new LongLinkedOpenHashSet();
+    private final Long2ObjectOpenHashMap<CannonHeightJob> inFlight = new Long2ObjectOpenHashMap<>();
     private final Budget budget;
     private final Heights cached, generate, heights = this::column;
     private final int sea, ceiling;
 
-    // Retry distinct misses in FIFO order before new volleys. Rotate levels so a busy one
-    // cannot starve the next. Each deferred shot waits at its first unresolved interval.
+    // Keep a fair FIFO per dimension. Completed but unpublished jobs still count against both bounds.
     static final class Budget {
+        private static final int WINDOW = 2 * PER_TICK;
         private final ArrayDeque<CannonFarSurface> waiting = new ArrayDeque<>();
-        private int left = PER_TICK;
+        private ConcurrentLinkedQueue<CannonHeightJob> done = new ConcurrentLinkedQueue<>();
+        private Executor worker;
+        private int queued, outstanding, left = PER_TICK;
+
+        Budget() {}
+        Budget(Executor worker) { this.worker = worker; }
+
+        private void submit(CannonFarSurface terrain, long key) {
+            if (worker == null) {
+                worker = new ThreadPoolExecutor(1, 1, 0, TimeUnit.SECONDS, new ArrayBlockingQueue<>(WINDOW), task -> {
+                    Thread t = new Thread(task, "radaraddon-base-height-cannon");
+                    t.setDaemon(true);
+                    t.setPriority(Thread.NORM_PRIORITY - 1);
+                    return t;
+                });
+            }
+            var job = new CannonHeightJob(terrain, key, terrain.generate, done);
+            terrain.inFlight.put(key, job);
+            outstanding++;
+            left--;
+            worker.execute(job);
+        }
 
         void beginTick() {
-            left = PER_TICK;
-            for (int n=0; n<PER_TICK && !waiting.isEmpty(); n++) {
-                var terrain=waiting.removeFirst();
-                long key=terrain.pending.removeFirstLong();
-                if (!terrain.pending.isEmpty()) waiting.addLast(terrain);
-                terrain.column((int)(key>>32),(int)key);
+            // Drain even invalidated answers in the same tick. Never wait for a running job.
+            for (int n=0; n<WINDOW; n++) {
+                var job = done.poll();
+                if (job == null) break;
+                outstanding--;
+                var terrain = job.owner;
+                if (terrain != null && terrain.inFlight.remove(job.key, job)) {
+                    // A real heightmap or a completed terrain tile may have arrived in the meantime.
+                    int current = terrain.cachedTop(job.key);
+                    int top = current != UNKNOWN ? current : job.top;
+                    if (top != UNKNOWN) terrain.store(job.key, top);
+                }
             }
+            left = PER_TICK;
+            for (int n=0; n<PER_TICK && outstanding < WINDOW && !waiting.isEmpty(); n++) {
+                var terrain = waiting.removeFirst();
+                long key = terrain.pending.removeFirstLong();
+                queued--;
+                if (!terrain.pending.isEmpty()) waiting.addLast(terrain);
+                int top = terrain.cachedTop(key);
+                if (top != UNKNOWN) terrain.store(key, top);
+                else submit(terrain, key);
+            }
+        }
+
+        void close() {
+            if (worker instanceof ThreadPoolExecutor pool) pool.shutdownNow();
+            worker = null;
+            // A slow calculation from a previous world can only publish to its old queue.
+            done = new ConcurrentLinkedQueue<>();
+            waiting.clear();
+            queued = outstanding = 0;
+            left = PER_TICK;
         }
     }
 
     CannonFarSurface(ServerLevel level, Budget budget) {
         this(budget,level.getSeaLevel(),level.getMaxBuildHeight(),
-                (x,z)->DhGroundServer.cachedSurface(level,x,z),
                 (x,z)->{
-                    var source=level.getChunkSource();
-                    return source.getGenerator().getBaseHeight(x,z,Heightmap.Types.WORLD_SURFACE_WG,
-                            level,source.randomState());
-                });
+                    var chunk = level.getChunkSource().getChunkNow(x >> 4, z >> 4);
+                    if (chunk != null && chunk.hasPrimedHeightmap(Heightmap.Types.WORLD_SURFACE))
+                        return chunk.getHeight(Heightmap.Types.WORLD_SURFACE, x & 15, z & 15) + 1;
+                    return DhGroundServer.cachedSurface(level,x,z);
+                }, CannonHeightSource.capture(level));
     }
 
     CannonFarSurface(Budget budget,int sea,int ceiling,Heights cached,Heights generate) {
@@ -62,19 +116,28 @@ final class CannonFarSurface {
         long key = ((long)gx << 32) | (gz & 0xffffffffL);
         int value = columns.getAndMoveToFirst(key);
         if (value != UNKNOWN) return value;
-        if (pending.contains(key)) return UNKNOWN;
-        int x = gx * 4 + 2, z = gz * 4 + 2;
-        int top = cached.column(x,z);
-        if (top == UNKNOWN) {
-            if (budget.left == 0) {
-                if (pending.size()<AutocannonBallisticsManager.LIMIT && pending.add(key) && pending.size()==1)
-                    budget.waiting.addLast(this);
-                return UNKNOWN;
+        if (pending.contains(key) || inFlight.containsKey(key)) return UNKNOWN;
+        int top = cachedTop(key);
+        if (top != UNKNOWN) return store(key, top);
+        // A shot refused admission will retry this same interval on the next tick.
+        if (budget.queued + budget.outstanding < AutocannonBallisticsManager.LIMIT) {
+            if (budget.left > 0 && budget.outstanding < Budget.WINDOW) {
+                budget.submit(this, key);
+            } else {
+                pending.add(key);
+                budget.queued++;
+                if (pending.size() == 1) budget.waiting.addLast(this);
             }
-            budget.left--;
-            top = generate.column(x,z);
         }
-        value = pack(top,sea);
+        return UNKNOWN;
+    }
+
+    private int cachedTop(long key) {
+        return cached.column((int)(key >> 32) * 4 + 2, (int)key * 4 + 2);
+    }
+
+    private int store(long key, int top) {
+        int value = pack(top,sea);
         if (columns.size() >= CAPACITY) columns.removeLastInt();
         columns.putAndMoveToFirst(key,value);
         return value;
@@ -84,13 +147,22 @@ final class CannonFarSurface {
         for (int x=cx*4;x<cx*4+4;x++) for (int z=cz*4;z<cz*4+4;z++) {
             long key=((long)x << 32) | (z & 0xffffffffL);
             columns.remove(key);
-            if (pending.remove(key) && pending.isEmpty()) budget.waiting.remove(this);
+            if (pending.remove(key)) {
+                budget.queued--;
+                if (pending.isEmpty()) budget.waiting.remove(this);
+            }
+            var job = inFlight.remove(key);
+            if (job != null) job.owner = null;
         }
     }
 
     void detach() {
         budget.waiting.remove(this);
+        budget.queued -= pending.size();
         pending.clear();
+        for (var job : inFlight.values()) job.owner = null;
+        inFlight.clear();
+        columns.clear();
     }
 
     static int pack(int top, int sea) { return (Math.max(top,sea)<<1) | (top<=sea ? 1 : 0); }

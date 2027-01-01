@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.campaign;
 
+import com.yourname.radaraddon.DataLinkRegistry;
 import com.yourname.radaraddon.radar.SensorPlatform;
 import com.yourname.radaraddon.ai.ground.ifv.GroundIfvTargets;
 import com.yourname.radaraddon.munitions.AiCombatMass;
@@ -10,6 +11,7 @@ import net.minecraft.server.level.*;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.core.BlockPos;
 import java.util.*;
+import java.util.function.BiFunction;
 
 public final class CampaignIntel {
 
@@ -101,17 +103,28 @@ public final class CampaignIntel {
     }
     public static SensorBody body(CampaignUnit u,long now){return new SensorBody(u.contact,u.pos.x,u.pos.y,u.pos.z,u.vel.x,u.vel.y,u.vel.z,u.kind.dx,u.kind.dy,u.kind.dz,now,null,false,false,true,u.kind.name());}
     public static void observe(ServerLevel l,Vec3 origin,long ownShip,RadarFrame frame){
-        if(!CampaignRuntime.enabled(l)||frame==null)return;
+        if(frame==null||frame.spans.isEmpty()||!CampaignRuntime.enabled(l)||l.players().isEmpty())return;
+        // Don't query ships or datalinks for scans without an eligible campaign return.
+        int first=0;
+        while(first<frame.spans.size()){
+            RadarSpan span=frame.spans.get(first);
+            if((span.pdPass||!(span.pd<.28))&&CampaignRuntime.unit(l,span.shipId)!=null)break;
+            first++;
+        }
+        if(first==frame.spans.size())return;
+        BiFunction<BlockPos,Long,Set<Long>> links=null;
         for(ServerPlayer p:l.players()){
             // Ship radars feed only the crew aboard; a fixed station (no ship) feeds players standing at it. Others need a datalink.
             long ship=playerShip(p);boolean local=ownShip!=0?ship!=0&&ship==ownShip:ship==0&&playerPos(p).distanceToSqr(origin)<96*96;
-            Set<Long> shared=new HashSet<>();
-            if(!local&&ship!=0)for(var channel:com.yourname.radaraddon.DataLinkRegistry.snapshot(l,p.blockPosition(),ship)){
-                var entry=com.yourname.radaraddon.DataLinkRegistry.getEntry(l,channel.channel());
-                if(entry!=null&&entry.active()&&entry.shipId()==ownShip&&com.yourname.radaraddon.vs2.VsShipCache.getRadarWorldPos(l,entry.radarPos()).distanceToSqr(origin)<16)shared.addAll(entry.targetShipIds());
+            Set<Long> shared=Set.of();
+            if(!local){
+                if(ship==0)continue;
+                if(links==null)links=DataLinkRegistry.campaignLinks(l,ownShip,origin);
+                shared=links.apply(p.blockPosition(),ship);
+                if(shared.isEmpty())continue;
             }
-            if(!local&&shared.isEmpty())continue;
-            for(RadarSpan span:frame.spans){
+            for(int i=first;i<frame.spans.size();i++){
+                RadarSpan span=frame.spans.get(i);
                 if((!local&&!shared.contains(span.shipId))||(!span.pdPass&&span.pd<.28))continue;
                 CampaignUnit u=CampaignRuntime.unit(l,span.shipId);if(u==null)continue;
                 double error=(1-Math.min(1,span.pd))*30,phase=(u.contact^l.getGameTime()/20)*.7;

@@ -38,7 +38,12 @@ public final class CannonFarSurfaceTest implements CannonFlight.Space {
     }
     private static final class Meter {
         int reads, noise;
-        final Budget budget = new Budget();
+        final java.util.ArrayDeque<Runnable> jobs = new java.util.ArrayDeque<>();
+        final Budget budget = new Budget(jobs::addLast);
+        void frame() {
+            while (!jobs.isEmpty()) jobs.removeFirst().run();
+            budget.beginTick();
+        }
         final CannonFarSurface map=new CannonFarSurface(budget,63,320,
                 (x,z)->{ reads++;return z<0 ? 120 : Integer.MIN_VALUE; },
                 (x,z)->{ noise++;return x==6 && z==6 ? 100 : 63; });
@@ -52,19 +57,29 @@ public final class CannonFarSurfaceTest implements CannonFlight.Space {
         Contact water=m.map.first(new Vec3(6,60,6),here,1);
         require(water.water() && water.point().y==63 && m.reads==0 && m.noise==0);
         var ridge=m.map.first(here,new Vec3(6,85,6),1);
+        require(ridge.pending() && m.noise==0);
+        m.frame();
+        ridge=m.map.first(here,new Vec3(6,85,6),1);
         require(!ridge.water() && ridge.point().y==100 && m.noise==1);
         var dh=m.map.first(new Vec3(-6,190,-2),new Vec3(-6,96,-2),1);
         require(!dh.water() && dh.point().y==120 && m.noise==1);
         var early=m.map.first(new Vec3(-6,190,-2),new Vec3(-6,96,-2),.5);
         require(early==null);
         m.map.invalidate(0,0);
+        require(m.map.column(1,1)==UNKNOWN);
+        m.frame();
         require(m.map.column(1,1)==pack(100,63) && m.noise==2);
         System.out.println("PASS sea/ceiling skips, vertical hill, proxy limit, DH before generator, unload");
 
         Meter burst=new Meter();
         Vec3 a=new Vec3(0,240,0),b=new Vec3(64,240,0);
+        for(int n=0;n<8;n++) {
+            require(burst.map.first(a,b,1).pending());
+            burst.frame();
+        }
+        int reads=burst.reads;
         for(int n=0;n<1000;n++) require(burst.map.first(a,b,1)==null);
-        require(burst.noise==8 && burst.reads==8);
+        require(burst.noise==8 && burst.reads==reads);
         System.out.println("PASS 1000 repeated 64-block horizontal segments, 8/8000 cold, 99.9% hits");
     }
 
@@ -79,11 +94,12 @@ public final class CannonFarSurfaceTest implements CannonFlight.Space {
         require(m.reads==CAPACITY+2 && m.noise==0);
 
         for(int i=0;i<AutocannonBallisticsManager.LIMIT;i++)
-            require((m.map.column(i,10)!=Integer.MIN_VALUE)==(i<PER_TICK));
-        int ticks=1;
+            require(m.map.column(i,10)==UNKNOWN);
+        require(m.noise==0 && m.jobs.size()==PER_TICK);
+        int ticks=0;
         while(m.noise<AutocannonBallisticsManager.LIMIT) {
             int previous=m.noise;
-            m.budget.beginTick();
+            m.frame();
             require(m.noise>previous && m.noise-previous<=PER_TICK);
             ticks++;
         }
@@ -95,7 +111,10 @@ public final class CannonFarSurfaceTest implements CannonFlight.Space {
         Meter m=new Meter();
         var other=new CannonFarSurface(m.budget,63,320,(x,z)->Integer.MIN_VALUE,
                 (x,z)->{ m.noise++;return 77; });
+        m.map.column(5,0);
         for (int i=0;i<PER_TICK-1;i++) m.map.column(200+i,0);
+        m.frame();
+        for (int i=0;i<PER_TICK;i++) m.map.column(300+i,0);
         var space=new CannonFarSurfaceTest();
         var manager=new AutocannonBallisticsManager(null);
         var shot=manager.launch(new Vec3(.25,130,2),new Vec3(34.5,-2,0),0,null,
@@ -111,14 +130,16 @@ public final class CannonFarSurfaceTest implements CannonFlight.Space {
         for(int i=0;i<4000;i++) require(m.map.column(7,0)==Integer.MIN_VALUE);
         for(int i=0;i<16;i++) require(other.column(i,0)==Integer.MIN_VALUE);
         require(m.noise==PER_TICK);
-        m.budget.beginTick();
-        require(m.noise==2*PER_TICK && other.column(0,0)==pack(77,63));
+        m.frame();
+        require(m.noise==2*PER_TICK && other.column(0,0)==UNKNOWN);
+        m.frame();
+        require(m.noise==3*PER_TICK && other.column(0,0)==pack(77,63));
         require(manager.advance(path,-64)==1 && shot.tickCount==1 && space.exact==2);
         require(shot.position().distanceToSqr(new Vec3(34.75,128,2))<1e-12);
         require(shot.getDeltaMovement().equals(CannonFlight.velocity(shot.profile(),new Vec3(34.5,-2,0))));
         other.detach();
-        m.budget.beginTick();
-        require(m.noise==2*PER_TICK);
+        m.frame();
+        require(m.noise==3*PER_TICK);
         System.out.println("PASS shared tick limit, duplicate misses, fair levels, exact suffix, no replay or double gravity");
     }
 

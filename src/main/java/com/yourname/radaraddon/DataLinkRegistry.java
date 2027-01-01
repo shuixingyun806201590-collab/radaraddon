@@ -1,5 +1,9 @@
 package com.yourname.radaraddon;
 
+import com.yourname.radaraddon.block.entity.SearchRadarBlockEntity;
+import com.yourname.radaraddon.block.entity.TrackingRadarBlockEntity;
+import com.yourname.radaraddon.vs2.VsShipCache;
+import com.yourname.radaraddon.world.ExistingBlockEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
@@ -9,12 +13,15 @@ import net.minecraft.world.phys.Vec3;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BiFunction;
 
 /**
  * 搜索 / 机载雷达对外广播的数据链。火控按呼号绑定，同舰搜索优先。
@@ -89,25 +96,29 @@ public class DataLinkRegistry {
                                      int receiverIff, DataLinkEntry entry, boolean op) {
         if (entry == null) return false;
         if (op) return true;
-        if (receiverShip != 0L && entry.shipId() != 0L && receiverShip == entry.shipId()) return true;
+        if (receiverShip != 0L && receiverShip == entry.shipId()) return true;
         int rx = receiverIff != 0 ? receiverIff : IffRegistry.get(level, receiverShip);
-        if (rx == 0 && receiver != null && level != null) {
-            var be = level.getBlockEntity(receiver);
-            if (be instanceof com.yourname.radaraddon.block.entity.TrackingRadarBlockEntity t) {
-                rx = t.getIffCode();
-            } else if (be instanceof com.yourname.radaraddon.block.entity.SearchRadarBlockEntity s) {
-                rx = s.getIffCode();
-            }
+        if (rx == 0) rx = radarIff(level, receiver);
+        return rx != 0 && rx == transmitterIff(level, entry, null);
+    }
+
+    private static int radarIff(ServerLevel level, BlockPos pos) {
+        var be = ExistingBlockEntities.get(level, pos);
+        if (be instanceof TrackingRadarBlockEntity t) return t.getIffCode();
+        if (be instanceof SearchRadarBlockEntity s) return s.getIffCode();
+        return 0;
+    }
+
+    private static int transmitterIff(ServerLevel level, DataLinkEntry entry, Map<DataLinkEntry, Integer> codes) {
+        if (entry.iffCode() != 0) return entry.iffCode();
+        Integer known = codes == null ? null : codes.get(entry);
+        if (known != null) return known;
+        int tx = IffRegistry.get(level, entry.shipId());
+        if (tx == 0 && ExistingBlockEntities.get(level, entry.radarPos()) instanceof SearchRadarBlockEntity s) {
+            tx = s.getIffCode();
         }
-        int tx = entry.iffCode();
-        if (tx == 0) tx = IffRegistry.get(level, entry.shipId());
-        if (tx == 0 && level != null) {
-            var be = level.getBlockEntity(entry.radarPos());
-            if (be instanceof com.yourname.radaraddon.block.entity.SearchRadarBlockEntity s) {
-                tx = s.getIffCode();
-            }
-        }
-        return rx != 0 && tx != 0 && rx == tx;
+        if (codes != null) codes.put(entry, tx); // Cache misses too, only for the current frame.
+        return tx;
     }
 
     public static void unregister(ServerLevel level, BlockPos radarPos) {
@@ -173,23 +184,24 @@ public class DataLinkRegistry {
     public static List<ChannelInfo> snapshot(ServerLevel level, BlockPos fromPos, long fromShipId) {
         Map<String, DataLinkEntry> map = REGISTRY.get(level.dimension());
         if (map == null || map.isEmpty()) return new ArrayList<>();
-        Vec3 origin = com.yourname.radaraddon.vs2.VsShipCache.getRadarWorldPos(level, fromPos);
-        int fromIff = 0;
-        var fromBe = level.getBlockEntity(fromPos);
-        if (fromBe instanceof com.yourname.radaraddon.block.entity.TrackingRadarBlockEntity t) {
-            fromIff = t.getIffCode();
-        } else if (fromBe instanceof com.yourname.radaraddon.block.entity.SearchRadarBlockEntity s) {
-            fromIff = s.getIffCode();
-        }
+        int fromIff = radarIff(level, fromPos);
+        if (fromIff == 0) fromIff = IffRegistry.get(level, fromShipId);
+        return directory(level, fromPos, fromShipId, fromIff, map, null);
+    }
+
+    private static List<ChannelInfo> directory(ServerLevel level, BlockPos fromPos, long fromShipId,
+                                                int fromIff, Map<String, DataLinkEntry> map, Map<DataLinkEntry, Integer> codes) {
+        Vec3 origin = null;
         List<ChannelInfo> result = new ArrayList<>();
         for (Map.Entry<String, DataLinkEntry> e : map.entrySet()) {
             DataLinkEntry entry = e.getValue();
             if (!isLive(level, entry)) continue;
             if (entry.radarPos().equals(fromPos)) continue;
-            if (!linkAllows(level, fromPos, fromShipId, fromIff, entry, false)) continue;
-            Vec3 other = com.yourname.radaraddon.vs2.VsShipCache.getRadarWorldPos(level, entry.radarPos());
+            boolean same = fromShipId != 0L && fromShipId == entry.shipId();
+            if (!same && (fromIff == 0 || fromIff != transmitterIff(level, entry, codes))) continue;
+            if (origin == null) origin = VsShipCache.getRadarWorldPos(level, fromPos);
+            Vec3 other = VsShipCache.getRadarWorldPos(level, entry.radarPos());
             double dist = origin.distanceTo(other);
-            boolean same = fromShipId != 0L && entry.shipId() != 0L && fromShipId == entry.shipId();
             result.add(new ChannelInfo(
                     e.getKey(),
                     entry.callsign(),
@@ -206,6 +218,46 @@ public class DataLinkRegistry {
             return new ArrayList<>(result.subList(0, MAX_DIR));
         }
         return result;
+    }
+
+    /** One scan only. Share the transmitter checks, never the receiver's position or intel. */
+    public static BiFunction<BlockPos, Long, Set<Long>> campaignLinks(ServerLevel level, long ownShip, Vec3 origin) {
+        Map<String, DataLinkEntry> map = REGISTRY.get(level.dimension());
+        if (map == null || map.isEmpty()) return (pos, ship) -> Set.of();
+        Map<DataLinkEntry, Integer> codes = map.size() > MAX_DIR ? new IdentityHashMap<>() : null;
+        Map<Integer, List<DataLinkEntry>> sources = new HashMap<>();
+        for (DataLinkEntry entry : map.values()) {
+            if (entry.shipId() != ownShip || !entry.active() || entry.targetShipIds().isEmpty() || !isLive(level, entry)) continue;
+            if (!(VsShipCache.getRadarWorldPos(level, entry.radarPos()).distanceToSqr(origin) < 16)) continue;
+            int tx = transmitterIff(level, entry, codes);
+            if (tx == 0) continue;
+            sources.computeIfAbsent(tx, k -> new ArrayList<>()).add(entry);
+        }
+        if (sources.isEmpty()) return (pos, ship) -> Set.of();
+        return (pos, ship) -> campaignTargets(level, pos, ship, sources, map, codes);
+    }
+
+    /** Player positions are for directory ranking only. A remote player needs their own vessel's IFF. */
+    private static Set<Long> campaignTargets(ServerLevel level, BlockPos playerPos, long ship,
+                                             Map<Integer, List<DataLinkEntry>> sources, Map<String, DataLinkEntry> map,
+                                             Map<DataLinkEntry, Integer> codes) {
+        if (ship == 0) return Set.of();
+        int rx = IffRegistry.get(level, ship);
+        List<DataLinkEntry> matches = sources.get(rx);
+        if (rx == 0 || matches == null) return Set.of();
+        Set<Long> targets = new HashSet<>();
+        // Ranking can only exclude an otherwise eligible transmitter if the directory can overflow.
+        if (map.size() <= MAX_DIR) {
+            for (DataLinkEntry entry : matches) {
+                if (!entry.radarPos().equals(playerPos)) targets.addAll(entry.targetShipIds());
+            }
+        } else {
+            for (ChannelInfo channel : directory(level, playerPos, ship, rx, map, codes)) {
+                DataLinkEntry entry = map.get(channel.channel());
+                if (entry != null && matches.contains(entry)) targets.addAll(entry.targetShipIds());
+            }
+        }
+        return targets;
     }
 
     /** 只读内存 registry，不加载远程天线区块。 */

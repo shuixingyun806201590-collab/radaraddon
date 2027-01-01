@@ -113,5 +113,6 @@ public final class AutocannonBallisticsManager implements CannonFlight.Space {
     @SubscribeEvent public static void stop(ServerStoppedEvent event) {
         for (var manager:LEVELS.values()) manager.terrain.detach();
         LEVELS.clear();
+        BUDGET.close();
     }
 }
