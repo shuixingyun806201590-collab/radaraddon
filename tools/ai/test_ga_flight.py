@@ -314,14 +314,14 @@ public class GfRules {
   check(GaFlight.inSlot(new TacV(30,300,-200),new TacV(0,300,0),new TacV(0,0,1),1,GaFlight.BOMB)&&!GaFlight.inSlot(new TacV(30,300,-300),new TacV(0,300,0),new TacV(0,0,1),1,GaFlight.BOMB),"in the slot within 150 m");
 
   // plan: lead hold, wingman slot, joining once from behind
-  GaPicture p=pic(0,400,0, 0,0,55, 0,0,3000);
+  GaPicture p=pic(0,400,0, 0,0,55, 0,0,1300);
   GaMemory m=new GaMemory();m.phase=GaMode.APPROACH;m.anchor=p.pos;
   GaWing w=new GaWing();w.role=GaWing.LEAD;w.size=3;w.family=GaFlight.DIVE;w.hold=true;
   GaCommand c=GaFlight.plan(p,m,w);
-  check(c.mode==GaMode.APPROACH&&p.hold,"lead holding 3 km out: approaches as far as 2.5 km");
-  p=pic(0,400,0, 0,0,55, 0,0,2400);
+  check(c.mode==GaMode.APPROACH&&p.hold,"lead holding 1.3 km out: approaches as far as 1.2 km");
+  p=pic(0,400,0, 0,0,55, 0,0,1100);
   c=GaFlight.plan(p,m,w);
-  check(c.mode==GaMode.ORBIT&&m.phase==GaMode.ORBIT&&c.speed<=45+1e-9,"lead holding 2.4 km out: no pass, orbits there 10 m/s slow so its wingmen catch up ("+c.speed+")");
+  check(c.mode==GaMode.ORBIT&&m.phase==GaMode.ORBIT&&c.speed<=45+1e-9,"lead holding 1.1 km out: no pass, orbits there 10 m/s slow so its wingmen catch up ("+c.speed+")");
   p=pic(30,400,-500, 0,0,55, 0,0,3000);m=new GaMemory();m.phase=GaMode.ORBIT;m.anchor=p.pos;
   w=new GaWing();w.role=GaWing.WING;w.rank=1;w.size=2;w.family=GaFlight.DIVE;w.lpos=new TacV(0,400,0);w.lvel=new TacV(0,0,55);
   c=GaFlight.plan(p,m,w);

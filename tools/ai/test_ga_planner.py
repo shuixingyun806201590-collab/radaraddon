@@ -147,7 +147,7 @@ def random_case(rng):
     if jd:
         mem[1] = rng.choice([0, 1, 2, 3, 4, 8, 9, 8, 9])
     mem += [pic[2] - rng.choice([0, rng.uniform(0, 260)]), rng.choice([-1, 1])]
-    # GA-6 high-drag bomb loadout on a quarter of the rest; half of those on a low level pass (the release gate: < 140 m, |vy| < 4)
+    # GA-6 high-drag bomb loadout on a quarter of the rest; half of those on a low level pass (the release gate: < 220 m, |vy| < 18)
     bm = not jd and rng.random() < 0.33
     pic += [1, rng.choice([0, 1, 3, 6])] if bm else [0, 0]
     if bm:
@@ -257,8 +257,11 @@ TOSS_THROW = bb_impact([0, 127, 0], [0, 55 * math.sin(math.radians(45)), 55 * ma
 
 
 def bomb_at(stick_m, bombs=6, **kw):
-    """Level at 80 m, 93 m/s north (the boost), bombs left; a high-drag bomb let go now lands stick_m m past the target."""
-    return dict(dict(BM, tz=BOMB_THROW - stick_m, bombs=bombs), **kw)
+    """Recompute the impact when varying height and vertical speed so the slot stays aligned."""
+    p = dict(BM, bombs=bombs, **kw)
+    throw = bb_impact([0, p["py"] - 3, 0], [0, p.get("vy", 0), p["vz"]], 0, HIGH_K0)
+    p.setdefault("tz", throw[1] - stick_m)
+    return p
 
 
 def toss_at(fpa_deg, tz, **kw):
@@ -312,13 +315,17 @@ TARGETED = [
     ("bomb: the fourth waits for its 10 m step (+5 m)", bomb_at(3, bombs=3), dict(phase=P("DIVE")), lambda c: not c["fireBomb"]),
     ("bomb: the fourth at +6 m", bomb_at(6, bombs=3), dict(phase=P("DIVE")), lambda c: c["fireBomb"]),
     ("bomb: the last at +26 m", bomb_at(26, bombs=1), dict(phase=P("DIVE")), lambda c: c["fireBomb"]),
-    ("bomb: none while climbing or diving (|vy| > 4 m/s)", bomb_at(0, vy=-6), dict(phase=P("DIVE")), lambda c: not c["fireBomb"]),
-    ("bomb: none above 140 m", bomb_at(0, py=150, agl=150, aglAhead=150, aglNear=150), dict(phase=P("DIVE")), lambda c: not c["fireBomb"] and c["dir"][1] < -0.1),
+    *[(f"bomb: release gate at {h} m, vy={vy}, cross={cross}",
+       bomb_at(-24, py=h, agl=h, aglAhead=h, aglNear=h, vy=vy, tx=cross), dict(phase=P("DIVE")),
+       lambda c, expected=ok: c["mode"] == "DIVE" and c["fireBomb"] == expected)
+      for h, vy, cross, ok in [(219, 0, 0, True), (220, 0, 0, False), (150, -17.9, 0, True),
+                               (150, -18, 0, False), (150, 17.9, 0, True), (150, 18, 0, False),
+                               (80, 0, 25, True), (80, 0, 25.1, False)]],
     ("bomb: six gone - fly on over the target, still boosted, pass counted", bomb_at(40, bombs=0), dict(phase=P("DIVE")),
      lambda c: c["mode"] == "EGRESS" and c["boost"] and abs(c["speed"] - 93) < 1e-9 and c["mem"]["passes"] == 1 and c["flare"] and abs(c["mem"]["passHeading"]) < 1e-9),
     ("bomb: target overflown with bombs left - egress", bomb_at(0, tz=-200, bombs=2), dict(phase=P("DIVE")), lambda c: c["mode"] == "EGRESS"),
-    ("bomb: the boost holds until 1500 m out", dict(BM, tz=-1400), dict(phase=P("EGRESS"), phaseSince=90), lambda c: c["mode"] == "EGRESS" and c["boost"] and c["dir"][1] > 0.1),
-    ("bomb: 1500 m out the boost ends, orbit at cruise", dict(BM, tz=-1600), dict(phase=P("EGRESS"), phaseSince=90),
+    ("bomb: the boost holds until 1000 m out", dict(BM, tz=-999), dict(phase=P("EGRESS"), phaseSince=90), lambda c: c["mode"] == "EGRESS" and c["boost"] and c["dir"][1] > 0.1),
+    ("bomb: beyond 1000 m the boost ends, orbit at cruise", dict(BM, tz=-1001), dict(phase=P("EGRESS"), phaseSince=90),
      lambda c: c["mode"] == "ORBIT" and not c["boost"] and c["speed"] <= 48 + 25 + 1e-9),
     ("bomb: approach at 250 m, no boost", dict(BM, py=250, agl=250, aglAhead=250, aglNear=250, vz=48, tz=3000), {}, lambda c: c["mode"] == "APPROACH" and not c["boost"]),
     ("bomb: missile in the run in - beam, the pass flies on", bomb_at(-200, hasThreat=1, mx=600, my=80, mz=0, mvx=-200), dict(phase=P("DIVE")),
@@ -436,10 +443,16 @@ TARGETED = [
     ("no target: patrol, the pass is dropped", dict(hasTarget=0, hasAgm=0), dict(phase=P("ORBIT")), lambda c: c["mode"] == "PATROL" and c["mem"]["phase"] == "PATROL"),
     ("parked hull 25 m ahead: separate", dict(hasNear=1, ny2=500, nz2=55, vz=20), {}, lambda c: c["mode"] == "SEPARATE"),
     # GF-1 formation hold (user 10-27 "在远距离组成编队队形后才来攻击玩家")
-    ("hold: the approach stops 2.5 km out and orbits, no dive", dict(tz=2400, hasAgm=0, hold=1), dict(phase=P("APPROACH")),
+    *[(f"orbit: {angle} degrees after {elapsed}s -> {mode}",
+       dict(py=h, agl=h, aglAhead=h, aglNear=h, tz=800, hasAgm=0),
+       dict(phase=P("ORBIT"), phaseSince=100-elapsed),
+       lambda c, expected=mode: c["mode"] == expected)
+      for angle, elapsed, mode in [(65, 50, "DIVE"), (66, 79, "ORBIT"), (66, 80, "DIVE")]
+      for h in [800 * math.tan(math.radians(angle))]],
+    ("hold: the approach stops 1.2 km out and orbits, no dive", dict(tz=1199, hasAgm=0, hold=1), dict(phase=P("APPROACH")),
      lambda c: c["mode"] == "ORBIT" and c["mem"]["phase"] == "ORBIT"),
     ("hold: no dive from patrol with the target 1.2 km ahead", dict(tz=1200, hasAgm=0, hold=1), {}, lambda c: c["mode"] == "ORBIT" and c["mem"]["phase"] == "ORBIT"),
-    ("hold: the orbit runs at 2.5 km (pulls out from 1.1 km)", dict(px=1100, pz=0, tx=0, tz=0, py=450, agl=450, aglAhead=450, hasAgm=0, hold=1),
+    ("hold: the orbit runs at 1.2 km (pulls out from 0.8 km)", dict(px=800, pz=0, tx=0, tz=0, py=450, agl=450, aglAhead=450, hasAgm=0, hold=1),
      dict(phase=P("ORBIT"), phaseSince=99, attackBearing=3), lambda c: c["mode"] == "ORBIT" and c["dir"][0] > 0.2),
     ("hold: no turn-in at the new angle or after 40 s", dict(px=2500, pz=0, tx=0, tz=0, py=450, agl=450, aglAhead=450, hasAgm=0, hold=1),
      dict(phase=P("ORBIT"), phaseSince=50, attackBearing=math.pi / 2), lambda c: c["mode"] == "ORBIT" and c["mem"]["phase"] == "ORBIT"),
@@ -448,7 +461,7 @@ TARGETED = [
     ("hold lifted 1.7 km out (a JDAM orbit): turns straight in", dict(JD, px=1700, pz=0, tx=0, tz=0, py=250, agl=250, aglAhead=250, aglNear=250, vx=0, vz=48),
      dict(phase=P("ORBIT"), phaseSince=50, attackBearing=math.pi / 2), lambda c: c["mode"] == "DIVE" and c["mem"]["phase"] == "DIVE"),
     ("hold never touches a running dive", dive_at(380, hold=1), dict(phase=P("DIVE")), lambda c: c["mode"] == "DIVE" and c["fireRockets"]),
-    ("hold: bomb loadout holds at 2.5 km too", dict(BM, py=250, agl=250, aglAhead=250, aglNear=250, vz=48, tz=2400, hold=1), dict(phase=P("APPROACH")),
+    ("hold: bomb loadout holds at 1.2 km too", dict(BM, py=250, agl=250, aglAhead=250, aglNear=250, vz=48, tz=1199, hold=1), dict(phase=P("APPROACH")),
      lambda c: c["mode"] == "ORBIT" and not c["boost"]),
     ("turning keeps full caps", dict(px=800, pz=0, tx=0, tz=0, py=450, agl=450, aglAhead=450, vx=0, vz=40, nx=0, nz=1, hasAgm=0),
      dict(phase=P("ORBIT"), phaseSince=90, attackBearing=math.pi / 2), lambda c: c["speed"] <= 40 / 0.75 + 1e-9),
@@ -539,6 +552,15 @@ const out = {};
 // GA-8: the cluster-stick scenes (ga_cbu_*) are checked by test_ga_cbu.py
 for (const scene of Object.keys(GASIM.SCENES).filter(k => !GASIM.SCENES[k].cbu)) for (const inc of [false, true]) {
   const r = GASIM.run({ scene, incoming: inc, seconds: 200 });
+  // Only measure recovery after 15 uninterrupted seconds without another boosted pass.
+  const recovered = [];
+  let coast = null;
+  for (const [i, frame] of r.frames.entries()) {
+    if (frame.speedCmd === 100) coast = null;
+    else if (i && r.frames[i-1].speedCmd === 100) coast = frame.t;
+    if (coast !== null && frame.t - coast >= 15) { recovered.push(frame.bv); coast = null; }
+  }
+  r.stats.recovered = recovered;
   const modes = {};
   r.modes.forEach((m, i) => { const end = i + 1 < r.modes.length ? r.modes[i + 1].t : 200; modes[m.mode] = (modes[m.mode] || 0) + end - m.t; });
   const nan = r.frames.some(f => !f.blue.every(Number.isFinite) || !f.bnose.every(Number.isFinite));
@@ -585,8 +607,8 @@ def run():
         data = tmp / "cases.txt"
         data.write_text("\n".join(" ".join(repr(float(x)) for x in pic + mem) for pic, mem in cases), encoding="utf-8")
         srcs = [str(SRC / "ai/tac" / f) for f in ("TacV.java", "TacMode.java", "TacPicture.java", "TacMemory.java", "TacCommand.java", "TacPlanner.java",
-                                                  "GaMode.java", "GaPicture.java", "GaMemory.java", "GaCommand.java", "GaPlanner.java")]
-        srcs += [str(SRC / "compat/taov/TaovFlightEnvelope.java"), str(SRC / "munition/BombBallistics.java"), str(SRC / "munition/BombDrag.java")]
+                                                  "GaMode.java", "GaPicture.java", "GaMemory.java", "GaCommand.java", "GaPlanner.java", "GaDropOrder.java", "GaDropRun.java")]
+        srcs += [str(SRC / "radionet/AirdropCatalog.java"), str(SRC / "compat/taov/TaovFlightEnvelope.java"), str(SRC / "munition/BombBallistics.java"), str(SRC / "munition/BombDrag.java")]
         h = tmp / "GaHarness.java"
         h.write_text(JAVA_HARNESS, encoding="utf-8")
         out = tmp / "out"
@@ -708,11 +730,11 @@ def run():
             im = st["bombImpacts"]
             al = [i[0] for i in im]
             check(len(st["bombPass"]) >= 2 and all(n_ == 6 for n_ in st["bombPass"]) and st["bombs"] == 6 * len(st["bombPass"])
-                  and all(55 <= a_ <= 105 for a_ in st["bombAgl"]) and st["rockets"] == 0 and st["gunTime"] == 0 and st["agm"] == 0 and st["jdam"] == 0,
+                  and all(55 <= a_ < 220 for a_ in st["bombAgl"]) and st["rockets"] == 0 and st["gunTime"] == 0 and st["agm"] == 0 and st["jdam"] == 0,
                   f"{sc}: {st['bombPass']} bombs a pass (6), released {min(st['bombAgl']):.0f}-{max(st['bombAgl']):.0f} m up (80), nothing else fired")
-            check(st["booms"] - 1 <= len(st["bombPass"]) <= st["booms"] and st["boostMax"] > 55 + 30 and st["afterBoost"] and all(v_ < 55 + 10 for v_ in st["afterBoost"])
+            check(st["booms"] - 1 <= len(st["bombPass"]) <= st["booms"] and st["boostMax"] > 55 + 30 and st["recovered"] and all(v_ < 55 + 10 for v_ in st["recovered"])
                   and st["selfMin"] >= 60 and st["minClear"] > 30,
-                  f"{sc}: one sonic boom a pass ({st['booms']} booms, {len(st['bombPass'])} passes done), boost to {st['boostMax']:.0f} m/s, back to {', '.join(str(round(v_)) for v_ in st['afterBoost'])} m/s once clear, "
+                  f"{sc}: one sonic boom a pass ({st['booms']} booms, {len(st['bombPass'])} passes done), boost to {st['boostMax']:.0f} m/s, back to {', '.join(str(round(v_)) for v_ in st['recovered'])} m/s once clear, "
                   f"own bombs burst {st['selfMin']:.0f} m from us at the closest")
             check(len(im) == st["bombs"] and max(al) - min(al) >= 30 and min(al) <= 15 and max(al) >= -15,
                   f"{sc}: the stick runs {min(al):.0f}..{max(al):.0f} m along the track (target at 0), across {min(i[1] for i in im):.0f}..{max(i[1] for i in im):.0f} m")
@@ -770,7 +792,7 @@ run()
 
 # --- wiring (static)
 gp = (SRC / "ai/tac/GaPilot.java").read_text(encoding="utf-8")
-check("CRUISE = 55," in gp and "final double cruise = CRUISE;" in gp and "p.cruise = cruise;" in gp and "nativeCruise" not in gp,
+check("CRUISE = 55," in gp and "final double cruise = CRUISE;" in gp and "p.cruise = drop != null && drop.heavyCargo ? GaDropRun.CARGO_CRUISE : cruise;" in gp and "nativeCruise" not in gp,
       "cruise forced to 55 m/s (user 10-25 \"强行给他数值为55m/s\"), not the hull's own idealSpeed")
 check("TaovAirFlightBridge.tickTakeover(l, ship, TaovPilotOwner.PROGRAM," in gp and "TaovAirFlightBridge.release(l, ship, TaovPilotOwner.PROGRAM)" in gp
       and "AiFarKeep.touch(l, ship, shipId, TacSense.brainPos(ship))" in gp, "steers and releases as PROGRAM (S0) and keeps the flight ticket")

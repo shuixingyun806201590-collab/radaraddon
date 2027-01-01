@@ -287,7 +287,7 @@ NEW_CODE = r"""
 def compile_harness(tmp, solver):
     names = ['ai/tac/TacV.java', 'ai/tac/TacMode.java', 'ai/tac/TacPicture.java', 'ai/tac/TacMemory.java', 'ai/tac/TacCommand.java',
              'ai/tac/TacPlanner.java', 'ai/tac/GaMode.java', 'ai/tac/GaPicture.java', 'ai/tac/GaMemory.java', 'ai/tac/GaCommand.java',
-             'ai/tac/GaPlanner.java', 'compat/taov/TaovFlightEnvelope.java', 'munition/BombBallistics.java', 'munition/BombDrag.java']
+             'ai/tac/GaPlanner.java', 'ai/tac/GaDropOrder.java', 'ai/tac/GaDropRun.java', 'radionet/AirdropCatalog.java', 'compat/taov/TaovFlightEnvelope.java', 'munition/BombBallistics.java', 'munition/BombDrag.java']
     if solver:
         names.append('ai/tac/GaBallistics.java')
     files = []

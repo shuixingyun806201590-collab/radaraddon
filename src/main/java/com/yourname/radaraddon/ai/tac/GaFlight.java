@@ -47,7 +47,7 @@ public final class GaFlight {
 	/** Speed trim toward the trail station while the lead is in its run: TRIM_K m/s per metre, at most TRIM_MAX. */
 	static final double TRIM_K = 0.25, TRIM_MAX = 12;
 	/** The lead waits for its wingmen at most this long (s) before it attacks with whoever is there. */
-	public static final double ASSEMBLE_MAX = 90;
+	public static final double ASSEMBLE_MAX = 35;
 
 	/** The lead's family sets spacing. Each pilot retains its own weapon and release rules. */
 	public static int family(int loadout) {

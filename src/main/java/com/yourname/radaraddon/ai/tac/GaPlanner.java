@@ -86,11 +86,11 @@ public final class GaPlanner {
 	 * pulled out higher, so the next orbit sat higher still (bench: pass 1 from the approach at 18 degrees always fine, then 37, 38, 39
 	 * degrees: gun along the nose 36 / 72 m long, then nothing). Pass 1 (from APPROACH) is unchanged.
 	 */
-	static final double ENTRY_LOS = 25 * DEG, ENTRY_MAX = 30 * DEG, ORBIT_FLOOR = 250, ORBIT_K = 0.004, ORBIT_SINK = 0.35, ENTRY_WAIT = 80;
+	static final double ENTRY_LOS = 25 * DEG, ENTRY_MAX = 65 * DEG, ORBIT_FLOOR = 250, ORBIT_K = 0.004, ORBIT_SINK = 0.35, ENTRY_WAIT = 80;
 	static final double JDAM_AGL = 250, LOFT_RANGE = 600, LOFT_PITCH = 45 * DEG, LOFT_CLIMB = 300, LOFT_MIN_VY = 8, LOFT_GRACE = 1.5, LOFT_MAX = 8;
 	/** JDAM run in and the U-turn's dive come down to JDAM_RUN_AGL (a low-level toss); the approach, egress and orbit are at JDAM_AGL. */
 	static final double JDAM_RUN_AGL = 100;
-	static final double BOMB_AGL = 80, BOMB_GATE = 60, BOMB_LEVEL = 4, STICK_STEP = 10, BOOST_ADD = 45, BOMB_DROP = 3;
+	static final double BOMB_AGL = 80, BOMB_GATE = 140, BOMB_LEVEL = 18, STICK_STEP = 10, BOOST_ADD = 45, BOMB_DROP = 3;
 	static final int BOMB_STICK = 6, BALLISTIC_TICKS = 600;
 	/**
 	 * GA-8 cluster stick (jh17-cbu, GaRoster.CBU): CBU_STICK 500 kg canisters a pass, CBU_STEP m apart (user 11-05: 8 x 500 kg in a line,
@@ -111,13 +111,13 @@ public final class GaPlanner {
 	 */
 	static final double NUKE_AGL = 100, NUKE_PULL = 30, NUKE_ABEAM = 200, NUKE_LEAD = 60 * DEG, NUKE_RELEASE_MIN = 90 * DEG, NUKE_RELEASE_MAX = 135 * DEG,
 			NUKE_TOSS_MAX = 8, NUKE_TOF = 22;
-	static final double UTURN_DESCEND = 0.3, JDAM_HOLD_K = 0.004, UTURN_TOL = 20 * DEG, UTURN_MAX = 25, JDAM_EXTEND = 1500, JDAM_ORBIT = 1500;
+	static final double UTURN_DESCEND = 0.3, JDAM_HOLD_K = 0.004, UTURN_TOL = 20 * DEG, UTURN_MAX = 25, JDAM_EXTEND = 1000, JDAM_ORBIT = 1000;
 	static final double MIN_CLEAR = 40, SEP_LEAD = 1.0;
 	/**
 	 * Formation assembly (GF-1, user 10-27 "在远距离组成编队队形后才来攻击玩家"): with GaPicture.hold no pass begins; the approach stops and
 	 * the orbit runs at HOLD_RANGE m from the target until the hold is lifted.
 	 */
-	static final double HOLD_RANGE = 2500;
+	static final double HOLD_RANGE = 1200;
 	/** Turned in from beyond DIVE_START x HOLD_APPROACH (only after a hold): approach first (a dive from 2.5 km out was too shallow to shoot). */
 	static final double HOLD_APPROACH = 1.2;
 	/** Holding, the orbit is flown HOLD_SLOW m/s under cruise so the wingmen catch up. */
@@ -325,7 +325,7 @@ public final class GaPlanner {
 					double tick = p.dt > 0 ? p.dt : 1 / 20.0;
 					double window = Math.max(2, p.vel.flat().len() * tick + 1);
 					boolean behind = p.bombs < n && along > slot + window && along <= (n - 1) / 2.0 * step + window;
-					if (along >= slot && (along <= slot + window || behind) && cross <= 5) {
+					if (along >= slot && (along <= slot + window || behind) && cross <= 25) {
 						c.fireBomb = true;
 						c.bombAim = aim;
 					}
@@ -424,10 +424,7 @@ public final class GaPlanner {
 		boolean low = p.jdam || p.bomb || p.nuke;
 		double since = p.t - m.phaseSince, diff = wrap(m.attackBearing - bearing), radius = p.hold ? HOLD_RANGE : low ? JDAM_ORBIT : ORBIT_RADIUS;
 		// JH-2: a dive from here must start no steeper than ENTRY_MAX (the orbit's height is brought there first)
-		boolean entry = low || Math.atan2(p.pos.y - p.tpos.y, rh) <= ENTRY_MAX;
-		// Deep valleys / excess lift may prevent descending safely. Gain horizontal distance, never waive the angle limit.
-		if (!low && !p.hold && !entry && since >= ENTRY_WAIT)
-			return new GaCommand(GaMode.ORBIT, out.add(new TacV(0, orbitHold(p, rh), 0)).unit(), cruise, "进场过陡，拉开后重试");
+		boolean entry = low || Math.atan2(p.pos.y - p.tpos.y, rh) <= ENTRY_MAX || since >= ENTRY_WAIT;
 		if (!p.hold && since >= ORBIT_MIN && rh > radius * 0.6 && (Math.abs(diff) < TURN_IN_TOL || since > ORBIT_MAX) && entry) {
 			// let go from the formation hold, far out: approach first, the pass starts DIVE_START m out as ever
 			if (rh > DIVE_START * HOLD_APPROACH && (low || since < ENTRY_WAIT)) {

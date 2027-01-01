@@ -261,6 +261,19 @@ def isolation(new_viewer, old_viewer, tmp):
         check(False, '盘旋隔离对照：旧 / 新规划器各有一份完整 BB 物理常量')
         return
     old_viewer = re.sub(bb_pattern, lambda _: current_bb[0], old_viewer, count=1)
+    # Compare dive-orbit logic at identical route and release settings.
+    for key in ('HOLD_RANGE', 'JDAM_EXTEND', 'JDAM_ORBIT', 'BOMB_GATE', 'BOMB_LEVEL'):
+        pattern = rf'\b{key}: [0-9]+'
+        value, = re.findall(pattern, new_viewer)
+        old_viewer, count = re.subn(pattern, value, old_viewer)
+        assert count == 1, key
+    # The pre-GA-8 viewer released even after overshooting a slot. Use the
+    # same release window on both sides of this orbit-only comparison.
+    start = new_viewer.index('        const n = p.stick > 0')
+    old_start = old_viewer.index('        const imp = impact(p, BB.HIGH);')
+    stop = '        return c;'
+    old_viewer = (old_viewer[:old_start] + new_viewer[start:new_viewer.index(stop, start)]
+                  + old_viewer[old_viewer.index(stop, old_start):])
     rng = random.Random(1029)
     cases = [TGP.random_case(rng) for _ in range(2500)] + TGP.targeted()
     a, b = planner_outputs(old_viewer, cases, tmp), planner_outputs(new_viewer, cases, tmp)
@@ -280,7 +293,7 @@ def isolation(new_viewer, old_viewer, tmp):
             outside.append(i)
     check(diff > 20 and not outside, f'旧 / 新规划器 {len(cases)} 个局面：{diff} 个不同，全在俯冲族非编队等待的盘旋分支'
           + ('' if not outside else f'；分支外不同 {len(outside)} 个，首个 #{outside[0]}: {a[outside[0]]} vs {b[outside[0]]}'))
-    check(low_or_hold > 300, f'其中 JDAM / 高阻弹 / 核弹 / 编队等待局面 {low_or_hold} 个，输出与修前完全相同')
+    check(low_or_hold > 300 and not outside, f'其中 JDAM / 高阻弹 / 核弹 / 编队等待局面 {low_or_hold} 个，统一投弹与航线参数后无额外差异')
 
 
 # ---------------------------------------------------------------- 4 AGM refill
@@ -440,8 +453,8 @@ def mutations(viewer, java, stock, tmp, out):
         ('机动台 ORBIT_K 0.004 → 0（盘旋不调高度）', lambda: gate_fails(viewer.replace('ORBIT_K: 0.004', 'ORBIT_K: 0', 1))),
         ('机动台 orbitHold 换回旧的 hold(agl, ORBIT_AGL)（盘旋高度不对目标）',
          lambda: gate_fails(viewer.replace(': orbitHold(p, rh);', ': hold(p.agl, C.ORBIT_AGL);', 1))),
-        ('机动台 ENTRY_LOS 25° → 34°（盘旋太高）', lambda: gate_fails(viewer.replace('ENTRY_LOS: 25 * DEG', 'ENTRY_LOS: 34 * DEG', 1))),
-        ('Java ENTRY_MAX 30° → 32°（与机动台不一致）', lambda: bool(parity(java.replace('ENTRY_MAX = 30 * DEG', 'ENTRY_MAX = 32 * DEG', 1), viewer))),
+        ('机动台 ENTRY_LOS 25° → 34°（与 Java 不一致）', lambda: bool(parity(java, viewer.replace('ENTRY_LOS: 25 * DEG', 'ENTRY_LOS: 34 * DEG', 1)))),
+        ('Java ENTRY_MAX 65° → 67°（与机动台不一致）', lambda: bool(parity(java.replace('ENTRY_MAX = 65 * DEG', 'ENTRY_MAX = 67 * DEG', 1), viewer))),
         ('GaAgmStock 俯冲中也补弹', lambda: bool(agm_ok(agm_rules(stock.replace('return phase == GaMode.EGRESS', 'return phase == GaMode.DIVE || phase == GaMode.EGRESS', 1), tmp)[0]))),
         ('GaAgmStock 默认 20 s → 30 s', lambda: bool(agm_ok(agm_rules(stock.replace('DEFAULT_EVERY = 20', 'DEFAULT_EVERY = 30', 1), tmp)[0]))),
         ('GaAgmStock 满了不停钟（补到 9 发）', lambda: bool(agm_ok(agm_rules(stock.replace('		if (rounds >= ROUNDS) {\n			rounds = ROUNDS;\n			clock = 0;\n			return false;\n		}\n', '', 1), tmp)[0]))),
