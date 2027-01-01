@@ -17,6 +17,9 @@ public final class MissionEntityRecord {
     public MissionEntityState state = MissionEntityState.PENDING;
     public CompoundTag memory = new CompoundTag();
     public boolean lost;
+    // A partial deployment is rolled back from memory after a restart, never resumed on stale terrain.
+    MissionWorkPlan work;
+    MissionWorkJournal undo;
 
     public MissionEntityRecord(UUID id, String role, Vec3 pos) {
         this.recordId = id;

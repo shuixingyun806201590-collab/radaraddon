@@ -1,9 +1,9 @@
 {
-  "entity_damage": 30.0,
+  "entity_damage": 16.0,
   "durability_mass": 2.0,
   "renders_invulnerable": false,
   "ignores_invulnerability": true,
-  "ignores_entity_armor": true,
+  "ignores_entity_armor": false,
   "gravity": -0.05,
   "drag": 0.01,
   "quadratic_drag": false,
@@ -13,7 +13,7 @@
   "can_squib": true,
   "added_recoil": 1.0,
   "base_fuze": false,
-  "explosive_power": 20.0,
+  "explosive_power": 9.0,
   "penetration": 1,
   "toughness": 1,
   "deflection": 0.70

@@ -8,15 +8,19 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class CloseBurstProfileTest {
-    @Test public void unmarkedAndLegacyRoundsRetainTheSharedProfile() {
+    @Test public void standardRoundsKeepAircraftPowerAndUseTheShorterDamageCurve() {
         var tag = new CompoundTag();
         var standard = CloseBurstProfile.of(tag);
         assertSame(CloseBurstProfile.STANDARD, standard);
         tag.putBoolean(ManpadsLauncherOps.NBT_MANPADS, false);
         assertSame(standard, CloseBurstProfile.of(tag));
         assertEquals(16, standard.power, 0);
-        assertEquals(18, standard.radius, 0);
-        assertEquals(90, standard.damageAt(16), 0);
+        assertEquals(12, standard.radius, 0);
+        assertEquals(45, standard.damageAt(0), 0);
+        assertEquals(45, standard.damageAt(1.5), 0);
+        assertEquals(28.125, standard.damageAt(6.75), 0);
+        assertEquals(11.25, standard.damageAt(12), 0);
+        assertEquals(0, standard.damageAt(Math.nextUp(12.0)), 0);
         assertEquals(60, standard.shakeTicks);
     }
 

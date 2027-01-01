@@ -74,11 +74,8 @@ public class CloseMissileexplodeProcedure {
 			final Vec3 _ray = world instanceof ServerLevel _fxSl ? com.yourname.radaraddon.destruction.LegacyBlastShield.center(_fxSl, immediatesourceentity, x, y, z) : null;
 			List<Entity> _entfound = world.getEntitiesOfClass(Entity.class, new AABB(_center, _center).inflate(burst.radius), e -> true).stream().sorted(Comparator.comparingDouble(_entcnd -> _entcnd.distanceToSqr(_center))).toList();
 			for (Entity entityiterator : _entfound) {
-				double damage = burst.damage;
-				if (burst == CloseBurstProfile.PORTABLE) {
-					damage = burst.damageAt(Math.sqrt(entityiterator.getBoundingBox().distanceToSqr(_center)));
-					if (!(damage > 0)) continue;
-				}
+				double damage = burst.damageAt(Math.sqrt(entityiterator.getBoundingBox().distanceToSqr(_center)));
+				if (!(damage > 0)) continue;
 				float s = 0f;
 				if (_world != null && _ray != null && world instanceof ServerLevel _fxSeen) s = com.yourname.radaraddon.destruction.LegacyBlastShield.seen(_fxSeen, _ray, entityiterator);
 				if (s > 0f) {

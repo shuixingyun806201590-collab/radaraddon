@@ -57,9 +57,9 @@ public class GuidedShellProjectile extends FuzedBigCannonProjectile {
 
     // === 推力制导参数（垂直于速度方向的控制面气动力） ===
     /** 侧向力系数：与速度 × 角速度成正比，控制转向灵敏度 */
-    private static final double LATERAL_THRUST_COEFF = 0.06;
+    static final double LATERAL_THRUST_COEFF = 0.045;
     /** 每 tick 最大侧向力（限制转弯能力） */
-    private static final double MAX_LATERAL_THRUST = 0.12;
+    static final double MAX_LATERAL_THRUST = 0.08;
     /** 近炸距离 */
     private static final double DETONATION_RANGE = 5.0;
     /** 最低制导速度 */
@@ -145,6 +145,7 @@ public class GuidedShellProjectile extends FuzedBigCannonProjectile {
     public void tick() {
         if (!level().isClientSide()) {
             tickGuidance();
+            if (isRemoved()) return;
         }
         super.tick();
         if (!level().isClientSide() && level() instanceof ServerLevel sl) {
@@ -177,6 +178,7 @@ public class GuidedShellProjectile extends FuzedBigCannonProjectile {
         }
 
         // 1. 初始化目标（从最近雷达锁定获取）
+        if (CannonGuidanceJam.lost(this)) return;
         long shipId = this.getPersistentData().getLong("target_ship");
         if (shipId == 0) {
             shipId = findNearestRadarLock();
@@ -194,6 +196,7 @@ public class GuidedShellProjectile extends FuzedBigCannonProjectile {
             return;
         }
         VsShipCache.CachedShip target = opt.get();
+        if (CannonGuidanceJam.breaksLock((ServerLevel) level(), this, target)) return;
         // 当前船位（缓存时延补偿），拦截提前只在 applyGuidanceThrust 里算一次
         Vec3 targetPos = target.predictedPos(level().getGameTime());
         Vec3 targetVel = target.vel();
@@ -300,7 +303,7 @@ public class GuidedShellProjectile extends FuzedBigCannonProjectile {
             long shipId = entry.getValue();
             if (shipId == 0) continue;
 
-            BlockEntity be = sl.getBlockEntity(bpos);
+            BlockEntity be = com.yourname.radaraddon.world.ExistingBlockEntities.get(sl, bpos);
             boolean valid = false;
             if (TrackingRadarBlockEntity.of(be) instanceof TrackingRadarBlockEntity radar) {
                 if (radar.isPowered() && radar.isLocked() && radar.getLockedShipId() == shipId) {

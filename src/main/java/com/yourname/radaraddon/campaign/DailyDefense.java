@@ -17,16 +17,19 @@ import com.yourname.radaraddon.radar.SensorIlluminateIndex;
 import com.yourname.radaraddon.radar.SensorScanOps;
 import com.yourname.radaraddon.sensor.IlluminateKind;
 import com.yourname.radaraddon.vs2.VsPhysics;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.List;
 import java.util.UUID;
 
 /** Fixed batteries owned by an individual contract. Nothing is inserted in the permanent node table. */
@@ -61,21 +64,32 @@ public final class DailyDefense {
         return id.equals(be.getPersistentData().getUUID("DailyUnit")) ? be : null;
     }
 
+    /** The pad was already cleared. Even a replaceable plant now belongs to a later edit. */
+    static boolean clearForInstall(DailyTrenchSite site, BlockPos root, List<BlockPos> cells) {
+        var columns = new LongOpenHashSet();
+        if (!clearCell(site, root, columns)) return false;
+        for (BlockPos off : cells)
+            if (!off.equals(BlockPos.ZERO) && !clearCell(site, root.offset(off), columns)) return false;
+        return true;
+    }
+
+    private static boolean clearCell(DailyTrenchSite site, BlockPos p, LongOpenHashSet columns) {
+        int x = p.getX(), z = p.getZ();
+        if (columns.add(ChunkPos.asLong(x,z)) && !site.allowed(x,z)) return false;
+        BlockState here = site.read(p);
+        return here != null && here.isAir() && site.editable(p,here) && !site.occupied(p);
+    }
+
     /** The caller supplies a surveyed pad. Refuse unowned roots, leftover collision cells and unloaded edges. */
     public static boolean install(ServerLevel l, MissionEntityRecord r) {
+        if (!CampaignProtection.cityLive(l) || !l.getServer().isSameThread()) return false;
         BlockPos root = r.root();
         BlockState state = state(r.role);
         if (state == null || !CampaignChunks.loaded(l, root) || l.isOutsideBuildHeight(root)) return false;
-        if (owned(l, root, r.recordId) != null) return l.getBlockState(root).is(state.getBlock());
-        if (!l.getBlockState(root).canBeReplaced() || l.getBlockEntity(root) != null) return false;
+        if (l.getBlockState(root).is(state.getBlock())) return owned(l, root, r.recordId) != null;
         boolean launcher = state.getBlock() instanceof FleetLauncherBlock;
-        if (launcher) {
-            for (BlockPos off : FleetStructure.cells(state)) {
-                BlockPos p = root.offset(off);
-                if (!CampaignChunks.loaded(l, p) || l.isOutsideBuildHeight(p) || l.getBlockEntity(p) != null
-                        || !l.getBlockState(p).canBeReplaced()) return false;
-            }
-        }
+        List<BlockPos> cells = launcher ? FleetStructure.cells(state) : List.of();
+        if (!clearForInstall(DailyTrenchSite.at(l), root, cells)) return false;
         BlockState previous = l.getBlockState(root);
         if (!l.setBlock(root, state, 18)) return false;
         BlockEntity be = l.getBlockEntity(root);
@@ -85,7 +99,7 @@ public final class DailyDefense {
         }
         stamp(be, r.recordId);
         if (be instanceof FleetLauncherBlockEntity rack) {
-            for (BlockPos off : FleetStructure.cells(state)) {
+            for (BlockPos off : cells) {
                 BlockPos p = root.offset(off);
                 if (!p.equals(root) && FleetStructure.owns(l, p, root)) stamp(l.getBlockEntity(p), r.recordId);
             }

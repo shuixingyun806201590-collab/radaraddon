@@ -44,14 +44,23 @@ public final class AirDefenseHit {
 		return AirDefenseTier.hullLike(taovAircraft, taovAircraft == null && CiwsVsTargeting.airborne(level, centre));
 	}
 
+	/** 空空弹落地上限。便携弹等较低的原始值不可被抬高。 */
+	static float groundPower(AirDefenseTier tier, float airPower) {
+		return switch (tier) {
+			case SRAAM -> Math.min(airPower, 6.0F);
+			case MRAAM -> Math.min(airPower, 8.0F);
+			default -> airPower;
+		};
+	}
+
 	/**
-	 * 拆块 / 战役当量（也作为 TaovHeBlast.strike 的 power）。非防空弹、附近没船、附近有任何一架飞机：原值；
-	 * 附近只有船：本档船体当量。x/y/z 可以是船坞坐标（碰撞点），也可以是世界坐标（近炸）。
+	 * 拆块 / 战役当量。附近有飞机就保留原值，只有船则应用船体上限，无船时应用落地上限。
+	 * x/y/z 可以是船坞坐标（碰撞点），也可以是世界坐标（近炸）。
 	 */
 	public static float blockPower(LevelAccessor world, @Nullable Entity source, double x, double y, double z, float airPower) {
 		AirDefenseTier tier = tierOf(source);
 		if (tier == AirDefenseTier.NONE || !(world instanceof ServerLevel level)) return airPower;
-		if (!com.yourname.radaraddon.vs2.VS2ReflectionHelper.isVS2Present()) return airPower;
+		if (!com.yourname.radaraddon.vs2.VS2ReflectionHelper.isVS2Present()) return groundPower(tier, airPower);
 		Vec3 raw = new Vec3(x, y, z);
 		long hullId = 0L;
 		Object hit = VsPhysics.shipAt(level, BlockPos.containing(raw));
@@ -73,7 +82,7 @@ public final class AirDefenseHit {
 			if (!hullLike(level, s, id)) return airPower;
 			if (hullId == 0L) hullId = id;
 		}
-		if (hullId == 0L) return airPower;
+		if (hullId == 0L) return groundPower(tier, airPower);
 		float p = tier.blockPower(airPower, true);
 		if (p != airPower) {
 			com.yourname.radaraddon.destruction.TerminalDiag.note("ad_hull", String.format(java.util.Locale.ROOT,

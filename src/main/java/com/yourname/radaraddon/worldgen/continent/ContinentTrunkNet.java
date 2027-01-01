@@ -8,7 +8,8 @@ import java.util.List;
 
 /** Frozen, world-local alignment. Buckets include the shoulder, so a column reads exactly one bucket. */
 public final class ContinentTrunkNet {
-    private static final int SHIFT = 6, PAD = 48;
+    static final int CUT_RADIUS = 50; // 7m half carriageway + a 21m cut at 1:2.
+    private static final int SHIFT = 6, PAD = CUT_RADIUS;
     public static final ContinentTrunkNet EMPTY = new ContinentTrunkNet(List.of());
     private final List<TrunkSegment> lines;
     private final List<TrunkBridgeSpan> bridges;
@@ -81,7 +82,7 @@ public final class ContinentTrunkNet {
         if(b<0) return -1;
         for(int i=start[b];i<start[b+1];i++) {
             var s=lines.get(refs[i]);
-            double r=s.rural()?7.5:s.extent()+.5;
+            double r=s.footprint()+.5;
             if(s.distance2(x+7.5,z+7.5)>(11+r)*(11+r)) continue;
             // Separate the footprint on X, Z and the road normal.
             if(!intersectsChunk(s,x,z,r)) continue;
@@ -103,6 +104,7 @@ public final class ContinentTrunkNet {
         int b=bucket(x,z);
         if(b>=0) for(int i=start[b];i<start[b+1];i++) {
             TrunkSegment s=lines.get(refs[i]);
+            // Street entrances meet the pavement, not the occasional portal wings.
             double r=s.extent()+margin+.5;
             if(s.distance2(x,z)<=r*r) return true;
         }
@@ -196,14 +198,14 @@ public final class ContinentTrunkNet {
         int b=bucket(x,z),high=Integer.MIN_VALUE;
         if(b>=0) for(int i=start[b];i<start[b+1];i++) {
             TrunkSegment s=lines.get(refs[i]);
-            double r=margin+s.extent()+.5;
+            double r=margin+s.footprint()+.5;
             if(s.distance2(x,z)<=r*r) high=Math.max(high,s.top());
         }
         return high;
     }
 
     double bank(int x,int z,double top) {
-        TrunkSegment road=nearest(x,z,32,false),rail=nearest(x,z,32,true);
+        TrunkSegment road=nearest(x,z,CUT_RADIUS,false),rail=nearest(x,z,CUT_RADIUS,true);
         // Pier decks and overpasses are separate geometry. Only earthworks change the ground mesh.
         return earthwork(road,rail,x,z,top);
     }
@@ -218,15 +220,14 @@ public final class ContinentTrunkNet {
     }
 
     static boolean covered(TrunkSegment s,int x,int z,double top) {
-        return s.span()==null && top-s.height(x,z)>12;
+        return s.span()==null && top-s.height(x,z)>s.coverLimit();
     }
 
-    /** A metre of rise needs two metres beyond the shoulder. The deepest open cut
-     * needs 24 m and fits the 32 m column index. Taller fills taper into pier approaches. */
+    /** A metre of rise needs two metres beyond the shoulder. Taller fills taper into pier approaches. */
     private static double slope(TrunkSegment s,int x,int z,double top) {
         if(s==null || s.span()!=null) return 0;
         double rise=s.height(x,z)-top;
-        if(rise < -12 || rise>=16) return 0;
+        if(covered(s,x,z,top) || rise>=16) return 0;
         double run=Math.max(0,Math.sqrt(s.distance2(x,z))-s.half());
         if(rise<0) {
             // Two level verge columns outside rural shoulders before the existing 1:2 cut.

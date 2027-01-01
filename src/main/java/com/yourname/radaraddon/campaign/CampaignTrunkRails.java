@@ -113,12 +113,11 @@ public final class CampaignTrunkRails {
         long key=pos.toLong();
         enqueue(level,key,false);
         if (index==null || index.chunks.isEmpty()) return;
-        // A girder probe can land in an ordinary chunk with no track or road.
-        for (int i=0;i<4;i++) {
-            long adjacent=ChunkPos.asLong(pos.x+(i==0 ? -1 : i==1 ? 1 : 0),
-                    pos.z+(i==2 ? -1 : i==3 ? 1 : 0));
-            var waiting=index.chunks.get(adjacent);
-            if (waiting!=null && waiting.support()==key) enqueue(level,adjacent,true);
+        // A girder can be in the adjacent chunk. A 32 m curve can also
+        // cross a diagonal or second chunk after the original work expired.
+        for (int dx=-2;dx<=2;dx++) for(int dz=-2;dz<=2;dz++) {
+            var waiting=index.chunks.get(ChunkPos.asLong(pos.x+dx,pos.z+dz));
+            if (waiting!=null && waiting.support()==key) enqueue(level,waiting.key,true);
         }
     }
 
@@ -294,17 +293,39 @@ public final class CampaignTrunkRails {
 
     private static int lay(ServerLevel level,LevelChunk chunk,TrunkRailChunk part,int quota,long deadline) {
         Integer saved=installed.getIfPresent(chunk);
-        if (saved!=null) part.resume(saved);
-        int start=part.cursor;
-        while (part.cursor<part.columns() && part.cursor-start<quota && System.nanoTime()<deadline) {
-            // Append the clearance pass so saved rail cursors keep their original meaning.
-            if (part.cursor>=part.tracks.size()) {
-                var cut=part.cuts.get(part.cursor++ - part.tracks.size());
-                if (raisedBallast(chunk.getBlockState(cut),chunk.getBlockState(cut.below()),chunk.getBlockState(cut.above()))
-                        && !protectedAt(level,cut) && chunk.getBlockEntityNbt(cut)==null
-                        && level.setBlock(cut,Blocks.AIR.defaultBlockState(),CampaignCityWork.FLAGS)) part.changed=true;
-                continue;
+        if (saved!=null) {
+            part.resume(saved);
+            // Never re-cut reinstated ballast on an already completed layout.
+            if(saved==part.columns() || saved<0) part.cleared=part.cuts.size();
+        }
+        // Recess only generated ballast. A centre chunk without endpoints
+        // must also finish this pass before either end publishes the curve.
+        int used=0;
+        while(part.cleared<part.cuts.size() && used<quota && System.nanoTime()<deadline) {
+            var cut=part.cuts.get(part.cleared);
+            boolean deep=part.deep.contains(cut);
+            if(deep && quota-used<2) break;
+            part.cleared++;
+            used+=deep ? 2 : 1;
+            if(!raisedBallast(chunk.getBlockState(cut),chunk.getBlockState(cut.below()),chunk.getBlockState(cut.above()))
+                    || protectedAt(level,cut) || chunk.getBlockEntityNbt(cut)!=null) continue;
+            var bed=part.slabs.contains(cut) ? Blocks.ANDESITE_SLAB : Blocks.AIR;
+            // Two rounded grades can overlap at a fork. Touch only the
+            // verified brick course immediately beneath the generated gravel.
+            if(deep) {
+                if(protectedAt(level,cut.below()) || chunk.getBlockEntityNbt(cut.below())!=null
+                        || !level.setBlock(cut,Blocks.AIR.defaultBlockState(),CampaignCityWork.FLAGS)) continue;
+                part.changed=true;
+                cut=cut.below();
             }
+            if(level.setBlock(cut,bed.defaultBlockState(),CampaignCityWork.FLAGS)) {
+                part.changed=true;
+                part.litAt=level.getGameTime()+2;
+            }
+        }
+        if(part.cleared<part.cuts.size()) return used;
+        int start=part.cursor;
+        while(part.cursor<part.tracks.size() && part.cursor-start+used<quota && System.nanoTime()<deadline) {
             int[] t=part.tracks.get(part.cursor++);
             var pos=new BlockPos(t[0],t[1],t[2]);
             if (!ballast(chunk.getBlockState(pos.below())) || protectedAt(level,pos)) continue;
@@ -319,13 +340,14 @@ public final class CampaignTrunkRails {
                 part.changed=true;
             }
         }
-        part.placed=part.cursor>=part.columns();
-        if (start!=part.cursor) {
-            installed.put(chunk,part.placed && part.cuts.isEmpty() ? -1 : part.cursor);
+        part.placed=part.cursor>=part.tracks.size();
+        if (start!=part.cursor || part.placed && used>0) {
+            int completed=part.cuts.isEmpty() ? -1 : part.columns();
+            installed.put(chunk,part.placed ? completed : part.cursor);
             chunk.setUnsaved(true);
         }
         if (part.placed && part.changed) changed(level,part.key);
-        return part.cursor-start;
+        return used+part.cursor-start;
     }
 
     private static boolean endpoint(ServerLevel level,BlockPos pos,double x,double z) {
@@ -343,6 +365,13 @@ public final class CampaignTrunkRails {
             if (link.done || link.retry>now) continue;
             long peer=link.other(part.key);
             if (!index.chunks.get(peer).placed || peer!=part.key && resident(level,peer)==null) continue;
+            long bed=link.pendingBed(index,now);
+            if (bed!=Long.MIN_VALUE) {
+                part.await(bed,link);
+                enqueue(level,bed,true);
+                return false;
+            }
+            if (link.retry>now) continue;
             var c=link.curve;
             var a=BlockPos.containing(c[0],c[1],c[2]);
             var b=BlockPos.containing(c[3],c[4],c[5]);

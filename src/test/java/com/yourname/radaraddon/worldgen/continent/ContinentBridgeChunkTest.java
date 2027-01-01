@@ -132,12 +132,12 @@ public class ContinentBridgeChunkTest {
             for(int x=0;x<16;x++) for(int z=0;z<16;z++) for(int y=69;y<=99;y++)
                 c.setBlockState(p.set(x,y,z),Blocks.STONE.defaultBlockState(),false);
             assertTrue(TrunkSurface.place(c,guide));
-            int ceiling=rail?79:77;
             for(int x=0;x<16;x++) for(int z=0;z<16;z++) {
                 assertTrue(c.getBlockState(p.set(x,99,z)).is(Blocks.STONE));
-                assertTrue(c.getBlockState(p.set(x,ceiling+1,z)).is(Blocks.STONE));
-                for(int y=72;y<=ceiling;y++)
-                    assertEquals(Math.abs(z-8)<=s.half(),c.getBlockState(p.set(x,y,z)).isAir());
+                int side=Math.abs(z-8);
+                int clearance=side>s.half()?0:com.yourname.radaraddon.campaign.road.RoadSection.bore(side,s.half(),rail);
+                for(int y=72;y<=71+clearance;y++) assertTrue(c.getBlockState(p.set(x,y,z)).isAir());
+                assertFalse(c.getBlockState(p.set(x,72+clearance,z)).isAir());
             }
         }
     }

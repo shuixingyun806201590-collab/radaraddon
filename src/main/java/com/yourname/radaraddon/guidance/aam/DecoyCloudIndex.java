@@ -177,17 +177,29 @@ public final class DecoyCloudIndex {
 		}
 		double r2 = radius * radius;
 		for (DecoySim s : map.values()) {
-			if (s == null || !s.alive || s.pos == null) {
-				continue;
-			}
-			if (!CountermeasureCloud.matchesType(s.type, onlyType)) {
-				continue;
-			}
-			if (center.distanceToSqr(s.pos) <= r2) {
-				out.add(s);
-			}
+			if (matches(s, center, null, r2, onlyType)) out.add(s);
 		}
 		return out;
+	}
+
+	/** Count each active decoy once, even if the two query spheres overlap. */
+	static int countNearEither(ServerLevel sl, Vec3 center, @Nullable Vec3 other, double radius, String type) {
+		var map = BY_DIM.get(sl.dimension());
+		return map == null || map.isEmpty() ? 0 : countNearEither(map.values(), center, other, radius, type);
+	}
+
+	static int countNearEither(Iterable<DecoySim> decoys, Vec3 center, @Nullable Vec3 other, double radius, String type) {
+		double r2 = radius * radius;
+		int count = 0;
+		for (DecoySim s : decoys) {
+			if (matches(s, center, other, r2, type)) count++;
+		}
+		return count;
+	}
+
+	private static boolean matches(DecoySim s, Vec3 center, @Nullable Vec3 other, double r2, @Nullable String type) {
+		return s != null && s.alive && s.pos != null && CountermeasureCloud.matchesType(s.type, type)
+				&& (center.distanceToSqr(s.pos) <= r2 || (other != null && other.distanceToSqr(s.pos) <= r2));
 	}
 
 	public static void clearDimension(ResourceKey<Level> dim) {

@@ -347,9 +347,11 @@ public final class SoldierRigRenderer {
                 climb,rope,partial);
         if(!dead)s.action.apply(r,want,age,motionDt,s.getHealth()/Math.max(1f,s.getMaxHealth()),
                 grenade || s.isPassenger());
+        s.fieldPose.casualty(s.bleedingOut(),look);
+        s.fieldPose.flashClock(r,s.level().getGameTime(),s.dazeEnd(),partial,motionDt,want,
+                dead || grenade || s.isPassenger());
         if(!dead){
             SoldierTerrain.sample(s,r,age,motionDt,level);
-            s.fieldPose.casualty(s.bleedingOut(),look);
             s.fieldPose.apply(r,want,s.getUUID().hashCode(),age,motionDt,moving,
                     grenade || s.isPassenger(),s.action.busy(age) || want==SoldierPose.SIGNAL,
                     s.getHealth()/Math.max(1f,s.getMaxHealth()));
@@ -400,9 +402,10 @@ public final class SoldierRigRenderer {
             r.frame[at+6]=0;
             if(kit>=4)KitRenderer.pose(s,partial,r);
         }
+        s.fieldPose.shieldEyes(r,age,s.getUUID().hashCode());
         if (r.inertia!=null) r.inertia.apply(r.frame,motionDt,want,r.lowerClip,r.upperClip,
                 s.fieldPose.actionKey(age)*4+(replace?1:0)+(grenade?2:0));
-        if(!dead && moving && !grenade && !s.isPassenger() && want==SoldierPose.RUSH && !s.action.busy(age))
+        if(!dead && moving && !grenade && !s.isPassenger() && want==SoldierPose.RUSH && !s.action.busy(age) && r.flashWeight==0)
             SoldierFlourish.sprintLimit(r);
         // Compensate once, after every local layer and the inertial spring. A shadow pass reuses the same base.
         SoldierRig.turnLegs(r.frame, r.pelvis, r.spine, r.legOffset, r.turnScratch);

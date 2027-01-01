@@ -1,11 +1,13 @@
 package com.yourname.radaraddon.company;
 
+import com.yourname.radaraddon.campaign.DailySites;
+
 final class ConvoyOrder extends DailyScript {
     @Override void plan(MissionSpawnLedger b) {
         b.add((b.missionId.hashCode()&1)==0?"HVT_S50":"HVT_N1000",0,0,0);
         b.add("HVT_ESCORT",-34,0,24);
         b.add("HVT_ESCORT",34,0,-24);
-        b.add("ASSEMBLY",20,0,25);
+        DailySites.addFixed(b,"ASSEMBLY");
     }
 
     @Override boolean assess(MissionSpawnLedger b, DailyMission m) {

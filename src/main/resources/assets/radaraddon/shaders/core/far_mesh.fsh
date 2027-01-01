@@ -633,6 +633,7 @@ void main() {
         vec2 q = abs(relXZ - FarVanillaSquare.yz);
         if (max(q.x, q.y) < FarVanillaSquare.x - 16.0) discard;
     }
+    bool terrain = FarObject < 0.5;
     bool proxy = FarObject > 2.5;
     bool observed = FarObject > 0.5 && !proxy;
     bool emissive = observed && texCoord0.x > 0.5;
@@ -643,7 +644,7 @@ void main() {
         int cellIndex = (worldCell.x & 3) * 4 + (worldCell.y & 3);
         if ((FarPreviewMask & (1 << cellIndex)) == 0) discard;
     }
-    bool coarseSource = false;
+    bool fineSource = false, coarseSource = false;
     for (int level = 0; level < FarDhCoverageLevels && level < 27; level++) {
         ivec4 h = texelFetch(FarDhCoverage, ivec2(level, 0), 0);
         ivec2 size = texelFetch(FarDhCoverage, ivec2(level, 1), 0).xy;
@@ -656,15 +657,15 @@ void main() {
             if (owners.x != 0 && FarDhOwnershipRadius > 0.0) {
                 // Pack depth cannot represent air above terrain that was dug away.
                 // Enforce submitted column ownership even on a clear depth texel.
-                if (FarMode > 1.5) {
-                    if (dot(relXZ, relXZ) <= FarDhOwnershipRadius * FarDhOwnershipRadius) discard;
-                } else if (dot(relXZ + FarDhLag, relXZ + FarDhLag) < (FarDhOwnershipRadius + 40.0) * (FarDhOwnershipRadius + 40.0)) {
+                if (FarMode > 1.5 && dot(relXZ, relXZ) <= FarDhOwnershipRadius * FarDhOwnershipRadius) discard;
+                if (FarMode <= 1.5 && dot(relXZ + FarDhLag, relXZ + FarDhLag) < (FarDhOwnershipRadius + 40.0) * (FarDhOwnershipRadius + 40.0)) {
                     if (proxy || FarPass < 0.5 || FarDh.y < 0.5) discard;
                     ivec2 depthSize = textureSize(DhDepth, 0);
                     ivec2 pixel = clamp(ivec2(gl_FragCoord.xy * FarDh.zw * vec2(depthSize)), ivec2(0), depthSize - 1);
                     if (texelFetch(DhDepth, pixel, 0).r < 1.0) discard;
                 }
             }
+            fineSource = fineSource || owners.z != 0;
             coarseSource = coarseSource || owners.w == 1;
             if (observed && FarObjectLod > 0.5 && (owners.w & 2) != 0) discard;
             if (!observed && (owners.z != 0 || owners.w != 0)) {
@@ -672,7 +673,10 @@ void main() {
                 // approximation at exactly that XZ leaves sky between the two
                 // projected edges. Underlap the outer lip only, never an
                 // interior chunk boundary, water, proxy or a vanilla/DH owner.
-                if (proxy || water || FarPass < 0.5 || FarMode > 0.5) discard;
+                if (proxy || water || FarPass < 0.5 || FarMode > 0.5 || (owners.w & 2) != 0) discard;
+                // The two-block lip closes shallow seams. A steep lip can slice
+                // through the canopy of the neighbouring measured column.
+                if (dot(normalize(normalV), normalize(upV)) < 0.80) discard;
                 vec2 reach = relXZ * (2.0 / max(length(relXZ), 1.0));
                 ivec2 outerCell = FarDhCoverageCameraCell +
                         ivec2(floor((ownershipXZ + reach + FarDhCoverageCameraFraction) / 16.0));
@@ -689,7 +693,8 @@ void main() {
             if (observed && FarObjectLod > 0.5 && owners.z != 0) discard;
         }
     }
-    if (observed && FarObjectLod > 0.5 && !coarseSource) discard;
+    // Fine and preview faces need a committed column too, including at clipped page edges.
+    if (observed && !(FarObjectLod > 0.5 ? coarseSource : fineSource)) discard;
     // If the vanilla lookup is unavailable, keep only its finite near region out
     // of the approximation. A failed near lookup must not hide the whole far mesh.
     vec2 nearLocal = ownershipXZ - FarNearOrigin.xy;
@@ -725,78 +730,29 @@ void main() {
         }
         if (!cover) discard;
     }
-    if (proxy) {
-        // x=-2 identifies a bridge strip. Only the built-in renderer lights it per vertex.
-        if (texCoord0.x < -1.5 && FarMode < 0.5) {
-            fragColor = vec4(vertexColor.rgb, 1.0);
-            return;
-        }
-        // This path has already yielded to the same live, DH, near, roof and object owners as terrain.
+    // Only additive lights fall outside the opaque surface lighting and fog path.
+    if (FarObject > 3.5 && FarObject < 4.5) {
         float d = length(relXZ);
         float terminalFade = 1.0 - smoothstep(FarFog.x, max(FarFog.x + 1.0, FarFog.y), vertexDistance);
-        float transmission = exp(-d / mix(7700.0, 5200.0, FarPlan.w)) * terminalFade;
         bool detailed = FarPolish.x > 0.5 && FarMode < 0.5;
-        float height = objectWorldY - FarPolish.y;
-        if (detailed) transmission = polishedTransmission(d, height) * terminalFade;
-        if (FarObject > 3.5 && FarObject < 4.5) {
-            float r2 = dot(texCoord0, texCoord0);
-            float halo = max(0.0, 1.0 - r2);
-            float pulse = halo * halo * (0.84 - 0.18 * FarPlan.w);
-            float energy = FarPlan.x * pulse * mix(transmission, sqrt(transmission), 0.62);
-            if (detailed) energy *= 0.76;
-            if (energy <= 0.001) discard;
-            fragColor = vec4(vertexColor.rgb * energy, 0.0);
-        } else {
-            float face = objectNormal.y > 0.5 ? 0.97 : 0.65 + 0.15 * abs(objectNormal.z);
-            if (FarObject > 4.5) face = 0.71 + 0.26 * objectNormal.y + 0.075 * objectNormal.x;
-            vec3 illumination = FarWaterLight;
-            if (FarMode > 0.5) {
-                vec3 sky = texture(Sampler2, vec2(0.5)).rgb;
-                illumination = max(sky * Ambient, AmbientFloor * dot(sky, LUMA)) + SunColour * max(dot(normalize(normalV), SunDir), 0.0);
-            }
-            vec3 haze = FarArt > 0.5 ? FarHazeColor : FarFogColor.rgb;
-            vec3 albedo = vertexColor.rgb * illumination * face;
-            if (detailed) {
-                if (FarObject > 4.5 && d < 3500.0) {
-                    // A stable leafy rim breaks the repeated hexagon without a foliage texture.
-                    float nearWeight = 1.0 - smoothstep(1500.0, 3500.0, d);
-                    float leaves = cloudPeriodic((relXZ + FarSurface.yz) / 4.0, 16384.0);
-                    float edge = smoothstep(0.25, 0.84, dot(texCoord0, texCoord0));
-                    if (edge * (1.0 - leaves) * nearWeight > 0.50) discard;
-                    albedo *= 1.0 + (leaves - 0.5) * 0.46 * nearWeight;
-                } else if (FarObject < 3.5 && texCoord0.x >= 0.0 && objectNormal.y > 0.5) {
-                    // Roof ridges use the existing quad's axis, no extra instances.
-                    float eave = max(abs(texCoord0.x - 0.5), abs(texCoord0.y - 0.5));
-                    float pitch = smoothstep(0.38, 0.62, texCoord0.x);
-                    albedo *= 1.0 + (0.13 - 0.23 * pitch - 0.12 * smoothstep(0.38, 0.50, eave))
-                            * (1.0 - smoothstep(1800.0, 3900.0, d));
-                }
-                haze = polishedHaze(haze);
-                if (FarAtmosphere.x > 0.5) {
-                    float day = atmosphereDay();
-                    if (FarObject > 4.5) {
-                        float top = smoothstep(0.24, 0.84, objectNormal.y);
-                        float faceSun = atmosphereSun() * (0.42 + 0.58 * top);
-                        vec3 leaves = mix(vec3(0.84, 0.94, 0.96), vec3(1.045, 1.092, 0.95), top);
-                        albedo *= mix(vec3(1.0), leaves * sunTint(faceSun), day);
-                    }
-                    albedo *= skyShade(day);
-                    haze = directionalHaze(haze, day);
-                }
-                albedo *= polishedShadow(relXZ, height);
-                albedo = mix(albedo, vec3(dot(albedo, LUMA)), pow(1.0 - transmission, FarHaze.y));
-            }
-            fragColor = vec4(mix(haze, albedo, transmission), 1.0);
-        }
+        float transmission = terminalFade * (detailed
+            ? polishedTransmission(d, objectWorldY - FarPolish.y)
+            : exp(-d / mix(7700.0, 5200.0, FarPlan.w)));
+        float halo = max(0.0, 1.0 - dot(texCoord0, texCoord0));
+        float pulse = halo * halo * (0.84 - 0.18 * FarPlan.w);
+        float energy = FarPlan.x * pulse * mix(transmission, sqrt(transmission), 0.62);
+        if (detailed) energy *= 0.76;
+        if (energy <= 0.001) discard;
+        fragColor = vec4(vertexColor.rgb * energy, 0.0);
         return;
     }
 
-    float band = observed ? 0.0 : water ? vertexColor.a * 2.0 : (vertexColor.a - 0.5) * 2.0;
+    float band = !terrain ? 0.0 : water ? vertexColor.a * 2.0 : (vertexColor.a - 0.5) * 2.0;
     // (seamless LOD 3: a tile just come shows the coarser look first, over into its own)
-    if (!observed) band = max(band, 1.0 - fadeV);
+    if (terrain) band = max(band, 1.0 - fadeV);
     // ground or water is the shape's alone (Fable 11-23): the ground its ground colour (the sea bed under water), the water's
     // face its water colour; no colour decides the shore
-    vec4 texel = observed ? vec4(vertexColor.rgb, 0.93)
+    vec4 texel = !terrain ? vec4(vertexColor.rgb, 0.93)
         : water ? texture(Sampler1, texCoord0) : texture(Sampler0, texCoord0);
     // (WATER-0, FM-WATER plan, default off: where does the mesh's water show? /radar_farmesh waterdiag n: 1 the mesh's water face
     // magenta (seen straight, or through vanilla's half clear water: doubled water colour); 2 the mesh's water face left out;
@@ -810,7 +766,7 @@ void main() {
             if (FarWaterDiag < 3.5) { fragColor = vec4(0.0, 0.0, 0.0, 1.0); return; }
             // (6, owner view with /radar_farmesh composite owner: the mesh's own water as drawn, blue)
             if (FarWaterDiag > 5.5) { fragColor = vec4(0.0, 0.4, 1.0, 1.0); return; }
-        } else if (!observed && FarWaterDiag > 3.5 && texture(Sampler1, texCoord0).a < 0.5) {
+        } else if (terrain && FarWaterDiag > 3.5 && texture(Sampler1, texCoord0).a < 0.5) {
             // (4 the sea bed cyan; 5 the sea bed left out: the ground where the server called it water, the same texels as 4's)
             // (4, and 6 the owner view: the mesh's sea bed cyan; 5 it left out)
             if (FarWaterDiag < 4.5 || FarWaterDiag > 5.5) { fragColor = vec4(0.0, 1.0, 1.0, 1.0); return; }
@@ -819,12 +775,12 @@ void main() {
     }
     // light: red its own (the slope's); green how much the ground's baked hill shade (its texture's alpha) is taken instead
     // (PL-025 §8 ⑦: one kind of light a tier; the near flat tiers their own, the far smooth ones the baked)
-    float light = observed ? (water ? 0.93 : 0.72 + 0.23 * max(dot(normalize(normalV), normalize(upV)), 0.0))
+    float light = proxy ? 1.0 : observed ? (water ? 0.93 : 0.72 + 0.23 * max(dot(normalize(normalV), normalize(upV)), 0.0))
         : water ? vertexColor.r : mix(vertexColor.r, texel.a, vertexColor.g);
     // (AO, the stutter/water session's DhGroundMeshBuild 00b69118f: the blue channel the valleys' shade, 1 none, 0.6 at most;
     // a buffer with 0 there (built before) none)
     // (candidate 11-25, AIRC: AO not in this version unless meshArtAo: FarAo 0 none)
-    float ao = observed ? (water || emissive || texCoord0.y <= 0.0 ? 1.0 : clamp(texCoord0.y, 0.6, 1.0))
+    float ao = proxy ? 1.0 : observed ? (water || emissive || texCoord0.y <= 0.0 ? 1.0 : clamp(texCoord0.y, 0.6, 1.0))
         : water || FarAo < 0.5 || vertexColor.b < 1.0 / 255.0 ? 1.0 : vertexColor.b;
     float objectShadow = observed && !emissive ? objectSunVisibility() : 1.0;
     // (WATER-1, FM-WATER 11-25: the sea bed (ground where the server called it water) lit as vanilla lights a block under
@@ -835,7 +791,7 @@ void main() {
     // face showed there, 1.58 times too light); FarWaterLight below as on the water, so night as the water's. Deep: sky light 0,
     // the light map's floor (0.03 of noon's), dark but never black, the same at every depth past 15.)
     float bedLight = 1.0;
-    if (!water && !observed) {
+    if (!water && terrain) {
         ivec2 waterSize=textureSize(Sampler1,0);
         ivec2 waterPixel=clamp(ivec2(texCoord0*vec2(waterSize)),ivec2(0),waterSize-ivec2(1));
         float wa = texelFetch(Sampler1, waterPixel, 0).a * 255.0;
@@ -846,7 +802,7 @@ void main() {
         }
     }
     float steep = 0.0, ny = 1.0;
-    if (upgraded && !observed && !water) {
+    if (upgraded && terrain && !water) {
         ny = dot(normalize(normalV), normalize(upV));
         steep = 1.0 - smoothstep(0.52, 0.95, ny);
         // Keep the actual depth darkening of the seabed. Ease only baked occlusion.
@@ -855,6 +811,22 @@ void main() {
     }
     ao *= bedLight;
     vec3 colour = texel.rgb;
+    // Instance UVs describe the crown rim or roof, never a terrain atlas location.
+    if (proxy && FarPolish.x > 0.5) {
+        float d = length(relXZ);
+        if (FarObject > 4.5 && d < 3500.0) {
+            float nearWeight = 1.0 - smoothstep(1500.0, 3500.0, d);
+            float leaves = cloudPeriodic((relXZ + FarSurface.yz) / 4.0, 16384.0);
+            float edge = smoothstep(0.25, 0.84, dot(texCoord0, texCoord0));
+            if (edge * (1.0 - leaves) * nearWeight > 0.50) discard;
+            colour *= 1.0 + (leaves - 0.5) * 0.46 * nearWeight;
+        } else if (FarObject < 3.5 && texCoord0.x >= 0.0 && objectNormal.y > 0.5) {
+            float eave = max(abs(texCoord0.x - 0.5), abs(texCoord0.y - 0.5));
+            float pitch = smoothstep(0.38, 0.62, texCoord0.x);
+            colour *= 1.0 + (0.13 - 0.23 * pitch - 0.12 * smoothstep(0.38, 0.50, eave))
+                    * (1.0 - smoothstep(1800.0, 3900.0, d));
+        }
+    }
     if (band > 0.004) {
         // the band toward the next coarser tier (11-23): over into the average of the 2 x 2 texels a coarser texel covers
         ivec2 size = textureSize(Sampler0, 0);
@@ -869,7 +841,7 @@ void main() {
         colour = mix(colour, avg, upgraded ? band * (water ? 0.12 : 0.45) : band);
     }
     // FarDebug 1 (/radar_farmesh debug 3): ground the server called water, now shown as ground above the sea, in red (bench)
-    if (!water && !observed && FarDebug > 0.5 && texture(Sampler1, texCoord0).a < 0.5) colour = vec3(1.0, 0.0, 0.0);
+    if (!water && terrain && FarDebug > 0.5 && texture(Sampler1, texCoord0).a < 0.5) colour = vec3(1.0, 0.0, 0.0);
     if (FarMode > 0.5) {
         vec3 sky = texture(Sampler2, vec2(0.5)).rgb;
         vec3 n = normalize(water ? upV : normalV);
@@ -909,13 +881,13 @@ void main() {
         fragColor = vec4(mix(lit, sky, fa * fa * (3.0 - 2.0 * fa)), water ? 0.75 : 1.0);
         return;
     }
-    if (!upgraded && FarArt > 0.5 && FarLight.x > 0.5 && !water && !emissive && !observed) {
+    if (!upgraded && FarArt > 0.5 && FarLight.x > 0.5 && !water && !emissive && terrain) {
         // (near flat tiers: by their own normal; the far smooth ones keep their baked shade's relief, as a share of its flat value)
         vec3 n = normalize(normalV), up = normalize(upV);
         float flatSun = max(dot(up, SunDir), 0.0);
         vec3 lit = FarLight.yzw + SunColour * max(dot(n, SunDir), 0.0);
         vec3 litFlat = FarLight.yzw + SunColour * flatSun;
-        vec3 dyn = observed ? lit : mix(lit, litFlat * (texel.a / 0.93), vertexColor.g);
+        vec3 dyn = mix(lit, litFlat * (texel.a / 0.93), vertexColor.g);
         light = dot(dyn, vec3(0.2126, 0.7152, 0.0722));
         colour *= dyn / max(light, 1e-3);
     }
@@ -930,7 +902,7 @@ void main() {
         vec2 eq = abs(relXZ - FarVanillaSquare.yz);
         edgeW = smoothstep(0.0, 1024.0, max(eq.x, eq.y) - FarVanillaSquare.x);
     }
-    if (upgraded && !observed) {
+    if (upgraded && terrain) {
         // Anchor both modes to the same sky texel as the surface beside us.
         // Do not turn the dark/covered side of a hill into a second night multiplier.
         wl = FarWaterLight / 0.99;
@@ -964,10 +936,25 @@ void main() {
         float peak=max(wl.r,max(wl.g,wl.b))*max(light,0.001);
         wl*=mix(1.0,min(1.0,day/max(peak,0.001)),twilightWeight);
     }
+    if (proxy) {
+        wl = FarWaterLight;
+        light = FarObject > 4.5 ? 0.71 + 0.26 * objectNormal.y + 0.075 * objectNormal.x
+                                : objectNormal.y > 0.5 ? 0.97 : 0.65 + 0.15 * abs(objectNormal.z);
+        if (FarPolish.x > 0.5 && FarAtmosphere.x > 0.5) {
+            float daylight = atmosphereDay();
+            if (FarObject > 4.5) {
+                float top = smoothstep(0.24, 0.84, objectNormal.y);
+                float faceSun = atmosphereSun() * (0.42 + 0.58 * top);
+                vec3 leaves = mix(vec3(0.84, 0.94, 0.96), vec3(1.045, 1.092, 0.95), top);
+                wl *= mix(vec3(1.0), leaves * sunTint(faceSun), daylight);
+            }
+            ao *= skyShade(daylight);
+        }
+    }
     if (observed) { light = 1.0; wl = objectWorldLight(objectShadow, water); }
     if (emissive) { light = 1.0; wl = vec3(1.0); }
     // Feather albedo only. Never dither holes into the sole covering surface.
-    if (!water && !observed && !emissive && FarMode < 0.5) {
+    if (!water && terrain && !emissive && FarMode < 0.5) {
         float edge = max(FarVanillaSquare.x, FarDhOwnershipRadius);
         float fade = 1.0 - smoothstep(edge, edge + 40.0, length(relXZ + FarDhLag));
         float grass = smoothstep(0.045, 0.17, min(colour.r, colour.g) - colour.b)
@@ -1017,7 +1004,7 @@ void main() {
         float blur = 1.0 - T;
         if (upgraded) {
             blur *= SOFT_STRENGTH * smoothstep(SOFT_START, SOFT_FULL, horizontal);
-            if (!water && !observed) {
+            if (!water && terrain) {
                 float value = dot(colour, LUMA);
                 float pale = smoothstep(0.61, 0.87, value) * (1.0 - smoothstep(0.06, 0.21, abs(colour.b - colour.r)));
                 blur *= 1.0 - 0.80 * max(steep, pale);
@@ -1042,20 +1029,20 @@ void main() {
                         vec3 lit = mix(colour, vec3(dot(colour, LUMA)), -0.13 * green);
                         lit *= sunTint(atmosphereSun()) * (1.0 + green * vec3(0.015, 0.042, 0.0));
                         colour = max(vec3(0.0), mix(colour, lit, weight));
-                        ao *= mix(1.0, rockRelief(ny, polishFootprint), weight) * (FarObject < 0.5 ? objectLight.x : skyShade(day));
+                        ao *= mix(1.0, rockRelief(ny, polishFootprint), weight) * objectLight.x;
                     }
                 } else if (fieldWeight > 0.005) colour = fields(colour, relXZ + FarSurface.yz, fieldWeight);
             }
         }
         vec2 px = clamp(1.0 - T, 0.0, 1.0) / vec2(textureSize(Sampler0, 0));
-        vec3 soft = observed || blur < 0.001 ? colour : water
+        vec3 soft = !terrain || blur < 0.001 ? colour : water
             ? (texture(Sampler1, texCoord0 + vec2(px.x, 0.0)).rgb + texture(Sampler1, texCoord0 - vec2(px.x, 0.0)).rgb + texture(Sampler1, texCoord0 + vec2(0.0, px.y)).rgb + texture(Sampler1, texCoord0 - vec2(0.0, px.y)).rgb) * 0.25
             : (texture(Sampler0, texCoord0 + vec2(px.x, 0.0)).rgb + texture(Sampler0, texCoord0 - vec2(px.x, 0.0)).rgb + texture(Sampler0, texCoord0 + vec2(0.0, px.y)).rgb + texture(Sampler0, texCoord0 - vec2(0.0, px.y)).rgb) * 0.25;
         // (round 6, Fable D: the even sand rim about every island read as a map's outline far off: from T 0.6 on the sand goes
         // over into the land about it, the land texels (Sampler1's alpha 1) not sand 2 texels around (a block's border, DhGroundMeshColours.B); near it is kept)
         // rim is the strength of the *replacement* by nearby non-sand land.
         // Keep all eight existing taps inside the 2-texel atlas border.
-        float rim = water || observed ? 0.0 : polishSurface
+        float rim = water || !terrain ? 0.0 : polishSurface
             ? 0.96 * smoothstep(0.0, 0.20, 0.96 - T)
             : upgraded ? 0.83 * smoothstep(0.0, COAST_RANGE, COAST_T - T) : clamp((0.75 - T) / 0.35, 0.0, 1.0);
         float sandy = rim * (1.0 - smoothstep(0.08, 0.16, distance(colour, SAND)));

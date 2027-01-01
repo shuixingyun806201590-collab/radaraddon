@@ -19,6 +19,7 @@ final class SoldierFlash {
 
     static void pop(ServerLevel level, SoldierGrenadeEntity orb) {
         Vec3 at = orb.position();
+        long now = level.getGameTime();
         burst(level, at);
         for (Mob actor : level.getEntitiesOfClass(Mob.class, orb.getBoundingBox().inflate(SoldierFlashProfile.RADIUS))) {
             if (!actor.isAlive()) continue;
@@ -28,7 +29,7 @@ final class SoldierFlash {
             int ticks = SoldierFlashProfile.stunTicks(strength);
             actor.setTarget(null);
             actor.getNavigation().stop();
-            if (actor instanceof SoldierMob soldier) soldier.daze(level.getGameTime(), ticks);
+            if (actor instanceof SoldierMob soldier) soldier.daze(now, ticks);
             actor.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, ticks, 0, false, false));
             actor.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, ticks, 2, false, false));
         }

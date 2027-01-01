@@ -31,6 +31,45 @@ public class TrunkRailPlannerTest {
         }
     }
 
+    @Test public void shallowTwoHundredBlockLinesKeepStraightTrackBetweenLongShifts() {
+        // Increasing drift leaves progressively less room for adjacent straight blocks.
+        for(int[] limit:new int[][]{{3,5,45},{6,7,20},{9,8,10},{12,8,5}}) {
+            double angle=toRadians(limit[0]);
+            int x=(int)round(200*cos(angle)),z=(int)round(200*sin(angle));
+            new Audit(List.of(line(0,0,x,z,72,72))).verify(1,2)
+                    .checkShallowLine(limit[0]+" degrees",limit[1],limit[2]);
+        }
+    }
+
+    @Test public void aRoundedGentleArcDoesNotChaseAlternatingSurveyErrors() {
+        for(int sign:new int[]{-1,1}) {
+            var route=new ArrayList<TrunkSegment>();
+            int z=0;
+            for(int x=30;x<=240;x+=30) {
+                int next=sign*((int)round(x*x/10000.0)+(x%60==0?-1:1));
+                route.add(line(x-30,z,x,next,72,72));
+                z=next;
+            }
+            new Audit(route).verify(1,2).checkShallowLine("rounded arc "+sign,5,45);
+        }
+    }
+
+    @Test public void aContinuousStraightGradeUsesOneRampInEitherDirection() {
+        for(int h=0;h<8;h++) for(int sign:new int[]{-1,1}) {
+            for(int[] profile:new int[][]{{24,2},{28,3},{31,4}}) {
+                int n=(int)round(profile[0]/RailGeom.stepLength(h)),dy=sign*profile[1];
+                var grade=line(0,0,n*RailGeom.DX[h],n*RailGeom.DZ[h],72,72+dy);
+                var a=new Audit(List.of(grade)).verify(1,2);
+                assertEquals(grade.toString(),1,a.build.curves.size());
+                assertEquals(1,a.build.ramps);
+                var c=a.build.curves.get(0);
+                assertEquals(1,c[16],0);
+                assertEquals(dy,c[4]-c[1],0);
+                assertEquals(h,a.heading(c[12],c[13]));
+            }
+        }
+    }
+
     @Test public void aBendOnAnObliqueGradeSeparatesRampsFromLevelBends() {
         var a=new Audit(List.of(line(-64,0,0,0,70,72),line(0,0,0,64,72,72),
                 line(0,64,24,120,72,74),line(24,120,56,160,74,72))).verify(1,2);
@@ -92,6 +131,7 @@ public class TrunkRailPlannerTest {
         final Map<Axis,Set<Axis>> graph=new HashMap<>();
         final Map<Axis,int[]> ports=new HashMap<>();
         int switches;
+        double adjacentLength;
         double bridgeOffset,maxOffset,endpointOffset,peakGrade,minRadius=Double.POSITIVE_INFINITY;
 
         Audit(List<TrunkSegment> lines) {
@@ -110,6 +150,7 @@ public class TrunkRailPlannerTest {
                 assertEquals(s.height(t[0],t[2])+1,t[1]);
                 double d=sqrt(s.distance2(t[0],t[2]));
                 assertTrue(d<3.5);
+                assertTrue("track outside ballast "+p,d<=(s.span()==null?2:1)+1e-6);
                 endpointOffset=max(endpointOffset,d);
                 if(s.span()!=null) bridgeOffset=max(bridgeOffset,d);
                 for(int mask=1;mask<=8;mask<<=1) if((t[5]&mask)!=0) {
@@ -121,14 +162,18 @@ public class TrunkRailPlannerTest {
             for(var a:graph.keySet()) for(int h=0;h<4;h++) {
                 if(RailJunction.axes(RailGeom.shape(h))!=a.mask) continue;
                 var b=new Axis(new Pos(a.p.x+RailGeom.DX[h],a.p.y,a.p.z+RailGeom.DZ[h]),a.mask);
-                if(graph.containsKey(b)) connect(a,h,b,h+4);
+                if(graph.containsKey(b)) {
+                    connect(a,h,b,h+4);
+                    adjacentLength+=RailGeom.stepLength(h);
+                }
             }
             for(double[] c:build.curves) {
                 int a=heading(c[12],c[13]),b=heading(c[14],c[15]);
                 connect(end(c,0,a),a,end(c,3,b),b);
                 checkCurve(c);
             }
-            assertTrue(bridgeOffset<=1.000001);
+            // The physical anchors above are stricter than points between them.
+            assertTrue("bridge curve offset "+bridgeOffset,bridgeOffset<=1+1./16);
             assertTrue(maxOffset<3.5);
             Set<Axis> unseen=new HashSet<>(graph.keySet());
             int groups=0,tips=0;
@@ -148,6 +193,28 @@ public class TrunkRailPlannerTest {
             assertEquals(components,groups);
             assertEquals(leaves,tips);
             return this;
+        }
+
+        // Only near-axis, level routes away from bridges and turnouts have this much freedom.
+        void checkShallowLine(String label,int maxCurves,int minStraightPercent) {
+            assertTrue(label+" endpoint "+endpointOffset,endpointOffset<=2);
+            assertTrue(label+" curve "+maxOffset,maxOffset<=2);
+            assertTrue(label+" radius "+minRadius,minRadius>=12);
+            assertTrue(label,build.shifts>0);
+            double last=0;
+            for(double[] c:build.curves) {
+                if(c[16]==0) last=0;
+                if(c[16]!=2) continue;
+                // Measure from block centre to block centre, including the two half-block ends.
+                double x=c[3]-c[0],z=c[5]-c[2];
+                double run=x*c[12]+z*c[13],off=z*c[12]-x*c[13];
+                assertTrue(label+" short shift "+run,run+1e-8>=max(12,2*abs(off)+1));
+                assertTrue(label+" reversed shift at "+c[0]+","+c[2],last*off>=0);
+                last=off;
+            }
+            assertTrue(label+" curves "+build.curves.size(),build.curves.size()<=maxCurves);
+            double percent=100*adjacentLength/build.length;
+            assertTrue(label+" straight % "+percent,percent>=minStraightPercent);
         }
 
         int heading(double x,double z) {
@@ -179,6 +246,7 @@ public class TrunkRailPlannerTest {
             assertTrue(hypot(hypot(c[0]-c[3],c[2]-c[5]),dy)<=32);
             double run=x*c[12]+z*c[13],off=abs(x*c[13]-z*c[12]);
             double cross=c[13]*c[14]-c[12]*c[15];
+            assertTrue("both end axes must point into the curve",run>0 && x*c[14]+z*c[15]<0);
             if(c[16]==0) {
                 assertTrue(dy<=1);
                 double dot=-c[12]*c[14]-c[13]*c[15];
@@ -193,6 +261,8 @@ public class TrunkRailPlannerTest {
                 } else {
                     assertEquals(0,dy,0);
                     assertTrue(off>0 && run+1e-8>=max(3,2*off));
+                    double len=(c[3]-c[0])*c[12]+(c[5]-c[2])*c[13];
+                    assertTrue(len>=12 && len+1e-8>=2*off+1);
                 }
             }
             var samples=RailGeom.sample(c[6],c[7],c[8],c[9],c[10],c[11],c[12],c[13],c[14],c[15],.10);

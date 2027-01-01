@@ -113,6 +113,21 @@ public final class RailGeom {
         return new Bend(bx, bz, h, ax + 0.5 + dx * 0.5, az + 0.5 + dz * 0.5, bx + 0.5 - dx * 0.5, bz + 0.5 - dz * 0.5, dx, dz, -dx, -dz);
     }
 
+    /** Connect two surveyed track blocks. The second port always faces into the curve. */
+    public static Bend link(int ax, int az, int from, int bx, int bz, int to) {
+        int dx = bx - ax, dz = bz - az;
+        if (from == to && !diagonal(from))
+            return shift(ax, az, from, dx * DX[from] + dz * DZ[from], dz * DX[from] - dx * DZ[from]);
+        int turn = ((to - from + 4) & 7) - 4;
+        if (Math.abs(turn) == 1) {
+            Bend regular = bend(ax, az, from, turn);
+            if (regular.bx == bx && regular.bz == bz) return regular;
+        }
+        return new Bend(bx, bz, to, ax + .5 + .5 * DX[from], az + .5 + .5 * DZ[from],
+                bx + .5 - .5 * DX[to], bz + .5 - .5 * DZ[to], DX[from] / stepLength(from),
+                DZ[from] / stepLength(from), -DX[to] / stepLength(to), -DZ[to] / stepLength(to));
+    }
+
     // ---- Create's Bezier (BezierConnection.resolve / determineHandles, VecHelper.bezier)
 
     /**
@@ -124,7 +139,14 @@ public final class RailGeom {
         double ang = Math.abs(Math.atan2(-a2x, -a2z) - Math.atan2(a1x, a1z));
         ang = (ang + 2 * Math.PI) % (2 * Math.PI);
         if (2 * Math.PI - ang < ang) ang = 2 * Math.PI - ang;
-        if (Math.abs(ang) < 1e-6) return Math.sqrt((s2x - s1x) * (s2x - s1x) + (s2y - s1y) * (s2y - s1y) + (s2z - s1z) * (s2z - s1z)) / 3;
+        if (Math.abs(ang) < 1e-6) {
+            // Parallel axes have a separate handle rule for wide shifts in BezierConnection.
+            double dx = s2x - s1x, dz = s2z - s1z;
+            double run = Math.abs(dx * a1x + dz * a1z), off = Math.abs(dz * a1x - dx * a1z);
+            double longer = Math.max(run, off), shorter = Math.min(run, off);
+            if (shorter > 1.2 && longer > shorter && longer < 3 * shorter) return longer - shorter;
+            return Math.sqrt((s2x - s1x) * (s2x - s1x) + (s2y - s1y) * (s2y - s1y) + (s2z - s1z) * (s2z - s1z)) / 3;
+        }
         // perpendiculars (axis x up): cross(a, up) = (-a.z, 0, a.x)
         double c1x = -a1z, c1z = a1x, c2x = -a2z, c2z = a2x;
         // s1 + c1 t = s2 + c2 u

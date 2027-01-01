@@ -61,6 +61,8 @@ public final class SoldierRigState {
     // Render-only inertia, in local body coordinates. Never feed offsets back to the sampled clips.
     public float forward, lateral, drive, bank, rush, gaze, reach, crawl, crawlPhase;
     public float shoulder, sidestepping, catchTime;
+    /** Render-only support-hand lift. The server owns the stun deadline. */
+    public float flashWeight;
     public float ropeTime, brake, proneKick;
     public boolean onRope, bracing;
     public float[] releasePose, climbBase;

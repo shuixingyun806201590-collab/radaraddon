@@ -16,6 +16,7 @@ import java.util.Map;
  */
 public final class RoadSection {
     public static final int SECTION = 16;
+    private static final int PORTAL_TOP = 18;
 
     private RoadSection() {}
 
@@ -45,10 +46,24 @@ public final class RoadSection {
         boolean merge = !p.mut(RoadParams.MUT_NO_JUNCTION_MERGE);
         int self = ground.edge();
         long[] near = new long[8];
-        // RD-3 tunnels: a ground sample with tunnelCover blocks of earth over its clearance (majority of 5 samples, so the bore does not
-        // flicker); the first and last tunnel samples carry the portal
+        // The first and last covered samples carry the portals, including at section boundaries.
         boolean[] tun = new boolean[to - from + 4];
         for (int j = 0; j < tun.length; j++) tun[j] = tunnel(line, from - 2 + j, p, ground);
+        // A tall, open approach continues the portal walls. Excavating the full batter here
+        // would more than double the work of a section just below the cover threshold.
+        boolean[] approach = new boolean[to - from];
+        if (bat && !p.mut(RoadParams.MUT_NO_TUNNEL) && !p.mut(RoadParams.MUT_PLAIN)) {
+            for (int j = from; j < to; j++) {
+                if (tun[j - from + 2] || !RoadKind.built(line.kind[j]) || RoadKind.elevated(line.kind[j])
+                        || !ground.loaded(line.x[j], line.z[j]) || ground.floor(line.x[j], line.z[j]) - line.y[j] <= p.retainDepth) continue;
+                for (int d = 1; d <= p.tunnelGap; d++) {
+                    if (bore(line, j - d, p, ground) || bore(line, j + d, p, ground)) {
+                        approach[j - from] = true;
+                        break;
+                    }
+                }
+            }
+        }
         int[] buf = new int[64 * 5];
         int n = 0;
         int[] cnt = new int[1];
@@ -82,7 +97,7 @@ public final class RoadSection {
             // the deck over that column instead of running the bank down through the water.
             boolean overStream = fr <= y - 2 && ground.classify(x, fr, z) == RoadGroundProbe.FLUID;
             if (bridge == null && overStream && lateral > hard) continue;
-            int top = Math.max(y + p.clearance - 1, elevated ? y : Math.min(fr - 1, y + (p.mut(RoadParams.MUT_OVERHANG) ? 2 * p.cutLimit + p.clearance : p.openCutMax)));
+            int top = Math.max(y + p.clearance - 1, elevated ? y : Math.min(fr - 1, y + p.openCutHeight()));
             // RD-7: a half slab on the low side of a one-block step between two drivable columns of this road (a bridge deck and its
             // ramps included), decided column by column instead of from the samples on either side. RD-8: also across a junction
             // seam, against whichever road holds the neighbouring column in the end; a column held only provisionally gets none.
@@ -92,7 +107,7 @@ public final class RoadSection {
             if (!elevated && i - from + 2 >= 0 && i - from + 2 < tun.length && tun[i - from + 2]) {
                 boolean portal = i - from + 1 < 0 || !tun[i - from + 1] || i - from + 3 >= tun.length || !tun[i - from + 3];
                 cnt[0] = n;
-                buf = tunnel(x, y, z, fr, lateral, i, portal, slab, p, ground, salt, buf, cnt, lift);
+                buf = tunnel(x, y, z, lateral, i, portal, slab, p, ground, salt, buf, cnt);
                 if (buf == null) return false;
                 n = cnt[0];
                 continue;
@@ -143,14 +158,26 @@ public final class RoadSection {
                 // RD-7: on another road's pavement or shoulders (a junction) this road only fells trees: its batter, retaining wall,
                 // topsoil and verge plants dug into or grew on the other road's surface
                 boolean other = own && ground.otherHard(x, z);
-                if (!elevated && bat && !other && k2 <= p.cutWiden + p.batterCols()) {
+                if (!other && approach[i - from]) {
+                    if (k2 == 1 && fr > y) {
+                        int cap = Math.min(fr - 1, y + PORTAL_TOP);
+                        for (int yy = y; yy <= cap && !keep; yy++) {
+                            int cls = ground.classify(x, yy, z);
+                            if (cls == RoadGroundProbe.KEEP || cls == RoadGroundProbe.FLUID) keep = true;
+                            else {
+                                int op = yy == cap ? RoadKind.OP_PORTAL_TRIM : yy <= y + 1 ? RoadKind.OP_GIRDER : RoadKind.OP_LINING;
+                                buf = add(buf, n++, x, yy, z, op, lateral);
+                            }
+                        }
+                    }
+                } else if (!elevated && bat && !other && k2 <= p.cutWiden + p.batterCols()) {
                     // RD-3 round 9: at the foot of a deep cut a retaining wall stands behind the flat shelf, the batter starts on its top
                     int kk = k2 - p.cutWiden;
                     boolean retain = !p.mut(RoadParams.MUT_PLAIN) && kk >= 1 && fr - y > p.retainDepth;
                     bank = kk <= 0 ? y : retain ? y + p.retainHeight + (kk == 1 ? 0 : p.bankRise(kk - 1)) : y + p.bankRise(kk);
                     // RD-10: the wall rises one more, level with the first step behind it, and carries a railing (cleared above that)
                     if (retain && kk == 1 && railed) bank = y + p.retainHeight + 2;
-                    int cap = Math.min(fr - 1, y + (p.mut(RoadParams.MUT_OVERHANG) ? 2 * p.cutLimit + p.clearance : p.openCutMax));
+                    int cap = Math.min(fr - 1, y + p.openCutHeight());
                     if (retain && kk == 1) {
                         wall = true;
                         for (int yy = y; yy < y + p.retainHeight + (railed ? 1 : 0) && !keep; yy++) {
@@ -563,15 +590,15 @@ public final class RoadSection {
     }
 
     /**
-     * RD-3: sample i has tunnelCover blocks of earth over its clearance on the centerline and on both sides (one column past the
-     * lining: a thin side would open the bore to the sky). Cached on the line (round 9: the dressing asks for samples round portals).
+     * Both floor() and line.y denote the first free block. Their difference is the depth above the pavement.
+     * Check one column past each wall too. The arch drops at the sides.
      */
     static boolean deep(RoadLine line, int i, RoadParams p, RoadGroundProbe ground) {
         if (i < 0 || i >= line.n || !RoadKind.built(line.kind[i]) || RoadKind.elevated(line.kind[i])) return false;
         if (line.deep == null || line.deep.length != line.n) line.deep = new byte[line.n];
         if (line.deep[i] != 0) return line.deep[i] == 2;
         double nx = -line.dz[i], nz = line.dx[i];
-        int side = p.boreHalf() + 2, roof = line.y[i] + p.clearance;
+        int side = p.boreHalf() + 2, height = line.y[i] + p.tunnelCover;
         int lx = (int) Math.round(line.x[i] + nx * side), lz = (int) Math.round(line.z[i] + nz * side);
         int rx = (int) Math.round(line.x[i] - nx * side), rz = (int) Math.round(line.z[i] - nz * side);
         // round 11 (screenshot: tunnel portals standing in a flat forest): the dressing asks about samples up to portalLamps away, in
@@ -579,9 +606,8 @@ public final class RoadSection {
         // cached on the line until the builder got there and bored a "tunnel" through flat ground. Unknown ground is no tunnel and
         // is asked again later.
         if (!p.mut(RoadParams.MUT_TRUST_UNLOADED) && !(ground.loaded(line.x[i], line.z[i]) && ground.loaded(lx, lz) && ground.loaded(rx, rz))) return false;
-        boolean d = ground.floor(line.x[i], line.z[i]) - 1 - roof >= p.tunnelCover
-                && ground.floor(lx, lz) - 1 - roof >= p.tunnelCover - 2
-                && ground.floor(rx, rz) - 1 - roof >= p.tunnelCover - 2;
+        boolean d = ground.floor(line.x[i], line.z[i]) >= height
+                && ground.floor(lx, lz) >= height - 2 && ground.floor(rx, rz) >= height - 2;
         line.deep[i] = (byte) (d ? 2 : 1);
         return d;
     }
@@ -607,7 +633,7 @@ public final class RoadSection {
     /** Earth over the roof on the centerline (loaded ground only). */
     private static boolean roofed(RoadLine line, int i, RoadParams p, RoadGroundProbe ground) {
         if (i < 0 || i >= line.n || !RoadKind.built(line.kind[i]) || RoadKind.elevated(line.kind[i]) || !ground.loaded(line.x[i], line.z[i])) return false;
-        return ground.floor(line.x[i], line.z[i]) - 1 - (line.y[i] + p.clearance) >= 1;
+        return ground.floor(line.x[i], line.z[i]) - line.y[i] >= p.tunnelCover;
     }
 
     /**
@@ -638,58 +664,55 @@ public final class RoadSection {
         return new int[]{rs, re - rs + 1};
     }
 
-    /** Free height of the bore at a lateral offset: a round-shouldered vault, 6 in the middle, 5 over the pavement, 4 at the shoulders. */
-    /** Clear height of a bore column (an arch: highest in the middle). Round 13: 9 wide, 7 / 6 / 5 high (was 7 wide, 6 / 5 / 4). */
-    static int bore(int lateral, RoadParams p) {
-        if (p.mut(RoadParams.MUT_NARROW_TUNNEL)) return lateral <= 1 ? 6 : lateral <= p.halfWidth ? 5 : 4;
-        int half = p.boreHalf();
-        return lateral <= half - 2 ? 7 : lateral <= half - 1 ? 6 : 5;
+    /** Clear blocks above the surface. The shoulders follow the same arch up to both portal faces. */
+    public static int bore(int side, int half, boolean rail) {
+        int crown = rail ? 12 : RoadParams.TUNNEL_HEIGHT;
+        // Circular segment in normalised section coordinates. Keep a broad
+        // crown, with the steepest course on the outside of the carriageway.
+        double t = Math.min(1, Math.abs(side) / (double) Math.max(1, half));
+        return crown - (int) Math.round((rail ? 3 : 4) * (1 - Math.sqrt(1 - .84 * t * t)) / .6);
     }
 
-    /**
-     * RD-3: one column of a tunnel sample. Bore (pavement, shoulders and verge out to {@link RoadParams#boreHalf}, cleared to
-     * {@link #bore}) with a lining block above it, side walls one column out, a lantern hanging from the crown every 12 samples; at a
-     * portal sample a headwall up to y+10 three columns past the bore with a trim ring round the opening. Columns beyond are left
-     * alone (no batter or felling inside a hill). {@code slab}: a pavement column on the low side of a step (RD-7).
-     */
-    private static int[] tunnel(int x, int y, int z, int fr, int lateral, int i, boolean portal, boolean slab, RoadParams p, RoadGroundProbe ground, long salt, int[] buf, int[] cnt, boolean lift) {
+    static int bore(int lateral, RoadParams p) {
+        if (p.mut(RoadParams.MUT_NARROW_TUNNEL)) return lateral <= 1 ? 6 : lateral <= p.halfWidth ? 5 : 4;
+        return bore(lateral, p.boreHalf(), false);
+    }
+
+    /** A single aperture for the bore, arch ribs and portals. y is the first free block, pavement is y - 1. */
+    private static int[] tunnel(int x, int y, int z, int lateral, int i, boolean portal, boolean slab, RoadParams p, RoadGroundProbe ground, long salt, int[] buf, int[] cnt) {
         int hw = p.halfWidth, half = p.boreHalf();
         if (lateral > (portal ? half + 3 : half + 1)) return buf;
-        if (portal) {
-            int open = lateral <= half ? bore(lateral, p) : 0;
-            for (int yy = y - 1; yy <= y + 10; yy++) {
-                int cls = ground.classify(x, yy, z);
-                if (cls == RoadGroundProbe.KEEP) return null;
-                int op;
-                if (lateral <= half && yy >= y && yy < y + open) op = cls == RoadGroundProbe.AIR ? -1 : RoadKind.OP_CLEAR;
-                else if (lateral <= hw && yy == y - 1) op = RoadKind.OP_SURFACE;
-                else if ((lateral <= half && yy == y + open) || (lateral == half + 1 && yy >= y && yy <= y + bore(half, p))) op = RoadKind.OP_PORTAL_TRIM;
-                else op = RoadKind.OP_PORTAL;
-                if (op >= 0) buf = add(buf, cnt[0]++, x, yy, z, op, lateral);
-            }
-            if (slab) buf = add(buf, cnt[0]++, x, y, z, RoadKind.OP_STEP_SLAB, lateral);
-            return buf;
-        }
-        if (lateral == half + 1) {
-            for (int yy = y - 1; yy <= y + bore(half, p); yy++) {
-                if (ground.classify(x, yy, z) == RoadGroundProbe.KEEP) return null;
-                buf = add(buf, cnt[0]++, x, yy, z, RoadKind.OP_LINING, lateral);
-            }
-            return buf;
-        }
-        int h = bore(lateral, p);
-        for (int yy = y; yy < y + h; yy++) {
+        boolean inside = lateral <= half, rib = i % 12 == 0;
+        int roof = y + bore(Math.min(lateral, half), p);
+        int top = portal ? y + PORTAL_TOP : roof + RoadParams.TUNNEL_ROOF - 1;
+        if (y - 1 < ground.minY() || top > ground.maxY()) return null;
+        for (int yy = y - 1; yy <= top; yy++) {
             int cls = ground.classify(x, yy, z);
             if (cls == RoadGroundProbe.KEEP) return null;
-            if (cls != RoadGroundProbe.AIR) buf = add(buf, cnt[0]++, x, yy, z, RoadKind.OP_CLEAR, lateral);
+            int op;
+            if (inside && yy == y - 1) {
+                boolean edge = !portal && lateral == hw && hash(x, z, salt) % 10 < 4;
+                op = lateral > hw ? RoadKind.OP_SHOULDER : edge ? RoadKind.OP_SURFACE_EDGE : RoadKind.OP_SURFACE;
+            } else if (inside && yy < roof) {
+                if (cls == RoadGroundProbe.AIR) continue;
+                op = RoadKind.OP_CLEAR;
+            } else if (lateral == 0 && yy == roof && i % 12 == 6) {
+                op = RoadKind.OP_LIGHT;
+            } else if (lateral == half + 1 && yy == y + 3 && i % 12 == 6) {
+                op = RoadKind.OP_BEACON;
+            } else if (!inside && yy <= y + 1) {
+                op = RoadKind.OP_GIRDER; // solid crash kerb, entirely outside the hard width
+            } else if (portal && yy == top) {
+                op = RoadKind.OP_PORTAL_TRIM;
+            } else if (portal && lateral == 0 && yy == roof + 1) {
+                op = RoadKind.OP_POST; // chiseled keystone
+            } else if ((inside && yy == roof) || (lateral == half + 1 && yy <= roof)) {
+                op = portal ? RoadKind.OP_PORTAL_TRIM : rib ? RoadKind.OP_GIRDER : RoadKind.OP_LINING;
+            } else {
+                op = portal ? RoadKind.OP_PORTAL : RoadKind.OP_LINING;
+            }
+            buf = add(buf, cnt[0]++, x, yy, z, op, lateral);
         }
-        // a thin-covered column the majority vote counted in: the bore reached the surface, plants on it go too
-        if (lift && y + h - 1 == fr - 1) { buf = plants(ground, x, fr, z, buf, cnt, lateral); if (buf == null) return null; }
-        if (ground.classify(x, y + h, z) == RoadGroundProbe.KEEP || ground.classify(x, y - 1, z) == RoadGroundProbe.KEEP) return null;
-        buf = add(buf, cnt[0]++, x, y + h, z, RoadKind.OP_LINING, lateral);
-        if (lateral == 0 && i % 12 == 0) buf = add(buf, cnt[0]++, x, y + h - 1, z, RoadKind.OP_LIGHT, lateral);
-        boolean edge = lateral == hw && hash(x, z, salt) % 10 < 4;
-        buf = add(buf, cnt[0]++, x, y - 1, z, lateral <= hw ? (edge ? RoadKind.OP_SURFACE_EDGE : RoadKind.OP_SURFACE) : RoadKind.OP_SHOULDER, lateral); // a bore keeps one material
         if (slab) buf = add(buf, cnt[0]++, x, y, z, RoadKind.OP_STEP_SLAB, lateral);
         return buf;
     }

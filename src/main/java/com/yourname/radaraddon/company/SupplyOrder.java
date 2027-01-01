@@ -1,11 +1,14 @@
 package com.yourname.radaraddon.company;
 
+import com.yourname.radaraddon.campaign.DailySites;
+
 final class SupplyOrder extends DailyScript {
     @Override void plan(MissionSpawnLedger b) {
-        b.add("BASE_STORE",-23,0,16);
-        b.add("BASE_RADAR",0,0,-18);
-        b.add("BASE_FUEL",23,0,16);
-        b.add("BASE_FLAK",-30,0,-22);
+        // The first three records also define the objective bit order in saved ledgers.
+        DailySites.addFixed(b,"BASE_STORE");
+        DailySites.addFixed(b,"BASE_RADAR");
+        DailySites.addFixed(b,"BASE_FUEL");
+        DailySites.addFixed(b,"BASE_FLAK");
     }
 
     @Override boolean assess(MissionSpawnLedger b, DailyMission m) {

@@ -35,5 +35,8 @@ public record TrunkSegment(int x0, int z0, int x1, int z1, int y0, int y1, int s
     /** Include the rounded end caps at turns in the shoulder, not in the crown. */
     public int ruralSide(int x,int z) { return (int)Math.round(Math.sqrt(distance2(x,z))); }
     public int extent() { return span != null ? span.halfWidth() : half(); }
-    public int top() { return span != null ? span.topY() : Math.max(y0,y1) + (rail ? 8 : 1); }
+    /** Keep the pavement extent separate from the masonry reserved beside it. */
+    public int footprint() { return span != null ? extent() : half()+3; }
+    public int coverLimit() { return rail ? 16 : 21; }
+    public int top() { return span != null ? span.topY() : Math.max(y0,y1) + (rail ? 15 : 18); }
 }

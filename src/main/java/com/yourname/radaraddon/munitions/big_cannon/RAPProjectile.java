@@ -45,10 +45,9 @@ public class RAPProjectile extends FuzedBigCannonProjectile {
 
     /** 发射后 0.8 秒开始二次推进（16 tick） */
     private static final int BOOST_START_TICKS = 16;
-    private static final int ROCKET_BURN_TICKS = 70;
-    /** Strong secondary burn — CBC shells are already fast; thrust must be obvious. */
-    private static final double THRUST_PER_TICK = 0.45;
-    private static final double MAX_ROCKET_SPEED = 42.0;
+    static final int ROCKET_BURN_TICKS = 45;
+    static final double THRUST_PER_TICK = 0.08;
+    static final double MAX_ROCKET_SPEED = 6.5;
     private static final EntityDataAccessor<Boolean> BOOSTING =
             SynchedEntityData.defineId(RAPProjectile.class, EntityDataSerializers.BOOLEAN);
 
@@ -121,8 +120,11 @@ public class RAPProjectile extends FuzedBigCannonProjectile {
 
     @Override
     public void tick() {
+        Vec3 motion = getDeltaMovement();
+        if (motion.lengthSqr() > MAX_ROCKET_SPEED * MAX_ROCKET_SPEED) setDeltaMovement(motion.normalize().scale(MAX_ROCKET_SPEED));
         if (!level().isClientSide()) {
             tickRap();
+            if (isRemoved()) return;
         } else if (isBoosting()) {
             // Client-side cruise trail so secondary burn is unmistakable
             var level = level();
@@ -187,7 +189,7 @@ public class RAPProjectile extends FuzedBigCannonProjectile {
                 if (speed > 0.001) {
                     Vec3 dir = vel.normalize();
                     // Extra forward kick on first frames so burn is obvious vs ballistic drag
-                    double thrust = rocketTick <= 8 ? THRUST_PER_TICK * 1.6 : THRUST_PER_TICK;
+                    double thrust = rocketTick <= 8 ? THRUST_PER_TICK * 1.3 : THRUST_PER_TICK;
                     Vec3 newVel = vel.add(dir.scale(thrust));
                     if (newVel.length() > MAX_ROCKET_SPEED) {
                         newVel = newVel.normalize().scale(MAX_ROCKET_SPEED);

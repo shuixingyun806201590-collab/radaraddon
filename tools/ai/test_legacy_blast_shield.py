@@ -291,22 +291,20 @@ public class LegacyBlastShieldTest {
 
 # method signature needle, worldOrNull argument, substrings that must survive
 LOOPS = [
-('bread/procedures/BombexplodeProcedure.java', 'void execute(', 'new Vec3((x + 0.5), (y + 0.5), (z + 0.5))', ['inflate(hurtR)', 'scale(hurt, s)', '_setval = 100']),
+('bread/procedures/BombexplodeProcedure.java', 'void execute(', 'new Vec3((x + 0.5), (y + 0.5), (z + 0.5))', ['TaovHeBlast.bombHurtRadius(he);', 'TaovHeBlast.bombHurt(he);', 'inflate(hurtR)', 'hurt * LegacyBlastFalloff.factor(', 'scale(damage, s)', '_setval = 100']),
 ('bread/procedures/LittleBombexplodeProcedure.java', 'void execute(', 'new Vec3((x + 0.5), (y + 0.5), (z + 0.5))', ['bombHurtRadius(he)', 'bombHurt(he)', '_setval = 60']),
 ('bread/procedures/MediumBombexplodeProcedure.java', 'void execute(', 'new Vec3((x + 0.5), (y + 0.5), (z + 0.5))', ['inflate(hurtR)', 'scale(hurt, s)', '_setval = 100']),
 ('bread/procedures/GlideBombexplodeProcedure.java', 'void execute(', 'new Vec3((x + 0.5), (y + 0.5), (z + 0.5))', ['inflate(10.5)', 'scale(35, s)', 'camera_shake_time = 100']),
-('bread/procedures/FarMissileexplodeProcedure.java', 'void execute(', 'new Vec3((x + 0.5), (y + 0.5), (z + 0.5))', ['inflate(40 / 2d)', 'scale(100, s)', '_setval = 50']),
+('bread/procedures/FarMissileexplodeProcedure.java', 'void execute(', 'new Vec3((x + 0.5), (y + 0.5), (z + 0.5))', ['radius = 14;', 'inflate(radius)', '55 * LegacyBlastFalloff.factor(', 'scale(damage, s)', '_setval = 50']),
 ('bread/procedures/CloseMissileexplodeProcedure.java', 'void execute(', 'new Vec3((x + 0.5), (y + 0.5), (z + 0.5))', ['CloseBurstProfile.of(immediatesourceentity.getPersistentData())', 'inflate(burst.radius)', 'burst.damageAt(', 'scale(damage, s)', '_setval = burst.shakeTicks']),
-('bread/procedures/MissileexplodeProcedure.java', 'void execute(', 'new Vec3((x + 0.5), (y + 0.5), (z + 0.5))', ['inflate(27 / 2d)', 'scale(50, s)', '_setval = 60']),
-('bread/procedures/Missile2explodeProcedure.java', 'void execute(', 'new Vec3((x + 0.5), (y + 0.5), (z + 0.5))', ['inflate(21 / 2d)', 'scale(40, s)', '_setval = 60']),
+('bread/procedures/MissileexplodeProcedure.java', 'void execute(', 'new Vec3((x + 0.5), (y + 0.5), (z + 0.5))', ['radius = 10;', 'inflate(radius)', '28 * LegacyBlastFalloff.factor(', 'scale(damage, s)', '_setval = 60']),
+('bread/procedures/Missile2explodeProcedure.java', 'void execute(', 'new Vec3((x + 0.5), (y + 0.5), (z + 0.5))', ['radius = 10.5;', 'inflate(radius)', '24 * LegacyBlastFalloff.factor(', 'scale(damage, s)', '_setval = 60']),
 ('bread/procedures/Antitankmissile1explodeProcedure.java', 'void execute(', 'new Vec3((x + 0.5), (y + 0.5), (z + 0.5))', ['inflate(17 / 2d)', 'rcws ? 48 : 35', '_setval = 60']),
-('bread/procedures/Rocket_explodeProcedure.java', 'void execute(', 'new Vec3((x + 0.5), (y + 0.5), (z + 0.5))', ['inflate(17 / 2d)', 'scale(40, s)', '_setval = 60']),
-('bread/procedures/FarRocketexplodeProcedure.java', 'void execute(', 'new Vec3((x + 0.5), (y + 0.5), (z + 0.5))', ['inflate(41 / 2d)', 'scale(50, s)', '_setval = 60']),
+('bread/procedures/Rocket_explodeProcedure.java', 'void execute(', 'new Vec3((x + 0.5), (y + 0.5), (z + 0.5))', ['radius = 8.5;', 'inflate(radius)', '18 * LegacyBlastFalloff.factor(', 'scale(damage, s)', '_setval = 60']),
+('bread/procedures/FarRocketexplodeProcedure.java', 'void execute(', 'new Vec3((x + 0.5), (y + 0.5), (z + 0.5))', ['radius = 20.5;', 'inflate(radius)', '26 * LegacyBlastFalloff.factor(', 'scale(damage, s)', '_setval = 60']),
 ('bread/procedures/MortarammoexplodeProcedure.java', 'void execute(', 'new Vec3((x + 0.5), (y + 0.5), (z + 0.5))', ['inflate(19 / 2d)', 'scale(25, s)', '_setval = 60']),
 ('bread/procedures/MortarfireammoexplodeProcedure.java', 'void execute(', 'new Vec3((x + 0.5), (y + 0.5), (z + 0.5))', ['inflate(15 / 2d)', 'scale(20, s)', 'setSecondsOnFire(15)', 'isCreative', 'swing(InteractionHand.MAIN_HAND, true)', '_setval = 60']),
 ('bread/procedures/MortarairbursttrailProcedure.java', 'void execute(', 'new Vec3(x, y, z)', ['inflate(24 / 2d)', 'scale(30, s)', 'MobEffects.BLINDNESS', 'MobEffects.HUNGER', 'setAirSupply(0)', 'isCreative']),
-('bread/procedures/FireBombexplodebyexplosionProcedure.java', 'void execute(', 'new Vec3((x + 0.5), (y + 0.5), (z + 0.5))', ['inflate(45 / 2d)', 'scale(30, s)', 'setSecondsOnFire(30)', '_setval = 100']),
-('bread/procedures/FireBombexplodebyhitProcedure.java', 'void execute(', 'new Vec3((x + 0.5), (y + 0.5), (z + 0.5))', ['inflate(35 / 2d)', 'scale(30, s)', 'setSecondsOnFire(30)', 'Math.random() < 0.3', '_setval = 100']),
 ('bread/procedures/AgmexplodeProcedure.java', 'void damageNearbyLiving(', 'center', ['Math.min(AgmVsBlastHelper.MAX_RADIUS, 12.0)', 'dmg * (0.35F + 0.65F * falloff)', 'LivingEntity::isAlive', 'camera_shake_time = 40']),
 ('bread/procedures/GroundMissileexplodeProcedure.java', 'void damageNearbyLiving(', 'center', ['dmg * (0.35F + 0.65F * falloff)', 'LivingEntity::isAlive', 'camera_shake_time = 80']),
 ('bread/procedures/Agm2explodeProcedure.java', 'void damageConeEntities(', 'origin', ['CONE_LENGTH + 1.0', 'EDGE_DAMAGE + (CORE_DAMAGE - EDGE_DAMAGE) * t * (float) align', 'LivingEntity::isAlive', 'camera_shake_time = 45']),
@@ -386,7 +384,8 @@ def line_of(text, index):
 def source_contract():
     rows = []
     profile = (SRC / 'com/yourname/radaraddon/bread/procedures/CloseBurstProfile.java').read_text(encoding='utf-8')
-    for piece in ('STANDARD(16f, 18, 90, 60)', 'PORTABLE(2.5f, 7.5, 32, 18)', 'getBoolean(ManpadsLauncherOps.NBT_MANPADS) ? PORTABLE : STANDARD'):
+    for piece in ('STANDARD(16f, 12, 45, 60)', 'PORTABLE(2.5f, 7.5, 32, 18)', 'getBoolean(ManpadsLauncherOps.NBT_MANPADS) ? PORTABLE : STANDARD',
+                  'LegacyBlastFalloff.factor(distance, radius)', 'LegacyBlastFalloff.factor(distance, radius, 0)'):
         if piece not in profile:
             raise AssertionError('burst profile lost ' + piece)
     for rel, needle, center_expr, must in LOOPS:
@@ -420,6 +419,11 @@ def source_contract():
         for piece in must:
             if piece not in body:
                 raise AssertionError(rel + ' lost `' + piece + '`')
+        if any('LegacyBlastFalloff.factor(' in piece or 'burst.damageAt(' in piece for piece in must):
+            if 'Math.sqrt(entityiterator.getBoundingBox().distanceToSqr(_center))' not in body:
+                raise AssertionError(rel + ' falloff must use the nearest point on the target')
+            if 'if (!(damage > 0)) continue;' not in body[:body.index('LegacyBlastShield.seen')]:
+                raise AssertionError(rel + ' must skip out-of-range targets before tracing cover')
         for effect in EFFECTS:
             pos = 0
             while True:
@@ -435,13 +439,20 @@ def source_contract():
             ifs = enclosing_ifs(body, at)
             if any('s > 0' in cond for cond in ifs):
                 raise AssertionError(rel + ' camera shake was gated by seen')
-        if rel.startswith('bread/procedures/FireBomb'):
-            if 'center(_fxSl, null,' in body:
-                raise AssertionError(rel + ' still aims with center(_fxSl, null,')
-            if 'centerOfBlock' not in body:
-                raise AssertionError(rel + ' does not call centerOfBlock')
         rows.append((rel, line_of(text, seen_at), scale_line))
-    print('source contract: 21 loops call seen, hurt goes through scale')
+    procedures = SRC / 'com/yourname/radaraddon/bread/procedures'
+    for entry, by_hit in [('explosion', 'false'), ('hit', 'true')]:
+        wrapper = (procedures / f'FireBombexplodeby{entry}Procedure.java').read_text(encoding='utf-8')
+        if f'FireBombCookoff.trigger(world, x, y, z, cause, {by_hit})' not in wrapper or '.explode(' in wrapper:
+            raise AssertionError('unguarded cookoff: ' + entry)
+    cookoff = (procedures / 'FireBombCookoff.java').read_text(encoding='utf-8')
+    if cookoff.count('WeaponDestruction.withEntityDamage(') != 1 or '.hurt(' in cookoff or '.explode(' in cookoff:
+        raise AssertionError('cookoff must deal damage only once through the guarded pipeline')
+    for token in ['BlastWorldPoint.worldOrNull(', 'LegacyBlastShield.seen(level, at, target, pos) > 0f',
+                  'target.setSecondsOnFire(30)', 'roll < 0.3', 'camera_shake_time = 100']:
+        if token not in cookoff:
+            raise AssertionError('cookoff lost ' + token)
+    print(f'source contract: {len(rows)} loops call seen and scale, two guarded cookoff entries')
     for rel, seen_line, hurt_line in rows:
         print(f'  {rel}:{seen_line} seen  hurt:{hurt_line}')
     return len(rows)
@@ -468,8 +479,8 @@ def compile_and_run(root, out, shield_text=None):
 
 def main():
     n = source_contract()
-    if n != 21:
-        raise SystemExit('expected 21 loops, got ' + str(n))
+    if n != 19:
+        raise SystemExit('expected 19 loops, got ' + str(n))
     with tempfile.TemporaryDirectory(prefix='radar-fx03-') as tmp:
         root = Path(tmp)
         out = root / 'out'

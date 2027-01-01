@@ -93,6 +93,7 @@ public abstract class SoldierMob extends PathfinderMob implements SoldierBody {
     private static final EntityDataAccessor<Long> SMOKE_START = SynchedEntityData.defineId(SoldierMob.class, EntityDataSerializers.LONG);
     private static final EntityDataAccessor<Boolean> SMOKE_RELEASED = SynchedEntityData.defineId(SoldierMob.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> DATA_BLEEDING=SynchedEntityData.defineId(SoldierMob.class,EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Long> DATA_DAZED_UNTIL=SynchedEntityData.defineId(SoldierMob.class,EntityDataSerializers.LONG);
     long bleedUntil;
     private long downGraceUntil;
     private DamageSource woundSource;
@@ -114,8 +115,13 @@ public abstract class SoldierMob extends PathfinderMob implements SoldierBody {
     private SoldierGrenadeState grenadeState;
     long dazedUntil;
 
+    /** Absolute game tick. The initial entity snapshot includes an ongoing stun for new trackers. */
+    public long dazeEnd() { return entityData.get(DATA_DAZED_UNTIL); }
+
     void daze(long now, int ticks) {
+        if (ticks <= 0) return;
         dazedUntil = Math.max(dazedUntil, now + ticks);
+        entityData.set(DATA_DAZED_UNTIL,dazedUntil);
         frontMarch = null;
         traverse.stop();
         if (smoking()) smokeEnd(false);
@@ -196,6 +202,7 @@ public abstract class SoldierMob extends PathfinderMob implements SoldierBody {
         entityData.define(DATA_GRENADE_AMMO, (byte) -1);
         entityData.define(DATA_OUTFIT, (byte) -1);
         entityData.define(DATA_BLEEDING,false);
+        entityData.define(DATA_DAZED_UNTIL,0L);
     }
 
     public int outfit() { return SoldierOutfit.valid(entityData.get(DATA_OUTFIT)); }

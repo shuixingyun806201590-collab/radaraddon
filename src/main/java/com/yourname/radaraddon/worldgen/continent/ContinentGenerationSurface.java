@@ -13,6 +13,7 @@ import net.minecraft.world.level.chunk.ChunkStatus;
 import net.minecraft.world.level.chunk.ProtoChunk;
 import net.minecraft.world.level.levelgen.GenerationStep;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 
 import java.lang.reflect.Field;
 import java.util.EnumSet;
@@ -90,15 +91,29 @@ public final class ContinentGenerationSurface {
 
     /** Called after each carving step. The operation is idempotent and writes only the supplied unfinished chunk. */
     public static void afterCarvers(WorldGenRegion region, ChunkAccess chunk) {
-        afterCarvers(chunk, snapshot(region));
+        TerrainWorldSnapshot snapshot = snapshot(region);
+        ContinentGuideBuilder.Ground terrain = null;
+        // Use the detached density sampler already bound to this overworld. It owns no live chunks.
+        if (snapshot != null && snapshot.guide().v9()
+                && region.getLevel().getChunkSource().getGenerator() instanceof NoiseBasedChunkGenerator noise
+                && noise.generatorSettings().value().noiseRouter().finalDensity() instanceof ContinentRegionDensity density
+                && density.sampler().snapshot() == snapshot) {
+            var sampler = density.sampler();
+            terrain = (x,z) -> (int)Math.round(sampler.height(x,z));
+        }
+        afterCarvers(chunk, snapshot, terrain);
     }
 
     static boolean afterCarvers(ChunkAccess chunk, TerrainWorldSnapshot snapshot) {
+        return afterCarvers(chunk, snapshot, null);
+    }
+
+    private static boolean afterCarvers(ChunkAccess chunk, TerrainWorldSnapshot snapshot, ContinentGuideBuilder.Ground terrain) {
         if (snapshot == null || chunk.getStatus().isOrAfter(ChunkStatus.FEATURES)) return false;
         // Both passes must run. ProtoChunk only maintains the maps associated with its current status.
         boolean changed = WonderSurface.finish(chunk, snapshot) | fillWater(chunk, snapshot);
         if (snapshot.guide() != null && snapshot.guide().v9())
-            changed |= TrunkSurface.place(chunk,snapshot.guide());
+            changed |= TrunkSurface.place(chunk,snapshot.guide(),terrain);
         if (changed) Heightmap.primeHeightmaps(chunk, EnumSet.of(Heightmap.Types.WORLD_SURFACE_WG,
                 Heightmap.Types.OCEAN_FLOOR_WG, Heightmap.Types.WORLD_SURFACE));
         return changed;

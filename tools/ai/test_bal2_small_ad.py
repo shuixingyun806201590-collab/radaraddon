@@ -210,11 +210,21 @@ def checks(src):
        and "level.hasChunk(gx >> 4, gz >> 4)" in air_fn, "W CIWS airborne rule body unchanged")
     ok("boolean air = airborne(level, ship.pos());" in ciws and "static final double AIR_CLEARANCE = 6.0;" in ciws, "W CIWS unknownSnapshot uses the same rule")
     bp = method(hit, "public static float blockPower(")
-    ok(bp.count("if (!hullLike(level,") == 2 and bp.count("return airPower;") >= 5, "W any aircraft near the burst keeps the old blast")
-    # Preserve the default profile while keeping the marked rounds separate.
-    for k, lits in (("profile", ("STANDARD(16f, 18, 90, 60)", "PORTABLE(2.5f, 7.5, 32, 18)", "getBoolean(ManpadsLauncherOps.NBT_MANPADS) ? PORTABLE : STANDARD")),
+    ok("if (!hullLike(level, hit, id)) return airPower;" in bp and
+       "if (!hullLike(level, s, id)) return airPower;" in bp, "W direct or nearby aircraft keep the old blast")
+    ok("if (tier == AirDefenseTier.NONE || !(world instanceof ServerLevel level)) return airPower;" in bp,
+       "W unrelated sources retain original power")
+    ok("if (!com.yourname.radaraddon.vs2.VS2ReflectionHelper.isVS2Present()) return groundPower(tier, airPower);" in bp and
+       "if (hullId == 0L) return groundPower(tier, airPower);" in bp and
+       bp.find("if (hullId == 0L) return") > bp.find("if (!hullLike(level, s, id))") and
+       "tier.blockPower(airPower, true)" in bp, "W only ground hits get the new limits")
+    gp = method(hit, "static float groundPower(")
+    ok("case SRAAM -> Math.min(airPower, 6.0F);" in gp and "case MRAAM -> Math.min(airPower, 8.0F);" in gp and
+       "default -> airPower;" in gp, "W ground caps never increase low-power rounds")
+    # Only the standard close and far profiles gain the new living damage curve.
+    for k, lits in (("profile", ("STANDARD(16f, 12, 45, 60)", "PORTABLE(2.5f, 7.5, 32, 18)", "getBoolean(ManpadsLauncherOps.NBT_MANPADS) ? PORTABLE : STANDARD", "LegacyBlastFalloff.factor(distance, radius)")),
                     ("close", ("CloseBurstProfile.of(immediatesourceentity.getPersistentData())", "burst.damageAt(", "scale(damage, s)", "inflate(burst.radius)", "beginTerminal(immediatesourceentity, new Vec3(x,y,z), 4)")),
-                    ("far", ("scale(100, s)", "inflate(40 / 2d)", "beginTerminal(immediatesourceentity, new Vec3(x,y,z), 8)"))):
+                    ("far", ("radius = 14;", "inflate(radius)", "55 * LegacyBlastFalloff.factor(", "scale(damage, s)", "beginTerminal(immediatesourceentity, new Vec3(x,y,z), 8)"))):
         for lit in lits:
             ok(lit in src[k], f"W {k} keeps {lit}")
     ok("FleetRound.of(source)" in hit and "AirDefenseTier.ofFleetId(round.id)" in hit, "W fleet rounds tiered by id")
@@ -238,7 +248,11 @@ MUTANTS = [
     ("aircraft near burst ignored", "hit", "if (!hullLike(level, s, id)) return airPower;", "if (!hullLike(level, s, id)) continue;"),
     ("own air rule", "hit", "CiwsVsTargeting.airborne(level, centre)", "centre.y > 80"),
     ("ciws clearance changed", "ciws", "static final double AIR_CLEARANCE = 6.0;", "static final double AIR_CLEARANCE = 4.0;"),
-    ("close living damage changed", "profile", "STANDARD(16f, 18, 90, 60)", "STANDARD(16f, 18, 20, 60)"),
+    ("direct aircraft hit capped", "hit", "if (!hullLike(level, hit, id)) return airPower;", "if (!hullLike(level, hit, id)) return groundPower(tier, airPower);"),
+    ("ground cap bypassed", "hit", "if (hullId == 0L) return groundPower(tier, airPower);", "if (hullId == 0L) return airPower;"),
+    ("far ground cap changed", "hit", "Math.min(airPower, 8.0F)", "Math.min(airPower, 18.0F)"),
+    ("close living damage changed", "profile", "STANDARD(16f, 12, 45, 60)", "STANDARD(16f, 18, 90, 60)"),
+    ("far living damage changed", "far", "55 * LegacyBlastFalloff.factor(", "100 * LegacyBlastFalloff.factor("),
     ("marked damage changed", "profile", "PORTABLE(2.5f, 7.5, 32, 18)", "PORTABLE(2.5f, 7.5, 90, 18)"),
     ("fraction ignores hull flag", "tier", "if (this == NONE || !hull) return base;", "if (this == NONE) return base;"),
     ("blockPower ignores hull flag", "tier", "if (this == NONE || !hull || Float.isNaN(hullPower)) return airPower;",

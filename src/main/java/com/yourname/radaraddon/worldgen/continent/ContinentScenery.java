@@ -53,8 +53,6 @@ final class ContinentScenery implements ContinentCountryside.Output {
         int bx = origin.getX() & ~15, bz = origin.getZ() & ~15;
         if (region.getCenter().getMinBlockX() != bx || region.getCenter().getMinBlockZ() != bz) return false;
         var writer = new ContinentScenery(region);
-        if (snapshot.guide().v9())
-            writer.changed = TrunkTunnel.finish(region,snapshot.guide().trunks(),bx,bz);
         // Capture natural heights before scenery writes, but leave claimed foundations intact.
         TerraceSurface slopes = TerraceSurface.prepare(region, snapshot, bx, bz);
         try {
