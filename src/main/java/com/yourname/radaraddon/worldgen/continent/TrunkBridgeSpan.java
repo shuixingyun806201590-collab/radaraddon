@@ -25,6 +25,19 @@ public record TrunkBridgeSpan(int x0, int z0, int x1, int z1, int deckY, int dep
         return !sea && depth >= 24 && length >= 48 && length <= 120 ? H3 : H1;
     }
 
+    /** Project the same anchor onto its block column in generation and rendering. */
+    public int blockX(int along, int lateral) {
+        double dx = x1-x0, dz = z1-z0;
+        return x0 + (int)Math.round((along*dx - lateral*dz) / Math.max(1,Math.hypot(dx,dz)));
+    }
+
+    public int blockZ(int along, int lateral) {
+        double dx = x1-x0, dz = z1-z0;
+        return z0 + (int)Math.round((along*dz + lateral*dx) / Math.max(1,Math.hypot(dx,dz)));
+    }
+
+    public boolean diagonal() { return x0 != x1 && z0 != z1; }
+
     public boolean rail() { return kind >= R1; }
     public int length() { return (int) Math.round(Math.hypot((double) x1 - x0, (double) z1 - z0)); }
 

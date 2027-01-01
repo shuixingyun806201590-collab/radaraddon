@@ -124,7 +124,7 @@ public class ContinentBridgeKitTest {
                 for(int h=5;h<=39;h++) {
                     int side=towerSide(h);
                     for(int lat=-side+1;lat<side;lat++)
-                        assertEquals(h==26 || h==37 ? GUARD : null,at(s,p,lat,128+h));
+                        assertEquals(h==26 || h==27 || h==37 || h==38 ? GUARD : null,at(s,p,lat,128+h));
                 }
                 assertNull(at(s,p,0,91));
                 for(int side:new int[]{-1,1}) {
@@ -136,7 +136,7 @@ public class ContinentBridgeKitTest {
                     for (int dir:new int[]{-1,1}) {
                         int anchors=0;
                         for(int step=2; step<=40; step++)
-                            if (at(s,p+dir*step,side*6,130)==CABLE) {
+                            if (at(s,p+dir*step,side*6,130)==ANCHOR) {
                                 assertEquals(10+5*anchors,step);
                                 anchors++;
                             }
@@ -152,90 +152,48 @@ public class ContinentBridgeKitTest {
         }
     }
 
-    @Test public void staysAreSeparateEvenWithDiagonalNeighbours() {
-        assertEquals("minecraft:light_gray_stained_glass_pane",CABLE.state);
-        var s=span(H2,168);
-        var cells=new java.util.HashSet<Integer>();
-        for (int a=0;a<=s.length();a++) for(int lat=-7;lat<=7;lat++) {
+    @Test public void openStayFansHaveOnlySolidSockets() {
+        var s=span(H2,MIN_CABLE_LENGTH);
+        int upper=0, lower=0;
+        for (int a=0;a<=s.length();a++) for(int lat=-9;lat<=9;lat++) {
             at(s,a,lat,128);
-            for (int h=2;h<40;h++) if(kit.get(128+h)==CABLE) cells.add((a<<12)+(lat<<6)+h);
-        }
-        int chains=0;
-        var queue=new java.util.ArrayDeque<Integer>();
-        while(!cells.isEmpty()) {
-            int first=cells.iterator().next(), length=0;
-            cells.remove(first);
-            queue.add(first);
-            while(!queue.isEmpty()) {
-                int v=queue.removeFirst();
-                length++;
-                for(int da=-1;da<=1;da++) for(int dz=-1;dz<=1;dz++) for(int dh=-1;dh<=1;dh++) {
-                    int n=v+(da<<12)+(dz<<6)+dh;
-                    if(cells.remove(n)) queue.add(n);
+            for(int h=2;h<=40;h++) {
+                var m=kit.get(128+h);
+                if (m==ANCHOR) {
+                    assertEquals("minecraft:polished_andesite",m.state);
+                    if(h==2) lower++; else upper++;
+                }
+                if(Math.abs(a-s.nearestPier(a))>1 && Math.abs(lat)>0 && h>2) assertNull(m);
+                if(m!=null) {
+                    assertFalse(m.state.contains("pane"));
+                    assertFalse(m.state.contains("iron_bars"));
+                    assertFalse(m.state.contains("chain"));
                 }
             }
-            assertTrue("thin, unbroken stay: "+length,length>=14 && length<=40);
-            chains++;
         }
-        assertEquals(2*2*2*7,chains);
+        assertEquals(28,upper);
+        assertEquals(56,lower);
     }
 
-    @Test public void obliqueStaysNeverShareFacesAndHaveSevenDeckAnchorsPerFan() {
+    @Test public void bothEndsProjectOntoTheSameGridEvenForObliqueSpans() {
         for(int angle=0;angle<360;angle+=5) {
             int dx=(int)Math.round(183*Math.cos(Math.toRadians(angle)));
             int dz=(int)Math.round(183*Math.sin(Math.toRadians(angle)));
             var s=new TrunkBridgeSpan(-403,-511,-403+dx,-511+dz,128,65,H2);
-            checkDrawnStays(s);
-        }
-        // Real oblique spans where the outermost pane landed in a post or both fans shared a cell.
-        checkDrawnStays(new TrunkBridgeSpan(6220,1316,6873,2296,128,65,H2));
-        checkDrawnStays(new TrunkBridgeSpan(8674,2930,8779,3561,173,114,H2));
-        checkDrawnStays(new TrunkBridgeSpan(7078,8681,7193,8819,178,89,H2));
-        checkDrawnStays(new TrunkBridgeSpan(0,0,1476,298,128,65,H2));
-        checkDrawnStays(new TrunkBridgeSpan(0,0,134,1640,128,65,H2));
-    }
-
-    private void checkDrawnStays(TrunkBridgeSpan s) {
-        int dx=s.x1()-s.x0(), dz=s.z1()-s.z0();
-        double len=Math.hypot(dx,dz);
-        int anchors=0;
-        var owners=new java.util.HashMap<Integer,Integer>();
-        int index=0;
-        for(int tower=0;tower<2;tower++) for(int side:new int[]{-1,1}) for(int dir:new int[]{-1,1}) {
-            int p=s.pierAlong(tower);
-            for(int k=0;k<7;k++) {
-                index++;
-                int h=20+3*k, r=side*(towerSide(h)+1), end=p+dir*(10+k*5);
-                double x0=Math.round((p*dx-r*dz)/len*65536)/65536.0;
-                double z0=Math.round((p*dz+r*dx)/len*65536)/65536.0;
-                double ux=Math.round((end*dx-side*6*dz)/len*65536)/65536.0-x0;
-                double uz=Math.round((end*dz+side*6*dx)/len*65536)/65536.0-z0;
-                int n=Math.max(h-2,(int)Math.ceil(Math.max(Math.abs(ux),Math.abs(uz))));
-                for(int t=n;t>=0;t--) {
-                    int x=(int)Math.round(x0+ux*t/n), z=(int)Math.round(z0+uz*t/n);
-                    int y=h-(int)Math.round((h-2)*t/(double)n);
-                    int a=(int)Math.round((x*dx+z*dz)/len);
-                    long mask=kit.stayColumn(s,a,x+s.x0(),z+s.z0());
-                    int lat=(int)Math.round((z*dx-x*dz)/len);
-                    assertTrue((mask&(1L<<y))!=0);
-                    kit.draw(s,a,lat,s.deckY(),42,63,0,mask);
-                    BridgeMaterial material=kit.get(s.deckY()+y);
-                    if(Math.abs(a-p)<=1) {
-                        assertTrue(material==GUARD || material==POLISHED);
-                        break;
-                    }
-                    assertEquals(CABLE,material);
-                    if(y==2) anchors++;
-                    int key=(x<<18)+(z<<6)+y;
-                    // Consecutive sub-block samples of the same stay may round to one cell.
-                    assertEquals(index,(int)owners.getOrDefault(key,index));
-                    owners.put(key,index);
-                    for(int delta:new int[]{262144,-262144,64,-64,1,-1})
-                        assertEquals(index,(int)owners.getOrDefault(key+delta,index));
+            var anchors=new java.util.HashSet<java.util.List<Integer>>();
+            double len=Math.hypot(dx,dz);
+            for(int tower=0;tower<2;tower++) for(int side:new int[]{-1,1}) for(int i=0;i<7;i++) {
+                int p=s.pierAlong(tower), h=20+3*i;
+                for(int dir=-1;dir<=1;dir++) {
+                    int a=p+dir*(10+i*5), lat=side*(dir==0?towerSide(h)+1:6);
+                    int x=s.blockX(a,lat), z=s.blockZ(a,lat);
+                    assertEquals(-403+Math.round((a*dx-lat*dz)/len),x);
+                    assertEquals(-511+Math.round((a*dz+lat*dx)/len),z);
+                    assertTrue(anchors.add(java.util.List.of(x,dir==0?h:2,z)));
                 }
             }
+            assertEquals(84,anchors.size());
         }
-        assertEquals(56,anchors);
     }
 
     @Test public void gorgeRibsAndSpandrelsDoNotTouchTheFloor() {

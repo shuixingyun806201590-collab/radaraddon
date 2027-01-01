@@ -113,8 +113,8 @@ public final class RoadSection {
                         RoadKind.facing(line.dx[i], line.dz[i]));
                 boolean shared = lateral >= hard && !p.mut(RoadParams.MUT_RAIL_ON_ROAD) && ground.otherRoad(x, z);
                 if (kit.highY() > ground.maxY()) return false;
-                // Validate every write, including piers, cables and lights, before emitting any of this section.
-                for (int yy = kit.lowY(); yy <= kit.highY(); yy++) {
+                // Validate every write, including piers, anchors and lights, before emitting any of this section.
+                for (int yy = Math.max(ground.minY(), kit.lowY()); yy <= kit.highY(); yy++) {
                     BridgeMaterial material = kit.get(yy);
                     if (material == null || (shared && yy >= y && yy <= top)) continue;
                     if (ground.classify(x, yy, z) == RoadGroundProbe.KEEP) return false;

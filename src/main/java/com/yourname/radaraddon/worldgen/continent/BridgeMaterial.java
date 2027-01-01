@@ -6,7 +6,7 @@ public enum BridgeMaterial {
     GREY("light_gray_concrete"), POLISHED("polished_andesite"), MASONRY("stone_bricks"), TUFF("tuff"),
     STEEL("deepslate_bricks"), CAP("polished_deepslate"), WEB("deepslate_tiles"),
     BRACE("polished_andesite"), BALLAST("gravel"), WARM("lantern"), RED("redstone_torch"),
-    CABLE("light_gray_stained_glass_pane"), GLASS("red_stained_glass"),
+    ANCHOR("polished_andesite"), GLASS("red_stained_glass"),
     POST("andesite_wall[up=true]"), ROD("end_rod"),
     CORBEL_N("polished_andesite_stairs[half=top,facing=north]"),
     CORBEL_E("polished_andesite_stairs[half=top,facing=east]"),

@@ -31,11 +31,14 @@ public final class ContinentBridgeKit {
         BlockPos.MutableBlockPos q = kit.pos;
         int ground = Math.max(chunk.getMinBuildHeight() - 1, groundY);
         int water = ground;
-        if (Math.abs(along - span.nearestPier(along)) <= 4) {
+        if (Math.abs(along - span.nearestPier(along)) <= 4 || Math.min(along, span.length()-along) <= 1) {
+            // A water or air column above the actual bed must not be treated as support.
+            while (ground >= chunk.getMinBuildHeight() && !chunk.getBlockState(q.set(x,ground,z)).blocksMotion()) ground--;
+            water = ground;
             while (water + 1 < deck && !chunk.getFluidState(q.set(x, water + 1, z)).isEmpty()) water++;
         }
-        kit.draw(span, along, lateral, deck, ground, water, facing(span.x1() - span.x0(), span.z1() - span.z0()),
-                span.kind() == H2 ? kit.stayColumn(span, along, x, z) : 0);
+        kit.column(span, along, lateral, deck, ground, water, facing(span.x1() - span.x0(), span.z1() - span.z0()),
+                x, z, span.diagonal());
         // Clear through the truss, including its open triangular side panels.
         if (Math.abs(lateral) <= span.deckHalfWidth()) {
             int clearance = span.rail() ? 7 : 6;
@@ -73,14 +76,19 @@ public final class ContinentBridgeKit {
 
     /** Absolute block Y values. The local deck can follow the grade of a branch line. */
     public void draw(TrunkBridgeSpan span, int along, int lateral, int deck, int ground, int water, int facing) {
-        // Branch layouts are expressed in the straightened centreline coordinate system.
-        draw(span, along, lateral, deck, ground, water, facing,
-                span.kind() == H2 ? stayColumn(span, along, along, lateral) : 0);
+        draw(span, along, lateral, deck, ground, water, facing, span.diagonal());
     }
 
-    void draw(TrunkBridgeSpan span, int along, int lateral, int deck, int ground, int water, int facing, long stays) {
+    /** Campaign curves are unrolled along their arc, so preserve the original alignment separately. */
+    public void draw(TrunkBridgeSpan span, int along, int lateral, int deck, int ground, int water, int facing, boolean diagonal) {
+        column(span, along, lateral, deck, ground, water, facing, span.blockX(along,lateral), span.blockZ(along,lateral), diagonal);
+    }
+
+    private void column(TrunkBridgeSpan span, int along, int lateral, int deck, int ground, int water, int facing,
+                        int x, int z, boolean diagonal) {
         Arrays.fill(data, 0, used, null);
         base = Math.min(deck, ground + 1);
+        if (ground < deck - 1 && (span.kind() != R3 && span.kind() != H3)) base = ground - 3;
         low = deck + 1;
         high = deck - 1;
         used = deck - base + span.topY() - span.deckY() + 1;
@@ -103,13 +111,20 @@ public final class ContinentBridgeKit {
         if (dist <= 4) pier(span.kind(), deck, ground, water, dist, lat);
         switch (span.kind()) {
             case H1 -> concreteBox(deck, water, offset, lat, facing);
-            case H2 -> cableBridge(deck, offset, lat, facing, stays);
+            case H2 -> cableBridge(span, along, deck, offset, lateral, facing, x, z);
             case H3, R3 -> canyon(span, along, deck, end, lat, facing);
             case R1, R2 -> {
                 if (lat <= edge) {
                     put(deck - 1, WEB);
                     put(deck, CAP);
-                    if (lat == edge) {
+                    if (diagonal && lat >= edge - 1) {
+                        // A two-cell chord cannot lose its only column on a diagonal grid.
+                        // Carry a height change through both levels, even on a corner step.
+                        put(deck + 7, CAP);
+                        int step = along % 24;
+                        int h = webHeight(step), previous = webHeight((step+23)%24);
+                        fill(deck + Math.min(h,previous), deck + Math.max(h,previous), CAP);
+                    } else if (lat == edge) {
                         int step = along % 16;
                         put(deck + 7 - Math.round(7 * Math.min(step,16-step) / 8f), CAP);
                         put(deck + 7, CAP);
@@ -132,11 +147,9 @@ public final class ContinentBridgeKit {
             }
         } else if (span.kind() == H2) {
             put(deck, GUARD);
-            if (along % 12 == 0) {
-                // An oblique deck anchor may round onto this post. Keep its top pane.
-                put(deck + 1, POLISHED);
-                if (get(deck + 2) != CABLE) put(deck + 2, POLISHED);
-            } else put(deck + 1, SLAB);
+            if (get(deck + 2) == ANCHOR) put(deck + 1, POLISHED);
+            else if (along % 12 == 0) fill(deck + 1, deck + 2, POLISHED);
+            else put(deck + 1, SLAB);
         } else {
             put(deck, POLISHED);
             put(deck + 1, GUARD);
@@ -174,7 +187,7 @@ public final class ContinentBridgeKit {
             case H2 -> {
                 if (dist <= 1) for (int y = foot + 1; y < deck; y++) {
                     int side = 3 + Math.round(3f * (y-foot) / depth);
-                    if (lat == side || lat == side + 1) put(y, POLISHED);
+                    if (lat >= side && lat <= side + 2) put(y, POLISHED);
                 }
             }
             case R1, R2 -> {
@@ -197,63 +210,17 @@ public final class ContinentBridgeKit {
         put(keel, dist == 0 || lat == 5 ? POLISHED : corbel(facing + (offset > 0 ? 2 : 0)));
     }
 
-    // Project only the endpoints. Rounding each inverse-transformed column separately
-    // would duplicate and omit cells on oblique spans. Reuse both tower masks per worker.
-    private static final int RADIUS = 42, SIDE = RADIUS * 2 + 1;
-    private TrunkBridgeSpan lastSpan;
-    private long[] stayMasks;
-
-    long stayColumn(TrunkBridgeSpan span, int along, int x, int z) {
-        if (Math.abs(along-span.nearestPier(along)) > RADIUS) return 0;
-        double dx = span.x1() - span.x0(), dz = span.z1() - span.z0();
-        double len = Math.hypot(dx,dz);
-        if (len < MIN_CABLE_LENGTH - .5) return 0;
-        dx /= len;
-        dz /= len;
-        if (lastSpan != span) {
-            if (stayMasks == null) stayMasks = new long[2 * SIDE * SIDE];
-            else Arrays.fill(stayMasks, 0);
-            for (int tower = 0; tower < 2; tower++) {
-                double px = span.pierAlong(tower)*dx, pz = span.pierAlong(tower)*dz;
-                for (int dir=-1; dir<=1; dir+=2) for (int side=-1; side<=1; side+=2) {
-                    for (int i=0; i<STAYS; i++) {
-                        int h=stayHeight(i), r=side*(towerSide(h)+1), arm=dir*stayArm(i);
-                        raster(tower, dx, dz, px-Math.round(px), pz-Math.round(pz),
-                                -r*dz, r*dx, h, arm*dx-side*6*dz, arm*dz+side*6*dx);
-                    }
-                }
-            }
-            lastSpan = span;
-        }
-        int tower = along*2 <= span.length() ? 0 : 1;
-        int u = x-span.x0()-(int)Math.round(span.pierAlong(tower)*dx);
-        int v = z-span.z0()-(int)Math.round(span.pierAlong(tower)*dz);
-        if (Math.abs(u)>RADIUS || Math.abs(v)>RADIUS) return 0;
-        return stayMasks[(tower*SIDE + u+RADIUS)*SIDE + v+RADIUS];
+    private static int webHeight(int step) {
+        return 7 - Math.round(7 * Math.min(step,24-step) / 12f);
     }
 
-    // 3-D Bresenham with sub-block endpoints. Rounding both ends to whole blocks
-    // first can bring two oblique stays onto adjacent faces near the tower.
-    private void raster(int tower,double axisX,double axisZ,double px,double pz,double x0,double z0,int h,double x1,double z1) {
-        final int unit = 65536;
-        int x=(int)Math.round((px+x0)*unit), z=(int)Math.round((pz+z0)*unit);
-        int dx=(int)Math.round((px+x1)*unit)-x, dz=(int)Math.round((pz+z1)*unit)-z;
-        int n=Math.max(h-2,(Math.max(Math.abs(dx),Math.abs(dz))+unit-1)/unit);
-        int scale=n*unit;
-        boolean socket=false;
-        for(int t=n; t>=0; t--) {
-            int u=Math.floorDiv(x*n+dx*t+scale/2,scale);
-            int v=Math.floorDiv(z*n+dz*t+scale/2,scale);
-            int y=h-((h-2)*t+n/2)/n;
-            // Retain the exact anchor height but never leave the socket after entering it.
-            if (Math.abs(Math.round((u-px)*axisX+(v-pz)*axisZ)) <= 1) socket=true;
-            else if (socket) continue;
-            stayMasks[(tower*SIDE + u+RADIUS)*SIDE + v+RADIUS] |= 1L << y;
-        }
+    private static boolean projected(TrunkBridgeSpan span, int along, int side, int x, int z) {
+        return span.blockX(along,side)==x && span.blockZ(along,side)==z;
     }
 
-    private void cableBridge(int deck, int offset, int lat, int facing, long column) {
-        int dist = Math.abs(offset);
+    private void cableBridge(TrunkBridgeSpan span, int along, int deck, int offset, int lateral, int facing, int x, int z) {
+        int dist=Math.abs(offset), lat=Math.abs(lateral), pier=along-offset;
+        int sign=lateral<0 ? -1 : 1;
         if (lat <= 5) {
             put(deck - 1, POLISHED);
             if (lat <= 4) {
@@ -261,22 +228,42 @@ public final class ContinentBridgeKit {
                 put(deck - BOX_DEPTH, lat < 4 ? GREY : corbel(facing + (offset > 0 ? 2 : 0)));
             }
         }
-        if (dist <= 1) {
+        if (dist <= 2) {
             for (int h = 0; h < TOWER_HEIGHT; h++) {
                 int side = towerSide(h);
-                if (lat == side || lat == side + 1) put(deck + h, dist == 0 ? GUARD : POLISHED);
-                if ((h == 26 || h == 37) && lat < side) put(deck + h, GUARD);
+                boolean leg = dist <= 1 && lat >= side && lat <= side + 2;
+                if (!leg && lat > 0 && span.diagonal() && Math.abs(lat-side-1) <= 2) {
+                    int centre=sign*(side+1);
+                    leg=Math.abs(x-span.blockX(pier,centre))<=1 && Math.abs(z-span.blockZ(pier,centre))<=1;
+                }
+                if (leg) put(deck + h, dist == 0 ? GUARD : POLISHED);
+                if (dist <= 1 && (h==26 || h==27 || h==37 || h==38) && lat < side) put(deck+h, GUARD);
+            }
+            for (int i=0; i<STAYS; i++) {
+                int h=stayHeight(i);
+                if (projected(span,pier,sign*(towerSide(h)+1),x,z)) put(deck+h, ANCHOR);
             }
             if (dist == 0 && lat == 1) {
                 put(deck + TOWER_HEIGHT - 1, GLASS);
                 put(deck + TOWER_HEIGHT, RED);
             }
         }
-        if ((column & 4) != 0) fill(deck, deck + 1, POLISHED);
-        for (; column != 0; column &= column - 1) {
-            int y = deck + Long.numberOfTrailingZeros(column);
-            // Opposite fans share a concrete socket inside the leg, never a glass pane.
-            if (get(y) == null) put(y, dist <= 1 ? GUARD : CABLE);
+        // Exactly one solid socket at each projected foot. The entire free span is client geometry.
+        if (lat >= 5 && lat <= 7 && dist >= 9 && dist <= 41) {
+            int i=(dist-8)/5;
+            int a=pier+Integer.signum(offset)*stayArm(i);
+            int ax=span.blockX(a,sign*6), az=span.blockZ(a,sign*6);
+            if (x==ax && z==az) {
+                fill(deck,deck+1,POLISHED);
+                put(deck+2,ANCHOR);
+            } else if (lat==6) {
+                // Rounding can leave a one-cell gap inboard of an oblique socket.
+                int dx=span.x1()-span.x0(), dz=span.z1()-span.z0();
+                boolean inward = Math.abs(dz)>Math.abs(dx)
+                        ? z==az && x==ax+sign*Integer.signum(dz)
+                        : x==ax && z==az-sign*Integer.signum(dx);
+                if (inward) put(deck,POLISHED);
+            }
         }
     }
 

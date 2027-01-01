@@ -13,6 +13,14 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.chunk.ChunkStatus;
 import net.minecraft.world.level.chunk.ProtoChunk;
 import net.minecraft.world.level.chunk.UpgradeData;
+import net.minecraft.world.level.block.StainedGlassPaneBlock;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
+import java.util.ArrayDeque;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
 import org.junit.BeforeClass;
 import org.junit.Test;
 
@@ -45,7 +53,7 @@ public class ContinentBridgeChunkTest {
             for (int x = cx * 16; x < cx * 16 + 16; x++)
                 for (int z = 0; z < 16; z++)
                     c.setBlockState(point.set(x, 73, z), Blocks.STONE.defaultBlockState(), false);
-            assertEquals(73,c.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR_WG,0,8));
+            assertEquals(73,c.getHeight(Heightmap.Types.OCEAN_FLOOR_WG,0,8));
             assertTrue(TrunkSurface.place(c, guide));
             for (int x = cx * 16; x < cx * 16 + 16; x++) {
                 assertEquals((48+x)%12<5 ? Blocks.WHITE_CONCRETE : Blocks.DEEPSLATE_TILES,
@@ -160,6 +168,222 @@ public class ContinentBridgeChunkTest {
         }
     }
 
+    private static int seabed(int x,int z) {
+        return 50+Math.floorMod(x+3*z,6);
+    }
+
+    /** Real CARVERS chunks with an uneven submerged stone bed, including negative chunk indices. */
+    private static Map<Long,ProtoChunk> generate(TrunkBridgeSpan b) {
+        Blocks.STONE.defaultBlockState().initCache();
+        Blocks.WATER.defaultBlockState().initCache();
+        var segment=new TrunkSegment(b.x0(),b.z0(),b.x1(),b.z1(),b.deckY(),b.deckY(),0,b.rail(),b);
+        var guide=TrunkNetworkTest.flat(new ContinentTrunkNet(java.util.List.of(segment)));
+        var chunks=new HashMap<Long,ProtoChunk>();
+        var p=new BlockPos.MutableBlockPos();
+        int r=b.halfWidth();
+        for(int cx=(Math.min(b.x0(),b.x1())-r)>>4;cx<=(Math.max(b.x0(),b.x1())+r)>>4;cx++)
+            for(int cz=(Math.min(b.z0(),b.z1())-r)>>4;cz<=(Math.max(b.z0(),b.z1())+r)>>4;cz++) {
+                if(segment.distance2(cx*16+7.5,cz*16+7.5)>(r+12)*(r+12)) continue;
+                var c=chunk(cx,cz);
+                for(int x=cx*16;x<cx*16+16;x++) for(int z=cz*16;z<cz*16+16;z++) {
+                    int bed=seabed(x,z);
+                    for(int y=bed-4;y<=63;y++)
+                        c.setBlockState(p.set(x,y,z),(y<=bed?Blocks.STONE:Blocks.WATER).defaultBlockState(),false);
+                }
+                Heightmap.primeHeightmaps(c,
+                        java.util.EnumSet.of(Heightmap.Types.OCEAN_FLOOR_WG));
+                for(int x=cx*16;x<cx*16+16;x++) for(int z=cz*16;z<cz*16+16;z++)
+                    assertEquals(seabed(x,z),c.getHeight(Heightmap.Types.OCEAN_FLOOR_WG,x&15,z&15));
+                TrunkSurface.place(c,guide);
+                chunks.put(ChunkPos.asLong(cx,cz),c);
+            }
+        return chunks;
+    }
+
+    private static BlockPos project(TrunkBridgeSpan b,int along,int side,int rise) {
+        double dx=b.x1()-b.x0(),dz=b.z1()-b.z0(),length=Math.hypot(dx,dz);
+        return new BlockPos(b.x0()+(int)Math.round((dx*along-dz*side)/length),b.deckY()+rise,
+                b.z0()+(int)Math.round((dz*along+dx*side)/length));
+    }
+
+    private static BlockState state(Map<Long,ProtoChunk> chunks,BlockPos p) {
+        return chunks.get(ChunkPos.asLong(p.getX()>>4,p.getZ()>>4)).getBlockState(p);
+    }
+
+    private static void solid(Map<Long,ProtoChunk> chunks,BlockPos p) {
+        var c=chunks.get(ChunkPos.asLong(p.getX()>>4,p.getZ()>>4));
+        assertTrue("missing load-bearing block at "+p,c.getBlockState(p).isCollisionShapeFullBlock(c,p));
+    }
+
+    @Test public void concreteLegsAreThreeByThreeAndBothCrossBeamsAreTwoBlocksDeep() {
+        var b=new TrunkBridgeSpan(-48,0,144,0,128,80,H2);
+        var parts=generate(b);
+        for(int tower=0;tower<2;tower++) {
+            int p=b.pierAlong(tower);
+            for(int a=p-1;a<=p+1;a++) for(int side:new int[]{-1,1}) {
+                for(int lat=6;lat<=8;lat++) for(int h=0;h<=7;h++) solid(parts,project(b,a,lat*side,h));
+                for(int h=8;h<39;h++) for(int lat=towerSide(h);lat<=towerSide(h)+2;lat++)
+                    solid(parts,project(b,a,lat*side,h));
+            }
+            for(int h:new int[]{26,27,37,38}) for(int lat=-towerSide(h);lat<=towerSide(h);lat++)
+                solid(parts,project(b,p,lat,h));
+            for(int h:new int[]{25,28,36,39})assertTrue(state(parts,project(b,p,0,h)).isAir());
+        }
+    }
+
+    @Test public void tiltedTowerAndDeckAnchorsAreSolidWithoutPhysicalGlassStays() {
+        // Includes the oblique tower used in the visual regression and spans across negative chunks.
+        for(var b:new TrunkBridgeSpan[]{new TrunkBridgeSpan(7078,8681,7193,8819,178,89,H2),
+                new TrunkBridgeSpan(-96,-54,96,53,128,85,H2)}) {
+            var parts=generate(b);
+            var top=new HashSet<BlockPos>();
+            var foot=new HashSet<BlockPos>();
+            for(int t=0;t<2;t++) for(int side:new int[]{-1,1}) for(int i=0;i<7;i++) {
+                int h=20+i*3,p=b.pierAlong(t);
+                if(i==0) {
+                    BlockPos base=project(b,p,side*7,0);
+                    for(int x=-1;x<=1;x++) for(int z=-1;z<=1;z++) solid(parts,base.offset(x,0,z));
+                }
+                top.add(project(b,p,side*(towerSide(h)+1),h));
+                for(int dir:new int[]{-1,1})foot.add(project(b,p+dir*(10+5*i),6*side,2));
+            }
+            assertEquals(28,top.size());
+            assertEquals(56,foot.size());
+            for(var anchors:java.util.List.of(top,foot)) for(var pos:anchors) {
+                assertEquals("anchor "+pos,Blocks.POLISHED_ANDESITE,state(parts,pos).getBlock());
+                solid(parts,pos);
+            }
+            for (var pos:foot) {
+                var base=pos.below(2);
+                assertTrue("detached socket "+base, java.util.stream.Stream.of(base.north(),base.south(),base.west(),base.east())
+                        .anyMatch(p->!state(parts,p).isAir()));
+            }
+            var at=new BlockPos.MutableBlockPos();
+            for(var c:parts.values()) {
+                int bx=c.getPos().getMinBlockX(),bz=c.getPos().getMinBlockZ();
+                for(int x=bx;x<bx+16;x++)for(int z=bz;z<bz+16;z++)for(int y=b.deckY()+1;y<=b.topY();y++) {
+                    var block=c.getBlockState(at.set(x,y,z));
+                    if(block.getBlock() instanceof StainedGlassPaneBlock || block.is(Blocks.GLASS_PANE))
+                        fail("physical cable pane at "+at);
+                }
+            }
+        }
+    }
+
+    @Test public void pierFootprintsPenetrateEachLocalBedAndKeepTheChannelOpen() {
+        for(int kind:new int[]{H1,H2,R1,R2}) {
+            int dx=kind==H2||kind==R2?154:62;
+            var b=new TrunkBridgeSpan(-48,-32,dx-48,dx-32,128,79,kind);
+            var parts=generate(b);
+            assertTrue(b.pierCount()>=2);
+            for(int j=0;j<b.pierCount();j++) {
+                var mid=project(b,b.pierAlong(j),0,0);
+                int bed=seabed(mid.getX(),mid.getZ());
+                solid(parts,mid.atY(bed+1));
+                assertTrue(state(parts,mid.atY(bed-3)).is(Blocks.DEEPSLATE_BRICKS)
+                        ||state(parts,mid.atY(bed-3)).is(Blocks.POLISHED_DEEPSLATE));
+            }
+            // Check every wet footing cell, not just the central axis of each pier.
+            var p=new BlockPos.MutableBlockPos();
+            for(var c:parts.values()) {
+                int bx=c.getPos().getMinBlockX(),bz=c.getPos().getMinBlockZ();
+                for(int x=bx;x<bx+16;x++) for(int z=bz;z<bz+16;z++) {
+                    int bed=seabed(x,z);
+                    var toe=c.getBlockState(p.set(x,bed+1,z));
+                    if(!toe.is(Blocks.DEEPSLATE_BRICKS)&&!toe.is(Blocks.POLISHED_DEEPSLATE)) continue;
+                    for(int h=0;h<=3;h++) assertEquals("foundation "+x+","+z+" type="+kind,
+                            toe,c.getBlockState(p.set(x,bed-h,z)));
+                }
+            }
+            var free=project(b,(b.pierAlong(0)+b.pierAlong(1))/2,0,0);
+            int bed=seabed(free.getX(),free.getZ());
+            assertTrue(state(parts,free.atY(bed)).is(Blocks.STONE));
+            assertTrue(state(parts,free.atY(bed+1)).is(Blocks.WATER));
+        }
+    }
+
+    @Test public void aWaterSurfaceOrAirHintCannotLeavePierBasesAboveRock() {
+        Blocks.STONE.defaultBlockState().initCache();
+        Blocks.WATER.defaultBlockState().initCache();
+        for(int kind:new int[]{H1,H2,R1,R2}) for(int hint:new int[]{63,70}) {
+            var b=new TrunkBridgeSpan(0,0,192,0,128,88,kind);
+            int x=b.pierAlong(0);
+            var c=chunk(x>>4,0);
+            var p=new BlockPos.MutableBlockPos();
+            for(int y=35;y<=63;y++)
+                c.setBlockState(p.set(x,y,0),(y<=40?Blocks.STONE:Blocks.WATER).defaultBlockState(),false);
+            ContinentBridgeKit.place(c,b,x,0,x,0,hint);
+            for(int y=37;y<=41;y++) {
+                var toe=c.getBlockState(p.set(x,y,0));
+                assertTrue("unanchored pier type "+kind+" with height hint "+hint,
+                        toe.is(Blocks.DEEPSLATE_BRICKS)||toe.is(Blocks.POLISHED_DEEPSLATE));
+            }
+        }
+    }
+
+    @Test public void obliqueRailChordsAndTwelveMetreWebsConnectWithoutCornerOnlyContacts() {
+        for(var b:new TrunkBridgeSpan[]{
+                new TrunkBridgeSpan(-29,-29,29,29,128,75,R1),
+                new TrunkBridgeSpan(-22,-39,11,31,128,75,R1),
+                new TrunkBridgeSpan(-80,72,72,-80,128,75,R2),
+                new TrunkBridgeSpan(-96,-54,96,53,128,75,R2)}) {
+            var parts=generate(b);
+            for(int side:new int[]{-1,1}) verifyTruss(b,parts,side);
+        }
+    }
+
+    private static void verifyTruss(TrunkBridgeSpan b,Map<Long,ProtoChunk> parts,int side) {
+        Set<BlockPos> top=new HashSet<>(),bottom=new HashSet<>();
+        Map<BlockPos,Integer> actual=new HashMap<>();
+        double dx=b.x1()-b.x0(),dz=b.z1()-b.z0(),length=Math.hypot(dx,dz);
+        for(var c:parts.values()) {
+            int bx=c.getPos().getMinBlockX(),bz=c.getPos().getMinBlockZ();
+            for(int x=bx;x<bx+16;x++) for(int z=bz;z<bz+16;z++) {
+                int a=(int)Math.round(((x-b.x0())*dx+(z-b.z0())*dz)/length);
+                int lat=side*(int)Math.round(((z-b.z0())*dx-(x-b.x0())*dz)/length);
+                if(a<0||a>b.length()||lat<b.deckHalfWidth()-1||lat>b.deckHalfWidth())continue;
+                int step=a%24;
+                int diagonal=7-Math.round(7*Math.min(step,24-step)/12f);
+                for(int h=0;h<=7;h++) {
+                    var p=new BlockPos(x,b.deckY()+h,z);
+                    var block=c.getBlockState(p);
+                    boolean solid=!block.isAir();
+                    if(solid)assertTrue(block.isCollisionShapeFullBlock(c,p));
+                    if(h==0||h==7) {
+                        assertTrue("broken chord "+p,solid);
+                        (h==0?bottom:top).add(p);
+                    } else if(solid && Math.abs(h-diagonal)>1)fail("closed triangular opening at "+p);
+                    if(solid)actual.put(p,a);
+                }
+            }
+        }
+        assertConnected(top);
+        assertConnected(bottom);
+        assertConnected(new HashSet<>(actual.keySet()));
+        // A detached brace can hide in a connected truss. Validate each complete 12 m run separately.
+        for(int a=0;a+12<=b.length();a+=12) {
+            var web=new HashSet<BlockPos>();
+            for(var e:actual.entrySet()) if(e.getValue()>=a && e.getValue()<=a+12) web.add(e.getKey());
+            assertConnected(web);
+        }
+    }
+
+    private static void assertConnected(Set<BlockPos> cells) {
+        assertFalse(cells.isEmpty());
+        var pending=new ArrayDeque<BlockPos>();
+        pending.add(cells.iterator().next());
+        cells.remove(pending.peek());
+        while(!pending.isEmpty()) {
+            var p=pending.remove();
+            for(int dx=-1;dx<=1;dx++) for(int dy=-1;dy<=1;dy++) for(int dz=-1;dz<=1;dz++) {
+                if(Math.abs(dx)+Math.abs(dy)+Math.abs(dz)>2)continue;
+                var n=p.offset(dx,dy,dz);
+                if(cells.remove(n))pending.add(n);
+            }
+        }
+        if(!cells.isEmpty())fail("disconnected truss member at "+cells.iterator().next());
+    }
+
     private static ProtoChunk chunk(int cx,int cz) {
         var result = new ProtoChunk(new ChunkPos(cx,cz), UpgradeData.EMPTY,
                 LevelHeightAccessor.create(-64,384),biomes,null);
@@ -196,7 +420,8 @@ public class ContinentBridgeChunkTest {
                     if(lat==0)cells++;
                     if((kind==R1||kind==R2)&&lat==0)assertEquals(ContinentBridgeKit.state(BridgeMaterial.CAP),block);
                     boolean light=kind==H2 && lat==0 && along>0 && along<s.length() && along%18==0;
-                    if(Math.abs(lat)<s.deckHalfWidth() && !light)for(int y=129;y<=134;y++)
+                    int clearance=kind==R1||kind==R2?s.deckHalfWidth()-1:s.deckHalfWidth();
+                    if(Math.abs(lat)<clearance && !light)for(int y=129;y<=134;y++)
                         assertTrue(part.getBlockState(new BlockPos(x,y,z)).isAir());
                 }
             }

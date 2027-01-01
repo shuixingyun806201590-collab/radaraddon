@@ -72,7 +72,7 @@ final class TrunkSurface {
         if(elevated || y>ground+1) {
             int station=Math.floorMod(s.station()+along,28);
             if(!elevated && (station<=1 || station==27)) {
-                for(int h=ground+1;h<y-2;h++) {
+                for(int h=Math.max(chunk.getMinBuildHeight(),ground-3);h<y-2;h++) {
                     if(side<=1 || h>=y-4 && side<s.half()) put(chunk,p,x,h,z,Blocks.LIGHT_GRAY_CONCRETE);
                 }
             }

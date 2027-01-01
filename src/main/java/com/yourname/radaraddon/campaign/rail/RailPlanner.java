@@ -634,6 +634,7 @@ public final class RailPlanner {
         List<Double> portals = new ArrayList<>();
         int[] along = new int[n];
         TrunkBridgeSpan[] spans = new TrunkBridgeSpan[n];
+        boolean[] diagonal = new boolean[n];
         LegacyRailBridge legacy = p.legacyBridges ? new LegacyRailBridge(line, arc) : null;
         ContinentBridgeKit kit = legacy == null ? new ContinentBridgeKit() : null;
         for (int i = 0; legacy == null && i < n; ) {
@@ -653,6 +654,9 @@ public final class RailPlanner {
             int kind = TrunkBridgeSpan.classify(true, len, depth, wet > len * .5);
             TrunkBridgeSpan span = new TrunkBridgeSpan(0, 0, len, 0, deck, depth, kind);
             java.util.Arrays.fill(spans, i, j + 1, span);
+            boolean slanted = Math.abs(line.get(j)[0]-line.get(i)[0]) > .5
+                    && Math.abs(line.get(j)[2]-line.get(i)[2]) > .5;
+            java.util.Arrays.fill(diagonal, i, j + 1, slanted);
             i = j + 1;
         }
         for (int i = 1; i < n; i++) if ((line.get(i)[3] == 2) != (line.get(i - 1)[3] == 2)) portals.add((arc[i] + arc[i - 1]) / 2);
@@ -686,7 +690,7 @@ public final class RailPlanner {
                 // The crossing deck itself is a solid beam. No gravel or soffit in a five-block road clearance.
                 int road = t.road(x, z);
                 boolean over = flags == 5 || road != Integer.MIN_VALUE;
-                kit.draw(span, along[i], lat, top, over ? top - 1 : gr, t.water(x, z), heading);
+                kit.draw(span, along[i], lat, top, over ? top - 1 : gr, t.water(x, z), heading, diagonal[i]);
                 if (lat < span.deckHalfWidth()) {
                     if (half) out.ops.add(new int[]{x, top + 1, z, RailBuild.BALLAST_SLAB});
                     for (int yy = y; yy <= y + clear; yy++) {
