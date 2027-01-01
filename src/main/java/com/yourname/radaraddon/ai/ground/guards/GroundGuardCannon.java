@@ -206,6 +206,7 @@ final class GroundGuardCannon implements GroundGuardGun {
     }
     public boolean ready() { return readyBarrels() != 0; }
     public boolean hasSolution() { return gun.solved() && !gun.limited(); }
+    boolean belowDepression() { return "below depression limit".equals(gun.aimBlockReason()); }
     public boolean fire() { return fireBarrels(1) != 0; }
     public int fireBarrels(int clear) {
         int mask = clear & readyBarrels();

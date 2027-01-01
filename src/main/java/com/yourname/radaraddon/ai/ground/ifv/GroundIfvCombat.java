@@ -38,6 +38,12 @@ public final class GroundIfvCombat {
 
     private GroundIfvCombat() {}
 
+    static boolean hasCore(ServerLevel level, long id) {
+        var units = WORLDS.get(level);
+        var state = units == null ? null : units.get(id);
+        return state != null && state.lastTick >= level.getGameTime() - 2 && state.lastTick <= level.getGameTime();
+    }
+
     public static boolean closeContact(ServerLevel level,long id){
         var states=WORLDS.get(level);
         var s=states==null?null:states.get(id);

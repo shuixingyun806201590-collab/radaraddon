@@ -3,6 +3,7 @@ package com.yourname.radaraddon.ai.ground.ifv;
 import com.verr1.taov.unstable.AIServer;
 import com.verr1.taov.util.TaovAISpawningUtils;
 import com.yourname.radaraddon.ai.ground.body.GroundTankSpawner;
+import com.yourname.radaraddon.ai.ground.guards.GroundGuardCombat;
 import com.yourname.radaraddon.campaign.FriendlyArmor;
 import com.yourname.radaraddon.limb.StalkerCore;
 import com.yourname.radaraddon.vs2.VsPhysics;
@@ -23,8 +24,11 @@ record GroundHull(long id, Object ship, int side, String team, String binding, S
             var info = network == null ? null : network.getAttachedData().get(TaovAISpawningUtils.AI_INFO);
             if (info == null) return null;
             team = info.team == null ? "" : info.team;
-            // Only a managed, deployed AI has these semantics. An empty unassigned hull is neutral.
-            if (side == 0) side = info.isFriendly || info.hired ? 1 : team.isBlank() ? 0 : -1;
+            if (side == 0) {
+                if (info.isFriendly || info.hired) side = 1;
+                else if (!team.isBlank() || "radaraddon".equals(info.namespace) && !"truck".equalsIgnoreCase(info.name)
+                        && (GroundGuardCombat.hasCore(level, id) || GroundIfvCombat.hasCore(level, id))) side = -1;
+            }
         }
         // A bound articulated body supplies its own live deployment token and solid aim point.
         // Its presence is never required for ordinary ships.

@@ -6,6 +6,7 @@ import com.yourname.radaraddon.IffRegistry;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.ai.ground.body.GroundTankBuild;
 import com.yourname.radaraddon.ai.ground.body.GroundTankSpawner;
+import com.yourname.radaraddon.ai.ground.guards.N1000BatterySensor;
 import com.yourname.radaraddon.ai.tac.GaSupport;
 import com.yourname.radaraddon.ai.tac.HeliDriver;
 import com.yourname.radaraddon.ai.tac.SupportDrivers;
@@ -66,7 +67,8 @@ public final class AiSpawnCommands {
         float yaw=Math.round(p.getYRot()/90f)*90;
         Vec3 forward=Vec3.directionFromRotation(0,yaw);
         String key=CampaignCitySiege.airTemplate(model);
-        int gap=key!=null?48:"s50".equals(model)?64:"n1000".equals(model)?40:20;
+        boolean giant="n1000".equals(model);
+        int gap=key!=null ? 48 : "s50".equals(model) ? 64 : giant ? (ally ? 40 : 64) : 20;
         int n=0;
         for(int i=0;i<count;i++){
             if(model.equals("infantry")){
@@ -80,10 +82,13 @@ public final class AiSpawnCommands {
             double y=key==null?l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,b.getX(),b.getZ())
                     :p.getY()+(model.equals("jet")?120:45);
             if(y>=l.getMaxBuildHeight()-8 || y<=l.getMinBuildHeight())continue;
-            UNITS.add(new Request(p,ally,team,model,key,new Vec3(b.getX()+.5,y,b.getZ()+.5),yaw));
+            // Face each hostile hull back toward the caller, including the outer slots of a group.
+            float heading=giant && !ally ? (float)Math.toDegrees(Math.atan2(at.x-p.getX(),p.getZ()-at.z)) : yaw;
+            UNITS.add(new Request(p,ally,team,model,key,new Vec3(b.getX()+.5,y,b.getZ()+.5),heading));
             n++;
         }
         p.sendSystemMessage(Component.literal((model.equals("infantry")?"测试班已部署 ":"已排入装配 ")+n+"/"+count));
+        if(giant && n>0)p.sendSystemMessage(Component.literal(N1000BatterySensor.spawnHint()));
         return n;
     }
 

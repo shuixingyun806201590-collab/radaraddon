@@ -26,7 +26,8 @@ public final class GroundSecondaryMounts {
                 || GroundTankAps.supported(be) || GroundUr77Guns.supported(be)) return true;
         var id = ForgeRegistries.BLOCKS.getKey(be.getBlockState().getBlock());
         if (id == null || !"radaraddon".equals(id.getNamespace())) return false;
-        return "heavymachinegunstandlow".equals(id.getPath()) && be instanceof BreadHmgGun
+        return be instanceof BreadHmgGun
+                && ("heavymachinegunstandlow".equals(id.getPath()) || "heavymachinegun".equals(id.getPath()))
                 || "weapon_station_type_1_green".equals(id.getPath()) && be instanceof RcwsStationBlockEntity station && !station.heavy();
     }
 
