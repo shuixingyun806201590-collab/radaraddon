@@ -48,7 +48,7 @@ public final class DailyMissionActors {
             case "HVT_S50", "HVT_N1000", "HVT_ESCORT", "CAS_TANK" ->
                 result = group.armor.update(level, owner, record, role, spawn, goal, memory, canSpawn);
             case "CAS_SOLDIER" -> {
-                if (group.infantry == null) group.infantry = new DailyPlatoon(mission);
+                if (group.infantry == null) group.infantry = new DailyPlatoon(mission, owner);
                 result = group.infantry.update(level, record, spawn, goal, memory, canSpawn);
             }
             default -> throw new IllegalArgumentException("Unknown mission role " + role);

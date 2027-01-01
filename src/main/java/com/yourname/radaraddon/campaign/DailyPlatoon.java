@@ -7,10 +7,12 @@ import com.yourname.radaraddon.campaign.soldier.FrontPlatoon;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.BitSet;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -22,10 +24,13 @@ import static com.yourname.radaraddon.campaign.DailyMissionActors.*;
 final class DailyPlatoon {
     private final Map<UUID,Integer> slots = new HashMap<>();
     private final FrontPlatoon troops;
+    private final UUID owner;
+    private final BitSet accidents = new BitSet(FrontSector.SLOTS);
     private long last = Long.MIN_VALUE;
     private int spawned;
 
-    DailyPlatoon(UUID mission) {
+    DailyPlatoon(UUID mission, UUID owner) {
+        this.owner = owner;
         long seed = mission.getMostSignificantBits() ^ mission.getLeastSignificantBits();
         troops = new FrontPlatoon(false, seed, new FrontPressure(seed), new FrontRoster());
     }
@@ -33,6 +38,17 @@ final class DailyPlatoon {
     DailyActorStatus update(ServerLevel level, UUID record, Vec3 spawn, Vec3 goal, CompoundTag memory, boolean canSpawn) {
         long now = level.getGameTime();
         if (now != last) {
+            // FrontPlatoon drops dead references during update. Classify the whole batch first.
+            if (troops.roster.depleted()) for (int i = 0; i < FrontSector.SLOTS; i++) {
+                var fallen = troops.at(i);
+                if (fallen == null || !troops.roster.replacement(i) || fallen.isAlive()) continue;
+                var source = fallen.getLastDamageSource();
+                if (source != null && source.getEntity() == null && source.getDirectEntity() == null
+                        && (source.is(DamageTypes.IN_WALL) || source.is(DamageTypes.CRAMMING)
+                        || source.is(DamageTypes.DROWN) || source.is(DamageTypes.FALL)
+                        || source.is(DamageTypes.FELL_OUT_OF_WORLD))
+                        && !nearby(level, owner, fallen.position(), 1000)) accidents.set(i);
+            }
             troops.update(now, now, FrontSector.SLOTS);
             last = now;
             spawned = 0;
@@ -48,7 +64,7 @@ final class DailyPlatoon {
         }
         if (slot < 0) return status(memory, spawn, "PENDING");
         // A casualty is an explicit roster transition. Removal on chunk unload or world save is not a kill.
-        if (troops.roster.replacement(slot)) return status(memory, spawn, "DESTROYED");
+        if (troops.roster.replacement(slot)) return status(memory, spawn, accidents.get(slot) ? "LOST" : "DESTROYED");
         var soldier = troops.at(slot);
         if (soldier != null && soldier.isAlive())
             return new DailyActorStatus(soldier.position(), 0, soldier.getHealth() / soldier.getMaxHealth(), "SPAWNED");
@@ -85,6 +101,7 @@ final class DailyPlatoon {
     void retire(UUID record) {
         Integer slot = slots.remove(record);
         if (slot == null) return;
+        accidents.clear(slot);
         var soldier = troops.at(slot);
         if (soldier != null && soldier.isAlive()) soldier.discard();
     }

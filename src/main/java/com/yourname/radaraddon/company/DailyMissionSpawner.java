@@ -107,9 +107,9 @@ public final class DailyMissionSpawner {
                 if (m.strike == null) MissionTickets.set(l,b,false,close);
             }
         }
-        if (!b.failed && m.strike != null && (m.ready || !warming) && m.strike.photoState == StrikeContractData.PHOTO_PENDING
+        if (!b.failed && m.strike != null && m.ready && m.strike.photoState == StrikeContractData.PHOTO_PENDING
                 && !StrikePhotoService.busy(m.id)) {
-            StrikePhotoService.request(l,p.id,m.id,m.strike.target,b.start);
+            StrikePhotoService.request(l,p.id,m.id,m.strike.target,now);
             b.photo=true;
         }
         if (!m.ready && !warming && !close) m.progress="接近目标后继续校验场地";
@@ -149,8 +149,8 @@ public final class DailyMissionSpawner {
             boolean salvo=b.lastSalvo>b.lastSync;
             b.lastSync=now;
             ExtNetwork.sendToClient(sp,new MissionContactPacket(MissionContact.forPlayer(sp),salvo));
-            if (urgent || now%100==0) CompanyHallActionPacket.sync(sp,false);
         }
+        if (sp != null && (urgent || now%100==0)) CompanyHallActionPacket.sync(sp,false);
     }
 
     private static boolean prepare(ServerLevel level, MissionSpawnLedger b, DailyMission m) {

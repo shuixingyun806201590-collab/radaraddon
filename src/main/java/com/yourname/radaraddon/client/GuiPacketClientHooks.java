@@ -74,6 +74,7 @@ public final class GuiPacketClientHooks {
     private static com.yourname.radaraddon.company.tech.TechSnapshot pendingTech;
 
     public static void companyHallOpen(CompanyHallOpenPacket pkt) {
+        DailyMissionHudCue.accept(pkt.snapshot);
         StrikeTargetClient.accept(pkt.snapshot);   // user 11-10: the bombing target on the Xaero map
         CompanyHallScreen screen = new CompanyHallScreen(pkt.snapshot, pkt.hallPos);
         Minecraft.getInstance().setScreen(screen);
@@ -84,6 +85,7 @@ public final class GuiPacketClientHooks {
     }
 
     public static void companyHallSync(CompanyHallSyncPacket pkt) {
+        DailyMissionHudCue.accept(pkt.snapshot);
         StrikeTargetClient.accept(pkt.snapshot);   // also pushed on login / accept / settle with the radio closed
         if (Minecraft.getInstance().screen instanceof CompanyHallScreen screen) {
             screen.applySnapshot(pkt.snapshot);

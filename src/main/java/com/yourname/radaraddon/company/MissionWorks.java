@@ -16,9 +16,41 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.Vec3;
 
-/** The journal contains only blocks we placed into air. Never remove a replacement. */
-final class MissionWorks {
+import net.minecraftforge.event.level.BlockEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+/** A replacement at a former mission position belongs to its builder. */
+@Mod.EventBusSubscriber(modid="radaraddon")
+public final class MissionWorks {
     private MissionWorks() {}
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void placed(BlockEvent.EntityPlaceEvent event) {
+        if (!(event.getLevel() instanceof ServerLevel l) || l != l.getServer().overworld()) return;
+        var data = CompanySavedData.get(l);
+        if (data.ledgers.isEmpty()) return;
+        if (event instanceof BlockEvent.EntityMultiPlaceEvent multi) {
+            for (var old : multi.getReplacedBlockSnapshots()) replaced(data,old.getPos());
+        } else replaced(data,event.getPos());
+    }
+
+    private static void replaced(CompanySavedData data, BlockPos pos) {
+        for (var b:data.ledgers.values()) {
+            if (Math.abs(b.x-pos.getX())>48 || Math.abs(b.z-pos.getZ())>48) continue;
+            for (var r:b.records) {
+                if (r.mobile() || !r.root().closerThan(pos,16)) continue;
+                for (var item:r.memory.getList("placed",Tag.TAG_COMPOUND)) {
+                    CompoundTag t=(CompoundTag)item;
+                    if (t.getLong("pos")!=pos.asLong()) continue;
+                    t.putBoolean("replaced",true);
+                    data.setDirty();
+                    return;
+                }
+            }
+        }
+    }
 
     static boolean deploy(ServerLevel l, MissionSpawnLedger b, MissionEntityRecord r) {
         if (r.state != MissionEntityState.PENDING) return true;
@@ -56,7 +88,12 @@ final class MissionWorks {
             var p=new BlockPos(x+i,y,z+j);
             var floor=c.getBlockState(p);
             if (y<l.getMinBuildHeight() || y+12>=l.getMaxBuildHeight() || !floor.getFluidState().isEmpty()
-                    || !floor.isFaceSturdy(l,p,Direction.UP) || floor.hasBlockEntity()) return Integer.MIN_VALUE;
+                    || floor.hasBlockEntity()) return Integer.MIN_VALUE;
+            if (!floor.isFaceSturdy(l,p,Direction.UP)) {
+                var shape=floor.getCollisionShape(l,p);
+                if (shape.isEmpty() || shape.max(Direction.Axis.Y)>1
+                        || !c.getBlockState(p.below()).isFaceSturdy(l,p.below(),Direction.UP)) return Integer.MIN_VALUE;
+            }
             high=Math.max(high,y); low=Math.min(low,y);
             if(high-low>3) return Integer.MIN_VALUE;
         }
@@ -80,11 +117,12 @@ final class MissionWorks {
         for (int i=-pad;i<=pad;i++) for (int j=-pad;j<=pad;j++) {
             for(int k=1;k<=3;k++) {
                 var p=root.offset(i,-k,j);
-                if (!l.getBlockState(p).isAir()) break;
+                if (!clear(l,p)) break;
                 place(l,p,Blocks.ANDESITE,log);
             }
         }
         if (defense) return true;
+        int foundation = log.size();
         if (trench) {
             for(int i=-7;i<=7;i++) for(int z:new int[]{-2,2}) if(i!=3)
                 place(l,root.offset(i,0,z),Math.abs(i)%4==0?Blocks.STRIPPED_SPRUCE_LOG:Blocks.PACKED_MUD,log);
@@ -104,12 +142,34 @@ final class MissionWorks {
                 }
             }
         }
-        return !log.isEmpty();
+        int minimum=trench?28:r.role.equals("BASE_FUEL")?180:130;
+        if (log.size()-foundation>=minimum) return true;
+        for (int i=log.size()-1;i>=0;i--) clearOriginal(l,log.getCompound(i));
+        log.clear();
+        return false;
+    }
+
+    private static boolean clear(ServerLevel l,BlockPos pos) {
+        BlockState s=l.getBlockState(pos);
+        return s.isAir() || s.canBeReplaced() && !s.hasBlockEntity() && s.getFluidState().isEmpty()
+                && s.getCollisionShape(l,pos).isEmpty();
+    }
+
+    private static void clearOriginal(ServerLevel l,CompoundTag t) {
+        var p=BlockPos.of(t.getLong("pos"));
+        if (!original(l,t,p)) return;
+        var old=Blocks.AIR.defaultBlockState();
+        if (t.contains("old")) old=net.minecraft.nbt.NbtUtils.readBlockState(
+                l.holderLookup(net.minecraft.core.registries.Registries.BLOCK),t.getCompound("old"));
+        l.setBlock(p,old,Block.UPDATE_CLIENTS);
     }
 
     private static void place(ServerLevel l, BlockPos p, Block block, ListTag log) {
-        if(!l.getBlockState(p).isAir() || !l.setBlock(p,block.defaultBlockState(),Block.UPDATE_CLIENTS)) return;
+        if(!clear(l,p)) return;
+        var old=l.getBlockState(p);
+        if(!l.setBlock(p,block.defaultBlockState(),Block.UPDATE_CLIENTS)) return;
         CompoundTag t=new CompoundTag();
+        if(!old.isAir()) t.put("old",net.minecraft.nbt.NbtUtils.writeBlockState(old));
         t.putLong("pos",p.asLong());
         t.putString("type",net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(block).toString());
         log.add(t);
@@ -117,7 +177,7 @@ final class MissionWorks {
 
     private static boolean original(ServerLevel l,CompoundTag t,BlockPos p) {
         BlockState s=l.getBlockState(p);
-        return !s.hasBlockEntity() && net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(s.getBlock()).toString().equals(t.getString("type"));
+        return !t.getBoolean("replaced") && !s.hasBlockEntity() && net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(s.getBlock()).toString().equals(t.getString("type"));
     }
 
     static void inspect(ServerLevel level,MissionEntityRecord r) {
@@ -158,7 +218,7 @@ final class MissionWorks {
             var t=log.getCompound(i);
             var pos=BlockPos.of(t.getLong("pos"));
             if(!CampaignChunks.loaded(l,pos)) return false;
-            if(original(l,t,pos)) l.setBlock(pos,Blocks.AIR.defaultBlockState(),Block.UPDATE_CLIENTS);
+            clearOriginal(l,t);
             log.remove(i);
         }
         if(!log.isEmpty()) return false;
