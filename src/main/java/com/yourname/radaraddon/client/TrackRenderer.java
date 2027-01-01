@@ -105,6 +105,12 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
 	private RenderType trackType;
 	private ResourceLocation lastTexture;
 
+	static void clear() {
+		models.clear();
+		warmLight = warmHeavy = null;
+		nextBone = 0;
+	}
+
 	// Client thread, after GeckoLib publishes its baked resources. Build one rigid
 	// template at a time. No game world, fake BE or off-thread GPU access needed.
 	static void prepareTemplates() {
@@ -295,6 +301,8 @@ public class TrackRenderer extends GeoBlockRenderer<TrackBlockEntity> {
             traceStart = 0;
         }
         super.renderFinal(poseStack, be, model, bufferSource, buffer, partialTick, packedLight, packedOverlay, red, green, blue, alpha);
+		current = null;
+		plates = null;
 		BlockState state = be.getBlockState();
 		if (bufferSource == null || !(state.getBlock() instanceof TrackBlock)) return;
 		Direction in = CarTireBlock.inboard(state);

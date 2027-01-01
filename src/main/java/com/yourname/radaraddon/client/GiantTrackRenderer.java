@@ -29,6 +29,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
 
 /**
  * GT-1 巨型履带画面：
@@ -43,10 +44,22 @@ import net.minecraft.world.phys.Vec3;
  */
 public class GiantTrackRenderer<T extends BlockEntity> implements BlockEntityRenderer<T> {
 	private static final ResourceLocation TEX = new ResourceLocation("radaraddon", "textures/block/giant_track.png");
-	private final Map<GiantSprocketBlockEntity, GiantLoopCache> loops = new WeakHashMap<>();
+	// Render thread only. One entry per live master, released on block removal and world/reload cleanup.
+	private static final Map<GiantSprocketBlockEntity, GiantLoopCache> loops = new WeakHashMap<>();
+	private static final int MAX_LOOPS = 512;
+	private final Matrix4f view = new Matrix4f(), clip = new Matrix4f();
 	private final double[] pt = new double[4], mid = new double[4];
 
 	private final boolean opaque;
+
+	static void clear() {
+		loops.clear();
+		GiantMeshes.clear();
+	}
+
+	static void remove(GiantSprocketBlockEntity master) {
+		loops.remove(master);
+	}
 
 	public GiantTrackRenderer(BlockEntityRendererProvider.Context ctx) {
 		// BlockEntityRenderers are reconstructed on resource reload.
@@ -77,9 +90,9 @@ public class GiantTrackRenderer<T extends BlockEntity> implements BlockEntityRen
 			if (l != null) {
 				Minecraft mc = Minecraft.getInstance();
 				boolean shadow = ShaderPipelineCompat.shadowPass();
-				boolean fast = opaque && RenderSystem.isOnRenderThread() && mc.level == level
-						&& buffers == mc.renderBuffers().bufferSource()
-						&& !shadow && !ShaderPipelineCompat.packInUse();
+				// A shader can wrap the world consumer. Keep its vertex format and its shadow pass.
+				boolean fast = opaque && RenderSystem.isOnRenderThread() && mc.level == level && !shadow
+						&& (buffers == mc.renderBuffers().bufferSource() || ShaderPipelineCompat.confirmedPackInUse());
 				boolean coarse = false;
 				if (!fast && mc.level == level) {
 					Vec3 center = Vec3.atCenterOf(sp.getBlockPos());
@@ -108,14 +121,32 @@ public class GiantTrackRenderer<T extends BlockEntity> implements BlockEntityRen
 		ps.popPose();
 	}
 
+	// Measure the closest edge, not the sprocket. Zooming in and scaling the ship up both retain detail.
+	static boolean distant(Matrix4f view, Matrix4f projection, int height, int length) {
+		float nearest = -view.m32() - 64 * Math.max(0, view.m02())
+				- height * Math.max(0, view.m12()) - length * Math.max(0, view.m22());
+		float scale = (float) Math.sqrt(view.m02()*view.m02() + view.m12()*view.m12() + view.m22()*view.m22());
+		return scale > 0 && nearest >= scale * 16 * (2 + 64 * Math.max(1, projection.m11() / 1.42f));
+	}
+
 	private void drawAssembly(Level level, GiantSprocketBlockEntity sp, GiantLayout l, float partial, PoseStack ps, VertexConsumer vc, int light, int overlay, boolean fast, boolean coarse) {
 		GiantDamage dmg = sp.damage();
-		GiantLoopCache cache = loops.computeIfAbsent(sp, key -> new GiantLoopCache());
+		GiantLoopCache cache = loops.get(sp);
+		if (cache == null) {
+			if (loops.size() >= MAX_LOOPS) {
+				var keys = loops.keySet().iterator();
+				if (keys.hasNext()) loops.remove(keys.next());
+			}
+			loops.put(sp, cache = new GiantLoopCache());
+		}
 		cache.size(l.size());
 		double[] lift = cache.lift;
 		boolean[] skip = cache.skip;
 		long now = level.getGameTime();
+		int height = 0, length = 0;
 		for (int i = 0; i < l.size(); i++) {
+			height = Math.max(height, l.y[i] + l.kinds[i].up);
+			length = Math.max(length, l.along[i] + l.kinds[i].along);
 			lift[i] = 0;
 			if (l.kinds[i] == GiantKind.ROAD && level.isLoaded(l.roots[i]) && level.getBlockEntity(l.roots[i]) instanceof GiantRoadBlockEntity rb)
 				lift[i] = roadLift(rb, partial);
@@ -124,6 +155,18 @@ public class GiantTrackRenderer<T extends BlockEntity> implements BlockEntityRen
 		double belt = sp.beltPx(partial);
 		ps.pushPose();
 		frame(ps, sp.getBlockPos(), l.dir, l.originAlong, l.originLat, l.originY);
+		if (fast) {
+			Matrix4f projection = RenderSystem.getProjectionMatrix();
+			view.set(RenderSystem.getModelViewMatrix()).mul(ps.last().pose());
+			if (view.isAffine() && view.determinant3x3() > 1e-8f && GiantBoxMesh.perspective(projection)) {
+				// Leave room for suspension travel, detached wheel halves and falling links.
+				if (!clip.set(projection).mul(view).testAab(-48, -48, -48, 112, height*16+48, length*16+48)) {
+					ps.popPose();
+					return;
+				}
+				coarse = distant(view, projection, height*16, length*16);
+			}
+		}
 		for (int i = 0; i < l.size(); i++) {
 			GiantKind k = l.kinds[i];
 			if (skip[i]) {

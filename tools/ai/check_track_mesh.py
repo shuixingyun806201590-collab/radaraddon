@@ -106,7 +106,8 @@ class Check{
   var mv = new Matrix4f().translation(0,0,-30).rotateXYZ(a*.21f,a*.48f,a*.91f);
   var eye = new Matrix4f(mv).invert().getTranslation(new Vector3f());
   var actual = new VertexConsumer();cached.draw(pose,actual,33,13,.2f,.3f,.4f,1,mv,projection);
-  for (int pass=0;pass<3;pass++){
+  // Three direct draws, one capture, two replays at each new camera orientation.
+  for (int pass=0;pass<6;pass++){
    var again=new VertexConsumer();
    cached.drawCached(leaders[0],pose,again,33,13,.2f,.3f,.4f,1,mv,projection);
    if(actual.n!=again.n)throw new AssertionError("leaf count");

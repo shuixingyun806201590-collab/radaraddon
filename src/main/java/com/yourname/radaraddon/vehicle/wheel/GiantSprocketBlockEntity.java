@@ -53,7 +53,7 @@ public class GiantSprocketBlockEntity extends KineticBlockEntity {
 	private final List<BlockPos> assigned = new ArrayList<>();
 	/** 客户端：履带行驶距离 px（上一 tick / 本 tick，画面插值）。 */
 	private double beltPx, lastBeltPx;
-	private boolean indexed;
+	private int indexed;
 
 	// ---- GT-1 R1 损伤 ----
 	private final GiantDamage damage = new GiantDamage();
@@ -132,7 +132,11 @@ public class GiantSprocketBlockEntity extends KineticBlockEntity {
 	@Override
 	public void tick() {
 		super.tick();
-		if (level == null || !isMaster()) return;
+		if (level == null) return;
+		if (!isMaster()) {
+			if (reportedShip != 0 || indexed != 0) releaseRow();
+			return;
+		}
 		if (level.isClientSide) {
 			clientTick();
 			return;
@@ -530,9 +534,9 @@ public class GiantSprocketBlockEntity extends KineticBlockEntity {
 	// ---- 客户端 ----
 
 	private void clientTick() {
-		if (!indexed && layout != null) {
+		if (indexed != GiantClientIndex.generation() && layout != null) {
 			GiantClientIndex.register(worldPosition, layout);
-			indexed = true;
+			indexed = GiantClientIndex.generation();
 		}
 		lastBeltPx = beltPx;
 		lastVisPhase = visPhase;
@@ -573,34 +577,41 @@ public class GiantSprocketBlockEntity extends KineticBlockEntity {
 		return h;
 	}
 
-	/** 卸载 / 拆掉（SmartBlockEntity.setRemoved 是 final，走 invalidate）：客户端注销整条画的登记。 */
 	private void reportDrive() {
 		long id = disabledRow && level instanceof ServerLevel && VsPhysics.isLiveLevel(level)
 				? VsPhysics.shipId(VsPhysics.shipAt(level, worldPosition)) : 0;
 		if (id != reportedShip) clearReport();
 		if (id > 0) {
-			TrackRowWatch.report(id, worldPosition.asLong(), true);
+			TrackRowWatch.report(id, worldPosition.asLong(), level.dimension());
 			reportedShip = id;
 		}
 	}
 
 	private void clearReport() {
-		if (reportedShip > 0) TrackRowWatch.report(reportedShip, worldPosition.asLong(), false);
+		if (reportedShip > 0) TrackRowWatch.report(reportedShip, worldPosition.asLong(), null);
 		reportedShip = 0;
+	}
+
+	/** 主块移除、换角色与区块卸载都要撤销原有登记。 */
+	private void releaseRow() {
+		clearReport();
+		if (level != null && level.isClientSide) {
+			if (indexed == GiantClientIndex.generation()) GiantClientIndex.unregister(worldPosition);
+			com.yourname.radaraddon.client.TrackEffects.remove(this);
+			indexed = 0;
+		}
 	}
 
 	@Override
 	public void onChunkUnloaded() {
-		clearReport();
+		releaseRow();
 		super.onChunkUnloaded();
 	}
 
 	@Override
 	public void invalidate() {
-		clearReport();
+		releaseRow();
 		super.invalidate();
-		if (level != null && level.isClientSide) GiantClientIndex.unregister(worldPosition);
-		indexed = false;
 	}
 
 	@Override
@@ -630,10 +641,7 @@ public class GiantSprocketBlockEntity extends KineticBlockEntity {
 		if (!Objects.equals(next, layout)) {
 			layout = next;
 			seenHp = -1;   // 摆法变了（拆 / 加部件）耐久总数跟着变，不算中弹
-			if (level != null && level.isClientSide) {
-				GiantClientIndex.unregister(worldPosition);
-				indexed = false;
-			}
+			if (level != null && level.isClientSide) releaseRow();
 		}
 		if (tag.contains("GiantDmg")) {
 			if (clientPacket) damage.sync(tag.getCompound("GiantDmg"), layout,

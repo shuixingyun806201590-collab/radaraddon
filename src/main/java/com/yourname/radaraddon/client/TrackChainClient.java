@@ -30,6 +30,9 @@ public final class TrackChainClient {
 
 	private TrackChainClient() {}
 
+	static void clear() { CHAINS.clear(); }
+	static void remove(TrackBlockEntity lead) { CHAINS.remove(lead); }
+
 	/**
 	 * 排尾格：推进这一排的上段状态，把 {@code ys / zs / rots}（{@link TrackLoop#links} 的输出，右侧坐标、未减静止高度）里的上段板挪到
 	 * 下垂 / 抖的位置。{@code us} = 渲染器求环带用的各格减震 px（0 = 车头格）。

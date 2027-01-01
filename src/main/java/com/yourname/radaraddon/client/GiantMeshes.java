@@ -25,6 +25,11 @@ public final class GiantMeshes {
 	private GiantMeshes() {
 	}
 
+	static void clear() {
+		CACHE.clear();
+		MISSING.clear();
+	}
+
 	@Nullable
 	public static GiantMesh get(String name) {
 		GiantMesh m = CACHE.get(name);

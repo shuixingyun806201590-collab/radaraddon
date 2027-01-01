@@ -221,17 +221,35 @@ public final class TrackDriveFx {
 		return ship == null ? local : VsPhysics.pointToWorld(ship, local, true);
 	}
 
+	private static void stop(TrackDriveState st) {
+		if (st.engineSound != null) st.engineSound.requestStop();
+		if (st.throttleSound != null) st.throttleSound.requestStop();
+		if (st.clatterSound != null) st.clatterSound.requestStop();
+	}
+
+	static void clear() {
+		SHIPS.values().forEach(TrackDriveFx::stop);
+		SHIPS.clear();
+	}
+
 	@SubscribeEvent
 	public static void clientTick(TickEvent.ClientTickEvent e) {
 		if (e.phase != TickEvent.Phase.END) return;
 		Minecraft mc = Minecraft.getInstance();
 		if (mc.level == null) {
-			SHIPS.clear();
+			clear();
 			return;
 		}
 		long now = mc.level.getGameTime();
-		SHIPS.values().removeIf(st -> now - st.seen > 60 || now < st.seen);
-		for (TrackDriveState st : SHIPS.values()) {
+		// Each active row reports once a tick. Removing one of several rows must not mute its siblings.
+		var states = SHIPS.values().iterator();
+		while (states.hasNext()) {
+			TrackDriveState st = states.next();
+			if (now < st.seen || now - st.seen > 3) {
+				stop(st);
+				states.remove();
+				continue;
+			}
 			st.shiftKick *= 0.82;
 			st.hitPulse *= 0.86;
 		}

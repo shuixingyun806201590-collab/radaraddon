@@ -4,6 +4,8 @@ import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.yourname.radaraddon.init.ModParticles;
+import com.yourname.radaraddon.vehicle.wheel.GiantClientIndex;
+import com.yourname.radaraddon.vehicle.wheel.GiantSprocketBlockEntity;
 import com.yourname.radaraddon.vehicle.wheel.TrackBlock;
 import com.yourname.radaraddon.vehicle.wheel.TrackBlockEntity;
 import com.yourname.radaraddon.vehicle.wheel.TrackPose;
@@ -301,12 +303,12 @@ public final class TrackEffects {
 	@SubscribeEvent
 	public static void clientTick(TickEvent.ClientTickEvent e) {
 		if (e.phase == TickEvent.Phase.START) spent = 0;
-		else if (Minecraft.getInstance().getOverlay() == null) TrackRenderer.prepareTemplates();
+		else if (Minecraft.getInstance().level != null && Minecraft.getInstance().getOverlay() == null) TrackRenderer.prepareTemplates();
 	}
 
 	@SubscribeEvent
 	public static void unload(LevelEvent.Unload e) {
-		if (e.getLevel().isClientSide()) clear();
+		if (e.getLevel() instanceof net.minecraft.client.multiplayer.ClientLevel) clear();
 	}
 
 	@SubscribeEvent
@@ -314,7 +316,25 @@ public final class TrackEffects {
 		clear();
 	}
 
-	private static void clear() {
+	public static void remove(TrackBlockEntity cell) {
+		STATES.remove(cell);
+		TrackPlateCache.remove(cell);
+		TrackChainClient.remove(cell);
+	}
+
+	public static void remove(GiantSprocketBlockEntity master) {
+		GiantTrackRenderer.remove(master);
+	}
+
+	/** Client thread, including the apply phase of resource reload. */
+	public static void clear() {
+		GiantClientIndex.clear();
+		GiantTrackRenderer.clear();
+		TrackChainClient.clear();
+		TrackPlateCache.clear();
+		TrackRenderer.clear();
+		TrackDriveFx.clear();
+		spent = 0;
 		java.util.Arrays.fill(MARKS, null);
 		head = 0;
 		size = 0;
