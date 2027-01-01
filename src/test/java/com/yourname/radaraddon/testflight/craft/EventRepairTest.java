@@ -2,6 +2,8 @@ package com.yourname.radaraddon.testflight.craft;
 
 import com.yourname.radaraddon.cannon.AircraftCannonProfile;
 import com.yourname.radaraddon.cannon.CannonAmmo;
+import com.yourname.radaraddon.radionet.AirSupportCatalog;
+import com.yourname.radaraddon.radionet.AirdropCatalog;
 import org.junit.Test;
 import static org.junit.Assert.*;
 
@@ -26,6 +28,26 @@ public class EventRepairTest {
             if(i<heavy)assertEquals(1,h.thrustScale(),0);
             else if(i<killed)assertTrue(h.thrustScale()>=.55 && h.thrustScale()<=.75);
         }
+    }
+
+    @Test public void nativeTransportsReachBothSmokeStagesBeforeLoss() {
+        String lift=AirSupportCatalog.model(AirSupportCatalog.SHUTTLE);
+        for(String key:new String[]{AirdropCatalog.BLUEPRINT,lift,lift+"-2",AirSupportCatalog.BLUEPRINTS.get(AirSupportCatalog.SHUTTLE)}){
+            double scale=AiAirframes.cannonScale(key);
+            assertEquals(.5,scale,0);
+            assertEquals(scale,AiAirframes.cannonScale("default:"+key),0);
+            var h=new AirframeHealth();
+            double amount=AircraftCannonProfile.TWIN.airframeDamage(CannonAmmo.HEI)*scale;
+            for(int i=1;i<=26;i++){
+                h.cannonHit(i,amount);
+                assertEquals(i>=8 && i<16,h.light());
+                assertEquals(i>=16 && i<26,h.heavy());
+                assertEquals(i==26,h.destroyed());
+            }
+        }
+        assertEquals(1,AiAirframes.cannonScale(""),0);
+        assertEquals(1,AiAirframes.cannonScale(lift+"-escort"),0);
+        assertEquals(1,AiAirframes.cannonScale("other:"+lift),0);
     }
 
     @Test public void burstBanksOnlyTheLargestEstimate() {

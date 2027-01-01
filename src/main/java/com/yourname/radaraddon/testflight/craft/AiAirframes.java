@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.testflight.craft;
 
+import com.yourname.radaraddon.ai.AiInfoName;
 import com.yourname.radaraddon.ai.tac.*;
 import com.yourname.radaraddon.arena.TaovAiBridge;
 import com.yourname.radaraddon.campaign.*;
@@ -8,6 +9,8 @@ import com.yourname.radaraddon.combat.ShipDamageKind;
 import com.yourname.radaraddon.compat.taov.*;
 import com.yourname.radaraddon.deadlystrike.DsAirPilotClaim;
 import com.yourname.radaraddon.munitions.AiCombatMass;
+import com.yourname.radaraddon.radionet.AirSupportCatalog;
+import com.yourname.radaraddon.radionet.AirdropCatalog;
 import com.yourname.radaraddon.vehicle.wheel.AircraftLanding;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import java.util.HashSet;
@@ -18,9 +21,12 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
 
-/** Loaded airframes only. Controller rosters supply ids, never enumerate the shipyard. */
+/** Loaded airframes only. Track roster members and previously hit aircraft without enumerating the shipyard. */
 public final class AiAirframes {
     private static final ConcurrentHashMap<Long,AiAirframes> ACTIVE=new ConcurrentHashMap<>();
+    private static final String LIFT=AirSupportCatalog.model(AirSupportCatalog.SHUTTLE);
+    private static final String LIFT_ALT=LIFT+"-2";
+    private static final String SHUTTLE=AirSupportCatalog.BLUEPRINTS.get(AirSupportCatalog.SHUTTLE);
     private static final Set<Long> DOWN=ConcurrentHashMap.newKeySet();
     static {VsPhysics.onShipPooled(id->{ACTIVE.remove(id);DOWN.remove(id);});}
     private final AircraftLanding landing=new AircraftLanding();
@@ -42,7 +48,7 @@ public final class AiAirframes {
         if(lease!=null && lease.owner==TaovPilotOwner.SHIP)return false;
         long t=level.getGameTime();
         return (lease!=null || DsAirPilotClaim.driven(id,t) || DsAirPilotClaim.driven(id,t-1)
-                || TacRoster.flies(id)) && !TaovAiBridge.pooled(id);
+                || TacRoster.flies(id) || TaovAllyIff.isAircraft(level,id)) && !TaovAiBridge.pooled(id);
     }
 
     private static AiAirframes state(ServerLevel level,long id){
@@ -58,7 +64,10 @@ public final class AiAirframes {
         if(hull==null)return false;
         var a=state(level,unit.shipId);
         if(a.landing.tickFlight(level,hull,unit.shipId))return true;
-        a.smoke(hull,unit.hp/unit.kind.hp);
+        // Supply flights already spawn with extra HP. Normalize smoke only, not damage a second time.
+        double full=unit.kind.hp;
+        if(unit.kind==CampaignKind.HELI && "SUPPLY".equals(unit.task))full*=CampaignSiege.TRANSPORT_HP;
+        a.smoke(hull,unit.hp/full);
         return false;
     }
 
@@ -67,12 +76,20 @@ public final class AiAirframes {
         return health;
     }
 
+    static double cannonScale(String blueprint){
+        if(blueprint==null || blueprint.isEmpty())return 1;
+        String name=blueprint.startsWith("default:")?blueprint.substring(8):blueprint;
+        return AirdropCatalog.BLUEPRINT.equalsIgnoreCase(name) || LIFT.equalsIgnoreCase(name)
+                || LIFT_ALT.equalsIgnoreCase(name) || SHUTTLE.equalsIgnoreCase(name)
+                ? 1.0/CampaignSiege.TRANSPORT_HP : 1;
+    }
+
     static void hit(ServerLevel level,long id,long now,ShipDamageKind kind,double amount,UUID owner,long source){
         Object hull=VsPhysics.loadedShipById(level,id);
         if(hull==null || down(id))return;
         var a=state(level,id);
         var hp=a.health(hull);
-        if(kind==null)hp.cannonHit(now,amount);
+        if(kind==null)hp.cannonHit(now,amount*cannonScale(AiInfoName.of(hull)));
         else hp.damage(now,kind==ShipDamageKind.MASS_FRACTION,amount);
         a.owner=owner;
         a.source=source;
@@ -87,6 +104,8 @@ public final class AiAirframes {
             ids.addAll(GaRoster.active());
             ids.addAll(HeliRoster.active());
             DsAirPilotClaim.collect(now,ids);
+            // Native flights have no roster entry between hits. Recheck ownership and loading below.
+            for(var a:ACTIVE.values())if(a.level==level)ids.add(a.id);
             for(var lease:TaovPilotAuthority.leases(TaovAirFlightBridge.worldKey(level)))
                 if(lease.owner!=TaovPilotOwner.SHIP)ids.add(lease.shipId);
             for(long id:ids){

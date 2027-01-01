@@ -42,7 +42,7 @@ public final class CampaignSiege {
     static String blueprint(int type,long contact){String alt=BLUEPRINT_ALT[type];return alt!=null&&Math.floorMod(contact,2L)==1?alt:BLUEPRINT[type];}
     static final String TRANSPORT="default:ch53-2",TRANSPORT_OLD="default:ch53"; // ch53-2: the ch53 turned to the common layout (nose +Z, jets forward; 10-24 it flew sideways)
     /** The transport's campaign hit points as a multiple of a helicopter's. */
-    static final int TRANSPORT_HP=2;
+    public static final int TRANSPORT_HP=2;
     static final int AIR_SLOTS=2,BOMBER_SLOTS=1,CD_STEP=15;
     /** 券池：每守住一波 5000，第 5 波 15000（按本波在节点内的时长分）。 */
     static final int WAVE_POOL=5000,FINAL_POOL=15000;
