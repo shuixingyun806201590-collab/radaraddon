@@ -22,6 +22,11 @@ package com.yourname.radaraddon.vehicle.wheel;
 public final class TrackCrush {
 	/** 朝墙速度门槛 m/s：慢慢顶着墙不算撞。 */
 	public static final double SPEED_MIN = 0.5;
+	public static final double GIANT_SPEED_MIN = .08, GIANT_PUSH_MIN = .05;
+
+	static boolean moving(double speed, boolean giant, boolean pushing) {
+		return Double.isFinite(speed) && (giant ? speed >= (pushing ? GIANT_PUSH_MIN : GIANT_SPEED_MIN) : speed > SPEED_MIN);
+	}
 	/** 硬度上限（destroySpeed）：石头 1.5、石砖 1.5、圆石 2、铁块 5、黑曜石 50 → 铁块以上永远不碎。 */
 	public static final double HARDNESS_MAX = 4.0;
 	/** 墙最厚几层还碾得动（再厚 = 土堆 / 山坡 / 厚墙）。主线程量厚度量到这个 + 1 为止。 */
@@ -98,13 +103,21 @@ public final class TrackCrush {
 	 * 出力条件 gap &lt; vn·dt 再放宽方块碰撞箱多出的那一点）→ null。轮子接地本身传 gap = 0（已经碰着）。只算数，不读写任何方块。
 	 */
 	public static TrackCrushCandidate candidate(WheelBodyState b, WheelVec point, WheelVec normal, double gap, double dt, long nanos) {
+		return candidate(b, point, normal, gap, dt, nanos, false);
+	}
+
+	public static TrackCrushCandidate candidate(WheelBodyState b, WheelVec point, WheelVec normal, double gap, double dt, long nanos, boolean giant) {
+		return candidate(b, point, normal, gap, dt, nanos, giant, false);
+	}
+
+	static TrackCrushCandidate candidate(WheelBodyState b, WheelVec point, WheelVec normal, double gap, double dt, long nanos, boolean giant, boolean pushing) {
 		if (b == null || point == null || !point.finite() || !wall(normal)) return null;
 		WheelVec v = b.pointVelocity(point);
 		double vn = -v.dot(normal);
-		if (!(vn > SPEED_MIN) || !v.finite()) return null;
+		if (!moving(vn, giant, pushing) || !v.finite()) return null;
 		if (gap > 0 && !(gap < vn * dt + HULL_LEAD)) return null;
 		int[] c = cell(point, normal);
-		return new TrackCrushCandidate(c[0], c[1], c[2], point, normal, v, vn, b.mass(), nanos);
+		return new TrackCrushCandidate(c[0], c[1], c[2], point, normal, v, vn, b.mass(), nanos, giant, pushing);
 	}
 
 	/**
@@ -128,7 +141,7 @@ public final class TrackCrush {
 	/** 同上，GT-1 R2 按档次（巨型履带墙可以更厚）。 */
 	public static boolean eligible(TrackCrushBlock b, TrackCrushTier tier) {
 		return b != null && b.loaded() && !b.onShip() && !b.air() && !b.fluid() && !b.blockEntity() && b.solid() && !b.guarded()
-				&& b.hardness() >= 0.0 && b.hardness() <= (b.fragile() ? 5.0 : HARDNESS_MAX)
+				&& b.hardness() >= 0.0 && b.hardness() <= (tier == TrackCrushTier.NORMAL && b.fragile() ? 5.0 : HARDNESS_MAX)
                 && b.thick() >= 1 && b.thick() <= (b.terrain() || b.fragile() ? 1 : tier.thickMax());
 	}
 
@@ -155,7 +168,10 @@ public final class TrackCrush {
 	public static double specific(TrackCrushBlock[] up, int count, double mass, TrackCrushTier tier) {
 		boolean thin = thin(up, count);
 		double e = 0.0;
-		for (int k = 0; k < count; k++) e += up[k].hardness() * (thin ? THIN_LOSS : weight(up[k].thick()) * J_PER_KG);
+		for (int k = 0; k < count; k++) {
+			double loss = tier == TrackCrushTier.GIANT && up[k].fragile() ? .000003 : thin ? THIN_LOSS : weight(up[k].thick()) * J_PER_KG;
+			e += up[k].hardness() * loss;
+		}
 		if (!thin) e *= REF_MASS / Math.max(MASS_MIN, Math.min(tier.massMax(), mass));
 		return e;
 	}
@@ -185,7 +201,7 @@ public final class TrackCrush {
 
 	/**
 	 * 判定：整车质量 mass kg、朝墙速度 u m/s、接触那格往上的方块事实 up（up[0] = 接触那格）。整列一起（接触那格不合格 = 0 格 = 不拆）；
-	 * u ≤ {@link #SPEED_MIN} 一律不拆。单层：过门槛就拆；两 / 三层：E = ½ m u² ≥ C = m × {@link #specific} 才拆。碾完剩 √(u² − 2C/m)。
+	 * 普通档 u ≤ {@link #SPEED_MIN} 不拆。单层：过门槛就拆；两 / 三层：E = ½ m u² ≥ C = m × {@link #specific} 才拆。碾完剩 √(u² − 2C/m)。
 	 */
 	public static TrackCrushVerdict decide(double mass, double u, TrackCrushBlock[] up) {
 		return decide(mass, u, up, TrackCrushTier.NORMAL);
@@ -193,8 +209,19 @@ public final class TrackCrush {
 
 	/** 同上，GT-1 R2 按档次（巨型履带：更厚的墙、更高的列、车重上限更高）。 */
 	public static TrackCrushVerdict decide(double mass, double u, TrackCrushBlock[] up, TrackCrushTier tier) {
+		return decide(mass, u, up, tier, false);
+	}
+
+	static TrackCrushVerdict decide(double mass, double u, TrackCrushBlock[] up, TrackCrushTier tier, boolean pushing) {
 		int count = column(up, tier);
-		boolean moving = mass > 0 && Double.isFinite(mass) && u > SPEED_MIN && Double.isFinite(u);
+		boolean giant = tier == TrackCrushTier.GIANT;
+		// Creeping under power may clear loose fittings, never the masonry above them.
+		if (giant && count > 0 && up[0].fragile()) {
+			int n = 1;
+			while (n < count && up[n].fragile()) n++;
+			count = n;
+		}
+		boolean moving = mass > 0 && Double.isFinite(mass) && moving(u, giant, pushing && count > 0 && up[0].fragile());
 		double cost = count > 0 && mass > 0 && Double.isFinite(mass) ? specific(up, count, mass, tier) * mass : 0.0;
 		double energy = moving ? 0.5 * mass * u * u : 0.0;
 		boolean crush = moving && count > 0 && (thin(up, count) || energy >= cost);

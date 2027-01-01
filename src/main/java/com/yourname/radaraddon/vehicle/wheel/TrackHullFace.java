@@ -13,15 +13,16 @@ public final class TrackHullFace {
 
 	public final TrackHullShape shape;
 	/** 采的是车头面（true，前进）还是车尾面（倒车）。 */
-	public final boolean front;
+	public final boolean front, pushing;
 	public final int ox, oy, oz, nx, ny, nz;
 	private final long[] bits;
 	/** 采样时间（System.nanoTime）：物理线程不用过期的（{@link TrackCrush#STALE_NANOS}）。 */
 	public final long nanos;
 
-	private TrackHullFace(TrackHullShape shape, boolean front, int ox, int oy, int oz, int nx, int ny, int nz, long[] bits, long nanos) {
+	private TrackHullFace(TrackHullShape shape, boolean front, int ox, int oy, int oz, int nx, int ny, int nz, long[] bits, long nanos, boolean pushing) {
 		this.shape = shape;
 		this.front = front;
+		this.pushing = pushing;
 		this.ox = ox;
 		this.oy = oy;
 		this.oz = oz;
@@ -45,10 +46,14 @@ public final class TrackHullFace {
 	 * 里每一格问一次 {@link TrackCrushWorld#solid}。太慢 / 船形没有 / 外框超 {@link #GRID_MAX} 且缩到一格也装不下 → null。
 	 */
 	public static TrackHullFace sample(TrackHullShape shape, WheelBodyState pose, TrackCrushWorld w, long nanos) {
+		return sample(shape, pose, w, nanos, false, false);
+	}
+
+	static TrackHullFace sample(TrackHullShape shape, WheelBodyState pose, TrackCrushWorld w, long nanos, boolean giant, boolean pushing) {
 		if (shape == null || pose == null || w == null) return null;
 		WheelVec fwd = shape.heading(pose, true);
 		double along = pose.vel().dot(fwd);
-		if (!(Math.abs(along) > TrackCrush.SPEED_MIN)) return null;
+		if (!TrackCrush.moving(Math.abs(along), giant, pushing)) return null;
 		boolean front = along > 0;
 		double[] pts = shape.world(pose, front);
 		if (pts.length < 3) return null;
@@ -79,7 +84,7 @@ public final class TrackHullFace {
 				int idx = (i * ny + j) * nz + k;
 				bits[idx >> 6] |= 1L << (idx & 63);
 			}
-			return new TrackHullFace(shape, front, ox, oy, oz, nx, ny, nz, bits, nanos);
+			return new TrackHullFace(shape, front, ox, oy, oz, nx, ny, nz, bits, nanos, pushing);
 		}
 	}
 }

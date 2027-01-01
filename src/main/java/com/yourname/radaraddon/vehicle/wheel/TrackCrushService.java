@@ -2,6 +2,7 @@ package com.yourname.radaraddon.vehicle.wheel;
 
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.campaign.CampaignScars;
+import com.yourname.radaraddon.vehicle.building.StructureCollapseService;
 import com.yourname.radaraddon.vs2.VsCarried;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import com.yourname.radaraddon.vs2.VsWheelInducer;
@@ -227,13 +228,16 @@ public final class TrackCrushService {
 		AABB box = VsPhysics.worldBounds(ship);
 		VsWheelInducer ind = VsPhysics.wheelControllerIfPresent(ship);
 		// G R2：判定 / 墙段 / 冷却都在纯 Java 的 TrackCrushPlan（离线仿真同一份），这里只照着拆
-		TrackCrushPlan plan = TrackCrushPlan.plan(new TrackCrushLevel(level), q, tick, list, System.nanoTime(), box == null ? Double.NaN : box.maxY,
+		TrackCrushLevel view = new TrackCrushLevel(level);
+		TrackCrushPlan plan = TrackCrushPlan.plan(view, q, tick, list, System.nanoTime(), box == null ? Double.NaN : box.maxY,
 				ind == null ? null : ind.hullShape(), ind == null ? null : ind.lastState(), TreeFellService.allowance(tick),
 				TreeFellService.cellAllowance(tick));
 		for (int[] c : plan.breaks) {
 			BlockPos p = new BlockPos(c[0], c[1], c[2]);
-			CampaignScars.noteBreak(level, p, level.getBlockState(p));
-			level.destroyBlock(p, false);
+			var state = level.getBlockState(p);
+			boolean breach = plan.giantBreak(c) && view.structure(p, state);
+			CampaignScars.noteBreak(level, p, state);
+			if (level.destroyBlock(p, false) && breach) StructureCollapseService.breach(level, p, tick);
 		}
 		// TC-1 碾树：整棵树同一 tick 拿掉、换成一个倒下的树实体（拆前同样记战役疤）
 		boolean treeMissed = false;

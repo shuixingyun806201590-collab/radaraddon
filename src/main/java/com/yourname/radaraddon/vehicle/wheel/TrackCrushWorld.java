@@ -5,6 +5,9 @@ package com.yourname.radaraddon.vehicle.wheel;
  * 游戏里是 {@link TrackCrushLevel}（服务端主线程、只读已加载区块、不为查询去加载）；离线测试用解析方块世界，同一份判定代码。
  */
 public interface TrackCrushWorld {
+	/** 巨型档单独识别薄型构件。离线世界可直接提供已分类的方块事实。 */
+	default TrackCrushWorld giantView() { return this; }
+
 	/** 这一格的区块已加载。 */
 	boolean loaded(int x, int y, int z);
 

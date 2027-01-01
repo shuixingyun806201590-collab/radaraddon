@@ -19,11 +19,11 @@ import com.yourname.radaraddon.vehicle.tree.TreeWorld;
  * TR-6 G / G R1 / G R2 服务端主线程一艘船一 tick 的碾压安排（纯 Java：方块事实走 {@link TrackCrushWorld}，冷却记在
  * {@link TrackCrushQueue}；游戏里 {@link TrackCrushService} 照着拆，离线仿真同一份）。顶层类，结果不可变。
  * <ol>
- *   <li>候选（履带接地 / 车体正面）按朝墙速度 u 从快到慢；过期、斜擦（u ≤ {@link TrackCrush#SPEED_MIN}）的不看；</li>
+ *   <li>候选（履带接地 / 车体正面）按朝墙速度 u 从快到慢；过期、未达到本档门槛的不看；</li>
  *   <li>候选 → 墙朝车那一层的那一格（{@link #resolve}）；</li>
  *   <li>G R2 墙段：同一层墙面上、车运动方向那一面（车体 + 两排履带，{@link TrackHullShape}）离这层墙不超过 {@link #SEGMENT_REACH}
  *       的每个横向位置，在车那一面的高度范围里找最低一格朝车露着的墙（{@link #segment}）——履带和中间车体前面那段是同一段；</li>
- *   <li>每列照 G / G R1 判（{@link TrackCrush#decide}：整车质量、同一个 u）；一段里<b>每一列都碾得动</b>才整段拆，有一列碾不动
+ *   <li>巨型档逐列破拆，受阻列仅禁止补速。普通档一段里<b>每一列都碾得动</b>才整段拆，有一列碾不动
  *       （太厚 / 天然土堆 / 黑曜石 / 方块实体 / 保护区 / 冷却中还立着）就整段都不拆（用户 10-30：两边碾开中间推不倒没有意义）；</li>
  *   <li>拆掉的总代价 ΣC 从最快那段扣速度 √(u² − 2ΣC/m)（扣光就停）；还有一段没拆动就不补速度（车还被它顶着）。</li>
  * </ol>
@@ -42,8 +42,9 @@ public final class TrackCrushPlan {
 	/** 车那一面已经越过这层墙面多深 m 的采样点还算（贴着 / 稍微压进去）。 */
 	public static final double SEGMENT_BEHIND = 1.0;
 
-	/** 本 tick 要拆的格 {x, y, z}，按执行顺序（每列从上往下、每行从后往前）。 */
+	/** 本 tick 要拆的格，前三项为坐标，巨型档另带标记。 */
 	public final List<int[]> breaks;
+	public boolean giantBreak(int[] cell) { return cell.length > 3 && cell[3] == 1; }
 	/** 下一 tick 补的速度 {dx, dz, 接触点 x, y, z, 目标朝墙速度, 撞墙时朝墙速度}；null = 不补。 */
 	public final double[] impulse;
 	/** 判了几段、拆了几段。 */
@@ -87,19 +88,20 @@ public final class TrackCrushPlan {
 	 * 同上，TC-1 审查 L2 再加 {@code cellBudget} = 这次还能推多少格（{@code TreeFellService.cellAllowance}）：剩余 &gt; 0 才认下一棵，认了扣掉整棵格数
 	 * （一次至多超出一棵）。
 	 */
-	public static TrackCrushPlan plan(TrackCrushWorld w, TrackCrushQueue q, long tick, List<TrackCrushCandidate> list, long nowNanos,
+	public static TrackCrushPlan plan(TrackCrushWorld source, TrackCrushQueue q, long tick, List<TrackCrushCandidate> list, long nowNanos,
 			double shipTop, TrackHullShape shape, WheelBodyState pose, int treeBudget, int cellBudget) {
 		List<int[]> breaks = new ArrayList<>();
 		List<TreeFall> fells = new ArrayList<>();
 		int[] trees = {treeBudget, cellBudget};
-		if (w == null || q == null || list == null || list.isEmpty()) return new TrackCrushPlan(breaks, null, 0, 0, false);
+		if (source == null || q == null || list == null || list.isEmpty()) return new TrackCrushPlan(breaks, null, 0, 0, false);
+		TrackCrushWorld giantView = null;
 		List<double[]> order = new ArrayList<>(list.size());
 		for (int i = 0; i < list.size(); i++) {
 			TrackCrushCandidate c = list.get(i);
 			if (nowNanos - c.nanos() > TrackCrush.STALE_NANOS) continue;  // 主线程卡了：车早不在那儿了
 			double u = TrackCrush.approach(c.vn(), c.velocity(), TrackCrush.axis(c.normal()));
 			// 斜着擦过墙面（沿真墙面法线的分量不到门槛）不算撞：不判、不冷却、不算"还被顶着"
-			if (u > TrackCrush.SPEED_MIN) order.add(new double[]{u, i});
+			if (TrackCrush.moving(u, c.giant(), c.pushing())) order.add(new double[]{u, i});
 		}
 		order.sort((a, b) -> a[0] != b[0] ? Double.compare(b[0], a[0]) : Long.compare(list.get((int) a[1]).key(), list.get((int) b[1]).key()));
 		Set<Long> gone = new HashSet<>(), judged = new HashSet<>();
@@ -109,6 +111,8 @@ public final class TrackCrushPlan {
 		int segments = 0, crushed = 0;
 		for (double[] e : order) {
 			TrackCrushCandidate c = list.get((int) e[1]);
+			if (c.giant() && giantView == null) giantView = source.giantView();
+			TrackCrushWorld w = c.giant() ? giantView : source;
 			double u = e[0];
 			int[] d = TrackCrush.axis(c.normal());
 			int[] cell = resolve(w, gone, c.x(), c.y(), c.z(), c.point().y, d);
@@ -165,37 +169,45 @@ public final class TrackCrushPlan {
 				if (bases.isEmpty()) continue;
 			}
 			boolean cooling = false;
-			for (int[] b : bases) cooling |= q.cooling(TrackCrush.key(b[0], b[1], b[2]), tick);
+			if (!c.giant()) for (int[] b : bases) cooling |= q.cooling(TrackCrush.key(b[0], b[1], b[2]), tick);
 			if (cooling) {
 				held = true;  // 刚判过没拆动、还立着（冷却不续期：顶着反复弹的小撞击不把它一直续下去）
 				continue;
 			}
-			boolean ok = true;
+			TrackCrushTier tier = c.giant() ? TrackCrushTier.GIANT : TrackCrushTier.NORMAL;
+			boolean rejected = false;
 			List<TrackCrushBlock[]> cols = new ArrayList<>(bases.size());
 			List<TrackCrushVerdict> verdicts = new ArrayList<>(bases.size());
 			for (int[] b : bases) {
-				q.cool(TrackCrush.key(b[0], b[1], b[2]), tick);
-				if (!ok) continue;
-				TrackCrushTier tier = c.giant() ? TrackCrushTier.GIANT : TrackCrushTier.NORMAL;   // GT-1 R2
+				long baseKey = TrackCrush.key(b[0], b[1], b[2]);
+				if (c.giant() && q.cooling(baseKey, tick)) {
+					held = true;
+					continue;
+				}
+				if (!c.giant() || u >= TrackCrush.GIANT_SPEED_MIN) q.cool(baseKey, tick);
+				if (rejected) continue;
 				TrackCrushBlock[] up = column(w, gone, b, d, shipTop, tier);
-				TrackCrushVerdict v = TrackCrush.decide(c.mass(), u, up, tier);
-				cols.add(up);
-				verdicts.add(v);
-				if (!v.crush()) ok = false;
+				TrackCrushVerdict v = TrackCrush.decide(c.mass(), u, up, tier, c.pushing());
+				boolean ok = v.crush();
                 // Thickness alone says nothing about the material or protection of the rear layers.
                 for (int k=0; ok && k<v.count(); k++) {
                     for (int j=1; j<up[k].thick(); j++) {
                         TrackCrushBlock back = w.block(b[0]+j*d[0],b[1]+k,b[2]+j*d[1],1);
-                        if (!TrackCrush.eligible(back,tier)) { ok=false; break; }
+                        if (!TrackCrush.eligible(back,tier) || c.giant() && back.terrain()) { ok=false; break; }
                     }
                 }
+				if (!ok) {
+					held = true;
+					rejected = !c.giant();
+					continue;
+				}
+				bases.set(cols.size(), b);
+				cols.add(up);
+				verdicts.add(v);
 			}
-			if (!ok) {
-				held = true;
-				continue;
-			}
-			// 整段拆：每列从上往下、每行这一行几层拆几层（G R1：两 / 三层的墙整块撞穿），从后往前
-			for (int i = 0; i < bases.size(); i++) {
+			if (rejected || cols.isEmpty()) continue;
+			// 合格列从上往下、每行从后往前。
+			for (int i = 0; i < cols.size(); i++) {
 				int[] b = bases.get(i);
 				TrackCrushBlock[] up = cols.get(i);
 				TrackCrushVerdict v = verdicts.get(i);
@@ -204,11 +216,11 @@ public final class TrackCrushPlan {
 						int x = b[0] + d[0] * j, y = b[1] + k, z = b[2] + d[1] * j;
 						long key = TrackCrush.key(x, y, z);
 						if (!gone.add(key)) continue;
-						breaks.add(new int[]{x, y, z});
+						breaks.add(c.giant() ? new int[]{x, y, z, 1} : new int[]{x, y, z});
 						q.cool(key, tick);
 					}
 				}
-				if (c.giant() && v.count() > 0 && !up[v.count()-1].fragile()) fell(w, gone, q, tick, b, up[v.count() - 1], v.count(), breaks);
+				if (c.giant() && v.count() > 0 && up[v.count() - 1].tree()) fell(w, gone, q, tick, b, up, v.count(), breaks);
 				spent += v.cost();
 			}
 			crushed++;
@@ -261,26 +273,25 @@ public final class TrackCrushPlan {
 		return TREE_FELL;
 	}
 
-	/** GT-1 R3 巨型档一列拆到顶后，正上方同样的方块（同硬度、合格、不是天然地形）接着往上拆至多这么多格（R4 起常量在 {@link TrackCrush#FELL_MAX}）。 */
+	/** 巨型档接触树干后，向上下各延伸的最大格数。 */
 	public static final int FELL_MAX = TrackCrush.FELL_MAX;
 
-	/**
-	 * GT-1 R3 巨型档"整根倒"（用户 11-16 真实地形离线：树干只拆接触那一段——车体正面在甲板高度撞断，下面那截树桩留在两排履带中间的
-	 * 车底下、上面那截悬在空中，车在不平的地上一颠甲板就挂上去，车体碾压只采车头那一面 → 卡死）：拆掉的这一列往上（最上那格 {@code top}
-	 * 之上）、往下（最下那格之下）连续同硬度、合格（{@link TrackCrush#eligible} 巨型档、厚 1 层）、非天然地形的格一起拆，各至多
-	 * {@link #FELL_MAX} 格（树干整根倒、到地面的土为止；墙同料的上下段一起塌，不留悬空 / 车底下的一截）。不另算代价。
-	 */
-	static void fell(TrackCrushWorld w, Set<Long> gone, TrackCrushQueue q, long tick, int[] b, TrackCrushBlock top, int count, List<int[]> breaks) {
-		if (top == null || top.terrain()) return;
+	/** 仅延伸连续树干。上下层建筑是否坍塌由承重检查决定，不能按墙面硬度直接删列。 */
+	static void fell(TrackCrushWorld w, Set<Long> gone, TrackCrushQueue q, long tick, int[] b, TrackCrushBlock[] column, int count, List<int[]> breaks) {
+		TrackCrushBlock top = column[count - 1];
+		for (int k = 0; k < count; k++) {
+			TrackCrushBlock part = column[k];
+			if (!part.tree() || part.terrain() || part.fragile() || part.hardness() != top.hardness()) return;
+		}
 		for (int dir = 1; dir >= -1; dir -= 2) {
 			for (int k = 0; k < FELL_MAX; k++) {
 				int y = dir > 0 ? b[1] + count + k : b[1] - 1 - k;
 				long key = TrackCrush.key(b[0], y, b[2]);
 				if (gone.contains(key) || !w.solid(b[0], y, b[2])) break;
 				TrackCrushBlock up = w.block(b[0], y, b[2], 1);
-				if (up.terrain() || up.fragile() || up.hardness() != top.hardness() || !TrackCrush.eligible(up, TrackCrushTier.GIANT)) break;
+				if (!up.tree() || up.terrain() || up.fragile() || up.hardness() != top.hardness() || !TrackCrush.eligible(up, TrackCrushTier.GIANT)) break;
 				gone.add(key);
-				breaks.add(new int[]{b[0], y, b[2]});
+				breaks.add(new int[]{b[0], y, b[2], 1});
 				q.cool(key, tick);
 			}
 		}
@@ -407,9 +418,14 @@ public final class TrackCrushPlan {
 		for (int k = 0; k < up.length; k++) {
 			int y = b[1] + k;
 			if (k > 0 && !(y < shipTop)) break;
-			up[k] = gone.contains(TrackCrush.key(b[0], y, b[2]))
-					? new TrackCrushBlock(true, false, true, false, false, false, 0.0, 0, false, false)
-					: w.block(b[0], y, b[2], thickness(w, gone, b[0], y, b[2], d, tier));
+			if (gone.contains(TrackCrush.key(b[0], y, b[2]))) break;
+			int depth = thickness(w, gone, b[0], y, b[2], d, tier);
+			up[k] = w.block(b[0], y, b[2], depth);
+			// A floor running into the wall can look infinitely thick. Only bite its exposed front cell.
+			if (tier == TrackCrushTier.GIANT && depth > tier.thickMax() && !up[k].terrain() && !up[k].tree()
+					&& w.loaded(b[0] + d[0] * tier.thickMax(), y, b[2] + d[1] * tier.thickMax())) {
+				up[k] = w.block(b[0], y, b[2], 1);
+			}
 			if (!TrackCrush.eligible(up[k], tier)) break;  // 不合格这一列就到它下面为止，再往上不用读
 		}
 		return up;
