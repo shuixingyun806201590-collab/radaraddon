@@ -75,6 +75,12 @@ public final class ContinentGuide {
 	ContinentGuide(int version, long seed, double[] xs, double[] zs, double x0, double z0, int nx, int nz, float cell, float[] coast, float[] ero,
 			float[] vb, float[] tb, float[] lift, float[] slide, float[] rx, float[] rz, float[] rw, float[] rl, int[] reachStart, ContinentLake[] lakes,
 			ContinentTrunkNet saved, boolean plan) {
+		this(version,seed,xs,zs,x0,z0,nx,nz,cell,coast,ero,vb,tb,lift,slide,rx,rz,rw,rl,reachStart,lakes,saved,plan,null);
+	}
+
+	ContinentGuide(int version, long seed, double[] xs, double[] zs, double x0, double z0, int nx, int nz, float cell, float[] coast, float[] ero,
+			float[] vb, float[] tb, float[] lift, float[] slide, float[] rx, float[] rz, float[] rw, float[] rl, int[] reachStart, ContinentLake[] lakes,
+			ContinentTrunkNet saved, boolean plan, ContinentGuideBuilder.Ground survey) {
 		if (!readable(version)) throw new IllegalArgumentException("unsupported continent guide version " + version);
 		this.version = version; this.lakes = lakes.clone(); this.lakeIndex = new ContinentLakeIndex(this.lakes);
 		double maxReach = 0;
@@ -114,7 +120,7 @@ public final class ContinentGuide {
 			for (int z = Math.max(0, iz0); z <= Math.min(nz - 1, iz1); z++)
 				for (int x = Math.max(0, ix0); x <= Math.min(nx - 1, ix1); x++) near[z * nx + x] = true;
 		}
-		trunks = plan && version == VERSION ? TrunkPlanner.plan(this) : saved;
+		trunks = plan && version == VERSION ? TrunkPlanner.plan(this, survey) : saved;
 	}
 
 	private int bucket(double x, double z) {

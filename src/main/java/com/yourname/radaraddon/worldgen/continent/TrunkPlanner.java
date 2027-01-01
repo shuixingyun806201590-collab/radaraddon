@@ -5,7 +5,7 @@ import java.util.Arrays;
 import java.util.List;
 import static java.lang.Math.*;
 
-/** One survey of the finished hydrology. All costs are guide samples, never generator or chunk requests. */
+/** One survey of the finished hydrology. Route costs use guide samples. Only shortlisted dry cuts need raw height columns. */
 final class TrunkPlanner {
     private static final int STEP=32, HUB=2048, SIDE=19, BAND=2*SIDE+1;
     private final ContinentGuide g;
@@ -13,14 +13,22 @@ final class TrunkPlanner {
     private final double[] water=new double[6];
     private final List<TrunkRoute> routes=new ArrayList<>();
 
-    private TrunkPlanner(ContinentGuide guide) {
+    private final ContinentGuideBuilder.Ground survey;
+    private static final int MAX_COLUMNS=1024;
+
+    private TrunkPlanner(ContinentGuide guide, ContinentGuideBuilder.Ground survey) {
         g=guide;
+        this.survey=survey;
         // Select the same cores as the published guide, without caching this provisional layout
         // or selecting lookout sites before the alignments exist.
         wonders=new WonderLayout(guide,true);
     }
 
-    static ContinentTrunkNet plan(ContinentGuide guide) { return new TrunkPlanner(guide).build(); }
+    static ContinentTrunkNet plan(ContinentGuide guide) { return plan(guide,null); }
+
+    static ContinentTrunkNet plan(ContinentGuide guide,ContinentGuideBuilder.Ground survey) {
+        return new TrunkPlanner(guide,survey).build();
+    }
 
     private ContinentTrunkNet build() {
         int cols=(int)ceil(g.nx*g.cell/HUB), rows=(int)ceil(g.nz*g.cell/HUB);
@@ -64,6 +72,7 @@ final class TrunkPlanner {
             if(connect(x,z,a,b)) join(group,a,b);
             else blocked[a]=true;
         }
+        if(survey!=null) surveyCuts();
         // Share the highest necessary approach at each junction before interpolating either mode.
         for(int pass=0;pass<=routes.size();pass++) {
             boolean raised=false;
@@ -140,7 +149,20 @@ final class TrunkPlanner {
         }
         TrunkRoute route=new TrunkRoute(a,b,x,z,y,nx,nz);
         if(!route.crossings(wet,bottom,openWater,wonders)) return false;
+        if(survey!=null) route.markDry(g,wet);
         routes.add(route);
         return true;
+    }
+
+    private void surveyCuts() {
+        // Bound the entire map, including the four rail checks per candidate. Assign slots
+        // in alignment order before submitting work so worker count cannot affect the map.
+        int[] xs=new int[MAX_COLUMNS],zs=new int[MAX_COLUMNS],heights=new int[MAX_COLUMNS+1];
+        int n=0;
+        for(TrunkRoute route:routes) n=route.stations(xs,zs,n,MAX_COLUMNS-128);
+        var columns=java.util.stream.IntStream.range(0,n);
+        if(java.util.concurrent.ForkJoinTask.inForkJoinPool()) columns=columns.parallel();
+        columns.forEach(k->heights[k+1]=survey.top(xs[k],zs[k]));
+        for(TrunkRoute route:routes) n=route.arches(heights,survey,MAX_COLUMNS-n)+n;
     }
 }

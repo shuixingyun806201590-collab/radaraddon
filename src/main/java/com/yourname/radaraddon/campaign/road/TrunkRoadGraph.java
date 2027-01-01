@@ -53,7 +53,7 @@ public final class TrunkRoadGraph {
         int z=target.z0()+(int)Math.round(t*(target.z1()-target.z0()));
         int y=target.height(x,z),length=(int)Math.ceil(Math.hypot(site.x-x,site.z-z));
         int run = Math.max(Math.abs(site.x-x), Math.abs(site.z-z));
-        if(length<8 || length>300 || Math.abs(ground-y)*4>Math.max(0,run-10)) return;
+        if(length<100 || length>300 || Math.abs(ground-y)*4>Math.max(0,run-10)) return;
         double[] water=new double[6];
         // A short alignment ends perpendicular to the through road. Never cut across a track,
         // abutment, wet channel or a second road to reach it.

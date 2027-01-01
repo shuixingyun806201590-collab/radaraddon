@@ -21,7 +21,7 @@ final class TrunkSurface {
             if(road==null && rail==null) continue;
             int ground=chunk.getHeight(Heightmap.Types.OCEAN_FLOOR_WG,x&15,z&15);
             if(ground<chunk.getMinBuildHeight()) continue;
-            int bank=(int)Math.round(ContinentShaping.trunkTop(guide,x,z,ground));
+            int bank=(int)Math.round(ContinentTrunkNet.earthwork(road,rail,x,z,ground));
             if(ground!=bank) {
                 Block top=chunk.getBlockState(p.set(x,ground,z)).getBlock();
                 if(top!=Blocks.SAND && top!=Blocks.GRAVEL && top!=Blocks.GRASS_BLOCK) top=Blocks.GRASS_BLOCK;
@@ -47,7 +47,13 @@ final class TrunkSurface {
         }
         int y=s.height(x,z),side=Math.abs(across);
         if(side>s.half()) return false;
-        if(elevated) {
+        if(elevated || y>ground+1) {
+            int station=Math.floorMod(s.station()+along,28);
+            if(!elevated && (station<=1 || station==27)) {
+                for(int h=ground+1;h<y-2;h++) {
+                    if(side<=1 || h>=y-4 && side<s.half()) put(chunk,p,x,h,z,Blocks.LIGHT_GRAY_CONCRETE);
+                }
+            }
             put(chunk,p,x,y-2,z,Blocks.POLISHED_ANDESITE);
             put(chunk,p,x,y-1,z,Blocks.STONE_BRICKS);
         }

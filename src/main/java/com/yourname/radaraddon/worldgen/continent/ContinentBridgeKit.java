@@ -212,7 +212,7 @@ public final class ContinentBridgeKit {
         // The two fans mirror each other. Clip the exact line against a column's half-cell
         // boundaries rather than sampling once per metre (steep inner stays would break apart).
         int reach = span.pierAlong(0) - 1;
-        int stays = Math.max(3, Math.min(12, reach / 4));
+        int stays = Math.max(4, Math.min(12, reach / 7));
         for (int i = 1; i <= stays; i++) {
             int arm = 5 + (int) Math.round((reach - 5.0) * i / stays);
             if (dist > arm) continue;

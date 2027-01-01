@@ -154,14 +154,21 @@ public final class ContinentTrunkNet {
 
     double bank(int x,int z,double top) {
         TrunkSegment road=nearest(x,z,32,false),rail=nearest(x,z,32,true);
-        if(road==null && rail==null) return top;
-        boolean fly=flyover(road,rail,x,z);
-        if(fly) rail=null;
+        // The surface mesh includes elevated approaches. Only the feet touch the terrain.
+        if(rail!=null && rail.span()==null && paved(rail,x,z)) return rail.height(x,z);
+        if(road!=null && road.span()==null && paved(road,x,z)) return road.height(x,z);
+        return earthwork(road,rail,x,z,top);
+    }
+
+    static double earthwork(TrunkSegment road,TrunkSegment rail,int x,int z,double top) {
+        if(flyover(road,rail,x,z)) rail=null;
         double a=weight(road,x,z),b=weight(rail,x,z);
         if(a+b==0) return top;
         double yr=a==0 ? 0 : road.height(x,z),yt=b==0 ? 0 : rail.height(x,z);
         double blend=a==1 ? yr : b==1 ? yt : (yr*a+yt*b)/(a+b);
-        return top+(blend-top)*Math.max(a,b);
+        // Ease high approaches off the ground instead of building vertical walls at both abutments.
+        double rise=blend-top;
+        return top+rise*Math.max(a,b)*(1-ContinentShaping.smoothstep(5,15,rise));
     }
 
     static boolean flyover(TrunkSegment road,TrunkSegment rail,int x,int z) {

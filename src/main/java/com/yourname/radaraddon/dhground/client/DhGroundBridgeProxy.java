@@ -16,7 +16,7 @@ final class DhGroundBridgeProxy {
     private TrunkBridgeSpan span;
     private int length, deck, half, base;
     private double dx, dz;
-    private int quads;
+    private int quads, spacing = 1;
 
     DhGroundBridgeProxy(DhGroundProxyGeometry page) { this.page = page; }
 
@@ -36,7 +36,14 @@ final class DhGroundBridgeProxy {
             if (distance <= 4608 * 4608) order[count++] = (long)distance << 32 | i;
         }
         Arrays.sort(order, 0, count);
-        for (int i = 0; i < count && page.bridgeRoom(); i++) build(bridges[(int)order[i]]);
+        for (int i = 0; i < count && page.bridgeRoom(); i++) {
+            // Avoid stacking several subpixel stays or truss diagonals into one pixel.
+            // The silhouette, towers, piers, and last stay remain at the same coordinates.
+            long distance2 = order[i] >>> 32;
+            spacing = distance2 > 3000*3000 ? 3 : distance2 > 1500*1500 ? 2 : 1;
+            build(bridges[(int)order[i]]);
+        }
+        spacing = 1;
     }
 
     int build(TrunkBridgeSpan s) {
@@ -87,9 +94,10 @@ final class DhGroundBridgeProxy {
                 beam(x, base, side*7, x, deck-4, side*7, 3.5, 0x969795);
                 for (int dir = -1; dir <= 1; dir += 2) {
                     int run = Math.min(length/4 - 2, dir < 0 ? x : length - x);
-                    for (int k = 1; k <= 6; k++) {
-                        int y = deck + 32 + 4*k;
-                        beam(x, y, side*2, x + dir*run*k/6, deck+.5, side*6, .53, 0xd5cfc2);
+                    int count = spacing == 1 ? 6 : spacing == 2 ? 4 : 3;
+                    for (int k = 1; k <= count; k++) {
+                        int y = deck + 32 + 24*k/count;
+                        beam(x, y, side*2, x + dir*run*k/count, deck+.5, side*6, .53, 0xd5cfc2);
                     }
                 }
             }
@@ -132,7 +140,8 @@ final class DhGroundBridgeProxy {
 
     private void truss() {
         piers(10);
-        int panels = Math.min((MAX_QUADS-quads-2)/2, Math.max(2, (length+3)/7));
+        int pitch = 7*spacing;
+        int panels = Math.min((MAX_QUADS-quads-2)/2, Math.max(4, (length+pitch/2)/pitch));
         for (int side = -1; side <= 1; side += 2) {
             int r = side*half;
             beam(0, deck+9, r, length, deck+9, r, 1.55, STEEL);

@@ -35,6 +35,12 @@ final class DhGroundMeshPart {
 
 	/** 64 bits of a part's vertex bytes (CRC32 and Adler32 of them, and their length): the same only for the same bytes, but by chance 2^-64. */
 	static long hash(java.nio.ByteBuffer bytes) {
+		// Hash the same attribute bytes that the indexed path compares. The builder reuses
+		// storage and leaves the byte after the normal untouched, including unindexed parts.
+		if (bytes.remaining() % 32 == 0) {
+			if (bytes.isReadOnly()) bytes = java.nio.ByteBuffer.allocate(bytes.remaining()).put(bytes.duplicate()).flip();
+			for (int i = bytes.position() + 27; i < bytes.limit(); i += 32) bytes.put(i, (byte) 0);
+		}
 		java.util.zip.CRC32 crc = new java.util.zip.CRC32();
 		java.util.zip.Adler32 adler = new java.util.zip.Adler32();
 		crc.update(bytes.duplicate());

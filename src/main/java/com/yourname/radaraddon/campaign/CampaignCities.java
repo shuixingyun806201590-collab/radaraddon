@@ -668,7 +668,7 @@ public final class CampaignCities {
                 var road=trunks.roadNear(x,z,radius+300);
                 if(road==null)return 0;
                 double dist=Math.sqrt(road.distance2(x,z));
-                if(dist<radius+12)return -1;
+                if(dist<radius+100)return -1;
                 double t=road.projection(x,z);
                 for(int i=0;i<dist;i+=6) {
                     int px=x+(int)Math.round((road.x0()+t*(road.x1()-road.x0())-x)*i/dist);

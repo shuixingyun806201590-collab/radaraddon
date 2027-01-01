@@ -56,6 +56,25 @@ public class ContinentBridgeChunkTest {
         }
     }
 
+    @Test public void highApproachKeepsTheValleyOpenAndSupportsTheDeck() {
+        Blocks.STONE.defaultBlockState().initCache();
+        var s=new TrunkSegment(0,8,64,8,125,131,0,false,null);
+        var g=TrunkNetworkTest.flat(new ContinentTrunkNet(java.util.List.of(s)));
+        var c=chunk(1,0);
+        var p=new BlockPos.MutableBlockPos();
+        for(int x=16;x<32;x++) for(int z=0;z<16;z++)
+            c.setBlockState(p.set(x,65,z),Blocks.STONE.defaultBlockState(),false);
+        assertTrue(TrunkSurface.place(c,g));
+        for(int x=16;x<32;x++) {
+            int deck=s.height(x,8);
+            assertEquals(deck,ContinentShaping.trunkTop(g,x,8,65),0);
+            assertFalse(c.getBlockState(p.set(x,deck,8)).isAir());
+            assertFalse(c.getBlockState(p.set(x,deck-2,8)).isAir());
+            assertEquals(Math.abs(x-28)>1,c.getBlockState(p.set(x,80,8)).isAir());
+            assertTrue(c.getBlockState(p.set(x,80,15)).isAir());
+        }
+    }
+
     private static ProtoChunk chunk(int cx,int cz) {
         var result = new ProtoChunk(new ChunkPos(cx,cz), UpgradeData.EMPTY,
                 LevelHeightAccessor.create(-64,384),biomes,null);

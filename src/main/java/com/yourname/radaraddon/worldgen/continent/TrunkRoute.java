@@ -33,7 +33,9 @@ final class TrunkRoute {
             int relief=min(y[i],y[j])-level;
             boolean gorge=relief>=24 && span>=60 && span<=120;
             for(int k=i;k<j;k++) if(openWater[k]) gorge=false;
-            int clearance=!gorge && span>=90?65:10;
+            // Only the navigable main span needs shipping clearance. A short rail truss
+            // over a stream shares its road alignment, not a deep-water approach ramp.
+            int clearance=!gorge && span>=110?65:10;
             int deck=max(max(y[i],y[j]),level+clearance);
             if(deck>245) return false;
             for(int k=i;k<=j;k++) y[k]=deck;
@@ -51,6 +53,62 @@ final class TrunkRoute {
             for(int k=i;k<=i+3;k++)y[k]=h;
             i+=3;
         }
+        return true;
+    }
+
+    private int[] samples;
+
+    void markDry(ContinentGuide g,int[] wet) {
+        for(int i=1;i+3<last;i++) {
+            double erosion=g.erosion(x[i],z[i]);
+            if(erosion<-.38 || erosion>-.06 || g.lift(x[i],z[i])>20 || !dryChord(i,wet)) continue;
+            if(samples==null) samples=new int[last+1];
+            for(int k=i;k<=i+3;k++) samples[k]=-1;
+        }
+    }
+
+    int stations(int[] xs,int[] zs,int n,int limit) {
+        if(samples==null) return n;
+        for(int i=1;i<last;i++) if(samples[i]<0 && n<limit) {
+            xs[n]=x[i]; zs[n]=z[i]; samples[i]=++n;
+        }
+        return n;
+    }
+
+    int arches(int[] heights,ContinentGuideBuilder.Ground survey,int limit) {
+        if(samples==null) return 0;
+        int used=0;
+        for(int i=1;i<last;i++) samples[i]=samples[i]>0?heights[samples[i]]:Integer.MIN_VALUE;
+        for(int i=1;i+3<last && used+4<=limit;i++) {
+            if(min(min(samples[i],samples[i+3]),min(samples[i+1],samples[i+2]))<0 || relief(samples,i)<24) continue;
+            if(!dryChord(i,null)) continue;
+            used+=4;
+            if(surveyArch(i,samples,survey)) i+=3;
+        }
+        return used;
+    }
+
+    boolean dryChord(int i,int[] wet) {
+        for(int k=i-1;k<=i+3;k++) if((wet!=null && wet[k]!=0) || end[k]!=0) return false;
+        for(int k=1;k<=2;k++)
+            if(hypot(x[i+k]-x[i]-(x[i+3]-x[i])*k/3.,z[i+k]-z[i]-(z[i+3]-z[i])*k/3.)>2) return false;
+        return true;
+    }
+
+    static int relief(int[] heights,int i) {
+        return min(heights[i],heights[i+3])-min(heights[i+1],heights[i+2]);
+    }
+
+    boolean surveyArch(int i,int[] road,ContinentGuideBuilder.Ground survey) {
+        int[] rail=new int[4];
+        for(int k=0;k<4;k++) rail[k]=survey.top(x[i+k]+(int)round(nx*18),z[i+k]+(int)round(nz*18));
+        int drop=min(relief(road,i),relief(rail,0));
+        int deck=max(max(road[i],road[i+3]),max(rail[0],rail[3]));
+        int low=min(min(road[i],road[i+3]),min(rail[0],rail[3]));
+        if(drop<24 || deck>245 || deck-low>14) return false;
+        end[i]=i+3;
+        depth[i]=drop;
+        for(int k=i;k<=i+3;k++) y[k]=deck;
         return true;
     }
 

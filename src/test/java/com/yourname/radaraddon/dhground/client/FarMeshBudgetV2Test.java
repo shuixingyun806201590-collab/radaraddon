@@ -42,6 +42,23 @@ public class FarMeshBudgetV2Test {
             assertTrue(DhGroundUploadPacer.budget(1_000_000,spent)<=1_000_000);
     }
 
+    @Test public void partReuseIgnoresOnlyTheSkippedNormalPadding() {
+        var bytes=java.nio.ByteBuffer.allocateDirect(4+6*32+8);
+        bytes.position(4).limit(4+6*32);
+        long clean=DhGroundMeshPart.hash(bytes);
+        for (int i=0;i<6;i++) bytes.put(4+i*32+27,(byte)(i+1));
+        assertEquals(clean,DhGroundMeshPart.hash(bytes.asReadOnlyBuffer()));
+        assertEquals(clean,DhGroundMeshPart.hash(bytes));
+        assertEquals(4,bytes.position());
+        assertEquals(4+6*32,bytes.limit());
+        for (int i=0;i<6;i++) assertEquals(0,bytes.get(4+i*32+27));
+        for (int attribute:new int[]{26,28}) {
+            bytes.put(4+attribute,(byte)1);
+            assertNotEquals(clean,DhGroundMeshPart.hash(bytes));
+            bytes.put(4+attribute,(byte)0);
+        }
+    }
+
     @Test public void actualUploadedVerticesReduceFlatLandWithoutClippingPeaks() {
         short[] heights=new short[LATTICE*LATTICE], corners=new short[CORNERS*CORNERS];
         Arrays.fill(heights,(short)90);
