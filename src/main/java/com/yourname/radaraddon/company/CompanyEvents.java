@@ -25,6 +25,7 @@ public final class CompanyEvents {
         } catch (RuntimeException e) {
             RadarAddonMod.LOGGER.error("[Strike] photo tick failed", e);
         }
+        DailyMissionSpawner.tick(event.getServer().overworld());
         if ((event.getServer().getTickCount() % 20) != 0) {
             com.yourname.radaraddon.company.tech.WorldTechOps.wakeIfDue(event.getServer());
             return;
@@ -65,6 +66,7 @@ public final class CompanyEvents {
 
     @SubscribeEvent
     public static void onServerStopping(ServerStoppingEvent event) {
+        DailyMissionSpawner.stop(event.getServer().overworld());
         StrikePhotoService.clear();
         StrikeHooks.setActive(0);
         com.yourname.radaraddon.campaign.CampaignStrikeFlak.clear();

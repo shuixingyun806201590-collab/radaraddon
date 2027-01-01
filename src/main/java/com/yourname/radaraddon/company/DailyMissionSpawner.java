@@ -1,0 +1,171 @@
+package com.yourname.radaraddon.company;
+
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.campaign.CampaignIntel;
+import com.yourname.radaraddon.campaign.DailyMissionActors;
+import com.yourname.radaraddon.company.strike.StrikeContractData;
+import com.yourname.radaraddon.company.strike.StrikePhotoService;
+import com.yourname.radaraddon.company.strike.StrikeTarget;
+import com.yourname.radaraddon.network.CompanyHallActionPacket;
+import com.yourname.radaraddon.network.ExtNetwork;
+import com.yourname.radaraddon.network.MissionContactPacket;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.phys.Vec3;
+import java.util.List;
+import java.util.UUID;
+
+public final class DailyMissionSpawner {
+    private DailyMissionSpawner() {}
+
+    static void start(ServerLevel l, DailyMission m) {
+        var data = CompanySavedData.get(l);
+        var b = new MissionSpawnLedger(m.id,m.acceptedBy,m.x,m.z,l.getGameTime());
+        data.ledgers.put(m.id,b);
+        if (!m.kind.fighter()) {
+            int x=m.x, z=m.z, r=40;
+            var target = m.strike == null ? new StrikeTarget(-1,m.region,m.kind.title(),"D-1",x,z,56,
+                    new int[]{x-r,x+r,x+r,x-r},new int[]{z-r,z-r,z+r,z+r},
+                    x-48,z-48,96,72,m.id.getLeastSignificantBits()) : m.strike.target;
+            m.strike = new StrikeContractData(target,b.start,m.deadline);
+            m.strike.acceptedBy = b.owner;
+        }
+        MissionTickets.set(l,b,true,false);
+        data.setDirty();
+    }
+
+    static boolean failed(CompanySavedData data, DailyMission m) {
+        var b = data.ledgers.get(m.id);
+        return b != null && b.failed;
+    }
+
+    static void retire(ServerLevel l, UUID id) {
+        var data = CompanySavedData.get(l);
+        var b = data.ledgers.get(id);
+        if (b == null || b.retired >= 0) return;
+        b.retired = l.getGameTime();
+        MissionTickets.set(l,b,false,false);
+        var sp = l.getServer().getPlayerList().getPlayer(b.owner);
+        if (sp != null) ExtNetwork.sendToClient(sp, new MissionContactPacket(List.of(),false));
+        data.setDirty();
+    }
+
+    static void tick(ServerLevel l) {
+        if (l == null || l.getGameTime() % 5 != 0) return;
+        var data = CompanySavedData.get(l);
+        if (data.ledgers.isEmpty()) return;
+        long now = l.getGameTime();
+        for (var it=data.ledgers.values().iterator();it.hasNext();) {
+            var b = it.next();
+            if (b.cleaned) {
+                if (now - b.retired >= 12000) { it.remove(); data.setDirty(); }
+                continue;
+            }
+            try {
+                var p = data.byPlayer(b.owner);
+                var sp = l.getServer().getPlayerList().getPlayer(b.owner);
+                double distance = Double.POSITIVE_INFINITY;
+                if (sp != null && sp.serverLevel() == l) {
+                    var eye = CampaignIntel.playerPos(sp);
+                    distance = Math.hypot(eye.x - b.x,eye.z - b.z);
+                }
+                if (p == null || !b.missionId.equals(p.activeMissionId)) retire(l,b.missionId);
+                if (b.retired >= 0) {
+                    if (distance > 800 || now - b.retired >= 1200) clean(l,b);
+                } else {
+                    var m = DailyBoard.active(p);
+                    if (m == null) { retire(l,b.missionId); continue; }
+                    run(l,sp,p,m,b,distance);
+                }
+                if (now % 40 == 0 || b.cleaned) data.setDirty();
+            } catch (RuntimeException e) {
+                if (!b.failed || now%600==0) RadarAddonMod.LOGGER.error("Daily operation {} at {},{} failed",b.missionId,b.x,b.z,e);
+                b.failed = true;
+                MissionTickets.set(l,b,false,false);
+            }
+        }
+    }
+
+    private static void run(ServerLevel l, ServerPlayer sp, CompanyProfile p, DailyMission m,
+                            MissionSpawnLedger b, double distance) {
+        long now=l.getGameTime();
+        boolean close = distance <= (m.kind.fighter()?2200:2000);
+        boolean warming = !m.ready && now-b.start < MissionTickets.TIMEOUT;
+        MissionTickets.set(l,b,warming,close);
+        boolean audit = now-b.lastAudit >= 40;
+        if (audit) b.lastAudit=now;
+        boolean urgent=false;
+        if (!m.ready && (warming || close)) {
+            m.loaded=MissionTickets.count(l,b);
+            if (m.loaded == m.total && prepare(l,b,m)) {
+                m.ready=true;
+                urgent=true;
+                MissionTickets.set(l,b,false,close);
+            }
+        }
+        if (m.strike != null && (m.ready || !warming) && m.strike.photoState == StrikeContractData.PHOTO_PENDING
+                && !StrikePhotoService.busy(m.id)) {
+            StrikePhotoService.request(l,p.id,m.id,m.strike.target,b.start);
+            b.photo=true;
+        }
+        if (m.ready && !m.complete && !b.failed) {
+            boolean canSpawn = close && (m.kind!=DailyMissionKind.CAS_FRONTLINE || distance<=1200);
+            if (audit) for (var r : b.records) MissionWorks.inspect(l,r);
+            for (var r : b.records) if (r.mobile() && !r.dead()) {
+                if (r.lost) {
+                    if (audit && DailyMissionActors.remove(l,b.missionId,r.recordId,r.role,r.memory)) r.retry();
+                    continue;
+                }
+                if (r.state==MissionEntityState.PENDING && !canSpawn && !r.memory.getBoolean("started")) continue;
+                Vec3 goal = m.kind==DailyMissionKind.CAP ? new Vec3(b.x,240,b.z) : new Vec3(m.endX, r.pos.y, m.endZ);
+                var v=DailyMissionActors.tick(l,b.missionId,r.recordId,b.owner,r.role,r.targetPos,goal,r.memory,canSpawn);
+                r.pos=v.pos();
+                r.shipId=v.shipId();
+                if (r.memory.hasUUID("entityUuid")) r.entityUuid=r.memory.getUUID("entityUuid");
+                switch (v.state()) {
+                    case "LOST" -> r.lost=true;
+                    case "ARRIVED" -> b.failed=true;
+                    default -> r.observe(MissionEntityState.valueOf(v.state()),v.hp());
+                }
+            }
+        }
+        if (sp != null && (urgent || now - b.lastSync >= 10 || b.lastSync == 0)) {
+            boolean salvo=b.lastSalvo>b.lastSync;
+            b.lastSync=now;
+            ExtNetwork.sendToClient(sp,new MissionContactPacket(MissionContact.forPlayer(sp),salvo));
+            if (urgent || now%100==0) CompanyHallActionPacket.sync(sp,false);
+        }
+    }
+
+    private static boolean prepare(ServerLevel level, MissionSpawnLedger b, DailyMission m) {
+        for (var r : b.records) if (!r.mobile() && !MissionWorks.deploy(level,b,r)) return false;
+        return true;
+    }
+
+    private static void clean(ServerLevel l, MissionSpawnLedger b) {
+        boolean clear=true;
+        for (var it=b.records.iterator();it.hasNext();) {
+            var r=it.next();
+            if (r.mobile()) {
+                if (r.memory.getBoolean("started") && !DailyMissionActors.remove(l,b.missionId,r.recordId,r.role,r.memory)) {
+                    clear=false;
+                    continue;
+                }
+            } else if (!MissionWorks.remove(l,r)) {
+                MissionTickets.set(l,b,true,false);
+                clear=false;
+                continue;
+            }
+            it.remove();
+        }
+        if (clear) {
+            MissionTickets.set(l,b,false,false);
+            b.cleaned=true;
+        }
+    }
+
+    static void stop(ServerLevel l) {
+        if (l == null) return;
+        for (var b : CompanySavedData.get(l).ledgers.values()) MissionTickets.set(l,b,false,false);
+    }
+}

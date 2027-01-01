@@ -58,6 +58,10 @@ public final class StrikePhotoService {
         in.seed = t.seed;
         in.filmCode = t.filmCode();
         in.dateText = "DAY " + (startTick / 24000L + 1);
+        if (t.slot < 0) {
+            JOBS.add(new StrikePhotoJob(generation, companyId, contractId, t, in, null, null, overworld.getSeaLevel()+2));
+            return;
+        }
         var heights = CampaignStrikeSites.heights(overworld, t.slot);
         java.util.concurrent.CompletableFuture<CityPlan> plan = null;
         try {
@@ -94,7 +98,7 @@ public final class StrikePhotoService {
         while ((d = DONE.poll()) != null) {
             JOBS.remove(d);
             if (d.generation != generation) continue;
-            StrikeOps.photoReady(server, d);
+            if (!com.yourname.radaraddon.company.DailyOrders.photo(server, d)) StrikeOps.photoReady(server, d);
         }
     }
 

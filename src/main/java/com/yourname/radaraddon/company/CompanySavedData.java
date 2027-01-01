@@ -18,6 +18,7 @@ public class CompanySavedData extends SavedData {
 
     public static final String DATA_NAME = "radaraddon_company";
 
+    public final Map<UUID, MissionSpawnLedger> ledgers = new java.util.LinkedHashMap<>();
     public final Map<UUID, CompanyProfile> companies = new HashMap<>();
     /** player UUID → company id */
     public final Map<UUID, UUID> membership = new HashMap<>();
@@ -147,6 +148,9 @@ public class CompanySavedData extends SavedData {
         ListTag list = new ListTag();
         for (CompanyProfile p : companies.values()) list.add(p.save());
         tag.put("cos", list);
+        ListTag ledgersTag = new ListTag();
+        for (var b : ledgers.values()) ledgersTag.add(b.save());
+        tag.put("missionLedgers", ledgersTag);
         ListTag inv = new ListTag();
         for (Map.Entry<UUID, UUID> e : invites.entrySet()) {
             CompoundTag t = new CompoundTag();
@@ -161,6 +165,12 @@ public class CompanySavedData extends SavedData {
 
     public static CompanySavedData load(CompoundTag tag) {
         CompanySavedData d = new CompanySavedData();
+        for (Tag t : tag.getList("missionLedgers", Tag.TAG_COMPOUND)) {
+            var tagRow = (CompoundTag)t;
+            if (!tagRow.hasUUID("mission") || !tagRow.hasUUID("owner")) continue;
+            var b = MissionSpawnLedger.load(tagRow);
+            d.ledgers.put(b.missionId, b);
+        }
         ListTag list = tag.getList("cos", Tag.TAG_COMPOUND);
         for (int i = 0; i < list.size(); i++) {
             CompanyProfile p = CompanyProfile.load(list.getCompound(i));

@@ -130,6 +130,8 @@ public final class ClientPacketHooks {
          }
       }
       SensorFeedCache.putAirborne(pkt);
+      var picture=SensorFeedCache.getAirborne(pkt.pos);
+      var observed=picture!=null ? picture.targets : pkt.targets;
       com.yourname.radaraddon.AirborneRadarTrace.line("got",
               "client store pos=" + pkt.pos.toShortString()
                       + " powered=" + pkt.powered
@@ -140,7 +142,7 @@ public final class ClientPacketHooks {
       if (screen != null) {
          screen.holdPicture(pkt.pos);
          screen.lastReceivedRadarWorldPos = pkt.radarPos;
-         screen.targets = new ArrayList<>(pkt.targets);
+         screen.targets = new ArrayList<>(observed);
          screen.lockedShipIds = new ArrayList<>(pkt.lockedShipIds);
          screen.primaryLockedId = pkt.primaryLockedId;
          screen.antennaAngle = pkt.antennaAngle;
@@ -166,7 +168,7 @@ public final class ClientPacketHooks {
          }
       }
 
-      HeadTrackRenderer.updateRadarData(pkt.pos, pkt.targets, pkt.lockedShipIds, pkt.candidates, pkt.mode, pkt.headTrackEnabled,
+      HeadTrackRenderer.updateRadarData(pkt.pos, observed, pkt.lockedShipIds, pkt.candidates, pkt.mode, pkt.headTrackEnabled,
               pkt.primaryLockedId, pkt.guidanceMode, pkt.isLocked, pkt.threatDirection, pkt.missileThreatDir,
               pkt.missileThreatActive, pkt.linkedLaserPod != null);
       AirborneRadarAudio.onPacket(pkt);
@@ -179,15 +181,18 @@ public final class ClientPacketHooks {
    }
 
    public static void airborneFcrData(com.yourname.radaraddon.network.AirborneFcrDataPacket pkt) {
+      SensorFeedCache.putAirborneFromFcr(pkt);
       if (Minecraft.getInstance().screen instanceof com.yourname.radaraddon.client.screen.AirborneFcrScreen screen
               && screen.getMenu().getBlockPos().equals(pkt.pos)) {
          screen.accept(pkt);
+         var picture=SensorFeedCache.getAirborne(pkt.pos);
+         if (picture!=null && picture.targets.size()>screen.targets.size())
+            screen.targets=new ArrayList<>(picture.targets);
       }
       if (!pkt.headTrackEnabled) {
          HeadTrackRenderer.deactivateFcrIfMatches(pkt.pos);
       }
       HeadTrackRenderer.updateFcrCache(pkt);
-      SensorFeedCache.putAirborneFromFcr(pkt);
    }
 
    public static void crewBusSync(com.yourname.radaraddon.network.CrewBusSyncPacket pkt) {
@@ -262,7 +267,8 @@ public final class ClientPacketHooks {
          screen.lockRelX = pkt.lockRelX;
          screen.lockRelY = pkt.lockRelY;
          screen.lockRelZ = pkt.lockRelZ;
-         screen.queueContacts = pkt.queueContacts != null ? new java.util.ArrayList<>(pkt.queueContacts) : new java.util.ArrayList<>();
+         var picture=SensorFeedCache.getTracking(pkt.pos);
+         screen.queueContacts=new ArrayList<>(picture!=null ? picture.queueContacts : java.util.List.of());
          screen.inboundContacts = pkt.inboundContacts != null ? new java.util.ArrayList<>(pkt.inboundContacts) : new java.util.ArrayList<>();
          screen.lastReceivedFreqGHz = pkt.freqGHz;
          screen.lastReceivedFeedHpbw = pkt.feedHpbw;

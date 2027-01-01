@@ -9,6 +9,7 @@ import com.yourname.radaraddon.block.entity.SonarBlockEntity;
 import com.yourname.radaraddon.block.entity.SonarContact;
 import com.yourname.radaraddon.block.entity.TrackingRadarBlockEntity;
 import com.yourname.radaraddon.network.FcrSaContact;
+import com.yourname.radaraddon.client.DailyMissionProxy;
 import com.yourname.radaraddon.network.FcrStrikeStatusPacket;
 import com.yourname.radaraddon.network.AirborneRadarDataPacket;
 import com.yourname.radaraddon.network.ScanDataPacket;
@@ -331,6 +332,10 @@ public final class SensorFeedCache {
         f.lockRelY = pkt.lockRelY;
         f.lockRelZ = pkt.lockRelZ;
         f.queueContacts = pkt.queueContacts != null ? new ArrayList<>(pkt.queueContacts) : new ArrayList<>();
+        if (pkt.powered && !pkt.warmingUp && !pkt.coolingDown) {
+            var contacts=DailyMissionProxy.contacts();
+            if (!contacts.isEmpty()) DailyMissionSensors.link(contacts,worldPosOf(pkt.pos),f.queueContacts);
+        }
         f.inboundContacts = pkt.inboundContacts != null ? new ArrayList<>(pkt.inboundContacts) : new ArrayList<>();
         f.band = pkt.radarBand != null ? pkt.radarBand : RadarBand.X;
         f.freqGHz = pkt.freqGHz;
@@ -414,6 +419,8 @@ public final class SensorFeedCache {
         AirborneFeed f = AIRBORNE.computeIfAbsent(pkt.pos.immutable(), AirborneFeed::new);
         f.radarPos = pkt.radarPos != null ? pkt.radarPos : Vec3.ZERO;
         f.targets = new ArrayList<>(pkt.targets);
+        if (pkt.powered && pkt.radarPos!=null)
+            DailyMissionSensors.radar(DailyMissionProxy.contacts(),f.radarPos,f.targets);
         f.lockedShipIds = new ArrayList<>(pkt.lockedShipIds);
         f.primaryLockedId = pkt.primaryLockedId;
         f.missiles = new ArrayList<>(pkt.missiles);
@@ -500,6 +507,8 @@ public final class SensorFeedCache {
         f.displayRange = AirborneDisplayRange.snap(f.displayRange, 0);
         f.radarPos = worldPosOf(pkt.pos);
         f.targets = new ArrayList<>(pkt.targets != null ? pkt.targets : List.of());
+        if (pkt.powered && pkt.paired)
+            DailyMissionSensors.radar(DailyMissionProxy.contacts(),f.radarPos,f.targets);
         f.lockedShipIds = pkt.slaveLock != 0L ? new ArrayList<>(List.of(pkt.slaveLock)) : new ArrayList<>();
         long lock = pkt.slaveLock != 0L ? pkt.slaveLock : pkt.gpsShipId;
         f.primaryLockedId = lock;

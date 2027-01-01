@@ -46,6 +46,26 @@ public final class DhGroundServer {
 	private static final Map<ServerPlayer, DhGroundAsker> ASKERS = new HashMap<>();
 	private static final Map<ResourceKey<Level>, DhGroundWorld> WORLDS = new HashMap<>();
 	/** Read-only server-thread query. Never request a tile or touch the lazy disk-backed store. */
+    /** Small, loaded-only truth patch after construction or retirement. */
+    public static void missionPatch(ServerLevel level, int cx, int cz) {
+        DhGroundWorld world = WORLDS.get(level.dimension());
+        if (world == null) return;
+        long tick = level.getGameTime();
+        int step = DhGroundTruthDisk.LATTICE;
+        for (int i=0; i<2; i++) for (int dx=-1; dx<=1; dx++) for (int dz=-1; dz<=1; dz++) {
+            int x = (Math.floorDiv(cx,step)+dx)*step+i*step/2;
+            int z = (Math.floorDiv(cz,step)+dz)*step+i*step/2;
+            var chunk = level.getChunkSource().getChunkNow(x>>4,z>>4);
+            if (chunk == null) continue;
+            int[] c = DhGroundTruthHeights.read(level, chunk, x, z);
+            if (c == null) continue;
+            long k = DhGroundTruthHeights.key(x, z);
+            world.heights.put(k, new DhGroundTruthHeights.Kept(c[0], c[1], c[2], tick));
+            for (var e : ASKERS.entrySet()) if (e.getKey().level()==level && e.getValue().terrainWorld==world
+                    && e.getValue().columnsToSend.size()<8192) e.getValue().columnsToSend.add(k);
+        }
+    }
+
 	public static int cachedSurface(ServerLevel level, int x, int z) {
 		var world = WORLDS.get(level.dimension());
 		if (world == null || world.maker == null || !world.maker.current(level)) return Integer.MIN_VALUE;
