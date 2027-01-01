@@ -62,7 +62,7 @@ public class FarMeshBudgetV2Test {
             for(int distance:new int[]{0,180,1000,1501,3001,4100}) {
                 int cx=-251,cz=-143-distance;
                 int[] words=DhGroundStayBatch.build(new TrunkBridgeSpan[]{s},cx,cz).words();
-                assertEquals(56*4,words.length);
+                assertEquals(60*4,words.length);
                 assertEquals(19*4,strips(s,distance).length);
                 int at=0;
                 for(int tower=0;tower<2;tower++) {
@@ -77,6 +77,16 @@ public class FarMeshBudgetV2Test {
                         assertEquals(90+h,(short)words[at+2]);
                         assertEquals(92,words[at+2]>>16);
                         assertEquals(j<<24|0xdbdcda,words[at+3]);
+                        at+=4;
+                    }
+                    for (int side : new int[]{-1,1}) {
+                        assertEquals(s.blockX(p,side*7),cx+(short)words[at]);
+                        assertEquals(s.blockZ(p,side*7),cz+(words[at]>>16));
+                        assertEquals(s.blockX(p,side*4),cx+(short)words[at+1]);
+                        assertEquals(s.blockZ(p,side*4),cz+(words[at+1]>>16));
+                        assertEquals(90,(short)words[at+2]);
+                        assertEquals(22,words[at+2]>>16);
+                        assertEquals(7,words[at+3]>>>24);
                         at+=4;
                     }
                 }
@@ -94,7 +104,7 @@ public class FarMeshBudgetV2Test {
         catalogue[8191]=near;
         int[] words=DhGroundStayBatch.build(catalogue,0,0).words();
         assertTrue(words.length*4<=128*1024);
-        assertEquals(0,words.length%(4*28));
+        assertEquals(0,words.length%(4*30));
         assertEquals(110,(short)words[2]);
         int[] flat=DhGroundStayBatch.triangles(words);
         int[] corners={0,1,2,2,1,3};

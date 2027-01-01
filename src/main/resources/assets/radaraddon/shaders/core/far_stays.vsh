@@ -27,6 +27,9 @@ void main() {
     float opacity = mix(1.0, i%2==0 ? 1.0 : 0.0, smoothstep(1350.0,1650.0,d));
     opacity = mix(opacity, i%3==0 ? 1.0 : 0.0, smoothstep(2850.0,3150.0,d));
     opacity *= 1.0-smoothstep(3600.0,4200.0,d);
+    // The inset pier core is depth-tested against the actual shaft and bed.
+    bool pier = i == 7;
+    if (pier) opacity = smoothstep(32.0,64.0,d)*(1.0-smoothstep(512.0,768.0,d));
     if (opacity <= 0.0) {
         gl_Position = vec4(2.0,0.0,0.0,1.0);
         return;
@@ -46,7 +49,7 @@ void main() {
     int corner = expanded == 0 ? gl_VertexID : expanded-1;
     vec4 clip = (corner&1)==0 ? p : q;
     // 0.25 m steel plus a subpixel coverage fringe. The core stays connected at grazing angles.
-    float radius = max(0.30,0.0625*FxViewport.y*abs(ProjMat[1][1])/clip.w);
+    float radius = max(0.30,(pier ? 0.6875 : 0.0625)*FxViewport.y*abs(ProjMat[1][1])/clip.w);
     float side = (corner<2 ? -1.0 : 1.0)*(radius+0.5);
     clip.xy += normal*(2.0*side*clip.w)/FxViewport;
     edge = vec2(side,radius);

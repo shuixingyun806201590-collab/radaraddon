@@ -88,7 +88,7 @@ public final class DhGroundStays {
                         return;
                     }
                 }
-                instances = data.words().length/4;
+                instances = data.words().length/(4*DhGroundStayBatch.PER_TOWER)*DhGroundStayBatch.CABLES;
             }
         }
         if (page != null) FarFxDepth.request();

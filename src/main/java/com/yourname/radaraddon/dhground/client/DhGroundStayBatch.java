@@ -7,8 +7,9 @@ import static com.yourname.radaraddon.worldgen.continent.TrunkBridgeSpan.*;
 /** One 16-byte instance per cable, in tower order. Only rebuilt on catalogue or cell changes. */
 final class DhGroundStayBatch {
     static final int REBUILD = 256;
-    private static final int RADIUS = 4608, FAN = STAYS * 4;
-    private static final int MAX_TOWERS = 8192 / FAN;
+    private static final int RADIUS = 4608;
+    static final int CABLES = STAYS * 4, PER_TOWER = CABLES + 2;
+    private static final int MAX_TOWERS = 8192 / PER_TOWER;
 
     private DhGroundStayBatch() {}
 
@@ -31,13 +32,14 @@ final class DhGroundStayBatch {
             Arrays.sort(keys,0,n);
             n = MAX_TOWERS;
         }
-        int[] words = new int[n*FAN*4];
+        int[] words = new int[n*PER_TOWER*4];
         int used = 0, lo = Integer.MAX_VALUE, hi = Integer.MIN_VALUE;
         for (int k = 0; k < n; ++k) {
             int code = (int)keys[k];
             var s = spans[code >>> 1];
             int p = s.pierAlong(code & 1), deck = s.deckY();
-            lo = Math.min(lo,deck+2);
+            int below = Math.max(-64,deck-Math.max(6,s.depth())-3);
+            lo = Math.min(lo,below);
             hi = Math.max(hi,deck+stayHeight(STAYS-1));
             for (int side = -1; side <= 1; side += 2)
                 for (int dir = -1; dir <= 1; dir += 2)
@@ -48,6 +50,14 @@ final class DhGroundStayBatch {
                         words[used++] = ((deck+h)&65535) | ((deck+2)<<16);
                         words[used++] = (i<<24) | 0xdbdcda;
                     }
+            // A coarse section can omit the short junction above a cutwater.
+            // Keep a narrow core inside each tapered leg until the distant bridge takes over.
+            for (int side = -1; side <= 1; side += 2) {
+                words[used++] = point(s,p,side*7,cx,cz);
+                words[used++] = point(s,p,side*4,cx,cz);
+                words[used++] = (deck&65535) | (below<<16);
+                words[used++] = (7<<24) | 0x595b5a;
+            }
         }
         return new DhGroundObjectQuads.Data(words,lo,hi,true,false);
     }
