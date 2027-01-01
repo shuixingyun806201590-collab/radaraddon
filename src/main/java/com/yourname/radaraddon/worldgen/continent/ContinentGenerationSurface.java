@@ -90,10 +90,16 @@ public final class ContinentGenerationSurface {
 
     /** Called after each carving step. The operation is idempotent and writes only the supplied unfinished chunk. */
     public static void afterCarvers(WorldGenRegion region, ChunkAccess chunk) {
-        TerrainWorldSnapshot snapshot = snapshot(region);
-        if (snapshot == null || chunk.getStatus().isOrAfter(ChunkStatus.FEATURES)) return;
-        WonderSurface.finish(chunk, snapshot);
-        fillWater(chunk, snapshot);
+        afterCarvers(chunk, snapshot(region));
+    }
+
+    static boolean afterCarvers(ChunkAccess chunk, TerrainWorldSnapshot snapshot) {
+        if (snapshot == null || chunk.getStatus().isOrAfter(ChunkStatus.FEATURES)) return false;
+        // Both passes must run. ProtoChunk only maintains the maps associated with its current status.
+        boolean changed = WonderSurface.finish(chunk, snapshot) | fillWater(chunk, snapshot);
+        if (changed) Heightmap.primeHeightmaps(chunk, EnumSet.of(Heightmap.Types.WORLD_SURFACE_WG,
+                Heightmap.Types.OCEAN_FLOOR_WG, Heightmap.Types.WORLD_SURFACE));
+        return changed;
     }
 
     public static boolean fillWater(ChunkAccess chunk, TerrainWorldSnapshot snapshot) {
@@ -139,7 +145,6 @@ public final class ContinentGenerationSurface {
                     || columns.lower(slot - 18, x, z - 1, level) || columns.lower(slot + 18, x, z + 1, level))
                 chunk.markPosForPostprocessing(pos.set(x, level, z));
         }
-        if (changed) Heightmap.primeHeightmaps(chunk, EnumSet.of(Heightmap.Types.WORLD_SURFACE_WG, Heightmap.Types.OCEAN_FLOOR_WG));
         return changed;
     }
 

@@ -206,10 +206,11 @@ final class ContinentCountryside {
         }
     }
 
-    // Survey in local coordinates. h is the uppermost naturally exposed, dry surface, never a canopy.
-    final int[] h = new int[256];
-    final boolean[] soil = new boolean[256];
-    final boolean[] bank = new boolean[256];
+    // Read-only surroundings of the dry survey. Missing columns and river banks stay BLOCKED.
+    static final int PAD = 6, W = 16 + 2 * PAD;
+    private final int[] h = new int[W * W];
+    private final boolean[] soil = new boolean[W * W];
+    final boolean[] bank = new boolean[W * W];
     // Only a V8 site needs a footprint mask for the meadow pass. A failed survey reserves nothing.
     boolean[] used;
     private final Site site;
@@ -225,7 +226,26 @@ final class ContinentCountryside {
         java.util.Arrays.fill(h, BLOCKED);
     }
 
+    int padding(boolean modern) {
+        return switch (site.use) {
+            case QUARRY -> modern ? PAD : 0;
+            case GRAIN, PASTURE -> 1;
+            default -> 0;
+        };
+    }
+
+    private static int index(int x, int z) {
+        return (z + PAD) * W + x + PAD;
+    }
+
+    void sample(int x, int z, int y, boolean fertile) {
+        int i = index(x, z);
+        h[i] = y;
+        soil[i] = fertile;
+    }
+
     private void set(int x, int y, int z, Material material) {
+        if ((x | z) < 0 || x >= 16 || z >= 16) return;
         if (used != null) used[z * 16 + x] = true;
         out.put(bx + x, y, bz + z, material);
     }
@@ -233,7 +253,7 @@ final class ContinentCountryside {
     private boolean level(int x, int z, int rx, int rz, int tolerance, boolean fertile) {
         int lo = Integer.MAX_VALUE, hi = BLOCKED;
         for (int u = x - rx; u <= x + rx; u++) for (int v = z - rz; v <= z + rz; v++) {
-            int i = v * 16 + u;
+            int i = index(u, v);
             if (h[i] == BLOCKED || bank[i] || fertile && !soil[i]) return false;
             hi = max(hi, h[i]);
             lo = min(lo, h[i]);
@@ -263,7 +283,7 @@ final class ContinentCountryside {
             }
         }
         for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
-            int i = x + z * 16, y = h[i];
+            int i = index(x, z), y = h[i];
             if (y == BLOCKED) continue;
             int dx = bx + x - site.x, dz = bz + z - site.z;
             int a = abs(dx), b = abs(dz);
@@ -307,9 +327,13 @@ final class ContinentCountryside {
     }
 
     private boolean gentle(int x, int z, int y) {
-        int i = z * 16 + x;
-        return (x == 0 || abs(y - h[i-1]) <= 1) && (x == 15 || abs(y - h[i+1]) <= 1)
-                && (z == 0 || abs(y - h[i-16]) <= 1) && (z == 15 || abs(y - h[i+16]) <= 1);
+        int i = index(x, z);
+        return gentleStep(h[i-1], y) && gentleStep(h[i+1], y)
+                && gentleStep(h[i-W], y) && gentleStep(h[i+W], y);
+    }
+
+    private static boolean gentleStep(int neighbour, int y) {
+        return neighbour != BLOCKED && abs(y - neighbour) <= 1;
     }
 
     private void parcel(int x, int y, int z, int dx, int dz, long k) {
@@ -332,8 +356,8 @@ final class ContinentCountryside {
         } else if (abs(v) % 34 < 2 || min(sx,sz) == 1) {
             set(x,y,z,Material.TRAIL);
         } else if (u % 9 == 0) {
-            // A contained source only, never pierce a slope or reach across the chunk for its rim.
-            boolean enclosed = x > 0 && z > 0 && x < 15 && z < 15 && level(x,z,1,1,0,true);
+            // The rim is surveyed across chunk boundaries. Only the centre column is written.
+            boolean enclosed = level(x,z,1,1,0,true);
             set(x,y,z,enclosed ? Material.IRRIGATION : Material.TRAIL);
         } else {
             int plot = floorMod((site.key >>> 32) + floorDiv(v,34) + 3L * floorDiv(u,54), 6);
@@ -351,13 +375,12 @@ final class ContinentCountryside {
     // V8: follow the existing slope. Never excavate or build a new ridge. Relief comes
     // from the dry survey, so a level pocket in a mountain district still stays a meadow.
     private void outcrop(int x, int y, int z, int dx, int dz, long k) {
-        int i = z * 16 + x;
+        int i = index(x, z);
         int rise = 0, fall = 0;
         boolean uphill = false;
         for (int d = 0; d < 4; d++) {
-            int stride = d == 0 ? -1 : d == 1 ? 1 : d == 2 ? -16 : 16;
-            int limit = min(6, d == 0 ? x : d == 1 ? 15 - x : d == 2 ? z : 15 - z);
-            for (int n = 1; n <= limit; n++) {
+            int stride = d == 0 ? -1 : d == 1 ? 1 : d == 2 ? -W : W;
+            for (int n = 1; n <= PAD; n++) {
                 int j = i + n * stride;
                 if (h[j] == BLOCKED || bank[j]) break;
                 int delta = h[j] - y;
@@ -427,7 +450,7 @@ final class ContinentCountryside {
             for (int z : new int[]{4,11}) {
                 for (int i = 0; i < 3; i++) for (int x = 3; x <= 13-i; x++) {
                     for (int j = -2+i; j <= 2-i; j++) {
-                        int y = h[(z+j)*16+x];
+                        int y = h[index(x, z+j)];
                         for (int g = y+1; g <= floor; g++) set(x,g,z+j,Material.TRAIL);
                         set(x,floor+1+i,z+j,Material.LOG);
                     }
@@ -438,7 +461,7 @@ final class ContinentCountryside {
         for (int x : new int[]{4,12}) for (int z : new int[]{4,12}) {
             if (abs(u+x-8) <= 2 || abs(v+z-8) <= 2 || !level(x,z,3,3,4,true)) continue;
             long k = mix(site.key,bx+x,bz+z);
-            int y = h[z*16+x];
+            int y = h[index(x, z)];
             boolean clear = (k & 3) == 0 || abs(u) < 29 && abs(v) < 29;
             int top = clear ? 1 : 10 + (int)(k >>> 12 & 7);
             for (int i = 1; i <= top; i++) set(x,y+i,z,Material.STUMP);
@@ -454,7 +477,7 @@ final class ContinentCountryside {
     }
 
     private void base(int x,int z,Material cap) {
-        int ground = h[z*16+x];
+        int ground = h[index(x, z)];
         for (int i = ground; i < floor; i++) set(x,i,z,Material.RUBBLE);
         set(x,floor,z,cap);
     }
@@ -527,7 +550,7 @@ final class ContinentCountryside {
         for (int x = 1; x <= 15; x++) for (int z = 5; z <= 11; z++) {
             int a = abs(x-8), b = abs(z-8);
             int crown = 28 - a*a/10 - b*2;
-            int spring = a > 4 ? h[z*16+x]-floor : 21 - a*a/2 + b;
+            int spring = a > 4 ? h[index(x, z)]-floor : 21 - a*a/2 + b;
             for (int y = spring; y <= crown; y++) set(x,floor+y,z,y == crown ? Material.MOSS :
                     floorMod(floor+y,7) == 0 ? Material.PALE :
                     (mix(site.key,x,y+z)&3) == 0 ? Material.ASH : Material.ROCK);

@@ -8,6 +8,8 @@ import java.util.Arrays;
 final class TerraceProfile {
     static final int RADIUS = 7, STRIDE = 16 + 2 * RADIUS;
     static final int FIELD = 16;
+    // A border column has 16 neighbours on either side. Reserve one for smoothing.
+    static final int RANGE = FIELD - 1;
     private final short far;
     final int stride;
     final int[] heights;
@@ -17,7 +19,7 @@ final class TerraceProfile {
 
     TerraceProfile(int radius) {
         stride = 16 + radius * 2;
-        far = (short) (radius == FIELD ? stride * 10 : 40);
+        far = (short) (radius == FIELD ? RANGE * 5 : 40);
         heights = new int[stride * stride];
         down = new short[heights.length];
         up = new short[heights.length];
@@ -68,74 +70,60 @@ final class TerraceProfile {
         return Math.min(8, (8 * down[p] + width / 2) / width);
     }
 
-    boolean oneSided(int p) {
-        return up[p] > 0 && ((down[p] == far) != (up[p] == far));
-    }
-
-    // On the far half of a broad slope only the higher step may remain in
-    // the window. Do not carve a plain merely because it borders higher land.
-    int downhillStep(int p) {
-        if (down[p] < far) return 0;
-        if (up[p+1] > up[p] && heights[p+1] == heights[p]) return 1;
-        if (up[p-1] > up[p] && heights[p-1] == heights[p]) return -1;
-        if (up[p+stride] > up[p] && heights[p+stride] == heights[p]) return stride;
-        if (up[p-stride] > up[p] && heights[p-stride] == heights[p]) return -stride;
-        return 0;
-    }
-
-    // A column y is solid and y + 1 is air. Fade out uncertain crossings
-    // instead of wrapping the fractional part of a neighbouring elevation.
-    void crossing(int p, int x, int z, double height, double downhill) {
+    // OCEAN_FLOOR reports the solid block index, not the first air block.
+    // The density crossing is measured upwards from the base of this block.
+    void crossing(int p, double height) {
         double f = height - heights[p];
-        if (!oneSided(p) || !Double.isFinite(f) || Math.abs(f) >= 1.5) return;
-        if (down[p] == far) {
-            double slope = height - downhill;
-            // The local gradient must predict the observed uphill contour.
-            if (!(slope >= 1.0 / 96 && f > 0 && f < 1)
-                    || Math.abs(f + (up[p] / 5.0 - .5) * slope - 1) > .15) return;
+        if (f >= 0 && f <= 1) surface[p] = (short) Math.round(256 * f);
+    }
+
+    private boolean same(int p, int q) {
+        return heights[q] == heights[p] && surface[q] == surface[p];
+    }
+
+    int meadowAt(int p) {
+        if (up[p] == 0) return 8;
+        if (surface[p] >= 0) {
+            // The density lattice is already continuous. A truly level plain
+            // must stay full even when its constant crossing is fractional.
+            if (same(p, p - 1) && same(p, p + 1) && same(p, p - stride) && same(p, p + stride)) return 8;
+            return densityLayers(p);
         }
-        double trust = Math.max(0, 1 - 2 * Math.max(0, Math.max(-f, f - 1)));
-        trust *= trust * (3 - 2 * trust);
-        int base = fraction(p, shoulder(x, z));
-        surface[p] = (short) Math.round(base + trust * (Math.max(0, Math.min(1, f)) * 256 - base));
-    }
-
-    private boolean full(int p) {
-        return up[p] == 0 || (down[p] == far && surface[p] < 0);
-    }
-
-    int meadowAt(int p, int x, int z) {
-        return full(p) ? 8 : meadow(p, shoulder(x, z));
-    }
-
-    int meadow(int p, int width) {
-        if (full(p)) return 8;
-        int h = heights[p], total = fraction(p, width) * 4, weight = 4;
-        int x = p % stride;
-        for (int d = -1; d <= 1; d++) {
-            int row = p + d * stride;
-            if (row < 0 || row >= heights.length) continue;
-            for (int q = row - (x > 0 ? 1 : 0); q <= row + (x + 1 < stride ? 1 : 0); q++) {
-                if (q == p || heights[q] != h) continue;
-                int k = q == row || d == 0 ? 2 : 1;
-                total += k * fraction(q, width);
-                weight += k;
-            }
+        if (down[p] == far) return 8;
+        int h = heights[p], total = 0, weight = 0;
+        for (int dz = -1; dz <= 1; dz++) for (int dx = -1; dx <= 1; dx++) {
+            int q = p + dz * stride + dx;
+            if (heights[q] != h) continue;
+            int k = (2 - Math.abs(dx)) * (2 - Math.abs(dz));
+            total += k * fraction(q);
+            weight += k;
         }
         return Math.min(8, 1 + total / (weight * 32));
     }
 
-    private int fraction(int p, int width) {
-        if (surface[p] >= 0) return surface[p];
-        if (down[p] == far || up[p] == 0) return 256;
-        // Both distances include this cell. Sample its centre so a shelf of
-        // 8*N columns contributes exactly N columns to each of the eight layers.
-        int span = up[p] < far ? down[p] + up[p] - 5 : width;
+    private int densityLayers(int p) {
+        return Math.max(1, (surface[p] + 31) / 32);
+    }
+
+    private int fraction(int p) {
+        if (up[p] == 0 || down[p] == far) return 256;
+        // Both directions include the centre. Saturate the span as well
+        // as the distances, including when the uphill edge leaves range.
+        int span = Math.min(far, down[p] + up[p] - 5);
         return Math.min(256, ((2 * down[p] - 5) * 128 + span / 2) / span);
     }
 
-    static int shoulder(int x, int z) {
-        return (int) Math.round(130 + 6 * Math.sin(.091 * x + .048 * z)
-                + 4 * Math.sin(.071 * z - .053 * x));
+    // The flood can reach the edge of the window. Path eligibility may
+    // consult only this column and its immediate neighbours, never a
+    // second full distance field centred on a remote bank.
+    boolean bank(int p) {
+        return up[p] != 0 && (surface[p] < 0 || densityLayers(p) < 8);
+    }
+
+    int shoreLayers(int p, int distance) {
+        if (distance <= 0 || distance >= RANGE) return 8;
+        // Use exactly the land profile, closing the water film gradually
+        // before a path to open water can leave the guaranteed halo.
+        return Math.max(meadowAt(p), 8 - (RANGE - distance));
     }
 }

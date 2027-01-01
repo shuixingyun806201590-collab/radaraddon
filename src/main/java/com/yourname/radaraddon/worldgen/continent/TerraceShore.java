@@ -20,7 +20,7 @@ final class TerraceShore {
 
     TerraceShore(int stride, int reach) {
         this.stride = stride;
-        this.reach = reach;
+        this.reach = Math.min(reach, Math.min(RANGE, (stride - 16) / 2));
         steps = new int[]{1, -1, stride, -stride};
         queue = new short[stride * stride];
         cells = new byte[queue.length];
@@ -48,11 +48,14 @@ final class TerraceShore {
                     int q = p + step;
                     if (q < 0 || q >= cells.length || cells[q] != CUT) continue;
                     if ((step == 1 && q % stride == 0) || (step == -1 && p % stride == 0)) continue;
-                    source(q);
+                    cells[q] = (byte) (WET + d + 1);
+                    queue[tail++] = (short) q;
                 }
             }
         }
     }
 
-    boolean wet(int p) { return cells[p] == WET; }
+    boolean wet(int p) { return cells[p] >= WET; }
+
+    int distance(int p) { return cells[p] - WET; }
 }

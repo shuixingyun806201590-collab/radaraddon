@@ -21,6 +21,14 @@ import java.util.Map;
  * road, city, DH and server sampling paths all see the same terrain before decoration.
  * No chunk reads beyond the current chunk and no late writes over completed features. */
 final class WonderSurface {
+    // Each sample resets its column. Retain only numeric scratch, never a chunk, site or guide.
+    private static final ThreadLocal<Window> WINDOW=ThreadLocal.withInitial(Window::new);
+    private static final class Window {
+        final WonderColumn[] columns=new WonderColumn[18*18];
+        final double[] water=new double[6];
+        Window(){for(int i=0;i<columns.length;i++)columns[i]=new WonderColumn();}
+    }
+
     private static final class Palette {
         static final BlockState[] STATES=load();
         static final Map<String,BlockState> DECOR=decor();
@@ -49,18 +57,19 @@ final class WonderSurface {
 
     static BlockState state(WonderColumn.Rock rock){return Palette.STATES[rock.ordinal()];}
 
-    static void finish(ChunkAccess chunk,TerrainWorldSnapshot snapshot){
+    static boolean finish(ChunkAccess chunk,TerrainWorldSnapshot snapshot){
         var g=snapshot.guide();
-        if(g==null||g.version<3||!g.hasWater()||chunk.getStatus().isOrAfter(ChunkStatus.FEATURES))return;
+        if(g==null||g.version<3||!g.hasWater()||chunk.getStatus().isOrAfter(ChunkStatus.FEATURES))return false;
         int x0=chunk.getPos().getMinBlockX(),z0=chunk.getPos().getMinBlockZ();
         var site=WonderLayout.forGuide(g).at(x0+8,z0+8,13);
-        if(site==null)return;
+        if(site==null)return false;
         // The one-column apron comes from the analytic shape, never a neighbouring chunk.
-        WonderColumn[] columns=new WonderColumn[18*18];
-        double[] water=new double[6];
+        Window window=WINDOW.get();
+        WonderColumn[] columns=window.columns;
+        double[] water=window.water;
         for(int dz=-1;dz<=16;dz++)for(int dx=-1;dx<=16;dx++){
             int x=x0+dx,z=z0+dz;
-            var col=columns[19+dx+18*dz]=new WonderColumn();
+            var col=columns[19+dx+18*dz];
             col.sample(site,x,z,WonderLayout.bank(g.water(x,z,water),water));
         }
         BlockPos.MutableBlockPos pos=new BlockPos.MutableBlockPos();
@@ -83,7 +92,7 @@ final class WonderSurface {
                         !(ContinentNaturalSurface.ground(old)||old.is(net.minecraft.world.level.block.Blocks.PACKED_ICE)
                         ||old.is(net.minecraft.world.level.block.Blocks.ICE)))continue;
                 var block=Palette.STATES[col.material(y).ordinal()];
-                if(block!=old)chunk.setBlockState(pos,block,false);
+                if(block!=old)garden.write(pos,block);
             }
             // Aquifer pressure can put stone or perched water back into a negative
             // density cut. Reconcile only the intervals the dry-site test reserved.
@@ -98,7 +107,7 @@ final class WonderSurface {
                     var old=chunk.getBlockState(pos);
                     var want=(y<=col.waterTop?Blocks.WATER:Blocks.AIR).defaultBlockState();
                     if(old!=want && !old.hasBlockEntity() && ContinentGenerationSurface.replaceableTerrain(old))
-                        chunk.setBlockState(pos,want,false);
+                        garden.write(pos,want);
                 }
             }
             if(!g.water(x,z,water))garden.grow(site,x,z,columns,k);
@@ -120,20 +129,22 @@ final class WonderSurface {
                     && haven.v(x,z)>=30 && haven.v(x,z)<=32 && col.waterTop>=y && old.is(Blocks.WATER);
             if(old.isAir()||own||wheel){
                 BlockState block=Palette.DECOR.get(name);
-                if(block!=old)chunk.setBlockState(pos,block,false);
+                if(block!=old)garden.write(pos,block);
             }
         }).draw();
+        return garden.changed;
     }
     // Generation and the operator retrofit share the exact same air-only layout.
     static class Garden implements WonderBloom.Sink {
         final ChunkAccess chunk;
         final BlockPos.MutableBlockPos pos=new BlockPos.MutableBlockPos();
-        private boolean wall,herbs;
+        private boolean changed,wall,herbs;
         private int leafAnchor;
         Garden(ChunkAccess chunk){this.chunk=chunk;}
         boolean reserved(BlockPos p){return false;}
         boolean write(BlockPos p,BlockState block){
             chunk.setBlockState(p,block,false);
+            changed=true;
             return true;
         }
         private static boolean support(BlockState s){
