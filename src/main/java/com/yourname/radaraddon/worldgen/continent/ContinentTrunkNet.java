@@ -104,7 +104,8 @@ public final class ContinentTrunkNet {
         int b=bucket(x,z);
         if(b>=0) for(int i=start[b];i<start[b+1];i++) {
             TrunkSegment s=lines.get(refs[i]);
-            double r=s.footprint()+margin+.5;
+            // Street entrances meet the pavement, not the occasional portal wings.
+            double r=s.extent()+margin+.5;
             if(s.distance2(x,z)<=r*r) return true;
         }
         return false;
@@ -124,7 +125,7 @@ public final class ContinentTrunkNet {
             int b=j*width+k;
             for(int i=start[b];i<start[b+1];i++) {
                 var s=lines.get(refs[i]);
-                double reach=radius+s.footprint()+.5;
+                double reach=radius+s.extent()+.5;
                 if(s.distance2(x,z)<=reach*reach) return true;
             }
         }
