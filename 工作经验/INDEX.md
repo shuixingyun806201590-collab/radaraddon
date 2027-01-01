@@ -13,6 +13,7 @@
 
 ## 飞行与交战性能
 
+- [座椅限速、活动默认关闭与大陆薄层](lessons/2027-01-01-craft-activity.md)
 - [巨舰体素、浮力施力器与靠港锚定](lessons/2027-01-01-giant.md)
 - [远停整岛、轮组缺列与路网退避](lessons/2027-01-01-idle.md)
 - [攻城载具叠加与物理软调档变速](lessons/2026-12-31-siege-vehicle-budget.md)

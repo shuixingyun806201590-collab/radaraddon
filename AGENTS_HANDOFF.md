@@ -3,9 +3,8 @@
 [合线清单](docs/ai/MERGE-QUEUE.md) · [部署记录](docs/ai/deploy-log.md) · [历史交接与未结验收项](docs/ai/archive/2026-12-27-handoff.md)
 
 ## 活跃任务
-- 海猴 flow1228 integrate-event-flow-1230 [巨舰物理](docs/ai/tasks/2027-01-01-giant.md) 待服验，未覆盖。
-- [远停与缺列](docs/ai/tasks/2027-01-01-idle.md) a631be45887d 240/240，待服验，未覆盖。
-- [机场双机与航空机炮](docs/ai/tasks/2027-01-01-aircap.md) 五架上限，协议不变，未覆盖。
+- 海猴 flow1228 · Codex · integrate-event-flow-1230 [限速、活动与缓坡](docs/ai/tasks/2027-01-01-craft-activity.md) 9c291ff8fecc 待服验，未覆盖。
+- [巨舰物理](docs/ai/tasks/2027-01-01-giant.md) · [远停与缺列](docs/ai/tasks/2027-01-01-idle.md) · [机场双机与航空机炮](docs/ai/tasks/2027-01-01-aircap.md) 待服验，未覆盖。
 - 01-01 海猴 · flow1228 · integrate-event-flow-1230 · [履带、远景、投掷物、航空器与节点](docs/ai/tasks/2027-01-01-tracks.md) 已推登记，成品 4edcde5b4a2a / 9FE18024，ext 20 需双端同步。隔离验证，按用户要求只交包，未覆盖。
 - 12-31 · Codex / cannon1230 · integrate-cannon-1230@0b5356e88c03 [分片快照与离场延后票务](工作经验/lessons/2026-12-31-section-cme.md) 含 c0c2ba0c28da、91f9895cf868。已推登记通知 flow1228。Gradle 223/223，SRG 12/12，成品 26D9E3BF。按用户要求只交包，未覆盖、未开服。协议不变。
 - 12-31 · Codex / cannon1230 · integrate-cannon-1230@91f9895cf868 [物理原速软调档与城战载具减负](工作经验/lessons/2026-12-31-siege-vehicle-budget.md) 含 c7191eca95b8、4b2c81895213，已推登记通知 flow1228。219/219，合包 19140EC4 核对 306/306。用户仅要包，未覆盖未实机，协议不变。
