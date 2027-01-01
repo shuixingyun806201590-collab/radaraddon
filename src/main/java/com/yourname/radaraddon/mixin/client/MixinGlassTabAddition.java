@@ -1,7 +1,9 @@
 package com.yourname.radaraddon.mixin.client;
 
+import com.tterrag.registrate.providers.DataGenContext;
 import com.tterrag.registrate.util.entry.RegistryEntry;
 import java.util.function.Supplier;
+import net.minecraftforge.registries.ForgeRegistries;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Pseudo;
 import org.spongepowered.asm.mixin.injection.At;
@@ -18,6 +20,12 @@ abstract class MixinGlassTabAddition {
         if (item instanceof RegistryEntry<?> entry && !entry.isPresent()
                 && "crystal_clear".equals(entry.getId().getNamespace())) {
             ci.cancel();
+        } else if (item instanceof DataGenContext<?, ?> context) {
+            // Newer item builders pass a deferred entry wrapped with its registry id.
+            var id = context.getId();
+            if ("crystal_clear".equals(id.getNamespace()) && !ForgeRegistries.ITEMS.containsKey(id)) {
+                ci.cancel();
+            }
         }
     }
 }
