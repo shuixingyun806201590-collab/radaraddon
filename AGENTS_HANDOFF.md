@@ -4,6 +4,8 @@
 
 ## 活跃任务
 
+- 高空战役 AI / Codex，D:/CodexBuilds/lmur1229，海猴 integrate-optics-20261228，范围 VsTerrainAhead 与 CampaignFlightRuntime，7b78aeb57984 已推登记并通知 cannon 统包，编译及离线通过，待合线，未部署或实飞。
+
 - **cm31229 · [近距离格斗导弹三型](docs/ai/tasks/2026-12-29-close3.md)**　Codex，D:/CodexBuilds/cm31229，海猴 integrate-optics-20261228@dc8f0f8f3eaa 含 e1206fa26b9d，88／主协议 390，251 包。初版 23 组通过，前翼后掠及薄尖已修，封装及单实例 TK-017 九图已复验。交 guard-50 统包，未覆盖。
 
 - **lmur1229 · [产品 305](docs/ai/tasks/2026-12-29-lmur.md)**　Codex 在 D:/CodexBuilds/lmur1229，integrate-optics-20261228。单挂/四联、红外/电视与头瞄已接入，按用户意见移除尾翼双突出件。TK-017 单世界 13 图通过，交统包，未部署。

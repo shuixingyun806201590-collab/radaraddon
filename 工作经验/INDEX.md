@@ -58,6 +58,8 @@
 
 ## 战役、载具与操控
 
+- [战役飞机高空卡停与地形覆盖](lessons/2027-01-01-flight-coverage.md)
+
 - [07-OPS 合同选中与重拍旧照](lessons/2026-12-26-ops07.md)
 - [OKB-07 共模与配方下放](lessons/2026-12-26-tech07.md)
 - [CHANNEL 07 线框透线、点击冲突与未读提示](lessons/2026-12-26-hall07.md)
