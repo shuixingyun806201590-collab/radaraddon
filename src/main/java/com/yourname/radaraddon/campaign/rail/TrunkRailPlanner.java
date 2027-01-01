@@ -247,7 +247,9 @@ public final class TrunkRailPlanner {
         // TrackPlacement permits a one-block elevation difference on a 45/90 turn with both
         // normals UP (its extra tangent allowance starts at 1.5 / 3 blocks). Penalise it heavily:
         // only continuous hills without room for a separate flat bend need this. S curves stay level.
-        int rise=kind==1?min(4,(int)(run/4)):kind==0 && d>=7?1:0;
+        // Reserve six metres of exposed slope per vertical block. Four permits short two-block
+        // diagonal ramps whose flat-ended cubic peaks above a 35% grade midway along the rail.
+        int rise=kind==1?min(4,(int)(run/6)):kind==0 && d>=7?1:0;
         return new Link(kind,rise,d,kind==0?4:kind==1 && d<8?32:3,samples);
     }
 
