@@ -330,6 +330,7 @@
         "client.MixinScreenShaderGui",
         "client.MixinCreativeModeInventoryScreenSubTab",
         "client.MixinGlassTabEntries",
+        "client.MixinGlassTabAddition",
         "client.MixinGlassTabIcon",
         "client.MixinGuiGraphicsFleetIcon",
         "client.MixinRenderSystemFlipProbe",
