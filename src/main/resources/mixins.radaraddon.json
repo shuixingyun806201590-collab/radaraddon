@@ -329,6 +329,8 @@
         "client.MixinMinecraftShaderGui",
         "client.MixinScreenShaderGui",
         "client.MixinCreativeModeInventoryScreenSubTab",
+        "client.MixinGlassTabEntries",
+        "client.MixinGlassTabIcon",
         "client.MixinGuiGraphicsFleetIcon",
         "client.MixinRenderSystemFlipProbe",
         "client.MixinBlockEntityRackModelData",
