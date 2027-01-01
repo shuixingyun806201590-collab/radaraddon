@@ -1,0 +1,43 @@
+package com.yourname.radaraddon.rcws;
+
+import com.yourname.radaraddon.RadarAddonMod;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.*;
+import net.minecraft.world.level.block.entity.*;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.DirectionProperty;
+import net.minecraft.world.phys.shapes.*;
+
+public final class DualTurretBlock extends BaseEntityBlock {
+    public static final DirectionProperty FACING = HorizontalDirectionalBlock.FACING;
+    private static final VoxelShape SHAPE = box(0, 0, 0, 16, 14, 16);
+
+    public DualTurretBlock() {
+        super(Properties.of().strength(4, 8).sound(SoundType.METAL).noOcclusion());
+        registerDefaultState(stateDefinition.any().setValue(FACING, Direction.NORTH));
+    }
+
+    @Override protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> b) { b.add(FACING); }
+    @Override public BlockState getStateForPlacement(BlockPlaceContext c) {
+        return defaultBlockState().setValue(FACING, c.getHorizontalDirection().getOpposite());
+    }
+    @Override public BlockState rotate(BlockState s, Rotation r) { return s.setValue(FACING, r.rotate(s.getValue(FACING))); }
+    @Override public BlockState mirror(BlockState s, Mirror m) { return s.rotate(m.getRotation(s.getValue(FACING))); }
+    @Override public boolean canConnectRedstone(BlockState s, BlockGetter w, BlockPos p, Direction d) { return true; }
+    @Override public VoxelShape getShape(BlockState s, BlockGetter w, BlockPos p, CollisionContext c) { return SHAPE; }
+    @Override public RenderShape getRenderShape(BlockState s) { return RenderShape.ENTITYBLOCK_ANIMATED; }
+    @Override public BlockEntity newBlockEntity(BlockPos p, BlockState s) { return new DualTurretEntity(p, s); }
+    @Override public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level w, BlockState s, BlockEntityType<T> type) {
+        return createTickerHelper(type, RadarAddonMod.DUAL_TURRET_BE.get(), DualTurretEntity::tick);
+    }
+    @Override public void onRemove(BlockState s, Level level, BlockPos p, BlockState next, boolean moving) {
+        if (!next.is(s.getBlock()) && !moving && !level.isClientSide && level.getBlockEntity(p) instanceof DualTurretEntity be)
+            be.dropContents();
+        super.onRemove(s, level, p, next, moving);
+    }
+}

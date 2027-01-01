@@ -61,7 +61,7 @@ public final class RcwsFireFx {
                 from.x, from.y, from.z, 0, look.x, look.y, look.z, 0.4);
     }
 
-    private static void sparks(ServerLevel level, Vec3 at, boolean prox) {
+    static void sparks(ServerLevel level, Vec3 at, boolean prox) {
         burst(level, new SparkBurstParticleData(1.0F, 0.72F, 0.28F, true, prox ? 12 : 7),
                 at.x, at.y, at.z, 0, 0.0, 0.02, 0.0, 0.2);
     }

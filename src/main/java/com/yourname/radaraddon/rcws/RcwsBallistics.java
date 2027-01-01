@@ -9,6 +9,9 @@ public final class RcwsBallistics {
     public static final Spec CANNON = new Spec(400.0, 0.0, 200.0);
     public static final Spec MG = new Spec(600.0, 0.0, 80.0);
 
+    public static final Spec DUAL_MG = new Spec(600, 0, 240);
+    public static final Spec DUAL_GL = new Spec(90, 14, 256);
+
     private RcwsBallistics() {}
 
     public record Spec(double speedMps, double gravity, double rangeBlocks) {

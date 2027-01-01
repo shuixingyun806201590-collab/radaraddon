@@ -2011,6 +2011,15 @@ public class RadarAddonMod {
                com.yourname.radaraddon.rcws.CannonTurretBlockEntity::new, new Block[]{(Block)CANNON_TURRET.get()}
             ).build(null)
    );
+   public static final RegistryObject<net.minecraft.world.level.block.Block> DUAL_TURRET = BLOCKS.register(
+      "amphibious_dual_turret", com.yourname.radaraddon.rcws.DualTurretBlock::new);
+   public static final RegistryObject<Item> DUAL_TURRET_ITEM = ITEMS.register(
+      "amphibious_dual_turret", () -> new BlockItem(DUAL_TURRET.get(), new Item.Properties()));
+   public static final RegistryObject<Item> TURRET_FRAGMENT = ITEMS.register(
+      "turret_fragment_round", () -> new Item(new Item.Properties()));
+   public static final RegistryObject<BlockEntityType<com.yourname.radaraddon.rcws.DualTurretEntity>> DUAL_TURRET_BE =
+      BLOCK_ENTITIES.register("amphibious_dual_turret", () -> BlockEntityType.Builder.of(
+         com.yourname.radaraddon.rcws.DualTurretEntity::new, DUAL_TURRET.get()).build(null));
    public static final RegistryObject<net.minecraft.world.level.block.Block> MG_RCWS = BLOCKS.register(
       "weaponcontrolsystem_2", com.yourname.radaraddon.rcws.MgRcwsBlock::new
    );
@@ -2733,6 +2742,7 @@ public class RadarAddonMod {
                   );
                   ArmInteractionPointType.register(new RocketRackArmInteractionPointType(new ResourceLocation("radaraddon", "rocket_rack")));
                   ArmInteractionPointType.register(new com.yourname.radaraddon.munition.MunitionRackArmInteractionPointType(new ResourceLocation("radaraddon", "munition_rack")));
+                  ArmInteractionPointType.register(new com.yourname.radaraddon.rcws.DualTurretArmType());
                   ArmInteractionPointType.register(new com.yourname.radaraddon.block.CiwsArmInteractionPointType(new ResourceLocation("radaraddon", "ciws")));
                   com.yourname.radaraddon.vs2.VS2ReflectionHelper.pairWorldEntityHandler(ORDINANCE_MISSILE.get());
                   com.yourname.radaraddon.vs2.VS2ReflectionHelper.pairWorldEntityHandler(com.yourname.radaraddon.quad.QuadRegistry.MISSILE.get());
@@ -2954,4 +2964,3 @@ public class RadarAddonMod {
       }
    }
 }
-

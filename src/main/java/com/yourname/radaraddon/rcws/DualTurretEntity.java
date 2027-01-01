@@ -1,0 +1,158 @@
+package com.yourname.radaraddon.rcws;
+
+import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModItems;
+import com.yourname.radaraddon.init.ModSounds;
+import com.yourname.radaraddon.vs2.VsPhysics;
+import java.util.function.IntPredicate;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.util.Mth;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.minecraftforge.common.capabilities.Capability;
+import net.minecraftforge.common.capabilities.ForgeCapabilities;
+import net.minecraftforge.common.util.LazyOptional;
+import net.minecraftforge.items.IItemHandler;
+
+public final class DualTurretEntity extends BlockEntity {
+    public static final double AXIS = 9.0 / 16;
+    private final DualTurretFeed feed = new DualTurretFeed(
+            MianbaosModernwarfareModItems.MACHINEGUN_NORMAL_AMMUNITION.get(),
+            MianbaosModernwarfareModItems.AMMOBOX_1.get(), RadarAddonMod.TURRET_FRAGMENT.get(), this::changed);
+    private LazyOptional<IItemHandler> items = LazyOptional.of(() -> feed);
+    private final DualTurretCycle cycle = new DualTurretCycle();
+    private final IntPredicate launcher = this::launch;
+    private final AABB bounds;
+    private float yaw, pitch;
+    private final long[] loadSoundAt = new long[2];
+
+    public DualTurretEntity(BlockPos pos, BlockState state) {
+        super(RadarAddonMod.DUAL_TURRET_BE.get(), pos, state);
+        bounds = new AABB(pos).inflate(1.35);
+    }
+
+    @Override public AABB getRenderBoundingBox() { return bounds; }
+    @Override public <T> LazyOptional<T> getCapability(Capability<T> cap, Direction side) {
+        return cap == ForgeCapabilities.ITEM_HANDLER ? items.cast() : super.getCapability(cap, side);
+    }
+    @Override public void invalidateCaps() { super.invalidateCaps(); items.invalidate(); }
+    @Override public void reviveCaps() { super.reviveCaps(); items = LazyOptional.of(() -> feed); }
+
+    public float yaw() { return yaw; }
+    public float pitch() { return pitch; }
+    public float mgRecoil(float partial) { return cycle.recoil(0, partial); }
+    public float glRecoil(float partial) { return cycle.recoil(1, partial); }
+    public void animate(boolean grenade) { if (level != null && level.isClientSide) cycle.kick(grenade ? 1 : 0); }
+
+    /** Relative to the placed facing, degrees clockwise and positive down. */
+    public void setTargetPose(float yaw, float pitch) {
+        if (!(level instanceof ServerLevel server) || !Float.isFinite(yaw) || !Float.isFinite(pitch)) return;
+        float y = Mth.wrapDegrees(yaw), p = Mth.clamp(pitch, -60, 12);
+        if (this.yaw == y && this.pitch == p) return;
+        this.yaw = y;
+        this.pitch = p;
+        setChanged();
+        server.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_CLIENTS);
+    }
+
+    public boolean fireMg() { return fire(0); }
+    public boolean fireGl() { return fire(1); }
+    private boolean fire(int slot) {
+        return !isRemoved() && level instanceof ServerLevel && VsPhysics.isLiveLevel(level)
+                && cycle.fire(slot, feed, launcher);
+    }
+
+    static void tick(Level level, BlockPos pos, BlockState state, DualTurretEntity be) {
+        be.cycle.advance();
+        if (!(level instanceof ServerLevel) || !VsPhysics.isLiveLevel(level)) return;
+        int mask = DualTurretCycle.selection(level.getBestNeighborSignal(pos));
+        if ((mask & 1) != 0) be.fireMg();
+        if ((mask & 2) != 0) be.fireGl();
+    }
+
+    public float heading() { return RcwsMountPose.faceYaw(getBlockState().getValue(DualTurretBlock.FACING)) + yaw; }
+
+    static Vec3 axis(float heading, float pitch) {
+        double h = Math.toRadians(heading), p = Math.toRadians(pitch);
+        return new Vec3(Math.sin(h)*Math.cos(p), -Math.sin(p), -Math.cos(h)*Math.cos(p));
+    }
+
+    static Vec3 muzzle(BlockPos pos, float heading, float pitch, boolean gl, float recoil) {
+        double h = Math.toRadians(heading);
+        double offset = (gl ? -10.45 : 3.25) / 16;
+        return Vec3.atBottomCenterOf(pos).add(Math.cos(h)*offset, AXIS, Math.sin(h)*offset)
+                .add(axis(heading, pitch).scale(((gl ? 13.9 : 23.66) - recoil)/16));
+    }
+
+    private boolean launch(int slot) {
+        ServerLevel server = (ServerLevel)level;
+        boolean gl = slot == 1;
+        float h = heading();
+        Vec3 tip = muzzle(worldPosition, h, pitch, gl, cycle.recoil(slot, 0));
+        Vec3 dir = axis(h, pitch);
+        Object ship = VsPhysics.shipAt(server, worldPosition);
+        if (ship == null && VsPhysics.isShipyardBlock(server, worldPosition)) return false;
+        if (ship != null) {
+            tip = VsPhysics.pointToWorld(ship, tip, false);
+            dir = VsPhysics.directionToWorld(ship, dir, false);
+        }
+        if (tip == null || dir == null || !(dir.lengthSqr() > 1e-8)) return false;
+        return RcwsRoundService.launchDual(server, worldPosition, tip, dir.normalize(),
+                VsPhysics.pointVelocity(ship, tip), ship == null ? 0 : VsPhysics.shipId(ship), gl);
+    }
+
+    ItemStack insert(ItemStack stack, boolean simulate) {
+        int slot = feed.slot(stack);
+        return slot < 0 ? stack : feed.insertItem(slot, stack, simulate);
+    }
+
+    private void changed(int slot) {
+        if (slot < 0) { setChanged(); return; }
+        if (!(level instanceof ServerLevel server) || !VsPhysics.isLiveLevel(server) || server.getGameTime() < loadSoundAt[slot]) return;
+        Vec3 at = Vec3.atCenterOf(worldPosition);
+        Object ship = VsPhysics.shipAt(server, worldPosition);
+        if (ship != null) at = VsPhysics.pointToWorld(ship, at, false);
+        if (at == null) return;
+        loadSoundAt[slot] = server.getGameTime() + 12;
+        server.playSound(null, at.x, at.y, at.z, (slot == 0 ? ModSounds.DUAL_MG_LOAD : ModSounds.DUAL_GL_LOAD).get(),
+                SoundSource.BLOCKS, .68f, 1);
+    }
+
+    void dropContents() {
+        for (int i=0; i<2; i++) Block.popResource(level, worldPosition, feed.extractItem(i, 64, false));
+        for (ItemStack s = feed.drainBelt(); !s.isEmpty(); s = feed.drainBelt()) Block.popResource(level, worldPosition, s);
+    }
+
+    @Override public CompoundTag getUpdateTag() {
+        CompoundTag tag = new CompoundTag();
+        tag.putFloat("yaw", yaw);
+        tag.putFloat("pitch", pitch);
+        return tag;
+    }
+    @Override public ClientboundBlockEntityDataPacket getUpdatePacket() { return ClientboundBlockEntityDataPacket.create(this); }
+    @Override protected void saveAdditional(CompoundTag t) {
+        super.saveAdditional(t);
+        t.merge(getUpdateTag());
+        t.put("inventory", feed.serializeNBT());
+        cycle.save(t);
+    }
+    @Override public void load(CompoundTag t) {
+        super.load(t);
+        yaw = Mth.wrapDegrees(t.getFloat("yaw"));
+        pitch = Mth.clamp(t.getFloat("pitch"), -60, 12);
+        if (t.contains("inventory")) {
+            feed.deserializeNBT(t.getCompound("inventory"));
+            cycle.load(t);
+        }
+    }
+}

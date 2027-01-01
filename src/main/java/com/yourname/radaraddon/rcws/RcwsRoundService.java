@@ -1,6 +1,8 @@
 package com.yourname.radaraddon.rcws;
 
 import com.yourname.radaraddon.network.RcwsImpactPacket;
+import com.yourname.radaraddon.destruction.LegacyBlastShield;
+import net.minecraft.core.particles.ParticleTypes;
 import com.yourname.radaraddon.network.RcwsNetwork;
 import com.yourname.radaraddon.network.RcwsShotPacket;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
@@ -31,7 +33,7 @@ import com.yourname.radaraddon.RadarAddonMod;
 
 /**
  * Per-dimension in-flight rounds. Cap 512 refuses a new shot; it never deletes a flying round.
- * Machine-gun rounds only since GP-1: the pod / heavy cannon fires real CBC rounds ({@link GunPodCbc}).
+ * Machine guns and short grenade rounds: the pod / heavy cannon fires real CBC rounds ({@link GunPodCbc}).
  */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID)
 public final class RcwsRoundService {
@@ -120,6 +122,47 @@ public final class RcwsRoundService {
         return true;
     }
 
+    public static boolean launchDual(ServerLevel level, BlockPos source, Vec3 tip, Vec3 dir,
+                                     Vec3 inherited, long ship, boolean grenade) {
+        if (!Double.isFinite(tip.lengthSqr()) || Math.abs(tip.x) > 8e6 || Math.abs(tip.z) > 8e6) return false;
+        byte weapon = grenade ? RcwsRound.DUAL_GL : RcwsRound.DUAL_MG;
+        Vec3 velocity = dir.scale(RcwsRound.spec(weapon).speedMps()).add(inherited == null ? Vec3.ZERO : inherited);
+        if (!Double.isFinite(velocity.lengthSqr())) return false;
+        String dim = dimOf(level);
+        RcwsRound round = new RcwsRound(NEXT_ID.getAndIncrement(), weapon, dim, v(tip), v(velocity),
+                false, ship, null, source.asLong());
+        if (!occupy(dim, round)) return false;
+        try {
+            near(level, tip, new RcwsShotPacket(round.id, weapon, tip, (float)velocity.x, (float)velocity.y,
+                    (float)velocity.z, level.getGameTime(), source.asLong()));
+            if (grenade) RcwsFireFx.cannonMuzzle(level, tip, dir);
+            else RcwsFireFx.machineGun(level, tip, dir, tip.add(dir.scale(2.5)), false);
+        } catch (RuntimeException ex) {
+            RadarAddonMod.LOGGER.warn("Round {} presentation failed", round.id, ex);
+        }
+        return true;
+    }
+
+    private static void dualImpact(ServerLevel level, RcwsRound round, Vec3 at) {
+        boolean gl = round.weapon == RcwsRound.DUAL_GL;
+        sendImpact(level, round, at, gl ? RcwsImpactPacket.DUAL_GL : RcwsImpactPacket.DUAL_MG);
+        if (!gl) {
+            RcwsFireFx.sparks(level, at, false);
+            return;
+        }
+        RcwsFireFx.cannonHit(level, at, false);
+        level.sendParticles(ParticleTypes.POOF, at.x, at.y + .16, at.z, 10, .46, .25, .46, .095);
+        level.sendParticles(ParticleTypes.CRIT, at.x, at.y, at.z, 14, .22, .19, .22, .48);
+        double radius = 3.5;
+        for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, new AABB(at, at).inflate(radius),
+                e -> e.isAlive() && !e.isSpectator())) {
+            double d = target.getBoundingBox().getCenter().distanceTo(at);
+            if (d >= radius) continue;
+            float damage = (float) LegacyBlastShield.scale(12 * (1 - d / radius), LegacyBlastShield.seen(level, at, target));
+            if (damage > 0) target.hurt(level.damageSources().explosion(null, null), damage);
+        }
+    }
+
     public static void tick(MinecraftServer server) {
         if (server == null) return;
         long t0 = System.nanoTime();
@@ -191,7 +234,7 @@ public final class RcwsRoundService {
         Vec3 p1 = mc(seg.p1());
         WorldShipRayHit hit = null;
         boolean block = false;
-        if (round.age > 2) {
+        if (round.age > 2 || RcwsRound.dual(round.weapon)) {
             hit = WorldShipRayClip.clip(level, p0, p1, round.ownShip);
             block = hit != null && !hit.miss() && hit.location() != null
                     && hit.location().distanceToSqr(p0) <= p0.distanceToSqr(p1) + 0.2;
@@ -204,9 +247,13 @@ public final class RcwsRoundService {
             }
         }
         Vec3 end = block ? hit.location() : p1;
-        float dmg = round.weapon == RcwsRound.MG ? 4.0F : 8.0F;
+        float dmg = round.weapon == RcwsRound.MG ? 4.0F : round.weapon == RcwsRound.DUAL_GL ? 12.0F : 8.0F;
         Vec3 body = RcwsGuns.strikeLiving(level, p0, end, null, round.owner, dmg, bodies, round.learnShot);
         if (body != null) {
+            if (RcwsRound.dual(round.weapon)) {
+                dualImpact(level, round, body);
+                return false;
+            }
             if (round.weapon == RcwsRound.CANNON) {
                 level.playSound(null, body.x, body.y, body.z, SoundEvents.GENERIC_EXPLODE, SoundSource.BLOCKS, 0.45F, 1.5F);
                 RcwsFireFx.cannonHit(level, body, false);
@@ -219,6 +266,11 @@ public final class RcwsRoundService {
         if (block) {
             if (hit.shipId()>0 && com.yourname.radaraddon.eventplatform.EventPlatform.protectedHull(
                     level, hit.shipId(), round.ownShip, round.owner)) return false;
+            if (RcwsRound.dual(round.weapon)) {
+                if (round.weapon == RcwsRound.DUAL_MG) RcwsGuns.chipSoft(level, p0, hit);
+                dualImpact(level, round, hit.location());
+                return false;
+            }
             // Read the struck face before a successful shot leaves air at that address.
             var material = com.yourname.radaraddon.sfx.hit.HitSfxProbe.material(level, hit.blockPos(), null);
             if (round.weapon == RcwsRound.MG) {
@@ -235,6 +287,7 @@ public final class RcwsRoundService {
             sendImpact(level, round, p1, RcwsImpactPacket.PROX);
             return false;
         }
+        if (round.weapon == RcwsRound.DUAL_GL && round.age % 3 == 0) RcwsFireFx.cannonTrail(level, p1);
         RcwsBallistics.Step st = seg.step();
         round.pos = st.pos();
         round.velMps = st.vel();

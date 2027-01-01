@@ -12,6 +12,7 @@ public final class RcwsImpactPacket {
     public static final byte BODY = 2;
     public static final byte PROX = 3;
     public static final byte EXPIRE = 4;
+    public static final byte DUAL_MG = 5, DUAL_GL = 6;
 
     public final int roundId;
     public final Vec3 at;

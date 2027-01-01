@@ -7,6 +7,12 @@ public final class RcwsRound {
     public static final byte CANNON = 0;
     public static final byte MG = 1;
 
+    public static final byte DUAL_MG = 2, DUAL_GL = 3;
+
+    public static boolean dual(byte weapon) {
+        return weapon == DUAL_MG || weapon == DUAL_GL;
+    }
+
     public final int id;
     public final UUID receiptId = UUID.randomUUID();
     public long learnShot;
@@ -49,6 +55,12 @@ public final class RcwsRound {
     }
 
     public RcwsBallistics.Spec spec() {
+        return spec(weapon);
+    }
+
+    public static RcwsBallistics.Spec spec(byte weapon) {
+        if (weapon == DUAL_MG) return RcwsBallistics.DUAL_MG;
+        if (weapon == DUAL_GL) return RcwsBallistics.DUAL_GL;
         return weapon == MG ? RcwsBallistics.MG : RcwsBallistics.CANNON;
     }
 }

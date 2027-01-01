@@ -2,6 +2,7 @@ package com.yourname.radaraddon.client;
 
 import com.yourname.radaraddon.sfx.hit.*;
 import net.minecraft.client.Minecraft;
+import com.yourname.radaraddon.init.ModSounds;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -95,6 +96,38 @@ public final class HitSfxClient {
             else mc.getSoundManager().play(s);
         }
         if (LOG) LOGGER.info("[HITSFX] client play {} gain={} dist={} delay={}", name, String.format("%.2f", gain), String.format("%.1f", distance), delay);
+    }
+
+    public static void turret(Vec3 point, boolean gl, boolean hit) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) return;
+        double d = mc.gameRenderer.getMainCamera().getPosition().distanceTo(point);
+        if (d >= 256) return;
+        float gain = (float)((1 - d / 256) / (1 + d / 80));
+        if (hit) {
+            if (gl && d < 20) ClientRecoilHandler.triggerScreenShake(.33f * (1 - (float)d / 20), -3);
+            if (HitSfxClientConfig.enabled()) turretLayer(mc, (gl ? ModSounds.DUAL_GL_HIT : ModSounds.DUAL_MG_HIT).get(),
+                    point, d, gain * HitSfxClientConfig.volume() * (gl ? .95f : .46f));
+            return;
+        }
+        SoundEvent shot = gl
+                ? (d < 38 ? ModSounds.DUAL_GL_NEAR : d < 105 ? ModSounds.DUAL_GL_MID : ModSounds.DUAL_GL_FAR).get()
+                : (d < 38 ? ModSounds.DUAL_MG_NEAR : d < 105 ? ModSounds.DUAL_MG_MID : ModSounds.DUAL_MG_FAR).get();
+        turretLayer(mc, shot, point, d, gain * (gl ? .94f : .78f));
+        if (d < 28) turretLayer(mc, (gl ? ModSounds.DUAL_GL_ACTION : ModSounds.DUAL_MG_ACTION).get(),
+                point, d, .33f * (1 - (float)d / 28));
+    }
+
+    private static void turretLayer(Minecraft mc, SoundEvent sound, Vec3 point, double d, float gain) {
+        if (gain < .01f) return;
+        SimpleSoundInstance s = new SimpleSoundInstance(sound.getLocation(), SoundSource.BLOCKS, gain, 1, RANDOM,
+                false, 0, SoundInstance.Attenuation.NONE, point.x, point.y, point.z, false);
+        long frames = com.yourname.radaraddon.audio.RadarPcmMixer.delayFrames(d);
+        if (!com.yourname.radaraddon.audio.RadarAudioClient.playFrames(s, frames, false)) {
+            int ticks = HitSfxRules.delayTicks(d);
+            if (ticks > 0) mc.getSoundManager().playDelayed(s, ticks);
+            else mc.getSoundManager().play(s);
+        }
     }
 
     private static void playFallback(Minecraft mc, HitSfxFallbackSound f, HitSfxEvent e) {

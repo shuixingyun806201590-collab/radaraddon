@@ -12,6 +12,18 @@ public class ModSounds {
     public static final DeferredRegister<SoundEvent> SOUND_EVENTS = 
         DeferredRegister.create(ForgeRegistries.SOUND_EVENTS, RadarAddonMod.MOD_ID);
     
+    public static final RegistryObject<SoundEvent> DUAL_GL_ACTION = registerFixed("dual_turret.gl_action", 48f);
+    public static final RegistryObject<SoundEvent> DUAL_GL_FAR = registerFixed("dual_turret.gl_far", 256f);
+    public static final RegistryObject<SoundEvent> DUAL_GL_HIT = registerFixed("dual_turret.gl_hit", 256f);
+    public static final RegistryObject<SoundEvent> DUAL_GL_LOAD = registerFixed("dual_turret.gl_load", 48f);
+    public static final RegistryObject<SoundEvent> DUAL_GL_MID = registerFixed("dual_turret.gl_mid", 256f);
+    public static final RegistryObject<SoundEvent> DUAL_GL_NEAR = registerFixed("dual_turret.gl_near", 256f);
+    public static final RegistryObject<SoundEvent> DUAL_MG_ACTION = registerFixed("dual_turret.mg_action", 48f);
+    public static final RegistryObject<SoundEvent> DUAL_MG_FAR = registerFixed("dual_turret.mg_far", 256f);
+    public static final RegistryObject<SoundEvent> DUAL_MG_HIT = registerFixed("dual_turret.mg_hit", 256f);
+    public static final RegistryObject<SoundEvent> DUAL_MG_LOAD = registerFixed("dual_turret.mg_load", 48f);
+    public static final RegistryObject<SoundEvent> DUAL_MG_MID = registerFixed("dual_turret.mg_mid", 256f);
+    public static final RegistryObject<SoundEvent> DUAL_MG_NEAR = registerFixed("dual_turret.mg_near", 256f);
     public static final RegistryObject<SoundEvent> HITMARKER_HIT = register("ui.hitmarker_hit");
     public static final RegistryObject<SoundEvent> HITMARKER_VEHICLE = register("ui.hitmarker_vehicle");
     public static final RegistryObject<SoundEvent> HITMARKER_VEHICLE_AIR = register("ui.hitmarker_vehicle_air");

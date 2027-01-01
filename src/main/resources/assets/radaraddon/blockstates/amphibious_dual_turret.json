@@ -1,0 +1,20 @@
+{
+  "variants": {
+    "facing=north": {
+      "model": "radaraddon:block/amphibious_dual_turret",
+      "y": 0
+    },
+    "facing=east": {
+      "model": "radaraddon:block/amphibious_dual_turret",
+      "y": 90
+    },
+    "facing=south": {
+      "model": "radaraddon:block/amphibious_dual_turret",
+      "y": 180
+    },
+    "facing=west": {
+      "model": "radaraddon:block/amphibious_dual_turret",
+      "y": 270
+    }
+  }
+}

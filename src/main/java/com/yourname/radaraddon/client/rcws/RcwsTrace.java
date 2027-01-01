@@ -11,6 +11,7 @@ final class RcwsTrace {
     int age;
     long tick;
     boolean dead;
+    double terminalLength;
 
     RcwsTrace(int id, RcwsBallistics.Spec spec, RcwsBallistics.Vec3d pos, RcwsBallistics.Vec3d vel, int age, long tick) {
         this.id = id;

@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.network;
 
+import com.yourname.radaraddon.rcws.RcwsRound;
 import java.util.function.Supplier;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.phys.Vec3;
@@ -14,8 +15,15 @@ public final class RcwsShotPacket {
     public final float dy;
     public final float dz;
     public final long serverTick;
+    public final long source;
 
     public RcwsShotPacket(int roundId, byte weapon, Vec3 origin, float dx, float dy, float dz, long serverTick) {
+        this(roundId, weapon, origin, dx, dy, dz, serverTick, 0L);
+    }
+
+    /** Dual mounts send world velocity in m/s and the storage address for local recoil. */
+    public RcwsShotPacket(int roundId, byte weapon, Vec3 origin, float dx, float dy, float dz, long serverTick, long source) {
+        this.source = source;
         this.roundId = roundId;
         this.weapon = weapon;
         this.origin = origin == null ? Vec3.ZERO : origin;
@@ -35,12 +43,16 @@ public final class RcwsShotPacket {
         buf.writeFloat(p.dy);
         buf.writeFloat(p.dz);
         buf.writeLong(p.serverTick);
+        if (RcwsRound.dual(p.weapon)) buf.writeLong(p.source);
     }
 
     public static RcwsShotPacket decode(FriendlyByteBuf buf) {
-        return new RcwsShotPacket(buf.readVarInt(), buf.readByte(),
+        int id = buf.readVarInt();
+        byte weapon = buf.readByte();
+        return new RcwsShotPacket(id, weapon,
                 new Vec3(buf.readDouble(), buf.readDouble(), buf.readDouble()),
-                buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readLong());
+                buf.readFloat(), buf.readFloat(), buf.readFloat(), buf.readLong(),
+                RcwsRound.dual(weapon) ? buf.readLong() : 0L);
     }
 
     public static void handle(RcwsShotPacket p, Supplier<NetworkEvent.Context> ctx) {

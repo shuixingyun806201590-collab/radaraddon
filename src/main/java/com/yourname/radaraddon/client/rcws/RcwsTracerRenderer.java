@@ -3,6 +3,9 @@ package com.yourname.radaraddon.client.rcws;
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.cannon.client.CannonTraces;
 import com.yourname.radaraddon.client.ShaderPipelineCompat;
+import com.yourname.radaraddon.client.HitSfxClient;
+import com.yourname.radaraddon.rcws.DualTurretEntity;
+import net.minecraft.core.BlockPos;
 import com.yourname.radaraddon.network.RcwsImpactPacket;
 import com.yourname.radaraddon.network.RcwsShotPacket;
 import com.yourname.radaraddon.rcws.RcwsBallistics;
@@ -32,12 +35,20 @@ public final class RcwsTracerRenderer {
         if (pkt == null) return;
         Minecraft mc = Minecraft.getInstance();
         long now = mc.level == null ? pkt.serverTick : mc.level.getGameTime();
-        RcwsBallistics.Spec spec = pkt.weapon == RcwsRound.MG ? RcwsBallistics.MG : RcwsBallistics.CANNON;
+        RcwsBallistics.Spec spec = RcwsRound.spec(pkt.weapon);
+        boolean dual = RcwsRound.dual(pkt.weapon);
+        if (dual && mc.level != null) {
+            BlockPos source = BlockPos.of(pkt.source);
+            boolean gl = pkt.weapon == RcwsRound.DUAL_GL;
+            if (mc.level.hasChunkAt(source) && mc.level.getBlockEntity(source) instanceof DualTurretEntity be)
+                be.animate(gl);
+            HitSfxClient.turret(pkt.origin, gl, false);
+        }
         Vec3 dir = new Vec3(pkt.dx, pkt.dy, pkt.dz);
         if (dir.lengthSqr() < 1.0E-8) dir = new Vec3(0, 0, 1);
-        else dir = dir.normalize();
+        if (!dual) dir = dir.normalize().scale(spec.speedMps());
         RcwsBallistics.Vec3d pos = new RcwsBallistics.Vec3d(pkt.origin.x, pkt.origin.y, pkt.origin.z);
-        RcwsBallistics.Vec3d vel = new RcwsBallistics.Vec3d(dir.x * spec.speedMps(), dir.y * spec.speedMps(), dir.z * spec.speedMps());
+        RcwsBallistics.Vec3d vel = new RcwsBallistics.Vec3d(dir.x, dir.y, dir.z);
         int late = (int) Math.max(0L, Math.min(spec.lifeTicks(), now - pkt.serverTick));
         for (int i = 0; i < late; i++) {
             pos = RcwsBallistics.step(pos, vel, spec);
@@ -49,13 +60,17 @@ public final class RcwsTracerRenderer {
 
     public static void onImpact(RcwsImpactPacket pkt) {
         if (pkt == null) return;
+        boolean dual = pkt.kind == RcwsImpactPacket.DUAL_GL || pkt.kind == RcwsImpactPacket.DUAL_MG;
+        if (dual) HitSfxClient.turret(pkt.at, pkt.kind == RcwsImpactPacket.DUAL_GL, true);
         Iterator<RcwsTrace> it = LIVE.iterator();
         while (it.hasNext()) {
             RcwsTrace t = it.next();
             if (t.id == pkt.roundId) {
+                t.terminalLength = pkt.at.distanceTo(new Vec3(t.pos.x(), t.pos.y(), t.pos.z()));
                 t.pos = new RcwsBallistics.Vec3d(pkt.at.x, pkt.at.y, pkt.at.z);
                 t.dead = true;
-                it.remove();
+                if (dual && Minecraft.getInstance().level != null) t.tick = Minecraft.getInstance().level.getGameTime();
+                else it.remove();
                 return;
             }
         }
@@ -88,16 +103,16 @@ public final class RcwsTracerRenderer {
                 t.tick++;
                 t.age++;
             }
-            if (t.age >= t.spec.lifeTicks() || t.dead) {
+            if (t.dead ? t.tick < game : t.age >= t.spec.lifeTicks()) {
                 it.remove();
                 continue;
             }
             double speed=t.spec.speedPerTick();
-            double u=Math.min(event.getPartialTick(),t.spec.rangeBlocks()/speed-t.age);
+            double u=t.dead ? 0 : Math.min(event.getPartialTick(),t.spec.rangeBlocks()/speed-t.age);
             double vx=t.vel.x()*.05, vy=t.vel.y()*.05, vz=t.vel.z()*.05;
-            CannonTraces.vehicle(mc.level,t.id,t.spec==RcwsBallistics.MG,
+            CannonTraces.vehicle(mc.level,t.id,t.spec==RcwsBallistics.MG || t.spec==RcwsBallistics.DUAL_MG,
                     t.pos.x()-cam.x+u*vx,t.pos.y()-cam.y+u*vy,t.pos.z()-cam.z+u*vz,
-                    vx,vy,vz,speed*(t.age+u));
+                    vx,vy,vz,speed*(t.age+u)+(t.dead ? t.terminalLength : 0));
         }
     }
 }

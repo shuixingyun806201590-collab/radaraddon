@@ -1,4 +1,6 @@
 {
+  "block.radaraddon.amphibious_dual_turret": "两栖双联小炮塔",
+  "item.radaraddon.turret_fragment_round": "40mm 短筒破片榴弹",
   "block.radaraddon.dive_siren": "气流俯冲啸叫器",
   "dive_siren.hint": "右键配置。红石供电时停止起啸。",
   "dive_siren.speed": "起啸空速",

@@ -201,7 +201,7 @@ public final class RcwsGroupedModel {
         pose.popPose();
     }
 
-    private static void draw(BakedModel model, PoseStack pose, MultiBufferSource buffer, int light) {
+    static void draw(BakedModel model, PoseStack pose, MultiBufferSource buffer, int light) {
         if (model == null) return;
         Minecraft.getInstance().getBlockRenderer().getModelRenderer().renderModel(
                 pose.last(), buffer.getBuffer(RenderType.cutout()), null, model,
@@ -421,7 +421,7 @@ public final class RcwsGroupedModel {
                 root.getAsJsonArray("elements"), "rcws_barrel");
     }
 
-    private static BakedModel bake(RcwsPartBaker baker, Function<Material, TextureAtlasSprite> sprites,
+    static BakedModel bake(RcwsPartBaker baker, Function<Material, TextureAtlasSprite> sprites,
                                    String texture, JsonArray elements, String name) {
         if (elements == null || elements.size() == 0) return null;
         JsonObject model = new JsonObject();
@@ -435,7 +435,7 @@ public final class RcwsGroupedModel {
                 new ResourceLocation(RadarAddonMod.MOD_ID, name));
     }
 
-    private static JsonObject readJson(String path) {
+    static JsonObject readJson(String path) {
         Minecraft mc = Minecraft.getInstance();
         Optional<Resource> found = mc.getResourceManager().getResource(new ResourceLocation(RadarAddonMod.MOD_ID, path));
         if (found.isEmpty()) return null;
@@ -447,4 +447,3 @@ public final class RcwsGroupedModel {
         }
     }
 }
-
