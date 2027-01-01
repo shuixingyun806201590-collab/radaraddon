@@ -8,6 +8,7 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ChunkStatus;
+import net.minecraft.world.level.levelgen.DensityFunction;
 import net.minecraft.world.level.levelgen.GenerationStep;
 import net.minecraft.world.level.levelgen.Heightmap;
 
@@ -20,7 +21,12 @@ final class TerraceSurface {
     private final TerraceProfile profile = new TerraceProfile();
     private final int[] heights = profile.heights;
     private final TerraceProfile field = new TerraceProfile(TerraceProfile.FIELD);
-    private final TerraceShore shore = new TerraceShore();
+    private final TerraceShore legacyShore = new TerraceShore();
+    private final TerraceShore fieldShore = new TerraceShore(field.stride, 2 * TerraceProfile.FIELD);
+    // Smoothing plus one downhill probe needs grid nodes at -4, 0, ..., 20.
+    private static final int GRID = 7;
+    private final int[] nodeY = new int[2 * GRID * GRID];
+    private final double[] nodes = new double[nodeY.length];
     private boolean crossesShore;
     private final double[] water = new double[6];
     private final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
@@ -47,8 +53,12 @@ final class TerraceSurface {
         }
         TerraceSurface scratch = LOCAL.get();
         int sea = level.getSeaLevel();
-        return scratch.read(region, bx, bz, sea, meadow)
-                && scratch.cut(region, centre, guide, bx, bz, sea, meadow, structure);
+        if (!scratch.read(region, bx, bz, sea, meadow)) return false;
+        if (meadow) {
+            scratch.field.measure();
+            scratch.refine(region, snapshot, bx, bz, sea);
+        }
+        return scratch.cut(region, centre, guide, bx, bz, sea, meadow, structure);
     }
 
     /** Use only existing height maps. A layer retains a solid footprint, so
@@ -79,7 +89,7 @@ final class TerraceSurface {
             }
         }
         if (meadow && min < max && max >= sea - 4) {
-            // Use exactly the original 30×30 domain for the source-connected shore.
+            // Keep the original 30×30 profile for submerged terrain.
             int border = radius - RADIUS;
             for (int row = 0; row < STRIDE; row++)
                 System.arraycopy(samples, (row + border) * stride + border, heights, row * STRIDE, STRIDE);
@@ -88,25 +98,78 @@ final class TerraceSurface {
         return min < max && max >= sea - 4;
     }
 
+    // The transition sampler blends two integer tops and has unit weight inland.
+    // Recover the fractional crossing from the seeded 4 x 8 x 4 density lattice
+    // only where the height map does not show the opposite edge of the shelf.
+    private void refine(WorldGenRegion region, TerrainWorldSnapshot snapshot, int bx, int bz, int sea) {
+        var router = region.getLevel().getChunkSource().randomState().router();
+        if (!(router.finalDensity() instanceof ContinentRegionDensity r)
+                || !ContinentRegionDensity.belongsTo(r, snapshot)) return;
+        DensityFunction density = r.continent();
+        if (density instanceof ContinentField c && c.role() == ContinentField.Role.FINAL) density = c.input();
+        java.util.Arrays.fill(nodeY, Integer.MIN_VALUE);
+        for (int dz = -1; dz <= 16; dz++) for (int dx = -1; dx <= 16; dx++) {
+            int p = (dz + TerraceProfile.FIELD) * field.stride + dx + TerraceProfile.FIELD;
+            int y = field.heights[p];
+            if (y < sea - 1 || !field.oneSided(p)) continue;
+            int gy = y & ~7;
+            double top = crossing(snapshot, density, bx, bz, dx, dz, gy);
+            if (!Double.isFinite(top)) continue;
+            int step = field.downhillStep(p);
+            double downhill = step == 0 ? top : crossing(snapshot, density, bx, bz,
+                    dx + step % field.stride, dz + step / field.stride, gy);
+            field.crossing(p, bx + dx, bz + dz, top, downhill);
+        }
+    }
+
+    private double crossing(TerrainWorldSnapshot snapshot, DensityFunction density, int bx, int bz,
+                            int dx, int dz, int y) {
+        double solid = plane(snapshot, density, bx, bz, dx, dz, y);
+        if (!(solid > 0)) return Double.NaN;
+        double air = plane(snapshot, density, bx, bz, dx, dz, y + 8);
+        return air <= 0 ? y + 8 * solid / (solid - air) : Double.NaN;
+    }
+
+    private double plane(TerrainWorldSnapshot snapshot, DensityFunction density, int bx, int bz,
+                         int dx, int dz, int y) {
+        int gx = dx & ~3, gz = dz & ~3;
+        double sum = 0;
+        for (int z = gz; z <= gz + 4; z += 4) for (int x = gx; x <= gx + 4; x += 4) {
+            int weight = (4 - Math.abs(x - dx)) * (4 - Math.abs(z - dz));
+            if (weight == 0) continue;
+            int i = ((y >> 3) & 1) * GRID * GRID + ((z >> 2) + 1) * GRID + (x >> 2) + 1;
+            if (nodeY[i] != y) {
+                var context = new DensityFunction.SinglePointContext(bx + x, y, bz + z);
+                nodes[i] = snapshot.sampleBound(density, context, DensityFunction::compute);
+                nodeY[i] = y;
+            }
+            sum += weight * nodes[i];
+        }
+        return sum / 16;
+    }
+
     // At y = sea - 1 a dry block can have air above it even when it is
     // directly beside open sea. Resolve connectivity before cutting any cells.
-    private void waterline(WorldGenRegion region, ContinentGuide guide, int bx, int bz, int y) {
+    private void waterline(WorldGenRegion region, ContinentGuide guide, int bx, int bz, int y,
+                           TerraceProfile bankProfile, TerraceShore shore) {
+        int[] heights = bankProfile.heights;
+        int stride = bankProfile.stride, radius = (stride - 16) / 2;
         shore.reset();
         for (int p = 0; p < heights.length; p++) {
             int h = heights[p];
             if (h > y) continue;
-            int x = bx + p % STRIDE - RADIUS, z = bz + p / STRIDE - RADIUS;
+            int x = bx + p % stride - radius, z = bz + p / stride - radius;
             if (h < y) {
                 // Only source cells that actually touch a bank can contribute.
-                if ((p < STRIDE || heights[p - STRIDE] != y)
-                        && (p + STRIDE >= heights.length || heights[p + STRIDE] != y)
-                        && (p % STRIDE == 0 || heights[p - 1] != y)
-                        && ((p + 1) % STRIDE == 0 || heights[p + 1] != y)) continue;
+                if ((p < stride || heights[p - stride] != y)
+                        && (p + stride >= heights.length || heights[p + stride] != y)
+                        && (p % stride == 0 || heights[p - 1] != y)
+                        && ((p + 1) % stride == 0 || heights[p + 1] != y)) continue;
                 BlockState waterState = region.getBlockState(pos.set(x, y, z));
                 if (waterState.is(Blocks.WATER) && waterState.getFluidState().isSource()) shore.source(p);
                 continue;
             }
-            if (profile.layers(p) == 8) continue;
+            if ((bankProfile == field ? field.meadowAt(p, x, z) : profile.layers(p)) == 8) continue;
             BlockState bank = region.getBlockState(pos.set(x, y, z));
             if (!(bank.getBlock() instanceof TerraceBlock) && TerracePalette.forMaterial(bank.getBlock()) == null)
                 continue;
@@ -140,18 +203,18 @@ final class TerraceSurface {
 
     private boolean cut(WorldGenRegion region, ChunkAccess centre, ContinentGuide guide, int bx, int bz, int sea,
                         boolean meadow, boolean structure) {
-        if (meadow) field.measure();
-        if (!meadow || crossesShore || hasSubmergedCells(sea)) profile.measure();
-        if (crossesShore) waterline(region, guide, bx, bz, sea - 1);
+        TerraceShore shore = meadow ? fieldShore : legacyShore;
+        if (!meadow || hasSubmergedCells(sea)) profile.measure();
+        if (crossesShore) waterline(region, guide, bx, bz, sea - 1, meadow ? field : profile, shore);
         boolean changed = false;
         for (int dz = 0; dz < 16; dz++) for (int dx = 0; dx < 16; dx++) {
             int p = (dz + RADIUS) * STRIDE + dx + RADIUS;
             int y = heights[p];
             if (y < sea - 4 || y >= centre.getMaxBuildHeight() - 1) continue;
             int x = bx + dx, z = bz + dz;
-            int n = meadow && y >= sea
-                    ? field.meadowAt((dz + TerraceProfile.FIELD) * field.stride + dx + TerraceProfile.FIELD, x, z)
-                    : profile.layers(p);
+            boolean wide = meadow && y >= sea - 1;
+            if (wide) p = (dz + TerraceProfile.FIELD) * field.stride + dx + TerraceProfile.FIELD;
+            int n = wide ? field.meadowAt(p, x, z) : profile.layers(p);
             if (n == 8) continue;
             BlockState surface = centre.getBlockState(pos.set(x, y, z));
             TerraceBlock layer = TerracePalette.forMaterial(surface.getBlock());
