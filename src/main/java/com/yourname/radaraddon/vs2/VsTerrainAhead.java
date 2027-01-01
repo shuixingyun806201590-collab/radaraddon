@@ -299,10 +299,11 @@ public final class VsTerrainAhead {
 			// (not fast now: no heading to go by, the hull's box with two chunks about it)
 			int n = isFast ? VsAheadMath.lane(box.minX, box.minZ, box.maxX, box.maxZ, v.x(), v.z(), seconds, 64, most, 6, w.lanes.get(ships))
 					: VsAheadMath.lane(box.minX, box.minZ, box.maxX, box.maxZ, 0, 0, 0, 0, 0, 32, w.lanes.get(ships));
-			w.coveredLane[ships] = isFast && n > 0 ? ship.getId() : 0;
+			int lowSection = VsAheadMath.lowestSection(box.minY, v.y(), seconds, 24, bottom);
+			w.coveredLane[ships] = isFast && n > 0 && lowSection <= top ? ship.getId() : 0;
 			w.laneCount[ships] = n;
 			w.laneFast[ships] = isFast;
-			w.laneLow[ships] = VsAheadMath.lowestSection(box.minY, v.y(), seconds, 24, bottom);
+			w.laneLow[ships] = lowSection;
 			longest = Math.max(longest, n);
 			ships++;
 		}
