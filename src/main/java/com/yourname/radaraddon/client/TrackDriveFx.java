@@ -17,6 +17,7 @@ import com.yourname.radaraddon.vehicle.wheel.TrackBlockEntity;
 import com.yourname.radaraddon.vehicle.wheel.TrackDamage;
 import com.yourname.radaraddon.vehicle.wheel.TrackGearbox;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
+import com.yourname.radaraddon.vs2.VsCarried;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import java.util.HashMap;
 import java.util.Map;
@@ -269,13 +270,17 @@ public final class TrackDriveFx {
 			hit = st.hitPulse * 2.5 * VehicleCamRules.HIT_SCALE;
 		}
 		if (mc.player.onGround() && !mc.player.isSpectator() && st == null) {
+			long deck = -1;
 			for (TrackDriveState other : SHIPS.values()) {
 				if (other.speed <= 0.4 || now - other.seen > 2) continue;
 				double d2 = mc.player.distanceToSqr(other.anchor);
 				if (d2 > 36 * 36) continue;
 				double pulse = VehicleCamRules.groundBump(other.giant, other.speed, Math.sqrt(d2));
-				if (other.giant) ground = Math.min(0.90, ground + pulse);
-				else road = Math.min(0.18, road + pulse);
+				if (other.giant) {
+					// Resolve current deck contact once. A hull's bounding box can also contain bystanders.
+					if (deck < 0) deck = VsCarried.deckId(mc.player);
+					ground = Math.min(0.90, ground + VehicleCamRules.giantBump(pulse, chase, other.id, deck));
+				} else road = Math.min(0.18, road + pulse);
 			}
 		}
 		if (st == null && road + ground <= 0) return;

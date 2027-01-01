@@ -144,8 +144,8 @@ public class CamTest {
         for (boolean giant : new boolean[]{false,true}) {
             double radius = giant ? 36 : 14;
             double top = giant ? .9 : .18;
-            check("cab limits", VehicleCamRules.driveBump(giant,false,20,8,1)==(giant?.78:.30)
-                  && VehicleCamRules.driveBump(giant,true,20,8,1)==(giant?.4:.10), "");
+            check("cab limits", VehicleCamRules.driveBump(giant,false,20,8,1)==(giant?.20:.30)
+                  && VehicleCamRules.driveBump(giant,true,20,8,1)==.10, "");
             check("pass-by radius and rest", VehicleCamRules.groundBump(giant,.4,0)==0
                   && VehicleCamRules.groundBump(giant,20,radius)==0 && VehicleCamRules.groundBump(giant,20,0)==top, "");
             check("smooth falloff", VehicleCamRules.groundBump(giant,20,radius*.5)==top*.5

@@ -23,6 +23,16 @@ public final class VsCarried {
 	private VsCarried() {
 	}
 
+	/** The drag pass can already have aged this tick's support contact from zero to one.
+	 * Ignore the longer carry-over window after stepping off. No ship lookup in the camera pass. */
+	public static long deckId(Entity entity) {
+		if (!entity.onGround() || entity.isPassenger() || !(entity instanceof IEntityDraggingInformationProvider provider)) return 0;
+		EntityDraggingInformation drag = provider.getDraggingInformation();
+		if (drag == null || drag.getTicksSinceStoodOnShip() > 1) return 0;
+		Long id = drag.getLastShipStoodOn();
+		return id != null && id > 0 ? id : 0;
+	}
+
 	public static double speed2(Entity e) {
 		Vec3 v = velocity(e);
 		return v == null ? -1 : v.x * v.x + v.z * v.z;

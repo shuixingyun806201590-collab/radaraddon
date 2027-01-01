@@ -150,13 +150,18 @@ public final class VehicleCamRules {
     }
 
     public static double roadLimit(boolean giant, boolean chase) {
-        return giant ? (chase ? 0.40 : 0.78) : (chase ? 0.10 : 0.30);
+        return chase ? 0.10 : (giant ? 0.20 : 0.30);
     }
 
     public static double driveBump(boolean giant, boolean chase, double speed, double rough, double engine) {
         double moving = Double.isFinite(speed) ? clamp(speed / 8, 0, 1) : 0;
         double level = Math.min(1, roadBump(rough, engine) / BUMP_MAX_DEG + moving * 0.6);
         return level * roadLimit(giant, chase);
+    }
+
+    /** Only the deck beneath the player gets the cabin attenuation. */
+    public static double giantBump(double pulse, boolean chase, long source, long deck) {
+        return source > 0 && source == deck ? Math.min(roadLimit(true, chase), pulse * 0.25) : pulse;
     }
 
     public static double groundBump(boolean giant, double speed, double distance) {
