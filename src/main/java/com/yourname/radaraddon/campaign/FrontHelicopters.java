@@ -2,15 +2,18 @@ package com.yourname.radaraddon.campaign;
 
 import com.yourname.radaraddon.ActiveMissileIndex;
 import com.yourname.radaraddon.ai.tac.FrontHeliWeapons;
-import com.yourname.radaraddon.campaign.soldier.FrontPlatoon;
-import com.yourname.radaraddon.campaign.soldier.FriendlySoldier;
-import com.yourname.radaraddon.campaign.soldier.SoldierMob;
+import com.yourname.radaraddon.ai.tac.HeliDriver;
+import com.yourname.radaraddon.ai.tac.HeliOrder;
+import com.yourname.radaraddon.ai.tac.TacV;
 import com.yourname.radaraddon.combat.TargetIff;
 import com.yourname.radaraddon.munition.terrain.AmmoBaseHeightService;
 import com.yourname.radaraddon.radar.SensorScanOps;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import com.yourname.radaraddon.vs2.WorldShipRayClip;
+import java.util.ArrayList;
 import java.util.UUID;
+import java.util.function.IntUnaryOperator;
+import java.util.function.Predicate;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.phys.AABB;
@@ -25,9 +28,9 @@ final class FrontHelicopters {
     private final long hull,generation;
     private final FrontHeliWeapons stores=new FrontHeliWeapons();
     private UUID aggressor,contact;
-    private long angryUntil,scanAt,evadeUntil,flareAt,releaseAt,rocketAt;
+    private long angryUntil,scanAt,evadeUntil,flareAt,releaseAt;
     private long admitting=-1;
-    private Vec3 escape,runOut,trench;
+    private Vec3 escape;
     private boolean taking;
     private long flown=-1;
 
@@ -38,7 +41,7 @@ final class FrontHelicopters {
         return s;
     }
     static boolean managed(CampaignUnit u){
-        return u.kind==CampaignKind.HELI && u.group==GROUP && u.reinforcement && u.air==null;
+        return u!=null && u.kind==CampaignKind.HELI && u.group==GROUP && u.reinforcement && u.air==null && u.supportTown<0;
     }
     static boolean available(CampaignUnit u){
         return u.kind==CampaignKind.HELI && u.alive() && !u.shell && u.fuel>60
@@ -56,6 +59,40 @@ final class FrontHelicopters {
     }
     static boolean low(double agl){return agl>=0 && agl<=LOW;}
 
+    // Each ground-support variant gets two chances and the dedicated air escort one.
+    static String choose(Predicate<String> spawnable,IntUnaryOperator draw){
+        var pool=new ArrayList<String>();
+        for(String key:AirCorps.HELIS)if(spawnable.test(key)){pool.add(key);pool.add(key);}
+        if(spawnable.test(AirCorps.AA))pool.add(AirCorps.AA);
+        return pool.isEmpty()?null:pool.get(draw.applyAsInt(pool.size()));
+    }
+
+    static boolean cooling(CampaignUnit u,long now){
+        return !u.alive() && now-u.lastHit<20*45;
+    }
+
+    // Route in from the remote spawn. Let the tactical planner fly its own attack once in contact.
+    static void direct(ServerLevel l,CampaignUnit u){
+        Vec3 line=u.lastKnown;
+        CampaignAiPilots.direct(u,line,0);
+        var pilot=HeliDriver.pilot(u.shipId);
+        if(pilot==null || HeliDriver.hasTarget(u.shipId) || CampaignFront.flat(u.pos,line)<220)return;
+        pilot.assign(new HeliOrder(u.contact,new TacV(line.x,line.y,line.z),"前线巡逻",0,1,0,Double.NaN,34,l.getGameTime()+15));
+    }
+
+    static boolean alert(boolean airborne,long vehicle,double agl,double distance,boolean fired){
+        return (!airborne || vehicle>0) && responds(airborne?agl:0,distance,fired);
+    }
+
+    static boolean alert(ServerLevel l,CampaignSavedData d,CampaignUnit u,ServerPlayer p,long vehicle){
+        if(!available(u)||!u.live())return false;
+        var s=u.heliLayer;
+        boolean fired=s!=null && s.hull==u.shipId && s.generation==u.generation
+                && p.getUUID().equals(s.aggressor) && d.clock<s.angryUntil;
+        return alert(CampaignIntel.airborne(l,p),vehicle,d.encounters.agl(p.getUUID()),
+                u.pos.distanceTo(CampaignIntel.playerPos(p)),fired);
+    }
+
     static void tick(ServerLevel l,CampaignSavedData d){
         if(d.paused || !d.enabled || !VsPhysics.isLiveLevel(l))return;
         for(CampaignUnit u:d.units.values()){
@@ -68,6 +105,7 @@ final class FrontHelicopters {
                 continue;
             }
             if(!CampaignIff.armed(d.nodes.get(u.node)) || d.clock-u.lastSeen>GRACE || u.fuel<=60){
+                CampaignAiPilots.release(l,u.shipId,null,"前线召回");
                 u.task="RETURN";u.hostile=null;u.heliLayer=null;d.setDirty();
             }
         }
@@ -83,7 +121,7 @@ final class FrontHelicopters {
             for(var u:d.units.values()){
                 if(!managed(u)||CampaignFront.flat(u.lastKnown,line)>LINE)continue;
                 if(u.alive()&&!u.task.equals("RETURN")){unit=u;break;}
-                if(!u.alive() && d.clock-u.lastHit<20*45)cooldown=true;
+                if(cooling(u,d.clock))cooldown=true;
             }
             Vec3 trench=d.encounters.trench(id);
             if(unit==null){
@@ -94,6 +132,8 @@ final class FrontHelicopters {
                 Vec3 at=entry(line,axis);
                 if(!l.getWorldBorder().isWithinBounds(net.minecraft.core.BlockPos.containing(at)))continue;
                 if(CampaignRuntime.near(l,at)<CampaignRuntime.SPAWN_MIN_AIR)continue;
+                String blueprint=choose(key->CampaignBodies.spawnable(key)!=null,l.random::nextInt);
+                if(blueprint==null)continue;
                 int x=(int)Math.floor(at.x),z=(int)Math.floor(at.z);
                 int ground=CampaignVillages.surface(l,x,z);
                 if(ground<=l.getMinBuildHeight()){
@@ -105,18 +145,17 @@ final class FrontHelicopters {
                 // materialization volume check still own clearance; do not sample a noise column here.
                 at=new Vec3(at.x,Math.max(at.y,ground+70d),at.z);
                 unit=CampaignRuntime.newUnit(d,base,CampaignKind.HELI,at);
-                unit.blueprint=AirCorps.HELIS.get(2);
+                unit.blueprint=blueprint;
                 unit.home=base.pos.add(0,CampaignRuntime.HELI_ALT,0);
                 unit.reinforcement=true;unit.group=GROUP;unit.task="REINFORCE";
                 unit.vel=axis.scale(-CampaignHeliSteer.CRUISE_MAX);
-                // Both physical racks remain subject to this campaign ceiling.
-                unit.ammo=FrontHeliWeapons.POD+FrontHeliWeapons.SHORT;unit.loadoutKnown=true;
+                // HeliDriver reads and debits the actual stores. Skip the generic TAOV loadout scan.
+                unit.ammo=0;unit.loadoutKnown=true;
                 base.reserve--;
             }
             if(unit.lastSeen==d.clock && unit.born!=d.clock)continue;
             unit.lastSeen=d.clock;
             unit.lastKnown=line.add(0,70,0);
-            if(launch)state(unit).trench=trench;
             d.setDirty();
         }
     }
@@ -168,15 +207,17 @@ final class FrontHelicopters {
 
     static boolean fly(ServerLevel l,CampaignSavedData d,CampaignUnit u,Object ship){
         if(!available(u)||!u.live())return false;
+        // Only HeliDriver may configure the patrol's racks, even while adoption awaits loaded blocks.
+        if(managed(u))return true;
         if(d.paused)return true;
         var s=state(u);
         if(s.flown==d.clock)return s.taking;
         s.flown=d.clock;
         if(d.clock>=s.scanAt)s.scan(l,d,u);
-        s.taking=managed(u)||s.contact!=null||d.clock<s.evadeUntil||airFocus(l,u);
+        s.taking=s.contact!=null||d.clock<s.evadeUntil||airFocus(l,u);
         if(!s.taking)return false;
         Vec3 nose=CampaignHeliSteer.nose(l,ship,u.shipId);
-        s.stores.check(l,ship,u.shipId,u.blueprint,d.clock,managed(u),u.ammo,u.bvr);
+        s.stores.check(l,ship,u.shipId,u.blueprint,d.clock,false,u.ammo,u.bvr);
         if(d.clock<s.evadeUntil){
             CampaignHeliSteer.fly(l,ship,u,s.escape,false);
             if(u.decoys>0 && d.clock>=s.flareAt){
@@ -186,12 +227,9 @@ final class FrontHelicopters {
             return true;
         }
         if(s.contact!=null && s.intercept(l,d,u,ship,nose))return true;
-        if(managed(u))s.patrol(l,d,u,ship,nose);
-        else {
-            // A stale high track cannot be handed back to a fixed-wing pursuit program.
-            Vec3 goal=u.lastKnown;
-            CampaignHeliSteer.fly(l,ship,u,new Vec3(goal.x,floor(l,u)+65,goal.z),false);
-        }
+        // A stale high track cannot be handed back to a fixed-wing pursuit program.
+        Vec3 goal=u.lastKnown;
+        CampaignHeliSteer.fly(l,ship,u,new Vec3(goal.x,floor(l,u)+65,goal.z),false);
         return true;
     }
     static boolean dive(double agl,Vec3 relative,Vec3 velocity){
@@ -228,25 +266,24 @@ final class FrontHelicopters {
         double best=Double.POSITIVE_INFINITY;
         for(ServerPlayer p:l.players()){
             long id=CampaignIntel.airTargetShip(l,p);
-            boolean deck=id==0&&managed(u)&&CampaignIntel.playerShip(p)>0;
             boolean fired=p.getUUID().equals(aggressor)&&d.clock<angryUntil;
-            if(id==u.shipId || id<=0 && !(managed(u)&&(fired||deck)&&CampaignIntel.person(l,d,p)))continue;
-            Vec3 at=CampaignIntel.playerPos(p).add(0,id>0?0:p.getEyeHeight(),0);
+            if(id==u.shipId || id<=0)continue;
+            Vec3 at=CampaignIntel.playerPos(p);
             double dist=u.pos.distanceTo(at);
             if(dist>REPLY || !hostile(l,d,u,p))continue;
-            Object ship=id>0?VsPhysics.shipById(l,id):null;
-            if(id>0&&ship==null)continue;
-            double agl=deck?0:d.encounters.agl(p.getUUID());
-            Vec3 v=ship!=null?VsPhysics.pointVelocity(ship,at):p.getDeltaMovement().scale(20);
+            Object ship=VsPhysics.shipById(l,id);
+            if(ship==null)continue;
+            double agl=d.encounters.agl(p.getUUID());
+            Vec3 v=VsPhysics.pointVelocity(ship,at);
             boolean dive=dive(agl,at.subtract(u.pos),v);
-            if(!dive && !(responds(agl,dist,fired) && (deck||fired||agl>=10||CampaignIntel.airborne(l,p))))continue;
+            if(!dive && !(responds(agl,dist,fired) && (fired||agl>=10||CampaignIntel.airborne(l,p))))continue;
             if(!visible(l,u,at,id))continue;
             if(dive){
                 Vec3 lateral=new Vec3(-v.z,0,v.x).normalize();
                 if(lateral.lengthSqr()<.5)lateral=new Vec3(1,0,0);
                 if(lateral.dot(u.pos.subtract(at))<0)lateral=lateral.scale(-1);
                 escape=new Vec3(u.pos.x,floor(l,u)+52,u.pos.z).add(lateral.scale(180));
-                evadeUntil=d.clock+45;contact=null;runOut=null;return;
+                evadeUntil=d.clock+45;contact=null;return;
             }
             double score=dist-(fired?REPLY:0)-(p.getUUID().equals(prior)?100:0);
             if(score<best){contact=p.getUUID();best=score;}
@@ -275,15 +312,13 @@ final class FrontHelicopters {
         var p=l.getServer().getPlayerList().getPlayer(contact);
         if(p==null || !hostile(l,d,u,p)){contact=null;return false;}
         long id=CampaignIntel.airTargetShip(l,p);
-        boolean deck=id==0&&managed(u)&&CampaignIntel.playerShip(p)>0;
         Object foe=id>0?VsPhysics.shipById(l,id):null;
         boolean provoked=contact.equals(aggressor)&&d.clock<angryUntil;
-        if(foe==null && !((deck||provoked) && managed(u) && CampaignIntel.person(l,d,p))){contact=null;return false;}
-        Vec3 at=CampaignIntel.playerPos(p).add(0,foe==null?p.getEyeHeight():0,0);
+        if(foe==null){contact=null;return false;}
+        Vec3 at=CampaignIntel.playerPos(p);
         double dist=at.distanceTo(u.pos);
-        if(!responds(deck?0:d.encounters.agl(contact),dist,provoked)||!visible(l,u,at,id)){contact=null;return false;}
-        Vec3 velocity=foe!=null?VsPhysics.pointVelocity(foe,at):p.getDeltaMovement().scale(20);
-        runOut=null;
+        if(!responds(d.encounters.agl(contact),dist,provoked)||!visible(l,u,at,id)){contact=null;return false;}
+        Vec3 velocity=VsPhysics.pointVelocity(foe,at);
         CampaignHeliSteer.fly(l,ship,u,tail(at,velocity,floor(l,u)),false);
         if(d.clock%10==0)CampaignThreats.detected(p,l.getGameTime());
         if(dist<55 || nose.dot(at.subtract(u.pos).normalize())<CampaignHeliSteer.FIRE_CONE)return true;
@@ -294,33 +329,7 @@ final class FrontHelicopters {
         return true;
     }
 
-    private void patrol(ServerLevel l,CampaignSavedData d,CampaignUnit u,Object ship,Vec3 nose){
-        if(runOut!=null && CampaignFront.flat(runOut,u.pos)>50){
-            CampaignHeliSteer.fly(l,ship,u,runOut,false);return;
-        }
-        runOut=null;
-        Vec3 mark=trench==null?u.lastKnown:trench;
-        double dist=CampaignFront.flat(mark,u.pos);
-        if(dist<105){
-            Vec3 side=new Vec3(-nose.z,0,nose.x);
-            runOut=new Vec3(u.pos.x,floor(l,u)+105,u.pos.z).add(nose.scale(365)).add(side.scale(160));
-            CampaignHeliSteer.fly(l,ship,u,runOut,false);return;
-        }
-        CampaignHeliSteer.fly(l,ship,u,new Vec3(mark.x,Math.min(floor(l,u)+100,u.lastKnown.y),mark.z),false);
-        if(trench==null||dist>460||d.clock%2!=0)return;
-        Vec3 point=trench.add(0,1,0);
-        var soldier=FrontPlatoon.nearestOpponent(l,trench,false,90*90);
-        if(soldier instanceof FriendlySoldier && soldier.onFront() && visible(l,u,soldier.getEyePosition(),0))
-            point=soldier.getEyePosition();
-        if(nose.dot(point.subtract(u.pos).normalize())<CampaignHeliSteer.FIRE_CONE || !visible(l,u,point,0))return;
-        if(!l.getEntitiesOfClass(SoldierMob.class,new AABB(point,point).inflate(12),
-                mob->mob.isAlive()&&!(mob instanceof FriendlySoldier)).isEmpty())return;
-        CampaignHeliSteer.gun(l,ship,u,point,Vec3.ZERO,false);
-        if(dist>=150 && d.clock>=rocketAt && launch(l,d,u,ship,nose,0,point))rocketAt=d.clock+16;
-    }
-
     private boolean launch(ServerLevel l,CampaignSavedData d,CampaignUnit u,Object ship,Vec3 nose,long target,Vec3 point){
-        if(managed(u) && (target>0?FrontHeliWeapons.shortLeft(u.ammo,u.bvr):FrontHeliWeapons.rocketsLeft(u.ammo,u.bvr))==0)return false;
         if(u.ammo<=0 || CampaignGepardGun.friendlyInLine(l,u.pos,point,target)
                 || com.yourname.radaraddon.bench.BenchAcmGate.holdWeapons(u.shipId))return false;
         int before=u.ammo;
@@ -329,7 +338,6 @@ final class FrontHelicopters {
             if(!stores.launch(l,ship,u.shipId,u.pos,nose,target,point))return false;
             // CampaignEvents.joined charges admitted projectiles. Logical flight may take ownership before join.
             if(u.ammo==before)u.ammo--;
-            if(target>0&&managed(u))u.bvr++;
             d.setDirty();
             return true;
         } finally {

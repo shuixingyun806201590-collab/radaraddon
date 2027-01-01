@@ -114,6 +114,7 @@ public final class CampaignShell {
 
     static void enter(ServerLevel l, CampaignSavedData d, CampaignUnit u, Object ship) {
         if (ship == null) return;
+        if (FrontHelicopters.managed(u)) CampaignAiPilots.release(l,u.shipId,ship,"前线远景");
         VsPhysics.setStatic(ship, true); // a hold: QoS / control wake never clear it
         u.shell = true;
         u.flightRuntime = null;

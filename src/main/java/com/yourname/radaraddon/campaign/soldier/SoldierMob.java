@@ -122,7 +122,6 @@ public abstract class SoldierMob extends PathfinderMob implements SoldierBody {
         if (ticks <= 0) return;
         dazedUntil = Math.max(dazedUntil, now + ticks);
         entityData.set(DATA_DAZED_UNTIL,dazedUntil);
-        frontMarch = null;
         traverse.stop();
         if (smoking()) smokeEnd(false);
         for (var goal : goalSelector.getAvailableGoals()) {
@@ -661,6 +660,8 @@ public abstract class SoldierMob extends PathfinderMob implements SoldierBody {
         float before=getHealth();
         boolean hit=super.hurt(source,amount);
         if (hit) lastHurt=tickCount;
+        if (hit && front!=null && !level().isClientSide && (blast || source.getEntity()!=null || source.getDirectEntity()!=null))
+            front.hit(this,source.getSourcePosition(),level().getGameTime());
         if (hit && isAlive() && !level().isClientSide && before>getHealth()) {
             long now=level().getGameTime();
             if(!fatal && (blast || source.getEntity()!=null || source.getDirectEntity()!=null))

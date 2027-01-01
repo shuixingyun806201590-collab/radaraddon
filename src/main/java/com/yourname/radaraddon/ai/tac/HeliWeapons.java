@@ -8,7 +8,13 @@ import com.yourname.radaraddon.bread.procedures.RackVsLaunch;
 import com.yourname.radaraddon.eo.*;
 import com.yourname.radaraddon.munitions.TaovHeBlast;
 import com.yourname.radaraddon.vs2.VsPhysics;
+import com.yourname.radaraddon.vs2.WorldShipRayClip;
+import com.yourname.radaraddon.world.LoadedBlocks;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.BlockGetter;
+import java.util.function.Predicate;
 import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.phys.Vec3;
 
@@ -20,40 +26,67 @@ final class HeliWeapons {
     static Vec3 rocketLay(ServerLevel level, Object ship, Vec3 own, Vec3 nose, GaTarget target, int side) {
         if (!VsPhysics.isLiveLevel(level) || target == null || nose == null) return null;
         Vec3 at = GaWeapons.muzzle(level, ship, own, nose, side);
-        TacV d = GaBallistics.solve(GaBallistics.POD, TacSense.v(at), TacSense.v(VsPhysics.pointVelocity(ship,at)),
-                TacSense.v(target.pos), TacSense.v(target.vel), null);
-        return d == null ? null : new Vec3(d.x,d.y,d.z);
+        return GaWeapons.laid(GaBallistics.POD, ship, at, target.pos, target.vel);
     }
-    static boolean rocket(ServerLevel level, Object ship, Vec3 own, Vec3 nose, GaTarget target, int side) {
-        Vec3 d = rocketLay(level,ship,own,nose,target,side);
+    static boolean rocket(ServerLevel level, Object ship, Vec3 own, Vec3 nose, Vec3 d, int side) {
         if (d == null || nose.dot(d) < Math.cos(HeliPlanner.ROCKET_CONE)) return false;
         return GaWeapons.podRocket(level,ship,GaWeapons.muzzle(level,ship,own,nose,side),d,side);
+    }
+
+    // A narrow optical hit through branches is not enough clearance for launch.
+    static boolean endsClear(Vec3 from,Vec3 to,Predicate<BlockPos> blocked){
+        Vec3 delta=to.subtract(from), step=delta.normalize().scale(Math.min(26,delta.length()*.5));
+        Vec3 flank=new Vec3(delta.z,0,-delta.x).normalize().scale(.55);
+        for(int side=-1;side<=1;side++){
+            Vec3 a=from.add(flank.scale(side)), b=to.add(flank.scale(side));
+            if(!free(a,a.add(step),blocked) || !free(b.subtract(step),b,blocked))return false;
+        }
+        return free(to,to.add(0,6,0),blocked);
+    }
+
+    private static boolean free(Vec3 from,Vec3 to,Predicate<BlockPos> blocked){
+        return BlockGetter.traverseBlocks(from,to,blocked,(test,pos)->test.test(pos)?Boolean.FALSE:null,unused->Boolean.TRUE);
+    }
+
+    private static boolean clearLaunch(ServerLevel l,Vec3 from,long host,long target,Vec3 to){
+        if(to==null || !OpticalRayBudget.of(l).tryCharge(1))return false;
+        var hit=WorldShipRayClip.clip(l,from,to,host);
+        if(hit==null || !hit.miss() && (target<=0 || hit.shipId()!=target))return false;
+        return endsClear(from,to,pos->{
+            var state=LoadedBlocks.state(l,pos);
+            return state==null || state.is(BlockTags.LEAVES) || state.is(BlockTags.LOGS)
+                    || !state.isAir() && !state.getCollisionShape(l,pos).isEmpty();
+        });
     }
 
     static OpticalObservation observe(ServerLevel level,Object ship,long host,GaTarget target,OpticalChannel channel) {
         Vec3 nose=VsPhysics.directionToWorld(ship,new Vec3(0,0,1),false);
         Vec3 origin=nose==null?null:GaWeapons.gunMuzzle(ship,nose.normalize());
         if(origin==null)return null;
+        boolean laser=channel==OpticalChannel.LASER;
         var far=target.shipId>0?com.yourname.radaraddon.farshell.FarTargets.get(level,target.shipId):null;
         if(far!=null){
             if(!OpticalRayBudget.of(level).tryCharge(1))return null;
             var o=HeliFarSight.acquire(level,origin,far,channel,host);
             return o!=null && o.target()!=null && o.target().kind()==OpticalTargetKind.WORLD_POINT
                     && o.target().shipId()==target.shipId && o.position()!=null && o.visibility().clear()
-                    && o.quality()>=.1 ? o : null;
+                    && o.quality()>=.1 && (!laser || clearLaunch(level,origin,host,target.shipId,o.position())) ? o : null;
         }
         Vec3 line=target.pos.subtract(origin);
-        for(int i=0;i<4;i++){
+        var bounds=laser && target.shipId>0?VsPhysics.worldBounds(VsPhysics.loadedShipById(level,target.shipId)):null;
+        for(int i=bounds==null?0:-1;i<4;i++){
             if(!OpticalRayBudget.of(level).tryCharge(1))return null;
             Vec3 ray=switch(i){
+                case -1 -> new Vec3(bounds.getCenter().x,bounds.maxY-.4,bounds.getCenter().z).subtract(origin);
                 case 0 -> line;
                 case 1 -> line.add(0,1.4,0);
                 default -> line.add(new Vec3(line.z,0,-line.x).normalize().scale(i==2?1.4:-1.4));
             };
             var o=OpticalVisibilityService.acquire(level,origin,ray,ray.length()+32,channel,host);
             if(o==null||o.target()==null||o.position()==null||!o.visibility().clear()||o.quality()<.1)continue;
-            if(target.shipId>0 && o.target().kind()==OpticalTargetKind.SHIP && o.target().shipId()==target.shipId
-                    || target.player!=null && o.target().kind()==OpticalTargetKind.ENTITY && target.player.equals(o.target().entityId()))return o;
+            if((target.shipId>0 && o.target().kind()==OpticalTargetKind.SHIP && o.target().shipId()==target.shipId
+                    || target.player!=null && o.target().kind()==OpticalTargetKind.ENTITY && target.player.equals(o.target().entityId()))
+                    && (!laser || clearLaunch(level,origin,host,target.shipId,o.position())))return o;
         }
         return null;
     }
@@ -80,7 +113,8 @@ final class HeliWeapons {
         if(o==null || !VsPhysics.isLiveLevel(level))return false;
         Vec3 nose=VsPhysics.directionToWorld(ship,new Vec3(0,0,1),false);
         Vec3 origin=nose==null?null:GaWeapons.gunMuzzle(ship,nose.normalize());
-        if(origin==null || nose.normalize().dot(o.position().subtract(origin).normalize())<Math.cos(HeliPlanner.AGM_CONE))return false;
+        if(origin==null || !clearLaunch(level,origin,host,target.shipId,o.position())
+                || nose.normalize().dot(o.position().subtract(origin).normalize())<Math.cos(HeliPlanner.AGM_CONE))return false;
         var context=new WeaponLaunchContext(null,null,WeaponSeekerMode.LASER,
                 o.target(),o.position(),target.vel,level.getGameTime(),source,OpticalTuning.DEFAULT_LASER_CODE,1);
         var round=McreatorArrow.of(new MissiletansheEntity(MianbaosModernwarfareModEntities.MISSILETANSHE.get(),level),20,5);

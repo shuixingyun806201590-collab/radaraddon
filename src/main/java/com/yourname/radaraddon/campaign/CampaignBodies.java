@@ -598,7 +598,10 @@ public final class CampaignBodies {
     }
     public static void holdAll(ServerLevel l,CampaignSavedData d,boolean hold){
         // A shell stays static when the campaign resumes (it is flown by teleport, not by physics).
-        for(CampaignUnit u:d.units.values())if(u.live()&&u.pausedHeld!=hold){Object ship=VsPhysics.shipById(l,u.shipId);if(ship!=null){if(hold||!u.shell)VsPhysics.setStatic(ship,hold);u.pausedHeld=hold;d.setDirty();}}
+        for(CampaignUnit u:d.units.values())if(u.live()&&u.pausedHeld!=hold){
+            if(hold && FrontHelicopters.managed(u))CampaignAiPilots.release(l,u.shipId,null,"前线暂停");
+            Object ship=VsPhysics.shipById(l,u.shipId);if(ship!=null){if(hold||!u.shell)VsPhysics.setStatic(ship,hold);u.pausedHeld=hold;d.setDirty();}
+        }
     }
     static int slotPriority(CampaignUnit u){return u.task.equals("SUPPLY")||u.kind==CampaignKind.BOMBER&&(u.task.equals("ENGAGE")||u.task.equals("RAID"))?0:1;} // the stronghold transport must become real to be shot down
     public static void update(ServerLevel l,CampaignSavedData d,CampaignUnit u){

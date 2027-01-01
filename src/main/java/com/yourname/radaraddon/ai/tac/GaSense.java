@@ -68,20 +68,21 @@ final class GaSense {
 		for (Object candidate : players) {
 			if (!(candidate instanceof ServerPlayer pl) || !pl.isAlive() || pl.isSpectator()
 					|| pl instanceof net.minecraftforge.common.util.FakePlayer || com.yourname.radaraddon.campaign.FilmMode.hidden(pl)) continue;
+			if (heli && pl.isCreative() && !CampaignIntel.engageCreative(l)) continue;
 			Vec3 pp = CampaignIntel.playerPos(pl);
 			double d = pp.distanceTo(own);
 			if (!Double.isFinite(d) || d > SCAN) continue;
 			long id = CampaignIntel.playerShip(pl);
 			boolean deck = false;
 			if (id > 0) {
-				if (CampaignIntel.airTargetShip(l, pl) == 0) {
+				if ((heli ? CampaignIntel.heliTargetShip(l, pl) : CampaignIntel.airTargetShip(l, pl)) == 0) {
 					out.removeIf(g -> g.shipId == id);
 					deck = CampaignIntel.deckPlayer(l, pl);
 					if (!deck) continue;
 				}
 				if (new TargetIff(sid, 0).friendly(l, id)) continue;
 				if (!deck) {
-					if (heli && d <= HeliSense.AIR_SCAN && !TaovAllyIff.isFriendlyPlayer(l, sid, pl)
+					if (heli && d <= HeliSense.AIR_SCAN && !HeliContacts.protectedCrew(l, sid, id)
 							&& out.stream().noneMatch(g -> g.shipId == id)
 							&& AiMissileTargeting.stillLegalBvr(l, brain, sid, id, MIN_RANGE, HeliSense.AIR_SCAN)) {
 						Object hull = VsPhysics.loadedShipById(l, id);

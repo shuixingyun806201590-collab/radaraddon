@@ -9,7 +9,12 @@ public final class HeliRules {
     }
     static int rank(boolean airborne,boolean infantry,boolean light,boolean clustered,
                     boolean antiAir,boolean antiTank,boolean rockets){
+        return rank(airborne,infantry,light,clustered,antiAir,antiTank,rockets,false);
+    }
+    static int rank(boolean airborne,boolean infantry,boolean light,boolean clustered,
+                    boolean antiAir,boolean antiTank,boolean rockets,boolean playerVehicle){
         if(airborne)return antiAir?0:4;
+        if(playerVehicle && !infantry)return 0;
         if(antiTank)return infantry?3:1;
         if(rockets)return infantry?(clustered?1:2):light?1:3;
         return infantry?1:light?2:3;

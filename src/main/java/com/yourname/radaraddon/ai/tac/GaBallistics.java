@@ -1,29 +1,23 @@
 package com.yourname.radaraddon.ai.tac;
 
+import com.yourname.radaraddon.bread.cannon.RocketpodOps;
+import com.yourname.radaraddon.flight.EnvironmentSnapshot;
+import com.yourname.radaraddon.flight.FlightCommand;
+import com.yourname.radaraddon.flight.FlightKernel;
+import com.yourname.radaraddon.flight.FlightScratch;
+import com.yourname.radaraddon.flight.FlightStepResult;
+import com.yourname.radaraddon.flight.MunitionProfile;
+import com.yourname.radaraddon.flight.MunitionState;
+import org.joml.Quaterniond;
+
 /**
- * Where the ground-attack AI's virtual rounds really fly, and the launch direction that puts one on a point (JH-1, user 10-28: "jh17
- * 总是打不准目标 攻击的位置落点都是在离玩家几乎有70多格外"). Game units inside (blocks, blocks a tick, ticks); each law is the game's own, step for
- * step, so the round is laid on its real flight instead of the straight-line guesses GaPlanner steers by:
- * <ul>
- * <li>{@link #POD}: the pod rocket (GaWeapons.rocketAt): Projectile.shoot at POD_SPEED (RocketpodOps.LIGHT_SPEED), the launch ship's velocity
- * at the muzzle added and the spawn stepped LAUNCH_STEP along the launch direction (RackVsLaunch.stampShipVelocityBeforeSpawn, ballistic).
- * Each tick AbstractArrow moves it and keeps ARROW_DRAG of its speed, then Rocket_trailProcedure: up to POD_MOTOR ticks old the speed
- * undoes that drag and gains POD_BOOST, after that it keeps POD_CRUISE_DRAG and falls POD_GRAVITY a tick; capped at POD_CAP + the launch
- * ship's speed (GaWeapons: RocketpodOps.NBT_MOTOR_CAP). The fall after burnout is what the old straight-line lead left out.</li>
- * <li>{@link #S25}: the S-25O (GaWeapons.heavy, FleetLaunch.spawn): the same launch at S25_SPEED, then S25OPhysics.step each tick from age 0.
- * It bursts on its fuze within five blocks over the ground, so GaWeapons aims it S25_FUZE over the point.</li>
- * <li>Guns use world velocity. Advance position, then apply drag and gravity.</li>
- * </ul>
- * {@link #solve}: Newton on the launch direction (numerical Jacobian) until the flight crosses the plane through the aim point square to the
- * line of sight within CLOSE blocks of it; the aim point is the strike point led by the target's velocity over the time of flight.
- * No Minecraft types, no randomness; tools/ai/test_ga_aim.py flies the answers through its own copy of the game's laws. Top-level class.
+ * Ground attack sight. Pod rockets use the logical munition kernel in blocks/second.
+ * Guns and heavy rounds use their own discrete updates in blocks/tick.
  */
 public final class GaBallistics {
 	public static final int POD = 0, S25 = 1, GUN = 2, ROTARY = 3;
-	static final double POD_SPEED = 3.4, POD_CAP = 4.6, POD_BOOST = 0.10, POD_CRUISE_DRAG = 0.998, POD_GRAVITY = 0.005;
-	static final int POD_MOTOR = 14;
-	/** AbstractArrow keeps 0.99F of its speed a tick (in air); Rocket_trailProcedure divides by the double 0.99. */
-	static final double ARROW_DRAG = 0.99F, TRAIL_UNDO = 0.99, LAUNCH_STEP = 0.55;
+	private static final MunitionProfile POD_PROFILE = MunitionProfile.prototypeRocket();
+	private static final double POD_SPEED = 20.0 * RocketpodOps.LIGHT_SPEED, LAUNCH_STEP = 0.55;
 	// S25OPhysics game-scale motor; test_ga_aim checks this pure solver copy against the authority.
 	static final double S25_SPEED = 3.4, S25_MAX = 9.0, S25_THRUST = 0.13, S25_GRAVITY = 0.0245, S25_DRAG = 0.9985;
 	static final int S25_BURN = 50;
@@ -43,6 +37,8 @@ public final class GaBallistics {
 	 */
 	public static TacV solve(int kind, TacV from, TacV carrier, TacV strike, TacV tvel, double[] out) {
 		if (from == null || strike == null || !from.finite() || !strike.finite()) return null;
+		if (kind == POD) return solvePod(from, carrier != null && carrier.finite() ? carrier : TacV.ZERO,
+				strike, tvel != null && tvel.finite() ? tvel : TacV.ZERO, out);
 		TacV c = kind == GUN || kind == ROTARY || carrier == null || !carrier.finite() ? TacV.ZERO : carrier.scale(1 / 20.0);
 		TacV tv = tvel == null || !tvel.finite() ? TacV.ZERO : tvel.scale(1 / 20.0);
 		TacV aim = strike, dir = strike.sub(from).unit();
@@ -59,6 +55,78 @@ public final class GaBallistics {
 			out[1] = hit[1];
 		}
 		return dir;
+	}
+
+	/**
+	 * Intersect the target's moving plane directly, so each correction includes lead.
+	 * The axis follows the launch tube, while world velocity also includes the carrier.
+	 * Reuse the kernel scratch across all ticks and corrections for this shot.
+	 */
+	private static TacV solvePod(TacV from, TacV carrier, TacV strike, TacV targetVelocity, double[] out) {
+		TacV delta = strike.sub(from), normal = delta.unit();
+		if (delta.len() <= LAUNCH_STEP) return null;
+		MunitionState initial = POD_PROFILE.initialState(), state = new MunitionState();
+		FlightCommand command = new FlightCommand();
+		EnvironmentSnapshot environment = new EnvironmentSnapshot();
+		FlightStepResult step = new FlightStepResult();
+		FlightScratch scratch = new FlightScratch();
+		Quaterniond q = new Quaterniond();
+		TacV dir = normal, lastDir = null, lastMiss = null;
+		for (int iteration = 0; iteration < NEWTON; iteration++) {
+			state.copyFrom(initial);
+			state.positionX = from.x + LAUNCH_STEP * dir.x;
+			state.positionY = from.y + LAUNCH_STEP * dir.y;
+			state.positionZ = from.z + LAUNCH_STEP * dir.z;
+			state.velocityX = dir.x * POD_SPEED + carrier.x;
+			state.velocityY = dir.y * POD_SPEED + carrier.y;
+			state.velocityZ = dir.z * POD_SPEED + carrier.z;
+			q.rotationTo(0, 0, 1, dir.x, dir.y, dir.z);
+			state.quaternionX = q.x; state.quaternionY = q.y; state.quaternionZ = q.z; state.quaternionW = q.w;
+			double x = state.positionX - strike.x, y = state.positionY - strike.y, z = state.positionZ - strike.z;
+			double previous = x * normal.x + y * normal.y + z * normal.z;
+			TacV miss = null;
+			double time = 0;
+			for (int tick = 0; tick < MAX_TICKS && miss == null; tick++) {
+				// Runtime gusts default to zero, so only altitude changes the sampled atmosphere.
+				FlightKernel.sampleEnvironment(0, tick, state.positionY, environment);
+				FlightKernel.step(POD_PROFILE, state, command, environment, step, scratch);
+				if (!step.valid) return null;
+				int parts = step.pathX.length - 1;
+				for (int i = 1; i <= parts; i++) {
+					double t = tick + (double) i / parts;
+					double nx = step.pathX[i] - strike.x - targetVelocity.x * (t / 20);
+					double ny = step.pathY[i] - strike.y - targetVelocity.y * (t / 20);
+					double nz = step.pathZ[i] - strike.z - targetVelocity.z * (t / 20);
+					double next = nx * normal.x + ny * normal.y + nz * normal.z;
+					if (next >= 0) {
+						double u = previous / (previous - next);
+						time = t - (1 - u) / parts;
+						miss = new TacV(x + (nx - x) * u, y + (ny - y) * u, z + (nz - z) * u);
+						break;
+					}
+					x = nx; y = ny; z = nz; previous = next;
+				}
+				state.copyFrom(step.nextState);
+			}
+			if (miss == null) return null;
+			if (miss.len() < CLOSE) {
+				if (out != null) { out[0] = time; out[1] = miss.len(); }
+				return dir;
+			}
+			// Estimate metres of lateral displacement per radian from the last two trajectories.
+			// This avoids two additional kernel flights per iteration for finite differences.
+			double slope = time / 20 * POD_SPEED;
+			if (lastDir != null) {
+				TacV tilt = dir.sub(lastDir);
+				double secant = miss.sub(lastMiss).dot(tilt) / tilt.dot(tilt);
+				if (secant > slope * .4 && secant < slope * 3) slope = secant;
+			}
+			lastDir = dir;
+			lastMiss = miss;
+			dir = dir.sub(miss.scale(1 / slope)).unit();
+			if (!dir.finite() || dir.dot(normal) < .2) return null;
+		}
+		return null;
 	}
 
 	/** Newton from {@code dir} toward a fixed aim point; hit: [0] ticks to the crossing, [1] miss there (blocks). Null if it never gets there. */
@@ -107,12 +175,11 @@ public final class GaBallistics {
 	 */
 	static boolean cross(int kind, TacV from, TacV c, TacV dir, TacV aim, TacV n, double[] out) {
 		double[] s = launch(kind, from, c, dir);
-		double cap = POD_CAP + c.len();
 		double was = (s[0] - aim.x) * n.x + (s[1] - aim.y) * n.y + (s[2] - aim.z) * n.z;
 		if (was >= 0) return false;
 		for (int age = kind == S25 ? 0 : 1; age <= MAX_TICKS; age++) {
 			double px = s[0], py = s[1], pz = s[2];
-			step(kind, s, age, cap);
+			step(kind, s, age);
 			double now = (s[0] - aim.x) * n.x + (s[1] - aim.y) * n.y + (s[2] - aim.z) * n.z;
 			if (now >= 0) {
 				double u = was / (was - now);
@@ -134,13 +201,12 @@ public final class GaBallistics {
 			double speed = kind == GUN ? GUN_SPEED : ROTARY_SPEED;
 			return new double[]{from.x, from.y, from.z, dir.x * speed, dir.y * speed, dir.z * speed};
 		}
-		double sp = kind == S25 ? S25_SPEED : POD_SPEED;
 		return new double[]{from.x + dir.x * LAUNCH_STEP, from.y + dir.y * LAUNCH_STEP, from.z + dir.z * LAUNCH_STEP,
-				dir.x * sp + c.x, dir.y * sp + c.y, dir.z * sp + c.z};
+				dir.x * S25_SPEED + c.x, dir.y * S25_SPEED + c.y, dir.z * S25_SPEED + c.z};
 	}
 
-	/** One game tick of a {@code kind} round ({@code age} = its tickCount: from 1 for POD / GUN, S25OPhysics' flight age from 0 for S25). */
-	static void step(int kind, double[] s, int age, double cap) {
+	/** One game tick of a gun or heavy round. Heavy rounds start at age zero. */
+	static void step(int kind, double[] s, int age) {
 		if (kind == GUN || kind == ROTARY) {
 			s[0] += s[3];
 			s[1] += s[4];
@@ -161,18 +227,5 @@ public final class GaBallistics {
 			s[2] += s[5];
 			return;
 		}
-		s[0] += s[3];
-		s[1] += s[4];
-		s[2] += s[5];
-		s[3] *= ARROW_DRAG;
-		s[4] *= ARROW_DRAG;
-		s[5] *= ARROW_DRAG;
-		double sp = Math.sqrt(s[3] * s[3] + s[4] * s[4] + s[5] * s[5]);
-		if (sp < 1e-6) return;
-		double next = age <= POD_MOTOR ? Math.min(sp / TRAIL_UNDO + POD_BOOST, cap) : Math.min(sp / TRAIL_UNDO * POD_CRUISE_DRAG, cap);
-		double k = next / sp;
-		s[3] *= k;
-		s[4] = s[4] * k - (age <= POD_MOTOR ? 0 : POD_GRAVITY);
-		s[5] *= k;
 	}
 }

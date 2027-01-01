@@ -33,8 +33,9 @@ final class HeliSense {
     static GaTarget crew(ServerLevel l,net.minecraft.server.level.ServerPlayer p,Vec3 own){
         Vec3 at=com.yourname.radaraddon.campaign.CampaignIntel.playerPos(p).add(0,1,0);
         if(!Double.isFinite(at.lengthSqr())||Math.abs(at.x)>=27000000||Math.abs(at.z)>=27000000)return null;
-        long id=com.yourname.radaraddon.campaign.CampaignIntel.airTargetShip(l,p);
-        Object ship=id>0?VsPhysics.shipById(l,id):null;
+        long id=com.yourname.radaraddon.campaign.CampaignIntel.heliTargetShip(l,p);
+        Object ship=id>0?VsPhysics.loadedShipById(l,id):null;
+        if(id>0 && ship==null)return null;
         Vec3 v=ship==null?GaSense.playerVel(p,l.getGameTime()):VsPhysics.pointVelocity(ship,at);
         return new GaTarget(id,p.getUUID(),at,v,at.distanceTo(own));
     }

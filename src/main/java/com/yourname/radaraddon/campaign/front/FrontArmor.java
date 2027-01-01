@@ -5,7 +5,7 @@ package com.yourname.radaraddon.campaign.front;
  * culled by a falling curve, and re-entry cannot reroll the composition. */
 public final class FrontArmor {
     public static final String MODEL="N-54";
-    public static final long RESPAWN=6000;
+    public static final long RESPAWN=1200;
     public static final int CAP=4;
     /** Physical budget is shared in two passes. Persistent slots, losses and reserves stay intact. */
     public static int seats(int rank,int sectors,int budget){

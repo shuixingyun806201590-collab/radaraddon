@@ -22,6 +22,8 @@ final class HeliContacts {
         if(g.player!=null && l.getEntity(g.player) instanceof SoldierMob mob)
             return !mob.isAlive()?null:foot(mob,own);
         if(g.shipId>0){
+            if(protectedCrew(l,p.shipId,g.shipId) || g.player==null && crew(l,g.shipId)
+                    && (p.support!=null || CampaignAiPilots.flies(p.shipId)))return null;
             var far=FarTargets.get(l,g.shipId);
             if(far!=null && far.faction>=0 && p.support!=null){
                 if(HeliFarSight.current(l,g.shipId)!=far ||
@@ -51,7 +53,14 @@ final class HeliContacts {
             if(at==null || at.distanceToSqr(own)>1500*1500)continue;
             if(p.support!=null && (AirSupportHulls.contains(id)||p.support.exclude.contains(id)))continue;
             int armor=FriendlyArmor.armorSide(l,id);
-            if(!GaSupport.aiHull(l,other,id) && armor==0 && !AirSupportHulls.contains(id))continue;
+            boolean occupied=crew(l,id);
+            // Occupied campaign hulls are nominated above, with the crew's exemptions and objective radius.
+            if(occupied && (campaign || p.support!=null || protectedCrew(l,p.shipId,id)))continue;
+            if(!occupied && armor==0 && !AirSupportHulls.contains(id) && !GaSupport.aiHull(l,other,id)){
+                var box=VsPhysics.localBounds(other);
+                if(box==null || Math.max(box.getXsize(),Math.max(box.getYsize(),box.getZsize()))<HeliSense.MIN_SPAN
+                        || VsPhysics.loadedShipById(l,id)==null)continue;
+            }
             if(p.support!=null && (armor>0 || com.yourname.radaraddon.compat.taov.TaovAllyIff.isPlayerSideAi(l,id)))continue;
             var relation=GroundIff.ship(l,p.shipId,id);
             if(relation==GroundRelation.FRIENDLY)continue;
@@ -61,7 +70,6 @@ final class HeliContacts {
                 if(com.yourname.radaraddon.IffRegistry.isFriend(l,p.shipId,id)
                         || com.yourname.radaraddon.compat.taov.TaovAllyIff.isSameTeamOrAlly(l,p.shipId,id))continue;
             }else if(!com.yourname.radaraddon.ai.AiMissileTargeting.stillLegalBvr(l,brain,p.shipId,id,1,1500))continue;
-            if(p.support!=null && crew(l,id))continue;
             out.add(new GaTarget(id,null,at,VsPhysics.pointVelocity(other,at),at.distanceTo(own)));
             if(out.size()>=64)break;
         }
@@ -89,6 +97,19 @@ final class HeliContacts {
     private static boolean crew(ServerLevel l,long id){
         for(var player:l.players())if(CampaignIntel.playerShip(player)==id)return true;
         return false;
+    }
+
+    static boolean protectedCrew(ServerLevel l,long sid,long id){
+        for(var pl:l.players())if(CampaignIntel.playerShip(pl)==id &&
+                (CampaignIntel.exempt(CampaignSavedData.get(l),pl) ||
+                        com.yourname.radaraddon.compat.taov.TaovAllyIff.isFriendlyPlayer(l,sid,pl)))return true;
+        return false;
+    }
+
+    static boolean playerHull(ServerLevel l,GaTarget g){
+        return g.shipId>0 && (g.player!=null || crew(l,g.shipId)
+                || !CampaignBodies.member(l,g.shipId) && FriendlyArmor.armorSide(l,g.shipId)==0
+                && GroundIfvTargets.sourceOwner(l,g.shipId)!=null);
     }
 
     static boolean flying(ServerLevel level,GaTarget g){
@@ -124,7 +145,7 @@ final class HeliContacts {
                 for(var t:p.seen)if(t.shipId<=0 && t.pos.distanceToSqr(g.pos)<225 && ++nearby>=3)break;
                 clustered=nearby>=3;
             }
-            int rank=HeliRules.rank(flying,foot,!foot && HeliSense.span(l,g)<14,clustered,p.aam>0,p.agm>0,pod);
+            int rank=HeliRules.rank(flying,foot,!foot && HeliSense.span(l,g)<14,clustered,p.aam>0,p.agm>0,pod,playerHull(l,g));
             if(p.combat.illumination(g,l.getGameTime()))rank=-1;
             double value=rank*2000+g.dist-(g.same(p.target)?60:0);
             if(value>=score)continue;

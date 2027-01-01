@@ -109,6 +109,14 @@ public final class FrontPlatoon implements SoldierGroup {
         for(var s:live){FIELD.remove(s);if(s.isAlive())s.discard();}
         live.clear();Arrays.fill(posts,null);activeUntil=-1;
     }
+    void hit(SoldierMob victim,Vec3 source,long now){
+        // Notify the nearby members of this section once per impact, without scanning the world.
+        for(var mate:live)if(mate.frontMarch!=null && mate.squad()==victim.squad()
+                && mate.isAlive() && mate.distanceToSqr(victim)<=24*24){
+            mate.frontMarch.hit(now,source);
+            squad(mate).sawEnemy(now);
+        }
+    }
     void down(SoldierMob s,DamageSource source){
         if(!FIELD.remove(s))return;
         seen=s.level().getGameTime();
@@ -182,7 +190,7 @@ public final class FrontPlatoon implements SoldierGroup {
         var s=posts[i];
         if(s==null || !s.isAlive() || s.frontMarch!=null || s.grenadeThrowActive()
                 || s.kind()!=SoldierKind.RIFLE || path.size()<3)return false;
-        // The normal brain takes over at the end (or on a blocked path).
+        // The normal brain keeps the new post after finishing the route.
         // Never hand it the old home coordinate after an assault.
         var destination=path.get(path.size()-1);
         double x=destination.getX()+.5,z=destination.getZ()+.5;

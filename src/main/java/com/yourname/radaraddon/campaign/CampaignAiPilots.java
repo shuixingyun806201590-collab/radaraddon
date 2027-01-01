@@ -87,12 +87,17 @@ public final class CampaignAiPilots {
                 && CampaignCitySiege.besieged(town);
         // the nuke bomber is flown until GaDriver has let it go (its run done); the slot types until the campaign sends them home
         boolean patrol=u.supportTown>=0 && u.task.equals("ENGAGE");
-        boolean want=(s!=null||city||patrol)&&u.alive()&&!u.shell&&!CampaignWreck.falling(u)&&!d.paused&&(nuke?NukeMission.active(s.nukeState)&&(s.nukeState<NukeMission.AWAY||GaDriver.pilot(sid)!=null):!u.task.equals("RETURN"));
-        if(flies(sid)){if(!want)release(l,sid,ship,u.task.equals("RETURN")?"战役召回":"战役交还");return;}
+        boolean front=FrontHelicopters.managed(u) && FrontHelicopters.available(u);
+        boolean want=(s!=null||city||patrol||front)&&u.alive()&&!u.shell&&!CampaignWreck.falling(u)&&!d.paused&&(nuke?NukeMission.active(s.nukeState)&&(s.nukeState<NukeMission.AWAY||GaDriver.pilot(sid)!=null):!u.task.equals("RETURN"));
+        if(flies(sid)){
+            if(!want)release(l,sid,ship,u.task.equals("RETURN")?"战役召回":"战役交还");
+            else if(front && d.clock%10==0)FrontHelicopters.direct(l,u);
+            return;
+        }
         if(!want||nuke&&s.nukeState>=NukeMission.AWAY)return;
         String name=AiInfoName.of(ship);if(name==null||name.isBlank())name=bare(u.blueprint);
         Vec3 centre;
-        if(patrol){
+        if(patrol||front){
             centre=u.lastKnown;
             name=bare(u.blueprint);
         }else if(city){
@@ -103,6 +108,7 @@ public final class CampaignAiPilots {
         String no=u.kind==CampaignKind.HELI?HeliDriver.adopt(l,sid,HeliRoster.kind(name)):GaDriver.adopt(l,sid,GaRoster.loadout(name));
         if(no!=null){u.diagnostic="new_ai:"+no;return;}
         synchronized(CampaignAiPilots.class){if(city && !AirCorps.AA.equals(u.blueprint))CITY_ATTACK.add(sid);FLOWN.put(sid,centre);}
+        if(front)FrontHelicopters.direct(l,u);
         if(nuke)GaDriver.nukeAt(l,sid,centre);
         com.yourname.radaraddon.RadarAddonMod.LOGGER.info("Campaign unit {} {} flown by the {} AI (ship {})",u.contact,u.blueprint,u.kind==CampaignKind.HELI?"attack-helicopter":"ground-attack",sid);
     }
@@ -178,10 +184,17 @@ public final class CampaignAiPilots {
     public static boolean legalHeliPlayer(ServerLevel l,long sid,ServerPlayer p){
         if(!VsPhysics.isLiveLevel(l))return false;
         Vec3 c;double reach;synchronized(CampaignAiPilots.class){c=FLOWN.get(sid);reach=REACH.getOrDefault(sid,RANGE);}if(c==null)return false;
-        return opponent(l,CampaignSavedData.get(l),sid,p)
-                && (CampaignIntel.playerShip(p)==0||CampaignIntel.airTargetShip(l,p)>0||CampaignIntel.deckPlayer(l,p))
-                && !CampaignIntel.airborne(l,p)
-                && CampaignFront.flat(CampaignIntel.playerPos(p),c)<=reach;
+        var d=CampaignSavedData.get(l);
+        var u=d.byShip(sid);
+        boolean front=FrontHelicopters.managed(u);
+        if(front){
+            if(p instanceof net.minecraftforge.common.util.FakePlayer || !FrontHelicopters.hostile(l,d,u,p))return false;
+        }else if(!opponent(l,d,sid,p))return false;
+        if(CampaignFront.flat(CampaignIntel.playerPos(p),c)>reach)return false;
+        long vehicle=CampaignIntel.heliTargetShip(l,p);
+        long hull=CampaignIntel.playerShip(p);
+        if(vehicle<=0 && hull>0 && !CampaignIntel.deckPlayer(l,p))return false;
+        return front?FrontHelicopters.alert(l,d,u,p,vehicle):!CampaignIntel.airborne(l,p);
     }
 
     /** Server stop / campaign reset: nothing is flown any more (the drivers hand their own hulls back on stop). */
