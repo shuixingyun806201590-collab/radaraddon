@@ -67,6 +67,10 @@ public final class RcwsTracerRenderer {
         while (it.hasNext()) {
             RcwsTrace t = it.next();
             if (t.id == pkt.roundId) {
+                if (t.spec == RcwsBallistics.DUAL_GL) {
+                    it.remove();
+                    return;
+                }
                 t.terminalLength = pkt.at.distanceTo(new Vec3(t.pos.x(), t.pos.y(), t.pos.z()));
                 t.pos = new RcwsBallistics.Vec3d(pkt.at.x, pkt.at.y, pkt.at.z);
                 t.dead = true;
@@ -95,6 +99,7 @@ public final class RcwsTracerRenderer {
         if (mc.level == null) return;
         long game = mc.level.getGameTime();
         Vec3 cam = event.getCamera().getPosition();
+        boolean grenades = false;
         Iterator<RcwsTrace> it = LIVE.iterator();
         while (it.hasNext()) {
             RcwsTrace t = it.next();
@@ -110,6 +115,10 @@ public final class RcwsTracerRenderer {
                 it.remove();
                 continue;
             }
+            if (t.spec == RcwsBallistics.DUAL_GL) {
+                grenades = true;
+                continue;
+            }
             double speed=t.spec.speedPerTick();
             double u=t.dead ? 0 : Math.min(event.getPartialTick(),t.spec.rangeBlocks()/speed-t.age);
             double vx=t.vel.x()*.05, vy=t.vel.y()*.05, vz=t.vel.z()*.05;
@@ -117,5 +126,6 @@ public final class RcwsTracerRenderer {
                     t.pos.x()-cam.x+u*vx,t.pos.y()-cam.y+u*vy,t.pos.z()-cam.z+u*vz,
                     vx,vy,vz,speed*(t.age+u)+(t.dead ? t.terminalLength : 0));
         }
+        if (grenades) DualGrenadeRenderer.draw(event, LIVE, cam);
     }
 }
