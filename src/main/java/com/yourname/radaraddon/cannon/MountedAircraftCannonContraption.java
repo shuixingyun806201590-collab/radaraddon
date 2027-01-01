@@ -15,6 +15,9 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelAccessor;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate.StructureBlockInfo;
 import net.minecraft.world.phys.AABB;
@@ -156,6 +159,23 @@ public final class MountedAircraftCannonContraption extends AbstractMountedCanno
         }
     }
 
+    public ItemStack insertFromMount(ItemStack offer, boolean simulate) {
+        var gun = gun();
+        if (gun == null || !(gun.getLevel() instanceof ServerLevel server)
+                || !gun.loadFromMount(offer, simulate)) return offer;
+        if (!simulate) {
+            // The box is committed. A failed notification must not return it to the arm.
+            try {
+                sync(gun);
+                if (entity != null) gun.mountedLoadSound(server, anchor, projection);
+            } catch (RuntimeException | LinkageError failure) {
+                dirty = true;
+                com.mojang.logging.LogUtils.getLogger().warn("Mounted feed notification failed at {}", anchor, failure);
+            }
+        }
+        return ItemStack.EMPTY;
+    }
+
     /** A partial box retains its other tags. Simulation must not mutate the caller's stack. */
     public ItemStack insert(ItemStack offer, boolean simulate) {
         var gun = gun();
@@ -191,6 +211,18 @@ public final class MountedAircraftCannonContraption extends AbstractMountedCanno
                     gun.rounds(), gun.profile.capacity, gun.nextAmmo() == null ? "—" : gun.nextAmmo().label), true);
         }
         return true;
+    }
+
+    @Override protected boolean customBlockPlacement(LevelAccessor level, BlockPos pos, BlockState state) {
+        // Obstructed disassembly normally rolls loot without the live block entity.
+        if (level instanceof ServerLevel server && state.getBlock() instanceof AircraftCannonBlock
+                && level.getBlockState(pos).getDestroySpeed(level, pos) == -1 && gun() != null) {
+            BlockPos drop = pos.getY() == level.getMinBuildHeight() ? pos.above() : pos;
+            server.levelEvent(2001, drop, Block.getId(state));
+            Block.dropResources(state, server, drop, gun());
+            return true;
+        }
+        return super.customBlockPlacement(level, pos, state);
     }
 
     @Override public void addBlocksToWorld(Level level, StructureTransform transform) {

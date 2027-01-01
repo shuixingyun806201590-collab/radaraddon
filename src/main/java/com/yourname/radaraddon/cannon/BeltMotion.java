@@ -19,8 +19,8 @@ final class BeltMotion {
         this.volley = volley;
     }
 
-    void snapshot(long now, long version, int pending, int rounds, byte[] belt) {
-        if (version <= revision) return;
+    boolean snapshot(long now, long version, int pending, int rounds, byte[] belt) {
+        if (version <= revision) return false;
         revision = version;
         // Same inventory at trigger release: keep the last cartridges moving into the receiver.
         if (!magazine.matches(rounds, belt)) {
@@ -31,6 +31,7 @@ final class BeltMotion {
         // Its belt already excludes that volley. Never subtract it from a newly loaded belt.
         queued = pending > 0 && pending <= volley ? pending : 0;
         queuedAt = now;
+        return true;
     }
 
     void fire(long now, int fired) {

@@ -213,6 +213,7 @@ public final class BlueprintInventoryStrip {
                 || k.equals("fluidinventory") || k.equals("tankcontent")
                 || k.equals("inputtank") || k.equals("outputtank")
                 || k.equals("fluidtank") || k.equals("content")
+                || k.equals("feedreserverounds") || k.equals("feedreservetype")
                 || k.equals("ammo") || k.equals("munitions") || k.equals("shells")
                 || k.equals("magazine") || k.equals("projectiles")
                 || k.equals("zoneid") || k.equals("zone")) {

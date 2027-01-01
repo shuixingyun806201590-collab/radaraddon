@@ -24,6 +24,8 @@ import net.minecraft.world.phys.Vec3;
 public class AircraftCannonBlockEntity extends BlockEntity {
     public final AircraftCannonProfile profile;
     private final CannonMagazine belt;
+    private CannonAmmo feedReserveType;
+    private int feedReserveRounds;
     private final CannonCycle cycle;
     private final AABB bounds;
     private final BlockPos checkMin, checkMax;
@@ -56,6 +58,9 @@ public class AircraftCannonBlockEntity extends BlockEntity {
     }
 
     public int rounds() { return belt.rounds(); }
+    public int feedReserveRounds() { return feedReserveRounds; }
+    public CannonAmmo feedReserveType() { return feedReserveType; }
+    private int totalRounds() { return rounds() + feedReserveRounds; }
     public CannonAmmo nextAmmo() { return belt.next(); }
     /** Sample once before beltRound. Draw cartridge i at i - advance pitches from the breech. */
     public float beltAdvance(float partial) {
@@ -129,6 +134,13 @@ public class AircraftCannonBlockEntity extends BlockEntity {
         super.saveAdditional(tag);
         tag.putInt("ammo", rounds());
         tag.putByteArray("belt", belt.snapshot());
+        if (feedReserveRounds > 0) {
+            tag.putInt("feedReserveRounds", feedReserveRounds);
+            tag.putByte("feedReserveType", feedReserveType.code);
+        } else {
+            tag.remove("feedReserveRounds");
+            tag.remove("feedReserveType");
+        }
         tag.putInt("convergenceMeters", convergence);
         tag.putInt("cannonHeat", heat());
         tag.putInt("cannonCooling", cooling());
@@ -140,11 +152,12 @@ public class AircraftCannonBlockEntity extends BlockEntity {
             int size = tag.getInt("ammo");
             byte[] order = tag.getByteArray("belt");
             if (tag.contains("beltVersion") && !(level instanceof ServerLevel)) {
-                feed().snapshot(level == null ? Long.MIN_VALUE : level.getGameTime(),
-                        tag.getLong("beltVersion"), tag.getInt("queuedVolley"), size, order);
+                if (feed().snapshot(level == null ? Long.MIN_VALUE : level.getGameTime(),
+                        tag.getLong("beltVersion"), tag.getInt("queuedVolley"), size, order)) readReserve(tag);
             } else {
                 feed = null;
                 belt.restore(size, order);
+                readReserve(tag);
             }
         }
         if (tag.contains("convergenceMeters")) convergence = CannonConvergence.meters(tag.getInt("convergenceMeters"));
@@ -154,6 +167,14 @@ public class AircraftCannonBlockEntity extends BlockEntity {
                 barrel().snapshot(level == null ? Long.MIN_VALUE : level.getGameTime(), tag.getLong("beltVersion"),
                         profile.thermal() ? cycle.heat() : tag.getFloat("barrelGlow"), cycle.cooling(), tag.getByte("barrelHold"));
         } else barrel = null;
+    }
+
+    private void readReserve(CompoundTag tag) {
+        int code = tag.getInt("feedReserveType");
+        CannonAmmo type = CannonAmmo.decode(code);
+        feedReserveRounds = type.code == code && profile.accepts(type)
+                ? AircraftCannonRules.remaining(tag.getInt("feedReserveRounds")) : 0;
+        feedReserveType = feedReserveRounds == 0 ? null : type;
     }
 
     @Override public CompoundTag getUpdateTag() {
@@ -184,13 +205,12 @@ public class AircraftCannonBlockEntity extends BlockEntity {
     }
 
     void unload(Player player) {
-        if (!(level instanceof ServerLevel server) || rounds() == 0) return;
+        if (!(level instanceof ServerLevel server) || totalRounds() == 0) return;
         if (com.yourname.radaraddon.eventveh.EventFleet.managed(server,worldPosition)) {
             player.displayClientMessage(net.minecraft.network.chat.Component.literal("活动载具的弹药不能卸入背包"),true);
             return;
         }
-        int[] split = new int[CannonAmmo.values().length];
-        while (rounds() > 0) split[belt.consume().ordinal()]++;
+        int[] split = drainAmmo();
         for (CannonAmmo ammo : CannonAmmo.values()) {
             int n = split[ammo.ordinal()];
             while (n > 0) {
@@ -202,6 +222,17 @@ public class AircraftCannonBlockEntity extends BlockEntity {
         }
         setChanged();
         syncBelt(server);
+    }
+
+    int[] drainAmmo() {
+        int[] split = new int[CannonAmmo.values().length];
+        while (rounds() > 0) split[belt.consume().ordinal()]++;
+        if (feedReserveRounds > 0) {
+            split[feedReserveType.ordinal()] += feedReserveRounds;
+            feedReserveRounds = 0;
+            feedReserveType = null;
+        }
+        return split;
     }
 
     void refill(Player player, ItemStack stack) {
@@ -216,6 +247,27 @@ public class AircraftCannonBlockEntity extends BlockEntity {
         setChanged();
         syncBelt(server);
         action(server, CannonAudioPacket.LOAD);
+    }
+
+    // An arm can only commit a whole item. Its unused rounds form one FIFO tail.
+    boolean loadFromMount(ItemStack offer, boolean simulate) {
+        if (offer.getCount() != 1 || feedReserveRounds != 0
+                || !(offer.getItem() instanceof CannonSupplyItem supply) || !profile.accepts(supply.type)) return false;
+        int offered = CannonSupplyItem.rounds(offer);
+        int free = profile.capacity - rounds();
+        if (offered <= 0 || free < Math.min(offered, Math.max(1, profile.capacity / 2))) return false;
+        if (!simulate) {
+            feedReserveRounds = offered - belt.refill(supply.type, offered);
+            feedReserveType = feedReserveRounds == 0 ? null : supply.type;
+        }
+        return true;
+    }
+
+    boolean feedFromReserve() {
+        if (feedReserveRounds == 0 || rounds() >= profile.capacity) return false;
+        feedReserveRounds -= belt.refill(feedReserveType, feedReserveRounds);
+        if (feedReserveRounds == 0) feedReserveType = null;
+        return true;
     }
 
     int loadMounted(ItemStack offer, boolean simulate) {
@@ -279,7 +331,10 @@ public class AircraftCannonBlockEntity extends BlockEntity {
             int before = rounds();
             feed().fire(lastMotor, data);
             // A pending volley already accounted for in a chunk snapshot must not heat twice.
-            if (before > rounds()) barrel().fire(lastMotor, before-rounds());
+            if (before > rounds()) {
+                barrel().fire(lastMotor, before-rounds());
+                feedFromReserve();
+            }
         } else if (barrel != null) barrel.fire(lastMotor,0);
         return true;
     }
@@ -305,6 +360,10 @@ public class AircraftCannonBlockEntity extends BlockEntity {
 
     public static void tick(Level level, BlockPos pos, BlockState state, AircraftCannonBlockEntity gun) {
         if (!(level instanceof ServerLevel server) || !VsPhysics.isLiveLevel(level)) return;
+        if (gun.feedFromReserve()) {
+            gun.setChanged();
+            gun.syncBelt(server);
+        }
         boolean mounted = VsPhysics.isShipyardBlock(server, pos);
         Direction nose = mounted ? SeatCannonControl.trigger(server, pos) : null;
         // A live seat owns aim. Fixed guns can also read power in their own block grid.
@@ -319,9 +378,9 @@ public class AircraftCannonBlockEntity extends BlockEntity {
         int planned = gun.cycle.advance(powered, gun.rounds());
         if (heat != gun.heat()) gun.setChanged();
         if (planned > 0) {
-            int before = gun.rounds();
+            int before = gun.totalRounds();
             gun.fire(server, state, planned, nose, null, 0, null);
-            if (gun.rounds() == before) {
+            if (gun.totalRounds() == before) {
                 gun.quiet(server);
                 if (gun.beltDirty) gun.syncBelt(server);
             }
@@ -345,12 +404,14 @@ public class AircraftCannonBlockEntity extends BlockEntity {
                     MountedCannonTransform transform) {
         mountAnchor = anchor;
         if (this instanceof BellyTurretCannonBlockEntity turret) turret.updateAim(server, false);
-        int before = rounds();
-        boolean powered = held && before > 0 && cooling() == 0;
-        int planned = cycle.advance(powered, before);
+        feedFromReserve();
+        boolean powered = held && rounds() > 0 && cooling() == 0;
+        int planned = cycle.advance(powered, rounds());
         if (planned > 0) {
+            int before = totalRounds();
             fire(server, getBlockState(), planned, null, entity, extraSpread, transform);
-            if (rounds() < before) return before - rounds();
+            int fired = before - totalRounds();
+            if (fired > 0) return fired;
         } else if (powered && cycle.spin() > 0) {
             if (barrel != null) barrel.fire(server.getGameTime(), 0);
             if (cycle.spin() == 1) mountedAction(server, transform, CannonAudioPacket.SPIN);
@@ -452,6 +513,7 @@ public class AircraftCannonBlockEntity extends BlockEntity {
             fired++;
         }
         if (fired == 0) return;
+        feedFromReserve();
         new CannonTracePacket(server.dimension().location(),profile,traces,server.getGameTime()).broadcast(server);
         cycle.fired(fired);
         if (!profile.thermal()) barrel().fire(server.getGameTime(),fired);

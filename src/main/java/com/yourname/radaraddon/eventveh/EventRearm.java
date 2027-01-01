@@ -86,7 +86,7 @@ final class EventRearm {
         var state = level.getBlockState(pos);
         if (stack.getItem() instanceof CannonSupplyItem supply) {
             if (!(level.getBlockEntity(pos) instanceof AircraftCannonBlockEntity gun)) return 0;
-            int count = 0;
+            int count = gun.feedReserveType() == supply.type ? gun.feedReserveRounds() : 0;
             for (int i = 0; i < gun.rounds(); i++) if (gun.beltRound(i) == supply.type) count++;
             return count;
         }

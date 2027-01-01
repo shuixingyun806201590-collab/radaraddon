@@ -35,9 +35,7 @@ public final class MountReload {
 						|| !(poce.getContraption() instanceof com.yourname.radaraddon.cannon.MountedAircraftCannonContraption gun)) {
 					return stack;
 				}
-				// The arm only accounts for changes in stack count. Never commit an NBT-only remainder.
-				if (!gun.insert(stack, true).isEmpty()) return stack;
-				return simulate ? ItemStack.EMPTY : gun.insert(stack, false);
+				return gun.insertFromMount(stack, simulate);
 			}
 			if (simulate && recentlyRejected(mountBe, stack)) {
 				return stack;

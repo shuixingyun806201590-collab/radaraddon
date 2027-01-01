@@ -25,6 +25,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -150,6 +152,22 @@ public class AircraftCannonBlock extends BaseEntityBlock implements IWrenchTunab
         VoxelShape barrel = getCollisionShape(state, level, pos, context);
         // Always retain a small selectable mounting point when the entire barrel has been moved out of this cell.
         return Shapes.or(barrel, box(5, 5, 5, 11, 11, 11));
+    }
+
+    @Override public List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
+        var drops = super.getDrops(state, params);
+        if (params.getOptionalParameter(LootContextParams.BLOCK_ENTITY) instanceof AircraftCannonBlockEntity gun
+                && gun.feedReserveRounds() > 0) {
+            // The gun loot table carries the belt. Return its loose box only if the gun drops.
+            for (ItemStack dropped : drops) if (dropped.is(asItem())) {
+                var tag = BlockItem.getBlockEntityData(dropped);
+                if (tag != null && tag.contains("feedReserveRounds")) break;
+                var result = new java.util.ArrayList<>(drops);
+                result.add(CannonSupplyItem.partial(gun.feedReserveType(), gun.feedReserveRounds()));
+                return result;
+            }
+        }
+        return drops;
     }
 
     @Override public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player,
