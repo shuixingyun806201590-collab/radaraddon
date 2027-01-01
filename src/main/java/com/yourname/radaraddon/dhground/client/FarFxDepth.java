@@ -102,6 +102,11 @@ public final class FarFxDepth {
     private static ClientLevel dhLevel;
     private static boolean dhTaken;
 
+    static int currentDh(float partial) {
+        if (!dhTaken) captureDh(partial);
+        return dhTexture();
+    }
+
     public static int texture() { return available() ? depth : 0; }
     public static float nearPlane() { return near; }
     public static float farPlane() { return far; }

@@ -843,7 +843,10 @@ public final class DhGroundMesh {
 
 	private static void render(RenderLevelStageEvent e) {
 		// Independent volumetric clouds still consume this frame's DH/vanilla depth in native/off mode.
-		if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_SKY) FarFxDepth.beginFrame();
+		if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_SKY) {
+			FarFxDepth.beginFrame();
+			DhGroundStays.prepare(e);
+		}
 		if (!DhGroundConfig.legacyTerrain()) return;
 		if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_SKY) {
 			frames++;
@@ -1081,6 +1084,7 @@ public final class DhGroundMesh {
 		double curveFrom = (compNow || packPrime) && bend > 0 ? curveFrom(e.getPartialTick()) : 0;
 		drawCurveFrom = (float) curveFrom;
 		shader.safeGetUniform("FarCurveFrom").set(drawCurveFrom);
+		DhGroundStays.environment(HAZE, drawCurve, drawCurveFrom);
 		DhGroundMeshClouds.curveFrom = curveFrom;
 		double dipNow = dipFor(overSea, bend, planet, curveFrom);
 		if (highSky > 0f && bend > 0 && overSea > 0) {

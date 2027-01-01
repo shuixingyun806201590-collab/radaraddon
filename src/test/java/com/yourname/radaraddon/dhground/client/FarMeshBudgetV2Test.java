@@ -38,7 +38,7 @@ public class FarMeshBudgetV2Test {
         for(int length:new int[]{164,181,607}) {
             var s=new TrunkBridgeSpan(0,0,length,0,108,65,TrunkBridgeSpan.H2);
             int[] words=strips(s,1000);
-            assertEquals(75*4,words.length);
+            assertEquals(19*4,words.length);
             for(int i=0;i<words.length;i+=4) {
                 assertFalse("no centre pier",words[i]==words[i+1] && (words[i]>>16)==0);
                 assertTrue((short)(words[i+2]>>16)<=4*148);
@@ -48,27 +48,71 @@ public class FarMeshBudgetV2Test {
                 beam(words,x,134,-3,x,134,3,6,0xbbb9b2);
                 beam(words,x,145,-1,x,145,1,6,0xbbb9b2);
                 for(int side:new int[]{-1,1}) {
-                    beam(words,x,40,3*side,x,108,6*side,12,0xbbb9b2);
+                    beam(words,x,-64,3*side,x,108,6*side,12,0xbbb9b2);
                     beam(words,x,108,6*side,x,147,side,8,0xbbb9b2);
                     beam(words,x,147,side,x,148,side,4,0xdf4239);
-                    for(int dir:new int[]{-1,1})for(int j=0;j<7;j++) {
-                        int h=20+3*j,offset=TrunkBridgeSpan.towerSide(h);
-                        beam(words,x,108+h,side*offset,x+dir*TrunkBridgeSpan.stayArm(j),110,side*6,1,0xdbdcda);
+                }
+            }
+        }
+    }
+
+    @Test public void uniqueSocketAnchorsSurviveLoadedColumnsAndDistanceChanges() {
+        for (int[] end:new int[][]{{180,0},{0,-210},{167,137},{-232,-105}}) {
+            var s=new TrunkBridgeSpan(-192,-143,end[0]-192,end[1]-143,90,65,TrunkBridgeSpan.H2);
+            for(int distance:new int[]{0,180,1000,1501,3001,4100}) {
+                int cx=-251,cz=-143-distance;
+                int[] words=DhGroundStayBatch.build(new TrunkBridgeSpan[]{s},cx,cz).words();
+                assertEquals(56*4,words.length);
+                assertEquals(19*4,strips(s,distance).length);
+                int at=0;
+                for(int tower=0;tower<2;tower++) {
+                    int p=s.pierAlong(tower);
+                    for(int side:new int[]{-1,1})for(int dir:new int[]{-1,1})for(int j=0;j<7;j++) {
+                        int h=20+3*j,offset=side*(TrunkBridgeSpan.towerSide(h)+1);
+                        int q=p+dir*(10+5*j);
+                        assertEquals(s.blockX(p,offset),cx+(short)words[at]);
+                        assertEquals(s.blockZ(p,offset),cz+(words[at]>>16));
+                        assertEquals(s.blockX(q,6*side),cx+(short)words[at+1]);
+                        assertEquals(s.blockZ(q,6*side),cz+(words[at+1]>>16));
+                        assertEquals(90+h,(short)words[at+2]);
+                        assertEquals(92,words[at+2]>>16);
+                        assertEquals(j<<24|0xdbdcda,words[at+3]);
+                        at+=4;
                     }
                 }
             }
         }
     }
 
-    @Test public void distantCablesThinWithoutMovingOuterAnchor() {
-        var span=new TrunkBridgeSpan(0,0,180,0,90,65,TrunkBridgeSpan.H2);
-        for(int distance:new int[]{1500,1501,3000,3001}) {
-            int[] words=strips(span,distance);
-            int perFan=distance<=1500?7:distance<=3000?4:3;
-            assertEquals((19+perFan*8)*4,words.length);
-            int outer=TrunkBridgeSpan.stayArm(6);
-            beam(words,45,128,1,45+outer,92,6,1,0xdbdcda);
-            beam(words,135,128,-1,135-outer,92,-6,1,0xdbdcda);
+    @Test public void cablePageKeepsWholeNearestTowersAndHasNoNonCableFallback() {
+        var other=new TrunkBridgeSpan(0,0,180,0,90,65,TrunkBridgeSpan.H1);
+        var near=new TrunkBridgeSpan(0,0,180,0,90,65,TrunkBridgeSpan.H2);
+        assertNull(DhGroundStayBatch.build(new TrunkBridgeSpan[]{other},0,0));
+        assertNull(DhGroundStayBatch.build(new TrunkBridgeSpan[]{near},0,5000));
+        var catalogue=new TrunkBridgeSpan[8192];
+        Arrays.fill(catalogue,new TrunkBridgeSpan(0,900,180,900,110,65,TrunkBridgeSpan.H2));
+        catalogue[8191]=near;
+        int[] words=DhGroundStayBatch.build(catalogue,0,0).words();
+        assertTrue(words.length*4<=128*1024);
+        assertEquals(0,words.length%(4*28));
+        assertEquals(110,(short)words[2]);
+        int[] flat=DhGroundStayBatch.triangles(words);
+        int[] corners={0,1,2,2,1,3};
+        for(int i=0;i<6;i++) {
+            assertEquals(corners[i],(flat[4*i+3]>>28)-1);
+            assertEquals(words[3],flat[4*i+3]&0xfffffff);
+        }
+    }
+
+    @Test public void diagonalRailPanelsUseTwelveMetres() {
+        for(int type:new int[]{TrunkBridgeSpan.R1,TrunkBridgeSpan.R2}) {
+            var s=new TrunkBridgeSpan(0,0,-90,120,100,45,type);
+            int[] words=strips(s,1000);
+            int r=s.deckHalfWidth();
+            beam(words,s.blockX(0,r),107,s.blockZ(0,r),s.blockX(12,r),100,s.blockZ(12,r),4,0x525960);
+            beam(words,s.blockX(12,r),100,s.blockZ(12,r),s.blockX(24,r),107,s.blockZ(24,r),4,0x525960);
+            int p=s.pierAlong(0);
+            beam(words,s.blockX(p,0),-64,s.blockZ(p,0),s.blockX(p,0),100,s.blockZ(p,0),17,0xbbb9b2);
         }
     }
 

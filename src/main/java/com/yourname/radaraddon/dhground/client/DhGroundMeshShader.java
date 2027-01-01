@@ -42,6 +42,7 @@ public final class DhGroundMeshShader {
 
 	@SubscribeEvent
 	public static void register(RegisterShadersEvent e) throws IOException {
+		e.registerShader(new ShaderInstance(e.getResourceProvider(), new ResourceLocation("radaraddon", "far_stays"), DefaultVertexFormat.POSITION), DhGroundStays::install);
 		e.registerShader(new ShaderInstance(e.getResourceProvider(), new ResourceLocation("radaraddon", "far_body_composite"), DefaultVertexFormat.POSITION_TEX), s -> FarFxDepth.model = s);
 		e.registerShader(new ShaderInstance(e.getResourceProvider(), new ResourceLocation("radaraddon", "far_fx_color"), DefaultVertexFormat.POSITION_COLOR), s -> FarFxDepth.color = s);
 		e.registerShader(new ShaderInstance(e.getResourceProvider(), new ResourceLocation("radaraddon", "soldier_lod"), DefaultVertexFormat.NEW_ENTITY), s -> FarFxDepth.soldier = s);

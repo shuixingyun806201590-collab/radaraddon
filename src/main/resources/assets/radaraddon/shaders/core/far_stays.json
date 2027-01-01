@@ -1,0 +1,18 @@
+{
+  "vertex": "radaraddon:far_stays",
+  "fragment": "radaraddon:far_stays",
+  "attributes": ["Position"],
+  "samplers": [{"name":"Sampler1"},{"name":"DhDepth"}],
+  "uniforms": [
+    {"name":"ModelViewMat","type":"matrix4x4","count":16,"values":[1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]},
+    {"name":"ProjMat","type":"matrix4x4","count":16,"values":[1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]},
+    {"name":"StayOrigin","type":"float","count":3,"values":[0,0,0]},
+    {"name":"StayCurve","type":"float","count":2,"values":[0,0]},
+    {"name":"StayLight","type":"float","count":3,"values":[1,1,1]},
+    {"name":"StayHaze","type":"float","count":4,"values":[0,0,0,0]},
+    {"name":"MeshPlanes","type":"float","count":2,"values":[0,0]},
+    {"name":"DhPlanes","type":"float","count":2,"values":[0,0]},
+    {"name":"FxViewport","type":"float","count":2,"values":[1,1]}
+  ],
+  "blend": {"func":"add","srcrgb":"srcalpha","dstrgb":"1-srcalpha"}
+}

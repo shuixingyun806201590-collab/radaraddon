@@ -12,11 +12,10 @@ import static com.yourname.radaraddon.worldgen.continent.TrunkBridgeSpan.*;
 final class DhGroundBridgeProxy {
     static final int MAX_QUADS = 75;
     private static final int CONCRETE = 0xbbb9b2, STEEL = 0x525960;
-    private static final int CABLE = 0xdbdcda, RED = 0xdf4239;
+    private static final int RED = 0xdf4239;
     private final DhGroundProxyGeometry page;
     private TrunkBridgeSpan span;
     private int length, deck, half, base;
-    private double dx, dz;
     private int quads, spacing = 1;
 
     DhGroundBridgeProxy(DhGroundProxyGeometry page) { this.page = page; }
@@ -38,8 +37,7 @@ final class DhGroundBridgeProxy {
         }
         Arrays.sort(order, 0, count);
         for (int i = 0; i < count && page.bridgeRoom(); i++) {
-            // Avoid stacking several subpixel stays or truss diagonals into one pixel.
-            // The silhouette, towers, piers, and last stay remain at the same coordinates.
+            // Avoid stacking several subpixel truss diagonals into one pixel.
             long distance2 = order[i] >>> 32;
             spacing = distance2 > 3000*3000 ? 3 : distance2 > 1500*1500 ? 2 : 1;
             build(bridges[(int)order[i]]);
@@ -51,10 +49,9 @@ final class DhGroundBridgeProxy {
         span = s;
         length = s.length();
         if (length < 1 || !page.bridgeRoom()) return 0;
-        dx = ((double)s.x1()-s.x0()) / length;
-        dz = ((double)s.z1()-s.z0()) / length;
         deck = s.deckY() + 1;
-        base = deck - Math.max(8, s.depth() + 4);
+        // The catalogue's depth is representative, not the floor at each pier.
+        base = -64;
         half = s.deckHalfWidth();
         quads = 0;
         page.reserve(s.x0(), s.z0(), s.x1(), s.z1(), s.halfWidth() + 8);
@@ -67,7 +64,7 @@ final class DhGroundBridgeProxy {
             beam(0, deck+.28, offset, length, deck+.28, offset, .62, s.kind() == R3 ? 0xb6ada2 : CONCRETE);
         }
         switch (s.kind()) {
-            case H2 -> stays();
+            case H2 -> towers();
             case H3, R3 -> ribs();
             case R1, R2 -> truss();
             default -> piers(30);
@@ -86,9 +83,8 @@ final class DhGroundBridgeProxy {
             pier(span.pierAlong(count <= max ? i : (int)((long)i*count/max)), CONCRETE);
     }
 
-    private void stays() {
-        // Block coordinates, not the top face of the deck. With all seven stays,
-        // 3 deck strips + 2 towers * (8 structure + 28 stays) = 75 strips.
+    private void towers() {
+        // Only structure yields to loaded columns. DhGroundStays owns the cables at every range.
         int road = span.deckY(), top = span.topY();
         for (int tower = 0; tower < 2; tower++) {
             int x = span.pierAlong(tower);
@@ -97,12 +93,6 @@ final class DhGroundBridgeProxy {
                 beam(x, base, side*3, x, road, foot, 3.0, CONCRETE);
                 beam(x, road, foot, x, top-1, side, 2.0, CONCRETE);
                 beam(x, top-1, side, x, top, side, 1.0, RED);
-                for (int dir = -1; dir <= 1; dir += 2) {
-                    for (int i = 0; i < STAYS; i += spacing) {
-                        int h = stayHeight(i);
-                        beam(x, road+h, side*towerSide(h), x+dir*stayArm(i), road+2, side*6, .25, CABLE);
-                    }
-                }
             }
             beam(x, road+26, -towerSide(26), x, road+26, towerSide(26), 1.5, CONCRETE);
             beam(x, road+37, -towerSide(37), x, road+37, towerSide(37), 1.5, CONCRETE);
@@ -123,11 +113,12 @@ final class DhGroundBridgeProxy {
     }
 
     private void truss() {
-        // Keep 8 m joints on the block grid. Only exceptionally long spans need
+        // Keep joints on the block grid. Only exceptionally long spans need
         // a coarser multiple to keep both sides in the same fixed-size page.
         int pairs = (MAX_QUADS-quads-2)/2;
         int limit = pairs - Math.min(4, span.pierCount());
-        int pitch = 8 * Math.max(spacing, 1+(length-1)/(8*limit));
+        int joint = span.diagonal() ? 12 : 8;
+        int pitch = joint * Math.max(spacing, 1+(length-1)/(joint*limit));
         piers(Math.min(10, pairs - (length+pitch-1)/pitch));
         int top = span.topY(), bottom = span.deckY();
         for (int side = -1; side <= 1; side += 2) {
@@ -143,13 +134,13 @@ final class DhGroundBridgeProxy {
         }
     }
 
-    private void beam(double x, double y, double r, double u, double v, double s, double width, int rgb) {
+    private void beam(int x, double y, int r, int u, double v, int s, double width, int rgb) {
         line(x,y,r,u,v,s,224 + Math.max(1, (int)Math.round(width*4)), rgb);
     }
 
-    private void line(double a, double y, double r, double b, double h, double s, int style, int rgb) {
-        int x0 = (int)Math.round(span.x0() + a*dx - r*dz), z0 = (int)Math.round(span.z0() + a*dz + r*dx);
-        int x1 = (int)Math.round(span.x0() + b*dx - s*dz), z1 = (int)Math.round(span.z0() + b*dz + s*dx);
+    private void line(int a, double y, int r, int b, double h, int s, int style, int rgb) {
+        int x0 = span.blockX(a,r), z0 = span.blockZ(a,r);
+        int x1 = span.blockX(b,s), z1 = span.blockZ(b,s);
         if (++quads > MAX_QUADS) throw new IllegalStateException("Bridge face budget");
         page.bridge(x0,z0,y,x1,z1,h,rgb,style);
     }
