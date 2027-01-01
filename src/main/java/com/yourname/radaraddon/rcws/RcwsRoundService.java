@@ -2,7 +2,8 @@ package com.yourname.radaraddon.rcws;
 
 import com.yourname.radaraddon.network.RcwsImpactPacket;
 import com.yourname.radaraddon.destruction.LegacyBlastShield;
-import net.minecraft.core.particles.ParticleTypes;
+import com.yourname.radaraddon.sfx.hit.HitSfxEvent;
+import com.yourname.radaraddon.sfx.hit.HitSfxCaliber;
 import com.yourname.radaraddon.network.RcwsNetwork;
 import com.yourname.radaraddon.network.RcwsShotPacket;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
@@ -135,24 +136,21 @@ public final class RcwsRoundService {
         try {
             near(level, tip, new RcwsShotPacket(round.id, weapon, tip, (float)velocity.x, (float)velocity.y,
                     (float)velocity.z, level.getGameTime(), source.asLong()));
-            if (grenade) RcwsFireFx.cannonMuzzle(level, tip, dir);
-            else RcwsFireFx.machineGun(level, tip, dir, tip.add(dir.scale(2.5)), false);
+            RcwsFireFx.dualMuzzle(level, tip, dir, grenade);
         } catch (RuntimeException ex) {
             RadarAddonMod.LOGGER.warn("Round {} presentation failed", round.id, ex);
         }
         return true;
     }
 
-    private static void dualImpact(ServerLevel level, RcwsRound round, Vec3 at) {
+    private static void dualImpact(ServerLevel level, RcwsRound round, Vec3 at, boolean surfaceFx) {
         boolean gl = round.weapon == RcwsRound.DUAL_GL;
         sendImpact(level, round, at, gl ? RcwsImpactPacket.DUAL_GL : RcwsImpactPacket.DUAL_MG);
         if (!gl) {
-            RcwsFireFx.sparks(level, at, false);
+            if (!surfaceFx) RcwsFireFx.sparks(level, at, false);
             return;
         }
         RcwsFireFx.cannonHit(level, at, false);
-        level.sendParticles(ParticleTypes.POOF, at.x, at.y + .16, at.z, 10, .46, .25, .46, .095);
-        level.sendParticles(ParticleTypes.CRIT, at.x, at.y, at.z, 14, .22, .19, .22, .48);
         double radius = 3.5;
         for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, new AABB(at, at).inflate(radius),
                 e -> e.isAlive() && !e.isSpectator())) {
@@ -251,7 +249,7 @@ public final class RcwsRoundService {
         Vec3 body = RcwsGuns.strikeLiving(level, p0, end, null, round.owner, dmg, bodies, round.learnShot);
         if (body != null) {
             if (RcwsRound.dual(round.weapon)) {
-                dualImpact(level, round, body);
+                dualImpact(level, round, body, false);
                 return false;
             }
             if (round.weapon == RcwsRound.CANNON) {
@@ -266,13 +264,14 @@ public final class RcwsRoundService {
         if (block) {
             if (hit.shipId()>0 && com.yourname.radaraddon.eventplatform.EventPlatform.protectedHull(
                     level, hit.shipId(), round.ownShip, round.owner)) return false;
-            if (RcwsRound.dual(round.weapon)) {
-                if (round.weapon == RcwsRound.DUAL_MG) RcwsGuns.chipSoft(level, p0, hit);
-                dualImpact(level, round, hit.location());
-                return false;
-            }
             // Read the struck face before a successful shot leaves air at that address.
             var material = com.yourname.radaraddon.sfx.hit.HitSfxProbe.material(level, hit.blockPos(), null);
+            if (RcwsRound.dual(round.weapon)) {
+                if (round.weapon == RcwsRound.DUAL_MG) RcwsGuns.chipSoft(level, p0, hit);
+                hitSfx(level, round, hit, material);
+                dualImpact(level, round, hit.location(), material != null);
+                return false;
+            }
             if (round.weapon == RcwsRound.MG) {
                 RcwsGuns.chipSoft(level, p0, hit);
             } else {
@@ -307,13 +306,16 @@ public final class RcwsRoundService {
         net.minecraft.world.phys.Vec3 at = com.yourname.radaraddon.vs2.ShipAnchor.storagePoint(level, hit.shipId(), hit.location());
         net.minecraft.world.phys.Vec3 dir = round.velMps == null ? null : new net.minecraft.world.phys.Vec3(round.velMps.x(), round.velMps.y(), round.velMps.z());
         int domain = com.yourname.radaraddon.sfx.hit.HitSfxService.vehicleDomain(level, hit.shipId(), m);
+        // Non-flyby contacts on this wire path draw material FX only. The round packet owns the sound.
+        int origin = RcwsRound.dual(round.weapon) ? HitSfxEvent.ORIGIN_SOLDIER : HitSfxEvent.ORIGIN_GENERIC;
+        boolean small = round.weapon == RcwsRound.MG || round.weapon == RcwsRound.DUAL_MG;
         boolean opened = domain != 0 && level.isLoaded(hit.blockPos()) && level.getBlockState(hit.blockPos()).isAir();
         com.yourname.radaraddon.sfx.hit.HitSfxService.report(level, at,
                 opened ? com.yourname.radaraddon.sfx.hit.HitSfxKind.PENETRATE :
                 m == com.yourname.radaraddon.sfx.hit.HitSfxMaterial.STEEL ? com.yourname.radaraddon.sfx.hit.HitSfxKind.NONPEN
                         : com.yourname.radaraddon.sfx.hit.HitSfxKind.SURFACE, m,
-                round.weapon == RcwsRound.MG ? com.yourname.radaraddon.sfx.hit.HitSfxCaliber.SMALL : com.yourname.radaraddon.sfx.hit.HitSfxCaliber.MEDIUM,
-                com.yourname.radaraddon.sfx.hit.HitSfxEvent.tag(com.yourname.radaraddon.sfx.hit.HitSfxEvent.ORIGIN_GENERIC, domain), speedBpt(round), null,
+                small ? HitSfxCaliber.SMALL : HitSfxCaliber.MEDIUM,
+                HitSfxEvent.tag(origin, domain), speedBpt(round), null,
                 dir, com.yourname.radaraddon.sfx.hit.HitSfxService.faceNormal(level, at, hit.blockPos(), dir));   // VFX-HIT-2 review 8.1-2: the struck face
     }
 

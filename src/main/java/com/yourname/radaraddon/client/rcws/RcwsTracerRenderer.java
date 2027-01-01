@@ -69,7 +69,7 @@ public final class RcwsTracerRenderer {
                 t.terminalLength = pkt.at.distanceTo(new Vec3(t.pos.x(), t.pos.y(), t.pos.z()));
                 t.pos = new RcwsBallistics.Vec3d(pkt.at.x, pkt.at.y, pkt.at.z);
                 t.dead = true;
-                if (dual && Minecraft.getInstance().level != null) t.tick = Minecraft.getInstance().level.getGameTime();
+                if (dual && Minecraft.getInstance().level != null) t.tick = Long.MIN_VALUE;
                 else it.remove();
                 return;
             }
@@ -103,6 +103,8 @@ public final class RcwsTracerRenderer {
                 t.tick++;
                 t.age++;
             }
+            // Start the terminal segment on its first visible frame, even if both packets arrived between frames.
+            if (t.dead && t.tick == Long.MIN_VALUE) t.tick = game;
             if (t.dead ? t.tick < game : t.age >= t.spec.lifeTicks()) {
                 it.remove();
                 continue;
