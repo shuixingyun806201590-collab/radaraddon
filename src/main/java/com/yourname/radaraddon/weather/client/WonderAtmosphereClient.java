@@ -15,8 +15,6 @@ import com.yourname.radaraddon.weather.RegionalWeatherAccess;
 import com.yourname.radaraddon.worldgen.continent.WonderLandmark;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.core.BlockPos;
-import net.minecraft.tags.FluidTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.material.FogType;
@@ -35,9 +33,7 @@ import net.minecraftforge.fml.common.Mod;
 public final class WonderAtmosphereClient {
     private static final WonderAtmosphereState AIR = new WonderAtmosphereState();
     private static final WonderAirSprites SPRITES = new WonderAirSprites();
-    private static final BlockPos.MutableBlockPos POS = new BlockPos.MutableBlockPos();
-    private static final int[] WET_X = new int[25], WET_Y = new int[25], WET_Z = new int[25];
-    private static int pools, ticks;
+    private static int ticks;
     private static long catalogue, lastFrame;
     private static boolean cave, active, sampled;
     private static double lastX, lastZ;
@@ -55,7 +51,7 @@ public final class WonderAtmosphereClient {
 
     private static void reset() {
         catalogue = lastFrame = 0;
-        pools = ticks = 0;
+        ticks = 0;
         active = sampled = cave = false;
         WonderTitleHud.suspend();
         AIR.reset();
@@ -95,13 +91,12 @@ public final class WonderAtmosphereClient {
         var sites = DhGroundLandmarks.all();
         WonderTitleHud.tick(mc,sites,id,silent());
         if (jump || ticks++ % 8 == 0) survey(world,eye);
-        active = pools > 0 && AIR.mist() > .01f;
+        active = false;
         for (WonderLandmark s : sites) {
             if (s.beaconY() > 0 && eye.distanceToSqr(s.beaconX(),s.beaconY(),s.beaconZ()) <= 3000*3000
                     || s.id()/8 == 1 && eye.distanceToSqr(s.effectX(),s.effectY(),s.effectZ()) <= 3000*3000
                     || eye.distanceToSqr(s.x(),s.y(),s.z()) < 760*760
-                    && (s.effectY() > 0 || s.id() < 8 || s.id() >= 56 && cave || AIR.mist() > .01f
-                    && (s.id()/8 == 4 || s.id()/8 == 5))) {
+                    && (s.effectY() > 0 || s.id() < 8 || s.id() >= 56 && cave)) {
                 active = true;
                 break;
             }
@@ -113,16 +108,6 @@ public final class WonderAtmosphereClient {
         var here = RegionalWeatherAccess.loaded(level,cx,cz);
         cave = here != null && here.hasPrimedHeightmap(Heightmap.Types.MOTION_BLOCKING)
                 && here.getHeight(Heightmap.Types.MOTION_BLOCKING,cx&15,cz&15) > eye.y+4;
-        pools = 0;
-        if (AIR.mist() <= .01f || eye.y > 320) return;
-        for (int a = -2; a<=2; a++) for (int b = -2; b<=2; b++) {
-            int x = (cx & ~31) + a*32 + 16, z = (cz & ~31) + b*32 + 16;
-            var chunk = RegionalWeatherAccess.loaded(level,x,z);
-            if (chunk == null || !chunk.hasPrimedHeightmap(Heightmap.Types.MOTION_BLOCKING)) continue;
-            int h = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING,x&15,z&15);
-            if (h < 63 || h > 111 || !chunk.getFluidState(POS.set(x,h,z)).is(FluidTags.WATER)) continue;
-            WET_X[pools] = x; WET_Y[pools] = h+3; WET_Z[pools++] = z;
-        }
     }
 
     @SubscribeEvent(priority=EventPriority.LOWEST)
@@ -142,10 +127,8 @@ public final class WonderAtmosphereClient {
         int stride = WonderAtmosphereState.stride(frame-lastFrame);
         lastFrame = frame;
         SPRITES.begin(event.getCamera(),mc.level.getGameTime()+event.getPartialTick(),stride,
-                mc.gameRenderer.getRenderDistance(),AIR.mist(),mc.level.getSunAngle(event.getPartialTick()));
+                mc.gameRenderer.getRenderDistance(),mc.level.getSunAngle(event.getPartialTick()));
         for (WonderLandmark s : DhGroundLandmarks.all()) SPRITES.site(s,cave,silent());
-        if (AIR.mist() > .01f) for (int i=0; i<pools; i+=stride)
-            SPRITES.pool(WET_X[i],WET_Y[i],WET_Z[i]);
         SPRITES.draw(event);
     }
 }

@@ -29,14 +29,13 @@ final class WonderAirSprites {
     private final int[] colors = new int[MAX];
     private int count, stride;
     private double eyeX, eyeY, eyeZ, time;
-    private float fx, fy, fz, range, light, mist;
+    private float fx, fy, fz, range, light;
     private boolean depth;
 
-    void begin(Camera camera, double tick, int stride, float view, float valley, float angle) {
+    void begin(Camera camera, double tick, int stride, float view, float angle) {
         count=0;
         this.stride = stride;
         time = tick/20;
-        mist = valley;
         light = AtmosphereMixer.valleyLight(angle);
         depth = FarFxDepth.available();
         range = depth ? 3000 : view;
@@ -62,12 +61,6 @@ final class WonderAirSprites {
         return ((int)(r*light)<<16) | ((int)(g*light)<<8) | (int)(b*light);
     }
 
-    void pool(double x,double h,double z) {
-        double d = (x-eyeX)*(x-eyeX)+(z-eyeZ)*(z-eyeZ);
-        double fade = smooth(9,576,d) * smooth(94*94,64*64,d);
-        puff(x+3*Mth.sin((float)(time*.23+z)),h,z,36,6,shade(218,230,236),.28*mist*fade);
-    }
-
     void site(WonderLandmark s, boolean cave, boolean silent) {
         if (count >= MAX/stride) return;
         double dx=s.x()-eyeX, dz=s.z()-eyeZ, d2=dx*dx+dz*dz;
@@ -89,17 +82,6 @@ final class WonderAirSprites {
             }
         }
         if (d2>740*740) return;
-        if (mist > .01f && (family == 4 || family == 5)) {
-            int tint=shade(212,226,232);
-            for (int i=0; i<24; i+=stride) {
-                double r=s.radius()*(.22+.77*cycle(i*.227));
-                float a=i*2.39996f;
-                double x=s.x()+r*Mth.cos(a), z=s.z()+r*Mth.sin(a);
-                double h=s.y()+6+(i%4)*2+2*Mth.sin((float)(a+.093*time));
-                double distance=(x-eyeX)*(x-eyeX)+(z-eyeZ)*(z-eyeZ);
-                puff(x+7*Mth.cos((float)(time*.08+a)),h,z,93,18,tint,.33*mist*smooth(49,2500,distance));
-            }
-        }
         if (silent) return;
         if (family != 1 && s.effectY()>0 && s.effectY()<128 && d2 < 540*540) {
             for (int i=0; i<12; i+=stride) {
