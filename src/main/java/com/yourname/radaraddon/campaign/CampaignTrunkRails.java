@@ -143,7 +143,7 @@ public final class CampaignTrunkRails {
                     build.log.subList(0,Math.min(8,build.log.size())));
             return TrunkRailIndex.EMPTY;
         }
-        var result=new TrunkRailIndex(build);
+        var result=new TrunkRailIndex(build,net);
         RadarAddonMod.LOGGER.info("V9 railway plan: {} tracks, {} curves, {} chunks",
                 build.track.size(),build.curves.size(),result.chunks.size());
         return result;
@@ -288,11 +288,23 @@ public final class CampaignTrunkRails {
         return CampaignRailBlocks.merge(old,planned);
     }
 
+    static boolean raisedBallast(BlockState top,BlockState base,BlockState above) {
+        return top.is(Blocks.GRAVEL) && base.is(Blocks.STONE_BRICKS) && above.isAir();
+    }
+
     private static int lay(ServerLevel level,LevelChunk chunk,TrunkRailChunk part,int quota,long deadline) {
         Integer saved=installed.getIfPresent(chunk);
         if (saved!=null) part.resume(saved);
         int start=part.cursor;
-        while (part.cursor<part.tracks.size() && part.cursor-start<quota && System.nanoTime()<deadline) {
+        while (part.cursor<part.columns() && part.cursor-start<quota && System.nanoTime()<deadline) {
+            // Append the clearance pass so saved rail cursors keep their original meaning.
+            if (part.cursor>=part.tracks.size()) {
+                var cut=part.cuts.get(part.cursor++ - part.tracks.size());
+                if (raisedBallast(chunk.getBlockState(cut),chunk.getBlockState(cut.below()),chunk.getBlockState(cut.above()))
+                        && !protectedAt(level,cut) && chunk.getBlockEntityNbt(cut)==null
+                        && level.setBlock(cut,Blocks.AIR.defaultBlockState(),CampaignCityWork.FLAGS)) part.changed=true;
+                continue;
+            }
             int[] t=part.tracks.get(part.cursor++);
             var pos=new BlockPos(t[0],t[1],t[2]);
             if (!ballast(chunk.getBlockState(pos.below())) || protectedAt(level,pos)) continue;
@@ -307,9 +319,9 @@ public final class CampaignTrunkRails {
                 part.changed=true;
             }
         }
-        part.placed=part.cursor>=part.tracks.size();
+        part.placed=part.cursor>=part.columns();
         if (start!=part.cursor) {
-            installed.put(chunk,part.placed ? -1 : part.cursor);
+            installed.put(chunk,part.placed && part.cuts.isEmpty() ? -1 : part.cursor);
             chunk.setUnsaved(true);
         }
         if (part.placed && part.changed) changed(level,part.key);

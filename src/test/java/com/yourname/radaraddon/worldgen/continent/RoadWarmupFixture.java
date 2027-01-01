@@ -6,6 +6,10 @@ import java.util.List;
 public final class RoadWarmupFixture {
     private RoadWarmupFixture() {}
 
+    public static ContinentTrunkNet ramp() {
+        return new ContinentTrunkNet(List.of(new TrunkSegment(-2,0,18,0,71,72,0,true,null,TrunkSegment.RAIL)));
+    }
+
     public static ContinentTrunkNet network() {
         var span = new TrunkBridgeSpan(72,-56,104,-56,75,12,TrunkBridgeSpan.H1);
         var underHill = new TrunkSegment(-1656,8,-40,8,69,69,0,false,null,TrunkSegment.NATIONAL);

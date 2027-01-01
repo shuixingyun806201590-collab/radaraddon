@@ -58,6 +58,34 @@ public class CampaignTrunkRailsTest {
         plan.curves.add(new double[]{x,72,z,end,73,z, x+1,72,z+.5, end,73,z+.5, 1,0,-1,0,1});
     }
 
+    @Test public void intermediateGradeClearsTheRoundingStepWithoutUnderminingEitherEnd() {
+        var plan=new RailBuild();
+        slope(plan,-2,0,18);
+        var idx=new TrunkRailIndex(plan,RoadWarmupFixture.ramp());
+        var middle=idx.chunks.get(ChunkPos.asLong(0,0));
+        assertTrue(middle.tracks.isEmpty());
+        for(int x=8;x<16;x++) for(int z=-1;z<=1;z++)
+            assertTrue(idx.chunks.get(ChunkPos.asLong(0,z>>4)).cuts.contains(new BlockPos(x,72,z)));
+        assertFalse(middle.cuts.contains(new BlockPos(7,71,0)));
+        var end=idx.chunks.get(ChunkPos.asLong(1,0));
+        assertFalse(end.cuts.contains(new BlockPos(18,72,0)));
+        end.resume(-1);
+        assertEquals(1,end.cursor); // previous completed rail marker
+        assertTrue(end.columns()>end.cursor);
+        end.resume(end.columns());
+        assertEquals(end.columns(),end.cursor);
+    }
+
+    @Test public void onlyAnUnoccupiedGravelLayerOnTheOriginalBrickBaseCanRecede() {
+        var air=Blocks.AIR.defaultBlockState();
+        var gravel=Blocks.GRAVEL.defaultBlockState();
+        var bricks=Blocks.STONE_BRICKS.defaultBlockState();
+        assertTrue(CampaignTrunkRails.raisedBallast(gravel,bricks,air));
+        assertFalse(CampaignTrunkRails.raisedBallast(gravel,Blocks.STONE.defaultBlockState(),air));
+        assertFalse(CampaignTrunkRails.raisedBallast(gravel,bricks,Blocks.CHEST.defaultBlockState()));
+        assertFalse(CampaignTrunkRails.raisedBallast(Blocks.POLISHED_DEEPSLATE.defaultBlockState(),bricks,air));
+    }
+
     @Test public void onlyCardinalGirderProbesNeedThePerpendicularNeighbour() {
         // Both corner probes on a crossing, including the two sides of zero.
         assertEquals(ChunkPos.asLong(-1,-2),CampaignTrunkRails.girderNeighbour(-1,-16,1));
