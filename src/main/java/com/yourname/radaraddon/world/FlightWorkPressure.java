@@ -65,12 +65,12 @@ public final class FlightWorkPressure {
                 ? 3 : com.yourname.radaraddon.dhground.DhGroundMemoryGuard.pressure();
         if (budget.sample(now,host,
                 LOAD.read(now),vm.totalMemory()-vm.freeMemory(),vm.maxMemory()))
-            RadarAddonMod.LOGGER.info("[Budget86] band={} allocationMiBs={} sharedKiB={}",
+            RadarAddonMod.LOGGER.debug("[Budget86] band={} allocationMiBs={} sharedKiB={}",
                     budget.band(),budget.rateMiB(),budget.remainingKiB());
         peak = Math.max(peak, backgroundLevel());
         if (now < report) return;
         if ((structures | rays | sweeps | peak) != 0)
-            RadarAddonMod.LOGGER.info("[FlightWork82] peak={} locationDeferred={} sightDeferred={} sweepDeferred={}",
+            RadarAddonMod.LOGGER.debug("[FlightWork82] peak={} locationDeferred={} sightDeferred={} sweepDeferred={}",
                     peak, structures, rays, sweeps);
         structures = rays = sweeps = peak = 0;
         report = now + 10_000_000_000L;
@@ -95,7 +95,7 @@ public final class FlightWorkPressure {
         mapReads++;
         long now = System.nanoTime();
         if (lastMapReport == 0 || now - lastMapReport >= 30_000_000_000L) {
-            RadarAddonMod.LOGGER.info("[MapFlight86] extra region saves avoided={}", mapReads);
+            RadarAddonMod.LOGGER.debug("[MapFlight86] extra region saves avoided={}", mapReads);
             lastMapReport = now;
             mapReads = 0;
         }

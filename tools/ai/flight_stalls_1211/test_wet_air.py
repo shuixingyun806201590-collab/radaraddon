@@ -78,6 +78,10 @@ private static net.minecraft.world.level.block.state.BlockState radaraddon$wetAi
 BRIDGE_MAIN = r'''public static void main(String[] args){
  for(ResourceLocation seatType:new ResourceLocation[]{new ResourceLocation("create","seat"),new ResourceLocation("radaraddon","seat_2")}){
  var world=new ServerLevel();var p=new ServerPlayer();p.level=world;
+ p.pos.x=-17;p.pos.z=48;
+ check(WetHook.radaraddon$wetAir(world,p.pos,p)==Blocks.AIR.state&&world.reads==0,"on-foot teleport skips missing column");
+ check(world.cache.cx==-2&&world.cache.cz==3,"teleport uses destination chunk");
+ p.pos.x=p.pos.z=0;
  for (Entity actor:new Entity[]{new Mob(),new ItemEntity()}) {
   actor.level=world;
   check(WetHook.radaraddon$wetAir(world,actor.pos,actor)==Blocks.AIR.state,"pending mob or item wet read");
@@ -90,14 +94,14 @@ BRIDGE_MAIN = r'''public static void main(String[] args){
  world.cache.full=new ChunkAccess();check(WetHook.radaraddon$wetAir(world,shot.pos,shot)==world.state,"loaded projectile column original");world.cache.full=null;
  shot.pos.shipyard=true;check(WetHook.radaraddon$wetAir(world,shot.pos,shot)==world.state,"shipyard projectile original");
  var away=new BlockPos(false);away.x=16;check(WetHook.radaraddon$wetAir(world,away,p)==world.state,"other queried position original");
- RiderChunkGate.moving=false;check(WetHook.radaraddon$wetAir(world,p.pos,p)==world.state,"stationary original");RiderChunkGate.moving=true;
- Entity seat=p.seat;p.seat=null;check(WetHook.radaraddon$wetAir(world,p.pos,p)==world.state,"dismounted original");p.seat=seat;
- p.seat.type=new ResourceLocation("other","seat");check(WetHook.radaraddon$wetAir(world,p.pos,p)==world.state,"other seat original");p.seat.type=seatType;
+ RiderChunkGate.moving=false;check(WetHook.radaraddon$wetAir(world,p.pos,p)==Blocks.AIR.state,"stationary missing column");RiderChunkGate.moving=true;
+ Entity seat=p.seat;p.seat=null;check(WetHook.radaraddon$wetAir(world,p.pos,p)==Blocks.AIR.state,"on foot without travel history");p.seat=seat;
+ p.seat.type=new ResourceLocation("other","seat");check(WetHook.radaraddon$wetAir(world,p.pos,p)==Blocks.AIR.state,"other seat missing column");p.seat.type=seatType;
  p.pos.shipyard=true;check(WetHook.radaraddon$wetAir(world,p.pos,p)==world.state,"shipyard player original");p.pos.shipyard=false;
  world.server.same=false;check(WetHook.radaraddon$wetAir(world,p.pos,p)==world.state,"off-thread original");world.server.same=true;
- VsAheadConfig.enabled=false;check(WetHook.radaraddon$wetAir(world,p.pos,p)==world.state,"disabled rider optimization original");VsAheadConfig.enabled=true;
+ VsAheadConfig.enabled=false;check(WetHook.radaraddon$wetAir(world,p.pos,p)==Blocks.AIR.state,"independent of rider optimization");VsAheadConfig.enabled=true;
  world.debug=true;check(WetHook.radaraddon$wetAir(world,p.pos,p)==world.state,"debug world original");world.debug=false;
- p.seat.pos.shipyard=false;check(WetHook.radaraddon$wetAir(world,p.pos,p)==world.state,"world seat original");p.seat.pos.shipyard=true;
+ p.seat.pos.shipyard=false;check(WetHook.radaraddon$wetAir(world,p.pos,p)==Blocks.AIR.state,"world seat missing column");p.seat.pos.shipyard=true;
  VS2ReflectionHelper.official=true;check(WetHook.radaraddon$wetAir(world,p.pos,p)==world.state,"official shipyard column original");VS2ReflectionHelper.official=false;
  var special=new ServerLevel(){};p.level=special;check(WetHook.radaraddon$wetAir(special,p.pos,p)==special.state,"special ServerLevel subclass original");p.level=world;
  var other=new ServerLevel();check(WetHook.radaraddon$wetAir(other,p.pos,p)==other.state,"wrong world original");
@@ -122,7 +126,7 @@ BRIDGE_MAIN = r'''public static void main(String[] args){
  r.gateTick=Long.MIN_VALUE/2;r.gate=System.nanoTime();check(!RiderChunkGate.recentTravel(p),"reset dimension with stale wall clock");
  r.own=System.nanoTime();check(RiderChunkGate.recentTravel(p),"wall clock grace");
  RiderChunkGate.PLAYERS.clear();RiderChunkGate.moving=true;
- check(WetHook.radaraddon$wetAir(world,p.pos,p)==world.state,"expired dismount");
+ check(WetHook.radaraddon$wetAir(world,p.pos,p)==Blocks.AIR.state,"expired dismount missing column");
  var ordinary=new Entity();check(WetHook.radaraddon$wetAir(world,ordinary.pos,ordinary)==world.state,"ordinary entity original");
  }
  System.out.println("PASS "+checks+" production wet-air bridge boundary checks");
@@ -131,7 +135,7 @@ BRIDGE_MAIN = r'''public static void main(String[] args){
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument('--before-ref', help='Also require the previous production missingWorldColumn to fail the seat_2 positive case.')
+    parser.add_argument('--before-ref', help='Check that the earlier bridge fails on foot at an unloaded destination.')
     args = parser.parse_args()
     src = ROOT / 'src/main/java/com/yourname/radaraddon'
     jar = Path('C:/Users/3k9s/Desktop/mcmc/.minecraft/versions/大冒险海权论V2.3 海猴V1.0/mods/sliceanddice-forge-3.2.0.jar')
@@ -161,9 +165,12 @@ def main():
         harness = harness.replace('int getZ(){return z;}}', 'int getZ(){return z;}public boolean equals(Object other){return other instanceof BlockPos p&&x==p.x&&z==p.z;}public int hashCode(){return 31*x+z;}}')
         harness = harness.replace(java_block(harness, 'public static void main(String[] args)'), BRIDGE_MAIN)
         harness = harness.replace('static class Level implements CollisionGetter {', 'static class Level implements CollisionGetter {int reads;BlockState state=new BlockState();BlockState getBlockState(BlockPos p){reads++;return state;}')
-        bridge = java_block((src / 'mixin/MixinEntityWetAirNoWait.java').read_text(encoding='utf-8'), 'private static BlockState radaraddon$wetAir(').replace('net.minecraftforge.common.util.FakePlayer', 'FakePlayer').replace('net.minecraft.world.entity.projectile.Projectile','Projectile').replace('net.minecraft.world.entity.item.ItemEntity','ItemEntity').replace('net.minecraft.world.entity.Mob','Mob')
+        def extract_bridge(source):
+            return java_block(source, 'private static BlockState radaraddon$wetAir(').replace('net.minecraftforge.common.util.FakePlayer', 'FakePlayer').replace('net.minecraft.world.entity.projectile.Projectile','Projectile').replace('net.minecraft.world.entity.item.ItemEntity','ItemEntity').replace('net.minecraft.world.entity.Mob','Mob')
+        bridge_path = src / 'mixin/MixinEntityWetAirNoWait.java'
+        bridge = extract_bridge(bridge_path.read_text(encoding='utf-8'))
         harness = harness.replace('public class ReadScopesProbe {', 'public class ReadScopesProbe {static class Projectile extends Entity {Level level;Level level(){return level;}} static class Mob extends Entity {} static class ItemEntity extends Entity {} static class FakePlayer extends ServerPlayer {} static class BlockState {} static class Block {BlockState state=new BlockState();BlockState defaultBlockState(){return state;}} static class Blocks {static final Block AIR=new Block();}static class WetHook {' + bridge + '}')
-        harness = harness.replace('__CACHE__','static class ServerChunkCache { ChunkAccess full; ChunkAccess getChunkNow(int x,int z){return full;} }')
+        harness = harness.replace('__CACHE__','static class ServerChunkCache { ChunkAccess full; int cx,cz; ChunkAccess getChunkNow(int x,int z){cx=x;cz=z;return full;} }')
         for marker in ('__WEATHER__', '__SUPPORT__', '__COLUMN__'):
             harness = harness.replace(marker, '')
         missing = java_block((src / 'world/RiderWorldHeight.java').read_text(encoding='utf-8'), 'public static boolean missingWorldColumn(')
@@ -174,13 +181,12 @@ def main():
         compiled = compile_probe(work / 'bridge', [src / 'world/FlightReadScope.java'], {'ReadScopesProbe': harness})
         print(run(['java', '-cp', str(compiled), 'ReadScopesProbe']).stdout.strip())
         if args.before_ref:
-            old_source = run(['git', '-C', str(ROOT), 'show', args.before_ref + ':src/main/java/com/yourname/radaraddon/world/RiderWorldHeight.java']).stdout
-            old_missing = java_block(old_source, 'public static boolean missingWorldColumn(')
-            old_harness = harness.replace(missing, old_missing)
+            old_source = run(['git', '-C', str(ROOT), 'show', args.before_ref + ':' + bridge_path.relative_to(ROOT).as_posix()]).stdout
+            old_harness = harness.replace(bridge, extract_bridge(old_source))
             old_compiled = compile_probe(work / 'before-bridge', [src / 'world/FlightReadScope.java'], {'ReadScopesProbe': old_harness})
             result = run(['java', '-cp', str(old_compiled), 'ReadScopesProbe'], check=False)
-            assert result.returncode != 0 and 'qualified missing column skips only read: radaraddon:seat_2' in result.stderr, result.stdout + result.stderr
-            print('PASS previous production method negative control: create:seat boundaries pass; radaraddon:seat_2 fails the missing-column assertion')
+            assert result.returncode != 0 and 'on-foot teleport skips missing column' in result.stderr, result.stdout + result.stderr
+            print('PASS previous bridge still reads an unloaded destination on foot')
     print('NOT_RUN complete Forge/Mixin weaving or live gameplay. Original Slice & Dice method bytes execute on explicit Level/Entity/fire fixtures; production bridge tested separately.')
 
 

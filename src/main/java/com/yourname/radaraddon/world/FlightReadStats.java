@@ -29,7 +29,7 @@ public final class FlightReadStats {
         if (now - reportAt < 0) return;
         reportAt = now + 10_000_000_000L;
         if ((ready | fallback | deferred | floorGrace | slow) != 0)
-            RadarAddonMod.LOGGER.info("[FlightReads] biomeReady={} generator={} deferredFluid={} grace={} bodyMaxUs={} bodyOver20={} scopedOver20={} floorGrace={}",
+            RadarAddonMod.LOGGER.debug("[FlightReads] biomeReady={} generator={} deferredFluid={} grace={} bodyMaxUs={} bodyOver20={} scopedOver20={} floorGrace={}",
                     ready, fallback, deferred, grace, worst / 1000, slow, scoped, floorGrace);
         worst = ready = fallback = deferred = grace = slow = scoped = floorGrace = 0;
     }

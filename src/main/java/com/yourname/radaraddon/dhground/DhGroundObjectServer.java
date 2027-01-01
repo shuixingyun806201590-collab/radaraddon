@@ -171,7 +171,7 @@ public final class DhGroundObjectServer {
         for (DhGroundObjectChunk chunk : selected.store.drain(4))
             for (DhGroundObjectWatch w : watches) if (w.world == selected) w.offer(chunk);
 
-        if (tick % 400 == 0) RadarAddonMod.LOGGER.info("[FarMeshPrepare] queued={} active={} readyTotal={} deferred={} failed={} pressure={} yielding={} previews={} sent={} repriced={} outside={}{}",
+        if (tick % 400 == 0 && RadarAddonMod.LOGGER.isDebugEnabled()) RadarAddonMod.LOGGER.debug("[FarMeshPrepare] queued={} active={} readyTotal={} deferred={} failed={} pressure={} yielding={} previews={} sent={} repriced={} outside={}{}",
                 PREPARE.pendingCount(), PREPARE.activeCount(), PREPARE.completed, PREPARE.deferred, PREPARE.failed,
                 PREPARE.pressureTicks, yieldVisual, previews, packets, PREPARE.repriced, PREPARE.outside, PRODUCER.status() + selected.timing.status()
                         + " prepareTimeout=" + PREPARE.timedOut + " copyRejected=" + selected.store.copyRejected

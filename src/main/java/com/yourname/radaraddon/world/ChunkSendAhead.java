@@ -89,8 +89,9 @@ public final class ChunkSendAhead {
 		}
 		if (now - lastLog > 10_000_000_000L) {
 			lastLog = now;
-			if (sentAhead != sentAheadLogged || spared != sparedLogged || dirtyResent != dirtyLogged || refused != refusedLogged)
-				RadarAddonMod.LOGGER.info("[ChunkSendAhead] {}", status());
+			if ((sentAhead != sentAheadLogged || spared != sparedLogged || dirtyResent != dirtyLogged || refused != refusedLogged)
+					&& RadarAddonMod.LOGGER.isDebugEnabled())
+				RadarAddonMod.LOGGER.debug("[ChunkSendAhead] {}", status());
 			sentAheadLogged = sentAhead;
 			sparedLogged = spared;
 			dirtyLogged = dirtyResent;
