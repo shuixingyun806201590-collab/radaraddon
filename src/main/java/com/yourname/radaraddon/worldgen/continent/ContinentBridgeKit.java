@@ -45,8 +45,8 @@ public final class ContinentBridgeKit {
                 x, z, span.diagonal());
         // Clear through the truss, including its open triangular side panels.
         if (Math.abs(lateral) <= span.deckHalfWidth()) {
-            int clearance = span.rail() ? 8 : 6;
-            for (int y = deck + 1; y <= Math.min(ground,deck+clearance) && y < chunk.getMaxBuildHeight(); y++) {
+            // The approach already limits deep excavation. Open thinner abutments all the way to daylight.
+            for (int y = deck + 1; y <= ground && y < chunk.getMaxBuildHeight(); y++) {
                 chunk.setBlockState(q.set(x, y, z), Blocks.AIR.defaultBlockState(), false);
             }
         }

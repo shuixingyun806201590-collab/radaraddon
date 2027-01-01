@@ -115,7 +115,7 @@ public final class CampaignRoadStyle {
      * RD-3 palette. Pavement: a clean middle, ruts one column out, rough edges, all in patches (value noise, ~0.15 jitter) and ordered by
      * brightness so neighbours never jump a shade; no cobblestone sprinkled down a dirt road. Bridges: stone bricks with cracked
      * patches, piers in deepslate below the water, mossy at the water line, chiseled posts with lanterns, upside-down stair cornice
-     * and arch soffit. Tunnels: stone brick lining, stone brick portal with a smooth stone trim, lanterns hanging from the crown.
+     * and arch soffit. Tunnel lights are flush with the crown. Checkpoint lanterns still hang under their roof.
      * {@code lateral} = columns from the centerline, {@code sea} = sea level (MIN_VALUE when unknown).
      */
     public static BlockState block(int style, int op, int x, int y, int z, int lateral, int sea) {
@@ -131,7 +131,8 @@ public final class CampaignRoadStyle {
             case RoadKind.OP_RAIL: return m[3].defaultBlockState();
             case RoadKind.OP_POST: return m[6].defaultBlockState();
             case RoadKind.OP_LANTERN: return Blocks.LANTERN.defaultBlockState();
-            case RoadKind.OP_LIGHT: return Blocks.LANTERN.defaultBlockState().setValue(net.minecraft.world.level.block.LanternBlock.HANGING, true);
+            case RoadKind.OP_LIGHT: return lateral == 0 ? Blocks.SEA_LANTERN.defaultBlockState()
+                    : Blocks.LANTERN.defaultBlockState().setValue(net.minecraft.world.level.block.LanternBlock.HANGING, true);
             case RoadKind.OP_SLAB_TOP: return m[5].defaultBlockState().setValue(net.minecraft.world.level.block.SlabBlock.TYPE, net.minecraft.world.level.block.state.properties.SlabType.TOP);
             case RoadKind.OP_PIER: {
                 if (sea != Integer.MIN_VALUE && y < sea - 1) return (n < 0.5 ? Blocks.COBBLED_DEEPSLATE : Blocks.DEEPSLATE_BRICKS).defaultBlockState();
@@ -303,7 +304,7 @@ public final class CampaignRoadStyle {
                 || b == Blocks.SMOOTH_SANDSTONE || b == Blocks.SANDSTONE || b == Blocks.CUT_SANDSTONE
                 // RD-3
                 || b == Blocks.ROOTED_DIRT || b == Blocks.STONE || b == Blocks.CHISELED_STONE_BRICKS || b == Blocks.STONE_BRICK_STAIRS || b == Blocks.STONE_BRICK_SLAB
-                || b == Blocks.LANTERN || b == Blocks.SMOOTH_STONE || b == Blocks.COBBLED_DEEPSLATE || b == Blocks.DEEPSLATE_BRICKS
+                || b == Blocks.LANTERN || b == Blocks.SEA_LANTERN || b == Blocks.SMOOTH_STONE || b == Blocks.COBBLED_DEEPSLATE || b == Blocks.DEEPSLATE_BRICKS
                 || b == Blocks.WAXED_CUT_COPPER || b == Blocks.DEEPSLATE_TILES || b == Blocks.POLISHED_DEEPSLATE
                 || b == Blocks.SMOOTH_SANDSTONE_SLAB || b == Blocks.ANDESITE_SLAB || b == Blocks.MUD_BRICK_SLAB;
     }

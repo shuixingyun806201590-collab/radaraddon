@@ -54,12 +54,9 @@ public final class RoadParams {
     /** RD-3: dry pits up to pitWindow wide and deeper than pitDepth are bridged at rim level (tall arch viaduct) instead of descended. */
     public double pitWindow = 160;
     public int pitDepth = 12;
-    /**
-     * RD-3 (user 10-30 "埋得很深的路做成隧道"): a ground section with at least tunnelCover blocks of earth above its clearance is bored
-     * as a lined tunnel with portals instead of an open cut; ridges up to tunnelWindow wide and tunnelMaxRise above the opened
-     * profile are tunnelled under instead of climbed.
-     */
-    public int tunnelCover = 6, tunnelMaxRise = 48;
+    static final int TUNNEL_HEIGHT = 15, TUNNEL_ROOF = 2;
+    /** Minimum rise from the pavement to the natural surface. Leave five blocks above the two-layer crown. */
+    public int tunnelCover = TUNNEL_HEIGHT + TUNNEL_ROOF + 5, tunnelMaxRise = 48;
     /** RD-3 round 13: a gap of at most this many samples between two bores, with earth over the roof, is bored too. */
     public int tunnelGap = 24;
     /**
@@ -67,8 +64,12 @@ public final class RoadParams {
      * (pavement, shoulders and verge: 2 * tunnelHalf + 1 = 9 wide, as wide as the road outside), lining one column further out.
      */
     public int tunnelHalf = 4;
-    /** RD-3 (screenshots: overhangs over the cut): an open cut is dug to the ground surface up to this height above the road (was 2×cutLimit+clearance = 16, leaving earth hanging over the road); deeper ground is a tunnel. */
-    public int openCutMax = 40;
+    /** Even a ridge rejected at a portal or a thin flank must be cut to the surface. */
+    public int openCutMax = tunnelMaxRise;
+
+    int openCutHeight() {
+        return mut(MUT_OVERHANG) ? 2 * cutLimit + clearance : Math.max(openCutMax, tunnelCover);
+    }
     public double tunnelWindow = 256;
     /** RD-3: extra flat shoulder columns each side of a ground road (user: the hillside cut was too narrow). */
     public int verge = 1;

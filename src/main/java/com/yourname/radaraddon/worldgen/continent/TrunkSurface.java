@@ -31,25 +31,29 @@ public final class TrunkSurface {
     }
 
     static boolean place(ChunkAccess chunk,ContinentGuide guide) {
+        return place(chunk,guide,null);
+    }
+
+    static boolean place(ChunkAccess chunk,ContinentGuide guide,ContinentGuideBuilder.Ground terrain) {
         int bx=chunk.getPos().getMinBlockX(),bz=chunk.getPos().getMinBlockZ();
         ContinentTrunkNet net=guide.trunks();
         if(!net.nearby(bx+8,bz+8)) return false;
+        TrunkTunnel tunnels=new TrunkTunnel(terrain);
         BlockPos.MutableBlockPos p=new BlockPos.MutableBlockPos();
         boolean changed=false;
         for(int z=bz;z<bz+16;z++) for(int x=bx;x<bx+16;x++) {
-            TrunkSegment road=net.nearest(x,z,32,false),rail=net.nearest(x,z,32,true);
+            TrunkSegment road=net.nearest(x,z,ContinentTrunkNet.CUT_RADIUS,false);
+            TrunkSegment rail=net.nearest(x,z,ContinentTrunkNet.CUT_RADIUS,true);
             if(road==null && rail==null) continue;
             road=bridgeEnd(net,road,x,z);
             rail=bridgeEnd(net,rail,x,z);
             boolean rural=road!=null && road.rural() && !ContinentTrunkNet.paved(rail,x,z);
             if(rural && road.distance2(x,z)<7.5*7.5
-                    && chunk.getHeight(Heightmap.Types.OCEAN_FLOOR_WG,x&15,z&15)<road.height(x,z)+11)
+                    && !ContinentTrunkNet.covered(road,x,z,chunk.getHeight(Heightmap.Types.OCEAN_FLOOR_WG,x&15,z&15)))
                 changed|=clearVerge(chunk,p,x,road.height(x,z),z);
             int ground=chunk.getHeight(Heightmap.Types.OCEAN_FLOOR_WG,x&15,z&15);
             if(ground<chunk.getMinBuildHeight()) continue;
             int bank=(int)Math.round(ContinentTrunkNet.earthwork(road,rail,x,z,ground));
-            // Keep a shallow saddle intact until adjacent CARVERS columns are available.
-            if(rural && road.distance2(x,z)<7.5*7.5 && ground-road.height(x,z)>=11) bank=ground;
             if(ground!=bank) {
                 Block top=chunk.getBlockState(p.set(x,ground,z)).getBlock();
                 if(rural && !ContinentTrunkNet.paved(road,x,z)) {
@@ -61,10 +65,10 @@ public final class TrunkSurface {
                 put(chunk,p,x,bank,z,top);
                 changed=true;
             }
-            changed|=pave(chunk,p,road,x,z,bank,ground,false);
+            changed|=pave(chunk,p,road,x,z,bank,ground,false,tunnels);
             boolean over=ContinentTrunkNet.flyover(road,rail,x,z);
             if(over && rail.span()!=null) over=ContinentTrunkNet.paved(road,x,z);
-            changed|=pave(chunk,p,rail,x,z,bank,ground,over);
+            changed|=pave(chunk,p,rail,x,z,bank,ground,over,tunnels);
         }
         return changed;
     }
@@ -106,17 +110,19 @@ public final class TrunkSurface {
         return a>=0 && a<=b.span().length() ? b : s;
     }
 
-    private static boolean pave(ChunkAccess chunk,BlockPos.MutableBlockPos p,TrunkSegment s,int x,int z,int ground,int natural,boolean elevated) {
-        if(s==null || s.distance2(x,z)>=(s.extent()+.5)*(s.extent()+.5)) return false;
+    private static boolean pave(ChunkAccess chunk,BlockPos.MutableBlockPos p,TrunkSegment s,int x,int z,
+                                int ground,int natural,boolean elevated,TrunkTunnel tunnels) {
+        if(s==null || s.distance2(x,z)>=(s.footprint()+.5)*(s.footprint()+.5)) return false;
         double dx=s.x1()-s.x0(),dz=s.z1()-s.z0(),length=Math.hypot(dx,dz);
         int across=(int)Math.round(((z-s.z0())*dx-(x-s.x0())*dz)/length);
         int along=(int)Math.round(length*s.projection(x,z));
         if(s.span()!=null) {
-            int laneTop=ground-s.y0()>12 ? s.y0()+(s.rail()?8:6) : ground;
+            int laneTop=ground-s.y0()>s.coverLimit() ? s.y0()+(s.rail()?12:15) : ground;
             ContinentBridgeKit.place(chunk,s.span(),x,z,along,across,laneTop,elevated);
             return true;
         }
-        int y=s.height(x,z),side=Math.abs(across);
+        if(!elevated && natural>=s.height(x,z)+10 && tunnels.column(chunk,p,s,x,z,along,ground)) return true;
+        int y=s.height(x,z),side=s.ruralSide(x,z);
         if(side>s.half()) return false;
         if(elevated || y>natural+8) {
             int station=Math.floorMod(s.station()+along,28);
@@ -133,15 +139,8 @@ public final class TrunkSurface {
         }
         // Support the ballast before the server installs the centre track.
         if(s.rail()) put(chunk,p,x,y-1,z,Blocks.STONE_BRICKS);
-        boolean tunnel=ContinentTrunkNet.covered(s,x,z,ground);
-        if(s.rural() && ground-y>=11) {
-            TrunkTunnel.column(chunk,p,s,x,z,along,false);
-            return true;
-        }
-        put(chunk,p,x,y,z,surface(chunk,s,x,z,side,along,tunnel));
-        // Keep the original ridge when a full 1:2 cut would exceed the surveyed shoulder.
-        int ceiling=y+(s.rail()?8:6);
-        if(!tunnel) ceiling=Math.max(ceiling,ground);
+        put(chunk,p,x,y,z,surface(chunk,s,x,z,side,along,false));
+        int ceiling=Math.max(y+(s.rail()?12:15),ground);
         for(int h=y+1;h<=ceiling;h++) {
             if(!chunk.getBlockState(p.set(x,h,z)).isAir()) put(chunk,p,x,h,z,Blocks.AIR);
         }
