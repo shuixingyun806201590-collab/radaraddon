@@ -31,18 +31,48 @@ public class DailyScenariosTest {
                 down(b.records.get(0));down(b.records.get(2));
                 assertFalse(script.assess(b,m));assertEquals(5,m.mask);
                 down(b.records.get(1));
-            } else {
-                for (int i=2;i<12;i++) down(b.records.get(i));
+            } else if (kind==DailyMissionKind.CAS_FRONTLINE) {
+                assertEquals("击杀步兵 40 名 · 击毁装甲 3 辆",kind.brief());
+                for (int i=0;i<40;i++) {
+                    downNext(b,"CAS_SOLDIER");
+                    assertFalse(script.assess(b,m));
+                    if (i==9) assertTrue(b.records.size()>19);
+                }
+                downNext(b,"CAS_TANK"); downNext(b,"CAS_TANK");
                 assertFalse(script.assess(b,m));
-                assertTrue(b.records.size()>19);
-                down(b.records.get(12)); down(b.records.get(13));
-                for (var r:b.records) if (r.role.equals("CAS_TANK")) down(r);
+                assertEquals("步兵 40/40 · 装甲 2/3",m.progress);
+                downNext(b,"CAS_TANK");
             }
             assertTrue(kind.name(),script.assess(b,m));
         }
     }
 
     private void down(MissionEntityRecord r) { r.observe(MissionEntityState.DESTROYED,0); }
+
+    private void downNext(MissionSpawnLedger b, String role) {
+        down(b.records.stream().filter(r -> r.role.equals(role) && !r.dead()).findFirst().orElseThrow());
+    }
+
+    @Test public void frontlineResumesWithArmorReinforcementsAndOldProgress() {
+        var m=new DailyMission(UUID.randomUUID(),DailyMissionKind.CAS_FRONTLINE,0,0);
+        var b=new MissionSpawnLedger(m.id,UUID.randomUUID(),0,0,0);
+        var script=DailyScript.of(m.kind);
+        script.plan(b);
+        downNext(b,"CAS_TANK"); downNext(b,"CAS_TANK");
+        assertFalse(script.assess(b,m));
+        for (int i=0;i<12;i++) downNext(b,"CAS_SOLDIER");
+        m.progress="步兵 12/12 · 装甲 2/3";
+        m=DailyMission.load(m.save(false));
+        b=MissionSpawnLedger.load(b.save());
+        downNext(b,"CAS_TANK");
+        for (int i=12;i<40;i++) {
+            assertFalse(script.assess(b,m));
+            assertEquals("步兵 "+i+"/40 · 装甲 3/3",m.progress);
+            downNext(b,"CAS_SOLDIER");
+        }
+        assertTrue(script.assess(b,m));
+        assertEquals("步兵 40/40 · 装甲 3/3",m.progress);
+    }
 
     @Test public void bomberBreakthroughFails() {
         var m=new DailyMission(UUID.randomUUID(),DailyMissionKind.INTERCEPT,0,0);

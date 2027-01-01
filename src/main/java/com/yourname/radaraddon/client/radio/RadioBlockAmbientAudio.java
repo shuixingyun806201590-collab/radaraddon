@@ -15,7 +15,7 @@ import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
-/** 仅客户端本地通联。两类电台取各自最近点，轮流占用一条语音通道。 */
+/** 仅客户端本地通联。两类电台取各自最近点，每组轮换一次语音通道。 */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT)
 public final class RadioBlockAmbientAudio {
     private static final SoundEvent[] CLIPS = new SoundEvent[RadioAmbientProgram.CLIPS];
@@ -29,7 +29,8 @@ public final class RadioBlockAmbientAudio {
     private static final int OPEN = 0, SPEECH = 1, CLOSE = 2;
     private static final RadioAmbientSources SOURCES = new RadioAmbientSources();
     private static ClientLevel level;
-    private static RadioAmbientProgram program;
+    // 播放进度只含下标，切换维度时无需从第一句重新开始。
+    private static final RadioAmbientProgram PROGRAM = new RadioAmbientProgram(new Random());
     private static RadioAmbientSound current;
     private static int quiet, scanDelay, phase, age;
     private static boolean hall, preferHall;
@@ -47,7 +48,6 @@ public final class RadioBlockAmbientAudio {
             if (level != null) clear(mc);
             if (mc.player == null || !VsPhysics.isLiveLevel(mc.level)) return;
             level = mc.level;
-            program = new RadioAmbientProgram(new Random());
         }
         if (level == null || mc.isPaused() || !mc.gameRenderer.getMainCamera().isInitialized()) return;
         if (quiet > 0 && --quiet > 0) return;
@@ -62,7 +62,7 @@ public final class RadioBlockAmbientAudio {
         if (current == null) {
             if (!SOURCES.found(false) && !SOURCES.found(true)) return;
             hall = SOURCES.found(true) && (preferHall || !SOURCES.found(false));
-            preferHall = !hall;
+            preferHall = hall;
             play(mc, OPEN, ModSounds.RADIO_PTT_ON.get());
             return;
         }
@@ -74,8 +74,10 @@ public final class RadioBlockAmbientAudio {
         if (mc.getSoundManager().isActive(current) && (phase != OPEN || ++age < 7)) return;
         if (phase == OPEN) {
             mc.getSoundManager().stop(current);
-            play(mc, SPEECH, CLIPS[program.take()]);
+            play(mc, SPEECH, CLIPS[PROGRAM.current()]);
         } else if (phase == SPEECH) {
+            PROGRAM.advance();
+            if (PROGRAM.atBoundary()) preferHall = !hall;
             play(mc, CLOSE, ModSounds.RADIO_PTT_OFF.get());
         } else {
             finish(mc);
@@ -93,14 +95,13 @@ public final class RadioBlockAmbientAudio {
         if (current != null) mc.getSoundManager().stop(current);
         current = null;
         scanDelay = 0;
-        quiet = program.pauseTicks();
+        quiet = PROGRAM.pauseTicks();
     }
 
     private static void clear(Minecraft mc) {
         if (current != null) mc.getSoundManager().stop(current);
         current = null;
         level = null;
-        program = null;
         quiet = scanDelay = 0;
         preferHall = false;
     }
