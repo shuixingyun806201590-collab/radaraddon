@@ -49,7 +49,7 @@ record DispatchCopy(String headline,String body,String category) {
             }
             case "city" -> new DispatchCopy(d.getInt("city")>=2?"连下 "+d.getInt("city")+" 城，敌参谋部连夜改图":"前线传来捷报，城防易手",
                     "【前线急电】"+detail+"。请各部关注反击方向，及时补上防线缺口。","land");
-            case "special" -> new DispatchCopy("特殊行动告捷，目标已确认",
+            case "special" -> new DispatchCopy("每日任务告捷，目标已确认",
                     "【行动处】"+detail+"。本次成果已列入战史。请在指挥室档案夹核对行动详情。","industry");
             case "lost" -> new DispatchCopy("防线告急，前沿阵地失守",
                     "【守备电报】"+detail+"。请核对附近据点及补给线路。","land");

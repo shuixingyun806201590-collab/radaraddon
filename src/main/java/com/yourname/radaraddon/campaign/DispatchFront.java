@@ -122,27 +122,13 @@ public final class DispatchFront {
 
     private static String orders(ServerLevel level,ServerPlayer reader) {
         // A saved edition is shared. Personal targets and deadlines belong only to a live reader.
-        if(reader==null) return "特殊行动按个人分发，请在指挥室档案夹查收。";
+        if(reader==null) return "每日任务按个人分发，请在指挥室档案夹查收。";
         CompanyProfile p=CompanySavedData.get(level).byPlayer(reader.getUUID());
-        if(p==null) return "档案夹尚无个人任务，请先刷新合同板。";
-        long now=level.getGameTime(),left=Long.MAX_VALUE;
-        String label="";
-        boolean pending=false;
-        for(var c:p.contracts) {
-            if(c.kind!=CompanyContract.Kind.BOMB || c.strike==null || c.claimed || c.failed) continue;
-            var s=c.strike;
-            if(s.settled || s.due(now)) { pending=true; continue; }
-            if(c.active() && s.reachedTick<0 && s.remaining(now)<left) {
-                left=s.remaining(now);
-                label=shortName(s.target.label());
-            }
-        }
-        if(left!=Long.MAX_VALUE) return "轰炸行动「"+label+"」剩余 "+clock((left+19)/20)+"。";
-        if(pending) return "特殊行动有待结算项目，请查阅档案夹。";
-        if(p.activeCount()<p.maxActiveContracts()) for(var o:p.offers)
-            if(o.kind==CompanyContract.Kind.BOMB && o.strike!=null && StrikeOps.acceptCheck(p,o)==null)
-                return "可接轰炸行动「"+shortName(o.strike.label())+"」，详情见档案夹。";
-        return "档案夹暂无可接的特殊行动。";
+        if(p==null) return "档案夹尚无个人任务，请先打开卷宗。";
+        var m=com.yourname.radaraddon.company.DailyBoard.active(p);
+        if(m!=null) return m.kind.title()+(m.complete?" · 待结算":" · 剩余 "+clock(Math.max(0,m.deadline-level.getGameTime()+19)/20));
+        if(p.pendingMissionCheque>0 || p.pendingMissionRp>0) return "每日任务奖励待领取，请查阅档案夹。";
+        return "每日任务按游戏日更新，请在指挥室档案夹查收。";
     }
 
     private static String shortName(String text) {

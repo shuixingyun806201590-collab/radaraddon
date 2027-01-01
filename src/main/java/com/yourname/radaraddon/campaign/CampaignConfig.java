@@ -6,7 +6,9 @@ import java.util.Map;
 
 /** Saved per-world tuning. Distances in blocks, intervals in seconds. */
 public final class CampaignConfig {
+    public static final String ENABLE_LEGACY_ROAMING_NODES = "legacy_roaming_nodes";
     public static final Map<String, Double> DEFAULTS = Map.ofEntries(
+        Map.entry(ENABLE_LEGACY_ROAMING_NODES, 0d),
         Map.entry("materialize",1800d), Map.entry("virtualize",2400d),
         Map.entry("base_distance",400d), Map.entry("live_limit",8d),
         Map.entry("patrol_min",480d), Map.entry("patrol_max",900d),
@@ -108,7 +110,7 @@ public final class CampaignConfig {
     /** 以秒计的间隔：0 或小于 1 秒会让 ticks() 变 0（每 tick 丢目标/立刻清理）。 */
     static final java.util.Set<String> SECONDS=java.util.Set.of("air_respawn_grace","cas_popup_memory","patrol_min","patrol_max","reinforcement_delay","reinforcement_gap","reinforcement_cooldown","recovery","component_recovery","vehicle_recovery","capture_hold","capture_wave","intruder_cooldown","capture_abandon","depot_delay","retake_gap","lost_contact","virtualize_delay","spawn_gap","prune_delay","battle_reload");
     /** 开关（0 关 1 开）：0 是合法值（RAIL-2 发现 cities / ground_ai 设不回 0）。 */
-    static final java.util.Set<String> SWITCHES=java.util.Set.of("cities","rails","ground_ai");
+    static final java.util.Set<String> SWITCHES=java.util.Set.of("cities","rails","ground_ai",ENABLE_LEGACY_ROAMING_NODES);
     private static boolean validValue(String key,double value){
         if(!DEFAULTS.containsKey(key)||!Double.isFinite(value)||value<0||value>72000)return false;
         if(key.equals("pac_burn_ratio")||key.equals("tor_burn_ratio"))return value>0&&value<=1;

@@ -101,7 +101,7 @@ public final class CampaignRuntime {
         CampaignVillages.tick(l,d); // village scenery is incremental; also covers formerly empty DEPOT/STRIKE nodes
         t=CampaignBudget.mark(CampaignBudget.BASES,t);
         if(d.clock%20!=0)return;
-        if(!CampaignPacTest.active(d)&&d.nodes.values().stream().filter(n->!n.depot()&&!n.temporary).count()<combatSlots(d))createNode(l,d);
+        if(d.config.get(CampaignConfig.ENABLE_LEGACY_ROAMING_NODES)>0&&!CampaignPacTest.active(d)&&d.nodes.values().stream().filter(n->!n.depot()&&!n.temporary).count()<combatSlots(d))createNode(l,d);
         else if(!CampaignPacTest.active(d)&&d.layout==CampaignSingleZone.LAYOUT_SINGLE&&!d.nodes.containsKey(CampaignSingleZone.DEPOT_ID))createDepot(l,d); // ZONE-1: the zone's one engineer depot, after its combat nodes
         if(!CampaignPacTest.active(d)&&d.clock%200==0)rebalance(l,d);
         t=CampaignBudget.mark(CampaignBudget.NODES,t);
@@ -416,7 +416,7 @@ public final class CampaignRuntime {
         if(n.disabled){if(n.battleStart>=0&&d.clock-n.lastCombat>d.config.ticks("lost_contact"))CampaignReinforcements.end(n,d.clock,d.config);
             // A destroyed depot is rebuilt only by CampaignFront (when a captured site needs one); a contested/captured node waits for its site.
             if(n.depot()||CampaignFront.holdsNode(d,n.id))return;
-            if(d.clock>=n.recoverAt&&near(l,n.pos)>4000&&n.battleStart<0&&n.blocks.isEmpty())rebuild(l,d,n);return;}
+            if(d.config.get(CampaignConfig.ENABLE_LEGACY_ROAMING_NODES)>0&&d.clock>=n.recoverAt&&near(l,n.pos)>4000&&n.battleStart<0&&n.blocks.isEmpty())rebuild(l,d,n);return;}
         // A strike zone ended by /campaign disable (not destroyed: destruction disables the node first) is recreated instead of counting as destroyed.
         if(n.strike()&&!StrikeZoneOps.campaignZoneAlive(l,n.id))StrikeZoneOps.beginCampaignZone(l,n.id,n.pos.x,n.pos.z);
         boolean any=n.strike()?StrikeZoneOps.campaignZoneAlive(l,n.id):d.units.values().stream().anyMatch(u->u.node==n.id&&!u.kind.mobile()&&u.alive()&&!CampaignFront.sideVehicle(u)); // stronghold side vehicles kilometres away do not keep their host up

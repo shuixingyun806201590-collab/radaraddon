@@ -17,6 +17,10 @@ import java.util.UUID;
  */
 public final class CompanyProfile {
 
+    public final List<DailyMission> missions = new ArrayList<>();
+    public long missionBoardDay = -1, pendingMissionCheque, pendingMissionRp;
+    public UUID activeMissionId;
+    public boolean pendingFlipAnim;
     public final UUID id;
     public String teamKey;
     public String name;
@@ -52,9 +56,7 @@ public final class CompanyProfile {
     }
 
     public int maxActiveContracts() {
-        if (tradeRep >= 40) return 3;
-        if (tradeRep >= 15) return 2;
-        return 1;
+        return DailyBoard.MAX_ACTIVE;
     }
 
     public int activeCount() {
@@ -99,6 +101,14 @@ public final class CompanyProfile {
             mem.add(m);
         }
         t.put("mem", mem);
+        t.putLong("missionDay", missionBoardDay);
+        t.putBoolean("flip", pendingFlipAnim);
+        if (activeMissionId != null) t.putUUID("activeMission", activeMissionId);
+        t.putLong("missionMoney", pendingMissionCheque);
+        t.putLong("missionRp", pendingMissionRp);
+        ListTag board = new ListTag();
+        for (var m : missions) board.add(m.save(true));
+        t.put("missions", board);
         t.putInt("rep", tradeRep);
         t.putInt("vault", treasury);
         t.put("contracts", CompanyContract.saveList(contracts));
@@ -136,6 +146,19 @@ public final class CompanyProfile {
             CompoundTag m = mem.getCompound(i);
             if (m.hasUUID("u")) p.members.add(m.getUUID("u"));
         }
+        ListTag board = t.getList("missions", Tag.TAG_COMPOUND);
+        for (int i=0; i<Math.min(4, board.size()); i++) {
+            DailyMission m = DailyMission.load(board.getCompound(i));
+            if (m != null) p.missions.add(m);
+        }
+        if (!p.missions.isEmpty()) p.missionBoardDay = t.getLong("missionDay");
+        p.pendingFlipAnim = t.getBoolean("flip");
+        if (t.hasUUID("activeMission")) {
+            DailyMission m = DailyBoard.find(p, t.getUUID("activeMission"));
+            if (m != null && !m.closed && p.isFounder(m.acceptedBy)) p.activeMissionId = m.id;
+        }
+        p.pendingMissionCheque = Math.max(0, t.getLong("missionMoney"));
+        p.pendingMissionRp = Math.max(0, t.getLong("missionRp"));
         p.tradeRep = t.getInt("rep");
         p.treasury = t.getInt("vault");
         p.contracts.addAll(CompanyContract.loadList(t.getList("contracts", Tag.TAG_COMPOUND)));

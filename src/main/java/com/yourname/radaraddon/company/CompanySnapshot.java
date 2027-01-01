@@ -11,6 +11,11 @@ import java.util.UUID;
 
 public final class CompanySnapshot {
 
+    public final List<DailyMission> missions = new ArrayList<>();
+    public long missionBoardDay = -1, pendingMissionCheque, pendingMissionRp;
+    public UUID activeMissionId;
+    public boolean pendingFlipAnim;
+    public boolean carriedOver;
     public boolean taovOk;
     public boolean hasCompany;
     public boolean invitePending;
@@ -84,6 +89,13 @@ public final class CompanySnapshot {
         buf.writeVarLong(pendingRp);
         buf.writeVarInt(walletRp);
         buf.writeUtf(claimFeedback, 100);
+        buf.writeLong(missionBoardDay);
+        buf.writeBoolean(pendingFlipAnim);
+        buf.writeNullable(activeMissionId, FriendlyByteBuf::writeUUID);
+        buf.writeVarLong(pendingMissionCheque);
+        buf.writeVarLong(pendingMissionRp);
+        buf.writeByte(missions.size());
+        for (var m : missions) buf.writeNbt(m.save(withPhotos));
     }
 
     public static CompanySnapshot read(FriendlyByteBuf buf) {
@@ -118,6 +130,18 @@ public final class CompanySnapshot {
         s.pendingRp = buf.readVarLong();
         s.walletRp = buf.readVarInt();
         s.claimFeedback = buf.readUtf(100);
+        s.missionBoardDay = buf.readLong();
+        s.pendingFlipAnim = buf.readBoolean();
+        s.activeMissionId = buf.readNullable(FriendlyByteBuf::readUUID);
+        s.carriedOver = s.activeMissionId != null && s.gameTime / DailyBoard.DAY > s.missionBoardDay;
+        s.pendingMissionCheque = buf.readVarLong();
+        s.pendingMissionRp = buf.readVarLong();
+        int count = buf.readUnsignedByte();
+        if (count > 4) throw new IllegalArgumentException("mission count");
+        for (int i=0; i<count; i++) {
+            DailyMission m = DailyMission.load(buf.readNbt());
+            if (m != null) s.missions.add(m);
+        }
         return s;
     }
 

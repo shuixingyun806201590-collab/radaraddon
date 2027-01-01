@@ -45,7 +45,14 @@ public final class CompanyOps {
             long dayNow=System.currentTimeMillis();
             com.yourname.radaraddon.campaign.DispatchFront.expireOffers(player.server.overworld(),p,dayNow);
             p.ensureDay(dayNow);
-            ensureOffers(player, p);
+            DailyOrders.update(player, p);
+            s.missionBoardDay = p.missionBoardDay;
+            s.pendingFlipAnim = p.pendingFlipAnim;
+            s.activeMissionId = p.activeMissionId;
+            s.carriedOver = p.activeMissionId != null && s.gameTime / DailyBoard.DAY > p.missionBoardDay;
+            s.pendingMissionCheque = p.pendingMissionCheque;
+            s.pendingMissionRp = p.pendingMissionRp;
+            s.missions.addAll(p.missions);
             s.hasCompany = true;
             s.companyId = p.id;
             s.companyName = p.name;
@@ -57,7 +64,7 @@ public final class CompanyOps {
             s.dayNetProfit = p.dayNetProfit;
             s.dailyCap = dailyCap(p.tradeRep);
             s.maxActive = p.maxActiveContracts();
-            s.activeCount = p.activeCount();
+            s.activeCount = p.activeMissionId == null ? 0 : 1;
             if (p.founderId != null) s.memberNames.add(nameOf(player.server, p.founderId) + " §e★");
             for (UUID u : p.members) {
                 if (p.founderId != null && p.founderId.equals(u)) continue;
@@ -101,50 +108,16 @@ public final class CompanyOps {
     }
 
     public static String refreshOffers(ServerPlayer player) {
-        CompanyProfile p = requireMember(player);
-        long now = System.currentTimeMillis();
-        if (now - p.lastOfferMs < OFFER_COOLDOWN_MS && !p.offers.isEmpty()) {
-            return "§e合同板冷却中";
-        }
-        p.offers.clear();
-        p.lastOfferMs = 0;
-        ensureOffers(player, p);
-        CompanySavedData.get(player.serverLevel()).setDirty();
-        return "§a已刷新今日合同";
+        return "每日任务每 20 分钟自动刷新";
     }
 
     public static String acceptOffer(ServerPlayer player, UUID offerId) {
-        CompanyProfile p = requireMember(player);
-        if (p.activeCount() >= p.maxActiveContracts()) {
-            return "§e合同槽已满（当前 " + p.maxActiveContracts() + "）";
-        }
-        CompanyOffer offer = null;
-        for (CompanyOffer o : p.offers) {
-            if (o.id.equals(offerId)) { offer = o; break; }
-        }
-        if (offer == null) return "§c合同已过期，请刷新";
-        String strikeErr = StrikeOps.acceptCheck(p, offer);
-        if (strikeErr != null) return strikeErr;
-        long now = System.currentTimeMillis();
-        boolean bomb = offer.kind == CompanyContract.Kind.BOMB;
-        CompanyContract c = new CompanyContract(
-                UUID.randomUUID(), offer.kind, offer.fromIsland, offer.toIsland, offer.islandKey, offer.factionId,
-                offer.itemId, offer.count, offer.bonusCheque, offer.kind == CompanyContract.Kind.HOLD
-                        ? offer.holdSec * 20 : offer.required,
-                // 轰炸单按游戏 tick 计时（StrikeContractData），这里的毫秒只作显示参考
-                now, now + (bomb ? StrikeConfig.DURATION_TICKS * 50L : CONTRACT_TTL_MS),
-                offer.fromName, offer.toName, offer.islandName, offer.risk,
-                false, false, false, 0, 0);
-        p.contracts.add(c);
-        if (bomb) StrikeOps.start(player, p, c, offer);
-        p.offers.remove(offer);
-        p.pruneContracts();
-        CompanySavedData.get(player.serverLevel()).setDirty();
-        return "§a已接「" + kindZh(offer.kind) + "」：" + label(offer);
+        return DailyOrders.accept(player, offerId);
     }
 
     public static String abandon(ServerPlayer player, UUID contractId) {
         CompanyProfile p = requireMember(player);
+        if (contractId.equals(p.activeMissionId)) return DailyOrders.finish(player, p, contractId, false);
         CompanyContract c = find(p, contractId);
         if (c == null) return "§c合同不存在";
         if (c.claimed) return "§e已结束";
@@ -158,6 +131,7 @@ public final class CompanyOps {
 
     public static String complete(ServerPlayer player, UUID contractId) {
         CompanyProfile p = requireMember(player);
+        if (contractId.equals(p.activeMissionId)) return DailyOrders.finish(player, p, contractId, true);
         CompanyContract c = find(p, contractId);
         if (c == null) return "§c合同不存在";
         if (c.claimed) return "§e已领过";
@@ -253,60 +227,6 @@ public final class CompanyOps {
             }
         }
         if (dirty) data.setDirty();
-    }
-
-    static void ensureOffers(ServerPlayer player, CompanyProfile p) {
-        long dayNow=System.currentTimeMillis();
-        com.yourname.radaraddon.campaign.DispatchFront.expireOffers(player.server.overworld(),p,dayNow);
-        p.ensureDay(dayNow);
-        if (!p.offers.isEmpty()) return;
-        // STRIKE-1：轰炸单不依赖 TAOV（目标是战役城市）
-        boolean strikes = StrikeOps.addOffers(player.server, p);
-        if (strikes) {
-            p.lastOfferMs = System.currentTimeMillis();
-            CompanySavedData.get(player.serverLevel()).setDirty();
-        }
-        if (!TaovFactionBridge.available()) return;
-        List<TaovFactionBridge.Contact> contacts =
-                TaovFactionBridge.listContacts(player, TaovFactionBridge.CONTACT_RANGE);
-        if (contacts.size() < 2) return;
-        Random rng = new Random(p.dayId ^ p.id.getLeastSignificantBits());
-        int cargoN = p.tradeRep >= 40 ? 4 : (p.tradeRep >= 15 ? 3 : 2);
-        int count = p.tradeRep >= 40 ? 3 : (p.tradeRep >= 15 ? 2 : 1);
-        List<TaovFactionBridge.Contact> pool = new ArrayList<>(contacts);
-        for (int i = 0; i < cargoN && pool.size() >= 2; i++) {
-            TaovFactionBridge.Contact a = pool.get(rng.nextInt(pool.size()));
-            TaovFactionBridge.Contact b = pool.get(rng.nextInt(pool.size()));
-            if (a.islandKey() == b.islandKey()) {
-                i--;
-                continue;
-            }
-            String item = TaovFactionBridge.pickCargoId(a);
-            int dist = TaovFactionBridge.chebyshevIslands(a.islandKey(), b.islandKey());
-            boolean risk = a.war() || b.war();
-            int bonus = cargoBonus(dist, count, risk, a.level());
-            p.offers.add(new CompanyOffer(UUID.randomUUID(), CompanyContract.Kind.CARGO,
-                    a.islandKey(), b.islandKey(), b.islandKey(), b.factionId(),
-                    item, count, bonus, count, 0,
-                    a.name(), b.name(), b.name(), risk));
-        }
-        TaovFactionBridge.Contact def = contacts.get(0);
-        for (TaovFactionBridge.Contact c : contacts) {
-            if (c.war()) { def = c; break; }
-        }
-        int sweepReq = def.war() ? 3 : 2;
-        int sweepBonus = sweepBonus(def.level(), def.war());
-        p.offers.add(new CompanyOffer(UUID.randomUUID(), CompanyContract.Kind.SWEEP,
-                0L, 0L, def.islandKey(), def.factionId(),
-                "", 0, sweepBonus, sweepReq, 0,
-                "", "", def.name(), def.war()));
-        int holdBonus = holdBonus(def.level(), def.war());
-        p.offers.add(new CompanyOffer(UUID.randomUUID(), CompanyContract.Kind.HOLD,
-                0L, 0L, def.islandKey(), def.factionId(),
-                "", 0, holdBonus, HOLD_SEC * 20, HOLD_SEC,
-                "", "", def.name(), def.war()));
-        p.lastOfferMs = System.currentTimeMillis();
-        CompanySavedData.get(player.serverLevel()).setDirty();
     }
 
     private static String tryFinish(ServerPlayer player, CompanyProfile p, CompanyContract c) {

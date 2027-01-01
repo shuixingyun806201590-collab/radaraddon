@@ -176,7 +176,7 @@ final class HallDossier {
         bold(g,"分类：行动指令",LEFT,TOP+19,leftW-90);
         right(g,"第 07 号   /   目录",LEFT+leftW,TOP+20,SUB);
         doubleRule(g,LEFT,TOP+35,leftW);
-        section(g,0,"紧急特殊行动","暂无紧急指令",mx,my);
+        section(g,0,"紧急每日任务","暂无紧急指令",mx,my);
         section(g,1,"战术打击",CompanyHallScreen.EMPTY_OFFERS,mx,my);
         border(g,LEFT,top[2]-22,leftW,rows[2]*row+26,INK);
         section(g,2,"进行中 / 待结算","暂无已签发行动",mx,my);

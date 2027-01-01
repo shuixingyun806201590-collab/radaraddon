@@ -3,12 +3,10 @@
 [合线清单](docs/ai/MERGE-QUEUE.md) · [部署记录](docs/ai/deploy-log.md) · [历史交接与未结验收项](docs/ai/archive/2026-12-27-handoff.md)
 
 ## 活跃任务
+- 海猴 cannon1230 · Codex · integrate-cannon-1230 [每日任务、电台与前序交接](docs/ai/tasks/2027-01-01-daily.md) 基于 ac11e1976，分阶段离线验证，涉及主通道。
 - 海猴 flow1228 · Codex · integrate-event-flow-1230 [限速、活动与缓坡](docs/ai/tasks/2027-01-01-craft-activity.md) 修正接缝、边距与高度图 91bf9dbeb69c，成品 545f339ef980 / B8F9BB7F 已备份覆盖客户端。含基线 325/325，协议不变，待新地形实测。
 - 同包 [巨舰物理](docs/ai/tasks/2027-01-01-giant.md) · [远停与缺列](docs/ai/tasks/2027-01-01-idle.md) · [机场双机与航空机炮](docs/ai/tasks/2027-01-01-aircap.md) · [履带、远景、投掷物、航空器与节点](docs/ai/tasks/2027-01-01-tracks.md)，待服验。
 - 12-31 · Codex / cannon1230 · integrate-cannon-1230@0b5356e88c03 [分片快照与离场延后票务](工作经验/lessons/2026-12-31-section-cme.md) 含 c0c2ba0c28da、91f9895cf868。已推登记通知 flow1228。Gradle 223/223，SRG 12/12，成品 26D9E3BF。按用户要求只交包，未覆盖、未开服。协议不变。
-- 12-31 · Codex / cannon1230 · integrate-cannon-1230@91f9895cf868 [物理原速软调档与城战载具减负](工作经验/lessons/2026-12-31-siege-vehicle-budget.md) 含 c7191eca95b8、4b2c81895213，已推登记通知 flow1228。219/219，合包 19140EC4 核对 306/306。用户仅要包，未覆盖未实机，协议不变。
-- 12-31 · Codex / cannon1230 · integrate-cannon-1230@4b2c81895213 [干地据点与双方各20班、远景交接](docs/ai/tasks/2026-12-31-siege-land-army.md) 含 1e55d3130230、d2dc6aed1。已推登记通知 flow1228，Gradle 216/216，TK-017 两轮、58秒满编。海猴客户端已备份覆盖，读回 5CCE42AC，前后 305/305。soldier_lod 3 双端需同步，未动服务器。旧检查与验证限制见卡。
-- 12-31 · Codex / cannon1230 · integrate-cannon-1230@1e55d3130230 [攻城施行、据点恢复、登陆与停步翻腰](docs/ai/tasks/2026-12-31-siege-start-turn.md) 含 356b81d13a16。已推登记并通知 flow1228。Gradle 176/176，旧脚本与基线对照见卡。海猴客户端已备份覆盖，读回 5A66472D，清单前后 304/304。无协议改动，未进游戏，未动服务端。
 - 12-31 · Codex / cannon1230 · integrate-cannon-1230@356b81d13a16 [行省与机载系列炮座](docs/ai/tasks/2026-12-31-province-mount.md) 含 805b81a89707、99460688975f、1818e11ad045。已推登记并通知 flow1228。TK-017 行省、双座 22/22 与三轴联测 4/4 已过，海猴客户端备份覆盖读回 BA578269，清单前后 303/303。mount_shift 2、seat_cannon 10 双端需同步，服务端未动。旧战区脚本三项同基线失败见卡。
 - 12-31 · Codex / cannon1230 · integrate-cannon-1230@805b81a89707 [投掷物、战壕哨钟与远景动作](docs/ai/tasks/2026-12-31-field-four.md) 含 99912222263f、57f7f27609f5。已推登记并通知 flow1228。TK-017 复拍及海猴客户端备份覆盖已完成，读回 4FEA9B77，前后 302/302。ext 19 需双端同步，服务端未动。
 - 12-31 · Codex / cannon1230 · integrate-cannon-1230@99912222263f [四模块联修](docs/ai/tasks/2026-12-31-field-four.md) 含 7a42dbebb0ba，已推登记并通知 flow1228。TK-017 复拍及海猴客户端备份覆盖已完成，读回 37C231FC。hitsfx 4 / seat_cannon 9 / tank 2 需双端同步，服务端未动。性能边界见卡。

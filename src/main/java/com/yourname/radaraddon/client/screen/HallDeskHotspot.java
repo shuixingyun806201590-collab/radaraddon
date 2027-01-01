@@ -2,7 +2,7 @@ package com.yourname.radaraddon.client.screen;
 
 /** In picking order. The keyboard wins over the top left corner of the strategic map. */
 enum HallDeskHotspot {
-    FOLDER(.088,.755,.275,.915,"特殊行动","这里是合同和特殊行动，别忘了领取结算。"),
+    FOLDER(.088,.755,.275,.915,"每日任务","这里是合同和每日任务，别忘了领取结算。"),
     TERMINAL(.032,.410,.295,.752,"科研终端","左键看研发进度，右键安排工厂生产。"),
     MAP(.276,.680,.762,.912,"战略计划","我把前线标在图上了。去看战略计划吧。"),
     NEWS(.765,.578,.975,.815,"后方日报","第七频道的报纸到了，头版和往期都在这儿。"),

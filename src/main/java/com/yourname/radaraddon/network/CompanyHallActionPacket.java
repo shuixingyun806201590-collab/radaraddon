@@ -28,7 +28,8 @@ public class CompanyHallActionPacket {
         ABANDON,
         /** STRIKE-1：补领侦察照片（只在尾部追加，按序号编码）。 */
         STRIKE_PHOTO,
-        CLAIM_CAMPAIGN
+        CLAIM_CAMPAIGN,
+        CLAIM_ALL_REWARDS, FLIP_SEEN, FIRST_CUE_SEEN, VEHICLE_CUE_SEEN
     }
 
     public final Action action;
@@ -67,6 +68,11 @@ public class CompanyHallActionPacket {
         ctx.get().enqueueWork(() -> {
             ServerPlayer player = ctx.get().getSender();
             if (player == null) return;
+            if (pkt.action == Action.FIRST_CUE_SEEN || pkt.action == Action.VEHICLE_CUE_SEEN || pkt.action == Action.FLIP_SEEN) {
+                com.yourname.radaraddon.company.DailyOrders.acknowledge(player, pkt.targetId, pkt.intArg,
+                        pkt.action == Action.FLIP_SEEN, pkt.action == Action.VEHICLE_CUE_SEEN);
+                return;
+            }
             if (!requireNearHall(player, pkt.hallPos)) {
                 player.displayClientMessage(Component.literal(
                         "§c请靠近呼叫电台（" + (int) CompanyOps.HALL_RANGE + " 格内）再操作"), true);
@@ -74,8 +80,11 @@ public class CompanyHallActionPacket {
             }
             String msg = switch (pkt.action) {
                 case REFRESH -> pkt.intArg == 1 ? CompanyOps.refreshOffers(player) : null;
-                case CLAIM_CAMPAIGN -> {
-                    var paid = com.yourname.radaraddon.campaign.CampaignRewards.claim(player);
+                case FIRST_CUE_SEEN, VEHICLE_CUE_SEEN, FLIP_SEEN -> null;
+                case CLAIM_CAMPAIGN, CLAIM_ALL_REWARDS -> {
+                    var profile = com.yourname.radaraddon.company.CompanySavedData.get(player.server).byPlayer(player.getUUID());
+                    var paid = com.yourname.radaraddon.campaign.CampaignRewards.claim(player,
+                            pkt.action == Action.CLAIM_ALL_REWARDS ? profile : null);
                     yield "已领 " + paid.money() + " 券 · " + paid.research() + " 研发点";
                 }
                 case STRIKE_PHOTO -> CompanyOps.strikePhoto(player, pkt.targetId);
@@ -88,7 +97,7 @@ public class CompanyHallActionPacket {
                 case COMPLETE -> CompanyOps.complete(player, pkt.targetId);
                 case ABANDON -> CompanyOps.abandon(player, pkt.targetId);
             };
-            if (pkt.action == Action.CLAIM_CAMPAIGN) {
+            if (pkt.action == Action.CLAIM_CAMPAIGN || pkt.action == Action.CLAIM_ALL_REWARDS) {
                 sync(player, false, msg);
                 return;
             }
@@ -119,8 +128,8 @@ public class CompanyHallActionPacket {
     private static void sync(ServerPlayer player, boolean withPhotos, String feedback) {
         CompanySnapshot snap = CompanySnapshot.build(player);
         if (!feedback.isEmpty()) {
-            if (snap.pendingMoney > 0) feedback += " · 券未领完，请腾出背包空间";
-            if (snap.pendingRp > 0) feedback += " · 研发点暂存";
+            if (snap.pendingMoney + snap.pendingMissionCheque > 0) feedback += " · 券未领完，请腾出背包空间";
+            if (snap.pendingRp + snap.pendingMissionRp > 0) feedback += " · 研发点暂存";
             snap.claimFeedback = feedback;
         }
         snap.withPhotos = withPhotos;

@@ -138,7 +138,13 @@ public final class CampaignRewards {
 
     /** Only called by the server after validating the company hall and the sender. */
     public static Balance claim(ServerPlayer player) {
+        return claim(player, null);
+    }
+
+    public static Balance claim(ServerPlayer player, com.yourname.radaraddon.company.CompanyProfile profile) {
         Balance due = pending(player);
+        if (profile != null && profile.isFounder(player.getUUID()))
+            due = new Balance(due.money() + profile.pendingMissionCheque, due.research() + profile.pendingMissionRp);
         int money = fits(player, due.money());
         int rp = (int)Math.min(due.research(), Integer.MAX_VALUE - Math.max(0, TaovFactionBridge.researchPoints(player)));
         if (rp > 0 && !TaovFactionBridge.giveResearchPoints(player, rp)) rp = 0;
@@ -158,6 +164,11 @@ public final class CampaignRewards {
             rp = debit(book, key + "r", owing(row, book, key, "rp"), rp);
             if (book.getBoolean(key + "m") && book.getBoolean(key + "r")) it.remove();
             if (money == 0 && rp == 0) break;
+        }
+        if (profile != null && profile.isFounder(player.getUUID())) {
+            profile.pendingMissionCheque -= money;
+            profile.pendingMissionRp -= rp;
+            com.yourname.radaraddon.company.CompanySavedData.get(player.server).setDirty();
         }
         persisted.put("CampaignRewards", book);
         player.getPersistentData().put(Player.PERSISTED_NBT_TAG, persisted);

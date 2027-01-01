@@ -186,7 +186,7 @@ public class CompanyHallScreen extends Screen {
         railTech = addRenderableWidget(new HallTerminalButton(railX, railY+pitch, w, rowH, 1, "科技", "RESEARCH", b -> activate(HallDeskHotspot.TERMINAL,false)));
         railFactory = addRenderableWidget(new HallTerminalButton(railX, railY+pitch*2, w, rowH, 2, "工厂", "PRODUCTION", b -> activate(HallDeskHotspot.TERMINAL,true)));
         railNews = addRenderableWidget(new HallTerminalButton(railX, railY+pitch*3, w, rowH, 3, "日报", "DAILY", b -> activate(HallDeskHotspot.NEWS,false)));
-        railContracts = addRenderableWidget(new HallTerminalButton(railX, railY+pitch*4, w, rowH, 4, "特殊行动", "07-OPS", b -> activate(HallDeskHotspot.FOLDER,false)));
+        railContracts = addRenderableWidget(new HallTerminalButton(railX, railY+pitch*4, w, rowH, 4, "每日任务", "07-OPS", b -> activate(HallDeskHotspot.FOLDER,false)));
         railOperations = addRenderableWidget(new HallTerminalButton(railX, railY+pitch*5, w, rowH, 5, "战略计划", "OPERATIONS", b -> activate(HallDeskHotspot.MAP,false)));
         addRenderableWidget(new HallTerminalButton(railX,railY+pitch*6,w,rowH,6,"教程","MANUAL",
                 b->GalLessonClient.open("lesson:radar_station"))).visible=tab==HallTab.HALL && quickList;
@@ -471,8 +471,8 @@ public class CompanyHallScreen extends Screen {
         if(alert>lastAlert) HallAudio.ALERT.play();
         lastAlert=alert;
         String line;
-        if(hint && hover==HallDeskHotspot.FOLDER && inbox.claimable()) line="特殊行动的奖金已经备好，打开档案夹领取吧。";
-        else if(hint && hover==HallDeskHotspot.FOLDER && inbox.special()) line="有份特殊行动等你签字，目标资料夹在里面。";
+        if(hint && hover==HallDeskHotspot.FOLDER && inbox.claimable()) line="每日任务的奖金已经备好，打开档案夹领取吧。";
+        else if(hint && hover==HallDeskHotspot.FOLDER && inbox.special()) line="有份每日任务等你签字，目标资料夹在里面。";
         else if(hint && hover==HallDeskHotspot.NEWS && inbox.unread()) line="今天的后方日报送到了，看看头版吧。";
         else if(hint) line=hover.hint;
         else if(urgent) line="行动时限快到了，请尽快核对目标。";
@@ -481,8 +481,8 @@ public class CompanyHallScreen extends Screen {
         else if(intel.counterattack()) line="敌军开始反推了，留意城防。";
         else if(!report.text().isBlank() && alert>0) line=report.text();
         else if(hover!=null && hover!=HallDeskHotspot.MILU) line=hover.hint;
-        else if(inbox.claimable()) line="特殊行动有奖金待领，左手边的档案夹里有结算单。";
-        else if(inbox.special()) line="有份特殊行动，左手边的档案夹里有详情。";
+        else if(inbox.claimable()) line="每日任务有奖金待领，左手边的档案夹里有结算单。";
+        else if(inbox.special()) line="有份每日任务，左手边的档案夹里有详情。";
         else if(inbox.unread()) line="新一期后方日报到了。";
         else if(intel.capitalReady()) line="外围城市已拿下，下一站就是首都。";
         else if(snap.pendingMoney>0 || snap.pendingRp>0) line="有战役奖励待领，翻开左边的文件夹吧。";

@@ -30,6 +30,11 @@ public final class CompanyEvents {
             return;
         }
         try {
+            DailyOrders.tick(event.getServer());
+        } catch (RuntimeException e) {
+            RadarAddonMod.LOGGER.error("Daily order update failed", e);
+        }
+        try {
             CompanyOps.tickHolds(event.getServer());
         } catch (Throwable ignored) {}
         try {
@@ -54,7 +59,7 @@ public final class CompanyEvents {
     public static void onLogin(net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent event) {
         if (!(event.getEntity() instanceof net.minecraft.server.level.ServerPlayer sp)) return;
         CompanyProfile p = CompanySavedData.get(sp.server).byPlayer(sp.getUUID());
-        if (p == null || com.yourname.radaraddon.company.strike.StrikeRules.activeStrikes(p.contracts) == 0) return;
+        if (p == null || p.activeMissionId == null && com.yourname.radaraddon.company.strike.StrikeRules.activeStrikes(p.contracts) == 0) return;
         com.yourname.radaraddon.network.CompanyHallActionPacket.sync(sp, false);
     }
 
