@@ -1,8 +1,10 @@
 package com.yourname.radaraddon.client;
 
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import java.util.LinkedHashMap;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
+import org.joml.Matrix4fc;
 import org.joml.Vector3f;
 
 /** Closed GT-1 boxes. One scratch set per cached part type, used only on the render thread. */
@@ -13,8 +15,10 @@ final class GiantBoxMesh {
 	private final GiantMesh mesh;
 	private final Vector3f lo = new Vector3f(Float.POSITIVE_INFINITY), hi = new Vector3f(Float.NEGATIVE_INFINITY);
 	private final Vector3f[] corners = new Vector3f[8];
-	private final Matrix4f view = new Matrix4f(), clip = new Matrix4f();
+	private final Matrix4f combined = new Matrix4f(), clip = new Matrix4f();
 	private final Vector3f eye = new Vector3f(), normal = new Vector3f();
+	private final int[] normalIndex;
+	private final Vector3f[] directions, transformed;
 	private float radius;
 
 	static GiantBoxMesh of(GiantMesh mesh) {
@@ -25,6 +29,17 @@ final class GiantBoxMesh {
 	private GiantBoxMesh(GiantMesh mesh) {
 		this.mesh = mesh;
 		for (int i = 0; i < corners.length; i++) corners[i] = new Vector3f();
+		// Reuse exact baked directions, never a tolerance or packed normal. A stock road
+		// wheel has only 26 distinct directions for its 840 quads, a pad has six.
+		var unique = new LinkedHashMap<Vector3f, Integer>();
+		normalIndex = new int[mesh.quads];
+		for (int q = 0; q < mesh.quads; q++) {
+			Vector3f n = new Vector3f(mesh.nrm[q*3], mesh.nrm[q*3+1], mesh.nrm[q*3+2]);
+			normalIndex[q] = unique.computeIfAbsent(n, key -> unique.size());
+		}
+		directions = unique.keySet().toArray(Vector3f[]::new);
+		transformed = new Vector3f[directions.length];
+		for (int i = 0; i < transformed.length; i++) transformed[i] = new Vector3f();
 	}
 
 	// Never assume an external mesh has closed solids or outward normals. Both triangles
@@ -70,23 +85,42 @@ final class GiantBoxMesh {
 				&& proj.m00() > 0 && proj.m11() > 0;
 	}
 
-	private boolean outside(Matrix4f proj) {
+	private boolean outside(Matrix4f view, Matrix4f proj) {
 		float near = proj.m32() / (proj.m22() - 1);
 		float closest = view.m32() + view.m02() * (view.m02() > 0 ? hi.x : lo.x)
 				+ view.m12() * (view.m12() > 0 ? hi.y : lo.y) + view.m22() * (view.m22() > 0 ? hi.z : lo.z);
 		// A cut through the solid exposes its back faces. Mirrored or degenerate
 		// transforms, cameras inside the part and off-axis clipping use the original draw.
-		return near > 0 && closest < -near - .02f && view.determinant3x3() > 1e-8f;
+		return near > 0 && closest < -near - .02f;
+	}
+
+	// Only the last column of JOML 1.10.5 invertAffine is needed. Reuse the determinant
+	// from the mirror test. Keep its term order even for the last row, since a differently
+	// rounded eye can flip a face on the culling margin.
+	static void localEye(Matrix4f m, float determinant, Vector3f out) {
+		float a=m.m00(), b=m.m01(), c=m.m02(), d=m.m10(), e=m.m11(), f=m.m12();
+		float g=m.m20(), h=m.m21(), i=m.m22(), x=m.m30(), y=m.m31(), z=m.m32();
+		float inv = 1f / determinant;
+		out.set((d*i*y - d*h*z + e*g*z - e*i*x + f*h*x - f*g*y) * inv,
+				(g*c*y - g*b*z + h*a*z - h*c*x + i*b*x - i*a*y) * inv,
+				(c*e*x - b*f*x + a*f*y - c*d*y + b*d*z - a*e*z) * inv);
 	}
 
 	boolean draw(Matrix4f model, Matrix3f rotation, Matrix4f mv, Matrix4f proj,
 			VertexConsumer vc, int light, int overlay, int shade) {
+		return draw(model, rotation, mv, proj, vc, light, overlay, shade, false);
+	}
+
+	boolean draw(Matrix4f model, Matrix3f rotation, Matrix4f mv, Matrix4f proj,
+			VertexConsumer vc, int light, int overlay, int shade, boolean inside) {
 		if (!model.isAffine() || !mv.isAffine() || !perspective(proj)) return false;
-		view.set(mv).mul(model);
-		if (!outside(proj)) return false;
+		Matrix4f view = (mv.properties() & Matrix4fc.PROPERTY_IDENTITY) != 0 ? model : mv.mul(model, combined);
+		if (!outside(view, proj)) return false;
+		float determinant = view.determinant3x3();
+		if (!(determinant > 1e-8f)) return false;
 		// Reject a whole wheel or link before touching its corners. Keep a small margin for jitter.
-		if (!clip.set(proj).mul(view).testAab(lo.x-1, lo.y-1, lo.z-1, hi.x+1, hi.y+1, hi.z+1)) return true;
-		view.invertAffine().getTranslation(eye);
+		if (!inside && !proj.mul(view, clip).testAab(lo.x-1, lo.y-1, lo.z-1, hi.x+1, hi.y+1, hi.z+1)) return true;
+		localEye(view, determinant, eye);
 		if (!eye.isFinite()) return false;
 		emit(model, rotation, vc, light, overlay, shade, true);
 		return true;
@@ -99,6 +133,7 @@ final class GiantBoxMesh {
 		float gray = Math.max(0, Math.min(255, shade)) / 255f;
 		// Bound the dot product error from baking rounded corners and normals.
 		float margin = cull ? .001f + .0002f * (eye.length() + radius) : 0;
+		for (int i = 0; i < directions.length; i++) rotation.transform(directions[i], transformed[i]);
 		for (int base = 0; base < mesh.quads; base += 6) {
 			for (int i = 0; i < 8; i++) {
 				int o = base * 12 + OFFSET[i];
@@ -108,7 +143,7 @@ final class GiantBoxMesh {
 				int t = q * 3, o = q * 12;
 				float nx = n[t], ny = n[t+1], nz = n[t+2];
 				if (cull && nx * (eye.x - p[o]) + ny * (eye.y - p[o+1]) + nz * (eye.z - p[o+2]) < -margin) continue;
-				rotation.transform(nx, ny, nz, normal);
+				Vector3f normal = transformed[normalIndex[q]];
 				for (int k = 0; k < 4; k++) {
 					Vector3f v = corners[CORNER[(q - base) * 4 + k]];
 					int u = q * 8 + k * 2;

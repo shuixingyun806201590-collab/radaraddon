@@ -14,7 +14,7 @@ class DynamicUploadCheck {
   for(int i=0;i<count;i++){
    int size=tracks ? bytes/(m+1) : bytes-((i*17)%13)*bytes/32;
    data.limit(size);data.putInt(8,i);
-   if((!tracks && m==0) || !DynamicVertexUpload.tryUpload(GL_ARRAY_BUFFER,data,GL_DYNAMIC_DRAW))
+   if((!tracks && m==0) || !DynamicVertexUpload.tryUpload(b,GL_ARRAY_BUFFER,data,GL_DYNAMIC_DRAW))
     glBufferData(GL_ARRAY_BUFFER,data,GL_DYNAMIC_DRAW);
    glDrawArrays(GL_TRIANGLES,0,size/16);
   }
@@ -28,7 +28,7 @@ class DynamicUploadCheck {
   glBindBuffer(GL_ARRAY_BUFFER,buffer);
   if(args.length>0 && args[0].equals("--fallback")){
    if(DynamicVertexUpload.lane(GL_ARRAY_BUFFER,data,GL_DYNAMIC_DRAW)!=null ||
-      DynamicVertexUpload.tryUpload(GL_ARRAY_BUFFER,data,GL_DYNAMIC_DRAW))throw new AssertionError("fast path active");
+      DynamicVertexUpload.tryUpload(buffer,GL_ARRAY_BUFFER,data,GL_DYNAMIC_DRAW))throw new AssertionError("fast path active");
    glBufferData(GL_ARRAY_BUFFER,data,GL_DYNAMIC_DRAW);
    if(glGetBufferParameteri(GL_ARRAY_BUFFER,GL_BUFFER_SIZE)!=data.remaining() || glGetError()!=0)throw new AssertionError();
    System.out.println("Fallback passed, OpenGL45="+org.lwjgl.opengl.GL.getCapabilities().OpenGL45);
@@ -37,8 +37,8 @@ class DynamicUploadCheck {
   for(int usage:new int[]{GL_DYNAMIC_DRAW,GL_STATIC_DRAW}) for(int n:new int[]{0,63,64,128,2048,32768,262144,1048580,524288,262143}){
    data.clear().limit(n+12).position(12);
    for(int i=0;i<n;i++)data.put(i+12,(byte)(i*17+n));
-   if(DynamicVertexUpload.tryUpload(GL_ARRAY_BUFFER,data,GL_STREAM_DRAW))throw new AssertionError();
-   boolean hit=DynamicVertexUpload.tryUpload(GL_ARRAY_BUFFER,data,usage);
+   if(DynamicVertexUpload.tryUpload(buffer,GL_ARRAY_BUFFER,data,GL_STREAM_DRAW))throw new AssertionError();
+   boolean hit=DynamicVertexUpload.tryUpload(buffer,GL_ARRAY_BUFFER,data,usage);
    if(hit!=(n>=64))throw new AssertionError("Unexpected selection "+n);
    if(!hit)continue;
    ByteBuffer read=ByteBuffer.allocateDirect(n);
@@ -57,7 +57,7 @@ class DynamicUploadCheck {
     boolean trial=lane.choose();
     long start=System.nanoTime();
     if(trial){
-     if(!DynamicVertexUpload.tryUpload(GL_ARRAY_BUFFER,data,usage))throw new AssertionError();
+     if(!DynamicVertexUpload.tryUpload(buffer,GL_ARRAY_BUFFER,data,usage))throw new AssertionError();
      named++;
     }else glBufferData(GL_ARRAY_BUFFER,data,usage);
     lane.record(trial,data.remaining(),System.nanoTime()-start);
@@ -71,7 +71,9 @@ class DynamicUploadCheck {
   }
   data.clear();
   glDeleteBuffers(buffer);
-  if(DynamicVertexUpload.tryUpload(GL_ARRAY_BUFFER,data,GL_DYNAMIC_DRAW))throw new AssertionError();
+  for (int missing : new int[]{0,-1}) {
+   if(DynamicVertexUpload.tryUpload(missing,GL_ARRAY_BUFFER,data,GL_DYNAMIC_DRAW))throw new AssertionError();
+  }
   System.out.println("Readback and guards passed. Median ns per upload + draw, bound vs selected");
   glBindVertexArray(glGenVertexArrays());int p=glCreateProgram();glAttachShader(p,shader(GL_VERTEX_SHADER,"layout(location=0) in vec4 v;void main(){gl_Position=v;}"));glAttachShader(p,shader(GL_FRAGMENT_SHADER,"out vec4 col;void main(){col=vec4(1);}"));glLinkProgram(p);glUseProgram(p);
   glEnable(GL_RASTERIZER_DISCARD);

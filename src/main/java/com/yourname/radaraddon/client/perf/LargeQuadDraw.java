@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.client.perf;
 
+import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.*;
 import com.yourname.radaraddon.client.ShaderPipelineCompat;
@@ -87,7 +88,7 @@ public final class LargeQuadDraw extends VertexBuffer {
         triangles = slot == TRIANGLE;
         sorted = slot >= SORTED && slot < TRIANGLE;
         bind();
-        glBindBuffer(GL_ARRAY_BUFFER, stream.buffer());
+        GlStateManager._glBindBuffer(GL_ARRAY_BUFFER, stream.buffer());
         glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, sorted ? stream.buffer() : elements);
         layout.setupBufferState();
     }
@@ -220,12 +221,10 @@ public final class LargeQuadDraw extends VertexBuffer {
         if (triangles || sorted) FrameCostLog.mixedStream(triangles, bytes);
         if (vertices > 65532) FrameCostLog.largeStream();
         drawing = true;
-        int oldArray = glGetInteger(GL_ARRAY_BUFFER_BINDING);
-        int oldVao = glGetInteger(GL_VERTEX_ARRAY_BINDING);
         try {
             LargeQuadDraw buffer = buffers[slot];
             if (buffer==null) buffers[slot]=buffer=new LargeQuadDraw(layout,slot);
-            buffer.bind();
+            else buffer.bind();
             buffer.first = base;
             buffer.vertices = vertices;
             if (sorted) buffer.indexType = state.indexType().asGLType;
@@ -237,8 +236,10 @@ public final class LargeQuadDraw extends VertexBuffer {
             buffer.drawWithShader(RenderSystem.getModelViewMatrix(),RenderSystem.getProjectionMatrix(),shader);
             return true;
         } finally {
-            glBindVertexArray(oldVao);
-            glBindBuffer(GL_ARRAY_BUFFER,oldArray);
+            // This replaces an immediate draw. Invalidate its VAO cache as well as
+            // the actual binding, so even a repeat of the previous layout rebinds.
+            VertexBuffer.unbind();
+            GlStateManager._glBindBuffer(GL_ARRAY_BUFFER, 0);
             drawing = false;
             batch.release();
             lane.record(true,bytes,System.nanoTime()-trialStart);

@@ -2,9 +2,7 @@ package com.yourname.radaraddon.client;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
-import net.minecraft.client.Minecraft;
 import com.mojang.blaze3d.vertex.VertexConsumer;
-import com.mojang.math.Axis;
 import com.yourname.radaraddon.vehicle.wheel.GiantClientIndex;
 import com.yourname.radaraddon.vehicle.wheel.GiantDamage;
 import com.yourname.radaraddon.vehicle.wheel.GiantGeom;
@@ -18,6 +16,7 @@ import com.yourname.radaraddon.vehicle.wheel.TrackLoop;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import java.util.WeakHashMap;
 import java.util.Map;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
@@ -28,8 +27,13 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.joml.FrustumIntersection;
+import org.joml.Matrix4dc;
 import org.joml.Matrix4f;
+import org.joml.Quaternionf;
+import org.joml.Vector3d;
 
 /**
  * GT-1 巨型履带画面：
@@ -48,6 +52,10 @@ public class GiantTrackRenderer<T extends BlockEntity> implements BlockEntityRen
 	private static final Map<GiantSprocketBlockEntity, GiantLoopCache> loops = new WeakHashMap<>();
 	private static final int MAX_LOOPS = 512;
 	private final Matrix4f view = new Matrix4f(), clip = new Matrix4f();
+	private final FrustumIntersection planes = new FrustumIntersection();
+	private final Vector3d min = new Vector3d(), max = new Vector3d();
+	private final Quaternionf rotation = new Quaternionf();
+	private final PoseStack plate = new PoseStack();
 	private final double[] pt = new double[4], mid = new double[4];
 
 	private final boolean opaque;
@@ -91,8 +99,9 @@ public class GiantTrackRenderer<T extends BlockEntity> implements BlockEntityRen
 				Minecraft mc = Minecraft.getInstance();
 				boolean shadow = ShaderPipelineCompat.shadowPass();
 				// A shader can wrap the world consumer. Keep its vertex format and its shadow pass.
-				boolean fast = opaque && RenderSystem.isOnRenderThread() && mc.level == level && !shadow
+				boolean world = !shadow && mc.level == level && RenderSystem.isOnRenderThread()
 						&& (buffers == mc.renderBuffers().bufferSource() || ShaderPipelineCompat.confirmedPackInUse());
+				boolean fast = opaque && world;
 				boolean coarse = false;
 				if (!fast && mc.level == level) {
 					Vec3 center = Vec3.atCenterOf(sp.getBlockPos());
@@ -105,7 +114,39 @@ public class GiantTrackRenderer<T extends BlockEntity> implements BlockEntityRen
 						coarse = distSq >= 64 * 64;
 					}
 				}
-				drawAssembly(level, sp, l, partial, ps, buffers.getBuffer(RenderType.entityCutoutNoCull(TEX)), light, overlay, fast, coarse);
+				GiantLoopCache cache = cacheFor(sp);
+				AABB bounds = cache.bounds(l);
+				boolean outside = false, inside = false;
+				if (world) {
+					if (VsPhysics.clientShipyard(level, Vec3.atCenterOf(sp.getBlockPos()))) {
+						var ship = VsPhysics.clientShipAt(level, sp.getBlockPos());
+						var transform = ship == null ? null : ship.getRenderTransform();
+						bounds = shipBounds(bounds, transform == null ? null : transform.getShipToWorld(), min, max);
+					}
+					var frustum = mc.levelRenderer.getFrustum();
+					outside = bounds != null && frustum != null && !frustum.isVisible(bounds);
+				}
+				ps.pushPose();
+				try {
+					frame(ps, sp.getBlockPos(), l.dir, l.originAlong, l.originLat, l.originY);
+					if (bounds != null && (fast || outside)) {
+						Matrix4f projection = RenderSystem.getProjectionMatrix();
+						RenderSystem.getModelViewMatrix().mul(ps.last().pose(), view);
+						if (view.isAffine() && view.determinant3x3() > 1e-8f && GiantBoxMesh.perspective(projection)) {
+							// The actual draw pose must also miss. Alternate views and VS can differ
+							// from the main camera. Only skip individual link tests when fully inside.
+							projection.mul(view, clip);
+							if (outside && !clip.testAab(-48, -48, -48, 112, cache.heightPx+48, cache.lengthPx+48)) return;
+							inside = fast && !outside && planes.set(clip, false)
+									.intersectAab(-48, -48, -48, 112, cache.heightPx+48, cache.lengthPx+48) == FrustumIntersection.INSIDE;
+							if (fast) coarse = distant(view, projection, cache.heightPx, cache.lengthPx);
+						}
+					}
+					drawAssembly(level, sp, l, cache, partial, ps, buffers.getBuffer(RenderType.entityCutoutNoCull(TEX)),
+							light, overlay, fast && bounds != null, coarse, inside);
+				} finally {
+					ps.popPose();
+				}
 				return;
 			}
 		} else if (GiantClientIndex.drawn(be.getBlockPos())) {
@@ -121,6 +162,13 @@ public class GiantTrackRenderer<T extends BlockEntity> implements BlockEntityRen
 		ps.popPose();
 	}
 
+	static AABB shipBounds(AABB bounds, Matrix4dc transform, Vector3d min, Vector3d max) {
+		if (transform == null || !transform.isAffine() || !(transform.determinant3x3() > 0)) return null;
+		transform.transformAab(bounds.minX, bounds.minY, bounds.minZ, bounds.maxX, bounds.maxY, bounds.maxZ, min, max);
+		if (!min.isFinite() || !max.isFinite()) return null;
+		return new AABB(min.x, min.y, min.z, max.x, max.y, max.z);
+	}
+
 	// Measure the closest edge, not the sprocket. Zooming in and scaling the ship up both retain detail.
 	static boolean distant(Matrix4f view, Matrix4f projection, int height, int length) {
 		float nearest = -view.m32() - 64 * Math.max(0, view.m02())
@@ -129,8 +177,7 @@ public class GiantTrackRenderer<T extends BlockEntity> implements BlockEntityRen
 		return scale > 0 && nearest >= scale * 16 * (2 + 64 * Math.max(1, projection.m11() / 1.42f));
 	}
 
-	private void drawAssembly(Level level, GiantSprocketBlockEntity sp, GiantLayout l, float partial, PoseStack ps, VertexConsumer vc, int light, int overlay, boolean fast, boolean coarse) {
-		GiantDamage dmg = sp.damage();
+	private static GiantLoopCache cacheFor(GiantSprocketBlockEntity sp) {
 		GiantLoopCache cache = loops.get(sp);
 		if (cache == null) {
 			if (loops.size() >= MAX_LOOPS) {
@@ -139,34 +186,23 @@ public class GiantTrackRenderer<T extends BlockEntity> implements BlockEntityRen
 			}
 			loops.put(sp, cache = new GiantLoopCache());
 		}
+		return cache;
+	}
+
+	private void drawAssembly(Level level, GiantSprocketBlockEntity sp, GiantLayout l, GiantLoopCache cache, float partial,
+			PoseStack ps, VertexConsumer vc, int light, int overlay, boolean fast, boolean coarse, boolean inside) {
+		GiantDamage dmg = sp.damage();
 		cache.size(l.size());
 		double[] lift = cache.lift;
 		boolean[] skip = cache.skip;
 		long now = level.getGameTime();
-		int height = 0, length = 0;
 		for (int i = 0; i < l.size(); i++) {
-			height = Math.max(height, l.y[i] + l.kinds[i].up);
-			length = Math.max(length, l.along[i] + l.kinds[i].along);
 			lift[i] = 0;
 			if (l.kinds[i] == GiantKind.ROAD && level.isLoaded(l.roots[i]) && level.getBlockEntity(l.roots[i]) instanceof GiantRoadBlockEntity rb)
 				lift[i] = roadLift(rb, partial);
 			skip[i] = l.kinds[i].wheel() && dmg.wheelGone(i);
 		}
 		double belt = sp.beltPx(partial);
-		ps.pushPose();
-		frame(ps, sp.getBlockPos(), l.dir, l.originAlong, l.originLat, l.originY);
-		if (fast) {
-			Matrix4f projection = RenderSystem.getProjectionMatrix();
-			view.set(RenderSystem.getModelViewMatrix()).mul(ps.last().pose());
-			if (view.isAffine() && view.determinant3x3() > 1e-8f && GiantBoxMesh.perspective(projection)) {
-				// Leave room for suspension travel, detached wheel halves and falling links.
-				if (!clip.set(projection).mul(view).testAab(-48, -48, -48, 112, height*16+48, length*16+48)) {
-					ps.popPose();
-					return;
-				}
-				coarse = distant(view, projection, height*16, length*16);
-			}
-		}
 		for (int i = 0; i < l.size(); i++) {
 			GiantKind k = l.kinds[i];
 			if (skip[i]) {
@@ -208,7 +244,6 @@ public class GiantTrackRenderer<T extends BlockEntity> implements BlockEntityRen
 					mid[2] = dy;
 					stretch = (float) (Math.sqrt(mid[2] * mid[2] + mid[3] * mid[3]) / GiantGeom.PITCH);
 				} else loop.point(s + pitch / 2.0, mid);
-				ps.pushPose();
 				double bend = 0;
 				if (slack > 0) {
 					// Unpin each side of the break. Keep the contact patch out of the floor.
@@ -218,25 +253,29 @@ public class GiantTrackRenderer<T extends BlockEntity> implements BlockEntityRen
 					y -= 12 * free * before;
 					bend = Math.atan2((after - before) * free * 12, pitch * span);
 				}
+				// A private one-pose stack preserves Forge's scale/normal handling without
+				// allocating or mutating the caller's stack for each link.
+				plate.last().pose().set(ps.last().pose());
+				plate.last().normal().set(ps.last().normal());
 				if (hp <= 0) {
 					// The severed link kicks away before falling clear of the opening.
 					double fall = Math.min(Math.max(0, y - 3), age * age * 0.196 - 1.7 * age);
-					ps.translate(32, y - fall, z + age * 0.8);
-					ps.mulPose(Axis.ZP.rotation((float) (age * 0.042)));
-					ps.mulPose(Axis.XP.rotation((float) (TrackLoop.linkAngle(mid[2], mid[3]) + age * 0.24)));
+					plate.translate(32, y - fall, z + age * 0.8);
+					plate.mulPose(rotation.rotationZ((float) (age * 0.042)));
+					plate.mulPose(rotation.rotationX((float) (TrackLoop.linkAngle(mid[2], mid[3]) + age * 0.24)));
 					float shrink = (float) (1 - 0.98 * settle((age - 9) / 4));
-					ps.scale(shrink, shrink, shrink);
-					ps.translate(-32, 0, 0);
+					plate.scale(shrink, shrink, shrink);
+					plate.translate(-32, 0, 0);
 				} else {
-					ps.translate(0.0, y, z);
-					ps.mulPose(Axis.XP.rotation((float) (TrackLoop.linkAngle(mid[2], mid[3]) + bend)));
-					if (span == 2) ps.scale(1, 1, stretch);
+					plate.translate(0.0, y, z);
+					// mulPose rotates both matrices in place. Reuse Axis.XP's half-angle
+					// calculation: Matrix4f.rotateX has a different rounding path.
+					plate.mulPose(rotation.rotationX((float) (TrackLoop.linkAngle(mid[2], mid[3]) + bend)));
+					if (span == 2) plate.scale(1, 1, stretch);
 				}
-				pad.drawPart(ps.last(), vc, light, overlay, shade(hp), fast && hp > 0);
-				ps.popPose();
+				pad.drawPart(plate.last(), vc, light, overlay, shade(hp), fast && hp > 0, inside);
 			}
 		}
-		ps.popPose();
 	}
 
 	/** GT-1 R1 受损压暗：满 = 255，打到 0 前最暗 90。 */
@@ -250,21 +289,21 @@ public class GiantTrackRenderer<T extends BlockEntity> implements BlockEntityRen
 	}
 
 	/** 移到画面坐标系原点（沿 d 的格坐标 along、横向格坐标 lat、高 y）、绕 y 转到 d、缩到 px。 */
-	private static void frame(PoseStack ps, BlockPos bePos, Direction d, int along, int lat, int y) {
+	private void frame(PoseStack ps, BlockPos bePos, Direction d, int along, int lat, int y) {
 		Direction l = GiantGeom.lateralOf(d);
 		double a = GiantGeom.worldOf(along, d), b = GiantGeom.worldOf(lat, l);
 		double wx = d.getAxis() == Direction.Axis.X ? a : b, wz = d.getAxis() == Direction.Axis.Z ? a : b;
 		ps.translate(wx - bePos.getX(), y - bePos.getY(), wz - bePos.getZ());
-		ps.mulPose(Axis.YP.rotation((float) Math.atan2(d.getStepX(), d.getStepZ())));
+		ps.mulPose(rotation.rotationY((float) Math.atan2(d.getStepX(), d.getStepZ())));
 		ps.scale(1.0f / 16.0f, 1.0f / 16.0f, 1.0f / 16.0f);
 	}
 
 	/** 一件部件（沿履带起点 along、底 y：格，相对画面原点；轮子按履带行驶距离 belt px 转；lift = 负重轮 / 悬挂活塞杆抬高 px）。 */
-	private static void drawPart(PoseStack ps, VertexConsumer vc, GiantKind k, int along, int y, double belt, double lift, int light, int overlay) {
+	private void drawPart(PoseStack ps, VertexConsumer vc, GiantKind k, int along, int y, double belt, double lift, int light, int overlay) {
 		drawPart(ps, vc, k, along, y, belt, lift, light, overlay, 255, 0, 0, false, false);
 	}
 
-	private static void drawPart(PoseStack ps, VertexConsumer vc, GiantKind k, int along, int y, double belt, double lift, int light, int overlay, int shade, double wear, double collapse, boolean fast, boolean coarse) {
+	private void drawPart(PoseStack ps, VertexConsumer vc, GiantKind k, int along, int y, double belt, double lift, int light, int overlay, int shade, double wear, double collapse, boolean fast, boolean coarse) {
 		if (k == GiantKind.SUSP) {
 			GiantMesh m = GiantMeshes.get(GiantMeshes.SUSP);
 			ps.pushPose();
@@ -276,7 +315,7 @@ public class GiantTrackRenderer<T extends BlockEntity> implements BlockEntityRen
 			}
 			GiantMesh rod = GiantMeshes.get(GiantMeshes.SUSP_ROD);
 			ps.translate(0.0, lift + 6 * collapse - wear, 16.0);
-			if (collapse > 0) ps.mulPose(Axis.XP.rotation((float) (0.32 * collapse)));
+			if (collapse > 0) ps.mulPose(rotation.rotationX((float) (0.32 * collapse)));
 			ps.translate(0.0, 0.0, -16.0);
 			if (rod != null) rod.drawPart(ps.last(), vc, light, overlay, shade, fast);
 			ps.popPose();
@@ -288,10 +327,10 @@ public class GiantTrackRenderer<T extends BlockEntity> implements BlockEntityRen
 		ps.translate(0.0, (y + k.up / 2.0) * 16.0 + (k == GiantKind.ROAD ? lift : 0.0), (along + k.along / 2.0) * 16.0);
 		if (wear > 0) {
 			ps.translate(32, 0, 0);
-			ps.mulPose(Axis.ZP.rotation((float) (0.045 * wear * Math.sin(belt / k.rimR()))));
+			ps.mulPose(rotation.rotationZ((float) (0.045 * wear * Math.sin(belt / k.rimR()))));
 			ps.translate(-32, 0, 0);
 		}
-		ps.mulPose(Axis.XP.rotation((float) (-belt / k.rimR())));
+		ps.mulPose(rotation.rotationX((float) (-belt / k.rimR())));
 		m.drawPart(ps.last(), vc, light, overlay, shade, fast);
 		ps.popPose();
 	}
@@ -308,7 +347,7 @@ public class GiantTrackRenderer<T extends BlockEntity> implements BlockEntityRen
 		return 0;
 	}
 
-	private static void drawLoss(PoseStack ps, VertexConsumer vc, GiantKind k, int along, int y, double lift,
+	private void drawLoss(PoseStack ps, VertexConsumer vc, GiantKind k, int along, int y, double lift,
 			double age, int light, int overlay) {
 		GiantMesh mesh = GiantMeshes.get(k == GiantKind.SPROCKET ? GiantMeshes.SPROCKET : k == GiantKind.IDLER ? GiantMeshes.IDLER : GiantMeshes.ROAD);
 		if (mesh == null) return;
@@ -325,8 +364,8 @@ public class GiantTrackRenderer<T extends BlockEntity> implements BlockEntityRen
 			float scale = (float) (1 - 0.98 * settle((age - 15) / 7));
 			ps.pushPose();
 			ps.translate(pivot + side * out, -drop, side * t * 0.62);
-			ps.mulPose(Axis.ZP.rotation((float) (-side * 0.44 * settle(t / 12))));
-			ps.mulPose(Axis.XP.rotation((float) (pitch * side)));
+			ps.mulPose(rotation.rotationZ((float) (-side * 0.44 * settle(t / 12))));
+			ps.mulPose(rotation.rotationX((float) (pitch * side)));
 			ps.scale(scale, scale, scale);
 			ps.translate(-pivot, 0, 0);
 			mesh.drawBank(ps.last(), vc, light, overlay, 155, side);

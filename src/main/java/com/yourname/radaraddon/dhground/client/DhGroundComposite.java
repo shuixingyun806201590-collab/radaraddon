@@ -170,15 +170,12 @@ public final class DhGroundComposite {
 		fboColour = currentColour;
 		GL11.glViewport(0, 0, fboW, fboH);
 		if (clearDepth) {
-			boolean scissor = GL11.glIsEnabled(GL11.GL_SCISSOR_TEST);
-			try {
-				GL11.glDisable(GL11.GL_SCISSOR_TEST);
-				GL11.glDepthMask(true);
-				GL11.glClearDepth(1.0);
-				GL11.glClear(GL11.GL_DEPTH_BUFFER_BIT);
-			} finally {
-				if (scissor) GL11.glEnable(GL11.GL_SCISSOR_TEST);
-			}
+			// Only G clears. Its following full-screen depth prime also needs
+			// scissor off, and the enclosing composite transaction restores it.
+			GL11.glDisable(GL11.GL_SCISSOR_TEST);
+			GL11.glDepthMask(true);
+			GL11.glClearDepth(1.0);
+			GL11.glClear(GL11.GL_DEPTH_BUFFER_BIT);
 		}
 	}
 

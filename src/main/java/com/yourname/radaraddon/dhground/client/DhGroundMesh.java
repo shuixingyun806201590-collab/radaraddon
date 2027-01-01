@@ -2,6 +2,8 @@ package com.yourname.radaraddon.dhground.client;
 
 import com.yourname.radaraddon.dhground.DhGroundMemoryGuard;
 
+import com.mojang.blaze3d.platform.GlStateManager;
+import com.mojang.blaze3d.shaders.Uniform;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
@@ -39,6 +41,7 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import org.joml.Matrix4f;
 import org.lwjgl.opengl.GL11;
+import org.lwjgl.opengl.GL13;
 
 /**
  * FAR-MESH (PL-025 7d/7e, a sample; off by default, /radar_farmesh): the rough ground far about the camera drawn by this mod
@@ -1263,6 +1266,42 @@ public final class DhGroundMesh {
 	private static int drawOwnedTiers(ShaderInstance shader, Matrix4f camView, Matrix4f proj, Vec3 cam, boolean afterPack, boolean waterPass, boolean compositePass) {
 		shader.safeGetUniform("FarObject").set(0f);
 		DhGroundNearCoverage.bind(shader, cam);
+		int drawn;
+		if (TIER_BATCH && !afterPack) {
+			// Only the fixed far_mesh program. Iris needs beginTier's write unlock and
+			// private framebuffer rebind on every tier, including after an apply().
+			int active = GlStateManager._getActiveTexture();
+			DhGroundObjectQuadGpu.samplers(shader);
+			if (shader.PROJECTION_MATRIX != null) shader.PROJECTION_MATRIX.set(proj);
+			try {
+				shader.apply();
+				frameShaderApplies++;
+				// DynamicTexture.setFilter binds on the current unit. Confine that
+				// side effect to the tier colour pair, never a pass-wide sampler.
+				RenderSystem.activeTexture(GL13.GL_TEXTURE0);
+				drawn = drawTerrainTiers(shader, camView, proj, cam, false, waterPass);
+			} finally {
+				try { shader.clear(); }
+				finally { RenderSystem.activeTexture(active); }
+			}
+		} else {
+			drawn = drawTerrainTiers(shader, camView, proj, cam, afterPack, waterPass);
+		}
+		frameTerrainDraws += drawn;
+		long beforeObjects = compositePass && !waterPass ? System.nanoTime() : 0L;
+		int objects = DhGroundObjectClient.draw(shader, camView, proj, cam, afterPack, waterPass, compositePass, drawCurve, drawCurveFrom);
+		if (!waterPass && drawn > 0) objects += DhGroundProxies.draw(shader, camView, proj, cam, afterPack);
+		if (beforeObjects != 0L) DhGroundFrameClock.GROUND_PHASES[3] += System.nanoTime() - beforeObjects;
+		DhGroundFrameClock.GROUND_PHASES[4] += DhGroundObjectBatch.reused();
+		drawn += objects;
+		frameShaderApplies += objects - DhGroundObjectBatch.reused();
+		framePartDraws+=drawn;
+		return drawn;
+	}
+
+	private static int drawTerrainTiers(ShaderInstance shader, Matrix4f camView, Matrix4f proj, Vec3 cam, boolean afterPack, boolean waterPass) {
+		boolean passBound = TIER_BATCH && !afterPack;
+		Uniform origin = shader.getUniform("FarOrigin"), ring = shader.getUniform("FarRing"), fade = shader.getUniform("FarFade");
 		boolean waterOnly = WATER_PART_CULL && waterPass;
 		int drawn = 0;
 		for (int t = 0; t < DhGroundTile.TIERS; t++) {
@@ -1282,45 +1321,28 @@ public final class DhGroundMesh {
 			// A very distant far plane can round to a zero normal. Unnormalized
 			// planes preserve its always-inside inequality instead of creating NaNs.
 			if (cull) PART_FRUSTUM.set(PART_CLIP.set(proj).mul(mv), false);
-			shader.safeGetUniform("FarOrigin").set((float) (o[0] - cam.x), (float) (o[1] - cam.y), (float) (o[2] - cam.z));
-			shader.safeGetUniform("FarRing").set((float)(DhGroundTile.cell(t) * ringCells));
-			shader.safeGetUniform("FarFade").set((float) fadeClock(), (float) LIVE_AT[t], (float) DhGroundConfig.meshFadeSeconds());
+			if (origin != null) origin.set((float) (o[0] - cam.x), (float) (o[1] - cam.y), (float) (o[2] - cam.z));
+			if (ring != null) ring.set((float)(DhGroundTile.cell(t) * ringCells));
+			if (fade != null) fade.set((float) fadeClock(), (float) LIVE_AT[t], (float) DhGroundConfig.meshFadeSeconds());
 			if (DhGroundMeshBuild.debug == 2 && white != null) {
 				RenderSystem.setShaderTexture(0, white.getId());
 				RenderSystem.setShaderTexture(1, white.getId());
 			}
 			else DhGroundMeshColours.bind(t, low() && t <= from + 2);
-			if (!TIER_BATCH || LIVE[t].size()<=1) {
+			boolean begun = false;
+			try {
 				for (int index = 0; index < parts.size(); index++) {
 					DhGroundMeshPart part = parts.get(index);
 					if (waterOnly && !part.hasWater) { frameDryWaterSkips++; continue; }
 					if (cull && part.bounds != null && !part.bounds.visible(PART_FRUSTUM, (float)(o[0]-cam.x), (float)(o[2]-cam.z), drawCurve, drawCurveFrom)) { culledParts++; continue; }
-					if (afterPack) DhGroundMeshAfterPack.beginTier(mv,proj,shader);
-					else {
-						DhGroundObjectQuadGpu.samplers(shader);
-						if (shader.MODEL_VIEW_MATRIX != null) shader.MODEL_VIEW_MATRIX.set(mv);
-						if (shader.PROJECTION_MATRIX != null) shader.PROJECTION_MATRIX.set(proj);
-						shader.apply();
-					}
-					try { part.buffer.bind(); part.buffer.draw(); }
-					finally { shader.clear(); }
-					frameShaderApplies++;
-					drawn++;
-				}
-			} else {
-				// Only our fixed far_mesh shader: Sampler0..2 and the two
-				// matrices are its standard drawWithShader inputs. Other
-				// named depth samplers and all Far* uniforms stay untouched.
-				boolean begun = false;
-				try {
-					for (int index = 0; index < parts.size(); index++) {
-						DhGroundMeshPart part = parts.get(index);
-						if (waterOnly && !part.hasWater) { frameDryWaterSkips++; continue; }
-						if (cull && part.bounds != null && !part.bounds.visible(PART_FRUSTUM, (float)(o[0]-cam.x), (float)(o[2]-cam.z), drawCurve, drawCurveFrom)) { culledParts++; continue; }
-						if (!begun) {
-							begun = true;
+					if (!begun) {
+						begun = true;
+						if (passBound) {
+							uploadTier(shader, mv, origin, ring, fade);
+						} else {
 							if (afterPack) DhGroundMeshAfterPack.beginTier(mv,proj,shader);
 							else {
+								// Explicit noTierBatch diagnostic path: full per-part draws.
 								DhGroundObjectQuadGpu.samplers(shader);
 								if (shader.MODEL_VIEW_MATRIX != null) shader.MODEL_VIEW_MATRIX.set(mv);
 								if (shader.PROJECTION_MATRIX != null) shader.PROJECTION_MATRIX.set(proj);
@@ -1328,25 +1350,36 @@ public final class DhGroundMesh {
 							}
 							frameShaderApplies++;
 						}
-						part.buffer.bind();
-						part.buffer.draw();
-						drawn++;
 					}
-				} finally {
-					if (begun) shader.clear();
+					part.buffer.bind();
+					part.buffer.draw();
+					drawn++;
+					if (!TIER_BATCH) {
+						begun = false;
+						shader.clear();
+					}
 				}
+			} finally {
+				if (begun && !passBound) shader.clear();
 			}
 		}
-		frameTerrainDraws += drawn;
-		long beforeObjects = compositePass && !waterPass ? System.nanoTime() : 0L;
-		int objects = DhGroundObjectClient.draw(shader, camView, proj, cam, afterPack, waterPass, compositePass, drawCurve, drawCurveFrom);
-		if (!waterPass && drawn > 0) objects += DhGroundProxies.draw(shader, camView, proj, cam, afterPack);
-		if (beforeObjects != 0L) DhGroundFrameClock.GROUND_PHASES[3] += System.nanoTime() - beforeObjects;
-		DhGroundFrameClock.GROUND_PHASES[4] += DhGroundObjectBatch.reused();
-		drawn += objects;
-		frameShaderApplies += objects - DhGroundObjectBatch.reused();
-		framePartDraws+=drawn;
 		return drawn;
+	}
+
+	private static void uploadTier(ShaderInstance shader, Matrix4f mv, Uniform origin, Uniform ring, Uniform fade) {
+		// far_mesh.json puts the two colour samplers first. setShaderTexture
+		// only updates Minecraft's array; apply() already assigned the units.
+		RenderSystem.bindTexture(RenderSystem.getShaderTexture(0));
+		RenderSystem.activeTexture(GL13.GL_TEXTURE1);
+		RenderSystem.bindTexture(RenderSystem.getShaderTexture(1));
+		RenderSystem.activeTexture(GL13.GL_TEXTURE0);
+		if (shader.MODEL_VIEW_MATRIX != null) {
+			shader.MODEL_VIEW_MATRIX.set(mv);
+			shader.MODEL_VIEW_MATRIX.upload();
+		}
+		if (origin != null) origin.upload();
+		if (ring != null) ring.upload();
+		if (fade != null) fade.upload();
 	}
 
 	/** (2) this frame: DH drawing with its depth, the mesh drawn at AFTER_SKY; its view, projection and camera kept for the second pass. */
@@ -1431,7 +1464,7 @@ public final class DhGroundMesh {
 	private static Vec3 compCam;
 	private static float compNear, compFar, compHazeL, compRain, compHighSky;
 	private static double compDip, compReach, compCurve, compTime;
-	private static final DhGroundGlState COMP_STATE = new DhGroundGlState();
+	private static final DhGroundGlState COMP_STATE = DhGroundGlState.forComposite();
 	private static final org.joml.Vector3f COMP_UP = new org.joml.Vector3f(), COMP_EAST = new org.joml.Vector3f();
 
 	private static void latchNearBackfill() {
@@ -1476,7 +1509,6 @@ public final class DhGroundMesh {
 		}
 		long t0 = System.nanoTime();
 		int pass = water ? DhGroundComposite.PASS_W : DhGroundComposite.PASS_G;
-		boolean previousStencilTest = GL11.glIsEnabled(GL11.GL_STENCIL_TEST);
 		Minecraft mc = Minecraft.getInstance();
 		// (the scene's depth: the main target's; with Fabulous at W the translucent target's, which has vanilla's water in it)
 		int sceneDepth = mc.getMainRenderTarget().getDepthTextureId();
@@ -1497,13 +1529,14 @@ public final class DhGroundMesh {
 			DhGroundComposite.gpuBegin(pass);
 			DhGroundComposite.bind(!water);
 			// This FBO now carries W's private stencil. External stencil state belongs to its original target.
-			if (previousStencilTest) GL11.glDisable(GL11.GL_STENCIL_TEST);
+			if (COMP_STATE.stencilTest) GL11.glDisable(GL11.GL_STENCIL_TEST);
 			if (!water && CumulusRenderer.active()) {
 				FarWaterCloudCoverage.prepare(DhGroundComposite.width(), DhGroundComposite.height(), DhGroundComposite.terrainDepth());
 				cloudWaterFrame = true;
 			}
 			// (water owner mask, debug: W's code from the main depth now against G's kept one, before W's prime)
-			if (water) DhGroundComposite.ownerPass(1, sceneDepth, m32 / (m22 - 1f), m32 / (m22 + 1f), dh ? DhGroundMeshDh.depthTex : 0, DhGroundMeshDh.near, DhGroundMeshDh.far);
+			boolean owner = DhGroundComposite.owner;
+			if (owner && water) DhGroundComposite.ownerPass(1, sceneDepth, m32 / (m22 - 1f), m32 / (m22 + 1f), dh ? DhGroundMeshDh.depthTex : 0, DhGroundMeshDh.near, DhGroundMeshDh.far);
 			// (loaded yield: at G only; W keeps G's depth, so the mesh's water gives way there too, vanilla's own water being there)
 			// At extreme altitude, vanilla's apparent loaded square is not
 			// reliable proof of visible ground. Keep per-pixel depth ownership
@@ -1514,8 +1547,11 @@ public final class DhGroundMesh {
 				? DhGroundFlightRadius.effective() * 16f : 0f;
 			COMP_VIEW.transformDirection(COMP_EAST.set(1, 0, 0));
 			DhGroundComposite.prime(sceneDepth, m32 / (m22 - 1f), m32 / (m22 + 1f), vp.m00(), vp.m11(), dh ? DhGroundMeshDh.depthTex : 0, DhGroundMeshDh.near, DhGroundMeshDh.far, compNear, compFar, COMP_UP.x, COMP_UP.y, COMP_UP.z, water, COMP_EAST.x, COMP_EAST.y, COMP_EAST.z, loadedHalf);
-			if (!water) DhGroundComposite.ownerPass(0, sceneDepth, m32 / (m22 - 1f), m32 / (m22 + 1f), dh ? DhGroundMeshDh.depthTex : 0, DhGroundMeshDh.near, DhGroundMeshDh.far);
-			if (DhGroundComposite.ownerTexture() != 0) shader.setSampler("FarOwner", DhGroundComposite.ownerTexture());
+			if (owner) {
+				if (!water) DhGroundComposite.ownerPass(0, sceneDepth, m32 / (m22 - 1f), m32 / (m22 + 1f), dh ? DhGroundMeshDh.depthTex : 0, DhGroundMeshDh.near, DhGroundMeshDh.far);
+				int texture = DhGroundComposite.ownerTexture();
+				if (texture != 0) shader.setSampler("FarOwner", texture);
+			}
 			// (the prime's program and textures were bound past the game's caches: those told to bind afresh)
 			shader.clear();
 			VertexBuffer.unbind();
@@ -1555,7 +1591,7 @@ public final class DhGroundMesh {
 				CumulusRenderer.repairFarWater(e, coverage, DhGroundComposite.terrainDepth());
 			}
 			if (water && cloudWaterFrame) FarWaterCloudCoverage.restore();
-			if (water) DhGroundComposite.ownerOverlay();
+			if (owner && water) DhGroundComposite.ownerOverlay();
 			DhGroundComposite.gpuEnd(pass);
 			if (!water) DhGroundFrameClock.GROUND_PHASES[5] += System.nanoTime() - t0;
 			ok = true;
@@ -1564,7 +1600,6 @@ public final class DhGroundMesh {
 		} finally {
 			try {
 				if (water && cloudWaterFrame) FarWaterCloudCoverage.restore();
-				if (previousStencilTest) GL11.glEnable(GL11.GL_STENCIL_TEST);
 				try { shader.safeGetUniform("FarPass").set(0f); }
 				finally { VertexBuffer.unbind(); }
 			} finally {

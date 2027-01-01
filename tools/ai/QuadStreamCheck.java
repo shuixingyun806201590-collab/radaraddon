@@ -16,7 +16,7 @@ class QuadStreamCheck {
    if(base<0){
     if(stream!=null)fallbacks++;
     glBindVertexArray(vao);glBindBuffer(GL_ARRAY_BUFFER,normal);
-    if(!DynamicVertexUpload.tryUpload(GL_ARRAY_BUFFER,data,GL_DYNAMIC_DRAW))throw new AssertionError();
+    if(!DynamicVertexUpload.tryUpload(normal,GL_ARRAY_BUFFER,data,GL_DYNAMIC_DRAW))throw new AssertionError();
     QuadStream.draw(0,n);
    }else{
     glBindVertexArray(ring);

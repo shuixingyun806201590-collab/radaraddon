@@ -16,6 +16,16 @@ import java.nio.ByteBuffer;
  * agrees. Top-level (project rule); one instance, render thread only.
  */
 public final class DhGroundGlState {
+	// The non-pack G/W path owns stencil enable, but never changes clip
+	// distances, rasterizer discard or clear colour. All other callers (in
+	// particular Iris/HDR) keep their full snapshot and restore contract.
+	private final boolean composite;
+	boolean stencilTest;
+
+	public DhGroundGlState() { this(false); }
+	private DhGroundGlState(boolean composite) { this.composite = composite; }
+	static DhGroundGlState forComposite() { return new DhGroundGlState(true); }
+
 	/** Only the resolved Minecraft colour target, never a GUI or pack attachment set. */
 	public static boolean worldColourTarget() {
 		var mc = net.minecraft.client.Minecraft.getInstance();
@@ -69,10 +79,14 @@ public final class DhGroundGlState {
 		mask.clear();
 		GL11.glGetBooleanv(GL11.GL_COLOR_WRITEMASK, mask);
 		for (int i = 0; i < 4; i++) colourMask[i] = mask.get(i) != 0;
-		GL11.glGetFloatv(GL11.GL_COLOR_CLEAR_VALUE, clearColour);
-		clipBits = 0;
-		for (int c = 0; c < 8; c++) if (GL11.glIsEnabled(GL30.GL_CLIP_DISTANCE0 + c)) clipBits |= 1 << c;
-		rasterDiscard = GL11.glIsEnabled(GL30.GL_RASTERIZER_DISCARD);
+		if (composite) {
+			stencilTest = GL11.glIsEnabled(GL11.GL_STENCIL_TEST);
+		} else {
+			GL11.glGetFloatv(GL11.GL_COLOR_CLEAR_VALUE, clearColour);
+			clipBits = 0;
+			for (int c = 0; c < 8; c++) if (GL11.glIsEnabled(GL30.GL_CLIP_DISTANCE0 + c)) clipBits |= 1 << c;
+			rasterDiscard = GL11.glIsEnabled(GL30.GL_RASTERIZER_DISCARD);
+		}
 	}
 
 	void restore() { restore(false); }
@@ -107,9 +121,13 @@ public final class DhGroundGlState {
 			RenderSystem.colorMask(colourMask[0], colourMask[1], colourMask[2], colourMask[3]);
 			GL11.glColorMask(colourMask[0], colourMask[1], colourMask[2], colourMask[3]);
 		}
-		GL11.glClearColor(clearColour.get(0), clearColour.get(1), clearColour.get(2), clearColour.get(3));
-		for (int c = 0; c < 8; c++) set(GL30.GL_CLIP_DISTANCE0 + c, (clipBits & 1 << c) != 0);
-		set(GL30.GL_RASTERIZER_DISCARD, rasterDiscard);
+		if (composite) {
+			set(GL11.GL_STENCIL_TEST, stencilTest);
+		} else {
+			GL11.glClearColor(clearColour.get(0), clearColour.get(1), clearColour.get(2), clearColour.get(3));
+			for (int c = 0; c < 8; c++) set(GL30.GL_CLIP_DISTANCE0 + c, (clipBits & 1 << c) != 0);
+			set(GL30.GL_RASTERIZER_DISCARD, rasterDiscard);
+		}
 		if (drawFbo == readFbo) {
 			GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, drawFbo);
 		} else {

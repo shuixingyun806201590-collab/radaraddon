@@ -42,6 +42,8 @@ public final class SamModels {
  public static void reset(){MODELS.clear();LOADING.clear();SOLDIER_LOD.clear();SamRigidMesh.reset();SamWorldMesh.reset();}
  /** Soldier models whose LOD lists are built (render thread). */
  private static final java.util.Set<String> SOLDIER_LOD=new java.util.HashSet<>();
+ // sample3 writes all three axes, and each track is copied out before drawing or recursion.
+ private static final ThreadLocal<float[]> SOLDIER_SAMPLE=ThreadLocal.withInitial(()->new float[3]);
  private static void prepareSoldier(String id,List<SamNode> model,float[] edges){
   if(!SOLDIER_LOD.add(id))return;
   boolean helmet=id.startsWith("dress_")||id.startsWith("soldier_para_uniform");
@@ -57,8 +59,8 @@ public final class SamModels {
   if(model==null){ready(id);return false;}
   prepareSoldier(id,model,edges);
   var out=b.getBuffer(RenderType.entityCutoutNoCull(texture(id)));
-  float t=Math.max(0,tick)/20;float[] s=new float[3];
-  for(SamNode n:model)n.drawSoldier(p,out,light,overlay,t,level,s);
+  float t=Math.max(0,tick)/20;float[] s=SOLDIER_SAMPLE.get();
+  for(int i=0;i<model.size();i++)model.get(i).drawSoldier(p,out,light,overlay,t,level,s);
   return true;
  }
  /**
@@ -70,7 +72,7 @@ public final class SamModels {
   if(model==null){ready(id);return -1;}
   if(model.isEmpty())return 0;
   if(model.get(0).soldierIndex<0){int next=0;for(SamNode n:model)next=n.indexSoldier(next);}
-  int n=0;for(SamNode node:model)n+=node.soldierCount();
+  int n=0;for(int i=0;i<model.size();i++)n+=model.get(i).soldierCount();
   return n;
  }
  /**
@@ -87,8 +89,8 @@ public final class SamModels {
   prepareSoldier(id,model,edges);
   if(!model.isEmpty()&&model.get(0).soldierIndex<0){int next=0;for(SamNode n:model)next=n.indexSoldier(next);}
   var out=b.getBuffer(RenderType.entityCutoutNoCull(texture(id)));
-  float t=Math.max(0,tick)/20;float[] s=new float[3];
-  for(SamNode n:model)n.drawSoldierBlend(p,out,light,overlay,t,level,s,from,w,last,true,masked);
+  float t=Math.max(0,tick)/20;float[] s=SOLDIER_SAMPLE.get();
+  for(int i=0;i<model.size();i++)model.get(i).drawSoldierBlend(p,out,light,overlay,t,level,s,from,w,last,true,masked);
   return true;
  }
  /** SOLDIER-ANIM: the parsed model's launch tracks at clip tick `tick` into out (soldierNodes(id) * 9); false while parsing. */
@@ -96,8 +98,8 @@ public final class SamModels {
   List<SamNode> model=MODELS.get(id);
   if(model==null){ready(id);return false;}
   if(soldierNodes(id)*9>out.length)return false;
-  float t=Math.max(0,tick)/20;float[] s=new float[3];
-  for(SamNode n:model)n.sampleSoldier(t,s,out);
+  float t=Math.max(0,tick)/20;float[] s=SOLDIER_SAMPLE.get();
+  for(int i=0;i<model.size();i++)model.get(i).sampleSoldier(t,s,out);
   return true;
  }
  /** SOLDIER-ANIM: draws the model with the given track values (soldierNodes(id) * 9); false while parsing. */
@@ -116,7 +118,10 @@ public final class SamModels {
   prepareSoldier(id,model,edges);
   if(soldierNodes(id)*9>values.length)return false;
   var out=b.getBuffer(RenderType.entityCutoutNoCull(skin));
-  for(SamNode n:model)n.drawSoldierArray(p,out,light,overlay,level,values,n,0,masked);
+  for(int i=0;i<model.size();i++){
+   SamNode n=model.get(i);
+   n.drawSoldierArray(p,out,light,overlay,level,values,n,0,masked);
+  }
   return true;
  }
  private static final ThreadLocal<SamNode.Attachments> ITEMS=ThreadLocal.withInitial(SamNode.Attachments::new);

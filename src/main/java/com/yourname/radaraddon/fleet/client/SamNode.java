@@ -4,6 +4,8 @@ import com.google.gson.*;
 import com.mojang.blaze3d.vertex.*;
 import com.mojang.math.Axis;
 import java.util.*;
+import net.minecraft.util.Mth;
+import org.joml.Quaternionf;
 
 /** A single authored bone; immutable meshes and tracks, no per-frame JSON work. */
 public final class SamNode {
@@ -91,6 +93,18 @@ public final class SamNode {
   int n=1;for(SamNode child:children)n+=child.soldierCount();return n;
  }
  private static float wrapDeg(float a){float r=(a+180f)%360f;if(r<0)r+=360f;return r-180f;}
+ // Axis.rotationDegrees uses a half-angle quaternion. Matrix.rotateX/Y/Z would round
+ // differently. Consume each rotation in both matrices before reusing the scratch.
+ private static final ThreadLocal<Quaternionf> SOLDIER_ROTATION=ThreadLocal.withInitial(Quaternionf::new);
+ private static void rotateSoldier(PoseStack.Pose pose,float az,float ay,float ax){
+  if(az==0&&ay==0&&ax==0)return;
+  Quaternionf q=SOLDIER_ROTATION.get();
+  var position=pose.pose();
+  var normal=pose.normal();
+  if(az!=0){q.rotationZ(az*Mth.DEG_TO_RAD);position.rotate(q);normal.rotate(q);}
+  if(ay!=0){q.rotationY(ay*Mth.DEG_TO_RAD);position.rotate(q);normal.rotate(q);}
+  if(ax!=0){q.rotationX(ax*Mth.DEG_TO_RAD);position.rotate(q);normal.rotate(q);}
+ }
  /**
   * SOLDIER-4A-S soldier draw with a blend: the same clip sample as drawSoldier, each component taken w of the way from the
   * snapshot in from (9 floats a node at soldierIndex: position, rotation, scale; rotations by the short way) when from is given
@@ -117,14 +131,11 @@ public final class SamNode {
   boolean still=px==0&&py==0&&pz==0&&az==0&&ay==0&&ax==0&&sx==1&&sy==1&&sz==1;
   if(!still){
    p.pushPose();p.translate(pivot[0]+px,pivot[1]+py,pivot[2]+pz);
-   if(az!=0)p.mulPose(Axis.ZP.rotationDegrees(az));
-   if(ay!=0)p.mulPose(Axis.YP.rotationDegrees(ay));
-   if(ax!=0)p.mulPose(Axis.XP.rotationDegrees(ax));
+   rotateSoldier(p.last(),az,ay,ax);
    if(sx!=1||sy!=1||sz!=1)p.scale(sx,sy,sz);
    p.translate(-pivot[0],-pivot[1],-pivot[2]);
   }
-  var pose=p.last();
-  SamMeshVertices.draw(soldierFaces(level,masked),pose,out,light,overlay);
+  drawPart(level,masked,p.last(),out,light,overlay);
   for(SamNode child:children)child.drawSoldierBlend(p,out,light,overlay,t,level,s,from,w,last,true,masked);
   if(!still)p.popPose();
  }
@@ -181,14 +192,11 @@ public final class SamNode {
    }
    p.pushPose();p.translate(pivot[0]+px,pivot[1]+py,pivot[2]+pz);
    float az=rotation[2]+rz,ay=rotation[1]+ry,ax=rotation[0]+rx;
-   if(az!=0)p.mulPose(Axis.ZP.rotationDegrees(az));
-   if(ay!=0)p.mulPose(Axis.YP.rotationDegrees(ay));
-   if(ax!=0)p.mulPose(Axis.XP.rotationDegrees(ax));
+   rotateSoldier(p.last(),az,ay,ax);
    if(sx!=1||sy!=1||sz!=1)p.scale(sx,sy,sz);
    p.translate(-pivot[0],-pivot[1],-pivot[2]);
   }
-  var pose=p.last();
-  SamMeshVertices.draw(soldierFaces(level,false),pose,out,light,overlay);
+  drawPart(level,false,p.last(),out,light,overlay);
   for(SamNode child:children)child.drawSoldier(p,out,light,overlay,t,level,s);
   if(!still)p.popPose();
  }
@@ -205,7 +213,7 @@ public final class SamNode {
    }
    out[o]=px;out[o+1]=py;out[o+2]=pz;out[o+3]=rx;out[o+4]=ry;out[o+5]=rz;out[o+6]=sx;out[o+7]=sy;out[o+8]=sz;
   }
-  for(SamNode child:children)child.sampleSoldier(t,s,out);
+  for(int i=0;i<children.size();i++)children.get(i).sampleSoldier(t,s,out);
  }
  /** SOLDIER-ANIM: draws with the given track values (9 floats a node at soldierIndex) on the rest; same transform as drawSoldier. */
  boolean sameSkeleton(SamNode other){
@@ -264,9 +272,7 @@ public final class SamNode {
   boolean still=px==0&&py==0&&pz==0&&az==0&&ay==0&&ax==0&&sx==1&&sy==1&&sz==1;
   if(!still){
    p.pushPose();p.translate(pivot[0]+px,pivot[1]+py,pivot[2]+pz);
-   if(az!=0)p.mulPose(Axis.ZP.rotationDegrees(az));
-   if(ay!=0)p.mulPose(Axis.YP.rotationDegrees(ay));
-   if(ax!=0)p.mulPose(Axis.XP.rotationDegrees(ax));
+   rotateSoldier(p.last(),az,ay,ax);
    if(sx!=1||sy!=1||sz!=1)p.scale(sx,sy,sz);
    p.translate(-pivot[0],-pivot[1],-pivot[2]);
   }
@@ -312,9 +318,7 @@ public final class SamNode {
   float ax=rotation[0]+v[o+3],ay=rotation[1]+v[o+4],az=rotation[2]+v[o+5];
   if(px!=0||py!=0||pz!=0||ax!=0||ay!=0||az!=0||sx!=1||sy!=1||sz!=1){
    p.translate(pivot[0]+px,pivot[1]+py,pivot[2]+pz);
-   if(az!=0)p.mulPose(Axis.ZP.rotationDegrees(az));
-   if(ay!=0)p.mulPose(Axis.YP.rotationDegrees(ay));
-   if(ax!=0)p.mulPose(Axis.XP.rotationDegrees(ax));
+   rotateSoldier(p.last(),az,ay,ax);
    if(sx!=1||sy!=1||sz!=1)p.scale(sx,sy,sz);
    p.translate(-pivot[0],-pivot[1],-pivot[2]);
   }
