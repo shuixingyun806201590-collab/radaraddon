@@ -3,7 +3,7 @@
 [合线清单](docs/ai/MERGE-QUEUE.md) · [部署记录](docs/ai/deploy-log.md) · [历史交接与未结验收项](docs/ai/archive/2026-12-27-handoff.md)
 
 ## 活跃任务
-- 01-01 · Codex / cannon1230 · integrate-cannon-1230@9473699d3ce4 [舰载红石](工作经验/lessons/2026-12-30-cannon-contact.md) 与[四组电台](docs/ai/tasks/2027-01-01-daily.md)，含 5fd3eae9caf4、f907ec5247b6。已推登记通知，海猴客户端备份覆盖读回 EF7CF80F，协议不变，电台实听待验，服务端未动。
+- 01-01 · Codex / cannon1230 · integrate-cannon-1230@bd510d2c5d12 [固定航炮红石与座椅优先](工作经验/lessons/2026-12-30-cannon-contact.md) 与[四组电台](docs/ai/tasks/2027-01-01-daily.md)，含 9473699d3ce4、5fd3eae9caf4。已推登记通知，399 项与单实例实射通过。海猴客户端备份覆盖读回 2C858DFE，清单 331/331，协议不变，电台实听待验，服务端未动。
 - 01-01 · Codex / cannon1230 · integrate-cannon-1230@4cd77948da71 已合[大陆 V9 路桥与远景](docs/ai/tasks/2027-01-01-continent-v9.md) 65ae37241505 与 [四项修复](工作经验/lessons/2027-01-01-flight-laser.md) 2230788d0605、[每日任务及电台](docs/ai/tasks/2027-01-01-daily.md) 51eb7793fc7a。主通道 394、ext 21、dh_ground 17 需双端同步，Gradle 370/370。海猴客户端已备份覆盖并读回 65C20533，清单 328/328，未启动游戏或部署服务器。
 - 海猴 flow1228 · Codex · integrate-event-flow-1230@5fd3eae9caf4 已推登记[岛屿路网、路桥与远景](docs/ai/tasks/2027-01-01-continent-v9.md)，含 f907ec5247b6，329/329。394 项通过，隔离实拍 6 张，候选 4ED185E1 未覆盖，海猴仍为 60686AD5。[限速、活动与缓坡](docs/ai/tasks/2027-01-01-craft-activity.md) 已装 545f339ef980 / B8F9BB7F。
 - 同包 [巨舰物理](docs/ai/tasks/2027-01-01-giant.md) · [远停与缺列](docs/ai/tasks/2027-01-01-idle.md) · [机场双机与航空机炮](docs/ai/tasks/2027-01-01-aircap.md) · [履带、远景、投掷物、航空器与节点](docs/ai/tasks/2027-01-01-tracks.md)，待服验。
