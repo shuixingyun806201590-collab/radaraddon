@@ -7,13 +7,17 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 
-import static org.joml.Math.fma;
-
 /**
  * GT-1 巨型履带部件网格（art/track/giant.py bake 导出的 assets/radaraddon/giant_track/*.json）：四边形扁平数组，每个 23 个数 =
  * 4 × (x, y, z, u, v)（模型 px；uv 已按贴图集归一，像素阴影 / 轮面圆图按位置贴，见 giant.py）+ 法线。画时整体缩 1/16。
  */
 public final class GiantMesh {
+	private static final boolean FUSED = org.joml.Options.USE_MATH_FMA && GiantVertexMath.fused();
+
+	private static float fma(float x, float y, float z) {
+		return FUSED ? Math.fma(x, y, z) : x * y + z;
+	}
+
 	final int quads;
 	final float[] pos, nrm, uv;
 	// Classify wheel quads once, so the two banks can peel off the axle independently.
@@ -92,7 +96,7 @@ public final class GiantMesh {
 		for (int q = 0; q < quads; q++) {
 			if (piece != 2 && bank[q] != piece) continue;
 			float nx = nrm[q * 3], ny = nrm[q * 3 + 1], nz = nrm[q * 3 + 2];
-			// Match VertexConsumer's JOML operation order, including -Djoml.useMathFma.
+			// Preserve the original matrix operand order and consumer rounding.
 			float ax = fma(n00, nx, fma(n10, ny, n20 * nz));
 			float ay = fma(n01, nx, fma(n11, ny, n21 * nz));
 			float az = fma(n02, nx, fma(n12, ny, n22 * nz));
