@@ -82,7 +82,14 @@ final class CampaignFronts {
     }
     final FrontBattle battle=new FrontBattle();
     final LogisticFront logistics=new LogisticFront();
-    static long enemyBase(ServerLevel level,int town){return CampaignCitySiege.defense(level,town)!=null?900:6000;}
+    static long musterBase(int town){
+        var city=CampaignCitySiege.battle(town);
+        if(city!=null)return city.clock<120?50:180;
+        return com.yourname.radaraddon.campaign.soldier.SiegeStrength.INTERVAL;
+    }
+    static long enemyBase(ServerLevel level,int town){
+        return CampaignCitySiege.battle(town)==null && CampaignCitySiege.defense(level,town)!=null?900:musterBase(town);
+    }
     long interval(int town,boolean ally,long ordinary){
         return battle.interval(this,edges,time,town,ally,ordinary);
     }
@@ -414,8 +421,8 @@ final class CampaignFronts {
                 .append(CampaignCitySiege.townName(cd,e.other())).append(" · ").append(FrontAge.name(s));
             if(s>0)text.append(" · 每侧规划 ").append(Math.min(3,s)).append(" 道")
                     .append(f.battle.status(l,e,f.time))
-                    .append(" · 攻城补员 我/敌 ").append(f.interval(e.other(),true,6000)/20)
-                    .append("/").append(f.interval(e.other(),false,enemyBase(l,e.other()))/20).append(" 秒");
+                    .append(" · 攻城补员 我/敌 ").append((f.interval(e.other(),true,musterBase(e.other()))+19)/20)
+                    .append("/").append((f.interval(e.other(),false,enemyBase(l,e.other()))+19)/20).append(" 秒");
             if(s<4)text.append(" · 距下阶 ").append((FrontAge.remaining(f.time,f.since[e.held()])+1199)/1200).append(" 分钟");
             text.append(" · 边界中点 ").append((e.ax()+e.bx())/2).append(", ").append((e.az()+e.bz())/2);
         }

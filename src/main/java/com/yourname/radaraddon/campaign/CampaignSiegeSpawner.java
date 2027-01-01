@@ -37,17 +37,12 @@ final class CampaignSiegeSpawner implements SiegeTankSpawner {
             if(battle!=null){
                 if(key==null)return false;
                 if(heavy && CityDefense.N90.equals(key) && d.heavy.free(level,d,activeTown,"n1000"))key=CityDefense.N1000;
-                at=CampaignCitySiege.pad(level,battle,false);
-                if(at==null)return false;
-                battle.foe.reserve(at.x,at.z);
+                var base=town.sectors.layout.enemy;
+                // A virtual order only. The hull requires a fully checked street or outer pad.
+                at=new Vec3(base.x+.5,base.level+1,base.z+.5);
             }else if(CityDefense.N90.equals(key) && d.heavy.free(level,d,activeTown,"n1000")) {
                 var pad=HeavySite.outskirts(level,activeTown);
                 if(pad!=null){key=CityDefense.N1000;at=Vec3.atBottomCenterOf(pad.above());}
-            }
-            if(battle==null && CityDefense.S50.equals(key)){
-                var pad=HeavySite.roof(level,activeTown);
-                if(pad==null) key=defense.nextVehicle(false,zReady,tankReady,ifvReady,live);
-                else at=Vec3.atBottomCenterOf(pad.above());
             }
             if(key==null)return false;
             if(CityDefense.N90.equals(key)||CityDefense.N1000.equals(key)||CityDefense.S50.equals(key))nReady=false;
@@ -64,10 +59,7 @@ final class CampaignSiegeSpawner implements SiegeTankSpawner {
 		// home = the sector it holds (11-12 audit: was its way in): with no goal posted (a reload) it patrols round the sector it holds
 		u.home = battle!=null?at:new Vec3(town.seedX[hold], town.seedY(hold), town.seedZ[hold]);
 		u.task = "PATROL";
-        if(CityHeavy.heavy(CityHeavy.name(key))){
-            u.home=at;
-            if(battle==null)u.task=CampaignGroundTanks.HOLD_TASK;
-        }
+        if(CityHeavy.heavy(CityHeavy.name(key)))u.home=at;
 		d.setDirty();
 		return true;
 	}

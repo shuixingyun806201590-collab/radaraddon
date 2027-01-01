@@ -72,10 +72,15 @@ public final class SiegeGroup implements SoldierGroup {
         }
     }
 
-    /** Another soldier of the town stands within a metre of the line of fire, short of the target. */
+    /** Keep the wide clearance for launchers and use actual stances in a city firefight. */
     @Override
     public boolean friendInLine(SoldierBody b, Vec3 eye, Vec3 aim) {
         SiegeSoldier s = of(b);
+        if (!SoldierKind.launcher(b.kind()) && SoldierBodies.urban(b)) {
+            for (var mate : SiegeInfantry.of(s.town()))
+                if (mate!=s && mate.isAlive() && SoldierBodies.blocks(s,eye,aim,mate.getBoundingBox())) return true;
+            return false;
+        }
         Vec3 d = aim.subtract(eye);
         double len = d.length();
         if (len < 1) return false;

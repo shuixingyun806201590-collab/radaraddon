@@ -17,6 +17,8 @@ public final class SoldierPathBudget {
      * a shot takes its ray before the trigger is pulled - no round is spent without one). Set from the spark baseline (card 6).
      */
     public static final int RAYS_PER_TICK = 176;
+    static final int CLOSE_RAYS=24;
+    private static int closeLooks,closeShots;
     /** SOLDIER-4A (for SOLDIER-4D1): non-player candidates a look considers at most (the nearest). */
     public static final int NPC_CANDIDATES = 16;
     private static long tick = Long.MIN_VALUE;
@@ -24,7 +26,7 @@ public final class SoldierPathBudget {
     /** Read-only server-side counters for a single game tick. */
     public static int paths(long now){return tick==now ? used : 0;}
     public static int covers(long now){return tick==now ? coverUsed : 0;}
-    public static int rays(long now){return tick==now ? raysUsed : 0;}
+    public static int rays(long now){return tick==now ? raysUsed+closeLooks+closeShots : 0;}
     public static int shared(long now){return tick==now ? sharedUsed : 0;}
     static void share(long now){roll(now);sharedUsed++;}
     /** SOLDIER-4D2a: path searches set aside each tick for a player's soldiers catching up with their owner (PL-022: follow first). */
@@ -127,6 +129,7 @@ public final class SoldierPathBudget {
         pathDemand=rayDemand=farPaths=farRays=0;
         tick=now;
         sharedUsed=used=floodUsed=coverUsed=raysUsed=followUsed=0;
+        closeLooks=closeShots=0;
     }
 
     /** Cells a reach flood may visit now (0: the tick's flood budget is spent); the caller reports what it used with {@link #usedFlood}. */
@@ -160,7 +163,16 @@ public final class SoldierPathBudget {
             farRays+=n;
         }else if(n>RAYS_PER_TICK-raysUsed-Math.max(0,rayReserve-farRays))return false;
         raysUsed += n;
-        if (raysUsed > raysPeak) raysPeak = raysUsed;
+        raysPeak=Math.max(raysPeak,rays(now));
+        return true;
+    }
+
+    /** Only a nearby urban contact may borrow these rays. A look cannot spend the shot reserve. */
+    static boolean closeRay(long now,int n,boolean shot){
+        if(ray(now,n))return true;
+        if(n>CLOSE_RAYS-(shot?closeShots:closeLooks))return false;
+        if(shot)closeShots+=n;else closeLooks+=n;
+        raysPeak=Math.max(raysPeak,rays(now));
         return true;
     }
 
@@ -194,6 +206,7 @@ public final class SoldierPathBudget {
         coverUsed = 0;
         followUsed = 0;
         raysUsed = sharedUsed = 0;
+        closeLooks=closeShots=0;
         raysPeak = 0;
         pathDemand=rayDemand=farPaths=farRays=pathReserve=rayReserve=0;
     }

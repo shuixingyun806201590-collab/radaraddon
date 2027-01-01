@@ -41,6 +41,13 @@ public final class SiegeDirector {
         return Math.min(TANK_CAP, (capital ? 2 : 1) + Math.max(1, players));
     }
 
+    public static final int LARGE_INFANTRY_CAP = 56;
+
+    public static int cityCap(int base, int players, boolean capital, int sectors) {
+        if (base == INFANTRY_CAP && (capital || sectors >= 5)) base = LARGE_INFANTRY_CAP;
+        return scaled(base, players);
+    }
+
     public static int scaled(int base, int players) {
         return Math.min(64, Math.max(24, Math.min(64, base)) + 6 * (Math.max(1, Math.min(8, players)) - 1));
     }

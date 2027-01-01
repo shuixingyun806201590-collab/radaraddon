@@ -6,12 +6,19 @@ import net.minecraft.world.phys.Vec3;
 /** A single transfer beat. Teams compete for seats only with teams in the same town. */
 final class SiegeWakeBudget {
     static final int ENTER=120, LEAVE=128;
-    static final int SEARCH=13*13, AROUND=9*9;
+    static final int SEARCH=13*13, AROUND=9*9, LOCAL=5*5;
     private double best=Double.POSITIVE_INFINITY;
     private int selected=-1;
+    private boolean trailing;
 
     static boolean fits(int active,int count){
-        return count>0 && active<=RemoteSquads.CITY_LIMIT-count;
+        return fits(active,0,count,RemoteSquads.CITY_LIMIT,false);
+    }
+
+    // The old defence mode shares all slots. In conquest each army has its own half,
+    // including when an observer reaches one base long before the other army arrives.
+    static boolean fits(int same,int other,int count,int limit,boolean conquest){
+        return count>0 && same+other<=limit-count && (!conquest || same<=limit/2-count);
     }
 
     static double distance(List<Vec3> observers,Vec3 point){
@@ -21,7 +28,14 @@ final class SiegeWakeBudget {
     }
 
     void consider(int index,double distanceSq,int active,int count){
-        if(fits(active,count) && distanceSq<=ENTER*ENTER && distanceSq<best){
+        consider(index,distanceSq,active,0,count,RemoteSquads.CITY_LIMIT,false);
+    }
+
+    void consider(int index,double distanceSq,int same,int other,int count,int limit,boolean conquest){
+        if(distanceSq>ENTER*ENTER || !fits(same,other,count,limit,conquest))return;
+        boolean behind=conquest && same<other;
+        if((behind && !trailing) || behind==trailing && distanceSq<best){
+            trailing=behind;
             best=distanceSq;
             selected=index;
         }
@@ -51,4 +65,5 @@ final class SiegeWakeBudget {
     static int sample(int step,boolean close){
         return close?(step*37+40)%AROUND:(step*47+84)%SEARCH;
     }
+    static int localCell(int step){return (step*7+12)%LOCAL;}
 }

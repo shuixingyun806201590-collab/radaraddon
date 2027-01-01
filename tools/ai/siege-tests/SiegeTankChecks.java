@@ -25,9 +25,9 @@ import java.util.Random;
 
 /**
  * PL-016 S5 offline checks (the defending tanks, without Minecraft): the S3 ↔ S5 board (queue, 30 s drop, end, stale towns, live
- * counts), the cap of 5 over every town under random orders and losses, the sectors the tanks hold and where they come in on every
+ * counts), the global cap over every town under random orders and losses, the sectors the tanks hold and where they come in on every
  * offline town of the CITY checks (the capital included), and how the campaign tells a defender from a node tank (grouping keys).
- * Usage: java SiegeTankChecks (via tools/ai/test_siege_tanks.py).
+ * Usage: java SiegeTankChecks (via tools/ai/test_siege_tanks.py). Pass --city-limits for the scene-free budget and gate tests.
  */
 public final class SiegeTankChecks {
     static int checks, failed;
@@ -59,14 +59,39 @@ public final class SiegeTankChecks {
         streetPads();
         groups();
         board();
-        spots();
-        List<SiegeSectors> towns = towns();
-        cap(towns);
-        sectors(towns);
-        builtTowns(towns);
-        hunting();
+        cityLimits();
+        if (args.length == 1 && "--city-limits".equals(args[0])) {
+            cap(List.of(square3()));
+        } else {
+            spots();
+            List<SiegeSectors> towns = towns();
+            cap(towns);
+            sectors(towns);
+            builtTowns(towns);
+            hunting();
+        }
         System.out.println((failed == 0 ? "ALL PASS" : "FAIL") + " checks=" + checks + " failed=" + failed);
         System.exit(failed == 0 ? 0 : 1);
+    }
+
+    static void cityLimits() {
+        check(SiegeTankPlan.CAP == 3, "the infantry increase keeps the three-tank global budget");
+        var board = new SiegeTankBoard();
+        var sec = square3();
+        var town = board.town(0, sec, new int[]{SiegeCapture.OURS, SiegeCapture.FOE, SiegeCapture.OURS}, 0, 0, 60, 10);
+        var order = new SiegeTankOrder(0, 1, 0, 10);
+        board.order(order);
+        int[][] live = new int[SiegeTankBoard.ZONES][];
+        var count = new Count();
+        double[] px = {town.seedX[1] + SiegeTankPlan.SPAWN_GAP - .01};
+        double[] pz = {town.seedZ[1]};
+        check(SiegeTankPlan.consume(board, live, px, pz, 1, count) == 0 && board.liveTotal() == 0
+                && board.pending().size() == 1 && board.pending().get(0) == order,
+                "a blocked gate retains the original counterattack order without spending a slot");
+        px[0] = town.seedX[1] + SiegeTankPlan.SPAWN_GAP;
+        check(SiegeTankPlan.consume(board, live, px, pz, 1, count) == 1 && board.pending().isEmpty()
+                && board.liveTotal() == 1 && count.made.size() == 1 && count.made.get(0)[1] == 0 && count.made.get(0)[2] == 1,
+                "at the safe distance the defender enters through the enemy gate and keeps the original objective");
     }
 
     // ---------------- identity: defenders vs node tanks ----------------
@@ -88,6 +113,29 @@ public final class SiegeTankChecks {
             check(pad.floor(p,0,0,70)==Integer.MIN_VALUE,"street: two-block drop");
             p.set(pad.rx,pad.rz,69,true,80);
             check(pad.floor(p,0,0,70)==70,"street: one low curb");
+
+            int[] rejected=new int[SiegeSpotCheck.WHY.length];
+            p.set(pad.rx,pad.rz,68,true,80);
+            check(pad.floor(p,0,0,70,1,rejected)==Integer.MIN_VALUE && rejected[SiegeSpotCheck.UNEVEN]==1,
+                    "strict pad records a two-block drop");
+            check(pad.floor(p,0,0,70,2,rejected)==70,"fallback pad accepts a two-block drop");
+            p.set(pad.rx,pad.rz,67,true,80);
+            check(pad.floor(p,0,0,70,2,rejected)==Integer.MIN_VALUE && rejected[SiegeSpotCheck.UNEVEN]==2,
+                    "fallback pad still rejects a three-block drop");
+            p.set(pad.rx,pad.rz,Integer.MIN_VALUE,false,0);
+            check(pad.floor(p,0,0,70,2,rejected)==Integer.MIN_VALUE && rejected[SiegeSpotCheck.UNLOADED]==1,
+                    "fallback pad defers an unloaded corner");
+            p.set(pad.rx,pad.rz,70,false,80);
+            check(pad.floor(p,0,0,70,2,rejected)==Integer.MIN_VALUE && rejected[SiegeSpotCheck.ROOF]==1,
+                    "fallback pad still requires support under the whole hull");
+            p.set(pad.rx,pad.rz,71,true,80);
+            p.set(-pad.rx,-pad.rz,70,true,70+pad.height);
+            check(pad.floor(p,0,0,70,2,rejected)==Integer.MIN_VALUE && rejected[SiegeSpotCheck.COVERED]==1,
+                    "fallback pad checks the lowest ceiling against the final floor");
+            for(int x=-pad.rx;x<=pad.rx;x++)for(int z=-pad.rz;z<=pad.rz;z++)p.set(x,z,72,true,80);
+            p.set(0,0,71,true,80);
+            check(pad.floor(p,0,0,70,1,rejected)==Integer.MIN_VALUE,
+                    "strict pad checks the final floor against the planned street as well as the centre");
         }
     }
 

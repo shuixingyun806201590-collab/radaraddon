@@ -28,14 +28,15 @@ public class UrbanChecks {
             expect(wave.due(i,i)==Math.min(5,15-i),"initial cohort");
             wave.joined();
         }
-        expect(wave.due(5999,10)==0,"no early refill");
-        expect(wave.due(6000,10)==5,"replace five missing");
+        expect(wave.due(1199,10)==0,"no early refill");
+        expect(wave.due(1200,10)==5,"replace five missing");
         for (int i=0;i<5;i++) wave.joined();
-        expect(wave.due(6001,12)==0,"new losses wait for next wave");
-        expect(wave.due(12000,15)==0,"complete cohort has no refill");
+        expect(wave.due(1201,12)==0,"new losses wait for next wave");
+        expect(wave.due(2400,15)==0,"complete cohort has no refill");
         expect(SiegeStrength.enemyLimit(0,16)==15 && SiegeStrength.enemyLimit(1,15)==15,"opening");
         expect(SiegeStrength.enemyLimit(2,14)==30 && SiegeStrength.enemyLimit(8,8)==120,"growth to parity");
-        expect(SiegeStrength.enemyLimit(13,3)==45 && SiegeStrength.enemyLimit(15,1)==0,"decline and cutoff");
+        expect(SiegeStrength.enemyLimit(13,3)==45 && SiegeStrength.enemyLimit(15,1)==15,"last defender");
+        expect(SiegeStrength.enemyLimit(4,1)==15 && SiegeStrength.INTERVAL==1200,"one remaining sector");
         expect(SiegeStrength.enemyLimit(16,0)==0,"no opponents");
         expect(3*SiegeStrength.POST+FriendRules.PER_OWNER==60,"three posts plus direct force");
         expect(SoldierRoster.spawnOrder(0,new boolean[4][4],new int[]{-1,-1,-1,-1},
@@ -76,10 +77,13 @@ public class UrbanChecks {
         SoldierBrain b = new SoldierBrain(SoldierKind.RIFLE);
         SoldierSense s = new SoldierSense();
         Random rng = new Random(11);
-        s.target = s.coverNear = s.sprint = s.proactive = true;
+        s.target = s.seen = s.coverNear = s.sprint = s.proactive = true;
+        s.targetDist = 24;
         b.step(s,rng);
-        expect(b.go==SoldierBrain.GO_COVER && b.pose==SoldierPose.RUSH && !b.fire,"open contact before damage");
-        s.target = s.proactive = false;
+        expect(b.state==SoldierBrain.ENGAGE && !b.fire,"face the visible threat before seeking cover");
+        for(int i=1;i<18 && b.state==SoldierBrain.ENGAGE;i++)b.step(s,rng);
+        expect(b.gun.fired==2 && b.go==SoldierBrain.GO_COVER && b.pose==SoldierPose.RUSH && !b.fire,"short reply before cover");
+        s.target = s.seen = s.proactive = false;
         s.committedCover = s.floorMove = true;
         for(int i=0;i<90;i++) expect(b.step(s,rng).state==SoldierBrain.COVER,"retain upstairs path");
         s.arrived = s.posted = true;

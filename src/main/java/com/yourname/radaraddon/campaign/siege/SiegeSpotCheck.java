@@ -19,6 +19,8 @@ package com.yourname.radaraddon.campaign.siege;
 public final class SiegeSpotCheck {
     public static final int OK = 0, UNLOADED = 1, OFF_LEVEL = 2, ROOF = 3, UNEVEN = 4, BLOCKED = 5, WATER = 6, OUTSIDE = 7, NODE = 8,
             SPAWN = 9, PLAYER = 10, VEHICLE = 11, COVERED = 12, SEEN = 13;
+    public static final String[] CODE = {"OK","UNLOADED","OFF_LEVEL","ROOF","UNEVEN","BLOCKED","WATER","OUTSIDE",
+            "NODE","SPAWN","PLAYER","VEHICLE","COVERED","SEEN"};
     public static final String[] WHY = {"open street", "chunk not loaded", "not at street level", "roof or floor over a room",
             "uneven ground under the hull", "walls or blocks in the hull's box", "water", "outside the town's sectors",
             "too near a campaign node", "too near the world spawn", "a player too close", "a vehicle in the hull's box", "under a roof",
@@ -37,6 +39,35 @@ public final class SiegeSpotCheck {
     public static final double NODE_KEEP = 48.0, SPAWN_KEEP = 48.0, PLAYER_KEEP = 40.0;
     /** A defender this far past its town's radius (and in no sector) is out of town: virtual, real hull (it may chase a little). */
     public static final double VIRTUAL_SLACK = 16.0, REAL_SLACK = 96.0;
+
+    // Do not place reserves beyond the leash that returns a hull to its sector.
+    static final int RING = 38, RING_LIMIT = 72;
+    public static boolean rear(SiegeTankTown town,int x,int z) {
+        var layout=town.sectors.layout;
+        if(layout==null || town.sectors.at(x,z)>=0)return false;
+        if(Math.hypot(x-layout.friendly.x,z-layout.friendly.z)<=SiegeLayout.BASE_RADIUS)return false;
+        double dx=x+.5-town.cx,dz=z+.5-town.cz;
+        double r=Math.hypot(dx,dz);
+        if(r>town.radius+RING_LIMIT)return false;
+        if(Math.hypot(x-layout.enemy.x,z-layout.enemy.z)<=SiegeLayout.BASE_RADIUS)return true;
+        double ax=layout.enemy.x+.5-town.cx,az=layout.enemy.z+.5-town.cz;
+        return r>=town.radius && dx*ax+dz*az>0;
+    }
+
+    public static double[] deployment(SiegeTankTown town,double[] streets,boolean heavy){
+        var layout=town.sectors.layout;
+        if(layout==null)return heavy?new double[0]:streets;
+        int i=heavy?0:streets.length;
+        double[] points=java.util.Arrays.copyOf(streets,i+12);
+        points[i++]=layout.enemy.x+.5;points[i++]=layout.enemy.z+.5;
+        double facing=Math.atan2(layout.enemy.z+.5-town.cz,layout.enemy.x+.5-town.cx);
+        for(int side:new int[]{0,1,-1,2,-2}){
+            double a=facing+side*.55;
+            points[i++]=town.cx+Math.cos(a)*(town.radius+RING);
+            points[i++]=town.cz+Math.sin(a)*(town.radius+RING);
+        }
+        return points;
+    }
 
     private SiegeSpotCheck() {
     }
@@ -116,7 +147,10 @@ public final class SiegeSpotCheck {
      * the town); node / spawn / player = distance to the nearest campaign node centre, the world spawn, the nearest player.
      */
     public static int place(int sector, double node, double spawn, double player) {
-        if (sector < 0) return OUTSIDE;
+        return location(sector>=0,node,spawn,player);
+    }
+    public static int location(boolean allowed,double node,double spawn,double player){
+        if (!allowed) return OUTSIDE;
         if (node < NODE_KEEP) return NODE;
         if (spawn < SPAWN_KEEP) return SPAWN;
         if (player < PLAYER_KEEP) return PLAYER;

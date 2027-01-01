@@ -61,6 +61,9 @@ public final class SoldierBrainGoal extends Goal {
     private UUID person, supportToken;
     /** SOLDIER-4D2a: the target is another side's soldier (its UUID; never the town's memory). */
     private UUID npc;
+    private final SoldierMob[] closeCandidates=new SoldierMob[3];
+    private long closeUntil, nextSidestep, nextFireReport;
+    private String shotBlock;
     private long ship;
     private Vec3 aim, lastSeen, shipRef;
     /** SOLDIER-2: a spot to move up to under fire, the current patrol spot, a detour around a jam (until detourUntil). */
@@ -309,12 +312,32 @@ public final class SoldierBrainGoal extends Goal {
                 return aim != null && sees(l,s.getEyePosition(),aim,ship);
             } : () -> {
                 long tick = l.getGameTime();
-                if (tick < settleUntil || crawl) return false;
-                if (!deploy) return rays(tick, 1);
+                if (tick < settleUntil || crawl) {shotBlock="stance";return false;}
+                if (brain.movingFire || brain.answering || sense.closeContact) {
+                    if(aim==null || !sense.seen){shotBlock="lostSight";return false;}
+                    Vec3 eye=s.getEyePosition();
+                    if(!(sense.closeContact?SoldierPathBudget.closeRay(tick,2,true):rays(tick,2))){
+                        shotBlock="rayBudget";return false;
+                    }
+                    if(body.group().friendInLine(body,eye,aim)){
+                        sense.friendlyInLine=true;
+                        shotBlock="friendlyInLine";return false;
+                    }
+                    if(!sees(l,eye,aim,ship)){
+                        nextLook=tick+1;closeUntil=0;
+                        shotBlock="lostSight";return false;
+                    }
+                    return true;
+                }
+                if (!deploy) {
+                    if(rays(tick,1))return true;
+                    shotBlock="rayBudget";return false;
+                }
                 Vec3 at = aim != null ? aim : lastSeen;
-                return at != null && rays(tick, 2)
-                        && sees(l, s.position().add(0, .31, 0), at, ship)
-                        && !body.group().friendInLine(body, s.getEyePosition(), at);
+                if(at==null || !rays(tick,2)){shotBlock=at==null?"lostSight":"rayBudget";return false;}
+                if(!sees(l,s.position().add(0,.31,0),at,ship)){shotBlock="lostSight";return false;}
+                if(body.group().friendInLine(body,s.getEyePosition(),at)){shotBlock="friendlyInLine";return false;}
+                return true;
             };
         }
         long now = l.getGameTime();
@@ -368,6 +391,10 @@ public final class SoldierBrainGoal extends Goal {
         double near = body.group().referenceDistance(body, l);
         budgetDistance=near;
         SoldierSquad team=squadOf();
+        boolean closeLook=!s.isPassenger() && !(s instanceof FriendlySoldier f && f.boarding())
+                && !SoldierKind.launcher(brain.kind) && (((now+s.getId())&3)==0 || body.hitDirectlySince(1))
+                && SoldierBodies.urban(body) && acquireClose(l,team,now);
+        boolean urgent=npc!=null && now<closeUntil;
         if(s instanceof SoldierMob actor){
             if(actor.ashFogWalker())actor.bionic().filtered(l,actor);
             int action=actor.motion.update(actor,team,now);
@@ -381,15 +408,16 @@ public final class SoldierBrainGoal extends Goal {
                 failedPath=false;slideMode=false;peekSpot=peekOrigin=null;
                 if(window!=null)leaveWindow(team,now);
             }
-            if(action>=0){
+            // A nearby attacker interrupts assembly and pin pauses. Leave a dive or roll intact.
+            if(action>=0 && !(urgent && (action==SoldierPose.HOLD || action==SoldierPose.CROUCH))){
                 if(grenades!=null)grenades.cancel(now);
                 interruptMove(team,now,action);
                 return;
             }
         }
         boolean remote=SoldierPathBudget.asleep(near);
-        boolean awake=team!=null && (team.relay.group()>=0 || team.inContact(now) || team.skipPick(now)
-            || now-team.mind.stress.lastEvent()<=60);
+        boolean awake=urgent || team!=null && (team.relay.group()>=0
+                || team.inContact(now) || team.skipPick(now) || now-team.mind.stress.lastEvent()<=60);
         // A sleeping squad still gets staggered, ray-budgeted sight checks. No remote path search on a miss.
         boolean scouted=false;
         if(remote && !awake && near<=512 && !s.isPassenger()
@@ -416,7 +444,9 @@ public final class SoldierBrainGoal extends Goal {
         // SOLDIER-ANIM-P: a rifleman peeking in its cycle looks every tick (target and line of sight only)
         boolean peekLook = brain.tempo && brain.state == SoldierBrain.PEEK;   // (review S6: watch looks too)
         boolean lookNow = now >= nextLook || peekLook;
-        if (scouted || lookNow && rays(now, lookRays(l))) {
+        if (closeLook) {
+            nextLook=now+4;
+        } else if (scouted || lookNow && rays(now, lookRays(l))) {
             nextLook = now + SoldierPathBudget.look(near);
             if(!scouted)look(l, team, now, peekLook);
             // SOLDIER-4B3 (review M3): a watch look comes back only after a look from the lean-out cell
@@ -430,9 +460,10 @@ public final class SoldierBrainGoal extends Goal {
         if (aim == null) cue = null;
 
         if (SoldierKind.antiArmor(brain.kind)) shell(l, now);
-        if(s instanceof SoldierMob unit)urban.update(l,unit,team,world,now,aim,aim!=null && (person!=null || ship!=0),kitRange(brain.kind));
+        sense.closeContact=aim!=null && npc!=null && now<closeUntil;
+        if(s instanceof SoldierMob unit)urban.update(l,unit,team,world,now,aim,aim!=null && (person!=null || ship!=0 || sense.closeContact),kitRange(brain.kind));
         Vec3 fireAt = aim != null ? aim : urban.fire!=null?urban.fire:shellAt;
-        if(s instanceof FriendlySoldier walker && (walker.passingDoor() || walker.windowMoving() ||
+        if(!sense.closeContact && s instanceof FriendlySoldier walker && (walker.passingDoor() || walker.windowMoving() ||
                 fireAt==null && (walker.inLine() || walker.indoors()))){
             march(l,now);
             interruptMove(team,now,marchPose());
@@ -557,7 +588,7 @@ public final class SoldierBrainGoal extends Goal {
         // Re-check the last firing lane for both kinds of suppressive fire.
         if (aim == null && lastSeen != null && (brain.kind == SoldierKind.RIFLE || brain.kind == SoldierKind.LMG)) sense.friendlyInLine = body.group().friendInLine(body, s.getEyePosition(), lastSeen);
         if(aim==null && urban.fire!=null)sense.friendlyInLine=body.group().friendInLine(body,s.getEyePosition(),urban.fire);
-        if(urban.mute)brain.gun.cooldown=Math.max(brain.gun.cooldown,2);
+        if(urban.mute && !sense.closeContact)brain.gun.cooldown=Math.max(brain.gun.cooldown,2);
         if(s instanceof SoldierMob actor && !sense.throwing){
             if(sense.friendlyInLine && now>=nextCross){
                 actor.cue(SoldierField.CROSS);nextCross=now+14;
@@ -596,6 +627,7 @@ public final class SoldierBrainGoal extends Goal {
             if(crew.mountTime()<=0 || now-crew.mountTime()<40 || (crew.swapTime()>0 && now-crew.swapTime()<(kit==4?160:80)))
                 brain.gun.cooldown=Math.max(brain.gun.cooldown,2);
         }
+        shotBlock=null;
         brain.step(sense, rng);
         if(brain.fire && kit!=0 && s instanceof SoldierMob operator){
             brain.gun.cooldown=Math.max(brain.gun.cooldown,switch(kit){case 1->5;case 2->19;case 3->6;default->2;});
@@ -675,7 +707,7 @@ public final class SoldierBrainGoal extends Goal {
                 && Math.hypot(cover[0]+.5-s.getX(), cover[2]+.5-s.getZ()) <= 3.5
                 && (poseNow == SoldierPose.PRONE || sense.hurt && brain.kind == SoldierKind.LMG);
         if (crawl || deploy && brain.state == SoldierBrain.ENGAGE && !sense.throwing) want = SoldierPose.PRONE;
-        boolean special=urban.dest!=null && !sense.throwing && !sense.yieldTank && !sense.retreating
+        boolean special=urban.dest!=null && !sense.closeContact && !brain.answering && !sense.throwing && !sense.yieldTank && !sense.retreating
             && sense.duck==SoldierThreats.NONE && !sense.duckProne && !body.followPriority() && !crawl && !deploy;
         if(special && s instanceof SoldierMob unit && !brain.fire)want=urban.pose(unit,want);
         if (poseNow == SoldierPose.PRONE && want != SoldierPose.PRONE) {
@@ -697,6 +729,8 @@ public final class SoldierBrainGoal extends Goal {
                 if(!ok)urban.dest=null;
             }
         }else move(l, now, near, aside, surge);
+        if(sense.closeContact && sense.friendlyInLine && brain.state==SoldierBrain.ENGAGE && now>=nextSidestep)
+            sidestep(l,now);
         if(!special && ((now+s.getId())&3)==0 && aside==null && !posted && !crawl && !deploy && !sense.throwing
                 && poseNow!=SoldierPose.PRONE && brain.go!=SoldierBrain.GO_PEEK && brain.go!=SoldierBrain.GO_RETURN)
             separateMates(l);
@@ -737,7 +771,7 @@ public final class SoldierBrainGoal extends Goal {
                     }
                 } else {
                     // SOLDIER-ANIM-P: "walking" keeps its meaning with the slide (a path, a slide, or moving at all)
-                    boolean walking = sense.moving || brain.tempo && slideActive();   // review M1 / M6: a slide that moved the soldier
+                    boolean walking = brain.movingFire || sense.moving || brain.tempo && slideActive();
                     Vec3 raised=blindMuzzle(l,at,now);
                     if(raised==null)SoldierFire.shoot(l, body, at, walking, brain.onTarget, rng);
                     else SoldierFire.shoot(l,body,at,true,brain.onTarget,rng,raised);
@@ -952,8 +986,7 @@ public final class SoldierBrainGoal extends Goal {
 
     /** SOLDIER-4B3: the gun's burst is over (its rounds out, a reload, or out of the shooting states) - a hitscan sum lands. */
     private boolean burstOver() {
-        int st = brain.state;
-        return brain.gun.burstLeft <= 0 || brain.gun.reloading() || st != SoldierBrain.ENGAGE && st != SoldierBrain.ANGLE && st != SoldierBrain.PEEK;
+        return brain.gun.burstLeft <= 0 || brain.gun.reloading() || !brain.aiming;
     }
 
     /** SOLDIER-4B3 (card 3.7): the stand-off line (debug), at most every 2 s a soldier. */
@@ -1028,7 +1061,7 @@ public final class SoldierBrainGoal extends Goal {
 
     private void lowStance(ServerLevel level, long now) {
         boolean wasLow = poseNow == SoldierPose.PRONE;
-        boolean eligible = brain.kind == SoldierKind.LMG && brain.state == SoldierBrain.ENGAGE
+        boolean eligible = brain.kind == SoldierKind.LMG && brain.state == SoldierBrain.ENGAGE && !sense.closeContact
                 && s.onGround() && !s.isInWater() && !sense.throwing && !sense.retreating
                 && !sense.yieldTank && !sense.proactive && !brain.gun.reloading() && stopTicks >= 6
                 && (aim != null && sense.targetDist > 9 || wasLow && aim == null && now - seenAt < 20);
@@ -1050,6 +1083,12 @@ public final class SoldierBrainGoal extends Goal {
     }
 
     private void diagnostics(long now) {
+        if(SoldierMob.DEBUG && npc!=null && aim!=null && seenOwn && now-seenAt<=5 && !brain.fire && now>=nextFireReport){
+            nextFireReport=now+40;
+            String reason=shotBlock!=null?shotBlock:brain.noFireReason(sense);
+            RadarAddonMod.LOGGER.info("[Soldier] unit={} npc={} dist={} state={} noFire={} stoppedTicks={} react={}/{} cooldown={}",
+                    s.getId(),npc,Math.round(sense.targetDist),brain.stateName(),reason,stopTicks,brain.onTarget,brain.react,brain.gun.cooldown);
+        }
         if (SoldierMob.DEBUG && now - lastReport >= 60 && (lastSeen != null || failedPath)) {
             lastReport = now;
             SoldierSquad q = squadOf();
@@ -1092,11 +1131,44 @@ public final class SoldierBrainGoal extends Goal {
 
     // ---------------- looking ----------------
 
+    /** A nearby infantry threat must not wait for the player / vehicle scan to be funded. */
+    private boolean acquireClose(ServerLevel l,SoldierSquad squad,long now){
+        int n=SoldierBodies.close(l,body,closeCandidates);
+        if(n==0)return false;
+        Vec3 eye=s.getEyePosition();
+        try {
+            for(int i=0;i<n;i++){
+                SoldierMob enemy=closeCandidates[i];
+                if(!SoldierPathBudget.closeRay(now,1,false))break;
+                Vec3 chest=enemy.position().add(0,enemy.getBbHeight()*.62,0);
+                if(!sees(l,eye,chest,0))continue;
+                supportToken=person=null;
+                ship=0;
+                npc=enemy.getUUID();
+                aim=lastSeen=chest;
+                seenAt=now;
+                seenOwn=seenSoldier=true;
+                closeUntil=now+4;
+                sense.friendlyInLine=body.group().friendInLine(body,eye,aim);
+                body.ownSighting(aim,now);
+                body.group().sighted(body,aim,null,0,l,now);
+                if(squad!=null && squad.freshContact(now) && say(squad,SoldierShout.CONTACT,now))
+                    signalUntil=now+(long)SoldierPose.SIGNAL_LEN;
+                return true;
+            }
+            return false;
+        } finally {
+            java.util.Arrays.fill(closeCandidates,null);
+        }
+    }
+
     /** Target pick (SoldierTargets), friendly-in-line and cover, on the look cadence. SOLDIER-4D2a: by side. */
     private void look(ServerLevel l, SoldierSquad squad, long tickNow, boolean lite) {
         lookLite = lite;
         if (body.side() == SoldierSide.FRIENDLY) lookFriendly(l, squad, tickNow);
         else lookEnemy(l, squad, tickNow);
+        closeUntil=npc!=null && l.getEntity(npc) instanceof SoldierMob enemy && s.distanceToSqr(enemy)<=144
+                && SoldierBodies.ready(enemy) && SoldierBodies.urban(body)?tickNow+4:0;
         if(aim!=null && (!lite || tickNow%10==0) && s instanceof SoldierMob actor && InfantryMoveState.active(actor,squad))
             SquadTactics.of(squad).see(l,actor,aim,person,npc,ship,tickNow);
     }
@@ -1176,7 +1248,9 @@ public final class SoldierBrainGoal extends Goal {
                 shipRef = c.isPresent() ? c.get().pos() : null;
             }
         }
-        sense.friendlyInLine = aim != null && (body.group().friendInLine(body, eye, aim) || CampaignGepardGun.friendlyInLine(l, eye, aim, ship > 0 ? ship : -1L, s instanceof FriendlySoldier));
+        sense.friendlyInLine = aim != null && (body.group().friendInLine(body, eye, aim)
+                || (ship>0 || !SoldierBodies.urban(body))
+                && CampaignGepardGun.friendlyInLine(l, eye, aim, ship>0?ship:-1L, s instanceof FriendlySoldier));
         // SOLDIER-2b / GV-21: what this soldier sees goes to its group (the town's memory and shared vision; SiegeGroup.sighted)
         bionicContact(l,squad);
         if (aim != null) {
@@ -1287,7 +1361,7 @@ public final class SoldierBrainGoal extends Goal {
      */
     private void pickCover(SoldierSquad squad, Vec3 threat, boolean needCover, boolean mayFire, long now) {
         int bx = s.getBlockX(), by = s.getBlockY(), bz = s.getBlockZ();
-        if (window != null || brain.state == SoldierBrain.COVER && cover != null || brain.state == SoldierBrain.ADVANCE) return;
+        if (window != null || (brain.state == SoldierBrain.COVER || brain.answering) && cover != null || brain.state == SoldierBrain.ADVANCE) return;
         if (now < pathRetry) return;
         failedPath = false;
         SoldierGround g = squad == null ? world : squad.claims.view(world, body.member(), now);
@@ -1327,8 +1401,19 @@ public final class SoldierBrainGoal extends Goal {
         RadarAddonMod.LOGGER.info("[Soldier] blocked {} -> {} {}", s.getId(), refs.get(best) instanceof SoldierMob m ? m.getId() : -1, Math.round(contacts.get(best).dist * 10) / 10.0);
     }
 
-    private static int chooseTarget(int kind,List<SoldierContact> contacts,List<Object> refs,long keep,double range) {
+    private int chooseTarget(int kind,List<SoldierContact> contacts,List<Object> refs,long keep,double range) {
         if (SoldierKind.antiArmor(kind)) return SoldierTargets.pick(kind,contacts,keep,range);
+        if(!SoldierKind.launcher(kind) && SoldierBodies.urban(body)){
+            int close=-1;
+            double nearest=144;
+            for(int i=0;i<refs.size();i++){
+                if(!(refs.get(i) instanceof SoldierMob other) || !SoldierBodies.ready(other)
+                        || !contacts.get(i).visible || contacts.get(i).protectedSide)continue;
+                double dist=s.distanceToSqr(other);
+                if(dist<=nearest){nearest=dist;close=i;}
+            }
+            if(close>=0)return close;
+        }
         int pick=SoldierTargets.pick(kind,contacts,keep);
         if (pick<0 || !(refs.get(pick) instanceof SoldierMob hit) || !hit.bleedingOut()) return pick;
         // A visible combatant takes precedence even over a retained casualty.
@@ -1598,7 +1683,12 @@ public final class SoldierBrainGoal extends Goal {
         if (npc != null) {
             // SOLDIER-4D2a: another side's soldier - followed by its UUID in this level; gone, dead or elsewhere drops it
             net.minecraft.world.entity.Entity e = l.getEntity(npc);
-            if (!(e instanceof SoldierMob m) || !m.isAlive() || m.level() != l) { npc = null; aim = null; return; }
+            if (!(e instanceof SoldierMob m) || !m.isAlive() || m.level() != l
+                    || closeUntil>l.getGameTime() && !SoldierBodies.ready(m)) {
+                npc=null;aim=null;closeUntil=0;
+                return;
+            }
+            if(s.distanceToSqr(m)>144)closeUntil=0;
             aim = m.position().add(0, m.getBbHeight() * 0.62, 0);
             lastSeen = aim;
             return;
@@ -1771,6 +1861,25 @@ public final class SoldierBrainGoal extends Goal {
     }
 
     // ---------------- moving ----------------
+
+    /** Try a short lateral step without moving the muzzle through a friendly body. */
+    private void sidestep(ServerLevel level,long now){
+        nextSidestep=now+10;
+        if(aim==null || !s.onGround() || s.isInWater() || sense.throwing || sense.fallback || body.followPriority()
+                || s instanceof FriendlySoldier f && (f.hold!=null || f.following || f.indoors() || f.inLine()))return;
+        Vec3 across=aim.subtract(s.position()).multiply(1,0,1).normalize().yRot((float)Math.PI/2);
+        if(across.lengthSqr()<.5)return;
+        for(int i=0;i<2;i++){
+            Vec3 offset=across.scale(((i+s.getId())&1)==0?.8:-.8);
+            BlockPos at=BlockPos.containing(s.position().add(offset));
+            if(!level.getWorldBorder().isWithinBounds(at) || !world.standable(at.getX(),at.getY(),at.getZ())
+                    || !level.noCollision(s,s.getBoundingBox().expandTowards(offset))
+                    || body.group().friendInLine(body,s.getEyePosition().add(offset),aim))continue;
+            s.push(offset.x*.25,0,offset.z*.25);
+            nextLook=now+1;
+            break;
+        }
+    }
 
     /** Reuse the group's loaded roster; never open a second path search or query an unloaded block. */
     private void separateMates(ServerLevel level){
@@ -2132,7 +2241,7 @@ public final class SoldierBrainGoal extends Goal {
 
     /** Turn the body to the threat while fighting (the art bakes the aim into the body; there is no separate head turn). */
     private void face(Vec3 threat, boolean watch) {
-        boolean fighting = sense.throwing || brain.state == SoldierBrain.ENGAGE || brain.state == SoldierBrain.ANGLE || brain.state == SoldierBrain.PEEK
+        boolean fighting = sense.throwing || brain.aiming
                 || brain.state == SoldierBrain.RELOAD && threat != null && !sense.moving
                 || urban.watch!=null || watch && brain.state == SoldierBrain.HOLD   // SOLDIER-4B3: watching from cover faces the way watched
                 || brain.tempo && (brain.state == SoldierBrain.RETURN || brain.state == SoldierBrain.WAIT);   // SOLDIER-ANIM-P

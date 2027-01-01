@@ -7,17 +7,12 @@ import com.yourname.radaraddon.campaign.siege.SiegeCapture;
 import com.yourname.radaraddon.campaign.siege.SiegeCity;
 import com.yourname.radaraddon.campaign.siege.SiegeSectors;
 import com.yourname.radaraddon.campaign.siege.SiegeZone;
-import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.level.levelgen.Heightmap;
-import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 /** One garrison per point. The same roster covers live and simulated guards. */
@@ -26,7 +21,7 @@ public final class SiegePosts {
     private static final Map<Integer, SiegePosts[]> TOWNS = new HashMap<>();
     private final UUID group;
     private final SiegeStrength wave = new SiegeStrength();
-    private int cursor;
+    private long retryAt;
 
     static final int FIELD_BASE=64;
     private static final Map<Integer,java.util.Set<UUID>> FIELD_OWNERS=new HashMap<>();
@@ -55,7 +50,7 @@ public final class SiegePosts {
         if(s.homeSector>=FIELD_BASE){
             var city=CampaignCitySiege.battle(s.homeTown);
             if(city==null)return null;
-            int target=city.ours.target(s.squad);
+            int target=CampaignCitySiege.squadTarget(s.homeTown,true,s.squad);
             Vec3 point=CampaignCitySiege.squadGoal(s.homeTown,true,s.squad);
             SoldierSquad q=s.squadData;
             if(q==null)return point;
@@ -80,7 +75,7 @@ public final class SiegePosts {
         if (posts.length != city.sectors) { clear(l,town); return; }
         if (!near.isEmpty() && SoldierContent.SOLDIER != null && CampaignCitySiege.defense(l,town)==null
                 && com.yourname.radaraddon.campaign.CampaignNuke.phase(l,town)!=1)
-            SiegeInfantry.reinforce(town,sec,city.frontTarget(),now,
+            SiegeInfantry.reinforce(l,town,sec,city.frontTarget(),now,
                     com.yourname.radaraddon.campaign.CampaignSiegeData.frontInterval(l,town,false,SiegeStrength.INTERVAL));
         if(!CampaignCitySiege.posts(l,town))return;
         var remote=RegionOrders.remoteGroups(l);
@@ -98,7 +93,7 @@ public final class SiegePosts {
                 continue;
             }
             if (posts[i] == null) posts[i] = new SiegePosts(l,town,i);
-            if (attempts >= 2 || SoldierContent.FRIENDLY == null) continue;
+            if (attempts >= 2 || SoldierContent.FRIENDLY == null || now<posts[i].retryAt) continue;
             SiegePosts post = posts[i];
             int alive = alive(l,town,i);
             int due = post.wave.due(now,alive,SiegeStrength.POST,interval);
@@ -113,51 +108,28 @@ public final class SiegePosts {
                 double dist = Math.hypot(pos.x-zone.x,pos.z-zone.z);
                 if (dist <= closest) { closest = dist; sponsor = p; }
             }
-            if(sponsor==null){
-                var owner=CampaignCitySiege.remoteSponsor(l,town);
-                if(owner==null)continue;
-                var point=new Vec3(zone.x+.5,zone.level,zone.z+.5);
-                int count=remote.placePost(l,town,i,owner,point,due,alive);
-                for(int n=0;n<count;n++)post.wave.joined();
-                remote.timers(l,town,i,post.wave.snapshot());
-                attempts++;continue;
-            }
+            UUID owner=sponsor==null?CampaignCitySiege.remoteSponsor(l,town):sponsor.getUUID();
+            if(owner==null)continue;
             attempts++;
-            post.place(l,town,sec,i,zone,sponsor.getUUID(),due,alive);
+            post.place(l,town,sec,i,owner,due,alive,now);
             remote.timers(l,town,i,post.wave.snapshot());
         }
     }
 
-    private void place(ServerLevel l, int town, SiegeSectors sec, int sector, SiegeZone zone, UUID owner, int due, int alive) {
-        due=Math.min(due,RemoteSquads.CITY_LIMIT-RemoteSquads.cityAlive(l,town));
-        SoldierWorld world = new SoldierWorld(l);
-        for (int trial = 0; trial < 32 && due > 0; trial++) {
-            int idx = Math.floorMod(cursor++ * 137, 625);
-            int x = zone.x + idx % 25 - 12, z = zone.z + idx / 25 - 12;
-            if (sec.at(x,z) != sector || !world.loaded(x,z)) continue;
-            int top = l.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x,z);
-            int[] band = SoldierRoster.band(zone.level,top);
-            int y = band[0];
-            while (y >= band[1] && !world.standable(x,y,z)) y--;
-            if (y < band[1] || !world.open(x,y,z)) continue;
-            BlockPos at = new BlockPos(x,y,z);
-            if (!l.getWorldBorder().isWithinBounds(at) || VS2ReflectionHelper.getShipManagingPos(l,at) != null
-                    || !l.getEntitiesOfClass(LivingEntity.class,new AABB(x,y,z,x+1,y+2,z+1)).isEmpty()) continue;
-            FriendlySoldier soldier = SoldierContent.FRIENDLY.create(l);
-            if (soldier == null) return;
-            soldier.owner = owner;
-            soldier.postGroup = group;
-            soldier.homeTown = town;
-            soldier.homeSector = sector;
-            soldier.setKind(alive % SiegeStrength.SQUAD == 0 ? SoldierKind.LMG : SoldierKind.RIFLE);
-            soldier.dress(alive % SiegeStrength.SQUAD, false, false);
-            soldier.moveTo(x+.5,y,z+.5,0,0);
-            if (!l.addFreshEntity(soldier)) continue;
-            if (soldier.idle) { soldier.discard(); break; }
-            wave.joined();
-            alive++;
-            due--;
+    // Garrison and field squads share the same march, activation budget and final ground checks.
+    private void place(ServerLevel l,int town,SiegeSectors sec,int sector,UUID owner,int due,int alive,long now){
+        SiegeRear rear=SiegeRear.snapshot(l,sec,true);
+        var remote=RegionOrders.remoteGroups(l);
+        for(int trial=0;trial<SiegeRear.TRIES;trial++){
+            Vec3 pad=rear.pad(town,sector,trial);
+            if(pad==null)continue;
+            int added=remote.placePost(l,town,sector,owner,pad,due,alive,rear);
+            if(added==0)continue;
+            for(int i=0;i<added;i++)wave.joined();
+            return;
         }
+        retryAt=now+60;
+        com.yourname.radaraddon.RadarAddonMod.LOGGER.debug("[Siege] town={} post={} 后方无安全班组落点，3 秒后重试",town,sector);
     }
 
     static void clear(ServerLevel l, int town) {

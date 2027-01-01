@@ -5,6 +5,7 @@ import java.util.Arrays;
 /** One independent assignment table per side. A partially loaded squad occupies one slot. */
 public final class SiegeCommander {
     public static final int LIMIT=20, PER_POINT=4;
+    public static final int DIRECT=0, ADVANCE=1, PATROL=2;
     private static final int RESERVATIONS=LIMIT+8;
     private static final double COMMIT_SECONDS=35;
     private final int side;
@@ -12,6 +13,7 @@ public final class SiegeCommander {
     private final double[] x=new double[LIMIT],z=new double[LIMIT];
     private final double[] committedUntil=new double[LIMIT];
     private final boolean[] guarding=new boolean[LIMIT];
+    private final int[] movement=new int[LIMIT];
     private final int[] observed=new int[LIMIT],samples=new int[LIMIT];
     private final double[] sumX=new double[LIMIT],sumZ=new double[LIMIT];
     private final double[] padX=new double[RESERVATIONS],padZ=new double[RESERVATIONS];
@@ -81,6 +83,11 @@ public final class SiegeCommander {
 
     public int stagingSlot(int id){return id<0?-1:index(id);}
 
+    /** One read per field slot after planning. Live and remote members share this centroid. */
+    public int squadAt(int slot){return ids[slot];}
+    public int movementAt(int slot){return movement[slot];}
+    public double distanceAt(int slot,double px,double pz){return Math.hypot(x[slot]-px,z[slot]-pz);}
+
     public int target(int id){
         int k=stagingSlot(id);
         return k<0?-1:orders[k];
@@ -144,6 +151,7 @@ public final class SiegeCommander {
             occupied[point]|=1<<frontage[pick];
             orders[pick]=point;
             guarding[pick]=own && assigned[point]<2;
+            movement[pick]=assigned[point]<2?DIRECT:assigned[point]==3?PATROL:ADVANCE;
             assigned[point]++;
         }
     }
@@ -190,6 +198,20 @@ public final class SiegeCommander {
             int i=side>0?j:n-1-j;
             boolean own=city.cap[i].holder==side;
             if(own==(pass==0))fill(i,sec.zones.get(i),own,false,city.clock);
+        }
+        // Keep two squads on each objective, even with holes in the frontage slots.
+        for(int i=0;i<LIMIT;i++){
+            int p=orders[i];
+            if(ids[i]<0 || !city.conquest)movement[i]=DIRECT;
+            else if(p<0)movement[i]=PATROL;
+            else if(movement[i]!=DIRECT){
+                // Infantry contact alone should not empty the streets. The fourth squad
+                // screens the approaches as long as the point still has a friendly presence.
+                boolean screening=movement[i]==PATROL && friendly[p]>0 && enemies[p]>0 && armor[p]==0;
+                if(secure(city,p,enemies,armor))movement[i]=PATROL;
+                else if(!screening)movement[i]=city.cap[p].holder==side || armor[p]>0
+                        || distance(i,sec.zones.get(p))<=sec.radius[p]+16?DIRECT:ADVANCE;
+            }
         }
         previousClock=city.clock;
     }

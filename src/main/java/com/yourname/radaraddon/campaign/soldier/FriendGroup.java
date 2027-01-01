@@ -54,6 +54,14 @@ public final class FriendGroup implements SoldierGroup {
         return out;
     }
 
+    static int closeEnemies(ServerLevel l,SoldierBody me,SoldierMob[] out) {
+        int n = 0;
+        var owners = REG.get(l);
+        if (owners != null) for (var soldiers : owners.values()) for (int i=0;i<soldiers.size();i++)
+            n = SoldierBodies.consider(l,me,soldiers.get(i),out,n);
+        return n;
+    }
+
     /** A single squad's live centre. A tank keeps its chosen squad until the last member leaves. */
     public static FriendlySoldier escortLeader(ServerLevel l, UUID owner, int preferred, Vec3 from) {
         FriendlySoldier best = null;
@@ -708,13 +716,19 @@ public final class FriendGroup implements SoldierGroup {
     public void sighted(SoldierBody b, Vec3 aim, UUID person, long ship, ServerLevel l, long now) {
     }
 
-    /** PL-022 #2: any of the owner's soldiers or any player (the owner too) within a metre of the line of fire. */
+    /** Keep the player and launcher safety margins. Urban small arms use the soldiers' current stance. */
     @Override
     public boolean friendInLine(SoldierBody b, Vec3 eye, Vec3 aim) {
         FriendlySoldier s = f(b);
         if (!(s.level() instanceof ServerLevel l)) return false;
         List<double[]> pts = new ArrayList<>();
-        for (FriendlySoldier o : all(l)) if (o != s && o.isAlive()) pts.add(new double[]{o.getX(), o.getY() + 1, o.getZ()});
+        boolean precise = !SoldierKind.launcher(b.kind()) && SoldierBodies.urban(b);
+        var owners = REG.get(l);
+        if (owners != null) for (var soldiers : owners.values()) for (FriendlySoldier o : soldiers) {
+            if (o == s || !o.isAlive()) continue;
+            if (!precise) pts.add(new double[]{o.getX(),o.getY()+1,o.getZ()});
+            else if (SoldierBodies.blocks(s,eye,aim,o.getBoundingBox())) return true;
+        }
         for (ServerPlayer p : SoldierPlayers.of(l)) {
             if (p.isSpectator()) continue;
             Vec3 w = SoldierPlayers.at(l, p);

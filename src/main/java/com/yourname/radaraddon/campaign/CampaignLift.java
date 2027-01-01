@@ -214,6 +214,7 @@ public final class CampaignLift extends SavedData {
                 if(checkedPad)continue;
                 checkedPad=true;
                 pad=CampaignGroundTanks.liftPad(l,u);
+                if(pad==null)continue;
             }
             var c=new LiftCargo(id,pad);c.unit=u.id;
             service.order(d,c,u.faction);

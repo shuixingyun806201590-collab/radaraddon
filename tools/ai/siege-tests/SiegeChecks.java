@@ -11,6 +11,7 @@ import java.util.*;
  * survey dry connected sites against the scene itself. Every capture disc must be complete, have a dry majority,
  * contain its own seed and stay clear of both bases. S1 covers income, timings and simulated sieges (200 runs
  * per group). Writes sector maps to docs/ai/previews/pl016/sectors-*.png. Run: python tools/ai/test_siege_rules.py
+ * Pass --city-limits to the Java entry point for just the population limits, without scenes or previews.
  */
 public final class SiegeChecks {
     static final List<String> FAILS = new ArrayList<>();
@@ -21,15 +22,29 @@ public final class SiegeChecks {
     }
 
     public static void main(String[] args) throws Exception {
-        File out = args.length > 0 ? new File(args[0]) : null;
-        if (out != null) out.mkdirs();
-        sectors(out);
-        capture();
-        income();
-        director();
-        s3();
+        cityLimits();
+        if (args.length != 1 || !"--city-limits".equals(args[0])) {
+            File out = args.length > 0 ? new File(args[0]) : null;
+            if (out != null) out.mkdirs();
+            sectors(out);
+            capture();
+            income();
+            director();
+            s3();
+        }
         System.out.println(FAILS.isEmpty() ? "ALL PASS" : FAILS.size() + " FAILED");
         System.exit(FAILS.isEmpty() ? 0 : 1);
+    }
+
+    static void cityLimits() {
+        check(SiegeDirector.cityCap(40, 1, true, 3) == 56, "a three-sector capital gets 56 infantry");
+        check(SiegeDirector.cityCap(40, 1, false, 5) == 56, "a five-sector town gets 56 infantry");
+        check(SiegeDirector.cityCap(40, 1, false, 3) == 40, "a three-sector town keeps 40 infantry");
+        check(SiegeDirector.cityCap(40, 1, false, 4) == 40, "four sectors stay below the large-town threshold");
+        check(SiegeDirector.cityCap(32, 1, true, 5) == 32, "a custom cap of 32 survives both large-city conditions");
+        check(SiegeDirector.cityCap(40, 2, false, 5) == 62, "the second player adds six to the large-town cap");
+        check(SiegeDirector.cityCap(40, 3, true, 3) == 64, "a capital reaches the multiplayer ceiling of 64");
+        check(SiegeDirector.cityCap(40, 8, false, 5) == 64, "a five-sector town cannot exceed 64 infantry");
     }
 
     // ---------------- S0 ----------------

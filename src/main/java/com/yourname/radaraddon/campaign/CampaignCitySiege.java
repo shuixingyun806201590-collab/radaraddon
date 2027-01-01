@@ -3,6 +3,9 @@ package com.yourname.radaraddon.campaign;
 import com.yourname.radaraddon.campaign.siege.SiegeCommander;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import com.yourname.radaraddon.campaign.soldier.SiegeInfantry;
+import com.yourname.radaraddon.campaign.soldier.SiegeRear;
+import com.yourname.radaraddon.campaign.soldier.SiegeStrength;
+import com.yourname.radaraddon.campaign.soldier.RemoteSquads;
 import com.yourname.radaraddon.campaign.soldier.SquadTemplate;
 import com.yourname.radaraddon.campaign.soldier.FriendGroup;
 import com.yourname.radaraddon.RadarAddonMod;
@@ -721,21 +724,36 @@ public final class CampaignCitySiege {
             all(l,won?"§a[守城] 反攻结束，防守成功":"§c[守城] 城市失守");
             return;
         }
-        if(phase!=1 && left%(phase==2?180:90)==0 && infantry!=null){
-            int available=Math.max(0,city.infantryCap-com.yourname.radaraddon.campaign.soldier.SiegeInfantry.alive(slot)-RegionOrders.remote(l,null,slot));
+        int period=(int)(SiegeStrength.INTERVAL/20)*(phase==2?2:1);
+        if(phase!=1 && left%period==0 && infantry!=null){
+            // Counterattacks start outside the city before the first enemy capture.
+            int limit=lost==0?city.infantryCap:infantryLimit(slot);
+            var remote=RegionOrders.remoteGroups(l);
+            int available=limit-SiegeInfantry.alive(slot)-remote.count(null,slot);
             for(var q:infantryOrders)if(q.town==slot)available-=q.count;
-            for(int j=0;j<6 && available>=5;j++){
-                int k=(left/90+j*city.sectors/6)%city.sectors;
+            var rear=SiegeRear.snapshot(l,sec,false);
+            int wave=left/period;
+            for(int j=0;j<6 && available>=SiegeStrength.SQUAD;j++){
+                int k=(wave+j*city.sectors/6)%city.sectors;
                 var z=sec.zones.get(k);
-                var template=SquadTemplate.common(left/90+j);
-                int count=template.roster(0).length;
-                if(count>available)continue;
-                var cd=CampaignCityData.get(l);
-                double angle=(j+(left/90)*.19)*Math.PI/3;
-                double radius=cd.radius[slot]+60;
-                Vec3 approach=new Vec3(cd.x[slot]+radius*Math.cos(angle),z.level,cd.z[slot]+radius*Math.sin(angle));
-                RegionOrders.remoteGroups(l).wave(l,slot,approach,new Vec3(z.x+.5,z.level,z.z+.5),template);
-                available-=count;
+                var template=SquadTemplate.common(wave+j);
+                if(template.roster(0).length>available)continue;
+                Vec3 approach=null;
+                for(int attempt=0;attempt<SiegeRear.TRIES;attempt++){
+                    Vec3 at=rear.pad(slot,k,attempt);
+                    if(at==null)continue;
+                    if(approach==null)approach=at;
+                    if(rear.playerSafe((int)Math.floor(at.x),(int)Math.floor(at.z),SiegeRear.SAFE)){
+                        approach=at;
+                        break;
+                    }
+                }
+                int before=remote.count(null,slot);
+                if(approach!=null)remote.wave(l,slot,approach,new Vec3(z.x+.5,z.level,z.z+.5),template);
+                int added=remote.count(null,slot)-before;
+                if(added==0)RadarAddonMod.LOGGER.debug("[Siege] town={} target={} 反攻班组无安全后方落点",slot,k);
+                if(added>0)RegionOrders.remoteDirty(l);
+                available-=added;
             }
         }
         com.yourname.radaraddon.campaign.soldier.SiegePosts.step(l,slot,sec,city,players(l,d,centre(CampaignCityData.get(l),slot),CampaignCityData.get(l).radius[slot]+NEAR),d.clock);
@@ -808,7 +826,7 @@ public final class CampaignCitySiege {
             }
             if ((u.kind == CampaignKind.ARMOR && u.live() || u.group == group(slot)) && touches(u.pos, near)) contact++;
         }
-        city.infantryCap = SiegeDirector.scaled((int)d.config.get("siege_infantry_cap"), inTown.size());
+        city.infantryCap = SiegeDirector.cityCap((int)d.config.get("siege_infantry_cap"), inTown.size(), city.capital, city.sectors);
         if (infantry != null) { infantry.count(l, slot, sec, tally); contact += infantry.contact(l, slot, CONTACT); }   // S8 soldiers count as enemies in their sectors and as contact
 
         RegionOrders.remoteGroups(l).tally(l,slot,sec,tally);
@@ -1016,9 +1034,17 @@ public final class CampaignCitySiege {
     public static int infantryLimit(int slot) {
         if (!besieged(slot)) return 0;
         if(CITY[slot].conquest)return CITY[slot].infantryCap;
-        int enemy = 0;
-        for (SiegeCapture cap : CITY[slot].cap) if (cap.holder == SiegeCapture.FOE) enemy++;
-        return enemy <= 1 ? 0 : CITY[slot].infantryCap;
+        int enemy=CITY[slot].enemyHeld();
+        return enemy <= 1 ? Math.min(CITY[slot].infantryCap, SiegeStrength.enemyLimit(CITY[slot].held(),enemy))
+                : CITY[slot].infantryCap;
+    }
+
+    /** Virtual companies keep their original roster. Only nearby entities spend this budget. */
+    public static int liveLimit(int town){
+        if(!besieged(town))return RemoteSquads.CITY_LIMIT;
+        var city=CITY[town];
+        return city.capital || city.sectors>=5 ? 2*Math.min(SiegeDirector.LARGE_INFANTRY_CAP,city.infantryCap)
+                : RemoteSquads.CITY_LIMIT;
     }
 
     public static boolean quietSector(int slot, int sector) {
@@ -1123,12 +1149,6 @@ public final class CampaignCitySiege {
         return CampaignSiegeTanks.siege(u) && battle(com.yourname.radaraddon.campaign.siege.SiegeTankPlan.zoneOf(u.group))!=null;
     }
 
-    static boolean legalAssembly(CampaignUnit u,int x,int z){
-        var city=battle(com.yourname.radaraddon.campaign.siege.SiegeTankPlan.zoneOf(u.group));
-        if(city==null || Math.hypot(u.pos.x-x-.5,u.pos.z-z-.5)>32)return false;
-        return !city.inBase((int)Math.floor(u.pos.x),(int)Math.floor(u.pos.z),false) || city.inBase(x,z,false);
-    }
-
     public static SiegeCity battle(int slot){
         return besieged(slot) && CITY[slot].conquest?CITY[slot]:null;
     }
@@ -1138,10 +1158,20 @@ public final class CampaignCitySiege {
         return new Vec3(z.x+.5,z.level,z.z+.5);
     }
 
+    /** Leave the capture assignment intact, but suspend its local watch arc on a street leg. */
+    public static int squadTarget(int slot,boolean ally,int id){
+        var city=battle(slot);
+        if(city==null)return -1;
+        var cmd=ally?city.ours:city.foe;
+        return FORMATIONS[slot].streetGoal(ally,cmd,id)==null?cmd.target(id):-1;
+    }
+
     public static Vec3 squadGoal(int slot,boolean ally,int id){
         var city=battle(slot);
         if(city==null)return null;
         var cmd=ally?city.ours:city.foe;
+        Vec3 street=FORMATIONS[slot].streetGoal(ally,cmd,id);
+        if(street!=null)return street;
         int target=cmd.target(id);
         int lane=target<0?cmd.stagingSlot(id):cmd.frontageSlot(id);
         return FORMATIONS[slot].goal(ally,target,lane<0?id:lane);
@@ -1151,7 +1181,7 @@ public final class CampaignCitySiege {
         SiegeCity city=battle(slot);
         if(city==null)return null;
         var cmd=ally?city.ours:city.foe;
-        int target=cmd.target(id);
+        int target=squadTarget(slot,ally,id);
         if(target>=0 && city.cap[target].holder==(ally?SiegeCapture.OURS:SiegeCapture.FOE)
                 && SECTORS[slot].withinWatch(target,pos.x,pos.z)){
             int phase=Math.floorDiv((int)city.clock+Math.floorMod(id*17,33),11);
@@ -1296,8 +1326,9 @@ public final class CampaignCitySiege {
                 .append(city.paused() ? "（暂停）" : "").append("，已占 ").append(city.held()).append("/").append(city.sectors)
                 .append("，持续收益 ").append(city.income.holdPaid).append("/").append(city.income.holdCap())
                 .append("，导演阶段 ").append(city.director.phase).append(" 难度 ").append(String.format("%.2f", city.director.m));
-        b.append("\n战线补员间隔 我/敌 ").append(CampaignSiegeData.frontInterval(l,slot,true,6000)/20)
-            .append("/").append(CampaignSiegeData.frontInterval(l,slot,false,CampaignFronts.enemyBase(l,slot))/20).append(" 秒");
+        b.append("\n战线补员间隔 我/敌 ").append((CampaignSiegeData.frontInterval(l,slot,true,CampaignFronts.musterBase(slot))+19)/20)
+            .append("/").append((CampaignSiegeData.frontInterval(l,slot,false,CampaignFronts.enemyBase(l,slot))+19)/20).append(" 秒");
+        b.append("  实体 ").append(RemoteSquads.cityAlive(l,slot)).append("/").append(liveLimit(slot));
         if (infantry != null) b.append("\n敌军步兵 ").append(infantry.alive(l,slot))
                 .append(" · 补员上限 ").append(limit(l,slot));
         String[] holder = {"敌", "中", "我"};
@@ -1440,18 +1471,30 @@ public final class CampaignCitySiege {
         armor[i]+=weight;
     }
 
+    public static boolean onStreet(int town,int x,int z){
+        var index=HOUSES.get(town);
+        SiegeHouses map=index==null?null:index.getNow(null);
+        return map!=null && map.street(x,z)!=null;
+    }
+
+    public static com.yourname.radaraddon.campaign.siege.SiegeTerrain rearGround(ServerLevel level,int town){
+        return new SiegeGround(level,CampaignCityData.get(level),town,CampaignCityBuild.planOf(town));
+    }
+
     /** Unloaded columns are staging coordinates only. Both wake and hull assembly revalidate the terrain. */
-    static Vec3 pad(ServerLevel l,SiegeCity city,boolean ally){
+    private static Vec3 pad(ServerLevel l,SiegeCity city,boolean ally){
         var cmd=ally?city.ours:city.foe;
         int hx=ally?city.friendlyHqX:city.enemyHqX,hz=ally?city.friendlyHqZ:city.enemyHqZ;
-        var layout=SECTORS[city.zone].layout;
+        var sectors=SECTORS[city.zone];
+        var layout=sectors.layout;
+        var rear=SiegeRear.snapshot(l,sectors,ally);
         SiegeGround ground=new SiegeGround(l,CampaignCityData.get(l),city.zone,CampaignCityBuild.planOf(city.zone));
         Vec3 deferred=null;
         for(int i=0;i<=36;i++){
             double a=l.random.nextDouble()*Math.PI*2;
             double r=i==36?0:Math.sqrt(l.random.nextDouble())*(city.hqRadius-7);
             int x=hx+(int)Math.round(r*Math.cos(a)),z=hz+(int)Math.round(r*Math.sin(a));
-            if(!cmd.free(x+.5,z+.5) || houseAt(x,z)!=null || !layout.connected(ground,x,z))continue;
+            if(!rear.safe(x,z,SiegeRear.SAFE) || !cmd.free(x+.5,z+.5) || houseAt(x,z)!=null || !layout.connected(ground,x,z))continue;
             int y=ground.height(x,z)+1;
             BlockPos b=new BlockPos(x,y,z);
             if(!l.getWorldBorder().isWithinBounds(b))continue;
@@ -1461,7 +1504,19 @@ public final class CampaignCitySiege {
             }
             return Vec3.atBottomCenterOf(b);
         }
-        return deferred;
+        if(deferred!=null)return deferred;
+        for(int i=0;i<SiegeRear.TRIES;i++){
+            Vec3 point=rear.pad(city.zone,city.frontTarget(),i);
+            if(point!=null && cmd.free(point.x,point.z))return point;
+        }
+        return null;
+    }
+
+    private static boolean retryInfantry(SiegeCity city,boolean ally,String reason){
+        long next=(long)city.clock+2;
+        if(ally)city.nextOurs=next;else city.nextFoe=next;
+        RadarAddonMod.LOGGER.debug("[Siege] town={} ally={} {}，2 秒后重试",city.zone,ally,reason);
+        return false;
     }
 
     private static boolean reinforce(ServerLevel l,SiegeCity city,boolean ally){
@@ -1469,7 +1524,7 @@ public final class CampaignCitySiege {
         int slot=city.zone;
         if(cmd.strength>=SiegeCommander.LIMIT || city.clock<(ally?city.nextOurs:city.nextFoe))return false;
         Vec3 pad=pad(l,city,ally);
-        if(pad==null)return false;
+        if(pad==null)return retryInfantry(city,ally,"无可用基地或受控后街");
         CityDefense pair=defense(l,slot);
         int index=cmd.strength;
         SquadTemplate template=SquadTemplate.common(index%8);
@@ -1478,9 +1533,9 @@ public final class CampaignCitySiege {
             template=corps==CityCorps.BIONIC && index%4==3?SquadTemplate.ASH_FOG_WALKER:corps.template();
         }
         var remote=RegionOrders.remoteGroups(l);
-        if(!remote.reinforce(l,city,ally,pad,template))return false;
+        if(!remote.reinforce(l,city,ally,pad,template))return retryInfantry(city,ally,"班组落点不足或名册已满");
         cmd.reserve(pad.x,pad.z);
-        long ticks=CampaignSiegeData.frontInterval(l,slot,ally,city.clock<120?50:180);
+        long ticks=CampaignSiegeData.frontInterval(l,slot,ally,CampaignFronts.musterBase(slot));
         long next=(long)city.clock+Math.max(1,(ticks+19)/20);
         if(ally)city.nextOurs=next;else city.nextFoe=next;
         return true;
@@ -1505,6 +1560,7 @@ public final class CampaignCitySiege {
                 city.foe.plan(city,sec,tally,ourArmor);
             }
         }
+        FORMATIONS[slot].advance(city);
         remote.objectives(l,slot,sec,city);
         SiegeDirectorInput in=new SiegeDirectorInput();
         city.fill(in);

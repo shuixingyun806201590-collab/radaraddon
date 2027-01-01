@@ -4,6 +4,7 @@ import com.yourname.radaraddon.ai.coordination.Participant;
 import com.yourname.radaraddon.campaign.*;
 import com.yourname.radaraddon.campaign.siege.SiegeCity;
 import com.yourname.radaraddon.campaign.siege.SiegeCommander;
+import com.yourname.radaraddon.campaign.siege.SiegeSectors;
 import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.*;
@@ -53,10 +54,14 @@ public final class RemoteSquads {
             sink.accept(r);
     }
     public static int cityAlive(ServerLevel l,int town){
-        int count=0;
-        for(var s:SiegeInfantry.of(town))if(s.level()==l && s.isAlive() && !s.isRemoved())count++;
-        for(var s:FriendGroup.all(l))if(s.postGroup!=null && s.homeTown==town && s.isAlive() && !s.isRemoved())count++;
-        return count;
+        int[] alive=citySides(l,town);
+        return alive[0]+alive[1];
+    }
+    private static int[] citySides(ServerLevel l,int town){
+        int[] alive=new int[2];
+        for(var s:SiegeInfantry.of(town))if(s.level()==l && s.isAlive() && !s.isRemoved())alive[0]++;
+        for(var s:FriendGroup.all(l))if(s.postGroup!=null && s.homeTown==town && s.isAlive() && !s.isRemoved())alive[1]++;
+        return alive;
     }
     private static int city(CompoundTag row){
         if(row.contains(POST))return row.getInt("siege92");
@@ -107,19 +112,38 @@ public final class RemoteSquads {
         r.put("people",new ListTag());
         return r;
     }
+    // Defence never runs the conquest commander's objectives pass. Carry the destination
+    // through the ledger even when a walking guard is unloaded short of its post.
+    static void postGoal(CompoundTag row,SiegeSectors district){
+        int sector=row.getInt(POST);
+        if(district==null || sector<0 || sector>=SiegePosts.FIELD_BASE || sector>=district.zones.size())return;
+        if(district.withinWatch(sector,row.getDouble("x"),row.getDouble("z")))return;
+        var home=district.zones.get(sector);
+        row.putDouble("gx",home.x+.5);row.putDouble("gz",home.z+.5);
+    }
     static CompoundTag member(FriendlySoldier s,int index){
+        return member(s,index,true);
+    }
+    private static CompoundTag member(FriendlySoldier s,int index,boolean deployed){
         var tag=s.saveWithoutId(new CompoundTag());
-        tag.putInt("poseLod",s.pose());
+        if(deployed)tag.putInt("poseLod",s.pose());
         tag.putInt("role74",s.roleId());tag.putInt("kit74",s.kit());tag.putInt("index74",index);
         return tag;
     }
-    int placePost(ServerLevel l,int town,int sector,UUID owner,Vec3 point,int want,int alive){
-        return placePost(l,town,sector,owner,point,want,alive,null);
+    int placePost(ServerLevel l,int town,int sector,UUID owner,Vec3 point,int want,int alive,SiegeRear rear){
+        return placePost(l,town,sector,owner,point,want,alive,null,rear);
     }
-    private int placePost(ServerLevel l,int town,int sector,UUID owner,Vec3 point,int want,int alive,int[] roster){
+    private int placePost(ServerLevel l,int town,int sector,UUID owner,Vec3 point,int want,int alive,int[] roster,SiegeRear rear){
         int slots=roster!=null?roster.length:Math.min(Math.min(want,SiegeStrength.SQUAD),SiegeStrength.POST-alive);
-        if(slots<=0 || owner==null || !l.getWorldBorder().isWithinBounds(BlockPos.containing(point)))return 0;
+        if(slots<=0 || owner==null || point==null || !l.getWorldBorder().isWithinBounds(BlockPos.containing(point)))return 0;
+        var district=CampaignCitySiege.sectorsOf(town);
+        if(district==null || sector<0 || sector<SiegePosts.FIELD_BASE && sector>=district.zones.size())return 0;
+        if(rear==null)rear=SiegeRear.snapshot(l,district,true);
+        int x=(int)Math.floor(point.x),z=(int)Math.floor(point.z);
+        if(!rear.safe(x,z,SiegeRear.SAFE))return 0;
+        for(int i=0;i<slots;i++)if(!rear.safe(x+(i%3-1)*2,z+(i/3)*2,SiegeRear.SAFE))return 0;
         var row=postRow(town,sector,owner,FriendRules.nextSquadId(),point);
+        postGoal(row,district);
         var team=row.getList("people",10);
         for(int i=0;i<slots;i++){
             var actor=SoldierContent.FRIENDLY.create(l);
@@ -128,7 +152,7 @@ public final class RemoteSquads {
             actor.homeTown=town;actor.homeSector=sector;
             actor.setKind(roster!=null?roster[i]:i==0?SoldierKind.LMG:SoldierKind.RIFLE);actor.dress(i,false,false);
             actor.moveTo(point.x,point.y,point.z,0,0);
-            var tag=member(actor,i);
+            var tag=member(actor,i,false);
             tag.putDouble("dx92",(i%3-1)*2);tag.putDouble("dz92",(i/3)*2);
             team.add(tag);
         }
@@ -143,6 +167,7 @@ public final class RemoteSquads {
         for(var r:rows)if(r.contains(POST) && r.getInt("id")==s.squad){row=r;break;}
         if(row==null){
             row=postRow(s.homeTown,s.homeSector,s.owner,s.squad,s.position());
+            postGoal(row,CampaignCitySiege.sectorsOf(s.homeTown));
             if(s.squadData!=null)row.putDouble("pressure",s.squadData.mind.stress.pressure());
             rows.add(row);
         }
@@ -301,7 +326,7 @@ public final class RemoteSquads {
                 int sector=SiegePosts.FIELD_BASE+i;
                 if(SiegePosts.alive(l,city.zone,sector)==0)
                     return placePost(l,city.zone,sector,SiegePosts.group(city.zone,sector),pad,0,0,
-                            SiegeWakeBudget.roster(template,i))>0;
+                            SiegeWakeBudget.roster(template,i),null)>0;
             }
             return false;
         }
@@ -313,14 +338,23 @@ public final class RemoteSquads {
     }
 
     public void wave(ServerLevel l,int town,Vec3 from,Vec3 goal,SquadTemplate type){
-        if(full() || !l.getWorldBorder().isWithinBounds(BlockPos.containing(from)))return;
+        if(full() || from==null || !l.getWorldBorder().isWithinBounds(BlockPos.containing(from)))return;
         int phase=CampaignNuke.phase(l,town);
         if(phase==1)return;
+        int[] roster=type.roster(0);
+        boolean urban=town>=0 && town<64;
+        if(urban){
+            var district=CampaignCitySiege.sectorsOf(town);
+            if(district==null)return;
+            var rear=SiegeRear.snapshot(l,district,false);
+            for(int n=0;n<roster.length;n++)
+                if(!rear.safe((int)Math.floor(from.x+lineOffset(n)),(int)Math.floor(from.z+n%3),SiegeRear.MIN))return;
+        }
         var r=new CompoundTag();
         int number=SiegeInfantry.nextRemote();r.putInt("order92",type.order);
         r.putInt("town",town);r.putInt("id",number);at(r,from);
         r.putDouble("gx",goal.x);r.putDouble("gz",goal.z);
-        var team=new ListTag();int[] roster=type.roster(0);
+        var team=new ListTag();
         for(int n=0;n<roster.length;n++){
             var soldier=SoldierContent.SOLDIER.create(l);
             if(soldier==null)return;
@@ -332,6 +366,11 @@ public final class RemoteSquads {
                     ?"防化步兵 · "+SoldierKind.WORDS[roster[n]]:type.title+" · "+type.label(n,roster[n])));
             soldier.moveTo(from.x,from.y,from.z,0,0);
             var member=soldier.saveWithoutId(new CompoundTag());
+            if(urban){
+                // Use the exact checked cells in the proxy, the capture tally and the handoff.
+                member.putDouble("dx92",Math.floor(from.x+lineOffset(n))+.5-from.x);
+                member.putDouble("dz92",Math.floor(from.z+n%3)+.5-from.z);
+            }
             member.putInt("role74",roster[n]);member.putInt("index74",n);member.putInt("kit74",soldier.kit());team.add(member);
         }
         r.put("people",team);rows.add(r);
@@ -478,7 +517,7 @@ public final class RemoteSquads {
         if(wakeTick==l.getGameTime())return null;
         retryWake.values().removeIf(t->t<=l.getGameTime());
         int ordinary=-1;
-        var alive=new HashMap<Integer,Integer>();
+        var alive=new HashMap<Integer,int[]>();
         var budget=new SiegeWakeBudget();
         for(int n=0;n<rows.size();n++){
             int index=(wakeCursor+n)%rows.size();
@@ -493,7 +532,10 @@ public final class RemoteSquads {
             if(retryWake.containsKey(id(row)))continue;
             double d=SiegeWakeBudget.distance(observers,pos(row));
             if(d>SiegeWakeBudget.ENTER*SiegeWakeBudget.ENTER)continue;
-            budget.consider(index,d,alive.computeIfAbsent(town,k->cityAlive(l,k)),count);
+            var sides=alive.computeIfAbsent(town,k->citySides(l,k));
+            int side=row.hasUUID("owner")?1:0;
+            budget.consider(index,d,sides[side],sides[1-side],count,
+                    CampaignCitySiege.liveLimit(town),CampaignCitySiege.battle(town)!=null);
         }
         int best=budget.selected();
         if(ordinary>=0 && (best<0 || (l.getGameTime()/20&1)==0))best=ordinary;
@@ -505,30 +547,41 @@ public final class RemoteSquads {
         return row;
     }
 
-    private boolean crowded(CompoundTag row,Vec3 center){
-        for(var other:rows){
-            if(other==row || other.hasUUID("owner") || other.getInt("town")!=row.getInt("town")
-                    || other.getList("people",10).isEmpty())continue;
-            double dx=other.getDouble("x")-center.x,dz=other.getDouble("z")-center.z;
-            if(dx*dx+dz*dz<=24*24)return true;
-        }
-        return false;
+    // Same member position as SoldierLodBatch, including old waves without saved offsets.
+    private static double lineOffset(int index){
+        return ((index+1)/2)*(index%2==0?1.5:-1.5);
+    }
+    static double memberOffset(CompoundTag tag,boolean x){
+        String key=x?"dx92":"dz92";
+        int n=tag.getInt("index74");
+        double delta=tag.contains(key)?tag.getDouble(key):x?lineOffset(n):n%3;
+        return Math.max(-24,Math.min(24,delta));
+    }
+    // Live members save their pose when parked. For a newly raised virtual squad, vanilla
+    // Pos stays at the pad as the ledger marches. Neither case requires a new save flag.
+    static boolean deployed(CompoundTag tag,Vec3 center){
+        if(tag.contains("poseLod"))return true;
+        var start=tag.getList("Pos",Tag.TAG_DOUBLE);
+        return start.size()==3 && (Math.abs(start.getDouble(0)-center.x)>.01
+                || Math.abs(start.getDouble(2)-center.z)>.01);
     }
 
     private void wake(ServerLevel l,CompoundTag r){
         var people=r.getList("people",10);
         Vec3 center=pos(r);
         boolean own=r.hasUUID("owner");
-        boolean line=fieldPost(r);
         int activeTown=city(r);
-        if(activeTown>=0 && !SiegeWakeBudget.fits(cityAlive(l,activeTown),people.size()))return;
-        int town=line?r.getInt("siege92"):r.getInt("town");
-        boolean post=r.contains(POST) && !line,urban=line || !own && town>=0 && town<64;
-        var district=post?CampaignCitySiege.sectorsOf(r.getInt("siege92")):urban?CampaignCitySiege.sectorsOf(town):null;
+        if(activeTown>=0){
+            int[] sides=citySides(l,activeTown);
+            if(!SiegeWakeBudget.fits(sides[own?1:0],sides[own?0:1],people.size(),
+                    CampaignCitySiege.liveLimit(activeTown),CampaignCitySiege.battle(activeTown)!=null))return;
+        }
+        boolean urban=activeTown>=0;
+        var district=urban?CampaignCitySiege.sectorsOf(activeTown):null;
         if(urban && district==null && CampaignSavedData.get(l).enabled)return;
+        if(r.contains(POST) && !fieldPost(r) && (district==null || r.getInt(POST)<0 || r.getInt(POST)>=district.zones.size()))return;
+        var rear=district!=null?SiegeRear.snapshot(l,district,own):null;
         int cx=(int)Math.floor(center.x),cz=(int)Math.floor(center.z);
-        int sector=urban && district!=null?district.at(cx,cz):-1;
-        if(post && (district==null || r.getInt(POST)<0 || r.getInt(POST)>=district.zones.size()))return;
         // Do not wake over capacity into permanently idle units.
         if (r.hasUUID(LogisticsRosterFoot.LEASE)) {
             if (FriendGroup.countAll() + people.size() > FriendRules.ALL) return;
@@ -540,19 +593,8 @@ public final class RemoteSquads {
         var reserved=new HashSet<BlockPos>();
         var ground=new SoldierWorld(l);
         int[] floods=new int[1],why=new int[SiegeInfantry.WHY.length];
-        // Only unpositioned waves need a new centre. Reapplying a shift on each reload would cause drift.
-        int baseX=cx,baseZ=cz;
-        if(urban && !people.isEmpty() && !people.getCompound(0).contains("dx92") && crowded(r,center)){
-            double angle=id*Math.PI*(3-Math.sqrt(5));
-            for(int trial=0;trial<4;trial++,angle+=Math.PI/2){
-                int x=cx+(int)Math.round(17*Math.cos(angle)),z=cz+(int)Math.round(17*Math.sin(angle));
-                if(district!=null && district.at(x,z)!=sector)continue;
-                if(l.getChunkSource().getChunkNow(x>>4,z>>4)==null || !l.isPositionEntityTicking(new BlockPos(x,0,z)))continue;
-                baseX=x;baseZ=z;break;
-            }
-        }
         for(int step=0;step<people.size();step++){
-            int n=own && !line?people.size()-1-step:step;
+            int n=own && !urban?people.size()-1-step:step;
             var tag=people.getCompound(n);
             if(!tag.hasUUID("UUID") || l.getEntity(tag.getUUID("UUID"))!=null)return;
             SoldierMob unit=own?SoldierContent.FRIENDLY.create(l):SoldierContent.SOLDIER.create(l);
@@ -560,17 +602,25 @@ public final class RemoteSquads {
             unit.load(tag);unit.setKind(tag.getInt("role74"));
             boolean safe=false;
             boolean wedge=r.hasUUID(LogisticsRosterFoot.LEASE);
-            boolean saved=(!own || line) && tag.contains("dx92") && tag.contains("dz92");
-            int ax=saved?(int)Math.floor(center.x+Math.max(-24,Math.min(24,tag.getDouble("dx92")))):baseX;
-            int az=saved?(int)Math.floor(center.z+Math.max(-24,Math.min(24,tag.getDouble("dz92")))):baseZ;
+            boolean positioned=urban || !own && tag.contains("dx92") && tag.contains("dz92");
+            int ax=positioned?(int)Math.floor(center.x+memberOffset(tag,true)):cx;
+            int az=positioned?(int)Math.floor(center.z+memberOffset(tag,false)):cz;
+            int sector=district==null?-1:district.at(ax,az);
+            // A close encounter must keep the position already shown by the virtual roster.
+            // A completely new squad still needs a legal rear entry, even on a retry.
+            boolean local=rear!=null && deployed(tag,center) && (sector>=0 || !rear.safe(ax,az,SiegeRear.SAFE));
+            int clearance=own || rear==null || rear.playerSafe(ax,az,SiegeRear.SAFE)?SiegeRear.SAFE:SiegeRear.MIN;
             int span=urban?SiegeWakeBudget.SEARCH:49;
-            int spread=post?32:(ax==cx && az==cz?span:2*span);
-            int attempts=spread+(urban && !staged.isEmpty()?SiegeWakeBudget.AROUND:0);
+            int spread=ax==cx && az==cz?span:2*span;
+            int attempts=local?SiegeWakeBudget.LOCAL:spread+(urban && !staged.isEmpty()?SiegeWakeBudget.AROUND:0);
             for(int j=wedge?-1:0;j<attempts;j++){
                 int x,z;
                 if(j<0){
                     x=cx+SquadLayout.lateral(n);
                     z=cz+SquadLayout.forward(n);
+                }else if(local){
+                    int q=SiegeWakeBudget.localCell(j);
+                    x=ax+q%5-2;z=az+q/5-2;
                 }else if(urban && !staged.isEmpty() && j>0 && j<=SiegeWakeBudget.AROUND){
                     BlockPos leader=staged.get(0).blockPosition();
                     int q=SiegeWakeBudget.sample(j-1,true);
@@ -582,23 +632,15 @@ public final class RemoteSquads {
                     x=(attempt<span?ax:cx)+(q%side-side/2)*2;
                     z=(attempt<span?az:cz)+(q/side-side/2)*2;
                 }
-                if(post){
-                    var home=district.zones.get(r.getInt(POST));
-                    int q=Math.floorMod(j*137+n*47+id,625);
-                    x=home.x+q%25-12;z=home.z+q/25-12;
-                    if(district.at(x,z)!=r.getInt(POST))continue;
-                }else if(urban && district!=null && district.at(x,z)!=sector)continue;
+                if(rear!=null && !local && !rear.safe(x,z,clearance))continue;
+                if(district!=null && district.at(x,z)!=sector)continue;
                 var chunk=l.getChunkSource().getChunkNow(x>>4,z>>4);
                 if(chunk==null)continue;
                 int y=1+chunk.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x&15,z&15);
                 if(urban){
                     int grade=streetGrade(district,x,z,(int)Math.floor(center.y)-1);
-                    y=SiegeInfantry.streetFloor(l,ground,town,x,z,grade,y);
+                    y=SiegeInfantry.streetFloor(l,ground,activeTown,x,z,grade,y);
                     if(y==Integer.MIN_VALUE || !ground.open(x,y,z))continue;
-                }else if(post){
-                    int[] band=SoldierRoster.band(district.zones.get(r.getInt(POST)).level,y);
-                    y=band[0];while(y>=band[1] && !ground.standable(x,y,z))y--;
-                    if(y<band[1] || !ground.open(x,y,z))continue;
                 }
                 var p=new BlockPos(x,y,z);
                 if(reserved.contains(p) || !l.isPositionEntityTicking(p) || !l.getWorldBorder().isWithinBounds(p)
@@ -612,7 +654,6 @@ public final class RemoteSquads {
                         int reachable=SiegeInfantry.reach(ground,l.getGameTime(),p,floods,why);
                         if(reachable<0)return;
                         if(reachable==0)continue;
-                        if(j>=span){baseX=cx;baseZ=cz;}
                     }
                 }
                 reserved.add(p);safe=true;break;
@@ -929,13 +970,16 @@ public final class RemoteSquads {
         return CampaignCitySiege.infantryStreet(l,town,x,z,grade)+1;
     }
 
+    static Vec3 marchStep(CompoundTag r,Vec3 p){
+        if(r.contains("carrier76") || !r.contains("gx") || r.getList("people",10).isEmpty())return null;
+        Vec3 delta=new Vec3(r.getDouble("gx")-p.x,0,r.getDouble("gz")-p.z);
+        if(delta.lengthSqr()>1)for(var member:r.getList("people",10))((CompoundTag)member).remove("AtSetup92");
+        return p.add(delta.normalize().scale(Math.min(3,delta.length())));
+    }
     private static void walk(ServerLevel l, CompoundTag r, Vec3 p) {
-        if(!r.contains("carrier76") && r.contains("gx") && !r.getList("people",10).isEmpty()){
-            Vec3 delta=new Vec3(r.getDouble("gx")-p.x,0,r.getDouble("gz")-p.z);
-            if(delta.lengthSqr()>1)for(var member:r.getList("people",10))((CompoundTag)member).remove("AtSetup92");
-            Vec3 next=p.add(delta.normalize().scale(Math.min(3,delta.length())));
-            if(l.getWorldBorder().isWithinBounds(BlockPos.containing(next)))at(r,new Vec3(next.x,footHeight(l,r,next,null),next.z));
-        }
+        Vec3 next=marchStep(r,p);
+        if(next!=null && l.getWorldBorder().isWithinBounds(BlockPos.containing(next)))
+            at(r,new Vec3(next.x,footHeight(l,r,next,null),next.z));
     }
     /** During a partial wake only the live group can initiate smoke. A spent charge affects both halves. */
     private static boolean syncPostSmoke(ServerLevel l,CompoundTag r){

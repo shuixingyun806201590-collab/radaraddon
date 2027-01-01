@@ -39,6 +39,8 @@ public final class SoldierSense {
     public boolean atPeek, atOrigin = true;
     /** SOLDIER-4A: a target is actually in sight (aim) - not just an RPG soldier's old spot to shell (target may be true for that). */
     public boolean seen;
+    /** A visible, active enemy infantryman within twelve blocks during an urban battle. */
+    public boolean closeContact;
     /** SOLDIER-4A: the squad's duck (SoldierThreats NONE / AIR / BLAST; NONE when this soldier is exempt or was hit directly). */
     public int duck;
     /** SOLDIER-4A: still flat after the blast; a ducking spot (roof / cover) is known, and reached. */

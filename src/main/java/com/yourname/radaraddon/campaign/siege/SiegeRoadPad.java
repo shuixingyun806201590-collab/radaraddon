@@ -19,27 +19,51 @@ public final class SiegeRoadPad {
         }
         return true;
     }
+    public boolean rearClear(SiegeTankTown town,int x,int z){
+        if(!SiegeSpotCheck.rear(town,x,z))return false;
+        var base=town.sectors.layout.friendly;
+        if(Math.hypot(x-base.x,z-base.z)<=SiegeLayout.BASE_RADIUS+Math.hypot(rx,rz))return false;
+        for(int i=0;i<town.count();i++){
+            var point=town.sectors.zones.get(i);
+            int dx=Math.max(0,Math.abs(x-point.x)-rx),dz=Math.max(0,Math.abs(z-point.z)-rz);
+            if(dx*dx+dz*dz<=town.sectors.radius[i]*town.sectors.radius[i])return false;
+        }
+        return true;
+    }
+
     public static boolean onRoad(Integer street,int top){
         return street!=null && top!=Integer.MIN_VALUE && Math.abs((long)top-street)<=1;
     }
     /** A single raised block must not act as a pedestal. Allow a curb, but never a two-block drop. */
     public int floor(SiegeSpotPatch p,int x,int z,Integer street){
+        return floor(p,x,z,street,1,null);
+    }
+
+    private static int reject(int[] counts,int reason){
+        if(counts!=null)counts[reason]++;
+        return Integer.MIN_VALUE;
+    }
+
+    public int floor(SiegeSpotPatch p,int x,int z,Integer street,int relief,int[] counts){
         int centre=p.topAt(x,z);
-        if(!onRoad(street,centre))return Integer.MIN_VALUE;
-        int high=centre,low=centre,level=0;
+        if(centre==Integer.MIN_VALUE)return reject(counts,SiegeSpotCheck.UNLOADED);
+        if(!onRoad(street,centre))return reject(counts,SiegeSpotCheck.OFF_LEVEL);
+        int high=centre,low=centre,level=0,ceiling=Integer.MAX_VALUE;
         for(int dz=-rz;dz<=rz;dz++)for(int dx=-rx;dx<=rx;dx++){
             int y=p.topAt(x+dx,z+dz);
-            if(y==Integer.MIN_VALUE)return Integer.MIN_VALUE;
+            if(y==Integer.MIN_VALUE)return reject(counts,SiegeSpotCheck.UNLOADED);
             int i=p.index(x+dx,z+dz);
-            if(!p.solid[i] || p.ceil[i]<centre+height)return Integer.MIN_VALUE;
+            if(!p.solid[i])return reject(counts,SiegeSpotCheck.ROOF);
+            ceiling=Math.min(ceiling,p.ceil[i]);
+            if(ceiling<centre+height)return reject(counts,SiegeSpotCheck.COVERED);
             if(y>high){high=y;level=0;}
             if(y==high)level++;
             low=Math.min(low,y);
-            if(high-low>1)return Integer.MIN_VALUE;
+            if(high-low>relief)return reject(counts,SiegeSpotCheck.UNEVEN);
         }
-        if(level*2<(2*rx+1)*(2*rz+1) || !onRoad(street,high))return Integer.MIN_VALUE;
-        if(high>centre)for(int dz=-rz;dz<=rz;dz++)for(int dx=-rx;dx<=rx;dx++)
-            if(p.ceil[p.index(x+dx,z+dz)]<high+height)return Integer.MIN_VALUE;
+        if(relief==1 && !onRoad(street,high))return reject(counts,SiegeSpotCheck.OFF_LEVEL);
+        if(relief==1 && level*2<(2*rx+1)*(2*rz+1))return reject(counts,SiegeSpotCheck.UNEVEN);
+        if(ceiling<high+height)return reject(counts,SiegeSpotCheck.COVERED);
         return high;
     }
 }

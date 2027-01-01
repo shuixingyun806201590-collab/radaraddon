@@ -3,7 +3,10 @@ package com.yourname.radaraddon.campaign.soldier;
 /** Campaign ticks. Freeze the deficit at muster time so new losses wait until the next wave. */
 public final class SiegeStrength {
     public static final int SQUAD = 5, POST = 3 * SQUAD;
-    public static final long INTERVAL = 75 * 20L;
+    public static final long INTERVAL = 60 * 20L;
+    private long generation;
+    int remaining(){return queued;}
+    long generation(){return generation;}
     private long next = Long.MIN_VALUE;
     private int queued;
     private int lastLimit;
@@ -21,7 +24,7 @@ public final class SiegeStrength {
         return seconds>0 && seconds*20/interval>(seconds-1)*20/interval;
     }
     public static int enemyLimit(int ours, int enemy) {
-        return enemy <= 1 ? 0 : POST * Math.min(Math.max(1,ours),enemy);
+        return enemy <= 0 ? 0 : POST * Math.min(Math.max(1,ours),enemy);
     }
 
     public int due(long now, int alive) { return due(now,alive,POST); }
@@ -35,6 +38,7 @@ public final class SiegeStrength {
         int vacancies = Math.max(0, limit - Math.max(0,alive));
         if (now >= next || limit > lastLimit) {
             next = now + interval;
+            generation++;
             queued = vacancies;
         }
         lastLimit = limit;
