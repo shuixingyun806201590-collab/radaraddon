@@ -6,15 +6,13 @@ package com.yourname.radaraddon.dhground;
  * at a quarter of the cell (an 8-block tier: 2 blocks) while the shape stays as coarse as the cells. No game types
  * (tools/ai/test_dh_ground.py runs it as it is).
  * <p>
- * A code is one byte: the biome (an index into the tile's own palette of biome numbers, at most PALETTE) in the top five bits,
- * and what is there in the low three: ground as the biome has it, sand, snow, bare stone, or water in one of four depth bands.
- * The server works it out (biome by the generator at that place; the rest from the ground as the mesh draws it, {@link #height}); the
- * client turns it into colours.
+ * V2 stores two byte planes, one palette index and one surface material per texel. IDs 4..7 alone
+ * mean water. A one-plane tile is a legacy (5+3 bit) source, never a V2 material number.
  */
 public final class DhGroundColours {
 	/** Colour samples a cell, along either axis; samples a tile along either axis. */
 	public static final int SUB = 4, SIDE = DhGroundTile.N * SUB;
-	public static final int PALETTE = 31;
+	public static final int PALETTE = 256, SAMPLES = SIDE * SIDE;
 	public static final int GROUND = 0, SAND = 1, SNOW = 2, STONE = 3, WATER = 4;
 	/**
 	 * Invariant (Fable 11-23): the water's flat face (DhGroundMeshBuild) and what the server calls water come from this one rule,
@@ -38,6 +36,40 @@ public final class DhGroundColours {
 	public static final int BEACH = 2;
 
 	private DhGroundColours() {
+	}
+
+	/** Two planes keep either byte independently addressable without signed-short promotion. */
+	public static void put(byte[] codes, int k, int biome, int material) {
+		codes[k] = (byte) biome;
+		codes[SAMPLES + k] = (byte) material;
+	}
+
+	public static int palette(byte[] codes, int k) {
+		return codes.length == SAMPLES ? palette(codes[k]) : codes[k] & 255;
+	}
+
+	public static int kind(byte[] codes, int k) {
+		return codes.length == SAMPLES ? kind(codes[k]) : codes[SAMPLES + k] & 255;
+	}
+
+	public static boolean wet(int kind) {
+		return kind >= WATER && kind < WATER + 4;
+	}
+
+	/** Shared bounded layout tag for disk and network. Bit 9 indicates both planes. */
+	static int layout(DhGroundTile t) {
+		return t.colours == null ? 0 : 1 + t.palette.length + (t.colours.length == SAMPLES ? 0 : 512);
+	}
+
+	static int paletteSize(int layout) {
+		int size = (layout & 511) - 1;
+		if (layout != 0 && (size < 0 || size > PALETTE || (layout & ~1023) != 0))
+			throw new IllegalArgumentException("rough ground palette layout " + layout);
+		return size;
+	}
+
+	static int bytes(int layout) {
+		return (layout & 512) != 0 ? SAMPLES * 2 : SAMPLES;
 	}
 
 	public static byte code(int palette, int kind) {
@@ -258,14 +290,15 @@ public final class DhGroundColours {
 		return Double.isNaN(c) ? t.sea - 32 : c - 1;
 	}
 
-	/** Sub-samples a sample, along either axis: a sample's kind is the most of its 2 x 2 (Fable 11-23: a coarser tier's colour a downsampling, not one point). */
+	/** A colour texel has two sub-samples along each axis. */
 	public static final int SUBS = 2;
 
 	/**
 	 * The kinds of a tile's SIDE x SIDE samples (index si * SIDE + sj), from its heights: each sample's 2 x 2 sub-samples are
 	 * worked out (water below the sea; bare stone where the ground rises more than a block a block; snow is
 	 * the biome's, DhGroundMaker, 11-24, not from a height; sand up to BEACH over the sea within two samples of water; the biome's own ground otherwise) and the sample is the kind
-	 * most of them are: water if most are (half: if its middle is), else the land kind most are; water by the sub-samples' mean depth.
+	 * most of them are. Coarse local channels retain even one wet hit. Ordinary ocean and tier 0 retain the original
+	 * majority rule (ties at the centre). Only wet samples contribute to the depth band.
 	 */
 	public static int[] kinds(DhGroundTile t) {
 		int side = SIDE * SUBS, margin = 2 * SUBS + 1, wide = side + 2 * margin;
@@ -273,8 +306,8 @@ public final class DhGroundColours {
 		double[] hs = new double[wide * wide];
 		for (int a = 0; a < wide; a++) for (int b = 0; b < wide; b++) hs[a * wide + b] = height(t, (a - margin + 0.5) * step, (b - margin + 0.5) * step);
 		double[] water = DhGroundWater.local(t) ? new double[hs.length] : null;
-		if (water != null) for (int a = 0; a < wide; a++) for (int b = 0; b < wide; b++)
-			water[a * wide + b] = DhGroundWater.surface(t, (a - margin + 0.5) * step, (b - margin + 0.5) * step);
+		if (water != null) DhGroundWater.sampleGrid(t, hs, water, wide, margin, SUB * SUBS);
+		boolean preserve = t.tier > 0 && water != null;
 		int[] out = new int[SIDE * SIDE];
 		int[] count = new int[5];
 		for (int si = 0; si < SIDE; si++) {
@@ -291,10 +324,11 @@ public final class DhGroundColours {
 						wet++;
 					}
 				}
-				// water or land first, by most of the sub-samples (half and half: the sample's middle); then the land's most kind
+				// A narrow river may cross only one quarter and miss the centre completely.
 				int best;
 				int all = SUBS * SUBS;
-				if (2 * wet > all || 2 * wet == all && !Double.isNaN(DhGroundWater.surface(t, (si + 0.5) / SUB, (sj + 0.5) / SUB))) best = WATER;
+				if (preserve && wet != 0) best = WATER;
+				else if (2 * wet > all || 2 * wet == all && !Double.isNaN(DhGroundWater.surface(t, (si + 0.5) / SUB, (sj + 0.5) / SUB))) best = WATER;
 				else {
 					best = GROUND;
 					for (int k = 0; k < WATER; k++) if (count[k] > count[best]) best = k;

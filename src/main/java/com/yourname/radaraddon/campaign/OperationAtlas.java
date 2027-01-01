@@ -39,6 +39,7 @@ final class OperationAtlas {
         }
         CompoundTag t=new CompoundTag();
         t.putDouble("x",g.x0);t.putDouble("z",g.z0);t.putDouble("w",w);t.putDouble("h",h);
+        if(g.v9()) t.putIntArray("trunks",g.trunks().chart());
         t.putByteArray("image",data);return t;
     }
     private void terrain(ServerLevel l,CompoundTag out){

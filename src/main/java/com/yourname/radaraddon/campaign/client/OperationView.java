@@ -122,6 +122,16 @@ public final class OperationView {
         float dx=(float)((b-d)*width*.5/len),dy=(float)((c-a)*width*.5/len);
         quad(g,(float)a-dx,(float)b-dy,(float)a+dx,(float)b+dy,(float)c+dx,(float)d+dy,(float)c-dx,(float)d-dy,rgb);
     }
+    void trunks(GuiGraphics g) {
+        int[] lines=atlas.getCompound("relief").getIntArray("trunks");
+        for(int i=0;i+4<lines.length;i+=5) {
+            int kind=lines[i+4];
+            if(kind==1 && v.pxPerBlock<.1)continue;
+            int a=sx(lines[i]),b=sy(lines[i+1]),u=sx(lines[i+2]),w=sy(lines[i+3]);
+            if(Math.max(a,u)<x || Math.max(b,w)<y || Math.min(a,u)>x+this.w || Math.min(b,w)>y+h)continue;
+            line(g,a,b,u,w,kind>=2?0xffffc581:kind==1?0xcd89b3bd:0xb3edce92,kind>=2?1.9f:1f);
+        }
+    }
     void path(GuiGraphics g,int[] p,boolean close,int c,float pen) {
         for(int i=close?0:2;i<p.length;i+=2){
             int j=i==0?p.length-2:i-2;

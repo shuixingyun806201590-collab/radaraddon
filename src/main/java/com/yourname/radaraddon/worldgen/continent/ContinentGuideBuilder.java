@@ -135,15 +135,17 @@ public final class ContinentGuideBuilder {
 		ContinentTerrain.set(s1.guideWithoutRivers());
 		int n = s1.riverCells();
 		int[] top = new int[n];
-		java.util.concurrent.ForkJoinPool pool = new java.util.concurrent.ForkJoinPool(Math.max(1, Math.min(8, Runtime.getRuntime().availableProcessors())));
+		java.util.concurrent.ForkJoinPool pool = new java.util.concurrent.ForkJoinPool(Math.max(1, Math.min(12, Runtime.getRuntime().availableProcessors())));
 		try {
-			pool.submit(() -> IntStream.range(0, n).parallel().forEach(k -> top[k] = ground.top(s1.riverCellX(k), s1.riverCellZ(k)))).get();
+			return pool.submit(() -> {
+				IntStream.range(0, n).parallel().forEach(k -> top[k] = ground.top(s1.riverCellX(k), s1.riverCellZ(k)));
+				return finish(s1, top, ground);
+			}).get();
 		} catch (Exception e) {
-			throw new IllegalStateException("river ground sampling failed", e);
+			throw new IllegalStateException("continent survey failed", e);
 		} finally {
 			pool.shutdown();
 		}
-		return s1.finish(top);
 	}
 
 	/** The first non-land drainage cell can be behind a beach after the meander. Seek open sea
@@ -670,6 +672,10 @@ public final class ContinentGuideBuilder {
 	}
 
 	static ContinentGuide finish(Stage1 s, int[] ground) {
+		return finish(s, ground, null);
+	}
+
+	private static ContinentGuide finish(Stage1 s, int[] ground, Ground survey) {
 		Grid g = s.g;
 		int n = g.n;
 		int[] rc = s.rc;
@@ -812,6 +818,6 @@ public final class ContinentGuideBuilder {
 		}
 		reachStart[reaches.size()] = o;
 		if (s.version >= 3) ContinentHydrologyBuilder.joinLakeLevels(lakes, rx, rz, rw, rl, reachStart);
-		return new ContinentGuide(s.version, s.seed, s.xs, s.zs, g.x0, g.z0, g.nx, g.nz, (float) g.c, s.dcOut, s.ero, s.vb, s.tb, s.lift, s.slide, rx, rz, rw, rl, reachStart, lakes);
+		return new ContinentGuide(s.version, s.seed, s.xs, s.zs, g.x0, g.z0, g.nx, g.nz, (float) g.c, s.dcOut, s.ero, s.vb, s.tb, s.lift, s.slide, rx, rz, rw, rl, reachStart, lakes, null, true, survey);
 	}
 }

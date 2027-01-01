@@ -100,7 +100,8 @@ public final class DhGroundMeshBuild {
 				boolean edge = i == 0 || j == 0 || i == n || j == n;
 				double v = i < 0 || j < 0 || i > n || j > n || (sc.upgrade && edge)
 						? Double.NaN : coarseOwn(t, base, i, j, m);
-				to[k] = Double.isNaN(v) || Double.isNaN(h[k]) ? 0 : v - h[k];
+				to[k] = Double.isNaN(v) || Double.isNaN(h[k]) ? 0
+						: Math.max(-.25, Math.min(.25, v - h[k]));
 			}
 		} else {
 			for (int i = -1; i <= n + 1; i++) for (int j = -1; j <= n + 1; j++) {
@@ -109,6 +110,9 @@ public final class DhGroundMeshBuild {
 			}
 		}
 		sc.fadeArrival = was == null ? arrival : morph.arrival();
+		// Encode generated vertices in the unused positive range of UV2.x. Truth corrections use
+		// the full signed range and their own clock, even after a flight-direction reversal.
+		sc.distanceMorph = was == null && t.corners != null && band != null;
 		// (FM2-1b: the lights a step of the way from the old to the new; a step at a time, never more than 1/8 of the change)
 		double s = was == null ? 1 : Math.max(0, Math.min(1, morph.step()));
 		int[] ao = sc.ao, light = sc.light;
@@ -136,11 +140,20 @@ public final class DhGroundMeshBuild {
 			for (int j = 0; j < n; j++) {
 				int a = (i + 1) * m + j + 1, b = a + m, d = a + 1, e = a + m + 1;
 				if (!t.has(i, j) || Double.isNaN(h[a]) || Double.isNaN(h[b]) || Double.isNaN(h[d]) || Double.isNaN(h[e])) continue;
-				float xa = (float) (x0 + (double) i * c - ox), xb = (float) (x0 + (double) (i + 1) * c - ox), za = (float) (z0 + (double) j * c - oz), zb = (float) (z0 + (double) (j + 1) * c - oz);
+				boolean pair = !hardLight && was == null && t.tier >= 1 && t.tier <= 4 && j + 1 < n
+						&& (!adaptive || (DhGroundMeshSplit.cell(t,i,j,tiles) | DhGroundMeshSplit.cell(t,i,j+1,tiles)) == 0)
+						&& coplanar(t,i,j,h,w,a,b);
+				int end = j + (pair ? 2 : 1);
+				if (pair) { d++; e++; }
+				float xa = (float) (x0 + (double) i * c - ox), xb = (float) (x0 + (double) (i + 1) * c - ox), za = (float) (z0 + (double) j * c - oz), zb = (float) (z0 + (double) end * c - oz);
 				float ua = uv(t, true, i * sub, westThere, east), ub = uv(t, true, (i + 1) * sub, westThere, east);
-				float va = uv(t, false, j * sub, northThere, south), vb = uv(t, false, (j + 1) * sub, northThere, south);
+				float va = uv(t, false, j * sub, northThere, south), vb = uv(t, false, end * sub, northThere, south);
 				lights(t, sc, i, j, hardLight, band, q);
 				int la = q[0], lb = q[1], ld = q[2], le = q[3];
+				if (pair) {
+					ld = light[i*(n+1)+end];
+					le = light[(i+1)*(n+1)+end];
+				}
 				boolean oldCell = was != null && morph.was().has(i, j) && !Double.isNaN(was.h[a]) && !Double.isNaN(was.h[b]) && !Double.isNaN(was.h[d]) && !Double.isNaN(was.h[e]);
 				if (oldCell && s < 1) {
 					int[] p = was.quad;
@@ -189,6 +202,7 @@ public final class DhGroundMeshBuild {
 					verts += 6;
 				}
 				cells++;
+				if (pair) { j++; cells++; }
 			}
 		}
 		int[] faceLight = sc.faceLight;
@@ -205,6 +219,7 @@ public final class DhGroundMeshBuild {
 		for (int i = 0; i <= n && !wet; i++) for (int j = 0; j <= n && !wet; j++) wet = h[(i + 1) * m + j + 1] < DhGroundColours.waterFace(t.sea) || hw != null && hw[(i + 1) * m + j + 1] < DhGroundColours.waterFace(t.sea);
 		// (FM2-1b: a split cell may dip under the sea between its corners: its fine samples count as wet too)
 		if (!wet && adaptive) for (int k = 0; k < t.fine.edgeX.length && !wet; k++) wet = t.fine.edgeX[k] != DhGroundTile.NONE && t.fine.edgeX[k] + 1 < DhGroundColours.waterFace(t.sea);
+		if (!wet && adaptive) for (int k = 0; k < t.fine.edgeZ.length && !wet; k++) wet = t.fine.edgeZ[k] != DhGroundTile.NONE && t.fine.edgeZ[k] + 1 < DhGroundColours.waterFace(t.sea);
 		if (!wet && adaptive) for (int k = 0; k < t.fine.sub.length && !wet; k++) wet = t.fine.sub[k] != DhGroundTile.NONE && t.fine.sub[k] + 1 < DhGroundColours.waterFace(t.sea);
 		if (wet) {
 			// (at DhGroundColours.waterFace: the server's own rule for water, one constant, so the face covers exactly the ground it
@@ -219,8 +234,13 @@ public final class DhGroundMeshBuild {
 				int a = (i + 1) * m + j + 1, b = a + 1, d = a + m, e = d + 1;
 				if (!(h[a] < face || h[b] < face || h[d] < face || h[e] < face) && !(hw != null && (hw[a] < face || hw[b] < face || hw[d] < face || hw[e] < face))
 					&& !(adaptive && fineWet(t, i, j, face))) continue;
-				float xa = (float) (x0 + (double) i * c - ox), xb = (float) (x0 + (double) (i + 1) * c - ox), za = (float) (z0 + (double) j * c - oz), zb = (float) (z0 + (double) (j + 1) * c - oz);
-				float ua = uv(t, true, i * sub, westThere, east), ub = uv(t, true, (i + 1) * sub, westThere, east), va = uv(t, false, j * sub, northThere, south), vb = uv(t, false, (j + 1) * sub, northThere, south);
+				// One 32/64 m chord, never a whole tile. Leave coast, active bands and larger planet chords intact.
+				int start = j;
+				if (t.tier >= 1 && t.tier <= 2 && hw == null && j+1 < n
+						&& h[a] < face && h[b] < face && h[d] < face && h[e] < face && h[b+1] < face && h[e+1] < face
+						&& w[a]+w[b]+w[d]+w[e]+w[b+1]+w[e+1] == 0) { j++; b++; e++; }
+				float xa = (float) (x0 + (double) i * c - ox), xb = (float) (x0 + (double) (i + 1) * c - ox), za = (float) (z0 + (double) start * c - oz), zb = (float) (z0 + (double) (j + 1) * c - oz);
+				float ua = uv(t, true, i * sub, westThere, east), ub = uv(t, true, (i + 1) * sub, westThere, east), va = uv(t, false, start * sub, northThere, south), vb = uv(t, false, (j + 1) * sub, northThere, south);
 				// Mark only actual emitted water; include morph/fine-sample cells.
 				if (waterWritten != null) waterWritten[0] = true;
 				// (two triangles: 0 1 2, 2 3 0, as the quad was split)
@@ -253,6 +273,16 @@ public final class DhGroundMeshBuild {
 		CELLS.addAndGet(cells);
 		FANNED.addAndGet(fanned);
 		return verts;
+	}
+
+	// Exact shared-edge test before removing two triangles. Never merge a missing cell,
+	// a bilinear saddle, a peaked centre or a boundary touched by an adaptive template.
+	static boolean coplanar(DhGroundTile t, int i, int j, double[] h, double[] w, int a, int b) {
+		return t.has(i,j+1) && w[a]+w[a+1]+w[a+2]+w[b]+w[b+1]+w[b+2] == 0
+				&& Math.abs(h[a] + h[a+2] - 2*h[a+1]) < 1e-5
+				&& Math.abs(h[b] + h[b+2] - 2*h[b+1]) < 1e-5
+				&& Math.abs(h[a] + h[b+2] - h[a+2] - h[b]) < 1e-5
+				&& !DhGroundMeshMath.fan(t,i,j) && !DhGroundMeshMath.fan(t,i,j+1);
 	}
 
 	private static boolean plain(DhGroundTile tile) {
@@ -300,9 +330,8 @@ public final class DhGroundMeshBuild {
 				int k = (i + 1) * m + j + 1;
 				double wx = x0 + (double) i * c, wz = z0 + (double) j * c;
 				double wt = band == null ? 0 : DhGroundMeshMath.band(wx, wz, band.x0, band.x1, band.z0, band.z1, band.width);
-				// Compare immutable halo samples only. Neighbouring tiles see the same stencil.
-				if (t.corners != null && i >= 0 && i <= n && j >= 0 && j <= n)
-					fine[k] = limitPeak(fine[k], t.sea, c, base[k-m], base[k+m], base[k-1], base[k+1]);
+				// Preserve the actual sampled vertex, including unsupported sea stacks.
+				if (t.corners != null) fine[k] = preserve(base[k], fine[k]);
 				double tg = band == null ? fine[k] : coarser(t, base, i, j, m, wx, wz, band);
 				if (Double.isNaN(tg)) {
 					tg = fine[k];
@@ -310,7 +339,7 @@ public final class DhGroundMeshBuild {
 				}
 				w[k] = wt;
 				target[k] = tg;
-				h[k] = fine[k] + wt * (tg - fine[k]);
+				h[k] = preserve(base[k], fine[k] + wt * (tg - fine[k]));
 			}
 		}
 		// (AO 11-24: valleys darker by the ground's curvature, colour's blue channel; see ao())
@@ -392,11 +421,10 @@ public final class DhGroundMeshBuild {
 		out[3] = le;
 	}
 
-	// Only unsupported needles, never a continuous ridge, a shoreline or an unknown sample.
-	private static double limitPeak(double y, double sea, int cell, double a, double b, double c, double d) {
-		if (!(a > sea && b > sea && c > sea && d > sea)) return y;
-		double top = Math.max(Math.max(a, b), Math.max(c, d));
-		return Math.min(y, top + Math.max(16, cell * 2));
+	/** A generated ridge may move at most a quarter block during a tier blend.
+	 * The following distance morph has its own quarter-block allowance. */
+	static double preserve(double sample, double blended) {
+		return Double.isNaN(blended) ? sample : Math.max(sample-.25, Math.min(sample+.25, blended));
 	}
 
 	/**
@@ -408,7 +436,7 @@ public final class DhGroundMeshBuild {
 		double[] h = sc.h, w = sc.w, target = sc.target;
 		if (!fanned) return (h[a] + h[e]) / 2;
 		double wm = (w[a] + w[b] + w[d] + w[e]) / 4, own = DhGroundMeshMath.mid(t, i, j), tg = (target[a] + target[b] + target[d] + target[e]) / 4;
-		return limitPeak(Double.isNaN(tg) ? own : own + wm * (tg - own), t.sea, t.cell(), h[a], h[b], h[d], h[e]);
+		return preserve(own, own + wm * (tg-own));
 	}
 
 	/**
@@ -516,7 +544,7 @@ public final class DhGroundMeshBuild {
 			double own = u == 2 && v == 2 ? DhGroundMeshMath.mid(tt, i, j) : DhGroundMeshSplit.at(tt, f, i, j, u, v, tiles);
 			if (Double.isNaN(own)) return Double.NaN;
 			double wm = (w[ca] + w[cb] + w[cd] + w[ce]) / 4, tg = (target[ca] + target[cb] + target[cd] + target[ce]) / 4;
-			return limitPeak(Double.isNaN(tg) ? own : own + wm * (tg - own), tt.sea, tt.cell(), h[ca], h[cb], h[cd], h[ce]);
+			return preserve(own, own + wm * (tg-own));
 		}
 		double own = DhGroundMeshSplit.at(tt, f, i, j, u, v, tiles);
 		if (Double.isNaN(own)) return Double.NaN;
@@ -545,7 +573,7 @@ public final class DhGroundMeshBuild {
 			}
 		}
 		double tg = (target[e0] + target[e1]) / 2, wm = (w[e0] + w[e1]) / 2;
-		return limitPeak(Double.isNaN(tg) ? own : own + wm * (tg - own), tt.sea, tt.cell(), h[e0], h[e1], h[e0], h[e1]);
+		return preserve(own, own + wm * (tg-own));
 	}
 
 	/** The band's weight at place (u, v) of cell (i, j): its corners' (an edge middle its two ends'), as place() takes the target. */
@@ -775,7 +803,7 @@ public final class DhGroundMeshBuild {
 		}
 		light = Math.max(0, Math.min(255, light));
 		// (DhGroundMeshShader.FORMAT: position, uv, colour, normal; the normal is only read with a shader pack, SP-B)
-		bb.vertex(x, y, z).uv(u, v).color(light, (int) Math.round(255 * Math.max(0, Math.min(1, baked))), Math.max(0, Math.min(255, ao)), 128 + (int) Math.round(127 * Math.max(0, Math.min(1, band)))).normal(nx, (float) Math.sqrt(Math.max(0, 1 - nx * nx - nz * nz)), nz).uv2((int) Math.max(-8000, Math.min(8000, Math.round(dh * 4))), fadeArrival).endVertex();
+		bb.vertex(x, y, z).uv(u, v).color(light, (int) Math.round(255 * Math.max(0, Math.min(1, baked))), Math.max(0, Math.min(255, ao)), 128 + (int) Math.round(127 * Math.max(0, Math.min(1, band)))).normal(nx, (float) Math.sqrt(Math.max(0, 1 - nx * nx - nz * nz)), nz).uv2((DhGroundMeshScratch.current().distanceMorph ? 16384 : 0) + (int) Math.max(-8000, Math.min(8000, Math.round(dh * 4))), fadeArrival).endVertex();
 	}
 
 	private static void water(BufferBuilder bb, float x, float y, float z, int light, double band, float u, float v, int fadeArrival) {

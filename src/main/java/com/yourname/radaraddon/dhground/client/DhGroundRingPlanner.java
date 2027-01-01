@@ -48,12 +48,70 @@ final class DhGroundRingPlanner {
                 () -> build(x,y,z,vx,vz,sampled,from,top,cells,quota,previous,have), worker);
     }
 
+    /**
+     * Reallocate complete sibling groups rather than increasing ring radii. One rear group of
+     * four tiles pays for one forward split at the same resolution. Every tier keeps exactly
+     * its old count and atlas footprint, the quadtree cut stays complete, and no parent and
+     * child can coexist. Only the numeric planner worker allocates these bounded arrays.
+     */
+    static long[] promote(long[] keys, int from, int top, double x, double z, double vx, double vz) {
+        if (keys.length < 5 || Math.hypot(vx,vz) < DhGroundCover.FLIGHT_SPEED) return keys;
+        LongOpenHashSet cut = new LongOpenHashSet(keys);
+        long[] donors = new long[keys.length], targets = new long[keys.length], current = keys.clone();
+        boolean changed = false;
+        for (int round = 0; round < 2; round++) {
+            // Finer exchanges first, so each original leaf is split at most once per round.
+            int limit = Math.min(4,top);
+            for (int tier = from+1; tier <= limit; tier++) {
+                int dn = 0, tn = 0, n = 0;
+                var it = cut.iterator();
+                while (it.hasNext()) {
+                    long k = it.nextLong();
+                    int t = DhGroundTile.keyTier(k);
+                    if (t != tier && t != tier-1) continue;
+                    long p = t == tier ? k : DhGroundTile.parent(k);
+                    double dx = DhGroundTile.centre(tier,DhGroundTile.keyX(p)) - x;
+                    double dz = DhGroundTile.centre(tier,DhGroundTile.keyZ(p)) - z;
+                    double d2 = dx*dx+dz*dz;
+                    if (t == tier) {
+                        if (!DhGroundCover.cone(dx,dz,vx,vz)) continue;
+                        if (round == 1 && (dx*vx+dz*vz)*(dx*vx+dz*vz) < .94*d2*(vx*vx+vz*vz)) continue;
+                        current[n] = p;
+                        targets[tn++] = ((long)d2 << 32) | n++;
+                    } else {
+                        if (k != DhGroundTile.child(p,0) || dx*vx+dz*vz >= 0) continue;
+                        double near = Math.max(144, DhGroundTile.size(tier)*1.25);
+                        if (d2 < near*near || !cut.contains(DhGroundTile.child(p,1)) ||
+                                !cut.contains(DhGroundTile.child(p,2)) || !cut.contains(DhGroundTile.child(p,3))) continue;
+                        current[n] = p;
+                        donors[dn++] = (Math.min(0x7fffffffL,(long)d2) << 32) | n++;
+                    }
+                }
+                java.util.Arrays.sort(donors,0,dn);
+                java.util.Arrays.sort(targets,0,tn);
+                for (int k=0; k<Math.min(tn,dn); k++) {
+                    long old = current[(int)donors[dn-1-k]], target = current[(int)targets[k]];
+                    cut.remove(target);
+                    cut.add(old);
+                    for (int q=0; q<4; q++) {
+                        cut.remove(DhGroundTile.child(old,q));
+                        cut.add(DhGroundTile.child(target,q));
+                    }
+                    changed = true;
+                }
+            }
+        }
+        return changed ? cut.toLongArray() : keys;
+    }
+
     static Plan build(double x, double y, double z, double vx, double vz, long sampled,
                       int from, int top, int cells, boolean quota, Plan previous, LongOpenHashSet have) {
         boolean exact = previous != null && previous.x == x && previous.z == z &&
-                previous.from == from && previous.top == top && previous.cells == cells;
+                previous.from == from && previous.top == top && previous.cells == cells && previous.vx == vx && previous.vz == vz;
         double[] radius = DhGroundRings.radii(top + 1, from, cells);
         long[] keys = exact ? previous.keys : DhGroundRings.tiers(x,z,radius);
+        if (!exact && Math.hypot(vx,vz) >= DhGroundCover.FLIGHT_SPEED && from <= 2)
+            keys = promote(keys,from,top,x,z,vx,vz);
         boolean same = previous != null && previous.top == top && previous.keys.length == keys.length;
         if (same && !exact) {
             for (long k : keys) if (!previous.wanted.contains(k)) { same = false; break; }

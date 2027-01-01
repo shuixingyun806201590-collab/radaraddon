@@ -124,7 +124,15 @@ public final class DhGroundMeshMath {
 	}
 
 	/** Blocks a middle may be off the mean of its cell's four corners, on tier 0 (8-block cells), before the cell is drawn as four triangles about it; scaled with the cell. */
-	public static final double FAN_EPS = 0.5;
+	public static final double FAN_EPS = 0.375;
+
+	/** Bound the error on the diagonal actually drawn, not just on a four-corner average.
+	 * In a saddle the two differ by tens of blocks even when the centre equals the average. */
+	static boolean fanNeeded(double a, double b, double d, double e, double middle, double size) {
+		double epsilon = Math.min(2.5, FAN_EPS * size / 8.0);
+		return Math.abs(middle - (a+b+d+e)*.25) > epsilon
+				|| Math.abs(middle - (a+e)*.5) > Math.min(1.0, epsilon);
+	}
 
 	/**
 	 * Is cell (i, j) (0 to N - 1) drawn as four triangles about its middle? With corners, where its middle is more than FAN_EPS
@@ -138,7 +146,7 @@ public final class DhGroundMeshMath {
 		// (all five under the sea: the water's flat face is what is seen there, DhGroundMeshBuild)
 		double sea = t.sea + DhGroundColours.FACE_OVER;
 		if (m < sea && a < sea && b < sea && d < sea && e < sea) return false;
-		return Math.abs(m - (a + b + d + e) / 4) > FAN_EPS * t.cell() / 8.0;
+		return fanNeeded(a,b,d,e,m,t.cell());
 	}
 
 	/**

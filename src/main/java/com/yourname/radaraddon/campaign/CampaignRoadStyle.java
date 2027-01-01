@@ -1,6 +1,8 @@
 package com.yourname.radaraddon.campaign;
 
 import com.yourname.radaraddon.campaign.road.RoadKind;
+import com.yourname.radaraddon.worldgen.continent.BridgeMaterial;
+import com.yourname.radaraddon.worldgen.continent.ContinentBridgeKit;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -14,7 +16,7 @@ import net.minecraft.world.level.block.state.BlockState;
 /**
  * Block palette per biome and op kind (RD-1). Styles: DIRT (plains, forest, swamp), GRAVEL (taiga, mountains, snowy), STONE
  * (badlands, savanna, jungle approaches — stone brick with mossy/cracked wear), SAND (desert, beach). Edge columns and a
- * deterministic hash give the worn, patchy look of a used track instead of a uniform strip. Bridges are stone brick everywhere.
+ * deterministic hash give the worn, patchy look of a used track instead of a uniform strip. V9 bridges share the worldgen palette.
  */
 final class CampaignRoadStyle {
     // RD-3 round 9 (user: biome palettes "没那么普及"): snow, badlands, swamp, taiga and savanna get their own looks; STONE is the
@@ -103,13 +105,15 @@ final class CampaignRoadStyle {
      * {@code lateral} = columns from the centerline, {@code sea} = sea level (MIN_VALUE when unknown).
      */
     static BlockState block(int style, int op, int x, int y, int z, int lateral, int sea) {
+        if (op >= RoadKind.OP_BRIDGE && op < RoadKind.OPS)
+            return ContinentBridgeKit.state(BridgeMaterial.at(op - RoadKind.OP_BRIDGE));
         int r = hash(x, y, z) % 100;
         double n = patch(x, z, 7, 11) + (r - 50) / 330.0;
         int index = style >= DIRT && style <= SAVANNA ? style : DIRT;
         Block[] m = Palettes.STONE_SET[index], w = Palettes.WOOD_SET[index];
         switch (op) {
             case RoadKind.OP_CLEAR: return Blocks.AIR.defaultBlockState();
-            case RoadKind.OP_DECK: return (n > 0.82 ? m[1] : n < 0.12 ? m[2] : m[0]).defaultBlockState();
+            case RoadKind.OP_DECK: return (n > 0.82 ? m[1] : n < 0.12 ? m[2] : m[0]).defaultBlockState(); // legacy only
             case RoadKind.OP_RAIL: return m[3].defaultBlockState();
             case RoadKind.OP_POST: return m[6].defaultBlockState();
             case RoadKind.OP_LANTERN: return Blocks.LANTERN.defaultBlockState();

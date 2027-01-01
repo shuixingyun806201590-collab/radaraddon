@@ -19,6 +19,50 @@ public final class DhGroundFineSurface {
 	private final int[] cells = new int[DhGroundTile.N * DhGroundTile.N];
 	private DhGroundFineSurface() {}
 
+	// Keep this beside the thread's current colour/height sampler. One 8x8 leaf grid
+	// plus 4x4, 2x2 and the root, with no extra arrays retained by streamed tiles.
+	private final short[] peaks = new short[85];
+	private DhGroundTile peakTile;
+
+	/** Highest sampled solid block, not the top face. Cell indices refer to the base level. */
+	public static int maximum(DhGroundTile tile, int i, int j, int level) {
+		DhGroundFineSurface cache = LAST.get();
+		if (cache.peakTile != tile) cache.maxima(tile);
+		return switch (level) {
+			case 0 -> cache.peaks[8*i+j];
+			case 1 -> cache.peaks[64+4*(i>>1)+(j>>1)];
+			case 2 -> cache.peaks[80+2*(i>>2)+(j>>2)];
+			case 3 -> cache.peaks[84];
+			default -> throw new IllegalArgumentException("FarMesh maximum level " + level);
+		};
+	}
+
+	private void maxima(DhGroundTile t) {
+		DhGroundFine f = t.fine;
+		for (int i=0; i<8; i++) for (int j=0; j<8; j++) {
+			int h=t.height(i,j);
+			if (t.corners != null) h=Math.max(h,DhGroundEnvelope.max4(
+					t.corner(i,j),t.corner(i+1,j),t.corner(i,j+1),t.corner(i+1,j+1)));
+			if (f!=null) {
+				h=Math.max(h,DhGroundEnvelope.max4(f.edgeX[DhGroundFine.edgeXAt(i,j)],
+						f.edgeX[DhGroundFine.edgeXAt(i,j+1)],f.edgeZ[DhGroundFine.edgeZAt(i,j)],
+						f.edgeZ[DhGroundFine.edgeZAt(i+1,j)]));
+				if (f.split(i,j)) for(int k=0; k<4; k++) h=Math.max(h,f.sub[DhGroundFine.subAt(i,j,k)]);
+			}
+			peaks[i*8+j]=(short)h;
+		}
+		int begin=0, next=64;
+		for (int side=8; side>=2; side>>=1) {
+			int base=next;
+			for (int i=0; i<side; i+=2) for (int j=0; j<side; j+=2) {
+				int p=begin+i*side+j;
+				peaks[next++]=(short)DhGroundEnvelope.max4(peaks[p],peaks[p+1],peaks[p+side],peaks[p+side+1]);
+			}
+			begin=base;
+		}
+		peakTile=t;
+	}
+
 	public static int[] template(boolean split, int mask, boolean fan, int subFans) {
 		return split ? SPLIT[subFans] : mask == 0 && fan ? FAN : EDGE[mask];
 	}
@@ -65,7 +109,7 @@ public final class DhGroundFineSurface {
 		if (Double.isNaN(a) || Double.isNaN(b) || Double.isNaN(d) || Double.isNaN(e) || Double.isNaN(m)) return false;
 		double sea = DhGroundColours.waterFace(t.sea);
 		if (m < sea && a < sea && b < sea && d < sea && e < sea) return false;
-		return Math.abs(m - (a + b + d + e) / 4) > DhGroundMeshMath.FAN_EPS * (t.cell() / 2.0) / 8.0;
+		return DhGroundMeshMath.fanNeeded(a,b,d,e,m,t.cell()*.5);
 	}
 
 	public static final int SAMPLE = 0, DIAGONAL = 1, SUB_DIAGONAL = 16;
@@ -95,8 +139,20 @@ public final class DhGroundFineSurface {
 		int packed = cell(t, i, j);
 		if (packed == 0) return DhGroundMeshMath.surfaceAt(t, fx, fz);
 		boolean split = (packed & 1) != 0;
-		int[] tr = template(split, packed >> 1 & 15, split || DhGroundMeshMath.fan(t, i, j), packed >> 5 & 15);
 		double fu = (fx - i) * 4, fv = (fz - j) * 4;
+		if (split) {
+			// A split is four independent squares. Directly select the one triangle,
+			// avoiding a scan and three barycentric divisions per candidate.
+			int x = fu>=2 ? 2 : 0, z = fv>=2 ? 2 : 0;
+			double u=(fu-x)*.5, v=(fv-z)*.5;
+			double a=sample(t,i,j,x,z), b=sample(t,i,j,x+2,z);
+			double d=sample(t,i,j,x,z+2), e=sample(t,i,j,x+2,z+2);
+			int bit=(x>>1)+z;
+			if ((packed & (32<<bit))!=0)
+				return DhGroundMeshMath.fan(u,v,a,b,d,e,sample(t,i,j,x+1,z+1));
+			return v>=u ? a+u*(e-d)+v*(d-a) : a+u*(b-a)+v*(e-b);
+		}
+		int[] tr = template(false, packed >> 1 & 15, DhGroundMeshMath.fan(t, i, j), 0);
 		for (int q = 0; q + 5 < tr.length; q += 6) {
 			double u0 = tr[q], v0 = tr[q + 1], u1 = tr[q + 2], v1 = tr[q + 3], u2 = tr[q + 4], v2 = tr[q + 5];
 			double den = (u1 - u0) * (v2 - v0) - (u2 - u0) * (v1 - v0);

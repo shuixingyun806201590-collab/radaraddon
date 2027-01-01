@@ -23,7 +23,8 @@ final class DhGroundPartBounds {
         float x1=Float.NEGATIVE_INFINITY, y1=x1, z1=x1;
         for (int i=b.position(); i<b.limit(); i+=stride) {
             float x=b.getFloat(i), y=b.getFloat(i+4), z=b.getFloat(i+8);
-            float morph=b.getShort(i+30)==-1 ? 0 : b.getShort(i+28)/4f;
+            int code=b.getShort(i+28);
+            float morph=b.getShort(i+30)==-1 ? 0 : (code>=8192 ? code-16384 : code)/4f;
             if (!Float.isFinite(x) || !Float.isFinite(y) || !Float.isFinite(z)) return null;
             x0=Math.min(x0,x); x1=Math.max(x1,x);
             y0=Math.min(y0,Math.min(y,y+morph)); y1=Math.max(y1,Math.max(y,y+morph));

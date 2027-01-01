@@ -19,7 +19,12 @@ public final class ContinentGuide {
 	 *  once a world is created with a version, all three are frozen for it; a change bumps the version and keeps the old
 	 *  version's whole algorithm (guide, shaping, pack), not only its file reader. An unreadable version leaves a seam. */
 	public static final int DEEP_OCEAN = 9;
-	public static final int VERSION = DEEP_OCEAN;
+	public static final int VERSION = 9;
+	// A negative polygon count is impossible in the original deep-ocean v9 format.
+	private static final int TRUNK_HEADER = 0xD4524B01;
+	private final ContinentTrunkNet trunks;
+	public boolean v9() { return trunks != null; }
+	public ContinentTrunkNet trunks() { return trunks == null ? ContinentTrunkNet.EMPTY : trunks; }
 	public static final int WILDLANDS = 8;
 	public static final int ARTISAN_TREES = 7;
 	public static final int FORESTS = 6;
@@ -29,7 +34,7 @@ public final class ContinentGuide {
 	/** Geometry version belongs to this saved world, not to the installed jar. */
 	public final int version;
 	/** V2 original courses, V3 inland lakes, V4 submerged outlets. V3 and V4 share the disk layout. */
-	static boolean readable(int v) { return v == LEGACY_VERSION || v == 3 || v == 4 || v == TERRACES || v == FORESTS || v == ARTISAN_TREES || v == WILDLANDS || v == DEEP_OCEAN; }
+	static boolean readable(int v) { return v == LEGACY_VERSION || v == 3 || v == 4 || v == TERRACES || v == FORESTS || v == ARTISAN_TREES || v == WILDLANDS || v == VERSION; }
 	static final int MAGIC = 0x52434731;   // "RCG1"
 	/** River lookup bucket (blocks); the nearest point is searched in the 3 x 3 buckets around a column. */
 	public static final int BUCKET = 96;
@@ -64,6 +69,18 @@ public final class ContinentGuide {
 
 	ContinentGuide(int version, long seed, double[] xs, double[] zs, double x0, double z0, int nx, int nz, float cell, float[] coast, float[] ero,
 			float[] vb, float[] tb, float[] lift, float[] slide, float[] rx, float[] rz, float[] rw, float[] rl, int[] reachStart, ContinentLake[] lakes) {
+		this(version,seed,xs,zs,x0,z0,nx,nz,cell,coast,ero,vb,tb,lift,slide,rx,rz,rw,rl,reachStart,lakes,null,false);
+	}
+
+	ContinentGuide(int version, long seed, double[] xs, double[] zs, double x0, double z0, int nx, int nz, float cell, float[] coast, float[] ero,
+			float[] vb, float[] tb, float[] lift, float[] slide, float[] rx, float[] rz, float[] rw, float[] rl, int[] reachStart, ContinentLake[] lakes,
+			ContinentTrunkNet saved, boolean plan) {
+		this(version,seed,xs,zs,x0,z0,nx,nz,cell,coast,ero,vb,tb,lift,slide,rx,rz,rw,rl,reachStart,lakes,saved,plan,null);
+	}
+
+	ContinentGuide(int version, long seed, double[] xs, double[] zs, double x0, double z0, int nx, int nz, float cell, float[] coast, float[] ero,
+			float[] vb, float[] tb, float[] lift, float[] slide, float[] rx, float[] rz, float[] rw, float[] rl, int[] reachStart, ContinentLake[] lakes,
+			ContinentTrunkNet saved, boolean plan, ContinentGuideBuilder.Ground survey) {
 		if (!readable(version)) throw new IllegalArgumentException("unsupported continent guide version " + version);
 		this.version = version; this.lakes = lakes.clone(); this.lakeIndex = new ContinentLakeIndex(this.lakes);
 		double maxReach = 0;
@@ -103,6 +120,7 @@ public final class ContinentGuide {
 			for (int z = Math.max(0, iz0); z <= Math.min(nz - 1, iz1); z++)
 				for (int x = Math.max(0, ix0); x <= Math.min(nx - 1, ix1); x++) near[z * nx + x] = true;
 		}
+		trunks = plan && version == VERSION ? TrunkPlanner.plan(this, survey) : saved;
 	}
 
 	private int bucket(double x, double z) {
@@ -246,6 +264,7 @@ public final class ContinentGuide {
 		o.writeInt(MAGIC);
 		o.writeInt(version);
 		o.writeLong(seed);
+		if (v9()) o.writeInt(TRUNK_HEADER);
 		o.writeInt(xs.length);
 		for (int i = 0; i < xs.length; i++) { o.writeDouble(xs[i]); o.writeDouble(zs[i]); }
 		o.writeDouble(x0); o.writeDouble(z0); o.writeInt(nx); o.writeInt(nz); o.writeFloat(cell);
@@ -255,6 +274,7 @@ public final class ContinentGuide {
 		o.writeInt(reachStart.length);
 		for (int v : reachStart) o.writeInt(v);
 		if (version >= 3) { o.writeInt(lakes.length); for (ContinentLake l : lakes) l.write(o); }
+		if (v9()) trunks.write(o);
 	}
 
 	/** Reads a guide; null when the file is another version (the caller keeps that file and generates nothing new from it). */
@@ -264,6 +284,8 @@ public final class ContinentGuide {
 		if (!readable(ver)) return null;
 		long seed = in.readLong();
 		int nv = in.readInt();
+		boolean network = ver == VERSION && nv == TRUNK_HEADER;
+		if (network) nv = in.readInt();
 		if (nv < 3 || nv > 4096) throw new IOException("bad polygon size " + nv);
 		double[] xs = new double[nv], zs = new double[nv];
 		for (int i = 0; i < nv; i++) { xs[i] = in.readDouble(); zs[i] = in.readDouble(); }
@@ -293,7 +315,7 @@ public final class ContinentGuide {
 			if (rs[0] != 0 || rs[nr - 1] != np) throw new IOException("invalid river reach endpoints");
 			for (int i = 1; i < nr; i++) if (rs[i] < rs[i - 1]) throw new IOException("unordered river reaches");
 		}
-		return new ContinentGuide(ver, seed, xs, zs, x0, z0, nx, nz, cell, f[0], f[1], f[2], f[3], f[4], f[5], rx, rz, rw, rl, rs, lakes);
+		return new ContinentGuide(ver, seed, xs, zs, x0, z0, nx, nz, cell, f[0], f[1], f[2], f[3], f[4], f[5], rx, rz, rw, rl, rs, lakes, network ? ContinentTrunkNet.read(in) : null, false);
 	}
 
 	@Override

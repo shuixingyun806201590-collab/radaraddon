@@ -22,6 +22,9 @@ record MissileBlast(MunitionEventPacket packet, long born, boolean water, boolea
         while (active() && now - ACTIVE.peekFirst().born >= LIFE) ACTIVE.removeFirst();
     }
     static void add(ClientLevel world, MunitionEventPacket p, BlockPos pos, boolean loaded) {
+        if (net.minecraft.client.Minecraft.getInstance().gameRenderer.getMainCamera().getPosition()
+                .distanceToSqr(p.x(),p.y(),p.z()) < 256*256)
+            com.yourname.radaraddon.weather.client.WonderAtmosphereClient.combat();
         boolean water = loaded && (world.getFluidState(pos).is(FluidTags.WATER)
                 || world.getFluidState(pos.below()).is(FluidTags.WATER));
         boolean dust = !loaded || !world.isEmptyBlock(pos) || !world.isEmptyBlock(pos.below());

@@ -78,7 +78,7 @@ final class FrontGround {
                     int m=FrontPlan.center(e,k,side,0),x=e.x(k,m),z=e.z(k,m);
                     if(!FrontSurvey.inDistrict(d,cd,e,side,x,z)){good=false;break;}
                     if(guide==null)continue;
-                    if(guide.coast(x,z)<24 || guide.slide(x,z)>4 || guide.lift(x,z)>36 ||
+                    if(guide.trunks().reserved(x,z,25) || guide.coast(x,z)<24 || guide.slide(x,z)>4 || guide.lift(x,z)>36 ||
                             guide.water(x,z,water) && water[0]<10){good=false;break;}
                     score+=Math.abs(guide.lift(x,z))*.5-3*guide.erosion(x,z);
                 }

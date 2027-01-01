@@ -219,7 +219,8 @@ public final class CampaignRailLines {
 
     // Join different connected components. A failed or explicitly undone pair stays excluded.
     private static void newLines(ServerLevel l, CampaignCityData cd, CampaignRailData rd) {
-        if (rd.lines.size() >= MAX_LINES) return;
+        // The native backbone already spans the continent. Keep manual lines and their undo journals.
+        if (CampaignTrunkRoads.active() || rd.lines.size() >= MAX_LINES) return;
         int n = CampaignCityData.SLOTS;
         int[] group = new int[n];
         for (int i=0; i<n; i++) group[i]=i;
@@ -291,8 +292,8 @@ public final class CampaignRailLines {
         RailTerrain fine = terrain(l, railTerrain(l), d, cd, ln, blocked, roads);
         int[] e = ln.ends;
         CityRailLine.Keep keep = keepOut(cd);
+        RailParams p = params();
         return CompletableFuture.supplyAsync(() -> {
-            RailParams p = params();
             StringBuilder why = new StringBuilder();
             RailBuild route = new RailPlanner(coarse, p, null).link(e[0], e[1], e[2], e[3], e[4], e[5], e[6], e[7], why);
             if (route == null) return new Object[]{null, null, why.toString()};
@@ -338,6 +339,8 @@ public final class CampaignRailLines {
 
     static RailParams params() {
         RailParams p = new RailParams();
+        var guide = com.yourname.radaraddon.worldgen.continent.ContinentTerrain.guide();
+        p.legacyBridges = guide != null && !guide.v9();
         p.track = CityStation.TRACK_BLOCK;
         p.flatCrossings = true;   // CITY-28: a level crossing level over the road's paving, else a bridge over it
         p.overbridge = true;
@@ -417,6 +420,9 @@ public final class CampaignRailLines {
                 for (; list != null && w.in < list.length - 1; w.in++) {
                     if (looked++ >= VERIFY_PER_TICK || (looked & 63) == 0 && System.nanoTime() - t0 > TICK_NANOS) return;   // on next tick
                     int i = list[1 + w.in], x = cw.ox[i], y = cw.oy[i], z = cw.oz[i];
+                    if(CampaignTrunkRoads.net().reserved(x,z,1)){
+                        w.blockedSome|=w.blocked.add(CityPlan.cell(x,z));continue;
+                    }
                     boolean keep = ground.classify(x,y,z) == RoadGroundProbe.KEEP;
                     String name = cw.plan.palette.get(cw.oid[i]);
                     if (!keep && !name.startsWith(CityStation.TRACK_BLOCK+"[")) continue;
@@ -489,8 +495,9 @@ public final class CampaignRailLines {
                 RailTerrain t = terrain(l, railTerrain(l), d, cd, ln, blocked, new CampaignRailRoads(l));
                 List<int[]> nodes = ln.route();
                 CityRailLine.Keep keep = keepOut(cd);
+                RailParams p = params();
                 w.future = CompletableFuture.supplyAsync(() -> {
-                    RailBuild b = new RailPlanner(t, params(), null).buildLevelled(nodes);
+                    RailBuild b = new RailPlanner(t, p, null).buildLevelled(nodes);
                     return indexed(b,keep);
                 }, CampaignCityBuild.pool());
                 return 0;

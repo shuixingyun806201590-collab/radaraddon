@@ -35,6 +35,7 @@ public final class WeatherAtmosphere {
     public static float rain() { return rain; }
     public static float storm() { return storm; }
     public static float shelter() { return shelter; }
+    public static float valleyMist() { return WonderAtmosphereClient.mist(); }
 
     static void reset() {
         sampled = false;

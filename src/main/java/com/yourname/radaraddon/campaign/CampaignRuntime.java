@@ -312,13 +312,24 @@ public final class CampaignRuntime {
         double minimum=pac?NodeSpacing.minimum(d.layout==CampaignSingleZone.LAYOUT_SINGLE,region.x,region.z):0;
         double best=-1,bx=0,bz=0;
         double cx=(f%2==0?-1:1)*10000,cz=(f<2?-1:1)*10000;
+        var trunks=CampaignTrunkRoads.net();
         for(int attempt=0;attempt<8;attempt++){
             double x,z;if(d.layout==CampaignSingleZone.LAYOUT_SINGLE){CampaignRegion zone=d.regions.get(f);double[] p=CampaignSingleZone.sample(zone.x,zone.z,r,CampaignSingleZone.SAMPLE_TRIES);if(p==null)continue;x=p[0];z=p[1];} // card v3: inside, 384 from the border (sea band) // ZONE-1: anywhere in the zone polygon
             else{double a=r.nextDouble()*Math.PI*2,rad=1800+r.nextDouble()*2200;x=cx+Math.cos(a)*rad;z=cz+Math.sin(a)*rad;}
+            if(!coast && attempt<5 && !trunks.lines().isEmpty()) {
+                var road=trunks.roadNear((int)x,(int)z,900);
+                if(road!=null) {
+                    double t=road.projection(x,z),dx=road.x1()-road.x0(),dz=road.z1()-road.z0();
+                    double side=(140+24*attempt)/Math.hypot(dx,dz);
+                    x=road.x0()+dx*t+dz*side; z=road.z0()+dz*t-dx*side;
+                }
+            }
+            if(trunks.reserved((int)x,(int)z,32))continue;
             double sx=Math.floor(x),sz=Math.floor(z),score=spacing(d,self,sx,sz,minimum);
             if(score<=best||RoadTargets.excludes(l,(int)sx,(int)sz,pac?(int)Math.ceil(d.config.get("threat_pac"))+128:250))continue;
             if(CampaignTerrain.protectedArea(l,x,z)||!d.regions.get(f).contains(x,z)||StrikeZoneOps.blocked(l,x,z)||!StrikeZoneOps.isLand(l,x,z)||CampaignNuke.ruined(d,x,z))continue;
-            if(l.players().stream().anyMatch(p->{Vec3 pp=CampaignIntel.playerPos(p);return Math.hypot(pp.x-x,pp.z-z)<2500;}))continue;
+            double px=x,pz=z;
+            if(l.players().stream().anyMatch(p->{Vec3 pp=CampaignIntel.playerPos(p);return Math.hypot(pp.x-px,pp.z-pz)<2500;}))continue;
             if(!CampaignTerrain.dry(l,x,z))continue; // marsh/shallows counted as land and left nodes stuck on site_water
             if(coast&&!CampaignTerrain.nearSea(l,x,z))continue;
             best=score;bx=sx;bz=sz;

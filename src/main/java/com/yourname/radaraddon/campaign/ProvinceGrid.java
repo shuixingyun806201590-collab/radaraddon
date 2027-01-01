@@ -56,6 +56,7 @@ final class ProvinceGrid {
             if(cur<0)continue;
             int id=sites[cur],radius=sites[cur+3];
             boolean city=best<=radius*(double)radius;
+            if(!city && guide!=null && guide.trunks().reserved(px,pz,6))continue;
             if(!city && (guide!=null && (guide.coast(px,pz)<0 || guide.water(px,pz,water)&&water[0]<0)
                     || difficult.test(px,pz)))continue;
             district[k]=(byte)id;land.set(k);total[id]++;

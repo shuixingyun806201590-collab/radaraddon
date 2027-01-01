@@ -6,6 +6,7 @@ import com.yourname.radaraddon.destruction.WeaponDestructionService;
 import com.yourname.radaraddon.vs2.VS2ShipOps;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import com.yourname.radaraddon.worldgen.continent.WonderLayout;
+import com.yourname.radaraddon.worldgen.continent.TrunkFlightEnvelope;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
@@ -47,6 +48,12 @@ final class CampaignFlightClearance {
         // Terrain is bounded by build height. Airspace above it remains valid for an existing VS hull.
         double high=WonderLayout.corridor(l,p.x,p.z,dx,dz);
         if(high>0)floor=Math.max(floor,Math.min(l.getMaxBuildHeight()+48,high));
+        // Keep the near and immediate recovery checks alive when the bridge is still unstreamed.
+        var net=TrunkFlightEnvelope.net(l);
+        int tower=TrunkFlightEnvelope.ahead(net,p.x,p.z,dx,dz,208);
+        if(tower!=Integer.MIN_VALUE)near=Math.max(near,tower+37);
+        int here=net.clearance((int)Math.floor(p.x),(int)Math.floor(p.z),16);
+        if(here!=Integer.MIN_VALUE)contact=Math.max(contact,here+17);
         var chunks=l.getChunkSource();
         for(int step:STEPS)for(int side=-10;side<=10;side+=10){
             int x=(int)Math.floor(p.x+dx*step-dz*side),z=(int)Math.floor(p.z+dz*step+dx*side);

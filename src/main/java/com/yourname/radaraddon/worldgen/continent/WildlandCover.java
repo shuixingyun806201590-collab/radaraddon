@@ -18,6 +18,7 @@ final class WildlandCover {
     private final WorldGenRegion region;
     private final ChunkAccess chunk;
     private final long seed;
+    private final boolean v9;
     private final int bx, bz;
     private final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
     private final Scratch scratch;
@@ -27,12 +28,13 @@ final class WildlandCover {
     private int count, feature = -1;
     private boolean changed;
 
-    WildlandCover(WorldGenRegion region, ChunkAccess chunk, int bx, int bz, long seed) {
+    WildlandCover(WorldGenRegion region, ChunkAccess chunk, int bx, int bz, ContinentGuide guide) {
         this.region = region;
         this.chunk = chunk;
         this.bx = bx;
         this.bz = bz;
-        this.seed = seed;
+        this.seed = guide.seed;
+        this.v9 = guide.v9();
         scratch = Scratch.take();
         ground = scratch.ground;
         decisions = scratch.decisions;
@@ -82,7 +84,7 @@ final class WildlandCover {
         if (!temperate(i,y)) return;
         int x = bx + (i & 15), z = bz + (i >> 4);
         boolean forest = biomes[(i >> 2 & 3) | (i >> 4 & 12)] == 2;
-        int sample = WildlandField.survey(seed,x,z,forest);
+        int sample = v9 ? WildlandField.meadow(seed,x,z,forest) : WildlandField.survey(seed,x,z,forest);
         ground[i] = (short)y;
         if ((sample & 4095) == 0) return;
         if ((sample & 0xf00) != 0 && (feature < 0 || sample > decisions[feature])) feature = i;

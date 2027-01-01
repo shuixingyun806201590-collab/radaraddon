@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.radar;
 
 import com.yourname.radaraddon.RadarSeaMask;
+import com.yourname.radaraddon.worldgen.continent.TrunkFlightEnvelope;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
@@ -14,7 +15,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * 雷达地物遮挡：只读<strong>已加载</strong>柱的 heightmap。未加载当海面，
+ * 雷达地物遮挡：只读<strong>已加载</strong>柱的 heightmap。未加载仅读已见高程及 V9 路基和海角的确定性下界，
  * 禁止 {@code getBaseHeight}/WORLD_SURFACE_WG（专用服会造假山挡住岸基火控，还卡 tick）。
  * <p>
  * 刀刃衍射：山脊刚挡住是弱回波，钻进阴影才从搜索/锁定里拿掉。
@@ -153,7 +154,7 @@ public final class RadarTerrainLos {
     /** Loaded-chunk height for the sensor core. Unloaded stays unknown at the caller. */
     public static int sampleLoadedHeight(Level level, double x, double z, int sea) {
         if (level == null) return Integer.MIN_VALUE;
-        if (looksShipyard(new Vec3(x, sea, z))) return Integer.MIN_VALUE;
+        if (Math.abs(x) > SHIPYARD_ABS || Math.abs(z) > SHIPYARD_ABS) return Integer.MIN_VALUE;
         int gx = Mth.floor(x);
         int gz = Mth.floor(z);
         var chunk = level.getChunkSource().getChunkNow(gx >> 4, gz >> 4);
@@ -161,13 +162,12 @@ public final class RadarTerrainLos {
         return columnHeight(level, x, z, sea, level.getGameTime());
     }
 
-    /** AI look-ahead: live column, else last seen atlas. Still unknown if never sampled. */
+    /** Flight hints include predicted tower envelopes even when the cached radar cell is at sea level. */
     public static int sampleHintHeight(Level level, double x, double z, int sea) {
-        int live = sampleLoadedHeight(level, x, z, sea);
-        if (live != Integer.MIN_VALUE) return live;
-        if (level == null) return Integer.MIN_VALUE;
-        int seen = SeenTerrainAtlas.peek(SeenTerrainAtlas.dimKey(level), x, z);
-        return seen;
+        if (level == null || Math.abs(x) > SHIPYARD_ABS || Math.abs(z) > SHIPYARD_ABS) return Integer.MIN_VALUE;
+        int seen = sampleLoadedHeight(level, x, z, sea);
+        if (seen == Integer.MIN_VALUE) seen = SeenTerrainAtlas.peek(SeenTerrainAtlas.dimKey(level), x, z);
+        return TrunkFlightEnvelope.height(TrunkFlightEnvelope.guide(level), Mth.floor(x), Mth.floor(z), seen, sea, true);
     }
 
     private static int columnHeight(Level level, double x, double z, int sea, long gameTime) {
@@ -187,7 +187,8 @@ public final class RadarTerrainLos {
         }
         if (level instanceof ServerLevel) {
             int seen = SeenTerrainAtlas.peek(SeenTerrainAtlas.dimKey(level), gx, gz);
-            if (seen != Integer.MIN_VALUE) return seen;
+            int estimate = TrunkFlightEnvelope.height(TrunkFlightEnvelope.guide(level), gx, gz, seen, sea, false);
+            if (estimate != Integer.MIN_VALUE) return estimate;
         }
         return sea;
     }

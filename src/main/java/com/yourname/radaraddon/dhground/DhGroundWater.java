@@ -65,6 +65,34 @@ public final class DhGroundWater {
 		return out;
 	}
 
+	/**
+	 * Coarse centre hits surrounded by dry banks otherwise form separate diamonds. Request the actual
+	 * shared edge samples through the existing adaptive lattice, including the neighbour ring so both
+	 * tiles agree. Do not change a supplied split, any measured column or the ordinary sea-only path.
+	 */
+	static DhGroundFine channelSplits(DhGroundTile t, short[] cw, short[] hw) {
+		DhGroundFine old = t.fine;
+		if (t.tier == 0 || t.heightFrom != null || t.cornerFrom != null) return old;
+		int n = DhGroundTile.N, row = DhGroundTile.CORNERS;
+		DhGroundFine out = old;
+		for (int i = -1; i <= n; i++) for (int j = -1; j <= n; j++) {
+			int m = DhGroundTile.at(i, j), level = hw[m];
+			if (level == t.sea - 1 || t.heights[m] == DhGroundTile.NONE || level <= t.heights[m]
+					|| old != null && old.split(i, j)) continue;
+			int a = (i + 1) * row + j + 1;
+			boolean sw = cw[a] == DhGroundTile.NO_WATER, nw = cw[a + 1] == DhGroundTile.NO_WATER;
+			boolean ne = cw[a + row + 1] == DhGroundTile.NO_WATER, se = cw[a + row] == DhGroundTile.NO_WATER;
+			if (!(sw && nw || nw && ne || ne && se || se && sw)) continue;
+			if (out == old) out = old == null ? new DhGroundFine(new boolean[DhGroundFine.F * DhGroundFine.F],
+					DhGroundFine.filled(n * (n + 1)), DhGroundFine.filled(n * (n + 1)), DhGroundFine.filled(4 * n * n))
+					: new DhGroundFine(old.split.clone(), old.edgeX.clone(), old.edgeZ.clone(), old.sub.clone());
+			out.split[m] = true;
+			if (i >= 0 && j >= 0 && i < n && j < n) for (int k = 0; k < 4; k++)
+				out.sub[DhGroundFine.subAt(i, j, k)] = (short) DhGroundFine.guessSub(t, i, j, k);
+		}
+		return out;
+	}
+
 	/** Water triangles for one cell, written as x,y,z triples; returns the number of vertices. */
 	public static int vertices(DhGroundTile t, int i, int j, double[] out) {
 		if (out.length < VERTEX_DOUBLES) throw new IllegalArgumentException("water vertex buffer");
@@ -81,6 +109,23 @@ public final class DhGroundWater {
 			if (f.hasEdgeX(i, j + 1) && edge(v, 6, i + 0.5, j + 1, f.waterX, f.edgeX, DhGroundFine.edgeXAt(i, j + 1))) edges |= 2;
 			if (f.hasEdgeZ(i + 1, j) && edge(v, 7, i + 1, j + 0.5, f.waterZ, f.edgeZ, DhGroundFine.edgeZAt(i + 1, j))) edges |= 4;
 			if (f.hasEdgeX(i, j) && edge(v, 8, i + 0.5, j, f.waterX, f.edgeX, DhGroundFine.edgeXAt(i, j))) edges |= 8;
+		}
+		// An observation may drop the prediction's fine lattice. Join adjacent wet middles only
+		// on unsampled edges where the drawn ground already admits the interpolated water level.
+		if (t.tier > 0 && t.heightWater != null && edges != 15 && !Double.isNaN(v[18])
+				&& v[18] != DhGroundColours.waterFace(t.sea) && i >= 0 && j >= 0 && i < DhGroundTile.N && j < DhGroundTile.N) {
+			for (int side = 0; side < 4; side++) {
+				int a = side * 4, b = (side + 1 & 3) * 4;
+				if ((edges & 1 << side) != 0 || !Double.isNaN(v[a + 2]) || !Double.isNaN(v[b + 2])) continue;
+				int x = i + (side == 0 ? -1 : side == 2 ? 1 : 0);
+				int z = j + (side == 1 ? 1 : side == 3 ? -1 : 0);
+				int water = middleTop(t, x, z);
+				if (water == DhGroundTile.NO_WATER || water == t.sea - 1 || water <= t.height(x, z)) continue;
+				double y = (v[18] + face(water)) * 0.5, ground = (v[a + 3] + v[b + 3]) * 0.5;
+				if (y <= ground) continue;
+				node(v, side + 5, (v[a] + v[b]) * 0.5, (v[a + 1] + v[b + 1]) * 0.5, y, ground);
+				edges |= 1 << side;
+			}
 		}
 		// Full flat water stays two triangles, preserving the ordinary ocean geometry budget.
 		boolean flat = !Double.isNaN(v[2]), any = false;
@@ -157,6 +202,33 @@ public final class DhGroundWater {
 		if (fz == DhGroundTile.N) j--;
 		double[] out = QUERY.get();
 		int n = vertices(t, i, j, out);
+		return covered(out, n, fx, fz, ground);
+	}
+
+	/** Same triangles as surface(), once per cell including its halo, reusing the colour pass's exact ground. */
+	static void sampleGrid(DhGroundTile t, double[] heights, double[] water, int wide, int margin, int stride) {
+		double[] out = QUERY.get();
+		double step = 1.0 / stride;
+		for (int i = -1; i <= DhGroundTile.N; i++) for (int j = -1; j <= DhGroundTile.N; j++) {
+			int n = vertices(t, i, j, out);
+			int x = margin + i * stride, z = margin + j * stride;
+			int endX = Math.min(x + stride, wide), endZ = Math.min(z + stride, wide);
+			for (int a = Math.max(x, 0); a < endX; a++) {
+				int start = a * wide + Math.max(z, 0), end = a * wide + endZ;
+				if (n == 0) {
+					java.util.Arrays.fill(water, start, end, Double.NaN);
+					continue;
+				}
+				double fx = (a - margin + 0.5) * step;
+				for (int k = start; k < end; k++) {
+					double fz = (k - a * wide - margin + 0.5) * step;
+					water[k] = covered(out, n, fx, fz, heights[k] + 1);
+				}
+			}
+		}
+	}
+
+	private static double covered(double[] out, int n, double fx, double fz, double ground) {
 		for (int k = 0; k < n * 3; k += 9) {
 			double ax = out[k], az = out[k + 2], bx = out[k + 3], bz = out[k + 5], cx = out[k + 6], cz = out[k + 8];
 			double den = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz);

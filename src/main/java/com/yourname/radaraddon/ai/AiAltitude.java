@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.ai;
 
 import com.yourname.radaraddon.deadlystrike.FoxGuideLog;
+import com.yourname.radaraddon.worldgen.continent.TrunkFlightEnvelope;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.Vec3;
 
@@ -67,6 +68,9 @@ public final class AiAltitude {
 			}
 		}
 		double floor = BvrAirSteer.floorY(sl, own.x, own.z, nx, nz);
+		// The sparse live-height samples can straddle a narrow tower at speed.
+		int structure = TrunkFlightEnvelope.ahead(TrunkFlightEnvelope.net(sl), own.x, own.z, nx, nz, 224);
+		floor = Math.max(floor, structure + 1 + BvrAirSteer.TERRAIN_PAD);
 		return own.y < floor + LOW;
 	}
 

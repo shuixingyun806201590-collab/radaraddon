@@ -1,11 +1,14 @@
 package com.yourname.radaraddon.campaign.road;
 
+import com.yourname.radaraddon.worldgen.continent.BridgeMaterial;
+
 /** Per-waypoint road kind and per-block construction op kinds (RD-1). Plain constants: serialized as bytes. */
 public final class RoadKind {
     private RoadKind() {}
 
     // waypoint kinds
-    public static final byte GROUND = 0, CUT = 1, FILL = 2, CAUSEWAY = 3, BRIDGE = 4, VIADUCT = 5, GAP = 6, APRON = 7;
+    public static final byte GROUND = 0, CUT = 1, FILL = 2, CAUSEWAY = 3, BRIDGE = 4, VIADUCT = 5, GAP = 6, APRON = 7,
+            CANYON = 8, STRAIT = 9; // STRAIT tags the wider columns of an H2 in memory
 
     // construction op kinds (RoadSection → builder palette)
     public static final int OP_SURFACE = 0, OP_SURFACE_EDGE = 1, OP_SHOULDER = 2, OP_FILL = 3, OP_WALL = 4, OP_CLEAR = 5,
@@ -29,11 +32,12 @@ public final class RoadKind {
             OP_SURFACE_TOWN = 25, OP_SURFACE_WILD = 26, OP_TOPSOIL = 27, OP_VERGE_PLANT = 28, OP_LAMP_POST = 29, OP_SIGN = 30,
             OP_NAV_LIGHT = 34, OP_BEACON = 35, OP_TOWER = 36, OP_BENCH = 37, OP_HAY = 41, OP_CAULDRON = 42, OP_PAD = 43, OP_RETAIN = 44,
             OP_SANDBAG = 45, OP_BOOTH = 46, OP_ROOF = 47, OP_FLAG = 48;
-    public static final int OPS = 49;
-    public static final String[] OP_NAMES = {"surface", "edge", "shoulder", "fill", "wall", "clear", "deck", "rail", "pier", "drain", "post", "lantern",
+    public static final int OP_BRIDGE = 49;
+    public static final String[] OP_NAMES = BridgeMaterial.append(new String[]{"surface", "edge", "shoulder", "fill", "wall", "clear", "deck", "rail", "pier", "drain", "post", "lantern",
             "stair-n", "stair-e", "stair-s", "stair-w", "slab", "lining", "portal", "trim", "light", "chord", "web", "girder", "step",
             "town", "wild", "topsoil", "verge-plant", "lamp-post", "sign-n", "sign-e", "sign-s", "sign-w", "nav-light", "beacon", "tower",
-            "bench-n", "bench-e", "bench-s", "bench-w", "hay", "cauldron", "pad", "retain", "sandbag", "booth", "roof", "flag"};
+            "bench-n", "bench-e", "bench-s", "bench-w", "hay", "cauldron", "pad", "retain", "sandbag", "booth", "roof", "flag"}, false);
+    public static final int OPS = OP_NAMES.length;
 
     /** Pavement ops (the drivable surface). */
     public static boolean pavement(int op) {
@@ -47,7 +51,7 @@ public final class RoadKind {
     }
 
     public static boolean elevated(byte k) {
-        return k == BRIDGE || k == VIADUCT;
+        return k == BRIDGE || k == VIADUCT || k == CANYON || k == STRAIT;
     }
 
     public static boolean built(byte k) {
@@ -57,7 +61,7 @@ public final class RoadKind {
     public static String name(byte k) {
         return switch (k) {
             case GROUND -> "ground"; case CUT -> "cut"; case FILL -> "fill"; case CAUSEWAY -> "causeway"; case BRIDGE -> "bridge";
-            case VIADUCT -> "viaduct"; case GAP -> "gap"; case APRON -> "apron"; default -> "?" + k;
+            case VIADUCT -> "viaduct"; case CANYON -> "canyon"; case STRAIT -> "strait"; case GAP -> "gap"; case APRON -> "apron"; default -> "?" + k;
         };
     }
 }

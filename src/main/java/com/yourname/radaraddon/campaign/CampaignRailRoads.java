@@ -16,10 +16,12 @@ final class CampaignRailRoads {
 
     CampaignRailRoads(ServerLevel l) {
         for (var graph : CampaignRoadData.get(l).graphs) if (graph != null)
-            for (var edge : graph.edges) if (edge.usable()) edges.add(edge.copyMeta());
+            for (var edge : graph.edges) if (edge.usable() && edge.id<com.yourname.radaraddon.campaign.road.TrunkRoadGraph.NATIVE) edges.add(edge.copyMeta());
     }
 
+    private final com.yourname.radaraddon.worldgen.continent.ContinentTrunkNet trunks=CampaignTrunkRoads.net();
     private int value(int x, int z) {
+        if(trunks.reserved(x,z,3))return Integer.MAX_VALUE;
         if (columns == null) {
             columns = new Long2IntOpenHashMap();
             columns.defaultReturnValue(Integer.MIN_VALUE);

@@ -97,6 +97,8 @@ public final class ContinentGenerationSurface {
         if (snapshot == null || chunk.getStatus().isOrAfter(ChunkStatus.FEATURES)) return false;
         // Both passes must run. ProtoChunk only maintains the maps associated with its current status.
         boolean changed = WonderSurface.finish(chunk, snapshot) | fillWater(chunk, snapshot);
+        if (snapshot.guide() != null && snapshot.guide().v9())
+            changed |= TrunkSurface.place(chunk,snapshot.guide());
         if (changed) Heightmap.primeHeightmaps(chunk, EnumSet.of(Heightmap.Types.WORLD_SURFACE_WG,
                 Heightmap.Types.OCEAN_FLOOR_WG, Heightmap.Types.WORLD_SURFACE));
         return changed;

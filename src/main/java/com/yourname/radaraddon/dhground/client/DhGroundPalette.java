@@ -6,6 +6,25 @@ package com.yourname.radaraddon.dhground.client;
  * instead of constants spread about. Off (meshArt false): the colours as before. Top-level (project rule); no state.
  */
 final class DhGroundPalette {
+	// IDs 8..51 are baked into the existing RGB plane before upload. Alpha remains hill shading.
+	private static final int[] MATERIAL = {
+		0x827e78, 0x352e3a, 0x484756, 0x514e59, // ANDESITE, BLACKSTONE, BASALT, SLATE
+		0x5f5e60, 0x737569, 0xd9d7d0, 0xb8b5ae, // ASH, TUFF, CALCITE, CHALK
+		0x9abbda, 0x7ca7cd, 0xe7ebee, 0xae5d31, // ICE, BLUE_ICE, SNOWFIELD, RUST
+		0x9c5230, 0x975540, 0xb38139, 0xccb7a4, // OCHRE, DANXIA, GOLD, SALT
+		0x61453a, 0xc8b889, 0x926852, 0x984b2b, // CLAY, SANDSTONE, GRANITE, MAGMA
+		0x637448, 0x737864, 0x749451, 0x84644f, // MOSS, LICHEN, GRASS, ROOTS
+		0x51494a, 0x614b39, 0x536d3d, 0x344e33, // MUD, BARK, LEAF, CANOPY
+		0x3c5b4c, 0x937575, 0x8368a6, 0x497a73, // NEEDLES, AZALEA, AMETHYST, PRISMARINE
+		0xb5c8bf, 0x292338, 0x965456, 0x778385, // PEARL, OBSIDIAN, ROSE, KARST
+		0x888680, 0x3d414a, 0x716951, 0x697c76, // MORAINE, CAPE, DELTA, BLUE_FLOWERS
+		0x928644, 0x817163, 0x393c40, 0x6e655e, // YELLOW_FLOWERS, HEATHER, ASPHALT, BALLAST
+	};
+
+	static int material(int id) {
+		return id >= 8 && id - 8 < MATERIAL.length ? MATERIAL[id - 8] : STONE;
+	}
+
 	private DhGroundPalette() {
 	}
 

@@ -192,7 +192,7 @@ public final class DhGroundSplit {
 		double a = h.applyAsInt(x0, z0), b = h.applyAsInt(x0 + cell, z0), d = h.applyAsInt(x0, z0 + cell), e = h.applyAsInt(x0 + cell, z0 + cell), m = h.applyAsInt(x0 + 2 * q, z0 + 2 * q);
 		// (a cell with no ground at a corner or its middle (the void): never split)
 		if (a == DhGroundTile.NONE || b == DhGroundTile.NONE || d == DhGroundTile.NONE || e == DhGroundTile.NONE || m == DhGroundTile.NONE) return false;
-		boolean fan = Math.abs(m - (a + b + d + e) / 4) > DhGroundMeshMath.FAN_EPS * cell / 8.0;
+		boolean fan = DhGroundMeshMath.fanNeeded(a,b,d,e,m,cell);
 		boolean land = false, water = false;
 		for (int u = 0; u <= 4; u++) for (int v = 0; v <= 4; v++) {
 			boolean corner = (u == 0 || u == 4) && (v == 0 || v == 4);

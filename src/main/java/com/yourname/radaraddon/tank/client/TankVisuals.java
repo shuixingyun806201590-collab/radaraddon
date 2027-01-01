@@ -104,6 +104,8 @@ public final class TankVisuals {
         Vec3 at=e.position();
         double d=mc.gameRenderer.getMainCamera().getPosition().distanceTo(at);
         if(!Double.isFinite(d) || !Double.isFinite(e.dir().lengthSqr())) return;
+        if(d < 192 && !e.event().equals("vent"))
+            com.yourname.radaraddon.weather.client.WonderAtmosphereClient.combat();
         if(!e.event().equals("trace")) TankAudio.receive(e,d);
         if(explosive(e)) {
             var fx=BlastProfile.of(e.caliber());

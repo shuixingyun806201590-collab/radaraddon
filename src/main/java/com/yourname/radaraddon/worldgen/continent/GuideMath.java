@@ -63,30 +63,33 @@ final class GuideMath {
 		static final double OCT_SCALE = 1.13;
 
 		/** One octave: unit gaussians on a lattice {@code cellM} blocks apart, Catmull-Rom between them. */
-		double[] octave(Rng r, double cellM) {
+		void octave(Rng r, double cellM, double gain, double[] out) {
 			double step = c / cellM;
 			int lz = (int) (nz * step) + 5, lx = (int) (nx * step) + 5;
 			double[] lat = new double[lz * lx];
 			for (int i = 0; i < lat.length; i++) lat[i] = r.gaussian();
-			double[] out = new double[n];
+			// A lattice row contributes to many adjacent rows. Retain the exact horizontal
+			// dot products and their original summation order, then accumulate into the octave sum.
+			double[] rows = new double[lz * nx];
+			for (int x = 0; x < nx; x++) {
+				double fx = x * step + 1;
+				int ix = (int) fx;
+				double[] wx = cr(fx - ix);
+				for (int z = 0; z < lz; z++) {
+					int row = z * lx + ix - 1;
+					rows[z * nx + x] = wx[0] * lat[row] + wx[1] * lat[row + 1] + wx[2] * lat[row + 2] + wx[3] * lat[row + 3];
+				}
+			}
 			IntStream.range(0, nz).parallel().forEach(z -> {
 				double fz = z * step + 1;
-				int iz = (int) fz;
-				double tz = fz - iz;
-				double[] wz = cr(tz);
+				int iz = (int) fz, start = (iz - 1) * nx;
+				double[] w = cr(fz - iz);
 				for (int x = 0; x < nx; x++) {
-					double fx = x * step + 1;
-					int ix = (int) fx;
-					double[] wx = cr(fx - ix);
-					double s = 0;
-					for (int a = 0; a < 4; a++) {
-						int row = (iz - 1 + a) * lx + ix - 1;
-						s += wz[a] * (wx[0] * lat[row] + wx[1] * lat[row + 1] + wx[2] * lat[row + 2] + wx[3] * lat[row + 3]);
-					}
-					out[z * nx + x] = s * OCT_SCALE;
+					int at = start + x;
+					double s = w[0] * rows[at] + w[1] * rows[at + nx] + w[2] * rows[at + 2 * nx] + w[3] * rows[at + 3 * nx];
+					out[z * nx + x] += gain * (s * OCT_SCALE);
 				}
 			});
-			return out;
 		}
 
 		private static double[] cr(double t) {
@@ -98,8 +101,7 @@ final class GuideMath {
 			double[] s = new double[n];
 			double a = 1, tot = 0;
 			for (int o = 0; o < octaves; o++) {
-				double[] oc = octave(r, baseM / (1 << o));
-				for (int i = 0; i < n; i++) s[i] += a * oc[i];
+				octave(r, baseM / (1 << o), a, s);
 				tot += a;
 				a *= gain;
 			}
@@ -231,17 +233,21 @@ final class GuideMath {
 			for (int k = 0; k < w.length; k++) w[k] /= sum;
 			double[] tmp = new double[n], out = new double[n];
 			IntStream.range(0, nz).parallel().forEach(z -> {
-				for (int x = 0; x < nx; x++) {
-					double s = 0;
-					for (int k = -r; k <= r; k++) s += w[k + r] * f[z * nx + mirror(x + k, nx)];
-					tmp[z * nx + x] = s;
+				int row = z * nx;
+				for (int k = -r; k <= r; k++) {
+					double weight = w[k + r];
+					int start = Math.min(nx, Math.max(0, -k)), end = Math.max(start, Math.min(nx, nx - k));
+					for (int x = 0; x < start; x++) tmp[row + x] += weight * f[row + mirror(x + k, nx)];
+					for (int x = start; x < end; x++) tmp[row + x] += weight * f[row + x + k];
+					for (int x = end; x < nx; x++) tmp[row + x] += weight * f[row + mirror(x + k, nx)];
 				}
 			});
 			IntStream.range(0, nz).parallel().forEach(z -> {
-				for (int x = 0; x < nx; x++) {
-					double s = 0;
-					for (int k = -r; k <= r; k++) s += w[k + r] * tmp[mirror(z + k, nz) * nx + x];
-					out[z * nx + x] = s;
+				int row = z * nx;
+				for (int k = -r; k <= r; k++) {
+					int src = mirror(z + k, nz) * nx;
+					double weight = w[k + r];
+					for (int x = 0; x < nx; x++) out[row + x] += weight * tmp[src + x];
 				}
 			});
 			return out;

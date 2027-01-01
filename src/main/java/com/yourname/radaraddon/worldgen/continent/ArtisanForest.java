@@ -91,7 +91,7 @@ final class ArtisanForest {
         if (!ContinentForest.soil(base, form)) return false;
         boolean buried = base.getBlock() instanceof TerraceBlock;
         ArtisanForest worker = LOCAL.get();
-        worker.begin(snapshot.guide().version >= ContinentGuide.WILDLANDS, false);
+        worker.begin(snapshot.guide().version >= ContinentGuide.WILDLANDS, snapshot.guide().v9());
         int roll = random.nextInt(100);
         String name = choose(form, roll);
         if (form == Form.OAK || form == Form.OLD_OAK) {
@@ -113,6 +113,12 @@ final class ArtisanForest {
             double edge = Math.min(1, Math.max(0, (.57 - density) / .14));
             scale = age < 27 - 20 * edge ? 2 : age < 61 - 29 * edge ? 1 : 0;
             if (form == Form.OAK && age >= 95 - 28 * edge) name = "bush";
+        }
+        if (snapshot.guide().v9() && snapshot.guide().hasWater() && form != Form.BUSH) {
+            int x = root.getX(), z = root.getZ();
+            WonderSite s = WonderLayout.forGuide(snapshot.guide()).at(x,z,480);
+            if (s != null && (s.index()/8 == 4 || s.index()/8 == 5)
+                    && age < 94 * WonderApproach.intensity(WonderApproach.edge(s,x,z))) scale = 2;
         }
         int transform = random.nextInt(8);
         if (!worker.fits(region, root, form, name, scale, transform, buried)

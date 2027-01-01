@@ -1,5 +1,8 @@
 package com.yourname.radaraddon.campaign.rail;
 
+import com.yourname.radaraddon.worldgen.continent.BridgeMaterial;
+import com.yourname.radaraddon.worldgen.continent.ContinentBridgeKit;
+import com.yourname.radaraddon.worldgen.continent.TrunkBridgeSpan;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -26,8 +29,6 @@ public final class RailPlanner {
     /** On a slope the formation's top may stand this much over the track's lowest point in its column (the ties sink into the
      *  ballast; the rails ride 0.19 over the track block's floor), never the track over its ballast by more than a step's fraction. */
     public static final double SINK = 0.3;
-    /** Viaduct arches: piers about this far apart along the line, each this thick. */
-    static final double ARCH_PITCH = 12, PIER = 3;
     /** CITY-28: a bridge's deck over a road at least this much over its paving (5 clear for the street under it). */
     public static final int OVER = 6;
     /** CITY-28: a town's line looks this far to either side of its formation: the ground there within fillMax / cutMax and this
@@ -599,7 +600,7 @@ public final class RailPlanner {
 
     private void works(RailBuild out) {
         // each column within reach belongs to its nearest centre point
-        int reach = p.halfWidth + 1 + p.batter;
+        int reach = Math.max(6, p.halfWidth + 1 + p.batter);
         Map<Long, double[]> own = new HashMap<>();   // column -> {distance, line index, lowest track level within a block}
         List<double[]> line = out.line;
         for (int i = 0; i < line.size(); i++) {
@@ -626,19 +627,36 @@ public final class RailPlanner {
             else if (t.wet(x, z) || (top - gr > p.fillMax && !p.mut(RailParams.MUT_NO_BRIDGE)) || (p.townWorks && side(x, z, top)[0] > p.fillMax + SIDE)) c[3] = 1;
             else if (gr - top > p.cutMax) c[3] = 2;
         }
-        // arc length along the line; piers spaced evenly along each viaduct (pierEvery apart at most); portals where a tunnel begins or ends
+        // Use distance, not Bezier sample count, for both bridge bays and tunnel portals.
         int n = line.size();
         double[] arc = new double[n];
         for (int i = 1; i < n; i++) arc[i] = arc[i - 1] + Math.hypot(line.get(i)[0] - line.get(i - 1)[0], line.get(i)[2] - line.get(i - 1)[2]);
-        // each viaduct run: its ends (abutments) and the pitch of its arches (about ARCH_PITCH, the same all along the run)
         List<Double> portals = new ArrayList<>();
-        double[] runA = new double[n], runPitch = new double[n];
-        for (int i = 0; i < n; ) {
-            if (line.get(i)[3] != 1) { i++; continue; }
-            int j = i;
-            while (j + 1 < n && line.get(j + 1)[3] == 1) j++;
-            int k = Math.max(1, (int) Math.round((arc[j] - arc[i]) / ARCH_PITCH));
-            for (int q = i; q <= j; q++) { runA[q] = arc[i]; runPitch[q] = (arc[j] - arc[i]) / k; }
+        int[] along = new int[n];
+        TrunkBridgeSpan[] spans = new TrunkBridgeSpan[n];
+        boolean[] diagonal = new boolean[n];
+        LegacyRailBridge legacy = p.legacyBridges ? new LegacyRailBridge(line, arc) : null;
+        ContinentBridgeKit kit = legacy == null ? new ContinentBridgeKit() : null;
+        for (int i = 0; legacy == null && i < n; ) {
+            if (line.get(i)[3] != 1 && line.get(i)[3] != 5) { i++; continue; }
+            int j = i, depth = 0;
+            double wet = 0;
+            while (j + 1 < n && line.get(j + 1)[3] == line.get(i)[3]) j++;
+            for (int q = i; q <= j; q++) {
+                double[] point = line.get(q);
+                int x = (int) Math.floor(point[0]), z = (int) Math.floor(point[2]);
+                depth = Math.max(depth, (int) Math.floor(point[1]) - 1 - t.ground(x, z));
+                if (t.wet(x, z) && q > i) wet += arc[q] - arc[q - 1];
+                along[q] = (int) Math.round(arc[q] - arc[i]);
+            }
+            // A rail curve follows the same kit unrolled along its true arc length.
+            int len = along[j], deck = (int) Math.floor(line.get(i)[1]) - 1;
+            int kind = TrunkBridgeSpan.classify(true, len, depth, wet > len * .5);
+            TrunkBridgeSpan span = new TrunkBridgeSpan(0, 0, len, 0, deck, depth, kind);
+            java.util.Arrays.fill(spans, i, j + 1, span);
+            boolean slanted = Math.abs(line.get(j)[0]-line.get(i)[0]) > .5
+                    && Math.abs(line.get(j)[2]-line.get(i)[2]) > .5;
+            java.util.Arrays.fill(diagonal, i, j + 1, slanted);
             i = j + 1;
         }
         for (int i = 1; i < n; i++) if ((line.get(i)[3] == 2) != (line.get(i - 1)[3] == 2)) portals.add((arc[i] + arc[i - 1]) / 2);
@@ -660,47 +678,31 @@ public final class RailPlanner {
                 if (lat <= hw) for (int yy = y; yy <= y + clear; yy++) out.ops.add(new int[]{x, yy, z, RailBuild.CLEAR});
                 continue;
             }
-            if (flags == 5) {   // CITY-28: a bridge over the road: a stone deck, a brick parapet under a coping, the road kept under it
-                if (lat > hw + 1) continue;
-                out.ops.add(new int[]{x, top, z, lat <= hw ? RailBuild.DECK : RailBuild.BAND});
-                if (half && lat <= hw) out.ops.add(new int[]{x, top + 1, z, RailBuild.BALLAST_SLAB});
-                if (lat == hw + 1) { out.ops.add(new int[]{x, y, z, RailBuild.BRICK}); out.ops.add(new int[]{x, y + 1, z, RailBuild.CORNICE}); }
-                for (int yy = y + (lat == hw + 1 ? 2 : 0); yy <= y + clear; yy++) out.ops.add(new int[]{x, yy, z, RailBuild.CLEAR});
+            if (legacy != null && (flags == 1 || flags == 5)) {
+                legacy.column(out, i, x, y, z, top, gr, lat, hw, half, clear);
                 continue;
             }
-            if (flags == 1) {
-                // viaduct (user 11-03 "还是很丑啊 主要是桥墩 和桥"): a Dutch brick arch viaduct. Its deck 7 wide, ballasted, a stone string
-                // course along its edges under a brick parapet; piers as wide as the deck and 3 thick on a stone plinth, a stone cap
-                // where the arches spring; between them semicircular brick arches, their soffit rounded by upside-down stairs, solid
-                // brickwork above to the deck; an abutment at each end.
-                if (lat > hw + 1) continue;
-                out.ops.add(new int[]{x, top, z, lat <= hw ? (lat <= 1 ? RailBuild.BALLAST : RailBuild.SHOULDER) : RailBuild.BAND});
-                if (half && lat <= hw) out.ops.add(new int[]{x, top + 1, z, RailBuild.BALLAST_SLAB});
-                // the parapet: a course of brick under a stone coping (solid: it stays one line where a slope steps the deck)
-                if (lat == hw + 1) { out.ops.add(new int[]{x, y, z, RailBuild.BRICK}); out.ops.add(new int[]{x, y + 1, z, RailBuild.CORNICE}); }
-                for (int yy = y + (lat == hw + 1 ? 2 : 0); yy <= y + clear; yy++) out.ops.add(new int[]{x, yy, z, RailBuild.CLEAR});
-                double pitch = runPitch[i], u = arc[i] - runA[i], m = pitch <= 0 ? 0 : u - Math.round(u / pitch) * pitch;   // from the nearest pier
-                double r = Math.max(1.5, (pitch - PIER) / 2), fromPier = Math.abs(m);
-                int bed = gr;
-                if (fromPier <= PIER / 2.0 || pitch < PIER + 3) {   // a pier (or an abutment): down to the ground, plinth and cap
-                    int spring = top - 1 - (int) Math.round(r);
-                    for (int yy = top - 1; yy > bed; yy--) out.ops.add(new int[]{x, yy, z, yy == spring && fromPier <= PIER / 2.0 - 0.5 ? RailBuild.BAND : RailBuild.BRICK});
-                    continue;
+            if (spans[i] != null) {
+                TrunkBridgeSpan span = spans[i];
+                if (lat > span.halfWidth()) continue;
+                double[] a = line.get(Math.max(0, i - 1)), b = line.get(Math.min(n - 1, i + 1));
+                int heading = ContinentBridgeKit.facing(b[0] - a[0], b[2] - a[2]);
+                // The crossing deck itself is a solid beam. No gravel or soffit in a five-block road clearance.
+                int road = t.road(x, z);
+                boolean over = flags == 5 || road != Integer.MIN_VALUE;
+                kit.draw(span, along[i], lat, top, over ? top - 1 : gr, t.water(x, z), heading, diagonal[i]);
+                if (lat < span.deckHalfWidth()) {
+                    if (half) out.ops.add(new int[]{x, top + 1, z, RailBuild.BALLAST_SLAB});
+                    for (int yy = y; yy <= y + clear; yy++) {
+                        if (kit.get(yy) == null) out.ops.add(new int[]{x, yy, z, RailBuild.CLEAR});
+                    }
                 }
-                // in an arch: the soffit at distance d from the crown is r - sqrt(r^2 - d^2) under the crown (top - 2)
-                double dc = pitch / 2 - fromPier;   // from the arch's crown
-                double h = dc >= r ? r : r - Math.sqrt(r * r - dc * dc);
-                double soffit = top - 1 - h;
-                int low = (int) Math.round(soffit);
-                if (low <= bed) { for (int yy = top - 1; yy > bed; yy--) out.ops.add(new int[]{x, yy, z, RailBuild.BRICK}); continue; }
-                for (int yy = top - 1; yy > low; yy--) out.ops.add(new int[]{x, yy, z, RailBuild.BRICK});
-                // the lowest course: a stair whose low half faces the pier where the soffit steps down, else a full brick
-                double dx = (i + 1 < n ? line.get(i + 1)[0] : c[0]) - (i > 0 ? line.get(i - 1)[0] : c[0]), dz = (i + 1 < n ? line.get(i + 1)[2] : c[2]) - (i > 0 ? line.get(i - 1)[2] : c[2]);
-                double sg = Math.signum(m == 0 ? 1 : m);   // toward the pier this column is nearer to: back along the line when m > 0
-                double fx = -dx * sg, fz = -dz * sg;
-                int facing = Math.abs(fx) >= Math.abs(fz) ? (fx > 0 ? 1 : 3) : (fz > 0 ? 2 : 0);
-                boolean step = dc > 1.2;   // off the crown the soffit climbs: the stair's low half on the pier's side
-                out.ops.add(new int[]{x, low, z, step ? RailBuild.STAIR + facing : RailBuild.BRICK});
+                for (int yy = kit.lowY(); yy <= kit.highY(); yy++) {
+                    BridgeMaterial block = kit.get(yy);
+                    if (block == null) continue;
+                    if (over && yy == top && block == BridgeMaterial.BALLAST) block = BridgeMaterial.POLISHED;
+                    out.ops.add(new int[]{x, yy, z, RailBuild.BRIDGE + block.ordinal()});
+                }
                 continue;
             }
             double dpo = Double.MAX_VALUE;
@@ -760,7 +762,7 @@ public final class RailPlanner {
             nextMast = arc[i] + 30;
             boolean nearPortal = false;
             for (double q : portals) if (Math.abs(arc[i] - q) < 8) nearPortal = true;
-            if (c[3] == 2 || c[3] >= 4 || nearPortal) continue;
+            if (c[3] != 0 && !(legacy != null && c[3] == 1) || nearPortal) continue; // V9 bridges carry transverse portals
             double dx = line.get(i + 1)[0] - line.get(i - 1)[0], dz = line.get(i + 1)[2] - line.get(i - 1)[2], l = Math.hypot(dx, dz);
             if (l < 1e-9) continue;
             double nx = -dz / l, nz = dx / l;

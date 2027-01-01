@@ -335,7 +335,7 @@ public final class DhGroundMeshColours {
 		{
 			boolean[] isWater = scratch.isWater;
 			for (int k = 0; k < side * side; k++) {
-				isWater[k] = (correctedKinds != null ? correctedKinds[k] : t.colours != null ? DhGroundColours.kind(t.colours[k]) : DhGroundColours.GROUND) >= DhGroundColours.WATER;
+				isWater[k] = DhGroundColours.wet(correctedKinds != null ? correctedKinds[k] : t.colours != null ? DhGroundColours.kind(t.colours, k) : DhGroundColours.GROUND);
 				bedDepth[k] = depth[k] * 8;
 				// (a shore texel: its 3 x 3 about it higher, itself at the sea's level or under: shallow, known, not filled)
 				if (isWater[k] && !(bedDepth[k] > 0)) {
@@ -352,34 +352,34 @@ public final class DhGroundMeshColours {
 				int id;
 				int kind;
 				if (t.colours != null) {
-					byte code = t.colours[si * side + sj];
-					int p = DhGroundColours.palette(code);
+					int code = si * side + sj;
+					int p = DhGroundColours.palette(t.colours, code);
 					id = p < t.palette.length ? t.palette[p] : -1;
-					kind = DhGroundColours.kind(code);
+					kind = DhGroundColours.kind(t.colours, code);
 				} else {
 					// (a server without colours: the cell's biome, its ground)
 					id = t.biome(si / DhGroundColours.SUB, sj / DhGroundColours.SUB);
 					kind = DhGroundColours.GROUND;
 				}
-				if (correctedKinds != null && (correctedKinds[si * side + sj] >= DhGroundColours.WATER || kind >= DhGroundColours.WATER)) kind = correctedKinds[si * side + sj];
+				if (correctedKinds != null && (correctedKinds[si * side + sj] >= DhGroundColours.WATER || DhGroundColours.wet(kind))) kind = correctedKinds[si * side + sj];
 				DhGroundLook look = looks.computeIfAbsent(id, k -> DhGroundLook.of(biomes, k));
 				// ground colour everywhere (under water the sea bed by depth), water colour everywhere (on land the shallows'): what
 				// is ground and what is water is the shape's alone, the shader takes one or the other (Fable 11-23)
-				int band = kind >= DhGroundColours.WATER ? kind - DhGroundColours.WATER : 0;
+				int band = DhGroundColours.wet(kind) ? kind - DhGroundColours.WATER : 0;
 				switch (kind) {
 					case DhGroundColours.SAND -> rgb = art ? DhGroundPalette.sand() : 0xDBD3A0;
 					case DhGroundColours.SNOW -> rgb = art ? DhGroundPalette.snow() : 0xF0F5F5;
 					// (r13, Fable: rock in snow low in contrast, snow-grey, not dark specks)
 					case DhGroundColours.STONE -> rgb = art ? (DhGroundColours.height(t, (si + 0.5) / DhGroundColours.SUB, (sj + 0.5) / DhGroundColours.SUB) >= look.snowFrom ? DhGroundPalette.mix(DhGroundPalette.stone(), DhGroundPalette.snow(), 0.5) : DhGroundPalette.stone()) : 0x7A7A7A;
 					case DhGroundColours.GROUND -> rgb = art ? AREA_GROUND : look.lift > 0 ? DhGroundLook.scale(look.rgb, 85) : look.rgb;
-					default -> rgb = BED[band];
+					default -> rgb = DhGroundColours.wet(kind) ? BED[band] : DhGroundPalette.material(kind);
 				}
 				// (11-24 truth check: frozen seas and rivers are ice in the world, drawn as open water: where the biome snows at the sea, ice)
 				// (water 11-24, user: "the border line must go": the water as vanilla's real chunks show it from above (the biome's
 				// water colour through the water texture over the lit bed, DhGroundPalette.vanillaWater), not the art's own steel
 				// blue; the air over it in the shader as before. Ice where the biome freezes at the sea, its leads this water)
 				double waterY = localWater ? com.yourname.radaraddon.dhground.DhGroundWater.surface(t, (si + 0.5) / DhGroundColours.SUB, (sj + 0.5) / DhGroundColours.SUB) : t.sea;
-				int open = upgrade && kind >= DhGroundColours.WATER
+				int open = upgrade && DhGroundColours.wet(kind)
 						? continuousWater(look, bedDepth[si * side + sj], Math.abs(waterY - t.sea) < 0.5)
 						: seenWater(look, depth[si * side + sj], band);
 				int water = art && look.snowFrom <= waterY + 1 ? iceArea(open, wx0 + si * sample, wz0 + sj * sample, sample) : open;
@@ -389,22 +389,22 @@ public final class DhGroundMeshColours {
 				if (openWater) {
 					// (the world's open water there: no floe; the land colour left to the rules)
 					water = open;
-				} else if (truth != 0 && kind < DhGroundColours.WATER) rgb = truth == DhGroundTile.TRUTH_LEAVES ? (art ? DhGroundPalette.woods(look) : DhGroundLook.scale(look.rgb, 85)) : art ? DhGroundPalette.truth(truth & 0xFFFFFF) : truth & 0xFFFFFF;
+				} else if (truth != 0 && !DhGroundColours.wet(kind)) rgb = truth == DhGroundTile.TRUTH_LEAVES ? (art ? DhGroundPalette.woods(look) : DhGroundLook.scale(look.rgb, 85)) : art ? DhGroundPalette.truth(truth & 0xFFFFFF) : truth & 0xFFFFFF;
 				else if (truth != 0 && (truth & 0xFF000000) == DhGroundTile.TRUTH_RGB) water = art ? DhGroundPalette.truth(truth & 0xFFFFFF) : truth & 0xFFFFFF;
 				// (flecks, a few per cent lighter or darker by the sample's place in the world; seamless LOD (c), Fable 11-24: with
 				// art the place-made parts (woods or grass, flecks, snowy woods, mottling) the mean over the texel's area, so a coarser
 				// tier's texel is about the mean of the finer ones it stands for, not one point of them)
 				// (rgb AREA_GROUND whenever it is still the ground's by place, the world's open water there too (46d: null look, NPE))
 				rgb = area(rgb, rgb == AREA_GROUND ? look : null, art, art && look.lift > 0 && truth == 0 && (kind == DhGroundColours.SNOW || kind == DhGroundColours.GROUND && "SNOW".equals(look.material)),
-					art && kind < DhGroundColours.WATER, kind == DhGroundColours.GROUND && look.lift > 0, kind == DhGroundColours.SNOW || "SNOW".equals(look.material), wx0 + si * sample, wz0 + sj * sample, sample, polish);
+					art && !DhGroundColours.wet(kind), kind == DhGroundColours.GROUND && look.lift > 0, kind == DhGroundColours.SNOW || "SNOW".equals(look.material), wx0 + si * sample, wz0 + sj * sample, sample, polish);
 				// (PL-025 §8 ⑧ (integrate 9865a4e4d), without meshArt only: the three finest tiers' land varied by place; meshArt has
 				// its own (DhGroundPalette.varied, in area() above))
-				if (!art && t.tier <= 2 && kind < DhGroundColours.WATER) rgb = varied(rgb, kind, look, wx0 + (si + 0.5) * sample, wz0 + (sj + 0.5) * sample);
+				if (!art && t.tier <= 2 && !DhGroundColours.wet(kind)) rgb = varied(rgb, kind, look, wx0 + (si + 0.5) * sample, wz0 + (sj + 0.5) * sample);
 				// (NativeImage is ABGR. The ground's alpha: its baked hill shade, PL-025 §8 ⑦; the water's alpha: what the server
 				// called it, land 255, water under 0.4 (WATER-1: its depth, depthAlpha), so under 0.5 is water as before)
 				int shade = (int) Math.round(255 * shade(t, (si + 0.5) / DhGroundColours.SUB, (sj + 0.5) / DhGroundColours.SUB));
 				out[si * side + sj] = shade << 24 | (rgb & 0xFF) << 16 | (rgb & 0xFF00) | (rgb >> 16 & 0xFF);
-				out[side * side + si * side + sj] = (kind >= DhGroundColours.WATER ? depthAlpha(bedDepth[si * side + sj]) << 24 : 0xFF000000) | (water & 0xFF) << 16 | (water & 0xFF00) | (water >> 16 & 0xFF);
+				out[side * side + si * side + sj] = (DhGroundColours.wet(kind) ? depthAlpha(bedDepth[si * side + sj]) << 24 : 0xFF000000) | (water & 0xFF) << 16 | (water & 0xFF00) | (water >> 16 & 0xFF);
 			}
 		}
 		return out;

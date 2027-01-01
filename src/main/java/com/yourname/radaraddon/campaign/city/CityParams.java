@@ -4,6 +4,7 @@ package com.yourname.radaraddon.campaign.city;
 public final class CityParams {
     /** New sites scale by area: round(120 * sqrt(10)) and round(300 * sqrt(5)). */
     public static final int TOWN_RADIUS = 380;
+    public boolean trunkStreets;
     public int radius = 120; // preserve standalone previews and legacy defaults
     /**
      * Carriageway half width and pavement width each side, for main and side streets. CITY-46 (user 11-17 "扩大街道 还是感觉街道不够宽
@@ -188,6 +189,7 @@ public final class CityParams {
 
     public CityParams copy() {
         CityParams p = new CityParams();
+        p.trunkStreets = trunkStreets;
         p.radius = radius; p.streetHalf = streetHalf; p.mainHalf = mainHalf; p.pavement = pavement; p.maxGrade = maxGrade; p.streetCut = streetCut;
         p.branchEvery = branchEvery; p.branchSteps = branchSteps; p.plaza = plaza; p.maxFill = maxFill; p.maxCut = maxCut;
         p.blendRadius = blendRadius; p.blendFill = blendFill; p.blendCut = blendCut; p.lampEvery = lampEvery; p.grid = grid; p.bridgeSpan = bridgeSpan; p.mutation = mutation; p.province = province; p.capital = capital;

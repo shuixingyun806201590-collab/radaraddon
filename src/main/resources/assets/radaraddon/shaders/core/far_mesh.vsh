@@ -11,6 +11,7 @@ in vec3 Normal;
 // time, seconds of the fade: 0 none)
 in ivec4 UV2;
 uniform vec3 FarFade;
+uniform float FarRing;
 uniform float FarPass;
 uniform float FarObject;
 uniform vec4 FarPlan;
@@ -46,6 +47,144 @@ out vec3 objectNormal;
 const vec2 rim[6] = vec2[6](vec2(1,0),vec2(0.5,0.866025),vec2(-0.5,0.866025),
     vec2(-1,0),vec2(-0.5,-0.866025),vec2(0.5,-0.866025));
 const int cap[6] = int[6](0,1,5,2,4,3);
+uniform float FarValley;
+uniform vec2 FarHazeH;
+out float valleyV;
+uniform float FarMode;
+uniform vec3 FarWaterLight;
+uniform float FarArt;
+uniform vec3 FarHazeColor;
+uniform vec4 FarFogColor;
+uniform vec2 FarHaze;
+uniform float FarHighAir;
+uniform vec2 FarAtmosphere;
+uniform vec4 FarSurface;
+uniform vec3 FarSkyParams;
+uniform vec3 SunDir;
+uniform vec4 FarCloudSun;
+const vec3 LUMA = vec3(0.2126,0.7152,0.0722);
+float atmosphereDay() {
+    return smoothstep(-0.035, 0.23, FarSurface.w) * FarSkyParams.z * (1.0 - FarHighAir);
+}
+vec3 directionalHaze(vec3 haze, float day) {
+    vec3 ray = viewPos * inversesqrt(max(dot(viewPos, viewPos), 1e-8));
+    float forward = max(0.0, dot(ray, SunDir));
+    float scatter = forward * forward;
+    scatter *= scatter;
+    float lum = dot(haze, LUMA);
+    vec3 air = mix(vec3(0.855, 0.993, 1.147), vec3(1.25, 1.065, 0.819), scatter);
+    return mix(haze, min(vec3(1.0), air * lum), day * (0.36 + 0.41 * scatter));
+}
+
+// Match the exposure of the existing fog. Neither rain nor sunset can
+// introduce light into a black sky. The high atmosphere owns its colour.
+vec3 polishedHaze(vec3 original) {
+    if (FarPolish.x < 0.5 || FarHighAir >= 1.0) return original;
+    float wet = FarPolish.z;
+    float twilight = smoothstep(-0.20, -0.04, FarPolish.w) * (1.0 - smoothstep(0.055, 0.34, FarPolish.w));
+    float lum = dot(original, LUMA);
+    vec3 cool = vec3(0.87, 1.02, 1.18);
+    vec3 rose = vec3(1.22, 0.936, 0.986);
+    vec3 tinted = mix(original, cool * (lum / dot(cool, LUMA)), 0.52 * wet);
+    tinted = mix(tinted, rose * (lum / dot(rose, LUMA)), 0.56 * twilight * (1.0 - 0.70 * wet));
+    return mix(clamp(tinted, 0.0, 1.0), original, FarHighAir);
+}
+
+// Integrate the same density profile over the slant to land and its proxies.
+float layerTransmission(float slantDistance, float heightAboveSea) {
+    float hc = FarHazeH.x, H = FarHazeH.y, hp = max(heightAboveSea, -50.0);
+    float k = abs(hp - hc) < 1.0 ? exp(-hc / H) : H * (exp(-hc / H) - exp(-hp / H)) / (hp - hc);
+    return exp(-slantDistance * k / FarHaze.x);
+}
+
+float polishedTransmission(float horizontal, float heightAboveSea) {
+    float dy = heightAboveSea - FarHazeH.x;
+    float t = layerTransmission(length(vec2(horizontal, dy)), heightAboveSea);
+    if (FarHighAir <= 0.0) return t;
+    float slant = max(0.055, FarHazeH.x / max(length(vec2(horizontal, FarHazeH.x)), 1.0));
+    return mix(t, max(t, exp(-0.20 / slant)), FarHighAir);
+}
+
+// Bridge strips are lit at their true 3D endpoints. The shadow field, wrap period and
+// wind offset match the terrain fragment shader. No texture reads or extra draw pass.
+float cloudHash(vec2 c) {
+    c = mod(c, 64.0);
+    return fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453);
+}
+float cloudValue(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(mix(cloudHash(i), cloudHash(i + vec2(1.0, 0.0)), f.x), mix(cloudHash(i + vec2(0.0, 1.0)), cloudHash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+// (far clouds 11-25: the cloud layer's own cover, kept the same as far_cloud.fsh's: a shadow lies under its cloud)
+float cloudValueQ(vec2 p) {
+    vec2 i = floor(p), f = fract(p);
+    f = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    return mix(mix(cloudHash(i), cloudHash(i + vec2(1.0, 0.0)), f.x), mix(cloudHash(i + vec2(0.0, 1.0)), cloudHash(i + vec2(1.0, 1.0)), f.x), f.y);
+}
+// High-altitude field repeats at 3072 km, beyond the outer view range.
+// The independent offset preserves the original low-altitude pattern.
+uniform vec2 CloudMacroOffset;
+float cloudPeriodicHash(vec2 cell, float period) {
+    uvec2 c = uvec2(mod(cell, period));
+    uint v = c.x * 1664525u + c.y * 1013904223u + 2246822519u;
+    v ^= v >> 16u;
+    v *= 2246822519u;
+    v ^= v >> 13u;
+    v *= 3266489917u;
+    v ^= v >> 16u;
+    return float(v & 16777215u) / 16777216.0;
+}
+float cloudPeriodic(vec2 p, float period) {
+    vec2 i = floor(p), f = fract(p);
+    f = f*f*f*(f*(f*6.0-15.0)+10.0);
+    return mix(mix(cloudPeriodicHash(i,period),cloudPeriodicHash(i+vec2(1,0),period),f.x),
+        mix(cloudPeriodicHash(i+vec2(0,1),period),cloudPeriodicHash(i+vec2(1,1),period),f.x),f.y);
+}
+float cloudCover(vec2 w, float highAir) {
+    float oldCover = 0.0;
+    if (highAir < 1.0) {
+        float n = 0.62 * cloudValueQ(w / 3000.0) + 0.30 * cloudValueQ(w / 1300.0 + vec2(17.0, 5.0)) + 0.08 * cloudValueQ(w / 420.0 + vec2(3.0, 11.0));
+        oldCover = FarPolish.x > 0.5 ? smoothstep(0.24, 0.80, n)
+            : FarSurface.x > 0.5 ? smoothstep(0.36, 0.68, n) : smoothstep(0.44, 0.60, n);
+    }
+    if (highAir <= 0.0) return oldCover;
+    // 24 km weather systems, 8 km groups, 3 km cloud banks, 1.5 km details.
+    vec2 highW = w + CloudMacroOffset;
+    float macro = cloudPeriodic(highW / 24000.0 + vec2(9.0,23.0), 128.0);
+    float group = cloudPeriodic(highW / 8000.0 + vec2(31.0,7.0), 384.0);
+    float bank = cloudPeriodic(highW / 3000.0, 1024.0);
+    float detail = cloudPeriodic(highW / 1500.0 + vec2(17.0,5.0), 2048.0);
+    float density = 0.42*macro + 0.32*group + 0.19*bank + 0.07*detail;
+    float cluster = FarSurface.x > 0.5 ? smoothstep(0.42,0.72,density) * smoothstep(0.26,0.59,macro)
+        : smoothstep(0.48,0.66,density) * smoothstep(0.30,0.55,macro);
+    return mix(oldCover, cluster, highAir);
+}
+
+// Terrain and plan geometry use the same drifting field and solar offset.
+float polishedShadow(vec2 relativeXZ, float heightAboveSea) {
+    if (FarPolish.x < 0.5 || FarCloud.w <= 0.0 || FarCloudSun.w == 0.0) return 1.0;
+    vec2 p = relativeXZ + FarCloud.xy;
+    if (FarCloudSun.w < 0.0) {
+        float n = 0.65 * cloudValue(p / 3000.0) + 0.35 * cloudValue(p / 1300.0 + vec2(17.0, 5.0));
+        return 1.0 - FarCloud.w * smoothstep(0.24, 0.80, n);
+    }
+    vec2 under = p + FarCloudSun.xy * max(FarCloudSun.z - heightAboveSea, 0.0);
+    return 1.0 - FarCloud.w * FarCloudSun.w * cloudCover(under, FarHighAir);
+}
+
+// Low-frequency moving light, not a recurring contour of ground elevation.
+// The CPU wraps FarCloud.xy at 192000 m. Both octaves match across the wrap.
+float skyShade(float day) {
+    if (FarAtmosphere.y < 0.5 || FarCloud.w > 0.0 || day < 0.001) return 1.0;
+    float edge = max(abs(relXZ.x), abs(relXZ.y));
+    float amount = FarAtmosphere.y > 1.5 ? smoothstep(6553.6, 8192.0, edge)
+                                         : smoothstep(140.0, 640.0, edge);
+    if (amount <= 0.001) return 1.0;
+    float n = 0.72 * cloudPeriodic(worldXZ / 1500.0, 128.0)
+            + 0.28 * cloudPeriodic(worldXZ / 600.0 + vec2(19.0, 7.0), 320.0);
+    return 1.0 - 0.115 * amount * day * smoothstep(0.32, 0.71, n);
+}
 void main() {
     vec3 localPos = Position;
     vec3 localNormal = Normal;
@@ -77,7 +216,28 @@ void main() {
             if (!crown && kind > 1) visibility = smoothstep(128.0, 240.0, dist);
             else visibility = smoothstep(360.0, 780.0, dist);
         }
-        if (lamp) {
+        if (!lamp && !crown && kind >= 202) {
+            // V9 spans share the first plan draw. Loaded columns and object observations
+            // take ownership in the fragment stage, including partial span handovers.
+            localUV.x = -2.0;
+            visibility = 1.0 - smoothstep(3600.0,4200.0,dist);
+            vec3 axis = vec3(b.x-a.x, heights.y-heights.x, b.y-a.y);
+            vec3 origin = vec3(a.x,heights.x,a.y) + vec3(0.5,0.0,0.5);
+            vec3 offset;
+            if (kind <= 224) {
+                offset = normalize(vec3(-axis.z,0.0,axis.x)) * float(kind-201);
+            } else {
+                vec3 side = cross(axis,origin + FarOrigin);
+                float norm = dot(side,side);
+                if (norm < 1e-6) side = vec3(1.0,0.0,0.0);
+                offset = normalize(side) * (float(kind-224)*0.25);
+                localNormal = vec3(0.0,0.0,1.0);
+            }
+            vec3 point = origin + axis*corner.x + offset*(corner.y-0.5)*visibility;
+            at = point.xz;
+            heights.y = point.y;
+            dist = max(0.0,dist - 0.5*length(axis.xz));
+        } else if (lamp) {
             at = a;
             float end = kind == 0 ? 7000.0 : 14200.0;
             visibility *= (1.0 - smoothstep(end * 0.80, end, dist));
@@ -154,7 +314,17 @@ void main() {
         float age = mod(FarFade.x - since + 32000.0, 32000.0) / 10.0;
         fadeV = clamp(age / FarFade.z, 0.0, 1.0);
         fadeV = fadeV * fadeV * (3.0 - 2.0 * fadeV);
-        p.y += (1.0 - fadeV) * float(localLight.x) / 4.0;
+        // The high range is reserved for the coarse displacement of a generated
+        // terrain vertex. Observations retain their original, purely timed morph.
+        bool generated = localLight.x >= 8192;
+        float offset = float(localLight.x - (generated ? 16384 : 0)) * 0.25;
+        if (generated && FarRing > 0.0) {
+            float outer = smoothstep(0.80,1.0,max(abs(rel.x),abs(rel.z))/FarRing);
+            // Only interior vertices carry displacement. Never lower a ridge by >1 m.
+            float target = clamp(offset,-1.0,1.0);
+            p.y += mix(target * outer, offset, 1.0 - fadeV);
+            fadeV = min(fadeV, 1.0 - outer);
+        } else p.y += (1.0 - fadeV) * offset;
     }
     float past = max(length(rel.xz) - FarCurveFrom, 0.0);
     curveSagV = (FarCurveFrom > 0.0 ? past * past : rel.x * rel.x + rel.z * rel.z) * FarCurve;
@@ -179,10 +349,45 @@ void main() {
     relXZ = rel.xz;
     vertexColor = localColor;
     texCoord0 = localUV;
-    // MeshBuild emits entire triangles of one material. Clip the other
-    // material before its fragments run coverage and depth lookups.
+    // A road strip uses UV.x=-1. Only bridges use -2. Colour smooth lighting at the
+    // endpoints, keeping the fragment ownership and opaque depth tests intact.
+    if (plan && localUV.x < -1.5 && FarMode < 0.5) {
+        float d = length(rel.xz);
+        float terminalFade = 1.0 - smoothstep(FarFog.x, max(FarFog.x + 1.0, FarFog.y), vertexDistance);
+        float transmission = exp(-d / mix(7700.0, 5200.0, FarPlan.w)) * terminalFade;
+        vec3 haze = FarArt > 0.5 ? FarHazeColor : FarFogColor.rgb;
+        float face = objectNormal.y > 0.5 ? 0.97 : 0.65 + 0.15 * abs(objectNormal.z);
+        vec3 albedo = localColor.rgb * FarWaterLight * face;
+        if (FarPolish.x > 0.5) {
+            transmission = polishedTransmission(d, objectWorldY-FarPolish.y)*terminalFade;
+            haze = polishedHaze(haze);
+            if (FarAtmosphere.x > 0.5) {
+                float day = atmosphereDay();
+                albedo *= skyShade(day);
+                haze = directionalHaze(haze, day);
+            }
+            albedo *= polishedShadow(relXZ, objectWorldY - FarPolish.y);
+            albedo = mix(albedo, vec3(dot(albedo,LUMA)), pow(1.0-transmission,FarHaze.y));
+        }
+        vertexColor.rgb = mix(haze,albedo,transmission);
+    }
     bool water = localColor.a < 0.5;
+    // MeshBuild emits triangles of a single material. Clip the other pass early.
     if (FarPass > 0.5 && ((FarPass < 1.5) == water)) {
         gl_Position = vec4(2.0, 0.0, 0.0, 1.0);
+        return;
     }
+    valleyV = 0.0;
+    // Terrain never consumes the block light channel. Carry its low-frequency sky
+    // shade there, leaving the actual lightmap of observed blocks entirely untouched.
+    if (FarObject < 0.5 && !water && FarAtmosphere.x > 0.5 && FarSurface.x > 0.5 && FarPolish.x > 0.5)
+        objectLight.x = skyShade(atmosphereDay());
+    if (FarValley > 0.001) {
+        float horizontal = length(rel.xz);
+        float height = FarHazeH.x + dot(view.xyz, normalize(upV)) + max(curveSagV,0.0);
+        float rise = 1.0 - smoothstep(9.0, 62.0, height);
+        float edge = smoothstep(96.0,430.0,horizontal) * (1.0-smoothstep(4000.0,8200.0,horizontal));
+        valleyV = (water ? 0.24 : 0.40)*FarValley*rise*edge;
+    }
+
 }

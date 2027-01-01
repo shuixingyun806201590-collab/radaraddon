@@ -87,6 +87,7 @@ public interface RoadGroundProbe {
     /** {@link #withRoads} for one edge of {@code g}: also knows the other edges' drivable surface (RD-5), hard width (RD-7) and
      *  columns with their levels (RD-8). */
     static RoadGroundProbe forEdge(RoadGroundProbe base, RoadGraph g, int edgeId, RoadParams p) {
+        if (g.construction != null) return forEdge(base, g.construction, edgeId, p);
         RoadGroundProbe roads = withRoads(base, g.hardMask(p));
         java.util.List<RoadMask> others = g.pavementOfOthers(edgeId, p), hardOthers = g.hardOfOthers(edgeId, p);
         java.util.Map<Long, RoadEdge[]> chunks = g.hardChunks(p);

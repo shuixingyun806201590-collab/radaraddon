@@ -91,7 +91,15 @@ public final class DhGroundCover {
 	}
 
 	/** Blocks in front of the camera within which the finest tiers' tiles come first (PL-025 §8 ⑤, Fable 11-23). */
-	public static final double FRONT = 1000;
+	public static final double FRONT = 1800;
+	public static final double FLIGHT_SPEED = 32;
+
+	/** Half-angle 30 degrees. Use squared comparisons to avoid a trigonometric call per tile. */
+	public static boolean cone(double dx, double dz, double vx, double vz) {
+		double dot = dx*vx + dz*vz, r2 = dx*dx + dz*dz, speed2 = vx*vx + vz*vz;
+		return dot > 0 && speed2 >= FLIGHT_SPEED*FLIGHT_SPEED && r2 <= FRONT*FRONT
+				&& dot*dot >= .75*r2*speed2;
+	}
 
 	/**
 	 * As above; and the finest tiers (up to `fineTop`) within FRONT blocks of the camera and in front of it (on its way) count
@@ -105,7 +113,11 @@ public final class DhGroundCover {
 			int t = DhGroundTile.keyTier(keys[i]);
 			double cx = DhGroundTile.centre(t, DhGroundTile.keyX(keys[i])), cz = DhGroundTile.centre(t, DhGroundTile.keyZ(keys[i]));
 			double d = Math.max(Math.abs(cx - ax), Math.abs(cz - az));
-			if (t <= fineTop && speed > 1 && Math.max(Math.abs(cx - x), Math.abs(cz - z)) <= FRONT && (cx - x) * vx + (cz - z) * vz >= 0) d *= 0.5;
+			if (fineTop >= 0 && speed >= FLIGHT_SPEED) {
+				if (cone(cx-x,cz-z,vx,vz)) d *= .30;
+				else if ((cx-x)*vx + (cz-z)*vz <= 0) d *= 1.75;
+			} else if (t <= fineTop && speed > 1 && Math.max(Math.abs(cx - x), Math.abs(cz - z)) <= 1000
+					&& (cx - x) * vx + (cz - z) * vz >= 0) d *= 0.5;
 			rank[i] = (long) Math.min(0x7FFFFFFF, d) << 32 | i;
 		}
 		java.util.Arrays.sort(rank);

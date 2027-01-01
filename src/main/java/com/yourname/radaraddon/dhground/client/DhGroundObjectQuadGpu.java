@@ -13,6 +13,7 @@ final class DhGroundObjectQuadGpu implements AutoCloseable {
     private static ShaderInstance checked;
     private static boolean disabled;
     private final int vao, vbo, count;
+    private final boolean expanded;
     final boolean water, solid;
 
     static boolean available() {
@@ -50,7 +51,12 @@ final class DhGroundObjectQuadGpu implements AutoCloseable {
     }
 
     DhGroundObjectQuadGpu(DhGroundObjectQuads.Data data, int index) {
+        this(data,index,false);
+    }
+
+    DhGroundObjectQuadGpu(DhGroundObjectQuads.Data data, int index, boolean flatStays) {
         int previous = glGetInteger(GL_VERTEX_ARRAY_BINDING), array = glGetInteger(GL_ARRAY_BUFFER_BINDING);
+        expanded = flatStays;
         vao = glGenVertexArrays();
         vbo = glGenBuffers();
         count = data.words().length / 4;
@@ -59,10 +65,10 @@ final class DhGroundObjectQuadGpu implements AutoCloseable {
         try {
             glBindVertexArray(vao);
             glBindBuffer(GL_ARRAY_BUFFER, vbo);
-            glBufferData(GL_ARRAY_BUFFER, data.words(), GL_STATIC_DRAW);
+            glBufferData(GL_ARRAY_BUFFER, expanded ? DhGroundStayBatch.triangles(data.words()) : data.words(), GL_STATIC_DRAW);
             glEnableVertexAttribArray(index);
             glVertexAttribIPointer(index, 4, GL_INT, 16, 0L);
-            glVertexAttribDivisor(index, 1);
+            if (!expanded) glVertexAttribDivisor(index, 1);
             int error = glGetError();
             if (vao == 0 || vbo == 0 || error != GL_NO_ERROR) throw new IllegalStateException("quad upload GL " + error);
         } catch (RuntimeException failure) {
@@ -80,7 +86,8 @@ final class DhGroundObjectQuadGpu implements AutoCloseable {
 
     private void strip(int vertices) {
         glBindVertexArray(vao);
-        glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, vertices, count);
+        if (expanded) glDrawArrays(GL_TRIANGLES, 0, count * 6);
+        else glDrawArraysInstanced(GL_TRIANGLE_STRIP, 0, vertices, count);
     }
 
     private static final String[] SAMPLERS = {"Sampler0", "Sampler1", "Sampler2"};

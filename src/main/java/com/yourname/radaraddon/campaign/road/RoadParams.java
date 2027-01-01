@@ -95,8 +95,9 @@ public final class RoadParams {
     public int treeReach = 3, treeHeight = 30;
     /** Free height kept above the pavement. */
     public int clearance = 4;
-    /** Pier spacing along a bridge (blocks). */
+    /** Only pre-V9 builders use this spacing. V9 chooses by bridge type. */
     public int pierSpacing = 8;
+    public boolean v9Bridges = true;
     /** Dips narrower than this (blocks along the road) are bridged at rim level; ridges narrower than it and lower than 2×cutLimit are cut through. */
     public double dipWindow = 48;
     /** Node access clearance outside the apron; branch contacts add a small deterministic offset. */
@@ -315,6 +316,7 @@ public final class RoadParams {
 
     public RoadParams copy() {
         RoadParams p = new RoadParams();
+        p.v9Bridges = v9Bridges;
         p.cachedRouting = cachedRouting;
         p.routeSeaLevel = routeSeaLevel;
         p.cell = cell; p.maxGrade = maxGrade; p.cutLimit = cutLimit; p.fillLimit = fillLimit; p.shallowFill = shallowFill;

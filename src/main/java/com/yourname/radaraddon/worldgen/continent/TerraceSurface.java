@@ -213,7 +213,8 @@ final class TerraceSurface implements DensityFunction.FunctionContext {
     }
 
     private static boolean eligible(TerrainWorldSnapshot snapshot, int x, int z) {
-        return snapshot.table().distance(x, z) <= -16 && snapshot.guide().coast(x, z) >= -320;
+        return snapshot.table().distance(x, z) <= -16 && snapshot.guide().coast(x, z) >= -320
+                && (!snapshot.guide().v9() || !snapshot.guide().trunks().reserved(x,z,1));
     }
 
     private BlockState state(int x, int y, int z) {
@@ -254,6 +255,13 @@ final class TerraceSurface implements DensityFunction.FunctionContext {
             if (y == sea - 1 && (!crossesShore || !fieldShore.wet(p))) continue;
             int n = !wide ? profile.layers(p) : y == sea - 1
                     ? field.shoreLayers(p, fieldShore.distance(p)) : field.meadowAt(p);
+            // Preserve the continuous beach grade when the analytic bed, not
+            // the vanilla octaves, supplied a flat row of identical integer tops.
+            if (guide.v9() && y >= sea && y <= sea+5 && guide.coast(x,z) <= 56
+                    && CoastArchetype.kind(guide,x,z) == CoastArchetype.BAY) {
+                int slices = CoastArchetype.sandLayers(guide,x,z,y);
+                if (slices != 0) n = slices;
+            }
             if (n == 8) continue;
             BlockState surface = centre.getBlockState(pos.set(x, y, z));
             TerraceBlock layer = TerracePalette.forMaterial(surface.getBlock());

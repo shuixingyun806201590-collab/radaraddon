@@ -77,6 +77,7 @@ final class XaeroTerritory {
         }
         for (int i=0,j=11;i<12;j=i++)
             v.border(canvas,v.x(region.x[j]),v.y(region.z[j]),v.x(region.x[i]),v.y(region.z[i]),0xc57f72,true);
+        source.roads(canvas,v);
         mesh.draw(canvas,v,true);
     }
 }

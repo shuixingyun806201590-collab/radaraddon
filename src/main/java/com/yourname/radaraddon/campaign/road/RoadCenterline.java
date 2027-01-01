@@ -13,6 +13,7 @@ public final class RoadCenterline {
     private RoadCenterline() {}
 
     public static RoadLine build(RoadEdge e, RoadParams p) {
+        if (e.id >= TrunkRoadGraph.NATIVE) return TrunkRoadGraph.line(e);
         int n = e.px.length;
         RoadLine line = new RoadLine();
         line.ring = e.a == e.b;

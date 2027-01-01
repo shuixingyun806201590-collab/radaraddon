@@ -2,6 +2,7 @@ package com.yourname.radaraddon.dhground.client;
 
 import com.mojang.blaze3d.vertex.VertexBuffer;
 import com.yourname.radaraddon.RadarAddonMod;
+import com.yourname.radaraddon.worldgen.continent.TrunkBridgeSpan;
 import com.yourname.radaraddon.dhground.DhGroundConfig;
 import com.yourname.radaraddon.dhground.DhGroundMemoryGuard;
 import net.minecraft.client.Minecraft;
@@ -39,6 +40,7 @@ final class DhGroundProxies {
 
     private static final class Batch {
         final DhGroundPlan plan;
+        final TrunkBridgeSpan[] spans;
         final long epoch;
         final int x, z, flags;
         final DhGroundObjectQuads.Data[] cpu;
@@ -46,16 +48,18 @@ final class DhGroundProxies {
         final boolean incomplete;
         int part, bytes;
 
-        Batch(DhGroundPlan plan, long epoch, int x, int z, int flags, IntFunction<DhGroundLook> looks) {
+        Batch(DhGroundPlan plan, TrunkBridgeSpan[] spans, long epoch, int x, int z, int flags, IntFunction<DhGroundLook> looks) {
             this.plan = plan;
+            this.spans = spans;
             this.epoch = epoch;
             this.x = x;
             this.z = z;
             this.flags = flags;
-            int planned = plan.empty() ? 0 : flags;
+            int planned = plan.empty() ? (spans.length == 0 ? 0 : flags & ROADS) : flags;
             var geometry = new DhGroundProxyGeometry(x, z, (planned & BUILDINGS) != 0, (planned & LIGHTS) != 0,
                     DhGroundMesh::had, (flags & POLISH) != 0, (planned & ROADS) != 0, (flags & WOODS) != 0);
-            if (planned != 0) geometry.build(plan);
+            if ((planned & ROADS) != 0 && spans.length != 0) new DhGroundBridgeProxy(geometry).bake(spans);
+            if (planned != 0 && !plan.empty()) geometry.build(plan);
             if ((flags & WOODS) != 0) geometry.forest(looks);
             incomplete = geometry.missing;
             cpu = geometry.finish();
@@ -120,15 +124,16 @@ final class DhGroundProxies {
         try {
             DhGroundPlan plan = (flags & (BUILDINGS | ROADS | LIGHTS)) == 0
                     ? DhGroundPlan.EMPTY : DhGroundPlan.capture(level, (flags & POLISH) != 0);
-            if (plan.empty() && (flags & WOODS) == 0) {
+            var spans = DhGroundLandmarks.bridges();
+            if (plan.empty() && (flags & WOODS) == 0 && (spans.length == 0 || (flags & ROADS) == 0)) {
                 if (live != null) { live.close(); live = null; }
                 return;
             }
-            if (live != null && live.flags == flags && plan == live.plan
+            if (live != null && live.flags == flags && plan == live.plan && spans == live.spans
                     && Math.abs(cam.x - live.x) < 384 && Math.abs(cam.z - live.z) < 384 && now < nextBuild) return;
             long epoch = session;
             int x = (int)Math.floor(cam.x), z = (int)Math.floor(cam.z);
-            work = CompletableFuture.supplyAsync(() -> new Batch(plan, epoch, x, z, flags, looks), BUILDER);
+            work = CompletableFuture.supplyAsync(() -> new Batch(plan, spans, epoch, x, z, flags, looks), BUILDER);
         } catch (RuntimeException ex) {
             fail(ex);
         }

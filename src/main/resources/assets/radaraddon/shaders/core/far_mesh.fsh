@@ -99,6 +99,7 @@ uniform vec4 FarCloudSun;
 uniform float FarGlow;
 uniform vec4 FarSurface; // surface mode, wrapped absolute camera XZ, sun altitude sine
 uniform vec4 FarPolish; // enabled, world sea level, rain, sine of solar altitude
+in float valleyV;
 uniform vec2 FarAtmosphere; // built-in lighting, shadow coverage (0=off, 1=all, 2=beyond volume shadow)
 uniform vec4 FarPlan; // dusk fade, two NDC pixel scales and rain
 const float FIELD_LUMA = 0.086;
@@ -726,6 +727,11 @@ void main() {
         if (!cover) discard;
     }
     if (proxy) {
+        // x=-2 identifies a bridge strip. Only the built-in renderer lights it per vertex.
+        if (texCoord0.x < -1.5 && FarMode < 0.5) {
+            fragColor = vec4(vertexColor.rgb, 1.0);
+            return;
+        }
         // This path has already yielded to the same live, DH, near, roof and object owners as terrain.
         float d = length(relXZ);
         float terminalFade = 1.0 - smoothstep(FarFog.x, max(FarFog.x + 1.0, FarFog.y), vertexDistance);
@@ -986,6 +992,7 @@ void main() {
         float opticalDistance = sag > 0.0 && FarHighAir < 1.0
             ? length(vec2(horizontal, lowDy)) : vertexDistance;
         float T = layerTransmission(opticalDistance, hc + lowDy);
+        if (!emissive) T *= 1.0-valleyV;
         if (FarHighAir > 0.0) {
             // An actual land surface is not hundreds of km underground
             // just because the display geometry was curved downward.
@@ -1036,7 +1043,7 @@ void main() {
                         vec3 lit = mix(colour, vec3(dot(colour, LUMA)), -0.13 * green);
                         lit *= sunTint(atmosphereSun()) * (1.0 + green * vec3(0.015, 0.042, 0.0));
                         colour = max(vec3(0.0), mix(colour, lit, weight));
-                        ao *= mix(1.0, rockRelief(ny, polishFootprint), weight) * skyShade(day);
+                        ao *= mix(1.0, rockRelief(ny, polishFootprint), weight) * (FarObject < 0.5 ? objectLight.x : skyShade(day));
                     }
                 } else if (fieldWeight > 0.005) colour = fields(colour, relXZ + FarSurface.yz, fieldWeight);
             }

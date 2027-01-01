@@ -13,7 +13,7 @@ import static java.lang.Math.*;
 public final class WonderLayout {
     /** Broad phase uses the same immutable sites as worldgen, never asks for chunks. */
     public static double corridor(net.minecraft.server.level.ServerLevel l,double x,double z,double dx,double dz){
-        if(l.dimension()!=net.minecraft.world.level.Level.OVERWORLD || !l.getServer().isSameThread())return 0;
+        if(l==null || l.dimension()!=net.minecraft.world.level.Level.OVERWORLD || !l.getServer().isSameThread())return 0;
         var snap=com.yourname.radaraddon.worldgen.zone.TerrainWorldSnapshot.capture(l.getServer(),l.getSeed());
         if(snap==null || snap.guide()==null || snap.guide().version<3)return 0;
         double n=Math.hypot(dx,dz);
@@ -22,7 +22,9 @@ public final class WonderLayout {
         double high=0;
         for(int d=0;d<=896;d+=64){
             double px=x+d*dx/n,pz=z+d*dz/n;
-            var site=layout.at((int)Math.floor(px),(int)Math.floor(pz),72);
+            int sx=(int)Math.floor(px),sz=(int)Math.floor(pz);
+            if(snap.guide().v9()) high=Math.max(high,snap.guide().trunks().clearance(sx,sz,32)+49.0);
+            var site=layout.at(sx,sz,72);
             if(site!=null && Math.hypot(site.x()-px,site.z()-pz)<=site.radius()+64)
                 high=Math.max(high,Math.min(WonderColumn.CEILING,site.base()+site.height()+36)+48);
         }
@@ -59,14 +61,20 @@ public final class WonderLayout {
     }
     private final int minX,minZ,nx,nz;
     private final WonderSite[] cells;
+    private final WonderVantage[] vantages;
+    WonderVantage vantage(WonderSite s) {
+        return vantages[(floorDiv(s.z(),CELL)-minZ)*nx+floorDiv(s.x(),CELL)-minX];
+    }
     private record Plot(int x,int z,long seed,double coast,double erosion,double wet,double cold,int slot){}
 
-    private WonderLayout(ContinentGuide g){
+    private WonderLayout(ContinentGuide g){this(g,g.v9());}
+    WonderLayout(ContinentGuide g,boolean bounded){
         minX=floorDiv((int)floor(g.x0),CELL);
         minZ=floorDiv((int)floor(g.z0),CELL);
         nx=1+floorDiv((int)ceil(g.x0+g.nx*g.cell),CELL)-minX;
         nz=1+floorDiv((int)ceil(g.z0+g.nz*g.cell),CELL)-minZ;
         cells=new WonderSite[nx*nz];
+        vantages=new WonderVantage[cells.length];
         // The first, waterless guide used for surveying the rivers must not depend on them.
         if(g.version<3||!g.hasWater())return;
         var plots=new ArrayList<Plot>();
@@ -97,12 +105,13 @@ public final class WonderLayout {
         plots.sort(Comparator.comparingLong(Plot::seed));
         int[] order={6,0,2,5,4,3,1,7};
         int[] used=new int[8];
-        int budget=min(plots.size(),max(64,(int)round(plots.size()*.70)));
+        int budget=min(plots.size(),bounded ? 64 : max(64,(int)round(plots.size()*.70)));
         for(int pass=0;pass<plots.size()&&budget>0;pass++){
             boolean progress=false;
             for(int family:order){
                 if(budget<=0)break;
                 int sequence=used[family];
+                if(bounded && sequence>=8)continue;
                 long salt=hash(g.seed,family,675);
                 int variant=floorMod((int)salt+sequence*((int)(salt>>>32)|1),8);
                 int id=8*family+variant;
@@ -146,6 +155,10 @@ public final class WonderLayout {
             }
             if(!progress)break;
         }
+        // Select viewing points only after all neighbouring sites are known.
+        // The owner of the anchor has to match the owner queried during placement.
+        if(g.v9()) for(int i=0;i<cells.length;i++) if(cells[i]!=null)
+            vantages[i]=WonderVantage.choose(g,cells[i],this);
     }
     /** Inclusive tile bounds, including the mesh's shared edge samples. No site list or per-point work. */
     boolean intersects(int x0,int z0,int x1,int z1){
@@ -158,8 +171,21 @@ public final class WonderLayout {
         }
         return false;
     }
+    int size(){ return cells.length; }
+    WonderSite site(int i){ return cells[i]; }
     WonderSite at(int x,int z,int pad){
         int ix=floorDiv(x,CELL)-minX,iz=floorDiv(z,CELL)-minZ;
+        if(pad>30){
+            WonderSite best=null;
+            double edge=Double.POSITIVE_INFINITY;
+            for(int j=max(0,iz-1);j<=min(iz+1,nz-1);j++)for(int i=max(0,ix-1);i<=min(ix+1,nx-1);i++){
+                WonderSite s=cells[j*nx+i];
+                if(s==null || !s.near(x,z,pad))continue;
+                double d=hypot(x-s.x(),z-s.z())-s.radius();
+                if(d<edge){best=s;edge=d;}
+            }
+            return best;
+        }
         if(ix<0||ix>=nx||iz<0||iz>=nz)return null;
         WonderSite p=cells[iz*nx+ix];
         return p!=null && p.near(x,z,pad)?p:null;

@@ -114,7 +114,7 @@ public final class DhGroundTile {
 		if (truth != null && (colours == null || truth.length != DhGroundColours.SIDE * DhGroundColours.SIDE)) throw new IllegalArgumentException("rough ground truth");
 		this.truth = truth;
 		if (heights.length != LATTICE * LATTICE || biomes.length != N * N) throw new IllegalArgumentException("rough ground tile " + heights.length + " " + biomes.length);
-		if ((palette == null) != (colours == null) || colours != null && (colours.length != DhGroundColours.SIDE * DhGroundColours.SIDE || palette.length > DhGroundColours.PALETTE))
+		if ((palette == null) != (colours == null) || colours != null && (colours.length != DhGroundColours.SAMPLES && colours.length != 2 * DhGroundColours.SAMPLES || palette.length > DhGroundColours.PALETTE))
 			throw new IllegalArgumentException("rough ground colours");
 		this.palette = palette;
 		this.colours = colours;

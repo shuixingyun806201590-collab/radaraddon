@@ -72,6 +72,7 @@ public final class CannonEffects {
         Vec3 origin = ShipAnchor.resolve(level, packet.muzzle());
         Vec3 eye = mc.gameRenderer.getMainCamera().getPosition();
         double distance = origin.distanceToSqr(eye);
+        if (distance <= 192*192) com.yourname.radaraddon.weather.client.WonderAtmosphereClient.combat();
         if (!Double.isFinite(distance) || distance > CannonHitPacket.FX_RANGE*CannonHitPacket.FX_RANGE) return;
         // A close concussion still reaches the camera when the particle budget is saturated.
         int range = CannonShake.far(packet.gun().caliberMm);
@@ -318,6 +319,7 @@ public final class CannonEffects {
         Minecraft mc = Minecraft.getInstance();
         if (!gun.accepts(ammo) || !ready(mc.level) || POOL.full()) return;
         double distance = at.distanceToSqr(mc.gameRenderer.getMainCamera().getPosition());
+        if (distance <= 192*192) com.yourname.radaraddon.weather.client.WonderAtmosphereClient.combat();
         if (!Double.isFinite(distance) || distance > CannonHitPacket.FX_RANGE*CannonHitPacket.FX_RANGE) return;
         if (distance>200*200) {
             farImpact(at,gun,HitSfxMaterial.EARTH,false,internal ? CannonImpact.Burst.INTERNAL :

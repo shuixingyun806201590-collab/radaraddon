@@ -1411,6 +1411,12 @@ public final class CityPlanner {
             int ground = g(x, z);
             int kind = l <= hw ? 0 : 1;
             String blk = kind == 0 ? roadBlock(x, z) : l <= hw + 0.5 ? "minecraft:smooth_stone" : "minecraft:polished_andesite";
+            if (p.trunkStreets && kind == 0) {
+                // Reuse the street raster, kerbs, lamps and junction heights. No extra terrain pass.
+                int chain = (int) Math.round(Math.hypot(x - cx, z - cz));
+                if (l < .5 && chain % 12 < 5) blk = "minecraft:white_concrete";
+                else if (l > hw - .5) blk = "minecraft:smooth_stone";
+            }
             boolean edge = false;
             for (int[] d : ROAD_NEIGHBOURS) if (cells.find(CityPlan.cell(x + d[0], z + d[1])) < 0 && !streetLevels.containsKey(CityPlan.cell(x + d[0], z + d[1]))) edge = true;
             for (int y = ground + 1; y < lev; y++) plan.set(x, y, z, edge ? (y <= sea + 1 ? "minecraft:mossy_stone_bricks" : "minecraft:stone_bricks") : "minecraft:dirt");
@@ -1512,6 +1518,7 @@ public final class CityPlanner {
 
     /** The carriageway's setts by the town (CITY-10): brick klinkers, dark basalt, or andesite and cobbles. */
     private String roadBlock(int x, int z) {
+        if (p.trunkStreets) return "minecraft:deepslate_tiles";
         if (roadStyle == 1 && !p.mut(CityParams.MUT_PLAIN_GROUNDS)) return pick(x, z, "minecraft:bricks", "minecraft:bricks", "minecraft:polished_granite", "minecraft:bricks");
         if (roadStyle == 2 && !p.mut(CityParams.MUT_PLAIN_GROUNDS)) return pick(x, z, "minecraft:smooth_basalt", "minecraft:polished_deepslate", "minecraft:smooth_basalt", "minecraft:deepslate_tiles");
         return pick(x, z, "minecraft:andesite", "minecraft:cobblestone", "minecraft:stone_bricks", "minecraft:andesite");

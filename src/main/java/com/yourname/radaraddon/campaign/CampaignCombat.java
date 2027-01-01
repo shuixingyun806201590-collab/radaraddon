@@ -7,6 +7,8 @@ import com.yourname.radaraddon.fleet.*;
 import com.yourname.radaraddon.flight.*;
 import com.yourname.radaraddon.munition.terrain.*;
 import com.yourname.radaraddon.vs2.VsPhysics;
+import com.yourname.radaraddon.worldgen.continent.ContinentTrunkNet;
+import com.yourname.radaraddon.worldgen.continent.TrunkFlightEnvelope;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.*;
 import net.minecraft.world.entity.*;
@@ -369,7 +371,7 @@ public final class CampaignCombat {
         // cruise ASM_UNLOADED_LIFT higher there and only drop to the sea where chunks are loaded (near players and the target).
         if(Double.isNaN(s.cruiseFloor)||d.clock-s.cruiseAt>=10){Vec3 to=aim.subtract(s.pos);double floor=CampaignTerrain.floorAhead(l,s.pos,to);
             s.cruiseFloor=floor;s.cruiseLift=CampaignTerrain.loadedAhead(l,s.pos,to)?0:ASM_UNLOADED_LIFT;s.cruiseAt=d.clock;}
-        Vec3 point=skim(aim,s.pos,l.getSeaLevel(),s.age,s.cruiseFloor,e.getPersistentData().getInt("CampaignLane"));
+        Vec3 point=skim(aim,s.pos,l.getSeaLevel(),s.age,s.cruiseFloor,e.getPersistentData().getInt("CampaignLane"),TrunkFlightEnvelope.net(l));
         return Math.hypot(aim.x-s.pos.x,aim.z-s.pos.z)<=ASM_TERMINAL?point:point.add(0,s.cruiseLift,0); // cruise gets the unloaded-chunk lift once
     }
     /** 战役 P-800 机动：舵速（°/tick）、中段/末段可用过载、转弯速度损失、诱导阻力（用户 10-19：转弯阻力）。 */
@@ -409,12 +411,24 @@ public final class CampaignCombat {
      * 左道巡航再高 ASM_LANE_RISE、跃升再高 ASM_LANE_POP；偏移在末段线性收拢，俯冲段两发都瞄船体。lane 0 = 单发直飞。
      */
     public static Vec3 skim(Vec3 aim,Vec3 pos,double seaLevel,long age,double floor,int lane){
+        return skim(aim,pos,seaLevel,age,floor,lane,ContinentTrunkNet.EMPTY);
+    }
+    public static Vec3 skim(Vec3 aim,Vec3 pos,double seaLevel,long age,double floor,int lane,ContinentTrunkNet net){
         double dx=aim.x-pos.x,dz=aim.z-pos.z,h=Math.hypot(dx,dz);
-        Vec3 hull=aim.y>=seaLevel+2?aim:new Vec3(aim.x,seaLevel+2,aim.z); // never aim into the water
-        if(h<=ASM_DIVE)return hull;
+        Vec3 hull=aim.y>=seaLevel+2?aim:new Vec3(aim.x,seaLevel+2,aim.z);
+        if(h<1)return hull;
+        double spread=Integer.signum(lane)*ASM_LANE*Math.max(0,Math.min(1,(h-ASM_DIVE)/(ASM_TERMINAL-ASM_DIVE)));
+        double tx=dx-dz/h*spread,tz=dz+dx/h*spread,th=Math.hypot(tx,tz);
+        // Look along this missile's own offset lane. A ten-tick terrain memo can skip an entire
+        // crossing, so use only the guide's bounded spatial index between terrain updates.
+        int top=TrunkFlightEnvelope.ahead(net,pos.x,pos.z,tx,tz,Math.min(1280,th));
+        if(h<=ASM_DIVE){
+            if(top<=seaLevel+1||h<=40)return hull;
+            double ahead=Math.min(96,h);
+            return new Vec3(pos.x+tx/th*ahead,Math.max(hull.y,top+1+ASM_TERRAIN_CLEAR),pos.z+tz/th*ahead);
+        }
+        if(top!=Integer.MIN_VALUE)floor=Double.isFinite(floor)?Math.max(floor,top+1):top+1;
         double cruise=(Double.isFinite(floor)&&floor>seaLevel+1?floor+ASM_TERRAIN_CLEAR:seaLevel+ASM_SKIM_ABOVE_SEA)+(lane<0?ASM_LANE_RISE:0);
-        double spread=Integer.signum(lane)*ASM_LANE*Math.min(1,(h-ASM_DIVE)/(ASM_TERMINAL-ASM_DIVE));
-        double tx=dx-dz/h*spread,tz=dz+dx/h*spread,th=Math.hypot(tx,tz); // steer toward the lane point beside the target
         if(h<=ASM_TERMINAL){double ahead=Math.min(ASM_LOOKAHEAD,Math.max(80,h-ASM_DIVE));return new Vec3(pos.x+tx/th*ahead,Math.max(cruise,hull.y+ASM_POPUP+(lane<0?ASM_LANE_POP:0)),pos.z+tz/th*ahead);}
         if(age<40)cruise=Math.max(cruise,pos.y);
         double ahead=Math.min(ASM_LOOKAHEAD,h-ASM_TERMINAL*.5);

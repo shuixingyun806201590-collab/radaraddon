@@ -179,7 +179,15 @@ public final class CampaignCities {
                     PARAMS.radius,world^attempt, guide==null?null:guide::coast) :
                     CitySiting.townFor(t, PARAMS, px, pz, zx, zz, avoid, towns, at, per, PARAMS.radius);
             if (s == null) return null;
-            int[] w = CampaignCityBuild.ownWayIn(t, s[0], s[1], s[3], Math.atan2(pz - s[1], px - s[0]));
+            double approach=Math.atan2(pz-s[1],px-s[0]);
+            if(guide!=null && guide.v9()){
+                var road=guide.trunks().roadNear(s[0],s[1],s[3]+300);
+                if(road!=null){
+                    double u=road.projection(s[0],s[1]);
+                    approach=Math.atan2(road.z0()+u*(road.z1()-road.z0())-s[1],road.x0()+u*(road.x1()-road.x0())-s[0]);
+                }
+            }
+            int[] w = CampaignCityBuild.ownWayIn(t, s[0], s[1], s[3], approach);
             long seed = world ^ (0xC17L * (s[2] + 1)) ^ (s[0] * 341873128712L + s[1] * 132897987541L);
             return new int[]{s[0], s[1], s[2], s[3], s[4], w[0], w[1], w[2], (int) (seed >>> 32), (int) seed, px, pz};
             }
@@ -650,11 +658,30 @@ public final class CampaignCities {
      */
     static CityTerrain genTerrain(ServerLevel l) {
         java.util.concurrent.ConcurrentHashMap<Long, Integer> memo = new java.util.concurrent.ConcurrentHashMap<>();   // the search reads it from several threads
+        var trunks=CampaignTrunkRoads.net();
         CampaignCityNoise noise = CampaignCityNoise.capture(l);
         java.util.function.IntBinaryOperator floor = (x, z) -> gen(l, noise, memo, x, z, Heightmap.Types.OCEAN_FLOOR_WG, 0);
         java.util.function.IntBinaryOperator top = (x, z) -> gen(l, noise, memo, x, z, Heightmap.Types.WORLD_SURFACE_WG, 1L << 62);
         return new CityTerrain() {
-            @Override public int ground(int x, int z) { return floor.applyAsInt(x, z) - 1; }
+            @Override public double accessBonus(int x,int z,int radius) {
+                if(trunks.lines().isEmpty())return 0;
+                var road=trunks.roadNear(x,z,radius+300);
+                if(road==null)return 0;
+                double dist=Math.sqrt(road.distance2(x,z));
+                if(dist<radius+100)return -1;
+                double t=road.projection(x,z);
+                for(int i=0;i<dist;i+=6) {
+                    int px=x+(int)Math.round((road.x0()+t*(road.x1()-road.x0())-x)*i/dist);
+                    int pz=z+(int)Math.round((road.z0()+t*(road.z1()-road.z0())-z)*i/dist);
+                    if(trunks.nearest(px,pz,14,true)!=null || trunks.bridge(px,pz)) return 0;
+                }
+                return 80000-10*Math.abs(dist-radius-160);
+            }
+            @Override public int ground(int x, int z) {
+                int top=floor.applyAsInt(x,z)-1;
+                int deck=trunks.surfaceY(x,z);
+                return deck==Integer.MIN_VALUE || trunks.bridge(x,z) ? top : deck;
+            }
             @Override public int water(int x, int z) {
                 int f = floor.applyAsInt(x, z), t = top.applyAsInt(x, z);
                 return t > f ? t - 1 : Integer.MIN_VALUE;

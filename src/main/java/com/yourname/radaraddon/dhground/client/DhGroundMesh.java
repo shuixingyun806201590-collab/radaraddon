@@ -417,9 +417,13 @@ public final class DhGroundMesh {
 				vz = 0.5 * wayZ + 0.5 * dz / dt;
 			}
 		}
+		double scale = DhGroundFlightRadius.diveScale(vx, vz);
+		vx *= scale;
+		vz *= scale;
 		// Numeric snapshot only. Publication and admission still validate live state.
 		DhGroundRingPlanner.Plan previous = RING_REUSE ? ringPlan : null;
 		boolean stable = previous != null && previous.x() == cam.x && previous.z() == cam.z
+				&& previous.vx() == vx && previous.vz() == vz
 				&& previous.from() == first && previous.top() == highest && previous.cells() == cells && previous.quota() == quota;
 		if (quota && !stable && ringSnapshot == null) ringSnapshot = REQUEST_HAVE.clone();
 		RINGS.submit(cam.x, cam.y, cam.z, vx, vz, now, first, highest, cells, quota, previous,
@@ -839,7 +843,10 @@ public final class DhGroundMesh {
 
 	private static void render(RenderLevelStageEvent e) {
 		// Independent volumetric clouds still consume this frame's DH/vanilla depth in native/off mode.
-		if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_SKY) FarFxDepth.beginFrame();
+		if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_SKY) {
+			FarFxDepth.beginFrame();
+			DhGroundStays.prepare(e);
+		}
 		if (!DhGroundConfig.legacyTerrain()) return;
 		if (e.getStage() == RenderLevelStageEvent.Stage.AFTER_SKY) {
 			frames++;
@@ -905,6 +912,7 @@ public final class DhGroundMesh {
 			sh.safeGetUniform("FarArt").set(0f);
 			sh.safeGetUniform("FarSurface").set(0f, 0f, 0f, 0f);
 			sh.safeGetUniform("FarPolish").set(0f, 0f, 0f, 0f);
+			DhGroundMeshShader.valley(sh, false);
 			sh.safeGetUniform("FarAtmosphere").set(0f, 0f);
 			sh.safeGetUniform("FarOrigin").set(0f, 0f, 0f);
 			boolean wasDepthTest = GL11.glIsEnabled(GL11.GL_DEPTH_TEST), wasMask = GL11.glGetBoolean(GL11.GL_DEPTH_WRITEMASK), wasCull = GL11.glIsEnabled(GL11.GL_CULL_FACE);
@@ -967,6 +975,7 @@ public final class DhGroundMesh {
 		boolean surface = art && atlasUpgraded;
 		boolean polish = surface && DhGroundConfig.meshPolish();
 		boolean atmosphere = polish && DhGroundConfig.meshAtmosphere();
+		DhGroundMeshShader.valley(shader, atmosphere);
 		float solarY = (float) Math.cos(2 * Math.PI * level.getTimeOfDay(e.getPartialTick()));
 		// No visual tone mapping for third-party packs. Positions repeat exactly at 64 km, independently of cloud drift.
 		shader.safeGetUniform("FarSurface").set(surface ? 1f : 0f, (float) (cam.x % 65536), (float) (cam.z % 65536), solarY);
@@ -1075,6 +1084,7 @@ public final class DhGroundMesh {
 		double curveFrom = (compNow || packPrime) && bend > 0 ? curveFrom(e.getPartialTick()) : 0;
 		drawCurveFrom = (float) curveFrom;
 		shader.safeGetUniform("FarCurveFrom").set(drawCurveFrom);
+		DhGroundStays.environment(HAZE, drawCurve, drawCurveFrom);
 		DhGroundMeshClouds.curveFrom = curveFrom;
 		double dipNow = dipFor(overSea, bend, planet, curveFrom);
 		if (highSky > 0f && bend > 0 && overSea > 0) {
@@ -1261,6 +1271,7 @@ public final class DhGroundMesh {
 			// planes preserve its always-inside inequality instead of creating NaNs.
 			if (cull) PART_FRUSTUM.set(PART_CLIP.set(proj).mul(mv), false);
 			shader.safeGetUniform("FarOrigin").set((float) (o[0] - cam.x), (float) (o[1] - cam.y), (float) (o[2] - cam.z));
+			shader.safeGetUniform("FarRing").set((float)(DhGroundTile.cell(t) * ringCells));
 			shader.safeGetUniform("FarFade").set((float) fadeClock(), (float) LIVE_AT[t], (float) DhGroundConfig.meshFadeSeconds());
 			if (DhGroundMeshBuild.debug == 2 && white != null) {
 				RenderSystem.setShaderTexture(0, white.getId());
@@ -1272,9 +1283,15 @@ public final class DhGroundMesh {
 					DhGroundMeshPart part = parts.get(index);
 					if (waterOnly && !part.hasWater) { frameDryWaterSkips++; continue; }
 					if (cull && part.bounds != null && !part.bounds.visible(PART_FRUSTUM, (float)(o[0]-cam.x), (float)(o[2]-cam.z), drawCurve, drawCurveFrom)) { culledParts++; continue; }
-					part.buffer.bind();
-					if (afterPack) DhGroundMeshAfterPack.draw(part.buffer, mv, proj, shader);
-					else part.buffer.drawWithShader(mv, proj, shader);
+					if (afterPack) DhGroundMeshAfterPack.beginTier(mv,proj,shader);
+					else {
+						DhGroundObjectQuadGpu.samplers(shader);
+						if (shader.MODEL_VIEW_MATRIX != null) shader.MODEL_VIEW_MATRIX.set(mv);
+						if (shader.PROJECTION_MATRIX != null) shader.PROJECTION_MATRIX.set(proj);
+						shader.apply();
+					}
+					try { part.buffer.bind(); part.buffer.draw(); }
+					finally { shader.clear(); }
 					frameShaderApplies++;
 					drawn++;
 				}
@@ -2010,16 +2027,19 @@ public final class DhGroundMesh {
 				} else {
 					long hash;
 					DhGroundPartBounds bounds;
+					DhGroundIndexed packed;
 					try {
 						hash = DhGroundMeshPart.hash(done.vertexBuffer());
 						bounds = DhGroundPartBounds.read(done.vertexBuffer(), DhGroundMeshShader.FORMAT.getVertexSize());
+						packed = DhGroundMeshShader.FORMAT.getVertexSize()==32 && INDEXED
+								? DhGroundIndexed.pack(done.vertexBuffer()) : null;
 					}
 					catch (RuntimeException ex) {
 						done.release();
 						FREE.add(bb);
 						throw ex;
 					}
-					publishReady(g, new Object[] {t, done, origin, quads, g, System.nanoTime() - t0, bb, parts, keys, gk, hash, byKey, waterWritten[0], part == parts - 1, bounds});
+					publishReady(g, new Object[] {t, done, origin, quads, g, System.nanoTime() - t0, bb, parts, keys, gk, hash, byKey, waterWritten[0], part == parts - 1, bounds, packed});
 				}
 			}
 			DhGroundFrameClock.workerAllocated(al);
@@ -2033,38 +2053,23 @@ public final class DhGroundMesh {
 	/** Longest: buffer made or reused, bound and uploaded, unbound (ns); most vertices in one part. */
 	private static final long[] STEP_MOST = new long[4];
 	/** Buffers of swapped-out parts, used again (not deleted and made anew every swap). */
-	private static final java.util.ArrayDeque<RetiredBuffer> VB_FREE = new java.util.ArrayDeque<>();
+	private static final java.util.ArrayDeque<DhGroundRetiredBuffer> VB_FREE = new java.util.ArrayDeque<>();
 	// One fence per retirement batch, shared by its pooled buffers. A zero-time
 	// poll never waits on the GPU; allocate a fresh VBO if the oldest is busy.
+	private static final boolean INDEXED = !Boolean.getBoolean("radar.farmesh.opt.noIndexed");
 	private static final boolean FENCED_REUSE = !Boolean.getBoolean("radar.farmesh.opt.noFencedReuse");
 	private static long fenceBusy, fenceFailed, fenceReused, retireErrors;
-	private static void retirementError(RuntimeException ex) {
+	static void retirementError(RuntimeException ex) {
 		if (++retireErrors == 1) RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH: GPU retirement failed; not reusing the affected buffer", ex);
 	}
-	private static void closeRetiredBuffer(VertexBuffer buffer) {
+	private static void closeRetiredBuffer(DhGroundTerrainBuffer buffer) {
 		try { buffer.close(); }
 		catch (RuntimeException ex) { retirementError(ex); }
 	}
-	private static final class RetireFence {
-		long sync;
-		int refs;
-		boolean ready;
-		long lastBusyFrame = Long.MIN_VALUE;
-		RetireFence(long sync) { this.sync=sync; }
-		void release() {
-			if (--refs == 0 && sync != 0) {
-				long retiredSync=sync;
-				sync=0;
-				try { org.lwjgl.opengl.GL32.glDeleteSync(retiredSync); }
-				catch (RuntimeException ex) { retirementError(ex); }
-			}
-		}
-	}
-	private record RetiredBuffer(VertexBuffer buffer, long frame, RetireFence fence) {}
-	private static VertexBuffer takeRetired() {
-		RetiredBuffer old=VB_FREE.peek();
+	private static DhGroundTerrainBuffer takeRetired() {
+		DhGroundRetiredBuffer old=VB_FREE.peek();
 		if (old==null || frames-old.frame()<VB_WAIT) return null;
-		RetireFence fence=old.fence();
+		DhGroundRetireFence fence=old.fence();
 		if (fence!=null && !fence.ready) {
 			if (fence.lastBusyFrame == frames) return null;
 			int result;
@@ -2088,7 +2093,7 @@ public final class DhGroundMesh {
 		return old.buffer();
 	}
 	private static void drainRetired() {
-		RetiredBuffer old;
+		DhGroundRetiredBuffer old;
 		while ((old=VB_FREE.poll())!=null) {
 			closeRetiredBuffer(old.buffer());
 			if(old.fence()!=null) old.fence().release();
@@ -2309,19 +2314,19 @@ public final class DhGroundMesh {
 			} else if (done != null) {
 				// (each step timed: where the upload's longest frames go, round 7: 8 ms at most)
 				long p0 = System.nanoTime();
-				VertexBuffer vb = null;
+				DhGroundTerrainBuffer vb = null;
 				boolean enteredUpload = false, completedUpload = false;
 				try {
 					vb = takeRetired();
-					if (vb == null) vb = new VertexBuffer(VertexBuffer.Usage.STATIC);
+					if (vb == null) vb = new DhGroundTerrainBuffer();
 					long p1 = System.nanoTime();
-					long bytes = done.vertexBuffer().remaining();
-					int vertexCount = done.drawState().vertexCount();
+					DhGroundIndexed packed = (DhGroundIndexed)r[15];
+					long bytes = packed==null ? done.vertexBuffer().remaining() : packed.bytes();
+					int vertexCount = packed==null ? done.drawState().vertexCount() : packed.vertices();
 					long p2;
 					try {
-						vb.bind();
 						enteredUpload = true;
-						vb.upload(done);
+						vb.upload(done,packed);
 						completedUpload = true;
 						DhGroundFrameClock.uploaded(bytes);
 						p2 = System.nanoTime();
@@ -2333,7 +2338,7 @@ public final class DhGroundMesh {
 					STEP_MOST[1] = Math.max(STEP_MOST[1], p2 - p1);
 					STEP_MOST[2] = Math.max(STEP_MOST[2], p3 - p2);
 					STEP_MOST[3] = Math.max(STEP_MOST[3], (long) vertexCount);
-					STAGING[t].add(new DhGroundMeshPart(vb, (Integer) r[3], (Long) r[9], (Long) r[10], (Boolean) r[12], r.length > 14 ? (DhGroundPartBounds)r[14] : null));
+					STAGING[t].add(new DhGroundMeshPart(vb, vertexCount, (Long) r[9], (Long) r[10], (Boolean) r[12], r.length > 14 ? (DhGroundPartBounds)r[14] : null));
 				} catch (RuntimeException failure) {
 					if (vb != null) closeRetiredBuffer(vb);
 					// Before upload we own the CPU buffer. After a successful
@@ -2496,7 +2501,7 @@ public final class DhGroundMesh {
 	}
 	private static void close(java.util.List<DhGroundMeshPart> parts, boolean recycle) {
 		if (parts == null) return;
-		RetireFence fence=null;
+		DhGroundRetireFence fence=null;
 		boolean attempted=false;
 		for (DhGroundMeshPart p : parts) {
 			if (p == null) continue;
@@ -2506,13 +2511,13 @@ public final class DhGroundMesh {
 					long sync=0;
 					try { sync=org.lwjgl.opengl.GL32.glFenceSync(org.lwjgl.opengl.GL32.GL_SYNC_GPU_COMMANDS_COMPLETE,0); }
 					catch (RuntimeException ex) { retirementError(ex); }
-					if(sync!=0) fence=new RetireFence(sync);
+					if(sync!=0) fence=new DhGroundRetireFence(sync);
 					else fenceFailed++;
 				}
 				// Fence allocation failure: delete rather than guess GPU completion.
 				if(FENCED_REUSE && fence==null) { closeRetiredBuffer(p.buffer); continue; }
 				if(fence!=null) fence.refs++;
-				VB_FREE.add(new RetiredBuffer(p.buffer,frames,fence));
+				VB_FREE.add(new DhGroundRetiredBuffer(p.buffer,frames,fence));
 			} else closeRetiredBuffer(p.buffer);
 		}
 	}

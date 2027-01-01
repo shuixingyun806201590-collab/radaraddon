@@ -31,10 +31,8 @@ public final class DhGroundTilesPacket {
 			b.writeShort(t.floor);
 			for (short h : t.heights) b.writeShort(h);
 			for (short k : t.biomes) b.writeShort(k);
-			// v3 (FAR-MESH colour): palette and codes, or none
-			if (t.colours == null) b.writeByte(0);
-			else {
-				b.writeByte(1 + t.palette.length);
+			b.writeShort(DhGroundColours.layout(t));
+			if (t.colours != null) {
 				for (short k : t.palette) b.writeShort(k);
 				b.writeBytes(t.colours);
 				// v6 (FAR-MESH truth, Fable 11-24): none, or a byte a sample (0 none, 1 map colour, 2 leaves) and 3 bytes of colour after a 1
@@ -81,7 +79,8 @@ public final class DhGroundTilesPacket {
 	}
 
 	public static DhGroundTilesPacket decode(FriendlyByteBuf b) {
-		if (!DhGroundNetwork.sameFormat(b.readUnsignedByte(), "tiles")) {
+		int format = b.readUnsignedByte();
+		if (format != DhGroundNetwork.FORMAT && !DhGroundNetwork.sameFormat(format, "tiles")) {
 			b.skipBytes(b.readableBytes());
 			return new DhGroundTilesPacket(0, new DhGroundTile[0]);
 		}
@@ -95,14 +94,14 @@ public final class DhGroundTilesPacket {
 			short[] heights = new short[DhGroundTile.LATTICE * DhGroundTile.LATTICE], biomes = new short[DhGroundTile.N * DhGroundTile.N];
 			for (int k = 0; k < heights.length; k++) heights[k] = b.readShort();
 			for (int k = 0; k < biomes.length; k++) biomes[k] = b.readShort();
-			int pal = b.readUnsignedByte() - 1;
+			int layout = b.readUnsignedShort(), pal = DhGroundColours.paletteSize(layout);
 			short[] palette = null;
 			byte[] colours = null;
 			if (pal >= 0) {
 				if (pal > DhGroundColours.PALETTE) throw new IllegalArgumentException("rough ground palette " + pal);
 				palette = new short[pal];
 				for (int k = 0; k < pal; k++) palette[k] = b.readShort();
-				colours = new byte[DhGroundColours.SIDE * DhGroundColours.SIDE];
+				colours = new byte[DhGroundColours.bytes(layout)];
 				b.readBytes(colours);
 			}
 			int[] truth = null;

@@ -30,7 +30,7 @@ import java.util.zip.InflaterInputStream;
  * No game types (tested offline).
  */
 public final class DhGroundDiskCache {
-	public static final int REGION = 32, MAGIC = 0x464D4443, VERSION = 2;
+	public static final int REGION = 32, MAGIC = 0x464D4443, VERSION = 3;
 	/** Regions kept in memory at most. */
 	static final int REGIONS_KEPT = 48;
 	/** A dirty region written this long after its last new tile (ms), or at once when it leaves memory or on close. */
@@ -318,9 +318,8 @@ public final class DhGroundDiskCache {
 		out.writeShort(t.floor);
 		for (short h : t.heights) out.writeShort(h);
 		for (short k : t.biomes) out.writeShort(k);
-		if (t.colours == null) out.writeShort(-1);
-		else {
-			out.writeShort(t.palette.length);
+		out.writeShort(DhGroundColours.layout(t));
+		if (t.colours != null) {
 			for (short k : t.palette) out.writeShort(k);
 			out.write(t.colours);
 		}
@@ -331,7 +330,7 @@ public final class DhGroundDiskCache {
 		out.writeBoolean(t.fine != null);
 		if (t.fine != null) DhGroundFine.write(out, t);
 		DhGroundWater.write(out, t);
-		// Only guide fingerprint v5 tiles may have this fixed, bounded suffix.
+		// Pre-V9 wonder overlays use this fixed bounded suffix.
 		if (caps != null) for (int rgb : caps) out.writeInt(rgb);
 		return bytes.toByteArray();
 	}
@@ -343,14 +342,14 @@ public final class DhGroundDiskCache {
 		short[] heights = new short[DhGroundTile.LATTICE * DhGroundTile.LATTICE], biomes = new short[DhGroundTile.N * DhGroundTile.N];
 		for (int i = 0; i < heights.length; i++) heights[i] = in.readShort();
 		for (int i = 0; i < biomes.length; i++) biomes[i] = in.readShort();
-		int p = in.readShort();
+		int layout = in.readUnsignedShort(), p = DhGroundColours.paletteSize(layout);
 		short[] palette = null;
 		byte[] colours = null;
 		if (p >= 0) {
 			if (p > DhGroundColours.PALETTE) throw new IOException("palette " + p);
 			palette = new short[p];
 			for (int i = 0; i < p; i++) palette[i] = in.readShort();
-			colours = new byte[DhGroundColours.SIDE * DhGroundColours.SIDE];
+			colours = new byte[DhGroundColours.bytes(layout)];
 			in.readFully(colours);
 		}
 		short[] corners = null;
@@ -364,8 +363,8 @@ public final class DhGroundDiskCache {
 		if (fine) t = t.withFine(DhGroundFine.read(in, t));
 		t = DhGroundWater.read(in, t);
 		if (in.available() == 0) return t;
-		if (colours == null || in.available() != colours.length * Integer.BYTES) throw new IOException("wonder colours");
-		int[] caps = new int[colours.length];
+		if (colours == null || in.available() != DhGroundColours.SAMPLES * Integer.BYTES) throw new IOException("wonder colours");
+		int[] caps = new int[DhGroundColours.SAMPLES];
 		for (int i = 0; i < caps.length; i++) {
 			int rgb = in.readInt();
 			if (rgb != 0 && (rgb & 0xff000000) != DhGroundTile.TRUTH_RGB) throw new IOException("wonder RGB");

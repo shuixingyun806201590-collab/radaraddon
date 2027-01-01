@@ -61,6 +61,7 @@ public final class HitMarkerHud {
         };
         if (event == null) return;
         world(mc.level);
+        com.yourname.radaraddon.weather.client.WonderAtmosphereClient.combat();
         long now = Util.getMillis();
         if (kind == HitMarkerPacket.FRIENDLY_KILL) CampaignKillHud.friendly(unitName);
         if (HitSfxClientConfig.hitMarkerEnabled()) STATE.show(kind, now);

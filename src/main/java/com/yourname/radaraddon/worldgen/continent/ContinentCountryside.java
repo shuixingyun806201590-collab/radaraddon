@@ -27,7 +27,12 @@ final class ContinentCountryside {
         SHRUB("azalea_leaves[persistent=true]"), PEBBLE("andesite_slab"), WATER_GRASS("seagrass"),
         LILY("lily_pad"), TALL_GRASS("tall_grass[half=lower]"), TALL_GRASS_TOP("tall_grass[half=upper]"),
         LARGE_FERN("large_fern[half=lower]"), LARGE_FERN_TOP("large_fern[half=upper]"),
-        BLUET("azure_bluet"), CORNFLOWER("cornflower");
+        BLUET("azure_bluet"), CORNFLOWER("cornflower"), ALLIUM("allium"),
+        WORN("cracked_stone_bricks"), BEACON("lantern"), CAP("deepslate_tile_slab"),
+        DRIFT_X("stripped_spruce_log[axis=x]"), DRIFT_Z("stripped_spruce_log[axis=z]"),
+        RUST("red_sandstone"), TERRA("terracotta"), OCHRE("orange_terracotta"),
+        SLATE("deepslate"), MORAINE("diorite"), CHALK("calcite"),
+        ASH_SOIL("blackstone"), DEAD("dead_bush"), SPARK("glow_lichen[down=true]");
 
         final String id;
         Material(String path) { id = "minecraft:" + path; }

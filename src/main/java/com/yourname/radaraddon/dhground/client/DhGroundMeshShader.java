@@ -25,6 +25,12 @@ public final class DhGroundMeshShader {
 	private DhGroundMeshShader() {
 	}
 
+	static void valley(ShaderInstance sh, boolean builtIn) {
+		float weight = builtIn && DhGroundLandmarks.fingerprint() != 0
+				? com.yourname.radaraddon.weather.client.WeatherAtmosphere.valleyMist() : 0f;
+		sh.safeGetUniform("FarValley").set(weight);
+	}
+
 	public static ShaderInstance get() {
 		return shader;
 	}
@@ -36,6 +42,7 @@ public final class DhGroundMeshShader {
 
 	@SubscribeEvent
 	public static void register(RegisterShadersEvent e) throws IOException {
+		e.registerShader(new ShaderInstance(e.getResourceProvider(), new ResourceLocation("radaraddon", "far_stays"), DefaultVertexFormat.POSITION), DhGroundStays::install);
 		e.registerShader(new ShaderInstance(e.getResourceProvider(), new ResourceLocation("radaraddon", "far_body_composite"), DefaultVertexFormat.POSITION_TEX), s -> FarFxDepth.model = s);
 		e.registerShader(new ShaderInstance(e.getResourceProvider(), new ResourceLocation("radaraddon", "far_fx_color"), DefaultVertexFormat.POSITION_COLOR), s -> FarFxDepth.color = s);
 		e.registerShader(new ShaderInstance(e.getResourceProvider(), new ResourceLocation("radaraddon", "soldier_lod"), DefaultVertexFormat.NEW_ENTITY), s -> FarFxDepth.soldier = s);

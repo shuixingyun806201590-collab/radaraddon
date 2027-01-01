@@ -20,7 +20,7 @@ bool farFxOccluded(float axial) {
         if (dd < 1.0) {
             float n = DhPlanes.x, f = DhPlanes.y;
             float dhAxial = n * f / max(f * (1.0 - dd) + n * dd, 1e-8);
-            if (axial > dhAxial * 1.001 + 0.5) return true;
+            if (axial > dhAxial + 0.25) return true;
         }
     }
     if (!(MeshPlanes.x > 0.0 && MeshPlanes.y > MeshPlanes.x)) return false;
@@ -30,6 +30,8 @@ bool farFxOccluded(float axial) {
     // Zero marks vanilla-owned pixels. The hardware test handles their normal scene depth.
     if (terrain <= 0.0 || terrain >= 1.0) return false;
     float near = MeshPlanes.x, far = MeshPlanes.y;
-    float depth = (1.0 - near / max(axial, near)) * (far / (far - near));
-    return depth > terrain + 2.0 / 16777215.0;
+    // Keep a quarter-block tie bias at any range. A depth-buffer epsilon grows quadratically
+    // with distance and used to expose small targets just behind distant ridge crests.
+    float ridge = near * far / max(far * (1.0 - terrain) + near * terrain, 1e-8);
+    return axial > ridge + 0.25;
 }
