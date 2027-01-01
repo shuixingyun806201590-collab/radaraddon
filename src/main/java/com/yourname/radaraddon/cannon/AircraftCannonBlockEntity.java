@@ -307,9 +307,10 @@ public class AircraftCannonBlockEntity extends BlockEntity {
         if (!(level instanceof ServerLevel server) || !VsPhysics.isLiveLevel(level)) return;
         boolean mounted = VsPhysics.isShipyardBlock(server, pos);
         Direction nose = mounted ? SeatCannonControl.trigger(server, pos) : null;
-        // Only static test stands use redstone. No carried signal can bypass a pilot release.
-        boolean powered = gun.rounds() > 0 && gun.cooling() == 0 &&
-                (mounted ? nose != null : level.hasChunksAt(gun.checkMin, gun.checkMax) && level.hasNeighborSignal(pos));
+        // A live seat owns aim. Fixed guns can also read power in their own block grid.
+        boolean powered = gun.rounds() > 0 && gun.cooling() == 0
+                && (nose != null || (!(gun instanceof BellyTurretCannonBlockEntity)
+                && level.hasChunksAt(gun.checkMin, gun.checkMax) && level.hasNeighborSignal(pos)));
         if (gun instanceof BellyTurretCannonBlockEntity turret) {
             turret.updateAim(server, mounted);
             powered &= turret.canFire();
@@ -404,13 +405,14 @@ public class AircraftCannonBlockEntity extends BlockEntity {
         Vec3 up = right.cross(axis);
         Vec3 forward = nose == null ? axis : Vec3.atLowerCornerOf(nose.getNormal());
         Vec3 lateral = nose == null ? right : Vec3.atLowerCornerOf(IWrenchTunableMount.right(nose).getNormal());
-        Vec3 origin = mount == null ? center(ship) : null, point = null, source = local;
+        // Only seat fire converges on the nose. Unattended fire follows the barrel even off-centre.
+        Vec3 origin = nose == null ? null : center(ship), point = null, source = local;
         var manager = AutocannonBallisticsManager.forLevel(server);
         var traces = new java.util.ArrayList<CannonTracePacket.Trace>(planned);
         long shipId = VsPhysics.shipId(ship);
         var pilot = mount != null
                 ? (mount.getControllingPassenger() instanceof Player player ? player.getUUID() : null)
-                : (ship == null ? null : SeatCannonControl.firingPilot(server,shipId));
+                : (nose == null ? null : SeatCannonControl.firingPilot(server,shipId));
         double spreadExtra = Float.isFinite(extraSpread) ? Math.max(0, extraSpread) : 0;
         int bores = CannonBores.count(profile), firstBore = sequence % bores;
         int fired = 0;

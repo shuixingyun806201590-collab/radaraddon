@@ -102,6 +102,10 @@ public class AircraftCannonBlock extends BaseEntityBlock implements IWrenchTunab
         return level.isClientSide ? null : createTickerHelper(type, AircraftCannonRegistry.GUN_BE.get(), AircraftCannonBlockEntity::tick);
     }
 
+    @Override public boolean canConnectRedstone(BlockState state, BlockGetter level, BlockPos pos, Direction side) {
+        return !(this instanceof BellyTurretCannonBlock);
+    }
+
     @Override public boolean syncCollision() { return true; }
     @Override public boolean syncMuzzle() { return true; }
     @Override public int range(BlockState state, Direction.Axis axis) {
