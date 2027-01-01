@@ -10,10 +10,13 @@ import org.spongepowered.asm.mixin.injection.At;
 @Pseudo
 @Mixin(targets = "com.seibel.distanthorizons.core.dataObjects.render.bufferBuilding.ColumnBox", remap = false)
 abstract class MixinDhBridgeGlass {
-    @ModifyExpressionValue(method = "addBoxQuadsToBuilder", require = 1, remap = false,
+    @ModifyExpressionValue(method = "addBoxQuadsToBuilder(Lcom/seibel/distanthorizons/core/dataObjects/render/bufferBuilding/LodQuadBuilder;" +
+            "Lcom/seibel/distanthorizons/core/pooling/PhantomArrayListCheckout;" +
+            "Lcom/seibel/distanthorizons/core/level/IDhClientLevel;" +
+            "SSSSSIBBBJJ[Lcom/seibel/distanthorizons/core/dataObjects/render/columnViews/ColumnArrayView;[Z)V", require = 1, remap = false,
             at = @At(value = "FIELD", target =
                     "Lcom/seibel/distanthorizons/api/enums/rendering/EDhApiTransparency;fakeTransparencyEnabled:Z"))
-    static boolean radaraddon$keepAir(boolean fake, @Local(argsOnly = true, index = 4) short height,
+    private static boolean radaraddon$keepAir(boolean fake, @Local(argsOnly = true, index = 4) short height,
             @Local(argsOnly = true, index = 6) short bottom, @Local(argsOnly = true, index = 8) int colour,
             @Local(argsOnly = true, index = 12) long above) {
         // Leave water (material 12), transparent current boxes and contiguous surfaces alone.
