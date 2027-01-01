@@ -218,7 +218,7 @@ public final class ContinentBridgeKit {
                 for (int dir=-1; dir<=1; dir+=2) for (int side=-1; side<=1; side+=2) {
                     for (int i=0; i<STAYS; i++) {
                         int h=stayHeight(i), r=side*(towerSide(h)+1), arm=dir*stayArm(i);
-                        raster(tower, px-Math.round(px), pz-Math.round(pz),
+                        raster(tower, dx, dz, px-Math.round(px), pz-Math.round(pz),
                                 -r*dz, r*dx, h, arm*dx-side*6*dz, arm*dz+side*6*dx);
                     }
                 }
@@ -232,14 +232,22 @@ public final class ContinentBridgeKit {
         return stayMasks[(tower*SIDE + u+RADIUS)*SIDE + v+RADIUS];
     }
 
-    // Integer 3-D Bresenham raster. One thin pane per dominant-axis step.
-    private void raster(int tower,double px,double pz,double x0,double z0,int h,double x1,double z1) {
-        int x=(int)Math.round(px+x0), z=(int)Math.round(pz+z0);
-        int dx=(int)Math.round(px+x1)-x, dz=(int)Math.round(pz+z1)-z;
-        int n=Math.max(h-2,Math.max(Math.abs(dx),Math.abs(dz)));
-        for(int t=0; t<=n; t++) {
-            int u=x+Math.floorDiv(dx*t+n/2,n), v=z+Math.floorDiv(dz*t+n/2,n);
+    // 3-D Bresenham with sub-block endpoints. Rounding both ends to whole blocks
+    // first can bring two oblique stays onto adjacent faces near the tower.
+    private void raster(int tower,double axisX,double axisZ,double px,double pz,double x0,double z0,int h,double x1,double z1) {
+        final int unit = 65536;
+        int x=(int)Math.round((px+x0)*unit), z=(int)Math.round((pz+z0)*unit);
+        int dx=(int)Math.round((px+x1)*unit)-x, dz=(int)Math.round((pz+z1)*unit)-z;
+        int n=Math.max(h-2,(Math.max(Math.abs(dx),Math.abs(dz))+unit-1)/unit);
+        int scale=n*unit;
+        boolean socket=false;
+        for(int t=n; t>=0; t--) {
+            int u=Math.floorDiv(x*n+dx*t+scale/2,scale);
+            int v=Math.floorDiv(z*n+dz*t+scale/2,scale);
             int y=h-((h-2)*t+n/2)/n;
+            // Retain the exact anchor height but never leave the socket after entering it.
+            if (Math.abs(Math.round((u-px)*axisX+(v-pz)*axisZ)) <= 1) socket=true;
+            else if (socket) continue;
             stayMasks[(tower*SIDE + u+RADIUS)*SIDE + v+RADIUS] |= 1L << y;
         }
     }

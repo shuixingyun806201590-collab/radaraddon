@@ -32,7 +32,8 @@ public class ContinentBridgeKitTest {
 
     @Test public void channelAndGorgeThresholds() {
         assertEquals(H1, classify(false,163,80,true));
-        assertEquals(H2, classify(false,164,80,true));
+        assertEquals(H1, classify(false,167,80,true));
+        assertEquals(H2, classify(false,168,80,true));
         assertEquals(H3, classify(false,48,24,false));
         assertEquals(H3, classify(false,120,80,false));
         assertEquals(H1, classify(false,121,80,false));
@@ -104,7 +105,7 @@ public class ContinentBridgeKitTest {
     }
 
     @Test public void dualTowersAreSymmetricAndLeaveSixtyClearBlocksAboveSea() {
-        for (int len : new int[]{164,181,256}) {
+        for (int len : new int[]{168,181,256}) {
             var s = span(H2,len);
             assertEquals(11,2*s.deckHalfWidth()+1);
             assertEquals(168,s.topY());
@@ -153,7 +154,7 @@ public class ContinentBridgeKitTest {
 
     @Test public void staysAreSeparateEvenWithDiagonalNeighbours() {
         assertEquals("minecraft:light_gray_stained_glass_pane",CABLE.state);
-        var s=span(H2,164);
+        var s=span(H2,168);
         var cells=new java.util.HashSet<Integer>();
         for (int a=0;a<=s.length();a++) for(int lat=-7;lat<=7;lat++) {
             at(s,a,lat,128);
@@ -190,6 +191,8 @@ public class ContinentBridgeKitTest {
         checkDrawnStays(new TrunkBridgeSpan(6220,1316,6873,2296,128,65,H2));
         checkDrawnStays(new TrunkBridgeSpan(8674,2930,8779,3561,173,114,H2));
         checkDrawnStays(new TrunkBridgeSpan(7078,8681,7193,8819,178,89,H2));
+        checkDrawnStays(new TrunkBridgeSpan(0,0,1476,298,128,65,H2));
+        checkDrawnStays(new TrunkBridgeSpan(0,0,134,1640,128,65,H2));
     }
 
     private void checkDrawnStays(TrunkBridgeSpan s) {
@@ -203,12 +206,13 @@ public class ContinentBridgeKitTest {
             for(int k=0;k<7;k++) {
                 index++;
                 int h=20+3*k, r=side*(towerSide(h)+1), end=p+dir*(10+k*5);
-                int x0=(int)Math.round((p*dx-r*dz)/len), z0=(int)Math.round((p*dz+r*dx)/len);
-                int ux=(int)Math.round((end*dx-side*6*dz)/len)-x0;
-                int uz=(int)Math.round((end*dz+side*6*dx)/len)-z0;
-                int n=Math.max(h-2, Math.max(Math.abs(ux),Math.abs(uz)));
-                for(int t=0;t<=n;t++) {
-                    int x=x0+(int)Math.round(ux*t/(double)n), z=z0+(int)Math.round(uz*t/(double)n);
+                double x0=Math.round((p*dx-r*dz)/len*65536)/65536.0;
+                double z0=Math.round((p*dz+r*dx)/len*65536)/65536.0;
+                double ux=Math.round((end*dx-side*6*dz)/len*65536)/65536.0-x0;
+                double uz=Math.round((end*dz+side*6*dx)/len*65536)/65536.0-z0;
+                int n=Math.max(h-2,(int)Math.ceil(Math.max(Math.abs(ux),Math.abs(uz))));
+                for(int t=n;t>=0;t--) {
+                    int x=(int)Math.round(x0+ux*t/n), z=(int)Math.round(z0+uz*t/n);
                     int y=h-(int)Math.round((h-2)*t/(double)n);
                     int a=(int)Math.round((x*dx+z*dz)/len);
                     long mask=kit.stayColumn(s,a,x+s.x0(),z+s.z0());
@@ -218,12 +222,14 @@ public class ContinentBridgeKitTest {
                     BridgeMaterial material=kit.get(s.deckY()+y);
                     if(Math.abs(a-p)<=1) {
                         assertTrue(material==GUARD || material==POLISHED);
-                        continue;
+                        break;
                     }
                     assertEquals(CABLE,material);
                     if(y==2) anchors++;
                     int key=(x<<18)+(z<<6)+y;
-                    assertNull(owners.put(key,index));
+                    // Consecutive sub-block samples of the same stay may round to one cell.
+                    assertEquals(index,(int)owners.getOrDefault(key,index));
+                    owners.put(key,index);
                     for(int delta:new int[]{262144,-262144,64,-64,1,-1})
                         assertEquals(index,(int)owners.getOrDefault(key+delta,index));
                 }

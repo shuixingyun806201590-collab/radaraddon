@@ -6,7 +6,7 @@ package com.yourname.radaraddon.worldgen.continent;
  */
 public record TrunkBridgeSpan(int x0, int z0, int x1, int z1, int deckY, int depth, int kind) {
     public static final int H1 = 1, H2 = 2, H3 = 3, R1 = 4, R2 = 5, R3 = 6;
-    public static final int TOWER_HEIGHT = 40, BOX_DEPTH = 3, MIN_CABLE_LENGTH = 164;
+    public static final int TOWER_HEIGHT = 40, BOX_DEPTH = 3, MIN_CABLE_LENGTH = 168; // leave four blocks between the two 40-block fans
 
     public static final int STAYS = 7;
     public static int stayArm(int i) { return 10 + 5 * i; }
