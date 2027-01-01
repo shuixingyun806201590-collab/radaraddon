@@ -78,7 +78,7 @@ public final class ContinentBridgeKit {
                 span.kind() == H2 ? stayColumn(span, along, along, lateral) : 0);
     }
 
-    private void draw(TrunkBridgeSpan span, int along, int lateral, int deck, int ground, int water, int facing, long stays) {
+    void draw(TrunkBridgeSpan span, int along, int lateral, int deck, int ground, int water, int facing, long stays) {
         Arrays.fill(data, 0, used, null);
         base = Math.min(deck, ground + 1);
         low = deck + 1;
@@ -132,8 +132,11 @@ public final class ContinentBridgeKit {
             }
         } else if (span.kind() == H2) {
             put(deck, GUARD);
-            if (along % 12 == 0) fill(deck + 1, deck + 2, POLISHED);
-            else put(deck + 1, SLAB);
+            if (along % 12 == 0) {
+                // An oblique deck anchor may round onto this post. Keep its top pane.
+                put(deck + 1, POLISHED);
+                if (get(deck + 2) != CABLE) put(deck + 2, POLISHED);
+            } else put(deck + 1, SLAB);
         } else {
             put(deck, POLISHED);
             put(deck + 1, GUARD);
@@ -264,7 +267,8 @@ public final class ContinentBridgeKit {
         if ((column & 4) != 0) fill(deck, deck + 1, POLISHED);
         for (; column != 0; column &= column - 1) {
             int y = deck + Long.numberOfTrailingZeros(column);
-            if (get(y) == null) put(y, CABLE);
+            // Opposite fans share a concrete socket inside the leg, never a glass pane.
+            if (get(y) == null) put(y, dist <= 1 ? GUARD : CABLE);
         }
     }
 

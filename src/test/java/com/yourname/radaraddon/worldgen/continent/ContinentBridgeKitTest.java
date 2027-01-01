@@ -184,35 +184,52 @@ public class ContinentBridgeKitTest {
             int dx=(int)Math.round(183*Math.cos(Math.toRadians(angle)));
             int dz=(int)Math.round(183*Math.sin(Math.toRadians(angle)));
             var s=new TrunkBridgeSpan(-403,-511,-403+dx,-511+dz,128,65,H2);
-            double len=Math.hypot(dx,dz);
-            int anchors=0;
-            var owners=new java.util.HashMap<Integer,Integer>();
-            int index=0;
-            for(int tower=0;tower<2;tower++) for(int side:new int[]{-1,1}) for(int dir:new int[]{-1,1}) {
-                int p=s.pierAlong(tower);
-                for(int k=0;k<7;k++) {
-                    index++;
-                    int h=20+3*k, r=side*(towerSide(h)+1), end=p+dir*(10+k*5);
-                    int x0=(int)Math.round((p*dx-r*dz)/len), z0=(int)Math.round((p*dz+r*dx)/len);
-                    int ux=(int)Math.round((end*dx-side*6*dz)/len)-x0;
-                    int uz=(int)Math.round((end*dz+side*6*dx)/len)-z0;
-                    int n=Math.max(h-2, Math.max(Math.abs(ux),Math.abs(uz)));
-                    for(int t=0;t<=n;t++) {
-                        int x=x0+(int)Math.round(ux*t/(double)n), z=z0+(int)Math.round(uz*t/(double)n);
-                        int y=h-(int)Math.round((h-2)*t/(double)n);
-                        int a=(int)Math.round((x*dx+z*dz)/len);
-                        assertTrue((kit.stayColumn(s,a,x-403,z-511)&(1L<<y))!=0);
-                        if(y==2) anchors++;
-                        if(Math.abs(a-p)<=1) continue; // Both fans terminate inside the same concrete leg.
-                        int key=(x<<16)+(z<<6)+y;
-                        assertNull(owners.put(key,index));
-                        for(int delta:new int[]{65536,-65536,64,-64,1,-1})
-                            assertEquals(index,(int)owners.getOrDefault(key+delta,index));
+            checkDrawnStays(s);
+        }
+        // Real oblique spans where the outermost pane landed in a post or both fans shared a cell.
+        checkDrawnStays(new TrunkBridgeSpan(6220,1316,6873,2296,128,65,H2));
+        checkDrawnStays(new TrunkBridgeSpan(8674,2930,8779,3561,173,114,H2));
+        checkDrawnStays(new TrunkBridgeSpan(7078,8681,7193,8819,178,89,H2));
+    }
+
+    private void checkDrawnStays(TrunkBridgeSpan s) {
+        int dx=s.x1()-s.x0(), dz=s.z1()-s.z0();
+        double len=Math.hypot(dx,dz);
+        int anchors=0;
+        var owners=new java.util.HashMap<Integer,Integer>();
+        int index=0;
+        for(int tower=0;tower<2;tower++) for(int side:new int[]{-1,1}) for(int dir:new int[]{-1,1}) {
+            int p=s.pierAlong(tower);
+            for(int k=0;k<7;k++) {
+                index++;
+                int h=20+3*k, r=side*(towerSide(h)+1), end=p+dir*(10+k*5);
+                int x0=(int)Math.round((p*dx-r*dz)/len), z0=(int)Math.round((p*dz+r*dx)/len);
+                int ux=(int)Math.round((end*dx-side*6*dz)/len)-x0;
+                int uz=(int)Math.round((end*dz+side*6*dx)/len)-z0;
+                int n=Math.max(h-2, Math.max(Math.abs(ux),Math.abs(uz)));
+                for(int t=0;t<=n;t++) {
+                    int x=x0+(int)Math.round(ux*t/(double)n), z=z0+(int)Math.round(uz*t/(double)n);
+                    int y=h-(int)Math.round((h-2)*t/(double)n);
+                    int a=(int)Math.round((x*dx+z*dz)/len);
+                    long mask=kit.stayColumn(s,a,x+s.x0(),z+s.z0());
+                    int lat=(int)Math.round((z*dx-x*dz)/len);
+                    assertTrue((mask&(1L<<y))!=0);
+                    kit.draw(s,a,lat,s.deckY(),42,63,0,mask);
+                    BridgeMaterial material=kit.get(s.deckY()+y);
+                    if(Math.abs(a-p)<=1) {
+                        assertTrue(material==GUARD || material==POLISHED);
+                        continue;
                     }
+                    assertEquals(CABLE,material);
+                    if(y==2) anchors++;
+                    int key=(x<<18)+(z<<6)+y;
+                    assertNull(owners.put(key,index));
+                    for(int delta:new int[]{262144,-262144,64,-64,1,-1})
+                        assertEquals(index,(int)owners.getOrDefault(key+delta,index));
                 }
             }
-            assertEquals(56,anchors);
         }
+        assertEquals(56,anchors);
     }
 
     @Test public void gorgeRibsAndSpandrelsDoNotTouchTheFloor() {
