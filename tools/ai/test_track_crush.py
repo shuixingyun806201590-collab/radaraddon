@@ -721,7 +721,9 @@ def static_checks():
     svc = src["TrackCrushService"]
     sbody = _strip(svc)
     out.append(("@Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID)" in svc and "TickEvent.ServerTickEvent" in svc
-                and "event.phase != TickEvent.Phase.END" in svc and "q.drain()" in svc and "TrackCrushPlan.plan(new TrackCrushLevel(level)" in svc
+                and "event.phase != TickEvent.Phase.END" in svc and "q.drain()" in svc
+                and "TrackCrushLevel view = new TrackCrushLevel(level)" in sbody and "TrackCrushPlan.plan(view, q, tick, list," in sbody
+                and "plan.giantBreak(c) && view.structure(p, state)" in sbody and "level.destroyBlock(p, false) && breach" in sbody
                 and "ind.hullShape()" in svc and "level.destroyBlock(p, false)" in svc,
                 "G2 主线程 TrackCrushService：服务端 tick 末尾取队列 → TrackCrushPlan（墙段 / TrackCrush.decide）→ destroyBlock(p, false) 拆（不掉落、有粒子声音）"))
     out.append(("TrackCrushQueue.forget(q.shipId)" in svc and "ServerStoppingEvent" in svc and "ServerStoppedEvent" in svc

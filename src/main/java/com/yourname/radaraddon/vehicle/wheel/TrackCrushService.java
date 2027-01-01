@@ -2,6 +2,8 @@ package com.yourname.radaraddon.vehicle.wheel;
 
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.campaign.CampaignScars;
+import com.yourname.radaraddon.vehicle.building.StructureCollapseService;
+import com.yourname.radaraddon.vs2.VsCarried;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import com.yourname.radaraddon.vs2.VsWheelInducer;
 import com.yourname.radaraddon.vehicle.tree.TreeFall;
@@ -9,15 +11,18 @@ import com.yourname.radaraddon.vehicle.tree.TreeFellService;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.event.server.ServerStoppingEvent;
@@ -69,6 +74,8 @@ public final class TrackCrushService {
 		long now = level.getServer().getTickCount();
 		double dx = v.x / speed, dz = v.z / speed;
 		boolean sounded = false;
+		long shipId = VsPhysics.shipId(ship);
+		Function<BlockPos, VoxelShape> hull = null;
 		for (LivingEntity e : level.getEntitiesOfClass(LivingEntity.class, band)) {
 			if (hitUntil.size() >= HIT_LIMIT) break;
 			if (!e.isAlive() || e.isSpectator() || e instanceof Player p && p.isCreative()
@@ -78,6 +85,15 @@ public final class TrackCrushService {
 			if (foot == null || foot.y >= Math.min(yard.maxY, yard.minY + height)
 					|| foot.y + e.getBbHeight() <= yard.minY - 0.15
 					|| foot.x < yard.minX || foot.x >= yard.maxX || foot.z < yard.minZ || foot.z >= yard.maxZ) continue;
+			if (shipId > 0 && foot.y > yard.minY) {
+				if (VsCarried.deckId(e) == shipId) continue;
+				if (hull == null) {
+					ServerLevel local = VsPhysics.shipLevel(level, ship) instanceof ServerLevel sl ? sl : level;
+					hull = pos -> collision(local, shipId, pos);
+				}
+				if (sheltered(hull, foot, yard.minY, e.getBbWidth(), e.getBbHeight())
+						|| foot.y > yard.minY + .35 && follows(e.getDeltaMovement(), VsPhysics.pointVelocity(ship, e.position()))) continue;
+			}
 			if (!e.hurt(level.damageSources().flyIntoWall(), amount)) continue;
 			hitUntil.put(e, now + 10);
 			double side = Math.copySign(giant ? 0.50 : 0.25,
@@ -90,6 +106,68 @@ public final class TrackCrushService {
 				sounded = true;
 			}
 		}
+	}
+
+	private static VoxelShape collision(ServerLevel level, long id, BlockPos pos) {
+		var chunk = level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4);
+		if (chunk == null) return null;
+		var state = chunk.getBlockState(pos);
+		if (state.isAir() || VsPhysics.shipId(VsPhysics.shipAt(level, pos)) != id) return null;
+		return state.getCollisionShape(chunk, pos);
+	}
+
+	// Entity motion is measured per tick. The velocity at the feet includes the hull's angular motion, in m/s.
+	static boolean follows(Vec3 motion, Vec3 point) {
+		if (point == null) return false;
+		double x = motion.x * 20 - point.x, z = motion.z * 20 - point.z;
+		return x * x + z * z <= .25 * .25;
+	}
+
+	static boolean sheltered(Function<BlockPos, VoxelShape> hull, Vec3 foot, double bottom, double width, double height) {
+		if (foot.y <= bottom) return false;
+		var pos = new BlockPos.MutableBlockPos();
+		// Sweep the footprint, including a neighbouring tile at a deck seam. A vertical side face is not a floor.
+		double r = Math.min(.5, width * .48);
+		for (int x = (int)Math.floor(foot.x - r); x <= Math.floor(foot.x + r); x++)
+			for (int z = (int)Math.floor(foot.z - r); z <= Math.floor(foot.z + r); z++)
+				for (int y = (int)Math.floor(foot.y - .45); y <= Math.floor(foot.y); y++) {
+					var shape = hull.apply(pos.set(x, y, z));
+					if (shape == null || shape.isEmpty()) continue;
+					double h = foot.y - y + .05;
+					var sole = new AABB(foot.x - x - r, h, foot.z - z - r, foot.x - x + r, h + .05, foot.z - z + r);
+					if (shape.collide(Direction.Axis.Y, sole, -.5) > -.5) return true;
+				}
+		// An overhang above a ground target or a single track alongside it does not constitute a cabin.
+		if (foot.y <= bottom + .35) return false;
+		int x = (int)Math.floor(foot.x), z = (int)Math.floor(foot.z);
+		double chest = foot.y + height * .6;
+		if (occupied(hull, pos, foot.x, chest, foot.z)) return false;
+		boolean left = wall(hull, pos, foot, chest, -1, 0), right = wall(hull, pos, foot, chest, 1, 0);
+		if (left && right) return true;
+		boolean front = wall(hull, pos, foot, chest, 0, 1), back = wall(hull, pos, foot, chest, 0, -1);
+		if (front && back) return true;
+		if (!(left || right || front || back)) return false;
+		double head = foot.y + height;
+		for (int y = (int)Math.floor(head); y <= Math.floor(head + 1.25); y++) {
+			var roof = hull.apply(pos.set(x, y, z));
+			if (roof == null || roof.isEmpty()) continue;
+			double gap = y + roof.min(Direction.Axis.Y, foot.z - z, foot.x - x) - head;
+			if (gap >= -.1 && gap <= 1.25) return true;
+		}
+		return false;
+	}
+
+	private static boolean wall(Function<BlockPos, VoxelShape> hull, BlockPos.MutableBlockPos pos, Vec3 foot, double y, int dx, int dz) {
+		return occupied(hull, pos, foot.x + dx, y, foot.z + dz) || occupied(hull, pos, foot.x + 2 * dx, y, foot.z + 2 * dz);
+	}
+
+	private static boolean occupied(Function<BlockPos, VoxelShape> hull, BlockPos.MutableBlockPos pos, double x, double y, double z) {
+		var shape = hull.apply(pos.set(x, y, z));
+		if (shape == null || shape.isEmpty()) return false;
+		x -= pos.getX();
+		y -= pos.getY();
+		z -= pos.getZ();
+		return shape.min(Direction.Axis.Y, z, x) <= y && shape.max(Direction.Axis.Y, z, x) > y;
 	}
 
 	@SubscribeEvent
@@ -115,6 +193,7 @@ public final class TrackCrushService {
 				}
 			}
 			if (ship == null) {
+				TrackRowWatch.forget(q.shipId);
 				TrackCrushQueue.forget(q.shipId);  // 船卸载 / 没了：候选、冷却、待补速度一起丢
 				continue;
 			}
@@ -149,13 +228,16 @@ public final class TrackCrushService {
 		AABB box = VsPhysics.worldBounds(ship);
 		VsWheelInducer ind = VsPhysics.wheelControllerIfPresent(ship);
 		// G R2：判定 / 墙段 / 冷却都在纯 Java 的 TrackCrushPlan（离线仿真同一份），这里只照着拆
-		TrackCrushPlan plan = TrackCrushPlan.plan(new TrackCrushLevel(level), q, tick, list, System.nanoTime(), box == null ? Double.NaN : box.maxY,
+		TrackCrushLevel view = new TrackCrushLevel(level);
+		TrackCrushPlan plan = TrackCrushPlan.plan(view, q, tick, list, System.nanoTime(), box == null ? Double.NaN : box.maxY,
 				ind == null ? null : ind.hullShape(), ind == null ? null : ind.lastState(), TreeFellService.allowance(tick),
 				TreeFellService.cellAllowance(tick));
 		for (int[] c : plan.breaks) {
 			BlockPos p = new BlockPos(c[0], c[1], c[2]);
-			CampaignScars.noteBreak(level, p, level.getBlockState(p));
-			level.destroyBlock(p, false);
+			var state = level.getBlockState(p);
+			boolean breach = plan.giantBreak(c) && view.structure(p, state);
+			CampaignScars.noteBreak(level, p, state);
+			if (level.destroyBlock(p, false) && breach) StructureCollapseService.breach(level, p, tick);
 		}
 		// TC-1 碾树：整棵树同一 tick 拿掉、换成一个倒下的树实体（拆前同样记战役疤）
 		boolean treeMissed = false;

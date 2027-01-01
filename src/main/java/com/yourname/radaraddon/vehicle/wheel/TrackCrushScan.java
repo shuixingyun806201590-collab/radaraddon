@@ -28,14 +28,14 @@ public final class TrackCrushScan {
 			WheelSpec s = specs[i];
 			WheelContact c = contacts[i];
 			if (s == null || c == null || !c.hit() || !s.kind().isTrack() || s.deckId() > 0) continue;
-			TrackCrushCandidate main = TrackCrush.candidate(b, c.point(), c.normal(), 0.0, dt, nanos);
+			boolean giant = s.kind() == WheelKind.TRACK_GIANT;
+			WheelCommand cmd = s.cmd();
+			boolean pushing = giant && cmd.driving() && !cmd.noDrive() && !cmd.stowed() && cmd.brake() == 0
+					&& b.vel().dot(b.dirToWorld(s.forwardShip())) * cmd.driveSpeed() > 0;
+			TrackCrushCandidate main = TrackCrush.candidate(b, c.point(), c.normal(), 0.0, dt, nanos, giant, pushing);
 			TrackCrushCandidate hard = Double.isFinite(c.capGap())
-					? TrackCrush.candidate(b, c.capPoint(), c.capNormal(), c.capGap(), dt, nanos) : null;
+					? TrackCrush.candidate(b, c.capPoint(), c.capNormal(), c.capGap(), dt, nanos, giant, pushing) : null;
 			if (main == null && hard == null) continue;
-			if (s.kind() == WheelKind.TRACK_GIANT) {   // GT-1 R2 巨型履带按巨型档次判
-				if (main != null) main = main.asGiant();
-				if (hard != null) hard = hard.asGiant();
-			}
 			if (q == null) q = TrackCrushQueue.forShip(shipId);
 			if (main != null && q.offer(main)) added++;
 			if (hard != null && q.offer(hard)) added++;
@@ -67,7 +67,7 @@ public final class TrackCrushScan {
 			WheelVec p = b.toWorld(new WheelVec(pts[i], pts[i + 1], pts[i + 2]));
 			WheelVec v = b.pointVelocity(p);
 			double vn = v.dot(f);
-			if (!(vn > TrackCrush.SPEED_MIN) || !p.finite() || !v.finite()) continue;
+			if (!TrackCrush.moving(vn, giant, face.pushing) || !p.finite() || !v.finite()) continue;
 			double reach = vn * dt + TrackCrush.HULL_LEAD, span = reach + SWEEP_BACK;
 			int steps = Math.max(1, (int) Math.ceil(span / SWEEP_STEP));
 			for (int k = 0; k <= steps; k++) {
@@ -76,7 +76,7 @@ public final class TrackCrushScan {
 				int cx = (int) Math.floor(x), cy = (int) Math.floor(p.y), cz = (int) Math.floor(z);
 				if (!face.solid(cx, cy, cz)) continue;
 				if (q == null) q = TrackCrushQueue.forShip(shipId);
-				if (q.offer(new TrackCrushCandidate(cx, cy, cz, new WheelVec(x, p.y, z), n, v, vn, b.mass(), nanos, giant))) added++;
+				if (q.offer(new TrackCrushCandidate(cx, cy, cz, new WheelVec(x, p.y, z), n, v, vn, b.mass(), nanos, giant, giant && face.pushing))) added++;
 				break;
 			}
 		}

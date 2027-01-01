@@ -1,5 +1,6 @@
 package com.yourname.radaraddon.vehicle.wheel;
 
+import com.yourname.radaraddon.campaign.CampaignNatural;
 import com.yourname.radaraddon.destruction.WeaponDestructionService;
 import com.yourname.radaraddon.radionet.MiluStrikeOps;
 import com.yourname.radaraddon.strike.StrikeZoneOps;
@@ -18,6 +19,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraftforge.fml.ModList;
+import net.minecraftforge.common.Tags;
 
 /**
  * TR-6 G R2 {@link TrackCrushWorld} 的游戏实现：服务端主线程，一个真实世界（调用方先 {@code VsPhysics.isLiveLevel}），
@@ -32,11 +34,19 @@ public final class TrackCrushLevel implements TrackCrushWorld, TreeWorld {
 	private final ServerLevel level;
 	private final BlockPos.MutableBlockPos cursor = new BlockPos.MutableBlockPos();
 	private final TreeLevel trees;
+	private final boolean giant;
 
 	public TrackCrushLevel(ServerLevel level) {
+		this(level, false);
+	}
+
+	TrackCrushLevel(ServerLevel level, boolean giant) {
 		this.level = level;
+		this.giant = giant;
 		this.trees = new TreeLevel(level, p -> VsPhysics.shipAt(level, p) != null || guarded(p));
 	}
+
+	@Override public TrackCrushWorld giantView() { return giant ? this : new TrackCrushLevel(level, true); }
 
 	@Override
 	public int part(int x, int y, int z) { return trees.part(x, y, z); }
@@ -65,7 +75,7 @@ public final class TrackCrushLevel implements TrackCrushWorld, TreeWorld {
 		if (!loaded(x, y, z)) return false;
 		cursor.set(x, y, z);
 		BlockState st = level.getBlockState(cursor);
-		return !st.isAir() && (!st.getCollisionShape(level,cursor).isEmpty() || softContact(st));
+		return !st.isAir() && (!st.getCollisionShape(level,cursor).isEmpty() || softContact(st) || giant && st.is(BlockTags.BUTTONS));
 	}
 
 	@Override
@@ -75,7 +85,7 @@ public final class TrackCrushLevel implements TrackCrushWorld, TreeWorld {
 		BlockState st = level.getBlockState(cursor);
 		if (st.isAir()) return 0.0;
 		VoxelShape shape = st.getCollisionShape(level, cursor);
-		return shape.isEmpty() ? (softContact(st) ? 1 : 0) : shape.max(Direction.Axis.Y);
+		return shape.isEmpty() ? (softContact(st) || giant && st.is(BlockTags.BUTTONS) ? 1 : 0) : shape.max(Direction.Axis.Y);
 	}
 
 	@Override
@@ -84,13 +94,14 @@ public final class TrackCrushLevel implements TrackCrushWorld, TreeWorld {
 		BlockPos p = new BlockPos(x, y, z);
 		BlockState st = level.getBlockState(p);
 		boolean air = st.isAir();
-		boolean fragile = fragile(st);
+		boolean fragile = fragile(st, giant);
         boolean solid = !air && (fragile || !st.getCollisionShape(level,p).isEmpty());
         // Only a stock sign may carry text data. Never exempt containers, machinery or modded sign entities.
         boolean sign = st.getBlock() instanceof SignBlock && st.is(BlockTags.ALL_SIGNS)
                 && BuiltInRegistries.BLOCK.getKey(st.getBlock()).getNamespace().equals("minecraft");
 		return new TrackCrushBlock(true, VsPhysics.shipAt(level, p) != null, air, !st.getFluidState().isEmpty(), st.hasBlockEntity() && !sign, solid,
-				st.getDestroySpeed(level,p), fragile ? 1 : thick, terrain(st), guarded(p), st.is(BlockTags.LOGS) || st.is(Blocks.BEE_NEST),fragile);
+				st.getDestroySpeed(level,p), fragile ? 1 : thick, terrain(st) || giant && natural(st),
+				giant && armored(st) || guarded(p), st.is(BlockTags.LOGS) || st.is(Blocks.BEE_NEST),fragile);
     }
 
     private static boolean softContact(BlockState state) {
@@ -100,9 +111,20 @@ public final class TrackCrushLevel implements TrackCrushWorld, TreeWorld {
     }
 
     static boolean fragile(BlockState state) {
-        if (state.isAir()) return false;
+        return fragile(state, false);
+    }
+
+    private static boolean armored(BlockState state) {
         String id = BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath();
-        if (id.contains("armor") || id.contains("armour") || id.contains("reinforced")) return false;
+        return id.contains("armor") || id.contains("armour") || id.contains("reinforced");
+    }
+
+    static boolean fragile(BlockState state, boolean giant) {
+        if (state.isAir() || armored(state)) return false;
+        if (giant && (state.is(BlockTags.SLABS) || state.is(BlockTags.STAIRS) || state.is(BlockTags.TRAPDOORS)
+                || state.is(BlockTags.DOORS) || state.is(BlockTags.BUTTONS) || state.is(Tags.Blocks.GLASS)
+                || state.is(Blocks.GLASS) || state.getBlock() instanceof net.minecraft.world.level.block.StainedGlassBlock)) return true;
+        String id = BuiltInRegistries.BLOCK.getKey(state.getBlock()).getPath();
         return state.is(Blocks.IRON_BARS) || state.is(Blocks.GLASS_PANE) || state.getBlock() instanceof IronBarsBlock
                 || state.is(BlockTags.FENCES) || state.is(BlockTags.FENCE_GATES) || state.is(BlockTags.WALLS)
                 || state.is(Blocks.CHAIN) || state.is(Blocks.END_ROD) || state.is(Blocks.LIGHTNING_ROD)
@@ -110,10 +132,28 @@ public final class TrackCrushLevel implements TrackCrushWorld, TreeWorld {
 	}
 
 	/** TR-6 G R1 天然地形方块（土堆 / 山坡的料）：泥土类、沙、天然石头（含深板岩 / 下界岩）、菌岩、砂砾、黏土、泥巴、雪块、灵魂沙土、末地石、方解石。 */
-	static boolean terrain(BlockState st) {
+	public static boolean terrain(BlockState st) {
 		return st.is(BlockTags.DIRT) || st.is(BlockTags.SAND) || st.is(BlockTags.BASE_STONE_OVERWORLD) || st.is(BlockTags.BASE_STONE_NETHER)
 				|| st.is(BlockTags.NYLIUM) || st.is(Blocks.GRAVEL) || st.is(Blocks.CLAY) || st.is(Blocks.MUD) || st.is(Blocks.SNOW_BLOCK)
 				|| st.is(Blocks.SOUL_SAND) || st.is(Blocks.SOUL_SOIL) || st.is(Blocks.END_STONE) || st.is(Blocks.CALCITE);
+	}
+
+	private static boolean natural(BlockState state) {
+		return state.is(Tags.Blocks.ORES) || state.is(BlockTags.ICE) || state.is(BlockTags.SNOW)
+				|| state.is(Blocks.DIRT_PATH) || state.is(Blocks.FARMLAND) || CampaignNatural.groundOrDeposit(state);
+	}
+
+	/** Adjacent structural failures have a tighter material filter than direct contact. */
+	public boolean structure(BlockPos pos, BlockState state) {
+		if (!loaded(pos.getX(), pos.getY(), pos.getZ()) || state.isAir() || state.hasBlockEntity()
+				|| !state.getFluidState().isEmpty() || state.isSignalSource() || armored(state)
+				|| state.is(Blocks.PISTON) || state.is(Blocks.STICKY_PISTON) || state.is(Blocks.PISTON_HEAD)
+				|| state.is(Blocks.REDSTONE_LAMP) || state.is(Blocks.TNT) || state.is(BlockTags.RAILS)
+				|| terrain(state) || natural(state) || state.is(BlockTags.LEAVES) || state.is(BlockTags.LOGS)
+				|| CampaignNatural.treeName(state) || CampaignNatural.plant(state)) return false;
+		double hardness = state.getDestroySpeed(level, pos);
+		return hardness >= 0 && hardness <= TrackCrush.HARDNESS_MAX && !state.getCollisionShape(level, pos).isEmpty()
+				&& !guardedOrShip(pos);
 	}
 
 	/** 项目破坏服务的保护：米卢打击区、打击区；装了 CBC 再看它的"禁止方块破坏"（同 WeaponDestructionService.mayAlterSurface）。 */

@@ -265,6 +265,8 @@ public class ClientSetup {
         event.registerReloadListener(new BBModelLoader());
         event.registerReloadListener((net.minecraft.server.packs.resources.ResourceManagerReloadListener)
                 resources -> com.yourname.radaraddon.client.MapLabel.clear());
+        event.registerReloadListener((net.minecraft.server.packs.resources.ResourceManagerReloadListener)
+                resources -> com.yourname.radaraddon.client.TrackEffects.clear());
         BundledBbBridge.markLoaderRegistered();
     }
 

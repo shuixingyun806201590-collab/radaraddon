@@ -51,11 +51,15 @@ public final class TrackHullSampler {
 		}
 		WheelBodyState pose = ind.lastState();
         TrackHullFace face = null;
-        if (shape!=null && pose!=null && Math.abs(pose.vel().dot(shape.heading(pose,true)))>TrackCrush.SPEED_MIN) {
-            TrackCrushLevel terrain = new TrackCrushLevel(sl);
-            face = TrackHullFace.sample(shape,pose,terrain,System.nanoTime());
+        boolean giant = ind.giantTrack();
+        GiantGrade drive = giant ? ind.grade() : null;
+        long now = System.nanoTime();
+        boolean pushing = drive != null && pose != null && now - drive.stamp() < 150_000_000L && pose.vel().dot(drive.heading()) > 0;
+        if (shape!=null && pose!=null && TrackCrush.moving(Math.abs(pose.vel().dot(shape.heading(pose,true))), giant, pushing)) {
+            TrackCrushLevel terrain = new TrackCrushLevel(sl, giant);
+            face = TrackHullFace.sample(shape, pose, terrain, now, giant, pushing);
             // The normal queue drains after collision. Clear just the lower hull's next tick of fragile contacts first.
-            if (face!=null && pose.mass()>=TrackCrush.REF_MASS && pose.rot().m11>.8 && clearFragile(sl,terrain,pose,face)) {
+            if (!giant && face!=null && pose.mass()>=TrackCrush.REF_MASS && pose.rot().m11>.8 && clearFragile(sl,terrain,pose,face)) {
                 ind.touchTerrain();
                 face = TrackHullFace.sample(shape, pose, new TrackCrushLevel(sl), System.nanoTime());
             }

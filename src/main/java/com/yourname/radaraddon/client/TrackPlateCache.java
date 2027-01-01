@@ -29,6 +29,15 @@ final class TrackPlateCache {
     private double phase;
     private int finalCount;
 
+    static void clear() {
+        ROWS.clear();
+        frame = sweep = Long.MIN_VALUE;
+        owner = queued = 0;
+        taken = false;
+        java.util.Arrays.fill(waiting, 0);
+    }
+    static void remove(Object leader) { ROWS.remove(leader); }
+
     static TrackPlateCache existing(Object owner) {return ROWS.get(owner);}
 
     int reusable(long key,double currentPhase,long stamp,int lod) {
@@ -78,6 +87,10 @@ final class TrackPlateCache {
     static TrackPlateCache row(Object leader, long ship, long stamp, int n) {
         if (n <= 0 || n > MAX_LINKS) return null;
         TrackPlateCache row = ROWS.get(leader);
+        if (row != null && row.hull != ship) {
+            ROWS.remove(leader);
+            row = null;
+        }
         if (row==null) {
             if (ROWS.size() >= MAX_ROWS) {
                 // Evict only cold rows. Never let a busy scene churn the resident set.

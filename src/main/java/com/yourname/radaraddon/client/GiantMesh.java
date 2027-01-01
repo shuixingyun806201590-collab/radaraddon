@@ -70,6 +70,10 @@ public final class GiantMesh {
 	}
 
 	void drawBank(PoseStack.Pose pose, VertexConsumer vc, int light, int overlay, int shade, int piece) {
+		if (piece == 2 && boxes != null) {
+			boxes.emit(pose.pose(), pose.normal(), vc, light, overlay, shade, false);
+			return;
+		}
 		int c = Math.max(0, Math.min(255, shade));
 		Matrix4f m = pose.pose();
 		Matrix3f nm = pose.normal();

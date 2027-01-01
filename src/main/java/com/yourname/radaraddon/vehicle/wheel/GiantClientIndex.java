@@ -12,6 +12,16 @@ import net.minecraft.core.BlockPos;
 public final class GiantClientIndex {
 	private static final Map<Long, Long> DRAWN_BY = new ConcurrentHashMap<>();
 
+	private static int generation = 1;
+
+	static int generation() { return generation; }
+
+	public static void clear() {
+		DRAWN_BY.clear();
+		// Live masters survive resource reloads. They must republish even if the layout did not change.
+		generation++;
+	}
+
 	private GiantClientIndex() {
 	}
 

@@ -13,7 +13,7 @@ final class GiantBoxMesh {
 	private final GiantMesh mesh;
 	private final Vector3f lo = new Vector3f(Float.POSITIVE_INFINITY), hi = new Vector3f(Float.NEGATIVE_INFINITY);
 	private final Vector3f[] corners = new Vector3f[8];
-	private final Matrix4f view = new Matrix4f();
+	private final Matrix4f view = new Matrix4f(), clip = new Matrix4f();
 	private final Vector3f eye = new Vector3f(), normal = new Vector3f();
 	private float radius;
 
@@ -64,28 +64,41 @@ final class GiantBoxMesh {
 		return true;
 	}
 
-	private boolean outside(Matrix4f model, Matrix4f mv, Matrix4f proj) {
-		if (!model.isAffine() || !mv.isAffine() || proj.m23() != -1 || proj.m33() != 0
-				|| proj.m03() != 0 || proj.m13() != 0 || proj.m02() != 0 || proj.m12() != 0
-				|| proj.m30() != 0 || proj.m31() != 0 || !(proj.m00() > 0 && proj.m11() > 0)) return false;
-		view.set(mv).mul(model);
+	static boolean perspective(Matrix4f proj) {
+		return proj.m23() == -1 && proj.m33() == 0 && proj.m03() == 0 && proj.m13() == 0
+				&& proj.m02() == 0 && proj.m12() == 0 && proj.m30() == 0 && proj.m31() == 0
+				&& proj.m00() > 0 && proj.m11() > 0;
+	}
+
+	private boolean outside(Matrix4f proj) {
 		float near = proj.m32() / (proj.m22() - 1);
 		float closest = view.m32() + view.m02() * (view.m02() > 0 ? hi.x : lo.x)
 				+ view.m12() * (view.m12() > 0 ? hi.y : lo.y) + view.m22() * (view.m22() > 0 ? hi.z : lo.z);
 		// A cut through the solid exposes its back faces. Mirrored or degenerate
 		// transforms, cameras inside the part and off-axis clipping use the original draw.
-		if (!(near > 0 && closest < -near - .02f && view.determinant3x3() > 1e-8f)) return false;
-		view.invertAffine().getTranslation(eye);
-		return eye.isFinite();
+		return near > 0 && closest < -near - .02f && view.determinant3x3() > 1e-8f;
 	}
 
 	boolean draw(Matrix4f model, Matrix3f rotation, Matrix4f mv, Matrix4f proj,
 			VertexConsumer vc, int light, int overlay, int shade) {
-		if (!outside(model, mv, proj)) return false;
+		if (!model.isAffine() || !mv.isAffine() || !perspective(proj)) return false;
+		view.set(mv).mul(model);
+		if (!outside(proj)) return false;
+		// Reject a whole wheel or link before touching its corners. Keep a small margin for jitter.
+		if (!clip.set(proj).mul(view).testAab(lo.x-1, lo.y-1, lo.z-1, hi.x+1, hi.y+1, hi.z+1)) return true;
+		view.invertAffine().getTranslation(eye);
+		if (!eye.isFinite()) return false;
+		emit(model, rotation, vc, light, overlay, shade, true);
+		return true;
+	}
+
+	// Shadows, clipping and transparent replacement textures need every face, but still
+	// share eight positions per box and one transformed shading normal per quad.
+	void emit(Matrix4f model, Matrix3f rotation, VertexConsumer vc, int light, int overlay, int shade, boolean cull) {
 		float[] p = mesh.pos, n = mesh.nrm, uv = mesh.uv;
 		float gray = Math.max(0, Math.min(255, shade)) / 255f;
 		// Bound the dot product error from baking rounded corners and normals.
-		float margin = .001f + .0002f * (eye.length() + radius);
+		float margin = cull ? .001f + .0002f * (eye.length() + radius) : 0;
 		for (int base = 0; base < mesh.quads; base += 6) {
 			for (int i = 0; i < 8; i++) {
 				int o = base * 12 + OFFSET[i];
@@ -94,7 +107,7 @@ final class GiantBoxMesh {
 			for (int q = base; q < base + 6; q++) {
 				int t = q * 3, o = q * 12;
 				float nx = n[t], ny = n[t+1], nz = n[t+2];
-				if (nx * (eye.x - p[o]) + ny * (eye.y - p[o+1]) + nz * (eye.z - p[o+2]) < -margin) continue;
+				if (cull && nx * (eye.x - p[o]) + ny * (eye.y - p[o+1]) + nz * (eye.z - p[o+2]) < -margin) continue;
 				rotation.transform(nx, ny, nz, normal);
 				for (int k = 0; k < 4; k++) {
 					Vector3f v = corners[CORNER[(q - base) * 4 + k]];
@@ -104,6 +117,5 @@ final class GiantBoxMesh {
 				}
 			}
 		}
-		return true;
 	}
 }

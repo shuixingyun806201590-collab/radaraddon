@@ -121,30 +121,17 @@ final class TrackRigidMesh {
         emit(pose,out,light,overlay,r,g,b,a,modelView,projection,null,0,false);
     }
 
-    // Model generation owns this map. A cached leaf has no world/consumer references.
-    private final java.util.WeakHashMap<Object,Leaf> leaves=new java.util.WeakHashMap<>();
-
-    private static final class Leaf {
-        final Matrix4f pose=new Matrix4f(), view=new Matrix4f(), projection=new Matrix4f();
-        final Matrix3f normal=new Matrix3f();
-        float[] data;
-        int visible;
-        boolean observed;
-    }
+    // At most 96 weak owners per mesh. Model reload or world unload drops the mesh.
+    private final java.util.WeakHashMap<Object,TrackRigidLeaf> leaves=new java.util.WeakHashMap<>();
 
     void drawCached(Object owner,PoseStack.Pose pose,VertexConsumer out,int light,int overlay,
                     float r,float g,float b,float a,Matrix4f mv,Matrix4f projection) {
-        Leaf leaf=leaves.get(owner);
+        TrackRigidLeaf leaf=leaves.get(owner);
         if (leaf==null) {
             if (leaves.size()>=96 || faces()>256) {draw(pose,out,light,overlay,r,g,b,a,mv,projection);return;}
-            leaves.put(owner,leaf=new Leaf());
+            leaves.put(owner,leaf=new TrackRigidLeaf());
         }
-        if (!leaf.observed || !leaf.pose.equals(pose.pose()) || !leaf.normal.equals(pose.normal())
-                || !leaf.view.equals(mv) || !leaf.projection.equals(projection)) {
-            leaf.observed=true;
-            leaf.pose.set(pose.pose()); leaf.normal.set(pose.normal());
-            leaf.view.set(mv); leaf.projection.set(projection);
-            leaf.visible=-1;
+        if (!leaf.stable(pose.pose(),pose.normal(),mv,projection)) {
             draw(pose,out,light,overlay,r,g,b,a,mv,projection);
         } else if (leaf.visible<0) {
             if (leaf.data==null) leaf.data=new float[faces()*16];
@@ -181,14 +168,21 @@ final class TrackRigidMesh {
                 if (n.x*(eye.x-p.x) + n.y*(eye.y-p.y) + n.z*(eye.z-p.z) < -.001f) continue;
             }
             rotation.transform(normals[i], normal);
-            if(data!=null) {
-                if(indexed) data[at++]=i*8;
-                else mask |= 1 << i;
-                data[at++]=normal.x; data[at++]=normal.y; data[at++]=normal.z;
+            int first=i*4;
+            if (data==null) {
+                // Moving parts and shader passes only stream the current transform.
+                for(int k=first;k<first+4;k++) {
+                    Vector3f p=transformed[index[k]];
+                    out.vertex(p.x,p.y,p.z,r,g,b,a,uv[k*2],uv[k*2+1],overlay,light,normal.x,normal.y,normal.z);
+                }
+                continue;
             }
-            for (int k = i*4; k < i*4+4; k++) {
+            if(indexed) data[at++]=i*8;
+            else mask |= 1 << i;
+            data[at++]=normal.x; data[at++]=normal.y; data[at++]=normal.z;
+            for (int k=first;k<first+4;k++) {
                 Vector3f p = transformed[index[k]];
-                if(data!=null) { data[at++]=p.x; data[at++]=p.y; data[at++]=p.z; }
+                data[at++]=p.x; data[at++]=p.y; data[at++]=p.z;
                 out.vertex(p.x,p.y,p.z,r,g,b,a,uv[k*2],uv[k*2+1],overlay,light,normal.x,normal.y,normal.z);
             }
         }
@@ -205,5 +199,38 @@ final class TrackRigidMesh {
                 out.vertex(data[at++],data[at++],data[at++],r,g,b,a,uv[k],uv[k+1],overlay,light,nx,ny,nz);
             }
         }
+    }
+}
+
+/** One rigid part, no world or consumer references. Negative counts skip sampling while moving. */
+final class TrackRigidLeaf {
+    private static final int STABLE_DRAWS=4, SKIP_DRAWS=4;
+    private final Matrix4f pose=new Matrix4f(), view=new Matrix4f(), projection=new Matrix4f();
+    private final Matrix3f normal=new Matrix3f();
+    private int observations;
+    float[] data;
+    int visible;
+
+    boolean stable(Matrix4f model, Matrix3f rotation, Matrix4f mv, Matrix4f proj) {
+        if (observations<0) {
+            observations++;
+            return false;
+        }
+        if (observations>0) {
+            if (pose.equals(model) && normal.equals(rotation) && view.equals(mv) && projection.equals(proj)) {
+                if (observations<STABLE_DRAWS) observations++;
+                return observations==STABLE_DRAWS;
+            }
+            // Two changes before settling. Skip both snapshots and replay until the next probe.
+            if (observations<STABLE_DRAWS) {
+                observations=-SKIP_DRAWS;
+                return false;
+            }
+        }
+        observations=1;
+        pose.set(model); normal.set(rotation);
+        view.set(mv); projection.set(proj);
+        visible=-1;
+        return false;
     }
 }
