@@ -17,7 +17,7 @@
 - [座椅限速、活动默认关闭、大陆薄层跨块接缝与高度图](lessons/2027-01-01-craft-activity.md)
 - [巨舰体素、浮力施力器与靠港锚定](lessons/2027-01-01-giant.md)
 - [远停整岛、轮组缺列与路网退避](lessons/2027-01-01-idle.md)
-- [高拱隧道与干线铁路](lessons/2027-01-01-v9-rail-fit.md) · [旧弹药、失锁与殉爆](lessons/2027-01-01-ammo-balance.md) · [每日工事、护眼与林冠遮挡](lessons/2027-01-01-daily-works.md) · [城战补员、巡逻、选址与还击](lessons/2027-01-01-city-rear.md) · [攻城载具叠加与物理软调档变速](lessons/2026-12-31-siege-vehicle-budget.md)
+- [战壕步兵和航空火控](lessons/2027-01-01-front-ai.md) · [高拱隧道与干线铁路](lessons/2027-01-01-v9-rail-fit.md) · [旧弹药、失锁与殉爆](lessons/2027-01-01-ammo-balance.md) · [每日工事、护眼与林冠遮挡](lessons/2027-01-01-daily-works.md) · [城战补员、巡逻、选址与还击](lessons/2027-01-01-city-rear.md) · [攻城载具叠加与物理软调档变速](lessons/2026-12-31-siege-vehicle-budget.md)
 - [道路主线程高度回退、拥挤小队寻路和对地取证](lessons/2026-12-29-shore.md)
 - [小车体多层贴图触发 turret snapshot size 与车体消失](lessons/2026-12-27-wreck106.md)
 
