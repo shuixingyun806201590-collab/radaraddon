@@ -7,18 +7,22 @@ import static org.junit.Assert.*;
 public class SoldierFlashProfileTest {
     @Test public void directExposureAndFalloff() {
         assertEquals(1f, SoldierFlashProfile.intensity(0, 1), 0);
-        float previous = SoldierFlashProfile.intensity(4, 1);
+        float previous = SoldierFlashProfile.intensity(12, 1);
         assertEquals(1f, previous, 0);
         assertEquals(80, SoldierFlashProfile.stunTicks(previous));
-        for (int distance = 5; distance <= 9; distance++) {
+        assertEquals(.5829904f, SoldierFlashProfile.intensity(20,1),1e-6f);
+        assertEquals(.03429355f, SoldierFlashProfile.intensity(28,1),1e-6f);
+        assertEquals(47, SoldierFlashProfile.stunTicks(SoldierFlashProfile.intensity(20,1)));
+        assertEquals(3, SoldierFlashProfile.stunTicks(SoldierFlashProfile.intensity(28,1)));
+        for (int distance = 13; distance < 30; distance++) {
             float strength = SoldierFlashProfile.intensity(distance, 1);
             assertTrue(strength > 0 && strength < previous);
             assertTrue(SoldierFlashProfile.stunTicks(strength) > 0);
             assertTrue(SoldierFlashProfile.stunTicks(strength) < SoldierFlashProfile.stunTicks(previous));
             previous = strength;
         }
-        assertEquals(0, SoldierFlashProfile.intensity(10, 1), 0);
-        assertEquals(0, SoldierFlashProfile.intensity(12, 1), 0);
+        assertEquals(0, SoldierFlashProfile.intensity(30, 1), 0);
+        assertEquals(0, SoldierFlashProfile.intensity(31, 1), 0);
         assertEquals(0, SoldierFlashProfile.stunTicks(0));
         assertEquals(0, SoldierFlashProfile.slowTicks(0));
     }
@@ -31,7 +35,8 @@ public class SoldierFlashProfileTest {
         assertTrue(back < side && side < direct);
         assertTrue(SoldierFlashProfile.slowTicks(back) > 0);
         assertTrue(SoldierFlashProfile.slowTicks(back) < SoldierFlashProfile.slowTicks(direct));
-        assertTrue(SoldierFlashProfile.intensity(9, -1) > 0);
+        assertEquals(.18f*SoldierFlashProfile.intensity(20,1), SoldierFlashProfile.intensity(20,-1),1e-6f);
+        assertTrue(SoldierFlashProfile.intensity(28, -1) > 0);
         assertEquals(0, SoldierFlashProfile.intensity(Double.NaN, 1), 0);
         assertEquals(0, SoldierFlashProfile.intensity(2, Double.NaN), 0);
     }

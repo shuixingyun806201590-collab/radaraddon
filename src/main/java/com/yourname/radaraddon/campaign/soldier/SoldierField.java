@@ -18,6 +18,7 @@ public final class SoldierField {
     private int stagger=-1000, staggerSide;
     private boolean bleeding;
     private float towards, available=1;
+    private boolean shielding;
 
     public void casualty(boolean down,float headDelta) {
         bleeding=down;
@@ -27,7 +28,68 @@ public final class SoldierField {
     public int actionKey(float age) {
         return (bleeding?1:0) | (age-aid<51?2:0) | (age-pulled<51?4:0)
                 | (age-stagger<22?8:0) | (age-vault<14?16:0) | (age-dive<8?32:0)
-                | (age-roll<14?64:0);
+                | (age-roll<14?64:0) | (shielding?128:0);
+    }
+
+    /** Separate from the cover-fire event clock. Subtract longs first to retain precision in old worlds. */
+    public void flashClock(SoldierRigState r,long now,long until,float partial,float dt,int pose,boolean blocked) {
+        float remaining=(until-now)-partial;
+        shielding=remaining>0 && !blocked && !bleeding && !SoldierPose.flat(pose)
+                && pose!=SoldierPose.CLIMB && pose!=SoldierPose.THROW && r.flat<.05f;
+        if (!shielding) {
+            r.flashWeight=0;
+            return;
+        }
+        // A late tracker joins the held pose. Existing viewers lift over three ticks and release over five.
+        r.flashWeight=Math.min(follow(r.flashWeight,1,dt,3),remaining/5f);
+        blind=-1000;
+        high=false;
+        aimCover=blindHeight=0;
+    }
+
+    /** Aiming, kick and kit clips may have moved these pivots. Align in torso space, preserving scale. */
+    private static void pivot(SoldierRigState r,int node,float x,float y,float z,float w) {
+        if (node<0) return;
+        int k=node*9;
+        r.frame[k]+=(x-r.frame[k])*w;
+        r.frame[k+1]+=(y-r.frame[k+1])*w;
+        r.frame[k+2]+=(z-r.frame[k+2])*w;
+    }
+
+    /** Last local upper-body pass, including for a kit that supplies its own arm angles. */
+    public void shieldEyes(SoldierRigState r,float age,int seed) {
+        if (!shielding) return;
+        float w=smooth(r.flashWeight);
+        int[] b=r.proneNodes;
+        float phase=age+Math.floorMod(seed,97);
+        float breath=wave(phase*.31), sway=wave(phase*.17), tremor=wave(phase*1.83);
+        // The spine, head and support arm share the same breathing movement, also when kneeling.
+        add(r,r.spine,(-7+1.4f*breath)*w,(3+1.3f*sway)*w,(-3+.7f*sway)*w);
+        shift(r,r.torso,0,.009f*breath*w,0);
+        arm(r,r.torso,0,30,0,w);
+        arm(r,b[7],-12+.4f*breath,-20+.6f*sway,-5,w);
+        pivot(r,b[7],-.072f,-.032f,.024f,w);
+        // The glove crosses both eyes in front of the nose. The upper arm stays outside the cheek.
+        arm(r,b[5],81+.4f*tremor,-8,-2,w);
+        arm(r,r.leftForearm,32,-10,-70+.5f*tremor,w);
+        pivot(r,b[5],.032f,.066f,-.084f,w);
+        pivot(r,r.leftForearm,0,0,0,w);
+        // Open the elbow while the glove passes the cheek, then tuck it in at eye height.
+        float outward=4*w*(1-w);
+        shift(r,b[5],.052f*outward,0,-.032f*outward);
+        shift(r,b[7],-.038f*outward,0,0);
+
+        arm(r,b[4],23,-14,-12,w);
+        arm(r,r.rightForearm,25,-10,12,w);
+        pivot(r,b[4],0,0,0,w);
+        pivot(r,r.rightForearm,0,0,0,w);
+        // Each held mesh uses a different grip pivot. Bring all five back to the same low right hand.
+        boolean tube=SoldierKind.launcher(r.kind);
+        boolean longGun=r.kind==SoldierKind.SNIPER;
+        boolean heavy=r.kind==SoldierKind.LMG;
+        arm(r,b[6],(tube?-15:longGun?-22:heavy?-28:-37)+.8f*sway,-52,-6,w);
+        pivot(r,b[6],tube?-.05f:longGun?0:heavy?-.0875f:-.1125f,
+                tube?-.105f:heavy?-.29f:-.275f,tube?-.175f:heavy?-.1125f:longGun?-.0625f:-.05f,w);
     }
 
     private void stumble(SoldierRigState r,float t,float up) {
@@ -187,6 +249,7 @@ public final class SoldierField {
                       boolean busy,boolean handsBusy,float health){
         restRoll=0;
         if(!bleeding || pose!=SoldierPose.DOWNED)recline=0;
+        if (shielding) return;
         boolean blocked=busy || pose==SoldierPose.THROW || r.landingWeight>0;
         available=follow(available,blocked?0:1,dt,4);
         if(blocked){
