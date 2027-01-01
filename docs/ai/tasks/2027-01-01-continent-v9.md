@@ -19,3 +19,7 @@
 - 实例 v9-7ff9d0392145 的 180 格画面右塔墩脚露出水色，小范围逐层核对后确认实心落块连续。65ae37241505 补深度内衬，实测同机位水色断行由 3 行降至 0。实机 6 张原片、修前对比及记录在 D:/CodexBuilds/flow-delivery/65ae37241505/bridge-check/。327 项单测、1,779 项离屏断言通过。验收包 SHA256 前缀 72F76D47，未覆盖。
 - 独立 288 张瓦片生成 CPU +1.73%，上传 7,134,528 → 2,256,426 字节。早期 20ed91338b21 的真实显卡离屏均值降低 5.56%，P99 增加 3.01%。软件栅格同机位 200 帧的 1% low 较 V8 低约 1%。与本版钢索实拍分开看，未证明全场景帧率无回退。
 - 此验收包为主通道 393、扩展 20、dh_ground 17。首次构建后新增的 2230788d0605 在 integrate-cannon-1230，主通道 394、扩展 21，尚待后续合线。不得用此验收版回退较新功能。旧区块与既有缓存不会被追改。
+
+## 海猴合包
+
+功能提交 4cd77948da71 合入 65ae37241505 和 2230788d0605。主 394、扩展 21、dh_ground 17，双端须同版。Gradle 编译、370 项测试、重混淆、封装与成品校验通过。原有任务和电台离线脚本需将本次编译的 BridgeBlocks、BridgeMaterial、ContinentBridgeKit、TrunkBridgeSpan 加入 CLASSPATH，再跑 153 项轰炸与 59 项电台断言。仅海猴客户端已覆盖，清单 328/328，未启动实机、未动服务端或存档。备份为 D:/CodexBuilds/cannon-delivery/v9-daily-0101/backup-545f339ef980-B8F9BB7F/early-warning-1.0.0-alpha.jar，成品与读回 SHA-256 为 65C20533CADF4ABA025A8FAB7AA81E11F3A2BB6DA23AD00EBD69C1DFA9F0A81C。
