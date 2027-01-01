@@ -2,6 +2,7 @@ package com.yourname.radaraddon.testflight.craft;
 
 import com.yourname.radaraddon.parachute.ParachuteRegistry;
 import com.yourname.radaraddon.vs2.VsPhysics;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
@@ -83,7 +84,9 @@ final class EjectionSystem {
         CraftSessions.ejected(p,s);
         VsPhysics.clearShipDrag(p);
         p.resetFallDistance();
-        p.displayClientMessage(Component.literal(auto?"§6机体重损 · 自动弹射":"§e座椅弹射 · 自动开伞"),true);
+        p.displayClientMessage(Component.literal(auto?"机体重损 · 自动弹射（分离后按":"座椅弹射 · 分离后按")
+                .append(Component.keybind("key.jump")).append(auto?"开伞）":"开伞")
+                .withStyle(auto?ChatFormatting.GOLD:ChatFormatting.YELLOW),true);
         FlightEffect.sendExcept(level,FlightEffect.LAUNCH,at,at,p);
         if(loaded || s.health.destroyed())try {CrashFlight.abandon(p,s,box);}
         catch(RuntimeException ex){com.yourname.radaraddon.RadarAddonMod.LOGGER.warn("[CraftFly] could not start crash effects",ex);}

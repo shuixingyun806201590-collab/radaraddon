@@ -29,6 +29,7 @@ public final class ParachutePacks {
 	 */
 	@Nullable
 	public static ParachuteEntity pull(ServerPlayer player, boolean auto) {
+		if (EjectionReserve.ready(player)) return null;
 		ItemStack stack = player.getItemBySlot(EquipmentSlot.CHEST);
 		if (!(stack.getItem() instanceof ParachuteItem item) || item.kind() != ParachuteEntity.ROUND) {
 			return null;

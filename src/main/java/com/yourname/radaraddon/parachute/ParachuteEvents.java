@@ -1,6 +1,8 @@
 package com.yourname.radaraddon.parachute;
 
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
+import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.event.entity.EntityMountEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
@@ -13,6 +15,13 @@ import net.minecraftforge.fml.common.Mod;
 @Mod.EventBusSubscriber(modid = com.yourname.radaraddon.RadarAddonMod.MOD_ID, bus = Mod.EventBusSubscriber.Bus.FORGE)
 public final class ParachuteEvents {
 	private ParachuteEvents() {}
+
+	@SubscribeEvent(priority = EventPriority.LOWEST)
+	public static void onBoard(EntityMountEvent event) {
+		if (event.isMounting() && event.getEntityMounting() instanceof ServerPlayer pilot) {
+			EjectionReserve.clear(pilot);
+		}
+	}
 
 	@SubscribeEvent
 	public static void onMount(EntityMountEvent event) {

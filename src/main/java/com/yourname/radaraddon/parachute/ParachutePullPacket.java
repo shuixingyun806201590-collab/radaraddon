@@ -6,26 +6,22 @@ import net.minecraftforge.network.NetworkEvent;
 
 import java.util.function.Supplier;
 
-/**
- * PC-6, C2S on {@code radaraddon:parachute} (protocol 1), no fields: the jumper pulls his worn T-5 pack by hand. The
- * server checks it all again on its own thread ({@link ParachutePacks#pull}: worn, free to open, not cooling down); a
- * repeat does nothing (riding by then, or the cooldown). Top-level class.
- */
-public final class ParachutePullPacket {
-	public ParachutePullPacket() {}
-
+/** Zero requests the worn pack. An expired seat request must never spend a pack use. */
+public record ParachutePullPacket(int seatId) {
 	public static void encode(ParachutePullPacket p, FriendlyByteBuf buf) {
+		buf.writeVarInt(p.seatId);
 	}
 
 	public static ParachutePullPacket decode(FriendlyByteBuf buf) {
-		return new ParachutePullPacket();
+		return new ParachutePullPacket(buf.readVarInt());
 	}
 
 	public static void handle(ParachutePullPacket p, Supplier<NetworkEvent.Context> ctx) {
 		ctx.get().enqueueWork(() -> {
 			ServerPlayer sender = ctx.get().getSender();
 			if (sender != null) {
-				ParachutePacks.pull(sender, false);
+				if (p.seatId == 0) ParachutePacks.pull(sender, false);
+				else EjectionReserve.pull(sender, p.seatId);
 			}
 		});
 		ctx.get().setPacketHandled(true);
