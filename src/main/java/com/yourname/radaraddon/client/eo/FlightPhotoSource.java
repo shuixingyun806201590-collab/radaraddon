@@ -91,7 +91,7 @@ public final class FlightPhotoSource {
         } else {
             waiting = true;
             forgetGrant();
-            flightGrant = requireLaser || mount != null;
+            flightGrant = requireLaser || mount != null || CraftClient.rotaryView();
             if (linked && !flightGrant) RadarAddonNetwork.INSTANCE.sendToServer(new RequestEnterLaserPodPacket(radar));
             else EoClientSession.requestFlightEnter();
         }

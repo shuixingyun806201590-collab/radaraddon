@@ -28,6 +28,7 @@ public final class CraftClient {
     }
     // A seat with no flight lease can still operate a stand-alone weapon.
     public static boolean flightControlActive(){return state!=null && layout.getBoolean("engineOn");}
+    public static boolean rotaryView(){return state!=null && layout.getBoolean("rotary");}
     public static boolean coldSeat(){return state!=null && !flightControlActive();}
     private static boolean enginePressed;
     static boolean engineContext(){

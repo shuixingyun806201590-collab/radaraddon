@@ -128,7 +128,7 @@ class EoClientSession {
     static BlockPos position(){return data.pos;}
 }""",
     "@.client.eo.FlightPhotoOptics": """
-class FlightPhotoOptics {static boolean on=true; static boolean illuminating(){return on;}}""",
+class FlightPhotoOptics {static boolean physicalSight(){return false;} static boolean on=true; static boolean illuminating(){return on;}}""",
     "@.client.eo.BeamCheck": """
 import com.yourname.radaraddon.client.LaserPodClientController;
 import com.yourname.radaraddon.vs2.VsPhysics;

@@ -84,7 +84,7 @@ public class RadarAddonNetwork {
     public RequestEnterLaserPodPacket sent;
     public void sendToServer(RequestEnterLaserPodPacket msg){sent=msg;}
 }""",
-    FLIGHT + "CraftClient": "public class CraftClient {public static boolean ownsView(){return true;}public static boolean canPhoto(){return true;}}",
+    FLIGHT + "CraftClient": "public class CraftClient {public static boolean rotary;public static boolean rotaryView(){return rotary;}public static boolean ownsView(){return true;}public static boolean canPhoto(){return true;}}",
     MOD + "bread.entity.Seat2Entity": "public class Seat2Entity {}",
     MOD + "cannon.client.CannonRadarClient": """import net.minecraft.core.BlockPos;
 public class CannonRadarClient {public static BlockPos mount; public static BlockPos turret(long id){return mount;}}""",
@@ -244,6 +244,11 @@ public class SourceCheck {
         s.close(false);s.forgetGrant();
         check(!s.acceptPod(mc,pod),"long press passes grant to full-screen owner");
         expect();
+        com.yourname.radaraddon.testflight.craft.client.CraftClient.rotary=true;
+        s.open(mc);
+        check(s.waiting() && sent.get(0).mode()==EoIntentPacket.ENTER_FLIGHT_SUBVIEW,"rotary uses assembly even with linked radar");
+        check(s.acceptPod(mc,foreign) && s.at(foreign),"rotary accepts authorized attached emitter");
+        s.close(false);expect(ENTER,BEGIN,EXIT);
         HeadTrackRenderer.activeFcrPos=null;
         mc.player.seat=new com.yourname.radaraddon.bread.entity.Seat2Entity();
         CannonRadarClient.mount=rack;

@@ -84,6 +84,28 @@ def main():
     fixtures_by_path, names = fixtures()
     files = {k: v for k,v in weapons.items() if not k.startswith((P+'flight/',P+'ai/tac/'))}
     files.update(fixtures_by_path)
+    # This probe operates the station on foot. Keep the existing visibility and obstruction model.
+    def extend(path, members):
+        files[path] = files[path].rstrip()[:-1] + members + '}'
+    extend('net/minecraft/server/level/ServerPlayer.java','public Object getVehicle(){return null;}')
+    extend(P+'vs2/VsPhysics.java','public static Object seatedShip(net.minecraft.server.level.ServerPlayer p){return null;}')
+    files[P+'radar/OwnAirframe.java'] = '''package com.yourname.radaraddon.radar;
+        public class OwnAirframe {
+            public static boolean isOwn(net.minecraft.server.level.ServerLevel l,long a,long b){return a>0 && a==b;}
+        }'''
+    extend(P+'eo/net/EoIntentPacket.java','public static final int TRACK_TURRET=0x100;')
+    extend(P+'eo/EoStations.java','''
+        static void acquired(net.minecraft.server.level.ServerLevel level, com.yourname.radaraddon.block.entity.LaserTargetingPodBlockEntity pod){}
+        static void released(com.yourname.radaraddon.block.entity.LaserTargetingPodBlockEntity pod){}''')
+    extend(P+'eo/OpticalVisibilityService.java','''
+        static OpticalObservation acquire(ServerLevel l,Vec3 o,Vec3 d,double range,OpticalChannel c,long own,
+                                          OpticalSensorSpec spec,boolean designation,boolean flight){
+            return acquire(l,o,d,range,c,own,spec,designation);
+        }
+        static OpticalObservation observe(ServerLevel l,Vec3 o,OpticalTargetRef t,OpticalChannel c,long own,
+                                          OpticalSensorSpec spec,boolean flight){
+            return observe(l,o,t,c,own,spec);
+        }''')
     for probe in ('StationProbe.java','LaserHoldProbe.java',P+'eo/OpticalWeaponService.java'):
         files.pop(probe)
     names += ['OpticalWeaponService','OpticalFlightState','OpticalLaunchScope']

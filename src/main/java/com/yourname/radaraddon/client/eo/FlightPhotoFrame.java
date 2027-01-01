@@ -47,7 +47,7 @@ public final class FlightPhotoFrame {
                 int ink = fade(EoTgpHud.SYM, blend), warm = fade(EoTgpHud.CAUTION, blend);
                 LaserPodRackEntry station = FlightPhotoWeapons.selected();
                 boolean cannon = station == null && FlightPhotoWeapons.hasActiveAutocannon()
-                        && FlightPhotoSource.turret(mc) == null;
+                        && FlightPhotoSource.turret(mc) == null && !FlightPhotoOptics.physicalSight();
                 boolean ballistic = cannon || station != null && !FlightPhotoOptics.turretTracking() && (com.yourname.radaraddon.bombsight.NordenRackGeometry.freeFall(station.kind())
                         || com.yourname.radaraddon.LaserPodRackScan.isRocketKind(station.kind()));
                 if (!cannon) FlightPhotoRecognition.draw(g, mc, w, h, blend);

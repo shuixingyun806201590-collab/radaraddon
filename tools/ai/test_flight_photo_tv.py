@@ -48,6 +48,7 @@ class GuiGraphics {
     void drawManaged(Runnable r){passes++;r.run();}
     GuiGraphics pose(){return this;} void pushPose(){} void popPose(){}
     void translate(int x,int y,int z){} void mulPose(int a){}
+    void drawString(Font f,String s,int x,int y,int c){drawString(f,s,x,y,c,false);}
     void drawString(Font f,String s,int x,int y,int c,boolean shadow){
         assert !shadow && FlightPhotoTvLayout.clear(w,h,x,y,x+f.width(s),y+f.lineHeight):s;
         strings++;
@@ -88,7 +89,14 @@ class FlightPhotoOptics {
     static Vec3 stabilized(){return stable;}
     static boolean controlsRack(){return FlightPhotoWeapons.rack!=null;}
     static boolean active(){return true;} static boolean illuminating(){return aim!=null;}
+    static boolean physical,local;
+    static boolean physicalSight(){return physical;}
+    static boolean integral(){return local;}
+    static boolean turretTracking(){return false;}
+    static boolean turretLocked(){return false;}
 }
+class FlightPhotoSource {static BlockPos mount; static BlockPos turret(Minecraft mc){return mount;}}
+class TurretSight {static Vec3 aimPoint(Minecraft mc){return FlightPhotoOptics.aim;}}
 class AirbornePylonSnap {static String hudTag(byte kind){return kind==1?"BMB":kind==2?"RKT":"VKHR";}}
 class LaserPodRackScan {
     static final byte KIND_VIKHR=47;
@@ -113,6 +121,8 @@ enum FleetLauncherKind {VIKHR_APU6; final int cells=6;}
 record LaserPodRackEntry(byte kind,int count){boolean loaded(){return count>0;}}
 class FlightPhotoWeapons {
     static LaserPodRackEntry rack;
+    static boolean guns;
+    static boolean hasActiveAutocannon(){return guns;}
     static LaserPodRackEntry display(){return rack;}
     static LaserPodRackEntry selected(){return rack;}
     // AMMO_TEXT
@@ -218,12 +228,31 @@ class Probe {
         assert CcipHud.calls==59 && CcipHud.confirmed==10;
         FlightPhotoOptics.stable=null;FlightPhotoWeapons.rack=null;LaserLockClient.receipt=null;
     }
+    static void physicalPod(){
+        Minecraft mc=new Minecraft();
+        FlightPhotoWeapons.rack=null;
+        FlightPhotoWeapons.guns=true;
+        FlightPhotoSource.mount=null;
+        FlightPhotoOptics.aim=new Vec3(0,6,702);
+        FlightPhotoOptics.physical=false;
+        GuiGraphics direct=new GuiGraphics(1280,720);
+        FlightPhotoFrame.cinematic(direct,mc,1,0,2,null,"SRCH",0);
+        assert direct.labels.isEmpty() && direct.fills>0 : direct.labels;
+        FlightPhotoOptics.physical=true;
+        GuiGraphics pod=new GuiGraphics(1280,720);
+        FlightPhotoFrame.cinematic(pod,mc,1,0,2,null,"SRCH",0);
+        assert pod.labels.containsAll(Set.of("LAS ON","R 702")) : pod.labels;
+        FlightPhotoOptics.physical=false;
+        FlightPhotoOptics.aim=null;
+        FlightPhotoWeapons.guns=false;
+    }
     public static void main(String[] args){
         for(int[] wh:new int[][]{{216,184},{320,240},{427,240},{640,360},{853,481},{1280,720},{1920,1080}})
             scene(wh[0],wh[1]);
         assert FlightPhotoRecognition.calls==56;
         assert CcipHud.calls==56 && CcipHud.confirmed==7;
         highZoom();
+        physicalPod();
         for(String label:List.of("WING / L","WING / R","BELLY / C")){
             FlightPhotoView.station=label;
             GuiGraphics g=new GuiGraphics(640,360);
@@ -239,7 +268,7 @@ class Probe {
         warnings(s,true);
         assert HmdSymbology.labels.equals(Set.of("AI","MSL"))&&HmdSymbology.arcs==3;
         assert HmdSymbology.missiles==1&&HmdSymbology.ticks==0;
-        System.out.println("FlightPhoto TV PASS: 7 GUI sizes, 56 TV passes, VKHR 6/6 to 0/6, 3 RWR states, 3 extra 10x sight modes");
+        System.out.println("FlightPhoto TV PASS: 7 GUI sizes, 56 TV passes, 6/6 to 0/6, 3 RWR states, 3 extra 10x sight modes, direct + physical pod");
     }
 """
 
@@ -251,7 +280,7 @@ def main():
                                             "RackSeekerMath.java", "OpticalSightHud.java")] + [CLIENT.parent / "eo/OpticalTuning.java"]:
             src = file.read_text(encoding="utf-8")
             # All isolated HUD classes share the fixture's default package. Keep each production call intact.
-            for dep in ("bombsight.NordenRackGeometry", "LaserPodRackScan", "client.hmd.CcipHud"):
+            for dep in ("bombsight.NordenRackGeometry", "LaserPodRackScan", "client.hmd.CcipHud", "cannon.client.TurretSight"):
                 src = src.replace("com.yourname.radaraddon." + dep, dep.split(".")[-1])
             (temp / file.name).write_text(re.sub(r"(?m)^(?:package|import) .*;\n", "", src), encoding="utf-8")
         hud = (CLIENT / "hmd/AirborneHmdHud.java").read_text(encoding="utf-8")
