@@ -22,12 +22,13 @@ public final class DailyMissionSpawner {
         var data = CompanySavedData.get(l);
         var b = new MissionSpawnLedger(m.id,m.acceptedBy,m.x,m.z,l.getGameTime());
         DailyScript.of(m.kind).plan(b);
+        m.total=MissionTickets.total(b);
         data.ledgers.put(m.id,b);
         if (!m.kind.fighter()) {
-            int x=m.x, z=m.z, r=40;
-            var target = m.strike == null ? new StrikeTarget(-1,m.region,m.kind.title(),"D-1",x,z,56,
+            int x=m.x, z=m.z, reach=MissionTickets.reach(b), r=reach==48?40:reach;
+            var target = m.strike == null ? new StrikeTarget(-1,m.region,m.kind.title(),"D-1",x,z,reach+8,
                     new int[]{x-r,x+r,x+r,x-r},new int[]{z-r,z-r,z+r,z+r},
-                    x-48,z-48,96,72,m.id.getLeastSignificantBits()) : m.strike.target;
+                    x-reach,z-reach,reach*2,reach*1.5,m.id.getLeastSignificantBits()) : m.strike.target;
             m.strike = new StrikeContractData(target,b.start,m.deadline);
             m.strike.acceptedBy = b.owner;
         }
@@ -53,18 +54,28 @@ public final class DailyMissionSpawner {
     }
 
     static void tick(ServerLevel l) {
-        if (l == null || l.getGameTime() % 5 != 0) return;
+        if (l == null) return;
         var data = CompanySavedData.get(l);
         if (data.ledgers.isEmpty()) return;
         long now = l.getGameTime();
         for (var it=data.ledgers.values().iterator();it.hasNext();) {
             var b = it.next();
+            boolean slice=now%5!=0;
+            if (slice && (b.cleaned || b.failed || b.retired>=0 || !(b.warming || b.approach))) continue;
             if (b.cleaned) {
                 if (now - b.retired >= 12000) { it.remove(); data.setDirty(); }
                 continue;
             }
             try {
                 var p = data.byPlayer(b.owner);
+                if (slice) {
+                    // Extra ticks only advance an already admitted site. Actors and audits stay on the old cadence.
+                    if (p!=null && b.missionId.equals(p.activeMissionId)) {
+                        var m=DailyBoard.active(p);
+                        if (m!=null && !m.ready && m.loaded==m.total && m.total>0) prepare(l,b);
+                    }
+                    continue;
+                }
                 var sp = l.getServer().getPlayerList().getPlayer(b.owner);
                 double distance = Double.POSITIVE_INFINITY;
                 if (sp != null && sp.serverLevel() == l) {
@@ -93,15 +104,18 @@ public final class DailyMissionSpawner {
                             MissionSpawnLedger b, double distance) {
         long now=l.getGameTime();
         boolean close = distance <= (m.kind.fighter()?2200:2000);
-        boolean warming = now-b.start < MissionTickets.TIMEOUT &&
+        int timeout=MissionTickets.TIMEOUT;
+        if (!m.ready && m.loaded>0 && m.loaded==m.total) timeout*=2;
+        boolean warming = !b.failed && now-b.start < timeout &&
                 (!m.ready || m.strike!=null && m.strike.photoState==StrikeContractData.PHOTO_PENDING);
-        MissionTickets.set(l,b,warming,close);
+        MissionTickets.set(l,b,warming,close && !b.failed);
         boolean audit = now-b.lastAudit >= 40;
         if (audit) b.lastAudit=now;
         boolean urgent=false;
         if (!m.ready && !b.failed && (warming || close)) {
+            m.total=MissionTickets.total(b);
             m.loaded=MissionTickets.count(l,b);
-            if (m.loaded == m.total && prepare(l,b,m)) {
+            if (m.loaded == m.total && prepare(l,b)) {
                 m.ready=true;
                 urgent=true;
                 if (m.strike == null) MissionTickets.set(l,b,false,close);
@@ -153,31 +167,30 @@ public final class DailyMissionSpawner {
         if (sp != null && (urgent || now%100==0)) CompanyHallActionPacket.sync(sp,false);
     }
 
-    private static boolean prepare(ServerLevel level, MissionSpawnLedger b, DailyMission m) {
+    private static boolean prepare(ServerLevel level, MissionSpawnLedger b) {
         for (var r : b.records) if (!r.mobile() && !MissionWorks.deploy(level,b,r)) return false;
         return true;
     }
 
     private static void clean(ServerLevel l, MissionSpawnLedger b) {
-        boolean clear=true;
+        // Move all actors out first, so a defender in a trench cannot block its own withdrawal.
+        boolean occupied=false;
         for (var it=b.records.iterator();it.hasNext();) {
             var r=it.next();
-            if (r.mobile()) {
-                if (r.memory.getBoolean("started") && !DailyMissionActors.remove(l,b.missionId,r.recordId,r.role,r.memory)) {
-                    clear=false;
-                    continue;
-                }
-            } else if (!MissionWorks.remove(l,r)) {
-                MissionTickets.set(l,b,true,false);
-                clear=false;
-                continue;
-            }
-            it.remove();
+            if (!r.mobile()) continue;
+            if (r.memory.getBoolean("started") && !DailyMissionActors.remove(l,b.missionId,r.recordId,r.role,r.memory))
+                occupied=true;
+            else it.remove();
         }
-        if (clear) {
-            MissionTickets.set(l,b,false,false);
-            b.cleaned=true;
+        if (!b.records.isEmpty()) MissionTickets.set(l,b,true,false);
+        if (occupied) return;
+        while (!b.records.isEmpty()) {
+            int i=b.records.size()-1;
+            if (!MissionWorks.remove(l,b.records.get(i))) return;
+            b.records.remove(i);
         }
+        MissionTickets.set(l,b,false,false);
+        b.cleaned=true;
     }
 
     static void stop(ServerLevel l) {

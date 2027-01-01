@@ -4,14 +4,14 @@ final class FrontOrder extends DailyScript {
     static final int INFANTRY_TARGET = 40, ARMOR_TARGET = 3;
 
     @Override void plan(MissionSpawnLedger b) {
-        b.add("CAS_TRENCH",-17,0,0);
-        b.add("CAS_TRENCH",17,0,0);
+        b.add("CAS_TRENCH",-23,0,-3);
+        b.add("CAS_TRENCH",23,0,-3);
         infantry(b,0,14);
-        for(int i=0;i<ARMOR_TARGET;i++) b.add("CAS_TANK",(i-1)*34,0,-26);
+        for(int i=0;i<ARMOR_TARGET;i++) b.add("CAS_TANK",(i-1)*34,0,-36);
     }
 
     private static void infantry(MissionSpawnLedger b,int offset,int count) {
-        for(int i=offset;i<offset+count;i++) b.add("CAS_SOLDIER",(i%7-3)*6,0,8+i/7*4);
+        for(int i=offset;i<offset+count;i++) b.add("CAS_SOLDIER",(i%7-3)*6,0,17+i/7*4);
     }
 
     @Override boolean assess(MissionSpawnLedger b, DailyMission m) {

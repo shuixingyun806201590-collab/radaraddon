@@ -1,12 +1,14 @@
 package com.yourname.radaraddon.company;
 
+import com.yourname.radaraddon.campaign.DailySites;
+
 final class SuppressionOrder extends DailyScript {
     @Override void plan(MissionSpawnLedger b) {
-        b.add("PAC_RADAR",0,0,0);
-        b.add("PAC_LAUNCHER",-26,0,-18);
-        b.add("PAC_INTERCEPTOR",26,0,-18);
-        b.add("PAC_COMMAND",-24,0,18);
-        b.add("PAC_FLAK",24,0,18);
+        DailySites.addFixed(b,"PAC_RADAR");
+        DailySites.addFixed(b,"PAC_LAUNCHER");
+        DailySites.addFixed(b,"PAC_INTERCEPTOR");
+        DailySites.addFixed(b,"PAC_COMMAND");
+        DailySites.addFixed(b,"PAC_FLAK");
     }
 
     @Override boolean assess(MissionSpawnLedger b, DailyMission m) {

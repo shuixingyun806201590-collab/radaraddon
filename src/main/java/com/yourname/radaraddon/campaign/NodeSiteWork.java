@@ -53,7 +53,7 @@ final class NodeSiteWork {
     }
 
     /** No call to the synchronous whole-road rasterizer, even during a replan. */
-    private static boolean roadsReady(ServerLevel l) {
+    static boolean roadsReady(ServerLevel l) {
         var roads = CampaignRoadData.get(l);
         for (int i = 0; i < roads.graphs.length; i++) {
             var graph = roads.graphs[i];
@@ -200,12 +200,12 @@ final class NodeSiteWork {
         return state == null || state.hasBlockEntity() || !state.getFluidState().isEmpty();
     }
 
-    private static boolean soil(BlockState s) {
+    static boolean soil(BlockState s) {
         return s.getBlock() instanceof TerraceBlock || CampaignVillages.naturalGround(s)
                 || s.is(BlockTags.BASE_STONE_OVERWORLD) || s.is(Blocks.SANDSTONE) || s.is(Blocks.RED_SANDSTONE);
     }
 
-    private static boolean foliage(BlockState s) {
+    static boolean foliage(BlockState s) {
         return s.is(BlockTags.LEAVES) && (!s.hasProperty(BlockStateProperties.PERSISTENT)
                 || !s.getValue(BlockStateProperties.PERSISTENT));
     }
@@ -216,7 +216,7 @@ final class NodeSiteWork {
                 || s.is(Blocks.FIRE) || s.is(Blocks.SNOW));
     }
 
-    private static boolean vegetation(BlockState s, boolean canopy) {
+    static boolean vegetation(BlockState s, boolean canopy) {
         return open(s) || foliage(s) || s.is(BlockTags.FLOWERS)
                 || canopy && s.is(BlockTags.LOGS) && CampaignNatural.treeName(s);
     }
