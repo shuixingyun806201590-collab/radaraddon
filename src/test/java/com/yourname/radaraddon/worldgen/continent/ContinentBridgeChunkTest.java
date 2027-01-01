@@ -1,6 +1,7 @@
 package com.yourname.radaraddon.worldgen.continent;
 
 import com.mojang.serialization.Lifecycle;
+import com.yourname.radaraddon.campaign.CampaignRoadStyle;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.MappedRegistry;
@@ -35,6 +36,8 @@ public class ContinentBridgeChunkTest {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
         for (var material : BridgeMaterial.values()) ContinentBridgeKit.state(material).initCache();
+        for (var block : new net.minecraft.world.level.block.Block[]{Blocks.DIRT_PATH,Blocks.COARSE_DIRT,
+                Blocks.ROOTED_DIRT,Blocks.GRASS_BLOCK}) block.defaultBlockState().initCache();
         biomes = new MappedRegistry<>(Registries.BIOME, Lifecycle.stable(), false);
         biomes.register(Biomes.PLAINS, new Biome.BiomeBuilder().temperature(.8f).downfall(.4f)
                 .mobSpawnSettings(MobSpawnSettings.EMPTY).generationSettings(BiomeGenerationSettings.EMPTY)
@@ -100,7 +103,7 @@ public class ContinentBridgeChunkTest {
             int half=switch(tier) {
                 case TrunkSegment.HIGHWAY -> 7;
                 case TrunkSegment.NATIONAL -> 5;
-                case TrunkSegment.RURAL -> 2;
+                case TrunkSegment.RURAL -> 4;
                 default -> 4;
             };
             for(int x=0;x<16;x++) for(int side=-half;side<=half;side++) {
@@ -109,7 +112,8 @@ public class ContinentBridgeChunkTest {
                     var fill=c.getBlockState(p.set(x,y,z));
                     assertFalse(fill.isAir() || !fill.getFluidState().isEmpty() || fill.is(Blocks.LIGHT_GRAY_CONCRETE));
                 }
-                var surface=tier==TrunkSegment.RURAL ? Blocks.POLISHED_DEEPSLATE :
+                var surface=tier==TrunkSegment.RURAL ?
+                        CampaignRoadStyle.rural(CampaignRoadStyle.DIRT,x,71,z,Math.abs(side),false).getBlock() :
                         Math.abs(side)==half ? Blocks.POLISHED_ANDESITE : rail ? Blocks.GRAVEL :
                         side==0 && (x+28)%12<5 ? Blocks.WHITE_CONCRETE : Blocks.DEEPSLATE_TILES;
                 assertTrue(c.getBlockState(p.set(x,71,z)).is(surface));
@@ -479,7 +483,7 @@ public class ContinentBridgeChunkTest {
         if(!cells.isEmpty())fail("disconnected truss member at "+cells.iterator().next());
     }
 
-    private static ProtoChunk chunk(int cx,int cz) {
+    static ProtoChunk chunk(int cx,int cz) {
         var result = new ProtoChunk(new ChunkPos(cx,cz), UpgradeData.EMPTY,
                 LevelHeightAccessor.create(-64,384),biomes,null);
         result.setStatus(ChunkStatus.CARVERS);

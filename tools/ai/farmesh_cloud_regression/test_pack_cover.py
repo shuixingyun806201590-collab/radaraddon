@@ -18,6 +18,67 @@ def depth(z, n, f):
     return f / (f-n) * (1-n/z)
 
 
+def check_submitted_columns(ctx):
+    # Draw the unmodified fragment shader. A clear depth sample cannot tell a
+    # missing chunk from the sky above a levelled cliff. The atlas can.
+    frag = (MAIN / "resources/assets/radaraddon/shaders/core/far_mesh.fsh").read_text("utf8")
+    vert = """#version 150
+        uniform vec2 Offset;
+        uniform float Alpha;
+        out vec4 vertexColor;
+        out vec3 normalV, upV, viewPos, objectNormal;
+        out vec2 relXZ, worldXZ, texCoord0, objectLight;
+        out float vertexDistance, curveSagV, objectWorldY, fadeV, valleyV;
+        void main() {
+            gl_Position = vec4(gl_VertexID == 1 ? 3. : -1., gl_VertexID == 2 ? 3. : -1., 0., 1.);
+            vertexColor = vec4(1., 0., 1., Alpha);
+            relXZ = worldXZ = Offset;
+            texCoord0 = vec2(.5);
+            normalV = upV = objectNormal = vec3(0., 1., 0.);
+            objectLight = vec2(0., 15.);
+            viewPos = vec3(0., -32., -128.);
+            vertexDistance = 128.;
+            objectWorldY = 64.;
+            curveSagV = valleyV = fadeV = 0.;
+        }"""
+    p = ctx.program(vertex_shader=vert, fragment_shader=frag)
+    draw = ctx.vertex_array(p, [])
+    # One 16-block atlas cell per draw, at the actual world cell.
+    atlas = ctx.texture((1, 3), 4, dtype="i4")
+    atlas.use(1)
+    ctx.texture((1, 1), 4, np.ones(4, "f4").tobytes(), dtype="f4").use(0)
+    target = ctx.framebuffer(ctx.texture((1, 1), 4, dtype="f4"))
+    target.use()
+    ctx.disable(gl.DEPTH_TEST)
+    for name, value in dict(FarDhCoverage=1, FarObjectShadow=1, FarDhCoverageLevels=1,
+                            FarDhLag=(40., 0.), FarDh=(0., 1., 1., 1.), FarFog=(100., 200.)).items():
+        p[name].value = value
+
+    def alpha(dh, near, offset=(128, 0), radius=128, water=False, mode=2, surface_pass=0):
+        x, z = offset
+        atlas.write(np.array([x//16, z//16, 0, 2, 1, 1, 0, 0, dh, near, 0, 0], "i4").tobytes())
+        p["Offset"].value = offset
+        p["Alpha"].value = 0. if water else 1.
+        p["FarMode"].value = mode
+        p["FarPass"].value = surface_pass
+        p["FarDhOwnershipRadius"].value = radius
+        target.clear()
+        draw.render(vertices=3)
+        return np.frombuffer(target.read(components=4, dtype="f4"), "f4")[3]
+
+    for water, drawn in ((False, 1.), (True, .75)):
+        assert alpha(1, 0, (-40, 64), water=water) == 0
+        assert alpha(1, 0, water=water) == 0  # radius, including the boundary
+        assert alpha(1, 0, (128, 1), water=water) == drawn
+        assert alpha(1, 0, radius=0, water=water) == drawn
+        assert alpha(0, 0, (16, 16), water=water) == drawn
+        assert alpha(0, 1, (16, 16), water=water) == 0
+        assert alpha(1, 0, (32, 32), water=water, surface_pass=2 if water else 1) == 0
+    assert alpha(1, 0, (32, 32), mode=1, surface_pass=1) == 1  # retain composite depth fallback
+    assert ctx.error == "GL_NO_ERROR"
+    print("PASS 15 fragment checks for pack ownership, clear depth, water, radius, missing and vanilla cells")
+
+
 def main():
     ctx = gl.create_standalone_context(require=330)
     source = (CLIENT / "DhGroundComposite.java").read_text("utf8")
@@ -82,6 +143,7 @@ def main():
     assert np.allclose(a[64,:46],a[64,:81:-1],atol=.03)
     assert ctx.error == "GL_NO_ERROR"
     print("PASS pack depth prime, 32/16 depth grids, protected tops, foreground, rear walls and sky")
+    check_submitted_columns(ctx)
 
 
 if __name__ == "__main__":

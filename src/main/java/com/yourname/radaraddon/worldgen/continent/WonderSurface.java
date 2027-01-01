@@ -74,11 +74,31 @@ final class WonderSurface {
         }
         BlockPos.MutableBlockPos pos=new BlockPos.MutableBlockPos();
         Garden garden=new Garden(chunk);
+        boolean exposed=g.v9() && WonderApproach.bare(site.index()/8)
+                && !chunk.isUpgrading() && !ContinentForest.hasStructure(chunk);
         for(int dz=0;dz<16;dz++)for(int dx=0;dx<16;dx++){
             int k=19+dx+18*dz;
             var col=columns[k];
             int x=x0+dx,z=z0+dz;
-            if(col.top<64||!ContinentGenerationSurface.protectedColumn(snapshot,x,z))continue;
+            if(!ContinentGenerationSurface.protectedColumn(snapshot,x,z))continue;
+            // The density union only raises ground. Colour the native caps between
+            // spurs too, without filling hollows or painting over a reserved cut.
+            if(exposed && col.limit==WonderColumn.CEILING && col.waterTop==0){
+                double edge=WonderApproach.edge(site,x,z);
+                if(edge<0){
+                    int y=chunk.getHeight(Heightmap.Types.WORLD_SURFACE_WG,dx,dz);
+                    if(y>col.top && y>chunk.getMinBuildHeight() && y<chunk.getMaxBuildHeight()){
+                        Rock cap=WonderApproach.nativeCap(g,site,x,y,z,edge,water);
+                        if(cap!=Rock.AIR){
+                            BlockState old=chunk.getBlockState(pos.set(x,y,z));
+                            if(old!=state(cap) && !old.hasBlockEntity() && ContinentNaturalSurface.ground(old)
+                                    && ContinentNaturalSurface.ground(chunk.getBlockState(pos.set(x,y-1,z))))
+                                garden.write(pos.set(x,y,z),state(cap));
+                        }
+                    }
+                }
+            }
+            if(col.top<64)continue;
             col.exposure(columns[k-1].top,columns[k+1].top,columns[k-18].top,columns[k+18].top);
             int floor=Math.max(64,chunk.getMinBuildHeight());
             for(int y=Math.min(col.top,chunk.getMaxBuildHeight()-1);y>=floor;y--){

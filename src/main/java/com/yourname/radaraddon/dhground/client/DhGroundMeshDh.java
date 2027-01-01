@@ -41,7 +41,9 @@ public final class DhGroundMeshDh {
 	static String state = "no DH";
 
 	/** Missing frame ownership must fail closed, except when the user explicitly disabled DH rendering. */
-	static boolean ownershipRequired() {
+	static boolean ownershipRequired() { return renderingEnabled(true); }
+
+    static boolean renderingEnabled(boolean unknown) {
 		if (!net.minecraftforge.fml.ModList.get().isLoaded("distanthorizons")) return false;
 		try {
 			if (configs == null) {
@@ -54,22 +56,22 @@ public final class DhGroundMeshDh {
 				graphicsConfig = graphics; renderingEnabled = enabled; configValue = value; configs = delayed;
 			}
 			Object config = configs.get(null);
-			if (config == null) return true;
+			if (config == null) return unknown;
 			Object graphics = graphicsConfig.invoke(config);
-			if (graphics == null) return true;
+			if (graphics == null) return unknown;
 			Object setting = renderingEnabled.invoke(graphics);
-			if (setting == null) return true;
+			if (setting == null) return unknown;
 			Object enabled = configValue.invoke(setting);
 			configWarned = false;
 			// Null, an unknown value, or incomplete setup is not explicit permission
 			// for approximate terrain to fill the actual DH-owned world footprint.
-			return !Boolean.FALSE.equals(enabled);
+			return enabled instanceof Boolean value ? value : unknown;
 		} catch (ReflectiveOperationException | RuntimeException | LinkageError e) {
 			if (!configWarned) {
 				configWarned = true;
 				RadarAddonMod.LOGGER.warn("[DhGround] FAR-MESH: cannot read DH rendering setting ({}); keeping section ownership guard", e.toString());
 			}
-			return true;
+			return unknown;
 		}
 	}
 

@@ -68,7 +68,7 @@ public final class CitySiting {
 
     /** Score of a site (lower is better), or NaN for a wet centre, more than seven wet samples, or two inner wet samples. */
     public static double score(CityTerrain t, int x, int z, int radius) {
-        if (t.wet(x, z)) return Double.NaN;
+        if (t.accessBonus(x,z,radius)<0 || t.wet(x, z)) return Double.NaN;
         int wet = 0, inner = 0, n = 0;
         double sum = 0, sq = 0;
         double r = radius * 0.8;
@@ -167,6 +167,7 @@ public final class CitySiting {
         }
         for (double[] b : best) {
             int x = (int) b[1], z = (int) b[2], r = radius(t, x, z, base);
+            if (r > base && t.accessBonus(x,z,r)<0) continue;
             if (hasDryWay(t, x, z, r)) return new int[]{x, z, (int) b[3], r};
         }
         return null;
@@ -418,7 +419,8 @@ public final class CitySiting {
             for (int dz = -CAPITAL_SEARCH; dz <= CAPITAL_SEARCH; dz += CAPITAL_STEP) {
                 if (dx * dx + dz * dz > CAPITAL_SEARCH * CAPITAL_SEARCH) continue;
                 int x = px + dx, z = pz + dz, zone = only >= 0 ? only : zoneOf(zx, zz, x, z);
-                if (zone >= 0 && usable[zone]) near.add(new int[]{x, z, zone});
+                if (zone >= 0 && usable[zone] && t.accessBonus(x,z,CityParams.CAPITAL_RADIUS)>=0)
+                    near.add(new int[]{x, z, zone});
             }
         int[] got = tryAll(t, p, px, pz, prefer, near, failed, s, 1, Integer.MAX_VALUE, ex);
         if (got != null || s.cancel) return got;
@@ -444,7 +446,8 @@ public final class CitySiting {
                     if (!inside(zx[k], zz[k], x, z) || border(zx[k], zz[k], x, z) < CityParams.CAPITAL_RADIUS + BORDER) continue;
                     boolean clear = true;
                     for (double[] a : avoid.get(k)) if (Math.hypot(a[0] - x, a[1] - z) < a[2] + CityParams.CAPITAL_RADIUS) { clear = false; break; }
-                    if (clear) {
+                    // Filter before capping the shortlist. Terraform reuses these same sites.
+                    if (clear && t.accessBonus((int)x,(int)z,CityParams.CAPITAL_RADIUS)>=0) {
                         if (candidates.size() == ZONE_SCORED) candidates.poll();
                         candidates.add(new int[]{(int) x, (int) z, k});
                     }

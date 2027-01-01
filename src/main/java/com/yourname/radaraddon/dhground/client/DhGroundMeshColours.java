@@ -4,6 +4,7 @@ import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.yourname.radaraddon.dhground.DhGroundColours;
 import com.yourname.radaraddon.dhground.DhGroundConfig;
+import com.yourname.radaraddon.dhground.DhGroundMaterial;
 import com.yourname.radaraddon.dhground.DhGroundMeshMath;
 import com.yourname.radaraddon.dhground.DhGroundTile;
 import java.util.Map;
@@ -372,7 +373,12 @@ public final class DhGroundMeshColours {
 					// (r13, Fable: rock in snow low in contrast, snow-grey, not dark specks)
 					case DhGroundColours.STONE -> rgb = art ? (DhGroundColours.height(t, (si + 0.5) / DhGroundColours.SUB, (sj + 0.5) / DhGroundColours.SUB) >= look.snowFrom ? DhGroundPalette.mix(DhGroundPalette.stone(), DhGroundPalette.snow(), 0.5) : DhGroundPalette.stone()) : 0x7A7A7A;
 					case DhGroundColours.GROUND -> rgb = art ? AREA_GROUND : look.lift > 0 ? DhGroundLook.scale(look.rgb, 85) : look.rgb;
-					default -> rgb = DhGroundColours.wet(kind) ? BED[band] : DhGroundPalette.material(kind);
+					default -> {
+						if (DhGroundMaterial.rural(kind)) {
+							int map = net.minecraft.world.level.material.MapColor.byId(kind - DhGroundMaterial.RURAL_BASE).col;
+							rgb = art ? DhGroundPalette.truth(map) : map;
+						} else rgb = DhGroundColours.wet(kind) ? BED[band] : DhGroundPalette.material(kind);
+					}
 				}
 				// (11-24 truth check: frozen seas and rivers are ice in the world, drawn as open water: where the biome snows at the sea, ice)
 				// (water 11-24, user: "the border line must go": the water as vanilla's real chunks show it from above (the biome's

@@ -239,7 +239,7 @@ public final class CampaignLoadedRoads {
         if(!inside(s,x,z)||s.span()!=null || chunk.getPos().x!=x>>4 || chunk.getPos().z!=z>>4)return null;
         int y=s.height(x,z),side=lateral(s,x,z);
         if(side>s.half() || y<=chunk.getMinBuildHeight() || y+1>=chunk.getMaxBuildHeight())return null;
-        Block want=TrunkSurface.surface(s,side,station(s,x,z));
+        Block want=TrunkSurface.surface(chunk,s,x,z,side,station(s,x,z),false);
         BlockState cur=chunk.getBlockState(p.set(x,y,z));
         if(cur.is(want) || !natural(cur))return null;
         // Never fill air/craters or clear a building above the alignment.
@@ -248,7 +248,10 @@ public final class CampaignLoadedRoads {
         BlockState above=chunk.getBlockState(p.set(x,y+1,z));
         BlockState below=chunk.getBlockState(p.set(x,y-1,z));
         if(!above.isAir() && !above.is(Blocks.SNOW))return null;
-        if(!natural(below) && !(s.rail() && below.is(Blocks.STONE_BRICKS)))return null;
+        // Sand and red sand often sit directly on these strata. Never widen the replaceable top list.
+        boolean sediment=s.rural() && (below.is(Blocks.SANDSTONE) || below.is(Blocks.RED_SANDSTONE)
+                || below.is(Blocks.TERRACOTTA) || below.is(net.minecraft.tags.BlockTags.TERRACOTTA));
+        if(!natural(below) && !sediment && !(s.rail() && below.is(Blocks.STONE_BRICKS)))return null;
         p.set(x,y,z);
         return want;
     }

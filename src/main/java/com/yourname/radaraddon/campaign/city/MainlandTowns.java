@@ -44,6 +44,7 @@ public final class MainlandTowns {
             if(shore && candidate[3]<180)score-=3;
             if(score>=best)continue;
             int radius=CitySiting.radius(t,x,z,base);
+            if(radius>base && t.accessBonus(x,z,radius)<0)continue;
             if(!CitySiting.hasDryWay(t,x,z,radius))continue;
             best=score;
             result=new int[]{x,z,0,radius,-1};

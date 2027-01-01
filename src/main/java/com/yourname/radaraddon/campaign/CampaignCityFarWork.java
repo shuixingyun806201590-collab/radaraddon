@@ -256,8 +256,13 @@ final class CampaignCityFarWork {
         long started = System.nanoTime();
         int count = 0;
         int limit=construction && CampaignConstruction.citySpare(level)?1024:256;
+        var trunks=CampaignTrunkRoads.net();
         while (verifyAt < indices.length && count < limit && (count == 0 || System.nanoTime() - started < SLICE_NANOS)) {
             int i = indices[verifyAt++]; count++; work.verifyAt++;
+            if(trunks.reserved(work.ox[i],work.oz[i],0)) {
+                work.blockedSome |= work.heights.blocked.add(CityPlan.cell(work.ox[i],work.oz[i]));
+                continue;
+            }
             work.pos.set(work.ox[i], work.oy[i], work.oz[i]);
             if (ground.cityKeep(chunk, work.pos, chunk.getBlockState(work.pos)))
                 work.blockedSome |= work.heights.blocked.add(CityPlan.cell(work.ox[i], work.oz[i]));

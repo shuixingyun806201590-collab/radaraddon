@@ -6,7 +6,7 @@ import com.yourname.radaraddon.dhground.DhGroundObjectServer;
 import net.minecraft.server.level.ServerLevel;
 
 /** Campaign demand and refresh boundary. Native DH owns its own queue; legacy FarMesh remains optional. */
-final class CampaignFarPreparation {
+public final class CampaignFarPreparation {
     private CampaignFarPreparation() {}
 
     static boolean nativeObserved(ServerLevel level, double x, double z, double extent) {
@@ -22,7 +22,7 @@ final class CampaignFarPreparation {
         return nativeObserved(level, x, z, extent) || legacyObserved(level, x, z, extent);
     }
 
-    static boolean hasBudget(ServerLevel level, boolean nativeDh) {
+    public static boolean hasBudget(ServerLevel level, boolean nativeDh) {
         if (!nativeDh) return level.getServer().getAverageTickTime() <= DhGroundConfig.meshObjectsGenerationMaxMspt();
         if (!DhPoiServer.hasBudget(level)) return false; // validates the live server/world before SavedData access
         CampaignSavedData campaign = CampaignSavedData.get(level);

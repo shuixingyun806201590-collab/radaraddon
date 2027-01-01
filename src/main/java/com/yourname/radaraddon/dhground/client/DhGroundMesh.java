@@ -1025,6 +1025,9 @@ public final class DhGroundMesh {
 		shader.safeGetUniform("FarOptics").set(DhGroundConfig.meshWaterOptics() ? 1f : 0f);
 		// (the loaded square about the camera's chunk, for the sunset light's way in past its edge (edgeW))
 		int rdNow = DhGroundFlightRadius.effective();
+		// Refresh before either radius fallback reads available(). The first draw after
+		// a world change must leave real gaps to the mesh. G/W reuse this frame's sample.
+		DhGroundNearCoverage.sample(cam);
 		double scx = (Math.floor(cam.x / 16) + 0.5) * 16, scz = (Math.floor(cam.z / 16) + 0.5) * 16;
 		shader.safeGetUniform("FarVanillaSquare").set(rdNow == 0 ? 0f : (rdNow + 0.5f) * 16f, (float) (scx - cam.x), (float) (scz - cam.z), useNearRadiusExclusion(DhGroundConfig.meshYieldLoaded()) ? 1f : 0f);
 		// (the stutter / water session's water (6b049d1ab): the vanilla sky's own colour now, and the sun or moon always)
@@ -1164,8 +1167,8 @@ public final class DhGroundMesh {
 		// (0.1.6.9, the mesh under a shader pack: the same per-pixel decision as without one, into our frame buffer's depth; with
 		// meshComposite only, the old sky-pixels-only way otherwise)
 		if (packPrime && DhGroundMeshAfterPack.prime(near, far, camView, DhGroundMeshDh.ready(e.getPartialTick()))) {
-			// Only a depth-primed private target can resolve an incomplete DH
-			// rectangle per pixel. Never enable this for the sky-only fallback.
+			// The pack target has depth for foreground geometry. Submitted DH columns
+			// also retain ownership where the depth buffer contains only sky.
 			if (DhGroundConfig.meshDhCover()) shader.safeGetUniform("FarMode").set(2f);
 			shader.clear();
 			VertexBuffer.unbind();
@@ -1426,9 +1429,11 @@ public final class DhGroundMesh {
 		nearBackfillFrame = NEAR_BACKFILL.active();
 	}
 
-	/** Only the guessed radius is relaxed. Proven world-column coverage stays active. */
+	static boolean nearBackfill() { return nearBackfillFrame; }
+
+	/** Radius-only fallback for an unavailable sampler. Loaded core policy lives in the atlas. */
 	private static boolean useNearRadiusExclusion(boolean configured) {
-		// With a compiled coverage atlas, suppress only proven chunks. A nominal RD square
+		// With a coverage atlas, suppress only proven chunks. A nominal RD square
 		// can be much larger than what was actually uploaded, even after flight stops.
 		return configured && !nearBackfillFrame && !DhGroundNearCoverage.available();
 	}

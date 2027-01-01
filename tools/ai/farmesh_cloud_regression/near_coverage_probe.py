@@ -23,6 +23,20 @@ SOURCES["com/yourname/radaraddon/RadarAddonMod.java"] = STUBS["com/yourname/rada
 SOURCES["net/minecraft/world/phys/Vec3.java"] = STUBS["net/minecraft/world/phys/Vec3.java"]
 SOURCES["net/minecraft/client/renderer/ShaderInstance.java"] = TEXTURE_STUBS["net/minecraft/client/renderer/ShaderInstance.java"]
 SOURCES.update({
+    PACKAGE + "/DhGroundMesh.java": """
+package com.yourname.radaraddon.dhground.client;
+final class DhGroundMesh {
+    static boolean fast=true;
+    static boolean nearBackfill(){return fast;}
+}
+""",
+    "com/yourname/radaraddon/dhground/DhGroundConfig.java": """
+package com.yourname.radaraddon.dhground;
+public final class DhGroundConfig {
+    public static boolean loaded=true;
+    public static boolean meshYieldLoaded(){return loaded;}
+}
+""",
     PACKAGE + "/DhGroundFlightRadius.java": """
 package com.yourname.radaraddon.dhground.client;
 final class DhGroundFlightRadius {
@@ -67,11 +81,12 @@ package net.minecraft.world.level.chunk;
 import net.minecraft.world.level.levelgen.Heightmap;
 public final class LevelChunk {
     public static int heightReads;
+    public int max=320;
     public boolean empty,primed=true;
     public final Heightmap heightmap;
     public LevelChunk(int y){heightmap=new Heightmap(y);}
     public boolean isEmpty(){return empty;}
-    public int getMinBuildHeight(){return -64;} public int getMaxBuildHeight(){return 320;}
+    public int getMinBuildHeight(){return -64;} public int getMaxBuildHeight(){return max;}
     public boolean hasPrimedHeightmap(Heightmap.Types type){return primed;}
     public Heightmap getOrCreateHeightmapUnprimed(Heightmap.Types type){
         if(!primed)throw new AssertionError("sampler tried to create an absent heightmap");return heightmap;
@@ -170,6 +185,8 @@ public final class NearCoverageProbe {
     static void check(boolean ok,String label){checks++;if(!ok)throw new AssertionError(label);}
     static void setup(int rd){
         mc.level=new ClientLevel();mc.levelRenderer=new LevelRenderer.Injected();mc.options.rd=rd;
+        DhGroundMesh.fast=true; // Original strict proof remains required in flight.
+        com.yourname.radaraddon.dhground.DhGroundConfig.loaded=true;
         camera=new Vec3(8,72,8);DhGroundNearCoverage.reset();nextFrame();
     }
     static void nextFrame(){
@@ -214,6 +231,43 @@ public final class NearCoverageProbe {
         sample();check(!owns(0,0)&&LevelChunk.heightReads==0,"missing heightmap is not created or treated as terrain");
         absent.primed=true;absent.empty=true;nextFrame();sample();check(!owns(0,0),"empty chunk never becomes positive coverage");
     }
+    static void cliffAndMissingChunks(){
+        setup(6);DhGroundMesh.fast=false;
+        LevelChunk cliff=chunk(1,0,64);
+        for(int i=0;i<128;i++)cliff.heightmap.set(i%16,i/16,96+16*(i%10));
+        sample();check(owns(1,0)&&area()==1,"valid loaded core cliff survives a compiler miss");
+        check(!owns(0,0)&&!owns(2,0),"neither side of a real gap is inferred");
+        var bad=chunk(0,0,64);bad.heightmap.set(8,8,-65);
+        chunk(0,1,64).empty=true;chunk(0,-1,64).primed=false;
+        nextFrame();sample();check(area()==1,"empty, corrupt and unprimed core chunks stay open");
+        mc.level.source.loaded.remove(ClientChunkCache.key(1,0));
+        nextFrame();sample();check(area()==0,"core unload revokes without a notification");
+        mc.level.source.loaded.put(ClientChunkCache.key(1,0),cliff);
+        camera=new Vec3(8,640,8);nextFrame();sample();
+        check(area()==0,"vertically clipped ground at altitude retains backfill");
+        camera=new Vec3(8,72,8);
+        com.yourname.radaraddon.dhground.DhGroundConfig.loaded=false;
+        nextFrame();sample();check(!owns(1,0),"opt-out disables height-only fallback");
+        com.yourname.radaraddon.dhground.DhGroundConfig.loaded=true;
+        DhGroundMesh.fast=true;nextFrame();sample();check(!owns(1,0),"flight never guesses uncompiled core");
+        compiled(1,4,0,true);nextFrame();sample();check(!owns(1,0),"flight retains partial backfill");
+        DhGroundMesh.fast=false;nextFrame();sample();check(owns(1,0),"stopping restores core policy");
+
+        for(int max:new int[]{320,2048}){
+            setup(6);DhGroundMesh.fast=false;
+            LevelChunk outer=ground(-4,1,64);outer.max=max;
+            // 120 compiled, 80 pending across 5 sections, 56 above the vertical limit.
+            for(int i=0;i<136;i++)outer.heightmap.set(i%16,i/16,i<80?80+i/16*16:288);
+            sample();check(owns(-4,1),"area majority survives many small pending and clipped sections");
+            for(int i=136;i<156;i++)outer.heightmap.set(i%16,i/16,80);
+            nextFrame();sample();check(!owns(-4,1),"half visible is not a majority");
+            compiled(-4,5,1,true);nextFrame();sample();
+            check(owns(-4,1)&&LevelChunk.heightReads==0,"additional upload wins without a height rescan");
+            DhGroundMesh.fast=true;nextFrame();sample();check(!owns(-4,1),"airborne outer uploads remain strict");
+        }
+        setup(2);DhGroundMesh.fast=false;chunk(2,0,64);
+        sample();check(area()==0,"even small views retain an unproven outer ring");
+    }
     static void lifetimeAndAlias(){
         setup(32);LevelChunk c=ground(0,0,64);sample();check(owns(0,0),"initial compiled owner");
         RenderChunk stale=new RenderChunk(new BlockPos(65*16,64,0),true);
@@ -238,6 +292,9 @@ public final class NearCoverageProbe {
         check(!retains(c),"unsupported view releases unused strong chunk references");
         check(DhGroundNearCoverage.status().contains("unsupported"),"unsupported extent is visible in status");
         ShaderInstance held=new ShaderInstance();DhGroundNearCoverage.bind(held,camera);
+        check(held.safeGetUniform("FarNearOrigin").floats[2]==0,"fast fallback never blanks the near square");
+        DhGroundMesh.fast=false;nextFrame();sampleUnavailable("unsupported stationary view");
+        DhGroundNearCoverage.bind(held,camera);
         check(Arrays.equals(held.safeGetUniform("FarNearOrigin").floats,new float[]{-536,-536,-1072}),
               "unknown coverage encodes finite camera-relative near square, not a whole-scene exclusion");
     }
@@ -373,7 +430,7 @@ public final class NearCoverageProbe {
         setup(13);sample();
         mc.level=new ClientLevel();ground(11,0,64);nextFrame();sample();
         check(owns(11,0),"same-position world change invalidates all absent proofs");
-        extentAndSurface();lifetimeAndAlias();remapAndCompression();sodium();budget();int[] fixture=gpuFixture();
+        extentAndSurface();cliffAndMissingChunks();lifetimeAndAlias();remapAndCompression();sodium();budget();int[] fixture=gpuFixture();
         System.out.println("{\"checks\":"+checks+",\"passed\":"+checks+",\"failed\":0,\"gpu_fixture_rectangles\":"+Arrays.toString(fixture)+"}");
     }
 }

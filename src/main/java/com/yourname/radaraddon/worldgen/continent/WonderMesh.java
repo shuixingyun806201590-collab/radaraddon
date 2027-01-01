@@ -85,16 +85,17 @@ public final class WonderMesh {
     /** Sample the actual cap, not the interpolated triangle's strata. Reject relief buried under native terrain. */
     public int colour(int x, int z, double meshTop, double step) {
         WonderSite site = layout.at(x, z, 0);
-        if (guide.v9() && (site == null || WonderApproach.edge(site,x,z) >= 0)) {
-            WonderSite s = layout.at(x,z,480);
-            double edge = WonderApproach.edge(s,x,z);
-            int family = WonderApproach.family(s,x,z,edge);
-            if (family < 0 || meshTop < 63 || guide.trunks().reserved(x,z,3)) return 0;
-            return WonderApproach.rgb(family,s,x,(int)Math.round(meshTop),z,edge);
+        double edge = WonderApproach.edge(site,x,z);
+        if (guide.v9() && edge >= 0) {
+            site = layout.at(x,z,480);
+            return nativeColour(site,x,z,meshTop,WonderApproach.edge(site,x,z));
         }
         if (site == null) return 0;
         Column c = column(site, x, z);
-        if (c == null || meshTop > c.top() + Math.max(1, step)) return 0;
+        if (c == null || meshTop > c.top() + Math.max(1, step)) {
+            if (c != null && (c.shape.waterTop > 0 || c.shape.limit < WonderColumn.CEILING)) return 0;
+            return nativeColour(site,x,z,meshTop,edge);
+        }
         WonderColumn s = c.shape;
         // Only these material branches read cliff. Match finish()'s single-block apron, even at a tile seam.
         if (s.apron || s.family == 3 || s.family == 4 || s.family == 6) {
@@ -104,11 +105,16 @@ public final class WonderMesh {
         return rgb(s.material(s.top));
     }
 
+    private int nativeColour(WonderSite site,int x,int z,double meshTop,double edge) {
+        if (site == null || !guide.v9() || table.distance(x,z) > ContinentRegion.INNER) return 0;
+        return rgb(WonderApproach.nativeCap(guide,site,x,(int)Math.round(meshTop),z,edge,LOCAL.get().water));
+    }
+
     /** Texture-inspired diffuse swatches. Do not collapse basalt, ice, terracottas etc. to a biome's grass. */
     static int rgb(WonderColumn.Rock rock) {
         return switch (rock) {
             case AIR, WATER -> 0;
-            case STONE -> 0x807f7e;
+            case STONE, GRAVEL -> 0x807f7e;
             case GREY -> 0x898989;
             // A cool ash undertone keeps dark volcanic caps distinct under the mesh art palette's
             // neutral-stone correction (it otherwise lifts near-greys towards the same stone).
@@ -135,7 +141,7 @@ public final class WonderMesh {
             case MOSS, CARPET -> 0x596e2d;
             case LICHEN, FILM, EAST, WEST, NORTH, SOUTH -> 0x70785a;
             case GRASS, FERN -> 0x73a349;
-            case SOIL, ROOTS -> 0x926748;
+            case SOIL, ROOTS, COARSE -> 0x926748;
             case MUD -> 0x403b3f;
             case OAK -> 0x3c2e1a;
             case FIR -> 0x43321f;

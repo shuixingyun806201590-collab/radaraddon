@@ -2,10 +2,14 @@ package com.yourname.radaraddon.dhground.client;
 
 import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.debug.CombatPerfProbe;
-import java.util.concurrent.atomic.AtomicLong;
-import java.lang.reflect.Method;
+import com.yourname.radaraddon.dhground.DhGroundConfig;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.util.Arrays;
+import java.util.concurrent.atomic.AtomicLong;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.LevelRenderer;
@@ -22,7 +26,7 @@ import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
-/** Actual, compiled vanilla surface columns, shared by the ground and water passes. */
+/** Loaded vanilla surface columns, shared by the ground and water passes. */
 @Mod.EventBusSubscriber(modid = RadarAddonMod.MOD_ID, value = Dist.CLIENT)
 public final class DhGroundNearCoverage {
     private static final int MAX_RADIUS = 32, SIDE = MAX_RADIUS * 2 + 1, SLOTS = SIDE * SIDE;
@@ -35,15 +39,15 @@ public final class DhGroundNearCoverage {
     private static final boolean[] owned = new boolean[SLOTS];
     private static final int[] prefix = new int[PREFIX_SIDE * PREFIX_SIDE];
     private static final int[] rectangles = new int[SLOTS * 3], sectionScratch = new int[256];
+    private static final int[] sectionCounts = new int[Long.SIZE];
     private static final int[] EMPTY_SECTIONS = new int[0];
     private static final BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
     private static ClientLevel world;
     private static LevelRenderer renderer;
     private static ViewArea view;
-    private static Field terrainViewField;
-    private static Method terrainChunkMethod;
+    private static MethodHandle terrainView, terrainChunk;
     private static Class<?> rendererType;
-    private static Method sodiumRenderer;
+    private static MethodHandle sodiumRenderer;
     private static boolean sodium;
     private static double holdWorldX, holdWorldZ;
     private static float holdSide;
@@ -53,7 +57,7 @@ public final class DhGroundNearCoverage {
     // Only cache null returns, never present-but-empty chunks. The modular slots
     // need an exact position check because flight can cross a full window in a frame.
     private static final long[] absentUntil = new long[SLOTS], absentKey = new long[SLOTS];
-    private static boolean reuseAbsent;
+    private static boolean reuseAbsent, sampledBackfill;
     private static final java.util.concurrent.atomic.AtomicLongArray revisions =
             new java.util.concurrent.atomic.AtomicLongArray(SLOTS);
     private static final long[] foundRevision = new long[SLOTS], foundFrame = new long[SLOTS];
@@ -142,7 +146,10 @@ public final class DhGroundNearCoverage {
         long changes = chunkChanges.get();
         boolean sameWindow = centreX == cx && centreZ == cz && radius == rd && sampledChanges == changes;
         boolean suspended = DhGroundFlightRadius.suspended();
-        if (sampledFrame == frame && sameWindow && cameraSection == cy && suspended == reuseAbsent) return supported;
+        boolean backfill = suspended || DhGroundMesh.nearBackfill();
+        if (sampledFrame == frame && sameWindow && cameraSection == cy && suspended == reuseAbsent
+                && backfill == sampledBackfill) return supported;
+        sampledBackfill = backfill;
         long reset = resets.get();
         if (suspended != reuseAbsent || reset != sampledReset || rd != radius || !supported)
             Arrays.fill(absentUntil, -1L);
@@ -157,7 +164,7 @@ public final class DhGroundNearCoverage {
         // Even an unsupported renderer/distance only holds a finite near square; distant mesh can still draw.
         int holdRadius = Math.max(1, Math.min(rd, 1024));
         holdWorldX = (fx - holdRadius) * 16.0; holdWorldZ = (fz - holdRadius) * 16.0;
-        holdSide = (holdRadius * 2 + 1) * 16f;
+        holdSide = backfill ? 0f : (holdRadius * 2 + 1) * 16f;
         if (rd < 1 || rd > MAX_RADIUS) {
             clearCache();
             return unavailable("vanilla view distance " + rd + " unsupported (supported 1.." + MAX_RADIUS
@@ -189,6 +196,7 @@ public final class DhGroundNearCoverage {
             // Cached columns only compare the small packed heightmap and their required compiled sections.
             // At most 128 changed/new heightmaps decode all 256 surface columns in one frame.
             int candidates = diameter * diameter;
+            boolean yieldCore = !backfill && DhGroundConfig.meshYieldLoaded();
             int centerSlotX = Math.floorMod(cx,SIDE), centerSlotZ = Math.floorMod(cz,SIDE);
             for (int i = 0; i < candidates; i++) {
                 int x = cx + scanX[i], z = cz + scanZ[i];
@@ -246,16 +254,10 @@ public final class DhGroundNearCoverage {
                     sections[slot] = surfaceSections(chunk);
                     heights[slot] = raw.clone();
                 }
-                int[] needed = sections[slot];
-                if (needed == null || needed.length == 0) continue;
-                boolean compiled = true;
-                for (int sy : needed) {
-                    // Retain the conservative vertical visibility bound; high-altitude clipped ground is not ownership.
-                    if (Math.abs((long) cy - sy) > rd || !compiledAt(x, sy, z)) {
-                        compiled = false; break;
-                    }
-                }
-                if (compiled) {
+                // Only the immediate 5x5 is queried directly every frame. Leave the outer
+                // view ring to the compiler even at small RD. Never infer a missing neighbour.
+                boolean core = yieldCore && i < 25 && Math.abs(scanX[i]) < rd && Math.abs(scanZ[i]) < rd;
+                if (ownsSurface(sections[slot], x, z, cy, rd, core, backfill)) {
                     owned[(z - north) * SIDE + x - left] = true;
                     ownedColumns++;
                 }
@@ -275,41 +277,60 @@ public final class DhGroundNearCoverage {
 
     private static boolean rendererReady() throws ReflectiveOperationException {
         if (rendererType != renderer.getClass()) {
+            try {
+                Method method = renderer.getClass().getMethod("sodium$getWorldRenderer");
+                sodiumRenderer = MethodHandles.lookup().unreflect(method)
+                        .asType(MethodType.methodType(Object.class, LevelRenderer.class));
+            } catch (NoSuchMethodException vanilla) { sodiumRenderer = null; }
             rendererType = renderer.getClass();
-            try { sodiumRenderer = rendererType.getMethod("sodium$getWorldRenderer"); }
-            catch (NoSuchMethodException vanilla) { sodiumRenderer = null; }
         }
         sodium = sodiumRenderer != null;
         if (sodium) {
             // Verified on official Embeddium 0.3.31: the overwritten public isChunkCompiled
             // uses sectionByPosition.get(SectionPos.asLong(x,y,z)), without vanilla's modulo alias.
-            if (sodiumRenderer.invoke(renderer) == null)
-                return unavailable("Embeddium terrain renderer not initialized");
+            try {
+                if ((Object) sodiumRenderer.invokeExact(renderer) == null)
+                    return unavailable("Embeddium terrain renderer not initialized");
+            } catch (Throwable failure) { throw lookupFailure(failure); }
             view = null;
             return true;
         }
         // Resolve once, in both production SRG and development namespaces. No accessor refmap required.
-        if (terrainViewField == null) {
-            try { terrainViewField = LevelRenderer.class.getDeclaredField("f_109469_"); }
-            catch (NoSuchFieldException dev) { terrainViewField = LevelRenderer.class.getDeclaredField("viewArea"); }
-            terrainViewField.setAccessible(true);
+        if (terrainView == null) {
+            Field field;
+            try { field = LevelRenderer.class.getDeclaredField("f_109469_"); }
+            catch (NoSuchFieldException dev) { field = LevelRenderer.class.getDeclaredField("viewArea"); }
+            field.setAccessible(true);
+            terrainView = MethodHandles.lookup().unreflectGetter(field);
         }
-        if (terrainChunkMethod == null) {
-            try { terrainChunkMethod = ViewArea.class.getDeclaredMethod("m_110866_", BlockPos.class); }
+        if (terrainChunk == null) {
+            Method method;
+            try { method = ViewArea.class.getDeclaredMethod("m_110866_", BlockPos.class); }
             catch (NoSuchMethodException dev) {
-                terrainChunkMethod = ViewArea.class.getDeclaredMethod("getRenderChunkAt", BlockPos.class);
+                method = ViewArea.class.getDeclaredMethod("getRenderChunkAt", BlockPos.class);
             }
-            terrainChunkMethod.setAccessible(true);
+            method.setAccessible(true);
+            terrainChunk = MethodHandles.lookup().unreflect(method);
         }
-        view = (ViewArea) terrainViewField.get(renderer);
+        try { view = (ViewArea) terrainView.invokeExact(renderer); }
+        catch (Throwable failure) { throw lookupFailure(failure); }
         if (view == null) return unavailable("vanilla renderer has no current terrain view");
         return true;
+    }
+
+    private static ReflectiveOperationException lookupFailure(Throwable failure) {
+        if (failure instanceof Error error) throw error;
+        if (failure instanceof RuntimeException runtime) throw runtime;
+        return new ReflectiveOperationException(failure);
     }
 
     private static boolean compiledAt(int x, int sy, int z) throws ReflectiveOperationException {
         pos.set(x << 4, sy << 4, z << 4);
         if (sodium) return renderer.isChunkCompiled(pos);
-        ChunkRenderDispatcher.RenderChunk section = (ChunkRenderDispatcher.RenderChunk) terrainChunkMethod.invoke(view, pos);
+        ChunkRenderDispatcher.RenderChunk section;
+        // Typed handles avoid a reflected varargs array for every candidate section.
+        try { section = (ChunkRenderDispatcher.RenderChunk) terrainChunk.invokeExact(view, (BlockPos) pos); }
+        catch (Throwable failure) { throw lookupFailure(failure); }
         // Vanilla's public isChunkCompiled only indexes a modulo slot. Confirm the slot's world origin first.
         return section != null && pos.equals(section.getOrigin())
                 && section.getCompiledChunk() != ChunkRenderDispatcher.CompiledChunk.UNCOMPILED;
@@ -324,31 +345,63 @@ public final class DhGroundNearCoverage {
         heights[slot] = null; sections[slot] = null;
     }
 
-    /** Every one of the 256 X/Z columns must have a surface; only its occupied section needs compilation. */
+    /** Pairs of section Y and surface area. One treetop must not outvote a whole cliff. */
     private static int[] surfaceSections(LevelChunk chunk) {
         int n = 0, min = chunk.getMinBuildHeight(), max = chunk.getMaxBuildHeight();
         int first = min >> 4;
         boolean fits = ((max - 1) >> 4) - first < Long.SIZE;
         long mask = 0L;
+        if (fits) Arrays.fill(sectionCounts, 0);
         for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) {
             // Official 1.20.1 ChunkAccess#getHeight already returns getFirstAvailable() - 1.
             int y = chunk.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
             if (y < min || y >= max) return EMPTY_SECTIONS;
-            if (fits) mask |= 1L << ((y >> 4) - first);
-            else sectionScratch[n++] = y >> 4;
+            if (fits) {
+                int offset = (y >> 4) - first;
+                mask |= 1L << offset;
+                sectionCounts[offset]++;
+            } else sectionScratch[n++] = y >> 4;
         }
         // Preserve ascending checks and the original wide-dimension fallback.
         if (fits) {
-            int[] result = new int[Long.bitCount(mask)];
-            for (int i = 0; mask != 0; mask &= mask - 1)
-                result[i++] = first + Long.numberOfTrailingZeros(mask);
+            int[] result = new int[2 * Long.bitCount(mask)];
+            for (int i = 0; mask != 0; mask &= mask - 1) {
+                int offset = Long.numberOfTrailingZeros(mask);
+                result[i++] = first + offset;
+                result[i++] = sectionCounts[offset];
+            }
             return result;
         }
         Arrays.sort(sectionScratch, 0, n);
-        int unique = 0;
-        for (int i = 0; i < n; i++) if (unique == 0 || sectionScratch[i] != sectionScratch[unique - 1])
-            sectionScratch[unique++] = sectionScratch[i];
-        return Arrays.copyOf(sectionScratch, unique);
+        int unique = 1;
+        for (int i = 1; i < n; i++) if (sectionScratch[i] != sectionScratch[i - 1]) unique++;
+        int[] result = new int[2 * unique];
+        for (int i = 0, at = 0; i < n;) {
+            int start = i, sy = sectionScratch[i++];
+            while (i < n && sectionScratch[i] == sy) i++;
+            result[at++] = sy;
+            result[at++] = i - start;
+        }
+        return result;
+    }
+
+    private static boolean ownsSurface(int[] surface, int x, int z, int cy, int rd, boolean core, boolean backfill)
+            throws ReflectiveOperationException {
+        int visible = 0, compiled = 0;
+        for (int i = 0; i < surface.length; i += 2) {
+            int sy = surface[i], area = surface[i + 1];
+            if (Math.abs((long) cy - sy) > rd) {
+                // In flight keep the full proof so a partial upload cannot punch a hole.
+                if (backfill) return false;
+                continue;
+            }
+            // All 256 heights were validated. Never yield on heights alone at high altitude.
+            if (core) return true;
+            visible += area;
+            if (compiledAt(x, sy, z)) compiled += area;
+            else if (backfill) return false;
+        }
+        return compiled * 2 > visible;
     }
 
     private static void compress() {
@@ -395,7 +448,7 @@ public final class DhGroundNearCoverage {
     static void copyRectangles(int[] target, int offset) { System.arraycopy(rectangles, 0, target, offset, count() * 3); }
     static String status() {
         if (state != null) return state;
-        return (sodium ? "Embeddium" : "vanilla") + " " + ownedColumns + " compiled columns / " + count + " rectangles; "
+        return (sodium ? "Embeddium" : "vanilla") + " " + ownedColumns + " owned columns / " + count + " rectangles; "
                 + pendingColumns + " awaiting full surface proof; " + fullScans + " heightmaps scanned; radius " + radius;
     }
 }

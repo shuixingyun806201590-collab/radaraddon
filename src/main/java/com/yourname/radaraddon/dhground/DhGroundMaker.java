@@ -3,6 +3,8 @@ package com.yourname.radaraddon.dhground;
 import java.util.concurrent.ConcurrentHashMap;
 import com.yourname.radaraddon.worldgen.continent.WonderMesh;
 import com.yourname.radaraddon.worldgen.continent.CoastArchetype;
+import com.yourname.radaraddon.worldgen.continent.TrunkSegment;
+import com.yourname.radaraddon.worldgen.continent.TrunkSurface;
 import com.yourname.radaraddon.worldgen.continent.WildlandField;
 import com.yourname.radaraddon.worldgen.zone.TerrainWorldSnapshot;
 import com.yourname.radaraddon.worldgen.zone.TerrainWorldScope;
@@ -11,6 +13,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.DensityFunction;
@@ -510,8 +513,18 @@ public final class DhGroundMaker {
 		int roadY = roads.surfaceY(x, z);
 		if (roadY != Integer.MIN_VALUE && !roads.bridge(x, z)) {
 			double gap = roadY - DhGroundColours.height(tile,(i+.5)/DhGroundColours.SUB,(j+.5)/DhGroundColours.SUB);
-			if (gap <= 8 && gap >= -12)
-				return roads.rail(x, z) ? DhGroundMaterial.BALLAST : DhGroundMaterial.ASPHALT;
+			if (gap <= 8 && gap >= -12) {
+				if (roads.rail(x, z)) return DhGroundMaterial.BALLAST;
+				TrunkSegment s = roads.nearest(x,z,8,false);
+				if (s != null && s.rural()) {
+					// A majority biome or the tile's peak may differ from the actual pavement quart.
+					int id = cachedBiome(x >> 2, roadY >> 2, z >> 2);
+					Holder<Biome> biome = biomes.getHolder(id).orElse(null);
+					if (biome == null) biome = generator.getBiomeSource().getNoiseBiome(x >> 2, roadY >> 2, z >> 2, climate);
+					return ruralMaterial(biome, s, x, z);
+				}
+				return DhGroundMaterial.ASPHALT;
+			}
 		}
 		if (mesh != null) {
 			double y = DhGroundColours.height(tile, (i + 0.5) / DhGroundColours.SUB, (j + 0.5) / DhGroundColours.SUB);
@@ -530,6 +543,11 @@ public final class DhGroundMaker {
 			case WildlandField.HEATHER -> DhGroundMaterial.HEATHER;
 			default -> base;
 		};
+	}
+
+	static int ruralMaterial(Holder<Biome> biome, TrunkSegment s, int x, int z) {
+		var state = TrunkSurface.rural(biome, s, x, z, false).defaultBlockState();
+		return DhGroundMaterial.RURAL_BASE + state.getMapColor(EmptyBlockGetter.INSTANCE, BlockPos.ZERO).id;
 	}
 
 	// Same 32x32 sample centres as the biome pass. Use the existing RGB overlay, retaining biome IDs

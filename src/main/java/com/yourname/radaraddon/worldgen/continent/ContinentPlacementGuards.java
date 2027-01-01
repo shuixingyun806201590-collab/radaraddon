@@ -70,13 +70,18 @@ public final class ContinentPlacementGuards {
         Registry<Structure> registry = registries.registryOrThrow(Registries.STRUCTURE);
         boolean village = registry.getResourceKey(structure).flatMap(registry::getHolder)
                 .map(holder -> holder.is(StructureTags.VILLAGE)).orElse(false);
-        // Villages plus terrain-adapting surface jigsaws (the common modded-town form). Aquatic structures and
-        // terrain-independent bridge/ship structures are not turned into a blanket "no structures near water" rule.
-        if (!village && (!(structure instanceof JigsawStructure) || structure.terrainAdaptation() == TerrainAdjustment.NONE)) return start;
         var id = registry.getKey(structure);
         if (!village && id != null && aquaticOrCrossing(id.getPath())) return start;
+        // Check surface plans before the jigsaw, terrain-matching and path exemptions.
+        // Modded settlements can omit the village tag and build a flat foundation themselves.
+        WonderLayout wonders = snapshot.guide().hasWater() ? WonderLayout.forGuide(snapshot.guide()) : null;
+        boolean checkRiver = village || structure instanceof JigsawStructure
+                && structure.terrainAdaptation() != TerrainAdjustment.NONE;
+        if (wonders == null && !checkRiver) return start;
         for (StructurePiece piece : start.getPieces()) {
             BoundingBox box = piece.getBoundingBox();
+            if (wonders != null && touchesWonder(wonders, box)) return StructureStart.INVALID_START;
+            if (!checkRiver) continue;
             if (snapshot.guide().v9() && snapshot.guide().trunks().intersects(box.minX(),box.minZ(),box.maxX(),box.maxZ(),4))
                 return StructureStart.INVALID_START;
             if (piece instanceof PoolElementStructurePiece pool
@@ -86,6 +91,24 @@ public final class ContinentPlacementGuards {
                 return StructureStart.INVALID_START;
         }
         return start;
+    }
+
+    /** Protect the entire slope and a 64-block skirt, even when just one corner
+     * of a long piece reaches it. Twelve blocks cover a 16-block sample square's
+     * half diagonal as well as the local terrain adaptation around the plan. */
+    static boolean touchesWonder(WonderLayout layout, BoundingBox box) {
+        int margin = 64 + 12;
+        if (!layout.intersects(box.minX()-margin, box.minZ()-margin, box.maxX()+margin, box.maxZ()+margin))
+            return false;
+        for (int z = box.minZ();; z = Math.min(box.maxZ(), z + 16)) {
+            for (int x = box.minX();; x = Math.min(box.maxX(), x + 16)) {
+                WonderSite site = layout.at(x,z,margin);
+                if (site != null && WonderApproach.edge(site,x,z) <= margin) return true;
+                if (x == box.maxX()) break;
+            }
+            if (z == box.maxZ()) break;
+        }
+        return false;
     }
 
     private static boolean aquaticOrCrossing(String path) {

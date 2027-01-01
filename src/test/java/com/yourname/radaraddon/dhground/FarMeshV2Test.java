@@ -65,7 +65,8 @@ public class FarMeshV2Test {
 
     @Test public void paletteAndMaterialAreIndependentBytesOnDiskAndWire() throws Exception {
         assertFalse(DhGroundChannelVersion.accepts("16"));
-        assertTrue(DhGroundChannelVersion.accepts("17"));
+        assertFalse(DhGroundChannelVersion.accepts("17"));
+        assertTrue(DhGroundChannelVersion.accepts("18"));
         assertTrue(DhGroundDiskCache.VERSION>2);
         var tile=plateau(2,72);
         for (int i=0;i<tile.palette.length;i++) tile.palette[i]=(short)(i+300);

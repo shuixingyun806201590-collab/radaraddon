@@ -4,6 +4,7 @@ import com.yourname.radaraddon.RadarAddonMod;
 import com.yourname.radaraddon.campaign.city.CityParams;
 import com.yourname.radaraddon.campaign.city.CitySiting;
 import com.yourname.radaraddon.campaign.city.CityTerrain;
+import com.yourname.radaraddon.worldgen.continent.ContinentTrunkNet;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -664,18 +665,7 @@ public final class CampaignCities {
         java.util.function.IntBinaryOperator top = (x, z) -> gen(l, noise, memo, x, z, Heightmap.Types.WORLD_SURFACE_WG, 1L << 62);
         return new CityTerrain() {
             @Override public double accessBonus(int x,int z,int radius) {
-                if(trunks.lines().isEmpty())return 0;
-                var road=trunks.roadNear(x,z,radius+300);
-                if(road==null)return 0;
-                double dist=Math.sqrt(road.distance2(x,z));
-                if(dist<radius+100)return -1;
-                double t=road.projection(x,z);
-                for(int i=0;i<dist;i+=6) {
-                    int px=x+(int)Math.round((road.x0()+t*(road.x1()-road.x0())-x)*i/dist);
-                    int pz=z+(int)Math.round((road.z0()+t*(road.z1()-road.z0())-z)*i/dist);
-                    if(trunks.nearest(px,pz,14,true)!=null || trunks.bridge(px,pz)) return 0;
-                }
-                return 80000-10*Math.abs(dist-radius-160);
+                return roadAccess(trunks,x,z,radius);
             }
             @Override public int ground(int x, int z) {
                 int top=floor.applyAsInt(x,z)-1;
@@ -688,6 +678,25 @@ public final class CampaignCities {
             }
             @Override public int seaLevel() { return l.getSeaLevel(); }
         };
+    }
+
+    static double roadAccess(ContinentTrunkNet trunks,int x,int z,int radius) {
+        if(trunks.lines().isEmpty()) return 0;
+        // Test every transport type before scoring the nearest usable road. Rail-only
+        // corridors and a second route on the opposite side must veto the site too.
+        if(trunks.intersectsDisc(x,z,radius+16)) return -1;
+        var road=trunks.roadNear(x,z,radius+300);
+        if(road==null) return 0;
+        double dist=Math.sqrt(road.distance2(x,z));
+        // Keep the original minimum approach length for a buildable connection.
+        if(dist<radius+100) return -1;
+        double t=road.projection(x,z);
+        for(int i=0;i<dist;i+=6) {
+            int px=x+(int)Math.round((road.x0()+t*(road.x1()-road.x0())-x)*i/dist);
+            int pz=z+(int)Math.round((road.z0()+t*(road.z1()-road.z0())-z)*i/dist);
+            if(trunks.nearest(px,pz,14,true)!=null || trunks.bridge(px,pz)) return 0;
+        }
+        return 80000-10*Math.abs(dist-radius-160);
     }
 
     /**

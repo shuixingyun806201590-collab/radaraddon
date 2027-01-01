@@ -653,18 +653,17 @@ void main() {
         if (all(lessThan(at, size))) {
             ivec4 owners = texelFetch(FarDhCoverage, ivec2(at.x, at.y + h.w), 0);
             if (owners.y != 0) discard;
-            // A DH submission is not proof that the top of every column was
-            // drawn. In mode 2, depth already protects top faces and nearer
-            // geometry. Allow only bare terrain to close the remaining gaps.
-            bool packSurface = FarMode > 1.5 && FarObject < 0.5;
-            if (!packSurface && owners.x != 0 && FarDhOwnershipRadius > 0.0
-                    && dot(relXZ + FarDhLag, relXZ + FarDhLag) < (FarDhOwnershipRadius + 40.0) * (FarDhOwnershipRadius + 40.0)) {
-                // The atlas records submitted rectangles, not covered pixels.
-                // Test the matching depth texel even beyond the vanilla overlap.
-                if (proxy || FarPass < 0.5 || FarDh.y < 0.5) discard;
-                ivec2 depthSize = textureSize(DhDepth, 0);
-                ivec2 pixel = clamp(ivec2(gl_FragCoord.xy * FarDh.zw * vec2(depthSize)), ivec2(0), depthSize - 1);
-                if (texelFetch(DhDepth, pixel, 0).r < 1.0) discard;
+            if (owners.x != 0 && FarDhOwnershipRadius > 0.0) {
+                // Pack depth cannot represent air above terrain that was dug away.
+                // Enforce submitted column ownership even on a clear depth texel.
+                if (FarMode > 1.5) {
+                    if (dot(relXZ, relXZ) <= FarDhOwnershipRadius * FarDhOwnershipRadius) discard;
+                } else if (dot(relXZ + FarDhLag, relXZ + FarDhLag) < (FarDhOwnershipRadius + 40.0) * (FarDhOwnershipRadius + 40.0)) {
+                    if (proxy || FarPass < 0.5 || FarDh.y < 0.5) discard;
+                    ivec2 depthSize = textureSize(DhDepth, 0);
+                    ivec2 pixel = clamp(ivec2(gl_FragCoord.xy * FarDh.zw * vec2(depthSize)), ivec2(0), depthSize - 1);
+                    if (texelFetch(DhDepth, pixel, 0).r < 1.0) discard;
+                }
             }
             coarseSource = coarseSource || owners.w == 1;
             if (observed && FarObjectLod > 0.5 && (owners.w & 2) != 0) discard;

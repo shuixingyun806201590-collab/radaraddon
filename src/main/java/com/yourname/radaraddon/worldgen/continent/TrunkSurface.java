@@ -1,8 +1,15 @@
 package com.yourname.radaraddon.worldgen.continent;
 
+import com.yourname.radaraddon.campaign.CampaignRoadStyle;
+import com.yourname.radaraddon.campaign.road.RoadKind;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.BushBlock;
+import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.levelgen.Heightmap;
 
@@ -10,10 +17,14 @@ import net.minecraft.world.level.levelgen.Heightmap;
 public final class TrunkSurface {
     private TrunkSurface() {}
 
-    /** Absolute lateral distance and rounded station along this segment. Reused by loaded-road repairs. */
-    public static Block surface(TrunkSegment s,int side,int along) {
+    /** The same quart, absolute position and radial section drive native paving, repairs and FarMesh. */
+    public static Block rural(Holder<Biome> biome,TrunkSegment s,int x,int z,boolean tunnel) {
+        return CampaignRoadStyle.rural(CampaignRoadStyle.style(biome),x,s.height(x,z),z,s.ruralSide(x,z),tunnel).getBlock();
+    }
+
+    public static Block surface(ChunkAccess chunk,TrunkSegment s,int x,int z,int side,int along,boolean tunnel) {
+        if(s.rural()) return rural(chunk.getNoiseBiome(x>>2,s.height(x,z)>>2,z>>2),s,x,z,tunnel);
         if(s.rail()) return side==s.half() ? Blocks.POLISHED_ANDESITE : Blocks.GRAVEL;
-        if(s.half()<=3) return Blocks.POLISHED_DEEPSLATE;
         if(side==s.half()) return Blocks.POLISHED_ANDESITE;
         if(side==0 && (s.station()+along)%12<5) return Blocks.WHITE_CONCRETE;
         return Blocks.DEEPSLATE_TILES;
@@ -30,12 +41,21 @@ public final class TrunkSurface {
             if(road==null && rail==null) continue;
             road=bridgeEnd(net,road,x,z);
             rail=bridgeEnd(net,rail,x,z);
+            boolean rural=road!=null && road.rural() && !ContinentTrunkNet.paved(rail,x,z);
+            if(rural && road.distance2(x,z)<7.5*7.5
+                    && chunk.getHeight(Heightmap.Types.OCEAN_FLOOR_WG,x&15,z&15)<road.height(x,z)+11)
+                changed|=clearVerge(chunk,p,x,road.height(x,z),z);
             int ground=chunk.getHeight(Heightmap.Types.OCEAN_FLOOR_WG,x&15,z&15);
             if(ground<chunk.getMinBuildHeight()) continue;
             int bank=(int)Math.round(ContinentTrunkNet.earthwork(road,rail,x,z,ground));
+            // Keep a shallow saddle intact until adjacent CARVERS columns are available.
+            if(rural && road.distance2(x,z)<7.5*7.5 && ground-road.height(x,z)>=11) bank=ground;
             if(ground!=bank) {
                 Block top=chunk.getBlockState(p.set(x,ground,z)).getBlock();
-                if(top!=Blocks.SAND && top!=Blocks.GRAVEL && top!=Blocks.GRASS_BLOCK) top=Blocks.GRASS_BLOCK;
+                if(rural && !ContinentTrunkNet.paved(road,x,z)) {
+                    int style=CampaignRoadStyle.style(chunk.getNoiseBiome(x>>2,bank>>2,z>>2));
+                    top=CampaignRoadStyle.block(style,RoadKind.OP_TOPSOIL,x,bank,z).getBlock();
+                } else if(top!=Blocks.SAND && top!=Blocks.GRAVEL && top!=Blocks.GRASS_BLOCK) top=Blocks.GRASS_BLOCK;
                 for(int y=ground+1;y<bank;y++) put(chunk,p,x,y,z,y+3<bank?Blocks.STONE:Blocks.DIRT);
                 for(int y=ground;y>bank;y--) put(chunk,p,x,y,z,Blocks.AIR);
                 put(chunk,p,x,bank,z,top);
@@ -45,6 +65,22 @@ public final class TrunkSurface {
             boolean over=ContinentTrunkNet.flyover(road,rail,x,z);
             if(over && rail.span()!=null) over=ContinentTrunkNet.paved(road,x,z);
             changed|=pave(chunk,p,rail,x,z,bank,ground,over);
+        }
+        return changed;
+    }
+
+    /** Only the unfinished centre chunk. Clear natural crowns before measuring the earthwork. */
+    private static boolean clearVerge(ChunkAccess chunk,BlockPos.MutableBlockPos p,int x,int y,int z) {
+        int top=chunk.getHeight(Heightmap.Types.WORLD_SURFACE_WG,x&15,z&15);
+        if(top<y || top>y+30) return false;
+        boolean changed=false;
+        for(int h=top;h>=y;h--) {
+            var state=chunk.getBlockState(p.set(x,h,z));
+            if(state.isAir()) continue;
+            if(!(state.getBlock() instanceof LeavesBlock || state.getBlock() instanceof BushBlock
+                    || state.is(BlockTags.LOGS) || state.is(Blocks.VINE) || state.is(Blocks.SNOW))) break;
+            put(chunk,p,x,h,z,Blocks.AIR);
+            changed=true;
         }
         return changed;
     }
@@ -95,12 +131,17 @@ public final class TrunkSurface {
             // Shallow wet ground needs a continuous bed instead of a short suspended deck.
             for(int h=ground+1;h<y;h++) put(chunk,p,x,h,z,Blocks.STONE);
         }
-        // Full blocks under ballast keep gravel and a future centre track supported.
+        // Support the ballast before the server installs the centre track.
         if(s.rail()) put(chunk,p,x,y-1,z,Blocks.STONE_BRICKS);
-        put(chunk,p,x,y,z,surface(s,side,along));
+        boolean tunnel=ContinentTrunkNet.covered(s,x,z,ground);
+        if(s.rural() && ground-y>=11) {
+            TrunkTunnel.column(chunk,p,s,x,z,along,false);
+            return true;
+        }
+        put(chunk,p,x,y,z,surface(chunk,s,x,z,side,along,tunnel));
         // Keep the original ridge when a full 1:2 cut would exceed the surveyed shoulder.
         int ceiling=y+(s.rail()?8:6);
-        if(!ContinentTrunkNet.covered(s,x,z,ground)) ceiling=Math.max(ceiling,ground);
+        if(!tunnel) ceiling=Math.max(ceiling,ground);
         for(int h=y+1;h<=ceiling;h++) {
             if(!chunk.getBlockState(p.set(x,h,z)).isAir()) put(chunk,p,x,h,z,Blocks.AIR);
         }

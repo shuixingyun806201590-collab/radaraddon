@@ -6,11 +6,16 @@ import com.yourname.radaraddon.dhground.DhPoiDemandPacket;
 final class DhPoiClientLease {
     static final int HEARTBEAT_TICKS = 40;
     private Object connection, world;
-    private boolean advertised;
+    private boolean advertised, roadsOnly;
     private int radius, heartbeat;
 
     DhPoiDemandPacket tick(Object currentConnection, Object currentWorld, boolean canSend,
             boolean requested, int requestedRadius) {
+        return tick(currentConnection,currentWorld,canSend,requested,requestedRadius,false);
+    }
+
+    DhPoiDemandPacket tick(Object currentConnection, Object currentWorld, boolean canSend,
+            boolean requested, int requestedRadius, boolean onlyRoads) {
         if (connection != currentConnection) {
             clear();
             connection = currentConnection;
@@ -30,11 +35,12 @@ final class DhPoiClientLease {
             heartbeat = 0;
             return new DhPoiDemandPacket(false, radius);
         }
-        if (advertised && !changedWorld && requestedRadius == radius && --heartbeat > 0) return null;
+        if (advertised && roadsOnly == onlyRoads && !changedWorld && requestedRadius == radius && --heartbeat > 0) return null;
         advertised = true;
+        roadsOnly = onlyRoads;
         radius = requestedRadius;
         heartbeat = HEARTBEAT_TICKS;
-        return new DhPoiDemandPacket(true, radius);
+        return new DhPoiDemandPacket(true, radius, roadsOnly);
     }
 
     boolean advertised() { return advertised; }

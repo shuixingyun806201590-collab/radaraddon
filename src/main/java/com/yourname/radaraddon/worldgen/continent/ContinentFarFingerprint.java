@@ -6,7 +6,8 @@ public final class ContinentFarFingerprint {
 
     public static Class<?>[] inputs() {
         return new Class<?>[] {
-            ContinentTrunkNet.class, TrunkSegment.class, TrunkPathfinder.class, TrunkPlanner.class, TrunkRoute.class, TrunkSurface.class,
+            ContinentTrunkNet.class, TrunkSegment.class, TrunkPathfinder.class, TrunkPlanner.class, TrunkRoute.class, TrunkSurface.class, TrunkTunnel.class,
+            com.yourname.radaraddon.campaign.CampaignRoadStyle.class,
             TrunkBridgeSpan.class, ContinentBridgeKit.class, BridgeMaterial.class, BridgeBlocks.class,
             CoastArchetype.class, WildlandField.class, WildlandPattern.class, WildlandCover.class,
             TerraceSurface.class, ContinentScenery.class, ContinentForest.class,

@@ -58,6 +58,8 @@ def routing(source, baseline=False):
         "motion_update_is_before_ten_tick_ring_gate": bool(update and tick.index(update) < tick.index("tick % 10")),
         "only_primary_render_latches_mode": len(latch_calls) == 1 and bool(frame_call),
         "render_latches_after_camera_before_square": bool(frame_call and render.index("Vec3 cam =") < render.index(frame_call) < render.index(square)),
+        "sample_current_window_before_radius_guess": "DhGroundNearCoverage.sample(cam);" in render and
+            render.index(frame_call) < render.index("DhGroundNearCoverage.sample(cam);") < render.index(square),
         "composite_does_not_relatch_or_resample": "latchNearBackfill();" not in composite and "NEAR_BACKFILL.update" not in composite,
         "square_uses_shared_predicate": "useNearRadiusExclusion(DhGroundConfig.meshYieldLoaded())" in square,
         "prime_uses_shared_predicate": "useNearRadiusExclusion(DhGroundComposite.loadedYield)" in loaded,

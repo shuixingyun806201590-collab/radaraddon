@@ -26,10 +26,14 @@ public record TrunkSegment(int x0, int z0, int x1, int z1, int y0, int y1, int s
 
     public int half() { return span != null ? span.deckHalfWidth() : switch(tier) {
         case HIGHWAY -> 7;
-        case RURAL -> 2;
+        case RURAL -> 4;
         case RAIL -> 4;
         default -> rail ? 3 : 5;
     }; }
+    public boolean rural() { return tier == RURAL && !rail && span == null; }
+
+    /** Include the rounded end caps at turns in the shoulder, not in the crown. */
+    public int ruralSide(int x,int z) { return (int)Math.round(Math.sqrt(distance2(x,z))); }
     public int extent() { return span != null ? span.halfWidth() : half(); }
     public int top() { return span != null ? span.topY() : Math.max(y0,y1) + (rail ? 8 : 1); }
 }

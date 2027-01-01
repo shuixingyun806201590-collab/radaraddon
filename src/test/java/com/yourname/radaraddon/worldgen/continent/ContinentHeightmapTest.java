@@ -130,4 +130,34 @@ public class ContinentHeightmapTest {
         assertTrue(chunk.getBlockState(new BlockPos(8, bed, 8)).is(Blocks.GRAVEL));
         assertFalse(ContinentGenerationSurface.afterCarvers(chunk, snapshot));
     }
+
+    @Test public void exposedCanyonFloorMatchesMeshAndSkipsWaterAndBuildings() {
+        var site = WonderGeologyTest.danxia();
+        var guide = WonderGeologyTest.GUIDE;
+        var table = WonderGeologyTest.TABLE;
+        int x = site.x() + (int)Math.round(.95 * site.radius()), z = site.z(), y = 135;
+        int step = (z & 15) <= 13 ? 1 : -1;
+        var ground = new BlockPos(x,y,z);
+        var roof = ground.offset(0,0,step);
+        var pond = ground.offset(0,0,step*2);
+        var chunk = terrain(x,z,y-1);
+        Blocks.BRICKS.defaultBlockState().initCache();
+        chunk.setBlockState(ground, Blocks.GRASS_BLOCK.defaultBlockState(), false);
+        chunk.setBlockState(roof, Blocks.BRICKS.defaultBlockState(), false);
+        chunk.setBlockState(pond, Blocks.WATER.defaultBlockState(), false);
+        Heightmap.primeHeightmaps(chunk, EnumSet.of(WORLD_SURFACE_WG, OCEAN_FLOOR_WG));
+        var owner = new Object();
+        TerrainWorldSnapshot.begin(owner, guide.seed);
+        try {
+            TerrainWorldSnapshot.publish(owner, guide.seed, table, guide);
+            assertTrue(WonderSurface.finish(chunk, TerrainWorldSnapshot.capture(owner, guide.seed)));
+        } finally {
+            TerrainWorldSnapshot.end(owner);
+        }
+        var rock = WonderApproach.rock(WonderApproach.stone(2,site,x,y,z,WonderApproach.edge(site,x,z)));
+        assertSame(WonderSurface.state(rock),chunk.getBlockState(ground));
+        assertEquals(WonderMesh.rgb(rock),new WonderMesh(guide,table).colour(x,z,y,1));
+        assertTrue(chunk.getBlockState(roof).is(Blocks.BRICKS));
+        assertTrue(chunk.getBlockState(pond).is(Blocks.WATER));
+    }
 }

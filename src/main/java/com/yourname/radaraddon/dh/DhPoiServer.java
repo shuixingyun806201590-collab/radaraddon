@@ -58,7 +58,7 @@ public final class DhPoiServer {
     }
     static long tick() { return ticks; }
 
-    public static void demand(ServerPlayer player, boolean enabled, int radius) {
+    public static void demand(ServerPlayer player, boolean enabled, int radius, boolean roadsOnly) {
         if (player == null || !(player.level() instanceof ServerLevel level) || !owned(level)) return;
         if (!enabled || !DhConfig.poi()) { WATCHES.remove(player); return; }
         if (radius < 512 || radius > 16384) return;
@@ -71,8 +71,11 @@ public final class DhPoiServer {
             world = new DhPoiWorld(level); WORLDS.put(level, world);
         }
         int acceptedRadius = Math.min(radius, DhConfig.poiRadius());
-        if (old == null) WATCHES.put(player, new DhPoiWatch(player, world, acceptedRadius, ticks));
-        else old.renew(acceptedRadius, ticks);
+        if (old == null) {
+            old = new DhPoiWatch(player, world, acceptedRadius, ticks);
+            WATCHES.put(player,old);
+        } else old.renew(acceptedRadius, ticks);
+        old.roadsOnly = roadsOnly;
         // Discovery is asynchronous and starts even before available() first returns true.
         apiReady(level);
     }
@@ -94,12 +97,14 @@ public final class DhPoiServer {
     }
 
     /** Capability of this world plus at least one native viewer, not a global legacy-disable flag. */
-    public static boolean available(ServerLevel level) {
+    public static boolean available(ServerLevel level) { return available(level,false); }
+
+    private static boolean available(ServerLevel level, boolean roads) {
         if (!owned(level) || !DhConfig.poi()) return false;
         DhPoiWorld world = WORLDS.get(level);
         if (world == null) return false;
         for (DhPoiWatch watch : WATCHES.values())
-            if (watch.world == world && position(watch)) return apiReady(level);
+            if (watch.world == world && (roads || !watch.roadsOnly) && position(watch)) return apiReady(level);
         return false;
     }
 
@@ -118,12 +123,12 @@ public final class DhPoiServer {
                 || !validChunk(level, maxX, minZ) || !validChunk(level, maxX, maxZ)) return false;
         DhPoiWorld world = WORLDS.get(level);
         for (DhPoiWatch watch : WATCHES.values())
-            if (watch.world == world && position(watch) && watch.contains(x, z, extent)) return true;
+            if (watch.world == world && !watch.roadsOnly && position(watch) && watch.contains(x, z, extent)) return true;
         return false;
     }
 
     public static boolean hasBudget(ServerLevel level) {
-        if (!available(level)) return false;
+        if (!available(level,true)) return false;
         double mspt = level.getServer().getAverageTickTime();
         return Double.isFinite(mspt) && mspt <= DhConfig.poiMaxMspt();
     }
@@ -133,10 +138,13 @@ public final class DhPoiServer {
                 && !VS2ReflectionHelper.isShipyardClaimChunk(level, x, z);
     }
     static boolean wanted(DhPoiWorld world, int x, int z) {
+        return wanted(world,x,z,world != null && (world.roads.owns(x,z) || world.updates.submittedRoad(x,z)));
+    }
+    private static boolean wanted(DhPoiWorld world, int x, int z, boolean roads) {
         if (world == null || !owned(world.level) || WORLDS.get(world.level) != world || !DhConfig.poi()
                 || !validChunk(world.level, x, z) || !apiReady(world.level)) return false;
         for (DhPoiWatch watch : WATCHES.values())
-            if (watch.world == world && position(watch) && watch.contains(x * 16.0 + 8, z * 16.0 + 8, 11.314)) return true;
+            if (watch.world == world && (roads || !watch.roadsOnly) && position(watch) && watch.contains(x * 16.0 + 8, z * 16.0 + 8, 11.314)) return true;
         return false;
     }
     private static double priority(DhPoiWorld world, int x, int z) {
@@ -148,11 +156,21 @@ public final class DhPoiServer {
         return best;
     }
 
+    static boolean roadLease(DhPoiWorld world, int x, int z, UUID owner, boolean renew) {
+        if (!renew) {
+            PREPARE.releaseOwner(world,x,z,owner);
+            return false;
+        }
+        return PREPARE.offer(world,x,z,Double.MAX_VALUE,ticks,owner)
+                && PREPARE.holdsReady(world,x,z,owner,ticks)
+                && world.level.getChunkSource().getChunkNow(x,z) != null;
+    }
+
     /** Renew every working tick; true requires our real FULL lease, not only a loaded chunk. */
     public static boolean prepareChunk(ServerLevel level, int x, int z, UUID owner) {
         if (owner == null || !owned(level)) return false;
         DhPoiWorld world = WORLDS.get(level);
-        if (!wanted(world, x, z)) return false;
+        if (!wanted(world, x, z, false)) return false;
         return PREPARE.offer(world, x, z, priority(world, x, z), ticks, owner)
                 && PREPARE.holdsReady(world, x, z, owner, ticks)
                 && level.getChunkSource().getChunkNow(x, z) != null;
@@ -211,6 +229,7 @@ public final class DhPoiServer {
         // a real flight-seat rider is moving low, let already-running requests finish,
         // but start fewer *new* requests while the server is busy.
         boolean lowFlight = FlightWorkPressure.active() || FlightWorkPressure.backgroundLevel() != 0;
+        if (lowFlight) for (DhPoiWorld world : WORLDS.values()) world.roads.stop(world);
         PREPARE.tick(ticks,
                 FlightVisualBudget.concurrency(DhConfig.poiConcurrency(), lowFlight),
                 FlightVisualBudget.maxMspt(DhConfig.poiMaxMspt(), lowFlight, ticks, 0));
@@ -221,6 +240,11 @@ public final class DhPoiServer {
         for (int i = 0; i < worlds.size(); i++) {
             DhPoiWorld world = worlds.get(Math.floorMod(worldCursor + i, worlds.size()));
             world.updates.poll(access, ticks);
+            if (world.level.dimension() == net.minecraft.world.level.Level.OVERWORLD) {
+                boolean idle = !lowFlight && PREPARE.pendingCount()==0 && PREPARE.activeCount()<3
+                        && world.updates.size()<64 && System.nanoTime()<deadline;
+                world.roads.tick(world, WATCHES.values(), ticks, idle);
+            }
             if (submitted || System.nanoTime() >= deadline) continue;
             if (!hasBudget(world.level) && !(world.updates.hasRoads() && owned(world.level)
                     && world.level.getServer().getAverageTickTime() <= DhConfig.poiMaxMspt()
@@ -231,7 +255,7 @@ public final class DhPoiServer {
                 if (edit == null) break;
                 int x = DhPoiUpdates.x(edit.key), z = DhPoiUpdates.z(edit.key);
                 LevelChunk chunk = world.level.getChunkSource().getChunkNow(x, z);
-                if (chunk == null || !chunk.isLightCorrect()
+                if (world.roads.preparing(x,z) || chunk == null || !chunk.isLightCorrect()
                         || !(edit.loadedRoad ? validChunk(world.level, x, z) : wanted(world, x, z))) {
                     world.updates.later(edit, ticks); continue;
                 }
@@ -243,6 +267,7 @@ public final class DhPoiServer {
     }
 
     private static void close(DhPoiWorld world) {
+        world.roads.close(world);
         PREPARE.closeWorld(world); world.updates.clear();
         if (access != null) access.cancelLevel(world.level);
     }
@@ -274,6 +299,7 @@ public final class DhPoiServer {
             String status = "[DH POI] enabled=" + DhConfig.poi() + " cap=" + DhConfig.poiRadius()
                     + " worlds=" + WORLDS.size() + " viewers=" + WATCHES.size()
                     + " prepare=" + PREPARE.inFlightCount() + "/" + PREPARE.activeCount() + "/" + PREPARE.pendingCount()
+                    + " roads=" + WORLDS.values().stream().map(w -> w.roads.status()).toList()
                     + " physical=" + PRODUCER.physicalCount() + " lowflight=" + FlightWorkPressure.active()
                     + " pressure=" + PREPARE.pressureTicks
                     + " timeout=" + PREPARE.timedOut + " dirty=" + dirty

@@ -12,6 +12,7 @@ import com.yourname.radaraddon.campaign.road.RoadGroundProbe;
 import com.yourname.radaraddon.campaign.road.RoadKind;
 import com.yourname.radaraddon.munition.terrain.AmmoChunkLeases;
 import com.yourname.radaraddon.munition.terrain.LeasePurpose;
+import com.yourname.radaraddon.worldgen.continent.ContinentTrunkNet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
@@ -437,6 +438,45 @@ final class CampaignCityBuild {
                     if (x<h.x0-pad || x>=h.x0+h.size+pad || z<h.z0-pad || z>=h.z0+h.size+pad) continue;
                     h.reserveRoad(x,z,pad,ex,ez);
                 }
+        reserveRoads(CampaignTrunkRoads.net(),h,ex,ez);
+    }
+
+    /** The road graph only stores scattered waypoints and does not contain the native railway. */
+    static void reserveRoads(ContinentTrunkNet net,CityHeights h,int ex,int ez) {
+        if(net.lines().isEmpty()) return;
+        int endX=h.x0+h.size,endZ=h.z0+h.size;
+        int dx=ex-(h.x0+h.size/2),dz=ez-(h.z0+h.size/2);
+        double gateWidth=CampaignCities.PARAMS.streetHalf*Math.hypot(dx,dz);
+        for(int bx=h.x0&~15;bx<endX;bx+=16) for(int bz=h.z0&~15;bz<endZ;bz+=16) {
+            // 12 covers the far corner of this 16x16 tile. Query only its spatial bucket.
+            if(!net.reserved(bx+8,bz+8,12+2)) continue;
+            for(int x=Math.max(bx,h.x0);x<Math.min(bx+16,endX);x++)
+                for(int z=Math.max(bz,h.z0);z<Math.min(bz+16,endZ);z++) {
+                    if(!net.reserved(x,z,2)) continue;
+                    // Only the two-block verge may open at the gate. Never remove an old
+                    // veto, break a rail reservation or mark the carriageway buildable.
+                    int a=x-ex,b=z-ez;
+                    if(gateWidth>0 && Math.abs(a)<=12 && Math.abs(b)<=12
+                            && Math.abs((double)a*dz-(double)b*dx)<=gateWidth
+                            && !net.reserved(x,z,0) && net.nearest(x,z,14,true)==null) continue;
+                    h.blocked.add(CityPlan.cell(x,z));
+                }
+        }
+    }
+
+    /** Final worker-side veto before indexing, including mainland plans verified inline.
+     * Check the whole lot: a rotated house may have clear occupied cells but a clipped corner. */
+    static boolean clearsRoads(ContinentTrunkNet net,CityPlan plan) {
+        if(net.lines().isEmpty() || !net.intersectsDisc(plan.cx,plan.cz,plan.radius+32)) return true;
+        for(var house:plan.houses) {
+            int[] r=house.rect;
+            if(!net.intersects(r[0],r[1],r[2],r[3],0)) continue;
+            for(int x=r[0];x<=r[2];x++) for(int z=r[1];z<=r[3];z++)
+                if(net.reserved(x,z,0)) return false;
+        }
+        for(long c:plan.street.keySet())
+            if(net.reserved(CityPlan.cellX(c),CityPlan.cellZ(c),0)) return false;
+        return true;
     }
 
     private static void startPlan(CampaignCityData cd, int zone, CampaignCityWork w) {
@@ -444,9 +484,17 @@ final class CampaignCityBuild {
         int x = cd.x[zone], z = cd.z[zone], ex = cd.ex[zone], ez = cd.ez[zone], ey = cd.ey[zone];
         long seed = cd.seed[zone];
         CityParams params = params(cd, zone);
+        // A city already under construction must replay exactly its saved survey.
+        var net=cd.state[zone]==CampaignCityData.SITED ? CampaignTrunkRoads.net() : ContinentTrunkNet.EMPTY;
         boolean chart=cd.state[zone]==CampaignCityData.SITED || cd.charts[zone]==null;
         w.future = CompletableFuture.supplyAsync(() -> {
-            var index=new CampaignCityWork.Index(CityPlanner.plan(h, params, x, z, ex, ez, ey, seed));
+            CityPlan plan=CityPlanner.plan(h, params, x, z, ex, ez, ey, seed);
+            if(!clearsRoads(net,plan)) {
+                // Reuse the existing empty-site retry before any write or construction checkpoint.
+                plan=new CityPlan(x,z,params.radius);
+                plan.log.add("transport corridor overlaps a building lot or street");
+            }
+            var index=new CampaignCityWork.Index(plan);
             if(chart && index.plan.size()>0) {
                 try {index.chart=OperationAtlas.tile(index.plan,h);}
                 catch(RuntimeException error) {
@@ -507,7 +555,10 @@ final class CampaignCityBuild {
     static CityParams params(CampaignCityData cd, int zone) {
         CityParams params = CampaignCities.PARAMS.copy();
         params.citySlot = zone;
-        params.trunkStreets = CampaignTrunkRoads.active();
+        var trunks=CampaignTrunkRoads.net();
+        params.trunkStreets = !trunks.lines().isEmpty();
+        params.trunkEntrance = trunks.reserved(cd.ex[zone],cd.ez[zone],2)
+                && trunks.nearest(cd.ex[zone],cd.ez[zone],14,false)!=null;
         params.radius = cd.radius[zone];                    // CITY-8: the site's own radius (larger on water and hills)
         params.province = CampaignCityData.zoneOf(zone);    // CITY-11: each zone a province with its own style (CITY-31: the place's zone)
         params.capital = CityParams.capitalRadius(cd.radius[zone]);   // CITY-21: the capital (zone 0, sited with room for it) has the airport

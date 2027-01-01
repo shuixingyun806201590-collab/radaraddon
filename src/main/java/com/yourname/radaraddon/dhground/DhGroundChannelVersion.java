@@ -7,8 +7,8 @@ package com.yourname.radaraddon.dhground;
  * that it can be checked without making the channel (PacketProbe).
  */
 public final class DhGroundChannelVersion {
-	/** V2 biome/material pairs and the V9 bridge/landmark catalogue. */
-	public static final String VERSION = "17";
+	/** V9 road materials and a separate roads-only observation flag. */
+	public static final String VERSION = "18";
 
 	private DhGroundChannelVersion() {
 	}

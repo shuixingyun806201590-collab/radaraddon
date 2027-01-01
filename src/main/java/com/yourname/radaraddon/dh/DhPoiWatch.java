@@ -6,6 +6,8 @@ import net.minecraft.server.level.ServerPlayer;
 final class DhPoiWatch {
     final ServerPlayer player;
     final DhPoiWorld world;
+    final DhRoadCursor roads = new DhRoadCursor();
+    boolean roadsOnly;
     int radius;
     long expires, positionAt = Long.MIN_VALUE;
     double x, z;

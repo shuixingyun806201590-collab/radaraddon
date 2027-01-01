@@ -48,7 +48,7 @@ public class TrunkNetworkTest {
         assertTrue(net.lines().stream().filter(r->r.tier()==TrunkSegment.RURAL && r.station()==0).count()>45);
         assertEquals(3,net.lines().stream().filter(TrunkSegment::rail).filter(r->r.station()==0).count());
         for(var segment:net.lines()) if(segment.span()==null)
-            assertEquals(new int[]{0,7,5,2,4}[segment.tier()],segment.half());
+            assertEquals(new int[]{0,7,5,4,4}[segment.tier()],segment.half());
         var raw=bytes(g);
         var reloaded=load(raw);
         assertTrue(reloaded.v9());

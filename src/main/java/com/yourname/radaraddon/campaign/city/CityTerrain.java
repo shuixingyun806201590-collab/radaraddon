@@ -10,7 +10,7 @@ public interface CityTerrain {
 
     int seaLevel();
 
-    /** Prefer a dry approach with the railway on the opposite side of the road. */
+    /** Negative vetoes a site. Positive favours an approach with the railway beyond the road. */
     default double accessBonus(int x,int z,int radius) { return 0; }
 
     default boolean wet(int x, int z) {

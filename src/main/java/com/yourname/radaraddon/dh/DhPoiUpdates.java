@@ -8,6 +8,7 @@ final class DhPoiUpdates {
     static final int CAPACITY = 256, QUIET_TICKS = 10, GRACE_TICKS = 40, MAX_ATTEMPTS = 3;
     private final LinkedHashMap<Long, DhPoiUpdate> edits = new LinkedHashMap<>();
     long submittedUnconfirmed, failed, dropped;
+    java.util.function.LongConsumer acceptedRoad;
 
     /** A late watch may see a road before a native viewer lease exists. Use the
      * same revision/quiet period, reserving room for live construction edits. */
@@ -40,6 +41,14 @@ final class DhPoiUpdates {
         if (edits.size() >= CAPACITY) { dropped++; return; }
         edits.put(key, new DhPoiUpdate(key, tick));
     }
+    boolean published(int x, int z) {
+        DhPoiUpdate edit = edits.get(key(x, z));
+        return edit != null && edit.submittedRevision == edit.revision;
+    }
+    boolean submittedRoad(int x,int z) {
+        DhPoiUpdate edit=edits.get(key(x,z));
+        return edit!=null && edit.loadedRoad && edit.submittedRevision==edit.revision;
+    }
     boolean releasable(int x, int z, long tick) {
         DhPoiUpdate edit = edits.get(key(x, z));
         return edit == null || edit.releasable(tick);
@@ -55,6 +64,8 @@ final class DhPoiUpdates {
                 if (state == DhPoiPublishState.SUBMITTED_UNCONFIRMED) {
                     edit.submittedRevision = edit.attemptedRevision;
                     edit.submittedAt = tick; submittedUnconfirmed++;
+                    if (edit.loadedRoad && edit.submittedRevision == edit.revision && acceptedRoad != null)
+                        acceptedRoad.accept(edit.key);
                     // DH may have coalesced an overlapping chunk update internally. A later edit
                     // waits a finite grace before resubmission; neither return proves capture.
                     edit.nextTry = Math.max(edit.nextTry, tick + GRACE_TICKS);

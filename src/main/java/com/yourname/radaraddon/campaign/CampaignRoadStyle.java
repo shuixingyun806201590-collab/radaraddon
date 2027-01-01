@@ -18,15 +18,19 @@ import net.minecraft.world.level.block.state.BlockState;
  * (badlands, savanna, jungle approaches — stone brick with mossy/cracked wear), SAND (desert, beach). Edge columns and a
  * deterministic hash give the worn, patchy look of a used track instead of a uniform strip. V9 bridges share the worldgen palette.
  */
-final class CampaignRoadStyle {
+public final class CampaignRoadStyle {
     // RD-3 round 9 (user: biome palettes "没那么普及"): snow, badlands, swamp, taiga and savanna get their own looks; STONE is the
     // jungle style. The style also picks the masonry of bridges, tunnels and walls and the wood of posts, signs, benches and booths.
-    static final int DIRT = 0, GRAVEL = 1, STONE = 2, SAND = 3, SNOW = 4, BADLANDS = 5, SWAMP = 6, TAIGA = 7, SAVANNA = 8;
+    public static final int DIRT = 0, GRAVEL = 1, STONE = 2, SAND = 3, SNOW = 4, BADLANDS = 5, SWAMP = 6, TAIGA = 7, SAVANNA = 8;
 
     private CampaignRoadStyle() {}
 
     static int style(ServerLevel l, int x, int y, int z) {
-        Holder<Biome> b = l.getBiome(new BlockPos(x, y, z));
+        return style(l.getBiome(new BlockPos(x, y, z)));
+    }
+
+    /** Also accepts the column's own quart from a protochunk or the distant biome sampler. */
+    public static int style(Holder<Biome> b) {
         var key = b.unwrapKey().map(k -> k.location().getPath()).orElse("");
         if (b.is(BiomeTags.IS_BADLANDS) || key.contains("badlands") || key.contains("mesa")) return BADLANDS;
         if (b.is(BiomeTags.IS_BEACH) || b.is(net.minecraftforge.common.Tags.Biomes.IS_DESERT) || b.is(net.minecraftforge.common.Tags.Biomes.IS_SANDY) || key.contains("desert") || key.contains("dune")) return SAND;
@@ -53,7 +57,7 @@ final class CampaignRoadStyle {
     }
 
     /** Masonry of a style: {main, worn, weathered, wall, stairs, slab, chiseled}. */
-    static Block[] masonry(int style) {
+    public static Block[] masonry(int style) {
         return switch (style) {
             case SAND -> new Block[]{Blocks.CUT_SANDSTONE, Blocks.SANDSTONE, Blocks.SMOOTH_SANDSTONE, Blocks.SANDSTONE_WALL, Blocks.SMOOTH_SANDSTONE_STAIRS, Blocks.SMOOTH_SANDSTONE_SLAB, Blocks.CHISELED_SANDSTONE};
             case BADLANDS -> new Block[]{Blocks.CUT_RED_SANDSTONE, Blocks.RED_SANDSTONE, Blocks.SMOOTH_RED_SANDSTONE, Blocks.RED_SANDSTONE_WALL, Blocks.SMOOTH_RED_SANDSTONE_STAIRS, Blocks.SMOOTH_RED_SANDSTONE_SLAB, Blocks.CHISELED_RED_SANDSTONE};
@@ -93,8 +97,18 @@ final class CampaignRoadStyle {
         return (a + (b - a) * tx) + ((c + (d - c) * tx) - (a + (b - a) * tx)) * tz;
     }
 
-    static BlockState block(int style, int op, int x, int y, int z) {
+    public static BlockState block(int style, int op, int x, int y, int z) {
         return block(style, op, x, y, z, 0, Integer.MIN_VALUE);
+    }
+
+    /** Nine columns including both shoulders. Widen the two ruts without changing the original wear field. */
+    public static BlockState rural(int style, int x, int y, int z, int side, boolean tunnel) {
+        int op = side == 4 ? RoadKind.OP_SHOULDER : side == 3 ? RoadKind.OP_SURFACE_EDGE : RoadKind.OP_SURFACE;
+        BlockState surface = block(style, op, x, y, z, side == 2 ? 1 : side, Integer.MIN_VALUE);
+        if (tunnel && (surface.is(Blocks.GRASS_BLOCK) || surface.is(Blocks.PODZOL)
+                || surface.is(Blocks.MOSS_BLOCK) || surface.is(Blocks.SNOW_BLOCK)))
+            return (style == STONE ? Blocks.COBBLESTONE : style == SNOW ? Blocks.GRAVEL : Blocks.COARSE_DIRT).defaultBlockState();
+        return surface;
     }
 
     /**
@@ -104,7 +118,7 @@ final class CampaignRoadStyle {
      * and arch soffit. Tunnels: stone brick lining, stone brick portal with a smooth stone trim, lanterns hanging from the crown.
      * {@code lateral} = columns from the centerline, {@code sea} = sea level (MIN_VALUE when unknown).
      */
-    static BlockState block(int style, int op, int x, int y, int z, int lateral, int sea) {
+    public static BlockState block(int style, int op, int x, int y, int z, int lateral, int sea) {
         if (op >= RoadKind.OP_BRIDGE && op < RoadKind.OPS)
             return ContinentBridgeKit.state(BridgeMaterial.at(op - RoadKind.OP_BRIDGE));
         int r = hash(x, y, z) % 100;

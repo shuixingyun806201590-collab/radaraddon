@@ -48,6 +48,13 @@ public final class DhGroundMaterial {
     public static final int HEATHER = 49;
     public static final int ASPHALT = 50;
     public static final int BALLAST = 51;
+    /** 64..127 carry the vanilla road block's six-bit MapColor ID in the existing material byte.
+     * Predictions never occupy the separately observed RGB plane. */
+    public static final int RURAL_BASE = 64;
+
+    public static boolean rural(int material) {
+        return material >= RURAL_BASE && material < RURAL_BASE + 64;
+    }
 
     /** Use the same column exposure/strata branch as WonderMesh without an RGB prediction overlay. */
     static int rock(int rgb, int family, int fallback) {

@@ -75,6 +75,30 @@ public final class ContinentTrunkNet {
         return b>=0 && start[b]!=start[b+1];
     }
 
+    /** Priority for a chunk intersecting an actual carriageway, including tunnels and portals. */
+    public int roadPriority(int cx,int cz) {
+        int x=cx*16,z=cz*16,b=bucket(x,z),best=4;
+        if(b<0) return -1;
+        for(int i=start[b];i<start[b+1];i++) {
+            var s=lines.get(refs[i]);
+            double r=s.rural()?7.5:s.extent()+.5;
+            if(s.distance2(x+7.5,z+7.5)>(11+r)*(11+r)) continue;
+            // Separate the footprint on X, Z and the road normal.
+            if(!intersectsChunk(s,x,z,r)) continue;
+            if(s.span()!=null) return 0;
+            best=Math.min(best,s.tier()==TrunkSegment.HIGHWAY ? 1 : s.rural()?3:2);
+        }
+        return best==4 ? -1 : best;
+    }
+
+    private static boolean intersectsChunk(TrunkSegment s,int x,int z,double r) {
+        if(Math.max(s.x0(),s.x1())<x-r || Math.min(s.x0(),s.x1())>x+15+r
+                || Math.max(s.z0(),s.z1())<z-r || Math.min(s.z0(),s.z1())>z+15+r) return false;
+        double dx=(double)s.x1()-s.x0(),dz=(double)s.z1()-s.z0();
+        double side=Math.abs((x+7.5-s.x0())*dz-(z+7.5-s.z0())*dx);
+        return side<=7.5*(Math.abs(dx)+Math.abs(dz))+r*Math.sqrt(dx*dx+dz*dz);
+    }
+
     public boolean reserved(int x,int z,int margin) {
         int b=bucket(x,z);
         if(b>=0) for(int i=start[b];i<start[b+1];i++) {
@@ -91,6 +115,21 @@ public final class ContinentTrunkNet {
         return false;
     }
 
+    /** City siting needs the whole corridor, including railway bends, ramps and bridge decks. */
+    public boolean intersectsDisc(int x,int z,int radius) {
+        int x0=Math.max(0,((x-radius)>>SHIFT)-left),x1=Math.min(width-1,((x+radius)>>SHIFT)-left);
+        int z0=Math.max(0,((z-radius)>>SHIFT)-north),z1=Math.min(height-1,((z+radius)>>SHIFT)-north);
+        for(int j=z0;j<=z1;j++) for(int k=x0;k<=x1;k++) {
+            int b=j*width+k;
+            for(int i=start[b];i<start[b+1];i++) {
+                var s=lines.get(refs[i]);
+                double reach=radius+s.extent()+.5;
+                if(s.distance2(x,z)<=reach*reach) return true;
+            }
+        }
+        return false;
+    }
+
     public TrunkSegment nearest(int x,int z,int radius,boolean rail) {
         int b=bucket(x,z);
         TrunkSegment best=null;
@@ -102,6 +141,12 @@ public final class ContinentTrunkNet {
             double d=s.distance2(x,z);
             if(d>reach) continue;
             boolean inside=d<(s.half()+.5)*(s.half()+.5);
+            // Widening a country turnout must not erase the main carriageway's edge or centre stripe.
+            if(inside && covered && s.rural()!=best.rural()) {
+                if(s.rural()) continue;
+                min=d; best=s;
+                continue;
+            }
             if(inside!=covered ? inside : d<min || d==min && s.span()!=null) {
                 min=d; best=s; covered=inside;
             }
@@ -183,7 +228,11 @@ public final class ContinentTrunkNet {
         double rise=s.height(x,z)-top;
         if(rise < -12 || rise>=16) return 0;
         double run=Math.max(0,Math.sqrt(s.distance2(x,z))-s.half());
-        if(rise<0) return Math.min(0,rise+run*.5);
+        if(rise<0) {
+            // Two level verge columns outside rural shoulders before the existing 1:2 cut.
+            if(s.rural()) run=Math.max(0,run-2);
+            return Math.min(0,rise+run*.5);
+        }
         return Math.max(0,Math.min(rise,16-rise)-run*.5);
     }
 

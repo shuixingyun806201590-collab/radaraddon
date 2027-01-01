@@ -430,11 +430,11 @@ public final class CityPlanner {
      * its snapshot after a restart, and another planner would give another plan over the half-built one. Raise this whenever a
      * change alters the plan for the same snapshot and seed.
      */
-    public static final int VERSION = 56; // v56 local riparian decoration // v55 regional growth and water protection // v54 regional identity and street blocks // v53 neighbourhoods  // v52 extends the capital runway. v51 CITY-46: the streets wide enough for a tank to find its way (side streets 15 wall to wall, the main street 19; was 11, 15), nothing standing in the mouth of a street (v50: CITY-43: the houses lit within (no dark corner a zombie spawns in), their banners hung on a wall, their lanterns on a chain, their paths and plants where they stay; CITY-45: the capital as Stalingrad was - its mill a ruin, a block of flats fallen in at one end, its theatre and cathedral each behind a square of its own; no showpiece a solid mass a bomb's repair takes for ground (v49: CITY-44: a city's showpieces with its big buildings - a Gothic department store with its corner tower and spire, a theatre behind its portico, the House of Specialists, a grain elevator, a cathedral of onion domes (v48: CITY-42: the big buildings of a city fought over street by street - the department store on a street corner (its corner rounded, a rotunda over it), a store of ribbon windows, blocks of flats, a steam mill - before the houses (v47: CITY-41: the yards behind the houses built on - workshops, stables and storehouses, a path to each from the street (v46: CITY-40: the capital's grid no side street alongside another nearer than a block of two rows of houses back to back; a turned house on a diagonal front its door in a bay (v45: CITY-39: the ground far from every street given a street of its own (gap streets: the sectors a bay or a pond cut off the rings) (v44: CITY-38: high buildings - the capital 4, a big town 1 - near the middle on the main street, the square and the avenues (v43: CITY-37: a few lots in every town a building site (a pit, piles, walls going up, topped out) (v42: CITY-36: the land round the town as its biome has it - woods, a tree row on the road out, reeds and willows by the water, boulders, dry plants - written softly in the game; earthworks turfed and fields hedged as the land is (v41: CITY-35: every town's edge uneven, not the capital's alone (v40: CITY-34: the grade given back where nothing is built, the capital's rings round its old town only, a grid of blocks beyond out to an uneven edge (radius 300), fields round the town, a tram's span wire only on two masts (v39 and v38 made again as they were: forVersion) (v39: CITY-32: the main street wider (carriageway 13 for 9; a v38 plan is made again as it was: forVersion) (v38: PL-016 S4a: every town's air defence (2 heavy + 3 light pairs), the capital's 20 guns (7 light pairs, it had 10), the guns' muzzles in the plan (v37: CITY-30: the town's style by its ground (v36: CITY-29: the quay on two levels, a marina; v35: CITY-28: the great port's freight line off the station; v34: CITY-27: a bay's or an estuary's great port; v33: CITY-26 (in the game): the plants of ground cut or filled cleared, crane girders joined, a landmark's door along the compass; v32: CITY-26: the ground graded first, slopes run out, steps faced, shores walled and railed, more bridges; v31: CITY-24: the capital's round square, its landmark, avenues and their streets; v30: CITY-21 §11: a street making for its goal no longer circles a knoll; v29: ground made for the airport, its banks, swamps drained, leaks onto it closed; CITY-21 §10: levelled harder; CITY-23: the terminal within; CITY-22: the airport's facilities; CITY-21: the capital's airport; CITY-20: a bigger port; CITY-19: the naval base's own buildings; CITY-18: port-town buildings, roof slots closed; CITY-17: a railway station in every town; CITY-16: junctions paved, step slabs, masonry faces, radius 120; CITY-15: furnished, stairs, doors))))))))))))))
+    public static final int VERSION = 57; // v57 trunk-road entrances and lot boundaries // v56 local riparian decoration // v55 regional growth and water protection // v54 regional identity and street blocks // v53 neighbourhoods  // v52 extends the capital runway. v51 CITY-46: the streets wide enough for a tank to find its way (side streets 15 wall to wall, the main street 19; was 11, 15), nothing standing in the mouth of a street (v50: CITY-43: the houses lit within (no dark corner a zombie spawns in), their banners hung on a wall, their lanterns on a chain, their paths and plants where they stay; CITY-45: the capital as Stalingrad was - its mill a ruin, a block of flats fallen in at one end, its theatre and cathedral each behind a square of its own; no showpiece a solid mass a bomb's repair takes for ground (v49: CITY-44: a city's showpieces with its big buildings - a Gothic department store with its corner tower and spire, a theatre behind its portico, the House of Specialists, a grain elevator, a cathedral of onion domes (v48: CITY-42: the big buildings of a city fought over street by street - the department store on a street corner (its corner rounded, a rotunda over it), a store of ribbon windows, blocks of flats, a steam mill - before the houses (v47: CITY-41: the yards behind the houses built on - workshops, stables and storehouses, a path to each from the street (v46: CITY-40: the capital's grid no side street alongside another nearer than a block of two rows of houses back to back; a turned house on a diagonal front its door in a bay (v45: CITY-39: the ground far from every street given a street of its own (gap streets: the sectors a bay or a pond cut off the rings) (v44: CITY-38: high buildings - the capital 4, a big town 1 - near the middle on the main street, the square and the avenues (v43: CITY-37: a few lots in every town a building site (a pit, piles, walls going up, topped out) (v42: CITY-36: the land round the town as its biome has it - woods, a tree row on the road out, reeds and willows by the water, boulders, dry plants - written softly in the game; earthworks turfed and fields hedged as the land is (v41: CITY-35: every town's edge uneven, not the capital's alone (v40: CITY-34: the grade given back where nothing is built, the capital's rings round its old town only, a grid of blocks beyond out to an uneven edge (radius 300), fields round the town, a tram's span wire only on two masts (v39 and v38 made again as they were: forVersion) (v39: CITY-32: the main street wider (carriageway 13 for 9; a v38 plan is made again as it was: forVersion) (v38: PL-016 S4a: every town's air defence (2 heavy + 3 light pairs), the capital's 20 guns (7 light pairs, it had 10), the guns' muzzles in the plan (v37: CITY-30: the town's style by its ground (v36: CITY-29: the quay on two levels, a marina; v35: CITY-28: the great port's freight line off the station; v34: CITY-27: a bay's or an estuary's great port; v33: CITY-26 (in the game): the plants of ground cut or filled cleared, crane girders joined, a landmark's door along the compass; v32: CITY-26: the ground graded first, slopes run out, steps faced, shores walled and railed, more bridges; v31: CITY-24: the capital's round square, its landmark, avenues and their streets; v30: CITY-21 §11: a street making for its goal no longer circles a knoll; v29: ground made for the airport, its banks, swamps drained, leaks onto it closed; CITY-21 §10: levelled harder; CITY-23: the terminal within; CITY-22: the airport's facilities; CITY-21: the capital's airport; CITY-20: a bigger port; CITY-19: the naval base's own buildings; CITY-18: port-town buildings, roof slots closed; CITY-17: a railway station in every town; CITY-16: junctions paved, step slabs, masonry faces, radius 120; CITY-15: furnished, stairs, doors))))))))))))))
 
     /** CITY-32: a town planned by this version or by v39 / v38, whose plan this planner makes again exactly (forVersion). */
     public static boolean compatible(int version) {
-        return version == VERSION || version == 55 || version == 54 || version == 53 || version == 52 || version == 51 || version == 50 || version == 49 || version == 48 || version == 47 || version == 46 || version == 45 || version == 44 || version == 43 || version == 42 || version == 41 || version == 40 || version == 39 || version == 38;
+        return version == VERSION || version == 56 || version == 55 || version == 54 || version == 53 || version == 52 || version == 51 || version == 50 || version == 49 || version == 48 || version == 47 || version == 46 || version == 45 || version == 44 || version == 43 || version == 42 || version == 41 || version == 40 || version == 39 || version == 38;
     }
 
     /** CITY-32: the parameters a town planned by {@code version} was planned with (v38: the main street as wide as the others). */
@@ -965,7 +965,7 @@ public final class CityPlanner {
             if (axis != null) return axis;
             plan.log.add("square: no straight axis through the centre, the main street grown as in any town");
         }
-        List<double[]> in = grow(ex, ez, entry + Math.PI, cx, cz, p.radius < CityParams.TOWN_RADIUS ? 120 : p.radius / 2 + 32, null);
+        List<double[]> in = growEntry(ex, ez, entry + Math.PI, cx, cz);
         if (in.isEmpty() || Math.hypot(in.get(in.size() - 1)[0] - cx, in.get(in.size() - 1)[1] - cz) > 6) {
             double[] e = in.isEmpty() ? new double[]{ex, ez} : in.get(in.size() - 1);
             plan.log.add("main street from " + (int) ex + "," + (int) ez + " stopped at " + (int) e[0] + "," + (int) e[1] + " after " + in.size() + " steps, " + (int) Math.hypot(e[0] - cx, e[1] - cz) + " short of the centre");
@@ -985,6 +985,25 @@ public final class CityPlanner {
         List<double[]> pts = new ArrayList<>(in);
         for (int k = 1; k < out.size(); k++) pts.add(out.get(k));
         return street(0, pts, hasRoad ? roadY : Double.NaN);
+    }
+
+    private List<double[]> growEntry(double x,double z,double heading,int gx,int gz) {
+        int steps=p.radius<CityParams.TOWN_RADIUS ? 120 : p.radius/2+32;
+        // The normal first 3-block step checks a 5-block disc, including the road
+        // behind the gate. Walk straight to the first clear disc, checking every
+        // cross-section. No part of this approach may enter a blocked column.
+        if(p.version>=57 && p.trunkEntrance && hasRoad && !clear(x,z)) {
+            double dx=Math.cos(heading),dz=Math.sin(heading);
+            for(int i=0;i<=dry()+2;i++) {
+                double qx=x+dx*i,qz=z+dz*i;
+                if(!inside(qx,qz) || wetAcross(qx,qz,dx,dz,dry())) break;
+                if(!clear(qx,qz)) continue;
+                var in=grow(qx,qz,heading,gx,gz,steps,null);
+                in.add(0,new double[]{x,z});
+                return in;
+            }
+        }
+        return grow(x,z,heading,gx,gz,steps,null);
     }
 
     /**
@@ -1622,7 +1641,7 @@ public final class CityPlanner {
     private CityPlan.Street axisThrough(double ex, double ez, int sx, int sz, int ax, int az, int r) {
         int run = ETOILE_R + AXIS_RUN, px = sx - ax * run, pz = sz - az * run;
         for (int k = 0; k <= run + r + 12; k += 3) if (!inside(px + ax * k, pz + az * k) || !clear(px + ax * k, pz + az * k)) return null;
-        List<double[]> in = grow(ex, ez, Math.atan2(az, ax), px, pz, p.radius < CityParams.TOWN_RADIUS ? 120 : p.radius / 2 + 32, null);
+        List<double[]> in = growEntry(ex, ez, Math.atan2(az, ax), px, pz);
         if (in.isEmpty() || Math.hypot(in.get(in.size() - 1)[0] - px, in.get(in.size() - 1)[1] - pz) > 0.5) return null;
         for (double[] pt : in) if (Math.hypot(pt[0] - sx, pt[1] - sz) < r + 12) return null;   // the way to it crosses the square's ground
         List<double[]> pts = new ArrayList<>(in);
@@ -7755,6 +7774,8 @@ public final class CityPlanner {
                     if (door != Long.MIN_VALUE) { cells.add(bay); paved.remove(bay); doorBays++; }
                 }
                 if (door == Long.MIN_VALUE) { LOTWHY.merge("angled-door", 1, Integer::sum); continue; }
+                int[] rect=lotBounds(cells);
+                if(blockedLot(rect)) continue;
                 for (long q : paved) pave(q, lev0);
                 int dx = CityPlan.cellX(door), dz = CityPlan.cellZ(door), ox = dx + step[0], oz = dz + step[1];
                 Integer outLev = streetLevels.get(CityPlan.cell(ox, oz));
@@ -7771,8 +7792,6 @@ public final class CityPlanner {
                 CityAngled.Design dz0 = design(width, st, ci, main, harbour, s);
                 int height = CityAngled.build(plan, f, cells, floor, facing, dx, dz, dz0);
                 if (!p.mut(CityParams.MUT_EMPTY_HOUSES)) CityInteriors.turned(plan, cells, floor, facing, dx, dz, dz0);   // CITY-15: stairs and rooms
-                int[] rect = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
-                for (long c : cells) { int x = CityPlan.cellX(c), z = CityPlan.cellZ(c); rect[0] = Math.min(rect[0], x); rect[1] = Math.min(rect[1], z); rect[2] = Math.max(rect[2], x); rect[3] = Math.max(rect[3], z); }
                 String type = "angled:" + dz0.name();
                 plan.houses.add(new CityPlan.House(type, rect, floor, facing, dx, floor, dz, ox, oz, height, cells));
                 return width + slide;
@@ -7951,7 +7970,10 @@ public final class CityPlanner {
                         ox += step[0]; oz += step[1];
                     }
                     if (ol == null || Math.abs(ol - lev) > 1) continue;
-                    for (long pc : path) { cells.remove(pc); pave(pc, lev); }
+                    for (long pc : path) cells.remove(pc);
+                    int[] rect=lotBounds(cells);
+                    if(blockedLot(rect)) continue;
+                    for (long pc : path) pave(pc, lev);
                     // CITY-11: a paved forecourt between the pavement and the round body (a round plan meets the street at one point)
                     {
                         double tx = st.dx[i] / tl, tz = st.dz[i] / tl;
@@ -7989,8 +8011,6 @@ public final class CityPlanner {
                         default: height = CityLandmarks.gasworks(plan, cells, ccx, ccz, floor, facing, dx, dz, (int) Math.round(st.dx[i] / tl * 9), (int) Math.round(st.dz[i] / tl * 9));   // the chimney beside the holder, along the street
                     }
                     if (!p.mut(CityParams.MUT_EMPTY_HOUSES)) CityInteriors.doorway(plan, dx, floor, dz, facing);   // CITY-15: a round wall thick at the door
-                    int[] rect = {Integer.MAX_VALUE, Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MIN_VALUE};
-                    for (long c : cells) { int x = CityPlan.cellX(c), z = CityPlan.cellZ(c); rect[0] = Math.min(rect[0], x); rect[1] = Math.min(rect[1], z); rect[2] = Math.max(rect[2], x); rect[3] = Math.max(rect[3], z); }
                     String name = new String[]{"", "windmill", "watertower", "spire", "lighthouse", "gasworks", "civic"}[kind]
                             + (kind == 1 ? "." + CityAngled.MILLS[design] : kind == 2 ? "." + CityAngled.WATERS[design] : kind == 3 ? "." + CityLandmarks.TOWERS[design] : kind == 4 ? "." + CityLandmarks.LIGHTS[design] : "");
                     plan.houses.add(new CityPlan.House("angled:" + name, rect, floor, facing, dx, floor, dz, outX, outZ, height, cells));
@@ -7999,6 +8019,23 @@ public final class CityPlanner {
                     return true;
                 }
         plan.log.add("no room for a " + new String[]{"", "windmill", "water tower", "town tower", "lighthouse", "gasworks", "civic"}[kind] + " " + SPWHY);
+        return false;
+    }
+
+    private static int[] lotBounds(Set<Long> cells) {
+        int[] r={Integer.MAX_VALUE,Integer.MAX_VALUE,Integer.MIN_VALUE,Integer.MIN_VALUE};
+        for(long c:cells) {
+            int x=CityPlan.cellX(c),z=CityPlan.cellZ(c);
+            r[0]=Math.min(r[0],x); r[1]=Math.min(r[1],z);
+            r[2]=Math.max(r[2],x); r[3]=Math.max(r[3],z);
+        }
+        return r;
+    }
+
+    private boolean blockedLot(int[] r) {
+        if(p.version<57 || !p.trunkStreets) return false;
+        for(int x=r[0];x<=r[2];x++) for(int z=r[1];z<=r[3];z++)
+            if(t.blocked(x,z)) return true;
         return false;
     }
 

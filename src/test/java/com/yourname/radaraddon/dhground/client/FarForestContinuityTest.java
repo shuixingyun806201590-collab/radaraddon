@@ -40,6 +40,7 @@ public class FarForestContinuityTest {
 
     @Test public void noCrownsOverRoadRailWaterRockOrReservedPlots() {
         for (int kind : new int[]{DhGroundMaterial.ASPHALT,DhGroundMaterial.BALLAST,
+                DhGroundMaterial.RURAL_BASE,DhGroundMaterial.RURAL_BASE+63,
                 DhGroundColours.WATER,DhGroundColours.STONE})
             assertEquals(0,crowns(kind,false));
         assertEquals(0,crowns(DhGroundColours.GROUND,true));
