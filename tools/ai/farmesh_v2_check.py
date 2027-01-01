@@ -19,7 +19,7 @@ BASE = "ac11e1976b859415ed56f60f4cba5ff3ca780949"
 OUT = ROOT / "build/farmesh-v2-check"
 SRC = "src/main/java/com/yourname/radaraddon/dhground/"
 CLASSES = ("DhGroundMaker", "DhGroundContinent", "DhGroundColours", "DhGroundFineSurface",
-           "DhGroundMeshMath", "DhGroundSplit", "DhGroundMeshBuild", "DhGroundMeshScratch",
+           "DhGroundMeshMath", "DhGroundSplit", "DhGroundMeshBuild", "DhGroundMeshScratch", "DhGroundWater",
            "DhGroundMeshSplit", "DhGroundMeshTemplates")
 
 

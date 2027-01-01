@@ -78,6 +78,13 @@ public class RadarMixinPlugin implements IMixinConfigPlugin {
             return !Boolean.getBoolean("radaraddon.disableDhLightScan")
                     && matchesResource("loaderCommon/forge/com/seibel/distanthorizons/common/wrappers/chunk/ChunkWrapper.class",
                     "c2f5466b194baa6d7800229335ed7f51024a7d12fa1fc9b3d1c1c8f64078c3cc");
+        if (mixinClassName.endsWith(".MixinDhBridgeGlass"))
+            return resourcePresent("com/llamalad7/mixinextras/injector/ModifyExpressionValue.class")
+                    && resourcePresent("com/llamalad7/mixinextras/sugar/Local.class")
+                    && matchesResource("com/seibel/distanthorizons/core/dataObjects/render/bufferBuilding/ColumnBox.class",
+                    "d3a6ded68f92d2a7a393ebf2b7e0f282e63b7bf6be81512f7af9a3cce7da65cf")
+                    && matchesResource("com/seibel/distanthorizons/core/util/RenderDataPointUtil.class",
+                    "014b03ed56631f577b94703a05346d7e2b0f243305b3805dfa5864fd35227302");
         if (mixinClassName.endsWith(".MixinDhAirColumns") || mixinClassName.endsWith(".MixinDhAirOrder")) {
             String core = "com/seibel/distanthorizons/core/";
             return !Boolean.getBoolean("radaraddon.disableDhColumns")

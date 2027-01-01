@@ -272,6 +272,7 @@
     "xaero.MixinXaeroTextureUploader",
         "MixinTerracePlantOffset",
         "dh.MixinDhTerraceColour",
+        "dh.MixinDhBridgeGlass",
         "dh.MixinDhAirColumns",
         "dh.MixinDhAirOrder",
         "dh.MixinDhLazyGlTask",
