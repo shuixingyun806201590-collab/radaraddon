@@ -1,7 +1,6 @@
 package com.yourname.radaraddon.munitions.big_cannon;
 
 import com.yourname.radaraddon.munitions.ExplosionSequence;
-import com.yourname.radaraddon.compat.cbcms.CbcMsApSpawn;
 import com.yourname.radaraddon.munitions.BreadMunitionFx;
 import com.yourname.radaraddon.munitions.WeaponSpectacle;
 import com.yourname.radaraddon.RadarAddonMod;
@@ -19,8 +18,11 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import rbasamoyai.createbigcannons.index.CBCMunitionPropertiesHandlers;
+import rbasamoyai.createbigcannons.munitions.AbstractCannonProjectile;
+import rbasamoyai.createbigcannons.munitions.ProjectileContext;
 import rbasamoyai.createbigcannons.munitions.big_cannon.FuzedBigCannonProjectile;
 import rbasamoyai.createbigcannons.munitions.big_cannon.config.BigCannonCommonShellProperties;
 import rbasamoyai.createbigcannons.munitions.big_cannon.config.BigCannonFuzePropertiesComponent;
@@ -39,17 +41,7 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.Optional;
 
-/**
- * 区域子母弹 —— 从 CBC 大炮发射，雷达制导，接近目标 75m 时自动分裂，
- * 释放 8 颗小炸弹呈锥形散布覆盖一片区域。
- *
- * 特性：
- *  - 发射后 1 秒（20 tick）内不制导，纯弹道飞行
- *  - 1 秒后寻找最近雷达锁定目标，开始追踪
- *  - 与目标距离 < 75m 时分裂，释放 8 颗子炸弹
- *  - 若未命中目标且落地/撞击，触发母弹爆炸（子炸弹散落）
- *  - 每颗子炸弹受重力下落，3 秒引信，小范围爆炸
- */
+/** 有锁时在目标上方分裂。无锁或受干扰后只保留定时与触地分裂。 */
 public class ClusterMunitionProjectile extends FuzedBigCannonProjectile {
 
     // === 分裂参数 ===
@@ -59,15 +51,14 @@ public class ClusterMunitionProjectile extends FuzedBigCannonProjectile {
     private static final double SPLIT_DISTANCE = 14.0;
     /** 智能空爆：目标中心上方高度 */
     private static final double AIRBURST_HEIGHT = 10.0;
-    private static final int SUB_COUNT = 12;
-    /** 更紧的锥形散布 */
-    private static final double SPREAD_DEG = 14.0;
+    static final int SUB_COUNT = 8;
+    static final double SPREAD_DEG = 24.0;
     private static final int MAX_LIFETIME_TICKS = 250;
     /** 无雷达锁定也定时空炸（须已过保险） */
     private static final int AIRBURST_TICKS = 90;
     private static final double MIN_ARM_DISTANCE = 24.0;
-    private static final double LATERAL_THRUST_COEFF = 0.40;
-    private static final double MAX_LATERAL_THRUST = 0.50;
+    static final double LATERAL_THRUST_COEFF = 0.045;
+    static final double MAX_LATERAL_THRUST = 0.08;
     private static final double GUIDANCE_SPEED_MIN = 4.0;
 
     // 使用 MethodHandle.unreflectSpecial
@@ -137,6 +128,7 @@ public class ClusterMunitionProjectile extends FuzedBigCannonProjectile {
     public void tick() {
         if (!level().isClientSide()) {
             tickCluster();
+            if (isRemoved()) return;
         }
         super.tick();
     }
@@ -156,23 +148,7 @@ public class ClusterMunitionProjectile extends FuzedBigCannonProjectile {
         tick++;
         this.getPersistentData().putInt("cluster_tick", tick);
 
-        Vec3 vel = this.getDeltaMovement();
-        double speed = vel.length();
-        if (speed < 0.05) {
-            int stuck = this.getPersistentData().getInt("stuck_tick");
-            stuck++;
-            this.getPersistentData().putInt("stuck_tick", stuck);
-            if (tick >= ARMING_TICKS && stuck >= 12) {
-                detonate(this.position());
-                this.discard();
-                return;
-            }
-        } else {
-            this.getPersistentData().putInt("stuck_tick", 0);
-        }
-
         if (tick > MAX_LIFETIME_TICKS) {
-            detonate(position());
             this.discard();
             return;
         }
@@ -188,7 +164,7 @@ public class ClusterMunitionProjectile extends FuzedBigCannonProjectile {
 
         // 定时空炸（已保险）
         if (armed && tick >= AIRBURST_TICKS) {
-            split();
+            split(position());
             this.discard();
             return;
         }
@@ -204,20 +180,7 @@ public class ClusterMunitionProjectile extends FuzedBigCannonProjectile {
         long launchShip = this.getPersistentData().getLong("launch_ship");
         Vec3 pos = this.position();
 
-        // 前方敌舰：飞向其上方空爆点，接近后分裂（忽略本舰）
-        if (armed) {
-            VsShipCache.CachedShip nearest = findNearestEnemyShip(sl, pos, vel, launchShip, 80.0);
-            if (nearest != null) {
-                Vec3 burst = airburstPoint(nearest.predictedPos(sl.getGameTime()));
-                if (pos.distanceTo(burst) < SPLIT_DISTANCE) {
-                    this.getPersistentData().putLong("split_aim_ship", nearest.id());
-                    split();
-                    this.discard();
-                    return;
-                }
-            }
-        }
-
+        if (CannonGuidanceJam.lost(this)) return;
         long shipId = this.getPersistentData().getLong("target_ship");
         if (shipId == 0) {
             shipId = findNearestRadarLock();
@@ -238,16 +201,16 @@ public class ClusterMunitionProjectile extends FuzedBigCannonProjectile {
             return;
         }
         VsShipCache.CachedShip target = opt.get();
+        if (CannonGuidanceJam.breaksLock(sl, this, target)) return;
         Vec3 shipPos = target.predictedPos(level().getGameTime());
         Vec3 burstPos = airburstPoint(shipPos);
         Vec3 targetVel = target.vel();
-        vel = this.getDeltaMovement();
-        speed = vel.length();
+        Vec3 vel = this.getDeltaMovement();
+        double speed = vel.length();
 
         // 雷达锁定：制导到目标上方约 10 格的空爆点
         if (armed && pos.distanceTo(burstPos) < SPLIT_DISTANCE) {
-            this.getPersistentData().putLong("split_aim_ship", shipId);
-            split();
+            split(position());
             this.discard();
             return;
         }
@@ -257,32 +220,6 @@ public class ClusterMunitionProjectile extends FuzedBigCannonProjectile {
 
     private static Vec3 airburstPoint(Vec3 shipCenter) {
         return shipCenter.add(0, AIRBURST_HEIGHT, 0);
-    }
-
-    /** Prefer ships ahead of velocity cone; fallback nearest. */
-    private VsShipCache.CachedShip findNearestEnemyShip(ServerLevel sl, Vec3 pos, Vec3 vel,
-                                                         long launchShip, double radius) {
-        Vec3 dir = vel.lengthSqr() > 0.01 ? vel.normalize() : null;
-        VsShipCache.CachedShip best = null;
-        double bestScore = Double.MAX_VALUE;
-        for (VsShipCache.CachedShip ship : VsShipCache.query(sl, BlockPos.containing(pos), radius, Double.NEGATIVE_INFINITY)) {
-            if (launchShip != 0 && ship.id() == launchShip) continue;
-            Vec3 sp = ship.predictedPos(sl.getGameTime());
-            double dist = pos.distanceTo(sp);
-            double score = dist;
-            if (dir != null) {
-                Vec3 to = sp.subtract(pos);
-                if (to.lengthSqr() < 1e-4) continue;
-                double ahead = dir.dot(to.normalize());
-                if (ahead < 0.15) score += 80.0; // behind / side penalty
-                else score -= ahead * 15.0;
-            }
-            if (score < bestScore) {
-                bestScore = score;
-                best = ship;
-            }
-        }
-        return best;
     }
 
     private void applyGuidanceThrust(Vec3 targetPos, Vec3 targetVel, Vec3 vel, double speed) {
@@ -314,13 +251,12 @@ public class ClusterMunitionProjectile extends FuzedBigCannonProjectile {
         this.setDeltaMovement(newVel);
     }
 
-    private void split() {
+    private void split(Vec3 pos) {
         if (level().isClientSide() || this.getPersistentData().getBoolean("did_split")) return;
         this.getPersistentData().putBoolean("did_split", true);
 
         // Convert before applying child offsets. A stale shipyard coordinate must not become
         // an independent flight ticket or a blast in the storage dimension.
-        Vec3 pos = this.position();
         Vec3 centerVel = this.getDeltaMovement();
         if (com.yourname.radaraddon.vs2.VS2ShipOps.looksLikeShipyardCoord(pos)) {
             Object ship = com.yourname.radaraddon.vs2.VsPhysics.shipAt(level(), BlockPos.containing(pos));
@@ -336,27 +272,16 @@ public class ClusterMunitionProjectile extends FuzedBigCannonProjectile {
         double speed = Math.max(centerVel.length(), 10.0);
         Vec3 centerDir = centerVel.lengthSqr() > 0.001 ? centerVel.normalize() : new Vec3(0, -1, 0);
 
-        // 锥轴：从空爆点朝下打向舰体（智能榴弹雨）
-        Vec3 aimDir = new Vec3(0, -1, 0);
-        if (level() instanceof ServerLevel sl) {
-            long aimId = this.getPersistentData().getLong("split_aim_ship");
-            if (aimId == 0) aimId = this.getPersistentData().getLong("target_ship");
-            long launchShip = this.getPersistentData().getLong("launch_ship");
-            VsShipCache.CachedShip aim = null;
-            if (aimId != 0 && aimId != launchShip) {
-                aim = VsShipCache.get(sl, aimId).orElse(null);
-            }
-            if (aim == null) {
-                aim = findNearestEnemyShip(sl, pos, centerVel, launchShip, 120.0);
-            }
-            if (aim != null) {
+        Vec3 aimDir = centerDir;
+        long aimId = this.getPersistentData().getLong("target_ship");
+        if (level() instanceof ServerLevel sl && !CannonGuidanceJam.lost(this)
+                && aimId != 0 && aimId != this.getPersistentData().getLong("launch_ship")) {
+            VsShipCache.CachedShip aim = VsShipCache.get(sl, aimId).orElse(null);
+            if (aim != null && !CannonGuidanceJam.breaksLock(sl, this, aim)) {
                 Vec3 toShip = aim.predictedPos(sl.getGameTime()).subtract(pos);
                 if (toShip.lengthSqr() > 0.01) {
-                    // 偏向下砸：70% 朝舰 + 30% 当前飞行方向
                     aimDir = toShip.normalize().scale(0.7).add(centerDir.scale(0.3)).normalize();
                 }
-            } else if (centerVel.lengthSqr() > 0.01) {
-                aimDir = centerDir;
             }
         }
 
@@ -364,7 +289,6 @@ public class ClusterMunitionProjectile extends FuzedBigCannonProjectile {
         int spawned = 0;
         for (int i = 0; i < SUB_COUNT; i++) {
             double theta = 2 * Math.PI * i / SUB_COUNT + (Math.random() - 0.5) * 0.2;
-            // 更集中：内圈偏多
             double phi = spreadRad * Math.sqrt(Math.random());
             double sinPhi = Math.sin(phi);
             double cosPhi = Math.cos(phi);
@@ -373,11 +297,6 @@ public class ClusterMunitionProjectile extends FuzedBigCannonProjectile {
             double subSpeed = speed * (0.9 + 0.25 * Math.random());
             Vec3 subVel = dir.scale(subSpeed);
 
-            if (level() instanceof ServerLevel sl
-                    && CbcMsApSpawn.spawnApShot(sl, pos.x, pos.y, pos.z, subVel.x, subVel.y, subVel.z, this)) {
-                spawned++;
-                continue;
-            }
             ClusterSubProjectile sub = new ClusterSubProjectile(RadarAddonMod.CLUSTER_SUB_ENTITY.get(), level());
             sub.setPos(pos.x + dir.x * 2.0, pos.y + dir.y * 2.0, pos.z + dir.z * 2.0);
             sub.setDeltaMovement(subVel);
@@ -433,7 +352,7 @@ public class ClusterMunitionProjectile extends FuzedBigCannonProjectile {
             long shipId = entry.getValue();
             if (shipId == 0) continue;
 
-            BlockEntity be = sl.getBlockEntity(bpos);
+            BlockEntity be = com.yourname.radaraddon.world.ExistingBlockEntities.get(sl, bpos);
             boolean valid = false;
             if (TrackingRadarBlockEntity.of(be) instanceof TrackingRadarBlockEntity radar) {
                 if (radar.isPowered() && radar.isLocked() && radar.getLockedShipId() == shipId) {
@@ -465,9 +384,16 @@ public class ClusterMunitionProjectile extends FuzedBigCannonProjectile {
     }
 
     @Override
+    protected boolean onImpact(HitResult hit, AbstractCannonProjectile.ImpactResult result, ProjectileContext context) {
+        if (super.onImpact(hit, result, context)) return true;
+        if (level().isClientSide() || isRemoved() || hit == null) return false;
+        split(hit.getLocation());
+        return true;
+    }
+
+    @Override
     protected void detonate(Position position) {
-        // 母弹未分裂就撞击时，直接分裂释放子炸弹
-        split();
+        split(new Vec3(position.x(), position.y(), position.z()));
     }
 
     @Override

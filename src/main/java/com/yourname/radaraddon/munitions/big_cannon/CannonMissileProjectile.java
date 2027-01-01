@@ -46,31 +46,19 @@ import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.Optional;
 
-/**
- * 炮射导弹 —— 从 CBC 大炮发射，雷达制导，有动力飞行段。
- *
- * 与制导炮弹的区别：
- *  - 制导炮弹：无动力滑翔，用控制面侧力/升力逐渐转向
- *  - 炮射导弹：有动力段（10 秒），用角速度转向法，向目标做弧线加速
- *
- * 特性：
- *  - 发射后 1 秒（20 tick）纯弹道，不制导
- *  - 1 秒后启动 10 秒（200 tick）动力段，雷达制导
- *  - 角速度转向：计算当前航向与目标航向的夹角，按角速度转向 + 加速
- *  - 近炸引信 5 格
- */
+/** 发射后滑行 20 tick，随后最多制导推进 100 tick，总寿命 200 tick。 */
 public class CannonMissileProjectile extends FuzedBigCannonProjectile {
 
     // === 制导参数 ===
     private static final int GUIDANCE_DELAY_TICKS = 20;      // 1 秒延迟
-    private static final int POWERED_FLIGHT_TICKS = 200;   // 10 秒动力段
-    private static final int MAX_LIFETIME_TICKS = 300;       // 总寿命 15 秒
+    static final int POWERED_FLIGHT_TICKS = 100;
+    static final int MAX_LIFETIME_TICKS = 200;
 
     // === 角速度制导参数 ===
-    private static final double MAX_TURN_RATE_PER_TICK = 3.0; // 最大角速度（度/tick）
+    static final double MAX_TURN_RATE_PER_TICK = 1.5; // 最大角速度（度/tick）
     private static final double MAX_TURN_RATE_RAD = Math.toRadians(MAX_TURN_RATE_PER_TICK);
-    private static final double THRUST_PER_TICK = 0.06;       // 沿当前方向加速
-    private static final double MAX_SPEED = 6.0;             // 世界默认2.5倍后300m/s；仅限制继续加速，不抹掉炮口惯性
+    static final double THRUST_PER_TICK = 0.045;       // 沿当前方向加速
+    static final double MAX_SPEED = 3.6;
     private static final double MAX_DIVE_ANGLE = 60.0;        // 最大俯冲角
     // === 近炸引信 ===
     private static final double DETONATION_RANGE = 5.0;
@@ -141,11 +129,14 @@ public class CannonMissileProjectile extends FuzedBigCannonProjectile {
 
     @Override
     public void tick() {
+        Vec3 motion = getDeltaMovement();
+        if (motion.lengthSqr() > MAX_SPEED * MAX_SPEED) setDeltaMovement(motion.normalize().scale(MAX_SPEED));
         if (!level().isClientSide()) {
             tickMissile();
+            if (isRemoved()) return;
             int tick = this.getPersistentData().getInt("missile_tick");
-            if (tick > GUIDANCE_DELAY_TICKS && tick < GUIDANCE_DELAY_TICKS + POWERED_FLIGHT_TICKS
-                    && tick % 2 == 0 && level() instanceof ServerLevel sl) {
+            if (tick > GUIDANCE_DELAY_TICKS && tick <= GUIDANCE_DELAY_TICKS + POWERED_FLIGHT_TICKS
+                    && tick % 2 == 0 && !CannonGuidanceJam.lost(this) && level() instanceof ServerLevel sl) {
                 BreadMunitionFx.missileTrail(sl, getX(), getY(), getZ());
             }
         }
@@ -181,6 +172,7 @@ public class CannonMissileProjectile extends FuzedBigCannonProjectile {
         }
 
         // === 1. 雷达目标初始化 ===
+        if (CannonGuidanceJam.lost(this)) return;
         long shipId = this.getPersistentData().getLong("target_ship");
         if (shipId == 0) {
             shipId = findNearestRadarLock();
@@ -197,6 +189,7 @@ public class CannonMissileProjectile extends FuzedBigCannonProjectile {
             return;
         }
         VsShipCache.CachedShip target = opt.get();
+        if (CannonGuidanceJam.breaksLock((ServerLevel) level(), this, target)) return;
         Vec3 targetPos = target.predictedPos(level().getGameTime());
         Vec3 targetVel = target.vel();
         Vec3 pos = this.position();
@@ -229,7 +222,7 @@ public class CannonMissileProjectile extends FuzedBigCannonProjectile {
             return;
         }
 
-        // === 3. 动力段：10 秒有动力飞行，角速度制导 ===
+        // 动力段内才允许转向与加速。
         if (tick <= GUIDANCE_DELAY_TICKS + POWERED_FLIGHT_TICKS) {
             applyAngularGuidance(targetPos, targetVel, vel, speed);
         }
@@ -255,6 +248,7 @@ public class CannonMissileProjectile extends FuzedBigCannonProjectile {
 
         // 2. 期望方向
         Vec3 desiredDir = leadPos.subtract(this.position()).normalize();
+        if (desiredDir.lengthSqr() < 1e-12) return;
 
         // 3. 俯冲角限制
         double minY = -Math.sin(Math.toRadians(MAX_DIVE_ANGLE));
@@ -269,51 +263,25 @@ public class CannonMissileProjectile extends FuzedBigCannonProjectile {
         // 4. 当前方向
         Vec3 currentDir = speed > 0.001 ? vel.normalize() : new Vec3(0, 1, 0);
 
-        // 5. 计算角速度（夹角）
-        double dot = currentDir.dot(desiredDir);
-        dot = Math.max(-1.0, Math.min(1.0, dot));
-        double angle = Math.acos(dot); // 0 ~ π
-
-        // 6. 角速度限幅：每 tick 最多转 MAX_TURN_RATE_RAD
-        double maxAngle = MAX_TURN_RATE_RAD;
-
-        Vec3 newDir;
-        if (angle < 0.001) {
-            // 方向一致，不需要转向
-            newDir = desiredDir;
-        } else if (angle > Math.PI - 0.001) {
-            // 几乎反向：选垂直轴旋转
-            Vec3 arbitrary = Math.abs(currentDir.y) < 0.9 ? new Vec3(0, 1, 0) : new Vec3(1, 0, 0);
-            Vec3 perp = currentDir.cross(arbitrary).normalize();
-            double cos = Math.cos(maxAngle);
-            double sin = Math.sin(maxAngle);
-            newDir = new Vec3(
-                currentDir.x * cos + perp.x * sin,
-                currentDir.y * cos + perp.y * sin,
-                currentDir.z * cos + perp.z * sin
-            ).normalize();
-        } else {
-            // 正常转向：按角速度限幅旋转
-            double t = Math.min(1.0, maxAngle / angle);
-            newDir = new Vec3(
-                currentDir.x + (desiredDir.x - currentDir.x) * t,
-                currentDir.y + (desiredDir.y - currentDir.y) * t,
-                currentDir.z + (desiredDir.z - currentDir.z) * t
-            ).normalize();
+        double dot = Math.max(-1.0, Math.min(1.0, currentDir.dot(desiredDir)));
+        double angle = Math.acos(dot);
+        double turn = Math.min(angle, MAX_TURN_RATE_RAD);
+        Vec3 newDir = desiredDir;
+        if (angle > turn) {
+            Vec3 tangent = desiredDir.subtract(currentDir.scale(dot));
+            if (tangent.lengthSqr() < 1e-12) {
+                tangent = currentDir.cross(Math.abs(currentDir.y) < 0.9 ? new Vec3(0, 1, 0) : new Vec3(1, 0, 0));
+            }
+            newDir = currentDir.scale(Math.cos(turn)).add(tangent.normalize().scale(Math.sin(turn)));
         }
 
-        // 7. 沿新方向加速（矢量喷口转向）
         var tuning = com.yourname.radaraddon.flight.MissileTuning.get(this);
-        double authoredCap = MAX_SPEED * tuning.speed();
-        double motorDelta = Math.min(THRUST_PER_TICK * tuning.acceleration(), Math.max(0, authoredCap - speed));
-        Vec3 newVel = newDir.scale(speed + motorDelta);
-
-        // 8. 限制最大速度
-        double maxSpeed = Math.max(speed, authoredCap);
-        if (newVel.length() > maxSpeed) {
-            newVel = newVel.normalize().scale(maxSpeed);
-        }
-
+        double cap = MAX_SPEED * Math.min(1.0, tuning.speed());
+        double powered = Math.min(cap, speed + THRUST_PER_TICK * Math.min(1.0, tuning.acceleration()));
+        // 沿用 MissileFlightProfiles 的 3.6 档诱导阻力，以本拍实际转角占比计损。
+        double load = turn / MAX_TURN_RATE_RAD;
+        double drag = 0.0055 * powered * powered * load * load;
+        Vec3 newVel = newDir.scale(powered - drag);
         this.setDeltaMovement(newVel);
     }
 
@@ -332,7 +300,7 @@ public class CannonMissileProjectile extends FuzedBigCannonProjectile {
             long shipId = entry.getValue();
             if (shipId == 0) continue;
 
-            BlockEntity be = sl.getBlockEntity(bpos);
+            BlockEntity be = com.yourname.radaraddon.world.ExistingBlockEntities.get(sl, bpos);
             boolean valid = false;
             if (TrackingRadarBlockEntity.of(be) instanceof TrackingRadarBlockEntity radar) {
                 if (radar.isPowered() && radar.isLocked() && radar.getLockedShipId() == shipId) {

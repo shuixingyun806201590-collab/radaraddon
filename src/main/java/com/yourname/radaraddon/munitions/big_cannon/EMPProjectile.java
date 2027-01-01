@@ -40,10 +40,10 @@ import java.lang.reflect.Modifier;
  */
 public class EMPProjectile extends FuzedBigCannonProjectile {
 
-    private static final double EMP_RADIUS = 55.0;
-    private static final double EMP_DAMPENING = 0.01;
-    private static final int EMP_DURATION_TICKS = 120;
-    private static final double DETONATION_RANGE = 16.0;
+    static final double EMP_RADIUS = 24.0;
+    static final double EMP_DAMPENING = 0.85;
+    static final int EMP_DURATION_TICKS = 60;
+    static final double DETONATION_RANGE = 6.0;
     /** Do not proximity-fuse until clear of own hull. */
     private static final int ARMING_TICKS = 45;
     private static final double MIN_ARM_DISTANCE = 28.0;

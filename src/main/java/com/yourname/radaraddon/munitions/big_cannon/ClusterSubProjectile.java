@@ -23,6 +23,7 @@ import net.minecraft.world.phys.Vec3;
 public class ClusterSubProjectile extends Entity {
 
     private static final EntityDataAccessor<Integer> FUSE = SynchedEntityData.defineId(ClusterSubProjectile.class, EntityDataSerializers.INT);
+    static final float POWER = 1.5f;
     private static final double GRAVITY = 0.05;
     private static final int MAX_FUSE = 60; // 3 秒
     private final ClusterFlight flight = new ClusterFlight();
@@ -73,8 +74,7 @@ public class ClusterSubProjectile extends Entity {
         if (exploded || !isAlive()) return;
         exploded = true;
         if (level() instanceof ServerLevel sl) {
-            // 小范围爆炸，威力约为普通炮弹的 1/3
-            com.yourname.radaraddon.destruction.WeaponDestruction.atStorage(sl, this, getX(), getY(), getZ(), 2.0f);
+            com.yourname.radaraddon.destruction.WeaponDestruction.atStorage(sl, this, getX(), getY(), getZ(), POWER);
         }
         discard();
     }

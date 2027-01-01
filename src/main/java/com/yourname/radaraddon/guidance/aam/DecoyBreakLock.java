@@ -18,6 +18,7 @@ public final class DecoyBreakLock {
 	public static final double FCR_BASE = 0.016;
 	/** 非空空雷达弹（巡航/AGM 等）每 tick 箔条脱锁。 */
 	public static final double MISSILE_RADAR_BASE = 0.022;
+	static final double MISSILE_CHAFF_RADIUS = 40.0;
 
 	private DecoyBreakLock() {}
 
@@ -41,14 +42,21 @@ public final class DecoyBreakLock {
 	/** 非空空雷达弹：箔条按导引头波长诱偏，瑞利区不掷骰子。 */
 	public static boolean tryBreakMissileRadar(ServerLevel level, Entity missile, @Nullable Vec3 targetWorld) {
 		if (level == null || missile == null || targetWorld == null) return false;
-		int n = CountermeasureCloud.query(level, targetWorld, 40.0, CountermeasureCloud.TYPE_CHAFF).size();
+		return tryBreakMissileRadar(level, missile, missile.getPersistentData().getLong("target_ship"), targetWorld, null);
+	}
+
+	/** 原有雷达弹只看目标周围。炮射弹另传弹体世界坐标，两端重叠的云只参与一次抽签。 */
+	public static boolean tryBreakMissileRadar(ServerLevel level, Entity missile, long shipId,
+			Vec3 targetWorld, @Nullable Vec3 seekerWorld) {
+		if (level == null || missile == null || targetWorld == null) return false;
+		int n = DecoyCloudIndex.countNearEither(level, targetWorld, seekerWorld, MISSILE_CHAFF_RADIUS,
+				CountermeasureCloud.TYPE_CHAFF);
 		if (n <= 0) return false;
-		long shipId = missile.getPersistentData().getLong("target_ship");
 		double ghz = ChaffDipole.seekerGhz(level, missile, AamKind.NONE, shipId);
 		double dipole = ChaffDipole.response(ghz);
 		if (!ChaffDipole.worthRolling(dipole)) return false;
 		float sigma = ChaffDipole.echoSigma(level, shipId,
-				com.yourname.radaraddon.flight.MunitionKinematics.worldPos(missile), ghz);
+				seekerWorld != null ? seekerWorld : com.yourname.radaraddon.flight.MunitionKinematics.worldPos(missile), ghz);
 		double scale = dipole * ChaffDipole.contest(dipole, sigma);
 		double p = StackedSeduceChance.stacked(MISSILE_RADAR_BASE * scale, n);
 		return p > 0 && level.random.nextDouble() < p;
