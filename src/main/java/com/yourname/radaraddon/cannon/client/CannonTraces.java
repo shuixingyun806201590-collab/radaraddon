@@ -143,6 +143,9 @@ public final class CannonTraces {
             var it = ACTIVE.values().iterator();
             while (it.hasNext()) {
                 CannonStreak streak = it.next();
+                // A short turret shot can reach the wall between two rendered frames.
+                if (streak.id < 0 && streak.terminal && !streak.presented && world.getGameTime() - streak.tick <= 5)
+                    continue;
                 int n=streak.steps(newestLaunch,tick && streak.tick!=world.getGameTime());
                 if (n<=0) continue;
                 if (streak.age+n>streak.maxTicks()) { it.remove(); continue; }
@@ -200,6 +203,7 @@ public final class CannonTraces {
                 VertexConsumer glow = mesh.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR);
                 for (CannonStreak streak : ACTIVE.values()) {
                     double fraction = streak.terminal ? 1 : partial;
+                    if (streak.id < 0) streak.presented = true;
                     if (streak.tracer && streak.loaded && !streak.rewound)
                         TRAIL.smoke(pose, smoke, eye, streak.id, streak.fx, streak.from, streak.to, fraction, 0, streak.smokeColor);
                     if (streak.tracer) TRAIL.light(pose, glow, eye, streak, fraction);
@@ -263,7 +267,7 @@ final class CannonStreak {
         long ageGoal=firedAt==Long.MIN_VALUE ? age : Math.min(maxTicks()+1L,newest-firedAt+1);
         return (int)Math.max(localTick ? 1 : 0,ageGoal-age);
     }
-    boolean terminal, loaded, rewound;
+    boolean terminal, loaded, rewound, presented;
 
     static boolean validLaunch(CannonTracePacket.Trace trace) {
         double speedSq = trace.velocity().lengthSqr();

@@ -1,6 +1,8 @@
 package com.yourname.radaraddon.rcws;
 
 import com.yourname.radaraddon.network.RcwsImpactPacket;
+import com.yourname.radaraddon.cannon.DualCannonFx;
+import com.yourname.radaraddon.sfx.hit.HitSfxMaterial;
 import com.yourname.radaraddon.destruction.LegacyBlastShield;
 import com.yourname.radaraddon.sfx.hit.HitSfxEvent;
 import com.yourname.radaraddon.sfx.hit.HitSfxCaliber;
@@ -123,7 +125,7 @@ public final class RcwsRoundService {
         return true;
     }
 
-    public static boolean launchDual(ServerLevel level, BlockPos source, Vec3 tip, Vec3 dir,
+    public static boolean launchDual(ServerLevel level, BlockPos source, Vec3 localTip, Vec3 tip, Vec3 dir, Vec3 right,
                                      Vec3 inherited, long ship, boolean grenade) {
         if (!Double.isFinite(tip.lengthSqr()) || Math.abs(tip.x) > 8e6 || Math.abs(tip.z) > 8e6) return false;
         byte weapon = grenade ? RcwsRound.DUAL_GL : RcwsRound.DUAL_MG;
@@ -136,21 +138,18 @@ public final class RcwsRoundService {
         try {
             near(level, tip, new RcwsShotPacket(round.id, weapon, tip, (float)velocity.x, (float)velocity.y,
                     (float)velocity.z, level.getGameTime(), source.asLong()));
-            RcwsFireFx.dualMuzzle(level, tip, dir, grenade);
+            DualCannonFx.fire(level, round.id, grenade, localTip, tip, dir, right, velocity, inherited, ship);
         } catch (RuntimeException ex) {
             RadarAddonMod.LOGGER.warn("Round {} presentation failed", round.id, ex);
         }
         return true;
     }
 
-    private static void dualImpact(ServerLevel level, RcwsRound round, Vec3 at, boolean surfaceFx) {
+    private static void dualImpact(ServerLevel level, RcwsRound round, Vec3 at, WorldShipRayHit hit, HitSfxMaterial material) {
         boolean gl = round.weapon == RcwsRound.DUAL_GL;
         sendImpact(level, round, at, gl ? RcwsImpactPacket.DUAL_GL : RcwsImpactPacket.DUAL_MG);
-        if (!gl) {
-            if (!surfaceFx) RcwsFireFx.sparks(level, at, false);
-            return;
-        }
-        RcwsFireFx.cannonHit(level, at, false);
+        DualCannonFx.impact(level, round.id, gl, round.ownShip, at, mc(round.velMps), hit, material);
+        if (!gl) return;
         double radius = 3.5;
         for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class, new AABB(at, at).inflate(radius),
                 e -> e.isAlive() && !e.isSpectator())) {
@@ -249,7 +248,7 @@ public final class RcwsRoundService {
         Vec3 body = RcwsGuns.strikeLiving(level, p0, end, null, round.owner, dmg, bodies, round.learnShot);
         if (body != null) {
             if (RcwsRound.dual(round.weapon)) {
-                dualImpact(level, round, body, false);
+                dualImpact(level, round, body, null, null);
                 return false;
             }
             if (round.weapon == RcwsRound.CANNON) {
@@ -269,7 +268,7 @@ public final class RcwsRoundService {
             if (RcwsRound.dual(round.weapon)) {
                 if (round.weapon == RcwsRound.DUAL_MG) RcwsGuns.chipSoft(level, p0, hit);
                 hitSfx(level, round, hit, material);
-                dualImpact(level, round, hit.location(), material != null);
+                dualImpact(level, round, hit.location(), hit, material);
                 return false;
             }
             if (round.weapon == RcwsRound.MG) {
@@ -286,7 +285,6 @@ public final class RcwsRoundService {
             sendImpact(level, round, p1, RcwsImpactPacket.PROX);
             return false;
         }
-        if (round.weapon == RcwsRound.DUAL_GL && round.age % 3 == 0) RcwsFireFx.cannonTrail(level, p1);
         RcwsBallistics.Step st = seg.step();
         round.pos = st.pos();
         round.velMps = st.vel();

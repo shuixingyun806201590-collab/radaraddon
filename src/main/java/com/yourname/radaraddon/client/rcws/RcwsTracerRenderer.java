@@ -43,6 +43,7 @@ public final class RcwsTracerRenderer {
             if (mc.level.hasChunkAt(source) && mc.level.getBlockEntity(source) instanceof DualTurretEntity be)
                 be.animate(gl);
             HitSfxClient.turret(pkt.origin, gl, false);
+            if (!gl) return; // The aircraft trace packet owns the machine-gun streak.
         }
         Vec3 dir = new Vec3(pkt.dx, pkt.dy, pkt.dz);
         if (dir.lengthSqr() < 1.0E-8) dir = new Vec3(0, 0, 1);

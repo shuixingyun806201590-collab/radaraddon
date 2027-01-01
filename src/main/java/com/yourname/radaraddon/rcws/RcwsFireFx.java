@@ -36,12 +36,6 @@ public final class RcwsFireFx {
         if (hit) sparks(level, at, false);
     }
 
-    static void dualMuzzle(ServerLevel level, Vec3 tip, Vec3 axis, boolean grenade) {
-        plume(level, tip, axis, grenade ? 0.85F : 0.55F);
-        burst(level, new CannonSmokeParticleData(0.22F, 0.34F, grenade ? 8 : 5, grenade ? 0.38F : 0.22F),
-                tip.x, tip.y, tip.z, 1, 0.035, 0.035, 0.035, 0.008);
-    }
-
     public static void cannonMuzzle(ServerLevel level, Vec3 from, Vec3 dir) {
         if (level == null || from == null || dir == null) return;
         Vec3 look = dir.lengthSqr() < 1.0E-8 ? new Vec3(0, 0, 1) : dir.normalize();

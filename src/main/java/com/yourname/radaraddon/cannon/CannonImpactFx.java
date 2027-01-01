@@ -24,6 +24,7 @@ public final class CannonImpactFx {
     private CannonImpactFx() {}
 
     private static void sound(CannonHitPacket hit, int cue) {
+        if (hit.id() < 0) return; // Dual turret impact audio travels with its original contact.
         int range=CannonSoundRules.range(hit.gun());
         if (Minecraft.getInstance().gameRenderer.getMainCamera().getPosition().distanceToSqr(
                 hit.point().wx,hit.point().wy,hit.point().wz)>range*range) return;

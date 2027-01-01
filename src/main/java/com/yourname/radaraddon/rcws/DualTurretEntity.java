@@ -99,15 +99,18 @@ public final class DualTurretEntity extends BlockEntity {
         boolean gl = slot == 1;
         float h = heading();
         Vec3 tip = muzzle(worldPosition, h, pitch, gl, cycle.recoil(slot, 0));
+        Vec3 localTip = tip;
+        Vec3 right = axis(h + 90, 0);
         Vec3 dir = axis(h, pitch);
         Object ship = VsPhysics.shipAt(server, worldPosition);
         if (ship == null && VsPhysics.isShipyardBlock(server, worldPosition)) return false;
         if (ship != null) {
             tip = VsPhysics.pointToWorld(ship, tip, false);
             dir = VsPhysics.directionToWorld(ship, dir, false);
+            right = VsPhysics.directionToWorld(ship, right, false);
         }
         if (tip == null || dir == null || !(dir.lengthSqr() > 1e-8)) return false;
-        return RcwsRoundService.launchDual(server, worldPosition, tip, dir.normalize(),
+        return RcwsRoundService.launchDual(server, worldPosition, localTip, tip, dir.normalize(), right,
                 VsPhysics.pointVelocity(ship, tip), ship == null ? 0 : VsPhysics.shipId(ship), gl);
     }
 
