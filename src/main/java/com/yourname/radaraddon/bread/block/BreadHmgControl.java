@@ -55,14 +55,17 @@ public final class BreadHmgControl {
             if(operator==null) BreadHmgAmmo.loadInventory(gun,gun.items(),false);
             gun.setReloadUntil(Long.MIN_VALUE);BreadHmgAccess.changed(block);
         }
-        if(operator==null&&com.yourname.radaraddon.crew.CrewGun.crewOwnsMount(level,pos)) return;
-        // Create has no general redstone simulation. Its captured gun still supports player and AI triggers.
-        boolean powered=ContraptionWeapons.current(level)==null&&TurretSignals.powered(level,pos);
-        if(operator==null&&powered&&gun.belt()==0&&gun.reloadUntil()==Long.MIN_VALUE)
-            BreadHmgAmmo.loadInventory(gun,gun.items(),false);
-        boolean reloading=gun.reloadUntil()!=Long.MIN_VALUE&&gun.reloadUntil()>now;
-        if(BreadHmgRules.mayFire(powered,now<gun.triggerUntil(),gun.belt(),reloading,gun.operator()!=null))
-            BreadHmgFire.fire(level,pos,state,block);
+        if(!BreadHmgRules.cooled(now,gun.lastShotTick(),gun.fireIntervalTicks())) return;
+        // Captured guns have no redstone simulation. Ship blocks read neighbours in their own grid.
+        boolean reloading=gun.reloadUntil()>now;
+        boolean powered=operator==null && !reloading && (gun.belt()>0 || !gun.items().isEmpty())
+                && ContraptionWeapons.current(level)==null && TurretSignals.powered(level,pos);
+        if(powered && com.yourname.radaraddon.crew.CrewGun.crewOwnsMount(level,pos)) return;
+        boolean loaded=powered && gun.belt()==0 && BreadHmgAmmo.loadInventory(gun,gun.items(),false);
+        if(BreadHmgRules.mayFire(powered,now<gun.triggerUntil(),gun.belt(),reloading,operator!=null)) {
+            boolean fired=BreadHmgFire.fire(level,pos,state,block);
+            if(loaded && !fired) BreadHmgAccess.changed(block); // The new belt remains even if the hull blocks the shot.
+        }
     }
 
     public static void trigger(ServerPlayer player,BlockPos pos,boolean held) {

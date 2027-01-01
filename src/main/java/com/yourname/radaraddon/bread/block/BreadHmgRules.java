@@ -146,4 +146,8 @@ public final class BreadHmgRules {
 	public static boolean mayFire(boolean redstone, boolean triggerHeld, int belt, boolean reloading, boolean hasOperator) {
 		return belt > 0 && !reloading && (hasOperator ? triggerHeld : redstone);
 	}
+
+	static boolean cooled(long now, long last, int interval) {
+		return last == Long.MIN_VALUE || (now >= last && now - last >= Math.max(1, interval));
+	}
 }

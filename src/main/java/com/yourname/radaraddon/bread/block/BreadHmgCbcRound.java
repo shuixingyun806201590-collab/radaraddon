@@ -6,6 +6,7 @@ import com.yourname.radaraddon.vs2.VS2ReflectionHelper;
 import com.yourname.radaraddon.vs2.VsPhysics;
 import com.yourname.radaraddon.vs2.WorldShipRayClip;
 import com.yourname.radaraddon.vs2.WorldShipRayHit;
+import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
@@ -47,9 +48,12 @@ public final class BreadHmgCbcRound {
     static Result fire(ServerLevel level, Vec3 from, Vec3 dir, long ownShip, Entity owner,
                        net.minecraft.world.entity.LivingEntity target,long targetShip) {
 		if (level == null || from == null || dir == null || dir.lengthSqr() < 1.0E-8) return Result.NO_ROUND;
-		if (!VS2ReflectionHelper.isLiveMinecraftLevel(level)) return Result.NO_ROUND;
+		if (!VsPhysics.isLiveLevel(level)) return Result.NO_ROUND;
+		// A restored block can tick before its ship transform is ready. Wait for world coordinates.
+		if (VsPhysics.isShipyardBlock(level, BlockPos.containing(from))) return Result.NO_ROUND;
 		Vec3 u = dir.normalize();
 		Object ship = ownShip != 0L ? VsPhysics.loadedShipById(level, ownShip) : null;
+		if (ownShip != 0L && ship == null) return Result.NO_ROUND;
 		if (ship != null && hullInLine(level, ownShip, ship, from, u)) return Result.BLOCKED;
 		Entity made = create(level);
 		if (!(made instanceof AbstractAutocannonProjectile round)) {

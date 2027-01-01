@@ -4,7 +4,6 @@ import com.yourname.radaraddon.bread.block.entity.HeavymachinegunBlockEntity;
 import com.yourname.radaraddon.bread.init.BreadStaticBlocks;
 import com.yourname.radaraddon.bread.init.MianbaosModernwarfareModBlocks;
 import net.minecraft.core.BlockPos;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -43,14 +42,13 @@ public final class BreadHmgStandBlock extends BreadHmgBlock {
     }
     @Override public InteractionResult use(BlockState s,Level l,BlockPos p,Player player,InteractionHand hand,BlockHitResult hit) {
         if(!com.yourname.radaraddon.vs2.VsPhysics.isLiveLevel(l))return InteractionResult.PASS;
-        s=activate(l,p,s);l.scheduleTick(p,this,3);return super.use(s,l,p,player,hand,hit);
+        return super.use(activate(l,p,s),l,p,player,hand,hit);
     }
-    @Override public void tick(BlockState s,ServerLevel l,BlockPos p,net.minecraft.util.RandomSource random) {
-        if(!com.yourname.radaraddon.vs2.VsPhysics.isLiveLevel(l))return;
-        super.tick(activate(l,p,s),l,p,random);
+    @Override protected void serverTick(Level level,BlockPos pos,BlockState state,BlockEntity block) {
+        super.serverTick(level,pos,activate(level,pos,state),block);
     }
     @Override public void neighborChanged(BlockState s,Level l,BlockPos p,Block neighbor,BlockPos from,boolean moving) {
-        if(!l.isClientSide&&com.yourname.radaraddon.vs2.VsPhysics.isLiveLevel(l)&&l.hasNeighborSignal(p)){activate(l,p,s);l.scheduleTick(p,this,3);}
+        if(!l.isClientSide&&com.yourname.radaraddon.vs2.VsPhysics.isLiveLevel(l)&&l.hasNeighborSignal(p))activate(l,p,s);
     }
     /** Existing BE id; append all six old decoration block ids to its valid set. */
     public static Block[] validBlocks() {

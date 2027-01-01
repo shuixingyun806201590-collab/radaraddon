@@ -2,6 +2,7 @@ package com.yourname.radaraddon.bread.block;
 
 import com.yourname.radaraddon.bread.world.inventory.HeavymachinegunguiMenu;
 import com.yourname.radaraddon.turret.TurretFrames;
+import com.yourname.radaraddon.vs2.VsPhysics;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -85,19 +86,8 @@ public abstract class BreadHmgBlock extends Block implements EntityBlock {
 
 	@Override public boolean canConnectRedstone(BlockState state, BlockGetter level, BlockPos pos, @Nullable Direction side) { return true; }
 
-	@Override public void onPlace(BlockState state, Level level, BlockPos pos, BlockState old, boolean moving) {
-		if (!com.yourname.radaraddon.vs2.VsPhysics.isLiveLevel(level)) return;
-		level.scheduleTick(pos, this, 3);
-	}
-
-	@Override public void tick(BlockState state, ServerLevel level, BlockPos pos, net.minecraft.util.RandomSource random) {
-		if (!com.yourname.radaraddon.vs2.VsPhysics.isLiveLevel(level)) return;
-		if (level.getBlockEntity(pos) instanceof BreadHmgGun gun) BreadHmgControl.tick(level, pos, gun);
-		level.scheduleTick(pos, this, 3);
-	}
-
 	@Override public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
-		if (!com.yourname.radaraddon.vs2.VsPhysics.isLiveLevel(level)) return InteractionResult.PASS;
+		if (!VsPhysics.isLiveLevel(level)) return InteractionResult.PASS;
 		if (BreadHmgAmmo.isBox(player.getItemInHand(hand))) return BreadHmgAmmo.use(level,pos,player,player.getItemInHand(hand));
 		if (player.isShiftKeyDown()) {
 			if (player instanceof ServerPlayer sp) NetworkHooks.openScreen(sp, state.getMenuProvider(level, pos), pos);
@@ -111,7 +101,7 @@ public abstract class BreadHmgBlock extends Block implements EntityBlock {
 	}
 
 	@Override public net.minecraft.world.MenuProvider getMenuProvider(BlockState state, Level level, BlockPos pos) {
-		if (!com.yourname.radaraddon.vs2.VsPhysics.isLiveLevel(level)) return null;
+		if (!VsPhysics.isLiveLevel(level)) return null;
 		return level.getBlockEntity(pos) instanceof net.minecraft.world.MenuProvider menu ? menu : null;
 	}
 
@@ -126,6 +116,14 @@ public abstract class BreadHmgBlock extends Block implements EntityBlock {
 	@Override public abstract @Nullable BlockEntity newBlockEntity(BlockPos pos, BlockState state);
 
 	@Override public @Nullable <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
-		return null;
+		// Assembly and chunk reload can restore a BE without replaying onPlace or its scheduled tick.
+		if (!(level instanceof ServerLevel) || !VsPhysics.isLiveLevel(level) || !type.isValid(state)) return null;
+		return this::serverTick;
+	}
+
+	protected void serverTick(Level level, BlockPos pos, BlockState state, BlockEntity block) {
+		if (level instanceof ServerLevel server && block instanceof BreadHmgGun gun) {
+			BreadHmgControl.tick(server, pos, gun);
+		}
 	}
 }

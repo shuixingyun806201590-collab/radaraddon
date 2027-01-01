@@ -52,8 +52,7 @@ public final class BreadHmgFire {
 			boolean mounted = gun.operator() != null;
 			if (gun.belt() <= 0 || gun.reloadUntil() > level.getGameTime()) return false;
 			long now = level.getGameTime();
-			long last = gun.lastShotTick();
-			if (last != Long.MIN_VALUE && (now < last || now - last < Math.max(1, gun.fireIntervalTicks()))) return false;
+			if (!BreadHmgRules.cooled(now, gun.lastShotTick(), gun.fireIntervalTicks())) return false;
 			Vec3[] pose = BreadHmgAim.pose(level, pos, state.getValue(BreadHmgBlock.FACING), gun.aimYaw(), gun.aimPitch());
 			var mount = com.yourname.radaraddon.contraption.weapon.ContraptionWeapons.byBE(be);
 			Object ship = mount == null ? VsPhysics.shipAt(level, pos) : mount.motherShip();
