@@ -3,8 +3,8 @@
 [合线清单](docs/ai/MERGE-QUEUE.md) · [部署记录](docs/ai/deploy-log.md) · [历史交接与未结验收项](docs/ai/archive/2026-12-27-handoff.md)
 
 ## 活跃任务
-- cannon1230 · integrate-cannon-1230@ab5e718154a6 [渲染、节点与炮座](docs/ai/tasks/2027-01-01-render-perf.md) 已推登记通知，348/348，海猴仅交包 70206146，待实测。
-- [履带与垮塌](docs/ai/tasks/2027-01-01-track-collapse.md) 8a1bba202f39 已合，实车待验。
+- cannon1230 · [双联塔](docs/ai/tasks/2027-01-02-dual.md) 708f5f21db6a，rcws 5，待实测。
+- [渲染、节点与供弹](docs/ai/tasks/2027-01-01-render-perf.md) ab5e718154a6 包70206146、[履带垮塌](docs/ai/tasks/2027-01-01-track-collapse.md) 8a1bba202f39 待实测。
 - [手动开伞](工作经验/lessons/2027-01-01-ejection-reserve.md) f4ebe7dd41df、[战损](工作经验/lessons/2027-01-01-native-airframes.md) 069e9bd5bfc1、[创造页](工作经验/lessons/2027-01-01-tab-snapshot.md) 11189303d1a2、[红石](工作经验/lessons/2026-12-30-cannon-contact.md) bd510d2c5d12、[电台](docs/ai/tasks/2027-01-01-daily.md) 9473699d3ce4。parachute 3 专服用户同步，复连实听实弹开伞待验。
 - 4cd77948da71 已合[大陆 V9 路桥与远景](docs/ai/tasks/2027-01-01-continent-v9.md) 65ae37241505 与 [四项修复](工作经验/lessons/2027-01-01-flight-laser.md) 2230788d0605、[每日任务及电台](docs/ai/tasks/2027-01-01-daily.md) 51eb7793fc7a。主通道 394、ext 21、dh_ground 17 需双端同步，Gradle 370/370。旧包 65C20533。
 - 海猴 flow1228 · Codex · integrate-event-flow-1230@57b537947d04 [干线铁路与高拱隧道](docs/ai/tasks/2027-01-01-v9-rail-fit.md) 已推登记通知，含 2c9d119462de [旧弹药、失锁与殉爆](docs/ai/tasks/2027-01-01-ammo-balance.md)，613 项过，345/345。只交包 43BDBB01，未部署，实拍延期。
