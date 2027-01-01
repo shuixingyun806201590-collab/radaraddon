@@ -2,6 +2,8 @@
 
 [返回总索引](INDEX.md)
 
+- [动态上传、步兵、履带、远景等价检查与炮座余箱](lessons/2027-01-01-render-perf.md) 离线过，实机待验
+
 - `VS Krunch 物理岛 刚体0 闲置 休眠 唤醒`→[分岛计时和休眠](lessons/vs-idle-islands.md)，独立台架已验，游戏待验
 
 - `气室 浮力 自由液面 稳心高 buoyantFactor 舱 破口`→[AIRC 静水](lessons/airc-hydrostatics.md)；`进水 满舱 困气 分段线性 水重 质心 allShips`→[AIRC 进水](lessons/airc-flooding-solver.md)；离线过，运行待验
