@@ -9,16 +9,12 @@ import com.yourname.radaraddon.client.perf.UploadBackoff;
 import java.nio.ByteBuffer;
 import org.lwjgl.opengl.GL15;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 
 @Mixin(value = VertexBuffer.class, priority = 400)
 public abstract class MixinDynamicVertexUpload {
-    // Both format setup and reuse bind this field before the vertex upload.
-    @Shadow(aliases = "f_231217_", remap = false) private int vertexBufferId;
-
     @WrapOperation(method = {
             "uploadVertexBuffer(Lcom/mojang/blaze3d/vertex/BufferBuilder$DrawState;Ljava/nio/ByteBuffer;)Lcom/mojang/blaze3d/vertex/VertexFormat;",
             "m_231218_(Lcom/mojang/blaze3d/vertex/BufferBuilder$DrawState;Ljava/nio/ByteBuffer;)Lcom/mojang/blaze3d/vertex/VertexFormat;"
@@ -32,7 +28,7 @@ public abstract class MixinDynamicVertexUpload {
         var lane = RenderSystem.isOnRenderThreadOrInit() ? DynamicVertexUpload.lane(target, data, usage) : null;
         long begin = lane == null ? 0 : System.nanoTime();
         boolean trial = lane != null && (dynamic ? UploadBackoff.choose(lane, data.remaining(), begin) : lane.chooseAt(begin));
-        boolean named = trial && DynamicVertexUpload.tryUpload(vertexBufferId, target, data, usage);
+        boolean named = trial && DynamicVertexUpload.tryUpload(DynamicVertexUpload.bufferId((VertexBuffer)(Object)this), target, data, usage);
         if (!named) original.call(target, data, usage);
         if (lane != null) {
             long end = System.nanoTime();

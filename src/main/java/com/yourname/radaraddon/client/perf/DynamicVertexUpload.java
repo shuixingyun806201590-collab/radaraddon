@@ -1,5 +1,8 @@
 package com.yourname.radaraddon.client.perf;
 
+import com.mojang.blaze3d.vertex.VertexBuffer;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
 import java.nio.ByteBuffer;
 import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GLCapabilities;
@@ -8,6 +11,32 @@ import static org.lwjgl.opengl.GL45.*;
 /** Render thread only. Same mutable storage, byte range, usage hint and binding as glBufferData. */
 public final class DynamicVertexUpload {
     private static final boolean DISABLED = Boolean.getBoolean("radaraddon.disableDynamicUpload");
+    // A renderer can widen this field before mixins run. Bind once after transformation.
+    private static final MethodHandle ID = resolveId();
+
+    private static MethodHandle resolveId() {
+        for (String name : new String[]{"vertexBufferId", "f_231217_"}) {
+            try {
+                var field = VertexBuffer.class.getDeclaredField(name);
+                if (field.getType() == int.class && field.trySetAccessible())
+                    return MethodHandles.lookup().unreflectGetter(field);
+            } catch (ReflectiveOperationException | SecurityException ignored) {
+                // Try the other mapping. When unavailable the original upload stays in charge.
+            }
+        }
+        return null;
+    }
+
+    public static int bufferId(VertexBuffer buffer) {
+        if (ID == null) return -1;
+        try {
+            return (int) ID.invokeExact(buffer);
+        } catch (Throwable failure) {
+            if (failure instanceof Error error) throw error;
+            return -1;
+        }
+    }
+
     private static GLCapabilities checked;
     private static boolean supported;
     private static UploadTuner dynamic = new UploadTuner(), fixed = new UploadTuner();
